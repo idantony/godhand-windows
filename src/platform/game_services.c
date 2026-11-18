@@ -3389,9 +3389,9 @@ static int room_r101_apply_gate_cards(gh_game_services *s,uint32_t cards)
    s->r101_task_frontier=pc?pc:0x2c2ae0;return 1;
   }
   w32(flags,u32(flags)|0x10000000u);
-  if(jump.bytes[0x4e])jump.bytes[0x3b]=jump.bytes[0x4e];
-  jump.bytes[0x4e]=jump.bytes[0x44]=0;
-  w32(jump.bytes+0x3c,0); /* Original AtDataReset 2C2808. */
+  if(gh_scene_at_reset_unit_002c2808(&s->scene_at,jump)){
+   s->r101_task_frontier=0x2c2808;return 1;
+  }
  }
  return 0;
 }

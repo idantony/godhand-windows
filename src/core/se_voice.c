@@ -3745,7 +3745,8 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
  const int empty_load=bank==0&&program==0x122;
  const int results_count=bank==0&&program==0x165;
  const int r101_side_door=bank==2&&program==3&&archive&&!strcmp(archive,"se/r101.afs");
- if((!title&&!sequence&&!empty_load&&!results_count&&!gate_loop&&!gate_close&&!r101_side_door&&(bank || (program!=0x2d && program!=0x15e && program!=0x15f && program!=0x160 && program!=0x161))) || arg3!=-1 || arg4!=-1 || flags || delay)return unsupported(s,0x2cb8a0);
+ const int r200_jmp3_unlock=bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r200.afs");
+ if((!title&&!sequence&&!empty_load&&!results_count&&!gate_loop&&!gate_close&&!r101_side_door&&!r200_jmp3_unlock&&(bank || (program!=0x2d && program!=0x15e && program!=0x15f && program!=0x160 && program!=0x161))) || arg3!=-1 || arg4!=-1 || flags || delay)return unsupported(s,0x2cb8a0);
  if(s->mix.system_flags&0x08000040)return unsupported(s,0x2ce588);
  if(gh_audio_get_program(s->registry,bank,program,0,p)!=GH_AUDIO_OK)return unsupported(s,0x374cb8);
  /* Exact audited subsets; +21 controls random variants, +22 duplicate age
@@ -3762,6 +3763,17 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
   gh_sound_span descriptor,tail;
   if(gh_audio_sample_at(s->registry,bank,1,&descriptor,&tail)!=GH_AUDIO_OK||
      descriptor.size!=16||w(descriptor.data)!=0x1e00||w(descriptor.data+4)!=14000||
+     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12))
+   return unsupported(s,0x35fc);
+ }else if(r200_jmp3_unlock){
+  if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
+  if(w(p)!=0x00140002u||w(p+4)!=0x02280002u||w(p+8)!=0x5au||
+     w(p+12)!=0x00210000u||w(p+16)!=0x00780078u||w(p+20)!=0x005a0040u||
+     w(p+24)!=0x0000ff00u||w(p+28)!=0x00ff0000u||w(p+32)!=0x00030004u||
+     w(p+36)!=0x300u||w(p+40)!=0xffffu||w(p+44))return unsupported(s,0x2cdff0);
+  gh_sound_span descriptor,tail;
+  if(gh_audio_sample_at(s->registry,bank,2,&descriptor,&tail)!=GH_AUDIO_OK||
+     descriptor.size!=16||w(descriptor.data)!=0x109c0||w(descriptor.data+4)!=16000||
      w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12))
    return unsupported(s,0x35fc);
  }else if(gate_loop){
@@ -3805,8 +3817,8 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
   if(p[6]!=15||p[7]!=1||p[8]!=104||p[9]!=2||h(p+0xe)!=0x21||w(p+0x20)!=0x00030005||h(p+0x10)!=90)return unsupported(s,0x2cdff0);
   if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
  }else if(p[6]||p[7]!=4||p[8]!=120||p[9]||h(p+0xe)!=0x23||w(p+0x20))return unsupported(s,0x2cdff0);
- if(!sequence&&!gate_close&&!r101_side_door&&(h(p+0x10)!=h(p+0x12)||h(p+0x14)!=64||h(p+0x16)!=90||(!empty_load&&!results_count&&w(p+0x18))||h(p+0x1c)||h(p+0x28)!=65535||h(p+0x2a)||w(p+0x2c)))return unsupported(s,0x2cdff0);
- if(!title&&!sequence&&!gate_loop&&!gate_close&&!r101_side_door&&(h(p+0x1e)!=255||w(p+0x24)))return unsupported(s,0x2cdff0);
+ if(!sequence&&!gate_close&&!r101_side_door&&!r200_jmp3_unlock&&(h(p+0x10)!=h(p+0x12)||h(p+0x14)!=64||h(p+0x16)!=90||(!empty_load&&!results_count&&w(p+0x18))||h(p+0x1c)||h(p+0x28)!=65535||h(p+0x2a)||w(p+0x2c)))return unsupported(s,0x2cdff0);
+ if(!title&&!sequence&&!gate_loop&&!gate_close&&!r101_side_door&&!r200_jmp3_unlock&&(h(p+0x1e)!=255||w(p+0x24)))return unsupported(s,0x2cdff0);
  if(bank==0&&program==0x15f&&(h(p+4)!=171||h(p+0x10)!=75))
   return unsupported(s,0x2cdff0);
  /* Actual2CBF78 compares bank AND program; duplicate-age suppression for

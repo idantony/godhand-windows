@@ -414,15 +414,18 @@ static int r101_wave4_em27_actor(const gh_title_player_view *actor)
  return stamp==30||stamp==38;
 }
 
-/* R105 EM27 selects the original EM00-family SEQ 58:2C or 58:5A.
- * The episode's TXE exchange leaves the shared MOT/SEQ resource in EM02.DAT. */
-static int r200_em01_trail_actor(const gh_title_player_view *actor)
+/* R200 EM00 and EM01 use the same original CORE58:2C trail resources. */
+static int r200_short_attack_trail_actor(const gh_title_player_view *actor)
 {
- return actor&&actor->bytes&&actor->size>0x1650&&actor->original_vtable214==0x4479c8&&
-        (w(actor->bytes+0x2fc)>>16)==0x201&&w(actor->bytes+0x564)==0x201&&
-        (w(actor->bytes+0x640)&0xffffu)==7&&!actor->bytes[0x1650];
+ if(!actor||!actor->bytes||actor->size<=0x1650||actor->original_vtable214!=0x4479c8||
+    (w(actor->bytes+0x2fc)>>16)!=0x201||actor->bytes[0x1650])return 0;
+ const uint32_t dependency=w(actor->bytes+0x564);
+ const unsigned stamp=w(actor->bytes+0x640)&0xffffu;
+ return (dependency==0x201&&stamp==7)||(dependency==0x200&&stamp==2);
 }
 
+/* R105 EM27 selects the original EM00-family SEQ 58:2C or 58:5A.
+ * The episode's TXE exchange leaves the shared MOT/SEQ resource in EM02.DAT. */
 static int em00_family_attack_actor(const gh_title_player_view *actor)
 {
  if(em27_attack_actor(actor))return 1;
@@ -1047,7 +1050,7 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
   const int wave4_short=request->index==0x2c&&r101_wave4_em27_actor(actor)&&
       (w(actor->bytes+0x2f4)&0x00ffffffu)==0x00011500u&&!actor->bytes[0x2f7];
   if(request->index!=0x2d&&!wave4_short&&!em00_family_attack_actor(actor)&&
-     !(request->index==0x2c&&r200_em01_trail_actor(actor)&&w(actor->bytes+0x2f4)==0x00011500u))
+     !(request->index==0x2c&&r200_short_attack_trail_actor(actor)&&w(actor->bytes+0x2f4)==0x00011500u))
     return GH_EFFECT_UNSUPPORTED;
  }
  gh_effect_status status=gh_effect_create_begin(call,request);
@@ -1252,7 +1255,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
      !b->model->parts_ready||b->model->root.bytes!=c->request.actor->bytes))
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
  if(c->request.bank==0x58&&c->request.index==0x2c&&c->configuration_nested_scale&&
-    r200_em01_trail_actor(c->request.actor)&&
+    r200_short_attack_trail_actor(c->request.actor)&&
     (b->work->room!=0x200||!b->model||b->model->work!=b->work||
      !b->model->parts_ready||b->model->root.bytes!=c->request.actor->bytes))
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
@@ -2292,7 +2295,7 @@ int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *v)
  }
  const int wave4_short=profile==0x002c0058u&&r101_wave4_em27_actor(v->actor)&&
     v->model->work&&v->model->work->room==0x101;
- const int r200_wave=profile==0x002c0058u&&r200_em01_trail_actor(v->actor)&&
+ const int r200_wave=profile==0x002c0058u&&r200_short_attack_trail_actor(v->actor)&&
      v->model->work&&v->model->work->room==0x200;
  if(!wave4_short&&!r200_wave&&(!em00_family_attack_actor(v->actor)||(profile!=0x002c0058u&&profile!=0x005a0058u)))return 0;
  const unsigned part=v->record.bytes[0xbe];
@@ -3118,7 +3121,7 @@ int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
      r100_em02_capture_actor(v->actor)&&(v->type==0||v->type==0x1a)&&
      r100_em02_capture_row(v->record.bytes);
  const int wave4_short=profile==0x002c0058u&&r101_wave4_em27_actor(v->actor);
- const int r200_wave=profile==0x002c0058u&&r200_em01_trail_actor(v->actor);
+ const int r200_wave=profile==0x002c0058u&&r200_short_attack_trail_actor(v->actor);
  if(!capture&&!wave4_short&&!r200_wave&&!em00_family_attack_actor(v->actor)&&!em0a_attack_room(v->actor))return 0;
  const unsigned index=v->payload[0x23c]|((unsigned)v->payload[0x23d]<<8);
  if(!capture&&v->type!=9&&v->type!=0x12&&v->type!=0x1a&&v->type!=0x20&&(index!=0x1d||v->type))return 0;

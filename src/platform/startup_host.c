@@ -2581,7 +2581,7 @@ static gh_qa_enemy_status qa_enemy_status(const gh_title_player_view *view,uint3
     gh_qa_enemy_status result={0};
     if(!view->bytes||view->size<0x642||!view->alias_f0)return result;
     const uint8_t *actor=view->bytes;
-    if((actor[0x2fe]!=2&&actor[0x2fe]!=4)||actor[0x2ff]!=2)return result;
+    if((actor[0x2fe]!=1&&actor[0x2fe]!=2&&actor[0x2fe]!=4)||actor[0x2ff]!=2)return result;
     result.handle=handle;
     memcpy(result.position,view->alias_f0,sizeof(result.position));
     memcpy(&result.stamp,actor+0x640,2);

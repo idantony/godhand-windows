@@ -489,6 +489,38 @@ static void check_gate_local_cues(gh_se_voice_engine *voices,gh_sound_control *c
           !transport.voices[moving.native_voice-1].stops);
 }
 
+static void check_r200_jmp3_unlock(gh_audio_registry *registry,gh_disc *disc,
+    gh_sound_control *control,const void *elf,size_t elf_bytes)
+{
+    const unsigned before=transport.count;
+    gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
+    uint32_t handle=0;
+    CHECK(gh_se_voice_request_origin(voices,2,0x14,-1,-1,0,0,&handle)==GH_VOICE_UNSUPPORTED);
+    CHECK(!handle&&gh_se_voice_frontier(voices)==0x2cb8a0);
+    gh_se_voice_destroy(voices);
+
+    size_t ses_bytes;
+    uint8_t *ses=read_asset(disc,"se/r200.ses",&ses_bytes);
+    gh_audio_token token;
+    CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
+          gh_audio_token_complete(registry,token));
+    free(ses);
+    voices=new_engine(registry,disc,control,elf,elf_bytes);
+    CHECK(gh_se_voice_request_origin(voices,2,0x14,0,-1,0,0,&handle)==GH_VOICE_UNSUPPORTED);
+    CHECK(!handle&&gh_se_voice_frontier(voices)==0x2cb8a0&&transport.count==before);
+    handle=request(voices,0x14);
+    gh_se_voice_info cue=voice_info(voices,handle);
+    CHECK(cue.pending&&cue.sample_slot==2&&cue.rate==16000&&cue.adsr1==0x80ff&&cue.adsr2==0x5fc0);
+    CHECK(!gh_sound_control_flush_se_002ca5d8(control,voices));
+    cue=voice_info(voices,handle);
+    CHECK(!cue.pending&&cue.native_voice&&transport.count==before+1);
+    const recorded_voice *voice=transport.voices+cue.native_voice-1;
+    CHECK(voice->channels==1&&voice->frames&&!voice->loop_frames&&voice->gain==voice->right_gain);
+    printf("PASS actual R200 2:14 slot2 rate16000 submitted %zu mono frames PCM %016llx, other archive and bad selector rejected\n",
+        voice->frames,(unsigned long long)voice->hash);
+    gh_se_voice_destroy(voices);
+}
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -531,6 +563,7 @@ int main(int argc,char **argv)
     check_paired_player_grab(registry,disc,&control,elf,elf_bytes,0x105);
     check_r200_roulette_player(registry,disc,&control,elf,elf_bytes);
     check_devil_critical_owner(registry,disc,&control,elf,elf_bytes);
+    check_r200_jmp3_unlock(registry,disc,&control,elf,elf_bytes);
     ses=read_asset(disc,"se/r105.ses",&ses_bytes);
     CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
         gh_audio_token_complete(registry,token));

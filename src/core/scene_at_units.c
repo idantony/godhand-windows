@@ -60,6 +60,20 @@ gh_scene_at_status gh_scene_at_initialize_units_002c0f90(gh_scene_at_manager*s,c
 }
 gh_scene_at_status gh_scene_at_set_enabled(gh_scene_at_manager*s,gh_at_native_unit v,int enabled,int*original){if(!s||!original)return GH_AT_ARGUMENT;*original=0;if(!s->headers[0].bytes||!v.bytes)return GH_AT_OK;if(!own(s,v))return GH_AT_ARGUMENT;if(v.bytes[0x35]==9)return fail(s,enabled?0x2c0e20:0x2c0e60,0,GH_AT_UNSUPPORTED);if(enabled)v.bytes[0x34]|=1;else v.bytes[0x34]&=0xfe;*original=1;return GH_AT_OK;}
 gh_scene_at_status gh_scene_at_set_jump_info_002c2750(gh_scene_at_manager*s,gh_at_native_unit v,uint8_t state,uint32_t fn,uint32_t arg,uint8_t trigger){if(!s)return GH_AT_ARGUMENT;if(!v.bytes)return GH_AT_OK;if(!own(s,v))return GH_AT_ARGUMENT;uint8_t*p=v.bytes;if(trigger){if(!p[0x4e])p[0x4e]=p[0x3b];p[0x3b]=trigger;}ww(p+0x40,arg);p[0x44]=state;ww(p+0x3c,fn);return GH_AT_OK;}
+gh_scene_at_status gh_scene_at_reset_unit_002c2808(gh_scene_at_manager *s,gh_at_native_unit unit)
+{
+ if(!s)return GH_AT_ARGUMENT;
+ if(!unit.bytes)return GH_AT_OK;
+ if(!own(s,unit))return GH_AT_ARGUMENT;
+ uint8_t *p=unit.bytes;
+ if(p[0x4e]){
+  p[0x3b]=p[0x4e];
+  p[0x4e]=0;
+ }
+ ww(p+0x3c,0);
+ p[0x44]=0;
+ return GH_AT_OK;
+}
 gh_scene_at_status gh_scene_at_set_door_func_002c2728(gh_scene_at_manager *s,gh_at_native_unit unit,
  uint32_t entry,uint32_t argument)
 {

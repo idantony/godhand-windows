@@ -1212,12 +1212,15 @@ static gh_actor_motion_status advance_sequence_effects_0014fb48(gh_enemy202_move
         p[0x2f6]==1&&p[0x2f7]==1;
     const int em0f_grab_dust=s->pending_ai_pc==0x234d30&&s->enemy&&r101_arena_em0f(s->enemy)&&
         p[0x2f6]==1&&!p[0x2f7];
-    const int r200_wave_trail=work->room==0x200&&dependency==0x201&&half(p+0x640)==7&&
+    const unsigned r200_stamp=half(p+0x640);
+    const int r200_em00_trail=dependency==0x200&&r200_stamp==2&&!p[0x1650];
+    const int r200_trail=work->room==0x200&&
+        ((dependency==0x201&&r200_stamp==7)||r200_em00_trail)&&
         gh_enemy201_is_r200_entry(&s->runtime.entry->request,work->room)&&
         s->pending_ai_pc==0x21a538&&word(p+0x2f4)==0x00011500u&&s->reaction_resource_offset==0x144;
     const int explicit_root=landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust;
     if(!charge&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
-       !route&&!lunge&&!em0f_strike&&!wave4_short&&!wave4_escape&&!r101&&!r102&&!r102_em02&&!west_em02&&!r102_em0a&&!story_escape&&!r200_melee&&!r200_wave_trail&&
+       !route&&!lunge&&!em0f_strike&&!wave4_short&&!wave4_escape&&!r101&&!r102&&!r102_em02&&!west_em02&&!r102_em0a&&!story_escape&&!r200_melee&&!r200_trail&&
        !r105&&!arena&&!arena_boss_attack&&!paired_boss&&!arena_escape&&!formation&&!arena_slide&&!arena_em0a&&
        ((!devil&&!devil_ranged&&!devil_melee&&!devil_combo&&!escape&&!em0a&&(s->pending_ai_pc!=0x21a538||
        (dependency!=0x200&&(dependency!=0x203||half(p+0x640)!=19))))||work->room!=0x100))
@@ -1263,7 +1266,7 @@ static gh_actor_motion_status advance_sequence_effects_0014fb48(gh_enemy202_move
                 status==GH_EFFECT_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE);
             continue;
         }
-        if(r200_wave_trail&&(entry[0]!=0x58||entry[1]!=0x2c||mode||flags!=3u))
+        if(r200_trail&&(entry[0]!=0x58||entry[1]!=0x2c||mode||flags!=3u))
             return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
         if(r200_melee&&(entry[0]!=0x58||entry[1]!=0x66||mode||flags!=7u))
             return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -8006,7 +8009,11 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int r200_wave=dependency==0x201&&(stamp==6||stamp==7)&&
         gh_enemy201_is_r200_entry(&runtime->entry->request,work->room)&&
         s->pending_ai_pc==0x21a538&&p[0x2f5]==0x15&&!p[0x2f7];
-    const int r200=r200_em1a||r200_wave||(work->room==0x200&&dependency==0x202&&stamp==1&&
+    /* 21A628 underflows dep0200 into the existing 21A654 default attack. */
+    const int r200_em00=dependency==0x200&&stamp==2&&!p[0x1650]&&
+        gh_enemy201_is_r200_entry(&runtime->entry->request,work->room)&&
+        s->pending_ai_pc==0x21a538&&half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&!p[0x2f7];
+    const int r200=r200_em1a||r200_wave||r200_em00||(work->room==0x200&&dependency==0x202&&stamp==1&&
         s->pending_ai_pc==0x21a538&&p[0x2f5]==0x15&&!p[0x2f7]);
     const int r105=r105_opening_enemy(work,p);
     const int arena=r103_arena_jumper(runtime->entry);

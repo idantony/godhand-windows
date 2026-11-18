@@ -229,6 +229,7 @@ typedef struct {
     uint8_t ready,state,substate,phase;
 } gh_qa_enemy_status;
 gh_qa_enemy_status gh_startup_host_qa_enemy_status(const gh_startup_host *,uint32_t handle);
+gh_qa_enemy_status gh_startup_host_qa_enemy_stamp(const gh_startup_host *,unsigned stamp);
 gh_qa_enemy_status gh_startup_host_qa_nearest_em00(const gh_startup_host *,const float origin[3]);
 typedef struct {
     float heat, threshold;

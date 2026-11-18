@@ -6,6 +6,50 @@
 #include <fenv.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"FAIL %d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint32_t word(const uint8_t*p){uint32_t v;memcpy(&v,p,4);return v;}
+
+static void check_r200_jump_reset(gh_disc *disc)
+{
+ size_t index;
+ gh_disc_entry entry;
+ C(!gh_disc_find(disc,"st2/r200.dat",&index)&&!gh_disc_entry_at(disc,index,&entry));
+ uint8_t *data=malloc((size_t)entry.size);
+ gh_bundle bundle;
+ C(data&&!gh_disc_read(disc,index,0,data,(size_t)entry.size)&&
+   !gh_bundle_open(data,(size_t)entry.size,&bundle));
+
+ gh_heap *heap;
+ gh_scene_at_manager manager={0};
+ C(!gh_heap_create(4096,&heap)&&!gh_scene_at_initialize_units_002c0f90(&manager,&bundle,heap,0x200,1));
+ gh_at_native_unit jump;
+ C(!gh_scene_at_get_jump_002c2ae0(&manager,3,&jump)&&jump.bytes&&jump.bytes[0x35]==1);
+ const uint8_t trigger=jump.bytes[0x3b];
+ C(trigger&&!jump.bytes[0x4e]);
+
+ C(!gh_scene_at_set_jump_info_002c2750(&manager,jump,0xff,0x1208,0x01020304,2));
+ C(!gh_scene_at_set_jump_info_002c2750(&manager,jump,0xff,0x1208,0x01020304,4));
+ C(jump.bytes[0x3b]==4&&jump.bytes[0x4e]==trigger);
+ uint8_t expected[0x9c];
+ memcpy(expected,jump.bytes,sizeof(expected));
+ gh_at_native_unit foreign=jump;
+ foreign.bytes++;
+ C(gh_scene_at_reset_unit_002c2808(&manager,foreign)==GH_AT_ARGUMENT);
+ C(!gh_scene_at_reset_unit_002c2808(&manager,(gh_at_native_unit){0}));
+ C(!memcmp(expected,jump.bytes,sizeof(expected)));
+
+ expected[0x3b]=trigger;
+ expected[0x4e]=expected[0x44]=0;
+ memset(expected+0x3c,0,4);
+ C(!gh_scene_at_reset_unit_002c2808(&manager,jump)&&!memcmp(expected,jump.bytes,sizeof(expected)));
+ C(word(jump.bytes+0x40)==0x01020304);
+
+ C(!gh_scene_at_set_jump_info_002c2750(&manager,jump,0xff,0x1208,0x01020304,0));
+ C(!gh_scene_at_reset_unit_002c2808(&manager,jump)&&!memcmp(expected,jump.bytes,sizeof(expected)));
+ gh_at_native_unit after;
+ C(!gh_scene_at_get_jump_002c2ae0(&manager,3,&after)&&after.handle==jump.handle&&after.bytes==jump.bytes);
+ C(!gh_scene_at_units_release(&manager)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
+ free(data);
+}
+
 int main(int argc,char**argv){gh_disc*d;size_t index;gh_disc_entry entry;C(argc==2&&!gh_disc_open(argv[1],&d)&&!gh_disc_find(d,"st1/r100.dat",&index)&&!gh_disc_entry_at(d,index,&entry));uint8_t*p=malloc((size_t)entry.size),*copy=malloc((size_t)entry.size);C(p&&copy&&!gh_disc_read(d,index,0,p,(size_t)entry.size));memcpy(copy,p,(size_t)entry.size);gh_bundle b;C(!gh_bundle_open(p,(size_t)entry.size,&b));int modes[]={FE_TONEAREST,FE_UPWARD,FE_DOWNWARD,FE_TOWARDZERO};
  for(unsigned mode=0;mode<4;mode++){gh_heap*heap;gh_scene_at_manager s={0};C(!gh_heap_create(4096,&heap)&&!fesetround(modes[mode]));feraiseexcept(FE_INEXACT);int before=fetestexcept(FE_ALL_EXCEPT);
   C(gh_scene_at_initialize_units_002c0f90(&s,&b,heap,0x100,0)==GH_AT_UNSUPPORTED&&s.frontier==0x1f88a8&&!s.ready&&gh_heap_used(heap)==0x138);C(fegetround()==modes[mode]&&fetestexcept(FE_ALL_EXCEPT)==before);
@@ -34,4 +78,4 @@ int main(int argc,char**argv){gh_disc*d;size_t index;gh_disc_entry entry;C(argc=
   C(!memcmp(raw,jump.bytes,sizeof(raw)));
  }
  C(!gh_scene_at_units_release(&r101)&&!gh_heap_destroy(r101_heap));
- free(p);gh_disc_close(d);puts("PASS actualR10024sourceunits/JMP4 typedlinks, self-target isolatedallocation, strictfrontier/resume, explicitreferenceFEnv, nativeget/set ownership and realrelease");return 0;}
+ free(p);check_r200_jump_reset(d);gh_disc_close(d);puts("PASS native scene AT ownership, release, and R200 JMP3 callback reset");return 0;}
