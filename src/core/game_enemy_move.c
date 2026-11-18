@@ -5587,7 +5587,9 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const int r200_em1a_home=dependency==0x21a&&!stamp&&!p[0x1650];
     const int r200_home=work->room==0x200&&mode==6&&
         ((dependency==0x201&&stamp==0x0d)||(dependency==0x20c&&stamp==0x0c)||
-         (dependency==0x202&&stamp==1&&!p[0x1650])||r200_em1a_home);
+         (dependency==0x202&&stamp==1&&!p[0x1650])||r200_em1a_home||
+         (dependency==0x200&&stamp==2&&!p[0x1650]&&half(p+0x2f4)==0x1300&&
+          p[0x2f6]<=1&&!p[0x2f7]&&gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)));
     if(!r102&&!approach&&!camera_walk&&!explosive_escape&&!r101_home&&!r102_home&&!r102_pickup&&!r200_home&&(work->room!=0x100||
        (!em0a_formation&&(mode!=6||(dependency!=0x203&&!em00&&!em02_home&&!em0a)))))
         return stop(s,0x218c48,GH_ACTOR_MOTION_UNSUPPORTED);
