@@ -521,6 +521,68 @@ static void check_r200_jmp3_unlock(gh_audio_registry *registry,gh_disc *disc,
     gh_se_voice_destroy(voices);
 }
 
+static gh_voice_status fixed_local_variant(void *context,uint32_t *word,uint32_t *frontier)
+{
+    *word=*(const unsigned *)context;
+    *frontier=0;
+    return GH_VOICE_OK;
+}
+
+static void check_r200_stamp2_attack(gh_audio_registry *registry,gh_disc *disc,
+    gh_sound_control *control,const void *elf,size_t elf_bytes)
+{
+    size_t ses_bytes;
+    uint8_t *ses=read_asset(disc,"se/em00.ses",&ses_bytes);
+    gh_audio_token token;
+    CHECK(!gh_audio_commit_se_with_external_index(registry,8,ses,ses_bytes,disc,&token)&&
+          gh_audio_token_complete(registry,token));
+    free(ses);
+    gh_boot_work work={.room=0x200};
+    uint8_t raw[0x1980]={0};
+    memcpy(raw+0x2f4,&(const uint32_t){0x00011500},4);
+    memcpy(raw+0x2fe,&(const uint16_t){0x201},2);
+    memcpy(raw+0x564,&(const uint32_t){0x200},4);
+    memcpy(raw+0xb0,&(const float[]){3,0,0,1},16);
+    memcpy(raw+0x5a8,&(const float){1.0f},4);
+    gh_actor_model model={.bound=1,.parts_ready=1,.work=&work,
+        .root={.bytes=raw,.size=sizeof(raw),.alias_f0=raw+0xb0,.original_vtable214=0x4479c8}};
+    model.native_identity=&model;
+    unsigned variant=0;
+    uint32_t handle=0;
+    const unsigned before=transport.count;
+    gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
+    raw[0x640]=3;
+    CHECK(gh_se_voice_request_attached(voices,&model,&handle,&model,-1,8,6,0,0,
+          attached_sequence_probe,NULL,fixed_local_variant,&variant,&handle)==GH_VOICE_UNSUPPORTED&&!handle);
+    CHECK(gh_se_voice_frontier(voices)==0x2cbf78&&transport.count==before);
+    gh_se_voice_destroy(voices);
+    CHECK(!model.sound_borrowers);
+    raw[0x640]=2;
+    for(variant=0;variant<2;variant++){
+        voices=new_engine(registry,disc,control,elf,elf_bytes);
+        CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));
+        gh_voice_status status=gh_se_voice_request_attached(voices,&model,&handle,&model,-1,8,6,0,0,
+          attached_sequence_probe,NULL,fixed_local_variant,&variant,&handle);
+        if(status)fprintf(stderr,"stamp2 variant %u status=%d frontier=%X\n",
+                         variant,status,gh_se_voice_frontier(voices));
+        CHECK(!status&&handle);
+        gh_se_voice_info cue=voice_info(voices,handle);
+        CHECK(cue.pending&&cue.bank==8&&cue.program==(int16_t)(6+variant)&&cue.sample_slot==5+variant&&
+              cue.rate==11025&&cue.adsr1==0x80ff&&cue.adsr2==0x5fcb&&cue.attached_model==&model);
+        status=gh_sound_control_flush_se_002ca5d8(control,voices);
+        if(status)fprintf(stderr,"stamp2 flush status=%d frontier=%X\n",status,gh_se_voice_frontier(voices));
+        CHECK(!status);
+        cue=voice_info(voices,handle);
+        CHECK(!cue.pending&&cue.native_voice&&transport.count==before+variant+1);
+        const recorded_voice *voice=transport.voices+cue.native_voice-1;
+        CHECK(voice->channels==1&&voice->frames&&!voice->loop_frames);
+        printf("PASS actual R200 stamp2 bank8:%02X slot%u rate%u, recorded %zu mono frames PCM %016llx\n",
+            (unsigned)cue.program,(unsigned)cue.sample_slot,cue.rate,voice->frames,(unsigned long long)voice->hash);
+        gh_se_voice_destroy(voices);
+        CHECK(!model.sound_borrowers);
+    }
+}
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -564,6 +626,7 @@ int main(int argc,char **argv)
     check_r200_roulette_player(registry,disc,&control,elf,elf_bytes);
     check_devil_critical_owner(registry,disc,&control,elf,elf_bytes);
     check_r200_jmp3_unlock(registry,disc,&control,elf,elf_bytes);
+    check_r200_stamp2_attack(registry,disc,&control,elf,elf_bytes);
     ses=read_asset(disc,"se/r105.ses",&ses_bytes);
     CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
         gh_audio_token_complete(registry,token));

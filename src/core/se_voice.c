@@ -659,7 +659,12 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
      w(root->bytes+0x564)!=dependency)return 0;
   const uint16_t state=h(root->bytes+0x2f4);
   const int arena_em03=request==4&&r103_em03_voice_actor(v)&&(state==0x4e00||state==0x1500);
-  if(h(root->bytes+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03)return 0;
+  const uint8_t *actor=root->bytes;
+  const int r200_em00_stamp2=bank==8&&v->requested_bank==8&&request==6&&v->part_index==-1&&
+      v->model->work&&v->model->work->room==0x200&&root->size>0x1650&&
+      h(actor+0x2fe)==0x201&&dependency==0x200&&h(actor+0x640)==2&&!actor[0x1650]&&
+      w(actor+0x2f4)==0x00011500u;
+  if(h(actor+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03&&!r200_em00_stamp2)return 0;
  }else if(!v->combat_profile)return 0;
  const int random_variant=program==request&&!direct_five&&(!(em02||em0f)||program==4);
  const unsigned variants=random_variant?0x10185u:0x10085u;
