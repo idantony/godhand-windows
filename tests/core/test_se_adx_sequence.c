@@ -670,6 +670,10 @@ static void check_r200_stamp2_core87(gh_audio_registry *registry,gh_disc *disc,
         if(i<3){
             if(!status&&handle)status=gh_sound_control_flush_se_002ca5d8(control,voices);
             CHECK(status==GH_VOICE_UNSUPPORTED&&transport.count==before);
+            gh_se_attached_failure failure;
+            gh_se_voice_last_attached_failure(voices,&failure);
+            CHECK(failure.frontier&&failure.actor_kind==0x201&&failure.actor_dependency==0x200&&
+                  failure.actor_stamp==cases[i].stamp);
         }else{
             CHECK(!status&&handle);
             gh_se_voice_info cue=voice_info(voices,handle);

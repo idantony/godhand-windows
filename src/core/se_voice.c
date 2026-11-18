@@ -1255,7 +1255,7 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
     v->part_index==-1&&other_surface&&h(actor+0x2fe)==0x201&&!actor[0x1650]&&
     ((dependency==0x200&&h(actor+0x640)==2&&
       (w(actor+0x2f4)==0x00010600u||w(actor+0x2f4)==0x00010700u||
-       w(actor+0x2f4)==0x00011500u))||
+       w(actor+0x2f4)==0x00010900u||w(actor+0x2f4)==0x00011500u))||
      (dependency==0x21a&&!h(actor+0x640)&&
       (w(actor+0x2f4)==0x00016b00u||(state==0x0800&&phase==1&&actor[0x2f7]<=1)||
        w(actor+0x2f4)==0x00010500u||w(actor+0x2f4)==0x00010600u||
@@ -4230,10 +4230,13 @@ static void note_attached_failure(gh_se_voice_engine *s,gh_se_attached_failure f
 {
  if(!s->frontier)return;
  failure.frontier=s->frontier;
+ failure.actor_stamp=-1;
  if(model&&model->root.bytes&&model->root.size>=0x300){
   failure.actor_kind=(uint16_t)h(model->root.bytes+0x2fe);
-  if(failure.actor_kind>=0x200&&failure.actor_kind<0x300&&model->root.size>=0x568)
-   failure.actor_dependency=w(model->root.bytes+0x564);
+  if(failure.actor_kind>=0x200&&failure.actor_kind<0x300){
+   if(model->root.size>=0x568)failure.actor_dependency=w(model->root.bytes+0x564);
+   if(model->root.size>=0x642)failure.actor_stamp=h(model->root.bytes+0x640);
+  }
  }
  s->attached_failure=failure;
 }
@@ -4767,7 +4770,8 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
    if(attached){
     note_attached_failure(s,(gh_se_attached_failure){.flags=v->flags18,
         .part_index=v->part_index,.bank=v->info.bank,.program=v->info.program,
-        .during_update=1,.position_mode=v->info.position_mode,.status=attached},v->model);
+        .during_update=1,.position_mode=v->info.position_mode,.status=attached,
+        .combat_profile=v->combat_profile},v->model);
     return attached;
    }
   }

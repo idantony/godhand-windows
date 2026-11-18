@@ -80,6 +80,8 @@ typedef struct {
  uint16_t actor_kind;
  uint8_t during_update,position_mode;
  gh_voice_status status;
+ int32_t actor_stamp; /* -1 when the attached owner has no known placement stamp */
+ uint8_t combat_profile;
 } gh_se_attached_failure;
 /* Most recent attached request or update with a known original boundary. */
 void gh_se_voice_last_attached_failure(const gh_se_voice_engine *,gh_se_attached_failure *);

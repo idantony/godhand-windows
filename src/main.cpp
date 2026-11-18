@@ -1573,10 +1573,11 @@ static int run_native_application(int argc,char **argv)
     if(qa_confirm&&voice_failure.frontier&&voice_failure.frontier==app.snapshot.unavailable_entry)
         std::fprintf(stderr,"QA_ATTACHED_VOICE_FAILURE {\"pc\":\"%08X\",\"bank\":%d,\"program\":%d,\"part\":%d,"
             "\"flags\":\"%08X\",\"delay\":%d,\"status\":%d,\"update\":%u,\"position_mode\":%u,"
-            "\"actor_kind\":%u,\"actor_dependency\":%u}\n",
+            "\"actor_kind\":%u,\"actor_dependency\":%u,\"actor_stamp\":%d,\"combat_profile\":%u}\n",
             voice_failure.frontier,voice_failure.bank,voice_failure.program,voice_failure.part_index,
             voice_failure.flags,voice_failure.delay,(int)voice_failure.status,(unsigned)voice_failure.during_update,
-            (unsigned)voice_failure.position_mode,(unsigned)voice_failure.actor_kind,voice_failure.actor_dependency);
+            (unsigned)voice_failure.position_mode,(unsigned)voice_failure.actor_kind,voice_failure.actor_dependency,
+            voice_failure.actor_stamp,(unsigned)voice_failure.combat_profile);
     const bool gameplay_qa=qa_new_game||qa_load;
     if(gameplay_qa&&app.snapshot.fade){
         const auto &d=app.snapshot;const auto &fade=*d.fade;uint32_t shift=0;
