@@ -378,7 +378,7 @@ static gh_door_status scene_door_same_room(void *context,const gh_game_door *doo
     uint32_t address,uint32_t *frontier)
 {
     gh_startup_host *host=context;
-    return gh_game_services_r101_side_door_step(host->services,door,address,frontier);
+    return gh_game_services_same_room_door_step(host->services,door,address,frontier);
 }
 static gh_game_door_bindings scene_door_bindings(gh_startup_host *h,const gh_game_services_scene_view *s)
 {
@@ -386,7 +386,7 @@ static gh_game_door_bindings scene_door_bindings(gh_startup_host *h,const gh_gam
         .scenario={s->scenario_bytes,s->scenario_bytes_size,s->scenario},.messages=s->scene_ui,
         .prepare=s->prepare,.player=s->title_player,.scene_step=s->step,.fade=&h->fade,.display=&h->display,
         .external=scene_door_player_aux,.context=h,
-        .same_room=h->work.room==0x101?scene_door_same_room:NULL};
+        .same_room=(h->work.room==0x101||h->work.room==0x200)?scene_door_same_room:NULL};
     return b;
 }
 static gh_checkpoint_bindings scene_checkpoint_bindings(gh_startup_host *h,
@@ -1867,6 +1867,18 @@ static gh_action_step_status room_r102_r103_action(void *context,uint32_t entry,
     return gh_game_services_room_jump_action(host->services,&bindings,argument,frontier);
 }
 
+static gh_action_step_status room_r200_action(void *context,uint32_t entry,void *argument,
+    uint32_t *frontier)
+{
+    gh_startup_host *host=context;
+    if(entry==0x2c2138)
+        return gh_game_services_r200_gate_action(host->services,entry,argument,frontier);
+    if(entry!=0x2c2078){*frontier=entry;return GH_ACTION_STEP_UNSUPPORTED;}
+    gh_game_services_scene_view scene;
+    if(gh_game_services_get_scene_view(host->services,&scene))return GH_ACTION_STEP_ARGUMENT;
+    const gh_game_door_bindings bindings=scene_door_bindings(host,&scene);
+    return gh_game_services_room_jump_action(host->services,&bindings,argument,frontier);
+}
 static int update_state4(void *context,gh_game_loop *loop)
 {
     gh_startup_host *h=context;gh_game_services_scene_view s;(void)loop;
@@ -1883,8 +1895,8 @@ static int update_state4(void *context,gh_game_loop *loop)
                   h->work.room==0x105?gh_game_services_r105_scenery_action:
                   (h->work.room==0x102||h->work.room==0x103)?room_r102_r103_action:
                   h->work.room==0x101?room_r101_action:
-                  h->work.room==0x200?gh_game_services_r200_gate_action:NULL,
-        .context=(h->work.room==0x105||h->work.room==0x200)?(void *)h->services:(void *)h};
+                  h->work.room==0x200?room_r200_action:NULL,
+        .context=h->work.room==0x105?(void *)h->services:(void *)h};
     gh_game_scene_step_bindings b={.work=&h->work,.init=&h->game_init,.prepare=s.prepare,
         .save={h->save_bytes,sizeof(h->save_bytes)},.collision=s.collision_pairs,.actors=s.scene_tables,
         .scenario={s.scenario_bytes,s.scenario_bytes_size,s.scenario},.main_threads=h->threads,

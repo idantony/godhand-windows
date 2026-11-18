@@ -263,7 +263,10 @@ the original HUD shows ×1 at tick 1225. The isolated save-file bytes stay
 unchanged. A separate controlled replay starts with two carried keys and
 confirms the original unlock prompt. The game transfers both keys to the
 room record and resets the gate callback. The ordinary door action and
-the second key pickup remain in development.
+same-room jump then place Gene at the original JMP1 arrival point. Direct3D
+presents the fade and the resumed controller input moves Gene on the other
+side. The second key pickup on the normal route and further movement
+past the landing still need verification.
 
 The progression replay uses the earlier EV07 Start shortcut and sets the
 boss to 60 HP immediately before the original 80-point Shockwave. A separate
@@ -678,7 +681,9 @@ Gene 从 100 HP 降到 92 HP，并触发了原版受击动作。
 受击和撞墙反应。主角按录制的摇杆输入走近，在第 1221 个运行节拍拾取掉落的钥匙，
 原版 HUD 在第 1225 个节拍显示 ×1。隔离测试存档的文件内容保持一致。另一条受控回放
 预置两把钥匙，经原版提示确认后，游戏把两把钥匙存入房间记录并重置门的回调。
-普通穿门和第二把钥匙的拾取仍在开发。
+之后按原版门操作，Gene 落位在同一房间的 JMP1 到达点。Direct3D 呈现了淡入，
+恢复后的手柄输入也使 Gene 在门的另一侧移动。正常路线的第二把钥匙拾取和落位后的
+继续推进仍需验证。
 
 这条流程回放此前用了原版 Start 快捷键跳过 EV07，并在原版 80 点冲击波命中前将
 头目血量设为 60 HP。另一条满血战斗回放通过 L2 挑衅积攒斗气，闪避反击后命中两次。

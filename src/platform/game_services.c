@@ -142,7 +142,7 @@ struct gh_game_services {
  uint8_t r104_initialized;
  gh_r207_allocation r103_work;uint32_t r103_task_frontier;uint8_t r103_initialized;
  gh_at_native_unit r103_message_areas[2];
- gh_r207_allocation r101_work;uint8_t r101_init_stage,r101_gate_task_active,r101_side_door_pose_stage,r101_side_door_entry_stage;uint32_t r101_task_frontier;
+ gh_r207_allocation r101_work;uint8_t r101_init_stage,r101_gate_task_active,same_room_door_pose_stage,r101_side_door_entry_stage;uint32_t r101_task_frontier;
  gh_om376_paper r105_paper;
  gh_enemy2ad_action r105_scenery_action;
  gh_motion_sound_request r105_scenery_task_sound;
@@ -259,7 +259,7 @@ static gh_game_services_status release_r101_room_init(gh_game_services *s)
 {
  if(s->r101_work.pointer&&gh_heap_release(s->b.assets->heap,s->r101_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_ASSET,0x30ee08,0);
- s->r101_work=(gh_r207_allocation){0};s->r101_init_stage=0;s->r101_gate_task_active=0;s->r101_side_door_pose_stage=0;s->r101_side_door_entry_stage=0;s->r101_task_frontier=0;
+ s->r101_work=(gh_r207_allocation){0};s->r101_init_stage=0;s->r101_gate_task_active=0;s->same_room_door_pose_stage=0;s->r101_side_door_entry_stage=0;s->r101_task_frontier=0;
  return GH_SERVICES_OK;
 }
 static gh_game_services_status release_r200_room_init(gh_game_services *s)
@@ -3125,8 +3125,11 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,
 {
  *frontier=0x2c2078;
  const uint16_t room=services->b.work->room;
- if(room!=0x101&&room!=0x102&&room!=0x103)return GH_AT_UNSUPPORTED;
- const uint8_t index=room==0x102?2:1;
+ if(room==0x200){
+  if(!services->room_state.active||services->room_state.size<8||
+     !(u32(services->room_state.active+4)&0x04000000u))return GH_AT_UNSUPPORTED;
+ }else if(room!=0x101&&room!=0x102&&room!=0x103)return GH_AT_UNSUPPORTED;
+ const uint8_t index=room==0x200?3:room==0x102?2:1;
  const uint8_t kind=room==0x103?1:0;
  const gh_scene_at_status status=gh_scene_at_get_jump_002c2ae0(&services->scene_at,index,unit);
  if(status){*frontier=0x2c2ae0;return status;}
@@ -5120,10 +5123,13 @@ gh_scene_at_status gh_game_services_r200_action_offer(void *context,
  gh_game_services *s=context;
  if(!s||!request||!frontier)return GH_AT_ARGUMENT;
  *frontier=0x1f7858;
- if(request->argument_mode!=2||request->raw_argument||request->entry_address!=0x2c2138)
-  return GH_AT_UNSUPPORTED;
+ const int opened=request->entry_address==0x2c2078;
+ if(s->b.work->room!=0x200||request->argument_mode!=2||request->raw_argument||
+    (!opened&&request->entry_address!=0x2c2138))return GH_AT_UNSUPPORTED;
  gh_at_native_unit unit;
- if(r200_jmp3_gate_unit(s,&unit)||request->unit.bytes!=unit.bytes||
+ const gh_scene_at_status resolved=opened?room_action_jump_unit(s,&unit,frontier):
+     r200_jmp3_gate_unit(s,&unit);
+ if(resolved||request->unit.bytes!=unit.bytes||
     request->unit.size!=unit.size||request->unit.handle!=unit.handle||
     request->group!=unit.bytes[0x39]||request->mode!=unit.bytes[0x3a])
   return GH_AT_UNSUPPORTED;
@@ -5400,23 +5406,13 @@ static gh_door_status room_r101_side_entry_00001490(gh_game_services *s,uint32_t
  return GH_DOOR_OK;
 }
 
-gh_door_status gh_game_services_r101_side_door_step(gh_game_services *s,const gh_game_door *door,
- uint32_t address,uint32_t *frontier)
+static gh_door_status room_same_door_pose(gh_game_services *s,const gh_game_door *door,
+ uint32_t *frontier)
 {
- if(!s||!door||!frontier)return GH_DOOR_ARGUMENT;
- *frontier=address;
- const uint32_t entry=u32(s->scenario_scalar+0xf4);
- const uint32_t argument=u32(s->scenario_scalar+0xf8);
- if(door!=&s->door||s->b.work->room!=0x101||door->target_room!=-1||
-    entry!=0x1490||(argument!=2&&argument!=3)||door->point!=5-argument)
-  return GH_DOOR_UNSUPPORTED;
- if(address==0x2c4de0)
-  return room_r101_side_entry_00001490(s,argument,frontier);
- if(address!=0x2c4440)return GH_DOOR_UNSUPPORTED;
  gh_title_player_view *player=&s->title_player.view;
  if(!s->title_player.ready||!player->bytes||!player->alias_f0)return GH_DOOR_UNSUPPORTED;
  uint8_t *actor=player->bytes;
- if(s->r101_side_door_pose_stage==0){
+ if(s->same_room_door_pose_stage==0){
   const uint32_t angles[3]={0,door->yaw_bits,0};
   if(room_r100_successor_player(s,door->position_bits,angles,frontier))
    return GH_DOOR_UNSUPPORTED;
@@ -5429,23 +5425,46 @@ gh_door_status gh_game_services_r101_side_door_step(gh_game_services *s,const gh
      gh_actor_matrix_product_00147548(translation,rotation,matrix,GH_STATIC_BINARY32_REFERENCE,frontier))
    return GH_DOOR_UNSUPPORTED;
   memcpy(actor+0x80,matrix,sizeof(matrix));
-  s->r101_side_door_pose_stage=1;
+  s->same_room_door_pose_stage=1;
  }
- if(s->r101_side_door_pose_stage==1){
+ if(s->same_room_door_pose_stage==1){
   if(room_soft_end_clear(s,player,frontier))return GH_DOOR_UNSUPPORTED;
   uint8_t *work=(uint8_t *)s->b.work;
   w32(work+0x5d8,u32(work+0x5d8)&0xffdfffffu);
-  s->r101_side_door_pose_stage=2;
+  s->same_room_door_pose_stage=2;
  }
- if(s->r101_side_door_pose_stage==2){
+ if(s->same_room_door_pose_stage==2){
   if(room_soft_end_camera_both(s,frontier))return GH_DOOR_UNSUPPORTED;
-  s->r101_side_door_pose_stage=3;
+  s->same_room_door_pose_stage=3;
  }
  if(room_soft_end_camera_both(s,frontier))return GH_DOOR_UNSUPPORTED;
  s->scenario_scalar[0x111]=0;
- s->r101_side_door_pose_stage=0;
+ s->same_room_door_pose_stage=0;
  *frontier=0;
  return GH_DOOR_OK;
+}
+
+gh_door_status gh_game_services_same_room_door_step(gh_game_services *s,const gh_game_door *door,
+ uint32_t address,uint32_t *frontier)
+{
+ if(!s||!door||!frontier)return GH_DOOR_ARGUMENT;
+ *frontier=address;
+ if(door!=&s->door||door->target_room!=-1)return GH_DOOR_UNSUPPORTED;
+ const uint32_t entry=u32(s->scenario_scalar+0xf4);
+ const uint32_t argument=u32(s->scenario_scalar+0xf8);
+ if(s->b.work->room==0x101){
+  if(entry!=0x1490||(argument!=2&&argument!=3)||door->point!=5-argument)
+   return GH_DOOR_UNSUPPORTED;
+  if(address==0x2c4de0)return room_r101_side_entry_00001490(s,argument,frontier);
+ }else if(s->b.work->room==0x200){
+  gh_at_native_unit unit;
+  uint32_t pc;
+  if(room_action_jump_unit(s,&unit,&pc)||door->kind!=0||door->point!=1||
+     door->flags!=2||entry)return GH_DOOR_UNSUPPORTED;
+  if(address==0x2c4de0){*frontier=0;return GH_DOOR_OK;}
+ }else return GH_DOOR_UNSUPPORTED;
+ if(address!=0x2c4440)return GH_DOOR_UNSUPPORTED;
+ return room_same_door_pose(s,door,frontier);
 }
 
 static gh_r100_script_status room_r100_scripts_bind(gh_game_services*s){
