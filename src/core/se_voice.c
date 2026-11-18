@@ -2065,6 +2065,7 @@ static int core_enemy_attack_profile(const struct voice *v,int16_t bank,int16_t 
      root->size>0x1650&&h(r200_actor+0x2fe)==0x201&&
      ((dependency==0x202&&h(r200_actor+0x640)==1&&!program82)||
       (dependency==0x21a&&!h(r200_actor+0x640)&&(program82||program==0x83||program==0x87))||
+      (dependency==0x200&&h(r200_actor+0x640)==2&&program==0x87)||
       (dependency==0x201&&(h(r200_actor+0x640)==6||h(r200_actor+0x640)==7)&&
        (program==0x83||program==0x87)))&&
      !r200_actor[0x1650]&&w(r200_actor+0x2f4)==0x00011500u;
