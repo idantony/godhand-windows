@@ -593,12 +593,12 @@ static gh_voice_status surface_probe(void *context,const float position[4],int u
 }
 
 static void check_r200_stamp2_surface_cue(gh_audio_registry *registry,gh_disc *disc,
-    gh_sound_control *control,const void *elf,size_t elf_bytes)
+    gh_sound_control *control,const void *elf,size_t elf_bytes,uint32_t state)
 {
     gh_boot_work work={.room=0x200};
     gh_game_scene_tables tables={0};
     uint8_t raw[0x1980]={0};
-    memcpy(raw+0x2f4,&(const uint32_t){0x00011500},4);
+    memcpy(raw+0x2f4,&state,sizeof(state));
     memcpy(raw+0x2fe,&(const uint16_t){0x201},2);
     memcpy(raw+0x564,&(const uint32_t){0x200},4);
     memcpy(raw+0xb0,&(const float[]){3,0,0,1},16);
@@ -614,9 +614,14 @@ static void check_r200_stamp2_surface_cue(gh_audio_registry *registry,gh_disc *d
     CHECK(gh_se_voice_request_attached(voices,&model,&handle,&model,-1,0,0xb6,0,0,
           surface_probe,&tables,fixed_local_variant,&variant,&handle)==GH_VOICE_UNSUPPORTED&&!handle);
     CHECK(gh_se_voice_frontier(voices)==0x2cbf78&&transport.count==before);
+    raw[0x640]=2;
+    raw[0x2f7]=2;
+    CHECK(gh_se_voice_request_attached(voices,&model,&handle,&model,-1,0,0xb6,0,0,
+          surface_probe,&tables,fixed_local_variant,&variant,&handle)==GH_VOICE_UNSUPPORTED&&!handle);
+    CHECK(gh_se_voice_frontier(voices)==0x2cbf78&&transport.count==before);
+    raw[0x2f7]=(uint8_t)(state>>24);
     gh_se_voice_destroy(voices);
     CHECK(!model.sound_borrowers);
-    raw[0x640]=2;
     for(variant=0;variant<2;variant++){
         voices=new_engine(registry,disc,control,elf,elf_bytes);
         CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));
@@ -786,7 +791,8 @@ int main(int argc,char **argv)
     check_r200_roulette_player(registry,disc,&control,elf,elf_bytes);
     check_devil_critical_owner(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_core8d(registry,disc,&control,elf,elf_bytes);
-    check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes);
+    check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes,0x00011500);
+    check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes,0x01010800);
     check_r200_stamp2_core87(registry,disc,&control,elf,elf_bytes);
     check_r200_jmp3_unlock(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_attack(registry,disc,&control,elf,elf_bytes);
