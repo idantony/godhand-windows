@@ -386,6 +386,38 @@ int main(int argc, char **argv) {
         CHECK(arena_ui.active_head == -1 && confirms == (unsigned)index + 1 &&
             maximum[0] == 45 && maximum[1] == (index ? 36 : 0));
     }
+    size_t road_size;
+    uint8_t *road_data = load(disc, "st2/r200.dat", &road_size);
+    gh_bundle road;
+    CHECK(!gh_bundle_open(road_data, road_size, &road));
+    gh_boot_work road_work = {.room = 0x200, .language = 1};
+    gh_game_scene_ui road_ui = {0};
+    CHECK(!gh_scene_font_bind_002a4c38(&fonts, &road, road_work.language));
+    CHECK(!gh_scene_message_initialize_002aea18(&road_ui, &arena_menu, &road, road_work.language));
+    for (uint16_t message_id = 0x1000; message_id <= 0x1001; ++message_id) {
+        uint16_t work_id;
+        CHECK(!gh_scene_message_create_002aeb68(&road_ui, &road_work, message_id, &work_id, &frontier));
+        CHECK(work_id != UINT16_MAX && !frontier);
+        size_t maximum = 0;
+        unsigned waiting_ticks = 0;
+        for (unsigned tick = 0; tick < 240 && road_ui.active_head >= 0; ++tick) {
+            const unsigned slot = (unsigned)road_ui.active_head;
+            const int waiting = road_ui.blocks[slot].payload[0] == 3;
+            if (waiting) ++waiting_ticks;
+            put_word((uint8_t *)&road_work + 0x178, waiting && waiting_ticks == 4 ? 0x10 : 0);
+            CHECK(!gh_scene_message_update_002aefa8(&road_ui, &road_work, &frontier) && !frontier);
+            if (road_ui.active_head < 0) break;
+            CHECK(road_ui.sources[slot].cursor_7c == 0);
+            draw.last_batch = 0;
+            CHECK(!gh_scene_message_render_002af028(&road_ui, &road_work, &fonts, &display,
+                palette, capture_glyph, &draw, &frontier) && !frontier);
+            if (draw.last_batch > maximum) maximum = draw.last_batch;
+        }
+        CHECK(road_ui.active_head == -1 && waiting_ticks == 4);
+        CHECK(maximum == (size_t)(message_id == 0x1000 ? 52 : 25));
+    }
+    free(road_data);
+    puts("PASS actual R200 locked and unlocked JMP3 room text and confirmation");
     free(arena_data);
     free(lang_data);
     free(room_data);

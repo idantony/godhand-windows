@@ -348,9 +348,12 @@ gh_scene_ui_status gh_scene_message_render_002af028(gh_game_scene_ui *ui,
     if(work->language&&block->next==-1&&!p[0xa4-0xc]&&
        ((work->room==0x103&&(id==0x1000||id==0x1001))||
         (work->room==0x101&&(id==0x3002||id==0x3003))||
-        (work->room==0x200&&id==0x1000&&source->primary.bytes&&source->primary.size>=110&&
-         half(source->primary.bytes+38)==0xa001&&half(source->primary.bytes+106)==0xa301&&
-         half(source->primary.bytes+108)==0x8001)))
+        (work->room==0x200&&source->primary.bytes&&
+         ((id==0x1000&&source->primary.size>=110&&
+           half(source->primary.bytes+38)==0xa001&&half(source->primary.bytes+106)==0xa301&&
+           half(source->primary.bytes+108)==0x8001)||
+          (id==0x1001&&source->primary.size>=54&&
+           half(source->primary.bytes+50)==0xa301&&half(source->primary.bytes+52)==0x8001)))))
         return message_page(block,source,font,display,palette,emit,context,MESSAGE_ROOM_TEXT,frontier);
     if (!work->language || block->next != -1 || p[0xa4 - 0xc] || !source->bound ||
         source->ruby.bytes || source->ruby.size || !source->primary.bytes ||

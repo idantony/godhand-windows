@@ -5058,12 +5058,31 @@ static void room_r200_jmp3_key_notice_00001208(void *context,int32_t argument)
 {
  gh_game_services *s=context;
  (void)argument;
- /* REL1208 calls getKeyNum, then invokes the null-camera up-cut inline. */
- if((int32_t)u32(s->b.save.bytes+0x6c)>=2){
-  s->r200_task_frontier=0x126c;
+ uint32_t *frontier=&s->r200_task_frontier;
+ uint8_t *keys=s->b.save.bytes+0x6c;
+ if((int32_t)u32(keys)<2){
+  (void)room_message_inline_002c41c8(s,0x1000,frontier);
   return;
  }
- (void)room_message_inline_002c41c8(s,0x1000,&s->r200_task_frontier);
+ if(!s->room_state.active||s->room_state.size<0x1618){
+  *frontier=0x12b8;
+  return;
+ }
+ if(room_r100_program_se(s,0x14,frontier))return;
+ if(room_message_inline_002c41c8(s,0x1001,frontier))return;
+
+ gh_at_native_unit jump;
+ if(r200_jmp3_gate_unit(s,&jump)){
+  *frontier=0x2c2ae0;
+  return;
+ }
+ /* REL 12B8 uses RoomSave free[1]. Read the carried count after the up-cut. */
+ uint8_t *deposited=s->room_state.active+0x1614;
+ w32(deposited,u32(deposited)+u32(keys));
+ w32(keys,0);
+ uint8_t *flags=s->room_state.active+4;
+ w32(flags,u32(flags)|0x04000000u);
+ if(gh_scene_at_reset_unit_002c2808(&s->scene_at,jump))*frontier=0x2c2808;
 }
 
 gh_action_step_status gh_game_services_r200_gate_action(void *context,uint32_t entry,
