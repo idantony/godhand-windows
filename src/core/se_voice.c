@@ -1851,7 +1851,8 @@ static int core_enemy_turn_profile(const struct voice *v,int16_t bank,int16_t pr
          /* EM01.DAT rows 3D4, 3DC and 3EC submit CORE8D during 6C. */
          (h(actor+0x640)==7&&w(actor+0x2f4)==0x00016c00u)||
          (h(actor+0x2f4)==0x0800&&actor[0x2f6]==1&&actor[0x2f7]<=1)))||
-       (w(actor+0x564)==0x200&&h(actor+0x640)==2&&w(actor+0x2f4)==0x00016b00u)||
+       (w(actor+0x564)==0x200&&h(actor+0x640)==2&&
+        (w(actor+0x2f4)==0x00016b00u||w(actor+0x2f4)==0x01010800u))||
        (w(actor+0x564)==0x21a&&!h(actor+0x640)&&
         (w(actor+0x2f4)==0x00010d01u||
          (h(actor+0x2f4)==0x0800&&actor[0x2f6]==1&&actor[0x2f7]<=1)))||

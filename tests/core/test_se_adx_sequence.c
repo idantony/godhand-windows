@@ -694,6 +694,55 @@ static void check_r200_stamp2_core87(gh_audio_registry *registry,gh_disc *disc,
     }
 }
 
+static void check_r200_stamp2_core8d(gh_audio_registry *registry,gh_disc *disc,
+    gh_sound_control *control,const void *elf,size_t elf_bytes)
+{
+    const struct {uint8_t stamp,phase,variant;int16_t program;} cases[]={
+        {3,1,1,0x8d},{2,2,1,0x8d},{2,1,0,0x8d},{2,1,1,0x8e},{2,1,1,0x8d}};
+    const unsigned before=transport.count;
+    gh_boot_work work={.room=0x200};
+    gh_game_scene_tables tables={0};
+    uint8_t raw[0x1980]={0};
+    memcpy(raw+0x2f4,&(const uint32_t){0x01010800},4);
+    memcpy(raw+0x2fe,&(const uint16_t){0x201},2);
+    memcpy(raw+0x564,&(const uint32_t){0x200},4);
+    memcpy(raw+0xb0,&(const float[]){3,0,0,1},16);
+    memcpy(raw+0x5a8,&(const float){1.0f},4);
+    gh_actor_model model={.bound=1,.parts_ready=1,.work=&work,
+        .root={.bytes=raw,.size=sizeof(raw),.alias_f0=raw+0xb0,.original_vtable214=0x4479c8}};
+    model.native_identity=&model;
+    for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);++i){
+        raw[0x640]=cases[i].stamp;
+        raw[0x2f6]=cases[i].phase;
+        raw[0x2f7]=cases[i].variant;
+        gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
+        CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));
+        uint32_t handle=0;
+        gh_voice_status status=gh_se_voice_request_attached(voices,&model,&handle,&model,-1,0,cases[i].program,0,0,
+            surface_probe,&tables,NULL,NULL,&handle);
+        if(i+1<sizeof(cases)/sizeof(*cases)){
+            if(!status&&handle)status=gh_sound_control_flush_se_002ca5d8(control,voices);
+            CHECK(status==GH_VOICE_UNSUPPORTED&&transport.count==before);
+        }else{
+            CHECK(!status&&handle);
+            gh_se_voice_info cue=voice_info(voices,handle);
+            CHECK(cue.pending&&cue.bank==0&&cue.program==0x8d&&cue.sample_slot==92&&cue.rate==16000&&
+                  cue.adsr1==0x80ff&&cue.adsr2==0x5fc0&&cue.attached_model==&model);
+            status=gh_sound_control_flush_se_002ca5d8(control,voices);
+            if(status)fprintf(stderr,"stamp2 8D flush status=%d frontier=%X\n",status,gh_se_voice_frontier(voices));
+            CHECK(!status);
+            cue=voice_info(voices,handle);
+            CHECK(!cue.pending&&cue.native_voice&&transport.count==before+1);
+            const recorded_voice *voice=transport.voices+cue.native_voice-1;
+            CHECK(voice->channels==1&&voice->frames&&!voice->loop_frames);
+            printf("PASS actual R200 stamp2 CORE0:8D slot92 rate16000, recorded %zu mono frames PCM %016llx; neighboring owners rejected\n",
+                voice->frames,(unsigned long long)voice->hash);
+        }
+        gh_se_voice_destroy(voices);
+        CHECK(!model.sound_borrowers);
+    }
+}
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -736,6 +785,7 @@ int main(int argc,char **argv)
     check_paired_player_grab(registry,disc,&control,elf,elf_bytes,0x105);
     check_r200_roulette_player(registry,disc,&control,elf,elf_bytes);
     check_devil_critical_owner(registry,disc,&control,elf,elf_bytes);
+    check_r200_stamp2_core8d(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_core87(registry,disc,&control,elf,elf_bytes);
     check_r200_jmp3_unlock(registry,disc,&control,elf,elf_bytes);
