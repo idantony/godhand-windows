@@ -3,6 +3,30 @@
 Updated 2026-11-15 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
+## 2026-12-01 shared build maintenance
+
+- The user requested recycling old generated builds and one clean rebuild.
+  Main and test/inspection tools now use two stable roots through
+  tools/build-project.py. Default all runs native verification, links the
+  main program, and builds the Windows inspection targets. --only main
+  builds only the main program. --only test-tools verifies the core and
+  builds the inspection targets. Use canonical .work/builds/main and
+  .work/builds/test-tools with the shared .work/cache/windows-objects
+  and .work/cache/zig-global. Repeated checks update these roots.
+- The clean shared build passed 390 native checks, plus both original-ISO
+  ADX comparisons using the retained vgmstream WAVs. RNG validation passed
+  20544 exact modeled comparisons against the freshly built DLL. The main
+  Windows link reused all 384 core objects, and all eight Windows inspection
+  targets built. The bounded hidden native smoke presented the MC interface
+  with no graphics errors. Main, tools and common cache total about 1.73 GiB.
+- Keep captures, logs, receipts, private source variants and original data
+  outside recycled build/cache directories. For concurrent incompatible
+  source variants, retain separate outputs as needed and share the
+  content-addressed object cache. A dated receipt can pin the executable
+  and source hashes without retaining another full build directory.
+- The maintenance manifest and recycle receipts are under
+  .work/tools/build-maintenance-20261201. Feature-port work remains paused.
+
 ## Current verified checkpoints
 
 - Exact267 `room-transition-267-r105-emad-alpha` completes 34 original

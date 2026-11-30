@@ -411,6 +411,23 @@ python -B .\tools\build-native.py
 python -B .\tools\verify_rng.py
 ```
 
+For the complete shared build, run `python -B tools/build-project.py`. It first
+runs native module verification, then builds the main Windows program and all
+Windows inspection tools. The two stable roots are `.work/builds/main` and
+`.work/builds/test-tools` in the canonical project, sharing `.work/cache` so
+unchanged core objects compile once. Use `--only main` to build the program or
+`--only test-tools` to verify modules and build the inspection tools. The entry
+supports `--jobs 4`, `--hardware-audio` and `--movie-codec PATH` and updates
+existing outputs. `GODHAND_WORK_ROOT` can override the canonical work root.
+
+运行 `python -B tools/build-project.py` 会先执行原生模块验证，再构建 Windows
+主程序与全部 Windows 检查工具。正式产物固定在主项目
+`.work/builds/main`，测试及工具固定在 `.work/builds/test-tools`，共用
+`.work/cache`，未变化的核心对象只编译一次。`--only main` 或
+`--only test-tools` 分别用于单独构建主程序，以及验证模块并构建检查工具。
+支持 `--jobs 4`、`--hardware-audio` 和 `--movie-codec PATH`，重复运行会更新
+已有产物。`GODHAND_WORK_ROOT` 可覆盖主项目工作目录。
+
 The optional Windows presentation target needs Windows SDK x64 import libraries
 for D3D11/DXGI/D3DCompiler, a hardware D3D11 device and an audio device. Movie0
 requires an explicit FFmpeg executable; the tested build is Gyan FFmpeg9.0.2
