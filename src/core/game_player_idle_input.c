@@ -227,11 +227,15 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
   const int buffered_square=(r104_backflip||r104_side_dodge||r104_taunt)&&(seq&0x10u)&&p[0x621]&&
        !p[0x622]&&!p[0x623]&&!p[0x624]&&!(pressed&7u);
   const int buffered_attack=buffered_triangle||buffered_square||buffered_reaction_square;
-  if(buffered_attack)s->phase=4;
+  /* Actual123AB8 requires bit10 before123AE0 tests the fresh R2 edge.
+   * Reuse123ACC's phase4 readiness/fallthrough even when the motion just
+   * ended and cleared packed state. Bit40 alone never opens this branch. */
+  const int mode_one_r2=(seq&0x10u)&&(pressed&2u);
+  if(buffered_attack||mode_one_r2)s->phase=4;
   else if(seq&0x40u){
    /* 123AB8 bypasses the attack dispatch while this taunt frame lacks bit10. */
    const int taunt_attack_closed=r104_taunt&&!(seq&0x10u);
-   if(!taunt_attack_closed&&(pressed&3u||p[0x621]||p[0x622]||p[0x623]||p[0x624]))
+   if(!taunt_attack_closed&&(pressed&1u||p[0x621]||p[0x622]||p[0x623]||p[0x624]))
     return fail(s,0x123acc,GH_PLAYER_FRAME_UNSUPPORTED);
    if(!b->auxiliary_bindings_known||b->aux_698||b->aux_6a0||w(p+0x698)||w(p+0x6a0))
     return fail(s,0x1240f8,GH_PLAYER_FRAME_UNSUPPORTED);
@@ -245,7 +249,7 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
     return status?fail(s,pc,status):done(s,out,1);
    }
   }
-  if(!buffered_attack){
+  if(!buffered_attack&&!mode_one_r2){
    if(seq&0x10u){
     put(p+0x15f4,w(p+0x15f4)|0x400u);
     if(pressed&4u)return transition(s,out,4,0);
