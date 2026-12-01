@@ -4,6 +4,29 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## R200 player damage / R200 玩家受击 — 2026-12-02
+
+In a controlled R200 replay the enemy hit the player three times. HP went
+from 100 to 92, 84 and 72 at ticks 1568, 1577 and 1584. CPU and Direct3D
+agreed on all 1,620 input and state/RNG records. Direct3D presented 1,316
+scene frames. The renderer, graphics device, post-processing and window
+reported zero errors. Both runs reached enemy recovery at 0023C620 and left
+the original-format test card unchanged. This card begins with two keys.
+
+A separate CPU replay used a direct R200 diagnostic card with zero starting
+keys and its archived controller tape. It entered gameplay at tick 611 and
+stopped at the Roulette command entry (00125F38) at tick 1017. All 1,017
+applied input samples matched the tape. The run ended before a key pickup.
+
+同一份 R200 受控存档中，敌人三次命中玩家。在第 1568、1577 和 1584 个节拍，
+HP 从 100 依次降至 92、84、72。CPU 与 Direct3D 的 1,620 条输入及状态、随机数
+记录逐条一致。显卡实际呈现 1,316 个场景帧，渲染、显卡、后处理和窗口错误均为零。
+两条回放都停在敌人收招入口 0023C620，存档字节未变。本条路线起始已有两把钥匙。
+
+零钥匙的 R200 直达诊断档使用原手柄录像做了 CPU 回放。第 611 步进入可操作场景，
+第 1017 步停在轮盘命令入口 00125F38。实际消费的 1,017 条手柄输入与录像相同，
+这轮尚未走到拾钥匙事件。
+
 ## R200 ESP24 continuation — 2026-12-01
 
 The earlier corrected controlled Windows replay matched 1,540 state/RNG records

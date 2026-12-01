@@ -2,6 +2,7 @@
 import importlib.util
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -57,6 +58,35 @@ class UnifiedBuildTests(unittest.TestCase):
             with patch("builtins.print"), patch.object(build.subprocess, "run", side_effect=outcomes) as run:
                 self.assertEqual(build.main([]), 7)
                 self.assertEqual(run.call_count, failure_at + 1)
+
+    def test_archive_report_forwarded_only_to_native_verification(self):
+        with tempfile.TemporaryDirectory() as folder:
+            report = Path(folder) / "fresh.json"
+            for only in ("all", "test-tools"):
+                commands = self.commands(["--only", only, "--archive-report", str(report)])
+                self.assertEqual(commands[0][commands[0].index("--archive-report") + 1],
+                                 str(report.resolve()))
+                self.assertTrue(all("--archive-report" not in c for c in commands[1:]))
+                self.assertFalse(report.exists())
+
+    def test_archive_report_rejects_main_without_running_child(self):
+        with patch.object(build.subprocess, "run") as run, patch("sys.stderr") as stderr:
+            with self.assertRaises(SystemExit) as error:
+                build.main(["--only", "main", "--archive-report", "fresh.json"])
+            self.assertEqual(error.exception.code, 2)
+            self.assertIn("requires native verification", "".join(c.args[0] for c in stderr.write.call_args_list))
+            run.assert_not_called()
+
+    def test_existing_archive_report_is_preserved_without_running_child(self):
+        with tempfile.TemporaryDirectory() as folder:
+            report = Path(folder) / "existing.json"
+            report.write_bytes(b"existing evidence\n")
+            with patch.object(build.subprocess, "run") as run, patch("sys.stderr"):
+                with self.assertRaises(SystemExit) as error:
+                    build.main(["--archive-report", str(report)])
+                self.assertEqual(error.exception.code, 2)
+                run.assert_not_called()
+            self.assertEqual(report.read_bytes(), b"existing evidence\n")
 
     def test_invalid_jobs_never_runs_child(self):
         with patch.object(build.subprocess, "run") as run:

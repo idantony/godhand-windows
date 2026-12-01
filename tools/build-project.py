@@ -24,6 +24,8 @@ def build_commands(args, project=PROJECT):
                     "--scratch", str(tools_root), *common]
     if args.hardware_audio:
         verification.append("--hardware-audio")
+    if args.archive_report is not None:
+        verification.extend(["--archive-report", str(args.archive_report.resolve())])
     for name in ("movie_codec", "adx_reference_wave", "event_adx_reference_wave"):
         value = getattr(args, name)
         if value is not None:
@@ -51,9 +53,16 @@ def main(argv=None):
                  "adx-reference-wave", "event-adx-reference-wave"):
         parser.add_argument("--" + name, type=Path)
     parser.add_argument("--hardware-audio", action="store_true")
+    parser.add_argument("--archive-report", type=Path, metavar="FRESH_PATH",
+                        help="preserve the native verification report in a new file (never overwrite)")
     args = parser.parse_args(argv)
     if not 1 <= args.jobs <= 16:
         parser.error("--jobs must be in 1..16")
+    if args.archive_report is not None:
+        if args.only == "main":
+            parser.error("--archive-report requires native verification; use --only all or test-tools")
+        if args.archive_report.exists():
+            parser.error("--archive-report must be a new file; existing evidence is preserved")
     for command in build_commands(args):
         print(subprocess.list2cmdline(command), flush=True)
         result = subprocess.run(command, cwd=PROJECT)

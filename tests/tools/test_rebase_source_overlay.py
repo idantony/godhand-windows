@@ -5,8 +5,10 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import sys
 
 PROJECT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT / "tools"))
 spec = importlib.util.spec_from_file_location("rebase_overlay", PROJECT / "tools/rebase-source-overlay.py")
 tool = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tool)

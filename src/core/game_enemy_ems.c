@@ -61,6 +61,20 @@ struct gh_enemy_ems {
     uint8_t running, closing;
 };
 
+const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *owner,const gh_title_player_view *view)
+{
+ if(!owner||!view)return NULL;
+ for(unsigned i=0;i<EMS_ROWS;++i){
+  const ems_entry *row=&owner->entries[i];
+  if(!row->enemy202||row->actor!=&row->enemy202->entry.object||
+     view!=&row->actor->view)continue;
+  const gh_actor_model *model=&row->enemy202->entry.initialize.model.model;
+  if(model->enemy_entry!=&row->enemy202->entry||!gh_enemy_entry_model_is_r200(model))return NULL;
+  return model;
+ }
+ return NULL;
+}
+
 static gh_scene_placement_status motion_error(gh_actor_motion_status status)
 {
     switch(status) {

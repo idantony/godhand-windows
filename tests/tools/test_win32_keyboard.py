@@ -89,7 +89,9 @@ class KeyboardTimeline(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "requires an actual Win32 window")
     def test_real_hidden_window_receives_only_owned_extended_key(self):
-        with subprocess.Popen([sys.executable, "-B", "-c", WINDOW_FIXTURE],
+        # Windows venv python.exe redirects to a different PID. Start the base
+        # interpreter so the fixture HWND is owned by this exact Popen child.
+        with subprocess.Popen([sys._base_executable, "-B", "-c", WINDOW_FIXTURE],
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                               creationflags=subprocess.CREATE_NO_WINDOW) as child:
             try:
@@ -99,6 +101,13 @@ class KeyboardTimeline(unittest.TestCase):
                 keyboard.post(7)
                 keyboard.replay([event(0.05, 256, 39), event(0.1, 257, 39)], time.monotonic())
                 stdout, stderr = child.communicate(timeout=4)
+            except RuntimeError as error:
+                fixture_returncode = child.poll()
+                if fixture_returncode is None:
+                    child.terminate()
+                failed_stdout, failed_stderr = child.communicate(timeout=4)
+                raise RuntimeError(f"{error}; fixture exit before cleanup={fixture_returncode}; "
+                                   f"stdout={failed_stdout!r}; stderr={failed_stderr!r}") from error
             finally:
                 if child.poll() is None:
                     child.terminate()

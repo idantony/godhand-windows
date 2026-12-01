@@ -2,6 +2,17 @@
 
 [English](#english) · [简体中文](#简体中文)
 
+**Latest Windows check · 最近一次 Windows 验证 · 2026-12-02**
+
+| R200 replay / R200 回放 | Verified result / 实测结果 |
+| --- | --- |
+| CPU and Direct3D / CPU 与显卡 | 1,620 matching input and state/RNG records / 1,620 条输入和状态、随机数记录逐条一致 |
+| Player HP / 玩家生命值 | 100 → 92 → 84 → 72 |
+| Direct3D scene frames / 实际呈现的场景帧 | 1,316 |
+
+This run starts with two keys and stops during the enemy's recovery.
+本次从预置两把钥匙的存档开始，停在敌人收招阶段。[Run details / 验证详情](docs/PROGRESS.md)
+
 ## English
 
 Recover readable source for the original PS2 **God Hand**, preserve its gameplay

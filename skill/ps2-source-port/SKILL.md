@@ -164,6 +164,14 @@ empty table slots distinct from invalid offsets. Use the native startup path to
 verify the composed result and expose dependencies outside the fixture.
 If multiple native guards report the same original address, record which
 source branch fired and its live predicates before changing eligibility.
+When a replay reaches a consumer and its focused test stops earlier, log the
+same candidate at the same producer operation on both sides. Compare the
+decisions in execution order before comparing world-space values from
+different setups. Use [compare-probe-fields.py](scripts/compare-probe-fields.py)
+with the two logs, `--tag` and ordered `--fields`. Use `--reference-where` and
+`--fixture-where FIELD=JSON_VALUE` to identify one candidate per log. A missing
+field means that decision is unobserved. Preserve the failing pair before
+changing the fixture and verify that the real producer publishes the result.
 Where useful,
 compare actual instruction words with native output using a small offline model
 or isolated oracle. Record supported instructions, inputs, states and raw return
@@ -269,6 +277,11 @@ record tags and a shared exclusive tick limit to verify an archived replay
 prefix. Its comparison function accepts a live line stream and returns at the
 first difference. Keep the replay runner responsible for the process lifetime,
 input hashes, and terminal-state verification beyond that prefix.
+For PID-scoped Windows input tests using a Python fixture, verify that the
+process object belongs to the interpreter that creates the window. A Windows
+virtual-environment launcher can create a child interpreter with a different
+PID. Launch the base interpreter for that fixture and retain the window's
+owner/class/visibility checks.
 For older plain-text traces, repeat `--text-prefix` for each record prefix
 followed by `tickN` or `tick=N`. Combine `--tag` and `--text-prefix` when
 input, state and actual presentation are written in different formats. The

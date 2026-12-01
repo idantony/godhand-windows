@@ -40,10 +40,12 @@ typedef gh_player_frame_status (*gh_player_damage_positioned_effect)(void *,cons
 typedef gh_player_frame_status (*gh_player_damage_callee)(void *,const struct gh_player_frame_bindings *,uint32_t *);
 typedef gh_player_frame_status (*gh_player_paper_release)(void *,
     const gh_title_player_view *,gh_core_save_view,uint32_t *);
+struct gh_enemy_ems;
 typedef struct gh_player_frame_bindings {gh_game_title_player *player;gh_boot_work *work;gh_game_init_state *init;gh_game_pl_camera *camera;
  gh_core_save_view save;gh_scene_scenario_view scenario;const gh_effect_release_bindings *effects;
  const gh_title_player_view *current_player;const void *elf;size_t elf_bytes;gh_camera_numeric_policy numeric_policy;gh_player_frame_effect_create effect_create;void *effect_context;
  gh_scene_at_manager *scene_at;const gh_hitarea_object *take_object;gh_hitarea_object *give_objects;gh_game_collision_solids *solids;
+ struct gh_enemy_ems *enemies; /* SAME canonical room EMS; borrowed across the frame. */
  gh_collision_pairs *collision_pairs; /* canonical original 005E8040 */
  uint8_t take_binding_known,give_binding_known,give_present_mask;
  /* SAME factory/model/rate; original idle Begin requires blendFrames10.

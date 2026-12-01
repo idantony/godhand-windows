@@ -9,6 +9,37 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def write_progress(target, progress):
+    """Keep this early-R100 exporter from replacing later curated milestones."""
+    def has_unhandled_fields(old, new):
+        return isinstance(old, dict) and (
+            not isinstance(new, dict) or any(
+                key not in new or has_unhandled_fields(value, new[key])
+                for key, value in old.items()))
+
+    if target.exists():
+        existing = json.loads(target.read_text(encoding="utf-8-sig"))
+        # Later public summaries are curated independently of these early receipts.
+        # Refuse rather than merge old execution facts into a newer milestone.
+        stages = {
+            "native-windows-original-title-scene",
+            "native-windows-new-game-R100-construction",
+            "native-windows-R100-object-updates",
+            "native-windows-R100-player-child-update",
+            "native-windows-R100-update-entry",
+            "native-windows-R100-first-visible-room-frame",
+            "native-windows-R100-first-player-hit",
+            "native-windows-R100-world-layer-opening-fade",
+        }
+        if (not isinstance(existing, dict)
+                or existing.get("schema_version") != progress["schema_version"]
+                or existing.get("stage") not in stages
+                or has_unhandled_fields(existing, progress)):
+            raise SystemExit("Refusing to overwrite later or extended curated progress with the early-R100 exporter; existing progress is unchanged")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(progress, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def read(name):
     return json.loads((ROOT / "analysis" / name).read_text(encoding="utf-8-sig"))
 
@@ -89,6 +120,8 @@ def presented_scene_summary(scratch, source_root, execution, window_build):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "docs/progress.json",
+                        help="Export this early R100 evidence to a separate JSON file if later milestones exist")
     parser.add_argument("--verified-source-root", type=Path,
                         help="Validate a recorded immutable source copy while workers continue editing")
     parser.add_argument("--world-layer-proof", type=Path,
@@ -233,9 +266,8 @@ def main():
             progress["remaining"][0] = "Advance original combat, object retirement and R100 progression beyond the first hit"
     elif world_layer:
         progress["stage"] = "native-windows-R100-world-layer-opening-fade"
-    target = ROOT / "docs" / "progress.json"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(progress, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    target = args.output.resolve()
+    write_progress(target, progress)
     print("Curated progress exported: " + str(target))
 
 

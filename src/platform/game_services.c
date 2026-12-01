@@ -8218,7 +8218,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   .grab_attacker=grab_attacker,.grab_attacker_retired=grab_attacker_retired,.grab_resource=grab_resource,.grab_camera=player_grab_camera,.opacity_camera=&s->camera,.scenario={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},.effects=&s->player_frame_effects,
   .current_player=&s->title_player.view,.elf=s->b.boot_elf,.elf_bytes=s->b.boot_elf_bytes,.numeric_policy=GH_CAMERA_NATIVE_BINARY32_REFERENCE,
   .scene_at=&s->scene_at,.take_object=&s->player_tail.take_object,.give_objects=s->player_tail.give_objects,.solids=&s->collision_solids,
-  .collision_pairs=&s->collision_pairs,
+  .collision_pairs=&s->collision_pairs,.enemies=s->enemies,
   .take_binding_known=1,.give_binding_known=1,.give_present_mask=31,
   .model=&s->player_model,.resource=s->player_factory.resource.bytes,.resource_bytes=s->player_factory.file_bytes,.rate=s->b.rate,
   .initialize_motion=player_motion_initialize,.advance_motion=player_frame_motion_advance,.motion_context=s,

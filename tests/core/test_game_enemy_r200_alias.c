@@ -1,3 +1,5 @@
+#include "game_player_frame.h"
+#include "game_hitarea_frame.h"
 #include "enemy_se_banks.h"
 #include "game_enemy_ems.h"
 #include "game_enemy_retire.h"
@@ -138,6 +140,95 @@ static void verify_alias_attack_area(gh_enemy_actor *enemy,const gh_effect_relea
  uint64_t opened_actor=hash(p,entry->object.view.size);
  C(!gh_actor_motion_call_step_002a8578(&call)&&hash(p,entry->object.view.size)==opened_actor&&!memcmp(&rng,&entry->b.init->random,sizeof(rng)));
  printf("PASS actual R200 alias%04X Give rows/geometry/RNG and borrowed node/profile ownership\n",dependency);
+}
+typedef struct {unsigned sounds,aborts;int block;int16_t program;} take_probe;
+static gh_actor_motion_status take_sound(void *ctx,const gh_motion_sound_request *r,uint32_t *h,uint32_t *pc){
+ take_probe *x=ctx;x->sounds++;C(r->bank==0&&r->program==x->program&&!r->other_actor);*h=0;
+ if(x->block){x->block=0;*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}return GH_ACTOR_MOTION_OK;
+}
+static gh_player_frame_status take_abort(void *ctx,const gh_player_frame_bindings *b,uint32_t *pc){
+ (void)b;take_probe*x=ctx;x->aborts++;*pc=0x126770;return GH_PLAYER_FRAME_UNSUPPORTED;
+}
+static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const gh_enemy_actor_bindings *b,const gh_bundle *room,const uint8_t *elf,size_t elfbytes,unsigned second){
+ gh_enemy_actor *enemy=live->enemy202;gh_game_init_state *init=b->entry.init;uint8_t*p=live->actor->view.bytes;
+ C(gh_enemy_ems_r200_take_model(owner,&live->actor->view)==live->model);
+ gh_title_player_view copied=live->actor->view;C(!gh_enemy_ems_r200_take_model(owner,&copied));
+ gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES];C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+ put(raw+0x548,0x00640064);put(raw+0x5a8,0x3f800000);put(raw+0x54c,0);put(raw+0x15d0,0);
+ gh_hitarea_object take;uint32_t pc=0;int present,index;C(!gh_hitarea_object_create_001fe218(init,&player.view,0,&take,&present,&pc)&&present);
+ float take_matrix[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+ uint32_t offset[3]={0};C(!gh_hitarea_add_sphere_001fdaf0(&take,&b->shapes,(const uint8_t*)take_matrix,offset,0x41200000,&index,&pc));
+ C(!gh_hitarea_object_set_active_001fd668(&take,1,&pc));
+ C(!gh_actor_model_update_hierarchy_00149eb8(live->model,GH_STATIC_BINARY32_REFERENCE));
+ put(p+0x2f4,0x00011500);put(p+0x76c,0x3ff00000);memcpy(p+0x3ac,&(uint16_t){1},2);
+ C(!gh_enemy_em0c_attack_parameters_0021fa24(&enemy->entry,second?2:0));
+ gh_enemy202_move move={.enemy=enemy,.runtime={&enemy->entry,&enemy->b,&enemy->nodes,&enemy->hitareas,&enemy->motion.motion,&enemy->timers},.pending_ai_pc=0x21a538};C(!gh_enemy_attack_area_00260b30(&move));
+ const unsigned power=word(enemy->hitareas.units[4].bytes+0x4c),damage=second?power-power/4:power;
+ fprintf(stderr,"TAKE_FIXTURE second%u emitted%u params%u scale%08X flags%u\n",second,word(enemy->hitareas.units[4].bytes+0x4c),word(p+0x1874),word(p+0x76c),word(p+0x3ac));
+ C(power==(second?37u:18u));
+ /* Isolated caller fixture: the borrowed stack matrix remains alive until
+  * Take shapes are cleared. Match both collider and actor query origins. */
+ {const uint8_t *node,*matrix;gh_collision_pair_shape give;
+  C(!gh_hitarea_node_at(&enemy->hitareas.units[4],0,&node,&give)&&
+    !gh_collision_pair_shape_source_matrix(&give,&matrix));
+  memcpy(take_matrix+12,matrix+48,12);
+  memcpy(player.view.alias_f0,live->actor->view.alias_f0,16);
+ }
+ C(!gh_collision_pairs_step_002b9d58(b->shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc));
+ {const uint8_t *node;gh_collision_pair_shape give,take_shape,hit;uint32_t distance;int matched=0;
+  C(!gh_hitarea_node_at(&enemy->hitareas.units[4],0,&node,&give)&&
+    !gh_hitarea_node_at(&take,0,&node,&take_shape));
+  for(unsigned i=0;i<word(give.record+0xd8);i++){
+   C(!gh_collision_pair_shape_hit_at(&give,i,&hit,&distance));
+   if(hit.index==take_shape.index&&hit.serial==take_shape.serial)matched=1;
+  }
+  C(matched);
+ }
+ uint32_t pauses[2];C(!gh_hitarea_pause_words_from_elf(elf,elfbytes,pauses));
+ gh_hitarea_frame ledger={0};gh_hitarea_frame_bindings lb={.tables=b->actors,.boot_elf=elf,.boot_elf_size=elfbytes,.current_player=&player.view,.player_pause_words=pauses};
+ C(!gh_hitarea_frame_resume_bound_001fdfd8(init,b->entry.work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc));
+ const gh_title_player_view *source=NULL;C(!gh_hitarea_object_last_hit_actor(&take,&source)&&source==&live->actor->view&&word(take.bytes+0x4c)==power);
+ gh_scene_at_manager at={0};C(!gh_scene_at_initialize_units_002c0f90(&at,room,b->entry.room_heap,0x200,1));
+ take_probe probe={.block=1,.program=second?0xf0:0x6e};gh_player_frame_bindings pb={.player=&player,.work=b->entry.work,.init=init,.save=b->entry.save,.elf=elf,.elf_bytes=elfbytes,.scene_at=&at,.take_object=&take,.take_binding_known=1,.enemies=owner,.model=live->model,.damage_sound=take_sound,.damage_sound_context=&probe,.damage_abort=take_abort,.damage_context=&probe};
+ /* Isolated 109928 caller fixture: prior player frame stages are out of scope.
+  * Sound callback observes original caller request; DSP already has its own target. */
+ gh_game_player_frame frame={.b=pb,.bound=1,.stage=10};
+ /* Test-constructed host lifecycle boundary, not gameplay retirement:
+  * remove manager publication while retaining the exact physical storage.
+  * Authentication must fail before HP/sound, then resume after restoration. */
+ int boundary_slot=enemy->entry.slot;
+ gh_game_title_player *published_actor=init->enemy_actors[boundary_slot];
+ uint8_t published_byte=init->enemies[boundary_slot*20+16];
+ int published_entry=enemy->entry.published;
+ uint32_t boundary_hp=word(raw+0x548),boundary_heat=word(init->heat+4);
+ init->enemy_actors[boundary_slot]=NULL;init->enemies[boundary_slot*20+16]=0;enemy->entry.published=0;
+ C(!gh_enemy_ems_r200_take_model(owner,&live->actor->view));
+ for(unsigned retry=0;retry<2;retry++){
+  C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+    frame.frontier==0x12c0f8&&frame.damage_stage==4&&frame.pending_damage==(int32_t)damage&&
+    word(raw+0x548)==boundary_hp&&word(init->heat+4)==boundary_heat&&!probe.sounds&&!probe.aborts);
+ }
+ init->enemy_actors[boundary_slot]=published_actor;init->enemies[boundary_slot*20+16]=published_byte;enemy->entry.published=published_entry;
+ C(gh_enemy_ems_r200_take_model(owner,&live->actor->view)==live->model);
+ if(second){
+  /* Only the existing typed 3E/F0 source may cross the override-bank gate. */
+  for(unsigned wrong=0;wrong<2;wrong++){
+   if(wrong)put(take.bytes+0x40,1);else memcpy(take.bytes+0x44,&(uint16_t){0xf1},2);
+   for(unsigned retry=0;retry<2;retry++)C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+      frame.frontier==0x12c0f8&&frame.damage_stage==4&&word(raw+0x548)==boundary_hp&&
+      word(init->heat+4)==boundary_heat&&!probe.sounds&&!probe.aborts);
+   put(take.bytes+0x40,0);memcpy(take.bytes+0x44,&(uint16_t){0xf0},2);
+  }
+ }
+ C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2cba48&&frame.damage_stage==6&&frame.pending_damage==(int32_t)damage);
+ uint32_t hp=word(raw+0x548),heat=word(init->heat+4);C((hp>>16)<100&&probe.sounds==1&&word(raw+0x160c)==(second?power/4:0));
+ /* A source can stop being published after HP. Retrying sound keeps HP/score. */
+ int slot=enemy->entry.slot;uint8_t old=init->enemies[slot*20+16];init->enemies[slot*20+16]=0;
+ C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x126770&&frame.damage_stage==11&&word(raw+0x548)==hp&&word(init->heat+4)==heat&&probe.sounds==2&&probe.aborts==1);
+ init->enemies[slot*20+16]=old;
+ C(!gh_hitarea_object_clear_shapes_001fd580(&take,&present,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
+ C(!gh_hitarea_forget_actor_native(init,&player.view));C(!gh_scene_at_units_release(&at));
+ printf("PASS genuine EMS0C Give%X/%u collision ledger, typed bank/cue/source negatives, HP commit and sound-failure retry after publication loss; callback seam only\n",second?0x3e:0x3d,power);
 }
 int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&disc));size_t roomBytes,emBytes,coreBytes;uint8_t*roomData=load(disc,"st2/r200.dat",&roomBytes),*emData=load(disc,"em/em01.dat",&emBytes),*coreData=load(disc,"etc/core_usa.bin",&coreBytes);size_t elfBytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t*elf=malloc(elfBytes);C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elfBytes));uint64_t roomHash=hash(roomData,roomBytes),emHash=hash(emData,emBytes),coreHash=hash(coreData,coreBytes);gh_bundle roomBundle,coreBundle;C(!gh_bundle_open(roomData,roomBytes,&roomBundle)&&!gh_bundle_open(coreData,coreBytes,&coreBundle));gh_bundle_entry idd,ems;C(!gh_id_find_language_data(&coreBundle,&idd)&&!gh_bundle_find(&roomBundle,"EMS",0,&ems));
  gh_heap*heap;C(!gh_heap_create(64*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&roomBundle,heap));gh_game_init_state*init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);uint32_t frontier;C(!gh_hitarea_objects_construct_001fde00(init,&frontier));gh_boot_work work={0};work.room=0x200;work.phase569=2;uint32_t seDisabled=0x20000000;memcpy((uint8_t*)&work+0x5e4,&seDisabled,4);uint8_t saveBytes[GH_CORE_SAVE_BYTES];gh_core_save_view save={saveBytes,sizeof(saveBytes)};C(!gh_core_save_system_init(save));uint8_t state=0;float rate=1;C(!gh_game_init_002a5b18(init,&work,&state,&rate,save));rate=1;
@@ -292,6 +383,17 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
   }
   verify_alias_attack_area(enemy,&effect_bindings);
   C(!gh_enemy_actor_shutdown_native(enemy)&&!init->enemy_top&&!init->enemy_last&&gh_collision_solid_units_empty(&solids)&&!gh_collision_pair_shapes_have_live(&pairs));free(enemy);
+ }
+ {
+  uint8_t page[36];memcpy(page,room.active,12);memcpy(page+12,room.active+12+12*24,24);page[8]=1;
+  gh_room_state one=room;one.active=page;one.size=sizeof(page);
+  gh_em_resource_prefix pre={.stage=5,.prefix_complete=1,.page=page};b.entry.effects=effects;
+  gh_enemy_ems_bindings eb={.actor=b};gh_enemy_ems*em0c=NULL;int detail;C(!gh_enemy_ems_spawn_00294ca0(&em0c,&pre,&one,&eb,&frontier,&detail));
+  gh_enemy_ems_set_call set={0};gh_game_title_player *actor=NULL;C(!gh_enemy_ems_set_002952d0(em0c,&set,12,&actor,&frontier)&&actor);
+  uint32_t handle;gh_enemy_ems_live live;C(!gh_enemy_ems_handle_for_actor(em0c,actor,&handle)&&!gh_enemy_ems_live_at(em0c,handle,&live));
+  verify_em0c_take(em0c,&live,&b,&roomBundle,elf,elfBytes,0);
+  verify_em0c_take(em0c,&live,&b,&roomBundle,elf,elfBytes,1);
+  C(!gh_enemy_ems_release_native(&em0c,&frontier));C(!gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&!gh_collision_pairs_sweep_002ba250(&pairs,&frontier));
  }
  free(effects);free(emitters);free(esp);free(effects_data);
  C(!fesetround(FE_TONEAREST));

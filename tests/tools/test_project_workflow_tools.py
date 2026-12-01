@@ -8,6 +8,7 @@ import subprocess
 import sys
 import unittest
 import uuid
+from contextlib import contextmanager
 from unittest.mock import Mock, patch
 
 PROJECT = Path(__file__).resolve().parents[2]
@@ -29,6 +30,22 @@ spec.loader.exec_module(snapshot_freeze)
 SCRATCH = Path(os.environ.get("GH_TEST_SCRATCH", str(snapshot_freeze.SCRATCH / "tool-tests")))
 
 
+@contextmanager
+def override_work_root(value):
+    # patch.dict clears/restores every variable. On Python 3.9 Windows that
+    # drops unrelated inherited empty values from the native child environment.
+    key = "GODHAND_WORK_ROOT"
+    previous = os.environ.get(key)
+    os.environ[key] = value
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = previous
+
+
 class WorkflowTools(unittest.TestCase):
     def setUp(self):
         self.root = (SCRATCH / ("workflow-" + uuid.uuid4().hex)).resolve()
@@ -40,6 +57,33 @@ class WorkflowTools(unittest.TestCase):
 
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.root, stderr=subprocess.DEVNULL)
+
+    def test_work_root_override_keeps_empty_git_config_in_real_children(self):
+        # Supply an actual native empty value at process creation. Merely
+        # checking os.environ in this process misses the Windows regression.
+        environment = dict(os.environ, GIT_CONFIG_COUNT="1",
+                           GIT_CONFIG_KEY_0="credential.helper", GIT_CONFIG_VALUE_0="")
+        script = """
+import os, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+from test_project_workflow_tools import override_work_root
+def child_git():
+    subprocess.run(['git', 'init', '--quiet'], cwd=sys.argv[2], check=True)
+    subprocess.run([sys.executable, '-c',
+        "import os; assert 'GIT_CONFIG_VALUE_0' in os.environ; assert os.environ['GIT_CONFIG_VALUE_0'] == ''"], check=True)
+child_git()
+previous = os.environ.get('GODHAND_WORK_ROOT')
+for value in ('', sys.argv[2]):
+    with override_work_root(value):
+        assert os.environ.get('GODHAND_WORK_ROOT') == value
+        child_git()
+    assert os.environ.get('GODHAND_WORK_ROOT') == previous
+    child_git()
+"""
+        result = subprocess.run([sys.executable, "-B", "-c", script,
+                                 str(PROJECT / "tests/tools"), str(self.root)],
+                                env=environment, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def stage(self, name, data):
         path = self.root / name
@@ -59,7 +103,7 @@ class WorkflowTools(unittest.TestCase):
         second = common / "verification/second/source"
         for donor in (first, second):
             donor.mkdir(parents=True)
-        with patch.dict(os.environ, {"GODHAND_WORK_ROOT": ""}):
+        with override_work_root(""):
             for donor in (first, second):
                 self.assertEqual(work_root(donor), donor / ".work")
                 self.assertEqual(default_object_cache(donor, OBJECT_CACHE_DIRECTORY),
@@ -67,14 +111,14 @@ class WorkflowTools(unittest.TestCase):
             self.assertEqual(default_object_cache(canonical, OBJECT_CACHE_DIRECTORY),
                              common / OBJECT_CACHE_DIRECTORY)
         override = self.root / "explicit"
-        with patch.dict(os.environ, {"GODHAND_WORK_ROOT": str(override)}):
+        with override_work_root(str(override)):
             self.assertEqual(default_object_cache(first, OBJECT_CACHE_DIRECTORY),
                              override / OBJECT_CACHE_DIRECTORY)
 
     def test_unrelated_work_directory_keeps_local_object_cache(self):
         project = self.root / "unrelated/.work/copy"
         project.mkdir(parents=True)
-        with patch.dict(os.environ, {"GODHAND_WORK_ROOT": ""}):
+        with override_work_root(""):
             self.assertEqual(default_object_cache(project, OBJECT_CACHE_DIRECTORY),
                              project / ".work" / OBJECT_CACHE_DIRECTORY)
 
@@ -125,7 +169,7 @@ class WorkflowTools(unittest.TestCase):
         self.assertEqual((output / "analysis/disc-baseline.json").read_bytes(), baseline.read_bytes())
         for name in (".tools", "reference"):
             self.assertEqual((output / name).resolve(), (base / name).resolve())
-        with patch.dict(os.environ, {"GODHAND_WORK_ROOT": ""}):
+        with override_work_root(""):
             self.assertEqual(default_object_cache(output, OBJECT_CACHE_DIRECTORY),
                              base / ".work" / OBJECT_CACHE_DIRECTORY)
         receipt = json.loads((output / "analysis/source-snapshot.json").read_text(encoding="utf-8"))

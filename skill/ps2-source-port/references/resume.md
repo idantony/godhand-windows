@@ -1,7 +1,53 @@
 # Active project resume: God Hand
 
-Updated 2026-12-01 local. Check live Git/reports/agents before acting. Changing
+Updated 2026-12-02 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
+
+## 2026-12-02 resumed — collision fixture and player-damage replay
+
+- The user resumed development. Installed skill and working tree use the
+  shared E: build/cache roots. The public production baseline is still
+  cdeff09. Later private trials below have separate source/build receipts.
+- The QA collision observer matched all 1,568 baseline input and state/RNG
+  records. Two player shapes registered in the actual replay. In the focused
+  test the player's sphere stayed at the world origin. Moving its transform
+  produced a collision pair; the independently queried line of sight was
+  still blocked. Moving the test actor with its collider then published power
+  18 and passed the HP/sound-retry case. Private before/intermediate/after
+  receipts are in `.work/verification/r200-pair-fixture-20261202`. The
+  comparator's six comparisons against the two actual replay shapes are in
+  `.work/verification/r200-pair-first-difference-20261202/comparison.json`.
+- The existing five-file candidate on the formal source reached tick 1,584
+  on CPU with the same card. State/RNG matched the old run through tick
+  1,567, and inputs matched through tick 1,568. HP was 100, then 92 at
+  1,568 and 84 at 1,577. See `.work/verification/r200-five-wip-cpu-20261202`.
+  The preceding GPU run ended at 1,558. This controlled card starts with two keys.
+- For shared builds, `tools/build-project.py --archive-report FRESH_PATH`
+  preserves the native verification report. The progress exporter's
+  `--output` can preserve an early R100 export alongside later milestones.
+- The second stop, at tick 1,584, came from the override-bank guard. The
+  ledger held power 36, Give 3E, bank 0 and cue F0. The source and signed
+  split had passed the existing typed check. Reusing that check at the
+  subsequent guard let the host dispatch the sound. The formal candidate
+  retains the earlier room restrictions on lethal reactions.
+- The formal CPU replay reached tick 1,620, scene 1,466, with 72 HP and
+  matched all 1,620 state/RNG and input records from the private candidate.
+  The next stop is 0023C620 (actor 20C, state 6C, phase 0), before motion
+  row selection. The tested 6B row selection belongs to a different branch.
+  Source and native/Windows receipts live in
+  `.work/verification/r200-em0c-platform-release-20261202`; the same-source
+  CPU receipt is in `.work/verification/r200-em0c-formal-cpu-20261202`.
+- Same-source actual Direct3D matched all 1,620 state/RNG and input records,
+  presented 1,316 scene frames, and kept the card intact. The 24 captures at
+  scenes 1,413–1,436 bind to actual presents. They show the hit effect; the
+  HP values come from the recorded player state. Device run and PNGs are in
+  `.work/verification/r200-em0c-actual-d3d-20261202`.
+- The separate zero-key direct-entry card uses an older 1,420-row tape. Its
+  first run hit the two-key route's optional title-audio wait at step 583,
+  after leaving the title. Replaying without that option entered gameplay at
+  611 and stopped at Roulette command 00125F38 at 1,017; all consumed inputs
+  matched, with no observed pickup. See
+  `.work/verification/r200-zero-key-original-tape-cpu-normal-20261202`.
 
 ## PAUSED by user — 2026-12-01
 

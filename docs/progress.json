@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-01T08:50:30.919694+00:00",
-  "stage": "r200-esp24-native-continuation-full-gates-pending",
+  "verified_utc": "2026-12-01T18:15:11.407642+00:00",
+  "stage": "r200-player-damage-cpu-and-direct3d-verified",
   "playable": false,
   "native_windows_hardware_validation": {
     "observed_on": "2026-11-18",
@@ -2150,6 +2150,58 @@
       "player_HP": 100,
       "new_GPU_frames_claimed": false,
       "runtime_seconds": 10.703
+    }
+  },
+  "r200_player_damage": {
+    "input": "R200 original-format diagnostic card, two keys at start",
+    "room": "R200",
+    "final_tick": 1620,
+    "first_unfinished_operation": "0023C620",
+    "matched_state_and_rng_records": 1620,
+    "matched_raw_inputs": 1620,
+    "scene_frames_presented": 1316,
+    "hp": [
+      {
+        "tick": 1567,
+        "hp": 100
+      },
+      {
+        "tick": 1568,
+        "hp": 92
+      },
+      {
+        "tick": 1577,
+        "hp": 84
+      },
+      {
+        "tick": 1584,
+        "hp": 72
+      }
+    ],
+    "card_unchanged": true,
+    "graphics_errors": {
+      "renderer_error": 0,
+      "world_gpu_error": 0,
+      "effect_post_error": 0,
+      "window_error": 0
+    },
+    "native_checks": 407,
+    "native_modules": 384,
+    "windows_targets_built": 9,
+    "evidence_sha256": {
+      "native": "111d1cbaed68123760610ef9263ce89e1181c415b72c1181e03f1c8921f94010",
+      "windows": "f8b5323ae125a69f2d42a09939c9816e843e7fc28f1e94d070a5d3310c4f7673",
+      "CPU": "76b55e8b9dc1b42ad302e2a3cfba37ff0447f52056e04503c4dbfdfabd019796",
+      "Direct3D": "f01703ce77ce5c3bdf756e63977569a6bb2233f3716cdf0f7ad249350d5afd5d"
+    },
+    "separate_zero_key_route": {
+      "starting_profile": "Direct R200 diagnostic save with a fixed arrival position and zero keys",
+      "first_gameplay_tick": 611,
+      "final_tick": 1017,
+      "matched_raw_inputs": 1017,
+      "frontier": "00125F38",
+      "pickup_observed": false,
+      "evidence_sha256": "d886ab3bacaf2bb912c2f8a28504348b9e36a22465b1776d3a1563bc5db95fa1"
     }
   }
 }
