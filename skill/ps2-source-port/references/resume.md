@@ -22,6 +22,22 @@ terminal empty lines. On the old R102 route, the authored source and tool
 comparison against `158e5b2` identified four changed files in under three
 seconds. See `.work/verification/r102-historical-raw-ab-20261202`.
 
+## 2026-12-02 — R104 boss hit and R200 contact ownership
+
+The R104 clean candidate and a read-only observer matched every normally
+logged field on ticks 555–2656. The observer linked boss HP 1000 → 997 to an
+XAudio2 start of the resolved bank 1 program 43, sample 31, at tick 2616.
+The second contact stopped at 0020A178. The integrated ordinary executable
+returned control at 2569 instead of 2568 and reached the 0020D2A0 counter
+branch on 2657. Keep the two device schedules distinct. The integrated run's
+own archive is `.work/verification/r104-native-ordinary-combat-release-20261202`.
+The earlier companion observation is in
+`.work/verification/r104-second-contact-audio-observer-20261202/observer-run`.
+For R200 use `r200-registered-default-take-20261202` for the paired source
+fixtures. Its zero-key Triangle route applied the two pending hits, leaving
+89 and then 65 player HP, before the voice request at 1031.
+
+
 ## 2026-12-02 — R102 long-route regression
 
 The original R102 slot SHA-256 starts `b41cdd95`. The 10,866-input recorded

@@ -296,6 +296,7 @@ def main():
         ("game-enemy-ems", "tests/core/test_game_enemy_ems.c", "iso"),
         ("game-enemy-near", "tests/core/test_game_enemy_near.c", "iso"),
         ("game-enemy-first-damage", "tests/core/test_game_enemy_first_damage.c", "iso"),
+        ("game-enemy-r104-ordinary", "tests/core/test_game_enemy_r104_ordinary.c", "iso"),
         ("game-enemy-2ad", "tests/core/test_game_enemy_2ad.c", "iso"),
         ("game-enemy-weapon", "tests/core/test_game_enemy_weapon.c", "iso"),
         ("r003-om382", "tests/core/test_r003_om382.c", "both"),

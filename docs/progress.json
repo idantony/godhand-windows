@@ -1,8 +1,85 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-01T22:05:11Z",
-  "stage": "native-r102-r103-controller-route-restored-and-presented-with-recorded-device-timing",
+  "verified_utc": "2026-12-01T22:48:36Z",
+  "stage": "r104-ordinary-square-contact-and-device-sound-with-two-observed-counter-frontiers",
   "playable": false,
+  "R104_boss_contact": {
+    "evidence_sha256": "27bc97fd07c20dd7618a6095e60c119b1b30c5d2540e3d710bf454a1fed38081",
+    "matched_ordinary_and_observer": {
+      "previous_exe": "8e5145625028342edbbe0a1db905d2e3bd13f152f1ac09e03d0c366fa7ac5063",
+      "observation_exe": "6d595cc1b0b071f50aaedcb1bf3f52a04b8d92c489d80cc4e0841618e638fa0f",
+      "all_fields_equal_ticks": [
+        555,
+        2656
+      ],
+      "all_fields_equal_count": 2102,
+      "first_contact_tick": 2616,
+      "hp_before": 1000,
+      "hp_after": 997,
+      "device_start": {
+        "event": "start",
+        "voice": 25,
+        "frames": 125221,
+        "channels": 1,
+        "nonzero_samples": 123637,
+        "peak": 32268,
+        "looped": false,
+        "between_trace_ticks": [
+          2615,
+          2616
+        ]
+      },
+      "sound_submission": {
+        "requested_program": 42,
+        "bank": 1,
+        "program": 43,
+        "sample_slot": 31,
+        "native_voice": 25,
+        "source_frames": 125221,
+        "rate": 16000,
+        "hp": 997,
+        "state": 65537,
+        "between_trace_ticks": [
+          2615,
+          2616
+        ]
+      },
+      "playback_cursor": null,
+      "second_contact_tick": 2656,
+      "stop": "0020A178",
+      "observer_receipt": "55b0eb5fe192615f0d6de4e20a817aefbcf1571f33dc359eb52168574fd4046b"
+    },
+    "integrated_ordinary": {
+      "exe": "e6152b2a746ff91bc9a75b15a11aa86f364eb0cb984453084c3479e74ca57559",
+      "R104_first_room_tick": 545,
+      "post_intro_control": 2569,
+      "square_keydown_trace_ticks": [
+        2605,
+        2645
+      ],
+      "last_tick": 2657,
+      "stop": "0020D2A0",
+      "presented": 2333,
+      "player_hp": 100,
+      "profile_files_unchanged": 6,
+      "source_or_device_voice_for_first_hit_directly_recorded": false,
+      "native_overrides": {
+        "input_trace": true,
+        "xaudio_trace": true
+      },
+      "normal_close": true,
+      "clean_desktop": true,
+      "wm_exit_code": 4,
+      "trace_sha256": "a12bde0961524cb4e1d2e6445b794986a76aa19431a7cf8ce87fba13f763aa14"
+    },
+    "verification": {
+      "native_modules": 384,
+      "native_tests": 410,
+      "python_tests": 319,
+      "windows_targets": 10
+    },
+    "complete_boss_fight": false
+  },
   "R102_EM27_distance_regression": {
     "source_slot": "Written by the original save menu on the controlled R105 exit, then copied for the R102 title load",
     "slot_sha256": "b41cdd9552ba552bab13c7e021487f67f1449f1ccd3a3c7bdfdb43e679028782",

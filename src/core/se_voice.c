@@ -245,10 +245,11 @@ static int r104_em03_recovery_voice(const struct voice *v,int16_t bank,int16_t p
  return 0;
 }
 
+static int r104_em03_take_profile(const struct voice *,int16_t,int16_t,const uint8_t *,const uint8_t *);
 static int enemy_reaction_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
- if(r104_em03_recovery_voice(v,bank,program,p,sample))return 1;
+ if(r104_em03_recovery_voice(v,bank,program,p,sample)||r104_em03_take_profile(v,bank,program,p,sample))return 1;
  /* Original program 0 and its MT-selected variations in R100 enemy banks.
   * A detached pending voice still has the verified descriptor and sample. */
  static const struct {
@@ -408,6 +409,24 @@ static const uint8_t *r104_em03_voice_actor(const struct voice *v)
  return h(p+0x2fe)==0x203&&w(p+0x564)==0x250&&w(p+0x1644)==0x80000&&
     !h(p+0x640)&&!p[0x1650]&&!p[0x1651]?p:NULL;
 }
+/* 208F84 queues the original EM50 impact2A; SES selects2A/2B before
+ * 2CE1D8 mode2 duplicate-age processing. Keep the live owner/bank contract. */
+static int r104_em03_take_profile(const struct voice *v,int16_t bank,int16_t program,
+ const uint8_t *row,const uint8_t *sample)
+{
+ if(bank!=1||v->requested_bank!=1||v->requested_program!=0x2a||
+    v->part_index!=-1||!r104_em03_voice_actor(v)||(program!=0x2a&&program!=0x2b))return 0;
+ const int alternate=program==0x2b;
+ return h(row)==1&&h(row+2)==(unsigned)program&&
+    w(row+4)==(0x0321001eu+(unsigned)alternate)&&w(row+8)==0x50&&
+    w(row+12)==0x00210000&&w(row+16)==0x007d007d&&w(row+20)==0x005a0040&&
+    w(row+24)==(alternate?0x0080fe00u:0x0080ff80u)&&w(row+28)==0x00ff0000&&
+    w(row+32)==(alternate?0x00010005u:0x00010105u)&&w(row+36)==0x300&&
+    w(row+40)==0xffff&&!w(row+44)&&
+    (!sample||(w(sample)==(alternate?0x6270u:0u)&&w(sample+4)==16000&&
+              w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
+}
+
 static int heavy_recoil_voice_source(const struct voice *v);
 
 /* The original R200 EM0C sound operation authenticates the same acquired
@@ -3262,6 +3281,9 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   candidate->info.pending=1;candidate->info.channel=NONE;
   return GH_VOICE_OK;
  }
+ const int r104_take=r104_em03_take_profile(candidate,bank,program,p,NULL);
+ if(r104_take&&!r104_em03_take_profile(candidate,bank,program,p,descriptor.data))
+  return unsupported(s,0x35fc);
  const int grenade_cue=r101_om364_one_shot(candidate,bank,program,p,NULL);
  if(grenade_cue&&!r101_om364_one_shot(candidate,bank,program,p,descriptor.data))
   return unsupported(s,0x35fc);

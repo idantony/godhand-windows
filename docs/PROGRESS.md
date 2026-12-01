@@ -4,6 +4,22 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## R104 boss contact and device audio / R104 首领受击与设备音频 — 2026-12-02
+
+| Windows run / Windows 实测 | Observed result / 结果 |
+| --- | --- |
+| Normal launch and a matching read-only observer / 普通启动及对应只读观测 | All 2,102 input and gameplay records matched from ticks 555–2656. At tick 2616, the boss took 3 damage and XAudio2 started sample 31 (16 kHz, 125,221 submitted frames). The second contact stopped at `0020A178`. / 第 555–2656 步逐条一致。第 2616 步首领损失 3 HP，XAudio2 启动了采样 31。第二次接触停于 `0020A178`。 |
+| Integrated executable, normal launch / 整合版普通启动 | With the same six save files, control returned at tick 2569. Two C keydowns reached `0020D2A0` at tick 2657, after 2,333 scene presentations. Gene retained 100 HP. / 同一组六个存档文件，控制权在第 2569 步返回。两次按 C 后，第 2657 步进入 `0020D2A0`，已呈现 2,333 个场景帧，Gene 保持 100 HP。 |
+
+The device trace identified the voice and its start. The playback cursor at
+close was unavailable. Both ordinary runs closed through their own windows
+and preserved every save file. The integrated build passed 410 native checks
+across 384 modules, 319 Python tests and ten Windows build targets.
+
+设备记录确认了音源和启动事件，关窗时该音源的播放游标未记录。两个普通程序均通过
+自己的窗口关闭，所有存档文件校验一致。整合构建通过了 384 个模块的 410 项原生检查、
+319 项 Python 测试及十个 Windows 构建目标。
+
 ## R102 recorded route into R103 / R102 手柄回放进入 R103 — 2026-12-02
 
 The CPU replay loaded a copy of the R102 record written by the original save

@@ -281,6 +281,16 @@ static int r104_brace_is_exposed(const uint8_t *actor)
         !(half(actor+0x3ac)&0x100u)&&(word(actor+0x16d0)&0x80e020u)==0x800000u;
 }
 
+/* Supported ordinary dep0250 probes: 20CAC8/20D398/20CD00/20D140.
+ * 24BF20 table43D990 points at the original zero-return24C028. */
+static int r104_ordinary_punch_probes(const uint8_t *actor)
+{
+    return half(actor+0x3ac)==0x10 && actor[0x17bc]==2 &&
+        actor[0x17ba]==2 && actor[0x17b9]==2 && actor[0x17bb]==1 &&
+        actor[0x17bd]==2 && !(word(actor+0x16d0)&0x802020u) &&
+        !(word(actor+0x16d4)&0x80040u);
+}
+
 static int r104_player_punch(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
     if(effect!=7||!gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)||
@@ -292,7 +302,7 @@ static int r104_player_punch(const gh_enemy_actor *enemy,const uint8_t *actor,ui
     if(state==0x0800)
         return r104_turn_is_exposed(actor);
     return !variant&&((state==0x1a00&&(phase==3||phase==5))||
-        (state==0x1500&&phase==1&&(amplified||flags==0x800))||
+        (state==0x1500&&phase==1&&(amplified||flags==0x800||r104_ordinary_punch_probes(actor)))||
         (state==0x1600&&phase==1&&amplified)||
         r104_brace_is_exposed(actor));
 }
@@ -1244,6 +1254,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int r104_punch=r104_player_punch(enemy,p,effect)&&
         word(body->bytes+0x4c)==3&&rank==1&&!body->state->heat[0x10];
     /* The charge recovery, rear turn and early melee reach the same ordinary dep0250 probes. */
+    const int r104_ordinary=r104_punch&&half(p+0x2f4)==0x1500&&p[0x2f6]==1&&r104_ordinary_punch_probes(p);
     const int r104_recovery=r104_punch&&(p[0x2f6]==5||p[0x2f5]==8||
         (p[0x2f5]==0x15&&half(p+0x3ac)==0x800));
     const int r104_braced=r104_punch&&p[0x2f5]==0x21;
@@ -1279,7 +1290,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           em03_combo||fast_melee||idle_move||grab_windup||angry_grab_windup||brace_windup||reverse_recovery)))&&
         word(player->bytes+0x5e8)==29&&
         word(body->bytes+0x4c)==12&&rank==1&&!body->state->heat[0x10];
-    const int boss_recovery=r104_recovery||r104_triangle||em27_punch;
+    const int boss_recovery=r104_recovery||r104_ordinary||r104_triangle||em27_punch;
     const int r200_em1a=triangle&&r200_em1a_triangle(enemy,p)&&word(body->bytes+0x4c)==12&&
         half(body->bytes+0x44)==0xa&&rank==1&&word(player->bytes+0x2f4)==0x00010b00u&&
         (word(p+0x2f4)==0x00010900u||word(p+0x2f4)==0x00010101u);
@@ -1368,7 +1379,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         put(p + 0x1940, 0xbd4ccccd);
         /* 20A6F0 queues the extra bank1 SE only for the original list,
          * whose range starts at dependency 20A. Stamp19 falls through. */
-        if (dependency == 0x20a) {
+        if (dependency == 0x20a || r104_ordinary) {
             put(p + 0x17c4, 1);
             put_half(p + 0x17c8, 0x2a);
         }
@@ -1386,6 +1397,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         call->phase = 3;
     }
     if (call->phase == 14) return stop(frontier,0x26ecd0);
+    if (r104_ordinary && call->phase == 6) return stop(frontier,0x20d2a0);
     if(call->phase==EM0A_COUNTER_START||call->phase==EM0A_COUNTER_SOUND||
        call->phase==EM0A_COUNTER_FINISH)return em0a_counter_00274238(call,enemy,p,rank,frontier);
     if (call->phase == WEST_COUNTER_SOUND || call->phase == WEST_COUNTER_RESET)
@@ -1406,7 +1418,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
-        if(r104_punch&&!r104_recovery){
+        if(r104_punch&&!r104_recovery&&!r104_ordinary){
             /* Give07 reaches 20BCE8 on the standing amplified Take. */
             if(!(flags&0x100u)||(flags&0x2cu)||(behavior&0x806020u)||
                (status&0x04140040u)||!half(p+0x54a))
@@ -1883,8 +1895,8 @@ counter_cue:
         call->phase=5;
     }
     if (call->phase == 4) {
-        /* Both 214 and 215 point to the original 24C028 early return. */
-        if(!boss_strike&&!r104_recovery&&!r104_triangle){
+        /* 214, 215 and this dep0250 probe point to the original24C028 return. */
+        if(!boss_strike&&!r104_recovery&&!r104_ordinary&&!r104_triangle){
             gh_actor_motion_status status = first_punch_wall(enemy->b.actors,p,frontier);
             if (status) return status;
         }

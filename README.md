@@ -22,10 +22,17 @@ play and finishing the campaign remain to be verified.
 这些测试使用本地镜像和普通 Windows 用户权限。主程序首次启动会创建 `saves/slot0`。
 R101 的验证从预置三张钥匙卡的存档副本开始。正常游玩中自行集齐三张卡、连续走完整个游戏仍待验证。
 
-The R104 Retry run used the newly written slot 1. The first Square attack
-against the boss still stops at `0020A178`.
+In R104, a Square hit reduced the boss from 1,000 HP to 997 and started
+its impact sound on XAudio2. The instrumented run matched all 2,102 input
+and gameplay records from its ordinary Windows counterpart after loading.
+The second contact stopped at `0020A178`. On the integrated executable,
+control returned one update later and the two attack inputs reached a
+different counter branch at `0020D2A0`. The fight remains unfinished.
 
-R104 重试验证使用实际新写入的槽 1。对首领的第一次方块攻击仍停在 `0020A178`。
+在 R104，一次方块攻击把首领从 1,000 HP 打到 997 HP，XAudio2 启动了这次命中的音效。
+带只读观测的版本与对应普通 Windows 程序在读档后的 2,102 条输入和玩法记录上逐条一致。
+这条路线在第二次接触时停于 `0020A178`。整合版晚一步交还操作权，同样两次出拳进入了
+另一条反击分支，停于 `0020D2A0`。这场战斗仍待打通。
 
 Windows Direct3D and the native CPU build replayed the same 11,786 controller
 samples from an R102 save. With the title audio completion exposed at the

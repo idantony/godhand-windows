@@ -1148,15 +1148,32 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     * parameters. Original 3D is unsplit; 3E queues signed power/4. The
     * canonical room owner authenticates the source once before HP commits. */
    const gh_actor_model *take_model=gh_enemy_ems_r200_take_model(b->enemies,source);
-   const int r200_em0c=take_model&&take_model->work==b->work&&
-     take_model->enemy_entry->b.init==b->init&&
+   const int registered_r200=take_model&&take_model->work==b->work&&
+     take_model->enemy_entry->b.init==b->init;
+   const int r200_em0c=registered_r200&&
      take_model->enemy_entry->request.dependency_kind==0x20c&&
      ((s->pending_damage_kind==0x3d&&override_bank==UINT32_MAX&&!half(take+0x44)&&
        !residual&&s->pending_damage==(int32_t)w(take+0x4c))||
       (s->pending_damage_kind==0x3e&&!override_bank&&half(take+0x44)==0xf0&&
        (int32_t)residual==(int32_t)w(take+0x4c)/4&&
        s->pending_damage==(int32_t)w(take+0x4c)-(int32_t)residual));
-   if(source_kind!=0x202&&!arena_hit&&!em14_sphere&&!devil_melee&&!devil_combo&&!r104_strike&&!r200_short&&!r200_em0c)
+   /* 109928 uses the committed Take power and kind. For these two
+    * default-bank Give profiles the producer's current AI timer is unrelated
+    * to this hit. The EMS owner authenticates its resource and allocation. */
+   int r200_default_take=0;
+   if(registered_r200&&override_bank==UINT32_MAX&&!half(take+0x44)&&
+      (w(take+0x60)&1u)&&half(take+0x46)==s->pending_damage_kind){
+     const uint32_t producer=take_model->enemy_entry->request.dependency_kind;
+     const uint32_t power=w(take+0x4c);
+     if(power>0&&power<=INT32_MAX&&producer==dependency){
+       const int light=producer==0x21a&&s->pending_damage_kind==0x37;
+       const int heavy=producer==0x202&&s->pending_damage_kind==0x3e;
+       const uint32_t retained=heavy?power/4u:0u;
+       r200_default_take=(light||heavy)&&residual==retained&&
+         s->pending_damage==(int32_t)(power-retained);
+     }
+   }
+   if(source_kind!=0x202&&!arena_hit&&!em14_sphere&&!devil_melee&&!devil_combo&&!r104_strike&&!r200_short&&!r200_em0c&&!r200_default_take)
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
    const int em0a_story=source->size>=0x16c8&&b->work->room==0x102&&stamp==2&&
      source->bytes[0x1650]==5&&!w(source->bytes+0x16c4)&&!source->bytes[0x2f7];
@@ -1404,7 +1421,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      override_bank==UINT32_MAX&&!cue&&s->pending_damage_kind==0x37&&
      half(take+0x46)==0x37&&(w(take+0x60)&1)&&!residual&&
      s->pending_damage==(int32_t)w(take+0x4c);
-   if(!ordinary_em00_take&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
+   if(!ordinary_em00_take&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
       !area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
       !em03_fall&&!arena_hit&&!em14_sphere&&!em0a_override&&!em0a_kick&&!em0a_reverse&&!em0a_wide&&
       !west_em0a_timed&&!west_em0a_reverse&&!west_em0a_face_kick&&
