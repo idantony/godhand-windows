@@ -15,6 +15,9 @@
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+#endif
 static uint32_t w(const void*p){uint32_t n;memcpy(&n,p,4);return n;}
 static void put(void*p,uint32_t n){memcpy(p,&n,4);}
 static float number(uint32_t n){float f;memcpy(&f,&n,4);return f;}
@@ -22,6 +25,34 @@ static void sf(void*p,float f){memcpy(p,&f,4);}
 static float sub(float a,float b){volatile float f=a-b;return f;}
 static float add(float a,float b){volatile float f=a+b;return f;}
 static gh_player_frame_status fail(gh_game_player_frame*s,uint32_t pc,gh_player_frame_status e){s->frontier=pc;return e;}
+#ifdef GH_NATIVE_STARTUP_QA
+static gh_player_frame_status fail_at_source(gh_game_player_frame *s,uint32_t pc,
+ gh_player_frame_status status,unsigned line)
+{
+ const gh_title_player_view *player=s->b.player?&s->b.player->view:NULL;
+ const uint8_t *p=player&&player->bytes&&player->size>=0x1618?player->bytes:NULL;
+ const gh_hitarea_object *take=s->b.take_object;
+ const uint8_t *hit=take&&take->bytes&&take->size>=0x64?take->bytes:NULL;
+ const gh_title_player_view *source=NULL;
+ const unsigned source_status=hit?(unsigned)gh_hitarea_object_last_hit_actor(take,&source):UINT32_MAX;
+ const uint8_t *from=source&&source->bytes&&source->size>=0x300?source->bytes:NULL;
+ fprintf(stderr,"QA_PLAYER_FRAME_STOP {\"file\":\"game_player_frame.c\",\"line\":%u,"
+  "\"pc\":\"%08X\",\"status\":%u,\"room\":%u,\"stage\":%u,\"damage_stage\":%u,"
+  "\"pending_damage\":%d,\"pending_give\":%u,\"hp\":%u,\"state\":%u,\"residual\":%u,"
+  "\"take_give\":%u,\"take_power\":%u,\"take_bank\":%u,\"take_program\":%u,\"take_flags\":%u,"
+  "\"source_status\":%u,\"source_kind\":%u,\"source_dependency\":%u,\"source_stamp\":%u,"
+  "\"source_state\":%u,\"source_sequence\":%u}\n",
+  line,pc,(unsigned)status,s->b.work?s->b.work->room:0,s->stage,(unsigned)s->damage_stage,
+  s->pending_damage,(unsigned)s->pending_damage_kind,p?w(p+0x548)>>16:0,p?w(p+0x2f4):0,
+  p?w(p+0x160c):0,hit?w(hit+0x44)>>16:0,hit?w(hit+0x4c):0,hit?w(hit+0x40):0,
+  hit?w(hit+0x44)&0xffffu:0,hit?w(hit+0x60):0,source_status,
+  from?w(from+0x2fc)>>16:0,from&&source->size>=0x568?w(from+0x564):0,
+  from&&source->size>=0x644?w(from+0x640)&0xffffu:0,from?w(from+0x2f4):0,
+  from&&source->size>=0x3b0?w(from+0x3ac)&0xffffu:0);
+ return fail(s,pc,status);
+}
+#define fail(s,pc,e) fail_at_source((s),(pc),(e),__LINE__)
+#endif
 static gh_player_frame_status enemy_focus(gh_game_player_frame *s,float range,float cone,gh_player_target *out)
 {
  const gh_player_frame_bindings *b=&s->b;
@@ -1279,14 +1310,14 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&override_bank==UINT32_MAX&&!cue&&
      w(take+0x4c)==15&&!residual;
    const int r100_em00_strike=b->work->room==0x100&&source_kind==0x202&&dependency==0x200&&
-     source->size>=0x1884&&source_move==0x1500&&
+     source->size>=0x1884&&(source_move==0x1500||source_move==0x7000)&&
      source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&override_bank==UINT32_MAX&&!cue&&
      !w(source->bytes+0x1870)&&!residual;
    const int north_em00=r100_em00_strike&&stamp==10&&home_mode==6&&source->bytes[0x1650]==5;
-   const int opening_em00=r100_em00_strike&&stamp==20&&!home_mode&&!source->bytes[0x1650]&&
+   const int opening_em00=r100_em00_strike&&source_move==0x1500&&stamp==20&&!home_mode&&!source->bytes[0x1650]&&
      source->size>=0x1896&&w(source->bytes+0x187c)==UINT32_MAX&&!half(source->bytes+0x1880)&&
      !memcmp(source->bytes+0x1870,source->bytes+0x1884,18);
-   const int r100_em00_timed=(north_em00||opening_em00)&&w(source->bytes+0x5f4)==1&&
+   const int r100_em00_timed=(north_em00||opening_em00)&&source_move==0x1500&&w(source->bytes+0x5f4)==1&&
      w(source->bytes+0x1874)==15&&w(source->bytes+0x1878)==0x3d&&
      s->pending_damage_kind==0x3d&&w(take+0x4c)==15&&s->pending_damage==15;
    /* The source timer can be one while both published Give rows
@@ -1296,9 +1327,16 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      !half(source->bytes+0x1880)&&!w(source->bytes+0x1884)&&
      w(source->bytes+0x1888)==20&&w(source->bytes+0x188c)==0x37&&
      w(source->bytes+0x1890)==UINT32_MAX&&!half(source->bytes+0x1894);
-   const int north_em00_short=north_em00&&(!w(source->bytes+0x5f4)||north_em00_matching_rows)&&
+   /* 23E6B0 authors the same short Give during selector70. Its retarget
+    * countdown lives at5F0; the old selector15 timer at5F4 is not consumed. */
+   const int north_em00_counter=north_em00&&source_move==0x7000&&
+     w(source->bytes+0x187c)==UINT32_MAX&&!half(source->bytes+0x1880);
+   const uint32_t north_power=w(take+0x4c);
+   const int north_em00_short=north_em00&&
+     (north_em00_counter||!w(source->bytes+0x5f4)||north_em00_matching_rows)&&
      w(source->bytes+0x1874)==20&&w(source->bytes+0x1878)==0x37&&
-     s->pending_damage_kind==0x37&&w(take+0x4c)==20&&s->pending_damage==20;
+     (north_power==20||(north_power==30&&(int32_t)w(source->bytes+0x16ec)>0))&&
+     s->pending_damage_kind==0x37&&s->pending_damage==(int32_t)north_power;
    const int opening_em00_short=opening_em00&&!w(source->bytes+0x5f4)&&
      w(source->bytes+0x1874)==15&&w(source->bytes+0x1878)==0x37&&w(take+0x4c)==15;
    const int short_hit=s->pending_damage_kind==0x37&&

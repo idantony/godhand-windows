@@ -1045,6 +1045,84 @@ static gh_actor_motion_status stagger_sound(void *opaque,const gh_motion_sound_r
     return GH_ACTOR_MOTION_OK;
 }
 
+static int north_counter_player_take(const gh_player_frame_bindings *bindings,gh_enemy_actor *enemy)
+{
+    uint8_t *source=enemy->entry.object.view.bytes,*player=bindings->player->view.bytes;
+    uint8_t *take=bindings->take_object->bytes,*save=bindings->save.bytes;
+    gh_game_init_state *init=bindings->init;
+    uint8_t source_before[0x1944],player_before[GH_TITLE_PLAYER_BYTES],take_before[0x64];
+    uint8_t heat_before[sizeof(init->heat)];
+    uint8_t *save_before=malloc(bindings->save.size);
+    CHECK(save_before);
+    memcpy(source_before,source,sizeof(source_before));
+    memcpy(player_before,player,sizeof(player_before));
+    memcpy(take_before,take,sizeof(take_before));
+    memcpy(heat_before,init->heat,sizeof(heat_before));
+    memcpy(save_before,save,bindings->save.size);
+    const gh_game_mt random_before=init->random;
+    gh_player_frame_bindings isolated=*bindings;
+    isolated.damage_sound=NULL;
+    for(unsigned variant=0;variant<7;++variant){
+        memcpy(source,source_before,sizeof(source_before));
+        memcpy(player,player_before,sizeof(player_before));
+        memcpy(take,take_before,sizeof(take_before));
+        memcpy(save,save_before,bindings->save.size);
+        memcpy(init->heat,heat_before,sizeof(heat_before));
+        memcpy(source+0x2fe,&(uint16_t){0x202},2);
+        memcpy(source+0x564,&(uint32_t){0x200},4);
+        memcpy(source+0x640,&(uint16_t){10},2);
+        source[0x1650]=variant==4?4:5;
+        memcpy(source+0x16c4,&(uint32_t){variant==5?5:6},4);
+        memcpy(source+0x2f4,&(uint32_t){variant==6?0x00011500:0x00017000},4);
+        memcpy(source+0x5f4,&(uint32_t){0},4);
+        memcpy(source+0x16ec,&(uint32_t){variant==1?50:0},4);
+        memcpy(source+0x1870,&(uint32_t){0},4);
+        memcpy(source+0x1874,&(uint32_t){20},4);
+        memcpy(source+0x1878,&(uint32_t){0x37},4);
+        memcpy(source+0x187c,&(uint32_t){UINT32_MAX},4);
+        memcpy(source+0x1880,&(uint16_t){0},2);
+        const uint32_t power=variant==1||variant==3?30:20;
+        memcpy(take+0x40,&(uint32_t){UINT32_MAX},4);
+        memcpy(take+0x44,&(uint32_t){0x00370000},4);
+        memcpy(take+0x4c,&power,4);
+        memcpy(player+0x548,&(uint32_t){variant==2?0x000c0064:0x00640064},4);
+        memcpy(player+0x160c,&(uint32_t){0},4);
+        memcpy(save+0x1c,&(uint16_t){4500},2);
+        save[0x1e]=0;
+        save[0x1f]=1;
+        memcpy(init->heat,&(float){100},4);
+        memset(init->heat+4,0,sizeof(init->heat)-4);
+        gh_game_player_frame frame={.b=isolated,.bound=1,.stage=10,.damage_stage=4,
+            .pending_damage=(int32_t)power,.pending_damage_kind=0x37};
+        const gh_player_frame_status status=gh_game_player_frame_00108ab0(&frame,&isolated);
+        const int rejected=variant>=3&&variant<=5;
+        const unsigned old_hp=variant==2?12:100;
+        if(rejected){
+            CHECK(status==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x12c0f8&&
+                frame.damage_stage==4&&(word(player+0x548)>>16)==old_hp&&
+                (word(save+0x1c)&0xffffu)==4500&&!word(init->heat+4));
+        }else{
+            const unsigned next_hp=variant==2?1:variant==1?73:82;
+            CHECK(status==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2cba48&&
+                frame.damage_stage==6&&(word(player+0x548)>>16)==next_hp&&
+                (word(save+0x1c)&0xffffu)==4340&&word(init->heat+4));
+            const uint32_t heat=word(init->heat+4);
+            CHECK(gh_game_player_frame_00108ab0(&frame,&isolated)==GH_PLAYER_FRAME_UNSUPPORTED&&
+                frame.frontier==0x2cba48&&(word(player+0x548)>>16)==next_hp&&
+                (word(save+0x1c)&0xffffu)==4340&&word(init->heat+4)==heat);
+        }
+        CHECK(!memcmp(&init->random,&random_before,sizeof(random_before)));
+    }
+    memcpy(source,source_before,sizeof(source_before));
+    memcpy(player,player_before,sizeof(player_before));
+    memcpy(take,take_before,sizeof(take_before));
+    memcpy(save,save_before,bindings->save.size);
+    memcpy(init->heat,heat_before,sizeof(heat_before));
+    free(save_before);
+    puts("PASS north EM00 counter Take37 ledger20/boosted30, HP floor, score, retry and scoped rejection");
+    return 0;
+}
+
 static int enemy_give_player_take(gh_disc *disc,const gh_bundle *room_bundle,gh_enemy_actor *enemy,gh_game_title_player *player,
     gh_game_player_init_tail *tail,gh_actor_model *player_model,const uint8_t *pl00,size_t pl00_bytes,
     const gh_hitarea_frame_bindings *ledger_bindings,gh_hitarea_frame *ledger,const gh_effect_create_bindings *effects)
@@ -1151,6 +1229,7 @@ static int enemy_give_player_take(gh_disc *disc,const gh_bundle *room_bundle,gh_
         .damage_sound=hurt_sound_request,.damage_sound_context=&fixture,
         .damage_effect=hurt_effect_create,.damage_abort=hurt_abort,.damage_context=&fixture,
         .damage_vibration_rows=vibration,.auxiliary_bindings_known=1};
+    CHECK(!north_counter_player_take(&bindings,enemy));
     /* Earlier player frame owners are already isolated by this focused caller fixture. */
     uint8_t *points=b->entry.save.bytes+0x1c;
     const uint16_t old_points=(uint16_t)word(points);

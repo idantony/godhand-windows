@@ -71,9 +71,31 @@ static void west_triangle_entry(const uint8_t *elf,size_t elf_bytes)
    C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)==GH_ACTOR_MOTION_BOUNDS&&
        move.frontier==0x23eca4&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
+  /* Counter rank5 selects 00/16 through the ordinary 21FD50 dispatcher.
+   * Validate its native setup before the unavailable resource boundary. */
+  word_at(raw+0x2f4,0x00001600);
+  for(unsigned i=1;i<5;++i){
+   enemy->hitareas.created[i]=1;enemy->hitareas.units[i].fallback=1;
+  }
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x21fd50};
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK);
+  C(move.frontier==(trial?0x21fd50u:0x21ff40u));
+  C(!memcmp(&expected,&init->random,sizeof(expected)));
+  if(!trial){
+   C(!memcmp(raw+0x1870,"\0\0\0\0\x05\0\0\0\x3d\0\0\0",12));
+   C(!memcmp(raw+0x1888,"\x0a\0\0\0\x37\0\0\0",8));
+  }
+  /* A non-finite distance identifies entry into the original follow-up
+   * query, before that independent query can select another attack. */
+  word_at(raw+0x2f4,0x00011600);word_at(raw+0x3ac,0x10);
+  word_at(raw+0x618,0x7fc00000);raw[0x1864]=0;
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x21fd50,.substate67_stage=206};
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED);
+  C(move.frontier==(trial?0x21fd50u:0x262aa8u));
+  C(!memcmp(&expected,&init->random,sizeof(expected)));
  }
  free(raw);free(init);free(enemy);
- puts("PASS R100 stamp10 ordinary Move -> actual 24DA80 table and wait, EM00 23E6B0 row/RNG/seek/retry; five foreign-identity exclusions");
+ puts("PASS R100 stamp10 Move: 24DA80 table/wait, 23E6B0 row/RNG/seek/retry, 21FD50 setup/follow-up; five foreign-identity exclusions");
 }
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));
