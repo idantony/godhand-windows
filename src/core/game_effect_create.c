@@ -421,7 +421,7 @@ static int r200_short_attack_trail_actor(const gh_title_player_view *actor)
     (w(actor->bytes+0x2fc)>>16)!=0x201||actor->bytes[0x1650])return 0;
  const uint32_t dependency=w(actor->bytes+0x564);
  const unsigned stamp=w(actor->bytes+0x640)&0xffffu;
- return (dependency==0x201&&stamp==7)||(dependency==0x200&&stamp==2);
+ return (dependency==0x201&&(stamp==6||stamp==7))||(dependency==0x200&&stamp==2);
 }
 
 /* R105 EM27 selects the original EM00-family SEQ 58:2C or 58:5A.

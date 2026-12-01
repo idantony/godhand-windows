@@ -793,6 +793,7 @@ int main(int argc,char **argv)
     check_r200_stamp2_core8d(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes,0x00011500);
     check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes,0x01010800);
+    check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes,0x00011300);
     check_r200_stamp2_core87(registry,disc,&control,elf,elf_bytes);
     check_r200_jmp3_unlock(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_attack(registry,disc,&control,elf,elf_bytes);

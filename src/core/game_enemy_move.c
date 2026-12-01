@@ -17,6 +17,9 @@
 #include <fenv.h>
 #include <math.h>
 #include <string.h>
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+#endif
 
 enum {
     HEADINGS=1, HIT_CHECK, TIMERS, TEXTURES, SOLIDS, ATTACK_AREAS,
@@ -36,6 +39,28 @@ static float ordered_abs(float f){return f<0?-f:f;}
 static int positive_hp(const uint8_t *p){unsigned hp=half(p+0x54a);return hp&&hp<0x8000;}
 static gh_actor_motion_status stop(gh_enemy202_move *s,uint32_t pc,gh_actor_motion_status e)
 {
+#ifdef GH_NATIVE_STARTUP_QA
+    if(pc==0x14fb48&&s->runtime.entry){
+        const gh_enemy_entry *entry=s->runtime.entry;
+        const gh_title_player_view *view=&entry->object.view;
+        if(view->bytes&&view->size>=0x410){
+            const uint8_t *p=view->bytes;
+            const unsigned count=half(p+0x3ae);
+            fprintf(stderr,"QA_SEQUENCE_EFFECT_FAILURE {\"pc\":\"%08X\",\"room\":%u,"
+                "\"stamp\":%u,\"dependency\":%u,\"ai_pc\":\"%08X\",\"resource_row\":%u,"
+                "\"count\":%u,\"cursor\":%u,\"records\":[",pc,
+                entry->b.work?entry->b.work->room:0,entry->request.entry_number,
+                entry->request.dependency_kind,s->pending_ai_pc,s->reaction_resource_offset,
+                count,s->death_effect_cursor);
+            for(unsigned i=0;i<count&&i<8;++i){
+                const uint8_t *record=p+0x3b0+12*i;
+                fprintf(stderr,"%s{\"bank\":%u,\"index\":%u,\"mode\":%d,\"part\":%u,\"flags\":%u}",
+                    i?",":"",record[0],record[1],(int32_t)word(record+4),record[8],record[9]);
+            }
+            fprintf(stderr,"]}\n");
+        }
+    }
+#endif
     s->frontier=pc;
     return e;
 }
@@ -1215,7 +1240,7 @@ static gh_actor_motion_status advance_sequence_effects_0014fb48(gh_enemy202_move
     const unsigned r200_stamp=half(p+0x640);
     const int r200_em00_trail=dependency==0x200&&r200_stamp==2&&!p[0x1650];
     const int r200_trail=work->room==0x200&&
-        ((dependency==0x201&&r200_stamp==7)||r200_em00_trail)&&
+        ((dependency==0x201&&(r200_stamp==6||r200_stamp==7))||r200_em00_trail)&&
         gh_enemy201_is_r200_entry(&s->runtime.entry->request,work->room)&&
         s->pending_ai_pc==0x21a538&&word(p+0x2f4)==0x00011500u&&s->reaction_resource_offset==0x144;
     const int explicit_root=landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust;

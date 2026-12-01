@@ -1256,7 +1256,7 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
     ((dependency==0x200&&h(actor+0x640)==2&&
       (w(actor+0x2f4)==0x00010600u||w(actor+0x2f4)==0x00010700u||
        w(actor+0x2f4)==0x00010900u||w(actor+0x2f4)==0x00011500u||
-       w(actor+0x2f4)==0x01010800u))||
+       w(actor+0x2f4)==0x01010800u||w(actor+0x2f4)==0x00011300u))||
      (dependency==0x21a&&!h(actor+0x640)&&
       (w(actor+0x2f4)==0x00016b00u||(state==0x0800&&phase==1&&actor[0x2f7]<=1)||
        w(actor+0x2f4)==0x00010500u||w(actor+0x2f4)==0x00010600u||
