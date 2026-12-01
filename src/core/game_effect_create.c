@@ -2125,7 +2125,7 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  /* PL00 114608 emits CORE0:0E from Gene's model part 9. The two
   * original class-0 rows use type-0 sprites and texture 11. */
  if(profile==0x000e0000u&&w(payload+0x110)==UINT32_MAX&&view->model->work&&
-    (view->model->work->room==0x103||view->model->work->room==0x104||view->model->work->room==0x200)&&
+    (view->model->work->room==0x100||view->model->work->room==0x103||view->model->work->room==0x104||view->model->work->room==0x200)&&
     view->model->part_count>9&&view->part==view->model->parts+9&&
     record[0xbe]==9&&!record[0x128]&&!record[0x133]&&!record[0x136]&&
     record[0x12e]==11&&w(record+4)==0x00802000u)
@@ -2134,7 +2134,7 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  /* 129578's original CORE19 charge and 129630's CORE2E release
   * retain the canonical PL00 model and the authored positive parts. */
  if((profile==0x00190000u||profile==0x002e0000u)&&w(payload+0x110)==UINT32_MAX&&
-    view->model->work&&(view->model->work->room==0x103||view->model->work->room==0x104||view->model->work->room==0x200)&&record[0xbe]<view->model->part_count&&
+    view->model->work&&(view->model->work->room==0x100||view->model->work->room==0x103||view->model->work->room==0x104||view->model->work->room==0x200)&&record[0xbe]<view->model->part_count&&
     view->part==view->model->parts+record[0xbe]&&!record[0x128]&&!record[0x136]){
   const unsigned part=record[0xbe],type=record[0x133],texture=record[0x12e];
   const uint32_t flags=w(record+4);
@@ -2154,7 +2154,7 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  /* PL00 motion 0450 uses CORE39's original roulette launch sequence.
   * Positive part attachments use the existing typed part transform. */
  if(profile==0x00390000u&&!w(payload+0x110)&&view->model->work&&
-    (view->model->work->room==0x103||view->model->work->room==0x104||view->model->work->room==0x200)&&
+    (view->model->work->room==0x100||view->model->work->room==0x103||view->model->work->room==0x104||view->model->work->room==0x200)&&
     record[0xbe]<view->model->part_count&&
     view->part==view->model->parts+record[0xbe]&&!record[0x128]&&!record[0x136]){
   const unsigned part=record[0xbe],type=record[0x133],texture=record[0x12e];

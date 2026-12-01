@@ -127,6 +127,23 @@ static uint64_t core_sequence_hash(gh_audio_registry *registry,gh_disc *disc,
  free(pcm);gh_adx_close(decoder);free(encoded);return hash;
 }
 
+static void check_original_ses_row(gh_audio_registry *registry,const uint8_t *ses,
+ size_t bytes,int16_t bank,int16_t program)
+{
+ C(bytes>=0x30&&!memcmp(ses,"SES\0",4));
+ const uint32_t programs=word(ses+0x10),samples=word(ses+0x20);
+ C(programs+8u<=bytes&&samples<=bytes&&(unsigned)program<word(ses+programs));
+ const size_t row_offset=programs+word(ses+programs+4)+(size_t)program*48;
+ C(row_offset+48<=bytes);
+ uint8_t actual[48],expected[48];memcpy(expected,ses+row_offset,48);
+ memcpy(expected,&(uint32_t){(uint32_t)(uint16_t)program<<16|(uint16_t)bank},4);
+ C(!gh_audio_get_program(registry,bank,program,0,actual)&&!memcmp(actual,expected,48));
+ const unsigned slot=expected[4]|(unsigned)expected[5]<<8;
+ gh_sound_span sample,tail;
+ C((size_t)samples+(slot+1u)*16<=bytes&&!gh_audio_sample_at(registry,bank,(int16_t)slot,&sample,&tail)&&
+   sample.size==16&&!memcmp(sample.data,ses+samples+slot*16,16));
+}
+
 int main(int argc,char **argv)
 {
  C(argc==2);
@@ -1014,6 +1031,106 @@ int main(int argc,char **argv)
   printf("R%03X Gene recovery cue 8C slot 91 PCM %zu\n",work.room,submitted[before_footing].frames);
   C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!player_model.sound_borrowers);
  }
+ /* Read the complete original 114608 / 112A48 sound tables: sequence
+  * variation zero still leaves CORE46's descriptor variation intact. */
+ const struct {uint32_t row,sequence;uint16_t count,programs[9];} roulette_sequences[]={
+  {0x220,0xc8020,4,{0x46,0x46,0xcc,0x29}},
+  {0x228,0xc98e0,4,{0x46,0x46,0xcc,0x29}},
+  {0x450,0x1137a0,9,{0xe3,0x3f,8,0xe2,0x29,0x46,0x46,0x120,0xe4}}
+ };
+ for(unsigned i=0;i<sizeof(roulette_sequences)/sizeof(roulette_sequences[0]);++i){
+  const uint32_t seq=word(player_data+roulette_sequences[i].row+4);
+  C(seq==roulette_sequences[i].sequence&&(size_t)seq+32<=player_bytes&&!memcmp(player_data+seq,"SEQ\0",4));
+  uint16_t offset,count;memcpy(&offset,player_data+seq+12,2);memcpy(&count,player_data+seq+14,2);
+  C(count==roulette_sequences[i].count&&(size_t)seq+offset+count*12<=player_bytes);
+  for(unsigned j=0;j<count;++j){
+   const uint8_t *record=player_data+seq+offset+j*12;uint16_t program,variation;
+   memcpy(&program,record+2,2);memcpy(&variation,record+4,2);
+   C(program==roulette_sequences[i].programs[j]&&!variation&&!record[8]);
+  }
+ }
+ size_t core_ses_size,pl00_ses_size;
+ uint8_t *core_ses=read_file(disc,"se/core.ses",&core_ses_size),
+   *pl00_ses=read_file(disc,"se/pl00.ses",&pl00_ses_size);
+ const struct {uint32_t state;int16_t request,bank,selected;unsigned slot,rate,variant;} roulette_cues[]={
+  {0x00012b00,0xcc,3,4,4,11025,0},{0x00012b00,0xcd,3,5,5,11025,0},
+  {0x00012b00,4,0,4,16,48000,0},{0x00012b00,0x46,0,0x46,47,14000,0},
+  {0x00012b00,0x46,0,0x47,48,14000,1},{0x00012b00,0x29,0,0x29,30,16000,0},
+  {0x00012300,0xe4,3,0x1c,25,11025,0},{0x00012300,0xe3,3,0x1b,24,11025,0},
+  {0x00012300,0xe2,3,0x1a,23,11025,0},{0x00012300,0x3f,0,0x3f,43,22050,0},
+  {0x00012300,0x120,0,0x120,146,16000,0},{0x00012300,8,0,8,3,16000,0},
+  {0x00012300,0x29,0,0x29,30,16000,0},{0x00012300,0x46,0,0x46,47,14000,0},
+  {0x00012300,0x46,0,0x47,48,14000,1}
+ };
+ const uint32_t old_work_flags=word((uint8_t *)&work+0x5e4),
+   old_sound_ac=control.flags_ac,old_sound_b0=control.flags_b0;
+ for(unsigned i=0;i<sizeof(roulette_cues)/sizeof(roulette_cues[0]);++i){
+  work.room=0x100;memcpy(player.bytes+0x2f4,&roulette_cues[i].state,4);
+  memcpy(player.bytes+0x3ac,&(uint16_t){0x100},2);store(player.bytes+0x5a8,1);
+  memcpy((uint8_t *)&work+0x5e4,&old_work_flags,4);control.flags_ac=old_sound_ac;control.flags_b0=old_sound_b0;
+  check_original_ses_row(registry,roulette_cues[i].bank?pl00_ses:core_ses,
+    roulette_cues[i].bank?pl00_ses_size:core_ses_size,roulette_cues[i].bank,roulette_cues[i].selected);
+  gh_game_mt_seed_0030f2b0(&random,roulette_cues[i].variant?1:2);expected=random;
+  if(roulette_cues[i].request==0x46){uint32_t roll;C(!gh_game_mt_next_0030f348(&expected,&roll)&&(roll&1u)==roulette_cues[i].variant);}
+  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+  gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=roulette_cues[i].request};
+  uint32_t handle=0;frontier=0;const unsigned before=submissions;
+  gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
+  if(status)fprintf(stderr,"R100 Roulette cue=%u request=%X status=%d pc=%08X\n",i,cue.program,status,frontier);
+  C(!status&&handle&&!frontier&&!memcmp(&random,&expected,sizeof(random)));
+  gh_voice_status update=gh_se_voice_update(voices);
+  if(update)fprintf(stderr,"R100 Roulette update cue=%u status=%d pc=%08X\n",i,update,gh_se_voice_frontier(voices));
+  C(!update);
+  gh_se_voice_info info;
+  C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&
+    info.bank==roulette_cues[i].bank&&info.program==roulette_cues[i].selected&&
+    info.sample_slot==roulette_cues[i].slot&&info.rate==roulette_cues[i].rate&&
+    submissions==before+1&&submitted[before].frames&&!memcmp(&random,&expected,sizeof(random)));
+  if(cue.program==4)C(submitted[before].channels==2&&submitted[before].frames==225044&&
+    submitted[before].hash==wall_stereo_hash&&info.channel>=48&&info.channel<=50);
+  else C(submitted[before].channels==1);
+  if(cue.program==0x29||cue.program==0x46){
+   /* Only existing active voices follow the original global wheel mix bits. */
+   control.flags_ac|=0x400000u;control.flags_b0|=0x400000u;
+   memcpy((uint8_t *)&work+0x5e4,&(uint32_t){old_work_flags|0x08000000u},4);
+   store(player.bytes+0x5a8,.1f);
+   const unsigned gains_before=gain_updates;
+   C(!gh_se_voice_update(voices)&&gain_updates>gains_before&&submissions==before+1);
+  }
+  C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!player_model.sound_borrowers);
+ }
+ /* These newly admitted requests retain fresh typed PLAYER and exact phase
+  * guards. CD's pre-existing PLAYER descriptor policy remains unchanged. */
+ const unsigned roulette_negative_cues[]={0,2,6,7,8,10};
+ for(unsigned i=0;i<sizeof(roulette_negative_cues)/sizeof(roulette_negative_cues[0]);++i){
+  const unsigned which=roulette_negative_cues[i];
+  for(unsigned bad=0;bad<6;++bad){
+   work.room=0x100;memcpy(player.bytes+0x2f4,&roulette_cues[which].state,4);
+   memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);store(player.bytes+0x5a8,1);
+   player_model.root.original_vtable214=0x41d220;
+   memcpy(player.bytes+0x3ac,&(uint16_t){0x100},2);
+   memcpy((uint8_t *)&work+0x5e4,&old_work_flags,4);control.flags_ac=old_sound_ac;control.flags_b0=old_sound_b0;
+   if(bad==0)work.room=0x101;
+   if(bad==1)memcpy(player.bytes+0x2fe,&(uint16_t){0x202},2);
+   if(bad==2)player_model.root.original_vtable214=0x4479c8;
+   if(bad==3)player.bytes[0x2f6]=0;
+   if(bad==4)player.bytes[0x2f7]=1;
+   if(bad==5)memcpy(player.bytes+0x2f4,&(uint32_t){0x00010000},4);
+   C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+   gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=roulette_cues[which].request};
+   uint32_t handle=0;frontier=0;const unsigned before=submissions;expected=random;
+   gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
+   if(status!=GH_ACTOR_MOTION_UNSUPPORTED||!frontier)
+    fprintf(stderr,"R100 Roulette negative cue=%u bad=%u status=%d pc=%08X\n",which,bad,status,frontier);
+   C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier&&submissions==before&&
+     !memcmp(&random,&expected,sizeof(random)));
+   C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!player_model.sound_borrowers);
+  }
+ }
+ player_model.root.original_vtable214=0x41d220;memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);
+ memcpy((uint8_t *)&work+0x5e4,&old_work_flags,4);control.flags_ac=old_sound_ac;control.flags_b0=old_sound_b0;
+ free(pl00_ses);free(core_ses);
+ puts("PASS R100 original Roulette 114608/112A48 complete SEQ cues, CC/CD, CORE04 loop PCM, CORE46 MT, active slow mix and 36 fresh-origin exclusions");
  C(!gh_actor_model_release(&player_model));
  free(player_data);
  C(!gh_enemy_se_banks_destroy(banks));

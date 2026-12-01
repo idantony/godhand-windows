@@ -2934,13 +2934,23 @@ static int player_heat_finish_voice(const struct voice *v,int16_t bank,int16_t p
  return 0;
 }
 
+static int r100_player_roulette_source(const struct voice *voice,unsigned state)
+{
+ const gh_actor_model *model=voice->model;
+ return voice->source_owner&&voice->part_index==-1&&model&&model->work&&
+    model->work->room==0x100&&model->root.bytes&&model->root.size>=0x5ec&&
+    model->root.original_vtable214==0x41d220&&h(model->root.bytes+0x2fe)==0x100&&
+    h(model->root.bytes+0x2f4)==state&&model->root.bytes[0x2f6]==1&&!model->root.bytes[0x2f7];
+}
+
 static int r103_roulette_motion_voice_profile(const struct voice *voice,
     int16_t bank,int16_t program,const uint8_t *row,const uint8_t *sample)
 {
  const gh_actor_model *model=voice->model;
  if(!voice->source_owner||bank!=3||program<0x1a||program>0x1c||
     voice->requested_bank||voice->requested_program!=program+200||voice->part_index!=-1||
-    !model||!model->work||(model->work->room!=0x103&&model->work->room!=0x104&&model->work->room!=0x200)||
+    !model||!model->work||((model->work->room!=0x103&&model->work->room!=0x104&&model->work->room!=0x200)&&
+      !r100_player_roulette_source(voice,0x2300))||
     !model->root.bytes||
     model->root.size<0x300||model->root.original_vtable214!=0x41d220||
     h(model->root.bytes+0x2fe)!=0x100||h(model->root.bytes+0x2f4)!=0x2300)
@@ -3146,7 +3156,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
      (candidate->model->work->room==0x103&&(skill==0||skill==29))||
      (candidate->model->work->room==0x104&&skill==29&&h(player+0x2f6)==1)))||
     (player&&candidate->model->work&&
-     (candidate->model->work->room==0x103||candidate->model->work->room==0x104||
+     (r100_player_roulette_source(candidate,0x2b00)||candidate->model->work->room==0x103||candidate->model->work->room==0x104||
       candidate->model->work->room==0x200)&&
      candidate->model->root.original_vtable214==0x41d220&&h(player+0x2fe)==0x100&&
      h(player+0x2f4)==0x2b00&&player[0x2f6]==1&&!player[0x2f7])||
@@ -3546,7 +3556,8 @@ static int core_roulette_sequence(const struct voice *v)
  const gh_actor_model *model=v->model;
  if(!v->source_owner||v->requested_bank||v->requested_program!=4||
     v->info.bank||v->info.program!=4||v->part_index!=-1||
-    !model||!model->work||(model->work->room!=0x103&&model->work->room!=0x104&&model->work->room!=0x200)||
+    !model||!model->work||((model->work->room!=0x103&&model->work->room!=0x104&&model->work->room!=0x200)&&
+      !r100_player_roulette_source(v,0x2b00))||
     !model->root.bytes||model->root.size<0x300||model->root.original_vtable214!=0x41d220)
   return 0;
  const uint8_t *actor=model->root.bytes,*p=v->descriptor;
@@ -4184,7 +4195,8 @@ static int r103_roulette_windup_cue(const struct voice *voice)
  const int heavy=program==0x120;
  return voice->source_owner&&!voice->requested_bank&&(heavy||program==0x3f)&&
     voice->requested_program==voice->info.program&&!voice->info.bank&&voice->part_index==-1&&
-    model&&model->work&&(model->work->room==0x103||model->work->room==0x104||model->work->room==0x200)&&
+     model&&model->work&&(r100_player_roulette_source(voice,0x2300)||
+       model->work->room==0x103||model->work->room==0x104||model->work->room==0x200)&&
     model->root.bytes&&
     model->root.size>=0x300&&model->root.original_vtable214==0x41d220&&
     h(model->root.bytes+0x2fe)==0x100&&h(model->root.bytes+0x2f4)==0x2300&&
@@ -4739,7 +4751,7 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
  const int roulette_cue=!v->info.pending&&v->info.native_voice&&
     !v->external_channels&&(v->flags18==4||v->flags18==5)&&(v->flags1c==3||v->flags1c==5)&&
     v->part_index==-1&&v->model&&v->model->work&&
-    (v->model->work->room==0x103||v->model->work->room==0x104||v->model->work->room==0x200)&&
+    (v->model->work->room==0x100||v->model->work->room==0x103||v->model->work->room==0x104||v->model->work->room==0x200)&&
     h(v->descriptor+0x14)==64&&h(v->descriptor+0x10)==h(v->descriptor+0x12)&&
     ((env.sound_flags_ac&&env.sound_flags_b0&&
       (*env.sound_flags_ac&*env.sound_flags_b0&0x400000u))||v->spatial_slow);

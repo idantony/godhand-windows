@@ -74,7 +74,7 @@ static int check_devil_armored_take_post(void)
 {
     gh_game_init_state *init=calloc(1,sizeof(*init));
     CHECK(init);
-    for(unsigned mode=0;mode<7;++mode){
+    for(unsigned mode=0;mode<9;++mode){
         uint8_t actor[GH_EM202_BYTES]={0},player_bytes[0x1600]={0};
         uint8_t body_bytes[0x64]={0},save[0xb0]={0};
         const uint32_t thresholds[5]={100,1000,2000,3000,4000};
@@ -85,7 +85,7 @@ static int check_devil_armored_take_post(void)
         gh_game_mt expected=init->random;
         uint32_t draw;
         CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-        const unsigned increment=(8u<<(draw&1u))*(mode==6?1u:3u);
+        const unsigned increment=(8u<<(draw&1u))*(mode>=6?1u:3u);
         const gh_game_mt after_stun=expected;
         for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
 
@@ -104,12 +104,12 @@ static int check_devil_armored_take_post(void)
         memcpy(actor+0x564,&(uint32_t){0x220},4);
         memcpy(actor+0x640,&(uint16_t){0xff},2);
         memcpy(actor+0x54a,&(uint16_t){306},2);
-        memcpy(actor+0x3ac,&(uint16_t){mode==6?0:0x100},2);
+        memcpy(actor+0x3ac,&(uint16_t){mode>=6?0:0x100},2);
         memcpy(actor+0x16c0,&(float){123},4);
         memcpy(actor+0x16c4,&(uint32_t){6},4);
         memcpy(actor+0x5b4,&(uint32_t){12},4);
         memcpy(body_bytes+0x20,&(float){1},4);
-        if(mode==1)memcpy(actor+0x17cc,&(float){1},4);
+        if(mode==1||mode==8)memcpy(actor+0x17cc,&(float){1},4);
         if(mode==2)memcpy((uint8_t *)&work+0x590,&(uint32_t){0x800},4);
         if(mode==3)memcpy(actor+0x16d4,&(uint32_t){0x8000},4);
         if(mode==4)actor[0x538]=1;
@@ -126,31 +126,31 @@ static int check_devil_armored_take_post(void)
                 (const uint8_t *)thresholds,&frontier);
         }
         CHECK(!status&&!frontier&&call.phase==10&&actor[0x17b0]==15&&!word(actor+0x16c0));
-        CHECK(save[0x1c]==(mode==6?24:46)&&!save[0x1d]&&
-            word(actor+0x5b4)==12+(mode==1?0:increment)&&
-            word(actor+0x5b8)==(mode==1?0:0x42b40000)&&
+        CHECK(save[0x1c]==(mode>=6?24:46)&&!save[0x1d]&&
+            word(actor+0x5b4)==12+(mode==1||mode==8?0:increment)&&
+            word(actor+0x5b8)==(mode==1||mode==8?0:0x42b40000)&&
             !memcmp(&init->random,&expected,sizeof(expected)));
         CHECK(actor[0x54a]==0x32&&actor[0x54b]==1&&!word(actor+0x17b4));
         if(mode==2||mode==3){
             CHECK(!call.impact.bank&&call.impact.index==0x40&&!call.impact.heat_after_critical);
         }else{
-            CHECK(call.impact.bank==0x58&&call.impact.index==(mode==4?0:mode==6?0x10:0x12)&&
-                call.impact.heat_after_critical==(mode!=6));
+            CHECK(call.impact.bank==0x58&&call.impact.index==(mode==4?0:mode>=6?0x10:0x12)&&
+                call.impact.heat_after_critical==(mode<6));
         }
         const gh_enemy202_hit_call completed=call;
         CHECK(!gh_enemy_devil_take_post_00208be0(&call,&entry,&hitareas,&player,
             (const uint8_t *)thresholds,&frontier)&&!memcmp(&call,&completed,sizeof(call))&&
-            !memcmp(&init->random,&expected,sizeof(expected))&&save[0x1c]==(mode==6?24:46));
+            !memcmp(&init->random,&expected,sizeof(expected))&&save[0x1c]==(mode>=6?24:46));
 
         gh_enemy202_hit_call unsupported={.phase=5,.reacted=1,.effect=3};
         memcpy(actor+0x3ac,&(uint16_t){0x100},2);
         CHECK(gh_enemy_devil_take_post_00208be0(&unsupported,&entry,&hitareas,&player,
             (const uint8_t *)thresholds,&frontier)==GH_ACTOR_MOTION_UNSUPPORTED&&
             frontier==0x208ec0&&unsupported.phase==5&&
-            !memcmp(&init->random,&expected,sizeof(expected))&&save[0x1c]==(mode==6?24:46));
+            !memcmp(&init->random,&expected,sizeof(expected))&&save[0x1c]==(mode>=6?24:46));
     }
     free(init);
-    puts("PASS Devil armored Give2E rank, dep0220 stun draw, critical/Heat impact and resumable post-Take");
+    puts("PASS Devil ordinary/armored Give2E one dep0220 stun draw even with timer, rank, critical/Heat impact and resumable post-Take");
     return 0;
 }
 
@@ -1986,6 +1986,127 @@ static int stamp10_roulette_ledger(const gh_enemy_actor_bindings *b,gh_enemy_act
     puts("PASS Roulette14 OM3BE Give27 power80 -> stamp10 lethal Take/stun/impact, 10 scoped negatives and pressure retry");
     return 0;
 }
+static int stamp10_recoil_devil_ledger(const gh_enemy_actor_bindings *b,gh_enemy_actor *enemy,
+    const gh_title_player_view *player,const gh_hitarea_frame_bindings *lb,gh_hitarea_frame *ledger)
+{
+    gh_game_init_state *init=b->entry.init;
+    uint8_t *from=enemy->entry.object.view.bytes;
+    uint8_t source_before[0x1944],heat_before[sizeof(init->heat)],save_before[GH_CORE_SAVE_BYTES];
+    CHECK(b->entry.save.size>=sizeof(save_before));
+    memcpy(source_before,from,sizeof(source_before));
+    memcpy(heat_before,init->heat,sizeof(heat_before));
+    memcpy(save_before,b->entry.save.bytes,sizeof(save_before));
+    const gh_game_mt random_before=init->random;
+    const uint32_t manager_before=word(init->enemies+0x514);
+    gh_enemy_entry entry={0};entry.b=b->entry;entry.request.dependency_kind=0x220;
+    int present,index;uint32_t pc;
+    CHECK(!gh_enemy202_allocate_003130e0(&entry.object,b->default_heap,b->entry.work,&present)&&present);
+    uint8_t *p=entry.object.view.bytes;
+    uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,p,sizeof(baseline));
+    gh_enemy_hitareas hitareas={0};
+    gh_hitarea_object *body=&hitareas.units[0];
+    CHECK(!gh_hitarea_object_create_001fe218(init,&entry.object.view,1,body,&present,&pc)&&present);
+    hitareas.created[0]=1;
+    const uint8_t *record,*center;gh_collision_pair_shape sphere;
+    CHECK(!gh_hitarea_node_at(&enemy->hitareas.units[0],0,&record,&sphere)&&
+        !gh_collision_pair_shape_position(&sphere,&center));
+    float matrix[16];memcpy(matrix,b->shapes.math->identity,sizeof(matrix));memcpy(matrix+12,center,12);
+    const uint32_t zero[3]={0};
+    CHECK(!gh_hitarea_add_sphere_001fdaf0(body,&b->shapes,(const uint8_t *)matrix,
+        zero,0x3f000000,&index,&pc));
+    gh_hitarea_object give={0};
+    CHECK(!gh_hitarea_object_create_001fe0e8(init,&enemy->entry.object.view,0,&give,&present,&pc)&&present);
+    CHECK(!gh_hitarea_add_sphere_001fdaf0(&give,&b->shapes,(const uint8_t *)matrix,
+        zero,0x3f000000,&index,&pc));
+    memcpy(give.bytes+0x40,&(uint32_t){UINT32_MAX},4);
+    memcpy(give.bytes+0x44,&(uint32_t){0x002e0000},4);
+    memcpy(give.bytes+0x4c,&(uint32_t){10},4);
+    /* Physical recoil Give publishes the canonical EM00 source to the
+     * separately owned EM20 Take. The source remains an EMS actor. */
+    memcpy(p+0x54c,&(float){0},4);
+    memcpy(p+0x5a8,&(float){1},4);
+    memcpy(entry.object.view.alias_f0,center,12);
+    CHECK(!gh_collision_pairs_step_002b9d58(b->shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc));
+    CHECK(!gh_hitarea_frame_resume_bound_001fdfd8(init,b->entry.work,1,
+        GH_STATIC_BINARY32_REFERENCE,ledger,lb,&pc));
+    const gh_title_player_view *source;
+    CHECK(!gh_hitarea_object_last_hit_actor(body,&source));
+    fprintf(stderr,"recoil ledger source%d kind%u power%u flags%08x actorflags%08x/%08x\n",
+        source==&enemy->entry.object.view,body->bytes[0x46],word(body->bytes+0x4c),
+        word(body->bytes+0x60),word(from+0x250),word(p+0x250));
+    CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&enemy->entry.object.view&&
+        body->bytes[0x46]==0x2e&&word(body->bytes+0x4c)==10&&word(body->bytes+0x60)==3);
+    const uint32_t thresholds[5]={1000,3000,4000,4000,5000};
+    for(unsigned mode=0;mode<12;++mode){
+        memcpy(from,source_before,sizeof(source_before));memcpy(p,baseline,sizeof(baseline));
+        memcpy(entry.object.view.alias_f0,center,12);
+        memset(init->heat,0,sizeof(init->heat));memcpy(init->heat,&(float){100},4);
+        memcpy(init->enemies+0x514,&(uint32_t){2},4);
+        memcpy(b->entry.save.bytes+0x1c,&(uint16_t){4500},2);
+        gh_game_mt_seed_0030f2b0(&init->random,4);
+        const gh_game_mt initial=init->random;
+        gh_game_mt after_stun=initial,expected;
+        uint32_t draw;
+        if(mode==2)CHECK(!gh_game_mt_next_0030f348(&after_stun,&draw));
+        CHECK(!gh_game_mt_next_0030f348(&after_stun,&draw));
+        const unsigned stun=8u<<(draw&1u);
+        expected=after_stun;
+        for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+        memcpy(from+0x564,&(uint32_t){0x200},4);memcpy(from+0x640,&(uint16_t){mode==5?9:10},2);
+        from[0x1650]=mode==3?4:5;memcpy(from+0x16c4,&(uint32_t){mode==4?5:6},4);
+        memcpy(from+0x54a,&(uint16_t){mode==6?1:0},2);
+        memcpy(from+0x2f4,&(uint32_t){0x00010301},4);
+        memcpy(from+0x17b4,&(uint32_t){mode==7?79:80},4);
+        memcpy(p+0x2fe,&(uint16_t){0x220},2);memcpy(p+0x564,&(uint32_t){0x220},4);
+        memcpy(p+0x640,&(uint16_t){0xff},2);
+        memcpy(p+0x548,&(uint32_t){0x010e0132},4);
+        memcpy(p+0x2f4,&(uint32_t){mode==9?0x00010700:0x00010000},4);
+        memset(p+0x3ac,0,2);memset(p+0x54c,0,4);memset(p+0x770,0,4);
+        memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x17ca,0,2);
+        memset(p+0x17cc,0,4);if(mode==1)memcpy(p+0x17cc,&(float){1},4);
+        memcpy(p+0x5b4,&(uint32_t){12},4);memset(p+0x5b8,0,4);memset(p+0x17a4,0,8);
+        memcpy(p+0x16d0,&(uint32_t){0x04200502},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+        memcpy(p+0x16e8,&(uint32_t){175},4);memset(p+0x16ec,0,4);
+        p[0x17bd]=1;p[0x17bc]=mode==2?1:0;
+        memcpy(body->bytes+0x4c,&(uint32_t){mode==8?11:10},4);
+        memcpy(body->bytes+0x44,&(uint16_t){mode==10?1:0},2);
+        gh_enemy202_hit_call hit={0};
+        gh_actor_motion_status status=gh_enemy_devil_hit_0020a178(&hit,&entry,&hitareas,
+            b->actors,player,5,&pc);
+        if(mode>=3&&mode<=10){
+            CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x20a178&&!hit.phase&&
+                (word(p+0x548)>>16)==270&&!memcmp(&initial,&init->random,sizeof(initial)));
+            continue;
+        }
+        CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&hit.effect==0x2e&&
+            (word(p+0x548)>>16)==260&&word(p+0x17ac)==270&&word(p+0x17b4)==10&&
+            word(p+0x17a4)==10&&word(p+0x17a8)==10&&word(p+0x16e8)==180&&word(p+0x2f4)==0x1101);
+        const uint32_t hit_x=word(body->bytes+0x20);
+        if(mode==11)memcpy(body->bytes+0x20,&(float){NAN},4);
+        status=gh_enemy_devil_take_post_00208be0(&hit,&entry,&hitareas,player,(const uint8_t *)thresholds,&pc);
+        if(mode==11){
+            CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x271518&&hit.phase==9&&
+                !memcmp(&after_stun,&init->random,sizeof(after_stun)));
+            memcpy(body->bytes+0x20,&hit_x,4);
+            status=gh_enemy_devil_take_post_00208be0(&hit,&entry,&hitareas,player,(const uint8_t *)thresholds,&pc);
+        }
+        CHECK(!status&&!pc&&hit.phase==10&&hit.impact.bank==0&&hit.impact.index==0xc&&
+            !hit.impact.heat_after_critical&&word(p+0x5b4)==12+(mode==1?0:stun)&&
+            (word(b->entry.save.bytes+0x1c)&0xffff)==4508&&!memcmp(&expected,&init->random,sizeof(expected)));
+        const gh_enemy202_hit_call completed=hit;
+        CHECK(!gh_enemy_devil_take_post_00208be0(&hit,&entry,&hitareas,player,(const uint8_t *)thresholds,&pc)&&
+            !memcmp(&hit,&completed,sizeof(hit))&&!memcmp(&expected,&init->random,sizeof(expected))&&
+            (word(p+0x548)>>16)==260&&word(p+0x17a4)==10);
+    }
+    CHECK(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&give,&pc));
+    CHECK(!gh_hitarea_shapes_abort_object(body,&pc)&&!gh_hitarea_object_release_empty_001fe278(body,&pc));
+    CHECK(!gh_hitarea_forget_actor_native(init,&entry.object.view)&&!gh_game_title_player_release(&entry.object));
+    memcpy(from,source_before,sizeof(source_before));memcpy(init->heat,heat_before,sizeof(heat_before));
+    memcpy(b->entry.save.bytes,save_before,sizeof(save_before));init->random=random_before;
+    memcpy(init->enemies+0x514,&manager_before,4);
+    puts("PASS canonical stamp10 recoil Give2E10 -> Devil HP270/260, ordinary base8 MT/timer, manager CORE0:C, 8 scoped negatives and post retry");
+    return 0;
+}
 static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *enemy,
     gh_game_title_player *player, gh_actor_model *model, const uint8_t *pl, size_t pl_size,
     const uint8_t *elf, size_t elf_size, gh_game_player_init_tail *tail, camera_target_fixture *resolver,
@@ -1993,6 +2114,7 @@ static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *ene
 {
     uint8_t *p=player->view.bytes, *e=enemy->entry.object.view.bytes;
     if(mode==2)CHECK(!stamp10_roulette_ledger(b,enemy,&player->view,lb,ledger));
+    if(mode==2)CHECK(!stamp10_recoil_devil_ledger(b,enemy,&player->view,lb,ledger));
     gh_motion_ik_globals ik={0};
     gh_frame_random random={0};
     bridge backend={.triangle=1};

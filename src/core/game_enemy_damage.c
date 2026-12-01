@@ -489,6 +489,22 @@ static int r100_counter_collateral(const gh_enemy_actor *enemy,const uint8_t *ac
         source->bytes[0x2f4]==1&&source->bytes[0x2f5]==0x1d&&power==10;
 }
 /* OM3BE publishes the same environmental Give to every valid cEm00 receiver. */
+static int r100_devils_stamp10_recoil(const gh_enemy_entry *entry,const gh_hitarea_object *body,
+    const gh_title_player_view *source)
+{
+    const uint8_t *p=entry->object.view.bytes;
+    if(!entry->b.work||entry->b.work->room!=0x100||half(p+0x2fe)!=0x220||
+       word(p+0x564)!=0x220||half(p+0x640)!=0xff||half(body->bytes+0x46)!=0x2e||
+       word(body->bytes+0x4c)!=10||word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||
+       !source||!source->bytes||source->size<0x17b8||
+       source->original_vtable214!=0x4479c8||word(source->bytes+0x214)!=0x4479c8)
+        return 0;
+    const uint8_t *from=source->bytes;
+    return half(from+0x2fe)==0x202&&word(from+0x564)==0x200&&half(from+0x640)==10&&
+        from[0x1650]==5&&word(from+0x16c4)==6&&!half(from+0x54a)&&
+        half(from+0x2f4)==0x0301&&from[0x2f6]==1&&!from[0x2f7]&&word(from+0x17b4)==80;
+}
+
 static int r100_devil_contact(const gh_enemy_actor *enemy,
     const gh_title_player_view *source,uint32_t power)
 {
@@ -605,17 +621,19 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int devil_scenery = !enemy && entry->b.work && entry->b.work->room == 0x100 &&
         half(p + 0x2fe) == 0x220 && word(p + 0x564) == 0x220 &&
         half(p + 0x640) == 0xff && !power && source_kind == 0x303;
+    const int devil_recoil=!enemy&&r100_devils_stamp10_recoil(entry,body,source)&&
+        (call->phase||(!receiver_state&&p[0x2f6]==1&&!p[0x2f7]&&rank==5));
     const uint32_t source_vtable = catapult ? 0x428c20u : grenade ? 0x4282f0u : barrel ? 0x423e48u :
         source_kind == 0x202 || arena_counter ? 0x4479c8u : devil_contact ? 0x4290c8u : scenery_hit_vtable(source_kind);
     if ((effect != 0x2e && !explosive && !catapult) || !source_vtable || source->original_vtable214 != source_vtable ||
         word(source->bytes + 0x214) != source_vtable ||
         actor->original_vtable214 != 0x4479c8 || word(p + 0x214) != 0x4479c8 ||
-        (!devil_scenery && (!enemy || (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult) ||
+        (!devil_scenery && !devil_recoil && (!enemy || (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult) ||
           (!explosive && !catapult && !recoil && !west_em0a && !scenery_reaction_enemy(enemy,p)))) ||
         word(body->bytes + 0x40) != UINT32_MAX)
         return stop(frontier, 0x20a178);
     if (source_kind == 0x202) {
-        if (!r100_counter_collateral(enemy,p,source,power))
+        if (!devil_recoil&&(!enemy||!r100_counter_collateral(enemy,p,source,power)))
             return stop(frontier, 0x20a178);
     } else if (power && !arena_counter && !explosive && !catapult && !devil_contact) {
         return stop(frontier, 0x20a178);
@@ -2083,7 +2101,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const int thrown_box=call->effect==0x36&&dependency==0x227&&half(p+0x640)==9&&
         entry->b.work&&entry->b.work->room==0x101;
     if(manager_active){
-        if(!enemy)return stop(frontier,0x271810);
+        if(!enemy&&!devil)return stop(frontier,0x271810);
         const gh_title_player_view *source = NULL;
         if ((call->effect != 0x2e && !thrown_box) ||
             gh_hitarea_object_last_hit_actor(body,&source) || !source || !source->bytes || source->size < 0x300)
@@ -2096,12 +2114,13 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
          * supplied the already validated Take. */
         const int box=thrown_box&&half(source->bytes+0x2fe)==0x30a&&
             source->original_vtable214==0x4238d8&&word(source->bytes+0x214)==0x4238d8;
-        const int arena_counter = word(body->bytes + 0x40) == UINT32_MAX &&
+        const int arena_counter = enemy&&word(body->bytes + 0x40) == UINT32_MAX &&
             r103_counter_collateral(enemy,source,power);
-        const int devil_contact = word(body->bytes + 0x40) == UINT32_MAX &&
+        const int devil_contact = enemy&&word(body->bytes + 0x40) == UINT32_MAX &&
             r100_devil_contact(enemy,source,power);
-        if (!scenery && !box && !r100_counter_collateral(enemy,p,source,power) &&
-            !arena_counter && !devil_contact)
+        const int source_recoil=devil&&r100_devils_stamp10_recoil(entry,body,source);
+        if ((!enemy&&!source_recoil)||(!scenery&&!box&&!source_recoil&&
+            !(enemy&&r100_counter_collateral(enemy,p,source,power))&&!arena_counter&&!devil_contact))
             return stop(frontier, 0x271810);
         /* The positive manager arm always creates CORE0:C. Only active
          * Heat or original 12C748 (player+5FC != 0) adds attached CORE121. */
@@ -2437,9 +2456,10 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
 {
     uint8_t *p=entry->object.view.bytes;
     const int amplified=!!(half(p+0x3ac)&0x100u);
-    const int armored_contact=amplified&&call->effect==0x2e&&entry->b.work&&
+    const int environmental_contact=call->effect==0x2e&&entry->b.work&&
         entry->b.work->room==0x100&&word(p+0x564)==0x220&&
         half(p+0x2fe)==0x220&&half(p+0x640)==0xff;
+    const int armored_contact=amplified&&environmental_contact;
     if(call->phase==5){
         if(amplified&&!armored_contact)return stop(frontier,0x208ec0);
         p[0x17b0]=15;
@@ -2456,12 +2476,19 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
         call->phase=8;
     }
     if(call->phase==8){
-        if(call->effect==0x12||armored_contact){
+        if(call->effect==0x12||environmental_contact){
             const float timer=number(p+0x17cc);
             if(!isfinite(timer))return stop(frontier,0x208f34);
+#ifdef GH_NATIVE_STARTUP_QA
+            const uint32_t qa_mt_index=entry->b.init->random.index;
+            const uint32_t qa_mt_block=entry->b.init->random.words[0];
+            const uint32_t qa_stun=word(p+0x5b4);
+#endif
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31cfe0);
             /* Give12/2E -> 208E48, dep0220 table430320 -> 208E80.
+             * Effect2E minus2 is44, inside 208DE0's unsigned52-entry range.
+             * Both ordinary and seq100 contacts draw before the timer test;
              * Give03 alone selects the separate 208E98 probability branch. */
             unsigned increment=8u<<(draw&1u);
             if(amplified)increment*=3;
@@ -2470,6 +2497,26 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
                 put(p+0x5b4,sum<0?0u:sum>100000?100000u:(uint32_t)sum);
                 put(p+0x5b8,0x42b40000u);
             }
+#ifdef GH_NATIVE_STARTUP_QA
+            if(entry->b.work&&entry->b.work->room==0x100){
+                const gh_hitarea_object *body=&hitareas->units[0];
+                const gh_title_player_view *source=NULL;
+                const gh_hitarea_status source_status=gh_hitarea_object_last_hit_actor(body,&source);
+                const uint8_t *from=!source_status&&source&&source->bytes&&source->size>=0x300?source->bytes:NULL;
+                fprintf(stderr,"QA_R100_DEVIL_STUN {\"work_clock\":%u,\"effect\":%u,\"power\":%u,"
+                    "\"hp\":%u,\"state\":%u,\"sequence\":%u,\"timer_bits\":%u,"
+                    "\"draw\":%u,\"increment\":%u,\"stun_before\":%u,\"stun_after\":%u,"
+                    "\"rng_before\":%u,\"rng_after\":%u,\"rng_block_before\":%u,\"rng_block_after\":%u,"
+                    "\"source_status\":%u,\"source_kind\":%u,\"source_dependency\":%u,\"source_stamp\":%u,\"source_state\":%u}\n",
+                    word((const uint8_t *)entry->b.work+0x210),call->effect,
+                    body->bytes&&body->size>=0x50?word(body->bytes+0x4c):0,
+                    half(p+0x54a),word(p+0x2f4),half(p+0x3ac),word(p+0x17cc),draw,increment,
+                    qa_stun,word(p+0x5b4),qa_mt_index,entry->b.init->random.index,
+                    qa_mt_block,entry->b.init->random.words[0],source_status,from?half(from+0x2fe):0,
+                    from&&source->size>=0x568?word(from+0x564):0,
+                    from&&source->size>=0x642?half(from+0x640):0,from?word(from+0x2f4):0);
+            }
+#endif
         }
         call->phase=9;
     }

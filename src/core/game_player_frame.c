@@ -194,6 +194,26 @@ static gh_player_frame_status damage_hp_0012c0f8(gh_game_player_frame *s,int32_t
   sf(heat+8,next_peak);
   put(heat+0x14,heat_rank_next);
  }
+#ifdef GH_NATIVE_STARTUP_QA
+ if(b->work&&b->work->room==0x100){
+  const gh_title_player_view *source=NULL;
+  const gh_hitarea_object *body=b->take_object;
+  const uint8_t *take=body&&body->bytes&&body->size>=0x64?body->bytes:NULL;
+  const gh_hitarea_status source_status=take?gh_hitarea_object_last_hit_actor(body,&source):GH_HITAREA_ARGUMENT;
+  const uint8_t *from=!source_status&&source&&source->bytes&&source->size>=0x300?source->bytes:NULL;
+  fprintf(stderr,"QA_R100_PLAYER_HP {\"work_clock\":%u,\"entry\":%u,\"damage_stage\":%u,"
+    "\"hp_before\":%d,\"hp_after\":%u,\"selected_power\":%d,\"damage\":%d,\"give\":%u,"
+    "\"rank\":%u,\"state\":%u,\"take_give\":%u,\"take_power\":%u,\"take_flags\":%u,"
+    "\"rng_index\":%u,\"rng_block\":%u,\"source_status\":%u,\"source_kind\":%u,"
+    "\"source_dependency\":%u,\"source_stamp\":%u,\"source_state\":%u,\"source_sequence\":%u}\n",
+    w((const uint8_t *)b->work+0x210),s->state_entry,s->damage_stage,old_hp,hp,power,damage,
+    s->pending_damage_kind,rank,w(p+0x2f4),take?half(take+0x46):0,take?w(take+0x4c):0,
+    take?w(take+0x60):0,b->init->random.index,b->init->random.words[0],source_status,
+    from?half(from+0x2fe):0,from&&source->size>=0x568?w(from+0x564):0,
+    from&&source->size>=0x642?half(from+0x640):0,
+    from?w(from+0x2f4):0,from&&source->size>=0x3ae?half(from+0x3ac):0);
+ }
+#endif
  return GH_PLAYER_FRAME_OK;
 }
 

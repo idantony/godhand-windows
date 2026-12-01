@@ -21,6 +21,63 @@ static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e
 typedef struct {gh_actor_model model;gh_game_player_factory*factory;gh_heap*heap;gh_game_world_light*light;gh_player_shared_vector vector;gh_player_child_tail child_tail;gh_game_player_child*publication;gh_core_save_view save;uint8_t*elf;size_t elf_size;} context;
 static gh_player_init_status model_init(void*raw,gh_game_title_player*player,gh_boot_work*work,const gh_bundle_entry*md,const gh_bundle_entry*tm,uint32_t mode,int*original,uint32_t*frontier){context*c=raw;gh_actor_model_status e=gh_actor_model_initialize_00149738(&c->model,&player->view,work,c->factory->b.pools,md,tm,0,mode,GH_STATIC_BINARY32_REFERENCE,original);*frontier=c->model.frontier;return e?GH_PLAYER_INIT_UNSUPPORTED:GH_PLAYER_INIT_OK;}
 static gh_title_player_status child_init(void*raw,gh_game_player_child*child,int*original,uint32_t*frontier){context*c=raw;if(!child->model.bound)C(!gh_actor_model_bind_packet_inputs(&child->model,c->heap,c->light->scalar+4));gh_title_player_status e=gh_game_player_child_initialize_00100378(child,original);if(e==GH_PLAYER_UNSUPPORTED&&child->frontier==0x100420)e=gh_game_player_child_finish_00100420(&c->child_tail,child,&c->vector,&c->publication,c->save,c->elf,c->elf_size,GH_STATIC_BINARY32_REFERENCE,original);*frontier=e?(c->child_tail.frontier?c->child_tail.frontier:child->frontier):0;return e;}
+static void test_r100_roulette_player_effects(const void *core,size_t core_size,
+ const gh_bundle *room,gh_actor_model *model,gh_title_player_view *player,gh_boot_work *work)
+{
+ const uint16_t original_room=work->room;
+ const uint32_t original_state=w(player->bytes+0x2f4);
+ const struct {unsigned index;int32_t mode;} groups[]={{0x0e,-1},{0x19,-1},{0x2e,-1},{0x39,0}};
+ work->room=0x100;put(player->bytes+0x2f4,0x00012b00);
+ for(unsigned group=0;group<sizeof(groups)/sizeof(groups[0]);++group){
+  uint8_t *esp=calloc(1,0x100180),*emitters=calloc(1,0x26060);
+  gh_game_effects *effects=calloc(1,sizeof(*effects));
+  C(esp&&emitters&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,
+    emitters,0x26060,core,core_size,room));
+  gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,123);
+  gh_effect_create_bindings bindings={.storage={.effects=effects,.esp=esp,.emitters=emitters,
+    .esp_bytes=0x100180,.emitter_bytes=0x26060},.work=work,.random=&random,.model=model};
+  const gh_effect_create_request request={.bank=0,.index=groups[group].index,.actor=player,
+    .mode=groups[group].mode,.selector=-1};
+  gh_effect_create_call call={0};
+  C(!gh_effect_create_begin(&call,&request));
+  const gh_effect_status status=gh_game_effect_create_00306528(&call,&bindings);
+  if(status)fprintf(stderr,"R100 Roulette effect%02X stage%u row%u frontier%08X\n",
+    groups[group].index,call.stage,call.row,call.frontier);
+  C(!status&&call.complete&&call.row);
+  const gh_game_mt completed=random;
+  C(!gh_game_effect_create_00306528(&call,&bindings)&&!memcmp(&random,&completed,sizeof(random)));
+  unsigned bound=0;
+  for(unsigned slot=0;slot<256;++slot){
+   gh_effect_emitter_view view;
+   const gh_effect_status emitter_status=gh_effect_create_emitter_at(effects,slot,&view);
+   C(emitter_status==GH_EFFECT_OK||emitter_status==GH_EFFECT_UNSUPPORTED);
+   if(emitter_status==GH_EFFECT_UNSUPPORTED)continue;
+   if(!view.initialized)continue;
+   work->room=0x103;
+   const int existing=gh_effect_player_attachment_emitter_is_bound(&view);
+   work->room=0x100;
+   C(gh_effect_player_attachment_emitter_is_bound(&view)==existing);
+   bound+=(unsigned)existing;
+   work->room=0x101;C(!gh_effect_player_attachment_emitter_is_bound(&view));
+   work->room=0x100;
+   if(existing){
+    gh_effect_emitter_view foreign=view;foreign.selector=NULL;
+    C(!gh_effect_player_attachment_emitter_is_bound(&foreign));
+    gh_title_player_view other=*view.actor;other.original_vtable214=0;
+    foreign=view;foreign.actor=&other;foreign.selector=&other;
+    C(!gh_effect_player_attachment_emitter_is_bound(&foreign));
+   }
+  }
+  if(!bound)fprintf(stderr,"R100 Roulette effect%02X returned%d rows%u occupancy%08X has no bound player emitter\n",
+    groups[group].index,call.original_return,call.row,w(emitters+0x26000));
+  C(bound&&!memcmp(&random,&completed,sizeof(random)));
+  gh_effect_create_forget_on_owner_destroy(effects);
+  free(effects);free(esp);free(emitters);
+ }
+ work->room=original_room;put(player->bytes+0x2f4,original_state);
+ puts("PASS R100 Roulette player effects 0E/19/2E/39: actual constructors, emitter consumers, identity exclusions and retry RNG");
+}
+
 static void test_r105_em00_trail(gh_disc *disc, gh_heap *heap, const void *core, size_t core_size)
 {
     size_t room_size, enemy_size;
@@ -263,6 +320,8 @@ int main(int argc,char**argv){C(argc==3);context c={0};FILE*f=fopen(argv[2],"rb"
 
  size_t core_size;uint8_t*core=load(d,"etc/core.dat",&core_size);uint8_t*esp=calloc(1,0x100180),*emit=calloc(1,0x26060);gh_game_effects*effects=calloc(1,sizeof(*effects));C(esp&&emit&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,core_size,&bundle));
  gh_effect_create_bindings eb={.storage={.effects=effects,.esp=esp,.emitters=emit,.esp_bytes=0x100180,.emitter_bytes=0x26060},.work=&work,.random=&init->random,.model=&c.model};
+
+ test_r100_roulette_player_effects(core,core_size,&bundle,&c.model,&player.view,&work);
 
  gh_effect_view saved_table=effects->resources[0].tbl1;uint8_t malformed[4];put(malformed,0xffffffff);effects->resources[0].tbl1=(gh_effect_view){malformed,sizeof(malformed)};
  gh_effect_create_request bad_request={.bank=0,.index=0x21,.actor=&player.view,.mode=3,.selector=-1};gh_effect_create_call bad={0};C(!gh_effect_create_begin(&bad,&bad_request)&&gh_game_effect_create_00306528(&bad,&eb)==GH_EFFECT_BOUNDS&&bad.frontier==0x306030&&!w(emit+0x26000));effects->resources[0].tbl1=saved_table;
