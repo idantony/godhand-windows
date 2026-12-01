@@ -698,6 +698,9 @@ gh_actor_motion_status gh_enemy_ems_devil_step_00208be0(gh_enemy_ems *owner,uint
     move->devil_item_context=owner->bindings->devil_item_context;
     move->devil_release=owner->bindings->devil_release;
     move->devil_release_context=owner->bindings->devil_release_context;
+    move->devil_player_grab=owner->bindings->devil_player_grab;
+    move->devil_grab_context=owner->bindings->devil_grab_context;
+    move->grab_buttons=owner->bindings->action_buttons;
     move->impact_bindings=*effects;
     move->opacity=opacity;
     move->navigation=navigation;
@@ -797,6 +800,7 @@ gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *owner,uint32_t hand
         out->marker_id=&devil->initialize.tail.base.cockpit_base;
         out->devil=1;
         out->devil_motion=&devil->initialize.motion.motion;
+        out->devil_entry=actor;
         out->devil_hitareas=&devil->finish.hitareas;
         out->devil_solids=&devil->pose.solids;
         out->init=devil->factory.entry.b.init;

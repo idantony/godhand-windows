@@ -23,6 +23,32 @@ extern "C" {
 #endif
 struct gh_player_idle_input;struct gh_player_idle_input_bindings;
 typedef enum {GH_PLAYER_FRAME_OK,GH_PLAYER_FRAME_ARGUMENT,GH_PLAYER_FRAME_BUSY,GH_PLAYER_FRAME_NUMERIC,GH_PLAYER_FRAME_UNSUPPORTED,GH_PLAYER_FRAME_CALLEE} gh_player_frame_status;
+struct gh_enemy_entry;
+struct gh_enemy_ems;
+typedef gh_player_frame_status (*gh_player_devil_grab_abort)(void *,gh_game_title_player *,uint32_t *);
+typedef gh_player_frame_status (*gh_player_devil_grab_stop)(void *,uint32_t,uint32_t *);
+typedef struct {
+ gh_game_title_player *player;
+ gh_game_init_state *init;
+ gh_boot_work *work;
+ struct gh_enemy_ems *enemies;
+ const struct gh_enemy_entry *attacker;
+ gh_player_devil_grab_abort abort_00126770;
+ gh_player_devil_grab_stop se_stop_002cbba0;
+ void *context;
+} gh_player_devil_grab_bindings;
+/* One paused original129718 invocation. The caller retains all owners until
+ * completion and resets this cursor only after committing its next stage.
+ * attacker_handle is the canonical native companion of original player+694;
+ * no host pointer is truncated into the original 32-bit field. */
+typedef struct {
+ gh_player_devil_grab_bindings b;
+ uint32_t stage,pending_sound,attacker_handle,frontier;
+ unsigned argument;
+ uint8_t bound;
+} gh_player_devil_grab_call;
+gh_player_frame_status gh_game_player_devil_grab_00129718(gh_player_devil_grab_call *,
+ const gh_player_devil_grab_bindings *,unsigned argument,uint32_t *frontier);
 typedef struct {const gh_title_player_view *actor;int32_t kind;uint32_t parameter_bits,argument3,mode;int32_t selector;uint32_t sequence_scale;} gh_player_frame_effect_request;
 /* Required actual306528 producer. Native status is separate from original
  * void return; only complete real effect creation may returnOK. */

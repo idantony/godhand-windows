@@ -2128,8 +2128,16 @@ static int core_enemy_attack_profile(const struct voice *v,int16_t bank,int16_t 
       (dependency==0x201&&(h(r200_actor+0x640)==6||h(r200_actor+0x640)==7)&&
        (program==0x83||program==0x87)))&&
      !r200_actor[0x1650]&&w(r200_actor+0x2f4)==0x00011500u);
-  if(program82&&!r200_melee)return 0;
-  if(h(root->bytes+0x2fe)!=0x202&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee){
+  /* Actual Devil 234D30 opens fixed EM20 row1D90/SEQ127300;
+   * its sole sound record is frame15 CORE82, with no SEQ variation. */
+  const int west_devil_grab=program82&&!v->requested_bank&&v->part_index==-1&&
+      v->model->work&&v->model->work->room==0x100&&root->size>=0x16c8&&
+      root->original_vtable214==0x4479c8&&h(r200_actor+0x2fe)==0x220&&dependency==0x220&&
+      h(r200_actor+0x640)==0xff&&!r200_actor[0x1650]&&r200_actor[0x1651]==0xff&&
+      w(r200_actor+0x1644)==0x400000u&&!w(r200_actor+0x16c4)&&
+      w(r200_actor+0x2f4)==0x00014b00u&&w(p+8)==0x246u&&w(p+12)==0x00200000u;
+  if(program82&&!r200_melee&&!west_devil_grab)return 0;
+  if(h(root->bytes+0x2fe)!=0x202&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee&&!west_devil_grab){
    const uint8_t *em00=r103_em00_voice_actor(v);
    const int arena_em00=em00&&(program==0x83||program==0x87||
        (program==0x85&&h(em00+0x2f4)==0x1500&&em00[0x2f6]==1));
@@ -2179,7 +2187,7 @@ static int core_enemy_attack_profile(const struct voice *v,int16_t bank,int16_t 
       (stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23)&&
       ((program==0x83&&state==0x1500)||(program84&&state==0x3400))&&
       actor[0x2f6]==1&&!actor[0x2f7];
-  if(!r101_em02&&!r101_em0f&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee&&!area11&&!em27&&!west_em02&&!wave_em02&&
+  if(!r101_em02&&!r101_em0f&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee&&!west_devil_grab&&!area11&&!em27&&!west_em02&&!wave_em02&&
      !em0a_core_attack_source(v,program)&&
      (dependency!=0x200||aged)&&(dependency!=0x203||program84))return 0;
  }else if(!v->combat_profile)return 0;

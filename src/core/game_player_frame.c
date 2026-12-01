@@ -78,6 +78,93 @@ static int same(const gh_player_frame_bindings*a,const gh_player_frame_bindings*
 static int elf_word(const gh_player_frame_bindings*b,uint32_t address,uint32_t*out){const uint8_t*p=b->elf;size_t n=b->elf_bytes;if(!p||n<52||memcmp(p,"\177ELF\1\1\1",7))return 0;uint32_t ph=w(p+28);uint16_t size,count;memcpy(&size,p+42,2);memcpy(&count,p+44,2);if(size!=32||count>128||ph>n||(size_t)count*32>n-ph)return 0;for(unsigned i=0;i<count;i++){const uint8_t*q=p+ph+i*32;uint32_t base=w(q+8),off=w(q+4),files=w(q+16);if(w(q)!=1||address<base||(uint64_t)address+4>(uint64_t)base+files)continue;uint64_t o=(uint64_t)off+address-base;if(o>n||4>n-o)return 0;*out=w(p+(size_t)o);return 1;}return 0;}
 static unsigned half(const uint8_t*p){return p[0]|(unsigned)p[1]<<8;}
 static void sh(uint8_t*p,uint16_t n){memcpy(p,&n,2);}
+static gh_player_frame_status devil_grab_fail(gh_player_devil_grab_call *s,uint32_t *frontier,
+ uint32_t pc,gh_player_frame_status status)
+{
+ s->frontier=*frontier=pc;
+ return status;
+}
+static int same_devil_grab(const gh_player_devil_grab_bindings *a,const gh_player_devil_grab_bindings *b)
+{
+ return a->player==b->player&&a->init==b->init&&a->work==b->work&&a->enemies==b->enemies&&
+  a->attacker==b->attacker&&a->abort_00126770==b->abort_00126770&&
+  a->se_stop_002cbba0==b->se_stop_002cbba0&&a->context==b->context;
+}
+gh_player_frame_status gh_game_player_devil_grab_00129718(gh_player_devil_grab_call *s,
+ const gh_player_devil_grab_bindings *b,unsigned argument,uint32_t *frontier)
+{
+ if(!frontier)return GH_PLAYER_FRAME_ARGUMENT;
+ *frontier=0;
+ if(!s||!b||!b->player||!b->player->view.bytes||b->player->view.size<0x1660||
+    !b->init||!b->work||!b->enemies||!b->attacker)return GH_PLAYER_FRAME_ARGUMENT;
+ if(s->stage>6||(!s->bound&&s->stage))
+  return devil_grab_fail(s,frontier,0x129718,GH_PLAYER_FRAME_ARGUMENT);
+ if(s->bound&&(!same_devil_grab(&s->b,b)||s->argument!=argument))
+  return devil_grab_fail(s,frontier,0x129718,GH_PLAYER_FRAME_BUSY);
+ if(s->bound&&s->stage==6){s->frontier=0;return GH_PLAYER_FRAME_OK;}
+ const gh_enemy_entry *entry=b->attacker;
+ const gh_title_player_view *actor=&entry->object.view;
+ const uint8_t *enemy=actor->bytes;
+ const gh_title_player_view *player=&b->player->view;
+ gh_enemy_ems_live live;
+ if(argument!=5||b->work->room!=0x100||entry->b.work!=b->work||entry->b.init!=b->init||
+    !entry->published||!entry->handle||!enemy||actor->size<0x1944||
+    actor->original_vtable214!=0x4479c8||w(enemy+0x214)!=0x4479c8||
+    half(enemy+0x2fe)!=0x220||w(enemy+0x564)!=0x220||half(enemy+0x640)!=0xff||
+    enemy[0x1650]||w(enemy+0x16c4)||w(enemy+0x2f4)!=0x5000||
+    entry->request.object_kind!=0x220||entry->request.dependency_kind!=0x220||
+    entry->request.flags!=0x400000||entry->request.entry_number!=0xff||
+    entry->request.appearance||entry->request.dependency_flags||
+    player->original_vtable214!=0x41d220||w(player->bytes+0x214)!=0x41d220||
+    half(player->bytes+0x2fe)!=0x100||
+    gh_enemy_ems_live_at(b->enemies,entry->handle,&live)||!live.devil||live.enemy202||
+    live.devil_entry!=entry||live.actor!=&entry->object||live.init!=b->init)
+  return devil_grab_fail(s,frontier,0x129718,GH_PLAYER_FRAME_UNSUPPORTED);
+ if(!s->bound){s->b=*b;s->argument=argument;s->attacker_handle=entry->handle;s->bound=1;}
+ uint8_t *p=b->player->view.bytes;
+ if(s->stage==0){
+  /* Actual41CE24 ->129794 sets class1 selector0D before126770. */
+  put(p+0x2f4,0x00000d01);
+  s->stage=1;
+ }
+ if(s->stage==1){
+  if(!b->abort_00126770)return devil_grab_fail(s,frontier,0x126770,GH_PLAYER_FRAME_UNSUPPORTED);
+  uint32_t pc=0;
+  gh_player_frame_status status=b->abort_00126770(b->context,b->player,&pc);
+  if(status)return devil_grab_fail(s,frontier,pc?pc:0x126770,status);
+  s->stage=2;
+ }
+ if(s->stage==2){
+  s->pending_sound=w(p+0x1620);
+  put(p+0x54c,0x40a00000);
+  s->stage=3;
+ }
+ if(s->stage==3){
+  /* Original2CBBA0 handle0 is a genuine early return. Preserve a positive
+   * handle and the already committed cooldown across a suspended stop. */
+  if(s->pending_sound){
+   if(!b->se_stop_002cbba0)return devil_grab_fail(s,frontier,0x2cbba0,GH_PLAYER_FRAME_UNSUPPORTED);
+   uint32_t pc=0;
+   gh_player_frame_status status=b->se_stop_002cbba0(b->context,s->pending_sound,&pc);
+   if(status)return devil_grab_fail(s,frontier,pc?pc:0x2cbba0,status);
+  }
+  put(p+0x1620,0);
+  s->stage=4;
+ }
+ if(s->stage==4){
+  /* Actual2930F0 and292030(manager,2), with signed minimum semantics. */
+  int32_t count;memcpy(&count,b->init->enemies+0x514,4);
+  b->init->enemies[0x53c]=2;
+  if(count<2)put(b->init->enemies+0x514,2);
+  s->stage=5;
+ }
+ if(s->stage==5){
+  put(p+0x694,s->attacker_handle);
+  s->stage=6;
+ }
+ s->frontier=0;
+ return GH_PLAYER_FRAME_OK;
+}
 static int heat_rank(const uint8_t*h,float current,uint32_t*out){float maximum=number(w(h));if(!isfinite(current)||!isfinite(maximum))return 0;volatile float ratio=maximum!=0?current/maximum:0;if(!isfinite(ratio))return 0;*out=ratio<.5f?0:(ratio<=.75f?1:2);return 1;}
 static gh_player_frame_status heat_frame(gh_game_player_frame*s){const gh_player_frame_bindings*b=&s->b;uint8_t*p=b->player->view.bytes,*h=b->init->heat;uint32_t flags=w(p+0x15f4),pc=0;const uint8_t*work=(const uint8_t*)b->work;
  if(!s->heat_stage){

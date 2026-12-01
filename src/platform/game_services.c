@@ -154,6 +154,7 @@ struct gh_game_services {
  gh_cockpit_tutorial tutorial;gh_cockpit_tutorial_action tutorial_action;gh_object_resource_load tutorial_load;
  gh_om_runtime_create tutorial_create[4];gh_om_object *tutorial_objects[4];
  gh_game_player_abort soft_player_abort;
+ gh_player_devil_grab_call devil_player_grab;
  uint32_t player_grab_attacker;
  uint8_t player_grab_escape_stamp;
  gh_event_player_reset event_player_reset;gh_event_clear_bindings event_player_prefix;
@@ -1157,6 +1158,7 @@ static gh_actor_motion_status player_motion_effect(void*p,const gh_title_player_
  return release_actor_motion_effect(s,actor,kind,mode,frontier);
 }
 static gh_actor_motion_status west_devil_release_00290770(void *,const gh_enemy_entry *,uint32_t *);
+static gh_actor_motion_status west_devil_player_grab_00129718(void *,const gh_enemy_entry *,unsigned,uint32_t *);
 static gh_actor_motion_status west_devil_drop_item_002923e8(void *,gh_om_box_item_drop *,
  const gh_title_player_view *,uint16_t,uint32_t *);
 
@@ -1221,6 +1223,7 @@ gh_game_services_status gh_game_services_enemy_set_all_00294ca0(gh_game_services
   .projectile_factory=&s->om_factory,
   .devil_item_spawn=west_devil_drop_item_002923e8,.devil_item_context=s,
   .devil_release=west_devil_release_00290770,.devil_release_context=s,
+  .devil_player_grab=west_devil_player_grab_00129718,.devil_grab_context=s,
   .effects_2ad={.storage=player_effect_storage(s),.work=s->b.work,.random=&s->b.init->random,
     .atan_coeff=s->b.camera_envelope?s->b.camera_envelope->atan_coeff:NULL}};
  return enemy_place_error(gh_enemy_ems_spawn_00294ca0(&s->enemies,&s->em_resources,&s->room_state,&s->enemy_bindings,f,detail));
@@ -6810,6 +6813,45 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  return GH_ACTOR_MOTION_OK;
 }
 
+static gh_player_frame_status devil_player_abort_00126770(void *context,gh_game_title_player *player,uint32_t *frontier)
+{
+ gh_game_services *s=context;
+ if(player!=&s->title_player)return GH_PLAYER_FRAME_ARGUMENT;
+ const gh_soft_event_status status=room_soft_player_abort(s,frontier);
+ return !status?GH_PLAYER_FRAME_OK:status==GH_SOFT_EVENT_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE;
+}
+
+static gh_player_frame_status devil_player_stop_002cbba0(void *context,uint32_t handle,uint32_t *frontier)
+{
+ if(!handle){*frontier=0;return GH_PLAYER_FRAME_OK;}
+ const gh_player_abort_status status=stop_player_abort_voice(context,handle,frontier);
+ return !status?GH_PLAYER_FRAME_OK:status==GH_PLAYER_ABORT_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE;
+}
+
+static gh_actor_motion_status west_devil_player_grab_00129718(void *context,const gh_enemy_entry *entry,
+ unsigned argument,uint32_t *frontier)
+{
+ gh_game_services *s=context;gh_enemy_ems_live live={0};
+ if(!s||!entry||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+ *frontier=0x129718;
+ if(argument!=5||s->b.work->room!=0x100||entry->b.work!=s->b.work||entry->b.init!=s->b.init||
+    !entry->published||!entry->handle||gh_enemy_ems_live_at(s->enemies,entry->handle,&live)||
+    !live.devil||live.physical_row!=64||live.enemy202||live.devil_entry!=entry||
+    live.actor!=&entry->object||live.init!=s->b.init||!live.model||
+    live.model->root.bytes!=entry->object.view.bytes)
+  return GH_ACTOR_MOTION_UNSUPPORTED;
+ const gh_player_devil_grab_bindings b={.player=&s->title_player,.init=s->b.init,.work=s->b.work,
+  .enemies=s->enemies,.attacker=entry,.abort_00126770=devil_player_abort_00126770,
+  .se_stop_002cbba0=devil_player_stop_002cbba0,.context=s};
+ const gh_player_frame_status status=gh_game_player_devil_grab_00129718(&s->devil_player_grab,&b,argument,frontier);
+ if(status)return status==GH_PLAYER_FRAME_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
+ if(s->devil_player_grab.stage!=6||s->devil_player_grab.attacker_handle!=entry->handle)
+  return GH_ACTOR_MOTION_UNSUPPORTED;
+ s->player_grab_attacker=s->devil_player_grab.attacker_handle;
+ s->player_grab_escape_stamp=0xff;
+ return GH_ACTOR_MOTION_OK;
+}
+
 static gh_player_frame_status player_damage_abort(void *context,const gh_player_frame_bindings *bindings,
     uint32_t *frontier)
 {
@@ -8176,6 +8218,10 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   if(delta){*f=entry;return GH_SERVICES_FRONTIER;}
   if(enemy.devil){
    if(entry!=0x208be0){*f=entry;return GH_SERVICES_FRONTIER;}
+   /* A completed129718 cursor belongs to the preceding successful grab.
+    * Reset only on the next original4B opening, never on a paused arg5. */
+   if(s->devil_player_grab.stage==6&&v->bytes[0x2f4]==0&&v->bytes[0x2f5]==0x4b&&
+      !v->bytes[0x2f6]&&!v->bytes[0x2f7])s->devil_player_grab=(gh_player_devil_grab_call){0};
    s->enemy_opacity=(gh_object_opacity_environment){s->b.init,enemy_scene_camera(s),&s->title_player.view,1};
    gh_actor_motion_status status=gh_enemy_ems_devil_step_00208be0(s->enemies,handle,&s->devil_camera,
        s->b.camera_follow,&s->enemy_opacity,&s->step.nearcheck,
@@ -8334,13 +8380,21 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   grab_resource=s->player_frame.b.grab_resource;
  }else if(s->player_grab_attacker&&((v->bytes[0x2f4]==1&&
      (v->bytes[0x2f5]==8||v->bytes[0x2f5]==9||v->bytes[0x2f5]==0xa||v->bytes[0x2f5]==0xb||
-       v->bytes[0x2f5]==0xf))||
+       v->bytes[0x2f5]==0xd||v->bytes[0x2f5]==0xf))||
      (v->bytes[0x2f4]==0&&v->bytes[0x2f5]==0x39))){
   gh_enemy_ems_live grab={0};
   const gh_scene_placement_status lookup=gh_enemy_ems_live_at(s->enemies,s->player_grab_attacker,&grab);
   if(!lookup&&grab.enemy202){
    grab_attacker=&grab.enemy202->entry.object.view;
    grab_resource=grab.enemy202->entry.resource;
+  }else if(!lookup&&s->b.work->room==0x100&&v->bytes[0x2f4]==1&&v->bytes[0x2f5]==0xd&&
+     grab.devil&&grab.physical_row==64&&grab.devil_entry&&grab.actor==&grab.devil_entry->object&&
+     grab.devil_entry->published&&grab.devil_entry->b.init==s->b.init&&
+     grab.devil_entry->b.work==s->b.work&&grab.model&&grab.model->root.bytes==grab.actor->view.bytes&&
+     grab.devil_entry->request.object_kind==0x220&&grab.devil_entry->request.dependency_kind==0x220&&
+     grab.devil_entry->request.entry_number==0xff){
+   grab_attacker=&grab.devil_entry->object.view;
+   grab_resource=grab.devil_entry->resource;
   }else{
    const gh_room_state *room=&s->room_state;
    const unsigned stamp=s->player_grab_escape_stamp;

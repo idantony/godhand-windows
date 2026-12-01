@@ -20,7 +20,7 @@ static uint32_t word(const void *p){uint32_t value;memcpy(&value,p,4);return val
 /* GNU link wrapping records calls from unchanged production se_voice.
  * No implementation here initializes a device or claims samples played. */
 typedef struct {float left,right;size_t frames;int live;unsigned channels;uint64_t hash;} recorded_voice;
-static recorded_voice submitted[128];
+static recorded_voice submitted[160];
 static unsigned submissions,gain_updates,stops,pitch_updates;
 static char command_order[256];
 static unsigned command_count;
@@ -399,6 +399,133 @@ int main(int argc,char **argv)
  C(!gh_audio_release_bank(registry,8));
  free(grab_saved_actor);free(grab_ses);
  puts("PASS actual stamp31 EM00 local10 original SES/PCM, no game MT, duplicate, listener/sample/descriptor retry and 14 identity/descriptor exclusions");
+
+ /* Original Devil234D30 uses fixed EM20 row1D90/SEQ127300, even at rank5.
+  * The sole frame15 CORE82 record has no SEQ or descriptor variation. */
+ size_t devil_data_size,devil_core_size;
+ uint8_t *devil_data=read_file(disc,"em/em20.dat",&devil_data_size),
+   *devil_core=read_file(disc,"se/core.ses",&devil_core_size);
+ C(devil_data_size==1240192&&word(devil_data+0x1d90)==0x124ec0&&word(devil_data+0x1d94)==0x127300&&
+   !memcmp(devil_data+0x127300,"SEQ\0",4)&&word(devil_data+0x12730c)==0x00010020&&
+   !memcmp(devil_data+0x127320,(uint8_t[]){15,0,0x82,0,0,0,0,0,0,0,0,0},12)&&
+   !devil_data[0x127316]&&!devil_data[0x127317]&&devil_data[0x12731c]==1);
+ gh_game_title_player devil_actor={0};gh_enemy_model devil_model={0};
+ C(!gh_enemy202_allocate_003130e0(&devil_actor,heap,&work,&original)&&original);
+ uint8_t *da=devil_actor.view.bytes;
+ memcpy(da+0x2fe,&(uint16_t){0x220},2);memcpy(da+0x564,&(uint32_t){0x220},4);
+ gh_object_view devil_resource={.bytes=devil_data,.kind=0x220,.size=devil_data_size,
+   .file_extent=devil_data_size,.file_extent_known=1};
+ C(!gh_enemy_model_initialize_00208268(&devil_model,&devil_actor.view,&devil_resource,&work,&pools,heap,&fog,
+   GH_STATIC_BINARY32_REFERENCE,&original)&&original);
+ memcpy(devil_actor.view.alias_f0,anchor,sizeof(anchor));store(da+0x5a8,1);
+ check_original_ses_row(registry,devil_core,devil_core_size,0,0x82);
+ gh_sound_span devil_sample,devil_tail,devil_programs,devil_sys,devil_samples,devil_afd;
+ C(!gh_audio_sample_at(registry,0,85,&devil_sample,&devil_tail)&&devil_sample.size==16&&
+   word(devil_sample.data)==0xa3bc0&&word(devil_sample.data+4)==16000&&
+   word(devil_sample.data+8)==0x5fc080ff&&!word(devil_sample.data+12));
+ gh_adpcm_pcm devil_pcm={0};
+ C(!gh_audio_decode_ps_adpcm(devil_tail.data,devil_tail.size,&devil_pcm)&&devil_pcm.frames);
+ const size_t devil_raw_frames=devil_pcm.frames;gh_audio_pcm_release(&devil_pcm);
+ C(!gh_audio_bank_views(registry,0,&devil_programs,&devil_sys,&devil_samples,&devil_afd));
+ const size_t devil_row_offset=word(devil_programs.data+4)+0x82u*48;
+ C(devil_row_offset+48<=devil_programs.size);
+ uint8_t *devil_row=(uint8_t *)devil_programs.data+devil_row_offset,devil_saved_row[48];
+ memcpy(devil_saved_row,devil_row,48);
+ const gh_title_player_view devil_view=devil_actor.view,devil_root=devil_model.model.root;
+ for(unsigned trial=0;trial<20;++trial){
+  work.room=0x100;devil_actor.view=devil_view;devil_model.model.root=devil_root;
+  memcpy(da+0x2fe,&(uint16_t){0x220},2);memcpy(da+0x564,&(uint32_t){0x220},4);
+  memcpy(da+0x640,&(uint16_t){0xff},2);memcpy(da+0x1644,&(uint32_t){0x400000},4);
+  da[0x1650]=0;da[0x1651]=0xff;memcpy(da+0x16c4,&(uint32_t){0},4);
+  memcpy(da+0x2f4,&(uint32_t){0x00014b00},4);
+  if(trial==4)work.room=0x200;
+  if(trial==5)memcpy(da+0x2fe,&(uint16_t){0x202},2);
+  if(trial==6)memcpy(da+0x564,&(uint32_t){0x200},4);
+  if(trial==7)memcpy(da+0x640,&(uint16_t){0xfe},2);
+  if(trial==8)da[0x1650]=1;
+  if(trial==9)memcpy(da+0x16c4,&(uint32_t){6},4);
+  if(trial==10)memcpy(da+0x2f4,&(uint32_t){0x00011500},4);
+  if(trial==11)da[0x2f6]=0;
+  if(trial==12)da[0x2f6]=2;
+  if(trial==13)da[0x2f7]=1;
+  if(trial==14)memcpy(da+0x1644,&(uint32_t){0},4);
+  if(trial==15)da[0x1651]=0;
+  if(trial==16)devil_model.model.root.original_vtable214=0x41d220;
+  if(trial==17)devil_actor.view.size=devil_model.model.root.size=0x16c7;
+  if(trial==2)memcpy((uint8_t *)devil_sample.data,&(uint32_t){0xa3bd0},4);
+  if(trial==3||trial==18)devil_row[10]=1;
+  if(trial==19)devil_row[12]=1;
+  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+  gh_motion_sound_request cue={.model=&devil_model.model,.actor=&devil_actor.view,.bank=0,.program=0x82};
+  uint32_t handle=0,frontier=0;const unsigned before=submissions;expected=random;
+  gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
+  if(trial==2||trial==3)
+   fprintf(stdout,"Devil CORE82 retry trial%u status%u handle%u frontier%08X submissions%u/%u\n",
+     trial,(unsigned)status,handle,frontier,submissions,before);
+  if(trial>=4){
+   if(status||!handle||frontier)
+    fprintf(stderr,"Devil CORE82 trial%u status%u handle%u frontier%08X\n",trial,(unsigned)status,handle,frontier);
+   /* Generic PS-ADPCM may be queued, but an unapproved spatial owner must
+    * fail attached update before any PCM is submitted to the transport. */
+   C(!status&&handle&&!frontier&&submissions==before);
+   C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2cf058&&submissions==before);
+  }else{
+   if(trial==2){
+    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x35fc&&submissions==before);
+    memcpy((uint8_t *)devil_sample.data,&(uint32_t){0xa3bc0},4);
+    C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier);
+   }else if(trial==3){
+    C(!status&&handle&&!frontier&&submissions==before);
+    C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2cf058&&submissions==before);
+    memcpy(devil_row,devil_saved_row,48);
+    C(!gh_actor_attached_sound_abort(&source)&&!devil_model.model.sound_borrowers);
+    C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+    C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier);
+   }else C(!status&&handle&&!frontier);
+   /* CORE82 age byte22 is zero: original repeated requests are not suppressed. */
+   uint32_t second=0;
+   C(!gh_actor_attached_sound_motion(&source,&cue,&second,&frontier)&&second&&second!=handle&&!frontier);
+   if(trial==1){
+    control.listener_mode110=2;
+    C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2cf058&&submissions==before);
+    control.listener_mode110=1;
+   }
+   C(!gh_se_voice_update(voices));gh_se_voice_info info;
+   C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&info.bank==0&&
+     info.program==0x82&&info.sample_slot==85&&info.rate==16000&&info.adsr2==0x5fc0&&
+     submissions==before+2&&submitted[before].frames>devil_raw_frames&&submitted[before].channels==1);
+   printf("R100 Devil4B CORE82 sample85 raw%zu PCM%zu hash%016llX pitch%u\n",devil_raw_frames,
+      submitted[before].frames,(unsigned long long)submitted[before].hash,info.pitch_q12);
+  }
+  memcpy(devil_row,devil_saved_row,48);
+  C(!memcmp(&random,&expected,sizeof(random)));
+  C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!devil_model.model.sound_borrowers);
+ }
+ devil_actor.view=devil_view;devil_model.model.root=devil_root;work.room=0x100;
+ C(!gh_enemy_model_release_prefix(&devil_model)&&!gh_game_title_player_release(&devil_actor));
+ free(devil_data);
+ puts("PASS actual EM20 fixed4B opening CORE82 original SES/PCM, zero gameMT, no-age duplicate semantics, 16 identity/descriptor exclusions and three retry paths");
+ /* Existing R200 EM1A CORE82 owner remains accepted with its actual MD/TM3. */
+ size_t r200_core_asset_size;uint8_t *r200_core_asset=read_file(disc,"em/em01.dat",&r200_core_asset_size);
+ gh_game_title_player r200_core_actor={0};gh_enemy_model r200_core_model={0};work.room=0x200;
+ C(!gh_enemy202_allocate_003130e0(&r200_core_actor,heap,&work,&original)&&original);
+ memcpy(r200_core_actor.view.bytes+0x2fe,&(uint16_t){0x201},2);
+ memcpy(r200_core_actor.view.bytes+0x564,&(uint32_t){0x21a},4);
+ gh_object_view r200_core_resource={.bytes=r200_core_asset,.kind=0x201,.size=r200_core_asset_size,
+   .file_extent=r200_core_asset_size,.file_extent_known=1};
+ C(!gh_enemy_model_initialize_00208268(&r200_core_model,&r200_core_actor.view,&r200_core_resource,
+   &work,&pools,heap,&fog,GH_STATIC_BINARY32_REFERENCE,&original)&&original);
+ memcpy(r200_core_actor.view.bytes+0x2f4,&(uint32_t){0x00011500},4);
+ memcpy(r200_core_actor.view.alias_f0,anchor,sizeof(anchor));store(r200_core_actor.view.bytes+0x5a8,1);
+ C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+ gh_motion_sound_request r200_core_cue={.model=&r200_core_model.model,.actor=&r200_core_actor.view,.bank=0,.program=0x82};
+ uint32_t r200_core_handle=0,r200_core_frontier=0;const unsigned before_r200_core=submissions;expected=random;
+ C(!gh_actor_attached_sound_motion(&source,&r200_core_cue,&r200_core_handle,&r200_core_frontier)&&r200_core_handle&&!r200_core_frontier);
+ C(!gh_se_voice_update(voices)&&submissions==before_r200_core+1&&!memcmp(&random,&expected,sizeof(random)));
+ C(!gh_actor_attached_sound_abort(&source)&&!r200_core_model.model.sound_borrowers&&stops==submissions);
+ C(!gh_enemy_model_release_prefix(&r200_core_model)&&!gh_game_title_player_release(&r200_core_actor));
+ free(r200_core_asset);free(devil_core);work.room=0x100;
+ puts("PASS original R200 EM1A CORE82 typed owner and real EM01 model/CORE PCM preserved");
 
  const size_t attack_frames[]={4312,3388,5684,9044};
  for(int16_t program=4;program<=6;program+=2){
