@@ -112,6 +112,9 @@ struct gh_startup_host {
     uint8_t qa_r105_exit_fixture;
     uint8_t qa_r100_roulette_observed;
     uint64_t qa_r100_roulette_signature;
+    uint8_t qa_r100_resources_observed;
+    uint32_t qa_r100_resources_heat[6],qa_r100_resources_player_flags;
+    uint32_t qa_r100_resources_state,qa_r100_resources_cooldown,qa_r100_resources_sequence;
 #endif
     DWORD owner_thread;
     void *owner_fiber;
@@ -1913,6 +1916,48 @@ static int update_state4(void *context,gh_game_loop *loop)
     gh_scene_step_status e=gh_game_scene_step_002a6690(s.step,&b);
 #ifdef GH_NATIVE_STARTUP_QA
     if(h->work.room==0x100&&h->game_loop.game_state[0]==4){
+        /* Read canonical resources after scene_step, including a suspended step.
+         * Only QA cache fields change; no readiness helper or game call here. */
+        if(s.title_player&&s.title_player->view.bytes&&s.title_player->view.size>=0x15f8){
+            uint32_t heat[6],player_flags,player_state,player_cooldown,pressed;
+            uint16_t player_sequence;
+            memcpy(heat,h->game_init.heat,sizeof(heat));
+            memcpy(&player_flags,s.title_player->view.bytes+0x15f4,4);
+            memcpy(&player_state,s.title_player->view.bytes+0x2f4,4);
+            memcpy(&player_cooldown,s.title_player->view.bytes+0x54c,4);
+            memcpy(&player_sequence,s.title_player->view.bytes+0x3ac,2);
+            memcpy(&pressed,(const uint8_t *)&h->work+8,4);
+            if(!h->qa_r100_resources_observed||(h->ticks&31u)==0||
+               memcmp(heat,h->qa_r100_resources_heat,sizeof(heat))||
+               player_flags!=h->qa_r100_resources_player_flags||
+               player_state!=h->qa_r100_resources_state||
+               player_cooldown!=h->qa_r100_resources_cooldown||
+               player_sequence!=h->qa_r100_resources_sequence){
+                char current_json[32]="null",threshold_json[32]="null";
+                /* Reject NaN/Inf by raw bits before converting for JSON. */
+                if((heat[1]&0x7f800000u)!=0x7f800000u){
+                    float current;memcpy(&current,heat+1,4);
+                    snprintf(current_json,sizeof(current_json),"%.9g",(double)current);
+                }
+                if((heat[3]&0x7f800000u)!=0x7f800000u){
+                    float threshold;memcpy(&threshold,heat+3,4);
+                    snprintf(threshold_json,sizeof(threshold_json),"%.9g",(double)threshold);
+                }
+                fprintf(stderr,"QA_R100_RESOURCES {\"tick\":%llu,\"heat_raw\":[%u,%u,%u,%u,%u,%u],"
+                    "\"current\":%s,\"threshold\":%s,\"active\":%u,\"player15f4\":%u,"
+                    "\"state\":%u,\"cooldown_bits\":%u,\"sequence_flags\":%u,\"pressed\":%u}\n",
+                    (unsigned long long)h->ticks,(unsigned)heat[0],(unsigned)heat[1],
+                    (unsigned)heat[2],(unsigned)heat[3],(unsigned)heat[4],(unsigned)heat[5],
+                    current_json,threshold_json,(unsigned)h->game_init.heat[0x10],(unsigned)player_flags,
+                    (unsigned)player_state,(unsigned)player_cooldown,(unsigned)player_sequence,(unsigned)pressed);
+                memcpy(h->qa_r100_resources_heat,heat,sizeof(heat));
+                h->qa_r100_resources_player_flags=player_flags;
+                h->qa_r100_resources_state=player_state;
+                h->qa_r100_resources_cooldown=player_cooldown;
+                h->qa_r100_resources_sequence=player_sequence;
+                h->qa_r100_resources_observed=1;
+            }
+        }
         size_t size=0;
         const uint8_t *fields=gh_game_cockpit_fields(s.cockpit,&size);
         if(fields&&size>=0xea0+0x424){
@@ -1952,7 +1997,7 @@ static int update_state4(void *context,gh_game_loop *loop)
                 }
             }
         }
-    }
+    }else h->qa_r100_resources_observed=0;
 #endif
     if(e){
         const char *module=gh_game_services_frontier_module(h->services);
