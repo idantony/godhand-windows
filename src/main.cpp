@@ -3,6 +3,7 @@
 #include "platform/startup_host.h"
 #ifdef GH_NATIVE_STARTUP_QA
 #include "platform/startup_qa_game_over.h"
+#include "platform/startup_qa_title_audio_hold.h"
 #include "platform/startup_qa_r100_pad_tape.h"
 #include "platform/startup_qa_r102_walk.h"
 #include "platform/startup_qa_r102_punch.h"
@@ -935,6 +936,7 @@ static void usage()
     std::fprintf(stderr,"       --qa-r102-walk [--qa-load] --qa-capture FILE [--qa-capture-count 36]\n");
     std::fprintf(stderr,"       --qa-r102-punch [--qa-load] --qa-capture FILE --qa-capture-count 32\n");
     std::fprintf(stderr,"       --qa-load --qa-raw-r200-tape TAPE  replay bounded physical samples; trace packet state/RNG\n");
+    std::fprintf(stderr,"       --qa-hold-title-audio-ready TICK ROOM  QA-only: delay exposing actual title-exit audio completion; ROOM decimal or 0xHEX\n");
     std::fprintf(stderr,"       --qa-pad-tape CSV [--qa-level-confirm-tick N] [--qa-after-victory-frames N]\n");
 #endif
 }
@@ -1104,6 +1106,7 @@ static int run_native_application(int argc,char **argv)
     QAR100PadTape qa_pad_tape;
     const char *qa_pad_tape_path=nullptr;
     const char *qa_raw_tape_path=nullptr;
+    gh_qa_title_audio_checkpoint qa_title_audio_hold={};
     std::vector<gh_native_gamepad_sample> qa_raw_tape;
     uint64_t qa_after_victory=0,qa_postwin_frames=0,qa_postwin_scene=0;
     const char *qa_capture=nullptr;uint64_t qa_capture_frame=1,qa_last_capture_scene=0;
@@ -1124,6 +1127,13 @@ static int run_native_application(int argc,char **argv)
         else if(!std::strcmp(argv[i],"--qa-r102-punch")||!std::strcmp(argv[i],"--qa-r102-punch-fast")){
             qa_r102=true;qa_confirm=true;qa_r102_punch.enabled=true;
             qa_r102_punch_fast=!std::strcmp(argv[i],"--qa-r102-punch-fast");
+        }
+        else if(!std::strcmp(argv[i],"--qa-hold-title-audio-ready")){
+            if(qa_title_audio_hold.tick || i+2>=argc ||
+               !gh_qa_title_hold_parse(argv[i+1],argv[i+2],&qa_title_audio_hold)){
+                usage();return 2;
+            }
+            i+=2;
         }
         else if(!std::strcmp(argv[i],"--qa-raw-r200-tape")&&i+1<argc)qa_raw_tape_path=argv[++i];
         else if(!std::strcmp(argv[i],"--qa-pad-tape")&&i+1<argc){qa_pad_tape_path=argv[++i];qa_new_game=qa_confirm=true;}
@@ -1176,6 +1186,10 @@ static int run_native_application(int argc,char **argv)
 #ifdef GH_NATIVE_STARTUP_QA
     if(qa_r102&&!qa_load){qa_r003=true;qa_new_game=true;}
     if(qa_confirm&&(!muted||show||!max_ticks)){std::fprintf(stderr,"Synthetic input QA requires --muted --hidden and --max-ticks.\n");return 2;}
+    if(qa_title_audio_hold.tick && (!qa_load || !max_ticks || qa_title_audio_hold.tick>=max_ticks)){
+        std::fprintf(stderr,"Title audio ready hold requires --qa-load and a later bounded --max-ticks.\n");
+        return 2;
+    }
     if(qa_raw_tape_path&&(!qa_load||!max_ticks||qa_new_game||qa_r003||qa_r102||
         qa_retry.enabled||qa_pad_tape_path||qa_repeat_square.enabled||qa_control.mode||prefix||
         !qa_load_tick_pad_tape(qa_raw_tape_path,qa_raw_tape)||qa_raw_tape.size()<max_ticks)){
@@ -1259,6 +1273,10 @@ static int run_native_application(int argc,char **argv)
         app.window_error=gh_window_set_output_suspension(app.window,suspend_movie_output,&app);
         if(app.window_error!=GH_WINDOW_OK)break;
 #ifdef GH_NATIVE_STARTUP_QA
+        if(qa_title_audio_hold.tick){
+            host_error=gh_startup_host_qa_set_title_audio_hold(app.host,qa_title_audio_hold);
+            if(host_error!=GH_HOST_OK)break;
+        }
         if(qa_r102&&!qa_load){
             host_error=gh_startup_host_qa_enable_r105_exit_fixture(app.host);
             if(host_error!=GH_HOST_OK)break;

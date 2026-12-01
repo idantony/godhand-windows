@@ -6,6 +6,9 @@
 #include "../core/game_camera.h"
 #include "../core/game_camera_projection.h"
 #include "startup_host.h"
+#ifdef GH_NATIVE_STARTUP_QA
+#include "startup_qa_title_audio_hold.h"
+#endif
 #include "../core/dvd_jobs.h"
 #include "../core/game_gate.h"
 #include "../core/game_init.h"
@@ -236,6 +239,9 @@ struct gh_startup_host {
     gh_game_system_menu system_menu;
     gh_game_scene_exit scene_exit;
     gh_sound_scene_exit sound_exit;
+#ifdef GH_NATIVE_STARTUP_QA
+    gh_qa_title_audio_checkpoint qa_title_audio_hold;
+#endif
     uint8_t factory_serial;int factory_serial_ready;
     uint8_t game_over_timeout_bank;
 };
@@ -1995,7 +2001,20 @@ static gh_scene_exit_status scene_exit_consumer(void *context,uint32_t address,u
     if(address==0x2caa00){
         e=gh_sound_scene_exit_bind(&h->sound_exit,&h->sound_scene,h->bgm,h->voices);
         if(!e)e=gh_sound_scene_exit_begin_002caa00(&h->sound_exit);
-    }else if(address==0x2cab58)e=gh_sound_scene_exit_wait_002cab58(&h->sound_exit,original_return);
+    }else if(address==0x2cab58){
+        e=gh_sound_scene_exit_wait_002cab58(&h->sound_exit,original_return);
+#ifdef GH_NATIVE_STARTUP_QA
+        uint16_t next=0;memcpy(&next,(const uint8_t*)&h->work+0x5b4,2);
+        if(!e && *original_return && gh_qa_title_hold_applies(h->qa_title_audio_hold,
+           h->work.room,next,h->game_loop.game_state[0],h->sound_exit.begun)){
+            *original_return=gh_qa_title_hold_ready(h->qa_title_audio_hold,h->ticks,
+                h->work.room,next,h->game_loop.game_state[0],h->sound_exit.begun,*original_return);
+            fprintf(stderr,"QA_REAL_TITLE_READY tick=%llu real_ready=1 expose=%u hold_until=%llu next=%04X\n",
+                (unsigned long long)h->ticks,(unsigned)*original_return,
+                (unsigned long long)h->qa_title_audio_hold.tick,(unsigned)next);
+        }
+#endif
+    }
     else if(address==0x2ca910)e=gh_sound_scene_exit_finalize_002ca910(&h->sound_exit);
     else {if(frontier)*frontier=address;return GH_SCENE_EXIT_UNSUPPORTED;}
     if(e&&frontier)*frontier=h->sound_exit.frontier?h->sound_exit.frontier:address;
@@ -2563,6 +2582,14 @@ gh_host_error gh_startup_host_set_input(gh_startup_host *h,const gh_native_input
     return gh_native_input_store_work(&h->work,input)?GH_HOST_OK:GH_HOST_ARGUMENT;
 }
 #ifdef GH_NATIVE_STARTUP_QA
+gh_host_error gh_startup_host_qa_set_title_audio_hold(gh_startup_host *h,
+    gh_qa_title_audio_checkpoint hold)
+{
+    if(!h || !on_owner(h) || h->phase!=GH_HOST_RUNNING || h->ticks ||
+       h->qa_title_audio_hold.tick || !gh_qa_title_hold_valid(hold))return GH_HOST_ARGUMENT;
+    h->qa_title_audio_hold=hold;
+    return GH_HOST_OK;
+}
 gh_voice_status gh_startup_host_qa_wait_title_finite_audio(gh_startup_host *h,
     gh_qa_title_audio_checkpoint expected,gh_qa_finite_audio_wait *out)
 {

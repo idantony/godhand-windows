@@ -217,6 +217,8 @@ gh_host_error gh_startup_host_set_input(gh_startup_host *,const gh_native_input_
 #ifdef GH_NATIVE_STARTUP_QA
 /* Explicit pre-tick opt-in for the controlled R105 exit replay. */
 gh_host_error gh_startup_host_qa_enable_r105_exit_fixture(gh_startup_host *);
+/* Pre-tick QA opt-in. Suppresses a real ready result until the host tick; never completes audio. */
+gh_host_error gh_startup_host_qa_set_title_audio_hold(gh_startup_host *,gh_qa_title_audio_checkpoint);
 gh_voice_status gh_startup_host_qa_wait_title_finite_audio(gh_startup_host *,
     gh_qa_title_audio_checkpoint,gh_qa_finite_audio_wait *);
 /* Isolate R003 presentation by replacing the pending title room handoff. */

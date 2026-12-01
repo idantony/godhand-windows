@@ -8,6 +8,7 @@
 #include "../src/platform/startup_qa_save_map_continue.h"
 #include "../src/platform/disc.h"
 #include "../src/platform/startup_qa_raw_pad_tape.h"
+#include "../src/platform/startup_qa_title_audio_hold.h"
 #include <cerrno>
 #include <chrono>
 #include <cstdlib>
@@ -349,16 +350,10 @@ int main(int argc,char **argv)
     if(argv[4][0]<'1'||argv[4][0]>'9'||errno||*end)return fail("tick-limit parsing");
     if(raw_r200&&raw.size()<max_ticks)return fail("raw tape covers tick limit");
     if(wait_title_audio&&argc==10){
-        errno=0;
-        const uint64_t tick=std::strtoull(argv[8],&end,10);
-        if(argv[8][0]<'1'||argv[8][0]>'9'||errno||*end||tick>=max_ticks)
+        if(argv[8][0]=='0'||!gh_qa_checkpoint_number(argv[8],10,max_ticks-1,&audio_checkpoint.tick))
             return fail("title audio checkpoint tick");
-        errno=0;
-        const int base=std::strncmp(argv[9],"0x",2)==0||std::strncmp(argv[9],"0X",2)==0?16:10;
-        const unsigned long room=std::strtoul(argv[9],&end,base);
-        if(argv[9][0]<'0'||argv[9][0]>'9'||errno||*end||room>UINT16_MAX||room==0x20)
+        if(!gh_qa_checkpoint_room(argv[9],&audio_checkpoint.next_room))
             return fail("title audio checkpoint destination room");
-        audio_checkpoint={tick,static_cast<uint16_t>(room)};
     }
     uint64_t load_frames=load_r102&&!approach_after_load?120:0;
     if(load_frames&&argc==7){

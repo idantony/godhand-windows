@@ -1,4 +1,5 @@
 #include "../../src/platform/startup_qa_finite_audio_wait.h"
+#include "../../src/platform/startup_qa_title_audio_hold.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,7 +12,43 @@ static uint64_t now(void*c){return ((fixture*)c)->wall;}
 static void sleep_ms(void*c){fixture*f=(fixture*)c;f->wall++;f->sleeps++;}
 static fixture fresh(unsigned finish){fixture f;memset(&f,0,sizeof(f));f.finish_at=finish;f.device_ok=1;f.host_tick=583;f.rng=543;f.input_index=583;f.game_voice_flags=0x20000;f.engine_nodes=7;return f;}
 static void no_host_advance(const fixture*f){C(f->host_tick==583&&f->rng==543&&f->input_index==583&&f->game_voice_flags==0x20000&&f->engine_nodes==7);}
+static void test_title_audio_hold(void)
+{
+    gh_qa_title_audio_checkpoint hold={0,0};
+    C(gh_qa_title_hold_parse("568","0x102",&hold));
+    C(hold.tick==568 && hold.next_room==0x102);
+    C(gh_qa_title_hold_parse("568","258",&hold));
+    const char *bad_ticks[]={"","0","-1","+568"," 568","568x","18446744073709551616"};
+    for(unsigned i=0;i<sizeof(bad_ticks)/sizeof(*bad_ticks);++i){
+        gh_qa_title_audio_checkpoint before=hold;
+        C(!gh_qa_title_hold_parse(bad_ticks[i],"0x102",&hold));
+        C(hold.tick==before.tick && hold.next_room==before.next_room);
+    }
+    const char *bad_rooms[]={"","0x","-1","+258"," 258","0x20","65536","0x10000","0x102x"};
+    for(unsigned i=0;i<sizeof(bad_rooms)/sizeof(*bad_rooms);++i)
+        C(!gh_qa_title_hold_parse("568",bad_rooms[i],&hold));
+    C(!gh_qa_title_hold_parse("568","0x102",NULL));
+    const gh_qa_title_audio_checkpoint disabled={0,0};
+    for(unsigned tick=0;tick<=850;++tick){
+        /* Equivalence to the successful private 568 adapter at its actual
+         * title-exit boundary; actual-ready false is never made true. */
+        C(gh_qa_title_hold_ready(hold,tick,0x20,0x102,5,1,1)==(tick>=568));
+        C(!gh_qa_title_hold_ready(hold,tick,0x20,0x102,5,1,0));
+        C(gh_qa_title_hold_ready(disabled,tick,0x20,0x102,5,1,1));
+        C(!gh_qa_title_hold_ready(disabled,tick,0x20,0x102,5,1,0));
+    }
+    C(gh_qa_title_hold_ready(hold,556,0x102,0x102,5,1,1));
+    C(gh_qa_title_hold_ready(hold,556,0x20,0x104,5,1,1));
+    C(gh_qa_title_hold_ready(hold,556,0x20,0x102,4,1,1));
+    C(gh_qa_title_hold_ready(hold,556,0x20,0x102,5,0,1));
+    /* A genuinely late device is still pending beyond the chosen tick. */
+    C(!gh_qa_title_hold_ready(hold,700,0x20,0x102,5,1,0));
+    C(gh_qa_title_hold_ready(hold,701,0x20,0x102,5,1,1));
+    C(gh_qa_title_hold_parse("18446744073709551615","0XFFFF",&hold));
+    C(hold.tick==UINT64_MAX && hold.next_room==UINT16_MAX);
+}
 int main(void){
+ test_title_audio_hold();
  gh_qa_finite_source source={10,0,1},saved=source;fixture f=fresh(2);
  gh_qa_finite_wait_io io={&f,queued,now,sleep_ms};gh_qa_finite_audio_wait out;
  C(gh_qa_wait_finite_title(&source,1,&io,3,&out)==GH_QA_FINITE_OK);
