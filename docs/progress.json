@@ -1,8 +1,81 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-01T20:26:15.768574+00:00",
-  "stage": "ordinary-windows-save-restart-and-window-restore-verified",
+  "verified_utc": "2026-12-01T20:32:45.509552+00:00",
+  "stage": "ordinary-windows-save-retry-control-and-window-restore-verified",
   "playable": false,
+  "ordinary_R104_defeat_retry": {
+    "exe_sha256": "7e0a86f5d4ab3427a26b0835ced18587d5818d3eda787bb90d5857f1873b258f",
+    "arguments": [],
+    "card_origin": "Fresh copy of slot1 genuinely created by the ordinary save menu from a prepared three-keycard R101 gate record; ordinary keycard collection not verified",
+    "card_files_unchanged": 6,
+    "source_copies_unchanged": true,
+    "neutral_after_EV05": true,
+    "hp_sequence": [
+      100,
+      86,
+      72,
+      58,
+      44,
+      30,
+      25,
+      11,
+      1,
+      0
+    ],
+    "death_tick": 2984,
+    "retry_confirm_tick": 3224,
+    "retry_main5_tick": 3256,
+    "restored_hp": 100,
+    "restored_tick": 3279,
+    "movement": {
+      "key": "W",
+      "ticks": 26,
+      "world_units": 3.071719429203614,
+      "end_tick": 3305
+    },
+    "scene_frames_presented": 2980,
+    "normal_close": {
+      "elapsed_seconds": 0.203,
+      "exit_code": 0,
+      "forced_cleanup": false
+    },
+    "old_close_boundary": {
+      "exe_sha256": "65544f6feafec15983f91c722912130cc1bfab1ad436b3343a2b5576e51d9f6a",
+      "driver_timeout_seconds": 20,
+      "forced_cleanup": true,
+      "terminal_stdout_empty": true,
+      "blocked_stage_observed": false,
+      "cause_established": false,
+      "evidence_sha256": "8d7813f9dc214bc12297729765f7471a3bd70e074baf9fa8766dbd2568801f17"
+    },
+    "old_new_comparison": {
+      "same_route_milestones": true,
+      "R104_ready_sample_differences": 0,
+      "earlier_startup_input_only_differences": 4,
+      "closing_wait_chain_samples": 0,
+      "reason": "Natural exit before first planned5s capture; pre-close owned-thread WCT retained"
+    },
+    "first_square_boundary": {
+      "exe_sha256": "65544f6feafec15983f91c722912130cc1bfab1ad436b3343a2b5576e51d9f6a",
+      "tick": 2616,
+      "frontier": "0020A178",
+      "hp": 100,
+      "game_over_reached": false,
+      "private_diagnostic": {
+        "matched_ordinary_ticks_inclusive": [555, 2616],
+        "matched_records": 2062,
+        "receiver": "standard enemy",
+        "receiver_hp": 1000,
+        "effect": 7,
+        "rejected_in": "gh_enemy202_hit_0020a178 phase 0",
+        "individual_guard_predicate_verified": false,
+        "evidence_sha256": "cf316b5ea4510be3f5b4bcd617ed4d9159dba61f956f9ceba735cc752e5e7073"
+      },
+      "evidence_sha256": "a29b4589e52de1a7f1b715354c11ab5e40ee52f988e00be576fd193cb99ae92f"
+    },
+    "unrestricted_R104_combat_verified": false,
+    "close_comparison_evidence_sha256": "1400eaa6f7cef1bc1ef727c5956b59103fcb6e547ec4dc6f40f90f430fa84ee1"
+  },
   "ordinary_windows_minimize": {
     "exe_sha256": "7e0a86f5d4ab3427a26b0835ced18587d5818d3eda787bb90d5857f1873b258f",
     "baseline_exited_on_minimize": true,

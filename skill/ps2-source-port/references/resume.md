@@ -3,6 +3,20 @@
 Updated 2026-12-02 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
+## 2026-12-02 — R104 ordinary Retry and full-route renderer timing
+
+- The slot-1 save from the R101 prepared gate entered R104. Neutral input
+  allowed damage to reach zero. The ordinary Retry prompt restored 100 HP
+  and W moved the player 3.072 world units. The run on `7e0a86f5…` closed
+  normally after 2,980 scene presentations. See
+  `.work/verification/ordinary-r104-retry-close-7e0a86-20261202/close-diagnosis.json`.
+  A separate run's first Square input stopped at original address
+  `0020A178`. Retain the distinction between this slot and natural equipment.
+- The D3D11 growing-buffer experiment dropped buffer and view creations from
+  874,746 to seven each. Average elapsed time for four alternating runs went
+  from 47.51 to 50.78 seconds. Keep the existing renderer. See
+  `.work/verification/windows-render-timing-20261202/buffer-reuse/abba-verification.json`.
+
 ## 2026-12-02 — preserve an ordinary session across minimize
 
 - Build `65544f6f…` exited with window error 5 when its drawable client area

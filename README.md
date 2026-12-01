@@ -12,6 +12,7 @@
 | Save to an empty slot / 另存到空槽 | Created slot 1 while keeping slot 0 intact, then selected the new save from the title and entered R104 / 在保留原槽 0 的情况下新建槽 1，重启后选中新档进入 R104 |
 | Minimize and resume / 最小化后恢复 | Restored the title and an active R102 session. The player could move again and the save stayed intact / 标题画面和 R102 游玩中均可恢复窗口，角色可继续移动，存档完好 |
 | Resume play from the new record / 从新写入的存档继续操作 | EV05 finished, then 26 keyboard samples moved Gene 3.074 units. Direct3D presented 2,276 scene frames / EV05 播完后，连续 26 次键盘输入让 Gene 移动了 3.074 单位。Direct3D 共呈现 2,276 个场景帧 |
+| Natural defeat and Retry in R104 / R104 自然受击、死亡与重试 | With no combat input after EV05, Gene fell from 100 HP to 0. The original Retry menu restored 100 HP, then 26 W-key ticks moved him 3.072 units / EV05 后不作战斗输入，Gene 从 100 HP 自然受击至 0；原版 Retry 菜单恢复 100 HP，随后 26 次 W 键输入移动了 3.072 单位 |
 
 These runs used the local disc image and a standard Windows account. On first
 launch the program creates `saves/slot0`. The R101 check starts from a copy
@@ -20,6 +21,11 @@ play and finishing the campaign remain to be verified.
 
 这些测试使用本地镜像和普通 Windows 用户权限。主程序首次启动会创建 `saves/slot0`。
 R101 的验证从预置三张钥匙卡的存档副本开始。正常游玩中自行集齐三张卡、连续走完整个游戏仍待验证。
+
+The R104 Retry run used the newly written slot 1. The first Square attack
+against the boss still stops at `0020A178`.
+
+R104 重试验证使用实际新写入的槽 1。对首领的第一次方块攻击仍停在 `0020A178`。
 
 The zero-key R200 diagnostic tape reached the Roulette menu on both the current CPU
 and Direct3D builds. An earlier two-key combat replay on `f9b024a` matched 1,620 CPU and

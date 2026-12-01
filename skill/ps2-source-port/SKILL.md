@@ -316,6 +316,9 @@ record tags and a shared exclusive tick limit to verify an archived replay
 prefix. Its comparison function accepts a live line stream and returns at the
 first difference. Keep the replay runner responsible for the process lifetime,
 input hashes, and terminal-state verification beyond that prefix.
+For a tag emitted once per game tick, add `--require-contiguous --from-tick N`.
+This verifies every tick up to the exclusive limit, even when both logs end
+at the same earlier tick. The result identifies the first differing JSON field.
 For PID-scoped Windows input tests using a Python fixture, verify that the
 process object belongs to the interpreter that creates the window. A Windows
 virtual-environment launcher can create a child interpreter with a different
@@ -329,6 +332,11 @@ Use `--before-line-prefix` when the baseline mixes state records and native
 diagnostics. This checks every preceding byte and excludes the selected
 baseline line, so a recovered failure can turn into a successful state update.
 
+Several host guards can report one original program address. For such a stop,
+record the selected handler and the rejecting host source location in a private
+diagnostic build. Compare the input and state up to the same contact before
+grouping failures from different scenes.
+
 For a bounded window check that omits intermediate drawing, preserve the
 verified startup pacing and compare the original input and state records.
 Count omitted frames separately from successful window presents. Resume at a
@@ -340,6 +348,10 @@ startup log and verify window, UI and model rendering on the selected hardware.
 Use the same input and save fixture across adapters. Report gameplay parity
 and pixel differences separately. For native sound, distinguish decoded
 samples, device buffer completion and audible output in the evidence.
+When an optimization changes GPU submission, time the full route through
+readback and presentation. Alternate baseline and candidate runs with the
+same inputs and compare color, depth and terminal state. Driver work can
+move from object creation to a later synchronization point.
 Use [check-xaudio2-trace.py](scripts/check-xaudio2-trace.py) with an opt-in
 XAudio2 trace that records source IDs, nonzero sample counts and queue
 completion. Retain observed progress before end-of-stream counters reset.

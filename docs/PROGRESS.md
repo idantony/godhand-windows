@@ -4,6 +4,66 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## Ordinary R104 defeat, Retry and close / 普通 R104 受击、死亡、重试与退出 — 2026-12-02
+
+These no-argument Windows runs used fresh copies of slot 1 actually written
+through the ordinary save menu. That record originated from the prepared
+three-keycard R101 gate save; collecting those cards during ordinary play was
+not part of this test. All six card files and their source copies retained
+their hashes. Ordinary key messages targeted only each run's own window on
+an inactive private desktop, without elevation or gameplay state injection.
+
+| Ordinary action | Observed result |
+| --- | --- |
+| Load slot 1 and remain neutral after EV05 | EV05 ended; HP fell naturally through 100, 86, 72, 58, 44, 30, 25, 11 and 1 to 0 at tick 2984. No movement or attack was sent before death. |
+| Confirm the original Retry menu | Z at tick 3224 was consumed; Main state 5 followed at 3256. R104 regained 100 HP at 3279. Twenty-six W-key ticks then moved Gene 3.071719 units. |
+| Close build `7e0a86f5…` after the retry movement | At tick 3305, Direct3D had presented 2,980 scene frames. WM_CLOSE was followed by natural exit 0 after 0.203 seconds, without forced cleanup. Host, renderer, world GPU and effect errors were zero. |
+| First ordinary Square attack on `65544f6f…` | After EV05 and forward movement, C/Square was consumed and execution stopped at `0020A178`, tick 2616. Gene still had 100 HP. Game Over and Retry were not reached on this separate attack route. |
+
+The earlier neutral `65544f6f…` run also proved death, Retry and movement, but
+did not exit within the driver's 20-second close deadline. Its own process
+was then terminated, leaving no terminal stdout report. The newer candidate
+reproduced every shared R104 ready-state sample and the same route milestones;
+four earlier startup samples differed only in input. Its natural exit occurred
+before the first planned five-second wait-chain capture. A pre-close wait-chain
+sample was retained, but no blocked close phase was observed. This does not
+identify or prove a fix for the old timeout.
+
+本轮普通 Windows 无参程序使用全新的槽 1 副本；该槽由普通存档菜单真实写入，
+其起点仍是预置三张钥匙卡的 R101 门前档。本轮没有验证正常游玩集齐这三张卡。
+六个存档文件及其来源副本的哈希均保持一致。按键仅发送给各轮私有非活动桌面上
+的自有窗口，没有提权，也没有注入游戏状态。
+
+| 普通操作 | 实测结果 |
+| --- | --- |
+| 读取槽 1，EV05 后保持中立 | 演出自然结束；HP 从 100 依次降至 86、72、58、44、30、25、11、1，并在第 2984 个节拍降至 0。死亡前没有移动或攻击输入。 |
+| 原版 Retry 菜单确认 | 第 3224 个节拍发送 Z，实际输入被消费；第 3256 个节拍进入 Main 状态 5，第 3279 个节拍在 R104 恢复 100 HP。随后连续 26 次 W 输入移动了 3.071719 单位。 |
+| Retry 后关闭 `7e0a86f5…` | 第 3305 个节拍时已呈现 2,980 个 Direct3D 场景帧；发送 WM_CLOSE 后 0.203 秒自然退出 0，没有强制清理，host、renderer、world GPU 和 effect 错误均为零。 |
+| `65544f6f…` 首次普通方块攻击 | EV05 后移动，再发送 C／方块；输入实际被消费，但在第 2616 个节拍停于 `0020A178`，玩家仍为 100 HP。该独立攻击路线未到达 Game Over 或 Retry。 |
+
+较早的 `65544f6f…` 中立路线也完成了死亡、Retry 与移动，但关窗后未在驱动的
+20 秒期限内退出，随后仅清理了其自有进程，未留下终态 stdout。新候选与其共享的
+R104 可观测状态逐条一致，路线里程碑相同；此前四条启动记录仅输入不同。新候选
+在计划的首次五秒等待链采样之前就已退出。关闭前等待链已保留，但本轮没有观察到
+阻塞中的关闭阶段，不能据此确定旧超时原因或宣称已修复它。
+
+An instrumented run matched all 2,062 ordinary input and state records from
+R104 entry through the first Square stop (ticks 555–2616). The player contact
+reached the standard enemy receiver with effect 7 and boss HP 1,000. The
+phase-zero validation in `gh_enemy202_hit_0020a178` stopped it. The earlier
+R200 shockwave reached a different function at the same reported address.
+
+诊断版逐条匹配了进入 R104 至首次方块攻击中断的全部 2,062 条输入与状态记录。
+玩家攻击已抵达标准敌人受击处理，效果编号为 7，首领当时为 1,000 HP。
+中断发生在 `gh_enemy202_hit_0020a178` 的初始阶段检查。此前 R200 冲击波虽然
+报告同一地址，实际停在另一个函数。
+
+Private evidence receipts / 私有证据回执 SHA-256:
+
+- First Square boundary / 首次方块边界: `a29b4589e52de1a7f1b715354c11ab5e40ee52f988e00be576fd193cb99ae92f`
+- Earlier neutral Retry and close timeout / 旧中立重试与关闭超时: `8d7813f9dc214bc12297729765f7471a3bd70e074baf9fa8766dbd2568801f17`
+- Candidate close and old/new comparison / 新候选关闭与新旧对照: `1400eaa6f7cef1bc1ef727c5956b59103fcb6e547ec4dc6f40f90f430fa84ee1`
+
 ## Minimize and resume on Windows / Windows 窗口最小化与恢复 — 2026-12-02
 
 The ordinary executable previously exited with code 1 when Windows minimized

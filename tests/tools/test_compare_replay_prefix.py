@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import unittest
 
@@ -130,6 +131,77 @@ class ReplayPrefix(unittest.TestCase):
             PREFIX.compare_bytes_before([b"native diagnostic\n"], [b"native diagnostic\n"], b"STATE")
         with self.assertRaisesRegex(ValueError, "no preceding lines"):
             PREFIX.compare_bytes_before([b"STATE tick=7\n"], [], b"STATE")
+
+
+class ContinuousOrdinary(unittest.TestCase):
+    @staticmethod
+    def rows(*ticks):
+        return ["NATIVE_INPUT " + json.dumps({"tick": tick, "player": {"hp": 100},
+                                             "input": {"held": 0, "axes": [0, 0]}}) + "\n"
+                for tick in ticks]
+
+    def compare(self, a, b, start=1, end=4):
+        return PREFIX.compare_continuous(iter(a), iter(b), "NATIVE_INPUT", end, from_tick=start)
+
+    def test_complete_stream_and_inclusive_start_exclusive_end(self):
+        rows = self.rows(1, 2, 3, 4)
+        changed_start = list(rows)
+        changed_start[0] = changed_start[0].replace('"hp": 100', '"hp": 99')
+        result = self.compare(rows, changed_start, start=2)
+        self.assertTrue(result["full_baseline_match"])
+        self.assertEqual(result["records_matched"], 2)
+
+    def test_last_included_row_is_compared(self):
+        rows = self.rows(1, 2, 3)
+        changed = list(rows)
+        changed[-1] = changed[-1].replace('"hp": 100', '"hp": 99')
+        result = self.compare(rows, changed)
+        self.assertEqual(result["records_matched"], 2)
+        self.assertEqual(result["first_difference"]["tick"], 3)
+        self.assertEqual(result["first_difference"]["field"], '$["player"]["hp"]')
+
+    def test_missing_empty_identically_short_and_tick_order_fail(self):
+        good = self.rows(1, 2, 3)
+        for bad in ([], self.rows(1, 2), self.rows(1, 3), self.rows(2, 3),
+                    self.rows(1, 2, 2, 3), self.rows(1, 2, 3, 3), self.rows(1, 2, 1)):
+            for a, b in ((good, bad), (bad, good), (bad, bad)):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    self.compare(a, b)
+
+    def test_malformed_partial_duplicate_json_and_tick_types_fail(self):
+        invalid = ['NATIVE_INPUT {\n', 'NATIVE_INPUT\n', 'NATIVE_INPUT []\n',
+                   'NATIVE_INPUT {"tick":true}\n', 'NATIVE_INPUT {"tick":1.0}\n',
+                   'NATIVE_INPUT {"tick":1,"tick":1}\n',
+                   'NATIVE_INPUT {"tick":1,"value":NaN}\n',
+                   self.rows(1)[0].rstrip("\n")]
+        for row in invalid:
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                self.compare([row], [row], end=2)
+
+    def test_type_missing_field_and_array_shape_are_differences(self):
+        pairs = [({"value": True}, {"value": 1}), ({"value": 1}, {"value": 1.0}),
+                 ({"value": None}, {}), ({"value": [0]}, {"value": [0, 1]})]
+        for a, b in pairs:
+            rows = lambda value: ['NATIVE_INPUT ' + json.dumps(dict(tick=1, **value)) + '\n']
+            with self.subTest(a=a, b=b):
+                self.assertFalse(self.compare(rows(a), rows(b), end=2)["full_baseline_match"])
+
+    def test_lazy_first_difference_and_boundary(self):
+        def lines(hp):
+            yield 'NATIVE_INPUT ' + json.dumps({"tick": 1, "hp": hp}) + '\n'
+            self.fail("read beyond first difference")
+        self.assertFalse(self.compare(lines(1), lines(2))["full_baseline_match"])
+        def bounded():
+            yield from self.rows(1, 2, 3, 4)
+            self.fail("read beyond excluded tick")
+        self.assertTrue(self.compare(bounded(), bounded())["full_baseline_match"])
+
+    def test_nonempty_window_and_tag_are_required(self):
+        for start, end in ((0, 2), (2, 2), (3, 2)):
+            with self.assertRaises(ValueError):
+                self.compare([], [], start, end)
+        with self.assertRaises(ValueError):
+            PREFIX.compare_continuous([], [], "two tags", 2)
 
 
 if __name__ == "__main__":

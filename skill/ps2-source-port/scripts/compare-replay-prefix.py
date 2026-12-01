@@ -71,6 +71,119 @@ def compare_text(baseline, replay, prefixes, before_tick):
     return compare(baseline, replay, (), before_tick, text_prefixes=prefixes)
 
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key {key}")
+        result[key] = value
+    return result
+
+
+def invalid_constant(value):
+    raise ValueError(f"nonfinite JSON value {value}")
+
+
+def continuous_records(lines, tag, from_tick, before_tick):
+    """Require each complete selected tick in [from_tick, before_tick), once."""
+    expected = from_tick
+    previous = None
+    for number, line in enumerate(lines, 1):
+        tokens = line.split(maxsplit=1)
+        if not tokens or tokens[0] != tag:
+            continue
+        try:
+            data = json.loads(tokens[1], object_pairs_hook=unique_object,
+                              parse_constant=invalid_constant)
+            tick = data["tick"]
+            if type(data) is not dict or type(tick) is not int or tick < 1:
+                raise ValueError("expected a JSON object with positive integer tick")
+        except (IndexError, KeyError, TypeError, ValueError) as error:
+            raise ValueError(f"Line {number}, {tag}: {error}") from error
+        if previous is not None and tick <= previous:
+            raise ValueError(f"Line {number}, {tag}: tick {tick} not after {previous}")
+        previous = tick
+        if tick >= before_tick:
+            break
+        if tick < from_tick:
+            continue
+        if not line.endswith("\n"):
+            raise ValueError(f"Line {number}, {tag}, tick {tick}: truncated final line")
+        if tick != expected:
+            raise ValueError(f"Line {number}, {tag}: expected tick {expected}, observed {tick}")
+        yield data, number
+        expected += 1
+    if expected != before_tick:
+        raise ValueError(f"{tag}: missing tick {expected}; required through {before_tick - 1}")
+
+
+def first_field_difference(left, right, path="$"):
+    """Type-exact JSON comparison, including absent keys and array elements."""
+    if type(left) is not type(right):
+        return dict(field=path, kind="type", expected=left, actual=right)
+    if isinstance(left, dict):
+        for key in sorted(left.keys() | right.keys()):
+            location = path + "[" + json.dumps(key) + "]"
+            if key not in left or key not in right:
+                return dict(field=location, kind="missing_field", expected_present=key in left,
+                            actual_present=key in right, expected=left.get(key), actual=right.get(key))
+            difference = first_field_difference(left[key], right[key], location)
+            if difference:
+                return difference
+    elif isinstance(left, list):
+        for index, (a, b) in enumerate(zip(left, right)):
+            difference = first_field_difference(a, b, f"{path}[{index}]")
+            if difference:
+                return difference
+        if len(left) != len(right):
+            return dict(field=path, kind="array_length", expected=len(left), actual=len(right))
+    elif left != right:
+        return dict(field=path, kind="value", expected=left, actual=right)
+    return None
+
+
+def compare_continuous(baseline, replay, tag, before_tick, *, from_tick=1):
+    if not tag or any(character.isspace() for character in tag):
+        raise ValueError("Expected one nonempty JSON tag without whitespace")
+    if from_tick < 1 or before_tick <= from_tick:
+        raise ValueError("Expected 1 <= from_tick < before_tick (nonempty window)")
+    streams = [continuous_records(lines, tag, from_tick, before_tick)
+               for lines in (baseline, replay)]
+    matched = 0
+    difference = None
+    try:
+        while matched < before_tick - from_tick:
+            rows = []
+            for side, stream in zip(("baseline", "replay"), streams):
+                try:
+                    rows.append(next(stream))
+                except ValueError as error:
+                    raise ValueError(f"{side}: {error}") from error
+            (wanted, left_line), (actual, right_line) = rows
+            difference = first_field_difference(wanted, actual)
+            if difference:
+                difference.update(tick=from_tick + matched, baseline_line=left_line,
+                                  replay_line=right_line)
+                break
+            matched += 1
+        if difference is None:
+            # Validate EOF or the first excluded tick, including a duplicate
+            # final in-window row. No selected row is silently merged away.
+            for side, stream in zip(("baseline", "replay"), streams):
+                try:
+                    next(stream, None)
+                except ValueError as error:
+                    raise ValueError(f"{side}: {error}") from error
+    finally:
+        for stream in streams:
+            stream.close()
+    return dict(from_tick=from_tick, before_tick=before_tick,
+                expected_records=before_tick - from_tick, records_matched=matched,
+                tag_counts={tag: matched}, first_difference=difference,
+                full_baseline_match=difference is None, continuous_ticks=True,
+                comparison="all emitted JSON fields, exact types, raw ticks; no rebasing")
+
+
 def compare_bytes_before(baseline, replay, marker):
     """Compare every byte before the first baseline line starting with marker."""
     if not marker or b"\r" in marker or b"\n" in marker:
@@ -111,23 +224,35 @@ def main():
     parser.add_argument("--tag", action="append", help="JSON record prefix to include. Repeat as needed.")
     parser.add_argument("--text-prefix", action="append",
                         help="plain-text record prefix before tickN or tick=N. Repeat as needed.")
+    parser.add_argument("--require-contiguous", action="store_true",
+                        help="stream one JSON tag; require every raw tick and exact field types in the window")
+    parser.add_argument("--from-tick", type=int,
+                        help="inclusive start for --require-contiguous (default: 1)")
     boundary = parser.add_mutually_exclusive_group(required=True)
     boundary.add_argument("--before-tick", type=int, help="Exclusive tick limit for selected records.")
     boundary.add_argument("--before-line-prefix", help="Compare raw bytes up to the first baseline line with this prefix.")
     args = parser.parse_args()
+    if args.require_contiguous and (args.before_tick is None or args.text_prefix or len(args.tag or ()) != 1):
+        parser.error("--require-contiguous needs --before-tick and exactly one --tag, without text prefixes")
+    if args.from_tick is not None and not args.require_contiguous:
+        parser.error("--from-tick requires --require-contiguous")
     if args.before_tick is not None and not (args.tag or args.text_prefix):
         parser.error("--before-tick requires at least one --tag or --text-prefix")
     if args.before_line_prefix is not None and (args.tag or args.text_prefix):
         parser.error("--before-line-prefix includes every preceding line")
     try:
         if args.before_tick is not None:
-            errors = "strict" if args.text_prefix else "replace"
+            errors = "strict" if args.text_prefix or args.require_contiguous else "replace"
             with args.baseline.open(encoding="utf-8-sig", errors=errors) as baseline:
                 with args.replay.open(encoding="utf-8-sig", errors=errors) as replay:
-                    result = compare(
-                        baseline, replay, args.tag or (), args.before_tick,
-                        text_prefixes=args.text_prefix or (),
-                    )
+                    if args.require_contiguous:
+                        result = compare_continuous(baseline, replay, args.tag[0], args.before_tick,
+                                                    from_tick=args.from_tick if args.from_tick is not None else 1)
+                    else:
+                        result = compare(
+                            baseline, replay, args.tag or (), args.before_tick,
+                            text_prefixes=args.text_prefix or (),
+                        )
         else:
             with args.baseline.open("rb") as baseline, args.replay.open("rb") as replay:
                 result = compare_bytes_before(baseline, replay, args.before_line_prefix.encode("utf-8"))
