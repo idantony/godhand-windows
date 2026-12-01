@@ -293,6 +293,17 @@ static gh_id_error post_mc(void *,uint16_t message)
     std::fprintf(stderr,"Unrecovered original ID postMessage %04X\n",message);
     return GH_ID_UNSUPPORTED;
 }
+static int suspend_movie_output(void *opaque,int paused)
+{
+    auto &app=*(NativeApp*)opaque;
+    const gh_host_error error=gh_startup_host_set_movie_paused(app.host,paused);
+    if(error!=GH_HOST_OK){
+        (void)gh_startup_host_snapshot(app.host,&app.snapshot);
+        std::fprintf(stderr,"Movie output suspension failed: %u\n",(unsigned)error);
+        return 0;
+    }
+    return 1;
+}
 static int present_movie(void *opaque,const unsigned char *rgba,size_t bytes,unsigned width,unsigned height,uint64_t)
 {
     auto &app=*(NativeApp*)opaque;
@@ -1245,6 +1256,8 @@ static int run_native_application(int argc,char **argv)
         if(gh_actor_world_queue_create(&app.actor_queue)!=GH_ACTOR_WORLD_OK)break;
         host_error=gh_startup_host_create_with_profile(iso,profile,1,0,64*1024*1024,&app.host);
         if(host_error!=GH_HOST_OK)break;
+        app.window_error=gh_window_set_output_suspension(app.window,suspend_movie_output,&app);
+        if(app.window_error!=GH_WINDOW_OK)break;
 #ifdef GH_NATIVE_STARTUP_QA
         if(qa_r102&&!qa_load){
             host_error=gh_startup_host_qa_enable_r105_exit_fixture(app.host);

@@ -46,7 +46,7 @@ static int qa_movie_schedule_load(qa_movie_schedule *schedule)
 }
 #endif
 typedef struct {HANDLE process,read;} stream;
-struct gh_video_player {stream video;HWAVEOUT audio;WAVEHDR header;unsigned char *pcm,*rgba;size_t pcm_bytes;uint64_t frames;LARGE_INTEGER start,frequency;DWORD owner;gh_video_present present;void*context;int prepared,started,eof,muted,trace_done;unsigned trace_stream;uint32_t exit_code;gh_video_error error;
+struct gh_video_player {stream video;HWAVEOUT audio;WAVEHDR header;unsigned char *pcm,*rgba;size_t pcm_bytes;uint64_t frames;LARGE_INTEGER start,frequency,pause_start;DWORD owner;gh_video_present present;void*context;int prepared,started,eof,muted,trace_done,paused;unsigned trace_stream;uint32_t exit_code;gh_video_error error;
 #if defined(GH_NATIVE_STARTUP_QA)
 qa_movie_schedule qa_schedule;
 #endif
@@ -87,8 +87,34 @@ gh_video_error gh_video_open_movie0(const char*iso,const char*ffmpeg,gh_video_pr
 fail:stop(&audio);free(input);gh_video_close(p);return error;
 }
 gh_video_error gh_video_set_muted(gh_video_player*p,int muted){if(!p||GetCurrentThreadId()!=p->owner||p->started||(muted!=0&&muted!=1))return GH_VIDEO_ARGUMENT;p->muted=muted;return GH_VIDEO_OK;}
+gh_video_error gh_video_set_paused(gh_video_player *p,int paused)
+{
+ if(!p||GetCurrentThreadId()!=p->owner||(paused!=0&&paused!=1))return GH_VIDEO_ARGUMENT;
+ if(p->error)return p->error;
+ if(p->paused==paused)return GH_VIDEO_OK;
+ LARGE_INTEGER now;
+ if(!QueryPerformanceCounter(&now))return p->error=GH_VIDEO_AUDIO;
+ if(p->started){
+  if(!paused&&(now.QuadPart<p->pause_start.QuadPart||
+     now.QuadPart-p->pause_start.QuadPart>INT64_MAX-p->start.QuadPart))
+   return p->error=GH_VIDEO_ARGUMENT;
+  const MMRESULT error=paused?waveOutPause(p->audio):waveOutRestart(p->audio);
+  if(error!=MMSYSERR_NOERROR)return p->error=GH_VIDEO_AUDIO;
+  if(paused)p->pause_start=now;
+  else p->start.QuadPart+=now.QuadPart-p->pause_start.QuadPart;
+ }
+ p->paused=paused;
+ return GH_VIDEO_OK;
+}
+
 gh_video_error gh_video_poll(gh_video_player*p,gh_video_status*out){
  LARGE_INTEGER now;uint64_t ns,due;size_t used=0;DWORD count=0;if(!p||!out||GetCurrentThreadId()!=p->owner)return GH_VIDEO_ARGUMENT;memset(out,0,sizeof(*out));if(p->error)return p->error;
+ if(p->paused){
+  out->frames_presented=p->frames;out->audio_sample_frames=p->pcm_bytes/4;
+  out->video_eof=p->eof;out->audio_done=p->started&&(p->header.dwFlags&WHDR_DONE)!=0;
+  out->complete=p->eof&&out->audio_done;out->process_exit=p->exit_code;
+  return GH_VIDEO_OK;
+ }
 #if defined(GH_NATIVE_STARTUP_QA)
  if(!p->started&&!qa_movie_schedule_load(&p->qa_schedule))
      return p->error=GH_VIDEO_ARGUMENT;

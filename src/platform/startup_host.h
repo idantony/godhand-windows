@@ -249,6 +249,9 @@ int gh_startup_host_qa_r101_resources(const gh_startup_host *,gh_qa_r101_resourc
  * snapshot still reports the session's actual execution phase. */
 gh_host_phase gh_startup_host_tick(gh_startup_host *);
 gh_host_error gh_startup_host_snapshot(const gh_startup_host *,gh_startup_snapshot *);
+/* Native Movie0 device suspension only; callable by the owner thread's
+ * window presenter while its movie-provider invocation is in flight. */
+gh_host_error gh_startup_host_set_movie_paused(gh_startup_host *,int paused);
 gh_host_error gh_startup_host_destroy(gh_startup_host *);
 #ifdef __cplusplus
 }

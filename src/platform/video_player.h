@@ -19,6 +19,11 @@ gh_video_error gh_video_open_movie0(const char *iso,const char *ffmpeg,gh_video_
  * devicevolume: decodedownedPCM ismultipliedbyzero justbeforewaveOutqueue.
  * Decoder/realqueue/completionstillrun, neverfakeaudioDONE. */
 gh_video_error gh_video_set_muted(gh_video_player *,int muted);
+/* Host drawable-surface suspension, owner thread only. Idempotent. Pauses
+ * the existing PCM queue and excludes the pause from the movie PTS clock.
+ * This does not alter game time, decode new assets or change other devices. */
+gh_video_error gh_video_set_paused(gh_video_player *,int paused);
+
 gh_video_error gh_video_poll(gh_video_player *,gh_video_status *);
 void gh_video_close(gh_video_player *);
 #ifdef __cplusplus

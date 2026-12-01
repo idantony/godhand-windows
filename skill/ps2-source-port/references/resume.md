@@ -19,6 +19,16 @@ history was compacted; private receipts and Git preserve old checkpoints.
 
 ## 2026-12-02 — preserve an ordinary session across minimize
 
+- `b21d3df9…` pauses and restarts the opening movie's WinMM device and its
+  clock when the window loses and regains a drawable area. In the ordinary
+  run the movie held at tick 48 while minimized for 2.5 seconds. Its queued
+  audio completed at tick 123 after restore. Closing while paused also
+  exited normally. The receipt is at
+  `.work/verification/native-windows-movie-and-render-20261202/ordinary-movie-acceptance.json`.
+  Use `build-native.py --focus video-pause --hardware-audio` for the isolated
+  queue test, and `--focus video-player --movie-codec PATH` for the real
+  movie and decoder. In-game music and effects have separate device owners.
+
 - Build `65544f6f…` exited with window error 5 when its drawable client area
   went to zero. Build `7e0a86f5…` waited without advancing ticks, then
   restored the title or R102. R102 accepted 24 forward samples after restore.

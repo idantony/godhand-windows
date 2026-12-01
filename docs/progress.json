@@ -1,8 +1,32 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-01T20:32:45.509552+00:00",
-  "stage": "ordinary-windows-save-retry-control-and-window-restore-verified",
+  "verified_utc": "2026-12-01T20:41:59.4293487Z",
+  "stage": "ordinary-windows-r104-retry-and-opening-movie-device-resume-verified",
   "playable": false,
+  "opening_movie_window_pause": {
+    "exe_sha256": "b21d3df9e023e33556332da02804ba7a9733a8427c38504407459f217fb9b709",
+    "ordinary_minimize_seconds": 2.5,
+    "paused_tick": 48,
+    "submitted_pcm_frames": 123328,
+    "submitted_nonzero_samples": 229804,
+    "post_restore_seconds_to_audio_completion": 2.5,
+    "audio_completion_tick": 123,
+    "movie_frames_presented": 90,
+    "title_input_verified": true,
+    "close_while_movie_suspended_exit_code": 0,
+    "card_unchanged": true,
+    "actual_device_cursor_before_and_after_pause": [7200, 7200],
+    "device_receipt_sha256": "d744b5ad5d9e60fc123c08a30a6f0c2653d60890c8d9dfc2a1c781a54cbedfe7",
+    "milestone_validation": {
+      "native_module_count": 384,
+      "native_checks_passed": 409,
+      "python_checks_passed": 288,
+      "windows_targets_built": 10,
+      "R102_gameplay_restore_and_move": true,
+      "evidence_sha256": "989e5280e79ce7b438d5840892a6dfef214d8b170c791bd3d5e0e17baf3c6e5c"
+    },
+    "ordinary_receipt_sha256": "a775fa0562c7a59b531068c42d1fc16f764a7da5d5d873ed2d559df92aa941bf"
+  },
   "ordinary_R104_defeat_retry": {
     "exe_sha256": "7e0a86f5d4ab3427a26b0835ced18587d5818d3eda787bb90d5857f1873b258f",
     "arguments": [],
@@ -68,7 +92,11 @@
         "receiver_hp": 1000,
         "effect": 7,
         "rejected_in": "gh_enemy202_hit_0020a178 phase 0",
-        "individual_guard_predicate_verified": false,
+        "individual_guard_predicate_verified": true,
+        "reject_term": "no supported reaction selector",
+        "receiver_flags_hex": "0010",
+        "power": 3,
+        "compound_guard_evidence_sha256": "abbd238a280e0b2d4acde41345c64a39b56621908dfc110d2d1b835a26ff29cc",
         "evidence_sha256": "cf316b5ea4510be3f5b4bcd617ed4d9159dba61f956f9ceba735cc752e5e7073"
       },
       "evidence_sha256": "a29b4589e52de1a7f1b715354c11ab5e40ee52f988e00be576fd193cb99ae92f"
@@ -1795,7 +1823,7 @@
   },
   "remaining": [
     "Complete the first battle, original exit gate and player-driven R003 transition",
-    "Complete in-game save and additional room transitions",
+    "Reach the R101 gate with three keycards collected in continuous ordinary play, then save and resume from that run",
     "Recover remaining animation, rendering, audio and input behavior",
     "Verify full game progression and timing"
   ],

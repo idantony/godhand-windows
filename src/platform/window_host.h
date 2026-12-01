@@ -10,6 +10,10 @@ typedef struct {unsigned width,height;int show;const char*title;gh_native_input_
 /* HWND/D3D11 hardware swapchain; hidden unless show explicitly1. Ownthread.
  * Poll pumps only thiswindow's messages; no global keyhooks or inputinjection. */
 gh_window_error gh_window_create(const gh_window_config*,gh_window_host**);
+/* Optional owner-thread platform notification on entering/leaving a wait
+ * for a drawable client. Return zero to fail the wait. Close does not resume. */
+typedef int (*gh_window_suspend_output)(void *,int paused);
+gh_window_error gh_window_set_output_suspension(gh_window_host *,gh_window_suspend_output,void *);
 void gh_window_destroy(gh_window_host*);
 gh_window_error gh_window_poll(gh_window_host*,gh_native_input_snapshot*);
 gh_window_error gh_window_poll_device(gh_window_host*,const gh_boot_work*,gh_native_input_snapshot*);

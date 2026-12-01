@@ -311,6 +311,7 @@ def main():
         ("se-bank2", "tests/core/test_se_bank2.c", "iso"),
         ("sound-control", "tests/core/test_sound_control.c", "iso"),
         ("video-player", "tests/platform/test_video_player.c", "movie"),
+        ("video-pause", "tests/platform/test_video_pause.c", "none"),
         ("native-input", "tests/platform/test_native_input.c", "iso"),
         ("game-pad-analog", "tests/core/test_game_pad_analog.c", "none"),
         ("frame-state", "tests/core/test_frame_state.c", "none"),
@@ -666,7 +667,7 @@ def main():
     def extra_test_command(test):
         name, _, inputs = test
         requires_audio = name in ("game-event-create", "se-voice", "se-stop", "se-bank2", "se-voice-stop-bank",
-                                  "mc-control-flow", "bgm-requests", "bgm-automatic", "adx-stream", "r020-title",
+                                  "mc-control-flow", "bgm-requests", "bgm-automatic", "adx-stream", "video-pause", "r020-title",
                                   "game-services", "game-scene-exit", "scene-exit-cleanup", "game-object-sound", "sound-scene-exit")
         if ((requires_audio and not args.hardware_audio) or (inputs == "movie" and not args.movie_codec)
                 or (inputs in wave_inputs and not wave_inputs[inputs])):

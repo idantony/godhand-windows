@@ -52,11 +52,16 @@ R104 entry through the first Square stop (ticks 555–2616). The player contact
 reached the standard enemy receiver with effect 7 and boss HP 1,000. The
 phase-zero validation in `gh_enemy202_hit_0020a178` stopped it. The earlier
 R200 shockwave reached a different function at the same reported address.
+A second run recorded the individual checks. The attack's power was 3 and
+the receiver flags were `0x10`. The host found no supported reaction for
+that combination. The health and cooldown checks passed.
 
 诊断版逐条匹配了进入 R104 至首次方块攻击中断的全部 2,062 条输入与状态记录。
 玩家攻击已抵达标准敌人受击处理，效果编号为 7，首领当时为 1,000 HP。
 中断发生在 `gh_enemy202_hit_0020a178` 的初始阶段检查。此前 R200 冲击波虽然
 报告同一地址，实际停在另一个函数。
+第二次回放记录了各项检查。攻击威力为 3，首领的标志位为 `0x10`。
+目前的移植代码没有覆盖这个受击组合，血量及冷却检查均已通过。
 
 Private evidence receipts / 私有证据回执 SHA-256:
 
@@ -65,6 +70,20 @@ Private evidence receipts / 私有证据回执 SHA-256:
 - Candidate close and old/new comparison / 新候选关闭与新旧对照: `1400eaa6f7cef1bc1ef727c5956b59103fcb6e547ec4dc6f40f90f430fa84ee1`
 
 ## Minimize and resume on Windows / Windows 窗口最小化与恢复 — 2026-12-02
+
+Build `b21d3df9…` also pauses the opening movie's Windows audio device
+and playback clock. The ordinary run minimized at tick 48 for 2.5 seconds.
+After restore, playback continued for 2.5 seconds before Windows reported
+the buffer complete at tick 123. The movie presented 90 frames and the title
+accepted Z. Closing during a separate paused movie exited normally.
+A device-level test measured the same PCM cursor before and after a
+2.7-second pause. In-game BGM and effects use separate devices.
+
+构建 `b21d3df9…` 在最小化时暂停片头的 Windows 音频设备与播放时钟。
+普通主程序在第 48 个节拍最小化 2.5 秒，恢复后又播放 2.5 秒，
+Windows 在第 123 个节拍确认音频完成。片头共呈现 90 帧，标题响应 Z 键。
+另一次运行在片头暂停期间关窗，程序正常退出。设备级测试另行验证了
+播放游标在 2.7 秒暂停前后一致。游戏背景音乐和音效各自使用独立设备。
 
 The ordinary executable previously exited with code 1 when Windows minimized
 the title window. Build `7e0a86f5…` waited through a two-second minimize at

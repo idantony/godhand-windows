@@ -10,7 +10,7 @@
 #include "window_host.h"
 #include "d3d11_adapter.h"
 template<class T>struct WP{T*p=nullptr;~WP(){reset();}T**out(){return&p;}void reset(){if(p)p->Release();p=nullptr;}};
-struct gh_window_host{HWND hwnd=nullptr;DWORD owner=0;bool closed=false;unsigned width=0,height=0,sw=0,sh=0;gh_native_input input={};int controller=-1;HMODULE xinput=nullptr;DWORD(WINAPI*get_state)(DWORD,XINPUT_STATE*)=nullptr;WP<ID3D11Device>device;WP<ID3D11DeviceContext>context;WP<IDXGISwapChain>swap;WP<ID3D11ComputeShader>shader;WP<ID3D11Buffer>constants;WP<ID3D11Texture2D>source,target,staging;WP<ID3D11ShaderResourceView>srv;WP<ID3D11UnorderedAccessView>uav;};
+struct gh_window_host{HWND hwnd=nullptr;DWORD owner=0;bool closed=false,suspended=false;gh_window_suspend_output suspend_output=nullptr;void*suspend_context=nullptr;unsigned width=0,height=0,sw=0,sh=0;gh_native_input input={};int controller=-1;HMODULE xinput=nullptr;DWORD(WINAPI*get_state)(DWORD,XINPUT_STATE*)=nullptr;WP<ID3D11Device>device;WP<ID3D11DeviceContext>context;WP<IDXGISwapChain>swap;WP<ID3D11ComputeShader>shader;WP<ID3D11Buffer>constants;WP<ID3D11Texture2D>source,target,staging;WP<ID3D11ShaderResourceView>srv;WP<ID3D11UnorderedAccessView>uav;};
 static LRESULT CALLBACK proc(HWND hwnd,UINT msg,WPARAM w,LPARAM l){auto*p=(gh_window_host*)GetWindowLongPtrW(hwnd,GWLP_USERDATA);if(msg==WM_NCCREATE){p=(gh_window_host*)((CREATESTRUCTW*)l)->lpCreateParams;p->hwnd=hwnd;SetWindowLongPtrW(hwnd,GWLP_USERDATA,(LONG_PTR)p);}if(p){switch(msg){case WM_CLOSE:p->closed=true;return 0;case WM_SETFOCUS:gh_native_input_focus(&p->input,1);return 0;case WM_KILLFOCUS:gh_native_input_focus(&p->input,0);return 0;case WM_KEYDOWN:case WM_SYSKEYDOWN:gh_native_input_key(&p->input,(unsigned)w,1);return msg==WM_SYSKEYDOWN?DefWindowProcW(hwnd,msg,w,l):0;case WM_KEYUP:case WM_SYSKEYUP:gh_native_input_key(&p->input,(unsigned)w,0);return msg==WM_SYSKEYUP?DefWindowProcW(hwnd,msg,w,l):0;}}return DefWindowProcW(hwnd,msg,w,l);}
 static const char*shader=R"(Texture2D<uint4> source:register(t0);RWTexture2D<float4> target:register(u0);cbuffer C:register(b0){uint4 size;uint4 viewport;};[numthreads(8,8,1)]void main(uint3 id:SV_DispatchThreadID){uint2 p=id.xy;if(any(p>=size.xy))return;if(any(p<viewport.xy)||any(p>=viewport.xy+viewport.zw)){target[p]=float4(0,0,0,1);return;}uint2 s=(p-viewport.xy)*size.zw/viewport.zw;target[p]=float4(source.Load(int3(s,0)).rgb/255.0,1);})";
 #define WG(x) do{if(FAILED(x))return GH_WINDOW_GPU;}while(0)
@@ -33,11 +33,22 @@ static void pump_window_messages(gh_window_host*p){
  while(PeekMessageW(&message,p->hwnd,0,0,PM_REMOVE)){TranslateMessage(&message);DispatchMessageW(&message);}
 }
 
+extern "C" gh_window_error gh_window_set_output_suspension(gh_window_host *p,gh_window_suspend_output callback,void *context){
+ if(!owner(p)||p->suspended)return GH_WINDOW_ARGUMENT;
+ p->suspend_output=callback;p->suspend_context=context;return GH_WINDOW_OK;
+}
+static gh_window_error suspend_output(gh_window_host *p,bool paused){
+ if(p->suspended==paused)return GH_WINDOW_OK;
+ if(p->suspend_output&&!p->suspend_output(p->suspend_context,paused?1:0))return GH_WINDOW_SYSTEM;
+ p->suspended=paused;return GH_WINDOW_OK;
+}
 static gh_window_error wait_for_drawable(gh_window_host*p){
  while(!p->closed){
   RECT client;
   if(!GetClientRect(p->hwnd,&client))return GH_WINDOW_SYSTEM;
-  if(client.right>client.left&&client.bottom>client.top&&!IsIconic(p->hwnd))return GH_WINDOW_OK;
+  if(client.right>client.left&&client.bottom>client.top&&!IsIconic(p->hwnd))return suspend_output(p,false);
+  const gh_window_error suspended=suspend_output(p,true);
+  if(suspended!=GH_WINDOW_OK)return suspended;
   // Restore and Close are delivered on this thread. Bound the wait so a
   // synchronous size change is observed even when it leaves no queued message.
   if(MsgWaitForMultipleObjectsEx(0,nullptr,250,QS_ALLINPUT,0)==WAIT_FAILED)return GH_WINDOW_SYSTEM;

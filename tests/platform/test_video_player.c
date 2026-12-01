@@ -5,16 +5,83 @@
 #include <stdio.h>
 #include <stdlib.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"FAIL%d %s\n",__LINE__,#x);exit(1);}}while(0)
-typedef struct {unsigned count;uint64_t last;int fail;} sink;
-static int consume(void*c,const unsigned char*rgba,size_t n,unsigned w,unsigned h,uint64_t pts){sink*s=c;C(rgba&&n==640*448*4&&w==640&&h==448);if(s->count)C(pts>s->last);else C(pts==0);s->last=pts;s->count++;return !s->fail;}
-static DWORD WINAPI foreign(void*p){gh_video_status s;return (DWORD)gh_video_poll(p,&s);}
-int main(int argc,char**argv){gh_video_player*p=NULL;gh_video_status s={0};sink output={0};gh_video_error e;ULONGLONG start;HANDLE thread;DWORD code;C(argc==3);
- char scratch[GH_TEST_SCRATCH_PATH_BYTES],missing_codec[GH_TEST_SCRATCH_PATH_BYTES];
- C(gh_test_scratch_open(scratch,missing_codec,"missing-codec.exe"));
- C(gh_video_open_movie0(argv[1],argv[2],NULL,&output,&p)==GH_VIDEO_ARGUMENT);C(gh_video_open_movie0(argv[1],missing_codec,consume,&output,&p)==GH_VIDEO_PROCESS&&p==NULL);
- C(gh_test_scratch_directory(scratch,0));
- C(gh_video_open_movie0(argv[1],argv[2],consume,&output,&p)==GH_VIDEO_OK);C(gh_video_set_muted(p,1)==GH_VIDEO_OK);thread=CreateThread(NULL,0,foreign,p,0,NULL);C(thread);C(WaitForSingleObject(thread,5000)==WAIT_OBJECT_0&&GetExitCodeThread(thread,&code)&&code==GH_VIDEO_ARGUMENT);CloseHandle(thread);
- start=GetTickCount64();do{e=gh_video_poll(p,&s);C(e==GH_VIDEO_OK);if(!s.complete)Sleep(1);C(GetTickCount64()-start<15000);}while(!s.complete);
- C(s.video_eof&&s.audio_done&&s.frames_presented==90&&output.count==90&&s.audio_sample_frames==123328&&GetTickCount64()-start>=3000);gh_video_close(p);p=NULL;
- output.count=0;output.fail=1;C(gh_video_open_movie0(argv[1],argv[2],consume,&output,&p)==GH_VIDEO_OK);C(gh_video_set_muted(p,1)==GH_VIDEO_OK);C(gh_video_poll(p,&s)==GH_VIDEO_PRESENT&&!s.complete);C(gh_video_poll(p,&s)==GH_VIDEO_PRESENT&&output.count==1);gh_video_close(p);
- puts("PASS ISO Movie0: 90 realdecodedframes/123328 PCM frames, actualwaveOut DONE/EOF after3s, foreignthread reject, missingcodec error and presenterfailure latched/cancel cleanup");return 0;}
+
+typedef struct {
+    gh_video_player *player;
+    unsigned count;
+    uint64_t last;
+    int fail, pause_on_present, paused;
+} sink;
+
+static int consume(void *context, const unsigned char *rgba, size_t bytes,
+    unsigned width, unsigned height, uint64_t pts)
+{
+    sink *output = context;
+    C(rgba && bytes == 640 * 448 * 4 && width == 640 && height == 448);
+    C(output->count ? pts > output->last : pts == 0);
+    output->last = pts;
+    output->count++;
+    if (output->pause_on_present && output->count == 4) {
+        /* A real window wait can suspend from this in-flight presenter. Only
+         * the paused poll snapshot is allowed to reenter; no decoder advances. */
+        gh_video_status before, after;
+        C(gh_video_set_paused(output->player, 1) == GH_VIDEO_OK);
+        C(gh_video_poll(output->player, &before) == GH_VIDEO_OK);
+        C(before.frames_presented == 3 && !before.video_eof && !before.audio_done);
+        Sleep(2700); /* Longer than the complete 123328-frame audio recording. */
+        C(gh_video_poll(output->player, &after) == GH_VIDEO_OK);
+        C(after.frames_presented == before.frames_presented && !after.video_eof &&
+          !after.audio_done && !after.complete);
+        C(gh_video_set_paused(output->player, 0) == GH_VIDEO_OK);
+        output->paused = 1;
+    }
+    return !output->fail;
+}
+
+static DWORD WINAPI foreign(void *player)
+{
+    gh_video_status status;
+    return (DWORD)gh_video_poll(player, &status);
+}
+
+int main(int argc, char **argv)
+{
+    C(argc == 3);
+    gh_video_player *player = NULL;
+    gh_video_status status = {0};
+    sink output = {0};
+    char scratch[GH_TEST_SCRATCH_PATH_BYTES], missing_codec[GH_TEST_SCRATCH_PATH_BYTES];
+    C(gh_test_scratch_open(scratch, missing_codec, "missing-codec.exe"));
+    C(gh_video_open_movie0(argv[1], argv[2], NULL, &output, &player) == GH_VIDEO_ARGUMENT);
+    C(gh_video_open_movie0(argv[1], missing_codec, consume, &output, &player) == GH_VIDEO_PROCESS && !player);
+    C(gh_test_scratch_directory(scratch, 0));
+    C(gh_video_open_movie0(argv[1], argv[2], consume, &output, &player) == GH_VIDEO_OK);
+    output.player = player;
+    output.pause_on_present = 1;
+    C(gh_video_set_muted(player, 1) == GH_VIDEO_OK);
+    HANDLE thread = CreateThread(NULL, 0, foreign, player, 0, NULL);
+    DWORD code;
+    C(thread && WaitForSingleObject(thread, 5000) == WAIT_OBJECT_0 &&
+      GetExitCodeThread(thread, &code) && code == GH_VIDEO_ARGUMENT);
+    CloseHandle(thread);
+    ULONGLONG start = GetTickCount64();
+    do {
+        C(gh_video_poll(player, &status) == GH_VIDEO_OK);
+        if (!status.complete) Sleep(1);
+        C(GetTickCount64() - start < 15000);
+    } while (!status.complete);
+    C(output.paused && status.video_eof && status.audio_done && status.frames_presented == 90 &&
+      output.count == 90 && status.audio_sample_frames == 123328 && GetTickCount64() - start >= 5700);
+    gh_video_close(player);
+    player = NULL;
+
+    output = (sink){0};
+    output.fail = 1;
+    C(gh_video_open_movie0(argv[1], argv[2], consume, &output, &player) == GH_VIDEO_OK);
+    C(gh_video_set_muted(player, 1) == GH_VIDEO_OK);
+    C(gh_video_poll(player, &status) == GH_VIDEO_PRESENT && !status.complete);
+    C(gh_video_poll(player, &status) == GH_VIDEO_PRESENT && output.count == 1);
+    gh_video_close(player);
+    puts("PASS ISO Movie0: nested presenter pause, remaining86/90 real frames, actual PCM DONE/EOF, foreignthread/missingcodec/presenterfailure cleanup");
+    return 0;
+}

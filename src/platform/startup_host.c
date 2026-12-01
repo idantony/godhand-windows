@@ -2373,6 +2373,22 @@ static gh_movie_status movie_provider(void *context,gh_movie_pool *pool,unsigned
     if(h->movie_video.complete){gh_video_close(player);return gh_movie_pool_track_closed(pool,slot,native);}
     return GH_MOVIE_OK;
 }
+gh_host_error gh_startup_host_set_movie_paused(gh_startup_host *h,int paused)
+{
+ if(!h||GetCurrentThreadId()!=h->owner_thread||(paused!=0&&paused!=1))return GH_HOST_ARGUMENT;
+ /* The host owns this bounded pool. Read-only track lookup is safe inside
+  * its provider callback; do not run the original pool update or stop here. */
+ for(unsigned slot=0;slot<3;slot++){
+  gh_movie_track_view track;
+  if(gh_movie_pool_track_at(h->movies,slot,&track))return GH_HOST_ARGUMENT;
+  if(track.native_player){
+   const gh_video_error error=gh_video_set_paused(track.native_player,paused);
+   if(error)return (gh_host_error)failure(h,GH_HOST_AUDIO,error);
+  }
+ }
+ return GH_HOST_OK;
+}
+
 static int movie_start(void *context,int32_t id,int32_t argument,int32_t *handle)
 {
     gh_startup_host *h=context;gh_video_player *player;int slot;uint32_t token;
