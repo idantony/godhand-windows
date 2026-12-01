@@ -15,6 +15,9 @@
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+#endif
 static uint32_t w(const void*p){uint32_t n;memcpy(&n,p,4);return n;}
 static void put(void*p,uint32_t n){memcpy(p,&n,4);}
 static float number(uint32_t n){float f;memcpy(&f,&n,4);return f;}
@@ -22,6 +25,20 @@ static void sf(void*p,float f){memcpy(p,&f,4);}
 static float sub(float a,float b){volatile float f=a-b;return f;}
 static float add(float a,float b){volatile float f=a+b;return f;}
 static gh_player_frame_status fail(gh_game_player_frame*s,uint32_t pc,gh_player_frame_status e){s->frontier=pc;return e;}
+#ifdef GH_NATIVE_STARTUP_QA
+/* A reported original address may be shared by several host checks. */
+static gh_player_frame_status player_fail_at(gh_game_player_frame *s,uint32_t pc,
+    gh_player_frame_status status,const char *caller,unsigned line)
+{
+    fprintf(stderr,"QA_PLAYER_FRAME_STOP {\"file\":\"game_player_frame.c\",\"line\":%u,"
+        "\"function\":\"%s\",\"pc\":\"%08X\",\"status\":%u,\"stage\":%u,"
+        "\"damage_stage\":%u,\"damage\":%d,\"damage_kind\":%u}\n",
+        line,caller,(unsigned)pc,(unsigned)status,(unsigned)s->stage,
+        (unsigned)s->damage_stage,(int)s->pending_damage,(unsigned)s->pending_damage_kind);
+    return fail(s,pc,status);
+}
+#define fail(s,pc,status) player_fail_at((s),(pc),(status),__func__,__LINE__)
+#endif
 static gh_player_frame_status enemy_focus(gh_game_player_frame *s,float range,float cone,gh_player_target *out)
 {
  const gh_player_frame_bindings *b=&s->b;

@@ -71,6 +71,11 @@ serial from the same process when selecting images. Event 26 completed and
 The build and test receipts are under
 `.work/verification/r102-native-recovery-release-20261202`.
 
+R102 and R200 both reported player damage address `0012C0F8` for different
+host checks. On startup QA builds, search stderr for `QA_PLAYER_FRAME_STOP`.
+The R102 reproduction at tick 2264 reported `damage_frame`, substage 4,
+pending power 20 and kind 55. Match its line to the tested build's source.
+
 ## 2026-12-02 — R104 ordinary Retry and full-route renderer timing
 
 - Before a long save-based replay, check the selected slot file with

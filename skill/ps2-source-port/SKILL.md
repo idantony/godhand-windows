@@ -395,6 +395,13 @@ site for host ownership changes introduced by the merge. A shared runtime path
 can legitimately lack the pointer used by one actor subtype. Re-run the same
 input and verify the original simulation state beyond the failed update.
 
+Several host checks may report the same original instruction address. If a
+second failure at that address requires manual instrumentation again, add
+the caller, source line and current substate to the QA failure report. Resolve
+the line against the source that produced the tested executable. Replay the
+same inputs and compare the state, return value and save bytes. Keep this
+diagnostic in the QA targets so ordinary builds retain their logging behavior.
+
 When reusing a QA observer from an older snapshot, transplant only its
 guarded inspection code into the current platform host. Verify the host
 outside that block matches production before replaying. Confirm the input
