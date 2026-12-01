@@ -42,6 +42,17 @@ With ordinary Windows timing, the same raw pad entered R102 at tick 619,
 `.work/verification/r102-windows-transfer-regression-20261202/verification.json`
 before reusing the CPU result for a graphics claim.
 
+To reproduce that Windows failure more cheaply, append
+`--qa-wait-title-finite-audio 553 0x102` to the CPU probe's raw-tape
+command. Tick 553 is the last title update before this save enters the exit
+state. It drains seven real finite audio queues while the game is between
+ticks. CPU then agrees with Windows on every gameplay field from R102 ready
+at 619 to the stop at 2160. The recorded CPU runs took 11–13.3 seconds and
+the original Direct3D run took 190 seconds. The old R200 two-key invocation
+uses the same option without arguments, equivalent to `583 0x200`. Determine
+the checkpoint from the actual title handoff when trying another save.
+Evidence is under `.work/verification/r102-native-device-clock-mirror-20261202`.
+
 ## 2026-12-02 — R104 ordinary Retry and full-route renderer timing
 
 - Before a long save-based replay, check the selected slot file with

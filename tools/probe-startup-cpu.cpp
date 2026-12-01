@@ -121,7 +121,7 @@ struct R102CardProbe {
 
 static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh_native_input &input,
     uint64_t max_ticks,bool controlled_r003,QAR100PadTape &tape,uint64_t after_victory,bool jump_r105,
-    bool walk_r102,bool approach_r102,bool save_r102,bool load_r102,uint64_t load_frames,bool steer_r102,const std::vector<gh_native_gamepad_sample> *raw,bool wait_title_audio)
+    bool walk_r102,bool approach_r102,bool save_r102,bool load_r102,uint64_t load_frames,bool steer_r102,const std::vector<gh_native_gamepad_sample> *raw,gh_qa_title_audio_checkpoint audio_checkpoint)
 {
     if(!configure_cpu_sink(host,&sink,ffmpeg))return fail("consumer setup");
     QAStartupTitleProbe title;
@@ -147,9 +147,9 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     int r003_cut=-1,r002_cut=-2,r002_state=-1;
     bool finite_wait_done=false;
     while(snapshot.ticks<max_ticks&&snapshot.phase==GH_HOST_RUNNING&&!combat.complete()&&!pad_complete&&!walk.complete&&!card_complete){
-        if(wait_title_audio&&!finite_wait_done&&snapshot.ticks==583){
+        if(audio_checkpoint.tick&&!finite_wait_done&&snapshot.ticks==audio_checkpoint.tick){
             gh_qa_finite_audio_wait observation={};
-            if(gh_startup_host_qa_wait_title_finite_audio(host,&observation)!=GH_VOICE_OK)
+            if(gh_startup_host_qa_wait_title_finite_audio(host,audio_checkpoint,&observation)!=GH_VOICE_OK)
                 return fail("bounded real finite title audio wait");
             finite_wait_done=true;
         }
@@ -317,9 +317,11 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
 
 int main(int argc,char **argv)
 {
-    const bool raw_r200=(argc==7||argc==8)&&!std::strcmp(argv[5],"--raw-r200-tape");
-    const bool wait_title_audio=argc==8&&!std::strcmp(argv[7],"--qa-wait-title-finite-audio");
-    if(argc==8&&(!raw_r200||!wait_title_audio))return fail("finite audio wait requires raw tape");
+    const bool raw_r200=(argc==7||argc==8||argc==10)&&!std::strcmp(argv[5],"--raw-r200-tape");
+    const bool wait_title_audio=raw_r200&&argc>=8&&!std::strcmp(argv[7],"--qa-wait-title-finite-audio");
+    if((argc==8||argc==10)&&!wait_title_audio)return fail("finite audio wait requires raw tape");
+    gh_qa_title_audio_checkpoint audio_checkpoint={};
+    if(wait_title_audio)audio_checkpoint={583,0x200};  // Historical two-key R200 replay.
     std::vector<gh_native_gamepad_sample> raw;
     if(raw_r200&&!qa_load_tick_pad_tape(argv[6],raw))return fail("raw tape validation");
     const bool walk_r102=argc==6&&!std::strcmp(argv[5],"--r102-walk");
@@ -336,7 +338,7 @@ int main(int argc,char **argv)
     const bool pad_tape=(argc==7||post_victory)&&!std::strcmp(argv[5],"--pad-tape");
     if(argc!=5&&!controlled_r003&&!pad_tape&&!load_r102&&!raw_r200){
         std::fprintf(stderr,"Usage: probe-startup-cpu <ISO> <FFmpeg> <profile path> <max ticks> "
-            "[--raw-r200-tape TAPE [--qa-wait-title-finite-audio] | --r003-controlled | --r105-jump | --r102-walk | --r102-approach | --r102-save | --r102-title-load [frames | --r102-approach] | --pad-tape CSV [--after-victory-frames N]]\n");
+            "[--raw-r200-tape TAPE [--qa-wait-title-finite-audio [TICK ROOM]] | --r003-controlled | --r105-jump | --r102-walk | --r102-approach | --r102-save | --r102-title-load [frames | --r102-approach] | --pad-tape CSV [--after-victory-frames N]]\n");
         return 2;
     }
     QAR100PadTape tape;
@@ -346,6 +348,18 @@ int main(int argc,char **argv)
     const uint64_t max_ticks=std::strtoull(argv[4],&end,10);
     if(argv[4][0]<'1'||argv[4][0]>'9'||errno||*end)return fail("tick-limit parsing");
     if(raw_r200&&raw.size()<max_ticks)return fail("raw tape covers tick limit");
+    if(wait_title_audio&&argc==10){
+        errno=0;
+        const uint64_t tick=std::strtoull(argv[8],&end,10);
+        if(argv[8][0]<'1'||argv[8][0]>'9'||errno||*end||tick>=max_ticks)
+            return fail("title audio checkpoint tick");
+        errno=0;
+        const int base=std::strncmp(argv[9],"0x",2)==0||std::strncmp(argv[9],"0X",2)==0?16:10;
+        const unsigned long room=std::strtoul(argv[9],&end,base);
+        if(argv[9][0]<'0'||argv[9][0]>'9'||errno||*end||room>UINT16_MAX||room==0x20)
+            return fail("title audio checkpoint destination room");
+        audio_checkpoint={tick,static_cast<uint16_t>(room)};
+    }
     uint64_t load_frames=load_r102&&!approach_after_load?120:0;
     if(load_frames&&argc==7){
         errno=0;
@@ -388,7 +402,7 @@ int main(int argc,char **argv)
     }
     fixture_sink sink={};
     const int result=replay(host,sink,argv[2],input,max_ticks,controlled_r003,tape,after_victory,jump_r105,
-                            walk_r102,approach_r102,save_r102,load_r102,load_frames,steer_new_game||steer_after_load,raw_r200?&raw:nullptr,wait_title_audio);
+                            walk_r102,approach_r102,save_r102,load_r102,load_frames,steer_new_game||steer_after_load,raw_r200?&raw:nullptr,audio_checkpoint);
     if(gh_startup_host_destroy(host)!=GH_HOST_OK){
         std::fprintf(stderr,"CPU replay host cleanup failed\n");
         if(result==0)return 1;

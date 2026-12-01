@@ -2563,7 +2563,8 @@ gh_host_error gh_startup_host_set_input(gh_startup_host *h,const gh_native_input
     return gh_native_input_store_work(&h->work,input)?GH_HOST_OK:GH_HOST_ARGUMENT;
 }
 #ifdef GH_NATIVE_STARTUP_QA
-gh_voice_status gh_startup_host_qa_wait_title_finite_audio(gh_startup_host *h,gh_qa_finite_audio_wait *out)
+gh_voice_status gh_startup_host_qa_wait_title_finite_audio(gh_startup_host *h,
+    gh_qa_title_audio_checkpoint expected,gh_qa_finite_audio_wait *out)
 {
     uint16_t next=0;
     if(!h||!out||!on_owner(h)||h->phase!=GH_HOST_RUNNING)return GH_VOICE_ARGUMENT;
@@ -2571,7 +2572,7 @@ gh_voice_status gh_startup_host_qa_wait_title_finite_audio(gh_startup_host *h,gh
     fprintf(stderr,"QA_REAL_FINITE_AUDIO_GATE tick=%llu room=%u next=%u state=%u phase=%u sound_exit_begun=%u\n",
         (unsigned long long)h->ticks,(unsigned)h->work.room,(unsigned)next,
         (unsigned)h->game_loop.game_state[0],(unsigned)h->game_loop.game_state[1],(unsigned)h->sound_exit.begun);
-    if(!gh_qa_title_audio_boundary(h->ticks,h->work.room,next,h->game_loop.game_state[0],
+    if(!gh_qa_title_audio_boundary(expected,h->ticks,h->work.room,next,h->game_loop.game_state[0],
        h->game_loop.game_state[1],h->sound_exit.begun)||!h->audio_output||!h->voices)
         return GH_VOICE_UNSUPPORTED;
     const unsigned before=gh_se_voice_active_nodes(h->voices);
