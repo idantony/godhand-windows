@@ -17,6 +17,8 @@
 #include "game_object_live_trans.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_move.h"
+#include "game_enemy_request.h"
+#include "native_input.h"
 #include "game_om303.h"
 #include "game_om_factory.h"
 #include "game_om_initialize.h"
@@ -3283,6 +3285,99 @@ static int check_devil_player_selector_d(gh_enemy_ems *owner,gh_enemy_entry *ent
     return 0;
 }
 
+typedef struct {gh_enemy_actor *enemy;unsigned offers,sounds,reject_sound;} west31_grab_fixture;
+static gh_actor_motion_status west31_grab_sound(void *opaque,const gh_motion_sound_request *cue,uint32_t *handle,uint32_t *pc)
+{
+ west31_grab_fixture *f=opaque;
+ if(!cue->actor||cue->actor->bytes!=f->enemy->entry.object.view.bytes||cue->model!=&f->enemy->entry.initialize.model.model)
+  return GH_ACTOR_MOTION_ARGUMENT;
+ ++f->sounds;
+ if(f->reject_sound){f->reject_sound=0;*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+ *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+static gh_actor_motion_status west31_grab_offer(void *opaque,const gh_enemy_actor *enemy,unsigned argument,uint32_t *pc)
+{
+ west31_grab_fixture *f=opaque;const uint8_t *p=enemy->entry.object.view.bytes;void *registered=NULL;
+ if(enemy!=f->enemy||argument!=0x1d||!enemy->entry.published||word(p+0x2f4)!=0x01001d01u||
+    (int16_t)death_half(p+0x568)>0||!(death_half(p+0x3ac)&0x10u)||
+    gh_room_object_lookup(enemy->entry.b.pools,enemy->entry.handle,GH_ROOM_OBJECT_ENEMY,&enemy->entry,&registered)||
+    registered!=&enemy->entry.object)return GH_ACTOR_MOTION_ARGUMENT;
+ ++f->offers;*pc=0x129718;
+ /* Observe the real request without acknowledging or inventing escape. */
+ return GH_ACTOR_MOTION_CALLEE;
+}
+static int check_west31_short_grab(const gh_room_state *room,const gh_enemy_actor_bindings *b,
+ const gh_effect_create_bindings *effects,const gh_title_player_view *player,const gh_scene_nearcheck *navigation,
+ const void *elf,size_t elf_size)
+{
+ const size_t bytes=12+(size_t)room->active[8]*24;uint8_t *page=malloc(bytes);CHECK(page);
+ memcpy(page,room->active,bytes);gh_room_state source=*room;source.active=page;source.size=bytes;
+ unsigned row=0;while(row<page[8]&&page[12+24*row+0x13]!=31)++row;CHECK(row<page[8]);
+ page[12+24*row+11]&=0x7f; /* Original SetEm2952D0 activation before CreateEm. */
+ gh_enemy_request request;int spawn;int16_t saved_hp;uint32_t pc=0;
+ CHECK(!gh_enemy_request_from_room_00294ca0(&source,row,b->numeric_policy,&request,&spawn,&saved_hp,&pc)&&spawn&&
+   request.object_kind==0x202&&request.dependency_kind==0x200&&request.entry_number==31&&!request.appearance);
+ gh_game_init_state *init=b->entry.init;gh_boot_work *work=b->entry.work;
+ const gh_game_mt original_random=init->random;const uint32_t count=word(init->enemies+0x508);
+ uint8_t saved_input[0x1f4];memcpy(saved_input,work,sizeof(saved_input));
+ const uint16_t player_hp=death_half(player->bytes+0x54a),heat=death_half(b->entry.save.bytes+0x1c);
+ memcpy(player->bytes+0x54a,&(uint16_t){1},2);
+ for(unsigned mash=0;mash<2;++mash){
+  gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));gh_game_title_player *actor=NULL;CHECK(enemy);
+  gh_actor_motion_status status=gh_enemy_actor_enter_002905d0(enemy,b,&request,0,0,&actor);
+  if(status)fprintf(stderr,"west31 factory status%d pc%08X stage%u\n",status,enemy->frontier,enemy->stage);
+  CHECK(!status&&actor==&enemy->entry.object&&enemy->stage==13&&word(init->enemies+0x508)==count+1);
+  uint8_t *p=actor->view.bytes;gh_actor_motion *motion=&enemy->motion.motion;
+  CHECK(!word(p+0x16c4)&&word(motion->b.resource+0x518)==0x240d40&&word(motion->b.resource+0x51c)==0x2438c0);
+  memcpy((uint8_t *)b->entry.save.bytes+0x1c,&(uint16_t){32000},2);memcpy(p+0x2f4,&(uint32_t){0x4d00},4);
+  west31_grab_fixture f={.enemy=enemy,.reject_sound=1};motion->b.sound=west31_grab_sound;motion->b.sound_context=&f;
+  gh_native_input_config config;gh_native_input_defaults(&config);gh_native_input_map map;gh_native_input input;
+  CHECK(gh_native_input_map_from_elf(elf,elf_size,0,&map)&&gh_native_input_init(&input,&config,map));gh_native_input_focus(&input,1);
+  gh_game_action_buttons buttons={0};gh_game_action_buttons_reset_001f72c0(&buttons);
+  gh_game_pl_camera camera={0};CHECK(init->active_camera&&!gh_game_camera_construct_pl_00139bc8(&camera,init->active_camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+  gh_object_opacity_environment opacity={init,&camera,player,1};const gh_game_mt random=init->random;
+  unsigned windows=0,completed=0,paused_sounds=0;gh_enemy202_move move={0};
+  for(unsigned tick=0;tick<100;++tick){
+   gh_native_gamepad_sample pad={.connected=1};
+   if(mash&&tick<4){pad.left_x=tick&1?-32767:32767;pad.buttons=tick&1?0x8000:0x4000;}
+   gh_native_input_snapshot snapshot;
+   CHECK(gh_native_input_tick_device(&input,work,&pad,&snapshot)&&gh_native_input_store_work(work,&snapshot));
+   if(mash&&tick<4)CHECK((snapshot.raw_pressed&0xf0u)&&(snapshot.raw_pressed&0xf00000u));
+   move=(gh_enemy202_move){0};CHECK(!gh_enemy202_move_bind_navigation(&move,navigation)&&
+     !gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_impact(&move,effects)&&
+     !gh_enemy202_move_bind_player_aux_698(&move,NULL)&&!gh_enemy202_move_bind_player_grab(&move,west31_grab_offer,&f,&buttons));
+   status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
+   if(status&&move.frontier==0x2cba48){
+    const uint16_t timer=death_half(p+0x568),follow=death_half(p+0x56e);++paused_sounds;
+    status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
+    CHECK(death_half(p+0x568)==timer&&death_half(p+0x56e)==follow);
+   }
+   if(status&&move.frontier==0x129718){
+    CHECK(mash&&f.offers==1&&status==GH_ACTOR_MOTION_CALLEE&&word(p+0x2f4)==0x01001d01u);
+    const uint16_t timer=death_half(p+0x568),follow=death_half(p+0x56e);const uint32_t sample=word(p+0x430);
+    CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_CALLEE&&
+      move.frontier==0x129718&&f.offers==2&&death_half(p+0x568)==timer&&death_half(p+0x56e)==follow&&word(p+0x430)==sample);
+    break;
+   }
+   if(status)fprintf(stderr,"west31 hold mash%u tick%u status%d pc%08X stage%u sub%u flags%X timer%u\n",
+     mash,tick,status,move.frontier,move.stage,move.substate67_stage,death_half(p+0x3ac),death_half(p+0x568));
+   CHECK(!status&&move.original_returned&&word(p+0x2f4)==0x00014d00u&&
+     motion->motion.offset==0x240d40&&motion->sequence_offset==0x2438c0&&death_half(player->bytes+0x54a)==1&&
+     !memcmp(&random,&init->random,sizeof(random)));
+   ++completed;
+   if(death_half(p+0x3ac)&0x10u){++windows;if(!mash)CHECK(!f.offers&&death_half(p+0x568)==20);}
+   else if(windows)break;
+  }
+  CHECK(paused_sounds==1&&(mash?f.offers==2:windows>0&&completed>20&&!f.offers));
+  CHECK(!gh_enemy_actor_shutdown_native(enemy)&&word(init->enemies+0x508)==count);free(enemy);
+  init->random=original_random;
+ }
+ memcpy(work,saved_input,sizeof(saved_input));memcpy(player->bytes+0x54a,&player_hp,2);
+ memcpy((uint8_t *)b->entry.save.bytes+0x1c,&heat,2);free(page);
+ puts("PASS original RoomSave31 full native factory/EM02 4D, real pad mash vs neutral, SEQ-window arg1D request, paused retries without fake escape success");
+ return 0;
+}
+
 static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_t *elf, size_t elf_size,
     const gh_enemy_ems_bindings *bindings, gh_enemy_ems *owner, gh_enemy_ems_live *first,
     const gh_enemy_ems_live *appearance2, const gh_enemy_ems_live *selector1,
@@ -3335,6 +3430,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
     CHECK(gh_game_player_initialize_tail_00107f58(&tail,&tb) == GH_PLAYER_INIT_UNSUPPORTED &&
         tail.frontier == 0x14b730 && tail.give_step == 5);
     uint8_t *p = player.view.bytes, *e = enemy->view.bytes;
+    if(!attack_effect)CHECK(!check_west31_short_grab(room,b,effect_bind,&player.view,navigation,elf,elf_size));
     uint32_t frontier;
     const uint8_t *record;
     gh_collision_pair_shape sphere, box;
@@ -5584,6 +5680,12 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     CHECK(!gh_enemy_ems_live_at(owner,first_handle,&first_live)&&first_live.actor==init->enemy_actors[0]&&
         first_live.enemy202&&first_live.model==&first_live.enemy202->entry.initialize.model.model&&
         first_live.move202&&first_live.physical_row==0&&first_live.shadow);
+    /* Normal EMS authenticates Init through its canonical typed entry. The
+     * optional live.init slot is currently populated only for other owners. */
+    CHECK(first_live.enemy202->entry.b.init==init&&first_live.enemy202->entry.handle==first_handle&&
+        first_live.actor==&first_live.enemy202->entry.object&&
+        first_live.model->root.bytes==first_live.enemy202->entry.object.view.bytes);
+    printf("PASS real normal EMS canonical entry Init; optional live.init present=%u\n",first_live.init!=NULL);
     CHECK(!gh_enemy_ems_live_at(owner,next_handle,&second_live)&&second_live.actor==init->enemy_actors[1]&&
         second_live.move202&&second_live.move202!=first_live.move202&&second_live.physical_row==2);
     CHECK(!gh_enemy_ems_live_at(owner,word((uint8_t*)v->allocation.pointer+4*4),&heavy_live)&&

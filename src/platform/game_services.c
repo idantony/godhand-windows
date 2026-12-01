@@ -1302,9 +1302,35 @@ static int r100_west_em00_grab_attacker(const gh_game_services *s,const gh_enemy
     p[0x1650]||u32(p+0x16c4))return 0;
  gh_enemy_ems_live live={0};
  return enemy->entry.handle&&!gh_enemy_ems_live_at(s->enemies,enemy->entry.handle,&live)&&
-   !live.devil&&live.enemy202==enemy&&live.actor==&enemy->entry.object&&live.init==s->b.init&&
+   !live.devil&&live.enemy202==enemy&&live.actor==&enemy->entry.object&&live.enemy202->entry.b.init==s->b.init&&
    live.model==&enemy->entry.initialize.model.model&&live.model->root.bytes==p;
 }
+
+#ifdef GH_NATIVE_STARTUP_QA
+static void qa_r100_normal_grab_owner(gh_game_services *s,const gh_enemy_actor *enemy,unsigned argument,int accepted)
+{
+ if(s->b.work->room!=0x100||!enemy||(argument!=2&&argument!=0x1d))return;
+ const gh_title_player_view *view=&enemy->entry.object.view;const uint8_t *p=view->bytes;
+ if(enemy->entry.request.entry_number!=31&&(!p||view->size<0x642||(u32(p+0x640)&0xffffu)!=31))return;
+ const int complete=p&&view->size>=0x16c8;
+ gh_enemy_ems_live live={0};const int status=gh_enemy_ems_live_at(s->enemies,enemy->entry.handle,&live);
+ fprintf(stderr,"QA_R100_NORMAL_GRAB {\"argument\":%u,\"owner_accepted\":%d,\"stage\":%u,\"published\":%u,\"handle\":%u,"
+   "\"request\":[%u,%u,%u,%u],\"view_bytes\":%zu,\"vtable\":%u,\"raw_vtable\":%u,\"raw_kind\":%u,"
+   "\"dependency\":%u,\"stamp\":%u,\"appearance\":%u,\"home\":%u,\"state\":%u,\"mash_timer\":%u,\"seq_flags\":%u,"
+   "\"entry_init_ok\":%u,\"entry_work_ok\":%u,\"live_status\":%d,\"live_row\":%u,\"live_devil\":%u,"
+   "\"live_actor_ok\":%u,\"live_enemy_ok\":%u,\"live_init_present\":%u,\"live_init_ok\":%u,"
+   "\"canonical_init_ok\":%u,\"live_model_ok\":%u,\"model_root_ok\":%u}\n",
+   argument,accepted,enemy->stage,enemy->entry.published,enemy->entry.handle,
+   enemy->entry.request.object_kind,enemy->entry.request.dependency_kind,enemy->entry.request.entry_number,enemy->entry.request.appearance,
+   view->size,view->original_vtable214,complete?u32(p+0x214):0,complete?u32(p+0x2fc)>>16:0,
+   complete?u32(p+0x564):0,complete?u32(p+0x640)&0xffffu:0,complete?p[0x1650]:0,
+   complete?u32(p+0x16c4):0,complete?u32(p+0x2f4):0,complete?u32(p+0x568)&0xffffu:0,complete?u32(p+0x3ac)&0xffffu:0,
+   enemy->entry.b.init==s->b.init,enemy->entry.b.work==s->b.work,status,live.physical_row,live.devil,
+   live.actor==&enemy->entry.object,live.enemy202==enemy,live.init!=NULL,live.init==s->b.init,
+   live.enemy202&&live.enemy202->entry.b.init==s->b.init,
+   live.model==&enemy->entry.initialize.model.model,live.model&&live.model->root.bytes==p);
+}
+#endif
 
 static int r100_wave_em02_grab_attacker(const gh_game_services *s,const gh_enemy_actor *enemy)
 {
@@ -6778,6 +6804,9 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int east_em00=r102_east_grab_attacker(s,enemy);
  const int west_em00=r102_area11_short_grab_attacker(s,enemy);
  const int west_stamp31=r100_west_em00_grab_attacker(s,enemy);
+#ifdef GH_NATIVE_STARTUP_QA
+ qa_r100_normal_grab_owner(s,enemy,argument,west_stamp31);
+#endif
  const int arena=r103_grab_attacker(s,enemy,0x200);
  const int arena_em03=r103_grab_attacker(s,enemy,0x203);
  const int boss_em14=r103_grab_attacker(s,enemy,0x214);
@@ -6817,6 +6846,8 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
          attacker[0x2f5]==0x4e)selector=0xb;
  else if(argument==0x1d&&
          ((dependency==0x200&&(arena||attacker[0x640]==20||
+           (west_stamp31&&u32(attacker+0x2f4)==0x01001d01u&&
+            (int16_t)(u32(attacker+0x568)&0xffffu)<1&&(u32(attacker+0x3ac)&0x10u))||
            ((r102_em00||east_em00||west_em00)&&attacker[0x2f7]==1)))||
           (em27&&s->b.work->room==0x101&&attacker[0x2f7]==1))&&
          attacker[0x2f4]==1&&attacker[0x2f5]==0x1d&&
