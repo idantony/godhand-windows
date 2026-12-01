@@ -30,7 +30,7 @@ typedef struct {
  * A true OK/non-null here owns the object before its separate VT+44 call. */
 gh_actor_model_status gh_enemy_weapon_create_0030fa98(gh_enemy_weapon *,
     const gh_enemy_entry_bindings *, int *original_nonnull);
-/* Same original weapon class for kinds 361 through 363. */
+/* Same original 1C9140 class:361..363 and scoped R200366/368. */
 gh_actor_model_status gh_enemy_weapon_create_kind_0030fa98(gh_enemy_weapon *,
     const gh_enemy_entry_bindings *, uint16_t kind, int *original_nonnull);
 /* Native failure/cancellation only, for the pre-virtual factory owner. */
@@ -57,7 +57,7 @@ gh_actor_model_status gh_om_weapon_spheres_001c9268(gh_actor_model *,gh_title_pl
     const gh_hitarea_shape_bindings *,gh_hitarea_object[2],int[2],uint8_t *owned,uint8_t *phase,uint32_t *frontier);
 gh_actor_model_status gh_om_weapon_spheres_release(gh_hitarea_object[2],uint8_t *owned,uint32_t *frontier);
 
-/* Actual VT42AA98+44, for factory kinds 361 through 363. */
+/* Actual VT42AA98+44, including scoped R200366/368 with original per-kind668. */
 gh_actor_model_status gh_enemy_weapon_initialize_001c9268(gh_enemy_weapon_init *,
     gh_enemy_weapon *, const gh_hitarea_shape_bindings *, int *original_return);
 /* The original 26AB20 offsets and 1CF160 link for the ordinary weapon class. */

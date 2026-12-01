@@ -63,9 +63,13 @@ static gh_actor_motion_status stop(gh_enemy202_move *s,uint32_t pc,gh_actor_moti
             const unsigned count=half(p+0x3ae);
             fprintf(stderr,"QA_SEQUENCE_EFFECT_FAILURE {\"pc\":\"%08X\",\"room\":%u,"
                 "\"stamp\":%u,\"dependency\":%u,\"runtime_dependency\":%u,\"ai_pc\":\"%08X\",\"resource_row\":%u,"
+                "\"sequence_offset\":%zu,\"sequence_valid\":%u,\"sequence_resource_matches_owner\":%u,"
                 "\"count\":%u,\"cursor\":%u,\"records\":[",pc,
                 entry->b.work?entry->b.work->room:0,entry->request.entry_number,
                 entry->request.dependency_kind,word(p+0x564),s->pending_ai_pc,s->reaction_resource_offset,
+                s->runtime.motion?s->runtime.motion->sequence_offset:0,
+                s->runtime.motion?s->runtime.motion->sequence_valid:0,
+                s->runtime.motion&&s->runtime.motion->b.resource==entry->resource.bytes,
                 count,s->death_effect_cursor);
             for(unsigned i=0;i<count&&i<8;++i){
                 const uint8_t *record=p+0x3b0+12*i;
@@ -947,13 +951,17 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
         /* Original table 4461E8 selects 2714A0 without allocating +1860. */
         const int r200_021a=dependency==0x21a&&gh_enemy201_is_r200_entry(
             &actor->entry->request,actor->entry->b.work->room);
+        /* 44621C/446220/446224 all select 2714A0: no spring allocation.
+         * Keep the same canonical owner and original-zero +1860 checks. */
+        const int r200_elite=dependency>=0x227&&dependency<=0x229&&
+            gh_enemy_entry_model_is_r200(&actor->entry->initialize.model.model);
         if(s->enemy&&(((dependency==0x214||dependency==0x215)&&
             gh_enemy204_is_r103_entry(&actor->entry->request,actor->entry->b.work->room))||
             gh_enemy203_is_r104_entry(&actor->entry->request,actor->entry->b.work->room))){
             const gh_actor_motion_status status=boss_spring_frame_002714e8(s,p);
             if(status)return status;
         }else if(actor->entry->object.view.initial_memory!=GH_TITLE_MEMORY_ORIGINAL_FACTORY_ZERO||
-            (dependency>=0x214&&dependency!=0x220&&dependency!=0x227&&!r200_021a)||
+            (dependency>=0x214&&dependency!=0x220&&dependency!=0x227&&!r200_021a&&!r200_elite)||
             word(p+0x1860))return stop(s,0x2714e8,GH_ACTOR_MOTION_UNSUPPORTED);
         s->substate67_stage=18;
     }
@@ -1258,9 +1266,14 @@ static gh_actor_motion_status advance_sequence_effects_0014fb48(gh_enemy202_move
         ((dependency==0x201&&(r200_stamp==6||r200_stamp==7))||r200_em00_trail)&&
         gh_enemy201_is_r200_entry(&s->runtime.entry->request,work->room)&&
         s->pending_ai_pc==0x21a538&&word(p+0x2f4)==0x00011500u&&s->reaction_resource_offset==0x144;
+    /* Same original EM02 sequence consumer as R100/R102. The actual R200
+     * queue carries CORE58:2D/mode0/partFF/flags3 on the published owner. */
+    const int r200_em02=s->pending_ai_pc==0x21a538&&dependency==0x202&&
+        word(p+0x2f4)==0x00011500u&&
+        gh_enemy_entry_model_is_r200(&s->runtime.entry->initialize.model.model);
     const int explicit_root=landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust;
     if(!charge&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
-       !route&&!lunge&&!em0f_strike&&!wave4_short&&!wave4_escape&&!r101&&!r102&&!r102_em02&&!west_em02&&!r102_em0a&&!story_escape&&!r200_melee&&!r200_trail&&
+       !route&&!lunge&&!em0f_strike&&!wave4_short&&!wave4_escape&&!r101&&!r102&&!r102_em02&&!west_em02&&!r200_em02&&!r102_em0a&&!story_escape&&!r200_melee&&!r200_trail&&
        !r105&&!arena&&!arena_boss_attack&&!paired_boss&&!arena_escape&&!formation&&!arena_slide&&!arena_em0a&&
        ((!devil&&!devil_ranged&&!devil_melee&&!devil_combo&&!escape&&!em0a&&(s->pending_ai_pc!=0x21a538||
        (dependency!=0x200&&(dependency!=0x203||half(p+0x640)!=19))))||work->room!=0x100))
@@ -1366,7 +1379,7 @@ static gh_actor_motion_status advance_sequence_effects_0014fb48(gh_enemy202_move
            (arena_boss_attack&&(entry[0]!=0x58||
             (entry[1]!=0x2c&&(dependency!=0x214||entry[1]!=0x2b))||mode||flags!=3u))||
            (paired_boss&&(entry[0]!=0x58||entry[1]!=0x50||mode||flags!=7u))||
-           ((r102_em02||arena_em03||west_em02)&&(entry[0]!=0x58||entry[1]!=0x2d||mode||flags!=3u)))
+           ((r102_em02||arena_em03||west_em02||r200_em02)&&(entry[0]!=0x58||entry[1]!=0x2d||mode||flags!=3u)))
             return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!bindings.storage.effects)
             return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -4036,9 +4049,11 @@ static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uin
     const unsigned home_stamp=half(p+0x640);
     const int r200_em1a=dependency==0x21a&&!home_stamp;
     const int r200_em02=dependency==0x202&&home_stamp==1;
+    const int r200_em00=dependency==0x200&&home_stamp==2&&!p[0x1650]&&
+        half(p+0x2f4)==0x0300&&p[0x2f6]<=3&&!p[0x2f7];
     const int r200_home=word(p+0x16c4)==6&&
         gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)&&
-        ((dependency==0x201&&home_stamp==0x0d)||(dependency==0x20c&&home_stamp==0x0c)||r200_em1a||r200_em02);
+        ((dependency==0x201&&home_stamp==0x0d)||(dependency==0x20c&&home_stamp==0x0c)||r200_em1a||r200_em02||r200_em00);
     const int west_em0a_home=work->room==0x100&&dependency==0x20a&&
         !half(p+0x640)&&p[0x1650]==3&&word(p+0x16c4)==6&&!p[0x2f7];
     if(!s->substate67_stage){

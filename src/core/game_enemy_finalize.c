@@ -9,9 +9,15 @@ gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize*s,gh_enemy_h
  gh_enemy_entry*e=hitareas->behavior->timers->nodes->solids->shadow->pose->motion->hp->tail->entry;uint8_t*p=e->object.view.bytes;
  const int devil=e->request.object_kind==0x220&&e->request.dependency_kind==0x220&&
      e->b.work->room==0x100&&e->request.flags==0x400000&&e->request.entry_number==0xff;
- const int exchange=word(p,0x564)==0x227&&e->request.dependency_kind==0x200&&
+ const uint32_t runtime_dependency=word(p,0x564);
+ /* Original 42FA10 sends all three exchanged dependencies to 207D90.
+  * The authored request remains the resource/placement identity. */
+ const int exchange=runtime_dependency>=0x227&&runtime_dependency<=0x229&&
+    runtime_dependency==e->request.dependency_kind+0x27&&
     (e->request.dependency_flags&1u)&&
-    gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room);
+    (gh_enemy201_is_r200_entry(&e->request,e->b.work->room)||
+     (runtime_dependency==0x227&&
+      gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)));
  if((!exchange&&word(p,0x564)!=e->request.dependency_kind)||!e->published||!e->object.view.alias_f0||
     (!devil&&!gh_enemy201_is_r200_entry(&e->request,e->b.work->room)&&!gh_enemy203_is_r104_entry(&e->request,e->b.work->room)&&!gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&
       !gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))))return GH_ACTOR_MOTION_ARGUMENT;

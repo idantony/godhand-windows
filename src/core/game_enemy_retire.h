@@ -19,6 +19,7 @@ typedef struct {
     gh_se_voice_engine *voices;
     uint32_t handle;
     uint8_t stage, hitarea_cursor;
+    uint8_t r200_intermediate;
 } gh_enemy_death_mark;
 
 /* Original first 312708 call for canonical R100 kind 0202 or 02A2.
@@ -44,6 +45,7 @@ typedef struct {
     const gh_enemy_ems *owner;
     uint32_t handle;
     uint8_t stage, original_return;
+    uint8_t r200_intermediate; /* REL 0830 retires the original opening roster. */
 } gh_enemy_manager_remove;
 /* Original storeVital, ReleaseObj mark and manager-slot unlink. */
 gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *,gh_enemy_manager_remove *,

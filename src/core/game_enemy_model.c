@@ -30,10 +30,16 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
  uint32_t dependency=word(root->bytes,0x564);
  const unsigned kind=half(root->bytes,0x2fe);
  /* 208268 selects the EM00 exchange from the original dependency and
-  * placement flag. Once the model prefix writes 227, resume the same owner. */
- const int exchange=kind==0x202&&word(root->bytes,0x1648)==0x200&&
-  (word(root->bytes,0x164c)&1u)&&(dependency==0x200||(s->stage&&dependency==0x227));
- if(exchange)dependency=0x200;
+  * placement flag. Keep authored selection after runtime227/228/229 aliasing. */
+ const uint32_t authored_dependency=word(root->bytes,0x1648);
+ const int r200_exchange=kind==0x201&&work->room==0x200&&
+  (authored_dependency>=0x200&&authored_dependency<=0x202);
+ const unsigned txe_occurrence=r200_exchange?(unsigned)(authored_dependency-0x200):0;
+ const uint32_t exchanged_dependency=0x227+txe_occurrence;
+ const int exchange=((kind==0x202&&authored_dependency==0x200)||r200_exchange)&&
+  (word(root->bytes,0x164c)&1u)&&
+  (dependency==authored_dependency||(s->stage&&dependency==exchanged_dependency));
+ if(exchange)dependency=authored_dependency;
  unsigned occurrence;
  if(kind==0x220&&dependency==0x220&&work->room==0x100)occurrence=0;
  else if((kind!=0x202&&!(kind==0x204&&work->room==0x103)&&
@@ -55,8 +61,9 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
   if(exchange){
    gh_bundle_entry txe;
    uint8_t replacement[16];
-   e=gh_enemy_bundle_find(resource->bytes,resource->file_extent,"TXE",0,&txe);
-   if(e||resource->file_extent<0x48||txe.offset!=word(resource->bytes,0x44)){
+   e=gh_enemy_bundle_find(resource->bytes,resource->file_extent,"TXE",txe_occurrence,&txe);
+   if(e||resource->file_extent<0x48+4*txe_occurrence||
+      txe.offset!=word(resource->bytes,0x44+4*txe_occurrence)){
     s->frontier=0x149ad8;return GH_ACTOR_MODEL_UNSUPPORTED;
    }
    int applied;
@@ -70,7 +77,6 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
    memcpy(actor+0x2d4,replacement,sizeof(replacement));
    uint32_t flags=word(actor,0x254)|0x10000000u;
    memcpy(actor+0x254,&flags,4);
-   const uint32_t exchanged_dependency=0x227;
    memcpy(actor+0x564,&exchanged_dependency,4);
   }
   s->resource=resource->bytes;s->occurrence=occurrence;s->stage=1;

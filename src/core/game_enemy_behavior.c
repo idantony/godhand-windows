@@ -13,7 +13,8 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
   /* Actual42E8C0[20A-202]→20654C: SBzero17B9. Ghidra'scase3iswrong. */
   const int devil=e->request.object_kind==0x220&&e->request.dependency_kind==0x220&&
       e->b.work->room==0x100&&e->request.flags==0x400000;
-  const int exchange=word(p,0x564)==0x227;
+  const uint32_t runtime_dependency=word(p,0x564);
+  const int exchange=runtime_dependency>=0x227&&runtime_dependency<=0x229;
   uint8_t ordinary=e->request.dependency_kind!=0x20a&&!devil;
   p[0x17b9]=exchange?2:devil?3:e->request.dependency_kind==0x200;
   p[0x17b8]=p[0x17bd]=exchange?2:1;p[0x17ba]=p[0x17bc]=exchange?2:ordinary;p[0x17bb]=1;
@@ -25,7 +26,7 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
   }
   if(r104_boss){p[0x17b8]=p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=2;}
   if(r103_boss){p[0x17b9]=1;p[0x17ba]=2;p[0x17bc]=0;}
-  if(r200){
+  if(r200&&!exchange){
    /* 2064FC uses six independent tables for these behavior selectors. */
    p[0x17b9]=dependency==0x202?0:dependency==0x20c?2:1;
    if(dependency==0x21a||dependency==0x20c)p[0x17ba]=p[0x17bc]=0;
@@ -36,11 +37,6 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
  if(s->stage==1){unsigned room=(uint16_t)e->b.work->room;if(room>=0x803&&room<=0x805){s->frontier=0x274140;return GH_ACTOR_MOTION_UNSUPPORTED;}
   static const uint32_t factors[]={0x3f800000,0x3f99999a,0x3fb33333,0x3fcccccd,0x3ff33333,0x40066666,0x40133333,0x40200000};unsigned level=p[0x186b];
   uint32_t speed=level>=2&&level<=8?factors[level-1]:factors[0];
-  if(word(p,0x564)==0x227){
-   /* The only admitted room uses level 1. Keep other numerical paths strict. */
-   if(level!=1){s->frontier=0x206cc8;return GH_ACTOR_MOTION_UNSUPPORTED;}
-   speed=0x3fc00000;
-  }
   if(r103_boss||r104_boss){
    uint32_t flags=word(p,0x16d4)|0x1000u; /* 274140 */
    memcpy(p+0x16d4,&flags,4);
@@ -50,8 +46,11 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
     speed=0x3fc00000;
    }
   }
-  if(r200&&dependency==0x20c){
-   /* 2068A8 applies a 1.5 base to the rank multiplier at 206D8C. */
+  const uint32_t runtime_dependency=word(p,0x564);
+  if((runtime_dependency>=0x227&&runtime_dependency<=0x229)||(r200&&dependency==0x20c)){
+   /* Original 227/228/229 branches206828/2068B8/206838 each select1.5
+    * before the same rank MUL.S. Preserve the existing explicit integer
+    * binary32 reference, including its significand truncation. */
    uint64_t product=(uint64_t)((speed&0x7fffff)|0x800000)*UINT64_C(0xc00000);
    unsigned normalized=(unsigned)(product>>47);
    speed=((((speed>>23)&0xffu)+normalized)<<23)|

@@ -424,7 +424,8 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
        gh_enemy201_is_r200_entry(request,room)){
         status=enter_202(entry,owner->bindings,request,frontier);
         if(!entry->enemy202)return GH_PLACE_MEMORY;
-    }else if((heavy||(room==0x101&&gh_enemy2a2_is_r101_entry(request)))&&owner->bindings->names_2a2){
+    }else if((heavy||(room==0x101&&gh_enemy2a2_is_r101_entry(request))||
+              (room==0x200&&gh_enemy2a2_is_r200_entry(request)))&&owner->bindings->names_2a2){
         if(!entry->enemy2a2)entry->enemy2a2=calloc(1,sizeof(*entry->enemy2a2));
         if(!entry->enemy2a2)return GH_PLACE_MEMORY;
         status=enter_2a2(entry,owner->bindings,request,frontier);
@@ -1598,7 +1599,9 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const unsigned request_stamp=actor->request.entry_number;
         const int r200_key=kind==0x201&&!hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2&&
             (request_stamp==0||request_stamp==11)&&gh_enemy201_is_r200_entry(&actor->request,actor->b.work->room);
-        if(kind!=0x202&&kind!=0x2a2&&!r103&&!r104&&!r200&&!r200_key)
+        const int r200_intermediate=call->r200_intermediate&&kind==0x201&&
+            gh_enemy201_is_r200_entry(&actor->request,actor->b.work->room);
+        if(kind!=0x202&&kind!=0x2a2&&!r103&&!r104&&!r200&&!r200_key&&!r200_intermediate)
             return retire_stop(frontier,0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */
@@ -1616,6 +1619,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
                 break;
             }
         }
+        call->mark.r200_intermediate=(uint8_t)r200_intermediate;
         call->owner=owner;call->handle=handle;call->stage=1;
     }
     gh_actor_motion_status status=gh_enemy_death_mark_00312708(&call->mark,owner,handle,voices,frontier);
@@ -1808,7 +1812,13 @@ gh_actor_motion_status gh_enemy_ems_mark_held_weapon_00312708(gh_enemy_ems *owne
     uint8_t *actor=held->weapon->object.view.bytes;
     if(!actor||held->weapon->object.view.size!=GH_ENEMY_WEAPON_363_BYTES||
        held->model.root.bytes!=actor||object_word(actor+0x214)!=0x42aa98||
-       held->weapon->kind<0x361||held->weapon->kind>0x363||
+       ((held->weapon->kind<0x361||held->weapon->kind>0x363)&&
+        !(held->weapon->bindings.work==entry->enemy202->entry.b.work&&
+          ((held->weapon->kind==0x366&&entry->enemy202->entry.request.dependency_kind==0x21a&&
+            gh_enemy201_is_r200_entry(&entry->enemy202->entry.request,
+                entry->enemy202->entry.b.work->room))||
+           (held->weapon->kind==0x368&&entry->enemy202->entry.request.entry_number==0x11&&
+            gh_enemy_entry_model_is_r200(held->parent_model)))))||
        (object_word(actor+0x2fc)>>16)!=held->weapon->kind)
         return retire_stop(frontier,0x312748);
     if(!(object_word(actor+0x250)&0x80000000u)){
@@ -1868,7 +1878,12 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
     uint8_t *actor=view->bytes;
     const uint16_t kind=weapon->kind;
     gh_room_pools *pools=weapon->bindings.pools;
-    if(kind<0x361||kind>0x363)return retire_stop(frontier,0x1c91b0);
+    /* The registered retiring holder was authenticated before ending its
+     * parent borrow. 366/368 use the same original 42AA98 destructor; only
+     * 03AE takes its extra bank branch in 1C91B0. */
+    if((kind<0x361||kind>0x363)&&
+       !((kind==0x366||kind==0x368)&&weapon->bindings.work->room==0x200))
+        return retire_stop(frontier,0x1c91b0);
     if(!call->stage){
         const gh_room_vector *primary,*secondary;
         if(!actor||view->size!=GH_ENEMY_WEAPON_363_BYTES||object_word(actor+0x214)!=0x42aa98||

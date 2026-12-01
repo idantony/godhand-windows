@@ -8,6 +8,39 @@ static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
 static void half(uint8_t*p,size_t o,uint16_t v){memcpy(p+o,&v,2);}
 static gh_actor_model_status fail(gh_enemy_entry*s,uint32_t pc){s->frontier=pc;return GH_ACTOR_MODEL_UNSUPPORTED;}
 static int same_request(const gh_enemy_request*a,const gh_enemy_request*b){return a->object_kind==b->object_kind&&!memcmp(a->position_xyz,b->position_xyz,12)&&a->yaw_bits==b->yaw_bits&&a->flags==b->flags&&a->dependency_kind==b->dependency_kind&&a->dependency_flags==b->dependency_flags&&a->appearance==b->appearance&&a->entry_number==b->entry_number;}
+int gh_enemy_entry_model_is_r200(const gh_actor_model *model)
+{
+ if(!model||model->native_identity!=model||!model->bound||!model->parts_ready||
+    !model->root.bytes||model->root.size<0x1978||!model->enemy_entry)return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ if(model!=&entry->initialize.model.model||!entry->published||!entry->handle||
+    entry->slot<0||entry->slot>=64||!entry->b.init||!entry->b.work||!entry->b.pools||
+    model->work!=entry->b.work||model->pools!=entry->b.pools||
+    model->root.bytes!=entry->object.view.bytes||
+    model->root.size!=entry->object.view.size||
+    model->root.alias_f0!=entry->object.view.alias_f0||
+    entry->b.init->enemy_actors[entry->slot]!=&entry->object||
+    entry->b.init->enemies[entry->slot*20+16]!=1||
+    model->root.original_vtable214!=0x4479c8||word(model->root.bytes,0x214)!=0x4479c8||
+    !gh_enemy201_is_r200_entry(&entry->request,entry->b.work->room))return 0;
+ void *registered=NULL;
+ if(gh_room_object_lookup(entry->b.pools,entry->handle,GH_ROOM_OBJECT_ENEMY,entry,&registered)||
+    registered!=&entry->object)return 0;
+ unsigned occurrence;
+ if(entry->initialize.model.resource!=entry->resource.bytes||
+    gh_enemy_model_occurrence_002ddea0(entry->request.object_kind,
+        entry->request.dependency_kind,&occurrence)||entry->initialize.model.occurrence!=occurrence)return 0;
+ uint32_t expected_dependency=entry->request.dependency_kind;
+ /* Original 2082EC/208330/208374 select TXE0/1/2 before writing 227/228/229.
+  * The request and selected model occurrence retain the original dependency. */
+ if((entry->request.dependency_flags&1u)&&expected_dependency>=0x200&&expected_dependency<=0x202)
+    expected_dependency+=0x27;
+ const uint8_t *actor=model->root.bytes;
+ return (word(actor,0x2fc)>>16)==entry->request.object_kind&&
+    word(actor,0x564)==expected_dependency&&
+    (word(actor,0x640)&0xffffu)==entry->request.entry_number;
+}
+
 typedef enum { ORDINARY_ENTRY, HEAVY_ENTRY, DEVIL_ENTRY, SCENERY_ENTRY } entry_profile;
 static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry_bindings*b,const gh_enemy_request*r,int32_t kind,uint32_t argument,int*ready,entry_profile profile){
  if(!s||!b||!ready||!b->init||!b->pools||!b->room_objects||!b->global_objects||!b->work||!b->room_heap||!b->packet_heap||!b->fog_rgb||!b->factory_serial||!b->scenario14||!b->save.bytes)return GH_ACTOR_MODEL_ARGUMENT;
@@ -86,7 +119,8 @@ gh_actor_model_status gh_enemy_entry_002905d0(gh_enemy_entry*s,const gh_enemy_en
  gh_actor_model_status status=prepare_entry(s,b,r,kind,argument,&ready,ORDINARY_ENTRY);
  if(status||!ready)return status;
  s->initialize.effects=s->b.effects;
- gh_actor_model_status e=gh_enemy202_initialize_prefix_002022d0(&s->initialize,&s->object.view,&s->request,&s->resource,s->b.work,s->b.save,s->b.scenario14,s->b.borrowed586aa4,s->b.pools,s->b.packet_heap,s->b.fog_rgb,s->b.policy);s->frontier=s->initialize.frontier;return e;
+ gh_actor_model_status e=gh_enemy202_initialize_prefix_002022d0(&s->initialize,&s->object.view,&s->request,&s->resource,s->b.work,s->b.save,s->b.scenario14,s->b.borrowed586aa4,s->b.pools,s->b.packet_heap,s->b.fog_rgb,s->b.policy);if(s->initialize.model.model.bound)s->initialize.model.model.enemy_entry=s;
+ s->frontier=s->initialize.frontier;return e;
 }
 gh_actor_model_status gh_enemy_devil_entry_002905d0(gh_enemy_devil_entry *call,
  const gh_enemy_entry_bindings *b,const gh_enemy_request *r,const gh_enemy_entry *parent)

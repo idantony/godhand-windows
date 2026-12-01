@@ -268,6 +268,16 @@ presents the fade and the resumed controller input moves Gene on the other
 side. The second key pickup on the normal route and further movement
 past the landing still need verification.
 
+A later fidelity audit restored R200's original texture exchanges and their
+elite-enemy types. At the tested rank, the three exchanged constructor cases
+complete with 388 HP, original scale/motion selection and equipment. Native
+tests also verify the held weapon and enemy retirement after manager removal.
+The corrected Windows replay matches 827 archived state/RNG records, presents
+four consecutive captured scene frames and continues to tick 873 with zero
+graphics errors. It stops at an unfinished attack-particle branch. The earlier
+R200 key and gate observations above predate this correction; that route still
+needs to be repeated with the corrected enemy behavior.
+
 The progression replay uses the earlier EV07 Start shortcut and sets the
 boss to 60 HP immediately before the original 80-point Shockwave. A separate
 full-health combat replay raises Heat with an L2 taunt and lands two hits
@@ -701,6 +711,13 @@ Gene 从 100 HP 降到 92 HP，并触发了原版受击动作。
 之后按原版门操作，Gene 落位在同一房间的 JMP1 到达点。Direct3D 呈现了淡入，
 恢复后的手柄输入也使 Gene 在门的另一侧移动。正常路线的第二把钥匙拾取和落位后的
 继续推进仍需验证。
+
+后续原行为审查恢复了 R200 的原版换贴图及其精英敌人类型。当前测试等级下，三种换装
+构造流程均以 388 HP 完成，并保留原版体型、动作选择和装备。原生测试还验证了手持武器，
+以及敌人从管理器移除后的销毁流程。修正后的 Windows 回放对上前 827 条状态和随机数
+记录，连续捕获并实际呈现了四帧场景，运行至第 873 个节拍，图形错误为零；随后停在尚未
+恢复的攻击粒子分支。上文 R200 的钥匙和门流程属于修正前的历史验证，仍需按修正后的
+敌人行为重新跑通。
 
 这条流程回放此前用了原版 Start 快捷键跳过 EV07，并在原版 80 点冲击波命中前将
 头目血量设为 60 HP。另一条满血战斗回放通过 L2 挑衅积攒斗气，闪避反击后命中两次。

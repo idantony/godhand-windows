@@ -1,12 +1,15 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-11-17T15:43:01+00:00",
-  "stage": "native-r104-victory-event-and-r021-stage-clear",
+  "verified_utc": "2026-12-01T05:59:32+00:00",
+  "stage": "r200-original-texture-exchange-lifecycle-and-attack-trail",
   "playable": false,
   "native_windows_hardware_validation": {
     "observed_on": "2026-11-18",
     "route": "R102 original-format card load and walk",
-    "gpus": ["NVIDIA RTX 4080 SUPER", "AMD Radeon integrated graphics"],
+    "gpus": [
+      "NVIDIA RTX 4080 SUPER",
+      "AMD Radeon integrated graphics"
+    ],
     "scene_frames_presented_per_gpu": 36,
     "same_terminal_state_and_position": true,
     "card_bytes_unchanged": true,
@@ -278,16 +281,42 @@
     "direct3d_errors": 0,
     "cpu_final_tick": 1930,
     "cpu_final_player_hp": 100,
-    "cpu_enemy_start_hp": [74, 74],
-    "cpu_enemy_final_hp": [26, 71],
+    "cpu_enemy_start_hp": [
+      74,
+      74
+    ],
+    "cpu_enemy_final_hp": [
+      26,
+      71
+    ],
     "arena_victory_verified": false
   },
   "r103_four_forward_evades": {
-    "controller_ticks": [9496, 9546, 9602, 9648],
-    "award_ticks": [9505, 9555, 9611, 9657],
+    "controller_ticks": [
+      9496,
+      9546,
+      9602,
+      9648
+    ],
+    "award_ticks": [
+      9505,
+      9555,
+      9611,
+      9657
+    ],
     "player_hp_at_each_award": 25,
-    "heat_after_each_award": [11.4, 12.9, 14.4, 15.9],
-    "level_points_after_each_award": [657, 732, 807, 882],
+    "heat_after_each_award": [
+      11.4,
+      12.9,
+      14.4,
+      15.9
+    ],
+    "level_points_after_each_award": [
+      657,
+      732,
+      807,
+      882
+    ],
     "matching_controller_samples": 9900,
     "victory_verified": false
   },
@@ -323,24 +352,45 @@
       "natural_entry_verified": false,
       "post_intro_player_control_verified": true,
       "post_intro_direct3d_final_tick": 2606,
-      "post_intro_direct3d_walk_capture_ticks": [2592, 2602],
+      "post_intro_direct3d_walk_capture_ticks": [
+        2592,
+        2602
+      ],
       "post_intro_direct3d_errors": 0,
       "boss_victory_verified": false
     },
     "r103_forward_evade": {
-      "controller_ticks": [9496, 9546],
-      "award_ticks": [9505, 9555],
+      "controller_ticks": [
+        9496,
+        9546
+      ],
+      "award_ticks": [
+        9505,
+        9555
+      ],
       "player_hp_at_both_awards": 25,
-      "heat_after_each_award": [11.4, 12.9],
-      "level_points_after_each_award": [657, 732],
+      "heat_after_each_award": [
+        11.4,
+        12.9
+      ],
+      "level_points_after_each_award": [
+        657,
+        732
+      ],
       "first_evade_omitted_player_hp": 16,
       "matching_controller_samples": 9900,
       "victory_verified": false
     },
     "r103_full_hp_post_heat": {
-      "start_boss_hp": [597, 597],
+      "start_boss_hp": [
+        597,
+        597
+      ],
       "triangle_contacts_per_boss": 2,
-      "final_boss_hp": [450, 383],
+      "final_boss_hp": [
+        450,
+        383
+      ],
       "final_player_hp": 7,
       "final_tick": 9650,
       "matching_controller_samples": 9650,
@@ -363,9 +413,19 @@
       "final_tick": 9775
     },
     "r103_full_hp": {
-      "start_boss_hp": [597, 597],
-      "original_controller_moves": ["Back + Circle", "Roulette Shockwave", "Roulette Shockwave"],
-      "final_boss_hp": [487, 412],
+      "start_boss_hp": [
+        597,
+        597
+      ],
+      "original_controller_moves": [
+        "Back + Circle",
+        "Roulette Shockwave",
+        "Roulette Shockwave"
+      ],
+      "final_boss_hp": [
+        487,
+        412
+      ],
       "final_player_hp": 2,
       "final_tick": 9000,
       "first_two_moves_direct3d_frames": 462,
@@ -771,6 +831,7 @@
       "game_object_opacity",
       "game_effects_frame",
       "game_esp_create",
+      "game_esp03",
       "game_esp14",
       "game_effect_exp",
       "game_effect_node",
@@ -855,6 +916,7 @@
       "r003_event",
       "r003_flags",
       "r105_room",
+      "r102_room",
       "r100_init",
       "game_object_sound",
       "game_scene_exit_leaves",
@@ -991,6 +1053,7 @@
       "game_om304",
       "game_om305",
       "game_om307",
+      "game_om311",
       "game_om30a",
       "game_om30e",
       "game_om310",
@@ -1113,6 +1176,7 @@
       "test-game-event-module",
       "test-game-event-resource",
       "test-game-event-components",
+      "test-game-event-create",
       "test-game-event-data-prefix",
       "test-game-event-play-env",
       "test-game-event-quit",
@@ -1156,6 +1220,9 @@
       "test-game-om323",
       "test-game-om324",
       "test-r003-om339",
+      "test-r102-om338",
+      "test-r102-om311",
+      "test-r102-room-prefix",
       "test-game-om33f",
       "test-game-om346",
       "test-game-om354",
@@ -1196,8 +1263,17 @@
       "test-movie-task",
       "test-game-camera",
       "test-game-movie-pool",
+      "test-game-services",
       "test-game-services-enemy-gate",
       "test-game-enemy-actor",
+      "test-game-enemy-model",
+      "test-game-enemy-hp",
+      "test-game-enemy-behavior",
+      "test-game-enemy-r200-alias",
+      "test-game-enemy-factory",
+      "test-game-enemy-manager",
+      "test-game-enemy-random",
+      "test-game-enemy-timer-math",
       "test-game-enemy-ems",
       "test-game-enemy-near",
       "test-game-enemy-first-damage",
@@ -1208,8 +1284,13 @@
       "test-game-enemy-row2-actor",
       "test-mc-exit",
       "test-memory-card-end",
+      "test-mc-control-flow",
       "test-audio-events",
+      "test-se-voice",
+      "test-se-stop",
+      "test-se-bank2",
       "test-sound-control",
+      "test-video-player",
       "test-native-input",
       "test-game-pad-analog",
       "test-frame-state",
@@ -1220,10 +1301,16 @@
       "test-game-room-module",
       "test-game-effects",
       "test-game-scene-filters",
+      "test-bgm-requests",
       "test-bgm-title-output-mode",
+      "test-bgm-automatic",
+      "test-se-voice-stop-bank",
       "test-title-texture",
+      "test-adx",
+      "test-adx-compact",
       "test-adx-mono",
       "test-se-adx-sequence",
+      "test-adx-stream",
       "test-sound-scene-tick",
       "test-game-world-light",
       "test-game-world-light-r100",
@@ -1372,7 +1459,9 @@
       "test-game-objects-update",
       "test-sound-spatial-step",
       "test-game-system-menu",
+      "test-game-scene-exit",
       "test-game-room-death-dispatch",
+      "test-scene-exit-cleanup",
       "test-game-scene-meshes",
       "test-static-mesh",
       "test-tm3",
@@ -1399,12 +1488,15 @@
       "test-r100-exit",
       "test-r100-jump-exit",
       "test-static-world-queue",
+      "test-game-object-sound",
+      "test-sound-scene-exit",
       "test-id-entry-reset",
       "test-id-layout-rotation",
       "test-id-animation",
       "test-id-text",
       "test-id-number",
       "test-id-alignment",
+      "test-r020-title",
       "test-r100"
     ],
     "rng_differential": {
@@ -1413,80 +1505,12 @@
       "comparison": "state word and return float bits, exact",
       "hardware_capture": false
     },
-    "skipped_checks": [
-      {
-        "name": "test-game-event-create",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-game-services",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-mc-control-flow",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-se-voice",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-se-stop",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-se-bank2",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-video-player",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-bgm-requests",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-bgm-automatic",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-se-voice-stop-bank",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-adx",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-adx-compact",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-adx-stream",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-game-scene-exit",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-scene-exit-cleanup",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-game-object-sound",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-sound-scene-exit",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      },
-      {
-        "name": "test-r020-title",
-        "reason": "Explicit hardware/codec opt-in not supplied"
-      }
-    ]
+    "skipped_checks": [],
+    "frame_rng_differential": {
+      "distinct_MT_words": 10267,
+      "calls_compared": 20534,
+      "hardware_capture": false
+    }
   },
   "remaining": [
     "Complete the first battle, original exit gate and player-driven R003 transition",
@@ -1554,7 +1578,10 @@
     "second_enemy_death_scene_serial": 3732,
     "compared_player_updates_with_cpu": 2125,
     "observed_state_differences_for_compared_updates": 0,
-    "defeated_enemy_stamps": [19, 20],
+    "defeated_enemy_stamps": [
+      19,
+      20
+    ],
     "room_save_death_mask": 3,
     "player_hp": 1,
     "renderer_error": 0,
@@ -1569,7 +1596,10 @@
     "exit_tick": 4372,
     "completed_input_samples": 2125,
     "replay_packet_serial": 3724,
-    "defeated_enemy_stamps": [19, 20],
+    "defeated_enemy_stamps": [
+      19,
+      20
+    ],
     "room_save_death_mask": 3,
     "ev01_started_scenario_flag": "01000000",
     "player_hp": 1,
@@ -1643,7 +1673,10 @@
     "event_number": 4,
     "event_disc_audio_initialized": true,
     "event_camera_track_initialized": true,
-    "first_missing_original_operation": {"module": "event overlay", "address": "000004D0"}
+    "first_missing_original_operation": {
+      "module": "event overlay",
+      "address": "000004D0"
+    }
   },
   "native_windows_r002_ev04_first_shot": {
     "scope": "Controlled original R105 exit and native Windows R002 presentation using the original disc",
@@ -1654,9 +1687,15 @@
     "first_room_scene_serial": 3299,
     "first_cut_scene_serial": 3330,
     "last_room_scene_serial": 3400,
-    "captured_cut_zero_scene_range": [3356, 3371],
+    "captured_cut_zero_scene_range": [
+      3356,
+      3371
+    ],
     "exit_tick": 3522,
-    "next_original_operation": {"module": "main ELF", "address": "002DF860"},
+    "next_original_operation": {
+      "module": "main ELF",
+      "address": "002DF860"
+    },
     "renderer_or_window_error_observed": false
   },
   "native_windows_r002_to_r102": {
@@ -1688,7 +1727,10 @@
     "room": "0102",
     "game_state": 4,
     "presented_room_frames": 16,
-    "presented_room_scene_range": [6752, 6767],
+    "presented_room_scene_range": [
+      6752,
+      6767
+    ],
     "matched_composite_and_pre_ui_capture_pairs": 16,
     "capture_width": 512,
     "capture_height": 448,
@@ -1698,7 +1740,10 @@
     "effect_or_world_gpu_error_observed": false,
     "r105_test_setup_enabled_only_in_qa": true,
     "exit_tick": 6890,
-    "next_original_operation": {"module": "main ELF", "address": "002CBF78"},
+    "next_original_operation": {
+      "module": "main ELF",
+      "address": "002CBF78"
+    },
     "room_input_or_combat_verified_in_this_replay": false
   },
   "native_windows_r102_checkpoint_reload": {
@@ -1710,11 +1755,20 @@
     "fresh_process_loaded_written_record": true,
     "original_continue_selected": true,
     "presented_room_frames": 36,
-    "presented_scene_range": [467, 502],
+    "presented_scene_range": [
+      467,
+      502
+    ],
     "forward_input_samples": 24,
     "frames_with_player_position_change": 27,
-    "player_xz_before": [16.064100, 24.092453],
-    "player_xz_after": [16.048227, 21.016619],
+    "player_xz_before": [
+      16.0641,
+      24.092453
+    ],
+    "player_xz_after": [
+      16.048227,
+      21.016619
+    ],
     "player_hp_before": 100,
     "player_hp_after": 100,
     "read_did_not_modify_checkpoint": true,
@@ -1803,7 +1857,10 @@
     "collected_money": 200,
     "pickup_sound_triggered": true,
     "box_and_item_release_verified": true,
-    "next_original_operation": {"module": "main ELF", "address": "002147D0"}
+    "next_original_operation": {
+      "module": "main ELF",
+      "address": "002147D0"
+    }
   },
   "native_windows_r002_ev04_four_shots": {
     "scope": "Controlled original R105 exit and native Direct3D R002 presentation",
@@ -1971,5 +2028,40 @@
       "second_wave_attacker_stamp": 6,
       "player_hp_after_hit": 24
     }
+  },
+  "r200_corrected_constructor_lifecycle": {
+    "observed_on": "2026-12-01",
+    "scope": "Corrected original texture exchange and elite consumers; controlled Windows replay from isolated diagnostic card with two preset keys",
+    "native_checks_passed": 400,
+    "native_modules_built": 384,
+    "windows_inspection_targets_built": 8,
+    "constructor_aliases": [
+      "0227",
+      "0228",
+      "0229"
+    ],
+    "constructor_hp_at_tested_rank": 388,
+    "held_weapon_kind": "0368",
+    "original_manager_unlink_and_deferred_destruction_verified": true,
+    "wrong_resource_rejection_and_retry_verified": true,
+    "prior_state_and_RNG_records_matched": 827,
+    "prior_raw_input_samples_matched": 828,
+    "tick": 873,
+    "room": "R200",
+    "player_hp": 100,
+    "player_updates": 125,
+    "scene_frames_presented": 569,
+    "consecutive_captured_scenes_presented": [
+      675,
+      676,
+      677,
+      678
+    ],
+    "graphics_errors": 0,
+    "card_bytes_unchanged": true,
+    "next_unfinished_original_operation": "002B61B0 attack particle update",
+    "natural_key_pickup_on_corrected_baseline_verified": false,
+    "ordinary_progression_after_gate_on_corrected_baseline_verified": false,
+    "earlier_R200_key_gate_results": "Historical observations before the texture-exchange correction; revalidation pending"
   }
 }

@@ -170,6 +170,20 @@ int main(int argc,char **argv)
     CHECK(!gh_enemy_weapon_release_factory(&weapon)&&!all->count&&!named->count);
     CHECK(!gh_game_objects_find(local,0x363,&view)&&view.use_count==-100&&view.bytes==weapon_bytes);
 
+    size_t mace_extent;uint8_t *mace=load(disc,"om/om68.dat",&mace_extent);CHECK(mace);
+    CHECK(!gh_game_objects_add_pinned_001fece0(global,0x368,mace,mace_extent,&result)&&result&&
+        !gh_game_objects_set_file_extent(global,0x368,mace,mace_extent));
+    work.room=0x200;
+    CHECK(!gh_enemy_weapon_create_kind_0030fa98(&weapon,&bindings,0x368,&result)&&result);
+    CHECK(weapon.kind==0x368&&weapon.resource.bytes==mace&&word(weapon.object.view.bytes+0x214)==0x42aa98);
+    CHECK(!gh_enemy_weapon_initialize_001c9268(&state,&weapon,&shapes,&result)&&result&&
+        state.model.ready&&state.model.script.mesh_count==2&&state.hit_owned==3&&
+        word(weapon.object.view.bytes+0x668)==150&&word(weapon.object.view.bytes+0x2f4)==0x00020000);
+    CHECK(!gh_enemy_weapon_release_init(&state)&&!gh_enemy_weapon_release_factory(&weapon)&&
+        !all->count&&!named->count&&!gh_collision_pair_shapes_have_live(&pairs));
+    work.room=0x100;free(mace);
+    puts("PASS actual OM0368 same original factory/Init with own om68 asset, durability150, two HitAreas and paired scoped abort");
+
     CHECK(!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));
     free(init);
     gh_game_objects_destroy(local);

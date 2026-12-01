@@ -90,6 +90,12 @@ can contain retail assembly: it is not a completed readable-C or native port.
 Report byte/function denominators and their scope rather than a single vague
 completion percentage.
 
+When original initialization replaces a runtime type, retain the authored
+resource identity and audit consumers through destruction. Equal entries in
+one jump table do not establish equal entries in other tables. Validate cleanup
+after the original manager unlink; a live-manager ownership check may then be
+invalid even while the actor's registry and borrowed resources remain alive.
+
 Make platform boundaries meaningful operations with traceable source addresses.
 Require their implementations and report unavailable operations explicitly;
 never fabricate successful graphics/audio/IOP/task initialization. Mark test

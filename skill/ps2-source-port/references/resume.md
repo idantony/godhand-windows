@@ -3,6 +3,64 @@
 Updated 2026-12-01 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
+## 2026-12-01 integrated corrected R200 baseline
+
+- Active source remains .work/worktrees/r200-entry-wave-checkpoint. The
+  integrated cohort follows 959d5f0 and includes original TXE227/228/229
+  consumers, genuine B6 model ownership, OM0368 and REL0830/retirement
+  recovery. Narrow original stamp2 home-idle admission from the earlier
+  88-word audit is included. Check Git and live agents for newer deltas.
+- Full shared build completed: 384 core modules, 400 actual native checks
+  including hardware audio, Movie0 and both independent ADX WAV comparisons,
+  main executable and all eight inspection targets. Separate modeled RNG
+  checks passed 20544 + 20534 exact comparisons against the same new DLL.
+  Archives are .work/verification/r200-native-integration-20261201;
+  native report17c89564, main report1313e6a0. No PS2 hardware claim.
+- Physical destructor tables independently send all227/228/229 to2022A0.
+  R200228/229 cleanup now authenticates retained EMS/model/resource identity
+  after real290770 unlink, without requiring the removed manager slot.
+  The genuine fixture covers both aliases, three real death visits and
+  wrong-resource failure202098/stage2 followed by same-call recovery.
+  Its first full-suite failure was a missing nested retirement provider
+  in the fixture, fixed by binding the same effects/dynamic/voice owners.
+  This diagnosis is in .work/verification/r200-alias-retire; do not bypass
+  the preserved wrong-resource assertion or recreate a published slot.
+- Corrected actual D3D case .work/verification/r200-corrected-post828-20261201
+  has trial/verification.json803e7459. All827 legacy and827 full typed
+  state/RNG records plus828 raw input samples match; card bytes unchanged.
+  Actual58:2D/mode0/partFF/flags3 on stamp1 dep202 now creates through the
+  existing original shared operation. Native source plus its unique queued
+  record among the five EM02 attack candidates identifies row6B0/SEQ2A8C00;
+  this is a source inference, not a measured live resource pointer.
+  The Move structure resets after completion, so reaction_resource_offset0
+  is not a persistent clip identity. New QA failure telemetry includes the
+  actual motion sequence offset/resource identity to avoid this ambiguity.
+- Replay reaches t873, Gene HP100/125updates,569 presents, graphics errors0.
+  Four actual presented captures675..678 pass canonical capture binding
+  and visual review. Derived-capture-binding.jsonf6da0ff0 explicitly pins
+  the unchanged original receipt, source/build/executable and eight raw
+  surfaces. The PNG is trial/first-post828-scene675.png. This uses the
+  two-preset-key diagnostic card; natural second-key pickup is unverified.
+- Current frontier is2B61B0, particle_class18 DECIMAL, emitter step2,
+  bank58/member2D, EST flags00C00000/part15, mode0/flags0/overrideFF,
+  emitter slot0/serial753, original actor201/runtime202/stamp1. Last Move
+  OM3BD is incidental; use QA_EFFECT_FRONTIER owner to recover the particle.
+  r200_retire_resume owns this source recovery, not the old roster callback.
+- Parallel private r200-alias-attack15 audit proves aliases are not uniform:
+  primary227/228 select21A654,229 selects21B4DC. Their alternate tables differ.
+  Original227 performs an extra MT draw after all distance cases; the old
+  native em27 approximation draws it only in the far case. Original228
+  alternate selects22C and at rank>=5 uses the separate31CEF8 stream plus
+  conditional MT/21C or shape7/1FC. Bank agent is recovering this coherent
+  operation privately; do not blindly add aliases to the old default guard.
+  Original evidence7728f641 is source-only, not a passed implementation.
+- Clean QA raw-tape/shared-state tooling prototype is separate under
+  r200-cpu-corrected-20261201/clean-tooling, patch4ffeab4c. It contains no
+  environmental clock proxy. Fast CPU matches589 states, then real title
+  sound retirement differs (seven real SE nodes vs zero). A finite native
+  transport drain proposal is unimplemented. Continue actual D3D verification
+  while deciding whether the bounded speed gain warrants more tool work.
+
 ## 2026-12-01 original texture exchange and constructor fidelity
 
 - Latest ordinary historical-baseline case is

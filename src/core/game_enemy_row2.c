@@ -219,7 +219,8 @@ int gh_enemy201_is_r200_entry(const gh_enemy_request *request,uint16_t room)
 {
     if(!request||room!=0x200||request->object_kind!=0x201||request->appearance)
         return 0;
-    /* R200 REL0510 activates only these eleven EMS placements. */
+    /* Authenticated initial and REL0830 placements. Original REL tasks
+     * retain activation order and save-flag branches. */
     static const struct {
         uint8_t stamp;
         uint16_t dependency;
@@ -229,7 +230,16 @@ int gh_enemy201_is_r200_entry(const gh_enemy_request *request,uint16_t room)
         {0x00,0x21a,0,0},{0x01,0x202,0,0},{0x02,0x200,0,0},
         {0x04,0x202,0,0},{0x06,0x201,0x40000000,0},{0x07,0x201,0x40000000,0},
         {0x08,0x21a,0x40000008,0},{0x09,0x21a,0x40000000,0},
-        {0x0b,0x201,0x40000000,1},{0x0c,0x20c,0,0},{0x0d,0x201,0,0}
+        {0x0b,0x201,0x40000000,1},{0x0c,0x20c,0,0},{0x0d,0x201,0,0},
+        {0x0e,0x200,0x0,0},
+        {0x0f,0x21a,0x0,0},
+        {0x10,0x21a,0x8,0},
+        {0x11,0x202,0x10,1},
+        {0x12,0x202,0x0,0},
+        {0x13,0x202,0x0,0},
+        {0x14,0x202,0x0,0},
+        {0x15,0x200,0x40000000,1},
+        {0x16,0x21a,0x40000000,0},
     };
     for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);++i)
         if(request->entry_number==rows[i].stamp)

@@ -1,4 +1,6 @@
 #include "game_enemy_behavior.h"
+#include "game_enemy_request.h"
+#include "game_prepare.h"
 #include "game_camera_envelope.h"
 #include "game_ray_static.h"
 #include "game_actor_motion_ik.h"
@@ -12,6 +14,96 @@
 #include <fenv.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
+
+/* Bounded original operation fixture: real R200 EMS activation, acquired EM01
+ * holder, published EntryEm and its actual exchanged model. Later ctor
+ * providers below supply only the already-completed input to this operation. */
+static void verify_r200_alias_behavior(gh_disc *disc)
+{
+ const unsigned stamps[]={0x0b,0x11,0x15};
+ const uint32_t runtime_deps[]={0x228,0x229,0x227};
+ const unsigned occurrences[]={1,4,0};
+ const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ size_t room_bytes,resource_bytes;
+ uint8_t *room_data=load(disc,"st2/r200.dat",&room_bytes),*resource=load(disc,"em/em01.dat",&resource_bytes);
+ gh_bundle bundle;C(!gh_bundle_open(room_data,room_bytes,&bundle));gh_bundle_entry ems;
+ C(!gh_bundle_find(&bundle,"EMS",0,&ems));
+ for(unsigned alias=0;alias<3;alias++){
+  C(!fesetround(FE_TONEAREST));gh_heap *heap;C(!gh_heap_create(64*1024*1024,&heap));
+  gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));
+  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);
+  C(!gh_game_enemy_reset_00290230(init));gh_game_mt_seed_0030f2b0(&init->random,77);
+  gh_boot_work work={.room=0x200};uint32_t disabled=0x20000000;memcpy((uint8_t *)&work+0x5e4,&disabled,4);
+  uint8_t saved[GH_CORE_SAVE_BYTES];gh_core_save_view save={saved,sizeof(saved)};
+  C(!gh_core_save_system_init(save));gh_game_prepare prepare={0};uint8_t game_state=0;
+  C(!gh_game_prepare_002a5d40(&prepare,save,0x200,&game_state));gh_room_state room;
+  C(!gh_room_state_select_002bebc8(&prepare,0x200,0,&room));gh_em_scene_placements placements={0};int loaded;
+  C(!gh_em_scene_load_native_00294b98(&placements,&room,&ems,&work,0,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&loaded)&&loaded);
+  uint32_t flags;memcpy(&flags,room.active+12+(size_t)stamps[alias]*24+8,4);
+  C(!gh_enemy_set_data_flags_00295498(&room,(uint16_t)stamps[alias],flags&0x7fffffffu));
+  gh_enemy_request request;int spawn;int16_t vitality;uint32_t frontier;
+  C(!gh_enemy_request_from_room_00294ca0(&room,stamps[alias],GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,
+    &request,&spawn,&vitality,&frontier)&&spawn&&request.dependency_flags==1);
+  gh_stage_slots global_slots={0},room_slots={0};gh_game_objects *global,*objects;
+  C(!gh_game_objects_create(&global_slots,0,&global)&&!gh_game_objects_create(&room_slots,1,&objects));
+  C(!gh_stage_slots_reset(&global_slots,heap)&&!gh_stage_slots_reset(&room_slots,heap));int added;
+  C(!gh_game_objects_add_pinned_001fece0(objects,request.object_kind,resource,resource_bytes,&added)&&added);
+  C(!gh_game_objects_set_file_extent(objects,request.object_kind,resource,resource_bytes));
+  uint8_t scenario=0,serial=0;uint32_t fog=0;
+  gh_enemy_entry_bindings bindings={.init=init,.pools=&pools,.room_objects=objects,.global_objects=global,
+    .work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save=save,.scenario14=&scenario,
+    .factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE};
+  gh_enemy_entry *entry=calloc(1,sizeof(*entry));C(entry);int original;
+  C(gh_enemy_entry_002905d0(entry,&bindings,&request,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&
+    entry->frontier==0x28ebf0&&entry->published&&entry->initialize.model.model.ready&&
+    entry->initialize.model.occurrence==occurrences[alias]);
+  uint8_t *raw=entry->object.view.bytes;uint32_t dependency;memcpy(&dependency,raw+0x564,4);
+  C(dependency==runtime_deps[alias]);
+  gh_enemy_entry_tail tail={.entry=entry,.stage=3};gh_enemy_hp hp={.tail=&tail,.stage=1};
+  gh_enemy_motion motion={.hp=&hp};gh_enemy_pose pose={.motion=&motion};
+  gh_enemy_shadow shadow={.pose=&pose};gh_enemy_solids solids={.shadow=&shadow};
+  gh_enemy_node_cache nodes={.solids=&solids};gh_enemy_timers timers={.nodes=&nodes,.stage=2};
+  /* Expected bits are fixed independently from the production multiply:
+   * original1.5/rank contract with the project's explicit EE truncation
+   * reference; level4 is40199999, not host-RNE4019999A. */
+  static const uint32_t expected_speed[]={0x3fc00000,0x3fe66667,0x40066666,0x40199999,
+    0x40366666,0x40499999,0x405ccccc,0x40700000};
+  static const uint8_t expected_selectors[]={2,2,2,1,2,2};
+  for(unsigned mode=0;mode<4;mode++){
+   C(!fesetround(modes[mode])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
+   for(unsigned level=1;level<=8;level++){
+    raw[0x186b]=(uint8_t)level;memset(raw+0x17b8,0xaa,6);gh_enemy_behavior state={0};
+    gh_game_mt before=init->random;
+    C(gh_enemy_behavior_initialize_002064fc(&state,&timers)==GH_ACTOR_MOTION_UNSUPPORTED&&
+      state.frontier==0x1fe218&&state.stage==2&&!memcmp(raw+0x17b8,expected_selectors,6));
+    uint32_t speed;memcpy(&speed,raw+0x76c,4);
+    C(speed==expected_speed[level-1]&&!memcmp(&before,&init->random,sizeof(before))&&
+      fegetround()==modes[mode]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
+    raw[0x17b8]=0x5a;raw[0x186b]=(uint8_t)(9-level);
+    C(gh_enemy_behavior_initialize_002064fc(&state,&timers)==GH_ACTOR_MOTION_UNSUPPORTED&&
+      state.frontier==0x1fe218&&raw[0x17b8]==0x5a);
+    memcpy(&speed,raw+0x76c,4);C(speed==expected_speed[level-1]&&
+      !memcmp(&before,&init->random,sizeof(before))&&fegetround()==modes[mode]&&
+      fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
+   }
+   /* Original selector prefix is committed before the room-special frontier. */
+   work.room=0x803;raw[0x186b]=1;gh_enemy_behavior pending={0};
+   C(gh_enemy_behavior_initialize_002064fc(&pending,&timers)==GH_ACTOR_MOTION_UNSUPPORTED&&
+     pending.frontier==0x274140&&pending.stage==1&&!memcmp(raw+0x17b8,expected_selectors,6));
+   work.room=0x200;raw[0x17b9]=0x5a;
+   C(gh_enemy_behavior_initialize_002064fc(&pending,&timers)==GH_ACTOR_MOTION_UNSUPPORTED&&
+     pending.frontier==0x1fe218&&raw[0x17b9]==0x5a&&fegetround()==modes[mode]&&
+     fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
+  }
+
+  C(!fesetround(FE_TONEAREST)&&!feclearexcept(FE_ALL_EXCEPT));
+  C(!gh_enemy_entry_abort_prefix(entry));free(entry);
+  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);free(init);
+  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
+ }
+ free(resource);free(room_data);puts("genuine R200 EM01 exchanged227/228/229 behavior originaltables all8ranks/4FEnv/retry/noextraRNG");
+}
+
 int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));
  size_t core_n;uint8_t*core=load(d,"etc/core_usa.bin",&core_n);gh_bundle cb;gh_bundle_entry idd;C(!gh_bundle_open(core,core_n,&cb)&&!gh_id_find_language_data(&cb,&idd));gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));
@@ -81,5 +173,5 @@ int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  C(!gh_enemy_entry_abort_prefix(&entry)&&!pools.blocks[0].used_count&&!pools.blocks[1].used_count&&vector->count==0&&init->enemy_actors[9]==&foreign&&init->enemy_top==init->enemies+180&&init->enemy_last==init->enemy_top&&init->enemy_next[9]==255);
  free(elf);C(!gh_game_cockpit_destroy(c));gh_id_runtime_destroy(runtime);free(ids);free(core);
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);free(init);
- C(!fesetround(FE_TONEAREST));C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(em);free(room);gh_disc_close(d);puts("PASS actualEntryEm202 realresource/serialwrap/registry/manager/model31/scopedforeign-preservingabort actualEMSappearance3/realMTB3+SEQ/IK+sample/realR100rays/IK31/finishmodel/actualrawbehavior0-1-0-1-1-0/8speedlevels/roomstrict/frontier1FE218");return 0;
+ C(!fesetround(FE_TONEAREST));C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(em);free(room);verify_r200_alias_behavior(d);gh_disc_close(d);puts("PASS actualEntryEm202 realresource/serialwrap/registry/manager/model31/scopedforeign-preservingabort actualEMSappearance3/realMTB3+SEQ/IK+sample/realR100rays/IK31/finishmodel/actualrawbehavior0-1-0-1-1-0/8speedlevels/roomstrict/frontier1FE218");return 0;
 }

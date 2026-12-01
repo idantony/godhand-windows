@@ -13,6 +13,7 @@ typedef struct {uint32_t handle;uint8_t *bytes,*alias_d0,*alias_f0;
  int16_t parent,mirror;uint8_t parent_is_model,mirror_is_self;} gh_actor_part;
 typedef enum {GH_ACTOR_MODEL_OK,GH_ACTOR_MODEL_ARGUMENT,GH_ACTOR_MODEL_BOUNDS,
  GH_ACTOR_MODEL_MEMORY,GH_ACTOR_MODEL_BUSY,GH_ACTOR_MODEL_UNSUPPORTED} gh_actor_model_status;
+struct gh_enemy_entry;
 struct gh_actor_model_nodes;
 struct gh_motion_ik_globals;
 struct gh_actor_external_parent_set;
@@ -25,6 +26,8 @@ typedef struct gh_actor_model {gh_title_player_view root;gh_boot_work *work;gh_r
  struct gh_actor_model *native_identity,*external_parent;const void *external_owner;
  const uint8_t *external_parent_bytes;uint32_t external_parent_index,external_parent_handle,external_child_handle,external_borrowers;
  const struct gh_motion_ik_globals *blend_globals; /* borrowed SAME motion setup */
+ /* Same published enemy owner; model release/voice borrows bound its lifetime. */
+ const struct gh_enemy_entry *enemy_entry;
  uint32_t sound_borrowers; /* hostlifetime only, notguestfield */
  struct gh_actor_external_parent_set *external_parts;
 } gh_actor_model;

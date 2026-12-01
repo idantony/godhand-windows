@@ -1314,7 +1314,8 @@ gh_actor_motion_status gh_enemy363_move_001c9860(gh_enemy_other_move *s,
             s->stage=7;
         }else{
         /* PMF 3BDEA0 selects 1CA040 for the ordinary held weapon kinds. */
-        if(p[0x2f5]!=1||kind<0x361||kind>0x363||kind!=actor->weapon->kind)
+        if(p[0x2f5]!=1||((kind<0x361||kind>0x363)&&!(kind==0x368&&work->room==0x200))||
+           kind!=actor->weapon->kind)
             return stop(s,0x1c9a50,GH_ACTOR_MOTION_UNSUPPORTED);
         if(p[0x2f6]==0){
             p[0x531]=0xff;

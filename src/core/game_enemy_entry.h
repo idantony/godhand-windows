@@ -11,10 +11,12 @@ typedef struct {gh_game_init_state *init;gh_room_pools *pools;gh_game_objects *r
  gh_boot_work *work;gh_heap *room_heap,*packet_heap;const void *fog_rgb;gh_core_save_view save;
  const uint8_t *scenario14,*borrowed586aa4;uint8_t *factory_serial;gh_enemy_se_banks *banks;
  gh_object_resource_bindings resources;gh_static_transform_policy policy;gh_game_effects *effects;const void *boot_elf;size_t boot_elf_bytes;} gh_enemy_entry_bindings;
-typedef struct {gh_enemy_entry_bindings b;gh_enemy_request request;int32_t manager_kind;uint32_t argument,stage,frontier,handle;
+typedef struct gh_enemy_entry {gh_enemy_entry_bindings b;gh_enemy_request request;int32_t manager_kind;uint32_t argument,stage,frontier,handle;
  int slot;uint8_t resource_from_room,room_reference,global_reference,published,preload_reference;
  gh_game_title_player object;gh_object_view resource;gh_object_resource_load load,global_load;gh_object_sound_load sound;
  gh_enemy_initialize initialize;} gh_enemy_entry;
+/* Authenticates the original immutable request through the same published owner. */
+int gh_enemy_entry_model_is_r200(const gh_actor_model *);
 /* Actual2905D0 resource/factory/manager/virtual9C ordered prefix for202/20A.
  * Original actor return remainsNULL until wholevirtualInit is recovered.
  * Current successful model prefix stops precisely28EBF0 with published=1. */

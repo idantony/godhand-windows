@@ -13,6 +13,10 @@
     if (!(expr)) { fprintf(stderr,"line %d: %s\n",__LINE__,#expr); exit(1); } \
 } while (0)
 
+#define GH_R200_CHECK CHECK
+#include "test_r200_entry_fixture.h"
+#undef GH_R200_CHECK
+
 typedef struct {
     size_t frames;
     uint64_t hash;
@@ -592,59 +596,137 @@ static gh_voice_status surface_probe(void *context,const float position[4],int u
     return status;
 }
 
-static void check_r200_stamp2_surface_cue(gh_audio_registry *registry,gh_disc *disc,
-    gh_sound_control *control,const void *elf,size_t elf_bytes,uint32_t state)
+typedef struct {gh_game_scene_tables tables;unsigned fail,draws,variant;} surface_retry_context;
+static gh_voice_status surface_retry_probe(void *context,const float position[4],int update,
+    gh_se_attached_environment *environment,uint32_t *frontier)
 {
-    gh_boot_work work={.room=0x200};
-    gh_game_scene_tables tables={0};
-    uint8_t raw[0x1980]={0};
-    memcpy(raw+0x2f4,&state,sizeof(state));
-    memcpy(raw+0x2fe,&(const uint16_t){0x201},2);
-    memcpy(raw+0x564,&(const uint32_t){0x200},4);
-    memcpy(raw+0xb0,&(const float[]){3,0,0,1},16);
-    memcpy(raw+0x5a8,&(const float){1.0f},4);
-    gh_actor_model model={.bound=1,.parts_ready=1,.work=&work,
-        .root={.bytes=raw,.size=sizeof(raw),.alias_f0=raw+0xb0,.original_vtable214=0x4479c8}};
-    model.native_identity=&model;
-    unsigned variant=0;
-    uint32_t handle=0;
-    const unsigned before=transport.count;
+    surface_retry_context *retry=context;
+    if(retry->fail){retry->fail=0;*frontier=0x375630;return GH_VOICE_UNSUPPORTED;}
+    return surface_probe(&retry->tables,position,update,environment,frontier);
+}
+static gh_voice_status surface_retry_variant(void *context,uint32_t *word,uint32_t *frontier)
+{
+    surface_retry_context *retry=context;retry->draws++;
+    *word=retry->variant;*frontier=0;return GH_VOICE_OK;
+}
+static void reject_r200_surface(gh_audio_registry *registry,gh_disc *disc,
+    const gh_sound_control *control,const void *elf,size_t elf_bytes,gh_actor_model *model,
+    int16_t bank,int16_t program,uint32_t flags)
+{
+    gh_game_scene_tables tables={0};unsigned variant=0;uint32_t handle=0;
+    const unsigned count=transport.count;
     gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
-    raw[0x640]=3;
-    CHECK(gh_se_voice_request_attached(voices,&model,&handle,&model,-1,0,0xb6,0,0,
-          surface_probe,&tables,fixed_local_variant,&variant,&handle)==GH_VOICE_UNSUPPORTED&&!handle);
-    CHECK(gh_se_voice_frontier(voices)==0x2cbf78&&transport.count==before);
-    raw[0x640]=2;
-    raw[0x2f7]=2;
-    CHECK(gh_se_voice_request_attached(voices,&model,&handle,&model,-1,0,0xb6,0,0,
-          surface_probe,&tables,fixed_local_variant,&variant,&handle)==GH_VOICE_UNSUPPORTED&&!handle);
-    CHECK(gh_se_voice_frontier(voices)==0x2cbf78&&transport.count==before);
-    raw[0x2f7]=(uint8_t)(state>>24);
-    gh_se_voice_destroy(voices);
-    CHECK(!model.sound_borrowers);
-    for(variant=0;variant<2;variant++){
-        voices=new_engine(registry,disc,control,elf,elf_bytes);
-        CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));
-        gh_voice_status status=gh_se_voice_request_attached(voices,&model,&handle,&model,-1,0,0xb6,0,0,
-          surface_probe,&tables,fixed_local_variant,&variant,&handle);
-        if(status)fprintf(stderr,"stamp2 variant %u status=%d frontier=%X\n",
-                         variant,status,gh_se_voice_frontier(voices));
-        CHECK(!status&&handle);
-        gh_se_voice_info cue=voice_info(voices,handle);
-        CHECK(cue.pending&&cue.bank==0&&cue.program==(int16_t)(0xb6+variant)&&cue.sample_slot==109+variant&&
-              cue.rate==14000&&cue.adsr1==0x80ff&&cue.adsr2==0x5fc0&&cue.attached_model==&model);
-        status=gh_sound_control_flush_se_002ca5d8(control,voices);
-        if(status)fprintf(stderr,"stamp2 flush status=%d frontier=%X\n",status,gh_se_voice_frontier(voices));
-        CHECK(!status);
-        cue=voice_info(voices,handle);
-        CHECK(!cue.pending&&cue.native_voice&&transport.count==before+variant+1);
-        const recorded_voice *voice=transport.voices+cue.native_voice-1;
-        CHECK(voice->channels==1&&voice->frames&&!voice->loop_frames);
-        printf("PASS actual R200 stamp2 CORE0:%02X slot%u rate%u, recorded %zu mono frames PCM %016llx\n",
-            (unsigned)cue.program,(unsigned)cue.sample_slot,cue.rate,voice->frames,(unsigned long long)voice->hash);
-        gh_se_voice_destroy(voices);
-        CHECK(!model.sound_borrowers);
+    CHECK(gh_se_voice_request_attached(voices,model,&handle,model,-1,bank,program,flags,0,
+        surface_probe,&tables,fixed_local_variant,&variant,&handle)!=GH_VOICE_OK&&!handle);
+    CHECK(transport.count==count);gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
+}
+static void check_r200_stamp2_surface_cue(gh_audio_registry *registry,gh_disc *disc,
+    gh_sound_control *control,const void *elf,size_t elf_bytes)
+{
+    gh_test_r200_entry *fixture=gh_test_r200_entry_create(disc,2);
+    gh_actor_model *model=&fixture->entry->initialize.model.model;
+    uint8_t *raw=model->root.bytes;
+    memcpy(model->root.alias_f0,(const float[]){3,0,0,1},16);
+    memcpy(raw+0x5a8,&(const float){1.0f},4);
+    gh_game_scene_tables tables={0};
+    /* Exact original descriptor/sample contracts, independent of AI state. */
+    static const uint8_t expected_programs[2][48]={{0x00,0x00,0x00,0x00,0x6d,0x00,0x1c,0x02,0x3c,0x02,0x00,0x00,0x00,0x00,0x10,0x00,0x32,0x00,0x50,0x00,0x40,0x00,0x5a,0x00,0x00,0xff,0x00,0x01,0x00,0x00,0x01,0x00,0x05,0x01,0x03,0x00,0x01,0x04,0x00,0x00,0xff,0xff,0x00,0x00,0x00,0x00,0x00,0x00},{0x00,0x00,0x00,0x00,0x6e,0x00,0x1c,0x02,0x3c,0x02,0x00,0x00,0x00,0x00,0x10,0x00,0x32,0x00,0x50,0x00,0x40,0x00,0x5a,0x00,0x00,0xff,0x00,0x01,0x00,0x00,0x01,0x00,0x05,0x00,0x03,0x00,0x01,0x04,0x00,0x00,0xff,0xff,0x00,0x00,0x00,0x00,0x00,0x00}};
+    static const uint8_t expected_samples[2][16]={{0xf0,0xd3,0x09,0x00,0xb0,0x36,0x00,0x00,0xff,0x80,0xc0,0x5f,0x00,0x00,0x00,0x00},{0xa0,0xd9,0x09,0x00,0xb0,0x36,0x00,0x00,0xff,0x80,0xc0,0x5f,0x00,0x00,0x00,0x00}};
+    for(unsigned variant=0;variant<2;variant++){
+        uint8_t program[48];gh_sound_span descriptor,tail;
+        CHECK(!gh_audio_get_program(registry,0,(int16_t)(0xb6+variant),0,program));
+        CHECK(program[0]==0&&program[1]==0&&program[2]==0xb6+variant&&program[3]==0&&
+            !memcmp(program+4,expected_programs[variant]+4,44));
+        CHECK(!gh_audio_sample_at(registry,0,109+variant,&descriptor,&tail)&&descriptor.size==16&&
+            !memcmp(descriptor.data,expected_samples[variant],16));
     }
+    /* Baselines include the three individually proven states. Following
+     * entries vary state/phase/subphase without changing the original cue. */
+    const uint32_t states[]={0x00011500,0x01010800,0x00011300,0x02010800,0x00031300,0x01030900};
+    recorded_voice baseline[2]={{0}};
+    for(unsigned i=0;i<sizeof(states)/sizeof(states[0]);i++){
+        memcpy(raw+0x2f4,&states[i],4);
+        for(unsigned variant=0;variant<2;variant++){
+            const unsigned before=transport.count;uint32_t handle=0;
+            gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
+            CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));
+            CHECK(!gh_se_voice_request_attached(voices,model,&handle,model,-1,0,0xb6,0,0,
+                surface_probe,&tables,fixed_local_variant,&variant,&handle)&&handle);
+            gh_se_voice_info cue=voice_info(voices,handle);
+            CHECK(cue.pending&&cue.bank==0&&cue.program==(int16_t)(0xb6+variant)&&
+                cue.sample_slot==109+variant&&cue.rate==14000&&cue.adsr1==0x80ff&&
+                cue.adsr2==0x5fc0&&cue.attached_model==model&&model->sound_borrowers==1);
+            CHECK(!gh_sound_control_flush_se_002ca5d8(control,voices));
+            cue=voice_info(voices,handle);
+            CHECK(!cue.pending&&cue.native_voice&&transport.count==before+1);
+            const recorded_voice *recorded=transport.voices+cue.native_voice-1;
+            CHECK(recorded->channels==1&&recorded->frames&&!recorded->loop_frames);
+            if(!i)baseline[variant]=*recorded;
+            else CHECK(recorded->hash==baseline[variant].hash&&recorded->frames==baseline[variant].frames&&
+                recorded->gain==baseline[variant].gain&&recorded->right_gain==baseline[variant].right_gain);
+            gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
+        }
+    }
+    CHECK(baseline[0].hash!=baseline[1].hash);
+    /* Typed publication and current actor identity remain required. */
+    gh_actor_model *copy=malloc(sizeof(*copy));CHECK(copy);*copy=*model;
+    reject_r200_surface(registry,disc,control,elf,elf_bytes,copy,0,0xb6,0);
+    copy->native_identity=copy;
+    reject_r200_surface(registry,disc,control,elf,elf_bytes,copy,0,0xb6,0);free(copy);
+    const gh_enemy_entry *owner=model->enemy_entry;
+    model->enemy_entry=NULL;reject_r200_surface(registry,disc,control,elf,elf_bytes,model,0,0xb6,0);
+    model->enemy_entry=owner;
+    const uint16_t stamp=2,wrong_stamp=3;
+    memcpy(raw+0x640,&wrong_stamp,2);reject_r200_surface(registry,disc,control,elf,elf_bytes,model,0,0xb6,0);
+    memcpy(raw+0x640,&stamp,2);
+    const uint32_t saved_vtable=0x4479c8,wrong_vtable=0x44a660;
+    memcpy(raw+0x214,&wrong_vtable,4);reject_r200_surface(registry,disc,control,elf,elf_bytes,model,0,0xb6,0);
+    memcpy(raw+0x214,&saved_vtable,4);
+    /* Requesting alternate row directly is not the original B6 variation
+     * operation. Original nonzero request flags remain unsupported. */
+    reject_r200_surface(registry,disc,control,elf,elf_bytes,model,0,0xb7,0);
+    reject_r200_surface(registry,disc,control,elf,elf_bytes,model,0,0xb6,1);
+    /* A normalized B6 request remains committed across a late environment
+     * frontier, even after current material and AI phase change. */
+    surface_retry_context retry={.fail=1,.variant=1};uint32_t handle=0;
+    gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
+    CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));
+    memcpy(raw+0x474,&(const uint32_t){4},4);
+    CHECK(gh_se_voice_request_attached(voices,model,&handle,model,-1,0,0xb6,0,0,
+        surface_retry_probe,&retry,surface_retry_variant,&retry,&handle)==GH_VOICE_UNSUPPORTED&&!handle);
+    CHECK(retry.draws==1&&model->sound_borrowers==1&&gh_se_voice_attached_reservations(voices)==1);
+    CHECK(gh_enemy_entry_abort_prefix(fixture->entry)==GH_ACTOR_MODEL_BUSY);
+    memcpy(raw+0x474,&(const uint32_t){2},4);memcpy(raw+0x2f4,&(const uint32_t){0x02031300},4);
+    CHECK(!gh_se_voice_request_attached(voices,model,&handle,model,-1,0,0xb6,0,0,
+        surface_retry_probe,&retry,surface_retry_variant,&retry,&handle)&&handle&&retry.draws==1);
+    CHECK(!gh_sound_control_flush_se_002ca5d8(control,voices));
+    const gh_se_voice_info cue=voice_info(voices,handle);
+    const recorded_voice *recorded=transport.voices+cue.native_voice-1;
+    CHECK(cue.program==0xb7&&cue.sample_slot==110&&recorded->hash==baseline[1].hash&&
+        recorded->frames==baseline[1].frames);
+    gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
+    gh_test_r200_entry_destroy(fixture);
+    /* Same audio operation from the original exchanged initial stamp0B. */
+    fixture=gh_test_r200_entry_create(disc,0x0b);model=&fixture->entry->initialize.model.model;
+    raw=model->root.bytes;
+    CHECK(fixture->entry->request.dependency_kind==0x201&&
+        fixture->entry->request.dependency_flags==1&&raw[0x564]==0x28&&raw[0x565]==2);
+    memcpy(model->root.alias_f0,(const float[]){3,0,0,1},16);
+    memcpy(raw+0x5a8,&(const float){1},4);
+    for(unsigned variant=0;variant<2;variant++){
+        voices=new_engine(registry,disc,control,elf,elf_bytes);
+        CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));handle=0;
+        CHECK(!gh_se_voice_request_attached(voices,model,&handle,model,-1,0,0xb6,0,0,
+            surface_probe,&tables,fixed_local_variant,&variant,&handle)&&handle);
+        CHECK(!gh_sound_control_flush_se_002ca5d8(control,voices));
+        const gh_se_voice_info exchanged=voice_info(voices,handle);
+        const recorded_voice *played=transport.voices+exchanged.native_voice-1;
+        CHECK(exchanged.program==(int)(0xb6+variant)&&exchanged.sample_slot==109+variant&&
+            played->frames==baseline[variant].frames&&played->hash==baseline[variant].hash);
+        gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
+    }
+    gh_test_r200_entry_destroy(fixture);
+    puts("PASS genuine R200 EntryEm B6/B7 exact original descriptors, state-independent PCM, native-owner rejection and committed material/phase retry");
 }
 
 static void check_r200_stamp2_core87(gh_audio_registry *registry,gh_disc *disc,
@@ -791,9 +873,7 @@ int main(int argc,char **argv)
     check_r200_roulette_player(registry,disc,&control,elf,elf_bytes);
     check_devil_critical_owner(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_core8d(registry,disc,&control,elf,elf_bytes);
-    check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes,0x00011500);
-    check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes,0x01010800);
-    check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes,0x00011300);
+    check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_core87(registry,disc,&control,elf,elf_bytes);
     check_r200_jmp3_unlock(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_attack(registry,disc,&control,elf,elf_bytes);

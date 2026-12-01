@@ -4,6 +4,36 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## R200 constructor and lifecycle correction — 2026-12-01
+
+Original texture exchange now preserves the authored resource identity while
+selecting the correct elite HP, scale, motion and equipment. Three genuine
+original-disc constructor cases complete at 388 HP at the tested rank. Tests
+cover the held weapon, manager unlink, deferred destruction and failed-resource
+retry. The combined suite passes 400 native checks, including device audio,
+Movie0 and two independent ADX sample comparisons. The main Windows executable
+and all eight inspection targets build in the two shared build directories.
+Two restricted numerical models pass 41,078 exact comparisons; this is modeled
+verification, without a PS2 hardware capture.
+
+The corrected Direct3D replay matches 827 prior state/RNG records and 828 input
+samples, presents four consecutive captured frames, and reaches tick 873 with
+Gene at 100 HP and zero graphics errors. The next unfinished operation is an
+attack-particle update. Earlier R200 key/gate observations used the incomplete
+texture-exchange implementation and remain historical results; progression
+on the corrected baseline still needs verification.
+
+原版换贴图现在保留最初的资源身份，并正确选择精英敌人的血量、体型、动作和装备。
+三条真实光盘构造测试在当前等级下均以 388 HP 完成，另有手持武器、管理器移除、延后
+销毁及资源错误重试的检查。整合版通过 400 项原生检查，包含设备音频、片头影片及两组
+独立 ADX 样本比对；主程序和八个检查目标均已在两个共用构建目录中构建成功。
+两种受限数值模型合计通过 41,078 次精确比对，这些验证未使用 PS2 硬件采样。
+
+修正后的 Direct3D 回放对上此前 827 条状态／随机数记录和 828 条输入，连续捕获并实际
+呈现了四帧场景，推进至第 873 个节拍，Gene 保持 100 HP，图形错误为零。下一处未恢复
+操作是攻击粒子更新。此前 R200 钥匙和门的验证采用尚不完整的换贴图实现，作为历史结果
+保留；修正后基线的流程推进仍需重新验证。
+
 ## Windows graphics adapters and native audio
 
 The native Windows renderers share one hardware adapter selection. The same

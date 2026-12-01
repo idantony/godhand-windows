@@ -20,8 +20,10 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   return GH_ACTOR_MODEL_ARGUMENT;
  if(!s->stage){p[0x622]=0;unsigned level=p[0x186b];static const uint16_t hp20a[]={148,192,236,296,340,399,444,488};
   static const uint16_t hp200[]={74,96,118,148,170,192,222,244};
-  /* Runtime 227 uses jump table 42D110 and sets the elite flag. */
-  const int exchange=word(p,0x564)==0x227;
+  /* Original 42CEF0 sends runtime227/228/229 to202C04, then the same
+   * 42D110 rank table and elite17C1 flag. Bonus table42D2F0 defaults to0. */
+  const uint32_t runtime_dependency=word(p,0x564);
+  const int exchange=runtime_dependency>=0x227&&runtime_dependency<=0x229;
   static const uint16_t hp227[]={322,388,455,544,610,677,766,832};
   /* 42CEF0[0x0F] -> 202D9C -> the 42D190 level table. */
   static const uint16_t hp20f[]={37,51,66,81,96,111,125,140};

@@ -239,6 +239,9 @@ gh_actor_motion_status gh_enemy_timers_with_weapon_00205ae4(gh_enemy_timers*s,
     else if(items==4&&e->request.dependency_kind==0x202&&e->request.entry_number==18&&e->request.appearance==9)
      kind=0x363;
    }
+   if(items==0x10&&e->request.entry_number==0x11&&
+      gh_enemy_entry_model_is_r200(&e->initialize.model.model))
+    kind=0x368; /* Original205BA8/205BB8, same factory and real virtual Init. */
    if(items==8&&gh_enemy201_is_r200_entry(&e->request,e->b.work->room))
     kind=0x366; /* 205C18 attaches the authored left-hand shield. */
    if(!kind||!shapes||!actors||!scroll){

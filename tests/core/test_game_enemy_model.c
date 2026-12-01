@@ -51,5 +51,32 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
      GH_STATIC_BINARY32_REFERENCE,&initialized)&&initialized&&pools.blocks[0].used_count==used);
  C(!gh_enemy_model_release_prefix(&model)&&!pools.blocks[0].used_count&&!pools.blocks[1].used_count);
  puts("PASS actual R105 EM202/227 TXE theme exchange, name table, malformed-index rejection and retry");
+ /* Actual EM01: authored200/201/202, TXE0/1/2, runtime227/228/229. */
+ size_t em01_size;uint8_t *em01=load(d,"em/em01.dat",&em01_size);
+ const size_t tm_offsets[]={0x7d00,0x552c0,0x13cdc0};
+ const size_t md_offsets[]={0x2d840,0x7d840,0x162900};
+ for(unsigned branch=0;branch<3;branch++)for(unsigned mode=0;mode<4;mode++){
+  _Alignas(16)uint8_t bytes[GH_EM202_BYTES]={0};gh_title_player_view root;
+  C(!gh_enemy202_construct_00201fa0(bytes,sizeof(bytes),&root));
+  uint16_t kind=0x201;memcpy(bytes+0x2fe,&kind,2);
+  const uint32_t authored=0x200+branch;
+  w(bytes,0x564,authored);w(bytes,0x1648,authored);w(bytes,0x164c,1);
+  gh_boot_work work={0};work.room=0x200;gh_enemy_model owner={0};int original=0;
+  gh_object_view resource01={0};resource01.bytes=em01;resource01.size=em01_size;
+  resource01.kind=0x201;resource01.file_extent=em01_size;resource01.file_extent_known=1;
+  C(!fesetround(modes[mode]));
+  C(!gh_enemy_model_initialize_00208268(&owner,&root,&resource01,&work,&pools,heap,&fog,GH_STATIC_BINARY32_REFERENCE,&original));
+  C(original&&owner.model.ready&&owner.occurrence==(branch==2?4u:branch));
+  C(owner.texture.bytes==em01+tm_offsets[branch]&&owner.geometry.bytes==em01+md_offsets[branch]);
+  const unsigned changed=branch==1?14:12;
+  for(unsigned i=0;i<16;i++)C(bytes[0x2d4+i]==(i<changed?changed+i:255));
+  uint32_t runtime,attributes;memcpy(&runtime,bytes+0x564,4);memcpy(&attributes,bytes+0x254,4);
+  C(runtime==0x227+branch&&(attributes&0x10000000u));
+  uint32_t parts=pools.blocks[0].used_count;
+  C(!gh_enemy_model_initialize_00208268(&owner,&root,&resource01,&work,&pools,heap,&fog,GH_STATIC_BINARY32_REFERENCE,&original));
+  C(original&&pools.blocks[0].used_count==parts&&fegetround()==modes[mode]);
+  C(!gh_enemy_model_release_prefix(&owner)&&!pools.blocks[0].used_count&&!pools.blocks[1].used_count);
+ }
+ free(em01);C(!fesetround(FE_TONEAREST));
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(em);free(room);gh_disc_close(d);puts("PASS actualEM202/20A occurrence2 SAMEresource model initialize fourFEnv/retry/scopedrelease");return 0;
 }

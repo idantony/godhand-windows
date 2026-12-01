@@ -130,7 +130,8 @@ gh_actor_model_status gh_enemy_weapon_initialize_001c9268(gh_enemy_weapon_init *
     uint8_t *p=object->bytes;
     const uint16_t kind=weapon->kind;
     const int shield=kind==0x366&&weapon->bindings.work->room==0x200;
-    if(((kind<0x361||kind>0x363)&&!shield)||object->size<GH_ENEMY_WEAPON_363_BYTES||object->original_vtable214!=0x42aa98||
+    const int r200_weapon=kind==0x368&&weapon->bindings.work->room==0x200;
+    if(((kind<0x361||kind>0x363)&&!shield&&!r200_weapon)||object->size<GH_ENEMY_WEAPON_363_BYTES||object->original_vtable214!=0x42aa98||
         (word(p+0x2fc)>>16)!=kind)return stop(s,0x1c9268,GH_ACTOR_MODEL_UNSUPPORTED);
     void *identity=NULL;
     if(gh_room_object_lookup(weapon->bindings.pools,weapon->handle,GH_ROOM_OBJECT_ENEMY_WEAPON,
@@ -184,7 +185,8 @@ gh_actor_model_status gh_enemy_weapon_initialize_001c9268(gh_enemy_weapon_init *
         put(p+0x600,0);
         put(p+0x604,0);
         put(p+0x630,0);
-        put(p+0x668,shield?100u:(uint32_t)(120-30*(kind-0x361)));
+        /* 429FBC ->1C92E4 stores150 for0368; shared Init still runs fully. */
+        put(p+0x668,r200_weapon?150u:shield?100u:(uint32_t)(120-30*(kind-0x361)));
         s->stage=MODEL_READY;
     }
 
@@ -219,6 +221,15 @@ gh_actor_model_status gh_enemy_weapon_initialize_001c9268(gh_enemy_weapon_init *
     return GH_ACTOR_MODEL_OK;
 }
 
+/* Native proof of the original R200 flag10 producer, before the parent ctor
+ * completes. Model publication/immutable request, not AI phase, authenticates it. */
+static int r200_368_parent(const gh_actor_model *model,const gh_title_player_view *parent)
+{
+    if(!gh_enemy_entry_model_is_r200(model))return 0;
+    const gh_enemy_entry *entry=model->enemy_entry;
+    return parent==&entry->object.view&&entry->request.entry_number==0x11;
+}
+
 gh_actor_model_status gh_om_weapon_bind_0026ab20(const gh_event_weapon_attachment *a,
     uint16_t kind,const void *owner,gh_game_scene_tables *actors,gh_collision_scroll_mutation *scroll,
     gh_static_transform_policy policy,uint8_t *stage,uint32_t *frontier)
@@ -229,7 +240,9 @@ gh_actor_model_status gh_om_weapon_bind_0026ab20(const gh_event_weapon_attachmen
        a->weapon_model->root.bytes!=a->weapon->bytes||!a->parent||!a->parent_model||
        a->parent_model->root.bytes!=a->parent->bytes||!owner||!actors||!scroll||
        (a->parent_part!=10&&a->parent_part!=16)||
-       ((kind<0x361||kind>0x363)&&kind!=0x366)||*stage>5)
+       ((kind<0x361||kind>0x363)&&kind!=0x366&&kind!=0x368)||*stage>5)
+        return GH_ACTOR_MODEL_ARGUMENT;
+    if(kind==0x368&&!r200_368_parent(a->parent_model,a->parent))
         return GH_ACTOR_MODEL_ARGUMENT;
     uint8_t *p=a->weapon->bytes;
     gh_actor_model *model=a->weapon_model;
@@ -312,7 +325,12 @@ gh_actor_model_status gh_enemy_weapon_attach_0026ab20(gh_enemy_weapon_init *s,
         (parent_kind==0x200||parent_kind==0x203);
     const int shield=s->weapon->kind==0x366&&s->weapon->bindings.work->room==0x200&&
         parent_kind==0x21a&&(word(parent->bytes+0x2fc)>>16)==0x201;
-    if((parent_kind!=0x202&&!standard_weapon&&!shield)||
+    const int r200_weapon=s->weapon->kind==0x368&&
+        s->weapon->bindings.work==parent_model->work&&s->weapon->bindings.pools==parent_model->pools&&
+        r200_368_parent(parent_model,parent);
+    if(s->weapon->kind==0x368&&!r200_weapon)
+        return GH_ACTOR_MODEL_ARGUMENT;
+    if((parent_kind!=0x202&&!standard_weapon&&!shield&&!r200_weapon)||
         (s->weapon->kind==0x363&&parent->bytes[0x17c3]))
         return stop(s,0x26acdc,GH_ACTOR_MODEL_UNSUPPORTED);
 

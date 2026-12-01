@@ -22,8 +22,10 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
   if(r200){
    /* 42D4C0 chooses the dependency pair, then appearance 0 enters 20393C. */
    size_t first=0x98;
-   switch(e->request.dependency_kind){
-   case 0x202:first=0x648;break;
+   /* Runtime aliases use the original 42D4C0 selector: 227/228 retain
+    * the +98 rest pair, 229 selects the +648 pair. */
+   switch(word(p,0x564)){
+   case 0x202:case 0x229:first=0x648;break;
    case 0x21a:first=0x10a8;break;
    case 0x20c:first=0x1eac;break;
    }

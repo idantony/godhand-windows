@@ -5,6 +5,7 @@
 #include "sound_control.h"
 #include "../assets/adx.h"
 #include "game_actor_model.h"
+#include "game_enemy_entry.h"
 #include "game_camera.h"
 #include "game_actor_scroll_links.h"
 #include "game_ray_query.h"
@@ -1251,30 +1252,10 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
      (v->part_index==-1&&(r103_pincer_flank_audio(boss)||r103_pincer_flank_withdrawal(boss)))||
      (boss&&dependency==0x214&&state==0x5200&&boss[0x2f6]==3&&!boss[0x2f7]&&v->part_index==-1);
  const gh_title_player_view *root=&v->model->root;
- const int r200_step=root->size>0x1650&&v->model->work&&v->model->work->room==0x200&&
-    v->part_index==-1&&other_surface&&h(actor+0x2fe)==0x201&&!actor[0x1650]&&
-    ((dependency==0x200&&h(actor+0x640)==2&&
-      (w(actor+0x2f4)==0x00010600u||w(actor+0x2f4)==0x00010700u||
-       w(actor+0x2f4)==0x00010900u||w(actor+0x2f4)==0x00011500u||
-       w(actor+0x2f4)==0x01010800u||w(actor+0x2f4)==0x00011300u))||
-     (dependency==0x21a&&!h(actor+0x640)&&
-      (w(actor+0x2f4)==0x00016b00u||(state==0x0800&&phase==1&&actor[0x2f7]<=1)||
-       w(actor+0x2f4)==0x00010500u||w(actor+0x2f4)==0x00010600u||
-       w(actor+0x2f4)==0x00010700u||w(actor+0x2f4)==0x00010900u||
-       w(actor+0x2f4)==0x00011300u||w(actor+0x2f4)==0x00011500u||
-       (w(actor+0x2f4)==0x00010101u&&root->size>=0x17b8&&
-        (w(actor+0x17b4)==12||w(actor+0x17b4)==24))))||
-     (dependency==0x202&&h(actor+0x640)==1&&
-      (w(actor+0x2f4)==0x00011500u||w(actor+0x2f4)==0x00010101u||
-       w(actor+0x2f4)==0x00010500u||w(actor+0x2f4)==0x00010600u||
-       (state==0x0700&&phase==1&&actor[0x2f7]<=1)||
-       w(actor+0x2f4)==0x00011300u||((state==0x0800||state==0x0900)&&phase==1&&actor[0x2f7]<=1)))||
-     (dependency==0x20c&&h(actor+0x640)==12&&
-      (w(actor+0x2f4)==0x00010600u||w(actor+0x2f4)==0x00011300u))||
-     (dependency==0x201&&(h(actor+0x640)==6||h(actor+0x640)==7)&&
-      (w(actor+0x2f4)==0x00010500u||w(actor+0x2f4)==0x00010600u||w(actor+0x2f4)==0x00010700u||
-       w(actor+0x2f4)==0x00011500u||w(actor+0x2f4)==0x00014b00u||
-       ((state==0x0800||state==0x0900)&&phase==1&&actor[0x2f7]<=2))));
+ /* Original 2C846C..2C8764 routes the authored surface cue without AI-state
+  * gating. The committed normalized request survives floor/state changes. */
+ const int r200_step=v->part_index==-1&&v->requested_bank==0&&other_surface&&
+    gh_enemy_entry_model_is_r200(v->model);
  const int r200_landing=gate_death_step&&root->size>0x1650&&v->model->work&&
     v->model->work->room==0x200&&h(actor+0x2fe)==0x201&&dependency==0x21a&&
     !h(actor+0x640)&&!actor[0x1650]&&w(actor+0x2f4)==0x02030801u;

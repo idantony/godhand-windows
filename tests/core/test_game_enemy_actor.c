@@ -11,6 +11,9 @@
 #include <string.h>
 #include <fenv.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
+#define GH_R200_CHECK C
+#include "test_r200_entry_fixture.h"
+#undef GH_R200_CHECK
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
 static uint64_t hash(const uint8_t*p,size_t n){uint64_t h=UINT64_C(14695981039346656037);for(size_t i=0;i<n;i++)h=(h^p[i])*UINT64_C(1099511628211);return h;}
 static uint32_t word(const uint8_t *p)
@@ -346,6 +349,63 @@ static void verify_move(gh_enemy_actor *enemy,const void *elf,size_t elf_bytes,c
  init->active_camera=saved_camera;
  C(!gh_game_title_player_release(&player));
 }
+
+/* Real original R200 stamp1 publication/model, independently of the R100 AI
+ * execution fixture. No synthetic model or reconstructed placement flags. */
+static void verify_r200_sound_owner(gh_disc *disc)
+{
+ gh_test_r200_entry *fixture=gh_test_r200_entry_create(disc,1);
+ gh_enemy_entry *entry=fixture->entry;
+ gh_actor_model *model=&entry->initialize.model.model;
+ gh_game_init_state *init=fixture->init;
+ gh_room_pools *pools=&fixture->pools;
+ int original;
+ /* Original request flags stay immutable while live state, phase and flags
+  * change. Auth must not depend on any state-by-state whitelist. */
+ uint8_t *actor=model->root.bytes;
+ const uint32_t state=word(actor+0x2f4),flags=word(actor+0x250),placement_flags=word(actor+0x1644);
+ put(actor+0x2f4,0xfefdfcfbu);put(actor+0x250,flags^0x02000000u);put(actor+0x1644,0xdeadbeefu);
+ C(gh_enemy_entry_model_is_r200(model));
+ gh_actor_model *copy=malloc(sizeof(*copy));C(copy);*copy=*model;
+ C(!gh_enemy_entry_model_is_r200(copy));copy->native_identity=copy;
+ C(!gh_enemy_entry_model_is_r200(copy));free(copy);
+ gh_enemy_entry *foreign=calloc(1,sizeof(*foreign));C(foreign);
+ model->enemy_entry=foreign;C(!gh_enemy_entry_model_is_r200(model));model->enemy_entry=entry;free(foreign);
+ const uint32_t handle=entry->handle;entry->handle=UINT32_MAX;
+ C(!gh_enemy_entry_model_is_r200(model));entry->handle=handle;
+ int foreign_object;uint32_t foreign_handle;
+ C(!gh_room_object_register(pools,&foreign_object,&foreign_object,GH_ROOM_OBJECT_ENEMY,9,&foreign_handle));
+ entry->handle=foreign_handle;C(!gh_enemy_entry_model_is_r200(model));entry->handle=handle;
+ C(!gh_room_object_unregister(pools,foreign_handle,&foreign_object));
+ init->enemy_actors[entry->slot]=NULL;C(!gh_enemy_entry_model_is_r200(model));
+ init->enemy_actors[entry->slot]=&entry->object;
+ const uint32_t placement=word(actor+0x640),dependency=word(actor+0x564);
+ put(actor+0x640,placement^1u);C(!gh_enemy_entry_model_is_r200(model));put(actor+0x640,placement);
+ put(actor+0x564,dependency^1u);C(!gh_enemy_entry_model_is_r200(model));put(actor+0x564,dependency);
+ C(gh_enemy_entry_model_is_r200(model));
+ C(!gh_actor_model_sound_borrow(model));
+ C(gh_enemy_entry_abort_prefix(entry)==GH_ACTOR_MODEL_BUSY&&
+    model->enemy_entry==entry&&gh_enemy_entry_model_is_r200(model));
+ C(!gh_actor_model_sound_return(model));
+ put(actor+0x2f4,state);put(actor+0x250,flags);put(actor+0x1644,placement_flags);
+ C(!gh_enemy_entry_abort_prefix(entry)&&!model->enemy_entry&&!gh_enemy_entry_model_is_r200(model));
+ /* Reentry establishes a fresh companion, then normal release clears it. */
+ C(gh_enemy_entry_002905d0(entry,&fixture->bindings,&fixture->request,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&
+    entry->frontier==0x28ebf0&&gh_enemy_entry_model_is_r200(model));
+ C(!gh_enemy_entry_abort_prefix(entry)&&!model->enemy_entry);
+ gh_test_r200_entry_destroy(fixture);
+ /* Original initial stamp0B has dep0201/df1 and must authenticate only after
+  * the actual model prefix publishes runtime alias0228, retaining request0201. */
+ fixture=gh_test_r200_entry_create(disc,0x0b);entry=fixture->entry;
+ model=&entry->initialize.model.model;actor=model->root.bytes;
+ C(entry->request.dependency_kind==0x201&&(entry->request.dependency_flags&1u)&&
+   word(actor+0x564)==0x228&&entry->initialize.model.occurrence==1&&
+   gh_enemy_entry_model_is_r200(model));
+ put(actor+0x564,0x201);C(!gh_enemy_entry_model_is_r200(model));put(actor+0x564,0x228);
+ C(gh_enemy_entry_model_is_r200(model));gh_test_r200_entry_destroy(fixture);
+ puts("PASS genuine R200 EntryEm sound-owner authentication, live state independence, copied/foreign/stale placement rejection, borrower-blocked release/retry and reentry");
+}
+
 int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&disc));size_t roomBytes,emBytes,coreBytes;uint8_t*roomData=load(disc,"st1/r100.dat",&roomBytes),*emData=load(disc,"em/em02.dat",&emBytes),*coreData=load(disc,"etc/core_usa.bin",&coreBytes);size_t elfBytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t*elf=malloc(elfBytes);C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elfBytes));uint64_t roomHash=hash(roomData,roomBytes),emHash=hash(emData,emBytes),coreHash=hash(coreData,coreBytes);gh_bundle roomBundle,coreBundle;C(!gh_bundle_open(roomData,roomBytes,&roomBundle)&&!gh_bundle_open(coreData,coreBytes,&coreBundle));gh_bundle_entry idd,ems;C(!gh_id_find_language_data(&coreBundle,&idd)&&!gh_bundle_find(&roomBundle,"EMS",0,&ems));
  gh_heap*heap;C(!gh_heap_create(64*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&roomBundle,heap));gh_game_init_state*init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);uint32_t frontier;C(!gh_hitarea_objects_construct_001fde00(init,&frontier));gh_boot_work work={0};work.room=0x100;work.phase569=2;uint32_t seDisabled=0x20000000;memcpy((uint8_t*)&work+0x5e4,&seDisabled,4);uint8_t saveBytes[GH_CORE_SAVE_BYTES];gh_core_save_view save={saveBytes,sizeof(saveBytes)};C(!gh_core_save_system_init(save));uint8_t state=0;float rate=1;C(!gh_game_init_002a5b18(init,&work,&state,&rate,save));rate=1;
  gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));gh_game_cockpit*cockpit;C(!gh_game_cockpit_create(runtime,ids,&init->random,&cockpit)&&!gh_game_cockpit_initialize_00140c88(cockpit,save));
@@ -359,6 +419,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
  uint8_t scenario=0,serial=255;gh_enemy_actor_bindings b={.entry={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,.work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=light.scalar+4,.save=save,.scenario14=&scenario,.factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE},.cockpit=cockpit,.ik=&ik,.actors=&actors,.atan_coeff=camera.atan_coeff,.canonical_rate=&rate,.solids=&solids,.default_heap=heap,.node_names=&names,.shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE},.numeric_policy=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE};
  gh_enemy_actor*enemy=calloc(1,sizeof(*enemy));C(enemy);gh_game_title_player*object=NULL;C(!fesetround(FE_TOWARDZERO));gh_actor_motion_status result=gh_enemy_actor_enter_002905d0(enemy,&b,&request,0,0,&object);printf("nativeEntry status%d frontier%08x stage%u original=%d\n",result,enemy->frontier,enemy->stage,object!=NULL);
  C(!result&&object==&enemy->entry.object&&enemy->stage==13&&enemy->final.complete&&fegetround()==FE_TOWARDZERO&&serial==0&&init->enemy_actors[0]==object&&enemy->entry.initialize.model.model.part_count==31&&enemy->entry.initialize.model.model.script.mesh_count==13);
+ C(enemy->entry.initialize.model.model.enemy_entry==&enemy->entry&&!gh_enemy_entry_model_is_r200(&enemy->entry.initialize.model.model));
  C(!gh_enemy_apply_saved_vitality_00294f34(object,savedHP));gh_game_mt after=init->random;C(!gh_enemy_actor_enter_002905d0(enemy,&b,&request,0,0,&object)&&!memcmp(&after,&init->random,sizeof(after))&&serial==0);gh_enemy_request other=request;other.entry_number++;C(gh_enemy_actor_enter_002905d0(enemy,&b,&other,0,0,&object)==GH_ACTOR_MOTION_BUSY&&!object);
  gh_bundle_entry pfd;C(!gh_bundle_find(&roomBundle,"PFD",0,&pfd));
  gh_scene_nearcheck navigation={0};
@@ -366,4 +427,5 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
  verify_move(enemy,elf,elfBytes,&navigation,disc);
  gh_scene_nearcheck_release(&navigation);
  C(!gh_enemy_actor_shutdown_native(enemy)&&!init->enemy_top&&!init->enemy_last&&gh_collision_solid_units_empty(&solids)&&!gh_collision_pair_shapes_have_live(&pairs));free(enemy);C(!fesetround(FE_TONEAREST));
+ verify_r200_sound_owner(disc);
  gh_scene_ray_triangle_state_release(&actors);C(!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_pairs_release(&pairs));C(!gh_game_cockpit_destroy(cockpit));gh_id_runtime_destroy(runtime);free(ids);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));C(roomHash==hash(roomData,roomBytes)&&emHash==hash(emData,emBytes)&&coreHash==hash(coreData,coreBytes));free(init);free(elf);free(coreData);free(emData);free(roomData);gh_disc_close(disc);puts("PASS actualR100 firstEMS->sameRoomSave/request->202/20A fulloriginal2022D0 Initreturn1/nativeEntryactor; 31parts/13nodes/realIKrays/6HitArea/9shapes/sourceimmutable/idempotent/scopedcleanup; original Move gates/heading/HitAreas/state0 rank; LOS and target ray blocked R100 PFD route 72->45->46->84->47->48, waypoint45, 387 original Move returns with horizontal motion, 2705D8 choice, 211C08 turn, canonical 2CB418 no-bank branch, and one real MT word for the living-target 268068 choice, scaled 214298 yaw, next attached sound 2CBA48");return 0;}
