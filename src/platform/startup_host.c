@@ -110,6 +110,8 @@ struct gh_startup_host {
     uint64_t ticks;
 #ifdef GH_NATIVE_STARTUP_QA
     uint8_t qa_r105_exit_fixture;
+    uint8_t qa_r100_roulette_observed;
+    uint64_t qa_r100_roulette_signature;
 #endif
     DWORD owner_thread;
     void *owner_fiber;
@@ -1280,7 +1282,7 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
     gh_game_pl_camera *camera=active_scene_camera(h,s.pl_camera);
     gh_scene_aux_status aux=GH_AUX_OK;
     if(address==0x125f38&&argument==14&&
-       (h->work.room==0x103||h->work.room==0x104||h->work.room==0x200))
+       (h->work.room==0x100||h->work.room==0x103||h->work.room==0x104||h->work.room==0x200))
         return gh_game_services_roulette_command_00125f38(h->services,argument,frontier);
     if(address==0x306528&&argument==9&&h->work.room==0x100){
         gh_effect_create_call *effect=&h->enemy_light_effect;
@@ -1909,6 +1911,49 @@ static int update_state4(void *context,gh_game_loop *loop)
         .action_native=&h->action_bindings,.player_hit_pause_words=h->player_hit_pause_words};
     h->event_link_relative=0;
     gh_scene_step_status e=gh_game_scene_step_002a6690(s.step,&b);
+#ifdef GH_NATIVE_STARTUP_QA
+    if(h->work.room==0x100&&h->game_loop.game_state[0]==4){
+        size_t size=0;
+        const uint8_t *fields=gh_game_cockpit_fields(s.cockpit,&size);
+        if(fields&&size>=0xea0+0x424){
+            const uint8_t *wheel=fields+0xea0;
+            uint16_t mode,phase,count,cursor;
+            uint32_t pressed;
+            memcpy(&mode,wheel+0x41e,2);memcpy(&phase,wheel+0x420,2);
+            memcpy(&count,wheel+0x3b2,2);memcpy(&cursor,wheel+0x422,2);
+            memcpy(&pressed,(const uint8_t *)&h->work+0x1a4,4);
+            if(count<=35&&(!count||cursor<count)&&(mode||h->qa_r100_roulette_observed)){
+                uint64_t signature=(uint64_t)mode|((uint64_t)phase<<16)|
+                    ((uint64_t)count<<32)|((uint64_t)cursor<<48);
+                signature=signature*UINT64_C(1099511628211)^(mode==2?pressed:0);
+                for(unsigned i=0;i<count;++i){
+                    uint16_t command;
+                    memcpy(&command,wheel+0x36c+2*i,2);
+                    signature=signature*UINT64_C(1099511628211)^command;
+                    signature=signature*UINT64_C(1099511628211)^wheel[0x3fa+i];
+                }
+                if(!h->qa_r100_roulette_observed||signature!=h->qa_r100_roulette_signature){
+                    const int highlight=count?(int)((cursor+1u)%count):-1;
+                    const int confirmed=gh_game_cockpit_roulette_result_001451e0(s.cockpit);
+                    fprintf(stderr,"QA_R100_ROULETTE {\"tick\":%llu,\"mode\":%u,\"phase\":%u,"
+                        "\"count\":%u,\"cursor\":%u,\"highlight\":%d,\"pressed\":%u,\"confirmed\":%d,\"choices\":[",
+                        (unsigned long long)h->ticks,(unsigned)mode,(unsigned)phase,
+                        (unsigned)count,(unsigned)cursor,highlight,pressed,confirmed);
+                    for(unsigned i=0;i<count;++i){
+                        uint16_t command;
+                        memcpy(&command,wheel+0x36c+2*i,2);
+                        fprintf(stderr,"%s%u",i?",":"",(unsigned)command);
+                    }
+                    fprintf(stderr,"],\"disabled\":[");
+                    for(unsigned i=0;i<count;++i)fprintf(stderr,"%s%u",i?",":"",wheel[0x3fa+i]&1u);
+                    fprintf(stderr,"]}\n");
+                    h->qa_r100_roulette_observed=1;
+                    h->qa_r100_roulette_signature=signature;
+                }
+            }
+        }
+    }
+#endif
     if(e){
         const char *module=gh_game_services_frontier_module(h->services);
         if(h->event_link_relative && s.step->frontier==h->event.frontier)module="event.rel";

@@ -1062,7 +1062,7 @@ static int north_counter_player_take(const gh_player_frame_bindings *bindings,gh
     const gh_game_mt random_before=init->random;
     gh_player_frame_bindings isolated=*bindings;
     isolated.damage_sound=NULL;
-    for(unsigned variant=0;variant<7;++variant){
+    for(unsigned variant=0;variant<17;++variant){
         memcpy(source,source_before,sizeof(source_before));
         memcpy(player,player_before,sizeof(player_before));
         memcpy(take,take_before,sizeof(take_before));
@@ -1092,17 +1092,37 @@ static int north_counter_player_take(const gh_player_frame_bindings *bindings,gh
         save[0x1f]=1;
         memcpy(init->heat,&(float){100},4);
         memset(init->heat+4,0,sizeof(init->heat)-4);
+        const int combo=variant>=7;
+        const uint32_t selected_power=combo?(variant==8?10:5):power;
+        const uint32_t selected_kind=combo&&variant!=8?0x3d:0x37;
+        if(combo){
+            source[0x1650]=variant==11?4:5;
+            memcpy(source+0x640,&(uint16_t){variant==13?9:10},2);
+            memcpy(source+0x16c4,&(uint32_t){variant==12?5:6},4);
+            memcpy(source+0x2f4,&(uint32_t){variant==16?0x1600:0x00011600},4);
+            memcpy(source+0x1874,&(uint32_t){variant==15?6:5},4);
+            memcpy(source+0x1878,&(uint32_t){0x3d},4);
+            memcpy(source+0x1884,&(uint32_t){0},4);
+            memcpy(source+0x1888,&(uint32_t){10},4);
+            memcpy(source+0x188c,&(uint32_t){0x37},4);
+            memcpy(source+0x1890,&(uint32_t){UINT32_MAX},4);
+            memcpy(source+0x1894,&(uint16_t){0},2);
+            memcpy(take+0x46,&(uint16_t){(uint16_t)selected_kind},2);
+            memcpy(take+0x4c,&(uint32_t){variant==14?6:selected_power},4);
+            memcpy(player+0x54a,&(uint16_t){variant==9?1:variant==10?12:100},2);
+        }
         gh_game_player_frame frame={.b=isolated,.bound=1,.stage=10,.damage_stage=4,
-            .pending_damage=(int32_t)power,.pending_damage_kind=0x37};
+            .pending_damage=(int32_t)selected_power,.pending_damage_kind=(uint16_t)selected_kind};
         const gh_player_frame_status status=gh_game_player_frame_00108ab0(&frame,&isolated);
-        const int rejected=variant>=3&&variant<=5;
-        const unsigned old_hp=variant==2?12:100;
+        const int rejected=(variant>=3&&variant<=5)||variant>=11;
+        const unsigned old_hp=variant==2||variant==10?12:variant==9?1:100;
         if(rejected){
             CHECK(status==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x12c0f8&&
                 frame.damage_stage==4&&(word(player+0x548)>>16)==old_hp&&
                 (word(save+0x1c)&0xffffu)==4500&&!word(init->heat+4));
         }else{
-            const unsigned next_hp=variant==2?1:variant==1?73:82;
+            const unsigned next_hp=variant==9?0:variant==10?7:variant==8?91:variant==7?95:
+                variant==2?1:variant==1?73:82;
             CHECK(status==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2cba48&&
                 frame.damage_stage==6&&(word(player+0x548)>>16)==next_hp&&
                 (word(save+0x1c)&0xffffu)==4340&&word(init->heat+4));
@@ -1119,7 +1139,7 @@ static int north_counter_player_take(const gh_player_frame_bindings *bindings,gh
     memcpy(save,save_before,bindings->save.size);
     memcpy(init->heat,heat_before,sizeof(heat_before));
     free(save_before);
-    puts("PASS north EM00 counter Take37 ledger20/boosted30, HP floor, score, retry and scoped rejection");
+    puts("PASS north EM00 counter Take37 ledger20/boosted30 and combo16 Take3D/5 + Take37/10, lethal HP, score, retry and scoped rejection");
     return 0;
 }
 
@@ -1839,12 +1859,140 @@ static gh_effect_status capture_knockdown(void *ctx,const gh_effect_trans_packet
     ++*n;
     return GH_EFFECT_OK;
 }
+static int stamp10_roulette_ledger(const gh_enemy_actor_bindings *b,gh_enemy_actor *enemy,
+    const gh_title_player_view *player,const gh_hitarea_frame_bindings *lb,gh_hitarea_frame *ledger)
+{
+    uint8_t *e=enemy->entry.object.view.bytes;
+    uint8_t saved[0x1944],saved_heat[sizeof(b->entry.init->heat)],projectile_bytes[0x630]={0};
+    memcpy(saved,e,sizeof(saved));
+    memcpy(saved_heat,b->entry.init->heat,sizeof(saved_heat));
+    const gh_game_mt saved_random=b->entry.init->random;
+    const uint32_t saved_dependency=enemy->entry.request.dependency_kind;
+    gh_title_player_view projectile={0};
+    CHECK(!gh_om3be_construct_001b8ff8(projectile_bytes,sizeof(projectile_bytes),&projectile));
+    memcpy(projectile_bytes+0x2fe,&(uint16_t){0x3be},2);
+    memcpy(projectile_bytes+0x610,&(uint32_t){0x2c},4);
+    memcpy(projectile_bytes+0x80,b->shapes.math->identity,64);
+    const uint8_t *record,*center;
+    gh_collision_pair_shape sphere;
+    CHECK(!gh_hitarea_node_at(&enemy->hitareas.units[0],0,&record,&sphere)&&
+        !gh_collision_pair_shape_position(&sphere,&center));
+    memcpy(projectile_bytes+0xb0,center,12);
+    gh_hitarea_object give={0};
+    int present,index;
+    uint32_t pc;
+    const uint32_t zero[3]={0};
+    CHECK(!gh_hitarea_object_create_001fe0e8(b->entry.init,&projectile,0,&give,&present,&pc)&&present);
+    CHECK(!gh_hitarea_add_sphere_001fdaf0(&give,&b->shapes,projectile_bytes+0x80,
+        zero,0x3f000000,&index,&pc)&&index>=0);
+    memcpy(give.bytes+0x40,&(uint32_t){UINT32_MAX},4);
+    memcpy(give.bytes+0x44,&(uint16_t){0},2);
+    memcpy(give.bytes+0x46,&(uint16_t){0x27},2);
+    memcpy(give.bytes+0x4c,&(uint32_t){80},4);
+    /* The actual OM3BE subtype2C publishes its Give through the ordinary
+     * pair/Take owner relation. Never substitute a PL00 source pointer. */
+    memcpy(e+0x54c,&(float){0},4);
+    CHECK(!gh_collision_pairs_step_002b9d58(b->shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc));
+    CHECK(!gh_hitarea_frame_resume_bound_001fdfd8(b->entry.init,b->entry.work,1,
+        GH_STATIC_BINARY32_REFERENCE,ledger,lb,&pc));
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    const gh_title_player_view *source;
+    CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&projectile&&
+        body->bytes[0x46]==0x27&&word(body->bytes+0x4c)==80&&word(body->bytes+0x40)==UINT32_MAX);
+    for(unsigned mode=0;mode<12;++mode){
+        memcpy(e,saved,sizeof(saved));
+        memset(b->entry.init->heat,0,sizeof(saved_heat));
+        memcpy(b->entry.init->heat,&(float){100},4);
+        gh_game_mt_seed_0030f2b0(&b->entry.init->random,4);
+        const gh_game_mt initial=b->entry.init->random;
+        gh_game_mt expected=initial;
+        uint32_t draw;
+        CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+        const unsigned stun=15u<<(draw&1u);
+        for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+        enemy->entry.request.dependency_kind=0x200;
+        memcpy(e+0x564,&(uint32_t){mode==4?0x201:0x200},4);
+        memcpy(e+0x640,&(uint16_t){mode==3?9:10},2);
+        e[0x1650]=mode==1?4:5;
+        memcpy(e+0x16c4,&(uint32_t){mode==2?5:6},4);
+        memcpy(e+0x2f4,&(uint32_t){0x01010700},4);
+        if(mode==5)e[0x2f5]=8;
+        if(mode==6)e[0x2f6]=0;
+        if(mode==7)e[0x2f7]=0;
+        memcpy(e+0x54a,&(uint16_t){74},2);
+        memcpy(e+0x54c,&(float){0},4);
+        memset(e+0x3ac,0,2);
+        memset(e+0x17ca,0,2);
+        memset(e+0x770,0,4);
+        memset(e+0x1734,0,4);
+        memset(e+0x1740,0,4);
+        memset(e+0x17cc,0,4);
+        memset(e+0x5b4,0,4);
+        memset(e+0x17a4,0,8);
+        memcpy(e+0x16d0,&(uint32_t){0x04200102},4);
+        memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+        memcpy(e+0x16e8,&(uint32_t){mode==11?195:175},4);
+        memset(e+0x16ec,0,4);
+        e[0x17bd]=1;
+        memcpy(projectile_bytes+0x2fe,&(uint16_t){mode==9?0x3bd:0x3be},2);
+        memcpy(body->bytes+0x4c,&(uint32_t){mode==10?79:80},4);
+        gh_enemy202_hit_call hit={0};
+        gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,mode==8?4:5,&pc);
+        if(mode&&mode<11){
+            CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x20a178&&!hit.phase&&
+                (word(e+0x548)>>16)==74&&!word(b->entry.init->heat+4)&&
+                !memcmp(&initial,&b->entry.init->random,sizeof(initial)));
+            if(mode<=4){
+                CHECK(gh_enemy202_hit_stun_0028ed28(enemy,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&
+                    pc==0x208f34&&!word(e+0x5b4));
+                gh_enemy202_hit_call impact={.phase=9,.effect=0x27};
+                CHECK(gh_enemy202_impact_00271810(&impact,enemy,player,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&
+                    pc==0x271810&&impact.phase==9&&!memcmp(&initial,&b->entry.init->random,sizeof(initial)));
+            }
+            continue;
+        }
+        if(mode==11){
+            CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x26ecd0&&hit.phase==3&&
+                !(word(e+0x548)>>16)&&word(e+0x17b4)==80&&word(b->entry.init->heat+4)==0x40400000);
+            memcpy(e+0x16e8,&(uint32_t){175},4);
+            status=gh_enemy202_hit_0020a178(&hit,enemy,player,5,&pc);
+        }
+        fprintf(stderr,"stamp10 Roulette mode%u status%u pc%08x phase%u hp%u old%u damage%u total%u/%u state%08x pressure%u heat%08x rng%u\n",
+            mode,status,pc,hit.phase,word(e+0x548)>>16,word(e+0x17ac),word(e+0x17b4),
+            word(e+0x17a4),word(e+0x17a8),word(e+0x2f4),word(e+0x16e8),
+            word(b->entry.init->heat+4),b->entry.init->random.index);
+        CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&hit.effect==0x27&&
+            !(word(e+0x548)>>16)&&word(e+0x17ac)==74&&word(e+0x17b4)==80&&
+            word(e+0x17a4)==80&&word(e+0x17a8)==80&&word(e+0x2f4)==0x301&&
+            word(e+0x16e8)==195&&word(b->entry.init->heat+4)==0x40400000&&
+            !memcmp(&initial,&b->entry.init->random,sizeof(initial)));
+        CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,5,&pc)&&
+            word(e+0x17a4)==80&&word(b->entry.init->heat+4)==0x40400000);
+        CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(e+0x5b4)==stun);
+        hit.phase=9;
+        CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10&&
+            hit.impact.bank==0x58&&hit.impact.index==0x10&&hit.impact.scale==1&&
+            hit.impact.mode==-1&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+        const gh_enemy202_hit_call completed=hit;
+        CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&
+            !memcmp(&completed,&hit,sizeof(hit))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    }
+    CHECK(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&give,&pc));
+    CHECK(!gh_hitarea_forget_actor_native(b->entry.init,&projectile));
+    memcpy(e,saved,sizeof(saved));
+    memcpy(b->entry.init->heat,saved_heat,sizeof(saved_heat));
+    b->entry.init->random=saved_random;
+    enemy->entry.request.dependency_kind=saved_dependency;
+    puts("PASS Roulette14 OM3BE Give27 power80 -> stamp10 lethal Take/stun/impact, 10 scoped negatives and pressure retry");
+    return 0;
+}
 static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *enemy,
     gh_game_title_player *player, gh_actor_model *model, const uint8_t *pl, size_t pl_size,
     const uint8_t *elf, size_t elf_size, gh_game_player_init_tail *tail, camera_target_fixture *resolver,
     const gh_hitarea_frame_bindings *lb, gh_hitarea_frame *ledger, const gh_effect_create_bindings *effect, const gh_room_state *room, const gh_enemy_ems_live *live, int mode)
 {
     uint8_t *p=player->view.bytes, *e=enemy->entry.object.view.bytes;
+    if(mode==2)CHECK(!stamp10_roulette_ledger(b,enemy,&player->view,lb,ledger));
     gh_motion_ik_globals ik={0};
     gh_frame_random random={0};
     bridge backend={.triangle=1};

@@ -971,7 +971,7 @@ def main():
 
     def compile_extra_test(test):
         name, source, _ = test
-        if name == "se-adx-sequence":
+        if name in ("se-adx-sequence", "game-enemy-6b-sound"):
             transport = [recording_sequence_voice_object]
         else:
             transport = [recording_voice_object] if name in recording_transport_tests else []
@@ -1059,10 +1059,10 @@ def main():
             functions = ("play", "active", "stop", "voice_gain", "voice_pitch_ratio")
             symbols = ["-Dgh_audio_output_" + name + "=__wrap_gh_audio_output_" + name
                        for name in functions]
-            if recorded - {"se-adx-sequence"}:
+            if recorded - {"se-adx-sequence", "game-enemy-6b-sound"}:
                 compile_object("compile-se-voice-recording-transport",
                                "src/core/se_voice.c", recording_voice_object, symbols)
-            if "se-adx-sequence" in recorded:
+            if recorded.intersection(("se-adx-sequence", "game-enemy-6b-sound")):
                 compile_object("compile-se-voice-recording-sequence", "src/core/se_voice.c",
                                recording_sequence_voice_object,
                                [*symbols,

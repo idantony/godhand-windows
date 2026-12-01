@@ -6544,7 +6544,7 @@ gh_scene_step_status gh_game_services_roulette_command_00125f38(gh_game_services
  *frontier=0x125f38;
  gh_title_player_view *player=&s->title_player.view;
  uint8_t *p=player->bytes;
- if(command!=14||(s->b.work->room!=0x103&&s->b.work->room!=0x104&&s->b.work->room!=0x200)||
+ if(command!=14||(s->b.work->room!=0x100&&s->b.work->room!=0x103&&s->b.work->room!=0x104&&s->b.work->room!=0x200)||
     !p||player->size<0x1660||
     p[0x2f4]||p[0x2f5]!=0x2b||p[0x2f6]!=1||p[0x2f7]||!s->b.sound_control)
   return GH_SCENE_STEP_UNSUPPORTED;
@@ -6838,8 +6838,10 @@ static const gh_title_player_view *player_roulette_target_owner(void *context,ui
  gh_game_services *s=context;
  gh_enemy_ems_live live;
  const unsigned room=s->b.work->room;
- if((room!=0x104&&room!=0x200)||gh_enemy_ems_live_at(s->enemies,handle,&live)||
-    !live.enemy202||!live.actor)return NULL;
+ if((room!=0x100&&room!=0x104&&room!=0x200)||gh_enemy_ems_live_at(s->enemies,handle,&live)||
+    !live.actor)return NULL;
+ if(room==0x100)return live.model&&(live.enemy202||live.devil)?&live.actor->view:NULL;
+ if(!live.enemy202)return NULL;
  const gh_enemy_request *request=&live.enemy202->entry.request;
  if(room==0x104&&!gh_enemy203_is_r104_entry(request,room))return NULL;
  if(room==0x200&&!gh_enemy201_is_r200_entry(request,room))return NULL;
@@ -6853,7 +6855,7 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
   const gh_player_tail_target_slot *slot=&s->player_target_644;
   gh_enemy_ems_live live;
   const uint8_t *player=s->title_player.view.bytes;
-  const int room_target=(s->b.work->room==0x104||s->b.work->room==0x200)&&
+  const int room_target=(s->b.work->room==0x100||s->b.work->room==0x104||s->b.work->room==0x200)&&
       player_roulette_target_owner(s,slot->expected_guest_token)==r->actor;
   if((s->b.work->room!=0x103&&!room_target)||player[0x2f4]||player[0x2f5]!=0x2b||
      slot->view!=r->actor||!slot->expected_guest_token||r->parameter_bits||r->kind!=0x61||

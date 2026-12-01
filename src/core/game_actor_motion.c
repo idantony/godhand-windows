@@ -81,7 +81,12 @@ static gh_actor_motion_status capture_blend(gh_actor_motion*s)
 int gh_actor_motion_mirror_supported(const gh_actor_model *model){
  if(!model||!model->root.bytes||model->root.size<0x642||!model->work||model->work->room!=0x100)return 0;
  const uint8_t *p=model->root.bytes;
- return half(p+0x2fe)==0x220&&rd(p+0x564)==0x220&&half(p+0x640)==0xff;
+ const int devil=half(p+0x2fe)==0x220&&rd(p+0x564)==0x220&&half(p+0x640)==0xff;
+ const int west_recoil=model->root.size>0x17c3&&model->root.original_vtable214==0x4479c8&&
+    half(p+0x2fe)==0x202&&rd(p+0x564)==0x200&&half(p+0x640)==10&&
+    p[0x1650]==5&&rd(p+0x16c4)==6&&rd(p+0x17b4)==80&&!half(p+0x54a)&&
+    (half(p+0x2f4)==0x0301||half(p+0x2f4)==0x0401||half(p+0x2f4)==0x0102)&&p[0x17c3];
+ return devil||west_recoil;
 }
 
 unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)

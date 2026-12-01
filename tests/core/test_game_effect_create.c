@@ -96,6 +96,61 @@ static void test_r105_em00_trail(gh_disc *disc, gh_heap *heap, const void *core,
     puts("PASS R105 EM00 CORE 58:46: six original EST rows, live model attachment, room and owner rejection");
 }
 
+static void test_r100_stamp10_recoil(gh_disc *disc,gh_heap *heap,const void *core,size_t core_size)
+{
+ size_t room_bytes,resource_bytes;
+ uint8_t *room_data=load(disc,"st1/r100.dat",&room_bytes),*resource=load(disc,"em/em00.dat",&resource_bytes);
+ gh_bundle room;gh_room_pools pools={0};gh_boot_work work={.room=0x100};
+ gh_game_title_player enemy={0};int original;uint32_t fog=0;
+ C(!gh_bundle_open(room_data,room_bytes,&room)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
+ C(!gh_enemy202_allocate_003130e0(&enemy,heap,&work,&original)&&original);
+ uint8_t *actor=enemy.view.bytes;
+ memcpy(actor+0x2fe,&(uint16_t){0x202},2);put(actor+0x564,0x200);
+ gh_object_view view={.bytes=resource,.kind=0x202,.size=resource_bytes,
+     .file_extent=resource_bytes,.file_extent_known=1};
+ gh_enemy_model loaded={0};
+ C(!gh_enemy_model_initialize_00208268(&loaded,&enemy.view,&view,&work,&pools,
+     heap,&fog,GH_STATIC_BINARY32_REFERENCE,&original)&&original);
+ uint8_t *esp=calloc(1,0x100180),*emitters=calloc(1,0x26060);
+ gh_game_effects *effects=calloc(1,sizeof(*effects));
+ C(esp&&emitters&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,
+     emitters,0x26060,core,core_size,&room));
+ gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,10);
+ gh_effect_create_bindings bindings={.storage={.effects=effects,.esp=esp,.emitters=emitters,
+     .esp_bytes=0x100180,.emitter_bytes=0x26060},.work=&work,.random=&random,.model=&loaded.model};
+ const uint32_t identity[]={0x202,0x200,10,5,6,80,0};
+ for(unsigned trial=0;trial<8;++trial){
+  uint32_t fields[7];memcpy(fields,identity,sizeof(fields));if(trial)++fields[trial-1];
+  memcpy(actor+0x2fe,&(uint16_t){(uint16_t)fields[0]},2);put(actor+0x564,fields[1]);
+  memcpy(actor+0x640,&(uint16_t){(uint16_t)fields[2]},2);actor[0x1650]=(uint8_t)fields[3];
+  put(actor+0x16c4,fields[4]);put(actor+0x17b4,fields[5]);
+  memcpy(actor+0x54a,&(uint16_t){(uint16_t)fields[6]},2);put(actor+0x2f4,0x0301);
+  const gh_game_mt initial=random;gh_effect_create_call call={0};
+  const gh_effect_status status=gh_effect_create_enemy_knockdown_002a8608(&call,&enemy.view,4);
+  C(status==(trial?GH_EFFECT_UNSUPPORTED:GH_EFFECT_OK)&&!memcmp(&initial,&random,sizeof(random)));
+  if(trial)C(!call.active&&!w(emitters+0x26000));
+ }
+ memcpy(actor+0x2fe,&(uint16_t){0x202},2);put(actor+0x564,0x200);
+ memcpy(actor+0x640,&(uint16_t){10},2);actor[0x1650]=5;put(actor+0x16c4,6);
+ put(actor+0x17b4,80);memcpy(actor+0x54a,&(uint16_t){0},2);put(actor+0x2f4,0x0301);
+ for(unsigned index=4;index<=8;index+=4){
+  gh_effect_view est;C(!gh_effect_est_at_00306030(effects,0x58,index,&est));
+  const unsigned count=index==4?1:2;C(est.size>=16+count*0x2f0&&w(est.bytes+4)==count);
+  gh_effect_create_call call={0};
+  C(!gh_effect_create_enemy_knockdown_002a8608(&call,&enemy.view,index)&&
+    !gh_game_effect_create_00306528(&call,&bindings)&&call.complete&&call.row==count);
+  for(unsigned i=0;i<count;++i){
+   const unsigned slot=index==4?i:i+1;gh_effect_emitter_view emitter;
+   C(!gh_effect_create_emitter_at(effects,slot,&emitter)&&emitter.record.bytes==est.bytes+16+i*0x2f0&&
+     emitter.actor->bytes==actor&&emitter.model==&loaded.model&&gh_effect_knockdown_emitter_is_bound(&emitter));
+  }
+ }
+ gh_effect_create_forget_on_owner_destroy(effects);
+ C(!gh_enemy_model_release_prefix(&loaded)&&!gh_game_title_player_release(&enemy)&&!gh_game_room_pools_release(&pools));
+ free(effects);free(esp);free(emitters);free(resource);free(room_data);
+ puts("PASS stamp10 recoil CORE58:04/08 actual EST rows, model consumers and seven identity rejections");
+}
+
 static void test_om324_break(const void *core,size_t core_size,const gh_bundle *room,
  const void *elf,size_t elf_size)
 {
@@ -243,5 +298,6 @@ int main(int argc,char**argv){C(argc==3);context c={0};FILE*f=fopen(argv[2],"rb"
  /* Native host destruction detaches only metadata, never fake kills slots. */
  test_om324_break(core,core_size,&bundle,c.elf,c.elf_size);
  test_r105_em00_trail(d,c.heap,core,core_size);
+ test_r100_stamp10_recoil(d,c.heap,core,core_size);
  gh_effect_create_forget_on_owner_destroy(effects);C(!effects->native&&w(emit+0x26000)==0xfffffffe);free(effects);free(esp);free(emit);free(core);
  C(!gh_hitarea_shapes_abort(init,&frontier)&&!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_solid_units_shutdown(&solids,&frontier));gh_game_player_child_attachment_clear(&attachment);c.publication=NULL;C(!gh_game_player_child_release_prefix(&child)&&!gh_actor_model_release(&c.model)&&!gh_game_player_factory_release_prefix(&factory)&&!gh_collision_pairs_release(&pairs)&&!gh_game_world_light_release_presets(light));free(light);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(c.heap)&&!gh_heap_destroy(c.heap));free(hair);free(pl);free(room);free(init);free(c.elf);gh_disc_close(d);puts("PASS actualISO effects2E eleven realtype0 constructors/partbinds/virtualInit/RNG/occupancy/typedrelease; effect21 ten real Init incl boundedunattachedidentity/retry/cleanup; OM324 actual3-row bank0/1C world transform");return 0;}

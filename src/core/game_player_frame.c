@@ -1337,6 +1337,19 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      w(source->bytes+0x1874)==20&&w(source->bytes+0x1878)==0x37&&
      (north_power==20||(north_power==30&&(int32_t)w(source->bytes+0x16ec)>0))&&
      s->pending_damage_kind==0x37&&s->pending_damage==(int32_t)north_power;
+   /* The dependency0200 default at21FF50 authors Give3D/power5 and
+    * Give37/power10 separately (2609E0/2609F8). Consume their published
+    * Take power without changing 12C0F8's original lethal-HP rule. */
+   const int north_em00_combo=b->work->room==0x100&&source_kind==0x202&&dependency==0x200&&
+     source->size>=0x1896&&stamp==10&&home_mode==6&&source->bytes[0x1650]==5&&
+     source_move==0x1600&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&
+     !w(source->bytes+0x1870)&&w(source->bytes+0x1874)==5&&w(source->bytes+0x1878)==0x3d&&
+     w(source->bytes+0x187c)==UINT32_MAX&&!half(source->bytes+0x1880)&&
+     !w(source->bytes+0x1884)&&w(source->bytes+0x1888)==10&&w(source->bytes+0x188c)==0x37&&
+     w(source->bytes+0x1890)==UINT32_MAX&&!half(source->bytes+0x1894)&&
+     override_bank==UINT32_MAX&&!cue&&!residual&&
+     ((s->pending_damage_kind==0x3d&&north_power==5&&s->pending_damage==5)||
+      (s->pending_damage_kind==0x37&&north_power==10&&s->pending_damage==10));
    const int opening_em00_short=opening_em00&&!w(source->bytes+0x5f4)&&
      w(source->bytes+0x1874)==15&&w(source->bytes+0x1878)==0x37&&w(take+0x4c)==15;
    const int short_hit=s->pending_damage_kind==0x37&&
@@ -1420,7 +1433,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
       !em03_fall&&!arena_hit&&!em14_sphere&&!em0a_override&&!em0a_kick&&!em0a_reverse&&!em0a_wide&&
       !west_em0a_timed&&!west_em0a_reverse&&!west_em0a_face_kick&&
       (b->work->room!=0x100||(!short_hit&&!stamp19_fall&&!wave_fall&&!west_formation_fall&&
-       !west_em02_capture&&!west_combo&&!devil_melee&&!devil_combo&&!r100_em00_timed&&!north_em00_short)))
+       !west_em02_capture&&!west_combo&&!devil_melee&&!devil_combo&&!r100_em00_timed&&!north_em00_short&&!north_em00_combo)))
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
   }
   gh_player_frame_status status=damage_hp_0012c0f8(s,s->pending_damage);
@@ -2496,10 +2509,16 @@ static gh_player_frame_status roulette_open_00125048(gh_game_player_frame *s)
  unsigned rank;
  if(gh_core_save_game_level_001fa010(b->save,b->elf,b->elf_bytes,&rank))
   return fail(s,0x1fa010,GH_PLAYER_FRAME_UNSUPPORTED);
- /* This original ordinary-rank encounter has no bonus, alternate costume,
-  * special unlock or debug-injected commands. */
- if((w(work+0x58c)&0x80000u)||(w(work+0x594)&2u)||rank>2||(b->save.bytes[0xae]&1u))
+ const int west=b->work->room==0x100;
+ const unsigned costume=b->save.bytes[0xae];
+ const int debug_rows=(w(work+0x58c)&0x80000u)!=0;
+ const int unlock_rows=(w(work+0x594)&2u)!=0;
+ if(debug_rows||(!west&&(unlock_rows||rank>2||(costume&1u))))
   return fail(s,0x125048,GH_PLAYER_FRAME_UNSUPPORTED);
+ const int bonus_check=west&&(int8_t)b->save.bytes[0x1f]!=2&&rank>=2;
+ const int bonus_room=bonus_check&&work[0x5b1];
+ if(bonus_check&&!bonus_room&&(w(b->save.bytes+0x14)&0x04000000u))
+  return fail(s,0x125174,GH_PLAYER_FRAME_UNSUPPORTED);
  gh_player_target target={.handle=w(p+0x640)};
  uint32_t pc=0;
  float squared=999800.06f;
@@ -2525,16 +2544,25 @@ static gh_player_frame_status roulette_open_00125048(gh_game_player_frame *s)
  unsigned used=0;
  gh_game_mt random=b->init->random;
  for(unsigned group=0;group<3;group++){
-  uint8_t commands[19];
+  uint8_t commands[20];
   unsigned count=0;
+  const int alternate_costume=west&&costume<8&&(costume&1u);
   for(unsigned i=0;i<source_count[group];i++){
    uint32_t id;
    if(!elf_word(b,source_address[group]+i*4,&id)||id>=sizeof(icon))
     return fail(s,0x125048,GH_PLAYER_FRAME_ARGUMENT);
-   if(roulette_unlocked(b->save,id))commands[count++]=(uint8_t)id;
+   if(group==2&&id==6&&alternate_costume)continue;
+   if(roulette_unlocked(b->save,id)||(west&&unlock_rows))commands[count++]=(uint8_t)id;
   }
-  /* The original performs eleven passes over group0, ten over groups1/2. */
-  for(unsigned pass=0;pass<(group?10u:11u);pass++){
+  if(west){
+   if(group==0&&bonus_room)commands[count++]=15;
+   if(group==2){
+    if(rank>=3)commands[count++]=11;
+    if(alternate_costume)commands[count++]=24;
+   }
+  }
+  /* The actual R100 ELF 1253D0/125438/1254A8 shuffles each group ten times. */
+  for(unsigned pass=0;pass<(west||group?10u:11u);pass++){
    for(unsigned i=0;i<count;i++){
     uint32_t draw;
     if(gh_game_mt_next_0030f348(&random,&draw))
@@ -2594,7 +2622,7 @@ static gh_player_frame_status roulette_00114608(gh_game_player_frame *s)
  uint8_t *p=actor->bytes;
  const gh_player_idle_input_bindings *input=b->idle_input_bindings;
  uint32_t pc=0;
- if((b->work->room!=0x103&&b->work->room!=0x104&&b->work->room!=0x200)||p[0x2f7]||p[0x2f6]>1)
+ if((b->work->room!=0x100&&b->work->room!=0x103&&b->work->room!=0x104&&b->work->room!=0x200)||p[0x2f7]||p[0x2f6]>1)
   return fail(s,0x114608,GH_PLAYER_FRAME_UNSUPPORTED);
  if(!input||input->targets.player!=actor||!actor->alias_f0)
   return fail(s,0x124540,GH_PLAYER_FRAME_ARGUMENT);
@@ -2676,7 +2704,7 @@ static gh_player_frame_status roulette_00114608(gh_game_player_frame *s)
     const gh_game_title_player *boss=b->init->enemy_r103_boss[i];
     if(boss&&boss->view.bytes==target.view.bytes)owner=&boss->view;
    }
-   if(!owner&&(b->work->room==0x104||b->work->room==0x200)&&b->roulette_target_owner)
+   if(!owner&&(b->work->room==0x100||b->work->room==0x104||b->work->room==0x200)&&b->roulette_target_owner)
     owner=b->roulette_target_owner(b->effect_context,target.handle);
    if(!owner||owner->bytes!=target.view.bytes)return fail(s,0x12cc70,GH_PLAYER_FRAME_UNSUPPORTED);
    put(p+0x644,target.handle);
@@ -2800,7 +2828,7 @@ static gh_player_frame_status roulette_shot_00112a48(gh_game_player_frame *s)
  gh_title_player_view *actor=&b->player->view;
  uint8_t *p=actor->bytes;
  uint32_t pc=0;
- if((b->work->room!=0x103&&b->work->room!=0x104&&b->work->room!=0x200)||
+ if((b->work->room!=0x100&&b->work->room!=0x103&&b->work->room!=0x104&&b->work->room!=0x200)||
     p[0x2f7]||actor->size<0x1685)
   return fail(s,0x112a48,GH_PLAYER_FRAME_UNSUPPORTED);
  if(!s->hurt_phase){
@@ -4475,7 +4503,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
        entry[1]==0x35&&mode==UINT32_MAX&&flags==1&&r103_grab_attacker(b->work,b->grab_attacker,0x20a);
      const int boss_throw=b->work->room==0x103&&s->state_entry==0x11d4b0&&
        p[0x2f6]==1&&p[0x2f7]==1&&entry[0]==0x6c&&entry[1]==0x3b&&mode==UINT32_MAX&&flags==1;
-     const int roulette_launch=(b->work->room==0x103||b->work->room==0x104||b->work->room==0x200)&&s->state_entry==0x112a48&&
+     const int roulette_launch=(b->work->room==0x100||b->work->room==0x103||b->work->room==0x104||b->work->room==0x200)&&s->state_entry==0x112a48&&
        p[0x2f6]==1&&!p[0x2f7]&&entry[1]==0x39&&mode==0;
      const int heat=entry[1]==0x22&&mode==UINT32_MAX&&s->state_entry==0x114120&&flags==1&&
        (b->work->room>=0x100&&b->work->room<=0x103);

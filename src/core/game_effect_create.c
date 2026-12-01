@@ -130,6 +130,17 @@ gh_effect_status gh_effect_create_enemy_death_part0_00306900(gh_effect_create_ca
 
 static int r104_charge_actor(const gh_title_player_view *actor);
 
+static int r100_stamp10_recoil_owner(const gh_title_player_view *actor)
+{
+ if(!actor||!actor->bytes||actor->size<0x17b8||actor->original_vtable214!=0x4479c8)
+  return 0;
+ const uint8_t *p=actor->bytes;
+ const unsigned state=w(p+0x2f4)&0xffffu;
+ return (w(p+0x2fc)>>16)==0x202&&w(p+0x564)==0x200&&(w(p+0x640)&0xffffu)==10&&
+    p[0x1650]==5&&w(p+0x16c4)==6&&w(p+0x17b4)==80&&!(w(p+0x548)>>16)&&
+    (state==0x0301||state==0x0401||state==0x0102||state==0x0202);
+}
+
 static int r200_shockwave_actor(const gh_title_player_view *actor)
 {
  if(!actor||!actor->bytes||actor->size<0x17b8||actor->original_vtable214!=0x4479c8)return 0;
@@ -149,7 +160,7 @@ gh_effect_status gh_effect_create_enemy_knockdown_002a8608(gh_effect_create_call
       actor->bytes[0x1650]==15&&(w(actor->bytes+0x2fc)>>16)==0x204&&
       w(actor->bytes+0x564)>=0x214&&w(actor->bytes+0x564)<=0x215;
   const int em03=r104_charge_actor(actor)&&actor->size>=0x17b8&&w(actor->bytes+0x17b4)==80;
-  if((!arena&&!em03&&!r200_shockwave_actor(actor))||(w(actor->bytes+0x2f4)&0xffffu)!=0x0301)return GH_EFFECT_UNSUPPORTED;
+  if((!arena&&!em03&&!r200_shockwave_actor(actor)&&!r100_stamp10_recoil_owner(actor))||(w(actor->bytes+0x2f4)&0xffffu)!=0x0301)return GH_EFFECT_UNSUPPORTED;
  }
  /* 2A86A0 loads the same actor mirror bit for all of these effect IDs. */
  const int mirrored=(actor->bytes[0x434]&2)!=0;
@@ -1770,7 +1781,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   if(c->request.index==4||c->request.index==8){
    const int dust=c->request.index==4;
    const int r200=b->work->room==0x200&&r200_shockwave_actor(c->request.actor);
-   if((b->work->room!=0x103&&!(b->work->room==0x104&&r104_charge_actor(c->request.actor))&&!r200)||
+   const int west=b->work->room==0x100&&r100_stamp10_recoil_owner(c->request.actor);
+   if((b->work->room!=0x103&&!(b->work->room==0x104&&r104_charge_actor(c->request.actor))&&!r200&&!west)||
       c->count!=(dust?1u:2u))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
    for(unsigned i=0;i<c->count;++i){
     const uint8_t *row=entry.bytes+16+i*0x2f0;
@@ -2487,6 +2499,18 @@ static int enemy_light_row(const gh_game_effects *owner,gh_effect_view record,
     (row==est.bytes+16||row==est.bytes+16+0x2f0);
 }
 
+static int r100_stamp10_roulette_light_actor(const gh_title_player_view *actor)
+{
+ if(!actor||!actor->bytes||actor->size<0x16c8||actor->original_vtable214!=0x4479c8)
+  return 0;
+ const uint8_t *p=actor->bytes;
+ const uint32_t dependency=w(p+0x564),stamp=w(p+0x640)&0xffffu;
+ const unsigned kind=w(p+0x2fc)>>16;
+ const int west=kind==0x202&&w(p+0x16c4)==6&&
+    dependency==0x200&&stamp==10&&p[0x1650]==5;
+ return west;
+}
+
 static int r200_roulette_light_actor(const gh_title_player_view *actor)
 {
  if(!actor||!actor->bytes||actor->size<=0x1650||actor->original_vtable214!=0x4479c8||
@@ -2499,7 +2523,7 @@ static int r200_roulette_light_actor(const gh_title_player_view *actor)
 static int roulette_light_row(const gh_game_effects *effects,gh_effect_view row,
  const gh_title_player_view *actor,const gh_title_player_view *selector)
 {
- if((!r103_pincer_boss(actor)&&!r104_charge_actor(actor)&&!r200_roulette_light_actor(actor))||actor!=selector||!row.bytes||row.size!=0x2f0)return 0;
+ if((!r103_pincer_boss(actor)&&!r104_charge_actor(actor)&&!r200_roulette_light_actor(actor)&&!r100_stamp10_roulette_light_actor(actor))||actor!=selector||!row.bytes||row.size!=0x2f0)return 0;
  const uint8_t *r=row.bytes;
  gh_effect_view est;
  return !gh_effect_est_at_00306030(effects,0,0x61,&est)&&est.bytes&&est.size>=16+0x2f0&&
@@ -2515,7 +2539,8 @@ int gh_effect_enemy_light_emitter_is_bound(const gh_game_effects *owner,
     w(v->payload+0x18c)==0x00610000u&&w(v->payload+0x110)==6){
   return roulette_light_row(owner,v->record,v->actor,v->selector)&&
       v->model&&v->model->work&&
-      ((v->model->work->room==0x103&&r103_pincer_boss(v->actor))||
+      ((v->model->work->room==0x100&&r100_stamp10_roulette_light_actor(v->actor))||
+       (v->model->work->room==0x103&&r103_pincer_boss(v->actor))||
        (v->model->work->room==0x104&&r104_charge_actor(v->actor))||
        (v->model->work->room==0x200&&r200_roulette_light_actor(v->actor)))&&v->model->root.bytes==v->actor->bytes&&v->model->part_count&&v->part==v->model->parts;
  }
@@ -2552,7 +2577,9 @@ static int r100_west_death_owner(const gh_title_player_view *actor,const gh_boot
   * original EM02 death sequence, with no AT02 home mode. */
  const int at3=!p[0x1650]&&!w(p+0x16c4)&&
     ((dependency==0x202&&stamp==32)||(dependency==0x200&&stamp==31));
- const int north=dependency==0x203&&stamp==11&&p[0x1650]==5&&w(p+0x16c4)==6;
+ const int north=p[0x1650]==5&&w(p+0x16c4)==6&&
+    ((dependency==0x203&&stamp==11)||(dependency==0x200&&stamp==10&&
+      actor->size>=0x17b8&&w(p+0x17b4)==80));
  return (w(p+0x2fc)>>16)==0x202&&(formation||wave||at3||north)&&
     (w(p+0x548)>>16)==0&&(p[0x2f4]==1||p[0x2f4]==2);
 }
@@ -2588,8 +2615,9 @@ int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
   * Keep the original EM03 owner across the normal and mirrored entries. */
  const int r104_boss=v->model->work&&v->model->work->room==0x104&&r104_charge_actor(v->actor);
  const int r200_recoil=recoil&&v->model->work&&v->model->work->room==0x200&&r200_shockwave_actor(v->actor);
- if(recoil&&!arena_boss&&!r104_boss&&!r200_recoil)return 0;
- if(!arena&&!arena_boss&&!r104_boss&&!r200_recoil&&(kind!=0x202||
+ const int west_recoil=recoil&&v->model->work&&v->model->work->room==0x100&&r100_stamp10_recoil_owner(v->actor);
+ if(recoil&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil)return 0;
+ if(!arena&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil&&(kind!=0x202||
     !((stamp==19&&dependency==0x203)||(stamp==20&&dependency==0x200)||
       (program==0x002f0058u&&v->model->work&&v->model->work->room==0x100&&
        stamp8_attack_actor(v->actor))||r100_west_death_owner(v->actor,v->model->work))))return 0;

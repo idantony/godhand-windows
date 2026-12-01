@@ -974,6 +974,11 @@ static int r200_shockwave_receiver(const gh_enemy_actor *enemy,const uint8_t *p)
 
 /* 20A178 Give27 uses the projectile as the damage source. Its unscaled
  * VT+AC call, heat gain, and recovery enter 20CA90's 01/03 state. */
+static int r100_stamp10_roulette_receiver(const gh_enemy_actor *enemy,const uint8_t *actor)
+{
+    return r100_west_em00(enemy,actor)&&half(actor+0x640)==10&&half(actor+0x2fe)==0x202;
+}
+
 static gh_actor_motion_status roulette_shockwave_hit(gh_enemy202_hit_call *call,
     gh_enemy_actor *enemy, const gh_title_player_view *source, unsigned rank,
     uint32_t *frontier)
@@ -998,7 +1003,9 @@ static gh_actor_motion_status roulette_shockwave_hit(gh_enemy202_hit_call *call,
         ((charge_recovery||turn)&&rank==1));
     const int r200=r200_shockwave_receiver(enemy,p)&&(call->phase||
         (move==0x0700&&p[0x2f6]==1&&p[0x2f7]==1));
-    if(!arena&&!em03&&!r200)return stop(frontier,0x20a178);
+    const int west_stamp10=r100_stamp10_roulette_receiver(enemy,p)&&(call->phase||
+        (move==0x0700&&p[0x2f6]==1&&p[0x2f7]==1&&rank==5));
+    if(!arena&&!em03&&!r200&&!west_stamp10)return stop(frontier,0x20a178);
     if (call->phase==0) {
         const float drain=number(p+0x770), cooldown=number(p+0x54c);
         const float block=number(p+0x1740), armor=number(p+0x1734);
@@ -2014,7 +2021,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int triangle = triangle_take_supported(enemy, p, effect);
     const int amplified = (half(p + 0x3ac) & 0x100u) != 0;
     const int shockwave=effect==0x27&&(word(p+0x564)==0x214||word(p+0x564)==0x215||
-        r104_em03_damage_receiver(enemy,p)||r200_shockwave_receiver(enemy,p));
+        r104_em03_damage_receiver(enemy,p)||r200_shockwave_receiver(enemy,p)||r100_stamp10_roulette_receiver(enemy,p));
     const int boss_square=effect==7&&r103_boss_player_strike_target(enemy,p);
     const gh_title_player_view *catapult_source=NULL;
     const int catapult=effect==0x52&&!gh_hitarea_object_last_hit_actor(body,&catapult_source)&&
@@ -2276,7 +2283,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         return GH_ACTOR_MOTION_OK;
     }
     const int shockwave=call->effect==0x27&&(dependency==0x214||dependency==0x215||
-        r104_em03_damage_receiver(enemy,p)||r200_shockwave_receiver(enemy,p));
+        r104_em03_damage_receiver(enemy,p)||r200_shockwave_receiver(enemy,p)||r100_stamp10_roulette_receiver(enemy,p));
     const gh_title_player_view *grenade_source=NULL;
     const int grenade=call->effect==0x30&&take_effect==0x30&&
         !gh_hitarea_object_last_hit_actor(body,&grenade_source)&&
