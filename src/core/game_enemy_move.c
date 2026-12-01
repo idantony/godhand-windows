@@ -6615,14 +6615,21 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
  * Resource bounds and motion/IK ownership remain checked by SELECT_MOTION and
  * the existing 2A8578 provider. The original EM00 default does not read room or
  * stamp; certify only its observed unarmed phase-0/1 prefix here. */
-static int is_unarmed_em00_6b(const gh_enemy202_move *s, const uint8_t *p,
+static int is_unarmed_em00_recovery(const gh_enemy202_move *s, const uint8_t *p,
     const gh_enemy_weapon_init *held, const gh_om_object *room_weapon)
 {
     const gh_enemy_entry *entry = s->runtime.entry;
-    return s->pending_ai_pc == 0x23b968 && s->enemy &&
+    const int six_c = s->pending_ai_pc == 0x23c620;
+    const int owned = !six_c || (s->runtime.motion &&
+        gh_enemy_entry_model_is_registered(s->runtime.motion->b.model) &&
+        s->runtime.motion->b.model->enemy_entry == entry &&
+        s->runtime.motion->b.work == entry->b.work &&
+        s->runtime.motion->b.resource == entry->resource.bytes);
+    return (six_c || s->pending_ai_pc == 0x23b968) && s->enemy && owned &&
         entry->object.view.size >= 0x1869 &&
         entry->request.dependency_kind == 0x200 && word(p + 0x564) == 0x200 &&
-        half(p + 0x2fe) == 0x202 && half(p + 0x2f4) == 0x6b00 &&
+        half(p + 0x2fe) == 0x202 &&
+        half(p + 0x2f4) == (six_c ? 0x6c00 : 0x6b00) &&
         p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && !word(p + 0x6ec) &&
         !held && !room_weapon;
 }
@@ -6646,8 +6653,6 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
      * bind uses the same rows as 6B with the original t1 zero. */
     /* dep0201 underflows 23C678 and uses the default 6C rows. */
     const int r200_wave=dependency==0x201&&(stamp==6||stamp==7);
-    const int r200_recovery=(!substate6c||dependency==0x21a||r200_wave)&&!p[0x2f7]&&
-        gh_enemy201_is_r200_entry(&runtime->entry->request,work->room);
     const int devil=!enemy&&!substate6c&&work->room==0x100&&dependency==0x220&&
         half(p+0x2fe)==0x220&&stamp==0xff&&!p[0x2f7];
     if(!enemy&&!devil)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -6704,7 +6709,20 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int west_patrol_em00=work->room==0x100&&dependency==0x200&&stamp==10&&
         p[0x1650]==5&&word(p+0x16c4)==6&&!p[0x2f7];
     const int west_step=substate6c&&(r100_at2_enemy(work,p)||r100_at3_enemy(work,p)||west_patrol_em00);
-    const int unarmed_em00 = is_unarmed_em00_6b(s, p, held, room_weapon);
+    const int unarmed_em00 = is_unarmed_em00_recovery(s, p, held, room_weapon);
+    /* 23CC38 uses the existing EM0C two-row table and 23D134 has t1=0.
+     * Keep the original phase-0/1 prefix and typed published owner contract. */
+    const int em0c_6c = substate6c && enemy && dependency == 0x20c &&
+        runtime->entry->request.dependency_kind == 0x20c &&
+        actor->size >= 0x1869 && half(p + 0x2fe) == 0x201 &&
+        half(p + 0x2f4) == 0x6c00 && p[0x2f6] <= 1 && !p[0x2f7] &&
+        !p[0x17c3] && !word(p + 0x6ec) && !held && !room_weapon &&
+        gh_enemy_entry_model_is_registered(motion->b.model) &&
+        motion->b.model->enemy_entry == runtime->entry &&
+        motion->b.work == work && motion->b.resource == runtime->entry->resource.bytes;
+    const int r200_recovery =
+        (!substate6c || dependency == 0x21a || r200_wave || em0c_6c) &&
+        !p[0x2f7] && gh_enemy201_is_r200_entry(&runtime->entry->request, work->room);
     const int known_recovery_variant =
         devil || r200_recovery || r101_held || r101_em0f ||
         r101_side_unarmed_6c || r101_em00_recovery || r101_em02_6b || r101_em03_recovery ||
@@ -6781,7 +6799,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
             const uint8_t *row=runtime->entry->resource.bytes+s->reaction_resource_offset;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,word(row),word(row+4),0,10,p[0x17c3]?2:0,
-                unarmed_em00||devil||!(r200_recovery||common_6b||r101_em00_recovery||r101_em02_6b||r101_em0f||r101_side_unarmed_6c||r101_em03_recovery||r102_em00_6b||r102_em03_6b||r104_em03_recovery||em27_recovery||gate_em0a||r105||stamp8_6c||r102_em00_6c||
+                unarmed_em00||em0c_6c||devil||!(r200_recovery||common_6b||r101_em00_recovery||r101_em02_6b||r101_em0f||r101_side_unarmed_6c||r101_em03_recovery||r102_em00_6b||r102_em03_6b||r104_em03_recovery||em27_recovery||gate_em0a||r105||stamp8_6c||r102_em00_6c||
                   r102_armed_6c||r102_area11_6c||arena||west_step));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }

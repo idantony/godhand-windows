@@ -2990,11 +2990,20 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             CHECK(!gh_enemy202_move_bind_player_aux_698(&move,NULL));
             CHECK(!gh_enemy202_move_bind_targets(&move,&targets));
             move.stage=10;
+            if(!selector){
+                const size_t extent=entry->entry.resource.file_extent;
+                entry->entry.resource.file_extent=0x3f3;
+                CHECK(gh_enemy202_move_00208be0(&move,entry,&player.view,elf,elf_size)==GH_ACTOR_MOTION_BOUNDS);
+                CHECK(move.frontier==0x23c6a4 && move.substate67_stage==101 &&
+                    !move.substate67_motion.active && !memcmp(&init->random,&initial,sizeof(initial)));
+                entry->entry.resource.file_extent=extent;
+            }
             const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,entry,&player.view,elf,elf_size);
             fprintf(stderr,"stamp20 selector6C draw%u status%d pc%08x phase%u row%03x\n",
                 selector,status,move.frontier,actor[0x2f6],move.reaction_resource_offset);
             CHECK(!status&&move.original_returned&&move.pending_ai_pc==0x23c620&&actor[0x2f6]==1);
             const uint32_t row=selector==6?0x3e4:0x3c4+8*selector;
+            if(selector < 6)CHECK(move.substate67_motion.release_previous);
             CHECK(move.reaction_resource_offset==row&&move.substate67_motion.motion_offset==word(entry->entry.resource.bytes+row)&&
                 !memcmp(&init->random,&expected,sizeof(expected))&&(word(actor+0x16d0)&0x400u));
         }
