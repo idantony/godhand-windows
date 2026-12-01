@@ -2230,13 +2230,44 @@ static int west_at3_boosted_triangle_impact(gh_enemy_actor *enemy,const gh_title
     const gh_enemy202_hit_call completed_lethal=lethal;
     CHECK(!gh_enemy202_impact_00271810(&lethal,enemy,player,&lethal_pc)&&
         !memcmp(&completed_lethal,&lethal,sizeof(lethal))&&!memcmp(&expected_lethal,&init->random,sizeof(expected_lethal)));
-    for(unsigned lethal_mode=0;lethal_mode<2;++lethal_mode)for(unsigned mode=0;mode<19;++mode){
+    /* Three original frames later the still-published skill29 Give hits
+     * the same HP0 actor in 0701/phase1. This is a new request, not a
+     * retry of the first hit, and must retain its own original draws. */
+    memcpy(actor+0x2f4,&(uint32_t){0x00010701},4);memcpy(actor+0x3ac,&(uint16_t){4},2);
+    memcpy(actor+0x16d0,&(uint32_t){0x24201102},4);
+    memcpy(actor+0x16d4,&(uint32_t){0x08000000},4);memset(actor+0x54c,0,4);
+    memset(actor+0x17cc,0,4);memset(actor+0x5b4,0,4);
+    memcpy(player->bytes+0x5fc,&(uint32_t){74},4);
+    const uint32_t damage_total=word(actor+0x17a4),other_total=word(actor+0x17a8);
+    gh_enemy202_hit_call repeated={0};
+    CHECK(!gh_enemy202_hit_0020a178(&repeated,enemy,player,3,&lethal_pc)&&!lethal_pc&&
+        repeated.phase==5&&repeated.reacted&&repeated.effect==0x12&&
+        !(word(actor+0x548)>>16)&&!word(actor+0x17ac)&&word(actor+0x17b4)==12&&
+        word(actor+0x17a4)==damage_total+12&&word(actor+0x17a8)==other_total+12&&
+        word(actor+0x2f4)==0x00010701&&!memcmp(&expected_lethal,&init->random,sizeof(expected_lethal)));
+    uint8_t repeated_actor[0x1944],repeated_heat[sizeof(init->heat)];
+    memcpy(repeated_actor,actor,sizeof(repeated_actor));memcpy(repeated_heat,init->heat,sizeof(repeated_heat));
+    CHECK(!gh_enemy202_hit_0020a178(&repeated,enemy,player,3,&lethal_pc)&&
+        !memcmp(repeated_actor,actor,sizeof(repeated_actor))&&!memcmp(repeated_heat,init->heat,sizeof(repeated_heat))&&
+        !memcmp(&expected_lethal,&init->random,sizeof(expected_lethal)));
+    uint32_t stun_draw;CHECK(!gh_game_mt_next_0030f348(&expected_lethal,&stun_draw));
+    CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&lethal_pc)&&
+        word(actor+0x5b4)==(15u<<(stun_draw&1u))&&!memcmp(&expected_lethal,&init->random,sizeof(expected_lethal)));
+    for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected_lethal,&ignored_lethal));
+    repeated.phase=9;
+    CHECK(!gh_enemy202_impact_00271810(&repeated,enemy,player,&lethal_pc)&&!lethal_pc&&
+        repeated.phase==10&&repeated.impact.bank==0&&repeated.impact.index==0x40&&
+        !memcmp(&expected_lethal,&init->random,sizeof(expected_lethal)));
+    const gh_enemy202_hit_call completed_repeat=repeated;
+    CHECK(!gh_enemy202_impact_00271810(&repeated,enemy,player,&lethal_pc)&&
+        !memcmp(&completed_repeat,&repeated,sizeof(repeated))&&!memcmp(&expected_lethal,&init->random,sizeof(expected_lethal)));
+    for(unsigned lethal_mode=0;lethal_mode<3;++lethal_mode)for(unsigned mode=0;mode<20;++mode){
         if(!lethal_mode&&mode==18)continue;
         memcpy(actor,saved,sizeof(saved));memcpy(body->bytes+0x40,take,sizeof(take));
         memcpy(init->heat,saved_heat,sizeof(saved_heat));
         init->random=random;init->heat[0x10]=(uint8_t)(mode==15);
         memcpy(init->enemies+0x514,&(uint32_t){mode==16?1:0},4);
-        memcpy(player->bytes+0x5fc,&(uint32_t){mode==1?600:mode==2?1:mode==3?0:lethal_mode?77:589},4);
+        memcpy(player->bytes+0x5fc,&(uint32_t){mode==1?600:mode==2?1:mode==3?0:lethal_mode==2?74:lethal_mode?77:589},4);
         enemy->entry.request.dependency_kind=mode==5?0x203:0x202;
         enemy->entry.request.entry_number=32;
         memcpy(actor+0x564,&enemy->entry.request.dependency_kind,4);
@@ -2246,7 +2277,7 @@ static int west_at3_boosted_triangle_impact(gh_enemy_actor *enemy,const gh_title
         actor[0x1650]=(uint8_t)(mode==6);
         memcpy(actor+0x16c4,&(uint32_t){mode==7?2:0},4);
         const uint32_t reaction=lethal_mode?0x701:0x101;
-        memcpy(actor+0x2f4,&(uint32_t){reaction|(mode==8?0x10000:mode==9?0x1000000:0)},4);
+        memcpy(actor+0x2f4,&(uint32_t){reaction|(mode==8?0x20000:mode==9?0x1000000:lethal_mode==2?0x10000:0)},4);
         memcpy(actor+0x54a,&(uint16_t){lethal_mode?(mode==18?1:0):56},2);
         memcpy(actor+0x3ac,&(uint16_t){mode==14?0x100:0},2);
         memcpy(actor+0x16d0,&(uint32_t){0x24200102},4);
@@ -2254,6 +2285,7 @@ static int west_at3_boosted_triangle_impact(gh_enemy_actor *enemy,const gh_title
         if(mode==10)memcpy(body->bytes+0x4c,&(uint32_t){11},4);
         if(mode==11)memcpy(body->bytes+0x40,&(uint32_t){UINT32_MAX},4);
         if(mode==12)memcpy(body->bytes+0x46,&(uint16_t){7},2);
+        if(mode==19)memcpy(actor+0x2f4,&(uint32_t){0x00010101},4);
         gh_enemy202_hit_call call={.phase=9,.effect=0x12};uint32_t pc;
         const gh_game_mt before=init->random;
         gh_actor_motion_status status=gh_enemy202_impact_00271810(&call,enemy,
@@ -2276,7 +2308,7 @@ static int west_at3_boosted_triangle_impact(gh_enemy_actor *enemy,const gh_title
     memcpy(actor,saved,sizeof(saved));memcpy(body->bytes+0x40,take,sizeof(take));
     enemy->entry.request=request;init->random=random;memcpy(init->heat,saved_heat,sizeof(saved_heat));init->heat[0x10]=heat;
     memcpy(player->bytes+0x5fc,&boost,4);memcpy(init->enemies+0x514,&manager,4);
-    puts("PASS real at3 HP2 lethal Triangle ledger plus 37 standing/lethal boost589/77 impact cases, three draws, retry and scoped rejects");
+    puts("PASS real at3 lethal/repeated dying Triangle ledger, 59 standing/lethal phase0/1 cases, 1+3 MT and per-request retry");
     return 0;
 }
 

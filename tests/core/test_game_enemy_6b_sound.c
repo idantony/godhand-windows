@@ -722,8 +722,8 @@ int main(int argc,char **argv)
  gh_adpcm_pcm boosted_pcm={0};
  C(!gh_audio_decode_ps_adpcm(boosted_tail.data,boosted_tail.size,&boosted_pcm)&&boosted_pcm.frames);
  const size_t boosted_raw_frames=boosted_pcm.frames;gh_audio_pcm_release(&boosted_pcm);
- for(unsigned owner=0;owner<4;++owner){
- const int scenery=owner==1||owner==2,lethal=owner==3;
+ for(unsigned owner=0;owner<5;++owner){
+ const int scenery=owner==1||owner==2,lethal=owner>=3,fresh_lethal_phase1=owner==4;
  const unsigned boosted_stamp=scenery?(owner==1?10u:11u):32u;
  for(unsigned trial=0;trial<(lethal?18u:17u);++trial){
   work.room=0x100;model.model.root.original_vtable214=0x4479c8;model.model.root.size=previous_root_size;
@@ -731,7 +731,7 @@ int main(int argc,char **argv)
   memcpy(actor+0x2fe,&(uint16_t){0x202},2);memcpy(actor+0x564,&(uint32_t){scenery?(owner==1?0x200u:0x203u):0x202u},4);
   memcpy(actor+0x640,&(uint16_t){boosted_stamp},2);actor[0x1650]=scenery?5:0;
   memcpy(actor+0x16c4,&(uint32_t){scenery?6u:0u},4);
-  memcpy(actor+0x2f4,&(uint32_t){scenery?0x1101u:lethal?0x0701u:0x0101u},4);
+  memcpy(actor+0x2f4,&(uint32_t){scenery?0x1101u:lethal?(fresh_lethal_phase1?0x00010701u:0x0701u):0x0101u},4);
   memcpy(actor+0x17b4,&(uint32_t){scenery?0u:12u},4);
   memcpy(actor+0x54a,&(uint16_t){scenery?74u:lethal?0u:56u},2);store(actor+0x5a8,1);
   if(trial==3)work.room=0x105;
@@ -740,7 +740,7 @@ int main(int argc,char **argv)
   if(trial==6)actor[0x1650]=scenery?6:1;
   if(trial==7)memcpy(actor+0x16c4,&(uint32_t){scenery?0u:6u},4);
   if(trial==8)memcpy(actor+0x2f4,&(uint32_t){scenery?0x0101u:0x1101u},4);
-  if(trial==9)actor[0x2f6]=1;
+  if(trial==9)actor[0x2f6]=lethal?2:1; /* standing fresh phase1 stays excluded */
   if(trial==10)actor[0x2f7]=1;
   if(trial==11)memcpy(actor+0x17b4,&(uint32_t){3},4);
   if(trial==12)memcpy(actor+0x2fe,&(uint16_t){0x220},2);
@@ -773,6 +773,16 @@ int main(int argc,char **argv)
    C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&info.bank==0&&
      info.program==0x121&&info.sample_slot==147&&info.rate==20000&&info.adsr2==0x5fc0&&
      submissions==before+1&&submitted[before].channels==1&&submitted[before].frames>boosted_raw_frames);
+   if(owner==3&&trial==0){
+    /* Tick8228 creates the voice; a new tick8231 lethal phase1 hit must
+     * authenticate before the original CORE121 six-tick duplicate search. */
+    actor[0x2f6]=1;
+    C(!gh_se_voice_update(voices)&&!gh_se_voice_update(voices));
+    gh_motion_sound_request repeated_hit=cue;uint32_t repeated_handle=99;
+    C(!gh_actor_attached_sound_motion(&source,&repeated_hit,&repeated_handle,&frontier)&&
+      !repeated_handle&&!frontier&&submissions==before+1);
+    C(!gh_se_voice_query(voices,handle,&info)&&info.native_voice&&!info.pending);
+   }
    printf("R100 stamp%u state%04X CORE121 raw %zu PCM %zu hash %016llX pitch %u\n",
       boosted_stamp,(unsigned)(actor[0x2f4]|(unsigned)actor[0x2f5]<<8),boosted_raw_frames,
       submitted[before].frames,(unsigned long long)submitted[before].hash,info.pitch_q12);
@@ -783,7 +793,7 @@ int main(int argc,char **argv)
  }
  }
  free(boosted_ses);model.model.root.size=previous_root_size;
- puts("PASS actual stamp32 standing/lethal and stamp10/stamp11 CORE121 original SES/PCM, phase continuity, 49 fresh identity/HP exclusions, sample tamper/retry and no game MT draw");
+ puts("PASS actual stamp32 standing/lethal phase0+1 and stamp10/stamp11 CORE121 original SES/PCM, three-tick duplicate, 62 fresh identity/HP exclusions, sample tamper/retry and no game MT draw");
  C(!gh_enemy_model_release_prefix(&model)&&!gh_game_title_player_release(&enemy));
 
  /* Actual R105 stamp2 is authored as EM00 and exchanges to EM27 at Init. */

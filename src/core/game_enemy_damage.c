@@ -2291,10 +2291,11 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const gh_title_player_view *west_triangle_source=NULL;
     const int west_triangle_reaction=triangle||(take_effect==0x12&&call->effect==0x12&&
         take_power==12&&reaction==0x0701&&!half(p+0x54a));
+    const int west_triangle_phase=!p[0x2f6]||(reaction==0x0701&&!half(p+0x54a)&&p[0x2f6]==1);
     const int west_boosted_triangle=boost_timer&&!init->heat[0x10]&&!manager_active&&west_triangle_reaction&&
         enemy->entry.b.work&&enemy->entry.b.work->room==0x100&&dependency==0x202&&
         enemy->entry.request.dependency_kind==0x202&&half(p+0x640)==32&&!p[0x1650]&&
-        !word(p+0x16c4)&&!p[0x2f6]&&!p[0x2f7]&&!(half(p+0x3ac)&0x100u)&&
+        !word(p+0x16c4)&&west_triangle_phase&&!p[0x2f7]&&!(half(p+0x3ac)&0x100u)&&
         actor->original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&half(p+0x2fe)==0x202&&
         !word(body->bytes+0x40)&&
         !gh_hitarea_object_last_hit_actor(body,&west_triangle_source)&&west_triangle_source==player;
