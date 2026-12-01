@@ -553,7 +553,8 @@ static int em00_attack_58_2b_actor(const gh_title_player_view *actor)
  const unsigned stamp=w(actor->bytes+0x640)&0xffffu;
  const uint32_t home=w(actor->bytes+0x16c4);
  return (stamp==3&&actor->bytes[0x1650]==2&&home==6)||
-    (stamp==31&&!actor->bytes[0x1650]&&!home);
+    (stamp==31&&!actor->bytes[0x1650]&&!home)||
+    (stamp==20&&!actor->bytes[0x1650]&&home==6);
 }
 
 static int em00_attack_trail_actor(const gh_title_player_view *actor,unsigned index)
@@ -1018,6 +1019,11 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
    return GH_EFFECT_UNSUPPORTED;
   if(room==0x105&&(!work||work->room!=0x105||w(actor->bytes+0x2f4)!=0x00011500u||
      scale!=0x3f851eb8u))return GH_EFFECT_UNSUPPORTED;
+  /* R100 EM00 row19C/SEQ1A5640 publishes the same six-row 58:2B trail.
+   * Keep its begin tuple narrow; emitter consumers retain the owner later. */
+  if(request->index==0x2b&&(w(actor->bytes+0x640)&0xffffu)==20&&
+     (w(actor->bytes+0x2f4)!=0x00011500u||scale!=w(actor->bytes+0x114)))
+   return GH_EFFECT_UNSUPPORTED;
   if(request->index==0x46&&(w(actor->bytes+0x640)&0xffffu)==10&&
      (actor->bytes[0x2f6]!=1||actor->bytes[0x2f7]))return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0x58&&r103_em0a_slide_rows(request->index)&&!request->mode){
