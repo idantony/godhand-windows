@@ -48,7 +48,7 @@ static int authored_actor_scale(const gh_esp_create_call *c,float scale)
  const int mirrored_knockdown=(w(emitter.payload+0x1e8)&0x80u)&&
     gh_effect_knockdown_emitter_is_bound(&emitter);
  return mirrored_knockdown||gh_effect_em00_attack_emitter_is_bound(&emitter)||
-    gh_effect_stamp19_attack_part_is_bound(&emitter)||gh_effect_r200_part15_attack_emitter_is_bound(c->b.storage.effects,&emitter)||
+    gh_effect_stamp19_attack_part_is_bound(&emitter)||gh_effect_r200_attack_emitter_is_bound(c->b.storage.effects,&emitter)||
     gh_effect_r101_weapon_emitter_is_bound(&emitter)||
     gh_effect_player_attachment_emitter_is_bound(&emitter)||
     gh_effect_enemy_light_emitter_is_bound(c->b.storage.effects,&emitter)||
@@ -516,6 +516,13 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
   if(status)return fail(c,pc?pc:0x2f5788,status);
   c->complete=1;c->stage=12;
   return GH_EFFECT_OK;
+ }
+ if(view.type==0x24&&c->stage==10){
+  uint32_t pc=0;
+  status=gh_effect_create_esp24_initialize_002f7240(b->storage.effects,c->slot,c->serial,
+      w((const uint8_t*)b->work+0x594),b->policy,&pc);
+  if(status)return fail(c,pc?pc:0x2f7240,status);
+  c->complete=1;c->stage=12;return GH_EFFECT_OK;
  }
  if(view.type==0x20&&c->stage==10){
   uint32_t pc=0;

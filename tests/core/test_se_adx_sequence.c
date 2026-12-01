@@ -3,6 +3,9 @@
 #include "adx.h"
 #include "game_actor_model.h"
 #include "game_scene_tables.h"
+#include "game_effect_create.h"
+#include "game_ray_static.h"
+#include <fenv.h>
 
 #include <math.h>
 #include <stdio.h>
@@ -729,6 +732,96 @@ static void check_r200_stamp2_surface_cue(gh_audio_registry *registry,gh_disc *d
     puts("PASS genuine R200 EntryEm B6/B7 exact original descriptors, state-independent PCM, native-owner rejection and committed material/phase retry");
 }
 
+static void check_r200_em0c_attack(gh_audio_registry *registry,gh_disc *disc,
+    gh_sound_control *control,const void *elf,size_t elf_bytes)
+{
+    size_t ses_bytes;uint8_t *ses=read_asset(disc,"se/em0c.ses",&ses_bytes);gh_audio_token token;
+    CHECK(!gh_audio_commit_se_with_external_index(registry,10,ses,ses_bytes,disc,&token)&&gh_audio_token_complete(registry,token));free(ses);
+    /* Genuine EntryEm resource/model owner: dependency20C registers bank64
+     * before selecting EM01 MD/TM3 occurrence2, exactly as the live actor. */
+    gh_test_r200_entry *f=gh_test_r200_entry_create(disc,1);CHECK(!gh_enemy_entry_abort_prefix(f->entry));
+    size_t core_bytes,ri;gh_disc_entry room_info;CHECK(!gh_disc_find(disc,"st2/r200.dat",&ri)&&!gh_disc_entry_at(disc,ri,&room_info));
+    uint8_t *core=read_asset(disc,"etc/core.dat",&core_bytes),*esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+    gh_bundle room;CHECK(!gh_bundle_open(f->room_data,(size_t)room_info.size,&room));
+    gh_game_scene_tables scene_tables={0};CHECK(!gh_scene_actors_0012e670(&scene_tables,&room)&&scene_tables.actors_ready&&scene_tables.akg.bytes);
+    gh_game_effects *effects=calloc(1,sizeof(*effects));CHECK(effects&&esp&&emit&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,core_bytes,&room));
+    uint32_t flags;memcpy(&flags,f->room.active+12+12*24+8,4);CHECK(!gh_enemy_set_data_flags_00295498(&f->room,12,flags&0x7fffffffu));
+    f->bindings.effects=effects;int spawn,original;int16_t vitality;uint32_t frontier;
+    CHECK(!gh_enemy_request_from_room_00294ca0(&f->room,12,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&f->request,&spawn,&vitality,&frontier)&&spawn);
+    CHECK(gh_enemy_entry_002905d0(f->entry,&f->bindings,&f->request,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&f->entry->frontier==0x28ebf0);
+    gh_actor_model *model=&f->entry->initialize.model.model;uint8_t *raw=model->root.bytes;
+    CHECK(gh_enemy_entry_model_is_r200(model)&&f->entry->request.dependency_kind==0x20c&&f->entry->initialize.model.occurrence==2&&f->entry->initialize.effect_bank.bytes);
+    const uint8_t *resource=f->entry->resource.bytes;
+    const unsigned directories[]={0x1ef4,0x1ef8,0x1f04,0x1f08};
+    for(unsigned i=0;i<4;i++){
+        uint32_t seq;memcpy(&seq,resource+directories[i],4);CHECK(!memcmp(resource+seq,"SEQ\0",4));
+        uint16_t offset,count;memcpy(&offset,resource+seq+12,2);memcpy(&count,resource+seq+14,2);unsigned found=0;
+        for(unsigned row=0;row<count;row++){
+            const uint8_t *cue=resource+seq+offset+row*12;uint16_t time,program;memcpy(&time,cue,2);memcpy(&program,cue+2,2);
+            if(program==4&&cue[8]==1){CHECK(time==(i<2?10:14)&&!cue[4]&&!cue[5]&&!cue[6]);found++;}
+        }
+        CHECK(found==1);
+    }
+    const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+    const uint32_t states[]={0,0x00011500u,0xff011500u};
+    uint32_t saved_state;memcpy(&saved_state,raw+0x2f4,4);recorded_voice reference[2]={{0}};
+    for(unsigned mode=0;mode<4;mode++)for(unsigned state=0;state<3;state++)for(unsigned variant=0;variant<2;variant++){
+        CHECK(!fesetround(modes[mode]));memcpy(raw+0x2f4,states+state,4);
+        gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));
+        surface_retry_context random={.variant=variant};uint32_t handle=0;
+        const unsigned before=transport.count;
+        /* A bad runtime alias cannot authenticate the published EM0C owner.
+         * Repair resumes the SAME pending request after its committed draw. */
+        uint32_t dependency=0x229;memcpy(raw+0x564,&dependency,4);
+        gh_voice_status status=gh_se_voice_request_attached(voices,f->entry,&handle,model,-1,10,4,0,0,
+            surface_probe,&scene_tables,surface_retry_variant,&random,&handle);
+        CHECK(status==GH_VOICE_UNSUPPORTED&&!handle&&gh_se_voice_frontier(voices)==0x2cbf78&&random.draws==1&&model->sound_borrowers==1&&transport.count==before);
+        dependency=0x20c;memcpy(raw+0x564,&dependency,4);
+        CHECK(!gh_se_voice_request_attached(voices,f->entry,&handle,model,-1,10,4,0,0,
+            surface_probe,&scene_tables,surface_retry_variant,&random,&handle)&&handle&&random.draws==1);
+        gh_se_voice_info cue=voice_info(voices,handle);
+        CHECK(cue.pending&&cue.bank==10&&cue.program==(int16_t)(4+variant)&&cue.sample_slot==3+variant&&cue.rate==11025&&cue.adsr1==0x80ff&&cue.adsr2==0x5fcb&&cue.attached_model==model);
+        uint32_t duplicate=0;CHECK(!gh_se_voice_request_attached(voices,f->entry,&duplicate,model,-1,10,4,0,0,
+            surface_probe,&scene_tables,surface_retry_variant,&random,&duplicate)&&!duplicate&&random.draws==2&&model->sound_borrowers==1);
+        CHECK(!gh_sound_control_flush_se_002ca5d8(control,voices));cue=voice_info(voices,handle);
+        CHECK(!cue.pending&&cue.native_voice&&transport.count==before+1);
+        const recorded_voice *pcm=transport.voices+cue.native_voice-1;CHECK(pcm->channels==1&&pcm->frames&&!pcm->loop_frames);
+        if(!mode&&!state)reference[variant]=*pcm;
+        else CHECK(pcm->hash==reference[variant].hash&&pcm->frames==reference[variant].frames&&pcm->gain==reference[variant].gain&&pcm->right_gain==reference[variant].right_gain);
+        duplicate=0;CHECK(!gh_se_voice_request_attached(voices,f->entry,&duplicate,model,-1,10,4,0,0,
+            surface_probe,&scene_tables,surface_retry_variant,&random,&duplicate)&&!duplicate&&random.draws==3&&transport.count==before+1&&model->sound_borrowers==1);
+        CHECK(fegetround()==modes[mode]);gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
+    }
+    /* The same four immutable SEQs also carry AA footstep normalization
+     * and CORE84/85. Reuse their original profiles with this typed owner. */
+    const int16_t banks[]={10,10,0,0},programs[]={0x11,0x12,0x84,0x85};
+    recorded_voice extras[4]={{0}};
+    for(unsigned mode=0;mode<4;mode++)for(unsigned i=0;i<4;i++){
+        CHECK(!fesetround(modes[mode]));const uint32_t state=mode&1u?0xff011500u:0x00011500u;memcpy(raw+0x2f4,&state,4);
+        gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));
+        surface_retry_context random={0};uint32_t handle=0;
+        gh_voice_status status=gh_se_voice_request_attached(voices,f->entry,&handle,model,-1,banks[i],programs[i],0,0,
+            surface_probe,&scene_tables,surface_retry_variant,&random,&handle);
+        if(status)fprintf(stderr,"EM0C coupled bank%d:%02X status%d pc%08X\n",banks[i],programs[i],status,gh_se_voice_frontier(voices));
+        CHECK(!status&&handle);
+        gh_se_voice_info cue=voice_info(voices,handle);CHECK(cue.pending&&cue.bank==banks[i]&&cue.program==programs[i]&&cue.rate==16000&&cue.attached_model==model);
+        status=gh_sound_control_flush_se_002ca5d8(control,voices);
+        if(status)fprintf(stderr,"EM0C coupled flush bank%d:%02X status%d pc%08X draws%u\n",banks[i],programs[i],status,gh_se_voice_frontier(voices),random.draws);
+        CHECK(!status);cue=voice_info(voices,handle);CHECK(!cue.pending&&cue.native_voice);
+        const recorded_voice *pcm=transport.voices+cue.native_voice-1;CHECK(pcm->channels==1&&pcm->frames&&!pcm->loop_frames);
+        if(!mode)extras[i]=*pcm;else CHECK(pcm->hash==extras[i].hash&&pcm->frames==extras[i].frames&&pcm->gain==extras[i].gain&&pcm->right_gain==extras[i].right_gain);
+        CHECK(fegetround()==modes[mode]);gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
+    }
+    CHECK(reference[0].hash!=reference[1].hash);memcpy(raw+0x2f4,&saved_state,4);CHECK(!fesetround(FE_TONEAREST));
+    gh_actor_model *copy=malloc(sizeof(*copy));CHECK(copy);*copy=*model;
+    reject_r200_surface(registry,disc,control,elf,elf_bytes,copy,10,4,0);free(copy);
+    const uint8_t *correct=f->entry->initialize.model.resource;f->entry->initialize.model.resource=core;
+    reject_r200_surface(registry,disc,control,elf,elf_bytes,model,10,4,0);f->entry->initialize.model.resource=correct;
+    reject_r200_surface(registry,disc,control,elf,elf_bytes,model,10,4,1);
+    gh_scene_ray_triangle_state_release(&scene_tables);gh_test_r200_entry_destroy(f);gh_effect_create_forget_on_owner_destroy(effects);free(effects);free(esp);free(emit);free(core);
+    printf("PASS genuine EM0C bank10:4/5, all4 originalSEQ producers, 24 owner/state/FEnv variants, exact pending/started duplicate suppression and one-draw same-request repair; PCM %016llX/%016llX\n",(unsigned long long)reference[0].hash,(unsigned long long)reference[1].hash);
+}
+
 static void check_r200_stamp2_core87(gh_audio_registry *registry,gh_disc *disc,
     gh_sound_control *control,const void *elf,size_t elf_bytes)
 {
@@ -874,6 +967,7 @@ int main(int argc,char **argv)
     check_devil_critical_owner(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_core8d(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes);
+    check_r200_em0c_attack(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_core87(registry,disc,&control,elf,elf_bytes);
     check_r200_jmp3_unlock(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_attack(registry,disc,&control,elf,elf_bytes);

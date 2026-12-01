@@ -35,7 +35,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
       ((ambient&&!view.actor&&!view.selector&&view.initialized&&
         gh_effect_ambient_row_is_bound(b->effects,ambient_index,view.record))||
        (actor&&view.actor&&view.actor->bytes==actor->bytes&&
-        (gh_effect_stamp19_attack_part_is_bound(&view)||gh_effect_r200_part15_attack_emitter_is_bound(b->effects,&view)||gh_effect_stamp19_death_part_is_bound(&view)||
+        (gh_effect_stamp19_attack_part_is_bound(&view)||gh_effect_r200_attack_emitter_is_bound(b->effects,&view)||gh_effect_stamp19_death_part_is_bound(&view)||
          gh_effect_knockdown_emitter_is_bound(&view)||gh_effect_em00_attack_emitter_is_bound(&view)||
          gh_effect_devil_emitter_is_bound(b->effects,&view)||
          (catapult&&gh_effect_r200_catapult_part_is_bound(view.record,view.actor,view.selector))||
@@ -55,7 +55,8 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
       ((ambient&&!view.actor&&!view.selector&&view.initialized&&
         gh_effect_ambient_row_is_bound(b->effects,ambient_index,view.record))||
        (actor&&view.actor&&view.actor->bytes==actor->bytes&&
-        (gh_effect_devil_esp_is_bound(b->effects,&view)||
+        ((kind==0&&gh_effect_r200_attack_esp_is_bound(b->effects,&view))||
+         gh_effect_devil_esp_is_bound(b->effects,&view)||
          (catapult&&gh_effect_r200_catapult_part_is_bound(view.record,view.actor,view.selector))||
          (em03_effect&&(gh_effect_em03_esp_is_bound(b->effects,&view)||
           gh_effect_attack_esp_is_bound(b->effects,&view)))||

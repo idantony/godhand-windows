@@ -600,7 +600,7 @@ static gh_effect_status body(gh_game_effects_trans*s,const gh_effects_trans_bind
        }
     }
     s->serial=s->call_stage=0;continue;
- }if(v.type==9||v.type==0x1f||v.type==0x20){
+ }if(v.type==9||v.type==0x1f||v.type==0x20||v.type==0x24){
    if(!s->pending&&v.type==0x20&&v.actor&&(word(v.actor->bytes+0x250)&2u)&&!(word(v.payload+0x11c)&0x80u)){
      s->serial=s->call_stage=0;
      continue;

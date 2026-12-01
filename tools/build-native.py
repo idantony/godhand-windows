@@ -16,7 +16,7 @@ from compiler_response import write_response_file
 from compiled_objects import OBJECT_CACHE_DIRECTORY, ObjectCache, c_driver, project_inputs, source_hashes
 
 from workspace_paths import (default_object_cache, native_build_report, overlaps_authored_tree,
-                             work_root, write_build_report)
+                             work_root, write_verification_reports)
 
 PROJECT = Path(__file__).resolve().parents[1]
 SCRATCH = work_root(PROJECT)
@@ -42,7 +42,16 @@ def main():
     parser.add_argument("--object-cache", type=Path, default=default_object_cache(PROJECT, OBJECT_CACHE_DIRECTORY),
                         help="Share unchanged compiled objects with Windows and native verification builds")
     parser.add_argument("--no-object-cache", action="store_true", help="Compile every object afresh")
+    parser.add_argument("--archive-report", type=Path,
+                        help="Also preserve report updates and the final result at a fresh experiment path")
     args = parser.parse_args()
+    archive_report = args.archive_report.resolve() if args.archive_report else None
+    if archive_report:
+        if archive_report.exists():
+            parser.error("--archive-report must be a new file; existing evidence is preserved")
+        if overlaps_authored_tree(archive_report, PROJECT):
+            parser.error("Archived reports must stay outside authored source directories")
+        archive_report.parent.mkdir(parents=True, exist_ok=True)
     wave_inputs = {"adx-reference": args.adx_reference_wave,
                    "event-adx-reference": args.event_adx_reference_wave}
     if not 1 <= args.jobs <= 16:
@@ -79,9 +88,10 @@ def main():
 
     def save_report(*, terminal=False):
         data = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
-        write_build_report(report, data)
-        if terminal and not args.focus:
-            write_build_report(latest_report, data)
+        # A failing parallel worker can be followed by another report update.
+        # Mirror every publication so the archive retains that later evidence.
+        write_verification_reports(report, data, latest=None if args.focus else latest_report,
+                                   archive=archive_report, terminal=terminal)
 
     report_lock = threading.Lock()
     last_report = 0.0
@@ -607,8 +617,10 @@ def main():
         ("game-services", "tests/platform/test_game_services.c", "iso"),
         ("game-services-enemy-gate", "tests/platform/test_game_services_enemy_gate.c", "iso"),
         ("game-enemy-actor", "tests/core/test_game_enemy_actor.c", "iso"),
+        ("game-effect-r200-em0c-producer", "tests/core/test_game_effect_r200_em0c_producer.c", "iso"),
         ("game-effect-r200-part15", "tests/core/test_game_effect_r200_part15.c", "iso"),
         ("game-enemy-em0c-near", "tests/core/test_game_enemy_em0c_near.c", "iso"),
+        ("game-effect-r200-esp24", "tests/core/test_game_effect_r200_esp24.c", "iso"),
         ("game-enemy-model", "tests/core/test_game_enemy_model.c", "iso"),
         ("game-enemy-hp", "tests/core/test_game_enemy_hp.c", "iso"),
         ("game-enemy-behavior", "tests/core/test_game_enemy_behavior.c", "both"),

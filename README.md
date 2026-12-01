@@ -272,13 +272,26 @@ A later fidelity audit restored R200's original texture exchanges and their
 elite-enemy types. At the tested rank, the three exchanged constructor cases
 complete with 388 HP, original scale/motion selection and equipment. Native
 tests also verify the held weapon and enemy retirement after manager removal.
-The corrected controlled Windows replay matches 1,540 state/RNG records and
-inputs, presents 1,236 scene frames with zero graphics errors, and captures
-four consecutive frames showing the original attack trails. A later CPU check
-exercises the recovered EM0C approach decision and reaches tick 1544 at its
-unfinished attack handler. The combined native suite passes 405 checks. The earlier
-R200 key and gate observations above predate this correction; that route still
-needs to be repeated with the corrected enemy behavior.
+The earlier corrected controlled Windows replay matched 1,540 state/RNG records
+and inputs, presented 1,236 scene frames with zero graphics errors, and captured
+the visible part-15 attack trails at scenes 720–723. That evidence is retained.
+A newer integrated replay reaches tick 1558 and presents 1,254 scene frames with
+zero graphics errors. All 1,558 state/RNG records and raw input samples match
+the CPU replay, and the isolated original-format card stays unchanged. The CPU
+run takes 10.688 seconds versus 83.328 seconds for Direct3D, a measured 7.80×
+runtime gain excluding builds. Its private Movie0 delivery adapter and real
+finite-audio wait are QA tools; actual Direct3D uses native environmental clocks.
+Scenes 1391–1394 show the exit door, Gene and HUD; ESP24 trails are outside the
+camera view, so these images do not establish their visible appearance. The next
+unfinished operation in that Direct3D run is the voice path at 002CBF78.
+The original EM0C attack sounds now pass 40 genuine fixture combinations. A later
+CPU replay crosses that boundary and reaches tick 1568 at 0012C0F8 with unchanged
+card bytes; these ten additional ticks are CPU-only evidence. The integrated
+suite passes all 407 native checks. The ordinary Windows program and all eight
+inspection targets build from the same source in the two fixed build directories.
+The focused coverage includes 17 ESP24 and 14 part-15 fixture cases. The earlier R200 key and gate
+observations above predate the texture-exchange correction; natural key pickup
+and subsequent progression still need verification on the corrected baseline.
 
 The progression replay uses the earlier EV07 Start shortcut and sets the
 boss to 60 HP immediately before the original 80-point Shockwave. A separate
@@ -716,11 +729,19 @@ Gene 从 100 HP 降到 92 HP，并触发了原版受击动作。
 
 后续原行为审查恢复了 R200 的原版换贴图及其精英敌人类型。当前测试等级下，三种换装
 构造流程均以 388 HP 完成，并保留原版体型、动作选择和装备。原生测试还验证了手持武器，
-以及敌人从管理器移除后的销毁流程。修正后的受控 Windows 回放对上 1,540 条状态、随机数
-和输入，实际呈现 1,236 帧，图形错误为零；连续四帧捕获画面显示了原版攻击轨迹。
-后续 CPU 检查执行恢复后的 EM0C 接近决策，推进至第 1544 个节拍的攻击处理边界。
-整合版通过 405 项原生检查。上文 R200 的钥匙和门流程属于修正前的历史验证，仍需按修正后的
-敌人行为重新跑通。
+以及敌人从管理器移除后的销毁流程。较早的修正基线 Windows 回放对上 1,540 条状态、随机数和输入，实际呈现 1,236 帧，
+图形错误为零；第 720–723 帧确实显示了 part-15 攻击轨迹，这份历史证据继续保留。
+更新后的整合回放推进至第 1558 个节拍，实际呈现 1,254 帧，图形错误为零；全部 1,558 条
+状态／随机数记录及原始输入均与 CPU 回放一致，隔离的原版格式存档字节不变。
+CPU 用时 10.688 秒，Direct3D 用时 83.328 秒，不含构建的实测运行加速为 7.80 倍。
+CPU 的私有片头影片交付适配和真实有限音频等待仅用于 QA；实际 Direct3D 使用原生环境时钟。
+第 1391–1394 帧显示出口门、Gene 与 HUD，ESP24 轨迹位于镜头外，因此不能据此确认其可见外观。
+该次 Direct3D 回放停在 002CBF78 的语音路径。原版 EM0C 攻击声音现已通过 40 组真实资源
+测试；后续 CPU 回放越过该边界，推进到第 1568 个节拍的 0012C0F8，存档字节不变。
+新增的十个节拍仅有 CPU 验证。整合版全部 407 项原生检查通过，普通 Windows 主程序和
+八个检查目标均从同一份源码在两个固定构建目录内构建成功。专项覆盖还包含 17 条 ESP24
+和 14 条 part-15 内部测试。上文 R200 钥匙和门流程属于换贴图修正前的历史验证；
+修正后基线的自然拾取钥匙和后续流程仍待验证。
 
 这条流程回放此前用了原版 Start 快捷键跳过 EV07，并在原版 80 点冲击波命中前将
 头目血量设为 60 HP。另一条满血战斗回放通过 L2 挑衅积攒斗气，闪避反击后命中两次。

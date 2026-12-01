@@ -20,6 +20,7 @@ typedef struct {gh_effect_release_bindings storage;const gh_boot_work *work;
  const float *atan_coeff;} gh_effect_create_bindings;
 typedef struct {const void *identity;gh_game_effects *owner;gh_effect_create_request request;
  gh_effect_view est;uint32_t stage,row,count,slot,serial,frontier,config_flags;gh_game_mt *random_identity;int original_return;
+ const gh_actor_model *configuration_model; /* borrowed SAME original sequence owner across retry */
  const gh_title_player_view *attachment_selector;
  const gh_title_player_view *event_row_actor;const gh_actor_model *event_row_model;
  uint8_t active,complete,configuration_305e88,configuration_2fa158,configuration_nested_group;
@@ -49,6 +50,10 @@ gh_effect_status gh_effect_create_actor_sequence_0014fb48(gh_effect_create_call 
 /* The R105 EM00 58:46 profile also requires its live room. */
 gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_create_call *,
  const gh_effect_create_request *,uint32_t scale,const gh_boot_work *);
+/* Same original14FB48 configuration with the retained canonical R200 model.
+ * Captures the original scale and model identity once, before factory retry. */
+gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create_call *,
+ const gh_effect_create_request *,uint32_t scale,const gh_actor_model *);
 /* Original 14FB48 -> 306900, attached 58:02 with explicit part0
  * and otherwise identity configuration. */
 gh_effect_status gh_effect_create_player_stun_part4_00306900(gh_effect_create_call *,const gh_title_player_view *);
@@ -117,8 +122,8 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *)
 int gh_effect_player_heat_root_emitter_is_bound(const gh_effect_emitter_view *);
 int gh_effect_r101_weapon_emitter_is_bound(const gh_effect_emitter_view *);
 int gh_effect_stamp19_attack_part_is_bound(const gh_effect_emitter_view *);
-/* Same original part15 operation, with retained R200 model/resource owner. */
-int gh_effect_r200_part15_attack_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
+/* Original R200 attack operation, with retained model/resource/EST owner. */
+int gh_effect_r200_attack_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_r103_slide_camera_emitter_is_bound(const gh_effect_emitter_view *);
 int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *);
 int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *);
@@ -149,6 +154,8 @@ typedef struct {
 } gh_effect_retired_actor;
 typedef struct {gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;
  uint8_t *payload;size_t payload_size;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t initialized,type;struct gh_effects_frame_globals *globals;gh_game_scene_tables *scene_actors;int32_t parent_emitter,previous,next;uint32_t parent_serial;/* Snapshot of known300458-zeroed source218, not a removedtoken test. */uint8_t target120_known_null;gh_effect_retired_actor retired_actor;} gh_effect_esp_view;
+/* Retained canonical creator provenance remains valid after emitter detach. */
+int gh_effect_r200_attack_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_attack_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_model_esp_actor_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
@@ -170,6 +177,14 @@ gh_effect_status gh_effect_create_esp_trail_init_002ebf98(gh_game_effects *,unsi
  uint32_t work594,const float position[4],uint32_t *frontier);
 gh_effect_status gh_effect_create_esp_trail_sample_002ec218(gh_game_effects *,unsigned,uint32_t,
  const float position[4],uint32_t *frontier);
+/* Original ESP24 dual-edge history, separate 60-byte packet records. */
+gh_effect_status gh_effect_create_esp24_initialize_002f7240(gh_game_effects *,unsigned,uint32_t,
+    uint32_t work594,gh_static_transform_policy,uint32_t *frontier);
+gh_effect_status gh_effect_create_esp24_move_002f7918(gh_game_effects *,unsigned,uint32_t,
+    gh_static_transform_policy,uint32_t *frontier);
+gh_effect_status gh_effect_create_esp_trail_packet_view(const gh_game_effects *,unsigned,uint32_t,
+    unsigned parity,const uint8_t **packet,size_t *bytes,unsigned *stride);
+
 gh_effect_status gh_effect_create_esp_trail_view(const gh_game_effects *,unsigned,uint32_t,
  const float **positions,unsigned *count);
 gh_effect_status gh_effect_create_esp_trail_edges_002f62f8(gh_game_effects *,unsigned,uint32_t,

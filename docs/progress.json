@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-01T07:01:13+00:00",
-  "stage": "r200-exact-attack-selection-and-retained-effect-binding",
+  "verified_utc": "2026-12-01T08:50:30.919694+00:00",
+  "stage": "r200-esp24-native-continuation-full-gates-pending",
   "playable": false,
   "native_windows_hardware_validation": {
     "observed_on": "2026-11-18",
@@ -2082,6 +2082,74 @@
       "build_time_included": false,
       "device_acceptance_separate": true,
       "method": "Explicit QA wait for real finite XAudio2 buffers before original title exit; recorded Movie0 poll schedule is a test adapter"
+    },
+    "cohort_scope": "Historical constructor/lifecycle cohort; full405 and Windows main/eight-target gates are not claims about the later ESP24 integration"
+  },
+  "r200_esp24_continuation": {
+    "observed_on": "2026-12-01",
+    "scope": "Controlled original-format two-key diagnostic card; corrected canonical ESP24 integration; not natural key pickup",
+    "tick": 1558,
+    "room": "R200",
+    "frontier": "002CBF78",
+    "next_unfinished_original_operation": "Original enemy voice path",
+    "state_and_RNG_records_matched": 1558,
+    "raw_input_samples_matched": 1558,
+    "scene_frames_presented": 1254,
+    "scene_frame_serial": 1404,
+    "graphics_errors": 0,
+    "card_bytes_unchanged": true,
+    "canonical_focused_targets_passed": 4,
+    "esp24_internal_cases_passed": 17,
+    "part15_internal_cases_passed": 14,
+    "current_full_native_suite": "passed",
+    "current_windows_main_build_gate": "built",
+    "current_windows_eight_inspection_targets_gate": "built",
+    "previous_cohort_native_checks_passed": 405,
+    "captured_presented_scenes": [
+      1391,
+      1392,
+      1393,
+      1394
+    ],
+    "capture_visible_scope": "Gene, exit door and HUD; ESP24 trails outside camera view",
+    "visible_esp24_ribbon_verified": false,
+    "historical_visible_part15_capture_scenes": [
+      720,
+      721,
+      722,
+      723
+    ],
+    "natural_key_pickup_verified": false,
+    "ordinary_progression_after_gate_verified": false,
+    "fast_replay_measurement": {
+      "cpu_seconds": 10.688,
+      "direct3d_seconds": 83.328,
+      "runtime_speedup": 7.8,
+      "build_time_included": false,
+      "CPU_environment": "Private recorded Movie0 delivery and QA wait on real finite native SFX completion; no gameplay/RNG timing override",
+      "Direct3D_environment": "Native environmental clocks; no CPU finite wait or recorded Movie0 schedule override"
+    },
+    "evidence_sha256": {
+      "CPU_receipt": "8fc8951892147b8e6be58d0aa2a8ec60d9069f99df8785e0551c82ecf684fc9b",
+      "Direct3D_receipt": "9a39531d28f6f25ca4f5abcaa1a94f998b2ba147fec1e1db95e12d6d118f173a",
+      "independent_1558_comparison": "bb7b63b60adb781c56ef4bf48cf21e4cf462cea30f498be915c9ae81a7a2fac9",
+      "capture_binding": "ab29fd591f49a5ab49471498800a719a1c48e85bc7e6ea96d2b62574b6d9d389",
+      "full_native_suite": "6c685642b4542bb9e2a663e5dd12cee39fd007bcd26b28babc919755c622504f",
+      "complete_build_set": "2857dbd31374bea6ddc16912363104ab00a15b7b0af835ae2a92825ba9fe035e",
+      "later_voice_CPU": "b40699dc5c9d81dce1e86f74e039a5dea6978de0f8ea6c81b8232860cd11a276"
+    },
+    "current_full_native_checks": 407,
+    "current_native_modules": 384,
+    "em0c_sound_internal_cases_passed": 40,
+    "later_voice_cpu": {
+      "tick": 1568,
+      "next_unfinished_original_operation": "0012C0F8",
+      "matched_prior_state_and_RNG_records": 1557,
+      "matched_prior_raw_inputs": 1558,
+      "card_bytes_unchanged": true,
+      "player_HP": 100,
+      "new_GPU_frames_claimed": false,
+      "runtime_seconds": 10.703
     }
   }
 }

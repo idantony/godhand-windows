@@ -3,6 +3,141 @@
 Updated 2026-12-01 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
+## 2026-12-01 integrated ESP24 and EM0C audio release check
+
+- Canonical source includes the tested40-case EM0C sound domain. Frozen
+  authored source .work/verification/r200-esp24-audio-integrated-20261201/source
+  passed all407 native checks/384core modules, including hardwareaudio,
+  Movie0 and both independentADX references from .work/inputs onE.
+  Native fullreport6c685642, sharedDLLfeaf26d9; sameDLL numerical models pass
+  20544+20534 comparisons, reportsc3627b04/8ee6ebc3. No hardwaretrace claim.
+- Ordinary main and all8inspection targets built from that same frozen source;
+  build-set-receipt2857dbd3 independently verifies10distinct reports and all
+  consumedsource/executable hashes. Mainexe c9118fdb, report99988338. Only
+  main stdout was not separately saved; complete report/source/exe are pinned.
+  All outputs remain .work/builds/main andtest-tools, common Ecache.
+- Actual nextCPU case .work/verification/r200-esp24-audio-cpu-20261201 reuses
+  the formal frozen source. Exe292dad5c, receiptb40699dc:1557previousCPU
+  state/RNG+1558raw inputs match, card unchanged/Gene100HP,10.703s. It clears
+  the sound frontier and stops1568/0012C0F8; noQA_ENEMY_STOP, so do not assume
+  it is another enemy-AI branch. No newD3D run for these10ticks; latest real
+  GPU scope remains1558/1254presents from the preceding ESP24cohort.
+- Retire agent owns source/evidence analysis for actual12C0F8 caller/owner;
+  root owns curated checkpoint/fullreview. Check live target reservations.
+  Unproved heat>=3/hit10 sharedfollowup remains unmerged. All test/build/run
+  slots were clear at this update. Public docs distinguish CPU1568/GPU1558
+  and keep visibleESP24 unverified because the owner is outside camera view.
+
+## 2026-12-01 current ESP24 work after local checkpoint839bf09
+
+- Actual canonical ESP24 CPU/D3D execution now reaches1558/2CBF78. Case
+  .work/verification/r200-esp24-canonical-replay-20261201 has CPUreceipt
+  8fc89518 (10.688s), D3Dreceipt9a39531d (83.328s), independentcomparison
+  bb7b63b6: all1558typedstate/RNG and1558raw rows match including terminal,
+  card unchanged. ActualD3D presents1254scene frames/serial1404/errors0.
+  Four1391..1394 captures are presented; bindingab29fd59/reviewfa924397.
+  Root viewed1391: Gene faces exit door/NEXT AREA/HUD/flames/keyx2. ESP24
+  owner/trails are outside view; visible ESP24 appearance is NOT verified.
+  Prior720..723 genuinely showed the different part15 ribbons. CPU is7.80x
+  faster on this bounded replay, excluding builds; no FPS claim.
+- Ordinary main rebuilt from canonicalESP24, reportbd41879b and exe6c254c96
+  archived under r200-esp24-integrated-20261201/main-build-report.json.
+  This earlierESP24-only build preceded the new407/full8check above. Public
+  docs now distinguish previous405 and updated407/full8 evidence.
+- Actual sound frontier is source-callsite8713/2CBF78, owner334/stamp12/20C,
+  state1500phase1, voice bank10/program4/kind513/part-1/flags0. It is missing
+  typedEM0C eligibility in attached duplicate validation, not an absent bank.
+  Retire's private .work/staging/r200-em0c-attack-voice restores actual four
+  attackSEQ voice4/5, AA->local11/12 andCORE84/85 as one proven input domain.
+  Focus68f586a7 passed24genuine4/5 state/FEnv/retry cases plus16coupledPCM
+  cases. FirstCORE84flush lacked a real308DA8 fixture query; actualR200AKG
+  andactor table binding fixed it without bypassing occlusion. Root has now
+  integrated/verified it in407/full8 plus actualCPU1568, as recorded above.
+- Bank's genuine fullctor/Move probe now reaches13fresh publicMove frames
+  after realcamera/opacity binding. Frame14 stops2CB418 because fixture
+  lacks motion.b.sound. It has not exercised the heat3/hit10followup patch.
+  That patch remains separate/unmerged; bank handed fixture/audio inventory
+  de1714ea to retire instead of inventing a sound callback acknowledgment.
+- Archive helper now mirrors EVERY actual report publication to the run's
+  fresh archive, including nonterminal updates after a parallel failure.
+  Independent review found terminal-only copying could miss later workers;
+  two regressions now pass for that failure and running->success replacement.
+  Report throttling remains unchanged; no claim of a publication per worker.
+- ESP24 cohort is now canonically integrated, including bank20C boundary,
+  retained ESP release proof and route mask8 Draw/Gouraud validation. Root
+  four-focus report41382628 passed ESP24,part15,standalone20Cproducer,EM0C;
+  .work/verification/r200-esp24-integrated-20261201/canonical-focus.json is
+  automatically archived and byte-equal to the fixed terminal report.
+  The new --archive-report FRESH_FILE option preserves a terminal native
+  report before the next shared-target run. Existing evidence is refused
+  before compiler launch, tested against callsite-receipt1bda208e unchanged.
+  Individual logs still need copying before releasing the target.
+- Private worker combined-pass/focused-verification.json f7308ce4 under
+  .work/staging/r200-esp24 covers17 ESP24 cases (4realSEQgroups x4FEnv plus
+  real306200interrupt) and14 earlierR200 cases (11natural+3interrupt).
+  All3realchildren execute, twoESP24 pluspart10ESP12; fourarena blocks are
+  physically reclaimed after natural death or pause/unlink/hide. Draw emits
+  114/84vertices with exact cachedRGBA/UV, flips, parity/serial negatives.
+  Actual count20=1x2atlas/mode0D; count15=1x1/mode0C, texture INDEX25.
+  The earlier1x25 interpretation was a fixture error, not a provider fix.
+  Missing binding same-invocation retry passed; forced partial arena
+  exhaustion and newly created ESP24 fullEMS-unlink were not exercised.
+- Apply receiptf20bf53b records13worker/canonical normalized-text matches.
+  WorkerCRLF and derivedLF have different bytehashes; canonical was compiled
+  independently. The two manifest registrations had overlapping context;
+  root inserted the identical second registration line, preserving archive
+  and QA additions. Do not claim unchanged bytehashes across EOL conversion.
+- Route owns fresh .work/verification/r200-esp24-canonical-replay-20261201,
+  source1364files pinned, CPUexe75fd72fa/report783source hashes verified.
+  Actual CPU thenD3D validation is complete above; runtime is clear.
+  Bank has an untested, separate20C sharedfollowup candidate for heat>=3
+  andhitflag10, plus a genuine publicMove phase0 fixture. It is not merged.
+  Do not treat that source-only inventory as an observed runtime frontier.
+- QA-only stop-callsite diagnostic is canonical and actually replay-tested in
+  .work/verification/r200-stop-callsite-20261201. QA_ENEMY_STOP records the
+  source file/line, original PC/status, Move stage/AI and live owner/state.
+  All1544 state/RNG and1544 raw inputs match the prior CPU case inclusive of
+  its terminal row;1539 match actualD3D, and card bytes are unchanged.
+  Callsite receipt1bda208e pins original14FB48 at source line1358/row1F00,
+  stage10/AI21A538/stamp12/20C/state1500phase1. Line numbers are meaningful
+  only with the pinned source hash4e0e99ba; normal builds have no wrapper.
+- Public origin/main remains b086ac1. Local839bf09 contains the405-check
+  integration, main rebuild, real finite-audio replay helper and patch normalizer.
+  Later canonical dirty changes merge unified R200 attack effects d1244ad1 and
+  EM0C attack selector bf466d64 with their tested fixtures. No later push yet.
+- Combined canonical focus5 passed, archived
+  .work/verification/r200-integrated-attack-fx-cohort-20261201/receipt.json,
+  reporta587a0a6. This covers all11 real FX cases, EM0C2048/timed/open cases,
+  alias lifecycle/area, R105model and default selector. It is not a new full405
+  report. Production now uses public gh_enemy_sequence_effects_0014fb48(state)
+  and model-aware sequence normalization; no old static-producer references.
+- Latest actual CPU case r200-unifiedfx-em0c-fastcpu-20261201/trial matches
+  D3D1539 state/RNG+raw1540 and previousCPU1543. At1544 it consumes the ONE
+  original EM0C MT draw (index281 versus previously blocked280), selects live
+  row1F00/MOT4BDFC0/SEQ4C02C0, then stops14FB48 with queued58:6A,
+  mode0/partFF/flags7. Sequence pointer/resource identity is measured; MOT
+  offset is from the original row table. Receipt7ca5c17f, runtime10.297s,
+  card unchanged. No new D3D for this small boundary delta.
+- Bank agent's 20C producer/emitter boundary2d43aa7c is now canonically applied.
+  Original rows1EF0/1F00 normal/heat5 select68/69/6A/6B,
+  each with3 actual EST rows: two part31/type24hex/flags00800000, then
+  part10/type12hex/flags00C00000. Inventory10dcb045 under
+  .work/verification/r200-em0c-sequence-effects. Type24 recovery is tested above.
+- Work split: r200_bank_owner owns typed20Cproducer/model/EST/provenance;
+  r200_retire_resume owns actualESP24provider/ctor/Init/Move/dtor/allocator;
+  r200_route_replay owns sharedDraw mask8/stride60/packetadapter. They coordinate
+  private APIs/files, never edit canonical source. Root reviews/integrates and
+  owns target/run grants. Check live agents for current target reservations.
+- ActualESP24 path:44FA00->2FAFB8->300060->2F7110,VT44F6D8,
+  Init2F7240/Move2F7918/dtor2F7178->2EBC50. This is a dual-edge history trail.
+  Shared2EBD10 mask0C allocates four blocks: two count*60hex+F0 packets and
+  two count*10hex history edges. Init seeds a128-color alpha taper; actual
+  histories20/15, stride r18C+1=4; r148zero means factor1. Original r16C/r170
+  are zero for all8newrows, so the optional external model-part provider is
+  genuinely absent. Shared2F6258 other-edge math matches2F71A0. SharedDraw
+  2EC398/2EDF70 has a distinct mask8 branch. Do not relabel24 as20 or reuse
+  its40hex packet layout without reconstructing the60hex branch.
+
 ## 2026-12-01 post-push effect and exact attack integration
 
 - b086ac1 is the latest public checkpoint. Root owns canonical edits; private

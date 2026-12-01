@@ -176,11 +176,11 @@ static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_
  if(s->frame_mask && s->frame_mask != UINT32_MAX &&
     ((!flat_strip&&!gouraud_strip&&!scene_warp) || s->frame_mask != 0xff000000u))return GH_MODEL_GPU_UNSUPPORTED;
  if(trail_packet){
-  if(!flat_strip||count!=n||count>GH_EFFECT_TRANS_TRAIL_VERTEX_CAPACITY)return GH_MODEL_GPU_UNSUPPORTED;
+  if((!flat_strip&&!gouraud_strip)||count!=n||count>GH_EFFECT_TRANS_TRAIL_VERTEX_CAPACITY)return GH_MODEL_GPU_UNSUPPORTED;
   for(size_t i=0;i<n;++i){
    if(indices[i]!=i)return GH_MODEL_GPU_ARGUMENT;
    const auto &color=input[i-i%3].rgba;
-   if(!std::equal(color,color+4,input[i].rgba))return GH_MODEL_GPU_UNSUPPORTED;
+   if(flat_strip&&!std::equal(color,color+4,input[i].rgba))return GH_MODEL_GPU_UNSUPPORTED;
   }
  }else if (flat_strip || (gouraud_strip&&!scene_warp&&s->frame_mask == 0xff000000u)) {
   // The masked ESP sprite paths submit one original four-vertex strip.

@@ -31,6 +31,12 @@ gh_actor_motion_status gh_enemy_attack_select_0021a654(gh_game_mt *,gh_frame_ran
     uint32_t dependency,unsigned heat,unsigned rank,uint32_t distance_bits,
     gh_enemy_attack_selection *,uint32_t *frontier);
 
+/* Original EM0C selector and timed parameter rewrite; live caller retains
+ * canonical request/model/resource ownership and the old-SEQ continuation. */
+gh_actor_motion_status gh_enemy_em0c_attack_select_0021da24(gh_game_mt *,
+    gh_enemy_attack_selection *,uint32_t *frontier);
+gh_actor_motion_status gh_enemy_em0c_attack_parameters_0021fa24(gh_enemy_entry *,unsigned hit_flags);
+
 /* Original EM0C 263214 early near/rear choice; common eligibility and
  * target-angle calculation remain with 262AA8. No RNG is consumed here. */
 gh_actor_motion_status gh_enemy_em0c_near_choice_00263214(gh_enemy_entry *,
@@ -122,6 +128,9 @@ typedef struct {
 /* Actual260B30 Give update using this invocation's borrowed actor/model/
  * hitareas. Alias profile admission authenticates the original entry owner. */
 gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *);
+/* Actual14FB48 queue consumption. Original R200 alias admission follows the
+ * bound original motion/SEQ, with no dependence on a mutable Move cursor. */
+gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *);
 
 /* Borrow original Main+18C bound PFD2 owner before entering Move. */
 gh_actor_motion_status gh_enemy204_move_bind_springs(gh_enemy202_move *,const gh_cloth_step_bindings *,

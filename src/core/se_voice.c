@@ -410,11 +410,35 @@ static const uint8_t *r104_em03_voice_actor(const struct voice *v)
 }
 static int heavy_recoil_voice_source(const struct voice *v);
 
+/* The original R200 EM0C sound operation authenticates the same acquired
+ * occurrence2 model and immutable request, rather than the actor's later AI. */
+static int r200_em0c_cue_owner(const struct voice *v)
+{
+ return v->source_owner&&v->part_index==-1&&v->model&&
+    gh_enemy_entry_model_is_r200(v->model)&&
+    v->model->enemy_entry->request.dependency_kind==0x20c;
+}
+
 /* EM00/EM02/EM03/EM27 attack SEQs use local programs 4 and 6. EM27's
  * unarmed selector16 also requests the fixed program 5 directly. */
 static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
+ /* Original EM0C attack rows1EF0/1F00 request local bank1/program4.
+  * 2CB418 resolves dependency20C to loaded bank10; the descriptor selects
+  * 4 or5 before shared2CBF78 duplicate suppression. No mutable AI gate. */
+ if(bank==10&&(program==4||program==5)&&v->source_owner&&v->requested_bank==10&&
+    v->requested_program==4&&r200_em0c_cue_owner(v)){
+  const unsigned alternate=program==5;
+  return w(p)==((uint32_t)program<<16|10u)&&w(p+4)==0x022a0003u+alternate&&
+     w(p+8)==0x250u&&w(p+12)==0x00200000u&&
+     w(p+16)==(alternate?0x00730073u:0x007d007du)&&w(p+20)==0x005a0040u&&
+     !w(p+24)&&w(p+28)==0x00060000u&&
+     w(p+32)==(alternate?0x00010085u:0x00010185u)&&w(p+36)==0x400u&&
+     w(p+40)==0xffffu&&!w(p+44)&&
+     (!sample||(w(sample)==(alternate?0xc660u:0xbbd0u)&&w(sample+4)==11025u&&
+                 w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
+ }
  const int16_t request=v->requested_program;
  const gh_actor_model *model=v->model;
  if(bank==1&&(program==8||program==9)&&v->requested_bank==1&&request==8&&v->source_owner&&
@@ -824,13 +848,14 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
  }
 
  if(bank==10&&(program==0x11||program==0x12)&&v->source_owner&&v->requested_bank==10&&
-    v->requested_program==0x11&&v->part_index==-1&&v->model&&v->model->work&&
-    v->model->work->room==0x200){
+    (v->requested_program==0x11||(v->requested_program==0x12&&r200_em0c_cue_owner(v)))&&
+    v->part_index==-1&&v->model&&v->model->work&&v->model->work->room==0x200){
   const gh_title_player_view *root=&v->model->root;
   const uint8_t *a=root->bytes;
   const unsigned alternate=program==0x12;
   if(a&&root->size>0x1650&&root->original_vtable214==0x4479c8&&h(a+0x2fe)==0x201&&
-     w(a+0x564)==0x20c&&h(a+0x640)==12&&!a[0x1650]&&w(a+0x2f4)==0x00010600u)
+     w(a+0x564)==0x20c&&h(a+0x640)==12&&!a[0x1650]&&
+     (w(a+0x2f4)==0x00010600u||r200_em0c_cue_owner(v)))
    return w(p)==((uint32_t)program<<16|10u)&&w(p+4)==0x0223000au+alternate&&w(p+8)==0x23cu&&
      w(p+12)==0x00200000u&&w(p+16)==0x005a005au&&w(p+20)==0x005a0040u&&
      w(p+24)==0x0080ff80u&&w(p+28)==(alternate?0x00040000u:0x00070000u)&&
@@ -2044,14 +2069,15 @@ static int core_enemy_attack_profile(const struct voice *v,int16_t bank,int16_t 
   const int r104_melee=program==0x85&&r104&&v->part_index==-1&&
       h(r104+0x2f4)==0x1500&&r104[0x2f6]==1&&!r104[0x2f7];
   const uint8_t *r200_actor=root->bytes;
-  const int r200_melee=v->part_index==-1&&v->model->work&&v->model->work->room==0x200&&
+  const int r200_melee=((program84||program==0x85)&&!v->requested_bank&&r200_em0c_cue_owner(v))||
+     (v->part_index==-1&&v->model->work&&v->model->work->room==0x200&&
      root->size>0x1650&&h(r200_actor+0x2fe)==0x201&&
      ((dependency==0x202&&h(r200_actor+0x640)==1&&!program82)||
       (dependency==0x21a&&!h(r200_actor+0x640)&&(program82||program==0x83||program==0x87))||
       (dependency==0x200&&h(r200_actor+0x640)==2&&program==0x87)||
       (dependency==0x201&&(h(r200_actor+0x640)==6||h(r200_actor+0x640)==7)&&
        (program==0x83||program==0x87)))&&
-     !r200_actor[0x1650]&&w(r200_actor+0x2f4)==0x00011500u;
+     !r200_actor[0x1650]&&w(r200_actor+0x2f4)==0x00011500u);
   if(program82&&!r200_melee)return 0;
   if(h(root->bytes+0x2fe)!=0x202&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee){
    const uint8_t *em00=r103_em00_voice_actor(v);

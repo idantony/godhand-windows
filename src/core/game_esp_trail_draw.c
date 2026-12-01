@@ -47,10 +47,11 @@ static gh_effect_status prepare(const gh_effects_trans_bindings*b,unsigned slot,
  const gh_effect_esp_view*v,unsigned batch,gh_effect_trans_packet*out,uint32_t*f){
  if(!b||!v||!out||!v->payload)return GH_EFFECT_ARGUMENT;
  const uint8_t *p=v->payload;
- const int two_edges=v->type==0x20;
+ const int packet_edges=v->type==0x24;
+ const int two_edges=v->type==0x20||packet_edges;
  const int devil=v->type==0x1f;
  if((v->type!=9&&!two_edges&&!devil)||!v->initialized||!gh_effect_esp_trail_is_bound(b->storage.effects,v)||
-    v->payload_size!=0x400||word(p+0xf0)!=(two_edges?0x44f4f8u:devil?0x44f448u:0x44e8c8u))
+    v->payload_size!=0x400||word(p+0xf0)!=(packet_edges?0x44f6d8u:two_edges?0x44f4f8u:devil?0x44f448u:0x44e8c8u))
   return reject(f,0x2ec398,GH_EFFECT_ARGUMENT);
  if(word(p+0x11c)&0x800000u){*out=(gh_effect_trans_packet){0};return GH_EFFECT_OK;}
  const unsigned stride=word(p+0x2e4);
@@ -60,7 +61,7 @@ static gh_effect_status prepare(const gh_effects_trans_bindings*b,unsigned slot,
     b->camera->identity!=b->init->active_camera||b->camera->policy!=GH_CAMERA_NATIVE_BINARY32_REFERENCE||
     b->cvt_policy!=GH_FRAME_CHOP_REFERENCE||b->policy!=GH_STATIC_BINARY32_REFERENCE)
   return reject(f,0x147528,GH_EFFECT_UNSUPPORTED);
- if(!stride||(two_edges?(mode!=4u&&mode!=5u):(mode&~2u))||!v->target120_known_null||word(p+0x120)||word(p+0x114)||
+ if(!stride||(two_edges?(packet_edges?(mode!=12u&&mode!=13u):(mode!=4u&&mode!=5u)):(mode&~2u))||!v->target120_known_null||word(p+0x120)||word(p+0x114)||
     !(flags&0x1000000u)||(int8_t)p[0x101]>2)
   return reject(f,pc,GH_EFFECT_UNSUPPORTED);
  const float *history=NULL,*other_history=NULL;
@@ -68,6 +69,10 @@ static gh_effect_status prepare(const gh_effects_trans_bindings*b,unsigned slot,
  if(gh_effect_create_esp_trail_view_edges(b->storage.effects,slot,v->serial,&history,&other_history,&count)||
     count<2||count>120||(stride!=1&&((count-1)/stride?((count-1)/stride+2):3)>=count))
   return reject(f,0x2edea0,GH_EFFECT_UNSUPPORTED);
+ const uint8_t *cached=NULL;size_t cached_bytes=0;unsigned cached_stride=0;
+ if(packet_edges&&(gh_effect_create_esp_trail_packet_view(b->storage.effects,slot,v->serial,0,
+    &cached,&cached_bytes,&cached_stride)||cached_stride!=0x60||
+    cached_bytes!=0xf0+(size_t)count*0x60))return reject(f,pc,GH_EFFECT_ARGUMENT);
  const unsigned batches=(count-2)/GH_EFFECT_TRANS_QUAD_CAPACITY+1;
  if(batch>=batches)return reject(f,pc,GH_EFFECT_ARGUMENT);
  /* The original GIF draws one connected strip. Submit the later chunks
@@ -111,7 +116,20 @@ static gh_effect_status prepare(const gh_effects_trans_bindings*b,unsigned slot,
  float u=flags&0x10000000u?-1:1,v_step=flags&0x08000000u?1:-1;
  if(devil)v_step=-v_step; /* 2F5788 seeds signed V before the shared Draw. */
  float u_origin=0,v_origin=0;
- if(two_edges&&(mode&1)){
+ if(packet_edges&&(mode&1)){
+  const int frame=(int8_t)p[0x244];
+  const unsigned cols=p[0x245],rows=p[0x246];
+  if(!cols||!rows||frame<0||(unsigned)frame>=cols*rows||!material->width||!material->height)
+   return reject(f,pc,GH_EFFECT_UNSUPPORTED);
+  u=divf((float)(material->width/cols),(float)material->width);
+  v_step=divf((float)(material->height/rows),(float)material->height);
+  u_origin=mul((float)((unsigned)frame%cols),u);
+  v_origin=mul((float)((unsigned)frame/cols),v_step);
+  const float offset=mul(num(p+0x2d8),v_step);
+  if(flags&0x10000000u){u_origin=add(u_origin,u);u=-u;}
+  if(flags&0x08000000u){v_origin=add(v_origin,v_step);v_step=-v_step;}
+  v_origin=add(offset,v_origin);
+ }else if(two_edges&&(mode&1)){
   const int frame=(int8_t)p[0x244];
   if(p[0x245]!=1||p[0x246]!=2||frame<0||frame>=2||
      !material->height||material->height%2||word(p+0x2d8)||word(p+0x2d4)!=0x3f800000u)
@@ -127,7 +145,7 @@ static gh_effect_status prepare(const gh_effects_trans_bindings*b,unsigned slot,
  gh_effect_trans_packet packet={0};
  packet.original_callee=pc;packet.slot=slot;packet.serial=v->serial;
  packet.kind=GH_EFFECT_PASS_SPRITE;packet.source=GH_EFFECT_SURFACE_MATERIAL;
- packet.destination=GH_EFFECT_SURFACE_SCENE_COLOR;packet.prim=0x54;
+ packet.destination=GH_EFFECT_SURFACE_SCENE_COLOR;packet.prim=packet_edges?0x5c:0x54;
  packet.writes_tex0=1;packet.tex0=material->source_tex0;packet.material=material;
  packet.inherited_sampler=1;packet.writes_clamp=1;
  packet.frame_mask=(word(v->record.bytes+4)&0x1000u)?0:0xff000000u;
@@ -153,7 +171,8 @@ static gh_effect_status prepare(const gh_effects_trans_bindings*b,unsigned slot,
    for(unsigned j=0;j<3;j++){unsigned k=(j+1)%3,l=(j+2)%3;normal[j]=add(mul(ray[k],tangent[l]),-mul(ray[l],tangent[k]));}
    if(!norm(normal)||!isfinite(width))return reject(f,0x30a370,GH_EFFECT_UNSUPPORTED);
   }
-  const float texture_v_step=divf(mul(v_step,(float)i),(float)(count-1));
+  float texture_v_step=divf(mul(v_step,(float)i),(float)(count-1));
+  if(packet_edges)texture_v_step=mul(texture_v_step,num(p+0x2d4));
   const float texture_v=two_edges?add(v_origin,texture_v_step):texture_v_step;
   gh_effect_trans_quad segment={0};
   for(unsigned side=0;side<2;side++){
@@ -167,8 +186,23 @@ static gh_effect_status prepare(const gh_effects_trans_bindings*b,unsigned slot,
    int32_t x=fixed[0]>>4,y=fixed[1]>>4;
    if(fixed[2]<0||x<0x400-d->screen_width/2||x>0xc00+d->screen_width-d->screen_width/2||
       y<d->gs_y_origin-0x400||y>d->gs_y_origin+d->screen_lines+0x400)kick_history|=1;
+   uint32_t vertex_colour=colour;
+   if(packet_edges){
+    const uint8_t *rgba=cached+0xb0+(size_t)i*0x60+side*0x30;
+    /* Init owns the per-vertex RGBA ramp; Draw only changes ST/XYZ. */
+    if(word(rgba+4)!=0x3f800000u||word(rgba+8)!=1||word(rgba+12))
+     return reject(f,pc,GH_EFFECT_UNSUPPORTED);
+    vertex_colour=word(rgba);
+   }
+   float vertex_s=side?add(u_origin,u):u_origin,vertex_t=texture_v;
+   if(packet_edges&&!(mode&1)){
+    const uint8_t *st=cached+0xa0+(size_t)i*0x60+side*0x30;
+    if(word(st+8)!=2||word(st+12))return reject(f,pc,GH_EFFECT_UNSUPPORTED);
+    vertex_s=num(st);vertex_t=num(st+4);
+   }
+   if(!isfinite(vertex_s)||!isfinite(vertex_t))return reject(f,pc,GH_EFFECT_UNSUPPORTED);
    const gh_effect_trans_vertex current={.x12_4=fixed[0],.y12_4=fixed[1],.z=(uint32_t)fixed[2]>>4,
-    .rgba=colour,.q=1,.s=side?add(u_origin,u):u_origin,.t=texture_v};
+    .rgba=vertex_colour,.q=1,.s=vertex_s,.t=vertex_t};
    if(!(kick_history&7u)&&i){
     unsigned k=segment.vertex_count;
     segment.vertices[k]=prior[side?1:0];segment.vertices[k+1]=prior[side?0:1];

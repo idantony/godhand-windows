@@ -111,6 +111,12 @@ slot. Verify a read in a fresh process after normal commit. Keep host-only
 tests runnable without a disc package by resolving media prerequisites only
 for the tests whose inputs actually require them.
 
+For sequence-triggered audio, trace both the request and its selected sound
+descriptor. A zero variation in the sequence can still select another sample
+through the descriptor's own random range. Preserve that draw across a paused
+request, and authenticate the actual selected descriptor/sample before reusing
+duplicate suppression, age, spatialization and PCM handling.
+
 When a fixed replay misses a menu twice, compare readiness timestamps before
 repeating the full run. [check-replay-checkpoints.py](scripts/check-replay-checkpoints.py)
 checks ordered `EVENT key=value ... tick=N` records from a log or a child
@@ -211,6 +217,10 @@ hashes and source pins match and write results to a fresh scratch directory.
 For parallel builds from isolated source copies, keep scratch and logs
 separate and share only content-keyed compiled objects. Check the cache
 directory and reused object count in both receipts before timing a change.
+When a shared target replaces its latest report, archive the complete terminal
+report before releasing the target. Prefer a builder's fresh-path archive
+option so a forgotten copy cannot require another run. Preserve individual
+logs too; an archive of the report does not archive the referenced files.
 For behavior guarded by a compile definition, check the affected source's
 recorded compile command for the required flag, including on a cache hit.
 Before launching, use [check-windows-build-steps.py](scripts/check-windows-build-steps.py)

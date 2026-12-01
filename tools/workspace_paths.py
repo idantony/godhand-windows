@@ -78,3 +78,13 @@ def write_build_report(path: Path, data: str) -> None:
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
+
+
+def write_verification_reports(report: Path, data: str, *, latest: Path = None,
+                               archive: Path = None, terminal: bool = False) -> None:
+    """Keep a run's archive current even after an early parallel failure."""
+    write_build_report(report, data)
+    if terminal and latest is not None:
+        write_build_report(latest, data)
+    if archive is not None:
+        write_build_report(archive, data)
