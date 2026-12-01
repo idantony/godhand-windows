@@ -75,6 +75,30 @@ R102 and R200 both reported player damage address `0012C0F8` for different
 host checks. On startup QA builds, search stderr for `QA_PLAYER_FRAME_STOP`.
 The R102 reproduction at tick 2264 reported `damage_frame`, substage 4,
 pending power 20 and kind 55. Match its line to the tested build's source.
+Some helpers can return a failure that their caller handles. Associate each
+diagnostic with the next simulation snapshot to identify a terminal stop.
+
+Use `tools/watch-replay-prefix.py --baseline BASE_LOG --replay RUN_LOG
+--from-tick FIRST_STATE --through-tick LAST_STATE --raw-from-index 0` to
+verify every physical sample from startup while comparing gameplay after load.
+CPU and graphics may record different presentation serials. Inspect that
+difference separately before using `--ignore-scene`. The R102 route compared
+11,786 samples and 11,156 states from 631 through 11,786. A live observer
+can add `--follow`. An idle or partial record stays pending. For early exit,
+use `--run` with a fresh log and explicitly request `--stop-on-difference`
+when running an owned probe with a private card copy.
+
+If two versions enter a room with the same RNG position and first diverge
+inside one update, collect caller stacks just for that update. Resolve each
+stack against its own executable and symbols, then compare the callers in
+order. Check the first extra or missing call against the supplied binary.
+
+For the zero-key R200 comparison see
+`.work/verification/r200-zero-key-rng-call-sites-20261202/observed-cause.json`.
+With title audio matched, both builds enter R200 at tick 599. In the first
+update the historical Windows build made 85 draws and the current CPU made 86.
+The extra draw is the source-backed loot selection in enemy finalization.
+Keep the exchanged-resource behavior when recording a new route to the key.
 
 ## 2026-12-02 — R104 ordinary Retry and full-route renderer timing
 

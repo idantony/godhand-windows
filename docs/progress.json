@@ -377,7 +377,15 @@
     "historical_route_alignment_verified": false,
     "current_update0_rng_index": 606,
     "historical_update0_rng_index": 582,
-    "timing_rng_difference_cause": "not established",
+    "timing_rng_difference_cause": "Waiting for genuine title audio completion at tick 553 reproduces ordinary Direct3D entry 599 and all recorded gameplay fields to 1017 in the CPU probe.",
+    "historical_first_gameplay_update": {
+      "tick": 600,
+      "historical_windows_rng_draws": 85,
+      "current_cpu_rng_draws": 86,
+      "extra_draw_ordinal": 49,
+      "source": "Loot draw for the exchanged enemy resource. The supplied ELF dispatches 0x227 through 0x229 to 0x207D90.",
+      "verification_sha256": "cb79d3dd5c560bd88fbb34b82790f6d42eda2f5553f1200a55f17123ca029a94"
+    },
     "evidence_sha256": "4d35bd897d00b994d6a9acba9c391938db246db1343a2049ab9b9b7c74a3c9b3",
     "historical_zero_key_repeat": {
       "scope": "Historical build only; not current acceptance",

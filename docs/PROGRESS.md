@@ -275,6 +275,20 @@ and the historical value was 43. The first player position difference came
 at tick 824. This card starts in R200 at a fixed location and bypasses EV08.
 A full route from the preceding room remains open.
 
+On the current CPU build, waiting for title audio at tick 553 reproduces the
+recorded Direct3D gameplay fields from R200 entry at 599 through 1017. Tracing the
+generator on tick 600 located the first historical difference. The earlier
+Windows build made 85 draws and the current build made 86. The 49th current
+draw selects loot for an enemy with an exchanged resource. The supplied ELF
+dispatches runtime dependencies 0x227–0x229 to this draw at `00207D90`.
+The older tape's first-key timing therefore belongs to the older build.
+
+当前 CPU 构建在第 553 步等候标题音频后，可以复现普通 Direct3D 从 R200 就绪（第
+599 步）到第 1017 步记录的玩法字段（画面序号单独核对）。第 600 步的调用记录显示，旧构建取了 85 个随机数，
+当前构建取了 86 个。其中第 49 次用于决定资源替换后敌人的掉落物。用户镜像里
+0x227 至 0x229 三种运行时资源都在 `00207D90` 调用这次抽取。旧回放捡到第一把
+钥匙的时间仅适用于旧构建。
+
 CPU 和 Direct3D 两个验证程序使用同一零钥匙直达档和 1,420 条输入。两者都在第 1017 步
 停于轮盘命令入口 00125F38，玩家 HP 为 100。实际使用的每条输入都能对上，存档字节未变，
 显卡呈现了 717 个场景帧。表中可见，12 步差异出现在标题退出与房间初始化之间。
