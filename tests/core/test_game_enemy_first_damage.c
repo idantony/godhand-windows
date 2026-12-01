@@ -3162,6 +3162,126 @@ static int check_devil_direct_pressure(const gh_enemy_actor_bindings *b,const gh
     return 0;
 }
 
+/* Same canonical Devil, real PL00 Give[4] producer and pair/LOS ledger as
+ * the observed active Heat wave; no synthetic source pointer or Take publish. */
+static int check_devil_heat_wave(const gh_enemy_actor_bindings *b,const gh_enemy_ems_live *live,
+    gh_game_title_player *player,gh_game_player_init_tail *tail,
+    const gh_hitarea_frame_bindings *lb,gh_hitarea_frame *ledger)
+{
+    CHECK(live->devil&&live->devil_entry&&live->devil_hitareas&&!live->enemy202);
+    gh_enemy_entry *entry=live->devil_entry;gh_game_init_state *init=entry->b.init;
+    gh_hitarea_object *body=&live->devil_hitareas->units[0];uint32_t pc=0;
+    uint8_t *p=entry->object.view.bytes,*pl=player->view.bytes;
+    uint8_t saved[0x1944],saved_player[GH_TITLE_PLAYER_BYTES],saved_heat[sizeof(init->heat)],saved_body[0x70];
+    memcpy(saved,p,sizeof(saved));memcpy(saved_player,pl,sizeof(saved_player));
+    memcpy(saved_heat,init->heat,sizeof(saved_heat));CHECK(body->size<=sizeof(saved_body));
+    memcpy(saved_body,body->bytes,body->size);const gh_game_mt random=init->random;
+    const uint32_t original_player_vtable=player->view.original_vtable214;
+    gh_collision_pair_shape give_shape[5];uint8_t give_bytes[5][0x70],shape_bytes[5][GH_COLLISION_RECORD_BYTES];
+    const uint8_t *node,*center;gh_collision_pair_shape receiver;
+    CHECK(!gh_hitarea_node_at(body,0,&node,&receiver)&&!gh_collision_pair_shape_position(&receiver,&center));
+    for(unsigned i=0;i<5;++i){
+        CHECK(tail->give_objects[i].size<=sizeof(give_bytes[i])&&
+            !gh_hitarea_node_at(&tail->give_objects[i],0,&node,&give_shape[i]));
+        memcpy(give_bytes[i],tail->give_objects[i].bytes,tail->give_objects[i].size);
+        memcpy(shape_bytes[i],give_shape[i].record,sizeof(shape_bytes[i]));
+        CHECK(!gh_hitarea_object_set_active_001fd668(&tail->give_objects[i],0,&pc));
+    }
+    float matrix[16];memcpy(matrix,b->shapes.math->identity,sizeof(matrix));memcpy(matrix+12,center,12);
+    memcpy(pl+0x80,matrix,sizeof(matrix));memcpy(player->view.alias_f0,center,12);memset(pl+0x100,0,12);
+    memcpy(pl+0x2f4,&(uint32_t){0x00010800},4);memcpy(pl+0x15f4,&(uint32_t){0x10},4);
+    memcpy(pl+0x3ac,&(uint16_t){1},2);memcpy(pl+0x1610,&(uint32_t){0x3f800000},4);pl[0x1684]=1;
+    for(unsigned side=0;side<2;++side){
+        memcpy(pl+0x1660+4*side,&(uint32_t){0x17},4);memcpy(pl+0x1668+4*side,&(uint32_t){5},4);
+        memcpy(pl+0x1670+4*side,&(uint32_t){0x2a},4);memset(pl+0x1678+4*side,0,4);
+        memcpy(pl+0x1680+2*side,&(uint16_t){10},2);
+    }
+    memset(p+0x54c,0,4);memcpy(p+0x250,&(uint32_t){word(p+0x250)&~0x8000u},4);
+    memcpy(pl+0x250,&(uint32_t){word(pl+0x250)&~0x8000u},4);
+    CHECK(!gh_player_attack_hitarea_0010a438(&player->view,tail->give_objects,&pc));
+    CHECK(word(tail->give_objects[4].bytes+0x44)==0x002a000a&&
+        !word(tail->give_objects[4].bytes+0x40)&&word(tail->give_objects[4].bytes+0x4c)==5&&
+        !word(tail->give_objects[4].bytes+0x10)&&!word(tail->give_objects[4].bytes+0x14)&&
+        !word(tail->give_objects[4].bytes+0x18));
+    for(unsigned i=0;i<3;++i)CHECK(word(give_shape[4].record+0x1f0+4*i)==0x40000000u);
+    CHECK(!gh_collision_pairs_step_002b9d58(b->shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+        !gh_hitarea_frame_resume_bound_001fdfd8(init,entry->b.work,1,GH_STATIC_BINARY32_REFERENCE,ledger,lb,&pc));
+    const gh_title_player_view *source=NULL;
+    CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
+        word(body->bytes+0x44)==0x002a000a&&word(body->bytes+0x4c)==5&&
+        !word(body->bytes+0x40)&&(word(body->bytes+0x60)&3u)==3);
+    uint8_t published[0x70],wave_player[GH_TITLE_PLAYER_BYTES];memcpy(published,body->bytes,body->size);
+    memcpy(wave_player,pl,sizeof(wave_player));
+    for(unsigned mode=0;mode<22;++mode){
+        memcpy(p,saved,sizeof(saved));memcpy(pl,wave_player,sizeof(wave_player));
+        memcpy(body->bytes,published,body->size);memset(init->heat,0,sizeof(init->heat));
+        memcpy(init->heat,&(uint32_t){0x42f00000},4);memcpy(init->heat+4,&(uint32_t){0x42ef3333},4);
+        memcpy(init->heat+12,&(uint32_t){0x42f00000},4);init->heat[0x10]=1;
+        memcpy(p+0x548,&(uint32_t){0x01320132},4);memcpy(p+0x2f4,&(uint32_t){0x00051200},4);
+        memset(p+0x54c,0,4);memset(p+0x770,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);
+        memset(p+0x3ac,0,2);memset(p+0x17ca,0,2);memset(p+0x16e8,0,8);memset(p+0x17a4,0,8);
+        memcpy(p+0x16d0,&(uint32_t){0x0c200102},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+        memcpy(p+0x17b8,&(uint32_t){0x01000301},4);memcpy(p+0x17bc,&(uint32_t){0x00000100},4);
+        memset(pl+0x5fc,0,4);player->view.original_vtable214=original_player_vtable;
+        unsigned rank=2;
+        if(mode==1)memcpy(pl+0x5fc,&(uint32_t){600},4);
+        if(mode==2)p[0x17bc]=1;
+        if(mode==3)p[0x17bc]=2;
+        if(mode==4){p[0x17ba]=3;p[0x17bb]=0;memcpy(p+0x17cc,&(uint32_t){0x3f800000},4);}
+        if(mode==5)memcpy(p+0x2f4,&(uint32_t){0x00011500},4);
+        if(mode==6)pl[0x2f6]=0;
+        if(mode==7)init->heat[0x10]=0;
+        if(mode==8)memcpy(pl+0x15f4,&(uint32_t){0x20},4);
+        if(mode==9)pl[0x1684]=0;
+        if(mode==10)memcpy(body->bytes+0x4c,&(uint32_t){6},4);
+        if(mode==11)memcpy(body->bytes+0x40,&(uint32_t){1},4);
+        if(mode==12)memcpy(body->bytes+0x44,&(uint16_t){11},2);
+        if(mode==13)memcpy(body->bytes+0x60,&(uint32_t){1},4);
+        if(mode==14)p[0x1650]=1;
+        if(mode==15)memcpy(p+0x16c4,&(uint32_t){6},4);
+        if(mode==16)memcpy(pl+0x214,&(uint32_t){0x41d218},4);
+        if(mode==17)player->view.original_vtable214=0x41d218;
+        if(mode==18)rank=3;
+        if(mode==19)memcpy(p+0x564,&(uint32_t){0x21f},4);
+        if(mode==20)memcpy(body->bytes+0x46,&(uint16_t){0x2b},2);
+        if(mode==21)memcpy(pl+0x2fe,&(uint16_t){0x101},2);
+        gh_game_mt_seed_0030f2b0(&init->random,4);gh_game_mt expected=init->random;uint32_t draw;
+        if(mode==2)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+        uint8_t before[0x1944],heat_before[sizeof(init->heat)];memcpy(before,p,sizeof(before));
+        memcpy(heat_before,init->heat,sizeof(heat_before));gh_enemy202_hit_call hit={0};
+        const gh_actor_motion_status status=gh_enemy_devil_hit_0020a178(&hit,entry,live->devil_hitareas,
+            NULL,&player->view,rank,&pc); /* 2A must not need the ordinary wall probe. */
+        if(mode>=5){
+            CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x20a178&&!hit.phase&&
+                !memcmp(before,p,sizeof(before))&&!memcmp(heat_before,init->heat,sizeof(heat_before))&&
+                !memcmp(&expected,&init->random,sizeof(expected)));continue;
+        }
+        if(status)fprintf(stderr,"Devil Heat2A mode%u status%u pc%08x phase%u hp%u state%08x\n",
+            mode,status,pc,hit.phase,death_half(p+0x54a),word(p+0x2f4));
+        CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x0101&&
+            death_half(p+0x54a)==(mode==1?298u:301u)&&word(p+0x17ac)==306&&
+            word(p+0x17b4)==5&&word(p+0x17a4)==5&&word(p+0x17a8)==5&&
+            !word(p+0x16e8)&&!word(p+0x16ec)&&word(p+0x54c)==0x40400000&&
+            !memcmp(heat_before,init->heat,sizeof(heat_before))&&!memcmp(&expected,&init->random,sizeof(expected)));
+        uint8_t completed[0x1944];memcpy(completed,p,sizeof(completed));
+        CHECK(!gh_enemy_devil_hit_0020a178(&hit,entry,live->devil_hitareas,NULL,&player->view,rank,&pc)&&
+            !memcmp(completed,p,sizeof(completed))&&!memcmp(&expected,&init->random,sizeof(expected)));
+        hit=(gh_enemy202_hit_call){0};
+        CHECK(!gh_enemy_devil_hit_0020a178(&hit,entry,live->devil_hitareas,NULL,&player->view,rank,&pc)&&
+            !hit.phase&&!hit.reacted&&!memcmp(completed,p,sizeof(completed))&&
+            !memcmp(&expected,&init->random,sizeof(expected)));
+    }
+    for(unsigned i=0;i<5;++i){
+        memcpy(tail->give_objects[i].bytes,give_bytes[i],tail->give_objects[i].size);
+        memcpy(give_shape[i].record,shape_bytes[i],sizeof(shape_bytes[i]));
+    }
+    memcpy(p,saved,sizeof(saved));memcpy(pl,saved_player,sizeof(saved_player));
+    memcpy(body->bytes,saved_body,body->size);memcpy(init->heat,saved_heat,sizeof(saved_heat));init->random=random;
+    player->view.original_vtable214=original_player_vtable;
+    puts("PASS real PL00 class17 Heatbox2x2x2 Give2A/5 -> canonical Devil, no Heat doubling/gain/wall, boost8, exact counter MT, retry/cooling and17 identity rejects");
+    return 0;
+}
+
 typedef struct {
     gh_game_title_player *player;const gh_object_view *resource;
     unsigned begins,cameras,sounds,deaths;int dead;
@@ -4851,6 +4971,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             word(pending_actor->view.bytes+0x2f4)==0x00020400);
         CHECK(!check_devil_player_grab(owner,transformed.devil_entry,&player));
         CHECK(!check_devil_direct_pressure(b,&transformed,&player,&lb,&ledger));
+        CHECK(!check_devil_heat_wave(b,&transformed,&player,&tail,&lb,&ledger));
         CHECK(!check_devil_player_selector_d(owner,transformed.devil_entry,&player,&setup.model,
             b->solids,&factory.resource,elf,elf_size));
         gh_enemy_actor_bindings *mutable_bindings=(gh_enemy_actor_bindings *)b;
