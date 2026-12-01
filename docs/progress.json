@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-01T21:23:20Z",
-  "stage": "native-r102-r103-controller-route-restored-and-device-timing-isolated",
+  "verified_utc": "2026-12-01T22:05:11Z",
+  "stage": "native-r102-r103-controller-route-restored-and-presented-with-recorded-device-timing",
   "playable": false,
   "R102_EM27_distance_regression": {
     "source_slot": "Written by the original save menu on the controlled R105 exit, then copied for the R102 title load",
@@ -17,6 +17,50 @@
     "CPU_horizontal_movement_after_intro": [-0.5047264, -0.0420914],
     "CPU_card_files_unchanged": 3,
     "CPU_verification_sha256": "082237f359879d871257cf3c99dde23d453409b45931a347f2105dc38950864e",
+    "D3D_measured_title_audio_timing": {
+      "device_ready_observation_tick": 568,
+      "actual_audio_completion_required": true,
+      "applied_controller_samples": 10866,
+      "matching_gameplay_updates_from_tick_631": 10236,
+      "scene_serial_offset": 11,
+      "R103_ready_tick": 10854,
+      "R103_presentation_counter_range": [10554, 10565],
+      "final_HP": 9,
+      "terminal_frontier": "00000000",
+      "capture_tick": 10856,
+      "capture_visible_content": "Transition logo over black",
+      "verification_sha256": "83a488ea5a2e185a6136cb47dd5dce1a94bc13739ab421243fb5f591c3c97bdb"
+    },
+    "D3D_formal_post_intro_movement": {
+      "executable_sha256": "6f21fb7cee5b287bac5a5f1d0111aaa6add448263c9dd1270b340a7afba74e0c",
+      "verification_sha256": "3aac6cfe051ff0573570e01ace5f6283d032d3d902e53682e13bd06012384f21",
+      "controller_tape_sha256": "378399a10df68a28ea63f1a0fe3a09f0472aed86ac82563768b2d447fd153bf4",
+      "device_ready_before_release": true,
+      "title_audio_ready_exposed_tick": 568,
+      "applied_controller_samples": 11786,
+      "consecutive_updates_matching_CPU_except_scene_serial": 11156,
+      "scene_serial_offset": 9,
+      "R103_ready_tick": 10854,
+      "R103_presentation_counter_range": [10554, 11485],
+      "event_completed": 26,
+      "post_event_stick_updates": 16,
+      "presented_post_intro_capture": {
+        "tick": 11768,
+        "scene_serial": 11618,
+        "event_state": 0,
+        "fade_visible": false,
+        "png_sha256": "1dfa16b9a61394061d0765e5a66d5a7346c42a6d2abd4e13aaf6382804cf159e"
+      },
+      "movement_world_units": 0.5064784617928031,
+      "final_HP": 9,
+      "card_files_unchanged": 3,
+      "terminal_frontier": "00000000",
+      "native_checks_passed": 409,
+      "native_modules": 384,
+      "python_tests_passed": 303,
+      "windows_targets_built": 10,
+      "build_verification_sha256": "97bfd01a005d7beb8c465c23559925f12efe88f5d7815f0682c913268c5e6557"
+    },
     "D3D_standard_timing": {
       "R102_ready_tick": 619,
       "CPU_ready_tick": 631,
@@ -26,6 +70,17 @@
       "terminal_frontier": "0023B968",
       "actor_stamp": 16,
       "verification_sha256": "d0268923aea5fa0af9e00bad8127ad526524855777d3cfc16b59d97543c8953c"
+    },
+    "CPU_reproduction_of_standard_D3D_timing": {
+      "title_audio_wait_tick": 553,
+      "title_audio_sources": 7,
+      "prior_cpu_reproduction_seconds": [10.954, 13.281],
+      "prior_D3D_seconds": 190.17,
+      "prior_matching_gameplay_updates": 1542,
+      "reproduction_sha256": "ab4ae53b9b99d3dc4f7b4d34aaabea2f6f85801799974d8f012cc0881febfc6c",
+      "after_unarmed_recovery_fix_tick": 2264,
+      "after_unarmed_recovery_fix_frontier": "0012C0F8",
+      "after_unarmed_recovery_fix_player_HP": 100
     }
   },
   "opening_movie_window_pause": {

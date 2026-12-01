@@ -20,10 +20,41 @@ position at 8,001, and stopped R102 at 8,656. The distance branch at
 native test checks the threshold and its immediate floating-point neighbors.
 
 The first full-time Direct3D attempt used the same first 10,866 scheduled
-inputs with ordinary device timing. The load menu agreed through tick 554,
+inputs with ordinary device timing. The load menu agreed from tick 347 through 554,
 then R102 became ready at 619, twelve updates earlier than in the CPU replay.
 The 2,160 applied inputs matched the tape before a different enemy reached
 `0023B968` in R102. Direct3D presented 1,859 scene frames on this run.
+
+A second Direct3D run waited for the real title audio to finish and exposed
+its completion at the observed CPU timing. All 10,866 pad samples matched.
+From tick 631 to 10,866 every gameplay field matched the CPU, with a constant
+difference of 11 in the scene serial. R103 reached state 4 at tick 10,854.
+Its presentation counter rose from 10,554 to 10,565, with 9 HP and zero host,
+renderer, GPU, effect or window errors at the limit. The saved composite at
+tick 10,856 shows the loading logo over black during the transition.
+
+The longer run used the integrated Direct3D QA executable. It waited for the
+real audio device, reported completion to the title at tick 568, then used all
+11,786 input samples. All recorded gameplay fields matched the CPU for 11,156
+consecutive updates starting at tick 631. The scene serial was consistently
+9 higher on this run. From R103 ready to the tick limit, its presentation
+counter rose from 10,554 to 11,485. Event 26 finished and 16 stick updates
+moved the player 0.506478 world units with 9 HP. The three card files kept
+their hashes. The milestone build passed 409 native checks across 384 modules
+and 303 Python tests. All ten Windows targets built.
+
+At tick 11,768 the presented composite shows the player in the arena, with
+spectators, the radar and the 800 G counter visible. Event 26 had ended and
+the screen fade was off. The last 16 stick updates started three ticks later.
+
+To reproduce the earlier Windows stop on the CPU, the probe waited for the
+seven real finite title-audio queues at tick 553. The gameplay fields then
+agreed from R102 entry through tick 2,160 in 11–13.3 seconds, compared with
+190 seconds on Direct3D. The unarmed enemy at that stop uses the original
+default recovery animation. The native path now releases its previous
+sequence, binds the new motion, and lets the existing follow-up selector
+run. On that timing the CPU reaches a player-damage check at `0012C0F8`
+at tick 2,264 with 100 HP.
 
 CPU 验证从 R105 出口受控流程经原存档菜单写出的 R102 存档副本开始。11,786 次手柄
 输入逐条吻合，第 10,824 个节拍进入 R103，玩家剩余 9 HP。过场后，16 次摇杆输入
@@ -33,9 +64,30 @@ CPU 验证从 R105 出口受控流程经原存档菜单写出的 R102 存档副�
 第 8,001 个节拍玩家位置开始偏离，到 8,656 停在 R102。用户镜像中的分支
 `0021AC98` 表明，距离小于或等于 4.0 时会跳过这次抽取。
 
-全程 Direct3D 首轮采用普通设备时序。读档菜单至第 554 个节拍状态一致，R102 准备
+全程 Direct3D 首轮采用普通设备时序。读档菜单从第 347 到 554 个节拍状态一致，R102 准备
 完成却比 CPU 早 12 个节拍。程序实际使用的 2,160 次输入均吻合，随后另一名敌人
 在 R102 的 `0023B968` 中断。这一轮共呈现 1,859 个场景帧。
+
+第二次 Direct3D 验证在标题音频实际结束后，按 CPU 记录的节拍让游戏继续。10,866 次
+手柄输入均吻合。从第 631 到 10,866 步，所有玩法字段逐条一致，累计场景序号恒差 11。
+第 10,854 步 R103 就绪，随后实际呈现计数从 10,554 增至 10,565，玩家剩余 9 HP，
+各项渲染及平台错误为零。第 10,856 步的最终合成画面仍处在黑底标志的转场阶段。
+
+集成后的 Direct3D 验证程序等到音频设备实际播完，在第 568 步通知标题流程，然后跑完
+11,786 次输入。从第 631 步起，连续 11,156 次更新的玩法字段全部与 CPU 一致。这一轮
+的场景序号始终比 CPU 高 9。R103 就绪后，呈现计数从 10,554 增至 11,485。演出 26
+结束后，玩家剩余 9 HP，16 次摇杆输入实际移动了 0.506478 个世界单位。三份存档文件
+哈希未变。本次构建通过 384 个模块的 409 项原生检查和 303 项 Python 测试，全部
+10 个 Windows 目标构建成功。
+
+第 11,768 步的最终合成帧可以看到场内的玩家、看台、雷达和 800 G 计数。此时演出已
+结束，转场遮罩已消失。上述 16 次摇杆输入从三步之后开始。
+
+为复现普通设备时序下的中断，CPU 工具在第 553 步等待七个真实的标题音频队列播完。
+11 至 13.3 秒即可复现 Direct3D 用 190 秒走过的路线。从 R102 就绪至第 2,160 步，
+所有玩法字段均吻合。修复后，这名徒手敌人能释放旧动作序列、开始新的收招动作并进入
+后续选择。在这一时序下，CPU 现已推进至第 2,264 步的玩家受伤处理 `0012C0F8`，
+当时玩家仍有 100 HP。
 
 ## Ordinary R104 defeat, Retry and close / 普通 R104 受击、死亡、重试与退出 — 2026-12-02
 

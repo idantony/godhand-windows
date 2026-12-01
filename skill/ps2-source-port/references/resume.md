@@ -53,6 +53,24 @@ uses the same option without arguments, equivalent to `583 0x200`. Determine
 the checkpoint from the actual title handoff when trying another save.
 Evidence is under `.work/verification/r102-native-device-clock-mirror-20261202`.
 
+For the opposite comparison the Direct3D QA option is
+`--qa-hold-title-audio-ready 568 0x102`. It delays exposing real completion
+in the title exit. A full 10,866-sample capture using this timing reached
+R103 with 9 HP. Its first composite frames still showed the loading logo.
+The evidence is in the `clock568-full10866` subdirectory of the R102 Windows
+case above. The ordinary-clock CPU replay now crosses its earlier stamp-16
+stop by using the existing unarmed EM00 recovery and sequence release.
+The next stop on that track is the player's damage handler at tick 2264.
+
+The integrated Direct3D QA build then ran the 11,786-input tape in
+`.work/verification/r102-windows-transfer-formal-11786-20261202`. Its
+gameplay trace agreed with CPU from tick 631 through 11786. Rendered scene
+serials were 9 ahead in this run. Match the room, event and actual presented
+serial from the same process when selecting images. Event 26 completed and
+16 controller samples moved the player 0.506478 world units after the intro.
+The build and test receipts are under
+`.work/verification/r102-native-recovery-release-20261202`.
+
 ## 2026-12-02 — R104 ordinary Retry and full-route renderer timing
 
 - Before a long save-based replay, check the selected slot file with
