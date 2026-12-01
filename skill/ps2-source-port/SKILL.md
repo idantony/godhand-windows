@@ -352,6 +352,9 @@ outside that block matches production before replaying. Confirm the input
 recorded immediately before mapping matches the selected tape through the
 last consumed sample. A matching path or input hash alone cannot show that
 the probe actually read the tape.
+For repeated runs on the same source, retain one verified observer executable
+and its build receipt. Match its input and state records to the production
+baseline on each route.
 
 If identical inputs diverge at the first gameplay update, compare original
 random state at the same boot, menu and event transitions. The original frame

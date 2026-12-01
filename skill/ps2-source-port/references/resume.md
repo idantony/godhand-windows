@@ -35,6 +35,11 @@ history was compacted; private receipts and Git preserve old checkpoints.
   matched all 1,620 state/RNG and input records from the private candidate.
   The next stop is 0023C620 (actor 20C, state 6C, phase 0), before motion
   row selection. The tested 6B row selection belongs to a different branch.
+  The pinned MIT upstream includes a complete C unit at `src/cod/0023c620.c`
+  and reports 3,564 matching bytes for its target. The patched ELF range
+  has its own SHA-256 in `.work/verification/r200-upstream-source-interval-20261202`.
+  The existing Windows adapter implements part of this unit. The upstream C
+  assumes 32-bit pointers, so a direct x64 call requires ABI verification.
   Source and native/Windows receipts live in
   `.work/verification/r200-em0c-platform-release-20261202`; the same-source
   CPU receipt is in `.work/verification/r200-em0c-formal-cpu-20261202`.
@@ -71,6 +76,20 @@ history was compacted; private receipts and Git preserve old checkpoints.
   Three separate ordinary menu timing trials moved the rejection to ticks
   1,095, 1,087 and 1,115 with the same receiver state and unchanged cards.
   See `.work/verification/r200-zero-key-bounded-inputs-20261202`.
+- On a separate tape, inserting 12 neutral samples before the first stick
+  input aligned walking and Triangle at player updates 14 and 113 with the
+  historical run. The observed inputs match at every shared update.
+  Coordinates first differ at update 98 and HP first differs at update 180.
+  The current run ends with 81 HP before opening Roulette. All 417 recorded
+  key counts are zero. The older trace lacks RNG and collision details for
+  that update. Compare `r200-zero-key-update-aligned-input-20261202` and
+  `r200-zero-key-menu-observer-executable-20261202` under `.work/verification`.
+  The second case keeps the verified menu observer executable for reuse.
+  To repeat the old/new comparison, run `tools/compare-r100-pad-traces.py
+  OLD_LOG NEW_LOG --native-room 0x200 --left-native-tag NATIVE_INPUT`.
+  The first snapshot for each player update preserves each side's raw tick
+  and scene number. The comparison results for both tapes are in
+  `.work/verification/r200-native-update-comparison-20261202`.
 - `tools/build-project.py --windows-report-dir FRESH_DIR` archives per-target
   Windows logs and build reports before the fixed build root is reused.
   Separate hashes bind executables from individual links. The main program
