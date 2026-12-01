@@ -110,3 +110,24 @@ class RecordedCaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'positive idle timeout'):
                 CASE.replay(self.args)
             self.assertFalse(self.args.destination.exists())
+
+    def test_next_replay_inherits_and_checks_its_recorded_movie_schedule(self):
+        polls = self.root / "polls.txt"
+        polls.write_text("1 2 3\n")
+        self.args.movie_polls = polls
+        CASE.replay(self.args)
+        first = self.args.destination
+        self.args.reference = first
+        self.args.destination = self.root / "rerun"
+        self.args.movie_polls = None
+        CASE.replay(self.args)
+        recorded = json.loads((self.args.destination / "launch.json").read_bytes())
+        self.assertEqual(recorded["reference"], str(first))
+        self.assertEqual(recorded["movie_poll_schedule"], str(polls))
+        self.assertEqual(recorded["movie_poll_schedule_sha256"], CASE.digest(polls))
+        self.assertEqual(recorded["baseline_sha256"], CASE.digest(first / "stderr.log"))
+        self.args.destination = self.root / "changed-schedule"
+        polls.write_text("different\n")
+        with self.assertRaisesRegex(ValueError, "schedule differs"):
+            CASE.replay(self.args)
+        self.assertFalse(self.args.destination.exists())

@@ -197,6 +197,16 @@ empty table slots distinct from invalid offsets. Use the native startup path to
 verify the composed result and expose dependencies outside the fixture.
 If multiple native guards report the same original address, record which
 source branch fired and its live predicates before changing eligibility.
+When an existing host implementation checks the room or actor stamp, inspect
+which inputs the original branch actually reads. If that branch is shared,
+test the same inputs across several rooms and remove incidental location
+checks. Preserve separate caller modes, flags, and resource lifetimes.
+
+For an animation with recurring audio stops, inspect the complete stored cue
+table for the bound motion in one read. Keep the authored bank and variation
+bits, then compare them to the runtime bank resolution and audio submission.
+This distinguishes a missing resource mapping from a sample that never played.
+
 When a replay reaches a consumer and its focused test stops earlier, log the
 same candidate at the same producer operation on both sides. Compare the
 decisions in execution order before comparing world-space values from

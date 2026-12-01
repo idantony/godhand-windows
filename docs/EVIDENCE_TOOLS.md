@@ -189,6 +189,22 @@ through their AFD rows to the AFS member offsets and ADX headers.
 帧数。报告的 bank 1 是检查工具的临时编号，游戏运行时由原版音效表管理器分配编号。
 `--ses se/r100.ses --external 0d 35 36` 可沿 AFD 记录核对开门音效的 AFS 成员偏移和 ADX 头。
 
+`python -B tools/inspect-motion-cues.py --index analysis/asset-index.json --asset em/em00.dat --row 0x518`
+reads the selected resource from the local disc and verifies its indexed hash. Repeat
+`--row` to list sound records from several clips in one read. Each record preserves
+its stored frame, bank, program, flags and variation field. To identify which sample
+played, compare these records with the runtime bank lookup and audio submission.
+
+这条命令只从本地镜像读取选中的资源并核对哈希。重复传入 `--row` 可一次查看多个动作的音效记录。
+报告保留原表的帧号、音库、音效编号、标志和变体值。核对实际播放的样本时，还需对照运行时音库映射和音频提交记录。
+
+The CPU replay tool reuses the recorded movie poll schedule when its path and hash
+are available. For an older recording with only the hash, supply the matching file
+with `--movie-polls`. The next recording retains both the path and the hash.
+
+CPU 回放会按记录的路径和哈希复用影片时序文件。旧记录若仅有哈希，用 `--movie-polls` 指定匹配的文件；
+新回放会同时保存路径和哈希。
+
 `tools/export-startup-capture.py --proof RECEIPT --output IMAGE.png` converts
 the latest nonblack, presented composite to RGB PNG after checking its recorded
 capture hash. `--scene` selects a specific presented frame. Use `--layer world`

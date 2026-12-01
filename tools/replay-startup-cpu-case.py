@@ -67,6 +67,18 @@ def replay(args):
     tape_rows = tape_samples(tape)
     if launch.get("tape_sha256", tape_hash) != tape_hash:
         raise ValueError("physical input tape has changed since the recording")
+    polls = args.movie_polls
+    pinned_polls = launch.get("movie_poll_schedule_sha256")
+    if polls is None and pinned_polls:
+        if not launch.get("movie_poll_schedule"):
+            raise ValueError("this recording pins a movie schedule; supply its file with --movie-polls")
+        polls = Path(launch["movie_poll_schedule"])
+    polls = polls.resolve() if polls else None
+    schedule_hash = digest(polls) if polls else None
+    if pinned_polls and pinned_polls != schedule_hash:
+        raise ValueError("movie schedule differs from the recording")
+    baseline = watch.Baseline(ref / "stderr.log", args.from_tick, args.through_tick,
+                              ignore_scene=args.ignore_scene, raw_from_index=0)
     trial = args.destination.resolve()
     if trial == ref or ref in trial.parents:
         raise ValueError("choose an independent, fresh destination for the new run")
@@ -76,20 +88,17 @@ def replay(args):
     if args.tick_cap is not None:
         cmd[4] = str(args.tick_cap)
     environment = os.environ.copy()
-    # Apply the recorded movie schedule only when explicitly provided.
     variable = "GODHAND_QA_MOVIE0_POLL_SCHEDULE"
     environment.pop(variable, None)
-    schedule = None
-    if args.movie_polls:
-        environment[variable] = str(args.movie_polls.resolve())
-        schedule = digest(args.movie_polls)
-    recorded = {"argv": cmd, "card_before": expected, "exe_sha256": digest(exe),
-                "tape_sha256": tape_hash, "movie_poll_schedule_sha256": schedule}
+    if polls:
+        environment[variable] = str(polls)
+    recorded = {"argv": cmd, "reference": str(ref), "baseline_sha256": baseline.sha256,
+                "card_before": expected, "exe_sha256": receipt["executable_sha256"],
+                "tape_sha256": tape_hash, "movie_poll_schedule": str(polls) if polls else None,
+                "movie_poll_schedule_sha256": schedule_hash}
     (trial / "launch.json").write_text(json.dumps(recorded, indent=2) + "\n", encoding="utf-8")
     stderr = trial / "stderr.log"
     check = trial / "comparison.json"
-    baseline = watch.Baseline(ref / "stderr.log", args.from_tick, args.through_tick,
-                              ignore_scene=args.ignore_scene, raw_from_index=0)
     with stderr.open("xb") as err, (trial / "stdout.log").open("xb") as out:
         child = subprocess.Popen(cmd, env=environment, stdout=out, stderr=err)
         try:
