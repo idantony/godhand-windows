@@ -1175,6 +1175,12 @@ static int r100_west_em03_patrol(const gh_boot_work *work,const uint8_t *p)
         p[0x1650]==5&&word(p+0x16c4)==6;
 }
 
+static int r100_west_em00_patrol(const gh_boot_work *work,const uint8_t *p)
+{
+    return work->room==0x100&&word(p+0x564)==0x200&&half(p+0x640)==10&&
+        p[0x1650]==5&&word(p+0x16c4)==6;
+}
+
 static int r101_em00_stamp12(unsigned room,const uint8_t *p)
 {
     return room==0x101&&word(p+0x564)==0x200&&half(p+0x640)==12&&p[0x1650]==4;
@@ -8817,7 +8823,8 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     uint32_t pc=0;
     const int opening_em03=work->room==0x100&&word(p+0x564)==0x203&&
         half(p+0x640)==19&&!p[0x1650];
-    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03)||p[0x2f7]||
+    const int north=r100_west_em00_patrol(work,p);
+    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north)||p[0x2f7]||
        word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers))
         return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -8830,7 +8837,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         put(p+0x54c,0x40a00000u);
         stamp19_attack_parameters(p,20,0,0x37);
         s->reaction_resource_offset=0x3ac;
-        if(r100_at3_enemy(work,p)&&word(p+0x564)==0x200){
+        if((r100_at3_enemy(work,p)&&word(p+0x564)==0x200)||north){
             /* 23E784 draws once for unarmed EM00. At heat category three
              * or higher the even draw selects the alternate and cooldown ten. */
             uint32_t draw;
@@ -12775,7 +12782,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int opening_triangle=work->room==0x100&&
         ((stamp==19&&dependency==0x203)||((stamp==8||stamp==20)&&dependency==0x200)||
          r100_at2_formation(work,p)||r100_at2_enemy(work,p)||r100_at3_enemy(work,p)||
-         r100_west_em03_patrol(work,p)||devil);
+         r100_west_em03_patrol(work,p)||r100_west_em00_patrol(work,p)||devil);
     const int arena_em0a=r103_arena_em0a(owner);
     const int gate_em0a_reaction=triangle&&r102_gate_em0a(work,p);
     const int em0a_reaction=gate_em0a_reaction||(triangle&&arena_em0a);
@@ -14573,6 +14580,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             (stamp8&&(p[0x2f5]==1||(p[0x2f5]==7&&!positive_hp(p))))||
             ((stamp19||stamp20||west)&&(p[0x2f5]==1||(p[0x2f5]==7&&!positive_hp(p))))||
             (r100_west_em03_patrol(work,p)&&(p[0x2f5]==1||(p[0x2f5]==7&&!positive_hp(p))))||
+            (r100_west_em00_patrol(work,p)&&p[0x2f5]==1&&p[0x2f6]<=1&&!p[0x2f7])||
             ((arena||arena_em03)&&p[0x2f5]==1)||((arena||arena_em03)&&p[0x2f5]==7)||
             ((stamp20||arena)&&(p[0x2f5]==0x1d||p[0x2f5]==0xd))||
             (p[0x2f5]==0x1d&&(r102_grab_escape_counter(work,p)||

@@ -173,11 +173,14 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
   return start_bits==0x40e00000u; /* R104 EM03 variant zero at 21521C. */
  if(kind!=0x202)return 0;
  if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a)return 0;
- if(b->work&&b->work->room==0x100&&b->model->root.size>0x1650&&!p[0x1650]&&
+ if(b->work&&b->work->room==0x100&&b->model->root.size>0x1650&&
     !p[0x2f4]&&p[0x2f5]==0x70&&!p[0x2f6]&&!p[0x2f7]&&blend_frames==2&&!(flags&~2u)){
   const unsigned stamp=half(p+0x640);
-  if(((stamp==29||stamp==32)&&dependency==0x202)||((stamp==19||stamp==30)&&dependency==0x203)||(stamp==31&&dependency==0x200))
-   return start_bits==0x40000000u; /* The original 23E6B0 counter starts at sample two. */
+  const int opening=!p[0x1650]&&(((stamp==29||stamp==32)&&dependency==0x202)||
+      ((stamp==19||stamp==30)&&dependency==0x203)||(stamp==31&&dependency==0x200));
+  const int north=dependency==0x200&&stamp==10&&b->model->root.size>=0x16c8&&
+      p[0x1650]==5&&rd(p+0x16c4)==6;
+  if(opening||north)return start_bits==0x40000000u; /* Original 23E6B0 starts at sample two. */
  }
  if(!p[0x2f4]&&p[0x2f5]==0x71&&!p[0x2f6]&&blend_frames==10&&!flags)
   return start_bits==0x41a00000u||start_bits==0x42700000u;

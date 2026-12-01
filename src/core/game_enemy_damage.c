@@ -7,6 +7,9 @@
 #include <fenv.h>
 #include <math.h>
 #include <string.h>
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+#endif
 
 static uint16_t half(const uint8_t *p) {
     return (uint16_t)(p[0] | (uint16_t)p[1] << 8);
@@ -22,6 +25,16 @@ static gh_actor_motion_status stop(uint32_t *frontier, uint32_t entry) {
     *frontier = entry;
     return GH_ACTOR_MOTION_UNSUPPORTED;
 }
+
+#ifdef GH_NATIVE_STARTUP_QA
+static gh_actor_motion_status stop_at_source(uint32_t *frontier,uint32_t entry,unsigned line)
+{
+    fprintf(stderr,"QA_ENEMY_DAMAGE_STOP {\"file\":\"game_enemy_damage.c\","
+        "\"line\":%u,\"pc\":\"%08X\"}\n",line,entry);
+    return stop(frontier,entry);
+}
+#define stop(frontier,entry) stop_at_source((frontier),(entry),__LINE__)
+#endif
 
 static int r100_stamp19(const gh_enemy_actor *enemy, const uint8_t *actor) {
     return word(actor + 0x564) == 0x203 && half(actor + 0x640) == 19 &&
@@ -42,6 +55,7 @@ static int r100_west_em00(const gh_enemy_actor *enemy,const uint8_t *actor)
     const unsigned stamp=half(actor+0x640);
     const uint32_t home_mode=word(actor+0x16c4);
     return (stamp==3&&actor[0x1650]==2&&home_mode==6)||
+        (stamp==10&&actor[0x1650]==5&&home_mode==6)||
         (stamp==31&&!actor[0x1650]&&!home_mode);
 }
 
@@ -1198,6 +1212,20 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         return GH_ACTOR_MOTION_OK;
 
     const uint16_t effect = half(body->bytes + 0x46);
+#ifdef GH_NATIVE_STARTUP_QA
+    if(!call->phase&&enemy->entry.b.work&&enemy->entry.b.work->room==0x100&&
+       half(p+0x640)==10){
+        fprintf(stderr,"QA_R100_STAMP10_CONTACT {\"effect\":%u,\"power\":%u,"
+            "\"bank\":%u,\"program\":%u,\"source_is_player\":%u,\"source_kind\":%u,"
+            "\"source_state\":%u,\"receiver_state\":%u,\"sequence\":%u,\"hp\":%u,"
+            "\"rank\":%u,\"pressure\":%u,\"flags_16d0\":%u,\"flags_16d4\":%u}\n",
+            effect,word(body->bytes+0x4c),word(body->bytes+0x40),half(body->bytes+0x44),
+            source==player,source&&source->bytes&&source->size>=0x300?half(source->bytes+0x2fe):0,
+            source&&source->bytes&&source->size>=0x300?word(source->bytes+0x2f4):0,
+            word(p+0x2f4),half(p+0x3ac),half(p+0x54a),rank,word(p+0x16e8),
+            word(p+0x16d0),word(p+0x16d4));
+    }
+#endif
     if (effect == 0x2e || effect == 0x30 || effect == 0x52)
         return environment_hit(call, &enemy->entry, body, enemy, source, rank, frontier);
     if(effect==0x36)return r101_box_hit(call,enemy,source,rank,frontier);
@@ -1967,24 +1995,6 @@ gh_actor_motion_status gh_enemy202_hit_rank_001fa280(
     return gh_enemy202_hit_rank_points_001fa280(enemy, thresholds, 4, frontier);
 }
 
-static gh_actor_motion_status hit_stun_0028ed28(gh_game_init_state *init,uint8_t *p,
-    float timer,int triangle,int amplified,uint32_t *frontier)
-{
-    unsigned increment=10;
-    if(triangle){
-        uint32_t draw;
-        if(gh_game_mt_next_0030f348(&init->random,&draw))return stop(frontier,0x31cfe0);
-        increment=15u<<(draw&1u);
-    }
-    if(amplified)increment*=3;
-    if(timer<=0){
-        const int32_t sum=(int32_t)(word(p+0x5b4)+increment);
-        put(p+0x5b4,sum<0?0u:sum>100000?100000u:(uint32_t)sum);
-        put(p+0x5b8,0x42b40000u);
-    }
-    return GH_ACTOR_MOTION_OK;
-}
-
 gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint32_t *frontier) {
     if (!frontier) return GH_ACTOR_MOTION_ARGUMENT;
     *frontier = 0;
@@ -2093,11 +2103,13 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     }
     const int amplified = (half(p + 0x3ac) & 0x100u) != 0;
     const int amplified_triangle = enemy&&call->effect==0x12&&r100_amplified_triangle_receiver(enemy,p);
-    if(amplified&&(!enemy||manager_active||
+    const int armored_devil=devil&&amplified&&call->effect==0x2e&&!manager_active;
+    if(amplified&&!armored_devil&&(!enemy||manager_active||
         (!amplified_triangle && !r102_close_em00_punch(enemy, p, half(body->bytes + 0x46)))))
         return stop(frontier, 0x271cf8);
-    if (amplified && ((word((const uint8_t *)entry->b.work + 0x590) & 0x800u) ||
-                      (word(p + 0x16d4) & 0x8000u)))
+    const int skip_critical=amplified&&((word((const uint8_t *)entry->b.work+0x590)&0x800u)||
+                                      (word(p+0x16d4)&0x8000u));
+    if(skip_critical&&!armored_devil)
         return stop(frontier, 0x271d7c);
     if ((!devil&&(!enemy||(!thrown_box&&(call->effect==0x2e?!scenery_reaction_enemy(enemy,p):
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
@@ -2166,6 +2178,14 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     };
     /* 292F08 tests the original actor byte before the unbound effect. */
     if (amplified && p[0x538]) call->impact.index = 0;
+    if(armored_devil){
+        /* 271D7C follows CORE01 and the critical effect, or is entered
+         * directly when Work590/actor16D4 suppress that pair. */
+        if(skip_critical){
+            call->impact.bank=0;
+            call->impact.index=0x40;
+        }else call->impact.heat_after_critical=1;
+    }
     call->phase = 10;
     return GH_ACTOR_MOTION_OK;
 }
@@ -2409,9 +2429,18 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
     const uint8_t *thresholds,uint32_t *frontier)
 {
     uint8_t *p=entry->object.view.bytes;
+    const int amplified=!!(half(p+0x3ac)&0x100u);
+    const int armored_contact=amplified&&call->effect==0x2e&&entry->b.work&&
+        entry->b.work->room==0x100&&word(p+0x564)==0x220&&
+        half(p+0x2fe)==0x220&&half(p+0x640)==0xff;
     if(call->phase==5){
-        if(half(p+0x3ac)&0x100u)return stop(frontier,0x208ec0);
+        if(amplified&&!armored_contact)return stop(frontier,0x208ec0);
         p[0x17b0]=15;
+        if(word(p+0x16c4)==6)put(p+0x16c0,0);
+        if(armored_contact){
+            gh_actor_motion_status status=hit_rank_points_001fa280(&entry->b,thresholds,15,frontier);
+            if(status)return status;
+        }
         call->phase=7;
     }
     if(call->phase==7){
@@ -2420,11 +2449,20 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
         call->phase=8;
     }
     if(call->phase==8){
-        if(call->effect==0x12){
+        if(call->effect==0x12||armored_contact){
             const float timer=number(p+0x17cc);
             if(!isfinite(timer))return stop(frontier,0x208f34);
-            gh_actor_motion_status status=hit_stun_0028ed28(entry->b.init,p,timer,1,0,frontier);
-            if(status)return status;
+            uint32_t draw;
+            if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31cfe0);
+            /* Give12/2E -> 208E48, dep0220 table430320 -> 208E80.
+             * Give03 alone selects the separate 208E98 probability branch. */
+            unsigned increment=8u<<(draw&1u);
+            if(amplified)increment*=3;
+            if(timer<=0){
+                const int32_t sum=(int32_t)(word(p+0x5b4)+increment);
+                put(p+0x5b4,sum<0?0u:sum>100000?100000u:(uint32_t)sum);
+                put(p+0x5b8,0x42b40000u);
+            }
         }
         call->phase=9;
     }

@@ -129,6 +129,8 @@ struct gh_game_services {
  gh_r105_room r105;
 #ifdef GH_NATIVE_STARTUP_QA
  uint8_t qa_r105_exit_fixture,qa_r105_exit_pose_applied;
+ uint8_t qa_r100_west_observed;
+ uint64_t qa_r100_west_tick,qa_r100_west_signature;
 #endif
  gh_r102_room r102;
  gh_r207_allocation r200_work;
@@ -5740,6 +5742,73 @@ static int valid_bindings(const gh_game_services_bindings*b){
 void gh_game_services_qa_enable_r105_exit_fixture(gh_game_services *s)
 {
  if(s)s->qa_r105_exit_fixture=1;
+}
+
+void gh_game_services_qa_trace_r100_west(gh_game_services *s,uint64_t tick)
+{
+ if(!s||tick<12640||s->b.work->room!=0x100||!s->room_state.active||
+    s->room_state.size<0x1614||!s->r100.work.pointer)return;
+ const gh_game_init_state *init=s->b.init;
+ const gh_r100_live_task *battle=&s->r100_live.tasks[7];
+ const uint32_t defeated=u32(s->room_state.active+0x1610);
+ const uint32_t flags=u32(s->room_state.active+4);
+ const uint8_t *counter=s->r100.work.pointer;
+ uint64_t signature=((uint64_t)flags<<32)^defeated^u32(counter)^counter[5];
+ signature=signature*UINT64_C(1099511628211)^battle->battle_stage;
+ signature=signature*UINT64_C(1099511628211)^battle->battle_tail_stage;
+ for(unsigned i=0;i<64;++i){
+  const gh_game_title_player *actor=init->enemy_actors[i];
+  if(init->enemies[i*20+16]!=1||!actor||!actor->view.bytes||actor->view.size<0x642)continue;
+  const uint8_t *raw=actor->view.bytes;
+  const uint16_t kind=(uint16_t)(raw[0x2fe]|(unsigned)raw[0x2ff]<<8);
+  if(kind<0x200||kind>=0x300)continue;
+  int dead=0;
+  if(gh_r100_enemy_dead_0028fb38(&s->room_state,actor,&dead))continue;
+  signature=signature*UINT64_C(1099511628211)^u32(raw+0x2f4);
+  signature=signature*UINT64_C(1099511628211)^u32(raw+0x548)^(unsigned)dead;
+ }
+ if(s->qa_r100_west_observed&&signature==s->qa_r100_west_signature&&
+    tick-s->qa_r100_west_tick<32)return;
+ if(s->qa_r100_west_observed&&tick==s->qa_r100_west_tick)return;
+ s->qa_r100_west_observed=1;
+ s->qa_r100_west_tick=tick;
+ s->qa_r100_west_signature=signature;
+ gh_at_native_unit at10={0};
+ const int at10_status=gh_scene_at_find_id_002c3118(&s->scene_at,10,&at10);
+ const uint32_t at10_flags=!at10_status&&at10.bytes&&at10.size>=0x54?u32(at10.bytes+0x50):0;
+ fprintf(stderr,"QA_R100_GATE {\"tick\":%llu,\"defeated\":%u,\"counter\":%u,"
+  "\"flagged\":%u,\"scenario\":%u,\"at10_flags\":%u,\"battle_stage\":%u,"
+  "\"spawn_index\":%u,\"tail_stage\":%u,\"frontier\":%u,\"doors\":[",
+  (unsigned long long)tick,defeated,u32(counter),counter[5],flags,at10_flags,
+  battle->battle_stage,battle->battle_spawn_index,battle->battle_tail_stage,battle->frontier);
+ unsigned doors=0;
+ for(size_t i=0;i<s->om_factory.count;++i){
+  const gh_om_object *object=s->om_factory.objects+i;
+  const uint8_t *raw=object->view.bytes;
+  if(!object->registered||!raw||object->view.size<0x5bc)continue;
+  if(memcmp(raw+0x538,"gate00",7)&&memcmp(raw+0x538,"gate01",7))continue;
+  fprintf(stderr,"%s{\"name\":\"%.6s\",\"handle\":%u,\"state\":%u,\"flags5a0\":%u,\"flags5b8\":%u}",
+   doors++?",":"",(const char*)raw+0x538,object->handle,u32(raw+0x2f4),u32(raw+0x5a0),u32(raw+0x5b8));
+ }
+ fprintf(stderr,"]}\n");
+ for(unsigned i=0;i<64;++i){
+  const gh_game_title_player *actor=init->enemy_actors[i];
+  if(init->enemies[i*20+16]!=1||!actor||!actor->view.bytes||actor->view.size<0x642)continue;
+  const uint8_t *raw=actor->view.bytes;
+  const uint16_t kind=(uint16_t)(raw[0x2fe]|(unsigned)raw[0x2ff]<<8);
+  if(kind<0x200||kind>=0x300)continue;
+  int dead=0;
+  if(gh_r100_enemy_dead_0028fb38(&s->room_state,actor,&dead)||dead)continue;
+  uint16_t hp,stamp;
+  memcpy(&hp,raw+0x54a,sizeof(hp));
+  memcpy(&stamp,raw+0x640,sizeof(stamp));
+  float position[3]={0};
+  if(actor->view.alias_f0)memcpy(position,actor->view.alias_f0,sizeof(position));
+  fprintf(stderr,"QA_R100_WEST_AT2 {\"tick\":%llu,\"slot\":%u,\"stamp\":%u,\"kind\":%u,"
+   "\"hp\":%u,\"state\":%u,\"position\":[%.9g,%.9g,%.9g],\"flag614\":%u}\n",
+   (unsigned long long)tick,i,stamp,kind,hp,u32(raw+0x2f4),
+   (double)position[0],(double)position[1],(double)position[2],raw[0x614]);
+ }
 }
 #endif
 

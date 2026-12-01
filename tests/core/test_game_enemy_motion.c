@@ -3,6 +3,7 @@
 #include <math.h>
 #include <fenv.h>
 #include "game_enemy_factory.h"
+#include "game_enemy_move.h"
 #include "disc.h"
 #include <stdlib.h>
 #include <stdio.h>
@@ -10,7 +11,71 @@
 #include <fenv.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
-int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
+static void word_at(void *p,uint32_t word){memcpy(p,&word,sizeof(word));}
+
+/* Exercise the ordinary Move dispatcher with the actual ELF member table.
+ * The empty motion deliberately stops at the next unreached operation. */
+static void west_triangle_entry(const uint8_t *elf,size_t elf_bytes)
+{
+ gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));
+ gh_game_init_state *init=calloc(1,sizeof(*init));
+ uint8_t *raw=calloc(1,0x1980),player_bytes[0x640]={0},save_bytes[0x20]={0};
+ C(enemy&&init&&raw);
+ gh_boot_work work={.room=0x100};float rate=1;
+ enemy->stage=13;enemy->entry.published=1;
+ enemy->entry.b.init=init;enemy->entry.b.work=&work;
+ enemy->entry.b.save=(gh_core_save_view){save_bytes,sizeof(save_bytes)};
+ word_at(save_bytes+0x1c,0x7fff);
+ enemy->b.entry=enemy->entry.b;enemy->b.canonical_rate=&rate;
+ enemy->entry.request=(gh_enemy_request){.object_kind=0x202,.dependency_kind=0x200,
+     .appearance=5,.entry_number=10};
+ enemy->entry.object.view=(gh_title_player_view){.bytes=raw,.size=0x1980,
+     .alias_f0=raw+0xf0,.original_vtable214=0x4479c8};
+ gh_title_player_view player={.bytes=player_bytes,.size=sizeof(player_bytes),
+     .alias_f0=player_bytes+0xf0};
+ const uint32_t identity[]={0x100,0x200,10,5,6};
+ for(unsigned trial=0;trial<6;++trial){
+  uint32_t fields[5];memcpy(fields,identity,sizeof(fields));
+  if(trial)++fields[trial-1];
+  memset(raw,0,0x1980);work.room=(int16_t)fields[0];
+  word_at(raw+0x2f4,0x00010101);word_at(raw+0x564,fields[1]);
+  raw[0x640]=(uint8_t)fields[2];raw[0x1650]=(uint8_t)fields[3];
+  word_at(raw+0x16c4,fields[4]);
+  gh_enemy202_move move={.stage=8,.dispatch_pc=0x24c0f0};
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK);
+  C(move.frontier==(trial?0x24c0f0u:0x157c18u));
+  if(!trial)C(move.pending_ai_pc==0x24da80&&move.state1_phase==12);
+  /* At the end of the same short reaction, only the observed identity
+   * reaches the common wait-timer validation. A foreign owner stops first. */
+  word_at(raw+0x604,0x7fc00000);word_at(raw+0x5a8,0x3f800000);
+  move=(gh_enemy202_move){.stage=8,.dispatch_pc=0x24c0f0,
+      .pending_ai_pc=0x24da80,.state1_phase=16};
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED);
+  C(move.frontier==(trial?0x24e334u:0x24cfa4u));
+  /* The observed next branch is the original unarmed EM00 counter.
+   * Stop at its unavailable resource after validating row and RNG choice. */
+  word_at(raw+0x2f4,0x00007000);raw[0x2fe]=2;raw[0x2ff]=2;
+  gh_actor_model model={.root=enemy->entry.object.view};
+  const gh_actor_motion_bindings motion_bindings={.model=&model,.work=&work};
+  C(gh_actor_motion_seek_start(&motion_bindings,0x40000000,2,0)==!trial);
+  gh_game_mt_seed_0030f2b0(&init->random,77);gh_game_mt expected=init->random;
+  uint32_t draw=0;
+  if(!trial)C(!gh_game_mt_next_0030f348(&expected,&draw));
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x23e6b0};
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK);
+  C(move.frontier==(trial?0x23e6b0u:0x23eca4u));
+  C(!memcmp(&expected,&init->random,sizeof(expected)));
+  if(!trial){
+   C(move.reaction_resource_offset==((draw&1u)?0x3ac:0x3b4));
+   C(!memcmp(raw+0x54c,(draw&1u)?"\0\0\xa0\x40":"\0\0\x20\x41",4));
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)==GH_ACTOR_MOTION_BOUNDS&&
+       move.frontier==0x23eca4&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+ }
+ free(raw);free(init);free(enemy);
+ puts("PASS R100 stamp10 ordinary Move -> actual 24DA80 table and wait, EM00 23E6B0 row/RNG/seek/retry; five foreign-identity exclusions");
+}
+int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));
  size_t core_n;uint8_t*core=load(d,"etc/core_usa.bin",&core_n);gh_bundle cb;gh_bundle_entry idd;C(!gh_bundle_open(core,core_n,&cb)&&!gh_id_find_language_data(&cb,&idd));gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));
  gh_stage_slots global_slots={0},room_slots={0};gh_game_objects*global,*objects;C(!gh_game_objects_create(&global_slots,0,&global)&&!gh_game_objects_create(&room_slots,1,&objects));C(!gh_stage_slots_reset(&global_slots,heap)&&!gh_stage_slots_reset(&room_slots,heap));int added;C(!gh_game_objects_add_pinned_001fece0(objects,0x202,em,m,&added)&&added==1);C(!gh_game_objects_set_file_extent(objects,0x202,em,m));
@@ -40,7 +105,8 @@ int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  }
  C(fegetround()==modes[mode]);}C(!fesetround(FE_TONEAREST));
  raw[0x186b]=1;saved[0x1f]=0;uint32_t newgame=0x4000000;memcpy(saved+0x14,&newgame,4);hp=(gh_enemy_hp){0};C(gh_enemy_hp_initialize_00202b88(&hp,&tail,GH_EM_NUMERIC_EXACT)==GH_ACTOR_MODEL_UNSUPPORTED&&hp.hp==148);newgame=0;memcpy(saved+0x14,&newgame,4);
- FILE*ef=fopen(argv[2],"rb");C(ef&&!fseek(ef,0,SEEK_END));long en=ftell(ef);C(en>0);rewind(ef);uint8_t*elf=malloc((size_t)en);C(elf&&fread(elf,1,(size_t)en,ef)==(size_t)en);fclose(ef);gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,(size_t)en));
+ size_t en=(size_t)gh_disc_boot_elf_size(d);C(en);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,en));
+ west_triangle_entry(elf,(size_t)en);
  gh_enemy_motion motion={0};gh_actor_motion_status motionstatus=gh_enemy_motion_initialize_002036b0(&motion,&hp,&ik,NULL,NULL);printf("enemy motion status%d frontier%x stage%u beginstage%u\n",motionstatus,motion.frontier,motion.stage,motion.motion.stage);
  C(motionstatus==GH_ACTOR_MOTION_UNSUPPORTED&&motion.frontier==0x157c18&&motion.stage==2&&motion.motion.complete&&motion.motion.sequence_valid&&motion.motion_offset==3803136&&motion.sequence_offset==3816512&&raw[0x2f5]==0x67);
  C(gh_enemy_motion_initialize_002036b0(&motion,&hp,&ik,NULL,NULL)==GH_ACTOR_MOTION_UNSUPPORTED&&motion.frontier==0x157c18);

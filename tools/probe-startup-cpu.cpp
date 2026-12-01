@@ -242,7 +242,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
                 if(approach_r102&&(r102_frames==1||r102_frames%32==0))
                     approach_trace(snapshot,r102_frames);
             }
-            if(r003_handoff&&snapshot.current_room==3&&snapshot.game_state==4){
+            if((r003_handoff||tape.enabled)&&snapshot.current_room==3&&snapshot.game_state==4){
                 ++r003_frames;
                 if(snapshot.event_number==2&&snapshot.event_cut>=0&&snapshot.event_cut!=r003_cut){
                     r003_cut=snapshot.event_cut;
