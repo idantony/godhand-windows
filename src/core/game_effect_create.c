@@ -2562,10 +2562,32 @@ static int r200_roulette_light_actor(const gh_title_player_view *actor)
  return (stamp==0&&w(p+0x564)==0x21a)||(stamp==1&&w(p+0x564)==0x202);
 }
 
+static int r100_devil_roulette_light_actor(const gh_title_player_view *actor)
+{
+ if(!actor||!actor->bytes||actor->size<0x16c8||actor->original_vtable214!=0x4479c8)return 0;
+ const uint8_t *p=actor->bytes;
+ /* The original Wheel freeze keeps this owner through later recoil states. */
+ return w(p+0x214)==0x4479c8&&(w(p+0x2fc)>>16)==0x220&&w(p+0x564)==0x220&&
+   (w(p+0x640)&0xffffu)==0xff&&!p[0x1650]&&!w(p+0x16c4);
+}
+
+static int devil_roulette_light_emitter_owner(const gh_game_effects *owner,const gh_effect_emitter_view *v)
+{
+ if(!owner||!owner->native||owner->native->owner!=owner||!v->payload||!v->part)return 0;
+ const uintptr_t base=(uintptr_t)owner->native->emitters,at=(uintptr_t)v->payload;
+ if(at<base||at-base>=256u*0x260u||(at-base)%0x260u)return 0;
+ const unsigned slot=(unsigned)((at-base)/0x260u);const emitter_metadata *m=owner->native->slots+slot;
+ return m->associated&&m->initialized&&!m->quiesced&&m->serial==v->serial&&m->actor==v->actor&&
+   m->selector==v->selector&&m->model==v->model&&m->record==v->record.bytes&&
+   !m->part_index&&m->part_handle==v->part->handle;
+}
+
 static int roulette_light_row(const gh_game_effects *effects,gh_effect_view row,
  const gh_title_player_view *actor,const gh_title_player_view *selector)
 {
- if((!r103_pincer_boss(actor)&&!r104_charge_actor(actor)&&!r200_roulette_light_actor(actor)&&!r100_stamp10_roulette_light_actor(actor))||actor!=selector||!row.bytes||row.size!=0x2f0)return 0;
+ if((!r103_pincer_boss(actor)&&!r104_charge_actor(actor)&&!r200_roulette_light_actor(actor)&&
+     !r100_stamp10_roulette_light_actor(actor)&&!r100_devil_roulette_light_actor(actor))||
+     actor!=selector||!row.bytes||row.size!=0x2f0)return 0;
  const uint8_t *r=row.bytes;
  gh_effect_view est;
  return !gh_effect_est_at_00306030(effects,0,0x61,&est)&&est.bytes&&est.size>=16+0x2f0&&
@@ -2581,10 +2603,11 @@ int gh_effect_enemy_light_emitter_is_bound(const gh_game_effects *owner,
     w(v->payload+0x18c)==0x00610000u&&w(v->payload+0x110)==6){
   return roulette_light_row(owner,v->record,v->actor,v->selector)&&
       v->model&&v->model->work&&
-      ((v->model->work->room==0x100&&r100_stamp10_roulette_light_actor(v->actor))||
+      ((v->model->work->room==0x100&&(r100_stamp10_roulette_light_actor(v->actor)||r100_devil_roulette_light_actor(v->actor)))||
        (v->model->work->room==0x103&&r103_pincer_boss(v->actor))||
        (v->model->work->room==0x104&&r104_charge_actor(v->actor))||
-       (v->model->work->room==0x200&&r200_roulette_light_actor(v->actor)))&&v->model->root.bytes==v->actor->bytes&&v->model->part_count&&v->part==v->model->parts;
+       (v->model->work->room==0x200&&r200_roulette_light_actor(v->actor)))&&v->model->root.bytes==v->actor->bytes&&v->model->part_count&&v->part==v->model->parts&&
+      (!r100_devil_roulette_light_actor(v->actor)||devil_roulette_light_emitter_owner(owner,v));
  }
  return v&&v->initialized&&v->payload&&v->payload_size==0x260&&
      (w(v->payload+0x18c)==0x000b0058u||w(v->payload+0x18c)==0x000c0058u)&&
@@ -2597,8 +2620,16 @@ int gh_effect_enemy_light_emitter_is_bound(const gh_game_effects *owner,
 int gh_effect_enemy_light_esp_is_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
 {
  if(v&&v->type==5&&v->payload&&v->payload_size==0x400&&
-    w(v->payload+0x23a)==0x00610000u&&w(v->payload+0x10c)==6)
-  return roulette_light_row(owner,v->record,v->actor,v->selector);
+    w(v->payload+0x23a)==0x00610000u&&w(v->payload+0x10c)==6){
+  if(!roulette_light_row(owner,v->record,v->actor,v->selector))return 0;
+  if(!r100_devil_roulette_light_actor(v->actor))return 1;
+  if(!owner||!owner->native||owner->native->owner!=owner||!v->light_part)return 0;
+  const uintptr_t base=(uintptr_t)owner->native->esp,at=(uintptr_t)v->payload;
+  if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
+  const esp_metadata *m=owner->native->esps+(at-base)/0x400u;
+  return m->associated&&!m->quiesced&&m->type==5&&m->serial==v->serial&&m->actor==v->actor&&
+    m->selector==v->selector&&m->record.bytes==v->record.bytes&&m->light_part==v->light_part;
+ }
  return v&&v->type==0&&v->payload&&v->payload_size==0x400&&
      enemy_light_row(owner,v->record,v->actor,v->selector);
 }

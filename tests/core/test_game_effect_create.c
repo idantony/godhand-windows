@@ -309,6 +309,117 @@ static void test_r105_em00_trail(gh_disc *disc, gh_heap *heap, const void *core,
     puts("PASS R105 EM00 CORE 58:46: six original EST rows, live model attachment, room and owner rejection");
 }
 
+static uint32_t roulette_light_clock(void *context){return ++*(uint32_t*)context;}
+static void test_r100_devil_roulette_light(gh_disc *disc,gh_heap *heap,const void *core,size_t core_size,
+ const void *elf,size_t elf_size)
+{
+ size_t rn,en;uint8_t *rd=load(disc,"st1/r100.dat",&rn),*em=load(disc,"em/em20.dat",&en);
+ gh_bundle room;gh_room_pools pools={0};gh_boot_work work={.room=0x100};
+ gh_game_title_player devil={0};gh_enemy_model model={0};int original;uint32_t fog=0;
+ C(!gh_bundle_open(rd,rn,&room)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap)&&
+   !gh_enemy202_allocate_003130e0(&devil,heap,&work,&original)&&original);
+ /* Actual inherited cEm allocation and EM20 model prefix, without inventing
+  * a normal gh_enemy_actor or pretending this fixture runs full Devil Init. */
+ uint8_t *actor=devil.view.bytes;memcpy(actor+0x2fe,&(uint16_t){0x220},2);put(actor+0x564,0x220);
+ gh_object_view resource={.bytes=em,.kind=0x220,.size=en,.file_extent=en,.file_extent_known=1};
+ C(!gh_enemy_model_initialize_00208268(&model,&devil.view,&resource,&work,&pools,heap,&fog,
+   GH_STATIC_BINARY32_REFERENCE,&original)&&original&&model.model.part_count&&!model.model.enemy_entry);
+ memcpy(actor+0x640,&(uint16_t){0xff},2);actor[0x1650]=0;put(actor+0x16c4,0);put(actor+0x2f4,0x00011500);
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);gh_game_effects *effects=calloc(1,sizeof(*effects));
+ C(esp&&emit&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,core_size,&room));
+ gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,61);gh_game_mt oracle=random;
+ gh_effect_create_bindings b={.storage={.effects=effects,.esp=esp,.emitters=emit,
+   .esp_bytes=0x100180,.emitter_bytes=0x26060},.work=&work,.random=&random};
+ const gh_effect_create_request request={.bank=0,.index=0x61,.actor=&devil.view,.mode=6,.selector=-1};
+ gh_effect_create_call call={0};C(!gh_effect_create_begin(&call,&request));
+ C(gh_game_effect_create_00306528(&call,&b)==GH_EFFECT_UNSUPPORTED&&call.stage==3&&call.frontier==0x303a30);
+ uint32_t seed;C(!gh_game_mt_next_0030f348(&oracle,&seed)&&!memcmp(&random,&oracle,sizeof(random)));
+ for(unsigned retry=0;retry<2;++retry)C(gh_game_effect_create_00306528(&call,&b)==GH_EFFECT_UNSUPPORTED&&
+   !memcmp(&random,&oracle,sizeof(random))&&w(emit+0x26000)==0x80000000u);
+ b.model=&model.model;C(!gh_game_effect_create_00306528(&call,&b)&&call.complete&&call.count==1&&call.row==1);
+ gh_effect_view est;gh_effect_emitter_view emitter;
+ C(!gh_effect_est_at_00306030(effects,0,0x61,&est)&&w(est.bytes+4)==1&&
+   !gh_effect_create_emitter_at(effects,0,&emitter)&&emitter.initialized&&
+   emitter.record.bytes==est.bytes+16&&emitter.record.bytes[0x133]==5&&
+   emitter.actor==&devil.view&&emitter.selector==&devil.view&&emitter.part==model.model.parts&&
+   emitter.model==&model.model&&w(emitter.payload+0x220)==seed&&
+   gh_effect_enemy_light_emitter_is_bound(effects,&emitter)&&!memcmp(&random,&oracle,sizeof(random)));
+ for(unsigned trial=0;trial<11;++trial){
+  gh_effect_emitter_view v=emitter;const uint32_t vt=devil.view.original_vtable214;
+  if(trial==0)memcpy(actor+0x2fe,&(uint16_t){0x202},2);
+  if(trial==1)put(actor+0x564,0x221);
+  if(trial==2)memcpy(actor+0x640,&(uint16_t){0xfe},2);
+  if(trial==3)actor[0x1650]=1;
+  if(trial==4)put(actor+0x16c4,1);
+  if(trial==5)devil.view.original_vtable214=0;
+  if(trial==6)work.room=0x200;
+  if(trial==7)++v.serial;
+  if(trial==8)v.selector=NULL;
+  if(trial==9)++v.part;
+  if(trial==10)v.record.bytes+=0x2f0;
+  C(!gh_effect_enemy_light_emitter_is_bound(effects,&v));
+  memcpy(actor+0x2fe,&(uint16_t){0x220},2);put(actor+0x564,0x220);
+  memcpy(actor+0x640,&(uint16_t){0xff},2);actor[0x1650]=0;put(actor+0x16c4,0);
+  devil.view.original_vtable214=vt;work.room=0x100;
+ }
+ float world[16];uint32_t pc=0;
+ C(!gh_effect_node_world_matrix_native(effects,1,0,emitter.serial,world,GH_STATIC_BINARY32_REFERENCE,&pc));
+ for(unsigned i=0;i<16;++i)C(isfinite(world[i]));
+ gh_effects_frame_globals globals={0};gh_camera_envelope envelope={0};
+ gh_game_world_light *light=calloc(1,sizeof(*light));C(light);
+ C(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size)&&
+   !gh_game_camera_envelope_from_elf(&envelope,elf,elf_size,&pc)&&
+   !gh_game_world_light_construct_002d6d80(light)&&!gh_game_world_light_initialize_with_heap_002d6f40(light,&room,heap)&&
+   !gh_effect_create_bind_frame_globals(effects,&globals));
+ gh_esp_create_bindings cb={.storage=b.storage,.work=&work,.random=&random,.globals=&globals,
+   .atan_coeff=envelope.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE};
+ gh_esp_create_call create={0};C(!gh_esp_create_begin_00300e30(&create,0,emitter.serial));
+ C(gh_game_esp_create_00300e30(&create,&cb)==GH_EFFECT_UNSUPPORTED&&create.frontier==0x2e7750&&create.stage==10);
+ uint32_t child_seed;C(!gh_game_mt_next_0030f348(&oracle,&child_seed)&&!memcmp(&random,&oracle,sizeof(random)));
+ const uint32_t serial=create.serial;globals.world_light=light;
+ C(!gh_game_esp_create_00300e30(&create,&cb)&&create.complete&&create.serial==serial&&
+   !memcmp(&random,&oracle,sizeof(random)));
+ gh_effect_esp_view child;C(!gh_effect_create_esp_at(effects,create.slot,&child)&&child.initialized&&child.type==5&&
+   child.light_part==model.model.parts&&gh_effect_enemy_light_esp_is_bound(effects,&child));
+ uint8_t *point=gh_game_world_light_find_owned_002d9038(light,100,actor);
+ C(point&&!memcmp(point+0x10,model.model.parts[0].alias_f0,12));
+ for(unsigned trial=0;trial<4;++trial){gh_effect_esp_view rejected=child;
+  if(!trial)++rejected.serial;if(trial==1)rejected.selector=NULL;
+  if(trial==2)++rejected.light_part;if(trial==3)rejected.record.bytes+=0x2f0;
+  C(!gh_effect_enemy_light_esp_is_bound(effects,&rejected));}
+ /* Original class5 has a world point light; it does not project a sprite. */
+ put(actor+0x2f4,0x00010301);C(gh_effect_enemy_light_emitter_is_bound(effects,&emitter)&&
+   gh_effect_enemy_light_esp_is_bound(effects,&child));
+ uint32_t clock=0;gh_game_scene_aux profile={.effect_stage=1};globals.factor_741dc0=0x3f800000;
+ gh_effects_frame_bindings fb={.storage=b.storage,.work=&work,.globals=&globals,.profile=&profile,
+   .clock=roulette_light_clock,.clock_context=&clock,.atan_coeff=envelope.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE};
+ gh_game_effects_frame frame={.b=fb,.stage=4,.bound=1};frame.identity=&frame;
+ const gh_effect_status light_updated=gh_game_effects_frame_update_0030f228(&frame,&fb);
+ if(light_updated||frame.stage||profile.effect_count_3c3bb8!=1)
+  fprintf(stderr,"CORE61 frame status%d pc%08X stage%u espstage%u updater%u count%u\n",
+    light_updated,frame.frontier,frame.stage,frame.esp_stage,frame.esp_update.stage,profile.effect_count_3c3bb8);
+ C(!light_updated&&!frame.stage&&profile.effect_count_3c3bb8==1);
+ float expected[3],angles[3]={0,30*0x1.1df46ap-6f,0},rotation[16],offset[3],local[4];
+ memcpy(offset,child.record.bytes+0x7c,12);
+ C(!gh_actor_matrix_rotation_00147728(angles,0,rotation,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+   !gh_scene_at_apply_world_001508d8(rotation,offset,local));
+ for(unsigned axis=0;axis<3;++axis){float origin;memcpy(&origin,model.model.parts[0].alias_f0+axis*4,4);
+  expected[axis]=origin+local[axis];}
+ C(!memcmp(point+0x10,expected,sizeof(expected))&&!memcmp(&random,&oracle,sizeof(random)));
+ C(!gh_effect_create_esp_pause_002fbe50(effects,create.slot,child.serial,&pc));
+ /* Two original pool sweeps promote pending -> hidden -> actual destructor. */
+ for(unsigned i=0;i<2;++i){profile.effect_stage=1;frame=(gh_game_effects_frame){.b=fb,.stage=4,.bound=1};frame.identity=&frame;
+  C(!gh_game_effects_frame_update_0030f228(&frame,&fb));}
+ C(!gh_game_world_light_find_owned_002d9038(light,100,actor)&&
+   gh_effect_create_esp_at(effects,create.slot,&child)==GH_EFFECT_UNSUPPORTED&&
+   !memcmp(&random,&oracle,sizeof(random)));
+ gh_effect_create_forget_on_owner_destroy(effects);
+ C(!gh_game_world_light_release_presets(light)&&!gh_enemy_model_release_prefix(&model)&&
+   !gh_game_title_player_release(&devil)&&!gh_game_room_pools_release(&pools));
+ free(light);free(effects);free(esp);free(emit);free(em);free(rd);
+ puts("PASS R100 Devil CORE61: actual EM20 prefix and sole EST row, typed class5 node/light update, owner rejects, model/ESP retries, exact MT and original light destructor");
+}
+
 static void test_r100_stamp20_wide_strike(gh_disc *disc,gh_heap *heap,const void *core,size_t core_size)
 {
  size_t rn,en;uint8_t *rd=load(disc,"st1/r100.dat",&rn),*em=load(disc,"em/em02.dat",&en);
@@ -611,6 +722,7 @@ int main(int argc,char**argv){C(argc==3);context c={0};FILE*f=fopen(argv[2],"rb"
  /* Native host destruction detaches only metadata, never fake kills slots. */
  test_om324_break(core,core_size,&bundle,c.elf,c.elf_size);
  test_r105_em00_trail(d,c.heap,core,core_size);
+ test_r100_devil_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_r100_stamp20_wide_strike(d,c.heap,core,core_size);
  test_r100_stamp10_recoil(d,c.heap,core,core_size);
  gh_effect_create_forget_on_owner_destroy(effects);C(!effects->native&&w(emit+0x26000)==0xfffffffe);free(effects);free(esp);free(emit);free(core);
