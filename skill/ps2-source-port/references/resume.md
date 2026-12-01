@@ -3,6 +3,36 @@
 Updated 2026-12-02 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
+## 2026-12-02 — ordinary R101 save, normal quit and cold R104 load
+
+- The ordinary executable now accepts the already playing, centered player
+  sound at the R101 gate. It uses the existing output gain operation on the
+  same native voice. The old build stopped at tick 821 with one XAudio2
+  buffer still queued. The R101 door inputs and game trace matched through
+  tick 820. See `.work/verification/r101-live-4d-voice-observer-20261202`
+  and `.work/verification/ordinary-save-fast-candidate-20261202`.
+- Both routes started from a disposable copy of the three-key door-side
+  card. The quick route on `d95ca16b…` verified the overwrite at tick 929
+  and closed normally after returning to the map at 1055. A second
+  zero-argument process loaded the new record into R104 at tick 538.
+  A third process loaded the same card, let EV05 finish and accepted
+  26 forward keyboard samples at ticks 2552–2577. The player moved
+  3.074 world units, at 100 HP, and the card remained byte-identical.
+  The raw input and Direct3D counters are in `movement-run/` in the
+  quick-route case. Its terminal counter was 2,276 scene presents.
+  Build `23a32884…` passed the delayed route after a neutral wait, with
+  the overwrite at 1317. Its separate receipt is under
+  `.work/verification/ordinary-save-wait-reload-23a328-20261202`.
+- Use the slot picker’s occupied-slot confirmation for an overwrite. Keep
+  the original record immutable and measure both the source and loaded rooms.
+  These runs start at the gate. Natural acquisition of the three keys is
+  still a separate progression checkpoint.
+- Release `65544f6f…` created a new slot 1 at the same gate. The title list
+  starts on the newest save. The second process selected slot 1 and entered
+  R104 at tick 556. The three files of slot 0 retained their hashes and all
+  six files survived reload unchanged. See
+  `.work/verification/ordinary-save-new-slot-65544f6-20261202`.
+
 ## 2026-12-02 — ordinary Windows launch, card capacity and replay timing
 
 - Public checkpoint `ae6c793`. The local startup check reads archived traces

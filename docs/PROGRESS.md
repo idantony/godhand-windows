@@ -34,6 +34,39 @@ checks, 244 tool tests and nine Windows build targets passed.
 和存档的同一主程序也通过了 R102 路线，在 850 个节拍内呈现 551 个场景帧。
 407 项原生检查、244 项工具测试和九个 Windows 构建目标全部通过。
 
+## Ordinary R101 save and R104 cold load / 在 R101 存档，重启读入 R104 — 2026-12-02
+
+All runs used ordinary keyboard input and a copy of a three-keycard save at the
+R101 gate. The keys were present when each test began. Each reload started a new
+Windows process from the title menu.
+
+| Build and action | Observed result |
+| --- | --- |
+| `23a32884…`, wait before entering the save map | Overwrote the occupied slot. The record checksum passed, the two icon files stayed unchanged and a new process loaded R104. Immediate entry on this build stopped at `002CE588` while a player sound was still queued. |
+| `d95ca16b…`, enter immediately | Confirmed the overwrite at tick 929 and returned to the map at 1055. R101 trace rows 580–820 matched the earlier run. The audio update completed at tick 821 during the menu fade. A new process loaded R104 at tick 538. |
+| `d95ca16b…`, resume from the new record | EV05 finished at tick 2536. The next 26 forward samples in the movement check moved Gene 3.074 world units at 100 HP. The run presented 2,276 Direct3D scene frames, closed normally and kept the card unchanged. |
+| `d95ca16b…`, create a save in an empty slot | Wrote a new 46,080-byte record for slot 1. The source was R101 and the destination was R104. All three existing slot 0 files retained their hashes. A new process selected slot 1 and entered R104 at tick 555. |
+| `65544f6f…`, release build | Repeated the empty-slot test from a fresh copy of the original R101 record. A second process selected the new slot and reached R104 at tick 556. All six files were unchanged after loading. |
+
+On this release build, a separate R104 load completed EV05 and recorded 22
+forward samples with 2.580 units of movement. The test driver's timer closed
+the window before key release. The full 26-sample run above used `d95ca16b…`.
+All 408 native checks, 260 Python tool tests and nine Windows build targets passed.
+
+测试使用普通键盘和 R101 门前的三卡存档副本。开始时三张钥匙卡已经在档内。每次读回均先关窗，再启动新进程，从标题菜单选档。
+
+| 版本与操作 | 实测结果 |
+| --- | --- |
+| `23a32884…`，进门前稍等 | 成功覆盖旧槽，记录校验和正确，两份图标保持原样，重启后读入 R104。若立即进门，该版本会在玩家声音尚未播完时停于 `002CE588`。 |
+| `d95ca16b…`，立即进门 | 第 929 个节拍确认覆盖成功，第 1055 个节拍返回地图。第 580–820 个节拍的 R101 记录与旧版一致，第 821 个节拍顺利进入菜单淡出。新进程在第 538 个节拍读入 R104。 |
+| `d95ca16b…`，读档后继续操作 | 第 2536 个节拍播完 EV05。随后测得连续 26 次向前输入让 Gene 移动 3.074 个单位，生命值为 100。共呈现 2,276 个 Direct3D 场景帧，关窗后正常退出，存档内容保持一致。 |
+| `d95ca16b…`，选择空槽新建存档 | 槽 1 新写入 46,080 字节记录，来源为 R101，目标为 R104。槽 0 原有三个文件的哈希均未改变。重新启动后选中槽 1，在第 555 个节拍进入 R104。 |
+| `65544f6f…`，最终构建 | 另取原 R101 存档副本，重复在空槽保存。第二个进程选中新槽，在第 556 个节拍进入 R104。读取前后六个文件的哈希一致。 |
+
+最终构建另一次冷读 R104 播完了 EV05，记录到连续 22 次向前输入、移动 2.580 个单位。
+测试驱动到达时间上限，在松键前关闭了窗口。上表完整的 26 次输入来自 `d95ca16b…`。
+408 项原生检查、260 项 Python 工具测试和九个 Windows 构建目标全部通过。
+
 ## R200 zero-key replay / R200 零钥匙回放 — 2026-12-02
 
 Both current validation builds read the same direct-R200 diagnostic save and

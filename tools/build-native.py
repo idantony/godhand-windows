@@ -812,6 +812,7 @@ def main():
         ("game-door", "tests/core/test_game_door.c", "iso"),
         ("game-subscreen-save", "tests/core/test_game_subscreen_save.c", "iso"),
         ("save-map-sound", "tests/core/test_save_map_sound.c", "iso"),
+        ("r101-live-mono-gain", "tests/core/test_r101_live_mono_gain.c", "iso"),
         ("game-message-step", "tests/core/test_game_message_step.c", "iso"),
         ("game-objects-update", "tests/core/test_game_objects_update.c", "none"),
         ("sound-spatial-step", "tests/core/test_sound_spatial_step.c", "iso"),
@@ -864,7 +865,7 @@ def main():
     recording_transport_tests = {
         "game-om324-started-pitch", "game-enemy-started-pitch", "game-ema2-impact-sound", "game-enemy-impact-sound",
         "game-enemy-state71-sound", "game-enemy-6b-sound", "se-adx-sequence",
-        "save-map-sound",
+        "save-map-sound", "r101-live-mono-gain",
     }
     recording_voice_object = output / "se_voice_recording_transport.o"
     recording_sequence_voice_object = output / "se_voice_recording_sequence.o"

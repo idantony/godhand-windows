@@ -2,19 +2,23 @@
 
 [English](#english) · [简体中文](#简体中文)
 
-**Windows startup / Windows 启动 · 2026-12-02**
+**Playing and saving on Windows / Windows 启动、操作与存读档 · 2026-12-02**
 
 | Launching the ordinary executable / 双击普通主程序 | Verified on Windows / Windows 实测 |
 | --- | --- |
 | New Game with an empty card / 空卡新游戏 | R100, 1,603 Direct3D scene frames, keyboard movement and an action after the opening event / 进入 R100，呈现 1,603 个场景帧，开场剧情结束后可以用键盘移动并执行动作 |
 | Load Game with a copied save / 读取已有存档副本 | R102, 340 scene frames, 24 keyboard movement samples / 进入 R102，呈现 340 个场景帧，连续接受 24 次键盘移动输入 |
+| Save at the R101 gate and restart / 在 R101 门后存档并重启 | Opened the save menu immediately, overwrote a slot, closed the game and loaded R104 from the title / 立即打开存档菜单、覆盖存档，关窗后重新启动，从标题菜单读入 R104 |
+| Save to an empty slot / 另存到空槽 | Created slot 1 while keeping slot 0 intact, then selected the new save from the title and entered R104 / 在保留原槽 0 的情况下新建槽 1，重启后选中新档进入 R104 |
+| Resume play from the new record / 从新写入的存档继续操作 | EV05 finished, then 26 keyboard samples moved Gene 3.074 units. Direct3D presented 2,276 scene frames / EV05 播完后，连续 26 次键盘输入让 Gene 移动了 3.074 单位。Direct3D 共呈现 2,276 个场景帧 |
 
-The ordinary executable creates `saves/slot0` on first launch. Both routes passed
-with the user's disc and a standard Windows account. Full campaign verification
-remains open.
+These runs used the local disc image and a standard Windows account. On first
+launch the program creates `saves/slot0`. The R101 check starts from a copy
+of a prepared three-keycard save. Collecting those cards during ordinary
+play and finishing the campaign remain to be verified.
 
-普通主程序首次启动会创建 `saves/slot0`。两条路线均使用本地镜像和普通 Windows
-用户权限完成验证。完整游戏流程仍在验证中。
+这些测试使用本地镜像和普通 Windows 用户权限。主程序首次启动会创建 `saves/slot0`。
+R101 的验证从预置三张钥匙卡的存档副本开始。正常游玩中自行集齐三张卡、连续走完整个游戏仍待验证。
 
 The zero-key R200 diagnostic tape reached the Roulette menu on both the current CPU
 and Direct3D builds. An earlier two-key combat replay on `f9b024a` matched 1,620 CPU and

@@ -4573,15 +4573,25 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
 }
 
 /* The original 2CEA00 mode-zero command keeps active mono voices live
- * while the save-map fade changes +64. Authenticate the observed player
- * footstep and the authored nine recordings of the EM00 CORE000A cue. */
-static int r102_live_mono_gain_cue(const struct voice *v)
+ * while the save-map fade changes +64. Both the live update and model
+ * detach must recognize the same voice before carrying its gain forward. */
+static int save_map_live_mono_gain_cue(const struct voice *v)
 {
  if(v->info.pending||!v->info.native_voice||v->info.bank||v->part_index!=-1||
-    !v->model||!v->model->work||v->model->work->room!=0x102||
+    !v->model||!v->model->work||
     v->model->root.size<0x5ac||h(v->descriptor+0x14)!=64)return 0;
  const uint8_t *actor=v->model->root.bytes;
  const unsigned kind=h(actor+0x2fe);
+ const unsigned room=v->model->work->room;
+ if(room==0x101){
+  /* The R101 door can enter the map while this finite, centered player
+   * cue is still queued in XAudio2. Keep its source and submitted pitch. */
+  return kind==0x100&&!v->external_channels&&!v->info.position_mode&&
+         !v->requested_bank&&v->requested_program==0x4c&&v->info.program==0x4d&&
+         v->flags18==5&&v->flags1c==5&&w(actor+0x5a8)==0x3f800000u&&
+         w(v->descriptor+0x10)==0x00280028u;
+ }
+ if(room!=0x102)return 0;
  if(kind==0x100)
   return v->info.program==0x1e&&v->flags18==5&&v->flags1c==3&&
          w(v->descriptor+0x10)==0x00190019u;
@@ -4656,7 +4666,7 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
     ((env.sound_flags_ac&&env.sound_flags_b0&&
       (*env.sound_flags_ac&*env.sound_flags_b0&0x400000u))||v->spatial_slow);
  unsigned roulette_slow=0;
- const int live_gain=roulette_cue||(v->model?r102_live_mono_gain_cue(v):v->verified_live_gain);
+ const int live_gain=roulette_cue||(v->model?save_map_live_mono_gain_cue(v):v->verified_live_gain);
  if((env.system_flags_5e4&0x08000000u)&&!live_gain)return unsupported(s,0x2ce588);
  if(env.game_flags_5d8&0x40u)return unsupported(s,0x2cda80);
  if(v->flags18&~5u)return unsupported(s,v->info.pending?0x2ce588:0x2cea00);
@@ -4679,7 +4689,7 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
  }
  return status;
 }
-gh_voice_status gh_se_voice_detach_actor_002ce488(gh_se_voice_engine*s,gh_actor_model*model){if(!s||!model)return GH_VOICE_ARGUMENT;s->frontier=0;for(unsigned i=0;i<64;i++){struct voice*v=s->voices+i;if(v->used!=1||v->model!=model)continue;if(v->info.pending){gh_voice_status e=source_position(v,0);if(e){s->frontier=0x2ce488;return e;}}const int verified=v->verified_live_gain||r102_live_mono_gain_cue(v);
+gh_voice_status gh_se_voice_detach_actor_002ce488(gh_se_voice_engine*s,gh_actor_model*model){if(!s||!model)return GH_VOICE_ARGUMENT;s->frontier=0;for(unsigned i=0;i<64;i++){struct voice*v=s->voices+i;if(v->used!=1||v->model!=model)continue;if(v->info.pending){gh_voice_status e=source_position(v,0);if(e){s->frontier=0x2ce488;return e;}}const int verified=v->verified_live_gain||save_map_live_mono_gain_cue(v);
   if(gh_actor_model_sound_return(model))return GH_VOICE_ARGUMENT;
   /* 2CE488 clears the model reference. Active 2CEA00 mode zero keeps
    * using the same owner, descriptor and +64 gain until the voice ends. */

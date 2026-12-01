@@ -115,11 +115,24 @@ slot. Verify a read in a fresh process after normal commit. Keep host-only
 tests runnable without a disc package by resolving media prerequisites only
 for the tests whose inputs actually require them.
 
+Exercise the save prompt both as soon as the player regains control and
+after a neutral wait. Record the slot selection and overwrite confirmation
+separately. A successful delayed write can coexist with an error during
+immediate entry while an effect is still playing. Hash the entire card
+before the write, after closing the game and after loading in a new process.
+Check the record checksum and the room actually reached by that second process.
+
 For sequence-triggered audio, trace both the request and its selected sound
 descriptor. A zero variation in the sequence can still select another sample
 through the descriptor's own random range. Preserve that draw across a paused
 request, and authenticate the actual selected descriptor/sample before reusing
 duplicate suppression, age, spatialization and PCM handling.
+
+When a menu fade overlaps a finite native sound, inspect the output voice's
+queued buffers and played frames. Decoded PCM may already belong to the
+output backend. A released decoding buffer alone cannot establish that the
+sound has finished. Use a recording transport to check gain changes on the
+same voice and then repeat the original quick input on the ordinary build.
 
 When a fixed replay misses a menu twice, compare readiness timestamps before
 repeating the full run. [check-replay-checkpoints.py](scripts/check-replay-checkpoints.py)

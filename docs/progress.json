@@ -1,8 +1,43 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-01T19:21:46.562244+00:00",
-  "stage": "ordinary-windows-startup-verified-and-zero-key-r200-replayed-on-cpu-and-direct3d",
+  "verified_utc": "2026-12-01T20:04:33.163747+00:00",
+  "stage": "ordinary-windows-r101-save-to-occupied-and-empty-slots-and-cold-r104-restart",
   "playable": false,
+  "ordinary_save_release": {
+    "exe_sha256": "65544f6feafec15983f91c722912130cc1bfab1ad436b3343a2b5576e51d9f6a",
+    "build_target_count": 9,
+    "native_module_count": 384,
+    "native_checks_passed": 408,
+    "python_tool_tests_passed": 260,
+    "native_regression_receipt_sha256": "30979cb7fb62789c4283ae3dedf8c686de2d28f52d15850d40c330347dd3c265",
+    "new_slot": {
+      "source_room": "R101",
+      "loaded_room": "R104",
+      "slot": 1,
+      "record_bytes": 46080,
+      "record_sha256": "1789e18fd59d8958ed99950dda73b54913dcdfcdcd6dab77a2c6167eb4975be4",
+      "record_checksum": "c21f71ceae3b42fc",
+      "existing_slot_files_preserved": 3,
+      "final_card_files_checked": 6,
+      "save_verified_tick": 934,
+      "title_load_reached_room_tick": 556,
+      "zero_argument_processes": 2,
+      "normal_close_exit_codes": [
+        0,
+        0
+      ],
+      "evidence_sha256": "fb3784ea17050c630d75a619bb47470830e472d3ebbe6373cc2b95ebb91313a6"
+    },
+    "post_EV05_movement": {
+      "accepted_keyboard_ticks": 22,
+      "world_units": 2.5797,
+      "health": 100,
+      "scene_frames_presented": 2266,
+      "qa_watchdog_closed_window_before_key_release": true,
+      "game_exit_code": 0,
+      "evidence_sha256": "292a9bf0e658362c8aa453a6ad588d22e636fe5c0d93e67d7d5720bf70af59ee"
+    }
+  },
   "ordinary_windows_no_argument_launch": {
     "observed_on": "2026-12-02",
     "executable_sha256": "23a32884d3405d19100ee120b33c23d5313fd22782f74dd072b3a4d6cd21d7cf",
@@ -85,6 +120,38 @@
       "card_unchanged": true,
       "evidence_sha256": "21fd134729e8aa2a5cc85a397479048ff541153072927f818dc3c6b8834407b9"
     }
+  },
+  "ordinary_windows_delayed_save_cold_reload": {
+    "observed_on": "2026-12-02",
+    "executable_sha256": "23a32884d3405d19100ee120b33c23d5313fd22782f74dd072b3a4d6cd21d7cf",
+    "application_argument_count": 0,
+    "fixture": "Independent copy of existing QA-constructed R101 three-card door-side save",
+    "fixture_zh": "既有 QA 构造的 R101 门前三卡诊断档独立副本",
+    "ordinary_keyboard_only": true,
+    "neutral_wait_before_gate_entry": true,
+    "overwritten_test_slot": 0,
+    "record_before_sha256": "80652ea2daf5949538d0073b6edfe0c3e2015225d61446d08af5dc1e878c167a",
+    "record_after_sha256": "9871b1eed86d6591273842ca84f2565b767ef6144c2211e347e370d5391210d7",
+    "icon_files_unchanged": true,
+    "original_checksum_independently_verified": true,
+    "saved_header_room": "R104",
+    "saved_target_room": "R104",
+    "saved_source_room": "R101",
+    "save_success_tick": 1317,
+    "map_return_tick": 1443,
+    "cold_reload_room": "R104",
+    "cold_reload_first_tick": 538,
+    "cold_reload_last_tick": 563,
+    "cold_reload_event_number": 5,
+    "cold_reload_event_state": 3,
+    "normal_close_both_exit_code": 0,
+    "host_and_graphics_errors": 0,
+    "reload_card_unchanged": true,
+    "autonomous_three_card_collection_verified": false,
+    "r104_event_completion_or_free_movement_verified": false,
+    "immediate_entry_audio_boundary": "Older23a32884 version:002CE588; later candidate immediate route verified separately",
+    "scope_zh": "仅验证等待后的普通覆盖存档及冷重启读回；自主集卡、R104剧情完成和自由移动尚未验证",
+    "evidence_sha256": "90bc7ce8e28fa32d5272db1349a44a1502c20b33ee1364299f9cc16387abc5da"
   },
   "current_r200_cpu_after_mc_fix": {
     "observed_on": "2026-12-02",
@@ -2345,5 +2412,48 @@
       "historical": 43
     },
     "first_player_position_difference_tick": 824
+  },
+  "ordinary_windows_immediate_save_cold_reload": {
+    "observed_on": "2026-12-02",
+    "executable_sha256": "d95ca16b479c20bddadade1df5d1bee3a4dbe194fb100d5d36e8330940fcad26",
+    "application_argument_count": 0,
+    "fixture": "Independent QA-constructed R101 three-card door-side save copy",
+    "ordinary_own_window_keyboard_only": true,
+    "private_inactive_visible_desktop": true,
+    "extra_neutral_wait": false,
+    "save_success_tick": 929,
+    "map_return_tick": 1055,
+    "record_before_sha256": "80652ea2daf5949538d0073b6edfe0c3e2015225d61446d08af5dc1e878c167a",
+    "record_after_sha256": "b14c6ef1ff2b30a37d70c4ff1f8d3c37407f048ccad3a2556924b26b36d9a4d5",
+    "cold_reload_room": "R104",
+    "cold_reload_first_tick": 538,
+    "cold_reload_last_tick": 563,
+    "cold_reload_event_number": 5,
+    "cold_reload_event_state": 3,
+    "normal_close_both_exit_code": 0,
+    "reload_card_unchanged": true,
+    "host_and_graphics_errors": 0,
+    "old_new_r101_rows580_through820_identical": true,
+    "tick821_only_frontier_different": true,
+    "whole_run_raw_input_equal": false,
+    "autonomous_card_collection_verified": false,
+    "r104_event_completion_and_movement": "verified in separate third ordinary process",
+    "scope_zh": "预制三卡副本的普通快速覆盖保存、关窗、无参冷重启读回R104 EV05；不证明自主集卡",
+    "evidence_sha256": "2df4b0bee6cfebf859cbe66f22ea13298b88f820baa25fde45ad6756314dbb7d",
+    "r104_movement": {
+      "event_completed_tick": 2536,
+      "key": "W",
+      "key_down_tick": 2551,
+      "key_up_tick": 2577,
+      "movement_world_units": 3.0737007986446043,
+      "scene_frames_presented": 2276,
+      "card_unchanged": true,
+      "host_and_graphics_errors": 0,
+      "normal_close_exit_code": 0,
+      "evidence_sha256": "39ac0952907e0cb1853707be653dd4a8b69ece3ace25e24a8a64ab13c37d2c4c"
+    },
+    "original_checksum_independently_verified": true,
+    "saved_header_room": "R104",
+    "saved_source_room": "R101"
   }
 }
