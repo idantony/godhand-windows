@@ -159,10 +159,10 @@ static void test_r105_em00_trail(gh_disc *disc, gh_heap *heap, const void *core,
 
 static void test_r100_stamp20_wide_strike(gh_disc *disc,gh_heap *heap,const void *core,size_t core_size)
 {
- size_t rn,en;uint8_t *rd=load(disc,"st1/r100.dat",&rn),*em=load(disc,"em/em00.dat",&en);
+ size_t rn,en;uint8_t *rd=load(disc,"st1/r100.dat",&rn),*em=load(disc,"em/em02.dat",&en);
  const uint8_t sequence_effect[]={0,0,0,0,0,0,0,0x58,0x2b,0xff,3,0};
- C(en>0x1a56d0&&w(em+0x19c)==0x1a4240&&w(em+0x1a0)==0x1a5640&&
-   !memcmp(em+0x1a56c4,sequence_effect,sizeof(sequence_effect)));
+ C(en>0x1a9710&&w(em+0x19c)==0x1a8280&&w(em+0x1a0)==0x1a9680&&
+   !memcmp(em+0x1a9704,sequence_effect,sizeof(sequence_effect)));
  gh_bundle room;gh_room_pools pools={0};gh_boot_work work={.room=0x100};
  gh_game_title_player enemy={0};int original;uint32_t fog=0;
  C(!gh_bundle_open(rd,rn,&room)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
@@ -251,7 +251,7 @@ static void test_r100_stamp20_wide_strike(gh_disc *disc,gh_heap *heap,const void
  gh_effect_create_forget_on_owner_destroy(effects);
  C(!gh_enemy_model_release_prefix(&model)&&!gh_game_title_player_release(&enemy)&&!gh_game_room_pools_release(&pools));
  free(effects);free(esp);free(emit);free(em);free(rd);
- puts("PASS R100 stamp20 row19C/SEQ1A5640 CORE58:2B: real six EST rows and emitter/ESP consumers, 11 tuple rejects, room/descriptor and model retry RNG");
+ puts("PASS R100 stamp20 kind202 EM02 row19C/SEQ1A9680 CORE58:2B: real six EST rows and emitter/ESP consumers, 11 tuple rejects, room/descriptor and model retry RNG");
 }
 
 static void test_r100_stamp10_recoil(gh_disc *disc,gh_heap *heap,const void *core,size_t core_size)

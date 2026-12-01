@@ -1019,7 +1019,7 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
    return GH_EFFECT_UNSUPPORTED;
   if(room==0x105&&(!work||work->room!=0x105||w(actor->bytes+0x2f4)!=0x00011500u||
      scale!=0x3f851eb8u))return GH_EFFECT_UNSUPPORTED;
-  /* R100 EM00 row19C/SEQ1A5640 publishes the same six-row 58:2B trail.
+  /* R100 kind202's EM02 row19C/SEQ1A9680 publishes the six-row 58:2B trail.
    * Keep its begin tuple narrow; emitter consumers retain the owner later. */
   if(request->index==0x2b&&(w(actor->bytes+0x640)&0xffffu)==20&&
      (w(actor->bytes+0x2f4)!=0x00011500u||scale!=w(actor->bytes+0x114)))
