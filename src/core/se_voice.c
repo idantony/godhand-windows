@@ -801,7 +801,9 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
   if(a&&root->size>0x1650&&root->original_vtable214==0x4479c8&&
      h(a+0x2fe)==0x201&&w(a+0x564)==0x21a&&!h(a+0x640)&&!a[0x1650]&&
      (w(a+0x2f4)==0x00016b00u||
-      (program==0x10&&w(a+0x2f4)==0x00016c00u))){
+      (program==0x10&&w(a+0x2f4)==0x00016c00u)||
+      /* Original EM1A 6C clips carry the same authenticated local cues. */
+      (w(a+0x2f4)==0x00016c00u&&gh_enemy_entry_model_is_registered(v->model)))){
    const unsigned slot=program==0x10?12u:(unsigned)program-2u;
    const unsigned gain=program==0x10?0x007d007du:0x00780078u;
    const uint32_t offset=program==0x10?0x151d0u:program==0xb?0x12830u:0x101a0u;
@@ -1869,7 +1871,9 @@ static int core_enemy_turn_profile(const struct voice *v,int16_t bank,int16_t pr
   /* Both R200 opening clips can submit CORE8D during selector 6B. */
   const int r200_step=v->part_index==-1&&v->model->work&&v->model->work->room==0x200&&
       root->original_vtable214==0x4479c8&&h(actor+0x2fe)==0x201&&root->size>=0x642&&
-      ((((w(actor+0x564)==0x20c&&h(actor+0x640)==0x0c)||
+      ((w(actor+0x564)==0x20c&&w(actor+0x2f4)==0x00016c00u&&
+        gh_enemy_entry_model_is_registered(v->model))||
+       (((w(actor+0x564)==0x20c&&h(actor+0x640)==0x0c)||
          (w(actor+0x564)==0x201&&(h(actor+0x640)==0x0d||
           h(actor+0x640)==6||h(actor+0x640)==7)))&&w(actor+0x2f4)==0x00016b00u)||
        (w(actor+0x564)==0x201&&(h(actor+0x640)==6||h(actor+0x640)==7)&&

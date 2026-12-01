@@ -295,6 +295,7 @@ def main():
         ("game-enemy-timer-math", "tests/core/test_game_enemy_timer_math.c", "none"),
         ("game-enemy-ems", "tests/core/test_game_enemy_ems.c", "iso"),
         ("game-enemy-near", "tests/core/test_game_enemy_near.c", "iso"),
+        ("game-enemy-r200-live-recoil", "tests/core/test_game_enemy_r200_live_recoil.c", "none"),
         ("game-enemy-first-damage", "tests/core/test_game_enemy_first_damage.c", "iso"),
         ("game-enemy-r104-ordinary", "tests/core/test_game_enemy_r104_ordinary.c", "iso"),
         ("game-enemy-2ad", "tests/core/test_game_enemy_2ad.c", "iso"),
@@ -530,7 +531,7 @@ def main():
     recording_transport_tests = {
         "game-om324-started-pitch", "game-enemy-started-pitch", "game-ema2-impact-sound", "game-enemy-impact-sound",
         "game-enemy-state71-sound", "game-enemy-6b-sound", "se-adx-sequence",
-        "save-map-sound", "r101-live-mono-gain",
+        "save-map-sound", "r101-live-mono-gain", "game-enemy-r200-alias",
     }
     recording_voice_object = output / "se_voice_recording_transport.o"
     recording_sequence_voice_object = output / "se_voice_recording_sequence.o"
@@ -566,7 +567,8 @@ def main():
     # Capture transitive/shared ABI inputs too: a module's public header can
     # borrow a second owner's layout without sharing its source filename.
     source_inputs.update(path.relative_to(PROJECT).as_posix() for path in (PROJECT / "src").rglob("*.h"))
-    source_inputs.update(path.relative_to(PROJECT).as_posix() for path in (PROJECT / "tests").rglob("*.h"))
+    for pattern in ("*.h", "*.inc"):
+        source_inputs.update(path.relative_to(PROJECT).as_posix() for path in (PROJECT / "tests").rglob(pattern))
     source_inputs.update({"tests/assets/oracle_static_mesh_transform.py",
                           "tests/assets/oracle_actor_bind_pose.py",
                           "tests/assets/oracle_player_springs.py",

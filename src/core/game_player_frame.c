@@ -743,15 +743,9 @@ static gh_player_frame_status hurt_fall_0011add8(gh_game_player_frame *s)
    }
   }else if(w(p+0x15b0)){
    const int32_t residual=(int32_t)w(p+0x160c);
-   const int arena_residual=b->work->room==0x103&&
-     ((p[0x2f7]<=1&&(residual==10||residual==11))||(!p[0x2f7]&&(residual==3||residual==5)));
-   const int grenade_residual=b->work->room==0x101&&!p[0x2f7]&&residual==12;
-   const int combo_residual=(b->work->room==0x100||b->work->room==0x104)&&residual==10;
-   const int r104_anger_residual=b->work->room==0x104&&!p[0x2f7]&&residual==22;
-   if(residual!=0&&residual!=15&&residual!=7&&!arena_residual&&!grenade_residual&&!r104_anger_residual&&
-      !combo_residual&&!(b->work->room==0x104&&p[0x2f7]==5&&residual>0)&&
-      !(b->work->room==0x100&&!p[0x2f7]&&residual==5)&&!(b->work->room==0x102&&residual==3))
-    return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
+   /* 0011ADD8 forwards the signed retained power at160C directly to12C0F8.
+    * This is the player's latched fall settlement; the original source may
+    * already be gone. Keep failed host calls retryable before clearing it. */
    gh_player_frame_status status=damage_hp_0012c0f8(s,residual);
    if(status)return status;
    if((int16_t)half(p+0x54a)<1)sh(p+0x54a,1);
