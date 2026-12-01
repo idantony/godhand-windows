@@ -4,6 +4,39 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## R102 recorded route into R103 / R102 手柄回放进入 R103 — 2026-12-02
+
+The CPU replay loaded a copy of the R102 record written by the original save
+menu on the controlled R105 exit route. It applied all 11,786 recorded pad
+samples, crossed into R103 at tick 10,824 and kept 9 HP. After the intro,
+16 updates of stick input moved the player 0.505 units sideways and 0.042
+units along the other horizontal axis. All three card files retained their
+hashes. The replay stopped at its tick limit with no unfinished game call.
+
+The regression came from one extra random draw at close range. With the same
+input and card, it first changed the random index at tick 7,881, the player
+position at 8,001, and stopped R102 at 8,656. The distance branch at
+`0021AC98` in the supplied ELF skips the extra draw at and below 4.0. The
+native test checks the threshold and its immediate floating-point neighbors.
+
+The first full-time Direct3D attempt used the same first 10,866 scheduled
+inputs with ordinary device timing. The load menu agreed through tick 554,
+then R102 became ready at 619, twelve updates earlier than in the CPU replay.
+The 2,160 applied inputs matched the tape before a different enemy reached
+`0023B968` in R102. Direct3D presented 1,859 scene frames on this run.
+
+CPU 验证从 R105 出口受控流程经原存档菜单写出的 R102 存档副本开始。11,786 次手柄
+输入逐条吻合，第 10,824 个节拍进入 R103，玩家剩余 9 HP。过场后，16 次摇杆输入
+使角色沿两个水平轴分别移动 0.505 和 0.042 单位。三份存档文件的哈希都保持一致。
+
+修复前，近距离攻击选择会多取一次随机数。第 7,881 个节拍的随机数索引先出现差异，
+第 8,001 个节拍玩家位置开始偏离，到 8,656 停在 R102。用户镜像中的分支
+`0021AC98` 表明，距离小于或等于 4.0 时会跳过这次抽取。
+
+全程 Direct3D 首轮采用普通设备时序。读档菜单至第 554 个节拍状态一致，R102 准备
+完成却比 CPU 早 12 个节拍。程序实际使用的 2,160 次输入均吻合，随后另一名敌人
+在 R102 的 `0023B968` 中断。这一轮共呈现 1,859 个场景帧。
+
 ## Ordinary R104 defeat, Retry and close / 普通 R104 受击、死亡、重试与退出 — 2026-12-02
 
 These no-argument Windows runs used fresh copies of slot 1 actually written

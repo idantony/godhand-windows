@@ -142,11 +142,65 @@ def first_field_difference(left, right, path="$"):
     return None
 
 
-def compare_continuous(baseline, replay, tag, before_tick, *, from_tick=1):
+def compare_continuous_fields(baseline, replay, tag, before_tick, from_tick):
+    """Continue after differences, retaining strict validation of both tails."""
+    errors = []
+    counts = {"baseline": 0, "replay": 0}
+
+    def checked(lines, side):
+        try:
+            for row, number in continuous_records(lines, tag, from_tick, before_tick):
+                counts[side] += 1
+                yield row, number
+        except ValueError as error:
+            errors.append({"side": side, "error": str(error)})
+
+    streams = [checked(lines, side) for lines, side in
+               ((baseline, "baseline"), (replay, "replay"))]
+    first = None
+    fields = {}
+    matched = 0
+    try:
+        for wanted, actual in zip_longest(*streams):
+            if wanted is None or actual is None:
+                continue  # The checked stream retains the precise missing/invalid tick.
+            (left, left_line), (right, right_line) = wanted, actual
+            difference = first_field_difference(left, right)
+            if difference is None:
+                if first is None:
+                    matched += 1
+                continue
+            context = dict(tick=left["tick"], baseline_line=left_line,
+                           replay_line=right_line)
+            if first is None:
+                first = dict(difference, **context)
+            for key in sorted(left.keys() | right.keys()):
+                if key in fields:
+                    continue
+                a = {key: left[key]} if key in left else {}
+                b = {key: right[key]} if key in right else {}
+                item = first_field_difference(a, b)
+                if item:
+                    fields[key] = dict(item, **context)
+    finally:
+        for stream in streams:
+            stream.close()
+    return dict(from_tick=from_tick, before_tick=before_tick,
+                expected_records=before_tick - from_tick, records_matched=matched,
+                records_read=counts, tag_counts={tag: matched}, first_difference=first,
+                first_difference_by_field=fields, validation_errors=errors,
+                full_baseline_match=first is None and not errors, continuous_ticks=True,
+                comparison="all emitted JSON fields, exact types, raw ticks; no rebasing")
+
+
+def compare_continuous(baseline, replay, tag, before_tick, *, from_tick=1,
+                       first_difference_per_field=False):
     if not tag or any(character.isspace() for character in tag):
         raise ValueError("Expected one nonempty JSON tag without whitespace")
     if from_tick < 1 or before_tick <= from_tick:
         raise ValueError("Expected 1 <= from_tick < before_tick (nonempty window)")
+    if first_difference_per_field:
+        return compare_continuous_fields(baseline, replay, tag, before_tick, from_tick)
     streams = [continuous_records(lines, tag, from_tick, before_tick)
                for lines in (baseline, replay)]
     matched = 0
@@ -228,6 +282,8 @@ def main():
                         help="stream one JSON tag; require every raw tick and exact field types in the window")
     parser.add_argument("--from-tick", type=int,
                         help="inclusive start for --require-contiguous (default: 1)")
+    parser.add_argument("--first-difference-per-field", action="store_true",
+                        help="continue strict tick comparison; report each top-level field and tail errors")
     boundary = parser.add_mutually_exclusive_group(required=True)
     boundary.add_argument("--before-tick", type=int, help="Exclusive tick limit for selected records.")
     boundary.add_argument("--before-line-prefix", help="Compare raw bytes up to the first baseline line with this prefix.")
@@ -236,6 +292,8 @@ def main():
         parser.error("--require-contiguous needs --before-tick and exactly one --tag, without text prefixes")
     if args.from_tick is not None and not args.require_contiguous:
         parser.error("--from-tick requires --require-contiguous")
+    if args.first_difference_per_field and not args.require_contiguous:
+        parser.error("--first-difference-per-field requires --require-contiguous")
     if args.before_tick is not None and not (args.tag or args.text_prefix):
         parser.error("--before-tick requires at least one --tag or --text-prefix")
     if args.before_line_prefix is not None and (args.tag or args.text_prefix):
@@ -247,7 +305,8 @@ def main():
                 with args.replay.open(encoding="utf-8-sig", errors=errors) as replay:
                     if args.require_contiguous:
                         result = compare_continuous(baseline, replay, args.tag[0], args.before_tick,
-                                                    from_tick=args.from_tick if args.from_tick is not None else 1)
+                                                    from_tick=args.from_tick if args.from_tick is not None else 1,
+                                                    first_difference_per_field=args.first_difference_per_field)
                     else:
                         result = compare(
                             baseline, replay, args.tag or (), args.before_tick,

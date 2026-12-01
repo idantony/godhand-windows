@@ -1,8 +1,33 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-01T20:41:59.4293487Z",
-  "stage": "ordinary-windows-r104-retry-and-opening-movie-device-resume-verified",
+  "verified_utc": "2026-12-01T21:23:20Z",
+  "stage": "native-r102-r103-controller-route-restored-and-device-timing-isolated",
   "playable": false,
+  "R102_EM27_distance_regression": {
+    "source_slot": "Written by the original save menu on the controlled R105 exit, then copied for the R102 title load",
+    "slot_sha256": "b41cdd9552ba552bab13c7e021487f67f1449f1ccd3a3c7bdfdb43e679028782",
+    "first_unfixed_rng_difference_tick": 7881,
+    "first_unfixed_position_difference_tick": 8001,
+    "unfixed_CPU_frontier_tick": 8656,
+    "distance_threshold": 4.0,
+    "supplied_ELF_distance_branch": "0021AC98",
+    "CPU_applied_controller_samples": 11786,
+    "CPU_first_R103_tick": 10824,
+    "CPU_final_HP": 9,
+    "CPU_horizontal_movement_after_intro": [-0.5047264, -0.0420914],
+    "CPU_card_files_unchanged": 3,
+    "CPU_verification_sha256": "082237f359879d871257cf3c99dde23d453409b45931a347f2105dc38950864e",
+    "D3D_standard_timing": {
+      "R102_ready_tick": 619,
+      "CPU_ready_tick": 631,
+      "matching_applied_controller_samples": 2160,
+      "scene_presentations": 1859,
+      "terminal_room": "0102",
+      "terminal_frontier": "0023B968",
+      "actor_stamp": 16,
+      "verification_sha256": "d0268923aea5fa0af9e00bad8127ad526524855777d3cfc16b59d97543c8953c"
+    }
+  },
   "opening_movie_window_pause": {
     "exe_sha256": "b21d3df9e023e33556332da02804ba7a9733a8427c38504407459f217fb9b709",
     "ordinary_minimize_seconds": 2.5,

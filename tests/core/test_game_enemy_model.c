@@ -32,9 +32,16 @@ static void verify_original_default_heat_dispatch(gh_disc *disc)
  const uint32_t pins[][2]={{0x4371e4,0x21a654},{0x4371e8,0x21a654},
   {0x21a658,0x24110001},{0x21a668,0x50510006},{0x21a670,0x18400003},
   {0x21a674,0x28420006},{0x21a678,0x1440001c},{0x21a704,0x0c0c73f8},
-  {0x21a70c,0x24030003},{0x21a710,0x0043001b},{0x21f65c,0x0000482d},
+  {0x21a70c,0x24030003},{0x21a710,0x0043001b},
+  {0x21ac84,0x3c014080},{0x21ac90,0x46010034},{0x21ac98,0x45001241},
+  {0x21ad80,0x0c0c73f8},{0x21f65c,0x0000482d},
   {0x2a85b0,0x15200003},{0x2a85b8,0x0c0aa12a}};
  for(unsigned i=0;i<sizeof(pins)/sizeof(*pins);i++)C(original_word(elf,bytes,pins[i][0])==pins[i][1]);
+ /* The false target of the distance comparison lies beyond the EM27 random call. */
+ const uint32_t distance_branch=0x21ac98, em27_draw=0x21ad80;
+ const int32_t offset=(int16_t)original_word(elf,bytes,distance_branch);
+ const uint32_t near_target=distance_branch+4+4*offset;
+ C(near_target==0x21f5a0&&distance_branch<em27_draw&&em27_draw<near_target);
  /* Execute only the pinned branch decisions: BEQL heat,1; BLEZ heat with
   * SLTI heat,6 in its delay slot; BNEZ resulting predicate. This independently
   * verifies heat5 reaches the actual MT/DIVU3 site, not the low-bit site. */

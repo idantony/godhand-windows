@@ -10,8 +10,32 @@ static void matches(const gh_enemy_attack_selection *s,const struct vector *v)
  C(s->row==v->row&&s->power==v->power&&s->shape==v->shape&&s->kind==v->kind&&
    s->tracking==v->tracking&&s->timed==v->timed&&s->speed_bits==v->speed);
 }
+/* 21AC98 branches directly to 21F5A0 for distance <= 4.0. */
+static void em27_distance_draw_boundary(void)
+{
+    static const uint32_t distances[] = {0x407fffff, 0x40800000, 0x40800001};
+    for (unsigned seed = 0; seed < 8; ++seed) {
+        for (unsigned i = 0; i < 3; ++i) {
+            gh_game_mt mt, expected;
+            gh_enemy_attack_selection result;
+            uint32_t frontier = 0, ignored;
+            gh_game_mt_seed_0030f2b0(&mt, seed);
+            expected = mt;
+            C(!gh_enemy_attack_select_0021a654(&mt, NULL, 0x227, 1, 4,
+                                               distances[i], &result, &frontier));
+            C(!frontier);
+            /* Base + alternate; far adds far-row + EM27 variant. */
+            const unsigned draws = i == 2 ? 4 : 2;
+            for (unsigned n = 0; n < draws; ++n)
+                C(!gh_game_mt_next_0030f348(&expected, &ignored));
+            C(!memcmp(&mt, &expected, sizeof(mt)));
+        }
+    }
+}
+
 int main(void)
 {
+ em27_distance_draw_boundary();
  const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
  const int saved=fegetround();unsigned retries=0,unchanged_far227=0;
  for(unsigned mode=0;mode<4;mode++){

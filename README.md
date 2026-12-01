@@ -27,6 +27,15 @@ against the boss still stops at `0020A178`.
 
 R104 重试验证使用实际新写入的槽 1。对首领的第一次方块攻击仍停在 `0020A178`。
 
+On the current native CPU build, a recorded controller route from a saved R102
+game enters R103 with 9 HP and accepts movement after the intro. The first
+Windows replay with normal device timing entered R102 twelve ticks earlier
+and stopped before the transfer.
+
+当前原生 CPU 构建从一个已有 R102 存档按记录的手柄输入进入 R103，玩家剩余 9 HP，
+过场后可用摇杆移动。普通设备时序下的首轮 Windows 回放提前 12 个节拍进入 R102，
+这条路线在转场前中断。
+
 The zero-key R200 diagnostic tape reached the Roulette menu on both the current CPU
 and Direct3D builds. An earlier two-key combat replay on `f9b024a` matched 1,620 CPU and
 Direct3D records and recorded three hits on the player.

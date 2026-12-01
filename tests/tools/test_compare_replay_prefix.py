@@ -16,6 +16,60 @@ TITLE = "QA Title tick152 move0 mode1\n"
 LOAD = "QA Title Load tick=510 slots00000001 done1\n"
 
 
+class ContinuousFieldDifferences(unittest.TestCase):
+    def rows(self, *rows):
+        return ["STATE " + json.dumps(dict(tick=i + 1, **row)) + "\n"
+                for i, row in enumerate(rows)]
+
+    def compare(self, left, right, end=4):
+        return PREFIX.compare_continuous(left, right, "STATE", end,
+                                         first_difference_per_field=True)
+
+    def test_collects_later_fields_without_ignoring_first(self):
+        left = self.rows(dict(scene=1, rng=[1]), dict(scene=2, rng=[2]),
+                         dict(scene=3, rng=[3]))
+        right = self.rows(dict(scene=0, rng=[1]), dict(scene=1, rng=[4]),
+                          dict(scene=2, rng=[5]))
+        result = self.compare(left, right)
+        self.assertFalse(result["full_baseline_match"])
+        self.assertEqual(result["first_difference"]["tick"], 1)
+        self.assertEqual(result["first_difference_by_field"]["rng"]["tick"], 2)
+        self.assertEqual(result["records_read"], dict(baseline=3, replay=3))
+
+    def test_mismatch_keeps_tail_missing_and_other_stream_validation(self):
+        left = self.rows(dict(scene=1), dict(scene=2), dict(scene=3))
+        right = self.rows(dict(scene=0), dict(scene=1))
+        result = self.compare(left, right)
+        self.assertEqual(result["records_read"], dict(baseline=3, replay=2))
+        self.assertEqual(result["validation_errors"][0]["side"], "replay")
+        self.assertIn("missing tick 3", result["validation_errors"][0]["error"])
+        self.assertFalse(result["full_baseline_match"])
+
+    def test_missing_fields_types_and_array_length_are_differences(self):
+        left = self.rows(dict(a=1, b=[1], c=True))
+        right = self.rows(dict(b=[1, 2], c=1))
+        result = self.compare(left, right, 2)
+        fields = result["first_difference_by_field"]
+        self.assertEqual(fields["a"]["kind"], "missing_field")
+        self.assertEqual(fields["b"]["kind"], "array_length")
+        self.assertEqual(fields["c"]["kind"], "type")
+
+    def test_empty_duplicate_gap_and_malformed_never_pass(self):
+        valid = self.rows(dict(a=1), dict(a=2), dict(a=3))
+        for invalid in ([], valid[:1] + valid, valid[1:], valid[:1] + ['STATE {\n']):
+            with self.subTest(invalid=invalid):
+                result = self.compare(valid, invalid)
+                self.assertFalse(result["full_baseline_match"])
+                self.assertTrue(result["validation_errors"])
+
+    def test_equal_reads_last_and_rejects_duplicate_last(self):
+        rows = self.rows(dict(a=1), dict(a=2), dict(a=3))
+        self.assertTrue(self.compare(rows, rows)["full_baseline_match"])
+        result = self.compare(rows, rows + rows[-1:])
+        self.assertFalse(result["full_baseline_match"])
+        self.assertTrue(result["validation_errors"])
+
+
 class ReplayPrefix(unittest.TestCase):
     def compare(self, baseline, replay):
         return PREFIX.compare(baseline, replay, {"START", "PLAY"}, before_tick=7)

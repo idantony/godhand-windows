@@ -22,6 +22,26 @@ terminal empty lines. On the old R102 route, the authored source and tool
 comparison against `158e5b2` identified four changed files in under three
 seconds. See `.work/verification/r102-historical-raw-ab-20261202`.
 
+## 2026-12-02 — R102 long-route regression
+
+The original R102 slot SHA-256 starts `b41cdd95`. The 10,866-input recorded
+route starts `39116eb3`. Compare the historical and current CPU traces from
+tick 631 using `scripts/compare-replay-prefix.py --tag QA_NATIVE_STATE
+--require-contiguous --from-tick 631 --before-tick 10867
+--first-difference-per-field`. The scene counter already differed at room
+entry. The first gameplay difference was the MT index at tick 7881, then
+position at 8001 and an unfinished call at 8656. In the supplied ELF,
+`0021AC98` skips both long-range draws at distance 4 and below. The old
+vector generator shared the implementation's incorrect assumption. The
+corrected CPU run reached R103 at tick 10824 and retained 9 HP through 10866.
+See `.work/verification/r102-selector-distance-regression-20261202`.
+
+With ordinary Windows timing, the same raw pad entered R102 at tick 619,
+12 updates before that CPU run. It reached a different actor and stopped at
+`0023B968` at tick 2160. See
+`.work/verification/r102-windows-transfer-regression-20261202/verification.json`
+before reusing the CPU result for a graphics claim.
+
 ## 2026-12-02 — R104 ordinary Retry and full-route renderer timing
 
 - Before a long save-based replay, check the selected slot file with

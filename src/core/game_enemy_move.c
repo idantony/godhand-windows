@@ -8286,13 +8286,13 @@ gh_actor_motion_status gh_enemy_attack_select_0021a654(gh_game_mt *mt,gh_frame_r
         if(gh_game_mt_next_0030f348(&next,&draw))return GH_ACTOR_MOTION_ARGUMENT;
         result.row=draw&1u?0x18c:0x19c;
         result.timed=!(draw&1u);result.power=result.timed?15:20;result.shape=0;
-    }
-    /* 21AD60/80 is reached at every distance; only runtime227 draws here. */
-    if(dependency==0x227){
-        if(gh_game_mt_next_0030f348(&next,&draw))return GH_ACTOR_MOTION_ARGUMENT;
-        if(draw&1u){
-            result.row=0x6b8;result.power=40;result.shape=0;
-            result.kind=0x3f;result.tracking=50;result.speed_bits=0x40000000;
+        /* 21AC98 skips both long-range draws at distances <= 4. */
+        if(dependency==0x227){
+            if(gh_game_mt_next_0030f348(&next,&draw))return GH_ACTOR_MOTION_ARGUMENT;
+            if(draw&1u){
+                result.row=0x6b8;result.power=40;result.shape=0;
+                result.kind=0x3f;result.tracking=50;result.speed_bits=0x40000000;
+            }
         }
     }
     *mt=next;if(used_byte_stream)*frame=byte_stream;

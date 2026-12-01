@@ -319,6 +319,10 @@ input hashes, and terminal-state verification beyond that prefix.
 For a tag emitted once per game tick, add `--require-contiguous --from-tick N`.
 This verifies every tick up to the exclusive limit, even when both logs end
 at the same earlier tick. The result identifies the first differing JSON field.
+If a presentation counter differs before gameplay diverges, add
+`--first-difference-per-field`. One pass then reports the first divergence
+of each field and checks both tails for missing ticks. Keep the counter
+offset when reporting the first gameplay difference.
 For PID-scoped Windows input tests using a Python fixture, verify that the
 process object belongs to the interpreter that creates the window. A Windows
 virtual-environment launcher can create a child interpreter with a different
