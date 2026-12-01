@@ -8,7 +8,7 @@ static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
 static void half(uint8_t*p,size_t o,uint16_t v){memcpy(p+o,&v,2);}
 static gh_actor_model_status fail(gh_enemy_entry*s,uint32_t pc){s->frontier=pc;return GH_ACTOR_MODEL_UNSUPPORTED;}
 static int same_request(const gh_enemy_request*a,const gh_enemy_request*b){return a->object_kind==b->object_kind&&!memcmp(a->position_xyz,b->position_xyz,12)&&a->yaw_bits==b->yaw_bits&&a->flags==b->flags&&a->dependency_kind==b->dependency_kind&&a->dependency_flags==b->dependency_flags&&a->appearance==b->appearance&&a->entry_number==b->entry_number;}
-int gh_enemy_entry_model_is_r200(const gh_actor_model *model)
+int gh_enemy_entry_model_is_registered(const gh_actor_model *model)
 {
  if(!model||model->native_identity!=model||!model->bound||!model->parts_ready||
     !model->root.bytes||model->root.size<0x1978||!model->enemy_entry)return 0;
@@ -21,8 +21,7 @@ int gh_enemy_entry_model_is_r200(const gh_actor_model *model)
     model->root.alias_f0!=entry->object.view.alias_f0||
     entry->b.init->enemy_actors[entry->slot]!=&entry->object||
     entry->b.init->enemies[entry->slot*20+16]!=1||
-    model->root.original_vtable214!=0x4479c8||word(model->root.bytes,0x214)!=0x4479c8||
-    !gh_enemy201_is_r200_entry(&entry->request,entry->b.work->room))return 0;
+    model->root.original_vtable214!=0x4479c8||word(model->root.bytes,0x214)!=0x4479c8)return 0;
  void *registered=NULL;
  if(gh_room_object_lookup(entry->b.pools,entry->handle,GH_ROOM_OBJECT_ENEMY,entry,&registered)||
     registered!=&entry->object)return 0;
@@ -39,6 +38,12 @@ int gh_enemy_entry_model_is_r200(const gh_actor_model *model)
  return (word(actor,0x2fc)>>16)==entry->request.object_kind&&
     word(actor,0x564)==expected_dependency&&
     (word(actor,0x640)&0xffffu)==entry->request.entry_number;
+}
+
+int gh_enemy_entry_model_is_r200(const gh_actor_model *model)
+{
+ return gh_enemy_entry_model_is_registered(model)&&
+    gh_enemy201_is_r200_entry(&model->enemy_entry->request,model->work->room);
 }
 
 typedef enum { ORDINARY_ENTRY, HEAVY_ENTRY, DEVIL_ENTRY, SCENERY_ENTRY } entry_profile;

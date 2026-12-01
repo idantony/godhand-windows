@@ -16,6 +16,7 @@ typedef struct gh_enemy_entry {gh_enemy_entry_bindings b;gh_enemy_request reques
  gh_game_title_player object;gh_object_view resource;gh_object_resource_load load,global_load;gh_object_sound_load sound;
  gh_enemy_initialize initialize;} gh_enemy_entry;
 /* Authenticates the original immutable request through the same published owner. */
+int gh_enemy_entry_model_is_registered(const gh_actor_model *);
 int gh_enemy_entry_model_is_r200(const gh_actor_model *);
 /* Actual2905D0 resource/factory/manager/virtual9C ordered prefix for202/20A.
  * Original actor return remainsNULL until wholevirtualInit is recovered.
