@@ -1,7 +1,107 @@
 # Active project resume: God Hand
 
-Updated 2026-11-15 local. Check live Git/reports/agents before acting. Changing
+Updated 2026-12-01 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
+
+## 2026-12-01 original texture exchange and constructor fidelity
+
+- Latest ordinary historical-baseline case is
+  r200-resume-20261201-bankowner-idle/trial/verification.json (6ec52c4f).
+  Genuine owner B6/B7 prototype and narrow state3 idle recovery pass
+  3911 native/input/key records through t1695. The replay reaches t1704,
+  1400 presents/errors0, Gene HP100/key1, target stamp11 HP96 at 8.505
+  units, then 00260B30 on stamp6 row144. A source-only Give37 admission
+  and optional parameter diagnostic are under stamp6-give37-audit.
+- Further original-data review found that opening stamp0B kind201,
+  authored dep201/df1, had silently skipped its required TXE1 operation.
+  Original 208268 uses the same acquired EM01 resource and original
+  model occurrence, then exchanges TXE0/1/2 for authored200/201/202 and
+  publishes runtime227/228/229. Authored1648/request fields stay original.
+  This changes genuine texture mapping, elite stats, scale, behavior,
+  motion and one loot RNG draw. Earlier receipts remain historical
+  results of the incomplete implementation. Corrected runs compare
+  only the genuinely unchanged pre629 prefix and record a new baseline.
+- Private .work/staging/r200-textureexchange includes full original
+  model, scale, motion, finalization and HP/behavior table recovery,
+  model-owner B6 prototype and legitimate alias authentication.
+  Six actual ISO focused tests pass, archived six-focus report203f5af4.
+  Genuine opening0B 201->228 and later15 200->227 finish constructor
+  stage13 with HP388. The later OM0368 recovery now also lets genuine
+  row11 202->229 finish stage13 with HP388. Its two focused tests pass
+  (r200-om368/focused-pass, report e66d2722), including real Init150,
+  attachment/held Move, borrowed-parent rejection, mark and the original
+  scheduler/deferred-pair suffixes. Full combined regression is pending.
+- Corrected controlled D3D receipt is
+  .work/staging/r200-textureexchange/controlled-execution-receipt.json
+  (ce4e45c0). It matches 749 corrected native states and 828 pad samples,
+  inheriting the unchanged original pre629 prefix. Original alias springs
+  allocate no +1860 object; the owner-authenticated null branch now passes.
+  Run reaches t828/14FB48 on stamp1 authored/runtime202, Gene HP100,
+  80 player updates, 524 presents/errors0, card unchanged. Actual pending
+  AI/resource/effect arguments still require the new typed diagnostic.
+  Older t1704 and t1836 results below used incomplete dep201 behavior
+  and do not establish the corrected route's first key or door progress.
+- A private CPU replay prototype matched 140 selected native states and
+  141 raw pad samples in 3.406s before the first difference at tick141.
+  The fast CPU path had decoded Movie0 frame83 when D3D had completed it.
+  This is an asynchronous movie delivery difference. A bounded actual D3D
+  schedule recording is pending; no gameplay timing or RNG was forced.
+  Case .work/verification/r200-cpu-corrected-20261201 retains source and
+  first-difference evidence. CPU speed/parity beyond that point is unproven.
+- HP/behavior proof and reproduceraudit are under
+  .work/verification/r200-txe-dep202-owner; all three aliases independently
+  select HP[322,388,455,544,610,677,766,832], six elite behavior selectors,
+  rank-dependent speed, and a loot draw before the final random draw.
+  Native HP/behavior tests cover 288+96 cases and 12 prefix resumes under
+  all four host rounding modes. These use the explicit numerical model.
+- The capture verifier now accepts --receipt verification.json and
+  --presented-scene N, checks receipt hashes and binds capture filenames,
+  dimensions, world readback and actual presentation markers. Four
+  regressions plus the real scene1544 receipt pass. Saved capture-recheck
+  is under the bankowner-idle trial. This rechecks presentation artifacts
+  and recorded prefix counts without relaunching or recompiling the game.
+
+## 2026-12-01 R200 ordinary approach and original checkpoint continuation
+
+- User resumed source-port work. Active source is the clean milestone
+  worktree .work/worktrees/r200-entry-wave-checkpoint, local 7837502.
+  Keep test/QA outputs in .work/builds/test-tools and normal executable in
+  .work/builds/main, with canonical common caches. Serialize writers and
+  D3D replay users of the same target path. Unique receipts retain source,
+  executable and report hashes before that target is rebuilt.
+- 7837502 admits stamp2 dep0200 CORE B6/B7 for state00011300 and the original
+  stamp6 dep0201 row144 CORE58:2C attack trail. The existing effect operation
+  still checks exact mode0/partFF/flags3 and original resources. Audio and
+  effect focused tests plus normal Windows link pass. New QA sequence-failure
+  records identify the actual immutable owner, AI caller, resource row and
+  all queued effect arguments. Windows startup QA enables that diagnostic.
+- Actual D3D r200-resume-20261201-route/trial/verification.json (c6a410e3)
+  matches 3518 old records and reaches t1682. Diagnostic-only case
+  r200-resume-20261201-sequence-probe/trial confirms the exact stamp6 trail.
+  Actual r200-resume-20261201-stamp6-trail/trial/verification.json (34bb4371)
+  matches 3869 records through t1681, reaches t1696 and 1392 presents with
+  graphics errors0. Key1, Gene HP100, card unchanged, stamp11 HP96 at about
+  9.259 units. Last boundary 002112F0 belongs to stamp2 dep0200 state0300
+  phase0 after original home reason6. An untested idle candidate and 88-word
+  original instruction proof are under r200-resume-20261201-home-idle-audit.
+- Controlled two-key checkpoint case .work/staging/r200-at01-composed has
+  immutable execution receipt 7a1d46a0. At t1836 it matches 1835 native and
+  1836 pad records, then marks/unlinks all eleven opening EM201 actors.
+  Saves HP96 and EM0C HP192, Gene HP67, card unchanged, 1532 presents and
+  zero graphics errors. Next 002905D0 is original intermediate stamp0E
+  creation. Shutdown 001C91B0 explicitly refuses pending transferred held
+  weapons before their normal mode3 visit. Physical destruction is pending.
+  Complete original REL0830 activation request audit and private candidate
+  are under .work/staging/r200-at01-encounter; actual run is pending.
+- Source-level original B6/B7 contract shows no AI state/phase whitelist.
+  Private .work/verification/r200-b6-operation-owner replaces that whitelist
+  using a model's actual published enemy entry and the shared immutable R200
+  request predicate. Both real-ISO owner and recording-transport tests pass,
+  archived report10aa10be. This includes copied/foreign owner rejection,
+  borrower-blocked abort/reentry, exact PCM/descriptor comparisons and one
+  committed variant across a failed environment probe. Its actual historical
+  D3D run passed all 3911 records through t1695 (6ec52c4f); legitimate TXE
+  alias ownership is separately covered by the six-focus corrected tests.
 
 ## 2026-12-01 shared build maintenance
 
@@ -25,7 +125,7 @@ history was compacted; private receipts and Git preserve old checkpoints.
   content-addressed object cache. A dated receipt can pin the executable
   and source hashes without retaining another full build directory.
 - The maintenance manifest and recycle receipts are under
-  .work/tools/build-maintenance-20261201. Feature-port work remains paused.
+  .work/tools/build-maintenance-20261201. User resumed feature-port work after maintenance.
 
 ## Current verified checkpoints
 

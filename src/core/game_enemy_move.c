@@ -40,17 +40,32 @@ static int positive_hp(const uint8_t *p){unsigned hp=half(p+0x54a);return hp&&hp
 static gh_actor_motion_status stop(gh_enemy202_move *s,uint32_t pc,gh_actor_motion_status e)
 {
 #ifdef GH_NATIVE_STARTUP_QA
+    if(pc==0x260b30&&s->runtime.entry){
+        const gh_enemy_entry *entry=s->runtime.entry;
+        const gh_title_player_view *view=&entry->object.view;
+        if(view->bytes&&view->size>=0x1898){
+            const uint8_t *p=view->bytes;
+            const unsigned flags=half(p+0x3ac),offset=(flags&2u)?0x1884:0x1870;
+            fprintf(stderr,"QA_ATTACK_AREA_FAILURE {\"pc\":\"%08X\",\"stamp\":%u,"
+                "\"dependency\":%u,\"runtime_dependency\":%u,\"ai_pc\":\"%08X\",\"resource_row\":%u,"
+                "\"hit_flags\":%u,\"params_offset\":%u,\"profile\":%u,\"power\":%u,"
+                "\"give\":%u,\"target\":%u,\"cue\":%u}\n",pc,entry->request.entry_number,
+                entry->request.dependency_kind,word(p+0x564),s->pending_ai_pc,s->reaction_resource_offset,
+                flags,offset,word(p+offset),word(p+offset+4),word(p+offset+8),
+                word(p+offset+12),half(p+offset+16));
+        }
+    }
     if(pc==0x14fb48&&s->runtime.entry){
         const gh_enemy_entry *entry=s->runtime.entry;
         const gh_title_player_view *view=&entry->object.view;
-        if(view->bytes&&view->size>=0x410){
+        if(view->bytes&&view->size>=0x568){
             const uint8_t *p=view->bytes;
             const unsigned count=half(p+0x3ae);
             fprintf(stderr,"QA_SEQUENCE_EFFECT_FAILURE {\"pc\":\"%08X\",\"room\":%u,"
-                "\"stamp\":%u,\"dependency\":%u,\"ai_pc\":\"%08X\",\"resource_row\":%u,"
+                "\"stamp\":%u,\"dependency\":%u,\"runtime_dependency\":%u,\"ai_pc\":\"%08X\",\"resource_row\":%u,"
                 "\"count\":%u,\"cursor\":%u,\"records\":[",pc,
                 entry->b.work?entry->b.work->room:0,entry->request.entry_number,
-                entry->request.dependency_kind,s->pending_ai_pc,s->reaction_resource_offset,
+                entry->request.dependency_kind,word(p+0x564),s->pending_ai_pc,s->reaction_resource_offset,
                 count,s->death_effect_cursor);
             for(unsigned i=0;i<count&&i<8;++i){
                 const uint8_t *record=p+0x3b0+12*i;

@@ -125,6 +125,9 @@ then count new hardware presents from the resumed frame.
 [verify-presented-replay.py](scripts/verify-presented-replay.py) rechecks
 saved process receipts, raw capture dimensions and presentation markers
 without relaunching the game.
+Use `--receipt NAME` for an alternate receipt basename. When the log contains
+the scene readback and presentation markers, `--presented-scene N` also
+checks the capture filename, dimensions and actual presentation of that scene.
 
 Make integer wrapping, sign extension, alignment, endianness and guest-address
 resolution explicit. Establish numerical semantics for the actual PS2
