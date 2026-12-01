@@ -3,6 +3,76 @@
 Updated 2026-12-01 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
+## PAUSED by user — 2026-12-01
+
+- User asked to wrap up and release the computer. Stop all development,
+  builds, tests and game replays; resume only after an explicit later request.
+  All child agents stopped. Process inventory found no project Python,
+  compiler, FFmpeg, game or test processes running at pause.
+- Public checkpoint remains cdeff09. The tested one-line test-header input
+  metadata fix and updated reusable skill are saved in a local checkpoint;
+  use Git HEAD/log for its exact SHA. No further milestone push during pause.
+- Last fully validated production:407native/384modules, ordinary Windows main
+  and8inspection builds, sameDLL20544+20534numerical model comparisons.
+  ActualD3D1558/1254presents/errors0; actualCPU1568/cardunchanged. Player
+  damage diagnosis confirms real20C/stamp0C/Give3D/power18, blocked beforeHP.
+- Critical private WIP to resume:
+  .work/staging/r200-player-em0c-take/source. Five production files plus
+  test_game_enemy_r200_alias.c fixture are NOT an integration-ready handoff.
+  Five-file production compiles and older alias/368 assertions pass; genuine
+  EM0C fullctor and260B30Give3D18 publication pass. New collision ledger still
+  has no hit and the fixture fails beforeHP/cue tests. HP/cue retry,3E,
+  lethal branches and fullsound continuation remain unverified. Preserve
+  focus-pausediag.json/.log failures; inspect this fixture first on resume.
+- QA-only diagnosis is separately preserved in
+  .work/verification/r200-player-take-diag-20261201, including1568inclusive
+  state/RNG/raw parity and required compile-game_player_frame QA define.
+  Neither this diagnostic nor unverifiedTake changes are canonical.
+- Fixed builds/caches remain onE. The mistaken1.938GiB copied tools/reference
+  tree was recoverably recycled with actual$I/$R proof; original tools and
+  references remain. Do not re-copy or inspect this discarded tree on resume.
+
+## 2026-12-01 latest published checkpoint cdeff09 and actual Take diagnosis
+
+- Public main is cdeff090ee3bc0601603cde279f2465918522aa1, remoteverified.
+  e97587a contains ESP24/EM0C sound/QA tools and407full-suite evidence;
+  cdeff09 immediately adds the exact verified ESP24 Draw fixture header that
+  the old test-input metadata omitted. The public source now includes it.
+  Private overallreview .work/reviews/20261201-cdeff09-review.json is complete;
+  subjective workload estimates remain only there/chat, never public docs.
+- Header omission's cause is fixed canonically after that push: build-native
+  now explicitly fingerprints tests/**/*.h alongside src/**/*.h. A private
+  same-code focus passed6a6c0f40 and records all5test headers, including
+  Drawheader8a9e8c59. This metadata-only line awaits the next meaningful
+  checkpoint; no new gameplay runtime is claimed by it.
+- During that worker's source derivation, a mistaken recursive copy followed
+  borrowed tools/reference links, creating1.938GiB/28291physicalfiles. Root
+  verified exact privatepath/noReparsePoints and recoverably recycled ONLY
+  .work/staging/native-test-header-inputs-copy-mistake. Original tools and
+  reference remain. Actual$I/$R/2080606669byte recovery proof is private
+  r200-esp24-audio-integrated-20261201/recycled-mistake-copy.json. Never
+  follow frozen .tools/reference junctions when deriving authored source.
+- Retire's QA-only player diagnostic actually matches ALL1568state/RNG+raw
+  samples, inclusive blockedterminal/card unchanged. Case
+  .work/verification/r200-player-take-diag-20261201/diagnostic-trial,
+  report8b57c890, build7f6e85ef, inclusive-parity.json. Actual Take source
+  kind201/runtime20C/stamp0C/size1980/VT4479C8/state00011500, Give3D,
+  already-scaled power18/bankFFFFFFFF/cue0/pending18; playerstage10,
+  damage_stage4 rejects this source domain at oldline1130/newQAline1155.
+  Do not recompute18 from currentAI's authoredpower10. No HP change yet.
+- Player12C0F8 has multiple guards and HP callee using samePC; current source
+  does not have this QA diagnostic. Private QA patch also needs target build
+  define on compile-game_player_frame. Require exact
+  -DGH_NATIVE_STARTUP_QA=1 via check-windows-build-steps.py BEFORE launch.
+  The first no-player-macro run is preserved; later corrected build obtained
+  fields. Enemy-only compile flags are insufficient for newplayer logging.
+- Retire owns private originalTake/HP/cue recovery. Existing playerbindings
+  have no arbitraryTake->canonicalmodel route; minimal one borrowed enemies
+  from host s->enemies and same() identity is planned. Bank independently
+  confirmed originalHP takes ledger+34source/+4Cpower/+46Give;3Dfullimmediate,
+  3Equarterdeferred. EMS live APIs require managerregistration; retain
+  correct source lifetime and stage5/6 HP/cue prefixes across retries.
+
 ## 2026-12-01 integrated ESP24 and EM0C audio release check
 
 - Canonical source includes the tested40-case EM0C sound domain. Frozen

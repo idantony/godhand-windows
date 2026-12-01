@@ -900,6 +900,7 @@ def main():
     # Capture transitive/shared ABI inputs too: a module's public header can
     # borrow a second owner's layout without sharing its source filename.
     source_inputs.update(path.relative_to(PROJECT).as_posix() for path in (PROJECT / "src").rglob("*.h"))
+    source_inputs.update(path.relative_to(PROJECT).as_posix() for path in (PROJECT / "tests").rglob("*.h"))
     source_inputs.update({"tests/assets/oracle_static_mesh_transform.py",
                           "tests/assets/oracle_actor_bind_pose.py",
                           "tests/assets/oracle_player_springs.py",

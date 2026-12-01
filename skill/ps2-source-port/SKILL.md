@@ -69,6 +69,10 @@ state only on genuine completion. Rebinding an animation must explicitly begin
 a new invocation on the same owner and release its previous sequence/effects;
 zeroing the owner is not a valid replacement for the original cleanup.
 
+Use the published hit ledger's power and flags for damage processing. They may
+already include rank or heat scaling; recalculating from the source actor's
+current AI can apply that scaling twice or use a later attack's parameters.
+
 Treat a typed pointer companion as the current value of an original field,
 not an append-only history of assignments. Repeated writes to the same owner
 offset must replace that slot while preserving other fields. Exercise scene
@@ -173,6 +177,9 @@ remain active. A compiler can implicitly define NDEBUG and erase standard
 assert expressions, including calls inside them. Keep test-only assertion
 settings separate from production module flags and use an executable check
 that fails when assertions disappear.
+Include test fixture headers in the verified input closure. Recording test C
+files as extra hashes without following their includes can produce a locally
+passing build whose staged public tree omits a required helper header.
 
 As native module counts grow, Windows process argument limits can fail linking
 before the compiler starts. Use compiler response files with tested path/token
@@ -217,6 +224,9 @@ hashes and source pins match and write results to a fresh scratch directory.
 For parallel builds from isolated source copies, keep scratch and logs
 separate and share only content-keyed compiled objects. Check the cache
 directory and reused object count in both receipts before timing a change.
+Derive source copies from their authored-input manifest. A frozen tree can
+borrow tools and original resources through directory links; a recursive copy
+that follows those links can duplicate dependencies or disc data unintentionally.
 When a shared target replaces its latest report, archive the complete terminal
 report before releasing the target. Prefer a builder's fresh-path archive
 option so a forgotten copy cannot require another run. Preserve individual
