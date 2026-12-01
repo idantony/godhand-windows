@@ -21,6 +21,9 @@
 #include "platform/effect_postprocess_reference.h"
 #include "core/ui_order.h"
 #include "platform/windows_utf8_argument.h"
+#ifndef GH_NATIVE_STARTUP_QA
+#include "platform/native_launch_paths.h"
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <cmath>
@@ -1653,6 +1656,32 @@ static int run_native_application(int argc,char **argv)
 
 int wmain(int argc, wchar_t **argv)
 {
+#ifndef GH_NATIVE_STARTUP_QA
+    std::vector<std::wstring> defaults;
+    std::vector<wchar_t *> default_argv;
+    if (argc == 1) {
+        std::filesystem::path executable;
+        gh_native_launch_paths paths;
+        std::wstring error;
+        if (!gh_native_executable_path(executable, error) ||
+            !gh_native_default_launch(executable, paths, error)) {
+            std::unique_ptr<char, decltype(&std::free)> message(
+                gh_windows_utf8_argument(error.c_str()), &std::free);
+            std::fprintf(stderr, "Cannot start without arguments: %s\n"
+                "Place one top-level ISO and ffmpeg.exe beside the executable, or use the project's fixed main build\n"
+                "with one ISO in the project root and one .tools/ffmpeg-*/bin/ffmpeg.exe.\n"
+                "Default card: saves/slot0 under the selected resource directory.\n",
+                message ? message.get() : "Windows path discovery failed.");
+            usage();
+            return 2;
+        }
+        defaults = {argv[0], L"--iso", paths.iso.wstring(), L"--profile", paths.profile.wstring(),
+                    L"--ffmpeg", paths.ffmpeg.wstring(), L"--show"};
+        for (auto &argument : defaults) default_argv.push_back(argument.data());
+        argc = static_cast<int>(default_argv.size());
+        argv = default_argv.data();
+    }
+#endif
     std::vector<std::unique_ptr<char, decltype(&std::free)>> arguments;
     arguments.reserve(argc);
     std::vector<char *> utf8_argv(static_cast<size_t>(argc) + 1, nullptr);

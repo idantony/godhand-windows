@@ -1,5 +1,6 @@
 # User-owned original game and locally derived reference data.
 *.iso
+/saves/
 reference/*
 !reference/.gitkeep
 # Active build products, caches, and snapshots.

@@ -479,8 +479,16 @@ hardware available as a fallback. Set `GODHAND_D3D11_ADAPTER_INDEX` to a DXGI
 adapter index to select it explicitly. The startup log records the selected
 vendor, device and LUID.
 
-The native Windows command accepts Unicode paths for the ISO, profile and
-FFmpeg.
+To launch the shared build, double-click `godhand-windows.exe` in
+`.work/builds/main/build/windows-native`. Place one game ISO in the project
+root and one FFmpeg installation under `.tools/ffmpeg-*/bin/ffmpeg.exe`.
+For a portable installation, place the executable, one game ISO and
+`ffmpeg.exe` together in a writable folder. Both layouts open a visible
+window and use `saves/slot0` in the project root or portable folder. On
+first launch the program creates an empty card there.
+
+To select a different ISO, card or FFmpeg, supply their paths explicitly.
+Unicode paths are supported.
 
 ```powershell
 python -B .\tools\build-project.py --only main
@@ -501,7 +509,7 @@ room and player state to standard error. It also records the cumulative
 number of scene presents.
 The R100 QA pad reader accepts both recorded CSV formats, including the
 version with analog triggers.
-The window stays hidden unless `--show` is supplied. `--muted` silences only
+With explicit paths, use `--show` to display the window. `--muted` silences only
 this program's output while retaining actual device processing/completion.
 
 Exit code **4** reports an unfinished execution frontier. It is expected at the
@@ -845,8 +853,13 @@ Windows 窗口目标还需要 Windows SDK 的 x64 图形库、D3D11 硬件和音
 DXGI 索引显式选卡。启动日志会记录厂商、设备编号和 LUID。
 标准 Windows 程序接受含中文等 Unicode 字符的 ISO、存档和 FFmpeg 路径。
 
-窗口默认隐藏，`--show` 才显示；`--muted` 仅静音本程序，不改系统音量。原生存档
-目录不存在时走原版无卡分支。标题读档已验证恢复 R100 测试档。游戏内存档和完整流程仍在开发。
+双击 `.work/builds/main/build/windows-native` 下的 `godhand-windows.exe` 即可打开游戏窗口。
+将一份游戏 ISO 放在项目根目录，并将一份 FFmpeg 安装在 `.tools/ffmpeg-*/bin/ffmpeg.exe`。
+便携使用时，把主程序、一份游戏 ISO 和 `ffmpeg.exe` 放进同一个可写文件夹即可。
+首次启动会在项目根目录或便携文件夹下创建空记忆卡目录 `saves/slot0`，以后沿用此目录。
+
+也可以显式指定 ISO、FFmpeg 和存档路径。此时加 `--show` 显示窗口，`--muted` 仅静音本程序。
+显式指定的存档目录不存在时，程序走原版无卡分支。标题读档已验证恢复 R100 测试档。完整流程仍在开发。
 Windows 存档后端在槽目录中暂存各文件，成功关闭后提交。执行
 `python -B tools/build-native.py --focus mc-file-save` 可在无需 ISO 的情况下验证写档和恢复。
 WASD 移动，方向键对应十字键。Z 对应叉键，X 对应圆圈，C 对应方块，Esc 对应三角，
