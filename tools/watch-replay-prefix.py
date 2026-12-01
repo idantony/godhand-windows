@@ -1,7 +1,7 @@
 """Compare actual raw-pad/state prefixes offline or while a log grows.
 
-Observation never controls an existing process. --run explicitly owns one direct
-child; only --run plus --stop-on-difference can terminate that child.
+Observation never controls an existing process. --run owns and reaps one direct
+child, including idle/error returns; --stop-on-difference stops it immediately.
 """
 import argparse
 import hashlib
@@ -50,6 +50,22 @@ def project(row, fields, ignore_scene):
     return {key: value for key, value in row.items() if not (ignore_scene and key == 'scene')}
 
 
+class PairOrder:
+    """Native raw index N precedes exactly one state tick N+1."""
+    def __init__(self):
+        self.pending = None
+
+    def accept(self, lane, tick):
+        if lane == 'raw':
+            if self.pending is not None:
+                raise ValueError(f'raw/state order: missing state tick {self.pending}')
+            self.pending = tick
+        elif self.pending != tick:
+            raise ValueError(f'raw/state order: state tick {tick} lacks preceding raw index {tick - 1}')
+        else:
+            self.pending = None
+
+
 class Baseline:
     def __init__(self, path, from_tick=1, through_tick=None, fields=(), ignore_scene=False, raw_from_index=None):
         self.path = Path(path)
@@ -78,6 +94,18 @@ class Baseline:
                 raise ValueError('baseline missing selected fields: ' + ', '.join(sorted(absent)))
             self.states[row['tick']] = (project(row, self.fields, ignore_scene), number)
         self.raw = {}
+        order = PairOrder()
+        for line in lines:
+            if line.startswith(RAW + ' '):
+                tick, _ = raw_record(line)
+                if self.raw_start <= tick <= self.end:
+                    order.accept('raw', tick)
+            elif line.startswith(STATE + ' '):
+                tick = state_record(line)['tick']
+                if self.raw_start <= tick <= self.end:
+                    order.accept('state', tick)
+        if order.pending is not None:
+            raise ValueError('baseline raw/state order: missing paired final state')
         previous = 0
         for number, line in enumerate(lines, 1):
             if not line.startswith(RAW + ' '):
@@ -112,6 +140,7 @@ class Comparison:
         self.consumed_bytes = 0
         self.prefix_hash = hashlib.sha256()
         self.outcome = None
+        self.order = PairOrder()
 
     def invalid(self, message):
         self.outcome = {'status': 'invalid', 'validation_error': message,
@@ -138,6 +167,8 @@ class Comparison:
             if tick <= self.previous[lane]:
                 raise ValueError(f'{lane}: repeated/reversed tick {tick} after {self.previous[lane]}')
             self.previous[lane] = tick
+            if self.base.raw_start <= tick <= self.base.end:
+                self.order.accept(lane, tick)
             if tick < self.starts[lane]:
                 return
             if tick > self.base.end:
@@ -195,6 +226,8 @@ class Comparison:
 
 
 def observe(baseline, replay, *, follow=False, idle_timeout=30, child=None, stop_on_difference=False):
+    if not idle_timeout > 0:
+        raise ValueError('positive idle timeout required')
     if stop_on_difference and child is None:
         raise ValueError('stopping requires the direct child explicitly launched by this runner')
     comparator = Comparison(baseline)
@@ -231,7 +264,8 @@ def observe(baseline, replay, *, follow=False, idle_timeout=30, child=None, stop
     result = comparator.report(final)
     if child is not None:
         stopped = False
-        if result['status'] in ('different', 'invalid') and stop_on_difference and child.poll() is None:
+        if (result['status'] == 'pending' or
+                result['status'] in ('different', 'invalid') and stop_on_difference) and child.poll() is None:
             child.terminate()  # Only this Popen handle; never PID lookup or a process tree.
             child.wait()
             stopped = True
@@ -253,10 +287,12 @@ def main():
     parser.add_argument('--follow', action='store_true', help='Observe an existing growing log; idle timeout returns pending, never a final pass.')
     parser.add_argument('--idle-timeout', type=float, default=30)
     parser.add_argument('--stop-on-difference', action='store_true', help='Only with --run: terminate the explicitly owned direct child on mismatch/invalid evidence.')
+    parser.add_argument('--allow-exit-code', action='append', type=int,
+                        help='Allowed --run child exit; repeatable. Default: 0,3,4 (normal bounded CPU stop/frontier).')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--run', nargs=argparse.REMAINDER, help='Explicit command (no shell); creates a fresh replay stderr and sibling .stdout log.')
     args = parser.parse_args()
-    if args.idle_timeout <= 0 or args.stop_on_difference and not args.run:
+    if not args.idle_timeout > 0 or args.stop_on_difference and not args.run:
         parser.error('positive idle timeout required; stopping is allowed only with --run')
     if args.output and args.output.exists():
         parser.error('output already exists')
@@ -279,12 +315,25 @@ def main():
                 child = subprocess.Popen(args.run, stderr=err, stdout=out)
         result = observe(baseline, args.replay, follow=args.follow, idle_timeout=args.idle_timeout,
                          child=child, stop_on_difference=args.stop_on_difference)
+        if child is not None:
+            if child.poll() is None:
+                child.terminate()
+                child.wait()
+                result['owned_child'].update(returncode=child.returncode, stopped_by_runner=True)
+            allowed = args.allow_exit_code if args.allow_exit_code is not None else [0, 3, 4]
+            result['allowed_child_exit_codes'] = allowed
+            if result['status'] == 'matched' and child.returncode not in allowed:
+                result.update(status='invalid', validation_error=f'unexpected owned child exit {child.returncode}')
         result.update(baseline=str(args.baseline.resolve()), baseline_sha256=baseline.sha256,
                       baseline_load_seconds=baseline_load_seconds,
                       replay=str(args.replay.resolve()), core_path=str(CORE_PATH),
                       core_sha256=hashlib.sha256(CORE_PATH.read_bytes()).hexdigest())
     except (OSError, ValueError) as error:
         result = {'status': 'invalid', 'validation_error': str(error)}
+    finally:
+        if child is not None and child.poll() is None:
+            child.terminate()
+            child.wait()
     encoded = json.dumps(result, indent=2) + '\n'
     if args.output:
         with args.output.open('x', encoding='utf-8') as report:

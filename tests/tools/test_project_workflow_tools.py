@@ -158,14 +158,25 @@ for value in ('', sys.argv[2]):
         for name in (".tools", "reference"):
             (base / name).mkdir()
 
+        bundle = self.root / "bundle"
+        fixture_name = "tests/core/motion_fixture.inc"
+        fixture = bundle / fixture_name
+        fixture.parent.mkdir(parents=True)
+        fixture.write_bytes(b"int fixture(void) { return 1; }\n")
+        (bundle / "receipt.json").write_text(json.dumps({"files": {
+            fixture_name: {"base_sha256": None, "overlay_sha256": snapshot_freeze.digest(fixture)}
+        }}), encoding="utf-8")
+
         def freeze(destination):
-            args = ["freeze", "--base-snapshot", str(base), "--destination", str(destination)]
+            args = ["freeze", "--base-snapshot", str(base), "--overlay-bundle", str(bundle),
+                    "--destination", str(destination)]
             with patch.object(snapshot_freeze, "PROJECT", self.root), \
                  patch.object(snapshot_freeze, "SCRATCH", self.root), patch.object(sys, "argv", args):
                 snapshot_freeze.main()
 
         output = self.root / "verified"
         freeze(output)
+        self.assertEqual((output / fixture_name).read_bytes(), fixture.read_bytes())
         self.assertEqual((output / "analysis/disc-baseline.json").read_bytes(), baseline.read_bytes())
         for name in (".tools", "reference"):
             self.assertEqual((output / name).resolve(), (base / name).resolve())

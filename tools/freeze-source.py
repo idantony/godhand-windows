@@ -207,7 +207,7 @@ def main():
             is_private = bool(relative.parts and relative.parts[0] == "analysis" and relative.suffix == ".json")
             if (relative.is_absolute() or ".." in relative.parts or "\\" in name
                     or not relative.parts or (relative.parts[0] not in ("src", "tests", "tools", "docs", "skill") and not is_private)
-                    or relative.suffix not in (".c", ".h", ".cpp", ".py", ".ps1", ".java", ".md", ".json")
+                    or relative.suffix not in (".c", ".h", ".inc", ".cpp", ".py", ".ps1", ".java", ".md", ".json")
                     or name in seen):
                 parser.error("Refusing duplicate or non-authored bundle input: " + name)
             if name in predecessors:

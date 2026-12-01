@@ -147,6 +147,66 @@ class PrefixWatcher(unittest.TestCase):
         with self.assertRaises(ValueError):
             WATCH.observe(WATCH.Baseline(self.baseline), replay, stop_on_difference=True)
 
+    def test_raw_state_order_is_checked_in_baseline_and_replay(self):
+        inverted = state(1) + raw(0) + state(2) + raw(1)
+        comparison = self.comparator()
+        comparison.feed(inverted.encode())
+        self.assertIn('raw/state order', comparison.report(True)['validation_error'])
+        self.baseline.write_text(inverted)
+        with self.assertRaisesRegex(ValueError, 'raw/state order'):
+            WATCH.Baseline(self.baseline)
+
+    def test_observe_rejects_nonpositive_idle_timeout(self):
+        for value in (0, -1):
+            with self.assertRaisesRegex(ValueError, 'positive idle timeout'):
+                WATCH.observe(WATCH.Baseline(self.baseline), self.root / 'unused', idle_timeout=value)
+
+    def test_owned_child_unexpected_exit_is_not_cli_success(self):
+        writer = self.root / 'writer.py'
+        writer.write_text('import sys\nsys.stderr.write(' + repr(trace()) + ')\nsys.exit(7)\n')
+        result = self.cli('--run', sys._base_executable, str(writer))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['owned_child']['returncode'], 7)
+        self.assertIn('unexpected owned child exit', report['validation_error'])
+
+    def test_owned_child_configured_exit_can_be_accepted(self):
+        writer = self.root / 'writer.py'
+        writer.write_text('import sys\nsys.stderr.write(' + repr(trace()) + ')\nsys.exit(7)\n')
+        result = self.cli('--allow-exit-code', '7', '--run', sys._base_executable, str(writer))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_bounded_frontier_exit_remains_accepted(self):
+        writer = self.root / 'writer.py'
+        writer.write_text('import sys\nsys.stderr.write(' + repr(trace()) + ')\nsys.exit(4)\n')
+        result = self.cli('--run', sys._base_executable, str(writer))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_bounded_tick_limit_exit_remains_accepted(self):
+        writer = self.root / 'writer.py'
+        writer.write_text('import sys\nsys.stderr.write(' + repr(trace()) + ')\nsys.exit(3)\n')
+        result = self.cli('--run', sys._base_executable, str(writer))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_failed_owned_child_is_reaped_without_stop_flag(self):
+        writer = self.root / 'writer.py'
+        bad = raw(0) + state(1).replace('[1, 9]', '[4, 9]')
+        writer.write_text('import sys,time\nsys.stderr.write(' + repr(bad) + ')\nsys.stderr.flush()\ntime.sleep(10)\n')
+        result = self.cli('--run', sys._base_executable, str(writer))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertTrue(report['owned_child']['stopped_by_runner'])
+        self.assertIsNotNone(report['owned_child']['returncode'])
+
+    def test_owned_child_idle_is_stopped_and_reaped(self):
+        writer = self.root / 'writer.py'
+        writer.write_text('import time\ntime.sleep(10)\n')
+        result = self.cli('--idle-timeout', '.05', '--run', sys._base_executable, str(writer))
+        self.assertEqual(result.returncode, 3, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertTrue(report['owned_child']['stopped_by_runner'])
+        self.assertIsNotNone(report['owned_child']['returncode'])
+
     def test_external_follow_idle_is_pending_not_missing_tick(self):
         replay = self.root / 'growing.log'
         replay.write_bytes(trace().encode()[:12])

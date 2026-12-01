@@ -260,7 +260,14 @@ transitions before chasing presentation differences.
 For a completed replay check, require every expected gameplay sample and a
 terminal report for the intended endpoint. Compare simulation state by gameplay
 update and report tick or presentation offsets alongside it. Use partial
-overlap to locate the next failure. For reruns, reuse binaries when their
+overlap to locate the next failure. When each input produces one simulation
+step, verify their order in the log and pair the input index with its resulting
+tick. Parse the tape with the same numeric and whitespace rules as its native
+reader. Give the comparison tool its own copy of the input card. On timeout
+it should reap only the process it launched. Record the observed endpoint and
+check it against the route's acceptance criteria.
+
+For reruns, reuse binaries when their
 hashes and source pins match and write results to a fresh scratch directory.
 For parallel builds from isolated source copies, keep scratch and logs
 separate and share only content-keyed compiled objects. Check the cache

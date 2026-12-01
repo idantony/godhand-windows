@@ -22,17 +22,22 @@ play and finishing the campaign remain to be verified.
 这些测试使用本地镜像和普通 Windows 用户权限。主程序首次启动会创建 `saves/slot0`。
 R101 的验证从预置三张钥匙卡的存档副本开始。正常游玩中自行集齐三张卡、连续走完整个游戏仍待验证。
 
-In R104, a Square hit reduced the boss from 1,000 HP to 997 and started
-its impact sound on XAudio2. The instrumented run matched all 2,102 input
-and gameplay records from its ordinary Windows counterpart after loading.
-The second contact stopped at `0020A178`. On the integrated executable,
-control returned one update later and the two attack inputs reached a
-different counter branch at `0020D2A0`. The fight remains unfinished.
+In R104, the ordinary Windows executable accepted four Square inputs from the
+keyboard. Gene took damage, fell at tick 3,414, recovered 100 HP through the
+original Retry menu and walked 3.07 units. Direct3D presented 3,410 scene frames,
+and all six save files kept their original hashes. A read-only observer saw the
+first two punches reduce the boss from 1,000 HP to 997 and then 994, with both
+impact sounds starting on XAudio2. All 2,102 ordinary input and gameplay records
+from room entry through the second hit matched the observer. A separate run that
+entered the room one tick later reached the unfinished counter branch
+`0020D2A0`. A boss victory remains to be verified.
 
-在 R104，一次方块攻击把首领从 1,000 HP 打到 997 HP，XAudio2 启动了这次命中的音效。
-带只读观测的版本与对应普通 Windows 程序在读档后的 2,102 条输入和玩法记录上逐条一致。
-这条路线在第二次接触时停于 `0020A178`。整合版晚一步交还操作权，同样两次出拳进入了
-另一条反击分支，停于 `0020D2A0`。这场战斗仍待打通。
+R104 的普通 Windows 主程序接受了四次键盘方块攻击。Gene 在第 3,414 个节拍倒地，
+通过原版重试菜单恢复到 100 HP，随后移动了 3.07 个单位。Direct3D 呈现了 3,410 个
+场景帧，六个存档文件的哈希全部与开局一致。只读观测版测到前两拳分别把首领从
+1,000 HP 打到 997 和 994，两次命中音效都在 XAudio2 上启动。从进房到第二拳，
+两版的 2,102 条输入和玩法记录逐条一致。另一次运行晚一个节拍进房，走到了尚待
+移植的反击分支 `0020D2A0`。战胜首领仍待验证。
 
 Windows Direct3D and the native CPU build replayed the same 11,786 controller
 samples from an R102 save. With the title audio completion exposed at the

@@ -1,0 +1,112 @@
+import importlib.util
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from types import SimpleNamespace
+
+SCRIPT = Path(__file__).resolve().parents[2] / "tools/replay-startup-cpu-case.py"
+SPEC = importlib.util.spec_from_file_location("startup_cpu_case", SCRIPT)
+CASE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(CASE)
+
+
+class RecordedCaseTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.ref = self.root / "reference"
+        self.card = self.ref / "profile" / "slot"
+        self.card.parent.mkdir(parents=True)
+        self.card.write_text("original card")
+        self.tape = self.root / "pad.txt"
+        self.tape.write_text("".join(f"{i} 0 0 0 0 0 0 0 1\n" for i in range(3)))
+        self.program = self.root / "fixture.py"
+        self.probe_text = (
+            "import json, sys\n"
+            "for i in range(3):\n"
+            " print(f'QA_R200_APPLIED {i} 0 0 0 0 0 0 0 1', file=sys.stderr)\n"
+            " print('QA_NATIVE_STATE '+json.dumps(dict(tick=i+1,frontier='00000000')), file=sys.stderr)\n"
+            "sys.exit(4)\n"
+        )
+        self.program.write_text(self.probe_text)
+        self.exe = Path(sys.executable)
+        launch = {"argv": [str(self.exe), str(self.program), "codec", "old-profile", "3",
+                           "--raw-r200-tape", str(self.tape)],
+                  "card_before": {"slot": CASE.digest(self.card)}, "tape_sha256": CASE.digest(self.tape)}
+        (self.ref / "launch.json").write_text(json.dumps(launch))
+        self.receipt = self.root / "receipt.json"
+        self.receipt.write_text(json.dumps({"target": "startup-cpu-qa", "report_fresh": True,
+                                            "returncode": 0, "executable_sha256": CASE.digest(self.exe)}))
+        text = "".join("QA_R200_APPLIED " + row + "\nQA_NATIVE_STATE " +
+                       json.dumps({"tick": i + 1, "frontier": "00000000"}) + "\n"
+                       for i, row in enumerate(self.tape.read_text().splitlines()))
+        (self.ref / "stderr.log").write_text(text)
+        self.args = SimpleNamespace(reference=self.ref, executable=self.exe, receipt=self.receipt,
+                                    destination=self.root / "trial", from_tick=1, through_tick=2,
+                                    tick_cap=None, movie_polls=None, ignore_scene=False, idle_timeout=5)
+
+    def test_replays_from_separate_card_through_goal_and_checks_later_input(self):
+        CASE.replay(self.args)
+        result = json.loads((self.args.destination / "verification.json").read_bytes())
+        self.assertEqual(result["compared"], {"raw": 2, "state": 2})
+        self.assertEqual((result["terminal"]["tick"], result["applied_samples"]), (3, 3))
+        self.assertEqual(self.card.read_bytes(), (self.args.destination / "profile/slot").read_bytes())
+        self.program.write_text(self.probe_text.replace("{i} 0", "{i} {int(i == 2)}"))
+        self.args.destination = self.root / "changed"
+        with self.assertRaisesRegex(ValueError, "consumed input"):
+            CASE.replay(self.args)
+
+    def test_wrong_card_or_outdated_link_is_rejected_before_creating_a_trial(self):
+        self.card.write_text("changed")
+        with self.assertRaisesRegex(ValueError, "starting card"):
+            CASE.replay(self.args)
+        self.receipt.write_text('{"target":"startup-cpu-qa","report_fresh":false}')
+        with self.assertRaisesRegex(ValueError, "link receipt"):
+            CASE.replay(self.args)
+        self.assertFalse(self.args.destination.exists())
+
+    def test_idle_owned_child_is_reaped_without_a_pass(self):
+        self.program.write_text("import time; time.sleep(20)")
+        self.args.idle_timeout = 0.25
+        with self.assertRaisesRegex(ValueError, "pending"):
+            CASE.replay(self.args)
+        result = json.loads((self.args.destination / "comparison.json").read_bytes())
+        self.assertIsNotNone(result["child_exit"])
+        self.assertFalse((self.args.destination / "verification.json").exists())
+
+    def test_inverted_pair_after_comparison_window_is_rejected(self):
+        lines = (self.ref / "stderr.log").read_text().splitlines(keepends=True)
+        text = ''.join(lines[:4] + [lines[5], lines[4]])
+        self.program.write_text("import sys\nsys.stderr.write(" + repr(text) + ")\nsys.exit(4)\n")
+        with self.assertRaisesRegex(ValueError, "raw/state order"):
+            CASE.replay(self.args)
+        self.assertFalse((self.args.destination / "verification.json").exists())
+
+    def test_tape_decimal_values_allow_native_whitespace_and_leading_zero(self):
+        tokens = self.tape.read_text().split()
+        self.tape.write_text('\n\t' + ' \n '.join('+' + token.zfill(2) for token in tokens))
+        launch = json.loads((self.ref / "launch.json").read_text())
+        launch['tape_sha256'] = CASE.digest(self.tape)
+        (self.ref / "launch.json").write_text(json.dumps(launch))
+        CASE.replay(self.args)
+        self.assertTrue((self.args.destination / "verification.json").exists())
+
+    def test_invalid_tape_is_rejected_before_creating_trial(self):
+        for data in ('', '0 0', '1 0 0 0 0 0 0 0 1', '0 65536 0 0 0 0 0 0 1',
+                     '0 0 32768 0 0 0 0 0 1', '0 0 0 0 0 0 256 0 1',
+                     '0 0 0 0 0 0 0 0 2', '0 0x0 0 0 0 0 0 0 1'):
+            with self.subTest(data=data):
+                self.tape.write_text(data)
+                with self.assertRaises(ValueError):
+                    CASE.replay(self.args)
+                self.assertFalse(self.args.destination.exists())
+
+    def test_nonpositive_idle_timeout_is_rejected_before_launch(self):
+        for value in (0, -1):
+            self.args.idle_timeout = value
+            with self.assertRaisesRegex(ValueError, 'positive idle timeout'):
+                CASE.replay(self.args)
+            self.assertFalse(self.args.destination.exists())

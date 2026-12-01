@@ -22,6 +22,31 @@ terminal empty lines. On the old R102 route, the authored source and tool
 comparison against `158e5b2` identified four changed files in under three
 seconds. See `.work/verification/r102-historical-raw-ab-20261202`.
 
+## 2026-12-02 — two R104 hits, natural defeat and playable Retry
+
+The integrated normal Windows binary and its source snapshot are under
+`.work/verification/r104-r200-native-retry-integration-20261202`. The ordinary
+run loaded slot 1, walked, took four Square presses, died at 3414, selected
+Retry, regained 100 HP and moved another 3.07 units. Six card files stayed
+byte-identical, and the device presented 3410 scene frames. Its normally logged
+records match the clean candidate on every field for 555–3735. From 555 through
+2656 they also match the separate read-only observer. That observer recorded
+both hits and XAudio starts, at boss HP 997 and 994. Look in
+`r104-second-braced-take-candidate-20261202/bounded-observer/run`. Keep the
+556-entry high-counter route open. Its combat inputs align by player update,
+but the logged player position diverges at the first event update.
+
+For repeated CPU checks use `tools/replay-startup-cpu-case.py` with a copied
+executable and its archived startup-cpu-qa link receipt. It verifies the card
+copy and the physical input/observed state pairs through the entire run.
+Select a reference prefix and assert the expected terminal PC, HP and exit
+from each case's own acceptance criteria. Supply the recorded title movie
+poll schedule when that reference used it. The integrated R102 long replay
+still reaches R103 with 9 HP after 11,786 samples. In R200 the two-key replay
+reaches 1651 with player HP 68 and the zero-key Triangle replay reaches 1060
+with HP 57. The zero-key roulette hit takes its target from 96 HP to 16.
+Natural key collection and campaign progression remain open.
+
 ## Focused native check timing
 
 Use `tools/build-native.py --focus TEST --scratch E:/godhand_windows/.work/builds/test-tools`
