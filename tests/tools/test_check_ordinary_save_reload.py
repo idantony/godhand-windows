@@ -34,6 +34,24 @@ def save_record(room=0x104):
     return bytes(data)
 
 
+class InputSaveRecordTests(unittest.TestCase):
+    def test_room_and_digest_before_launch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "record"
+            payload = save_record(0x102)
+            path.write_bytes(payload)
+            result = CHECK.check_input_record(path, 0x102, digest(payload).upper())
+            self.assertEqual(result["source_room"], 0x101)
+            self.assertEqual(result["sha256"], digest(payload))
+            with self.assertRaisesRegex(ValueError, "save target is 0x102, expected 0x104"):
+                CHECK.check_input_record(path, 0x104)
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                CHECK.check_input_record(path, 0x102, "0" * 64)
+            path.write_bytes(payload + b"x")
+            with self.assertRaisesRegex(ValueError, "record size"):
+                CHECK.check_input_record(path, 0x102)
+
+
 class OrdinarySaveReloadTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="save-reload-")

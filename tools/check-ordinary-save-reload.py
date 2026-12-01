@@ -7,6 +7,7 @@ presence, not which record was selected; this receipt schema has no slot cursor.
 No launch, build or disc reads. Receipts are trusted unsigned local evidence.
 """
 import argparse
+import hashlib
 import importlib.util
 import json
 from pathlib import Path, PurePosixPath
@@ -75,6 +76,20 @@ def record_info(data):
                 checksum=f"{stored:016x}", header_room=struct.unpack_from("<H", data, 0xC)[0],
                 target_room=struct.unpack_from("<H", data, 0x2C)[0],
                 source_room=struct.unpack_from("<H", data, 0x2E)[0])
+
+
+def check_input_record(path, room, expected_sha256=None):
+    """Check a selected slot before spending time launching a recorded route."""
+    with path.open("rb") as stream:
+        data = stream.read(0xB401)
+    info = record_info(data)
+    target = info["target_room"]
+    require(target == room, f"save target is 0x{target:03X}, expected 0x{room:03X}")
+    digest = hashlib.sha256(data).hexdigest()
+    if expected_sha256 is not None:
+        require(re.fullmatch("[a-fA-F0-9]{64}", expected_sha256), "expected a full SHA-256")
+        require(digest == expected_sha256.lower(), f"save SHA-256 mismatch: actual {digest}")
+    return dict(status="verified-input-record", sha256=digest, **info)
 
 
 def trace_rows(path):
@@ -249,7 +264,21 @@ def validate(write_path, read_path, profile, record, room):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    if sys.argv[1:2] == ["check-record"]:
+        parser = argparse.ArgumentParser(prog=Path(__file__).name + " check-record",
+                                         description=check_input_record.__doc__)
+        parser.add_argument("slot_file", type=Path)
+        parser.add_argument("--room", type=lambda value: int(value, 0), required=True)
+        parser.add_argument("--sha256", help="require the exact previously verified slot record")
+        args = parser.parse_args(sys.argv[2:])
+        try:
+            print(json.dumps(check_input_record(args.slot_file, args.room, args.sha256)))
+        except (ValueError, OSError) as error:
+            print(json.dumps(dict(status="failed", error=str(error))), file=sys.stderr)
+            return 1
+        return 0
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     epilog="Use check-record SLOT_FILE --room ROOM to verify a replay input before launch.")
     parser.add_argument("--write", type=Path, required=True, help="write process.json")
     parser.add_argument("--read", type=Path, required=True, help="restart/read process.json")
     parser.add_argument("--profile", type=Path, required=True, help="actual final saves/slot0 directory")

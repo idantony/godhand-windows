@@ -25,7 +25,7 @@
 - The supplied patched ELF is not byte-identical to the upstream retail target, including its loaded image. The local hash and bytes in `analysis/disc-baseline.json` are ground truth.
 - `vendor/god-hand-decomp` is pinned at `eaae18d0dfab1f9a0df276ae5ca1581ad326faf3`. Preserve its working tree and license. Its matching report is not our native-port progress.
 - All 81 disc overlays match the hashes committed in the upstream manifest. This is not proof that the entire ISO or boot ELF matches retail.
-- Standalone Ghidra + EmotionEngine Reloaded analyzes the ELF. REA 6.8.0's Windows backend does not admit PS2 ELF; do not bypass its gate by misclassifying the binary.
+- Standalone Ghidra with EmotionEngine Reloaded analyzes the PS2 ELF. REA 7.0.0 on Windows reports `target_format_unsupported` for the actual boot ELF even with a healthy Ghidra 12.2 provider. Preserve the ELF's detected format when selecting tools.
 
 ## Verification
 

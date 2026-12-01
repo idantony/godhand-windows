@@ -3,7 +3,33 @@
 Updated 2026-12-02 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
+The public milestone for ordinary R104 Retry and movie/window resume is
+`b713bb4`. Local integration for this milestone used
+`E:/godhand_windows/.work/worktrees/r200-entry-wave-checkpoint`. Locate the
+current integration branch with `git worktree list` before editing. The
+dedicated R100 west exit work has its own checkout.
+
+REA 7.0.0 passes its Windows Ghidra 12.2 provider check and analyzes the
+known x64 PE fixture. The same provider rejected the real PS2 boot ELF
+with `target_format_unsupported`. Keep using this project's standalone
+Ghidra and EmotionEngine Reloaded for the game. The current machine's
+package and provider checks are recorded in `analysis/rea-status.json`.
+
+To compare a frozen source receipt against a candidate commit, run
+`tools/compare-frozen-source.py --snapshot DIR --ref COMMIT`. The report
+keeps byte differences, then separates changed text from line endings and
+terminal empty lines. On the old R102 route, the authored source and tool
+comparison against `158e5b2` identified four changed files in under three
+seconds. See `.work/verification/r102-historical-raw-ab-20261202`.
+
 ## 2026-12-02 — R104 ordinary Retry and full-route renderer timing
+
+- Before a long save-based replay, check the selected slot file with
+  `tools/check-ordinary-save-reload.py check-record SLOT_FILE --room 0x102`.
+  Add `--sha256 EXPECTED` to distinguish different loadouts in the same room.
+  The R102 minimize test's slot starts `5bf73e2a…`; the R102 long-route
+  input starts `b41cdd95…`. The short movie test's card loads R104 instead.
+  The check reads only the record and also verifies its original checksum.
 
 - The slot-1 save from the R101 prepared gate entered R104. Neutral input
   allowed damage to reach zero. The ordinary Retry prompt restored 100 HP
@@ -11,7 +37,10 @@ history was compacted; private receipts and Git preserve old checkpoints.
   normally after 2,980 scene presentations. See
   `.work/verification/ordinary-r104-retry-close-7e0a86-20261202/close-diagnosis.json`.
   A separate run's first Square input stopped at original address
-  `0020A178`. Retain the distinction between this slot and natural equipment.
+  `0020A178`. The two-object observer isolated a valid power-3 player contact
+  against the receiver with flags `0x10`. See
+  `.work/verification/ordinary-r104-compound-guard-b21d3df9-20261202/diagnosis.json`.
+  Retain the distinction between this slot and natural equipment.
 - The D3D11 growing-buffer experiment dropped buffer and view creations from
   874,746 to seven each. Average elapsed time for four alternating runs went
   from 47.51 to 50.78 seconds. Keep the existing renderer. See
