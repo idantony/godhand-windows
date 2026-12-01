@@ -291,6 +291,18 @@ static int r104_ordinary_punch_probes(const uint8_t *actor)
         !(word(actor+0x16d4)&0x80040u);
 }
 
+/* The observed45/01 square contact reaches20B8A8, not the standing
+ * probe chain. 26A338 preserves its live Move and consumes no MT. */
+static int r104_square_brace_is_exposed(const uint8_t *actor)
+{
+ float block,armor;
+ memcpy(&block,actor+0x1740,4);memcpy(&armor,actor+0x1734,4);
+ return half(actor+0x2f4)==0x4500&&actor[0x2f6]==1&&!actor[0x2f7]&&
+    !half(actor+0x3ac)&&(word(actor+0x16d0)&0x80e020u)==0x800000u&&
+    !(word(actor+0x16d4)&0x04080040u)&&
+    isfinite(block)&&block<=0&&isfinite(armor)&&armor<=0;
+}
+
 static int r104_player_punch(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
     if(effect!=7||!gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)||
@@ -304,7 +316,7 @@ static int r104_player_punch(const gh_enemy_actor *enemy,const uint8_t *actor,ui
     return !variant&&((state==0x1a00&&(phase==3||phase==5))||
         (state==0x1500&&phase==1&&(amplified||flags==0x800||r104_ordinary_punch_probes(actor)))||
         (state==0x1600&&phase==1&&amplified)||
-        r104_brace_is_exposed(actor));
+        r104_brace_is_exposed(actor)||r104_square_brace_is_exposed(actor));
 }
 
 gh_actor_motion_status gh_enemy202_damage_0028fb88(
@@ -1257,7 +1269,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int r104_ordinary=r104_punch&&half(p+0x2f4)==0x1500&&p[0x2f6]==1&&r104_ordinary_punch_probes(p);
     const int r104_recovery=r104_punch&&(p[0x2f6]==5||p[0x2f5]==8||
         (p[0x2f5]==0x15&&half(p+0x3ac)==0x800));
-    const int r104_braced=r104_punch&&p[0x2f5]==0x21;
+    const int r104_square_brace=r104_punch&&r104_square_brace_is_exposed(p);
+    const int r104_braced=r104_punch&&(p[0x2f5]==0x21||r104_square_brace);
     /* Give12 from default set1 ID29 uses the same original dep0250 probes
      * at the rear of the charge and during the melee ending contact. */
     const int em03_combo=half(p+0x2f4)==0x1600&&p[0x2f6]<=1;
@@ -1379,7 +1392,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         put(p + 0x1940, 0xbd4ccccd);
         /* 20A6F0 queues the extra bank1 SE only for the original list,
          * whose range starts at dependency 20A. Stamp19 falls through. */
-        if (dependency == 0x20a || r104_ordinary) {
+        if (dependency == 0x20a || r104_ordinary || r104_square_brace) {
             put(p + 0x17c4, 1);
             put_half(p + 0x17c8, 0x2a);
         }
@@ -2024,7 +2037,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int r104_punch=effect==7&&word(body->bytes+0x4c)==3&&
         gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
         (((half(p+0x2f4)==0x0101||half(p+0x2f4)==0x0001)&&!p[0x2f6]&&!p[0x2f7])||
-         (half(p+0x2f4)==0x2100&&r104_player_punch(enemy,p,effect)));
+         ((half(p+0x2f4)==0x2100||r104_square_brace_is_exposed(p))&&r104_player_punch(enemy,p,effect)));
     if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !triangle && !heat_contact && !back_circle && !room_unarmed_punch(enemy, p, effect) &&
          !r102_em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
@@ -2315,7 +2328,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const int r104_punch=take_effect==7&&!call->effect&&take_power==3&&
         gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
         (((reaction==0x0101||reaction==0x0001)&&!p[0x2f6]&&!p[0x2f7])||
-         (reaction==0x2100&&r104_player_punch(enemy,p,take_effect)));
+         ((reaction==0x2100||r104_square_brace_is_exposed(p))&&r104_player_punch(enemy,p,take_effect)));
     if (amplified && (manager_active ||
         (!amplified_triangle && !boss_square && !r104_punch && !back_circle && !r101_key_carrier_punch(enemy,p,take_effect) &&
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,take_effect)) &&

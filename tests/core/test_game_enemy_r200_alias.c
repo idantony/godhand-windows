@@ -141,6 +141,7 @@ static void verify_alias_attack_area(gh_enemy_actor *enemy,const gh_effect_relea
  C(!gh_actor_motion_call_step_002a8578(&call)&&hash(p,entry->object.view.size)==opened_actor&&!memcmp(&rng,&entry->b.init->random,sizeof(rng)));
  printf("PASS actual R200 alias%04X Give rows/geometry/RNG and borrowed node/profile ownership\n",dependency);
 }
+#include "em02_default_6c_fixture.inc"
 typedef struct {unsigned sounds,aborts;int block;int16_t program;} take_probe;
 static gh_actor_motion_status take_sound(void *ctx,const gh_motion_sound_request *r,uint32_t *h,uint32_t *pc){
  take_probe *x=ctx;x->sounds++;C(r->bank==0&&r->program==x->program&&!r->other_actor);*h=0;
@@ -427,6 +428,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
    verify_em0c_take(em0c,&live,&b,&roomBundle,elf,elfBytes,0);
    verify_em0c_take(em0c,&live,&b,&roomBundle,elf,elfBytes,1);
   }else verify_em0c_take(em0c,&live,&b,&roomBundle,elf,elfBytes,fixture+1);
+  if(fixture==2)verify_em02_default_6c(&live,&b,elf,elfBytes);
   C(!gh_enemy_ems_release_native(&em0c,&frontier));C(!gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&!gh_collision_pairs_sweep_002ba250(&pairs,&frontier));
  }
  free(effects);free(emitters);free(esp);free(effects_data);

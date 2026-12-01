@@ -212,6 +212,78 @@ static void check_sound(gh_audio_registry *registry,uint32_t power,unsigned seed
     CHECK(!gh_se_voice_abort_attached_owner(voices,&model));
     gh_se_voice_destroy(voices); destroy_fixture(f);
 }
+static void set_second_contact(fixture *f,unsigned parity,unsigned hp) {
+    put(f->actor+0x2f4,0x00014500);put(f->actor+0x3ac,0);
+    put(f->actor+0x16d0,0x24a00002);f->actor[0x1700]=(uint8_t)parity;
+    put_half(f->actor+0x54a,(uint16_t)hp);
+}
+static void check_second_contact(uint32_t power,unsigned parity,unsigned hp,int pause) {
+    fixture *f=create_fixture(power);set_second_contact(f,parity,hp);
+    gh_game_mt mt=f->init.random;gh_enemy202_hit_call call={0};uint32_t frontier;
+    if(pause){f->enemy.entry.b.save.size=16;
+        CHECK(gh_enemy202_hit_0020a178(&call,&f->enemy,&f->player,1,&frontier)!=0);
+        CHECK(frontier==0x2a9978 && call.phase==1 && half(f->actor+0x54a)==hp);
+        f->enemy.entry.b.save.size=sizeof(f->save);
+    }
+    CHECK(!gh_enemy202_hit_0020a178(&call,&f->enemy,&f->player,1,&frontier));
+    CHECK(!frontier && call.reacted && call.phase==5);
+    CHECK(half(f->actor+0x54a)==hp-3 && word(f->actor+0x2f4)==0x14500);
+    CHECK(word(f->actor+0x16fc)==(parity&1?0x3e860a92u:0xbe860a92u));
+    CHECK(f->actor[0x1700]==(uint8_t)(parity+1));
+    CHECK(word(f->actor+0x17ac)==hp && word(f->actor+0x17b4)==3);
+    CHECK(word(f->actor+0x17c4)==1 && half(f->actor+0x17c8)==0x2a);
+    CHECK(word(f->init.heat+4)==0x3f4ccccd && !memcmp(&mt,&f->init.random,sizeof(mt)));
+    uint8_t before[sizeof(f->actor)],heat[24];memcpy(before,f->actor,sizeof(before));memcpy(heat,f->init.heat,24);
+    CHECK(!gh_enemy202_hit_0020a178(&call,&f->enemy,&f->player,1,&frontier));
+    CHECK(!memcmp(before,f->actor,sizeof(before)) && !memcmp(heat,f->init.heat,24));
+    CHECK(!memcmp(&mt,&f->init.random,sizeof(mt)));
+    CHECK(!gh_enemy202_hit_stun_0028ed28(&f->enemy,&frontier));
+    CHECK(word(f->actor+0x5b4)==10 && !memcmp(&mt,&f->init.random,sizeof(mt)));
+    f->enemy.entry.object.view.alias_f0=f->actor+0xb0;put(f->actor+0xbc,0x3f800000);
+    put(f->enemy.hitareas.units[0].bytes+0x20,0x3f800000);
+    call.phase=9;
+    gh_actor_motion_status impact=gh_enemy202_impact_00271810(&call,&f->enemy,&f->player,&frontier);
+    if(impact)fprintf(stderr,"second impact status%d pc%08x\n",impact,frontier);
+    CHECK(!impact && !frontier && call.phase==10);
+    gh_game_mt impact_mt=mt;uint32_t ignored;
+    for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&impact_mt,&ignored));
+    CHECK(!memcmp(&impact_mt,&f->init.random,sizeof(impact_mt)));
+    CHECK(!gh_enemy202_impact_00271810(&call,&f->enemy,&f->player,&frontier));
+    CHECK(!memcmp(&impact_mt,&f->init.random,sizeof(impact_mt)));
+    CHECK(word(f->actor+0x2f4)==0x14500 && half(f->actor+0x54a)==hp-3);
+    destroy_fixture(f);
+}
+static void rejected_second_contact(uint32_t power,unsigned mode) {
+    fixture *f=create_fixture(power);set_second_contact(f,0,997);unsigned rank=1;
+    switch(mode){
+    case 0:put(f->actor+0x2f4,0x00014400);break;
+    case 1:f->actor[0x2f6]=0;break;
+    case 2:f->actor[0x2f7]=1;break;
+    case 3:put(f->actor+0x3ac,1);break;
+    case 4:put(f->actor+0x16d0,0x24200002);break;
+    case 5:put(f->actor+0x16d0,0x24a02002);break;
+    case 6:put(f->actor+0x16d4,0x08081400);break;
+    case 7:put(f->actor+0x1740,0x3f800000);break;
+    case 8:put_half(f->enemy.hitareas.units[0].bytes+0x46,0x12);break;
+    case 9:put(f->enemy.hitareas.units[0].bytes+0x4c,4);break;
+    case 10:rank=2;break;
+    case 11:f->enemy.entry.request.flags^=1;break;
+    }
+    uint8_t before[sizeof(f->actor)];memcpy(before,f->actor,sizeof(before));
+    gh_game_mt mt=f->init.random;gh_enemy202_hit_call call={0};uint32_t frontier;
+    CHECK(gh_enemy202_hit_0020a178(&call,&f->enemy,&f->player,rank,&frontier)!=0);
+    CHECK(frontier==0x20a178 && !call.phase);
+    CHECK(!memcmp(before,f->actor,sizeof(before)) && !memcmp(&mt,&f->init.random,sizeof(mt)));
+    CHECK(!word(f->init.heat+4));destroy_fixture(f);
+}
+static void check_existing_brace(uint32_t power) {
+    fixture *f=create_fixture(power);set_second_contact(f,1,777);put(f->actor+0x2f4,0x00012100);
+    gh_game_mt mt=f->init.random;gh_enemy202_hit_call call={0};uint32_t frontier;
+    CHECK(!gh_enemy202_hit_0020a178(&call,&f->enemy,&f->player,1,&frontier));
+    CHECK(call.reacted && word(f->actor+0x2f4)==0x12100 && half(f->actor+0x54a)==774);
+    CHECK(word(f->actor+0x16fc)==0x3e860a92 && f->actor[0x1700]==2);
+    CHECK(!memcmp(&mt,&f->init.random,sizeof(mt)));destroy_fixture(f);
+}
 int main(int argc,char **argv) {
     CHECK(argc==2);gh_disc *disc;CHECK(!gh_disc_open(argv[1],&disc));
     size_t elf_size=(size_t)gh_disc_boot_elf_size(disc),ses_size;
@@ -219,6 +291,9 @@ int main(int argc,char **argv) {
     uint32_t power=elf_word(elf,elf_size,0x3bc7d0);CHECK(power==3);
     CHECK(elf_word(elf,elf_size,0x4479c8+0xa8)==0 && elf_word(elf,elf_size,0x4479c8+0xac)==0x28fb88);
     check_hit(power,0);check_hit(power,1);
+    check_second_contact(power,0,997,0);check_second_contact(power,1,777,1);
+    check_second_contact(power,255,997,0);check_existing_brace(power);
+    for(unsigned i=0;i<12;i++)rejected_second_contact(power,i);
     check_counter_frontier(power);check_existing_amplified(power);
     for(unsigned i=0;i<8;i++)rejected_hit(power,i);
     uint8_t *ses=read_disc(disc,"se/em50.ses",&ses_size);gh_audio_registry *registry;

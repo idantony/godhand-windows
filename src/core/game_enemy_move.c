@@ -6632,7 +6632,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
  * Resource bounds and motion/IK ownership remain checked by SELECT_MOTION and
  * the existing 2A8578 provider. The original EM00 default does not read room or
  * stamp; certify only its observed unarmed phase-0/1 prefix here. */
-static int is_unarmed_em00_recovery(const gh_enemy202_move *s, const uint8_t *p,
+static int is_unarmed_default_recovery(const gh_enemy202_move *s, const uint8_t *p,
     const gh_enemy_weapon_init *held, const gh_om_object *room_weapon)
 {
     const gh_enemy_entry *entry = s->runtime.entry;
@@ -6640,8 +6640,11 @@ static int is_unarmed_em00_recovery(const gh_enemy202_move *s, const uint8_t *p,
     const int owned = !six_c || registered_motion(&s->runtime);
     return (six_c || s->pending_ai_pc == 0x23b968) && s->enemy && owned &&
         entry->object.view.size >= 0x1869 &&
-        entry->request.dependency_kind == 0x200 && word(p + 0x564) == 0x200 &&
-        half(p + 0x2fe) == 0x202 &&
+        ((entry->request.dependency_kind == 0x200 && word(p + 0x564) == 0x200 &&
+          half(p + 0x2fe) == 0x202) ||
+         /* 43AEE0's dependency0202 entry is the original default six-row
+          * branch. Its typed owner/resource contract is shared with EM00. */
+         (six_c && entry->request.dependency_kind == 0x202 && word(p + 0x564) == 0x202)) &&
         half(p + 0x2f4) == (six_c ? 0x6c00 : 0x6b00) &&
         p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && !word(p + 0x6ec) &&
         !held && !room_weapon;
@@ -6722,7 +6725,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int west_patrol_em00=work->room==0x100&&dependency==0x200&&stamp==10&&
         p[0x1650]==5&&word(p+0x16c4)==6&&!p[0x2f7];
     const int west_step=substate6c&&(r100_at2_enemy(work,p)||r100_at3_enemy(work,p)||west_patrol_em00);
-    const int unarmed_em00 = is_unarmed_em00_recovery(s, p, held, room_weapon);
+    const int unarmed_em00 = is_unarmed_default_recovery(s, p, held, room_weapon);
     /* 23CC38 uses the existing EM0C two-row table and 23D134 has t1=0.
      * Keep the original phase-0/1 prefix and typed published owner contract. */
     const int em0c_6c = substate6c && enemy && dependency == 0x20c &&
