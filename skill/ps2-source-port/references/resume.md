@@ -6,8 +6,9 @@ history was compacted; private receipts and Git preserve old checkpoints.
 ## 2026-12-02 resumed — collision fixture and player-damage replay
 
 - The user resumed development. Installed skill and working tree use the
-  shared E: build/cache roots. The public production baseline is still
-  cdeff09. Later private trials below have separate source/build receipts.
+  shared E: build/cache roots. Public milestone f9b024a includes the formal
+  nonlethal player-damage candidate verified below. The older private
+  five-file prototype and current zero-key experiments remain separate.
 - The QA collision observer matched all 1,568 baseline input and state/RNG
   records. Two player shapes registered in the actual replay. In the focused
   test the player's sphere stayed at the world origin. Moving its transform
@@ -48,6 +49,37 @@ history was compacted; private receipts and Git preserve old checkpoints.
   611 and stopped at Roulette command 00125F38 at 1,017; all consumed inputs
   matched, with no observed pickup. See
   `.work/verification/r200-zero-key-original-tape-cpu-normal-20261202`.
+- At step 1,017 the unchanged historical tape confirmed Roulette command 3;
+  the older successful recording confirmed command 14. A read-only observer
+  matched all 1,017 existing state/RNG and input records. The supported
+  command 14 never reached the consumer in this run. See
+  `.work/verification/r200-zero-key-roulette-entry-diag-20261202`.
+- The current menu opened for input at tick 982 with choices
+  [11, 1, 2, 7, 3, 14, 23]. Four ordinary down pulses selected 3. The new
+  tape adds one down pulse and delays confirmation by eight ticks. The
+  observer recorded command 14 at tick 1,024. The formal CPU executable
+  matched all 1,103 applied inputs and state/RNG records from that trial and
+  stopped at 0020A178. No pickup was observed. Preserve both routes in
+  `.work/verification/r200-zero-key-command14-normal-input-20261202`.
+- A read-only damage observer matched all 1,103 inputs and state/RNG
+  records on the command-14 route. The collision was delivered to the
+  correct enemy, with effect 27 and power 80. The failing call reached
+  `roulette_shockwave_hit` with damage phase 0. Its R200 receiver guard
+  accepts initial state 00/07/01/01. The observed enemy had 96 HP and
+  state 00/15/01/00. The rejection occurred before damage was applied.
+  See `.work/verification/r200-zero-key-damage-boundary-observer-enabled-20261202`.
+  Three separate ordinary menu timing trials moved the rejection to ticks
+  1,095, 1,087 and 1,115 with the same receiver state and unchanged cards.
+  See `.work/verification/r200-zero-key-bounded-inputs-20261202`.
+- `tools/build-project.py --windows-report-dir FRESH_DIR` archives per-target
+  Windows logs and build reports before the fixed build root is reused.
+  Separate hashes bind executables from individual links. The main program
+  relinked from identical source inputs produced a different executable
+  hash; use the receipt matching the actual binary under test.
+  The relinked main executable (38a5d007) loaded the R102 card from the
+  title menu. Holding W for 24 ticks moved the player 2.83 scene units.
+  Direct3D presented 539 scene frames. See
+  `.work/verification/r102-main38a5-ordinary-keyboard-20261202/proof.json`.
 
 ## PAUSED by user — 2026-12-01
 

@@ -1,18 +1,23 @@
 """Build the main program and inspection tools in two stable, shared-cache roots."""
 import argparse
+import datetime
+import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
+import threading
 
 from compiled_objects import OBJECT_CACHE_DIRECTORY
-from workspace_paths import work_root
+from workspace_paths import work_root, windows_build_report, overlaps_authored_tree
 
 PROJECT = Path(__file__).resolve().parents[1]
 TOOL_TARGETS = ("startup-qa", "startup-cpu-qa", "mc-frame", "title-ui", "model-qa",
                 "world-qa", "scene-message-qa", "save-map-qa")
 
 
-def build_commands(args, project=PROJECT):
+def build_commands(args, project=None):
+    project = PROJECT if project is None else project
     root = work_root(project)
     main_root = root / "builds/main"
     tools_root = root / "builds/test-tools"
@@ -45,6 +50,98 @@ def build_commands(args, project=PROJECT):
     return commands
 
 
+def file_sha256(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def verify_windows_report(data, target, build_directory=None):
+    """Validate a built report without launching its executable."""
+    if not isinstance(data, dict) or data.get("target") != target or data.get("status") != "built":
+        raise ValueError("Windows report target/status mismatch")
+    steps = data.get("steps")
+    if not isinstance(steps, list) or not steps or any(not isinstance(step, dict) or step.get("returncode") != 0 for step in steps):
+        raise ValueError("Windows report contains an invalid or failed step")
+    executable = Path(data["executable"]).resolve()
+    if build_directory is not None and executable.parent != build_directory.resolve():
+        raise ValueError("Windows executable escaped its target build directory")
+    if file_sha256(executable) != data["executable_sha256"]:
+        raise ValueError("Windows executable SHA-256 mismatch")
+    return {"executable": str(executable), "executable_sha256": data["executable_sha256"]}
+
+
+def report_stamp(path):
+    if not path.exists():
+        return None
+    stat = path.stat()
+    return stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size, file_sha256(path)
+
+
+def run_windows_archived(command, directory, project=None):
+    project = PROJECT if project is None else project
+    target = command[command.index("--target") + 1]
+    scratch = Path(command[command.index("--scratch") + 1])
+    fixed_report = windows_build_report(scratch, target)
+    before = report_stamp(fixed_report)
+    destination = directory / target
+    destination.mkdir()
+    receipt = {"target": target, "command": command, "fixed_report": str(fixed_report),
+               "started_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    print(f"Windows {target}: starting; logs in {destination}", flush=True)
+    errors = []
+
+    def tee(pipe, log, display):
+        try:
+            for line in iter(pipe.readline, b""):
+                log.write(line)
+                log.flush()
+                display.write(line.decode("utf-8", errors="replace"))
+                display.flush()
+        except Exception as error:
+            errors.append(str(error))
+        finally:
+            pipe.close()
+
+    with (destination / "stdout.log").open("xb") as stdout, (destination / "stderr.log").open("xb") as stderr:
+        try:
+            child = subprocess.Popen(command, cwd=project, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            readers = [threading.Thread(target=tee, args=(pipe, log, display))
+                       for pipe, log, display in ((child.stdout, stdout, sys.stdout),
+                                                  (child.stderr, stderr, sys.stderr))]
+            for reader in readers:
+                reader.start()
+            receipt["returncode"] = child.wait()
+            for reader in readers:
+                reader.join()
+        except OSError as error:
+            receipt.update(returncode=1, launch_error=str(error))
+            stderr.write((str(error) + "\n").encode("utf-8"))
+    receipt["report_fresh"] = fixed_report.exists() and report_stamp(fixed_report) != before
+    if receipt["report_fresh"]:
+        report_bytes = fixed_report.read_bytes()
+        (destination / "build-report.json").write_bytes(report_bytes)
+        receipt["report_sha256"] = hashlib.sha256(report_bytes).hexdigest()
+    if not receipt["returncode"]:
+        try:
+            if errors:
+                raise ValueError("Could not retain/display child output: " + "; ".join(errors))
+            if not receipt["report_fresh"]:
+                raise ValueError("No newly generated Windows build report")
+            data = json.loads(report_bytes)
+            created = datetime.datetime.fromisoformat(data["created_utc"])
+            if created < datetime.datetime.fromisoformat(receipt["started_utc"]):
+                raise ValueError("Windows report predates this child invocation")
+            receipt.update(verify_windows_report(data, target, fixed_report.parent))
+        except (KeyError, OSError, TypeError, ValueError) as error:
+            receipt["validation_error"] = str(error)
+            receipt["returncode"] = 1
+    receipt["finished_utc"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    for name in ("stdout.log", "stderr.log"):
+        receipt[name + "_sha256"] = file_sha256(destination / name)
+    (destination / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    print(f"Windows {target}: exit {receipt['returncode']}", flush=True)
+    return receipt["returncode"]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", choices=("all", "main", "test-tools"), default="all")
@@ -55,6 +152,8 @@ def main(argv=None):
     parser.add_argument("--hardware-audio", action="store_true")
     parser.add_argument("--archive-report", type=Path, metavar="FRESH_PATH",
                         help="preserve the native verification report in a new file (never overwrite)")
+    parser.add_argument("--windows-report-dir", type=Path, metavar="FRESH_DIR",
+                        help="archive each Windows target report and live stdout/stderr in a new directory")
     args = parser.parse_args(argv)
     if not 1 <= args.jobs <= 16:
         parser.error("--jobs must be in 1..16")
@@ -63,11 +162,22 @@ def main(argv=None):
             parser.error("--archive-report requires native verification; use --only all or test-tools")
         if args.archive_report.exists():
             parser.error("--archive-report must be a new file; existing evidence is preserved")
+    if args.windows_report_dir is not None:
+        args.windows_report_dir = args.windows_report_dir.resolve()
+        if overlaps_authored_tree(args.windows_report_dir, PROJECT.resolve()):
+            parser.error("Windows reports must stay outside authored source directories")
+        try:
+            args.windows_report_dir.mkdir(parents=True, exist_ok=False)
+        except OSError as error:
+            parser.error("--windows-report-dir must be a new directory: " + str(error))
     for command in build_commands(args):
         print(subprocess.list2cmdline(command), flush=True)
-        result = subprocess.run(command, cwd=PROJECT)
-        if result.returncode:
-            return result.returncode
+        if args.windows_report_dir is not None and "--target" in command:
+            returncode = run_windows_archived(command, args.windows_report_dir)
+        else:
+            returncode = subprocess.run(command, cwd=PROJECT).returncode
+        if returncode:
+            return returncode
     return 0
 
 

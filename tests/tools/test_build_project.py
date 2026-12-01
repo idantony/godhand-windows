@@ -1,5 +1,8 @@
 """Check unified build routing without launching compilers or touching build roots."""
 import importlib.util
+import hashlib
+import io
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -93,6 +96,204 @@ class UnifiedBuildTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 build.main(["--jobs", "17"])
             run.assert_not_called()
+
+
+class WindowsArchiveTests(unittest.TestCase):
+    CHILD = r"""
+import datetime
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+scratch = Path(sys.argv[sys.argv.index('--scratch') + 1])
+target = sys.argv[sys.argv.index('--target') + 1]
+mode = sys.argv[1]
+
+print('real stdout progress', flush=True)
+print('real stderr detail', file=sys.stderr, flush=True)
+
+if mode not in ('stale', 'failed'):
+    build_directory = scratch / 'build' / ('windows-' + target)
+    build_directory.mkdir(parents=True, exist_ok=True)
+    executable = build_directory / 'owned-fixture.exe'
+    executable.write_bytes(b'fixture only; never executed')
+
+    report_target = 'wrong' if mode == 'wrong-target' else target
+    report_status = 'failed' if mode == 'failed-report' else 'built'
+    executable_sha256 = hashlib.sha256(executable.read_bytes()).hexdigest()
+    if mode == 'wrong-sha':
+        executable_sha256 = 'bad'
+
+    report = {
+        'created_utc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        'target': report_target,
+        'status': report_status,
+        'steps': [{'returncode': 0}],
+        'executable': str(executable),
+        'executable_sha256': executable_sha256,
+    }
+    (build_directory / 'build-report.json').write_text(json.dumps(report))
+
+exit_code = 7 if mode in ('failed', 'failed-report') else 0
+sys.exit(exit_code)
+"""
+
+    def run_child(self, root, mode):
+        scratch = root / "scratch"
+        evidence = root / "evidence"
+        evidence.mkdir()
+        command = [
+            sys.executable, "-B", "-c", self.CHILD, mode,
+            "--target", "native", "--scratch", str(scratch),
+        ]
+        with patch.object(build.sys, "stdout", io.StringIO()) as live_stdout, \
+             patch.object(build.sys, "stderr", io.StringIO()) as live_stderr:
+            exit_code = build.run_windows_archived(command, evidence, project=root)
+        receipt = json.loads((evidence / "native/receipt.json").read_text())
+        return exit_code, receipt, live_stdout.getvalue(), live_stderr.getvalue()
+
+    def test_real_child_streams_are_live_and_archived_and_report_hash_is_checked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            exit_code, receipt, stdout, stderr = self.run_child(root, "success")
+            self.assertEqual(exit_code, 0)
+            self.assertIn("real stdout progress", stdout)
+            self.assertIn("real stderr detail", stderr)
+            self.assertTrue(receipt["report_fresh"])
+            expected_logs = [
+                ("stdout.log", "real stdout progress"),
+                ("stderr.log", "real stderr detail"),
+            ]
+            for filename, expected_text in expected_logs:
+                content = (root / "evidence/native" / filename).read_bytes()
+                self.assertIn(expected_text.encode(), content)
+                self.assertEqual(
+                    receipt[filename + "_sha256"],
+                    hashlib.sha256(content).hexdigest(),
+                )
+            self.assertFalse((root / "evidence/native/owned-fixture.exe").exists())
+            self.assertEqual(
+                build.file_sha256(Path(receipt["executable"])),
+                receipt["executable_sha256"],
+            )
+
+    def test_wrong_target_or_executable_hash_rejects_built_report_but_preserves_it(self):
+        cases = [("wrong-target", "target/status"), ("wrong-sha", "SHA-256")]
+        for mode, expected_error in cases:
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                exit_code, receipt, stdout, stderr = self.run_child(root, mode)
+                self.assertEqual(exit_code, 1)
+                self.assertIn(expected_error, receipt["validation_error"])
+                self.assertTrue((root / "evidence/native/build-report.json").is_file())
+
+    def test_stale_report_is_never_archived_as_new_on_success_or_failure(self):
+        for mode, expected_exit_code in [("stale", 1), ("failed", 7)]:
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                previous_report = root / "scratch/build/windows-native/build-report.json"
+                previous_report.parent.mkdir(parents=True)
+                previous_report.write_bytes(b"previous successful report")
+                exit_code, receipt, stdout, stderr = self.run_child(root, mode)
+                self.assertEqual(exit_code, expected_exit_code)
+                self.assertFalse(receipt["report_fresh"])
+                self.assertFalse((root / "evidence/native/build-report.json").exists())
+                self.assertEqual(previous_report.read_bytes(), b"previous successful report")
+                self.assertIn(
+                    "real stderr detail",
+                    (root / "evidence/native/stderr.log").read_text(),
+                )
+
+    def test_existing_directory_rejected_before_any_child(self):
+        with tempfile.TemporaryDirectory() as folder, \
+             patch.object(build.subprocess, "run") as child_run, patch("sys.stderr"):
+            with self.assertRaises(SystemExit):
+                build.main(["--windows-report-dir", folder])
+            child_run.assert_not_called()
+
+    def test_opt_in_archives_only_windows_commands_and_keeps_routing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            evidence = Path(folder) / "new"
+            with patch("builtins.print"), \
+                 patch.object(build.subprocess, "run", return_value=Mock(returncode=0)) as native_run, \
+                 patch.object(build, "run_windows_archived", return_value=0) as windows_run:
+                self.assertEqual(build.main(["--windows-report-dir", str(evidence)]), 0)
+            self.assertEqual(native_run.call_count, 1)
+            self.assertEqual(windows_run.call_count, 9)
+            windows_targets = [
+                call.args[0][call.args[0].index("--target") + 1]
+                for call in windows_run.call_args_list
+            ]
+            self.assertEqual(windows_targets, ["native", *build.TOOL_TARGETS])
+
+    def test_failed_child_new_report_and_streams_are_retained(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            exit_code, receipt, stdout, stderr = self.run_child(root, "failed-report")
+            self.assertEqual(exit_code, 7)
+            self.assertTrue(receipt["report_fresh"])
+            report = json.loads((root / "evidence/native/build-report.json").read_text())
+            self.assertEqual(report["status"], "failed")
+            self.assertIn(
+                "real stderr detail",
+                (root / "evidence/native/stderr.log").read_text(),
+            )
+
+    def test_archived_failure_stops_later_windows_targets(self):
+        with tempfile.TemporaryDirectory() as folder, patch("builtins.print"), \
+             patch.object(build.subprocess, "run", return_value=Mock(returncode=0)), \
+             patch.object(build, "run_windows_archived", side_effect=[0, 7]) as windows_run:
+            evidence = Path(folder) / "new"
+            self.assertEqual(build.main(["--windows-report-dir", str(evidence)]), 7)
+            self.assertEqual(windows_run.call_count, 2)
+
+    def test_empty_steps_report_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            executable = Path(folder) / "owned.exe"
+            executable.write_bytes(b"owned")
+            report = {
+                "target": "native",
+                "status": "built",
+                "steps": [],
+                "executable": str(executable),
+                "executable_sha256": build.file_sha256(executable),
+            }
+            with self.assertRaisesRegex(ValueError, "invalid or failed step"):
+                build.verify_windows_report(report, "native")
+
+    def test_authored_directory_rejected_but_work_subdirectory_allowed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            project = Path(folder) / "project"
+            project.mkdir()
+            with patch.object(build, "PROJECT", project), \
+                 patch.object(build.subprocess, "run") as child_run, patch("sys.stderr"):
+                with self.assertRaises(SystemExit):
+                    build.main([
+                        "--only", "main", "--windows-report-dir", str(project / "docs/reports"),
+                    ])
+                child_run.assert_not_called()
+                self.assertFalse((project / "docs").exists())
+                with patch.object(build, "run_windows_archived", return_value=0), \
+                     patch("builtins.print"):
+                    self.assertEqual(build.main([
+                        "--only", "main", "--windows-report-dir", str(project / ".work/reports"),
+                    ]), 0)
+
+    def test_launch_failure_leaves_real_error_and_receipt(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            evidence = root / "evidence"
+            evidence.mkdir()
+            command = [
+                str(root / "missing-child.exe"),
+                "--target", "native", "--scratch", str(root / "scratch"),
+            ]
+            with patch("builtins.print"):
+                self.assertEqual(build.run_windows_archived(command, evidence, project=root), 1)
+            receipt = json.loads((evidence / "native/receipt.json").read_text())
+            self.assertIn("launch_error", receipt)
+            self.assertTrue((evidence / "native/stderr.log").read_bytes())
 
 
 if __name__ == "__main__":

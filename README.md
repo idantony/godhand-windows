@@ -443,7 +443,7 @@ baseline and source verification.
 ```powershell
 .\tools\bootstrap-toolchain.ps1
 python -B .\tools\prepare-inputs.py --iso 'X:\your\God Hand.iso'
-python -B .\tools\build-native.py
+python -B .\tools\build-native.py --scratch '.\.work\builds\test-tools'
 python -B .\tools\verify_rng.py
 ```
 
@@ -455,6 +455,8 @@ unchanged core objects compile once. Use `--only main` to build the program or
 `--only test-tools` to verify modules and build the inspection tools. The entry
 supports `--jobs 4`, `--hardware-audio` and `--movie-codec PATH` and updates
 existing outputs. `GODHAND_WORK_ROOT` can override the canonical work root.
+For milestone verification, add `--windows-report-dir FRESH_DIR` to keep each
+target's build report, executable hash and console output from that run.
 
 运行 `python -B tools/build-project.py` 会先执行原生模块验证，再构建 Windows
 主程序与全部 Windows 检查工具。正式产物固定在主项目
@@ -463,6 +465,8 @@ existing outputs. `GODHAND_WORK_ROOT` can override the canonical work root.
 `--only test-tools` 分别用于单独构建主程序，以及验证模块并构建检查工具。
 支持 `--jobs 4`、`--hardware-audio` 和 `--movie-codec PATH`，重复运行会更新
 已有产物。`GODHAND_WORK_ROOT` 可覆盖主项目工作目录。
+阶段验收时加上 `--windows-report-dir 新目录`，即可一起保存各目标本次构建的报告、
+可执行文件哈希和控制台输出。
 
 The optional Windows presentation target needs Windows SDK x64 import libraries
 for D3D11/DXGI/D3DCompiler, a hardware D3D11 device and an audio device. Movie0
@@ -479,8 +483,8 @@ The native Windows command accepts Unicode paths for the ISO, profile and
 FFmpeg.
 
 ```powershell
-python -B .\tools\build-windows.py --target native
-& '.\.work\build\windows-native\godhand-windows.exe' `
+python -B .\tools\build-project.py --only main
+& '.\.work\builds\main\build\windows-native\godhand-windows.exe' `
   --iso 'X:\your\God Hand.iso' --profile 'X:\your\native-profile' `
   --ffmpeg 'X:\tools\ffmpeg.exe' --show
 ```
@@ -508,11 +512,11 @@ proof of complete original frame timing.
 For the explicitly synthetic, hidden startup acceptance check:
 
 ```powershell
-python -B .\tools\build-windows.py --target startup-qa
-& '.\.work\build\windows-startup-qa\probe-native-startup.exe' `
+python -B .\tools\build-windows.py --target startup-qa --scratch '.\.work\builds\test-tools'
+& '.\.work\builds\test-tools\build\windows-startup-qa\probe-native-startup.exe' `
   --iso 'X:\your\God Hand.iso' --profile 'X:\your\native-profile' `
   --ffmpeg 'X:\tools\ffmpeg.exe' --hidden --muted --qa-new-game --max-ticks 2000
-python -B .\tools\build-native.py --hardware-audio --movie-codec 'X:\tools\ffmpeg.exe'
+python -B .\tools\build-native.py --scratch '.\.work\builds\test-tools' --hardware-audio --movie-codec 'X:\tools\ffmpeg.exe'
 ```
 
 `--qa-confirm` and `--qa-new-game` exist only in the separate QA target. Real rendering/audio/video
