@@ -1717,8 +1717,16 @@ static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
     ((stamp==11&&attacker->bytes[0x1650]==5)||(stamp==3&&attacker->bytes[0x1650]==1)||
      (stamp==7&&attacker->size>=0x16c8&&!attacker->bytes[0x1650]&&w(attacker->bytes+0x16c4)==2));
  const int arena=r103_grab_attacker(b->work,attacker,0x200);
- if(!em27&&!r102_em00&&!arena&&(b->work->room!=0x100||stamp!=20||dependency!=0x200))
-  return fail(s,0x11c348,GH_PLAYER_FRAME_UNSUPPORTED);
+ if(!em27&&!r102_em00&&!arena&&(b->work->room!=0x100||stamp!=20||dependency!=0x200)){
+  const gh_actor_model *owner=gh_enemy_ems_unarmed_em00_take_model(b->enemies,attacker);
+  if(!owner||owner->work!=b->work||owner->enemy_entry->b.init!=b->init||
+     owner->enemy_entry->resource.bytes!=b->grab_resource.bytes||
+     !owner->enemy_entry->resource.file_extent_known||!b->grab_resource.file_extent_known||
+     b->grab_resource.file_extent<0x528||b->grab_resource.file_extent>b->grab_resource.size||
+     b->grab_resource.file_extent!=owner->enemy_entry->resource.file_extent||
+     b->grab_resource.size!=owner->enemy_entry->resource.size)
+   return fail(s,0x11c348,GH_PLAYER_FRAME_UNSUPPORTED);
+ }
  if(!s->hurt_phase){
   put(p+0x54c,0x40a00000);
   put(p+0x250,w(p+0x250)|0x10000u);

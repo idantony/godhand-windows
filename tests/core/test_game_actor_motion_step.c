@@ -11,6 +11,71 @@
 static uint32_t rd(const uint8_t*p){uint32_t x;memcpy(&x,p,4);return x;}
 static void wr(uint8_t*p,uint32_t x){memcpy(p,&x,4);}
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*b=malloc(*n);C(b&&!gh_disc_read(d,i,0,b,*n));return b;}
+/* Exercise the host sampling contract with the already bound, nonconstant
+ * PL00 tracks. R200 identity is an explicit caller fixture; the real R200
+ * row1270 is separately covered by the unchanged-input room replay. */
+static void check_r200_live_recoil_bit8(const gh_actor_motion *bound)
+{
+ uint8_t actor[0x1980]={0},saved[0x1980];
+ gh_actor_model model=*bound->b.model;
+ gh_boot_work work={.room=0x200};
+ memcpy(actor,model.root.bytes,model.root.size<sizeof(actor)?model.root.size:sizeof(actor));
+ model.root.bytes=actor;model.root.size=sizeof(actor);model.root.alias_f0=actor+0xb0;
+ model.root.original_vtable214=0x4479c8;model.work=&work;
+ wr(actor+0x2fc,0x02010000);wr(actor+0x564,0x21a);wr(actor+0x640,0);
+ wr(actor+0x548,0x00100060);wr(actor+0x2f4,0x00010301);
+ actor[0x1650]=0;wr(actor+0x17b4,80);wr(actor+0x16d0,0x04201002);
+ wr(actor+0x434,0);wr(actor+0x438,0);wr(actor+0x43c,0);
+ wr(actor+0x440,0x3f800000);wr(actor+0x444,0x3dcccccd);wr(actor+0x430,0x3f400000);
+ memcpy(saved,actor,sizeof(saved));
+ const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ for(unsigned round=0;round<4;++round){
+  C(!fesetround(modes[round]));
+  for(unsigned test=0;test<16;++test){
+   memcpy(actor,saved,sizeof(saved));work.room=0x200;model.root.size=sizeof(actor);model.root.original_vtable214=0x4479c8;
+   gh_actor_motion motion=*bound;motion.b.model=&model;motion.b.work=&work;motion.flags=0;motion.step_stage=0;
+   wr(actor+0x434,8);
+   switch(test){
+   case 1:work.room=0x102;break;
+   case 2:wr(actor+0x564,0x21b);break;
+   case 3:actor[0x640]=1;break;
+   case 4:actor[0x1650]=1;break;
+   case 5:wr(actor+0x548,96);break;
+   case 6:wr(actor+0x548,0xffff0060);break;
+   case 7:actor[0x2f6]=0;break;
+   case 8:actor[0x2f6]=4;break;
+   case 9:actor[0x2f7]=1;break;
+   case 10:wr(actor+0x17b4,79);break;
+   case 11:wr(actor+0x16d0,0x04200002);break;
+   case 12:model.root.original_vtable214=0x41d220;break;
+   case 13:model.root.size=0x17b7;break;
+   case 14:actor[0x2fe]=2;break;
+   case 15:wr(actor+0x434,0x18);break;
+   default:break;
+   }
+   uint32_t frontier=0;int ended=0;uint32_t before=rd(actor+0x430);
+   gh_actor_motion_status status=gh_actor_motion_step_00157c18(&motion,.75f,GH_STATIC_BINARY32_REFERENCE,&ended,&frontier);
+   if(test)C(status==GH_ACTOR_MOTION_UNSUPPORTED&&frontier==0x157c18&&rd(actor+0x430)==before);
+   else C(!status&&!frontier&&!ended&&rd(actor+0x430)!=before);
+   C(fegetround()==modes[round]);
+  }
+ }
+ /* A truncated real track table must fail without advancing time. Restoring
+  * that exact borrowed view retries the pending sample, with the same rate. */
+ memcpy(actor,saved,sizeof(saved));work.room=0x200;model.root.size=sizeof(actor);model.root.original_vtable214=0x4479c8;
+ wr(actor+0x434,8);
+ gh_actor_motion retry=*bound;retry.b.model=&model;retry.b.work=&work;retry.flags=0;retry.step_stage=0;
+ const size_t complete_size=retry.motion.size;retry.motion.size=0;
+ const uint32_t before=rd(actor+0x430);uint32_t frontier=0;int ended=0;
+ C(gh_actor_motion_step_00157c18(&retry,.75f,GH_STATIC_BINARY32_REFERENCE,&ended,&frontier)==GH_ACTOR_MOTION_BOUNDS);
+ C(retry.step_stage==1&&rd(actor+0x430)==before);
+ retry.motion.size=complete_size;
+ C(gh_actor_motion_step_00157c18(&retry,1,GH_STATIC_BINARY32_REFERENCE,&ended,&frontier)==GH_ACTOR_MOTION_BUSY&&rd(actor+0x430)==before);
+ C(!gh_actor_motion_step_00157c18(&retry,.75f,GH_STATIC_BINARY32_REFERENCE,&ended,&frontier)&&!frontier&&rd(actor+0x430)!=before);
+ C(!fesetround(FE_TONEAREST));
+ puts("PASS R200 live0301 sample bit8, nontrivial actual PL00 track/rate, 15 negative identities/flags, four rounding modes");
+}
+
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,n;uint8_t*r=load(d,"st1/r100.dat",&rn),*data=load(d,"pl/pl00.dat",&n);size_t elfsize=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(elfsize);C(elf&&!gh_disc_read_boot_elf(d,0,elf,elfsize));gh_disc_close(d);gh_bundle room,bundle;gh_bundle_entry md,texture;C(!gh_bundle_open(r,rn,&room)&&!gh_bundle_open(data,n,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&texture));
  gh_heap*heap;C(!gh_heap_create(16*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view view;C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&view));gh_boot_work work={0};gh_actor_model model={0};int original;
  C(gh_actor_model_initialize_00149738(&model,&view,&work,&pools,&md,&texture,0,0,GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready&&model.part_count==32); /* realmodel constructor prefix, not animation */
@@ -59,4 +124,4 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  C(gh_actor_motion_step_00157c18(&candidate,0,GH_STATIC_BINARY32_REFERENCE,&ended,&frontier)==GH_ACTOR_MOTION_BOUNDS&&frontier==0x2c7f00&&rd(raw+0x430)==before_time);
  data[seq+22]=0;candidate.b.resource_bytes=n;
  C(gh_actor_motion_step_00157c18(&candidate,1,GH_STATIC_BINARY32_REFERENCE,&ended,&frontier)==GH_ACTOR_MOTION_BUSY&&rd(raw+0x430)==before_time);
- C(!gh_actor_motion_step_00157c18(&candidate,0,GH_STATIC_BINARY32_REFERENCE,&ended,&frontier)&&rd(raw+0x410)==0&&rd(raw+0x430)==before_time); free(elf); C(!gh_actor_model_release(&model)&&!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));free(r);free(data);puts("PASS actualPL00 sameMTBraw107F58 candidate=>NULLSEQ, SAME32parts real158328 endpointgoldens/advancingangles,157C18 rootdelta/rate/loop61, genuineSEQzeroeffects +positiveeventfrontier; not149EB8/152A20 completion");return 0;}
+ C(!gh_actor_motion_step_00157c18(&candidate,0,GH_STATIC_BINARY32_REFERENCE,&ended,&frontier)&&rd(raw+0x410)==0&&rd(raw+0x430)==before_time); check_r200_live_recoil_bit8(&actual_init); free(elf); C(!gh_actor_model_release(&model)&&!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));free(r);free(data);puts("PASS actualPL00 sameMTBraw107F58 candidate=>NULLSEQ, SAME32parts real158328 endpointgoldens/advancingangles,157C18 rootdelta/rate/loop61, genuineSEQzeroeffects +positiveeventfrontier; not149EB8/152A20 completion");return 0;}

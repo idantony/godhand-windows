@@ -323,14 +323,13 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
  if(s->phase==5){if(s->b.targets.player!=&b->player->view)return fail(s,0x129cc8,GH_PLAYER_FRAME_ARGUMENT);gh_player_target_status e=gh_player_small_object_gate_00129cc8(&s->b.targets,&pc);if(e)return target_status(s,e,pc);s->phase=6;}
  if(s->phase==6){/*2948C8's TWO original fields, notenemy_kept16. */if(w(b->init->enemies+0x5ac)||w(b->init->enemies+0x5b0))return fail(s,0x2948c8,GH_PLAYER_FRAME_UNSUPPORTED);s->phase=7;}
  if(s->phase==7&&mode==REACTION_INPUT&&!p[0x621])return done(s,out,0);
- if(s->phase==7&&mode==IDLE_INPUT&&p[0x623]&&!(w(p+0x15f4)&0x8000u)){
-  /* 123938 selects Circle set 2 or back+Circle set 5. The 12C000
-   * exhaustion result applies only to the interruptible caller. */
+ if(s->phase==7&&mode==IDLE_INPUT&&p[0x623]){
+  /* 123DE4..123EC0 reads the stick and player flags in every room.
+   * Combo exhaustion only affects the interruptible caller. */
   const int back=p[0x61f]&&num(p+0x608)>2.3561945f;
-  if(b->work->room==0x103||(b->work->room==0x104&&back)){
-   put(p+0x5e0,(back?5u:2u)<<16);
-   return transition(s,out,0x0b,0);
-  }
+  if(!back&&(w(p+0x15f4)&0x8000u))return transition(s,out,12,2);
+  put(p+0x5e0,(back?5u:2u)<<16);
+  return transition(s,out,0x0b,0);
  }
  if(s->phase==7&&!p[0x623]&&p[0x622]){
   int selected;

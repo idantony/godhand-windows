@@ -3755,6 +3755,15 @@ close_tail:
     return advance_state0_tail(s,p);
 }
 
+static int registered_motion(const gh_enemy_move_actor *actor)
+{
+    const gh_enemy_entry *entry = actor->entry;
+    const gh_actor_motion *motion = actor->motion;
+    return motion && gh_enemy_entry_model_is_registered(motion->b.model) &&
+        motion->b.model->enemy_entry == entry && motion->b.work == entry->b.work &&
+        motion->b.resource == entry->resource.bytes;
+}
+
 static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -3762,6 +3771,8 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
     gh_boot_work *work=enemy->b.entry.work;
     const int boss=r103_arena_boss(&enemy->entry);
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,work->room);
+    const int r200_turn=gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)&&
+        motion->b.work==work&&registered_motion(&s->runtime);
     uint32_t pc=0;
     if(!s->substate67_stage){
         if(p[0x2f6]==0)s->substate67_stage=54;
@@ -3800,6 +3811,11 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
                 /* fall through */
             case 0x200:offset=positive?0xe4:0xdc;break;
             case 0x202:case 0x203:offset=positive?0x684:0x67c;break;
+            case 0x20b:case 0x20c:case 0x20d:case 0x20e:case 0x218:
+            case 0x245:case 0x246:case 0x247:case 0x24f:
+                if(!r200_turn)return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
+                /* Original214298 shares this resource-row family with20A. */
+                offset=positive?0x864:0x85c;break;
             case 0x21a:
                 if(work->room!=0x200||half(p+0x640)||p[0x2f7]>1)
                     return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -3906,12 +3922,16 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
     /* Original dep0201 uses the CC/D4 default sidestep clips. */
     const unsigned wave_stamp=half(p+0x640);
     const int r200_wave=work->room==0x200&&dependency==0x201&&(wave_stamp==6||wave_stamp==7)&&!p[0x1650];
-    if((boss||r200||r200_wave)&&p[0x2f7]>2)return stop(s,0x21481c,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int em0c_sidestep=dependency==0x20c&&
+        gh_enemy201_is_r200_entry(&enemy->entry.request,work->room);
+    if(em0c_sidestep&&(motion->b.work!=work||!registered_motion(&s->runtime)))
+        return stop(s,0x2147d0,GH_ACTOR_MOTION_UNSUPPORTED);
+    if((boss||r200||r200_wave||em0c_sidestep)&&p[0x2f7]>2)return stop(s,0x21481c,GH_ACTOR_MOTION_UNSUPPORTED);
     const int em0a=(work->room==0x100&&dependency==0x20a&&!half(p+0x640)&&p[0x1650]==3)||
         r102_gate_em0a(work,p)||r103_arena_em0a(&enemy->entry);
 
     if(!s->substate67_stage){
-        if(!boss&&!em27&&!em0a&&!em0f&&!r104&&!r200&&!r200_wave&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203)
+        if(!boss&&!em27&&!em0a&&!em0f&&!r104&&!r200&&!r200_wave&&!em0c_sidestep&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203)
             return stop(s,0x2147d0,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         s->substate67_stage=p[0x2f6]==0?SELECT:p[0x2f6]==1?TURN:ATTACK;
@@ -3921,6 +3941,7 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
         /* EM27 selects the default resource pair at 21487C and the normal tail at 214C94. */
         /* The paired bosses use the original 10E4/10EC resource rows. */
         size_t offset=(boss||r200)?0x10e4:em0a?0x84c:em0f?0xd18:dependency==0x200||em27||r200_wave?0xcc:0x66c;
+        if(em0c_sidestep)offset=0x1ed0; /* 214970/214984 select the EM0C pair. */
         if(r104)offset=0x1914; /* Original 214A74/214A64, dep0250. */
         if(gh_enemy_timers_weapon_kind(&enemy->timers))offset=0x464;
         unsigned variant=p[0x2f7];
@@ -4887,14 +4908,6 @@ static gh_actor_motion_status enemy_door_ray_0024bb68(gh_enemy202_move *s,uint8_
     return GH_ACTOR_MOTION_OK;
 }
 
-static int registered_motion(const gh_enemy_move_actor *actor)
-{
-    const gh_enemy_entry *entry = actor->entry;
-    const gh_actor_motion *motion = actor->motion;
-    return motion && gh_enemy_entry_model_is_registered(motion->b.model) &&
-        motion->b.model->enemy_entry == entry && motion->b.work == entry->b.work &&
-        motion->b.resource == entry->resource.bytes;
-}
 
 static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uint8_t *p)
 {
@@ -10641,7 +10654,14 @@ static gh_actor_motion_status advance_em00_substate4d_00236190(gh_enemy202_move 
     const int em27=r105_exchanged_enemy(work,p)||r101_arena_em27(work,p);
     const int r102_em00=r102_em00_stamp11(work,p)||r102_em00_stamp3(work,p)||r102_em00_stamp7_grab(work,p);
     const int arena=r103_arena_em00(&enemy->entry);
-    if((!em27&&!r102_em00&&!arena&&(work->room!=0x100||word(p+0x564)!=0x200||half(p+0x640)!=20))||
+    /* Same live unarmed EM00 owner; original2361E0 binds its own518/51C.
+     * Broader room membership never substitutes for the registered model. */
+    const int owned_short=!r102_em00&&work->room==0x102&&enemy->entry.request.object_kind==0x202&&
+        enemy->entry.request.dependency_kind==0x200&&word(p+0x564)==0x200&&
+        gh_enemy202_is_room_supported_profile(&enemy->entry.request,work->room)&&
+        !word(p+0x6ec)&&!enemy->timers.held&&!enemy->timers.room_weapon_handle&&
+        !enemy->timers.room_weapon_stage&&registered_motion(&s->runtime);
+    if((!em27&&!r102_em00&&!arena&&!owned_short&&(work->room!=0x100||word(p+0x564)!=0x200||half(p+0x640)!=20))||
        !s->player||!s->player->bytes||s->player->size<0x55c)
         return stop(s,0x236190,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage)s->substate67_stage=ENTER;
@@ -10659,7 +10679,7 @@ static gh_actor_motion_status advance_em00_substate4d_00236190(gh_enemy202_move 
                 return stop(s,0x2361e0,GH_ACTOR_MOTION_BOUNDS);
             p[0x1864]=0;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
-                call,motion,&motion->b,word(resource->bytes+0x518),word(resource->bytes+0x51c),0,0,0,!em27&&!r102_em00&&!arena);
+                call,motion,&motion->b,word(resource->bytes+0x518),word(resource->bytes+0x51c),0,0,0,owned_short||(!em27&&!r102_em00&&!arena));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

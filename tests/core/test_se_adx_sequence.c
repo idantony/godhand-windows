@@ -645,7 +645,7 @@ static void check_r200_stamp2_surface_cue(gh_audio_registry *registry,gh_disc *d
     }
     /* Baselines include the three individually proven states. Following
      * entries vary state/phase/subphase without changing the original cue. */
-    const uint32_t states[]={0x00011500,0x01010800,0x00011300,0x02010800,0x00031300,0x01030900};
+    const uint32_t states[]={0x00011500,0x01010800,0x00011300,0x02010800,0x00031300,0x01030900,0x00001101,0x00011101};
     recorded_voice baseline[2]={{0}};
     for(unsigned i=0;i<sizeof(states)/sizeof(states[0]);i++){
         memcpy(raw+0x2f4,&states[i],4);
@@ -923,6 +923,181 @@ static void check_r200_stamp2_core8d(gh_audio_registry *registry,gh_disc *disc,
     }
 }
 
+/* Real CORE2B bytes from startup bank0; only the isolated caller's observed
+ * HP/state prefix differs. No fabricated sample or device completion. */
+typedef struct {
+    gh_game_scene_tables tables;
+    gh_sound_control *control;
+} recoil_probe_context;
+
+static gh_voice_status recoil_probe(void *context,const float position[4],int update,
+    gh_se_attached_environment *environment,uint32_t *frontier)
+{
+    recoil_probe_context *probe=context;
+    const gh_voice_status status=surface_probe(&probe->tables,position,update,environment,frontier);
+    environment->sound_flags_ac=&probe->control->flags_ac;
+    environment->sound_flags_b0=&probe->control->flags_b0;
+    return status;
+}
+
+static void check_r200_live_core_swing(gh_audio_registry *registry,gh_disc *disc,
+    gh_sound_control *control,const void *elf,size_t elf_bytes)
+{
+    size_t ses_bytes;
+    uint8_t *ses=read_asset(disc,"se/em1a.ses",&ses_bytes);
+    gh_audio_token token;
+    CHECK(!gh_audio_commit_se_with_external_index(registry,1,ses,ses_bytes,disc,&token)&&gh_audio_token_complete(registry,token));
+    free(ses);
+    const gate_clip_case recoil={0x2e,10,1,2,48,83968,141322,125551};
+    const uint64_t recoil_hash=reference_clip_hash(registry,disc,elf,elf_bytes,"se/core.afs",0,&recoil,0,0);
+    /* Sound-operation caller fixture from the real replay's typed fields.
+     * Full EntryEm provenance is covered by that replay, not fabricated here. */
+    gh_boot_work work={.room=0x200};uint8_t actor[0x1980]={0};
+    gh_actor_model model_value={.bound=1,.parts_ready=1,.work=&work,
+        .root={.bytes=actor,.size=sizeof(actor),.alias_f0=actor+0xb0,.original_vtable214=0x4479c8}};
+    gh_actor_model *model=&model_value;model->native_identity=model;
+    uint8_t *raw=actor;
+    memcpy(raw+0x2fe,&(const uint16_t){0x201},2);
+    memcpy(raw+0x564,&(const uint32_t){0x21a},4);
+    memcpy(raw+0x2f4,&(const uint32_t){0x0301},4);
+    memcpy(raw+0x548,&(const uint32_t){96},4);
+    memcpy(raw+0x17b4,&(const uint32_t){80},4);
+    memcpy(raw+0x16d0,&(const uint32_t){0x04201002},4);
+    memcpy(raw+0x5a8,&(const uint32_t){0x3dcccccd},4);
+    memcpy(model->root.alias_f0,(const float[]){3,0,0,1},16);
+    uint8_t saved[0x1980];CHECK(model->root.size==sizeof(saved));memcpy(saved,raw,sizeof(saved));
+    const uint16_t room=model->work->room;
+    const uint32_t vtable=model->root.original_vtable214;
+    for(unsigned cue=0;cue<4;++cue){
+    recorded_voice reference={0};gh_se_voice_info baseline={0};
+    recoil_probe_context probe={.control=control};
+    for(unsigned test=0;test<15;++test){
+        memcpy(raw,saved,sizeof(saved));work.room=room;model->root.original_vtable214=vtable;
+        if(test)memcpy(raw+0x54a,&(const uint16_t){16},2);
+        switch(test){
+        case 2:raw[0x640]=1;break;
+        case 3:memcpy(raw+0x564,&(const uint32_t){0x202},4);break;
+        case 4:memcpy(raw+0x2fe,&(const uint16_t){0x202},2);break;
+        case 5:work.room=0x102;break;
+        case 6:raw[0x1650]=1;break;
+        case 7:memcpy(raw+0x2f4,&(const uint16_t){0x0401},2);break;
+        case 8:raw[0x2f6]=2;break;
+        case 9:raw[0x2f7]=1;break;
+        case 10:memcpy(raw+0x17b4,&(const uint32_t){79},4);break;
+        case 11:memcpy(raw+0x16d0,&(const uint32_t){0x04200002},4);break;
+        case 12:model->root.original_vtable214=0x41d220;break;
+        case 13:memcpy(raw+0x54a,&(const uint16_t){0xffff},2);break;
+        default:break;
+        }
+        const int16_t bank=cue>=2?1:0;
+        const int16_t program=test==14?0x0b:(cue==0?0x2b:cue==1?0x2e:0x0c);
+        const unsigned variant=cue==3?1:0;
+        const unsigned before=transport.count;
+        gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
+        CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));
+        uint32_t handle=0;
+        gh_voice_status status=gh_se_voice_request_attached(voices,model,&handle,model,-1,test==14?1:bank,program,0,0,
+            recoil_probe,&probe,fixed_local_variant,(void *)&variant,&handle);
+        if(test>=2){
+            if(!status&&handle)status=gh_sound_control_flush_se_002ca5d8(control,voices);
+            CHECK(status==GH_VOICE_UNSUPPORTED&&transport.count==before);
+            CHECK(!gh_se_voice_abort_attached_owner(voices,model));
+        }else{
+            if(status)fprintf(stderr,"CORE2B test%u request=%u frontier=%X\n",test,status,gh_se_voice_frontier(voices));
+            CHECK(!status&&handle);
+            gh_se_voice_info info=voice_info(voices,handle);
+            CHECK(info.pending&&info.bank==bank);
+            if(cue==0)CHECK(info.program==0x2b&&info.sample_slot==32&&info.rate==22050&&info.adsr1==0x80ff&&info.adsr2==0x5fc0);
+            if(cue>=2)CHECK(info.program==(cue==3?0x0d:0x0c)&&info.rate==11025);
+            uint32_t duplicate=99;
+            CHECK(!gh_se_voice_request_attached(voices,model,&duplicate,model,-1,test==14?1:bank,program,0,0,
+                recoil_probe,&probe,fixed_local_variant,(void *)&variant,&duplicate)&&!duplicate&&model->sound_borrowers==1);
+            if(test==1){
+                transport.fail_next=1;
+                CHECK(gh_sound_control_flush_se_002ca5d8(control,voices)==GH_VOICE_PLATFORM&&
+                    transport.count==before&&voice_info(voices,handle).pending);
+                raw[0x2f6]=1; /* Original deferred setup can observe phase1. */
+            }
+            status=gh_sound_control_flush_se_002ca5d8(control,voices);
+            if(status)fprintf(stderr,"CORE2B test%u flush=%u frontier=%X\n",test,status,gh_se_voice_frontier(voices));
+            CHECK(!status);
+            info=voice_info(voices,handle);
+            CHECK(!info.pending&&info.native_voice&&transport.count==before+1);
+            const recorded_voice actual=transport.voices[info.native_voice-1];
+            CHECK(actual.channels==(cue==1?2:1)&&actual.frames&&!actual.loop_frames);
+            if(cue==1)CHECK(actual.frames==125551&&actual.hash==recoil_hash);
+            if(!test){reference=actual;baseline=info;}
+            else {
+                CHECK(actual.frames==reference.frames&&actual.hash==reference.hash&&
+                       actual.gain==reference.gain&&actual.right_gain==reference.right_gain&&
+                       info.pitch_q12==baseline.pitch_q12&&(cue==1||info.level_q14==baseline.level_q14));
+            }
+            printf("PASS R200 recoil cue%u HP%u PCM%016llx frames%zu pitch%u\n",
+                cue,test?16:0,(unsigned long long)actual.hash,actual.frames,info.pitch_q12);
+        }
+        gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
+    }
+    }
+    memcpy(raw,saved,sizeof(saved));work.room=room;model->root.original_vtable214=vtable;
+    CHECK(!model->sound_borrowers);
+    puts("PASS actual recoil group live/dead byte-identical PCM; invalid owners/state/unrelated1:0B rejected; duplicate and failed transport retry");
+}
+
+static void check_r200_stamp2_reaction_group(gh_audio_registry *registry,gh_disc *disc,
+    gh_sound_control *control,const void *elf,size_t elf_bytes)
+{
+    size_t ses_bytes;uint8_t *ses=read_asset(disc,"se/em00.ses",&ses_bytes);gh_audio_token token;
+    CHECK(!gh_audio_commit_se_with_external_index(registry,8,ses,ses_bytes,disc,&token)&&gh_audio_token_complete(registry,token));free(ses);
+    gh_test_r200_entry *fixture=gh_test_r200_entry_create(disc,2);
+    gh_actor_model *model=&fixture->entry->initialize.model.model;uint8_t *raw=model->root.bytes;
+    uint8_t saved[0x1980];CHECK(model->root.size==sizeof(saved));memcpy(saved,raw,sizeof(saved));
+    memcpy(model->root.alias_f0,(const float[]){3,0,0,1},16);
+    memcpy(raw+0x5a8,&(const float){1},4);memcpy(raw+0x17b4,&(const uint32_t){10},4);
+    memcpy(raw+0x548,&(const uint32_t){0x00560060},4);
+    const unsigned words[]={0,1,2,3,0xffffffffu};recorded_voice reference[2]={{0}};
+    for(unsigned i=0;i<5;++i){
+        memcpy(raw+0x2f4,&(const uint32_t){0x1101},4);
+        surface_retry_context random={.variant=words[i]};recoil_probe_context probe={.control=control};
+        gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
+        CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));uint32_t handle=0;
+        const unsigned before=transport.count,variant=words[i]%2;
+        CHECK(!gh_se_voice_request_attached(voices,model,&handle,model,-1,8,0,0,0,
+            recoil_probe,&probe,surface_retry_variant,&random,&handle)&&handle);
+        gh_se_voice_info cue=voice_info(voices,handle);
+        CHECK(cue.pending&&cue.bank==8&&cue.program==(int16_t)variant&&cue.rate==11025&&
+            cue.adsr1==0x80ff&&cue.adsr2==0x5fcb&&cue.attached_model==model&&model->sound_borrowers==1);
+        uint32_t duplicate=99;
+        CHECK(!gh_se_voice_request_attached(voices,model,&duplicate,model,-1,8,0,0,0,
+            recoil_probe,&probe,surface_retry_variant,&random,&duplicate)&&!duplicate&&model->sound_borrowers==1);
+        if(i==4){transport.fail_next=1;CHECK(gh_sound_control_flush_se_002ca5d8(control,voices)==GH_VOICE_PLATFORM&&
+            voice_info(voices,handle).pending&&transport.count==before);raw[0x2f6]=1;}
+        CHECK(!gh_sound_control_flush_se_002ca5d8(control,voices));cue=voice_info(voices,handle);
+        CHECK(!cue.pending&&cue.native_voice&&transport.count==before+1);
+        const recorded_voice actual=transport.voices[cue.native_voice-1];
+        CHECK(actual.channels==1&&actual.frames&&!actual.loop_frames);
+        if(i<2)reference[variant]=actual;
+        else CHECK(actual.frames==reference[variant].frames&&actual.hash==reference[variant].hash);
+        printf("PASS R200 row600 local8:0 word%u resolves%u actual PCM%016llx frames%zu pitch%u draws%u\n",
+            words[i],variant,(unsigned long long)actual.hash,actual.frames,cue.pitch_q12,random.draws);
+        gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
+    }
+    for(unsigned test=0;test<8;++test){
+        memcpy(raw+0x2f4,&(const uint32_t){0x1101},4);raw[0x640]=2;raw[0x1650]=0;
+        memcpy(raw+0x17b4,&(const uint32_t){10},4);memcpy(raw+0x548,&(const uint32_t){0x00560060},4);
+        if(test==0)raw[0x640]=3;if(test==1)raw[0x1650]=1;if(test==2)raw[0x2f6]=2;
+        if(test==3)raw[0x2f7]=1;if(test==4)memcpy(raw+0x17b4,&(const uint32_t){11},4);
+        if(test==5)memcpy(raw+0x548,&(const uint32_t){96},4);
+        gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
+        recoil_probe_context probe={.control=control};unsigned variant=0;uint32_t handle=0;
+        const gh_voice_status rejected=gh_se_voice_request_attached(voices,model,&handle,model,-1,test==6?7:8,test==7?2:0,0,0,
+            recoil_probe,&probe,fixed_local_variant,&variant,&handle);
+        CHECK((rejected==GH_VOICE_UNSUPPORTED||(test==6&&!rejected))&&!handle);
+        gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
+    }
+    memcpy(raw,saved,sizeof(saved));gh_test_r200_entry_destroy(fixture);
+    puts("PASS genuine registered R200 row600 reaction0/1 PCM, boundary variant words, duplicate/retry/deferred phase1 and invalid sources; authored AA records use existing material path");
+}
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -969,8 +1144,10 @@ int main(int argc,char **argv)
     check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes);
     check_r200_em0c_attack(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_core87(registry,disc,&control,elf,elf_bytes);
+    check_r200_live_core_swing(registry,disc,&control,elf,elf_bytes);
     check_r200_jmp3_unlock(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_attack(registry,disc,&control,elf,elf_bytes);
+    check_r200_stamp2_reaction_group(registry,disc,&control,elf,elf_bytes);
     ses=read_asset(disc,"se/r105.ses",&ses_bytes);
     CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
         gh_audio_token_complete(registry,token));

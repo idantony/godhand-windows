@@ -534,6 +534,26 @@ static int r103_heavy_recoil_collateral(const gh_enemy_actor *enemy,
         half(p+0x2f4)==0x0301&&(p[0x2f6]==1||p[0x2f6]==2)&&!p[0x2f7];
 }
 
+/* The live R200 holder's existing 262750 body Give2E reaches the same
+ * environment Take arithmetic as the already supported R103 recoil pair. */
+static int r200_heavy_recoil_collateral(const gh_enemy202_hit_call *call,
+    const gh_enemy_actor *enemy,const gh_title_player_view *source,uint32_t power)
+{
+    const gh_enemy_entry *entry=&enemy->entry;
+    const uint8_t *target=entry->object.view.bytes;
+    if(!entry->b.work||!gh_enemy201_is_r200_entry(&entry->request,entry->b.work->room)||
+       entry->request.entry_number!=2||entry->request.dependency_kind!=0x200||
+       half(target+0x2fe)!=0x201||word(target+0x564)!=0x200||half(target+0x640)!=2||
+       target[0x1650]||!source||source==&entry->object.view||!source->bytes||
+       source->size<0x17b8||source->original_vtable214!=0x4479c8||power!=10)return 0;
+    const uint8_t *p=source->bytes;
+    return word(p+0x214)==0x4479c8&&half(p+0x2fe)==0x201&&word(p+0x564)==0x21a&&
+        !half(p+0x640)&&!p[0x1650]&&half(p+0x54a)>0&&half(p+0x54a)<0x8000u&&
+        word(p+0x17b4)==80&&(word(p+0x16d0)&0x1000u)&&
+        half(p+0x2f4)==0x0301&&(p[0x2f6]==1||p[0x2f6]==2)&&!p[0x2f7]&&
+        (call->phase||(half(target+0x2f4)==0x6b00&&target[0x2f6]==1&&!target[0x2f7]));
+}
+
 static gh_actor_motion_status enemy_receive_sound(gh_enemy202_hit_call *call,
     gh_enemy_actor *enemy, int16_t bank, uint16_t program, uint32_t *frontier)
 {
@@ -599,7 +619,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int explosive=barrel||grenade;
     /* R200's catapult impact sphere gives the original effect 52 with power 20. */
     const int catapult = r200_catapult_contact(enemy,body,source);
-    const int recoil = enemy && r103_heavy_recoil_collateral(enemy,source,power);
+    const int recoil = enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
+        r200_heavy_recoil_collateral(call,enemy,source,power));
     const int arena_counter = recoil || (enemy && r103_counter_collateral(enemy,source,power));
     const int devil_contact = enemy && r100_devil_contact(enemy,source,power);
     const uint16_t receiver_state=half(p+0x2f4);
@@ -2291,7 +2312,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const gh_title_player_view *recoil_source=NULL;
     const int recoil=call->effect==0x2e&&word(body->bytes+0x40)==UINT32_MAX&&
         !gh_hitarea_object_last_hit_actor(body,&recoil_source)&&
-        r103_heavy_recoil_collateral(enemy,recoil_source,word(body->bytes+0x4c));
+        (r103_heavy_recoil_collateral(enemy,recoil_source,word(body->bytes+0x4c))||
+         r200_heavy_recoil_collateral(call,enemy,recoil_source,word(body->bytes+0x4c)));
     const gh_title_player_view *catapult_source=NULL;
     const int catapult=call->effect==0x52&&reaction==0x0801&&!p[0x2f6]&&p[0x2f7]==2&&
         !gh_hitarea_object_last_hit_actor(body,&catapult_source)&&

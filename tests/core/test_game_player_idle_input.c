@@ -8,6 +8,28 @@
 static void put(void*p,uint32_t v){memcpy(p,&v,4);}static uint32_t w(const void*p){uint32_t v;memcpy(&v,p,4);return v;}
 typedef struct {unsigned calls;int fail;} effect;
 static gh_player_frame_status create(void*o,const gh_player_frame_effect_request*r,uint32_t*f){effect*s=o;s->calls++;C(r->kind==0x2e&&r->mode==0xffffffffu&&!r->argument3&&!r->parameter_bits&&r->selector==-1);if(s->fail){*f=0x306528;return GH_PLAYER_FRAME_UNSUPPORTED;}return GH_PLAYER_FRAME_OK;}
+static void check_idle_circle(gh_player_idle_input_bindings *bindings)
+{
+ const uint16_t rooms[]={0x100,0x103,0x104,0x200};
+ uint8_t *player=bindings->frame.player->view.bytes;
+ struct {uint8_t stick;uint32_t angle,flags,expected_set;uint8_t substate,variant;} cases[]={
+  {0,0,0,2,11,0}, {1,0x4016cbe4u,0,2,11,0}, {1,0x4016cbe5u,0,5,11,0},
+  {0,0,0x8000,0,12,2}, {1,0x4016cbe5u,0x8000,5,11,0}
+ };
+ for(unsigned i=0;i<sizeof(rooms)/sizeof(rooms[0]);i++){
+  bindings->frame.work->room=rooms[i];
+  for(unsigned j=0;j<sizeof(cases)/sizeof(cases[0]);j++){
+   gh_player_idle_input input={.b=*bindings,.source_bindings=bindings,.phase=7,.bound=1};
+   int result=-1;
+   player[0x623]=1;player[0x61f]=cases[j].stick;
+   put(player+0x608,cases[j].angle);put(player+0x15f4,cases[j].flags);
+   put(player+0x5e0,0x00040003);put(player+0x2f4,0xaabbccdd);
+   C(!gh_game_player_idle_input_00123938(&input,bindings,&result)&&result==1);
+   C(w(player+0x2f4)==((uint32_t)cases[j].variant<<24|((uint32_t)cases[j].substate<<8)));
+   C(w(player+0x5e0)==(cases[j].substate==12?0x00040003u:cases[j].expected_set<<16));
+  }
+ }
+}
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t index;gh_disc_entry entry;C(!gh_disc_find(d,"st1/r100.dat",&index)&&!gh_disc_entry_at(d,index,&entry));uint8_t*data=malloc((size_t)entry.size);C(data&&!gh_disc_read(d,index,0,data,(size_t)entry.size));gh_disc_close(d);gh_bundle room;C(!gh_bundle_open(data,(size_t)entry.size,&room));gh_heap*heap;C(!gh_heap_create(16*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));gh_game_init_state*init=calloc(1,sizeof(*init));C(init);uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_game_title_player player={0};C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));gh_boot_work work={0};uint8_t*wb=(uint8_t*)&work;wb[0x5b1]=1;effect fx={0,1};gh_player_idle_input_bindings b={.frame={.player=&player,.work=&work,.init=init,.current_player=&player.view,.auxiliary_bindings_known=1,.effect_create=create,.effect_context=&fx},.targets={.pools=&pools,.player=&player.view}};put(init->heat,0x42c80000);put(init->heat+12,0x42480000);int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};for(unsigned i=0;i<4;i++){memset(raw+0x2f4,0,4);put(raw+0x15f4,0);init->heat[0x10]=0;fx.calls=0;fx.fail=1;gh_player_idle_input s={0};int result=17;C(!fesetround(modes[i]));feclearexcept(FE_ALL_EXCEPT);feraiseexcept(FE_DIVBYZERO);int except=fetestexcept(FE_ALL_EXCEPT);C(gh_game_player_idle_input_00123938(&s,&b,&result)==GH_PLAYER_FRAME_UNSUPPORTED&&s.frontier==0x306528&&s.phase==2&&fx.calls==1&&result==17&&(w(raw+0x15f4)&0x20));C(gh_game_player_idle_input_00123938(&s,&b,&result)==GH_PLAYER_FRAME_UNSUPPORTED&&fx.calls==2&&s.phase==2);fx.fail=0;C(!gh_game_player_idle_input_00123938(&s,&b,&result)&&!result&&fx.calls==3&&s.phase==100&&!s.pickup.handle&&!s.interaction.handle&&(w(raw+0x15f4)&0x500)==0x500&&fegetround()==modes[i]&&fetestexcept(FE_ALL_EXCEPT)==except);C(gh_game_player_idle_input_00123938(&s,&b,&result)==GH_PLAYER_FRAME_BUSY&&fx.calls==3);}
  C(!fesetround(FE_TONEAREST));gh_player_idle_input persistent={0};persistent.pickup.handle=77;C(!gh_player_idle_input_begin(&persistent)&&persistent.pickup.handle==77);put(raw+0x15f4,0x10);put(init->heat+4,0x41200000);put(init->heat+8,0x41200000);put(init->heat+12,0x40400000);init->heat[0x10]=1;gh_player_idle_input depleted={0};int result=17;C(!gh_game_player_idle_input_00123938(&depleted,&b,&result)&&result==1&&!init->heat[0x10]&&w(init->heat+8)==0x40e00000&&raw[0x2f5]==9&&w(raw+0x54c)==0x40400000);memset(raw+0x2f4,0,4);put(raw+0x15f4,0x20);put(init->heat+4,0x42c80000);put(init->heat+12,0x42480000);put(wb+8,2);gh_player_idle_input activate={0};C(!gh_game_player_idle_input_00123938(&activate,&b,&result)&&result==1&&raw[0x2f5]==8&&w(init->heat+0x14)==1);put(wb+8,0);memset(raw+0x2f4,0,4);raw[0x627]=1;gh_player_idle_input dodge={0};C(!gh_game_player_idle_input_00123938(&dodge,&b,&result)&&result==1&&raw[0x2f5]==6&&!raw[0x2f7]);raw[0x627]=0;memset(raw+0x2f4,0,4);raw[0x2f5]=1;put(wb+0x5d8,0x2000000);uint16_t hp=1;memcpy(raw+0x54a,&hp,2);gh_player_idle_input modal={0};result=17;C(gh_game_player_idle_input_00123938(&modal,&b,&result)==GH_PLAYER_FRAME_UNSUPPORTED&&modal.frontier==0x2c2b58&&result==17&&raw[0x2f5]==1);put(init->enemies+0x514,1);C(!gh_game_player_idle_input_00123938(&modal,&b,&result)&&result==1&&!raw[0x2f5]&&(w(raw+0x15f4)&0x100));/* A bounded caller continuation fixture starts AFTER real Step/rootdelta;
   * it tests ordering, not a claim that the full108AB0 frame completed. */
@@ -45,4 +67,5 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  circle=(gh_player_idle_input){.b=b,.source_bindings=&b,.phase=4,.bound=1};
  result=17;
  C(!gh_game_player_idle_input_00123938(&circle,&b,&result)&&!result&&raw[0x2f5]==0);
+ check_idle_circle(&b);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));free(init);free(data);puts("PASS R100 same registry idle-input: pending2E retry,4FEnv, Heat minimum/state9,ready8,dodge6,modal preciseDoorquery then originalskipgate");return 0;}

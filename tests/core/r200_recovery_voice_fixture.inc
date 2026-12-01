@@ -24,36 +24,45 @@ static gh_voice_status recovery_probe(void *ctx,const float position[4],int upda
   .listener_matrix_d0={0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000}};
  return GH_VOICE_OK;
 }
-static void verify_recovery_voice(gh_enemy_ems_live *live,gh_disc *disc,int local)
+typedef struct {
+ int16_t bank, program;
+ const char *asset;
+ unsigned slot, sample_offset, rate;
+} recovery_cue;
+
+static void verify_recovery_voice(gh_enemy_ems_live *live,gh_disc *disc,const recovery_cue *cue,
+ uint32_t motion_state)
 {
  gh_audio_registry *registry;gh_se_voice_engine *voices;gh_se_mix mix;
  C(!gh_audio_registry_create(&registry)&&!gh_audio_startup_load(registry,disc));
- if(local){
-  size_t n;void *data=load(disc,"se/em1a.ses",&n);gh_audio_token token;
-  C(!gh_audio_commit_se(registry,1,data,n,&token));free(data);
+ if(cue->asset){
+  size_t n;
+  void *data=load(disc,cue->asset,&n);
+  gh_audio_token token;
+  C(!gh_audio_commit_se_with_external_index(registry,cue->bank,data,n,disc,&token));
+  C(gh_audio_token_complete(registry,token));
+  free(data);
  }
  C(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE));
  memset(&voice_record,0,sizeof(voice_record));
  C(!gh_se_voice_create(registry,(gh_audio_output *)&voice_record,&mix,&voices)&&
    !gh_se_voice_bind_pitch_reference(voices,disc));
  gh_actor_model *model=live->model;uint8_t *p=model->root.bytes;
- uint32_t state=word(p+0x2f4);put(p+0x2f4,0x00026c00);
- const int16_t bank=local?1:0,program=local?0x0b:0x8d;uint32_t handle=0;
+ uint32_t state=word(p+0x2f4);put(p+0x2f4,motion_state+0x10000);
+ const int16_t bank=cue->bank,program=cue->program;uint32_t handle=0;
  uint8_t descriptor[48];gh_sound_span sample,tail;
  C(!gh_audio_get_program(registry,bank,program,0,descriptor));
  const unsigned slot=descriptor[4]|(unsigned)descriptor[5]<<8;
- C(slot==(local?9u:92u)&&!gh_audio_sample_at(registry,bank,slot,&sample,&tail)&&sample.size==16);
- C(word(sample.data)==(local?0x12830u:0x95340u)&&
-   word(sample.data+4)==(local?11025u:16000u));
- /* Same pending request retries: phase2, variant1 and unpublished owner
-  * cannot be used as substitutes for the observed registered phase1 owner. */
+ C(slot==cue->slot&&!gh_audio_sample_at(registry,bank,slot,&sample,&tail)&&sample.size==16);
+ C(word(sample.data)==cue->sample_offset&&word(sample.data+4)==cue->rate);
+ /* Retry the same request after correcting its phase, variant and owner. */
  C(gh_se_voice_request_attached(voices,live,&handle,model,-1,bank,program,0,0,
    recovery_probe,NULL,NULL,NULL,&handle)==GH_VOICE_UNSUPPORTED&&
    gh_se_voice_frontier(voices)==0x2cbf78&&!voice_record.plays);
- put(p+0x2f4,0x01016c00);
+ put(p+0x2f4,motion_state+0x1000000);
  C(gh_se_voice_request_attached(voices,live,&handle,model,-1,bank,program,0,0,
    recovery_probe,NULL,NULL,NULL,&handle)==GH_VOICE_UNSUPPORTED&&!voice_record.plays);
- put(p+0x2f4,0x00016c00);live->enemy202->entry.published=0;
+ put(p+0x2f4,motion_state);live->enemy202->entry.published=0;
  C(gh_se_voice_request_attached(voices,live,&handle,model,-1,bank,program,0,0,
    recovery_probe,NULL,NULL,NULL,&handle)==GH_VOICE_UNSUPPORTED&&!voice_record.plays);
  live->enemy202->entry.published=1;

@@ -1304,6 +1304,15 @@ static int r101_side_long_grab_attacker(const gh_game_services *s,const gh_enemy
      (u32(actor+0x564)==0x203&&(u32(actor+0x640)&0xffffu)==0x28));
 }
 
+/* 2358C4 passes a live attacker with type 2. The original receiver borrows
+ * that attacker's 520/524 motion pair from the same resource in 23A300. */
+static int registered_short_grab_owner(const gh_game_services *s,const gh_enemy_actor *enemy)
+{
+ if(!enemy||enemy->entry.b.init!=s->b.init||enemy->entry.b.work!=s->b.work)return 0;
+ return gh_enemy_ems_unarmed_em00_take_model(s->enemies,&enemy->entry.object.view)==
+     &enemy->entry.initialize.model.model;
+}
+
 static int player_motion_request_matches(gh_game_services*s,const gh_player_motion_request*r){
  if(!r||r->player!=&s->title_player||r->model!=&s->player_model||
     r->work!=s->b.work||r->rate!=s->b.rate)return 0;
@@ -1331,6 +1340,7 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
  const int short_grab=selector==0xa&&
      (original_em27_grab_attacker(s,live.enemy202)||r102_em00_grab_attacker(s,live.enemy202)||
       r102_east_grab_attacker(s,live.enemy202)||r102_area11_short_grab_attacker(s,live.enemy202)||arena);
+ const int owned_short=selector==0xa&&!short_grab&&registered_short_grab_owner(s,live.enemy202);
  const int em0a_grab=selector==8&&(r102_gate_em0a_grab_attacker(s,live.enemy202)||
      r103_grab_attacker(s,live.enemy202,0x20a));
  const int r104_grab=selector==9&&
@@ -1339,7 +1349,7 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
  const int em27_counter=counter&&original_em27_grab_attacker(s,live.enemy202)&&s->b.work->room==0x101;
  const int r102_counter=counter&&(r102_em00_grab_attacker(s,live.enemy202)||
      r102_east_grab_attacker(s,live.enemy202)||r102_area11_short_grab_attacker(s,live.enemy202));
- if(s->b.work->room!=0x100&&!long_grab&&!short_grab&&!em0a_grab&&!r104_grab&&
+ if(s->b.work->room!=0x100&&!long_grab&&!short_grab&&!owned_short&&!em0a_grab&&!r104_grab&&
     !r102_counter&&!em27_counter&&!(arena&&counter))return 0;
  const int em0a_receiver=selector==8&&(s->b.work->room==0x100||em0a_grab);
  if(p[0x2f4]==1&&(phase==0||phase==2||phase==4)&&(em0a_receiver||r104_grab)){
@@ -1369,7 +1379,7 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
   r->motion_offset==u32(resource->bytes+row)&&
   r->sequence_candidate_offset==u32(resource->bytes+row+4)&&
   !r->start_frame_bits&&r->blend_frames==(phase>=4?3u:0u)&&!r->flags&&
-  r->release_previous_sequence==(s->b.work->room==0x100||long_grab||r102_counter||em27_counter||(arena&&counter));
+  r->release_previous_sequence==(s->b.work->room==0x100||owned_short||long_grab||r102_counter||em27_counter||(arena&&counter));
 }
 static gh_player_init_status actor_sound_prepare(gh_game_services*s,gh_actor_attached_sound*sound,uint32_t*frontier){
  if(!s->b.voices)return GH_PLAYER_INIT_OK; /*unbound legacy fixture stays strict on real sound*/
@@ -6621,6 +6631,8 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int r102_em00=r102_em00_grab_attacker(s,enemy);
  const int east_em00=r102_east_grab_attacker(s,enemy);
  const int west_em00=r102_area11_short_grab_attacker(s,enemy);
+ const int owned_short=argument==2&&registered_short_grab_owner(s,enemy)&&
+     u32(enemy->entry.object.view.bytes+0x2f4)==0x4d00;
  const int arena=r103_grab_attacker(s,enemy,0x200);
  const int arena_em03=r103_grab_attacker(s,enemy,0x203);
  const int boss_em14=r103_grab_attacker(s,enemy,0x214);
@@ -6629,7 +6641,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int em0a_grab=r102_gate_em0a_grab_attacker(s,enemy)||r103_grab_attacker(s,enemy,0x20a);
  const int r104=enemy&&gh_enemy203_is_r104_entry(&enemy->entry.request,s->b.work->room);
  if(!p||s->title_player.view.size<0x1660||
-    (s->b.work->room!=0x100&&!em27&&!r102_em00&&!east_em00&&!west_em00&&!long_grab&&!arena&&!arena_em03&&
+    (s->b.work->room!=0x100&&!em27&&!r102_em00&&!east_em00&&!west_em00&&!owned_short&&!long_grab&&!arena&&!arena_em03&&
      !em0a_grab&&!boss_em14&&!boss_em15&&!r104)||
     !enemy||enemy->entry.b.init!=s->b.init||!enemy->entry.published){
   *frontier=0x129718;
@@ -6650,7 +6662,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
          !attacker[0x2f6]&&!attacker[0x2f7])selector=9;
  else if(argument==7&&boss_em15&&!attacker[0x2f4]&&attacker[0x2f5]==0x52&&
          !attacker[0x2f6]&&!attacker[0x2f7])selector=0xf;
- else if(argument==2&&((dependency==0x200&&attacker[0x640]==20)||r102_em00||em27||arena||
+ else if(argument==2&&(owned_short||(dependency==0x200&&attacker[0x640]==20)||r102_em00||em27||arena||
          ((east_em00||west_em00)&&!attacker[0x2f4]))&&attacker[0x2f5]==0x4d)selector=0xa;
  else if(argument==3&&((dependency==0x203&&attacker[0x640]==19)||
          ((long_grab||arena_em03||r100_wave_em02_grab_attacker(s,enemy))&&!attacker[0x2f4])||

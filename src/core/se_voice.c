@@ -298,7 +298,14 @@ static int enemy_reaction_profile(const struct voice *v,int16_t bank,int16_t pro
      root->original_vtable214==0x4479c8&&root->size>=0x17b8&&h(actor+0x2fe)==0x201&&
      w(actor+0x564)==0x202&&h(actor+0x640)==1&&!actor[0x1650]&&state==0x0101&&phase<=1&&
      !actor[0x2f7]&&(w(actor+0x17b4)==24||w(actor+0x17b4)==12);
-  if(!catapult&&!r200_triangle&&h(actor+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03&&!arena_em0a&&!arena_boss)return 0;
+  /* 258D80 queues SoundNo before row600 for the genuine Give2E victim.
+   * Keep the existing EM00 descriptor/sample and MT-variant contract. */
+  const int r200_recoil=bank==8&&v->requested_bank==8&&v->part_index==-1&&
+     gh_enemy_entry_model_is_r200(v->model)&&root->size>=0x17b8&&
+     h(actor+0x640)==2&&w(actor+0x564)==0x200&&!actor[0x1650]&&
+     state==0x1101&&phase<=1&&!actor[0x2f7]&&w(actor+0x17b4)==10&&
+     h(actor+0x54a)>0&&h(actor+0x54a)<0x8000u;
+  if(!catapult&&!r200_triangle&&!r200_recoil&&h(actor+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03&&!arena_em0a&&!arena_boss)return 0;
   dependency=arena_boss?0x214:w(root->bytes+0x564);
   if(!dependency)return 0;
   const int east_reaction=r102_east_em27_voice(v,1,0)||r102_east_em27_voice(v,0x1101,0)||
@@ -883,7 +890,7 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
      w(p+32)==0x00050005u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)&&
      (!sample||(w(sample)==0x5be0u&&w(sample+4)==16000u&&w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
  }
- /* R200 EM0C uses the dependency-loaded bank's native 06 cue in selector 6B. */
+ /* The original local clips for 6B and 6C share these bank descriptors. */
  if(bank==10&&program==6&&v->source_owner&&v->requested_bank==bank&&
     v->requested_program==program&&v->part_index==-1&&v->model&&v->model->work&&
     v->model->work->room==0x200){
@@ -891,7 +898,9 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
   const uint8_t *a=root->bytes;
   return a&&root->size>=0x642&&root->original_vtable214==0x4479c8&&
     h(a+0x2fe)==0x201&&w(a+0x564)==0x20c&&h(a+0x640)==0x0c&&
-    w(a+0x2f4)==0x00016b00u&&w(p)==0x0006000au&&w(p+4)==0x022a0005u&&
+    (w(a+0x2f4)==0x00016b00u||
+     (w(a+0x2f4)==0x00016c00u&&gh_enemy_entry_model_is_registered(v->model)))&&
+    w(p)==0x0006000au&&w(p+4)==0x022a0005u&&
     w(p+8)==0x250u&&w(p+12)==0x00200000u&&w(p+16)==0x007f007fu&&
     w(p+20)==0x005a0040u&&!w(p+24)&&w(p+28)==0x00060000u&&
     w(p+32)==0x00010085u&&w(p+36)==0x400u&&w(p+40)==0xffffu&&!w(p+44)&&
@@ -903,7 +912,9 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
   const gh_title_player_view *root=&v->model->root;
   const uint8_t *a=root->bytes;
   if(a&&root->size>=0x642&&root->original_vtable214==0x4479c8&&
-     h(a+0x2fe)==0x201&&w(a+0x564)==0x202&&h(a+0x640)==1&&w(a+0x2f4)==0x00016b00u){
+     h(a+0x2fe)==0x201&&w(a+0x564)==0x202&&h(a+0x640)==1&&
+     (w(a+0x2f4)==0x00016b00u||
+      (w(a+0x2f4)==0x00016c00u&&gh_enemy_entry_model_is_registered(v->model)))){
    unsigned slot=program==0x10?11u:program==0xb?9u:8u;
    const unsigned gain=program==0x10?0x007d007du:0x00730073u;
    const uint32_t offset=program==0x10?0x11010u:program==0xb?0xe360u:0xc9f0u;
@@ -1449,12 +1460,20 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
   const uint8_t *r102=r102_voice_actor(v);
   const int r102_em00=r102&&dependency==0x200&&h(r102+0x640)==11&&r102[0x1650]==5&&
     h(r102+0x2f4)==0x4d00&&r102[0x2f6]==1;
+  /* Same CORE AE short-hold cue on the registered unarmed EM00 owner.
+   * Authenticate publication/resource before borrowing the existing sample. */
+  const int registered_hold=r102&&v->requested_bank==0&&dependency==0x200&&
+    h(r102+0x2f4)==0x4d00&&r102[0x2f6]==1&&!r102[0x2f7]&&
+    !w(r102+0x6ec)&&!v->model->external_borrowers&&
+    gh_enemy_entry_model_is_registered(v->model)&&
+    v->model->enemy_entry->request.object_kind==0x202&&
+    v->model->enemy_entry->request.dependency_kind==0x200;
   const unsigned stamp=root->size>0x1650?h(actor+0x640):0;
   const int em0f_walk=dependency==0x20f&&root->size>0x1650&&v->model->work&&
      v->model->work->room==0x101&&v->part_index==-1&&actor[0x1650]==6&&
      (stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23)&&
      state==0x0500&&actor[0x2f6]==1&&!actor[0x2f7];
-  if(!r100&&!r102_em00&&!arena_hold&&!em0f_walk&&!r105_em27_voice_source(v)&&!r102_obstacle_voice_actor(v)&&
+  if(!r100&&!r102_em00&&!registered_hold&&!arena_hold&&!em0f_walk&&!r105_em27_voice_source(v)&&!r102_obstacle_voice_actor(v)&&
      r102_mount_voice_actor(v)<0)return 0;
   return h(p+4)==103&&w(p+6)==0x023c021c&&h(p+0xe)==0x10&&w(p+0x10)==0x00500050&&
     w(p+0x14)==0x005a0040&&w(p+0x18)==0x0100ff00&&w(p+0x1c)==0x00030000&&
@@ -1868,11 +1887,16 @@ static int core_enemy_turn_profile(const struct voice *v,int16_t bank,int16_t pr
       r104[0x2f6]==1&&
       (((h(r104+0x2f4)==0x0800||h(r104+0x2f4)==0x0b00)&&r104[0x2f7]<=1)||
        ((h(r104+0x2f4)==0x2100||h(r104+0x2f4)==0x4500)&&!r104[0x2f7])||r104_getup);
-  /* Both R200 opening clips can submit CORE8D during selector 6B. */
+  /* Authored recovery and turn clips submit CORE8D on the registered root. */
+  const uint32_t motion_state=w(actor+0x2f4);
+  const uint32_t actor_dependency=w(actor+0x564);
+  const int registered_turn_source=
+     ((motion_state==0x00016c00u&&(actor_dependency==0x20c||actor_dependency==0x202))||
+      (motion_state==0x01010800u&&actor_dependency==0x20c))&&
+     gh_enemy_entry_model_is_registered(v->model);
   const int r200_step=v->part_index==-1&&v->model->work&&v->model->work->room==0x200&&
       root->original_vtable214==0x4479c8&&h(actor+0x2fe)==0x201&&root->size>=0x642&&
-      ((w(actor+0x564)==0x20c&&w(actor+0x2f4)==0x00016c00u&&
-        gh_enemy_entry_model_is_registered(v->model))||
+      (registered_turn_source||
        (((w(actor+0x564)==0x20c&&h(actor+0x640)==0x0c)||
          (w(actor+0x564)==0x201&&(h(actor+0x640)==0x0d||
           h(actor+0x640)==6||h(actor+0x640)==7)))&&w(actor+0x2f4)==0x00016b00u)||
@@ -2022,8 +2046,13 @@ static int heavy_recoil_voice_source(const struct voice *v)
  if(v->source_owner&&model&&model->work&&model->work->room==0x200&&model->root.bytes&&
     model->root.size>=0x17b8&&model->root.original_vtable214==0x4479c8){
   const uint8_t *p=model->root.bytes;
+  const unsigned hp=h(p+0x54a);
+  /* 24F638 phase0 queues this existing group for the same living owner. */
+  const int live_recoil=hp&&hp<0x8000u&&
+      ((!v->requested_bank&&(v->requested_program==0x2b||v->requested_program==0x2e))||
+       (v->requested_bank==1&&v->requested_program==0x0c));
   if(h(p+0x2fe)==0x201&&!h(p+0x640)&&w(p+0x564)==0x21a&&
-     !p[0x1650]&&!h(p+0x54a)&&w(p+0x17b4)==80){
+     !p[0x1650]&&(!hp||live_recoil)&&w(p+0x17b4)==80){
    /* Same-frame wall contact can advance the already queued EM1A recoil PCM. */
    if(v->requested_bank==1&&v->requested_program==0x0c&&
       h(p+0x2f4)==0x0401&&p[0x2f6]==2&&p[0x2f7]<=1)

@@ -13,14 +13,34 @@ static gh_player_frame_status stop(gh_player_square_attack *s,uint32_t pc,gh_pla
 }
 
 /* 1FB830/1FB6C8 read the same active CoreSave combo fields. */
-static unsigned combo_limit(gh_core_save_view save,unsigned set)
+static int32_t combo_limit(gh_core_save_view save,unsigned set)
 {
- return set<6?word(save.bytes+0x1d0+set*0x24):0;
+ int32_t limit=0;
+ if(set<6)memcpy(&limit,save.bytes+0x1d0+set*0x24,sizeof(limit));
+ return limit;
 }
 static uint32_t combo_skill(gh_core_save_view save,unsigned set,unsigned slot)
 {
- return set<6&&slot<6&&slot<combo_limit(save,set)?
+ return set<6&&slot<6&&slot<(uint32_t)combo_limit(save,set)?
         word(save.bytes+0x1b0+set*0x24+slot*4):0;
+}
+
+typedef struct { uint8_t skill; uint16_t motion_row; uint32_t entry; } combo_motion;
+
+static const combo_motion *motion_for_skill(uint32_t skill)
+{
+ static const combo_motion entries[]={
+  {0,0xe0,0x126a58},{4,0x84,0x126bcc},{10,0xf0,0x126e40},{13,0x3f0,0x126f38},
+  {29,0x110,0x12749c},{37,0x2f8,0x1277ac},{52,0x574,0x127d24}
+ };
+ for(unsigned i=0;i<sizeof(entries)/sizeof(entries[0]);++i)
+  if(entries[i].skill==skill)return &entries[i];
+ return NULL;
+}
+
+int gh_player_combo_motion_supported(uint32_t skill)
+{
+ return motion_for_skill(skill)!=NULL;
 }
 
 static int elf_word(const gh_player_frame_bindings *b,uint32_t address,uint32_t *value)
@@ -57,20 +77,16 @@ gh_player_frame_status gh_player_square_attack_begin_00126918(
   if(!b->save.bytes||b->save.size<GH_CORE_SAVE_BYTES)
    return stop(s,0x1fb830,GH_PLAYER_FRAME_UNSUPPORTED);
   unsigned set=half(p+0x5e2),slot=half(p+0x5e0);
-  if(slot>=combo_limit(b->save,set))set=slot=0;
+  if((int32_t)slot>=combo_limit(b->save,set))set=slot=0;
   const uint32_t skill=combo_skill(b->save,set,slot);
-  static const struct { uint8_t skill; uint16_t motion_row; uint32_t entry; } square[]={
-   {0,0xe0,0x126a58},{4,0x84,0x126bcc},{10,0xf0,0x126e40},{13,0x3f0,0x126f38}
-  };
-  const int triangle=set==1&&!slot&&skill==29;
-  const int kick=b->work->room==0x103&&set==2&&!slot&&skill==0x25;
-  const int back_circle=(b->work->room==0x103||b->work->room==0x104)&&set==5&&!slot&&skill==52;
-  if(!triangle&&!kick&&!back_circle&&(set||slot>=sizeof(square)/sizeof(square[0])||skill!=square[slot].skill))
-   return stop(s,0x1269e0,GH_PLAYER_FRAME_UNSUPPORTED);
-  const uint32_t expected=back_circle?0x127d24:kick?0x1277ac:triangle?0x12749c:square[slot].entry;
-  const size_t motion_row=back_circle?0x574:kick?0x2f8:triangle?0x110:square[slot].motion_row;
+  /* ComboObj_startNext passes the saved skill ID to the global dispatch.
+   * Players can equip a supported skill in a different slot or set. */
+  const combo_motion *clip=motion_for_skill(skill);
+  if(!clip)return stop(s,0x1269e0,GH_PLAYER_FRAME_UNSUPPORTED);
+  const int triangle=skill==29,kick=skill==37,back_circle=skill==52;
+  const size_t motion_row=clip->motion_row;
   uint32_t dispatch,power;
-  if(!elf_word(b,0x41cb80+skill*4,&dispatch)||dispatch!=expected||
+  if(!elf_word(b,0x41cb80+skill*4,&dispatch)||dispatch!=clip->entry||
      !elf_word(b,0x3bc7d0+skill*0x14,&power))
    return stop(s,0x126a50,GH_PLAYER_FRAME_UNSUPPORTED);
   if(!b->resource||b->resource_bytes<motion_row+0x10u)

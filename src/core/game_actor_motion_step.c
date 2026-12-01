@@ -53,6 +53,13 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     rd(p+0x1644)==0x80000&&!half(p+0x640)&&!p[0x1650]&&!p[0x1651]&&
     p[0x2f4]==1&&p[0x2f6]==1&&!p[0x2f7]&&
     (!p[0x2f5]||(p[0x2f5]==3&&model->root.size>=0x17b8&&rd(p+0x17b4)==80)))return 0x48u;
+ /* 25002C sets bit8 before 157C18 for the genuine live 0301 recoil.
+  * It is a sample/advance flag, independent of the random mirror bit2. */
+ if(kind==0x201&&dependency==0x21a&&model->work&&model->work->room==0x200&&
+    model->root.original_vtable214==0x4479c8&&model->root.size>=0x17b8&&
+    !half(p+0x640)&&!p[0x1650]&&half(p+0x54a)>0&&half(p+0x54a)<0x8000u&&
+    half(p+0x2f4)==0x0301&&p[0x2f6]>=1&&p[0x2f6]<=3&&!p[0x2f7]&&
+    rd(p+0x17b4)==80&&(rd(p+0x16d0)&0x1000u))return 0x48u;
  /* 254C8C sets sample bit 8 while the Stage 2 catapult victim is airborne. */
  if(kind==0x201&&dependency==0x21a&&model->work&&model->work->room==0x200&&
     model->root.original_vtable214==0x4479c8&&model->root.size>=0x17b8&&!half(p+0x640)&&

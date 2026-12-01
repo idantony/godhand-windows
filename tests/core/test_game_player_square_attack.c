@@ -54,6 +54,48 @@ static gh_actor_motion_status sound(void *context,const gh_motion_sound_request 
  *handle=17;
  return GH_ACTOR_MOTION_OK;
 }
+static void check_saved_skill_dispatch(const gh_player_frame_bindings *original)
+{
+ static const struct {uint32_t skill;size_t row;} clips[]={
+  {0,0xe0},{4,0x84},{10,0xf0},{13,0x3f0},{29,0x110},{37,0x2f8},{52,0x574}
+ };
+ static const uint16_t rooms[]={0x100,0x103,0x104,0x200};
+ gh_player_frame_bindings b=*original;
+ uint8_t *p=b.player->view.bytes;
+ uint8_t backup[GH_TITLE_PLAYER_BYTES],save[GH_CORE_SAVE_BYTES];
+ memcpy(backup,p,sizeof(backup));memcpy(save,b.save.bytes,sizeof(save));
+ const uint16_t saved_room=b.work->room;
+ b.save=(gh_core_save_view){save,sizeof(save)};
+ b.initialize_motion=NULL; /* Inspect the resolved request before the motion callback. */
+ for(unsigned i=0;i<sizeof(rooms)/sizeof(rooms[0]);++i){
+  b.work->room=rooms[i];
+  for(unsigned j=0;j<sizeof(clips)/sizeof(clips[0]);++j){
+   const unsigned set=3,slot=2;
+   memcpy(save+0x1d0+set*0x24,&(uint32_t){slot+1},4);
+   memcpy(save+0x1b0+set*0x24+slot*4,&clips[j].skill,4);
+   memcpy(p+0x5e0,&(uint32_t){(set<<16)|slot},4);
+   memset(p+0x5f2,0,2);
+   gh_player_square_attack call={0};
+   C(gh_player_square_attack_begin_00126918(&call,&b)==GH_PLAYER_FRAME_UNSUPPORTED);
+   C(call.frontier==0x2a8578&&call.stage==1&&call.skill==clips[j].skill);
+   C(call.motion.motion_offset==word(b.resource+clips[j].row));
+   C(call.motion.sequence_candidate_offset==word(b.resource+clips[j].row+8));
+   C(call.motion.blend_frames==(call.skill==29?5:7)&&call.motion.release_previous_sequence);
+   C(word(p+0x5e0)==((set<<16)|slot));
+  }
+ }
+ /* An unimplemented skill leaves both the cursor and the bind request alone. */
+ memcpy(save+0x1b0+3*0x24+2*4,&(uint32_t){0xff},4);
+ gh_player_square_attack rejected={0};
+ C(gh_player_square_attack_begin_00126918(&rejected,&b)==GH_PLAYER_FRAME_UNSUPPORTED);
+ C(rejected.frontier==0x1269e0&&!rejected.stage&&!rejected.bindings&&word(p+0x5e0)==0x30002);
+ /* The source compares the unsigned-short cursor with a signed int limit. */
+ memcpy(save+0x1d0+3*0x24,&(int32_t){-1},4);
+ gh_player_square_attack wrapped={0};
+ C(gh_player_square_attack_begin_00126918(&wrapped,&b)==GH_PLAYER_FRAME_UNSUPPORTED);
+ C(wrapped.frontier==0x2a8578&&wrapped.stage==1&&!wrapped.skill&&!word(p+0x5e0));
+ b.work->room=saved_room;memcpy(p,backup,sizeof(backup));
+}
 int main(int argc,char**argv){
  C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,pn;uint8_t*room_bytes=load(d,"st1/r100.dat",&rn),*pl=load(d,"pl/pl00.dat",&pn);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en),*copy=malloc(pn);C(elf&&copy&&!gh_disc_read_boot_elf(d,0,elf,en));memcpy(copy,pl,pn);gh_disc_close(d);gh_bundle room,bundle;gh_bundle_entry md,texture;C(!gh_bundle_open(room_bytes,rn,&room)&&!gh_bundle_open(pl,pn,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&texture));
  int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};for(unsigned mode=0;mode<8;mode++){
@@ -71,6 +113,7 @@ int main(int argc,char**argv){
    .current_player=&player.view,.elf=elf,.elf_bytes=en,.model=&model,.resource=pl,
    .resource_bytes=pn,.rate=&rate,.initialize_motion=begin_motion,.motion_context=&backend,
    .save=save_view,.numeric_policy=GH_CAMERA_NATIVE_BINARY32_REFERENCE};
+  if(!mode)check_saved_skill_dispatch(&bindings);
   const unsigned triangle=mode>=4;
   backend.triangle=triangle;
   if(triangle){

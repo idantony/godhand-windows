@@ -3,6 +3,8 @@
  * cleanup retry. No asset bytes or gameplay checkpoint is injected at runtime. */
 #include "game_enemy_move.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_damage.h"
+#include "game_hitarea_internal.h"
 #include <fenv.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -87,12 +89,98 @@ static void verify_motion_row(unsigned hp)
     free(init);free(enemy);
 }
 
+/* Explicit Take-consumer fixture from the observed real ledger. Native
+ * object registration supplies real owner/serial checks; this is not a
+ * substitute for the separately recorded Good/Give/Take room collision. */
+static void verify_recoil_contact(void)
+{
+ for(unsigned test=0;test<16;++test){
+    gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));
+    gh_game_init_state *init=calloc(1,sizeof(*init));
+    CHECK(enemy&&init);gh_game_init_state_initialize(init);
+    CHECK(!gh_game_object_pool_reset_001fdea8(init));
+    uint8_t target[0x1980]={0},source_bytes[0x1980]={0},player_bytes[0x640]={0};
+    gh_boot_work work={.room=0x200};
+    enemy->entry.b.work=&work;enemy->entry.b.init=init;
+    enemy->entry.request=(gh_enemy_request){.object_kind=0x201,.dependency_kind=0x200,.entry_number=2};
+    enemy->entry.object.view=(gh_title_player_view){.bytes=target,.size=sizeof(target),.alias_f0=target+0xf0,.original_vtable214=0x4479c8};
+    gh_title_player_view source={.bytes=source_bytes,.size=sizeof(source_bytes),.original_vtable214=0x4479c8};
+    gh_title_player_view player={.bytes=player_bytes,.size=sizeof(player_bytes)};
+    put(target+0x214,0x4479c8);put(target+0x2fc,0x02010000);put(target+0x564,0x200);
+    put(target+0x640,2);put(target+0x548,0x00600060);put(target+0x2f4,0x00016b00);
+    put(target+0x16d0,0x04008400);put(target+0x16d4,0x08000000);target[0x17bc]=1;
+    put(source_bytes+0x214,0x4479c8);put(source_bytes+0x2fc,0x02010000);put(source_bytes+0x564,0x21a);
+    put(source_bytes+0x548,0x00100060);put(source_bytes+0x2f4,0x00010301);
+    put(source_bytes+0x17b4,80);put(source_bytes+0x16d0,0x04201002);
+    uint32_t frontier;int original;
+    gh_hitarea_object *body=&enemy->hitareas.units[0];
+    CHECK(!gh_hitarea_object_create_001fe218(init,&enemy->entry.object.view,0,body,&original,&frontier)&&original);
+    enemy->hitareas.created[0]=1;put(body->bytes+0x60,1);put(body->bytes+0x40,UINT32_MAX);
+    put(body->bytes+0x44,0x002e0000);put(body->bytes+0x4c,10);
+    init->hitarea_native->last_hit_actors[body->index]=&source;
+    switch(test){
+    case 2:source_bytes[0x640]=1;break;
+    case 3:put(source_bytes+0x564,0x202);break;
+    case 4:source_bytes[0x2fe]=2;break;
+    case 5:source_bytes[0x1650]=1;break;
+    case 6:put(source_bytes+0x548,96);break;
+    case 7:source_bytes[0x2f6]=3;break;
+    case 8:put(source_bytes+0x17b4,79);break;
+    case 9:source.original_vtable214=0x41d220;break;
+    case 10:put(body->bytes+0x4c,11);break;
+    case 11:target[0x640]=3;break;
+    case 12:enemy->entry.request.flags=8;break;
+    case 13:target[0x2f6]=2;break;
+    case 14:source.size=0x17b7;break;
+    case 15:init->hitarea_native->last_hit_actors[body->index]=&enemy->entry.object.view;break;
+    default:break;
+    }
+    gh_game_mt_seed_0030f2b0(&init->random,123);gh_game_mt expected=init->random;
+    gh_enemy202_hit_call call={0};
+    if(test==1)init->random.index=626; /* Genuine unavailable RNG after HP commit. */
+    gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player,1,&frontier);
+    if(test>=2)CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&frontier==0x20a178&&
+        (word(target+0x548)>>16)==96&&!call.phase&&!memcmp(&expected,&init->random,sizeof(expected)));
+    else {
+        if(test==1){
+            CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&frontier==0x31cfe0&&call.phase==2&&
+                (word(target+0x548)>>16)==86&&word(target+0x17a4)==10);
+            CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player,1,&frontier)==GH_ACTOR_MOTION_UNSUPPORTED&&
+                frontier==0x31cfe0&&(word(target+0x548)>>16)==86&&word(target+0x17a4)==10);
+            init->random=expected;
+            status=gh_enemy202_hit_0020a178(&call,enemy,&player,1,&frontier);
+        }
+        uint32_t ignored;CHECK(!gh_game_mt_next_0030f348(&expected,&ignored));
+        CHECK(!status&&!frontier&&call.phase==5&&call.reacted&&call.effect==0x2e&&
+            (word(target+0x548)>>16)==86&&word(target+0x17a4)==10&&word(target+0x17a8)==10&&
+            word(target+0x17b4)==10&&word(target+0x2f4)==0x1101&&!memcmp(&expected,&init->random,sizeof(expected)));
+        CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,1,&frontier)&&
+            (word(target+0x548)>>16)==86&&word(target+0x17a4)==10&&!memcmp(&expected,&init->random,sizeof(expected)));
+        put(init->enemies+0x514,1);
+        memcpy(target+0xf0,(const float[]){3,-20,180,1},16);
+        memcpy(body->bytes+0x20,(const float[]){2,-22,181,1},16);
+        call.phase=9;
+        CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player,&frontier)&&!frontier&&
+            call.phase==10&&call.impact.bank==0&&call.impact.index==0x0c&&call.impact.position[3]==1);
+        for(unsigned draw=0;draw<3;++draw)CHECK(!gh_game_mt_next_0030f348(&expected,&ignored));
+        CHECK(!memcmp(&expected,&init->random,sizeof(expected))&&(word(target+0x548)>>16)==86);
+        const gh_enemy202_impact_request impact=call.impact;
+        CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player,&frontier)&&
+            !memcmp(&impact,&call.impact,sizeof(impact))&&!memcmp(&expected,&init->random,sizeof(expected)));
+
+    }
+    CHECK(!gh_game_object_pool_release_001fdfa8(init,&frontier));free(init);free(enemy);
+ }
+ puts("PASS observed R200 live recoil body2E power10 Take, HP96->86 once, late RNG repair and phase5 retry, fourteen negative source/target identities");
+}
+
 int main(void)
 {
     const sample observed={.room=0x200,.hp=16,.runtime_dependency=0x21a,.power=80,.view_size=0x1980};
     const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
     for(unsigned mode=0;mode<4;++mode){
         CHECK(!fesetround(modes[mode]));
+        verify_recoil_contact();
         verify(observed,0x1c2318);
         verify_motion_row(16);verify_motion_row(0);
         sample value=observed;
