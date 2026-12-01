@@ -22,6 +22,17 @@ terminal empty lines. On the old R102 route, the authored source and tool
 comparison against `158e5b2` identified four changed files in under three
 seconds. See `.work/verification/r102-historical-raw-ab-20261202`.
 
+## Focused native check timing
+
+Use `tools/build-native.py --focus TEST --scratch E:/godhand_windows/.work/builds/test-tools`
+with a fresh `--archive-report`. A focused run hashes the selected executables,
+their linker inputs and its module objects. The full suite inventories the whole
+build directory. The two R104/R200 contact checks read 42,574,178 bytes for the
+final hashes, down from 1,635,112,065 bytes in the populated shared directory.
+Three runs per version took medians of 2.49 and 3.98 seconds, respectively.
+The comparison and both recording-transport checks are under
+`.work/verification/focused-artifact-scope-20261202`.
+
 ## 2026-12-02 — R104 boss hit and R200 contact ownership
 
 The R104 clean candidate and a read-only observer matched every normally

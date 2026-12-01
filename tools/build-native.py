@@ -602,7 +602,7 @@ def main():
             with report_lock:
                 cache_writes.append((key, target))
 
-    def finish_build(status):
+    def finish_build(status, artifacts=None):
         failed = [step["name"] for step in manifest["steps"] if step["returncode"]]
         manifest["status"] = "failed" if failed else status
         final_sources = source_hashes(PROJECT, initial_sources)
@@ -620,9 +620,11 @@ def main():
             print(f"Object cache: {manifest['object_cache']['hits']} reused, {len(cache_writes)} compiled", flush=True)
         manifest["source_sha256"] = final_sources
         manifest["module_names"] = [name for name, _ in modules]
+        if artifacts is None:
+            artifacts = (path for path in output.iterdir() if path.is_file())
         manifest["artifacts"] = [{"path": str(path), "size": path.stat().st_size,
                                   "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-                                 for path in sorted(output.glob("*")) if path.is_file()]
+                                 for path in sorted(artifacts)]
         save_report(terminal=True)
         print("Report: " + str(report), flush=True)
         if failed:
@@ -738,7 +740,17 @@ def main():
     if focused:
         for case, command in focused_commands:
             run("test-" + case[0], command)
-        finish_build("focused-passed")
+        # An earlier full run may have left hundreds of unrelated programs
+        # and symbol files in this shared directory. Hash the declared build
+        # products and linker inputs for this selection.
+        artifacts = {output / "windows-public-headers.o", native_archive, *objects.values()}
+        artifacts.update(command[0] for _, command in focused_commands)
+        artifacts.update(Path(entry["path"]) for entry in manifest["response_files"])
+        if recorded - {"se-adx-sequence"}:
+            artifacts.add(recording_voice_object)
+        if "se-adx-sequence" in recorded:
+            artifacts.add(recording_sequence_voice_object)
+        finish_build("focused-passed", artifacts)
         return
     run("compile-rng-tests", common + ["-Isrc/core", objects["rng"], "tests/core/test_rng.c", "-o", output / "test_rng.exe"])
     run("compile-disc-tests", common + [objects["disc"], "tests/platform/test_disc.c", "-o", output / "test_disc.exe"])
