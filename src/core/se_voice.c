@@ -2879,12 +2879,13 @@ static int boost_impact_voice(const struct voice *v,int16_t bank,int16_t program
       ((w(actor+0x564)==0x203&&h(actor+0x640)==11)||(w(actor+0x564)==0x200&&h(actor+0x640)==10))&&
       w(actor+0x16c4)==6&&h(actor+0x2f4)==0x1101&&!actor[0x2f7]&&!w(actor+0x17b4)&&
       (!actor[0x2f6]||(v->combat_profile&&actor[0x2f6]==1));
-  /* Actual R100 tick7716: the unmanaged boosted Take12/12 arm reaches
-   * 271DF4..271E08 and queues attached CORE121 on this EM02 receiver. */
+  /* Actual R100 ticks7716/8228: unmanaged boosted Take12/12 reaches
+   * 271DF4..271E08 and queues CORE121, including the observed lethal 0701. */
   const int west_boosted_hit=v->model->work&&v->model->work->room==0x100&&actor&&
       v->model->root.original_vtable214==0x4479c8&&v->model->root.size>=0x17b8&&
       h(actor+0x2fe)==0x202&&w(actor+0x564)==0x202&&h(actor+0x640)==32&&!actor[0x1650]&&
-      !w(actor+0x16c4)&&h(actor+0x2f4)==0x0101&&!actor[0x2f7]&&w(actor+0x17b4)==12&&
+      !w(actor+0x16c4)&&(h(actor+0x2f4)==0x0101||
+       (h(actor+0x2f4)==0x0701&&!h(actor+0x54a)))&&!actor[0x2f7]&&w(actor+0x17b4)==12&&
       (!actor[0x2f6]||(v->combat_profile&&actor[0x2f6]==1));
   if(!west_scenery&&!west_boosted_hit&&!r100_devil_scenery_voice_actor(v)&&!active_impact&&!local&&
      !r102_east_em27_voice(v,0x1101,0)&&

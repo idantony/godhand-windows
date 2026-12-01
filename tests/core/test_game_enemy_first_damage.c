@@ -2191,18 +2191,52 @@ static int west_at3_boosted_triangle_impact(gh_enemy_actor *enemy,const gh_title
     const gh_title_player_view *source=NULL;
     CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==player&&
         body->bytes[0x46]==0x12&&word(body->bytes+0x4c)==12&&!word(body->bytes+0x40));
-    uint8_t saved[0x1944],take[16];
+    uint8_t saved[0x1944],take[16],saved_heat[sizeof(init->heat)];
     memcpy(saved,actor,sizeof(saved));memcpy(take,body->bytes+0x40,sizeof(take));
+    memcpy(saved_heat,init->heat,sizeof(saved_heat));
     const gh_enemy_request request=enemy->entry.request;
     const gh_game_mt random=init->random;
     const uint8_t heat=init->heat[0x10];
     const uint32_t boost=word(player->bytes+0x5fc),manager=word(init->enemies+0x514);
     const gh_title_player_view foreign_player=*player;
-    for(unsigned mode=0;mode<18;++mode){
+    /* Actual m5880 tick8228 arrives through the real skill29 ledger with
+     * HP2, boost77, and the ordinary EM02 attack before the lethal Take. */
+    enemy->entry.request.dependency_kind=0x202;enemy->entry.request.entry_number=32;
+    memcpy(actor+0x564,&(uint32_t){0x202},4);memcpy(actor+0x640,&(uint16_t){32},2);
+    actor[0x1650]=0;memset(actor+0x16c4,0,4);
+    memcpy(actor+0x2f4,&(uint32_t){0x00011500},4);
+    memcpy(actor+0x54a,&(uint16_t){2},2);memset(actor+0x54c,0,4);
+    memset(actor+0x3ac,0,2);memset(actor+0x17ca,0,2);
+    memset(actor+0x770,0,4);memset(actor+0x1734,0,4);memset(actor+0x1740,0,4);
+    memcpy(actor+0x16d0,&(uint32_t){0x24200102},4);
+    memcpy(actor+0x16d4,&(uint32_t){0x08000400},4);
+    memcpy(actor+0x16e8,&(uint32_t){175},4);memset(actor+0x16ec,0,4);
+    actor[0x17bc]=actor[0x17bd]=1;
+    memcpy(player->bytes+0x5fc,&(uint32_t){77},4);memset(init->enemies+0x514,0,4);
+    init->heat[0x10]=0;
+    gh_enemy202_hit_call lethal={0};uint32_t lethal_pc;
+    CHECK(!gh_enemy202_hit_0020a178(&lethal,enemy,player,3,&lethal_pc)&&!lethal_pc&&
+        lethal.phase==5&&lethal.reacted&&lethal.effect==0x12&&!(word(actor+0x548)>>16)&&
+        word(actor+0x17ac)==2&&word(actor+0x17b4)==12&&word(actor+0x2f4)==0x701&&
+        !memcmp(&random,&init->random,sizeof(random)));
+    CHECK(!gh_enemy202_hit_0020a178(&lethal,enemy,player,3,&lethal_pc)&&
+        !(word(actor+0x548)>>16)&&word(actor+0x17ac)==2&&!memcmp(&random,&init->random,sizeof(random)));
+    lethal.phase=9;
+    gh_game_mt expected_lethal=random;uint32_t ignored_lethal;
+    for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected_lethal,&ignored_lethal));
+    CHECK(!gh_enemy202_impact_00271810(&lethal,enemy,player,&lethal_pc)&&!lethal_pc&&
+        lethal.phase==10&&lethal.impact.bank==0&&lethal.impact.index==0x40&&
+        !memcmp(&expected_lethal,&init->random,sizeof(expected_lethal)));
+    const gh_enemy202_hit_call completed_lethal=lethal;
+    CHECK(!gh_enemy202_impact_00271810(&lethal,enemy,player,&lethal_pc)&&
+        !memcmp(&completed_lethal,&lethal,sizeof(lethal))&&!memcmp(&expected_lethal,&init->random,sizeof(expected_lethal)));
+    for(unsigned lethal_mode=0;lethal_mode<2;++lethal_mode)for(unsigned mode=0;mode<19;++mode){
+        if(!lethal_mode&&mode==18)continue;
         memcpy(actor,saved,sizeof(saved));memcpy(body->bytes+0x40,take,sizeof(take));
+        memcpy(init->heat,saved_heat,sizeof(saved_heat));
         init->random=random;init->heat[0x10]=(uint8_t)(mode==15);
         memcpy(init->enemies+0x514,&(uint32_t){mode==16?1:0},4);
-        memcpy(player->bytes+0x5fc,&(uint32_t){mode==1?600:mode==2?1:mode==3?0:589},4);
+        memcpy(player->bytes+0x5fc,&(uint32_t){mode==1?600:mode==2?1:mode==3?0:lethal_mode?77:589},4);
         enemy->entry.request.dependency_kind=mode==5?0x203:0x202;
         enemy->entry.request.entry_number=32;
         memcpy(actor+0x564,&enemy->entry.request.dependency_kind,4);
@@ -2211,8 +2245,9 @@ static int west_at3_boosted_triangle_impact(gh_enemy_actor *enemy,const gh_title
         memcpy(actor+0x640,&(uint16_t){mode==4?31:32},2);
         actor[0x1650]=(uint8_t)(mode==6);
         memcpy(actor+0x16c4,&(uint32_t){mode==7?2:0},4);
-        memcpy(actor+0x2f4,&(uint32_t){mode==8?0x00010101:mode==9?0x01000101:0x101},4);
-        memcpy(actor+0x54a,&(uint16_t){56},2);
+        const uint32_t reaction=lethal_mode?0x701:0x101;
+        memcpy(actor+0x2f4,&(uint32_t){reaction|(mode==8?0x10000:mode==9?0x1000000:0)},4);
+        memcpy(actor+0x54a,&(uint16_t){lethal_mode?(mode==18?1:0):56},2);
         memcpy(actor+0x3ac,&(uint16_t){mode==14?0x100:0},2);
         memcpy(actor+0x16d0,&(uint32_t){0x24200102},4);
         memcpy(actor+0x16d4,&(uint32_t){0x08000400},4);
@@ -2229,7 +2264,7 @@ static int west_at3_boosted_triangle_impact(gh_enemy_actor *enemy,const gh_title
         }else{
             gh_game_mt expected=before;uint32_t ignored;
             for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&ignored));
-            CHECK(!status&&!pc&&call.phase==10&&(word(actor+0x548)>>16)==56&&
+            CHECK(!status&&!pc&&call.phase==10&&(word(actor+0x548)>>16)==(lethal_mode?0:56)&&
                 call.impact.bank==(mode==3?0x58:0)&&call.impact.index==(mode==3?0x10:0x40)&&
                 !call.impact.heat_after_critical&&call.impact.scale==1&&call.impact.mode==-1&&
                 !memcmp(&expected,&init->random,sizeof(expected)));
@@ -2239,9 +2274,9 @@ static int west_at3_boosted_triangle_impact(gh_enemy_actor *enemy,const gh_title
         }
     }
     memcpy(actor,saved,sizeof(saved));memcpy(body->bytes+0x40,take,sizeof(take));
-    enemy->entry.request=request;init->random=random;init->heat[0x10]=heat;
+    enemy->entry.request=request;init->random=random;memcpy(init->heat,saved_heat,sizeof(saved_heat));init->heat[0x10]=heat;
     memcpy(player->bytes+0x5fc,&boost,4);memcpy(init->enemies+0x514,&manager,4);
-    puts("PASS actual at3 EM02 stamp32 player Triangle12/12 boost589 CORE40 impact, three draws, retry and 14 scoped rejects");
+    puts("PASS real at3 HP2 lethal Triangle ledger plus 37 standing/lethal boost589/77 impact cases, three draws, retry and scoped rejects");
     return 0;
 }
 
