@@ -13,6 +13,10 @@ finished port or execute guest instructions in the production runtime.
 - [check-replay-checkpoints.py](../skill/ps2-source-port/scripts/check-replay-checkpoints.py)
   checks ordered tick markers in a saved trace or during an isolated replay.
   Use it on fixed input tapes with known title and menu readiness points.
+  With `--require-clean-startup-card`, it also checks the ordinary
+  `NATIVE_INPUT` trace from tick 1 through the first title. On a writable
+  God Hand test card, the scan must run and the startup warning must stay
+  closed. Later Load prompts are allowed. Use `--log` to check an archived run.
 - The standard Windows executable accepts `--trace-native-input`. Each
   `NATIVE_INPUT` JSON line on stderr records the applied sample and the state
   after that tick. Read the menu fields for readiness and the player fields

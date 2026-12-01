@@ -5,6 +5,12 @@ history was compacted; private receipts and Git preserve old checkpoints.
 
 ## 2026-12-02 — ordinary Windows launch, card capacity and replay timing
 
+- Public checkpoint `ae6c793`. The local startup check reads archived traces
+  or can stop a live run at the first unexpected pre-title memory-card prompt.
+  It rejected two former acceptance runs at tick 43 and accepted the current
+  empty-card, portable R102, explicit R102 and Direct3D R200 samples.
+  Receipts are under `.work/verification/post-ae6c793-startup-check-20261202`.
+
 - The ordinary executable at `.work/builds/main/build/windows-native/godhand-windows.exe`
   starts with no arguments. It finds the local ISO and decoder and creates
   `saves/slot0` on first use. The startup scan passes the checked card capacity

@@ -139,6 +139,10 @@ valid save, and the existing no-card route. If a capacity warning appears,
 trace the same free-space value from the host query through the startup
 controller to the menu decision. A replay that automatically dismisses the
 warning can still reach gameplay and conceal the broken handoff.
+For God Hand traces of a writable card, use
+`scripts/check-replay-checkpoints.py --require-clean-startup-card --log TRACE`
+to check that the scan ran before the first title and to
+report an unexpected warning at its first tick.
 
 A gameplay controller tape may omit startup input supplied by the reference
 driver. Check memory-card prompts, keyboard events and movie timing before
