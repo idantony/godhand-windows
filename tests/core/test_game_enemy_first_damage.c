@@ -1,3 +1,4 @@
+#include "game_object_sound.h"
 #include "game_camera.h"
 #include "game_camera_projection.h"
 #include "game_enemy_ems.h"
@@ -483,6 +484,80 @@ static gh_actor_motion_status scenery_sound(void *context,const gh_motion_sound_
     return GH_ACTOR_MOTION_OK;
 }
 
+static int west_boosted_scenery_impact(gh_enemy_actor *enemy,const gh_title_player_view *player,
+    gh_title_player_view *source)
+{
+    uint8_t *actor=enemy->entry.object.view.bytes;
+    gh_game_init_state *init=enemy->entry.b.init;
+    gh_hitarea_object *body=&enemy->hitareas.units[0];
+    uint8_t saved[0x1944],take[16];
+    memcpy(saved,actor,sizeof(saved));memcpy(take,body->bytes+0x40,sizeof(take));
+    const gh_game_mt random=init->random;
+    const uint8_t heat=init->heat[0x10];
+    const uint32_t boost=word(player->bytes+0x5fc),manager=word(init->enemies+0x514);
+    const uint32_t work590=word((const uint8_t *)enemy->entry.b.work+0x590);
+    const uint32_t request_dependency=enemy->entry.request.dependency_kind;
+    const uint32_t source_vtable=source->original_vtable214,source_raw214=word(source->bytes+0x214);
+    const uint16_t source_kind=(uint16_t)(word(source->bytes+0x2fc)>>16);
+    CHECK(source_kind==0x303&&source_vtable==0x423230&&source_raw214==source_vtable);
+    for(unsigned receiver=0;receiver<2;++receiver)for(unsigned mode=0;mode<18;++mode){
+        memcpy(actor,saved,sizeof(saved));memcpy(body->bytes+0x40,take,sizeof(take));
+        init->random=random;init->heat[0x10]=(uint8_t)(mode==3||mode==4);
+        memcpy(init->enemies+0x514,&(uint32_t){mode==17?1:0},4);
+        memcpy(player->bytes+0x5fc,&(uint32_t){mode==1?600:mode==2?1:mode==4||mode==16?0:receiver?562:591},4);
+        memcpy(actor+0x54a,&(uint16_t){receiver?74:14},2);
+        memcpy(actor+0x2f4,&(uint32_t){mode==13?0x00011101:0x1101},4);
+        enemy->entry.request.dependency_kind=mode==8?0x201:receiver?0x200:0x203;
+        memcpy(actor+0x564,&enemy->entry.request.dependency_kind,4);
+        memcpy(actor+0x640,&(uint16_t){mode==7?9:receiver?10:11},2);
+        actor[0x1650]=mode==9?4:5;
+        memcpy(actor+0x16c4,&(uint32_t){mode==10?5:6},4);
+        memcpy(actor+0x3ac,&(uint16_t){mode==5||mode==6?0x100:0},2);
+        if(receiver)memcpy(actor+0x16d0,&(uint32_t){0x04000500},4);
+        memcpy(actor+0x16d4,&(uint32_t){0x08000000},4);
+        memcpy((uint8_t *)enemy->entry.b.work+0x590,&(uint32_t){mode==6?work590|0x800u:work590&~0x800u},4);
+        source->original_vtable214=mode==11?0x423338:source_vtable;
+        memcpy(source->bytes+0x214,&source_raw214,4);
+        memcpy(source->bytes+0x2fe,&(uint16_t){mode==14?0x304:source_kind},2);
+        if(mode==14){source->original_vtable214=0x423338;memcpy(source->bytes+0x214,&(uint32_t){0x423338},4);}
+        if(mode==12)memcpy(body->bytes+0x4c,&(uint32_t){1},4);
+        if(mode==15)memcpy(body->bytes+0x40,&(uint32_t){0},4);
+        gh_enemy202_hit_call call={.phase=9,.effect=0x2e};uint32_t pc;
+        const gh_game_mt before=init->random;
+        gh_actor_motion_status status=gh_enemy202_impact_00271810(&call,enemy,player,&pc);
+        if(receiver&&(mode==5||mode==6)){
+            CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x271cf8&&call.phase==9&&
+                !memcmp(&before,&init->random,sizeof(before)));
+        }else if((mode>=7&&mode<=15)||(receiver&&(mode==3||mode==4))){
+            CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x271810&&call.phase==9&&
+                !memcmp(&before,&init->random,sizeof(before)));
+        }else if(mode==17){
+            CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x271df4&&call.phase==9&&
+                !memcmp(&before,&init->random,sizeof(before)));
+        }else{
+            gh_game_mt expected=before;uint32_t ignored;
+            for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&ignored));
+            CHECK(!status&&!pc&&call.phase==10&&(word(actor+0x548)>>16)==(receiver?74:14)&&
+                call.impact.bank==(mode==5||mode==16?0x58:0)&&
+                call.impact.index==(mode==5?0x12:mode==16?0x10:0x40)&&
+                call.impact.heat_after_critical==(mode==5)&&call.impact.scale==1&&call.impact.mode==-1&&
+                !memcmp(&expected,&init->random,sizeof(expected)));
+            const gh_enemy202_hit_call completed=call;
+            CHECK(!gh_enemy202_impact_00271810(&call,enemy,player,&pc)&&
+                !memcmp(&call,&completed,sizeof(call))&&!memcmp(&expected,&init->random,sizeof(expected)));
+        }
+    }
+    memcpy(actor,saved,sizeof(saved));memcpy(body->bytes+0x40,take,sizeof(take));
+    init->random=random;init->heat[0x10]=heat;
+    memcpy(player->bytes+0x5fc,&boost,4);memcpy(init->enemies+0x514,&manager,4);
+    memcpy((uint8_t *)enemy->entry.b.work+0x590,&work590,4);
+    enemy->entry.request.dependency_kind=request_dependency;
+    source->original_vtable214=source_vtable;memcpy(source->bytes+0x214,&source_raw214,4);
+    memcpy(source->bytes+0x2fe,&source_kind,2);
+    puts("PASS 36 cases actual stamp10/stamp11 OM303 Give2E/0 boost562/591 impact, scoped Heat/critical, three draws and retry");
+    return 0;
+}
+
 static int scenery_contact(const gh_bundle *room_bundle,unsigned kind,
     const gh_room_state *room, const gh_enemy_actor_bindings *b,
     gh_enemy_actor *waiting, const gh_title_player_view *player,
@@ -617,6 +692,7 @@ static int scenery_contact(const gh_bundle *room_bundle,unsigned kind,
             !memcmp(&impact_rng,&b->entry.init->random,sizeof(impact_rng)));
         memcpy(manager_counter,&prior_counter,4);
         puts("PASS actual R100 stamp11/OM303 CORE0:C during positive enemy manager count");
+        CHECK(!west_boosted_scenery_impact(waiting,player,&source->view));
     }
     memcpy(actor,actor_before,sizeof(actor_before));
     b->entry.init->random=rng;
@@ -2107,6 +2183,68 @@ static int stamp10_recoil_devil_ledger(const gh_enemy_actor_bindings *b,gh_enemy
     puts("PASS canonical stamp10 recoil Give2E10 -> Devil HP270/260, ordinary base8 MT/timer, manager CORE0:C, 8 scoped negatives and post retry");
     return 0;
 }
+static int west_at3_boosted_triangle_impact(gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+    uint8_t *actor=enemy->entry.object.view.bytes;
+    gh_game_init_state *init=enemy->entry.b.init;
+    gh_hitarea_object *body=&enemy->hitareas.units[0];
+    const gh_title_player_view *source=NULL;
+    CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==player&&
+        body->bytes[0x46]==0x12&&word(body->bytes+0x4c)==12&&!word(body->bytes+0x40));
+    uint8_t saved[0x1944],take[16];
+    memcpy(saved,actor,sizeof(saved));memcpy(take,body->bytes+0x40,sizeof(take));
+    const gh_enemy_request request=enemy->entry.request;
+    const gh_game_mt random=init->random;
+    const uint8_t heat=init->heat[0x10];
+    const uint32_t boost=word(player->bytes+0x5fc),manager=word(init->enemies+0x514);
+    const gh_title_player_view foreign_player=*player;
+    for(unsigned mode=0;mode<18;++mode){
+        memcpy(actor,saved,sizeof(saved));memcpy(body->bytes+0x40,take,sizeof(take));
+        init->random=random;init->heat[0x10]=(uint8_t)(mode==15);
+        memcpy(init->enemies+0x514,&(uint32_t){mode==16?1:0},4);
+        memcpy(player->bytes+0x5fc,&(uint32_t){mode==1?600:mode==2?1:mode==3?0:589},4);
+        enemy->entry.request.dependency_kind=mode==5?0x203:0x202;
+        enemy->entry.request.entry_number=32;
+        memcpy(actor+0x564,&enemy->entry.request.dependency_kind,4);
+        memcpy(actor+0x214,&(uint32_t){mode==17?0:0x4479c8},4);
+        memcpy(actor+0x2fe,&(uint16_t){0x202},2);
+        memcpy(actor+0x640,&(uint16_t){mode==4?31:32},2);
+        actor[0x1650]=(uint8_t)(mode==6);
+        memcpy(actor+0x16c4,&(uint32_t){mode==7?2:0},4);
+        memcpy(actor+0x2f4,&(uint32_t){mode==8?0x00010101:mode==9?0x01000101:0x101},4);
+        memcpy(actor+0x54a,&(uint16_t){56},2);
+        memcpy(actor+0x3ac,&(uint16_t){mode==14?0x100:0},2);
+        memcpy(actor+0x16d0,&(uint32_t){0x24200102},4);
+        memcpy(actor+0x16d4,&(uint32_t){0x08000400},4);
+        if(mode==10)memcpy(body->bytes+0x4c,&(uint32_t){11},4);
+        if(mode==11)memcpy(body->bytes+0x40,&(uint32_t){UINT32_MAX},4);
+        if(mode==12)memcpy(body->bytes+0x46,&(uint16_t){7},2);
+        gh_enemy202_hit_call call={.phase=9,.effect=0x12};uint32_t pc;
+        const gh_game_mt before=init->random;
+        gh_actor_motion_status status=gh_enemy202_impact_00271810(&call,enemy,
+            mode==13?&foreign_player:player,&pc);
+        if(mode>=4){
+            CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x271810&&call.phase==9&&
+                !memcmp(&before,&init->random,sizeof(before)));
+        }else{
+            gh_game_mt expected=before;uint32_t ignored;
+            for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&ignored));
+            CHECK(!status&&!pc&&call.phase==10&&(word(actor+0x548)>>16)==56&&
+                call.impact.bank==(mode==3?0x58:0)&&call.impact.index==(mode==3?0x10:0x40)&&
+                !call.impact.heat_after_critical&&call.impact.scale==1&&call.impact.mode==-1&&
+                !memcmp(&expected,&init->random,sizeof(expected)));
+            const gh_enemy202_hit_call completed=call;
+            CHECK(!gh_enemy202_impact_00271810(&call,enemy,player,&pc)&&
+                !memcmp(&completed,&call,sizeof(call))&&!memcmp(&expected,&init->random,sizeof(expected)));
+        }
+    }
+    memcpy(actor,saved,sizeof(saved));memcpy(body->bytes+0x40,take,sizeof(take));
+    enemy->entry.request=request;init->random=random;init->heat[0x10]=heat;
+    memcpy(player->bytes+0x5fc,&boost,4);memcpy(init->enemies+0x514,&manager,4);
+    puts("PASS actual at3 EM02 stamp32 player Triangle12/12 boost589 CORE40 impact, three draws, retry and 14 scoped rejects");
+    return 0;
+}
+
 static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *enemy,
     gh_game_title_player *player, gh_actor_model *model, const uint8_t *pl, size_t pl_size,
     const uint8_t *elf, size_t elf_size, gh_game_player_init_tail *tail, camera_target_fixture *resolver,
@@ -2170,6 +2308,7 @@ static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *ene
     const gh_title_player_view *source;
     CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
           body->bytes[0x46]==0x12&&word(body->bytes+0x4c)==12);
+    if(mode==2)CHECK(!west_at3_boosted_triangle_impact(enemy,&player->view));
     if(mode==2){
         /* Reuse the real PL00 skill29 ledger for the north patrol's
          * tick12919 receiver identity and its untouched 74 HP. */
@@ -2763,6 +2902,7 @@ static gh_effect_status devil_draw_packet(void *context,const gh_effect_trans_pa
     return GH_EFFECT_OK;
 }
 
+static int check_devil_manager_retirement(gh_enemy_ems *,const gh_enemy_actor *,const gh_enemy_request *,const gh_effect_create_bindings *,const gh_enemy_actor_bindings *,gh_se_voice_engine *,gh_sound_control *,const void *,size_t,gh_heap *,const gh_title_player_view *);
 static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_t *elf, size_t elf_size,
     const gh_enemy_ems_bindings *bindings, gh_enemy_ems *owner, gh_enemy_ems_live *first,
     const gh_enemy_ems_live *appearance2, const gh_enemy_ems_live *selector1,
@@ -4407,6 +4547,10 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         gh_effect_create_forget_on_owner_destroy(devil_effects);
         CHECK(!gh_enemy_ems_abort_devil_native(owner,&abort_pc)&&word(init->enemies+0x508)==manager_count&&
             !gh_enemy_ems_lookup(owner,child_handle)&&b->solids->unit_count==solids_before);
+        *devil_effects=(gh_game_effects){0};
+        memset(devil_esp,0,0x100180);memset(devil_emitters,0,0x26060);
+        CHECK(!gh_game_effects_initialize_00305a68(devil_effects,devil_esp,0x100180,devil_emitters,0x26060,core,core_bytes,room_bundle));
+        CHECK(!check_devil_manager_retirement(owner,dying,child,&spawn,b,voices,&control,elf,elf_size,heap,&player.view));
         *live_entry=saved_entry;
         free(devil_emitters);free(devil_esp);free(devil_effects);free(core);
         puts("PASS stamp8 original 25FE30 spawn retry, genuine 0220 publication and parent Move");
@@ -4536,6 +4680,68 @@ static gh_object_step_status enemy_trans_erase(void *p,const gh_object_trans_req
     if(status)return GH_OBJSTEP_POOLS;
     *handled=1;
     return GH_OBJSTEP_OK;
+}
+
+
+static gh_object_step_status devil_retire_resolve(void *opaque,uint32_t handle,gh_title_player_view *out,uint32_t *frontier)
+{
+ enemy_trans_fixture *f=opaque;gh_enemy_ems_live live;
+ if(gh_enemy_ems_live_at(f->enemies,handle,&live)||!live.actor){*frontier=0x30f69c;return GH_OBJSTEP_POOLS;}
+ *out=live.actor->view;return GH_OBJSTEP_OK;
+}
+static int check_devil_manager_retirement(gh_enemy_ems *owner,const gh_enemy_actor *parent,const gh_enemy_request *request,
+ const gh_effect_create_bindings *effects,const gh_enemy_actor_bindings *b,gh_se_voice_engine *voices,gh_sound_control *control,
+ const void *elf,size_t elf_size,gh_heap *heap,const gh_title_player_view *player)
+{
+ gh_game_init_state *init=b->entry.init;const uint32_t count=word(init->enemies+0x508),solids=b->solids->unit_count;
+ ems_devil_fixture spawn={.ems=owner,.effect=effects};uint32_t pc;
+ CHECK(ems_devil_spawn(&spawn,parent,request,&pc)==GH_ACTOR_MOTION_CALLEE&&pc==0x2cba48);
+ CHECK(!ems_devil_spawn(&spawn,parent,request,&pc)&&spawn.calls==2);
+ unsigned slot=0;while(slot<64&&init->enemy_last!=init->enemies+20*slot)++slot;CHECK(slot<64);
+ gh_game_title_player *actor=init->enemy_actors[slot];uint32_t handle;gh_enemy_ems_live live;
+ CHECK(actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&handle&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.devil);
+ const unsigned parts=live.model->parts_allocated,nodes=live.model->script.mesh_count;
+ uint8_t *raw=actor->view.bytes;memcpy(raw+0x2f4,&(uint32_t){0x0202},4);memset(raw+0x54a,0,2);
+ gh_effect_release_bindings release=effects->storage;
+ release.actor_match=gh_effect_create_actor_match;release.context=release.effects;
+ CHECK(!release_held_effect(&release,&actor->view,1,2,&pc));
+ gh_effects_frame_globals globals={0};gh_game_scene_aux profile={0};uint32_t clock=0;
+ CHECK(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size));
+ const gh_effects_frame_bindings update={.storage=effects->storage,.work=effects->work,.init=init,.current_player=player,
+   .globals=&globals,.profile=&profile,.clock=stamp19_effect_clock,.clock_context=&clock,.atan_coeff=effects->atan_coeff,
+   .policy=GH_STATIC_BINARY32_REFERENCE,.actors=b->actors};
+ int borrowed=1;
+ for(unsigned i=0;i<8&&borrowed;++i){
+  gh_game_effects_frame frame={0};const gh_effect_status fx=gh_game_effects_frame_update_0030f228(&frame,&update);
+  if(fx)fprintf(stderr,"Devil retire FX status%d pc%08X\n",fx,frame.frontier);
+  CHECK(!fx&&!gh_effect_create_actor_has_live_refs(effects->storage.effects,&actor->view,&borrowed));
+ }
+ CHECK(!borrowed);
+ gh_enemy_manager_remove remove={0};int removed;
+ gh_actor_motion_status status=gh_enemy_ems_remove_00290770(owner,&remove,handle,voices,&removed,&pc);
+ if(status)fprintf(stderr,"Devil remove status%d pc%08X stage%u\n",status,pc,remove.stage);
+ CHECK(!status&&removed&&word(init->enemies+0x508)==count&&(word(raw+0x250)&0x80000000u)&&raw[0x614]==1);
+ CHECK(!gh_enemy_ems_remove_00290770(owner,&remove,handle,voices,&removed,&pc)&&removed&&word(init->enemies+0x508)==count);
+ CHECK(!gh_enemy_ems_live_at(owner,handle,&live)&&live.actor==actor&&live.devil&&live.model->root.bytes==raw);
+ gh_scene_dynamic_owner dynamic={0};CHECK(!gh_scene_dynamic_bind(&dynamic,b->actors,heap));
+ gh_object_sound_binding sound={.control=control,.voices=voices};
+ enemy_trans_fixture fixture={.enemies=owner,.reject_finalize=1,.bindings={.effects=effects->storage.effects,.dynamic=&dynamic,
+   .release_effect=release_held_effect,.effect_context=&release,.voices=voices,.release_sound_slot=gh_sound_object_slot_release_002cb340,.sound_context=&sound}};
+ gh_game_object_step step={0};CHECK(!gh_game_object_step_construct_002c53a8(&step,init));
+ const gh_object_move_bindings resolve={.resolve=devil_retire_resolve,.invoke=unused_enemy_move,.context=&fixture,.elf=elf,.elf_bytes=elf_size};
+ const gh_object_trans_bindings trans={.invoke=enemy_trans_invoke,.erase=enemy_trans_erase,.context=&fixture};
+ CHECK(!gh_game_object_step_bind_live(&step,&resolve)&&!gh_game_object_step_bind_trans(&step,&trans));
+ const unsigned before_parts=b->entry.pools->blocks[0].used_count,before_nodes=b->entry.pools->blocks[1].used_count;int erased;
+ for(unsigned i=0;i<2;++i)CHECK(!gh_object_live_trans_one_0030f650(&step,b->entry.pools,b->entry.work,handle,&erased,&pc)&&!erased&&!fixture.invokes);
+ gh_object_step_status moved=gh_object_live_trans_one_0030f650(&step,b->entry.pools,b->entry.work,handle,&erased,&pc);
+ if(moved!=GH_OBJSTEP_POOLS||pc!=0x30f7d0)fprintf(stderr,"Devil mode3 status%d pc%08X phase%u retire%u dtor%u\n",moved,pc,step.trans_live_phase,fixture.retirement.stage,fixture.retirement.destructor.stage);
+ CHECK(moved==GH_OBJSTEP_POOLS&&pc==0x30f7d0&&!erased&&fixture.invokes==1&&fixture.retirement.stage==6);
+ CHECK(!gh_object_live_trans_one_0030f650(&step,b->entry.pools,b->entry.work,handle,&erased,&pc)&&erased&&fixture.invokes==1&&fixture.finalizes==2&&
+   fixture.retirement.stage==7&&b->entry.pools->blocks[0].used_count==before_parts-parts&&b->entry.pools->blocks[1].used_count==before_nodes-nodes&&
+   b->solids->unit_count==solids&&word(init->enemies+0x508)==count);
+ CHECK(!gh_enemy_ems_live_at(owner,handle,&live)&&!live.actor&&!gh_scene_dynamic_release(&dynamic));
+ puts("PASS real EM20 manager-unlinked owner, native Trans mode3, wrong-owner finalize retry and single resource retirement");
+ return 0;
 }
 
 static uint32_t stamp19_effect_clock(void *p)

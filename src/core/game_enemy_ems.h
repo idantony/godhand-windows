@@ -22,6 +22,10 @@ typedef struct {
     gh_effect_create_bindings effects_2ad;
     gh_game_action_buttons *action_buttons;
     gh_om_factory *projectile_factory;
+    gh_enemy_devil_item_drop devil_item_spawn;
+    void *devil_item_context;
+    gh_enemy_devil_release devil_release;
+    void *devil_release_context;
 } gh_enemy_ems_bindings;
 
 /* The prefix already owns the stop gate, DVD/SE preload, and spawn cursor.

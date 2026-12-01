@@ -69,7 +69,7 @@ typedef struct {const gh_om_factory *factory;gh_om_object *object;
  uint32_t projectile_impact[3];
  gh_om_box_item_drop box_item_drop;
  gh_om_item_pickup pickup;
- uint8_t runtime_bound,special_phase;} gh_om_frame_state;
+ uint8_t runtime_bound,special_phase,box_lottery_phase;} gh_om_frame_state;
 gh_object_step_status gh_om_frame_move(gh_om_frame_state *,const gh_om_factory *,const gh_object_move_request *,const gh_boot_work *,gh_static_transform_policy,uint32_t *frontier);
 /* Borrow same canonical init/PlCamera/Work5F4 publisher for original2A87E8. */
 gh_object_step_status gh_om_frame_bind_environment(gh_om_frame_state *,const gh_object_opacity_environment *);

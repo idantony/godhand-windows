@@ -14,6 +14,89 @@ static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e
 static void word_at(void *p,uint32_t word){memcpy(p,&word,sizeof(word));}
 static uint32_t read_word(const void *p){uint32_t value;memcpy(&value,p,sizeof(value));return value;}
 
+
+typedef struct {const gh_title_player_view *actor;const gh_enemy_entry *entry;unsigned drops,releases;int reject;} devil_reward_probe;
+static gh_actor_motion_status reward_drop(void *opaque,gh_om_box_item_drop *drop,
+ const gh_title_player_view *actor,uint16_t kind,uint32_t *frontier)
+{
+ devil_reward_probe *p=opaque;C(actor==p->actor);++p->drops;
+ if(p->reject||kind!=0x3d8){*frontier=0x2923e8;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ drop->stage=6;return GH_ACTOR_MOTION_OK;
+}
+static gh_actor_motion_status reward_release(void *opaque,const gh_enemy_entry *entry,uint32_t *frontier)
+{
+ devil_reward_probe *p=opaque;C(entry==p->entry);++p->releases;
+ if(p->reject){*frontier=0x290770;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ return GH_ACTOR_MOTION_OK;
+}
+static gh_actor_motion_status unused_devil_selector(void *opaque,uint32_t *frontier)
+{(void)opaque;(void)frontier;C(0);return GH_ACTOR_MOTION_UNSUPPORTED;}
+static void west_devil_reward(const uint8_t *elf,size_t elf_bytes)
+{
+ gh_enemy_entry entry={0};gh_enemy_actor_bindings bindings={0};gh_enemy_node_cache nodes={0};
+ gh_enemy_hitareas hitareas={0};gh_actor_motion motion={0};gh_enemy_timers timers={0};
+ gh_game_init_state *init=calloc(1,sizeof(*init));uint8_t *raw=calloc(1,0x1980),*save=calloc(1,GH_CORE_SAVE_BYTES);
+ C(init&&raw&&save);uint8_t player_bytes[0x640]={0};gh_boot_work work={.room=0x100};float rate=1;
+ ((uint8_t *)&work)[0x5b1]=1;
+ entry.published=1;entry.b.init=init;entry.b.work=&work;entry.b.save=(gh_core_save_view){save,GH_CORE_SAVE_BYTES};
+ entry.request=(gh_enemy_request){.object_kind=0x220,.dependency_kind=0x220,.entry_number=0xff};
+ entry.object.view=(gh_title_player_view){.bytes=raw,.size=0x1980,.alias_f0=raw+0xf0,.original_vtable214=0x4479c8};
+ bindings.entry=entry.b;bindings.canonical_rate=&rate;
+ const gh_enemy_move_actor runtime={&entry,&bindings,&nodes,&hitareas,&motion,&timers};
+ const gh_title_player_view player={.bytes=player_bytes,.size=sizeof(player_bytes),.alias_f0=player_bytes+0xf0};
+ word_at(raw+0x2f4,0x0202);raw[0x2fe]=0x20;raw[0x2ff]=2;raw[0x640]=0xff;
+ word_at(raw+0x564,0x220);word_at(raw+0x24c,0x3f800000);word_at(raw+0x5a8,0x3f800000);
+ gh_game_mt_seed_0030f2b0(&init->random,37);gh_game_mt expected=init->random;uint32_t draw;
+ C(!gh_game_mt_next_0030f348(&expected,&draw));
+ devil_reward_probe probe={.actor=&entry.object.view,.entry=&entry,.reject=1};
+ gh_enemy202_move move={.stage=8,.death_phase=1,.pending_ai_pc=0x25f1f0,.death_fade_phase=4,
+     .devil_selector=unused_devil_selector,.devil_item_spawn=reward_drop,.devil_item_context=&probe,
+     .devil_release=reward_release,.devil_release_context=&probe};
+ C(gh_enemy_devil_move_00208be0(&move,&runtime,&player,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2923e8);
+ C(move.dispatch_pc==0x25e600&&move.death_item==0x3d8&&move.death_fade_phase==16&&probe.drops==1&&
+     read_word(raw+0x560)==0x3d8&&(read_word(raw+0x16d4)&2u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+ probe.reject=0;word_at(raw+0x6f4,1);
+ C(gh_enemy_devil_move_00208be0(&move,&runtime,&player,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x1cf4a8&&
+     move.death_fade_phase==17&&save[0x8c]==1&&save[0xbac]==1&&probe.drops==2);
+ C(gh_enemy_devil_move_00208be0(&move,&runtime,&player,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x1cf4a8&&
+     move.death_fade_phase==17&&save[0x8c]==1&&save[0xbac]==1&&probe.drops==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+ word_at(raw+0x6f4,0);
+ C(gh_enemy_devil_move_00208be0(&move,&runtime,&player,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x1fd610);
+ C(probe.drops==2&&move.death_drop.stage==6&&save[0x8c]==1&&save[0xbac]==1&&
+     move.death_fade_phase==11&&!memcmp(&expected,&init->random,sizeof(expected)));
+ C(gh_enemy_devil_move_00208be0(&move,&runtime,&player,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&
+     probe.drops==2&&save[0x8c]==1&&save[0xbac]==1&&!memcmp(&expected,&init->random,sizeof(expected)));
+ move.death_fade_phase=10;probe.reject=1;raw[0x2f6]=3;
+ C(gh_enemy_devil_move_00208be0(&move,&runtime,&player,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x290770&&probe.releases==1&&raw[0x2f6]==3);
+ probe.reject=0;
+ (void)gh_enemy_devil_move_00208be0(&move,&runtime,&player,elf,elf_bytes);
+ C(probe.releases==2&&raw[0x2f6]==4&&move.death_fade_phase==11&&probe.drops==2);
+ /* A missing original Save stops before choosing or publishing any reward. */
+ entry.b.save=(gh_core_save_view){0};word_at(raw+0x16d4,0);raw[0x2f6]=0;
+ move=(gh_enemy202_move){.stage=8,.death_phase=1,.pending_ai_pc=0x25f1f0,.death_fade_phase=4,.devil_selector=unused_devil_selector,
+     .devil_item_spawn=reward_drop,.devil_item_context=&probe};
+ C(gh_enemy_devil_move_00208be0(&move,&runtime,&player,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2920b0&&probe.drops==2&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+ /* An original unowned technique remains selected when this finite native
+  * drop callback rejects it. Retrying never substitutes currency or redraws. */
+ entry.b.save=(gh_core_save_view){save,GH_CORE_SAVE_BYTES};memset(save+0xb0,0xff,0x72);
+ unsigned seed=0;uint32_t selection,currency;
+ do{
+  gh_game_mt_seed_0030f2b0(&expected,seed++);
+  C(!gh_game_mt_next_0030f348(&expected,&selection)&&!gh_game_mt_next_0030f348(&expected,&currency));
+ }while(currency%100>=70&&seed<100);
+ C(currency%100<70);gh_game_mt_seed_0030f2b0(&init->random,seed-1);
+ move=(gh_enemy202_move){.stage=8,.death_phase=1,.pending_ai_pc=0x25f1f0,.death_fade_phase=4,.devil_selector=unused_devil_selector,
+     .devil_item_spawn=reward_drop,.devil_item_context=&probe};
+ C(gh_enemy_devil_move_00208be0(&move,&runtime,&player,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2923e8&&
+     move.death_item>=0xa00&&move.death_item<0xa72&&probe.drops==3&&!memcmp(&expected,&init->random,sizeof(expected)));
+ const uint16_t unsupported_item=move.death_item;
+ C(gh_enemy_devil_move_00208be0(&move,&runtime,&player,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2923e8&&
+     move.death_item==unsupported_item&&probe.drops==4&&!memcmp(&expected,&init->random,sizeof(expected)));
+ free(save);free(raw);free(init);
+ puts("PASS R100 Devil reward draw, typed item/release retry, counted-stage strict-guard retry, single counters, missing-Save and unsupported-technique frontiers");
+}
+
 static void west_recoil_entry(const uint8_t *elf,size_t elf_bytes,const uint8_t *resource,size_t resource_bytes)
 {
  gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));
@@ -205,6 +288,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  west_triangle_entry(elf,(size_t)en);
  size_t em00_bytes;uint8_t *em00=load(d,"em/em00.dat",&em00_bytes);
  west_recoil_entry(elf,(size_t)en,em00,em00_bytes);free(em00);
+ west_devil_reward(elf,(size_t)en);
  gh_enemy_motion motion={0};gh_actor_motion_status motionstatus=gh_enemy_motion_initialize_002036b0(&motion,&hp,&ik,NULL,NULL);printf("enemy motion status%d frontier%x stage%u beginstage%u\n",motionstatus,motion.frontier,motion.stage,motion.motion.stage);
  C(motionstatus==GH_ACTOR_MOTION_UNSUPPORTED&&motion.frontier==0x157c18&&motion.stage==2&&motion.motion.complete&&motion.motion.sequence_valid&&motion.motion_offset==3803136&&motion.sequence_offset==3816512&&raw[0x2f5]==0x67);
  C(gh_enemy_motion_initialize_002036b0(&motion,&hp,&ik,NULL,NULL)==GH_ACTOR_MOTION_UNSUPPORTED&&motion.frontier==0x157c18);

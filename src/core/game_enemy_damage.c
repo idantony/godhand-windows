@@ -2273,19 +2273,34 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         r103_heat_activation_contact(enemy,player,take_effect,take_power)))&&
         !gh_hitarea_object_last_hit_actor(body,&heat_source)&&heat_source==player;
     const gh_title_player_view *scenery_source=NULL;
-    const int west_heat_scenery=init->heat[0x10]&&!manager_active&&!boost_timer&&
-        enemy->entry.b.work&&enemy->entry.b.work->room==0x100&&dependency==0x203&&
-        half(p+0x640)==11&&p[0x1650]==5&&word(p+0x16c4)==6&&reaction==0x1101&&
+    const int west_scenery_impact=(init->heat[0x10]||boost_timer)&&!manager_active&&
+        enemy->entry.b.work&&enemy->entry.b.work->room==0x100&&
+        ((dependency==0x203&&half(p+0x640)==11)||
+         (dependency==0x200&&enemy->entry.request.dependency_kind==0x200&&
+          half(p+0x640)==10&&boost_timer&&!init->heat[0x10]&&
+          !(half(p+0x3ac)&0x100u)))&&
+        p[0x1650]==5&&word(p+0x16c4)==6&&reaction==0x1101&&
         !p[0x2f6]&&!p[0x2f7]&&call->effect==0x2e&&take_effect==0x2e&&!take_power&&
         word(body->bytes+0x40)==UINT32_MAX&&
         !gh_hitarea_object_last_hit_actor(body,&scenery_source)&&scenery_source&&
         scenery_source->bytes&&scenery_source->size>=0x300&&
+        (!boost_timer||half(scenery_source->bytes+0x2fe)==0x303)&&
         scenery_source->original_vtable214==scenery_hit_vtable(half(scenery_source->bytes+0x2fe))&&
         scenery_source->original_vtable214&&
         word(scenery_source->bytes+0x214)==scenery_source->original_vtable214;
-    if(heat_impact||west_heat_scenery){
+    const gh_title_player_view *west_triangle_source=NULL;
+    const int west_boosted_triangle=boost_timer&&!init->heat[0x10]&&!manager_active&&triangle&&
+        enemy->entry.b.work&&enemy->entry.b.work->room==0x100&&dependency==0x202&&
+        enemy->entry.request.dependency_kind==0x202&&half(p+0x640)==32&&!p[0x1650]&&
+        !word(p+0x16c4)&&!p[0x2f6]&&!p[0x2f7]&&!(half(p+0x3ac)&0x100u)&&
+        actor->original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&half(p+0x2fe)==0x202&&
+        !word(body->bytes+0x40)&&
+        !gh_hitarea_object_last_hit_actor(body,&west_triangle_source)&&west_triangle_source==player;
+    if(heat_impact||west_scenery_impact||west_boosted_triangle){
         /* 271CA8 keeps the manager path distinct. The unmanaged original
-         * 271DA8 Heat arm uses CORE0:40 at the 271518 point and CORE121. */
+         * 271DA8 Heat/12C748 arm uses CORE0:40 at the 271518 point and
+         * CORE121. Actual R100 tick7714 has OM303 Give2E/0 and boost591;
+         * 12C748 tests player+5FC != 0 without another random draw. */
         if(manager_active)return stop(frontier,0x271ca8);
         gh_actor_motion_status status=gh_enemy202_impact_position_00271518(
             enemy,call->impact.position,frontier);
@@ -2367,8 +2382,30 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
             !original_em27_punch(enemy, p, half(body->bytes + 0x46)) &&
             !r102_at0b_em02_punch(enemy,p,take_effect))) ||
         init->heat[0x10] || (boost_timer&&!boosted_impact) ||
-        (!manager_active && !boosted_impact && (!save.bytes || save.size < 0xaf)))
+        (!manager_active && !boosted_impact && (!save.bytes || save.size < 0xaf))){
+#ifdef GH_NATIVE_STARTUP_QA
+        if(enemy->entry.b.work&&enemy->entry.b.work->room==0x100){
+            const gh_title_player_view *qa_source=NULL;
+            const gh_hitarea_status qa_source_status=gh_hitarea_object_last_hit_actor(body,&qa_source);
+            const int qa_source_valid=!qa_source_status&&qa_source&&qa_source->bytes&&qa_source->size>=0x300;
+            fprintf(stderr,"QA_R100_IMPACT_STOP {\"work_clock\":%u,\"phase\":%u,\"effect\":%u,"
+                "\"take_effect\":%u,\"take_power\":%d,\"take_bank\":%u,\"hp\":%u,"
+                "\"dependency\":%u,\"stamp\":%u,\"appearance\":%u,\"home_mode\":%u,"
+                "\"state\":%u,\"heat\":%u,\"boost_timer\":%u,\"manager_active\":%d,"
+                "\"amplified\":%d,\"flags16d0\":%u,\"flags16d4\":%u,"
+                "\"source_status\":%d,\"source_player\":%d,\"source_kind\":%u,"
+                "\"source_vtable214\":%u,\"source_raw214\":%u,\"source_state\":%u}\n",
+                word((const uint8_t *)enemy->entry.b.work+0x210),call->phase,call->effect,
+                take_effect,take_power,word(body->bytes+0x40),half(p+0x54a),
+                dependency,half(p+0x640),p[0x1650],word(p+0x16c4),word(p+0x2f4),
+                init->heat[0x10],boost_timer,manager_active,amplified,word(p+0x16d0),word(p+0x16d4),
+                qa_source_status,qa_source==player,qa_source_valid?half(qa_source->bytes+0x2fe):0,
+                qa_source_valid?qa_source->original_vtable214:0,qa_source_valid?word(qa_source->bytes+0x214):0,
+                qa_source_valid?word(qa_source->bytes+0x2f4):0);
+        }
+#endif
         return stop(frontier, 0x271810);
+    }
     const unsigned costume = manager_active||boosted_impact ? 0 : gh_core_save_costume(save);
     if (costume == 1 || costume == 3 || costume == 5 || costume == 7)
         return stop(frontier, 0x271e58);

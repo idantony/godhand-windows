@@ -2799,11 +2799,11 @@ static int item_drop_profile(const struct voice *v)
  const unsigned program=(unsigned)v->requested_program;
  const int drop=program==0xfa&&(((room==0x101||room==0x102||room==0x103)&&kind==0x3d6)||
     (room>=0x101&&room<=0x103&&kind==0x3c4)||
-    (room==0x103&&(kind==0x3d0||kind==0x3c8||kind==0x3d1||kind==0x3d7))||((room==0x101||room==0x102)&&kind==0x3df)||
+    (room==0x103&&(kind==0x3d0||kind==0x3c8||kind==0x3d1||kind==0x3d7))||((room==0x100||room==0x101||room==0x102)&&kind==0x3df)||
     (room==0x101&&(kind==0x3c3||kind==0x3e3||kind==0x3e0))||
     (room==0x100&&(kind==0x3c4||kind==0x3c8||kind==0x3d6||kind==0x3e0||kind==0x3e1))||
     (room==0x104&&(kind==0x3d6||kind==0x3e0||kind==0x3e1))||(room==0x200&&kind==0x3d9));
- const int collect=program==0xfc&&(room==0x101||room==0x102)&&kind==0x3df&&model->root.bytes[0x2f6]==4;
+ const int collect=program==0xfc&&(room==0x100||room==0x101||room==0x102)&&kind==0x3df&&model->root.bytes[0x2f6]==4;
  if(!drop&&!collect)return 0;
  return !h(p)&&h(p+2)==program&&h(p+4)==(collect?0x7cu:0x7au)&&
     w(p+6)==(collect?0x00780104u:0x02780104u)&&!w(p+0xa)&&
@@ -2875,9 +2875,18 @@ static int boost_impact_voice(const struct voice *v,int16_t bank,int16_t program
       (!actor[0x2f6]||(v->combat_profile&&actor[0x2f6]==1))&&!actor[0x2f7];
   const int west_scenery=v->model->work&&v->model->work->room==0x100&&actor&&
       v->model->root.original_vtable214==0x4479c8&&v->model->root.size>=0x17b8&&
-      h(actor+0x2fe)==0x202&&w(actor+0x564)==0x203&&h(actor+0x640)==11&&actor[0x1650]==5&&
-      w(actor+0x16c4)==6&&h(actor+0x2f4)==0x1101&&!actor[0x2f6]&&!actor[0x2f7]&&!w(actor+0x17b4);
-  if(!west_scenery&&!r100_devil_scenery_voice_actor(v)&&!active_impact&&!local&&
+      h(actor+0x2fe)==0x202&&actor[0x1650]==5&&
+      ((w(actor+0x564)==0x203&&h(actor+0x640)==11)||(w(actor+0x564)==0x200&&h(actor+0x640)==10))&&
+      w(actor+0x16c4)==6&&h(actor+0x2f4)==0x1101&&!actor[0x2f7]&&!w(actor+0x17b4)&&
+      (!actor[0x2f6]||(v->combat_profile&&actor[0x2f6]==1));
+  /* Actual R100 tick7716: the unmanaged boosted Take12/12 arm reaches
+   * 271DF4..271E08 and queues attached CORE121 on this EM02 receiver. */
+  const int west_boosted_hit=v->model->work&&v->model->work->room==0x100&&actor&&
+      v->model->root.original_vtable214==0x4479c8&&v->model->root.size>=0x17b8&&
+      h(actor+0x2fe)==0x202&&w(actor+0x564)==0x202&&h(actor+0x640)==32&&!actor[0x1650]&&
+      !w(actor+0x16c4)&&h(actor+0x2f4)==0x0101&&!actor[0x2f7]&&w(actor+0x17b4)==12&&
+      (!actor[0x2f6]||(v->combat_profile&&actor[0x2f6]==1));
+  if(!west_scenery&&!west_boosted_hit&&!r100_devil_scenery_voice_actor(v)&&!active_impact&&!local&&
      !r102_east_em27_voice(v,0x1101,0)&&
      !(v->combat_profile&&r102_east_em27_voice(v,0x1101,1)))return 0;
  }else if(!v->combat_profile)return 0;
@@ -3205,7 +3214,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const gh_actor_model *pickup_model=candidate->model;
  const unsigned pickup_room=pickup_model&&pickup_model->work?pickup_model->work->room:0;
  const int boost_or_heal_cue=program==0x17&&candidate->requested_program==0xdf&&player&&
-    (((pickup_room==0x101||pickup_room==0x102)&&pickup_model->root.size>=0x600&&w(player+0x5fc)==600)||pickup_room==0x103);
+    (((pickup_room==0x100||pickup_room==0x101||pickup_room==0x102)&&pickup_model->root.size>=0x600&&w(player+0x5fc)==600)||pickup_room==0x103);
  const int large_currency_cue=program==0x16&&candidate->requested_program==0xde&&
     (pickup_room==0x101||pickup_room==0x103);
  /* R101 cOmItem 03E3 ordinary acquisition maps CORE D3 to PL00 row 11. */
