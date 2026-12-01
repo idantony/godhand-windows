@@ -2288,6 +2288,14 @@ static int player_fall_voice_model(const struct voice *v)
     v->model->root.original_vtable214==0x41d220&&h(v->model->root.bytes+0x2fe)==0x100;
 }
 
+/* Actual 129718 arg5 enters PL00 D01; 11CEE8 binds EM20 row1DA0. */
+static int r100_devil_held_player_voice(const struct voice *v)
+{
+ return player_fall_voice_model(v)&&v->part_index==-1&&v->model->work&&
+    v->model->work->room==0x100&&v->model->root.size>=0x1660&&
+    w(v->model->root.bytes+0x2f4)==0x00010d01u;
+}
+
 /* R100 Devil Init calls CORE 05 with the canonical EM20 root. The original
  * descriptor starts in positional mode 2, without a SEH/reverb request. */
 static int r100_devil_spawn_cue(const struct voice *v,const uint8_t *p)
@@ -2603,11 +2611,11 @@ static int core_ground_impact_profile(const struct voice *v,const uint8_t *p)
     v->info.bank||v->info.program!=0x11c)return 0;
  const uint8_t *em03=r104_em03_voice_actor(v);
  const int kick=em03&&h(em03+0x2f4)==0x4500&&em03[0x2f6]==1&&!em03[0x2f7];
- int throw_impact=0;
+ int throw_impact=r100_devil_held_player_voice(v);
  if(player_fall_voice_model(v)&&v->model->work&&v->model->work->room==0x103){
   const uint8_t *actor=v->model->root.bytes;
   const int em0a=h(actor+0x2f4)==0x0801&&actor[0x2f6]==3&&!actor[0x2f7];
-  throw_impact=em0a||r103_boss_throw_player_voice_model(v);
+  throw_impact=throw_impact||em0a||r103_boss_throw_player_voice_model(v);
  }
  return (kick||throw_impact)&&
     w(p)==0x011c0000u&&w(p+4)==0x0100008eu&&w(p+8)==0x264&&
@@ -3099,7 +3107,11 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     candidate->model->work&&candidate->model->work->room==0x103&&
     h(candidate->model->root.bytes+0x2f4)==0x0201&&candidate->model->root.bytes[0x2f6]==1&&
     !candidate->model->root.bytes[0x2f7];
- const int hurt_program_nine=program==9&&(boss_throw||boss_deflect_reaction);
+ const int devil_hold_voice=r100_devil_held_player_voice(candidate)&&
+    !candidate->requested_bank&&candidate->requested_program==0xd1&&bank==3&&program==9;
+ if(devil_hold_voice&&(w(p)!=0x00090003u||w(p+4)!=0x000f0009u||
+    w(p+8)!=0x55u||w(p+12)!=0x00210000u))return PCM_UNSUPPORTED();
+ const int hurt_program_nine=program==9&&(boss_throw||boss_deflect_reaction||devil_hold_voice);
  const int hurt_program_six=program==6&&candidate->part_index==-1&&candidate->model&&
     candidate->model->root.bytes&&candidate->model->root.size>=0x300&&
     (heat_activation||boss_throw||h(candidate->model->root.bytes+0x2f4)==0x0b01||
@@ -3139,6 +3151,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     h(candidate->model->root.bytes+0x2fe)==0x100&&
     (h(candidate->model->root.bytes+0x2f4)==0x0102||
      h(candidate->model->root.bytes+0x2f4)==0x0002||
+     r100_devil_held_player_voice(candidate)||
      r103_boss_throw_player_voice_model(candidate)||r103_hold_death_player_voice(candidate)||
      /* 11BF20 calls CORE D6 while the lethal R104 hold still owns PL00. */
      (candidate->model->work->room==0x104&&h(candidate->model->root.bytes+0x2f4)==0x0901&&

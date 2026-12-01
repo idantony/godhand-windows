@@ -1292,6 +1292,20 @@ static int r102_area11_grab_attacker(const gh_game_services *s,const gh_enemy_ac
     u32(actor+0x564)==0x202&&(u32(actor+0x640)&0xffffu)==0x17&&!actor[0x1650]&&u32(actor+0x16c4)==2;
 }
 
+static int r100_west_em00_grab_attacker(const gh_game_services *s,const gh_enemy_actor *enemy)
+{
+ if(s->b.work->room!=0x100||!enemy||enemy->stage!=13||!enemy->entry.published||
+    enemy->entry.b.init!=s->b.init||enemy->entry.b.work!=s->b.work)return 0;
+ const gh_title_player_view *view=&enemy->entry.object.view;const uint8_t *p=view->bytes;
+ if(!p||view->size<0x16c8||view->original_vtable214!=0x4479c8||
+    (u32(p+0x2fc)>>16)!=0x202||u32(p+0x564)!=0x200||(u32(p+0x640)&0xffffu)!=31||
+    p[0x1650]||u32(p+0x16c4))return 0;
+ gh_enemy_ems_live live={0};
+ return enemy->entry.handle&&!gh_enemy_ems_live_at(s->enemies,enemy->entry.handle,&live)&&
+   !live.devil&&live.enemy202==enemy&&live.actor==&enemy->entry.object&&live.init==s->b.init&&
+   live.model==&enemy->entry.initialize.model.model&&live.model->root.bytes==p;
+}
+
 static int r100_wave_em02_grab_attacker(const gh_game_services *s,const gh_enemy_actor *enemy)
 {
  if(s->b.work->room!=0x100||!enemy)return 0;
@@ -1322,8 +1336,28 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
  const uint8_t *p=s->title_player.view.bytes;
  gh_enemy_ems_live live={0};
  if(!p||!s->player_grab_attacker||
-    gh_enemy_ems_live_at(s->enemies,s->player_grab_attacker,&live)||!live.enemy202)return 0;
+    gh_enemy_ems_live_at(s->enemies,s->player_grab_attacker,&live))return 0;
  const unsigned selector=p[0x2f5],phase=p[0x2f6];
+ if(live.devil){
+  const gh_enemy_entry *entry=live.devil_entry;
+  if(s->b.work->room!=0x100||p[0x2f4]!=1||selector!=0xd||phase||p[0x2f7]||
+     !entry||!entry->published||entry->handle!=s->player_grab_attacker||entry->b.work!=s->b.work||
+     entry->b.init!=s->b.init||live.physical_row!=64||live.enemy202||live.actor!=&entry->object||
+     live.init!=s->b.init||!live.model||live.model->root.bytes!=entry->object.view.bytes)
+   return 0;
+  const gh_title_player_view *attacker=&entry->object.view;
+  const gh_object_view *resource=&entry->resource;
+  return attacker->bytes&&attacker->size>=0x16c8&&attacker->original_vtable214==0x4479c8&&
+    (u32(attacker->bytes+0x2fc)>>16)==0x220&&u32(attacker->bytes+0x564)==0x220&&
+    (u32(attacker->bytes+0x640)&0xffffu)==0xff&&!attacker->bytes[0x1650]&&
+    !u32(attacker->bytes+0x16c4)&&resource->bytes&&resource->file_extent_known&&
+    resource->file_extent>=0x1da8&&resource->file_extent<=resource->size&&
+    r->resource==resource->bytes&&r->resource_bytes==resource->size&&
+    r->motion_offset==u32(resource->bytes+0x1da0)&&
+    r->sequence_candidate_offset==u32(resource->bytes+0x1da4)&&!r->start_frame_bits&&
+    !r->blend_frames&&!r->flags&&!r->release_previous_sequence;
+ }
+ if(!live.enemy202)return 0;
  if(p[0x2f4]==1&&selector==0xf&&!phase&&p[0x2f7]<=1&&
     r103_grab_attacker(s,live.enemy202,0x215)){
   const size_t row=p[0x2f7]?0x1bb0:0x1bb8;
@@ -1339,9 +1373,10 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
       r103_grab_attacker(s,live.enemy202,0x214));
  const int arena=r103_grab_attacker(s,live.enemy202,0x200);
  const int west_death=selector==0xb&&phase==4&&r100_wave_em02_grab_attacker(s,live.enemy202);
+ const int west_short_grab=selector==0xa&&r100_west_em00_grab_attacker(s,live.enemy202);
  const int short_grab=selector==0xa&&
      (original_em27_grab_attacker(s,live.enemy202)||r102_em00_grab_attacker(s,live.enemy202)||
-      r102_east_grab_attacker(s,live.enemy202)||r102_area11_short_grab_attacker(s,live.enemy202)||arena);
+      r102_east_grab_attacker(s,live.enemy202)||r102_area11_short_grab_attacker(s,live.enemy202)||arena||west_short_grab);
  const int em0a_grab=selector==8&&(r102_gate_em0a_grab_attacker(s,live.enemy202)||
      r103_grab_attacker(s,live.enemy202,0x20a));
  const int r104_grab=selector==9&&
@@ -1380,7 +1415,8 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
   r->motion_offset==u32(resource->bytes+row)&&
   r->sequence_candidate_offset==u32(resource->bytes+row+4)&&
   !r->start_frame_bits&&r->blend_frames==(phase>=4?3u:0u)&&!r->flags&&
-  r->release_previous_sequence==(s->b.work->room==0x100||long_grab||r102_counter||em27_counter||(arena&&counter));
+  r->release_previous_sequence==(west_short_grab?0:
+    (s->b.work->room==0x100||long_grab||r102_counter||em27_counter||(arena&&counter)));
 }
 static gh_player_init_status actor_sound_prepare(gh_game_services*s,gh_actor_attached_sound*sound,uint32_t*frontier){
  if(!s->b.voices)return GH_PLAYER_INIT_OK; /*unbound legacy fixture stays strict on real sound*/
@@ -6741,6 +6777,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int r102_em00=r102_em00_grab_attacker(s,enemy);
  const int east_em00=r102_east_grab_attacker(s,enemy);
  const int west_em00=r102_area11_short_grab_attacker(s,enemy);
+ const int west_stamp31=r100_west_em00_grab_attacker(s,enemy);
  const int arena=r103_grab_attacker(s,enemy,0x200);
  const int arena_em03=r103_grab_attacker(s,enemy,0x203);
  const int boss_em14=r103_grab_attacker(s,enemy,0x214);
@@ -6751,7 +6788,8 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  if(!p||s->title_player.view.size<0x1660||
     (s->b.work->room!=0x100&&!em27&&!r102_em00&&!east_em00&&!west_em00&&!long_grab&&!arena&&!arena_em03&&
      !em0a_grab&&!boss_em14&&!boss_em15&&!r104)||
-    !enemy||enemy->entry.b.init!=s->b.init||!enemy->entry.published){
+    !enemy||enemy->entry.b.init!=s->b.init||!enemy->entry.published||
+    (s->b.work->room==0x100&&enemy->entry.request.entry_number==31&&!west_stamp31)){
   *frontier=0x129718;
   return GH_ACTOR_MOTION_UNSUPPORTED;
  }
@@ -6771,6 +6809,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  else if(argument==7&&boss_em15&&!attacker[0x2f4]&&attacker[0x2f5]==0x52&&
          !attacker[0x2f6]&&!attacker[0x2f7])selector=0xf;
  else if(argument==2&&((dependency==0x200&&attacker[0x640]==20)||r102_em00||em27||arena||
+         (west_stamp31&&u32(attacker+0x2f4)==0x4d00)||
          ((east_em00||west_em00)&&!attacker[0x2f4]))&&attacker[0x2f5]==0x4d)selector=0xa;
  else if(argument==3&&((dependency==0x203&&attacker[0x640]==19)||
          ((long_grab||arena_em03||r100_wave_em02_grab_attacker(s,enemy))&&!attacker[0x2f4])||
@@ -6960,7 +6999,12 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
  int32_t mode;memcpy(&mode,&r->mode,4);
  gh_effect_create_request request={.bank=r->parameter_bits,.index=(uint32_t)r->kind,.actor=r->actor,.mode=mode,.selector=r->selector};
  gh_effect_create_call*c=&s->player_effect_create;gh_effect_status e;
- if(!c->active||c->complete){e=r->sequence_scale?gh_effect_create_actor_sequence_0014fb48(c,&request,r->sequence_scale):
+ const int devil_hold=s->b.work->room==0x100&&r->actor==&s->title_player.view&&
+   !request.bank&&request.index==0x38&&!request.mode&&request.selector==-1&&
+   u32(r->actor->bytes+0x2f4)==0x00010d01u;
+ if(!c->active||c->complete){e=r->sequence_scale?(devil_hold?
+   gh_effect_create_actor_sequence_in_room_0014fb48(c,&request,r->sequence_scale,s->b.work):
+   gh_effect_create_actor_sequence_0014fb48(c,&request,r->sequence_scale)):
    gh_effect_create_begin(c,&request);
   if(e){*f=0x306528;return e==GH_EFFECT_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_ARGUMENT;}}
  else if(c->request.bank!=request.bank||c->request.index!=request.index||c->request.actor!=request.actor||c->request.mode!=request.mode||c->request.selector!=request.selector||

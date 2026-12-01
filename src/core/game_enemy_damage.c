@@ -1167,9 +1167,43 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
         put(p+0x16dc,0);
         call->phase=3;
     }
+    enum { DEVIL_DIRECT_COUNTER = 16 };
     if(call->phase==3){
-        if(!rank||rank>5||p[0x17bd]!=1||(rank>=3&&!(int32_t)word(p+0x16ec)))
+        if(!rank||rank>5||p[0x17bd]!=1){
+#ifdef GH_NATIVE_STARTUP_QA
+            fprintf(stderr,"QA_R100_DEVIL_DIRECT_GUARD {\"phase\":%u,\"rank\":%u,\"hp\":%u,"
+                "\"state\":%u,\"give\":%u,\"power\":%u,\"bank\":%u,\"program\":%u,"
+                "\"take_flags\":%u,\"rage\":%u,\"pressure\":%u,\"pressure_timer\":%u,"
+                "\"flags17b8\":%u,\"flags17bc\":%u,\"counter\":%u,\"heat\":%u,"
+                "\"source_is_player\":%u,\"player5fc\":%u,\"resistance\":%u,\"face\":%u,"
+                "\"rate\":%u,\"flags16d0\":%u,\"flags16d4\":%u,\"rng_index\":%u,\"rng_block\":%u}\n",
+                call->phase,rank,half(p+0x54a),word(p+0x2f4),effect,word(body->bytes+0x4c),
+                word(body->bytes+0x40),half(body->bytes+0x44),word(body->bytes+0x60),p[0x17bd],
+                word(p+0x16e8),word(p+0x16ec),word(p+0x17b8),word(p+0x17bc),p[0x17bf],
+                entry->b.init->heat[0x10],source==player,word(player->bytes+0x5fc),word(p+0x17cc),
+                word(p+0x760),word(p+0x5a8),word(p+0x16d0),word(p+0x16d4),
+                entry->b.init->random.index,entry->b.init->random.words[0]);
+#endif
             return stop(frontier,0x20a7e0);
+        }
+        /* 20A78C..20A81C: ordinary rank3+ pressure is still added when
+         * 16EC is zero. 26ECD0's220..223 branch skips both voices; the
+         * original signed threshold is200, then timer300 and attack reset.
+         * Commit before counter probes so a late strict stop cannot add it twice. */
+        if((int32_t)word(p+0x17ac)>0&&rank>=3){
+            uint32_t points=word(p+0x16e8);
+            if((int32_t)word(p+0x16ec)<=0){
+                const int32_t power=(int32_t)word(p+0x17b4);
+                points+=power<10?5u:20u;
+                put(p+0x16e8,points);
+            }
+            if((int32_t)points>200){
+                put(p+0x16ec,300);put(p+0x16e8,0);put(p+0x16dc,0);
+            }
+        }
+        call->phase=DEVIL_DIRECT_COUNTER;
+    }
+    if(call->phase==DEVIL_DIRECT_COUNTER){
         const float resistance=number(p+0x17cc),face=number(p+0x760),rate=number(p+0x5a8);
         if(!half(p+0x54a)||!isfinite(resistance)||resistance>0||!isfinite(face)||!isfinite(rate)||
            p[0x17bc]||p[0x17ba]||p[0x17bb]!=1)

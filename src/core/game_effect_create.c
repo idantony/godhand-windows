@@ -740,6 +740,20 @@ static int em0f_short_strike_row(const uint8_t *row,unsigned index)
     !row[0x136]&&row[0xbe]==parts[index]&&row[0x133]==types[index]&&row[0x12e]==textures[index];
 }
 
+/* CORE038 is EM20 SEQ12C6C0's single attached PL00 hold effect. */
+static int devil_player_hold_row(const uint8_t *row,unsigned index)
+{
+ static const uint32_t headers[]={0x1e3e0010,0x1e3e0010,0x1efe8010,0x1efe8010,0x1efe8010,0x1efe0010,0x1efe0010};
+ static const uint32_t flags[]={0x00802000,0x00800000,0x00c00000,0x00c00000,0x00c00000,0x00802000,0x00802000};
+ static const uint32_t configs[]={0xff020001,0x00020001,0x0000000c,0x00000305,0x0000000c,5,6};
+ static const uint32_t times[]={0x001c001b,0x00270026,0x00270026,0x00280026,0x002b002a,0x00290027,0x002a0028};
+ static const uint8_t types[]={7,7,0x1a,0x1a,0x1a,4,4},textures[]={0,0,132,2,0,5,5};
+ static const uint8_t seeds[]={0,0,1,5,1,3,3};
+ return index<7&&w(row)==headers[index]&&w(row+4)==flags[index]&&w(row+0xbc)==configs[index]&&
+   w(row+0xc0)==times[index]&&row[0xbe]==(index<2?2:0)&&row[0x133]==types[index]&&
+   row[0x12e]==textures[index]&&row[0x28e]==seeds[index]&&!row[0x128]&&!row[0x136];
+}
+
 /* CORE035 is the original attached EM0A hold impact on PL00. */
 static int em0a_grab_impact_row(const uint8_t *row,unsigned index)
 {
@@ -970,6 +984,10 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
   if(!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x41d220||
      (w(actor->bytes+0x2fc)>>16)!=0x100||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x23||
      actor->bytes[0x2f6]!=1||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
+ }else if(request->bank==0&&request->index==0x38&&!request->mode){
+  if(!work||work->room!=0x100||!actor->bytes||actor->size<0x300||
+     actor->original_vtable214!=0x41d220||(w(actor->bytes+0x2fc)>>16)!=0x100||
+     w(actor->bytes+0x2f4)!=0x00010d01u||scale!=w(actor->bytes+0x114))return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0&&request->index>=0x29&&request->index<=0x2b&&!request->mode){
   if(!forward_evade_effect_actor(actor))return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0&&((request->index==0x3e&&request->mode==-1)||
@@ -1619,6 +1637,17 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    if(!r103_boss_throw_effect_row(entry.bytes+16+i*0x2f0,i))
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
+ if(c->request.bank==0&&c->request.index==0x38){
+  const gh_title_player_view *actor=c->request.actor;
+  if(!c->configuration_nested_scale||b->work->room!=0x100||c->request.mode||c->request.selector!=-1||
+     !actor||!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x41d220||
+     (w(actor->bytes+0x2fc)>>16)!=0x100||w(actor->bytes+0x2f4)!=0x00010d01u||
+     c->configuration_nested_scale!=w(actor->bytes+0x114)||c->count!=7||!b->model||
+     b->model->work!=b->work||!b->model->parts_ready||b->model->root.bytes!=actor->bytes)
+   return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  for(unsigned i=0;i<7;++i)if(!devil_player_hold_row(entry.bytes+16+i*0x2f0,i))
+   return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+ }
  if(c->request.bank==0&&c->request.index==0x35&&c->configuration_nested_scale){
   if(b->work->room!=0x103||c->count!=4)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;i++)
@@ -2080,6 +2109,13 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
     !view->model||view->model->root.bytes!=actor->bytes||view->record.size!=0x2f0||
     !record||view->payload_size!=0x260||!payload)return 0;
  const uint32_t profile=w(payload+0x18c);
+ if(profile==0x00380000u&&!w(payload+0x110)&&view->model->work&&
+    view->model->work->room==0x100){
+  const unsigned part=record[0xbe];
+  if(part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
+  for(unsigned i=0;i<7;++i)if(devil_player_hold_row(record,i))return 1;
+  return 0;
+ }
  if(profile==0x001900a8u&&w(payload+0x110)==UINT32_MAX&&view->model->work&&
     view->model->work->room==0x104&&view->model->part_count&&
     view->part==view->model->parts&&!payload[0x1ec]){
@@ -3532,7 +3568,9 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  const int om307_child=type==4&&!source.actor&&!source.selector&&
      w(source.payload+0x110)==UINT32_MAX&&om307_esp04_row(e,attack_profile,source.record);
  const int held_impact=player_attachment&&attack_profile==0x001900a8u&&r104_held_impact_row(r,5);
- if(type==4&&!paired_kick&&!roulette_charge&&!om307_child&&!held_impact){
+ const int devil_player_hold=player_attachment&&attack_profile==0x00380000u&&
+    !w(source.payload+0x110)&&(devil_player_hold_row(r,5)||devil_player_hold_row(r,6));
+ if(type==4&&!paired_kick&&!roulette_charge&&!om307_child&&!held_impact&&!devil_player_hold){
   const uint32_t tag=w(source.payload+0x18c);
   const int paired_throw=tag==0x003b006cu&&
       (r103_boss_throw_effect_row(r,10)||r103_boss_throw_effect_row(r,11));
@@ -3683,6 +3721,18 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
      r104_held_impact_row(v->record.bytes,0)&&
      !gh_effect_est_at_00306030(e,0xa8,0x19,&est)&&est.size>=16+6*0x2f0&&
      w(est.bytes+4)==6&&v->record.bytes==est.bytes+16;
+ }
+ if(tag==0x00380000u){
+  gh_effect_view est;
+  if(w(v->payload+0x10c)||!gh_effect_player_attachment_esp_is_bound(e,v)||
+     !v->actor||v->selector!=v->actor||
+     gh_effect_est_at_00306030(e,0,0x38,&est)||!est.bytes||
+     est.size<16+7*0x2f0||w(est.bytes+4)!=7)return 0;
+  /* SEQ12C6C0's two original CORE38 distortion rows. Allocation already
+   * authenticated the canonical PL00 model/part2 and retained that owner. */
+  for(unsigned i=0;i<2;++i)if(v->record.bytes==est.bytes+16+i*0x2f0)
+   return devil_player_hold_row(v->record.bytes,i);
+  return 0;
  }
  if(tag==0x004e0000u){
   gh_effect_view est;

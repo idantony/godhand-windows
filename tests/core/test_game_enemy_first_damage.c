@@ -3075,6 +3075,214 @@ static int check_devil_player_grab(gh_enemy_ems *owner,gh_enemy_entry *entry,gh_
     return 0;
 }
 
+static unsigned death_half(const uint8_t *p);
+static int check_devil_direct_pressure(const gh_enemy_actor_bindings *b,const gh_enemy_ems_live *live,
+    gh_game_title_player *player,const gh_hitarea_frame_bindings *lb,gh_hitarea_frame *ledger)
+{
+    CHECK(live->devil&&live->devil_entry&&live->devil_hitareas&&!live->enemy202);
+    gh_enemy_entry *entry=live->devil_entry;gh_game_init_state *init=entry->b.init;
+    gh_hitarea_object *body=&live->devil_hitareas->units[0];
+    uint8_t *p=entry->object.view.bytes,*pl=player->view.bytes;
+    uint8_t saved[0x1944],saved_player[GH_TITLE_PLAYER_BYTES],saved_heat[sizeof(init->heat)],saved_body[0x70];
+    memcpy(saved,p,sizeof(saved));memcpy(saved_player,pl,sizeof(saved_player));
+    memcpy(saved_heat,init->heat,sizeof(saved_heat));CHECK(body->size<=sizeof(saved_body));
+    memcpy(saved_body,body->bytes,body->size);const gh_game_mt random=init->random;
+    const uint8_t *record,*center;gh_collision_pair_shape shape;uint32_t pc;
+    CHECK(!gh_hitarea_node_at(body,0,&record,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
+    memcpy(player->view.alias_f0,entry->object.view.alias_f0,12);
+    float matrix[16];memcpy(matrix,b->shapes.math->identity,64);memcpy(matrix+12,center,12);
+    gh_hitarea_object give={0};int present,index;const uint32_t zero[3]={0};
+    CHECK(!gh_hitarea_object_create_001fe0e8(init,&player->view,0,&give,&present,&pc)&&present&&
+        !gh_hitarea_object_set_excluded_actor(&give,&player->view));
+    CHECK(!gh_hitarea_add_sphere_001fdaf0(&give,&b->shapes,(const uint8_t *)matrix,zero,
+        0x3f000000,&index,&pc)&&index>=0);
+    memcpy(give.bytes+0x40,&(uint32_t){0},4);memcpy(give.bytes+0x44,&(uint32_t){0x0012000a},4);
+    memcpy(give.bytes+0x4c,&(uint32_t){12},4);memset(p+0x54c,0,4);
+    memcpy(p+0x250,&(uint32_t){word(p+0x250)&~0x8000u},4);
+    memcpy(pl+0x250,&(uint32_t){word(pl+0x250)&~0x8000u},4);
+    CHECK(!gh_collision_pairs_step_002b9d58(b->shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+        !gh_hitarea_frame_resume_bound_001fdfd8(init,entry->b.work,1,GH_STATIC_BINARY32_REFERENCE,ledger,lb,&pc));
+    const gh_title_player_view *source=NULL;
+    (void)gh_hitarea_object_last_hit_actor(body,&source);
+    fprintf(stderr,"Devil direct ledger player%d source%p give%u power%u bank%u program%u flags%x node%x bodymode%u playerflags%x enemyflags%x\n",
+        source==&player->view,(const void *)source,body->bytes[0x46],word(body->bytes+0x4c),
+        word(body->bytes+0x40),word(body->bytes+0x44)&0xffffu,word(body->bytes+0x60),
+        word(shape.record),word(body->bytes+0x50),word(pl+0x250),word(p+0x250));
+    CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
+        body->bytes[0x46]==0x12&&word(body->bytes+0x4c)==12&&word(body->bytes+0x40)==0&&
+        (word(body->bytes+0x44)&0xffffu)==10&&(word(body->bytes+0x60)&3u)==3);
+    uint8_t published[0x70];memcpy(published,body->bytes,body->size);
+    static const uint32_t points[]={0,195,180,195,0,0};
+    static const uint32_t timers[]={0,0,0,5,UINT32_MAX,0};
+    static const uint32_t expected_points[]={20,0,200,195,20,0};
+    static const uint32_t expected_timers[]={0,300,0,5,UINT32_MAX,0};
+    for(unsigned mode=0;mode<6;++mode){
+        memcpy(p,saved,sizeof(saved));memcpy(pl,saved_player,sizeof(saved_player));
+        memcpy(body->bytes,published,body->size);memset(init->heat,0,sizeof(init->heat));
+        memcpy(init->heat,&(uint32_t){0x42c80000},4);memset(pl+0x5fc,0,4);
+        memcpy(p+0x548,&(uint32_t){0x01320132},4);memcpy(p+0x2f4,&(uint32_t){0x00014b00},4);
+        memset(p+0x54c,0,4);memset(p+0x770,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);
+        memset(p+0x3ac,0,2);memset(p+0x17ca,0,2);
+        memcpy(p+0x16d0,&(uint32_t){0x04200102},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+        memcpy(p+0x17b8,&(uint32_t){0x01000301},4);memcpy(p+0x17bc,&(uint32_t){0x00000100},4);
+        memcpy(p+0x16e8,points+mode,4);memcpy(p+0x16ec,timers+mode,4);
+        memcpy(p+0x17cc,&(uint32_t){0x3f800000},4);memcpy(p+0x760,&(uint32_t){0x40400000},4);
+        memcpy(p+0x5a8,&(uint32_t){0x3f800000},4);
+        gh_game_mt_seed_0030f2b0(&init->random,4);const gh_game_mt initial=init->random;
+        gh_enemy202_hit_call hit={0};const unsigned rank=mode==5?2:3;
+        CHECK(gh_enemy_devil_hit_0020a178(&hit,entry,live->devil_hitareas,b->actors,&player->view,rank,&pc)==
+            GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x20cac8&&hit.phase==16&&
+            death_half(p+0x54a)==294&&word(p+0x16e8)==expected_points[mode]&&
+            word(p+0x16ec)==expected_timers[mode]&&!memcmp(&initial,&init->random,sizeof(initial)));
+        uint8_t paused[0x1944],heat_once[sizeof(init->heat)];memcpy(paused,p,sizeof(paused));
+        memcpy(heat_once,init->heat,sizeof(heat_once));
+        CHECK(gh_enemy_devil_hit_0020a178(&hit,entry,live->devil_hitareas,b->actors,&player->view,rank,&pc)==
+            GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x20cac8&&!memcmp(paused,p,sizeof(paused))&&
+            !memcmp(heat_once,init->heat,sizeof(heat_once))&&!memcmp(&initial,&init->random,sizeof(initial)));
+        memset(p+0x17cc,0,4);gh_game_mt expected=initial;uint32_t draw;
+        CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+        const gh_actor_motion_status resumed=gh_enemy_devil_hit_0020a178(&hit,entry,live->devil_hitareas,b->actors,&player->view,rank,&pc);
+        fprintf(stderr,"Devil pressure mode%u resumed%u pc%08x phase%u state%08x rng%u/%u expected%u/%u pressure%u timer%u\n",
+            mode,resumed,pc,hit.phase,word(p+0x2f4),init->random.index,init->random.words[0],expected.index,expected.words[0],
+            word(p+0x16e8),word(p+0x16ec));
+        CHECK(!resumed&&
+            !pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x0101&&death_half(p+0x54a)==294&&
+            word(p+0x16e8)==expected_points[mode]&&word(p+0x16ec)==expected_timers[mode]&&
+            !memcmp(&expected,&init->random,sizeof(expected)));
+        CHECK(!gh_enemy_devil_hit_0020a178(&hit,entry,live->devil_hitareas,b->actors,&player->view,rank,&pc)&&
+            !memcmp(&expected,&init->random,sizeof(expected))&&death_half(p+0x54a)==294&&
+            word(p+0x16e8)==expected_points[mode]);
+    }
+    CHECK(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&give,&pc));
+    memcpy(p,saved,sizeof(saved));memcpy(pl,saved_player,sizeof(saved_player));
+    memcpy(body->bytes,saved_body,body->size);memcpy(init->heat,saved_heat,sizeof(saved_heat));init->random=random;
+    puts("PASS real Devil playerTake12 ledger: pressure20, signed timers, threshold200/201 no voice/MT, paused counter retry and preserved single counter draw");
+    return 0;
+}
+
+typedef struct {
+    gh_game_title_player *player;const gh_object_view *resource;
+    unsigned begins,cameras,sounds,deaths;int dead;
+} devil_selector_d_fixture;
+static unsigned death_half(const uint8_t *p);
+static gh_player_init_status devil_selector_d_begin(void *context,const gh_player_motion_request *r,uint32_t *pc)
+{
+    devil_selector_d_fixture *f=context;
+    if(r->player!=f->player||r->resource!=f->resource->bytes||r->resource_bytes!=f->resource->size||
+       r->motion_offset!=0x129dc0||r->sequence_candidate_offset!=0x12c6c0||r->start_frame_bits||
+       r->blend_frames||r->flags||r->release_previous_sequence)return GH_PLAYER_INIT_ARGUMENT;
+    *pc=0x2a8578;return f->begins++?GH_PLAYER_INIT_OK:GH_PLAYER_INIT_UNSUPPORTED;
+}
+static gh_player_frame_status devil_selector_d_camera(void *context,const gh_actor_model *model,uint32_t *pc)
+{
+    devil_selector_d_fixture *f=context;(void)model;++f->cameras;*pc=0x124ec0;
+    return GH_PLAYER_FRAME_UNSUPPORTED;
+}
+static gh_actor_motion_status devil_selector_d_sound(void *context,const gh_motion_sound_request *r,
+    uint32_t *handle,uint32_t *pc)
+{
+    devil_selector_d_fixture *f=context;
+    if(r->actor!=&f->player->view||r->bank||r->program!=(f->dead?0xd6:0xd7))
+        return GH_ACTOR_MOTION_ARGUMENT;
+    *handle=0;*pc=0x2cba48;return f->sounds++?GH_ACTOR_MOTION_OK:GH_ACTOR_MOTION_UNSUPPORTED;
+}
+static gh_player_frame_status devil_selector_d_death(void *context,uint32_t *pc)
+{
+    devil_selector_d_fixture *f=context;*pc=0x2ca718;
+    return f->deaths++?GH_PLAYER_FRAME_OK:GH_PLAYER_FRAME_UNSUPPORTED;
+}
+static int check_devil_player_selector_d(gh_enemy_ems *owner,gh_enemy_entry *entry,
+    gh_game_title_player *player,gh_actor_model *model,gh_game_collision_solids *solids,
+    const gh_object_view *pl,const void *elf,size_t elf_size)
+{
+    gh_game_init_state *init=entry->b.init;gh_boot_work *work=entry->b.work;
+    uint8_t *p=player->view.bytes,*e=entry->object.view.bytes;
+    uint8_t saved_player[GH_TITLE_PLAYER_BYTES],saved_enemy[0x1944],saved_heat[sizeof(init->heat)];
+    uint8_t saved_save[GH_CORE_SAVE_BYTES];
+    memcpy(saved_player,p,sizeof(saved_player));memcpy(saved_enemy,e,sizeof(saved_enemy));
+    memcpy(saved_heat,init->heat,sizeof(saved_heat));memcpy(saved_save,entry->b.save.bytes,sizeof(saved_save));
+    const gh_game_mt random=init->random;const uint32_t room=work->room,flags=work->flags;
+    const uint8_t active=init->enemies[0x53c];
+    gh_collision_native_sphere *spheres[32];uint32_t enabled[32];unsigned sphere_count=0;
+    for(gh_collision_solid_unit *u=solids->native_units;u;u=u->next)if(u->object->bytes==p)
+        for(gh_collision_native_sphere *v=u->spheres;v;v=v->next){
+            CHECK(sphere_count<32);spheres[sphere_count]=v;enabled[sphere_count++]=word((uint8_t *)v->allocation.pointer+8);
+        }
+    CHECK(sphere_count&&entry->resource.file_extent_known&&entry->resource.file_extent>=0x1da8&&
+        word(entry->resource.bytes+0x1da0)==0x129dc0&&word(entry->resource.bytes+0x1da4)==0x12c6c0);
+    const float rate=1;devil_selector_d_fixture f={.player=player,.resource=&entry->resource};
+    gh_player_frame_bindings b={.player=player,.init=init,.work=work,.enemies=owner,
+        .current_player=&player->view,.model=model,.solids=solids,.grab_attacker=&entry->object.view,
+        .grab_resource=entry->resource,.resource=pl->bytes,.resource_bytes=pl->size,.rate=&rate,
+        .save=entry->b.save,.elf=elf,.elf_bytes=elf_size,.auxiliary_bindings_known=1,
+        .initialize_motion=devil_selector_d_begin,.grab_camera=devil_selector_d_camera,.motion_context=&f,
+        .damage_sound=devil_selector_d_sound,.damage_sound_context=&f,
+        .death_fade=devil_selector_d_death,.damage_context=&f};
+    memcpy(e+0x2f4,&(uint32_t){0x5000},4);memcpy(p+0x2f4,&(uint32_t){0xd01},4);
+    memcpy(p+0x694,&entry->handle,4);memset(p+0x698,0,12);
+    gh_game_player_frame frame={.b=b,.bound=1,.stage=14,.state_entry=0x11a820};
+    CHECK(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&
+        frame.state_entry==0x11cee8&&frame.frontier==0x2a8578&&frame.hurt_phase==2&&f.begins==1&&
+        word(p+0x2f4)==0xd01&&word(p+0x54c)==0x40a00000&&word(p+0x548)==word(saved_player+0x548));
+    uint8_t placed[GH_TITLE_PLAYER_BYTES];memcpy(placed,p,sizeof(placed));
+    CHECK(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&
+        frame.frontier==0x124ec0&&frame.hurt_phase==5&&f.begins==2&&f.cameras==1&&
+        p[0x2f6]==1&&word(p+0x15b0)==1&&death_half(p+0x56e)==14&&
+        !memcmp(&random,&init->random,sizeof(random)));
+    uint8_t followed[GH_TITLE_PLAYER_BYTES];memcpy(followed,p,sizeof(followed));
+    const uint16_t score=death_half(b.save.bytes+0x1c);
+    CHECK(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&
+        frame.frontier==0x124ec0&&f.begins==2&&f.cameras==2&&!memcmp(followed,p,sizeof(followed))&&
+        death_half(b.save.bytes+0x1c)==score&&!memcmp(&random,&init->random,sizeof(random)));
+    for(unsigned mode=0;mode<9;++mode){
+        memcpy(p,placed,sizeof(placed));gh_player_frame_bindings bad=b;
+        if(mode==0)work->room=0x101;
+        if(mode==1)bad.grab_attacker=NULL;
+        if(mode==2)bad.enemies=NULL;
+        if(mode==3)memset(p+0x694,0,4);
+        if(mode==4)memcpy(e+0x564,&(uint32_t){0x21f},4);
+        if(mode==5)memcpy(e+0x640,&(uint16_t){0xfe},2);
+        if(mode==6)e[0x1650]=1;
+        if(mode==7)bad.grab_resource.bytes=pl->bytes;
+        if(mode==8)p[0x2f7]=1;
+        uint8_t before[GH_TITLE_PLAYER_BYTES];memcpy(before,p,sizeof(before));
+        gh_game_player_frame rejected={.b=bad,.bound=1,.stage=15,.state_entry=0x11cee8};
+        CHECK(gh_game_player_frame_00108ab0(&rejected,&bad)==GH_PLAYER_FRAME_UNSUPPORTED&&
+            rejected.frontier==0x11cee8&&!memcmp(before,p,sizeof(before)));
+        work->room=room;memcpy(e,saved_enemy,sizeof(saved_enemy));memcpy(e+0x2f4,&(uint32_t){0x5000},4);
+    }
+    uint8_t vibration[32][16]={{0}};b.damage_vibration_rows=vibration;
+    for(unsigned dead=0;dead<2;++dead){
+        memcpy(p,followed,sizeof(followed));memcpy(init->heat,saved_heat,sizeof(saved_heat));
+        memcpy(b.save.bytes,saved_save,sizeof(saved_save));
+        memcpy(b.save.bytes+0x1c,&(uint16_t){4500},2);b.save.bytes[0x1f]=1;
+        memcpy(p+0x548,&(uint32_t){(dead?1u:100u)<<16|100u},4);
+        memcpy(e+0x76c,&(uint32_t){0x3f800000},4);memset(init->heat,0,sizeof(init->heat));
+        memcpy(init->heat,&(uint32_t){0x42c80000},4);
+        f.sounds=f.deaths=0;f.dead=(int)dead;
+        gh_game_player_frame hit={.b=b,.bound=1,.stage=15,.state_entry=0x11cee8,.hurt_phase=10,
+            .pending_damage=23,.pending_damage_kind=0x41};
+        CHECK(gh_game_player_frame_00108ab0(&hit,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&
+            hit.frontier==0x2cba48&&hit.hurt_phase==11&&death_half(p+0x54a)==(dead?0:55));
+        uint8_t heat_once[sizeof(init->heat)];memcpy(heat_once,init->heat,sizeof(heat_once));
+        gh_player_frame_status status=gh_game_player_frame_00108ab0(&hit,&b);
+        if(dead){
+            CHECK(status==GH_PLAYER_FRAME_UNSUPPORTED&&hit.frontier==0x2ca718&&hit.hurt_phase==12&&
+                !death_half(p+0x54a)&&f.sounds==2&&f.deaths==1);
+            status=gh_game_player_frame_00108ab0(&hit,&b);
+            CHECK(f.deaths==2&&(death_half(p+0x434)&8));
+        }
+        CHECK(status&&hit.stage>=16&&f.sounds==2&&!memcmp(init->heat,heat_once,sizeof(heat_once))&&
+            !memcmp(&random,&init->random,sizeof(random))&&death_half(p+0x54a)==(dead?0:55));
+    }
+    memcpy(p,saved_player,sizeof(saved_player));memcpy(e,saved_enemy,sizeof(saved_enemy));
+    memcpy(init->heat,saved_heat,sizeof(saved_heat));memcpy(b.save.bytes,saved_save,sizeof(saved_save));
+    work->room=room;work->flags=flags;init->enemies[0x53c]=active;
+    for(unsigned i=0;i<sphere_count;i++)memcpy((uint8_t *)spheres[i]->allocation.pointer+8,&enabled[i],4);
+    puts("PASS canonical Devil selectorD original dispatch, EM20 arg0F request, paused bind/camera, owner rejects and real50power HP/death retries without staleTake or MT changes");
+    return 0;
+}
+
 static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_t *elf, size_t elf_size,
     const gh_enemy_ems_bindings *bindings, gh_enemy_ems *owner, gh_enemy_ems_live *first,
     const gh_enemy_ems_live *appearance2, const gh_enemy_ems_live *selector1,
@@ -4546,6 +4754,9 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             transformed.actor==pending_actor&&transformed.model&&transformed.shadow&&
             word(pending_actor->view.bytes+0x2f4)==0x00020400);
         CHECK(!check_devil_player_grab(owner,transformed.devil_entry,&player));
+        CHECK(!check_devil_direct_pressure(b,&transformed,&player,&lb,&ledger));
+        CHECK(!check_devil_player_selector_d(owner,transformed.devil_entry,&player,&setup.model,
+            b->solids,&factory.resource,elf,elf_size));
         gh_enemy_actor_bindings *mutable_bindings=(gh_enemy_actor_bindings *)b;
         const gh_motion_effect_consumer saved_effect=mutable_bindings->effect;
         void *saved_effect_context=mutable_bindings->effect_context;
@@ -4927,6 +5138,80 @@ static int check_devil_grab_opening(gh_enemy_ems *owner,const gh_enemy_ems_live 
  puts("PASS real EM20 234D30 opening, exact row/empty effect table, original CORE82 sound retry and unchanged MT");
  return 0;
 }
+typedef struct {const gh_enemy_ems_live *live;unsigned attempts[3],completed;} devil_hold_sound_fixture;
+static gh_actor_motion_status devil_hold_sound(void *opaque,const gh_motion_sound_request *cue,uint32_t *handle,uint32_t *pc)
+{
+ devil_hold_sound_fixture *f=opaque;static const int16_t banks[]={0,1,0},programs[]={0xc,4,0x1d};
+ const unsigned i=f->completed;
+ if(i>=3||!cue->actor||cue->actor->bytes!=f->live->actor->view.bytes||cue->model!=f->live->model||
+    cue->bank!=banks[i]||cue->program!=programs[i]||cue->part||cue->other_actor||cue->argument7||cue->argument8)
+  return GH_ACTOR_MOTION_ARGUMENT;
+ if(!f->attempts[i]++){*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+ ++f->completed;*handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+static int check_devil_grab_hold(gh_enemy_ems *owner,const gh_enemy_ems_live *live,
+ const gh_effect_create_bindings *effects,const gh_enemy_actor_bindings *b,
+ const gh_title_player_view *player,const gh_scene_nearcheck *navigation,const void *elf,size_t elf_size)
+{
+ gh_actor_motion *motion=live->devil_motion;gh_game_init_state *init=b->entry.init;
+ const uint8_t *resource=live->devil_entry->resource.bytes;uint8_t *raw=live->actor->view.bytes,*p=player->bytes;
+ CHECK(word(resource+0x1d98)==0x127340&&word(resource+0x1d9c)==0x129d40&&
+   !memcmp(resource+0x127340,"mtb3",4)&&death_half(resource+0x129d4e)==3&&
+   !death_half(resource+0x129d56)&&death_half(resource+0x129d54)==0x44);
+ const uint32_t cooldown=word(p+0x54c);uint8_t saved_delta[12];memcpy(saved_delta,p+0x550,12);
+ memcpy(p+0x54c,&(float){30},4);memcpy(p+0x550,(float[]){.125f,0,-.0625f},12);
+ memcpy(raw+0x2f4,&(uint32_t){0x5000},4);
+ const gh_motion_sound_consumer saved_sound=motion->b.sound;void *saved_context=motion->b.sound_context;
+ devil_hold_sound_fixture sound={.live=live};motion->b.sound=devil_hold_sound;motion->b.sound_context=&sound;
+ gh_game_pl_camera camera={0};gh_game_devil_camera devil_camera={0};
+ CHECK(init->active_camera&&!gh_game_camera_construct_pl_00139bc8(&camera,init->active_camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ gh_object_opacity_environment opacity={init,&camera,player,1};
+ const gh_game_mt random=init->random;const uint32_t hp=word(raw+0x548),player_hp=word(p+0x548);
+ const int rounding=fegetround();unsigned ticks=0,pauses=0;int pending=0;uint16_t retained=0;uint32_t sample=0,pc=0;
+ for(unsigned attempt=0;attempt<160&&death_half(raw+0x2f4)==0x5000;++attempt){
+  const gh_actor_motion_status status=gh_enemy_ems_devil_step_00208be0(owner,live->devil_entry->handle,
+    &devil_camera,NULL,&opacity,navigation,effects,player,elf,elf_size,&pc);
+  if(status){
+   fprintf(stderr,"Devil50 hold attempt%u status%d pc%08X state%08X sample%08X cues%u\n",
+      attempt,status,pc,word(raw+0x2f4),word(raw+0x430),sound.completed);
+   if(pc!=0x2cba48)fprintf(stderr,"Devil50 model pc%08X detail%u root scales %08X/%08X/%08X flags%08X\n",
+     live->model->frontier,live->model->detail,word(raw+0x120),word(raw+0x124),word(raw+0x128),word(raw+0x250));
+   if(pc!=0x2cba48){
+    fprintf(stderr,"Devil50 motion pc%08X detail%u step%u\n",motion->frontier,motion->detail,motion->step_stage);
+    for(unsigned i=0;i<live->model->part_count;++i){
+     const gh_actor_part *part=live->model->parts+i;
+     const uint8_t *parent=part->parent_is_model?raw:live->model->parts[part->parent].bytes;
+     if(!word(parent+0x120)||!word(parent+0x124)||!word(parent+0x128))
+      fprintf(stderr,"Devil50 part%u parent%d flags%08X parent scales%08X/%08X/%08X local%08X/%08X/%08X\n",
+       i,part->parent,word(part->bytes+0x154),word(parent+0x120),word(parent+0x124),word(parent+0x128),
+       word(part->bytes+0x110),word(part->bytes+0x114),word(part->bytes+0x118));
+    }
+   }
+   CHECK(status==GH_ACTOR_MOTION_CALLEE&&pc==0x2cba48&&!pending&&pauses<3);
+   pending=1;++pauses;retained=death_half(raw+0x56e);sample=word(raw+0x430);
+  }else{
+   if(pending){
+    float paused_frame;memcpy(&paused_frame,&sample,4);const float next_frame=paused_frame+1;
+    uint32_t next_sample;memcpy(&next_sample,&next_frame,4);
+    if(death_half(raw+0x56e)!=retained||word(raw+0x430)!=next_sample)
+     fprintf(stderr,"Devil50 retry remaining%u/%u sample%08X/%08X ticks%u\n",death_half(raw+0x56e),retained,word(raw+0x430),sample,ticks);
+    CHECK(death_half(raw+0x56e)==retained&&word(raw+0x430)==next_sample);
+   }
+   pending=0;++ticks;
+   CHECK(!pc&&motion->motion.offset==0x127340&&motion->sequence_offset==0x129d40&&
+     !death_half(raw+0x3ae)&&(word(raw+0x250)&0x40000u));
+   CHECK(death_half(raw+0x56e)==(ticks<15?15-ticks:0));
+  }
+  CHECK(word(raw+0x548)==hp&&word(p+0x548)==player_hp&&fegetround()==rounding&&
+    !memcmp(&random,&init->random,sizeof(random)));
+ }
+ CHECK(!pending&&ticks>=33&&pauses==3&&sound.completed==3&&sound.attempts[0]==2&&sound.attempts[1]==2&&
+   sound.attempts[2]==2&&word(raw+0x2f4)==0x6c00&&!death_half(raw+0x56e));
+ motion->b.sound=saved_sound;motion->b.sound_context=saved_context;
+ memcpy(p+0x54c,&cooldown,4);memcpy(p+0x550,saved_delta,12);
+ puts("PASS real EM20 236C60 hold, native motion through6C, three sound retries, 15 follow deltas and unchanged HP/MT");
+ return 0;
+}
 static int check_devil_manager_retirement(gh_enemy_ems *owner,const gh_enemy_actor *parent,const gh_enemy_request *request,
  const gh_effect_create_bindings *effects,const gh_enemy_actor_bindings *b,gh_se_voice_engine *voices,gh_sound_control *control,
  const void *elf,size_t elf_size,gh_heap *heap,const gh_title_player_view *player,const gh_scene_nearcheck *navigation)
@@ -4940,6 +5225,7 @@ static int check_devil_manager_retirement(gh_enemy_ems *owner,const gh_enemy_act
  CHECK(actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&handle&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.devil);
  const unsigned parts=live.model->parts_allocated,nodes=live.model->script.mesh_count;
  CHECK(!check_devil_grab_opening(owner,&live,effects,b,player,navigation,elf,elf_size));
+ CHECK(!check_devil_grab_hold(owner,&live,effects,b,player,navigation,elf,elf_size));
  uint8_t *raw=actor->view.bytes;memcpy(raw+0x2f4,&(uint32_t){0x0202},4);memset(raw+0x54a,0,2);
  gh_effect_release_bindings release=effects->storage;
  release.actor_match=gh_effect_create_actor_match;release.context=release.effects;

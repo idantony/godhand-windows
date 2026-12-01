@@ -1,5 +1,6 @@
 #include "game_player_frame.h"
 #include "game_player_idle_input.h"
+#include "game_enemy_factory.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,6 +9,51 @@
 #define C(x) do{if(!(x)){fprintf(stderr,"FAIL %d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint32_t w(const void*p){uint32_t n;memcpy(&n,p,4);return n;}
 static void put(void*p,uint32_t n){memcpy(p,&n,4);}
+static void test_west31_grab_follow(const uint8_t *elf,size_t elf_size)
+{
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ uint8_t raw[GH_TITLE_PLAYER_BYTES],enemy_raw[GH_EM202_BYTES];
+ gh_game_title_player player={0};gh_title_player_view attacker={0};gh_boot_work work={0};
+ gh_game_collision_solids solids={0};
+ for(unsigned mode=0;mode<11;++mode){
+  memset(raw,0,sizeof(raw));memset(enemy_raw,0,sizeof(enemy_raw));
+  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+  C(!gh_enemy202_construct_00201fa0(enemy_raw,sizeof(enemy_raw),&attacker));
+  work.room=0x100;put(raw+0x2f4,0x00010a01);put(raw+0x548,0x00010064);
+  memcpy(raw+0x56e,&(uint16_t){2},2);
+  put(enemy_raw+0x2fc,0x02020000);put(enemy_raw+0x564,0x200);
+  memcpy(enemy_raw+0x640,&(uint16_t){31},2);enemy_raw[0x1650]=0;put(enemy_raw+0x16c4,0);
+  put(enemy_raw+0x2f4,0x4d00);memcpy(enemy_raw+0x550,(float[3]){.25f,-.125f,.5f},12);
+  gh_game_mt_seed_0030f2b0(&init->random,4);const gh_game_mt random=init->random;
+  gh_player_frame_bindings b={.player=&player,.init=init,.work=&work,.current_player=&player.view,
+   .grab_attacker=&attacker,.solids=&solids,.elf=elf,.elf_bytes=elf_size,.auxiliary_bindings_known=1};
+  if(mode==1)work.room=0x101;
+  if(mode==2)put(enemy_raw+0x564,0x203);
+  if(mode==3)memcpy(enemy_raw+0x640,&(uint16_t){30},2);
+  if(mode==4)enemy_raw[0x1650]=1;
+  if(mode==5)put(enemy_raw+0x16c4,6);
+  if(mode==6)put(enemy_raw+0x214,0x4479c0);
+  if(mode==7)attacker.original_vtable214=0x4479c0;
+  if(mode==8)put(enemy_raw+0x2fc,0x02030000);
+  if(mode==9)attacker.size=0x16c7;
+  if(mode==10)b.grab_attacker=NULL;
+  uint8_t before[GH_TITLE_PLAYER_BYTES];memcpy(before,raw,sizeof(before));
+  gh_game_player_frame frame={.b=b,.bound=1,.stage=15,.state_entry=0x11c348};
+  C(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED);
+  if(mode){C(frame.frontier==0x11c348&&!memcmp(before,raw,sizeof(before)));}
+  else{
+   C(frame.frontier==0x124ec0&&frame.hurt_phase==5&&raw[0x56e]==1&&
+     w(raw+0x54c)==0x40a00000&&w(raw+0x548)==0x00010064&&init->enemies[0x53c]==2&&
+     !memcmp(player.view.alias_f0,(float[3]){.25f,-.125f,.5f},12));
+   memcpy(before,raw,sizeof(before));
+   C(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&
+     frame.frontier==0x124ec0&&!memcmp(before,raw,sizeof(before)));
+  }
+  C(!memcmp(&random,&init->random,sizeof(random)));
+ }
+ free(init);
+ puts("PASS R100 stamp31 original selectorA follow, camera retry, unchanged1HP/MT and10 typed identity rejects");
+}
 static void test_r100_roulette(const uint8_t *elf,size_t elf_size)
 {
  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
@@ -112,4 +158,5 @@ int main(int argc,char**argv){C(argc==2);FILE*f=fopen(argv[1],"rb");C(f&&!fseek(
  /* Shared exact-operation polynomial against independent longdouble atan2
   * for all signed pad pairs. This checks domain/quadrants, not EEbit identity. */
  test_r100_roulette(elf,(size_t)bytes);
+ test_west31_grab_follow(elf,(size_t)bytes);
  long double max_error=0;for(int x=-128;x<=127;x++)for(int y=-128;y<=127;y++){float angle;uint32_t pc;C(!gh_game_angle_001f8180((float)x,(float)y,&angle,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&pc));long double expected=(x||y)?atan2l((long double)x,(long double)y):0,error=fabsl((long double)angle-expected);if(error>max_error)max_error=error;C(error<.000002L);}float untouched=17;uint32_t pc;C(gh_game_angle_001f8180(NAN,1,&untouched,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&pc)==GH_CAMERA_NUMERIC&&untouched==17&&pc==0x1f8180);free(init);free(elf);printf("PASS original108AB0 prefix/history/gates/timers/resume/4FEnv;65536signedpadangle oracle max%.9g; exact frontier306528\n",(double)max_error);return 0;}

@@ -1265,6 +1265,11 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         s->runtime.entry->b.work->room==0x100&&s->reaction_resource_offset==0x1d90&&
         ((half(p+0x2f4)==0x4b00&&p[0x2f6]==1)||
          (half(p+0x2f4)==0x5000&&!p[0x2f6]))&&!p[0x2f7];
+    const int devil_hold=!s->enemy&&s->pending_ai_pc==0x236c60&&dependency==0x220&&
+        half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&!p[0x1650]&&!word(p+0x16c4)&&
+        s->runtime.entry->b.work->room==0x100&&s->reaction_resource_offset==0x1d98&&
+        ((half(p+0x2f4)==0x5000&&p[0x2f6]==1)||
+         (half(p+0x2f4)==0x6c00&&!p[0x2f6]))&&!p[0x2f7];
     const int charge=s->pending_ai_pc==0x224090&&p[0x2f6]==1&&
         gh_enemy203_is_r104_entry(&s->runtime.entry->request,s->runtime.entry->b.work->room);
     const int em03_ranged=s->pending_ai_pc==0x2269f0&&p[0x2f6]==1&&!p[0x2f7]&&
@@ -1367,13 +1372,13 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     if(!charge&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
        !route&&!lunge&&!em0f_strike&&!wave4_short&&!wave4_escape&&!r101&&!r102&&!r102_em02&&!west_em02&&!r200_em02&&!r200_sequence&&!r102_em0a&&!story_escape&&!r200_melee&&!r200_trail&&
        !r105&&!arena&&!arena_boss_attack&&!paired_boss&&!arena_escape&&!formation&&!arena_slide&&!arena_em0a&&
-       ((!devil&&!devil_grab&&!devil_ranged&&!devil_melee&&!devil_combo&&!escape&&!em0a&&(s->pending_ai_pc!=0x21a538||
+       ((!devil&&!devil_grab&&!devil_hold&&!devil_ranged&&!devil_melee&&!devil_combo&&!escape&&!em0a&&(s->pending_ai_pc!=0x21a538||
        (dependency!=0x200&&(dependency!=0x203||half(p+0x640)!=19))))||work->room!=0x100))
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     const unsigned count=half(p+0x3ae);
     /* Actual EM20 SEQ127300 has no particle records. Its voice is consumed
      * separately; an unexpected nonempty queue remains unsupported. */
-    if(devil_grab&&count)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
+    if((devil_grab||devil_hold)&&count)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     if(count>8)return stop(s,0x14fb48,GH_ACTOR_MOTION_BOUNDS);
     if(r200_sequence&&count&&(!r200_sequence_record||count!=1))
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -10063,6 +10068,84 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
     return advance_state0_tail(s,p);
 }
 
+/* Original EM20 paired hold, 3BF448 -> 236C60. PL00's own selectorD
+ * owns its damage/escape behavior; this owner only follows its +550 delta. */
+static gh_actor_motion_status advance_devil_hold_00236c60(gh_enemy202_move *s,uint8_t *p)
+{
+    enum { ENTER=190, OPEN, FOLLOW, SAMPLE, ROTATE, TRANSLATE };
+    const gh_enemy_move_actor *runtime=&s->runtime;
+    gh_title_player_view *actor=&runtime->entry->object.view;
+    gh_actor_motion *motion=runtime->motion;
+    const gh_boot_work *work=runtime->entry->b.work;
+    uint32_t pc=0;
+    if(s->enemy||work->room!=0x100||word(p+0x564)!=0x220||half(p+0x2fe)!=0x220||
+       half(p+0x640)!=0xff||p[0x1650]||word(p+0x16c4)||p[0x2f7]||
+       !s->player||!s->player->bytes||s->player->size<0x55c)
+        return stop(s,0x236c60,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(!s->substate67_stage)s->substate67_stage=ENTER;
+    if(s->substate67_stage==ENTER){
+        if(!runtime->bindings->solids||gh_collision_solid_set_enabled_001351d8(runtime->bindings->solids,actor,0,&pc))
+            return stop(s,pc?pc:0x1351d8,GH_ACTOR_MOTION_UNSUPPORTED);
+        put(p+0x54c,0x40400000);
+        s->substate67_stage=!p[0x2f6]?OPEN:p[0x2f6]==1?FOLLOW:5;
+    }
+    if(s->substate67_stage==OPEN){
+        gh_actor_motion_call *call=&s->substate67_motion;
+        if(!call->active){
+            const gh_object_view *resource=&runtime->entry->resource;
+            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<0x1da0||
+               resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
+                return stop(s,0x236cd4,GH_ACTOR_MOTION_BOUNDS);
+            p[0x1864]=0;
+            s->reaction_resource_offset=0x1d98;
+            const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
+                motion,&motion->b,word(resource->bytes+0x1d98),word(resource->bytes+0x1d9c),0,0,0,0);
+            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        }
+        const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
+        if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        put_half(p+0x56e,15);
+        ++p[0x2f6];
+        s->substate67_stage=FOLLOW;
+    }
+    if(s->substate67_stage==FOLLOW){
+        put(p+0x250,word(p+0x250)|0x40000u);
+        const unsigned remaining=half(p+0x56e);
+        if(remaining){
+            float next[3],delta[3];fenv_t env;
+            if(!position(actor,next)||!set_round(&env,FE_TOWARDZERO))
+                return stop(s,0x236d28,GH_ACTOR_MOTION_UNSUPPORTED);
+            memcpy(delta,s->player->bytes+0x550,12);
+            for(unsigned i=0;i<3;++i)next[i]=add(next[i],delta[i]);
+            if(fesetenv(&env)||!isfinite(next[0])||!isfinite(next[1])||!isfinite(next[2]))
+                return stop(s,0x236d38,GH_ACTOR_MOTION_UNSUPPORTED);
+            put_half(p+0x56e,(uint16_t)(remaining-1));
+            memcpy(actor->alias_f0,next,12);
+        }
+        s->substate67_stage=SAMPLE;
+    }
+    if(s->substate67_stage==SAMPLE){
+        int ended;
+        if(!runtime->bindings->canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,*runtime->bindings->canonical_rate,
+            GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+        if(status)return stop(s,pc?pc:0x157c18,status);
+        if(ended)enemy_decision(p,0,0x6c,0);
+        s->substate67_stage=ROTATE;
+    }
+    if(s->substate67_stage==ROTATE){
+        if(gh_player_root_rotation_0014f9f0(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
+            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->substate67_stage=TRANSLATE;
+    }
+    if(s->substate67_stage==TRANSLATE){
+        if(gh_player_root_translation_0014f928(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
+            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->substate67_stage=5;
+    }
+    return advance_state0_tail(s,p);
+}
+
 /* Original R104 EM03's non-damaging Give4B attack at 226450. */
 static gh_actor_motion_status advance_r104_selector21_00226450(gh_enemy202_move *s,uint8_t *p)
 {
@@ -12213,6 +12296,8 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
             return advance_substate6b_or_6c(s,p);
         if(s->pending_ai_pc==0x234d30)
             return advance_substate4b_00234d30(s,p);
+        if(s->pending_ai_pc==0x236c60)
+            return advance_devil_hold_00236c60(s,p);
         if(s->pending_ai_pc!=0x212c08)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!s->substate67_stage){
             uint32_t frontier=0;
