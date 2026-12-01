@@ -1,8 +1,119 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-01T18:15:11.407642+00:00",
-  "stage": "r200-player-damage-cpu-and-direct3d-verified",
+  "verified_utc": "2026-12-01T19:21:46.562244+00:00",
+  "stage": "ordinary-windows-startup-verified-and-zero-key-r200-replayed-on-cpu-and-direct3d",
   "playable": false,
+  "ordinary_windows_no_argument_launch": {
+    "observed_on": "2026-12-02",
+    "executable_sha256": "23a32884d3405d19100ee120b33c23d5313fd22782f74dd072b3a4d6cd21d7cf",
+    "build_report_sha256": "c6038d46c8d64dc79e83649f2063b1f2c51218cec631fd07c0e2de09a1c4279e",
+    "application_argument_count": 0,
+    "child_token_is_elevated": false,
+    "visible_windows_on_private_inactive_desktops": true,
+    "desktop_switched": false,
+    "input": "Ordinary key messages to owned PID/window only",
+    "process_environment": {
+      "GODHAND_TRACE_NATIVE_INPUT": "1 (existing read-only trace)"
+    },
+    "screenshot_pixel_review": false,
+    "complete_game_verified": false,
+    "evidence_sha256": "6a07b60340d7781403195618bd4cbd023b0f7877843dcad7da0b1a37f9eff235",
+    "portable_R102_card": {
+      "room": "0102",
+      "scene_frames_presented": 340,
+      "movement_keyboard_ticks": 24,
+      "movement_world_units": 2.829030108062048,
+      "initial_card_error_prompt_phase_entered": false,
+      "terminal_mc_error": -1,
+      "graphics_and_host_errors": {
+        "host_error": 0,
+        "subsystem_error": 0,
+        "renderer_error": 0,
+        "world_gpu_error": 0,
+        "effect_post_error": 0
+      },
+      "normal_window_close_posted": true,
+      "exit_code": 0,
+      "window_closed_code": 4,
+      "profile_existed_before": true,
+      "profile_exists_after": true,
+      "saved_game_file_written": false,
+      "card_files_unchanged": true,
+      "evidence_sha256": "a229d50b48c540abd004440c6d6e1bc816ed6b917c5f5e8b30d9962e012ff3ef"
+    },
+    "project_layout_empty_R100": {
+      "room": "0100",
+      "scene_frames_presented": 1603,
+      "movement_keyboard_ticks": 26,
+      "movement_world_units": 3.0689556393532764,
+      "initial_card_error_prompt_phase_entered": false,
+      "terminal_mc_error": -1,
+      "graphics_and_host_errors": {
+        "host_error": 0,
+        "subsystem_error": 0,
+        "renderer_error": 0,
+        "world_gpu_error": 0,
+        "effect_post_error": 0
+      },
+      "normal_window_close_posted": true,
+      "exit_code": 0,
+      "window_closed_code": 4,
+      "profile_existed_before": false,
+      "profile_exists_after": true,
+      "saved_game_file_written": false,
+      "card_files_unchanged": true,
+      "evidence_sha256": "96c223913d5e6be50aa8e48ccf958a54dfca767c6be30c68610830453d6aa848",
+      "action_entry_after_key": "0010D3A8"
+    },
+    "regression": {
+      "native_tests_passed": 407,
+      "source_modules": 384,
+      "tool_tests_passed": 244,
+      "windows_targets_built": 9,
+      "native_test_report_sha256": "c36ee9eb27867c97242372d77cad550c59dc8aa786e29e99954154b6d8e6128e",
+      "windows_build_summary_sha256": "4b7d800abd05ab60d25060cb647322e678aa6bd2dd60f93bf9ef35f3af988a2d"
+    },
+    "explicit_argument_R102_control": {
+      "exe_same_as_no_argument": true,
+      "max_ticks": 850,
+      "first_title_tick": 148,
+      "first_control_tick": 594,
+      "room": "0102",
+      "accepted_movement_ticks": 24,
+      "movement_world_units": 2.829030108062048,
+      "scene_frames_presented": 551,
+      "card_unchanged": true,
+      "evidence_sha256": "21fd134729e8aa2a5cc85a397479048ff541153072927f818dc3c6b8834407b9"
+    }
+  },
+  "current_r200_cpu_after_mc_fix": {
+    "observed_on": "2026-12-02",
+    "scope": "Current CPU validation build after the memory card capacity correction",
+    "starting_profile": "Unchanged original-format zero-key direct R200 diagnostic card with fixed arrival position, bypassing EV08",
+    "requested_raw_tape_samples": 1420,
+    "consumed_raw_samples": 1017,
+    "raw_first_difference": null,
+    "card_bytes_unchanged": true,
+    "first_gameplay_tick": 611,
+    "final_tick": 1017,
+    "cpu_packet_serial": 858,
+    "frontier": "00125F38",
+    "player_hp": 100,
+    "runtime_inventory_output": false,
+    "current_key_pickup_verified": false,
+    "historical_route_alignment_verified": false,
+    "current_update0_rng_index": 606,
+    "historical_update0_rng_index": 582,
+    "timing_rng_difference_cause": "not established",
+    "evidence_sha256": "4d35bd897d00b994d6a9acba9c391938db246db1343a2049ab9b9b7c74a3c9b3",
+    "historical_zero_key_repeat": {
+      "scope": "Historical build only; not current acceptance",
+      "first_gameplay_tick": 599,
+      "first_key_pickup_tick": 1221,
+      "verification_sha256": "94779d51c0a7bf2c84d1bb7f26b59f217ce2192b532b06377a809788b65c29e8",
+      "rng_observations_sha256": "58f10e7a6f0c89ad20fbb3db45f7a67c6a81895e95696f7bd0d93aca714125b8"
+    }
+  },
   "native_windows_hardware_validation": {
     "observed_on": "2026-11-18",
     "route": "R102 original-format card load and walk",
@@ -2153,6 +2264,8 @@
     }
   },
   "r200_player_damage": {
+    "validation_status": "historical controlled two-key CPU and Direct3D replay",
+    "rerun_on_current_mc_corrected_build": false,
     "input": "R200 original-format diagnostic card, two keys at start",
     "room": "R200",
     "final_tick": 1620,
@@ -2201,7 +2314,36 @@
       "matched_raw_inputs": 1017,
       "frontier": "00125F38",
       "pickup_observed": false,
-      "evidence_sha256": "d886ab3bacaf2bb912c2f8a28504348b9e36a22465b1776d3a1563bc5db95fa1"
+      "evidence_sha256": "d886ab3bacaf2bb912c2f8a28504348b9e36a22465b1776d3a1563bc5db95fa1",
+      "validation_status": "earlier CPU observation; see current_r200_cpu_after_mc_fix for current acceptance"
     }
+  },
+  "current_r200_direct3d_after_mc_fix": {
+    "route": "Same direct-R200 zero-key diagnostic card and 1420-sample controller tape as the CPU case",
+    "title_exit_start_tick": 554,
+    "room_setup_tick": 560,
+    "first_gameplay_tick": 599,
+    "first_gameplay_rng_index": 582,
+    "first_gameplay_rng_word0": 2010917422,
+    "final_tick": 1017,
+    "frontier": "00125F38",
+    "hp": 100,
+    "applied_inputs_matching_tape": 1017,
+    "scene_frames_presented": 717,
+    "graphics_errors": {
+      "renderer_error": 0,
+      "world_gpu_error": 0,
+      "window_error": 0,
+      "effect_post_error": 0
+    },
+    "runtime_key_event_observed": false,
+    "card_unchanged": true,
+    "receipt_sha256": "2a7aa9aac80409ebe5f8737323b4db2a571a8906f371c3d3dfccca86e1818dab",
+    "rng_index_at_first_player_update": {
+      "tick": 600,
+      "current": 44,
+      "historical": 43
+    },
+    "first_player_position_difference_tick": 824
   }
 }

@@ -5,8 +5,10 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-typedef struct {gh_mc_error_state error;uint32_t first_unported,delay_remaining;uint64_t completed_controls,delay_frames_completed;gh_mc_boot_error failure;uint8_t original_f8;} gh_mc_control_flow;
-/* Zero-initflow(originalworkInit self+F8=0). OriginalControl2E8 dispatches
+typedef struct {gh_mc_error_state error;uint32_t first_unported,delay_remaining;uint64_t completed_controls,delay_frames_completed;gh_mc_boot_error failure;} gh_mc_control_flow;
+/* Zero-init flow. The original F8 byte is checks.has_min_free_space, owned
+ * and updated by SlotCheck; do not keep a second, stale copy in this cursor.
+ * OriginalControl2E8 dispatches
  * phase0/1/2/3, SetDisp72C8 then incrementsframeE8, inthatorder. Actualcard
  * andSFX errorsstopattheirfrontier; failurelatched, no repeatedsideeffects.
  * OK stillrequiresMain'sordinarySleep1; ifdone usemc_exit_final_frameinstead.

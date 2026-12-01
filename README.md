@@ -2,16 +2,27 @@
 
 [English](#english) · [简体中文](#简体中文)
 
-**Latest Windows check · 最近一次 Windows 验证 · 2026-12-02**
+**Windows startup / Windows 启动 · 2026-12-02**
 
-| R200 replay / R200 回放 | Verified result / 实测结果 |
+| Launching the ordinary executable / 双击普通主程序 | Verified on Windows / Windows 实测 |
 | --- | --- |
-| CPU and Direct3D / CPU 与显卡 | 1,620 matching input and state/RNG records / 1,620 条输入和状态、随机数记录逐条一致 |
-| Player HP / 玩家生命值 | 100 → 92 → 84 → 72 |
-| Direct3D scene frames / 实际呈现的场景帧 | 1,316 |
+| New Game with an empty card / 空卡新游戏 | R100, 1,603 Direct3D scene frames, keyboard movement and an action after the opening event / 进入 R100，呈现 1,603 个场景帧，开场剧情结束后可以用键盘移动并执行动作 |
+| Load Game with a copied save / 读取已有存档副本 | R102, 340 scene frames, 24 keyboard movement samples / 进入 R102，呈现 340 个场景帧，连续接受 24 次键盘移动输入 |
 
-This run starts with two keys and stops during the enemy's recovery.
-本次从预置两把钥匙的存档开始，停在敌人收招阶段。[Run details / 验证详情](docs/PROGRESS.md)
+The ordinary executable creates `saves/slot0` on first launch. Both routes passed
+with the user's disc and a standard Windows account. Full campaign verification
+remains open.
+
+普通主程序首次启动会创建 `saves/slot0`。两条路线均使用本地镜像和普通 Windows
+用户权限完成验证。完整游戏流程仍在验证中。
+
+The zero-key R200 diagnostic tape reached the Roulette menu on both the current CPU
+and Direct3D builds. An earlier two-key combat replay on `f9b024a` matched 1,620 CPU and
+Direct3D records and recorded three hits on the player.
+
+当前 CPU 和 Direct3D 构建均用零钥匙诊断档回放到 R200 的轮盘菜单。较早的 `f9b024a` 两钥匙战斗
+回放中，CPU 和 Direct3D 的 1,620 条记录一致，玩家三次受击。
+[Verification details / 验证详情](docs/PROGRESS.md)
 
 ## English
 
@@ -506,7 +517,8 @@ X to Circle, C to Square, Escape to Triangle and Enter to Start. The original
 ELF tables determine logical confirm and cancel.
 Use `--trace-native-input` to write the accepted input and resulting menu,
 room and player state to standard error. It also records the cumulative
-number of scene presents.
+number of scene presents. To collect this trace on a no-argument launch,
+set `GODHAND_TRACE_NATIVE_INPUT=1` in the launching process's environment.
 The R100 QA pad reader accepts both recorded CSV formats, including the
 version with analog triggers.
 With explicit paths, use `--show` to display the window. `--muted` silences only
@@ -865,7 +877,8 @@ Windows 存档后端在槽目录中暂存各文件，成功关闭后提交。执
 WASD 移动，方向键对应十字键。Z 对应叉键，X 对应圆圈，C 对应方块，Esc 对应三角，
 Enter 对应 Start。确认和取消由原版 ELF 映射表决定。
 加上 `--trace-native-input` 可在标准错误流记录已接收的输入、更新后的菜单与场景状态，以及
-实际呈现的场景帧累计数。
+实际呈现的场景帧累计数。无参数启动时，可在启动进程的环境中设置
+`GODHAND_TRACE_NATIVE_INPUT=1` 获取相同记录。
 R100 手柄回放工具兼容八列和十列记录，十列格式保留模拟扳机。
 
 当前以退出码 **4** 报告下一个尚未接通的原始调用，并非游戏完成。独立 `startup-qa` 目标才

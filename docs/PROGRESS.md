@@ -4,26 +4,87 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
-## R200 player damage / R200 玩家受击 — 2026-12-02
+## Ordinary Windows no-argument launch / 普通 Windows 无参启动 — 2026-12-02
 
-In a controlled R200 replay the enemy hit the player three times. HP went
+The ordinary executable (`23a32884…`) now uses the free-space result from
+the card scan. Previously, a writable volume with hundreds of gigabytes free
+could show the original insufficient-space prompt. Both tests reached the title
+without that prompt.
+
+| Ordinary startup | Observed result |
+| --- | --- |
+| Project layout, empty card | Created `saves/slot0` and reached R100 through New Game. After the opening event, 26 movement ticks moved the player 3.069 units. The next key entered action 0010D3A8. Direct3D presented 1,603 scene frames. |
+| Portable folder, existing card | The original Load menu opened R102. Direct3D presented 340 scene frames. The player moved 2.829 units over 24 input ticks. Both the source card and its test copy retained their original bytes. |
+
+Each launch used ordinary key messages addressed to the program's own window on
+an inactive Windows desktop. Both exited normally when the window closed.
+The presentation counts come from Direct3D. The same executable passed an
+explicit-argument R102 run with 551 scene frames in 850 ticks. All 407 native
+checks, 244 tool tests and nine Windows build targets passed.
+
+普通主程序（`23a32884…`）现在会使用记忆卡扫描取得的可用容量。此前磁盘还有数百 GB
+空间也可能提示容量不足。修正后，两条路线均直接到达标题菜单。
+
+| 普通启动方式 | 实测结果 |
+| --- | --- |
+| 项目目录、空卡 | 自动创建 `saves/slot0`，从新游戏进入 R100。开场剧情结束后，连续 26 次输入移动了 3.069 单位，下一次按键进入动作 0010D3A8。显卡呈现 1,603 个场景帧。 |
+| 便携目录、已有存档 | 经原版读档菜单进入 R102。显卡呈现 340 个场景帧，连续 24 次输入移动了 2.829 单位。原卡和测试副本内容均保持一致。 |
+
+按键仅发送给非活动 Windows 桌面上的游戏窗口，两轮关窗后均正常退出。显式指定镜像
+和存档的同一主程序也通过了 R102 路线，在 850 个节拍内呈现 551 个场景帧。
+407 项原生检查、244 项工具测试和九个 Windows 构建目标全部通过。
+
+## R200 zero-key replay / R200 零钥匙回放 — 2026-12-02
+
+Both current validation builds read the same direct-R200 diagnostic save and
+1,420-sample input tape. Both stopped at the Roulette command entry 00125F38
+at tick 1017 with 100 HP. Every consumed sample matched, the card stayed
+byte-identical, and the Direct3D build presented 717 scene frames. The first
+key on this route remains unverified on the current implementation.
+
+| Observed tick | CPU | Direct3D | Earlier Windows first-key run |
+| --- | ---: | ---: | ---: |
+| Title exit begins | 554 | 554 | 554 |
+| R200 setup begins | 572 | 560 | 560 |
+| R200 gameplay begins | 611 | 599 | 599 |
+| RNG index at entry | 606 | 582 | 582 |
+
+The earlier Windows build still picks up the key at tick 1221. The current
+Direct3D run reproduced its room-entry timing and RNG index, then took a
+different path. At the first player update (tick 600), its RNG index was 44
+and the historical value was 43. The first player position difference came
+at tick 824. This card starts in R200 at a fixed location and bypasses EV08.
+A full route from the preceding room remains open.
+
+CPU 和 Direct3D 两个验证程序使用同一零钥匙直达档和 1,420 条输入。两者都在第 1017 步
+停于轮盘命令入口 00125F38，玩家 HP 为 100。实际使用的每条输入都能对上，存档字节未变，
+显卡呈现了 717 个场景帧。表中可见，12 步差异出现在标题退出与房间初始化之间。
+当前显卡版与旧版进入 R200 的时间和随机数索引相同，后续仍然走上不同路线。第一次玩家更新时（第 600 步），随机数索引已变为 44 和 43，
+玩家位置直到第 824 步才出现差异。旧版能在
+第 1221 步取得第一把钥匙，当前版本尚待验证。该诊断档跳过 EV08，从前房间自然进入
+R200 的路线还需要单独验证。
+
+## Historical controlled R200 player damage / 历史受控 R200 玩家受击 — 2026-12-02
+
+In an earlier controlled R200 replay the enemy hit the player three times. HP went
 from 100 to 92, 84 and 72 at ticks 1568, 1577 and 1584. CPU and Direct3D
 agreed on all 1,620 input and state/RNG records. Direct3D presented 1,316
 scene frames. The renderer, graphics device, post-processing and window
 reported zero errors. Both runs reached enemy recovery at 0023C620 and left
-the original-format test card unchanged. This card begins with two keys.
+the original-format test card unchanged. This card begins with two keys. This historical CPU/Direct3D result was not
+rerun on the current MC-corrected build.
 
-A separate CPU replay used a direct R200 diagnostic card with zero starting
+A separate earlier CPU replay used a direct R200 diagnostic card with zero starting
 keys and its archived controller tape. It entered gameplay at tick 611 and
 stopped at the Roulette command entry (00125F38) at tick 1017. All 1,017
 applied input samples matched the tape. The run ended before a key pickup.
 
-同一份 R200 受控存档中，敌人三次命中玩家。在第 1568、1577 和 1584 个节拍，
+较早的一份 R200 受控存档中，敌人三次命中玩家。在第 1568、1577 和 1584 个节拍，
 HP 从 100 依次降至 92、84、72。CPU 与 Direct3D 的 1,620 条输入及状态、随机数
 记录逐条一致。显卡实际呈现 1,316 个场景帧，渲染、显卡、后处理和窗口错误均为零。
 两条回放都停在敌人收招入口 0023C620，存档字节未变。本条路线起始已有两把钥匙。
 
-零钥匙的 R200 直达诊断档使用原手柄录像做了 CPU 回放。第 611 步进入可操作场景，
+另一次较早的零钥匙 R200 直达诊断档使用原手柄录像做了 CPU 回放。第 611 步进入可操作场景，
 第 1017 步停在轮盘命令入口 00125F38。实际消费的 1,017 条手柄输入与录像相同，
 这轮尚未走到拾钥匙事件。
 

@@ -1677,6 +1677,9 @@ int wmain(int argc, wchar_t **argv)
         }
         defaults = {argv[0], L"--iso", paths.iso.wstring(), L"--profile", paths.profile.wstring(),
                     L"--ffmpeg", paths.ffmpeg.wstring(), L"--show"};
+        const char *trace = std::getenv("GODHAND_TRACE_NATIVE_INPUT");
+        if (trace && std::strcmp(trace, "1") == 0)
+            defaults.emplace_back(L"--trace-native-input");
         for (auto &argument : defaults) default_argv.push_back(argument.data());
         argc = static_cast<int>(default_argv.size());
         argv = default_argv.data();

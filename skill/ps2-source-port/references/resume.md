@@ -3,6 +3,37 @@
 Updated 2026-12-02 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
+## 2026-12-02 — ordinary Windows launch, card capacity and replay timing
+
+- The ordinary executable at `.work/builds/main/build/windows-native/godhand-windows.exe`
+  starts with no arguments. It finds the local ISO and decoder and creates
+  `saves/slot0` on first use. The startup scan passes the checked card capacity
+  to the original file-load decision. The failing revision had displayed
+  “Insufficient space” on a volume with hundreds of gigabytes free.
+- Build `23a32884d3405d19100ee120b33c23d5313fd22782f74dd072b3a4d6cd21d7cf`
+  passed both ordinary launch layouts. The empty project card reached R100
+  and accepted movement and an action after the opening event. The portable
+  layout loaded a valid R102 card, accepted 24 movement samples and traveled
+  2.829 world units. Check `.work/verification/zero-argument-portable-acceptance-20261202/corrected-acceptance-summary.json`.
+  The separate explicit-argument R102 launch reached 850 ticks and 551
+  Direct3D scene presentations on the same executable. Its trace and receipt
+  are under `.work/verification/windows-player-launch-20261202/release-explicit-r102`.
+- For R200, carry forward the two-key combat replay in the next section
+  as a checkpoint on f9b024a. The unchanged zero-key tape on the corrected
+  CPU build entered R200 at tick 611 and stopped at 1017. The reconstructed
+  historical Windows route entered at 599 and picked up its first key at 1221.
+  Its read-only RNG observer matched all 1,230 original state samples and
+  all 1,230 inputs. The RNG indices already differ at R200 entry (582 and 606).
+  Current Direct3D entered at 599 with index 582, matching the old entry,
+  but still stopped at 1017 with 717 actual presents and unchanged input.
+  On both current paths the title exit begins at 554. Room setup starts at
+  560 on Direct3D and 572 on CPU. Compare the old and current Direct3D player
+  updates for the later discrepancy. The first update at tick 600 differs
+  on RNG index (old 43, current 44), while player position first differs at 824. The Direct3D receipt is under
+  `.work/verification/r200-zero-key-post-mc-fix-original-input-d3d-20261202`.
+  See `.work/verification/r200-historical-first-key-rng-20261202/rng-first-difference.json`
+  and `.work/verification/r200-zero-key-post-mc-fix-original-input-20261202/verification.json`.
+
 ## 2026-12-02 resumed — collision fixture and player-damage replay
 
 - The user resumed development. Installed skill and working tree use the

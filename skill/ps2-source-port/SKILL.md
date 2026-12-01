@@ -134,6 +134,12 @@ highlight and accepted navigation events. Derive a new controller tape from
 those observations, and replay it on the ordinary executable or unmodified
 validation build. Keep the historical tape as a separate comparison.
 
+When testing first launch, exercise an empty writable card, a card with a
+valid save, and the existing no-card route. If a capacity warning appears,
+trace the same free-space value from the host query through the startup
+controller to the menu decision. A replay that automatically dismisses the
+warning can still reach gameplay and conceal the broken handoff.
+
 A gameplay controller tape may omit startup input supplied by the reference
 driver. Check memory-card prompts, keyboard events and movie timing before
 replacing or disabling its menu driver. Compare the first title and completed
