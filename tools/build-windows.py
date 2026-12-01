@@ -1,6 +1,5 @@
 """Build native Windows presentation tools; outputs and caches use the active work root."""
 import argparse
-import ast
 import concurrent.futures
 import datetime
 import hashlib
@@ -9,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import threading
+from native_modules import NATIVE_MODULES
 from compiler_response import write_response_file
 from compiled_objects import (OBJECT_CACHE_DIRECTORY, WINDOWS_COMPILER_FLAGS, ObjectCache,
                               c_driver, project_inputs, source_hashes)
@@ -64,9 +64,7 @@ def main():
                ZIG_GLOBAL_CACHE_DIR=str(args.compiler_cache.resolve()), ZIG_LOCAL_CACHE_DIR=str(scratch / "cache/zig-local"))
     # One source-of-truth core module list; never link stale objects from a
     # different ABI or silently trust a previous test executable.
-    tree = ast.parse((PROJECT / "tools/build-native.py").read_text(encoding="utf-8"))
-    modules = next(ast.literal_eval(n.value) for n in ast.walk(tree) if isinstance(n, ast.Assign)
-                   and any(isinstance(t, ast.Name) and t.id == "modules" for t in n.targets))
+    modules = NATIVE_MODULES.copy()
     cpp_sources = ["src/platform/ui_text_renderer.cpp", "src/platform/ui_sprite_renderer.cpp",
                    "src/platform/ui_polygon_renderer.cpp", "src/platform/ui_fade_renderer.cpp", "src/platform/mc_renderer.cpp"]
     if args.target == "model-qa":
@@ -93,7 +91,7 @@ def main():
         cpp_sources += ["tools/probe-title-ui.cpp"]
     else:
         cpp_sources += ["tools/probe-mc-frame.cpp"]
-    inputs = {"tools/build-native.py", "tools/build-windows.py", "tools/compiler_response.py", "tools/workspace_paths.py",
+    inputs = {"tools/native_modules.py", "tools/build-windows.py", "tools/compiler_response.py", "tools/workspace_paths.py",
               "tools/compiled_objects.py", *cpp_sources, *(s for _, s in modules)}
     if args.target in ("native","startup-qa"):
         inputs.add("tests/test_cpp_abi.cpp")

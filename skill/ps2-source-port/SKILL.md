@@ -121,6 +121,10 @@ separately. A successful delayed write can coexist with an error during
 immediate entry while an effect is still playing. Hash the entire card
 before the write, after closing the game and after loading in a new process.
 Check the record checksum and the room actually reached by that second process.
+When multiple slots are present, check the bit for the selected slot. A
+destination room shared by two valid records needs separate slot-selection
+evidence. The God Hand project provides `tools/check-ordinary-save-reload.py`
+for offline verification of an occupied-slot overwrite.
 
 For sequence-triggered audio, trace both the request and its selected sound
 descriptor. A zero variation in the sequence can still select another sample
@@ -278,6 +282,12 @@ Use a QA-only switch to schedule reads from the actual decoder. Require real
 decoded frame counts, decoder EOF and device audio completion in the result.
 Record the schedule hash and compare early typed checkpoints before running
 the long input tape. Also exercise the normal device-paced build.
+When a shared source list feeds the game and QA builds, store that list in
+its own small module. Fingerprint it in each build that consumes it. A change
+to test registration can then reuse the game's build evidence, while a source
+list change invalidates both. This saves a second acceptance run after an
+unrelated change to the test runner.
+
 Keep the build report in the executable's scratch directory so each build
 preserves its own evidence. When verification and Windows builds use separate
 scratch directories, pass each directory explicitly to the release check.

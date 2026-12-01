@@ -5,6 +5,12 @@ history was compacted; private receipts and Git preserve old checkpoints.
 
 ## 2026-12-02 — ordinary R101 save, normal quit and cold R104 load
 
+- Public checkpoint `0ff61c8`. The ordinary overwrite can be rechecked
+  offline with the project’s `tools/check-ordinary-save-reload.py`
+  and the two archived process reports. See
+  `.work/verification/post-0ff61c8-workflow-20261202` for a real shared-module
+  fingerprint in the native and Windows build reports. Windows no longer
+  fingerprints the native test registration script.
 - The ordinary executable now accepts the already playing, centered player
   sound at the R101 gate. It uses the existing output gain operation on the
   same native voice. The old build stopped at tick 821 with one XAudio2
