@@ -3518,6 +3518,10 @@ static gh_player_frame_status escape_grab_00117600(gh_game_player_frame *s)
  const int retired=b->grab_attacker_retired&&!attacker&&p[0x2f6]==1;
  const int borrowed=attacker&&attacker->bytes&&attacker->size>=0x642&&w(attacker->bytes+0x564)==0x200;
  const int opening=b->work->room==0x100&&borrowed&&half(attacker->bytes+0x640)==20;
+ const int west31=b->work->room==0x100&&borrowed&&half(attacker->bytes+0x640)==31&&
+    attacker->size>=0x16c8&&attacker->original_vtable214==0x4479c8&&
+    w(attacker->bytes+0x214)==0x4479c8&&half(attacker->bytes+0x2fe)==0x202&&
+    !attacker->bytes[0x1650]&&!w(attacker->bytes+0x16c4);
  const int story=b->work->room==0x102&&borrowed&&attacker->size>0x1650&&
     ((half(attacker->bytes+0x640)==11&&attacker->bytes[0x1650]==5)||
      (half(attacker->bytes+0x640)==3&&attacker->bytes[0x1650]==1)||
@@ -3528,7 +3532,7 @@ static gh_player_frame_status escape_grab_00117600(gh_game_player_frame *s)
     (half(attacker->bytes+0x640)==0x1e||half(attacker->bytes+0x640)==0x26)&&
     attacker->bytes[0x1650]==6;
  const int retired_pair=retired&&(b->work->room==0x100||b->work->room==0x102||b->work->room==0x103);
- if(!actor->alias_f0||(!retired_pair&&!opening&&!story&&!em27&&!r103_grab_attacker(b->work,attacker,0x200)))
+ if(!actor->alias_f0||(!retired_pair&&!opening&&!west31&&!story&&!em27&&!r103_grab_attacker(b->work,attacker,0x200)))
   return fail(s,0x117600,GH_PLAYER_FRAME_UNSUPPORTED);
  if(!s->hurt_phase){
   put(p+0x54c,0x40a00000);

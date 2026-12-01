@@ -15,15 +15,15 @@ static void test_west31_grab_follow(const uint8_t *elf,size_t elf_size)
  uint8_t raw[GH_TITLE_PLAYER_BYTES],enemy_raw[GH_EM202_BYTES];
  gh_game_title_player player={0};gh_title_player_view attacker={0};gh_boot_work work={0};
  gh_game_collision_solids solids={0};
- for(unsigned mode=0;mode<11;++mode){
+ for(unsigned escape=0;escape<2;++escape)for(unsigned mode=0;mode<11;++mode){
   memset(raw,0,sizeof(raw));memset(enemy_raw,0,sizeof(enemy_raw));
   C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
   C(!gh_enemy202_construct_00201fa0(enemy_raw,sizeof(enemy_raw),&attacker));
-  work.room=0x100;put(raw+0x2f4,0x00010a01);put(raw+0x548,0x00010064);
+  work.room=0x100;put(raw+0x2f4,escape?0x00013900:0x00010a01);put(raw+0x548,0x00010064);
   memcpy(raw+0x56e,&(uint16_t){2},2);
   put(enemy_raw+0x2fc,0x02020000);put(enemy_raw+0x564,0x200);
   memcpy(enemy_raw+0x640,&(uint16_t){31},2);enemy_raw[0x1650]=0;put(enemy_raw+0x16c4,0);
-  put(enemy_raw+0x2f4,0x4d00);memcpy(enemy_raw+0x550,(float[3]){.25f,-.125f,.5f},12);
+  put(enemy_raw+0x2f4,escape?0x01001d01:0x4d00);memcpy(enemy_raw+0x550,(float[3]){.25f,-.125f,.5f},12);
   gh_game_mt_seed_0030f2b0(&init->random,4);const gh_game_mt random=init->random;
   gh_player_frame_bindings b={.player=&player,.init=init,.work=&work,.current_player=&player.view,
    .grab_attacker=&attacker,.solids=&solids,.elf=elf,.elf_bytes=elf_size,.auxiliary_bindings_known=1};
@@ -38,13 +38,15 @@ static void test_west31_grab_follow(const uint8_t *elf,size_t elf_size)
   if(mode==9)attacker.size=0x16c7;
   if(mode==10)b.grab_attacker=NULL;
   uint8_t before[GH_TITLE_PLAYER_BYTES];memcpy(before,raw,sizeof(before));
-  gh_game_player_frame frame={.b=b,.bound=1,.stage=15,.state_entry=0x11c348};
+  const uint32_t entry=escape?0x117600:0x11c348;
+  gh_game_player_frame frame={.b=b,.bound=1,.stage=15,.state_entry=entry};
   C(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED);
-  if(mode){C(frame.frontier==0x11c348&&!memcmp(before,raw,sizeof(before)));}
+  if(mode){C(frame.frontier==entry&&!memcmp(before,raw,sizeof(before)));}
   else{
-   C(frame.frontier==0x124ec0&&frame.hurt_phase==5&&raw[0x56e]==1&&
+   C(frame.frontier==0x124ec0&&frame.hurt_phase==(escape?4:5)&&raw[0x56e]==(escape?2:1)&&
      w(raw+0x54c)==0x40a00000&&w(raw+0x548)==0x00010064&&init->enemies[0x53c]==2&&
-     !memcmp(player.view.alias_f0,(float[3]){.25f,-.125f,.5f},12));
+     !memcmp(player.view.alias_f0,escape?(float[3]){0,0,0}:(float[3]){.25f,-.125f,.5f},12));
+   if(escape)C(w(init->enemies+0x514)>=2&&(w(raw+0x15f4)&0x80000u));
    memcpy(before,raw,sizeof(before));
    C(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&
      frame.frontier==0x124ec0&&!memcmp(before,raw,sizeof(before)));
@@ -52,7 +54,7 @@ static void test_west31_grab_follow(const uint8_t *elf,size_t elf_size)
   C(!memcmp(&random,&init->random,sizeof(random)));
  }
  free(init);
- puts("PASS R100 stamp31 original selectorA follow, camera retry, unchanged1HP/MT and10 typed identity rejects");
+ puts("PASS R100 stamp31 selectorA and117600 escape, original phase1/camera retry, unchanged1HP/MT and20 typed identity rejects");
 }
 static void test_r100_roulette(const uint8_t *elf,size_t elf_size)
 {
