@@ -3,6 +3,17 @@
 Updated 2026-12-02 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
+## 2026-12-02 — preserve an ordinary session across minimize
+
+- Build `65544f6f…` exited with window error 5 when its drawable client area
+  went to zero. Build `7e0a86f5…` waited without advancing ticks, then
+  restored the title or R102. R102 accepted 24 forward samples after restore.
+  See `.work/verification/ordinary-minimize-7e0a86-20261202/acceptance.json`.
+- `tools/build-project.py --only window-qa` builds the existing hidden-window
+  test. Pass the user's ISO to the resulting test executable. A zero-sized
+  client and a window timer exercise the unavailable-surface path. The test
+  reads back the new frame after restore and also closes during the wait.
+
 ## 2026-12-02 — ordinary R101 save, normal quit and cold R104 load
 
 - Public checkpoint `0ff61c8`. The ordinary overwrite can be rechecked

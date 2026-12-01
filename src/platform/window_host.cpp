@@ -28,11 +28,32 @@ extern "C" gh_window_error gh_window_create(const gh_window_config*c,gh_window_h
  WP<ID3DBlob>code,errors;WG(D3DCompile(shader,strlen(shader),nullptr,nullptr,nullptr,"main","cs_5_0",D3DCOMPILE_ENABLE_STRICTNESS,0,code.out(),errors.out()));WG(p->device.p->CreateComputeShader(code.p->GetBufferPointer(),code.p->GetBufferSize(),nullptr,p->shader.out()));D3D11_BUFFER_DESC bd={};bd.ByteWidth=32;bd.Usage=D3D11_USAGE_DEFAULT;bd.BindFlags=D3D11_BIND_CONSTANT_BUFFER;WG(p->device.p->CreateBuffer(&bd,nullptr,p->constants.out()));
  p->xinput=LoadLibraryExW(L"xinput1_4.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);if(p->xinput)p->get_state=(DWORD(WINAPI*)(DWORD,XINPUT_STATE*))GetProcAddress(p->xinput,"XInputGetState");if(c->show)ShowWindow(p->hwnd,SW_SHOW);*out=p.release();return GH_WINDOW_OK;
 }
-static gh_window_error poll_gamepad(gh_window_host*p,gh_native_gamepad_sample&sample){
- if(!owner(p))return GH_WINDOW_ARGUMENT;
+static void pump_window_messages(gh_window_host*p){
  MSG message;
  while(PeekMessageW(&message,p->hwnd,0,0,PM_REMOVE)){TranslateMessage(&message);DispatchMessageW(&message);}
+}
+
+static gh_window_error wait_for_drawable(gh_window_host*p){
+ while(!p->closed){
+  RECT client;
+  if(!GetClientRect(p->hwnd,&client))return GH_WINDOW_SYSTEM;
+  if(client.right>client.left&&client.bottom>client.top&&!IsIconic(p->hwnd))return GH_WINDOW_OK;
+  // Restore and Close are delivered on this thread. Bound the wait so a
+  // synchronous size change is observed even when it leaves no queued message.
+  if(MsgWaitForMultipleObjectsEx(0,nullptr,250,QS_ALLINPUT,0)==WAIT_FAILED)return GH_WINDOW_SYSTEM;
+  pump_window_messages(p);
+ }
+ return GH_WINDOW_CLOSED;
+}
+
+static gh_window_error poll_gamepad(gh_window_host*p,gh_native_gamepad_sample&sample,bool wait_for_surface){
+ if(!owner(p))return GH_WINDOW_ARGUMENT;
+ pump_window_messages(p);
  if(p->closed)return GH_WINDOW_CLOSED;
+ if(wait_for_surface){
+  const gh_window_error status=wait_for_drawable(p);
+  if(status!=GH_WINDOW_OK)return status;
+ }
  XINPUT_STATE state={};
  if(p->controller>=0&&p->get_state&&p->get_state((DWORD)p->controller,&state)==ERROR_SUCCESS){
   const auto&pad=state.Gamepad;
@@ -42,13 +63,21 @@ static gh_window_error poll_gamepad(gh_window_host*p,gh_native_gamepad_sample&sa
 }
 extern "C" gh_window_error gh_window_poll(gh_window_host*p,gh_native_input_snapshot*out){
  if(!out)return GH_WINDOW_ARGUMENT;
- gh_native_gamepad_sample sample={};auto error=poll_gamepad(p,sample);if(error)return error;
+ gh_native_gamepad_sample sample={};auto error=poll_gamepad(p,sample,false);if(error)return error;
  return gh_native_input_tick(&p->input,sample.buttons,out)?GH_WINDOW_OK:GH_WINDOW_ARGUMENT;
 }
 extern "C" gh_window_error gh_window_poll_device(gh_window_host*p,const gh_boot_work*w,gh_native_input_snapshot*out){
  if(!w||!out)return GH_WINDOW_ARGUMENT;
- gh_native_gamepad_sample sample={};auto error=poll_gamepad(p,sample);if(error)return error;
+ gh_native_gamepad_sample sample={};auto error=poll_gamepad(p,sample,true);if(error)return error;
  return gh_native_input_tick_device(&p->input,w,&sample,out)?GH_WINDOW_OK:GH_WINDOW_ARGUMENT;
+}
+extern "C" gh_window_error gh_window_present_when_ready(gh_window_host*p,const unsigned char*rgba,size_t bytes,unsigned sw,unsigned sh,unsigned an,unsigned ad){
+ for(;;){
+  const gh_window_error result=gh_window_present(p,rgba,bytes,sw,sh,an,ad);
+  if(result!=GH_WINDOW_MINIMIZED)return result;
+  const gh_window_error status=wait_for_drawable(p);
+  if(status!=GH_WINDOW_OK)return status;
+ }
 }
 extern "C" gh_window_error gh_window_present(gh_window_host*p,const unsigned char*rgba,size_t bytes,unsigned sw,unsigned sh,unsigned an,unsigned ad){
  if(!owner(p)||!rgba||!sw||!sh||sw>4096||sh>4096||bytes<(size_t)sw*sh*4||!an||!ad||an>10000||ad>10000)return GH_WINDOW_ARGUMENT;if(p->closed)return GH_WINDOW_CLOSED;RECT r;if(!GetClientRect(p->hwnd,&r))return GH_WINDOW_SYSTEM;unsigned w=(unsigned)r.right,h=(unsigned)r.bottom;if(!w||!h)return GH_WINDOW_MINIMIZED;if(w>4096||h>4096)return GH_WINDOW_ARGUMENT;

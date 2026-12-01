@@ -4,6 +4,28 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## Minimize and resume on Windows / Windows 窗口最小化与恢复 — 2026-12-02
+
+The ordinary executable previously exited with code 1 when Windows minimized
+the title window. Build `7e0a86f5…` waited through a two-second minimize at
+the title and in R102. The game tick, scene presentations and R102 player
+position stayed constant. After restoring R102, 24 W-key samples moved the
+player 2.828 units at 100 HP. Closing directly from the minimized title also
+exited normally. The test card retained its contents throughout.
+
+旧版在标题画面最小化时会以退出码 1 关闭。构建 `7e0a86f5…` 分别在标题画面和
+R102 中最小化两秒，期间游戏节拍、场景呈现数和 R102 玩家位置保持稳定。恢复 R102
+以后，24 次 W 键输入让角色移动了 2.828 个单位，生命值为 100。在最小化的标题画面
+直接关窗也能正常退出。整个测试中存档内容保持一致。
+
+During the opening movie, minimizing for 2.5 seconds also held the game tick.
+After restore, the movie completed all 90 frames and the title accepted input.
+Windows reported audio completion at the first poll after restore. This run
+did not establish synchronized audio and video through the pause.
+
+片头播放时最小化 2.5 秒，游戏节拍也保持不变。恢复后片头共呈现 90 帧，标题菜单
+响应按键。恢复后的第一次轮询就收到了音频完成通知，音画能否同步暂停仍待验证。
+
 ## Ordinary Windows no-argument launch / 普通 Windows 无参启动 — 2026-12-02
 
 The ordinary executable (`23a32884…`) now uses the free-space result from

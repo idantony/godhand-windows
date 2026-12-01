@@ -13,7 +13,7 @@ from workspace_paths import work_root, windows_build_report, overlaps_authored_t
 
 PROJECT = Path(__file__).resolve().parents[1]
 TOOL_TARGETS = ("startup-qa", "startup-cpu-qa", "mc-frame", "title-ui", "model-qa",
-                "world-qa", "scene-message-qa", "save-map-qa")
+                "world-qa", "scene-message-qa", "save-map-qa", "window-qa")
 
 
 def build_commands(args, project=None):

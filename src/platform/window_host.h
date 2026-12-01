@@ -17,6 +17,9 @@ gh_window_error gh_window_poll_device(gh_window_host*,const gh_boot_work*,gh_nat
  * displayedopaque. Explicitdisplayaspect e.g4/3 independentofrawpixelaspect.
  * Aspectfit letterboxblack; no inferredGS/fade/gameframe rendering. */
 gh_window_error gh_window_present(gh_window_host*,const unsigned char*rgba,size_t bytes,unsigned source_width,unsigned source_height,unsigned aspect_numerator,unsigned aspect_denominator);
+/* The interactive player retains an unpresented frame while minimized. This
+ * call pumps window messages until it can present that frame or is closed. */
+gh_window_error gh_window_present_when_ready(gh_window_host*,const unsigned char*rgba,size_t bytes,unsigned source_width,unsigned source_height,unsigned aspect_numerator,unsigned aspect_denominator);
 gh_window_error gh_window_readback(gh_window_host*,unsigned char*,size_t,unsigned*width,unsigned*height);
 uintptr_t gh_window_native_handle(const gh_window_host*);
 /* QPCNTSC startup clock: rationalrate suppliedexplicitly (30000/1001 default

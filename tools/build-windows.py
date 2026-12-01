@@ -23,7 +23,7 @@ DEFAULT_SCRATCH = work_root(PROJECT)
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=("mc-frame", "title-ui", "native", "startup-qa", "startup-cpu-qa",
-                        "model-qa", "world-qa", "scene-message-qa", "save-map-qa"), default="mc-frame")
+                        "model-qa", "world-qa", "scene-message-qa", "save-map-qa", "window-qa"), default="mc-frame")
     parser.add_argument("--scratch", type=Path, default=DEFAULT_SCRATCH)
     parser.add_argument("--jobs", type=int, default=4, help="Independent C compiler processes (1..16)")
     parser.add_argument("--compiler-cache", type=Path, default=DEFAULT_SCRATCH / "cache/zig-global",
@@ -73,6 +73,10 @@ def main():
         cpp_sources = ["src/platform/model_renderer.cpp", "tests/platform/test_model_renderer.cpp"]
     elif args.target == "world-qa":
         cpp_sources += ["src/platform/model_renderer.cpp", "tests/platform/test_world_composition.cpp"]
+    elif args.target == "window-qa":
+        modules = [("disc", "src/platform/disc.c"), ("native_input", "src/platform/native_input.c"),
+                   ("game_pad_analog", "src/core/game_pad_analog.c")]
+        cpp_sources = ["src/platform/window_host.cpp", "tests/platform/test_window_host.cpp"]
     elif args.target == "scene-message-qa":
         cpp_sources += ["tests/platform/test_scene_message_depth.cpp"]
     elif args.target == "save-map-qa":
@@ -176,7 +180,7 @@ def main():
                    "startup-cpu-qa": "probe-startup-cpu.exe", "mc-frame": "probe-mc-frame.exe",
                    "title-ui": "probe-title-ui.exe", "model-qa": "test-model-renderer.exe",
                    "world-qa": "test-world-composition.exe", "scene-message-qa": "test-scene-message-depth.exe",
-                   "save-map-qa": "test-save-map-chapter.exe"}[args.target]
+                   "save-map-qa": "test-save-map-chapter.exe", "window-qa": "test-window-host.exe"}[args.target]
     if args.target in ("startup-qa", "startup-cpu-qa"):
         flags.append("-DGH_NATIVE_STARTUP_QA=1")
     def compile_cpp(source):

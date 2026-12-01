@@ -296,7 +296,7 @@ static gh_id_error post_mc(void *,uint16_t message)
 static int present_movie(void *opaque,const unsigned char *rgba,size_t bytes,unsigned width,unsigned height,uint64_t)
 {
     auto &app=*(NativeApp*)opaque;
-    app.window_error=gh_window_present(app.window,rgba,bytes,width,height,4,3);
+    app.window_error=gh_window_present_when_ready(app.window,rgba,bytes,width,height,4,3);
     if(app.window_error!=GH_WINDOW_OK)return 0;
     app.surface_kind=2;++app.presented_movie;return 1;
 }
@@ -1283,8 +1283,8 @@ static int run_native_application(int argc,char **argv)
             // The original outer loop submits the previous parity's OT before
             // updating tasks. Keep the completed bitmap, not borrowed resources.
             if(app.display_pending){
-                app.window_error=gh_window_present(app.window,app.queued_pixels.data(),app.queued_pixels.size(),512,448,4,3);
-                if(app.window_error!=GH_WINDOW_OK)break;
+                app.window_error=gh_window_present_when_ready(app.window,app.queued_pixels.data(),app.queued_pixels.size(),512,448,4,3);
+                if(app.window_error!=GH_WINDOW_OK){result=app.window_error==GH_WINDOW_CLOSED?0:1;break;}
                 // The original display copy follows the complete frame OT.
                 // Its base-zero texel is visible to the following frame.
                 const gh_boot_work *work=app.snapshot.work;
@@ -1417,6 +1417,7 @@ static int run_native_application(int argc,char **argv)
 #endif
             host_error=gh_startup_host_set_input(app.host,&input);if(host_error!=GH_HOST_OK)break;
             gh_host_phase phase=gh_startup_host_tick(app.host);
+            if(app.window_error==GH_WINDOW_CLOSED){result=0;break;}
             host_error=gh_startup_host_snapshot(app.host,&app.snapshot);if(host_error!=GH_HOST_OK)break;
             if(trace_native_input)write_native_input_trace(app,input,synthetic_input);
 #ifdef GH_NATIVE_STARTUP_QA

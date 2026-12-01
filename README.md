@@ -10,6 +10,7 @@
 | Load Game with a copied save / 读取已有存档副本 | R102, 340 scene frames, 24 keyboard movement samples / 进入 R102，呈现 340 个场景帧，连续接受 24 次键盘移动输入 |
 | Save at the R101 gate and restart / 在 R101 门后存档并重启 | Opened the save menu immediately, overwrote a slot, closed the game and loaded R104 from the title / 立即打开存档菜单、覆盖存档，关窗后重新启动，从标题菜单读入 R104 |
 | Save to an empty slot / 另存到空槽 | Created slot 1 while keeping slot 0 intact, then selected the new save from the title and entered R104 / 在保留原槽 0 的情况下新建槽 1，重启后选中新档进入 R104 |
+| Minimize and resume / 最小化后恢复 | Restored the title and an active R102 session. The player could move again and the save stayed intact / 标题画面和 R102 游玩中均可恢复窗口，角色可继续移动，存档完好 |
 | Resume play from the new record / 从新写入的存档继续操作 | EV05 finished, then 26 keyboard samples moved Gene 3.074 units. Direct3D presented 2,276 scene frames / EV05 播完后，连续 26 次键盘输入让 Gene 移动了 3.074 单位。Direct3D 共呈现 2,276 个场景帧 |
 
 These runs used the local disc image and a standard Windows account. On first

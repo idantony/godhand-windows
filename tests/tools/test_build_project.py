@@ -25,7 +25,7 @@ class UnifiedBuildTests(unittest.TestCase):
     def test_all_uses_two_fixed_roots_and_identical_cache(self):
         commands = self.commands()
         root = build.work_root(PROJECT)
-        self.assertEqual(len(commands), 10)
+        self.assertEqual(len(commands), 2 + len(build.TOOL_TARGETS))
         self.assertTrue(commands[0][2].endswith("build-native.py"))
         self.assertEqual(commands[0][commands[0].index("--scratch") + 1], str(root / "builds/test-tools"))
         self.assertEqual(commands[1][commands[1].index("--scratch") + 1], str(root / "builds/main"))
@@ -50,7 +50,7 @@ class UnifiedBuildTests(unittest.TestCase):
             self.assertEqual(c[c.index("--compiler") + 1], str(Path("zig.exe").resolve()))
             self.assertEqual(c[c.index("--object-cache") + 1], str(Path("objects").resolve()))
         tools = self.commands(["--only", "test-tools", "--hardware-audio", "--movie-codec", "codec.exe"])
-        self.assertEqual(len(tools), 9)
+        self.assertEqual(len(tools), 1 + len(build.TOOL_TARGETS))
         self.assertIn("--hardware-audio", tools[0])
         self.assertIn("--movie-codec", tools[0])
         self.assertNotIn("native", [c[c.index("--target") + 1] for c in tools[1:]])
@@ -234,7 +234,7 @@ sys.exit(exit_code)
                  patch.object(build, "run_windows_archived", return_value=0) as windows_run:
                 self.assertEqual(build.main(["--windows-report-dir", str(evidence)]), 0)
             self.assertEqual(native_run.call_count, 1)
-            self.assertEqual(windows_run.call_count, 9)
+            self.assertEqual(windows_run.call_count, 1 + len(build.TOOL_TARGETS))
             windows_targets = [
                 call.args[0][call.args[0].index("--target") + 1]
                 for call in windows_run.call_args_list

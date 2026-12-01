@@ -1,8 +1,33 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-01T20:04:33.163747+00:00",
-  "stage": "ordinary-windows-r101-save-to-occupied-and-empty-slots-and-cold-r104-restart",
+  "verified_utc": "2026-12-01T20:26:15.768574+00:00",
+  "stage": "ordinary-windows-save-restart-and-window-restore-verified",
   "playable": false,
+  "ordinary_windows_minimize": {
+    "exe_sha256": "7e0a86f5d4ab3427a26b0835ced18587d5818d3eda787bb90d5857f1873b258f",
+    "baseline_exited_on_minimize": true,
+    "title_restore_and_close": true,
+    "close_while_minimized_exit_code": 0,
+    "R102_resume": {
+      "minimized_seconds": 2,
+      "paused_at_tick": 599,
+      "paused_at_scene_present": 300,
+      "accepted_movement_samples": 24,
+      "world_units": 2.828,
+      "hp": 100
+    },
+    "card_unchanged": true,
+    "opening_movie": {
+      "minimized_seconds": 2.5,
+      "paused_at_tick": 48,
+      "total_movie_frames": 90,
+      "eof_and_title_input": true,
+      "audio_complete_on_first_restored_poll": true,
+      "audio_pause_verified": false,
+      "evidence_sha256": "3eef33a5cc028dc7f0fc8bc921777d18b3fe91a26840d87d26185bdf36285930"
+    },
+    "evidence_sha256": "9cf253cd372733c20026b9ad1639b96ddac56b8dc5c2b4043d458ab8deda1516"
+  },
   "ordinary_save_release": {
     "exe_sha256": "65544f6feafec15983f91c722912130cc1bfab1ad436b3343a2b5576e51d9f6a",
     "build_target_count": 9,
