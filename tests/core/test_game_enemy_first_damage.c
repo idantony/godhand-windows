@@ -2636,7 +2636,8 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         CHECK(!status&&frame.original_returned&&frame.pending_ai_pc==0x23b968);
         const unsigned rows[]={0x3c4,0x3cc,0x3d4,0x3dc,0x3ec};
         CHECK(frame.reaction_resource_offset==rows[draw%5]&&frame.substate67_motion.motion_offset==
-              word(entry->entry.resource.bytes+rows[draw%5])&&!frame.substate67_motion.release_previous);
+              word(entry->entry.resource.bytes+rows[draw%5])&&
+              frame.substate67_motion.release_previous==(word(actor+0x564)==0x200));
         CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
         memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
         if(stamp==3){
@@ -4433,7 +4434,60 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     return 0;
 }
 
+static void recovery_fixture_put(uint8_t *p, uint32_t value) { memcpy(p, &value, 4); }
+
+/* Explicit synthetic caller-continuation fixture, not an actual room replay.
+ * A supported prefix must retain the existing missing-rate frontier. */
+static uint32_t recovery_fixture_frontier(unsigned room, unsigned stamp, unsigned phase,
+                         unsigned dependency, unsigned armed, unsigned variant, size_t view_size)
+{
+    gh_enemy_actor *enemy = calloc(1, sizeof(*enemy));
+    gh_game_init_state *init = calloc(1, sizeof(*init));
+    gh_boot_work *work = calloc(1, sizeof(*work));
+    uint8_t actor[0x1980] = {0}, player_bytes[0x640] = {0};
+    CHECK(enemy && init && work);
+    enemy->stage = 13;
+    enemy->entry.published = 1;
+    enemy->entry.b.init = init;
+    enemy->entry.b.work = work;
+    enemy->entry.request.dependency_kind = dependency;
+    enemy->entry.object.view = (gh_title_player_view){.bytes=actor, .size=view_size,
+        .alias_f0=actor+0xf0, .original_vtable214=0x4479c8};
+    work->room = room;
+    recovery_fixture_put(actor+0x564, dependency);
+    recovery_fixture_put(actor+0x640, stamp);
+    recovery_fixture_put(actor+0x2fc, 0x02020000);
+    recovery_fixture_put(actor+0x2f4, 0x6b00 | (phase << 16) | (variant << 24));
+    recovery_fixture_put(actor+0x6ec, armed);
+    gh_title_player_view player = {.bytes=player_bytes, .size=sizeof(player_bytes),
+                                  .alias_f0=player_bytes+0xf0};
+    gh_enemy202_move move = {.stage=10, .pending_ai_pc=0x23b968, .substate67_stage=104};
+    CHECK(gh_enemy202_move_00208be0(&move, enemy, &player, NULL, 0) == GH_ACTOR_MOTION_UNSUPPORTED);
+    uint32_t result = move.frontier;
+    free(work); free(init); free(enemy);
+    return result;
+}
+
+static int test_recovery_prefix_scope(void)
+{
+    const unsigned rooms[] = {0x100, 0x102, 0x105};
+    const unsigned stamps[] = {16, 42};
+    const size_t full_view = 0x1980;
+    for (unsigned r=0; r<3; ++r)
+        for (unsigned s=0; s<2; ++s)
+            for (unsigned phase=0; phase<2; ++phase)
+                CHECK(recovery_fixture_frontier(rooms[r], stamps[s], phase, 0x200, 0, 0, full_view) == 0x157c18);
+    CHECK(recovery_fixture_frontier(0x102, 16, 2, 0x200, 0, 0, full_view) == 0x23b968);
+    CHECK(recovery_fixture_frontier(0x102, 16, 1, 0x202, 0, 0, full_view) == 0x23b968);
+    CHECK(recovery_fixture_frontier(0x102, 16, 1, 0x200, 1, 0, full_view) == 0x23b968);
+    CHECK(recovery_fixture_frontier(0x102, 16, 1, 0x200, 0, 1, full_view) == 0x23b968);
+    CHECK(recovery_fixture_frontier(0x102, 16, 0, 0x200, 0, 0, 0x1868) == 0x23b968);
+    puts("PASS unarmed EM00 6B prefix independent of room/stamp; downstream frontier retained; phase/dependency/weapon/variant rejected");
+    return 0;
+}
+
 int main(int argc,char **argv){
+    CHECK(!test_recovery_prefix_scope());
     for(int mode=0;mode<=9;++mode)CHECK(!run_fixture(argc,argv,mode));
     for(int mode=11;mode<=19;mode++)if(mode==11||mode==13||mode==14||mode==15||mode==17||mode==19)CHECK(!run_fixture(argc,argv,mode));
     return 0;
