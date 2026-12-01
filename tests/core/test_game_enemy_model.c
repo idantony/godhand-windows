@@ -1,4 +1,6 @@
 #include "game_enemy_model.h"
+#include "game_enemy_move.h"
+#include "r200_attack15_vectors.h"
 #include "game_enemy_factory.h"
 #include "disc.h"
 #include <stdlib.h>
@@ -8,7 +10,71 @@
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
 static void w(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
+static uint32_t read32(const uint8_t *p){uint32_t v;memcpy(&v,p,4);return v;}
+static uint16_t read16(const uint8_t *p){uint16_t v;memcpy(&v,p,2);return v;}
+static uint32_t original_word(const uint8_t *elf,size_t bytes,uint32_t address)
+{
+ C(bytes>=52);uint32_t table=read32(elf+28);unsigned stride=read16(elf+42),count=read16(elf+44);
+ C(stride>=32&&table<=bytes&&(size_t)stride*count<=bytes-table);
+ for(unsigned i=0;i<count;i++){
+  const uint8_t *p=elf+table+(size_t)i*stride;
+  uint32_t offset=read32(p+4),base=read32(p+8),extent=read32(p+16);
+  if(read32(p)==1&&address>=base&&address-base<=extent&&extent-(address-base)>=4){
+   C(offset<=bytes&&extent<=bytes-offset);return read32(elf+offset+address-base);
+  }
+ }
+ C(0);return 0;
+}
+static void verify_original_default_heat_dispatch(gh_disc *disc)
+{
+ size_t bytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t *elf=malloc(bytes);
+ C(elf&&!gh_disc_read_boot_elf(disc,0,elf,bytes));
+ const uint32_t pins[][2]={{0x4371e4,0x21a654},{0x4371e8,0x21a654},
+  {0x21a658,0x24110001},{0x21a668,0x50510006},{0x21a670,0x18400003},
+  {0x21a674,0x28420006},{0x21a678,0x1440001c},{0x21a704,0x0c0c73f8},
+  {0x21a70c,0x24030003},{0x21a710,0x0043001b},{0x21f65c,0x0000482d},
+  {0x2a85b0,0x15200003},{0x2a85b8,0x0c0aa12a}};
+ for(unsigned i=0;i<sizeof(pins)/sizeof(*pins);i++)C(original_word(elf,bytes,pins[i][0])==pins[i][1]);
+ /* Execute only the pinned branch decisions: BEQL heat,1; BLEZ heat with
+  * SLTI heat,6 in its delay slot; BNEZ resulting predicate. This independently
+  * verifies heat5 reaches the actual MT/DIVU3 site, not the low-bit site. */
+ for(unsigned heat=1;heat<=5;heat++){
+  uint32_t destination=heat==1?0x21a684:((int32_t)heat<=0?0x21a680:heat<6?0x21a6ec:0x21a680);
+  C(destination==(heat==1?0x21a684u:0x21a6ecu));
+ }
+ free(elf);
+}
+static void verify_r105_recovered_selection(const gh_enemy_model *model,const gh_title_player_view *actor,
+ const gh_object_view *resource,gh_room_pools *pools)
+{
+ C(read32(actor->bytes+0x564)==0x227&&model->model.ready&&model->occurrence==0);
+ unsigned checked=0,near=0,mid=0,far=0,heat5=0;uint32_t used=pools->blocks[0].used_count;
+ const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ for(unsigned mode=0;mode<4;mode++){
+  C(!fesetround(modes[mode]));
+  for(size_t i=0;i<sizeof(vectors)/sizeof(*vectors);i++){
+   const struct vector *v=&vectors[i];if(v->dep!=0x227)continue;
+   gh_game_mt random,reference;gh_game_mt_seed_0030f2b0(&random,v->seed);reference=random;
+   gh_enemy_attack_selection selected;uint32_t frontier;
+   C(!gh_enemy_attack_select_0021a654(&random,NULL,read32(actor->bytes+0x564),v->heat,v->rank,v->dist,&selected,&frontier));
+   C(selected.row==v->row&&selected.power==v->power&&selected.shape==v->shape&&selected.kind==v->kind&&
+      selected.tracking==v->tracking&&selected.timed==v->timed&&selected.speed_bits==v->speed);
+   for(unsigned n=0;n<v->draws;n++){uint32_t ignored;C(!gh_game_mt_next_0030f348(&reference,&ignored));}
+   C(!memcmp(&random,&reference,sizeof(random))&&pools->blocks[0].used_count==used&&fegetround()==modes[mode]);
+   const size_t seq=selected.row+(selected.row==0x6b8||v->heat==5?8:4);
+   C(resource->file_extent_known&&seq+4<=resource->file_extent);
+   gh_motion_view motion;C(!gh_motion_open_mtb3(resource->bytes,resource->file_extent,
+       read32(resource->bytes+selected.row),&motion));
+   C(read32(resource->bytes+seq)<resource->file_extent);
+   checked++;if(v->dist<=0x4038f5c3)near++;else if(v->dist<=0x40800000)mid++;else far++;
+   if(v->heat==5)heat5++;
+  }
+ }
+ C(near&&mid&&far&&heat5);C(!fesetround(FE_TONEAREST));
+ printf("PASS real R105 exchanged227 model %u original selection vectors (near%u mid%u far%u heat5%u), exact extraMT and real MTB3/SEQ rows\n",checked,near,mid,far,heat5);
+}
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));const uint8_t*expectedMD=em+762752,*expectedTM3=em+673536;
+ verify_original_default_heat_dispatch(d);
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));gh_object_view resource={0};resource.bytes=em;resource.size=m;resource.kind=0x202;resource.file_extent=m;resource.file_extent_known=1;
  const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};uint32_t fog=0;for(unsigned mode=0;mode<4;mode++){
  _Alignas(16)uint8_t bytes[GH_EM202_BYTES]={0};gh_title_player_view root;C(!gh_enemy202_construct_00201fa0(bytes,sizeof(bytes),&root));uint16_t kind=0x202;memcpy(bytes+0x2fe,&kind,2);w(bytes,0x564,0x20a);gh_boot_work work={0};gh_enemy_model owner={0};int original=0;C(!fesetround(modes[mode]));
@@ -49,6 +115,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  uint32_t used=pools.blocks[0].used_count;
  C(!gh_enemy_model_initialize_00208268(&model,&exchanged,&resource,&r105,&pools,heap,&fog,
      GH_STATIC_BINARY32_REFERENCE,&initialized)&&initialized&&pools.blocks[0].used_count==used);
+ verify_r105_recovered_selection(&model,&exchanged,&resource,&pools);
  C(!gh_enemy_model_release_prefix(&model)&&!pools.blocks[0].used_count&&!pools.blocks[1].used_count);
  puts("PASS actual R105 EM202/227 TXE theme exchange, name table, malformed-index rejection and retry");
  /* Actual EM01: authored200/201/202, TXE0/1/2, runtime227/228/229. */

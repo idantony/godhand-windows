@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-01T05:59:32+00:00",
-  "stage": "r200-original-texture-exchange-lifecycle-and-attack-trail",
+  "verified_utc": "2026-12-01T07:01:13+00:00",
+  "stage": "r200-exact-attack-selection-and-retained-effect-binding",
   "playable": false,
   "native_windows_hardware_validation": {
     "observed_on": "2026-11-18",
@@ -1128,6 +1128,7 @@
       "test-id-texture",
       "test-mc-control",
       "test-game-stage",
+      "test-native-test-assertions",
       "test-nested-tasks",
       "test-id-path",
       "test-mc-error",
@@ -1266,9 +1267,12 @@
       "test-game-services",
       "test-game-services-enemy-gate",
       "test-game-enemy-actor",
+      "test-game-effect-r200-part15",
+      "test-game-enemy-em0c-near",
       "test-game-enemy-model",
       "test-game-enemy-hp",
       "test-game-enemy-behavior",
+      "test-game-enemy-attack-select",
       "test-game-enemy-r200-alias",
       "test-game-enemy-factory",
       "test-game-enemy-manager",
@@ -1286,6 +1290,7 @@
       "test-memory-card-end",
       "test-mc-control-flow",
       "test-audio-events",
+      "test-qa-finite-audio-wait",
       "test-se-voice",
       "test-se-stop",
       "test-se-bank2",
@@ -2032,7 +2037,7 @@
   "r200_corrected_constructor_lifecycle": {
     "observed_on": "2026-12-01",
     "scope": "Corrected original texture exchange and elite consumers; controlled Windows replay from isolated diagnostic card with two preset keys",
-    "native_checks_passed": 400,
+    "native_checks_passed": 405,
     "native_modules_built": 384,
     "windows_inspection_targets_built": 8,
     "constructor_aliases": [
@@ -2044,24 +2049,39 @@
     "held_weapon_kind": "0368",
     "original_manager_unlink_and_deferred_destruction_verified": true,
     "wrong_resource_rejection_and_retry_verified": true,
-    "prior_state_and_RNG_records_matched": 827,
-    "prior_raw_input_samples_matched": 828,
-    "tick": 873,
+    "prior_state_and_RNG_records_matched": 1540,
+    "prior_raw_input_samples_matched": 1540,
+    "tick": 1540,
     "room": "R200",
-    "player_hp": 100,
-    "player_updates": 125,
-    "scene_frames_presented": 569,
+    "scene_frames_presented": 1236,
     "consecutive_captured_scenes_presented": [
-      675,
-      676,
-      677,
-      678
+      720,
+      721,
+      722,
+      723
     ],
     "graphics_errors": 0,
     "card_bytes_unchanged": true,
-    "next_unfinished_original_operation": "002B61B0 attack particle update",
+    "next_unfinished_original_operation": "00262AA8 EM0C approach decision in the Direct3D baseline",
     "natural_key_pickup_on_corrected_baseline_verified": false,
     "ordinary_progression_after_gate_on_corrected_baseline_verified": false,
-    "earlier_R200_key_gate_results": "Historical observations before the texture-exchange correction; revalidation pending"
+    "earlier_R200_key_gate_results": "Historical observations before the texture-exchange correction; revalidation pending",
+    "later_canonical_cpu": {
+      "tick": 1544,
+      "matched_prior_state_and_RNG_records": 1539,
+      "matched_prior_raw_inputs": 1540,
+      "next_unfinished_original_operation": "0021A538 EM0C attack",
+      "card_bytes_unchanged": true,
+      "new_GPU_frames_claimed": false
+    },
+    "fast_replay_measurement": {
+      "scope": "CPU QA packet replay versus actual Direct3D at the same verified tick1540 frontier",
+      "cpu_seconds": 13.016,
+      "direct3d_seconds": 91.188,
+      "runtime_speedup": 7.01,
+      "build_time_included": false,
+      "device_acceptance_separate": true,
+      "method": "Explicit QA wait for real finite XAudio2 buffers before original title exit; recorded Movie0 poll schedule is a test adapter"
+    }
   }
 }

@@ -19,6 +19,23 @@
 extern "C" {
 #endif
 
+/* Original 21A654 selection for exchanged default-family dependencies.
+ * This leaf selects rows/parameters only; live callers authenticate the entry
+ * and retain the actual model/resource before admitting attack execution. */
+typedef struct {
+    uint16_t row;
+    uint8_t power,shape,kind,tracking,timed;
+    uint32_t speed_bits;
+} gh_enemy_attack_selection;
+gh_actor_motion_status gh_enemy_attack_select_0021a654(gh_game_mt *,gh_frame_random *,
+    uint32_t dependency,unsigned heat,unsigned rank,uint32_t distance_bits,
+    gh_enemy_attack_selection *,uint32_t *frontier);
+
+/* Original EM0C 263214 early near/rear choice; common eligibility and
+ * target-angle calculation remain with 262AA8. No RNG is consumed here. */
+gh_actor_motion_status gh_enemy_em0c_near_choice_00263214(gh_enemy_entry *,
+    float distance_squared,float target_angle,int *chosen);
+
 typedef gh_actor_motion_status (*gh_enemy202_player_grab)(void *,const gh_enemy_actor *,unsigned,uint32_t *);
 
 typedef gh_actor_motion_status (*gh_enemy202_devil_spawn)(void *,const gh_enemy_actor *,
@@ -101,6 +118,10 @@ typedef struct {
     gh_player_shared_vector *spring_pivot;
     gh_cloth_frame spring_frame;
 } gh_enemy202_move;
+
+/* Actual260B30 Give update using this invocation's borrowed actor/model/
+ * hitareas. Alias profile admission authenticates the original entry owner. */
+gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *);
 
 /* Borrow original Main+18C bound PFD2 owner before entering Move. */
 gh_actor_motion_status gh_enemy204_move_bind_springs(gh_enemy202_move *,const gh_cloth_step_bindings *,

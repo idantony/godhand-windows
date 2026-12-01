@@ -7,6 +7,7 @@
 #include "../src/platform/startup_qa_title.h"
 #include "../src/platform/startup_qa_save_map_continue.h"
 #include "../src/platform/disc.h"
+#include "../src/platform/startup_qa_raw_pad_tape.h"
 #include <cerrno>
 #include <chrono>
 #include <cstdlib>
@@ -120,7 +121,7 @@ struct R102CardProbe {
 
 static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh_native_input &input,
     uint64_t max_ticks,bool controlled_r003,QAR100PadTape &tape,uint64_t after_victory,bool jump_r105,
-    bool walk_r102,bool approach_r102,bool save_r102,bool load_r102,uint64_t load_frames,bool steer_r102)
+    bool walk_r102,bool approach_r102,bool save_r102,bool load_r102,uint64_t load_frames,bool steer_r102,const std::vector<gh_native_gamepad_sample> *raw,bool wait_title_audio)
 {
     if(!configure_cpu_sink(host,&sink,ffmpeg))return fail("consumer setup");
     QAStartupTitleProbe title;
@@ -128,7 +129,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     R102CardProbe card;
     bool card_complete=false;
     QARepeatSquareProbe combat;
-    combat.enabled=!controlled_r003&&!tape.enabled&&!load_r102;
+    combat.enabled=!raw&&!controlled_r003&&!tape.enabled&&!load_r102;
     combat.triangle=combat.pair=combat.continue_after_pair=combat.packet_only=true;
 
     gh_startup_snapshot snapshot={};
@@ -144,9 +145,18 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     punch.enabled=approach_r102;
     bool pad_complete=false;
     int r003_cut=-1,r002_cut=-2,r002_state=-1;
+    bool finite_wait_done=false;
     while(snapshot.ticks<max_ticks&&snapshot.phase==GH_HOST_RUNNING&&!combat.complete()&&!pad_complete&&!walk.complete&&!card_complete){
-        title.sample(snapshot,input,!load_r102,false);
-        gh_native_gamepad_sample pad=tape.enabled?tape.sample(snapshot):combat.sample(snapshot);
+        if(wait_title_audio&&!finite_wait_done&&snapshot.ticks==583){
+            gh_qa_finite_audio_wait observation={};
+            if(gh_startup_host_qa_wait_title_finite_audio(host,&observation)!=GH_VOICE_OK)
+                return fail("bounded real finite title audio wait");
+            finite_wait_done=true;
+        }
+        title.sample(snapshot,input,!raw&&!load_r102,false);
+        gh_native_gamepad_sample pad=raw?raw->at(static_cast<size_t>(snapshot.ticks)):
+            tape.enabled?tape.sample(snapshot):combat.sample(snapshot);
+        if(raw)qa_trace_raw_pad(snapshot.ticks,pad);
         if(jump_r105&&snapshot.current_room==0x105&&snapshot.game_state==4&&
            snapshot.scene_frame_ready&&snapshot.ticks>3326&&(snapshot.ticks&1)){
             pad.connected=1;
@@ -179,6 +189,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         const uint32_t previous_player=snapshot.player_handle,previous_hp=snapshot.player_hp;
         gh_startup_host_tick(host);
         if(gh_startup_host_snapshot(host,&snapshot)!=GH_HOST_OK)return fail("scheduler snapshot");
+        if(raw)qa_trace_native_state(snapshot,controls);
         punch.observe(host,snapshot,controls);
         if(approach_r102&&snapshot.current_room==0x102&&previous_player&&
            snapshot.player_handle==previous_player&&snapshot.player_hp<previous_hp)
@@ -306,6 +317,11 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
 
 int main(int argc,char **argv)
 {
+    const bool raw_r200=(argc==7||argc==8)&&!std::strcmp(argv[5],"--raw-r200-tape");
+    const bool wait_title_audio=argc==8&&!std::strcmp(argv[7],"--qa-wait-title-finite-audio");
+    if(argc==8&&(!raw_r200||!wait_title_audio))return fail("finite audio wait requires raw tape");
+    std::vector<gh_native_gamepad_sample> raw;
+    if(raw_r200&&!qa_load_tick_pad_tape(argv[6],raw))return fail("raw tape validation");
     const bool walk_r102=argc==6&&!std::strcmp(argv[5],"--r102-walk");
     const bool steer_new_game=argc==6&&!std::strcmp(argv[5],"--r102-steer");
     const bool approach_new_game=steer_new_game||(argc==6&&!std::strcmp(argv[5],"--r102-approach"));
@@ -318,9 +334,9 @@ int main(int argc,char **argv)
     const bool controlled_r003=jump_r105||(argc==6&&!std::strcmp(argv[5],"--r003-controlled"));
     const bool post_victory=argc==9&&!std::strcmp(argv[7],"--after-victory-frames");
     const bool pad_tape=(argc==7||post_victory)&&!std::strcmp(argv[5],"--pad-tape");
-    if(argc!=5&&!controlled_r003&&!pad_tape&&!load_r102){
+    if(argc!=5&&!controlled_r003&&!pad_tape&&!load_r102&&!raw_r200){
         std::fprintf(stderr,"Usage: probe-startup-cpu <ISO> <FFmpeg> <profile path> <max ticks> "
-            "[--r003-controlled | --r105-jump | --r102-walk | --r102-approach | --r102-save | --r102-title-load [frames | --r102-approach] | --pad-tape CSV [--after-victory-frames N]]\n");
+            "[--raw-r200-tape TAPE [--qa-wait-title-finite-audio] | --r003-controlled | --r105-jump | --r102-walk | --r102-approach | --r102-save | --r102-title-load [frames | --r102-approach] | --pad-tape CSV [--after-victory-frames N]]\n");
         return 2;
     }
     QAR100PadTape tape;
@@ -329,6 +345,7 @@ int main(int argc,char **argv)
     errno=0;
     const uint64_t max_ticks=std::strtoull(argv[4],&end,10);
     if(argv[4][0]<'1'||argv[4][0]>'9'||errno||*end)return fail("tick-limit parsing");
+    if(raw_r200&&raw.size()<max_ticks)return fail("raw tape covers tick limit");
     uint64_t load_frames=load_r102&&!approach_after_load?120:0;
     if(load_frames&&argc==7){
         errno=0;
@@ -344,7 +361,7 @@ int main(int argc,char **argv)
             return fail("after-victory frame count parsing");
     }
     const DWORD profile_attributes=GetFileAttributesA(argv[3]);
-    if(save_r102||load_r102){
+    if(save_r102||load_r102||raw_r200){
         if(profile_attributes==INVALID_FILE_ATTRIBUTES||!(profile_attributes&FILE_ATTRIBUTE_DIRECTORY)||
            (profile_attributes&FILE_ATTRIBUTE_REPARSE_POINT))return fail("local card profile");
         if(save_r102&&!empty_card(argv[3]))return fail("empty card profile");
@@ -371,7 +388,7 @@ int main(int argc,char **argv)
     }
     fixture_sink sink={};
     const int result=replay(host,sink,argv[2],input,max_ticks,controlled_r003,tape,after_victory,jump_r105,
-                            walk_r102,approach_r102,save_r102,load_r102,load_frames,steer_new_game||steer_after_load);
+                            walk_r102,approach_r102,save_r102,load_r102,load_frames,steer_new_game||steer_after_load,raw_r200?&raw:nullptr,wait_title_audio);
     if(gh_startup_host_destroy(host)!=GH_HOST_OK){
         std::fprintf(stderr,"CPU replay host cleanup failed\n");
         if(result==0)return 1;

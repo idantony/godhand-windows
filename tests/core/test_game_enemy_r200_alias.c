@@ -30,6 +30,115 @@ static gh_actor_motion_status release_weapon_effect(void *context,const gh_title
  unsigned slot;return gh_game_effect_release_00306200(context,actor,kind,mode,frontier,&slot)?
     GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_OK;
 }
+/* Consume original260B30 inputs on the SAME fully constructed actor, model,
+ * room parts, Give objects and collision rows used by the production caller. */
+static void verify_alias_attack_area(gh_enemy_actor *enemy,const gh_effect_release_bindings *release)
+{
+ gh_enemy_entry *entry=&enemy->entry;uint8_t *p=entry->object.view.bytes;
+ const uint32_t dependency=word(p+0x564);
+ if(dependency!=0x227&&dependency!=0x228)return;
+ C(enemy->stage==13&&gh_enemy_entry_model_is_r200(&entry->initialize.model.model));
+ gh_actor_model *model=&entry->initialize.model.model;
+ C(model->part_count>0x18&&enemy->motion.motion.b.model==model&&
+   enemy->motion.motion.b.resource==entry->resource.bytes);
+ uint8_t *saved=malloc(entry->object.view.size);C(saved);memcpy(saved,p,entry->object.view.size);
+ float node14[3],node18[3];memcpy(node14,model->parts[0x14].alias_f0,12);memcpy(node18,model->parts[0x18].alias_f0,12);
+ gh_enemy202_move state={.enemy=enemy,.runtime={entry,&enemy->b,&enemy->nodes,&enemy->hitareas,&enemy->motion.motion,&enemy->timers},.pending_ai_pc=0x21a538};
+ const uint8_t *node;gh_collision_pair_shape box;
+ C(!gh_hitarea_node_at(&enemy->hitareas.units[4],0,&node,&box));
+ gh_game_mt rng=entry->b.init->random;
+ /* Public operation must reject missing borrowed providers before any actor,
+  * shape, RNG or owner lookup can dereference them. */
+ uint64_t actor_before_bindings=hash(p,entry->object.view.size),shape_before_bindings=hash(box.record,GH_COLLISION_RECORD_BYTES);
+ gh_boot_work *work=entry->b.work;entry->b.work=NULL;C(gh_enemy_attack_area_00260b30(&state)==GH_ACTOR_MOTION_ARGUMENT);entry->b.work=work;
+ gh_room_pools *pools=entry->b.pools;entry->b.pools=NULL;C(gh_enemy_attack_area_00260b30(&state)==GH_ACTOR_MOTION_ARGUMENT);entry->b.pools=pools;
+ gh_game_init_state *init=entry->b.init;entry->b.init=NULL;C(gh_enemy_attack_area_00260b30(&state)==GH_ACTOR_MOTION_ARGUMENT);entry->b.init=init;
+ gh_hitarea_shape_bindings shapes=enemy->hitareas.b;
+ enemy->hitareas.b.math=NULL;C(gh_enemy_attack_area_00260b30(&state)==GH_ACTOR_MOTION_ARGUMENT);enemy->hitareas.b=shapes;
+ enemy->hitareas.b.pairs=NULL;C(gh_enemy_attack_area_00260b30(&state)==GH_ACTOR_MOTION_ARGUMENT);enemy->hitareas.b=shapes;
+ C(hash(p,entry->object.view.size)==actor_before_bindings&&hash(box.record,GH_COLLISION_RECORD_BYTES)==shape_before_bindings&&!memcmp(&rng,&init->random,sizeof(rng)));
+ const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ const unsigned variants[]={0,1,255};
+ for(unsigned mode=0;mode<4;mode++)for(unsigned phase=1;phase<=2;phase++)for(unsigned variant=0;variant<3;variant++){
+  C(!fesetround(modes[mode]));
+  memcpy(p,saved,entry->object.view.size);put(p+0x2f4,0x00011500u|(variants[variant]<<24));put(p+0x16ec,0);put(p+0x76c,0x3f800000);
+  memcpy(p+0x3ac,&(uint16_t){(uint16_t)phase},2);
+  for(unsigned params=0x1870;params<=0x1884;params+=0x14){
+   put(p+params,1);put(p+params+4,20);put(p+params+8,0x37);put(p+params+12,UINT32_MAX);
+   memcpy(p+params+16,&(uint16_t){0},2);
+  }
+  state.reaction_resource_offset=0x144;
+  C(!gh_enemy_attack_area_00260b30(&state));
+  C(word(box.record+0x130)==0&&word(box.record+0x134)==0x3fa66666&&word(box.record+0x138)==0);
+  C(word(box.record+0x1f0)==0x3f800000&&word(box.record+0x1f4)==0x3f000000&&word(box.record+0x1f8)==0x3f800000);
+  C(word(enemy->hitareas.units[4].bytes+0x4c)==20&&
+    !memcmp(enemy->hitareas.units[4].bytes+0x46,"\x37\x00",2));
+  C(!memcmp(enemy->hitareas.units[4].bytes+0x10,enemy->hitareas.b.math->zero_vector,12));
+  C(!memcmp(&rng,&entry->b.init->random,sizeof(rng))&&fegetround()==modes[mode]);
+  if(dependency!=0x228)continue;
+  state.reaction_resource_offset=0x1fc;
+  put(p+0x1870,7);put(p+0x1884,7);
+  const float own[]={10,2,20},point14[]={14,7,25},point18[]={12,8,23};
+  memcpy(entry->object.view.alias_f0,own,12);
+  memcpy(model->parts[0x14].alias_f0,point14,12);memcpy(model->parts[0x18].alias_f0,point18,12);
+  put(p+0x100,0);put(p+0x104,0);put(p+0x108,0);
+  for(unsigned mirror=0;mirror<2;mirror++){
+   p[0x17c3]=(uint8_t)mirror;
+   C(!gh_enemy_attack_area_00260b30(&state));
+   C(word(box.record+0x130)==0x40000000&&word(box.record+0x134)==0&&word(box.record+0x138)==0x40400000);
+   C(word(box.record+0x1f0)==0x3fc00000&&word(box.record+0x1f4)==0x3f800000&&word(box.record+0x1f8)==0x3fc00000);
+   C(word(enemy->hitareas.units[4].bytes+0x4c)==20&&fegetround()==modes[mode]);
+   put(p+0x104,0x3fc90fdb);C(!gh_enemy_attack_area_00260b30(&state));
+   float local[3];memcpy(local,box.record+0x130,12);
+   C(fabsf(local[0]+3)<0.00001f&&local[1]==0&&fabsf(local[2]-2)<0.00001f&&fegetround()==modes[mode]);
+   put(p+0x104,0);
+  }
+  /* Invalid node14 must reject the two-node path atomically, while its real
+   * original mirror6 path does not borrow node14 at all. */
+  uint8_t *correct14=model->parts[0x14].alias_f0;
+  model->parts[0x14].alias_f0=model->parts[0x18].alias_f0;p[0x17c3]=0;
+  uint64_t before=hash(box.record,GH_COLLISION_RECORD_BYTES),actor_before=hash(p,entry->object.view.size);
+  C(gh_enemy_attack_area_00260b30(&state)==GH_ACTOR_MOTION_UNSUPPORTED&&state.frontier==0x260a10);
+  C(hash(box.record,GH_COLLISION_RECORD_BYTES)==before&&hash(p,entry->object.view.size)==actor_before&&!memcmp(&rng,&entry->b.init->random,sizeof(rng)));
+  p[0x17c3]=1;C(!gh_enemy_attack_area_00260b30(&state));model->parts[0x14].alias_f0=correct14;
+  p[0x17c3]=0;
+  uint8_t *correct18=model->parts[0x18].bytes;model->parts[0x18].bytes=model->parts[0x14].bytes;
+  before=hash(box.record,GH_COLLISION_RECORD_BYTES);
+  C(gh_enemy_attack_area_00260b30(&state)==GH_ACTOR_MOTION_UNSUPPORTED&&state.frontier==0x260a10&&hash(box.record,GH_COLLISION_RECORD_BYTES)==before);
+  model->parts[0x18].bytes=correct18;C(!gh_enemy_attack_area_00260b30(&state));
+  /* A copied model, wrong resource companion, wrong original row or params
+   * cannot turn the new shape admission into a generic profile bypass. */
+  gh_actor_model *copy=malloc(sizeof(*copy));C(copy);*copy=*model;copy->native_identity=copy;
+  enemy->motion.motion.b.model=copy;before=hash(box.record,GH_COLLISION_RECORD_BYTES);
+  C(gh_enemy_attack_area_00260b30(&state)==GH_ACTOR_MOTION_UNSUPPORTED&&state.frontier==0x260b30&&hash(box.record,GH_COLLISION_RECORD_BYTES)==before);
+  enemy->motion.motion.b.model=model;free(copy);
+  const uint8_t *resource=entry->initialize.model.resource;entry->initialize.model.resource=resource+4;
+  C(gh_enemy_attack_area_00260b30(&state)==GH_ACTOR_MOTION_UNSUPPORTED&&state.frontier==0x260b30);entry->initialize.model.resource=resource;
+  state.reaction_resource_offset=0x22c;
+  C(gh_enemy_attack_area_00260b30(&state)==GH_ACTOR_MOTION_UNSUPPORTED&&state.frontier==0x260b30);state.reaction_resource_offset=0x1fc;
+  const unsigned params=phase&2u?0x1884:0x1870;put(p+params+4,15);
+  C(gh_enemy_attack_area_00260b30(&state)==GH_ACTOR_MOTION_UNSUPPORTED&&state.frontier==0x260b30);put(p+params+4,20);
+  put(p+params,6);C(gh_enemy_attack_area_00260b30(&state)==GH_ACTOR_MOTION_UNSUPPORTED&&state.frontier==0x260b30);put(p+params,7);
+  C(!gh_enemy_attack_area_00260b30(&state)&&!memcmp(&rng,&entry->b.init->random,sizeof(rng))&&fegetround()==modes[mode]);
+ }
+ memcpy(p,saved,entry->object.view.size);free(saved);
+ memcpy(model->parts[0x14].alias_f0,node14,12);memcpy(model->parts[0x18].alias_f0,node18,12);
+ /* Real21F658 uses t1=0, so it must retain the actual oldSEQ and resource
+  * through2A84A8 before rebinding the SAME motion/model to its chosen row. */
+ gh_actor_motion *motion=&enemy->motion.motion;gh_actor_motion_bindings next=motion->b;
+ next.effect=release_weapon_effect;next.context=(void *)release;
+ const unsigned row=dependency==0x228?0x1fc:0x6b8;
+ const size_t motion_offset=word(entry->resource.bytes+row),sequence_offset=word(entry->resource.bytes+row+8);
+ gh_actor_motion_call call={0};
+ C(!gh_actor_motion_call_open_parameters_002a8578(&call,motion,&next,motion_offset,sequence_offset,0,10,0,1));
+ C(call.current==motion&&call.next.model==model&&call.next.resource==entry->resource.bytes&&call.release_previous);
+ gh_actor_motion_status opened=gh_actor_motion_call_step_002a8578(&call);
+ if(opened)fprintf(stderr,"alias%04X attackOPEN status%d pc%08X callstage%u motionstage%u detail%u\n",dependency,opened,call.frontier,call.stage,motion->stage,motion->detail);
+ C(!opened&&call.complete&&motion->b.model==model&&motion->b.resource==entry->resource.bytes&&motion->sequence_offset==sequence_offset);
+ uint64_t opened_actor=hash(p,entry->object.view.size);
+ C(!gh_actor_motion_call_step_002a8578(&call)&&hash(p,entry->object.view.size)==opened_actor&&!memcmp(&rng,&entry->b.init->random,sizeof(rng)));
+ printf("PASS actual R200 alias%04X Give rows/geometry/RNG and borrowed node/profile ownership\n",dependency);
+}
 int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&disc));size_t roomBytes,emBytes,coreBytes;uint8_t*roomData=load(disc,"st2/r200.dat",&roomBytes),*emData=load(disc,"em/em01.dat",&emBytes),*coreData=load(disc,"etc/core_usa.bin",&coreBytes);size_t elfBytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t*elf=malloc(elfBytes);C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elfBytes));uint64_t roomHash=hash(roomData,roomBytes),emHash=hash(emData,emBytes),coreHash=hash(coreData,coreBytes);gh_bundle roomBundle,coreBundle;C(!gh_bundle_open(roomData,roomBytes,&roomBundle)&&!gh_bundle_open(coreData,coreBytes,&coreBundle));gh_bundle_entry idd,ems;C(!gh_id_find_language_data(&coreBundle,&idd)&&!gh_bundle_find(&roomBundle,"EMS",0,&ems));
  gh_heap*heap;C(!gh_heap_create(64*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&roomBundle,heap));gh_game_init_state*init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);uint32_t frontier;C(!gh_hitarea_objects_construct_001fde00(init,&frontier));gh_boot_work work={0};work.room=0x200;work.phase569=2;uint32_t seDisabled=0x20000000;memcpy((uint8_t*)&work+0x5e4,&seDisabled,4);uint8_t saveBytes[GH_CORE_SAVE_BYTES];gh_core_save_view save={saveBytes,sizeof(saveBytes)};C(!gh_core_save_system_init(save));uint8_t state=0;float rate=1;C(!gh_game_init_002a5b18(init,&work,&state,&rate,save));rate=1;
  gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));gh_game_cockpit*cockpit;C(!gh_game_cockpit_create(runtime,ids,&init->random,&cockpit)&&!gh_game_cockpit_initialize_00140c88(cockpit,save));
@@ -157,7 +266,6 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
  C(pending_pairs>2&&!gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&
     !gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&!gh_collision_pair_shapes_have_live(&pairs));
  C(!gh_scene_dynamic_release(&dynamic));gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);
- free(effects);free(emitters);free(esp);free(effects_data);
  puts("PASS actual R200 SetEm11 OM0368 real Init/attach/Move, parent borrow, original mark and3visit weapon destruction without fabricated age flags");
 
  const unsigned indices[]={11,17,21};
@@ -182,8 +290,10 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
    gh_game_mt after=init->random;
    C(!gh_enemy_actor_enter_002905d0(enemy,&b,&request,0,0,&object)&&!memcmp(&after,&init->random,sizeof(after)));
   }
+  verify_alias_attack_area(enemy,&effect_bindings);
   C(!gh_enemy_actor_shutdown_native(enemy)&&!init->enemy_top&&!init->enemy_last&&gh_collision_solid_units_empty(&solids)&&!gh_collision_pair_shapes_have_live(&pairs));free(enemy);
  }
+ free(effects);free(emitters);free(esp);free(effects_data);
  C(!fesetround(FE_TONEAREST));
  C(!gh_collision_scroll_mutation_release(&scroll));free(weapon_data);
  gh_scene_ray_triangle_state_release(&actors);C(!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_pairs_release(&pairs));C(!gh_game_cockpit_destroy(cockpit));gh_id_runtime_destroy(runtime);free(ids);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));C(roomHash==hash(roomData,roomBytes)&&emHash==hash(emData,emBytes)&&coreHash==hash(coreData,coreBytes));free(init);free(elf);free(coreData);free(emData);free(roomData);gh_disc_close(disc);puts("PASS actual R200 EMS/EM01 alias ctor consumers: 227/228/229 complete/idempotent with original0368 weapon; scale/motion/HP/source-immutable/scopedcleanup");return 0;}

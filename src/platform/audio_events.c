@@ -90,6 +90,9 @@ typedef struct output_voice {
  uint64_t frames_observed;
  uint32_t id;
  uint8_t channels;
+#ifdef GH_NATIVE_STARTUP_QA
+ uint8_t qa_looped;
+#endif
 } output_voice;
 struct gh_audio_output {
  HMODULE dll,ole;
@@ -195,6 +198,9 @@ static gh_voice_status play(gh_audio_output *s,const gh_adpcm_pcm *p,uint32_t ra
  if(!v->samples)return GH_VOICE_MEMORY;
  memcpy(v->samples,p->samples,bytes);
  v->channels=channels;
+#ifdef GH_NATIVE_STARTUP_QA
+ v->qa_looped=p->loop_frames!=0;
+#endif
  WAVEFORMATEX format={0};
  format.wFormatTag=WAVE_FORMAT_PCM;
  format.nChannels=channels;
@@ -310,3 +316,31 @@ gh_voice_status gh_audio_output_voice_gain_query(gh_audio_output *s,uint32_t id,
  }
  return GH_VOICE_BOUNDS;
 }
+
+#ifdef GH_NATIVE_STARTUP_QA
+typedef struct {IXAudio2SourceVoice *sources[64];unsigned count;} qa_native_finite_sources;
+static int qa_native_queued(void *context,unsigned index,uint32_t *queued)
+{
+ const qa_native_finite_sources *p=(const qa_native_finite_sources *)context;
+ if(!p||index>=p->count||!p->sources[index]||!queued)return 0;
+ XAUDIO2_VOICE_STATE state;
+ IXAudio2SourceVoice_GetState(p->sources[index],&state,0);
+ *queued=state.BuffersQueued;return 1;
+}
+static uint64_t qa_native_milliseconds(void *context){(void)context;return GetTickCount64();}
+static void qa_native_sleep_one_ms(void *context){(void)context;Sleep(1);}
+gh_voice_status gh_audio_output_qa_wait_finite_title(gh_audio_output *s,uint32_t deadline,gh_qa_finite_audio_wait *out)
+{
+ if(!s)return GH_VOICE_ARGUMENT;
+ qa_native_finite_sources native={0};gh_qa_finite_source observed[64];
+ for(unsigned i=0;i<64;++i){const output_voice *v=s->voices+i;
+  if(!v->source)continue;
+  const unsigned k=native.count++;native.sources[k]=v->source;
+  observed[k]=(gh_qa_finite_source){v->id,v->qa_looped,v->channels};
+ }
+ const gh_qa_finite_wait_io io={&native,qa_native_queued,qa_native_milliseconds,qa_native_sleep_one_ms};
+ const gh_qa_finite_status result=gh_qa_wait_finite_title(observed,native.count,&io,deadline,out);
+ return result==GH_QA_FINITE_OK?GH_VOICE_OK:result==GH_QA_FINITE_ARGUMENT?GH_VOICE_ARGUMENT:
+        result==GH_QA_FINITE_UNSUPPORTED?GH_VOICE_UNSUPPORTED:GH_VOICE_PLATFORM;
+}
+#endif

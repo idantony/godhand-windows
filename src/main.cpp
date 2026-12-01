@@ -8,6 +8,7 @@
 #include "platform/startup_qa_r102_punch.h"
 #include "platform/startup_qa_repeat_square.h"
 #include "platform/startup_qa_title.h"
+#include "platform/startup_qa_raw_pad_tape.h"
 #include "platform/startup_qa_save_map_continue.h"
 #endif
 #include "platform/window_host.h"
@@ -919,6 +920,7 @@ static void usage()
     std::fprintf(stderr,"       --qa-game-over-retry --qa-capture FILE [--qa-r003-controlled | --qa-r102-capture]\n");
     std::fprintf(stderr,"       --qa-r102-walk [--qa-load] --qa-capture FILE [--qa-capture-count 36]\n");
     std::fprintf(stderr,"       --qa-r102-punch [--qa-load] --qa-capture FILE --qa-capture-count 32\n");
+    std::fprintf(stderr,"       --qa-load --qa-raw-r200-tape TAPE  replay bounded physical samples; trace packet state/RNG\n");
     std::fprintf(stderr,"       --qa-pad-tape CSV [--qa-level-confirm-tick N] [--qa-after-victory-frames N]\n");
 #endif
 }
@@ -1087,6 +1089,8 @@ static int run_native_application(int argc,char **argv)
     QAGameOverRetryProbe qa_retry;
     QAR100PadTape qa_pad_tape;
     const char *qa_pad_tape_path=nullptr;
+    const char *qa_raw_tape_path=nullptr;
+    std::vector<gh_native_gamepad_sample> qa_raw_tape;
     uint64_t qa_after_victory=0,qa_postwin_frames=0,qa_postwin_scene=0;
     const char *qa_capture=nullptr;uint64_t qa_capture_frame=1,qa_last_capture_scene=0;
     uint32_t qa_title_trace=UINT32_MAX,qa_load_trace=UINT32_MAX;
@@ -1107,6 +1111,7 @@ static int run_native_application(int argc,char **argv)
             qa_r102=true;qa_confirm=true;qa_r102_punch.enabled=true;
             qa_r102_punch_fast=!std::strcmp(argv[i],"--qa-r102-punch-fast");
         }
+        else if(!std::strcmp(argv[i],"--qa-raw-r200-tape")&&i+1<argc)qa_raw_tape_path=argv[++i];
         else if(!std::strcmp(argv[i],"--qa-pad-tape")&&i+1<argc){qa_pad_tape_path=argv[++i];qa_new_game=qa_confirm=true;}
         else if(!std::strcmp(argv[i],"--qa-after-victory-frames")&&i+1<argc){
             const char *value=argv[++i];char *end=nullptr;
@@ -1157,6 +1162,12 @@ static int run_native_application(int argc,char **argv)
 #ifdef GH_NATIVE_STARTUP_QA
     if(qa_r102&&!qa_load){qa_r003=true;qa_new_game=true;}
     if(qa_confirm&&(!muted||show||!max_ticks)){std::fprintf(stderr,"Synthetic input QA requires --muted --hidden and --max-ticks.\n");return 2;}
+    if(qa_raw_tape_path&&(!qa_load||!max_ticks||qa_new_game||qa_r003||qa_r102||
+        qa_retry.enabled||qa_pad_tape_path||qa_repeat_square.enabled||qa_control.mode||prefix||
+        !qa_load_tick_pad_tape(qa_raw_tape_path,qa_raw_tape)||qa_raw_tape.size()<max_ticks)){
+        std::fprintf(stderr,"Raw QA tape requires --qa-load, a bounded tick range and exclusive controller ownership.\n");
+        return 2;
+    }
     if(qa_load&&(qa_new_game||prefix)){std::fprintf(stderr,"QA load requires the full title flow and a separate profile.\n");return 2;}
     if(qa_r102&&(prefix||qa_control.mode||qa_repeat_square.enabled||!qa_capture)){
         std::fprintf(stderr,"R102 QA requires a capture path and its own gameplay input.\n");return 2;
@@ -1375,13 +1386,14 @@ static int run_native_application(int argc,char **argv)
             }
 #ifdef GH_NATIVE_STARTUP_QA
             if(qa_confirm){
-                qa_title.sample(app.snapshot,qa_input,qa_new_game,qa_load);
+                qa_title.sample(app.snapshot,qa_input,qa_new_game,qa_load&&!qa_raw_tape_path);
                 const bool retry_confirm=qa_retry.enabled&&
                     qa_retry.wants_confirm(app.snapshot,gh_startup_host_qa_game_over_state(app.host));
                 if(retry_confirm)gh_native_input_key(&qa_input,'Z',1);
                 const bool retry_owns_input=qa_retry.enabled&&(qa_retry.menu_scene||app.snapshot.player_state[0]==2);
                 gh_native_gamepad_sample pad={};
-                if(qa_pad_tape.enabled)pad=qa_pad_tape.sample(app.snapshot);
+                if(qa_raw_tape_path)pad=qa_raw_tape.at(static_cast<size_t>(app.snapshot.ticks));
+                else if(qa_pad_tape.enabled)pad=qa_pad_tape.sample(app.snapshot);
                 else if(!retry_owns_input)
                     pad=qa_repeat_square.enabled?qa_repeat_square.sample(app.snapshot):qa_control.sample(app.snapshot);
                 if(qa_r003&&app.snapshot.current_room==0x105&&app.snapshot.game_state==4&&
@@ -1396,6 +1408,7 @@ static int run_native_application(int argc,char **argv)
                 if(qa_r102_walk.applies(app.snapshot))pad=qa_r102_walk.sample(app.snapshot,qa_r102_frames);
                 if(qa_r102_punch.applies(app.snapshot))pad=qa_r102_punch.sample_live(app.host,app.snapshot,qa_r102_frames);
                 if(!gh_native_input_tick_device(&qa_input,app.snapshot.work,&pad,&input))break;
+                if(qa_raw_tape_path)qa_trace_raw_pad(app.snapshot.ticks,pad);
                 if(retry_confirm)qa_retry.record_confirm(app.snapshot.ticks,input);
             }
 #endif
@@ -1403,6 +1416,9 @@ static int run_native_application(int argc,char **argv)
             gh_host_phase phase=gh_startup_host_tick(app.host);
             host_error=gh_startup_host_snapshot(app.host,&app.snapshot);if(host_error!=GH_HOST_OK)break;
             if(trace_native_input)write_native_input_trace(app,input,synthetic_input);
+#ifdef GH_NATIVE_STARTUP_QA
+            if(qa_raw_tape_path)qa_trace_native_state(app.snapshot,input);
+#endif
 #ifdef GH_NATIVE_STARTUP_QA
             if(qa_r003&&!qa_r003_handoff&&app.snapshot.current_room==0x20&&
                app.snapshot.game_state==5&&app.snapshot.next_room==0x100){

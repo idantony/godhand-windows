@@ -3,10 +3,81 @@
 Updated 2026-12-01 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
+## 2026-12-01 post-push effect and exact attack integration
+
+- b086ac1 is the latest public checkpoint. Root owns canonical edits; private
+  agents keep candidate sources separate. Full build session30756 completed all
+  native cases with --keep-going/hardware/Movie0/both ADX WAVs, then normal
+  Windows main. Logs: .work/verification/r200-integrated-attack-part15-20261201.
+  405 native cases and rebuilt the ordinary Windows main successfully. Archived
+  passed/native.json1f3d2581 and passed/main.jsonde5d2b1b plus both RNG checks
+  are under that integration case. Main/test-tools fixed roots
+  and content-keyed cache still apply. Different target directories may
+  compile concurrently; serialize writers of the SAME target and device runs.
+- The first integrated build55273 failed compiling the new finite-audio test:
+  Zig's optimized C driver implicitly injects NDEBUG. The proposal's ordinary
+  assert checks disappeared. Test now uses always-on checks; build-native also
+  passes -UNDEBUG only for test-source compilations, with a runtime side-effect
+  assertion regression. Production object flags/cache recipes stay unchanged.
+  The existing UI-order test already undefines NDEBUG, so this does not revoke
+  the earlier400-check result. Full405 verification passed in30756.
+- Part15 source and fixture from .work/staging/r200-part15-effect passed
+  original-disc focus for runtime202/229, all4 real CORE58:2D EST rows.
+  Canonical code now retains real creator provenance in native ESP metadata,
+  so detached particles survive original emitter free/reuse without a live
+  manager publication. Nonidentity transforms, forged/truncated inputs and
+  natural expiry passed. Full EMS unlink was not exercised in this fixture.
+- The first fast CPU continuation reached stamp6 dep201 Give37 at1308.
+  Actual exact profile1/power20/targetFFFFFFFF/cue0 matched the older source
+  candidate. Canonical now admits stamps6/7 through the same original operation.
+- Actual case .work/verification/r200-part15-stamp6-20261201/d3d-trial has
+  verification.json fb37f5b8. All1540 full native state/RNG records and1540
+  raw inputs match its CPU case, including the terminal row; card unchanged.
+  D3D reaches t1540/262AA8 with1236 presents and all graphics errors0.
+  Four actual captures720..723 show original white attack ribbons. Derived
+  capture manifest f2b0af26 and visual-review6b78c6d0 are at the case root.
+  D3D91.188s versus CPU13.016s is a measured7.01x runtime gain for this case.
+- Current actual owner is334/stamp12/EM0C, authored/runtime020C, HP192,
+  state0600/phase1/variant0/home6/timer0,3AC0,16D024200402/16D408000000.
+  Do not label it alias229. The part15 emitter is no longer the frontier.
+- EM0C original44414C->263214 is a no-RNG rear reaction before268068:
+  abs(angle)>4016CBE4 and squared distance<40C80000 select state44/phase0.
+  Private focus387260ec passed120 vectors with genuine row0C/EM01occ2/bank64,
+  FEnv and wrong-runtime/NaN rejection. Its small leaf+caller admission and
+  registered test are now canonically integrated, pending full/cohort replay.
+- Integrated canonical CPU case r200-canonical-fastcpu-20261201 actually passes
+  1539 state/RNG and1540 raw records against that D3D baseline. It clears EM0C
+  1540->1544 and stops at its original21A538 attack: stamp12/runtime020C,
+  state1500/phase0/variant0/home6,16D024200002/16D408000000,
+  distance402F6150, card unchanged. Receipt830b1d11, runtime11.297s.
+  Retire agent is recovering the distinct EM0C attack; another4-tick D3D run
+  was deliberately not repeated. This CPU result does not claim new GPU frames.
+- Exact227/228 attack selector+area cohort from r200-alias-attack-area passed
+  three focused cases, report3cf0a62a. Now canonically integrated: one leaf for
+  all previously scoped227 callers and R200227/228; exact MT/31CEF8 draws,
+  profile1 and originalprofile7->6 geometry, no artificial2F7 gate for these
+  aliases, and actual zero-t1 old-SEQ release on rebind. Guard805bc986 adds
+  required binding validation and negatives; the full integrated run tests it.
+  Original R105227 near/heat5 RNG outcomes intentionally differ from the older
+  approximation. Separate turn228 patch remains source-only and unmerged.
+  Bank agent is independently recovering exact shared SEQ/EST consumers.
+- Clean raw-tape/state/RNG/finite-wait QA tooling e250fc5c is now canonical.
+  Its packaged callback/explicit-opt-in version actually matched873 records
+  in6.328s, receiptbcc521ea, under r200-cpu-promoted-873-20261201. The normal
+  runtime and raw mode without the explicit wait option keep their behavior.
+  Movie0 schedule remains a separate existing QA environment opt-in.
+- Repeated CRLF/new-file patch handoffs now use tools/normalize-git-patch.py:
+  require original SHA, write a NEW derived file, retain both hashes, then
+  git apply --check from the intended repository root. Six meaningful tests
+  pass, including actual isolated Git application and a hunk resembling
+  /dev/null metadata. Nested Git subdirectories can silently skip patches;
+  confirm the resulting source hashes, not merely exit0. Affected historical
+  fixture originald47dd382 stays untouched; derived39358f91 applied correctly.
+
 ## 2026-12-01 integrated corrected R200 baseline
 
 - Active source remains .work/worktrees/r200-entry-wave-checkpoint. The
-  integrated cohort follows 959d5f0 and includes original TXE227/228/229
+  integrated cohort b086ac1 was pushed to origin/main and includes original TXE227/228/229
   consumers, genuine B6 model ownership, OM0368 and REL0830/retirement
   recovery. Narrow original stamp2 home-idle admission from the earlier
   88-word audit is included. Check Git and live agents for newer deltas.
@@ -56,10 +127,22 @@ history was compacted; private receipts and Git preserve old checkpoints.
   Original evidence7728f641 is source-only, not a passed implementation.
 - Clean QA raw-tape/shared-state tooling prototype is separate under
   r200-cpu-corrected-20261201/clean-tooling, patch4ffeab4c. It contains no
-  environmental clock proxy. Fast CPU matches589 states, then real title
-  sound retirement differs (seven real SE nodes vs zero). A finite native
-  transport drain proposal is unimplemented. Continue actual D3D verification
-  while deciding whether the bounded speed gain warrants more tool work.
+  environmental clock proxy. The earlier fast CPU matched589 states before
+  real title sound retirement differed (seven SE nodes vs zero).
+- Post-push measured optimization succeeded in
+  .work/verification/r200-cpu-real-finite-wait-20261201. A QA-only actual
+  XAudio2 finite-buffer wait at the measured pre-State5 boundary took1313ms.
+  It changed no host tick/input/RNG/SE flags; engine node count remained7
+  before/after, and the ordinary next update observed real completion.
+  CPU matches all873 full state/RNG records and873 raw inputs, card unchanged,
+  same2B61B0 frontier, in6.218s versus D3D40.687s (6.54x runtime speedup).
+  Receipt e6c2e753 remains untouched. Private Movie0 schedule and inherited
+  WinMM CPU sink are explicit QA environmental adapters; no hardware-audio
+  or GPU acceptance follows from this CPU pass. Route agent is packaging
+  reusable tooling and rejection tests, then will test the positive-part
+  effect candidate with this fast loop before separate actual D3D acceptance.
+- Private post-push review is .work/reviews/20261201-b086ac1-review.json.
+  Keep the subjective workload estimate in that private review and chat only.
 
 ## 2026-12-01 original texture exchange and constructor fidelity
 

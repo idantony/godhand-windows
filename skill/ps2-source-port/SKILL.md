@@ -162,6 +162,12 @@ oracle outside production; passing it is neither console nor whole-game
 validation. Compile/run actual native tests before recording passes. Keep
 commands, compiler versions, hashes and reports reproducible.
 
+Exercise fixtures with the real optimization flags and verify their checks
+remain active. A compiler can implicitly define NDEBUG and erase standard
+assert expressions, including calls inside them. Keep test-only assertion
+settings separate from production module flags and use an executable check
+that fails when assertions disappear.
+
 As native module counts grow, Windows process argument limits can fail linking
 before the compiler starts. Use compiler response files with tested path/token
 encoding instead of shortening evidence paths or dropping inputs. Fingerprint
@@ -324,6 +330,14 @@ the host and renderer are healthy, and the intended frames were presented.
 In the God Hand QA launcher, pass `--expect-tick-limit` with `--max-ticks` for
 an intentionally bounded observation. The launcher and the evidence recorder
 share the completion check for that run, including positive presented frames.
+
+If an accelerated replay diverges at a real audio-completion wait, inspect
+transport completion before changing timing. A QA-only pause at the measured
+boundary can let finite native buffers finish while host ticks, inputs and
+random state stay fixed. Reject looped or unknown sources and bound the wait.
+Let the next ordinary game update process completion, then compare the entire
+state/input/RNG prefix and measure wall time. Keep any recorded decoder schedule
+explicitly test-only and retain a separate device-rendered acceptance run.
 
 Recover attribute signedness and scale from actual upload commands and math.
 Do not assume byte weights divide by255, sum normalization is required, or

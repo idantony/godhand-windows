@@ -83,7 +83,7 @@ static gh_effect_status emitter_transform(gh_game_effects_frame*s,uint8_t*p,cons
  const gh_effect_emitter_view *v=&s->emitter;
  if((gh_effect_event_part_is_bound(v->record,v->actor,v->selector)||gh_effect_r101_door_break_part_is_bound(v->record,v->actor,v->selector)||
     gh_effect_r200_catapult_part_is_bound(v->record,v->actor,v->selector))||gh_effect_stamp19_death_part_is_bound(v)||
-    gh_effect_knockdown_emitter_is_bound(v)||gh_effect_enemy_light_emitter_is_bound(s->b.storage.effects,v)||gh_effect_em00_attack_emitter_is_bound(v)||gh_effect_stamp19_attack_part_is_bound(v)||
+    gh_effect_knockdown_emitter_is_bound(v)||gh_effect_enemy_light_emitter_is_bound(s->b.storage.effects,v)||gh_effect_em00_attack_emitter_is_bound(v)||gh_effect_stamp19_attack_part_is_bound(v)||gh_effect_r200_part15_attack_emitter_is_bound(s->b.storage.effects,v)||
     gh_effect_r101_weapon_emitter_is_bound(v)||
     (gh_effect_player_attachment_emitter_is_bound(v))||
     gh_effect_devil_emitter_is_bound(s->b.storage.effects,v)||
@@ -316,7 +316,7 @@ static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
   if(w(p+0x114)&0x40000000u){if(current.first_esp_child>=0){gh_effect_esp_view child;if(gh_effect_create_esp_at(s->b.storage.effects,(unsigned)current.first_esp_child,&child)||child.parent_emitter!=(int32_t)i||child.parent_serial!=current.serial)return fail(s,0x2b5e58,GH_EFFECT_UNSUPPORTED);return GH_EFFECT_OK;}if(!gh_effect_r101_door_break_part_is_bound(current.record,current.actor,current.selector)&&
     !gh_effect_r200_catapult_part_is_bound(current.record,current.actor,current.selector)&&
     !gh_effect_event_part_is_bound(current.record,current.actor,current.selector)&&!gh_effect_stamp19_death_part_is_bound(&current)&&!gh_effect_knockdown_emitter_is_bound(&current)&&!gh_effect_enemy_light_emitter_is_bound(s->b.storage.effects,&current)&&!gh_effect_em00_attack_emitter_is_bound(&current)&&
-    !gh_effect_stamp19_attack_part_is_bound(&current)&&!gh_effect_r101_weapon_emitter_is_bound(&current)&&
+    !gh_effect_stamp19_attack_part_is_bound(&current)&&!gh_effect_r200_part15_attack_emitter_is_bound(s->b.storage.effects,&current)&&!gh_effect_r101_weapon_emitter_is_bound(&current)&&
     !gh_effect_player_attachment_emitter_is_bound(&current)&&!gh_effect_devil_emitter_is_bound(s->b.storage.effects,&current)&&
   (!gh_effect_emad_emitter_is_bound(s->b.storage.effects,&current)&&!gh_effect_em03_emitter_is_bound(s->b.storage.effects,&current))&&
   !gh_effect_player_heat_root_emitter_is_bound(&current)&&!gh_effect_r103_slide_camera_emitter_is_bound(&current)&&

@@ -45,6 +45,10 @@ gh_voice_status gh_audio_output_voice_pitch_ratio(gh_audio_output *,uint32_t voi
 gh_voice_status gh_audio_output_voice_gain_query(gh_audio_output *,uint32_t voice,float *left,float *right);
 gh_voice_status gh_audio_output_stop(gh_audio_output *,uint32_t voice);
 void gh_audio_output_reap(gh_audio_output *);
+#ifdef GH_NATIVE_STARTUP_QA
+#include "startup_qa_finite_audio_wait.h"
+gh_voice_status gh_audio_output_qa_wait_finite_title(gh_audio_output *,uint32_t deadline_ms,gh_qa_finite_audio_wait *);
+#endif
 #ifdef __cplusplus
 }
 #endif

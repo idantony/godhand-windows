@@ -48,7 +48,7 @@ static int authored_actor_scale(const gh_esp_create_call *c,float scale)
  const int mirrored_knockdown=(w(emitter.payload+0x1e8)&0x80u)&&
     gh_effect_knockdown_emitter_is_bound(&emitter);
  return mirrored_knockdown||gh_effect_em00_attack_emitter_is_bound(&emitter)||
-    gh_effect_stamp19_attack_part_is_bound(&emitter)||
+    gh_effect_stamp19_attack_part_is_bound(&emitter)||gh_effect_r200_part15_attack_emitter_is_bound(c->b.storage.effects,&emitter)||
     gh_effect_r101_weapon_emitter_is_bound(&emitter)||
     gh_effect_player_attachment_emitter_is_bound(&emitter)||
     gh_effect_enemy_light_emitter_is_bound(c->b.storage.effects,&emitter)||

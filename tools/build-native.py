@@ -88,6 +88,12 @@ def main():
 
     def run(label, command):
         nonlocal last_report
+        # Zig's optimized C driver implicitly defines NDEBUG. Keep fixture
+        # assertions active without changing any production module's flags.
+        if (len(command)>1 and command[0]==compiler and command[1] in ("cc", "c++")
+                and any(str(item).replace("\\", "/").startswith("tests/")
+                        and str(item).endswith((".c", ".cpp")) for item in command[2:])):
+            command = [*command[:2], "-UNDEBUG", *command[2:]]
         if len(command)>1 and command[0]==compiler and command[1] in ("cc", "c++") and "-c" not in command and "-fsyntax-only" not in command:
             command = command + ["-lwinmm"]
             response = write_response_file(output / (label + ".rsp"), command[2:])
@@ -462,6 +468,7 @@ def main():
                ("id_animation", "src/core/id_animation.c"), ("id_texture_polygon", "src/core/id_texture_polygon.c"),
                ("r020_title", "src/rooms/r020_title.c"), ("r100", "src/rooms/r100.c")]
     extra_tests = [
+        ("native-test-assertions", "tests/platform/test_native_assertions.c", "none"),
         ("nested-tasks", "tests/platform/test_nested_tasks.c", "none"),
         ("id-path", "tests/core/test_id_path.c", "iso"),
         ("mc-error", "tests/core/test_mc_error.c", "iso"),
@@ -600,9 +607,12 @@ def main():
         ("game-services", "tests/platform/test_game_services.c", "iso"),
         ("game-services-enemy-gate", "tests/platform/test_game_services_enemy_gate.c", "iso"),
         ("game-enemy-actor", "tests/core/test_game_enemy_actor.c", "iso"),
+        ("game-effect-r200-part15", "tests/core/test_game_effect_r200_part15.c", "iso"),
+        ("game-enemy-em0c-near", "tests/core/test_game_enemy_em0c_near.c", "iso"),
         ("game-enemy-model", "tests/core/test_game_enemy_model.c", "iso"),
         ("game-enemy-hp", "tests/core/test_game_enemy_hp.c", "iso"),
         ("game-enemy-behavior", "tests/core/test_game_enemy_behavior.c", "both"),
+        ("game-enemy-attack-select", "tests/core/test_game_enemy_attack_select.c", "none"),
         ("game-enemy-r200-alias", "tests/core/test_game_enemy_r200_alias.c", "iso"),
         ("game-enemy-factory", "tests/core/test_game_enemy_factory.c", "none"),
         ("game-enemy-manager", "tests/core/test_game_enemy_manager.c", "none"),
@@ -620,6 +630,7 @@ def main():
         ("memory-card-end", "tests/platform/test_memory_card_end.c", "none"),
         ("mc-control-flow", "tests/core/test_mc_control_flow.c", "iso"),
         ("audio-events", "tests/platform/test_audio_events.c", "iso"),
+        ("qa-finite-audio-wait", "tests/platform/test_qa_finite_audio_wait.c", "none"),
         ("se-voice", "tests/core/test_se_voice.c", "iso"),
         ("se-stop", "tests/core/test_se_stop.c", "iso"),
         ("se-bank2", "tests/core/test_se_bank2.c", "iso"),

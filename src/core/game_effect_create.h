@@ -117,6 +117,8 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *)
 int gh_effect_player_heat_root_emitter_is_bound(const gh_effect_emitter_view *);
 int gh_effect_r101_weapon_emitter_is_bound(const gh_effect_emitter_view *);
 int gh_effect_stamp19_attack_part_is_bound(const gh_effect_emitter_view *);
+/* Same original part15 operation, with retained R200 model/resource owner. */
+int gh_effect_r200_part15_attack_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_r103_slide_camera_emitter_is_bound(const gh_effect_emitter_view *);
 int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *);
 int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *);

@@ -1,0 +1,48 @@
+#include "game_enemy_move.h"
+#include <fenv.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
+#include "r200_attack15_vectors.h"
+static void matches(const gh_enemy_attack_selection *s,const struct vector *v)
+{
+ C(s->row==v->row&&s->power==v->power&&s->shape==v->shape&&s->kind==v->kind&&
+   s->tracking==v->tracking&&s->timed==v->timed&&s->speed_bits==v->speed);
+}
+int main(void)
+{
+ const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ const int saved=fegetround();unsigned retries=0,unchanged_far227=0;
+ for(unsigned mode=0;mode<4;mode++){
+  C(!fesetround(modes[mode]));
+  for(size_t i=0;i<sizeof(vectors)/sizeof(*vectors);i++){
+   const struct vector *v=&vectors[i];
+   gh_game_mt mt,reference;gh_game_mt_seed_0030f2b0(&mt,v->seed);reference=mt;
+   gh_frame_random frame={.auxiliary_word=v->aux,.lcg={.word=0x76543210},.policy=GH_FRAME_CHOP_REFERENCE};
+   gh_enemy_attack_selection result={0};uint32_t pc=0xffffffff;
+   C(!gh_enemy_attack_select_0021a654(&mt,&frame,v->dep,v->heat,v->rank,v->dist,&result,&pc)&&!pc);
+   matches(&result,v);
+   for(unsigned draw=0;draw<v->draws;draw++){uint32_t ignored;C(!gh_game_mt_next_0030f348(&reference,&ignored));}
+   C(!memcmp(&mt,&reference,sizeof(mt))&&frame.auxiliary_word==v->final_aux&&
+     frame.lcg.word==0x76543210&&frame.policy==GH_FRAME_CHOP_REFERENCE&&fegetround()==modes[mode]);
+   if(v->dep==0x227&&v->dist>0x40800000)unchanged_far227++;
+   if(v->byte_draws){
+    gh_game_mt_seed_0030f2b0(&mt,v->seed);reference=mt;
+    frame.auxiliary_word=v->aux;gh_frame_random before_frame=frame;
+    memset(&result,0xa5,sizeof(result));gh_enemy_attack_selection before=result;
+    C(gh_enemy_attack_select_0021a654(&mt,NULL,v->dep,v->heat,v->rank,v->dist,&result,&pc)==GH_ACTOR_MOTION_ARGUMENT&&pc==0x31cef8);
+    C(!memcmp(&mt,&reference,sizeof(mt))&&!memcmp(&result,&before,sizeof(result)));
+    frame.policy=0;gh_frame_random invalid_frame=frame;
+    C(gh_enemy_attack_select_0021a654(&mt,&frame,v->dep,v->heat,v->rank,v->dist,&result,&pc)==GH_ACTOR_MOTION_ARGUMENT&&pc==0x31cef8);
+    C(!memcmp(&mt,&reference,sizeof(mt))&&!memcmp(&frame,&invalid_frame,sizeof(frame))&&!memcmp(&result,&before,sizeof(result)));
+    frame=before_frame;
+    C(!gh_enemy_attack_select_0021a654(&mt,&frame,v->dep,v->heat,v->rank,v->dist,&result,&pc)&&!pc);
+    matches(&result,v);C(frame.auxiliary_word==v->final_aux);retries++;
+   }
+  }
+ }
+ C(retries&&unchanged_far227);C(!fesetround(saved));
+ printf("PASS 1920 original branch vectors x4 FEnv; exact MT/byte stream consumption; %u binding retries; %u existing far227 vectors\n",retries,unchanged_far227);
+ return 0;
+}

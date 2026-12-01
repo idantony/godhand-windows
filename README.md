@@ -272,9 +272,11 @@ A later fidelity audit restored R200's original texture exchanges and their
 elite-enemy types. At the tested rank, the three exchanged constructor cases
 complete with 388 HP, original scale/motion selection and equipment. Native
 tests also verify the held weapon and enemy retirement after manager removal.
-The corrected Windows replay matches 827 archived state/RNG records, presents
-four consecutive captured scene frames and continues to tick 873 with zero
-graphics errors. It stops at an unfinished attack-particle branch. The earlier
+The corrected controlled Windows replay matches 1,540 state/RNG records and
+inputs, presents 1,236 scene frames with zero graphics errors, and captures
+four consecutive frames showing the original attack trails. A later CPU check
+exercises the recovered EM0C approach decision and reaches tick 1544 at its
+unfinished attack handler. The combined native suite passes 405 checks. The earlier
 R200 key and gate observations above predate this correction; that route still
 needs to be repeated with the corrected enemy behavior.
 
@@ -714,9 +716,10 @@ Gene 从 100 HP 降到 92 HP，并触发了原版受击动作。
 
 后续原行为审查恢复了 R200 的原版换贴图及其精英敌人类型。当前测试等级下，三种换装
 构造流程均以 388 HP 完成，并保留原版体型、动作选择和装备。原生测试还验证了手持武器，
-以及敌人从管理器移除后的销毁流程。修正后的 Windows 回放对上前 827 条状态和随机数
-记录，连续捕获并实际呈现了四帧场景，运行至第 873 个节拍，图形错误为零；随后停在尚未
-恢复的攻击粒子分支。上文 R200 的钥匙和门流程属于修正前的历史验证，仍需按修正后的
+以及敌人从管理器移除后的销毁流程。修正后的受控 Windows 回放对上 1,540 条状态、随机数
+和输入，实际呈现 1,236 帧，图形错误为零；连续四帧捕获画面显示了原版攻击轨迹。
+后续 CPU 检查执行恢复后的 EM0C 接近决策，推进至第 1544 个节拍的攻击处理边界。
+整合版通过 405 项原生检查。上文 R200 的钥匙和门流程属于修正前的历史验证，仍需按修正后的
 敌人行为重新跑通。
 
 这条流程回放此前用了原版 Start 快捷键跳过 EV07，并在原版 80 点冲击波命中前将
