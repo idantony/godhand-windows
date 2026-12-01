@@ -39,8 +39,10 @@ def build_commands(args, project=None):
     targets = []
     if args.only in ("all", "main"):
         targets.append(("native", main_root))
-    if args.only in ("all", "test-tools"):
+    if args.only in ("all", "test-tools", "windows-tools"):
         targets.extend((target, tools_root) for target in TOOL_TARGETS)
+    elif args.only in TOOL_TARGETS:
+        targets.append((args.only, tools_root))
     for target, scratch in targets:
         command = [sys.executable, "-B", str(project / "tools/build-windows.py"),
                    "--target", target, "--scratch", str(scratch), *common]
@@ -144,7 +146,8 @@ def run_windows_archived(command, directory, project=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--only", choices=("all", "main", "test-tools"), default="all")
+    parser.add_argument("--only", choices=("all", "main", "test-tools", "windows-tools", *TOOL_TARGETS),
+                        default="all", help="choose the full build, a group, or a single Windows tool")
     parser.add_argument("--jobs", type=int, default=4)
     for name in ("compiler", "compiler-cache", "object-cache", "sdk-lib", "movie-codec",
                  "adx-reference-wave", "event-adx-reference-wave"):
@@ -158,7 +161,7 @@ def main(argv=None):
     if not 1 <= args.jobs <= 16:
         parser.error("--jobs must be in 1..16")
     if args.archive_report is not None:
-        if args.only == "main":
+        if args.only not in ("all", "test-tools"):
             parser.error("--archive-report requires native verification; use --only all or test-tools")
         if args.archive_report.exists():
             parser.error("--archive-report must be a new file; existing evidence is preserved")

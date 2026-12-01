@@ -62,6 +62,20 @@ class UnifiedBuildTests(unittest.TestCase):
                 self.assertEqual(build.main([]), 7)
                 self.assertEqual(run.call_count, failure_at + 1)
 
+    def test_windows_tools_use_the_existing_commands_and_shared_roots(self):
+        full = self.commands(["--only", "test-tools", "--jobs", "2"])[1:]
+        self.assertEqual(self.commands(["--only", "windows-tools", "--jobs", "2"]), full)
+        for target, command in zip(build.TOOL_TARGETS, full):
+            with self.subTest(target=target):
+                self.assertEqual(self.commands(["--only", target, "--jobs", "2"]), [command])
+
+    def test_windows_tool_build_rejects_native_report_before_creating_outputs(self):
+        for only in ("windows-tools", *build.TOOL_TARGETS):
+            with self.subTest(only=only), patch.object(build.subprocess, "run") as run, patch("sys.stderr"):
+                with self.assertRaises(SystemExit):
+                    build.main(["--only", only, "--archive-report", "fresh.json"])
+                run.assert_not_called()
+
     def test_archive_report_forwarded_only_to_native_verification(self):
         with tempfile.TemporaryDirectory() as folder:
             report = Path(folder) / "fresh.json"

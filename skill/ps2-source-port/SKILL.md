@@ -426,3 +426,8 @@ After a requested milestone upload, review the whole port and its verification
 pipeline. Implement and test a bounded improvement to the most consequential
 workflow bottleneck the evidence supports. Estimate overall completion against
 the agreed acceptance matrix and note the major work still open.
+
+During an iteration, build the executable needed by the upcoming test. In the
+God Hand project, `tools/build-project.py --only startup-cpu-qa` selects one
+inspection target and keeps the shared object cache and standard build directory.
+Use the complete build when verifying a milestone.

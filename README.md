@@ -463,8 +463,10 @@ runs native module verification, then builds the main Windows program and all
 Windows inspection tools. The two stable roots are `.work/builds/main` and
 `.work/builds/test-tools` in the canonical project, sharing `.work/cache` so
 unchanged core objects compile once. Use `--only main` to build the program or
-`--only test-tools` to verify modules and build the inspection tools. The entry
-supports `--jobs 4`, `--hardware-audio` and `--movie-codec PATH` and updates
+`--only test-tools` to verify modules and build the inspection tools.
+For a local iteration, `--only model-qa` (or another inspection target)
+builds just that tool. `--only windows-tools` builds all eight inspection tools.
+The entry supports `--jobs 4`, `--hardware-audio` and `--movie-codec PATH` and updates
 existing outputs. `GODHAND_WORK_ROOT` can override the canonical work root.
 For milestone verification, add `--windows-report-dir FRESH_DIR` to keep each
 target's build report, executable hash and console output from that run.
@@ -474,6 +476,8 @@ target's build report, executable hash and console output from that run.
 `.work/builds/main`，测试及工具固定在 `.work/builds/test-tools`，共用
 `.work/cache`，未变化的核心对象只编译一次。`--only main` 或
 `--only test-tools` 分别用于单独构建主程序，以及验证模块并构建检查工具。
+日常调试可以用 `--only model-qa` 等目标名称单独构建一个检查工具，也可以用
+`--only windows-tools` 一次构建八个检查工具。两种方式都复用原构建目录和缓存。
 支持 `--jobs 4`、`--hardware-audio` 和 `--movie-codec PATH`，重复运行会更新
 已有产物。`GODHAND_WORK_ROOT` 可覆盖主项目工作目录。
 阶段验收时加上 `--windows-report-dir 新目录`，即可一起保存各目标本次构建的报告、
