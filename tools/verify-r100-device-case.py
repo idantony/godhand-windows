@@ -14,12 +14,23 @@ def module(name, filename):
 
 cpu = module('new_game_cpu', 'replay-r100-newgame-cpu-case.py')
 trace = module('pad_trace', 'compare-r100-pad-traces.py')
+sound_exit = module('sound_exit_schedule', 'sound_exit_schedule.py')
 graphics_errors = ('renderer_error', 'world_gpu_error', 'effect_post_error', 'window_error')
 
 
 def require(value, message):
     if not value:
         raise ValueError(message)
+
+
+def compare_sound_exit(reference, device):
+    """Compare actual game-visible waits, retaining physical observations separately."""
+    expected = sound_exit.records(reference)
+    actual = sound_exit.records(device)
+    require(sound_exit.visible(expected) == sound_exit.visible(actual),
+            'actual audio exit waits differ between CPU and Direct3D')
+    return dict(status='matched' if expected else 'legacy-no-records',
+                polls=len(expected), cpu=expected, device=actual)
 
 
 def verify(reference, device):
@@ -67,6 +78,7 @@ def verify(reference, device):
             'incomplete graphics or movie presentation')
     require(cpu.recorded_movie_polls(device / 'stderr.log') == cpu.recorded_movie_polls(reference / 'stderr.log')
             == (reference / 'movie0-polls.txt').read_bytes(), 'actual movie reads differ')
+    audio = compare_sound_exit(reference / 'stderr.log', device / 'stderr.log')
     expected = trace.samples(reference / 'stderr.log')
     actual = trace.samples(device / 'stderr.log')
     comparison = trace.compare(expected, actual)
@@ -100,6 +112,7 @@ def verify(reference, device):
             require(path.stat().st_size == 512 * 448 * 4, 'incomplete RGBA readback')
             files[path.name] = cpu.digest(path)
     return dict(status='verified-device-replay', build=launch['source_commit'], comparison=comparison,
+                sound_exit_waits=audio,
                 route=launch['route'], last_player_hp=actual[max(actual)]['hp'][0], adapter=adapters,
                 terminal={k: term[k] for k in ('ticks', 'room', 'frontier', 'scene_frames_presented',
                           'movie_frames_presented', 'world_packets_submitted', *graphics_errors)},
