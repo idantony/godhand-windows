@@ -1,4 +1,5 @@
 #include "game_event_link.h"
+#include "game_event_environment.h"
 #include <string.h>
 static uint32_t w(const uint8_t*p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static unsigned h(const uint8_t*p){return p[0]|(unsigned)p[1]<<8;}
@@ -45,3 +46,95 @@ gh_game_event_status gh_game_event_link_002be890(gh_event_link*s,const gh_event_
 gh_game_event_status gh_game_event_link_symbol(const gh_event_link*s,const char*name,gh_event_symbol_binding*out){if(!s||!s->bound||!name||!out)return GH_EVENT_ARGUMENT;for(uint32_t i=1;i<s->symbol_count;i++)if(!strcmp(name,s->symbols[i].name)){*out=s->symbols[i];return GH_EVENT_OK;}return GH_EVENT_BOUNDS;}
 gh_game_event_status gh_game_event_link_set_event_no_000054b8(gh_event_link*s,int32_t no){if(!s||!s->bound||!s->constructors_done)return GH_EVENT_ARGUMENT;memcpy(s->components.components[0].bytes,&no,4);s->components.event_no=no;return GH_EVENT_OK;}
 gh_game_event_status gh_game_event_link_require_native(const gh_event_link*s,const char*name,uint32_t*f,int*relative){gh_event_symbol_binding binding;if(!f||!relative)return GH_EVENT_ARGUMENT;gh_game_event_status e=gh_game_event_link_symbol(s,name,&binding);if(e)return e;*f=binding.original_address;*relative=!binding.imported;return binding.callable_native?GH_EVENT_OK:GH_EVENT_UNSUPPORTED;}
+
+static gh_game_event_status release_fail(gh_event_module_release *s,uint32_t pc,int relative,int detail,gh_game_event_status status)
+{s->frontier=pc;s->frontier_relative=(uint8_t)relative;s->detail=detail;return status;}
+
+static gh_game_event_status release_guard(gh_event_module_release *s,const gh_event_module_release_bindings *b,gh_event_module_release_phase phase)
+{
+ const uint32_t target=phase==GH_EVENT_MODULE_VERIFY_UNLINK?0x394f20:0x2a9680;
+ if(!b->verify_quiescent)return release_fail(s,target,0,0,GH_EVENT_UNSUPPORTED);
+ uint32_t pc=0;int relative=0,detail=0;
+ gh_game_event_status status=b->verify_quiescent(b->context,phase,b->event,b->module,b->link,&pc,&relative,&detail);
+ if(status)return release_fail(s,pc?pc:target,relative,detail,status);
+ return GH_EVENT_OK;
+}
+
+static int release_identity(const gh_event_module_release *s,const gh_event_module_release_bindings *b)
+{
+ return b->module->allocation.pointer==s->allocation&&b->module->job==s->module_job&&
+  b->module->event==b->event&&b->event->fields.resource_token==s->resource_token&&
+  !!(b->event->fields.flags&0x80)==s->active&&b->module->requested&&
+  b->module->heap&&b->module->allocation.owner==b->module->heap;
+}
+
+static gh_game_event_status empty_event_dtors(gh_event_module_release *s,const gh_event_module *module)
+{
+ /* Actual Event.rel A838 consumes the pointer atCA90 and terminates at its
+  * first zero itemCAA4. This is the proven empty destructor path only. No
+  * unknown REL destructor or patched executable is silently acknowledged. */
+ static const uint32_t traversal[]={0x27bdffe0,0x3c040001,0xffbf0010,0xffb00000,
+  0x8c82ca90,0x8c430000,0x1060000a,0x0080802d,0x8e02ca90,0x24420004,
+  0x8c43fffc,0x0060f809,0xae02ca90,0x8e02ca90,0x8c430000,0x1460fffa,
+  0x24420004,0xdfbf0010,0xdfb00000,0x03e00008,0x27bd0020,0x00000000};
+ const uint8_t *bytes=module->allocation.pointer;size_t n=module->file_bytes;
+ if(n<0xcaa8||memcmp(bytes,"SNR2",4)||w(bytes+44)!=n||w(bytes+28)!=0xa838||
+    !code(bytes,n,0xa838,traversal,sizeof(traversal)/sizeof(traversal[0])))
+  return release_fail(s,0xa838,1,0,GH_EVENT_UNSUPPORTED);
+ if(w(bytes+0xca90)!=0xcaa4)return release_fail(s,0xa838,1,0,GH_EVENT_UNSUPPORTED);
+ if(w(bytes+0xcaa4))return release_fail(s,w(bytes+0xcaa4),1,0,GH_EVENT_UNSUPPORTED);
+ return GH_EVENT_OK;
+}
+
+gh_game_event_status gh_event_module_release_002962f0(gh_event_module_release *s,const gh_event_module_release_bindings *b)
+{
+ if(!s||!b||!b->event||!b->event->initialized||!b->module||!b->link)return GH_EVENT_ARGUMENT;
+ gh_game_event *event=b->event;gh_event_module *module=b->module;gh_event_link *link=b->link;
+ if(s->stage>3||(s->stage&&!s->owner))return GH_EVENT_ARGUMENT;
+ if(s->owner&&(s->owner!=event||s->module!=module||s->link!=link))return GH_EVENT_ARGUMENT;
+ if(s->stage==3){
+  if(module->allocation.pointer||module->requested||link->bound||event->fields.resource_token||event->fields.flags||event->fields.state||event->fields.phase)
+   return GH_EVENT_ARGUMENT;
+  s->frontier=0;s->frontier_relative=0;s->detail=0;return GH_EVENT_OK;
+ }
+ if(module->event&&module->event!=event)return release_fail(s,0x2962f0,0,0,GH_EVENT_ARGUMENT);
+ if(module->allocation.pointer&&(!module->requested||!module->heap||module->allocation.owner!=module->heap))
+  return release_fail(s,0x2a9680,0,GH_MEM_OWNER,GH_EVENT_CALLEE);
+ if(module->job&&(!module->dvd||gh_dvd_check(module->dvd,module->job)))
+  return release_fail(s,0x201098,0,0,GH_EVENT_UNSUPPORTED);
+ if(!module->allocation.pointer&&event->fields.resource_token)
+  return release_fail(s,0x2a9680,0,0,GH_EVENT_UNSUPPORTED);
+ if(s->owner&&(s->allocation!=module->allocation.pointer||s->module_job!=module->job||
+    s->resource_token!=event->fields.resource_token||s->active!=!!(event->fields.flags&0x80)))
+  return release_fail(s,0x2962f0,0,0,GH_EVENT_ARGUMENT);
+ if(!s->owner){s->owner=event;s->module=module;s->link=link;s->allocation=module->allocation.pointer;
+  s->module_job=module->job;s->resource_token=event->fields.resource_token;s->active=(uint8_t)!!(event->fields.flags&0x80);}
+ if(s->stage==0){
+  if(s->active){
+   if(!link->bound||link->module!=module||link->module_job!=module->job||!module->loaded||
+      link->components.module!=module->allocation.pointer||link->components.module_size!=module->file_bytes||!module->allocation.pointer)
+    return release_fail(s,0x2be8b0,0,0,GH_EVENT_UNSUPPORTED);
+   gh_game_event_status status=empty_event_dtors(s,module);if(status)return status;
+   status=release_guard(s,b,GH_EVENT_MODULE_VERIFY_UNLINK);if(status)return status;
+   if(!release_identity(s,b)||!link->bound||link->module!=module||link->module_job!=module->job||link->components.module!=module->allocation.pointer)
+    return release_fail(s,0x2962f0,0,0,GH_EVENT_ARGUMENT);
+   /* Native slot2/global bindings, not guest pointers or execution of DllFree.
+    * The guard proved that no consumer retains these mutable banks/views. */
+   memset(link,0,sizeof(*link));
+  }else if(link->bound)return release_fail(s,0x2be8b0,0,0,GH_EVENT_UNSUPPORTED);
+  s->stage=1;
+ }
+ if(s->stage==1){
+  if(link->bound)return release_fail(s,0x2be8b0,0,0,GH_EVENT_UNSUPPORTED);
+  if(module->allocation.pointer){
+   gh_game_event_status status=release_guard(s,b,GH_EVENT_MODULE_VERIFY_FREE);if(status)return status;
+   if(!release_identity(s,b)||link->bound)return release_fail(s,0x2962f0,0,0,GH_EVENT_ARGUMENT);
+   gh_mem_error error=gh_heap_release(module->heap,module->allocation);
+   if(error)return release_fail(s,0x2a9680,0,error,GH_EVENT_CALLEE);
+  }
+  memset(module,0,sizeof(*module));event->fields.resource_token=0;s->stage=2;
+ }
+ gh_game_event_status status=gh_game_event_reset_00297660(event);
+ if(status)return release_fail(s,0x297660,0,status,status);
+ s->stage=3;s->frontier=0;s->frontier_relative=0;s->detail=0;return GH_EVENT_OK;
+}

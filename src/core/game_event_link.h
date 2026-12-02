@@ -32,6 +32,26 @@ gh_game_event_status gh_game_event_link_set_event_no_000054b8(gh_event_link *,in
 /* For futureconsumers: unknown function cannot be accidentallyacknowledged.
  * Always unsupported for identities without a recovered nativebody; no casts. */
 gh_game_event_status gh_game_event_link_require_native(const gh_event_link *,const char *,uint32_t *frontier,int *relative);
+/* No native refcount can enumerate external Event component/export views.
+ * The host MUST prove they are detached, including timing/actors/camera/data
+ * consumers and the sole REL slot2 namespace. This check is read-only: failure
+ * must not unlink/free or claim completion. Only the host knows those owners. */
+typedef enum {GH_EVENT_MODULE_VERIFY_UNLINK,GH_EVENT_MODULE_VERIFY_FREE} gh_event_module_release_phase;
+typedef gh_game_event_status (*gh_event_module_release_guard)(void *,
+ gh_event_module_release_phase,const gh_game_event *,const gh_event_module *,
+ const gh_event_link *,uint32_t *frontier,int *relative,int *detail);
+typedef struct {gh_game_event *event;gh_event_module *module;gh_event_link *link;
+ gh_event_module_release_guard verify_quiescent;void *context;} gh_event_module_release_bindings;
+typedef struct {const gh_game_event *owner;gh_event_module *module;gh_event_link *link;
+ const void *allocation;uint32_t module_job,resource_token,frontier;int detail;
+ uint8_t active,stage,frontier_relative;} gh_event_module_release;
+/* Original2962F0: conditional slot2 DllFree (2BE8B0->394F20), then ONLY
+ * module+10's actual owning-heap allocation, then297660. DATA+14 is never
+ * freed here. No cancellation or forced release of live borrowed owners.
+ * Keep one continuation: after unlink succeeds, a failing free/guard retry
+ * does not repeat DllFree. Foreign allocation/link/jobs are rejected. */
+gh_game_event_status gh_event_module_release_002962f0(gh_event_module_release *,
+ const gh_event_module_release_bindings *);
 #ifdef __cplusplus
 }
 #endif
