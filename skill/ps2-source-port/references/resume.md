@@ -2,6 +2,14 @@
 
 ## Current verified runs, 2026-12-03
 
+Start at `.work/verification/west-r102-shared-calls-dec03` for integration
+build `55224bf`. The ordinary and CPU executables are in the build receipts.
+Four CPU cases passed. R100 stops at tick 5016 before player HP processing.
+R102 matches the separate window capture through all 3261 raw inputs and
+states. For the latter use `r102-strict-device-3261.json` and the sibling
+`r102-3261-windows-parity-dec03/HANDOFF.md`. Build-specific public audio
+evidence is under `.work/verification/test-session-volume-dec03`.
+
 Use `.work/verification/west-third-defeat-r102-dec03/acceptance-summary.json`
 for the local `c89cccf` runtime. The same binary passed eight CPU recordings.
 The R100 device matched 2,750 player updates, and the ordinary process closed

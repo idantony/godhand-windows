@@ -1,8 +1,20 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T16:39:46Z",
-  "stage": "west-third-defeat-and-r102-combat",
+  "verified_utc": "2026-12-02T17:31:43Z",
+  "stage": "west-follow-up-and-r102-rocker",
   "playable": false,
+  "west_follow_up_and_r102_rocker": {
+    "tested_runtime": "55224bf15371fb0c0e68135e5a5a8b7ce542412a",
+    "matched_cpu_routes": 4,
+    "west_matched_player_updates": 3210,
+    "west_terminal_tick": 5016,
+    "west_frontier": "0012C0F8",
+    "r102_matching_raw_inputs_and_states": 3261,
+    "r102_device_runtime": "78d1aa2",
+    "r102_presented_frames": 2961,
+    "r102_last_presented_scene_serial": 3111,
+    "r102_frontier": "00123938"
+  },
   "west_third_defeat_and_r102_combat": {
     "tested_runtime": "c89cccfce38de71c9c5f5f7c932246c5228c83a8",
     "cpu_case_count": 8,

@@ -6,6 +6,19 @@ See [progress.json](progress.json) for the latest verified, machine-readable sta
 
 ## Empty-card west fight and R102 / 空卡西街战斗与 R102
 
+Integration build `55224bf` matched four recordings. In the R100 roulette
+fight it reached tick 5016 after 3,210 recorded player updates. Gene had
+41 HP when a 60-power contact reached the player's damage handler. The next
+HP change is unverified. In R102, the integration CPU run matched every
+field of the 3,261 inputs and states from the `78d1aa2` Direct3D recording.
+The window presented 2,961 frames. The final scene (serial 3111) was shown
+at tick 3260, immediately before the second upward stick movement.
+
+整合版本 `55224bf` 通过了四条回放。西街轮盘战记录了 3,210 次玩家更新，在第 5016 步
+进入玩家受击处理。接触威力为 60，此时 Gene 仍有 41 HP，之后的扣血结果待验证。
+R102 的整合 CPU 回放与 `78d1aa2` 的真实窗口录像逐字段对齐了全部 3,261 步输入和状态。
+窗口呈现 2,961 个场景帧，最后的场景 3111 出现在第 3260 步，随后是第二次向上推杆。
+
 On the recorded New Game roulette route, the west street still counted eight
 live enemies at tick 4342. At tick 4361 the room counted seven live enemies and
 three defeats. Both gate panels remained closed. CPU and Direct3D agreed on
