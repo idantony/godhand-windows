@@ -1,5 +1,7 @@
 #include "game_actor_attached_sound.h"
 #include "game_actor_sequence.h"
+#include "game_om35d.h"
+#include "game_om_frame.h"
 #include "game_enemy_factory.h"
 #include "game_enemy_model.h"
 #include "enemy_se_banks.h"
@@ -284,6 +286,7 @@ static void check_r100_wave_voice(wave_audio_fixture *f,gh_game_title_player *ac
  f->work->room=0x100;free(saved);free(ses);
 }
 
+#include "registered_om35d_voice_fixture.inc"
 int main(int argc,char **argv)
 {
  C(argc==2);
@@ -2224,7 +2227,8 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   * Each registered factory keeps its own dependency-loaded SES/PCM. */
  for(unsigned em03=0;em03<2;++em03){
   C(stops==submissions);
-  C(!gh_enemy_se_banks_destroy(banks));
+  check_registered_om35d_voice(disc,registry,&control,&scene,&work,&room_bundle);
+ C(!gh_enemy_se_banks_destroy(banks));
   C(!gh_enemy_se_banks_from_startup(&bank_bind,&banks));
   work.room=em03?0x100:0x102;
   int32_t occupied=-1,recovery_bank=-1;

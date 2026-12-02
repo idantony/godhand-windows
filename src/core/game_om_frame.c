@@ -273,8 +273,14 @@ static gh_object_step_status activate35d_prefix(gh_om_frame_state *s,uint32_t *f
       status==GH_ACTOR_MOTION_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE);
   put(p+0xaf4,handle);s->om35d_activation_stage=8;
  }
- /* Original virtual+88/+8C result publication and step3 remain unbound. */
- return fail(s,0x1af518,frontier,GH_OBJSTEP_UNSUPPORTED);
+ /* OM35D VT428090+88 is adjustment0 /2A9460: return same actor+100.
+  * Existing native caller r100_live_tasks uses this identical getter. */
+ if(s->om35d_activation_stage==8){
+  if(s->object->view.original_vtable214!=0x428090||word(p+0x214)!=0x428090)
+   return fail(s,0x2a9460,frontier,GH_OBJSTEP_UNSUPPORTED);
+  put(p+0x988,word(p+0x108));p[0x2f7]=0;p[0x2f6]=3;s->om35d_activation_stage=9;
+ }
+ return GH_OBJSTEP_OK;
 }
 /* Actual35D state0 body, preserving ordered prefixes on retry. */
 static gh_object_step_status special35d(gh_om_frame_state*s,gh_static_transform_policy policy,uint32_t*f){
@@ -297,11 +303,14 @@ static gh_object_step_status special35d(gh_om_frame_state*s,gh_static_transform_
     * prefix binds the original part0 cOmSub and same-owner SetEffect4A;
     * each following caller stage advances only after its real service. */
    const uint16_t timer=(uint16_t)half(p+0x984);
-   if(!timer||timer>=0x8000)return activate35d_prefix(s,f);
+   if(!timer||timer>=0x8000){
+    const gh_object_step_status status=activate35d_prefix(s,f);if(status)return status;
+   }else{
    const float distance=add(add(mul(d[0],d[0]),mul(d[1],d[1])),mul(d[2],d[2]));
    if(!isfinite(distance))return fail(s,0x1f7e28,f,GH_OBJSTEP_UNSUPPORTED);
    if(distance>=25){p[0x2f7]=0;p[0x2f6]=1;}
    sh(p+0x984,(uint16_t)(timer-1u));
+   }
   }else if(p[0x2f6]==1){
   if(fabsf(d[1])<1.5f&&add(mul(d[0],d[0]),mul(d[2],d[2]))<25){
    if(!word(p+0x980)){uint32_t raw;if(gh_game_mt_next_0030f348(&s->runtime.init->random,&raw))return fail(s,0x31d000,f,GH_OBJSTEP_UNSUPPORTED);uint32_t bits=gh_frame_unit_bits_0030f518_word(raw);float u;memcpy(&u,&bits,4);uint32_t selection=u<=.33f?1:u<=.66f?2:3;put(p+0x980,selection);sh(p+0x984,selection==1?0:selection==2?150:300);}
@@ -323,7 +332,17 @@ static gh_object_step_status special35d(gh_om_frame_state*s,gh_static_transform_
   float scale=add(mul(ratio,.5f),.5f);for(unsigned i=0;i<c->model.script.mesh_count;i++){const gh_actor_node_packets*packet;if(gh_actor_model_packet_at(&c->model,i,&packet))return fail(s,0x1b71a0,f,GH_OBJSTEP_CALLEE);if(!packet->node[0x40c]){put(packet->node+0x3a0,0x3f800000);memcpy(packet->node+0x3a4,&scale,4);memcpy(packet->node+0x3a8,&scale,4);}}
   s->special_phase=4;
  }
- if(s->special_phase==4){if(p[0xaf0]==1)return fail(s,0x1b7ee0,f,GH_OBJSTEP_UNSUPPORTED);if((int16_t)half(p+0x986)>0)return fail(s,0x1aef40,f,GH_OBJSTEP_UNSUPPORTED);s->special_phase=5;}
+ if(s->special_phase==4){if(p[0xaf0]==1&&!(word(p+0x5b0)&2u)){
+  /* Public MIT1B7EE0: preserve the verified outside-radius/no-prompt path.
+   * The in-range action publication is still a separate dependency. */
+  gh_player_target_bindings bindings={.elf=c->bindings->elf,.elf_bytes=c->bindings->elf_bytes};
+  gh_player_target target={.handle=s->handle,.view=s->object->view};float origin[3];uint32_t pc=0;
+  if(gh_player_throw_target_position(&bindings,&target,origin,&pc))return fail(s,pc?pc:0x1b7ee0,f,GH_OBJSTEP_UNSUPPORTED);
+  const gh_title_player_view *player=s->environment.current_player;
+  if(!player||!player->alias_f0)return fail(s,0x2db6b0,f,GH_OBJSTEP_UNSUPPORTED);
+  float distance=0;for(unsigned i=0;i<3;i++){const float d=add(number(player->alias_f0+4*i),-origin[i]);distance=add(distance,mul(d,d));}
+  if(!isfinite(distance)||distance<4.0f)return fail(s,0x1b7ee0,f,GH_OBJSTEP_UNSUPPORTED);
+ }if((int16_t)half(p+0x986)>0)return fail(s,0x1aef40,f,GH_OBJSTEP_UNSUPPORTED);s->special_phase=5;}
  if(s->special_phase==5){memcpy(p+0x5a8,&s->runtime_rate,4);gh_object_step_status e=model_rate(s,s->runtime_rate,f);if(e)return e;s->node_index=0;s->special_phase=6;}
  if(s->special_phase==6){int hit=0;uint32_t pc=0;gh_solid_unit_status e=gh_collision_solid_step_resume_001348e8(s->runtime.solids,&s->object->view,policy,&s->solid_frame,&hit,&pc);if(e)return fail(s,pc?pc:0x1348e8,f,GH_OBJSTEP_CALLEE);s->special_phase=7;}
  return GH_OBJSTEP_OK;
@@ -3220,6 +3239,31 @@ gh_object_step_status gh_om_frame_model_at(const gh_om_frame_state*s,gh_actor_mo
  void*registered=NULL;if(gh_room_object_lookup(f->bindings.pools,s->handle,GH_ROOM_OBJECT_OM,f,&registered)||registered!=o)return GH_OBJSTEP_ARGUMENT;
  gh_om_init_state*c=common(s);if(!c||!c->model.bound||!c->model.ready||c->model.native_identity!=&c->model||c->model.pools!=f->bindings.pools||c->model.root.bytes!=o->view.bytes||c->model.root.size!=o->view.size)return GH_OBJSTEP_UNSUPPORTED;
  *out=&c->model;return GH_OBJSTEP_OK;
+}
+
+const gh_om_object *gh_om_registered_model_owner(const gh_actor_model *model,const gh_om_factory **factory)
+{
+ if(factory)*factory=NULL;
+ if(!model||model->native_identity!=model||!model->pools||!model->work)return NULL;
+ const gh_room_pools *pools=model->pools;
+ if(!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return NULL;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *binding=pools->objects+i;
+  if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->owner||!binding->object)continue;
+  const gh_om_factory *owner=binding->owner;
+  if(owner->bindings.pools!=pools||owner->bindings.work!=model->work)continue;
+  const gh_om_object *object=binding->object;
+  if(object->runtime_created||!object->registered||object->stage!=7||object->handle!=binding->handle||
+     object->view.bytes!=model->root.bytes||!object->source.bytes||
+     !object->resource.bytes||object->resource.kind!=object->source.type||
+     !object->resource.file_extent_known||!object->resource.file_extent||
+     object->resource.file_extent>object->resource.size)continue;
+  gh_actor_model *registered=NULL;
+  if(!gh_om_factory_model_at(binding->owner,binding->handle,&registered)&&registered==model){
+   if(factory)*factory=binding->owner;return object;
+  }
+ }
+ return NULL;
 }
 
 /* Read-only registered model borrow; no original Move or virtual call. */

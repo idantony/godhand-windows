@@ -70,3 +70,21 @@ original services in caller order; CORE0:106 still requires its normal voice
 provider. Virtual+88/+8C publication and step3 remain explicit boundaries.
 This is initialization coverage, not evidence of a completed animation,
 visible effect, open door or room clear.
+
+CORE0:106 now shares the existing original PCM0/native spatial queue. The
+original1AF500 call uses the live registered OM35D root and its actual position;
+its descriptor selects native channel48, sample0,18000Hz and reverb-index34.
+The generic OM model-owner lookup verifies the factory, pool, handle, actual
+resource extent and canonical initializer model. The voice retains that handle
+and factory; subsequent position updates reject an unregistered/reused identity.
+An actual pending request retains its reservation across sample-descriptor
+failure; success is not replayed as another original call. Recording transport
+tests verify actual decoded PCM commands without an audio device.
+
+After successful sound submission, the original VT+88/+8C getter2A9460 returns
+actor+100; original1AF520 stores its +8 component at988 and enters step3.
+The existing typed getter used by R100 tasks supplies the same layout. The
+following public MIT1B7EE0 uses the existing target-position virtual. Its proven
+outside2-unit/no-prompt path now completes; in-range action publication stays
+explicitly unsupported. Step3 movement and unproved branches remain separate.
+A completed initialization/Move is not an open-door or defeat claim.
