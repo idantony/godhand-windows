@@ -24,3 +24,25 @@ and state0101, and checks nine invalid identity/payload cases with repeated
 rejection before HP/state/MT writes and successful-call idempotence.
 These focused checks are not a substitute for the subsequent actual CPU
 physical route or device rendering/audio verification.
+
+The actual follow-up CPU run reproduced all2357 old player updates with zero
+tick/scene offset and all13 measured exit waits, then settled the enemy's
+HP74 to62 at work clock4163. The next boundary was24C0F0 on that same
+live actor in0101/phase0. Its registered released descriptor now enters the
+existing24C2E8 member table and24DA80 short-hurt path, including the existing
+zero-wait262AA8 near-choice callback. This admission remains limited to
+live0101/phase0..1, variant0, saved impact power12; death and rear variants
+retain their previous boundaries. The real factory fixture plays the
+canonical784/78C rows and returns to a live decision without repeated HP
+loss. It verifies the original ordered clip, delay and short-wait MT draws.
+No change to2705D8 was needed: its ordinary202/203 dependencies were
+already admitted. The full physical route is verified separately.
+
+That replay produced one additional complete player Move2358 at4163 and
+then stopped at4164 on the other registered formation member: EM02 idle
+phase3, HP74, squared distance bits4164FC33. The original211C08 phase3
+also visits262AA8. Its same canonical near-range admission now includes
+that phase; the existing factory early-escape regression covers this exact
+phase/distance for both descriptors without consuming MT or changing HP.
+This observation did not prove stamp5's complete recoil or another defeat:
+the room's last known defeated/counter/alive values remained2/10/8.
