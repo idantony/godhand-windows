@@ -232,7 +232,8 @@ static int verify_case(const char *iso,int turn){gh_disc*disc;C(!gh_disc_open(is
  /* Same registered real EMS owner enters original 271D5C after scenery impact. */
  gh_sound_control critical_control={0};C(!gh_sound_control_from_startup(&critical_control,disc,registry));
  C(!gh_se_voice_bind_external_adx(voices,disc,&critical_control,elf,elfBytes));
- put(raw+0x2f4,0x1101);memcpy(raw+0x3ac,&(uint16_t){0x9c0},2);
+ for(unsigned critical_state=0;critical_state<2;critical_state++){
+ put(raw+0x2f4,critical_state?0x0101:0x1101);memcpy(raw+0x3ac,&(uint16_t){0x9c0},2);
  for(unsigned bad=0;bad<5;bad++){
   if(bad==0)enemy->entry.published=0;
   if(bad==1)model->native_identity=NULL;
@@ -249,11 +250,15 @@ static int verify_case(const char *iso,int turn){gh_disc*disc;C(!gh_disc_open(is
  C(!gh_se_voice_request_attached(voices,enemy,&critical_handle,model,-1,0,1,0,0,
    recovery_probe,&audio_tables,NULL,NULL,&critical_handle)&&critical_handle);
  C(!gh_se_voice_query(voices,critical_handle,&info)&&info.pending&&info.sample_slot==26&&info.rate==48000);
+ /* The accepted original clip owns its identity; later actor state/Take flags
+  * must neither reject deferred PCM nor cause an extra submission. */
+ put(raw+0x2f4,0x00016c00);memcpy(raw+0x3ac,&(uint16_t){0x8c0},2);
  C(!gh_se_voice_update(voices)&&critical_plays==before_critical+1);
  C(!gh_se_voice_query(voices,critical_handle,&info)&&info.native_voice&&!info.pending);
  C(!gh_se_voice_update(voices)&&critical_plays==before_critical+1&&!memcmp(&mt_before,&init->random,sizeof(mt_before)));
  C(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
- puts("PASS registered CORE01 amplified1101: real EMS owner, stereo AFD26, bad owner/sequence/phase/descriptor, no MT, no duplicate update");
+ }
+ puts("PASS registered CORE01 amplified0101/1101: real EMS owner, stereo AFD26, bad owner/flag/phase/descriptor, cleared next state still plays once, no MT");
  if(turn){
   gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,disc);gh_enemy_se_banks *banks=NULL;
   const gh_enemy_se_bindings bb={.control=&critical_control,.registry=registry,.disc=disc,.dvd=&dvd,.default_heap=heap,.room_heap=heap,.voices=voices};
