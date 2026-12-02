@@ -3072,6 +3072,7 @@ static int item_drop_profile(const struct voice *v)
  const unsigned program=(unsigned)v->requested_program;
  const int drop=program==0xfa&&(((room==0x101||room==0x102||room==0x103)&&kind==0x3d6)||
     (room>=0x101&&room<=0x103&&kind==0x3c4)||
+    (room==0x102&&kind==0x3d0)||
     (room==0x103&&(kind==0x3d0||kind==0x3c8||kind==0x3d1||kind==0x3d7))||((room==0x100||room==0x101||room==0x102)&&kind==0x3df)||
     (room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e3||kind==0x3e0))||
     (room==0x100&&(kind==0x3c4||kind==0x3c8||kind==0x3d6||kind==0x3e0||kind==0x3e1))||
@@ -3542,7 +3543,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     (pickup_room==0x101||pickup_room==0x200);
  const int currency_cue=program==12&&candidate->requested_program==0xd4&&
      (pickup_room==0x100||pickup_room==0x101||pickup_room==0x102||pickup_room==0x103);
- const int full_heal_cue=program==20&&candidate->requested_program==0xdc&&(pickup_room==0x101||pickup_room==0x103);
+ const int full_heal_cue=program==20&&candidate->requested_program==0xdc&&
+    (pickup_room==0x101||pickup_room==0x102||pickup_room==0x103);
  const int partial_heal_cue=program==10&&candidate->requested_program==0xd2&&
      (pickup_room==0x100||pickup_room==0x103);
  const int pickup_voice=adsr2==0x5fcb&&candidate->source_owner&&bank==3&&

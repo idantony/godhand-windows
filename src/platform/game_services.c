@@ -8060,8 +8060,9 @@ static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_i
  const int arena_fixture=source->original_vtable214==0x4267f8&&room==0x103;
  const int west_prop=room==0x102&&
      (source->original_vtable214==0x425c78||source->original_vtable214==0x4237e8);
- const int gong=room==0x104&&source->original_vtable214==0x425c78&&
-     source->bytes&&source->size>=0x300&&(u32(source->bytes+0x2fc)>>16)==0x332;
+ const uint16_t source_kind=source->bytes&&source->size>=0x300?(uint16_t)(u32(source->bytes+0x2fc)>>16):0;
+ const int gong=source->original_vtable214==0x425c78&&
+     ((room==0x104&&source_kind==0x332)||(room==0x102&&source_kind==0x331));
  if(!box&&!arena_fixture&&!west_prop&&!gong)return GH_OBJSTEP_ARGUMENT;
  const uint16_t kind=drop->selected_kind?drop->selected_kind:0x3d6;
  if(drop->selected_kind&&!gong&&!(box&&room==0x100))return GH_OBJSTEP_ARGUMENT;
@@ -8204,6 +8205,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   {0x101,0x3c1,0.2f,100,0xd3},
   {0x100,0x3c8,0.3f,200,0xd2},
   {0x103,0x3c8,0.3f,200,0xd2},
+  {0x102,0x3d0,1.0f,1000,0xdc},
   {0x103,0x3d0,1.0f,1000,0xdc},
   {0x103,0x3d1,0.5f,500,0xdf}
  };
