@@ -3931,7 +3931,8 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
     death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==powers[producer]&&
     !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==programs[producer]&&word(body->bytes+0x60)==3);
   uint8_t producer_body[0x64];memcpy(producer_body,body->bytes,sizeof(producer_body));
-  for(unsigned phase=0;phase<2;++phase)for(unsigned test=0;test<32;++test){
+  for(unsigned sequence=0;sequence<2;++sequence)for(unsigned phase=0;phase<2;++phase)for(unsigned test=0;test<32;++test){
+   const unsigned before_hp=sequence?71:74,before_count=sequence?1:0;
    memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
    memcpy(body->bytes,producer_body,sizeof(producer_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));
    memcpy(enemy->entry.b.save.bytes,saved_save,sizeof(saved_save));
@@ -3939,12 +3940,12 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
    memset(enemy->entry.b.save.bytes+0x14,0,4);init->continue_count=0;
    enemy->entry.request=request;enemy->entry.b.work->room=room;
    enemy->entry.object.view.original_vtable214=actor_vtable;player->view.original_vtable214=player_vtable;
-   memcpy(e+0x2f4,&(uint32_t){0x00011500},4);memcpy(e+0x548,&(uint32_t){0x004a004a},4);
-   memset(e+0x54c,0,4);memcpy(e+0x3ac,&(uint16_t){0x840},2);memset(e+0x17ca,0,2);
+   memcpy(e+0x2f4,&(uint32_t){0x00011500},4);memcpy(e+0x548,&(uint32_t){(before_hp<<16)|74u},4);
+   memset(e+0x54c,0,4);memcpy(e+0x3ac,&(uint16_t){sequence?0x800:0x840},2);memset(e+0x17ca,0,2);
    memcpy(e+0x16d0,&(uint32_t){0x04200202},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
    memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);memset(e+0x770,0,4);
    memset(e+0x16e8,0,8);memset(e+0x17a4,0,8);memcpy(e+0x17ac,&(uint32_t){74},4);
-   e[0x17bf]=(uint8_t)(test==2||test==3?100:0);e[0x17c1]=0;
+   e[0x17bf]=(uint8_t)(test==2||test==3?100:before_count);e[0x17c1]=0;
    memcpy(e+0x760,&(float){test==3?2.0f:.01f},4);memcpy(e+0x5a8,&(float){1},4);
    memcpy(e+0x17c4,&(uint32_t){1},4);memcpy(e+0x17c8,&(uint32_t){0x13572468},4);memset(e+0x17ca,0,2);
    if(!test){memcpy(e+0x17c4,&(uint32_t){UINT32_MAX},4);memset(e+0x17c8,0,2);}
@@ -3974,20 +3975,20 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
    if(test>=4){CHECK(status&&!call.phase&&!cue.attempts&&!memcmp(&before,&init->random,sizeof(before)));continue;}
    if(test==2){
     CHECK(status&&pc==0x2cba48&&call.phase==33&&cue.attempts==1&&word(e+0x2f4)==0x01006900&&
-      death_half(e+0x54a)==74&&word(e+0x173c)>=0x41f00000&&word(e+0x173c)<0x42080000&&
+      death_half(e+0x54a)==before_hp&&word(e+0x173c)>=0x41f00000&&word(e+0x173c)<0x42080000&&
       word(e+0x17c4)==1&&death_half(e+0x17c8)==0x2468&&e[0x17bf]==100&&
       !memcmp(&states[4],&init->random,sizeof(before)));
     const uint32_t timer=word(e+0x173c);uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
     CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&!pc&&call.phase==5&&!call.reacted&&
-      cue.attempts==2&&death_half(e+0x54a)==74&&word(e+0x173c)==timer&&word(e+0x17c4)==UINT32_MAX&&
+      cue.attempts==2&&death_half(e+0x54a)==before_hp&&word(e+0x173c)==timer&&word(e+0x17c4)==UINT32_MAX&&
       !death_half(e+0x17c8)&&e[0x17bf]==draw[5]%3u&&!memcmp(heat,init->heat,sizeof(heat))&&
       !memcmp(&states[5],&init->random,sizeof(before)));
    }else{
     if(status)fprintf(stderr,"stamp8Square producer%u phase%u case%u status%d pc%08X cursor%u\n",producer,phase,test,status,pc,call.phase);
     CHECK(!status&&!pc&&call.phase==5&&!cue.attempts&&call.reacted==(test!=1)&&
-      death_half(e+0x54a)==(test==1?74u:74u-powers[producer])&&
+      death_half(e+0x54a)==(test==1?before_hp:before_hp-powers[producer])&&
       !memcmp(&states[test==1?1:test==3?3:2],&init->random,sizeof(before)));
-    if(test==1)CHECK(word(e+0x2f4)==0x00000a00&&word(e+0x17c4)==UINT32_MAX&&!death_half(e+0x17c8)&&!e[0x17bf]);
+    if(test==1)CHECK(word(e+0x2f4)==0x00000a00&&word(e+0x17c4)==UINT32_MAX&&!death_half(e+0x17c8)&&e[0x17bf]==before_count);
    }
    const gh_game_mt complete=init->random;const uint32_t hp=word(e+0x548),state=word(e+0x2f4),damage=word(e+0x17a4);
    CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&word(e+0x548)==hp&&
@@ -4032,7 +4033,7 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
  memcpy(init->heat,saved_heat,sizeof(saved_heat));init->random=original;
  memcpy(enemy->entry.b.save.bytes,saved_save,sizeof(saved_save));init->continue_count=continues;
  for(unsigned i=0;i<5;++i)memcpy(give[i].bytes,saved_give[i],0x50);free(saved);free(saved_player);
- puts("PASS realfactory8 rank2 Square0/4/10/13 canonical collision ledger: phase0/1,3MT ordinary,2MT CDfalse,4MT rear,6MT D140/cue retry,28 negatives per producer/phase; real208BE0 score4/stun10(noMT)/impact3MT/58:10EST/body0:100or10 audio pause retries once");
+ puts("PASS realfactory8 rank2 Square0/4/10/13 canonical collision ledger: SEQ840/800 HP74count0/HP71count1 phase0/1,3MT ordinary,2MT CDfalse,4MT rear,6MT D140/cue retry,28 negatives per producer/phase/SEQ; real208BE0 score4/stun10(noMT)/impact3MT/58:10EST/body0:100or10 audio pause retries once");
  return 0;
 }
 
