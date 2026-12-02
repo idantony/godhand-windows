@@ -26,6 +26,7 @@ int main(int argc,char**argv){
  C(!gh_audio_startup_load(r,d)&&!gh_sound_control_from_startup(&control,d,r)&&!gh_sound_scene_from_startup(&scene,&control,r));
  C(!gh_audio_output_create(&out,&native_error)&&!gh_audio_output_set_gain(out,0));
  gh_se_mix mix;gh_se_voice_engine*voices;C(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(r,out,&mix,&voices)&&!gh_se_voice_bind_origin_seh(voices,NULL,0));
+ C(!gh_se_voice_bind_effect_config(voices,&control.effects));
  gh_bgm_requests*bgm;C(!gh_bgm_requests_create(r,&control,d,h,&bgm));size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en);gh_adx_key key;
  C(elf&&!gh_disc_read_boot_elf(d,0,elf,en)&&!gh_adx_key_from_elf(elf,en,&key)&&!gh_bgm_requests_enable_native(bgm,&key,1,GH_BGM_GAIN_NATIVE_DB_REFERENCE));free(elf);
  gh_boot_work work={0};C(!gh_bgm_event_set_002d15a8(bgm,0,0,0)&&!gh_bgm_event_start_002d1610(bgm,0,0,0));
@@ -156,22 +157,27 @@ int main(int argc,char**argv){
  uint32_t gains[6];memcpy(gains,control.gain_bits,sizeof(gains));uint8_t output_mode=control.output_mode;
  control.event_mask50=3;control.listener_mode110=9;control.listener_position_c0[0]=0x3f800000;control.recent[0]=(gh_sound_recent){3,4,5};control.recent_pos=5;
  float actual_gain=-1;C(!gh_audio_output_get_gain(out,&actual_gain)&&actual_gain==0);
+ gh_audio_effect_record published[2];memcpy(published,control.effects.published,sizeof(published));
+ uint16_t second_left=control.effects.group0[1].left;control.effects.group0[1].left=129;
  gh_sound_exit_status warm_status=gh_sound_warm_start_002c9f58(&warm,&state,&event,d,1);fprintf(stderr,"WARM status%d stage%u frontier%08x detail%d\n",warm_status,warm.stage,warm.frontier,warm.detail);
- C(warm_status==GH_SOUND_EXIT_UNSUPPORTED&&warm.stage==4&&warm.frontier==0x2ca390);
- C(!control.startup_heap.closed&&control.room_heaps[0].closed&&control.room_heaps[1].closed&&scene.sound_group130==-1);
+ C(warm_status==GH_SOUND_EXIT_UNSUPPORTED&&warm.stage==4&&warm.frontier==0x3749d8);
+ C(!control.startup_heap.closed&&control.room_heaps[0].closed&&control.room_heaps[1].closed&&control.effects.group==-1);
+ control.effects.group0[1].left=second_left;
+ C(!gh_sound_warm_start_002c9f58(&warm,&state,&event,d,1)&&warm.stage==5&&!warm.frontier&&control.effects.group==0);
+ C(!memcmp(published,control.effects.published,sizeof(published))&&control.effects.pending[0].type==3);
  C(!memcmp(gains,control.gain_bits,sizeof(gains))&&control.output_mode==output_mode&&!gh_audio_output_get_gain(out,&actual_gain)&&actual_gain==0);
  C(control.event_mask50==0x80000000u&&!control.listener_mode110&&!control.listener_position_c0[0]&&control.listener_position_c0[3]==0x3f800000&&!control.recent_pos&&control.recent[0].bank==-1&&control.recent[0].program==-1&&!control.recent[0].key);
  gh_bgm_automatic_state automatic;C(gh_bgm_requests_automatic_state(bgm,&automatic)&&automatic.current128==-2);
  C(!gh_se_voice_warm_ready(voices)&&!gh_bgm_requests_warm_ready(bgm,d)&&gh_bgm_requests_enable_native(bgm,&key,1,GH_BGM_GAIN_NATIVE_DB_REFERENCE)==GH_BGM_BUSY);
  for(int16_t bank=0;bank<48;bank++){gh_sound_span views[4];C(gh_audio_bank_views(r,bank,views,views+1,views+2,views+3)==GH_AUDIO_NOT_FOUND);}
  C(gh_audio_bgm0_table(r,&bgm_table)==GH_AUDIO_NOT_FOUND&&!gh_audio_event_afs_owner(r)&&!gh_heap_used(h));
- control.event_mask50=123;C(gh_sound_warm_start_002c9f58(&warm,&state,&event,d,1)==GH_SOUND_EXIT_UNSUPPORTED&&warm.stage==4&&control.event_mask50==123); /* continuation, not another init */
+ control.event_mask50=123;C(!gh_sound_warm_start_002c9f58(&warm,&state,&event,d,1)&&warm.stage==5&&control.event_mask50==123);
  C(gh_sound_warm_start_002c9f58(&warm,&state,&event,d,0)==GH_SOUND_EXIT_ARGUMENT&&control.event_mask50==123);
  /* EXPLICIT TEST PRECONDITION after the empty-registry warm assertions.
   * This is not inside warm init, does not complete group0, and executes no
   * gameplay. Use the SAME native BGM manager, not a replacement owner. */
- fprintf(stderr,"WARM_TEST_RELOAD {\"explicit_test_only\":true,\"warm_stage\":4,\"frontier\":2925456}\n");
- C(!gh_audio_startup_load(r,d)&&warm.stage==4&&warm.frontier==0x2ca390&&scene.sound_group130==-1);
+ fprintf(stderr,"WARM_TEST_RELOAD {\"explicit_test_only\":true,\"warm_stage\":%u,\"frontier\":%u}\n",(unsigned)warm.stage,warm.frontier);
+ C(!gh_audio_startup_load(r,d)&&warm.stage==5&&!warm.frontier&&control.effects.group==0);
  C(!gh_bgm_event_set_002d15a8(bgm,0,0,0)&&!gh_bgm_event_start_002d1610(bgm,0,0,0));
  C(!gh_bgm_requests_inspect(bgm,0,&v)&&v.prepared&&v.transport.prepared&&v.transport.started&&v.transport.muted&&v.transport.submitted_frames);
  for(unsigned i=0;i<100&&!v.transport.completed_frames;i++){
@@ -193,6 +199,8 @@ int main(int argc,char**argv){
  C(gh_bgm_event_start_002d1d00(bgm,1,0,0,&original)==GH_BGM_UNSUPPORTED&&!original&&gh_bgm_requests_frontier(bgm)==0x3734f0);
  C(!gh_bgm_requests_inspect(bgm,0,&v)&&!v.prepared&&!v.transport.started&&!v.transport.submitted_frames);
  fprintf(stderr,"WARM_TEST_EVENT_OUTPUT {\"enabled_by_warm\":false,\"software_prefetch\":true,\"device_submitted_frames\":0,\"start_frontier\":3618032}\n");
+ C(!gh_bgm_event_enable_output(bgm)&&!gh_bgm_event_start_002d1d00(bgm,1,0,0,&original)&&original==1);
+ C(!gh_bgm_requests_inspect(bgm,0,&v)&&v.prepared&&v.transport.started&&v.transport.muted&&v.transport.submitted_frames);
  C(!gh_sound_shutdown_release_linked(&state)&&!gh_sound_shutdown_reset_tables(&state,&event)&&!gh_heap_used(h));
  /* The retained real XAudio device still consumes a muted platform PCM
   * buffer. This is not game playback, group0 restoration or title execution. */

@@ -156,7 +156,7 @@ gh_sound_exit_status gh_sound_warm_start_002c9f58(gh_sound_warm_start *w,gh_soun
     !gh_bgm_requests_uses_owners(s->bgm,s->scene->registry,s->scene->control)||
     !gh_se_voice_uses_registry(s->voices,s->scene->registry))return GH_SOUND_EXIT_ARGUMENT;
  if(w->owner&&(w->owner!=s||w->event!=event||w->disc!=disc||w->muted!=muted))return GH_SOUND_EXIT_ARGUMENT;
- if(w->stage>4||(w->stage&&!w->owner))return GH_SOUND_EXIT_ARGUMENT;
+ if(w->stage>5||(w->stage&&!w->owner))return GH_SOUND_EXIT_ARGUMENT;
  gh_sound_control *c=s->scene->control;
  if(w->stage==0){
   if(s->scene->job||s->scene->loading.pointer||event->flags||event->job||event->afd.pointer||event->work.pointer||event->register_pending||
@@ -205,10 +205,14 @@ gh_sound_exit_status gh_sound_warm_start_002c9f58(gh_sound_warm_start *w,gh_soun
   }
   gh_voice_status ve=gh_se_voice_bind_external_adx(s->voices,disc,c,elf,(size_t)length);free(elf);
   if(ve)return warm_fail(w,gh_se_voice_frontier(s->voices),ve,GH_SOUND_EXIT_NATIVE);
-  w->stage=4;s->scene->sound_group130=-1;
+  w->stage=4;c->effects.group=-1;
  }
- /* 2CA020 precedes loadSoundGroup(0). Existing cold binding merely records
-  * group0; it cannot prove3749D8's two SDK effect rows have been restored.
-  * Keep the real next boundary, not a fake successful reverb/device init. */
- return warm_fail(w,0x2ca390,0,GH_SOUND_EXIT_UNSUPPORTED);
+ /* 2CA390 writes the pending rows. The next independent driver update
+  * publishes them at 375414; this call does not submit or render audio. */
+ if(w->stage==4){
+  gh_voice_status e=gh_audio_effect_group0_002ca390(&c->effects);
+  if(e)return warm_fail(w,0x3749d8,e,GH_SOUND_EXIT_UNSUPPORTED);
+  w->stage=5;
+ }
+ w->frontier=0;w->detail=0;return GH_SOUND_EXIT_OK;
 }

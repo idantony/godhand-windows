@@ -1,6 +1,7 @@
 #ifndef GH_AUDIO_EFFECT_CONFIG_H
 #define GH_AUDIO_EFFECT_CONFIG_H
 #include "audio_events.h"
+#include "disc.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -25,6 +26,7 @@ typedef struct {
 /* Cold BSS/377CB8 state, group=-1 as assigned by 2C9F58. Parameter tables
  * come from the caller's immutable ELF32 MIPS image. Failure leaves out intact. */
 gh_voice_status gh_audio_effect_config_from_elf(gh_audio_effect_config *,const void *,size_t);
+gh_voice_status gh_audio_effect_config_from_disc(gh_audio_effect_config *,gh_disc *);
 /* 3749D8: validates BEFORE writing; retains the remainder of the 32-byte row. */
 gh_voice_status gh_audio_effect_store_003749d8(gh_audio_effect_config *,int,
  const gh_audio_effect_parameters *);

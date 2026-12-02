@@ -31,7 +31,7 @@ gh_sound_exit_status gh_sound_scene_exit_finalize_002ca910(gh_sound_scene_exit *
 gh_sound_exit_status gh_sound_shutdown_reset_tables(gh_sound_scene_exit *,gh_event_audio_channel1 *);
 /* One original warm invocation. Keep this continuation until its frontier is
  * resolved; completed stages are not replayed on a repeated call. No assets
- * are loaded. Current supported prefix ends BEFORE group0 SDK effects. */
+ * are loaded. The group-0 records are pending until a driver update. */
 typedef struct {
  gh_sound_scene_exit *owner;gh_event_audio_channel1 *event;gh_disc *disc;int muted;
  uint8_t stage;uint32_t frontier;int detail;

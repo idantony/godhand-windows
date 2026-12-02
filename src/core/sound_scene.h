@@ -22,7 +22,7 @@ typedef struct {gh_sound_control *control;gh_audio_registry *registry;
  uint32_t sample_budget,fade_ratio_bits,default_ratio_bits;
  uint32_t ratios60[5],ratios74[5],ratios88[5];
  int32_t current_bank118,current_request11c,current_weight120;
- int sound_group130;uint8_t startup_bound,ready;
+ uint8_t startup_bound,ready;
  gh_r207_allocation loading;uint32_t job;size_t file_bytes;
  uint32_t frontier;int detail;
  gh_sound_ts_row ts_rows[GH_SOUND_TS_ROWS];

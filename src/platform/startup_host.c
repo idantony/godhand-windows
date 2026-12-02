@@ -1683,6 +1683,7 @@ static int sound_startup(void *context)
         se=gh_audio_output_set_gain(h->audio_output,h->continuation.muted?0.0f:1.0f);
         if(!se)se=gh_se_mix_boot_defaults_002c9e78(&mix,h->work.flags,h->continuation.audio_dsp_policy);
         if(!se)se=gh_se_voice_create(h->audio,h->audio_output,&mix,&h->voices);
+        if(!se)se=gh_se_voice_bind_effect_config(h->voices,&h->sound_control.effects);
         if(!se)se=gh_se_voice_bind_pitch_reference(h->voices,h->disc);
         if(se)return failure(h,GH_HOST_AUDIO,se);
         if(initialize_native_bgm(h))return (int)h->error;
@@ -3149,7 +3150,7 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
   fprintf(stderr,"QA_SOFT_RESET_WARM_SOUND {\"tick\":%llu,\"stage\":%u,\"frontier\":\"%08X\",\"banks\":[%u,%u,%u],\"closed\":[%u,%u,%u],\"group\":%d,\"muted\":%d}\n",
    (unsigned long long)h->ticks,(unsigned)h->warm_sound.stage,*frontier,core,player,music,
    (unsigned)h->sound_control.room_heaps[0].closed,(unsigned)h->sound_control.room_heaps[1].closed,
-   (unsigned)h->sound_control.startup_heap.closed,h->sound_scene.sound_group130,(int)h->continuation.muted);
+   (unsigned)h->sound_control.startup_heap.closed,h->sound_control.effects.group,(int)h->continuation.muted);
 #endif
  }else if(pc==0x200ac0){
   if(!h->disc||h->dvd.disc!=h->disc)result=GH_RESET_FAILED;

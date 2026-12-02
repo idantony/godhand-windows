@@ -8,24 +8,33 @@ _Static_assert(offsetof(gh_audio_effect_record,lookup_value)==16,"lookup offset"
 _Static_assert(offsetof(gh_audio_effect_record,core)==20,"core offset");
 static uint16_t h(const unsigned char*p){return (uint16_t)(p[0]|p[1]<<8);}
 static uint32_t w(const unsigned char*p){return (uint32_t)h(p)|(uint32_t)h(p+2)<<16;}
-static const unsigned char *span(const unsigned char*p,size_t n,uint32_t a,size_t z)
+typedef struct {const unsigned char *bytes;gh_disc *disc;uint64_t size;} effect_elf;
+static int read_at(const effect_elf *elf,uint64_t offset,void *out,size_t size)
 {
- if(n<52||memcmp(p,"\177ELF\1\1\1",7)||h(p+18)!=8||h(p+42)!=32)return NULL;
- uint32_t off=w(p+28);unsigned count=h(p+44);
- if(count>128||off>n||(size_t)count*32>n-off)return NULL;
- for(unsigned i=0;i<count;i++){
-  const unsigned char*q=p+off+i*32;uint32_t base=w(q+8),bytes=w(q+16),file=w(q+4);
-  if(w(q)!=1||a<base||(uint64_t)a+z>(uint64_t)base+bytes)continue;
-  if(bytes>w(q+20)||file>n||bytes>n-file)return NULL;
-  return p+file+(a-base);
- }
- return NULL;
+ if(offset>elf->size||size>elf->size-offset)return 0;
+ if(elf->disc)return gh_disc_read_boot_elf(elf->disc,offset,out,size)==GH_DISC_OK;
+ memcpy(out,elf->bytes+(size_t)offset,size);return 1;
 }
-gh_voice_status gh_audio_effect_config_from_elf(gh_audio_effect_config*s,const void*image,size_t n)
+static gh_voice_status read_config(gh_audio_effect_config *s,const effect_elf *elf)
 {
- if(!s||!image)return GH_VOICE_ARGUMENT;
- const unsigned char*p=image,*rows=span(p,n,0x44ccc0,24),*masks=span(p,n,0x44ce40,8),*table=span(p,n,0x3f2160,40);
- if(!rows||!masks||!table)return GH_VOICE_BOUNDS;
+ unsigned char header[52],ph[32],rows[24],masks[8],table[40];
+ struct {uint32_t address;unsigned char *buffer;size_t size;int found;} spans[]={
+  {0x44ccc0,rows,sizeof(rows),0},{0x44ce40,masks,sizeof(masks),0},{0x3f2160,table,sizeof(table),0}};
+ if(!read_at(elf,0,header,sizeof(header))||memcmp(header,"\177ELF\1\1\1",7)||h(header+18)!=8||h(header+42)!=32)return GH_VOICE_BOUNDS;
+ unsigned count=h(header+44);uint32_t offset=w(header+28);
+ if(count>128||(uint64_t)offset+count*32>elf->size)return GH_VOICE_BOUNDS;
+ for(unsigned i=0;i<count;i++){
+  if(!read_at(elf,(uint64_t)offset+i*32,ph,sizeof(ph)))return GH_VOICE_BOUNDS;
+  if(w(ph)!=1)continue;
+  uint32_t base=w(ph+8),size=w(ph+16),file=w(ph+4);
+  for(unsigned j=0;j<3;j++){
+   uint32_t a=spans[j].address;
+   if(spans[j].found||a<base||(uint64_t)a+spans[j].size>(uint64_t)base+size)continue;
+   if(size>w(ph+20)||(uint64_t)file+size>elf->size||!read_at(elf,(uint64_t)file+(a-base),spans[j].buffer,spans[j].size))return GH_VOICE_BOUNDS;
+   spans[j].found=1;
+  }
+ }
+ for(unsigned i=0;i<3;i++)if(!spans[i].found)return GH_VOICE_BOUNDS;
  gh_audio_effect_config c={0};c.group=-1;c.initialized=1;
  for(unsigned i=0;i<10;i++)c.lookup[i]=w(table+i*4);
  for(unsigned i=0;i<2;i++){
@@ -35,6 +44,16 @@ gh_voice_status gh_audio_effect_config_from_elf(gh_audio_effect_config*s,const v
    .mask=0x1fffffu-i*0x20000u,.lookup_value=c.lookup[1],.core=(uint16_t)i};
  }
  *s=c;return GH_VOICE_OK;
+}
+gh_voice_status gh_audio_effect_config_from_elf(gh_audio_effect_config *s,const void *image,size_t n)
+{
+ if(!s||!image)return GH_VOICE_ARGUMENT;
+ const effect_elf elf={image,NULL,n};return read_config(s,&elf);
+}
+gh_voice_status gh_audio_effect_config_from_disc(gh_audio_effect_config *s,gh_disc *disc)
+{
+ if(!s||!disc)return GH_VOICE_ARGUMENT;
+ const effect_elf elf={NULL,disc,gh_disc_boot_elf_size(disc)};return read_config(s,&elf);
 }
 gh_voice_status gh_audio_effect_store_003749d8(gh_audio_effect_config*s,int slot,const gh_audio_effect_parameters*p)
 {

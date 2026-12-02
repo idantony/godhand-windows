@@ -10,7 +10,7 @@ int main(int argc,char**argv){gh_disc*d;gh_audio_registry*r;gh_sound_control con
  CHECK(argc==2&&gh_disc_open(argv[1],&d)==GH_DISC_OK);CHECK(gh_audio_registry_create(&r)==GH_AUDIO_OK);
  CHECK(gh_sound_scene_from_startup(&scene,&control,r)==GH_SOUND_SCENE_ARGUMENT);
  CHECK(gh_audio_startup_load(r,d)==GH_AUDIO_OK&&gh_sound_control_from_startup(&control,d,r)==GH_VOICE_OK);
- CHECK(gh_sound_scene_from_startup(&scene,&control,r)==GH_SOUND_SCENE_OK&&scene.sound_group130==0);
+ CHECK(gh_sound_scene_from_startup(&scene,&control,r)==GH_SOUND_SCENE_OK&&control.effects.initialized&&control.effects.group==0);
  CHECK(!scene.ready&&!scene.fade_ratio_bits&&!scene.default_ratio_bits);
  CHECK(!scene.current_bank118&&!scene.current_request11c&&!scene.current_weight120);
  for(unsigned j=0;j<5;j++)CHECK(!scene.ratios60[j]&&!scene.ratios74[j]&&!scene.ratios88[j]);

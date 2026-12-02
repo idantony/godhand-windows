@@ -41,7 +41,7 @@ gh_sound_scene_status gh_sound_scene_from_startup(gh_sound_scene*s,gh_sound_cont
   * through2C9F58. Its2CA220 call has NOcSndargument: it configuresADX,
   * not these arrays. Later2CABE8 writes1/defaultstep/current=-1/-2/-1.
   * Bindthis singleowner early so original2CAF28 can pumpthose realzeros. */
- *s=(gh_sound_scene){0};c->ts_head2c=NULL;s->control=c;s->registry=r;s->sound_group130=0;s->startup_bound=1;
+ *s=(gh_sound_scene){0};c->ts_head2c=NULL;s->control=c;s->registry=r;s->startup_bound=1;
  return GH_SOUND_SCENE_OK;
 }
 gh_sound_scene_status gh_sound_scene_release_loading(gh_sound_scene*s,gh_dvd_jobs*d,gh_heap*h){
@@ -62,7 +62,7 @@ gh_sound_scene_status gh_sound_scene_initialize_002cabe8(gh_sound_scene*s,
  be=gh_bundle_find(b,"BMH",0,&e);if(be==GH_BUNDLE_OK)s->bmh=e;else if(be!=GH_BUNDLE_NOT_FOUND)return fail(s,0x31ccf0,be,GH_SOUND_SCENE_ASSET);
  be=gh_bundle_find(b,"SEH",0,&e);if(be==GH_BUNDLE_OK)s->seh=e;else if(be!=GH_BUNDLE_NOT_FOUND)return fail(s,0x31ccf0,be,GH_SOUND_SCENE_ASSET);
  if(s->seh.bytes||s->bmh.bytes)return fail(s,s->seh.bytes?0x2ca390:0x2d2cf0,0,GH_SOUND_SCENE_UNSUPPORTED);
- if(s->sound_group130!=0)return fail(s,0x2ca390,0,GH_SOUND_SCENE_UNSUPPORTED);
+ if(s->control->effects.group!=0)return fail(s,0x2ca390,0,GH_SOUND_SCENE_UNSUPPORTED);
  be=gh_bundle_find(b,"TS",0,&ts);
  if(be!=GH_BUNDLE_OK&&be!=GH_BUNDLE_NOT_FOUND)return fail(s,0x31ccf0,be,GH_SOUND_SCENE_ASSET);
  if(be==GH_BUNDLE_NOT_FOUND)ts=(gh_bundle_entry){0};

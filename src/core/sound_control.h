@@ -1,6 +1,7 @@
 #ifndef GODHAND_CORE_SOUND_CONTROL_H
 #define GODHAND_CORE_SOUND_CONTROL_H
 #include "se_voice.h"
+#include "../platform/audio_effect_config.h"
 #include "../platform/disc.h"
 #ifdef __cplusplus
 extern "C" {
@@ -15,6 +16,8 @@ typedef struct {const gh_audio_registry *registry;uint32_t original_global;
 typedef struct {int16_t bank,program;uint32_t key;} gh_sound_recent;
 struct gh_enemy_se_banks;
 typedef struct gh_sound_control {uint32_t flags_ac,flags_b0;int32_t bgm_state_13c;uint8_t initialized;
+ /* Retained SDE records and the single cSnd+130 group selection. */
+ gh_audio_effect_config effects;
  /* Actual2C9E78 bootgainfloatbits at+0..14, and2C9F58 +50 eventmask.
   * One canonical source for BGM/SE consumers, not separate bootshadows. */
  uint32_t event_mask50,gain_bits[6];uint8_t output_mode;

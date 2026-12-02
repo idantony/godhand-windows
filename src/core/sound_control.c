@@ -80,6 +80,8 @@ gh_voice_status gh_sound_control_from_startup(gh_sound_control *s,gh_disc *d,con
  candidate.gain_bits[0]=candidate.gain_bits[1]=candidate.gain_bits[2]=0x42fe0000;
  candidate.gain_bits[3]=candidate.gain_bits[5]=0x42b40000;
  candidate.gain_bits[4]=0x42fe0000;
+ error=gh_audio_effect_config_from_disc(&candidate.effects,d);if(error)return error;
+ error=gh_audio_effect_group0_002ca390(&candidate.effects);if(error)return error;
  memcpy(&candidate.bgm_state_13c,&bgm,4);candidate.initialized=1;*s=candidate;return GH_VOICE_OK;
 }
 gh_voice_status gh_sound_control_prepare_scene_002ca8c8(gh_sound_control *s)
