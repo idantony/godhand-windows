@@ -22,7 +22,12 @@ window-port data are rejected. Both archived build receipts, reports and EXEs
 must be successful and match the same frozen source manifest. The ordinary
 process EXE hash must match the main receipt.
 
-The CPU child uses `--raw-new-game-tape` and an absent private profile path.
+The CPU child uses `--raw-new-game-tape` and a newly created private empty profile
+directory, matching the ordinary launcher's pre-mount directory creation.
+The source receipt's `profile_existed_before=false` describes the state before
+the launcher started; the mounted card is present and empty. The runner rejects
+reparse points, files or subdirectories, removal, and replacement of the directory,
+and checks that the same directory remains empty after execution.
 It cannot touch the original card. Movie0 timing and sound-exit waits come only
 from this ordinary stderr. Other inherited QA/test settings are removed, and
 test-process volume protection is set to10%; the CPU QA sink remains silent.
@@ -34,7 +39,7 @@ Sound waits require complete consumption and equal counts, including at exit.
 `comparison.json` compares every raw/state field starting at tick1, including
 RNG, scene, and input. No fields or starting ticks are ignored.
 `verification.json` records the first difference, consumed input, terminal CPU
-stdout, exit reason, card absence, schedules, hashes, and validation errors.
+stdout, exit reason, empty-card directory identity, schedules, hashes, and validation errors.
 
 * `matched`: every recorded raw/state field agrees.
 * `old-terminal-changed`: only the last recorded state first differs and its

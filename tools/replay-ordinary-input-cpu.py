@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+import stat
 import subprocess
 import tempfile
 
@@ -76,6 +77,15 @@ def port_changes(rows):
     return changes
 
 
+def empty_profile_identity(path):
+    info = path.lstat()
+    require(stat.S_ISDIR(info.st_mode) and not path.is_symlink() and
+            not (getattr(info, 'st_file_attributes', 0) & 0x400),
+            'CPU profile must be a real directory, not a reparse point')
+    require(not any(path.iterdir()), 'CPU profile must remain empty')
+    return {'device': info.st_dev, 'inode': info.st_ino}
+
+
 def matching_builds(snapshot, cpu_receipt, main_receipt, ordinary_hash):
     executable, receipt = archive.pinned_build(cpu_receipt)
     _, main = archive.pinned_build(main_receipt, 'native')
@@ -124,7 +134,11 @@ def run(args):
     require(destination != reference and reference not in destination.parents,
             'choose an independent destination')
     destination.mkdir(parents=True, exist_ok=False)
-    profile = destination / 'absent-profile'
+    # The zero-argument launcher creates its empty slot directory before mount.
+    # source profile_existed_before=False describes the pre-launch state only.
+    profile = destination / 'profile'
+    profile.mkdir(exist_ok=False)
+    profile_identity = empty_profile_identity(profile)
     movie_path = destination / 'movie0-polls.txt'
     movie_path.write_bytes(movie)
     cmd = [str(executable), str(args.iso.resolve()), str(args.ffmpeg.resolve()), str(profile),
@@ -145,6 +159,7 @@ def run(args):
     launch = dict(argv=cmd, reference=str(reference), ordinary_process=str(process_path),
                   snapshot=str(args.snapshot.resolve()), cpu_receipt=str(args.cpu_receipt.resolve()),
                   main_receipt=str(args.main_receipt.resolve()), card_before={},
+                  profile_mount='present-empty', profile_identity_before=profile_identity,
                   window_cadence_requested=args.window_cadence, test_volume_percent=10,
                   movie_poll_schedule=str(movie_path), movie_poll_schedule_sha256=cpu.digest(movie_path),
                   comparison_policy='all raw/state fields from tick1; no ignored fields', **waits)
@@ -222,8 +237,13 @@ def run(args):
                                      'tick-cap' if child.returncode == 3 else 'completed')
         check(validate_output)
         check(lambda: require(pins.unchanged(), 'pinned inputs changed during replay'))
-        result['absent_card_remained_absent'] = not profile.exists()
-        check(lambda: require(not profile.exists(), 'CPU created or changed the absent card'))
+        def validate_profile():
+            after = empty_profile_identity(profile)
+            require(after == profile_identity, 'CPU replaced the mounted empty profile directory')
+            result.update(empty_card_directory_unchanged=True, profile_identity_after=after,
+                          card_files_after={})
+        result['empty_card_directory_unchanged'] = False
+        check(validate_profile)
         check(lambda: require(cpu.movie0.recorded_movie_polls(stderr) == movie,
                               'Movie0 reads differ from this ordinary recording'))
         audio = check(lambda: cpu.sound_exit_schedule.verify(destination, waits, complete=True))

@@ -77,7 +77,7 @@ class OrdinaryReplay(unittest.TestCase):
             main_receipt=self.main/'receipt.json', snapshot=self.snapshot, iso=self.iso,
             ffmpeg=self.ffmpeg, destination=self.root/'result', idle_timeout=5, window_cadence=True)
 
-    def launch(self, change=None, audio='', port_report=''):
+    def launch(self, change=None, audio='', port_report='', child_action=''):
         text = (self.ref/'comparison-reference.log').read_text()
         if change:
             text = change(text)
@@ -89,12 +89,14 @@ class OrdinaryReplay(unittest.TestCase):
             + 'assert "GODHAND_QA_WINDOW_PORT_TAPE" in os.environ\n'
             + 'sys.stderr.write('+repr(text+self.movie+audio+(port_report if port_report is not None else '')+
               'QA_CPU_WINDOW_CADENCE {"numerator":30000,"denominator":1001,"ticks":3,"seconds":0.1}\n')+')\n'
-            'print('+repr(json.dumps(dict(ticks=3, frontier='00000000' if change else '002CBF78')))+')\n'
+            + child_action + '\n'
+            + 'print('+repr(json.dumps(dict(ticks=3, frontier='00000000' if change else '002CBF78')))+')\n'
             'sys.exit('+('3' if change else '4')+')\n')
         popen = subprocess.Popen
         def start(cmd, **kwargs):
             self.assertEqual(cmd[5], '--raw-new-game-tape')
-            self.assertFalse(Path(cmd[3]).exists())
+            self.assertTrue(Path(cmd[3]).is_dir())
+            self.assertEqual(list(Path(cmd[3]).iterdir()), [])
             self.assertEqual(Path(kwargs['env']['GODHAND_QA_MOVIE0_POLL_SCHEDULE']).read_text(),
                              ''.join(str(i)+'\n' for i in range(91)))
             return popen([str(self.executable), str(fixture)], **kwargs)
@@ -107,7 +109,9 @@ class OrdinaryReplay(unittest.TestCase):
             result = self.launch(port_report='QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}\n')
         self.assertEqual(result['status'], 'matched')
         self.assertEqual(result['errors'], [])
-        self.assertTrue(result['absent_card_remained_absent'])
+        self.assertTrue(result['empty_card_directory_unchanged'])
+        self.assertEqual(result['profile_identity_after'],
+                         json.loads((self.args.destination/'launch.json').read_text())['profile_identity_before'])
         self.assertEqual(result['comparison']['matched'], {'raw': 3, 'state': 3})
         self.assertEqual(result['exit_reason'], 'native-frontier')
 
@@ -196,6 +200,41 @@ class OrdinaryReplay(unittest.TestCase):
             path.write_bytes(data)
             with self.assertRaises(ValueError):
                 tool.window_ports(path, 1)
+
+    def test_profile_requires_same_real_empty_directory(self):
+        path = self.root/'profile'
+        path.mkdir()
+        initial = tool.empty_profile_identity(path)
+        (path/'slot').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'remain empty'):
+            tool.empty_profile_identity(path)
+        (path/'slot').unlink()
+        path.rename(self.root/'original-profile')
+        path.mkdir()
+        self.assertNotEqual(initial, tool.empty_profile_identity(path))
+        path.rmdir()
+        with self.assertRaises(OSError):
+            tool.empty_profile_identity(path)
+        path.write_bytes(b'not a directory')
+        with self.assertRaisesRegex(ValueError, 'real directory'):
+            tool.empty_profile_identity(path)
+        with patch.object(Path, 'lstat', return_value=SimpleNamespace(
+                st_mode=0o40755, st_file_attributes=0x400, st_dev=1, st_ino=2)):
+            with self.assertRaisesRegex(ValueError, 'reparse point'):
+                tool.empty_profile_identity(path)
+
+    def test_child_cannot_replace_or_write_mounted_empty_profile(self):
+        for index, action in enumerate(('write', 'replace')):
+            self.args.destination = self.root/f'profile-changed-{index}'
+            profile = str(self.args.destination/'profile')
+            code = ('from pathlib import Path\np=Path('+repr(profile)+')\n' +
+                    ('(p/"save").write_bytes(b"changed")' if action == 'write' else
+                     'p.rename(p.with_name("retired-profile"))\np.mkdir()'))
+            result = self.launch(child_action=code,
+                                 port_report='QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}\n')
+            self.assertEqual(result['status'], 'validation-failed')
+            self.assertFalse(result['empty_card_directory_unchanged'])
+            self.assertTrue(any('profile' in error for error in result['errors']))
 
 
 if __name__ == '__main__':
