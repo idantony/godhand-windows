@@ -22,7 +22,6 @@ uint32_t gh_frame_jitter_bits_0031d020_word(uint32_t mt_word);
 /* Recovered outer-loop leaves. The caller preserves their original relative
  * order: rate policy, Movie update, counter advance, later MT advance, tasks.
  * They do not replace the other required frame/render/platform operations. */
-void gh_frame_clear_system_words_0030ad10(gh_boot_work *);
 gh_frame_error gh_frame_rate_policy(gh_boot_work *);
 gh_frame_error gh_frame_counter_advance(gh_boot_work *);
 gh_frame_error gh_frame_random_before_tasks_0030b008(gh_frame_random *,gh_game_mt *,gh_boot_work *);

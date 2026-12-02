@@ -22,6 +22,7 @@
 #include "../core/room_save_reset.h"
 #include "../core/game_children.h"
 #include "../core/frame_state.h"
+#include "../core/frame_system_words.h"
 #include "../core/sound_scene_tick.h"
 #include "../core/game_event.h"
 #include "../core/display_state.h"
