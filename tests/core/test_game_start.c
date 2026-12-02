@@ -42,6 +42,16 @@ int main(int argc,char **argv){
  gh_task_record32 records[4]={0};gh_task_manager manager={records,4,0,-1,4,0,0,0};
  int32_t slot;unsigned ticks;size_t elfsize;uint8_t *elf;const uint8_t *table;char path[12];
  CHECK(argc==3);elf=read_local(argv[2],&elfsize);
+ /* Actual suppliedELF30B728: coldslot3; warmmain slot0 thenasset slot3.
+  * Guard the recovered call/argument instructions independently of host code. */
+ CHECK(le(at(elf,elfsize,0x30b818,4))==0x0c0b551c);
+ CHECK(le(at(elf,elfsize,0x30b81c,4))==0x24060003);
+ CHECK(le(at(elf,elfsize,0x30b830,4))==0x24a55998);
+ CHECK(le(at(elf,elfsize,0x30b838,4))==0x0c0b551c);
+ CHECK(le(at(elf,elfsize,0x30b83c,4))==0x0000302d);
+ CHECK(le(at(elf,elfsize,0x30b848,4))==0x24a5d5c8);
+ CHECK(le(at(elf,elfsize,0x30b84c,4))==0x0c0b551c);
+ CHECK(le(at(elf,elfsize,0x30b850,4))==0x24060003);
  CHECK(gh_disc_open(argv[1],&disc)==GH_DISC_OK && gh_heap_create(32*1024*1024,&heap)==GH_MEM_OK);
  CHECK(gh_task_threads_create(&manager,&threads)==GH_THREAD_OK);gh_dvd_jobs_init(&dvd,disc);
  work.flags=0x40000;assets.work=&work;assets.dvd=&dvd;assets.heap=heap;assets.threads=threads;
@@ -77,6 +87,45 @@ int main(int argc,char **argv){
  CHECK(work.flags==0x12400);
  compare(disc,"pl/pl05.dat",assets.objects[0],assets.object_sizes[0]);
  compare(disc,"pl/pl06.dat",assets.objects[1],assets.object_sizes[1]);
+ /* Warm30B728 selects slot3 directly, retaining all45 asset blocks.
+  * Together with the two startup bundles this is the measured47-block root.
+  * No cold30D358, CORE/language re-read, forced completion or early release. */
+ gh_r207_allocation bundles[2]={{0}};
+ const char *bundle_paths[]={"etc/core.bin","etc/core_usa.bin"};
+ for(unsigned i=0;i<2;i++){
+  uint32_t id=gh_dvd_read_alloc(&dvd,bundle_paths[i],&bundles[i],heap,0,0,0,0);
+  CHECK(id);
+  for(unsigned visit=0;gh_dvd_check(&dvd,id)&&visit<32;visit++)CHECK(!gh_dvd_pump(&dvd));
+  CHECK(!gh_dvd_check(&dvd,id));
+ }
+ gh_r207_allocation owners[47]={assets.core,assets.room_jump};
+ memcpy(owners+2,assets.objects,sizeof(assets.objects));owners[45]=bundles[0];owners[46]=bundles[1];
+ gh_r207_allocation unmatched;size_t unmatched_bytes;
+ CHECK(!gh_heap_verify_membership(heap,owners,47,&unmatched,&unmatched_bytes));
+ gh_game_assets retained=assets;
+ const size_t retained_bytes=gh_heap_used(heap);
+ const uint32_t retained_token=dvd.id_counter;
+ work.flags|=0x40000u;returned=0;
+ CHECK(gh_task_threads_start(threads,3,loader,0,0,&slot)==GH_THREAD_OK&&slot==3);
+ CHECK(gh_task_threads_start(threads,3,loader,0,0,&slot)==GH_THREAD_OK&&slot==-1);
+ CHECK(gh_tasks_run_matching_002d52a0(&manager).status==GH_TASK_OK);
+ CHECK(returned&&result==GH_GAME_OK&&!records[3].running);
+ CHECK(dvd.id_counter==retained_token&&gh_heap_used(heap)==retained_bytes);
+ CHECK(!memcmp(&assets.core,&retained.core,sizeof(assets.core)));
+ CHECK(!memcmp(&assets.room_jump,&retained.room_jump,sizeof(assets.room_jump)));
+ CHECK(!memcmp(assets.objects,retained.objects,sizeof(assets.objects)));
+ CHECK(!memcmp(assets.object_sizes,retained.object_sizes,sizeof(assets.object_sizes)));
+ CHECK(!memcmp(assets.object_file_sizes,retained.object_file_sizes,sizeof(assets.object_file_sizes)));
+ /* Without the original40000 sound-ready bit, retained data does not permit
+  * fabricating warm sound success. The real callback remains required. */
+ returned=0;
+ CHECK(gh_task_threads_start(threads,3,loader,0,0,&slot)==GH_THREAD_OK&&slot==3);
+ CHECK(gh_tasks_run_matching_002d52a0(&manager).status==GH_TASK_OK);
+ CHECK(returned&&result==GH_GAME_UNAVAILABLE&&assets.failed_entry==0x2ca798);
+ CHECK(dvd.id_counter==retained_token&&gh_heap_used(heap)==retained_bytes);
+ CHECK(!memcmp(assets.objects,retained.objects,sizeof(assets.objects)));
+ CHECK(!gh_heap_verify_membership(heap,owners,47,&unmatched,&unmatched_bytes));
+ for(unsigned i=0;i<2;i++)CHECK(!gh_heap_release(heap,bundles[i]));
  CHECK(gh_game_assets_release(&assets)==GH_GAME_OK && gh_heap_used(heap)==0);
  /* Original flags skip previously loaded groups; no read/allocation invented. */
  work.flags=0x40000|0x2000|0x400|0x10000;returned=0;
