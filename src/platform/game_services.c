@@ -1498,6 +1498,26 @@ static gh_actor_motion_status enemy_ema2_near_sound(void *context,const gh_game_
  return status;
 }
 
+static const gh_object_view *player_borrowed_sequence_resource(void *context,const gh_actor_motion *motion)
+{
+ gh_game_services *s=context;
+ gh_enemy_ems_live live={0};
+ gh_bundle player_bundle;gh_bundle_entry player_md;
+ if(motion!=&s->player_motion||motion->b.model!=&s->player_model||
+    !s->player_factory.complete||s->player_model.root.bytes!=s->title_player.view.bytes||
+    gh_bundle_open(s->player_factory.resource.bytes,s->player_factory.file_bytes,&player_bundle)||
+    gh_bundle_find(&player_bundle,"MD",0,&player_md)||
+    s->player_model.script.bytes!=player_md.bytes||s->player_model.script.size!=player_md.size||
+    !s->player_grab_attacker||gh_enemy_ems_live_at(s->enemies,s->player_grab_attacker,&live)||
+    !r102_gate_em0a_grab_attacker(s,live.enemy202)||!gh_enemy_entry_model_is_registered(live.model)||
+    live.model->enemy_entry!=&live.enemy202->entry||
+    motion->b.borrowed_resource_handle!=live.enemy202->entry.handle||
+    motion->b.borrowed_resource_entry!=&live.enemy202->entry||
+    motion->b.borrowed_resource_owner!=live.model||
+    motion->b.borrowed_resource_pools!=live.enemy202->entry.b.pools)return NULL;
+ return &live.enemy202->entry.resource;
+}
+
 static gh_player_init_status player_motion_initialize(void*p,const gh_player_motion_request*r,uint32_t*frontier){
  gh_game_services*s=p;if(!player_motion_request_matches(s,r))return GH_PLAYER_INIT_ARGUMENT;
  gh_player_init_status sound_ready=actor_sound_prepare(s,&s->player_sound,frontier);if(sound_ready)return sound_ready;
@@ -1515,6 +1535,9 @@ static gh_player_init_status player_motion_initialize(void*p,const gh_player_mot
     b.borrowed_resource_entry=&source.enemy202->entry;
     b.borrowed_resource_pools=source.enemy202->entry.b.pools;
     b.borrowed_resource_handle=source.enemy202->entry.handle;
+    if(r102_gate_em0a_grab_attacker(s,source.enemy202)&&r->resource_bytes>=0xc90&&
+       r->motion_offset==u32(r->resource+0xc88)&&r->sequence_candidate_offset==u32(r->resource+0xc8c))
+     b.borrowed_sequence_resource=player_borrowed_sequence_resource;
    }
   }
   gh_actor_motion_status e;gh_actor_motion_call *call=&s->player_motion_call;

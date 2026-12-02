@@ -26,7 +26,7 @@ struct voice {
  const uint8_t *sequence_resource;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
- uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery;
+ uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint32_t sequence_recovery_dependency;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
@@ -2819,7 +2819,7 @@ static int core_ground_impact_profile(const struct voice *v,const uint8_t *p)
     v->info.bank||v->info.program!=0x11c)return 0;
  const uint8_t *em03=r104_em03_voice_actor(v);
  const int kick=em03&&h(em03+0x2f4)==0x4500&&em03[0x2f6]==1&&!em03[0x2f7];
- int throw_impact=r100_devil_held_player_voice(v);
+ int throw_impact=v->sequence_borrowed_grab_impact||r100_devil_held_player_voice(v);
  if(player_fall_voice_model(v)&&v->model->work&&v->model->work->room==0x103){
   const uint8_t *actor=v->model->root.bytes;
   const int em0a=h(actor+0x2f4)==0x0801&&actor[0x2f6]==3&&!actor[0x2f7];
@@ -4594,6 +4594,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND)return GH_VOICE_OK;if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64)return GH_VOICE_OK;/* GenuineEEpoolfull BEFOREMT. */
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
   if(origin&&part==-1&&!bank){
+   if(origin->borrowed_grab_impact){
+    v->sequence_borrowed_grab_impact=1;
+    v->sequence_resource=origin->resource;
+   }
    if(h(model->root.bytes+0x2fe)==0x100&&!origin->source_bank&&!origin->source_flags&&
       !origin->variations&&!origin->record_index&&origin->source_program==0xd1&&program==0xd1)
     v->sequence_player_deflect=1;
@@ -4680,6 +4684,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        (h(actor+0x2f4)==0x0600&&actor[0x2f6]==1));
   }
   gh_voice_status positioned=source_position(v,1);if(positioned){drop(s,(int)index,0);s->frontier=0x2cdd18;return positioned;}
+ }else if(s->voices[index].sequence_borrowed_grab_impact&&
+          (!origin||!origin->borrowed_grab_impact||origin->resource!=s->voices[index].sequence_resource)){
+  return unsupported(s,0x2cbf78);
  }else if(s->voices[index].sequence_default_recovery&&
           (!resolved_origin||!default_recovery_record(origin)||origin->resource!=s->voices[index].sequence_resource)){
   /* The pending SEQ callback owns this reservation until it completes or aborts. */

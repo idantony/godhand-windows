@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_H
 #define GH_GAME_ACTOR_MOTION_H
 #include "game_actor_model.h"
+#include "game_objects.h"
 #include "../assets/motion.h"
 #include "game_init.h"
 #include "frame_state.h"
@@ -24,7 +25,10 @@ typedef struct gh_actor_motion_bindings {gh_actor_model *model;const uint8_t *re
   * Handle survives slot/model address reuse; every SEQ proof rechecks it. */
  const gh_actor_model *borrowed_resource_owner;
  const struct gh_enemy_entry *borrowed_resource_entry;gh_room_pools *borrowed_resource_pools;
- uint32_t borrowed_resource_handle;} gh_actor_motion_bindings;
+ uint32_t borrowed_resource_handle;
+ /* Resolve the live lender for a player's borrowed sequence, during its callback. */
+ const gh_object_view *(*borrowed_sequence_resource)(void *,const struct gh_actor_motion *);
+} gh_actor_motion_bindings;
 typedef struct gh_actor_motion {gh_actor_motion_bindings b;gh_motion_view motion;size_t sequence_offset;
  gh_motion_cache caches[255];uint32_t stage,frontier,detail;size_t release_index;
  uint16_t flags;uint8_t bound,complete,sequence_valid;

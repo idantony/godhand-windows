@@ -17,7 +17,9 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
     !s->bound||!s->complete||!s->sequence_valid||s->sequence_stage!=1||s->sequence_pending!=4||
     r->actor!=&m->root||r->other_actor||r->argument7||r->argument8||s->b.work!=m->work)return 0;
  const uint8_t *data=s->b.resource;
- const size_t n=s->b.resource_bytes,o=s->sequence_offset;
+ size_t n=s->b.resource_bytes;
+ const size_t o=s->sequence_offset;
+ int borrowed=0;
  if(gh_enemy_entry_model_is_registered(m)||gh_enemy_entry_model_is_registered_heavy(m)){
   const gh_object_view *resource=&m->enemy_entry->resource;
   if(!resource->bytes||data!=resource->bytes||n!=resource->file_extent||
@@ -26,12 +28,21 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
   /* PL00 has no EMS entry. Authenticate its native model/MD resource and
    * current motion binding. Ordinary steps and attacks carry SEQ provenance
    * too; the consumer still checks each supported program/descriptor. */
-  gh_bundle bundle;gh_bundle_entry md;
   if(m->enemy_entry||m->native_identity!=m||!m->bound||!m->parts_ready||!m->work||
      !m->root.bytes||m->root.size<GH_TITLE_PLAYER_BYTES||m->root.original_vtable214!=0x41d220||
      w(m->root.bytes+0x214)!=0x41d220||h(m->root.bytes+0x2fe)!=0x100||
      !data||s->motion.bytes!=data||s->motion.size!=n)return 0;
-  if(s->b.borrowed_resource_owner){
+  gh_bundle bundle;gh_bundle_entry md;
+  if(s->b.borrowed_sequence_resource){
+   const gh_object_view *source=s->b.borrowed_sequence_resource(s->b.context,s);
+   if(!source||source->kind!=0x202||source->bytes!=data||source->size!=n||
+      !source->file_extent_known||source->file_extent>n)return 0;
+   n=source->file_extent;
+   /* 11BAF8 installs the grabber's C88 motion on PL00 before phase 3. */
+   if(m->work->room!=0x102||w(m->root.bytes+0x2f4)!=0x00030801u||
+      n<0xc90||s->motion.offset!=w(data+0xc88)||o!=w(data+0xc8c))return 0;
+   borrowed=1;
+  }else if(s->b.borrowed_resource_owner){
    /* Validate the retained registry identity BEFORE dereferencing an owner
     * which the original retirement path may already have destroyed. */
    const gh_enemy_entry *entry=s->b.borrowed_resource_entry;void *registered=NULL;
@@ -72,7 +83,10 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
  if(count>(n-table)/12||s->sequence_index>=count||r->sequence_record_index!=s->sequence_index)return 0;
  const uint8_t *record=data+table+s->sequence_index*12;
  if(memcmp(record,r->sequence_record,12)||s->sequence_source_flags!=record[6])return 0;
+ if(borrowed&&(count!=1||r->part||r->bank||r->program!=0x11c||
+    w(record)!=0x011c0019u||w(record+4)||w(record+8)))return 0;
  *out=(gh_sequence_sound_proof){.model=m,.resource=data,.resource_bytes=n,
+    .borrowed_grab_impact=(uint8_t)borrowed,
     .sequence_offset=o,.record_index=s->sequence_index,.source_program=(uint16_t)(h(record+2)+(record[8]&0x30)*16),
     .surface=r->sequence_surface,.variations=(uint16_t)h(record+4),.source_bank=record[8],.source_flags=record[6],.bank=r->bank,.program=r->program};
  return 1;
