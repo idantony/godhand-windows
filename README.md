@@ -13,7 +13,16 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
-On Windows, an ordinary keyboard New Game in build `dd2a147` reached R100,
+In build `f8c9834`, an ordinary keyboard New Game reached R100. Gene died,
+the player confirmed Retry with **Z**, moved again with **W** and attacked with
+**C**. The window closed normally after 3,473 scene presentations. Replaying
+its inputs on CPU matched all 3,642 ticks, including both audio waits.
+
+普通 Windows 版 `f8c9834` 的键盘新游戏已实测走通 R100 的死亡重试。按 **Z** 确认后，
+Gene 以 100 HP 恢复控制，随后 **W** 移动与 **C** 攻击均生效。窗口呈现了 3,473 个场景帧后正常关闭；
+CPU 回放对齐了全部 3,642 步和两次音频等待。
+
+On Windows, an earlier keyboard New Game in build `dd2a147` reached R100,
 displayed 3,301 scene frames and ran through two grabs. Gene returned to idle
 after each one. A later lethal hit stopped the run at tick 3,469 during the
 death-music call. A CPU replay of the window recording matched all 3,469 inputs

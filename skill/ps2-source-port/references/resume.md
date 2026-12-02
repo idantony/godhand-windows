@@ -2,7 +2,16 @@
 
 ## Current verified runs, 2026-12-03
 
-For the ordinary keyboard baseline, open
+The latest ordinary Windows New Game/Retry evidence is under
+`.work/verification/ordinary-input-parity-dec03/window-grab-retry-integrated`
+(`f8c9834`). The ordinary window closed normally at 3642 after death at 3313,
+Z at 3503 and control with 100 HP at 3586. W moved the player and C attacked.
+`cpu-cadence-3642` matches all inputs and states and both waits from tick one.
+`cpu-auto-3642` records why fast title draining alone failed at the later
+retry audio release. The separate lethal short-grab recording and its extended
+CPU input are in `.work/verification/short-grab-death-dec03/HANDOFF.md`.
+
+For the earlier ordinary keyboard baseline, open
 `.work/verification/ordinary-input-parity-dec03/window-complete-grab`.
 Build `dd2a147` closes at tick 3469 / BGM `002CA718`, with 3301 presentations,
 1744 player updates and HP0. `ordinary-export` and `cpu-finite-3469` reproduce

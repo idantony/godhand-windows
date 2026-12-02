@@ -1,8 +1,26 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T19:35:17.834014+00:00",
-  "stage": "ordinary-r100-lethal-grab-and-r102-retry",
+  "verified_utc": "2026-12-02T20:15:59.933151+00:00",
+  "stage": "ordinary-windows-r100-death-retry-and-control",
   "playable": false,
+  "ordinary_windows_retry_after_death": {
+    "commit": "f8c98340591d1e1657726ea2ea0de33978a6ee41",
+    "windows_ticks": 3642,
+    "window_exit": 0,
+    "window_status": "closed",
+    "scene_presentations": 3473,
+    "player_updates": 1868,
+    "death_tick": 3313,
+    "retry_confirm_tick": 3503,
+    "controls_restored_tick": 3586,
+    "hp_after_retry": 100,
+    "movement_xz_units": 2.828072512687958,
+    "square_tick": 3616,
+    "strict_cpu_raw_and_state_pairs": 3642,
+    "cpu_audio_waits_matched": 2,
+    "cpu_end": "recording cap",
+    "fast_replay_difference_tick": 3538
+  },
   "ordinary_r100_and_retry_dec03": {
     "ordinary_windows": {
       "commit": "dd2a147d994ceb52941bee9a540f5339907ac7cc",
