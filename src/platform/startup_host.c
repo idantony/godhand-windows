@@ -1160,6 +1160,38 @@ static int event_play_stage(void *context, gh_game_event *event, int *done)
     return status;
 }
 
+/* Host-only zero-copy readers outlive the original empty component Quit
+ * bodies. Retire them at 29724C, immediately before their DATA/REL owner is
+ * freed, after the real camera restore and all Quit calls have completed. */
+static gh_game_event_status event_retire_data_readers(gh_startup_host *h,uint32_t *frontier)
+{
+ if(!h||!frontier)return GH_EVENT_ARGUMENT;
+ *frontier=0x296ef0;
+ if(!h->event_quit.completed)return GH_EVENT_UNSUPPORTED;
+ if(h->event_camera.motion.bytes){
+  *frontier=0x4d50;
+  if(h->game_init.active_camera==&h->event_camera.identity||h->event_camera_quit.stage!=4)
+   return GH_EVENT_UNSUPPORTED;
+  if(h->event_camera_quit.bindings.motion!=&h->event_camera||
+     h->event_camera_quit.bindings.data!=&h->event_data||
+     h->event_data.resource!=&h->event_resource||!h->event_resource.allocation.pointer||
+     h->event_camera.motion.bytes!=h->event_data.data||h->event_camera.motion.size!=h->event_data.bytes)
+   return GH_EVENT_ARGUMENT;
+ }
+ const gh_event_additional_light *light=&h->event_additional_light;
+ if(light->link||light->data||light->allocation){
+  *frontier=0x4528;
+  if(light->link!=&h->event_link||light->data!=&h->event_data||
+     h->event_data.resource!=&h->event_resource||!h->event_resource.allocation.pointer||
+     light->allocation!=h->event_resource.allocation.pointer)return GH_EVENT_ARGUMENT;
+ }
+ /* Keep the evaluated camera fields and installed WorldLight records. These
+  * two views own no allocations, and neither can run after Event Quit. */
+ h->event_camera.motion=(gh_motion_view){0};
+ h->event_additional_light=(gh_event_additional_light){0};
+ *frontier=0;return GH_EVENT_OK;
+}
+
 static gh_game_event_status event_release_leaf(void *context,uint32_t site,uint32_t *frontier,int *relative)
 {
     gh_startup_host *h=context;
@@ -1242,6 +1274,10 @@ static gh_game_event_status event_release_leaf(void *context,uint32_t site,uint3
                 return GH_EVENT_CALLEE;
             if(borrowed)return GH_EVENT_UNSUPPORTED;
             if(gh_stage_texture_forget_source_range(h->game_stage.textures,source,bytes))return GH_EVENT_CALLEE;
+        }
+        {
+            gh_game_event_status status=event_retire_data_readers(h,frontier);
+            if(status){*relative=*frontier==0x4d50||*frontier==0x4528;return status;}
         }
         if(!h->event_release_module_unloaded){
             gh_game_event_status status=gh_game_event_module_abort(&h->event_module);

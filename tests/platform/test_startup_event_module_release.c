@@ -34,6 +34,30 @@ int main(int argc,char **argv){
  uint8_t marker=1;h->event_camera.motion.bytes=&marker;blocked(h,0x4d50,1);C(h->event_camera.motion.bytes==&marker);h->event_camera.motion=(gh_motion_view){0};
  gh_game_effects effects={.event_registered_41c=1};h->event_effect_play.effects=&effects;blocked(h,0x5478,1);C(effects.event_registered_41c);h->event_effect_play=(gh_event_effect_play){0};
  h->event_additional_light.link=&h->event_link;blocked(h,0x296ef0,0);C(h->event_additional_light.link);h->event_additional_light=(gh_event_additional_light){0};
+ /* Original Quit restored the player but the host readers still borrow DATA.
+  * Failure is atomic; successful retirement never alters evaluated results. */
+ uint8_t camera_data[64]={0};gh_game_world_light world_light={0};
+ h->event_resource.allocation.pointer=camera_data;
+ h->event_data=(gh_event_data_prefix){.resource=&h->event_resource,.data=camera_data,.bytes=sizeof(camera_data)};
+ h->event_camera.motion=(gh_motion_view){.bytes=camera_data,.size=sizeof(camera_data),.frames=2};
+ h->event_camera.camera.fields[0x210]=0x5a;
+ h->event_camera_quit.stage=4;
+ h->event_camera_quit.bindings.motion=&h->event_camera;h->event_camera_quit.bindings.data=&h->event_data;
+ h->event_additional_light=(gh_event_additional_light){.link=&h->event_link,.data=&h->event_data,.allocation=camera_data,.world_light=&world_light};
+ C(event_retire_data_readers(h,&frontier)==GH_EVENT_UNSUPPORTED&&h->event_camera.motion.bytes==camera_data);
+ h->event_quit.completed=1;h->game_init.active_camera=&h->event_camera.identity;
+ C(event_retire_data_readers(h,&frontier)==GH_EVENT_UNSUPPORTED&&frontier==0x4d50&&h->event_additional_light.data);
+ h->game_init.active_camera=&h->game_init.camera;
+ h->event_camera.motion.bytes=camera_data+1;
+ C(event_retire_data_readers(h,&frontier)==GH_EVENT_ARGUMENT&&h->event_additional_light.data);
+ h->event_camera.motion.bytes=camera_data;h->event_additional_light.allocation=&marker;
+ C(event_retire_data_readers(h,&frontier)==GH_EVENT_ARGUMENT&&frontier==0x4528&&h->event_camera.motion.bytes);
+ h->event_additional_light.allocation=camera_data;
+ C(!event_retire_data_readers(h,&frontier)&&!frontier&&!h->event_camera.motion.bytes&&!h->event_additional_light.data);
+ C(h->event_camera.camera.fields[0x210]==0x5a&&h->game_init.active_camera==&h->game_init.camera);
+ C(!event_retire_data_readers(h,&frontier));
+ h->event_resource.allocation.pointer=NULL;h->event_data=(gh_event_data_prefix){0};
+ h->event_camera_quit=(gh_event_camera_quit){0};h->event_quit=(gh_event_quit){0};
  /* Real same-disc image/link ownership, without constructing any scene. */
  C(!gh_disc_open(argv[1],&h->disc));gh_dvd_jobs_init(&h->dvd,h->disc);
  size_t en=(size_t)gh_disc_boot_elf_size(h->disc);uint8_t *elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(h->disc,0,elf,en));
