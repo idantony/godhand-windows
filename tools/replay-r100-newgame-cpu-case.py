@@ -71,7 +71,8 @@ def pinned_build(receipt_path):
             or digest(report_path) != receipt.get('report_sha256')):
         raise ValueError('fresh CPU receipt/executable/report mismatch')
     report = read(report_path)
-    if report.get('target') != 'startup-cpu-qa' or report.get('status') != 'built':
+    if (report.get('target') != 'startup-cpu-qa' or report.get('status') != 'built'
+            or report.get('executable_sha256') != receipt.get('executable_sha256')):
         raise ValueError('unsuccessful CPU report')
     return exe, receipt
 
@@ -137,9 +138,6 @@ def _run(reference, receipt_path, destination, timeout, pins):
         raise ValueError('reference starting card must be absent')
     exe, receipt = pinned_build(receipt_path)
     tape = Path(cmd[6])
-    if digest(tape) != launch.get('tape_sha256'):
-        raise ValueError('reference tape hash mismatch')
-    rows = tape_check(tape)
     for path in cmd[1:3]:
         if not Path(path).is_file():
             raise ValueError('missing ISO/decoder input')
@@ -155,7 +153,13 @@ def _run(reference, receipt_path, destination, timeout, pins):
     local_tape.write_bytes(tape.read_bytes())
     cmd = [str(exe), *cmd[1:3], str(destination / 'absent-card'), cmd[4], '--pad-tape',
            str(local_tape), '--after-victory-frames', cmd[8]]
-    inputs = {str(Path(p)): pins.pin(p) for p in (cmd[0], cmd[1], cmd[2], cmd[6])}
+    inputs = {str(Path(p)): pins.pin(p) for p in (cmd[0], cmd[6])}
+    if inputs[str(exe)] != receipt['executable_sha256']:
+        raise ValueError('actual executable payload differs from receipt/report')
+    if inputs[str(local_tape)] != launch.get('tape_sha256'):
+        raise ValueError('actual copied tape differs from reference launch hash')
+    rows = tape_check(local_tape)
+    inputs.update({str(Path(p)): pins.pin(p) for p in (cmd[1], cmd[2])})
     iso = Path(cmd[1])
     baseline_path = iso.parent / 'analysis/disc-baseline.json'
     iso_provenance = {'status': 'measured-this-run; no reference ISO hash',
@@ -169,7 +173,7 @@ def _run(reference, receipt_path, destination, timeout, pins):
                                   baseline=str(baseline_path), baseline_sha256=digest(baseline_path))
     write(destination / 'launch.json', dict(command=cmd, reference=str(reference), receipt=str(receipt_path),
           receipt_sha256=digest(receipt_path), report_sha256=receipt['report_sha256'],
-          tape_sha256=digest(local_tape), input_sha256=inputs, tape_rows=rows,
+          tape_sha256=inputs[str(local_tape)], input_sha256=inputs, tape_rows=rows,
           input_identity={path: before for path, (_, before) in pins.files.items()},
           input_hash_bytes_read=pins.bytes_read, iso_provenance=iso_provenance,
           baseline_trace_sha256=digest(reference / 'stderr.log')))

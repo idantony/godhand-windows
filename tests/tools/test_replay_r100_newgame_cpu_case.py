@@ -21,7 +21,7 @@ class ReplayTests(unittest.TestCase):
         exe = self.root / 'probe.exe'
         exe.write_bytes(b'cpu')
         report = self.root / 'build-report.json'
-        report.write_text(json.dumps(dict(target='startup-cpu-qa', status='built')))
+        report.write_text(json.dumps(dict(target='startup-cpu-qa', status='built', executable_sha256=runner.digest(exe))))
         receipt = dict(target='startup-cpu-qa', returncode=0, report_fresh=True,
                        archived_executable=str(exe), executable_sha256=runner.digest(exe),
                        report_sha256=runner.digest(report))
@@ -33,6 +33,10 @@ class ReplayTests(unittest.TestCase):
             runner.write(path, dict(receipt, **{key: bad}))
             with self.assertRaises(ValueError):
                 runner.pinned_build(path)
+        runner.write(report, dict(target='startup-cpu-qa', status='built', executable_sha256='other-build'))
+        runner.write(path, dict(receipt, report_sha256=runner.digest(report)))
+        with self.assertRaises(ValueError):
+            runner.pinned_build(path)
         runner.write(path, receipt)
         report.write_text('{}')
         with self.assertRaises(ValueError):
@@ -83,11 +87,30 @@ class ReplayTests(unittest.TestCase):
         (ref / 'stderr.log').write_text('QA_R100_PAD_STATE ' + json.dumps(row) + '\n')
         runner.write(ref / 'stdout.log', {})
         report = self.root / 'build-report.json'
-        runner.write(report, dict(status='built', target='startup-cpu-qa'))
+        runner.write(report, dict(status='built', target='startup-cpu-qa', executable_sha256=runner.digest(exe)))
         receipt = self.root / 'receipt.json'
         runner.write(receipt, dict(target='startup-cpu-qa', returncode=0, report_fresh=True,
                      archived_executable=str(exe), executable_sha256=runner.digest(exe),
                      report_sha256=runner.digest(report)))
+        original_build = runner.pinned_build
+        def forked_build(path):
+            result = original_build(path)
+            exe.write_bytes(b'different executable payload')
+            return result
+        with patch.object(runner, 'pinned_build', side_effect=forked_build), patch.object(runner.subprocess, 'Popen') as popen:
+            with self.assertRaisesRegex(ValueError, 'actual executable payload'):
+                runner.run(ref, receipt, self.root / 'forked-exe')
+            popen.assert_not_called()
+        exe.write_bytes(b'cpu')
+        original_read_bytes = Path.read_bytes
+        def forked_tape(path):
+            if path == tape:
+                return b'tick,move,buttons,left_x,left_y,right_x,right_y,connected\n1,0,1,0,0,0,0,1\n'
+            return original_read_bytes(path)
+        with patch.object(Path, 'read_bytes', forked_tape), patch.object(runner.subprocess, 'Popen') as popen:
+            with self.assertRaisesRegex(ValueError, 'actual copied tape'):
+                runner.run(ref, receipt, self.root / 'forked-tape')
+            popen.assert_not_called()
         class Child:
             returncode = 99
             def wait(self, timeout=None):
