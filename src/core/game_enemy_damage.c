@@ -120,6 +120,15 @@ static int r100_stamp8(const gh_enemy_actor *enemy, const uint8_t *actor) {
         enemy->entry.b.work && (uint16_t)enemy->entry.b.work->room == 0x100;
 }
 
+/* The certified ordinary Give07 path and its retained 208BE0 suffix only
+ * branch on SEQ 8/4/24/100 (20A314,20B528,20B7B8,20B960 and the counter
+ * probes). Bit800 is not owner identity. Preserve every orthogonal guest bit;
+ * reject the amplified/alternate reaction branches not covered by this path. */
+static int ordinary_square_sequence(const uint8_t *actor)
+{
+    return !(half(actor + 0x3ac) & 0x012cu);
+}
+
 /* Actual rank2 Square Take returns true in 01/00/00. The retained typed
  * body/source authenticates its original score/stun/impact continuation. */
 static int r100_stamp8_square_post(const gh_enemy_actor *enemy,const uint8_t *p,
@@ -129,7 +138,7 @@ static int r100_stamp8_square_post(const gh_enemy_actor *enemy,const uint8_t *p,
        enemy->entry.request.dependency_kind!=0x200||enemy->entry.request.entry_number!=8||
        enemy->entry.object.view.size<0x1944||enemy->entry.object.view.original_vtable214!=0x4479c8||
        word(p+0x214)!=0x4479c8||half(p+0x2fe)!=0x202||p[0x1650]!=5||word(p+0x16c4)||
-       word(p+0x2f4)!=1||!half(p+0x54a)||(half(p+0x3ac)&~0x00c0u)!=0x0800u||
+       word(p+0x2f4)!=1||!half(p+0x54a)||!ordinary_square_sequence(p)||
        word(p+0x16d0)!=0x04200202||word(p+0x16d4)!=0x08000400||
        !body->bytes||body->size<0x64||body->fallback||body->group!=2||
        body->state!=enemy->entry.b.init||body->state->heat[0x10]||
@@ -1652,7 +1661,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const uint32_t opening_move=word(p+0x2f4);
     if(stamp8_square_contact&&!call->phase&&
         (opening_move!=0x00011500u||word(p+0x16d0)!=0x04200202u||
-         word(p+0x16d4)!=0x08000400u||(half(p+0x3ac)&~0x00c0u)!=0x0800u)){
+         word(p+0x16d4)!=0x08000400u||!ordinary_square_sequence(p))){
 #ifdef GH_NATIVE_STARTUP_QA
         qa_stamp8_take("entry-shape",enemy,p,body,source,owner,player,rank,call->phase,
             UINT32_MAX,UINT32_MAX,opening_pair,triangle);
