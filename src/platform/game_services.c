@@ -9609,3 +9609,11 @@ uint64_t gh_game_services_ui_resource_epoch(const gh_game_services*s){return s?s
 
 gh_game_services_status gh_game_services_r101_work_owner(const gh_game_services *s,gh_r207_allocation *out)
 {if(!s||!out)return GH_SERVICES_ARGUMENT;*out=s->r101_work;return GH_SERVICES_OK;}
+
+gh_game_services_status gh_game_services_tutorial_owner(const gh_game_services *s,gh_r207_allocation *out,size_t *bytes)
+{
+ if(!s||!out||!bytes||!s->b.assets||!s->b.assets->heap)return GH_SERVICES_ARGUMENT;
+ if(s->tutorial.resource.pointer&&(s->tutorial.b.cockpit!=s->cockpit||s->tutorial.b.id!=s->b.id||
+    s->tutorial.b.dvd!=s->b.assets->dvd))return GH_SERVICES_ARGUMENT;
+ return gh_cockpit_tutorial_heap_owner(&s->tutorial,s->b.assets->heap,out,bytes)?GH_SERVICES_ASSET:GH_SERVICES_OK;
+}

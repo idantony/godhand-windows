@@ -28,6 +28,28 @@ gh_tutorial_status gh_cockpit_tutorial_room_init_00147028(gh_cockpit_tutorial*s,
  if(s->stage==5){e=gh_game_cockpit_tutorial_finish_00147028(b->cockpit);if(e)return idfail(s,gh_game_cockpit_frontier(b->cockpit)?gh_game_cockpit_frontier(b->cockpit):0x2abbe8,e);s->complete=1;s->completed_calls++;s->stage=6;s->frontier=0;}
  return GH_TUTORIAL_OK;
 }
+static int owner_span(gh_r207_allocation owner,size_t bytes,const void *p,size_t size){
+ uintptr_t base=(uintptr_t)owner.pointer,at=(uintptr_t)p;
+ return p&&at>=base&&at-base<=bytes&&size<=bytes-(at-base);
+}
+gh_tutorial_status gh_cockpit_tutorial_heap_owner(const gh_cockpit_tutorial *s,gh_heap *heap,
+ gh_r207_allocation *out,size_t *bytes){
+ if(!s||!heap||!out||!bytes)return GH_TUTORIAL_ARGUMENT;
+ *out=(gh_r207_allocation){0};*bytes=0;
+ if(!s->resource.pointer)return GH_TUTORIAL_OK;
+ size_t actual;
+ if(!s->bound||s->b.room_heap!=heap||s->resource.owner!=heap||
+    gh_heap_allocation_bytes(heap,s->resource,&actual))return GH_TUTORIAL_MEMORY;
+ if(s->image.bytes&&!owner_span(s->resource,actual,s->image.bytes,s->image.size))return GH_TUTORIAL_MEMORY;
+ if(s->pair_bound){
+  if(!s->b.id)return GH_TUTORIAL_ARGUMENT;
+  const gh_id_pair *pair=&s->b.id->pair[0x1d];
+  if(!pair->bound||!owner_span(s->resource,actual,pair->data.bytes,pair->data.size)||
+     !owner_span(s->resource,actual,pair->texture_data.bytes,pair->texture_data.size))return GH_TUTORIAL_MEMORY;
+ }
+ *out=s->resource;*bytes=actual;return GH_TUTORIAL_OK;
+}
+
 gh_tutorial_status gh_cockpit_tutorial_next_call(gh_cockpit_tutorial*s){if(!s||!s->bound)return GH_TUTORIAL_ARGUMENT;if(!s->complete)return GH_TUTORIAL_BUSY;s->complete=0;s->stage=0;s->frontier=0;return GH_TUTORIAL_OK;}
 gh_tutorial_status gh_cockpit_tutorial_release(gh_cockpit_tutorial*s){
  if(!s)return GH_TUTORIAL_ARGUMENT;if(!s->bound)return GH_TUTORIAL_OK;

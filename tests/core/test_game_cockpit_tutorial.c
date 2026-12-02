@@ -217,6 +217,20 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  gh_heap*tiny;C(!gh_heap_create(16,&tiny));gh_tutorial_bindings small=b;small.room_heap=tiny;gh_cockpit_tutorial oom={0};C(gh_cockpit_tutorial_room_init_00147028(&oom,&small)==GH_TUTORIAL_MEMORY&&oom.frontier==0x200cb0&&!oom.resource.pointer&&!id->pair[0x1d].bound&&id->pool_used==405);C(!gh_cockpit_tutorial_release(&oom)&&!gh_heap_destroy(tiny));
  for(unsigned round=0;round<2;round++){
   C(!gh_cockpit_tutorial_room_init_00147028(&t,&b));gh_cockpit_tutorial_view v;C(!gh_game_cockpit_get_tutorial(c,&v));C(t.complete&&v.data_present&&v.read_id==t.job&&v.base->initialized&&v.base->resource_number==0x1d&&v.base->id==0&&v.base->playing&&t.packed_return==1&&packed.initialized&&v.current_message==0xffff&&!v.state_b8);C(t.image.size==(round?47104:29712));gh_id_entry*refs[7];for(unsigned i=0;i<7;i++){C(!gh_game_cockpit_entry_at(c,0x1a20+0x90+i*4,&refs[i]));C(refs[i]>=v.base->entries&&refs[i]<v.base->entries+v.base->entry_count);}C(!refs[0]->scale_x&&!refs[0]->scale_y&&(refs[1]->flags&0x8000000)&&(refs[2]->flags&0x8000000)&&refs[3]->message==0x200c&&refs[4]->message==0x200c);
+  gh_r207_allocation owner;size_t owner_bytes;
+  C(!gh_cockpit_tutorial_heap_owner(&t,heap,&owner,&owner_bytes)&&owner.pointer==t.resource.pointer&&owner_bytes>=t.image.size);
+  size_t original_span=id->pair[0x1d].data.size;
+  id->pair[0x1d].data.size=owner_bytes+1;
+  C(gh_cockpit_tutorial_heap_owner(&t,heap,&owner,&owner_bytes)==GH_TUTORIAL_MEMORY&&!owner.pointer&&!owner_bytes);
+  id->pair[0x1d].data.size=original_span;
+  const uint8_t *original_source=id->pair[0x1d].data.bytes;
+  id->pair[0x1d].data.bytes=(const uint8_t *)1;
+  C(gh_cockpit_tutorial_heap_owner(&t,heap,&owner,&owner_bytes)==GH_TUTORIAL_MEMORY&&!owner.pointer);
+  id->pair[0x1d].data.bytes=original_source;
+  gh_r207_allocation stale;C(!gh_heap_allocate(heap,32,16,&stale)&&!gh_heap_release(heap,stale));
+  gh_cockpit_tutorial invalid=t;invalid.resource=stale;
+  C(gh_cockpit_tutorial_heap_owner(&invalid,heap,&owner,&owner_bytes)==GH_TUTORIAL_MEMORY&&!owner.pointer);
+  C(!gh_cockpit_tutorial_heap_owner(&t,heap,&owner,&owner_bytes)&&owner.pointer==t.resource.pointer);
   uint32_t pool=id->pool_used,jobs=id->job_count,job=t.job;void*source=t.resource.pointer;gh_id_entry*entries=v.base->entries;
   gh_cockpit_tutorial foreign={0};C(gh_cockpit_tutorial_room_init_00147028(&foreign,&b)==GH_TUTORIAL_BUSY&&!foreign.resource.pointer);C(!gh_cockpit_tutorial_release(&foreign)&&v.base->entries==entries&&v.base->owns_run&&id->pool_used==pool&&id->pair[0x1d].bound);
   refs[0]->scale_x=4;refs[1]->flags&=~0x8000000u;refs[3]->message=0;v.base->frame=37;C(!gh_cockpit_tutorial_next_call(&t)&&!gh_cockpit_tutorial_room_init_00147028(&t,&b));C(t.completed_calls==2&&t.job==job&&t.resource.pointer==source&&id->pool_used==pool&&id->job_count==jobs&&v.base->entries==entries&&v.base->frame==0&&!refs[0]->scale_x&&(refs[1]->flags&0x8000000)&&refs[3]->message==0x200c);printf("actual tutorial path=%s bytes=%zu entries=%u pool=%u jobs=%u repeat-source-preserved\n",t.path,t.image.size,v.base->entry_count,pool,jobs);
@@ -239,6 +253,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
   C(!gh_id_pool_compact_002ad108(runtime,&compacted)&&compacted&&id->pool_used==405&&id->job_count==39);
   C(gh_id_runtime_job(runtime,39,&tutorial_job)==GH_ID_BOUNDS&&t.resource.pointer==source);
   C(!gh_cockpit_tutorial_release(&t)&&!gh_heap_used(heap)&&!id->pair[0x1d].bound);
+  C(!gh_cockpit_tutorial_heap_owner(&t,heap,&owner,&owner_bytes)&&!owner.pointer&&!owner_bytes);
   C(id->pool_used==405&&id->job_count==39);
   work.language=-1;
  }

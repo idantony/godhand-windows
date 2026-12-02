@@ -270,6 +270,9 @@ const char *gh_game_services_frontier_module(const gh_game_services *);
 gh_game_services_status gh_game_services_destroy(gh_game_services *);
 /* Read-only canonical R101 room work, allocated by REL100 through
  * MemDefalutHeapPtr (754220 after30ECF8). No arena release/mutation. */
+/* Original147028 passes754220 explicitly. Proves the native allocation live
+ * and its published tutorial image spans before reporting that owner. */
+gh_game_services_status gh_game_services_tutorial_owner(const gh_game_services *,gh_r207_allocation *,size_t *);
 gh_game_services_status gh_game_services_r101_work_owner(const gh_game_services *,gh_r207_allocation *);
 #ifdef __cplusplus
 }

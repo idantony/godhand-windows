@@ -21,6 +21,9 @@ typedef struct {gh_tutorial_bindings b;gh_r207_allocation resource;gh_bundle_ent
  * one original call; next_call explicitly denotes another original call.
  * Resource/language/manager/runtime outlive all consumers and source views. */
 gh_tutorial_status gh_cockpit_tutorial_room_init_00147028(gh_cockpit_tutorial *,const gh_tutorial_bindings *);
+/* Read-only live allocation/provenance for arena inventory. Never detaches
+ * UI or frees the original754220 tutorial owner. */
+gh_tutorial_status gh_cockpit_tutorial_heap_owner(const gh_cockpit_tutorial *,gh_heap *,gh_r207_allocation *,size_t *);
 gh_tutorial_status gh_cockpit_tutorial_next_call(gh_cockpit_tutorial *);
 typedef struct {
  gh_scene_scenario_view scenario;

@@ -112,6 +112,11 @@ static gh_reset_status gh_startup_external_arena_guard(const gh_startup_host *h,
   gh_r207_allocation r101;
   if(gh_game_services_r101_work_owner(h->services,&r101))return GH_RESET_FAILED;
   ARENA_OWNER(r101,0x754220,0x30ee08,"R101 REL100 default754220 work");
+  gh_r207_allocation tutorial;size_t tutorial_bytes;
+  if(gh_game_services_tutorial_owner(h->services,&tutorial,&tutorial_bytes))return GH_RESET_FAILED;
+  /*14706C/147088 pass754220 to200CB0;147188 only detaches its UI.
+   * The independent allocation remains live until roomheap teardown. */
+  ARENA_OWNER(tutorial,0x754220,0x147188,"tutorial ID source754220");
   /* Room REL heap selection is not exposed by its current native binding.
    * Identify it rather than counting it as an empty module arena. */
   if(scene.module)ARENA_OWNER(scene.module->input.allocation,0,0x2be818,"Room REL source heap unverified");
