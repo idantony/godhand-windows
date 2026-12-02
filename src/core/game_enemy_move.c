@@ -1270,12 +1270,11 @@ static int r200_attack_sequence(const gh_enemy202_move *s,const uint8_t **effect
 
 static int r100_stamp19_om307_reaction(const gh_enemy_entry *,const uint8_t *);
 
-static int r100_om307_landing_owner(const gh_enemy202_move *s,const uint8_t *p)
+static int r100_om307_md1_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *motion=s->runtime.motion;
     if(!s->enemy||entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion||
-       s->dispatch_pc!=0x24c0f0||s->pending_ai_pc!=0x254450||
        !r100_stamp19_om307_reaction(entry,p)||half(p+0x54a)||!entry->published)
         return 0;
     const gh_object_view *resource=&entry->resource;
@@ -1288,6 +1287,17 @@ static int r100_om307_landing_owner(const gh_enemy202_move *s,const uint8_t *p)
         model->native_identity==model&&model->root.bytes==p&&
         !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",1,&md)&&
         model->script.bytes==md.bytes&&model->script.size==md.size;
+}
+
+static int r100_om307_landing_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x254450&&r100_om307_md1_owner(s,p);
+}
+
+static int r100_om307_knockdown_death_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->dispatch_pc==0x25e600&&s->pending_ai_pc==0x25ed00&&
+        half(p+0x2f4)==0x0102&&p[0x2f6]<=1&&!p[0x2f7]&&r100_om307_md1_owner(s,p);
 }
 
 static int r100_om307_landing_sequence(const gh_enemy202_move *s,const uint8_t *p)
@@ -15760,8 +15770,11 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
     const int em03=gh_enemy203_is_r104_entry(&entry->request,work->room)&&word(p+0x17b4)==80;
     const int r200_stamp0=r200_shockwave_recoil_actor(entry,p)&&!half(p+0x640);
     const int west=r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80;
+    /* Actual 25ED00 default dependency203 keeps276468's mirror bit and
+     * selects the original 370/378 or380/388 pair with one irand. */
+    const int om307_death=r100_om307_knockdown_death_owner(s,p);
     if(s->death_phase==1){
-        if(p[0x2f6]>1||positive_hp(p)||(!em0a&&!em03&&!grenade&&!r200_stamp0&&!west&&!devil&&p[0x17c3]))
+        if(p[0x2f6]>1||positive_hp(p)||(!em0a&&!em03&&!grenade&&!r200_stamp0&&!west&&!devil&&!om307_death&&p[0x17c3]))
             return stop(s,0x25ed00,GH_ACTOR_MOTION_UNSUPPORTED);
         if(p[0x2f6])s->death_phase=5;
         else{
