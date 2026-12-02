@@ -102,12 +102,17 @@ def replay(args):
     original = launch.get("argv", launch.get("command"))
     if not original or len(original) < 7 or original[5] != "--raw-r200-tape":
         raise ValueError("expected startup CPU arguments with a physical-pad tape")
-    receipt = json.loads(args.receipt.read_bytes())
+    receipt_path = args.receipt.resolve()
+    if receipt_path.is_dir():
+        receipt_path = receipt_path / "receipt.json"
+    receipt = json.loads(receipt_path.read_bytes())
+    if receipt_path.name == "build-report.json" and "steps" in receipt:
+        raise ValueError("pass the target directory or its receipt.json to --receipt")
     if args.executable is None:
         saved = receipt.get("archived_executable")
         if not saved or not Path(saved).name:
             raise ValueError("this receipt has no archived executable; supply --executable")
-        exe = (args.receipt.resolve().parent / Path(saved).name).resolve()
+        exe = (receipt_path.parent / Path(saved).name).resolve()
     else:
         exe = args.executable.resolve()
     if (receipt.get("target") != "startup-cpu-qa" or not receipt.get("report_fresh")
@@ -151,6 +156,12 @@ def replay(args):
         if variant_tick is None or variant_tick <= args.through_tick:
             raise ValueError("variant must first change an input after the compared prefix")
         tape_rows = variant
+    limit = args.tick_cap
+    if limit is None:
+        limit = segment_end if generated is not None else int(original[4])
+    if not args.through_tick <= limit <= len(tape_rows):
+        raise ValueError(f"tick cap {limit} must cover comparison tick {args.through_tick} "
+                         f"and fit the {len(tape_rows)}-sample input tape")
     polls = args.movie_polls
     pinned_polls = launch.get("movie_poll_schedule_sha256")
     match_movie = getattr(args, "match_movie_polls", False)
@@ -185,10 +196,7 @@ def replay(args):
         tape_hash = digest(tape)
     cmd = [str(exe), *original[1:3], str(trial / "profile"), *original[4:]]
     cmd[6] = str(tape)
-    if args.tick_cap is not None:
-        cmd[4] = str(args.tick_cap)
-    if generated is not None and args.tick_cap is None:
-        cmd[4] = str(segment_end)
+    cmd[4] = str(limit)
     environment = os.environ.copy()
     window_cadence = getattr(args, "window_cadence", False)
     environment.pop("GODHAND_QA_CPU_WINDOW_CADENCE", None)

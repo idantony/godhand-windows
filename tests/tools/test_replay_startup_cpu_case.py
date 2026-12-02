@@ -288,6 +288,7 @@ class RecordedCaseTests(unittest.TestCase):
 
     def test_moved_archive_uses_its_sibling_and_validates_its_digest(self):
         self.args.executable = None
+        self.args.receipt = self.receipt.parent
         saved = self.root / "recorded.exe"
         saved.write_bytes(b"owned fixture")
         receipt = json.loads(self.receipt.read_text())
@@ -305,6 +306,12 @@ class RecordedCaseTests(unittest.TestCase):
     def test_legacy_receipt_requests_explicit_executable(self):
         self.args.executable = None
         with self.assertRaisesRegex(ValueError, "supply --executable"):
+            CASE.replay(self.args)
+        self.assertFalse(self.args.destination.exists())
+
+    def test_cap_beyond_tape_rejected_before_copy_or_launch(self):
+        self.args.tick_cap = 4
+        with self.assertRaisesRegex(ValueError, "tick cap 4.*3-sample input tape"):
             CASE.replay(self.args)
         self.assertFalse(self.args.destination.exists())
 
