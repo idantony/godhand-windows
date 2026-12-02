@@ -247,7 +247,7 @@ struct gh_startup_host {
     gh_game_system_menu system_menu;
     gh_game_scene_exit scene_exit;
     gh_sound_scene_exit sound_exit;
-    gh_soft_reset soft_reset;int soft_reset_active;uint64_t soft_reset_boundary;
+    gh_soft_reset soft_reset;int soft_reset_active,soft_reset_sound_started;uint64_t soft_reset_boundary;
 #ifdef GH_NATIVE_STARTUP_QA
     gh_qa_title_audio_checkpoint qa_title_audio_hold;
     gh_qa_sound_exit_tape qa_sound_exit_tape;
@@ -2973,6 +2973,99 @@ fprintf(stderr,"%s {\"tick\":%llu,\"main\":%u,\"phase\":%u,\"room\":%u,\"next_ro
     (unsigned)(known&&owners.title!=NULL),(unsigned)(known&&owners.cockpit!=NULL),h->voices?gh_se_voice_active_nodes(h->voices):0);
 }
 #endif
+static void host_update_sound(gh_startup_host *h)
+{
+    if(h->phase==GH_HOST_RUNNING && h->continuation.enabled && h->sound_scene.startup_bound){
+        gh_sound_scene_status scene=gh_sound_scene_tick_002caf28(&h->sound_scene,&h->work,h->game_children);
+        if(scene){
+            if(scene==GH_SOUND_SCENE_UNSUPPORTED){
+                entry_frontier(h,h->sound_scene.frontier?h->sound_scene.frontier:0x2caf28,0,scene);h->phase=GH_HOST_FRONTIER;
+            }else{
+                fprintf(stderr,"Native audio scene update failed (%d at %08X)\n",(int)scene,h->sound_scene.frontier);
+                failure(h,GH_HOST_AUDIO,scene);h->phase=GH_HOST_FAILED;
+            }
+        }
+    }
+    if(h->phase==GH_HOST_RUNNING && h->bgm){
+        /* Actual second callee of2CA470, before its later SE flush. Other
+         * sound sub-updates are not silently implemented by this subset. */
+        gh_bgm_status bgm=gh_bgm_requests_update_002d0938(h->bgm,&h->work);
+        if(bgm){
+            if(bgm==GH_BGM_UNSUPPORTED){
+                uint32_t frontier=gh_bgm_requests_frontier(h->bgm);
+                entry_frontier(h,frontier?frontier:0x2d0938,0,bgm);h->phase=GH_HOST_FRONTIER;
+            }else{
+                fprintf(stderr,"Native BGM update failed (%d at %08X)\n",(int)bgm,gh_bgm_requests_frontier(h->bgm));
+                failure(h,GH_HOST_AUDIO,bgm);h->phase=GH_HOST_FAILED;
+            }
+        }
+    }
+    if(h->phase==GH_HOST_RUNNING && h->voices){
+        gh_voice_status audio=gh_sound_control_flush_se_002ca5d8(&h->sound_control,h->voices);
+        if(audio==GH_VOICE_UNSUPPORTED){
+            uint32_t frontier=gh_se_voice_frontier(h->voices);
+            entry_frontier(h,frontier?frontier:0x2ca5d8,
+                frontier&&frontier<0x100000?"snddrv.irx":NULL,audio);
+            h->phase=GH_HOST_FRONTIER;
+        }else if(audio){
+            fprintf(stderr,"Native sound effects update failed (%d at %08X)\n",(int)audio,gh_se_voice_frontier(h->voices));
+            failure(h,GH_HOST_AUDIO,audio);h->phase=GH_HOST_FAILED;
+        }
+    }
+    if(h->phase==GH_HOST_RUNNING && h->enemy_banks){
+        /* Actual2CA558 visits52 bank loads after the original voice updates. */
+        gh_enemy_se_status bank=gh_enemy_se_banks_update_002cf440(h->enemy_banks);
+        if(bank){entry_frontier(h,gh_enemy_se_frontier(h->enemy_banks)?gh_enemy_se_frontier(h->enemy_banks):0x2cf440,0,bank);h->phase=GH_HOST_FRONTIER;}
+    }
+    if(h->phase==GH_HOST_RUNNING&&h->event_audio.control){
+        // Original 2CA558 updates channel 1 after the SE bank loop.
+        gh_game_event_status audio=gh_event_audio_channel1_tick_002d0068(&h->event_audio);
+        if(audio){
+            entry_frontier(h,h->event_audio.frontier?h->event_audio.frontier:0x2d0068,0,audio);
+            h->phase=GH_HOST_FRONTIER;
+        }
+    }
+}
+
+static gh_reset_status soft_reset_sound(gh_startup_host *h,int *detail,uint32_t *frontier)
+{
+ if(!h->soft_reset_sound_started){
+  gh_sound_scene_exit shutdown={0};
+  gh_sound_exit_status sound=gh_sound_scene_exit_bind(&shutdown,&h->sound_scene,h->bgm,h->voices);
+#ifdef GH_NATIVE_STARTUP_QA
+  unsigned voices_before=gh_se_voice_active_nodes(h->voices),music_before=gh_bgm_requests_active(h->bgm);
+  uint32_t flags_before=h->sound_control.flags_ac;
+#endif
+  if(!sound)sound=gh_sound_shutdown_release_linked(&shutdown);
+#ifdef GH_NATIVE_STARTUP_QA
+  fprintf(stderr,"QA_SOFT_RESET_AUDIO {\"tick\":%llu,\"se_before\":%u,\"se_after\":%u,\"bgm_before\":%u,\"bgm_after\":%u,\"bgm_pending\":%u,\"flags_ac_before\":%u,\"flags_ac_after\":%u,\"status\":%u}\n",
+   (unsigned long long)h->ticks,voices_before,gh_se_voice_active_nodes(h->voices),music_before,
+   gh_bgm_requests_active(h->bgm),gh_bgm_requests_pending(h->bgm),flags_before,h->sound_control.flags_ac,(unsigned)sound);
+#endif
+  if(sound){
+   *detail=shutdown.detail?shutdown.detail:(int)sound;
+   *frontier=shutdown.frontier;
+   return sound==GH_SOUND_EXIT_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+  }
+  int accepted=0;
+  *detail=gh_se_voice_request_stop_00375050(h->voices,0,0,&accepted);
+  if(*detail){*frontier=0x375050;return GH_RESET_FAILED;}
+  h->soft_reset_sound_started=1;
+#ifdef GH_NATIVE_STARTUP_QA
+  fprintf(stderr,"QA_SOFT_RESET_DRIVER {\"tick\":%llu,\"global_stop_accepted\":%d,\"kind1_busy\":%d}\n",
+   (unsigned long long)h->ticks,accepted,gh_se_voice_driver_busy_00375180(h->voices));
+#endif
+ }
+ if(gh_se_voice_driver_busy_00375180(h->voices)){
+  host_update_sound(h);
+  if(h->phase==GH_HOST_RUNNING)return GH_RESET_PENDING;
+  *detail=h->subsystem_error;*frontier=h->unavailable_entry?h->unavailable_entry:0x2ca470;
+  return h->phase==GH_HOST_FRONTIER?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+ }
+ *frontier=0x2ca148;
+ return GH_RESET_UNSUPPORTED;
+}
+
 static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned argument,
  int *ready,uint32_t *frontier)
 {
@@ -2997,36 +3090,7 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
    if(detail||v.native_player){result=GH_RESET_UNSUPPORTED;break;}}
  }else if(!pc)h->work.flags&=UINT32_C(0xf5ffff75);
  else if(pc==0x3076e0)gh_screen_fade_kill_003076e0(&h->fade);
- else if(pc==0x2ca040){
-  gh_sound_scene_exit shutdown={0};
-  gh_sound_exit_status sound=gh_sound_scene_exit_bind(&shutdown,&h->sound_scene,h->bgm,h->voices);
-#ifdef GH_NATIVE_STARTUP_QA
-  unsigned voices_before=gh_se_voice_active_nodes(h->voices),music_before=gh_bgm_requests_active(h->bgm);
-  uint32_t flags_before=h->sound_control.flags_ac;
-#endif
-  if(!sound)sound=gh_sound_shutdown_release_linked(&shutdown);
-#ifdef GH_NATIVE_STARTUP_QA
-  fprintf(stderr,"QA_SOFT_RESET_AUDIO {\"tick\":%llu,\"se_before\":%u,\"se_after\":%u,\"bgm_before\":%u,\"bgm_after\":%u,\"bgm_pending\":%u,\"flags_ac_before\":%u,\"flags_ac_after\":%u,\"status\":%u}\n",
-   (unsigned long long)h->ticks,voices_before,gh_se_voice_active_nodes(h->voices),music_before,
-   gh_bgm_requests_active(h->bgm),gh_bgm_requests_pending(h->bgm),flags_before,h->sound_control.flags_ac,(unsigned)sound);
-#endif
-  if(sound){detail=shutdown.detail?shutdown.detail:(int)sound;*frontier=shutdown.frontier;
-   result=sound==GH_SOUND_EXIT_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;}
-  else{
-   int accepted=0;
-   detail=gh_se_voice_request_stop_00375050(h->voices,0,0,&accepted);
-   if(detail){*frontier=0x375050;result=GH_RESET_FAILED;}
-   else{
-    int busy=gh_se_voice_driver_busy_00375180(h->voices);
-#ifdef GH_NATIVE_STARTUP_QA
-    fprintf(stderr,"QA_SOFT_RESET_DRIVER {\"tick\":%llu,\"global_stop_accepted\":%d,\"kind1_busy\":%d}\n",
-     (unsigned long long)h->ticks,accepted,busy);
-#endif
-    *frontier=busy?0x2ca470:0x2ca148;
-    result=GH_RESET_UNSUPPORTED;
-   }
-  }
- }
+ else if(pc==0x2ca040)result=soft_reset_sound(h,&detail,frontier);
  else {result=GH_RESET_UNSUPPORTED;*frontier=pc;}
 #ifdef GH_NATIVE_STARTUP_QA
  const int trace=1;
@@ -3147,56 +3211,7 @@ gh_host_phase gh_startup_host_tick(gh_startup_host *h)
     if(h->scene_frame_pending&&!h->error){++h->scene_frame_serial;h->scene_frame_ready=1;h->scene_frame_pending=0;}
     e=gh_dvd_pump(&h->dvd);
     if(e) {failure(h,GH_HOST_DISC,(int)e);h->phase=GH_HOST_FAILED;}
-    if(h->phase==GH_HOST_RUNNING && h->continuation.enabled && h->sound_scene.startup_bound){
-        gh_sound_scene_status scene=gh_sound_scene_tick_002caf28(&h->sound_scene,&h->work,h->game_children);
-        if(scene){
-            if(scene==GH_SOUND_SCENE_UNSUPPORTED){
-                entry_frontier(h,h->sound_scene.frontier?h->sound_scene.frontier:0x2caf28,0,scene);h->phase=GH_HOST_FRONTIER;
-            }else{
-                fprintf(stderr,"Native audio scene update failed (%d at %08X)\n",(int)scene,h->sound_scene.frontier);
-                failure(h,GH_HOST_AUDIO,scene);h->phase=GH_HOST_FAILED;
-            }
-        }
-    }
-    if(h->phase==GH_HOST_RUNNING && h->bgm){
-        /* Actual second callee of2CA470, before its later SE flush. Other
-         * sound sub-updates are not silently implemented by this subset. */
-        gh_bgm_status bgm=gh_bgm_requests_update_002d0938(h->bgm,&h->work);
-        if(bgm){
-            if(bgm==GH_BGM_UNSUPPORTED){
-                uint32_t frontier=gh_bgm_requests_frontier(h->bgm);
-                entry_frontier(h,frontier?frontier:0x2d0938,0,bgm);h->phase=GH_HOST_FRONTIER;
-            }else{
-                fprintf(stderr,"Native BGM update failed (%d at %08X)\n",(int)bgm,gh_bgm_requests_frontier(h->bgm));
-                failure(h,GH_HOST_AUDIO,bgm);h->phase=GH_HOST_FAILED;
-            }
-        }
-    }
-    if(h->phase==GH_HOST_RUNNING && h->voices){
-        gh_voice_status audio=gh_sound_control_flush_se_002ca5d8(&h->sound_control,h->voices);
-        if(audio==GH_VOICE_UNSUPPORTED){
-            uint32_t frontier=gh_se_voice_frontier(h->voices);
-            entry_frontier(h,frontier?frontier:0x2ca5d8,
-                frontier&&frontier<0x100000?"snddrv.irx":NULL,audio);
-            h->phase=GH_HOST_FRONTIER;
-        }else if(audio){
-            fprintf(stderr,"Native sound effects update failed (%d at %08X)\n",(int)audio,gh_se_voice_frontier(h->voices));
-            failure(h,GH_HOST_AUDIO,audio);h->phase=GH_HOST_FAILED;
-        }
-    }
-    if(h->phase==GH_HOST_RUNNING && h->enemy_banks){
-        /* Actual2CA558 visits52 bank loads after the original voice updates. */
-        gh_enemy_se_status bank=gh_enemy_se_banks_update_002cf440(h->enemy_banks);
-        if(bank){entry_frontier(h,gh_enemy_se_frontier(h->enemy_banks)?gh_enemy_se_frontier(h->enemy_banks):0x2cf440,0,bank);h->phase=GH_HOST_FRONTIER;}
-    }
-    if(h->phase==GH_HOST_RUNNING&&h->event_audio.control){
-        // Original 2CA558 updates channel 1 after the SE bank loop.
-        gh_game_event_status audio=gh_event_audio_channel1_tick_002d0068(&h->event_audio);
-        if(audio){
-            entry_frontier(h,h->event_audio.frontier?h->event_audio.frontier:0x2d0068,0,audio);
-            h->phase=GH_HOST_FRONTIER;
-        }
-    }
+    host_update_sound(h);
     if(h->phase==GH_HOST_RUNNING && h->startup_returned) {
         for(i=0;i<4;++i)if(h->records[i].running)active=1;
         if(!active)h->phase=h->error==GH_HOST_ENTRY_UNAVAILABLE?GH_HOST_FRONTIER:GH_HOST_COMPLETE;

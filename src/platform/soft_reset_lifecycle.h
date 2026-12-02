@@ -24,6 +24,7 @@ static inline gh_reset_status gh_soft_reset_step(gh_soft_reset *s,uint64_t bound
   if(pc==0x395398){s->operation++;s->waiting=1;s->wait_boundary=boundary;return GH_RESET_PENDING;}
   int ready=0;uint32_t frontier=0;unsigned arg=pc==0x2d59f0?s->operation-6:0;
   gh_reset_status status=call(context,pc,arg,&ready,&frontier);
+  if(status==GH_RESET_PENDING){s->waiting=1;s->wait_boundary=boundary;return status;}
   if(status){s->frontier=frontier?frontier:pc;return status;}
   if(pc==0x2b4e48&&!ready){s->operation=11;continue;}
   s->operation++;
