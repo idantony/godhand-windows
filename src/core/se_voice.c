@@ -3028,6 +3028,7 @@ static int item_drop_profile(const struct voice *v)
 static int scene_door_open_profile(const struct voice *v);
 static int r103_roulette_windup_cue(const struct voice *voice);
 static unsigned room_prop_break_profile(const struct voice *v);
+static int r102_om310_rocker_profile(const struct voice *,int16_t,int16_t,const uint8_t *,const uint8_t *);
 
 static int r105_gate_loop_descriptor(const uint8_t *p)
 {
@@ -3504,6 +3505,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int recovery=recovery_footing_profile(candidate,p,descriptor.data);
  const int door=scene_door_open_profile(candidate);
  const unsigned prop_break_room=room_prop_break_profile(candidate);
+ const int om310_rocker=r102_om310_rocker_profile(candidate,bank,program,p,NULL);
+ if(om310_rocker&&!r102_om310_rocker_profile(candidate,bank,program,p,descriptor.data))return PCM_UNSUPPORTED();
  const int item_drop=item_drop_profile(candidate);
  if(item_drop&&(w(descriptor.data)!=(program==0xfc?0x8a7c0u:0x7ad70u)||w(descriptor.data+4)!=16000||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
@@ -3666,7 +3669,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     devil_spawn||devil_rise||devil_idle||devil_ranged||devil_retreat||em0a_attack_voice||
     close_impact||hurt5_impact||ground_impact||item_drop||player_weapon_impact||pressure_cue||grenade_cue||ticket||mount_fall_sample)candidate->combat_profile=1;
  /* The admitted cue keeps its spatial mix when 2CE488 detaches the actor. */
- candidate->door_spatial=(uint8_t)(door||prop_break_room);
+ candidate->door_spatial=(uint8_t)(door||prop_break_room||om310_rocker);
  rate=w(descriptor.data+4);if(rate<1000 || rate>48000)return unsupported(s,0x38e4);
  candidate->info.pitch_q12=selected_pitch?selected_pitch:(uint16_t)((uint64_t)rate*4096/48000);
  result=gh_audio_decode_ps_adpcm(tail.data,tail.size,&candidate->pcm);if(result){s->frontier=0x35fc;return result;}
@@ -4356,6 +4359,25 @@ static int scene_door_open_profile(const struct voice *v)
 }
 
 /* Room props submit their authored positional SES cue. */
+/* 18F618 passes self, owner NULL and cParts NULL: native root part -1.
+ * Canonical OM310 registration/resource ownership comes from its factory,
+ * not from a room-wide actor-kind or an arbitrary copied model. */
+static int r102_om310_rocker_profile(const struct voice *v,int16_t bank,int16_t program,
+ const uint8_t *p,const uint8_t *sample)
+{
+ if(!v||!v->source_owner||!v->model||!v->model->work||v->model->work->room!=0x102||
+    !v->model->root.bytes||v->model->root.size<0x920||v->part_index!=-1||
+    v->requested_bank!=2||bank!=2||v->info.bank!=2||v->requested_program!=7||program!=7||
+    v->info.program!=7||v->model->root.original_vtable214!=0x423e48u||
+    w(v->model->root.bytes+0x214)!=0x423e48u||h(v->model->root.bytes+0x2fe)!=0x310||
+    !gh_om310_rocker_factory(v->model))return 0;
+ return w(p)==0x00070002u&&w(p+4)==0x02170003u&&w(p+8)==0x254u&&
+    w(p+12)==0x00200000u&&w(p+16)==0x007f007fu&&w(p+20)==0x005a0040u&&
+    w(p+24)==0x0080ff00u&&!w(p+28)&&w(p+32)==0x00030004u&&
+    w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)&&
+    (!sample||(!w(sample)&&w(sample+4)==16000u&&w(sample+8)==0x5fc080ffu&&!w(sample+12)));
+}
+
 static unsigned room_prop_break_profile(const struct voice *v)
 {
  const uint8_t *p=v->descriptor;
@@ -4481,7 +4503,8 @@ static gh_voice_status attached_duplicate(gh_se_voice_engine *s,struct voice *ca
  *suppressed=0;
  if(!candidate->descriptor[0x22])return GH_VOICE_OK;
  if((candidate->info.bank!=2||candidate->info.program!=10||candidate->descriptor[0x22]!=3)&&
-    !scene_door_open_profile(candidate)&&!room_prop_break_profile(candidate)&&!item_drop_profile(candidate)&&
+    !scene_door_open_profile(candidate)&&!room_prop_break_profile(candidate)&&
+    !r102_om310_rocker_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&!item_drop_profile(candidate)&&
     !core_grab_sequence(candidate)&&!core_heavy_recoil_sequence(candidate)&&!r103_dialogue_clip(s,candidate)&&!r103_roulette_windup_cue(candidate)&&
     !emad_room_loop(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor)){
   if(!r101_om364_one_shot(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&

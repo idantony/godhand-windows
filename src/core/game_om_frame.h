@@ -82,6 +82,7 @@ gh_object_step_status gh_om_frame_model_at(const gh_om_frame_state *,gh_actor_mo
 gh_object_step_status gh_om_factory_model_at(const gh_om_factory *,uint32_t handle,gh_actor_model **out);
 const gh_om_factory *gh_om309_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om304_break_factory(const gh_actor_model *);
+const gh_om_factory *gh_om310_rocker_factory(const gh_actor_model *);
 const gh_om_factory *gh_om_fragment_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om338_break_factory(const gh_actor_model *);
 /* Resolve the registered OM338 owner from its canonical factory/model-root

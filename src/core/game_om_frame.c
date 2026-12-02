@@ -1033,6 +1033,67 @@ static gh_object_step_status om_break_segment_group(gh_om_frame_state *s,gh_acto
  return GH_OBJSTEP_OK;
 }
 
+/* Native binding for the MIT cOmRocker in 0e4ab641:src/cod/0018f618.c.
+ * The frame owns the resumable sound call. The actor owns all six swing ticks. */
+static gh_object_step_status om310_rock(gh_om_frame_state *s,gh_static_transform_policy policy,uint32_t *f)
+{
+ uint8_t *p=s->object->view.bytes;
+ if(policy!=GH_STATIC_BINARY32_REFERENCE||s->object->view.size<0x920)
+  return fail(s,0x18f618,f,GH_OBJSTEP_UNSUPPORTED);
+ if(p[0x2f5]==0){
+  if(!s->runtime.break_sound)return fail(s,0x2cba48,f,GH_OBJSTEP_UNSUPPORTED);
+  if(!s->runtime.init||s->runtime.init!=common(s)->bindings->init)
+   return fail(s,0x31d020,f,GH_OBJSTEP_ARGUMENT);
+  if(!s->special_phase){
+   gh_actor_model *model=NULL;
+   if(gh_om_frame_model_at(s,&model))return fail(s,0x2cba48,f,GH_OBJSTEP_ARGUMENT);
+   const gh_motion_sound_request sound={.model=model,.actor=&s->object->view,.bank=2,.program=7};
+   uint32_t handle=0,pc=0;
+   const gh_actor_motion_status status=s->runtime.break_sound(s->runtime.context,&sound,&handle,&pc);
+   if(status)return fail(s,pc?pc:0x2cba48,f,status==GH_ACTOR_MOTION_UNSUPPORTED?
+                        GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE);
+   s->special_phase=1;
+  }
+  float knock[3],direction[3];
+  memcpy(knock,p+0x5c0,sizeof knock);
+  if(gh_om_unit_direction(knock,direction))return fail(s,0x101e28,f,GH_OBJSTEP_UNSUPPORTED);
+  for(unsigned i=0;i<3;i++)direction[i]=mul(direction[i],0.04f);
+  gh_game_mt *random=&s->runtime.init->random;
+  direction[0]=add(direction[0],mul(fragment_random(random,0),0.01f));
+  direction[2]=add(direction[2],mul(fragment_random(random,0),0.01f));
+  memcpy(p+0x660,direction,sizeof direction);
+  put(p+0x670,0x3cd67750);
+  sh(p+0x650,2);
+  sh(p+0x652,0);
+  p[0x2f5]=1;
+  p[0x2f6]=p[0x2f7]=0;
+ }
+ if(p[0x2f5]!=1)return GH_OBJSTEP_OK;
+ const float speed=number(p+0x670);
+ float angle;
+ if(gh_id_angle_reference_001f7d48(add(number(p+0x100),speed),&angle))
+  return fail(s,0x1f7d48,f,GH_OBJSTEP_UNSUPPORTED);
+ memcpy(p+0x100,&angle,sizeof angle);
+ float damped=mul(speed,0.9f);
+ const uint16_t remaining=(uint16_t)(half(p+0x650)-1u);
+ sh(p+0x650,remaining);
+ if((int16_t)remaining<=0){
+  const uint16_t swings=half(p+0x652);
+  if((int16_t)swings<2){
+   sh(p+0x652,(uint16_t)(swings+1u));
+   damped=-damped;
+   sh(p+0x650,2);
+   p[0x2f6]=p[0x2f7]=0;
+  }else{
+   put(p+0x100,0);
+   put(p+0x108,0);
+   memset(p+0x2f4,0,4);
+  }
+ }
+ memcpy(p+0x670,&damped,sizeof damped);
+ return GH_OBJSTEP_OK;
+}
+
 static gh_object_step_status om307_sound(gh_om_frame_state *s,gh_actor_model *model,uint32_t *f)
 {
  if(!s->runtime.break_sound)return fail(s,0x2cba48,f,GH_OBJSTEP_UNSUPPORTED);
@@ -2944,6 +3005,11 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   } else if (fragments(s->object)) {
    s->phase = 3;
   }
+  else if(s->object->source.type==0x310&&p[0x2f4]==1){
+   const gh_object_step_status status=om310_rock(s,policy,f);
+   if(status)return status;
+   s->phase=4;
+  }
   else if(s->object->source.type==0x325&&p[0x2f4]==1){
    if(!p[0x2f5]){
     sh(p+0x654,15);
@@ -3148,6 +3214,27 @@ const gh_om_factory *gh_om_fragment_break_factory(const gh_actor_model *model)
     half(model->root.bytes+0x2fe)==0x304||model->native_identity!=model||!model->pools)return NULL;
  const gh_room_object_binding *binding=fragment_break_binding(model->pools,&model->root,model);
  return binding?binding->owner:NULL;
+}
+
+const gh_om_factory *gh_om310_rocker_factory(const gh_actor_model *model)
+{
+ if(!model||model->native_identity!=model||!model->pools||!model->root.bytes||
+    model->root.original_vtable214!=0x423e48||model->root.size!=0x920)return NULL;
+ const gh_room_pools *pools=model->pools;
+ if(!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return NULL;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *binding=&pools->objects[i];
+  if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->owner||!binding->object)continue;
+  const gh_om_object *o=binding->object;
+  if(o->view.bytes!=model->root.bytes||o->source.type!=0x310||o->runtime_created||
+     !o->source.bytes||!o->registered||o->stage!=7||o->handle!=binding->handle||
+     !o->resource.bytes||o->resource.kind!=0x310||!o->resource.file_extent_known||
+     !o->resource.file_extent||o->resource.file_extent>o->resource.size)continue;
+  gh_actor_model *registered=NULL;
+  if(!gh_om_factory_model_at(binding->owner,binding->handle,&registered)&&registered==model)
+   return binding->owner;
+ }
+ return NULL;
 }
 
 const gh_om_factory *gh_om309_break_factory(const gh_actor_model *model)

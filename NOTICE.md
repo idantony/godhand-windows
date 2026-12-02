@@ -7,6 +7,10 @@ The upstream copyright notice and license are retained in
 `src/core/LICENSE.upstream`. Native adaptations are identified in the source
 and provenance notes.
 
+The native OM310 rocking-object adapter in `src/core/game_om_frame.c` also
+ports MIT-licensed code by Lucas Picoli and the god-hand-decomp contributors.
+Its source is [func_0018F618 at 0e4ab641](https://github.com/LucasPicoli/god-hand-decomp/blob/0e4ab641d3f642e9f168b8f60452910f512a5f25/src/cod/0018f618.c).
+
 `src/platform/disc.c` is an independent implementation informed by the verified
 ISO9660/AFS/FST layout and that project's MIT-licensed format research.
 `src/rooms/r207.c` reconstructs the small room module from the user's own input;

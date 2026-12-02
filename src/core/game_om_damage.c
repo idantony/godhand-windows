@@ -19,12 +19,24 @@ gh_om_damage_status gh_om_classify_damage_001b7568(const gh_title_player_view*v,
  }
  if((uint32_t)(attack-8)<4||attack==0x1c||attack==0x30||attack==0x52)put(p+0x5b4,word(p+0x5b4)|4u);return GH_OM_DAMAGE_OK;
 }
+gh_om_damage_status gh_om_unit_direction(const float in[3],float out[3])
+{
+ if(!in||!out)return GH_OM_DAMAGE_ARGUMENT;
+ for(unsigned i=0;i<3;i++)if(!isfinite(in[i]))return GH_OM_DAMAGE_NUMERIC;
+ const float xy=add(mul(in[0],in[0]),mul(in[1],in[1]));
+ const float length=sqrtf(add(xy,mul(in[2],in[2])));
+ if(!isfinite(length))return GH_OM_DAMAGE_NUMERIC;
+ if(length==0)memset(out,0,3*sizeof(float));
+ else{
+  const float inverse=divide(1,length);
+  for(unsigned i=0;i<3;i++)out[i]=mul(in[i],inverse);
+ }
+ return GH_OM_DAMAGE_OK;
+}
 static gh_om_damage_status force(gh_om_damage_call*c,const gh_title_player_view*v,gh_static_transform_policy policy,uint32_t*f){
  if(policy!=GH_STATIC_BINARY32_REFERENCE)return fail(f,0x101e28,GH_OM_DAMAGE_UNSUPPORTED);
  fenv_t env;if(feholdexcept(&env))return fail(f,0x101e28,GH_OM_DAMAGE_NUMERIC);if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return fail(f,0x101e28,GH_OM_DAMAGE_NUMERIC);}
- gh_om_damage_status e=GH_OM_DAMAGE_OK;float out[3]={0,0,0},sum=0;
- for(unsigned i=0;i<3;i++)if(!isfinite(c->direction[i])){e=GH_OM_DAMAGE_NUMERIC;break;}
- if(!e){sum=add(add(mul(c->direction[0],c->direction[0]),mul(c->direction[1],c->direction[1])),mul(c->direction[2],c->direction[2]));float len=sqrtf(sum);if(!isfinite(len))e=GH_OM_DAMAGE_NUMERIC;else if(len>0){float inverse=divide(1,len);for(unsigned i=0;i<3;i++)out[i]=mul(c->direction[i],inverse);}}
+ float out[3];gh_om_damage_status e=gh_om_unit_direction(c->direction,out);
  int64_t damage=signed_word(c->damage_bits);if(damage>60)damage=60;if(damage<-16777216)e=GH_OM_DAMAGE_UNSUPPORTED;
  if(!e){float factor=(float)damage;for(unsigned i=0;i<3;i++){out[i]=mul(out[i],factor);if(!isfinite(out[i]))e=GH_OM_DAMAGE_NUMERIC;}}
  if(fesetenv(&env))e=GH_OM_DAMAGE_NUMERIC;if(e)return fail(f,damage<-16777216?0x1b74f8:0x101e28,e);memcpy(v->bytes+0x5c0,out,12);return GH_OM_DAMAGE_OK;
