@@ -9620,3 +9620,16 @@ gh_game_services_status gh_game_services_tutorial_owner(const gh_game_services *
     s->tutorial.b.dvd!=s->b.assets->dvd))return GH_SERVICES_ARGUMENT;
  return gh_cockpit_tutorial_heap_owner(&s->tutorial,s->b.assets->heap,out,bytes)?GH_SERVICES_ASSET:GH_SERVICES_OK;
 }
+
+gh_game_services_status gh_game_services_default_room_work_owners(const gh_game_services *s,gh_r207_allocation out[2])
+{
+ if(!s||!out||!s->b.assets||!s->b.assets->heap)return GH_SERVICES_ARGUMENT;
+ out[0]=out[1]=(gh_r207_allocation){0};
+ const gh_r207_allocation owners[2]={s->r100.work,s->r101_work};
+ if(owners[0].pointer&&owners[0].pointer==owners[1].pointer)return GH_SERVICES_ASSET;
+ for(unsigned i=0;i<2;i++)if(owners[i].pointer){size_t bytes;
+  if(owners[i].owner!=s->b.assets->heap||(i==0&&s->r100.heap!=s->b.assets->heap)||
+     gh_heap_allocation_bytes(s->b.assets->heap,owners[i],&bytes)||(i==0&&bytes!=12))return GH_SERVICES_ASSET;
+ }
+ out[0]=owners[0];out[1]=owners[1];return GH_SERVICES_OK;
+}

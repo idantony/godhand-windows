@@ -137,9 +137,9 @@ static gh_reset_status gh_startup_external_arena_guard(const gh_startup_host *h,
  if(h->services){
   if(gh_game_services_get_scene_view(h->services,&scene))return GH_RESET_FAILED;
   if(scene.room_pack)ARENA_OWNER(scene.room_pack->allocation,0x754220,0x2a94f0,"live RoomPack754220");
-  gh_r207_allocation r101;
-  if(gh_game_services_r101_work_owner(h->services,&r101))return GH_RESET_FAILED;
-  ARENA_OWNER(r101,0x754220,0x30ee08,"R101 REL100 default754220 work");
+  gh_r207_allocation room_work[2];
+  if(gh_game_services_default_room_work_owners(h->services,room_work))return GH_RESET_FAILED;
+  for(unsigned i=0;i<2;i++)ARENA_OWNER(room_work[i],0x754220,0x30ee08,"Room REL default754220 work");
   gh_r207_allocation tutorial;size_t tutorial_bytes;
   if(gh_game_services_tutorial_owner(h->services,&tutorial,&tutorial_bytes))return GH_RESET_FAILED;
   /*14706C/147088 pass754220 to200CB0;147188 only detaches its UI.
