@@ -4,12 +4,15 @@ This checks overwriting an existing record, not first save into an empty slot.
 Other valid slots targeting the same room are rejected: present_mask proves
 presence, not which record was selected; this receipt schema has no slot cursor.
 
+The optional check-run subcommand reuses the same process evidence for a
+single ordinary zero-argument run, including an initially empty profile.
 No launch, build or disc reads. Receipts are trusted unsigned local evidence.
 """
 import argparse
 import hashlib
 import importlib.util
 import json
+import math
 from pathlib import Path, PurePosixPath
 import re
 import stat
@@ -23,8 +26,8 @@ spec.loader.exec_module(proof)
 require = proof.require
 
 
-def manifest(value, label):
-    require(isinstance(value, dict) and value, f"missing/nonempty {label}")
+def manifest(value, label, *, allow_empty=False):
+    require(isinstance(value, dict) and (value or allow_empty), f"missing/nonempty {label}")
     result = {}
     for name, digest in value.items():
         require(isinstance(name, str), f"invalid path in {label}")
@@ -115,7 +118,40 @@ def trace_rows(path):
     return rows
 
 
-def process_evidence(path, inputs, role):
+def test_volume_evidence(path, process):
+    """Only actual per-session GetMasterVolume readbacks prove test gain."""
+    environment = process.get("environment_overrides", {})
+    requested = environment.get("GODHAND_TEST_VOLUME_PERCENT") if isinstance(environment, dict) else None
+    require(requested in (None, "10"), "unsupported test-volume environment value")
+    records = []
+    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        if not line.startswith("NATIVE_TEST_SESSION_VOLUME "):
+            continue
+        try:
+            row = json.loads(line.split(" ", 1)[1])
+        except ValueError as error:
+            raise proof.ProofError(f"invalid test-volume record at line {number}") from error
+        require(isinstance(row, dict) and row.get("status") == "applied", "test session volume error/missing applied status")
+        require(type(row.get("pid")) is int and row["pid"] == process["pid"] and
+                type(row.get("requested_percent")) is int and row["requested_percent"] == 10 and
+                row.get("backend") in ("xaudio2", "adx", "movie"), "test volume owner/request/backend mismatch")
+        require(type(row.get("matched_sessions")) is int and row["matched_sessions"] > 0 and
+                type(row.get("readback_count")) is int and row["readback_count"] == row["matched_sessions"] and
+                type(row.get("muted_sessions")) is int and row["muted_sessions"] == 0,
+                "test volume lacks complete unmuted session readbacks")
+        for key in ("session_gain", "min_session_gain", "max_session_gain"):
+            value = row.get(key)
+            require(type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 1 and
+                    abs(value - 0.1) <= 0.000001, "test volume actual gain is not10percent")
+        require(row["min_session_gain"] <= row["session_gain"] <= row["max_session_gain"],
+                "test volume readback range mismatch")
+        records.append(row)
+    return dict(status="verified-readback" if records else "not-recorded",
+                requested_environment_percent=10 if requested else None,
+                records=records)
+
+
+def process_evidence(path, inputs, role, *, allow_empty_profile=False):
     process, fact = inputs.report(path)
     argv = process.get("argv")
     require(isinstance(argv, list) and len(argv) == 1 and isinstance(argv[0], str),
@@ -156,12 +192,13 @@ def process_evidence(path, inputs, role):
     require(all(isinstance(row.get("input"), dict) and
                 row["input"].get("synthetic") is False for row in rows),
             f"{role} trace contains missing/synthetic input")
-    before = manifest(process.get("profile_before"), role + ".profile_before")
-    after = manifest(process.get("profile_after"), role + ".profile_after")
+    volume = test_volume_evidence(stderr, process)
+    before = manifest(process.get("profile_before"), role + ".profile_before", allow_empty=allow_empty_profile)
+    after = manifest(process.get("profile_after"), role + ".profile_after", allow_empty=allow_empty_profile)
     outcome = process.get("route_outcome")
     require(isinstance(outcome, dict), f"missing {role}.route_outcome")
     return dict(process=process, fact=fact, terminal=terminal,
-                rows=rows, before=before, after=after, outcome=outcome, exe=exe)
+                rows=rows, before=before, after=after, outcome=outcome, exe=exe, volume=volume)
 
 
 def validate(write_path, read_path, profile, record, room):
@@ -254,6 +291,7 @@ def validate(write_path, read_path, profile, record, room):
     return dict(status="passed", scope="ordinary existing-slot overwrite/normal quit/separate-process reload only",
                 specified_slot=slot, alternate_records=alternate_records,
                 exe_sha256=wp["exe_sha256"], write_pid=wp["pid"], read_pid=rp["pid"],
+                write_volume=write["volume"], read_volume=read["volume"],
                 profile=str(profile), changed_files=changed, record=saved,
                 read_target_first_tick=target[0]["tick"], read_target_last_tick=target[-1]["tick"],
                 read_target_presents=target[-1]["scene_presents"] - target[0]["scene_presents"],
@@ -263,7 +301,198 @@ def validate(write_path, read_path, profile, record, room):
                              "No fresh-user progression, pixel screenshot or full-room playability claim."])
 
 
+def check_unchanged_directory(path, expected, existed, inputs, label, *, allow_created_empty=False):
+    require(type(existed) is bool, f"missing {label} existence witness")
+    try:
+        metadata = regular(path)
+    except FileNotFoundError:
+        actual_exists, actual = False, {}
+    else:
+        require(stat.S_ISDIR(metadata.st_mode), f"{label} is not a directory")
+        actual_exists, actual = True, disk_manifest(path, inputs)
+    created_empty = allow_created_empty and not existed and actual_exists and not expected and not actual
+    require((actual_exists == existed or created_empty) and actual == expected, f"{label} changed on disk")
+    return dict(path=str(path), existed_before=existed, exists_now=actual_exists,
+                created_empty_directory=created_empty, files=actual)
+
+
+def check_owned_events(run, close_tick):
+    process, rows = run["process"], run["rows"]
+    require(type(close_tick) is int and close_tick > 0 and close_tick == rows[-1]["tick"],
+            "planned close tick differs from actual terminal tick")
+    require(type(process.get("hwnd")) is int and process["hwnd"] > 0 and
+            process.get("visible") is True and type(process.get("child_token_is_elevated")) is int and
+            process["child_token_is_elevated"] == 0, "missing visible non-elevated window witness")
+    require(isinstance(process.get("desktop"), str) and process["desktop"], "missing desktop witness")
+    checks, events = process.get("window_owner_checks"), process.get("events")
+    require(isinstance(checks, list) and checks and isinstance(events, list) and events,
+            "missing owned-window or posted-input evidence")
+    posted, close = [], []
+    by_tick = {row["tick"]: row for row in rows}
+    for check in checks:
+        require(isinstance(check, dict) and check.get("pid") == process["pid"] and
+                type(check.get("pid")) is int and check.get("hwnd") == process["hwnd"] and
+                type(check.get("hwnd")) is int and check.get("class") == "GodHandNativeWindowHost" and
+                check.get("visible") is True and check.get("desktop") == process["desktop"],
+                "window ownership witness mismatch")
+        tick = check.get("trace_tick")
+        if tick is None:
+            require(check.get("reason") == "keyboard-post" and check.get("message") == 7 and
+                    check.get("key") == 0 and check.get("phase") is None, "unanchored window event")
+            continue
+        require(type(tick) is int and tick in by_tick and check.get("phase") == by_tick[tick],
+                "window event does not match its actual trace observation")
+        if check.get("reason") == "route-close":
+            close.append(tick)
+        else:
+            require(check.get("reason") == "keyboard-post" and check.get("message") in (256, 257) and
+                    type(check.get("key")) is int and 1 <= check["key"] <= 254,
+                    "unsupported window event")
+            posted.append({key: check[key] for key in ("message", "key", "trace_tick")})
+    require(close == [close_tick], "missing/duplicate planned owned-window close")
+    actual, held, previous_tick = [], set(), 0
+    for event in events:
+        require(isinstance(event, dict) and type(event.get("trace_tick")) is int and
+                previous_tick <= event["trace_tick"] < close_tick and event["trace_tick"] in by_tick and
+                type(event.get("message")) is int and event["message"] in (256, 257) and
+                type(event.get("key")) is int and 1 <= event["key"] <= 254,
+                "invalid posted-input event")
+        previous_tick = event["trace_tick"]
+        if event["message"] == 256:
+            held.add(event["key"])
+        else:
+            require(event["key"] in held, "key release has no recorded key press")
+            held.remove(event["key"])
+        actual.append({key: event[key] for key in ("message", "key", "trace_tick")})
+    require(actual == posted, "posted keys lack matching owned-window observations")
+    require(not held, "recorded keys remain held at close")
+    return actual
+
+
+def validate_run(process_path, receipt_path, profile, close_tick, reference=None, preservation=None, reference_from_tick=1):
+    """Read-only, ordinary single-run proof; no gameplay or physical-HID inference."""
+    inputs = proof.Inputs()
+    run = process_evidence(process_path, inputs, "run", allow_empty_profile=True)
+    process, terminal = run["process"], run["terminal"]
+    resource = Path(process["resource_root"]).resolve()
+    require(Path(process.get("cwd", "")).resolve() == resource == run["exe"].parent and
+            profile.absolute() == resource / "saves" / "slot0", "ordinary default resource/profile path mismatch")
+    environment = process.get("environment_overrides")
+    require(isinstance(environment, dict) and environment.get("GODHAND_TRACE_NATIVE_INPUT") == "1" and
+            set(environment) <= {"GODHAND_TRACE_NATIVE_INPUT", "GODHAND_TEST_VOLUME_PERCENT"} and
+            environment.get("GODHAND_TEST_VOLUME_PERCENT") in (None, "10"),
+            "ordinary receipt has unknown/missing environment overrides")
+    require(run["before"] == run["after"], "portable save profile changed during run")
+    profile_fact = check_unchanged_directory(profile, run["after"],
+        process.get("profile_existed_before"), inputs, "portable profile", allow_created_empty=True)
+    for row in run["rows"]:
+        observed = row["input"]
+        require(all(type(observed.get(key)) is int and observed[key] in (0, 1)
+                    for key in ("focused", "connected", "analog_valid")) and
+                all(type(observed.get(key)) is int and 0 <= observed[key] <= 0xffffffff
+                    for key in ("held", "pressed", "released")) and
+                isinstance(observed.get("axes"), list) and len(observed["axes"]) == 4 and
+                all(type(axis) is int and -32768 <= axis <= 32767 for axis in observed["axes"]),
+                "missing/invalid actually received input fields")
+    events = check_owned_events(run, close_tick)
+    receipt, receipt_fact = inputs.report(receipt_path)
+    require(receipt.get("target") == "native" and receipt.get("returncode") == 0 and
+            type(receipt.get("returncode")) is int and receipt.get("report_fresh") is True,
+            "receipt is not a successful ordinary native build")
+    report_path = receipt_path.parent / "build-report.json"
+    require(isinstance(receipt.get("report_sha256"), str), "missing build-report SHA256")
+    inputs.checked(report_path, receipt["report_sha256"])
+    report, _ = inputs.report(report_path)
+    require(report.get("target") == "native" and report.get("status") == "built" and
+            report.get("executable_sha256") == receipt.get("executable_sha256") == process["exe_sha256"],
+            "ordinary build/executable fingerprint mismatch")
+    proof.steps(report, "ordinary native")
+    for step in report["steps"]:
+        command = step.get("command")
+        require(isinstance(command, list) and command and all(isinstance(arg, str) for arg in command),
+                "missing native build command")
+        require(not any("GH_NATIVE_STARTUP_QA" in arg or "GH_STARTUP_CPU_QA" in arg for arg in command),
+                "QA compile define in ordinary native build")
+    archived = receipt.get("archived_executable")
+    require(isinstance(archived, str) and archived, "missing archived ordinary executable")
+    inputs.checked(Path(archived), process["exe_sha256"])
+    reference_fact, input_comparison = None, None
+    require(reference is not None or reference_from_tick == 1, "comparison start requires --reference")
+    require(type(reference_from_tick) is int and 1 <= reference_from_tick <= close_tick,
+            "invalid explicit input comparison start tick")
+    if reference:
+        baseline = process_evidence(reference, inputs, "reference", allow_empty_profile=True)
+        expected_events = check_owned_events(baseline, close_tick)
+        require(len(run["rows"]) == len(baseline["rows"]), "reference trace length differs")
+        differences = [a["tick"] for a, b in zip(run["rows"], baseline["rows"]) if a["input"] != b["input"]]
+        compare_events = [event for event in events if event["trace_tick"] >= reference_from_tick]
+        expected_events = [event for event in expected_events if event["trace_tick"] >= reference_from_tick]
+        require(compare_events == expected_events, "posted-key timeline differs from reference in comparison window")
+        first_window_difference = next((tick for tick in differences if tick >= reference_from_tick), None)
+        require(first_window_difference is None,
+                f"actual received input differs from reference at tick {first_window_difference}")
+        input_comparison = dict(first_tick=reference_from_tick, last_tick=close_tick,
+                                compared_ticks=close_tick-reference_from_tick+1,
+                                first_input_difference_anywhere=differences[0] if differences else None)
+        reference_fact = baseline["fact"]
+    protected = []
+    if preservation:
+        snapshot, _ = inputs.report(preservation)
+        roots = snapshot.get("user_saves_before")
+        require(isinstance(roots, dict) and roots, "missing protected user-save snapshot")
+        for name, state in roots.items():
+            require(isinstance(name, str) and Path(name).is_absolute() and isinstance(state, dict),
+                    "invalid protected user-save root")
+            expected = manifest(state.get("files"), "protected profile", allow_empty=True)
+            protected.append(check_unchanged_directory(Path(name), expected, state.get("existed"), inputs, "protected user profile"))
+    inputs.recheck()
+    # Re-inventory directory membership as well as already hashed files.
+    check_unchanged_directory(profile, run["after"], process["profile_existed_before"],
+                              inputs, "portable profile", allow_created_empty=True)
+    for state in protected:
+        check_unchanged_directory(Path(state["path"]), state["files"], state["existed_before"],
+                                  inputs, "protected user profile")
+    inputs.recheck()
+    return dict(status="passed", scope="ordinary zero-argument native process/owned keyboard/normal close/unchanged portable save contents",
+                ticks=terminal["ticks"], scene_frames_presented=terminal["scene_frames_presented"],
+                posted_events=len(events), exe_sha256=process["exe_sha256"], process=run["fact"], test_volume=run["volume"],
+                build_receipt=receipt_fact, profile=profile_fact, reference=reference_fact, input_comparison=input_comparison,
+                protected_user_profiles=protected,
+                inputs_sha256={str(path): digest for path, digest in inputs.files.items()},
+                limitations=["Trusted unsigned local receipts; no independent OS/HID or screenshot proof.",
+                             "No gameplay outcome inferred; received input comparison requires --reference.",
+                             "Only explicitly supplied profiles checked; user-save protection requires --preservation.",
+                             "Missing actual test-session readbacks are not-recorded, never inferred from environment."])
+
+
+def check_run_main(argv):
+    parser = argparse.ArgumentParser(description=validate_run.__doc__)
+    parser.add_argument("--process", type=Path, required=True)
+    parser.add_argument("--receipt", type=Path, required=True)
+    parser.add_argument("--profile", type=Path, required=True)
+    parser.add_argument("--expected-close-tick", type=int, required=True)
+    parser.add_argument("--reference", type=Path, help="ordinary process.json; compare exact posted and received input ticks")
+    parser.add_argument("--reference-from-tick", type=int, default=1, help="explicit inclusive comparison start; default1, no shift/alignment")
+    parser.add_argument("--preservation", type=Path, help="existing preservation.json with user_saves_before roots/existed/files")
+    parser.add_argument("--output", type=Path, help="fresh offline proof, never overwrite")
+    args = parser.parse_args(argv)
+    try:
+        result = validate_run(args.process, args.receipt, args.profile, args.expected_close_tick,
+                              args.reference, args.preservation, args.reference_from_tick)
+        text = json.dumps(result, indent=2) + "\n"
+        if args.output:
+            with args.output.open("x", encoding="utf-8") as stream:
+                stream.write(text)
+        print(text, end="")
+        return 0
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(json.dumps(dict(status="failed", error=str(error))), file=sys.stderr)
+        return 1
+
+
 def main():
+    if sys.argv[1:2] == ["check-run"]:
+        return check_run_main(sys.argv[2:])
     if sys.argv[1:2] == ["check-record"]:
         parser = argparse.ArgumentParser(prog=Path(__file__).name + " check-record",
                                          description=check_input_record.__doc__)

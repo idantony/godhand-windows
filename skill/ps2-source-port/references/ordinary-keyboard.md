@@ -57,3 +57,57 @@ Run the planner tests on a machine without a graphics device.
 ```text
 python -B -m unittest tests.tools.test_win32_keyboard.StateAnchorKeyboard
 ```
+
+## Offline ordinary-run acceptance / 普通单次运行离线验收
+
+Reuse the existing checker after the process has ended; it never launches or
+installs an executable and does not read the disc:
+
+```text
+python -B tools/check-ordinary-save-reload.py check-run --process CASE/trial/process.json --receipt CASE/main-build/native/receipt.json --profile CASE/portable/saves/slot0 --expected-close-tick 1867 --output FRESH.json
+```
+
+It binds the successful non-QA native build, archived EXE and actual logs;
+checks continuous nonsynthetic input, owned-window key edges and the explicit
+normal-close tick; and compares portable save contents before/after/on disk.
+Creating an empty directory for a formerly absent card is recorded separately.
+Existing overwrite/reload validation remains unchanged.
+
+For an exact received-input comparison, add `--reference OLD/trial/process.json`.
+The default compares from tick1. An explicit `--reference-from-tick 1726`
+compares that inclusive window through the close tick, without shifting or
+aligning either trace. The result still reports the first input difference
+anywhere, including menu polling before the selected window. Identical posted
+messages alone do not prove identical input polling ticks.
+
+`--preservation FILE` additionally checks every explicit user-save root from
+the existing preservation receipt format: `user_saves_before` maps absolute
+root paths to `{"existed": true, "files": {"relative/path": "SHA256"}}`.
+Empty/absent roots are supported; links/reparse points and disk changes are
+rejected. Without this option, the result makes no user-save protection claim.
+All receipts are trusted unsigned local evidence, not physical-HID or pixel
+proof. No gameplay result is inferred from a successful host check.
+
+普通单次运行复用已有工具的 `check-run`，不新建启动器。必须显式提供原定关闭节拍；
+空卡新增空目录会单列记录，不冒充存档文件变化。可选参考录制只核对明确的相同节拍窗口，
+保留窗口之前的首个实际输入差异；不会自动平移或用相同发键代替相同读入。
+只有提供用户存档保护快照，才声称这些明确目录的存在状态和文件哈希未变。
+
+The optional test-process environment key `GODHAND_TEST_VOLUME_PERCENT=10` is
+compatible with host acceptance; it does not relax the unmuted/nonsynthetic
+checks or permit QA injection. Only actual stderr `NATIVE_TEST_SESSION_VOLUME`
+records with `status=applied`, the same PID, backend `xaudio2`/`adx`/`movie`,
+complete session readback counts, no muted sessions and actual gains near0.1
+prove the setting. `status=error` or inconsistent readbacks fail. Missing
+records in old logs are `not-recorded`, even if an environment request exists;
+the checker never reports an unmeasured session gain. The existing save/reload
+result includes the same volume facts for both processes.
+
+测试进程的10%音量只认真实会话回读，不把环境请求当作生效证明；旧日志无回读行时
+标为 `not-recorded`，其余退出、输入、存档检查照常进行。
+
+Offline volume-parser self-test (no game or audio is started):
+
+```text
+python -B -m unittest tests.tools.test_check_ordinary_save_reload.OrdinarySingleRunTests.test_test_volume_requires_actual_readback_not_an_environment_claim -v
+```

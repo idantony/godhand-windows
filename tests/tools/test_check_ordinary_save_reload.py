@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 TOOLS = Path(__file__).resolve().parents[2] / "tools"
 sys.path.insert(0, str(TOOLS))
@@ -128,6 +129,8 @@ class OrdinarySaveReloadTests(unittest.TestCase):
         result = self.validate()
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["read_target_presents"], 2)
+        self.assertEqual(result["write_volume"]["status"], "not-recorded")
+        self.assertEqual(result["read_volume"]["status"], "not-recorded")
         self.assertEqual(result["record"]["target_room"], 0x104)
 
     def test_requires_restart_and_no_application_arguments(self):
@@ -292,6 +295,170 @@ class OrdinarySaveReloadTests(unittest.TestCase):
         self.assertEqual(json.loads(output.read_text())["status"], "passed")
         second = subprocess.run(command, capture_output=True, text=True)
         self.assertEqual(second.returncode, 1)
+
+
+class OrdinarySingleRunTests(unittest.TestCase):
+    def sync(self, role):
+        OrdinarySaveReloadTests.sync(self, role)
+        records = getattr(self, "volume_records", [])
+        if records and role == "read":
+            path = self.root / role / "stderr.log"
+            data = path.read_bytes() + "".join("NATIVE_TEST_SESSION_VOLUME " + json.dumps(row) + "\n"
+                                              for row in records).encode()
+            path.write_bytes(data)
+            self.processes[role]["stderr.log_sha256"] = digest(data)
+            (self.root / role / "process.json").write_text(json.dumps(self.processes[role]))
+
+    def setUp(self):
+        OrdinarySaveReloadTests.setUp(self)
+        self.process = self.processes["read"]
+        self.process.update(cwd=str(self.root), profile_existed_before=True, hwnd=50,
+                            visible=True, child_token_is_elevated=0, desktop="test-desktop",
+                            environment_overrides={"GODHAND_TRACE_NATIVE_INPUT": "1"})
+        for row in self.rows["read"]:
+            row["input"].update(focused=1, connected=1, analog_valid=1,
+                                held=0, pressed=0, released=0, axes=[0, 0, 0, 0])
+        self.process["events"] = [dict(message=256, key=87, trace_tick=1),
+                                  dict(message=257, key=87, trace_tick=2)]
+        checks = []
+        for event in self.process["events"]:
+            checks.append(dict(reason="keyboard-post", pid=20, hwnd=50,
+                               **{"class": "GodHandNativeWindowHost"}, visible=True,
+                               desktop="test-desktop", phase=self.rows["read"][event["trace_tick"]-1], **event))
+        checks.append(dict(reason="route-close", pid=20, hwnd=50,
+                           **{"class": "GodHandNativeWindowHost"}, visible=True,
+                           desktop="test-desktop", trace_tick=4, phase=self.rows["read"][-1]))
+        self.process["window_owner_checks"] = checks
+        self.build = self.root / "build"
+        self.build.mkdir()
+        self.report = dict(target="native", status="built", executable_sha256=digest(self.exe.read_bytes()),
+                           steps=[dict(name="compile-cxx-main", returncode=0, command=["compiler", "main.cpp"])])
+        self.receipt = dict(target="native", returncode=0, report_fresh=True,
+                            executable_sha256=self.report["executable_sha256"], archived_executable=str(self.exe))
+        self.sync_build()
+        self.sync("read")
+
+    def sync_build(self):
+        path = self.build / "build-report.json"
+        path.write_text(json.dumps(self.report))
+        self.receipt["report_sha256"] = digest(path.read_bytes())
+        (self.build / "receipt.json").write_text(json.dumps(self.receipt))
+
+    def validate(self, **kwargs):
+        return CHECK.validate_run(self.root / "read/process.json", self.build / "receipt.json",
+                                  self.profile, 4, **kwargs)
+
+    def test_normal_run_reuses_process_checks_with_existing_profile(self):
+        result = self.validate()
+        self.assertEqual(result["ticks"], 4)
+        self.assertEqual(result["posted_events"], 2)
+        self.assertFalse(result["profile"]["created_empty_directory"])
+
+    def test_absent_empty_profile_and_created_empty_directory_are_distinguished(self):
+        self.record.unlink()
+        (self.profile / SLOT / "icon.sys").unlink()
+        (self.profile / SLOT).rmdir()
+        self.process.update(profile_before={}, profile_after={}, profile_existed_before=False)
+        self.sync("read")
+        self.assertTrue(self.validate()["profile"]["created_empty_directory"])
+        self.profile.rmdir()
+        self.assertFalse(self.validate()["profile"]["exists_now"])
+
+    def test_rejects_unplanned_close_wrong_owner_and_unmatched_post(self):
+        original = copy.deepcopy(self.process)
+        for mutate, reason in (
+            (lambda p: p["window_owner_checks"][-1].update(trace_tick=3, phase=self.rows["read"][2]), "planned owned-window close"),
+            (lambda p: p["window_owner_checks"][0].update(pid=999), "ownership"),
+            (lambda p: p["events"][0].update(key=68), "key release|posted keys"),
+            (lambda p: p["events"].pop(), "posted keys|remain held"),
+            (lambda p: p.update(environment_overrides={"GODHAND_QA": "1"}), "environment"),
+            (lambda p: p.update(cwd=str(self.build)), "resource/profile"),
+        ):
+            with self.subTest(reason=reason):
+                self.process.clear();self.process.update(copy.deepcopy(original))
+                mutate(self.process);self.sync("read")
+                with self.assertRaisesRegex(ValueError, reason):
+                    self.validate()
+        self.process.clear();self.process.update(original)
+
+    def test_build_must_be_native_nonqa_and_hash_bound(self):
+        self.report["steps"][0]["command"].append("-DGH_NATIVE_STARTUP_QA")
+        self.sync_build()
+        with self.assertRaisesRegex(ValueError, "QA compile"):
+            self.validate()
+        self.report["steps"][0]["command"].pop()
+        self.sync_build()
+        self.receipt.pop("report_sha256")
+        (self.build / "receipt.json").write_text(json.dumps(self.receipt))
+        with self.assertRaisesRegex(ValueError, "build-report SHA256"):
+            self.validate()
+
+    def test_actual_received_input_and_recorded_timeline_reference(self):
+        reference = self.root / "reference"
+        reference.mkdir()
+        for name in ("stdout.log", "stderr.log", "process.json"):
+            (reference / name).write_bytes((self.root / "read" / name).read_bytes())
+        self.assertIsNotNone(self.validate(reference=reference / "process.json")["reference"])
+        self.rows["read"][1]["input"]["axes"][0] = 123
+        self.sync("read")
+        with self.assertRaisesRegex(ValueError, "received input"):
+            self.validate(reference=reference / "process.json")
+        result = self.validate(reference=reference / "process.json", reference_from_tick=3)
+        self.assertEqual(result["input_comparison"]["first_input_difference_anywhere"], 2)
+        self.assertEqual(result["input_comparison"]["compared_ticks"], 2)
+
+    def test_profile_disk_change_and_protected_save_change_fail(self):
+        self.record.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "profile changed on disk"):
+            self.validate()
+        self.record.write_bytes(save_record())
+        protected = self.root / "user-saves"
+        protected.mkdir()
+        saved = protected / "record"
+        saved.write_bytes(b"keep")
+        snapshot = self.root / "preservation.json"
+        snapshot.write_text(json.dumps(dict(user_saves_before={str(protected):
+            dict(existed=True, files={"record": digest(b"keep")})})))
+        self.assertEqual(len(self.validate(preservation=snapshot)["protected_user_profiles"]), 1)
+        saved.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "protected user profile changed"):
+            self.validate(preservation=snapshot)
+
+    def test_test_volume_requires_actual_readback_not_an_environment_claim(self):
+        self.process["environment_overrides"]["GODHAND_TEST_VOLUME_PERCENT"] = "10"
+        self.sync("read")
+        self.assertEqual(self.validate()["test_volume"]["status"], "not-recorded")
+        self.volume_records = [dict(status="applied", requested_percent=10, session_gain=0.10000000149,
+                                    pid=20, backend="xaudio2", matched_sessions=2, readback_count=2,
+                                    min_session_gain=0.10000000149, max_session_gain=0.10000000149, muted_sessions=0)]
+        self.sync("read")
+        self.assertEqual(self.validate()["test_volume"]["status"], "verified-readback")
+        valid = copy.deepcopy(self.volume_records[0])
+        for changed in (dict(status="error"), dict(pid=99), dict(backend="unknown"), dict(requested_percent=100),
+                        dict(session_gain=1), dict(session_gain=True), dict(min_session_gain=float("nan")),
+                        dict(readback_count=1), dict(muted_sessions=1), dict(max_session_gain=0.5)):
+            with self.subTest(changed=changed):
+                self.volume_records = [dict(valid, **changed)]
+                self.sync("read")
+                with self.assertRaisesRegex(ValueError, "test (session volume|volume)"):
+                    self.validate()
+
+    def test_new_profile_file_during_validation_is_not_missed(self):
+        original = CHECK.proof.Inputs.recheck
+        def concurrent_file(inputs):
+            original(inputs)
+            (self.profile / "extra").write_bytes(b"new")
+        with patch.object(CHECK.proof.Inputs, "recheck", concurrent_file):
+            with self.assertRaisesRegex(ValueError, "profile changed on disk"):
+                self.validate()
+
+    def test_cli_writes_only_a_fresh_offline_proof(self):
+        output = self.root / "ordinary.json"
+        command = [sys.executable, "-B", str(TOOLS / "check-ordinary-save-reload.py"), "check-run",
+                   "--process", str(self.root / "read/process.json"), "--receipt", str(self.build / "receipt.json"),
+                   "--profile", str(self.profile), "--expected-close-tick", "4", "--output", str(output)]
+        self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+        self.assertEqual(subprocess.run(command, capture_output=True).returncode, 1)
 
 
 if __name__ == "__main__":
