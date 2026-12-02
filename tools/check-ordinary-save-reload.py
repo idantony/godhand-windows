@@ -137,8 +137,8 @@ def test_volume_evidence(path, process):
                 row.get("backend") in ("xaudio2", "adx", "movie"), "test volume owner/request/backend mismatch")
         require(type(row.get("matched_sessions")) is int and row["matched_sessions"] > 0 and
                 type(row.get("readback_count")) is int and row["readback_count"] == row["matched_sessions"] and
-                type(row.get("muted_sessions")) is int and row["muted_sessions"] == 0,
-                "test volume lacks complete unmuted session readbacks")
+                type(row.get("muted_sessions")) is int and 0 <= row["muted_sessions"] <= row["matched_sessions"],
+                "test volume lacks complete valid session readbacks")
         for key in ("session_gain", "min_session_gain", "max_session_gain"):
             value = row.get(key)
             require(type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 1 and
@@ -146,8 +146,15 @@ def test_volume_evidence(path, process):
         require(row["min_session_gain"] <= row["session_gain"] <= row["max_session_gain"],
                 "test volume readback range mismatch")
         records.append(row)
+    # GetMute reflects Windows session state, independently of the program's
+    # --muted flag. A preserved muted session still has a valid gain readback.
+    unmuted = sum(row["readback_count"] - row["muted_sessions"] for row in records)
+    muted = sum(row["muted_sessions"] for row in records)
+    mute_state = "not-recorded" if not records else "mixed" if muted and unmuted else "all-muted" if muted else "unmuted"
     return dict(status="verified-readback" if records else "not-recorded",
                 requested_environment_percent=10 if requested else None,
+                session_mute_state=mute_state, unmuted_readback_observations=unmuted,
+                mute_scope="Recorded session observations; initial and endpoint mute state are not inferred.",
                 records=records)
 
 
@@ -369,11 +376,14 @@ def check_owned_events(run, close_tick):
     return actual
 
 
-def validate_run(process_path, receipt_path, profile, close_tick, reference=None, preservation=None, reference_from_tick=1):
+def validate_run(process_path, receipt_path, profile, close_tick, reference=None, preservation=None, reference_from_tick=1, require_unmuted_session=False):
     """Read-only, ordinary single-run proof; no gameplay or physical-HID inference."""
     inputs = proof.Inputs()
     run = process_evidence(process_path, inputs, "run", allow_empty_profile=True)
     process, terminal = run["process"], run["terminal"]
+    if require_unmuted_session:
+        require(run["volume"]["unmuted_readback_observations"] > 0,
+                "no actual unmuted session readback for separate sound acceptance")
     resource = Path(process["resource_root"]).resolve()
     require(Path(process.get("cwd", "")).resolve() == resource == run["exe"].parent and
             profile.absolute() == resource / "saves" / "slot0", "ordinary default resource/profile path mismatch")
@@ -455,7 +465,7 @@ def validate_run(process_path, receipt_path, profile, close_tick, reference=None
     inputs.recheck()
     return dict(status="passed", scope="ordinary zero-argument native process/owned keyboard/normal close/unchanged portable save contents",
                 ticks=terminal["ticks"], scene_frames_presented=terminal["scene_frames_presented"],
-                posted_events=len(events), exe_sha256=process["exe_sha256"], process=run["fact"], test_volume=run["volume"],
+                posted_events=len(events), exe_sha256=process["exe_sha256"], process=run["fact"], test_volume=run["volume"], unmuted_session_required=require_unmuted_session,
                 build_receipt=receipt_fact, profile=profile_fact, reference=reference_fact, input_comparison=input_comparison,
                 protected_user_profiles=protected,
                 inputs_sha256={str(path): digest for path, digest in inputs.files.items()},
@@ -474,11 +484,12 @@ def check_run_main(argv):
     parser.add_argument("--reference", type=Path, help="ordinary process.json; compare exact posted and received input ticks")
     parser.add_argument("--reference-from-tick", type=int, default=1, help="explicit inclusive comparison start; default1, no shift/alignment")
     parser.add_argument("--preservation", type=Path, help="existing preservation.json with user_saves_before roots/existed/files")
+    parser.add_argument("--require-unmuted-session", action="store_true", help="separate sound acceptance needs an actual unmuted session readback")
     parser.add_argument("--output", type=Path, help="fresh offline proof, never overwrite")
     args = parser.parse_args(argv)
     try:
         result = validate_run(args.process, args.receipt, args.profile, args.expected_close_tick,
-                              args.reference, args.preservation, args.reference_from_tick)
+                              args.reference, args.preservation, args.reference_from_tick, args.require_unmuted_session)
         text = json.dumps(result, indent=2) + "\n"
         if args.output:
             with args.output.open("x", encoding="utf-8") as stream:

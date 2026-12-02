@@ -436,12 +436,36 @@ class OrdinarySingleRunTests(unittest.TestCase):
         valid = copy.deepcopy(self.volume_records[0])
         for changed in (dict(status="error"), dict(pid=99), dict(backend="unknown"), dict(requested_percent=100),
                         dict(session_gain=1), dict(session_gain=True), dict(min_session_gain=float("nan")),
-                        dict(readback_count=1), dict(muted_sessions=1), dict(max_session_gain=0.5)):
+                        dict(readback_count=1), dict(muted_sessions=3), dict(max_session_gain=0.5)):
             with self.subTest(changed=changed):
                 self.volume_records = [dict(valid, **changed)]
                 self.sync("read")
                 with self.assertRaisesRegex(ValueError, "test (session volume|volume)"):
                     self.validate()
+
+    def test_actual_readback_distinguishes_windows_mute_from_app_muted(self):
+        self.process["environment_overrides"]["GODHAND_TEST_VOLUME_PERCENT"] = "10"
+        actual = dict(status="applied", requested_percent=10, session_gain=0.10000000149,
+                      pid=20, backend="movie", matched_sessions=2, readback_count=2,
+                      min_session_gain=0.10000000149, max_session_gain=0.10000000149)
+        for muted, state in ((0, "unmuted"), (1, "mixed"), (2, "all-muted")):
+            with self.subTest(muted=muted):
+                self.volume_records = [dict(actual, muted_sessions=muted)]
+                self.sync("read")
+                result = self.validate()
+                self.assertEqual(result["test_volume"]["status"], "verified-readback")
+                self.assertEqual(result["test_volume"]["session_mute_state"], state)
+                self.assertEqual(result["test_volume"]["unmuted_readback_observations"], 2-muted)
+                if muted == 2:
+                    with self.assertRaisesRegex(ValueError, "no actual unmuted session"):
+                        self.validate(require_unmuted_session=True)
+                else:
+                    self.validate(require_unmuted_session=True)
+        # --muted in the ordinary program is still rejected independently.
+        self.terminals["read"]["muted"] = True
+        self.sync("read")
+        with self.assertRaisesRegex(ValueError, "ordinary visible, unmuted"):
+            self.validate()
 
     def test_new_profile_file_during_validation_is_not_missed(self):
         original = CHECK.proof.Inputs.recheck

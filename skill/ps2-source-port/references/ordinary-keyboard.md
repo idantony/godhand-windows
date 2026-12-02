@@ -97,17 +97,29 @@ The optional test-process environment key `GODHAND_TEST_VOLUME_PERCENT=10` is
 compatible with host acceptance; it does not relax the unmuted/nonsynthetic
 checks or permit QA injection. Only actual stderr `NATIVE_TEST_SESSION_VOLUME`
 records with `status=applied`, the same PID, backend `xaudio2`/`adx`/`movie`,
-complete session readback counts, no muted sessions and actual gains near0.1
-prove the setting. `status=error` or inconsistent readbacks fail. Missing
+complete session readback counts and actual gains near0.1
+prove the setting. Windows session mute state is reported separately as
+`unmuted`, `mixed` or `all-muted`: preserving an existing mute is not a gain
+protection failure. Add `--require-unmuted-session` only for separate sound
+acceptance requiring at least one actual unmuted session readback; this still
+does not prove physical audibility, initial mute history or the endpoint's mute state. The ordinary
+program's `muted=true` remains rejected. `status=error` or inconsistent readbacks fail. Missing
 records in old logs are `not-recorded`, even if an environment request exists;
 the checker never reports an unmeasured session gain. The existing save/reload
 result includes the same volume facts for both processes.
 
 测试进程的10%音量只认真实会话回读，不把环境请求当作生效证明；旧日志无回读行时
-标为 `not-recorded`，其余退出、输入、存档检查照常进行。
+标为 `not-recorded`，其余退出、输入、存档检查照常进行。Windows原有会话静音必须保持，
+其增益回读10%仍为成功；会话静音状态与程序 `--muted` 分开验收。
 
 Offline volume-parser self-test (no game or audio is started):
 
 ```text
 python -B -m unittest tests.tools.test_check_ordinary_save_reload.OrdinarySingleRunTests.test_test_volume_requires_actual_readback_not_an_environment_claim -v
+```
+
+The mixed/all-muted protocol fixture is also offline:
+
+```text
+python -B -m unittest tests.tools.test_check_ordinary_save_reload.OrdinarySingleRunTests.test_actual_readback_distinguishes_windows_mute_from_app_muted -v
 ```
