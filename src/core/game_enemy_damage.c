@@ -2355,27 +2355,31 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 const int faces=number(p+0x760)<=1.5707964f;
                 /* 20D2F8 sets the face result; 20D30C still draws after the facing test has ruled out the counter. */
                 const int r104_rear_pressure=r104_recovery&&p[0x2f5]==8&&!faces;
-                if(!triangle&&!r102_em00&&!synchronous_counter&&!r103_arena_punch_target(enemy,dependency)&&
-                   !r104_rear_pressure&&!opening_square_pressure&&!opening_square_melee_counter){
-#ifdef GH_NATIVE_STARTUP_QA
-                    if(r100_stamp19(enemy,p))fprintf(stderr,"QA_R100_SQUARE_COUNTER_STOP {\"effect\":%u,\"power\":%u,"
-                        "\"bank\":%u,\"program\":%u,\"take_flags\":%u,\"source_is_player\":%u,"
-                        "\"player_state\":%u,\"player_skill\":%u,\"state\":%u,\"hp\":%u,"
-                        "\"rank\":%u,\"face_bits\":%u,\"flags16d0\":%u,\"flags16d4\":%u,"
-                        "\"sequence\":%u,\"counter_count\":%u,\"threshold\":%u,\"rng_index\":%u}\n",
-                        effect,word(body->bytes+0x4c),word(body->bytes+0x40),half(body->bytes+0x44),
-                        word(body->bytes+0x60),source==player,word(player->bytes+0x2f4),word(player->bytes+0x5e8),
-                        word(p+0x2f4),half(p+0x54a),rank,word(p+0x760),word(p+0x16d0),word(p+0x16d4),
-                        half(p+0x3ac),p[0x17bf],threshold,body->state->random.index);
-#endif
-                    call->phase = 6;
-                    return stop(frontier, 0x20d2a0);
-                }
                 uint32_t retry=UINT32_MAX;
                 gh_game_mt random_state = body->state->random;
                 if ((!at0b_em02||faces)&&gh_game_mt_next_0030f348(&random_state,&retry))
                     return stop(frontier,0x31cfe0);
                 if(!(retry&3u)&&faces){
+                    /* 20D140 tests facing and the mandatory second draw before
+                     * calling 274238. An unavailable counter target must not
+                     * reject the ordinary Take when that call is not selected. */
+                    if(!triangle&&!r102_em00&&!synchronous_counter&&!r103_arena_punch_target(enemy,dependency)&&
+                       !r104_rear_pressure&&!opening_square_pressure&&!opening_square_melee_counter){
+                        body->state->random=random_state;
+#ifdef GH_NATIVE_STARTUP_QA
+                        fprintf(stderr,"QA_SQUARE_COUNTER_STOP {\"effect\":%u,\"power\":%u,"
+                            "\"bank\":%u,\"program\":%u,\"take_flags\":%u,\"source_is_player\":%u,"
+                            "\"player_state\":%u,\"player_skill\":%u,\"state\":%u,\"hp\":%u,"
+                            "\"rank\":%u,\"face_bits\":%u,\"flags16d0\":%u,\"flags16d4\":%u,"
+                            "\"sequence\":%u,\"counter_count\":%u,\"threshold\":%u,\"rng_index\":%u}\n",
+                            effect,word(body->bytes+0x4c),word(body->bytes+0x40),half(body->bytes+0x44),
+                            word(body->bytes+0x60),source==player,word(player->bytes+0x2f4),word(player->bytes+0x5e8),
+                            word(p+0x2f4),half(p+0x54a),rank,word(p+0x760),word(p+0x16d0),word(p+0x16d4),
+                            half(p+0x3ac),p[0x17bf],threshold,body->state->random.index);
+#endif
+                        call->phase = 6;
+                        return stop(frontier, 0x20d2a0);
+                    }
                     if(arena_em0a||boss_strike){
                         body->state->random=random_state;
                         restore_counter_hp(p);
