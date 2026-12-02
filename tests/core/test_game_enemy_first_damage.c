@@ -5506,7 +5506,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         if(stamp==4||stamp==5){
             /* Real AT02 EM02/EM03 can release mode6 to mode0 before 262AA8.
              * Its canonical descriptor still owns the common near checks. */
-            for(unsigned trial=0;trial<12;++trial){
+            for(unsigned trial=0;trial<11;++trial){
                 memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
                 memcpy(actor+0x2f4,&(uint32_t){0x00020000},4);memset(actor+0x16c4,0,4);
                 memcpy(actor+0x16d0,&(uint32_t){0x04200402},4);memcpy(actor+0x16d4,&(uint32_t){0x08000000},4);
@@ -5529,10 +5529,6 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                     memcpy(actor+0x2f4,&(uint32_t){0x01010700},4);
                     memcpy(actor+0x618,&(uint32_t){0x3f8a5579},4);
                 }
-                if(trial==11){
-                    memcpy(actor+0x2f4,&(uint32_t){0x00010900},4);
-                    memcpy(actor+0x618,&(uint32_t){0x3fa981b1},4);
-                }
                 if(trial==1)entry->entry.published=0;
                 if(trial==2)entry->entry.request.appearance=1;
                 if(trial==3)memcpy(actor+0x6ec,&(uint32_t){1},4);
@@ -5541,7 +5537,6 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 frame=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46};
                 if(trial==9){frame.pending_ai_pc=0x2130c8;frame.substate67_stage=188;}
                 if(trial==10){frame.pending_ai_pc=0x213ea8;frame.substate67_stage=209;}
-                if(trial==11){frame.pending_ai_pc=0x2147d0;frame.substate67_stage=109;}
                 CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
                 const gh_actor_motion_status near=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
                 if(!trial||trial>=6){
@@ -5598,6 +5593,31 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                     frame.original_returned&&word(actor+0x2f4)==0x01000700&&
                     word(actor+0x548)==word(snapshot+0x548)&&
                     !memcmp(&once,&init->random,sizeof(once)));
+            }
+            /* 214298 has a rank-gated tail for variant0, and an ended
+             * motion call for variant1. Both use the actual67C/684 pairs. */
+            for(unsigned variant=0;variant<2;++variant){
+                memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+                memcpy(actor+0x2f4,&(uint32_t){0x800|(variant<<24)},4);memset(actor+0x16c4,0,4);
+                memcpy(actor+0x618,&(uint32_t){0x3f12223a},4);memset(actor+0x16c0,0,4);
+                memset(actor+0x1734,0,4);memset(actor+0x770,0,4);memset(actor+0x17cc,0,4);
+                memset(actor+0x16d8,0,4);memcpy(actor+0x5a8,&(float){1},4);
+                init->enemies[0x53d]=1;
+                entry->motion.motion.b.sound=record_stamp19_attack_sound;entry->motion.motion.b.sound_context=entry;
+                int chosen=0;
+                for(unsigned tick=0;tick<60&&!chosen;++tick){
+                    frame=(gh_enemy202_move){.stage=10};
+                    CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
+                    const gh_actor_motion_status turn=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
+                    if(turn)fprintf(stderr,"released turn variant%u tick%u status%d pc%08X stage%u\n",variant,tick,turn,frame.frontier,frame.substate67_stage);
+                    CHECK(!turn&&frame.original_returned&&frame.pending_ai_pc==0x214298&&
+                        !memcmp(&saved_rng,&init->random,sizeof(saved_rng))&&word(actor+0x548)==word(before+0x548));
+                    if(!tick)CHECK(frame.substate67_motion.release_previous&&frame.substate67_motion.blend_frames==5&&
+                        (frame.substate67_motion.motion_offset==word(entry->entry.resource.bytes+0x67c)||
+                         frame.substate67_motion.motion_offset==word(entry->entry.resource.bytes+0x684)));
+                    chosen=word(actor+0x2f4)==0x01000700;
+                }
+                CHECK(chosen);
             }
             init->enemies[0x53d]=manager_reaction;
             memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;

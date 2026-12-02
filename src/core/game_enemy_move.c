@@ -3425,17 +3425,29 @@ static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,fl
         ((state==0x500||state==0x600)&&p[0x2f6]<=1));
     /* 214274 calls the same selector from both chase variants. */
     const int chasing=s->pending_ai_pc==0x213ea8&&state==0x700&&p[0x2f6]==1&&p[0x2f7]<=1;
-    /* 2147D0's ordinary tail calls the same 262AA8 service after both
-     * sidestep rows. Retain the authenticated original call if 2705D8
-     * already selected the next action before that tail is retried. */
+    /* These original callers share 262AA8. Authenticate the actual incoming
+     * motion even when their native chooser has already changed raw state. */
+    const gh_actor_motion *motion=s->runtime.motion;
     const gh_actor_motion_call *call=&s->substate67_motion;
-    const int sidestep=s->pending_ai_pc==0x2147d0&&
-        ((state==0x900&&p[0x2f6]==1&&p[0x2f7]<=2)||
-         (s->substate67_stage==109&&call->active&&call->complete&&
-          call->current==s->runtime.motion&&call->next.model==s->runtime.motion->b.model&&
-          call->next.resource==s->runtime.entry->resource.bytes&&
-          (s->reaction_resource_offset==0x66c||s->reaction_resource_offset==0x674)));
-    const int released=(walking||chasing||sidestep)&&registered_released_formation_owner(s,p);
+    const gh_object_view *resource=&s->runtime.entry->resource;
+    const int turn=s->pending_ai_pc==0x214298&&
+        (s->substate67_stage==52||s->substate67_stage==56||
+         s->substate67_stage==59||s->substate67_stage==61);
+    const int sidestep=s->pending_ai_pc==0x2147d0&&s->substate67_stage==109;
+    const size_t row=turn?0x67c:0x66c;
+    const int original_pair=(turn||sidestep)&&resource->bytes&&resource->file_extent>=row+16&&
+        ((motion->motion.offset==word(resource->bytes+row)&&motion->sequence_offset==word(resource->bytes+row+4))||
+         (motion->motion.offset==word(resource->bytes+row+8)&&motion->sequence_offset==word(resource->bytes+row+12)));
+    const int invocation=!call->active||(call->complete&&call->current==motion&&
+        call->next.model==motion->b.model&&call->next.resource==resource->bytes&&
+        call->next.resource_bytes==resource->file_extent&&call->motion_offset==motion->motion.offset&&
+        call->candidate_offset==motion->sequence_offset);
+    const int manoeuvre=original_pair&&invocation&&motion->bound&&motion->complete&&motion->sequence_valid&&
+        motion->b.model&&motion->b.model->motion_owner==motion&&!motion->start_frame_bits&&
+        !motion->flags&&motion->blend_frames==(turn?5u:10u)&&
+        (turn&&state==0x800?p[0x2f6]==1&&p[0x2f7]<=1:
+         sidestep&&state==0x900?p[0x2f6]==1&&p[0x2f7]<=2:1);
+    const int released=(walking||chasing||manoeuvre)&&registered_released_formation_owner(s,p);
     return isfinite(distance)&&distance>=0&&distance<=144.0f&&
         (released||registered_unarmed_destination_owner(s,p)||registered_released_triangle_reaction(s,p)||
          (word(p+0x564)==0x203&&((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
