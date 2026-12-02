@@ -19,7 +19,7 @@
 #include <stdio.h>
 #endif
 #define NONE 255
-struct voice {const uint8_t *sequence_resource;uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
+struct voice {const uint8_t *sequence_resource;uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0,sequence_core_attack;gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
  gh_se_attached_probe probe;void *probe_context;gh_se_attached_random random;void *random_context;
  uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued,r100_direct5_origin,r100_slide18_origin;int16_t requested_bank,requested_program;
@@ -2208,6 +2208,12 @@ static int core_enemy_attack_profile(const struct voice *v,int16_t bank,int16_t 
  const int program82=program==0x82;
  const int program84=program==0x84;
  const int aged=program==0xa0;
+ /* These fixed CORE attack descriptors share the existing native PCM and
+  * listener service. Retain the authenticated SEQ producer at request birth:
+  * the actor may already have selected another action when the voice starts. */
+ const int sequence_attack=v->sequence_core_attack&&v->part_index==-1&&
+    gh_enemy_entry_model_is_registered(v->model)&&
+    v->model->enemy_entry->resource.bytes==v->sequence_resource;
  const int sequence_a0=aged&&v->sequence_core_a0&&v->part_index==-1&&
     gh_enemy_entry_model_is_registered(v->model)&&
     v->model->enemy_entry->resource.bytes==v->sequence_resource;
@@ -2249,7 +2255,7 @@ static int core_enemy_attack_profile(const struct voice *v,int16_t bank,int16_t 
       w(r200_actor+0x1644)==0x400000u&&!w(r200_actor+0x16c4)&&
       w(r200_actor+0x2f4)==0x00014b00u&&w(p+8)==0x246u&&w(p+12)==0x00200000u;
   if(program82&&!r200_melee&&!west_devil_grab)return 0;
-  if(h(root->bytes+0x2fe)!=0x202&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee&&!west_devil_grab){
+  if(!sequence_attack&&h(root->bytes+0x2fe)!=0x202&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee&&!west_devil_grab){
    const uint8_t *em00=r103_em00_voice_actor(v);
    const int arena_em00=em00&&(program==0x83||program==0x87||
        (program==0x85&&h(em00+0x2f4)==0x1500&&em00[0x2f6]==1));
@@ -2299,7 +2305,7 @@ static int core_enemy_attack_profile(const struct voice *v,int16_t bank,int16_t 
       (stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23)&&
       ((program==0x83&&state==0x1500)||(program84&&state==0x3400))&&
       actor[0x2f6]==1&&!actor[0x2f7];
-  if(!sequence_a0&&!r101_em02&&!r101_em0f&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee&&!west_devil_grab&&!area11&&!em27&&!west_em02&&!wave_em02&&
+  if(!sequence_attack&&!sequence_a0&&!r101_em02&&!r101_em0f&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee&&!west_devil_grab&&!area11&&!em27&&!west_em02&&!wave_em02&&
      !em0a_core_attack_source(v,program)&&
      (dependency!=0x200||aged)&&(dependency!=0x203||program84))return 0;
  }else if(!v->combat_profile)return 0;
@@ -4464,7 +4470,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    if(origin->source_program==0xa0&&!origin->source_bank&&!origin->source_flags&&
       !origin->variations&&program==0xa0&&h(model->root.bytes+0x2fe)==0x202)
     v->sequence_core_a0=1;
-   if(v->sequence_core_ae||v->sequence_core_aa||v->sequence_core_a0)v->sequence_resource=origin->resource;
+   if(!origin->source_bank&&!origin->source_flags&&!origin->variations&&
+      origin->source_program==program&&
+      (program==0x83||program==0x84||program==0x85||program==0x87))
+    v->sequence_core_attack=1;
+   if(v->sequence_core_ae||v->sequence_core_aa||v->sequence_core_a0||v->sequence_core_attack)
+    v->sequence_resource=origin->resource;
   }
   /* 2CE588 can prime a last-frame cue after the actor has selected its next motion. */
   if(bank==1&&program==17&&part==-1){
