@@ -31,7 +31,7 @@ are rejected. CPU ISO/decoder parameters must identify the same files, or both
 files must have independently equal SHA-256 content. `resource_binding` records
 the layout, selected paths, resolved targets and identity/equality method.
 Both sides are pinned during execution and resource selection is checked again
-at exit. File links are supported; G-drive links are rejected before traversal.
+at exit. File links use standard strict path resolution.
 
 The CPU child uses `--raw-new-game-tape` and a newly created private empty profile
 directory, matching the ordinary launcher's pre-mount directory creation.

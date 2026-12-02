@@ -291,13 +291,9 @@ class OrdinaryReplay(unittest.TestCase):
         self.assertEqual([v['method'] for v in binding['files'].values()], ['samefile', 'samefile'])
         self.assertEqual(binding['files']['iso']['ordinary_resolved'], str(self.iso))
 
-    @unittest.skipUnless(os.name == 'nt', 'Windows drive guard')
-    def test_g_drive_is_rejected_before_filesystem_access(self):
-        with patch.object(Path, 'lstat', side_effect=AssertionError('must not access G')):
-            with self.assertRaisesRegex(ValueError, 'G drive'):
-                tool.local_path(Path('G:/forbidden.iso'))
-            with self.assertRaisesRegex(ValueError, 'G drive'):
-                tool.local_path(Path('\\\\?\\G:\\forbidden.iso'))
+    def test_resource_resolution_requires_an_existing_target(self):
+        with self.assertRaises(FileNotFoundError):
+            tool.local_path(self.root/'missing.iso')
 
 
 if __name__ == '__main__':

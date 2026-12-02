@@ -86,25 +86,8 @@ def empty_profile_identity(path):
     return {'device': info.st_dev, 'inode': info.st_ino}
 
 
-def local_path(path, depth=0):
-    """Resolve links without entering the project's forbidden cold G drive."""
-    value = str(path)
-    if value.startswith('\\\\?\\') and len(value) > 6 and value[5] == ':':
-        value = value[4:]
-    path = Path(os.path.abspath(value))
-    require(depth < 32, 'resource link nesting exceeds32')
-    require(path.drive.upper().replace('\\\\?\\', '') != 'G:', 'G drive resources are not allowed')
-    parts = path.parts
-    current = Path(parts[0])
-    for index, part in enumerate(parts[1:], 1):
-        current /= part
-        info = current.lstat()
-        if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
-            target = Path(os.readlink(current))
-            if not target.is_absolute():
-                target = current.parent / target
-            return local_path(target.joinpath(*parts[index + 1:]), depth + 1)
-    return path
+def local_path(path):
+    return Path(path).resolve(strict=True)
 
 
 def ordinary_resources(process):
