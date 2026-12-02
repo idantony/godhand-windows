@@ -80,7 +80,14 @@ int3 select_color(uint selector,int3 source,int3 destination){return selector==0
  uint2 p=tid.xy+rasterBounds.xy;if(p.x>=surface.x||p.y>=surface.y)return;int2 pixelPosition=int2(p)*16;
  bool framebufferMasked=(state.w&0x04000000u)!=0;
  uint4 destination=colorTarget[p];uint oldZ=depthTarget[p];
- [loop]for(uint i=0;i<surface.z;i+=3){Vertex a=vertices[indices[i]],b=vertices[indices[i+1]],c=vertices[indices[i+2]];
+ [loop]for(uint i=0;i<surface.z;i+=3){
+  // Bounds are exact integer minima/maxima of the same normalized vertices.
+  // Do not fetch full vertex payloads or evaluate wide edges outside the box.
+  if(surface.z>3){uint box=surface.z+(i/3)*4;
+   int4 bounds=asint(uint4(indices[box],indices[box+1],indices[box+2],indices[box+3]));
+   if(any(pixelPosition<bounds.xy)||any(pixelPosition>bounds.zw))continue;
+  }
+  Vertex a=vertices[indices[i]],b=vertices[indices[i+1]],c=vertices[indices[i+2]];
   uint4 flatColor=c.rgba; // GS IIP0: preserve the last submitted vertex before winding normalization.
   uint2 area=edge(a.xyzd.xy,b.xyzd.xy,c.xyzd.xy);if(wide_zero(area))continue;
   if(wide_negative(area)){Vertex tmp=b;b=c;c=tmp;area=wide_negate(area);}
@@ -218,7 +225,18 @@ static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_
  // The shader returns before accessing color or depth when either dimension is zero.
  // Retain the state, index, and referenced-vertex checks above for clipped calls.
  if(!raster.width||!raster.height)return GH_MODEL_GPU_OK;
- Owned<ID3D11Buffer> vb,ib;Owned<ID3D11ShaderResourceView> vv,iv;gh_model_gpu_error e=structured(r,vertices.data(),sizeof(Vertex),(UINT)count,vb,vv);if(e)return e;e=structured(r,indices,4,(UINT)n,ib,iv);if(e)return e;
+ std::vector<uint32_t> bounded_indices;const uint32_t*gpu_indices=indices;size_t gpu_count=n;
+ if(n>3){
+  try{bounded_indices.resize(n+(n/3)*4);}catch(const std::bad_alloc&){return GH_MODEL_GPU_MEMORY;}
+  std::copy(indices,indices+n,bounded_indices.begin());
+  for(size_t i=0;i<n/3;++i)for(unsigned axis=0;axis<2;++axis){
+   const auto&a=vertices[indices[i*3]],&b=vertices[indices[i*3+1]],&c=vertices[indices[i*3+2]];
+   bounded_indices[n+i*4+axis]=(uint32_t)(std::min)(a.xyzd[axis],(std::min)(b.xyzd[axis],c.xyzd[axis]));
+   bounded_indices[n+i*4+axis+2]=(uint32_t)(std::max)(a.xyzd[axis],(std::max)(b.xyzd[axis],c.xyzd[axis]));
+  }
+  gpu_indices=bounded_indices.data();gpu_count=bounded_indices.size();
+ }
+ Owned<ID3D11Buffer> vb,ib;Owned<ID3D11ShaderResourceView> vv,iv;gh_model_gpu_error e=structured(r,vertices.data(),sizeof(Vertex),(UINT)count,vb,vv);if(e)return e;e=structured(r,gpu_indices,4,(UINT)gpu_count,ib,iv);if(e)return e;
  const uint32_t frame_flags=s->frame_mask==UINT32_MAX?0x04000000u:
                             s->frame_mask==0xff000000u?0x01000000u:0;
  Parameters p={{r->width,r->height,(uint32_t)n,s->primitive},{(uint32_t)s->test,s->z_write,s->fog_rgb,(uint32_t)s->pabe|((uint32_t)s->fba<<8)|((uint32_t)s->texture_function<<16)|frame_flags|(tcc0?0x02000000u:0u)},
