@@ -1369,7 +1369,7 @@ static int r100_stamp10_roulette_receiver(const gh_enemy_actor *enemy,const uint
 /* Same original Give27 service for registered cEm00 receivers. Authenticate
  * the retained Take and actual registered runtime OM3BE/subtype2C producer;
  * neither room placement nor the receiver's current action selects damage. */
-static int registered_roulette_shockwave_take(const gh_enemy_actor *enemy)
+int gh_enemy_registered_roulette_shockwave_take(const gh_enemy_actor *enemy)
 {
  if(!enemy)return 0;
  const gh_enemy_entry *entry=&enemy->entry;
@@ -1441,7 +1441,7 @@ static gh_actor_motion_status roulette_shockwave_hit(gh_enemy202_hit_call *call,
         (move==0x0700&&p[0x2f6]==1&&p[0x2f7]==1));
     const int west_stamp10=r100_stamp10_roulette_receiver(enemy,p)&&(call->phase||
         (move==0x0700&&p[0x2f6]==1&&p[0x2f7]==1&&rank==5));
-    if(!arena&&!em03&&!r200&&!west_stamp10&&!registered_roulette_shockwave_take(enemy))
+    if(!arena&&!em03&&!r200&&!west_stamp10&&!gh_enemy_registered_roulette_shockwave_take(enemy))
         return stop(frontier,0x20a178);
     if (call->phase==0) {
         const float drain=number(p+0x770), cooldown=number(p+0x54c);
@@ -2808,7 +2808,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     if(effect==0x53&&!om307)return stop(frontier,0x208f34);
     const int triangle = triangle_take_supported(enemy, p, effect);
     const int amplified = (half(p + 0x3ac) & 0x100u) != 0;
-    const int shockwave=effect==0x27&&(registered_roulette_shockwave_take(enemy)||word(p+0x564)==0x214||word(p+0x564)==0x215||
+    const int shockwave=effect==0x27&&(gh_enemy_registered_roulette_shockwave_take(enemy)||word(p+0x564)==0x214||word(p+0x564)==0x215||
         r104_em03_damage_receiver(enemy,p)||r200_shockwave_receiver(enemy,p)||r100_stamp10_roulette_receiver(enemy,p));
     const int boss_square=effect==7&&r103_boss_player_strike_target(enemy,p);
     const gh_title_player_view *catapult_source=NULL;
@@ -3154,7 +3154,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         call->phase=10;
         return GH_ACTOR_MOTION_OK;
     }
-    const int shockwave=call->effect==0x27&&(registered_roulette_shockwave_take(enemy)||dependency==0x214||dependency==0x215||
+    const int shockwave=call->effect==0x27&&(gh_enemy_registered_roulette_shockwave_take(enemy)||dependency==0x214||dependency==0x215||
         r104_em03_damage_receiver(enemy,p)||r200_shockwave_receiver(enemy,p)||r100_stamp10_roulette_receiver(enemy,p));
     const gh_title_player_view *grenade_source=NULL;
     const int grenade=call->effect==0x30&&take_effect==0x30&&

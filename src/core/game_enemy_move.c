@@ -15078,6 +15078,24 @@ static int r200_live_shockwave_recoil_actor(const gh_enemy_entry *entry,const ui
         !half(p+0x640)&&!p[0x1650]&&positive_hp(p)&&word(p+0x17b4)==80;
 }
 
+/* Original dependency20A selects the already implemented 9F8/A10 row
+ * families. Authenticate Take on entry and bound rows after it expires. */
+static int registered_em0a_heavy_recoil(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->enemy||s->runtime.entry!=&s->enemy->entry||
+    s->runtime.motion!=&s->enemy->motion.motion||
+    !gh_actor_motion_registered_em0a_recoil(&s->runtime.motion->b))return 0;
+ const uint8_t *initial=elf_span(s->elf,s->elf_bytes,0x43e874,4);
+ const uint8_t *land=elf_span(s->elf,s->elf_bytes,0x43ea60,4);
+ if(!initial||word(initial)!=0x24fa18||!land||word(land)!=0x2502a8)return 0;
+ if(!p[0x2f6])return gh_enemy_registered_roulette_shockwave_take(s->enemy);
+ const gh_actor_motion *m=s->runtime.motion;const gh_object_view *r=&s->runtime.entry->resource;
+ if(!m->bound||!m->complete||!m->sequence_valid||m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent)return 0;
+ for(size_t row=0x9f8;row<=0xa20;row+=8)
+  if(m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4))return 1;
+ return 0;
+}
+
 static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_move *s,uint8_t *p)
 {
     enum { START=6, SCREEN_EFFECT, IMPACT, CORE_SWING, CORE_RECOIL,
@@ -15089,6 +15107,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
     uint32_t pc=0;
     const int em03=gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
         word(p+0x17b4)==80;
+    const int registered_em0a=registered_em0a_heavy_recoil(s,p);
     const int r200=r200_shockwave_recoil_actor(&enemy->entry,p)||
         r200_live_shockwave_recoil_actor(&enemy->entry,p);
     const int west=r100_west_em00_patrol(enemy->entry.b.work,p)&&
@@ -15153,7 +15172,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         }
         if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(em03)
+        if(em03||registered_em0a)
             s->reaction_resource_offset=(p[0x2f6]?0xa10:0x9f8)+8u*(draw%3u);
         else if(r200&&!half(p+0x640)&&!p[0x2f6])
             /* Dependency 021A at 43E8B4 selects 24FF2C. */
@@ -15182,7 +15201,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,motion,
                 &motion->b,word(row),word(row+4),0,p[0x2f6]?5:2,p[0x17c3]?2:0,
                 /* Added west identity: 24FFAC/2505C8 raw t1=0. */
-                west?1:!em03&&!(r200&&!half(p+0x640)&&!p[0x2f6]));
+                (west||registered_em0a)?1:!em03&&!(r200&&!half(p+0x640)&&!p[0x2f6]));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
@@ -15209,7 +15228,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         if(!effect->active){
             put(p+0x574,2);
             put_half(p+0x570,0);
-            if(gh_effect_create_enemy_knockdown_002a8608(effect,actor,s->state1_phase==ATTACH_DUST?4:8))
+            if(gh_effect_create_enemy_knockdown_model_002a8608(effect,actor,s->state1_phase==ATTACH_DUST?4:8,motion->b.model))
                 return stop(s,0x2a8608,GH_ACTOR_MOTION_UNSUPPORTED);
         }
         const gh_effect_status result=gh_game_effect_create_00306528(effect,&bindings);
@@ -15742,7 +15761,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int om307_landing=r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7];
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if(!(registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
+        if(!(registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
             r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
               r102_east_em27(work,p)||r102_area11_em02(work,p))&&p[0x2f5]==0)||

@@ -64,6 +64,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const uint8_t *p=model->root.bytes;
  const unsigned admitted=gh_actor_motion_begin_flags(&s->b)|(s->flags&2u);
  if(admitted&2u)return admitted|8u;
+ if(gh_actor_motion_registered_em0a_recoil(&s->b))return admitted|8u;
  /* Original 24C3C8 sets 434 bit 8 for the ordinary frontal reaction.
   * Sample tests bit 2, sequence tests bit 20, and advance tests 1/4/10. */
  if(model->root.size<0x568)return 0x40u;

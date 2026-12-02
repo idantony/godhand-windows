@@ -4,6 +4,7 @@
 #include "game_actor_matrix.h"
 #include "game_effect_node.h"
 #include "game_enemy_entry.h"
+#include "game_actor_motion.h"
 #include "game_enemy_row2.h"
 #include "game_actor_two_bone.h"
 #include "game_esp14.h"
@@ -25,6 +26,7 @@ static int r103_em0a_effect_actor(const gh_title_player_view *actor);
 static unsigned r200_attack_rows(unsigned);
 static int r200_attack_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
 static int r200_attack_row(const gh_game_effects *,unsigned,gh_effect_view);
+static int registered_em0a_owner(const gh_actor_model *,const gh_title_player_view *);
 static int r100_slide_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
 static int r100_slide_row(const gh_game_effects *,unsigned,gh_effect_view);
 static int registered_em0a_sweep_row(const gh_game_effects *,gh_effect_view);
@@ -155,8 +157,8 @@ static int r200_shockwave_actor(const gh_title_player_view *actor)
     !(w(p+0x640)&0xffffu)&&!p[0x1650]&&w(p+0x17b4)==80;
 }
 
-gh_effect_status gh_effect_create_enemy_knockdown_002a8608(gh_effect_create_call *c,
- const gh_title_player_view *actor,uint32_t index)
+static gh_effect_status enemy_knockdown(gh_effect_create_call *c,
+ const gh_title_player_view *actor,uint32_t index,const gh_actor_model *model)
 {
  const int recoil=index==4||index==8;
  if(!actor||!actor->bytes||actor->size<0x436||(!recoil&&index!=0x2f&&index!=0x30))
@@ -166,7 +168,10 @@ gh_effect_status gh_effect_create_enemy_knockdown_002a8608(gh_effect_create_call
       actor->bytes[0x1650]==15&&(w(actor->bytes+0x2fc)>>16)==0x204&&
       w(actor->bytes+0x564)>=0x214&&w(actor->bytes+0x564)<=0x215;
   const int em03=r104_charge_actor(actor)&&actor->size>=0x17b8&&w(actor->bytes+0x17b4)==80;
-  if((!arena&&!em03&&!r200_shockwave_actor(actor)&&!r100_stamp10_recoil_owner(actor))||(w(actor->bytes+0x2f4)&0xffffu)!=0x0301)return GH_EFFECT_UNSUPPORTED;
+  const gh_actor_motion *motion=model?model->motion_owner:NULL;
+  const int registered=registered_em0a_owner(model,actor)&&motion&&motion->b.model==model&&
+      gh_actor_motion_registered_em0a_recoil(&motion->b);
+  if((!registered&&!arena&&!em03&&!r200_shockwave_actor(actor)&&!r100_stamp10_recoil_owner(actor))||(w(actor->bytes+0x2f4)&0xffffu)!=0x0301)return GH_EFFECT_UNSUPPORTED;
  }
  /* 2A86A0 loads the same actor mirror bit for all of these effect IDs. */
  const int mirrored=(actor->bytes[0x434]&2)!=0;
@@ -182,6 +187,14 @@ gh_effect_status gh_effect_create_enemy_knockdown_002a8608(gh_effect_create_call
  }
  return status;
 }
+
+gh_effect_status gh_effect_create_enemy_knockdown_002a8608(gh_effect_create_call *c,
+ const gh_title_player_view *actor,uint32_t index)
+{return enemy_knockdown(c,actor,index,NULL);}
+
+gh_effect_status gh_effect_create_enemy_knockdown_model_002a8608(gh_effect_create_call *c,
+ const gh_title_player_view *actor,uint32_t index,const gh_actor_model *model)
+{return enemy_knockdown(c,actor,index,model);}
 
 gh_effect_status gh_effect_create_nested_begin_002f1d3c(gh_effect_create_call *c,
  const gh_effect_create_request *request,uint8_t group,uint32_t scale,uint32_t flags){
@@ -1911,7 +1924,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    const int dust=c->request.index==4;
    const int r200=b->work->room==0x200&&r200_shockwave_actor(c->request.actor);
    const int west=b->work->room==0x100&&r100_stamp10_recoil_owner(c->request.actor);
-   if((b->work->room!=0x103&&!(b->work->room==0x104&&r104_charge_actor(c->request.actor))&&!r200&&!west)||
+   if((!registered_em0a_owner(b->model,c->request.actor)&&b->work->room!=0x103&&!(b->work->room==0x104&&r104_charge_actor(c->request.actor))&&!r200&&!west)||
       c->count!=(dust?1u:2u))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
    for(unsigned i=0;i<c->count;++i){
     const uint8_t *row=entry.bytes+16+i*0x2f0;
@@ -2470,10 +2483,10 @@ static int r100_slide_owner(const gh_actor_model *model,const gh_title_player_vi
 
 /* Shared authored EM0A sweep; authenticate the actual factory/resource owner,
  * independently of room placement and mutable action fields. */
-int gh_effect_registered_em0a_sweep_owner(const gh_actor_model *model,
- const gh_title_player_view *actor,unsigned member)
+static int registered_em0a_owner(const gh_actor_model *model,
+ const gh_title_player_view *actor)
 {
- if(member!=0x1d||!model||!actor||!actor->bytes||actor->size<0x1898||
+ if(!model||!actor||!actor->bytes||actor->size<0x1898||
     !gh_enemy_entry_model_is_registered(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  if(actor!=&entry->object.view||entry->request.object_kind!=0x202||
@@ -2491,6 +2504,10 @@ int gh_effect_registered_em0a_sweep_owner(const gh_actor_model *model,
  return holder&&!gh_game_objects_find(holder,0x202,&held)&&held.bytes==entry->resource.bytes&&
     held.file_extent_known&&held.file_extent==entry->resource.file_extent&&held.file_extent<=held.size;
 }
+
+int gh_effect_registered_em0a_sweep_owner(const gh_actor_model *model,
+ const gh_title_player_view *actor,unsigned member)
+{return member==0x1d&&registered_em0a_owner(model,actor);}
 
 static int registered_em0a_sweep_row(const gh_game_effects *owner,gh_effect_view record)
 {
@@ -2957,8 +2974,9 @@ int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
  const int r104_boss=v->model->work&&v->model->work->room==0x104&&r104_charge_actor(v->actor);
  const int r200_recoil=recoil&&v->model->work&&v->model->work->room==0x200&&r200_shockwave_actor(v->actor);
  const int west_recoil=recoil&&v->model->work&&v->model->work->room==0x100&&r100_stamp10_recoil_owner(v->actor);
- if(recoil&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil)return 0;
- if(!arena&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil&&(kind!=0x202||
+ const int registered=recoil&&registered_em0a_owner(v->model,v->actor);
+ if(recoil&&!registered&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil)return 0;
+ if(!registered&&!arena&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil&&(kind!=0x202||
     !((stamp==19&&dependency==0x203)||(stamp==20&&dependency==0x200)||
       (program==0x002f0058u&&v->model->work&&v->model->work->room==0x100&&
        stamp8_attack_actor(v->actor))||r100_west_death_owner(v->actor,v->model->work))))return 0;

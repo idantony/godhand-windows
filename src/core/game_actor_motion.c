@@ -80,6 +80,23 @@ static gh_actor_motion_status capture_blend(gh_actor_motion*s)
  m->blend_globals=s->b.ik_globals;
  return GH_ACTOR_MOTION_OK;
 }
+int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *b)
+{
+ if(!b||!b->model||!gh_enemy_entry_model_is_registered(b->model))return 0;
+ const gh_enemy_entry *entry=b->model->enemy_entry;
+ const uint8_t *p=entry->object.view.bytes;
+ const gh_object_view *r=&entry->resource;gh_bundle_entry md;
+ return entry->request.object_kind==0x202&&entry->request.dependency_kind==0x20a&&
+    !entry->request.dependency_flags&&rd(p+0x564)==0x20a&&half(p+0x2f4)==0x0301&&
+    p[0x2f6]<=3&&!p[0x2f7]&&p[0x17c3]<=1&&rd(p+0x17b4)==80&&
+    !rd(p+0x6e4)&&!rd(p+0x6e8)&&!rd(p+0x6ec)&&!rd(p+0x70c)&&!rd(p+0x730)&&!rd(p+0x738)&&
+    b->work==entry->b.work&&r->kind==0x202&&r->bytes&&r->file_extent_known&&
+    r->file_extent>=0xa28&&r->file_extent<=r->size&&
+    b->resource==r->bytes&&b->resource_bytes==r->file_extent&&
+    !gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",2,&md)&&
+    b->model->script.bytes==md.bytes&&b->model->script.size==md.size;
+}
+
 /* The original R100 EM20 motion uses selector bit 2 for mirroring. */
 int gh_actor_motion_mirror_supported(const gh_actor_model *model){
  if(!model||!model->root.bytes||model->root.size<0x642||!model->work||model->work->room!=0x100)return 0;
@@ -89,7 +106,9 @@ int gh_actor_motion_mirror_supported(const gh_actor_model *model){
     half(p+0x2fe)==0x202&&rd(p+0x564)==0x200&&half(p+0x640)==10&&
     p[0x1650]==5&&rd(p+0x16c4)==6&&rd(p+0x17b4)==80&&!half(p+0x54a)&&
     (half(p+0x2f4)==0x0301||half(p+0x2f4)==0x0401||half(p+0x2f4)==0x0102)&&p[0x17c3];
- return devil||west_recoil;
+ const gh_actor_motion *motion=model->motion_owner;
+ return devil||west_recoil||(motion&&motion->b.model==model&&
+    gh_actor_motion_registered_em0a_recoil(&motion->b)&&p[0x17c3]);
 }
 
 unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
@@ -138,7 +157,7 @@ unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
     ((half(p+0x2f4)==0x0301&&!p[0x2f7])||
      (half(p+0x2f4)==0x0401&&p[0x2f7]<=1)||
      (half(p+0x2f4)==0x0102&&!p[0x2f7]&&!half(p+0x54a)));
- return (r101_grenade||side_em27||blowaway||east_rear||boss_mirror||r200_blowaway||r200_recoil||
+ return ((gh_actor_motion_registered_em0a_recoil(b)&&p[0x17c3])||r101_grenade||side_em27||blowaway||east_rear||boss_mirror||r200_blowaway||r200_recoil||
       gh_actor_motion_mirror_supported(b->model))?0x42u:0x40u;
 }
 

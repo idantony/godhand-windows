@@ -64,6 +64,8 @@ gh_effect_status gh_effect_create_em0a_stun_part4_00306900(gh_effect_create_call
 gh_effect_status gh_effect_create_enemy_death_part0_00306900(gh_effect_create_call *,
  const gh_title_player_view *,int32_t mode);
 /* 2A8608's original 58:2F/30 mode0, selector self, explicit part0. */
+gh_effect_status gh_effect_create_enemy_knockdown_model_002a8608(gh_effect_create_call *,
+ const gh_title_player_view *,uint32_t,const gh_actor_model *);
 gh_effect_status gh_effect_create_enemy_knockdown_002a8608(gh_effect_create_call *,
  const gh_title_player_view *,uint32_t index);
 /* Original OM324 break, 1BFD28 -> 306528 with bank0/index1C, no actor.
