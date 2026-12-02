@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ROOM_STATE_H
 #define GH_GAME_ROOM_STATE_H
 #include "game_prepare.h"
+#include "game_scene_setup.h"
 #include "../platform/task_threads.h"
 #ifdef __cplusplus
 extern "C" {
@@ -24,6 +25,8 @@ gh_room_status gh_room_state_mark_object_broken_002becb0(const gh_room_state *,u
  * Active tasks require the matching native backend; unsupported never succeeds. */
 gh_room_status gh_scenario_reset_002c32f0(gh_game_prepare *,gh_boot_work *,
  gh_task_manager *,gh_task_threads *,gh_room_state *,uint32_t *frontier);
+/* 2C32C0 retires scenario tasks and clears the single byte at +14. */
+gh_room_status gh_scenario_quit_002c32c0(gh_scene_scenario_view,gh_task_threads *,uint32_t *frontier);
 #ifdef __cplusplus
 }
 #endif

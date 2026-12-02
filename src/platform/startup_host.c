@@ -3098,7 +3098,8 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
  int *ready,uint32_t *frontier)
 {
  gh_startup_host *h=context;gh_reset_status result=GH_RESET_OK;int detail=0;
- if(pc==0x30f5f0||pc==0x150078||pc==0x1492c8){
+ if(pc==0x30f5f0||pc==0x150078||pc==0x1492c8||pc==0x12e800||pc==0x1fdfa8||
+    pc==0x2a71f0||pc==0x2a7280||pc==0x2d73e0){
   gh_scene_exit_status e=scene_exit_consumer(h,pc,0,ready,frontier);
   if(e)result=e==GH_SCENE_EXIT_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
  }else if(pc==0x30e5c0)gh_scene_background_mode_0030e5c0(&h->work,1,0,0,0);
@@ -3162,6 +3163,14 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
   else if(scene.module->bound){
    detail=gh_room_module_release(scene.module);
    if(detail)result=detail==GH_ROOM_MODULE_BUSY?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+  }
+ }else if(pc==0x2c32c0){
+  gh_game_services_scene_view scene;
+  if(gh_game_services_get_scene_view(h->services,&scene))result=GH_RESET_FAILED;
+  else{
+   gh_scene_scenario_view view={scene.scenario_bytes,scene.scenario_bytes_size,scene.scenario};
+   detail=gh_scenario_quit_002c32c0(view,scene.scenario_threads,frontier);
+   if(detail)result=detail==GH_ROOM_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
   }
  }
  else {result=GH_RESET_UNSUPPORTED;*frontier=pc;}

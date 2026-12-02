@@ -46,6 +46,14 @@ int main(int argc,char**argv){
  CHECK(u32((uint8_t*)&work+0x5e4)==0xbfffffff&&state.record->room==0x102&&state.record->save_slot==1);
  for(unsigned i=0;i<16;i++)CHECK(!records[i].running&&records[i].attributes==0xa4);
  CHECK(gh_tasks_run_matching_002d52a0(&manager).status==GH_TASK_OK&&context.count==3);
+ uint8_t scalar[]={ [0x13]=0x41,[0x14]=0x93,[0x15]=0x26 };
+ gh_scene_scenario_view scene={scalar,sizeof(scalar),&manager};
+ CHECK(gh_task_threads_start(threads,3,sleeping,&context,1,&slot)==GH_THREAD_OK&&slot==3);
+ records[3].attributes=0x7d;
+ CHECK(gh_scenario_quit_002c32c0(scene,NULL,&frontier)==GH_ROOM_UNSUPPORTED&&frontier==0x2d59f0&&scalar[0x14]==0x93&&records[3].running);
+ CHECK(gh_scenario_quit_002c32c0(scene,threads,&frontier)==GH_ROOM_OK&&!frontier&&!records[3].running&&records[3].attributes==0x7d);
+ CHECK(scalar[0x13]==0x41&&!scalar[0x14]&&scalar[0x15]==0x26);
+ CHECK(gh_scenario_quit_002c32c0(scene,threads,&frontier)==GH_ROOM_OK);
  CHECK(gh_task_threads_destroy(threads)==GH_THREAD_OK);free(p);free(expect);free(elf);
  puts("PASS actual112 room table records, persistent/transient bank bounds and real scenario task cancellation");return 0;
 }

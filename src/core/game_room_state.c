@@ -139,14 +139,26 @@ gh_room_status gh_room_state_mark_object_broken_002becb0(const gh_room_state *ro
  }
  return GH_ROOM_OK;
 }
-gh_room_status gh_scenario_reset_002c32f0(gh_game_prepare *p,gh_boot_work *work,gh_task_manager *tasks,
- gh_task_threads *threads,gh_room_state *out,uint32_t *frontier){
- if(frontier)*frontier=0;
- if(!p||!work||!tasks||!tasks->records||tasks->capacity<16||tasks->count>tasks->capacity||!out)return GH_ROOM_ARGUMENT;
+static gh_room_status cancel_scenario_tasks(gh_task_manager *tasks,gh_task_threads *threads,uint32_t *frontier){
  for(unsigned i=0;i<tasks->count;i++)if(tasks->records[i].running){
   if(!threads||tasks->step!=gh_task_threads_step||tasks->step_context!=threads){if(frontier)*frontier=0x2d59f0;return GH_ROOM_UNSUPPORTED;}
   if(gh_task_threads_cancel(threads,(int32_t)i)!=GH_THREAD_OK){if(frontier)*frontier=0x2d59f0;return GH_ROOM_THREAD;}
  }
+ return GH_ROOM_OK;
+}
+gh_room_status gh_scenario_quit_002c32c0(gh_scene_scenario_view scene,gh_task_threads *threads,uint32_t *frontier){
+ if(frontier)*frontier=0;
+ if(!scene.bytes||scene.size<=0x14||!scene.manager||scene.manager->count>scene.manager->capacity||
+    (scene.manager->count&&!scene.manager->records)||(threads&&gh_task_threads_manager(threads)!=scene.manager))return GH_ROOM_ARGUMENT;
+ gh_room_status status=cancel_scenario_tasks(scene.manager,threads,frontier);
+ if(!status)scene.bytes[0x14]=0;
+ return status;
+}
+gh_room_status gh_scenario_reset_002c32f0(gh_game_prepare *p,gh_boot_work *work,gh_task_manager *tasks,
+ gh_task_threads *threads,gh_room_state *out,uint32_t *frontier){
+ if(frontier)*frontier=0;
+ if(!p||!work||!tasks||!tasks->records||tasks->capacity<16||tasks->count>tasks->capacity||!out)return GH_ROOM_ARGUMENT;
+ gh_room_status status=cancel_scenario_tasks(tasks,threads,frontier);if(status)return status;
  uint8_t *raw=(uint8_t*)work;w32(raw+0x5e4,u32(raw+0x5e4)&~0x40000000u);
  for(unsigned i=0;i<16;i++)tasks->records[i].attributes&=0xfe;
  return gh_room_state_select_002bebc8(p,work->room,work->flags,out);
