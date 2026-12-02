@@ -2089,6 +2089,7 @@ static int registered_scenery_6b_recovery(const gh_enemy202_move *,const uint8_t
     const gh_enemy_weapon_init *,const gh_om_object *);
 
 static int registered_motion(const gh_enemy_move_actor *);
+static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
@@ -2130,12 +2131,14 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int registered_turn_return=dependency==0x227&&
         s->pending_ai_pc==0x214298&&mode==0x0800&&p[0x2f6]==1&&p[0x2f7]<=1&&
         registered_motion(&s->runtime)&&!p[0x1864];
+    const int registered_unarmed_return=s->pending_ai_pc==0x21fd50&&mode==0x1600&&
+        p[0x2f6]==1&&registered_unarmed16_owner(s,p)&&!p[0x1864];
     /* 2141EC may choose again after 214184 already returned the actor to idle. */
     const int r101_em27_run_tail=r101_arena_em27(work,p)&&s->pending_ai_pc==0x213ea8&&
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
         !r101_em27_run_tail&&
-        !r101_em27_return&&!registered_turn_return&&
+        !r101_em27_return&&!registered_turn_return&&!registered_unarmed_return&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
         !r103_arena_boss(&enemy->entry)&&!r101_box&&!r101_scenery_6b&&!r101_gate_guard&&!r102_route_runner(work,p)&&!r105_exchanged_enemy(work,p)&&
         !r102_east_em27(work,p)&&!gh_enemy203_is_r104_entry(&enemy->entry.request,work->room)&&!r200)
@@ -7947,6 +7950,22 @@ static gh_actor_motion_status advance_devil_combo_0021fd50(gh_enemy202_move *s,u
     return advance_state0_tail(s,p);
 }
 
+/* Share the already implemented default rows on the registered resource owner.
+ * Registration also establishes the root span before the extended fields. */
+static int registered_unarmed16_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->enemy||!registered_motion(&s->runtime))return 0;
+ const gh_enemy_entry *entry=s->runtime.entry;
+ const gh_object_view *resource=&entry->resource;
+ return entry==&s->enemy->entry&&entry->object.view.bytes==p&&
+    entry->request.object_kind==0x202&&word(p+0x564)==0x227&&
+    !p[0x2f7]&&!p[0x17c3]&&!word(p+0x6ec)&&
+    !gh_enemy_timers_held_weapon(&s->enemy->timers)&&
+    !gh_enemy_timers_room_weapon(&s->enemy->timers)&&
+    resource->bytes&&resource->file_extent_known&&resource->file_extent>=0x144&&
+    resource->file_extent<=resource->size&&s->runtime.motion->b.resource_bytes==resource->file_extent;
+}
+
 /* 21FD50's original unarmed phase0 and phase1 use the bound dependency
  * resource, two Give rows, and the yaw shadow at actor+600. */
 static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uint8_t *p)
@@ -7963,7 +7982,9 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     const int boss=r103_arena_boss(&enemy->entry)&&word(p+0x564)==0x214;
     const int north=r100_west_em00_patrol(work,p)&&!p[0x2f7];
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,work->room)&&!p[0x2f7];
-    if((!r104&&!boss&&!r101_gate_exchanged_enemy(work,p)&&!r105_exchanged_enemy(work,p)&&
+    const int registered_default=registered_unarmed16_owner(s,p)&&
+        (half(p+0x2f4)==0x1600||(s->substate67_stage>=5&&s->substate67_stage<=32));
+    if((!registered_default&&!r104&&!boss&&!r101_gate_exchanged_enemy(work,p)&&!r105_exchanged_enemy(work,p)&&
         !r102_east_em27(work,p)&&!west_6c4&&!north&&!r101_arena_em27(work,p))||word(p+0x6ec)||
        gh_enemy_timers_weapon_kind(&enemy->timers)||p[0x2f6]>1)
         return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -8108,7 +8129,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
         const unsigned flags=half(p+0x3ac);
         int chosen=0;
         if(heat_category(s)>=3){
-            if(!west_em03&&!r104&&!north)return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!west_em03&&!r104&&!north&&!registered_default)return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 2233D0 calls the guard-timer predicate, then the original
              * contact and SEQ conditions gate the next attack. */
             if(!(number(word(p+0x17cc))>0)&&!p[0x1864]&&(flags&0x10u)){
