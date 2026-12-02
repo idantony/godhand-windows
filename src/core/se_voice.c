@@ -24,7 +24,7 @@
 struct voice {
  const uint8_t *sequence_resource;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
- uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn;
+ uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge;
  uint8_t sequence_player_deflect;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
@@ -1631,6 +1631,18 @@ static const uint8_t *r100_em0a_slide_actor(const struct voice *v)
 static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
+ /* Authenticated EM02 row95C/960, frame5/13: logical-bank1 program18.
+  * Keep the admitted SEQ origin while queued, independently of later AI state. */
+ if(v->sequence_em0a_charge&&v->part_index==-1&&v->requested_bank==bank&&
+    v->requested_program==18&&program==18&&v->model&&
+    gh_enemy_entry_model_is_registered(v->model)&&
+    v->model->enemy_entry->resource.bytes==v->sequence_resource)
+  return h(p)==(unsigned)bank&&h(p+2)==18&&w(p+4)==0x0223000du&&
+    w(p+8)==0x23c&&w(p+12)==0x00200000u&&w(p+16)==0x00500050u&&
+    w(p+20)==0x005a0040u&&w(p+24)==0x0080ff80u&&w(p+28)==0x00040000u&&
+    w(p+32)==0x00050005u&&w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44)&&
+    (!sample||(w(sample)==0x5be0&&w(sample+4)==16000&&
+      w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
  const uint8_t *arena=r103_em0a_voice_actor(v);
  const unsigned arena_state=arena?h(arena+0x2f4):0;
  const uint8_t *west=r100_em0a_slide_actor(v);
@@ -4529,6 +4541,15 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      (origin->variations?program-origin->source_program<origin->variations:program==origin->source_program)&&
      w(model->root.bytes+0x564)==0x227){
    v->sequence_local_attack=1;v->sequence_resource=origin->resource;
+  }
+  if(resolved_origin&&origin&&part==-1&&origin->source_bank==1&&!origin->source_flags&&
+     !origin->variations&&origin->source_program==18&&program==18&&
+     gh_enemy_entry_model_is_registered(model)&&model->root.size>0x17c3&&
+     h(model->root.bytes+0x2fe)==0x202&&w(model->root.bytes+0x564)==0x20a&&
+     w(model->root.bytes+0x2f4)==0x00031a00u&&!model->root.bytes[0x17c3]&&
+     !w(model->root.bytes+0x6ec)&&origin->resource_bytes>=0x964&&
+     origin->sequence_offset==w(origin->resource+0x960)){
+   v->sequence_em0a_charge=1;v->sequence_resource=origin->resource;
   }
   /* 2CE588 can prime a last-frame cue after the actor has selected its next motion. */
   if(bank==1&&program==17&&part==-1){
