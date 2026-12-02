@@ -59,6 +59,9 @@ finished port or execute guest instructions in the production runtime.
   its entry, and possible native source locations. Use the exact source snapshot
   from the executable's build receipt for trace line numbers. The address and
   source classification can then guide a comparison with the local disc ELF.
+  Each named C body includes its pinned source line and conditional-compilation
+  context. Check for a separate assembly reference before reusing a guarded body.
+  定义位置同时标出条件编译分支和同名汇编引用，方便区分可读源码与原版实际采用的实现。
   给定回放日志或一组地址、上游 Git 版本和本次程序的源码快照，可查出所属函数、
   函数内偏移和本地候选源码位置，再与用户镜像内的 ELF 核对。
 - For repeatable input trials, add `--keep-executable` to a single-target
