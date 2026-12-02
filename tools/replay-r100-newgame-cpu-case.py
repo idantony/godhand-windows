@@ -5,6 +5,7 @@ Comparison describes changed state/terminal evidence; it never asserts victory.
 import argparse
 import hashlib
 import importlib.util
+from itertools import zip_longest
 import json
 import math
 import os
@@ -72,6 +73,28 @@ def tape_check(path):
         if not count:
             raise ValueError('empty tape')
     return count
+
+
+def first_control_change(original, variant):
+    """Compare rows of two validated tapes, preserving their sampling timeline."""
+    first = None
+    with original.open(encoding='ascii') as left, variant.open(encoding='ascii') as right:
+        if left.readline() != right.readline():
+            raise ValueError('variant tape must use the reference columns')
+        for a, b in zip_longest(left, right):
+            if a is None or b is None:
+                raise ValueError('variant tape length differs from reference')
+            if a == b:
+                continue
+            old = list(map(int, a.split(',')))
+            new = list(map(int, b.split(',')))
+            if old[:2] != new[:2]:
+                raise ValueError('variant tape moved a tick or player update')
+            if first is None and old[2:] != new[2:]:
+                first = new[1]
+    if first is None:
+        raise ValueError('variant tape contains no changed physical controls')
+    return first
 
 
 def pinned_build(receipt_path):
@@ -169,15 +192,15 @@ class InputPins:
             stream.close()
 
 
-def run(reference, receipt_path, destination, timeout=300, match_movie_polls=False):
+def run(reference, receipt_path, destination, timeout=300, match_movie_polls=False, variant_tape=None):
     pins = InputPins()
     try:
-        return _run(reference, receipt_path, destination, timeout, pins, match_movie_polls)
+        return _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape)
     finally:
         pins.close()
 
 
-def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls):
+def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape):
     launch_path = reference / 'launch.json'
     launch_bytes = launch_path.read_bytes()
     launch = json.loads(launch_bytes)
@@ -208,15 +231,22 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls)
             raise ValueError('observed Movie0 reads differ from the reference schedule hash')
     destination.mkdir(parents=True, exist_ok=False)
     local_tape = destination / 'pad-tape.csv'
-    local_tape.write_bytes(tape.read_bytes())
+    local_tape.write_bytes((variant_tape or tape).read_bytes())
     cmd = [str(exe), *cmd[1:3], str(destination / 'absent-card'), cmd[4], '--pad-tape',
            str(local_tape), '--after-victory-frames', cmd[8]]
     inputs = {str(Path(p)): pins.pin(p) for p in (cmd[0], cmd[6])}
     if inputs[str(exe)] != receipt['executable_sha256']:
         raise ValueError('actual executable payload differs from receipt/report')
-    if inputs[str(local_tape)] != launch.get('tape_sha256'):
-        raise ValueError('actual copied tape differs from reference launch hash')
     rows = tape_check(local_tape)
+    variant_metadata = {}
+    source_hash = inputs[str(local_tape)]
+    if variant_tape is not None:
+        source_hash = pins.pin(tape)
+        tape_check(tape)
+        variant_metadata = dict(variant_source=str(variant_tape), reference_tape_sha256=source_hash,
+                                first_changed_move=first_control_change(tape, local_tape))
+    if source_hash != launch.get('tape_sha256'):
+        raise ValueError('actual copied tape differs from reference launch hash')
     reference_result = reference / 'verification.json'
     previous = read(reference_result) if reference_result.is_file() else {}
     prior_inputs = previous.get('static_inputs')
@@ -252,7 +282,7 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls)
         inputs[str(movie_path)] = movie_hash
         movie_settings.update(movie_poll_schedule=str(movie_path), movie_poll_schedule_sha256=movie_hash)
         environment['GODHAND_QA_MOVIE0_POLL_SCHEDULE'] = str(movie_path)
-    write(destination / 'launch.json', dict(**movie_settings, command=cmd, reference=str(reference), receipt=str(receipt_path),
+    write(destination / 'launch.json', dict(**variant_metadata, **movie_settings, command=cmd, reference=str(reference), receipt=str(receipt_path),
           receipt_sha256=digest(receipt_path), report_sha256=receipt['report_sha256'],
           tape_sha256=inputs[str(local_tape)], input_sha256=inputs, tape_rows=rows,
           input_identity={path: before for path, (_, before) in pins.files.items()},
@@ -285,6 +315,13 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls)
     terminal = read(destination / 'stdout.log')
     replay_samples = compare.samples(destination / 'stderr.log')
     comparison = compare.compare(baseline, replay_samples)
+    if variant_metadata:
+        first = variant_metadata['first_changed_move']
+        observed_prefix = sorted(move for move in baseline.keys() | replay_samples.keys() if move < first)
+        mismatch = next((move for move in observed_prefix if baseline.get(move) != replay_samples.get(move)), None)
+        comparison['variant_prefix'] = dict(first_changed_move=first, observed_moves=len(observed_prefix),
+                                            last_observed_move=observed_prefix[-1] if observed_prefix else None,
+                                            first_difference=mismatch)
     comparison['replay_observation'] = compare.replay_observation(
         baseline, replay_samples, baseline_terminal, terminal, comparison)
     write(destination / 'comparison.json', comparison)
@@ -306,11 +343,12 @@ def main():
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--match-movie-polls', action='store_true',
                         help='repeat the observed frame and EOF reads from the reference run')
+    parser.add_argument('--variant-tape', type=Path, help='change physical controls on the same tick/Move timeline')
     parser.add_argument('--timeout', type=float, default=300)
     args = parser.parse_args()
     try:
         result = run(args.reference.resolve(), args.receipt.resolve(), args.destination.resolve(), args.timeout,
-                     match_movie_polls=args.match_movie_polls)
+                     match_movie_polls=args.match_movie_polls, variant_tape=args.variant_tape)
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, str(error) + '\n')

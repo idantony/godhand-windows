@@ -158,3 +158,9 @@ identity, size, timestamps and filesystem change time. New inputs, legacy
 receipts and filesystems without a change time get a fresh hash. The tape,
 executable and optional movie schedule are checked each run. The reported
 byte count covers the runner's input hashing; it excludes game reads.
+
+For a physical input experiment, produce a second tape with
+`make-r100-pad-variant.py` and pass it to the R100 CPU runner with
+`--variant-tape`. Keep the original launch as the reference. The runner
+compares the tick and Move of every row, records the first changed control
+and reports any gameplay mismatch before that Move in `variant_prefix`.

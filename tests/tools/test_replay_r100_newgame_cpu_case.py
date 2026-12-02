@@ -200,6 +200,38 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'reference schedule hash'):
             runner.run(first, receipt, self.root / 'changed-reference')
 
+    def test_variant_preserves_ticks_and_reports_first_control_change(self):
+        ref, receipt, _, tape = self.make_recording()
+        original = tape.read_bytes() + b'2,1,0,0,0,0,0,1\n3,2,0,0,0,0,0,1\n'
+        tape.write_bytes(original)
+        launch = runner.read(ref / 'launch.json')
+        launch['tape_sha256'] = runner.digest(tape)
+        runner.write(ref / 'launch.json', launch)
+        variant = self.root / 'variant.csv'
+        variant.write_bytes(original.replace(b'3,2,0,', b'3,2,16384,'))
+        def replay(command, stdout, stderr, env):
+            self.assertEqual(Path(command[6]).read_bytes(), variant.read_bytes())
+            stdout.write(b'{}')
+            stderr.write((ref / 'stderr.log').read_bytes())
+            class Done:
+                returncode = 4
+                def wait(self, timeout):
+                    pass
+            return Done()
+        destination = self.root / 'result'
+        with patch.object(runner.subprocess, 'Popen', side_effect=replay):
+            runner.run(ref, receipt, destination, variant_tape=variant)
+        saved = runner.read(destination / 'launch.json')
+        self.assertEqual(saved['reference_tape_sha256'], runner.digest(tape))
+        self.assertEqual(saved['tape_sha256'], runner.digest(variant))
+        self.assertEqual(runner.read(destination / 'comparison.json')['variant_prefix'],
+                         dict(first_changed_move=2, observed_moves=1, last_observed_move=1, first_difference=None))
+        for replacement, reason in [(b'4,2,16384,0,0,0,0,1\n', 'tick'), (b'', 'length'),
+                                    (b'3,2,0,0,0,0,0,1\n', 'no changed')]:
+            variant.write_bytes(original.replace(b'3,2,0,0,0,0,0,1\n', replacement))
+            with self.assertRaisesRegex(ValueError, reason):
+                runner.first_control_change(tape, variant)
+
     def test_movie_timing_requires_a_complete_supported_capture(self):
         trace = self.root / 'stderr.log'
         polls = list(range(91))
