@@ -211,6 +211,25 @@ static int registered_default_counter_motion(const gh_actor_motion_bindings *b,
     candidate==rd(b->resource+row+4);
 }
 
+/* 24D12C selects both offsets from the receiver's registered resource.
+ * 24D3B8 chooses frame zero or ten before the same blend and mirror call. */
+static int r102_stamp11_rear_motion(const gh_actor_motion_bindings *b,size_t motion,
+ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(!b||!b->work||b->work->room!=0x102||!b->model||!b->resource||
+    !b->model->root.bytes||b->model->root.size<=0x17c3||blend!=2||
+    (start&&start!=0x41200000u))return 0;
+ const uint8_t *p=b->model->root.bytes;
+ if(rd(p+0x2f4)!=0x00020001u||half(p+0x640)!=11||rd(p+0x564)!=0x200||
+    p[0x1650]!=5||flags!=(p[0x17c3]?0x42u:0x40u)||
+    !gh_enemy_entry_model_is_registered(b->model))return 0;
+ const gh_enemy_entry *entry=b->model->enemy_entry;
+ return entry->b.work==b->work&&entry->resource.bytes==b->resource&&
+    entry->resource.file_extent_known&&entry->resource.file_extent==b->resource_bytes&&
+    entry->resource.file_extent<=entry->resource.size&&span(b->resource_bytes,0x540,8)&&
+    rd(b->resource+0x540)==motion&&rd(b->resource+0x544)==candidate;
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
@@ -218,7 +237,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  const int leap=west_leap_mirror_start(b,motion,candidate,start,blend,flags);
  const int turn=registered_em27_turn(b,motion,candidate,start,blend,flags);
  const int counter=registered_default_counter_motion(b,motion,candidate,start,blend,flags);
- return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn||counter)?2u:0u)))&&
+ const int rear=r102_stamp11_rear_motion(b,motion,candidate,start,blend,flags);
+ return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn||counter||rear)?2u:0u)))&&
     (!start||gh_actor_motion_seek_start_for_motion(b,motion,candidate,start,blend,flags))&&(!flags||blend||leap);
 }
 
@@ -296,6 +316,7 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
 int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
+ if(r102_stamp11_rear_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(b&&b->model&&b->model->root.bytes&&b->model->root.size>=0x300){
   const uint8_t *p=b->model->root.bytes;
   if(half(p+0x2fe)==0x100&&b->model->root.original_vtable214==0x41d220&&
