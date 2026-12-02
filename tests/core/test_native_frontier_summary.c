@@ -12,6 +12,9 @@ int main(int argc,char **argv)
     PUT(receiver_bytes,0x564,uint32_t,0x203);
     PUT(receiver_bytes,0x54a,uint16_t,31);
     PUT(receiver_bytes,0x17bd,uint8_t,1);
+    PUT(receiver_bytes,0x17bc,uint8_t,2);
+    PUT(receiver_bytes,0x104,uint32_t,0xbf800000);
+    PUT(receiver_bytes,0x760,uint32_t,0x3f000000);
     PUT(receiver_bytes,0x560,uint32_t,0x11223344);
     PUT(receiver_bytes,0xb0,uint32_t,0x3f800000);
     PUT(player_bytes,0x2fe,uint16_t,0x100);

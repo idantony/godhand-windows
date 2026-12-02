@@ -79,6 +79,9 @@ class NativeFrontierSummaryTests(unittest.TestCase):
         self.assertEqual(direct['call_effect'], 0x12)
         self.assertEqual(direct['manager'], 0)
         self.assertEqual(direct['receiver_guard_fields']['item560'], 0x11223344)
+        self.assertEqual(direct['receiver_guard_fields']['yaw_bits'], 0xbf800000)
+        self.assertEqual(direct['receiver_guard_fields']['facing_bits'], 0x3f000000)
+        self.assertEqual(direct['receiver_guard_fields']['counter_selector'], 2)
 
     def test_short_and_absent_views_stay_unknown(self):
         short = self.record('short')
@@ -88,6 +91,8 @@ class NativeFrontierSummaryTests(unittest.TestCase):
         self.assertIsNone(short['call_effect'])
         self.assertIsNone(short['manager'])
         self.assertIsNone(short['receiver_guard_fields']['item560'])
+        self.assertIsNone(short['receiver_guard_fields']['facing_bits'])
+        self.assertIsNone(short['receiver_guard_fields']['counter_selector'])
         self.assertTrue(all(value is None for value in short['contact'].values()))
         missing = self.record('unknown')
         self.assertIsNone(missing['source_is_player'])

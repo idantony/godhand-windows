@@ -1215,7 +1215,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         }
         if ((status & (grounded_barrel?0x180040u:0x80040u)) || (behavior & (om307?0x804020u:0x806020u)) ||
             (flags & (grounded_barrel?0x24u:0x2cu)) || early_reaction)
-            return stop(frontier, 0x20b394);
+            return guarded_damage_stop(frontier, 0x20b394, "environment_reaction", __func__,
+                __LINE__, call, entry, body, source, player, rank);
 
         if(grounded_barrel){
             /* 430FC8 selects one MT & 7 for EM0A's grounded response.
