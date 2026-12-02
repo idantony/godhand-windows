@@ -13,6 +13,7 @@ typedef struct {uint64_t flags14098;uint32_t unknown140a0;
  uint8_t unknown140b4[0x14],active140c8[0x2d8],presets143a0[GH_FILTER_FILE_BYTES];
 } gh_scene_filter_work32;
 typedef struct {gh_scene_filter_work32 work;uint32_t frontier;uint8_t ready;} gh_scene_filters;
+void gh_scene_filter_system_reset_00299348(gh_scene_filters *);
 typedef enum {GH_FILTER_OK,GH_FILTER_ARGUMENT,GH_FILTER_BOUNDS,GH_FILTER_UNSUPPORTED} gh_filter_status;
 /* Original2A2818 choices0..4 choosefilepresets1..5; choice5 choosespreset0.
  * Activepadding/holebytes untouched; no host floatingpointrounding involved. */

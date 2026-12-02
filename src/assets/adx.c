@@ -2,6 +2,7 @@
  * analysis/adx-evidence.json. See adx-vgmstream-LICENSE.txt for attribution.
  * Platform replacement, not recovered readable CRI SDK source. */
 #include "adx.h"
+#include "elf_file_span.h"
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -14,21 +15,10 @@ static uint16_t be16(const uint8_t*p){return (uint16_t)((uint16_t)p[0]*256+p[1])
 static uint32_t be32(const uint8_t*p){return (uint32_t)be16(p)*65536+be16(p+2);}
 static uint16_t le16(const uint8_t*p){return (uint16_t)((uint16_t)p[1]*256+p[0]);}
 static uint32_t le32(const uint8_t*p){return (uint32_t)le16(p+2)*65536+le16(p);}
-static const uint8_t *span(const uint8_t*b,size_t n,uint32_t va,size_t bytes){
- size_t i;uint32_t off;uint16_t count,stride;
- if(n<52||memcmp(b,"\177ELF\1\1",6)||le16(b+18)!=8)return NULL;
- off=le32(b+28);stride=le16(b+42);count=le16(b+44);
- if(stride<32||off>n||(size_t)count>(n-off)/stride)return NULL;
- for(i=0;i<count;i++){const uint8_t*p=b+off+i*stride;uint32_t start=le32(p+8),sz=le32(p+16),file=le32(p+4);uint64_t delta;
-  if(le32(p)!=1||va<start)continue;delta=(uint64_t)va-start;
-  if(delta>sz||bytes>sz-delta||file>n||delta>n-file||bytes>n-file-(size_t)delta)continue;
-  return b+file+(size_t)delta;
- }return NULL;
-}
 gh_adx_error gh_adx_key_from_elf(const void*data,size_t size,gh_adx_key*out){
  const uint8_t*b=data,*call,*key,*table;uint16_t result[3];size_t i,j;
  if(!b||!out)return GH_ADX_ARGUMENT;
- call=span(b,size,0x2ca34c,12);key=span(b,size,0x44ce20,128);table=span(b,size,0x456080,2048);
+ call=gh_elf_file_span(b,size,0x2ca34c,12);key=gh_elf_file_span(b,size,0x44ce20,128);table=gh_elf_file_span(b,size,0x456080,2048);
  if(!call||!key||!table)return GH_ADX_BOUNDS;
  if(le32(call)!=0x3c040045||le32(call+4)!=0x0c0caebc||le32(call+8)!=0x2484ce20)return GH_ADX_UNSUPPORTED;
  for(i=0;i<1024;i++){uint16_t p=le16(table+i*2);unsigned d;
@@ -46,7 +36,7 @@ gh_adx_error gh_adx_key_from_elf(const void*data,size_t size,gh_adx_key*out){
 gh_adx_error gh_adx_volume_table_from_elf(const void *data,size_t bytes,int16_t out[128])
 {
  if(!data||!out)return GH_ADX_ARGUMENT;
- const uint8_t *source=span(data,bytes,0x3f2060,256);
+ const uint8_t *source=gh_elf_file_span(data,bytes,0x3f2060,256);
  if(!source)return GH_ADX_BOUNDS;
  int16_t values[128];
  for(unsigned i=0;i<128;i++){

@@ -12,6 +12,13 @@ OFFSET(system_flags, 0x58c); OFFSET(flags598, 0x598); OFFSET(flags59c, 0x59c);
 OFFSET(room, 0x5b0);
 _Static_assert(sizeof(gh_boot_work) == 0x620, "original clear extent");
 
+void gh_boot_work_system_start_0030b728(gh_boot_work *work)
+{
+    memset((uint8_t *)work+0x5ac,0,0x68);
+    work->room=0x20;
+    work->canonical_rate574=1.0f;
+}
+
 static int invoke(const gh_boot_platform *p, gh_boot_state *s,
                   gh_boot_result *r, gh_boot_operation op, uint32_t pc,
                   unsigned count, uint32_t a, uint32_t b, uint32_t c, uint32_t d)

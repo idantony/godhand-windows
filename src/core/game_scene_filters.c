@@ -7,6 +7,11 @@ _Static_assert(offsetof(gh_scene_filter_work32,presets143a0)==0x308,"originalFI2
 _Static_assert(sizeof(gh_scene_filter_work32)==0x5490,"originalscalarspan");
 static void h(uint8_t*p,uint16_t x){memcpy(p,&x,2);}
 static void w(uint8_t*p,uint32_t x){memcpy(p,&x,4);}
+void gh_scene_filter_system_reset_00299348(gh_scene_filters *s){
+ s->work.transition140a4=0;
+ memset(s->work.active140c8,0,8);
+ s->work.transition140a8=s->work.transition140ac=s->work.transition140b0=0;
+}
 gh_filter_status gh_scene_filter_select_002a2818(gh_scene_filters*s,unsigned n,const uint8_t**selected){
  static const unsigned src[6]={8,0x6c,0xd0,0x134,0x198,0x1fc};
  static const unsigned dst[6]={0x78,0xdc,0x140,0x1a4,0x274,0x14};

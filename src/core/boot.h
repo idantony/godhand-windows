@@ -24,6 +24,8 @@ typedef struct gh_boot_work {
     uint8_t pad5b2[0x620 - 0x5b2];
 } gh_boot_work;
 
+void gh_boot_work_system_start_0030b728(gh_boot_work *);
+
 /* External words touched by 0030B298, owned by the future platform/runtime. */
 typedef struct gh_boot_state {
     gh_boot_work work;              /* original 0x007474A0 */

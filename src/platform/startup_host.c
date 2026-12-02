@@ -1,4 +1,5 @@
 #include "arena_default.h"
+#include "../assets/elf_file_span.h"
 #include "soft_reset_lifecycle.h"
 #include "soft_reset_disc.h"
 #include "native_media_observation.h"
@@ -255,6 +256,7 @@ struct gh_startup_host {
     gh_soft_reset_arenas soft_reset_arenas;
     gh_soft_reset soft_reset;int soft_reset_active,soft_reset_sound_started;
     gh_reset_field_clock soft_reset_clock;
+    unsigned warm_root_stage;
 #ifdef GH_NATIVE_STARTUP_QA
     gh_qa_title_audio_checkpoint qa_title_audio_hold;
     gh_qa_sound_exit_tape qa_sound_exit_tape;
@@ -2695,9 +2697,7 @@ gh_host_error gh_startup_host_create_with_profile(const char *iso,const char *pr
     gh_dvd_jobs_init(&h->dvd,h->disc);
     h->work.language=language;h->work.flags598=flags598;h->task.work=&h->work;
     h->work.phase569=2; /* Actual cold0030B728 caller value. */
-    /* Observed caller0030B728 inputs, not a claim its other setup ran. */
-    h->work.room=0x20;
-    {uint32_t one=0x3f800000;memcpy((unsigned char*)&h->work+0x574,&one,4);}
+    gh_boot_work_system_start_0030b728(&h->work);
     gh_game_init_state_initialize(&h->game_init);
     {uint32_t frontier=0;if(gh_hitarea_objects_construct_001fde00(&h->game_init,&frontier)){
         e=GH_HOST_ASSET;goto failed;}}
@@ -3339,6 +3339,29 @@ static int soft_reset_elapsed_field(gh_startup_host *h)
   (unsigned long long)((uint64_t)(now.QuadPart-start.QuadPart)*1000000/(uint64_t)frequency.QuadPart));
  return 1;
 }
+/* 30AFA4 returns to 30ACD8, which invokes the outer warm entry. Its work
+ * block and filter writes precede the packet reset and the RAM save resets. */
+static gh_reset_status warm_root_advance(gh_startup_host *h,uint32_t *frontier)
+{
+ if(h->warm_root_stage==0){
+  const uint8_t *message=gh_elf_file_span(h->boot_reference,h->boot_reference_bytes,0x450518,24);
+  const uint8_t *end=message?memchr(message,0,24):NULL;
+  if(!end||memchr(message,'%',(size_t)(end-message))){*frontier=0x3a6a20;return GH_RESET_UNSUPPORTED;}
+  /* This call has only a literal format string. Its return value is unused. */
+  (void)fwrite(message,1,(size_t)(end-message),stdout);
+  gh_boot_work_system_start_0030b728(&h->work);
+  h->warm_root_stage=1;
+ }
+ if(h->warm_root_stage==1){
+  gh_game_services_scene_view scene;
+  if(gh_game_services_get_scene_view(h->services,&scene)||!scene.filters){
+   *frontier=0x299348;return GH_RESET_FAILED;
+  }
+  gh_scene_filter_system_reset_00299348(scene.filters);
+  h->warm_root_stage=2;
+ }
+ *frontier=0x31a338;return GH_RESET_UNSUPPORTED;
+}
 static gh_host_phase soft_reset_advance(gh_startup_host *h)
 {
  gh_reset_status status;
@@ -3348,6 +3371,7 @@ static gh_host_phase soft_reset_advance(gh_startup_host *h)
    entry_frontier(h,0x395398,0,GH_GAME_UNAVAILABLE);h->phase=GH_HOST_FRONTIER;return h->phase;
   }
  }while(status==GH_RESET_PENDING);
+ if(status==GH_RESET_OK)status=warm_root_advance(h,&h->soft_reset.frontier);
  if(status==GH_RESET_UNSUPPORTED||status==GH_RESET_FAILED){
 #ifdef GH_NATIVE_STARTUP_QA
   trace_soft_reset_owners(h,"QA_TITLE_SOFT_RESET_STOP");
@@ -3355,8 +3379,6 @@ static gh_host_phase soft_reset_advance(gh_startup_host *h)
 #endif
   entry_frontier(h,h->soft_reset.frontier?h->soft_reset.frontier:0x30b420,0,
    status==GH_RESET_UNSUPPORTED?GH_GAME_UNAVAILABLE:GH_GAME_ARGUMENT);h->phase=GH_HOST_FRONTIER;
- }else if(status==GH_RESET_OK){/* 30AFA4 returns to the outer warm entry at 30ACD8. */
-  entry_frontier(h,0x30b728,0,GH_GAME_UNAVAILABLE);h->phase=GH_HOST_FRONTIER;
  }
  return h->phase;
 }
@@ -3442,6 +3464,7 @@ gh_host_phase gh_startup_host_tick(gh_startup_host *h)
 #endif
         h->soft_reset=(gh_soft_reset){0};h->warm_sound=(gh_sound_warm_start){0};
         h->soft_reset_clock=(gh_reset_field_clock){0};h->soft_reset_sound_started=0;
+        h->warm_root_stage=0;
         h->soft_reset_arenas=(gh_soft_reset_arenas){0};
         gh_soft_reset_disc_begin(&h->soft_reset_archive);
         h->soft_reset_active=1;return soft_reset_advance(h);

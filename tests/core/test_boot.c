@@ -52,6 +52,13 @@ static int platform_adapter(void *ctx, gh_boot_state *s, const gh_boot_request *
 }
 int main(void)
 {
+    gh_boot_work warm;
+    unsigned char expected[sizeof(warm)];
+    memset(&warm,0xa5,sizeof(warm));memcpy(expected,&warm,sizeof(warm));
+    memset(expected+0x5ac,0,0x68);expected[0x5b0]=0x20;
+    uint32_t one=0x3f800000;memcpy(expected+0x574,&one,4);
+    gh_boot_work_system_start_0030b728(&warm);
+    REQUIRE(!memcmp(&warm,expected,sizeof(warm)));
     gh_boot_state s, before;
     gh_boot_platform p;
     gh_boot_result r;
