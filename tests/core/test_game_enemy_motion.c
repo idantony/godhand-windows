@@ -1226,6 +1226,7 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
  puts("PASS R100 actor0 original2236E8: allocatedEM02 MD2/five rank-selected SEQpairs/phase0,2,4,6 parameters+C1, reachablelevels1/2/3/5, no selectionMT, realctor/release retry, committed turn countdown/numeric retry, five typed-model SEQqueues+retry and20 owner/phase/MD/request exclusions");
 }
 
+#include "registered_destination_fixture.inc"
 int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],argc==3?argv[2]:NULL);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));
  size_t core_n;uint8_t*core=load(d,"etc/core_usa.bin",&core_n);gh_bundle cb;gh_bundle_entry idd;C(!gh_bundle_open(core,core_n,&cb)&&!gh_id_find_language_data(&cb,&idd));gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));
@@ -1263,6 +1264,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
   west_om307_hp0_landing(elf,(size_t)en,em,m,&bundle);
   west_stamp8_square_front(elf,(size_t)en,em,m,&bundle);
   west_actor0_slide(elf,(size_t)en,em,m,&bundle);
+  registered_destination_rows(elf,(size_t)en,em,m,&bundle);
    west_om307_fall_root_queue(elf,(size_t)en,em,m);
  size_t em00_bytes;uint8_t *em00=load(d,"em/em00.dat",&em00_bytes);
  west_recoil_entry(elf,(size_t)en,em00,em00_bytes);free(em00);
