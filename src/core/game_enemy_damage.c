@@ -241,10 +241,40 @@ static int room_unarmed_punch(const gh_enemy_actor *enemy, const uint8_t *actor,
          r101_side_arena_punch(enemy,actor,effect)||r103_boss_player_strike_target(enemy,actor));
 }
 
+/* AT0B's original unarmed EM00 uses the same Give07 amplified Take,
+ * ordinary reaction and fatal table as the existing R102 close receivers.
+ * Keep the published collision source, factory and resource owners intact. */
+static int r102_area11_em00_square(const gh_enemy_actor *enemy,const uint8_t *actor)
+{
+    if(!enemy||enemy->entry.object.view.bytes!=actor||enemy->entry.object.view.size<0x1944)return 0;
+    const gh_enemy_entry *entry=&enemy->entry;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
+    const gh_actor_model *model=&entry->initialize.model.model;
+    return entry->b.work&&entry->b.work->room==0x102&&word(actor+0x564)==0x200&&
+        half(actor+0x640)==7&&!actor[0x1650]&&word(actor+0x16c4)==2&&
+        entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
+        entry->request.entry_number==7&&!entry->request.appearance&&!entry->request.flags&&
+        !entry->request.dependency_flags&&gh_enemy_entry_model_is_registered(model)&&
+        enemy->motion.motion.b.model==model&&entry->resource.kind==0x202&&
+        entry->resource.file_extent_known&&entry->resource.file_extent<=entry->resource.size&&
+        enemy->motion.motion.b.resource==entry->resource.bytes&&
+        enemy->motion.motion.b.resource_bytes==entry->resource.file_extent&&
+        enemy->hitareas.created[0]&&body->bytes&&body->size>=0x64&&!body->fallback&&
+        body->group==2&&body->state==entry->b.init&&
+        !gh_hitarea_object_actor(body,&owner)&&owner==&entry->object.view&&
+        !gh_hitarea_object_last_hit_actor(body,&source)&&source&&source->bytes&&source->size>=0x15f8&&
+        source->original_vtable214==0x41d220&&word(source->bytes+0x214)==0x41d220&&
+        half(source->bytes+0x2fe)==0x100&&!word(source->bytes+0x5fc)&&
+        !word(body->bytes+0x40)&&half(body->bytes+0x44)==100&&half(body->bytes+0x46)==7&&
+        word(body->bytes+0x4c)==3&&word(body->bytes+0x60)==3;
+}
+
 static int r102_close_em00_punch(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
     if(!room_unarmed_punch(enemy,actor,effect)||enemy->entry.b.work->room!=0x102)return 0;
     const unsigned stamp=half(actor+0x640);
-    return (stamp==0x10&&!actor[0x1650])||(stamp==0x0b&&actor[0x1650]==5);
+    return (stamp==0x10&&!actor[0x1650])||(stamp==0x0b&&actor[0x1650]==5)||
+        r102_area11_em00_square(enemy,actor);
 }
 
 static int r102_em03_punch(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect) {

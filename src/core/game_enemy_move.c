@@ -13587,8 +13587,10 @@ static gh_actor_motion_status advance_short_rear_reaction(gh_enemy202_move *s,ui
     if(s->state1_phase==PREPARE){
         const gh_object_view *resource=&enemy->entry.resource;
         const uint32_t dependency=word(p+0x564);
-        const uint32_t selection=triangle?0x43e2f0+(dependency-0x200)*4u:r104?0x43dec0:0x43dd80;
-        const uint32_t entry=gate_rear?0x24e75c:triangle?(r104?0x24e76c:0x24e938):r104?0x24d16c:0x24d12c;
+        const uint32_t selection=triangle?0x43e2f0+(dependency-0x200)*4u:r104?0x43dec0:0x43dd80+(dependency-0x200)*4u;
+        /* The 0202 Square leaf 24D14C loads the same 540/544 pair as 24D12C. */
+        const uint32_t entry=gate_rear?0x24e75c:triangle?(r104?0x24e76c:0x24e938):
+            r104?0x24d16c:dependency==0x202?0x24d14c:0x24d12c;
         const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,selection,4);
         if(!leaf||word(leaf)!=entry||word(p+0x6ec)||
             !resource->bytes||!resource->file_extent_known||resource->file_extent<row_offset+8||
@@ -13981,7 +13983,10 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int gate_guard=(dependency==0x200&&stamp==0x10&&
         work->room==0x102&&!p[0x1650])||gate_em0a_reaction;
     const int r102_square_rear=!triangle&&(r102_em00_stamp3(work,p)||
-        (r102_em00_stamp11(work,p)&&registered_motion(runtime)));
+        (registered_motion(runtime)&&(r102_em00_stamp11(work,p)||
+        (s->enemy&&r102_area11_em02(work,p)&&owner->request.object_kind==0x202&&
+         owner->request.dependency_kind==0x202&&owner->request.entry_number==0x17&&
+         !owner->request.appearance&&owner->resource.kind==0x202))));
     const int side_em00=s->enemy&&r101_arena_airborne(s->enemy)&&dependency==0x200&&stamp==0x16;
     /* Actual 24CD7C/88 uses the actor's shared 600/5A8 timer. Admit only
      * the already authenticated R102 EM03 frontal Square owner here. */
@@ -16488,7 +16493,8 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
                 ((word(p+0x564)==0x200&&half(p+0x640)==0x16)||
                  (word(p+0x564)==0x203&&half(p+0x640)==0x20));
             const int grenade=r101_arena_em0f(s->enemy)&&!positive_hp(p)&&word(p+0x17b4)==50;
-            s->death_fade_phase=(arena||west||side||grenade||r102_em00_stamp3(work,p))?
+            const int east=r102_em03_stamp8(work,p)&&gh_enemy_entry_model_is_registered(&entry->initialize.model.model);
+            s->death_fade_phase=(arena||west||side||grenade||east||r102_em00_stamp3(work,p))?
                 DEATH_DROP_FALLBACK_DRAW:DEATH_DROP_CURRENCY;
         }
     }
@@ -16987,11 +16993,19 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int stamp11=r102_em00_stamp11(work,p)&&(p[0x2f5]==0||p[0x2f5]==2);
         const int story_counter=p[0x2f5]==2&&
             (r102_em00_stamp3(work,p)||r102_em00_stamp7_grab(work,p));
+        /* Same registered AT0B EM00, now entering the original standing
+         * Give07 zero-HP row rather than the paired-grab counter row. */
+        const int area11_square_dead=r102_em00_stamp7_grab(work,p)&&!p[0x2f5]&&
+            registered_motion(runtime)&&gh_enemy_entry_model_is_registered(&entry->initialize.model.model)&&
+            entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
+            entry->request.entry_number==7&&!entry->request.appearance&&!entry->request.flags&&
+            !entry->request.dependency_flags&&entry->resource.kind==0x202&&
+            (word(p+0x17b4)==3||word(p+0x17b4)==6);
         const int gate_em0a=r102_gate_em0a(work,p)&&(p[0x2f5]==1||p[0x2f5]==2||
             (!p[0x2f5]&&gh_actor_motion_registered_em0a_resource(&motion->b)));
         const int em03=r102_em03_stamp8(work,p)&&(p[0x2f5]==0||p[0x2f5]==2);
         const int r102=work->room==0x102&&((dependency==0x200&&(guard||stamp11))||
-            story_counter||gate_em0a||em03)&&
+            story_counter||area11_square_dead||gate_em0a||em03)&&
             !positive_hp(p)&&!p[0x2f7];
         const int arena=!positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&
             (r103_arena_em00(entry)||r103_arena_em03(entry)||

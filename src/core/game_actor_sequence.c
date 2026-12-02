@@ -72,8 +72,14 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    const int paired_release=m->work->room==0x102&&state==0x00050801u&&
       entry->request.dependency_kind==0x20a&&!entry->request.dependency_flags&&
       entry->request.entry_number==2&&entry->request.appearance==5;
+   /* The AT0B EM02 also requests type 3. PL00's existing 11C608 handler
+    * uses the same 808/7F8/800 row pairs in this registered lender's DAT. */
+   const int at0b_em02=m->work->room==0x102&&entry->request.dependency_kind==0x202&&
+      entry->request.entry_number==0x17&&!entry->request.appearance&&
+      h(owner->root.bytes+0x640)==0x17&&w(owner->root.bytes+0x564)==0x202&&
+      w(owner->root.bytes+0x16c4)==2;
    const int long_grab=gh_enemy_entry_model_is_default_counter(owner)&&
-      entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
+      (entry->request.dependency_kind==0x203||at0b_em02)&&!entry->request.dependency_flags&&
       !w(owner->root.bytes+0x6ec)&&
       (state==0x00010b01||state==0x00030b01||state==0x00070b01);
    const size_t row=paired_release?0xc90:escape?0x538:short_grab?0x520:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
