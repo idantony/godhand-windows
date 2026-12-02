@@ -1,8 +1,9 @@
-"""Export observed ordinary Windows inputs for a CPU replay of an empty-card run."""
+"""Export an ordinary Windows recording with an unchanged memory card."""
 import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 
 
 # Input masks at the native keyboard/XInput adapter, before game-side mapping.
@@ -57,10 +58,14 @@ def checked_bytes(path, expected):
 def export(process_path, destination):
     manifest = process_path.read_bytes()
     process = json.loads(manifest)
-    if (len(process["argv"]) != 1 or process["profile_existed_before"] is not False or
-            process["profile_before"] != {} or process["profile_after"] != {} or
+    card = process["profile_before"]
+    if (len(process["argv"]) != 1 or not isinstance(card, dict) or
+            type(process["profile_existed_before"]) is not bool or
+            (card and not process["profile_existed_before"]) or process["profile_after"] != card or
+            any(not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                for digest in card.values()) or
             process.get("forced_cleanup") or process.get("watchdog_close")):
-        raise ValueError("expected a zero-argument empty-card recording with an unchanged card")
+        raise ValueError("expected a zero-argument recording with an unchanged card")
     exe = Path(process["argv"][0])
     checked_bytes(exe, process["exe_sha256"])
     terminal = json.loads(checked_bytes(process_path.with_name("stdout.log"), process["stdout.log_sha256"]))
@@ -98,6 +103,8 @@ def export(process_path, destination):
                   source_frontier=last["frontier"], source_presented_frames=last["scene_presents"],
                   scope="XInput-equivalent samples derived from the observed digital word and raw wire bytes; "
                         "reference states observed in the Windows process. CPU execution is a separate check.")
+    if card:
+        record["card_files"] = card
     for filename, lines in (("input.txt", tape), ("window-port.txt", ports), ("comparison-reference.log", reference)):
         content = ("\n".join(lines) + "\n").encode("ascii")
         (destination / filename).write_bytes(content)

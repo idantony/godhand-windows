@@ -1,4 +1,4 @@
-"""Replay an exported ordinary empty-card window, comparing every raw/state field."""
+"""Replay an ordinary Windows recording from its initial card and compare every tick."""
 import argparse
 from contextlib import closing
 import importlib.util
@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -77,13 +78,38 @@ def port_changes(rows):
     return changes
 
 
-def empty_profile_identity(path):
+def profile_directory_identity(path):
     info = path.lstat()
     require(stat.S_ISDIR(info.st_mode) and not path.is_symlink() and
             not (getattr(info, 'st_file_attributes', 0) & 0x400),
             'CPU profile must be a real directory, not a reparse point')
-    require(not any(path.iterdir()), 'CPU profile must remain empty')
     return {'device': info.st_dev, 'inode': info.st_ino}
+
+
+def empty_profile_identity(path):
+    identity = profile_directory_identity(path)
+    require(not any(path.iterdir()), 'CPU profile must remain empty')
+    return identity
+
+
+def card_inventory(root):
+    """Read actual directory entries only. Manifest names never select files to copy."""
+    profile_directory_identity(root)
+    directories, files = [], {}
+    def visit(directory):
+        for path in directory.iterdir():
+            info = path.lstat()
+            require(not path.is_symlink() and not (getattr(info, 'st_file_attributes', 0) & 0x400),
+                    'unexpected link in card profile')
+            name = path.relative_to(root).as_posix()
+            if stat.S_ISDIR(info.st_mode):
+                directories.append(name)
+                visit(path)
+            else:
+                require(stat.S_ISREG(info.st_mode), 'unexpected non-file in card profile')
+                files[name] = cpu.digest(path)
+    visit(root)
+    return sorted(directories), files
 
 
 def local_path(path):
@@ -253,6 +279,7 @@ def recorded_finite_checkpoint(log):
     require(room not in (0, 0x20) and wait['state'] == 5 and wait['phase'] == 2 and
             wait['exposed_ready'] == 1, 'recorded title audio poll is not a release')
     title = {}
+    completed_load = set()
     with Path(log).open('rb') as stream:
         for line in stream:
             if not line.startswith(b'NATIVE_INPUT '):
@@ -263,11 +290,18 @@ def recorded_finite_checkpoint(log):
                 break
             if frame['room'] == 0x20:
                 title[tick] = (frame['game_state'], frame['next_room'])
+                card = frame.get('card', {})
+                if (card.get('load_mode') == 1 and card.get('load_phase') == 5 and
+                        card.get('present_mask') and frame.get('title', {}).get('live') == 0):
+                    completed_load.add(tick)
     require(title.get(last) == (5, room), 'recorded release has no matching title state')
     tick = last
     while title.get(tick) == (5, room):
         tick -= 1
-    require(tick > 0 and title.get(tick) == (4, room) and title.get(tick-1) != (4, room),
+    # Loading a slot selects its room before the card UI finishes. The last
+    # state-4 frame after that UI closes is adjacent to the observed teardown.
+    require(tick > 0 and title.get(tick) == (4, room) and
+            (title.get(tick-1) != (4, room) or tick in completed_load),
             'recorded title selection has no unique pre-exit tick')
     return tick, room
 
@@ -299,16 +333,30 @@ def run(args):
     destination = args.destination.resolve()
     require(destination != reference and reference not in destination.parents,
             'choose an independent destination')
+    recorded_files = source.get('card_files', {})
+    expected_files = {name.replace('\\', '/'): value for name, value in recorded_files.items()}
+    require(len(expected_files) == len(recorded_files), 'duplicate normalized card profile path')
+    source_card = Path(selected['resource_root']) / 'saves' / 'slot0'
+    copy_card = process['profile_existed_before']
+    if copy_card:
+        profile_directory_identity(source_card.parent)
+        source_identity = profile_directory_identity(source_card)
+        source_inventory = card_inventory(source_card)
+        require(source_inventory[1] == expected_files, 'recorded card differs from ordinary profile')
+        require(not destination.is_relative_to(source_card.resolve()), 'destination inside source card')
     destination.mkdir(parents=True, exist_ok=False)
-    # The zero-argument launcher creates its empty slot directory before mount.
-    # source profile_existed_before=False describes the pre-launch state only.
     profile = destination / 'profile'
-    profile.mkdir(exist_ok=False)
-    profile_identity = empty_profile_identity(profile)
+    if copy_card:
+        shutil.copytree(source_card, profile, symlinks=True)
+        require(card_inventory(profile) == source_inventory, 'copied card profile changed')
+    else:
+        # The ordinary launcher creates the empty slot before mounting it.
+        profile.mkdir(exist_ok=False)
+    profile_identity = profile_directory_identity(profile)
     movie_path = destination / 'movie0-polls.txt'
     movie_path.write_bytes(movie)
     cmd = [str(executable), str(args.iso.resolve()), str(args.ffmpeg.resolve()), str(profile),
-           str(len(samples)), '--raw-new-game-tape', str(tape)]
+           str(len(samples)), '--raw-window-tape' if copy_card else '--raw-new-game-tape', str(tape)]
     if checkpoint:
         cmd += ['--qa-wait-title-finite-audio', str(checkpoint[0]), str(checkpoint[1])]
     environment = os.environ.copy()
@@ -326,8 +374,9 @@ def run(args):
                                             through_tick=len(samples), extend=True)
     launch = dict(argv=cmd, reference=str(reference), ordinary_process=str(process_path),
                   snapshot=str(args.snapshot.resolve()), cpu_receipt=str(args.cpu_receipt.resolve()),
-                  main_receipt=str(args.main_receipt.resolve()), card_before={},
-                  profile_mount='present-empty', profile_identity_before=profile_identity,
+                  main_receipt=str(args.main_receipt.resolve()), card_before=expected_files,
+                  profile_mount='private-copy' if copy_card else 'present-empty',
+                  profile_identity_before=profile_identity,
                   finite_title_audio_checkpoint=checkpoint, finite_title_audio_from_window=from_window,
                   window_cadence_requested=args.window_cadence, test_volume_percent=10,
                   movie_poll_schedule=str(movie_path), movie_poll_schedule_sha256=cpu.digest(movie_path),
@@ -420,11 +469,19 @@ def run(args):
                       launch_sha256=cpu.digest(destination / 'launch.json'))
         result['resource_binding'] = resources
         def validate_profile():
-            after = empty_profile_identity(profile)
-            require(after == profile_identity, 'CPU replaced the mounted empty profile directory')
-            result.update(empty_card_directory_unchanged=True, profile_identity_after=after,
-                          card_files_after={})
-        result['empty_card_directory_unchanged'] = False
+            after = profile_directory_identity(profile) if copy_card else empty_profile_identity(profile)
+            require(after == profile_identity, 'CPU replaced the mounted profile directory')
+            if copy_card:
+                require(profile_directory_identity(source_card) == source_identity, 'source card profile replaced')
+                require(card_inventory(profile) == source_inventory and card_inventory(source_card) == source_inventory,
+                        'card profile contents changed during replay')
+            else:
+                result['empty_card_directory_unchanged'] = True
+            result.update(profile_identity_after=after, card_files_after=expected_files,
+                          card_profile_unchanged=True)
+        result['card_profile_unchanged'] = False
+        if not copy_card:
+            result['empty_card_directory_unchanged'] = False
         check(validate_profile)
         check(lambda: require(cpu.movie0.recorded_movie_polls(stderr) == movie,
                               'Movie0 reads differ from this ordinary recording'))

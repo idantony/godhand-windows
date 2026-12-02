@@ -1,4 +1,4 @@
-# Ordinary empty-card input parity
+# Replaying ordinary Windows input
 
 Export the actual zero-argument Windows recording with
 `tools/export-ordinary-input-tape.py`. Then run one CPU check:
@@ -33,13 +33,16 @@ the layout, selected paths, resolved targets and identity/equality method.
 Both sides are pinned during execution and resource selection is checked again
 at exit. File links use standard strict path resolution.
 
-The CPU child uses `--raw-new-game-tape` and a newly created private empty profile
-directory, matching the ordinary launcher's pre-mount directory creation.
-The source receipt's `profile_existed_before=false` describes the state before
-the launcher started; the mounted card is present and empty. The runner rejects
-reparse points, files or subdirectories, removal, and replacement of the directory,
-and checks that the same directory remains empty after execution.
-It cannot touch the original card. Movie0 timing and sound-exit waits come only
+For an initially absent card, the CPU child uses `--raw-new-game-tape` with the
+private empty slot that the ordinary launcher would create. For a populated card,
+the runner checks the window's before/after file hashes against its resolved
+`saves/slot0` directory and copies it into the replay directory. It runs
+`--raw-window-tape` against that copy with the recorded focus and connection
+changes. It rechecks both inventories after execution. Linked card entries,
+changed files and a replaced replay directory fail validation. Keep an ordinary
+recording that writes its card for a separate save-operation check.
+
+Movie0 timing and sound-exit waits come only
 from this ordinary stderr. Other inherited QA/test settings are removed, and
 test-process volume protection is set to10%; the CPU QA sink remains silent.
 With `--window-cadence`, the child must confirm30000/1001 pacing and elapsed time.

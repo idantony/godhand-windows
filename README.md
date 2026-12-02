@@ -13,6 +13,27 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
+The ordinary Windows executable loaded a private R101 save from its title menu.
+It displayed 743 scene frames. At 100 HP the captured 640×480 window backbuffer
+shows Gene running past two vases. He then took a hit and reached 82 HP. This
+route stops at a scene-object update (`0018E128`) on tick 1,042. Two CPU replays
+matched every recorded input and state through that stop. In this case, waiting
+for the seven live title sounds to finish cut replay time from 35 to 8 seconds.
+
+普通 Windows 程序已从标题菜单读入测试存档并进入 R101，呈现了 743 个场景帧。
+从窗口取得的 640×480 画面中，Gene 正跑过两个花瓶，随后受到攻击，生命从 100 降到 82。
+这条路线在第 1,042 步停在场景物件更新（`0018E128`）。两次 CPU 回放的每一步输入和状态
+都和窗口一致。只在标题退出时等待七个音源真正播完，这段回放就从 35 秒缩短到 8 秒。
+
+On a separate R102 combat build, the room registered **four of six defeats**
+at tick 7,807. Gene had 31 HP and the gate was closed. Build `1a5e8dd`
+reproduced the route from the save with all 7,807 input/state pairs and
+13 audio waits matching. The three save files retained their original hashes.
+
+独立战斗分支的 R102 已在第 7,807 步登记**四次击倒，开门需要六次**。此时 Gene
+剩 31 HP，门仍关闭。`1a5e8dd` 从同一存档独立复现了这条路线，7,807 步输入与状态、
+13 次音频等待逐一对齐，三个存档文件的哈希保持一致。
+
 In build `d0ed135`, the R102 room registered the **third of six defeats**.
 A Square attack reduced the enemy from 1 HP to zero at tick 6,179. The death
 animation advanced and the room counted the defeat at tick 6,235. The player

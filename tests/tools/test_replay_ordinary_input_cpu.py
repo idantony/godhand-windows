@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 import os
@@ -79,12 +80,43 @@ class OrdinaryReplay(unittest.TestCase):
             main_receipt=self.main/'receipt.json', snapshot=self.snapshot, iso=self.iso,
             ffmpeg=self.ffmpeg, destination=self.root/'result', idle_timeout=5, window_cadence=True)
 
+    def use_nonempty_card(self, *, files=True):
+        self.source_card = self.main/'saves'/'slot0'
+        self.source_card.mkdir(parents=True)
+        self.card_bytes = {'system.bin': b'system\x00\xff', 'slot.bin': b'actual save fixture',
+                           'nested/metadata.bin': b'nonempty nested record'}
+        if not files:
+            self.card_bytes = {}
+        for name, data in self.card_bytes.items():
+            path = self.source_card/name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        (self.source_card/'empty-directory').mkdir()
+        self.expected_card = {name: hashlib.sha256(data).hexdigest()
+                              for name, data in self.card_bytes.items()}
+        record = json.loads(self.process.read_text())
+        record.update(profile_existed_before=True, profile_before=self.expected_card,
+                      profile_after=self.expected_card)
+        self.process.write_text(json.dumps(record))
+        self.ref = self.root/'nonempty-export'
+        tool.exporter.export(self.process, self.ref)
+        self.args.reference = self.ref
+
     def launch(self, change=None, audio='', port_report='', child_action=''):
         text = (self.ref/'comparison-reference.log').read_text()
         if change:
             text = change(text)
         fixture = self.root/'fixture.py'
-        fixture.write_text('import sys,os\nassert os.environ["GODHAND_TEST_VOLUME_PERCENT"]=="10"\n'
+        card = getattr(self, 'card_bytes', {})
+        child_card_check = ('from pathlib import Path\np=Path(sys.argv[1])\nassert p.is_dir()\n'
+                            + 'expected='+repr(card)+'\n'
+                            + 'for name,data in expected.items():\n assert (p/name).read_bytes()==data\n')
+        if hasattr(self, 'source_card'):
+            child_card_check += ('source=Path('+repr(str(self.source_card))+')\n'
+                'assert not p.samefile(source)\n'
+                'for name in expected:\n assert not (p/name).samefile(source/name)\n'
+                'assert (p/"empty-directory").is_dir()\n')
+        fixture.write_text('import sys,os\n'+child_card_check+'assert os.environ["GODHAND_TEST_VOLUME_PERCENT"]=="10"\n'
             'assert os.environ["GODHAND_QA_CPU_WINDOW_CADENCE"]=="1"\n'
             + ('assert "GODHAND_QA_SOUND_EXIT_TAPE" in os.environ\n' if audio else
                'assert "GODHAND_QA_SOUND_EXIT_TAPE" not in os.environ\n')
@@ -96,12 +128,18 @@ class OrdinaryReplay(unittest.TestCase):
             'sys.exit('+('3' if change else '4')+')\n')
         popen = subprocess.Popen
         def start(cmd, **kwargs):
-            self.assertEqual(cmd[5], '--raw-new-game-tape')
+            self.assertEqual(cmd[5], '--raw-window-tape' if hasattr(self, 'source_card') else '--raw-new-game-tape')
             self.assertTrue(Path(cmd[3]).is_dir())
-            self.assertEqual(list(Path(cmd[3]).iterdir()), [])
+            if hasattr(self, 'source_card'):
+                self.assertNotEqual(Path(cmd[3]).resolve(), self.source_card.resolve())
+                for name, data in card.items():
+                    self.assertEqual((Path(cmd[3])/name).read_bytes(), data)
+                    self.assertFalse((Path(cmd[3])/name).samefile(self.source_card/name))
+            else:
+                self.assertEqual(list(Path(cmd[3]).iterdir()), [])
             self.assertEqual(Path(kwargs['env']['GODHAND_QA_MOVIE0_POLL_SCHEDULE']).read_text(),
                              ''.join(str(i)+'\n' for i in range(91)))
-            return popen([str(self.executable), str(fixture)], **kwargs)
+            return popen([str(self.executable), str(fixture), cmd[3]], **kwargs)
         with patch.object(tool.subprocess, 'Popen', side_effect=start):
             return tool.run(self.args)
 
@@ -112,10 +150,120 @@ class OrdinaryReplay(unittest.TestCase):
         self.assertEqual(result['status'], 'matched')
         self.assertEqual(result['errors'], [])
         self.assertTrue(result['empty_card_directory_unchanged'])
+        self.assertTrue(result['card_profile_unchanged'])
+        self.assertEqual(result['card_files_after'], {})
         self.assertEqual(result['profile_identity_after'],
                          json.loads((self.args.destination/'launch.json').read_text())['profile_identity_before'])
         self.assertEqual(result['comparison']['matched'], {'raw': 3, 'state': 3})
         self.assertEqual(result['exit_reason'], 'native-frontier')
+
+    def test_existing_card_with_only_empty_directories_keeps_its_layout(self):
+        self.use_nonempty_card(files=False)
+        result = self.launch(port_report='QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}\n')
+        self.assertEqual(result['status'], 'matched')
+        self.assertTrue(result['card_profile_unchanged'])
+        self.assertTrue((self.args.destination/'profile'/'empty-directory').is_dir())
+
+    def test_real_child_mounts_independent_nonempty_card_copy(self):
+        self.use_nonempty_card()
+        result = self.launch(port_report='QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}\n')
+        self.assertEqual(result['status'], 'matched')
+        self.assertEqual(result['errors'], [])
+        self.assertTrue(result['card_profile_unchanged'])
+        self.assertEqual(result['card_files_after'], self.expected_card)
+        self.assertNotIn('empty_card_directory_unchanged', result)
+        launch = json.loads((self.args.destination/'launch.json').read_text())
+        self.assertEqual(launch['profile_mount'], 'private-copy')
+        self.assertEqual(launch['card_before'], self.expected_card)
+        self.assertEqual(launch['argv'][5], '--raw-window-tape')
+        for name, data in self.card_bytes.items():
+            self.assertEqual((self.source_card/name).read_bytes(), data)
+            self.assertEqual((self.args.destination/'profile'/name).read_bytes(), data)
+
+    def test_real_child_card_copy_and_original_mutations_fail_independently(self):
+        self.use_nonempty_card()
+        for index, target in enumerate(('copy', 'original', 'missing-copy-file', 'extra-copy-file')):
+            with self.subTest(target=target):
+                self.args.destination = self.root/f'card-mutated-{index}'
+                mounted = self.args.destination/'profile'
+                path = self.source_card/'slot.bin' if target == 'original' else mounted/'slot.bin'
+                action = ('from pathlib import Path\np=Path('+repr(str(path))+')\n'
+                          + ('p.unlink()' if target == 'missing-copy-file' else
+                             '(p.parent/"extra.bin").write_bytes(b"extra")' if target == 'extra-copy-file' else
+                             'p.write_bytes(b"changed by real child")'))
+                result = self.launch(child_action=action,
+                    port_report='QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}\n')
+                self.assertEqual(result['status'], 'validation-failed')
+                self.assertFalse(result['card_profile_unchanged'])
+                self.assertTrue(any('profile' in error for error in result['errors']))
+                if target == 'original':
+                    self.assertEqual((mounted/'slot.bin').read_bytes(), self.card_bytes['slot.bin'])
+                    (self.source_card/'slot.bin').write_bytes(self.card_bytes['slot.bin'])
+                else:
+                    for name, data in self.card_bytes.items():
+                        self.assertEqual((self.source_card/name).read_bytes(), data)
+
+    def test_nonempty_card_missing_changed_and_extra_sources_fail_before_launch(self):
+        self.use_nonempty_card()
+        for index, target in enumerate(('missing', 'changed', 'extra')):
+            with self.subTest(target=target):
+                self.args.destination = self.root/f'source-bad-{index}'
+                path = self.source_card/'slot.bin'
+                if target == 'missing':
+                    path.unlink()
+                elif target == 'changed':
+                    path.write_bytes(b'other save')
+                else:
+                    (self.source_card/'extra.bin').write_bytes(b'extra')
+                with patch.object(tool.subprocess, 'Popen') as child:
+                    with self.assertRaisesRegex(ValueError, 'recorded card differs'):
+                        tool.run(self.args)
+                    child.assert_not_called()
+                self.assertFalse(self.args.destination.exists())
+                path.write_bytes(self.card_bytes['slot.bin'])
+                if target == 'extra':
+                    (self.source_card/'extra.bin').unlink()
+
+    def test_nonempty_card_reparse_entries_and_missing_directory_reject(self):
+        self.use_nonempty_card()
+        real_lstat = Path.lstat
+        for victim in (self.source_card/'slot.bin', self.source_card/'nested',
+                       self.source_card, self.source_card.parent):
+            with self.subTest(reparse=str(victim)):
+                def reparse(path, *args, **kwargs):
+                    info = real_lstat(path, *args, **kwargs)
+                    if path == victim:
+                        return SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400)
+                    return info
+                with patch.object(Path, 'lstat', reparse), patch.object(tool.subprocess, 'Popen') as child:
+                    with self.assertRaisesRegex(ValueError, 'reparse point|link in card profile'):
+                        tool.run(self.args)
+                    child.assert_not_called()
+                self.assertFalse(self.args.destination.exists())
+        retired = self.source_card.with_name('retired-card')
+        self.source_card.rename(retired)
+        with patch.object(tool.subprocess, 'Popen') as child:
+            with self.assertRaises(OSError):
+                tool.run(self.args)
+            child.assert_not_called()
+        self.assertFalse(self.args.destination.exists())
+
+    def test_nonempty_card_actual_symlink_rejected_before_copy(self):
+        self.use_nonempty_card()
+        victim = self.source_card/'slot.bin'
+        outside = self.root/'outside-save.bin'
+        outside.write_bytes(victim.read_bytes())
+        victim.unlink()
+        try:
+            victim.symlink_to(outside)
+        except OSError as error:
+            self.skipTest('file symlink unavailable: '+str(error))
+        with patch.object(tool.subprocess, 'Popen') as child:
+            with self.assertRaisesRegex(ValueError, 'link in card profile'):
+                tool.run(self.args)
+            child.assert_not_called()
+        self.assertEqual(outside.read_bytes(), self.card_bytes['slot.bin'])
+        self.assertFalse(self.args.destination.exists())
 
     def test_only_terminal_changed_is_reported_with_first_difference(self):
         result = self.launch(lambda s: s.replace('"frontier": "002CBF78"', '"frontier": "00000000"'),
@@ -282,6 +430,53 @@ class OrdinaryReplay(unittest.TestCase):
             log.write_text(rows + exit_rows + wait(selected+2) + wait(selected+3))
             with self.assertRaisesRegex(ValueError, 'single title audio poll'):
                 tool.recorded_finite_checkpoint(log)
+
+    def completed_load_trace(self, card=None, title=None):
+        destination=0x101
+        finished=dict(load_mode=1,load_phase=5,present_mask=1)
+        if card is not None:
+            finished.update(card)
+        closed=dict(live=0)
+        if title is not None:
+            closed.update(title)
+        rows=[]
+        for tick in range(464,525):
+            row=dict(tick=tick,room=32,next_room=0 if tick==464 else destination,
+                     game_state=4 if tick<=521 else 5,
+                     card=finished if tick>=521 else dict(load_mode=1,load_phase=4,present_mask=1),
+                     title=closed if tick>=521 else dict(live=1))
+            rows.append('NATIVE_INPUT '+json.dumps(row)+'\n')
+        wait=dict(tick=524,epoch=1,room=32,next_room=destination,state=5,phase=2,
+                  bgm_ready=1,se_nodes=0,exposed_ready=1,raw_ready=1,accepted=1)
+        return ''.join(rows)+'QA_SOUND_EXIT_WAIT '+json.dumps(wait)+'\n'
+
+    def test_completed_multiframe_card_load_uses_last_state4_before_teardown(self):
+        log=self.root/'completed-load.log';log.write_text(self.completed_load_trace())
+        self.assertEqual(tool.recorded_finite_checkpoint(log),(521,0x101))
+
+    def test_incomplete_multiframe_card_load_does_not_relax_newgame_uniqueness(self):
+        log=self.root/'incomplete-load.log'
+        for card,title in [(dict(load_mode=0),None),(dict(load_phase=4),None),
+                           (dict(present_mask=0),None),(None,dict(live=1))]:
+            with self.subTest(card=card,title=title):
+                log.write_text(self.completed_load_trace(card,title))
+                with self.assertRaisesRegex(ValueError,'unique pre-exit'):
+                    tool.recorded_finite_checkpoint(log)
+        # A completed record before/after the boundary does not authorize an
+        # unfinished final state4. Evidence must belong to that exact frame.
+        rows=self.completed_load_trace().splitlines()
+        for index,line in enumerate(rows):
+            if not line.startswith('NATIVE_INPUT '):
+                continue
+            row=json.loads(line.split(' ',1)[1])
+            if row['tick']==520:
+                row.update(card=dict(load_mode=1,load_phase=5,present_mask=1),title=dict(live=0))
+            elif row['tick']==521:
+                row['card']['load_phase']=4
+            rows[index]='NATIVE_INPUT '+json.dumps(row)
+        log.write_text('\n'.join(rows)+'\n')
+        with self.assertRaisesRegex(ValueError,'unique pre-exit'):
+            tool.recorded_finite_checkpoint(log)
 
     def test_verified_static_hashes_are_reused_only_until_the_file_changes(self):
         port = 'QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}\n'

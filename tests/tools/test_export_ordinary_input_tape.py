@@ -18,6 +18,71 @@ def controls():
 
 
 class OrdinaryInputTape(unittest.TestCase):
+    def recorded_window(self, root, card=None, existed=False):
+        card = {} if card is None else card
+        exe = root/'game.exe';exe.write_bytes(b'ordinary executable')
+        terminal = dict(ticks=1, frontier='00160020', synthetic_input=False, hidden=False,
+                        prefix_mode=False, exit_code=4, scene_frames_presented=1)
+        row = dict(tick=1, host_phase=1, room=32, game_state=4, rng=[6, 7], scene_presents=1,
+                   scene_serial=1, frontier=terminal['frontier'], input=controls(),
+                   title=dict.fromkeys(('live', 'mode', 'phase', 'subphase', 'timer', 'selection'), 0),
+                   card=dict.fromkeys(('phase', 'subphase', 'load_mode', 'load_phase', 'present_mask'), 0),
+                   player=dict(hp=78, updates=9, state_entry=8, state=[1, 2, 3], position_bits=[4, 5, 6]))
+        log=root/'stderr.log';log.write_text('NATIVE_INPUT '+json.dumps(row)+'\n')
+        out=root/'stdout.log';out.write_text(json.dumps(terminal))
+        record=dict(argv=[str(exe)],resource_root=str(root),returncode=4,trace_rows=1,
+                    profile_existed_before=existed,profile_before=card,profile_after=card)
+        for path,key in ((exe,'exe'),(log,'stderr.log'),(out,'stdout.log')):
+            record[key+'_sha256']=hashlib.sha256(path.read_bytes()).hexdigest()
+        manifest=root/'process.json';manifest.write_text(json.dumps(record))
+        return manifest,record
+
+    def test_nonempty_unchanged_card_metadata_is_preserved_exactly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            card={}
+            for name,data in {'system.bin':b'system\x00\xff','slot.bin':b'nonempty save'}.items():
+                path=root/'saves'/'slot0'/name;path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_bytes(data);card[name]=hashlib.sha256(data).hexdigest()
+            manifest,_=self.recorded_window(root,card,True)
+            exported=tool.export(manifest,root/'export')
+            self.assertEqual(exported['card_files'],card)
+            self.assertEqual(json.loads((root/'export/source.json').read_text())['card_files'],card)
+            self.assertEqual(exported['source_frontier'],'00160020')
+            for name,digest in card.items():
+                self.assertEqual(hashlib.sha256((root/'saves'/'slot0'/name).read_bytes()).hexdigest(),digest)
+
+    def test_old_empty_card_manifest_stays_compatible(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for existed in (False,True):
+                manifest,_=self.recorded_window(root,{},existed)
+                record=tool.export(manifest,root/('existed' if existed else 'new'))
+                self.assertNotIn('card_files',record)
+                self.assertEqual((root/('existed' if existed else 'new')/'window-port.txt').read_text(),'0 1 1\n')
+
+    def test_changed_missing_or_unproven_nonempty_card_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);card={'slot.bin':hashlib.sha256(b'save').hexdigest()}
+            manifest,record=self.recorded_window(root,card,True)
+            cases=[dict(profile_after={}),dict(profile_after={'slot.bin':'0'*64}),
+                   dict(profile_existed_before=False),dict(profile_existed_before=1),
+                   dict(profile_before={'slot.bin':'bad'},profile_after={'slot.bin':'bad'})]
+            for index,change in enumerate(cases):
+                with self.subTest(change=change):
+                    manifest.write_text(json.dumps(dict(record,**change)))
+                    destination=root/f'bad-{index}'
+                    with self.assertRaisesRegex(ValueError,'unchanged card'):
+                        tool.export(manifest,destination)
+                    self.assertFalse(destination.exists())
+            for key in ('profile_before','profile_after','profile_existed_before'):
+                with self.subTest(missing=key):
+                    missing=dict(record);del missing[key];manifest.write_text(json.dumps(missing))
+                    destination=root/('missing-'+key)
+                    with self.assertRaises((KeyError,ValueError)):
+                        tool.export(manifest,destination)
+                    self.assertFalse(destination.exists())
+
     def test_every_wire_byte_round_trips_through_axis_quantization(self):
         for wire in range(256):
             c = controls()

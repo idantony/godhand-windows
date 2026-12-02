@@ -2,6 +2,23 @@
 
 ## Current verified runs, 2026-12-03
 
+Ordinary Windows build `77856d9` loaded R101 from a private card. See
+`.work/verification/ordinary-no-title-dec03/r101-load-no-window`. The PNG in
+`capture/r101-street.png` is the actual swapchain buffer between ticks 634 and
+635. CPU runs `cpu-window-cadence` and `cpu-title-drain` matched all 1,042
+input/state pairs through `0018E128`. Both preserved the three card files.
+The ordinary R100 Game Over No run reached title room 32 and then stopped
+at event cleanup `00297AD0`; see sibling `r100-right-no-capture`.
+
+The R101 Game Over No CPU recording now has two verified continuations under
+`.work/verification/soft-reset-sound-dec03`. In `warm-new-game-control` Gene
+resumed control after the opening R100 event, moved 1.2695 world units and
+attacked. In `warm-title-load`, loading the slot restored R101 at 100 HP.
+For the R102 fourth registered defeat, start with
+`.work/verification/r102-six-door-d0ed135-dec03/CHECKPOINT.md` and
+`first4-independent.json`. Independent combat build `1a5e8dd` reproduced
+the first 7,807 input/state pairs; the room then had four defeats and a closed gate.
+
 The integrated R102 route in `.work/verification/soft-reset-sound-dec03/third-integrated-6479`
 matches all 6,479 inputs and states from the combat branch. Enemy 02 reached
 0 HP at 6,179; the room counted 3/6 at 6,235. The ordinary controller route,

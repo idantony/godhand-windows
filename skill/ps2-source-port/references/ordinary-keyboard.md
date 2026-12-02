@@ -1,5 +1,19 @@
 # Ordinary Windows keyboard verification / 普通键盘验证
 
+When the window boots from an existing save, compare the pre-run and post-run
+card inventory. Clone the matching card into a fresh replay directory, then
+verify both copies after the run. Replay the same physical inputs, window focus
+and controller connection state from the first tick. A title-to-room load may
+publish its destination before the card UI closes. To identify a bounded audio
+wait, use the observed transition to teardown after that UI finishes and confirm
+the actual finite sources drain without an engine tick advancing. Check the
+whole prefix against a window-paced run before using this shortcut again.
+
+For a rendered scene, retain the request and the actual swapchain readback.
+Use the two adjacent input-trace rows around the capture marker to identify
+the room and state. Input tick, scene presentation count and swapchain serial
+can all differ.
+
 Use `scripts/win32_keyboard.py` to send timed key presses or schedule them
 from a state reported by the ordinary application. Use
 `HiddenWindowKeyboard.replay(events, started_at)` for a timed recording.

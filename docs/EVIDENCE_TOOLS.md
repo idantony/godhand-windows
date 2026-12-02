@@ -368,17 +368,19 @@ Existing reader limits still apply and may reject an unusually slow measured
 movie rather than relabel it as a reusable QA schedule. Preserve the original
 ordinary launch, log, executable receipt and input trace with any derived tape.
 
-### Replaying the input from an ordinary New Game
+### Replaying ordinary Windows input
 
 Run `python tools/export-ordinary-input-tape.py --process TRIAL/process.json --destination CAPTURE`
-on a completed, traced, zero-argument window run that started with an absent card.
+on a completed, traced, zero-argument window run with an unchanged memory card.
 The exporter checks the ordinary executable and both process logs against their recorded hashes.
 It uses the digital word and four controller wire bytes sampled each tick. Those bytes also
 represent keyboard movement. The exported tape chooses an equivalent controller value for each byte.
 The companion `window-port.txt` records focus and port connection on each tick.
 Recordings from before the wire bytes were logged cannot be exported.
 
-The ordinary launcher creates its empty card directory before starting the scheduler.
+For a loaded card, the [ordinary CPU replay](ordinary-input-cpu-parity.md) clones the
+matched slot, replays the recorded input and verifies both sets of file hashes.
+For an absent card, the ordinary launcher creates an empty directory before starting the scheduler.
 Give the CPU probe a new empty directory in `ISO FFMPEG EMPTY_PROFILE TICKS --raw-new-game-tape CAPTURE/input.txt`.
 This mode draws the card-menu inputs from the recording.
 Set `GODHAND_QA_WINDOW_PORT_TAPE` to the companion file to replay focus and connection changes.
@@ -393,7 +395,9 @@ native frontier can be reproduced in this workflow. Present counts come from the
 
 `--finite-title-audio-from-window` finds the checkpoint in an ordinary
 recording with a single measured title-audio release. It follows the title's
-exit states back to the unique tick that selected the destination room.
+exit states back to the final frame before teardown. On a saved-card load the
+destination can be known for several frames. The runner verifies the load
+completed and the card menu closed before accepting that frame.
 Two keyboard captures selected R100 at ticks 445 and 446 respectively.
 The CPU must then confirm the real device drain and match every recorded input
 and state. Use explicit timing or full pacing for other recordings.

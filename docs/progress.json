@@ -1,8 +1,30 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T22:50:11+00:00",
-  "stage": "windows-cpu-return-to-title-new-game-and-load",
+  "verified_utc": "2026-12-02T23:15:55+00:00",
+  "stage": "ordinary-windows-loaded-r101-window-and-cpu-replay",
   "playable": false,
+  "ordinary_r101_loaded_card": {
+    "windows_build": "77856d9",
+    "windows_room_control_tick": 589,
+    "backbuffer_bracketing_ticks": [634, 635],
+    "backbuffer_dimensions": [640, 480],
+    "scene_presentations": 743,
+    "terminal_tick": 1042,
+    "terminal_hp": 82,
+    "frontier": "0018E128",
+    "cpu_window_cadence_matched_pairs": 1042,
+    "cpu_finite_audio_matched_pairs": 1042,
+    "audio_drain_tick": 521,
+    "audio_drain_ms": 640,
+    "save_files_unchanged": 3
+  },
+  "r102_fourth_registered_defeat": {
+    "scope": "independent combat branch and CPU replay",
+    "strict_replay_build": "1a5e8dd",
+    "registered_defeats": 4, "gate_requirement": 6, "gate_open": false,
+    "tick": 7807, "hp": 31, "matched_input_state_pairs": 7807,
+    "matched_audio_waits": 13, "save_files_unchanged": 3
+  },
   "r101_game_over_no": {
     "scope": "Windows CPU with original data and no graphics window",
     "return_to_title_build": "96d8f42",
