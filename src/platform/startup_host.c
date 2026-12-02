@@ -269,6 +269,7 @@ struct gh_startup_host {
     uint8_t game_over_timeout_bank;
 };
 static int register_task(void *,uint32_t,int32_t);
+static void startup_entry(void *,int32_t);
 static void movie_entry(void *,int32_t);
 static uint32_t scene_profile_clock(void *context)
 {(void)context;return GetTickCount();} /*native diagnostic timing, never world/game ticks*/
@@ -2641,7 +2642,8 @@ static int register_task(void *context,uint32_t entry,int32_t slot)
 {
     gh_startup_host *h=context;gh_native_task_entry native=0;int32_t chosen;
     gh_thread_status e;
-    if(entry==0x2a5998)native=game_main_entry;
+    if(entry==0x30d358)native=startup_entry;
+    else if(entry==0x2a5998)native=game_main_entry;
     else if(entry==0x30d5c8)native=game_assets_entry;
     else if(entry==0x2ae8a8) {
         loaded_bundle *language=language_bundle(h,&h->task);
@@ -3261,7 +3263,14 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
   gh_scene_exit_status e=scene_exit_consumer(h,pc,0,ready,frontier);
   if(e)result=e==GH_SCENE_EXIT_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
  }else if(pc==0x30e5c0)gh_scene_background_mode_0030e5c0(&h->work,1,0,0,0);
- else if(pc==0x2d59f0){detail=gh_task_threads_cancel(h->threads,(int32_t)argument);if(detail)result=GH_RESET_FAILED;}
+ else if(pc==0x2d59f0){
+  if(h->system_menu.task_live&&h->system_menu.b.global_threads==h->threads&&
+     h->system_menu.task_slot==(int32_t)argument)
+   detail=gh_system_menu_cancel(&h->system_menu);
+  else detail=gh_task_threads_cancel(h->threads,(int32_t)argument);
+  if(detail)result=GH_RESET_FAILED;
+  else if(h->mc_slot==(int32_t)argument)h->mc_slot=-1;
+ }
  else if(pc==0x2b4da8){
   for(unsigned i=0;i<3;i++){gh_movie_track_view v;
    detail=gh_movie_pool_track_at(h->movies,i,&v);if(detail)break;
@@ -3452,8 +3461,32 @@ static gh_reset_status warm_root_advance(gh_startup_host *h,uint32_t *frontier)
   if(printed)return printed;
   h->warm_root_stage=7;
  }
- *frontier=(h->work.flags&0x80000u)?0x2a5998:0x30d358;
- return GH_RESET_UNSUPPORTED;
+ if(h->warm_root_stage==7){
+  if(h->work.flags&0x80000u){
+   if(register_task(h,0x2a5998,0)){*frontier=0x30b838;return GH_RESET_FAILED;}
+   h->warm_root_stage=8;
+  }else{
+   if(register_task(h,0x30d358,3)){*frontier=0x30b818;return GH_RESET_FAILED;}
+   h->startup_returned=0;
+   h->warm_root_stage=9;
+  }
+ }
+ if(h->warm_root_stage==8){
+  if(register_task(h,0x30d5c8,3)){*frontier=0x30b84c;return GH_RESET_FAILED;}
+  h->warm_root_stage=9;
+ }
+ if(h->warm_root_stage==9){
+  gh_game_services_scene_view scene;
+  if(!h->system_menu.initialized||gh_game_services_get_scene_view(h->services,&scene)||!scene.system_menu_enabled){
+   *frontier=0x2b6598;return GH_RESET_FAILED;
+  }
+  *scene.system_menu_enabled=0;
+  h->system_menu.active_3c2554=0;
+  h->warm_root_stage=10;
+ }
+ /* Root returns to the frame loop, which waits for a field and reads its
+  * parity before dispatching the queued tasks. */
+ *frontier=0x395398;return GH_RESET_UNSUPPORTED;
 }
 static gh_host_phase soft_reset_advance(gh_startup_host *h)
 {

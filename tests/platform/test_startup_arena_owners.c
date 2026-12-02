@@ -42,6 +42,19 @@ static void check_warm_save_owners(gh_startup_host *h,gh_game_services_scene_vie
  C(h->save_bytes[0]==0x7b&&prepare->fields[8]==0xb7);
  gh_game_children_destroy(h->game_children);h->game_children=NULL;
  memset(h->work.pad590+4,0,4);
+ C(!gh_system_menu_from_disc(&h->system_menu,h->disc));
+ for(unsigned warm=0;warm<2;++warm){
+  h->warm_root_stage=7;h->startup_returned=1;
+  h->work.flags=warm?0x80000u:0;
+  h->system_menu.active_3c2554=1;*scene->system_menu_enabled=1;
+  const unsigned previous=h->next_tasks;
+  (void)warm_root_advance(h,&frontier);
+  C(h->warm_root_stage>=10&&h->records[3].running==2);
+  C(h->records[0].running==(warm?2:0)&&h->next_tasks==previous+1+warm);
+  C(h->startup_returned==(int)warm&&!h->system_menu.active_3c2554&&!*scene->system_menu_enabled);
+  C(!gh_task_threads_cancel(h->threads,3));
+  if(warm)C(!gh_task_threads_cancel(h->threads,0));
+ }
 }
 int main(int argc,char **argv){
  C(argc==3);gh_startup_host *h=calloc(1,sizeof(*h));C(h&&!gh_heap_create(64*1024*1024,&h->heap));gh_startup_arena_diagnostic d;
