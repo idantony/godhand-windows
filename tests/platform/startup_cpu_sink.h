@@ -68,9 +68,17 @@ __typeof__(&waveOutRestart) __imp_waveOutRestart=sink_device;
 typedef struct {
  unsigned world,actor,shadow,effects,ui,movie;
  unsigned render_warm_resets;uint32_t last_reset_parity;
+ const gh_screen_textures *screen_textures;unsigned display_initializations;
 } fixture_sink;
 /* Each CPU callback consumes its command immediately into cumulative counters;
  * this owner has no queued packets, bitmap or display-pending half to discard. */
+static gh_id_error cpu_display_initialize(void *p,const gh_screen_textures *table,uint32_t *frontier)
+{
+ if(!p||!frontier)return GH_ID_ARGUMENT;
+ if(gh_screen_textures_validate_native(table)){*frontier=0x30cf10;return GH_ID_UNSUPPORTED;}
+ fixture_sink *sink=(fixture_sink*)p;sink->screen_textures=table;++sink->display_initializations;
+ *frontier=0;return GH_ID_OK; /* descriptor consumption; no CPU pixel surfaces */
+}
 static gh_id_error cpu_render_warm_reset(void *p,const gh_host_render_reset_request *request,uint32_t *frontier)
 {
  if(!p||!request||!frontier||request->build_parity!=(request->frame_counter&1u))return GH_ID_ARGUMENT;
@@ -117,6 +125,7 @@ static int configure_cpu_sink(gh_startup_host *host,fixture_sink *sink,const cha
  const gh_host_scene_ui_callbacks callbacks={sink,scene_begin,scene_draw,scene_fan,scene_cover,scene_message,scene_radar,save_map_draw};
  return gh_startup_host_set_continuation(host,&continuation)==GH_HOST_OK&&
         gh_startup_host_set_render_warm_reset(host,cpu_render_warm_reset,sink)==GH_HOST_OK&&
+        gh_startup_host_set_display_initialize(host,cpu_display_initialize,sink)==GH_HOST_OK&&
         gh_startup_host_set_mc_consumers(host,mc_draw,sink,post,sink)==GH_HOST_OK&&
         gh_startup_host_set_mc_frame_begin(host,begin,sink)==GH_HOST_OK&&
         gh_startup_host_set_fade_consumer(host,fade_draw,sink)==GH_HOST_OK&&

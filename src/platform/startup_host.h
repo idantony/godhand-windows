@@ -16,6 +16,7 @@
 #include "../core/screen_fade.h"
 #include "../core/bgm_requests.h"
 #include "../core/display_state.h"
+#include "../core/screen_texture.h"
 #include "../core/game_cockpit.h"
 #include "../core/game_children.h"
 #include "../core/game_object_step.h"
@@ -62,6 +63,12 @@ typedef enum {
 } gh_host_error;
 gh_host_error gh_startup_host_set_render_warm_reset(gh_startup_host *,gh_host_render_reset,void *);
 gh_id_error gh_startup_host_render_warm_reset_0031a338(gh_startup_host *,uint32_t *frontier);
+typedef gh_id_error (*gh_host_display_initialize)(void *,const gh_screen_textures *,uint32_t *frontier);
+gh_host_error gh_startup_host_set_display_initialize(gh_startup_host *,gh_host_display_initialize,void *);
+/* Borrow the one canonical descriptor table; no pixel/surface availability is
+ * implied. Missing native consumer keeps30CF10, with initialized data retained. */
+gh_id_error gh_startup_host_display_initialize_0030cf10(gh_startup_host *,uint32_t *frontier);
+const gh_screen_textures *gh_startup_host_screen_textures(const gh_startup_host *);
 
 typedef struct gh_startup_snapshot {
     gh_host_phase phase;

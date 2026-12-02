@@ -264,6 +264,7 @@ def main():
         ("game-event-link", "tests/core/test_game_event_link.c", "iso"),
         ("startup-event-module-release", "tests/platform/test_startup_event_module_release.c", "iso"),
         ("startup-render-warm", "tests/platform/test_startup_render_warm.c", "none"),
+        ("startup-display-init", "tests/platform/test_startup_display_init.c", "elf"),
         ("render-warm-build", "tests/platform/test_render_warm_build.cpp", "none"),
         ("startup-event-stage2", "tests/platform/test_startup_event_stage2.c", "iso"),
         ("startup-arena-owners", "tests/platform/test_startup_arena_owners.c", "scratch-iso"),

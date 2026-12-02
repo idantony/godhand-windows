@@ -49,6 +49,7 @@ struct NativeApp {
     gh_startup_host *host=nullptr;
     gh_window_host *window=nullptr;
     gh_mc_renderer *renderer=nullptr;
+    const gh_screen_textures *screen_textures=nullptr;
     gh_model_renderer *world_renderer=nullptr;
     gh_static_world_queue *world_queue=nullptr;
     gh_actor_world_queue *actor_queue=nullptr;
@@ -101,6 +102,16 @@ static constexpr uint64_t world_identity=UINT64_C(1)<<63;
 static constexpr uint64_t shadow_identity=UINT64_C(1)<<62;
 static constexpr uint64_t actor_identity=UINT64_C(1)<<61;
 static constexpr uint64_t effect_identity=UINT64_C(1)<<60;
+static gh_id_error initialize_display(void *opaque,const gh_screen_textures *table,uint32_t *frontier)
+{
+ if(!opaque||!frontier)return GH_ID_ARGUMENT;
+ if(gh_screen_textures_validate_native(table)){*frontier=0x30cf10;return GH_ID_UNSUPPORTED;}
+ auto &app=*(NativeApp*)opaque;
+ if(!app.renderer||!app.world_renderer){*frontier=0x30cf10;return GH_ID_ARGUMENT;}
+ /* Register descriptor identity against the existing512x448 backend. No
+  * pixel planes, caches or pending presentation are created/cleared here. */
+ app.screen_textures=table;*frontier=0;return GH_ID_OK;
+}
 static gh_id_error reset_render_warm(void *opaque,const gh_host_render_reset_request *request,uint32_t *frontier)
 {
  if(!opaque||!request||!frontier||request->build_parity!=(request->frame_counter&1u))return GH_ID_ARGUMENT;
@@ -351,7 +362,7 @@ static gh_id_error draw_fade(void *opaque,const gh_fade_draw *draw)
     if(!draw||app.surface_kind!=1||!app.frame_building)return GH_ID_UNSUPPORTED;
     gh_startup_snapshot s={};if(gh_startup_host_snapshot(app.host,&s)!=GH_HOST_OK)return GH_ID_ARGUMENT;
     const gh_display_state *display=s.display;float aspect=0;
-    if(!display||!display->initialized||display->screen_width!=512||display->screen_lines!=448)return GH_ID_UNSUPPORTED;
+    if(!app.screen_textures||gh_screen_textures_validate_native(app.screen_textures)||!display||!display->initialized||display->screen_width!=app.screen_textures->slot[0].width||display->screen_lines!=app.screen_textures->slot[0].height)return GH_ID_UNSUPPORTED;
     std::memcpy(&aspect,&display->pixel_aspect_bits,4);
     gh_ui_fade_context context={512,448,display->gs_y_origin,aspect,1,1,0,0,0};gh_ui_ot_tag tag={};
     gh_id_error error=gh_mc_renderer_queue_fade(app.renderer,draw,&context,&tag);
@@ -753,7 +764,7 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
         {
         NativeStageTiming::Scope timing(app.timing,NativeStageTiming::WorldSubmit);
         const gh_display_state *display=app.snapshot.display;
-        if(!scene||!display||!display->initialized||display->screen_width!=512||display->screen_lines!=448||display->gs_y_origin!=1824)return GH_ID_UNSUPPORTED;
+        if(!app.screen_textures||gh_screen_textures_validate_native(app.screen_textures)||!scene||!display||!display->initialized||display->screen_width!=app.screen_textures->slot[0].width||display->screen_lines!=app.screen_textures->slot[0].height||display->gs_y_origin!=1824)return GH_ID_UNSUPPORTED;
         if(!app.world_renderer)app.world_gpu_error=gh_model_renderer_create(512,448,&app.world_renderer);
         if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
         app.world_gpu_error=gh_model_renderer_begin(app.world_renderer,clear,0);
@@ -1340,6 +1351,8 @@ static int run_native_application(int argc,char **argv)
         }
 #endif
         host_error=gh_startup_host_set_mc_consumers(app.host,draw_mc,&app,post_mc,&app);
+        if(host_error!=GH_HOST_OK)break;
+        host_error=gh_startup_host_set_display_initialize(app.host,initialize_display,&app);
         if(host_error!=GH_HOST_OK)break;
         host_error=gh_startup_host_set_render_warm_reset(app.host,reset_render_warm,&app);
         if(host_error!=GH_HOST_OK)break;

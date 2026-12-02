@@ -223,7 +223,8 @@ struct gh_startup_host {
     uint16_t screen_state_5cae40;
     gh_event_audio_channel1 event_audio;
     int event_link_relative;
-    gh_display_state display;
+    gh_display_state display;gh_screen_textures screen_textures;
+    gh_host_display_initialize display_initialize;void *display_initialize_context;
     gh_game_scene_aux scene_aux;
     gh_r100_exit r100_exit;
     gh_event_reserve_work event_reserve;
@@ -1631,6 +1632,11 @@ static int initialize_native_bgm(gh_startup_host *h)
     if(!event_status)event_status=gh_game_event_set_stage(&h->event,4,event_release_stage,h);
     gh_display_status display_status=gh_display_state_from_elf(&h->display,elf,(size_t)bytes);
     if(!display_status)display_status=gh_display_static_initialize_002a48a8(&h->display,1,0xffff);
+    if(!display_status)display_status=gh_screen_textures_initialize_0030cf10(&h->screen_textures,&h->display);
+    if(!display_status&&h->display_initialize){uint32_t frontier=0;
+        gh_id_error id=h->display_initialize(h->display_initialize_context,&h->screen_textures,&frontier);
+        if(id)return entry_frontier(h,frontier?frontier:0x30cf10,0,id);
+    }
     gh_render_step_status env_status=gh_render_draw_env_from_elf(&h->draw_env,elf,(size_t)bytes);
     gh_scene_mesh_status factory_status=gh_scene_mesh_factory_serial_from_elf(elf,(size_t)bytes,&h->factory_serial);
     uint32_t camera_frontier=0;gh_camera_status camera_status=gh_game_camera_envelope_from_elf(&h->camera_envelope,elf,(size_t)bytes,&camera_frontier);
@@ -2762,6 +2768,26 @@ gh_host_error gh_startup_host_set_continuation(gh_startup_host *h,const gh_start
     if(c->enabled && gh_frame_seed_0031ceb8(&h->frame_random,&h->game_init.random,GH_FRAME_CHOP_REFERENCE)!=GH_FRAME_OK)
         return GH_HOST_ASSET;
     return GH_HOST_OK;
+}
+gh_host_error gh_startup_host_set_display_initialize(gh_startup_host *h,gh_host_display_initialize initialize,void *context)
+{
+ if(!h||!initialize||!context||h->ticks||h->phase!=GH_HOST_RUNNING)return GH_HOST_ARGUMENT;
+ if(!on_owner(h))return GH_HOST_THREADS;
+ if(h->display_initialize&&(h->display_initialize!=initialize||h->display_initialize_context!=context))return GH_HOST_ARGUMENT;
+ h->display_initialize=initialize;h->display_initialize_context=context;return GH_HOST_OK;
+}
+const gh_screen_textures *gh_startup_host_screen_textures(const gh_startup_host *h)
+{return h&&h->screen_textures.initialized?&h->screen_textures:NULL;}
+gh_id_error gh_startup_host_display_initialize_0030cf10(gh_startup_host *h,uint32_t *frontier)
+{
+ if(!h||!frontier)return GH_ID_ARGUMENT;*frontier=0;
+ if(!on_owner(h))return GH_ID_ARGUMENT;
+ gh_display_status e=gh_screen_textures_initialize_0030cf10(&h->screen_textures,&h->display);
+ if(e){*frontier=0x30cf10;return GH_ID_UNSUPPORTED;}
+ if(!h->display_initialize){*frontier=0x30cf10;return GH_ID_UNSUPPORTED;}
+ gh_id_error id=h->display_initialize(h->display_initialize_context,&h->screen_textures,frontier);
+ if(id&&!*frontier)*frontier=0x30cf10;
+ return id;
 }
 gh_host_error gh_startup_host_set_render_warm_reset(gh_startup_host *h,gh_host_render_reset reset,void *context)
 {

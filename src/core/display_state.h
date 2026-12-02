@@ -12,6 +12,7 @@ typedef enum {GH_DISPLAY_OK,GH_DISPLAY_ARGUMENT,GH_DISPLAY_BOUNDS,GH_DISPLAY_FOR
 typedef struct {
  int32_t screen_width,screen_lines,gs_y_origin;
  uint32_t screen_height_bits,gs_y_origin_bits,pixel_aspect_bits;
+ uint32_t screen_texture_base; /* canonical3C11AC, initialized from user ELF */
  uint32_t font_batch_count[2];
  uint8_t loaded,initialized;
 } gh_display_state;

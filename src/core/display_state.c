@@ -18,16 +18,16 @@ static int mapped(const uint8_t*elf,size_t bytes,uint32_t table,unsigned stride,
  }return 0;
 }
 gh_display_status gh_display_state_from_elf(gh_display_state*s,const void*raw,size_t bytes){
- const uint8_t*elf=raw;gh_display_state n={0};uint32_t words[8],table;unsigned stride,count;
- static const uint32_t addresses[]={0x3c1180,0x3c118c,0x3c1190,0x586b80,0x586b84,0x586b88,0x59ac98,0x59acc8};
+ const uint8_t*elf=raw;gh_display_state n={0};uint32_t words[9],table;unsigned stride,count;
+ static const uint32_t addresses[]={0x3c1180,0x3c118c,0x3c1190,0x586b80,0x586b84,0x586b88,0x59ac98,0x59acc8,0x3c11ac};
  if(!s||!elf)return GH_DISPLAY_ARGUMENT;if(bytes<52)return GH_DISPLAY_BOUNDS;
  if(memcmp(elf,"\177ELF\1\1\1",7)||u16(elf+18)!=8)return GH_DISPLAY_FORMAT;
  table=u32(elf+28);stride=u16(elf+42);count=u16(elf+44);
  if(stride<32||count>128||table>bytes||count>(bytes-table)/stride)return GH_DISPLAY_BOUNDS;
- for(unsigned i=0;i<8;++i)if(!mapped(elf,bytes,table,stride,count,addresses[i],&words[i]))return GH_DISPLAY_BOUNDS;
+ for(unsigned i=0;i<9;++i)if(!mapped(elf,bytes,table,stride,count,addresses[i],&words[i]))return GH_DISPLAY_BOUNDS;
  n.screen_width=signed32(words[0]);n.screen_lines=signed32(words[1]);n.screen_height_bits=words[2];
  n.gs_y_origin=signed32(words[3]);n.gs_y_origin_bits=words[4];n.pixel_aspect_bits=words[5];
- n.font_batch_count[0]=words[6];n.font_batch_count[1]=words[7];n.loaded=1;*s=n;return GH_DISPLAY_OK;
+ n.font_batch_count[0]=words[6];n.font_batch_count[1]=words[7];n.screen_texture_base=words[8];n.loaded=1;*s=n;return GH_DISPLAY_OK;
 }
 gh_display_status gh_display_static_initialize_002a48a8(gh_display_state*s,int initialize,int priority){
  fenv_t env;if(!s||!s->loaded)return GH_DISPLAY_ARGUMENT;
