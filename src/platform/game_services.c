@@ -9311,6 +9311,11 @@ gh_scene_step_status gh_game_services_task_status(gh_game_services*s,uint32_t*fr
   return s->r100_roof.status==GH_R100_SCRIPT_UNSUPPORTED?GH_SCENE_STEP_UNSUPPORTED:GH_SCENE_STEP_CALLEE;
  }
  if(s->r100_scripts.registered&&s->r100_scripts.status!=GH_R100_SCRIPT_OK){
+#ifdef GH_NATIVE_STARTUP_QA
+  fprintf(stderr,"QA_R100_SCRIPT_STOP {\"tick\":%u,\"entry\":%u,\"stage\":%u,\"setup_stage\":%u,\"soft_stage\":%u,\"status\":%u,\"frontier\":%u}\n",
+   u32((const uint8_t*)s->b.work+0x210),0x9b0u,s->r100_scripts.stage,s->r100_scripts.setup_stage,
+   s->r100_scripts.soft_start.stage,(unsigned)s->r100_scripts.status,s->r100_scripts.frontier);
+#endif
   *frontier=s->r100_scripts.frontier?s->r100_scripts.frontier:0x2c5168;s->frontier=*frontier;
   s->frontier_module_code=s->r100_scripts.frontier_relative?2:0;
   return s->r100_scripts.status==GH_R100_SCRIPT_UNSUPPORTED?GH_SCENE_STEP_UNSUPPORTED:GH_SCENE_STEP_CALLEE;
@@ -9323,6 +9328,11 @@ gh_scene_step_status gh_game_services_task_status(gh_game_services*s,uint32_t*fr
  for(unsigned i=0;i<sizeof(s->r100_live.tasks)/sizeof(s->r100_live.tasks[0]);i++){
   const gh_r100_live_task *task=&s->r100_live.tasks[i];
   if(!task->registered||task->status==GH_R100_SCRIPT_OK)continue;
+#ifdef GH_NATIVE_STARTUP_QA
+  fprintf(stderr,"QA_R100_LIVE_TASK_STOP {\"tick\":%u,\"entry\":%u,\"slot\":%d,\"entered\":%u,\"finished\":%u,\"soft_stage\":%u,\"status\":%u,\"frontier\":%u,\"relative\":%u}\n",
+   u32((const uint8_t*)s->b.work+0x210),task->entry,task->slot,task->entered,task->finished,
+   task->soft_start.stage,(unsigned)task->status,task->frontier,task->frontier_relative);
+#endif
   *frontier=task->frontier?task->frontier:task->entry;s->frontier=*frontier;
   s->frontier_module_code=task->frontier_relative?2:0;
   return task->status==GH_R100_SCRIPT_UNSUPPORTED?GH_SCENE_STEP_UNSUPPORTED:GH_SCENE_STEP_CALLEE;
