@@ -97,3 +97,13 @@ verified against the actual ELF; the old single-vtable restriction is removed,
 without changing candidate order, filtering, range, cone or visibility. Unknown
 position overrides remain explicit. The activation sound request itself is
 retained inside the frame, giving interrupted calls a stable request key.
+
+The original CORE4A ESP00/ESP1A rows also retain the canonical registered object
+and positive part through the existing native node, emitter, sprite and release
+services. Admission checks the original live CORE EST row pointer, supported
+record flags/modes, NULL-config mode/part domain, pool bitmap, serial and saved
+object registration before model access. Unknown emitter/particle kinds and
+unproved config/mode values remain unsupported. Particle provenance survives
+normal emitter unlinking; unregistered/reused object handles fail before stale
+model/part access. No alternate animation, particle data or collision result is
+provided. The original numerical, ground-query and draw consumers still run.

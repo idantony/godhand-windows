@@ -7,6 +7,7 @@
 #include "game_om346.h"
 #include "game_om35d.h"
 #include "game_om_sub.h"
+#include "game_effect_node.h"
 #include "game_om324.h"
 #include "game_om310.h"
 #include "game_actor_model_nodes.h"
@@ -86,6 +87,20 @@ static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state
   C(!memcmp(&expected,&init->random,sizeof(expected)));
   if(!retry)memcpy(before,p,sizeof(before));else C(!memcmp(before,p,sizeof(before)));
  }
+ unsigned object_emitters=0;
+ for(unsigned slot=0;slot<256;slot++){
+  gh_effect_emitter_view view;if(gh_effect_create_emitter_at(effects,slot,&view))continue;
+  C(gh_effect_registered_object_emitter_is_bound(effects,&view));object_emitters++;
+  const uint32_t serial=view.serial;view.serial++;C(!gh_effect_registered_object_emitter_is_bound(effects,&view));view.serial=serial;
+  const gh_actor_part *part=view.part;view.part=(const gh_actor_part *)(uintptr_t)1;C(!gh_effect_registered_object_emitter_is_bound(effects,&view));view.part=part;
+  const uint8_t *record=view.record.bytes;view.record.bytes=(const uint8_t *)(uintptr_t)1;C(!gh_effect_registered_object_emitter_is_bound(effects,&view));view.record.bytes=record;view.record.bytes++;C(!gh_effect_registered_object_emitter_is_bound(effects,&view));view.record.bytes=record;
+ }
+ C(object_emitters==5);
+ unsigned child_slot;uint32_t child_serial,child_pc;int allocated;
+ gh_effect_emitter_view first_emitter;C(!gh_effect_create_emitter_at(effects,0,&first_emitter));
+ C(!gh_effect_create_esp_allocate_002faa88(&fixture.bindings.storage,0,first_emitter.serial,&child_slot,&child_serial,&allocated,&child_pc)&&allocated);
+ gh_effect_esp_view child;C(!gh_effect_create_esp_at(effects,child_slot,&child)&&gh_effect_registered_object_esp_is_bound(effects,&child));
+ child.serial++;C(!gh_effect_registered_object_esp_is_bound(effects,&child));
  fixture.sound_enabled=1;memcpy(player->alias_f0,o->view.alias_f0,12);
  float farther;memcpy(&farther,player->alias_f0,4);farther+=3;memcpy(player->alias_f0,&farther,4);
  C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&state.complete);
@@ -93,6 +108,12 @@ static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state
  C(w(p+0x988)==w(p+0x108));
  C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&fixture.sound_calls==1);
  puts("PASS original activation tail: one sound call, angle getter, step3, outside-radius prompt and complete Move; retry idempotent");
+ const uint32_t old_object_handle=o->handle;
+ C(!gh_room_object_unregister(f->bindings.pools,o->handle,f));o->registered=0;
+ C(gh_effect_create_emitter_at(effects,0,&first_emitter)==GH_EFFECT_UNSUPPORTED&&gh_effect_create_esp_at(effects,child_slot,&child)==GH_EFFECT_UNSUPPORTED);
+ C(!gh_room_object_register(f->bindings.pools,o,f,GH_ROOM_OBJECT_OM,9,&o->handle));o->registered=1;
+ C(o->handle!=old_object_handle&&gh_effect_create_emitter_at(effects,0,&first_emitter)==GH_EFFECT_UNSUPPORTED&&gh_effect_create_esp_at(effects,child_slot,&child)==GH_EFFECT_UNSUPPORTED);
+ puts("PASS original five CORE4A rows: retained registered owner/part/EST proofs, real ESP1A allocation and stale/reused-handle rejection before model access");
  printf("PASS registered OM35D descriptor countdown3rooms/full3D boundary25,one decrement/idempotent/noMT,1->0 then originalpart0/80/vibration/hitarea prefix, strictSetEffect4A retry\n");
  }C(count==1);gh_effect_create_forget_on_owner_destroy(effects);free(effects);free(esp);free(emitters);free(core);
 }
