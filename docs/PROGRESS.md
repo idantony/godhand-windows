@@ -4,6 +4,36 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## Opening pair defeated / 开场两敌退场
+
+On `f5b8d3a`, the recorded New Game input defeated the first opponent at tick
+2581 and the second at 2742. The CPU and Direct3D runs matched through all
+1,334 player updates. Direct3D presented 2,989 scene frames, including 397
+after the pair fell. The camera cut to the pub door, control returned and an
+existing enemy approached. Gene had 78 HP. At the last gate sample, eight
+enemies were alive and both west gate panels were closed. The run stopped on
+that enemy's attack sound at tick 3140.
+
+在 `f5b8d3a` 的相同新游戏输入下，两名敌人分别在第 2581、2742 步登记退场。
+CPU 和 Direct3D 的 1,334 次玩家更新全部一致。实机呈现 2,989 个场景帧，其中 397 帧发生在
+两敌退场之后。原镜头转向酒馆门口，剧情交还控制后，下一名敌人走近。Gene 剩 78 HP。
+最后一次西门检查仍有八名敌人存活，两扇门都关着。第 3140 步停止在该敌人的攻击音效。
+
+The integrated `c7dcec0` CPU build reproduced the same opening fight. In R101
+the keycard carrier's local sample reached XAudio2, then another attack sound
+stopped the run at tick 2214 with zero keycards. In R102 the queued effects
+completed and the charge reached a breakable object at tick 2316. This build
+passed 417 native checks with hardware audio and media enabled, and 476 Python
+tests. Its ordinary Windows executable also reached R100 from a fresh empty
+card. On a separate keyboard route, Gene moved for 26 updates; after a later
+Square input, the run stopped at tick 1855 in hit handling.
+
+整合构建 `c7dcec0` 在 CPU 上复现了同一场开场战斗。R101 携卡敌人的本地声音样本
+已送入 XAudio2，另一段攻击音效在第 2214 步停止，仍为零卡。R102 冲锋时的特效已执行，
+第 2316 步接触到可破坏物体。该版通过含硬件音频、媒体解码在内的 417 项原生检查，
+以及 476 项 Python 测试。该版普通 Windows 主程序已从空卡进入 R100；单独的键盘路线中，
+Gene 连续移动了 26 次更新，随后按下方块键，在第 1855 步停在命中处理。
+
 ## Three-room integration / 三房间整合实测
 
 On CPU build `b30cd58`, the opening R100 opponent entered its counter motion.

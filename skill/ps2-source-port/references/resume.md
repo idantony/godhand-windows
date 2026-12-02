@@ -6,6 +6,19 @@ Use the lead worktree at `.work/worktrees/r200-entry-wave-checkpoint`.
 Read the first section of `docs/PROGRESS.md` for the current public results.
 Check the live commit and its receipts before continuing a replay.
 
+## Opening street fight on a calibrated input
+
+Read the two run directories under `.work/verification`. The paired
+CPU/Direct3D receipts at `registered-counter-retake-and-three-rooms-f5b8d3a/device-opening-pair`
+record both opening defeats and the pub-door camera. Gate snapshots still
+count eight alive. Use the actual recorded Movie0 frame/EOF schedule and PAD
+tape when comparing successor builds. `registered-sequence-sound-and-open-combat-c7dcec0`
+contains the matching CPU repeat, the R101 bank-9 playback at tick 2211 and
+R102 reaching the breakable at tick 2316. Keep ordinary-keyboard evidence
+separate: its c7dcec0 empty-card route hits an earlier contact at tick 1855.
+
+## Earlier joint build
+
 The joint build `b30cd58` with all three room branches is frozen at
 `.work/verification/r100-r101-r102-native-integration-dec02/source`.
 Open `integrated-results.json` beside it for receipts. Current CPU stops:

@@ -2,16 +2,18 @@
 
 [English](#english) · [简体中文](#简体中文)
 
-**R100 opening fight / R100 开场战斗** · `bfedbaf`
+**Opening street fight / 开场街战** · CPU `c7dcec0` · Direct3D `f5b8d3a`
 
-CPU and Direct3D matched 552 player updates on the same input. Gene's punch
-now resolves and combat continues for another 48 updates before a second
-opponent reaches an unfinished counter. Direct3D presented 2,158 scene frames.
-The west gate is still closed. [Verified routes and build details](docs/PROGRESS.md)
+On the recorded New Game input, Gene defeated both opening enemies with 78 HP
+remaining. The camera cut to the pub door and the next opponent approached.
+CPU and Direct3D matched through 1,334 player updates. The last gate check
+counted eight enemies alive, with the west gate still closed. A separate test
+of the ordinary Windows executable accepted keyboard movement and attacks.
+[Builds and verified routes](docs/PROGRESS.md)
 
-CPU 和 Direct3D 按同一输入跑了 552 次玩家更新。此前卡住的一拳已结算，战斗又
-推进了 48 次更新，随后另一名敌人触发尚待接通的反击。显卡实际呈现 2,158 个场景帧，
-西门仍关闭。[各路线实测及版本](docs/PROGRESS.md)
+同一段新游戏输入在 CPU 和 Direct3D 上逐项对齐了 1,334 次玩家更新。Gene 击倒开场两敌，
+剩余 78 HP，镜头转向酒馆门口，随后下一名敌人走近。最后一次检查时仍有八名敌人存活，
+西门仍关闭。普通 Windows 主程序也已单独验证键盘移动和出招。[各版本与路线实测](docs/PROGRESS.md)
 
 **Playing and saving on Windows / Windows 启动、操作与存读档 · 2026-12-02**
 

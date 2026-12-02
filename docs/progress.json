@@ -1,8 +1,37 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T07:41:06Z",
-  "stage": "three-room-native-integration",
+  "verified_utc": "2026-12-02T08:56:42Z",
+  "stage": "opening-pair-defeated",
   "playable": false,
+  "opening_pair_defeated": {
+    "cpu_commit": "c7dcec0b7ac1ea782f81bf313d04339cf285c06e",
+    "direct3d_commit": "f5b8d3ab67f9b02eed14ebd787dc7a6e49d33d8d",
+    "route": "New Game, continuous original recorded input",
+    "defeat_ticks": [
+      2581,
+      2742
+    ],
+    "player_hp_after_defeats": 78,
+    "matching_player_updates": 1334,
+    "scene_frames_presented": 2989,
+    "presented_after_opening_pair": 397,
+    "last_gate_tick": 3126,
+    "remaining_alive": 8,
+    "west_gate_open": false,
+    "room_after_pair": "0100",
+    "r100_terminal_tick": 3140,
+    "r101_terminal_tick": 2214,
+    "r102_terminal_tick": 2316,
+    "native_checks": 417,
+    "python_tests": 476,
+    "receipts_sha256": {
+      "device_opening_pair": "ac6e6782b46ce92eff45f45b7f7b6e0411ac955368d8a9dbc043da59883dd15b",
+      "cpu_opening_pair": "b63098f39880540709f582c8a7085ddddd466435e95ee8ff7ab2c0e4910e5996",
+      "cpu_carrier": "64b990ea6f1b2141d70700d50aa1a2caf2f7773dad770c0e60b6741eee3ba7a4",
+      "cpu_charge": "cdddec27e274308ccf498daf0f2a15a6583e7c735fec84f4e76549eda075f2a9",
+      "native_with_media": "ae865c81874c4e2ae0f372adfb3142833f74434da218b4f654491a1b2fe01a0e"
+    }
+  },
   "three_room_integration": {
     "commit": "b30cd582e688d1d14e1190eaa6374d4b6e879a9b",
     "native_checks": 417,
