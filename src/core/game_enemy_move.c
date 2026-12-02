@@ -7360,9 +7360,12 @@ static int is_unarmed_default_recovery(const gh_enemy202_move *s, const uint8_t 
         entry->object.view.size >= 0x1869 &&
         ((entry->request.dependency_kind == 0x200 && word(p + 0x564) == 0x200 &&
           half(p + 0x2fe) == 0x202) ||
-         /* 43AEE0's dependency0202 entry is the original default six-row
-          * branch. Its typed owner/resource contract is shared with EM00. */
-         (six_c && entry->request.dependency_kind == 0x202 && word(p + 0x564) == 0x202)||
+         /* 43AEE0/43AEE4 select the original default six-row branch.
+          * Authenticate the published model and its own dependency/resource;
+          * EM02 and EM03 share this caller, not a room or formation slot. */
+         (six_c && entry->request.object_kind == 0x202 && half(p + 0x2fe) == 0x202 &&
+          (entry->request.dependency_kind == 0x202 || entry->request.dependency_kind == 0x203) &&
+          word(p + 0x564) == entry->request.dependency_kind)||
          (six_c && registered_unarmed16_owner(s,p))) &&
         half(p + 0x2f4) == (six_c ? 0x6c00 : 0x6b00) &&
         p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && !word(p + 0x6ec) &&
