@@ -1187,8 +1187,8 @@ static int run_native_application(int argc,char **argv)
 #ifdef GH_NATIVE_STARTUP_QA
     if(qa_r102&&!qa_load){qa_r003=true;qa_new_game=true;}
     if(qa_confirm&&(!muted||show||!max_ticks)){std::fprintf(stderr,"Synthetic input QA requires --muted --hidden and --max-ticks.\n");return 2;}
-    if(qa_title_audio_hold.tick && (!qa_load || !max_ticks || qa_title_audio_hold.tick>=max_ticks)){
-        std::fprintf(stderr,"Title audio ready hold requires --qa-load and a later bounded --max-ticks.\n");
+    if(qa_title_audio_hold.tick && ((!qa_load&&!qa_new_game) || !max_ticks || qa_title_audio_hold.tick>=max_ticks)){
+        std::fprintf(stderr,"Title audio ready hold requires --qa-load or --qa-new-game and a later bounded --max-ticks.\n");
         return 2;
     }
     if(qa_raw_tape_path&&(!qa_load||!max_ticks||qa_new_game||qa_r003||qa_r102||
