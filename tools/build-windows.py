@@ -10,6 +10,7 @@ import subprocess
 import threading
 from native_modules import NATIVE_MODULES
 from compiler_response import write_response_file
+from windows_link_inputs import BuildDirectoryLock, capture_link_inputs, verify_link_inputs
 from compiled_objects import (OBJECT_CACHE_DIRECTORY, WINDOWS_COMPILER_FLAGS, ObjectCache,
                               c_driver, project_inputs, source_hashes)
 
@@ -43,7 +44,17 @@ def main():
     parser.add_argument("--object-cache", type=Path, default=default_object_cache(PROJECT, OBJECT_CACHE_DIRECTORY),
                         help="Share unchanged compiled objects with Windows and native verification builds")
     parser.add_argument("--no-object-cache", action="store_true", help="Compile every object afresh")
+    parser.add_argument("--archive-build-report", type=Path,
+                        help="write the terminal report to a fresh private file while owning the build lock")
+    parser.add_argument("--keep-archive-executable", action="store_true")
     args = parser.parse_args()
+    if args.keep_archive_executable and args.archive_build_report is None:
+        parser.error("--keep-archive-executable requires --archive-build-report")
+    if args.archive_build_report is not None:
+        args.archive_build_report = args.archive_build_report.resolve()
+        if args.archive_build_report.exists() or overlaps_authored_tree(args.archive_build_report, PROJECT):
+            parser.error("Archive report must be a fresh file outside authored sources")
+
     if not 1 <= args.jobs <= 16:
         parser.error("--jobs must be in 1..16")
     scratch = args.scratch.resolve()
@@ -67,6 +78,11 @@ def main():
         parser.error("Object cache must stay outside the source snapshot")
     build = scratch / "build" / ("windows-" + args.target)
     logs = scratch / "logs" / ("windows-" + args.target)
+    with BuildDirectoryLock(build):
+        return build_target(args, scratch, sdk, compiler, cache_root, build, logs)
+
+
+def build_target(args, scratch, sdk, compiler, cache_root, build, logs):
     for p in (build, logs, scratch / "cache/tmp", args.compiler_cache, scratch / "cache/zig-local"):
         p.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
@@ -106,7 +122,7 @@ def main():
     else:
         cpp_sources += ["tools/probe-mc-frame.cpp"]
     inputs = {"tools/native_modules.py", "tools/build-windows.py", "tools/compiler_response.py", "tools/workspace_paths.py",
-              "tools/compiled_objects.py", *cpp_sources, *(s for _, s in modules)}
+              "tools/compiled_objects.py", "tools/windows_link_inputs.py", *cpp_sources, *(s for _, s in modules)}
     if args.target in ("native","startup-qa"):
         inputs.add("tests/test_cpp_abi.cpp")
     # Fingerprint actual project include dependencies. Unrelated headers being
@@ -114,6 +130,7 @@ def main():
     initial, includes, time_sensitive = project_inputs(PROJECT, inputs)
     cache = None if args.no_object_cache else ObjectCache.for_build(cache_root, compiler, env)
     cache_writes = []
+    object_keys = {}
     report_path = windows_build_report(scratch, args.target)
     latest_report = PROJECT / "analysis" / ("windows-" + args.target + "-build.json")
     report = {"created_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -123,11 +140,16 @@ def main():
         data = json.dumps(report, indent=2) + "\n"
         write_build_report(report_path, data)
         write_build_report(latest_report, data)
+        if args.archive_build_report is not None:
+            with args.archive_build_report.open("x", encoding="utf-8") as stream:
+                stream.write(data)
     def run(name, command):
+        original_link_arguments = command[2:]
         command, command_cwd, response = prepare_windows_step(name, command, PROJECT, build)
         if response is not None:
             with report_lock:
                 report.setdefault("response_files", []).append(response)
+                report["link_inputs"] = capture_link_inputs(response, original_link_arguments, object_keys, cache_root)
         try:
             result = subprocess.run([str(v) for v in command], cwd=command_cwd, env=env,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
@@ -150,6 +172,8 @@ def main():
         key = None
         if cache:
             key, command = cache.prepare(PROJECT, command, source, initial, includes, time_sensitive)
+        with report_lock:
+            object_keys[str(output)] = key
         if key and cache.restore(key, output):
             log = logs / (name + ".log")
             log.write_text(f"Restored verified object from cache {key}\n", encoding="utf-8")
@@ -207,6 +231,12 @@ def main():
     entrypoint_flags = ["-municode"] if args.target in ("native", "startup-qa") else []
     run("link", [compiler, "c++", "-std=c++17", *flags, *entrypoint_flags, *objects, *cpp_objects,
                  "-L" + str(sdk), *graphics_libraries, "-lwinmm", "-o", exe])
+    try:
+        verify_link_inputs(report["link_inputs"], build / "link.rsp")
+    except (OSError, ValueError) as error:
+        report["status"] = "failed-link-input-changed"
+        save()
+        raise SystemExit(str(error))
     if source_hashes(PROJECT, initial) != initial:
         report["status"] = "failed-source-changed-during-build"
         save()
@@ -223,6 +253,14 @@ def main():
                   compiler_cache=str(args.compiler_cache.resolve()),
                   executable=str(exe), executable_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
                   limitation="Compilation only; execution and actual gameplay acceptance are separate")
+    if args.keep_archive_executable:
+        saved = args.archive_build_report.parent / exe.name
+        payload = exe.read_bytes()
+        if hashlib.sha256(payload).hexdigest() != report["executable_sha256"]:
+            raise SystemExit("Executable changed before private archiving")
+        with saved.open("xb") as stream:
+            stream.write(payload)
+        report["archived_executable"] = str(saved)
     save()
     print(str(exe))
 

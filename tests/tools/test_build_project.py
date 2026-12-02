@@ -149,6 +149,17 @@ if mode not in ('stale', 'failed'):
         'source_sha256': {'module.c': hashlib.sha256(b'requested source').hexdigest()},
     }
     (build_directory / 'build-report.json').write_text(json.dumps(report))
+    if '--keep-archive-executable' in sys.argv:
+        saved = Path(sys.argv[sys.argv.index('--archive-build-report') + 1]).parent / executable.name
+        saved.write_bytes(executable.read_bytes())
+        report['archived_executable'] = str(saved)
+        if mode == 'wrong-archive-sha':
+            saved.write_bytes(b'not the recorded executable')
+    Path(sys.argv[sys.argv.index('--archive-build-report') + 1]).write_text(json.dumps(report))
+    if mode == 'fixed-overwritten':
+        (build_directory / 'build-report.json').write_bytes(b'next build report')
+        executable.write_bytes(b'next build executable')
+
 
 exit_code = 7 if mode in ('failed', 'failed-report') else 0
 sys.exit(exit_code)
@@ -204,6 +215,22 @@ sys.exit(exit_code)
                 self.assertIn(expected_error, receipt["validation_error"])
                 self.assertTrue((root / "evidence/native/build-report.json").is_file())
 
+    def test_private_executable_hash_mismatch_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            code, receipt, _, _ = self.run_child(Path(folder), "wrong-archive-sha", keep=True)
+            self.assertEqual(code, 1)
+            self.assertIn('SHA-256', receipt['validation_error'])
+            self.assertNotIn('archived_executable', receipt)
+
+    def test_private_report_and_executable_survive_immediate_fixed_overwrite(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            code, receipt, _, _ = self.run_child(root, "fixed-overwritten", keep=True)
+            self.assertEqual(code, 0)
+            self.assertEqual(Path(receipt["archived_executable"]).read_bytes(),
+                             b'fixture only; never executed')
+            self.assertEqual(json.loads((root / "evidence/native/build-report.json").read_text())["status"], "built")
+
     def test_kept_executable_survives_reuse_of_the_shared_build_slot(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -221,7 +248,9 @@ sys.exit(exit_code)
             self.assertEqual(code, 1)
             self.assertIn("sources differ", receipt["validation_error"])
             self.assertNotIn("archived_executable", receipt)
-            self.assertFalse((root / "evidence/native/owned-fixture.exe").exists())
+            # The child-owned artifact is retained as rejected evidence; it is
+            # never certified or returned in the receipt after source mismatch.
+            self.assertTrue((root / "evidence/native/owned-fixture.exe").exists())
 
     def test_keep_requires_an_archive_destination(self):
         with patch.object(build.subprocess, "run") as child, patch("sys.stderr"):
