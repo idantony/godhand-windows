@@ -1246,7 +1246,11 @@ static gh_actor_motion_status prop_hit(gh_enemy202_hit_call *call,
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const uint16_t effect=half(body->bytes+0x46);
  if(effect==0x32){
-  if(!gh_enemy_r102_om338_take(enemy,source)||(!call->phase&&word(p+0x2f4)!=0x00031a00u))
+  const uint32_t state=word(p+0x2f4);
+  /* The final live sphere query can publish a new Take after cooldown,
+   * while the receiver is still sampling the rear reaction. */
+  if(!gh_enemy_r102_om338_take(enemy,source)||
+     (!call->phase&&state!=0x00031a00u&&state!=0x00030101u))
    return stop(frontier,0x20a178);
  }else if(!source||!source->bytes||source->size<0x648||source->original_vtable214!=0x4238d8||
     word(source->bytes+0x214)!=0x4238d8||half(source->bytes+0x2fe)!=0x30a||
@@ -2979,7 +2983,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         /* The positive-manager CORE0:C arm has a different sound tail.
          * Keep that unverified caller continuation at its original branch. */
         if((int32_t)word(init->enemies+0x514)>0)return stop(frontier,0x271ca8);
-        if(!(half(p+0x3ac)&0x100u))return stop(frontier,0x271cf8);
+    }
+    /* 271CF8 routes an unamplified Take to the common Heat/costume impact. */
+    if(call->effect==0x32&&(half(p+0x3ac)&0x100u)){
         gh_actor_motion_status status=gh_enemy202_impact_position_00271518(
             enemy,call->impact.position,frontier);
         if(status)return status;
