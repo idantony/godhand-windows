@@ -272,3 +272,30 @@ Windows 构建会在可执行文件旁保存 `build-report.json`。回放复用�
 验收汇总工具核对固定源码、二进制、报告与实际运行是否属于同一批；失败报告、混合
 版本和覆盖旧证据都会被拒绝。未完成的停止必须明确指定预期地址；工具只记录事实，
 不推算完成比例，不把开发测试通过当成可玩验收，也不会自动推送仓库。
+
+Portable verification profiles can borrow an ISO and FFmpeg without changing
+the original files' metadata:
+
+```powershell
+python -B tools/borrow-input.py --source 'E:\godhand_windows\own-disc.iso' --destination 'E:\godhand_windows\.work\verification\new-case\portable\game.iso'
+python -B tools/borrow-input.py --source 'E:\godhand_windows\.tools\ffmpeg-version\bin\ffmpeg.exe' --destination 'E:\godhand_windows\.work\verification\new-case\portable\ffmpeg.exe'
+```
+
+The destination directory must exist and each destination must be new. This
+creates file symlinks; Windows needs Developer Mode or a symlink-capable account.
+Use it for the ISO/FFmpeg inputs; retain the executable itself in the portable
+directory, since ordinary launch canonicalizes the executable path.
+Failure never falls back to hardlinks, copies or attribute changes. The output
+verifies the link identity, not content provenance. Keep the build receipt and
+the existing input hash/pin checks for those separate proofs.
+
+Hardlink creation itself changes the source's NT ChangeTime/link count even
+when its content, attributes and last-write time are unchanged. Using a fresh
+hardlink for ISO/FFmpeg can therefore invalidate another run's strict input
+pins or cached hash. `freeze-source.py` only borrows their directories through
+junctions; parallel freezes do not change the contained files' metadata.
+Do not ignore ChangeTime differences or restore timestamps to hide them.
+
+普通验收目录借用 ISO/FFmpeg 时使用上述文件符号链接入口，避免重复手写硬链接造成原文件
+NT ChangeTime 变化。命令拒绝覆盖已有文件或断链，不复制镜像，不写源文件属性，也不降低
+回放的变更检查强度。EXE 的构建收据和输入内容来源仍需分别核对。
