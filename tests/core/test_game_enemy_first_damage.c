@@ -5232,6 +5232,9 @@ static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundl
 
 #include "released_formation_effect_fixture.inc"
 #include "released_formation_take_fixture.inc"
+#include "r102_amplified_fixture.h"
+
+
 static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_t *elf, size_t elf_size,
     const gh_enemy_ems_bindings *bindings, gh_enemy_ems *owner, gh_enemy_ems_live *first,
     const gh_enemy_ems_live *appearance2, const gh_enemy_ems_live *selector1,
@@ -5323,6 +5326,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             init,b->entry.work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&frontier));
     }
     CHECK(!word(e+0x54c));
+    if(!attack_effect)CHECK(!check_r102_amplified_fixture(b,&player,tail.give_objects,&ledger,&lb,elf,elf_size));
     if(attack_effect==17||attack_effect==19){
         CHECK(!em00_attack_effect(target->enemy202,&player,b,effect_bind,elf,elf_size,attack_effect==19));
         goto release_player;
