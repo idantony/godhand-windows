@@ -88,8 +88,11 @@ Inherited environment or a prior launch's extra file is always removed.
 
 All nonempty extra events must follow `--through-tick` and fit `--tick-cap`.
 They have their own expected/observed counts and actual poll results; they add
-zero historical frame-input samples. Old sound-exit contexts are retained only
-through the unchanged prefix once an extra input branch is requested. Actual
+zero historical frame-input samples. Old sound-exit contexts are retained up to the first actual changed input.
+WAIT N precedes the state N+1 task completion: a changed ordinary frame input V
+excludes WAIT V-1, while a reset-tail extra poll P retains WAIT P-1 because the
+poll follows that task. Combined branches use the earlier of these boundaries,
+regardless of where the strict comparison window ends. Actual
 QA rows must match tick, ordinal, payload and their surrounding raw/state pair
 and successful2BE200 outcome. A missing provider remains an explicit boundary.
 An explicit empty file is valid zero coverage, never a neutral input event.

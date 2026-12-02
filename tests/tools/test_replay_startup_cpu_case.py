@@ -170,12 +170,12 @@ class RecordedCaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'peripheral input/source identity changed'):
                 CASE.replay(self.args)
 
-    def test_peripheral_branch_limits_old_media_contexts_to_the_unchanged_prefix(self):
+    def test_peripheral_branch_retains_waits_before_the_same_tick_extra_poll(self):
         self.configure_peripheral()
         self.peripheral_fixture()
         with patch.object(CASE.sound_exit_schedule, 'prepare', return_value={}) as prepare:
             CASE.replay(self.args)
-        self.assertEqual(prepare.call_args.kwargs['through_tick'], self.args.through_tick)
+        self.assertEqual(prepare.call_args.kwargs['through_tick'], 3)
 
     def test_peripheral_origin_logs_and_archived_payload_are_authenticated(self):
         self.configure_peripheral(origin='ordinary-window')
@@ -350,6 +350,82 @@ class RecordedCaseTests(unittest.TestCase):
                     CASE.replay(self.args)
                 self.assertEqual(setup.call_args.kwargs,
                                  dict(through_tick=2 if variant else 3, extend=True))
+
+    def audio_input_boundary_fixture(self, variant_tick=None, peripheral_tick=None, corrupt_wait=None):
+        frames = 6
+        original = ''.join(f'{i} 0 0 0 0 0 0 0 1\n' for i in range(frames))
+        self.tape.write_text(original)
+        launch_path = self.ref/'launch.json'
+        launch = json.loads(launch_path.read_text())
+        launch['tape_sha256'] = CASE.digest(self.tape)
+        launch['argv'][4] = str(frames)
+        launch_path.write_text(json.dumps(launch))
+        self.args.from_tick, self.args.through_tick, self.args.tick_cap = 1, 1, frames
+        self.args.variant_tape = None
+        self.args.peripheral_input_tape = None
+        self.args.peripheral_input_origin = None
+        waits = [dict(tick=i, epoch=1, room=32, next_room=256, state=5, phase=2,
+                      bgm_ready=1, se_nodes=0, exposed_ready=1, raw_ready=1, accepted=1)
+                 for i in range(frames)]
+        baseline = []
+        for i in range(frames):
+            baseline.extend([f'QA_R200_APPLIED {i} 0 0 0 0 0 0 0 1\n',
+                             'QA_SOUND_EXIT_WAIT '+json.dumps(waits[i])+'\n',
+                             'QA_NATIVE_STATE '+json.dumps(dict(tick=i+1, frontier='00000000'))+'\n'])
+        (self.ref/'stderr.log').write_text(''.join(baseline))
+        if variant_tick is not None:
+            rows = original.splitlines()
+            if variant_tick > frames:
+                rows.append(f'{frames} 1 0 0 0 0 0 0 1')
+            else:
+                rows[variant_tick-1] = f'{variant_tick-1} 1 0 0 0 0 0 0 1'
+            self.args.variant_tape = self.root/'audio-variant.txt'
+            self.args.variant_tape.write_text('\n'.join(rows)+'\n')
+        if peripheral_tick is not None:
+            self.configure_peripheral(f'{peripheral_tick} 0 1 1 0 0 0 0 0 0 0 1\n')
+        self.program.write_text(
+            'import json, os, sys\nfrom pathlib import Path\n'
+            'planned=len(Path(os.environ["GODHAND_QA_SOUND_EXIT_TAPE"]).read_text().splitlines())\n'
+            + f'waits={waits!r}\n'
+            + f'variant={variant_tick!r}\nextra={peripheral_tick!r}\ncorrupt={corrupt_wait!r}\n'
+            + 'for i in range(6):\n'
+              ' print(f"QA_R200_APPLIED {i} {int(variant==i+1)} 0 0 0 0 0 0 1", file=sys.stderr)\n'
+              ' if i==corrupt: waits[i]["phase"]=3\n'
+              ' print("QA_SOUND_EXIT_WAIT "+json.dumps(waits[i]), file=sys.stderr)\n'
+              ' if extra==i+1:\n'
+              '  print(f"QA_PERIPHERAL_INPUT {i+1} 0 1 1 0 0 0 0 0 0 0 1", file=sys.stderr)\n'
+              '  print("NATIVE_SOFT_RESET_STEP "+json.dumps(dict(tick=i+1,pc="002BE200",status=0)), file=sys.stderr)\n'
+              ' print("QA_NATIVE_STATE "+json.dumps(dict(tick=i+1,frontier="00000000")), file=sys.stderr)\n'
+              'print("QA_SOUND_EXIT_TAPE_END "+json.dumps(dict(enabled=1,expected=planned,matched=planned,extra=6-planned,complete=1,extend=1)), file=sys.stderr)\n'
+              'sys.exit(4)\n')
+
+    def test_audio_plan_retains_exact_pre_input_rows_for_frame_and_tail_combinations(self):
+        cases = [('unchanged', None, None, 6), ('frame', 4, None, 3),
+                 ('tail', None, 4, 4), ('frame-first', 3, 5, 2),
+                 ('tail-first', 5, 3, 3), ('same-state', 4, 4, 3),
+                 ('frame-change-after-cap', 7, None, 6)]
+        for name, frame, extra, expected in cases:
+            with self.subTest(name=name):
+                self.args.destination = self.root/name
+                self.audio_input_boundary_fixture(frame, extra)
+                CASE.replay(self.args)
+                launch = json.loads((self.args.destination/'launch.json').read_text())
+                rows = CASE.sound_exit_schedule.records(self.ref/'stderr.log')
+                prepared = [list(map(int, line.split())) for line in
+                            Path(launch['sound_exit_schedule']).read_text().splitlines()]
+                self.assertEqual(prepared, [list(row) for row in rows[:expected]])
+                proof = json.loads((self.args.destination/'verification.json').read_text())
+                self.assertEqual(proof['sound_exit_waits']['matched'], expected)
+                self.assertEqual(proof['sound_exit_waits']['extra'], 6-expected)
+                if frame is not None:
+                    self.assertEqual(proof['changed_input_reached'], frame<=6)
+
+    def test_changed_wait_before_same_state_extra_input_cannot_be_treated_as_extension(self):
+        self.audio_input_boundary_fixture(peripheral_tick=3, corrupt_wait=2)
+        self.args.through_tick = 2
+        with self.assertRaisesRegex(ValueError, 'audio exit poll 3 differs'):
+            CASE.replay(self.args)
+        self.assertFalse((self.args.destination/'verification.json').exists())
 
     def test_sound_exit_mismatch_cannot_write_successful_cpu_verification(self):
         with patch.object(CASE.sound_exit_schedule, 'prepare', return_value={'sound_exit_schedule': 'pin'}), \

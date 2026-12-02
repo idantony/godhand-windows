@@ -238,9 +238,15 @@ def _replay(args, peripheral):
     if variant_tick is not None:
         recorded.update(reference_tape_sha256=reference_tape_hash, first_changed_input_tick=variant_tick)
     recorded["peripheral_input"] = peripheral.prepare(args, trial, environment, limit)
-    # Alternative inputs intentionally stop claiming the old route after its
-    # compared prefix. Otherwise retain every old context within the run cap.
-    sound_exit_through = args.through_tick if variant is not None or peripheral.expected else int(cmd[4])
+    # WAIT N runs inside GlobalTask before ticks advances to state N+1.
+    # A changed frame sample V precedes that task (exclude WAIT V-1);
+    # reset-tail peripheral poll P follows it (retain WAIT P-1).
+    # Cut at the first actual changed input, not the comparison window.
+    sound_exit_through = int(cmd[4])
+    if variant_tick is not None:
+        sound_exit_through = min(sound_exit_through, variant_tick - 1)
+    if peripheral.expected:
+        sound_exit_through = min(sound_exit_through, peripheral.expected[0][0])
     sound_exit_metadata = sound_exit_schedule.prepare(
         ref, trial, launch, environment, through_tick=sound_exit_through, extend=True)
     recorded.update(sound_exit_metadata)
