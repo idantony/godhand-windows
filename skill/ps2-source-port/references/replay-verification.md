@@ -186,3 +186,14 @@ reachable from the proposed public head. Merges can introduce files later
 deleted or renamed. In this project, run `check-public-tree.py` and then
 `check-public-tree.py --since BASE` from the release tree, with BASE set to
 the confirmed public revision. Preserve the two commit hashes with the audit.
+
+For an integration that touches several archived input routes, build one CPU
+executable and use the project's `tools/replay-cpu-routes.py` with
+`--receipt LINK_RECEIPT --plan ROUTES.json --destination NEW_DIR --jobs 2`.
+Each JSON array entry has a unique `name` and a `reference` directory.
+For a raw-controller recording also specify `through_tick`, the last state
+that must match from tick one. Keep the plan beside the private recordings.
+The result lists the matched prefix and observed stop separately for every
+route. A successfully executed player-update replay can still disagree on
+health, input or timing. Check the aggregate exit status and the individual
+comparison logs. GPU presentation needs its own device evidence.
