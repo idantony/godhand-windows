@@ -108,3 +108,23 @@ draw, candidate/variant and untouched root pose. Deliberate forced-service and
 body-tail failures test retry without another draw or timer replay;21 unsupported
 profiles retain the old boundary. Complete ordinary progress remains a separate
 zero-argument keyboard acceptance with the unchanged planned1867 close.
+
+### Registered normal state45 continuation
+
+The next ordinary frontier at232500 is the real EM03 state45 dispatch. The
+pinned ELF dependency slot439AF4 selects232648: fixed power20, shape2, Give37,
+targetFFFFFFFF/cue0 and row6F4 (EM02 motion2A7AC0, normal SEQ2A9840). It does
+not use the existing EM0A row8F0/Give42 parameters or draw another MT word.
+The adapter connects this case to the existing motion, SEQ and Give services
+only for the registered EM03 resource owner, unarmed variant0 and measured
+heat1 profile. Other profiles retain the original232500 boundary. The original
+state45 terminal path chooses its successor directly, without the separate
+default-attack Devil override.
+
+The existing registered-wide fixture now also creates the actual R100 EM03
+entry through the production room request/factory. Its complete64-frame motion
+publishes two authored Give frames, submits four recording sound requests,
+returns to idle and leaves MT unchanged. Fourteen invalid owner/resource/state/
+heat cases, including repeat attempts, preserve state/MT and the old frontier.
+The existing EM0A fixture remains covered independently. These are native
+module checks; ordinary presentation and planned close require a separate run.

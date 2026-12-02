@@ -6885,6 +6885,25 @@ static int registered_default_deflect(const gh_enemy202_move *s,const uint8_t *p
         p[0x2f6]<=1&&!p[0x2f7];
 }
 
+/* 232500's 439AF4 dependency slot selects 232648, not EM0A's Give42.
+ * Reuse the registered normal owner and actual EM02 motion resource. Only
+ * the measured heat1/unarmed variant0 profile is certified here. */
+static int registered_em03_45_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_move_actor *runtime=&s->runtime;
+    const gh_enemy_entry *entry=runtime->entry;
+    const gh_object_view *resource=&entry->resource;
+    return s->enemy&&registered_default_deflect_owner(s,p)&&
+        s->enemy->entry.request.dependency_kind==0x203&&word(p+0x564)==0x203&&
+        !entry->request.dependency_flags&&resource->bytes&&resource->file_extent_known&&
+        resource->file_extent<=resource->size&&resource->file_extent>=0x700&&
+        runtime->motion->b.work==entry->b.work&&
+        runtime->motion->b.resource_bytes==resource->file_extent&&
+        heat_category(s)==1&&
+        half(p+0x2f4)==0x4500&&p[0x2f6]<=1&&!p[0x2f7]&&!p[0x17c3]&&
+        !word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(s->runtime.timers);
+}
+
 static gh_actor_motion_status forced_recovery_00268068(gh_enemy202_move *,uint8_t *,gh_game_mt *,int *);
 /* Only the observed no-ray forced45 early return is certified. The general
  * normal heat/dependency suffix stays at its pre-decision frontier. */
@@ -8993,12 +9012,13 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int r104_wide=s->pending_ai_pc==0x232500&&dependency==0x250&&p[0x2f5]==0x45&&
         !p[0x2f7]&&gh_enemy203_is_r104_entry(&runtime->entry->request,work->room);
     const int wide_kick=(registered_em0a_wide_owner(runtime,p)||gate_em0a||arena_em0a)&&s->pending_ai_pc==0x232500;
+    const int em03_45=s->pending_ai_pc==0x232500&&registered_em03_45_owner(s,p);
     const int west_patrol=r100_west_em03_patrol(work,p);
     const int devil=work->room==0x100&&dependency==0x220&&half(p+0x2fe)==0x220&&
         half(p+0x640)==0xff&&s->pending_ai_pc==0x21a538&&!p[0x2f7];
     uint32_t pc=0;
-    if((s->pending_ai_pc==0x231ac0&&!reverse)||(s->pending_ai_pc==0x232500&&!wide_kick&&!r104_wide)||
-       (!r101&&!r102&&!r105&&!r200&&!arena&&!arena_em0a&&!arena_em27&&!em0f&&!boss&&!devil&&!r104&&!r104_wide&&!west_patrol&&!r100_at2_formation(work,p)&&
+    if((s->pending_ai_pc==0x231ac0&&!reverse)||(s->pending_ai_pc==0x232500&&!wide_kick&&!r104_wide&&!em03_45)||
+       (!r101&&!r102&&!r105&&!r200&&!arena&&!arena_em0a&&!arena_em27&&!em0f&&!boss&&!devil&&!r104&&!r104_wide&&!em03_45&&!west_patrol&&!r100_at2_formation(work,p)&&
         !r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&
         (work->room!=0x100||(!em00_family&&!em0a&&(dependency!=0x203||half(p+0x640)!=19))))||
         word(p+0x6ec)||gh_enemy_timers_weapon_kind(runtime->timers))
@@ -9012,7 +9032,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         if(status)return status;
         s->substate67_stage=p[0x2f6]?TRACK_ATTACK:SELECT_ATTACK;
     }
-    if(s->substate67_stage==SELECT_ATTACK&&(wide_kick||r104_wide)){
+    if(s->substate67_stage==SELECT_ATTACK&&(wide_kick||r104_wide||em03_45)){
         /* 232500 selects the dependency-specific Give without drawing RNG. */
         const unsigned heat=heat_category(s);
         static const float factors[]={0,.75f,.8f,.9f,.9f,1.0f};
@@ -9033,6 +9053,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             stamp19_attack_parameters(p,50,0x1b,0x45);
             s->reaction_resource_offset=0x19e8;
             s->substate67_phase=heat==5?8:4;
+        }else if(em03_45){
+            stamp19_attack_parameters(p,20,2,0x37);
+            s->reaction_resource_offset=0x6f4;
         }else{
             stamp19_attack_parameters(p,20,0x29,0x42);
             for(unsigned offset=0x1870;offset<=0x1884;offset+=0x14){
@@ -9347,7 +9370,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             if(half(p+0x3ac)&3u)put(p+0x5fc,1);
             if(word(p+0x5fc))put(p+0x16d4,word(p+0x16d4)&~0x400u);
         }else if(s->state71_exit){
-            if(!wide_kick&&!r104_wide&&(word(s->player->bytes+0x15f4)&0x1000u))enemy_decision(p,0,0x6c,0);
+            if(!wide_kick&&!r104_wide&&!em03_45&&(word(s->player->bytes+0x15f4)&0x1000u))enemy_decision(p,0,0x6c,0);
             else{
                 gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):
                     choose_after_substate_002705d8(s,p);
