@@ -92,6 +92,25 @@ If a presentation counter differs before gameplay diverges, add
 `--first-difference-per-field`. One pass then reports the first divergence
 of each field and checks both tails for missing ticks. Keep the counter
 offset when reporting the first gameplay difference.
+For startup records beginning at tick0, explicitly use `--from-tick 0`.
+Add repeatable `--transition-field room --transition-field main` with
+`--first-difference-per-field` to retain each side's first in-window value/type
+change, including the complete before/after records, source lines and raw tick
+delta. The room transition's records also expose the corresponding main state
+and RNG, rather than inferring a handoff from a later player-update offset.
+Missing selected fields or tick coverage remain validation failures; a field
+that never changes has an explicit null transition. These are observations,
+not proof of an event's causal identity or a gameplay improvement.
+
+```sh
+python -B skill/ps2-source-port/scripts/compare-replay-prefix.py baseline.log replay.log \
+  --tag QA_R100_STARTUP_MT --require-contiguous --from-tick 0 --before-tick 1000 \
+  --first-difference-per-field --transition-field room --transition-field main
+```
+
+Choose the required exclusive tick limit for the actual logs. Exit0 means the
+entire requested window matches; exit2 reports a difference or incomplete
+window, with validation errors retained in the JSON report.
 For PID-scoped Windows input tests using a Python fixture, verify that the
 process object belongs to the interpreter that creates the window. A Windows
 virtual-environment launcher can create a child interpreter with a different
