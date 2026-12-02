@@ -15,6 +15,11 @@ static gh_voice_status probe(void *context,const float position[4],int check,
  *environment=(gh_se_attached_environment){.output_mode=1,.gain64_bits=0x3f800000,.se_level_q8=0x5a00,
  .listener_matrix_d0={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1}};*frontier=0;return GH_VOICE_OK;
 }
+static gh_game_event_status prefetch(void *context,const gh_event_audio_prefetch_request *request,uint32_t *frontier){
+ gh_bgm_requests *manager=context;gh_bgm_status status=gh_bgm_event_prefetch_002d1c78(manager,request);
+ *frontier=gh_bgm_requests_frontier(manager);
+ return status==GH_BGM_UNSUPPORTED?GH_EVENT_UNSUPPORTED:status?GH_EVENT_CALLEE:GH_EVENT_OK;
+}
 int main(int argc,char**argv){
  gh_disc*d;gh_audio_registry*r;gh_heap*h;gh_sound_control control={0};gh_sound_scene scene={0};gh_audio_output*out;int32_t native_error;
  C(argc==2&&!gh_disc_open(argv[1],&d)&&!gh_audio_registry_create(&r)&&!gh_heap_create(64*1024*1024,&h));
@@ -162,6 +167,33 @@ int main(int argc,char**argv){
  C(gh_audio_bgm0_table(r,&bgm_table)==GH_AUDIO_NOT_FOUND&&!gh_audio_event_afs_owner(r)&&!gh_heap_used(h));
  control.event_mask50=123;C(gh_sound_warm_start_002c9f58(&warm,&state,&event,d,1)==GH_SOUND_EXIT_UNSUPPORTED&&warm.stage==4&&control.event_mask50==123); /* continuation, not another init */
  C(gh_sound_warm_start_002c9f58(&warm,&state,&event,d,0)==GH_SOUND_EXIT_ARGUMENT&&control.event_mask50==123);
+ /* EXPLICIT TEST PRECONDITION after the empty-registry warm assertions.
+  * This is not inside warm init, does not complete group0, and executes no
+  * gameplay. Use the SAME native BGM manager, not a replacement owner. */
+ fprintf(stderr,"WARM_TEST_RELOAD {\"explicit_test_only\":true,\"warm_stage\":4,\"frontier\":2925456}\n");
+ C(!gh_audio_startup_load(r,d)&&warm.stage==4&&warm.frontier==0x2ca390&&scene.sound_group130==-1);
+ C(!gh_bgm_event_set_002d15a8(bgm,0,0,0)&&!gh_bgm_event_start_002d1610(bgm,0,0,0));
+ C(!gh_bgm_requests_inspect(bgm,0,&v)&&v.prepared&&v.transport.prepared&&v.transport.started&&v.transport.muted&&v.transport.submitted_frames);
+ for(unsigned i=0;i<100&&!v.transport.completed_frames;i++){
+  Sleep(5);C(!gh_bgm_requests_update_002d0938(bgm,&work)&&!gh_bgm_requests_inspect(bgm,0,&v));
+ }
+ C(v.transport.completed_frames&&v.transport.completed_frames<=v.transport.submitted_frames);
+ fprintf(stderr,"WARM_TEST_ADX {\"same_manager\":true,\"prepared\":%d,\"started\":%d,\"muted\":%d,\"submitted_frames\":%llu,\"completed_frames\":%llu}\n",v.prepared,v.transport.started,v.transport.muted,(unsigned long long)v.transport.submitted_frames,(unsigned long long)v.transport.completed_frames);
+ C(!gh_sound_shutdown_release_linked(&state)&&!gh_bgm_requests_active(bgm)&&!gh_bgm_requests_pending(bgm)&&!gh_heap_used(h));
+ /* Event output remains OFF after warm prefix. Actual EV01 software
+  * prefetch must still reject device start until the production host has
+  * completed warm initialization and explicitly enabled Event output. */
+ C(!gh_event_audio_channel1_bind_prefetch(&event,prefetch,bgm));
+ C(!gh_event_audio_channel1_service(&event,GH_EVENT_AUDIO_PREPARE_002D1900,1,0,&ready,&state.frontier));
+ for(unsigned i=0;i<16&&gh_dvd_check(&dvd,event.job);i++)C(!gh_dvd_pump(&dvd));
+ C(!gh_event_audio_channel1_tick_002d0068(&event)&&!gh_event_audio_channel1_tick_002d0068(&event)&&event.flags==15);
+ C(!gh_event_audio_channel1_service(&event,GH_EVENT_AUDIO_START_002D1A30,1,-1,&ready,&state.frontier)&&!gh_bgm_requests_inspect(bgm,0,&v));
+ C(v.linked&&!v.prepared&&!v.transport.started&&!v.transport.submitted_frames);
+ int original=123;
+ C(gh_bgm_event_start_002d1d00(bgm,1,0,0,&original)==GH_BGM_UNSUPPORTED&&!original&&gh_bgm_requests_frontier(bgm)==0x3734f0);
+ C(!gh_bgm_requests_inspect(bgm,0,&v)&&!v.prepared&&!v.transport.started&&!v.transport.submitted_frames);
+ fprintf(stderr,"WARM_TEST_EVENT_OUTPUT {\"enabled_by_warm\":false,\"software_prefetch\":true,\"device_submitted_frames\":0,\"start_frontier\":3618032}\n");
+ C(!gh_sound_shutdown_release_linked(&state)&&!gh_sound_shutdown_reset_tables(&state,&event)&&!gh_heap_used(h));
  /* The retained real XAudio device still consumes a muted platform PCM
   * buffer. This is not game playback, group0 restoration or title execution. */
  int16_t samples[4800]={0};gh_adpcm_pcm platform_pcm={.samples=samples,.frames=4800};uint32_t platform_voice;played=0;
