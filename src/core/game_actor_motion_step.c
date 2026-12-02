@@ -242,7 +242,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const int allowed=(p[0x2f4]==1&&(dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||
                        em27_reaction||at0b_em02||r101_wave||r101_em0f))||
                    (p[0x2f4]==2&&(stamp19||stamp20||r102_death||
-                       ((r102_em03||r101_wave)&&!half(p+0x54a))));
+                       ((r102_em03||r101_wave||at0b_em02)&&!half(p+0x54a))));
  return allowed?0x48u:0x40u;
 }
 static gh_actor_motion_status track_value(gh_actor_motion*s,unsigned index,float time,int cached,float*out,uint32_t*f){

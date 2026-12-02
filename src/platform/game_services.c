@@ -7400,7 +7400,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
    opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
   }else if(kind==0x30a||kind==0x304||kind==0x33f||
       (kind==0x309&&gh_om309_break_factory(model)==&s->om_factory))opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
-  else if(kind==0x363||(s->b.work->room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e0))||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
+  else if(kind==0x363||(s->b.work->room==0x102&&kind==0x3c1)||(s->b.work->room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e0))||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
       ((s->b.work->room==0x100||s->b.work->room==0x104)&&(kind==0x3e0||kind==0x3e1))||(s->b.work->room==0x100&&kind==0x3d8)||(kind>=0x3d3&&kind<=0x3d7))
    opened=gh_effect_create_om_sparkle_begin_00306838(call,position);
   else if(kind==0x305)opened=gh_effect_create_om305_break_begin_001c2ce0(call,position);
@@ -8088,17 +8088,21 @@ static int r100_west_death_item_enemy(const gh_game_services *s,const gh_enemy_a
     (stamp==31&&dependency==0x200)||(stamp==32&&dependency==0x202);
 }
 
-/* The death routine has already selected the currency kind. Resolve its own
+/* The death routine has already selected the item. Resolve its own
  * pending create through the live EMS row, including on initializer retries. */
-static int r102_registered_currency_request(const gh_game_services *s,const gh_enemy_actor *enemy,
+static int r102_registered_death_drop(const gh_game_services *s,const gh_enemy_actor *enemy,
  const gh_om_box_item_drop *drop,uint16_t kind)
 {
- if(s->b.work->room!=0x102||kind!=0x3c4||!enemy)return 0;
+ if(s->b.work->room!=0x102||(kind!=0x3c4&&kind!=0x3c1)||!enemy)return 0;
  const gh_enemy_entry *entry=&enemy->entry;
  if(entry->b.work!=s->b.work||entry->b.init!=s->b.init||entry->b.pools!=s->om_factory.bindings.pools||
-    entry->request.object_kind!=0x202)return 0;
+    entry->request.object_kind!=0x202||!entry->object.view.bytes)return 0;
  const unsigned dependency=entry->request.dependency_kind;
- if(dependency!=0x200&&!(dependency==0x203&&entry->request.entry_number==8&&
+ const int registered17=dependency==0x202&&entry->request.entry_number==0x17&&
+    !entry->request.appearance&&!entry->request.flags&&!entry->request.dependency_flags&&
+    entry->object.view.size>=0x17b8&&u32(entry->object.view.bytes+0x16c4)==2;
+ if(kind==0x3c1&&!registered17)return 0;
+ if(dependency!=0x200&&!registered17&&!(dependency==0x203&&entry->request.entry_number==8&&
     !entry->request.appearance&&!entry->request.flags&&!entry->request.dependency_flags))return 0;
  gh_enemy_ems_live live={0};
  return !gh_enemy_ems_live_at(s->enemies,entry->handle,&live)&&live.enemy202==enemy&&
@@ -8138,7 +8142,7 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
      enemy->entry.object.view.size>=0x1651&&actor[0x1650]==6&&(u32(actor+0x2fc)>>16)==0x202&&
      u32(actor+0x564)==0x227&&((u32(actor+0x640)&0xffffu)==30||(u32(actor+0x640)&0xffffu)==38);
  if(!boss_drop&&!key_drop&&!east&&!side_currency&&!side_grenade_loot&&!wave4_loot&&
-    !r102_registered_currency_request(s,enemy,drop,kind)&&!r100_west_death_item_enemy(s,enemy,kind)&&
+    !r102_registered_death_drop(s,enemy,drop,kind)&&!r100_west_death_item_enemy(s,enemy,kind)&&
     !((kind==0x3c4&&(arena||r102_em00_grab_attacker(s,enemy)))||
       (kind==0x3d0&&arena)||(kind==0x3c8&&r103_grab_attacker(s,enemy,0x20a)))){
   *frontier=0x30fa98;return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -8206,6 +8210,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   int16_t gold,program;
  } health_items[]={
   {0x101,0x3c1,0.2f,100,0xd3},
+  {0x102,0x3c1,0.2f,100,0xd3},
   {0x100,0x3c8,0.3f,200,0xd2},
   {0x103,0x3c8,0.3f,200,0xd2},
   {0x102,0x3d0,1.0f,1000,0xdc},

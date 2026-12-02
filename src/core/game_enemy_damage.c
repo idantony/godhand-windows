@@ -2631,8 +2631,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int r102_em00 = r102_close_em00_punch(enemy, p, effect);
         const int lethal_wave4=effect==7&&r101_wave4_em27(enemy,p)&&half(p+0x2f4)==0x0f01&&
             p[0x2f6]==1&&!p[0x2f7]&&word(p+0x17b4)==3&&p[0x17bd]==2;
+        /* Registered AT0B EM02 on the same original Give07 dead-HP table. */
+        const int lethal_area11_em02=effect==7&&r102_at0b_em02_punch(enemy,p,effect)&&
+            registered_default_counter_owner(enemy,body,player)&&half(p+0x2f4)==0x0f01&&
+            p[0x2f6]==1&&!p[0x2f7]&&word(p+0x17b4)==3&&p[0x17bd]==1;
         if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike ||
-             r101_side_arena_punch(enemy,p,effect) || lethal_wave4) &&
+             r101_side_arena_punch(enemy,p,effect) || lethal_wave4 || lethal_area11_em02) &&
             !half(p + 0x54a) && rank &&
             (triangle||rank < 3) && (p[0x17bd] == 1 || lethal_wave4) &&
             !(flags & 0x2cu) && !(behavior & excluded_behavior) &&

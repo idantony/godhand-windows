@@ -826,6 +826,20 @@ static int registered_r102_em03_context_owner(const gh_enemy202_move *s,const ui
     r->motion->b.resource_bytes==e->resource.file_extent;
 }
 
+/* Actual AT0B EM02, same registered default motion/resource owner. */
+static int registered_r102_area11_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_enemy_move_actor *r=&s->runtime;const gh_enemy_entry *e=r->entry;
+ const gh_actor_model *m=&e->initialize.model.model;
+ return s->enemy&&e==&s->enemy->entry&&r->motion==&s->enemy->motion.motion&&r102_area11_em02(e->b.work,p)&&e->object.view.bytes==p&&
+    e->request.object_kind==0x202&&e->request.dependency_kind==0x202&&
+    e->request.entry_number==0x17&&!e->request.appearance&&!e->request.flags&&!e->request.dependency_flags&&word(p+0x16c4)==2&&
+    !word(p+0x6ec)&&gh_enemy_entry_model_is_default_counter(m)&&r->motion->b.model==m&&
+    m->root.bytes==p&&r->motion->b.work==e->b.work&&r->motion->b.resource==e->resource.bytes&&
+    e->resource.kind==0x202&&e->resource.file_extent_known&&e->resource.file_extent<=e->resource.size&&
+    r->motion->b.resource_bytes==e->resource.file_extent;
+}
+
 static gh_actor_motion_status em0a_stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_game_init_state *init=s->runtime.entry->b.init;
@@ -998,7 +1012,7 @@ static gh_actor_motion_status advance_terrain_tail(gh_enemy202_move *s,uint8_t *
             const int gate=work->room==0x102&&word(p+0x564)==0x200&&half(p+0x640)==0x10&&!p[0x1650];
             const int side=work->room==0x101&&word(p+0x564)==0x200&&half(p+0x640)==0x16&&p[0x1650]==6;
             const int wave4=r101_arena_em27(work,p);
-            if((!gate&&!side&&!wave4&&!registered_r102_em03_context_owner(s,p))||(flags&0x40000u)||!s->player||s->player->size<0x15f8)
+            if((!gate&&!side&&!wave4&&!registered_r102_em03_context_owner(s,p)&&!registered_r102_area11_stun_owner(s,p))||(flags&0x40000u)||!s->player||s->player->size<0x15f8)
                 return stop(s,0x2dcd50,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 2DCD50 determines whether the original contextual finish is available. */
             const uint8_t *player=s->player->bytes,*manager=runtime->entry->b.init->enemies;
@@ -1126,7 +1140,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
                 actor->entry->object.view.bytes==p&&actor->entry->request.object_kind==0x202&&
                 !actor->entry->request.dependency_flags&&!word(p+0x16c4)&&
                 gh_enemy_entry_model_is_default_counter(&actor->entry->initialize.model.model);
-            if(!arena&&!side&&!registered_r102_em03&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
+            if(!arena&&!side&&!registered_r102_em03&&!registered_r102_area11_stun_owner(s,p)&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
                 return stop(s,timer>0?0x306900:0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
             gh_effect_create_bindings bindings=s->impact_bindings;
             bindings.model=&actor->entry->initialize.model.model;
@@ -13970,9 +13984,11 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int boss_square=arena_boss&&!triangle;
     const int boss_triangle=arena_boss&&triangle;
     const int r104=gh_enemy203_is_r104_entry(&owner->request,work->room);
+    const int r102_em02_short=triangle&&registered_r102_area11_stun_owner(s,p)&&
+        positive_hp(p)&&half(p+0x2f4)==0x0101&&p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3;
     const int r102_em03_short=triangle&&registered_r102_em03_context_owner(s,p)&&
         positive_hp(p)&&half(p+0x2f4)==0x0101&&p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3;
-    const int opening_triangle=r102_em03_short||registered_released_triangle_reaction(s,p)||(work->room==0x100&&
+    const int opening_triangle=r102_em02_short||r102_em03_short||registered_released_triangle_reaction(s,p)||(work->room==0x100&&
         ((stamp==19&&dependency==0x203)||((stamp==8||stamp==20)&&dependency==0x200)||
          r100_at2_formation(work,p)||r100_at2_enemy(work,p)||r100_at3_enemy(work,p)||
          r100_west_em03_patrol(work,p)||r100_west_em00_patrol(work,p)||devil));
@@ -14002,7 +14018,9 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int side_em00=s->enemy&&r101_arena_airborne(s->enemy)&&dependency==0x200&&stamp==0x16;
     /* Actual 24CD7C/88 uses the actor's shared 600/5A8 timer. Admit only
      * the already authenticated R102 EM03 frontal Square owner here. */
-    const int r102_em03_stun=r102_em03_short||(!triangle&&r102_em03_stamp8(work,p)&&
+    const int r102_em03_stun=r102_em02_short||(!triangle&&registered_r102_area11_stun_owner(s,p)&&
+        positive_hp(p)&&half(p+0x2f4)==1&&p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||
+        r102_em03_short||(!triangle&&r102_em03_stamp8(work,p)&&
         registered_motion(runtime)&&registered_em03_square_reaction(s,p));
     const int side_em27_stun=r101_arena_em27(work,p)&&!p[0x2f7]&&
         (word(p+0x17b4)==3||(!triangle&&word(p+0x17b4)==6));
@@ -16162,7 +16180,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int gate_guard_stun=r102_em00&&half(p+0x640)==0x10&&!p[0x1650]&&p[0x2f5]==0x0f;
         /* Dependency 0227 maps to the same original 2581FC stun clip. */
         const int side_stun=p[0x2f5]==0x0f&&
-            ((registered_r102_em03_context_owner(s,p)&&!p[0x2f7])||
+            (((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&!p[0x2f7])||
              (r101_arena_airborne(s->enemy)&&dependency==0x200&&half(p+0x640)==0x16)||
              (r101_arena_em27(s->enemy->b.entry.work,p)&&!p[0x2f7]));
         const int arena_em03=r103_arena_em03(entry);
@@ -16214,7 +16232,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int om307_landing=registered_em0a_landing(s,p)||(r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if(!((registered_r102_em03_context_owner(s,p)&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
+        if(!(((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
              p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_r102_em0a_knockdown(s,p)||registered_em03_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
             r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
@@ -16506,7 +16524,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
                  (word(p+0x564)==0x203&&half(p+0x640)==0x20));
             const int grenade=r101_arena_em0f(s->enemy)&&!positive_hp(p)&&word(p+0x17b4)==50;
             const int east=r102_em03_stamp8(work,p)&&gh_enemy_entry_model_is_registered(&entry->initialize.model.model);
-            s->death_fade_phase=(arena||west||side||grenade||east||r102_em00_stamp3(work,p))?
+            s->death_fade_phase=(arena||west||side||grenade||east||r102_em00_stamp3(work,p)||registered_r102_area11_stun_owner(s,p))?
                 DEATH_DROP_FALLBACK_DRAW:DEATH_DROP_CURRENCY;
         }
     }
@@ -16555,6 +16573,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
         const gh_boot_work *work=s->enemy->entry.b.work;
         const int opening=r100_opening_death_drop(work,p);
         if(!authored&&!r102_em00_stamp3(work,p)&&
+           !(s->death_item==0x3c1&&registered_r102_area11_stun_owner(s,p))&&
            s->death_item!=0x3c4&&s->death_item!=0x3d0&&!(opening&&(s->death_item==0x3e0||s->death_item==0x3e1))&&
            !(r101_arena_em27(s->enemy->b.entry.work,p)&&(s->death_item==0x3c3||s->death_item==0x3df||
              (s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN&&s->death_item==0x3c1)))&&
@@ -17016,8 +17035,10 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int gate_em0a=r102_gate_em0a(work,p)&&(p[0x2f5]==1||p[0x2f5]==2||
             (!p[0x2f5]&&gh_actor_motion_registered_em0a_resource(&motion->b)));
         const int em03=r102_em03_stamp8(work,p)&&(p[0x2f5]==0||p[0x2f5]==2);
+        const int area11_em02_dead=registered_r102_area11_stun_owner(s,p)&&(p[0x2f5]==0||p[0x2f5]==2)&&
+            word(p+0x17b4)==3;
         const int r102=work->room==0x102&&((dependency==0x200&&(guard||stamp11))||
-            story_counter||area11_square_dead||gate_em0a||em03)&&
+            story_counter||area11_square_dead||area11_em02_dead||gate_em0a||em03)&&
             !positive_hp(p)&&!p[0x2f7];
         const int arena=!positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&
             (r103_arena_em00(entry)||r103_arena_em03(entry)||

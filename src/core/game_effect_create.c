@@ -85,8 +85,9 @@ static int r102_em03_stun_effect_actor(const gh_title_player_view *actor)
 {
  const uint8_t *p=actor?actor->bytes:NULL;
  return p&&actor->size>=0x17cc+4&&actor->original_vtable214==0x4479c8&&
-    (w(p+0x2fc)>>16)==0x202&&w(p+0x564)==0x203&&
-    (w(p+0x640)&0xffffu)==8&&!p[0x1650]&&!w(p+0x16c4);
+    (w(p+0x2fc)>>16)==0x202&&!p[0x1650]&&
+    ((w(p+0x564)==0x203&&(w(p+0x640)&0xffffu)==8&&!w(p+0x16c4))||
+     (w(p+0x564)==0x202&&(w(p+0x640)&0xffffu)==0x17&&w(p+0x16c4)==2));
 }
 
 /* 290770 unlinks the manager before the original physical owner dies.
@@ -97,8 +98,11 @@ static int r102_em03_stun_model_owner(const gh_actor_model *m,const gh_title_pla
     !m->parts_ready||!m->enemy_entry||m->root.bytes!=actor->bytes)return 0;
  const gh_enemy_entry *e=m->enemy_entry;
  if(m!=&e->initialize.model.model||actor->bytes!=e->object.view.bytes||!e->handle||
-    e->request.object_kind!=0x202||e->request.dependency_kind!=0x203||
-    e->request.entry_number!=8||e->request.appearance||e->request.dependency_flags||
+    e->request.object_kind!=0x202||
+    !((e->request.dependency_kind==0x203&&e->request.entry_number==8)||
+      (e->request.dependency_kind==0x202&&e->request.entry_number==0x17))||
+    e->request.appearance||e->request.dependency_flags||
+    (e->request.dependency_kind==0x202&&e->request.flags)||
     m->pools!=e->b.pools||m->work!=e->b.work||e->initialize.model.resource!=e->resource.bytes||
     !e->resource.file_extent_known||e->resource.file_extent>e->resource.size)return 0;
  void *registered=NULL;
@@ -136,7 +140,10 @@ static int r102_em03_death_actor(const gh_title_player_view *actor)
 {
  const uint8_t *p=actor?actor->bytes:NULL;
  return p&&actor->size>0x1650&&actor->original_vtable214==0x4479c8&&
-    (w(p+0x2fc)>>16)==0x202&&w(p+0x564)==0x203&&(w(p+0x640)&0xffffu)==8&&
+    (w(p+0x2fc)>>16)==0x202&&
+    ((w(p+0x564)==0x203&&(w(p+0x640)&0xffffu)==8)||
+     (actor->size>=0x17b8&&w(p+0x564)==0x202&&(w(p+0x640)&0xffffu)==0x17&&
+      w(p+0x16c4)==2&&!(w(p+0x548)>>16)&&w(p+0x17b4)==3))&&
     !p[0x1650]&&p[0x2f4]==2;
 }
 
