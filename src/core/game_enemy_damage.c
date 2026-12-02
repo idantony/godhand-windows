@@ -1796,7 +1796,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 word(player->bytes+0x2f4),word(player->bytes+0x5e8),word(p+0x2f4),half(p+0x54a));
         }
 #endif
-        return stop(frontier, 0x20a178);
+        return guarded_damage_stop(frontier,0x20a178,"gh_enemy202_hit.contact_source_or_effect",
+            __func__,__LINE__,call,&enemy->entry,body,source,player,rank);
     }
 
     /* The R100 EM03 receivers have the same original 0203 reaction probes.
