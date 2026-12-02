@@ -322,8 +322,30 @@ static int r200_em1a_triangle(const gh_enemy_actor *enemy,const uint8_t *actor)
         word(actor+0x564)==0x21a&&!half(actor+0x640)&&!actor[0x1650];
 }
 
+/* Original PL00 set1 skill29 publishes fixed Give12/power12/CORE0:A.
+ * Keep the retained producer and the registered receiver as the admission:
+ * the player's current skill and either actor's next action may have changed. */
+static int registered_em0a_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor)
+{
+    const gh_actor_model *model=&enemy->entry.initialize.model.model;
+    const gh_title_player_view *receiver=&enemy->entry.object.view,*source=NULL;
+    gh_title_player_view *owner=NULL;
+    if(!gh_enemy_entry_model_is_registered(model)||model->root.bytes!=actor||
+       enemy->entry.request.object_kind!=0x202||enemy->entry.request.dependency_kind!=0x20a||
+       word(actor+0x564)!=0x20a||enemy->entry.resource.kind!=0x202||
+       !enemy->hitareas.created[0])return 0;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    return body->bytes&&body->size>=0x64&&!body->fallback&&body->group==2&&
+       body->state==enemy->entry.b.init&&!gh_hitarea_object_actor(body,&owner)&&owner==receiver&&
+       !gh_hitarea_object_last_hit_actor(body,&source)&&source&&source->bytes&&source->size>=0x15f8&&
+       source->original_vtable214==0x41d220&&word(source->bytes+0x214)==0x41d220&&
+       half(source->bytes+0x2fe)==0x100&&half(body->bytes+0x46)==0x12&&
+       word(body->bytes+0x4c)==12&&word(body->bytes+0x60)==3&&
+       !word(body->bytes+0x40)&&half(body->bytes+0x44)==10;
+}
+
 static int triangle_take_supported(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
-    return effect==0x12&&(r100_stamp19(enemy,actor)||r100_stamp20(enemy,actor)||
+    return effect==0x12&&(registered_em0a_triangle_take(enemy,actor)||r100_stamp19(enemy,actor)||r100_stamp20(enemy,actor)||
         r100_stamp8(enemy,actor)||r100_at2_em03(enemy,actor)||r104_em03_damage_receiver(enemy,actor)||
         r100_west_em00(enemy,actor)||r100_west_em02_em03(enemy,actor)||
         r103_arena_punch_target(enemy,word(actor+0x564))||r103_arena_em0a(enemy,actor)||

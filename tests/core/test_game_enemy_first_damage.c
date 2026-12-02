@@ -2389,6 +2389,79 @@ static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *ene
     const gh_title_player_view *source;
     CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
           body->bytes[0x46]==0x12&&word(body->bytes+0x4c)==12);
+    if(mode==20){
+        CHECK(gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
+        CHECK(word(p+0x5e8)==29&&word(body->bytes+0x40)==0&&
+          (word(body->bytes+0x44)&0xffffu)==10&&word(body->bytes+0x60)==3);
+        memcpy(e+0x2f4,&(uint32_t){0x00011500},4);memcpy(e+0x3ac,&(uint16_t){0x8800},2);
+        memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+        memcpy(e+0x54c,&(uint32_t){0},4);memcpy(e+0x17ca,&(uint16_t){0},2);
+        const gh_object_view original_resource=enemy->entry.resource;
+        gh_actor_model *receiver_model=&enemy->entry.initialize.model.model;
+        const gh_actor_model *identity=receiver_model->native_identity;
+        const uint8_t *model_resource=enemy->entry.initialize.model.resource;
+        const uint32_t state=word(e+0x2f4),hp_before=word(e+0x548);
+        const gh_game_mt mt_before=b->entry.init->random;
+        uint8_t heat_before[sizeof(b->entry.init->heat)],saved_body[0x64];
+        memcpy(heat_before,b->entry.init->heat,sizeof(heat_before));memcpy(saved_body,body->bytes,sizeof(saved_body));
+        for(unsigned bad=0;bad<10;bad++){
+            if(bad==0)receiver_model->native_identity=NULL;
+            if(bad==1)enemy->entry.published=0;
+            if(bad==2)enemy->entry.initialize.model.resource=NULL;
+            if(bad==3)enemy->entry.resource.kind=0x203;
+            if(bad==4)memcpy(body->bytes+0x4c,&(uint32_t){11},4);
+            if(bad==5)memcpy(body->bytes+0x44,&(uint16_t){11},2);
+            if(bad==6)memcpy(body->bytes+0x40,&(uint32_t){1},4);
+            if(bad==7)memcpy(body->bytes+0x46,&(uint16_t){0x13},2);
+            if(bad==8)memcpy(body->bytes+0x60,&(uint32_t){1},4);
+            if(bad==9)memcpy(p+0x214,&(uint32_t){0},4);
+            gh_enemy202_hit_call rejected={0};
+            for(unsigned retry=0;retry<2;retry++){
+                CHECK(gh_enemy202_hit_0020a178(&rejected,enemy,&player->view,1,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&
+                  pc==0x20a178&&!rejected.phase&&word(e+0x2f4)==state&&word(e+0x548)==hp_before&&
+                  !memcmp(&mt_before,&b->entry.init->random,sizeof(mt_before))&&
+                  !memcmp(heat_before,b->entry.init->heat,sizeof(heat_before)));
+            }
+            receiver_model->native_identity=(gh_actor_model *)identity;enemy->entry.published=1;
+            enemy->entry.initialize.model.resource=model_resource;enemy->entry.resource=original_resource;
+            memcpy(body->bytes,saved_body,sizeof(saved_body));memcpy(p+0x214,&(uint32_t){0x41d220},4);
+        }
+        /* The prior collision still names the authored skill29 producer after a new skill is selected. */
+        memcpy(p+0x5e8,&(uint32_t){0},4);
+        fprintf(stderr,"REGISTERED_TRIANGLE_PROBES %u/%u/%u/%u/%u mode%08X flags%X\n",e[0x17b9],e[0x17ba],e[0x17bb],e[0x17bc],e[0x17bd],word(e+0x2f4),word(e+0x3ac));
+        gh_enemy202_hit_call contact={0};gh_game_mt before=b->entry.init->random;
+        uint32_t hp=word(e+0x548)>>16;
+        gh_actor_motion_status status=gh_enemy202_hit_0020a178(&contact,enemy,&player->view,1,&pc);
+        fprintf(stderr,"REGISTERED_TRIANGLE_TAKE status%d pc%08X call%u state%08X hp%u/%u MT%u/%u\n",status,pc,contact.phase,word(e+0x2f4),word(e+0x548)>>16,hp,b->entry.init->random.index,before.index);
+        CHECK(!status&&contact.phase==5&&contact.reacted&&(word(e+0x548)>>16)==hp-12&&word(e+0x2f4)==0x101);
+        gh_game_mt expected=before;uint32_t draw;
+        CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+        gh_enemy202_move move={.stage=2,.damage=contact}; /* resume the actual HIT_CHECK caller, after HEADINGS */
+        status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+        fprintf(stderr,"REGISTERED_TRIANGLE_IMPACT status%d pc%08X phase%u effect%X:%X state%08X\n",status,move.frontier,move.damage.phase,move.damage.impact.bank,move.damage.impact.index,word(e+0x2f4));
+        CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x306838&&move.damage.phase==10&&
+          move.damage.impact.bank==0x58&&move.damage.impact.index==0x10);
+        const uint32_t points=word(b->entry.save.bytes+0x1c),stun=word(e+0x5b4);
+        gh_game_mt after=b->entry.init->random;uint8_t heat_after[sizeof(heat_before)];
+        memcpy(heat_after,b->entry.init->heat,sizeof(heat_after));
+        CHECK((points&0xffffu)==24&&(stun==15||stun==30));
+        CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+          move.frontier==0x306838&&(word(e+0x548)>>16)==hp-12&&word(e+0x5b4)==stun&&
+          word(b->entry.save.bytes+0x1c)==points&&!memcmp(&after,&b->entry.init->random,sizeof(after))&&
+          !memcmp(heat_after,b->entry.init->heat,sizeof(heat_after)));
+        CHECK(!gh_enemy202_move_bind_impact(&move,effect));
+        status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+        fprintf(stderr,"REGISTERED_TRIANGLE_CREATED status%d pc%08X phase%u complete%u cue%d:%d\n",status,move.frontier,move.damage.phase,move.impact_create.complete,move.hit_sound.bank,move.hit_sound.program);
+        CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2cba48&&move.impact_create.complete&&
+          move.damage.phase==11&&move.hit_sound.bank==1&&move.hit_sound.program==0x2a);
+        const gh_effect_create_call created=move.impact_create;after=b->entry.init->random;
+        CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+          move.frontier==0x2cba48&&!memcmp(&created,&move.impact_create,sizeof(created))&&
+          (word(e+0x548)>>16)==hp-12&&word(e+0x5b4)==stun&&word(b->entry.save.bytes+0x1c)==points&&
+          !memcmp(&after,&b->entry.init->random,sizeof(after)));
+        printf("PASS registered EM0A authored skill29 Triangle: 10 rejection/retry guards, retained producer, HP once, exact probe MT, score24/stun, actual58:10 and retained1:2A sound boundary\n");
+        return 0;
+    }
     if(mode==2)CHECK(!west_at3_boosted_triangle_impact(enemy,&player->view));
     if(mode==2){
         /* Reuse the real PL00 skill29 ledger for the north patrol's
@@ -4799,7 +4872,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
     const gh_enemy_actor_bindings *b = &bindings->actor;
     gh_game_init_state *init = b->entry.init;
     gh_collision_pairs *pairs = b->shapes.pairs;
-    const gh_enemy_ems_live *target=attack_effect>=2?&selector1_other[1+(attack_effect&1)]:first;
+    const gh_enemy_ems_live *target=attack_effect>=2&&attack_effect!=20?&selector1_other[1+(attack_effect&1)]:first;
     gh_game_title_player *enemy = target->actor;
     gh_heap *heap = b->entry.room_heap;
     gh_game_objects *global = b->entry.global_objects;
@@ -7313,6 +7386,7 @@ int main(int argc,char **argv){
     CHECK(!test_recovery_prefix_scope());
     CHECK(!check_devil_armored_take_post());
     for(int mode=0;mode<=9;++mode)CHECK(!run_fixture(argc,argv,mode));
+    CHECK(!run_fixture(argc,argv,20));
     for(int mode=11;mode<=19;mode++)if(mode==11||mode==13||mode==14||mode==15||mode==17||mode==19)CHECK(!run_fixture(argc,argv,mode));
     return 0;
 }
