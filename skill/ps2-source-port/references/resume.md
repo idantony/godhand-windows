@@ -2,12 +2,16 @@
 
 ## Current verified runs, 2026-12-03
 
-R101 Game Over No now reaches the audio table reset at `002CA148`.
-In `.work/verification/soft-reset-sound-dec03/driver-cadence` all 10,800
-preceding raw inputs and states match, including 27 waits. At tick 10,801
-the global stop was accepted and the last SDK activity count was zero.
-The route had no linked streams on entry. The positive muted device checks
-for streams, voices and heap ownership are archived beside this run.
+R101 Game Over No reaches warm audio initialization at `002C9F58`.
+In `.work/verification/soft-reset-sound-dec03/table-host-cadence` (680582c), all
+10,800 preceding input samples and states matched, as did the 27 audio waits.
+At tick 10,801 CORE/PL00/BGM0 flags changed from 127/127/15 to 0/0/0 and all
+three heaps closed. Disc queue reset, card module cleanup and six elapsed-field
+waits completed. The three card files kept their hashes. The natural route
+had no linked streams on shutdown. `table-host-focused.json` includes separate
+active, pending and borrowed owner checks with muted output. The ordinary
+Windows host linked in `media-host-ordinary` at 5cc29e2. This route was run in
+the CPU QA host. A playable return to the title is still unverified.
 
 The merged R102 combat run is `combined-r102-heavy-3781` in the same
 directory. All 3,781 input and state records match, with 13 waits.

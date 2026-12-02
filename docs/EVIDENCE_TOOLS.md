@@ -437,10 +437,13 @@ supported prefix reuses registry/model/aux release (including the already empty
 case), black background, four global-fiber cancellations, and movie stop/idle
 provider closure. The native FFmpeg backend owns every process/pipe/wave buffer
 per track and has no persistent codec worker; its finish boundary requires all
-tracks closed. The original flag mask and fade stop then execute. Sound shutdown
-2CA040 remains an explicit boundary: scene-exit BGM retention/fades do not prove
-its different release/reset/heap-close semantics. The retained common bundles,
-room pack, sound registry, saves and title owner are not recreated or fabricated.
+tracks closed. The original flag mask and fade stop then execute. At `2CA040`
+the host releases linked sound requests, drains the driver, resets sound tables
+and closes the three sample heaps and codec providers. `QA_SOFT_RESET_TABLES`
+records CORE, PL00 and BGM0 registration flags in that order before and after
+cleanup. The three `closed` values refer to both room heaps and the persistent
+heap. The R101 Game Over No CPU replay also executes the subsequent disc and
+card services and reaches warm sound initialization at `2C9F58`.
 `NATIVE_SOFT_RESET_STEP` (QA or optional ordinary trace) records actual completed
 services; pending SyncV completion is reflected in its independent boundary count after
 the elapsed interval. A reached sound boundary is not a usable title restart.
