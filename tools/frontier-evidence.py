@@ -78,6 +78,54 @@ def code_only(text):
     return C_NONCODE.sub(lambda match: re.sub(r'[^\n]', ' ', match[0]), text)
 
 
+def upstream_body_sites(text, name):
+    """Describe lexical C bodies in this pinned unit without exporting its source."""
+    source_lines = code_only(text).splitlines(keepends=True)
+    guards = []
+    context = []
+    continued = False
+    for i, line in enumerate(source_lines):
+        directive = re.match(r'^\s*#\s*(\w+)\b(.*)', line)
+        if directive or continued:
+            if directive and not continued:
+                kind, value = directive[1], directive[2].strip()
+                if kind in ('if', 'ifdef', 'ifndef'):
+                    if kind == 'if' and value == '0':
+                        guards.append('disabled')
+                    elif ((kind == 'ifdef' and value == 'NON_MATCHING') or
+                          (kind == 'if' and re.fullmatch(r'defined\s*(?:\(\s*NON_MATCHING\s*\)|\s+NON_MATCHING)', value))):
+                        guards.append('requires_NON_MATCHING')
+                    else:
+                        guards.append('conditional')
+                elif kind in ('else', 'elif') and guards:
+                    guards[-1] = 'conditional'
+                elif kind == 'endif' and guards:
+                    guards.pop()
+            continued = line.rstrip().endswith('\\')
+            source_lines[i] = re.sub(r'[^\n]', ' ', line)
+        context.append('disabled' if 'disabled' in guards else
+                       'requires_NON_MATCHING' if 'requires_NON_MATCHING' in guards else
+                       'conditional' if guards else 'unguarded')
+
+    code = ''.join(source_lines)
+    symbol = r'\b' + re.escape(name) + r'\b'
+    sites = []
+    for match in re.finditer(symbol + r'\s*\(', code):
+        depth = 1
+        for token in re.finditer(r'[();{}]', code[match.end():]):
+            char = token[0]
+            if char in ';{}':
+                break
+            depth += 1 if char == '(' else -1
+            if depth == 0:
+                if re.match(r'\s*\{', code[match.end() + token.end():]):
+                    line = code.count('\n', 0, match.start())
+                    sites.append(dict(line=line + 1, guard=context[line]))
+                break
+    assembly = bool(re.search(r'\bINCLUDE_ASM\s*\([^;()]*,\s*' + symbol + r'\s*\)', code))
+    return sites, assembly
+
+
 def host_locations(source, addresses):
     """One rg search; emit only metadata, never matched source text."""
     needles = sorted({f'{value:x}' for value in addresses})
@@ -175,9 +223,9 @@ def build(project, source, upstream, pin, addresses, log=None, max_hits=40):
     texts = {path: git(upstream, 'show', provenance['commit'] + ':' + path).decode() for path in sorted(paths)}
     for items in located.values():
         for item in items:
-            item['c_definition_found'] = bool(item['source_path'] and re.search(
-                r'\b' + re.escape(item['name']) + r'\s*\([^;{}]*\)\s*\{', code_only(texts[item['source_path']])))
-            item['readable_c'] = item['readable_c'] and item['c_definition_found']
+            sites, assembly = upstream_body_sites(texts[item['source_path']], item['name']) if item['source_path'] else ([], False)
+            item.update(c_definition_found=bool(sites), c_definition_sites=sites, include_asm_reference=assembly,
+                        readable_c=any(site['guard'] != 'disabled' for site in sites))
     queries = set(values) | {int(item['start'], 16) for items in located.values() for item in items}
     host = host_locations(source, queries)
     output = []
@@ -201,6 +249,7 @@ def build(project, source, upstream, pin, addresses, log=None, max_hits=40):
                 observation=observation, addresses=output, limitations=[
                     'Metadata containment is not a function-entry claim or a binary-verified boundary.',
                     'Readable C/upstream complete/fuzzy scores do not prove agreement with the supplied patched ELF.',
+                    'C definition lines and guards describe the pinned source. Conditional compilation and INCLUDE_ASM references do not establish which body was linked.',
                     'Address-tagged host definitions/references are location candidates, not proof of full coverage, ABI safety or reusable behavior.',
                     'preceding_definition is a lexical navigation hint, not a parsed enclosing scope.',
                     'A mapped marker and selected source root do not by themselves authenticate the executable build.',

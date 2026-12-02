@@ -109,6 +109,32 @@ class FrontierEvidenceTests(unittest.TestCase):
             result = TOOL.build(self.root, self.root, self.root, 'pin', [0x100000])
         self.assertFalse(result['addresses'][0]['containing_functions'][0]['c_definition_found'])
 
+    def test_conditional_call_does_not_count_as_the_named_definition(self):
+        source = ('int subject(void);\n'
+                  'int caller(void) { if (subject() != 0) { return 1; } return 0; }\n'
+                  '#define BODY subject(void) { return 1; }\n')
+        self.assertEqual(TOOL.upstream_body_sites(source, 'subject'), ([], False))
+
+    def test_pinned_body_reports_compilation_guard_and_assembly_alternative(self):
+        source = ('#ifdef NON_MATCHING\n'
+                  '__attribute__((section(".text.subject"))) int subject(int (*fn)(void))\n'
+                  '{ return fn(); }\n'
+                  '#else\nINCLUDE_ASM("nonmatching", subject);\n#endif\n')
+        self.assertEqual(TOOL.upstream_body_sites(source, 'subject'),
+                         ([{'line': 2, 'guard': 'requires_NON_MATCHING'}], True))
+
+    def test_disabled_body_is_visible_but_does_not_establish_readable_coverage(self):
+        original = self.git
+        def disabled(root, *args):
+            if args[-1].endswith('src/cod/00100000.c'):
+                return b'#if 0\nint func_00100000(void) { return 0; }\n#endif\n'
+            return original(root, *args)
+        with patch.object(TOOL, 'git', disabled):
+            item = TOOL.build(self.root, self.root, self.root, 'pin', [0x100000])['addresses'][0]['containing_functions'][0]
+        self.assertEqual(item['c_definition_sites'], [{'line': 2, 'guard': 'disabled'}])
+        self.assertTrue(item['c_definition_found'])
+        self.assertFalse(item['readable_c'])
+
     def test_address_substring_does_not_become_host_evidence(self):
         (self.root / 'src/host.c').write_text('int x(void) { return fail(0x1100010); }\n')
         self.assertFalse(self.build([0x100010])['addresses'][0]['host_references'])
