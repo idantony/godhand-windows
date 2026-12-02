@@ -1,8 +1,33 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T03:55:00Z",
-  "stage": "r101-verified-fixed-item-reload",
+  "verified_utc": "2026-12-02T04:42:20Z",
+  "stage": "r100-r101-integrated-combat",
   "playable": false,
+  "R100_R101_integrated_combat": {
+    "code_commit": "fdbe4c0",
+    "channel": "native CPU",
+    "default_native_checks": 398,
+    "R100": {
+      "last_gate_observation": {
+        "defeated": 2,
+        "counter": 10,
+        "flagged": 0
+      },
+      "ticks": 2834,
+      "player_hp": 85,
+      "stamp8_hp": 71,
+      "frontier": "0024C0F0",
+      "proof_sha256": "a57b218e02a3a024d49ceb1b3e3e7b2445844ca6a10097c6fd2628c86e4e288d"
+    },
+    "R101": {
+      "ticks": 2360,
+      "frontier": "0020A178",
+      "player_hp": 73,
+      "cards": 0,
+      "previous_carrier_recovery_tick": 2283,
+      "proof_sha256": "3570fe723a4034683b6d1534923d7855b8c1d4746991e8c922b2c1c5778a5f5e"
+    }
+  },
   "R100_R101_same_build": {
     "parents": [
       "bf46a11",

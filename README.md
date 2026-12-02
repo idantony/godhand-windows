@@ -78,6 +78,20 @@ R200 的 Triangle 动作现从原版第 5 帧开始。用旧零钥匙输入回�
 结算。两钥匙回放中的圆圈踢击在第 1,979 个节拍命中，修正后的效果编号为
 0x19，威力为 10。
 
+**R100 and R101 combat / R100 与 R101 的战斗进度**
+
+On the integrated CPU build `fdbe4c0`, the R100 opening fight reaches
+two counted defeats with 85 HP. Gene's Square hit reduces the next enemy
+from 74 HP to 71. Its recoil stops at update 2,834; the door is still closed.
+In R101, after a zero-keycard Retry, the key carrier completes its recovery.
+The next Square hits a different, armed enemy and reaches an unfinished hit
+response at update 2,360. Gene has 73 HP and zero keycards on this route.
+
+合并构建 `fdbe4c0` 的 CPU 回放中，R100 开场记下两次击倒，Gene 剩 85 HP。
+方块攻击把下一名敌人从 74 HP 打到 71 HP，第 2,834 步停在它的受击动作，门仍关闭。
+R101 零卡重试后，携卡敌人已走完起身动作，下一拳打中另一名持械敌人；第 2,360 步
+到达尚未接通的受击反应，此时 Gene 有 73 HP、零张钥匙卡。
+
 **R101 item restoration on Retry / R101 重试后的房间物品**
 
 On the corrected native CPU build, a zero-keycard save entered R101 with three

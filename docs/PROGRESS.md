@@ -4,6 +4,20 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## Integrated combat routes / 合并版战斗路线
+
+On the integrated CPU build `fdbe4c0`, the R100 opening fight reaches
+two counted defeats with 85 HP. Gene's Square hit reduces the next enemy
+from 74 HP to 71. Its recoil stops at update 2,834; the door is still closed.
+In R101, after a zero-keycard Retry, the key carrier completes its recovery.
+The next Square hits a different, armed enemy and reaches an unfinished hit
+response at update 2,360. Gene has 73 HP and zero keycards on this route.
+
+合并构建 `fdbe4c0` 的 CPU 回放中，R100 开场记下两次击倒，Gene 剩 85 HP。
+方块攻击把下一名敌人从 74 HP 打到 71 HP，第 2,834 步停在它的受击动作，门仍关闭。
+R101 零卡重试后，携卡敌人已走完起身动作，下一拳打中另一名持械敌人；第 2,360 步
+到达尚未接通的受击反应，此时 Gene 有 73 HP、零张钥匙卡。
+
 ## R100 opening battle and R101 Retry on one build / 同一构建的 R100 开场战斗与 R101 重试
 
 One build now includes the R100 opening battle and the R101 item restoration.
