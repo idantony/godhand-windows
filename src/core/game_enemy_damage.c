@@ -1796,10 +1796,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         opening_move==0x00011500u&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u)||stamp8_square_contact;
     /* The same published Take reaches20B05C while a registered default
      * counter is active. Its current skill may already name the next punch. */
+    /* 20AF18/B02C/B05C do not read2F7. A published default-counter
+     * owner also admits variant0; other unverified state layouts stay strict. */
     const int ordinary_counter_retake=(opening_square_contact||
         (rank==1&&registered_default_counter_owner(enemy,body,player)&&
          (word(player->bytes+0x2f4)==0x00000b00u||word(player->bytes+0x2f4)==0x00010b00u)))&&
-        p[0x17bd]==1&&opening_move==0x01016900u&&word(p+0x16d0)==0x04202402u&&
+        p[0x17bd]==1&&(opening_move==0x01016900u||
+         (opening_move==0x00016900u&&
+          registered_default_counter_owner(enemy,body,player)))&&word(p+0x16d0)==0x04202402u&&
         word(p+0x16d4)==0x08000000u&&p[0x17bc]==1&&!body->state->heat[0x10]&&
         !word(player->bytes+0x5fc);
     const int ordinary_punch = room_unarmed_punch(enemy, p, effect);

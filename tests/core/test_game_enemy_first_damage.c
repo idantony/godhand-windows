@@ -4209,21 +4209,23 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
  }
  /* Distinct actual2351 path: a fresh Give during active69 skips D140.
   * Reuse each genuinely published producer ledger with controlled poses. */
+ for(unsigned receiver_variant=0;receiver_variant<2;++receiver_variant)
  for(unsigned consumer=0;consumer<5;++consumer)
- for(unsigned player_phase=0;player_phase<2;++player_phase)for(unsigned retake=0;retake<12;++retake){
+ for(unsigned player_phase=0;player_phase<2;++player_phase)for(unsigned retake=0;retake<(receiver_variant?12u:18u);++retake){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   memcpy(body->bytes,producer_body,sizeof(producer_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));
   registered_model->native_identity=saved_identity;registered_model->enemy_entry=saved_registered_owner;
   enemy->entry.published=(uint8_t)saved_published;
   enemy->entry.request=request;enemy->entry.b.work->room=room;
   enemy->entry.object.view.original_vtable214=actor_vtable;player->view.original_vtable214=player_vtable;
-  memcpy(e+0x2f4,&(uint32_t){0x01016900},4);memcpy(e+0x54a,&(uint16_t){33},2);
+  const uint32_t receiver_state=0x00016900u|(receiver_variant<<24);
+  memcpy(e+0x2f4,&receiver_state,4);memcpy(e+0x54a,&(uint16_t){33},2);
   memcpy(e+0x54c,&(uint32_t){0},4);memcpy(e+0x3ac,&(uint16_t){0},2);
   memcpy(e+0x16d0,&(uint32_t){0x04202402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
   memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);memset(e+0x770,0,4);
   e[0x17b9]=0;e[0x17ba]=e[0x17bb]=e[0x17bc]=e[0x17bd]=1;e[0x17be]=0x5a;e[0x17bf]=2;
   memcpy(e+0x760,&(float){retake==3?2.0f:.1f},4);
-  const uint32_t timer=retake==1?0:retake==10?0xbf800000u:1103237182u;
+  const uint32_t timer=retake==1?0:retake==10?3185923072u:1103237182u;
   memcpy(e+0x173c,&timer,4);memcpy(e+0x17c4,&(uint32_t){1},4);
   memcpy(e+0x17c8,&(uint16_t){0x2468},2);memset(e+0x104,0,4);
   memcpy(enemy->entry.object.view.alias_f0,(float[3]){0,0,0},12);
@@ -4237,13 +4239,20 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
   if(retake==6)memcpy(p+0x2f4,&(uint32_t){0x00020b00},4);
   if(retake==7)memcpy(e+0x16d0,&(uint32_t){0x04202406},4);
   if(retake==8)enemy->entry.request.object_kind=0x201;
+  if(retake==12)registered_model->native_identity=NULL;
+  if(retake==13)enemy->entry.published=0;
+  if(retake==14)registered_model->enemy_entry=NULL;
+  if(retake==15)enemy->entry.request.dependency_kind=0x200;
+  if(retake==16)memcpy(e+0x2f4,&(uint32_t){0x00026900},4);
+  if(retake==17)memcpy(e+0x2f4,&(uint32_t){0x02016900},4);
+  const uint32_t expected_state=word(e+0x2f4);
   opening_counter_sound cue={.model=enemy->motion.motion.b.model,.actor=&enemy->entry.object.view};
   enemy->motion.motion.b.sound=opening_counter_cue;enemy->motion.motion.b.sound_context=&cue;
   gh_enemy202_hit_call call={0};uint32_t pc=0;
   gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,retake==9?2u:1u,&pc);
-  if(retake>=2&&retake<=9){
+  if((retake>=2&&retake<=9)||retake>=12){
    CHECK(status&&!cue.attempts&&!memcmp(&expected,&init->random,sizeof(expected))&&
-     word(e+0x2f4)==0x01016900u&&death_half(e+0x54a)==33-powers[producer]);continue;
+     word(e+0x2f4)==expected_state&&death_half(e+0x54a)==33-powers[producer]);continue;
   }
   if(retake==1||retake==10){
    CHECK(!status&&!pc&&call.reacted&&call.phase==5&&word(e+0x2f4)==0x6f00&&
@@ -4291,7 +4300,7 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
  puts("PASS actual collision ledgers Square0/4/10/13 retained across five live skills and changed attack fields, program100/10 phases0+1: original HP37/36/34 or counter40,2/3/5 ordered MT, pause timer/cue/reset once and720 identity/power/program/phase/rank rejects");
  puts("PASS registered default counter owner across motion and five later skills, real cue pause+retry, HP restore, timer jitter and ordered MT; forged model/registration/request rejected");
  puts("PASS unbound counter continuation: mandatory second MT before support check; rear/failed roll completes ordinary Take; selected call retains frontier and retry MT exactly once");
- puts("PASS counter69 retained real Square ledgers:33HP restore before cue, exact timer1103237182/flags,1+1MT, half/byte reset widths, no replayed HP/Heat/MT after pause,0MT expired6F and320 strict rejects");return 0;
+ puts("PASS counter69 retained real Square ledgers:33HP restore before cue, exact timer1103237182/flags,1+1MT, half/byte reset widths, no replayed HP/Heat/MT after pause,0MT expired6F and880 strict rejects across both variants");return 0;
 }
 
 static int check_registered_counter_retake(gh_enemy_actor *enemy,gh_game_title_player *player)
@@ -4309,11 +4318,12 @@ static int check_registered_counter_retake(gh_enemy_actor *enemy,gh_game_title_p
  memcpy(saved_heat,init->heat,sizeof(saved_heat));const gh_game_mt saved_random=init->random;
  gh_actor_model *model=&enemy->entry.initialize.model.model,*identity=model->native_identity;
  const gh_motion_sound_consumer sound=enemy->motion.motion.b.sound;void *context=enemy->motion.motion.b.sound_context;
+ for(unsigned receiver_variant=0;receiver_variant<2;++receiver_variant)
  for(unsigned test=0;test<19;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   memcpy(body->bytes,saved_body,sizeof(saved_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));
   model->native_identity=identity;init->heat[0x10]=0;
-  memcpy(e+0x2f4,&(uint32_t){0x01016900},4);memcpy(e+0x548,&(uint32_t){(37u<<16)|74u},4);
+  memcpy(e+0x2f4,&(uint32_t){0x00016900u|(receiver_variant<<24)},4);memcpy(e+0x548,&(uint32_t){(37u<<16)|74u},4);
   memset(e+0x54c,0,4);memset(e+0x17ca,0,2);memcpy(e+0x3ac,&(uint16_t){0xc0},2);
   memcpy(e+0x16d0,&(uint32_t){0x04202402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
   memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
