@@ -41,7 +41,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  C(gh_event_module_release_002962f0(&release,&bindings)==GH_EVENT_UNSUPPORTED&&release.frontier==0x394f20&&link.bound&&!release.stage);
  bindings.verify_quiescent=quiescent;gh_event_timing borrowed={.components=&link.components};guard.timing=&borrowed;
  C(gh_event_module_release_002962f0(&release,&bindings)==GH_EVENT_UNSUPPORTED&&release.frontier==0x5578&&release.frontier_relative&&release.detail==77&&link.bound&&m.allocation.pointer);
- guard.timing=NULL;guard.block_free=1;
+ C(!gh_event_timing_abort(&borrowed)&&!borrowed.components);guard.block_free=1;
  C(gh_event_module_release_002962f0(&release,&bindings)==GH_EVENT_CALLEE&&release.stage==1&&release.detail==88&&release.frontier==0x2a9680&&!link.bound&&m.allocation.pointer==module_bytes&&guard.unlinks==1&&guard.frees==1);
  C(event.fields.flags==0x180&&event.fields.text_token==0x12345678&&data.allocation.pointer==data_pointer);
  m.job++;C(gh_event_module_release_002962f0(&release,&bindings)==GH_EVENT_ARGUMENT&&release.stage==1&&m.allocation.pointer==module_bytes&&guard.unlinks==1);m.job--;
