@@ -11,6 +11,7 @@ typedef struct {
  gh_audio_registry *audio;gh_bgm_requests *bgm;gh_game_event event;gh_display_state display;gh_screen_fade fade;gh_disc *disc;gh_sound_control sound_control;gh_sound_scene sound_scene;int main_returned,assets_returned;gh_game_status main_result,assets_result;
  unsigned calls[4];
 } context;
+static void warm_arena_phases(context *);
 static int cover(void*p,gh_game_loop*l){context*c=p;(void)l;return gh_game_gate_002a6ca8(&c->gate);}
 static int modal(void*p,gh_game_loop*l){context*c=p;(void)l;return gh_game_gate_002a6da8(&c->gate);}
 static int state0(void*p,gh_game_loop*l){context*c=p;c->calls[0]++;return gh_game_init_002a5b18(c->bindings.init,c->bindings.work,&l->game_state[0],c->bindings.rate,c->bindings.save);}
@@ -19,9 +20,47 @@ static int state1(void*p,gh_game_loop*l){context*c=p;(void)l;c->calls[1]++;if(!c
  CHECK(scene.scenario_bytes_size==0x114&&scene.scenario_bytes[15]==0x3f&&scene.scenario_bytes[0x112]==0);scene.scenario_bytes[0x14]=0xa5;
  memset(scene.scene_buffer_a,0xa5,scene.scene_buffer_a_size);memset(scene.scene_buffer_b,0xa5,scene.scene_buffer_b_size);*scene.main_word4=999;
  for(unsigned i=0;i<scene.main_record_count;i++){scene.main_records[i].kind=123;scene.main_records[i].handle=777;scene.main_records[i].field=99;}
- }return gh_game_services_state1(c->services);}
+ }int result=gh_game_services_state1(c->services);if(!result)warm_arena_phases(c);return result;}
 static int state2(void*p,gh_game_loop*l){context*c=p;(void)l;c->calls[2]++;return gh_game_services_state2(c->services);}
 static int state3(void*p,gh_game_loop*l){context*c=p;(void)l;c->calls[3]++;return gh_game_services_state3(c->services);}
+static void warm_arena_phases(context *c)
+{
+ gh_game_services_scene_view v;CHECK(!gh_game_services_get_scene_view(c->services,&v));
+ gh_heap *heap=c->bindings.assets->heap;size_t baseline=gh_heap_used(heap);uint32_t f;
+ gh_r207_allocation persistent={0};CHECK(!gh_heap_allocate(heap,80,16,&persistent));
+ memset(persistent.pointer,0x5a,80);
+ CHECK(!gh_game_services_arena_phase_0030ecf8(c->services,1,0x754200,&f)&&!f);
+ CHECK(gh_game_services_arena_phase_0030ecf8(c->services,0,0x754200,&f)==GH_SERVICES_FRONTIER&&f==0x30ecf8);
+ CHECK(gh_game_services_arena_phase_0030ecf8(c->services,1,0x754210,&f)==GH_SERVICES_FRONTIER&&f==0x30ed5c);
+ CHECK(gh_game_services_arena_phase_0030ecf8(c->services,1,0x754230,&f)==GH_SERVICES_FRONTIER&&f==0x30ed74);
+ CHECK(gh_game_services_arena_phase_0030ecf8(c->services,1,0x1234,&f)==GH_SERVICES_ARGUMENT);
+ static const uint32_t arenas[]={0x754c20,0x754240,0x754c10};
+ for(unsigned i=0;i<3;i++){
+  CHECK(!gh_heap_allocate(heap,64,16,&v.pools->arenas[i].allocation));
+  v.pools->heap=heap;v.pools->arenas[i].bytes=64;v.pools->arenas[i].live_allocations=1;
+  void *backing=v.pools->arenas[i].allocation.pointer;
+  CHECK(gh_game_services_arena_phase_0030ecf8(c->services,1,arenas[i],&f)==GH_SERVICES_BUSY&&f==0x2a9680);
+  CHECK(v.pools->arenas[i].allocation.pointer==backing);
+  v.pools->arenas[i].live_allocations=0;
+  gh_room_object_binding object={.object=&object};v.pools->objects=&object;v.pools->object_slots=1;
+  CHECK(gh_game_services_arena_phase_0030ecf8(c->services,1,arenas[i],&f)==GH_SERVICES_BUSY&&f==0x30f8b0);
+  CHECK(v.pools->arenas[i].allocation.pointer==backing);v.pools->objects=NULL;v.pools->object_slots=0;
+  CHECK(!gh_game_services_arena_phase_0030ecf8(c->services,1,arenas[i],&f)&&!f&&!v.pools->arenas[i].allocation.pointer);
+  CHECK(!gh_game_services_arena_phase_0030ecf8(c->services,1,arenas[i],&f));
+ }
+ CHECK(!gh_heap_allocate(heap,128,16,&v.room_pack->allocation));
+ v.room_pack->allocated_bytes=128;v.room_pack->file_bytes=128;v.room_pack->room=0x20;
+ const gh_font_slot saved=c->bindings.font->slots[4];
+ c->bindings.font->slots[4].mst=v.room_pack->allocation.pointer;c->bindings.font->slots[4].mst_size=128;
+ const gh_bundle_entry common_seh=v.sound_scene->seh;
+ v.sound_scene->seh=(gh_bundle_entry){.bytes=v.room_pack->allocation.pointer,.size=128};
+ CHECK(!gh_game_services_arena_phase_0030ecf8(c->services,1,0x754220,&f)&&!f);
+ CHECK(!v.room_pack->allocation.pointer&&!c->bindings.font->slots[4].mst&&!v.sound_scene->seh.bytes);
+ CHECK(!gh_game_services_arena_phase_0030ecf8(c->services,1,0x754220,&f));
+ c->bindings.font->slots[4]=saved;v.sound_scene->seh=common_seh;
+ for(unsigned i=0;i<80;i++)CHECK(((unsigned char*)persistent.pointer)[i]==0x5a);
+ CHECK(!gh_heap_release(heap,persistent)&&gh_heap_used(heap)==baseline);
+}
 static void main_task(void*p,int32_t arg){context*c=p;(void)arg;gh_game_platform platform={.context=c,.dvd_cover=cover,.modal_input=modal,.states={state0,state1,state2,state3,NULL,NULL}};c->main_result=gh_game_main_002a5998(c->bindings.loop,&platform);c->main_returned=1;}
 static int sound(void*p){context*c=p;gh_audio_status e=gh_audio_startup_load(c->audio,c->disc);if(e)return e;
  if(!c->sound_control.initialized&&gh_sound_control_from_startup(&c->sound_control,c->disc,c->audio))return 1;
@@ -107,6 +146,9 @@ int main(int argc,char**argv){
   CHECK(scene.room_state->active==scene.prepare->fields+8&&!*scene.main_word4&&scene.main_record_count==32);
   for(unsigned i=0;i<32;i++)CHECK(scene.main_records[i].kind==0xffff&&scene.main_records[i].handle==-1&&!scene.main_records[i].field);
   for(size_t i=0;i<scene.scene_buffer_a_size;i++)CHECK(!scene.scene_buffer_a[i]);for(size_t i=0;i<scene.scene_buffer_b_size;i++)CHECK(!scene.scene_buffer_b[i]);
+  {uint32_t f;void *pack=scene.room_pack->allocation.pointer;size_t used=gh_heap_used(heap);
+   CHECK(gh_game_services_arena_phase_0030ecf8(c.services,1,0x754220,&f)==GH_SERVICES_BUSY&&f==0x2a94f0);
+   CHECK(scene.room_pack->allocation.pointer==pack&&gh_heap_used(heap)==used);}
   CHECK(scene.title&&scene.checkpoint->captured&&scene.scene_ui->ready&&scene.scene_at->ready&&scene.step->cooldown_1b0==15&&scene.room_texture_ready);
   gh_r020_title_view title_view;CHECK(!gh_r020_title_inspect(scene.title,&title_view)&&title_view.initialized&&title_view.exit_registered&&title_view.id_base->entry_count==38);
   CHECK(scene.event==&c.event&&scene.display==&c.display&&scene.root->bgm_requests==c.bgm&&scene.scenario_exit->kind==GH_SCENE_HOOK_NATIVE);

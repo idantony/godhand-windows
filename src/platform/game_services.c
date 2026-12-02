@@ -401,6 +401,58 @@ static gh_game_services_status finalize_room_lifetime(gh_game_services*s){
   * belongs to its own source lifecycle, not this roomheap reset. */
  return GH_SERVICES_OK;
 }
+gh_game_services_status gh_game_services_arena_phase_0030ecf8(gh_game_services *s,
+ int init,uint32_t original_arena,uint32_t *frontier)
+{
+ if(!s||!frontier)return GH_SERVICES_ARGUMENT;
+ *frontier=0;
+ if(init!=1){*frontier=0x30ecf8;return GH_SERVICES_FRONTIER;}
+ if(original_arena==0x754200)return GH_SERVICES_OK; /* actual warm skip */
+ /* Default IO and module arenas are shared with owners outside services.
+  * Even an empty room/module is not evidence that those Root owners ended. */
+ if(original_arena==0x754210){*frontier=0x30ed5c;return GH_SERVICES_FRONTIER;}
+ if(original_arena==0x754230){
+  *frontier=s->module.bound?0x2be818:
+   (s->module.input.allocation.pointer||s->module.input.job)?0x2be708:0x30ed74;
+  return GH_SERVICES_FRONTIER;
+ }
+ if(original_arena!=0x754220&&original_arena!=0x754240&&
+    original_arena!=0x754c10&&original_arena!=0x754c20)return GH_SERVICES_ARGUMENT;
+ /* No clearing a registry beneath a live object, including an object whose
+  * own arena allocation is already gone. Concrete destructors go first. */
+ for(size_t i=0;i<s->pools.object_slots;i++)if(s->pools.objects[i].object){
+  *frontier=0x30f8b0;return GH_SERVICES_BUSY;
+ }
+ if(original_arena==0x754220){
+  if(s->enemies||s->module.bound||s->title||s->pools.initialized||
+     s->scenario_exit.kind!=GH_SCENE_HOOK_ABSENT){
+   *frontier=s->enemies?0x290770:0x2a94f0;return GH_SERVICES_BUSY;
+  }
+  for(unsigned i=0;i<16;i++)if(s->scenario_records[i].running){
+   *frontier=0x2d59f0;return GH_SERVICES_BUSY;
+  }
+  for(unsigned i=0;i<4;i++)if(s->pools.vectors[i].allocation.pointer){
+   *frontier=0x2a94f0;return GH_SERVICES_BUSY;
+  }
+  for(unsigned i=0;i<3;i++)if(s->pools.arenas[i].allocation.pointer){
+   *frontier=0x2a94f0;return GH_SERVICES_BUSY;
+  }
+  for(unsigned i=0;i<2;i++)if(s->pools.blocks[i].allocation.pointer){
+   *frontier=0x2a94f0;return GH_SERVICES_BUSY;
+  }
+  if(s->room_pack.job&&gh_dvd_check(s->room_pack.dvd,s->room_pack.job)){
+   *frontier=0x201108;return GH_SERVICES_BUSY;
+  }
+  gh_game_services_status e=finalize_room_lifetime(s);
+  if(e)*frontier=s->frontier;
+  return e;
+ }
+ if(!s->pools.heap)return GH_SERVICES_OK; /* no native backing exists */
+ gh_room_pool_status e=gh_room_arena_clear_002a9528(&s->pools,original_arena);
+ if(e){*frontier=s->pools.failed_entry?s->pools.failed_entry:0x2a9528;
+  return e==GH_POOL_MEMORY?GH_SERVICES_ASSET:GH_SERVICES_BUSY;}
+ return GH_SERVICES_OK;
+}
 static gh_scene_status room_init_native(void*p,uint32_t*frontier){
  gh_game_services*s=p;
  if(s->b.id->pool_used!=s->cockpit_pool_end||s->b.id->job_count!=s->cockpit_jobs_end){if(frontier)*frontier=0x2a9ea0;return GH_SCENE_CALLEE;}

@@ -191,6 +191,15 @@ gh_game_services_status gh_game_services_trans_erase(gh_game_services *,
     const gh_object_trans_request *,const void *owner,int *handled,uint32_t *);
 gh_game_services_status gh_game_services_scene_retire_objects_0030f8b0(gh_game_services *,uint32_t *frontier,uint32_t *blocked_handle);
 gh_game_services_status gh_game_services_scene_release_owners(gh_game_services *,uint32_t *frontier,uint32_t *blocked_handle);
+/* Owner-scoped phases of30ECF8(1), not a whole-host heap reset. Caller passes
+ * each original arena separately, after its original actor/module teardown.
+ * 754200 is skipped in warm mode. 754220 retires room-pack borrowers; empty
+ * 754240/754C10/754C20 backing is released by the existing arena service.
+ * 754210 (default/shared IO) and754230 (module/UI/MC) also have Root owners:
+ * return their exact30ECF8 call sites until those providers are implemented.
+ * No allocation in assets/common bundles or the shared host heap is erased. */
+gh_game_services_status gh_game_services_arena_phase_0030ecf8(gh_game_services *,
+ int init,uint32_t original_arena,uint32_t *frontier);
 gh_game_services_status gh_game_services_release_enemies_002908c0(gh_game_services *,uint32_t *);
 gh_game_services_status gh_game_services_trans_actor(gh_game_services *,const gh_object_trans_request *,
  const gh_boot_work *,const gh_game_actor_render_provider *,uint32_t *frontier);
