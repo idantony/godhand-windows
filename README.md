@@ -27,12 +27,12 @@ for the seven live title sounds to finish cut replay time from 35 to 8 seconds.
 
 On a separate R102 combat build, the room registered **four of six defeats**
 at tick 7,807. Gene had 31 HP and the gate was closed. Build `1a5e8dd`
-reproduced the route from the save with all 7,807 input/state pairs and
-13 audio waits matching. The three save files retained their original hashes.
+reproduced the route from the save. Integrated build `4b70133` also matched all
+7,807 input/state pairs and 13 audio waits. The three save files retained their original hashes.
 
 独立战斗分支的 R102 已在第 7,807 步登记**四次击倒，开门需要六次**。此时 Gene
-剩 31 HP，门仍关闭。`1a5e8dd` 从同一存档独立复现了这条路线，7,807 步输入与状态、
-13 次音频等待逐一对齐，三个存档文件的哈希保持一致。
+剩 31 HP，门仍关闭。`1a5e8dd` 从同一存档独立复现了这条路线。整合版 `4b70133`
+也对齐了 7,807 步输入与状态、13 次音频等待，三个存档文件的哈希保持一致。
 
 In build `d0ed135`, the R102 room registered the **third of six defeats**.
 A Square attack reduced the enemy from 1 HP to zero at tick 6,179. The death

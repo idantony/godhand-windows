@@ -8,7 +8,11 @@ Ordinary Windows build `77856d9` loaded R101 from a private card. See
 635. CPU runs `cpu-window-cadence` and `cpu-title-drain` matched all 1,042
 input/state pairs through `0018E128`. Both preserved the three card files.
 The ordinary R100 Game Over No run reached title room 32 and then stopped
-at event cleanup `00297AD0`; see sibling `r100-right-no-capture`.
+at event cleanup `00297AD0` in sibling `r100-right-no-capture`. After the
+jacket-parent fix the ordinary keyboard run `r100-jacket-no` reached the camera
+cleanup `00004D50` on the same tick, 3,549. Both ordinary street recordings
+agree from 1,731 through 3,548. The CPU candidate for the camera fix reached
+the tutorial ID source lifetime check on that tick (`0030ED5C`, slot 0x1D).
 
 The R101 Game Over No CPU recording now has two verified continuations under
 `.work/verification/soft-reset-sound-dec03`. In `warm-new-game-control` Gene
@@ -17,7 +21,11 @@ attacked. In `warm-title-load`, loading the slot restored R101 at 100 HP.
 For the R102 fourth registered defeat, start with
 `.work/verification/r102-six-door-d0ed135-dec03/CHECKPOINT.md` and
 `first4-independent.json`. Independent combat build `1a5e8dd` reproduced
-the first 7,807 input/state pairs; the room then had four defeats and a closed gate.
+the first 7,807 input/state pairs. The room then had four defeats and a closed gate.
+Integrated build `4b70133` matched that prefix and all 13 audio waits in
+`soft-reset-sound-dec03/r102-four-host-7807`. Earlier host fix `94b8d61` also
+preserved all 12,546 steps and 28 waits of `warm-new-game-control` in
+`soft-reset-sound-dec03/ordinary-camera-warm-regression`.
 
 The integrated R102 route in `.work/verification/soft-reset-sound-dec03/third-integrated-6479`
 matches all 6,479 inputs and states from the combat branch. Enemy 02 reached

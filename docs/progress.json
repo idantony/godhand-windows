@@ -21,6 +21,7 @@
   "r102_fourth_registered_defeat": {
     "scope": "independent combat branch and CPU replay",
     "strict_replay_build": "1a5e8dd",
+    "integration_replay_build": "4b70133",
     "registered_defeats": 4, "gate_requirement": 6, "gate_open": false,
     "tick": 7807, "hp": 31, "matched_input_state_pairs": 7807,
     "matched_audio_waits": 13, "save_files_unchanged": 3
