@@ -1,5 +1,6 @@
 /* Native contract fixture: real registered EM0A resource and collision ledger,
  * with explicit test poses. This is not a room replay or a gate completion. */
+#include "r102_registered_fall_fixture.h"
 static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size)
@@ -22,6 +23,8 @@ static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
  gh_hitarea_object *body=&enemy->hitareas.units[0];uint32_t pc=0;
  uint8_t *saved=malloc(enemy->entry.object.view.size);CHECK(saved);memcpy(saved,e,enemy->entry.object.view.size);
+ uint8_t *fall_state=malloc(enemy->entry.object.view.size);CHECK(fall_state);
+ uint8_t fall_player[GH_TITLE_PLAYER_BYTES],fall_body[0x64];gh_game_mt fall_random={0};
  const gh_actor_motion_bindings motion=enemy->motion.motion.b;
  const uint8_t published_flag=enemy->entry.published;const uint32_t handle=enemy->entry.handle;
  for(unsigned square=0;square<2;++square){
@@ -100,11 +103,20 @@ static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
       impact.impact.heat_after_critical==(critical!=2)&&!memcmp(&expected,&init->random,sizeof(expected)));
      CHECK(!gh_enemy202_impact_00271810(&impact,enemy,&player->view,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
     }
+    if(!square&&test==1){
+     memcpy(fall_state,e,enemy->entry.object.view.size);memcpy(fall_player,p,sizeof(fall_player));
+     memcpy(fall_body,body->bytes,sizeof(fall_body));fall_random=init->random;
+    }
    }
    enemy->b.actors=actors;
   }
  }
+ /* Bind last: the real clip changes original SEQ flags used by later damage
+  * cases. Restore the separately captured actual Triangle result first. */
  enemy->motion.motion.b=motion;enemy->entry.published=published_flag;enemy->entry.handle=handle;
+ memcpy(e,fall_state,enemy->entry.object.view.size);memcpy(p,fall_player,sizeof(fall_player));
+ memcpy(body->bytes,fall_body,sizeof(fall_body));init->random=fall_random;
+ CHECK(!check_r102_registered_fall_entry(enemy,player,elf,elf_size));free(fall_state);
  memcpy(e,saved,enemy->entry.object.view.size);free(saved);
  CHECK(!gh_enemy_actor_shutdown_native(enemy));free(enemy);
  b.entry.work->room=room;memcpy((uint8_t*)b.entry.work+0x590,&work590,4);
