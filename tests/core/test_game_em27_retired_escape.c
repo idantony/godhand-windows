@@ -81,6 +81,7 @@ static gh_actor_motion_status turn_release(void *context,const gh_title_player_v
 #define CHECK C
 #include "registered_unarmed_take_fixture.inc"
 #undef CHECK
+#include "registered_scenery_impact_fixture.inc"
 
 /* Reuse this fixture's already loaded R101 EMS, model, pools and owner.
  * Only this unit-test continuation selects 6B; the gameplay replay remains raw input. */
@@ -463,6 +464,7 @@ int main(int argc,char**argv){C(argc==2);
  C(!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emitters,0x26060,effect_data,effect_bytes,&roomBundle));
  gh_effect_release_bindings release={.effects=effects,.esp=esp,.esp_bytes=0x100180,
     .emitters=emitters,.emitter_bytes=0x26060};
+ uint8_t *impact_om_data=verify_registered_scenery_impact(disc,&roomBundle,&room,owner,&b,elf,elfBytes,&release);
  gh_scene_dynamic_owner dynamic={.bound=1,.tables=&actors};
  gh_enemy_retire_bindings rb={.effects=effects,.dynamic=&dynamic,.release_effect=release_effect,.effect_context=&release};
  gh_enemy_full_retirement retirement={0};
@@ -548,6 +550,7 @@ int main(int argc,char**argv){C(argc==2);
  free(ids);
  gh_game_objects_destroy(objects);
  gh_game_objects_destroy(global);
+ free(impact_om_data);
  C(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  C(roomHash==hash(roomData,roomBytes)&&emHash==hash(emData,emBytes)&&coreHash==hash(coreData,coreBytes));
  free(init);
