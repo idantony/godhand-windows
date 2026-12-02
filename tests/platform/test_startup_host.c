@@ -21,6 +21,27 @@ static VOID WINAPI foreign_call(void *context)
 typedef struct frame_fixture {unsigned begins,jobs;} frame_fixture;
 static gh_id_error fixture_begin(void *context){frame_fixture *f=context;++f->begins;return GH_ID_OK;}
 static gh_id_error fixture_draw(void *context,const gh_id_draw_job *job){frame_fixture *f=context;CHECK(job && job->entry);++f->jobs;return GH_ID_OK;}
+/* Consume real decoded pixels without a window/GPU; never a display claim. */
+static int collect_movie(void *context,const unsigned char *rgba,size_t bytes,
+    unsigned width,unsigned height,uint64_t pts_ns)
+{
+    unsigned *frames=context;(void)pts_ns;
+    CHECK(rgba && width==640 && height==448 && bytes==(size_t)width*height*4);
+    ++*frames;return 1;
+}
+static void normal_card_input(const gh_startup_snapshot *s,gh_native_input_snapshot *input,unsigned *count)
+{
+    if(s->mc_phase==3 && s->mc_ui_live){
+        if(s->mc_subphase==1 && *count==0){input->pressed=0x10000000;++*count;}
+        else if(s->mc_subphase==2 && *count==1){input->repeat_menu=0x04000000;++*count;}
+        else if(s->mc_subphase==2 && *count==2){input->pressed=0x10000000;++*count;}
+    }else if(s->mc_phase==1 && s->mc_ui_live){
+        if(s->mc_subphase==0 && *count==0){input->pressed=0x10000000;++*count;}
+        else if(s->mc_subphase==1 && *count==1){input->pressed=0x2000;++*count;}
+        else if(s->mc_subphase==2 && *count==2){input->pressed=0x10000000;++*count;}
+    }
+}
+
 typedef struct fade_publication_fixture {
     gh_startup_host *host;
     unsigned begins,jobs,covers,fans,visible_calls;
@@ -43,31 +64,43 @@ static gh_id_error fail_second_visible_fade(void *context,const gh_fade_draw *dr
     CHECK(gh_startup_host_snapshot(f->host,&f->at_failure)==GH_HOST_OK);
     return GH_ID_UNSUPPORTED;
 }
-static void fade_publication_regression(const char *iso)
+static void fade_publication_regression(const char *iso,const char *codec)
 {
     gh_startup_host *host=NULL;gh_startup_snapshot before={0},after={0};
     gh_startup_continuation continuation={1,1,GH_SE_DSP_NATIVE_LINEAR_REFERENCE,NULL,NULL,NULL};
     fade_publication_fixture fixture={0};
     gh_host_scene_ui_callbacks callbacks={.context=&fixture,.begin=fade_scene_begin,
         .draw=fade_scene_draw,.fan=fade_scene_fan,.cover=fade_scene_cover};
-    /* The original negative startup branch reaches actual R020 Init/Move
-     * without a Movie codec. These are scheduling/fault fixtures only:
+    /* Normal empty-card startup, actual Movie0 decoding and muted completion.
+     * The CPU sink is a scheduling/fault fixture only:
      * successful collectors do not claim GPU rendering or gameplay success.
      * All resources, title state, shared Fade and muted device audio are real.
      * No snapshot const pointer is cast away to manufacture an active Fade. */
-    CHECK(gh_startup_host_create(iso,1,0x80000000u,64*1024*1024,&host)==GH_HOST_OK);
+    char scratch[GH_TEST_SCRATCH_PATH_BYTES],profile[GH_TEST_SCRATCH_PATH_BYTES];
+    frame_fixture mc={0};unsigned inputs=0,movie_frames=0;
+    CHECK(gh_test_scratch_open(scratch,profile,"absent-profile"));
+    continuation.ffmpeg_path=codec;continuation.movie_present=collect_movie;
+    continuation.movie_present_context=&movie_frames;
+    CHECK(gh_startup_host_create_with_profile(iso,profile,1,0,64*1024*1024,&host)==GH_HOST_OK);
+    CHECK(gh_startup_host_set_mc_consumers(host,fixture_draw,&mc,0,0)==GH_HOST_OK);
+    CHECK(gh_startup_host_set_mc_frame_begin(host,fixture_begin,&mc)==GH_HOST_OK);
     fixture.host=host;
     CHECK(gh_startup_host_set_continuation(host,&continuation)==GH_HOST_OK);
     CHECK(gh_startup_host_set_scene_ui_consumers(host,&callbacks)==GH_HOST_OK);
     CHECK(gh_startup_host_set_fade_consumer(host,fail_second_visible_fade,&fixture)==GH_HOST_OK);
-    for(unsigned tick=0;tick<300;++tick){
+    const ULONGLONG deadline=GetTickCount64()+60000;
+    for(unsigned tick=0;tick<100000 && GetTickCount64()<deadline;++tick){
         gh_native_input_snapshot input={0};input.connected=1;input.focused=1;
+        CHECK(gh_startup_host_snapshot(host,&before)==GH_HOST_OK);
+        normal_card_input(&before,&input,&inputs);
         CHECK(gh_startup_host_set_input(host,&input)==GH_HOST_OK);
         CHECK(gh_startup_host_snapshot(host,&before)==GH_HOST_OK);
         if(gh_startup_host_tick(host)!=GH_HOST_RUNNING)break;
+        Sleep(1);
     }
     CHECK(gh_startup_host_snapshot(host,&after)==GH_HOST_OK);
     if(after.unavailable_entry!=0x307388)fprintf(stderr,"Fade regression actual frontier %08X phase%d title%u/%u scene%u\n",after.unavailable_entry,after.phase,after.title_mode,after.title_phase,after.scene_stage);
+
     CHECK(after.phase==GH_HOST_FRONTIER&&after.error==GH_HOST_ENTRY_UNAVAILABLE&&after.unavailable_entry==0x307388);
     CHECK(fixture.visible_calls==2&&fixture.begins>=2&&fixture.covers);
     /* First visible Fade was accepted and its complete frame was published.
@@ -80,7 +113,9 @@ static void fade_publication_regression(const char *iso)
     CHECK(after.mc_frame_serial==before.mc_frame_serial&&after.mc_frame_ready==before.mc_frame_ready);
     CHECK(gh_startup_host_tick(host)==GH_HOST_FRONTIER);
     CHECK(gh_startup_host_snapshot(host,&before)==GH_HOST_OK&&before.ticks==after.ticks&&before.scene_frame_serial==after.scene_frame_serial&&!before.scene_frame_ready&&fixture.visible_calls==2);
+    CHECK(inputs==3 && movie_frames>0 && after.movie_video.complete);
     CHECK(gh_startup_host_destroy(host)==GH_HOST_OK);
+    CHECK(gh_test_scratch_directory(scratch,0));
     puts("PASS actual R020 visible Fade failure retains prior complete frame serial, suppresses ready/publication and latches307388");
 }
 int main(int argc,char **argv)
@@ -88,7 +123,7 @@ int main(int argc,char **argv)
     gh_startup_host *h=0;gh_startup_snapshot s;gh_font_glyph glyph;unsigned i;
     gh_sound_span programs,system,samples,afd;
     uint32_t core_flags,pl00_flags,bgm_flags;
-    CHECK(argc==2 || (argc==3 && !strcmp(argv[2],"--hardware-audio")));
+    CHECK(argc==2 || ((argc==3 || argc==4) && !strcmp(argv[2],"--hardware-audio")));
     CHECK(gh_startup_host_create(argv[1],-1,0,4*1024*1024,&h)==GH_HOST_ARGUMENT && !h);
     CHECK(gh_startup_host_create(argv[1],1,0,4*1024*1024,&h)==GH_HOST_OK);
     CHECK(gh_startup_host_snapshot(h,&s)==GH_HOST_OK && s.phase==GH_HOST_RUNNING && !s.ticks);
@@ -131,7 +166,7 @@ int main(int argc,char **argv)
     CHECK(core_flags==0x7f && pl00_flags==0x7f && bgm_flags==0xf);
     CHECK(gh_startup_host_tick(h)==GH_HOST_FRONTIER);
     CHECK(gh_startup_host_destroy(h)==GH_HOST_OK);
-    if(argc==3){
+    if(argc>=3){
         gh_startup_continuation c={1,1,GH_SE_DSP_NATIVE_LINEAR_REFERENCE,0,0,0};
         frame_fixture fixture={0};unsigned inputs=0;
         char scratch[GH_TEST_SCRATCH_PATH_BYTES],absent_profile[GH_TEST_SCRATCH_PATH_BYTES];
@@ -157,17 +192,16 @@ int main(int argc,char **argv)
         CHECK(gh_startup_host_set_continuation(h,&c)==GH_HOST_ARGUMENT);
         CHECK(gh_startup_host_destroy(h)==GH_HOST_OK);
         CHECK(gh_test_scratch_directory(scratch,0));
-        /* True alternate branch through Main/services and real assets; no
-         * fake movie/UI consumers are needed on this original branch. */
+        /* flags598 is transient: normal frame entry clears it before startup
+         * reads it. A constructor value cannot bypass the actual MC task. */
         CHECK(gh_startup_host_create(argv[1],1,0x80000000u,64*1024*1024,&h)==GH_HOST_OK);
         CHECK(gh_startup_host_set_continuation(h,&c)==GH_HOST_OK);
         for(i=0;i<300 && gh_startup_host_tick(h)==GH_HOST_RUNNING;++i){}
         CHECK(gh_startup_host_snapshot(h,&s)==GH_HOST_OK && s.phase==GH_HOST_FRONTIER);
-        /* A missing frontend stops immediately, before the independent asset
-         * fiber necessarily finishes. This is not the full Windows fixture. */
-        CHECK(s.unavailable_entry==0x15b880 && s.game_state==4);
+        CHECK(s.unavailable_entry==0x2ab0b8 && s.game_state==0 && s.mc_ui_live);
+        CHECK(!(s.work->flags598&0x80000000u) && s.mc_ui && s.mc_ui->entry_count==67);
         CHECK(gh_startup_host_destroy(h)==GH_HOST_OK);
-        fade_publication_regression(argv[1]);
+        if(argc==4)fade_publication_regression(argv[1],argv[3]);
     }
     /* Tear down a real suspended startup C stack with live allocations. */
     CHECK(gh_startup_host_create(argv[1],1,0,4*1024*1024,&h)==GH_HOST_OK);
