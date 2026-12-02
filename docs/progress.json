@@ -1,8 +1,41 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T20:15:59.933151+00:00",
-  "stage": "ordinary-windows-r100-death-retry-and-control",
+  "verified_utc": "2026-12-02T22:50:11+00:00",
+  "stage": "windows-cpu-return-to-title-new-game-and-load",
   "playable": false,
+  "r101_game_over_no": {
+    "scope": "Windows CPU with original data and no graphics window",
+    "return_to_title_build": "96d8f42",
+    "menu_route_build": "77856d9",
+    "historical_input_state_pairs": 10800,
+    "historical_audio_waits": 27,
+    "extra_controller_poll": {"tick": 10801, "ordinal": 0, "input": "authored neutral"},
+    "press_start_observed_by_tick": 10940,
+    "new_game": {
+      "r100_room_loop_tick": 11221,
+      "control_after_opening_event_tick": 12469,
+      "movement_samples": 12,
+      "movement_xz_units": 1.2695008987305447,
+      "square_action_tick": 12522,
+      "terminal_tick": 12546,
+      "terminal_hp": 100,
+      "save_files_unchanged": 3
+    },
+    "load_game": {"r101_room_loop_tick": 11205, "terminal_tick": 11245, "terminal_hp": 100, "save_files_unchanged": 3},
+    "options": {"build": "96d8f42", "selection_change": [1, 2], "selection_tick": 10964, "stop_tick": 10998, "frontier": "00160020"}
+  },
+  "r102_third_registered_defeat": {
+    "room_counter_observer_build": "d0ed135",
+    "strict_replay_build": "df3f14b",
+    "enemy_zero_hp_tick": 6179,
+    "room_count_tick": 6235,
+    "room_count": 3,
+    "gate_requirement": 6,
+    "matched_input_state_pairs": 6479,
+    "matched_audio_waits": 13,
+    "terminal_player_hp": 31,
+    "save_files_unchanged": 3
+  },
   "ordinary_windows_retry_after_death": {
     "commit": "f8c98340591d1e1657726ea2ea0de33978a6ee41",
     "windows_ticks": 3642,

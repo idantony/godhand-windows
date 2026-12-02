@@ -27,33 +27,21 @@ at the last room-counter sample. Integration build `df3f14b` reproduced all
 输入和状态全部一致，其中一次额外记录了房间计数。最后一次采样时，门仍关闭。
 本地整合版 `df3f14b` 也复现了全部 6,479 步和 13 次音频等待，三个存档文件哈希保持一致。
 
-In build `92cf278`, a muted R101 replay selected **No** at Game Over. The first
-10,800 inputs and states and all 27 audio waits matched the reference. At tick
-10,801 the game reloaded 1,445 disc directory entries and finished resetting
-all six memory arenas. It then requested another controller reading within the
-same tick. The historical recording ends before that reading. A separate test
-supplied one neutral controller sample at the extra poll. Build `b0dde6a`
-then initialized the five screen textures' descriptors, reset the in-memory save
-pages and queued the main and resource tasks. It reached their first wait for a
-display refresh. All three save files kept their hashes.
+Choosing **No** at R101 Game Over returned to the title in a muted Windows CPU
+replay. The first 10,800 inputs and states and all 27 audio waits matched the
+original recording. At the extra controller poll the test supplied an explicitly
+authored neutral sample. Build `96d8f42` reached **Press Start** with a measured
+desktop refresh. The following menu routes used recorded desktop refresh samples.
 
-在 `92cf278` 的 R101 静音回放里，Game Over 选择「否」后，前 10,800 步的输入、游戏
-状态和 27 次音频等待均与参考一致。第 10,801 步重新读完光盘目录的 1,445 项并完成六个
-内存区的重置。随后程序在同一步再次读取手柄，旧录像止于这次额外采样之前。
-另一条测试在该处单独提供一次无按键输入。`b0dde6a` 随后
-初始化五个屏幕纹理描述符、重置内存存档页，并将主循环和资源任务放入队列。程序走到
-执行这两个任务前的第一次显示刷新等待。三个磁盘存档文件的哈希均保持一致。
+R101 死亡后选「否」已在 Windows 静音 CPU 回放中返回标题。前 10,800 步的输入和
+状态、27 次音频等待均与原录带一致。游戏额外读取一次手柄时，测试单独提供了一次无按键
+输入。`96d8f42` 采到实际桌面刷新并到达「按开始键」。下列菜单回放使用已记录的刷新样本。
 
-Build `96d8f42` returned from that same Game Over to the title's **Press Start**
-prompt. The Windows CPU run used a measured desktop refresh and kept all three
-save files intact. Replaying that refresh, a confirm input opened the menu and
-Right changed its selection from 1 to 2. Confirming **Options** reached the
-unbound options entry at tick 10,998. These runs had no graphics window.
-
-`96d8f42` 已经沿这条路线回到标题的「按开始键」提示。Windows CPU 回放采到了
-实际桌面刷新，三个存档文件完好。重放该刷新样本后，确认键打开了主菜单，方向键
-向右将选项从 1 移到 2。再次确认「选项」时，第 10,998 步停在尚未接入的设置入口。
-这两次测试均在无窗口模式下运行。
+| After returning to the title / 返回标题后 | Windows CPU replay / Windows CPU 回放 |
+| --- | --- |
+| **New Game / 新游戏** | Selected a difficulty and entered R100 with 100 HP. After the opening event Gene moved 1.27 world units in 12 stick samples and performed a Square attack. / 选完难度以 100 HP 进入 R100，开场事件结束后，12 步摇杆输入移动了 1.27 个世界单位，方块键出拳生效。 |
+| **Load Game / 读档** | Loaded the private zero-keycard save and resumed R101 at 100 HP. All three files kept their hashes on both the load and new-game routes. / 从测试用零钥匙卡存档回到 R101，生命为 100。读档与新游戏两条路线的三个存档文件哈希均保持一致。 |
+| **Options / 设置** | Right moved the cursor from 1 to 2. Confirming the option stopped at the unbound settings entry at tick 10,998. / 方向键向右将选项从 1 移到 2。确认后，第 10,998 步停在尚未接入的设置入口。 |
 
 In build `f8c9834`, an ordinary keyboard New Game reached R100. Gene died,
 the player confirmed Retry with **Z**, moved again with **W** and attacked with
