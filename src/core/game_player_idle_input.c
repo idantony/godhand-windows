@@ -262,7 +262,9 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
  }
  if(mode==REACTION_INPUT&&!s->phase){
   if(!(h(p+0x3ac)&0x10u))return fail(s,0x123acc,GH_PLAYER_FRAME_ARGUMENT);
-  if((w(work+8)&7u)||p[0x622]||p[0x623]||p[0x624])
+  /* Original123ACC keeps the same buffered Triangle dispatch as mode0;
+   * the existing123F44 service supplies mode1's combo/SEQ20 readiness. */
+  if((w(work+8)&7u)||p[0x623]||p[0x624])
    return fail(s,0x123acc,GH_PLAYER_FRAME_UNSUPPORTED);
   s->phase=4;
  }
@@ -326,7 +328,7 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
  }
  if(s->phase==5){if(s->b.targets.player!=&b->player->view)return fail(s,0x129cc8,GH_PLAYER_FRAME_ARGUMENT);gh_player_target_status e=gh_player_small_object_gate_00129cc8(&s->b.targets,&pc);if(e)return target_status(s,e,pc);s->phase=6;}
  if(s->phase==6){/*2948C8's TWO original fields, notenemy_kept16. */if(w(b->init->enemies+0x5ac)||w(b->init->enemies+0x5b0))return fail(s,0x2948c8,GH_PLAYER_FRAME_UNSUPPORTED);s->phase=7;}
- if(s->phase==7&&mode==REACTION_INPUT&&!p[0x621])return done(s,out,0);
+ if(s->phase==7&&mode==REACTION_INPUT&&!p[0x621]&&!p[0x622])return done(s,out,0);
  if(s->phase==7&&mode==IDLE_INPUT&&p[0x623]){
   /* 123DE4..123EC0 reads the stick and player flags in every room.
    * Combo exhaustion only affects the interruptible caller. */
@@ -338,9 +340,9 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
  if(s->phase==7&&!p[0x623]&&p[0x622]){
   int selected;
   gh_player_frame_status e=gh_player_triangle_input_00123f44(&b->player->view,b->save,
-      mode==DODGE_INPUT,&selected,&pc);
+      mode!=IDLE_INPUT,&selected,&pc);
   if(e)return fail(s,pc,e);
-  if(selected||mode==DODGE_INPUT)return done(s,out,selected);
+  if(selected||mode!=IDLE_INPUT)return done(s,out,selected);
  }
  if(s->phase==7&&!p[0x623]&&!p[0x622]&&p[0x621]){
   int selected;

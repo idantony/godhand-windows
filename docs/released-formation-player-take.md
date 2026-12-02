@@ -56,3 +56,21 @@ now uses the already implemented2130C8/row650 moving prefix and the same
 near selector for0500/phase0..1. The native factory regression binds the
 actual0500 callback and its measured near distance for both descriptors;
 the original escape early return still consumes no MT and writes no HP.
+
+That continuation reached4498 with stamp5 stillHP26 and no new registered
+defeat. The next failure was the Player's123ACC animation-gated input,
+after an already consumed Give37/20, HP23 and CORE0:D0 request. The
+source was already absent from the Take ledger and remains unknown.
+An observation-only replay reproduced all2692 updates and measured
+pressed0, SEQ50, flags20, buffer622=2 and all other attack buffers zero.
+In this project's normalized gamepad mapping the route's8000 button is
+Triangle, not Square.
+
+The original123AB8 bit10 gate enters123ACC's ordinary dispatch. Its
+existing123F44 Triangle helper is now called in mode1, including the
+original exhausted-set/SEQ20 readiness and return0 behavior. Only this
+observed buffered Triangle is added to the supported reaction-input
+subset; other previously unsupported buttons keep their boundaries.
+The focused regression covers exhausted, absent-save, new-set,
+under-limit and SEQ20 cases, strict unrelated inputs, repeated failure,
+unchanged HP/MT and four floating-point environments in three rooms.

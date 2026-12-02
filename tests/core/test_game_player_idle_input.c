@@ -31,6 +31,42 @@ static void check_idle_circle(gh_player_idle_input_bindings *bindings)
   }
  }
 }
+static void test_reaction_triangle(gh_room_pools *pools)
+{
+ const int rounds[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ const uint16_t rooms[]={0x100,0x101,0x200};
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ for(unsigned room=0;room<3;++room)for(unsigned round=0;round<4;++round)for(unsigned mode=0;mode<10;++mode){
+  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0},save[0x1f8]={0};gh_game_title_player player={0};gh_boot_work work={0};
+  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));player.view.alias_f0=raw+0xb0;
+  memset(init,0,sizeof(*init));gh_game_mt_seed_0030f2b0(&init->random,17);const gh_game_mt random=init->random;
+  work.room=rooms[room];put(raw+0x2f4,0x00010101);put(raw+0x548,0x00170064);put(raw+0x15f4,mode==6?0x8020:0x20);
+  put(raw+0x5e0,mode==1?1u:0x00010001u);raw[0x622]=2;
+  const uint16_t seq=mode==2?0x70:mode==4?0x40:0x50;memcpy(raw+0x3ac,&seq,2);
+  put(save+0x1f4,mode==3?2:1);
+  if(mode==5)raw[0x623]=1;if(mode==7)raw[0x624]=1;if(mode==8)put((uint8_t *)&work+8,2);
+  gh_player_idle_input_bindings b={.frame={.player=&player,.work=&work,.init=init,
+   .current_player=&player.view,.auxiliary_bindings_known=1,.save={mode==9?NULL:save,mode==9?0:sizeof(save)}},
+   .targets={.pools=pools,.player=&player.view}};
+  gh_player_idle_input call={0};int result=17;
+  C(!fesetround(rounds[round]));feclearexcept(FE_ALL_EXCEPT);feraiseexcept(FE_DIVBYZERO);const int exceptions=fetestexcept(FE_ALL_EXCEPT);
+  gh_player_frame_status status=gh_game_player_reaction_input_active_00123acc(&call,&b,&result);
+  if(mode==4||mode==5||mode==6||mode==7||mode==8){
+   C(status==(mode==4?GH_PLAYER_FRAME_ARGUMENT:GH_PLAYER_FRAME_UNSUPPORTED)&&
+     call.frontier==(mode==6?0x123f44u:0x123accu)&&result==17&&w(raw+0x2f4)==0x00010101);
+   const uint32_t flags=w(raw+0x15f4);const unsigned phase=call.phase;
+   C(gh_game_player_reaction_input_active_00123acc(&call,&b,&result)==status&&
+     w(raw+0x15f4)==flags&&call.phase==phase&&w(raw+0x2f4)==0x00010101);
+  }else if(mode==0||mode==9){
+   C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==0x00010101&&w(raw+0x5e0)==0x00010001);
+  }else C(!status&&result==1&&call.phase==100&&w(raw+0x2f4)==0x0b00&&w(raw+0x5e0)==0x00010000);
+  C(w(raw+0x548)==0x00170064&&!w(raw+0x54c)&&raw[0x622]==2&&
+    !memcmp(&random,&init->random,sizeof(random))&&fegetround()==rounds[round]&&fetestexcept(FE_ALL_EXCEPT)==exceptions);
+ }
+ C(!fesetround(FE_TONEAREST));free(init);
+ puts("PASS actual hurt SEQ50 buffered Triangle mode1: exhausted/no-save return0, new-set/under-limit/SEQ20 attack, strict other inputs and suffix retry, unchanged HP/cooldown/MT and4FEnv across3 rooms");
+}
+
 static gh_player_frame_status r2_modal_probe(void *context,const gh_title_player_view *player,uint32_t *pc)
 {
  unsigned *calls=context;(void)player;*pc=0x2c2b58;
@@ -125,4 +161,5 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  C(!gh_game_player_idle_input_00123938(&circle,&b,&result)&&!result&&raw[0x2f5]==0);
  check_idle_circle(&b);
  test_mode_one_r2(&pools);
+ test_reaction_triangle(&pools);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));free(init);free(data);puts("PASS R100 same registry idle-input: pending2E retry,4FEnv, Heat minimum/state9,ready8,dodge6,modal preciseDoorquery then originalskipgate");return 0;}
