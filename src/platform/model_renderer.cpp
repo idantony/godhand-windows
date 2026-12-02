@@ -81,6 +81,7 @@ int3 select_color(uint selector,int3 source,int3 destination){return selector==0
  bool framebufferMasked=(state.w&0x04000000u)!=0;
  uint4 destination=colorTarget[p];uint oldZ=depthTarget[p];
  [loop]for(uint i=0;i<surface.z;i+=3){Vertex a=vertices[indices[i]],b=vertices[indices[i+1]],c=vertices[indices[i+2]];
+  uint4 flatColor=c.rgba; // GS IIP0: preserve the last submitted vertex before winding normalization.
   uint2 area=edge(a.xyzd.xy,b.xyzd.xy,c.xyzd.xy);if(wide_zero(area))continue;
   if(wide_negative(area)){Vertex tmp=b;b=c;c=tmp;area=wide_negate(area);}
   uint2 e0=edge(b.xyzd.xy,c.xyzd.xy,pixelPosition),e1=edge(c.xyzd.xy,a.xyzd.xy,pixelPosition),e2=edge(a.xyzd.xy,b.xyzd.xy,pixelPosition);
@@ -97,7 +98,7 @@ int3 select_color(uint selector,int3 source,int3 destination){return selector==0
   precise float q=interpolate(a.stq.z,b.stq.z,c.stq.z,w);
   precise float s=interpolate(a.stq.x,b.stq.x,c.stq.x,w);
   precise float t=interpolate(a.stq.y,b.stq.y,c.stq.y,w);
- int4 tex=filtered_texel(project_texel(s,q,dimensions.x),project_texel(t,q,dimensions.y)),tint=int4(a.rgba);
+ int4 tex=filtered_texel(project_texel(s,q,dimensions.x),project_texel(t,q,dimensions.y)),tint=int4(flatColor);
  if((surface.w&8)!=0){
   [unroll]for(uint channel=0;channel<4;channel++)tint[channel]=int(interpolate(float(a.rgba[channel]),float(b.rgba[channel]),float(c.rgba[channel]),w));
  }
@@ -184,13 +185,10 @@ static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_
   }
  }else if (flat_strip || (gouraud_strip&&!scene_warp&&s->frame_mask == 0xff000000u)) {
   // The masked ESP sprite paths submit one original four-vertex strip.
-  // A flat packet must also satisfy its original uniformly shaded vertices.
+  // Flat color is selected per original triangle, independently of winding.
   if (count != 4 || n != 6 || indices[0] != 0 || indices[1] != 1 || indices[2] != 2 || indices[5] != 3 ||
       !((indices[3] == 2 && indices[4] == 1) || (indices[3] == 1 && indices[4] == 2))) {
    return GH_MODEL_GPU_UNSUPPORTED;
-  }
-  for (size_t vertex = 1; flat_strip && vertex < count; ++vertex) {
-   if (!std::equal(input[0].rgba, input[0].rgba + 4, input[vertex].rgba)) return GH_MODEL_GPU_UNSUPPORTED;
   }
  }
  unsigned mag=(unsigned)((s->tex1>>5)&1),min=(unsigned)((s->tex1>>6)&7);

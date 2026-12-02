@@ -1,8 +1,42 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T01:22:14Z",
+  "verified_utc": "2026-12-02T01:43:26Z",
   "stage": "r101-healing-pickup-r200-hits-and-r102-ordinary-keyboard-regression",
   "playable": false,
+  "R101_historical_Direct3D_first_keycard": {
+    "evidence_sha256": "9940280c5f41e2070a47e16125e4beb2514ea5b7794359390eda2d5f868a0257",
+    "recorded_controller_ticks": 12700,
+    "matching_room_gameplay_states": 12076,
+    "scene_serial_offset": 11,
+    "title_audio_completion_tick": 568,
+    "inventory_transition": {
+      "before": {
+        "tick": 12604,
+        "key_cards": 0
+      },
+      "after": {
+        "tick": 12605,
+        "key_cards": 1
+      }
+    },
+    "composited_display": {
+      "tick": 12609,
+      "scene": 12460,
+      "keycards": 1
+    },
+    "scene_frames_presented": 12400,
+    "remaining_hp": 3,
+    "save_files_unchanged": 3,
+    "errors": {
+      "renderer_error": 0,
+      "world_gpu_error": 0,
+      "effect_post_error": 0,
+      "window_error": 0
+    },
+    "integrated_model_renderer_test_exe_sha256": "d08d2d1643f7703863990ede9e0078eb3c5d290eaf43cb781367ebc51f1e7af3",
+    "integrated_tool_suite": 373,
+    "combat_timing": "Before the corrected recovery RNG; see the separate corrected-build CPU result."
+  },
   "R101_item_and_R200_replay_verification": {
     "ordinary_R102": {
       "executable_sha256": "555bfb82f88797268fd827d4e4f080a927e19927fe3ecfb25251d6247b50eb33",

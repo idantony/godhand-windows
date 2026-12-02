@@ -15,9 +15,13 @@ The historical R101 zero-card controller tape acquired its first card at
 tick 12605 in the CPU observer under
 `.work/verification/r101-key-card-trace-proof-20261202`. Its Direct3D
 replay aligned the title audio completion and matched input and gameplay
-up to tick 6744. Admitting the flat primitive passed effect 44; effect 36
-on the same frame still stopped in the renderer. Both device runs are under
-`.work/verification/r101-windows-first-card-20261202`. Use
+from tick 625 through 12700. Two earlier device runs failed at 6744.
+The final renderer preserved each triangle's last submitted color before
+winding normalization and passed the actual 15-quad fixture. In
+`.work/verification/r101-windows-first-card-20261202/provoking-fixed12700`,
+inventory changed 0 to 1 at tick 12605, and the final 3-HP run presented
+12400 scene frames. `first-card.scene-12460.display.png` shows the first
+keycard at tick 12609. Title audio completion was held to tick 568. Use
 `tools/replay_inventory.py` on a finished trace to distinguish observed
 zero cards, adjacent changes and a missing inventory channel.
 After restoring the original 26F120 random draw, R101 first differs at tick

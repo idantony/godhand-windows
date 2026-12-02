@@ -1,5 +1,6 @@
 #include "../../src/platform/model_renderer.h"
 #include "../../src/platform/native_effect_sprite.h"
+#include "r101_flat_gradient_vectors.inc"
 #include "../../src/platform/disc.h"
 #include "../../src/assets/tm3.h"
 #include "../../src/core/game_effects_trans.h"
@@ -282,9 +283,52 @@ static void r101_flat_gradient(gh_model_renderer *r,uint32_t texture,gh_model_dr
  C(flat==smooth&&flat_z==smooth_z);
  size_t changed=0;for(size_t i=0;i<N;++i)changed+=flat[i*4]!=0x59;
  C(changed>0);
- state.primitive=0x54;vertices[1].rgba[0]=1;
- C(gh_model_renderer_draw(r,&state,texture,vertices,4,indices,6)==GH_MODEL_GPU_UNSUPPORTED);
- std::puts("PASS R101 actual t6744 flat54 admission/quad; uniformIIP pixel+Z equivalence and varying-flat rejection");
+ std::puts("PASS R101 actual t6744 flat54 admission/quad; uniformIIP pixel+Z equivalence");
+}
+/* Independent construction: two uniformly shaded Gouraud triangles, each
+ * using its original last submitted color. Keep texture/STQ/Z and draw order.
+ * Reflection exercises opposite winding and left/right viewport clipping. */
+static void r101_provoking_quads(gh_model_renderer *r,uint32_t texture,gh_model_draw_state state)
+{
+ const uint32_t canonical[]={0,1,2,2,1,3},alternate[]={0,1,2,1,2,3};
+ std::vector<uint8_t> actual(N*4),expected(N*4),first(N*4);
+ std::vector<uint32_t> actual_z(N),expected_z(N);
+ state.test=0x5000d;state.alpha=UINT64_C(0x8000000044);state.frame_mask=0xff000000u;
+ state.z_write=0;state.texture_function=0;state.xy_offset_x16=1792*16;state.xy_offset_y16=1824*16;
+ for(const auto &sample:r101_flat_quads)for(unsigned mirror=0;mirror<2;++mirror)
+  for(unsigned winding=0;winding<2;++winding)for(unsigned linear=0;linear<2;++linear){
+   gh_static_gs_vertex vertices[4]={};
+   for(unsigned i=0;i<4;++i){
+    const auto &recorded=sample.vertices[i];auto &v=vertices[i];
+    v.xyz_fixed4[0]=mirror?65536-recorded.x:recorded.x;
+    v.xyz_fixed4[1]=recorded.y;v.xyz_fixed4[2]=(int32_t)(recorded.z<<4);
+    v.stq[0]=recorded.s;v.stq[1]=recorded.t;v.stq[2]=recorded.q;
+    for(unsigned channel=0;channel<4;++channel)v.rgba[channel]=(recorded.rgba>>(8*channel))&255;
+   }
+   const uint32_t *indices=winding?alternate:canonical;state.tex1=linear?96:0;state.primitive=0x54;
+   C(!gh_model_renderer_begin(r,0x314159,50));
+   C(!gh_model_renderer_draw(r,&state,texture,vertices,4,indices,6));
+   C(!gh_model_renderer_readback(r,actual.data(),actual.size(),actual_z.data(),actual_z.size()));
+   C(!gh_model_renderer_begin(r,0x314159,50));state.primitive=0x5c;
+   for(unsigned triangle=0;triangle<2;++triangle){
+    gh_static_gs_vertex independent[4]={vertices[indices[3*triangle]],vertices[indices[3*triangle+1]],
+     vertices[indices[3*triangle+2]],vertices[indices[3*triangle+2]]};
+    for(auto &v:independent)std::copy(independent[2].rgba,independent[2].rgba+4,v.rgba);
+    C(!gh_model_renderer_draw(r,&state,texture,independent,4,canonical,6));
+    if(!triangle)C(!gh_model_renderer_readback(r,first.data(),first.size(),nullptr,0));
+   }
+   C(!gh_model_renderer_readback(r,expected.data(),expected.size(),expected_z.data(),expected_z.size()));
+   if(actual!=expected||actual_z!=expected_z){
+    std::fprintf(stderr,"R101 flat quad index%u mirror%u winding%u linear%u mismatch\n",
+     sample.index,mirror,winding,linear);std::exit(1);
+   }
+   if(sample.index==36)C(first!=expected);
+   state.primitive=0x54;const uint32_t invalid[]={0,1,2,2,3,1};
+   C(gh_model_renderer_draw(r,&state,texture,vertices,4,invalid,6)==GH_MODEL_GPU_UNSUPPORTED);
+   C(!gh_model_renderer_readback(r,actual.data(),actual.size(),actual_z.data(),actual_z.size()));
+   C(actual==expected&&actual_z==expected_z);
+  }
+ std::puts("PASS all15 actual R101 flat quads: last-index color,strip parity,mirrored winding,clipping,nearest+bilinear,RGBA+Z");
 }
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));auto bytes=load(d,"st1/r100.dat");gh_disc_close(d);gh_bundle room,scp;gh_bundle_entry e;C(!gh_bundle_open(bytes.data(),bytes.size(),&room)&&!gh_bundle_find(&room,"SCP",0,&e)&&!gh_bundle_open(e.bytes,e.size,&scp)&&!gh_bundle_find(&scp,"TM3",0,&e));gh_tm3_bundle tm3;gh_tm3_picture picture;C(!gh_tm3_open(e.bytes,e.size,&tm3)&&!gh_tm3_member(&tm3,37,&picture)&&picture.width==32&&picture.height==32);
  std::vector<uint8_t>pixels((size_t)picture.width*picture.height*4);C(!gh_tm3_rgba_gs(&picture,pixels.data(),pixels.size()));
@@ -427,6 +471,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  display_texel(r,state);
  effect_packets(r,material,texture,state);
  r101_flat_gradient(r,texture,state);
+ r101_provoking_quads(r,texture,state);
  depth_saturation(r,material,texture,state);
  // Resume the former image so the existing final failure guard stays atomic.
  C(!gh_model_renderer_begin(r,0x314159,0));C(!gh_model_renderer_draw(r,&state,texture,carry.data(),carry.size(),indices,3));

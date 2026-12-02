@@ -178,6 +178,16 @@ Use `--receipt NAME` for an alternate receipt basename. When the log contains
 the scene readback and presentation markers, `--presented-scene N` also
 checks the capture filename, dimensions and actual presentation of that scene.
 
+When a late GPU failure recurs on one frame, capture the full set of
+affected draw calls on that frame. Retain submission order, per-vertex
+values, material identity and draw state. Test the set on the device using
+an independently constructed reference and compare both color and depth.
+Exercise reversed winding, clipping and filtering where the relevant state
+differs. Keep a known-wrong implementation as a negative control. A single
+packet can establish raster behavior. Whole-frame replay additionally needs
+the original interleaved draw order, resources and preceding surface contents.
+Run the original input again to verify how far the actual scene now presents.
+
 Make integer wrapping, sign extension, alignment, endianness and guest-address
 resolution explicit. Establish numerical semantics for the actual PS2
 instructions: rounding, intermediate operations, denormals and exceptional

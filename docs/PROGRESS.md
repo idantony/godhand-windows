@@ -4,6 +4,30 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## First R101 keycard on Direct3D / R101 首张钥匙卡的实机呈现 · 2026-12-02
+
+An earlier R101 combat build and its matching native CPU reference consumed
+all 12,700 original controller samples. The 12,076 gameplay states from
+room control to the end matched with a constant scene-serial offset of 11.
+Inventory changed from zero at tick 12,604 to one at 12,605 and held through
+the end. The composed frame at scene 12,460 (tick 12,609) showed the door
+prompt and keycard ×1. Direct3D presented 12,400 scene frames; the player
+had 3 HP. The device signalled title audio completion at the recorded tick.
+
+The renderer previously stopped at tick 6,744 on a flat-shaded effect.
+A one-frame hardware test compared 15 captured quads against pairs of
+uniformly shaded reference triangles. Both strip windings, reflection and
+both texture filters produced matching color and depth. Each triangle uses the
+color of its last submitted vertex, captured before winding normalization.
+[Independent GS implementation reference](https://github.com/PCSX2/pcsx2/blob/3428caf4004baaba2563d28d4e48b17d87877d3a/pcsx2/GS/Renderers/HW/GSRendererHW.cpp#L5098-L5145)
+
+较早的 R101 战斗构建和配套 CPU 基准都消费了同一份录带中的 12,700 次手柄输入。
+从可以操作到结束，12,076 条玩法状态逐条吻合，场景序号始终相差 11。第 12,604 步
+库存为零，下一步变为一张并保持到结束。第 12,609 步实际呈现的画面能看到门前提示和
+钥匙卡 ×1。Direct3D 共呈现 12,400 个场景帧，玩家剩 3 HP。标题音频完成通知按录带
+的节拍交付。图形故障原先发生在第 6,744 步；逐帧取出该帧的 15 个四边形，比对颜色
+和深度，验证了每个三角形的平面着色取值，以及绕序、镜像、纹理过滤的处理。
+
 ## R101 healing and R200 combat / R101 回复道具与 R200 战斗 · 2026-12-02
 
 The updated native CPU build replayed seven recorded controller routes from

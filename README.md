@@ -77,6 +77,18 @@ R200 的 Triangle 动作现从原版第 5 帧开始。用旧零钥匙输入回�
 结算。两钥匙回放中的圆圈踢击在第 1,979 个节拍命中，修正后的效果编号为
 0x19，威力为 10。
 
+A Windows Direct3D replay starting from a zero-keycard R101 save recorded
+the first card at tick 12,605. Four ticks later the presented frame showed
+the door prompt and a keycard count of one. The run presented 12,400 scene
+frames and ended at the 12,700-tick limit with 3 HP. It used an earlier
+combat build, recorded controller input and a fixed title-audio completion
+tick. All three save files kept their original hashes.
+
+Windows Direct3D 从 R101 的零卡存档副本开始回放，在第 12,605 步取得第一张卡。
+四步后的实机画面能看到门前提示和右下角的钥匙卡 ×1。这趟回放共呈现 12,400 个
+场景帧，跑完 12,700 步时剩 3 HP，三份存档文件的哈希都没变。它使用较早版本的
+战斗逻辑、记录的手柄输入和固定的标题音频完成节拍。
+
 On the R101 CPU controller recording, restoring the original recovery random
 draw changed the fight at tick 11,778. An enemy dropped a healing item, and
 Gene picked it up at tick 11,858, restoring his HP from 3 to 23. The run
