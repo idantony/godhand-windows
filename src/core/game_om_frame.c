@@ -362,7 +362,7 @@ static float fragment_random(gh_game_mt *random,int unit)
  return value;
 }
 
-static gh_object_step_status fragment305_spawn_001c3540(gh_om_frame_state *state,
+static gh_object_step_status fragment_spawn_001c3540(gh_om_frame_state *state,
  uint32_t *frontier)
 {
  gh_om_init_state *owner=common(state);
@@ -481,18 +481,19 @@ static gh_object_step_status fragment_tick(gh_om_frame_state *s,const gh_boot_wo
  return fragment_tick_records(s,work,&fragment->common.model,fragment->segments,first,maximum,f);
 }
 
-static gh_object_step_status fragment305_break(gh_om_frame_state *s,const gh_boot_work *work,
+static gh_object_step_status fragment_break_001c2da0(gh_om_frame_state *s,const gh_boot_work *work,
  gh_static_transform_policy policy,uint32_t *f)
 {
  gh_om_object *object=s->object;
  gh_om_init_state *owner=common(s);
  uint8_t *actor=object->view.bytes;
+ const int ceramic=object->source.type==0x338;
  uint32_t entry=0;
  if(policy!=GH_STATIC_BINARY32_REFERENCE||!s->runtime_bound||!owner||!object->view.alias_f0)
   return fail(s,0x1c2da0,f,GH_OBJSTEP_UNSUPPORTED);
  if(!actor[0x2f5]&&s->special_phase!=8){
   if(!s->special_phase){
-   if(word(actor+0x5ec)!=0xc9||!s->runtime.break_effect)
+   if(word(actor+0x5ec)!=(ceramic?7u:0xc9u)||!s->runtime.break_effect)
     return fail(s,0x306838,f,GH_OBJSTEP_UNSUPPORTED);
    uint32_t position[3];
    memcpy(position,object->view.alias_f0,sizeof(position));
@@ -513,7 +514,7 @@ static gh_object_step_status fragment305_break(gh_om_frame_state *s,const gh_boo
    s->special_phase=2;
   }
   if(s->special_phase==2){
-   gh_object_step_status status=fragment305_spawn_001c3540(s,f);
+   gh_object_step_status status=fragment_spawn_001c3540(s,f);
    if(status)return status;
    s->special_phase=3;
   }
@@ -539,12 +540,21 @@ static gh_object_step_status fragment305_break(gh_om_frame_state *s,const gh_boo
   }
   if(s->special_phase==6){
    const uint32_t flags=word(actor+0x5b0),item=word(actor+0x560);
-   if(!(flags&0x12u)&&item!=0xffffu&&item!=0x9c3u)
+   if(!(flags&0x12u)&&item!=0xffffu&&item!=0x9c3u){
+    /* 1B7BB8 commits 0x10 before the configured-item call. Retain the
+     * pending call on retry even though its once-only flag is now set. */
+    if(ceramic){put(actor+0x5b0,flags|0x10u);s->special_phase=9;}
     return fail(s,0x2923e8,f,GH_OBJSTEP_UNSUPPORTED);
+   }
    put(actor+0x5b0,(flags&~8u)|0x12u);
    s->special_phase=7;
   }
-  if(word(actor+0x604))return fail(s,0x1fd718,f,GH_OBJSTEP_UNSUPPORTED);
+  if(s->special_phase==9)return fail(s,0x2923e8,f,GH_OBJSTEP_UNSUPPORTED);
+  gh_om303_state *fragment=(gh_om303_state*)object->initialization;
+  if(ceramic&&fragment->sphere_created){
+   if(gh_hitarea_object_set_active_timed_001fd718(&fragment->sphere_unit,1,4,&entry))
+    return fail(s,entry?entry:0x1fd718,f,GH_OBJSTEP_CALLEE);
+  }else if(word(actor+0x604))return fail(s,0x1fd718,f,GH_OBJSTEP_UNSUPPORTED);
   actor[0x2f5]=1;
   actor[0x2f6]=actor[0x2f7]=0;
   sh(actor+0x60e,30);
@@ -2871,8 +2881,9 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
        box_break(s,w,policy,f):remove_object(s,f);
    if(status)return status;
    s->phase=4;
-  } else if(s->object->source.type==0x305&&(p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)){
-   gh_object_step_status status=(p[0x2f4]==2||s->special_phase==8)?fragment305_break(s,w,policy,f):remove_object(s,f);
+  } else if((s->object->source.type==0x305||s->object->source.type==0x338)&&
+       (p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)){
+   gh_object_step_status status=(p[0x2f4]==2||s->special_phase==8)?fragment_break_001c2da0(s,w,policy,f):remove_object(s,f);
    if(status)return status;
    s->phase=4;
   } else if(s->object->source.type==0x346&&w->room==0x100&&p[0x2f4]==3){
@@ -3050,6 +3061,28 @@ gh_object_step_status gh_om_factory_model_at(const gh_om_factory*f,uint32_t hand
  if(o->runtime_created&&o->runtime_kind==0x3eb&&!o->source.bytes)c=o->initialization;
  if(!c||!c->model.bound||!c->model.ready||c->model.native_identity!=&c->model||c->model.pools!=f->bindings.pools||c->model.root.bytes!=o->view.bytes||c->model.root.size!=o->view.size)return GH_OBJSTEP_UNSUPPORTED;
  *out=&c->model;return GH_OBJSTEP_OK;
+}
+
+/* The positional effect and attached voice borrow the same live OMS instance. */
+const gh_om_factory *gh_om338_break_factory(const gh_actor_model *model)
+{
+ if(!model||model->native_identity!=model||!model->ready||!model->parts_ready||
+    !model->work||model->work->room!=0x102||!model->root.bytes||model->root.size!=GH_OM338_BYTES||
+    model->root.original_vtable214!=0x426180||word(model->root.bytes+0x214)!=0x426180||
+    half(model->root.bytes+0x2fe)!=0x338||model->root.bytes[0x2f4]!=2)return NULL;
+ const gh_room_pools *pools=model->pools;
+ if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return NULL;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *binding=pools->objects+i;
+  if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->object||!binding->owner)continue;
+  const gh_om_object *object=binding->object;
+  if(object->view.bytes!=model->root.bytes)continue;
+  gh_actor_model *canonical=NULL;
+  if(object->source.type==0x338&&object->source.bytes&&!object->runtime_created&&object->stage==7&&
+     object->handle==binding->handle&&!gh_om_factory_model_at(binding->owner,binding->handle,&canonical)&&
+     canonical==model)return binding->owner;
+ }
+ return NULL;
 }
 
 gh_object_step_status gh_om_frame_bind_runtime(gh_om_frame_state*s,const gh_om_frame_runtime*b){
