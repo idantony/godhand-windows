@@ -26,5 +26,13 @@ int main(int argc,char**argv){gh_disc*disc;gh_dvd_jobs dvd;gh_heap*heap,*module,
  for(mode=0;mode<5;mode++){flow f={0};gh_task_record32 records[3]={{0}};gh_task_manager manager={records,3,0,-1,3,0,0,0};int32_t slot;unsigned ticks=0;uint32_t busy;int observed_sleep=0;memset(&work,0,sizeof(work));work.language=1;work.phase569=2;work.flags=0x80000;suspend=mode==4?9:0;f.mode=(int)mode;f.wrong=wrong;f.b=(gh_mc_task_bindings){&dvd,module,heap,NULL,NULL,id,runtime,&fonts,&packed,&language,&work,&suspend};C(gh_memory_card_open(absent_profile,&f.b.card)==GH_MC_OK);C(gh_task_threads_create(&manager,&f.b.threads)==GH_THREAD_OK&&gh_task_threads_start(f.b.threads,-1,entry,&f,5,&slot)==GH_THREAD_OK);
   while(!f.finished&&ticks++<12){C(gh_tasks_run_matching_002d52a0(&manager).status==GH_TASK_OK);if(mode&&f.exit.frame_attempted&&!f.exit.frame_completed){observed_sleep=1;C(f.s.checks.icon_work.pointer&&suspend==(mode==4?9:1)&&f.s.id_base.entries&&f.s.module.pointer);C(f.exit.stage==GH_MC_EXIT_FINAL_FRAME);}C(gh_dvd_pump(&dvd)==GH_DVD_OK);}C(f.finished);if(!mode){C(gh_mc_task_abort(&f.s,&f.b)==GH_MC_TASK_OK);}else{C(observed_sleep&&f.saw_busy&&f.exit.frame_completed&&f.exit.pool_reclaimed);C(mode==1||mode==4||f.saw_owner);C(!f.s.module.pointer&&!f.s.module_loaded&&f.s.stage==5&&suspend==(mode==4?9:0)&&work.flags==0x80000);memcpy(&busy,(unsigned char*)&work+0x5e8,4);C(!(busy&0x80000000));C(gh_memory_card_end(f.b.card)==GH_MC_OK);}
   C(gh_task_threads_destroy(f.b.threads)==GH_THREAD_OK);gh_memory_card_close(f.b.card);C(gh_heap_used(heap)==baseline&&gh_heap_used(module)==0&&!id->pool_used&&!id->job_count);}
+ gh_mc_task_state unloaded={0};
+ gh_mc_task_bindings owners={.module_heap=wrong};
+ uint32_t frontier=0;
+ C(!gh_heap_allocate(module,32,16,&unloaded.module));
+ C(gh_mc_module_unload_002ae5e8(&unloaded,&owners,&frontier)==GH_MC_TASK_MEMORY_ERROR&&frontier==0x2a9680&&unloaded.module.pointer);
+ owners.module_heap=module;
+ C(!gh_mc_module_unload_002ae5e8(&unloaded,&owners,&frontier)&&!frontier&&!unloaded.module.pointer&&!gh_heap_used(module));
+ C(!gh_mc_module_unload_002ae5e8(&unloaded,&owners,&frontier));
  C(gh_test_scratch_directory(scratch,0));
  C(gh_id_runtime_destroy(runtime)==GH_ID_OK);free(id);C(gh_heap_release(heap,language_alloc)==GH_MEM_OK&&gh_heap_destroy(heap)==GH_MEM_OK&&gh_heap_destroy(module)==GH_MEM_OK&&gh_heap_destroy(wrong)==GH_MEM_OK);gh_disc_close(disc);puts("PASS actualISO67ID normalexit: truefinalfiberSleep, nofakehiddenTransdraw; icons/suspend/ID/pair/resource/flags/End/unlink/free/busy/tail order, pendingcardBUSY and wrongowners retainprefix; failedvisibleconsumer nevercleans");return 0;}

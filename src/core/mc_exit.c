@@ -32,8 +32,21 @@ static gh_mc_task_status release_module(gh_mc_exit_state*x,gh_mc_task_state*s,
 {
  if(x->stage==GH_MC_EXIT_CARD_END){x->frontier_address=0x3148;if(s->module_loaded){x->card_error=gh_memory_card_end(b->card);if(x->card_error==GH_MC_BUSY)return GH_MC_TASK_BUSY;if(x->card_error)return GH_MC_TASK_PLATFORM_ERROR;}x->stage=GH_MC_EXIT_UNLINK;}
  if(x->stage==GH_MC_EXIT_UNLINK){x->frontier_address=0x394f20;/* Nativemodulebindinghasnoforeignexecutableimports: invalidateownedbinding. */s->module_loaded=0;x->stage=GH_MC_EXIT_MODULE_FREE;}
- if(x->stage==GH_MC_EXIT_MODULE_FREE){x->frontier_address=0x2ae614;if(s->module.pointer){x->memory_error=gh_heap_release(b->module_heap,s->module);if(x->memory_error)return GH_MC_TASK_MEMORY_ERROR;memset(&s->module,0,sizeof(s->module));}x->stage=GH_MC_EXIT_BUSY_CLEAR;}
+ if(x->stage==GH_MC_EXIT_MODULE_FREE){x->frontier_address=0x2a9680;if(s->module.pointer){x->memory_error=gh_heap_release(b->module_heap,s->module);if(x->memory_error)return GH_MC_TASK_MEMORY_ERROR;memset(&s->module,0,sizeof(s->module));}x->stage=GH_MC_EXIT_BUSY_CLEAR;}
  return GH_MC_TASK_OK;
+}
+
+gh_mc_task_status gh_mc_module_unload_002ae5e8(gh_mc_task_state *task,
+ const gh_mc_task_bindings *bindings,uint32_t *frontier)
+{
+ if(!task||!bindings||!frontier)return GH_MC_TASK_ARGUMENT;
+ *frontier=0;
+ if((task->module_loaded&&!bindings->card)||(task->module.pointer&&!bindings->module_heap))
+  return GH_MC_TASK_ARGUMENT;
+ gh_mc_exit_state exit={.stage=GH_MC_EXIT_CARD_END};
+ gh_mc_task_status status=release_module(&exit,task,bindings);
+ if(status)*frontier=exit.frontier_address;
+ return status;
 }
 
 gh_mc_task_status gh_mc_exit_run_final_frame(gh_mc_exit_state*x,gh_mc_control_state*c,

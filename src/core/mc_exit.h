@@ -6,6 +6,7 @@ extern "C" {
 #endif
 typedef enum {GH_MC_EXIT_FINAL_FRAME,GH_MC_EXIT_ICONS,GH_MC_EXIT_SUSPEND,GH_MC_EXIT_ID_BASE,GH_MC_EXIT_ID_PAIR,GH_MC_EXIT_ID_RESOURCE,GH_MC_EXIT_ID_FLAGS,GH_MC_EXIT_SYS_FLAGS,GH_MC_EXIT_CARD_END,GH_MC_EXIT_UNLINK,GH_MC_EXIT_MODULE_FREE,GH_MC_EXIT_BUSY_CLEAR,GH_MC_EXIT_FINISHED,GH_MC_EXIT_LOAD_PAYLOAD} gh_mc_exit_stage;
 typedef struct {gh_mc_exit_stage stage;uint32_t tail_entry,frontier_address;gh_id_error id_error;gh_mc_error card_error;gh_mem_error memory_error;int pool_reclaimed,body_finished,frame_attempted,frame_completed;} gh_mc_exit_state;
+gh_mc_task_status gh_mc_module_unload_002ae5e8(gh_mc_task_state *,const gh_mc_task_bindings *,uint32_t *frontier);
 /* CallafterControlsetsdone instead of thatiteration's sleep. Executes thelast
  * real Move/Trans/frameSleep itself, then originalnormalDeInit/DllFree prefix.
  * Mustruninsidecurrentnativefiber. BUSY/error retains exactcommittedprefix;

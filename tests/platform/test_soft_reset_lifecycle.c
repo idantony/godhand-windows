@@ -3,11 +3,11 @@
 #include <stdlib.h>
 #include <string.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
-typedef struct {unsigned calls,stops,polls,closes,cancels,sound_waits;uint32_t pc[64],argument[64];int idle;uint32_t reject;} fixture;
+typedef struct {unsigned calls,stops,polls,closes,cancels,sound_waits;uint32_t pc[64],argument[64];int idle,sound_finished;uint32_t reject;} fixture;
 static gh_reset_status service(void *v,uint32_t pc,unsigned argument,int *ready,uint32_t *f){
  fixture *s=v;s->pc[s->calls]=pc;s->argument[s->calls++]=argument;
  if(pc==0x2ca040&&s->sound_waits){--s->sound_waits;return GH_RESET_PENDING;}
- if((s->reject&&pc==s->reject)||pc==0x2ca040){*f=pc;return GH_RESET_UNSUPPORTED;}
+ if((s->reject&&pc==s->reject)||(pc==0x2ca040&&!s->sound_finished)){*f=pc;return GH_RESET_UNSUPPORTED;}
  if(pc==0x2d59f0){C(argument==s->cancels);s->cancels++;}
  if(pc==0x2b4da8)s->stops++;
  if(pc==0x2b4e48){s->polls++;*ready=s->idle;}
@@ -36,6 +36,12 @@ int main(void){
  C(gh_soft_reset_step(&s,10805,service,&f)==GH_RESET_PENDING&&f.calls==previous_calls+1);
  C(gh_soft_reset_step(&s,10806,service,&f)==GH_RESET_UNSUPPORTED&&f.pc[f.calls-1]==0x2ca040);
  C(f.calls==previous_calls+2&&s.completed_sync==5&&f.closes==1&&f.cancels==4);
+ f.sound_finished=1;f.reject=0x2c9f58;
+ C(gh_soft_reset_step(&s,10806,service,&f)==GH_RESET_PENDING&&f.pc[f.calls-1]==0x201018);
+ unsigned after_dvd=f.calls;
+ C(gh_soft_reset_step(&s,10807,service,&f)==GH_RESET_PENDING&&f.calls==after_dvd);
+ C(gh_soft_reset_step(&s,10808,service,&f)==GH_RESET_PENDING&&f.pc[f.calls-1]==0x2ae5e8);
+ C(gh_soft_reset_step(&s,10809,service,&f)==GH_RESET_UNSUPPORTED&&s.frontier==0x2c9f58&&s.completed_sync==8);
  C(rng==123&&input==456&&frame==789);
  gh_soft_reset t={0};fixture bad={.reject=0x150078};
  C(gh_soft_reset_step(&t,1,service,&bad)==GH_RESET_PENDING);

@@ -15,7 +15,8 @@ static inline gh_reset_status gh_soft_reset_step(gh_soft_reset *s,uint64_t bound
  gh_reset_service call,void *context){
  static const uint32_t operations[]={0x395398,0x395398,0x30f5f0,0x150078,0x1492c8,
   0x30e5c0,0x2d59f0,0x2d59f0,0x2d59f0,0x2d59f0,0x2b4da8,0x395398,
-  0x2b4e48,0x2b4a30,0,0x3076e0,0x2ca040};
+  0x2b4e48,0x2b4a30,0,0x3076e0,0x2ca040,0x201018,0x395398,0x395398,
+  0x2ae5e8,0x395398,0x2c9f58};
  if(!s||!call)return GH_RESET_FAILED;
  if(s->waiting){if(boundary<=s->wait_boundary)return GH_RESET_PENDING;
   s->waiting=0;s->completed_sync++;}

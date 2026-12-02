@@ -3091,6 +3091,16 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
  }else if(!pc)h->work.flags&=UINT32_C(0xf5ffff75);
  else if(pc==0x3076e0)gh_screen_fade_kill_003076e0(&h->fade);
  else if(pc==0x2ca040)result=soft_reset_sound(h,&detail,frontier);
+ else if(pc==0x201018){detail=gh_dvd_jobs_reset_00201018(&h->dvd);if(detail)result=GH_RESET_FAILED;}
+ else if(pc==0x2ae5e8){
+  gh_mc_task_state *save=&h->mc_save_task.common,*load=&h->mc;
+  int save_owns=save->module_loaded||save->module.pointer;
+  if(save_owns&&(load->module_loaded||load->module.pointer)){*frontier=pc;result=GH_RESET_FAILED;}
+  else{
+   detail=gh_mc_module_unload_002ae5e8(save_owns?save:load,&h->mc_bindings,frontier);
+   if(detail)result=detail==GH_MC_TASK_BUSY?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+  }
+ }
  else {result=GH_RESET_UNSUPPORTED;*frontier=pc;}
 #ifdef GH_NATIVE_STARTUP_QA
  const int trace=1;
