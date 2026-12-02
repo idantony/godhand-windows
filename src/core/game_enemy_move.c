@@ -1987,6 +1987,9 @@ static int r101_arena_em27(const gh_boot_work *work,const uint8_t *actor)
         half(actor+0x2fe)==0x202&&actor[0x1650]==6&&(stamp==0x1e||stamp==0x26);
 }
 
+static int registered_scenery_6b_recovery(const gh_enemy202_move *,const uint8_t *,
+    const gh_enemy_weapon_init *,const gh_om_object *);
+
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -1998,6 +2001,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         ((p[0x2f4]==1&&(p[0x2f5]==0x11||(!p[0x2f5]&&p[0x2f6]==1)))||(p[0x2f4]==0&&
         ((p[0x2f5]==1&&p[0x2f6]==2)||(p[0x2f5]==9&&p[0x2f6]==1)||
          p[0x2f5]==5||p[0x2f5]==6)));
+    const int r101_scenery_6b=registered_scenery_6b_recovery(s,p,
+        gh_enemy_timers_held_weapon(&enemy->timers),gh_enemy_timers_room_weapon(&enemy->timers));
     const int r101_gate_guard=r101_gate_exchanged_enemy(work,p)&&
         !p[0x2f4]&&((p[0x2f5]==1&&p[0x2f6]==2)||
         ((p[0x2f5]==6||p[0x2f5]==0x6b)&&p[0x2f6]==1));
@@ -2026,7 +2031,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !r101_em27_run_tail&&
         !r101_em27_return&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
-        !r103_arena_boss(&enemy->entry)&&!r101_box&&!r101_gate_guard&&!r102_route_runner(work,p)&&!r105_exchanged_enemy(work,p)&&
+        !r103_arena_boss(&enemy->entry)&&!r101_box&&!r101_scenery_6b&&!r101_gate_guard&&!r102_route_runner(work,p)&&!r105_exchanged_enemy(work,p)&&
         !r102_east_em27(work,p)&&!gh_enemy203_is_r104_entry(&enemy->entry.request,work->room)&&!r200)
         return stop(s,0x2705d8,GH_ACTOR_MOTION_UNSUPPORTED);
     float escape=number(word(p+0x16c0)),override=number(word(p+0x1734));
@@ -6872,6 +6877,27 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
  * Resource bounds and motion/IK ownership remain checked by SELECT_MOTION and
  * the existing 2A8578 provider. The original EM00 default does not read room or
  * stamp; certify only its observed unarmed phase-0/1 prefix here. */
+/* Actual R101 authored EM00 stamp9 exchanges to EM27 before this call.
+ * 43ACE4 selects the original default 6B rows; 23C340 has t1=0. */
+static int registered_scenery_6b_recovery(const gh_enemy202_move *s,const uint8_t *p,
+    const gh_enemy_weapon_init *held,const gh_om_object *room_weapon)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const unsigned stage=s->substate67_stage;
+    /* A paused cue/body tail belongs to the same certified invocation even
+     * after 2705D8 changes the original state bytes. */
+    const int resumed=s->substate67_phase==0x6b&&
+        ((stage>=106&&stage<=109)||(stage>=5&&stage<=32));
+    const int phase=half(p+0x2f4)==0x6b00&&p[0x2f6]<=1;
+    return s->pending_ai_pc==0x23b968&&s->enemy&&registered_motion(&s->runtime)&&
+        r101_scenery_enemy(entry->b.work,p)&&entry->object.view.size>=0x1869&&
+        entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
+        entry->request.dependency_flags==1&&!entry->request.flags&&
+        entry->request.entry_number==9&&entry->request.appearance==4&&
+        half(p+0x2fe)==0x202&&(phase||resumed)&&
+        !p[0x2f7]&&!p[0x17c3]&&!word(p+0x6ec)&&!held&&!room_weapon;
+}
+
 static int is_unarmed_default_recovery(const gh_enemy202_move *s, const uint8_t *p,
     const gh_enemy_weapon_init *held, const gh_om_object *room_weapon)
 {
@@ -6965,7 +6991,8 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int west_patrol_em00=work->room==0x100&&dependency==0x200&&stamp==10&&
         p[0x1650]==5&&word(p+0x16c4)==6&&!p[0x2f7];
     const int west_step=substate6c&&(r100_at2_enemy(work,p)||r100_at3_enemy(work,p)||west_patrol_em00);
-    const int unarmed_em00 = is_unarmed_default_recovery(s, p, held, room_weapon);
+    const int scenery_recovery=registered_scenery_6b_recovery(s,p,held,room_weapon);
+    const int unarmed_em00 = is_unarmed_default_recovery(s, p, held, room_weapon)||scenery_recovery;
     /* 23CC38 uses the existing EM0C two-row table and 23D134 has t1=0.
      * Keep the original phase-0/1 prefix and typed published owner contract. */
     const int em0c_6c = substate6c && enemy && dependency == 0x20c &&
@@ -6987,6 +7014,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         (work->room==0x100 && ((opening_actor&&!p[0x1650]) || common_6b || stamp8_6c));
     if(!unarmed_em00 && !known_recovery_variant)
         return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(scenery_recovery)s->substate67_phase=0x6b;
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         if(p[0x2f6]>1)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);

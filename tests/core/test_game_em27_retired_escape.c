@@ -55,6 +55,97 @@ static gh_player_frame_status paused_motion(void *context,const gh_player_motion
  *frontier=0x157c18;
  return GH_PLAYER_FRAME_UNSUPPORTED;
 }
+typedef struct {unsigned calls;int pause;int16_t program;unsigned bank;} stamp9_6b_sound_probe;
+static gh_actor_motion_status stamp9_6b_record_sound(void *context,const gh_motion_sound_request *r,uint32_t *handle,uint32_t *pc){
+ stamp9_6b_sound_probe *q=context;C(r&&r->actor&&r->model);q->calls++;q->program=r->program;q->bank=r->bank;
+ if(q->pause){*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}*handle=q->calls;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+static void stamp9_6b_reject_fixture(gh_enemy_actor *e,const gh_title_player_view *player,const uint8_t *elf,size_t n,const gh_object_opacity_environment *opacity,const char *label){
+ gh_game_mt random=e->entry.b.init->random;uint8_t *a=e->entry.object.view.bytes;
+ uint32_t state=word(a+0x2f4),flags=word(a+0x16d0);
+ gh_enemy202_move move={.stage=10,.pending_ai_pc=0x23b968};C(!gh_enemy202_move_bind_opacity(&move,opacity));
+ gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,e,player,elf,n);
+ C(status&&word(a+0x2f4)==state&&word(a+0x16d0)==flags&&!memcmp(&random,&e->entry.b.init->random,sizeof(random)));
+ printf("REJECT %s status=%d pc=%08x no-state-or-RNG-change\n",label,status,move.frontier);
+}
+/* Reuse this fixture's already loaded R101 EMS, model, pools and owner.
+ * Only this unit-test continuation selects 6B; the gameplay replay remains raw input. */
+static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init,
+ gh_boot_work *work,const uint8_t *elf,size_t elfBytes)
+{
+ gh_enemy_ems_set_call spawn={0};gh_game_title_player *actor=NULL;uint32_t pc=0;
+ C(!gh_enemy_ems_set_002952d0(owner,&spawn,9,&actor,&pc)&&actor);
+ uint32_t handle=0;C(!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&handle);
+ gh_enemy_ems_live live;C(!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202&&live.model);
+ C(gh_enemy_entry_model_is_registered(live.model)&&word(actor->view.bytes+0x564)==0x227);
+ C(live.enemy202->entry.request.entry_number==9&&live.enemy202->entry.request.dependency_kind==0x200&&live.enemy202->entry.request.dependency_flags==1);
+ uint8_t *player_bytes=calloc(1,GH_TITLE_PLAYER_BYTES);C(player_bytes);
+ gh_game_title_player player={.view={.bytes=player_bytes,.size=GH_TITLE_PLAYER_BYTES,.alias_f0=player_bytes+0xb0}};
+ float player_position[4]={-13.146f,-.5f,-6.0571f,1};memcpy(player.view.alias_f0,player_position,sizeof(player_position));player_bytes[0x54a]=100;
+ uint8_t *a=actor->view.bytes;put(a+0x2f4,0x6b00);put(a+0x16d0,word(a+0x16d0)|0x8000);a[0x17c3]=0;put(a+0x6ec,0);
+ gh_game_camera *previous_camera=init->active_camera;
+ gh_game_pl_camera plcam={0};C(!gh_game_camera_construct_pl_00139bc8(&plcam,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ init->active_camera=plcam.identity;float eye[3]={-13,1,-2},target[3]={-13,0,-6};memcpy(plcam.fields+0x200,target,12);memcpy(plcam.fields+0x210,eye,12);
+ gh_object_opacity_environment opacity={.init=init,.camera=&plcam,.current_player=&player.view,.player_binding_known=1};
+ gh_actor_motion_bindings saved_binding=live.enemy202->motion.motion.b;
+ stamp9_6b_sound_probe sounds={0};live.enemy202->motion.motion.b.sound=stamp9_6b_record_sound;live.enemy202->motion.motion.b.sound_context=&sounds;
+
+ gh_enemy_actor *candidate=live.enemy202;
+ a[0x2f6]=2;stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"phase2");a[0x2f6]=0;
+ a[0x2f7]=1;stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"variant1");a[0x2f7]=0;
+ a[0x17c3]=1;stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"mirror1");a[0x17c3]=0;
+ put(a+0x6ec,1);stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"weapon");put(a+0x6ec,0);
+ put(a+0x564,0x228);stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"wrong-runtime");put(a+0x564,0x227);
+ candidate->entry.request.dependency_flags=0;stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"wrong-authored-flags");candidate->entry.request.dependency_flags=1;
+ candidate->entry.request.entry_number=8;stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"wrong-authored-stamp");candidate->entry.request.entry_number=9;
+ candidate->entry.published=0;stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"unpublished");candidate->entry.published=1;
+ gh_actor_model foreign=*live.model;gh_actor_model *real_model=candidate->motion.motion.b.model;
+ candidate->motion.motion.b.model=&foreign;stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"foreign-motion-owner");candidate->motion.motion.b.model=real_model;
+ const uint8_t *real_resource=candidate->motion.motion.b.resource;candidate->motion.motion.b.resource=real_resource+4;
+ stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"foreign-resource");candidate->motion.motion.b.resource=real_resource;
+ C(gh_enemy_entry_model_is_registered(live.model));
+ gh_game_mt motion_oracle=init->random;uint32_t motion_draw;C(!gh_game_mt_next_0030f348(&motion_oracle,&motion_draw));
+ static const uint16_t default_rows[]={0x3c4,0x3cc,0x3d4,0x3dc,0x3ec};
+ for(unsigned i=0;i<5;i++){gh_motion_view mv;const gh_object_view *resource=&candidate->entry.resource;C(resource->file_extent>=default_rows[i]+8u&&!gh_motion_open_mtb3(resource->bytes,resource->file_extent,word(resource->bytes+default_rows[i]),&mv));}
+ gh_enemy202_move move={.stage=10,.pending_ai_pc=0x23b968};C(!gh_enemy202_move_bind_opacity(&move,&opacity));
+ gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,live.enemy202,&player.view,elf,elfBytes);
+
+
+ C(!status&&move.original_returned&&move.reaction_resource_offset==default_rows[motion_draw%5u]&&move.substate67_motion.release_previous==1&&move.substate67_motion.blend_frames==10);
+ C(!memcmp(&motion_oracle,&init->random,sizeof(motion_oracle)));
+ printf("FOCUSED status=%d pc=%08x stage=%u row=%x release=%u phase=%u\n",status,move.frontier,move.substate67_stage,move.reaction_resource_offset,move.substate67_motion.release_previous,a[0x2f6]);
+
+ unsigned frame;
+ for(frame=1;!status&&frame<150&&((word(a+0x2f4)&0xffff)==0x6b00);frame++){
+  C(!gh_frame_counter_advance(work));move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x23b968};C(!gh_enemy202_move_bind_opacity(&move,&opacity));
+  status=gh_enemy202_move_00208be0(&move,live.enemy202,&player.view,elf,elfBytes);
+ }
+ printf("END frame=%u status=%d pc=%08x state=%08x sounds=%u bank=%u program=%d stage=%u\n",frame,status,move.frontier,word(a+0x2f4),sounds.calls,sounds.bank,sounds.program,move.substate67_stage);
+
+ C(!status&&move.original_returned&&frame<150&&(word(a+0x2f4)&0xffff)!=0x6b00);
+ /* Original moveMotion-end continuation: exercise fallback, pause its cue,
+  * and resume after the selector has changed the original state bytes. */
+ put(a+0x2f4,0x00016b00);put(a+0x5f0,1);a[0x3ac]=(uint8_t)((a[0x3ac]&~3u)|1u);a[0x1864]=0;
+ gh_game_mt oracle=init->random;uint32_t cue_draw;C(!gh_game_mt_next_0030f348(&oracle,&cue_draw));
+ const int16_t expected_program=(int16_t)(word(a+0x424)+((cue_draw&1u)?10u:11u));
+ sounds.pause=1;unsigned before_calls=sounds.calls;
+ move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x23b968,.substate67_stage=105};C(!gh_enemy202_move_bind_opacity(&move,&opacity));
+ status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+ C(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2cba48&&move.substate67_stage==109&&move.substate67_phase==0x6b);
+ C((word(a+0x2f4)&0xffff)!=0x6b00&&!word(a+0x5f0)&&sounds.calls==before_calls+1&&sounds.bank==1&&sounds.program==expected_program);
+ C(!memcmp(&oracle,&init->random,sizeof(oracle)));uint32_t selected=word(a+0x2f4);
+ status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+ C(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2cba48&&word(a+0x2f4)==selected&&!memcmp(&oracle,&init->random,sizeof(oracle)));
+ sounds.pause=0;status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+ C(!status&&move.original_returned&&word(a+0x2f4)==selected&&!memcmp(&oracle,&init->random,sizeof(oracle)));
+ printf("PASS original default row/blend10/release1, natural phase1 fallback, cue bank1 program%d, paused retry no duplicate MT/state\n",expected_program);
+
+ live.enemy202->motion.motion.b.sound=saved_binding.sound;
+ live.enemy202->motion.motion.b.sound_context=saved_binding.sound_context;
+ init->active_camera=previous_camera;
+ free(player_bytes);
+}
+
 int main(int argc,char**argv){C(argc==2);
  gh_disc*disc;
  C(!gh_disc_open(argv[1],&disc));
@@ -151,6 +242,7 @@ int main(int argc,char**argv){C(argc==2);
  gh_enemy_ems_live live;
  C(!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202&&live.model&&live.physical_row==physical);
  C(gh_enemy_entry_model_is_registered(live.model)&&word(actor->view.bytes+0x564)==0x227);
+ stamp9_recovery_fixture(owner,init,&work,elf,elfBytes);
  uint8_t *player_bytes=calloc(1,GH_TITLE_PLAYER_BYTES);
  C(player_bytes);
  gh_game_title_player player={.view={.bytes=player_bytes,.size=GH_TITLE_PLAYER_BYTES,.alias_f0=player_bytes+0xb0}};
