@@ -164,3 +164,10 @@ For a physical input experiment, produce a second tape with
 `--variant-tape`. Keep the original launch as the reference. The runner
 compares the tick and Move of every row, records the first changed control
 and reports any gameplay mismatch before that Move in `variant_prefix`.
+
+When a recorded New Game route has both a CPU and a Direct3D run, use
+`verify-r100-device-case.py --cpu CPU_CASE --device DEVICE_CASE --output PROOF`
+to compare every player update and the measured movie schedule. The proof
+binds both builds and the actual presented capture files. Export a chosen
+frame with `export-startup-capture.py --proof PROOF --scene SERIAL --output IMAGE.png`.
+A matched technical stop verifies that recording up to its reported boundary.

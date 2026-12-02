@@ -66,6 +66,18 @@ class StartupCaptureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No matching presented capture"):
             TOOL["export"](self.receipt, self.output, "world", 73)
 
+    def test_device_capture_basename_matches_the_recorded_command(self):
+        frame, digest = self.raw_frame("scene.rgba", (30, 20, 10, 255))
+        proof = {"status": "verified-device-replay", "captured_presentations": [81],
+                 "capture_basename": "scene", "capture_files": {frame.name: digest}}
+        self.load_receipt(proof)
+        serial, _ = TOOL["export"](self.receipt, self.output, "composite", 81)
+        self.assertEqual(serial, 81)
+        for invalid in ("..", "../scene", "C:/outside"):
+            self.load_receipt(dict(proof, capture_basename=invalid))
+            with self.assertRaisesRegex(ValueError, "Invalid capture basename"):
+                TOOL["export"](self.receipt, self.directory / "unsafe.png", "composite", 81)
+
     def test_original_startup_receipt_preserves_explicit_selection(self):
         path, digest = self.raw_frame("candidate.rgba", (50, 20, 10, 255))
         self.load_receipt({

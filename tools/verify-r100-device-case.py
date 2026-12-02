@@ -1,0 +1,125 @@
+"""Check an archived R100 New Game Direct3D run against the CPU run it used."""
+import argparse
+import importlib.util
+import json
+from pathlib import Path
+
+
+def module(name, filename):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(filename))
+    result = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(result)
+    return result
+
+
+cpu = module('new_game_cpu', 'replay-r100-newgame-cpu-case.py')
+trace = module('pad_trace', 'compare-r100-pad-traces.py')
+graphics_errors = ('renderer_error', 'world_gpu_error', 'effect_post_error', 'window_error')
+
+
+def require(value, message):
+    if not value:
+        raise ValueError(message)
+
+
+def verify(reference, device):
+    launch = cpu.read(device / 'launch.json')
+    gpu = cpu.read(device / 'verification.json')
+    baseline = cpu.read(reference / 'verification.json')
+    require(Path(launch['cpu_case']).resolve() == reference.resolve(), 'different reference case')
+    require(baseline['status'] == 'replayed-evidence-only' and baseline['input_identity_unchanged']
+            and baseline['recorded_movie_reads_match'], 'CPU run has no verified input and decoder schedule')
+    require(not gpu['timed_out'] and gpu['returncode'] == baseline['child_exit'] and
+            all(gpu[k] is True for k in ('exe_unchanged', 'tape_unchanged', 'poll_schedule_unchanged',
+                'static_identity_unchanged', 'no_card')), 'incomplete device run or changed input')
+    cpu_launch = cpu.read(reference / 'launch.json')
+    reference_receipt = Path(cpu_launch['receipt'])
+    require(cpu.digest(reference_receipt) == cpu_launch['receipt_sha256'], 'changed CPU build receipt')
+    cpu.pinned_build(reference_receipt)
+    device_receipt = Path(launch['build_receipt'])
+    require(cpu.digest(device_receipt) == launch['build_receipt_sha256'], 'changed device build receipt')
+    built = cpu.read(device_receipt)
+    report_path = device_receipt.parent / 'build-report.json'
+    report = cpu.read(report_path)
+    binary = device_receipt.parent / Path(built['archived_executable']).name
+    require(built['target'] == report['target'] == 'startup-qa' and built['returncode'] == 0 and
+            built['report_fresh'] is True and report['status'] == 'built' and
+            cpu.digest(report_path) == built['report_sha256'] == launch['report_sha256'] and
+            cpu.digest(binary) == built['executable_sha256'] == report['executable_sha256'] == launch['exe_sha256'],
+            'device archive differs from its build receipt')
+    cpu_report = cpu.read(reference_receipt.parent / 'build-report.json')
+    shared = cpu_report['source_sha256'].keys() & report['source_sha256'].keys()
+    require(shared and all(cpu_report['source_sha256'][key] == report['source_sha256'][key]
+            for key in shared), 'different common source inputs')
+    require(all(launch['static_sha256_from_authenticated_cpu'].get(str(Path(name))) ==
+            cpu_launch['input_sha256'][str(Path(name))] for name in cpu_launch['command'][1:3]),
+            'different disc or decoder')
+    for name, field in [('pad-tape.csv', 'tape_sha256'), ('movie0-polls.txt', 'movie_poll_schedule_sha256')]:
+        require(cpu.digest(reference / name) == launch[field] == cpu_launch[field], f'different {name}')
+    for directory, receipt, key in ((reference, baseline, 'stderr_sha256'), (device, gpu, 'trace_sha256')):
+        require(cpu.digest(directory / 'stderr.log') == receipt[key] and
+                cpu.digest(directory / 'stdout.log') == receipt['stdout_sha256'], 'changed run trace')
+    term = cpu.read(device / 'stdout.log')
+    require(term == gpu['terminal'] and all(term[k] == baseline['terminal'][k]
+            for k in ('ticks', 'frontier', 'room')), 'CPU/device terminal differs')
+    require(term['scene_frames_presented'] > 0 and term['world_packets_submitted'] > 0 and
+            term['movie_frames_presented'] == 90 and all(term[k] == 0 for k in graphics_errors),
+            'incomplete graphics or movie presentation')
+    require(cpu.recorded_movie_polls(device / 'stderr.log') == cpu.recorded_movie_polls(reference / 'stderr.log')
+            == (reference / 'movie0-polls.txt').read_bytes(), 'actual movie reads differ')
+    expected = trace.samples(reference / 'stderr.log')
+    actual = trace.samples(device / 'stderr.log')
+    comparison = trace.compare(expected, actual)
+    require(comparison['right_samples'] == comparison['left_samples'] == comparison['shared_updates'] and
+            not comparison['first_difference_by_field'] and all(value['initial'] == 0 and
+            value['first_change'] is None for value in comparison['timeline_offsets'].values()),
+            'player updates differ between CPU and Direct3D')
+    command = launch['command']
+    capture = Path(command[command.index('--qa-capture') + 1])
+    require(capture.resolve().parent == device.resolve() and capture.suffix == '.rgba', 'invalid capture path')
+    first = int(command[command.index('--qa-capture-frame') + 1])
+    count = int(command[command.index('--qa-capture-count') + 1])
+    presented, world, adapters = [], [], []
+    with (device / 'stderr.log').open(encoding='utf-8') as stream:
+        for line in stream:
+            if line.startswith('QA_CAPTURE_PRESENTED '):
+                presented.append(int(line.split()[-1]))
+            elif line.startswith('QA_WORLD_CAPTURE '):
+                world.append(json.loads(line.partition(' ')[2]))
+            elif line.startswith('D3D11 adapter'):
+                adapters.append(line.strip())
+    require(first > 0 and count > 0 and len(presented) == count, 'invalid or incomplete capture window')
+    window = list(range(first, first + count))
+    require(adapters and presented == launch['capture_expected'] == window and
+            [row['scene_serial'] for row in world] == window and all(row['presentation_tracking']
+            and row['world_bytes'] == 512 * 448 * 4 for row in world), 'missing adapter or presented capture')
+    files = {}
+    for index, serial in enumerate(window):
+        name = capture.name if index == 0 else f'{capture.stem}.scene-{serial}.rgba'
+        for path in (device / name, device / (name + '.world.rgba')):
+            require(path.stat().st_size == 512 * 448 * 4, 'incomplete RGBA readback')
+            files[path.name] = cpu.digest(path)
+    return dict(status='verified-device-replay', build=launch['source_commit'], comparison=comparison,
+                route=launch['route'], last_player_hp=actual[max(actual)]['hp'][0], adapter=adapters,
+                terminal={k: term[k] for k in ('ticks', 'room', 'frontier', 'scene_frames_presented',
+                          'movie_frames_presented', 'world_packets_submitted', *graphics_errors)},
+                captured_presentations=presented, capture_basename=capture.stem, capture_files=files)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--cpu', type=Path, required=True)
+    parser.add_argument('--device', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        proof = verify(args.cpu, args.device)
+        with args.output.open('x', encoding='utf-8') as stream:
+            json.dump(proof, stream, indent=2)
+            stream.write('\n')
+    except (KeyError, ValueError, OSError) as error:
+        parser.exit(1, str(error) + '\n')
+
+
+if __name__ == '__main__':
+    main()

@@ -61,11 +61,14 @@ def device_replay_capture(proof, directory, layer, scene):
             any(type(serial) is not int or serial <= 0 or serial != presented[0] + i
                 for i, serial in enumerate(presented))):
         raise ValueError("No consecutive presented device captures")
+    base = proof.get("capture_basename", "screen")
+    if not isinstance(base, str) or base in ("", ".", "..") or any(c in base for c in ("/", "\\", ":", "\x00")):
+        raise ValueError("Invalid capture basename")
     candidates = {}
     for index, serial in enumerate(presented):
         if scene is not None and serial != scene:
             continue
-        name = "screen.rgba" if index == 0 else f"screen.scene-{serial}.rgba"
+        name = f"{base}.rgba" if index == 0 else f"{base}.scene-{serial}.rgba"
         if layer == "world":
             name += ".world.rgba"
         candidates[serial] = name, proof["capture_files"][name]
