@@ -107,6 +107,111 @@ class RecordedCaseTests(unittest.TestCase):
         path.write_text(json.dumps(process))
         return path
 
+    def retained_peripheral_reference(self):
+        self.configure_peripheral()
+        self.peripheral_fixture()
+        CASE.replay(self.args)
+        self.args.reference = self.args.destination
+        self.args.destination = self.root / 'retained'
+        self.args.through_tick = 3
+
+    def test_authenticated_peripheral_prefix_replays_without_shortening_audio(self):
+        self.retained_peripheral_reference()
+        with patch.object(CASE.sound_exit_schedule, 'prepare', return_value={}) as prepare:
+            CASE.replay(self.args)
+        proof = json.loads((self.args.destination/'verification.json').read_text())
+        self.assertEqual(proof['compared'], {'raw':3, 'state':3})
+        self.assertEqual(proof['peripheral_input']['retained_prefix_polls'], 1)
+        self.assertEqual(prepare.call_args.kwargs['through_tick'], 3)
+
+    def test_retained_extra_preserves_waits_until_actual_frame_variant(self):
+        self.audio_input_boundary_fixture(peripheral_tick=3)
+        CASE.replay(self.args)
+        self.args.reference = self.args.destination
+        self.args.destination = self.root/'retained-audio-variant'
+        self.args.through_tick = 3
+        variant = self.tape.read_text().splitlines()
+        variant[4] = variant[4].replace('4 0 ', '4 1 ', 1)
+        self.args.variant_tape = self.root/'retained-variant.txt'
+        self.args.variant_tape.write_text('\n'.join(variant)+'\n')
+        self.program.write_text(self.program.read_text().replace('variant=None', 'variant=5'))
+        original = CASE.sound_exit_schedule.prepare
+        with patch.object(CASE.sound_exit_schedule, 'prepare', wraps=original) as prepare:
+            CASE.replay(self.args)
+        self.assertEqual(prepare.call_args.kwargs['through_tick'], 4)
+        self.assertEqual(json.loads((self.args.destination/'verification.json').read_text())['compared'],
+                         {'raw':3, 'state':3})
+
+    def test_retained_prefix_and_new_tail_poll_are_distinguished(self):
+        self.retained_peripheral_reference()
+        self.extra.write_text(self.extra.read_text() + '4 1 1 1 0 0 0 0 0 0 0 1\n')
+        self.args.destination.mkdir()
+        owner = CASE.peripheral_module.PeripheralTape(CASE.watch.raw_record)
+        try:
+            metadata = owner.prepare(self.args, self.args.destination, {}, 4)
+            self.assertEqual(metadata['retained_prefix_polls'], 1)
+            self.assertEqual(owner.first_changed_tick, 4)
+        finally:
+            owner.close()
+
+    def test_authenticated_ordinary_poll_keeps_original_source_hashes(self):
+        self.configure_peripheral(origin='ordinary-window')
+        self.args.peripheral_input_source = self.ordinary_peripheral_source()
+        self.peripheral_fixture()
+        CASE.replay(self.args)
+        self.args.reference = self.args.destination
+        self.args.destination = self.root/'ordinary-retained'
+        self.args.through_tick = 3
+        CASE.replay(self.args)
+        proof = json.loads((self.args.destination/'verification.json').read_text())['peripheral_input']
+        self.assertEqual(proof['retained_prefix_polls'], 1)
+        self.assertEqual(proof['source']['process_sha256'], CASE.digest(self.args.peripheral_input_source))
+
+    def test_retained_peripheral_requires_receipt_trace_payload_and_provenance(self):
+        self.retained_peripheral_reference()
+        ref = self.args.reference
+        files = {p: p.read_bytes() for p in ref.iterdir() if p.is_file()}
+        for kind in ('missing-proof', 'trace', 'comparison', 'consumption', 'tape', 'origin', 'omission'):
+            with self.subTest(kind=kind):
+                for p, data in files.items():
+                    p.write_bytes(data)
+                self.configure_peripheral()
+                self.args.destination = self.root / ('invalid-' + kind)
+                if kind == 'missing-proof':
+                    (ref/'verification.json').unlink()
+                elif kind in ('trace', 'comparison', 'tape'):
+                    path = ref / {'trace':'stderr.log','comparison':'comparison.json','tape':'peripheral-input.txt'}[kind]
+                    path.write_bytes(path.read_bytes() + b'changed')
+                elif kind == 'consumption':
+                    path = ref/'verification.json'
+                    proof = json.loads(path.read_text())
+                    proof['peripheral_input']['poll_results'][0]['status'] = 2
+                    path.write_text(json.dumps(proof))
+                elif kind == 'origin':
+                    self.args.peripheral_input_origin = 'ordinary-window'
+                    self.args.peripheral_input_source = self.ordinary_peripheral_source()
+                elif kind == 'omission':
+                    self.extra.write_bytes(b'')
+                with patch.object(CASE.subprocess, 'Popen') as spawn:
+                    with self.assertRaises((ValueError, FileNotFoundError)):
+                        CASE.replay(self.args)
+                    spawn.assert_not_called()
+                self.args.peripheral_input_source = None
+
+    def test_retained_peripheral_rejects_changed_tick_ordinal_and_every_control(self):
+        self.retained_peripheral_reference()
+        row = list(map(int, self.extra.read_text().split()))
+        for column in range(12):
+            with self.subTest(column=column):
+                changed = row.copy()
+                changed[column] = 2 if column == 0 else (1 if row[column] == 0 else 0)
+                self.extra.write_text(' '.join(map(str, changed)) + '\n')
+                self.args.destination = self.root / ('changed-' + str(column))
+                with patch.object(CASE.subprocess, 'Popen') as spawn:
+                    with self.assertRaises(ValueError):
+                        CASE.replay(self.args)
+                    spawn.assert_not_called()
+
     def test_peripheral_environment_and_old_launch_are_never_inherited(self):
         launch_path = self.ref/'launch.json'
         launch = json.loads(launch_path.read_text())

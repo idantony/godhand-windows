@@ -248,8 +248,8 @@ def _replay(args, peripheral):
     sound_exit_through = int(cmd[4])
     if variant_tick is not None:
         sound_exit_through = min(sound_exit_through, variant_tick - 1)
-    if peripheral.expected:
-        sound_exit_through = min(sound_exit_through, peripheral.expected[0][0])
+    if peripheral.first_changed_tick is not None:
+        sound_exit_through = min(sound_exit_through, peripheral.first_changed_tick)
     sound_exit_metadata = sound_exit_schedule.prepare(
         ref, trial, launch, environment, through_tick=sound_exit_through, extend=True)
     recorded.update(sound_exit_metadata)

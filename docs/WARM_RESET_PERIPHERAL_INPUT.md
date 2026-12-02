@@ -86,7 +86,16 @@ It archives the exact extra file and source logs, hashes them, holds source
 identities through execution, and checks the original and copies before/after.
 Inherited environment or a prior launch's extra file is always removed.
 
-All nonempty extra events must follow `--through-tick` and fit `--tick-cap`.
+New extra events must follow `--through-tick` and fit `--tick-cap`.
+An explicitly supplied tape may retain events inside the strict prefix only when
+the reference launch, successful verification receipt, archived tape and hashed
+trace prove exactly the same tick, ordinal, controls and recording provenance.
+The runner rereads their actual raw/state-bound polls and successful outcomes;
+missing, changed or omitted prefix events reject before launch. These retained
+events are compared inputs, not a new branch boundary: they do not shorten the
+old audio WAIT schedule. The new receipt records their count and the reference
+evidence hashes. This preserves an authored-test origin as authored; it never
+turns it into a historical ordinary-window observation.
 They have their own expected/observed counts and actual poll results; they add
 zero historical frame-input samples. Old sound-exit contexts are retained up to the first actual changed input.
 WAIT N precedes the state N+1 task completion: a changed ordinary frame input V
