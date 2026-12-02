@@ -19,7 +19,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
  const uint8_t *data=s->b.resource;
  size_t n=s->b.resource_bytes;
  const size_t o=s->sequence_offset;
- int borrowed=0;
+ int borrowed=0,literal_core_origin=0;
  if(gh_enemy_entry_model_is_registered(m)||gh_enemy_entry_model_is_registered_heavy(m)){
   const gh_object_view *resource=&m->enemy_entry->resource;
   if(!resource->bytes||data!=resource->bytes||n!=resource->file_extent||
@@ -67,16 +67,22 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
     * the R102 type-200 actor can use an exchanged EM02 resource. */
    const int escape=entry->request.dependency_kind==0x200&&
       !entry->request.dependency_flags&&state==0x00013900u;
+   /* 11BAF8's phase4 bind becomes phase5 while consuming C90/C94.
+    * This is ordinary SEQ provenance, not C88's special impact permission. */
+   const int paired_release=m->work->room==0x102&&state==0x00050801u&&
+      entry->request.dependency_kind==0x20a&&!entry->request.dependency_flags&&
+      entry->request.entry_number==2&&entry->request.appearance==5;
    const int long_grab=gh_enemy_entry_model_is_default_counter(owner)&&
       entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
       !w(owner->root.bytes+0x6ec)&&
       (state==0x00010b01||state==0x00030b01||state==0x00070b01);
-   const size_t row=escape?0x538:short_grab?0x520:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
-   if((!short_grab&&!long_grab&&!escape)||!span(resource->file_extent,row,8)||
+   const size_t row=paired_release?0xc90:escape?0x538:short_grab?0x520:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
+   if((!short_grab&&!long_grab&&!escape&&!paired_release)||!span(resource->file_extent,row,8)||
       s->motion.offset!=w(data+row)||s->sequence_offset!=w(data+row+4)||
-      s->start_frame_bits||s->flags||s->blend_frames!=(long_grab&&state==0x00070b01?3:0))return 0;
+      s->start_frame_bits||s->flags||s->blend_frames!=((long_grab&&state==0x00070b01)||paired_release?3:0))return 0;
    /* Allocation padding is not authored SEQ data. */
    n=resource->file_extent;
+   literal_core_origin=escape||paired_release;
   }else if(s->b.borrowed_resource_handle||s->b.borrowed_resource_entry||s->b.borrowed_resource_pools||gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||
      m->script.bytes!=md.bytes||m->script.size!=md.size)return 0;
   if(!span(n,s->motion.offset,4)||memcmp(data+s->motion.offset,"mtb3",4))return 0;
@@ -90,6 +96,10 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
  if(count>(n-table)/12||s->sequence_index>=count||r->sequence_record_index!=s->sequence_index)return 0;
  const uint8_t *record=data+table+s->sequence_index*12;
  if(memcmp(record,r->sequence_record,12)||s->sequence_source_flags!=record[6])return 0;
+ /* The authored 538 and C90 records use literal CORE programs with no remap or
+  * variations. A copied/changed request cannot claim a different cue. */
+ if(literal_core_origin&&(r->part||r->bank||r->program!=(int16_t)h(record+2)||
+    h(record+4)||record[6]||w(record+8)))return 0;
  if(borrowed&&(count!=1||r->part||r->bank||r->program!=0x11c||
     w(record)!=0x011c0019u||w(record+4)||w(record+8)))return 0;
  *out=(gh_sequence_sound_proof){.model=m,.resource=data,.resource_bytes=n,
