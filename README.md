@@ -1140,3 +1140,23 @@ state. The runner hashes the disc once per replay and keeps its handle open.
 比较结果 `comparison.json` 记录两次停在哪个对象、越过旧采样点后的首次更新和血量。
 判断玩法进展时可同时查看各字段的首次差异与场景帧偏移。进程退出、输入校验和终态
 见 `verification.json`。每次回放校验镜像时仅读取一遍，并持续持有文件句柄。
+
+To freeze the current clean committed source without maintaining overlay lists:
+
+```powershell
+python -B tools/freeze-source.py --clean-git-head --destination E:/godhand_windows/.work/verification/FRESH/source
+```
+
+This opt-in mode inventories tracked authored files from HEAD, requires no
+tracked changes or nonignored untracked files, and verifies HEAD/tree and Git
+blob identities before and after copying. It additionally checks worktree
+bytes against Git clean/EOL rules even for assume-unchanged files. Authored
+inputs use the public source scope and binary/size rules. The receipt retains
+HEAD, tree, blob identities, exact copied source SHA256 and verification status.
+Committed additions and deletions need no manual overlay list.
+`reference/.gitkeep` is recorded as a borrowed tracked path, rather than a
+missing authored file. Existing tool/reference junction and disc-baseline
+rules remain in use; ignored private trees are not enumerated or copied.
+This flag cannot be combined with base/overlay/rebase options. Existing modes
+retain their behavior. A concurrent change leaves failed scratch without a
+successful snapshot receipt; retry with a fresh destination.

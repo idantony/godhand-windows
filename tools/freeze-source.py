@@ -7,6 +7,7 @@ Original game data/tool installations are borrowed through read-only usage.
 import argparse
 import datetime
 import hashlib
+import importlib.util
 import json
 from pathlib import Path, PurePosixPath
 import shutil
@@ -118,9 +119,57 @@ def normalized_hash(value, name, *, optional=False):
     return value.lower()
 
 
+def clean_head_inputs(project):
+    """Inventory only Git-visible paths; never recurse into ignored resources."""
+    def git(*args, **kwargs):
+        return subprocess.check_output(['git', *args], cwd=project, **kwargs)
+    head = git('rev-parse', '--verify', 'HEAD').decode().strip()
+    tree = git('rev-parse', 'HEAD^{tree}').decode().strip()
+    if git('status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=none'):
+        raise ValueError('Clean Git HEAD mode requires no tracked changes or nonignored untracked files')
+    spec = importlib.util.spec_from_file_location('freeze_public_scope', Path(__file__).with_name('check-public-tree.py'))
+    scope = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(scope)
+    paths, blobs, borrowed = {}, {}, []
+    for row in git('ls-tree', '-r', '-z', head).split(b'\0'):
+        if not row:
+            continue
+        meta, encoded = row.split(b'\t', 1)
+        mode, kind, oid = meta.split()
+        name = encoded.decode('utf-8')
+        relative = PurePosixPath(name)
+        if name == 'reference/.gitkeep':
+            borrowed.append(name)
+            continue
+        if (mode not in (b'100644', b'100755') or kind != b'blob'
+                or not (name in scope.ROOT_FILES or relative.parts[0] in scope.PREFIXES)
+                or relative.suffix.lower() in scope.BINARY_SUFFIXES
+                or name.endswith(('_evidence.json', '/validation.json'))
+                or relative.is_absolute() or '..' in relative.parts or '\\' in name):
+            raise ValueError('Non-authored tracked input in clean Git HEAD: ' + name)
+        path = project / name
+        if not path.is_file() or project not in path.resolve().parents:
+            raise ValueError('Missing or escaped authored input: ' + name)
+        if path.stat().st_size > 1024 * 1024 or b'\0' in path.read_bytes():
+            raise ValueError('Binary or oversized authored input: ' + name)
+        paths[name] = path
+        blobs[name] = oid.decode()
+    names = sorted(paths)
+    # Git's clean/EOL rules bind worktree bytes to HEAD, including files marked
+    # assume-unchanged. A single batch avoids spawning once per source file.
+    hashed = git('hash-object', '--stdin-paths', input=(''.join(
+        json.dumps(name, ensure_ascii=False) + '\n' for name in names)).encode('utf-8')).decode().splitlines()
+    if hashed != [blobs[name] for name in names]:
+        raise ValueError('Authored worktree bytes do not match clean Git HEAD')
+    return paths, dict(head=head, tree=tree, authored_git_blobs=blobs,
+                       borrowed_tracked_paths=borrowed)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--destination", type=Path, required=True)
+    parser.add_argument("--clean-git-head", action="store_true",
+                        help="Freeze exactly the current clean tracked authored HEAD; reject dirty/untracked inputs")
     parser.add_argument("--base-snapshot", type=Path, help="Reuse exact authored inputs from an immutable snapshot")
     parser.add_argument("--overlay", action="append", default=[], help="Explicit authored E: path replacing/adding a base input; repeatable")
     parser.add_argument("--overlay-bundle", type=Path, action="append", default=[],
@@ -133,6 +182,15 @@ def main():
     if SCRATCH not in destination.parents or destination.exists():
         parser.error("Destination must be a new directory below the project's active work root")
     frozen_files = {}
+    git_head = None
+    if args.clean_git_head:
+        if args.base_snapshot or args.overlay or args.overlay_bundle or args.rebase_dependency:
+            parser.error('--clean-git-head cannot be combined with base/overlay/rebase options')
+        try:
+            head_paths, git_head = clean_head_inputs(PROJECT)
+        except (ValueError, subprocess.CalledProcessError) as error:
+            parser.error(str(error))
+        frozen_files.update((path, digest(path)) for path in head_paths.values())
 
     def require_frozen():
         for source, expected in frozen_files.items():
@@ -167,6 +225,8 @@ def main():
             if name.startswith(("reference/", ".tools/", "analysis/")) or not candidate.is_file():
                 parser.error("Overlay must be an existing authored input")
             paths[name] = candidate
+    elif args.clean_git_head:
+        paths = head_paths
     else:
         if args.overlay or args.overlay_bundle:
             parser.error("Overlays require --base-snapshot")
@@ -299,6 +359,18 @@ def main():
         receipt["frozen_overlay_bundles"] = bundles
     if rebased:
         receipt["rebased_dependencies"] = rebased
+    if git_head is not None:
+        try:
+            final_paths, final_head = clean_head_inputs(PROJECT)
+        except (ValueError, subprocess.CalledProcessError) as error:
+            raise SystemExit('Clean Git HEAD changed during freeze: ' + str(error))
+        require_frozen()
+        if final_head != git_head or set(final_paths) != set(paths):
+            raise SystemExit('Clean Git HEAD changed during freeze')
+        receipt['freezer'] = dict(path=str(Path(__file__).resolve()), sha256=digest(Path(__file__)))
+        receipt['clean_git_head'] = dict(git_head, verified=True,
+            verification='Git-clean before/after; authored clean-filter blob IDs match HEAD; source/copy SHA256 match',
+            source_file_count=len(copied))
     (analysis / "source-snapshot.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(str(destination))
 
