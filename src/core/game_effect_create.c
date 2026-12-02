@@ -545,6 +545,14 @@ static int r100_slide_actor(const gh_title_player_view *actor)
     actor->bytes[0x1650]==3&&w(actor->bytes+0x16c4)==9;
 }
 
+static int r102_slide_actor(const gh_title_player_view *actor)
+{
+ return actor&&actor->bytes&&actor->size>=0x1978&&actor->original_vtable214==0x4479c8&&
+    w(actor->bytes+0x214)==0x4479c8&&(w(actor->bytes+0x2fc)>>16)==0x202&&
+    w(actor->bytes+0x564)==0x20a&&(w(actor->bytes+0x640)&0xffffu)==2&&
+    actor->bytes[0x1650]==5&&actor->bytes[0x1651]==2&&!w(actor->bytes+0x16c4);
+}
+
 static unsigned em0a_slide_phase(unsigned group)
 {
  return group==0x15||group==0x1f?1:group==0x16?3:group==0x17?5:7;
@@ -2493,20 +2501,22 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
     registered==&entry->object;
 }
 
-/* Original R100 kind202/20A selects EM02 MD occurrence2. Keep the actual
- * entry/resource/room registration, including while the AI changes phase. */
+/* Both authenticated kind202/20A placements use EM02 MD occurrence2.
+ * Keep registration independent of mutable action/phase for live effects. */
 static int r100_slide_owner(const gh_actor_model *model,const gh_title_player_view *actor,
     unsigned member)
 {
- if(!r103_em0a_slide_rows(member)||!r100_slide_actor(actor)||!model)return 0;
+ const int r102=r102_slide_actor(actor);
+ if(!r103_em0a_slide_rows(member)||(!r100_slide_actor(actor)&&!r102)||!model)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  if(!entry||model!=&entry->initialize.model.model||model->native_identity!=model||
-    !model->ready||!model->parts_ready||!entry->b.work||entry->b.work->room!=0x100||
+    !model->ready||!model->parts_ready||!entry->b.work||entry->b.work->room!=(r102?0x102:0x100)||
     !entry->b.pools||model->work!=entry->b.work||model->pools!=entry->b.pools||!entry->handle||
     actor!=&entry->object.view||model->root.bytes!=actor->bytes||model->root.size!=actor->size||
     model->root.alias_f0!=actor->alias_f0||model->root.original_vtable214!=0x4479c8||
     entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x20a||
-    entry->request.entry_number||entry->request.dependency_flags||
+    entry->request.entry_number!=(unsigned)(r102?2:0)||entry->request.dependency_flags||
+    (r102&&(entry->request.appearance!=5||!gh_enemy_entry_model_is_registered(model)))||
     entry->initialize.model.resource!=entry->resource.bytes||entry->resource.kind!=0x202||
     !entry->resource.bytes||!entry->resource.file_extent_known||
     entry->resource.file_extent>entry->resource.size||entry->initialize.model.occurrence!=2)return 0;
@@ -2619,7 +2629,7 @@ static int r100_slide_source_bound(const gh_game_effects *owner,const gh_effect_
 static int r100_slide_esp_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
 {
  if(!owner||!owner->native||owner->native->owner!=owner||!v||!v->payload||
-    v->payload_size!=0x400||!r100_slide_actor(v->actor)||v->actor!=v->selector||
+    v->payload_size!=0x400||(!r100_slide_actor(v->actor)&&!r102_slide_actor(v->actor))||v->actor!=v->selector||
     !v->record.bytes||v->record.size!=0x2f0||v->type!=v->record.bytes[0x133])return 0;
  const uintptr_t base=(uintptr_t)owner->native->esp,at=(uintptr_t)v->payload;
  if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
@@ -3958,7 +3968,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  const uint32_t attack_profile=w(source.payload+0x18c);
  const int r100_slide=r100_slide_source_bound(e,&source);
  if((attack_profile&0xffffu)==0x58&&r103_em0a_slide_rows(attack_profile>>16)&&
-    r100_slide_actor(source.actor)&&!r100_slide){*f=0x2faa88;return GH_EFFECT_UNSUPPORTED;}
+    (r100_slide_actor(source.actor)||r102_slide_actor(source.actor))&&!r100_slide){*f=0x2faa88;return GH_EFFECT_UNSUPPORTED;}
  const int attack=(((attack_profile&0xffffu)==0x58&&
     (r103_em0a_slide_rows(attack_profile>>16)||r103_pincer_effect_rows(attack_profile>>16)))||
     child==9||child==0x12||child==0x1a||child==0x20||
@@ -3982,7 +3992,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
     gh_effect_r101_door_break_part_is_bound(source.record,source.actor,source.selector)||
     gh_effect_r200_catapult_part_is_bound(source.record,source.actor,source.selector);
  const int devil=gh_effect_devil_emitter_is_bound(e,&source);
- const int bound=devil||enemy_light||emad||stamp19||weapon||player_attachment||attack||knock||death_ground||player_heat_root||gh_effect_r103_slide_camera_emitter_is_bound(&source)||
+ const int bound=devil||enemy_light||emad||stamp19||weapon||player_attachment||attack||knock||death_ground||player_heat_root||r100_slide||gh_effect_r103_slide_camera_emitter_is_bound(&source)||
     sprite_binding(source.record,source.actor,source.selector);
  if((!bound&&(source.actor||source.selector))||((event_part||devil)?(!source.model||!source.part):(source.model||source.part))){*f=0x2faa88;return GH_EFFECT_UNSUPPORTED;}
  unsigned i;for(i=0;i<1024;i++)if(!(w(b->esp+0x100000+(i>>5)*4)&(UINT32_C(0x80000000)>>(i&31))))break;if(i==1024)return GH_EFFECT_OK;
