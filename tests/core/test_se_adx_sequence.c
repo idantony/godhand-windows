@@ -165,7 +165,7 @@ static void check_started(const gh_se_voice_engine *voices,uint32_t handle,int16
 static void exercise(gh_se_voice_engine *voices,gh_sound_control *control)
 {
     uint32_t unknown=0;
-    CHECK(gh_se_voice_request_origin(voices,2,0x34,-1,-1,0,0,&unknown)==GH_VOICE_UNSUPPORTED&&
+    CHECK(gh_se_voice_request_origin(voices,2,0x37,-1,-1,0,0,&unknown)==GH_VOICE_UNSUPPORTED&&
         !unknown&&gh_se_voice_frontier(voices)==0x2cb8a0);
     const uint32_t first=request(voices,0x32),second=request(voices,0x33);
     CHECK(!transport.count&&voice_info(voices,first).pending&&voice_info(voices,second).pending);
@@ -305,6 +305,11 @@ static void check_gate_clip(gh_se_voice_engine *voices,gh_audio_registry *regist
     CHECK(voice_info(voices,handle).pending&&gh_se_voice_external_adx_nodes(voices)==1);
     uint32_t duplicate=99;
     CHECK(!gh_se_voice_request_origin(voices,2,test->program,-1,-1,0,0,&duplicate)&&!duplicate);
+    if(!strcmp(archive,"se/r100.afs")&&test->program==0x34){
+        transport.fail_next=1;
+        CHECK(gh_se_voice_update(voices)==GH_VOICE_PLATFORM&&transport.count==submitted&&
+              voice_info(voices,handle).pending&&gh_se_voice_external_adx_nodes(voices)==1);
+    }
     const gh_voice_status update=gh_se_voice_update(voices);
     if(update)fprintf(stderr,"sequence %s program %x status %u frontier %08x\n",archive,test->program,update,gh_se_voice_frontier(voices));
     CHECK(!update&&transport.count==submitted+1);
@@ -1185,6 +1190,7 @@ int main(int argc,char **argv)
     gh_se_voice_destroy(voices);
     const gate_clip_case gate_clips[]={
         {0x0d,2,1,2,49,159744,108166,96079},
+        {0x34,8,4,1,48,346112,48802,86637},
         {0x35,10,5,1,48,395264,56218,99818},
         {0x36,12,6,1,49,452608,44248,78542}
     };

@@ -322,6 +322,50 @@ static gh_r100_script_status at2_payload(gh_r100_live_task *s)
     return end_soft_event(s); /* REL28D8 */
 }
 
+/* Original REL2384..245C: the existing western pair, not SetEm/spawn.
+ * Preserve the authored order, deferred Goto1 and the 15-frame stagger. */
+static gh_r100_script_status west_pair_payload(gh_r100_live_task *s)
+{
+    gh_r100_script_status status;
+    if(s->west_pair_stage==0){status=start_soft_event(s);if(status)return status;++s->west_pair_stage;}
+    if(s->west_pair_stage==1){status=set_room_camera(s,"A02");if(status)return status;++s->west_pair_stage;}
+    if(s->west_pair_stage==2){status=program_se(s,0x34);if(status)return status;++s->west_pair_stage;}
+    if(s->west_pair_stage==3){status=center(s,15,s->west_pair_destination);if(status)return status;++s->west_pair_stage;}
+    if(!s->b.enemies||!*s->b.enemies)return fail(s,0x295bc0,GH_R100_SCRIPT_UNSUPPORTED);
+    const gh_enemy_ems *owner=*s->b.enemies;
+    uint32_t pc=0;
+    while(s->west_pair_stage<6){
+        const uint8_t stamp=(uint8_t)(10+s->west_pair_stage-4);
+        gh_actor_motion_status result=gh_enemy_ems_set_stamp_suspend_00295bc0(owner,s->b.init,stamp,0,&pc);
+        if(result)return fail(s,pc?pc:0x295bc0,GH_R100_SCRIPT_UNSUPPORTED);
+        ++s->west_pair_stage;
+    }
+    if(s->west_pair_stage==6){
+        if(gh_enemy_ems_start_stamp_action_00295ce8(owner,s->b.init,11,&pc))return fail(s,pc?pc:0x295ce8,GH_R100_SCRIPT_UNSUPPORTED);
+        ++s->west_pair_stage;
+    }
+    if(s->west_pair_stage==7){
+        if(gh_enemy_ems_set_stamp_goto_timed_00295f80(owner,s->b.init,11,s->west_pair_destination,1,0,0x497423feu,&pc))
+            return fail(s,pc?pc:0x295f80,GH_R100_SCRIPT_UNSUPPORTED);
+        ++s->west_pair_stage;
+    }
+    if(s->west_pair_stage==8){
+        if(gh_task_threads_sleep(s->b.threads,15))return fail(s,0x2d5aa0,GH_R100_SCRIPT_THREAD);
+        ++s->west_pair_stage;
+    }
+    if(s->west_pair_stage==9){
+        if(gh_enemy_ems_start_stamp_action_00295ce8(owner,s->b.init,10,&pc))return fail(s,pc?pc:0x295ce8,GH_R100_SCRIPT_UNSUPPORTED);
+        ++s->west_pair_stage;
+    }
+    if(s->west_pair_stage==10){
+        if(gh_enemy_ems_set_stamp_goto_timed_00295f80(owner,s->b.init,10,s->west_pair_destination,1,0,0x497423feu,&pc))
+            return fail(s,pc?pc:0x295f80,GH_R100_SCRIPT_UNSUPPORTED);
+        ++s->west_pair_stage;
+    }
+    if(s->west_pair_stage==11){status=wait_camera(s);if(status)return status;++s->west_pair_stage;}
+    return end_soft_event(s);
+}
+
 gh_r100_script_status gh_r100_battle_tail_00001e80(gh_r100_live_task *s)
 {
     if(!s||s->entry!=0x1bd0||s->battle_stage!=2||s->battle_spawn_index!=8)
@@ -630,6 +674,7 @@ static gh_r100_script_status watch(gh_r100_live_task *s)
         }
         return at3_payload(s);
     case 0x2288:case 0x2198:{
+        if(s->entry==0x2288&&s->west_pair_stage)return west_pair_payload(s);
         status=event_ready(s,&ready);
         if(status||!ready)return status;
         status=hit(s,s->entry==0x2288?7:8,&triggered);
@@ -645,7 +690,7 @@ static gh_r100_script_status watch(gh_r100_live_task *s)
         status=active(s,a,&ready);if(status)return status;
         if(!ready){status=active(s,b,&ready);if(status)return status;}
         if(ready){s->finished=1;return GH_R100_SCRIPT_OK;}
-        return fail(s,0x2c39b0,GH_R100_SCRIPT_UNSUPPORTED);
+        return west_pair_payload(s);
     }
     case 0x15b0:{
         const gh_game_title_player *a;
