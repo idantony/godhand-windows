@@ -3403,13 +3403,30 @@ static int registered_released_formation_owner(const gh_enemy202_move *s,const u
         resource->file_extent>=0x700&&s->runtime.motion->b.resource_bytes==resource->file_extent;
 }
 
+static int registered_unarmed_destination_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_actor *enemy=s->enemy;
+    const gh_enemy_entry *entry=&enemy->entry;
+    const gh_actor_motion *motion=&enemy->motion.motion;
+    const uint32_t dependency=word(p+0x564);
+    return word(p+0x16c4)==1&&registered_motion(&s->runtime)&&
+        entry==s->runtime.entry&&entry->object.view.bytes==p&&
+        entry->request.object_kind==0x202&&!entry->request.dependency_flags&&
+        entry->request.dependency_kind==dependency&&
+        (dependency==0x200||dependency==0x202||dependency==0x203)&&
+        entry->resource.kind==0x202&&entry->resource.file_extent_known&&
+        entry->resource.file_extent<=entry->resource.size&&
+        motion->b.resource_bytes==entry->resource.file_extent&&!word(p+0x6ec)&&
+        !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers);
+}
+
 static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,float distance)
 {
     const unsigned room=s->enemy->b.entry.work->room,stamp=half(p+0x640);
     const int released=registered_released_formation_owner(s,p)&&!p[0x2f7]&&
         ((half(p+0x2f4)==0&&p[0x2f6]<=2)||(half(p+0x2f4)==0x600&&p[0x2f6]<=1));
     return isfinite(distance)&&distance>=0&&distance<=144.0f&&
-        (released||(word(p+0x564)==0x203&&((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
+        (released||registered_unarmed_destination_owner(s,p)||(word(p+0x564)==0x203&&((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
          (room==0x101&&stamp==13&&p[0x1650]==0)||r103_arena_em03(&s->enemy->entry)||
          r102_em03_stamp8(s->enemy->b.entry.work,p))));
 }
@@ -6286,16 +6303,8 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     /* Original mode1 (the deferred 295F80 destination) shares this handler
      * across registered unarmed defaults. 436690 selects 218FC4, whose
      * dependency table selects B0/B4 or 650/654, not the mode0 walk rows. */
-    const int registered_destination=mode==1&&registered_motion(&s->runtime)&&
-        &enemy->entry==s->runtime.entry&&enemy->entry.object.view.bytes==p&&
-        enemy->entry.request.object_kind==0x202&&!enemy->entry.request.dependency_flags&&
-        enemy->entry.request.dependency_kind==dependency&&
-        (dependency==0x200||dependency==0x202||dependency==0x203)&&
-        enemy->entry.resource.kind==0x202&&enemy->entry.resource.file_extent_known&&
-        enemy->entry.resource.file_extent<=enemy->entry.resource.size&&
-        motion->b.resource_bytes==enemy->entry.resource.file_extent&&
-        ((half(p+0x2f4)==0x1300&&p[0x2f6]<=1&&!p[0x2f7])||destination_resume)&&!word(p+0x6ec)&&
-        !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers);
+    const int registered_destination=registered_unarmed_destination_owner(s,p)&&
+        ((half(p+0x2f4)==0x1300&&p[0x2f6]<=1&&!p[0x2f7])||destination_resume);
     const int explosive_escape=mode==7&&r101_arena_em0f(enemy)&&p[0x2f7]<=1;
     const int r105=mode==2&&r105_battle_enemy(work,p);
     const int area11=work->room==0x102&&mode==2&&
