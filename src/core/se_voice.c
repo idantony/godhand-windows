@@ -4700,6 +4700,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       !origin->source_flags&&!origin->variations&&gh_enemy_entry_model_is_registered(model)&&
       origin->resource==model->enemy_entry->resource.bytes){
     const gh_actor_motion *motion=model->motion_owner;
+    if(motion&&motion->b.model==model&&r102_em0a_voice_actor(v)&&
+       gh_actor_motion_bound_em0a_standing_death(motion)&&
+       origin->resource_bytes==motion->b.resource_bytes&&origin->sequence_offset==motion->sequence_offset)
+     v->sequence_landing_impact=1;
     if(!origin->record_index&&r102_em0a_voice_actor(v)&&w(model->root.bytes+0x2f4)==0x00071900u&&
        origin->resource_bytes>=0x9b0&&origin->sequence_offset==w(origin->resource+0x9ac))
      v->sequence_landing_impact=1;
