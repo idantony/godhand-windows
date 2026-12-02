@@ -67,7 +67,7 @@ def matching_builds(snapshot, cpu_receipt, device_receipt):
     return exe, receipt, cpu_build['executable_sha256'], head, len(shared)
 
 
-def run(reference, receipt, snapshot, destination, first, count, idle_seconds):
+def run(reference, receipt, snapshot, destination, first, count, idle_seconds, stage_timing=False):
     reference, receipt, snapshot, destination = (p.resolve() for p in (reference, receipt, snapshot, destination))
     require(reference != destination and reference not in destination.parents, 'destination overlaps the CPU case')
     require(math.isfinite(idle_seconds) and idle_seconds > 0, 'idle timeout must be positive')
@@ -108,6 +108,8 @@ def run(reference, receipt, snapshot, destination, first, count, idle_seconds):
         env = {k: v for k, v in os.environ.items() if not k.startswith('GODHAND_')}
         env['GODHAND_QA_MOVIE0_POLL_SCHEDULE'] = str(movie)
         env['GODHAND_TEST_VOLUME_PERCENT'] = '10'
+        if stage_timing:
+            env['GODHAND_TRACE_STAGE_TIMING'] = '1'
         waits = proof.sound_exit.prepare(reference, destination, launch, env, extend=False)
         record = dict(command=command, cpu_case=str(reference), source_commit=head, shared_source_files=shared,
                       route='Recorded empty-card New Game', build_receipt=str(receipt), build_receipt_sha256=cpu.digest(receipt),
@@ -154,10 +156,11 @@ def main():
     parser.add_argument('--capture-frame', type=int, required=True)
     parser.add_argument('--capture-count', type=int, default=1)
     parser.add_argument('--idle-timeout', type=float, default=150, help='seconds without a new native game tick')
+    parser.add_argument('--stage-timing', action='store_true', help='record opt-in aggregate native stage wall/CPU timing')
     args = parser.parse_args()
     try:
         result = run(args.reference, args.receipt, args.snapshot, args.destination,
-                     args.capture_frame, args.capture_count, args.idle_timeout)
+                     args.capture_frame, args.capture_count, args.idle_timeout, args.stage_timing)
         print(json.dumps(result['terminal']))
     except (KeyError, TypeError, OSError, ValueError) as error:
         parser.exit(1, str(error) + '\n')

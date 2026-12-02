@@ -191,16 +191,39 @@ class InputPins:
 
 
 def run(reference, receipt_path, destination, timeout=300, match_movie_polls=False, variant_tape=None,
-        sound_exit_reference=None):
+        sound_exit_reference=None, tick_cap=None, window_cadence=False):
     pins = InputPins()
     try:
         return _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape,
-                    sound_exit_reference)
+                    sound_exit_reference, tick_cap, window_cadence)
     finally:
         pins.close()
 
 
-def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape, sound_exit_reference):
+def bounded_command(command, tick_cap):
+    command = list(command)
+    if tick_cap is None:
+        return command, {}
+    if type(tick_cap) is not int or not 2 <= tick_cap <= int(command[4]):
+        raise ValueError('tick cap must be2..the recorded maximum')
+    before = dict(max_ticks=int(command[4]), after_victory_frames=int(command[8]))
+    command[4] = str(tick_cap)
+    command[8] = str(min(int(command[8]), tick_cap - 1))
+    return command, dict(bounded_from=before, requested_tick_cap=tick_cap)
+
+
+def cadence_observation(path, ticks):
+    cadence=[json.loads(line.split(' ',1)[1]) for line in path.read_text().splitlines()
+             if line.startswith('QA_CPU_WINDOW_CADENCE ')]
+    if (len(cadence)!=1 or any(type(cadence[0].get(k)) is not int for k in ('numerator','denominator','ticks'))
+            or (cadence[0]['numerator'],cadence[0]['denominator'],cadence[0]['ticks'])!=(30000,1001,ticks)
+            or type(cadence[0].get('seconds')) not in (int,float) or not math.isfinite(cadence[0]['seconds'])
+            or cadence[0]['seconds']<(ticks-1)*1001/30000):
+        raise ValueError('incomplete actual Windows cadence observation')
+    return cadence[0]
+
+
+def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape, sound_exit_reference, tick_cap=None, window_cadence=False):
     launch_path = reference / 'launch.json'
     launch_bytes = launch_path.read_bytes()
     launch = json.loads(launch_bytes)
@@ -234,6 +257,7 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
     local_tape.write_bytes((variant_tape or tape).read_bytes())
     cmd = [str(exe), *cmd[1:3], str(destination / 'absent-card'), cmd[4], '--pad-tape',
            str(local_tape), '--after-victory-frames', cmd[8]]
+    cmd, bounded_metadata = bounded_command(cmd, tick_cap)
     inputs = {str(Path(p)): pins.pin(p) for p in (cmd[0], cmd[6])}
     if inputs[str(exe)] != receipt['executable_sha256']:
         raise ValueError('actual executable payload differs from receipt/report')
@@ -300,6 +324,8 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
         sound_through = source['through_tick'] if sound_through is None else min(sound_through, source['through_tick'])
         sound_launch = read(sound_origin / 'launch.json')
         donor_metadata['sound_exit_reference'] = source
+    if tick_cap is not None:
+        sound_through = tick_cap if sound_through is None else min(sound_through, tick_cap)
     sound_settings = sound_exit.prepare(sound_origin, destination, sound_launch, environment, through_tick=sound_through)
     if sound_settings:
         sound_path = sound_settings['sound_exit_schedule']
@@ -308,7 +334,9 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
             raise ValueError('written audio exit schedule differs from the recorded polls')
     # Test-process protection is applied after schedule/environment filtering.
     environment["GODHAND_TEST_VOLUME_PERCENT"] = "10"
-    write(destination / 'launch.json', dict(**variant_metadata, **movie_settings, **donor_metadata, **sound_settings, test_volume_percent=10, command=cmd, reference=str(reference), receipt=str(receipt_path),
+    if window_cadence:
+        environment['GODHAND_QA_CPU_WINDOW_CADENCE']='1'
+    write(destination / 'launch.json', dict(**bounded_metadata, **variant_metadata, **movie_settings, **donor_metadata, **sound_settings, window_cadence_requested=window_cadence, test_volume_percent=10, command=cmd, reference=str(reference), receipt=str(receipt_path),
           receipt_sha256=digest(receipt_path), report_sha256=receipt['report_sha256'],
           tape_sha256=inputs[str(local_tape)], input_sha256=inputs, tape_rows=rows,
           input_identity={path: before for path, (_, before) in pins.files.items()},
@@ -340,6 +368,8 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
             raise ValueError('actual Movie0 reads differ from the requested schedule')
         result['recorded_movie_reads_match'] = True
     terminal = read(destination / 'stdout.log')
+    if window_cadence:
+        result['window_cadence']=cadence_observation(destination/'stderr.log',terminal['ticks'])
     replay_samples = compare.samples(destination / 'stderr.log')
     comparison = compare.compare(baseline, replay_samples)
     if variant_metadata:
@@ -374,11 +404,13 @@ def main():
     parser.add_argument('--sound-exit-reference', type=Path,
                         help='use measured title audio polls from a recording with an identical R100 startup')
     parser.add_argument('--timeout', type=float, default=300)
+    parser.add_argument('--tick-cap', type=int, help='bounded prefix; keep tape unchanged and record cap changes')
+    parser.add_argument('--window-cadence',action='store_true',help='pace at30000/1001 and require the actual cadence report')
     args = parser.parse_args()
     try:
         result = run(args.reference.resolve(), args.receipt.resolve(), args.destination.resolve(), args.timeout,
                      match_movie_polls=args.match_movie_polls, variant_tape=args.variant_tape,
-                     sound_exit_reference=args.sound_exit_reference)
+                     sound_exit_reference=args.sound_exit_reference, tick_cap=args.tick_cap,window_cadence=args.window_cadence)
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, str(error) + '\n')

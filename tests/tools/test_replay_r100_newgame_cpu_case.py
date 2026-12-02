@@ -13,6 +13,29 @@ SPEC.loader.exec_module(runner)
 
 
 class ReplayTests(unittest.TestCase):
+    def test_bounded_command_preserves_inputs_and_records_limits(self):
+        original = ['exe', 'iso', 'decoder', 'profile', '19000', '--pad-tape', 'tape',
+                    '--after-victory-frames', '18900']
+        command, metadata = runner.bounded_command(original, 1800)
+        self.assertEqual(original[4], '19000')
+        self.assertEqual(command[:4], original[:4])
+        self.assertEqual(command[5:8], original[5:8])
+        self.assertEqual((command[4], command[8]), ('1800', '1799'))
+        self.assertEqual(metadata['bounded_from'], {'max_ticks': 19000, 'after_victory_frames': 18900})
+        for bad in (True, 0, 1, 19001):
+            with self.assertRaises(ValueError):
+                runner.bounded_command(original, bad)
+
+    def test_cadence_requires_unique_correct_rate_and_elapsed_observation(self):
+        path=self.root/'pace.log'
+        good=dict(numerator=30000,denominator=1001,ticks=3,seconds=.1)
+        path.write_text('QA_CPU_WINDOW_CADENCE '+json.dumps(good)+'\n')
+        self.assertEqual(runner.cadence_observation(path,3),good)
+        for rows in ([],[good,good],[dict(good,ticks=2)],[dict(good,seconds=.001)],
+                     [dict(good,seconds=float('nan'))],[dict(good,denominator=True)]):
+            path.write_text(''.join('QA_CPU_WINDOW_CADENCE '+json.dumps(row)+'\n' for row in rows))
+            with self.assertRaises(ValueError):runner.cadence_observation(path,3)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
