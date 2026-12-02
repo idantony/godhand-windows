@@ -10,7 +10,9 @@ extern "C" {
 typedef enum {GH_ACTOR_MOTION_OK,GH_ACTOR_MOTION_ARGUMENT,GH_ACTOR_MOTION_BOUNDS,GH_ACTOR_MOTION_BUSY,GH_ACTOR_MOTION_UNSUPPORTED,GH_ACTOR_MOTION_CALLEE} gh_actor_motion_status;
 typedef gh_actor_motion_status (*gh_motion_effect_consumer)(void *,const gh_title_player_view *,int32_t kind,uint32_t mode,uint32_t *frontier);
 struct gh_motion_ik_globals;
-typedef struct {gh_actor_model *model;const gh_title_player_view *actor,*other_actor;const gh_actor_part *part;int16_t bank,program;uint32_t argument7,argument8;} gh_motion_sound_request;
+struct gh_actor_motion;
+typedef struct gh_motion_sound_request {gh_actor_model *model;const gh_title_player_view *actor,*other_actor;const gh_actor_part *part;int16_t bank,program;uint32_t argument7,argument8;
+ const struct gh_actor_motion *sequence_owner;size_t sequence_record_index;uint8_t sequence_record[12];uint32_t sequence_surface;} gh_motion_sound_request;
 /* Actual2CBA48 actor-attached path; Originalhandle0(poolfull) isdistinct from
  * unsupported. Provider must reallyown/queue the voice; originisnotasubstitute. */
 typedef gh_actor_motion_status (*gh_motion_sound_consumer)(void *,const gh_motion_sound_request *,uint32_t *original_handle,uint32_t *frontier);
@@ -18,7 +20,7 @@ typedef struct {gh_actor_model *model;const uint8_t *resource;size_t resource_by
  gh_motion_effect_consumer effect;void *context;const struct gh_motion_ik_globals *ik_globals;
  gh_core_save_view save;uint8_t save_binding_known;gh_motion_sound_consumer sound;void *sound_context;
  gh_frame_random *sequence_random;} gh_actor_motion_bindings;
-typedef struct {gh_actor_motion_bindings b;gh_motion_view motion;size_t sequence_offset;
+typedef struct gh_actor_motion {gh_actor_motion_bindings b;gh_motion_view motion;size_t sequence_offset;
  gh_motion_cache caches[255];uint32_t stage,frontier,detail;size_t release_index;
  uint16_t flags;uint8_t bound,complete,sequence_valid;
  uint32_t start_frame_bits,blend_frames,step_rate_bits;float step_dt,step_ratio;uint8_t step_stage;

@@ -32,7 +32,9 @@ class RecordedCaseTests(unittest.TestCase):
             "sys.exit(4)\n"
         )
         self.program.write_text(self.probe_text)
-        self.exe = Path(sys.executable)
+        # Launch the fixture itself. On Windows a venv launcher starts a second
+        # process which can retain stderr after the owned launcher has exited.
+        self.exe = Path(sys._base_executable)
         launch = {"argv": [str(self.exe), str(self.program), "codec", "old-profile", "3",
                            "--raw-r200-tape", str(self.tape)],
                   "card_before": {"slot": CASE.digest(self.card)}, "tape_sha256": CASE.digest(self.tape)}
@@ -46,7 +48,7 @@ class RecordedCaseTests(unittest.TestCase):
         (self.ref / "stderr.log").write_text(text)
         self.args = SimpleNamespace(reference=self.ref, executable=self.exe, receipt=self.receipt,
                                     destination=self.root / "trial", from_tick=1, through_tick=2,
-                                    tick_cap=None, movie_polls=None, ignore_scene=False, idle_timeout=5)
+                                    tick_cap=None, movie_polls=None, variant_tape=None, ignore_scene=False, idle_timeout=5)
 
     def test_replays_from_separate_card_through_goal_and_checks_later_input(self):
         CASE.replay(self.args)
@@ -87,6 +89,27 @@ class RecordedCaseTests(unittest.TestCase):
     def test_legacy_receipt_requests_explicit_executable(self):
         self.args.executable = None
         with self.assertRaisesRegex(ValueError, "supply --executable"):
+            CASE.replay(self.args)
+        self.assertFalse(self.args.destination.exists())
+
+    def test_variant_pins_both_tapes_and_checks_the_changed_sample(self):
+        variant = self.root / "variant.txt"
+        variant.write_text(self.tape.read_text().replace("2 0 0", "2 1 0"))
+        self.args.variant_tape = variant
+        self.program.write_text(self.probe_text.replace("{i} 0", "{i} {int(i == 2)}"))
+        CASE.replay(self.args)
+        record = json.loads((self.args.destination / "launch.json").read_text())
+        self.assertEqual(record["first_changed_input_tick"], 3)
+        self.assertEqual(record["reference_tape_sha256"], CASE.digest(self.tape))
+        self.assertEqual(record["tape_sha256"], CASE.digest(variant))
+        self.assertEqual(Path(record["argv"][6]), variant)
+        report = json.loads((self.args.destination / "verification.json").read_text())
+        self.assertTrue(report["changed_input_reached"])
+
+    def test_variant_cannot_change_input_in_its_claimed_prefix(self):
+        self.args.variant_tape = self.root / "variant.txt"
+        self.args.variant_tape.write_text(self.tape.read_text().replace("1 0 0", "1 1 0"))
+        with self.assertRaisesRegex(ValueError, "after the compared prefix"):
             CASE.replay(self.args)
         self.assertFalse(self.args.destination.exists())
 

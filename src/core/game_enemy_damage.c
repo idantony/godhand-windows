@@ -1431,7 +1431,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         call->phase = 3;
     }
     if (call->phase == 14) return stop(frontier,0x26ecd0);
-    if (r104_ordinary && call->phase == 6) return stop(frontier,0x20d2a0);
+    if (call->phase == 6) return stop(frontier,0x20d2a0);
     if(call->phase==EM0A_COUNTER_START||call->phase==EM0A_COUNTER_SOUND||
        call->phase==EM0A_COUNTER_FINISH)return em0a_counter_00274238(call,enemy,p,rank,frontier);
     if (call->phase == WEST_COUNTER_SOUND || call->phase == WEST_COUNTER_RESET)
@@ -1817,11 +1817,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                  * for the ordinary Give07 in the turning clip and the grab windup. */
                 const int r104_turn_counter=r104_recovery&&word(p+0x2f4)==0x01010800u&&
                     !half(p+0x3ac);
-                const int r104_counter=(r104_triangle&&grab_windup)||r104_turn_counter;
+                const int r104_counter=r104_ordinary||(r104_triangle&&grab_windup)||r104_turn_counter;
                 const int synchronous_counter=stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||
                     r101_side_arena_punch(enemy,p,effect)||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101)||r104_counter;
                 const int faces=number(p+0x760)<=1.5707964f;
-                /* 20D2A0 always draws before the face test. A rear turn cannot enter 274238 here. */
+                /* 20D30C still draws when the facing test has ruled out the counter. */
                 const int r104_rear_pressure=r104_recovery&&p[0x2f5]==8&&!faces;
                 if(!triangle&&!r102_em00&&!synchronous_counter&&!r103_arena_punch_target(enemy,dependency)&&
                    !r104_rear_pressure&&!opening_square_pressure){
@@ -1849,7 +1849,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                             static const float delay[]={0,40,30,20,20,15};
                             static const float em27_delay[]={0,15,13,12,12,10};
                             if(rank>5)return stop(frontier,0x274238);
-                            /* 447260 dispatches dep0250 to the 10-unit rank-one timer. */
+                            /* 447130[(0250-0204)] selects the ten-unit rank-one timer. */
                             duration=r104_counter?10.0f:(key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101))?em27_delay[rank]:delay[rank];
                             if(rank<5){
                                 uint32_t jitter;

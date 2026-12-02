@@ -112,17 +112,17 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
   init->enemy_actors[slot]=published;enemy->entry.published=1;put(raw+0x2f4,0x00014d00);put(raw+0x6ec,0);model->external_borrowers=0;model->native_identity=identity;
  }
  C(gh_enemy_entry_model_is_registered(model));
- C(!gh_se_voice_request_attached(voices,enemy,&handle,model,-1,0,0xae,0,0,recovery_probe,&audio_tables,NULL,NULL,&handle)&&handle);
- gh_se_voice_info info;C(!gh_se_voice_query(voices,handle,&info)&&info.pending&&info.sample_slot==103&&info.attached_model==model);
- gh_voice_status update=gh_se_voice_update(voices);C(!gh_se_voice_query(voices,handle,&info));
- fprintf(stderr,"R102_HOLD_UPDATE status%u frontier%08X pending%u native%u rate%u slot%u plays%u frames%zu nonzero%zu\n",update,gh_se_voice_frontier(voices),info.pending,info.native_voice,info.rate,info.sample_slot,voice_record.plays,(size_t)info.frames,voice_record.nonzero);
- C(!update&&!info.pending&&info.native_voice&&info.rate==14000&&info.sample_slot==103&&voice_record.plays==1&&voice_record.nonzero);
- C(!memcmp(&before,&init->random,sizeof(before)));
- printf("R102_HOLD_VOICE sample103 rate%u frames%zu nonzero%zu native_voice%u\n",info.rate,(size_t)info.frames,voice_record.nonzero,info.native_voice);
- C(!gh_se_voice_abort_attached_owner(voices,enemy)&&voice_record.stops==1&&!model->sound_borrowers);
+ /* Registration alone is no longer authority for a new direct AE call.
+  * Genuine pending SEQ emission is covered by game-registered-seq-sound. */
+ for(unsigned retry=0;retry<2;retry++){
+  C(gh_se_voice_request_attached(voices,enemy,&handle,model,-1,0,0xae,0,0,
+    recovery_probe,&audio_tables,NULL,NULL,&handle)==GH_VOICE_UNSUPPORTED);
+  C(!handle&&!voice_record.plays&&!memcmp(&before,&init->random,sizeof(before)));
+ }
+ C(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
  gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);
  C(!gh_enemy_actor_shutdown_native(enemy));free(enemy);
  C(!gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&!gh_collision_pairs_sweep_002ba250(&pairs,&frontier));
  C(!fesetround(FE_TONEAREST));C(!gh_collision_scroll_mutation_release(&scroll));
  gh_scene_ray_triangle_state_release(&actors);C(!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_pairs_release(&pairs));C(!gh_game_cockpit_destroy(cockpit));gh_id_runtime_destroy(runtime);free(ids);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));C(roomHash==hash(roomData,roomBytes)&&emHash==hash(emData,emBytes)&&coreHash==hash(coreData,coreBytes));free(init);free(elf);free(coreData);free(emData);free(roomData);gh_disc_close(disc);
- puts("PASS actual R102 stamp16 registered EM00: CORE AE sample103 real PCM recording transport; manager/publication/state/weapon negatives, restored borrow and abort");return 0;}
+ puts("PASS actual R102 registered EM00 direct AE remains unsupported without SEQ provenance; lifecycle/state/weapon negatives retained");return 0;}

@@ -73,6 +73,19 @@ def replay(args):
     tape_rows = tape_samples(tape)
     if launch.get("tape_sha256", tape_hash) != tape_hash:
         raise ValueError("physical input tape has changed since the recording")
+    reference_tape_hash = tape_hash
+    variant_tick = None
+    variant_path = getattr(args, "variant_tape", None)
+    if variant_path is not None:
+        tape = variant_path.resolve()
+        variant = tape_samples(tape)
+        variant_tick = next((i for i, (a, b) in enumerate(zip(tape_rows, variant), 1) if a != b), None)
+        if variant_tick is None and len(variant) != len(tape_rows):
+            variant_tick = min(len(variant), len(tape_rows)) + 1
+        if variant_tick is None or variant_tick <= args.through_tick:
+            raise ValueError("variant must first change an input after the compared prefix")
+        tape_rows = variant
+        tape_hash = digest(tape)
     polls = args.movie_polls
     pinned_polls = launch.get("movie_poll_schedule_sha256")
     if polls is None and pinned_polls:
@@ -91,6 +104,7 @@ def replay(args):
     trial.mkdir(parents=True, exist_ok=False)
     shutil.copytree(card, trial / "profile")
     cmd = [str(exe), *original[1:3], str(trial / "profile"), *original[4:]]
+    cmd[6] = str(tape)
     if args.tick_cap is not None:
         cmd[4] = str(args.tick_cap)
     environment = os.environ.copy()
@@ -102,6 +116,8 @@ def replay(args):
                 "card_before": expected, "exe_sha256": receipt["executable_sha256"],
                 "tape_sha256": tape_hash, "movie_poll_schedule": str(polls) if polls else None,
                 "movie_poll_schedule_sha256": schedule_hash}
+    if variant_tick is not None:
+        recorded.update(reference_tape_sha256=reference_tape_hash, first_changed_input_tick=variant_tick)
     (trial / "launch.json").write_text(json.dumps(recorded, indent=2) + "\n", encoding="utf-8")
     stderr = trial / "stderr.log"
     check = trial / "comparison.json"
@@ -146,6 +162,8 @@ def replay(args):
                "exit": status, "seconds": comparison["elapsed_seconds"],
                "trace_sha256": digest(stderr), "comparison_sha256": digest(check),
                "card_files_unchanged": len(expected)}
+    if variant_tick is not None:
+        summary["changed_input_reached"] = len(physical_rows) >= variant_tick
     (trial / "verification.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(f"{len(physical_rows)} samples, terminal {output_rows[-1]['frontier']}, exit {status}")
 
@@ -159,6 +177,8 @@ def main():
     parser.add_argument("--through-tick", type=int, required=True)
     parser.add_argument("--tick-cap", type=int)
     parser.add_argument("--movie-polls", type=Path)
+    parser.add_argument("--variant-tape", type=Path,
+                        help="try alternative physical inputs after an unchanged comparison prefix")
     parser.add_argument("--ignore-scene", action="store_true")
     parser.add_argument("--idle-timeout", type=float, default=90)
     args = parser.parse_args()

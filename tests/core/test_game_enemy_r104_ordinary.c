@@ -134,17 +134,57 @@ static void rejected_hit(uint32_t power,unsigned mode) {
     CHECK(!memcmp(before,f->actor,sizeof(before)) && !memcmp(&mt,&f->init.random,sizeof(mt)));
     CHECK(!word(f->init.heat+4)); destroy_fixture(f);
 }
-static void check_counter_frontier(uint32_t power) {
-    fixture *f=create_fixture(power); f->actor[0x17bf]=95;
-    gh_enemy202_hit_call call={0};uint32_t frontier;
-    CHECK(gh_enemy202_hit_0020a178(&call,&f->enemy,&f->player,1,&frontier)!=0);
-    CHECK(frontier==0x20d2a0 && call.phase==6 && half(f->actor+0x54a)==997);
-    uint8_t actor[sizeof(f->actor)],heat[24];
-    memcpy(actor,f->actor,sizeof(actor));memcpy(heat,f->init.heat,24);
-    gh_game_mt mt=f->init.random;
-    CHECK(gh_enemy202_hit_0020a178(&call,&f->enemy,&f->player,1,&frontier)!=0);
-    CHECK(frontier==0x20d2a0 && !memcmp(actor,f->actor,sizeof(actor)));
-    CHECK(!memcmp(heat,f->init.heat,24) && !memcmp(&mt,&f->init.random,sizeof(mt)));
+static gh_actor_motion_status accept_counter_cue(void *context,const gh_motion_sound_request *request,
+    uint32_t *handle,uint32_t *frontier) {
+    fixture *f=context;
+    CHECK(request->model==f->enemy.motion.motion.b.model && request->actor==&f->enemy.entry.object.view);
+    CHECK(!request->bank && request->program==0x7c);
+    *handle=1; *frontier=0;
+    return GH_ACTOR_MOTION_OK;
+}
+
+static void check_threshold_counter(uint32_t power,int roll_succeeds,int facing) {
+    fixture *f=create_fixture(power);
+    f->actor[0x17bf]=95;
+    if(!facing)put(f->actor+0x760,0x40000000);
+    gh_game_mt expected;
+    uint32_t earlier,threshold,counter;
+    /* Select fixtures for both outcomes of the original third draw, keeping
+     * the earlier 20CD00 counter inactive. The actual call uses the same seed. */
+    for(unsigned seed=1;;++seed) {
+        CHECK(seed<1000);
+        gh_game_mt_seed_0030f2b0(&f->init.random,seed);
+        expected=f->init.random;
+        CHECK(!gh_game_mt_next_0030f348(&expected,&earlier));
+        CHECK(!gh_game_mt_next_0030f348(&expected,&threshold));
+        CHECK(!gh_game_mt_next_0030f348(&expected,&counter));
+        if((earlier&31)!=3 && (!(counter&3))==roll_succeeds)break;
+    }
+    gh_enemy202_hit_call call={0}; uint32_t frontier;
+    gh_actor_motion_status result=gh_enemy202_hit_0020a178(&call,&f->enemy,&f->player,1,&frontier);
+    if(!roll_succeeds||!facing) {
+        CHECK(!result && !frontier && call.reacted && call.phase==5);
+        CHECK(half(f->actor+0x54a)==997 && f->actor[0x17bf]==96);
+        CHECK(word(f->actor+0x2f4)==1 && !memcmp(&expected,&f->init.random,sizeof(expected)));
+    } else {
+        uint32_t jitter,reset;
+        CHECK(!gh_game_mt_next_0030f348(&expected,&jitter));
+        CHECK(result && frontier==0x2cba48 && call.phase==18);
+        CHECK(!memcmp(&expected,&f->init.random,sizeof(expected)));
+        CHECK(half(f->actor+0x54a)==1000 && word(f->actor+0x2f4)==0x01006900u);
+        CHECK(word(f->actor+0x173c)>=0x41200000u && word(f->actor+0x173c)<0x41600000u);
+        uint8_t actor[sizeof(f->actor)];memcpy(actor,f->actor,sizeof(actor));
+        CHECK(gh_enemy202_hit_0020a178(&call,&f->enemy,&f->player,1,&frontier)!=0 && frontier==0x2cba48);
+        CHECK(!memcmp(actor,f->actor,sizeof(actor)) && !memcmp(&expected,&f->init.random,sizeof(expected)));
+        f->enemy.motion.motion.b.model=&f->enemy.entry.initialize.model.model;
+        f->enemy.motion.motion.b.sound_context=f;
+        f->enemy.motion.motion.b.sound=accept_counter_cue;
+        CHECK(!gh_game_mt_next_0030f348(&expected,&reset));
+        CHECK(!gh_enemy202_hit_0020a178(&call,&f->enemy,&f->player,1,&frontier));
+        CHECK(!frontier && call.phase==5 && !memcmp(&expected,&f->init.random,sizeof(expected)));
+        CHECK(f->actor[0x17bf]==reset%3 && word(f->actor+0x17c4)==UINT32_MAX && !half(f->actor+0x17c8));
+    }
+    CHECK(word(f->actor+0x17a4)==3 && word(f->init.heat+4)==0x3f4ccccd);
     destroy_fixture(f);
 }
 static void check_existing_amplified(uint32_t power) {
@@ -294,7 +334,8 @@ int main(int argc,char **argv) {
     check_second_contact(power,0,997,0);check_second_contact(power,1,777,1);
     check_second_contact(power,255,997,0);check_existing_brace(power);
     for(unsigned i=0;i<12;i++)rejected_second_contact(power,i);
-    check_counter_frontier(power);check_existing_amplified(power);
+    check_threshold_counter(power,0,1);check_threshold_counter(power,1,0);
+    check_threshold_counter(power,1,1);check_existing_amplified(power);
     for(unsigned i=0;i<8;i++)rejected_hit(power,i);
     uint8_t *ses=read_disc(disc,"se/em50.ses",&ses_size);gh_audio_registry *registry;
     CHECK(!gh_audio_registry_create(&registry));gh_audio_token bank;

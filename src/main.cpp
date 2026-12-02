@@ -1583,6 +1583,20 @@ static int run_native_application(int argc,char **argv)
         app.snapshot.hitarea_hit_indices[0],app.snapshot.hitarea_hit_indices[1],app.snapshot.hitarea_hit_indices[2],app.snapshot.hitarea_hit_indices[3],
         app.snapshot.hitarea_hit_kinds[0],app.snapshot.hitarea_hit_kinds[1],app.snapshot.hitarea_hit_kinds[2],app.snapshot.hitarea_hit_kinds[3],
         app.snapshot.hitarea_hit_distance_bits[0],app.snapshot.hitarea_hit_distance_bits[1],app.snapshot.hitarea_hit_distance_bits[2],app.snapshot.hitarea_hit_distance_bits[3]);
+    const char *voice_tag=trace_native_input?"NATIVE_ATTACHED_VOICE_FAILURE":nullptr;
+#ifdef GH_NATIVE_STARTUP_QA
+    if(qa_confirm)voice_tag="QA_ATTACHED_VOICE_FAILURE";
+#endif
+    const auto &voice_failure=app.snapshot.attached_voice_failure;
+    if(voice_tag&&voice_failure.frontier&&voice_failure.frontier==app.snapshot.unavailable_entry)
+        std::fprintf(stderr,"%s {\"pc\":\"%08X\",\"bank\":%d,\"program\":%d,\"part\":%d,"
+            "\"flags\":\"%08X\",\"delay\":%d,\"status\":%d,\"update\":%u,\"position_mode\":%u,"
+            "\"actor_kind\":%u,\"actor_dependency\":%u,\"actor_stamp\":%d,\"combat_profile\":%u,\"actor_state_known\":%u,\"actor_state\":%u,\"actor_phase\":%u,\"actor_variant\":%u}\n",
+            voice_tag,voice_failure.frontier,voice_failure.bank,voice_failure.program,voice_failure.part_index,
+            voice_failure.flags,voice_failure.delay,(int)voice_failure.status,(unsigned)voice_failure.during_update,
+            (unsigned)voice_failure.position_mode,(unsigned)voice_failure.actor_kind,voice_failure.actor_dependency,
+            voice_failure.actor_stamp,(unsigned)voice_failure.combat_profile,(unsigned)voice_failure.actor_state_known,
+            (unsigned)voice_failure.actor_state,(unsigned)voice_failure.actor_phase,(unsigned)voice_failure.actor_variant);
 #ifdef GH_NATIVE_STARTUP_QA
     qa_repeat_square.report();
     qa_pad_tape.report();
@@ -1620,15 +1634,6 @@ static int run_native_application(int argc,char **argv)
     if(qa_control.mode)
         std::fprintf(stderr,"QA_CONTROL_STATUS mode=%s saw_event=%u pressed=%u motion_presented=%u\n",
             qa_control.mode,(unsigned)qa_control.saw_event,(unsigned)qa_control.pressed,(unsigned)qa_control.reported_motion);
-    const auto &voice_failure=app.snapshot.attached_voice_failure;
-    if(qa_confirm&&voice_failure.frontier&&voice_failure.frontier==app.snapshot.unavailable_entry)
-        std::fprintf(stderr,"QA_ATTACHED_VOICE_FAILURE {\"pc\":\"%08X\",\"bank\":%d,\"program\":%d,\"part\":%d,"
-            "\"flags\":\"%08X\",\"delay\":%d,\"status\":%d,\"update\":%u,\"position_mode\":%u,"
-            "\"actor_kind\":%u,\"actor_dependency\":%u,\"actor_stamp\":%d,\"combat_profile\":%u}\n",
-            voice_failure.frontier,voice_failure.bank,voice_failure.program,voice_failure.part_index,
-            voice_failure.flags,voice_failure.delay,(int)voice_failure.status,(unsigned)voice_failure.during_update,
-            (unsigned)voice_failure.position_mode,(unsigned)voice_failure.actor_kind,voice_failure.actor_dependency,
-            voice_failure.actor_stamp,(unsigned)voice_failure.combat_profile);
     const bool gameplay_qa=qa_new_game||qa_load;
     if(gameplay_qa&&app.snapshot.fade){
         const auto &d=app.snapshot;const auto &fade=*d.fade;uint32_t shift=0;

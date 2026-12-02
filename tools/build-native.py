@@ -290,6 +290,8 @@ def main():
         ("game-enemy-attack-select", "tests/core/test_game_enemy_attack_select.c", "none"),
         ("game-enemy-r200-alias", "tests/core/test_game_enemy_r200_alias.c", "iso"),
         ("game-r102-hold-voice", "tests/core/test_game_r102_hold_voice.c", "iso"),
+        ("game-registered-seq-sound", "tests/core/test_game_registered_seq_sound.c", "iso"),
+        ("game-registered-seq-aa", "tests/core/test_game_registered_seq_aa.c", "iso"),
         ("game-enemy-factory", "tests/core/test_game_enemy_factory.c", "none"),
         ("game-enemy-manager", "tests/core/test_game_enemy_manager.c", "none"),
         ("game-enemy-random", "tests/core/test_game_enemy_random.c", "none"),
@@ -532,7 +534,7 @@ def main():
     recording_transport_tests = {
         "game-om324-started-pitch", "game-enemy-started-pitch", "game-ema2-impact-sound", "game-enemy-impact-sound",
         "game-enemy-state71-sound", "game-enemy-6b-sound", "se-adx-sequence",
-        "save-map-sound", "r101-live-mono-gain", "game-enemy-r200-alias", "game-r102-hold-voice",
+        "save-map-sound", "r101-live-mono-gain", "game-enemy-r200-alias", "game-r102-hold-voice", "game-registered-seq-sound", "game-registered-seq-aa",
     }
     recording_voice_object = output / "se_voice_recording_transport.o"
     recording_sequence_voice_object = output / "se_voice_recording_sequence.o"

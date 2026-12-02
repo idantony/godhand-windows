@@ -6,6 +6,8 @@ import subprocess
 import sys
 import time
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 
 SCRIPT = Path(__file__).resolve().parents[2] / "skill/ps2-source-port/scripts/win32_keyboard.py"
@@ -117,6 +119,111 @@ class KeyboardTimeline(unittest.TestCase):
         self.assertEqual([row[:2] for row in received], [[7, 0], [256, 39], [257, 39]])
         self.assertEqual(received[1][2] & 0xC1000000, 0x01000000)
         self.assertEqual(received[2][2] & 0xC1000000, 0xC1000000)
+
+
+class StateAnchorKeyboard(unittest.TestCase):
+    def plan(self):
+        return {"anchor": {"room": 258, "player.ready": 1}, "end_offset": 5,
+                "events": [{"offset": 2, "keys": [87]}, {"offset": 4, "keys": []}]}
+
+    def test_first_exact_anchor_and_next_update_edges(self):
+        planner = tool.AnchorKeyboard(self.plan())
+        self.assertEqual(planner.observe({"tick": 20, "room": 0}), [])
+        self.assertEqual(planner.observe({"tick": 21, "room": 258, "player": {"ready": 1}}), [])
+        self.assertEqual(planner.anchor_tick, 21)
+        self.assertEqual(planner.observe({"tick": 22}), [(256, 87)])
+        self.assertEqual(planner.observe({"tick": 23}), [])
+        self.assertEqual(planner.observe({"tick": 24}), [(257, 87)])
+        planner.observe({"tick": 25})
+        planner.observe({"tick": 26})
+        planner.finish()
+
+    def test_anchor_requires_exact_type_and_present_path(self):
+        planner = tool.AnchorKeyboard(self.plan())
+        self.assertFalse(planner.matches({"room": 258, "player": {"ready": True}}))
+        self.assertFalse(planner.matches({"room": 258}))
+        self.assertFalse(planner.matches({"room": 258.0, "player": {"ready": 1}}))
+
+    def test_tick_gaps_duplicates_and_invalid_rows_are_errors(self):
+        for tick in (1, 3, True, -1, "2"):
+            with self.subTest(tick=tick), self.assertRaises(ValueError):
+                planner = tool.AnchorKeyboard(self.plan())
+                planner.observe({"tick": 1})
+                planner.observe({"tick": tick})
+        with self.assertRaises(ValueError):
+            tool.AnchorKeyboard(self.plan()).observe([])
+
+    def test_invalid_plan_is_rejected_before_posting(self):
+        bad = [None, {}, {**self.plan(), "anchor": {}},
+               {**self.plan(), "anchor": {"player..ready": 1}},
+               {**self.plan(), "anchor": {"room": []}},
+               {**self.plan(), "end_offset": True}, {**self.plan(), "events": None}]
+        for event in (None, {}, {"offset": 2, "keys": [87, 87]},
+                      {"offset": 0, "keys": []}, {"offset": 5, "keys": []},
+                      {"offset": 1, "keys": [True]}, {"offset": 1, "keys": [255]},
+                      {"offset": 1, "keys": "W"}):
+            bad.append({**self.plan(), "events": [event]})
+        bad.append({**self.plan(), "events": [{"offset": 3, "keys": []},
+                                              {"offset": 2, "keys": []}]})
+        for plan in bad:
+            with self.subTest(plan=plan), self.assertRaises(ValueError):
+                tool.AnchorKeyboard(plan)
+
+    def test_plan_is_copied_and_simultaneous_edges_are_stable(self):
+        plan = self.plan()
+        plan["events"] = [{"offset": 1, "keys": [87, 65]}, {"offset": 2, "keys": [90, 65]}]
+        planner = tool.AnchorKeyboard(plan)
+        plan["events"][0]["keys"].clear()
+        self.assertEqual(planner.observe({"tick": 0, "room": 258, "player": {"ready": 1}}),
+                         [(256, 65), (256, 87)])
+        self.assertEqual(planner.observe({"tick": 1}), [(257, 87), (256, 90)])
+        for tick in range(2, 5):
+            planner.observe({"tick": tick})
+        self.assertEqual(planner.observe({"tick": 5}), [(257, 65), (257, 90)])
+        self.assertEqual(planner.observe({"tick": 6}), [])
+        planner.finish()
+
+    def test_eof_requires_a_real_anchor_and_complete_plan(self):
+        planner = tool.AnchorKeyboard(self.plan())
+        with self.assertRaisesRegex(ValueError, "No matching"):
+            planner.finish()
+        planner.observe({"tick": 0, "room": 258, "player": {"ready": 1}})
+        with self.assertRaisesRegex(ValueError, "before.*completed"):
+            planner.finish()
+
+    def keyboard(self):
+        keyboard = object.__new__(tool.HiddenWindowKeyboard)
+        keyboard.process = SimpleNamespace(poll=Mock(return_value=None))
+        keyboard.hwnd = 123
+        keyboard._matches = Mock(return_value=True)
+        keyboard.user = SimpleNamespace(MapVirtualKeyW=Mock(return_value=17),
+                                        PostMessageW=Mock(return_value=True))
+        return keyboard
+
+    def test_state_entry_reuses_owned_window_post_for_each_edge(self):
+        plan = self.plan()
+        plan["events"] = [{"offset": 1, "keys": [87, 65]}]
+        keyboard = self.keyboard()
+        actions = keyboard.post_state_plan(tool.AnchorKeyboard(plan),
+                                           {"tick": 0, "room": 258, "player": {"ready": 1}})
+        self.assertEqual(actions, [(256, 65), (256, 87)])
+        self.assertEqual(keyboard._matches.call_count, 2)
+        self.assertEqual([call.args[:3] for call in keyboard.user.PostMessageW.call_args_list],
+                         [(123, 256, 65), (123, 256, 87)])
+
+    def test_vanished_or_exited_owned_window_never_receives_keys(self):
+        for exited in (False, True):
+            keyboard = self.keyboard()
+            if exited:
+                keyboard.process.poll.return_value = 0
+            else:
+                keyboard._matches.return_value = False
+            plan = self.plan()
+            plan["events"] = [{"offset": 1, "keys": [87]}]
+            with self.subTest(exited=exited), self.assertRaisesRegex(RuntimeError, "owned hidden window"):
+                keyboard.post_state_plan(tool.AnchorKeyboard(plan),
+                                         {"tick": 0, "room": 258, "player": {"ready": 1}})
+            keyboard.user.PostMessageW.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -5136,12 +5136,18 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
     const int r200=work->room==0x200&&(r200_em1a||r200_wave||r200_em02||r200_em00)&&
         p[0x2f7]<=(unsigned)(r200_em1a||r200_em02)&&
         gh_enemy201_is_r200_entry(&runtime->entry->request,work->room);
-    if((!r100&&!r101&&!r101_armed&&!r102&&!r104&&!r200&&!r105_opening_enemy(work,p)&&
+    /* The supplied 213EA8 selects an unarmed motion from the dependency.
+     * A published source supplies both the original actor and its resource. */
+    const int registered_unarmed=s->enemy&&!word(p+0x6ec)&&!held&&!room_weapon&&
+        !runtime->timers->room_weapon_stage&&registered_motion(runtime);
+    const size_t chase_row=gh_enemy_chase_motion_row_00213ea8(dependency);
+    if((!registered_unarmed&&!r100&&!r101&&!r101_armed&&!r102&&!r104&&!r200&&!r105_opening_enemy(work,p)&&
         !r103_arena_jumper(runtime->entry)&&!arena_em0a&&!boss)||
         !isfinite(distance)||distance<0)
         return stop(s,0x213ea8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
-        put(p+0x16d0,word(p+0x16d0)|0x400u);
+        if(!registered_unarmed||chase_row!=0xd08)
+            put(p+0x16d0,word(p+0x16d0)|0x400u);
         s->substate67_stage=p[0x2f6]==0?BIND:p[0x2f6]==1?TURN:CHECK_DISTANCE;
     }
     if(s->substate67_stage==BIND){
@@ -5149,7 +5155,7 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             /* Dependency 0250 uses 435858 -> 214058 for its unarmed chase. */
-            const size_t row=devil?0x1c00:(r102_armed||r101_armed)?0x45c:r104?0x1900:
+            const size_t row=registered_unarmed?chase_row:devil?0x1c00:(r102_armed||r101_armed)?0x45c:r104?0x1900:
                 (boss||r200_em1a)?0x10b8:(em0a||arena_em0a)?0x838:
                 (dependency==0x202||dependency==0x203)?0x658:0xb8;
             if(word(p+0x6ec)||(!r102_armed&&!r101_armed&&gh_enemy_timers_weapon_kind(runtime->timers)))
@@ -5159,7 +5165,7 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
                 return stop(s,0x2140e8,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),
-                0,10,p[0x17c3]?2:0,release_previous_sequence||r104);
+                0,10,p[0x17c3]?2:0,registered_unarmed||release_previous_sequence||r104);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

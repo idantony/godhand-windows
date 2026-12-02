@@ -51,12 +51,32 @@ Windows Direct3D 和原生 CPU 构建从同一个 R102 存档回放了 11,786 �
 就绪后又呈现了 931 帧。过场结束，连续 16 次摇杆输入让玩家移动了 0.506 个世界单位。
 此前采用普通设备时序的 Direct3D 回放提前 12 个节拍进入 R102，在换房前中断。
 
-The zero-key R200 diagnostic tape reached the Roulette menu on both the current CPU
-and Direct3D builds. An earlier two-key combat replay on `f9b024a` matched 1,620 CPU and
-Direct3D records and recorded three hits on the player.
+The ordinary Windows executable also ran a keyboard route from a copied R102
+save on the device's own clock. All 2,178 keyboard samples after room entry
+matched the plan. The game presented 2,476 scene frames. Gene took damage and
+had 37 HP when the player input handler stopped at tick 2,775. The original
+save files kept their hashes. The R103 transition above used its separately
+recorded controller inputs and title audio schedule.
 
-当前 CPU 和 Direct3D 构建均用零钥匙诊断档回放到 R200 的轮盘菜单。较早的 `f9b024a` 两钥匙战斗
-回放中，CPU 和 Direct3D 的 1,620 条记录一致，玩家三次受击。
+普通 Windows 主程序从 R102 存档副本开始，按设备实际时序运行。进房后的 2,178 次
+键盘输入逐条符合计划。游戏呈现了 2,476 个场景帧，Gene 在战斗中受伤，在第 2,775
+个节拍剩 37 HP 时停在玩家输入处理。存档文件哈希与开局一致。上方进入 R103 的回放
+使用了另一组手柄输入和事先记录的标题音频时序。
+
+In R200, the corrected Triangle motion starts on frame 5. The original zero-key
+input recording now reaches an enemy's hit handler at tick 848. On an alternate
+CPU recording, five normal menu movements select Roulette command 14. Its
+projectile reaches an enemy at tick 1,014 with effect 0x27 and power 80.
+Damage resolution on that contact is still open. On the two-key recording,
+a Circle kick reaches its target at tick 1,979 with the corrected effect
+0x19 and power 10.
+
+R200 的 Triangle 动作现从原版第 5 帧开始。用旧零钥匙输入回放，游戏在第 848
+个节拍进入敌人的受击处理。另一条 CPU 路线上，五次菜单方向输入选中轮盘指令
+14，发射物在第 1,014 个节拍命中，效果编号为 0x27，威力为 80，这次伤害仍待
+结算。两钥匙回放中的圆圈踢击在第 1,979 个节拍命中，修正后的效果编号为
+0x19，威力为 10。
+
 [Verification details / 验证详情](docs/PROGRESS.md)
 
 ## English

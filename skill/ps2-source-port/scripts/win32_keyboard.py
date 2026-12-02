@@ -1,6 +1,7 @@
 """Replay keyboard messages to a hidden window owned by a test subprocess."""
 
 import ctypes
+from copy import deepcopy
 from ctypes import wintypes
 from math import isfinite
 import subprocess
@@ -39,6 +40,102 @@ def checked_timeline(events):
         timeline.append((seconds, message, key))
         previous = seconds
     return timeline
+
+
+class AnchorKeyboard:
+    """Plan key edges from continuous, read-only ordinary state snapshots.
+
+    Offset1 is posted after the anchor snapshot, for the next input update.
+    This only plans messages: actual received input must be checked separately.
+    """
+
+    def __init__(self, plan):
+        if not isinstance(plan, dict):
+            raise ValueError("A dictionary plan is required")
+        self.plan = deepcopy(plan)
+        self.anchor_tick = self.previous_tick = None
+        self.cursor = 0
+        self.held = set()
+        self.complete = False
+        anchor = self.plan.get("anchor")
+        if not isinstance(anchor, dict) or not anchor:
+            raise ValueError("A nonempty explicit anchor is required")
+        for path, expected in anchor.items():
+            if not isinstance(path, str) or not all(path.split(".")):
+                raise ValueError("Anchor paths require nonempty dictionary keys")
+            if type(expected) not in (int, str, bool, type(None)):
+                raise ValueError("Anchor values must be exact scalar values")
+        end = self.plan.get("end_offset")
+        if type(end) is not int or end < 1:
+            raise ValueError("A positive end offset is required")
+        previous = 0
+        events = self.plan.get("events")
+        if not isinstance(events, list):
+            raise ValueError("An event list is required")
+        for event in events:
+            if not isinstance(event, dict) or not {"offset", "keys"} <= event.keys():
+                raise ValueError("Each event requires offset and keys")
+            offset, keys = event["offset"], event["keys"]
+            if type(offset) is not int or not previous < offset < end:
+                raise ValueError("Event offsets must be positive, ordered, and before the end")
+            if not isinstance(keys, list):
+                raise ValueError("Virtual keys must be a list")
+            for key in keys:
+                check_message(WM_KEYDOWN, key)
+            if len(set(keys)) != len(keys):
+                raise ValueError("Virtual keys must be unique")
+            previous = offset
+
+    def matches(self, row):
+        for path, expected in self.plan["anchor"].items():
+            actual = row
+            for part in path.split("."):
+                if not isinstance(actual, dict) or part not in actual:
+                    return False
+                actual = actual[part]
+            if type(actual) is not type(expected) or actual != expected:
+                return False
+        return True
+
+    def observe(self, row):
+        tick = row.get("tick") if isinstance(row, dict) else None
+        if type(tick) is not int or tick < 0:
+            raise ValueError("Trace ticks must be nonnegative integers")
+        if self.previous_tick is not None and tick != self.previous_tick + 1:
+            raise ValueError("Duplicate or missing trace tick")
+        self.previous_tick = tick
+        if self.complete:
+            return []
+        if self.anchor_tick is None:
+            if not self.matches(row):
+                return []
+            self.anchor_tick = tick
+        offset = tick - self.anchor_tick
+        if offset >= self.plan["end_offset"]:
+            self.complete = True
+            actions = [(WM_KEYUP, key) for key in sorted(self.held)]
+            self.held.clear()
+            return actions
+        actions = []
+        while self.cursor < len(self.plan["events"]):
+            event = self.plan["events"][self.cursor]
+            if event["offset"] > offset + 1:
+                break
+            if event["offset"] != offset + 1:
+                raise ValueError("Missed key dispatch deadline")
+            target = set(event["keys"])
+            actions.extend((WM_KEYUP, key) for key in sorted(self.held - target))
+            actions.extend((WM_KEYDOWN, key) for key in sorted(target - self.held))
+            self.held = target
+            self.cursor += 1
+        return actions
+
+    def finish(self):
+        """Reject an empty/unanchored or truncated full-plan receipt at EOF."""
+        if self.anchor_tick is None:
+            raise ValueError("No matching startup state anchor was observed")
+        if not self.complete:
+            raise ValueError("Trace ended before the state plan completed")
 
 
 class HiddenWindowKeyboard:
@@ -109,3 +206,14 @@ class HiddenWindowKeyboard:
                 except subprocess.TimeoutExpired:
                     pass
             self.post(message, key)
+
+    def post_state_plan(self, planner, row):
+        """Post one snapshot's planned edges through the owned-window checks.
+
+        Visible/private-desktop subclasses retain their existing _matches and
+        discovery policy. A failed post raises; it is not an input receipt.
+        """
+        actions = planner.observe(row)
+        for message, key in actions:
+            self.post(message, key)
+        return actions

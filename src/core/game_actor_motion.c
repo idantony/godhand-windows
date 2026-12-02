@@ -146,10 +146,23 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
  if(kind==0x100&&b->work&&b->work->room==0x103&&b->model->root.original_vtable214==0x41d220&&
     half(p+0x2f4)==0x0700&&!p[0x2f6]&&!p[0x2f7]&&blend_frames==3&&!flags)
   return start_bits==0x40000000u; /* 10D0E0 starts each forward evade clip at frame two. */
- if(kind==0x100&&b->model->root.original_vtable214==0x41d220&&b->model->root.size>=0x5e4&&
-    half(p+0x2f4)==0x0b00&&!p[0x2f6]&&half(p+0x5e0)==3&&!half(p+0x5e2)&&
-    flags==0x40u&&(blend_frames==5||blend_frames==7))
-  return start_bits==0x3f800000u; /* 126F54 sets skill13 start to frame one. */
+ /* 1274B8 starts skill29 at five; 1293E8 keeps the style-selected blend.
+  * 5E8 still names the previous skill until ComboObj_startNext completes.
+  * Both configured strike sides identify this already selected PL00 call. */
+ if(kind==0x100&&b->model->root.original_vtable214==0x41d220&&
+    b->model->root.size>=0x1684&&half(p+0x2f4)==0x0b00&&!p[0x2f6]&&
+    rd(p+0x1660)==1&&rd(p+0x1664)==1&&
+    rd(p+0x1670)==0x12&&rd(p+0x1674)==0x12&&flags==0x40u&&
+    blend_frames==(half(p+0x5f2)==3?5u:7u))
+  return start_bits==0x40a00000u;
+ /* 126F54 applies the one-frame seek to skills13/14/15, regardless of
+  * their equipped slot. 5E8 is not updated until this begin succeeds. */
+ if(kind==0x100&&b->model->root.original_vtable214==0x41d220&&
+    b->model->root.size>=0x1684&&half(p+0x2f4)==0x0b00&&!p[0x2f6]&&
+    !rd(p+0x1660)&&!rd(p+0x1664)&&rd(p+0x1670)==7&&rd(p+0x1674)==7&&
+    half(p+0x1680)==10&&half(p+0x1682)==10&&flags==0x40u&&
+    blend_frames==(half(p+0x5f2)==3?5u:7u))
+  return start_bits==0x3f800000u;
  if(kind==0x204&&b->work&&b->work->room==0x103&&b->model->root.size>=0x1651&&
     !p[0x2f4]&&!p[0x2f6]&&!flags){
   const unsigned stamp=half(p+0x640);
@@ -252,7 +265,7 @@ static gh_actor_motion_status begin_motion(gh_actor_motion*s,const gh_actor_moti
   if(sequence!=SIZE_MAX&&!span(b->resource_bytes,sequence,4))return GH_ACTOR_MOTION_BOUNDS;
   int sequence_valid=sequence!=SIZE_MAX&&!memcmp(b->resource+sequence,"SEQ\0",4);
   if(sequence_valid&&!span(b->resource_bytes,sequence,0x18))return GH_ACTOR_MOTION_BOUNDS;
-  s->b=*b;s->motion=view;s->sequence_offset=sequence;s->flags=flags;s->start_frame_bits=start_frame_bits;s->blend_frames=blend_frames;s->step_stage=0;s->sequence_stage=0;s->sequence_pending=0;s->sequence_valid=(uint8_t)sequence_valid;s->bound=1;
+  s->b=*b;s->motion=view;s->sequence_offset=sequence;s->flags=flags;s->start_frame_bits=start_frame_bits;s->blend_frames=blend_frames;s->step_stage=0;s->sequence_stage=0;s->sequence_pending=0;s->sequence_valid=(uint8_t)sequence_valid;s->bound=1;b->model->motion_owner=s;
  }
  if(s->complete)return GH_ACTOR_MOTION_OK;
  if(!s->stage){

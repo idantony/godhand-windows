@@ -44,6 +44,31 @@ static uint32_t body_radius_oracle(uint32_t scale_bits,uint32_t radius_bits)
     return bits;
 }
 
+/* Compare the native selector with every entry in this disc's jump table. */
+static int check_chase_directory(const uint8_t *elf,size_t size)
+{
+    CHECK(size>=52);
+    size_t header=word(elf+28);
+    CHECK(header<=size&&size-header>=32&&word(elf+header)==1);
+    uint32_t base=word(elf+header+8);
+    size_t offset=word(elf+header+4),length=word(elf+header+16);
+    CHECK(offset<=size&&length<=size-offset&&base<=0x213f68u);
+    CHECK((uint64_t)base+length>=0x435720u+125u*4);
+    for(unsigned dep=0x200;dep<=0x27f;dep++){
+        unsigned index=dep-0x202u;
+        uint32_t address=index<125?word(elf+offset+(0x435720u-base)+index*4):0x213f68;
+        CHECK(address>=0x213f68&&address<=0x214108);
+        uint32_t row=0,next=0;
+        for(unsigned step=4;step<=20;step+=4){
+            uint32_t instruction=word(elf+offset+(address-base)+step);
+            if(instruction>>16==0x8c44u)row=instruction&0xffffu;
+            if(instruction>>16==0x8c43u){next=instruction&0xffffu;break;}
+        }
+        CHECK(row&&next==row+4&&gh_enemy_chase_motion_row_00213ea8(dep)==row);
+    }
+    return 0;
+}
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -179,6 +204,7 @@ int main(int argc,char **argv)
     size_t elf_size=(size_t)gh_disc_boot_elf_size(disc);
     uint8_t *elf=malloc(elf_size);
     CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_size));
+    CHECK(!check_chase_directory(elf,elf_size));
 
     gh_heap *heap;
     gh_room_pools pools={0};

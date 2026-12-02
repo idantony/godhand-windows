@@ -29,7 +29,7 @@ static gh_player_init_status begin_motion(void*ctx,const gh_player_motion_reques
  bridge *b=ctx;
  b->begins++;
  if(b->triangle)C(r->motion_offset==0x992e0&&r->sequence_candidate_offset==0x9ad20&&
-   !r->start_frame_bits&&r->blend_frames==5&&r->flags==0x40&&r->release_previous_sequence);
+   r->start_frame_bits==0x40a00000u&&r->blend_frames==7&&r->flags==0x40&&r->release_previous_sequence);
  else C(r->motion_offset==0x955a0&&r->sequence_candidate_offset==0x96520&&
    !r->start_frame_bits&&r->blend_frames==7&&r->flags==0x40&&r->release_previous_sequence);
  if(b->block){b->block=0;*f=0x2a8578;return GH_PLAYER_INIT_UNSUPPORTED;}
@@ -76,6 +76,8 @@ int main(int argc,char**argv){
   gh_game_init_state*init=malloc(sizeof(*init));C(init);gh_game_init_state_initialize(init);gh_boot_work work={0};work.room=0x100;uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_game_title_player player={0};C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));gh_actor_model model={0};int original;C(gh_actor_model_initialize_00149738(&model,&player.view,&work,&pools,&md,&texture,0,0,GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready&&model.part_count==32);
   /* This focused consumer needs canonical32skeletalparts only. Whole model
    * packets/PlayerInit are not fabricated as complete for this test. */
+  /* This isolated frame fixture supplies the PL00 kind normally set by its factory. */
+  memcpy(raw+0x2fe,&(uint16_t){0x100},2);
   raw[0x570]=raw[0x571]=255;gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,en));bridge backend={0};gh_frame_random random={0};C(!gh_frame_seed_0031ceb8(&random,&init->random,GH_FRAME_CHOP_REFERENCE));backend.bindings=(gh_actor_motion_bindings){.model=&model,.resource=pl,.resource_bytes=pn,.work=&work,.ik_globals=&ik,.sequence_random=&random,.sound=sound,.sound_context=&backend};size_t idle=word(pl+0x28);C(!gh_actor_motion_begin_002a8578(&backend.motion,&backend.bindings,idle,idle,0));uint32_t pc;int ended;C(!gh_actor_motion_step_00157c18(&backend.motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!gh_actor_model_update_hierarchy_00149eb8(&model,GH_STATIC_BINARY32_REFERENCE));
   uint8_t save[GH_CORE_SAVE_BYTES]={0};
   gh_core_save_view save_view={save,sizeof(save)};

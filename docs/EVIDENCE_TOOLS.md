@@ -22,6 +22,10 @@ finished port or execute guest instructions in the production runtime.
   after that tick. Read the menu fields for readiness and the player fields
   for input response. `scene_serial` tracks the scheduler and
   `scene_presents` counts successful window presents.
+  If the game stops at an attached sound failure, the same trace reports
+  `NATIVE_ATTACHED_VOICE_FAILURE` with the bank, program and actor state
+  captured at the failure. 角色音效引发停止时，普通运行日志会记录音色库、
+  音色编号和失败当时的角色状态。
 - R100 pad replay accepts the older eight-column CSV and the ten-column
   version ending in `left_trigger,right_trigger`. The older format uses
   zero for both triggers. Trigger-only changes are kept when multiple input
@@ -62,6 +66,13 @@ finished port or execute guest instructions in the production runtime.
   `archived_executable` is a verified copy that survives the next shared build.
   需要复跑同一组输入时，在单目标构建中加上这两个选项。回执会记录程序副本的路径，
   构建工具会核对本次源码和程序哈希，下一次增量构建仍可复用同一个构建目录。
+- To try a different controller input on the same save, pass `--variant-tape`
+  to `tools/replay-startup-cpu-case.py`. End the comparison before the first
+  changed input. The receipt records both tape hashes, the first changed tick
+  and whether the game consumed it. For ordinary Windows keyboard input, see
+  the [keyboard verification guide](../skill/ps2-source-port/references/ordinary-keyboard.md).
+  同一存档可用新手柄输入试走另一条路线。报告记录两份输入的哈希、首个变更节拍，
+  以及游戏有没有走到该输入。
 - `tools/freeze-source.py` records immutable authored source and checked worker
   bundles. Build reports fingerprint the exact inputs; staged source can come
   from that verified copy while other workers continue editing.

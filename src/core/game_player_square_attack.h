@@ -11,6 +11,8 @@ typedef struct {
  uint8_t stage,skill;
 } gh_player_square_attack;
 int gh_player_combo_motion_supported(uint32_t skill);
+/* Only already verified entries of the original switch are aliases. */
+int gh_player_combo_motion_alias(uint32_t skill,uint32_t known_skill);
 /* Original ComboObj_startNext, for skills with a verified native motion binding.
  * Caller already completed the attack target/distance prefix of 10D3A8.
  * On success the same motion owner is ready to advance. */

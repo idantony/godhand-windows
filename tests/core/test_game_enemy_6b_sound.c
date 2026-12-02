@@ -245,6 +245,9 @@ int main(int argc,char **argv)
     C(failure.during_update&&failure.frontier==0x2cf058&&failure.actor_kind==0x202&&
       failure.actor_dependency==0x200&&failure.bank==bank&&failure.program==actual&&
       failure.position_mode==2&&failure.status==GH_VOICE_UNSUPPORTED&&submissions==before);
+    C(failure.actor_state_known&&failure.actor_state==(uint16_t)(enemy.view.bytes[0x2f4]|
+      (unsigned)enemy.view.bytes[0x2f5]<<8)&&failure.actor_phase==enemy.view.bytes[0x2f6]&&
+      failure.actor_variant==enemy.view.bytes[0x2f7]);
     control.listener_mode110=1;
    }
    C(!gh_se_voice_update(voices));

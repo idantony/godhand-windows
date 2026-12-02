@@ -66,6 +66,8 @@ gh_voice_status gh_se_voice_update_ts_002cbf48(gh_se_voice_engine *,uint32_t ori
  * a NEWoriginalcall. owner/probecontext must live untilabort orallvoicesEOS.
  * Current finite mode0/bootmix/one-shot DSP profile; unknownspatial/flags retain
  * their exactfrontier. MT runs onlyAFTER firstfreeslot andonlyonce percall. */
+struct gh_motion_sound_request;
+gh_voice_status gh_se_voice_request_attached_sequence(gh_se_voice_engine *,const void *owner,const void *request_key,struct gh_actor_model *,int32_t part_index,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe,void *probe_context,gh_se_attached_random,void *random_context,uint32_t *original_handle,const struct gh_motion_sound_request *);
 gh_voice_status gh_se_voice_request_attached(gh_se_voice_engine *,const void *owner,const void *request_key,struct gh_actor_model *,int32_t part_index,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe,void *probe_context,gh_se_attached_random,void *random_context,uint32_t *original_handle);
 /* Actual2CE488 clearsactor/part refs, keepsvoice/PCM; no modeldtor claim. */
 gh_voice_status gh_se_voice_detach_actor_002ce488(gh_se_voice_engine *,struct gh_actor_model *);
@@ -82,6 +84,8 @@ typedef struct {
  gh_voice_status status;
  int32_t actor_stamp; /* -1 when the attached owner has no known placement stamp */
  uint8_t combat_profile;
+ uint16_t actor_state;
+ uint8_t actor_phase,actor_variant,actor_state_known;
 } gh_se_attached_failure;
 /* Most recent attached request or update with a known original boundary. */
 void gh_se_voice_last_attached_failure(const gh_se_voice_engine *,gh_se_attached_failure *);

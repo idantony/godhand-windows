@@ -25,22 +25,40 @@ static uint32_t combo_skill(gh_core_save_view save,unsigned set,unsigned slot)
         word(save.bytes+0x1b0+set*0x24+slot*4):0;
 }
 
-typedef struct { uint8_t skill; uint16_t motion_row; uint32_t entry; } combo_motion;
+typedef struct {
+ uint8_t skills[3], count;
+ uint16_t motion_row;
+ uint32_t entry, start_frame_bits;
+ uint16_t shape, effect, impact_cue;
+} combo_motion;
 
+/* Each row is one shared case in the original switch. Power remains per skill. */
 static const combo_motion *motion_for_skill(uint32_t skill)
 {
- static const combo_motion entries[]={
-  {0,0xe0,0x126a58},{4,0x84,0x126bcc},{10,0xf0,0x126e40},{13,0x3f0,0x126f38},
-  {29,0x110,0x12749c},{37,0x2f8,0x1277ac},{52,0x574,0x127d24}
+ static const combo_motion cases[]={
+  {{0,1,2},3,0xe0,0x126a58,0,0,7,100},
+  {{4,5,6},3,0x84,0x126bcc,0,0,7,100},
+  {{10,11,12},3,0xf0,0x126e40,0,0,7,100},
+  {{13,14,15},3,0x3f0,0x126f38,0x3f800000,0,7,10},
+  {{29,30,31},3,0x110,0x12749c,0x40a00000,1,0x12,10},
+  {{37,100,101},3,0x2f8,0x1277ac,0,7,0x19,10},
+  {{52},1,0x574,0x127d24,0,6,0x0f,10}
  };
- for(unsigned i=0;i<sizeof(entries)/sizeof(entries[0]);++i)
-  if(entries[i].skill==skill)return &entries[i];
+ for(size_t i=0;i<sizeof(cases)/sizeof(cases[0]);++i)
+  for(unsigned j=0;j<cases[i].count;++j)
+   if(cases[i].skills[j]==skill)return &cases[i];
  return NULL;
 }
 
 int gh_player_combo_motion_supported(uint32_t skill)
 {
  return motion_for_skill(skill)!=NULL;
+}
+
+int gh_player_combo_motion_alias(uint32_t skill,uint32_t known_skill)
+{
+ const combo_motion *actual=motion_for_skill(skill),*known=motion_for_skill(known_skill);
+ return actual&&actual==known;
 }
 
 static int elf_word(const gh_player_frame_bindings *b,uint32_t address,uint32_t *value)
@@ -83,7 +101,6 @@ gh_player_frame_status gh_player_square_attack_begin_00126918(
    * Players can equip a supported skill in a different slot or set. */
   const combo_motion *clip=motion_for_skill(skill);
   if(!clip)return stop(s,0x1269e0,GH_PLAYER_FRAME_UNSUPPORTED);
-  const int triangle=skill==29,kick=skill==37,back_circle=skill==52;
   const size_t motion_row=clip->motion_row;
   uint32_t dispatch,power;
   if(!elf_word(b,0x41cb80+skill*4,&dispatch)||dispatch!=clip->entry||
@@ -103,16 +120,19 @@ gh_player_frame_status gh_player_square_attack_begin_00126918(
   s->bindings=b;s->skill=(uint8_t)skill;
   s->motion=(gh_player_motion_request){.player=b->player,.work=b->work,
    .model=b->model,.resource=b->resource,.resource_bytes=b->resource_bytes,
-   .motion_offset=motion,.sequence_candidate_offset=sequence,.start_frame_bits=skill==13?0x3f800000u:0,
-   .blend_frames=triangle||variant==3?5:7,
+   .motion_offset=motion,.sequence_candidate_offset=sequence,.start_frame_bits=clip->start_frame_bits,
+   .blend_frames=variant==3?5:7,
    .flags=0x40,.release_previous_sequence=1,.rate=b->rate};
   sh(p+0x5e2,(uint16_t)set);sh(p+0x5e0,(uint16_t)slot);
   sh(p+0x5e4,0);sh(p+0x5e6,0);
   p[0x1684]=0;
   /* The two original 10A408/10A420 calls configure both sides. */
   for(unsigned i=0;i<2;i++){
-   put(p+0x1660+i*4,back_circle?6u:kick?0x19u:(uint32_t)triangle);put(p+0x1668+i*4,power);
-   put(p+0x1670+i*4,back_circle?0x0fu:triangle?0x12u:7u);put(p+0x1678+i*4,0);sh(p+0x1680+i*2,back_circle||kick||triangle||skill==13?10:100);
+   put(p+0x1660+i*4,clip->shape);
+   put(p+0x1668+i*4,power);
+   put(p+0x1670+i*4,clip->effect);
+   put(p+0x1678+i*4,0);
+   sh(p+0x1680+i*2,clip->impact_cue);
   }
   s->stage=1;
  }

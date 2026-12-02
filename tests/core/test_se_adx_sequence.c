@@ -1098,6 +1098,8 @@ static void check_r200_stamp2_reaction_group(gh_audio_registry *registry,gh_disc
     puts("PASS genuine registered R200 row600 reaction0/1 PCM, boundary variant words, duplicate/retry/deferred phase1 and invalid sources; authored AA records use existing material path");
 }
 
+#include "r102_em0a_recovery_voice_fixture.inc"
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -1173,6 +1175,7 @@ int main(int argc,char **argv)
         check_gate_clip(voices,registry,disc,elf,elf_bytes,"se/r102.afs",&r102_clips[i]);
         gh_se_voice_destroy(voices);
     }
+    check_r102_em0a_6b_recovery_voice(registry,disc,&control,elf,elf_bytes);
     free(elf);
     gh_audio_registry_destroy(registry);
     gh_disc_close(disc);

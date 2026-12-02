@@ -3,11 +3,51 @@
 Updated 2026-12-02 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
-The public milestone for ordinary R104 Retry and movie/window resume is
-`b713bb4`. Local integration for this milestone used
+The public ordinary R104 combat and Retry milestone is `02d2385`.
+Local integration for this milestone used
 `E:/godhand_windows/.work/worktrees/r200-entry-wave-checkpoint`. Locate the
 current integration branch with `git worktree list` before editing. The
 dedicated R100 west exit work has its own checkout.
+
+Local checkpoint `f943050` includes the registered R102 grab sound, R200
+motion bindings, and the player combo dispatch shared across rooms. The
+two-key CPU tape enters the Circle attack at tick 1957. Its old contact
+at 1979 used a transposed shape and effect. The corrected build and an
+independent read-only observer reproduce the contact on the same tick.
+The registered receiver gets effect 25 and power 10 with 96 HP, then stops
+before applying damage. See
+`r200-circle-corrected-contact-observer-20261202/original-contact-verified.json`.
+
+The zero-key Roulette recording reached the wall reaction at tick 1122 on
+the older build. On the corrected build the early Triangle now reaches the
+enemy's hit handler at tick 848. An alternate physical input route selects
+command 14 via the actual menu and reaches a projectile contact at tick 1014.
+The target still has 96 HP at that stop. Use
+`r200-corrected-roulette-menu-observation-20261202` for the new route.
+The two-key tape starts with a prepared card. Natural key collection is open.
+
+On the integrated CPU build, the short R102 recording reaches tick 3145 with
+41 HP. The long one reaches R103 with 9 HP on its recorded title schedule.
+With the normal Windows executable on its own device clock, the room opened at
+tick 598. All 2178 subsequent keyboard samples were checked against the plan
+through tick 2775, where the player had 37 HP and input handling stopped.
+The ordinary keyboard run and the CPU title-scheduled replay are recorded separately in
+`r102-ordinary-shared-sequence-7c117f-20261202` and
+`shared-skills-sequence-audio-integration-20261202`.
+
+Keep the vendored source revision `eaae18d0` intact. The local Git object
+database in `.work/verification/upstream-godhand-december-20261202` also
+holds `0e4ab641`. The latter includes a readable definition of `001269E0`;
+the old revision only declares it in the caller's C file. Use
+`tools/frontier-evidence.py` with an explicit pin and the source snapshot for
+the executable under test to check which definition a run reached.
+
+The local Triangle skill 29 fixture and replay in
+`triangle-skill29-start-blend-20261202` supersede older timing receipts.
+The corrected motion starts on frame 5. The normal blend is 7 frames and
+style 3 uses 5. Both sounds occur at authored frames 8 and 12. On the
+R200 Triangle tape the first unsupported receiver now occurs at input 848.
+West-exit runs using the old Triangle timing need a new ordinary input replay.
 
 REA 7.0.0 passes its Windows Ghidra 12.2 provider check and analyzes the
 known x64 PE fixture. The same provider rejected the real PS2 boot ELF

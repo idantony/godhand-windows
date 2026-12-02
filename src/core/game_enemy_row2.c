@@ -1,6 +1,60 @@
 #include "game_enemy_row2.h"
 #include <string.h>
 
+/* The matched 213EA8 dependency switch returns adjacent motion and sequence words. */
+size_t gh_enemy_chase_motion_row_00213ea8(uint32_t dependency)
+{
+    switch(dependency){
+    case 0x202: case 0x203: case 0x213: case 0x216: case 0x217:
+    case 0x229: case 0x22a: case 0x24b:
+        return 0x658;
+    case 0x242: case 0x243: case 0x244:
+        return 0x35dc;
+    case 0x256: case 0x27e:
+        return 0x25e4;
+    case 0x214: case 0x215: case 0x21a: case 0x21b: case 0x21c:
+    case 0x21d: case 0x21e: case 0x22c: case 0x22d: case 0x22e:
+    case 0x22f: case 0x248: case 0x249: case 0x24c: case 0x24e:
+    case 0x252: case 0x25a:
+        return 0x10b8;
+    case 0x225: case 0x24d:
+        return 0x3c98;
+    case 0x20a: case 0x20b: case 0x20d: case 0x20e: case 0x218:
+    case 0x245: case 0x246: case 0x247:
+        return 0x838;
+    case 0x278: case 0x279:
+        return 0x1fc0;
+    case 0x20c: case 0x24f:
+        return 0x1ebc;
+    case 0x205: case 0x206: case 0x207: case 0x208: case 0x224:
+        return 0x1570;
+    case 0x241:
+        return 0x3a10;
+    case 0x209: case 0x21f:
+        return 0x3428;
+    case 0x250: case 0x251:
+        return 0x1900;
+    case 0x260:
+        return 0x3048;
+    case 0x264:
+        return 0x326c;
+    case 0x265:
+        return 0x3724;
+    case 0x26a:
+        return 0x3d34;
+    case 0x20f: case 0x210: case 0x211: case 0x226: case 0x270:
+    case 0x271: case 0x272: case 0x273: case 0x274:
+        return 0xd08;
+    case 0x220: case 0x221: case 0x222:
+        return 0x1c00;
+    case 0x223:
+        return 0x2d6c;
+    case 0x275: case 0x276:
+        return 0x2284;
+    default: return 0xb8;
+    }
+}
+
 int gh_enemy202_is_row2_profile(const gh_enemy_request *request)
 {
     return request && request->object_kind==0x202 && request->dependency_kind==0x200 &&

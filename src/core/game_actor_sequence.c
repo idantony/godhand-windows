@@ -1,10 +1,56 @@
 #include "game_actor_sequence.h"
+#include "game_enemy_entry.h"
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
 static uint32_t w(const void*p){uint32_t n;memcpy(&n,p,4);return n;}static unsigned h(const uint8_t*p){return p[0]|(unsigned)p[1]<<8;}static float rf(const void*p){float n;memcpy(&n,p,4);return n;}static void put(void*p,uint32_t n){memcpy(p,&n,4);}static void sh(uint8_t*p,unsigned n){p[0]=(uint8_t)n;p[1]=(uint8_t)(n>>8);}static float mul(float a,float b){volatile float n=a*b;return n;}static float add(float a,float b){volatile float n=a+b;return n;}static int span(size_t n,size_t o,size_t z){return o<=n&&z<=n-o;}static gh_actor_motion_status fail(uint32_t*f,uint32_t pc,gh_actor_motion_status e){*f=pc;return e;}
+
+/* Host ownership/extent verification only; never executes a game instruction. */
+int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_sequence_sound_proof *out)
+{
+ if(out)memset(out,0,sizeof(*out));
+ if(!r||!out||!r->sequence_owner||!r->model)return 0;
+ const gh_actor_motion *s=r->sequence_owner;
+ const gh_actor_model *m=r->model;
+ if(m->motion_owner!=s||r!=&s->pending_sound||s->b.model!=m||
+    !s->bound||!s->complete||!s->sequence_valid||s->sequence_stage!=1||s->sequence_pending!=4||
+    r->actor!=&m->root||r->other_actor||r->argument7||r->argument8||
+    !gh_enemy_entry_model_is_registered(m))return 0;
+ const gh_enemy_entry *entry=m->enemy_entry;
+ const gh_object_view *resource=&entry->resource;
+ if(s->b.work!=m->work||s->b.resource!=resource->bytes||
+    s->b.resource_bytes!=resource->file_extent||!resource->file_extent_known||
+    resource->file_extent>resource->size)return 0;
+ const size_t n=resource->file_extent,o=s->sequence_offset;
+ if(!span(n,o,0x20))return 0;
+ const uint8_t *seq=resource->bytes+o;
+ if(memcmp(seq,"SEQ\0",4)||seq[0x1a]!=1)return 0;
+ const unsigned count=h(seq+14),offset=h(seq+12);
+ if(offset>n-o)return 0;
+ const size_t table=o+offset;
+ if(count>(n-table)/12||s->sequence_index>=count||r->sequence_record_index!=s->sequence_index)return 0;
+ const uint8_t *record=resource->bytes+table+s->sequence_index*12;
+ if(memcmp(record,r->sequence_record,12)||s->sequence_source_flags!=record[6])return 0;
+ *out=(gh_sequence_sound_proof){.model=m,.resource=resource->bytes,.resource_bytes=n,
+    .sequence_offset=o,.record_index=s->sequence_index,.source_program=(uint16_t)(h(record+2)+(record[8]&0x30)*16),
+    .surface=r->sequence_surface,.variations=(uint16_t)h(record+4),.source_bank=record[8],.source_flags=record[6],.bank=r->bank,.program=r->program};
+ return 1;
+}
+
 static int local_footstep(unsigned kind){switch(kind){case 0x20a:case 0x20b:case 0x20c:case 0x20d:case 0x20e:case 0x218:case 0x220:case 0x221:case 0x222:case 0x223:case 0x23b:case 0x245:case 0x246:case 0x247:case 0x250:case 0x251:case 0x260:case 0x264:case 0x265:case 0x275:case 0x276:case 0x278:case 0x279:return 1;default:return 0;}}
+static const unsigned enemy_walk_surface[4]={0xac,0xb9,0xb6,0xb0};
+static const unsigned enemy_run_surface[4]={0xaf,0xbb,0xb8,0xb2};
 static unsigned surface(unsigned value,const unsigned table[4],unsigned original){switch(value){case 2:return table[0];case 3:return table[1];case 4:return table[2];case 6:return table[3];default:return original;}}
+int gh_actor_sequence_core_footstep_base(const gh_sequence_sound_proof *p)
+{
+ if(!p||p->source_bank||p->bank||p->variations)return -1;
+ unsigned normalized;
+ if(p->source_program==0xaa)normalized=surface(p->surface,enemy_walk_surface,0xaa);
+ else if(p->source_program==0xae)normalized=surface(p->surface,enemy_run_surface,0xae);
+ else return -1;
+ return p->program==(int16_t)normalized?(int)normalized:-1;
+}
+
 static int normalize_weapon_swing_program(gh_actor_motion *s,unsigned program)
 {
  const gh_title_player_view *weapon=s->sequence_held_weapon;
@@ -29,7 +75,7 @@ static int normalize_weapon_swing_program(gh_actor_motion *s,unsigned program)
  return (program==0x113||program==0x111)&&s->b.work->room==0x101&&dependency==0x203&&
         h(p+0x640)==13&&!p[0x1650]&&kind==0x361;
 }
-static gh_actor_motion_status normalize(gh_actor_motion*s,uint32_t*f){uint8_t*p=s->b.model->root.bytes;gh_motion_sound_request*q=&s->pending_sound;unsigned program=(uint16_t)q->program,id=h(p+0x2fe);if(s->sequence_pending==1){if(id==0x100){if(program==0x4a||program==0x1e||program==0x46){static const unsigned walk[4]={0x48,0x55,0x52,0x4c},run[4]={0x4b,0x57,0x54,0x4e};q->program=(int16_t)surface(w(p+0x474),program==0x4a?run:walk,program);s->sequence_costume_override=(uint8_t)(program==0x4a?0x0b:0x09);s->sequence_pending=2;}else if(program==0x113||program==0x114||program==0x111||program==0x112||program==0x11d)return fail(f,0x3a5678,GH_ACTOR_MOTION_UNSUPPORTED);else s->sequence_pending=3;}else if(id>=0x200&&id<=0x2ff){if(program==0xaa||program==0xae){static const unsigned walk[4]={0xac,0xb9,0xb6,0xb0},run[4]={0xaf,0xbb,0xb8,0xb2};q->program=(int16_t)surface(w(p+0x474),program==0xaa?walk:run,program);if(local_footstep(w(p+0x564))){q->bank=1;q->program=(int16_t)((h(p+0x424)+0x11)&0xffff);}}else if((program==0x111||program==0x112||program==0x113||program==0x114||program==0x11d)&&!normalize_weapon_swing_program(s,program))return fail(f,0x3a5678,GH_ACTOR_MOTION_UNSUPPORTED);s->sequence_pending=3;}else s->sequence_pending=3;}
+static gh_actor_motion_status normalize(gh_actor_motion*s,uint32_t*f){uint8_t*p=s->b.model->root.bytes;gh_motion_sound_request*q=&s->pending_sound;unsigned program=(uint16_t)q->program,id=h(p+0x2fe);if(s->sequence_pending==1){if(id==0x100){if(program==0x4a||program==0x1e||program==0x46){static const unsigned walk[4]={0x48,0x55,0x52,0x4c},run[4]={0x4b,0x57,0x54,0x4e};q->program=(int16_t)surface(w(p+0x474),program==0x4a?run:walk,program);s->sequence_costume_override=(uint8_t)(program==0x4a?0x0b:0x09);s->sequence_pending=2;}else if(program==0x113||program==0x114||program==0x111||program==0x112||program==0x11d)return fail(f,0x3a5678,GH_ACTOR_MOTION_UNSUPPORTED);else s->sequence_pending=3;}else if(id>=0x200&&id<=0x2ff){if(program==0xaa||program==0xae){q->sequence_surface=w(p+0x474);q->program=(int16_t)surface(q->sequence_surface,program==0xaa?enemy_walk_surface:enemy_run_surface,program);if(local_footstep(w(p+0x564))){q->bank=1;q->program=(int16_t)((h(p+0x424)+0x11)&0xffff);}}else if((program==0x111||program==0x112||program==0x113||program==0x114||program==0x11d)&&!normalize_weapon_swing_program(s,program))return fail(f,0x3a5678,GH_ACTOR_MOTION_UNSUPPORTED);s->sequence_pending=3;}else s->sequence_pending=3;}
  if(s->sequence_pending==2){if(!s->b.save_binding_known)return fail(f,0x1fc0a8,GH_ACTOR_MOTION_UNSUPPORTED);unsigned costume=0;if(s->b.save.bytes){if(s->b.save.size<=0xae)return fail(f,0x1fc0a8,GH_ACTOR_MOTION_BOUNDS);costume=s->b.save.bytes[0xae];}if(costume==4||costume==5)q->program=(int16_t)(0x100|s->sequence_costume_override);s->sequence_pending=3;}
  return GH_ACTOR_MOTION_OK;}
 static gh_actor_motion_status sound(gh_actor_motion*s,uint32_t*f){uint8_t*p=s->b.model->root.bytes;gh_actor_motion_status e=normalize(s,f);if(e)return e;if(s->sequence_pending==3){if((s->sequence_source_flags&1)&&p[0x436]){s->sequence_pending=0;s->sequence_index++;return GH_ACTOR_MOTION_OK;}unsigned id=h(p+0x2fe),index=UINT32_MAX;gh_motion_sound_request*q=&s->pending_sound;if(id==0x350)index=1;else if(id==0x359)index=5;else if(id>=0x200&&id<=0x2ff&&w(p+0x564)==0x26a)index=16;if(index!=UINT32_MAX&&p[0x2b4]>index){if(index>=s->b.model->part_count||!s->b.model->parts[index].bytes)return fail(f,0x2c7fd0,GH_ACTOR_MOTION_BOUNDS);q->part=&s->b.model->parts[index];}if(id>=0x200&&id<=0x2ff&&q->bank!=0&&q->bank!=2&&!s->b.sound)return fail(f,0x2cb418,GH_ACTOR_MOTION_UNSUPPORTED);if(s->sequence_variations){
@@ -114,7 +160,7 @@ static gh_actor_motion_status body(gh_actor_motion*s,float rate,uint32_t*f){if(!
   * therefore staysNULL and clears410 every invocation; never repair it. */
  if(!(h(p+0x434)&0x20)){memset(p+0x410,0,8);unsigned count=h(seq+10);size_t table=o+h(seq+8);if(seq[0x19]==1&&count&&(table<o||!span(n,table,(size_t)count*8)))return GH_ACTOR_MOTION_BOUNDS;if(count)put(p+0x440,0x3f800000);for(unsigned i=0;i<count;i++){uint8_t zero[8]={0};const uint8_t*r=seq[0x19]==1?b+table+i*8:zero;if((float)h(r)<=time&&time<(float)h(r+2)){float speed=rf(r+4);if(!isfinite(speed))return fail(f,0x2c7d18,GH_ACTOR_MOTION_UNSUPPORTED);memcpy(p+0x440,&speed,4);}}}
  if(h(seq+14)){sh(p+0x3a0,0);sh(p+0x3a2,0);sh(p+0x3a4,0);}s->sequence_index=0;s->sequence_pending=0;s->sequence_stage=1;}
- if(s->sequence_stage==1){unsigned count=h(seq+14);size_t table=o+h(seq+12);if(seq[0x1a]==1&&count&&(table<o||!span(n,table,(size_t)count*12)))return GH_ACTOR_MOTION_BOUNDS;while(s->sequence_index<count){if(!s->sequence_pending){uint8_t zero[12]={0};const uint8_t*r=seq[0x1a]==1?b+table+s->sequence_index*12:zero;float first=(float)h(r);if(!(first<=s->sequence_time&&s->sequence_time<add(first,s->sequence_window)&&rf(p+0x41c)!=s->sequence_time)){s->sequence_index++;continue;}unsigned program=h(r+2)+(r[8]&0x30)*16;sh(p+0x3a0,h(r+2));sh(p+0x3a2,r[8]);sh(p+0x3a4,h(r+4));s->pending_sound=(gh_motion_sound_request){.model=s->b.model,.actor=&s->b.model->root,.bank=(int16_t)r[8],.program=(int16_t)program};s->sequence_source_flags=r[6];s->sequence_variations=(uint16_t)h(r+4);s->sequence_pending=1;}gh_actor_motion_status e=sound(s,f);if(e)return e;}sh(p+0x3ac,0);s->sequence_stage=2;}
+ if(s->sequence_stage==1){unsigned count=h(seq+14);size_t table=o+h(seq+12);if(seq[0x1a]==1&&count&&(table<o||!span(n,table,(size_t)count*12)))return GH_ACTOR_MOTION_BOUNDS;while(s->sequence_index<count){if(!s->sequence_pending){uint8_t zero[12]={0};const uint8_t*r=seq[0x1a]==1?b+table+s->sequence_index*12:zero;float first=(float)h(r);if(!(first<=s->sequence_time&&s->sequence_time<add(first,s->sequence_window)&&rf(p+0x41c)!=s->sequence_time)){s->sequence_index++;continue;}unsigned program=h(r+2)+(r[8]&0x30)*16;sh(p+0x3a0,h(r+2));sh(p+0x3a2,r[8]);sh(p+0x3a4,h(r+4));s->pending_sound=(gh_motion_sound_request){.model=s->b.model,.actor=&s->b.model->root,.bank=(int16_t)r[8],.program=(int16_t)program};s->pending_sound.sequence_owner=s;s->pending_sound.sequence_record_index=s->sequence_index;memcpy(s->pending_sound.sequence_record,r,12);s->sequence_source_flags=r[6];s->sequence_variations=(uint16_t)h(r+4);s->sequence_pending=1;}gh_actor_motion_status e=sound(s,f);if(e)return e;}sh(p+0x3ac,0);s->sequence_stage=2;}
  if(s->sequence_stage==2){gh_actor_motion_status status=sequence_interval_flags(s,seq,f);if(status)return status;s->sequence_effect_gate=(uint8_t)(!(p[0x420]&1));s->sequence_stage=3;}
  if(s->sequence_stage==3){if(s->sequence_effect_gate){gh_actor_motion_status status=sequence_effects(s,seq,f);if(status)return status;}put(p+0x41c,w(p+0x430));put(p+0x3a8,w(p+0x440));s->sequence_stage=0;}
  return GH_ACTOR_MOTION_OK;}

@@ -5,6 +5,7 @@
 #include "sound_control.h"
 #include "../assets/adx.h"
 #include "game_actor_model.h"
+#include "game_actor_sequence.h"
 #include "game_enemy_entry.h"
 #include "game_camera.h"
 #include "game_actor_scroll_links.h"
@@ -15,7 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #define NONE 255
-struct voice {gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
+struct voice {const uint8_t *sequence_resource;uint8_t sequence_core_ae,sequence_core_aa;gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
  gh_se_attached_probe probe;void *probe_context;gh_se_attached_random random;void *random_context;
  uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued;int16_t requested_bank,requested_program;
@@ -1246,6 +1247,42 @@ static int r103_pincer_flank_withdrawal(const uint8_t *actor)
  return actor&&h(actor+0x2f4)==0x3c00&&actor[0x2f6]==17&&!actor[0x2f7];
 }
 
+/* The existing verified CORE AE descriptor and sample family, shared unchanged. */
+static int core_ae_sample_family(const uint8_t *p,const uint8_t *sample)
+{return h(p+4)==103&&w(p+6)==0x023c021c&&h(p+0xe)==0x10&&w(p+0x10)==0x00500050&&
+    w(p+0x14)==0x005a0040&&w(p+0x18)==0x0100ff00&&w(p+0x1c)==0x00030000&&
+    w(p+0x20)==0x00030005&&w(p+0x24)==0x401&&w(p+0x28)==0xffff&&!w(p+0x2c)&&
+    (!sample||(w(sample)==0x9a790&&w(sample+4)==14000&&w(sample+8)==0x5fc080ff&&!w(sample+12)));}
+
+/* Existing CORE footstep descriptor/sample checks, shared by legacy and
+ * verified SEQ paths. This performs no mapping and consumes no random. */
+static int core_walk_sample_family(int16_t requested,int16_t program,const uint8_t *p,const uint8_t *sample)
+{
+ if(program!=requested&&program!=requested+1)return 0;
+ if(requested==0xb0||requested==0xb6){
+  const int other_surface=requested==0xb6;
+  const unsigned alt=program!=requested;
+  return !h(p)&&h(p+2)==(unsigned)program&&h(p+4)==(other_surface?109u:105u)+alt&&
+    w(p+6)==0x023c021c&&!w(p+0xa)&&h(p+0xe)==0x10&&w(p+0x10)==(other_surface?0x00500032u:0x00500028u)&&
+    w(p+0x14)==0x005a0040&&w(p+0x18)==0x0100ff00&&w(p+0x1c)==0x00010000&&
+    w(p+0x20)==(alt?0x30005u:0x30105u)&&w(p+0x24)==0x401&&w(p+0x28)==0xffff&&!w(p+0x2c)&&
+    (!sample||(w(sample)==(other_surface?(alt?0x9d9a0u:0x9d3f0u):0x9cf00u)&&w(sample+4)==14000&&w(sample+8)==0x5fc080ff&&!w(sample+12)));
+ }
+ if(requested!=0xaa&&requested!=0xac)return 0;
+ const int hard_step=requested==0xac;
+ unsigned alternate=program!=requested;
+ unsigned first_slot=hard_step?101u:99u;
+ uint32_t level_pair=hard_step?0x004b002du:0x00370019u;
+ if(h(p+4)!=first_slot+alternate||w(p+6)!=0x023c021c||h(p+0xe)!=0x10||
+    w(p+0x10)!=level_pair||w(p+0x14)!=0x005a0040||w(p+0x18)!=0x0100ff00||
+    w(p+0x1c)!=0x00010000||w(p+0x20)!=(alternate?0x30005u:0x30105u)||
+    w(p+0x24)!=0x401||w(p+0x28)!=0xffff||w(p+0x2c))return 0;
+ const uint32_t ground_offset=alternate?0x89af0u:0x89480u;
+ const uint32_t sample_offset=hard_step?0x89df0u:ground_offset;
+ return !sample||(w(sample)==sample_offset&&w(sample+4)==14000&&
+    w(sample+8)==0x5fc080ff&&!w(sample+12));
+}
+
 static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
@@ -1261,6 +1298,16 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
   return 0;
  if(!v->model||!v->model->root.bytes||v->model->root.size<0x568)return 0;
  const uint8_t *actor=v->model->root.bytes;
+ /* A committed source event survives later AI state selection. The model and
+  * resource are borrowed and authenticated when the event is admitted. */
+ if(hold_step&&v->sequence_core_ae&&v->part_index==-1&&
+    gh_enemy_entry_model_is_registered(v->model)&&
+    v->model->enemy_entry->resource.bytes==v->sequence_resource)
+  return core_ae_sample_family(p,sample);
+ if(v->sequence_core_aa&&v->part_index==-1&&
+    gh_enemy_entry_model_is_registered(v->model)&&
+    v->model->enemy_entry->resource.bytes==v->sequence_resource)
+  return core_walk_sample_family(v->requested_program,program,p,sample);
  uint32_t dependency=w(actor+0x564);
  /* The third home-walk phase also uses CORE B4 for its heavy ground step. */
  const uint16_t state=h(actor+0x2f4);
@@ -1377,7 +1424,6 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
  }
  if(r101_step){
   const gh_title_player_view *root=&v->model->root;
-  const unsigned alt=program==0xb1||program==0xb7;
   if(root->size<=0x1650||!v->model->work||v->part_index!=-1)return 0;
   const unsigned stamp=h(root->bytes+0x640);
   const unsigned appearance=root->bytes[0x1650];
@@ -1447,11 +1493,7 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
      state==0x0a00&&actor[0x2f6]==1&&actor[0x2f7]==1;
   if(!r200_step&&!armed&&!scenery&&!r101_gate_step&&!r101_em00&&!r101_walk&&!r101_em02&&!r101_em03&&
      !side_run&&!em0f_step&&!em0f_escape&&!side_step&&!side_em27&&!side_em27_turn&&!side_em27_evade)return 0;
-  return !h(p)&&h(p+2)==(unsigned)program&&h(p+4)==(other_surface?109u:105u)+alt&&
-    w(p+6)==0x023c021c&&!w(p+0xa)&&h(p+0xe)==0x10&&w(p+0x10)==(other_surface?0x00500032u:0x00500028u)&&
-    w(p+0x14)==0x005a0040&&w(p+0x18)==0x0100ff00&&w(p+0x1c)==0x00010000&&
-    w(p+0x20)==(alt?0x30005u:0x30105u)&&w(p+0x24)==0x401&&w(p+0x28)==0xffff&&!w(p+0x2c)&&
-    (!sample||(w(sample)==(other_surface?(alt?0x9d9a0u:0x9d3f0u):0x9cf00u)&&w(sample+4)==14000&&w(sample+8)==0x5fc080ff&&!w(sample+12)));
+  return core_walk_sample_family(v->requested_program,program,p,sample);
  }
  if(hold_step){
   const gh_title_player_view *root=&v->model->root;
@@ -1460,25 +1502,14 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
   const uint8_t *r102=r102_voice_actor(v);
   const int r102_em00=r102&&dependency==0x200&&h(r102+0x640)==11&&r102[0x1650]==5&&
     h(r102+0x2f4)==0x4d00&&r102[0x2f6]==1;
-  /* Same CORE AE short-hold cue on the registered unarmed EM00 owner.
-   * Authenticate publication/resource before borrowing the existing sample. */
-  const int registered_hold=r102&&v->requested_bank==0&&dependency==0x200&&
-    h(r102+0x2f4)==0x4d00&&r102[0x2f6]==1&&!r102[0x2f7]&&
-    !w(r102+0x6ec)&&!v->model->external_borrowers&&
-    gh_enemy_entry_model_is_registered(v->model)&&
-    v->model->enemy_entry->request.object_kind==0x202&&
-    v->model->enemy_entry->request.dependency_kind==0x200;
   const unsigned stamp=root->size>0x1650?h(actor+0x640):0;
   const int em0f_walk=dependency==0x20f&&root->size>0x1650&&v->model->work&&
      v->model->work->room==0x101&&v->part_index==-1&&actor[0x1650]==6&&
      (stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23)&&
      state==0x0500&&actor[0x2f6]==1&&!actor[0x2f7];
-  if(!r100&&!r102_em00&&!registered_hold&&!arena_hold&&!em0f_walk&&!r105_em27_voice_source(v)&&!r102_obstacle_voice_actor(v)&&
+  if(!r100&&!r102_em00&&!arena_hold&&!em0f_walk&&!r105_em27_voice_source(v)&&!r102_obstacle_voice_actor(v)&&
      r102_mount_voice_actor(v)<0)return 0;
-  return h(p+4)==103&&w(p+6)==0x023c021c&&h(p+0xe)==0x10&&w(p+0x10)==0x00500050&&
-    w(p+0x14)==0x005a0040&&w(p+0x18)==0x0100ff00&&w(p+0x1c)==0x00030000&&
-    w(p+0x20)==0x00030005&&w(p+0x24)==0x401&&w(p+0x28)==0xffff&&!w(p+0x2c)&&
-    (!sample||(w(sample)==0x9a790&&w(sample+4)==14000&&w(sample+8)==0x5fc080ff&&!w(sample+12)));
+  return core_ae_sample_family(p,sample);
  }
  /* CORE AC/AD is the same authored floor-surface pair on these cEm00
   * dependencies. Keep the same attached root and descriptor checks. */
@@ -1507,17 +1538,7 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
   if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&
      !r102_em0f_voice_source(v)&&!ema2_step&&!arena_boss_step&&!r104_recovery)return 0;
  }
- unsigned alternate=program!=v->requested_program;
- unsigned first_slot=hard_step?101u:99u;
- uint32_t level_pair=hard_step?0x004b002du:0x00370019u;
- if(h(p+4)!=first_slot+alternate||w(p+6)!=0x023c021c||h(p+0xe)!=0x10||
-    w(p+0x10)!=level_pair||w(p+0x14)!=0x005a0040||w(p+0x18)!=0x0100ff00||
-    w(p+0x1c)!=0x00010000||w(p+0x20)!=(alternate?0x30005u:0x30105u)||
-    w(p+0x24)!=0x401||w(p+0x28)!=0xffff||w(p+0x2c))return 0;
- const uint32_t ground_offset=alternate?0x89af0u:0x89480u;
- const uint32_t sample_offset=hard_step?0x89df0u:ground_offset;
- return !sample||(w(sample)==sample_offset&&w(sample+4)==14000&&
-    w(sample+8)==0x5fc080ff&&!w(sample+12));
+ return core_walk_sample_family(v->requested_program,program,p,sample);
 }
 static int r100_em0a_formation_source(const struct voice *v)
 {
@@ -1567,7 +1588,8 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
     (((h(actor+0x2f4)==0x1500||h(actor+0x2f4)==0x4400)&&actor[0x2f6]==1&&
       ((v->requested_program==0x2c&&program==0x2c)||
        (v->requested_program==4&&(program==4||program==5))))||
-     ((h(actor+0x2f4)==0x4500||h(actor+0x2f4)==0x4b00||h(actor+0x2f4)==0x6c00)&&
+     ((h(actor+0x2f4)==0x4500||h(actor+0x2f4)==0x4b00||
+       (h(actor+0x2f4)==0x6b00&&!actor[0x2f7])||h(actor+0x2f4)==0x6c00)&&
       actor[0x2f6]==1&&v->requested_program==6&&program==6)||
      (h(actor+0x2f4)==0x4500&&actor[0x2f6]==1&&v->requested_program==0x2c&&program==0x2c)||
      (h(actor+0x2f4)==0x6c00&&actor[0x2f6]==1&&v->requested_program==4&&(program==4||program==5))||
@@ -4231,12 +4253,19 @@ static gh_voice_status attached_duplicate(gh_se_voice_engine *s,struct voice *ca
  return GH_VOICE_OK;
 }
 
-static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*owner,const void*key,gh_actor_model*model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe probe,void*probe_context,gh_se_attached_random random,void*random_context,uint32_t*handle){
+static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*owner,const void*key,gh_actor_model*model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe probe,void*probe_context,gh_se_attached_random random,void*random_context,uint32_t*handle,const gh_sequence_sound_proof *origin){
  if(!owner||!key||!model||!probe||model->native_identity!=model||!model->bound||!model->parts_ready||!model->root.bytes||model->root.size<0x5ac||part < -1||(part>=0&&(uint32_t)part>=model->part_count))return GH_VOICE_ARGUMENT;
  if(flags||delay)return unsupported(s,0x2cdff0);
  unsigned index=64;for(unsigned i=0;i<64;i++)if(s->voices[i].used==2&&s->voices[i].source_owner==owner&&s->voices[i].request_key==key){index=i;break;}
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND)return GH_VOICE_OK;if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64)return GH_VOICE_OK;/* GenuineEEpoolfull BEFOREMT. */
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
+  if(origin&&part==-1&&!bank){
+   const int normalized=gh_actor_sequence_core_footstep_base(origin);
+   if(normalized==0xae&&program==0xae)v->sequence_core_ae=1;
+   if(origin->source_program==0xaa&&(normalized==0xaa||normalized==0xac||
+      normalized==0xb0||normalized==0xb6)&&program==normalized)v->sequence_core_aa=1;
+   if(v->sequence_core_ae||v->sequence_core_aa)v->sequence_resource=origin->resource;
+  }
   /* 2CE588 can prime a last-frame cue after the actor has selected its next motion. */
   if(bank==1&&program==17&&part==-1){
    const uint8_t *actor=r104_em03_voice_actor(v);
@@ -4296,6 +4325,10 @@ static void note_attached_failure(gh_se_voice_engine *s,gh_se_attached_failure f
  failure.frontier=s->frontier;
  failure.actor_stamp=-1;
  if(model&&model->root.bytes&&model->root.size>=0x300){
+  failure.actor_state=(uint16_t)h(model->root.bytes+0x2f4);
+  failure.actor_phase=model->root.bytes[0x2f6];
+  failure.actor_variant=model->root.bytes[0x2f7];
+  failure.actor_state_known=1;
   failure.actor_kind=(uint16_t)h(model->root.bytes+0x2fe);
   if(failure.actor_kind>=0x200&&failure.actor_kind<0x300){
    if(model->root.size>=0x568)failure.actor_dependency=w(model->root.bytes+0x564);
@@ -4305,10 +4338,10 @@ static void note_attached_failure(gh_se_voice_engine *s,gh_se_attached_failure f
  s->attached_failure=failure;
 }
 
-gh_voice_status gh_se_voice_request_attached(gh_se_voice_engine *s,const void *owner,
+static gh_voice_status request_attached_origin(gh_se_voice_engine *s,const void *owner,
  const void *key,gh_actor_model *model,int32_t part,int16_t bank,int16_t program,
  uint32_t flags,int32_t delay,gh_se_attached_probe probe,void *probe_context,
- gh_se_attached_random random,void *random_context,uint32_t *handle)
+ gh_se_attached_random random,void *random_context,uint32_t *handle,const gh_sequence_sound_proof *origin)
 {
  if(!s||!handle)return GH_VOICE_ARGUMENT;
  *handle=0;
@@ -4317,7 +4350,7 @@ gh_voice_status gh_se_voice_request_attached(gh_se_voice_engine *s,const void *o
  if(feholdexcept(&env))return GH_VOICE_PLATFORM;
  if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return GH_VOICE_PLATFORM;}
  gh_voice_status status=attached_request_body(s,owner,key,model,part,bank,program,
-     flags,delay,probe,probe_context,random,random_context,handle);
+     flags,delay,probe,probe_context,random,random_context,handle,origin);
  if(fesetenv(&env))return GH_VOICE_PLATFORM;
  if(status)
   note_attached_failure(s,(gh_se_attached_failure){
@@ -4325,6 +4358,25 @@ gh_voice_status gh_se_voice_request_attached(gh_se_voice_engine *s,const void *o
       .bank=bank,.program=program,.status=status
   },model);
  return status;
+}
+
+
+gh_voice_status gh_se_voice_request_attached(gh_se_voice_engine *s,const void *owner,
+ const void *key,gh_actor_model *model,int32_t part,int16_t bank,int16_t program,
+ uint32_t flags,int32_t delay,gh_se_attached_probe probe,void *probe_context,
+ gh_se_attached_random random,void *random_context,uint32_t *handle)
+{return request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,NULL);}
+
+gh_voice_status gh_se_voice_request_attached_sequence(gh_se_voice_engine *s,const void *owner,
+ const void *key,gh_actor_model *model,int32_t part,int16_t bank,int16_t program,
+ uint32_t flags,int32_t delay,gh_se_attached_probe probe,void *probe_context,
+ gh_se_attached_random random,void *random_context,uint32_t *handle,const gh_motion_sound_request *request)
+{
+ gh_sequence_sound_proof proof;
+ const int valid=gh_actor_motion_sequence_sound_proof(request,&proof)&&proof.model==model&&
+    proof.bank==bank&&proof.program==program&&request&&
+    ((part==-1&&!request->part)||(part>=0&&(uint32_t)part<model->part_count&&request->part==model->parts+part));
+ return request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,valid?&proof:NULL);
 }
 
 void gh_se_voice_last_attached_failure(const gh_se_voice_engine *s,gh_se_attached_failure *out)
