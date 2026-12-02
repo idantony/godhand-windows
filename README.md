@@ -1111,6 +1111,15 @@ FFmpeg、一个不存在的存档目录和正整数 tick 上限。该工具复�
 接下来继续首战和开门流程，验证后续场景、游戏内存档和完整游戏流程。
 本地提交保留回退，大节点才推送。当前状态见 [进展数据](docs/progress.json)。
 
+Run `python -B tools/build-project.py --only native-tests` to run just the
+native suite in the shared test build. Add repeated `--focus TEST` options to
+run selected checks. The same command accepts the hardware, codec, reference
+WAV and archive options used by the full build.
+
+只跑原生测试可用 `python -B tools/build-project.py --only native-tests`。
+用一个或多个 `--focus 测试名` 选择专项检查，继续复用共享构建和缓存。
+音频设备、解码器、参考 WAV 与报告归档沿用全量构建选项。
+
 ### Replay a recorded R100 CPU session / 重跑 R100 的 CPU 记录
 
 Pass the directory of a prior empty-card run, the archived CPU build receipt,

@@ -17,6 +17,9 @@ TOOL_TARGETS = ("startup-qa", "startup-cpu-qa", "mc-frame", "title-ui", "model-q
                 "world-qa", "scene-message-qa", "save-map-qa", "window-qa")
 
 
+NATIVE_GROUPS = ("all", "test-tools", "native-tests")
+
+
 def build_commands(args, project=None):
     project = PROJECT if project is None else project
     root = work_root(project)
@@ -28,6 +31,8 @@ def build_commands(args, project=None):
               "--object-cache", str((args.object_cache or root / OBJECT_CACHE_DIRECTORY).resolve())]
     verification = [sys.executable, "-B", str(project / "tools/build-native.py"),
                     "--scratch", str(tools_root), *common]
+    for name in args.focus:
+        verification.extend(["--focus", name])
     if args.hardware_audio:
         verification.append("--hardware-audio")
     if args.archive_report is not None:
@@ -36,7 +41,7 @@ def build_commands(args, project=None):
         value = getattr(args, name)
         if value is not None:
             verification.extend(["--" + name.replace("_", "-"), str(value.resolve())])
-    commands = [verification] if args.only in ("all", "test-tools") else []
+    commands = [verification] if args.only in NATIVE_GROUPS else []
     targets = []
     if args.only in ("all", "main"):
         targets.append(("native", main_root))
@@ -185,8 +190,10 @@ def run_windows_archived(command, directory, project=None, keep_executable=False
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--only", choices=("all", "main", "test-tools", "windows-tools", *TOOL_TARGETS),
+    parser.add_argument("--only", choices=(*NATIVE_GROUPS, "main", "windows-tools", *TOOL_TARGETS),
                         default="all", help="choose the full build, a group, or a single Windows tool")
+    parser.add_argument("--focus", action="append", default=[], metavar="TEST",
+                        help="with --only native-tests, select a native test (repeatable)")
     parser.add_argument("--jobs", type=int, default=4)
     for name in ("compiler", "compiler-cache", "object-cache", "sdk-lib", "movie-codec",
                  "adx-reference-wave", "event-adx-reference-wave"):
@@ -199,13 +206,17 @@ def main(argv=None):
     parser.add_argument("--keep-executable", action="store_true",
                         help="also keep a verified Windows executable beside each archived target receipt")
     args = parser.parse_args(argv)
+    if args.focus and args.only != "native-tests":
+        parser.error("--focus requires --only native-tests")
+    if args.only == "native-tests" and args.windows_report_dir is not None:
+        parser.error("use --archive-report for native-tests")
     if args.keep_executable and args.windows_report_dir is None:
         parser.error("--keep-executable requires --windows-report-dir")
     if not 1 <= args.jobs <= 16:
         parser.error("--jobs must be in 1..16")
     if args.archive_report is not None:
-        if args.only not in ("all", "test-tools"):
-            parser.error("--archive-report requires native verification; use --only all or test-tools")
+        if args.only not in NATIVE_GROUPS:
+            parser.error("--archive-report requires native verification; use --only all, test-tools or native-tests")
         if args.archive_report.exists():
             parser.error("--archive-report must be a new file; existing evidence is preserved")
     if args.windows_report_dir is not None:

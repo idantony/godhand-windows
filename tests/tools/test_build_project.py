@@ -62,6 +62,23 @@ class UnifiedBuildTests(unittest.TestCase):
                 self.assertEqual(build.main([]), 7)
                 self.assertEqual(run.call_count, failure_at + 1)
 
+    def test_native_tests_share_the_full_verification_command(self):
+        options = ["--jobs", "2", "--hardware-audio", "--movie-codec", "codec.exe"]
+        full = self.commands(["--only", "test-tools", *options])[0]
+        self.assertEqual(self.commands(["--only", "native-tests", *options]), [full])
+        focused = self.commands(["--only", "native-tests", "--focus", "se-voice",
+                                 "--focus", "mc-file-save"])[0]
+        self.assertEqual([focused[i + 1] for i, value in enumerate(focused)
+                          if value == "--focus"], ["se-voice", "mc-file-save"])
+
+    def test_incompatible_native_selection_rejects_before_build(self):
+        for args in (["--only", "main", "--focus", "se-voice"],
+                     ["--only", "native-tests", "--windows-report-dir", "unused"]):
+            with self.subTest(args=args), patch.object(build.subprocess, "run") as run, patch("sys.stderr"):
+                with self.assertRaises(SystemExit):
+                    build.main(args)
+                run.assert_not_called()
+
     def test_windows_tools_use_the_existing_commands_and_shared_roots(self):
         full = self.commands(["--only", "test-tools", "--jobs", "2"])[1:]
         self.assertEqual(self.commands(["--only", "windows-tools", "--jobs", "2"]), full)
@@ -79,7 +96,7 @@ class UnifiedBuildTests(unittest.TestCase):
     def test_archive_report_forwarded_only_to_native_verification(self):
         with tempfile.TemporaryDirectory() as folder:
             report = Path(folder) / "fresh.json"
-            for only in ("all", "test-tools"):
+            for only in build.NATIVE_GROUPS:
                 commands = self.commands(["--only", only, "--archive-report", str(report)])
                 self.assertEqual(commands[0][commands[0].index("--archive-report") + 1],
                                  str(report.resolve()))
