@@ -4767,7 +4767,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }
   if(resolved_origin&&part==-1&&program==0x10&&default_recovery_record(origin)&&
      gh_enemy_entry_model_is_registered(model)&&h(model->root.bytes+0x2fe)==0x202&&
-     (w(model->root.bytes+0x564)==0x200||w(model->root.bytes+0x564)==0x203)&&
+     (w(model->root.bytes+0x564)==0x200||w(model->root.bytes+0x564)==0x202||
+      w(model->root.bytes+0x564)==0x203)&&
      w(model->root.bytes+0x2f4)==0x00016c00u){
    int32_t slot=-1;
    const gh_enemy_se_banks *banks=model->enemy_entry->b.banks;
