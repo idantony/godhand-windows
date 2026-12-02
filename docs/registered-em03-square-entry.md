@@ -14,7 +14,11 @@ program100 or power6 with program10), flags3. It does not
 select a room or placement number. The established R102 direct contract remains
 available. The same registered profile also enters the existing frontal
 `24C3C8` reaction through `24C0F0`, selecting its own resource rows774/77C.
-Only the already supported state0001 frontal reaction is admitted; the rear
+The original434 sample bit8 is admitted only for that registered owner, the
+exact active774/77C nonloop MTB/SEQ pair and the matching MD1 script, using
+the existing complete sampler. Six forged or mismatched sample bindings are
+rejected before advancing a frame. Only the already supported state0001
+frontal reaction is admitted; the rear
 branch and other reaction variants retain their existing frontiers. Damage, ordered random probes, counter branches, resource selection,
 sound, and subsequent motion are the existing implementations.
 

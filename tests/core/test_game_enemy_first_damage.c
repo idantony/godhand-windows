@@ -4712,13 +4712,15 @@ static gh_actor_motion_status pause_em03_reaction(void *opaque,const gh_motion_s
 {
  em03_reaction_pause *p=opaque;(void)handle;
  if(r->model!=p->model||r->actor!=p->actor||r->bank!=1)return GH_ACTOR_MOTION_ARGUMENT;
- p->count++;*frontier=0x2cba48;return GH_ACTOR_MOTION_CALLEE;
+ p->count++;if(p->count<=2){*frontier=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+ *handle=0;*frontier=0;return GH_ACTOR_MOTION_OK;
 }
 
 /* Reuse a real registered EM03 and its published PL00 Take in other rooms.
  * The actual R101 EMS owner is independently exercised by the CPU replay. */
 static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_player *player,
- const uint8_t *elf,size_t elf_size,const gh_scene_nearcheck *navigation)
+ const uint8_t *elf,size_t elf_size,const gh_scene_nearcheck *navigation,
+ const gh_object_opacity_environment *opacity)
 {
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
  gh_hitarea_object *body=&enemy->hitareas.units[0];gh_game_init_state *init=enemy->entry.b.init;
@@ -4731,7 +4733,10 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
  const gh_object_view resource=enemy->entry.resource;const gh_actor_motion motion=enemy->motion.motion;
  gh_actor_model *identity=model->native_identity;const uint8_t parts_ready=model->parts_ready;
  const int16_t room=enemy->entry.b.work->room;const uint8_t heat=init->heat[0x10];
+ uint8_t *parts=malloc(model->part_count*0x220);CHECK(parts);
+ for(unsigned j=0;j<model->part_count;++j)memcpy(parts+j*0x220,model->parts[j].bytes,0x220);
  for(unsigned test=0;test<12;++test){
+  for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   memcpy(body->bytes,saved_body,sizeof(saved_body));enemy->entry.request=request;enemy->entry.resource=resource;
   enemy->motion.motion=motion;model->native_identity=identity;model->parts_ready=parts_ready;
@@ -4766,9 +4771,12 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
   if(test==0){
    em03_reaction_pause pause={model,&enemy->entry.object.view,0};
    enemy->motion.motion.b.sound=pause_em03_reaction;enemy->motion.motion.b.sound_context=&pause;
-   gh_enemy202_move move={0};CHECK(!gh_enemy202_move_bind_navigation(&move,navigation));
-   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
-     move.frontier==0x2cba48&&move.state1_phase==8&&pause.count==1&&move.substate67_motion.release_previous&&
+   /* Resume the actual observed SELECT_AI boundary, after Take postprocessing. */
+   gh_enemy202_move move={.stage=8,.damage=call};CHECK(!gh_enemy202_move_bind_navigation(&move,navigation)&&
+     !gh_enemy202_move_bind_opacity(&move,opacity));
+   const gh_actor_motion_status first_reaction=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+   fprintf(stderr,"EM03 first reaction status%d pc%08X stage%u move%u count%u hp%u\n",first_reaction,move.frontier,move.state1_phase,move.stage,pause.count,death_half(e+0x54a));
+   CHECK(first_reaction&&move.frontier==0x2cba48&&move.state1_phase==8&&pause.count==1&&move.substate67_motion.release_previous&&
      (move.reaction_resource_offset==0x774||move.reaction_resource_offset==0x77c));
    const uint8_t *row=enemy->entry.resource.bytes+move.reaction_resource_offset;
    CHECK(enemy->motion.motion.motion.offset==word(row)&&enemy->motion.motion.sequence_offset==word(row+4));
@@ -4776,13 +4784,33 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
    CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
      move.frontier==0x2cba48&&move.state1_phase==8&&pause.count==2&&word(e+0x548)==hp&&
      !memcmp(&paused,&init->random,sizeof(paused)));
+   const gh_actor_motion_status resumed=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+   fprintf(stderr,"EM03 resumed status%d pc%08X stage%u count%u flags%04X state%08X md%p flags%u blend%u\n",resumed,move.frontier,move.state1_phase,pause.count,death_half(e+0x434),word(e+0x2f4),(void*)model->script.bytes,enemy->motion.motion.flags,enemy->motion.motion.blend_frames);
+   CHECK(!resumed&&!move.frontier&&pause.count>=3&&e[0x2f6]==1&&(death_half(e+0x434)&8u));
+   const gh_model_view script=model->script;const size_t sequence=enemy->motion.motion.sequence_offset;
+   const uint32_t frame=word(e+0x430);const gh_game_mt sampled=init->random;
+   for(unsigned bad=0;bad<6;++bad){
+    if(bad==0)model->native_identity=NULL;
+    if(bad==1)enemy->motion.motion.sequence_offset++;
+    if(bad==2)e[0x2f5]=1;
+    if(bad==3)enemy->entry.resource.file_extent_known=0;
+    if(bad==4)model->script.bytes++;
+    if(bad==5)model->parts_ready=0;
+    int ended=0;uint32_t sample_pc=0;
+    CHECK(gh_actor_motion_step_00157c18(&enemy->motion.motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&sample_pc)&&
+      sample_pc==0x157c18&&word(e+0x430)==frame&&!memcmp(&sampled,&init->random,sizeof(sampled)));
+    model->native_identity=identity;enemy->motion.motion.sequence_offset=sequence;e[0x2f5]=0;
+    enemy->entry.resource=resource;model->script=script;model->parts_ready=parts_ready;
+   }
   }
  }
  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
  memcpy(body->bytes,saved_body,sizeof(saved_body));enemy->entry.request=request;enemy->entry.resource=resource;
  enemy->motion.motion=motion;model->native_identity=identity;model->parts_ready=parts_ready;
- enemy->entry.b.work->room=room;init->heat[0x10]=heat;init->random=rng;free(saved);free(saved_player);
- puts("PASS registered EM03 Square same published Take across rooms, original two ordered MT draws, HP74->71; ten forged/unsupported owner profiles rejected before HP/MT");return 0;
+ enemy->entry.b.work->room=room;init->heat[0x10]=heat;init->random=rng;
+ for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
+ free(parts);free(saved);free(saved_player);
+ puts("PASS registered EM03 Square same published Take across rooms, original two ordered MT draws, HP74->71; ten forged/unsupported owner profiles rejected before HP/MT; frontal MD1 sample and six bad bindings rejected");return 0;
 }
 
 static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_player *player,
@@ -6582,7 +6610,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             CHECK(!gh_hitarea_frame_resume_bound_001fdfd8(init,work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&frontier));
             CHECK(!gh_hitarea_object_last_hit_actor(death_body,&source)&&source==&player.view&&
                 death_body->bytes[0x46]==7&&word(death_body->bytes+0x4c)==3);
-            CHECK(!check_registered_em03_square(near,&player,elf,elf_size,navigation));
+            CHECK(!check_registered_em03_square(near,&player,elf,elf_size,navigation,&opacity));
             CHECK(!check_opening_square_counter(near,&player,tail.give_objects,&ledger,&lb,elf,elf_size));
             CHECK(!check_om307_counter_contact(disc,room_bundle,room,b,near,&player,tail.give_objects,&ledger,&lb,elf,elf_size,first->enemy202));
             gh_enemy202_hit_call lethal={0};
