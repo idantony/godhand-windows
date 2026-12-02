@@ -1,8 +1,62 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T04:42:20Z",
-  "stage": "r100-r101-integrated-combat",
+  "verified_utc": "2026-12-02T06:24:01Z",
+  "stage": "R100-device-combat-registered-contact",
   "playable": false,
+  "registered_contact_replays": {
+    "code_commit": "bfedbafe9d79341d5b7e22d64ca250bb332b8ae8",
+    "R100": {
+      "channels": [
+        "native CPU",
+        "Windows Direct3D"
+      ],
+      "compared_player_updates": 552,
+      "cleared_previous_tick": 2251,
+      "previous_actor": 19,
+      "terminal_tick": 2299,
+      "terminal_actor": 20,
+      "terminal_actor_hp": 40,
+      "player_hp": 78,
+      "frontier": "0020D2A0",
+      "west_gate_open": false,
+      "scene_presents": 2158,
+      "device_result_sha256": "ecea0a548e477fe3b821b333d0aca52600fc0ac5da457bf2f4ce04e90a9376ff"
+    },
+    "R101": {
+      "carrier_terminal_tick": 2178,
+      "carrier_frontier": "002CBF78",
+      "player_hp": 100,
+      "keycards": 0,
+      "retry_comparison": {
+        "raw": 1943,
+        "state": 1319
+      },
+      "carrier_result_sha256": "9e83dcaf242f8212e3756eab8e31b0e3612cc66a0ae7a661a3315a779536e933"
+    },
+    "R102": {
+      "previous_commit": "82007c3",
+      "terminal_tick": 2281,
+      "frontier": "00224090",
+      "matched": {
+        "raw": 2281,
+        "state": 1657
+      },
+      "reached_R103": false,
+      "comparison_sha256": "88ebb704b45b87f65daf4221c06736e981d5b040c0cfccb6dcd5cf2b2480ba93"
+    },
+    "R200": {
+      "terminal_tick": 1979,
+      "frontier": "0020A178",
+      "compared": {
+        "raw": 1979,
+        "state": 1355
+      },
+      "result_sha256": "8840a85a47da090f4087be75198238353b1dd53c46a03af28fcf131e5b04d0b0"
+    },
+    "default_native_tests_passed": 398,
+    "optional_native_checks_skipped": 19,
+    "python_tool_tests_passed": 455
+  },
   "R100_R101_integrated_combat": {
     "code_commit": "fdbe4c0",
     "channel": "native CPU",

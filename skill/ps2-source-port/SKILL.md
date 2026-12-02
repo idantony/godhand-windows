@@ -17,9 +17,8 @@ before choosing inputs or tools. For a new game, establish its own baseline and
 independent resume; do not start from the God Hand resume. Current instructions
 and scope (including a read-only request) override recorded historical authority.
 
-For the active God Hand project, start with the newest checkpoint section in
-[references/resume.md](references/resume.md). Search its headings or named
-artifacts for relevant older results. Use
+For the active God Hand project, start with [the current checkpoint](references/resume.md).
+Follow its dated history link for an older room or recording. Use
 [references/godhand-case.md](references/godhand-case.md) for validated exceptions.
 Other games inherit neither its paths/counts/numerical assumptions nor public
 publishing permission. Read each project's instructions before modifications.
@@ -354,6 +353,10 @@ site for host ownership changes introduced by the merge. A shared runtime path
 can legitimately lack the pointer used by one actor subtype. Re-run the same
 input and verify the original simulation state beyond the failed update.
 
+When two runs stop at the same instruction, compare the receiving actor, its
+state and the first completed update beyond the previous stop. A different
+actor can reach that address after a successful hit.
+
 Several host checks may report the same original instruction address. If a
 second failure at that address requires manual instrumentation again, add
 the caller, source line and current substate to the QA failure report. Resolve
@@ -387,6 +390,11 @@ the host and renderer are healthy, and the intended frames were presented.
 In the God Hand QA launcher, pass `--expect-tick-limit` with `--max-ticks` for
 an intentionally bounded observation. The launcher and the evidence recorder
 share the completion check for that run, including positive presented frames.
+
+Record device readiness, the update that exposes it to the game, and the first
+completed room update separately. Count the intervening exit phases when
+choosing a QA release tick. Sample shared CPU and renderer diagnostics in the
+same update phase, and preserve uninitialized or missing values explicitly.
 
 If an accelerated replay diverges at a real audio-completion wait, inspect
 transport completion before changing timing. A QA-only pause at the measured

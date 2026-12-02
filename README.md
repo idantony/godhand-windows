@@ -2,6 +2,17 @@
 
 [English](#english) · [简体中文](#简体中文)
 
+**R100 opening fight / R100 开场战斗** · `bfedbaf`
+
+CPU and Direct3D matched 552 player updates on the same input. Gene's punch
+now resolves and combat continues for another 48 updates before a second
+opponent reaches an unfinished counter. Direct3D presented 2,158 scene frames.
+The west gate is still closed. [Verified routes and build details](docs/PROGRESS.md)
+
+CPU 和 Direct3D 按同一输入跑了 552 次玩家更新。此前卡住的一拳已结算，战斗又
+推进了 48 次更新，随后另一名敌人触发尚待接通的反击。显卡实际呈现 2,158 个场景帧，
+西门仍关闭。[各路线实测及版本](docs/PROGRESS.md)
+
 **Playing and saving on Windows / Windows 启动、操作与存读档 · 2026-12-02**
 
 | Launching the ordinary executable / 双击普通主程序 | Verified on Windows / Windows 实测 |
@@ -42,14 +53,14 @@ R104 的普通 Windows 主程序接受了四次键盘方块攻击。Gene 在第 
 两版的 2,102 条输入和玩法记录逐条一致。另一次运行晚一个节拍进房，走到了尚待
 移植的反击分支 `0020D2A0`。战胜首领仍待验证。
 
-Windows Direct3D and the native CPU build replayed the same 11,786 controller
+On an earlier build, Windows Direct3D and the native CPU build replayed the same 11,786 controller
 samples from an R102 save. With the title audio completion exposed at the
 recorded tick, both entered R103 with 9 HP. Direct3D presented another 931
 scene frames in R103. After the intro, 16 stick updates moved the player 0.506
 world units. An earlier Direct3D run with ordinary device timing entered R102
 twelve ticks sooner and stopped before the room change.
 
-Windows Direct3D 和原生 CPU 构建从同一个 R102 存档回放了 11,786 次手柄输入。
+较早版本的 Windows Direct3D 和原生 CPU 构建从同一个 R102 存档回放了 11,786 次手柄输入。
 按记录的节拍通知游戏标题音频已播完后，两者都以 9 HP 进入 R103。Direct3D 在房间
 就绪后又呈现了 931 帧。过场结束，连续 16 次摇杆输入让玩家移动了 0.506 个世界单位。
 此前采用普通设备时序的 Direct3D 回放提前 12 个节拍进入 R102，在换房前中断。
@@ -1100,68 +1111,23 @@ FFmpeg、一个不存在的存档目录和正整数 tick 上限。该工具复�
 接下来继续首战和开门流程，验证后续场景、游戏内存档和完整游戏流程。
 本地提交保留回退，大节点才推送。当前状态见 [进展数据](docs/progress.json)。
 
-### Re-run an archived R100 New Game CPU case
+### Replay a recorded R100 CPU session / 重跑 R100 的 CPU 记录
 
-`tools/replay-r100-newgame-cpu-case.py` accepts an archived `launch.json`
-with an absent card, `--pad-tape` and `--after-victory-frames`. It validates
-and copies the recorded CSV, pins a fresh successful `startup-cpu-qa` receipt
-to its adjacent archived executable and `build-report.json`, and refuses an
-existing destination. It has no private version-registry dependency.
+Pass the directory of a prior empty-card run, the archived CPU build receipt,
+and a fresh output directory. Use the original disc image and recorded input.
+从已有的空卡新游戏记录重跑时，依次传入参考目录、CPU 构建回执和新的输出目录。
+程序从参考记录读取原镜像与输入文件的位置。
 
 ```powershell
-python -B tools/replay-r100-newgame-cpu-case.py --reference E:/godhand_windows/.work/verification/r100-r101-collision-and-device-integration-dec02/cpu-r100 --receipt E:/godhand_windows/.work/verification/combined-recheck-82007c3-dec02/cpu/startup-cpu-qa/receipt.json --destination E:/godhand_windows/.work/verification/FRESH-R100-CASE
-python -B -m unittest discover -s tests/tools -p test_replay_r100_newgame_cpu_case.py
+python -B tools/replay-r100-newgame-cpu-case.py --reference $oldRun --receipt $cpuReceipt --destination $newRun
 ```
 
-The destination keeps launch/input hashes, a local tape, stdout/stderr, process
-exit and timeout, input identity/absent-card checks, terminal differences, and
-the shared R100 state comparator's first differences and missing updates.
-`replayed-evidence-only` means the run was archived with integrity checks; it
-does not mean matching gameplay, victory or campaign completion. Inspect
-`comparison.json` and `terminal_changes`. A changed build can stop sooner.
-QA environment overrides are removed so ambient debug settings do not alter
-this narrowly supported command. A timeout or unexpected exit retains logs
-and a verification record, then returns failure.
+In `comparison.json`, `replay_observation` identifies the old and new actors
+at the stop and the first recorded player update past the previous sample.
+Inspect the matched fields and scene offset when evaluating progress.
+`verification.json` records the process exit, input checks and terminal
+state. The runner hashes the disc once per replay and keeps its handle open.
 
-The 82007c3 acceptance at `.work/verification/combined-recheck-82007c3-dec02/cpu-r100-tool-acceptance`
-used the same archived tape/options. The new build stopped at tick 2251,
-frontier `0020D2A0`, exit 4 (old reference tick 2337). It produced 504 player
-samples versus 590; first position difference was update 33, with constant
-scene offset 11. The absent card stayed absent and all pinned run inputs
-kept their hashes. This is evidence of changed execution, not a longer route.
-
-Input hashing uses one pass per run input and keeps its source handle open
-through process completion. Handle and path identity (device/file ID), size,
-mtime and ctime must agree before/after. This detects ordinary writes and
-replacement, not adversarial metadata restoration. It avoids hashing the ISO
-a second time. `input_hash_bytes_read` measures bytes read for these input
-hashes; log/report/receipt hashes and the game's own disc reads are separate.
-When the ISO's adjacent `analysis/disc-baseline.json` names the same resolved
-path, its size and SHA256 are checked and the baseline is identified in
-`iso_provenance`. Without that baseline the hash only identifies this run;
-it does not authenticate the reference recording's ISO.
-
-The single-pass acceptance is retained at
-`.work/verification/combined-recheck-82007c3-dec02/cpu-r100-tool-single-hash-acceptance`.
-The five focused tests cover bad receipt/report pins, malformed/overflowing
-and quoted CSV fields, malformed/duplicate trace updates, source changes
-without a second read, and timeout/unexpected-exit failure records.
-
-The single-pass real run read 1,677,429,798 bytes across the four input hash
-streams (exe 3,858,944; ISO 1,567,686,656; decoder 105,423,872; tape 460,326).
-ISO hash I/O fell from 3,135,373,312 to 1,567,686,656 bytes; its hash matched
-the local project disc baseline. These are logical bytes read by the helper,
-not measured physical disk traffic. Other small evidence hashes and game
-reads are excluded. The rerun still stopped at tick 2251 / `0020D2A0`, exit 4,
-with 504 samples and first position difference at update 33. Its scene offset
-was 1, showing that device/movie timing is not pinned by this archived case;
-the earlier acceptance's offset 11 is not a promised invariant.
-
-R100 replay `comparison.json` also includes `replay_observation`, using the
-already decoded pad samples and stdout terminals. It records each terminal's
-frontier and actor stamp/dependency, whether one PC belongs to different
-actors, the first recorded Move beyond the reference's last sample with HP,
-and scene offset/change. Missing actor fields in legacy reports stay unknown.
-The sample boundary can precede the terminal stop; an extension with an earlier
-field difference does not certify the reference prefix or a gameplay advance.
-This summary adds no log parser and reads no extra disc-image bytes.
+比较结果 `comparison.json` 记录两次停在哪个对象、越过旧采样点后的首次更新和血量。
+判断玩法进展时可同时查看各字段的首次差异与场景帧偏移。进程退出、输入校验和终态
+见 `verification.json`。每次回放校验镜像时仅读取一遍，并持续持有文件句柄。

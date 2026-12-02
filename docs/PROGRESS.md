@@ -4,7 +4,40 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
-## Integrated combat routes / 合并版战斗路线
+## R100 combat on CPU and Direct3D / R100 开场战斗实测
+
+On `bfedbaf`, both builds entered R100 at tick 475. All 552 sampled player updates
+matched on inputs, position, yaw, HP and actor states. At tick 2251 the previous
+blocker cleared and the first opponent went from 41 to 38 HP. The next opponent
+reached 40 HP during tick 2299, where both builds stopped in the same counter
+handler (`0020D2A0`). Gene had 78 HP and the west gate was closed. The device
+presented 2,158 scene frames. Its movie timing differed during boot. A QA-only
+audio setting exposed actual device readiness at tick 471 after it first signalled
+at 459. The ordinary executable uses the device clock.
+
+`bfedbaf` 的 CPU 和 Direct3D 构建均在第 475 步进入 R100。552 次玩家更新的
+输入、位置、朝向、血量和角色状态逐条一致。第 2,251 步第一名敌人从 41 HP 降到
+38 HP，越过旧阻塞。第 2,299 步另一名敌人降到 40 HP 时，两端停在同一反击处理
+`0020D2A0`。Gene 剩 78 HP，西门仍关闭。设备实际呈现 2,158 个场景帧。启动时
+两端的电影解码节奏有差异。设备在第 459 步报告音频就绪，验证程序在第 471 步将
+就绪状态交给游戏，普通程序使用设备自身的时序。
+
+On the same CPU build the R101 carrier completed its turn and reached voice
+playback at tick 2178. Gene had 100 HP and zero cards. A separate zero-card
+Retry matched all 1,943 controller samples and 1,319 gameplay states. In R102
+this build and `82007c3` produced identical state through tick 2281, where both
+stopped in the enemy update. The R103 transition recorded on an earlier build
+has yet to be reproduced after the collision corrections. R200 reproduced
+1,979 controller samples to its earlier enemy-hit boundary. These save-based
+replays preserved all three files in each copied save.
+
+同一 CPU 版本中，R101 携卡敌人完成转身，第 2,178 步停在播放语音的调用，Gene
+有 100 HP、零张卡。独立的零卡死亡重试回放匹配全部 1,943 次输入和 1,319 条
+玩法状态。R102 与上版 `82007c3` 的记录一致到第 2,281 步，两版均停在敌人更新。
+较早版本曾走到 R103，碰撞修正后尚待重现。R200 按原输入跑到第 1,979 步的敌人
+受击处理。每份参与验证的存档副本均保持原有三个文件的哈希。
+
+## Earlier integrated combat routes / 较早版本的战斗路线
 
 On the integrated CPU build `fdbe4c0`, the R100 opening fight reaches
 two counted defeats with 85 HP. Gene's Square hit reduces the next enemy
