@@ -3174,6 +3174,10 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     (h(candidate->model->root.bytes+0x2f4)==0x0102||
      h(candidate->model->root.bytes+0x2f4)==0x0002||
      r100_devil_held_player_voice(candidate)||
+     /* Actual corrected R100 short catch: 11C348 still owns A01 on death. */
+     (candidate->model->work->room==0x100&&candidate->model->root.size>=0x1660&&
+      w(candidate->model->root.bytes+0x214)==0x41d220&&
+      w(candidate->model->root.bytes+0x2f4)==0x00010a01u)||
      r103_boss_throw_player_voice_model(candidate)||r103_hold_death_player_voice(candidate)||
      /* 11BF20 calls CORE D6 while the lethal R104 hold still owns PL00. */
      (candidate->model->work->room==0x104&&h(candidate->model->root.bytes+0x2f4)==0x0901&&

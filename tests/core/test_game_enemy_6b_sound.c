@@ -1784,13 +1784,16 @@ int main(int argc,char **argv)
  const struct {int16_t request,bank,program;unsigned slot,rate,offset,adsr;} held_cues[]={
    {0xd1,3,9,9,11025,0xeaf0,0x5fcb},{0x11c,0,0x11c,142,16000,0xcde10,0x5fc0},
    {0xd6,3,14,13,11025,0x8d80,0x5fcb}};
- for(unsigned which=0;which<3;++which){
+ for(unsigned held_case=0;held_case<4;++held_case){
+  const unsigned which=held_case==3?2:held_case;
+  const uint32_t held_state=held_case==3?0x00010a01u:0x00010d01u;
   check_original_ses_row(registry,held_cues[which].bank?pl00_ses:core_ses,
     held_cues[which].bank?pl00_ses_size:core_ses_size,held_cues[which].bank,held_cues[which].program);
-  for(unsigned trial=0;trial<(which==2?12u:11u);++trial){
+  for(unsigned trial=0;trial<(held_case==3?13u:which==2?12u:11u);++trial){
    work.room=0x100;player_model.root.size=held_root_size;player.size=held_view_size;
    player_model.root.original_vtable214=0x41d220;memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);
-   memcpy(player.bytes+0x2f4,&(uint32_t){0x00010d01},4);store(player.bytes+0x5a8,1);
+   memcpy(player.bytes+0x214,&(uint32_t){0x41d220},4);
+   memcpy(player.bytes+0x2f4,&held_state,4);store(player.bytes+0x5a8,1);
    memcpy(player.bytes+0x54a,&(uint16_t){which==2?0u:1u},2);
    if(trial==3)work.room=0x101;
    if(trial==4)memcpy(player.bytes+0x2f4,&(uint32_t){0x00010b01},4);
@@ -1801,6 +1804,7 @@ int main(int argc,char **argv)
    if(trial==9)player_model.root.original_vtable214=0x4479c8;
    if(trial==10)player_model.root.size=player.size=0x165f;
    if(trial==11)memcpy(player.bytes+0x54a,&(uint16_t){1},2);
+   if(trial==12)memcpy(player.bytes+0x214,&(uint32_t){0x41d228},4);
    C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
    gh_sound_span sample,tail;C(!gh_audio_sample_at(registry,held_cues[which].bank,held_cues[which].slot,&sample,&tail)&&sample.size==16);
    C(word(sample.data)==held_cues[which].offset&&word(sample.data+4)==held_cues[which].rate);
@@ -1823,13 +1827,14 @@ int main(int argc,char **argv)
     C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&info.bank==held_cues[which].bank&&
       info.program==held_cues[which].program&&info.sample_slot==held_cues[which].slot&&info.rate==held_cues[which].rate&&
       info.adsr2==held_cues[which].adsr&&submissions==before+(which==1?1u:2u));
-    printf("PLAYER D01 request%03X selected%d/%02X PCM%zu\n",cue.program,info.bank,info.program,submitted[before].frames);
+    printf("PLAYER %s request%03X selected%d/%02X PCM%zu\n",held_case==3?"A01":"D01",cue.program,info.bank,info.program,submitted[before].frames);
    }
    C(!memcmp(&random,&expected,sizeof(random)));
    C(!gh_actor_attached_sound_abort(&source)&&!player_model.sound_borrowers&&stops==submissions);
   }
  }
  player_model.root.size=held_root_size;player.size=held_view_size;player_model.root.original_vtable214=0x41d220;
+ memcpy(player.bytes+0x214,&(uint32_t){0x41d220},4);
  memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);work.room=0x100;
  for(unsigned variant=0;variant<3;++variant){
   memcpy(player.bytes+0x2f4,&(uint32_t){0x00010d01},4);memcpy(player.bytes+0x54a,&(uint16_t){1},2);
@@ -1845,7 +1850,7 @@ int main(int argc,char **argv)
   C(!gh_actor_attached_sound_abort(&source)&&!player_model.sound_borrowers&&stops==submissions);
  }
  free(held_data);
- puts("PASS actual EM20 borrowed playerD01 D1/11C/HP0D6 SES/PCM, 25 identity/HP exclusions, sample retry and age semantics; existing aliveD7 three variants preserve one MT");
+ puts("PASS actual playerD01 D1/11C/HP0D6 and corrected R100 A01 HP0D6 original SES/PCM,35 identity/HP exclusions, sample retry,0MT and age semantics; existing aliveD7 three variants preserve one MT");
  free(pl00_ses);free(core_ses);
  puts("PASS R100 original Roulette 114608/112A48 complete SEQ cues, CC/CD, CORE04 loop PCM, CORE46 MT, active slow mix and 36 fresh-origin exclusions");
  C(!gh_actor_model_release(&player_model));
