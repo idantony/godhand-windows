@@ -46,3 +46,13 @@ that phase; the existing factory early-escape regression covers this exact
 phase/distance for both descriptors without consuming MT or changing HP.
 This observation did not prove stamp5's complete recoil or another defeat:
 the room's last known defeated/counter/alive values remained2/10/8.
+
+The next physical run reached4274. Sparse actual stamp5 samples show
+HP50 at4182, HP38 at4214 and HP26 at4246, all in0101/phase1. It then
+recovered to0500/phase1 at squared distance bits41DED540. Its near call
+fell through the old domain filter into the explicitly far-only helper,
+which correctly rejected the distance below144. The released descriptor
+now uses the already implemented2130C8/row650 moving prefix and the same
+near selector for0500/phase0..1. The native factory regression binds the
+actual0500 callback and its measured near distance for both descriptors;
+the original escape early return still consumes no MT and writes no HP.
