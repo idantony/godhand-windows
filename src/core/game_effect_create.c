@@ -990,6 +990,20 @@ static unsigned em03_melee_est_lines(unsigned member)
  }
 }
 
+static int wake_strike_effect_row(const uint8_t *row)
+{
+ const unsigned part=row[0xbe],type=row[0x133],texture=row[0x12e];
+ if(row[0x128]||row[0x136])return 0;
+ if(!type&&w(row)==0x1e3e8010u){
+  if(!texture)return part==21&&w(row+4)==0x00c00000u;
+  return texture==14&&w(row+4)==0x00800000u&&
+    ((part>=19&&part<=21)||(part>=23&&part<=25));
+ }
+ if(type!=9||(part!=20&&part!=24)||w(row+4)!=0x00c02000u)return 0;
+ if(texture==15)return w(row)==0x1ebe8010u;
+ return texture==24&&w(row)==(part==20?0x1e1ea010u:0x1e1ee010u);
+}
+
 static int r104_held_impact_row(const uint8_t *row,unsigned index)
 {
  static const uint32_t flags[]={0x1e3e0010,0x1efe8010,0x1efe0010,0x1efe0010,0x1efe8010,0x1efe0010};
@@ -1726,6 +1740,13 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   }
  }
+ if(c->request.bank==0&&c->request.index==0x4d&&c->configuration_nested_scale){
+  if(c->count!=14||!b->model||b->model->work!=b->work||!b->model->parts_ready||
+     !c->request.actor||b->model->root.bytes!=c->request.actor->bytes)
+   return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  for(unsigned i=0;i<c->count;++i)
+   if(!wake_strike_effect_row(entry.bytes+16+i*0x2f0))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+ }
  if(c->request.bank==0&&c->request.index==0x3e&&c->configuration_nested_scale){
   const uint8_t *row=entry.bytes+16;
   if(c->count!=1||row[0xbe]!=27||row[0x128]||row[0x133]||row[0x136]||
@@ -2212,6 +2233,10 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
     !view->model||view->model->root.bytes!=actor->bytes||view->record.size!=0x2f0||
     !record||view->payload_size!=0x260||!payload)return 0;
  const uint32_t profile=w(payload+0x18c);
+ if(profile==0x004d0000u&&!w(payload+0x110)&&view->model->parts_ready){
+  const unsigned part=record[0xbe];
+  return part<view->model->part_count&&view->part==view->model->parts+part&&wake_strike_effect_row(record);
+ }
  if(profile==0x00380000u&&!w(payload+0x110)&&view->model->work&&
     view->model->work->room==0x100){
   const unsigned part=record[0xbe];

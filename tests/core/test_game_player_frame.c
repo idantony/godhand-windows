@@ -104,6 +104,31 @@ static void test_wake_effect_sequence(const uint8_t *pl,size_t bytes)
  free(init);
 }
 
+static void test_wake_attachments(gh_game_title_player *player,const gh_effect_create_bindings *bindings)
+{
+ uint8_t *raw=player->view.bytes;
+ put(raw+0x2fc,0x01000000);put(raw+0x2f4,0x01010401);put(raw+0x114,0x3f800000);
+ const gh_effect_create_request r={.index=0x4d,.actor=&player->view,.selector=-1};
+ gh_effect_create_call call={0};
+ C(!gh_effect_create_actor_sequence_0014fb48(&call,&r,w(raw+0x114)));
+ C(!gh_game_effect_create_00306528(&call,bindings)&&call.complete&&call.count==14);
+ /* Once created, a part attachment can outlive the motion that emitted it. */
+ put(raw+0x2f4,0);
+ unsigned emitters=0,sprites=0,trails=0;
+ for(unsigned slot=0;slot<256;slot++){
+  gh_effect_emitter_view view;
+  if(gh_effect_create_emitter_at(bindings->storage.effects,slot,&view)||
+     w(view.payload+0x18c)!=0x004d0000u)continue;
+  C(view.initialized&&gh_effect_player_attachment_emitter_is_bound(&view));
+  if(view.record.bytes[0x133]==0)++sprites;
+  if(view.record.bytes[0x133]==9)++trails;
+  ++emitters;
+  view.part=view.model->parts;
+  C(!gh_effect_player_attachment_emitter_is_bound(&view));
+ }
+ C(emitters==14&&sprites==10&&trails==4);
+}
+
 static void test_grab_native_release(const char *iso,const uint8_t *elf,size_t elf_size)
 {
  gh_disc *disc;C(!gh_disc_open(iso,&disc));size_t rn,pn,cn,en,dn;
@@ -218,6 +243,7 @@ static void test_grab_native_release(const char *iso,const uint8_t *elf,size_t e
   printf("PASS native grab release target%u oldSEQ%zx sounds%u liveEST%u stopped%u retry attempts%u releases%u unchanged HP/MT\n",
    target,old_seq,sound_count,live,stopped,attempts,released);
   }
+  if(!target)test_wake_attachments(&player,&eb);
   gh_effect_create_forget_on_owner_destroy(effects);
   C(!gh_actor_model_release(&model)&&!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));
   free(effects);free(esp);free(emitters);free(init);
