@@ -1,0 +1,132 @@
+#ifndef GH_NATIVE_FRONTIER_SUMMARY_H
+#define GH_NATIVE_FRONTIER_SUMMARY_H
+/* Optional, read-only failure evidence. No guest pointers or unbounded dumps. */
+#include "game_title_player.h"
+#include <errno.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {char bytes[4096];size_t used;int failed;} gh_frontier_json;
+static inline void gh_frontier_append(gh_frontier_json *out,const char *format,...)
+{
+    if(out->failed)return;
+    va_list args;va_start(args,format);
+    int n=vsnprintf(out->bytes+out->used,sizeof(out->bytes)-out->used,format,args);
+    va_end(args);
+    if(n<0||(size_t)n>=sizeof(out->bytes)-out->used){out->failed=1;return;}
+    out->used+=(size_t)n;
+}
+static inline void gh_frontier_string(gh_frontier_json *out,const char *text)
+{
+    if(!text){gh_frontier_append(out,"null");return;}
+    gh_frontier_append(out,"\"");
+    for(const unsigned char *p=(const unsigned char *)text;*p;p++){
+        if(*p=='"'||*p=='\\')gh_frontier_append(out,"\\%c",*p);
+        else if(*p<32)gh_frontier_append(out,"\\u%04x",(unsigned)*p);
+        else gh_frontier_append(out,"%c",*p);
+    }
+    gh_frontier_append(out,"\"");
+}
+static inline void gh_frontier_field(gh_frontier_json *out,const gh_title_player_view *view,
+    size_t offset,size_t width,int semantic_known)
+{
+    if((width!=1&&width!=2&&width!=4)||!semantic_known||!view||!view->bytes||offset>view->size||width>view->size-offset){
+        gh_frontier_append(out,"null");return;
+    }
+    uint32_t value=0;
+    memcpy(&value,view->bytes+offset,width);
+    gh_frontier_append(out,"%u",(unsigned)value);
+}
+static inline void gh_frontier_named_field(gh_frontier_json *out,const gh_title_player_view *view,
+    const char *name,size_t offset,size_t width,int known)
+{
+    gh_frontier_append(out,",\"%s\":",name);
+    gh_frontier_field(out,view,offset,width,known);
+}
+static inline void gh_frontier_actor(gh_frontier_json *out,const gh_title_player_view *view,
+    uint32_t handle,int handle_known,int enemy_layout)
+{
+    gh_frontier_append(out,"{\"handle\":");
+    if(handle_known)gh_frontier_append(out,"%u",(unsigned)handle);
+    else gh_frontier_append(out,"null");
+    gh_frontier_named_field(out,view,"kind",0x2fe,2,1);
+    gh_frontier_named_field(out,view,"stamp",0x640,2,enemy_layout);
+    gh_frontier_named_field(out,view,"dependency",0x564,4,enemy_layout);
+    gh_frontier_named_field(out,view,"state",0x2f4,2,1);
+    gh_frontier_named_field(out,view,"state_word",0x2f4,4,1);
+    gh_frontier_named_field(out,view,"phase",0x2f6,1,1);
+    gh_frontier_named_field(out,view,"variant",0x2f7,1,1);
+    gh_frontier_named_field(out,view,"hp",0x54a,2,1);
+    gh_frontier_append(out,",\"original_vtable\":");
+    if(view&&view->original_vtable214)gh_frontier_append(out,"%u",(unsigned)view->original_vtable214);
+    else gh_frontier_append(out,"null");
+    gh_frontier_append(out,",\"position_bits\":");
+    if(view&&view->bytes&&view->size>=0xc0&&view->alias_f0){
+        uint32_t xyz[3];memcpy(xyz,view->alias_f0,sizeof(xyz));
+        gh_frontier_append(out,"[%u,%u,%u]",(unsigned)xyz[0],(unsigned)xyz[1],(unsigned)xyz[2]);
+    }else gh_frontier_append(out,"null");
+    gh_frontier_append(out,"}");
+}
+typedef struct {
+    const char *guard,*function,*file;
+    unsigned line,stage,rank,status;
+    uint32_t frontier,receiver_handle,room,work_clock;
+    int receiver_handle_known,work_known,heat_known;
+    unsigned heat_active;
+    const gh_title_player_view *receiver,*source,*player;
+    const uint8_t *contact;
+    size_t contact_size;
+} gh_native_frontier_summary;
+static inline void gh_native_frontier_emit(const gh_native_frontier_summary *record)
+{
+    /* Same opt-in as ordinary zero-argument input tracing. No output otherwise.
+     * This function is called only at a rejected guard, never per-frame. */
+    const int saved_errno=errno;
+    const char *enabled=getenv("GODHAND_TRACE_NATIVE_INPUT");
+    if(!record||!record->frontier||!record->status||!enabled||strcmp(enabled,"1")){errno=saved_errno;return;}
+    gh_frontier_json out={0};
+    gh_frontier_append(&out,"NATIVE_FRONTIER {\"pc\":\"%08X\",\"guard\":",(unsigned)record->frontier);
+    gh_frontier_string(&out,record->guard);
+    gh_frontier_append(&out,",\"function\":");gh_frontier_string(&out,record->function);
+    gh_frontier_append(&out,",\"file\":");gh_frontier_string(&out,record->file);
+    gh_frontier_append(&out,",\"line\":%u,\"stage\":%u,\"rank\":%u,\"status\":%u,\"room\":",
+        record->line,record->stage,record->rank,record->status);
+    if(record->work_known)gh_frontier_append(&out,"%u,\"work_clock\":%u",(unsigned)record->room,(unsigned)record->work_clock);
+    else gh_frontier_append(&out,"null,\"work_clock\":null");
+    gh_frontier_append(&out,",\"heat_active\":");
+    if(record->heat_known)gh_frontier_append(&out,"%u",record->heat_active);
+    else gh_frontier_append(&out,"null");
+    gh_frontier_append(&out,",\"source_is_player\":%s,\"receiver\":",
+        !record->source||!record->player?"null":record->source==record->player?"true":"false");
+    gh_frontier_actor(&out,record->receiver,record->receiver_handle,record->receiver_handle_known,1);
+    gh_frontier_append(&out,",\"source\":");
+    const int same=record->source&&record->source==record->receiver;
+    gh_frontier_actor(&out,record->source,record->receiver_handle,same&&record->receiver_handle_known,same);
+    gh_frontier_append(&out,",\"player\":");gh_frontier_actor(&out,record->player,0,0,0);
+    gh_frontier_append(&out,",\"receiver_guard_fields\":{");
+    const gh_title_player_view *view=record->receiver;
+    gh_frontier_append(&out,"\"mode\":");gh_frontier_field(&out,view,0x17bd,1,1);
+    gh_frontier_named_field(&out,view,"sequence_flags",0x3ac,2,1);
+    gh_frontier_named_field(&out,view,"behavior",0x16d0,4,1);
+    gh_frontier_named_field(&out,view,"status",0x16d4,4,1);
+    gh_frontier_named_field(&out,view,"timer_bits",0x173c,4,1);
+    gh_frontier_append(&out,"},\"player_guard_fields\":{");
+    view=record->player;
+    gh_frontier_append(&out,"\"skill\":");gh_frontier_field(&out,view,0x5e8,4,1);
+    gh_frontier_named_field(&out,view,"boost",0x5fc,4,1);
+    gh_frontier_named_field(&out,view,"input_action",0x15f4,4,1);
+    gh_frontier_append(&out,"},\"contact\":{");
+    gh_title_player_view contact={0};contact.bytes=(uint8_t *)record->contact;contact.size=record->contact_size;
+    view=&contact;
+    gh_frontier_append(&out,"\"effect\":");gh_frontier_field(&out,view,0x46,2,1);
+    gh_frontier_named_field(&out,view,"power",0x4c,4,1);
+    gh_frontier_named_field(&out,view,"bank",0x40,4,1);
+    gh_frontier_named_field(&out,view,"program",0x44,2,1);
+    gh_frontier_named_field(&out,view,"flags",0x60,4,1);
+    gh_frontier_append(&out,"}}\n");
+    if(!out.failed)fwrite(out.bytes,1,out.used,stderr);
+    errno=saved_errno;
+}
+#endif

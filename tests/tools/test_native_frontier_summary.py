@@ -1,0 +1,97 @@
+"""Ordinary (non-QA) frontier evidence: opt-in, unknown fields, and stable state."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+PROJECT = Path(__file__).resolve().parents[2]
+
+
+class NativeFrontierSummaryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        roots = [PROJECT, *PROJECT.parents]
+        cls.canonical = next((root for root in roots if (root / '.tools/zig-x86_64-windows-0.17.1/zig.exe').is_file()), None)
+        if cls.canonical is None:
+            raise unittest.SkipTest('Project Zig toolchain is not installed')
+        scratch = cls.canonical / '.work/tool-tests'
+        scratch.mkdir(parents=True, exist_ok=True)
+        cls.temporary = tempfile.TemporaryDirectory(prefix='native-frontier-', dir=scratch)
+        cls.addClassCleanup(cls.temporary.cleanup)
+        cls.exe = Path(cls.temporary.name) / 'fixture.exe'
+        environment = os.environ.copy()
+        environment['ZIG_GLOBAL_CACHE_DIR'] = str(cls.canonical / '.work/cache/zig-global')
+        environment.update({key: cls.temporary.name for key in ('TEMP', 'TMP', 'TMPDIR')})
+        command = [str(cls.canonical / '.tools/zig-x86_64-windows-0.17.1/zig.exe'), 'cc',
+                   '-std=c11', '-target', 'x86_64-windows-gnu', '-O2', '-Wall', '-Wextra', '-Werror',
+                   str(PROJECT / 'tests/core/test_native_frontier_summary.c'), '-o', str(cls.exe)]
+        result = subprocess.run(command, env=environment, capture_output=True, text=True)
+        if result.returncode:
+            raise AssertionError(result.stderr)
+        for mode, defines in [('ordinary', []), ('qa', ['-DGH_NATIVE_STARTUP_QA'])]:
+            production = [command[0], 'cc', '-std=c11', '-target', 'x86_64-windows-gnu',
+                          '-O2', '-Wall', '-Wextra', '-Werror', '-ffp-contract=off', '-fno-fast-math',
+                          *defines, '-c', str(PROJECT / 'src/core/game_enemy_damage.c'),
+                          '-o', str(Path(cls.temporary.name) / ('damage-' + mode + '.o'))]
+            compiled = subprocess.run(production, env=environment, capture_output=True, text=True)
+            if compiled.returncode:
+                raise AssertionError(compiled.stderr)
+
+    def run_fixture(self, case='direct', switch='1'):
+        environment = {key: value for key, value in os.environ.items() if key != 'GODHAND_TRACE_NATIVE_INPUT'}
+        if switch is not None:
+            environment['GODHAND_TRACE_NATIVE_INPUT'] = switch
+        result = subprocess.run([str(self.exe), case], env=environment, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), 'PASS unchanged actor/contact bytes and errno')
+        return result.stderr
+
+    def record(self, case):
+        text = self.run_fixture(case)
+        self.assertEqual(len(text.splitlines()), 1)
+        tag, body = text.strip().split(' ', 1)
+        self.assertEqual(tag, 'NATIVE_FRONTIER')
+        return json.loads(body)
+
+    def test_default_and_non_one_switch_are_silent(self):
+        for value in (None, '0', 'true', '2'):
+            with self.subTest(switch=value):
+                self.assertEqual(self.run_fixture(switch=value), '')
+
+    def test_same_pc_has_distinct_guards_and_true_actor_layout(self):
+        direct, reaction = self.record('direct'), self.record('reaction')
+        self.assertEqual(direct['pc'], reaction['pc'])
+        self.assertNotEqual(direct['guard'], reaction['guard'])
+        self.assertEqual(direct['receiver']['handle'], 253)
+        self.assertEqual(direct['receiver']['stamp'], 19)
+        self.assertEqual(direct['receiver']['dependency'], 0x203)
+        self.assertEqual(direct['receiver']['state'], 0x6900)
+        self.assertEqual(direct['receiver']['phase'], 1)
+        self.assertEqual(direct['receiver']['position_bits'], [0x3f800000, 0, 0])
+        self.assertTrue(direct['source_is_player'])
+        self.assertIsNone(direct['source']['handle'])
+        self.assertIsNone(direct['source']['stamp'])
+        self.assertIsNone(direct['source']['dependency'])
+        self.assertEqual(direct['contact']['effect'], 7)
+        self.assertEqual(direct['contact']['power'], 4)
+
+    def test_short_and_absent_views_stay_unknown(self):
+        short = self.record('short')
+        for key in ('handle', 'kind', 'state', 'stamp', 'dependency', 'hp', 'position_bits'):
+            self.assertIsNone(short['receiver'][key])
+        self.assertIsNone(short['room'])
+        self.assertTrue(all(value is None for value in short['contact'].values()))
+        missing = self.record('unknown')
+        self.assertIsNone(missing['source_is_player'])
+        self.assertIsNone(missing['receiver']['state'])
+
+    def test_success_never_emits_and_names_are_json_escaped(self):
+        self.assertEqual(self.run_fixture('success'), '')
+        self.assertEqual(self.run_fixture('stale'), '')
+        self.assertEqual(self.record('escaped')['guard'], 'guard"with\\quote')
+
+
+if __name__ == '__main__':
+    unittest.main()
