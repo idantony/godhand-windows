@@ -5357,6 +5357,25 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 word(actor+0x5f4)==120+chase_draw%60u&&!memcmp(&chase_rng,&init->random,sizeof(chase_rng)));
             memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
             puts("PASS released formation EM03 selector06 canonical row660/664, release previous, oneMT/hold90->89 then original home-range return13/6");
+            /* Within actual melee range, reuse the normal dep202/203 selector. */
+            memcpy(actor+0x2f4,&(uint32_t){0x1500},4);memset(actor+0x16c4,0,4);
+            memcpy(actor+0x618,&(uint32_t){0x3fa5a77d},4);memset(actor+0x3ac,0,2);
+            memcpy(actor+0x5a8,&(float){1},4);
+            entry->motion.motion.b.sound=record_stamp19_attack_sound;entry->motion.motion.b.sound_context=entry;
+            gh_game_mt strike_rng=saved_rng;uint32_t strike_draw;CHECK(!gh_game_mt_next_0030f348(&strike_rng,&strike_draw));
+            unsigned strike_heat;CHECK(!gh_core_save_game_level_001fa010(b->entry.save,elf,elf_size,&strike_heat));
+            const unsigned strike_row=strike_draw%3u==2?0x6b0:strike_heat>1&&strike_draw%3u!=1?0x6f4:0x6a4;
+            frame=(gh_enemy202_move){.stage=10};
+            CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
+            const gh_actor_motion_status strike=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
+            if(strike)fprintf(stderr,"released formation strike status%d pc%08X row%X phase%u\n",strike,frame.frontier,frame.reaction_resource_offset,actor[0x2f6]);
+            CHECK(!strike&&frame.original_returned&&frame.pending_ai_pc==0x21a538&&actor[0x2f6]==1&&
+                frame.reaction_resource_offset==strike_row&&frame.substate67_motion.motion_offset==word(entry->entry.resource.bytes+strike_row)&&
+                word(actor+0x1870)==2&&word(actor+0x1874)==(strike_draw%3u==2?60:20)&&
+                word(actor+0x1878)==(strike_draw%3u==2?0x3e:0x37)&&word(actor+0x187c)==UINT32_MAX&&
+                !(word(actor+0x1880)&0xffffu)&&!memcmp(&strike_rng,&init->random,sizeof(strike_rng)));
+            memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+            puts("PASS actual released formation dep202/203 melee selector, canonical row/shape2/power/kind/default cue, exactly oneMT");
         }
         if(stamp==4){
             /* Corrected replay: active AT02 EM02 has released home_mode0

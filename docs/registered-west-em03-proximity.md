@@ -39,3 +39,10 @@ boundary on stamp4/EM02, phase1. Both202 and203 use the existing264204 and
 dependencies; the supported idle phases are1/2 and selector06 phases0/1.
 The fixture now exercises both actual factory instances and both idle phases,
 without replacing their request identity or assigning another actor's stamp.
+
+The next same-input run brought stamp5 into1.138m and selected1500 at4134.
+Its existing21A538 ordinary attack also uses this canonical released owner for
+phase0/1 variant0. The original dep202/203 choice, resource rows and Give
+construction stay unchanged. Both actual factory instances verify the close
+selector's row6A4/6B0/6F4, shape2, original power/kind/default cue, and exactly
+one MT word. The sound seam records requests without claiming PCM playback.
