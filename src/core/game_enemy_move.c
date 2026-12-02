@@ -327,6 +327,25 @@ static int r102_gate_em0a(const gh_boot_work *work,const uint8_t *actor)
         actor[0x1650]==5&&!word(actor+0x16c4);
 }
 
+/* 232500 already implements EM0A's fixed row8F0/Give42 wide kick.
+ * Bind that service to the factory's actual model/resource, not a room/stamp. */
+static int registered_em0a_wide_owner(const gh_enemy_move_actor *runtime,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=runtime->entry;
+    const gh_actor_motion *motion=runtime->motion;
+    const gh_actor_model *model=&entry->initialize.model.model;
+    const gh_object_view *resource=&entry->resource;
+    return gh_enemy_entry_model_is_registered(model)&&model->root.bytes==p&&
+        entry->request.object_kind==0x202&&entry->request.dependency_kind==0x20a&&
+        !entry->request.dependency_flags&&word(p+0x564)==0x20a&&
+        p[0x1650]==entry->request.appearance&&resource->kind==0x202&&resource->bytes&&
+        resource->file_extent_known&&resource->file_extent<=resource->size&&resource->file_extent>=0x8fc&&
+        motion&&motion->b.model==model&&motion->b.work==entry->b.work&&
+        motion->b.resource==resource->bytes&&motion->b.resource_bytes==resource->file_extent&&
+        half(p+0x2f4)==0x4500&&p[0x2f6]<=1&&!p[0x2f7]&&!p[0x17c3]&&
+        !word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(runtime->timers);
+}
+
 static int charge_owner_00224090(const gh_enemy_entry *entry,const uint8_t *actor)
 {
     if(gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room))return 1;
@@ -7458,7 +7477,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         gh_enemy203_is_r104_entry(&runtime->entry->request,runtime->entry->b.work->room)&&
         word(p+params+4)==50&&word(p+params+8)==0x45&&word(p+params+12)==UINT32_MAX&&!cue;
     const int wide_kick=profile==0x29&&s->pending_ai_pc==0x232500&&
-        (r102_gate_em0a(runtime->entry->b.work,p)||r103_arena_em0a(runtime->entry))&&word(p+params+4)==20&&
+        (registered_em0a_wide_owner(runtime,p)||r102_gate_em0a(runtime->entry->b.work,p)||r103_arena_em0a(runtime->entry))&&word(p+params+4)==20&&
         word(p+params+8)==0x42&&!word(p+params+12)&&half(p+params+16)==0xf6;
     const int boss_attack=s->pending_ai_pc==0x21a538&&r103_arena_boss(runtime->entry);
     const int em14_special=profile==0x11&&boss_attack&&word(p+0x564)==0x214&&
@@ -8923,7 +8942,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int reverse=(work->room==0x100||gate_em0a||arena_em0a)&&em0a&&s->pending_ai_pc==0x231ac0;
     const int r104_wide=s->pending_ai_pc==0x232500&&dependency==0x250&&p[0x2f5]==0x45&&
         !p[0x2f7]&&gh_enemy203_is_r104_entry(&runtime->entry->request,work->room);
-    const int wide_kick=(gate_em0a||arena_em0a)&&s->pending_ai_pc==0x232500;
+    const int wide_kick=(registered_em0a_wide_owner(runtime,p)||gate_em0a||arena_em0a)&&s->pending_ai_pc==0x232500;
     const int west_patrol=r100_west_em03_patrol(work,p);
     const int devil=work->room==0x100&&dependency==0x220&&half(p+0x2fe)==0x220&&
         half(p+0x640)==0xff&&s->pending_ai_pc==0x21a538&&!p[0x2f7];

@@ -309,6 +309,7 @@ def main():
         ("game-enemy-model", "tests/core/test_game_enemy_model.c", "iso"),
         ("game-enemy-hp", "tests/core/test_game_enemy_hp.c", "iso"),
         ("game-enemy-behavior", "tests/core/test_game_enemy_behavior.c", "both"),
+        ("game-registered-em0a-wide", "tests/core/test_game_registered_em0a_wide.c", "iso"),
         ("game-enemy-attack-select", "tests/core/test_game_enemy_attack_select.c", "none"),
         ("game-enemy-r200-alias", "tests/core/test_game_enemy_r200_alias.c", "iso"),
         ("game-r102-hold-voice", "tests/core/test_game_r102_hold_voice.c", "iso"),
