@@ -506,3 +506,22 @@ snapshot and stable output root. A Git-clean file with different LF/CRLF bytes
 is a different compiler input. Source changes during a build invalidate its
 receipt. Reports distinguish reused compile/link steps (`process_executed:false`)
 from real test execution; cumulative step seconds are not wall-clock duration.
+
+### Declared replay checkpoint diagnostic
+
+`python -B tools/diagnose-replay-realignment.py baseline.log replay.log
+--before-tick 10098 --checkpoint-tick 625 --stable-span 1 --ignore-field scene`
+reports the original strict first difference, the complete records at a declared
+checkpoint, agreement for every tick of the requested span, and the first later
+field-level difference. The default tag is `QA_NATIVE_STATE`; another continuous
+JSON stream can be selected with `--tag`. Tick numbers are never rebased.
+
+The existing strict comparator remains unchanged. Exclusions are explicit and
+apply only to checkpoint/post-checkpoint diagnostics; the report still includes
+the strict checkpoint and later strict differences. A one-tick span establishes
+only that checkpoint, not a stable period or an accepted prefix. If the declared
+span differs, no subsequent realignment claim is produced. Gaps, duplicate ticks,
+truncated records and missing excluded fields reject. A strict mismatch returns
+exit1 even if the projected checkpoint agrees; invalid evidence returns65.
+The report hashes the actual captured input bytes. It does not run the game,
+change input, ignore earlier failures for acceptance, or infer corrected logic.
