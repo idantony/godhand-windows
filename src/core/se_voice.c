@@ -25,7 +25,7 @@ struct voice {
  const uint8_t *sequence_resource;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
- uint8_t sequence_player_deflect,sequence_slide_impact;
+ uint8_t sequence_player_deflect,sequence_landing_impact;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
  gh_se_attached_probe probe;void *probe_context;gh_se_attached_random random;void *random_context;
@@ -2433,7 +2433,7 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
   const int stamp8_death=dep==0x200&&stamp==8&&v->model->work&&v->model->work->room==0x100&&
       h(root->bytes+0x2f4)==0x0701&&!h(root->bytes+0x54a);
   const uint8_t *em0a=r102_em0a_voice_actor(v);
-  const int gate_slide=em0a&&v->sequence_slide_impact&&gh_enemy_entry_model_is_registered(v->model)&&
+  const int sequence_landing=v->sequence_landing_impact&&gh_enemy_entry_model_is_registered(v->model)&&
      v->model->enemy_entry->resource.bytes==v->sequence_resource;
   const int gate_blowaway=em0a&&
      ((h(em0a+0x2f4)==0x0801&&em0a[0x2f6]==3&&em0a[0x2f7]==2)||
@@ -2455,7 +2455,7 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
       ((state==0x0301&&north[0x2f6]==3)||(state==0x0401&&north[0x2f6]==5)||
        (state==0x0102&&north[0x2f6]==1));
   if(!arena_counter&&!arena_knockdown&&!boss_knockdown&&!r200_wall_death&&!north_floor&&!r100_stamp31_counter_voice_actor(v)&&!((dep==0x203&&stamp==19)||(dep==0x200&&stamp==20)||
-       r100_em0a_formation_source(v)||stamp8_death||at3_death||north_death||gate_slide||gate_blowaway||gate_em03||east_counter))return 0;
+       r100_em0a_formation_source(v)||stamp8_death||at3_death||north_death||sequence_landing||gate_blowaway||gate_em03||east_counter))return 0;
  }else if(!v->combat_profile)return 0;
  if(w(p+4)!=0x0420006cu||w(p+8)!=0x25a||w(p+12)!=0x00200000u||
     w(p+16)!=0x00640064u||w(p+20)!=0x005a0040u||w(p+24)!=0x0080ff80u||
@@ -4567,15 +4567,22 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    if(!origin->source_bank&&!origin->source_flags&&!origin->variations&&
       origin->source_program==program&&(program==0x8d||program==0x8e))
     v->sequence_core_turn=1;
-   /* EM02 9A8/9AC publishes its fixed root B4 at frame 13. Retain the
-    * verified SEQ origin while the ordinary duplicate and PCM stages run. */
+   /* Retain the bound landing sequence across duplicate checks and deferred PCM. */
    if(program==0xb4&&origin->source_program==program&&!origin->source_bank&&
-      !origin->source_flags&&!origin->variations&&!origin->record_index&&
-      r102_em0a_voice_actor(v)&&w(model->root.bytes+0x2f4)==0x00071900u&&
-      gh_enemy_entry_model_is_registered(model)&&origin->resource==model->enemy_entry->resource.bytes&&
-      origin->resource_bytes>=0x9b0&&origin->sequence_offset==w(origin->resource+0x9ac))
-    v->sequence_slide_impact=1;
-   if(v->sequence_core_ae||v->sequence_core_aa||v->sequence_core_a0||v->sequence_core_attack||v->sequence_core_turn||v->sequence_slide_impact)
+      !origin->source_flags&&!origin->variations&&gh_enemy_entry_model_is_registered(model)&&
+      origin->resource==model->enemy_entry->resource.bytes){
+    const gh_actor_motion *motion=model->motion_owner;
+    if(!origin->record_index&&r102_em0a_voice_actor(v)&&w(model->root.bytes+0x2f4)==0x00071900u&&
+       origin->resource_bytes>=0x9b0&&origin->sequence_offset==w(origin->resource+0x9ac))
+     v->sequence_landing_impact=1;
+    if(motion&&motion->b.model==model&&model->root.bytes[0x2f6]==3&&
+       gh_actor_motion_bound_em00_recoil(motion)&&origin->resource_bytes==motion->b.resource_bytes&&
+       origin->sequence_offset==motion->sequence_offset&&
+       (origin->sequence_offset==w(origin->resource+0x564)||
+        origin->sequence_offset==w(origin->resource+0x56c)))
+     v->sequence_landing_impact=1;
+   }
+   if(v->sequence_core_ae||v->sequence_core_aa||v->sequence_core_a0||v->sequence_core_attack||v->sequence_core_turn||v->sequence_landing_impact)
     v->sequence_resource=origin->resource;
   }
   if(resolved_origin&&origin&&part==-1&&origin->source_bank==1&&!origin->source_flags&&
