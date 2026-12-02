@@ -12,7 +12,10 @@ selector profile (counter0, dodge1, threshold1, hit1, pressure1). The retained
 Take must also be the existing supported CORE Square pairs (power3/4 with
 program100 or power6 with program10), flags3. It does not
 select a room or placement number. The established R102 direct contract remains
-available. Damage, ordered random probes, counter branches, resource selection,
+available. The same registered profile also enters the existing frontal
+`24C3C8` reaction through `24C0F0`, selecting its own resource rows774/77C.
+Only the already supported state0001 frontal reaction is admitted; the rear
+branch and other reaction variants retain their existing frontiers. Damage, ordered random probes, counter branches, resource selection,
 sound, and subsequent motion are the existing implementations.
 
 The real silent CPU sample is a player Square Give07, power3, CORE0:64, flags3
@@ -23,7 +26,9 @@ never admitted; no field is cleared or manufactured by this adaptation.
 Native checks use a real registered EM03 model and an actually published PL00
 Take in two different rooms. Forged model identity, request, resource extent,
 motion model, parts, stamp, selectors, appearance and armed state stay rejected
-before HP or MT changes. The independent CPU sample uses the actual R101 EMS
+before HP or MT changes. A native pause/retry check reaches the real bound
+774/77C motion and SEQ with previous-sequence release enabled, pauses at the
+original hurt-sound call, then retries without repeating HP or MT. The independent CPU sample uses the actual R101 EMS
 owner, rather than changing the fixture's stamp to impersonate it.
 
 ## Historical recording boundary

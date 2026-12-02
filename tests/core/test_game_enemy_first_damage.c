@@ -4706,9 +4706,19 @@ static int check_registered_counter_move(gh_enemy_actor *enemy,gh_game_title_pla
 }
 
 /* Exercise the second real species/owner, not a forged stamp on EM02. */
+typedef struct {const gh_actor_model *model;const gh_title_player_view *actor;unsigned count;} em03_reaction_pause;
+static gh_actor_motion_status pause_em03_reaction(void *opaque,const gh_motion_sound_request *r,
+ uint32_t *handle,uint32_t *frontier)
+{
+ em03_reaction_pause *p=opaque;(void)handle;
+ if(r->model!=p->model||r->actor!=p->actor||r->bank!=1)return GH_ACTOR_MOTION_ARGUMENT;
+ p->count++;*frontier=0x2cba48;return GH_ACTOR_MOTION_CALLEE;
+}
+
 /* Reuse a real registered EM03 and its published PL00 Take in other rooms.
  * The actual R101 EMS owner is independently exercised by the CPU replay. */
-static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_player *player)
+static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_player *player,
+ const uint8_t *elf,size_t elf_size,const gh_scene_nearcheck *navigation)
 {
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
  gh_hitarea_object *body=&enemy->hitareas.units[0];gh_game_init_state *init=enemy->entry.b.init;
@@ -4753,6 +4763,20 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
   fprintf(stderr,"registered EM03 Square test%u status%d pc%08X phase%u reacted%u state%08X hp%u mt%u expected%u power%u\n",test,status,pc,call.phase,call.reacted,word(e+0x2f4),death_half(e+0x54a),init->random.index,expected.index,word(body->bytes+0x4c));
   CHECK(!status&&!pc&&call.phase==5&&call.reacted&&death_half(e+0x54a)==71&&
     word(e+0x2f4)==0x0001&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(test==0){
+   em03_reaction_pause pause={model,&enemy->entry.object.view,0};
+   enemy->motion.motion.b.sound=pause_em03_reaction;enemy->motion.motion.b.sound_context=&pause;
+   gh_enemy202_move move={0};CHECK(!gh_enemy202_move_bind_navigation(&move,navigation));
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
+     move.frontier==0x2cba48&&move.state1_phase==8&&pause.count==1&&move.substate67_motion.release_previous&&
+     (move.reaction_resource_offset==0x774||move.reaction_resource_offset==0x77c));
+   const uint8_t *row=enemy->entry.resource.bytes+move.reaction_resource_offset;
+   CHECK(enemy->motion.motion.motion.offset==word(row)&&enemy->motion.motion.sequence_offset==word(row+4));
+   const gh_game_mt paused=init->random;const uint32_t hp=word(e+0x548);
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
+     move.frontier==0x2cba48&&move.state1_phase==8&&pause.count==2&&word(e+0x548)==hp&&
+     !memcmp(&paused,&init->random,sizeof(paused)));
+  }
  }
  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
  memcpy(body->bytes,saved_body,sizeof(saved_body));enemy->entry.request=request;enemy->entry.resource=resource;
@@ -6558,7 +6582,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             CHECK(!gh_hitarea_frame_resume_bound_001fdfd8(init,work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&frontier));
             CHECK(!gh_hitarea_object_last_hit_actor(death_body,&source)&&source==&player.view&&
                 death_body->bytes[0x46]==7&&word(death_body->bytes+0x4c)==3);
-            CHECK(!check_registered_em03_square(near,&player));
+            CHECK(!check_registered_em03_square(near,&player,elf,elf_size,navigation));
             CHECK(!check_opening_square_counter(near,&player,tail.give_objects,&ledger,&lb,elf,elf_size));
             CHECK(!check_om307_counter_contact(disc,room_bundle,room,b,near,&player,tail.give_objects,&ledger,&lb,elf,elf_size,first->enemy202));
             gh_enemy202_hit_call lethal={0};
