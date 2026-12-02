@@ -5,6 +5,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+/* The Take and its immediate direction check borrow the same Give source. */
+int gh_enemy_r102_om338_take(const gh_enemy_actor *,const gh_title_player_view *);
 /* Original stamp20 counter Heat gain uses the canonical R100 Heat owner. */
 gh_actor_motion_status gh_enemy_counter_heat_002a9978(gh_enemy_actor *, uint32_t *frontier);
 /* Original 0202 VT+AC arithmetic for the effect-7 player hit. Call at

@@ -1089,8 +1089,9 @@ static unsigned triangle_counter(uint8_t *p,const gh_title_player_view *player,
 }
 
 /* Use the same registered OMS instance that published the timed Give sphere. */
-static int r102_om338_take(const gh_enemy_actor *enemy,const gh_title_player_view *source)
+int gh_enemy_r102_om338_take(const gh_enemy_actor *enemy,const gh_title_player_view *source)
 {
+ if(!enemy)return 0;
  const gh_enemy_entry *entry=&enemy->entry;
  if(!entry->b.work||entry->b.work->room!=0x102||entry->request.object_kind!=0x202||
     entry->request.dependency_kind!=0x20a||entry->request.entry_number!=2||
@@ -1158,7 +1159,7 @@ static gh_actor_motion_status prop_hit(gh_enemy202_hit_call *call,
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const uint16_t effect=half(body->bytes+0x46);
  if(effect==0x32){
-  if(!r102_om338_take(enemy,source)||(!call->phase&&word(p+0x2f4)!=0x00031a00u))
+  if(!gh_enemy_r102_om338_take(enemy,source)||(!call->phase&&word(p+0x2f4)!=0x00031a00u))
    return stop(frontier,0x20a178);
  }else if(!source||!source->bytes||source->size<0x648||source->original_vtable214!=0x4238d8||
     word(source->bytes+0x214)!=0x4238d8||half(source->bytes+0x2fe)!=0x30a||
@@ -2626,7 +2627,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     /* 4300B0 and 4302C8 dispatch this contact to the existing single-draw
      * 208E84 increment before the common amplification and 17CC timer test. */
     if(ceramic&&(word(p+0x2f4)!=0x00000101u||
-       gh_hitarea_object_last_hit_actor(body,&ceramic_source)||!r102_om338_take(enemy,ceramic_source)))
+       gh_hitarea_object_last_hit_actor(body,&ceramic_source)||!gh_enemy_r102_om338_take(enemy,ceramic_source)))
         return stop(frontier,0x208e48);
     const gh_title_player_view *source=NULL;
     const int has_source=(effect==0x2a||effect==0x0f||effect==0x30)&&body->bytes&&body->size>=0x50&&
@@ -2863,7 +2864,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
            body->state!=init||half(body->bytes+0x46)!=0x32||word(body->bytes+0x4c)||
            word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||
            word(body->bytes+0x60)!=3||gh_hitarea_object_last_hit_actor(body,&source)||
-           source==player||!r102_om338_take(enemy,source)||
+           source==player||!gh_enemy_r102_om338_take(enemy,source)||
            word(p+0x2f4)!=0x00000101u)
             return stop(frontier,0x271810);
         /* The positive-manager CORE0:C arm has a different sound tail.
