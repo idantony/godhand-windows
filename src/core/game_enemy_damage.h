@@ -30,6 +30,9 @@ typedef struct {
 /* Ordered positive effect-7 and OM304 effect-2E responses at 20A178. The caller keeps
  * this cursor across strict stops and only resets it for a new Move. */
 /* Canonical registered EM0A receiver and retained original PL00 Triangle Take. */
+/* Canonical registered receiver and original runtime OM3BE retained Give27. */
+int gh_enemy_registered_roulette_shockwave_take(const gh_enemy_actor *);
+int gh_enemy_registered_om307_take(const gh_enemy_actor *);
 int gh_enemy_em0a_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_r102_body_collateral_take(const gh_enemy_actor *);
 

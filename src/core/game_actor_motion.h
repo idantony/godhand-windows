@@ -40,6 +40,12 @@ typedef struct gh_actor_motion {gh_actor_motion_bindings b;gh_motion_view motion
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *,size_t motion,
  size_t raw_a2_candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags);
 /* Shared original nonzero start admission, before 2A84A8 releases old SEQ. */
+/* Registered EM0A owner for the original 24FA18/2502A8 recoil rows. */
+int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *);
+int gh_actor_motion_registered_em0a_fall(const gh_actor_motion_bindings *);
+/* Canonical resource ownership only; callers still authenticate the action. */
+int gh_actor_motion_registered_em0a_resource(const gh_actor_motion_bindings *);
+int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *);
 int gh_actor_motion_mirror_supported(const gh_actor_model *);
 unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *);
 int gh_actor_motion_seek_start(const gh_actor_motion_bindings *,uint32_t start_bits,

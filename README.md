@@ -2,24 +2,26 @@
 
 [English](#english) · [简体中文](#简体中文)
 
-**Opening street fight / 开场街战** · CPU `c7dcec0` · Direct3D `f5b8d3a`
+**Opening fight and Continue / 开场战斗与死亡重试**
 
-On the recorded New Game input, Gene defeated both opening enemies with 78 HP
-remaining. The camera cut to the pub door and the next opponent approached.
-CPU and Direct3D matched through 1,334 player updates. The last gate check
-counted eight enemies alive, with the west gate still closed. A separate test
-of the ordinary Windows executable accepted keyboard movement and attacks.
-[Builds and verified routes](docs/PROGRESS.md)
+The ordinary Windows program starts a New Game from an empty card, accepts keyboard
+movement and attacks, and closes normally after 1,699 presented scene frames.
+On a longer recorded controller route, Gene defeats the opening pair and continues
+fighting. CPU and Direct3D match across 2,675 player updates. Starting with a
+zero-keycard R101 save, the Continue menu accepts Yes and returns Gene to the room
+at 100 HP. A wall partly blocks the camera upon re-entry. Continuous progression
+through the west gate and the full campaign remain open. [Tested builds and routes](docs/PROGRESS.md)
 
-同一段新游戏输入在 CPU 和 Direct3D 上逐项对齐了 1,334 次玩家更新。Gene 击倒开场两敌，
-剩余 78 HP，镜头转向酒馆门口，随后下一名敌人走近。最后一次检查时仍有八名敌人存活，
-西门仍关闭。普通 Windows 主程序也已单独验证键盘移动和出招。[各版本与路线实测](docs/PROGRESS.md)
+普通 Windows 程序可从空卡开始新游戏，接受键盘移动和攻击，在呈现 1,699 个场景帧后正常关窗。
+另一路手柄回放中，Gene 击倒开场两敌后继续战斗，CPU 与 Direct3D 的 2,675 次玩家更新一致。
+从 R101 的零钥匙卡存档出发，死亡后可在 Continue 菜单选择 Yes，以 100 HP 回到本房间。
+重新进房时门墙会遮挡镜头。从空卡连续通过西门及全流程通关仍待验证。[各版本与路线实测](docs/PROGRESS.md)
 
 **Playing and saving on Windows / Windows 启动、操作与存读档 · 2026-12-02**
 
 | Launching the ordinary executable / 双击普通主程序 | Verified on Windows / Windows 实测 |
 | --- | --- |
-| New Game with an empty card / 空卡新游戏 | R100, 1,603 Direct3D scene frames, keyboard movement and an action after the opening event / 进入 R100，呈现 1,603 个场景帧，开场剧情结束后可以用键盘移动并执行动作 |
+| New Game with an empty card / 空卡新游戏 | R100, 1,699 Direct3D scene frames, keyboard movement and attacks, normal close / 进入 R100，键盘移动和攻击生效，呈现 1,699 个场景帧后正常关窗 |
 | Load Game with a copied save / 读取已有存档副本 | R102, 340 scene frames, 24 keyboard movement samples / 进入 R102，呈现 340 个场景帧，连续接受 24 次键盘移动输入 |
 | Save at the R101 gate and restart / 在 R101 门后存档并重启 | Opened the save menu immediately, overwrote a slot, closed the game and loaded R104 from the title / 立即打开存档菜单、覆盖存档，关窗后重新启动，从标题菜单读入 R104 |
 | Save to an empty slot / 另存到空槽 | Created slot 1 while keeping slot 0 intact, then selected the new save from the title and entered R104 / 在保留原槽 0 的情况下新建槽 1，重启后选中新档进入 R104 |

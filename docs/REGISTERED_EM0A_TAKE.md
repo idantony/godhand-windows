@@ -13,6 +13,7 @@ There is no room, stamp or current personal-skill admission rule.
 | 21A538 row 93C; reverse 231AC0 | 3E | 15 or 20 | default/0 | power / 4 |
 | 21D1C0 face kick row 8F0 | 3E | 20 | CORE/F6 | power / 4 |
 | 232500 wide kick row 8F0 | 42 | 20 | CORE/F6 | power / 4 |
+| 224090 charge, 2609A8 two Give rows | 42 | 40 | CORE/F5 | power / 4 |
 
 The common selector and parameter writes are already implemented. The public
 MIT source at `god-hand-decomp` revision `0e4ab641`, `src/cod/0021a538.c`,
@@ -34,3 +35,10 @@ callbacks in this fixture are a recording seam, not a hardware-audio claim.
 A pending sound request recorded before damage-stage 6 can belong to the prior
 operation. In particular, the R100 t3554 Take carries CORE F6; its earlier
 retained request 0:0123 is not the new Take's executed voice request.
+The same applies to t3080: stage4 rejects the missing F5 class before stage6
+constructs the new F5 request. Its logged retained0:0123 is not current playback.
+
+The charge class uses the same effective-power and quarter-residual rule. Its
+CORE F5 descriptor/sample already renders through the existing PCM service
+across rooms. A six-room recording fixture verifies identical PCM and a failed
+transport retry; the sound module requires no production change.

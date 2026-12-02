@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[2] / "tools/replay-startup-cpu-case.py"
 SPEC = importlib.util.spec_from_file_location("startup_cpu_case", SCRIPT)
@@ -62,6 +63,61 @@ class RecordedCaseTests(unittest.TestCase):
             {"frames": 4, "buttons": 8, "pulse_every": 2}, {"frames": 1, "buttons": 4}]})
         self.assertEqual([row[1] for row in rows[3:]], [8, 0, 8, 0, 4])
         self.assertEqual(end, 8)
+
+    def test_sound_exit_preparation_and_prefix_verification_are_recorded(self):
+        self.program.write_text("import os\nassert os.environ['SOUND_EXIT_TEST_PREPARED'] == '1'\n" + self.probe_text)
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                self.args.destination = self.root / f'sound-{enabled}'
+                metadata = {'sound_exit_schedule': 'fixture-tape'} if enabled else {}
+                result = {'sound_exit_verified': True} if enabled else {}
+                def prepare(reference, destination, launch, environment, *, through_tick, extend):
+                    self.assertEqual(reference, self.ref)
+                    self.assertTrue(destination.is_dir())
+                    self.assertEqual(launch['argv'][5], '--raw-r200-tape')
+                    self.assertEqual(through_tick, 3)
+                    self.assertTrue(extend)
+                    environment.pop('GODHAND_QA_SOUND_EXIT_TAPE', None)
+                    environment['SOUND_EXIT_TEST_PREPARED'] = '1'
+                    return metadata
+                def verify(destination, supplied, *, complete):
+                    self.assertFalse(complete)
+                    self.assertEqual(supplied, metadata)
+                    self.assertTrue((destination / 'stderr.log').is_file())
+                    recorded = json.loads((destination / 'launch.json').read_text())
+                    for key, value in metadata.items():
+                        self.assertEqual(recorded[key], value)
+                    return result
+                with patch.object(CASE.sound_exit_schedule, 'prepare', side_effect=prepare) as setup, \
+                        patch.object(CASE.sound_exit_schedule, 'verify', side_effect=verify) as check:
+                    CASE.replay(self.args)
+                setup.assert_called_once()
+                check.assert_called_once()
+                proof = json.loads((self.args.destination / 'verification.json').read_text())
+                self.assertEqual({key: proof[key] for key in result}, result)
+                self.assertEqual('sound_exit_verified' in proof, enabled)
+
+    def test_sound_exit_plan_cuts_at_actual_cap_or_changed_input_prefix(self):
+        for variant in (False, True):
+            with self.subTest(variant=variant):
+                self.args.destination = self.root / f'cut-{variant}'
+                self.args.tick_cap = 3
+                if variant:
+                    self.args.variant_tape = self.root / 'variant-cut.txt'
+                    self.args.variant_tape.write_text(self.tape.read_text().replace('2 0 0', '2 1 0'))
+                    self.program.write_text(self.probe_text.replace('{i} 0', '{i} {int(i == 2)}'))
+                with patch.object(CASE.sound_exit_schedule, 'prepare', return_value={}) as setup, \
+                        patch.object(CASE.sound_exit_schedule, 'verify', return_value={}):
+                    CASE.replay(self.args)
+                self.assertEqual(setup.call_args.kwargs,
+                                 dict(through_tick=2 if variant else 3, extend=True))
+
+    def test_sound_exit_mismatch_cannot_write_successful_cpu_verification(self):
+        with patch.object(CASE.sound_exit_schedule, 'prepare', return_value={'sound_exit_schedule': 'pin'}), \
+                patch.object(CASE.sound_exit_schedule, 'verify', side_effect=ValueError('sound context differs')):
+            with self.assertRaisesRegex(ValueError, 'sound context differs'):
+                CASE.replay(self.args)
+        self.assertFalse((self.args.destination / 'verification.json').exists())
 
     def test_bad_segments_rejected_before_creating_or_launching(self):
         bad = [{"frames": 0}, {"frames": -1}, {"frames": True}, {"frames": 1.5},
@@ -232,8 +288,10 @@ class RecordedCaseTests(unittest.TestCase):
     def test_idle_owned_child_is_reaped_without_a_pass(self):
         self.program.write_text("import time; time.sleep(20)")
         self.args.idle_timeout = 0.25
-        with self.assertRaisesRegex(ValueError, "pending"):
+        with patch.object(CASE.sound_exit_schedule, 'verify') as sound_check, \
+                self.assertRaisesRegex(ValueError, "pending"):
             CASE.replay(self.args)
+        sound_check.assert_not_called()
         result = json.loads((self.args.destination / "comparison.json").read_bytes())
         self.assertIsNotNone(result["child_exit"])
         self.assertFalse((self.args.destination / "verification.json").exists())

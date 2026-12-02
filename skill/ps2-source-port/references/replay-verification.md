@@ -92,6 +92,25 @@ If a presentation counter differs before gameplay diverges, add
 `--first-difference-per-field`. One pass then reports the first divergence
 of each field and checks both tails for missing ticks. Keep the counter
 offset when reporting the first gameplay difference.
+For startup records beginning at tick0, explicitly use `--from-tick 0`.
+Add repeatable `--transition-field room --transition-field main` with
+`--first-difference-per-field` to retain each side's first in-window value/type
+change, including the complete before/after records, source lines and raw tick
+delta. The room transition's records also expose the corresponding main state
+and RNG, rather than inferring a handoff from a later player-update offset.
+Missing selected fields or tick coverage remain validation failures; a field
+that never changes has an explicit null transition. These are observations,
+not proof of an event's causal identity or a gameplay improvement.
+
+```sh
+python -B skill/ps2-source-port/scripts/compare-replay-prefix.py baseline.log replay.log \
+  --tag QA_R100_STARTUP_MT --require-contiguous --from-tick 0 --before-tick 1000 \
+  --first-difference-per-field --transition-field room --transition-field main
+```
+
+Choose the required exclusive tick limit for the actual logs. Exit0 means the
+entire requested window matches; exit2 reports a difference or incomplete
+window, with validation errors retained in the JSON report.
 For PID-scoped Windows input tests using a Python fixture, verify that the
 process object belongs to the interpreter that creates the window. A Windows
 virtual-environment launcher can create a child interpreter with a different
@@ -159,6 +178,15 @@ receipts and filesystems without a change time get a fresh hash. The tape,
 executable and optional movie schedule are checked each run. The reported
 byte count covers the runner's input hashing; it excludes game reads.
 
+On Windows, give a portable run access to immutable inputs with
+`borrow-input.py --source FILE --destination NEW_FILE` when the project
+provides it. An NTFS hard link changes the source file's change time and link
+count even when content and the displayed modification time stay identical.
+Creating one during a replay can invalidate a concurrent run's input receipt.
+Verify this on a small disposable file when diagnosing cache misses. Keep the
+portable executable at its expected launch path and the test save in its own
+directory.
+
 For a physical input experiment, produce a second tape with
 `make-r100-pad-variant.py` and pass it to the R100 CPU runner with
 `--variant-tape`. Keep the original launch as the reference. The runner
@@ -171,3 +199,20 @@ to compare every player update and the measured movie schedule. The proof
 binds both builds and the actual presented capture files. Export a chosen
 frame with `export-startup-capture.py --proof PROOF --scene SERIAL --output IMAGE.png`.
 A matched technical stop verifies that recording up to its reported boundary.
+
+Before a public source milestone, check both the index and every new commit
+reachable from the proposed public head. Merges can introduce files later
+deleted or renamed. In this project, run `check-public-tree.py` and then
+`check-public-tree.py --since BASE` from the release tree, with BASE set to
+the confirmed public revision. Preserve the two commit hashes with the audit.
+
+For an integration that touches several archived input routes, build one CPU
+executable and use the project's `tools/replay-cpu-routes.py` with
+`--receipt LINK_RECEIPT --plan ROUTES.json --destination NEW_DIR --jobs 2`.
+Each JSON array entry has a unique `name` and a `reference` directory.
+For a raw-controller recording also specify `through_tick`, the last state
+that must match from tick one. Keep the plan beside the private recordings.
+The result lists the matched prefix and observed stop separately for every
+route. A successfully executed player-update replay can still disagree on
+health, input or timing. Check the aggregate exit status and the individual
+comparison logs. GPU presentation needs its own device evidence.

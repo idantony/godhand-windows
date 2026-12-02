@@ -1,6 +1,9 @@
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
 
@@ -76,6 +79,80 @@ class ContinuousFieldDifferences(unittest.TestCase):
         result = self.compare(rows, rows + rows[-1:])
         self.assertFalse(result["full_baseline_match"])
         self.assertTrue(result["validation_errors"])
+
+
+class StartupTransitions(unittest.TestCase):
+    @staticmethod
+    def rows(values):
+        return ['STARTUP ' + json.dumps(dict(tick=i, **value)) + '\n'
+                for i, value in enumerate(values)]
+
+    def compare(self, left, right, end=4, fields=('room', 'main')):
+        return PREFIX.compare_continuous(left, right, 'STARTUP', end, from_tick=0,
+                                         first_difference_per_field=True,
+                                         transition_fields=fields)
+
+    def test_zero_tick_and_room_handoff_keep_full_before_after_and_later_fields(self):
+        left = self.rows([dict(room=32, main=5, rng=7), dict(room=32, main=5, rng=7),
+                          dict(room=256, main=3, rng=7), dict(room=256, main=3, rng=8)])
+        right = self.rows([dict(room=32, main=5, rng=7), dict(room=32, main=5, rng=7),
+                           dict(room=32, main=5, rng=7), dict(room=256, main=3, rng=9)])
+        result = self.compare(left, ['other log\n'] + right)
+        self.assertEqual(result['first_difference_by_field']['room']['tick'], 2)
+        self.assertEqual(result['first_difference_by_field']['rng']['tick'], 3)
+        transition = result['first_transition_by_field']['room']
+        self.assertEqual(transition['tick_delta'], 1)
+        self.assertEqual(transition['baseline']['before']['record'],
+                         dict(tick=1, room=32, main=5, rng=7))
+        self.assertEqual(transition['baseline']['after']['record']['main'], 3)
+        self.assertEqual(transition['replay']['after']['line'], 5)
+        self.assertFalse(result['full_baseline_match'])
+
+    def test_tick_zero_is_compared_and_transition_type_changes_are_exact(self):
+        left = self.rows([dict(room=0, main=0), dict(room=False, main=0)])
+        right = self.rows([dict(room=0, main=1), dict(room=0, main=1)])
+        result = self.compare(left, right, 2)
+        self.assertEqual(result['first_difference']['tick'], 0)
+        self.assertEqual(result['first_transition_by_field']['room']['baseline']['after']['record']['tick'], 1)
+        self.assertIsNone(result['first_transition_by_field']['room']['replay'])
+        self.assertIsNone(result['first_transition_by_field']['room']['tick_delta'])
+
+    def test_no_transition_is_explicit_and_default_positive_mode_is_unchanged(self):
+        rows = self.rows([dict(room=32, main=5)] * 4)
+        result = self.compare(rows, rows)
+        self.assertTrue(result['full_baseline_match'])
+        self.assertEqual(result['first_transition_by_field']['room'],
+                         dict(baseline=None, replay=None, tick_delta=None))
+        with self.assertRaises(ValueError):
+            PREFIX.compare_continuous(rows, rows, 'STARTUP', 4)
+
+    def test_transition_never_masks_missing_field_gap_or_duplicate_tail(self):
+        rows = self.rows([dict(room=32, main=5), dict(room=256, main=3),
+                          dict(room=256, main=3), dict(room=256, main=3)])
+        for bad in (rows[:2] + rows[3:], rows + rows[-1:],
+                    self.rows([dict(room=32, main=5), dict(main=3)])):
+            with self.subTest(bad=bad):
+                result = self.compare(rows, bad)
+                self.assertFalse(result['full_baseline_match'])
+                self.assertTrue(result['validation_errors'])
+
+    def test_cli_startup_fields_and_handoff_context(self):
+        rows = self.rows([dict(room=32, main=5), dict(room=256, main=3)])
+        with tempfile.TemporaryDirectory() as directory:
+            baseline, replay = (Path(directory) / name for name in ('left.log', 'right.log'))
+            baseline.write_text(''.join(rows), encoding='utf-8')
+            replay.write_text(''.join(rows), encoding='utf-8')
+            command = [sys.executable, '-B', str(SCRIPT), str(baseline), str(replay),
+                       '--tag', 'STARTUP', '--require-contiguous', '--from-tick', '0',
+                       '--before-tick', '2', '--first-difference-per-field',
+                       '--transition-field', 'room', '--transition-field', 'main']
+            run = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertEqual(json.loads(run.stdout)['first_transition_by_field']['room']['tick_delta'], 0)
+            replay.write_text(''.join(self.rows([dict(room=32, main=5)] * 2)), encoding='utf-8')
+            run = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 2, run.stderr)
+            self.assertFalse(json.loads(run.stdout)['full_baseline_match'])
 
 
 class ReplayPrefix(unittest.TestCase):
@@ -259,7 +336,7 @@ class ContinuousOrdinary(unittest.TestCase):
         self.assertTrue(self.compare(bounded(), bounded())["full_baseline_match"])
 
     def test_nonempty_window_and_tag_are_required(self):
-        for start, end in ((0, 2), (2, 2), (3, 2)):
+        for start, end in ((-1, 2), (2, 2), (3, 2)):
             with self.assertRaises(ValueError):
                 self.compare([], [], start, end)
         with self.assertRaises(ValueError):

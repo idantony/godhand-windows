@@ -5,6 +5,7 @@
 #include "frame_state.h"
 #include "game_hitarea_frame.h"
 #include "game_om303.h"
+#include "game_om307.h"
 #include "game_om_frame.h"
 #include "game_player_targets.h"
 #include "game_om_frame.h"
@@ -856,7 +857,66 @@ static int r100_om307_contact(const gh_enemy_actor *enemy,const gh_hitarea_objec
         half(p+0x2fe)==0x202&&!p[0x1650]&&!word(p+0x16c4);
 }
 
+/* OM307's original A box supplies Give53/10. Authenticate both registered
+ * objects and the real producer, independently of placement or room. This is
+ * the ordinary alive Take domain, not the old EM03 counter/death admission. */
+static int registered_em0a_om307_contact(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *source)
+{
+ if(!enemy||!body||!body->bytes||body->size<0x64||!source||!source->bytes||
+    source->size!=0xce0||source->original_vtable214!=0x423608||
+    word(source->bytes+0x214)!=0x423608||half(source->bytes+0x2fe)!=0x307||
+    (word(source->bytes+0x2f4)!=0x102u&&word(source->bytes+0x2f4)!=0x202u))return 0;
+ const gh_enemy_entry *entry=&enemy->entry;
+ const gh_actor_model *model=&entry->initialize.model.model;
+ gh_title_player_view *target=NULL;const gh_title_player_view *published=NULL;
+ if(!gh_enemy_entry_model_is_registered(model)||entry->request.object_kind!=0x202||
+    entry->request.dependency_kind!=0x20a||word(model->root.bytes+0x564)!=0x20a||
+    enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||
+    entry->resource.kind!=0x202||!entry->resource.file_extent_known||
+    entry->resource.file_extent>entry->resource.size||
+    body->fallback||body->group!=2||body->state!=entry->b.init||
+    gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
+    gh_hitarea_object_last_hit_actor(body,&published)||published!=source||
+    half(body->bytes+0x46)!=0x53||word(body->bytes+0x4c)!=10||
+    word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return 0;
+ const gh_room_pools *pools=entry->b.pools;
+ if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return 0;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *binding=pools->objects+i;
+  if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->object||!binding->owner)continue;
+  const gh_om_object *object=binding->object;
+  if(source!=&object->view)continue;
+  const gh_om_factory *factory=binding->owner;
+  if(!object->registered||object->runtime_created||!object->source.bytes||object->source.type!=0x307||
+     !object->initialization||object->handle!=binding->handle||
+     factory->bindings.pools!=pools||factory->bindings.work!=entry->b.work)return 0;
+  const gh_om307_state *state=(const gh_om307_state *)object->initialization;
+  const gh_om_initializer_bindings *b=state->common.bindings;
+  gh_actor_model *canonical=NULL;gh_title_player_view *producer=NULL;
+  return b&&b==factory->bindings.initializer&&b->init==entry->b.init&&b->work==entry->b.work&&
+     state->stage==8&&state->common.object==object&&state->a_created&&
+     !gh_om_factory_model_at(factory,object->handle,&canonical)&&canonical==&state->common.model&&
+     canonical->root.bytes==source->bytes&&canonical->root.alias_f0==source->alias_f0&&
+     canonical->work==entry->b.work&&canonical->pools==pools&&
+     state->box_a.bytes&&state->box_a.size==0x60&&!state->box_a.fallback&&
+     state->box_a.group==1&&state->box_a.state==entry->b.init&&
+     !gh_hitarea_object_actor(&state->box_a,&producer)&&producer==source&&
+     half(state->box_a.bytes+0x46)==0x53&&word(state->box_a.bytes+0x4c)==10&&
+     word(state->box_a.bytes+0x40)==UINT32_MAX&&!half(state->box_a.bytes+0x44);
+ }
+ return 0;
+}
+
 enum { WEST_COUNTER_SOUND = 33, WEST_COUNTER_RESET };
+int gh_enemy_registered_om307_take(const gh_enemy_actor *enemy)
+{
+ if(!enemy)return 0;
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_title_player_view *source=NULL;
+ return !gh_hitarea_object_last_hit_actor(body,&source)&&
+    registered_em0a_om307_contact(enemy,body,source);
+}
 static void restore_counter_hp(uint8_t *p);
 static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *,gh_enemy_actor *,uint32_t *);
 
@@ -873,7 +933,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const unsigned source_kind = half(source->bytes + 0x2fe);
     const uint32_t power = word(body->bytes + 0x4c);
     const uint16_t effect = half(body->bytes + 0x46);
-    const int om307=effect==0x53&&r100_om307_contact(enemy,body,source);
+    const int registered_om307=effect==0x53&&registered_em0a_om307_contact(enemy,body,source);
+    const int om307=effect==0x53&&(registered_om307||r100_om307_contact(enemy,body,source));
     const uint32_t om_behavior=word(p+0x16d0);
     const int om_counter=om_behavior==0x04202402u&&
         (call->phase||(word(p+0x2f4)==0x01016900u&&(int16_t)half(p+0x54a)>10));
@@ -884,7 +945,10 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
           (int16_t)half(p+0x54a)>=0&&(uint32_t)half(p+0x54a)<=power));
     if(effect==0x53&&(!om307||(rank!=1&&(!om_a01_dead_take||rank!=2))||entry->b.init->heat[0x10]||
        !player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
-       (!om_counter&&!om_a01_dead_take)||word(p+0x16d4)!=0x08000000u||
+       (!om_counter&&!om_a01_dead_take&&!registered_om307)||
+       (!registered_om307&&word(p+0x16d4)!=0x08000000u)||
+       (registered_om307&&((om_behavior&0x80e020u)||(word(p+0x16d4)&0x80040u)||
+          (int16_t)half(p+0x54a)<=0||(!call->phase&&half(p+0x54a)<=power)||p[0x17bc]||p[0x17bd]>1))||
        (half(p+0x3ac)&0x12cu)||
        (om_a01_dead_take&&half(p+0x3ac)))){
 #ifdef GH_NATIVE_STARTUP_QA
@@ -946,7 +1010,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         word(source->bytes + 0x214) != source_vtable ||
         actor->original_vtable214 != 0x4479c8 || word(p + 0x214) != 0x4479c8 ||
         (!devil_scenery && !devil_recoil && (!enemy || (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult) ||
-          (!explosive && !catapult && !recoil && !west_em0a && !scenery_reaction_enemy(enemy,p)))) ||
+          (!explosive && !catapult && !recoil && !west_em0a && !registered_om307 && !scenery_reaction_enemy(enemy,p)))) ||
         word(body->bytes + 0x40) != UINT32_MAX)
         return stop(frontier, 0x20a178);
     if (source_kind == 0x202) {
@@ -1351,8 +1415,11 @@ static gh_actor_motion_status em0a_counter_00274238(gh_enemy202_hit_call *call,
     gh_game_mt *random=&enemy->entry.b.init->random;
     if(call->phase==EM0A_COUNTER_START){
         if(!(word(p+0x16d0)&0x2000u)){
-            static const float cooldown[]={0,40,30,25,25,15};
-            float delay=cooldown[rank];
+            /* Original447130 dispatch: EM0A ->27428C/447320,
+             * EM14/15 ->274310/447340. Their rank tables differ. */
+            static const float em0a_cooldown[]={0,40,30,20,20,15};
+            static const float boss_cooldown[]={0,10,8,6,6,5};
+            float delay=(word(p+0x564)==0x20a?em0a_cooldown:boss_cooldown)[rank];
             if(rank<5){
                 gh_game_mt next=*random;
                 uint32_t draw;
@@ -1408,7 +1475,7 @@ static int r100_stamp10_roulette_receiver(const gh_enemy_actor *enemy,const uint
 /* Same original Give27 service for registered cEm00 receivers. Authenticate
  * the retained Take and actual registered runtime OM3BE/subtype2C producer;
  * neither room placement nor the receiver's current action selects damage. */
-static int registered_roulette_shockwave_take(const gh_enemy_actor *enemy)
+int gh_enemy_registered_roulette_shockwave_take(const gh_enemy_actor *enemy)
 {
  if(!enemy)return 0;
  const gh_enemy_entry *entry=&enemy->entry;
@@ -1480,7 +1547,7 @@ static gh_actor_motion_status roulette_shockwave_hit(gh_enemy202_hit_call *call,
         (move==0x0700&&p[0x2f6]==1&&p[0x2f7]==1));
     const int west_stamp10=r100_stamp10_roulette_receiver(enemy,p)&&(call->phase||
         (move==0x0700&&p[0x2f6]==1&&p[0x2f7]==1&&rank==5));
-    if(!arena&&!em03&&!r200&&!west_stamp10&&!registered_roulette_shockwave_take(enemy))
+    if(!arena&&!em03&&!r200&&!west_stamp10&&!gh_enemy_registered_roulette_shockwave_take(enemy))
         return stop(frontier,0x20a178);
     if (call->phase==0) {
         const float drain=number(p+0x770), cooldown=number(p+0x54c);
@@ -2641,7 +2708,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         call->phase=EM0A_COUNTER_START;
                         return em0a_counter_00274238(call,enemy,p,rank,frontier);
                     }
-                    const int queued_counter=(triangle&&r100_west_em02_em03(enemy,p))||opening_square_melee_counter||registered_counter;
+                    /* The disc's 447130 entry for dependency 20A selects the
+                     * same default timer at 27428C. The existing Take binding
+                     * identifies both the player contact and the receiver. */
+                    const int queued_counter=(triangle&&(r100_west_em02_em03(enemy,p)||
+                        gh_enemy_em0a_triangle_take(enemy,p)))||opening_square_melee_counter||registered_counter;
                     if(r102_em00||synchronous_counter||queued_counter){
                         /* 274238's ordinary dependency arm and 20D358's counter reset
                          * commit only once after the original ordered RNG draws. */
@@ -2708,7 +2779,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         body->state->random=random_state;
                         restore_counter_hp(p);
                         call->phase=15;
-                        return stop(frontier,0x274238);
+                        return guarded_damage_stop(frontier,0x274238,"gh_enemy202_hit.counter_owner",
+                            __func__,__LINE__,call,&enemy->entry,body,source,player,rank);
                     }
                 }
                 body->state->random=random_state;
@@ -2842,12 +2914,12 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int grenade=has_source&&r101_grenade_contact(enemy,source,effect,word(body->bytes+0x4c));
     const gh_title_player_view *om307_source=NULL;
     const int om307=effect==0x53&&!gh_hitarea_object_last_hit_actor(body,&om307_source)&&
-        r100_om307_contact(enemy,body,om307_source)&&
+        (r100_om307_contact(enemy,body,om307_source)||registered_em0a_om307_contact(enemy,body,om307_source))&&
         (word(p+0x2f4)==0x00000a01u||word(p+0x2f4)==0x00006f00u);
     if(effect==0x53&&!om307)return stop(frontier,0x208f34);
     const int triangle = triangle_take_supported(enemy, p, effect);
     const int amplified = (half(p + 0x3ac) & 0x100u) != 0;
-    const int shockwave=effect==0x27&&(registered_roulette_shockwave_take(enemy)||word(p+0x564)==0x214||word(p+0x564)==0x215||
+    const int shockwave=effect==0x27&&(gh_enemy_registered_roulette_shockwave_take(enemy)||word(p+0x564)==0x214||word(p+0x564)==0x215||
         r104_em03_damage_receiver(enemy,p)||r200_shockwave_receiver(enemy,p)||r100_stamp10_roulette_receiver(enemy,p));
     const int boss_square=effect==7&&r103_boss_player_strike_target(enemy,p);
     const gh_title_player_view *catapult_source=NULL;
@@ -3194,7 +3266,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         call->phase=10;
         return GH_ACTOR_MOTION_OK;
     }
-    const int shockwave=call->effect==0x27&&(registered_roulette_shockwave_take(enemy)||dependency==0x214||dependency==0x215||
+    const int shockwave=call->effect==0x27&&(gh_enemy_registered_roulette_shockwave_take(enemy)||dependency==0x214||dependency==0x215||
         r104_em03_damage_receiver(enemy,p)||r200_shockwave_receiver(enemy,p)||r100_stamp10_roulette_receiver(enemy,p));
     const gh_title_player_view *grenade_source=NULL;
     const int grenade=call->effect==0x30&&take_effect==0x30&&
@@ -3214,7 +3286,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const gh_title_player_view *om307_source=NULL;
     const int om307=call->effect==0x53&&
         (word(p+0x2f4)==0x00000a01u||word(p+0x2f4)==0x00006f00u)&&
-        !gh_hitarea_object_last_hit_actor(body,&om307_source)&&r100_om307_contact(enemy,body,om307_source);
+        !gh_hitarea_object_last_hit_actor(body,&om307_source)&&(r100_om307_contact(enemy,body,om307_source)||registered_em0a_om307_contact(enemy,body,om307_source));
     if(call->effect==0x53&&!om307)return stop(frontier,0x271810);
     if (manager_active) {
         const gh_title_player_view *source = NULL;

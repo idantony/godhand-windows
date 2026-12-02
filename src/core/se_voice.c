@@ -24,7 +24,7 @@
 struct voice {
  const uint8_t *sequence_resource;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
- uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_local_slide;
+ uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
  uint8_t sequence_player_deflect;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
@@ -558,6 +558,19 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
  }
  const uint8_t *boss=r103_boss_voice_actor(v);
  const unsigned boss_state=boss?h(boss+0x2f4):0;
+ /* Original 24FFB4/24FFE0 uses EM0A's own fixed local0C descriptor,
+  * not EM00's pitched sample11. Same existing mono ADPCM transport. */
+ const gh_actor_motion *recoil=model?model->motion_owner:NULL;
+ if(request==0x0c&&program==0x0c&&v->source_owner&&v->part_index==-1&&
+    recoil&&recoil->b.model==model&&
+    (gh_actor_motion_registered_em0a_recoil(&recoil->b)||gh_actor_motion_registered_em0a_fall(&recoil->b)||
+     gh_actor_motion_registered_em0a_recover(&recoil->b))&&
+    em0a_actor_bank(v,bank)&&v->requested_bank==bank)
+  return w(p)==(0x000c0000u|(uint16_t)bank)&&w(p+4)==0x012e000au&&w(p+8)==0x25au&&
+    w(p+12)==0x00200000u&&w(p+16)==0x00730073u&&w(p+20)==0x005a0040u&&
+    !w(p+24)&&w(p+28)==0x00020000u&&w(p+32)==0x00010045u&&
+    w(p+36)==0x400u&&w(p+40)==0xffffu&&!w(p+44)&&
+    (!sample||(w(sample)==0x14ea0u&&w(sample+4)==11025&&w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
  if(!r104_em03_voice_actor(v)&&request==0x0c&&program==0x0c&&bank>=1&&bank!=2&&bank!=3&&v->requested_bank==bank){
   const int west=r100_stamp10_heavy_recoil_voice_actor(v)!=NULL;
   return v->source_owner&&(heavy_recoil_voice_source(v)||(!v->model&&v->combat_profile))&&
@@ -1641,6 +1654,18 @@ static int r102_slide_local_origin(const struct voice *v,int16_t bank,int16_t pr
 static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
+ /* Authenticated EM02 row95C/960, frame5/13: logical-bank1 program18.
+  * Keep the admitted SEQ origin while queued, independently of later AI state. */
+ if(v->sequence_em0a_charge&&v->part_index==-1&&v->requested_bank==bank&&
+    v->requested_program==18&&program==18&&v->model&&
+    gh_enemy_entry_model_is_registered(v->model)&&
+    v->model->enemy_entry->resource.bytes==v->sequence_resource)
+  return h(p)==(unsigned)bank&&h(p+2)==18&&w(p+4)==0x0223000du&&
+    w(p+8)==0x23c&&w(p+12)==0x00200000u&&w(p+16)==0x00500050u&&
+    w(p+20)==0x005a0040u&&w(p+24)==0x0080ff80u&&w(p+28)==0x00040000u&&
+    w(p+32)==0x00050005u&&w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44)&&
+    (!sample||(w(sample)==0x5be0&&w(sample+4)==16000&&
+      w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
  const uint8_t *arena=r103_em0a_voice_actor(v);
  const unsigned arena_state=arena?h(arena+0x2f4):0;
  const uint8_t *west=r100_em0a_slide_actor(v);
@@ -2182,6 +2207,9 @@ static int heavy_recoil_voice_source(const struct voice *v)
   if(!boss)boss=north;
  }
  const gh_actor_model *model=v->model;
+ const gh_actor_motion *motion=model?model->motion_owner:NULL;
+ if(v->source_owner&&motion&&motion->b.model==model&&
+    gh_actor_motion_registered_em0a_recoil(&motion->b))boss=model->root.bytes;
  if(v->source_owner&&model&&model->work&&model->work->room==0x200&&model->root.bytes&&
     model->root.size>=0x17b8&&model->root.original_vtable214==0x4479c8){
   const uint8_t *p=model->root.bytes;
@@ -3811,6 +3839,7 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
   {0x0d,2,1,2,49,100,1,108166,96079,0x0901bb80,0x0200717f},
   {0x32,4,2,1,48,100,1,45454,80692,0x0501bb80,0x02005a71},
   {0x33,6,3,1,48,100,1,30082,53375,0x0501bb80,0x02005a71},
+  {0x34,8,4,1,48,100,1,48802,86637,0x0501bb80,0x02005a71},
   {0x35,10,5,1,48,100,1,56218,99818,0x0501bb80,0x02005a71},
   {0x36,12,6,1,49,102,1,44248,78542,0x0501bb80,0x02005a71}
  };
@@ -4542,6 +4571,15 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      w(model->root.bytes+0x564)==0x227){
    v->sequence_local_attack=1;v->sequence_resource=origin->resource;
   }
+  if(resolved_origin&&origin&&part==-1&&origin->source_bank==1&&!origin->source_flags&&
+     !origin->variations&&origin->source_program==18&&program==18&&
+     gh_enemy_entry_model_is_registered(model)&&model->root.size>0x17c3&&
+     h(model->root.bytes+0x2fe)==0x202&&w(model->root.bytes+0x564)==0x20a&&
+     w(model->root.bytes+0x2f4)==0x00031a00u&&!model->root.bytes[0x17c3]&&
+     !w(model->root.bytes+0x6ec)&&origin->resource_bytes>=0x964&&
+     origin->sequence_offset==w(origin->resource+0x960)){
+   v->sequence_em0a_charge=1;v->sequence_resource=origin->resource;
+  }
   if(resolved_origin&&origin&&part==-1&&origin->source_bank==1&&
      origin->source_program==program&&(program==6||program==0x18)&&
      !origin->source_flags&&!origin->variations&&
@@ -4671,10 +4709,19 @@ gh_voice_status gh_se_voice_request_attached_sequence_resolved(gh_se_voice_engin
 {
  gh_sequence_sound_proof proof;
  int resolved_origin=0;
+ /* The host's common motion callback also carries original direct cues.
+  * Those producers leave every SEQ field zero. A failed claimed SEQ must
+  * never inherit the independent direct actor/state allowlist. */
+ static const uint8_t empty_record[12]={0};
+ const int claims_sequence=request&&(request->sequence_owner||request->sequence_record_index||
+     request->sequence_surface||memcmp(request->sequence_record,empty_record,sizeof(empty_record)));
  int valid=gh_actor_motion_sequence_sound_proof(request,&proof)&&proof.model==model&&
     proof.program==program&&request&&
     ((part==-1&&!request->part)||(part>=0&&(uint32_t)part<model->part_count&&request->part==model->parts+part));
- if(valid&&proof.bank==1&&proof.source_bank==1&&banks){
+ /* Canonical AA/AE steps may normalize CORE bank0 into logical bank1.
+  * Resolve that bank through the same registered actor mapping as native
+  * source-bank1 records; source_bank remains intact for descriptor guards. */
+ if(valid&&proof.bank==1&&banks){
   int32_t actual=-1;
   if(!s||!gh_enemy_se_banks_uses_registry(banks,s->registry)||
      gh_enemy_se_resolve_002cb418(banks,w(model->root.bytes+0x564),&actual)||actual!=bank){
@@ -4683,6 +4730,10 @@ gh_voice_status gh_se_voice_request_attached_sequence_resolved(gh_se_voice_engin
   }
   resolved_origin=1;
  }else if(valid&&proof.bank!=bank)valid=0;
+ if(claims_sequence&&!valid){
+  if(handle)*handle=0;
+  return s?unsupported(s,0x2cbf78):GH_VOICE_ARGUMENT;
+ }
  return request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,valid?&proof:NULL,resolved_origin);
 }
 

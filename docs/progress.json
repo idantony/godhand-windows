@@ -1,8 +1,57 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T08:56:42Z",
-  "stage": "opening-pair-defeated",
+  "verified_utc": "2026-12-02T12:39:20Z",
+  "stage": "windows-combat-and-second-continue",
   "playable": false,
+  "windows_combat_and_second_continue": {
+    "ordinary_keyboard": {
+      "commit": "27bdae4ae75c2eabde301716f46b67ec91168b6d",
+      "ordinary_exit": 0,
+      "planned_close_tick": 1867,
+      "actual_close_tick": 1867,
+      "presented_scene_frames": 1699,
+      "player_hp": 100,
+      "receipt_sha256": "2b779fb6c28c702d62b2e730750fd8052ff6bd2d243ec64cbe6c88fd843422f1"
+    },
+    "r100_paired_combat": {
+      "commit": "ebaca64",
+      "matching_player_updates": 2675,
+      "scene_frames_presented": 4330,
+      "movie_frames": 90,
+      "tick_offset": 0,
+      "scene_offset": 0,
+      "endpoint_tick": 4481,
+      "player_hp": 54,
+      "room": "0100",
+      "receipt_sha256": "bad222f9a33a3c7e7895507ccf201a9865d82d200aa7043dc1c9a220cdb43aa3"
+    },
+    "r101_second_continue": {
+      "commit": "01ab300b0a81df1588fb4e04eeb053024f745742",
+      "inputs": 4794,
+      "compared_gameplay_states": 4170,
+      "scene_offset": 9,
+      "scene_frames_presented": 4492,
+      "save_file_hashes_preserved": 3,
+      "death_tick": 2862,
+      "confirm_tick": 4230,
+      "first_reloaded_player_update_tick": 4319,
+      "endpoint_tick": 4794,
+      "player_hp": 100,
+      "room": "0101",
+      "verification_sha256": "6f9129e487b26fa986c9d4c93c7a44e360f9230dab5f6c172572f9c01bddaaa1"
+    },
+    "integration": {
+      "commit": "b2fa03a8ffcaceb50b79ab6f196e2c74dfcd7c63",
+      "native_tests": 423,
+      "native_receipt_sha256": "b259e54012850dc57b55e5059083ee2852a0ab49be4926dad0859b5065bb1b8d",
+      "R100_updates": 11071,
+      "R100_end_tick": 12877,
+      "R101_end_tick": 4794,
+      "R102_end_tick": 3013,
+      "R102_checked_states": 2533,
+      "known_variation": "R101 asynchronous reload differed at tick 4265 during one concurrent run. An isolated run of the same executable reproduced the endpoint."
+    }
+  },
   "opening_pair_defeated": {
     "cpu_commit": "c7dcec0b7ac1ea782f81bf313d04339cf285c06e",
     "direct3d_commit": "f5b8d3ab67f9b02eed14ebd787dc7a6e49d33d8d",

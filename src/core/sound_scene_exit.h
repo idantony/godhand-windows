@@ -16,6 +16,9 @@ typedef enum {GH_SOUND_EXIT_OK,GH_SOUND_EXIT_ARGUMENT,GH_SOUND_EXIT_BUSY,
 gh_sound_exit_status gh_sound_scene_exit_bind(gh_sound_scene_exit *,gh_sound_scene *,gh_bgm_requests *,gh_se_voice_engine *);
 gh_sound_exit_status gh_sound_scene_exit_begin_002caa00(gh_sound_scene_exit *);
 /* Exact original boolean; no elapsed frames, SE/BGM pumping or forced EOS. */
+typedef struct {int bgm_ready;uint32_t se_nodes;} gh_sound_exit_observation;
+/* Read-only observation of the same live conditions; does not pump audio. */
+gh_sound_exit_status gh_sound_scene_exit_observe_wait(gh_sound_scene_exit *,int *,gh_sound_exit_observation *);
 gh_sound_exit_status gh_sound_scene_exit_wait_002cab58(gh_sound_scene_exit *,int *original_return);
 gh_sound_exit_status gh_sound_scene_exit_finalize_002ca910(gh_sound_scene_exit *);
 #ifdef __cplusplus

@@ -80,6 +80,58 @@ static gh_actor_motion_status capture_blend(gh_actor_motion*s)
  m->blend_globals=s->b.ik_globals;
  return GH_ACTOR_MOTION_OK;
 }
+static int registered_em0a_recovery_resource(const gh_actor_motion_bindings *b,size_t extent)
+{
+ if(!b||!b->model||!gh_enemy_entry_model_is_registered(b->model))return 0;
+ const gh_enemy_entry *entry=b->model->enemy_entry;
+ const uint8_t *p=entry->object.view.bytes;
+ const gh_object_view *r=&entry->resource;gh_bundle_entry md;
+ return entry->request.object_kind==0x202&&entry->request.dependency_kind==0x20a&&
+    !entry->request.dependency_flags&&rd(p+0x564)==0x20a&&p[0x17c3]<=1&&
+    !rd(p+0x6e4)&&!rd(p+0x6e8)&&!rd(p+0x6ec)&&!rd(p+0x70c)&&!rd(p+0x730)&&!rd(p+0x738)&&
+    b->work==entry->b.work&&r->kind==0x202&&r->bytes&&r->file_extent_known&&
+    r->file_extent>=extent&&r->file_extent<=r->size&&
+    b->resource==r->bytes&&b->resource_bytes==r->file_extent&&
+    !gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",2,&md)&&
+    b->model->script.bytes==md.bytes&&b->model->script.size==md.size;
+}
+
+int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *b)
+{
+ if(!registered_em0a_recovery_resource(b,0xa28))return 0;
+ const uint8_t *p=b->model->root.bytes;
+ return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&rd(p+0x17b4)==80;
+}
+
+int gh_actor_motion_registered_em0a_resource(const gh_actor_motion_bindings *b)
+{
+ if(!registered_em0a_recovery_resource(b,0xb5c))return 0;
+ const uint8_t *p=b->model->root.bytes;
+ return !rd(p+0x6f0)&&!rd(p+0x700)&&!rd(p+0x704);
+}
+
+int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *b)
+{
+ if(!gh_actor_motion_registered_em0a_resource(b))return 0;
+ const uint8_t *p=b->model->root.bytes;const unsigned state=half(p+0x2f4),hp=half(p+0x54a);
+ return hp&&hp<0x8000u&&rd(p+0x17b4)==10&&!p[0x2f7]&&
+    ((state==0x0801&&(p[0x2f6]==2||p[0x2f6]==3))||(state==0x0d01&&p[0x2f6]<=1));
+}
+
+int gh_actor_motion_registered_em0a_fall(const gh_actor_motion_bindings *b)
+{
+ if(!registered_em0a_recovery_resource(b,0xb5c))return 0;
+ const uint8_t *p=b->model->root.bytes;
+ if(p[0x2f7]||rd(p+0x17b4)!=10||rd(p+0x6f0)||rd(p+0x700)||rd(p+0x704))return 0;
+ if(half(p+0x2f4)==0x0a01&&p[0x2f6]<=3)return 1;
+ /* 2566C8 writes0801/phase2 before25684C samples the STILL bound B54.
+  * This authenticates that invocation suffix, not the next selector08 bind. */
+ const gh_actor_motion *motion=b->model->motion_owner;
+ return half(p+0x2f4)==0x0801&&p[0x2f6]==2&&motion&&motion->b.model==b->model&&
+    motion->bound&&motion->sequence_valid&&motion->motion.bytes==b->resource&&
+    motion->motion.offset==rd(b->resource+0xb54)&&motion->sequence_offset==rd(b->resource+0xb58);
+}
+
 /* The original R100 EM20 motion uses selector bit 2 for mirroring. */
 int gh_actor_motion_mirror_supported(const gh_actor_model *model){
  if(!model||!model->root.bytes||model->root.size<0x642||!model->work||model->work->room!=0x100)return 0;
@@ -89,7 +141,9 @@ int gh_actor_motion_mirror_supported(const gh_actor_model *model){
     half(p+0x2fe)==0x202&&rd(p+0x564)==0x200&&half(p+0x640)==10&&
     p[0x1650]==5&&rd(p+0x16c4)==6&&rd(p+0x17b4)==80&&!half(p+0x54a)&&
     (half(p+0x2f4)==0x0301||half(p+0x2f4)==0x0401||half(p+0x2f4)==0x0102)&&p[0x17c3];
- return devil||west_recoil;
+ const gh_actor_motion *motion=model->motion_owner;
+ return devil||west_recoil||(motion&&motion->b.model==model&&
+    gh_actor_motion_registered_em0a_recoil(&motion->b)&&p[0x17c3]);
 }
 
 unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
@@ -138,7 +192,8 @@ unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
     ((half(p+0x2f4)==0x0301&&!p[0x2f7])||
      (half(p+0x2f4)==0x0401&&p[0x2f7]<=1)||
      (half(p+0x2f4)==0x0102&&!p[0x2f7]&&!half(p+0x54a)));
- return (r101_grenade||side_em27||blowaway||east_rear||boss_mirror||r200_blowaway||r200_recoil||
+ return (((gh_actor_motion_registered_em0a_recoil(b)||gh_actor_motion_registered_em0a_fall(b)||
+      gh_actor_motion_registered_em0a_recover(b))&&p[0x17c3])||r101_grenade||side_em27||blowaway||east_rear||boss_mirror||r200_blowaway||r200_recoil||
       gh_actor_motion_mirror_supported(b->model))?0x42u:0x40u;
 }
 
@@ -234,7 +289,12 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
- const int leap=west_leap_mirror_start(b,motion,candidate,start,blend,flags);
+ int leap=west_leap_mirror_start(b,motion,candidate,start,blend,flags);
+ if(flags==2&&!start&&gh_actor_motion_registered_em0a_fall(b)){
+  const uint8_t *p=b->model->root.bytes;
+  const size_t row=!p[0x2f6]&&blend==3?0xb4c:p[0x2f6]==2&&!blend?0xb54:SIZE_MAX;
+  if(row!=SIZE_MAX&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))leap=1;
+ }
  const int turn=registered_em27_turn(b,motion,candidate,start,blend,flags);
  const int counter=registered_default_counter_motion(b,motion,candidate,start,blend,flags);
  const int rear=r102_stamp11_rear_motion(b,motion,candidate,start,blend,flags);

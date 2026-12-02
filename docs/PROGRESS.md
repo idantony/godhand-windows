@@ -4,6 +4,32 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## Windows keyboard combat and Continue / Windows 键盘战斗与死亡重试
+
+| Route and build / 路线与构建 | Observed endpoint / 实测结果 |
+| --- | --- |
+| Ordinary keyboard New Game / 普通版空卡键盘开局 · `27bdae4` | The zero-argument program received movement, Triangle and Square, presented 1,699 scene frames, and closed normally at the planned tick 1867 with 100 HP. / 无启动参数，窗口收到移动、三角和方块输入，呈现 1,699 个场景帧后在预定第 1867 步正常退出，Gene 剩 100 HP。 |
+| R100 recorded combat / R100 手柄战斗 · `ebaca64` | After the opening pair retired, the next opponent damaged Gene. CPU and Direct3D matched all 2,675 player updates with zero tick or scene offset. Direct3D presented 4,330 scene frames. Gene had 54 HP at tick 4481. A contact frame showed visible ghosting. / 开场两敌退场后，下一名敌人击中 Gene。CPU 与 Direct3D 的 2,675 次玩家更新逐项一致，步数和场景编号偏差均为零。实机呈现 4,330 个场景帧，到第 4481 步 Gene 剩 54 HP。命中当帧有可见重影。 |
+| R101 second Continue / R101 第二次死亡重试 · `01ab300` | From a copied zero-keycard save, Gene reached 0 HP at tick 2862. The original pad input confirmed Yes at 4230. Player updates resumed at 4319 with 100 HP. Direct3D presented 4,492 scene frames and matched 4,794 inputs and 4,170 gameplay states with a nine-scene offset. Three save files retained their hashes. A wall obstructed the camera after reload. / 从零卡存档副本出发，第 2862 步生命归零，第 4230 步的手柄输入确认继续，第 4319 步以 100 HP 恢复玩家更新。实机呈现 4,492 个场景帧，4,794 次输入和 4,170 个游戏状态与 CPU 对齐，场景编号相差九帧。三个存档文件哈希相同，重载后门墙遮挡镜头。 |
+
+The recorded empty-card combat routes still leave the west gate closed.
+R101 uses a copied save and can be replayed independently.
+
+上述空卡战斗路线的西门仍关闭。R101 使用已有存档副本，两条路线可分别复测。
+
+CPU build `b2fa03a` also matched 11,071 R100 player updates and reached
+tick 12877 during a wall contact. R102 reached tick 3013, with all 3,013
+inputs and the first 2,533 states checked against the prior route. The native
+suite passed all 423 tests with real hardware audio, movie decoding and two
+independent ADX references. During one concurrent test run, the R101 reload
+changed timing at tick 4265. The same executable completed the full R101 route
+twice, including an isolated run.
+
+CPU 整合版 `b2fa03a` 在 R100 对齐了 11,071 次玩家更新，第 12877 步处理敌人撞墙时停止。
+R102 到达第 3013 步，3,013 次输入与前 2,533 个状态均已对照。423 项原生测试全部通过，
+包含实际硬件音频、过场解码和两份独立的 ADX 音频参考。一次高并发测试中，R101 重载
+在第 4265 步出现时序差异。同一程序另外两次成功复现完整路线，其中一次为单独运行。
+
 ## Opening pair defeated / 开场两敌退场
 
 On `f5b8d3a`, the recorded New Game input defeated the first opponent at tick

@@ -299,3 +299,14 @@ Do not ignore ChangeTime differences or restore timestamps to hide them.
 普通验收目录借用 ISO/FFmpeg 时使用上述文件符号链接入口，避免重复手写硬链接造成原文件
 NT ChangeTime 变化。命令拒绝覆盖已有文件或断链，不复制镜像，不写源文件属性，也不降低
 回放的变更检查强度。EXE 的构建收据和输入内容来源仍需分别核对。
+## Startup field and handoff comparison
+
+Reuse `skill/ps2-source-port/scripts/compare-replay-prefix.py` with
+`--tag QA_R100_STARTUP_MT --require-contiguous --from-tick 0 --before-tick N
+--first-difference-per-field --transition-field room --transition-field main`.
+This compares raw ticks without rebasing, lists every field's first difference,
+and retains each side's first room/main transition before/after records with
+line numbers and tick delta. Set `N` to the required exclusive limit; missing
+ticks/selected fields remain errors, and absent transitions are explicit nulls.
+It reads only the supplied logs and does not run or control a game process.
+See the [replay verification guide](../skill/ps2-source-port/references/replay-verification.md).

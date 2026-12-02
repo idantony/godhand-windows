@@ -5,6 +5,8 @@
 #include "game_enemy_retire.h"
 #include "game_enemy_other_move.h"
 #include "game_effect_release.h"
+#include "game_effects_frame.h"
+#include "game_esp_create.h"
 #include "game_room_death_dispatch.h"
 #include "game_enemy_route_graph.h"
 #include "game_enemy_request.h"
@@ -30,6 +32,7 @@ static void put(uint8_t *p,uint32_t n){memcpy(p,&n,4);}
 
 static gh_actor_motion_status record_cue(void *context,const gh_motion_sound_request *request,uint32_t *handle,uint32_t *pc)
 {C(request&&request->model&&request->actor);unsigned *count=context;*handle=++*count;*pc=0;return GH_ACTOR_MOTION_OK;}
+#include "registered_em0a_charge_fixture.inc"
 static int verify_case(const char *iso,unsigned dependency){gh_disc*disc;C(!gh_disc_open(iso,&disc));size_t roomBytes,emBytes,coreBytes;uint8_t*roomData=load(disc,"st1/r100.dat",&roomBytes),*emData=load(disc,"em/em02.dat",&emBytes),*coreData=load(disc,"etc/core_usa.bin",&coreBytes);size_t elfBytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t*elf=malloc(elfBytes);C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elfBytes));uint64_t roomHash=hash(roomData,roomBytes),emHash=hash(emData,emBytes),coreHash=hash(coreData,coreBytes);gh_bundle roomBundle,coreBundle;C(!gh_bundle_open(roomData,roomBytes,&roomBundle)&&!gh_bundle_open(coreData,coreBytes,&coreBundle));gh_bundle_entry idd,ems;C(!gh_id_find_language_data(&coreBundle,&idd)&&!gh_bundle_find(&roomBundle,"EMS",0,&ems));
  gh_heap*heap;C(!gh_heap_create(64*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&roomBundle,heap));gh_game_init_state*init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);uint32_t frontier;C(!gh_hitarea_objects_construct_001fde00(init,&frontier));gh_boot_work work={0};work.room=0x100;work.phase569=2;uint32_t seDisabled=0x20000000;memcpy((uint8_t*)&work+0x5e4,&seDisabled,4);uint8_t saveBytes[GH_CORE_SAVE_BYTES];gh_core_save_view save={saveBytes,sizeof(saveBytes)};C(!gh_core_save_system_init(save));uint8_t state=0;float rate=1;C(!gh_game_init_002a5b18(init,&work,&state,&rate,save));rate=1;
  gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));gh_game_cockpit*cockpit;C(!gh_game_cockpit_create(runtime,ids,&init->random,&cockpit)&&!gh_game_cockpit_initialize_00140c88(cockpit,save));
@@ -132,6 +135,11 @@ static int verify_case(const char *iso,unsigned dependency){gh_disc*disc;C(!gh_d
  if(dependency==0x20a)C(frames==51&&cues==2);
  else C(frames==64&&cues==4);
  printf("WIDE_PUBLICATION dependency%X frames%u authored_attack_frames%u MT%u\n",dependency,frames,attack_frames,init->random.index);
+ if(dependency==0x20a){
+  size_t effect_core_bytes;uint8_t *effect_core=load(disc,"etc/core.dat",&effect_core_bytes);
+  check_registered_em0a_charge(enemy,&player.view,&opacity,&plcam,heap,&roomBundle,effect_core,effect_core_bytes,elf,elfBytes);
+  free(effect_core);
+ }
  enemy->motion.motion.b=original;
  C(!gh_enemy_actor_shutdown_native(enemy));free(enemy);
  C(!gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&!gh_collision_pairs_sweep_002ba250(&pairs,&frontier));C(!fesetround(FE_TONEAREST));C(!gh_collision_scroll_mutation_release(&scroll));gh_scene_ray_triangle_state_release(&actors);C(!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_pairs_release(&pairs));C(!gh_game_cockpit_destroy(cockpit));gh_id_runtime_destroy(runtime);free(ids);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));C(roomHash==hash(roomData,roomBytes)&&emHash==hash(emData,emBytes)&&coreHash==hash(coreData,coreBytes));free(init);free(elf);free(coreData);free(emData);free(roomData);gh_disc_close(disc);printf("PASS actual registered dependency%X state45: complete authored motion, published Give, natural idle, owner boundaries\n",dependency);return 0;}

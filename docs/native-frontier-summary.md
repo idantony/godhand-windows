@@ -33,6 +33,11 @@ resume a handler or change its returned frontier/status. Existing QA source-stop
 markers retain the actual caller and source line. Other uninstrumented guards
 remain uninstrumented; absence of this record does not prove no frontier.
 
+When a counter reaches `00274238` without a bound handler, the same trace
+records `gh_enemy202_hit.counter_owner` at the dispatch site. The receiver
+and contact are sampled after the existing HP restoration and transition to
+stage 15. Use the preceding player update to identify the last completed state.
+
 Focused verification:
 
 ```powershell

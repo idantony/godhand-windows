@@ -101,8 +101,10 @@ static gh_actor_motion_status proof_sound(void *context,const gh_motion_sound_re
  if(!b->calls){
   gh_actor_model *model=request->model;gh_actor_motion *current=&b->enemy->motion.motion;
   gh_motion_sound_request copy=*request;C(!gh_actor_motion_sequence_sound_proof(&copy,&proof));
-  copy.sequence_owner=NULL;C(!gh_actor_motion_sequence_sound_proof(&copy,&proof));
   unsigned copied_owner=0;uint32_t copied=0;
+  const unsigned borrowers=model->sound_borrowers;
+  C(gh_se_voice_request_attached_sequence(b->voices,&copied_owner,&copied_owner,model,-1,0,wanted_program,0,0,recovery_probe,b->tables,NULL,NULL,&copied,&copy)==GH_VOICE_UNSUPPORTED&&!copied&&model->sound_borrowers==borrowers);
+  copy.sequence_owner=NULL;C(!gh_actor_motion_sequence_sound_proof(&copy,&proof));
   C(gh_se_voice_request_attached_sequence(b->voices,&copied_owner,&copied_owner,request->model,-1,0,wanted_program,0,0,recovery_probe,b->tables,NULL,NULL,&copied,&copy)==GH_VOICE_UNSUPPORTED&&!copied);
   C(!gh_se_voice_abort_attached_owner(b->voices,&copied_owner));
   gh_actor_motion clone=*current;clone.pending_sound.sequence_owner=&clone;
@@ -136,8 +138,17 @@ static gh_actor_motion_status proof_sound(void *context,const gh_motion_sound_re
   }
   data_fault=0;
   uint32_t legacy=0;unsigned legacy_owner=0;
-  C(gh_se_voice_request_attached(b->voices,&legacy_owner,&legacy_owner,model,-1,0,wanted_program,0,0,recovery_probe,b->tables,NULL,NULL,&legacy)==GH_VOICE_UNSUPPORTED&&!legacy);
+  /* Registered EM27's original 6C direct producer is supported separately
+   * from canonical SEQ. EM0A's CORE8E still requires its SEQ proof. */
+  const int direct_supported=word(model->root.bytes+0x564)==0x227;
+  gh_voice_status direct_status=gh_se_voice_request_attached(b->voices,&legacy_owner,&legacy_owner,model,-1,0,wanted_program,0,0,recovery_probe,b->tables,NULL,NULL,&legacy);
+  C(direct_supported?(!direct_status&&legacy):(direct_status==GH_VOICE_UNSUPPORTED&&!legacy));
   C(!gh_se_voice_abort_attached_owner(b->voices,&legacy_owner));
+  gh_motion_sound_request direct={.model=model,.actor=&model->root,.program=(int16_t)wanted_program};
+  direct_status=gh_se_voice_request_attached_sequence(b->voices,&legacy_owner,&legacy_owner,model,-1,0,wanted_program,0,0,recovery_probe,b->tables,NULL,NULL,&legacy,&direct);
+  C(direct_supported?(!direct_status&&legacy):(direct_status==GH_VOICE_UNSUPPORTED&&!legacy));
+  C(!gh_se_voice_abort_attached_owner(b->voices,&legacy_owner));
+  C(model->sound_borrowers==borrowers&&!voice_record.plays);
   clock_t begin=clock();volatile unsigned passed=0;
   for(unsigned i=0;i<100000;i++)passed+=(unsigned)gh_actor_motion_sequence_sound_proof(request,&proof);
   clock_t elapsed=clock()-begin;C(passed==100000);

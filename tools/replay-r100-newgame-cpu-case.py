@@ -14,6 +14,11 @@ import re
 import subprocess
 import time
 
+SOUND_SPEC = importlib.util.spec_from_file_location(
+    'r100_sound_exit_schedule', Path(__file__).with_name('sound_exit_schedule.py'))
+sound_exit = importlib.util.module_from_spec(SOUND_SPEC)
+SOUND_SPEC.loader.exec_module(sound_exit)
+
 
 def digest(path):
     result = hashlib.sha256()
@@ -282,7 +287,18 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
         inputs[str(movie_path)] = movie_hash
         movie_settings.update(movie_poll_schedule=str(movie_path), movie_poll_schedule_sha256=movie_hash)
         environment['GODHAND_QA_MOVIE0_POLL_SCHEDULE'] = str(movie_path)
-    write(destination / 'launch.json', dict(**variant_metadata, **movie_settings, command=cmd, reference=str(reference), receipt=str(receipt_path),
+    sound_through = None
+    if variant_metadata:
+        first_move = variant_metadata['first_changed_move']
+        sound_through = max((row['tick'] for move, row in baseline.items() if move < first_move),
+                            default=min(row['tick'] for row in baseline.values()) - 1)
+    sound_settings = sound_exit.prepare(reference, destination, launch, environment, through_tick=sound_through)
+    if sound_settings:
+        sound_path = sound_settings['sound_exit_schedule']
+        inputs[sound_path] = pins.pin(sound_path)
+        if inputs[sound_path] != sound_settings['sound_exit_schedule_sha256']:
+            raise ValueError('written audio exit schedule differs from the recorded polls')
+    write(destination / 'launch.json', dict(**variant_metadata, **movie_settings, **sound_settings, command=cmd, reference=str(reference), receipt=str(receipt_path),
           receipt_sha256=digest(receipt_path), report_sha256=receipt['report_sha256'],
           tape_sha256=inputs[str(local_tape)], input_sha256=inputs, tape_rows=rows,
           input_identity={path: before for path, (_, before) in pins.files.items()},
@@ -306,6 +322,7 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
     write(destination / 'verification.json', result)
     if timed_out or child.returncode not in (0, 3, 4) or not result['input_identity_unchanged'] or not result['absent_card_remained_absent']:
         raise ValueError('replay integrity failed; see verification.json')
+    result.update(sound_exit.verify(destination, sound_settings, complete=False))
     if movie_bytes is not None:
         result['recorded_movie_reads_match'] = False
         write(destination / 'verification.json', result)

@@ -151,6 +151,45 @@ class DeviceCaseTests(unittest.TestCase):
         self.assertEqual(len(result['capture_files']), 2)
         self.assertEqual(CASE.cpu.card_files(self.profile), CASE.cpu.card_files(self.args.destination / 'profile'))
 
+    def test_sound_exit_preparation_and_complete_verification_are_recorded(self):
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                self.args.destination = self.root / f'sound-{enabled}'
+                metadata = {'sound_exit_schedule': 'fixture-tape'} if enabled else {}
+                proof = {'sound_exit_verified': True} if enabled else {}
+                environment = None
+                def prepare(reference, destination, launch, env, *, through_tick, extend):
+                    nonlocal environment
+                    self.assertEqual(reference, self.ref)
+                    self.assertTrue(destination.is_dir())
+                    self.assertEqual(launch, self.launch)
+                    self.assertEqual(through_tick, 3)
+                    self.assertFalse(extend)
+                    environment = env
+                    env['SOUND_EXIT_TEST_PREPARED'] = '1'
+                    return metadata
+                original = self.fake_child
+                def child(command, **kwargs):
+                    self.assertIs(kwargs['env'], environment)
+                    self.assertEqual(kwargs['env']['SOUND_EXIT_TEST_PREPARED'], '1')
+                    recorded = json.loads((self.args.destination / 'launch.json').read_text())
+                    for key, value in metadata.items():
+                        self.assertEqual(recorded[key], value)
+                    return original(command, **kwargs)
+                with patch.object(CASE.cpu.sound_exit_schedule, 'prepare', side_effect=prepare) as setup, \
+                        patch.object(CASE.cpu.sound_exit_schedule, 'verify', return_value=proof) as check, \
+                        patch.object(self, 'fake_child', side_effect=child):
+                    result = self.run_case()
+                setup.assert_called_once()
+                check.assert_called_once_with(self.args.destination, metadata, complete=True)
+                self.assertEqual({key: result[key] for key in proof}, proof)
+                self.assertEqual('sound_exit_verified' in result, enabled)
+
+    def test_sound_exit_mismatch_cannot_write_successful_device_verification(self):
+        with patch.object(CASE.cpu.sound_exit_schedule, 'prepare', return_value={'sound_exit_schedule': 'pin'}), \
+                patch.object(CASE.cpu.sound_exit_schedule, 'verify', side_effect=ValueError('sound context differs')):
+            self.rejects('sound context differs')
+
     @staticmethod
     def generic_resources(trace):
         for tick in range(1, 4):
@@ -383,9 +422,11 @@ class DeviceCaseTests(unittest.TestCase):
         child.terminate, child.wait = terminate, wait
         with patch.object(CASE.subprocess, 'Popen', return_value=child), \
                 patch.object(CASE.cpu.watch, 'observe', return_value=dict(status='pending')), \
+                patch.object(CASE.cpu.sound_exit_schedule, 'verify') as sound_check, \
                 contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaisesRegex(ValueError, 'pending'):
                 CASE.run(self.args)
+        sound_check.assert_not_called()
         self.assertEqual(calls, ['terminate', 'wait'])
         self.assertFalse((self.args.destination / 'verification.json').exists())
 

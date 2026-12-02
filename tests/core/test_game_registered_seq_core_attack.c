@@ -119,8 +119,7 @@ static gh_actor_motion_status proof_sound(void *context,const gh_motion_sound_re
   gh_motion_sound_request copy=*request;C(!gh_actor_motion_sequence_sound_proof(&copy,&proof));
   copy.sequence_owner=NULL;C(!gh_actor_motion_sequence_sound_proof(&copy,&proof));
   unsigned copied_owner=0;uint32_t copied=0;
-  C(!gh_se_voice_request_attached_sequence(b->voices,&copied_owner,&copied_owner,request->model,-1,0,0x85,0,0,recovery_probe,b->tables,NULL,NULL,&copied,&copy)&&copied);
-  C(gh_se_voice_update(b->voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(b->voices)==0x2cf058&&!voice_record.plays);
+  C(gh_se_voice_request_attached_sequence(b->voices,&copied_owner,&copied_owner,request->model,-1,0,0x85,0,0,recovery_probe,b->tables,NULL,NULL,&copied,&copy)==GH_VOICE_UNSUPPORTED&&!copied&&!voice_record.plays);
   C(!gh_se_voice_abort_attached_owner(b->voices,&copied_owner));
   gh_actor_motion clone=*current;clone.pending_sound.sequence_owner=&clone;
   C(!gh_actor_motion_sequence_sound_proof(&clone.pending_sound,&proof));
@@ -128,8 +127,7 @@ static gh_actor_motion_status proof_sound(void *context,const gh_motion_sound_re
   gh_game_title_player *published=entry->b.init->enemy_actors[slot];entry->b.init->enemy_actors[slot]=NULL;
   C(!gh_actor_motion_sequence_sound_proof(request,&proof));
   unsigned rejected_owner=0;uint32_t rejected=0;
-  C(!gh_se_voice_request_attached_sequence(b->voices,&rejected_owner,&rejected_owner,model,-1,0,0x85,0,0,recovery_probe,b->tables,NULL,NULL,&rejected,request)&&rejected);
-  C(gh_se_voice_update(b->voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(b->voices)==0x2cf058&&!voice_record.plays);
+  C(gh_se_voice_request_attached_sequence(b->voices,&rejected_owner,&rejected_owner,model,-1,0,0x85,0,0,recovery_probe,b->tables,NULL,NULL,&rejected,request)==GH_VOICE_UNSUPPORTED&&!rejected&&!voice_record.plays);
   C(!gh_se_voice_abort_attached_owner(b->voices,&rejected_owner));
   entry->b.init->enemy_actors[slot]=published;
   size_t extent=entry->resource.file_extent;entry->resource.file_extent=current->sequence_offset+16;
@@ -155,6 +153,12 @@ static gh_actor_motion_status proof_sound(void *context,const gh_motion_sound_re
   data_fault=0;
   uint32_t legacy=0;unsigned legacy_owner=0;
   C(!gh_se_voice_request_attached(b->voices,&legacy_owner,&legacy_owner,model,-1,0,0x85,0,0,recovery_probe,b->tables,NULL,NULL,&legacy)&&legacy);
+  C(gh_se_voice_update(b->voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(b->voices)==0x2cf058&&!voice_record.plays);
+  C(!gh_se_voice_abort_attached_owner(b->voices,&legacy_owner));
+  /* Original direct cues also pass through the host motion wrapper, with
+   * no claimed SEQ provenance. Preserve that independent contract. */
+  gh_motion_sound_request direct={.model=model,.actor=&model->root,.program=0x85};
+  C(!gh_se_voice_request_attached_sequence(b->voices,&legacy_owner,&legacy_owner,model,-1,0,0x85,0,0,recovery_probe,b->tables,NULL,NULL,&legacy,&direct)&&legacy);
   C(gh_se_voice_update(b->voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(b->voices)==0x2cf058&&!voice_record.plays);
   C(!gh_se_voice_abort_attached_owner(b->voices,&legacy_owner));
   clock_t begin=clock();volatile unsigned passed=0;

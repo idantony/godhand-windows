@@ -23,14 +23,15 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
   if(!resource->bytes||data!=resource->bytes||n!=resource->file_extent||
      !resource->file_extent_known||resource->file_extent>resource->size)return 0;
  }else{
-  /* PL00 has no EMS entry. Authenticate its existing native model/MD owner
-   * and the deflection's actual878/87C pair, without inventing a registry. */
+  /* PL00 has no EMS entry. Authenticate its native model/MD resource and
+   * current motion binding. Ordinary steps and attacks carry SEQ provenance
+   * too; the consumer still checks each supported program/descriptor. */
   gh_bundle bundle;gh_bundle_entry md;
   if(m->enemy_entry||m->native_identity!=m||!m->bound||!m->parts_ready||!m->work||
      !m->root.bytes||m->root.size<GH_TITLE_PLAYER_BYTES||m->root.original_vtable214!=0x41d220||
      w(m->root.bytes+0x214)!=0x41d220||h(m->root.bytes+0x2fe)!=0x100||
-     !data||n<0x880||s->motion.bytes!=data||s->motion.size!=n||
-     s->motion.offset!=w(data+0x878)||o!=w(data+0x87c)||
+     !data||s->motion.bytes!=data||s->motion.size!=n||
+     !span(n,s->motion.offset,4)||memcmp(data+s->motion.offset,"mtb3",4)||
      gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||
      m->script.bytes!=md.bytes||m->script.size!=md.size)return 0;
  }

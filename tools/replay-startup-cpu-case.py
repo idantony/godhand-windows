@@ -17,6 +17,10 @@ INVENTORY_SPEC = importlib.util.spec_from_file_location(
     'replay_inventory', Path(__file__).with_name('replay_inventory.py'))
 inventory_module = importlib.util.module_from_spec(INVENTORY_SPEC)
 INVENTORY_SPEC.loader.exec_module(inventory_module)
+SOUND_EXIT_SPEC = importlib.util.spec_from_file_location(
+    'replay_sound_exit_schedule', Path(__file__).with_name('sound_exit_schedule.py'))
+sound_exit_schedule = importlib.util.module_from_spec(SOUND_EXIT_SPEC)
+SOUND_EXIT_SPEC.loader.exec_module(sound_exit_schedule)
 
 
 def digest(path):
@@ -186,6 +190,12 @@ def replay(args):
                         segment_start_index=args.through_tick, segment_end_index=segment_end)
     if variant_tick is not None:
         recorded.update(reference_tape_sha256=reference_tape_hash, first_changed_input_tick=variant_tick)
+    # Alternative inputs intentionally stop claiming the old route after its
+    # compared prefix. Otherwise retain every old context within the run cap.
+    sound_exit_through = args.through_tick if variant is not None else int(cmd[4])
+    sound_exit_metadata = sound_exit_schedule.prepare(
+        ref, trial, launch, environment, through_tick=sound_exit_through, extend=True)
+    recorded.update(sound_exit_metadata)
     (trial / "launch.json").write_text(json.dumps(recorded, indent=2) + "\n", encoding="utf-8")
     stderr = trial / "stderr.log"
     check = trial / "comparison.json"
@@ -251,6 +261,9 @@ def replay(args):
                       if record.get("pc") == summary["terminal"]["frontier"]]
     if matching_stops:
         summary["terminal_source_stops"] = matching_stops
+    # This runner permits a shorter prefix or an extended/variant route.
+    # Every shared sound-exit context must still match the reference.
+    summary.update(sound_exit_schedule.verify(trial, sound_exit_metadata, complete=False))
     (trial / "verification.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(f"{len(physical_rows)} samples, terminal {output_rows[-1]['frontier']}, exit {status}")
 

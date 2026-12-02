@@ -54,6 +54,8 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
  * Captures the original scale and model identity once, before factory retry. */
 /* Canonical registered EM0A factory/resource identity for the shared sweep EST. */
 int gh_effect_registered_em0a_sweep_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
+/* Same published EM02/MD2 owner for original 224090 CORE58 charge effects. */
+int gh_effect_registered_em0a_charge_owner(const gh_actor_model *,const gh_title_player_view *);
 gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create_call *,
  const gh_effect_create_request *,uint32_t scale,const gh_actor_model *);
 /* Original 14FB48 -> 306900, attached 58:02 with explicit part0
@@ -64,6 +66,8 @@ gh_effect_status gh_effect_create_em0a_stun_part4_00306900(gh_effect_create_call
 gh_effect_status gh_effect_create_enemy_death_part0_00306900(gh_effect_create_call *,
  const gh_title_player_view *,int32_t mode);
 /* 2A8608's original 58:2F/30 mode0, selector self, explicit part0. */
+gh_effect_status gh_effect_create_enemy_knockdown_model_002a8608(gh_effect_create_call *,
+ const gh_title_player_view *,uint32_t,const gh_actor_model *);
 gh_effect_status gh_effect_create_enemy_knockdown_002a8608(gh_effect_create_call *,
  const gh_title_player_view *,uint32_t index);
 /* Original OM324 break, 1BFD28 -> 306528 with bank0/index1C, no actor.
