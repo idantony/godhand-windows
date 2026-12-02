@@ -90,6 +90,140 @@ class DeviceCaseTests(unittest.TestCase):
                           'QA scene capture: frame20, 512x448 rawRGBA\n', 'QA_CAPTURE_PRESENTED 20\n'])
         return ''.join(lines)
 
+    def measured_case(self):
+        self.args.match_movie_polls = True
+        self.args.media_manifest = self.device_launch
+        self.args.device_launch = None
+        self.args.from_tick = 1
+        self.args.cpu_receipt = self.root / 'cpu-build' / 'receipt.json'
+        self.args.cpu_receipt.parent.mkdir()
+        source = {'src/shared.c': 'a' * 64}
+        (self.root / 'build-report.json').write_text(json.dumps({'source_sha256': source}))
+        self.build_receipt['report_sha256'] = CASE.cpu.digest(self.root / 'build-report.json')
+        self.receipt.write_text(json.dumps(self.build_receipt))
+        report = self.args.cpu_receipt.parent / 'build-report.json'
+        report.write_text(json.dumps({'source_sha256': source}))
+        cpu_receipt = dict(self.build_receipt, target='startup-cpu-qa', report_sha256=CASE.cpu.digest(report))
+        self.args.cpu_receipt.write_text(json.dumps(cpu_receipt))
+        self.launch['exe_sha256'] = self.build_receipt['executable_sha256']
+        (self.ref / 'launch.json').write_text(json.dumps(self.launch))
+        movie = record('QA_MOVIE0_READ_POLLS', list(range(91)))
+        wait = record('QA_SOUND_EXIT_WAIT', dict(tick=1, epoch=1, room=32, next_room=257,
+                      state=5, phase=0, bgm_ready=1, se_nodes=0, exposed_ready=1, raw_ready=1))
+        (self.ref / 'stderr.log').write_text(self.reference_trace + movie + wait)
+        self.proof['trace_sha256'] = CASE.cpu.digest(self.ref / 'stderr.log')
+        self.save_proof()
+        self.output_trace = self.trace(offset=0).split('\n', 1)[1] + movie + wait + record(
+            'QA_SOUND_EXIT_TAPE_END', dict(enabled=1, expected=1, matched=1, extra=0, complete=1, extend=0))
+        self.timing.pop('argv')
+        self.device_launch.write_text(json.dumps(self.timing))
+
+    def test_measured_no_hold_replays_own_movie_and_real_wait(self):
+        self.measured_case()
+        result = self.run_case()
+        command = self.spawned[0]
+        self.assertNotIn('--qa-hold-title-audio-ready', command)
+        self.assertEqual(result['scene_offset'], 0)
+        self.assertEqual(result['sound_exit_waits']['matched'], 1)
+        launch = json.loads((self.args.destination / 'launch.json').read_text())
+        self.assertEqual(launch['timing_mode'], 'measured-cpu')
+        self.assertEqual(launch['source_comparison'], 'all-src-hashes-equal')
+        self.assertEqual(Path(launch['movie_poll_schedule']).read_text(), ''.join(f'{i}\n' for i in range(91)))
+
+    def test_snapshot_allows_target_specific_inputs_but_verifies_each(self):
+        self.measured_case()
+        snapshot = self.root / 'source'
+        (snapshot / 'analysis').mkdir(parents=True)
+        for name in ('src/shared.c', 'src/main.cpp', 'tools/probe.cpp'):
+            target = snapshot / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(name)
+        hashes = {name: CASE.cpu.digest(snapshot / name) for name in ('src/shared.c', 'src/main.cpp', 'tools/probe.cpp')}
+        (snapshot / 'analysis/source-snapshot.json').write_text(json.dumps({'source_sha256': hashes}))
+        cpu_path = self.args.cpu_receipt.parent / 'build-report.json'
+        cpu_path.write_text(json.dumps({'source_sha256': {k: hashes[k] for k in ('src/shared.c', 'tools/probe.cpp')}}))
+        value = json.loads(self.args.cpu_receipt.read_text())
+        value['report_sha256'] = CASE.cpu.digest(cpu_path)
+        self.args.cpu_receipt.write_text(json.dumps(value))
+        device_report = {'source_sha256': {k: hashes[k] for k in ('src/shared.c', 'src/main.cpp')}}
+        proof = CASE.verify_cpu_receipt(self.args.cpu_receipt, self.launch, device_report, snapshot)
+        self.assertEqual(proof['source_input_counts'], {'cpu': 2, 'device': 2})
+        for name in ('src/shared.c', 'src/main.cpp', 'tools/probe.cpp'):
+            target = snapshot / name
+            original = target.read_bytes()
+            target.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'input differs'):
+                CASE.verify_cpu_receipt(self.args.cpu_receipt, self.launch, device_report, snapshot)
+            target.write_bytes(original)
+        device_report['source_sha256']['src/unlisted.c'] = 'a' * 64
+        with self.assertRaisesRegex(ValueError, 'input differs'):
+            CASE.verify_cpu_receipt(self.args.cpu_receipt, self.launch, device_report, snapshot)
+
+    def test_measured_rejects_cpu_executable_identity_mismatch(self):
+        self.measured_case()
+        value = json.loads(self.args.cpu_receipt.read_text())
+        value['executable_sha256'] = '0' * 64
+        self.args.cpu_receipt.write_text(json.dumps(value))
+        self.rejects('CPU reference executable differs')
+        self.assertFalse(self.spawned)
+
+    def test_measured_rejects_cpu_pinned_movie_disagreement(self):
+        self.measured_case()
+        self.launch.update(movie_poll_schedule=str(self.root / 'missing'), movie_poll_schedule_sha256='0' * 64)
+        (self.ref / 'launch.json').write_text(json.dumps(self.launch))
+        self.rejects('CPU movie schedule differs')
+        self.assertFalse(self.spawned)
+
+    def test_measured_rejects_early_rng_difference(self):
+        self.measured_case()
+        self.output_trace = self.output_trace.replace('"rng": [1, 2]', '"rng": [1, 3]', 1)
+        self.rejects()
+
+    def test_measured_rejects_changed_movie_actual_reads(self):
+        self.measured_case()
+        self.output_trace = self.output_trace.replace('89, 90]', '89, 91]')
+        self.rejects('Movie0 reads differ')
+
+    def test_measured_rejects_legacy_hold(self):
+        self.measured_case()
+        self.output_trace = 'QA_REAL_TITLE_READY tick=1 real_ready=1 expose=1 hold_until=1 next=0101\n' + self.output_trace
+        self.rejects('manual title hold')
+
+    def test_measured_rejects_wrong_source_receipt(self):
+        self.measured_case()
+        report = self.args.cpu_receipt.parent / 'build-report.json'
+        report.write_text(json.dumps({'source_sha256': {'src/shared.c': 'b' * 64}}))
+        value = json.loads(self.args.cpu_receipt.read_text())
+        value['report_sha256'] = CASE.cpu.digest(report)
+        self.args.cpu_receipt.write_text(json.dumps(value))
+        self.rejects('source manifests differ')
+        self.assertFalse(self.spawned)
+
+    def test_measured_rejects_changed_media(self):
+        self.measured_case()
+        self.iso.write_bytes(b'other disc')
+        self.rejects('iso_sha256 differs')
+        self.assertFalse(self.spawned)
+
+    def test_measured_rejects_missing_wait(self):
+        self.measured_case()
+        trace = self.ref / 'stderr.log'
+        trace.write_text(''.join(line for line in trace.read_text().splitlines(True) if not line.startswith('QA_SOUND_EXIT_WAIT')))
+        self.proof['trace_sha256'] = CASE.cpu.digest(trace)
+        self.save_proof()
+        self.rejects('requires real CPU sound-exit WAIT')
+        self.assertFalse(self.spawned)
+
+    def test_measured_rejects_incomplete_wait_consumption(self):
+        self.measured_case()
+        self.output_trace = self.output_trace.replace('"matched": 1', '"matched": 0')
+        self.rejects('consumption')
+
+    def test_measured_rejects_scene_offset(self):
+        self.measured_case()
+        self.output_trace = self.output_trace.replace('"scene": 11', '"scene": 12')
+        self.rejects()
+
     def test_child_volume_overrides_parent_after_old_filter(self):
         for index, value in enumerate((None, '95')):
             self.args.destination = self.root / f'volume-{index}'

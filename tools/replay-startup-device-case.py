@@ -2,6 +2,7 @@
 import argparse
 import importlib.util
 import json
+import hashlib
 import math
 import os
 import re
@@ -109,10 +110,13 @@ def verify_trace(reference, device, tape, first, last):
 
 def verify_device_outputs(trial, result, hold, room, capture_frame=None, capture_count=1, stem="screen"):
     events = result["ready_events"]
-    checked(events and tuple(events[-1]) == (hold, 1, hold, room), "real title readiness was not released on the recorded tick")
-    for i, (tick, exposed, target, destination) in enumerate(events):
-        checked(target == hold and destination == room and (i == 0 or events[i - 1][0] < tick) and
-                (tick == hold if exposed else tick < hold), "inconsistent real title-ready sequence")
+    if hold is None:
+        checked(not events, "manual title hold is forbidden in measured timing mode")
+    else:
+        checked(events and tuple(events[-1]) == (hold, 1, hold, room), "real title readiness was not released on the recorded tick")
+        for i, (tick, exposed, target, destination) in enumerate(events):
+            checked(target == hold and destination == room and (i == 0 or events[i - 1][0] < tick) and
+                    (tick == hold if exposed else tick < hold), "inconsistent real title-ready sequence")
     serials = list(range(capture_frame, capture_frame + capture_count)) if capture_frame is not None else []
     checked(result["captured_presentations"] == serials, "device did not present the requested captures")
     checked(result["capture_sizes"] == [(serial, 512, 448) for serial in serials], "capture dimensions or scene differ")
@@ -130,6 +134,55 @@ def verify_device_outputs(trial, result, hold, room, capture_frame=None, capture
     return {name: cpu.digest(files[name]) for name in sorted(files)}
 
 
+def measured_movie(reference, launch, destination, env):
+    """Replay this verified CPU trace's measured decoder reads, never a title hold."""
+    data = cpu.movie0.recorded_movie_polls(reference / "stderr.log")
+    sha = hashlib.sha256(data).hexdigest()
+    if launch.get("movie_poll_schedule_sha256") is not None:
+        checked(launch["movie_poll_schedule_sha256"] == sha, "CPU movie schedule differs from measured reads")
+        checked(cpu.digest(Path(launch["movie_poll_schedule"])) == sha, "CPU movie schedule file changed")
+    path = destination / "movie0-polls.txt"
+    path.write_bytes(data)
+    env["GODHAND_QA_MOVIE0_POLL_SCHEDULE"] = str(path)
+    return dict(movie_poll_schedule=str(path), movie_poll_schedule_sha256=sha,
+                movie_poll_source="verified-cpu-read-trace")
+
+
+def verify_cpu_receipt(path, launch, device_report, snapshot=None):
+    receipt = read(path)
+    report_path = path.parent / "build-report.json"
+    checked(receipt.get("target") == "startup-cpu-qa" and receipt.get("report_fresh") is True
+            and receipt.get("returncode") == 0 and cpu.digest(report_path) == receipt["report_sha256"],
+            "CPU build receipt or report differs")
+    checked(receipt["executable_sha256"] == launch.get("exe_sha256")
+            and cpu.digest(Path(receipt["archived_executable"])) == receipt["executable_sha256"],
+            "CPU reference executable differs from its receipt")
+    def sources(report):
+        return {k: v for k, v in report.get("source_sha256", {}).items() if k.startswith("src/")}
+    cpu_report = read(report_path)
+    if snapshot is None:
+        left, right = sources(cpu_report), sources(device_report)
+        checked(left and left == right, "CPU/device source manifests differ")
+        return dict(cpu_build_receipt_sha256=cpu.digest(path), source_comparison="all-src-hashes-equal")
+    snapshot = snapshot.resolve()
+    manifest_path = snapshot / "analysis" / "source-snapshot.json"
+    manifest = read(manifest_path)["source_sha256"]
+    counts = {}
+    for label, report in (("cpu", cpu_report), ("device", device_report)):
+        inputs = report.get("source_sha256")
+        checked(isinstance(inputs, dict) and inputs, f"missing {label} build inputs")
+        for name, sha in inputs.items():
+            relative = Path(name)
+            checked(not relative.is_absolute() and ".." not in relative.parts,
+                    f"invalid {label} input path")
+            checked(manifest.get(name) == sha and cpu.digest(snapshot / relative) == sha,
+                    f"{label} input differs from frozen snapshot: {name}")
+        counts[label] = len(inputs)
+    return dict(cpu_build_receipt_sha256=cpu.digest(path), source_comparison="each-build-input-matches-snapshot",
+                source_snapshot=str(snapshot), source_snapshot_sha256=cpu.digest(manifest_path),
+                source_input_counts=counts)
+
+
 def run(args):
     checked(math.isfinite(args.idle_timeout) and args.idle_timeout > 0, "positive finite idle timeout required")
     checked(1 <= args.capture_count <= 120 and (args.capture_frame is not None or args.capture_count == 1),
@@ -144,12 +197,21 @@ def run(args):
     last = proof["terminal"]["tick"]
     checked(1 <= args.from_tick <= last and proof["applied_samples"] == last and
             proof["exit"] in (3, 4), "invalid reference range or exit")
-    timing = read(args.device_launch)
-    clock = timing["argv"]
-    checked("--qa-load" in clock and "--qa-hold-title-audio-ready" in clock, "missing recorded title timing")
-    i = clock.index("--qa-hold-title-audio-ready")
-    hold, room = int(clock[i + 1]), int(clock[i + 2], 0)
-    checked(0 < hold <= last and 0 <= room <= 65535, "invalid recorded title timing")
+    measured = getattr(args, "match_movie_polls", False)
+    media_path = getattr(args, "media_manifest", None) or getattr(args, "device_launch", None)
+    checked(media_path is not None, "media manifest or legacy device launch required")
+    checked(not getattr(args, "media_manifest", None) or measured,
+            "--media-manifest requires --match-movie-polls")
+    checked(not getattr(args, "snapshot", None) or measured,
+            "--snapshot requires --match-movie-polls")
+    timing = read(media_path)
+    hold, room = None, None
+    if not measured:
+        clock = timing["argv"]
+        checked("--qa-load" in clock and "--qa-hold-title-audio-ready" in clock, "missing recorded title timing")
+        i = clock.index("--qa-hold-title-audio-ready")
+        hold, room = int(clock[i + 1]), int(clock[i + 2], 0)
+        checked(0 < hold <= last and 0 <= room <= 65535, "invalid recorded title timing")
     iso, codec = Path(original[1]), Path(original[2])
     for path, field in ((iso, "iso_sha256"), (codec, "ffmpeg_sha256")):
         checked(cpu.digest(path) == timing[field], f"{field} differs from the device reference")
@@ -159,6 +221,11 @@ def run(args):
             and cpu.digest(exe) == receipt["executable_sha256"]
             and cpu.digest(args.receipt.parent / "build-report.json") == receipt["report_sha256"],
             "device executable or report differs from its successful build receipt")
+    source_proof = {}
+    if measured:
+        checked(getattr(args, "cpu_receipt", None) is not None, "measured timing requires --cpu-receipt")
+        source_proof = verify_cpu_receipt(args.cpu_receipt, launch, read(args.receipt.parent / "build-report.json"),
+                                          getattr(args, "snapshot", None))
     profile, pad = Path(original[3]), Path(original[6])
     checked(launch["tape_sha256"] == cpu.digest(pad), "controller tape hash differs")
     samples = cpu.tape_samples(pad)
@@ -175,7 +242,9 @@ def run(args):
     cap = last if proof["exit"] == 3 else min(len(samples), last + 1)
     cmd = [str(exe), "--iso", str(iso), "--ffmpeg", str(codec), "--profile", str(copied), "--hidden",
            "--muted", "--max-ticks", str(cap), "--qa-load", "--qa-raw-r200-tape", str(pad),
-           "--qa-hold-title-audio-ready", str(hold), hex(room), "--trace-native-input"]
+           "--trace-native-input"]
+    if not measured:
+        cmd.extend(["--qa-hold-title-audio-ready", str(hold), hex(room)])
     if args.capture_frame is not None:
         checked(args.capture_frame > 0 and 1 <= args.capture_count <= 120, "invalid capture range")
         cmd.extend(["--qa-capture", str(trial / "screen.rgba"), "--qa-capture-frame",
@@ -183,15 +252,21 @@ def run(args):
     recorded = dict(argv=cmd, exe_sha256=receipt["executable_sha256"],
           iso_sha256=timing["iso_sha256"], ffmpeg_sha256=timing["ffmpeg_sha256"],
           tape_sha256=launch["tape_sha256"], profile_before=cards, cpu_reference=str(ref),
-          build_receipt_sha256=cpu.digest(args.receipt), device_launch_sha256=cpu.digest(args.device_launch))
-    baseline = cpu.watch.Baseline(ref / "stderr.log", args.from_tick, last, ignore_scene=True, raw_from_index=0)
+          build_receipt_sha256=cpu.digest(args.receipt), media_manifest_sha256=cpu.digest(media_path),
+          timing_mode="measured-cpu" if measured else "legacy-title-hold", **source_proof)
+    baseline = cpu.watch.Baseline(ref / "stderr.log", args.from_tick, last, ignore_scene=not measured, raw_from_index=0)
     env = {k: v for k, v in os.environ.items() if not k.startswith("GODHAND_QA_")}
     sound_exit_metadata = cpu.sound_exit_schedule.prepare(
         ref, trial, launch, env, through_tick=last, extend=False)
+    if measured:
+        recorded.update(measured_movie(ref, launch, trial, env))
+        checked(sound_exit_metadata, "measured timing requires real CPU sound-exit WAIT records")
     recorded.update(sound_exit_metadata)
     # Test-process protection is applied after schedule/environment filtering.
     env["GODHAND_TEST_VOLUME_PERCENT"] = "10"
     recorded["test_volume_percent"] = 10
+    if not measured:
+        recorded["device_launch_sha256"] = cpu.digest(media_path)
     write(trial / "launch.json", recorded)
     stderr = trial / "stderr.log"
     with stderr.open("xb") as err, (trial / "stdout.log").open("xb") as out:
@@ -205,6 +280,7 @@ def run(args):
                 child.terminate()
                 child.wait()
     write(trial / "comparison.json", comparison)
+    checked(not comparison.get("owned_child", {}).get("stopped_by_runner"), "device child was terminated by runner")
     checked(comparison["status"] == "matched" and child.returncode == proof["exit"],
             f"device comparison {comparison['status']}, process exit {child.returncode}")
     result = verify_trace(ref / "stderr.log", stderr, samples, args.from_tick, last)
@@ -212,6 +288,12 @@ def run(args):
     checked(summary["ticks"] == last and summary["frontier"] == proof["terminal"]["frontier"]
             and int(summary["room"], 16) == proof["terminal"]["room"] and summary["scene_frames_presented"] > 0
             and all(summary[k] == 0 for k in ERROR_FIELDS), "device presentation or terminal mismatch")
+    if measured:
+        checked(result["scene_offset"] == 0, "measured replay scene serial differs")
+        checked(cpu.movie0.recorded_movie_polls(stderr) == (trial / "movie0-polls.txt").read_bytes(),
+                "device Movie0 reads differ from CPU measurements")
+        checked(cpu.digest(trial / "movie0-polls.txt") == recorded["movie_poll_schedule_sha256"],
+                "movie schedule changed during replay")
     observed_inventory = result["inventory"]
     reference_inventory = proof["inventory"]
     # Older CPU recordings lack some optional observations. Require a match
@@ -240,7 +322,12 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--reference", required=True, type=Path, help="verified CPU case with original input and profile")
     cli.add_argument("--receipt", required=True, type=Path, help="archived startup-qa build receipt")
-    cli.add_argument("--device-launch", required=True, type=Path, help="prior device media hashes and real title-audio timing")
+    media = cli.add_mutually_exclusive_group(required=True)
+    media.add_argument("--device-launch", type=Path, help="legacy device media hashes and explicit title hold")
+    media.add_argument("--media-manifest", type=Path, help="pinned ISO/ffmpeg hashes; no title timing borrowed")
+    cli.add_argument("--match-movie-polls", action="store_true", help="no hold: pin measured CPU Movie0 reads and sound-exit waits")
+    cli.add_argument("--snapshot", type=Path, help="frozen source root: validate every actual CPU/device build input against its manifest")
+    cli.add_argument("--cpu-receipt", type=Path, help="archived CPU link receipt; required with --match-movie-polls")
     cli.add_argument("--destination", required=True, type=Path)
     cli.add_argument("--from-tick", required=True, type=int, help="first gameplay state to compare; all inputs are checked")
     cli.add_argument("--idle-timeout", type=float, default=90)
