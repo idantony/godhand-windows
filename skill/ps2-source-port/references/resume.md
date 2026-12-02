@@ -23,6 +23,15 @@ of 10%. Set it before first output and read it back. Older binaries can run
 their existing silent routes. Record the mixer observation separately from PCM
 decoding or a hardware buffer completing.
 
+## Windows platform checks, 2026-12-03
+
+The public test run uses Windows runtime `4316251` and verification tools
+`5a2099f`. Its private receipts are in
+`.work/verification/test-session-volume-dec03/published-acceptance.json`.
+Read the first section of `docs/PROGRESS.md` for the three route endpoints.
+The two chats use 10% Windows session volume for audible game tests. Archived
+silent recordings keep their original mute setting.
+
 ## Earlier public milestone, 2026-12-02
 
 Use the lead worktree at `.work/worktrees/r200-entry-wave-checkpoint`.

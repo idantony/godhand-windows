@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T17:31:43Z",
+  "verified_utc": "2026-12-02T17:32:44Z",
   "stage": "west-follow-up-and-r102-rocker",
   "playable": false,
   "west_follow_up_and_r102_rocker": {
@@ -42,6 +42,54 @@
       "close_tick": 1867,
       "scene_frames_presented": 1699,
       "exit_code": 0
+    }
+  },
+  "windows_audio_and_recorded_inputs": {
+    "tested_native_source": "4316251b37a2cb74b26ae195ed316e7031b44759",
+    "tested_tools_source": "5a2099f931b770007d1496f01052d04d5000de4f",
+    "native_tests_passed": 426,
+    "python_tests_passed": 556,
+    "ordinary": {
+      "executable_sha256": "54a9d67b77b742d2e23c650a1e7485284b0d8dde902855230201eae884b50f89",
+      "close_tick": 1867,
+      "scene_frames_presented": 1699,
+      "posted_keyboard_events": 34,
+      "windows_session_percent": 10,
+      "readback_backends": [
+        "adx",
+        "movie",
+        "xaudio2"
+      ],
+      "zero_argument_process_exit": 0
+    },
+    "cpu_cases": [
+      {
+        "room": "0100",
+        "matched": 11071,
+        "unit": "player updates",
+        "terminal_tick": 12877,
+        "frontier": "002722A0"
+      },
+      {
+        "room": 257,
+        "matched": 4794,
+        "unit": "raw/state pairs",
+        "terminal_tick": 4794,
+        "frontier": "00123AE0"
+      },
+      {
+        "room": 258,
+        "matched": 2533,
+        "unit": "raw/state pairs",
+        "terminal_tick": 3013,
+        "frontier": "002236E8"
+      }
+    ],
+    "receipt_sha256": {
+      "native": "b93c8f1f5364d50192219a83cef7703a8140c8808a025a7c62718cf5e9471185",
+      "python": "401a060cc80c7ab6f1679e233e10f6c519179be73b9a881d0ea25b9c7e5031ea",
+      "ordinary": "de7bcc8216e06bc3d85fda63ddde8d28dac8031431be5369ef6940416a840e53",
+      "replays": "6b4a6e4b68a84b5754da8c6175885e60079008920edbfd833d3052a40a494377"
     }
   },
   "windows_combat_and_second_continue": {

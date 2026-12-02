@@ -2,6 +2,15 @@
 
 [English](#english) · [简体中文](#简体中文)
 
+**Windows test audio / Windows 测试音量**
+
+The native test runner requests 10% Windows application volume. The game reads the
+session volume back before submitting sound effects, music or movie audio. Existing
+silent tests keep their mute setting. See the [Windows audio test guide](docs/test-session-volume.md).
+
+原生测试工具把游戏进程的 Windows 音量设为 10%。音效、音乐和过场各自在播放前回读
+音量，原先静音的测试继续静音。[Windows 音频测试说明](docs/test-session-volume.md)
+
 **West street combat and R102 / 西街战斗与 R102**
 
 The ordinary Windows program starts a New Game from an empty card, accepts keyboard
