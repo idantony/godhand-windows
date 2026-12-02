@@ -729,30 +729,32 @@ static gh_player_frame_status hurt_fall_0011add8(gh_game_player_frame *s)
  uint32_t pc=0;
  if(!s->hurt_phase){
   put(p+0x54c,0x41700000);
-  const int projectile_fall=(b->work->room==0x100||b->work->room==0x104)&&p[0x2f7]==1;
-  const int charge_fall=b->work->room==0x104&&p[0x2f7]==2;
-  const int sweep_fall=b->work->room==0x104&&p[0x2f7]==5;
-  if(p[0x2f6]>1||(p[0x2f7]&&!projectile_fall&&!charge_fall&&!sweep_fall))
-   return fail(s,0x11add8,GH_PLAYER_FRAME_UNSUPPORTED);
+  if(p[0x2f6]>1)return fail(s,0x11add8,GH_PLAYER_FRAME_UNSUPPORTED);
   if(p[0x2f6])s->hurt_phase=8;
   else{
-   uint32_t draw;
-   static const uint16_t rows[]={0x158,0x4fc,0x164,0x504,0x50c};
-   if(!b->model||!b->resource||b->resource_bytes<0x514||!b->initialize_motion)
+   /* 41C5B0 dispatches on the PL00 fall variant before the common sound,
+    * vibration and motion calls. All rooms use the same resource rows. */
+   static const struct {uint32_t target;uint16_t row;} fixed[]={
+    {0x11aeec,0x158},{0x11aefc,0x4fc},{0x11af0c,0x514},
+    {0x11af1c,0x164},{0x11af2c,0x504},{0x11af3c,0x50c}
+   };
+   static const uint16_t random_rows[]={0x158,0x4fc,0x164,0x504,0x50c};
+   const unsigned variant=p[0x2f7];
+   unsigned row;
+   if(!b->model||!b->resource||!b->initialize_motion)
     return fail(s,0x2a8578,GH_PLAYER_FRAME_UNSUPPORTED);
-   /* Original 41C5B0 variants 1, 2 and 5 select fixed PL00 clips. */
-   unsigned row=0x158;
-   if(charge_fall)row=0x4fc;
-   if(sweep_fall){
+   if(variant>=1&&variant<=sizeof(fixed)/sizeof(fixed[0])){
     uint32_t target;
-    if(!elf_word(b,0x41c5c4,&target)||target!=0x11af2cu)
-     return fail(s,0x11af2c,GH_PLAYER_FRAME_UNSUPPORTED);
-    row=0x504;
-   }
-   if(!p[0x2f7]){
+    if(!elf_word(b,0x41c5b0+4u*variant,&target)||target!=fixed[variant-1].target)
+     return fail(s,fixed[variant-1].target,GH_PLAYER_FRAME_UNSUPPORTED);
+    row=fixed[variant-1].row;
+    if(b->resource_bytes<row+8u)return fail(s,0x2a8578,GH_PLAYER_FRAME_UNSUPPORTED);
+   }else{
+    uint32_t draw;
+    if(b->resource_bytes<0x514)return fail(s,0x2a8578,GH_PLAYER_FRAME_UNSUPPORTED);
     if(gh_game_mt_next_0030f348(&b->init->random,&draw))
      return fail(s,0x31cfe0,GH_PLAYER_FRAME_UNSUPPORTED);
-    row=rows[draw%5u];
+    row=random_rows[draw%5u];
    }
    s->pending_motion=(gh_player_motion_request){.player=b->player,.model=b->model,
     .work=b->work,.resource=b->resource,.resource_bytes=b->resource_bytes,

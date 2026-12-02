@@ -460,7 +460,45 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size)
  free(init);puts("PASS real OM307->PL00 collision ledger Give53/raw10: rank2 HP91->85, rank5->82, lowHP lethal, oldOM346,13 typed/tuple negatives, CORE6E+abort retry and common53 selectors without RNG");
 }
 
+static void check_fall_clip_rows(uint8_t *elf,size_t elf_bytes)
+{
+ static const unsigned variants[]={0,1,2,3,4,5,6,7,255};
+ static const unsigned fixed[]={0,0x158,0x4fc,0x514,0x164,0x504,0x50c};
+ static const unsigned random_rows[]={0x158,0x4fc,0x164,0x504,0x50c};
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);
+ gh_game_title_player player={0};uint8_t actor[GH_TITLE_PLAYER_BYTES],resource[0x51c]={0};
+ C(!gh_title_player_construct_00107e40(actor,sizeof(actor),&player.view));
+ gh_actor_model model={0};gh_boot_work work={.room=0x100};
+ for(unsigned i=1;i<7;++i){
+  put(resource+fixed[i],0x1000u+fixed[i]);
+  put(resource+fixed[i]+4,0x2000u+fixed[i]);
+ }
+ gh_player_frame_bindings bindings={.player=&player,.model=&model,.resource=resource,
+  .resource_bytes=sizeof(resource),.elf=elf,.elf_bytes=elf_bytes,.work=&work,.init=init,
+  .initialize_motion=grab_release_begin};
+ for(unsigned i=0;i<sizeof(variants)/sizeof(variants[0]);++i){
+  unsigned variant=variants[i],row;
+  gh_game_mt_seed_0030f2b0(&init->random,703);gh_game_mt expected=init->random;
+  if(variant>=1&&variant<=6)row=fixed[variant];
+  else {uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw));row=random_rows[draw%5u];}
+  actor[0x2f6]=0;actor[0x2f7]=(uint8_t)variant;
+  gh_game_player_frame frame={.b=bindings,.bound=1,.stage=15,.state_entry=0x11add8};
+  C(gh_game_player_frame_00108ab0(&frame,&bindings)==GH_PLAYER_FRAME_UNSUPPORTED);
+  C(frame.frontier==0x2cba48&&frame.hurt_phase==1&&frame.pending_motion.blend_frames==2);
+  C(frame.pending_motion.motion_offset==0x1000u+row&&frame.pending_motion.sequence_candidate_offset==0x2000u+row);
+  C(!memcmp(&init->random,&expected,sizeof(expected)));
+  C(gh_game_player_frame_00108ab0(&frame,&bindings)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2cba48);
+  C(!memcmp(&init->random,&expected,sizeof(expected)));
+ }
+ actor[0x2f7]=3;bindings.resource_bytes=0x51b;
+ gh_game_player_frame short_row={.b=bindings,.bound=1,.stage=15,.state_entry=0x11add8};
+ C(gh_game_player_frame_00108ab0(&short_row,&bindings)==GH_PLAYER_FRAME_UNSUPPORTED);
+ C(short_row.frontier==0x2a8578&&!short_row.hurt_phase);
+ free(init);
+}
+
 int main(int argc,char**argv){C(argc==2||argc==3);FILE*f=fopen(argv[1],"rb");C(f&&!fseek(f,0,SEEK_END));long bytes=ftell(f);C(bytes>52&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)bytes);C(elf&&fread(elf,1,(size_t)bytes,f)==(size_t)bytes);fclose(f);
+check_fall_clip_rows(elf,(size_t)bytes);
 check_r101_dying_dispatch(elf,(size_t)bytes);
 check_r101_short_death(elf,(size_t)bytes);
 check_retained_fall(elf,(size_t)bytes,18,92,0,1);
