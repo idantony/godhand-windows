@@ -23,6 +23,21 @@ PROJECT = Path(__file__).resolve().parents[1]
 SCRATCH = work_root(PROJECT)
 
 
+# The full suite consumes these private fixtures unconditionally. A worktree's
+# reference directory can exist yet contain only the ELF; do not discover that
+# after compiling/linking the entire suite. Keep the selected source's binding
+# unchanged rather than copying data or falling back to another developer tree.
+FULL_SUITE_REFERENCES = (
+    "SLUS_215.03", "render/face_hm00.tm2", "model/om0e.scr", "overlays/r207.rel",
+)
+
+
+def missing_full_suite_references(project):
+    reference = project / "reference"
+    return [reference / name for name in FULL_SUITE_REFERENCES
+            if not (reference / name).is_file()]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-tests", action="store_true")
@@ -46,6 +61,13 @@ def main():
     parser.add_argument("--archive-report", type=Path,
                         help="Also preserve report updates and the final result at a fresh experiment path")
     args = parser.parse_args()
+    if not args.skip_tests and not args.focus:
+        missing = missing_full_suite_references(PROJECT)
+        if missing:
+            parser.error("Full native suite is missing private reference fixtures in "
+                         + str((PROJECT / "reference").resolve()) + ": "
+                         + ", ".join(str(path.relative_to(PROJECT / "reference")) for path in missing)
+                         + "; supply the complete selected reference directory before building")
     archive_report = args.archive_report.resolve() if args.archive_report else None
     if archive_report:
         if archive_report.exists():
