@@ -162,6 +162,24 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   const size_t row=((turn>0)^mirror)?0xe4:0xdc;
   gh_motion_view clip;C(!gh_motion_open_mtb3(candidate->entry.resource.bytes,
      candidate->entry.resource.file_extent,word(candidate->entry.resource.bytes+row),&clip));
+  if(mirror&&!direction){
+   /* Public parameter validation must reject inconsistent registered-resource
+    * metadata before dereferencing even an otherwise matching row pointer. */
+   gh_object_view good=candidate->entry.resource;
+   const uint8_t *model_resource=candidate->entry.initialize.model.resource;
+   gh_actor_motion_bindings b=candidate->motion.motion.b;b.resource=good.bytes;
+   b.resource_bytes=good.file_extent;
+   const size_t motion=word(good.bytes+row),seq=word(good.bytes+row+4);
+   candidate->entry.resource.file_extent_known=0;
+   C(!gh_actor_motion_parameters_supported(&b,motion,seq,0,5,2));
+   candidate->entry.resource=good;candidate->entry.resource.size=0xe0;
+   C(!gh_actor_motion_parameters_supported(&b,motion,seq,0,5,2));
+   candidate->entry.resource=good;candidate->entry.resource.bytes=NULL;
+   candidate->entry.initialize.model.resource=NULL;b.resource=NULL;
+   C(gh_enemy_entry_model_is_registered(live.model));
+   C(!gh_actor_motion_parameters_supported(&b,motion,seq,0,5,2));
+   candidate->entry.resource=good;candidate->entry.initialize.model.resource=model_resource;
+  }
   if(!mirror&&!direction){
    /* The registered contract rejects bad resource/work/model before a call. */
    for(unsigned bad=0;bad<3;bad++){

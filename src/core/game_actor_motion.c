@@ -178,11 +178,12 @@ static int west_leap_mirror_start(const gh_actor_motion_bindings *b,size_t motio
 static int registered_em27_turn(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
- if(flags!=2||start||blend!=5||!b||!b->model||!b->work||
+ if(flags!=2||start||blend!=5||!b||!b->model||!b->work||!b->resource||
     !gh_enemy_entry_model_is_registered(b->model))return 0;
  const gh_enemy_entry *entry=b->model->enemy_entry;
  const uint8_t *p=b->model->root.bytes;
- if(b->work!=entry->b.work||b->resource!=entry->resource.bytes||
+ if(!entry->resource.file_extent_known||entry->resource.file_extent>entry->resource.size||
+    b->work!=entry->b.work||b->resource!=entry->resource.bytes||
     b->resource_bytes!=entry->resource.file_extent||rd(p+0x564)!=0x227||
     half(p+0x2f4)!=0x0800||!p[0x17c3])return 0;
  for(size_t row=0xdc;row<=0xe4;row+=8)
