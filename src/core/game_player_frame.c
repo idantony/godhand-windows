@@ -1142,6 +1142,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const gh_actor_model *unarmed=gh_enemy_ems_unarmed_take_model(b->enemies,source);
    const uint32_t take_power=w(take+0x4c);
    static const struct {uint16_t kind,cue;uint32_t bank;uint8_t split;} em0a_classes[]={
+     {0x41,0xf5,0,1}, /* 2236E8 slide, published by the limb Give. */
      {0x37,0,UINT32_MAX,0},{0x37,0xf6,0,0},{0x3c,0xf6,0,0},
      {0x3e,0,UINT32_MAX,1},{0x3e,0xf6,0,1},{0x42,0xf6,0,1}};
    int registered_em0a_take=0;
