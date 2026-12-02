@@ -4647,6 +4647,12 @@ gh_voice_status gh_se_voice_request_attached_sequence_resolved(gh_se_voice_engin
 {
  gh_sequence_sound_proof proof;
  int resolved_origin=0;
+ /* The host's common motion callback also carries original direct cues.
+  * Those producers leave every SEQ field zero. A failed claimed SEQ must
+  * never inherit the independent direct actor/state allowlist. */
+ static const uint8_t empty_record[12]={0};
+ const int claims_sequence=request&&(request->sequence_owner||request->sequence_record_index||
+     request->sequence_surface||memcmp(request->sequence_record,empty_record,sizeof(empty_record)));
  int valid=gh_actor_motion_sequence_sound_proof(request,&proof)&&proof.model==model&&
     proof.program==program&&request&&
     ((part==-1&&!request->part)||(part>=0&&(uint32_t)part<model->part_count&&request->part==model->parts+part));
@@ -4659,6 +4665,10 @@ gh_voice_status gh_se_voice_request_attached_sequence_resolved(gh_se_voice_engin
   }
   resolved_origin=1;
  }else if(valid&&proof.bank!=bank)valid=0;
+ if(claims_sequence&&!valid){
+  if(handle)*handle=0;
+  return s?unsupported(s,0x2cbf78):GH_VOICE_ARGUMENT;
+ }
  return request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,valid?&proof:NULL,resolved_origin);
 }
 
