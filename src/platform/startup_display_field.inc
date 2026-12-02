@@ -27,4 +27,3 @@ gh_display_field_status gh_startup_host_display_sync_0030ace4(gh_startup_host *h
   sample.rate_numerator,sample.rate_denominator,(unsigned)(sample.refresh_after&1u),work214);
  if(!status){h->display_field_samples++;*frontier=0;}return status;
 }
-

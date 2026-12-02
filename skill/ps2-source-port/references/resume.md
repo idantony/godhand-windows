@@ -2,6 +2,24 @@
 
 ## Current verified runs, 2026-12-03
 
+The integrated R102 route in `.work/verification/soft-reset-sound-dec03/third-integrated-6479`
+matches all 6,479 inputs and states from the combat branch. Enemy 02 reached
+0 HP at 6,179; the room counted 3/6 at 6,235. The ordinary controller route,
+the room counter observer and the three save hashes are in
+`.work/verification/r102-em0a-lethal-7841967-dec03/HANDOFF.md`.
+
+On `96d8f42`, R101 Game Over No returned to the title prompt.
+`soft-reset-sound-dec03/title-reentry-int-r101/verification.json` under
+`.work/verification` records 10,800 matching input/state pairs, a separately
+authored extra neutral pad read, a live native display refresh at 10,801 and
+the title waiting for input at 10,940. In `title-menu-input-original-prefix`,
+the same recorded refresh led to confirmed menu entry at 10,950 and a selection
+change from 1 to 2 at 10,964. Options stopped at `00160020`. The initial
+ordinary executable stopped on its first frame when the display descriptor
+callback required the lazily allocated world renderer. `6bb8a94` removed that
+premature dependency. Keep the ordinary keyboard run's receipt separate from
+the CPU replays when assessing the fix.
+
 The R101 Game Over No historical-input boundary is in
 `.work/verification/soft-reset-sound-dec03/external-owner-tail/verification.json`
 at `92cf278`. It matched 10,800 inputs and states, 27 audio waits and all

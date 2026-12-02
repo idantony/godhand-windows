@@ -45,6 +45,17 @@ display refresh. All three save files kept their hashes.
 初始化五个屏幕纹理描述符、重置内存存档页，并将主循环和资源任务放入队列。程序走到
 执行这两个任务前的第一次显示刷新等待。三个磁盘存档文件的哈希均保持一致。
 
+Build `96d8f42` returned from that same Game Over to the title's **Press Start**
+prompt. The Windows CPU run used a measured desktop refresh and kept all three
+save files intact. Replaying that refresh, a confirm input opened the menu and
+Right changed its selection from 1 to 2. Confirming **Options** reached the
+unbound options entry at tick 10,998. These runs had no graphics window.
+
+`96d8f42` 已经沿这条路线回到标题的「按开始键」提示。Windows CPU 回放采到了
+实际桌面刷新，三个存档文件完好。重放该刷新样本后，确认键打开了主菜单，方向键
+向右将选项从 1 移到 2。再次确认「选项」时，第 10,998 步停在尚未接入的设置入口。
+这两次测试均在无窗口模式下运行。
+
 In build `f8c9834`, an ordinary keyboard New Game reached R100. Gene died,
 the player confirmed Retry with **Z**, moved again with **W** and attacked with
 **C**. The window closed normally after 3,473 scene presentations. Replaying

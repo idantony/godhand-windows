@@ -163,6 +163,14 @@ grouping failures from different scenes.
 
 ## Verify a death and retry
 
+For a return to title, verify the press-start prompt, the transition into the
+selection menu, and a subsequent selection change as separate events. Derive
+the accepted axis from the menu handler. Record the old and new selection
+beside the consumed key. A title room number alone cannot establish interaction.
+For an enemy defeat, sample health, the death action, the room-owned counter
+and the gate separately. The original scheduler may update them on different
+frames.
+
 Capture the frame when health reaches zero, when the retry choice becomes active,
 and when the program consumes the confirmation. Confirm the reloaded player
 accepts a fresh movement input and measure its displacement. A restored health
