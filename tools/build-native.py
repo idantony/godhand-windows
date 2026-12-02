@@ -344,6 +344,8 @@ def main():
         ("memory-card-end", "tests/platform/test_memory_card_end.c", "none"),
         ("mc-control-flow", "tests/core/test_mc_control_flow.c", "iso"),
         ("audio-events", "tests/platform/test_audio_events.c", "iso"),
+        ("audio-session-volume", "tests/platform/test_audio_session_volume.c", "none"),
+        ("audio-session-volume-sink", "tests/platform/test_audio_session_volume_sink.c", "none"),
         ("qa-sound-exit-tape", "tests/platform/test_qa_sound_exit_tape.c", "none"),
         ("qa-finite-audio-wait", "tests/platform/test_qa_finite_audio_wait.c", "none"),
         ("se-voice", "tests/core/test_se_voice.c", "iso"),
@@ -734,6 +736,8 @@ def main():
             arguments.append(require_original_iso(name))
         if inputs in wave_inputs:
             arguments.append(wave_inputs[inputs].resolve())
+        if name == "audio-session-volume" and args.hardware_audio:
+            arguments.append("--device-muted")
         if name in ("enemy-se-banks", "game-object-sounds", "game-enemy-resources", "game-event-audio", "sound-spatial-step") and args.hardware_audio:
             arguments.append("--hardware-audio")
         return arguments
