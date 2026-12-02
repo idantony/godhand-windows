@@ -3974,10 +3974,10 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
    if(test==4)enemy->entry.b.work->room=0x101;if(test==5)memcpy(e+0x640,&(uint16_t){7},2);
    if(test==6)e[0x1650]=4;if(test==7)memcpy(e+0x16c4,&(uint32_t){6},4);
    if(test==8)enemy->entry.object.view.original_vtable214=0;if(test==9)memset(e+0x214,0,4);
-   if(test==10)memcpy(body->bytes+0x4c,&(uint32_t){powers[producer]+1},4);if(test==11)memcpy(body->bytes+0x40,&(uint32_t){1},4);
+   if(test==10)memcpy(body->bytes+0x4c,&(uint32_t){5},4);if(test==11)memcpy(body->bytes+0x40,&(uint32_t){1},4);
    if(test==12)memcpy(body->bytes+0x44,&(uint16_t){1},2);if(test==13)player->view.original_vtable214=0;
    if(test==14)enemy->entry.request.entry_number=7;if(test==15)memcpy(p+0x2f4,&(uint32_t){0x20b00},4);
-   if(test==16)memset(body->bytes+0x44,0,2);if(test==17)memcpy(p+0x5e8,&(uint32_t){1},4);
+   if(test==16)memset(body->bytes+0x44,0,2);if(test==17)memset(p+0x214,0,4);
    if(test==18)memcpy(e+0x16d0,&(uint32_t){0x04200206},4);if(test==19)enemy->entry.request.object_kind=0x201;
    if(test==21)memcpy(body->bytes+0x44,&(uint16_t){programs[producer]==100?10:100},2);
    if(test==22)enemy->entry.request.dependency_kind=0x203;if(test==23)memcpy(body->bytes+0x60,&(uint32_t){1},4);
@@ -4093,7 +4093,7 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
  const uint32_t actor_vtable=enemy->entry.object.view.original_vtable214,player_vtable=player->view.original_vtable214;
  const gh_motion_sound_consumer sound=enemy->motion.motion.b.sound;void *sound_context=enemy->motion.motion.b.sound_context;
  uint8_t saved_give[5][0x50];for(unsigned i=0;i<5;++i)memcpy(saved_give[i],give[i].bytes,0x50);
- static const unsigned skills[]={0,4,10,13},powers[]={3,4,4,6},programs[]={100,100,100,10};
+ static const unsigned skills[]={0,4,10,13,1},powers[]={3,4,4,6},programs[]={100,100,100,10};
  for(unsigned producer=0;producer<4;++producer){
   /* Publish each supported producer through the actual Give, collision and
    * typed Take ledger. Only later negative tests corrupt their one field. */
@@ -4114,6 +4114,9 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
     death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==powers[producer]&&
     !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==programs[producer]&&word(body->bytes+0x60)==3);
   uint8_t producer_body[0x64];memcpy(producer_body,body->bytes,sizeof(producer_body));
+  /* A later input/animation update owns live skill and attack parameters.
+   * Preserve the collision's Take snapshot while changing those live fields. */
+ for(unsigned consumer=0;consumer<5;++consumer)
  for(unsigned player_phase=0;player_phase<2;++player_phase)for(unsigned test=0;test<22;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   memcpy(body->bytes,producer_body,sizeof(producer_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));
@@ -4128,8 +4131,10 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
   memcpy(e+0x760,&(float){test==2?2.0f:0.5f},4);
   memcpy(e+0x17c4,&(uint32_t){1},4);memcpy(e+0x17c8,&(uint16_t){10},2);
   const uint32_t player_state=0xb00u+(player_phase<<16);
-  memcpy(p+0x2f4,&player_state,4);memcpy(p+0x5e8,&skills[producer],4);memset(p+0x5fc,0,4);
+  memcpy(p+0x2f4,&player_state,4);memcpy(p+0x5e8,&skills[consumer],4);memset(p+0x5fc,0,4);
+  memset(p+0x1668,0x5a,8);memset(p+0x1680,0xa5,4);
   init->heat[0x10]=0;
+  CHECK(!memcmp(body->bytes+0x40,producer_body+0x40,0x10));
   /* One selector1 probe precedes D140's threshold. Find deterministic
    * original MT streams for counter success/failure, without forcing RNG. */
   uint32_t seed=1,draws[5];gh_game_mt expected;
@@ -4144,14 +4149,14 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
   if(test==7)memcpy(e+0x16c4,&(uint32_t){6},4);
   if(test==8)enemy->entry.object.view.original_vtable214=0;
   if(test==9)memcpy(e+0x2f4,&(uint32_t){0x00021500},4);
-  if(test==10){const uint32_t wrong=powers[producer]+1;memcpy(body->bytes+0x4c,&wrong,4);}
+  if(test==10){const uint32_t wrong=5;memcpy(body->bytes+0x4c,&wrong,4);}
   if(test==11)memcpy(body->bytes+0x40,&(uint32_t){1},4);
   if(test==12)memcpy(body->bytes+0x44,&(uint16_t){1},2);
   if(test==13)player->view.original_vtable214=0;
   if(test==14)enemy->entry.request.entry_number=18;
   if(test==15)memcpy(p+0x2f4,&(uint32_t){0x00020b00},4);
   if(test==16)memset(body->bytes+0x44,0,2);
-  if(test==17)memcpy(p+0x5e8,&(uint32_t){1},4);
+  if(test==17)memcpy(body->bytes+0x60,&(uint32_t){1},4);
   if(test==18)memcpy(e+0x16d0,&(uint32_t){0x04200006},4);
   if(test==19)enemy->entry.request.object_kind=0x201;
   if(test==21){const uint16_t wrong=(uint16_t)(programs[producer]==100?10:100);memcpy(body->bytes+0x44,&wrong,2);}
@@ -4168,6 +4173,7 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
      word(e+0x17c4)==1&&death_half(e+0x17c8)==10&&e[0x17bf]==100&&
      !memcmp(&expected,&init->random,sizeof(expected)));
    const uint32_t paused_timer=word(e+0x173c);
+   memcpy(p+0x5e8,&skills[(consumer+1)%5],4);
    CHECK(!gh_game_mt_next_0030f348(&expected,&draws[4]));
    CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&!pc&&
      call.phase==5&&cue.attempts==2&&death_half(e+0x54a)==40&&
@@ -4187,6 +4193,7 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
  }
  /* Distinct actual2351 path: a fresh Give during active69 skips D140.
   * Reuse each genuinely published producer ledger with controlled poses. */
+ for(unsigned consumer=0;consumer<5;++consumer)
  for(unsigned player_phase=0;player_phase<2;++player_phase)for(unsigned retake=0;retake<12;++retake){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   memcpy(body->bytes,producer_body,sizeof(producer_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));
@@ -4204,7 +4211,8 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
   memcpy(enemy->entry.object.view.alias_f0,(float[3]){0,0,0},12);
   memcpy(player->view.alias_f0,(float[3]){0,0,retake==2?-1.0f:1.0f},12);
   const uint32_t player_state=0xb00u+(player_phase<<16);
-  memcpy(p+0x2f4,&player_state,4);memcpy(p+0x5e8,&skills[producer],4);memset(p+0x5fc,0,4);
+  memcpy(p+0x2f4,&player_state,4);memcpy(p+0x5e8,&skills[consumer],4);memset(p+0x5fc,0,4);
+  memset(p+0x1668,0x5a,8);memset(p+0x1680,0xa5,4);
   init->heat[0x10]=0;gh_game_mt_seed_0030f2b0(&init->random,12);gh_game_mt expected=init->random;
   if(retake==4)memcpy(e+0x173c,&(uint32_t){0x7fc00000},4);
   if(retake==5){const uint16_t wrong=(uint16_t)(programs[producer]==100?10:100);memcpy(body->bytes+0x44,&wrong,2);}
@@ -4225,7 +4233,7 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
      !memcmp(&expected,&init->random,sizeof(expected)));
   }else{
    uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-   if(status!=GH_ACTOR_MOTION_UNSUPPORTED||pc!=0x2cba48)fprintf(stderr,"counter69 retake skill%u phase%u status%d pc%08X state%08X\n",skills[producer],player_phase,status,pc,word(e+0x2f4));
+   if(status!=GH_ACTOR_MOTION_UNSUPPORTED||pc!=0x2cba48)fprintf(stderr,"counter69 retake skill%u phase%u status%d pc%08X state%08X\n",skills[consumer],player_phase,status,pc,word(e+0x2f4));
    CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x2cba48&&cue.attempts==1&&call.phase==33&&
      word(e+0x2f4)==0x01006900u&&death_half(e+0x54a)==33&&word(e+0x17ac)==33&&
      word(e+0x173c)==timer&&word(e+0x16d0)==0x04202402u&&word(e+0x16d4)==0x08000000u&&
@@ -4233,6 +4241,7 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
      word(e+0x17bc)==0x025a0101u&&word(e+0x54c)==0x40400000u&&
      !memcmp(&expected,&init->random,sizeof(expected)));
    uint8_t heat_after[sizeof(init->heat)];memcpy(heat_after,init->heat,sizeof(heat_after));
+   memcpy(p+0x5e8,&skills[(consumer+1)%5],4);
    /* A distinct adversarial pause case proves the retry does not repeat
     * the earlier HP write, even if a caller changes those fields meanwhile. */
    if(retake==11){memcpy(e+0x54a,&(uint16_t){32},2);memcpy(e+0x17ac,&(uint32_t){1},4);}
@@ -4259,8 +4268,8 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
  enemy->entry.b.boot_elf=boot_elf;enemy->entry.b.boot_elf_bytes=boot_bytes;
  enemy->entry.object.view.original_vtable214=actor_vtable;player->view.original_vtable214=player_vtable;
  free(saved);free(saved_player);
- puts("PASS actual collision ledgers Square0/4/10/13 program100/10 phases0+1: original HP37/36/34 or counter40,2/3/5 ordered MT, pause timer/cue/reset once and144 identity/power/program/phase/rank rejects");
- puts("PASS counter69 retained real Square ledgers:33HP restore before cue, exact timer1103237182/flags,1+1MT, half/byte reset widths, no replayed HP/Heat/MT after pause,0MT expired6F and64 strict rejects");return 0;
+ puts("PASS actual collision ledgers Square0/4/10/13 retained across five live skills and changed attack fields, program100/10 phases0+1: original HP37/36/34 or counter40,2/3/5 ordered MT, pause timer/cue/reset once and720 identity/power/program/phase/rank rejects");
+ puts("PASS counter69 retained real Square ledgers:33HP restore before cue, exact timer1103237182/flags,1+1MT, half/byte reset widths, no replayed HP/Heat/MT after pause,0MT expired6F and320 strict rejects");return 0;
 }
 
 static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundle,
