@@ -22,19 +22,21 @@ def record(line):
     return line, b""
 
 
-def variant(data, from_move, before_move, left_x=None, left_y=None, *, right_trigger=None):
+def variant(data, from_move, before_move, left_x=None, left_y=None, *, right_trigger=None, buttons=None):
     if not 0 <= from_move < before_move <= INT64_MAX + 1:
         raise ValueError("Expected 0 <= from-move < before-move <= 2^63")
     if (left_x is None) != (left_y is None):
         raise ValueError("Supply both left-stick axes together")
-    if left_x is None and right_trigger is None:
-        raise ValueError("Supply left-stick axes or a right-trigger value")
-    values_to_set = {3: left_x, 4: left_y, 9: right_trigger}
+    if left_x is None and right_trigger is None and buttons is None:
+        raise ValueError("Supply left-stick axes or a right-trigger value or select a button mask")
+    values_to_set = {2: buttons, 3: left_x, 4: left_y, 9: right_trigger}
     replacements = {}
     for index, value in values_to_set.items():
         if value is not None:
             low, high = LIMITS[index]
             if not low <= value <= high:
+                if index == 2:
+                    raise ValueError("Button mask must be in 0..65535")
                 raise ValueError("Left-stick axes must be signed 16-bit integers" if index < 9 else
                                  "Right trigger must be in 0..255")
             replacements[index] = str(value).encode("ascii")
@@ -81,11 +83,12 @@ def main():
     parser.add_argument("--before-move", type=int, required=True, help="Exclusive end Move")
     parser.add_argument("--left-x", type=int)
     parser.add_argument("--left-y", type=int)
+    parser.add_argument("--buttons", type=lambda value: int(value, 0), help="Replace the 16-bit button mask (e.g. 0 or 0x4000)")
     parser.add_argument("--right-trigger", type=int, help="Replace right trigger on a 10-column tape")
     args = parser.parse_args()
     try:
         data = variant(args.source.read_bytes(), args.from_move, args.before_move, args.left_x, args.left_y,
-                       right_trigger=args.right_trigger)
+                       right_trigger=args.right_trigger, buttons=args.buttons)
         with args.output.open("xb") as output:
             output.write(data)
     except (OSError, ValueError) as error:

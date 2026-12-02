@@ -17,6 +17,14 @@ TRIGGERS = b",left_trigger,right_trigger"
 
 
 class PadVariantTests(unittest.TestCase):
+    def test_button_release_preserves_analog_and_rows_outside_move_range(self):
+        data = HEADER + b"\n1,0,16384,12,-4,1,2,1\n2,1,16384,-5,3,-8,9,1\n3,1,32,9,8,7,6,1\n"
+        expected = data.replace(b"2,1,16384,", b"2,1,0,").replace(b"3,1,32,", b"3,1,0,")
+        self.assertEqual(PAD.variant(data, 1, 2, buttons=0), expected)
+        for mask in (-1, 65536):
+            with self.assertRaises(ValueError):
+                PAD.variant(data, 1, 2, buttons=mask)
+
     def test_changes_only_selected_axes_in_all_rows_for_each_move(self):
         start = HEADER + TRIGGERS + b"\r\n0001,9,16,0,0,0,0,1,255,0\n"
         tail = b"6,12,0,55,0,0,0,1,0,0"
