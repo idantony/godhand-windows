@@ -16,12 +16,14 @@
 | Natural defeat and Retry in R104 / R104 自然受击、死亡与重试 | With no combat input after EV05, Gene fell from 100 HP to 0. The original Retry menu restored 100 HP, then 26 W-key ticks moved him 3.072 units / EV05 后不作战斗输入，Gene 从 100 HP 自然受击至 0；原版 Retry 菜单恢复 100 HP，随后 26 次 W 键输入移动了 3.072 单位 |
 
 These runs used the local disc image and a standard Windows account. On first
-launch the program creates `saves/slot0`. The R101 check starts from a copy
-of a prepared three-keycard save. Collecting those cards during ordinary
-play and finishing the campaign remain to be verified.
+launch the program creates `saves/slot0`. The R101 gate save-and-reload tests
+start with three keycards already on the save. The separate R101 defeat and
+Retry test starts with zero keycards. Collecting all three in ordinary play
+and finishing the campaign remain to be verified.
 
 这些测试使用本地镜像和普通 Windows 用户权限。主程序首次启动会创建 `saves/slot0`。
-R101 的验证从预置三张钥匙卡的存档副本开始。正常游玩中自行集齐三张卡、连续走完整个游戏仍待验证。
+R101 门后的存读档测试从已有三张钥匙卡的存档副本开始。单独验证 R101 死亡重试时，
+起始存档持有零张钥匙卡。普通游玩中自行集齐三张卡和连续通关仍待验证。
 
 In R104, the ordinary Windows executable accepted four Square inputs from the
 keyboard. Gene took damage, fell at tick 3,414, recovered 100 HP through the

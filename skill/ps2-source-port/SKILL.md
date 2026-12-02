@@ -256,6 +256,11 @@ and response hashes, then test both identical inputs (matching PE/PDB bytes) and
 a deliberate output-affecting input change (changed fingerprints) to distinguish
 reproducibility from stale cache reuse.
 
+When two workers share fixed output names, serialize writers for each target.
+Keep the exact link response and the ordered hashes of its object inputs with
+the executable receipt. When a later test needs one of those objects, verify
+the shared file or cached copy against the recorded hash before linking it.
+
 Read-only asset indexing describes the game input: commands may still create
 indexes, reports, caches and build outputs. Respect a request prohibiting those
 writes or test execution instead of assuming every verification command is a read.
@@ -425,7 +430,12 @@ or copied decompiler output. Revalidate changes with the skill validator.
 After a requested milestone upload, review the whole port and its verification
 pipeline. Implement and test a bounded improvement to the most consequential
 workflow bottleneck the evidence supports. Estimate overall completion against
-the agreed acceptance matrix and note the major work still open.
+the agreed acceptance matrix. Identify the furthest uninterrupted route in the
+ordinary executable and the save or new-game state it started from. A room
+reached from a prepared save proves only the route beginning at that save.
+Before reporting an integration regression, pair each reference recording with
+the source revision that produced its executable, even when the input tape is
+identical across revisions.
 
 During an iteration, build the executable needed by the upcoming test. In the
 God Hand project, `tools/build-project.py --only startup-cpu-qa` selects one
