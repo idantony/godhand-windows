@@ -695,6 +695,19 @@ gh_room_pool_status gh_om_retire_0030f8b0(gh_om300_full_retirement *state,
  return GH_POOL_OK;
 }
 
+int gh_om_fragment_destroy_descriptor(gh_om_factory *factory,uint32_t handle,
+ const gh_title_player_view *view,uint32_t entry,uint32_t vtable)
+{
+ gh_om_object *object=registered_om(factory,handle);
+ if(!object||!view||!view->bytes||!object->source.bytes||object->runtime_created||
+    (om_kind(object)!=0x303&&om_kind(object)!=0x338))return 0;
+ /* Mode3 checks the initial raw vtable, then its prefix rewrites it.
+  * Admission must allow retries of the same registered descriptor. */
+ return entry==gh_om_retire_entry(om_kind(object))&&vtable==class_vtable(object)&&
+    view->bytes==object->view.bytes&&
+    view->size==object->view.size;
+}
+
 gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state,
  const gh_om300_retire_bindings *bindings,uint32_t handle,const gh_title_player_view *actor,uint32_t original)
 {

@@ -57,6 +57,16 @@ static gh_object_step_status retire_invoke(void *raw,const gh_object_trans_reque
  const gh_boot_work *work,uint32_t *frontier)
 {
  retire_probe *probe=raw;CHECK(work->room==0x101&&request->original_entry==0x187a50&&request->argument==3);
+ CHECK(gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle,&request->actor,request->original_entry,request->original_vtable));
+ CHECK(!gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle,&request->actor,request->original_entry+4,request->original_vtable));
+ CHECK(!gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle,&request->actor,request->original_entry,request->original_vtable+4));
+ const uint32_t current_vtable=word(request->actor.bytes+0x214);
+ put_word(request->actor.bytes+0x214,0x429c80); /* Original shared destructor prefix. */
+ CHECK(gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle,&request->actor,request->original_entry,request->original_vtable));
+ put_word(request->actor.bytes+0x214,current_vtable);
+ gh_title_player_view bad=request->actor;bad.size--;
+ CHECK(!gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle,&bad,request->original_entry,request->original_vtable));
+ CHECK(!gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle+0x100000,&request->actor,request->original_entry,request->original_vtable));
  ++probe->calls;
  gh_room_pool_status status=gh_om_destroy_detached_mode3(&probe->state,&probe->bindings,
      request->handle,&request->actor,request->original_entry);
