@@ -11,10 +11,16 @@ A calibrated left turn and forward walk give 0→1 at 13264, ending at 13299
 with 4 HP and one card. Check
 `.work/verification/r101-card-route-input-trials-20261202/approach` and
 `.work/verification/r101-owner-gold-side-effects-20261202/r101-first-card`.
-The integrated source has 397 default native passes. Check
-`.work/verification/r101-current-first-card-direct3d-20261202/verification.json`
-before crediting this route on the device. Historical 12605 still uses its
-own combat source and recording.
+The integrated source has 397 default native passes and 415 tool tests.
+The current device replay reproduced the same pickup at 13264; 13299 raw
+samples and 12675 gameplay states agreed, with scene serial offset +7.
+Direct3D presented 12999 scenes and all four error counters stayed zero.
+The private `.work/verification/r101-current-first-card-direct3d-20261202`
+holds the device verification and before/after display captures. Original
+door point 2 activated at 13305 and the one-card CPU route reached the
+other side by 13588. A different CPU route paid 03D5 gold at 13382
+(1200→2200, one key) and reached the removal boundary at 13427. Historical
+12605 still uses its own combat source and recording.
 
 Public checkpoint `595cd92` includes the original recovery RNG path, field-item
 lifecycle, registered audio, shared skill cases and the Windows flat-shading

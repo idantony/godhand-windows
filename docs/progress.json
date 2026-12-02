@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T02:23:03Z",
+  "verified_utc": "2026-12-02T02:36:41Z",
   "stage": "r101-current-combat-first-keycard",
   "playable": false,
   "R101_current_first_keycard": {
@@ -28,7 +28,44 @@
       1000
     ],
     "native_default_checks": 397,
-    "native_modules": 384
+    "native_modules": 384,
+    "windows_device": {
+      "code_commit": "2c3eea0",
+      "verification_sha256": "40991f699e4d0dcc864a9bfe9790346602d3a22f0db992a94f0ce27036426a21",
+      "windows_qa_executable_sha256": "4023a783d2a307c31cdd4492edd009a5b21f8c0afb9ea4ee3da35cdd30c86bb7",
+      "physical_controller_samples": 13299,
+      "gameplay_states_from_625": 12675,
+      "scene_serial_offset": 7,
+      "scene_frames_presented": 12999,
+      "renderer_errors": {
+        "renderer_error": 0,
+        "world_gpu_error": 0,
+        "effect_post_error": 0,
+        "window_error": 0
+      },
+      "save_files_unchanged": 3,
+      "title_ready_tick": 568,
+      "displayed_key_count": 1,
+      "display_tick": 13268,
+      "display_scene": 13119,
+      "channel": "hidden, muted device-QA physical input replay"
+    },
+    "side_door_cpu": {
+      "trigger_tick": 13305,
+      "destination_point": 2,
+      "other_side_verified_by_tick": 13588,
+      "keycards": 1,
+      "verification_sha256": "07c5738d4c2bf31e07723d1e4df9d968526427543fddc6827cca8d2a21d74bc8"
+    },
+    "placed_currency_cpu": {
+      "kind": "03D5",
+      "credited_tick": 13382,
+      "wallet_before": 1200,
+      "wallet_after": 2200,
+      "keycards": 1,
+      "verification_sha256": "50c9cd98ade0591e65ece3dc91ac1265efb9d691a106f9fc101ee13dac243b65"
+    },
+    "python_tool_tests_at_code_commit": 415
   },
   "R101_historical_Direct3D_first_keycard": {
     "evidence_sha256": "9940280c5f41e2070a47e16125e4beb2514ea5b7794359390eda2d5f868a0257",

@@ -26,6 +26,28 @@ values are 200, 200 and 1,000. Those items are separate from the dropped key.
 转向和前进后，玩家能走到落点。房内另有三个预放物件，共用交互提示，基础
 金币数依次为 200、200 和 1,000。
 
+The current Windows device build reproduced that pickup. Direct3D presented
+12,999 scene frames, and the HUD showed one keycard and the next-area prompt
+at tick 13,268. All 13,299 controller samples and 12,675 gameplay states
+matched the CPU reference, with a constant scene-serial offset of seven.
+Two further CPU routes used the side door and collected the 1,000-gold
+placement. The wallet rose from 1,200 to 2,200 while the key count held at one.
+
+同一段输入在当前 Windows 显卡构建中也拿到了首卡。Direct3D 实际呈现 12,999
+个场景帧，第 13,268 步的画面显示钥匙 ×1 和门前的 `NEXT AREA` 提示。13,299
+次手柄输入和 12,675 条玩法状态与 CPU 基准一致，场景序号固定相差 7。后续两条
+CPU 路线分别通过了侧门、领到了 1,000 金币，后者的钱包从 1,200 变为 2,200，
+钥匙数始终为 1。
+
+The side-door route triggered the authored transfer to point 2 on tick
+13,305 and reached the other side by tick 13,588. On the currency route,
+the interaction credited placed object 03D5 on tick 13,382. Holding neutral
+then reached its unfinished removal at tick 13,427 with the same balance.
+
+侧门路线于第 13,305 步触发原版转场点 2，到第 13,588 步已在门的另一侧。金币
+路线于第 13,382 步领取场景物件 03D5，接着保持中立输入，在第 13,427 步遇到
+尚待接入的物件退场处理，此时钱包仍为 2,200。
+
 ## First R101 keycard on Direct3D / R101 首张钥匙卡的实机呈现 · 2026-12-02
 
 An earlier R101 combat build and its matching native CPU reference consumed

@@ -87,6 +87,19 @@ copy and preserved all three save files.
 在第 13,264 步取得首张卡，到第 13,299 步仍有 4 HP、1 张卡。此次 CPU 回放
 从零卡存档副本开始，三个存档文件的哈希与开局一致。
 
+The current Windows device build reproduced that pickup. Direct3D presented
+12,999 scene frames, and the HUD showed one keycard and the next-area prompt
+at tick 13,268. All 13,299 controller samples and 12,675 gameplay states
+matched the CPU reference, with a constant scene-serial offset of seven.
+Two further CPU routes used the side door and collected the 1,000-gold
+placement. The wallet rose from 1,200 to 2,200 while the key count held at one.
+
+同一段输入在当前 Windows 显卡构建中也拿到了首卡。Direct3D 实际呈现 12,999
+个场景帧，第 13,268 步的画面显示钥匙 ×1 和门前的 `NEXT AREA` 提示。13,299
+次手柄输入和 12,675 条玩法状态与 CPU 基准一致，场景序号固定相差 7。后续两条
+CPU 路线分别通过了侧门、领到了 1,000 金币，后者的钱包从 1,200 变为 2,200，
+钥匙数始终为 1。
+
 A Windows Direct3D replay starting from a zero-keycard R101 save recorded
 the first card at tick 12,605. Four ticks later the presented frame showed
 the door prompt and a keycard count of one. The run presented 12,400 scene
