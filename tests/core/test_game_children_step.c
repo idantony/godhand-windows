@@ -1,4 +1,5 @@
 #include "game_children.h"
+#include "game_subscreen_save.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -6,7 +7,43 @@
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 static void put(uint8_t*p,size_t o,uint32_t n){memcpy(p+o,&n,4);}
 static void half(uint8_t*p,size_t o,uint16_t n){memcpy(p+o,&n,2);}
+static void test_original_open(void)
+{
+ const uint32_t blocked[]={0x20000000,0x10000000,0x40,0x200000};
+ for(unsigned mode=0;mode<7;++mode){
+  gh_game_children *s;
+  C(!gh_game_children_create(NULL,&s)&&!gh_game_children_initialize_0015fd98(s));
+  gh_boot_work work={0};uint8_t bytes[GH_TITLE_PLAYER_BYTES]={0};
+  gh_game_title_player player={.ready=1,.view={.bytes=bytes,.size=sizeof(bytes)}};
+  const uint8_t *view;size_t size;uint32_t frontier=0;int started=9;
+  C(!gh_game_children_manager_view(s,&view,&size));
+  put((uint8_t*)&work,0x5d8,0x1234567);put((uint8_t*)&work,0x5e0,0x7654321);
+  if(mode<4)put((uint8_t*)&work,0x5e4,blocked[mode]);
+  if(mode==4)work.flags=8;
+  if(mode==5)half((uint8_t*)(void*)view,0x50,1);
+  gh_boot_work old_work=work;uint8_t before[0xf18],old_player[GH_TITLE_PLAYER_BYTES];
+  memcpy(before,view,size);memcpy(old_player,bytes,sizeof(bytes));
+  C(!gh_game_children_open_00160020(s,&work,&player,0,99,0,&started,&frontier)&&!frontier);
+  if(mode<6){
+   C(!started&&!memcmp(before,view,size)&&!memcmp(&work,&old_work,sizeof(work))&&
+       !memcmp(bytes,old_player,sizeof(bytes)));
+  }else{
+   C(started&&view[0x50]==1&&w(view+0x48)==0&&view[0xf15]==1&&!w(view+0xee8));
+   C(!view[0x794]&&!view[0xedc]&&w(view+0xee0)==0x1234567&&w(view+0xee4)==0x7654321);
+   C(w(bytes+0x54c)==0x40a00000&&w((uint8_t*)&work+0x5d8)==(0x1234567u|0xf8040000u));
+   C(w((uint8_t*)&work+0x5e0)==(0x7654321u|0x2000000u)&&w((uint8_t*)&work+0x5e4)==0x8000000u);
+   const gh_game_child_view *active;
+   C(!gh_game_children_active_00161288(s,&active)&&active&&active->kind==0&&active->bytes==view+0x60);
+   memcpy(before,view,size);old_work=work;memcpy(old_player,bytes,sizeof(bytes));
+   C(!gh_game_children_open_00160020(s,&work,&player,0,0,0,&started,&frontier)&&!started);
+   C(!memcmp(before,view,size)&&!memcmp(&work,&old_work,sizeof(work))&&!memcmp(bytes,old_player,sizeof(bytes)));
+   C(gh_game_children_move_001601d8(s,&work,&frontier)==GH_CHILD_UNSUPPORTED&&frontier==0x1601d8);
+  }
+  gh_game_children_destroy(s);
+ }
+}
 int main(void){
+ test_original_open();
  gh_game_children*s;C(gh_game_children_create(NULL,&s)==GH_CHILD_OK);gh_boot_work work={0};uint32_t frontier;const uint8_t*view;size_t size;
  /* Originalglobal58Csign gate executesbeforeactivechildlookup. */
  put((uint8_t*)&work,0x58c,0x80000000);C(gh_game_children_move_001601d8(s,&work,&frontier)==GH_CHILD_OK&&!frontier);

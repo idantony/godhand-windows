@@ -1,8 +1,75 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-01T22:48:36Z",
-  "stage": "r104-ordinary-square-contact-and-device-sound-with-two-observed-counter-frontiers",
+  "verified_utc": "2026-12-02T01:22:14Z",
+  "stage": "r101-healing-pickup-r200-hits-and-r102-ordinary-keyboard-regression",
   "playable": false,
+  "R101_item_and_R200_replay_verification": {
+    "ordinary_R102": {
+      "executable_sha256": "555bfb82f88797268fd827d4e4f080a927e19927fe3ecfb25251d6247b50eb33",
+      "room_entry_tick": 586,
+      "equal_keyboard_and_state_rows_to_previous_binary": 1904,
+      "scene_frames_presented": 2190,
+      "terminal_tick": 2489,
+      "player_hp": 100,
+      "terminal_enemy_attack": "0024CCF0",
+      "unchanged_save_files": 3,
+      "comparison_sha256": "8929069373a3f193b4ac2a75dbe6c2f094d6e6221310999a8d06e089110969f4"
+    },
+    "native_cpu_controller_routes": {
+      "replay_receipt_sha256": "f1a7b10021702257750ec55a22ed07cb9b59ff91458e6ffeb51673da5a43f78e",
+      "recorded_routes": 7,
+      "R101": {
+        "first_rng_change_from_earlier_recording": 11778,
+        "hp_before_pickup": 3,
+        "hp_after_pickup": 23,
+        "pickup_tick": 11858,
+        "last_tick": 12272,
+        "player_hp": 4,
+        "last_enemy_hp": 19,
+        "frontier": "0020A7E0",
+        "continuously_observed_keycards": 0,
+        "first_inventory_observation": 572,
+        "last_inventory_observation": 12272
+      },
+      "R102_to_R103": {
+        "last_tick": 11786,
+        "player_hp": 9
+      },
+      "R200_step_back": {
+        "player_hp": [
+          65,
+          54,
+          43
+        ],
+        "damage_ticks": [
+          1172,
+          1273
+        ],
+        "last_tick": 1335,
+        "frontier": "00234D30"
+      },
+      "R200_pause": {
+        "start_menu_manager_open": true,
+        "screen_content_verified": false,
+        "last_tick": 830,
+        "frontier": "001601D8"
+      }
+    },
+    "skill_dispatch_fixtures": {
+      "source_case_groups": 48,
+      "skill_ids": 73,
+      "verified_in_newly_equipped_live_save": false
+    },
+    "verified_build": {
+      "modules": 384,
+      "native_checks": 396,
+      "optional_device_codec_checks_skipped": 19,
+      "windows_targets": 10,
+      "tool_tests": 372,
+      "case_receipt_sha256": "64fe06d678cfef20cdd1c899ac0d6ce77db1e8b58dd1c1a8d44d3c7ba35eed7b",
+      "recording_sound_test_sha256": "7cc0206b834d2d93029e99a2504c7fff7fdfe68a7b9656909b677769bb6091e6"
+    }
+  },
   "R104_boss_contact": {
     "evidence_sha256": "27bc97fd07c20dd7618a6095e60c119b1b30c5d2540e3d710bf454a1fed38081",
     "matched_ordinary_and_observer": {

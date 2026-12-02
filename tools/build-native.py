@@ -291,6 +291,7 @@ def main():
         ("game-enemy-r200-alias", "tests/core/test_game_enemy_r200_alias.c", "iso"),
         ("game-r102-hold-voice", "tests/core/test_game_r102_hold_voice.c", "iso"),
         ("game-registered-seq-sound", "tests/core/test_game_registered_seq_sound.c", "iso"),
+        ("game-registered-seq-a0", "tests/core/test_game_registered_seq_a0.c", "iso"),
         ("game-registered-seq-aa", "tests/core/test_game_registered_seq_aa.c", "iso"),
         ("game-enemy-factory", "tests/core/test_game_enemy_factory.c", "none"),
         ("game-enemy-manager", "tests/core/test_game_enemy_manager.c", "none"),
@@ -534,9 +535,10 @@ def main():
     recording_transport_tests = {
         "game-om324-started-pitch", "game-enemy-started-pitch", "game-ema2-impact-sound", "game-enemy-impact-sound",
         "game-enemy-state71-sound", "game-enemy-6b-sound", "se-adx-sequence",
-        "save-map-sound", "r101-live-mono-gain", "game-enemy-r200-alias", "game-r102-hold-voice", "game-registered-seq-sound", "game-registered-seq-aa",
+        "save-map-sound", "r101-live-mono-gain", "game-enemy-r200-alias", "game-r102-hold-voice", "game-registered-seq-sound", "game-registered-seq-aa", "game-registered-seq-a0",
     }
     recording_voice_object = output / "se_voice_recording_transport.o"
+    recording_a0_voice_object = output / "se_voice_recording_a0_boundary.o"
     recording_sequence_voice_object = output / "se_voice_recording_sequence.o"
     try:
         manifest["test_contracts"] = check_contracts(PROJECT, extra_tests)
@@ -645,6 +647,8 @@ def main():
         name, source, _ = test
         if name == "se-adx-sequence":
             transport = [recording_sequence_voice_object]
+        elif name == "game-registered-seq-a0":
+            transport = [recording_a0_voice_object]
         else:
             transport = [recording_voice_object] if name in recording_transport_tests else []
         # A fixture's own transport symbols precede the archive, so the linker
@@ -731,9 +735,15 @@ def main():
             functions = ("play", "active", "stop", "voice_gain", "voice_pitch_ratio")
             symbols = ["-Dgh_audio_output_" + name + "=__wrap_gh_audio_output_" + name
                        for name in functions]
-            if recorded - {"se-adx-sequence"}:
+            if recorded - {"se-adx-sequence", "game-registered-seq-a0"}:
                 compile_object("compile-se-voice-recording-transport",
                                "src/core/se_voice.c", recording_voice_object, symbols)
+            if "game-registered-seq-a0" in recorded:
+                boundary_symbols = ("gh_audio_get_program", "gh_audio_sample_at",
+                                    "gh_audio_decode_ps_adpcm", "gh_audio_decode_ps_adpcm_loop")
+                compile_object("compile-se-voice-a0-data-boundary", "src/core/se_voice.c",
+                               recording_a0_voice_object,
+                               [*symbols, *("-D" + name + "=__wrap_" + name for name in boundary_symbols)])
             if "se-adx-sequence" in recorded:
                 compile_object("compile-se-voice-recording-sequence", "src/core/se_voice.c",
                                recording_sequence_voice_object,
@@ -751,8 +761,10 @@ def main():
         artifacts = {output / "windows-public-headers.o", native_archive, *objects.values()}
         artifacts.update(command[0] for _, command in focused_commands)
         artifacts.update(Path(entry["path"]) for entry in manifest["response_files"])
-        if recorded - {"se-adx-sequence"}:
+        if recorded - {"se-adx-sequence", "game-registered-seq-a0"}:
             artifacts.add(recording_voice_object)
+        if "game-registered-seq-a0" in recorded:
+            artifacts.add(recording_a0_voice_object)
         if "se-adx-sequence" in recorded:
             artifacts.add(recording_sequence_voice_object)
         finish_build("focused-passed", artifacts)

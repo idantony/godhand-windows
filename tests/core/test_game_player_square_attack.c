@@ -6,6 +6,7 @@
 #include "game_actor_motion_step.h"
 #include "game_actor_motion_ik.h"
 #include "disc.h"
+#include "player_combo_expected.inc"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,12 +23,14 @@ typedef struct {
  unsigned begins,sounds;
  int block;
  unsigned triangle,alias;
+ uint32_t expected_start,expected_blend;
 } bridge;
 static gh_player_init_status begin_motion(void*ctx,const gh_player_motion_request*r,uint32_t*f)
 {
  bridge *b=ctx;
  b->begins++;
- if(b->alias)C(r->start_frame_bits==0x3f800000u);
+ if(b->alias==2)C(r->start_frame_bits==b->expected_start&&r->blend_frames==b->expected_blend);
+ else if(b->alias)C(r->start_frame_bits==0x3f800000u);
  else if(b->triangle)C(r->motion_offset==word(r->resource+0x110)&&
     r->sequence_candidate_offset==word(r->resource+0x118)&&r->start_frame_bits==0x40a00000u&&r->blend_frames==7&&
     r->flags==0x40&&r->release_previous_sequence);
@@ -41,10 +44,19 @@ static gh_player_init_status begin_motion(void*ctx,const gh_player_motion_reques
  *f=b->call.frontier;
  return e?GH_PLAYER_INIT_UNSUPPORTED:GH_PLAYER_INIT_OK;
 }
+static gh_actor_motion_status record_effect(void *context,const gh_title_player_view *actor,
+ int32_t kind,uint32_t mode,uint32_t *frontier)
+{
+ bridge *b=context;
+ C(actor==&b->bindings.model->root);
+ (void)kind;(void)mode;*frontier=0;
+ return GH_ACTOR_MOTION_OK; /* Recording transport, not an in-game effect implementation. */
+}
 static gh_actor_motion_status sound(void *context,const gh_motion_sound_request *r,uint32_t *handle,uint32_t *frontier)
 {
  bridge *b=context;
  C(r->actor==&b->bindings.model->root&&r->model==b->bindings.model&&!r->part);
+ if(b->alias==2){++b->sounds;*handle=17;return GH_ACTOR_MOTION_OK;}
  if(b->triangle){
   C(num(b->bindings.model->root.bytes+0x430)==(b->sounds?12.0f:8.0f)); C(r->bank==0&&r->program==(b->sounds?243:203));
   ++b->sounds;*handle=17;return GH_ACTOR_MOTION_OK;
@@ -73,36 +85,44 @@ static gh_player_init_status alias_begin(void *context,
  return GH_PLAYER_INIT_OK;
 }
 
+typedef struct {
+ uint32_t skill,family,power;
+ uint16_t rows[4],shape[2],effect[2],cue[2];
+ uint32_t start,blend_override;
+} batch_clip;
+static batch_clip expected_clip_at(unsigned index)
+{
+ for(unsigned group=0;group<sizeof(gh_expected_combo_cases)/sizeof(gh_expected_combo_cases[0]);++group){
+  const gh_expected_combo_case *c=&gh_expected_combo_cases[group];
+  if(index>=c->count){index-=c->count;continue;}
+  batch_clip result={.skill=c->skills[index],.family=c->skills[0],.power=c->power[index],
+      .start=c->start,.blend_override=c->blend_override};
+  memcpy(result.rows,c->rows,sizeof(result.rows));memcpy(result.shape,c->shape,sizeof(result.shape));
+  memcpy(result.effect,c->effect,sizeof(result.effect));memcpy(result.cue,c->cue,sizeof(result.cue));
+  return result;
+ }
+ C(0);
+ return (batch_clip){0};
+}
 static void check_saved_skill_dispatch(const gh_player_frame_bindings *original)
 {
- /* Powers are independently checked against the supplied ELF's per-skill
-  * table in the offline binding receipt, not copied from another alias. */
- static const struct {
-  uint32_t skill,family,power;
-  size_t row;
- } clips[]={
-  {0,0,3,0xe0},{1,0,6,0xe0},{2,0,10,0xe0},
-  {4,4,4,0x84},{5,4,8,0x84},{6,4,15,0x84},
-  {10,10,4,0xf0},{11,10,9,0xf0},{12,10,15,0xf0},
-  {13,13,6,0x3f0},{14,13,12,0x3f0},{15,13,20,0x3f0},
-  {29,29,12,0x110},{30,29,20,0x110},{31,29,28,0x110},
-  {37,37,10,0x2f8},{100,37,20,0x2f8},{101,37,30,0x2f8},
-  {52,52,25,0x574}
- };
  static const uint16_t rooms[]={0x100,0x103,0x104,0x200};
  static const unsigned slots[]={0,2,3};
+ unsigned requests=0;
  gh_player_frame_bindings b=*original;
  uint8_t *p=b.player->view.bytes;
  uint8_t backup[GH_TITLE_PLAYER_BYTES],save[GH_CORE_SAVE_BYTES];
  memcpy(backup,p,sizeof(backup));memcpy(save,b.save.bytes,sizeof(save));
  const uint16_t saved_room=b.work->room;
  b.save=(gh_core_save_view){save,sizeof(save)};
- for(unsigned room=0;room<4;++room)for(unsigned j=0;j<19;++j)
+ for(unsigned room=0;room<4;++room)for(unsigned j=0;j<GH_EXPECTED_COMBO_SKILLS;++j)
  for(unsigned style=0;style<5;++style)for(unsigned slot_index=0;slot_index<3;++slot_index){
+  ++requests;
+  const batch_clip expected=expected_clip_at(j);
   const unsigned set=3,slot=slots[slot_index];
   b.work->room=rooms[room];
   memcpy(save+0x1d0+set*0x24,&(uint32_t){slot+1},4);
-  memcpy(save+0x1b0+set*0x24+slot*4,&clips[j].skill,4);
+  memcpy(save+0x1b0+set*0x24+slot*4,&expected.skill,4);
   memcpy(p+0x5e0,&(uint32_t){(set<<16)|slot},4);
   memcpy(p+0x5f2,&(uint16_t){style},2);
   memcpy(p+0x2f4,&(uint32_t){0xb00},4);
@@ -110,38 +130,54 @@ static void check_saved_skill_dispatch(const gh_player_frame_bindings *original)
   b.initialize_motion=NULL;
   gh_player_square_attack call={0};
   C(gh_player_square_attack_begin_00126918(&call,&b)==GH_PLAYER_FRAME_UNSUPPORTED);
-  C(call.frontier==0x2a8578&&call.stage==1&&call.skill==clips[j].skill);
-  C(gh_player_combo_motion_supported(clips[j].skill));
-  C(gh_player_combo_motion_alias(clips[j].skill,clips[j].family));
-  C(!gh_player_combo_motion_alias(clips[j].skill,0xff));
-  const unsigned family=clips[j].family;
-  const uint32_t start=family==29?0x40a00000u:family==13?0x3f800000u:0;
-  C(call.motion.motion_offset==word(b.resource+clips[j].row));
-  C(call.motion.sequence_candidate_offset==word(b.resource+clips[j].row+(style<3?8:style==3?12:4)));
-  C(call.motion.start_frame_bits==start&&call.motion.blend_frames==(style==3?5u:7u));
+  C(call.frontier==0x2a8578&&call.stage==1&&call.skill==expected.skill);
+  C(gh_player_combo_motion_supported(expected.skill));
+  C(gh_player_combo_motion_alias(expected.skill,expected.family));
+  C(!gh_player_combo_motion_alias(expected.skill,0xff));
+  const uint32_t start=expected.start;
+  const unsigned blend=expected.blend_override?expected.blend_override:style==3?5:7;
+  C(call.motion.motion_offset==word(b.resource+expected.rows[0]));
+  C(call.motion.sequence_candidate_offset==word(b.resource+expected.rows[style<3?1:style==3?2:3]));
+  C(call.motion.start_frame_bits==start&&call.motion.blend_frames==blend);
   C(call.motion.flags==0x40&&call.motion.release_previous_sequence);
   for(unsigned side=0;side<2;++side){
-   C(word(p+0x1660+4*side)==(family==37?7u:family==52?6u:family==29?1u:0u));
-   C(word(p+0x1668+4*side)==clips[j].power);
-   C(word(p+0x1670+4*side)==(family==37?0x19u:family==52?0xfu:family==29?0x12u:7u));
+   C(word(p+0x1660+4*side)==expected.shape[side]);
+   C(word(p+0x1668+4*side)==expected.power);
+   C(word(p+0x1670+4*side)==expected.effect[side]);
    C(!word(p+0x1678+4*side));
    uint16_t cue;
    memcpy(&cue,p+0x1680+2*side,2);
-   C(cue==(family==13||family==29||family==37||family==52?10:100));
+   C(cue==expected.cue[side]);
   }
   C(word(p+0x5e8)==0x72); /* The outer frame writes actual ID only on success. */
   if(start){
-   gh_actor_motion_bindings seek={.model=b.model,.work=b.work};
-   C(gh_actor_motion_seek_start(&seek,start,call.motion.blend_frames,0x40));
-   C(!gh_actor_motion_seek_start(&seek,start,call.motion.blend_frames,0));
-   C(!gh_actor_motion_seek_start(&seek,start,style==3?7:5,0x40));
-   C(!gh_actor_motion_seek_start(&seek,0x40800000u,call.motion.blend_frames,0x40));
+   gh_actor_motion_bindings seek={.model=b.model,.work=b.work,
+       .resource=b.resource,.resource_bytes=b.resource_bytes};
+   C(gh_actor_motion_seek_start_for_motion(&seek,call.motion.motion_offset,
+       call.motion.sequence_candidate_offset,start,call.motion.blend_frames,0x40));
+   C(!gh_actor_motion_seek_start_for_motion(&seek,call.motion.motion_offset,
+       call.motion.sequence_candidate_offset,start,call.motion.blend_frames,0));
+   C(!gh_actor_motion_seek_start_for_motion(&seek,call.motion.motion_offset,
+       call.motion.sequence_candidate_offset,start,blend==5?7:5,0x40));
+   C(!gh_actor_motion_seek_start_for_motion(&seek,call.motion.motion_offset,
+       call.motion.sequence_candidate_offset,0x40800000u,call.motion.blend_frames,0x40));
    const uint32_t effect=word(p+0x1674);
-   memcpy(p+0x1674,&(uint32_t){2},4);
-   C(!gh_actor_motion_seek_start(&seek,start,call.motion.blend_frames,0x40));
+   memcpy(p+0x1674,&(uint32_t){0xffff},4);
+   C(!gh_actor_motion_seek_start_for_motion(&seek,call.motion.motion_offset,
+       call.motion.sequence_candidate_offset,start,call.motion.blend_frames,0x40));
    memcpy(p+0x1674,&effect,4);
+   C(!gh_actor_motion_seek_start_for_motion(&seek,call.motion.motion_offset+4,
+       call.motion.sequence_candidate_offset,start,blend,0x40));
+   C(!gh_actor_motion_seek_start_for_motion(&seek,call.motion.motion_offset,
+       call.motion.sequence_candidate_offset+4,start,blend,0x40));
+   const size_t root_size=b.model->root.size;
+   b.model->root.size=0x1677;
+   C(!gh_actor_motion_seek_start_for_motion(&seek,call.motion.motion_offset,
+       call.motion.sequence_candidate_offset,start,blend,0x40));
+   b.model->root.size=root_size;
    p[0x2f6]=1;
-   C(!gh_actor_motion_seek_start(&seek,start,call.motion.blend_frames,0x40));
+   C(!gh_actor_motion_seek_start_for_motion(&seek,call.motion.motion_offset,
+       call.motion.sequence_candidate_offset,start,call.motion.blend_frames,0x40));
    p[0x2f6]=0;
   }
   alias_retry retry={.start=start,.blend=call.motion.blend_frames};
@@ -151,10 +187,31 @@ static void check_saved_skill_dispatch(const gh_player_frame_bindings *original)
   C(!gh_player_square_attack_begin_00126918(&call,&b));
   C(call.stage==2&&retry.calls==2&&word(p+0x5e0)==((set<<16)|(slot+1)));
   C(!gh_player_square_attack_begin_00126918(&call,&b)&&retry.calls==2);
-  C(call.skill==clips[j].skill&&word(p+0x5e8)==0x72);
+  C(call.skill==expected.skill&&word(p+0x5e8)==0x72);
  }
+ C(requests==4380);
  C(!gh_player_combo_motion_supported(53)&&!gh_player_combo_motion_supported(0xff));
  C(!gh_player_combo_motion_alias(53,52)&&!gh_player_combo_motion_alias(100,29));
+ /* The new non-contiguous style row is bounded before any request is
+  * published; an MTB3 pointer is not accepted in place of an ordinary SEQ. */
+ memcpy(save+0x1d0+3*0x24,&(uint32_t){3},4);
+ memcpy(save+0x1b0+3*0x24+2*4,&(uint32_t){94},4);
+ memcpy(p+0x5e0,&(uint32_t){0x30002},4);
+ memcpy(p+0x5f2,&(uint16_t){3},2);
+ b.initialize_motion=NULL;b.resource_bytes=0x98b;
+ gh_player_square_attack short_row={0};
+ C(gh_player_square_attack_begin_00126918(&short_row,&b)==GH_PLAYER_FRAME_ARGUMENT);
+ C(short_row.frontier==0x126ad4&&!short_row.stage&&!short_row.bindings);
+ b.resource_bytes=original->resource_bytes;
+ uint8_t *wrong_resource=malloc(b.resource_bytes);
+ C(wrong_resource);memcpy(wrong_resource,b.resource,b.resource_bytes);
+ b.resource=wrong_resource;
+ memcpy(wrong_resource+0x988,&(uint32_t){word(wrong_resource+0xe0)},4);
+ gh_player_square_attack wrong_seq={0};
+ C(gh_player_square_attack_begin_00126918(&wrong_seq,&b)==GH_PLAYER_FRAME_UNSUPPORTED);
+ C(wrong_seq.frontier==0x1293c0&&!wrong_seq.stage&&!wrong_seq.bindings);
+ b.resource=original->resource;free(wrong_resource);
+ C(word(p+0x5e0)==0x30002);
  /* The alias still has to match its own actual dispatch word. */
  uint8_t *wrong_elf=malloc(b.elf_bytes);
  C(wrong_elf);memcpy(wrong_elf,b.elf,b.elf_bytes);
@@ -228,23 +285,59 @@ static void check_native_one_frame_aliases(const gh_player_frame_bindings *origi
 }
 
 int main(int argc,char**argv){
+ unsigned batch_failures=0,batch_completed=0;
  C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,pn;uint8_t*room_bytes=load(d,"st1/r100.dat",&rn),*pl=load(d,"pl/pl00.dat",&pn);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en),*copy=malloc(pn);C(elf&&copy&&!gh_disc_read_boot_elf(d,0,elf,en));memcpy(copy,pl,pn);gh_disc_close(d);gh_bundle room,bundle;gh_bundle_entry md,texture;C(!gh_bundle_open(room_bytes,rn,&room)&&!gh_bundle_open(pl,pn,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&texture));
- int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};for(unsigned mode=0;mode<8;mode++){
+ int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};for(unsigned mode=0;mode<8+5*GH_EXPECTED_COMBO_SKILLS;mode++){
   gh_heap*heap;C(!gh_heap_create(16*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));gh_scene_at_manager at={0};C(!gh_scene_at_initialize_units_002c0f90(&at,&room,heap,0x100,1));gh_game_scene_tables actors={0};C(!gh_scene_actors_0012e670(&actors,&room));
   gh_game_init_state*init=malloc(sizeof(*init));C(init);gh_game_init_state_initialize(init);gh_boot_work work={0};work.room=0x100;uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_game_title_player player={0};C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));gh_actor_model model={0};int original;C(gh_actor_model_initialize_00149738(&model,&player.view,&work,&pools,&md,&texture,0,0,GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready&&model.part_count==32);
   /* This focused consumer needs canonical32skeletalparts only. Whole model
    * packets/PlayerInit are not fabricated as complete for this test. */
-  raw[0x2ff]=1; /* Original player kind0100, required by typed seek. */ raw[0x570]=raw[0x571]=255;gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,en));bridge backend={0};gh_frame_random random={0};C(!gh_frame_seed_0031ceb8(&random,&init->random,GH_FRAME_CHOP_REFERENCE));backend.bindings=(gh_actor_motion_bindings){.model=&model,.resource=pl,.resource_bytes=pn,.work=&work,.ik_globals=&ik,.sequence_random=&random,.sound=sound,.sound_context=&backend};size_t idle=word(pl+0x28);C(!gh_actor_motion_begin_002a8578(&backend.motion,&backend.bindings,idle,idle,0));uint32_t pc;int ended;C(!gh_actor_motion_step_00157c18(&backend.motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!gh_actor_model_update_hierarchy_00149eb8(&model,GH_STATIC_BINARY32_REFERENCE));
+  raw[0x2ff]=1; /* Original player kind0100, required by typed seek. */ raw[0x570]=raw[0x571]=255;gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,en));bridge backend={0};gh_frame_random random={0};C(!gh_frame_seed_0031ceb8(&random,&init->random,GH_FRAME_CHOP_REFERENCE));backend.bindings=(gh_actor_motion_bindings){.model=&model,.resource=pl,.resource_bytes=pn,.work=&work,.ik_globals=&ik,.sequence_random=&random,.sound=sound,.sound_context=&backend,.effect=record_effect,.context=&backend};size_t idle=word(pl+0x28);C(!gh_actor_motion_begin_002a8578(&backend.motion,&backend.bindings,idle,idle,0));uint32_t pc;int ended;C(!gh_actor_motion_step_00157c18(&backend.motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!gh_actor_model_update_hierarchy_00149eb8(&model,GH_STATIC_BINARY32_REFERENCE));
   uint8_t save[GH_CORE_SAVE_BYTES]={0};
   gh_core_save_view save_view={save,sizeof(save)};
   C(!gh_core_save_system_init(save_view)&&!gh_core_save_game_init(save_view,&work));
   C(word(save+0x1b0)==0&&word(save+0x1d0)>0);
+  backend.bindings.save=save_view;backend.bindings.save_binding_known=1;
   const float rate=1;
   const gh_player_frame_bindings bindings={.player=&player,.work=&work,.init=init,
    .current_player=&player.view,.elf=elf,.elf_bytes=en,.model=&model,.resource=pl,
    .resource_bytes=pn,.rate=&rate,.initialize_motion=begin_motion,.motion_context=&backend,
    .save=save_view,.numeric_policy=GH_CAMERA_NATIVE_BINARY32_REFERENCE};
   if(!mode)check_saved_skill_dispatch(&bindings);
+  if(mode>=8){
+   const batch_clip selected=expected_clip_at((mode-8)/5);
+   const batch_clip *clip=&selected;
+   const unsigned style=(mode-8)%5,blend=clip->blend_override?clip->blend_override:style==3?5:7;
+   memcpy(save+0x1d0+3*0x24,&(uint32_t){3},4);
+   memcpy(save+0x1b0+3*0x24+2*4,&clip->skill,4);
+   memcpy(raw+0x5e0,&(uint32_t){0x30002},4);
+   memcpy(raw+0x5f2,&(uint16_t){style},2);
+   memcpy(raw+0x2f4,&(uint32_t){0xb00},4);
+   backend.alias=2;backend.expected_start=clip->start;backend.expected_blend=blend;backend.block=1;
+   gh_player_square_attack call={0};
+   C(gh_player_square_attack_begin_00126918(&call,&bindings)==GH_PLAYER_FRAME_UNSUPPORTED);
+   gh_player_frame_status begin=gh_player_square_attack_begin_00126918(&call,&bindings);
+   if(begin)fprintf(stderr,"batch begin skill%u style%u status%d frontier%08X\n",clip->skill,style,begin,call.frontier);
+   if(begin){++batch_failures;goto release_fixture;}
+   C(call.stage==2&&call.skill==clip->skill&&backend.begins==2);
+   C(num(raw+0x430)==(clip->start==0x40a00000u?5.0f:clip->start?1.0f:0.0f));
+   const size_t row=clip->rows[style<3?1:style==3?2:3];
+   C(backend.motion.sequence_offset==word(pl+row));
+   C(backend.motion.sequence_valid==(row!=clip->rows[0]));
+   C(!gh_player_square_attack_begin_00126918(&call,&bindings)&&backend.begins==2);
+   unsigned steps=0;
+   do{
+    gh_actor_motion_status status=gh_actor_motion_step_00157c18(&backend.motion,rate,
+      GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+    if(status)fprintf(stderr,"batch step skill%u style%u frame%.3f status%d frontier%08X\n",clip->skill,style,num(raw+0x430),status,pc);
+    if(status){++batch_failures;goto release_fixture;}
+    C(++steps<1000);
+   }while(!ended);
+   ++batch_completed;
+   fprintf(stderr,"batch completed skill%u style%u frames%u sounds%u\n",clip->skill,style,steps,backend.sounds);
+   goto release_fixture;
+  }
+
   const unsigned triangle=mode>=4;
   backend.triangle=triangle;
   if(triangle){
@@ -298,11 +391,13 @@ int main(int argc,char**argv){
   C((triangle?(strike_frames==3&&backend.sounds==2):(strike_frames==2&&backend.sounds==3&&moved))&&fegetround()==modes[mode%4]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
   C(!fesetround(FE_TONEAREST));
   if(!mode)check_native_one_frame_aliases(&bindings,&backend);
+ release_fixture:
   C(!gh_actor_model_release(&model)&&!gh_scene_actors_reset_0012e800(&actors)&&
     !gh_scene_at_units_release(&at)&&!gh_game_room_pools_release(&pools)&&
     !gh_heap_used(heap)&&!gh_heap_destroy(heap));
   free(init);
  }
+ C(!batch_failures&&batch_completed==365);
  C(!memcmp(pl,copy,pn));free(copy);free(elf);free(pl);free(room_bytes);
  puts("PASS actual PL00 neutral Triangle skill29 and Square skill0, original motion, SEQ strike windows and FEnv");
  return 0;

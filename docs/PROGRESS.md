@@ -4,6 +4,34 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## R101 healing and R200 combat / R101 回复道具与 R200 战斗 · 2026-12-02
+
+The updated native CPU build replayed seven recorded controller routes from
+copies of their original saves. In R101 an enemy dropped a healing item;
+Gene collected it at tick 11,858 and his HP rose from 3 to 23. The inventory
+observer read zero keycards on all 11,701 consecutive ticks from 572 to
+12,272. The fight stopped at an enemy’s hit handler with 4 player HP and
+19 enemy HP. An older CPU build picked up a keycard at tick 12,605 on the
+same inputs. Restoring a random draw changes the fight from tick 11,778.
+
+In R200 two hits took Gene from 65 HP to 54 and then 43. A separate Start
+input opened the pause manager, which stopped before drawing the menu. In
+R102 the ordinary Windows build presented 2,190 scene frames and reproduced
+1,904 consecutive keyboard and gameplay records through an enemy attack at
+tick 2,489. The recorded controller route from R102 to R103 also passed,
+entering R103 with 9 HP.
+
+原生 CPU 构建从各自的存档副本回放了七条手柄路线。R101 的敌人掉落回复道具，Gene
+在第 11,858 步拾取，生命从 3 回到 23。第 572 至 12,272 步共有 11,701 次连续库存
+观测，钥匙卡始终为零。中断时 Gene 剩 4 HP，受击的敌人剩 19 HP。旧 CPU 构建用
+同一份输入在第 12,605 步取得过一张卡；恢复原版一次随机取值后，两场战斗从第
+11,778 步开始出现差异。
+
+R200 的两次攻击把 Gene 的生命从 65 先后打到 54 和 43。另一条路线按 Start 打开了
+暂停菜单管理器，流程在绘制菜单前中断。R102 的普通 Windows 主程序呈现了 2,190 个
+场景帧，并连续复现了 1,904 条键盘输入和玩法记录，直到第 2,489 步的敌人攻击。
+单独的 R102 至 R103 手柄回放也通过，到达 R103 时生命为 9。
+
 ## R104 boss contact and device audio / R104 首领受击与设备音频 — 2026-12-02
 
 | Windows run / Windows 实测 | Observed result / 结果 |

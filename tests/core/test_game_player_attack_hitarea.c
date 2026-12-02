@@ -4,6 +4,7 @@
 #include "game_player_child_tail.h"
 #include "game_world_light.h"
 #include "game_actor_external_parent.h"
+#include "player_combo_expected.inc"
 #include <fenv.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -90,29 +91,44 @@ int main(int argc,char**argv){C(argc==3);context c={0};FILE*f=fopen(argv[2],"rb"
  /* The two setters at 1277C0/DC place class 7 before effect 19h. */
  gh_collision_pair_shape cylinder;
  C(!gh_hitarea_node_at(&tail.give_objects[1],0,&node,&cylinder));
- const unsigned kick_ids[]={37,100,101},kick_powers[]={10,20,30};
+
  uint8_t saved_attack[0x24];
  memcpy(saved_attack,actor+0x1660,sizeof(saved_attack));
- for(unsigned skill=0;skill<3;++skill)for(unsigned side=0;side<2;++side){
+ unsigned side_cases=0;
+ for(unsigned group=0;group<sizeof(gh_expected_combo_cases)/sizeof(gh_expected_combo_cases[0]);++group)
+ for(unsigned slot=0;slot<gh_expected_combo_cases[group].count;++slot)
+ for(unsigned side=0;side<2;++side){
+  ++side_cases;
+  const gh_expected_combo_case *c=&gh_expected_combo_cases[group];
+  const struct {unsigned skill,shape,effect,power,cue;} attack={c->skills[slot],c->shape[side],
+      c->effect[side],c->power[slot],c->cue[side]};
+  const int is_cylinder=attack.shape==6||attack.shape==7;
+  const unsigned give=is_cylinder?1:4;
   actor[0x3ac]=(uint8_t)(1u<<side);
-  put(actor+0x5e8,kick_ids[skill]);
-  put(actor+0x1660+4*side,7);
-  put(actor+0x1668+4*side,kick_powers[skill]);
-  put(actor+0x1670+4*side,0x19);
+  put(actor+0x5e8,attack.skill);put(actor+0x1660+4*side,attack.shape);
+  put(actor+0x1668+4*side,attack.power);put(actor+0x1670+4*side,attack.effect);
+  put(actor+0x1678+4*side,0);
+  memcpy(actor+0x1680+2*side,&(uint16_t){attack.cue},2);
   C(!gh_player_attack_hitarea_0010a438(&player.view,tail.give_objects,&frontier));
-  C((w(cylinder.record)&2u)&&!(w(box.record)&2u));
-  C(w(cylinder.record+0x134)==0x3fa66666&&w(cylinder.record+0x138)==0x3e4ccccd);
-  C(w(cylinder.record+0x1f4)==0x3f333333&&w(tail.give_objects[1].bytes+0x4c)==kick_powers[skill]);
-  C(tail.give_objects[1].bytes[0x46]==0x19);
-  C(!gh_hitarea_object_set_active_001fd668(&tail.give_objects[1],0,&frontier));
-  put(actor+0x5e8,99);
-  C(gh_player_attack_hitarea_0010a438(&player.view,tail.give_objects,&frontier)==GH_HITAREA_UNSUPPORTED);
-  C(frontier==0x10a608&&!(w(cylinder.record)&2u));
-  put(actor+0x5e8,kick_ids[skill]);
-  put(actor+0x1670+4*side,7);
-  C(gh_player_attack_hitarea_0010a438(&player.view,tail.give_objects,&frontier)==GH_HITAREA_UNSUPPORTED);
-  C(frontier==0x10a608&&!(w(cylinder.record)&2u));
+  C(!!(w(cylinder.record)&2u)==is_cylinder&&!!(w(box.record)&2u)!=is_cylinder);
+  if(is_cylinder){
+   C(w(cylinder.record+0x134)==0x3fa66666&&w(cylinder.record+0x138)==0x3e4ccccd);
+   C(w(cylinder.record+0x1f4)==(attack.shape==7?0x3f333333u:0x3fc00000u));
+  }else C(w(box.record+0x1f0)==(attack.shape?0x3fe66666u:0x3f333333u));
+  C(w(tail.give_objects[give].bytes+0x4c)==attack.power);
+  C(tail.give_objects[give].bytes[0x46]==attack.effect);
+  C(tail.give_objects[give].bytes[0x44]==attack.cue&&!w(tail.give_objects[give].bytes+0x40));
+  C(!gh_hitarea_object_set_active_001fd668(&tail.give_objects[give],0,&frontier));
+  if(is_cylinder){
+   put(actor+0x5e8,0xff);
+   C(gh_player_attack_hitarea_0010a438(&player.view,tail.give_objects,&frontier)==GH_HITAREA_UNSUPPORTED);
+   C(frontier==0x10a608&&!(w(cylinder.record)&2u));
+   put(actor+0x5e8,attack.skill);put(actor+0x1670+4*side,0xffff);
+   C(gh_player_attack_hitarea_0010a438(&player.view,tail.give_objects,&frontier)==GH_HITAREA_UNSUPPORTED);
+   C(frontier==0x10a608&&!(w(cylinder.record)&2u));
+  }
  }
+ C(side_cases==146);
  memcpy(actor+0x1660,saved_attack,sizeof(saved_attack));
  actor[0x3ac]=3;
  put(actor+0x5e8,0);put(actor+0x1668,3);put(actor+0x1670,7);

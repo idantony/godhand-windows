@@ -190,7 +190,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         const uint32_t previous_player=snapshot.player_handle,previous_hp=snapshot.player_hp;
         gh_startup_host_tick(host);
         if(gh_startup_host_snapshot(host,&snapshot)!=GH_HOST_OK)return fail("scheduler snapshot");
-        if(raw)qa_trace_native_state(snapshot,controls);
+        if(raw)qa_trace_native_state(host,snapshot,controls);
         punch.observe(host,snapshot,controls);
         if(approach_r102&&snapshot.current_room==0x102&&previous_player&&
            snapshot.player_handle==previous_player&&snapshot.player_hp<previous_hp)
@@ -264,9 +264,12 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     const gh_se_attached_failure &voice=snapshot.attached_voice_failure;
     if(voice.frontier&&voice.frontier==snapshot.unavailable_entry)
         std::fprintf(stderr,"CPU_REPLAY_VOICE {\"bank\":%d,\"program\":%d,\"kind\":%u,\"dependency\":%u,"
-            "\"flags\":%u,\"part\":%d,\"update\":%u,\"mode\":%u}\n",voice.bank,voice.program,
+            "\"flags\":%u,\"part\":%d,\"update\":%u,\"mode\":%u,"
+            "\"actor_state_known\":%u,\"actor_state\":%u,\"actor_phase\":%u,\"actor_variant\":%u}\n",
+            voice.bank,voice.program,
             (unsigned)voice.actor_kind,voice.actor_dependency,voice.flags,voice.part_index,
-            (unsigned)voice.during_update,(unsigned)voice.position_mode);
+            (unsigned)voice.during_update,(unsigned)voice.position_mode,(unsigned)voice.actor_state_known,
+            (unsigned)voice.actor_state,(unsigned)voice.actor_phase,(unsigned)voice.actor_variant);
     if(snapshot.effect_frontier&&snapshot.effect_frontier==snapshot.unavailable_entry)
         std::fprintf(stderr,"CPU_REPLAY_EFFECT {\"pc\":\"%08X\",\"emitter_slot\":%u,\"emitter_serial\":%u,"
             "\"mode\":%u,\"class\":%u,\"bank\":%u,\"index\":%u,\"flags\":\"%08X\","

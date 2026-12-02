@@ -1,5 +1,6 @@
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
+#include "game_player_square_attack.h"
 #include "game_actor_motion_ik.h"
 #include "game_actor_inverse.h"
 #include "game_actor_external_parent.h"
@@ -202,6 +203,19 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
     (!start_bits||start_bits==0x41200000u);
 }
 
+int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
+ size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
+{
+ if(b&&b->model&&b->model->root.bytes&&b->model->root.size>=0x300){
+  const uint8_t *p=b->model->root.bytes;
+  if(half(p+0x2fe)==0x100&&b->model->root.original_vtable214==0x41d220&&
+     half(p+0x2f4)==0x0b00&&!p[0x2f6])
+   return flags==0x40u&&gh_player_combo_motion_seek_supported(b,motion,candidate,
+       start_bits,blend_frames);
+ }
+ return gh_actor_motion_seek_start(b,start_bits,blend_frames,flags);
+}
+
 /* Actual 157568 seeds the root tracks at start - motion speed before the
  * first step. Flag 40 copies only the previous translation, in 157B98. */
 static gh_actor_motion_status seed_seek_root(gh_actor_motion *s,uint8_t *p){
@@ -246,7 +260,7 @@ static gh_actor_motion_status begin_motion(gh_actor_motion*s,const gh_actor_moti
  size_t required=direct_initial&&sequence==SIZE_MAX&&!b->ik_globals?0x44c:0x5ac;
  if(b->model->root.size<required)return GH_ACTOR_MOTION_ARGUMENT;
  uint8_t*p=b->model->root.bytes;
- const int seek=gh_actor_motion_seek_start(b,start_frame_bits,blend_frames,flags);
+ const int seek=gh_actor_motion_seek_start_for_motion(b,motion,sequence,start_frame_bits,blend_frames,flags);
  if((flags&~gh_actor_motion_begin_flags(b))||(start_frame_bits&&!seek)||(flags&&!blend_frames))return fail(s,0x157568,flags?flags:start_frame_bits);
  if(blend_frames&&b->model->native_identity!=b->model)return GH_ACTOR_MOTION_ARGUMENT;
  if(blend_frames&&(!b->ik_globals||!b->ik_globals->initialized||(b->model->blend_globals&&b->model->blend_globals!=b->ik_globals)))return fail(s,0x156d70,0);

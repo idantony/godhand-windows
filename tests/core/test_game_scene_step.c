@@ -123,11 +123,39 @@ static void test_live_enemies(gh_game_scene_step_bindings b)
  C(probe.produced==1&&probe.light_attempts==2&&init->enemies[0x538]==4);
  free(init);
 }
+typedef struct {unsigned opens;} pause_probe;
+static gh_scene_step_status pause_call(void *context,uint32_t address,uint32_t argument,uint32_t *frontier)
+{
+ pause_probe *p=context;
+ if(address==0x160020){C(!argument);p->opens++;}
+ *frontier=address;return GH_SCENE_STEP_UNSUPPORTED;
+}
+static void test_start_predicate(gh_game_scene_step_bindings original)
+{
+ static const unsigned phases[]={0,1,2,3,4,127,128,255};
+ gh_game_init_state *init=malloc(sizeof(*init));gh_game_prepare *prepare=malloc(sizeof(*prepare));
+ C(init&&prepare);
+ for(unsigned i=0;i<sizeof(phases)/sizeof(phases[0]);++i)for(unsigned mode=0;mode<2;++mode){
+  *init=*original.init;*prepare=*original.prepare;
+  gh_boot_work work=*original.work;put((uint8_t*)&work+0x1a0,0x200000);
+  put((uint8_t*)&work+0x5e4,0);put((uint8_t*)&work+0x5d8,0);
+  uint8_t bytes[GH_TITLE_PLAYER_BYTES]={0};bytes[0x2f4]=(uint8_t)mode;bytes[0x2f5]=(uint8_t)phases[i];
+  gh_game_title_player player={.ready=1,.view={.bytes=bytes,.size=sizeof(bytes)}};
+  pause_probe probe={0};gh_game_scene_step state={.stage=3};
+  gh_game_scene_step_bindings b=original;b.work=&work;b.init=init;b.prepare=prepare;
+  b.title_player=&player;b.external=pause_call;b.external_context=&probe;
+  C(gh_game_scene_step_002a6690(&state,&b)!=GH_SCENE_STEP_OK);
+  C(probe.opens==(!mode&&phases[i]<4));
+  if(probe.opens)C(state.frontier==0x160020&&state.stage==3&&!state.cooldown_1b0);
+ }
+ free(prepare);free(init);
+}
 int main(int argc,char**argv){gh_disc*d;size_t index,elfn;gh_disc_entry asset;uint8_t*data,*elf;gh_bundle bundle;gh_bundle_entry pfd;gh_heap*heap;gh_game_scene_step step;gh_game_scene_step_bindings b={0};gh_boot_work work={0};gh_game_prepare prepare={0};gh_collision_pairs collision={0};gh_game_scene_tables actors={0};gh_scene_at_manager at={0};gh_game_action_buttons buttons={0};gh_game_event event;uint8_t scalar[0x114]={0},action_flag=255;gh_task_record32 records[16]={0};gh_task_manager scenario={.records=records,.capacity=16,.count=16,.current_index=-1};gh_game_init_state*init=calloc(1,sizeof(*init));C(argc==2&&init);
  C(gh_disc_open(argv[1],&d)==GH_DISC_OK&&gh_disc_find(d,"st0/r020.dat",&index)==GH_DISC_OK&&gh_disc_entry_at(d,index,&asset)==GH_DISC_OK);data=malloc((size_t)asset.size);C(data&&gh_disc_read(d,index,0,data,(size_t)asset.size)==GH_DISC_OK);elfn=(size_t)gh_disc_boot_elf_size(d);elf=malloc(elfn);C(elf&&gh_disc_read_boot_elf(d,0,elf,elfn)==GH_DISC_OK);gh_disc_close(d);
  C(gh_bundle_open(data,(size_t)asset.size,&bundle)==GH_BUNDLE_OK&&gh_bundle_find(&bundle,"PFD",0,&pfd)==GH_BUNDLE_NOT_FOUND);gh_game_scene_step_construct(&step,137,7);step.nearcheck.pair_count=99;gh_scene_nearcheck_reset_0031be78(&step.nearcheck);C(!step.nearcheck.pair_count&&step.nearcheck.cursor==137);C(gh_scene_nearcheck_bind_0031c1d0(&step.nearcheck,NULL)==GH_SCENE_STEP_OK);gh_game_scene_step_case3_cooldown(&step);C(step.cooldown_1b0==15);
  C(gh_heap_create(1024*1024,&heap)==GH_MEM_OK&&gh_collision_pairs_construct_002b8ae0(&collision,heap)==GH_COLLISION_OK&&gh_collision_pairs_initialize_002b8b50(&collision)==GH_COLLISION_OK);C(gh_scene_actors_0012e670(&actors,&bundle)==GH_TABLE_OK&&actors.actors_ready&&!actors.pending_actor_head);C(gh_scene_at_initialize_002c0f90(&at,&bundle)==GH_AT_OK);gh_game_action_buttons_reset_001f72c0(&buttons);C(gh_game_event_from_elf(&event,elf,elfn)==GH_EVENT_OK);
  work.room=0x20;work.phase569=2;work.flags=0x80000000;gh_game_init_state_initialize(init);init->camera.mode=4;b=(gh_game_scene_step_bindings){.work=&work,.init=init,.prepare=&prepare,.collision=&collision,.actors=&actors,.scenario={scalar,sizeof(scalar),&scenario},.event=&event,.scene_at=&at,.action_buttons=&buttons,.cockpit_action_flags_1414=&action_flag,.profile_counter=counter};
+ test_start_predicate(b);
  /* No supplied world/render callbacks: trueprefix reaches the nextcamera
   * frontier; this is not a successful frame or an acknowledgedemptyrenderer. */
  C(gh_game_scene_step_002a6690(&step,&b)==GH_SCENE_STEP_CALLEE&&step.frontier==0x138600);C(step.cooldown_1b0==14&&init->world_time==1&&prepare.global_0061a994==1&&get((uint8_t*)&work+0x610)==0xffff&&action_flag==254&&!step.completed_frames);

@@ -48,6 +48,12 @@ gh_child_status gh_game_children_draw_with_save_map_00160b90(const gh_game_child
 gh_child_status gh_game_children_save_map_route_quads(const gh_game_children *,
     const gh_id_state *,gh_cockpit_radar_quad quads[2],size_t *count,uint32_t *frontier);
 /* Child3 selected by Results (variant 1) and the ordinary Door (variant 2). */
+/* Shared original open prefix for the current kind0 pause/kind3 SaveMap
+ * callers. Success publishes the original manager state, not a ready menu. */
+gh_child_status gh_game_children_open_00160020(gh_game_children *,gh_boot_work *,
+ gh_game_title_player *,unsigned kind,uint8_t selection,uint8_t argument,
+ int *started,uint32_t *frontier);
+
 gh_child_status gh_game_children_save_map_open_variant_00160020(gh_game_children *,
     const gh_save_map_bindings *,unsigned variant,int *started,uint32_t *frontier);
 /* Actual Door SubScrOn(3,2,0x11), sharing the nine-child owner. */

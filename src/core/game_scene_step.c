@@ -266,7 +266,20 @@ gh_scene_step_status gh_game_scene_step_002a6690(gh_game_scene_step*s,const gh_g
  if(s->stage==0){s->profile_752cf0=b->profile_counter(b->profile_context);s->stage=1;}
  if(s->stage==1){if(w(raw+0x594)&0x800){e=call(s,b,0x201be0,0x585038);if(e)return e;}s->stage=2;}
  if(s->stage==2){e=nearcheck(s,b);if(e)return e;s->stage=3;}
- if(s->stage==3){if((w(raw+0x1a0)&0x200000)&&!s->cooldown_1b0&&!(w(raw+0x5e4)&0x2204000)&&!(w(raw+0x5d8)&0x2000000))return fail(s,0x12bab8,GH_SCENE_STEP_UNSUPPORTED,0);
+ if(s->stage==3){
+  if((w(raw+0x1a0)&0x200000)&&!s->cooldown_1b0&&
+     !(w(raw+0x5e4)&0x2204000)&&!(w(raw+0x5d8)&0x2000000)){
+   const gh_game_title_player *player=b->title_player;
+   if(!player||!player->ready||!player->view.bytes||player->view.size<0x2f6)
+    return fail(s,0x12bab8,GH_SCENE_STEP_ARGUMENT,0);
+   const uint8_t *p=player->view.bytes;
+   /* Matched pl00_CkSubScreen: mode0 and signed phase0..3. Unsigned byte
+    * comparison also rejects all negative signed-byte representations. */
+   if(!p[0x2f4]&&p[0x2f5]<4){
+    gh_scene_step_status status=call(s,b,0x160020,0);
+    if(status)return status;
+   }
+  }
   if(s->cooldown_1b0){uint16_t n=(uint16_t)((uint16_t)s->cooldown_1b0-1);s->cooldown_1b0=(int16_t)(n<32768?(int)n:(int)n-65536);}s->profile_752d44=s->profile_752cf0;s->profile_752cfc=b->profile_counter(b->profile_context);s->stage=4;
  }
  while(s->stage>=4&&s->stage<4+sizeof(updates)/sizeof(*updates)){unsigned i=s->stage-4;uint32_t a=updates[i][0];

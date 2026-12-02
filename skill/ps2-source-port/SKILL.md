@@ -336,6 +336,16 @@ record tags and a shared exclusive tick limit to verify an archived replay
 prefix. Its comparison function accepts a live line stream and returns at the
 first difference. Keep the replay runner responsible for the process lifetime,
 input hashes, and terminal-state verification beyond that prefix.
+When several native checks report one original address, keep the diagnostic
+records between the final input and its matching state. Record the failing
+source line and the snapshot used to build the executable. For an update
+that handles an earlier event, also record the actual object, request and
+processing stage. This distinguishes the actor that caused the stop from
+other actors updated in that frame.
+
+After restoring a random draw, compare the original route through its first
+changed draw. Replay the remaining inputs on the corrected build and read
+its inventory and room again. Keep each successful route tied to its build.
 For a tag emitted once per game tick, add `--require-contiguous --from-tick N`.
 This verifies every tick up to the exclusive limit, even when both logs end
 at the same earlier tick. The result identifies the first differing JSON field.

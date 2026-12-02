@@ -73,6 +73,23 @@ finished port or execute guest instructions in the production runtime.
   the [keyboard verification guide](../skill/ps2-source-port/references/ordinary-keyboard.md).
   同一存档可用新手柄输入试走另一条路线。报告记录两份输入的哈希、首个变更节拍，
   以及游戏有没有走到该输入。
+- The CPU replay receipt includes `terminal_source_stops` when the final
+  input and state enclose a diagnostic with the terminal address. Look up
+  its file and line in the source snapshot used to build that executable.
+  When several callers report the same address, this identifies the check
+  that actually ran.
+  当多个调用点报告同一地址时，可从回执的 `terminal_source_stops` 查看最后一个
+  节拍实际触发的检查，再用对应构建的源码快照核对行号。
+  The CPU and Direct3D QA probes share the in-room post-tick inventory
+  observation. Read the on-disk save hashes separately when verifying a save.
+  CPU 与 Direct3D 验证程序共用进房后的逐帧库存观测。验证写档时另查磁盘存档哈希。
+- Run `python -B tools/replay_inventory.py stderr.log` on a finished raw
+  controller replay. The report shows the first and last observed keycard
+  counts, contiguous tick ranges and changes between adjacent observations.
+  A recording without the observer reports `unknown-no-observer`.
+  CPU replay receipts contain the same result in `inventory`.
+  该工具可直接读取已结束的 CPU 或 Direct3D 手柄回放日志，列出库存观测区间与相邻
+  节拍的卡数变化。缺少观测的旧日志会标为未知；CPU 回放回执也包含这份汇总。
 - `tools/freeze-source.py` records immutable authored source and checked worker
   bundles. Build reports fingerprint the exact inputs; staged source can come
   from that verified copy while other workers continue editing.

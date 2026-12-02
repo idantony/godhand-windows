@@ -30,7 +30,8 @@ static inline void qa_trace_raw_pad(uint64_t tick,const gh_native_gamepad_sample
         (unsigned)pad.right_trigger,(unsigned)pad.connected);
 }
 /* Packet serials are simulation observations, never called GPU presentations. */
-static void qa_trace_native_state(const gh_startup_snapshot &s,const gh_native_input_snapshot &i)
+static void qa_trace_native_state(const gh_startup_host *host,const gh_startup_snapshot &s,
+    const gh_native_input_snapshot &i)
 {
     uint32_t xyz[3];std::memcpy(xyz,s.player_world_position,sizeof(xyz));
     std::fprintf(stderr,"QA_NATIVE_STATE {\"tick\":%llu,\"phase\":%u,\"room\":%u,"
@@ -48,5 +49,9 @@ static void qa_trace_native_state(const gh_startup_snapshot &s,const gh_native_i
         s.mc_phase,s.mc_subphase,(unsigned)s.mc_load_mode,(unsigned)s.mc_load_phase,s.mc_present_mask,
         i.raw_held,i.raw_pressed,i.raw_released,(unsigned)i.analog_valid,
         i.analog.axes[0],i.analog.axes[1],i.analog.axes[2],i.analog.axes[3]);
+    gh_qa_r101_resources resources={};
+    if(gh_startup_host_qa_r101_resources(host,&resources))
+        std::fprintf(stderr,"QA_R101_RESOURCES {\"tick\":%llu,\"key_cards\":%d}\n",
+            (unsigned long long)s.ticks,resources.key_cards);
 }
 #endif

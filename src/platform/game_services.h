@@ -156,7 +156,7 @@ gh_game_event_status gh_game_services_bind_event_actor_extra(gh_game_services *,
 /* Read-only native execution diagnostics; counters are not game state. */
 typedef struct {uint64_t player_updates_completed,child_updates_completed,om_updates_completed;
  uint32_t last_move_handle,last_move_entry,player_stage,player_frontier,child_stage,child_frontier;
- uint32_t player_handle,player_state_entry;
+ uint32_t player_handle,player_state_entry,player_frontier_line;
  uint32_t child_forces_complete,child_angles_complete,child_distances_complete,child_finish_complete;
  uint32_t emitter_active,esp_active,emitter_samples;
  uint32_t emitter_slots[4],emitter_banks[4],emitter_kinds[4],emitter_flags[4],emitter_known[4],emitter_types[4];

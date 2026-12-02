@@ -28,10 +28,10 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
 
     const unsigned side = (flags & 1) ? 0 : 1;
     const unsigned shape_class = word(p + 0x1660 + side * 4);
-    const int kick = shape_class == 7 && gh_player_combo_motion_alias(word(p + 0x5e8),37) &&
-        word(p + 0x1670 + side * 4) == 0x19;
-    const int back_circle = shape_class == 6 && word(p + 0x5e8) == 52 &&
-        word(p + 0x1670 + side * 4) == 0x0f;
+    const int known_side=gh_player_combo_motion_shape_supported(word(p+0x5e8),side,
+        shape_class,word(p+0x1670+side*4));
+    const int kick=shape_class==7&&known_side;
+    const int back_circle=shape_class==6&&known_side;
     const int heat = shape_class == 0x17 && player->size > 0x1684 && p[0x1684] == 1 &&
         word(p + 0x1670 + side * 4) == 0x2a && word(p + 0x1668 + side * 4) == 5;
     if (shape_class > 1 && !kick && !back_circle && !heat)

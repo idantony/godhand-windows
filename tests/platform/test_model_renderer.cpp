@@ -1,4 +1,5 @@
 #include "../../src/platform/model_renderer.h"
+#include "../../src/platform/native_effect_sprite.h"
 #include "../../src/platform/disc.h"
 #include "../../src/assets/tm3.h"
 #include "../../src/core/game_effects_trans.h"
@@ -246,6 +247,45 @@ static void wide_triangles(gh_model_renderer*r,const gh_stage_material&m,uint32_
   Surface expected(0x314159,0);C(!gh_model_renderer_begin(r,0x314159,0));C(!gh_model_renderer_draw(r,&s,texture,v.data(),v.size(),indices,3));compare(r,expected,"wideDegenerateCancellation");
  }
 }
+/* Actual R101 t6744 effect44 (ESP142/serial4765), recorded before the
+ * Windows admission guard. Reuse this test's independently decoded R100
+ * material; this is a packet/renderer fixture, not a captured game image. */
+static void r101_flat_gradient(gh_model_renderer *r,uint32_t texture,gh_model_draw_state state)
+{
+ C(gh_native_effect_sprite_primitive(0x2e1a08,0x54));
+ C(gh_native_effect_sprite_primitive(0x2e1a08,0x5c));
+ C(!gh_native_effect_sprite_primitive(0x2e1a08,0x55));
+ C(!gh_native_effect_sprite_primitive(0x2fec38,0x5c));
+ C(gh_native_effect_sprite_primitive(0x2e4e70,0x5b));
+ C(!gh_native_effect_sprite_primitive(0x2e4e70,0x54));
+ C(gh_native_effect_sprite_primitive(0x2ec398,0x54));
+ C(gh_native_effect_sprite_primitive(0x2ec398,0x5c));
+ const int xy[4][2]={{23557,27585},{30688,27702},{23458,35904},{30589,36021}};
+ gh_static_gs_vertex vertices[4]={};
+ for(unsigned i=0;i<4;++i){
+  auto &v=vertices[i];v.xyz_fixed4[0]=xy[i][0];v.xyz_fixed4[1]=xy[i][1];v.xyz_fixed4[2]=1908<<4;
+  v.stq[2]=0.292627692f;v.stq[0]=(i&1)?v.stq[2]:0;v.stq[1]=i<2?v.stq[2]:0;
+  v.rgba[3]=179;
+ }
+ const uint32_t indices[]={0,1,2,2,1,3};
+ state.primitive=0x54;state.test=0x5000d;state.alpha=UINT64_C(0x8000000044);
+ state.frame_mask=0xff000000u;state.z_write=0;state.texture_function=0;
+ state.xy_offset_x16=1792*16;state.xy_offset_y16=1824*16;
+ std::vector<uint8_t> flat(N*4),smooth(N*4);std::vector<uint32_t> flat_z(N),smooth_z(N);
+ C(!gh_model_renderer_begin(r,0x314159,50));
+ C(!gh_model_renderer_draw(r,&state,texture,vertices,4,indices,6));
+ C(!gh_model_renderer_readback(r,flat.data(),flat.size(),flat_z.data(),flat_z.size()));
+ state.primitive=0x5c;
+ C(!gh_model_renderer_begin(r,0x314159,50));
+ C(!gh_model_renderer_draw(r,&state,texture,vertices,4,indices,6));
+ C(!gh_model_renderer_readback(r,smooth.data(),smooth.size(),smooth_z.data(),smooth_z.size()));
+ C(flat==smooth&&flat_z==smooth_z);
+ size_t changed=0;for(size_t i=0;i<N;++i)changed+=flat[i*4]!=0x59;
+ C(changed>0);
+ state.primitive=0x54;vertices[1].rgba[0]=1;
+ C(gh_model_renderer_draw(r,&state,texture,vertices,4,indices,6)==GH_MODEL_GPU_UNSUPPORTED);
+ std::puts("PASS R101 actual t6744 flat54 admission/quad; uniformIIP pixel+Z equivalence and varying-flat rejection");
+}
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));auto bytes=load(d,"st1/r100.dat");gh_disc_close(d);gh_bundle room,scp;gh_bundle_entry e;C(!gh_bundle_open(bytes.data(),bytes.size(),&room)&&!gh_bundle_find(&room,"SCP",0,&e)&&!gh_bundle_open(e.bytes,e.size,&scp)&&!gh_bundle_find(&scp,"TM3",0,&e));gh_tm3_bundle tm3;gh_tm3_picture picture;C(!gh_tm3_open(e.bytes,e.size,&tm3)&&!gh_tm3_member(&tm3,37,&picture)&&picture.width==32&&picture.height==32);
  std::vector<uint8_t>pixels((size_t)picture.width*picture.height*4);C(!gh_tm3_rgba_gs(&picture,pixels.data(),pixels.size()));
  unsigned maxalpha=0;for(size_t i=3;i<pixels.size();i+=4)if(pixels[i]>maxalpha)maxalpha=pixels[i];std::printf("actualmember37 alphaMax%u\n",maxalpha);
@@ -386,6 +426,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  wide_triangles(r,material,texture,state);
  display_texel(r,state);
  effect_packets(r,material,texture,state);
+ r101_flat_gradient(r,texture,state);
  depth_saturation(r,material,texture,state);
  // Resume the former image so the existing final failure guard stays atomic.
  C(!gh_model_renderer_begin(r,0x314159,0));C(!gh_model_renderer_draw(r,&state,texture,carry.data(),carry.size(),indices,3));

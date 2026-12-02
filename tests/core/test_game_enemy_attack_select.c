@@ -5,6 +5,7 @@
 #include <string.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 #include "r200_attack15_vectors.h"
+#include "recovery_26f120_fixture.inc"
 static void matches(const gh_enemy_attack_selection *s,const struct vector *v)
 {
  C(s->row==v->row&&s->power==v->power&&s->shape==v->shape&&s->kind==v->kind&&
@@ -35,6 +36,7 @@ static void em27_distance_draw_boundary(void)
 
 int main(void)
 {
+ recovery_26f120_fixture();
  em27_distance_draw_boundary();
  const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
  const int saved=fegetround();unsigned retries=0,unchanged_far227=0;

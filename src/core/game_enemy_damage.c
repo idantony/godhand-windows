@@ -4,6 +4,9 @@
 #include "frame_state.h"
 #include "game_hitarea_frame.h"
 #include "game_player_targets.h"
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+#endif
 #include <fenv.h>
 #include <math.h>
 #include <string.h>
@@ -22,6 +25,16 @@ static gh_actor_motion_status stop(uint32_t *frontier, uint32_t entry) {
     *frontier = entry;
     return GH_ACTOR_MOTION_UNSUPPORTED;
 }
+
+#ifdef GH_NATIVE_STARTUP_QA
+static gh_actor_motion_status damage_stop_at(uint32_t *frontier, uint32_t entry,
+        const char *caller, unsigned line) {
+    fprintf(stderr, "QA_ENEMY_DAMAGE_STOP {\"file\":\"game_enemy_damage.c\",\"line\":%u,"
+        "\"function\":\"%s\",\"pc\":\"%08X\"}\n", line, caller, (unsigned)entry);
+    return stop(frontier, entry);
+}
+#define stop(frontier, entry) damage_stop_at((frontier), (entry), __func__, __LINE__)
+#endif
 
 static int r100_stamp19(const gh_enemy_actor *enemy, const uint8_t *actor) {
     return word(actor + 0x564) == 0x203 && half(actor + 0x640) == 19 &&
@@ -1733,8 +1746,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if((em27_punch||side_em0f)&&p[0x17bd]==2&&rank>=2)return stop(frontier,0x26ecd0);
         if (!rank || p[0x17bd] != ((boss_recovery||side_em0f) ? 2u : 1u) || !half(p + 0x54a) || (flags & 0x2cu) ||
             (behavior & (opening_pair ? 0x806020u : 0x802020u) & ~ignored) ||
-            (status & 0x80040u) || (p[0x2f4] == 1 && p[0x2f5] == 0x16))
+            (status & 0x80040u) || (p[0x2f4] == 1 && p[0x2f5] == 0x16)) {
+#ifdef GH_NATIVE_STARTUP_QA
+            fprintf(stderr, "QA_ENEMY_HIT_STATE {\"pc\":\"0020A7E0\",\"rank\":%u,"
+                "\"mode\":%u,\"hp\":%u,\"flags\":%u,\"behavior\":%u,\"status\":%u,"
+                "\"state\":%u,\"phase\":%u,\"effect\":%u}\n",
+                (unsigned)rank, (unsigned)p[0x17bd], (unsigned)half(p + 0x54a),
+                (unsigned)flags, (unsigned)behavior, (unsigned)status,
+                (unsigned)p[0x2f4], (unsigned)p[0x2f5], (unsigned)effect);
+#endif
             return stop(frontier, 0x20a7e0);
+        }
         /* Both bosses use 20CAC8 selector0, 20D398 selector2, and 20CD00 selector1.
          * At rank one the original probes decline Give07 and Give12 without MT. */
         const unsigned hit_probe=boss_recovery?2u:(boss_strike||side_em0f)?0u:(unsigned)hit_probe_selector;

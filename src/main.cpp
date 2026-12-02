@@ -16,6 +16,7 @@
 #include "platform/mc_renderer.h"
 #include "platform/ui_fade_renderer.h"
 #include "platform/model_renderer.h"
+#include "platform/native_effect_sprite.h"
 #include "platform/static_world_queue.h"
 #include "platform/shadow_world_packet.h"
 #include "platform/actor_world_queue.h"
@@ -483,7 +484,7 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
         const bool trail=p.original_callee==0x2ec398||p.original_callee==0x2edf70;
         const bool wave=p.original_callee==0x2eaf70;
         const bool aura=p.original_callee==0x2e4e70;
-        if(!p.writes_clamp||p.clamp||!p.writes_tex0||(trail?(p.prim!=0x54&&p.prim!=0x5c):p.prim!=(aura?0x5b:p.original_callee==0x2e1a08?0x5c:0x54))||
+        if(!p.writes_clamp||p.clamp||!p.writes_tex0||!gh_native_effect_sprite_primitive(p.original_callee,p.prim)||
             p.source!=GH_EFFECT_SURFACE_MATERIAL||p.destination!=GH_EFFECT_SURFACE_SCENE_COLOR||
             !p.material||p.tex0!=p.material->source_tex0||
             (trail?p.quad_count>GH_EFFECT_TRANS_QUAD_CAPACITY:
@@ -1452,7 +1453,7 @@ static int run_native_application(int argc,char **argv)
             host_error=gh_startup_host_snapshot(app.host,&app.snapshot);if(host_error!=GH_HOST_OK)break;
             if(trace_native_input)write_native_input_trace(app,input,synthetic_input);
 #ifdef GH_NATIVE_STARTUP_QA
-            if(qa_raw_tape_path)qa_trace_native_state(app.snapshot,input);
+            if(qa_raw_tape_path)qa_trace_native_state(app.host,app.snapshot,input);
 #endif
 #ifdef GH_NATIVE_STARTUP_QA
             if(qa_r003&&!qa_r003_handoff&&app.snapshot.current_room==0x20&&
@@ -1584,6 +1585,12 @@ static int run_native_application(int argc,char **argv)
         app.snapshot.hitarea_hit_kinds[0],app.snapshot.hitarea_hit_kinds[1],app.snapshot.hitarea_hit_kinds[2],app.snapshot.hitarea_hit_kinds[3],
         app.snapshot.hitarea_hit_distance_bits[0],app.snapshot.hitarea_hit_distance_bits[1],app.snapshot.hitarea_hit_distance_bits[2],app.snapshot.hitarea_hit_distance_bits[3]);
     const char *voice_tag=trace_native_input?"NATIVE_ATTACHED_VOICE_FAILURE":nullptr;
+    if(trace_native_input&&app.snapshot.player_frontier_line&&app.snapshot.player_update_frontier&&
+       app.snapshot.player_update_frontier==app.snapshot.unavailable_entry)
+        std::fprintf(stderr,"NATIVE_PLAYER_FRAME_STOP {\"file\":\"game_player_frame.c\",\"line\":%u,"
+            "\"pc\":\"%08X\",\"state_entry\":\"%08X\",\"stage\":%u}\n",
+            app.snapshot.player_frontier_line,app.snapshot.player_update_frontier,
+            app.snapshot.player_state_entry,app.snapshot.player_update_stage);
 #ifdef GH_NATIVE_STARTUP_QA
     if(qa_confirm)voice_tag="QA_ATTACHED_VOICE_FAILURE";
 #endif

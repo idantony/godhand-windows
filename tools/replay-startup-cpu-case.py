@@ -13,6 +13,10 @@ WATCH = Path(__file__).with_name("watch-replay-prefix.py")
 SPEC = importlib.util.spec_from_file_location("live_replay_prefix", WATCH)
 watch = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(watch)
+INVENTORY_SPEC = importlib.util.spec_from_file_location(
+    'replay_inventory', Path(__file__).with_name('replay_inventory.py'))
+inventory_module = importlib.util.module_from_spec(INVENTORY_SPEC)
+INVENTORY_SPEC.loader.exec_module(inventory_module)
 
 
 def digest(path):
@@ -65,7 +69,10 @@ def replay(args):
             or receipt.get("returncode") != 0 or digest(exe) != receipt["executable_sha256"]):
         raise ValueError("CPU executable does not match the fresh successful link receipt")
     card = ref / "profile"
-    expected = {Path(name).as_posix(): value for name, value in launch["card_before"].items()}
+    recorded_card = launch.get("card_before", launch.get("profile_before"))
+    if not isinstance(recorded_card, dict):
+        raise ValueError("recording lacks starting card hashes")
+    expected = {Path(name).as_posix(): value for name, value in recorded_card.items()}
     if not expected or card_files(card) != expected:
         raise ValueError("reference card differs from the recorded starting card")
     tape = Path(original[6])
@@ -140,16 +147,29 @@ def replay(args):
     output_rows = []
     physical_rows = []
     order = watch.PairOrder()
+    stop_records = []
+    inventory = inventory_module.InventoryObserver()
     with stderr.open(encoding="utf-8") as stream:
         for line in stream:
+            if not line.endswith('\n'):
+                raise ValueError('incomplete final replay log line')
             if line.startswith("QA_NATIVE_STATE "):
                 row = watch.state_record(line)
                 order.accept('state', row['tick'])
+                inventory.state(row)
                 output_rows.append(row)
             elif line.startswith("QA_R200_APPLIED "):
                 tick, sample = watch.raw_record(line)
                 order.accept('raw', tick)
+                inventory.raw(tick)
+                stop_records.clear()
                 physical_rows.append([tick - 1, *sample])
+            elif order.pending is not None and line.startswith(
+                    ("QA_PLAYER_FRAME_STOP ", "QA_ENEMY_STOP ", "QA_PLAYER_TAKE_REJECT ",
+                     "QA_ENEMY_DAMAGE_STOP ", "QA_ENEMY_HIT_STATE ")):
+                tag, payload = line.split(" ", 1)
+                stop_records.append((tag, json.loads(payload)))
+            inventory.line(line)
     if (len(physical_rows) != len(output_rows) or
             physical_rows != tape_rows[:len(physical_rows)] or
             any(s["tick"] != i for i, s in enumerate(output_rows, 1)) or
@@ -162,8 +182,13 @@ def replay(args):
                "exit": status, "seconds": comparison["elapsed_seconds"],
                "trace_sha256": digest(stderr), "comparison_sha256": digest(check),
                "card_files_unchanged": len(expected)}
+    summary['inventory'] = inventory.finish()
     if variant_tick is not None:
         summary["changed_input_reached"] = len(physical_rows) >= variant_tick
+    matching_stops = [dict(tag=tag, **record) for tag, record in stop_records
+                      if record.get("pc") == summary["terminal"]["frontier"]]
+    if matching_stops:
+        summary["terminal_source_stops"] = matching_stops
     (trial / "verification.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(f"{len(physical_rows)} samples, terminal {output_rows[-1]['frontier']}, exit {status}")
 

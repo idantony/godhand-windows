@@ -77,6 +77,19 @@ R200 的 Triangle 动作现从原版第 5 帧开始。用旧零钥匙输入回�
 结算。两钥匙回放中的圆圈踢击在第 1,979 个节拍命中，修正后的效果编号为
 0x19，威力为 10。
 
+On the R101 CPU controller recording, restoring the original recovery random
+draw changed the fight at tick 11,778. An enemy dropped a healing item, and
+Gene picked it up at tick 11,858, restoring his HP from 3 to 23. The run
+reached another enemy hit at tick 12,272 with 4 HP and zero keycards.
+On a separate R200 recording, two hits reduced Gene’s HP from 65 to 54
+and then 43. The next enemy attack stopped at tick 1,335.
+
+在 R101 的 CPU 手柄回放中，恢复原版的一次随机取值后，战斗从第 11,778 个节拍
+开始发生变化。敌人掉落回复道具，Gene 在第 11,858 步拾取，生命从 3 回到 23。
+第 12,272 步停在另一名敌人的受击处理，此时 Gene 剩 4 HP，持有 0 张钥匙卡。
+在另一条 R200 录带中，Gene 连挨两次攻击，生命从 65 降到 54，再降到 43。
+随后敌人的一次攻击在第 1,335 步中断。
+
 [Verification details / 验证详情](docs/PROGRESS.md)
 
 ## English

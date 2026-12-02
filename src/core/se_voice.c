@@ -16,7 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #define NONE 255
-struct voice {const uint8_t *sequence_resource;uint8_t sequence_core_ae,sequence_core_aa;gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
+struct voice {const uint8_t *sequence_resource;uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
  gh_se_attached_probe probe;void *probe_context;gh_se_attached_random random;void *random_context;
  uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued;int16_t requested_bank,requested_program;
@@ -2123,6 +2123,9 @@ static int core_enemy_attack_profile(const struct voice *v,int16_t bank,int16_t 
  const int program82=program==0x82;
  const int program84=program==0x84;
  const int aged=program==0xa0;
+ const int sequence_a0=aged&&v->sequence_core_a0&&v->part_index==-1&&
+    gh_enemy_entry_model_is_registered(v->model)&&
+    v->model->enemy_entry->resource.bytes==v->sequence_resource;
  if(!program82&&program!=0x83&&!program84&&program!=0x85&&program!=0x87&&!aged)return 0;
  if(v->model){
   const gh_title_player_view *root=&v->model->root;
@@ -2203,7 +2206,7 @@ static int core_enemy_attack_profile(const struct voice *v,int16_t bank,int16_t 
       (stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23)&&
       ((program==0x83&&state==0x1500)||(program84&&state==0x3400))&&
       actor[0x2f6]==1&&!actor[0x2f7];
-  if(!r101_em02&&!r101_em0f&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee&&!area11&&!em27&&!west_em02&&!wave_em02&&
+  if(!sequence_a0&&!r101_em02&&!r101_em0f&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee&&!area11&&!em27&&!west_em02&&!wave_em02&&
      !em0a_core_attack_source(v,program)&&
      (dependency!=0x200||aged)&&(dependency!=0x203||program84))return 0;
  }else if(!v->combat_profile)return 0;
@@ -2446,8 +2449,8 @@ static int recovery_footing_profile(const struct voice *voice,const uint8_t *row
  const uint8_t *actor=model->root.bytes;
  const int room=model->work->room;
  const uint16_t state=h(actor+0x2f4);
- const int player=player_fall_voice_model(voice)&&
-    (room>=0x100&&room<=0x105)&&state==0x0601;
+ /* 11B5F8 requests the same CORE cue from the PL00 stagger state in each room. */
+ const int player=state==0x0601&&player_fall_voice_model(voice);
  const int gate_guard=room==0x102&&model->root.size>=0x17d0&&
     model->root.original_vtable214==0x4479c8&&h(actor+0x2fe)==0x202&&w(actor+0x564)==0x200&&
     h(actor+0x640)==0x10&&!actor[0x1650]&&state==1&&!actor[0x2f6]&&
@@ -2822,7 +2825,7 @@ static int item_drop_profile(const struct voice *v)
  const int drop=program==0xfa&&(((room==0x101||room==0x102||room==0x103)&&kind==0x3d6)||
     (room>=0x101&&room<=0x103&&kind==0x3c4)||
     (room==0x103&&(kind==0x3d0||kind==0x3c8||kind==0x3d1||kind==0x3d7))||((room==0x101||room==0x102)&&kind==0x3df)||
-    (room==0x101&&(kind==0x3c3||kind==0x3e3||kind==0x3e0))||
+    (room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e3||kind==0x3e0))||
     (room==0x100&&(kind==0x3c4||kind==0x3c8||kind==0x3d6||kind==0x3e0||kind==0x3e1))||
     (room==0x104&&(kind==0x3d6||kind==0x3e0||kind==0x3e1))||(room==0x200&&kind==0x3d9));
  const int collect=program==0xfc&&(room==0x101||room==0x102)&&kind==0x3df&&model->root.bytes[0x2f6]==4;
@@ -4264,7 +4267,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    if(normalized==0xae&&program==0xae)v->sequence_core_ae=1;
    if(origin->source_program==0xaa&&(normalized==0xaa||normalized==0xac||
       normalized==0xb0||normalized==0xb6)&&program==normalized)v->sequence_core_aa=1;
-   if(v->sequence_core_ae||v->sequence_core_aa)v->sequence_resource=origin->resource;
+   if(origin->source_program==0xa0&&!origin->source_bank&&!origin->source_flags&&
+      !origin->variations&&program==0xa0&&h(model->root.bytes+0x2fe)==0x202)
+    v->sequence_core_a0=1;
+   if(v->sequence_core_ae||v->sequence_core_aa||v->sequence_core_a0)v->sequence_resource=origin->resource;
   }
   /* 2CE588 can prime a last-frame cue after the actor has selected its next motion. */
   if(bank==1&&program==17&&part==-1){

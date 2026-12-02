@@ -190,35 +190,45 @@ static gh_id_base *save_map_base(gh_game_children *s)
     return s->pairs[3].native_base;
 }
 
-gh_child_status gh_game_children_save_map_open_variant_00160020(gh_game_children *s,
-    const gh_save_map_bindings *b,unsigned variant,int *started,uint32_t *frontier)
+/* Readable MIT cSubScr_SubScrOn. The existing host callers bind pause0 and
+ * SaveMap3; later active child operations keep their original frontiers. */
+gh_child_status gh_game_children_open_00160020(gh_game_children *s,
+ gh_boot_work *work,gh_game_title_player *player,unsigned kind,uint8_t selection,
+ uint8_t argument,int *started,uint32_t *frontier)
 {
-    if(frontier)*frontier=0;
-    if(!s||!b||!b->work||!started||s->count!=9||(variant!=1&&variant!=2))
-        return GH_CHILD_ARGUMENT;
-    *started=0;
-    uint8_t *w=(uint8_t*)b->work,*p=s->bytes;
-    const uint32_t flags=r32(w+0x5e4);
-    if((flags&UINT32_C(0x30200040))||(b->work->flags&8)||r16(p+0x50))
-        return GH_CHILD_OK;
-    if(!b->player||!b->player->ready||!b->player->view.bytes||b->player->view.size<0x550)
-        return child_stop(frontier,0x2db6b0,GH_CHILD_UNSUPPORTED);
-    s->save_map_room=b->map_room;s->save_map_target=b->target_room;
-    p[0xedc]=0x11;
-    w32(p,0xee0,r32(w+0x5d8));
-    w32(p,0xee4,r32(w+0x5e0));
-    p[0xf15]=1;
-    w32(p,0xee8,3);
-    w32(p,0x48,3);
-    p[0x794]=(uint8_t)variant;
-    w16(p,0x50,1);
-    w32(b->player->view.bytes,0x54c,0x40a00000);
-    w32(w,0x5e4,flags|0x08000000);
-    w32(w,0x5e0,r32(w+0x5e0)|0x02000000);
-    w32(w,0x5d8,r32(w+0x5d8)|0xf8040000u);
-    s->save_map_active=1;
-    *started=1;
-    return GH_CHILD_OK;
+ if(frontier)*frontier=0;
+ if(!s||!work||!started||s->count!=9||(kind!=0&&kind!=3))return GH_CHILD_ARGUMENT;
+ *started=0;
+ uint8_t *w=(uint8_t*)work,*p=s->bytes;
+ const uint32_t flags=r32(w+0x5e4);
+ if((flags&UINT32_C(0x30200040))||(work->flags&8)||r16(p+0x50))return GH_CHILD_OK;
+ if(!player||!player->ready||!player->view.bytes||player->view.size<0x550)
+  return child_stop(frontier,0x2db6b0,GH_CHILD_UNSUPPORTED);
+ p[0xedc]=argument;
+ w32(p,0xee0,r32(w+0x5d8));w32(p,0xee4,r32(w+0x5e0));
+ w32(p,0x48,kind);p[0xf15]=0;
+ p[0x794]=kind==3?selection:0;
+ w16(p,0x50,1);
+ w32(player->view.bytes,0x54c,0x40a00000);
+ w32(w,0x5d8,r32(w+0x5d8)|0xf8040000u);
+ w32(w,0x5e0,r32(w+0x5e0)|0x02000000u);
+ w32(w,0x5e4,flags|0x08000000u);
+ w32(p,0xee8,kind);p[0xf15]++;
+ *started=1;
+ return GH_CHILD_OK;
+}
+
+gh_child_status gh_game_children_save_map_open_variant_00160020(gh_game_children *s,
+ const gh_save_map_bindings *b,unsigned variant,int *started,uint32_t *frontier)
+{
+ if(frontier)*frontier=0;
+ if(!b||(variant!=1&&variant!=2))return GH_CHILD_ARGUMENT;
+ gh_child_status status=gh_game_children_open_00160020(s,b->work,b->player,3,
+     (uint8_t)variant,0x11,started,frontier);
+ if(!status&&*started){
+  s->save_map_room=b->map_room;s->save_map_target=b->target_room;s->save_map_active=1;
+ }
+ return status;
 }
 
 gh_child_status gh_game_children_save_map_open_00160020(gh_game_children *s,

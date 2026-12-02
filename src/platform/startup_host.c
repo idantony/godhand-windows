@@ -1285,6 +1285,12 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
     if(gh_game_services_get_scene_view(h->services,&s))return GH_SCENE_STEP_ARGUMENT;
     gh_game_pl_camera *camera=active_scene_camera(h,s.pl_camera);
     gh_scene_aux_status aux=GH_AUX_OK;
+    if(address==0x160020&&argument==0){
+        int started=0;
+        gh_child_status status=gh_game_children_open_00160020(h->game_children,
+            &h->work,s.title_player,0,0,0,&started,frontier);
+        return status?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
+    }
     if(address==0x125f38&&argument==14&&
        (h->work.room==0x103||h->work.room==0x104||h->work.room==0x200))
         return gh_game_services_roulette_command_00125f38(h->services,argument,frontier);
@@ -3062,6 +3068,7 @@ gh_host_error gh_startup_host_snapshot(const gh_startup_host *h,gh_startup_snaps
         out->player_updates_completed=d.player_updates_completed;out->child_updates_completed=d.child_updates_completed;out->om_updates_completed=d.om_updates_completed;
         out->last_move_handle=d.last_move_handle;out->last_move_entry=d.last_move_entry;out->player_update_stage=d.player_stage;out->child_update_stage=d.child_stage;
         out->player_handle=d.player_handle;out->player_state_entry=d.player_state_entry;out->player_update_frontier=d.player_frontier;
+        out->player_frontier_line=d.player_frontier_line;
         out->child_update_frontier=d.child_frontier;out->child_forces_complete=d.child_forces_complete;out->child_angles_complete=d.child_angles_complete;
         out->child_distances_complete=d.child_distances_complete;out->child_finish_complete=d.child_finish_complete;
         out->emitter_active=d.emitter_active;out->esp_active=d.esp_active;out->emitter_samples=d.emitter_samples;

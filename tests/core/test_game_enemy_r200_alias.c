@@ -167,8 +167,9 @@ static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const g
  if(normal){
   /* Recorded R200 stamp0/EM1A and stamp1/EM02 caller arguments. The
    * existing producer constructs Give geometry, applies 1.2x and publishes. */
-  C(enemy->entry.request.entry_number==(second?1u:0u)&&
-    enemy->entry.request.dependency_kind==(second?0x202u:0x21au));
+  const unsigned stamp=profile==2?0u:1u;
+  C(enemy->entry.request.entry_number==stamp&&
+    enemy->entry.request.dependency_kind==(stamp?0x202u:0x21au));
   put(p+0x1870,second?2:0);put(p+0x1874,second?60:20);
   put(p+0x1878,second?0x3e:0x37);put(p+0x187c,UINT32_MAX);
   memcpy(p+0x1880,&(uint16_t){0},2);
@@ -219,7 +220,7 @@ static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const g
  C(!gh_enemy_ems_r200_take_model(owner,&live->actor->view));
  for(unsigned retry=0;retry<2;retry++){
   C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
-    frame.frontier==0x12c0f8&&frame.damage_stage==4&&frame.pending_damage==(int32_t)damage&&
+    frame.frontier==0x12c0f8&&frame.frontier_line>0&&frame.damage_stage==4&&frame.pending_damage==(int32_t)damage&&
     word(raw+0x548)==boundary_hp&&word(init->heat+4)==boundary_heat&&!probe.sounds&&!probe.aborts);
  }
  init->enemy_actors[boundary_slot]=published_actor;init->enemies[boundary_slot*20+16]=published_byte;enemy->entry.published=published_entry;
@@ -248,7 +249,8 @@ static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const g
  /* Fixed initialized-save fixture: existing damage_hp applies its normal
   * low-rank 0.6 * 0.75 factor to committed 18/28/24/54, independently
   * yielding deductions 8/13/11/24 (not the unscaled Take power). */
- const unsigned expected_hp[]={92,87,89,76};C((hp>>16)==expected_hp[profile]);
+ const unsigned expected_hp[]={92,87,89,76,89};
+ C(profile<sizeof(expected_hp)/sizeof(expected_hp[0])&&(hp>>16)==expected_hp[profile]);
  /* A source can stop being published after HP. Retrying sound keeps HP/score. */
  int slot=enemy->entry.slot;uint8_t old=init->enemies[slot*20+16];init->enemies[slot*20+16]=0;
  C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x126770&&frame.damage_stage==11&&word(raw+0x548)==hp&&word(init->heat+4)==heat&&probe.sounds==2&&probe.aborts==1);
@@ -490,7 +492,10 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
    if(!fixture){
     verify_em0c_take(em0c,&live,&b,&roomBundle,elf,elfBytes,0);
     verify_em0c_take(em0c,&live,&b,&roomBundle,elf,elfBytes,1);
-   }else verify_em0c_take(em0c,&live,&b,&roomBundle,elf,elfBytes,fixture+1);
+   }else{
+    verify_em0c_take(em0c,&live,&b,&roomBundle,elf,elfBytes,fixture+1);
+    if(fixture==2)verify_em0c_take(em0c,&live,&b,&roomBundle,elf,elfBytes,4);
+   }
    static const recovery_cue cues[]={
     {0,0x8d,NULL,92,0x95340,16000},
     {1,0x0b,"se/em1a.ses",9,0x12830,11025},

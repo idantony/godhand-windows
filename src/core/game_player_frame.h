@@ -96,6 +96,7 @@ typedef struct {gh_player_frame_bindings b;uint32_t stage,frontier;uint8_t bound
  gh_player_walk_call walk;
  gh_player_run_call run;
  uint8_t enemy_focus_fallback,enemy_focus_previous,script_wait_phase;
+ uint32_t frontier_line;
 } gh_game_player_frame;
 gh_player_frame_status gh_core_save_game_level_001fa010(gh_core_save_view,
     const void *elf,size_t elf_bytes,unsigned *level);

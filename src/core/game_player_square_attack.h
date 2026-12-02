@@ -13,6 +13,11 @@ typedef struct {
 int gh_player_combo_motion_supported(uint32_t skill);
 /* Only already verified entries of the original switch are aliases. */
 int gh_player_combo_motion_alias(uint32_t skill,uint32_t known_skill);
+int gh_player_combo_motion_shape_supported(uint32_t skill,unsigned side,
+ uint32_t shape,uint32_t effect);
+struct gh_actor_motion_bindings;
+int gh_player_combo_motion_seek_supported(const struct gh_actor_motion_bindings *,
+ size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames);
 /* Original ComboObj_startNext, for skills with a verified native motion binding.
  * Caller already completed the attack target/distance prefix of 10D3A8.
  * On success the same motion owner is ready to advance. */

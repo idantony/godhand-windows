@@ -61,6 +61,60 @@ class RecordedCaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "consumed input"):
             CASE.replay(self.args)
 
+    def test_inventory_summary_and_wrong_room_rejection(self):
+        lines = (self.ref / 'stderr.log').read_text().splitlines()
+        terminal = json.loads(lines[-1].split(' ', 1)[1])
+        terminal['room'] = 257
+        lines[-1] = 'QA_NATIVE_STATE ' + json.dumps(terminal)
+        lines.append('QA_R101_RESOURCES {"tick":3,"key_cards":1}')
+        trace = '\n'.join(lines) + '\n'
+        self.program.write_text('import sys\nsys.stderr.write(' + repr(trace) + ')\nsys.exit(4)\n')
+        CASE.replay(self.args)
+        result = json.loads((self.args.destination / 'verification.json').read_text())
+        self.assertEqual(result['inventory']['last'], {'tick': 3, 'key_cards': 1})
+        self.assertEqual(result['inventory']['observation_count'], 1)
+        self.args.destination = self.root / 'wrong-room'
+        self.program.write_text('import sys\nsys.stderr.write(' +
+                                repr(trace.replace('"room": 257', '"room": 258')) + ')\n')
+        with self.assertRaisesRegex(ValueError, 'same-tick R101'):
+            CASE.replay(self.args)
+
+    def test_reports_only_terminal_tick_stops_with_matching_frontier(self):
+        pc = "0012C0F8"
+        lines = (self.ref / "stderr.log").read_text().splitlines()
+        stop = {"pc": pc, "file": "player.c", "line": 17, "function": "damage"}
+        def marker(tag, fields):
+            return tag + " " + json.dumps(fields)
+        trace = [
+            lines[0], marker("QA_PLAYER_FRAME_STOP", dict(stop, line=2)), *lines[1:5],
+            marker("QA_PLAYER_FRAME_STOP", dict(stop, pc="000000AB")),
+            marker("QA_ENEMY_HIT_STATE", {"pc": pc, "hp": 14}),
+            marker("QA_ENEMY_DAMAGE_STOP", dict(stop, line=51)),
+            marker("QA_PLAYER_FRAME_STOP", stop),
+            lines[5].replace("00000000", pc),
+            marker("QA_ENEMY_STOP", dict(stop, line=99)),
+        ]
+        self.program.write_text("import sys\nsys.stderr.write(" + repr("\n".join(trace) + "\n") + ")")
+        CASE.replay(self.args)
+        result = json.loads((self.args.destination / "verification.json").read_bytes())
+        self.assertEqual(result["terminal_source_stops"], [
+            {"tag": "QA_ENEMY_HIT_STATE", "pc": pc, "hp": 14},
+            dict(stop, line=51, tag="QA_ENEMY_DAMAGE_STOP"),
+            dict(stop, tag="QA_PLAYER_FRAME_STOP"),
+        ])
+
+    def test_player_profile_receipt_requires_original_hashes(self):
+        launch_path = self.ref / "launch.json"
+        launch = json.loads(launch_path.read_bytes())
+        launch["profile_before"] = launch.pop("card_before")
+        launch_path.write_text(json.dumps(launch))
+        CASE.replay(self.args)
+        launch.pop("profile_before")
+        launch_path.write_text(json.dumps(launch))
+        self.args.destination = self.root / "missing"
+        with self.assertRaisesRegex(ValueError, "starting card hashes"):
+            CASE.replay(self.args)
+
     def test_wrong_card_or_outdated_link_is_rejected_before_creating_a_trial(self):
         self.card.write_text("changed")
         with self.assertRaisesRegex(ValueError, "starting card"):

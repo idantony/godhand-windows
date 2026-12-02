@@ -42,6 +42,15 @@ gh_actor_motion_status gh_enemy_em0c_attack_parameters_0021fa24(gh_enemy_entry *
 gh_actor_motion_status gh_enemy_em0c_near_choice_00263214(gh_enemy_entry *,
     float distance_squared,float target_angle,int *chosen);
 
+/* Existing 26F120 leaf; retain this continuation during host callback retry. */
+typedef struct {
+    unsigned phase;
+    gh_motion_sound_request sound;
+} gh_enemy_recovery_call;
+gh_actor_motion_status gh_enemy_recovery_0026f120(gh_enemy_recovery_call *,
+    const gh_title_player_view *,gh_actor_model *,gh_motion_sound_consumer,void *,
+    gh_game_mt *,int *triggered,uint32_t *frontier);
+
 typedef gh_actor_motion_status (*gh_enemy202_player_grab)(void *,const gh_enemy_actor *,unsigned,uint32_t *);
 
 typedef gh_actor_motion_status (*gh_enemy202_devil_spawn)(void *,const gh_enemy_actor *,
@@ -97,6 +106,7 @@ typedef struct {
     uint8_t player_aux_698_known, state1_phase, state71_phase, state71_exit;
     uint16_t reaction_resource_offset;
     gh_motion_sound_request reaction_sound;
+    gh_enemy_recovery_call recovery;
     gh_enemy_ema2_damage_call near_damage;
     gh_enemy_ema2_hit_sound near_sound;
     void *near_sound_context;

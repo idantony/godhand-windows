@@ -1,0 +1,110 @@
+import importlib.util
+import json
+import subprocess
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from replay_inventory import InventoryObserver, summarize
+spec = importlib.util.spec_from_file_location('inventory_test_watch', ROOT / 'tools/watch-replay-prefix.py')
+watch = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(watch)
+
+
+def sample(observer, tick, count=None, room=257):
+    observer.raw(tick)
+    observer.state({'tick': tick, 'room': room})
+    if count is not None:
+        observer.line('QA_R101_RESOURCES ' + json.dumps({'tick': tick, 'key_cards': count}))
+
+
+class InventoryTests(unittest.TestCase):
+    def test_adjacent_changes(self):
+        observer = InventoryObserver()
+        for tick, count in enumerate((0, 0, 1, 0), 1):
+            sample(observer, tick, count)
+        result = observer.finish()
+        self.assertEqual(result['observation_count'], 4)
+        self.assertEqual([c['delta'] for c in result['adjacent_tick_changes']], [1, -1])
+        self.assertEqual(result['continuous_intervals'], [{'first_tick': 1, 'last_tick': 4, 'count': 4}])
+
+    def test_gap_never_infers_change(self):
+        observer = InventoryObserver()
+        sample(observer, 1, 0)
+        sample(observer, 2)
+        sample(observer, 3, 1)
+        result = observer.finish()
+        self.assertEqual(len(result['continuous_intervals']), 2)
+        self.assertEqual(result['adjacent_tick_changes'], [])
+        self.assertEqual(result['unobserved_r101_ticks'], 1)
+
+    def test_missing_observer_unknown(self):
+        observer = InventoryObserver()
+        sample(observer, 1)
+        self.assertEqual(observer.finish()['status'], 'unknown-no-observer')
+
+    def test_invalid_resource_rows(self):
+        for payload in ('{}', '{"tick":1,"key_cards":true}',
+                        '{"tick":1,"key_cards":-1}',
+                        '{"tick":1,"key_cards":0,"key_cards":1}',
+                        '{"tick":2,"key_cards":0}',
+                        '{"tick":1,"key_cards":0,"extra":0}'):
+            with self.subTest(payload=payload):
+                observer = InventoryObserver()
+                sample(observer, 1)
+                with self.assertRaises(ValueError):
+                    observer.line('QA_R101_RESOURCES ' + payload)
+
+    def test_duplicate_wrong_room_and_pending_raw(self):
+        for mode in ('duplicate', 'room', 'pending'):
+            observer = InventoryObserver()
+            sample(observer, 1, 0 if mode == 'duplicate' else None,
+                   room=258 if mode == 'room' else 257)
+            if mode == 'pending':
+                observer.raw(2)
+            with self.assertRaises(ValueError):
+                observer.line('QA_R101_RESOURCES {"tick":1,"key_cards":0}')
+
+    def test_empty_missing_pair_and_noncontinuous(self):
+        with self.assertRaises(ValueError):
+            InventoryObserver().finish()
+        observer = InventoryObserver()
+        observer.raw(1)
+        with self.assertRaises(ValueError):
+            observer.finish()
+        with self.assertRaises(ValueError):
+            observer.raw(2)
+        with self.assertRaises(ValueError):
+            InventoryObserver().raw(2)
+
+    def test_output_cannot_replace_the_observed_trace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'input.log'
+            content = b'QA_R200_APPLIED 0 0 0 0 0 0 0 0 1\n'
+            log.write_bytes(content)
+            result = subprocess.run([sys.executable, '-B', str(ROOT / 'tools/replay_inventory.py'),
+                                     str(log), '--output', str(log)], capture_output=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(b'input replay log', result.stderr)
+            self.assertEqual(log.read_bytes(), content)
+
+    def test_stream_and_truncated_last_line(self):
+        directory = ROOT / '.work/tests'
+        directory.mkdir(parents=True, exist_ok=True)
+        text = ('QA_R200_APPLIED 0 0 0 0 0 0 0 0 1\n'
+                'QA_NATIVE_STATE {"tick":1,"room":257}\n'
+                'QA_R101_RESOURCES {"tick":1,"key_cards":0}\n')
+        with tempfile.TemporaryDirectory(dir=directory) as tmp:
+            path = Path(tmp) / 'stderr.log'
+            path.write_text(text)
+            self.assertEqual(summarize(path, watch)['last']['key_cards'], 0)
+            path.write_text(text.rstrip())
+            with self.assertRaises(ValueError):
+                summarize(path, watch)
+
+
+if __name__ == '__main__':
+    unittest.main()

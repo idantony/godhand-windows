@@ -6907,7 +6907,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
    }
   }else if(kind==0x30a||kind==0x304||kind==0x33f||
       (kind==0x309&&s->b.work->room==0x102&&model->root.original_vtable214==0x4237e8))opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
-  else if(kind==0x363||(s->b.work->room==0x101&&(kind==0x3c3||kind==0x3e0))||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
+  else if(kind==0x363||(s->b.work->room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e0))||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
       ((s->b.work->room==0x100||s->b.work->room==0x104)&&(kind==0x3e0||kind==0x3e1))||(kind>=0x3d3&&kind<=0x3d7))
    opened=gh_effect_create_om_sparkle_begin_00306838(call,position);
   else if(kind==0x305)opened=gh_effect_create_om305_break_begin_001c2ce0(call,position);
@@ -7587,7 +7587,7 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
      enemy->entry.object.view.size>0x17b7&&actor[0x1650]==6&&actor[0x641]==0&&
      u32(actor+0x564)==0x20f&&u32(actor+0x17b4)==50&&
      (actor[0x640]==0x1a||actor[0x640]==0x1b||actor[0x640]==0x22||actor[0x640]==0x23);
- const int wave4_loot=(kind==0x3c3||kind==0x3df)&&s->b.work->room==0x101&&actor&&
+ const int wave4_loot=(kind==0x3c1||kind==0x3c3||kind==0x3df)&&s->b.work->room==0x101&&actor&&
      enemy->entry.object.view.size>=0x1651&&actor[0x1650]==6&&(u32(actor+0x2fc)>>16)==0x202&&
      u32(actor+0x564)==0x227&&((u32(actor+0x640)&0xffffu)==30||(u32(actor+0x640)&0xffffu)==38);
  if(!boss_drop&&!key_drop&&!east&&!side_currency&&!side_grenade_loot&&!wave4_loot&&!r100_west_death_item_enemy(s,enemy,kind)&&!((kind==0x3c4&&(arena||r102_em00_grab_attacker(s,enemy)))||
@@ -7649,12 +7649,28 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   return GH_OBJSTEP_ARGUMENT;
  const int16_t room=s->b.work->room;
  const uint32_t kind=u32(item->bytes+0x2fc)>>16;
- const int full_heal=room==0x103&&kind==0x3d0;
- const int west_held_heal=room==0x100&&item->bytes[0x660]==1&&u32(item->bytes+0x634)==10;
- const int partial_heal=kind==0x3c8&&(room==0x103||west_held_heal);
- const int half_heal=room==0x103&&kind==0x3d1;
+ /* The four health pickups share the full-HP payout, recovery and sound
+  * calls. Each row carries the arguments of its original 1C0678 case. */
+ static const struct health_pickup {
+  uint16_t room,kind;
+  float fraction;
+  int16_t gold,program;
+ } health_items[]={
+  {0x101,0x3c1,0.2f,100,0xd3},
+  {0x100,0x3c8,0.3f,200,0xd2},
+  {0x103,0x3c8,0.3f,200,0xd2},
+  {0x103,0x3d0,1.0f,1000,0xdc},
+  {0x103,0x3d1,0.5f,500,0xdf}
+ };
+ const struct health_pickup *heal=NULL;
+ for(size_t i=0;i<sizeof(health_items)/sizeof(health_items[0]);++i){
+  if(health_items[i].room==room&&health_items[i].kind==kind&&
+     (room!=0x100||(item->bytes[0x660]==1&&u32(item->bytes+0x634)==10))){
+   heal=&health_items[i];
+   break;
+  }
+ }
  const int boss_currency=room==0x103&&kind==0x3d7;
- const int heal=full_heal||partial_heal||half_heal;
  const int roulette_orb=room==0x101&&kind==0x3e0;
  const int key_card=room==0x101&&kind==0x3e3;
  const int road_key=room==0x200&&kind==0x3d9;
@@ -7697,7 +7713,8 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
    count=count>=8?9:count<-1?0:count+1;
    memcpy(save+offset,&count,sizeof(count));
   }else if(roulette_orb?roulette_full:!heal||hp==maximum){
-   const int32_t amount=(premium?2:1)*(roulette_orb?300:full_heal||boss_currency?1000:(half_heal||large_currency)?500:200);
+   const int payout=heal?heal->gold:roulette_orb?300:boss_currency?1000:large_currency?500:200;
+   const int32_t amount=(premium?2:1)*payout;
    int32_t count,money;
    memcpy(&count,save+0x24,4);memcpy(&money,save+0x20,4);
    if(count<0){*frontier=0x1fa750;return GH_OBJSTEP_UNSUPPORTED;}
@@ -7718,15 +7735,16 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   /* 1C0E50 replenishes current HP and clears stagger. */
   if(heal){
    /* 1C0678 truncates the selected fraction before adding it. */
-   const volatile float partial=(float)maximum*(half_heal?0.5f:0.3f);
-   const unsigned healed=full_heal?maximum:(unsigned)hp+(unsigned)partial;
+   const volatile float partial=(float)maximum*heal->fraction;
+   const unsigned healed=(unsigned)hp+(unsigned)partial;
    const uint16_t health=(uint16_t)(healed>maximum?maximum:healed);
    memcpy(player->bytes+0x54a,&health,2);
    w32(player->bytes+0x5f4,0);
   }
   /* Original 13E2F8 returns without drawing. The live HUD consumes +24/+28. */
   const int devil=(u32(player->bytes+0x15f4)&0x1000u)!=0;
-  const int16_t program=full_heal||placed_currency?0xdc:partial_heal?0xd2:half_heal?0xdf:(boss_currency||large_currency)?0xde:(key_card||road_key)?0xd3:0xd4;
+  const int16_t program=heal?heal->program:placed_currency?0xdc:(boss_currency||large_currency)?0xde:
+      (key_card||road_key)?0xd3:0xd4;
   pickup->sound=(gh_motion_sound_request){.model=&s->player_model,.actor=player,
       .bank=devil?2:0,.program=devil?200:program};
   pickup->stage=1;
@@ -8853,6 +8871,7 @@ gh_game_event_status gh_game_services_event_player_clear(gh_game_services*s,cons
 gh_game_services_status gh_game_services_update_diagnostic(const gh_game_services*s,gh_game_update_diagnostic*out){
  if(!s||!out)return GH_SERVICES_ARGUMENT;*out=s->update_diagnostic;
  out->player_stage=s->player_frame.stage;out->player_frontier=s->player_frame.frontier;
+ out->player_frontier_line=out->player_frontier?s->player_frame.frontier_line:0;
  out->player_handle=s->player_factory.complete?s->player_factory.handle:0;
  out->player_state_entry=s->player_frame.state_entry;
  out->child_stage=s->child_update.original.stage;out->child_frontier=s->child_update.original.frontier;

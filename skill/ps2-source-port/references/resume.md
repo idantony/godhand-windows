@@ -3,11 +3,40 @@
 Updated 2026-12-02 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
-The public ordinary R104 combat and Retry milestone is `02d2385`.
+Public checkpoint `82b5d7d` includes the shared attack dispatch and audio
+updates. Its ordinary R104 run reproduced death, Retry and movement from
+`02d2385`. The checkpoint passed 414 native checks and 362 tool tests.
 Local integration for this milestone used
 `E:/godhand_windows/.work/worktrees/r200-entry-wave-checkpoint`. Locate the
 current integration branch with `git worktree list` before editing. The
 dedicated R100 west exit work has its own checkout.
+
+The historical R101 zero-card controller tape acquired its first card at
+tick 12605 in the CPU observer under
+`.work/verification/r101-key-card-trace-proof-20261202`. Its Direct3D
+replay aligned the title audio completion and matched input and gameplay
+up to tick 6744. Admitting the flat primitive passed effect 44; effect 36
+on the same frame still stopped in the renderer. Both device runs are under
+`.work/verification/r101-windows-first-card-20261202`. Use
+`tools/replay_inventory.py` on a finished trace to distinguish observed
+zero cards, adjacent changes and a missing inventory channel.
+After restoring the original 26F120 random draw, R101 first differs at tick
+11778. At 11833 the live enemy requests item 03C1. The corrected CPU
+run under `.work/verification/r101-room-audio-render-pause-integration-20261202`
+records the item healing Gene from 3 to 23 at 11858, then disposal. It
+reaches EM27 stamp 30 at 12272 with 4 HP and zero cards. The older first
+card remains specific to its recorded source and title timing. The R200
+step-back tape passes two registered EM02 hits (65, 54, 43 HP) and stops at
+EM1A attack 00234D30 at 1335. The tested R102 long tape still enters R103
+with 9 HP. The unmodified Windows keyboard comparison at R102 tick 2489
+reaches 0024CCF0 after the verified recovery call.
+
+The skill-switch tests cover 73 IDs in 48 readable case groups. The
+observed saves do not exercise a newly added equipped ID. A normal Start
+sample opens the pause manager at tick 830 and reaches 001601D8 before
+the screen is drawn. The private proofs are
+`.work/verification/pause-menu-dependency-review-20261202` and
+`.work/verification/switch-expected-fixture-refactor-20261202`.
 
 Local checkpoint `f943050` includes the registered R102 grab sound, R200
 motion bindings, and the player combo dispatch shared across rooms. The

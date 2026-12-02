@@ -24,7 +24,13 @@ static float number(uint32_t n){float f;memcpy(&f,&n,4);return f;}
 static void sf(void*p,float f){memcpy(p,&f,4);}
 static float sub(float a,float b){volatile float f=a-b;return f;}
 static float add(float a,float b){volatile float f=a+b;return f;}
-static gh_player_frame_status fail(gh_game_player_frame*s,uint32_t pc,gh_player_frame_status e){s->frontier=pc;return e;}
+static gh_player_frame_status player_frame_failure(gh_game_player_frame *s,uint32_t pc,
+    gh_player_frame_status status,unsigned line)
+{
+    s->frontier=pc;
+    s->frontier_line=line;
+    return status;
+}
 #ifdef GH_NATIVE_STARTUP_QA
 /* A reported original address may be shared by several host checks. */
 static gh_player_frame_status player_fail_at(gh_game_player_frame *s,uint32_t pc,
@@ -35,9 +41,11 @@ static gh_player_frame_status player_fail_at(gh_game_player_frame *s,uint32_t pc
         "\"damage_stage\":%u,\"damage\":%d,\"damage_kind\":%u}\n",
         line,caller,(unsigned)pc,(unsigned)status,(unsigned)s->stage,
         (unsigned)s->damage_stage,(int)s->pending_damage,(unsigned)s->pending_damage_kind);
-    return fail(s,pc,status);
+    return player_frame_failure(s,pc,status,line);
 }
 #define fail(s,pc,status) player_fail_at((s),(pc),(status),__func__,__LINE__)
+#else
+#define fail(s,pc,status) player_frame_failure((s),(pc),(status),__LINE__)
 #endif
 static gh_player_frame_status enemy_focus(gh_game_player_frame *s,float range,float cone,gh_player_target *out)
 {
@@ -1160,15 +1168,26 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      const uint32_t producer=take_model->enemy_entry->request.dependency_kind;
      const uint32_t power=w(take+0x4c);
      if(power>0&&power<=INT32_MAX&&producer==dependency){
-       const int light=producer==0x21a&&s->pending_damage_kind==0x37;
+       const int light=(producer==0x21a||producer==0x202)&&s->pending_damage_kind==0x37;
        const int heavy=producer==0x202&&s->pending_damage_kind==0x3e;
        const uint32_t retained=heavy?power/4u:0u;
        r200_default_take=(light||heavy)&&residual==retained&&
          s->pending_damage==(int32_t)(power-retained);
      }
    }
-   if(source_kind!=0x202&&!arena_hit&&!em14_sphere&&!devil_melee&&!devil_combo&&!r104_strike&&!r200_short&&!r200_em0c&&!r200_default_take)
+   if(source_kind!=0x202&&!arena_hit&&!em14_sphere&&!devil_melee&&!devil_combo&&!r104_strike&&!r200_short&&!r200_em0c&&!r200_default_take){
+#ifdef GH_NATIVE_STARTUP_QA
+    fprintf(stderr,"QA_PLAYER_TAKE_REJECT {\"pc\":\"0012C0F8\",\"room\":%u,\"stamp\":%u,"
+        "\"source_kind\":%u,\"dependency\":%u,\"source_move\":%u,\"phase\":%u,"
+        "\"registered_r200\":%u,\"take_flags\":%u,\"take_kind\":%u,\"take_power\":%u,"
+        "\"take_bank\":%u,\"take_cue\":%u,\"residual\":%u}\n",
+        (unsigned)b->work->room,stamp,source_kind,(unsigned)dependency,source_move,
+        (unsigned)source->bytes[0x2f6],(unsigned)registered_r200,(unsigned)w(take+0x60),
+        (unsigned)half(take+0x46),(unsigned)w(take+0x4c),(unsigned)override_bank,
+        (unsigned)half(take+0x44),(unsigned)residual);
+#endif
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
+   }
    const int em0a_story=source->size>=0x16c8&&b->work->room==0x102&&stamp==2&&
      source->bytes[0x1650]==5&&!w(source->bytes+0x16c4)&&!source->bytes[0x2f7];
    const int em0a_opening=source->size>0x1650&&b->work->room==0x100&&!stamp&&source->bytes[0x1650]==3;

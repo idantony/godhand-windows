@@ -30,6 +30,50 @@ static uint32_t word(const uint8_t *p){uint32_t v;memcpy(&v,p,4);return v;}
 static void put(uint8_t *p,uint32_t v){memcpy(p,&v,4);}
 static uint16_t half(const uint8_t *p){return (uint16_t)(p[0]|((uint16_t)p[1]<<8));}
 static void put_half(uint8_t *p,uint16_t v){memcpy(p,&v,2);}
+gh_actor_motion_status gh_enemy_recovery_0026f120(gh_enemy_recovery_call *call,
+    const gh_title_player_view *actor,gh_actor_model *model,gh_motion_sound_consumer sound,
+    void *context,gh_game_mt *random,int *triggered,uint32_t *frontier)
+{
+    if(frontier)*frontier=0;
+    if(!call||!actor||!actor->bytes||actor->size<0x17d0||!triggered||!frontier)
+        return GH_ACTOR_MOTION_ARGUMENT;
+    uint8_t *p=actor->bytes;
+    *triggered=0;
+    if(call->phase>2)return GH_ACTOR_MOTION_ARGUMENT;
+    if(!call->phase){
+        if((int32_t)word(p+0x5b4)<200)return GH_ACTOR_MOTION_OK;
+        if(!model||!sound){*frontier=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}
+        put(p+0x5b4,0);
+        put(p+0x17cc,0x43160000u);
+        call->sound=(gh_motion_sound_request){.model=model,.actor=actor,.bank=0,.program=0x8c};
+        call->phase=1;
+    }
+    if(call->sound.actor!=actor||call->sound.model!=model)return GH_ACTOR_MOTION_ARGUMENT;
+    if(call->phase==1){
+        if(!sound){*frontier=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}
+        uint32_t handle;
+        const gh_actor_motion_status status=sound(context,&call->sound,&handle,frontier);
+        if(status){if(!*frontier)*frontier=0x2cba48;return status;}
+        p[0x621]=0;
+        call->phase=2;
+    }
+    switch(word(p+0x564)){
+    case 0x227:case 0x228:case 0x229:case 0x22a:case 0x22b:
+    case 0x23a:case 0x243:case 0x24a:case 0x24b:{
+        uint32_t draw;
+        if(!random||gh_game_mt_next_0030f348(random,&draw)){
+            *frontier=0x31cfe0;return GH_ACTOR_MOTION_UNSUPPORTED;
+        }
+        p[0x621]=(uint8_t)(draw&1u);
+        break;
+    }
+    default:break;
+    }
+    *triggered=1;
+    memset(call,0,sizeof(*call));
+    return GH_ACTOR_MOTION_OK;
+}
+
 static float number(uint32_t bits){float v;memcpy(&v,&bits,4);return v;}
 static uint32_t bits(float value){uint32_t v;memcpy(&v,&value,4);return v;}
 static float sub(float a,float b){volatile float v=a-b;return v;}
@@ -98,11 +142,13 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
         "\"pc\":\"%08X\",\"status\":%u,\"stage\":%u,\"ai_pc\":\"%08X\","
         "\"room\":%u,\"stamp\":%u,\"dependency\":%u,\"runtime_dependency\":%u,"
         "\"state\":%u,\"phase\":%u,\"variant\":%u,\"resource_row\":%u,"
-        "\"effect_cursor\":%u}\n",source_line,pc,(unsigned)e,s->stage,s->pending_ai_pc,
+        "\"effect_cursor\":%u,\"death_phase\":%u,\"drop_kind\":%u}\n",
+        source_line,pc,(unsigned)e,s->stage,s->pending_ai_pc,
         entry&&entry->b.work?entry->b.work->room:0,entry?entry->request.entry_number:0,
         entry?entry->request.dependency_kind:0,p?word(p+0x564):0,
         p?half(p+0x2f4):0,p?p[0x2f6]:0,p?p[0x2f7]:0,
-        s->reaction_resource_offset,s->death_effect_cursor);
+        s->reaction_resource_offset,s->death_effect_cursor,
+        (unsigned)s->death_fade_phase,(unsigned)s->death_item);
     return stop(s,pc,e);
 }
 #define stop(s,pc,e) stop_at_source((s),(pc),(e),__LINE__)
@@ -12982,22 +13028,12 @@ rear_reaction:
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->state1_phase=9;
     }
-    if(s->state1_phase==9&&(int32_t)word(p+0x5b4)>199){
-        if(!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun)
-            return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
-        /* 26F120 sets 150 frames before the original CORE 8C call. */
-        put(p+0x5b4,0);
-        put(p+0x17cc,0x43160000u);
-        s->state1_phase=10;
-    }
-    if(s->state1_phase==10){
-        if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(!s->reaction_sound.actor)s->reaction_sound=(gh_motion_sound_request){
-            .model=motion->b.model,.actor=&owner->object.view,.bank=0,.program=0x8c};
-        uint32_t handle;
-        const gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&s->reaction_sound,&handle,&pc);
-        if(status)return stop(s,pc?pc:0x2cba48,status);
-        p[0x621]=0;
+    if(s->state1_phase==9||s->state1_phase==10){
+        int triggered;
+        const gh_actor_motion_status status=gh_enemy_recovery_0026f120(&s->recovery,
+            &owner->object.view,motion->b.model,motion->b.sound,motion->b.sound_context,
+            &init->random,&triggered,&pc);
+        if(status)return stop(s,pc?pc:0x26f120,status);
         s->state1_phase=9;
     }
     if(s->state1_phase==9){
@@ -14993,7 +15029,8 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
         const int opening=r100_opening_death_drop(work,p);
         if(!authored&&!r102_em00_stamp3(work,p)&&
            s->death_item!=0x3c4&&s->death_item!=0x3d0&&!(opening&&(s->death_item==0x3e0||s->death_item==0x3e1))&&
-           !(r101_arena_em27(s->enemy->b.entry.work,p)&&(s->death_item==0x3c3||s->death_item==0x3df))&&
+           !(r101_arena_em27(s->enemy->b.entry.work,p)&&(s->death_item==0x3c3||s->death_item==0x3df||
+             (s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN&&s->death_item==0x3c1)))&&
            (s->death_item!=0x3e0||!r101_arena_em0f(s->enemy)||word(p+0x17b4)!=50)&&
            (s->death_item!=0x3c8||!r103_arena_em0a(&s->enemy->entry)))
             return stop(s,0x30fa98,GH_ACTOR_MOTION_UNSUPPORTED);

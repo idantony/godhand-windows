@@ -705,7 +705,7 @@ int main(int argc,char **argv)
     !gh_actor_model_initialize_00149738(&player_model,&player,&work,&pools,&player_md,&player_tm3,
         0,1,GH_STATIC_BINARY32_REFERENCE,&original)&&original);
  gh_motion_sound_request footing={.model=&player_model,.actor=&player,.bank=0,.program=0x8c};
- const unsigned footing_rooms[]={0x100,0x105};
+ const unsigned footing_rooms[]={0x100,0x105,0x200};
  for(unsigned i=0;i<sizeof(footing_rooms)/sizeof(footing_rooms[0]);i++){
   work.room=footing_rooms[i];
   C(!gh_actor_attached_sound_bind(&source,&binding)&&
