@@ -1802,7 +1802,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  if(c->request.bank==0&&c->request.index==0x35&&c->configuration_nested_scale){
-  if(b->work->room!=0x103||c->count!=4)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  if((b->work->room!=0x102&&b->work->room!=0x103)||c->count!=4)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;i++)
    if(!em0a_grab_impact_row(entry.bytes+16+i*0x2f0,i))
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -2391,7 +2391,7 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  }
  if(w(payload+0x18c)==0x00350000u&&w(payload+0x110)==UINT32_MAX){
   const unsigned part=record[0xbe];
-  if(!view->model->work||view->model->work->room!=0x103||
+  if(!view->model->work||(view->model->work->room!=0x102&&view->model->work->room!=0x103)||
      part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
   for(unsigned i=0;i<4;i++)if(em0a_grab_impact_row(record,i))return 1;
   return 0;

@@ -2086,6 +2086,23 @@ static int r103_grab_attacker(const gh_boot_work *work,const gh_title_player_vie
     attacker->original_vtable214==0x4479c8&&half(p+0x2fe)==0x204;
 }
 
+static int em0a_grab_impact_source(const gh_player_frame_bindings *b)
+{
+ if(r103_grab_attacker(b->work,b->grab_attacker,0x20a))return 1;
+ if(b->work->room!=0x102||!b->grab_attacker||!b->grab_attacker->bytes||
+    b->grab_attacker->size<0x568||w(b->grab_attacker->bytes+0x564)!=0x20a)return 0;
+ /* The grab bound EM02's paired motion at C88 to the player model. The
+  * player consumes its SEQ and owns the emitted effect attachments. */
+ const gh_object_view *resource=&b->grab_resource;
+ const gh_actor_motion *motion=b->model?b->model->motion_owner:NULL;
+ return resource->kind==0x202&&resource->bytes&&resource->file_extent_known&&resource->file_extent>=0xc90&&
+    resource->file_extent<=resource->size&&motion&&motion->b.model==b->model&&
+    motion->b.work==b->work&&motion->bound&&motion->complete&&motion->sequence_valid&&
+    motion->b.resource==resource->bytes&&motion->b.resource_bytes==resource->size&&
+    motion->motion.bytes==resource->bytes&&motion->motion.size==resource->size&&
+    motion->motion.offset==w(resource->bytes+0xc88)&&motion->sequence_offset==w(resource->bytes+0xc8c);
+}
+
 /* Gene's short grab response to original 129718 selector 2. */
 static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
 {
@@ -4884,8 +4901,8 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      const int rise=(entry[1]==0x3e&&mode==UINT32_MAX)||wake_up_effect(s,entry);
      const int grab=entry[1]==0x42&&mode==0&&s->state_entry==0x11c348;
      const int heat_finish=entry[1]==0x28&&mode==0&&s->state_entry==0x1142e0;
-     const int em0a_grab=b->work->room==0x103&&s->state_entry==0x11baf8&&p[0x2f6]==3&&
-       entry[1]==0x35&&mode==UINT32_MAX&&flags==1&&r103_grab_attacker(b->work,b->grab_attacker,0x20a);
+     const int em0a_grab=s->state_entry==0x11baf8&&p[0x2f6]==3&&
+       entry[1]==0x35&&mode==UINT32_MAX&&flags==1&&em0a_grab_impact_source(b);
      const int boss_throw=b->work->room==0x103&&s->state_entry==0x11d4b0&&
        p[0x2f6]==1&&p[0x2f7]==1&&entry[0]==0x6c&&entry[1]==0x3b&&mode==UINT32_MAX&&flags==1;
      const int roulette_launch=(b->work->room==0x100||b->work->room==0x103||b->work->room==0x104||b->work->room==0x200)&&s->state_entry==0x112a48&&
