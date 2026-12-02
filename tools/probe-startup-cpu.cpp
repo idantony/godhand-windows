@@ -436,13 +436,13 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
 
 int main(int argc,char **argv)
 {
-    const bool raw_new_game=argc==7&&!std::strcmp(argv[5],"--raw-new-game-tape");
+    const bool raw_new_game=(argc==7||argc==10)&&!std::strcmp(argv[5],"--raw-new-game-tape");
     const bool raw_r200=(argc==7||argc==8||argc==10)&&!std::strcmp(argv[5],"--raw-r200-tape");
     const bool raw_input=raw_r200||raw_new_game;
-    const bool wait_title_audio=raw_r200&&argc>=8&&!std::strcmp(argv[7],"--qa-wait-title-finite-audio");
+    const bool wait_title_audio=raw_input&&argc>=8&&!std::strcmp(argv[7],"--qa-wait-title-finite-audio");
     if((argc==8||argc==10)&&!wait_title_audio)return fail("finite audio wait requires raw tape");
     gh_qa_title_audio_checkpoint audio_checkpoint={};
-    if(wait_title_audio)audio_checkpoint={583,0x200};  // Historical two-key R200 replay.
+    if(wait_title_audio&&raw_r200)audio_checkpoint={583,0x200};  // Historical two-key R200 replay.
     std::vector<gh_native_gamepad_sample> raw;
     if(raw_input&&!qa_load_tick_pad_tape(argv[6],raw))return fail("raw tape validation");
     const bool walk_r102=argc==6&&!std::strcmp(argv[5],"--r102-walk");
@@ -459,7 +459,7 @@ int main(int argc,char **argv)
     const bool pad_tape=(argc==7||post_victory)&&!std::strcmp(argv[5],"--pad-tape");
     if(argc!=5&&!controlled_r003&&!pad_tape&&!load_r102&&!raw_input){
         std::fprintf(stderr,"Usage: probe-startup-cpu <ISO> <FFmpeg> <profile path> <max ticks> "
-            "[--raw-new-game-tape TAPE | --raw-r200-tape TAPE [--qa-wait-title-finite-audio [TICK ROOM]] | --r003-controlled | --r105-jump | --r102-walk | --r102-approach | --r102-save | --r102-title-load [frames | --r102-approach] | --pad-tape CSV [--after-victory-frames N]]\n");
+            "[--raw-new-game-tape TAPE [--qa-wait-title-finite-audio TICK ROOM] | --raw-r200-tape TAPE [--qa-wait-title-finite-audio [TICK ROOM]] | --r003-controlled | --r105-jump | --r102-walk | --r102-approach | --r102-save | --r102-title-load [frames | --r102-approach] | --pad-tape CSV [--after-victory-frames N]]\n");
         return 2;
     }
     QAR100PadTape tape;

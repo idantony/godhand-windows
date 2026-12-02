@@ -58,7 +58,9 @@ int main(void){
  source.channels=1;f=fresh(99);C(gh_qa_wait_finite_title(&source,1,&io,3,&out)==GH_QA_FINITE_TIMEOUT);C(out.pending==1&&out.timed_out&&out.elapsed_ms==3&&f.polls==4&&f.sleeps==3);no_host_advance(&f);
  f=fresh(0);f.device_ok=0;C(gh_qa_wait_finite_title(&source,1,&io,3,&out)==GH_QA_FINITE_DEVICE);C(f.polls==1&&!f.sleeps);no_host_advance(&f);
  f=fresh(0);C(gh_qa_wait_finite_title(NULL,0,&io,3,&out)==GH_QA_FINITE_OK);C(!out.pending&&!f.polls&&!f.sleeps);C(gh_qa_wait_finite_title(&source,1,&io,0,&out)==GH_QA_FINITE_ARGUMENT);C(gh_qa_wait_finite_title(&source,1,&io,3001,&out)==GH_QA_FINITE_ARGUMENT);no_host_advance(&f);
- const gh_qa_title_audio_checkpoint r200={583,0x200}, r102={553,0x102};
+ const gh_qa_title_audio_checkpoint r200={583,0x200}, r102={553,0x102}, r100={445,0x100};
+ C(gh_qa_title_audio_boundary(r100,445,0x20,0x100,4,0,0));
+ C(!gh_qa_title_audio_boundary(r100,448,0x20,0x100,5,2,1));
  C(gh_qa_title_audio_boundary(r200,583,0x20,0x200,4,0,0));
  C(!gh_qa_title_audio_boundary(r200,584,0x20,0x200,4,0,0));
  C(!gh_qa_title_audio_boundary(r200,583,0x200,0x200,4,0,0));

@@ -388,3 +388,25 @@ through the recorded tick count. The reference contains observed Windows state, 
 HP, position and scene serial. Its pad samples are the exported equivalents. A recorded
 native frontier can be reproduced in this workflow. Present counts come from the original window.
 
+
+### CPU finite title-audio acceleration
+
+`replay-ordinary-input-cpu.py --finite-title-audio TICK ROOM` opts into a single
+real finite-source drain at an already observed title-state4/phase0 checkpoint,
+before sound-exit begins. For the recorded ordinary empty-card R100 route the
+verified checkpoint is `445 0x100`; its original sound-exit read occurs at448.
+The existing QA host waits at most3000ms for actual queued finite mono sources,
+without advancing host ticks, RNG, input, engine nodes, or manufacturing readiness.
+The ordinary executable and game logic have no new control. The probe accepts
+`--raw-new-game-tape TAPE --qa-wait-title-finite-audio TICK ROOM`; the new raw mode
+requires both explicit values. Historical raw-R200 defaults remain compatible.
+
+Use the same authenticated source, raw input, port states, Movie0 and actual
+sound-exit recording and compare every raw/state field including RNG. The tool
+requires one successful bounded gate/readback and the normal strict comparison;
+wrong context, timeout, remaining queued sources or changed engine count fail.
+It cannot be combined with `--window-cadence`. A different title choice, source
+set, Movie0 schedule or checkpoint needs its own strict verification. If this
+real readiness strategy diverges, retain the recording and use the existing
+full cadence; do not shift input ticks or fabricate ready values. This option
+only removes wall-clock pacing; it does not imply more gameplay progress.

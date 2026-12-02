@@ -298,3 +298,21 @@ class OrdinaryReplay(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FiniteTitleReadback(unittest.TestCase):
+    def test_explicit_checkpoint(self):
+        self.assertEqual(tool.finite_title_checkpoint(['445','0x100'],2115),(445,256))
+        self.assertIsNone(tool.finite_title_checkpoint(None,2115))
+        for value in (['0','256'],['445','32'],['2115','256'],['-1','256'],['445','65536']):
+            with self.assertRaises(ValueError): tool.finite_title_checkpoint(value,2115)
+        with self.assertRaises(ValueError): tool.finite_title_checkpoint(['445','256'],2115,True)
+
+    def test_physical_readback_and_rejections(self):
+        text='QA_REAL_FINITE_AUDIO_GATE tick=445 room=32 next=256 state=4 phase=0 sound_exit_begun=0\nQA_REAL_FINITE_AUDIO_WAIT tick=445 status=0 sources=5 pending=0 elapsed_ms=1875 timed_out=0 engine_nodes_before=5 engine_nodes_after=5\n'
+        with tempfile.TemporaryDirectory() as d:
+            log=Path(d)/'stderr.log';log.write_text(text)
+            self.assertEqual(tool.finite_title_readback(log,(445,256))['wait']['pending'],0)
+            for bad in ('',text+text,text.replace('pending=0 ',''),text.replace('pending=0','pending=0 pending=0'),text.replace('pending=0','pending=1'),text.replace('timed_out=0','timed_out=1'),text.replace('status=0','status=5'),text.replace('elapsed_ms=1875','elapsed_ms=3001'),text.replace('engine_nodes_after=5','engine_nodes_after=0'),text.replace('sources=5','sources=0'),text.replace('state=4','state=5')):
+                log.write_text(bad)
+                with self.assertRaises(ValueError): tool.finite_title_readback(log,(445,256))

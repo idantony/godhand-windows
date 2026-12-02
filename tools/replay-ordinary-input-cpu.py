@@ -176,6 +176,49 @@ def compare(reference, actual, source_frontier):
     return comparison, classification
 
 
+def finite_title_checkpoint(value, ticks, cadence=False):
+    if value is None:
+        return None
+    require(not cadence, 'finite title wait and full window cadence are separate strategies')
+    require(len(value) == 2, 'finite title checkpoint needs tick and destination room')
+    tick, room = value
+    require(tick.isdecimal() and not tick.startswith('0'), 'positive decimal checkpoint tick required')
+    require(0 < int(tick) < ticks, 'checkpoint must precede the final sample')
+    try:
+        target = int(room, 16 if room.startswith('0x') else 10)
+    except ValueError as error:
+        raise ValueError('invalid checkpoint destination room') from error
+    require((room.isdecimal() or (room.startswith('0x') and room[2:] and
+            all(c in '0123456789abcdefABCDEF' for c in room[2:]))) and
+            0 <= target <= 65535 and target != 0x20, 'invalid checkpoint destination room')
+    return int(tick), target
+
+
+def finite_title_readback(log, checkpoint):
+    def rows(tag):
+        result = []
+        for line in Path(log).read_text().splitlines():
+            if line.startswith(tag + ' '):
+                fields = [item.split('=') for item in line[len(tag)+1:].split()]
+                require(all(len(f) == 2 and f[1].isdecimal() for f in fields), 'malformed finite wait readback')
+                require(len({f[0] for f in fields}) == len(fields), 'duplicate finite wait readback')
+                result.append({k:int(v) for k,v in fields})
+        return result
+    gate, waits = rows('QA_REAL_FINITE_AUDIO_GATE'), rows('QA_REAL_FINITE_AUDIO_WAIT')
+    require(len(gate) == len(waits) == 1, 'expected one finite title gate and wait')
+    tick, room = checkpoint
+    require(gate[0] == dict(tick=tick,room=0x20,next=room,state=4,phase=0,sound_exit_begun=0),
+            'finite title gate context differs')
+    wait = waits[0]
+    require({'tick','status','pending','timed_out','sources','elapsed_ms',
+             'engine_nodes_before','engine_nodes_after'} <= wait.keys(), 'incomplete finite wait readback')
+    require(wait['tick'] == tick and wait['status'] == wait['pending'] == wait['timed_out'] == 0 and
+            0 < wait['sources'] <= 64 and wait['elapsed_ms'] <= 3000 and
+            wait['engine_nodes_before'] == wait['engine_nodes_after'],
+            'finite title audio did not drain physically without advancing the engine')
+    return dict(gate=gate[0],wait=wait)
+
+
 def run(args):
     require(math.isfinite(args.idle_timeout) and args.idle_timeout > 0, 'positive idle timeout required')
     reference = args.reference.resolve()
@@ -187,6 +230,7 @@ def run(args):
     tape = reference / 'input.txt'
     samples = cpu.tape_samples(tape)
     require(len(samples) == baseline.end == source['ticks'], 'export tape/reference length differs')
+    checkpoint = finite_title_checkpoint(getattr(args, 'finite_title_audio', None), len(samples), args.window_cadence)
     port_path = reference / 'window-port.txt' if 'window-port.txt_sha256' in source else None
     ports = window_ports(port_path, len(samples)) if port_path else None
     movie = cpu.movie0.recorded_movie_polls(process_path.with_name('stderr.log'), required=True)
@@ -203,6 +247,8 @@ def run(args):
     movie_path.write_bytes(movie)
     cmd = [str(executable), str(args.iso.resolve()), str(args.ffmpeg.resolve()), str(profile),
            str(len(samples)), '--raw-new-game-tape', str(tape)]
+    if checkpoint:
+        cmd += ['--qa-wait-title-finite-audio', str(checkpoint[0]), str(checkpoint[1])]
     environment = os.environ.copy()
     # Do not inherit another case's replay schedules or input injection.
     for name in list(environment):
@@ -220,6 +266,7 @@ def run(args):
                   snapshot=str(args.snapshot.resolve()), cpu_receipt=str(args.cpu_receipt.resolve()),
                   main_receipt=str(args.main_receipt.resolve()), card_before={},
                   profile_mount='present-empty', profile_identity_before=profile_identity,
+                  finite_title_audio_checkpoint=checkpoint,
                   window_cadence_requested=args.window_cadence, test_volume_percent=10,
                   movie_poll_schedule=str(movie_path), movie_poll_schedule_sha256=cpu.digest(movie_path),
                   comparison_policy='all raw/state fields from tick1; no ignored fields', **waits)
@@ -330,6 +377,8 @@ def run(args):
                   port_reports[0]['ticks'] == len(raw) and
                   port_reports[0]['changes'] == port_changes(ports[:len(raw)]),
                   'CPU window port ticks/changes readback differs'))
+        if checkpoint:
+            result['finite_title_audio'] = check(lambda: finite_title_readback(stderr, checkpoint))
         result['comparison_classification'] = classification
         if result['errors']:
             result['status'] = 'validation-failed'
@@ -343,6 +392,8 @@ def main():
     for name in ('reference', 'cpu-receipt', 'main-receipt', 'snapshot', 'iso', 'ffmpeg', 'destination'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--window-cadence', action='store_true', help='pace CPU at30000/1001 and verify readback')
+    parser.add_argument('--finite-title-audio', nargs=2, metavar=('TICK', 'ROOM'),
+                        help='drain actual finite title sources once (max3s), only at an observed checkpoint')
     parser.add_argument('--idle-timeout', type=float, default=90)
     args = parser.parse_args()
     try:
