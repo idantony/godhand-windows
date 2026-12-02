@@ -2673,8 +2673,9 @@ int gh_effect_slide_camera_emitter_is_bound(const gh_game_effects *owner,const g
  return v&&v->payload&&v->payload_size==0x260&&v->initialized&&
     v->actor==v->selector&&!v->model&&!v->part&&
     v->record.bytes&&v->record.size==0x2f0&&!w(v->payload+0x110)&&v->payload[0x1ec]==0xff&&
-    w(v->payload+0x18c)==0x00180058u&&r103_em0a_slide_row(v->record.bytes,0x18,0)&&
-    (r103_em0a_effect_actor(v->actor)||r100_slide_actor(v->actor)||r100_slide_source_bound(owner,v));
+    w(v->payload+0x18c)==0x00180058u&&
+    (r103_em0a_effect_actor(v->actor)||r100_slide_actor(v->actor)||r100_slide_source_bound(owner,v))&&
+    r103_em0a_slide_row(v->record.bytes,0x18,0);
 }
 
 int gh_effect_r103_slide_camera_emitter_is_bound(const gh_effect_emitter_view *v)
