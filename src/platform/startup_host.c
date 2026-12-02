@@ -247,6 +247,7 @@ struct gh_startup_host {
     gh_game_system_menu system_menu;
     gh_game_scene_exit scene_exit;
     gh_sound_scene_exit sound_exit;
+    gh_sound_warm_start warm_sound;
     gh_soft_reset soft_reset;int soft_reset_active,soft_reset_sound_started;uint64_t soft_reset_boundary;
 #ifdef GH_NATIVE_STARTUP_QA
     gh_qa_title_audio_checkpoint qa_title_audio_hold;
@@ -3127,6 +3128,28 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
    detail=gh_mc_module_unload_002ae5e8(save_owns?save:load,&h->mc_bindings,frontier);
    if(detail)result=detail==GH_MC_TASK_BUSY?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
   }
+ }else if(pc==0x2c9f58){
+  gh_sound_exit_status sound=GH_SOUND_EXIT_OK;
+  if(!h->warm_sound.owner)sound=gh_sound_scene_exit_bind(&h->sound_exit,&h->sound_scene,h->bgm,h->voices);
+  if(!sound)sound=gh_sound_warm_start_002c9f58(&h->warm_sound,&h->sound_exit,&h->event_audio,h->disc,h->continuation.muted);
+  if(sound){
+   detail=h->warm_sound.detail?h->warm_sound.detail:(int)sound;
+   *frontier=h->warm_sound.frontier?h->warm_sound.frontier:pc;
+   result=sound==GH_SOUND_EXIT_BUSY||sound==GH_SOUND_EXIT_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+  }else{
+   /* Cold host setup opts in after configuring the decoder. Shutdown
+    * revoked that capability; re-enable it only after warm init completes. */
+   detail=gh_bgm_event_enable_output(h->bgm);
+   if(detail){*frontier=0x2ca220;result=GH_RESET_FAILED;}
+  }
+#ifdef GH_NATIVE_STARTUP_QA
+  uint32_t core=0,player=0,music=0;
+  gh_audio_startup_ready(h->audio,&core,&player,&music);
+  fprintf(stderr,"QA_SOFT_RESET_WARM_SOUND {\"tick\":%llu,\"stage\":%u,\"frontier\":\"%08X\",\"banks\":[%u,%u,%u],\"closed\":[%u,%u,%u],\"group\":%d,\"muted\":%d}\n",
+   (unsigned long long)h->ticks,(unsigned)h->warm_sound.stage,*frontier,core,player,music,
+   (unsigned)h->sound_control.room_heaps[0].closed,(unsigned)h->sound_control.room_heaps[1].closed,
+   (unsigned)h->sound_control.startup_heap.closed,h->sound_scene.sound_group130,(int)h->continuation.muted);
+#endif
  }else if(pc==0x200ac0){
   if(!h->disc||h->dvd.disc!=h->disc)result=GH_RESET_FAILED;
   else gh_dvd_jobs_init(&h->dvd,h->disc);
@@ -3272,6 +3295,8 @@ gh_host_phase gh_startup_host_tick(gh_startup_host *h)
 #ifdef GH_NATIVE_STARTUP_QA
         trace_soft_reset_owners(h,"QA_TITLE_SOFT_RESET_BEGIN");
 #endif
+        h->soft_reset=(gh_soft_reset){0};h->warm_sound=(gh_sound_warm_start){0};
+        h->soft_reset_boundary=0;h->soft_reset_sound_started=0;
         h->soft_reset_active=1;return soft_reset_advance(h);
     }
 #ifdef GH_NATIVE_STARTUP_QA
