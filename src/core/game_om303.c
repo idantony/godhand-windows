@@ -33,7 +33,7 @@ static gh_scene_placement_status initialize_fragments(gh_om303_state*s,gh_om_obj
  if(s->stage==3){if(s->sphere_created){const uint32_t center[3]={0,ceramic?0x3f800000:0,0};uint32_t frontier=0;int index;gh_hitarea_status he=gh_hitarea_add_sphere_001fdaf0(&s->sphere_unit,b->shapes,p+0x80,center,ceramic?0x3f800000:0x40400000,&index,&frontier);if(he)return fail(s,frontier?frontier:0x1fdaf0,GH_PLACE_UNSUPPORTED);half(s->sphere_unit.bytes,0x46,ceramic?0x32:0x2e);put(s->sphere_unit.bytes,0x4c,0);
   /*1FD668(false) traversesnewUnit's ownlist, only itsjust-createdsphere. A
    * genuinefullpool/fallback -1 result hasno newnode andtheloopisempty. */
-  if(!ceramic&&index>=0){const uint8_t*record;gh_collision_pair_shape shape;uint32_t*mask;if(gh_hitarea_node_at(&s->sphere_unit,0,&record,&shape)||gh_collision_pair_shape_mode_pointer(&shape,&mask))return fail(s,0x1fd668,GH_PLACE_UNSUPPORTED);*mask&=~2u;}
+  if(!ceramic&&gh_hitarea_object_set_active_001fd668(&s->sphere_unit,0,&frontier))return fail(s,frontier?frontier:0x1fd668,GH_PLACE_UNSUPPORTED);
  }
  s->stage=4;}
  if(ceramic&&s->stage==4&&s->sphere_created){
