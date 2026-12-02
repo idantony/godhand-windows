@@ -5402,10 +5402,10 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
               frame.substate67_motion.release_previous==(word(actor+0x564)==0x200));
         CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
         memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
-        if(stamp==5){
-            /* Real AT02 EM03 can release mode6 to mode0 before 262AA8.
+        if(stamp==4||stamp==5){
+            /* Real AT02 EM02/EM03 can release mode6 to mode0 before 262AA8.
              * Its canonical descriptor still owns the common near checks. */
-            for(unsigned trial=0;trial<6;++trial){
+            for(unsigned trial=0;trial<7;++trial){
                 memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
                 memcpy(actor+0x2f4,&(uint32_t){0x00020000},4);memset(actor+0x16c4,0,4);
                 memcpy(actor+0x16d0,&(uint32_t){0x04200402},4);memcpy(actor+0x16d4,&(uint32_t){0x08000000},4);
@@ -5414,6 +5414,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 const uint32_t published=entry->entry.published;
                 const gh_enemy_request request=entry->entry.request;
                 const gh_actor_model *identity=entry->entry.initialize.model.model.native_identity;
+                if(trial==6)memcpy(actor+0x2f4,&(uint32_t){0x00010000},4);
                 if(trial==1)entry->entry.published=0;
                 if(trial==2)entry->entry.request.appearance=1;
                 if(trial==3)memcpy(actor+0x6ec,&(uint32_t){1},4);
@@ -5422,7 +5423,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 frame=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46};
                 CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
                 const gh_actor_motion_status near=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
-                if(!trial){
+                if(!trial||trial==6){
                     if(near)fprintf(stderr,"releasedEM03 near status%d pc%08X sub%u\n",near,frame.frontier,frame.substate67_stage);
                     CHECK(!near&&frame.original_returned&&word(actor+0x2f4)==0x1300);
                     const gh_game_mt once=init->random;uint8_t snapshot[sizeof(before)];memcpy(snapshot,actor,sizeof(snapshot));
@@ -5455,6 +5456,25 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 word(actor+0x5f4)==120+chase_draw%60u&&!memcmp(&chase_rng,&init->random,sizeof(chase_rng)));
             memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
             puts("PASS released formation EM03 selector06 canonical row660/664, release previous, oneMT/hold90->89 then original home-range return13/6");
+            /* Within actual melee range, reuse the normal dep202/203 selector. */
+            memcpy(actor+0x2f4,&(uint32_t){0x1500},4);memset(actor+0x16c4,0,4);
+            memcpy(actor+0x618,&(uint32_t){0x3fa5a77d},4);memset(actor+0x3ac,0,2);
+            memcpy(actor+0x5a8,&(float){1},4);
+            entry->motion.motion.b.sound=record_stamp19_attack_sound;entry->motion.motion.b.sound_context=entry;
+            gh_game_mt strike_rng=saved_rng;uint32_t strike_draw;CHECK(!gh_game_mt_next_0030f348(&strike_rng,&strike_draw));
+            unsigned strike_heat;CHECK(!gh_core_save_game_level_001fa010(b->entry.save,elf,elf_size,&strike_heat));
+            const unsigned strike_row=strike_draw%3u==2?0x6b0:strike_heat>1&&strike_draw%3u!=1?0x6f4:0x6a4;
+            frame=(gh_enemy202_move){.stage=10};
+            CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
+            const gh_actor_motion_status strike=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
+            if(strike)fprintf(stderr,"released formation strike status%d pc%08X row%X phase%u\n",strike,frame.frontier,frame.reaction_resource_offset,actor[0x2f6]);
+            CHECK(!strike&&frame.original_returned&&frame.pending_ai_pc==0x21a538&&actor[0x2f6]==1&&
+                frame.reaction_resource_offset==strike_row&&frame.substate67_motion.motion_offset==word(entry->entry.resource.bytes+strike_row)&&
+                word(actor+0x1870)==2&&word(actor+0x1874)==(strike_draw%3u==2?60:20)&&
+                word(actor+0x1878)==(strike_draw%3u==2?0x3e:0x37)&&word(actor+0x187c)==UINT32_MAX&&
+                !(word(actor+0x1880)&0xffffu)&&!memcmp(&strike_rng,&init->random,sizeof(strike_rng)));
+            memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+            puts("PASS actual released formation dep202/203 melee selector, canonical row/shape2/power/kind/default cue, exactly oneMT");
         }
         if(stamp==4){
             /* Corrected replay: active AT02 EM02 has released home_mode0
