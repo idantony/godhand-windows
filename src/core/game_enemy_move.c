@@ -2218,6 +2218,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
         !r101_em27_run_tail&&
         !r101_em27_return&&!registered_turn_return&&!registered_unarmed_return&&
+        !(s->pending_ai_pc==0x23c620&&mode==0x6c00&&p[0x2f6]==1&&
+          registered_unarmed16_owner(s,p)&&p[0x1864]<=1)&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
         !r103_arena_boss(&enemy->entry)&&!r101_box&&!r101_scenery_6b&&!r101_gate_guard&&!r102_route_runner(work,p)&&!r105_exchanged_enemy(work,p)&&
         !r102_east_em27(work,p)&&!gh_enemy203_is_r104_entry(&enemy->entry.request,work->room)&&!r200)
@@ -7202,7 +7204,8 @@ static int is_unarmed_default_recovery(const gh_enemy202_move *s, const uint8_t 
           half(p + 0x2fe) == 0x202) ||
          /* 43AEE0's dependency0202 entry is the original default six-row
           * branch. Its typed owner/resource contract is shared with EM00. */
-         (six_c && entry->request.dependency_kind == 0x202 && word(p + 0x564) == 0x202)) &&
+         (six_c && entry->request.dependency_kind == 0x202 && word(p + 0x564) == 0x202)||
+         (six_c && registered_unarmed16_owner(s,p))) &&
         half(p + 0x2f4) == (six_c ? 0x6c00 : 0x6b00) &&
         p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && !word(p + 0x6ec) &&
         !held && !room_weapon;
