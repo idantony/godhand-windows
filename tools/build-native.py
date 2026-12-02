@@ -329,6 +329,7 @@ def main():
         ("game-enemy-near", "tests/core/test_game_enemy_near.c", "iso"),
         ("game-enemy-r200-live-recoil", "tests/core/test_game_enemy_r200_live_recoil.c", "none"),
         ("game-enemy-first-damage", "tests/core/test_game_enemy_first_damage.c", "iso"),
+        ("game-r103-counter-timer", "tests/core/test_game_r103_counter_timer.c", "none"),
         ("game-enemy-r104-ordinary", "tests/core/test_game_enemy_r104_ordinary.c", "iso"),
         ("game-enemy-motion", "tests/core/test_game_enemy_motion.c", "iso"),
         ("game-enemy-2ad", "tests/core/test_game_enemy_2ad.c", "iso"),

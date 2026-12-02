@@ -1,0 +1,97 @@
+#include "game_enemy_damage.h"
+#include "game_enemy_row2.h"
+#include "game_hitarea_internal.h"
+#include <fenv.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define C(x) do{if(!(x)){fprintf(stderr,"FAIL%d dep%X rank%u skip%u seed%u %s\n",__LINE__,dependency,rank,skip,seed,#x);exit(1);}}while(0)
+static unsigned dependency,rank,skip,seed;
+static uint32_t word(const void *p){uint32_t n;memcpy(&n,p,4);return n;}
+static void put(void *p,uint32_t n){memcpy(p,&n,4);}
+static void half(void *p,uint16_t n){memcpy(p,&n,2);}
+/* Independent integer binary32 chop oracle for the positive CVT.S.W,
+ * power-of-two scaling and ADD.S. No native floating operations/FEnv. */
+static uint32_t timer_bits(unsigned base,uint32_t draw,int jitter){
+ uint64_t n=(uint64_t)base<<29;
+ if(jitter){uint32_t x=draw>>1;unsigned top=0;for(uint32_t v=x;v>>=1;)++top;
+  if(top>23)x=(x>>(top-23))<<(top-23);n+=x;}
+ unsigned top=0;for(uint64_t v=n;v>>=1;)++top;
+ return ((top-29+127)<<23)|((uint32_t)(n>>(top-23))&0x7fffffu);
+}
+typedef struct {gh_game_init_state *init;gh_game_mt before_sound;const gh_actor_model *model;
+ const gh_title_player_view *actor;unsigned calls;int blocked;} probe;
+static gh_actor_motion_status sound(void *opaque,const gh_motion_sound_request *request,
+ uint32_t *handle,uint32_t *frontier){probe *p=opaque;++p->calls;
+ C(!memcmp(&p->before_sound,&p->init->random,sizeof(p->before_sound)));
+ C(request->model==p->model&&request->actor==p->actor&&!request->part&&
+   !request->bank&&request->program==0x7c&&!request->argument7&&!request->argument8);
+ *handle=0;*frontier=p->blocked?0x2cba48:0;
+ return p->blocked?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_OK;
+}
+static void fixture(gh_enemy_actor *enemy,gh_game_init_state *init,gh_boot_work *work,
+ uint8_t raw[0x1980],gh_title_player_view *player,uint8_t player_raw[GH_TITLE_PLAYER_BYTES],probe *observed){
+ memset(enemy,0,sizeof(*enemy));memset(raw,0,0x1980);memset(player_raw,0,GH_TITLE_PLAYER_BYTES);
+ gh_game_init_state_initialize(init);C(!gh_game_object_pool_reset_001fdea8(init));
+ C(!gh_title_player_construct_00107e40(player_raw,GH_TITLE_PLAYER_BYTES,player));half(player_raw+0x2fe,0x100);
+ enemy->entry.object.view=(gh_title_player_view){.bytes=raw,.size=0x1980,.alias_f0=raw+0xb0,.original_vtable214=0x4479c8};
+ *work=(gh_boot_work){0};work->room=0x103;enemy->entry.b.work=work;enemy->entry.b.init=init;
+ enemy->entry.request=(gh_enemy_request){.object_kind=0x204,.dependency_kind=(uint16_t)dependency,
+  .entry_number=(uint8_t)(dependency==0x20a?4:dependency-0x214),.appearance=(uint8_t)(dependency==0x20a?24:15),.flags=0x14000000};
+ C(gh_enemy204_is_r103_entry(&enemy->entry.request,work->room));
+ put(raw+0x564,dependency);half(raw+0x2fe,0x204);put(raw+0x214,0x4479c8);
+ half(raw+0x640,enemy->entry.request.entry_number);raw[0x1650]=enemy->entry.request.appearance;
+ int original;uint32_t pc;C(!gh_hitarea_object_create_001fe218(init,&enemy->entry.object.view,0,&enemy->hitareas.units[0],&original,&pc)&&original);
+ enemy->hitareas.created[0]=1;gh_hitarea_object *body=&enemy->hitareas.units[0];
+ half(body->bytes+0x46,7);put(body->bytes+0x60,1);init->hitarea_native->last_hit_actors[body->index]=player;
+ gh_actor_model *model=&enemy->entry.initialize.model.model;model->root=enemy->entry.object.view;
+ *observed=(probe){.init=init,.model=model,.actor=&enemy->entry.object.view,.blocked=1};
+ enemy->motion.motion.b=(gh_actor_motion_bindings){.model=model,.work=work,.sound=sound,.sound_context=observed};
+ gh_game_mt_seed_0030f2b0(&init->random,seed);
+}
+int main(int argc,char **argv){
+ if(argc>2)return 2;const int bosses=argc==2&&!strcmp(argv[1],"boss");const int em0a=argc==2&&!strcmp(argv[1],"em0a");
+ const unsigned deps[]={0x20a,0x214,0x215},seeds[]={123,7,0xdeadbeef};
+ const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));gh_game_init_state *init=malloc(sizeof(*init));
+ gh_boot_work work;uint8_t raw[0x1980],player_raw[GH_TITLE_PLAYER_BYTES];gh_title_player_view player;probe observed;unsigned cases=0;
+ C(enemy&&init);
+ for(unsigned d=0;d<3;d++){dependency=deps[d];if((bosses&&!d)||(em0a&&d))continue;
+  for(rank=1;rank<=5;rank++)for(skip=0;skip<2;skip++)for(unsigned s=0;s<3;s++)for(unsigned m=0;m<4;m++){
+   seed=seeds[s];fixture(enemy,init,&work,raw,&player,player_raw,&observed);
+   const unsigned normal[]={40,30,20,20,15},boss[]={10,8,6,6,5};
+   gh_game_mt expected=init->random;uint32_t draw=0,reset;
+   if(!skip&&rank<5)C(!gh_game_mt_next_0030f348(&expected,&draw));observed.before_sound=expected;
+   const uint32_t sentinel=0x7fc12345u,expected_timer=skip?sentinel:timer_bits((d?boss:normal)[rank-1],draw,rank<5);
+   put(raw+0x173c,sentinel);put(raw+0x16d0,0x04000002u|(skip?0x2000u:0));
+   put(raw+0x17c4,0x12345678);half(raw+0x17c8,0xabcd);half(raw+0x17ca,0x7654);raw[0x17bf]=0xa5;
+   gh_enemy202_hit_call call={.phase=15};uint32_t pc;
+   C(!fesetround(modes[m])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
+   for(unsigned retry=0;retry<2;retry++){
+    C(gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x2cba48);
+    C(call.phase==42&&word(raw+0x173c)==expected_timer&&word(raw+0x2f4)==0x01006900u);
+    C(!memcmp(&init->random,&expected,sizeof(expected))&&raw[0x17bf]==0xa5&&word(raw+0x17c4)==0x12345678&&word(raw+0x17c8)==0x7654abcdu);
+    C(fegetround()==modes[m]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
+   }
+   observed.blocked=0;C(!gh_game_mt_next_0030f348(&expected,&reset));
+   C(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&!pc&&call.phase==5&&observed.calls==3);
+   C(!memcmp(&init->random,&expected,sizeof(expected))&&raw[0x17bf]==reset%3&&word(raw+0x17c4)==UINT32_MAX&&word(raw+0x17c8)==0x76540000u);
+   C(word(raw+0x173c)==expected_timer&&word(raw+0x16d0)==(0x04000002u|(skip?0x2000u:0)));
+   C(fegetround()==modes[m]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
+   C(!fesetround(FE_TONEAREST));C(!gh_game_object_pool_release_001fdfa8(init,&pc));cases++;
+  }
+ }
+ /* Existing host admission boundaries are retained, even when flag2000 is set. */
+ dependency=0x214;rank=1;skip=1;seed=123;
+ for(unsigned fault=0;fault<7;fault++){
+  fixture(enemy,init,&work,raw,&player,player_raw,&observed);put(raw+0x16d0,0x2000);put(raw+0x173c,0x7fc12345);
+  gh_game_mt before=init->random;gh_enemy202_hit_call call={.phase=15};uint32_t pc;
+  if(fault==0)work.room=0x102;if(fault==1)enemy->entry.request.flags=0;
+  if(fault==2)put(raw+0x564,0x215);if(fault==3)enemy->entry.request.object_kind=0x202;
+  if(fault==4)enemy->entry.request.entry_number=1;if(fault==5)rank=0;if(fault==6)rank=6;
+  C(gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x274238);
+  C(!observed.calls&&!memcmp(&before,&init->random,sizeof(before))&&word(raw+0x173c)==0x7fc12345);
+  C(!gh_game_object_pool_release_001fdfa8(init,&pc));rank=1;
+ }
+ free(init);free(enemy);printf("PASS R103 counter timer %u cases: dep20A vs214/215 all ranks1..5,3seeds,4FEnv,2000 skip,2 cue pauses, exact MT order/widths and7 retained admission rejects; typed continuation fixture, not gameplay replay\n",cases);return 0;
+}

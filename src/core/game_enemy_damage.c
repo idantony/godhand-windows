@@ -1415,8 +1415,11 @@ static gh_actor_motion_status em0a_counter_00274238(gh_enemy202_hit_call *call,
     gh_game_mt *random=&enemy->entry.b.init->random;
     if(call->phase==EM0A_COUNTER_START){
         if(!(word(p+0x16d0)&0x2000u)){
-            static const float cooldown[]={0,40,30,25,25,15};
-            float delay=cooldown[rank];
+            /* Original447130 dispatch: EM0A ->27428C/447320,
+             * EM14/15 ->274310/447340. Their rank tables differ. */
+            static const float em0a_cooldown[]={0,40,30,20,20,15};
+            static const float boss_cooldown[]={0,10,8,6,6,5};
+            float delay=(word(p+0x564)==0x20a?em0a_cooldown:boss_cooldown)[rank];
             if(rank<5){
                 gh_game_mt next=*random;
                 uint32_t draw;
