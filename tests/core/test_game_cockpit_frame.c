@@ -7,7 +7,7 @@
 #include "../../src/assets/tim2.h"
 #include "../../src/core/id_texture_polygon.h"
 #define C(x) do{if(!(x)){fprintf(stderr,"FAIL%d %s\n",__LINE__,#x);exit(1);}}while(0)
-typedef struct {gh_id_draw_job jobs[512];size_t count;int calls;int ids[12];gh_cockpit_fan fan;unsigned fan_count,sound_count,sound_program,fade_count,retry_count;int fail_id,fail_once;} queue;
+typedef struct {gh_id_draw_job jobs[512];size_t count;int calls;int ids[12];gh_cockpit_fan fan;unsigned fan_count,sound_count,sound_program,fade_count,retry_count,title_count;int title_fail_once;int fail_id,fail_once;} queue;
 static gh_id_error enqueue(void*p,gh_id_base*b,uint32_t*f){queue*q=p;gh_id_frontier frontier={0};size_t n=0;if(q->calls>=12)return GH_ID_CAPACITY;
  if(q->fail_once&&b->id==q->fail_id){q->fail_once=0;*f=0x2aac28;return GH_ID_CAPACITY;}
  gh_id_error e=gh_id_jobs_collect_visible(b,q->jobs+q->count,512-q->count,&n,&frontier);if(e){*f=frontier.address;return e;}q->count+=n;q->ids[q->calls++]=b->id;return GH_ID_OK;
@@ -19,6 +19,8 @@ static gh_id_error game_over_fade(void *p,uint32_t *frontier)
 {queue*q=p;(void)frontier;++q->fade_count;return GH_ID_OK;}
 static gh_id_error game_over_retry(void *p,uint32_t *frontier)
 {queue*q=p;(void)frontier;++q->retry_count;return GH_ID_OK;}
+static gh_id_error game_over_return_title(void *p,uint32_t *frontier)
+{queue*q=p;++q->title_count;if(q->title_fail_once){q->title_fail_once=0;*frontier=0x2be998;return GH_ID_UNSUPPORTED;}*frontier=0;return GH_ID_OK;}
 static void put(uint8_t*p,uint32_t n){memcpy(p,&n,4);}
 static uint32_t word(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 int main(int argc,char**argv){
@@ -103,6 +105,25 @@ int main(int argc,char**argv){
  C(gh_game_cockpit_trans_001410a8(s,&work,&cb)==GH_ID_UNSUPPORTED&&gh_game_cockpit_frontier(s)==0x2be980);
  cb.game_over_retry=game_over_retry;
  C(!gh_game_cockpit_trans_001410a8(s,&work,&cb)&&!raw[0x23bc]&&q.retry_count==1&&init->continue_count==1);
+ /* Drive a second real menu to No; never forge the opaque cockpit fields. */
+ put((uint8_t*)&work+0x1a0,0);q=(queue){0};
+ C(!gh_game_cockpit_trans_001410a8(s,&work,&cb));
+ for(unsigned i=0;i<80&&raw[0x92]!=1;i++){q=(queue){0};C(!gh_game_cockpit_trans_001410a8(s,&work,&cb));}
+ C(raw[0x92]==1&&raw[0x90]==1);
+ q=(queue){0};put((uint8_t*)&work+0x1a0,0x04000000);
+ C(!gh_game_cockpit_trans_001410a8(s,&work,&cb)&&!raw[0x90]);
+ q=(queue){0};put((uint8_t*)&work+0x1a0,0x10000000);
+ C(!gh_game_cockpit_trans_001410a8(s,&work,&cb)&&raw[0x92]==2&&init->continue_count==1);
+ put((uint8_t*)&work+0x1a0,0);
+ for(unsigned i=0;i<40&&raw[0x23bc]==1;i++){q=(queue){0};C(!gh_game_cockpit_trans_001410a8(s,&work,&cb));}
+ C(raw[0x23bc]==2&&!raw[0x90]);
+ C(gh_game_cockpit_trans_001410a8(s,&work,&cb)==GH_ID_UNSUPPORTED&&
+   gh_game_cockpit_frontier(s)==0x2be980&&q.retry_count==0);
+ cb.game_over_return_title=game_over_return_title;q.title_fail_once=1;
+ C(gh_game_cockpit_trans_001410a8(s,&work,&cb)==GH_ID_UNSUPPORTED&&
+   gh_game_cockpit_frontier(s)==0x2be998&&raw[0x23bc]==2&&q.title_count==1&&q.retry_count==0);
+ C(!gh_game_cockpit_trans_001410a8(s,&work,&cb)&&!raw[0x23bc]&&
+   q.title_count==2&&q.retry_count==0&&init->continue_count==1);
  free(init);
  C(!gh_game_cockpit_destroy(s));gh_id_runtime_destroy(r);free(m);free(l);
  printf("PASS real language39runs/roomreset R020140E58 singleID17Move; all11widget drawbranches realqueue %zu jobs +33vertexfan; missingbindings frontiers, no replay/FEnv\n",jobs);return 0;

@@ -2065,11 +2065,13 @@ static gh_id_error game_over_trans(gh_game_cockpit *s,const uint8_t *w,const gh_
   return GH_ID_OK;
  }
  if(s->fields[0x23bc]==2){
-  /* Case2 sets Main5. On retry, 2BE980 initializes only a local view
-   * and 2BE998 is not taken. The chosen room and yaw remain unchanged. */
-  if(!s->fields[0x90]||!c||!c->game_over_retry)return frame_stop(s,0x2be980);
+  /* Case2 shares Main5 teardown. Retry keeps the selected room/pose;
+   * No follows the original2BE998 title jump, through its own host binding. */
+  if(!c)return frame_stop(s,0x2be980);
+  gh_id_error (*chosen)(void *,uint32_t *)=s->fields[0x90]?c->game_over_retry:c->game_over_return_title;
+  if(!chosen)return frame_stop(s,0x2be980);
   uint32_t f=0;
-  gh_id_error result=c->game_over_retry(c->context,&f);
+  gh_id_error result=chosen(c->context,&f);
   if(result){s->frontier=f?f:0x2be980;return result;}
   s->fields[0x23bc]=0;
   return GH_ID_OK;

@@ -298,6 +298,31 @@ static gh_id_error scene_game_over_retry(void *context,uint32_t *frontier)
  h->work.flags&=~8u;
  return GH_ID_OK;
 }
+/* Original14137C's ordinary No route reuses the loaded RoomJmpTbl and
+ * canonical Main5 exit. It must not take Retry's04000000 checkpoint arm. */
+static gh_id_error scene_game_over_return_title(void *context,uint32_t *frontier)
+{
+ gh_startup_host *h=context;
+ if(!h||h->game_loop.work!=&h->work||h->game_loop.game_state[0]!=4||!(h->work.flags&8)){
+  if(frontier)*frontier=0x2be980;return GH_ID_ARGUMENT;
+ }
+ uint32_t save_flags;memcpy(&save_flags,h->save_bytes+0x14,4);
+ if(save_flags&0x04000000u){if(frontier)*frontier=0x2be998;return GH_ID_UNSUPPORTED;}
+ if(!h->game_assets_loaded||!h->game_assets.room_jump.pointer){
+  if(frontier)*frontier=0x2be998;return GH_ID_ARGUMENT;
+ }
+ float position[3],yaw;
+ if(gh_game_room_jump_set_next_pose_002be998(&h->work,h->game_assets.room_jump.pointer,
+     h->game_assets.room_jump_size,0x20,0,position,&yaw)){
+  if(frontier)*frontier=0x2be998;return GH_ID_UNSUPPORTED;
+ }
+ /* The existing pose helper leaves2BEA88/94's pending-room tail to callers. */
+ uint8_t *work=(uint8_t *)&h->work;const uint16_t next=0x20;
+ memcpy(work+0x5b4,&next,2);work[0x5ba]=0;
+ h->game_loop.game_state[0]=5;memset(h->game_loop.game_state+1,0,3);
+ h->work.flags598|=0x40u;h->work.flags&=~8u;
+ if(frontier)*frontier=0;return GH_ID_OK;
+}
 static gh_id_error scene_game_over_fade(void *context,uint32_t *frontier)
 {
  gh_startup_host *h=context;
@@ -1428,7 +1453,8 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
             .save={h->save_bytes,sizeof(h->save_bytes)},.fan=scene_cockpit_fan,.radar=scene_cockpit_radar,
             .scenario_mode14=s.scenario_bytes_size>0x14?s.scenario_bytes+0x14:NULL,
             .game_over_sound=scene_game_over_sound,.game_over_fade=scene_game_over_fade,
-            .game_over_timeout=scene_game_over_timeout,.game_over_retry=scene_game_over_retry,.rank_sound=scene_cockpit_rank_sound};
+            .game_over_timeout=scene_game_over_timeout,.game_over_retry=scene_game_over_retry,
+            .game_over_return_title=scene_game_over_return_title,.rank_sound=scene_cockpit_rank_sound};
         gh_id_error e=address==0x140e58?gh_game_cockpit_move_00140e58(s.cockpit,&h->work,&callbacks):gh_game_cockpit_trans_001410a8(s.cockpit,&h->work,&callbacks);
         if(e&&frontier)*frontier=gh_game_cockpit_frontier(s.cockpit);
         return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
@@ -3036,6 +3062,29 @@ gh_host_phase gh_startup_host_tick(gh_startup_host *h)
     if(h->phase==GH_HOST_RUNNING && h->startup_returned) {
         for(i=0;i<4;++i)if(h->records[i].running)active=1;
         if(!active)h->phase=h->error==GH_HOST_ENTRY_UNAVAILABLE?GH_HOST_FRONTIER:GH_HOST_COMPLETE;
+    }
+    /* Original30AF88 handles the return-to-title soft restart after the
+     * actual frame/task/audio work. Its30B420 host service is not implemented;
+     * stop before running Main5 cleanup again against released owners. */
+    if(h->phase==GH_HOST_RUNNING&&(h->work.flags&0x8000u)&&!(h->work.flags&0x4000u)){
+#ifdef GH_NATIVE_STARTUP_QA
+        gh_game_services_scene_view owners={0};
+        const int known=h->services&&!gh_game_services_get_scene_view(h->services,&owners);
+        fprintf(stderr,"QA_TITLE_SOFT_RESET_FRONTIER {\"tick\":%llu,\"main\":%u,\"phase\":%u,\"room\":%u,\"next_room\":%u,\"work_flags\":%u,\"iso_entries\":%zu,\"game_assets_loaded\":%u,\"loaded_bundles\":%u,\"services_known\":%u,\"room_pack_loaded\":%u,\"room_pack_allocation\":%u,\"module_bound\":%u,\"module_allocation\":%u,\"player_ready\":%u,\"pools_initialized\":%u,\"vector_counts\":[%u,%u,%u,%u],\"arena_live_counts\":[%u,%u,%u],\"block_used_counts\":[%u,%u],\"scene_at_ready\":%u,\"title_owner_present\":%u,\"cockpit_owner_present\":%u,\"sound_nodes\":%u}\n",
+            (unsigned long long)h->ticks,h->game_loop.game_state[0],h->game_loop.game_state[1],
+            (unsigned)(uint16_t)h->work.room,(unsigned)((uint8_t*)&h->work)[0x5b4]|((unsigned)((uint8_t*)&h->work)[0x5b5]<<8),
+            h->work.flags,gh_disc_count(h->disc),(unsigned)h->game_assets_loaded,h->bundle_count,(unsigned)known,
+            (unsigned)(known&&owners.room_pack&&owners.room_pack->loaded),(unsigned)(known&&owners.room_pack&&owners.room_pack->allocation.pointer!=NULL),
+            (unsigned)(known&&owners.module&&owners.module->bound),(unsigned)(known&&owners.module&&owners.module->input.allocation.pointer!=NULL),
+            (unsigned)(known&&owners.title_player&&owners.title_player->ready),(unsigned)(known&&owners.pools&&owners.pools->initialized),
+            known&&owners.pools?owners.pools->vectors[0].count:0,known&&owners.pools?owners.pools->vectors[1].count:0,
+            known&&owners.pools?owners.pools->vectors[2].count:0,known&&owners.pools?owners.pools->vectors[3].count:0,
+            known&&owners.pools?owners.pools->arenas[0].live_allocations:0,known&&owners.pools?owners.pools->arenas[1].live_allocations:0,
+            known&&owners.pools?owners.pools->arenas[2].live_allocations:0,known&&owners.pools?owners.pools->blocks[0].used_count:0,
+            known&&owners.pools?owners.pools->blocks[1].used_count:0,(unsigned)(known&&owners.scene_at&&owners.scene_at->ready),
+            (unsigned)(known&&owners.title!=NULL),(unsigned)(known&&owners.cockpit!=NULL),h->voices?gh_se_voice_active_nodes(h->voices):0);
+#endif
+        entry_frontier(h,0x30b420,0,GH_GAME_UNAVAILABLE);h->phase=GH_HOST_FRONTIER;
     }
 #ifdef GH_NATIVE_STARTUP_QA
     /* Renderer callbacks may take snapshots inside tasks, before ticks advances. */

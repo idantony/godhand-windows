@@ -109,6 +109,7 @@ typedef struct {
  gh_id_error (*game_over_fade)(void *,uint32_t *frontier);
  gh_id_error (*game_over_timeout)(void *,uint32_t *frontier);
  gh_id_error (*game_over_retry)(void *,uint32_t *frontier);
+  gh_id_error (*game_over_return_title)(void *,uint32_t *frontier);
  gh_id_error (*rank_sound)(void *,unsigned program,uint32_t *frontier);
 } gh_cockpit_frame_callbacks;
 /* Loads original radar curves and mutable globals3BD6EC..F4/466440..447
