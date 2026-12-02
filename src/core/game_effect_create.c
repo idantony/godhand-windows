@@ -3076,8 +3076,16 @@ int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
  const int r104_boss=v->model->work&&v->model->work->room==0x104&&r104_charge_actor(v->actor);
  const int r200_recoil=recoil&&v->model->work&&v->model->work->room==0x200&&r200_shockwave_actor(v->actor);
  const int west_recoil=recoil&&v->model->work&&v->model->work->room==0x100&&r100_stamp10_recoil_owner(v->actor);
- const int registered=recoil&&(registered_em0a_owner(v->model,v->actor)||
-                              registered_em00_owner(v->model,v->actor));
+ /* Actual R102 amplified fall uses the already supported CORE58:2F
+  * part21/type1A row on its registered EM02 MD2 skeleton. Keep mutable
+  * Move/phase out of the emitter lifetime proof. */
+ const int r102_fall=program==0x002f0058u&&v->model->work&&
+    v->model->work->room==0x102&&stamp==2&&v->actor->size>0x1650&&
+    v->actor->bytes[0x1650]==5&&v->record.bytes[0xbe]==21&&
+    v->record.bytes[0x133]==0x1a&&w(v->record.bytes+4)==0x00c00000u&&
+    registered_em0a_owner(v->model,v->actor);
+ const int registered=r102_fall||(recoil&&(registered_em0a_owner(v->model,v->actor)||
+                              registered_em00_owner(v->model,v->actor)));
  if(recoil&&!registered&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil)return 0;
  if(!registered&&!arena&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil&&(kind!=0x202||
     !((stamp==19&&dependency==0x203)||(stamp==20&&dependency==0x200)||
