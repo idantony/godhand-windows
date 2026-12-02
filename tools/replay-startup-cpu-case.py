@@ -227,7 +227,8 @@ def replay(args):
                 physical_rows.append([tick - 1, *sample])
             elif order.pending is not None and line.startswith(
                     ("QA_PLAYER_FRAME_STOP ", "QA_ENEMY_STOP ", "QA_PLAYER_TAKE_REJECT ",
-                     "QA_ENEMY_DAMAGE_STOP ", "QA_ENEMY_HIT_STATE ", "QA_ITEM_CONTACT_STOP ")):
+                     "QA_ENEMY_DAMAGE_STOP ", "QA_ENEMY_HIT_STATE ", "QA_ITEM_CONTACT_STOP ",
+                     "QA_ROOM_SETUP_STOP ", "QA_SAVED_ITEM_SPAWN_STOP ")):
                 tag, payload = line.split(" ", 1)
                 stop_records.append((tag, json.loads(payload)))
             inventory.line(line)

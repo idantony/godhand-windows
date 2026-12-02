@@ -9,7 +9,9 @@ static uint32_t w(const void*p){uint32_t n;memcpy(&n,p,4);return n;}
 static void put(void*p,uint32_t n){memcpy(p,&n,4);}
 #include "player_retained_fall_fixture.inc"
 #include "r101_short_death_fixture.inc"
+#include "r101_dying_dispatch_fixture.inc"
 int main(int argc,char**argv){C(argc==2);FILE*f=fopen(argv[1],"rb");C(f&&!fseek(f,0,SEEK_END));long bytes=ftell(f);C(bytes>52&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)bytes);C(elf&&fread(elf,1,(size_t)bytes,f)==(size_t)bytes);fclose(f);
+check_r101_dying_dispatch(elf,(size_t)bytes);
 check_r101_short_death(elf,(size_t)bytes);
 check_retained_fall(elf,(size_t)bytes,18,92,0,1);
 check_retained_fall(elf,(size_t)bytes,9,96,0,1);

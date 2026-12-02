@@ -98,6 +98,9 @@ struct gh_game_services {
  gh_room_state room_state;gh_room_pack room_pack;gh_room_pools pools;gh_game_pl_camera camera;
  gh_room_module module;gh_collision_pairs collision_pairs;unsigned case3_stage;int sound_load_started;
  uint8_t case3_reloaded_player;
+ unsigned saved_item_slot;
+ gh_om_runtime_create saved_item_create;
+ uint8_t saved_item_serial_written;
  gh_game_effects effects;gh_scene_filters filters;
  gh_game_world_light world_light;gh_game_model_packets model_packets;
  gh_game_collision_solids collision_solids;gh_game_scene_tables scene_tables;gh_game_title_player title_player;
@@ -230,7 +233,18 @@ struct gh_game_services {
 };
 static uint32_t u32(const uint8_t*p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static void w32(uint8_t*p,uint32_t n){for(unsigned i=0;i<4;i++)p[i]=(uint8_t)(n>>(8*i));}
-static gh_game_services_status fail(gh_game_services*s,gh_game_services_status e,uint32_t entry,int detail){if(s->frontier!=entry)s->frontier_module_code=0;s->frontier=entry;s->detail=detail;s->status=e;return e;}
+static gh_game_services_status fail(gh_game_services *s, gh_game_services_status status,
+                                    uint32_t entry, int detail)
+{
+#ifdef GH_NATIVE_STARTUP_QA
+ if(s->b.loop && s->b.work && s->b.loop->game_state[0]==3)
+  fprintf(stderr,"QA_ROOM_SETUP_STOP {\"pc\":\"%08X\",\"room\":%u,\"stage\":%u,\"status\":%d,\"detail\":%d}\n",
+          (unsigned)entry,(unsigned)s->b.work->room,(unsigned)s->case3_stage,(int)status,detail);
+#endif
+ if(s->frontier!=entry)s->frontier_module_code=0;
+ s->frontier=entry;s->detail=detail;s->status=status;
+ return status;
+}
 static int in_pack(const void*p,uintptr_t base,size_t bytes){uintptr_t v=(uintptr_t)p;return p&&v>=base&&v-base<bytes;}
 static int detach_bundle(gh_bundle_entry*e,uintptr_t base,size_t bytes){if(!in_pack(e->bytes,base,bytes))return 0;*e=(gh_bundle_entry){0};return 1;}
 static void detach_table(gh_scene_table_view*v,uintptr_t base,size_t bytes){if(in_pack(v->bytes,base,bytes))*v=(gh_scene_table_view){0};}
@@ -287,6 +301,7 @@ static gh_game_services_status finalize_room_lifetime(gh_game_services*s){
  if(s->meshes.descriptors)return fail(s,GH_SERVICES_FRONTIER,0x30f8b0,0);
  gh_scene_placement_status oms=gh_om_factory_release_retired(&s->om_factory);
  if(oms)return fail(s,GH_SERVICES_BUSY,0x30f8b0,oms);
+ s->saved_item_slot=0;s->saved_item_create=(gh_om_runtime_create){0};s->saved_item_serial_written=0;
  free(s->om_frames);s->om_frames=NULL;s->om_frames_capacity=0;
  free(s->om_renders);s->om_renders=NULL;s->om_renders_capacity=0;
  memset(s->tutorial_create,0,sizeof(s->tutorial_create));
@@ -5831,6 +5846,84 @@ gh_game_services_status gh_game_services_state2(gh_game_services*s){
  s->case3_stage=0;s->case3_reloaded_player=0;s->frontier_module_code=0;
  s->frontier=0;s->detail=0;s->status=GH_SERVICES_OK;return GH_SERVICES_OK;
 }
+static gh_game_services_status restore_room_item(gh_game_services *s,const gh_saved_item_spawn *pending,
+                                                 uint32_t *frontier)
+{
+ const uint16_t room=pending->stage,kind=pending->kind;
+ *frontier=0x30fa98;
+ if(!gh_om_placed_currency_value(room,kind)&&!gh_om_runtime_pickup_supported(room,kind))
+  return GH_SERVICES_FRONTIER;
+ gh_game_services_status bound=bind_scene_om_factory(s);
+ if(bound){*frontier=s->frontier;return bound;}
+ gh_om_object *item=NULL;
+ gh_scene_placement_status status=gh_om_factory_create_0030fa98(&s->om_factory,
+     &s->saved_item_create,kind,UINT16_MAX,&item);
+ if(status){
+  if(s->om_factory.frontier)*frontier=s->om_factory.frontier;
+  return status==GH_PLACE_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET;
+ }
+ if(!item)return GH_SERVICES_OK;
+
+ /* The registered cOmItem's Init44 has zero this adjustment. Install the saved
+  * serial first so ordinary initialization can see the existing record. */
+ gh_title_player_view *view=&item->view;
+ *frontier=0x1c0128;
+ if(!view->bytes||view->size<0x690||view->alias_f0!=view->bytes+0xb0||
+    view->original_vtable214!=0x429b88||u32(view->bytes+0x214)!=0x429b88||
+    view->original_kind4ac!=0x4298b0||item->runtime_kind!=kind)
+  return GH_SERVICES_FRONTIER;
+ if(!s->saved_item_serial_written){
+  memcpy(view->bytes+0x662,&pending->serial,sizeof(pending->serial));
+  s->saved_item_serial_written=1;
+ }
+ int original_return=0;
+ status=gh_om_factory_initialize_runtime_item_001c0128(&s->om_factory,item,&original_return);
+ if(status){
+  if(s->om_factory.frontier)*frontier=s->om_factory.frontier;
+  return status==GH_PLACE_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET;
+ }
+ /* 1FB330 writes the existing position alias directly. The placement setter
+  * has additional save-table and model side effects. */
+ uint32_t xyz[3],yaw;
+ if(gh_saved_item_decode_pose(pending,xyz,&yaw)!=GH_SPAWN_OK)return GH_SERVICES_ASSET;
+ w32(view->bytes+0x560,pending->extra);
+ memcpy(view->alias_f0,xyz,sizeof(xyz));
+ w32(view->bytes+0x104,yaw);
+ view->bytes[0x676]=pending->flags;
+ return GH_SERVICES_OK;
+}
+
+static gh_game_services_status restore_room_items(gh_game_services *s)
+{
+ for(;;){
+  gh_saved_item_spawn row;
+  uint32_t frontier=0;
+  const gh_saved_item_spawn_status scan=gh_core_save_next_room_item(
+      s->b.save,(uint16_t)s->b.work->room,s->saved_item_slot,&row);
+  if(scan==GH_SPAWN_OK)return GH_SERVICES_OK;
+  if(scan!=GH_SPAWN_FOUND)return fail(s,GH_SERVICES_ASSET,0x1fb330,scan);
+  /* A partially constructed object's registry belongs to this exact slot. */
+  if(s->saved_item_create.bound&&s->saved_item_slot!=row.index)
+   return fail(s,GH_SERVICES_BUSY,0x1fb330,0);
+  s->saved_item_slot=row.index;
+  const gh_game_services_status result=restore_room_item(s,&row,&frontier);
+  if(result){
+#ifdef GH_NATIVE_STARTUP_QA
+    fprintf(stderr,"QA_SAVED_ITEM_SPAWN_STOP {\"pc\":\"%08X\",\"room\":%u,\"index\":%u,\"kind\":%u,"
+            "\"flags\":%u,\"serial\":%u,\"extra\":%u,\"yaw\":%d,\"position_tenths\":[%d,%d,%d]}\n",
+            (unsigned)frontier,(unsigned)row.stage,(unsigned)row.index,(unsigned)row.kind,
+            (unsigned)row.flags,(unsigned)row.serial,(unsigned)row.extra,
+            (int)row.yaw_two_degrees,(int)row.position_tenths[0],
+            (int)row.position_tenths[1],(int)row.position_tenths[2]);
+#endif
+   return fail(s,result,frontier,row.index);
+  }
+  s->saved_item_slot=row.index+1;
+  s->saved_item_create=(gh_om_runtime_create){0};
+  s->saved_item_serial_written=0;
+ }
+}
+
 gh_game_services_status gh_game_services_state3(gh_game_services*s){
  gh_boot_work*work;uint8_t*raw;uint32_t flags,frontier;gh_room_status re;gh_camera_status ce;
  if(!s||s->b.loop->game_state[0]!=3)return GH_SERVICES_ARGUMENT;
@@ -6034,7 +6127,11 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
  if(s->case3_stage==23){gh_game_action_buttons_reset_001f72c0(&s->action_buttons);s->case3_stage=24;}
  if(s->case3_stage==24){gh_door_status de=gh_game_door_reset_001ffe08(&s->door);if(de)return fail(s,GH_SERVICES_ASSET,0x1ffe08,de);s->case3_stage=25;}
  if(s->case3_stage==25){if(work->room!=0x20){gh_init_status ie=gh_game_enemy_reset_00290230(s->b.init);if(ie)return fail(s,GH_SERVICES_ASSET,0x290230,ie);}s->case3_stage=26;}
- if(s->case3_stage==26){gh_saved_item_spawn pending;gh_saved_item_spawn_status se=gh_core_save_spawn_items_001fb330(s->b.save,(uint16_t)work->room,&pending,&frontier);if(se)return fail(s,se==GH_SPAWN_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET,frontier?frontier:0x1fb330,se);s->case3_stage=27;}
+ if(s->case3_stage==26){
+  gh_game_services_status restored=restore_room_items(s);
+  if(restored)return restored;
+  s->case3_stage=27;
+ }
  if(s->case3_stage==27){
   if(!(u32(raw+0x590)&0x10000000)){
    gh_scene_placement_status pe=gh_em_scene_room_init_00294b38(&s->em_placements,work,s->scenario_scalar[0x14]);if(pe)return fail(s,GH_SERVICES_ASSET,s->em_placements.frontier?s->em_placements.frontier:0x294b38,pe);
@@ -6524,9 +6621,9 @@ gh_action_step_status gh_game_services_r101_placed_item_action(gh_game_services 
  for(size_t i=0;i<s->om_factory.count;++i){
   gh_om_object *item=s->om_factory.objects+i;
   if(item!=argument)continue;
-  if(item->stage!=7||item->runtime_created||!gh_om_placed_currency_value(s->b.work->room,item->source.type)||
-     !item->view.bytes||item->view.size<0x690||item->view.original_vtable214!=0x429b88||
-     item->view.original_kind4ac!=0x4298b0)return GH_ACTION_STEP_OK;
+  const unsigned ready_stage=item->runtime_created?4u:7u;
+  if(item->stage!=ready_stage||!gh_om_currency_item(item,s->b.work->room)||
+     !item->registered||u32(item->view.bytes+0x214)!=0x429b88)return GH_ACTION_STEP_OK;
   const uint8_t *actor=item->view.bytes;
   if((int32_t)u32(actor+0x250)<0||actor[0x2f4]||actor[0x2f5]||actor[0x2f6]!=3)
    return GH_ACTION_STEP_OK;

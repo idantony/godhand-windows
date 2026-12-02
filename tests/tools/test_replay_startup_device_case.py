@@ -90,6 +90,19 @@ class DeviceCaseTests(unittest.TestCase):
                           'QA scene capture: frame20, 512x448 rawRGBA\n', 'QA_CAPTURE_PRESENTED 20\n'])
         return ''.join(lines)
 
+    def test_device_trace_accepts_generic_resource_observations(self):
+        trace = self.output_trace
+        for tick in range(1, 4):
+            trace = trace.replace(record('QA_R101_RESOURCES', dict(tick=tick, key_cards=0)),
+                                  record('QA_REPLAY_RESOURCES', dict(tick=tick, key_cards=0,
+                                         continue_count=int(tick == 3), retry_ready=int(tick == 2))))
+        path = self.root / 'generic-device.log'
+        path.write_text(trace)
+        result = CASE.verify_trace(self.ref / 'stderr.log', path, self.samples, 2, 3)
+        self.assertEqual(result['inventory']['game_over']['observation_count'], 3)
+        self.assertEqual(result['inventory']['game_over']['first_retry_ready']['tick'], 2)
+        self.assertEqual(result['inventory']['last'], {'tick': 3, 'key_cards': 0})
+
     def save_proof(self):
         (self.ref / 'verification.json').write_text(json.dumps(self.proof))
 
@@ -128,6 +141,51 @@ class DeviceCaseTests(unittest.TestCase):
         self.assertEqual(result['captured_presentations'], [20])
         self.assertEqual(len(result['capture_files']), 2)
         self.assertEqual(CASE.cpu.card_files(self.profile), CASE.cpu.card_files(self.args.destination / 'profile'))
+
+    @staticmethod
+    def generic_resources(trace):
+        for tick in range(1, 4):
+            trace = trace.replace(record('QA_R101_RESOURCES', dict(tick=tick, key_cards=0)),
+                                  record('QA_REPLAY_RESOURCES', dict(tick=tick, key_cards=0,
+                                         continue_count=int(tick == 3), retry_ready=int(tick == 2))))
+        return trace
+
+    def use_generic_cpu_reference(self):
+        path = self.ref / 'stderr.log'
+        path.write_text(self.generic_resources(self.reference_trace))
+        self.proof['trace_sha256'] = CASE.cpu.digest(path)
+        self.proof['inventory'] = CASE.cpu.inventory_module.summarize(path, CASE.cpu.watch)
+        self.save_proof()
+
+    def test_new_device_with_legacy_cpu_labels_retry_as_device_only(self):
+        self.output_trace = self.generic_resources(self.output_trace)
+        result = self.run_case()
+        self.assertEqual(result['game_over_comparison'], 'device-only-observation')
+        self.assertEqual(result['inventory']['game_over']['last']['continue_count'], 1)
+        self.assertEqual({key: value for key, value in result['inventory'].items()
+                          if key != 'game_over'}, self.proof['inventory'])
+
+    def test_new_device_with_legacy_cpu_still_rejects_inventory_changes(self):
+        self.output_trace = self.generic_resources(self.output_trace).replace(
+            '"tick": 3, "key_cards": 0', '"tick": 3, "key_cards": 1')
+        self.rejects('inventory coverage or amounts differ')
+
+    def test_legacy_device_cannot_drop_cpu_retry_observations(self):
+        self.use_generic_cpu_reference()
+        self.rejects('inventory coverage or amounts differ')
+
+    def test_matching_new_cpu_and_device_retry_observations(self):
+        self.use_generic_cpu_reference()
+        self.output_trace = self.generic_resources(self.output_trace)
+        result = self.run_case()
+        self.assertEqual(result['inventory'], self.proof['inventory'])
+        self.assertNotIn('game_over_comparison', result)
+
+    def test_new_cpu_requires_identical_device_retry_observations(self):
+        self.use_generic_cpu_reference()
+        self.output_trace = self.generic_resources(self.output_trace).replace(
+            '"continue_count": 1', '"continue_count": 2')
+        self.rejects('inventory coverage or amounts differ')
 
     def test_changed_raw_before_gameplay_range_rejected(self):
         self.output_trace = self.output_trace.replace('QA_R200_APPLIED 0 0 ', 'QA_R200_APPLIED 0 1 ')

@@ -5312,6 +5312,13 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
         (r101_arena_em27(work,p)&&!p[0x2f7])||
         (r101_arena_airborne(enemy)&&(dependency==0x200||dependency==0x203||
           (dependency==0x202&&stamp==0x27))&&!p[0x2f7]);
+    /* Registered authored EM03 stamp0: original 213710 selects 660/664,
+     * releases prior effects (2A85B8), and retains the common 24BDA0 tail. */
+    const gh_enemy_request *registered=&enemy->entry.request;
+    const int registered_em03=r101_em03_stamp0(work->room,p)&&
+        registered->object_kind==0x202&&registered->dependency_kind==0x203&&
+        !registered->entry_number&&registered->appearance==1&&
+        !registered->flags&&!registered->dependency_flags;
     const int r101_scenery=r101_scenery_enemy(work,p);
     const int boss=r103_arena_boss(&enemy->entry);
     const int arena=r103_arena_jumper(&enemy->entry)||boss;
@@ -5325,7 +5332,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     const int r200_em00=dependency==0x200&&stamp==2&&!p[0x1650]&&!p[0x2f7];
     const int r200=((dependency==0x202&&stamp==1)||r200_em1a||r200_wave_em01||r200_em0c||r200_em00)&&
         gh_enemy201_is_r200_entry(&enemy->entry.request,work->room);
-    if((!r200&&!r100&&!r101&&!r101_unarmed&&!r101_scenery&&!r102&&!r105&&!arena&&!arena_em0a&&!r104&&!r100_at2_enemy(work,p)&&
+    if((!r200&&!r100&&!r101&&!r101_unarmed&&!registered_em03&&!r101_scenery&&!r102&&!r105&&!arena&&!arena_em0a&&!r104&&!r100_at2_enemy(work,p)&&
         ((dependency!=0x200&&!r100_em03&&!r100_at2_formation(work,p)&&!em0a)||work->room!=0x100))||
        !isfinite(distance)||distance<0)
         return stop(s,0x213710,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -5445,7 +5452,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
         gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
         if(status)return status;
         /* Positive 24BB68 skips the original 24BDA0 call. */
-        s->substate67_stage=!selected&&(r102||r105||r101_scenery||r101_unarmed||arena||r104)?81:5;
+        s->substate67_stage=!selected&&(r102||r105||r101_scenery||r101_unarmed||registered_em03||arena||r104)?81:5;
     }
     if(s->substate67_stage==81){
         gh_actor_motion_status status=enemy_door_jump_0024bda0(s,p);

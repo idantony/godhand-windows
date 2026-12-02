@@ -205,7 +205,17 @@ def run(args):
     checked(summary["ticks"] == last and summary["frontier"] == proof["terminal"]["frontier"]
             and int(summary["room"], 16) == proof["terminal"]["room"] and summary["scene_frames_presented"] > 0
             and all(summary[k] == 0 for k in ERROR_FIELDS), "device presentation or terminal mismatch")
-    checked(result["inventory"] == proof["inventory"], "inventory coverage or amounts differ")
+    observed_inventory = result["inventory"]
+    reference_inventory = proof["inventory"]
+    if "game_over" not in reference_inventory and "game_over" in observed_inventory:
+        # Legacy CPU logs have no retry lane. Compare every original inventory
+        # field strictly; retain the new lane without claiming CPU equivalence.
+        inventory_fields = {key: value for key, value in observed_inventory.items()
+                            if key != "game_over"}
+        checked(inventory_fields == reference_inventory, "inventory coverage or amounts differ")
+        result["game_over_comparison"] = "device-only-observation"
+    else:
+        checked(observed_inventory == reference_inventory, "inventory coverage or amounts differ")
     checked(cards == cpu.card_files(copied) == cpu.card_files(profile) and
             cpu.digest(pad) == launch["tape_sha256"], "profile or tape changed during replay")
     images = verify_device_outputs(trial, result, hold, room, args.capture_frame, args.capture_count)

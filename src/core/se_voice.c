@@ -3092,7 +3092,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int player_death=adsr2==0x5fcb&&candidate->source_owner&&bank==3&&program==14&&
     candidate->requested_bank==0&&candidate->requested_program==0xd6&&candidate->part_index==-1&&
     candidate->model&&candidate->model->work&&
-    (candidate->model->work->room==0x100||candidate->model->work->room==0x102||
+    (candidate->model->work->room==0x100||candidate->model->work->room==0x101||candidate->model->work->room==0x102||
      candidate->model->work->room==0x103||candidate->model->work->room==0x104||
      candidate->model->work->room==0x105)&&
     candidate->model->root.bytes&&candidate->model->root.size>=0x54c&&

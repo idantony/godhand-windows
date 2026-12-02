@@ -1,4 +1,5 @@
 #include "game_om_factory.h"
+#include "game_om_initialize.h"
 #include "disc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,7 +9,44 @@ static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e
 typedef struct {gh_om_scene_placements *placements;gh_bundle_entry *oms;gh_om_factory *factory;gh_scene_placement_status status;int original,done;} bindtask;
 static void bind(void*p,int32_t argument){bindtask*t=p;(void)argument;t->status=gh_om_scene_bind_native_001c3cb8(t->placements,t->oms,t->factory,&t->original);t->done=1;}
 static uint32_t word(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
-int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,object_bytes;uint8_t*raw=load(d,"st1/r100.dat",&n),*resource=load(d,"om/om00.dat",&object_bytes);
+static void check_restored_currency(void)
+{
+ for(uint16_t kind=0x3d3;kind<=0x3d5;++kind){
+  uint8_t actor[0x690],save[GH_CORE_SAVE_BYTES]={0};
+  gh_om_object item={0};
+  C(!gh_om_r101_item_construct_001c0068(actor,sizeof(actor),&item.view));
+  memcpy(actor+0x2fe,&kind,2);
+  item.runtime_created=1;item.runtime_kind=kind;item.runtime_resource_id=0xffff;
+  C(gh_om_currency_item(&item,0x101));
+  C(!gh_om_currency_item(&item,0x102));
+  C(!gh_om_runtime_pickup_supported(0x101,kind));
+  item.runtime_resource_id=0;C(!gh_om_currency_item(&item,0x101));
+  item.runtime_resource_id=0xffff;item.source.bytes=actor;
+  C(!gh_om_currency_item(&item,0x101));item.source.bytes=NULL;
+  actor[0x2fe]^=1;C(!gh_om_currency_item(&item,0x101));actor[0x2fe]^=1;
+  item.view.original_vtable214^=1;C(!gh_om_currency_item(&item,0x101));item.view.original_vtable214^=1;
+  /* Derived identity survives the base destructor changing the live vtable. */
+  actor[0x214]^=1;C(gh_om_currency_item(&item,0x101));actor[0x214]^=1;
+  item.view.size=0x68f;C(!gh_om_currency_item(&item,0x101));item.view.size=sizeof(actor);
+  gh_boot_work work={0};work.room=0x101;
+  gh_om_initializer_bindings bindings={.work=&work,.save={save,sizeof(save)}};
+  gh_om_init_state init={.object=&item,.bindings=&bindings,.stage=4};
+  item.initialization=&init;
+  uint16_t room=0x101,serial=1;
+  memcpy(save+0x28a,&room,2);memcpy(save+0x290,&serial,2);
+  memcpy(actor+0x662,&serial,2);actor[0x2f6]=3;
+  item.runtime_resource_id=0;
+  C(gh_om_r101_item_collect_001c24e8(&init)==GH_PLACE_UNSUPPORTED);
+  C(save[0x28a]==1&&actor[0x2f6]==3);
+  item.runtime_resource_id=0xffff;
+  C(!gh_om_r101_item_collect_001c24e8(&init));
+  C(actor[0x2f6]==4&&actor[0x660]==1&&save[0x28a]==0xff&&save[0x28b]==0xff);
+  /* The same original OMS class retains its previous currency classification. */
+  item.runtime_created=0;item.source.type=kind;item.source.bytes=actor;
+  C(gh_om_currency_item(&item,0x101));
+ }
+}
+int main(int argc,char**argv){check_restored_currency();C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,object_bytes;uint8_t*raw=load(d,"st1/r100.dat",&n),*resource=load(d,"om/om00.dat",&object_bytes);
  gh_bundle bundle;gh_bundle_entry oms;C(!gh_bundle_open(raw,n,&bundle)&&!gh_bundle_find(&bundle,"OMS",0,&oms)&&oms.size==4480);
  gh_om_scene_placements placement={0};int original=9;C(gh_om_scene_bind_001c3cb8(&placement,&oms,&original)==GH_PLACE_UNSUPPORTED&&!original&&placement.count==69&&placement.version==3&&placement.frontier==0x2bed08);
  unsigned histogram[256]={0};for(unsigned i=0;i<69;i++){gh_om_placement_record r;C(!gh_om_scene_record_at(&placement,i,&r)&&r.bytes==oms.bytes+16+i*64&&r.type>=0x300&&r.type<0x400);histogram[r.type&255]++;}C(histogram[0]==3&&histogram[3]==5&&histogram[4]==10&&histogram[0x24]==10&&histogram[0x5d]==1);

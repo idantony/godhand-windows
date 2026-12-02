@@ -35,6 +35,8 @@ static void check_native_completion(gh_audio_output *output,const gh_se_voice_in
  C(!active&&high_water&&high_water<=info->frames);
 }
 
+#include "r101_death_voice_fixture.inc"
+
 static void check_devil_impact(gh_audio_registry *registry,gh_disc *disc,gh_audio_output *output)
 {
  gh_se_mix mix;
@@ -137,6 +139,7 @@ int main(int argc,char **argv){
  C(argc==2 && gh_disc_open(argv[1],&disc)==GH_DISC_OK && gh_disc_find(disc,"se/core.ses",&index)==GH_DISC_OK && gh_disc_entry_at(disc,index,&file)==GH_DISC_OK);
  data=malloc((size_t)file.size);C(data && gh_disc_read(disc,index,0,data,(size_t)file.size)==GH_DISC_OK && gh_audio_registry_create(&registry)==GH_AUDIO_OK && gh_audio_commit_se(registry,0,data,(size_t)file.size,&token)==GH_AUDIO_OK);free(data);
  gh_voice_status status=gh_audio_output_create(&output,&native);if(status){fprintf(stderr,"real XAudio2 unavailable0x%08lx\n",(unsigned long)(uint32_t)native);return 2;}
+ check_r101_death_voice_pending(disc,output);
  C(gh_audio_output_set_gain(output,0)==GH_VOICE_OK); /* actual voices process, no repeated QA sound */
  gh_se_mix defaults;C(gh_se_mix_boot_defaults_002c9e78(&defaults,0x4000,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)==GH_VOICE_OK && defaults.se_level_q8==0x5a00 && defaults.output_mode==1 && defaults.system_flags==0x4000);
  C(gh_se_voice_create(registry,output,&mix,&engine)==GH_VOICE_OK);

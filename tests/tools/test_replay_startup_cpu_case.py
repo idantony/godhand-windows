@@ -101,6 +101,22 @@ class RecordedCaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "consumed input"):
             CASE.replay(self.args)
 
+    def test_generic_retry_summary_is_used_by_cpu_runner(self):
+        lines = []
+        for tick in range(1, 4):
+            lines.extend([
+                f'QA_R200_APPLIED {tick - 1} 0 0 0 0 0 0 0 1',
+                'QA_NATIVE_STATE ' + json.dumps(dict(tick=tick, frontier='00000000', room=258, state=4)),
+                'QA_REPLAY_RESOURCES ' + json.dumps(dict(tick=tick, continue_count=int(tick == 3),
+                                                       retry_ready=int(tick == 2)))])
+        trace = '\n'.join(lines) + '\n'
+        (self.ref / 'stderr.log').write_text(trace)
+        self.program.write_text('import sys\nsys.stderr.write(' + repr(trace) + ')\nsys.exit(4)\n')
+        CASE.replay(self.args)
+        result = json.loads((self.args.destination / 'verification.json').read_text())
+        self.assertEqual(result['inventory']['game_over']['first_retry_ready']['tick'], 2)
+        self.assertEqual(result['inventory']['game_over']['last']['continue_count'], 1)
+
     def test_inventory_summary_and_wrong_room_rejection(self):
         lines = (self.ref / 'stderr.log').read_text().splitlines()
         terminal = json.loads(lines[-1].split(' ', 1)[1])
@@ -131,6 +147,8 @@ class RecordedCaseTests(unittest.TestCase):
             marker("QA_ENEMY_HIT_STATE", {"pc": pc, "hp": 14}),
             marker("QA_ENEMY_DAMAGE_STOP", dict(stop, line=51)),
             marker("QA_ITEM_CONTACT_STOP", dict(stop, line=72)),
+            marker("QA_ROOM_SETUP_STOP", dict(stop, line=81)),
+            marker("QA_SAVED_ITEM_SPAWN_STOP", dict(stop, line=92)),
             marker("QA_PLAYER_FRAME_STOP", stop),
             lines[5].replace("00000000", pc),
             marker("QA_ENEMY_STOP", dict(stop, line=99)),
@@ -142,6 +160,8 @@ class RecordedCaseTests(unittest.TestCase):
             {"tag": "QA_ENEMY_HIT_STATE", "pc": pc, "hp": 14},
             dict(stop, line=51, tag="QA_ENEMY_DAMAGE_STOP"),
             dict(stop, line=72, tag="QA_ITEM_CONTACT_STOP"),
+            dict(stop, line=81, tag="QA_ROOM_SETUP_STOP"),
+            dict(stop, line=92, tag="QA_SAVED_ITEM_SPAWN_STOP"),
             dict(stop, tag="QA_PLAYER_FRAME_STOP"),
         ])
 

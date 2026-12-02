@@ -4,6 +4,29 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include <cstdarg>
+
+/* Keep startup on its original immediate fprintf path. Gameplay traces use
+ * one bounded format and one write; oversized/failed formats retain fallback. */
+static bool qa_atomic_trace=false;
+static void qa_write_trace_line(const char *format,...)
+{
+    char line[2048];
+    va_list args, fallback;
+    va_start(args,format);
+    va_copy(fallback,args);
+    const int length=std::vsnprintf(line,sizeof(line),format,args);
+    va_end(args);
+    if(length>=0&&static_cast<size_t>(length)<sizeof(line))
+        std::fwrite(line,1,static_cast<size_t>(length),stderr);
+    else
+        std::vfprintf(stderr,format,fallback);
+    va_end(fallback);
+}
+#define QA_TRACE_LINE(...) do { \
+    if(qa_atomic_trace)qa_write_trace_line(__VA_ARGS__); \
+    else std::fprintf(stderr,__VA_ARGS__); \
+} while(0)
 /* QA-only tick-indexed physical samples, identical to the original D3D tape. */
 static bool qa_load_tick_pad_tape(const char *path,std::vector<gh_native_gamepad_sample> &samples)
 {
@@ -24,7 +47,7 @@ static bool qa_load_tick_pad_tape(const char *path,std::vector<gh_native_gamepad
 }
 static inline void qa_trace_raw_pad(uint64_t tick,const gh_native_gamepad_sample &pad)
 {
-    std::fprintf(stderr,"QA_R200_APPLIED %llu %u %d %d %d %d %u %u %u\n",
+    QA_TRACE_LINE("QA_R200_APPLIED %llu %u %d %d %d %d %u %u %u\n",
         (unsigned long long)tick,(unsigned)pad.buttons,(int)pad.left_x,(int)pad.left_y,
         (int)pad.right_x,(int)pad.right_y,(unsigned)pad.left_trigger,
         (unsigned)pad.right_trigger,(unsigned)pad.connected);
@@ -33,8 +56,10 @@ static inline void qa_trace_raw_pad(uint64_t tick,const gh_native_gamepad_sample
 static void qa_trace_native_state(const gh_startup_host *host,const gh_startup_snapshot &s,
     const gh_native_input_snapshot &i)
 {
+    if(s.movie_video.complete&&!s.title_live&&s.game_state==4&&s.player_updates_completed)
+        qa_atomic_trace=true;
     uint32_t xyz[3];std::memcpy(xyz,s.player_world_position,sizeof(xyz));
-    std::fprintf(stderr,"QA_NATIVE_STATE {\"tick\":%llu,\"phase\":%u,\"room\":%u,"
+    QA_TRACE_LINE("QA_NATIVE_STATE {\"tick\":%llu,\"phase\":%u,\"room\":%u,"
         "\"state\":%u,\"scene\":%llu,\"frontier\":\"%08X\",\"rng\":[%u,%u],"
         "\"player\":[%u,%llu,%u,%u,%u,%u],\"xyz\":[%u,%u,%u],"
         "\"title\":[%u,%u,%u,%u,%u,%u],\"card\":[%u,%u,%u,%u,%u],"
@@ -49,9 +74,15 @@ static void qa_trace_native_state(const gh_startup_host *host,const gh_startup_s
         s.mc_phase,s.mc_subphase,(unsigned)s.mc_load_mode,(unsigned)s.mc_load_phase,s.mc_present_mask,
         i.raw_held,i.raw_pressed,i.raw_released,(unsigned)i.analog_valid,
         i.analog.axes[0],i.analog.axes[1],i.analog.axes[2],i.analog.axes[3]);
+    const auto game_over=gh_startup_host_qa_game_over_state(host);
     gh_qa_r101_resources resources={};
     if(gh_startup_host_qa_r101_resources(host,&resources))
-        std::fprintf(stderr,"QA_R101_RESOURCES {\"tick\":%llu,\"key_cards\":%d}\n",
-            (unsigned long long)s.ticks,resources.key_cards);
+        QA_TRACE_LINE("QA_REPLAY_RESOURCES {\"tick\":%llu,\"continue_count\":%u,"
+            "\"retry_ready\":%d,\"key_cards\":%d}\n",(unsigned long long)s.ticks,
+            game_over.continue_count,game_over.retry_ready,resources.key_cards);
+    else
+        QA_TRACE_LINE("QA_REPLAY_RESOURCES {\"tick\":%llu,\"continue_count\":%u,"
+            "\"retry_ready\":%d}\n",(unsigned long long)s.ticks,
+            game_over.continue_count,game_over.retry_ready);
 }
 #endif

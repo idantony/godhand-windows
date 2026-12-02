@@ -26,6 +26,9 @@ class InventoryObserver:
         self.intervals = []
         self.changes = []
         self.eligible = False
+        self.game_over_count = 0
+        self.game_over_first = self.game_over_last = self.first_retry_ready = None
+        self.game_over_changes = []
 
     def raw(self, tick):
         if type(tick) is not int or self.pending is not None or tick != self.states + 1:
@@ -47,20 +50,45 @@ class InventoryObserver:
             self.room_states += 1
 
     def line(self, line):
-        if not line.startswith('QA_R101_RESOURCES'):
+        generic = line.startswith('QA_REPLAY_RESOURCES')
+        tag = 'QA_REPLAY_RESOURCES' if generic else 'QA_R101_RESOURCES'
+        if not line.startswith(tag):
             return
-        if not line.startswith('QA_R101_RESOURCES '):
+        if not line.startswith(tag + ' '):
             raise ValueError('malformed inventory tag')
         row = json.loads(line.split(' ', 1)[1], object_pairs_hook=unique_object)
-        if (not isinstance(row, dict) or set(row) != {'tick', 'key_cards'} or
-                type(row['tick']) is not int or type(row['key_cards']) is not int or
-                row['tick'] < 1 or row['key_cards'] < 0):
+        required = {'tick', 'continue_count', 'retry_ready'} if generic else {'tick', 'key_cards'}
+        if (not isinstance(row, dict) or not required <= set(row) or
+                set(row) - required - ({'key_cards'} if generic else set()) or
+                any(type(value) is not int or value < 0 for value in row.values()) or
+                row['tick'] < 1 or (generic and row['retry_ready'] not in (0, 1))):
             raise ValueError('invalid inventory schema')
         if (not self.eligible or self.last_state is None or
-                self.last_state.get('room') != 0x101 or
                 row['tick'] != self.last_state['tick']):
+            raise ValueError(f'inventory lacks same-tick completed state: {row["tick"]}')
+        if 'key_cards' in row and self.last_state.get('room') != 0x101:
             raise ValueError(f'inventory lacks same-tick R101 completed state: {row["tick"]}')
+        if generic:
+            if (type(self.last_state.get('room')) is not int or
+                    type(self.last_state.get('state')) is not int or
+                    (row['retry_ready'] and self.last_state['state'] != 4)):
+                raise ValueError('invalid game-over observation state')
+            current = {key: row[key] for key in ('tick', 'continue_count', 'retry_ready')}
+            current.update(room=self.last_state['room'], state=self.last_state['state'])
+            previous = self.game_over_last
+            if previous is not None and current['tick'] == previous['tick'] + 1:
+                if any(current[key] != previous[key] for key in ('continue_count', 'retry_ready')):
+                    self.game_over_changes.append({'before': previous, 'after': current})
+            if not self.game_over_count:
+                self.game_over_first = current
+            if current['retry_ready'] and self.first_retry_ready is None:
+                self.first_retry_ready = current
+            self.game_over_last = current
+            self.game_over_count += 1
         self.eligible = False
+        if 'key_cards' not in row:
+            return
+        row = {key: row[key] for key in ('tick', 'key_cards')}
         tick = row['tick']
         if self.previous is not None and tick == self.previous['tick'] + 1:
             self.intervals[-1]['last_tick'] = tick
@@ -80,12 +108,19 @@ class InventoryObserver:
             raise ValueError(f'incomplete raw/state pair at tick {self.pending}')
         if not self.states:
             raise ValueError('no completed raw/state samples')
-        return {'status': 'observed' if self.count else 'unknown-no-observer',
+        result = {'status': 'observed' if self.count else 'unknown-no-observer',
                 'completed_ticks': self.states, 'r101_state_count': self.room_states,
                 'observation_count': self.count,
                 'unobserved_r101_ticks': self.room_states - self.count,
                 'first': self.first if self.count else None, 'last': self.previous,
                 'continuous_intervals': self.intervals, 'adjacent_tick_changes': self.changes}
+        if self.game_over_count:
+            result['game_over'] = {'observation_count': self.game_over_count,
+                                   'unobserved_ticks': self.states - self.game_over_count,
+                                   'first': self.game_over_first, 'last': self.game_over_last,
+                                   'first_retry_ready': self.first_retry_ready,
+                                   'adjacent_tick_changes': self.game_over_changes}
+        return result
 
 
 def summarize(path, parser):

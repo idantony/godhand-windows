@@ -42,6 +42,9 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_3bd(gh_om_factory *,g
 gh_scene_placement_status gh_om_factory_initialize_runtime_3be(gh_om_factory *,gh_om_object *);
 /* Gold carried by the three R101 placements in the original item award table. */
 unsigned gh_om_placed_currency_value(int16_t room,uint32_t kind);
+/* Same cOmItem currency class, whether OMS-placed or restored by CreateObj.
+ * Does not classify currency as an automatic field pickup. */
+int gh_om_currency_item(const gh_om_object *,int16_t room);
 /* Authored runtime kinds with the ordinary 1C24E8 collection path. */
 int gh_om_runtime_field_item(uint32_t kind);
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind);

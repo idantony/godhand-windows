@@ -36,10 +36,13 @@ static uint32_t om_kind(const gh_om_object *actor)
  return actor->runtime_created?actor->runtime_kind:actor->source.type;
 }
 
-static int r101_placed_item(const gh_om_object *actor)
+static int r101_currency_item(const gh_om_object *actor)
 {
  const unsigned kind=om_kind(actor);
- return !actor->runtime_created&&kind>=0x3d3&&kind<=0x3d5;
+ if(!actor->runtime_created)return kind>=0x3d3&&kind<=0x3d5;
+ const gh_om_init_state *init=actor->initialization;
+ return init&&init->bindings&&init->bindings->work&&
+     gh_om_currency_item(actor,init->bindings->work->room);
 }
 
 static int weapon_destructor(uint32_t kind)
@@ -89,7 +92,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(actor->runtime_created&&om_kind(actor)==0x3da)return 0x429b88;
  if(om_kind(actor)==0x41c)return 0x421bb8;
  if(om_kind(actor)==0x357)return 0x427a58;
- if(r101_placed_item(actor))return 0x429b88;
+ if(r101_currency_item(actor))return 0x429b88;
  if(weapon_destructor(om_kind(actor)))return 0x42aa98;
  if(actor->runtime_created&&om_kind(actor)==0x364)return 0x4282f0;
  if(actor->runtime_created&&om_kind(actor)==0x3bd)return 0x428c20;
@@ -118,7 +121,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
  if(actor->runtime_created&&om_kind(actor)==0x3be)
   return actor->view.size==0x630&&((gh_om3be_state *)actor->initialization)->stage==9?actor:NULL;
  if(actor->runtime_created&&!weapon_destructor(om_kind(actor))){
-  if(gh_om_runtime_field_item(om_kind(actor)))
+  if(r101_currency_item(actor)||gh_om_runtime_field_item(om_kind(actor)))
    return actor->view.size>=0x690&&actor->initialization->stage==4?actor:NULL;
   if(om_kind(actor)==0x3da)
    return actor->view.size>=0x690&&actor->initialization->stage==4&&(word(actor->view.bytes+0x560)==0x905||word(actor->view.bytes+0x560)==0xa5d)?actor:NULL;
@@ -151,7 +154,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
   const size_t extent=om_kind(actor)==0x357?GH_OM357_BYTES:GH_OM041C_BYTES;
   return actor->view.size>=extent&&((gh_om041c_state *)actor->initialization)->initialized?actor:NULL;
  }
- if(r101_placed_item(actor))
+ if(r101_currency_item(actor))
   return actor->view.size>=0x690&&actor->initialization->stage==4?actor:NULL;
  if(weapon_destructor(om_kind(actor)))
   return actor->view.size>=0x790&&actor->initialization->stage==6?actor:NULL;
@@ -461,7 +464,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
      return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);
     fragment->anchor_created=0;
    }
-  }else if(om_kind(object)==0x3da||r101_placed_item(object)){
+  }else if(om_kind(object)==0x3da||r101_currency_item(object)){
    /* 1C00C8 tests the original derived HitArea at +680. */
    if(word(actor+0x680))return fail(&state->frontier,0x1fe148);
   }else if(om_kind(object)!=0x3eb&&om_kind(object)!=0x353&&om_kind(object)!=0x356&&word(actor+box_field))
@@ -533,7 +536,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
    }
   }else if(om_kind(object)==0x353||om_kind(object)==0x356||om_kind(object)==0x3eb||
            om_kind(object)==0x311||om_kind(object)==0x3bd||gh_om_runtime_field_item(om_kind(object))||
-           om_kind(object)==0x3da||om_kind(object)==0x308||om_kind(object)==0x351||r101_placed_item(object)){
+           om_kind(object)==0x3da||om_kind(object)==0x308||om_kind(object)==0x351||r101_currency_item(object)){
    /* These classes reach 1B6F38 without a remaining derived HitArea. */
   }else if(om_kind(object)==0x35d){
    if(word(actor+0x604))return fail(&state->frontier,0x1fe148);
@@ -704,7 +707,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
   gh_om_object *object=registered_om(factory,handle);
   const int r101_placed=object&&factory->bindings.initializer&&
       factory->bindings.initializer->work&&factory->bindings.initializer->work->room==0x101&&
-      !object->runtime_created&&(om_kind(object)==0x330||r101_placed_item(object));
+      ((!object->runtime_created&&om_kind(object)==0x330)||r101_currency_item(object));
   if(!object||(!r101_placed&&om_kind(object)!=0x300&&om_kind(object)!=0x304&&om_kind(object)!=0x305&&om_kind(object)!=0x307&&om_kind(object)!=0x309&&om_kind(object)!=0x30a&&
       om_kind(object)!=0x331&&om_kind(object)!=0x332&&om_kind(object)!=0x33f&&om_kind(object)!=0x346&&
      om_kind(object)!=0x313&&om_kind(object)!=0x324&&om_kind(object)!=0x326&&om_kind(object)!=0x356&&om_kind(object)!=0x363&&

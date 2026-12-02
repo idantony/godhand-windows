@@ -22,6 +22,68 @@ def sample(observer, tick, count=None, room=257):
 
 
 class InventoryTests(unittest.TestCase):
+    def test_generic_retry_and_inventory_share_one_completed_tick(self):
+        observer = InventoryObserver()
+        for tick, room, ready, count in ((1, 0x100, 0, 0), (2, 0x100, 1, 0),
+                                         (3, 0x100, 0, 1), (4, 0x101, 0, 1)):
+            observer.raw(tick)
+            observer.state({'tick': tick, 'room': room, 'state': 4})
+            row = {'tick': tick, 'continue_count': count, 'retry_ready': ready}
+            if room == 0x101:
+                row['key_cards'] = 1
+            observer.line('QA_REPLAY_RESOURCES ' + json.dumps(row))
+        result = observer.finish()
+        self.assertEqual(result['last'], {'tick': 4, 'key_cards': 1})
+        game_over = result['game_over']
+        self.assertEqual(game_over['observation_count'], 4)
+        self.assertEqual(game_over['unobserved_ticks'], 0)
+        self.assertEqual(game_over['first_retry_ready']['tick'], 2)
+        self.assertEqual(game_over['last']['continue_count'], 1)
+        self.assertEqual(len(game_over['adjacent_tick_changes']), 2)
+
+    def test_legacy_shape_and_gaps_do_not_infer_retry(self):
+        observer = InventoryObserver()
+        sample(observer, 1, 0)
+        self.assertNotIn('game_over', observer.finish())
+        for tick, count in ((2, 0), (4, 1)):
+            if tick == 4:
+                sample(observer, 3, 0)
+            observer.raw(tick)
+            observer.state({'tick': tick, 'room': 258, 'state': 3})
+            observer.line('QA_REPLAY_RESOURCES ' + json.dumps(
+                {'tick': tick, 'continue_count': count, 'retry_ready': 0}))
+        result = observer.finish()['game_over']
+        self.assertEqual(result['unobserved_ticks'], 2)
+        self.assertEqual(result['adjacent_tick_changes'], [])
+        self.assertIsNone(result['first_retry_ready'])
+
+    def test_generic_schema_state_and_duplicate_rejected(self):
+        payloads = ('{}', '{"tick":1,"continue_count":0,"retry_ready":true}',
+                    '{"tick":1,"continue_count":-1,"retry_ready":0}',
+                    '{"tick":1,"continue_count":0,"retry_ready":2}',
+                    '{"tick":1,"continue_count":0,"retry_ready":0,"extra":0}',
+                    '{"tick":1,"continue_count":0,"continue_count":1,"retry_ready":0}')
+        for payload in payloads:
+            observer = InventoryObserver()
+            observer.raw(1)
+            observer.state({'tick': 1, 'room': 256, 'state': 4})
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                observer.line('QA_REPLAY_RESOURCES ' + payload)
+        for mode in ('duplicate', 'wrong-room', 'wrong-tick', 'pending', 'wrong-state'):
+            observer = InventoryObserver()
+            observer.raw(1)
+            observer.state({'tick': 1, 'room': 256, 'state': 3 if mode == 'wrong-state' else 4})
+            row = {'tick': 2 if mode == 'wrong-tick' else 1, 'continue_count': 0,
+                   'retry_ready': int(mode == 'wrong-state')}
+            if mode == 'duplicate':
+                observer.line('QA_REPLAY_RESOURCES ' + json.dumps(row))
+            if mode == 'wrong-room':
+                row['key_cards'] = 0
+            if mode == 'pending':
+                observer.raw(2)
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                observer.line('QA_REPLAY_RESOURCES ' + json.dumps(row))
+
     def test_adjacent_changes(self):
         observer = InventoryObserver()
         for tick, count in enumerate((0, 0, 1, 0), 1):

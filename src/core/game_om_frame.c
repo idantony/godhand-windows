@@ -63,7 +63,9 @@ static int weapon(const gh_om_object*o){return o&&(o->source.type==0x382||paper(
 static int r101_item(const gh_om_object *o)
 {
  if(!o)return 0;
- if(o->runtime_created)return gh_om_runtime_field_item(o->runtime_kind)||
+ if(o->runtime_created)return (o->initialization&&o->initialization->bindings&&
+     o->initialization->bindings->work&&gh_om_currency_item(o,o->initialization->bindings->work->room))||
+     gh_om_runtime_field_item(o->runtime_kind)||
      (o->runtime_kind==0x3da&&o->view.bytes&&o->view.size>=0x690&&(word(o->view.bytes+0x560)==0x905||word(o->view.bytes+0x560)==0xa5d));
  return o->source.type>=0x3d3&&o->source.type<=0x3d5;
 }
@@ -1610,9 +1612,7 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
   return fail(s,0x1c0678,f,GH_OBJSTEP_ARGUMENT);
  const unsigned kind=s->object->runtime_kind;
  const int16_t room=work->room;
- const int placed_item=!s->object->runtime_created&&
-     gh_om_placed_currency_value(room,s->object->source.type)&&
-     half(p+0x2fe)==s->object->source.type&&actor->original_vtable214==0x429b88;
+ const int placed_item=gh_om_currency_item(s->object,room);
  const int dropped_item=s->object->runtime_created&&gh_om_runtime_pickup_supported(room,kind);
  if(p[0x2f4]){
   if(p[0x2f4]==1&&(dropped_item||placed_item))

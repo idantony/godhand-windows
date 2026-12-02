@@ -90,7 +90,7 @@ static gh_scene_placement_status initialize_class(gh_om_object*o,const gh_om_ini
  case 0x356:return gh_om_common_initialize_001b6fb8(o->initialization,o,b,out); /* 1A8758 */case 0x35d:return gh_om35d_initialize_001ae928((gh_om35d_state*)o->initialization,o,b,out);case 0x382:return gh_om382_initialize_001c9268((gh_om382_state*)o->initialization,o,b,out);case 0x308:return gh_om308_initialize_0018a680((gh_om309_state*)o->initialization,o,b,out);case 0x309:return gh_om309_initialize_0018b378((gh_om309_state*)o->initialization,o,b,out);case 0x3d3:case 0x3d4:case 0x3d5:return gh_om_r101_item_initialize_001c0128(o->initialization,o,b,out);case 0x357:case 0x41c:return gh_om041c_initialize_0017b940((gh_om041c_state*)o->initialization,o,b,out);default:return GH_PLACE_UNSUPPORTED;}}
 static gh_scene_placement_status abort_class(gh_om_object*o){if(o->runtime_created){
  if(o->runtime_kind==0x3bd||o->runtime_kind==0x3eb||o->runtime_kind==0x353||
-    o->runtime_kind==0x3da||gh_om_runtime_field_item(o->runtime_kind))
+    o->runtime_kind==0x3da||(o->runtime_kind>=0x3d3&&o->runtime_kind<=0x3d5)||gh_om_runtime_field_item(o->runtime_kind))
   return gh_om_initialize_abort(o->initialization);
  if(o->runtime_kind==0x364)return gh_om364_abort((gh_om364_state *)o->initialization);
  if(o->runtime_kind==0x3be)return gh_om3be_abort((gh_om3be_state *)o->initialization);
@@ -187,6 +187,18 @@ unsigned gh_om_placed_currency_value(int16_t room,uint32_t kind)
  }
 }
 
+int gh_om_currency_item(const gh_om_object *o,int16_t room)
+{
+ if(!o||!o->view.bytes||o->view.size<0x690||
+    o->view.original_vtable214!=0x429b88||o->view.original_kind4ac!=0x4298b0||
+    word(o->view.bytes+0x4ac)!=0x4298b0)return 0;
+ const uint32_t kind=o->runtime_created?o->runtime_kind:o->source.type;
+ if(!gh_om_placed_currency_value(room,kind))return 0;
+ uint16_t actual;memcpy(&actual,o->view.bytes+0x2fe,2);
+ if(actual!=kind)return 0;
+ return !o->runtime_created||(!o->source.bytes&&o->runtime_resource_id==0xffff);
+}
+
 /* Runtime drops which already share the cOmItem constructor, frame and cleanup. */
 int gh_om_runtime_field_item(uint32_t kind)
 {
@@ -224,7 +236,7 @@ gh_scene_placement_status gh_om_factory_create_0030fa98(gh_om_factory*f,gh_om_ru
  const int ticket=kind==0x3da&&(room==0x102||room==0x104);
  const int catapult=kind==0x3bd&&room==0x200;
  const int projectile=kind==0x3be&&(room==0x100||room==0x103||room==0x104||room==0x200);
- const int item=gh_om_runtime_pickup_supported(room,kind)||((room==0x100||room==0x104)&&(kind==0x3e0||kind==0x3e1));
+ const int item=gh_om_placed_currency_value(room,kind)||gh_om_runtime_pickup_supported(room,kind)||((room==0x100||room==0x104)&&(kind==0x3e0||kind==0x3e1));
  if(id!=0xffff||(kind!=0x3eb&&!paper&&!room_weapon&&!em0f_throw&&!mount&&!catapult&&!projectile&&!item&&!ticket))
   return fail(f,0x30fe68,kind,GH_PLACE_UNSUPPORTED);
  const int weapon=paper||room_weapon;
@@ -414,7 +426,7 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_item_001c0128(gh_om_f
     f->bindings.initializer->work!=f->bindings.work)return GH_PLACE_ARGUMENT;
  const int16_t room=f->bindings.work->room;
  const uint16_t kind=o->runtime_kind;
- if(!gh_om_runtime_pickup_supported(room,kind)&&((room!=0x100&&room!=0x104)||(kind!=0x3e0&&kind!=0x3e1)))
+ if(!gh_om_currency_item(o,room)&&!gh_om_runtime_pickup_supported(room,kind)&&((room!=0x100&&room!=0x104)||(kind!=0x3e0&&kind!=0x3e1)))
   return GH_PLACE_ARGUMENT;
  void *same=NULL;
  if(gh_room_object_lookup(f->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,f,&same)||same!=o)return GH_PLACE_ARGUMENT;
