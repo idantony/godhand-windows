@@ -16931,7 +16931,7 @@ static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *ene
                     s->damage.phase=8;
                 }
                 if(s->damage.phase==8){
-                    if(s->damage.effect!=0x2e&&s->damage.effect!=0x36){
+                    if(s->damage.effect!=0x36&&(s->damage.effect!=0x2e||gh_enemy_r102_body_collateral_take(enemy))){
                         status=gh_enemy202_hit_stun_0028ed28(enemy,&pc);
                         if(status)return stop(s,pc?pc:0x28ed28,status);
                     }

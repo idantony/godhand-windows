@@ -31,6 +31,7 @@ typedef struct {
  * this cursor across strict stops and only resets it for a new Move. */
 /* Canonical registered EM0A receiver and retained original PL00 Triangle Take. */
 int gh_enemy_em0a_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
+int gh_enemy_r102_body_collateral_take(const gh_enemy_actor *);
 
 gh_actor_motion_status gh_enemy202_hit_0020a178(
     gh_enemy202_hit_call *, gh_enemy_actor *, const gh_title_player_view *current_player,
