@@ -197,7 +197,10 @@ def _run(reference, receipt_path, destination, timeout, pins):
     if timed_out or child.returncode not in (0, 3, 4) or not result['input_identity_unchanged'] or not result['absent_card_remained_absent']:
         raise ValueError('replay integrity failed; see verification.json')
     terminal = read(destination / 'stdout.log')
-    comparison = compare.compare(baseline, compare.samples(destination / 'stderr.log'))
+    replay_samples = compare.samples(destination / 'stderr.log')
+    comparison = compare.compare(baseline, replay_samples)
+    comparison['replay_observation'] = compare.replay_observation(
+        baseline, replay_samples, baseline_terminal, terminal, comparison)
     write(destination / 'comparison.json', comparison)
     result.update(terminal=terminal, baseline_terminal=baseline_terminal,
                   terminal_changes={k: {'reference': baseline_terminal.get(k), 'replay': terminal.get(k)}

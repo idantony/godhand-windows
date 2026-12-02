@@ -1156,3 +1156,12 @@ reads are excluded. The rerun still stopped at tick 2251 / `0020D2A0`, exit 4,
 with 504 samples and first position difference at update 33. Its scene offset
 was 1, showing that device/movie timing is not pinned by this archived case;
 the earlier acceptance's offset 11 is not a promised invariant.
+
+R100 replay `comparison.json` also includes `replay_observation`, using the
+already decoded pad samples and stdout terminals. It records each terminal's
+frontier and actor stamp/dependency, whether one PC belongs to different
+actors, the first recorded Move beyond the reference's last sample with HP,
+and scene offset/change. Missing actor fields in legacy reports stay unknown.
+The sample boundary can precede the terminal stop; an extension with an earlier
+field difference does not certify the reference prefix or a gameplay advance.
+This summary adds no log parser and reads no extra disc-image bytes.

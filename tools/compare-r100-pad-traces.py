@@ -146,6 +146,37 @@ def compare(left, right, fields=FIELDS):
     return result
 
 
+def replay_observation(left, right, reference_terminal, replay_terminal, comparison):
+    """Summarize already decoded evidence without inferring progress from a PC.
+
+    The sample boundary is the last recorded R100 Move, which can precede the
+    terminal stop. Extension alone does not establish a reproduced prefix.
+    Missing actor metadata in older terminal reports stays unknown.
+    """
+    keys = ('ticks', 'frontier', 'actor_stamp', 'actor_dependency')
+    reference = {key: reference_terminal.get(key) for key in keys}
+    replay = {key: replay_terminal.get(key) for key in keys}
+    actor_keys = ('actor_stamp', 'actor_dependency')
+    complete = all(endpoint[key] is not None for endpoint in (reference, replay)
+                   for key in ('frontier', *actor_keys))
+    same_pc_other_actor = None
+    if complete:
+        same_pc_other_actor = (reference['frontier'] == replay['frontier'] and
+                              any(reference[key] != replay[key] for key in actor_keys))
+    boundary = max(left)
+    first = next((right[move] for move in sorted(right) if move > boundary), None)
+    def sample(row):
+        return {key: row[key] for key in ('move', 'tick', 'scene', 'hp')}
+    return dict(reference_terminal=reference, replay_terminal=replay,
+                same_frontier_different_actor=same_pc_other_actor,
+                reference_last_sample=sample(left[boundary]),
+                first_sample_beyond_reference=sample(first) if first else None,
+                reference_sample_prefix_reproduced=(comparison['right_covers_left_prefix'] and
+                                                    not comparison['first_difference_by_field']),
+                scene_offset=comparison['timeline_offsets']['scene'],
+                boundary_rule='First recorded Move greater than reference last Move; not terminal-PC equivalence or victory')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("left", type=Path)
