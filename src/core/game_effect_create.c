@@ -4627,13 +4627,26 @@ gh_effect_status gh_effect_create_esp_trail_init_002ebf98(gh_game_effects *e,uns
  *frontier=0x2ebf98;
  gh_effect_esp_view view;
  if(gh_effect_create_esp_at(e,slot,&view)||view.serial!=serial||view.initialized||
-    view.type!=9||!gh_effect_esp_trail_is_bound(e,&view)||!position)return GH_EFFECT_ARGUMENT;
+    view.type!=9||!position)return GH_EFFECT_ARGUMENT;
+ const int registered=gh_effect_esp_trail_is_bound(e,&view);
+ if(!registered){
+#ifdef GH_NATIVE_STARTUP_QA
+  fprintf(stderr,"QA_TRAIL_INIT_STOP slot=%u serial=%u reason=source\n",slot,serial);
+#endif
+  return GH_EFFECT_ARGUMENT;
+ }
  const uint8_t *r=view.record.bytes,*p=view.payload;
  /* 2EBF98 uses sixteen points for zero in the authored history byte. */
  const unsigned count=r[0x18d]?r[0x18d]:16u;
  if(count<2||count>120||r[0x18e]||p[0x245]!=1||p[0x246]!=1||
-    w(p+0x2e0)||w(p+0x2dc)||w(p+0x2d4)!=0x3f800000u||view.parent_emitter<0)
+    w(p+0x2e0)||w(p+0x2dc)||w(p+0x2d4)!=0x3f800000u||view.parent_emitter<0){
+#ifdef GH_NATIVE_STARTUP_QA
+  fprintf(stderr,"QA_TRAIL_INIT_STOP slot=%u serial=%u reason=parameters count=%u "
+    "control=%u atlas=%ux%u flags=%08X phase=%08X scale=%08X parent=%d\n",
+    slot,serial,count,r[0x18e],p[0x245],p[0x246],w(p+0x2e0),w(p+0x2dc),w(p+0x2d4),view.parent_emitter);
+#endif
   return GH_EFFECT_UNSUPPORTED;
+ }
  return initialize_trail(e,slot,&view,work594,position,NULL,count,frontier);
 }
 
