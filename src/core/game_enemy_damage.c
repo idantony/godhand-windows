@@ -325,8 +325,9 @@ static int r200_em1a_triangle(const gh_enemy_actor *enemy,const uint8_t *actor)
 /* Original PL00 set1 skill29 publishes fixed Give12/power12/CORE0:A.
  * Keep the retained producer and the registered receiver as the admission:
  * the player's current skill and either actor's next action may have changed. */
-static int registered_em0a_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor)
+int gh_enemy_em0a_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor)
 {
+    if(!enemy||!actor)return 0;
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
     const gh_title_player_view *receiver=&enemy->entry.object.view,*source=NULL;
     gh_title_player_view *owner=NULL;
@@ -345,7 +346,7 @@ static int registered_em0a_triangle_take(const gh_enemy_actor *enemy,const uint8
 }
 
 static int triangle_take_supported(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
-    return effect==0x12&&(registered_em0a_triangle_take(enemy,actor)||r100_stamp19(enemy,actor)||r100_stamp20(enemy,actor)||
+    return effect==0x12&&(gh_enemy_em0a_triangle_take(enemy,actor)||r100_stamp19(enemy,actor)||r100_stamp20(enemy,actor)||
         r100_stamp8(enemy,actor)||r100_at2_em03(enemy,actor)||r104_em03_damage_receiver(enemy,actor)||
         r100_west_em00(enemy,actor)||r100_west_em02_em03(enemy,actor)||
         r103_arena_punch_target(enemy,word(actor+0x564))||r103_arena_em0a(enemy,actor)||

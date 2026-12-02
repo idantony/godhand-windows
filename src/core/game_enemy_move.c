@@ -13166,6 +13166,43 @@ static gh_actor_motion_status triangle_zero_wait(gh_enemy202_move *s,uint8_t *p)
     return GH_ACTOR_MOTION_OK;
 }
 
+/* The registered EM0A front leaf at43E0D8 uses the existing9D0/9D8
+ * rows. Admit a new contact only after the original source-angle test; later
+ * frames retain authority through the actually bound model/resource/row. */
+static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_motion *motion=s->runtime.motion;
+    if(!s->enemy||entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion||
+       !gh_enemy_entry_model_is_registered(&entry->initialize.model.model)||
+       entry->object.view.bytes!=p||entry->request.object_kind!=0x202||
+       entry->request.dependency_kind!=0x20a||word(p+0x564)!=0x20a||
+       half(p+0x2f4)!=0x0101||p[0x2f6]>1||p[0x2f7]||p[0x17c3]||
+       word(p+0x6ec)||s->enemy->timers.held||s->enemy->timers.room_weapon_handle||
+       s->enemy->timers.room_weapon_stage)return 0;
+    const gh_object_view *resource=&entry->resource;
+    if(resource->kind!=0x202||!resource->bytes||!resource->file_extent_known||
+       resource->file_extent<0x9e0||resource->file_extent>resource->size||
+       motion->b.model!=&entry->initialize.model.model||motion->b.work!=entry->b.work||
+       motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent)return 0;
+    const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e0d8,4);
+    if(!leaf||word(leaf)!=0x24dd3c)return 0;
+    if(!p[0x2f6]){
+        const gh_title_player_view *source=NULL;
+        if(!gh_enemy_em0a_triangle_take(s->enemy,p)||
+           gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)||source!=s->player)return 0;
+        float own[3],from[3],angle;uint32_t pc=0;
+        return position(&entry->object.view,own)&&position(source,from)&&
+           !gh_player_target_angle_002da038(s->elf,s->elf_bytes,own,from,
+              number(word(p+0x104)),number(0x40490fdb),&angle,&pc)&&
+           isfinite(angle)&&ordered_abs(angle)<=2.3561945f;
+    }
+    if(!motion->bound||!motion->complete||!motion->sequence_valid||
+       motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent)return 0;
+    return (motion->motion.offset==word(resource->bytes+0x9d0)&&motion->sequence_offset==word(resource->bytes+0x9d4))||
+           (motion->motion.offset==word(resource->bytes+0x9d8)&&motion->sequence_offset==word(resource->bytes+0x9dc));
+}
+
 static int r102_gate_rear_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -13559,7 +13596,8 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int arena_em0a=r103_arena_em0a(owner);
     const int gate_em0a_reaction=triangle&&r102_gate_em0a(work,p);
     const int gate_rear=gate_em0a_reaction&&r102_gate_rear_reaction(s,p);
-    const int em0a_reaction=gate_em0a_reaction||(triangle&&arena_em0a);
+    const int em0a_reaction=gate_em0a_reaction||(triangle&&arena_em0a)||
+        (triangle&&registered_em0a_front_reaction(s,p));
     const int side_heat_finish=triangle&&(s->enemy&&r101_arena_airborne(s->enemy))&&
         ((dependency==0x200&&stamp==0x18)||(dependency==0x203&&stamp==0x28))&&
         word(p+0x17b4)==5&&!init->heat[0x10];
@@ -15677,7 +15715,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int om307_landing=r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7];
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if(!(stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
+        if(!(registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
             r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
               r102_east_em27(work,p)||r102_area11_em02(work,p))&&p[0x2f5]==0)||
