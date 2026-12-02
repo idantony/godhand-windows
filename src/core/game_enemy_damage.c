@@ -630,12 +630,48 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const uint32_t power = word(body->bytes + 0x4c);
     const uint16_t effect = half(body->bytes + 0x46);
     const int om307=effect==0x53&&r100_om307_contact(enemy,body,source);
+    const uint32_t om_behavior=word(p+0x16d0);
+    const int om_counter=om_behavior==0x04202402u&&
+        (call->phase||(word(p+0x2f4)==0x01016900u&&(int16_t)half(p+0x54a)>10));
+    /* Actual2512: a second authored Give53 hits the completed A01 opening.
+     * Positive HP<=power reaches20BB40's death table, without CAC8. */
+    const int om_a01_lethal=om_behavior==0x04210002u&&
+        (call->phase||(word(p+0x2f4)==0x00030a01u&&
+          (int16_t)half(p+0x54a)>0&&(uint32_t)half(p+0x54a)<=power));
     if(effect==0x53&&(!om307||rank!=1||entry->b.init->heat[0x10]||
        !player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
-       word(p+0x16d0)!=0x04202402u||word(p+0x16d4)!=0x08000000u||
+       (!om_counter&&!om_a01_lethal)||word(p+0x16d4)!=0x08000000u||
        (half(p+0x3ac)&0x12cu)||
-       (!call->phase&&(word(p+0x2f4)!=0x01016900u||(int16_t)half(p+0x54a)<=10))))
+       (om_a01_lethal&&half(p+0x3ac)))){
+#ifdef GH_NATIVE_STARTUP_QA
+        gh_title_player_view *qa_owner=NULL;const gh_title_player_view *qa_source=NULL;
+        const int owner_status=gh_hitarea_object_actor(body,&qa_owner);
+        const int source_status=gh_hitarea_object_last_hit_actor(body,&qa_source);
+        fprintf(stderr,"QA_R100_OM307_TAKE_STOP {\"work_clock\":%u,\"phase\":%u,\"om307\":%u,"
+            "\"effect\":%u,\"power\":%u,\"bank\":%u,\"program\":%u,\"take_flags\":%u,"
+            "\"body_owner_status\":%u,\"body_owner_is_enemy\":%u,\"source_status\":%u,"
+            "\"source_is_player\":%u,\"source_matches_ledger\":%u,\"source_size\":%zu,"
+            "\"source_kind\":%u,\"source_vtable\":%u,\"source_raw_vtable\":%u,\"source_state\":%u,"
+            "\"receiver_state\":%u,\"receiver_hp\":%u,\"rank\":%u,\"heat\":%u,\"boost\":%u,"
+            "\"flags16d0\":%u,\"flags16d4\":%u,\"sequence_flags\":%u,\"cooldown_bits\":%u,"
+            "\"drain_bits\":%u,\"block_bits\":%u,\"armor_bits\":%u,\"timer_bits\":%u,"
+            "\"stun_timer_bits\":%u,\"saved_hp\":%u,\"counter17bc\":%u,\"pressure17bd\":%u,"
+            "\"pending_bank\":%u,\"pending_program\":%u,\"take_timer\":%u,\"player_state\":%u,"
+            "\"rng_index\":%u,\"rng_block\":%u}\n",
+            word((const uint8_t *)entry->b.work+0x210),call->phase,(unsigned)om307,effect,power,
+            word(body->bytes+0x40),half(body->bytes+0x44),word(body->bytes+0x60),
+            (unsigned)owner_status,qa_owner==actor,(unsigned)source_status,source==player,source==qa_source,
+            source->size,source_kind,source->original_vtable214,word(source->bytes+0x214),word(source->bytes+0x2f4),
+            word(p+0x2f4),half(p+0x54a),rank,entry->b.init->heat[0x10],
+            player&&player->bytes&&player->size>=0x600?word(player->bytes+0x5fc):0,
+            word(p+0x16d0),word(p+0x16d4),half(p+0x3ac),word(p+0x54c),word(p+0x770),
+            word(p+0x1740),word(p+0x1734),word(p+0x173c),word(p+0x17cc),word(p+0x17ac),
+            p[0x17bc],p[0x17bd],word(p+0x17c4),half(p+0x17c8),half(p+0x17ca),
+            player&&player->bytes&&player->size>=0x2f8?word(player->bytes+0x2f4):0,
+            entry->b.init->random.index,entry->b.init->random.words[0]);
+#endif
         return stop(frontier,0x20a178);
+    }
     const int barrel = enemy && effect == 0x52 && source_kind == 0x310 && source->size >= 0x920 &&
         r102_stamp2(enemy, p) && power == 80 && !half(body->bytes + 0x44) &&
         !word(source->bytes + 0x2f4);
@@ -786,7 +822,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         const int early_reaction = p[0x2f4] == 1 && p[0x2f5] == 0x16 && p[0x2f6] < 4;
         const int grounded_barrel=barrel&&(flags&8u)&&p[0x2f4]==1&&p[0x2f5]==8&&
             p[0x2f6]==3&&p[0x2f7]==2;
-        if(om307){
+        if(om307&&(behavior&0x2000u)){
             /* 430F60 ->20B05C tests the actual OM source, not PL00. */
             const float facing=number(p+0x760),timer=number(p+0x173c);
             float from[3],to[3],angle;
@@ -846,11 +882,12 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             }
         }
 
-        /* Dead 2E uses 20BB80 while dead 52 uses the 20BC44 knockdown. */
+        /* Dead 2E uses20BB80; Give53 table431768 ->20BC88 instead
+         * returns A01, before BCE8 and all ordinary counter probes. */
         const int dead=!half(p+0x54a);
         if(power&&dead&&!explosive&&!catapult){
-            p[0x2f4]=2;
-            p[0x2f5]=(flags&8u)?1:0;
+            p[0x2f4]=om307?1:2;
+            p[0x2f5]=om307?0x0a:(flags&8u)?1:0;
             p[0x2f6]=p[0x2f7]=0;
             call->reacted=1;
             call->phase=5;
