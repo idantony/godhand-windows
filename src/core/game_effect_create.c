@@ -2431,11 +2431,12 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
 {
  if(!model||!actor||!actor->bytes||actor->size<0x1978)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
- /* Registered EM02 uses the same authored CORE58:2D part15 operation.
+ /* Registered EM02-resource dependencies202/203 share CORE58:2D part15.
   * The shared consumer below still verifies the exact EST rows and live slot,
   * serial, actor, model and part handle. No room or mutable AI identity is used. */
  if(member==0x2d&&gh_enemy_entry_model_is_registered(model)&&
-    entry->request.object_kind==0x202&&entry->request.dependency_kind==0x202&&
+    entry->request.object_kind==0x202&&
+    (entry->request.dependency_kind==0x202||entry->request.dependency_kind==0x203)&&
     !(entry->request.dependency_flags&1u)&&actor==&entry->object.view){
   gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
   gh_object_view held;
