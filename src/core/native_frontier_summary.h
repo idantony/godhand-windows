@@ -73,8 +73,8 @@ typedef struct {
     const char *guard,*function,*file;
     unsigned line,stage,rank,status;
     uint32_t frontier,receiver_handle,room,work_clock;
-    int receiver_handle_known,work_known,heat_known;
-    unsigned heat_active;
+    int receiver_handle_known,work_known,heat_known,call_effect_known,manager_known;
+    unsigned heat_active,call_effect,manager;
     const gh_title_player_view *receiver,*source,*player;
     const uint8_t *contact;
     size_t contact_size;
@@ -98,6 +98,12 @@ static inline void gh_native_frontier_emit(const gh_native_frontier_summary *rec
     gh_frontier_append(&out,",\"heat_active\":");
     if(record->heat_known)gh_frontier_append(&out,"%u",record->heat_active);
     else gh_frontier_append(&out,"null");
+    gh_frontier_append(&out,",\"call_effect\":");
+    if(record->call_effect_known)gh_frontier_append(&out,"%u",record->call_effect);
+    else gh_frontier_append(&out,"null");
+    gh_frontier_append(&out,",\"manager\":");
+    if(record->manager_known)gh_frontier_append(&out,"%u",record->manager);
+    else gh_frontier_append(&out,"null");
     gh_frontier_append(&out,",\"source_is_player\":%s,\"receiver\":",
         !record->source||!record->player?"null":record->source==record->player?"true":"false");
     gh_frontier_actor(&out,record->receiver,record->receiver_handle,record->receiver_handle_known,1);
@@ -112,6 +118,7 @@ static inline void gh_native_frontier_emit(const gh_native_frontier_summary *rec
     gh_frontier_named_field(&out,view,"behavior",0x16d0,4,1);
     gh_frontier_named_field(&out,view,"status",0x16d4,4,1);
     gh_frontier_named_field(&out,view,"timer_bits",0x173c,4,1);
+    gh_frontier_named_field(&out,view,"item560",0x560,4,1);
     gh_frontier_append(&out,"},\"player_guard_fields\":{");
     view=record->player;
     gh_frontier_append(&out,"\"skill\":");gh_frontier_field(&out,view,0x5e8,4,1);

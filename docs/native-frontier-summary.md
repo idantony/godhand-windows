@@ -11,7 +11,10 @@ set this environment variable.
 The guards are `direct_player_hit.rank_or_mode` and
 `gh_enemy202_hit.reaction_state`. A record includes the caller/file/line, handler
 cursor (`stage`), rank, Work clock/room, receiver/source/player views, and the
-contact parameters. State/phase/variant, original vtable and position **bits**
+contact parameters. `call_effect` is the retained continuation effect, distinct
+from the current Take `contact.effect`. `manager` is the same Init enemy-manager
+word at +514; `receiver_guard_fields.item560` is its raw item field, not a
+dereferenced item object. Unknown values remain null. State/phase/variant, original vtable and position **bits**
 come from the existing actor workspaces. Receiver handle comes from its typed
 entry. This adds no actor registry or guest-pointer dump. `receiver.phase` is
 an actor state byte; `stage` is the damage-call continuation cursor.
