@@ -1135,11 +1135,16 @@ In `comparison.json`, `replay_observation` identifies the old and new actors
 at the stop and the first recorded player update past the previous sample.
 Inspect the matched fields and scene offset when evaluating progress.
 `verification.json` records the process exit, input checks and terminal
-state. The runner hashes the disc once per replay and keeps its handle open.
+state. The runner hashes the disc once per replay and keeps its handle open. Add
+`--match-movie-polls` to repeat the exact 90 frame reads and EOF read captured
+by a recent QA build. The tool checks the actual decoder reads on replay and
+carries the verified schedule into subsequent runs from that recording.
 
 比较结果 `comparison.json` 记录两次停在哪个对象、越过旧采样点后的首次更新和血量。
 判断玩法进展时可同时查看各字段的首次差异与场景帧偏移。进程退出、输入校验和终态
-见 `verification.json`。每次回放校验镜像时仅读取一遍，并持续持有文件句柄。
+见 `verification.json`。每次回放校验镜像时仅读取一遍，并持续持有文件句柄。 新版 QA 会记录实际读取 90 个影片帧和到达文件末尾的时点。用
+`--match-movie-polls` 可复用这份时序，工具会比对解码器的实际读取记录。后续从
+这份回放继续时会自动继承已核对的时序。
 
 To freeze the current clean committed source without maintaining overlay lists:
 

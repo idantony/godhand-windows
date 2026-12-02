@@ -30,6 +30,19 @@ def write(path, value):
     path.write_text(json.dumps(value, indent=2) + '\n', encoding='utf-8')
 
 
+def recorded_movie_polls(trace):
+    prefix = b'QA_MOVIE0_READ_POLLS '
+    with trace.open('rb') as stream:
+        records = [json.loads(line[len(prefix):]) for line in stream if line.startswith(prefix)]
+    if len(records) != 1:
+        raise ValueError('expected one completed Movie0 read trace for movie timing replay')
+    polls = records[0]
+    if (not isinstance(polls, list) or len(polls) != 91 or any(type(n) is not int for n in polls)
+            or polls[0] != 0 or polls[-1] > 600 or any(a >= b for a, b in zip(polls, polls[1:]))):
+        raise ValueError('Movie0 read trace is outside the QA decoder schedule')
+    return ''.join(f'{n}\n' for n in polls).encode('ascii')
+
+
 def tape_check(path):
     with path.open(encoding='ascii', newline='') as stream:
         # Windows C++ text streams remove CRLF, but keep other token whitespace.
@@ -118,15 +131,15 @@ class InputPins:
             stream.close()
 
 
-def run(reference, receipt_path, destination, timeout=300):
+def run(reference, receipt_path, destination, timeout=300, match_movie_polls=False):
     pins = InputPins()
     try:
-        return _run(reference, receipt_path, destination, timeout, pins)
+        return _run(reference, receipt_path, destination, timeout, pins, match_movie_polls)
     finally:
         pins.close()
 
 
-def _run(reference, receipt_path, destination, timeout, pins):
+def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls):
     launch_path = reference / 'launch.json'
     launch = read(launch_path)
     cmd = launch.get('command', launch.get('argv'))
@@ -148,6 +161,12 @@ def _run(reference, receipt_path, destination, timeout, pins):
     baseline_terminal = read(reference / 'stdout.log')
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError('timeout must be positive')
+    pinned_schedule = launch.get('movie_poll_schedule_sha256')
+    movie_bytes = None
+    if match_movie_polls or pinned_schedule is not None:
+        movie_bytes = recorded_movie_polls(reference / 'stderr.log')
+        if pinned_schedule is not None and hashlib.sha256(movie_bytes).hexdigest() != pinned_schedule:
+            raise ValueError('observed Movie0 reads differ from the reference schedule hash')
     destination.mkdir(parents=True, exist_ok=False)
     local_tape = destination / 'pad-tape.csv'
     local_tape.write_bytes(tape.read_bytes())
@@ -171,13 +190,23 @@ def _run(reference, receipt_path, destination, timeout, pins):
                 raise ValueError('ISO differs from project disc baseline')
             iso_provenance.update(status='matches-project-disc-baseline',
                                   baseline=str(baseline_path), baseline_sha256=digest(baseline_path))
-    write(destination / 'launch.json', dict(command=cmd, reference=str(reference), receipt=str(receipt_path),
+    environment = {k: v for k, v in os.environ.items() if not k.startswith('GODHAND_QA_')}
+    movie_settings = {}
+    if movie_bytes is not None:
+        movie_path = (destination / 'movie0-polls.txt').resolve()
+        movie_path.write_bytes(movie_bytes)
+        movie_hash = pins.pin(movie_path)
+        if movie_hash != hashlib.sha256(movie_bytes).hexdigest():
+            raise ValueError('written Movie0 schedule differs from the recorded reads')
+        inputs[str(movie_path)] = movie_hash
+        movie_settings.update(movie_poll_schedule=str(movie_path), movie_poll_schedule_sha256=movie_hash)
+        environment['GODHAND_QA_MOVIE0_POLL_SCHEDULE'] = str(movie_path)
+    write(destination / 'launch.json', dict(**movie_settings, command=cmd, reference=str(reference), receipt=str(receipt_path),
           receipt_sha256=digest(receipt_path), report_sha256=receipt['report_sha256'],
           tape_sha256=inputs[str(local_tape)], input_sha256=inputs, tape_rows=rows,
           input_identity={path: before for path, (_, before) in pins.files.items()},
           input_hash_bytes_read=pins.bytes_read, iso_provenance=iso_provenance,
           baseline_trace_sha256=digest(reference / 'stderr.log')))
-    environment = {k: v for k, v in os.environ.items() if not k.startswith('GODHAND_QA_')}
     start = time.monotonic()
     timed_out = False
     with (destination / 'stdout.log').open('xb') as out, (destination / 'stderr.log').open('xb') as err:
@@ -196,6 +225,12 @@ def _run(reference, receipt_path, destination, timeout, pins):
     write(destination / 'verification.json', result)
     if timed_out or child.returncode not in (0, 3, 4) or not result['input_identity_unchanged'] or not result['absent_card_remained_absent']:
         raise ValueError('replay integrity failed; see verification.json')
+    if movie_bytes is not None:
+        result['recorded_movie_reads_match'] = False
+        write(destination / 'verification.json', result)
+        if movie_bytes != recorded_movie_polls(destination / 'stderr.log'):
+            raise ValueError('actual Movie0 reads differ from the requested schedule')
+        result['recorded_movie_reads_match'] = True
     terminal = read(destination / 'stdout.log')
     replay_samples = compare.samples(destination / 'stderr.log')
     comparison = compare.compare(baseline, replay_samples)
@@ -217,10 +252,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('reference', 'receipt', 'destination'):
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--match-movie-polls', action='store_true',
+                        help='repeat the observed frame and EOF reads from the reference run')
     parser.add_argument('--timeout', type=float, default=300)
     args = parser.parse_args()
     try:
-        result = run(args.reference.resolve(), args.receipt.resolve(), args.destination.resolve(), args.timeout)
+        result = run(args.reference.resolve(), args.receipt.resolve(), args.destination.resolve(), args.timeout,
+                     match_movie_polls=args.match_movie_polls)
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, str(error) + '\n')

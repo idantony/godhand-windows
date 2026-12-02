@@ -68,7 +68,7 @@ class ReplayTests(unittest.TestCase):
         self.assertFalse(pins.unchanged())
         self.assertEqual(pins.bytes_read, 11)
 
-    def test_timeout_and_unexpected_exit_remain_failed(self):
+    def make_recording(self):
         ref = self.root / 'ref'
         ref.mkdir()
         exe = self.root / 'probe.exe'
@@ -92,6 +92,10 @@ class ReplayTests(unittest.TestCase):
         runner.write(receipt, dict(target='startup-cpu-qa', returncode=0, report_fresh=True,
                      archived_executable=str(exe), executable_sha256=runner.digest(exe),
                      report_sha256=runner.digest(report)))
+        return ref, receipt, exe, tape
+
+    def test_timeout_and_unexpected_exit_remain_failed(self):
+        ref, receipt, exe, tape = self.make_recording()
         original_build = runner.pinned_build
         def forked_build(path):
             result = original_build(path)
@@ -127,6 +131,55 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(result['status'], 'failed')
             self.assertEqual(result['timed_out'], timed_out)
             self.assertFalse((destination / 'comparison.json').exists())
+
+    def test_repeats_the_real_frame_and_eof_reads_and_checks_the_next_capture(self):
+        ref, receipt, _, _ = self.make_recording()
+        pad = (ref / 'stderr.log').read_bytes()
+        polls = list(range(0, 182, 2))
+        tag = b'QA_MOVIE0_READ_POLLS '
+        def log(indexes):
+            return tag + json.dumps(indexes).encode() + b'\n' + pad
+        observed = log(polls)
+        (ref / 'stderr.log').write_bytes(observed)
+        class Done:
+            returncode = 4
+            def wait(self, timeout):
+                return self.returncode
+
+        def replay(command, stdout, stderr, env):
+            schedule = Path(env['GODHAND_QA_MOVIE0_POLL_SCHEDULE'])
+            self.assertEqual(schedule.read_text().splitlines(), list(map(str, polls)))
+            stdout.write(b'{}')
+            stderr.write(observed)
+            return Done()
+
+        first = self.root / 'first'
+        second = self.root / 'second'
+        with patch.object(runner.subprocess, 'Popen', side_effect=replay):
+            self.assertTrue(runner.run(ref, receipt, first, match_movie_polls=True)['recorded_movie_reads_match'])
+            self.assertTrue(runner.run(first, receipt, second)['recorded_movie_reads_match'])
+            observed = log([*polls[:-1], 181])
+            with self.assertRaisesRegex(ValueError, 'actual Movie0 reads differ'):
+                runner.run(first, receipt, self.root / 'different-read')
+        self.assertEqual(runner.read(self.root / 'different-read/verification.json')['status'], 'failed')
+        (first / 'stderr.log').write_bytes(observed)
+        with self.assertRaisesRegex(ValueError, 'reference schedule hash'):
+            runner.run(first, receipt, self.root / 'changed-reference')
+
+    def test_movie_timing_requires_a_complete_supported_capture(self):
+        trace = self.root / 'stderr.log'
+        polls = list(range(91))
+        tag = b'QA_MOVIE0_READ_POLLS '
+        complete = tag + json.dumps(polls).encode() + b'\n'
+        for data in (b'', complete * 2, tag + b'{"movie_complete":true}\n',
+                     tag + json.dumps(polls[:-1]).encode(),
+                     tag + json.dumps([*polls[:-1], 601]).encode(),
+                     tag + json.dumps([False, *polls[1:]]).encode(),
+                     tag + json.dumps([*polls[:-1], 89]).encode()):
+            with self.subTest(data=data[:40]):
+                trace.write_bytes(data)
+                with self.assertRaises(ValueError):
+                    runner.recorded_movie_polls(trace)
 
     def test_bad_reference_trace_refuses_before_output(self):
         # The shared comparator rejects malformed/out-of-order player updates.
