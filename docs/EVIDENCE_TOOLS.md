@@ -378,7 +378,9 @@ represent keyboard movement. The exported tape chooses an equivalent controller 
 The companion `window-port.txt` records focus and port connection on each tick.
 Recordings from before the wire bytes were logged cannot be exported.
 
-The CPU probe accepts `ISO FFMPEG ABSENT_PROFILE TICKS --raw-new-game-tape CAPTURE/input.txt`.
+The ordinary launcher creates its empty card directory before starting the scheduler.
+Give the CPU probe a new empty directory in `ISO FFMPEG EMPTY_PROFILE TICKS --raw-new-game-tape CAPTURE/input.txt`.
+This mode draws the card-menu inputs from the recording.
 Set `GODHAND_QA_WINDOW_PORT_TAPE` to the companion file to replay focus and connection changes.
 Use the ordinary trace's measured movie and sound schedules for timing-sensitive comparisons.
 Compare `CAPTURE/comparison-reference.log` and the CPU stderr with `watch-replay-prefix.py`

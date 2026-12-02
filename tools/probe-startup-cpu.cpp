@@ -125,9 +125,10 @@ struct R102CardProbe {
 static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh_native_input &input,
     uint64_t max_ticks,bool controlled_r003,QAR100PadTape &tape,uint64_t after_victory,bool jump_r105,
     bool walk_r102,bool approach_r102,bool save_r102,bool load_r102,uint64_t load_frames,bool steer_r102,const std::vector<gh_native_gamepad_sample> *raw,gh_qa_title_audio_checkpoint audio_checkpoint,
-    const char *port_tape)
+    bool ordinary_new_game)
 {
     if(!configure_cpu_sink(host,&sink,ffmpeg))return fail("consumer setup");
+    const char *port_tape=ordinary_new_game?std::getenv("GODHAND_QA_WINDOW_PORT_TAPE"):nullptr;
     std::vector<unsigned> window_ports;
     if(port_tape){
         if(!raw)return fail("window port trace requires raw samples");
@@ -194,7 +195,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
                 return fail("bounded real finite title audio wait");
             finite_wait_done=true;
         }
-        title.sample(snapshot,input,!raw&&!load_r102,false);
+        if(!ordinary_new_game)title.sample(snapshot,input,!raw&&!load_r102,false);
         gh_native_gamepad_sample pad=raw?raw->at(static_cast<size_t>(snapshot.ticks)):
             tape.enabled?tape.sample(snapshot):combat.sample(snapshot);
         if(raw)qa_trace_raw_pad(snapshot.ticks,pad);
@@ -489,10 +490,10 @@ int main(int argc,char **argv)
             return fail("after-victory frame count parsing");
     }
     const DWORD profile_attributes=GetFileAttributesA(argv[3]);
-    if(save_r102||load_r102||raw_r200){
+    if(save_r102||load_r102||raw_input){
         if(profile_attributes==INVALID_FILE_ATTRIBUTES||!(profile_attributes&FILE_ATTRIBUTE_DIRECTORY)||
            (profile_attributes&FILE_ATTRIBUTE_REPARSE_POINT))return fail("local card profile");
-        if(save_r102&&!empty_card(argv[3]))return fail("empty card profile");
+        if((save_r102||raw_new_game)&&!empty_card(argv[3]))return fail("empty card profile");
     }else{
         if(profile_attributes!=INVALID_FILE_ATTRIBUTES)return fail("absent profile check");
         const DWORD profile_error=GetLastError();
@@ -517,7 +518,7 @@ int main(int argc,char **argv)
     fixture_sink sink={};
     const int result=replay(host,sink,argv[2],input,max_ticks,controlled_r003,tape,after_victory,jump_r105,
                             walk_r102,approach_r102,save_r102,load_r102,load_frames,steer_new_game||steer_after_load,raw_input?&raw:nullptr,audio_checkpoint,
-                            raw_new_game?std::getenv("GODHAND_QA_WINDOW_PORT_TAPE"):nullptr);
+                            raw_new_game);
     if(gh_startup_host_destroy(host)!=GH_HOST_OK){
         std::fprintf(stderr,"CPU replay host cleanup failed\n");
         if(result==0)return 1;
