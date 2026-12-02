@@ -9872,7 +9872,13 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
          (dependency==0x202&&stamp==0x27)||(dependency==0x203&&(stamp==0x20||stamp==0x28)));
     const int r101=(r101_em00_stamp12(work->room,p)||r101_key_carrier||side_em00)&&!p[0x2f7];
     const int r104=gh_enemy203_is_r104_entry(&runtime->entry->request,work->room)&&!p[0x2f7];
-    if(!devil&&!r101&&!em0f&&!r104&&!r102_em00&&!area11_em00&&!gate_guard&&!gate_em0a&&!r102_area11_em02(work,p)&&
+    /* Actual north stamp11 remains a normal kind0202 owner of EM02.DAT;
+     * dependency0203 selects 234E24 and the original 7CC/7D0/7D4 rows. */
+    const int north_em03=enemy&&runtime->entry->published&&r100_west_em03_patrol(work,p)&&
+        runtime->entry->request.object_kind==0x202&&runtime->entry->request.dependency_kind==0x203&&
+        runtime->entry->request.entry_number==11&&runtime->entry->request.appearance==5&&
+        actor->original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&half(p+0x2fe)==0x202&&!p[0x2f7];
+    if(!north_em03&&!devil&&!r101&&!em0f&&!r104&&!r102_em00&&!area11_em00&&!gate_guard&&!gate_em0a&&!r102_area11_em02(work,p)&&
        !r102_gate_reinforcement(work,p)&&!r105&&!arena&&!arena_em0a&&!boss_grab&&!wave_em02&&!r200_wave&&
        (work->room!=0x100||(!em00&&!em0a&&(dependency!=0x203||half(p+0x640)!=19))))
         return stop(s,0x234d30,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -9922,7 +9928,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+sequence),
                 /* 235670 raw t1=0 executes 2A84A8: C release_previous=1. */
-                0,10,p[0x17c3]?2:0,devil||wave_em02||(em00&&!r101&&!r102_em00&&!area11_em00&&!gate_guard&&!r105&&!arena&&!r200_wave));
+                0,10,p[0x17c3]?2:0,north_em03||devil||wave_em02||(em00&&!r101&&!r102_em00&&!area11_em00&&!gate_guard&&!r105&&!arena&&!r200_wave));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
@@ -10068,7 +10074,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             ((dependency==0x203&&stamp==19)||(dependency==0x200&&stamp==20));
         const int west_em0a=work->room==0x100&&dependency==0x20a&&stamp==0&&
             p[0x1650]==3&&!p[0x2f7];
-        const int followup=at3_em00||opening||west_em0a;
+        const int followup=north_em03||at3_em00||opening||west_em0a;
         const unsigned heat=heat_category(s);
         const int choose=heat>=3&&!(number(word(p+0x17cc))>0)&&(flags&0x10u);
         if(!devil&&heat>=3&&!followup&&(!wave_em02||choose))

@@ -1457,6 +1457,20 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !p[0x1650]&&!word(p+0x16c4)&&
         word(body->bytes+0x4c)==3&&word(player->bytes+0x2f4)==0x00010b00u&&
         !word(player->bytes+0x5e8);
+    /* Actual R100 opening Square0 contact during stamp19's attack. The
+     * 20D140 probe is shared; its reached threshold still needs the second
+     * draw even when the original face test will decline the counter. */
+    const int opening_square_melee_counter=effect==7&&rank==1&&
+        r100_stamp19(enemy,p)&&enemy->entry.request.object_kind==0x202&&
+        enemy->entry.request.dependency_kind==0x203&&enemy->entry.request.entry_number==19&&
+        enemy->entry.object.view.original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&
+        half(p+0x2fe)==0x202&&!p[0x1650]&&!word(p+0x16c4)&&
+        opening_move==0x00011500u&&word(p+0x16d0)==0x04200002u&&
+        word(p+0x16d4)==0x08000400u&&word(body->bytes+0x4c)==3&&
+        !word(body->bytes+0x40)&&half(body->bytes+0x44)==100&&word(body->bytes+0x60)==3&&
+        word(player->bytes+0x2f4)==0x00000b00u&&player->size>=0x15f8&&
+        player->original_vtable214==0x41d220&&word(player->bytes+0x214)==0x41d220&&
+        !word(player->bytes+0x5e8);
     const int ordinary_punch = room_unarmed_punch(enemy, p, effect);
     const int side_em0f=dependency==0x20f&&r101_side_arena_punch(enemy,p,effect);
     const int em27_punch = original_em27_punch(enemy, p, effect);
@@ -2004,7 +2018,18 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 /* 20D2A0 always draws before the face test. A rear turn cannot enter 274238 here. */
                 const int r104_rear_pressure=r104_recovery&&p[0x2f5]==8&&!faces;
                 if(!triangle&&!r102_em00&&!synchronous_counter&&!r103_arena_punch_target(enemy,dependency)&&
-                   !r104_rear_pressure&&!opening_square_pressure){
+                   !r104_rear_pressure&&!opening_square_pressure&&!opening_square_melee_counter){
+#ifdef GH_NATIVE_STARTUP_QA
+                    if(r100_stamp19(enemy,p))fprintf(stderr,"QA_R100_SQUARE_COUNTER_STOP {\"effect\":%u,\"power\":%u,"
+                        "\"bank\":%u,\"program\":%u,\"take_flags\":%u,\"source_is_player\":%u,"
+                        "\"player_state\":%u,\"player_skill\":%u,\"state\":%u,\"hp\":%u,"
+                        "\"rank\":%u,\"face_bits\":%u,\"flags16d0\":%u,\"flags16d4\":%u,"
+                        "\"sequence\":%u,\"counter_count\":%u,\"threshold\":%u,\"rng_index\":%u}\n",
+                        effect,word(body->bytes+0x4c),word(body->bytes+0x40),half(body->bytes+0x44),
+                        word(body->bytes+0x60),source==player,word(player->bytes+0x2f4),word(player->bytes+0x5e8),
+                        word(p+0x2f4),half(p+0x54a),rank,word(p+0x760),word(p+0x16d0),word(p+0x16d4),
+                        half(p+0x3ac),p[0x17bf],threshold,body->state->random.index);
+#endif
                     call->phase = 6;
                     return stop(frontier, 0x20d2a0);
                 }
@@ -2019,7 +2044,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         call->phase=EM0A_COUNTER_START;
                         return em0a_counter_00274238(call,enemy,p,rank,frontier);
                     }
-                    const int west_counter=triangle&&r100_west_em02_em03(enemy,p);
+                    const int west_counter=(triangle&&r100_west_em02_em03(enemy,p))||opening_square_melee_counter;
                     if(r102_em00||synchronous_counter||west_counter){
                         /* 274238's ordinary dependency arm and 20D358's counter reset
                          * commit only once after the original ordered RNG draws. */
