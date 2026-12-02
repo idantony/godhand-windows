@@ -28,11 +28,15 @@ int main(int argc,char**argv){
  gh_sound_scene_exit state;C(!gh_sound_scene_exit_bind(&state,&scene,bgm,voices));control.flags_ac=control.flags_b0=0xffffffff;
  C(!gh_sound_scene_exit_begin_002caa00(&state)&&gh_se_voice_active_nodes(voices)==1);C(control.flags_ac==0xffc7ffffu&&control.flags_b0==0xffc7ffffu);
  C(!gh_bgm_requests_inspect(bgm,0,&v)&&(v.request_flags&0x100000)&&w(v.original_scalars+0xc8)==0x41a00000&&w(v.original_scalars+0x18)==0x3c23d70a);
- int ready=-1;C(!gh_sound_scene_exit_wait_002cab58(&state,&ready)&&!ready);C(!(v.stream_flags&2));
+ int ready=-1;C(!gh_sound_scene_exit_wait_002cab58(&state,&ready)&&!ready);
+ gh_sound_exit_observation observed;int original_ready=ready;
+ C(!gh_sound_scene_exit_observe_wait(&state,&ready,&observed)&&ready==original_ready&&observed.se_nodes==gh_se_voice_active_nodes(voices)&&ready==(observed.bgm_ready&&!observed.se_nodes));
+ C(gh_sound_scene_exit_observe_wait(&state,&ready,NULL)==GH_SOUND_EXIT_ARGUMENT);C(!(v.stream_flags&2));
  /* Pump this real SE backend independently to inspect the exact wait
   * boundary; production caller also pumps its BGM every timed frame. */
  for(unsigned i=0;i<12;i++){C(!gh_se_voice_update(voices)&&!gh_sound_scene_exit_wait_002cab58(&state,&ready)&&!ready);}
  C(!gh_se_voice_update(voices)&&!gh_sound_scene_exit_wait_002cab58(&state,&ready)&&ready);
+ C(!gh_sound_scene_exit_observe_wait(&state,&ready,&observed)&&ready&&observed.bgm_ready&&!observed.se_nodes);
  /* Keep only real startup masks; unrelated forced flags would request an
   * unported BGM branch. Countdown pause occurs on21st, not20th update. */
  control.flags_ac=control.flags_b0=0x800000;
