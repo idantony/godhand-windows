@@ -96,8 +96,9 @@ def continuous_records(lines, tag, from_tick, before_tick):
             data = json.loads(tokens[1], object_pairs_hook=unique_object,
                               parse_constant=invalid_constant)
             tick = data["tick"]
-            if type(data) is not dict or type(tick) is not int or tick < 1:
-                raise ValueError("expected a JSON object with positive integer tick")
+            minimum = 0 if from_tick == 0 else 1
+            if type(data) is not dict or type(tick) is not int or tick < minimum:
+                raise ValueError(f"expected a JSON object with integer tick >= {minimum}")
         except (IndexError, KeyError, TypeError, ValueError) as error:
             raise ValueError(f"Line {number}, {tag}: {error}") from error
         if previous is not None and tick <= previous:
@@ -144,16 +145,30 @@ def first_field_difference(left, right, path="$"):
     return None
 
 
-def compare_continuous_fields(baseline, replay, tag, before_tick, from_tick):
+def compare_continuous_fields(baseline, replay, tag, before_tick, from_tick,
+                              transition_fields=()):
     """Continue after differences, retaining strict validation of both tails."""
     errors = []
     counts = {"baseline": 0, "replay": 0}
+    transitions = {side: {} for side in counts}
 
     def checked(lines, side):
+        previous = None
         try:
             for row, number in continuous_records(lines, tag, from_tick, before_tick):
+                for field in transition_fields:
+                    if field not in row:
+                        raise ValueError(f"Line {number}, {tag}: missing transition field {field!r}")
+                    if previous is not None and field not in transitions[side]:
+                        before, before_line = previous
+                        if first_field_difference(before[field], row[field]):
+                            transitions[side][field] = {
+                                "before": {"line": before_line, "record": before},
+                                "after": {"line": number, "record": row},
+                            }
                 counts[side] += 1
                 yield row, number
+                previous = row, number
         except ValueError as error:
             errors.append({"side": side, "error": str(error)})
 
@@ -187,22 +202,39 @@ def compare_continuous_fields(baseline, replay, tag, before_tick, from_tick):
     finally:
         for stream in streams:
             stream.close()
-    return dict(from_tick=from_tick, before_tick=before_tick,
+    result = dict(from_tick=from_tick, before_tick=before_tick,
                 expected_records=before_tick - from_tick, records_matched=matched,
                 records_read=counts, tag_counts={tag: matched}, first_difference=first,
                 first_difference_by_field=fields, validation_errors=errors,
                 full_baseline_match=first is None and not errors, continuous_ticks=True,
                 comparison="all emitted JSON fields, exact types, raw ticks; no rebasing")
+    if transition_fields:
+        result["first_transition_by_field"] = {}
+        for field in transition_fields:
+            left, right = (transitions[side].get(field) for side in counts)
+            delta = (right["after"]["record"]["tick"] - left["after"]["record"]["tick"]
+                     if left and right else None)
+            result["first_transition_by_field"][field] = {
+                "baseline": left, "replay": right, "tick_delta": delta,
+            }
+    return result
 
 
 def compare_continuous(baseline, replay, tag, before_tick, *, from_tick=1,
-                       first_difference_per_field=False):
+                       first_difference_per_field=False, transition_fields=()):
     if not tag or any(character.isspace() for character in tag):
         raise ValueError("Expected one nonempty JSON tag without whitespace")
-    if from_tick < 1 or before_tick <= from_tick:
-        raise ValueError("Expected 1 <= from_tick < before_tick (nonempty window)")
+    if from_tick < 0 or before_tick <= from_tick:
+        raise ValueError("Expected 0 <= from_tick < before_tick (nonempty window)")
+    transition_fields = tuple(dict.fromkeys(transition_fields))
+    if any(not isinstance(field, str) or not field or "\n" in field or "\r" in field
+           for field in transition_fields):
+        raise ValueError("Expected nonempty transition field names without line breaks")
+    if transition_fields and not first_difference_per_field:
+        raise ValueError("transition fields require first_difference_per_field")
     if first_difference_per_field:
-        return compare_continuous_fields(baseline, replay, tag, before_tick, from_tick)
+        return compare_continuous_fields(baseline, replay, tag, before_tick, from_tick,
+                                          transition_fields)
     streams = [continuous_records(lines, tag, from_tick, before_tick)
                for lines in (baseline, replay)]
     matched = 0
@@ -283,9 +315,11 @@ def main():
     parser.add_argument("--require-contiguous", action="store_true",
                         help="stream one JSON tag; require every raw tick and exact field types in the window")
     parser.add_argument("--from-tick", type=int,
-                        help="inclusive start for --require-contiguous (default: 1)")
+                        help="inclusive start for --require-contiguous (default: 1; use 0 for startup)")
     parser.add_argument("--first-difference-per-field", action="store_true",
                         help="continue strict tick comparison; report each top-level field and tail errors")
+    parser.add_argument("--transition-field", action="append", default=[],
+                        help="include each side's first before/after checkpoints for this field; repeatable, needs --first-difference-per-field")
     boundary = parser.add_mutually_exclusive_group(required=True)
     boundary.add_argument("--before-tick", type=int, help="Exclusive tick limit for selected records.")
     boundary.add_argument("--before-line-prefix", help="Compare raw bytes up to the first baseline line with this prefix.")
@@ -296,6 +330,8 @@ def main():
         parser.error("--from-tick requires --require-contiguous")
     if args.first_difference_per_field and not args.require_contiguous:
         parser.error("--first-difference-per-field requires --require-contiguous")
+    if args.transition_field and not args.first_difference_per_field:
+        parser.error("--transition-field requires --first-difference-per-field")
     if args.before_tick is not None and not (args.tag or args.text_prefix):
         parser.error("--before-tick requires at least one --tag or --text-prefix")
     if args.before_line_prefix is not None and (args.tag or args.text_prefix):
@@ -308,7 +344,8 @@ def main():
                     if args.require_contiguous:
                         result = compare_continuous(baseline, replay, args.tag[0], args.before_tick,
                                                     from_tick=args.from_tick if args.from_tick is not None else 1,
-                                                    first_difference_per_field=args.first_difference_per_field)
+                                                    first_difference_per_field=args.first_difference_per_field,
+                                                    transition_fields=args.transition_field)
                     else:
                         result = compare(
                             baseline, replay, args.tag or (), args.before_tick,
