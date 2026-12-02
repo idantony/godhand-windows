@@ -22,10 +22,14 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
                                     unsigned give_power, unsigned kind, uint32_t scale,
                                     unsigned take_power, unsigned expected_hp) {
   const unsigned split=kind==0x3e||kind==0x42;
+  const unsigned deflect=kind==0x49;
   const unsigned retained=split?take_power/4u:0u;
   const uint32_t bank=kind==0x42?0:UINT32_MAX;
   const uint16_t cue=kind==0x42?0xf6:0;
   gh_game_init_state *init = bindings->entry.init;
+  uint32_t saved_cooldown[64]={0};for(unsigned i=0;i<64;++i)if(init->enemy_actors[i])
+    saved_cooldown[i]=word(((gh_game_title_player *)init->enemy_actors[i])->view.bytes+0x54c);
+  const uint32_t saved_ac=word((uint8_t*)bindings->entry.work+0xac),saved_b0=word((uint8_t*)bindings->entry.work+0xb0),saved_clock=word((uint8_t*)bindings->entry.work+0x210);
   gh_game_title_player *actor = NULL;
   uint32_t handle = 0, pc = 0;
   CHECK(!gh_enemy_manager_get_00290868(init, stamp, &actor) && actor);
@@ -38,6 +42,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
         live.model);
   gh_title_player_view copied = actor->view;
   CHECK(!gh_enemy_ems_unarmed_take_model(owner, &copied));
+  gh_actor_motion saved_motion=enemy->motion.motion;
   uint8_t *saved = malloc(actor->view.size);
   CHECK(saved);
   memcpy(saved, p, actor->view.size);
@@ -54,7 +59,13 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
         CHECK(!gh_hitarea_object_set_active_001fd668(
             &other_live.enemy202->hitareas.units[unit], 0, &pc));
   }
-  memcpy(p + 0x2f4, &(uint32_t){kind==0x42?0x00014500:0x00011500}, 4);
+  gh_game_title_player player = {0};
+  uint8_t raw[GH_TITLE_PLAYER_BYTES];
+  CHECK(!gh_title_player_construct_00107e40(raw, sizeof(raw), &player.view));
+  memcpy(raw + 0x548, &(uint32_t){0x00640064}, 4);
+  memcpy(raw + 0x54c, &(uint32_t){0}, 4);
+  memcpy(player.view.alias_f0, actor->view.alias_f0, 16);
+  memcpy(p + 0x2f4, &(uint32_t){deflect?0x00006f00:kind==0x42?0x00014500:0x00011500}, 4);
   memcpy(p + 0x76c, &scale, 4);
   memcpy(p + 0x3ac, &(uint16_t){1}, 2);
   const uint32_t give[5] = {profile, give_power, kind, bank, cue};
@@ -65,14 +76,19 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
                                        &enemy->hitareas, &enemy->motion.motion,
                                        &enemy->timers},
                            .pending_ai_pc = kind==0x42?0x232500:0x21a538};
-  CHECK(!gh_enemy_attack_area_00260b30(&move));
-  CHECK(word(enemy->hitareas.units[4].bytes + 0x4c) == take_power);
+  if(deflect){
+    /* Resume the real default23D7D0 at GIVE after its separately verified
+     * motion/effect/F6 prefix. Do not fabricate the published ledger. */
+    move=(gh_enemy202_move){.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x23d7d0,.substate67_stage=104};
+    gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
+    fprintf(stderr,"default deflect Give publication status%u pc%08X state%08X\n",status,move.frontier,word(p+0x2f4));
+    CHECK(word(p+0x2f4)==0x00016f00&&enemy->hitareas.units[3].bytes[0x46]==0x49&&
+      !word(enemy->hitareas.units[3].bytes+0x4c));
+  }else{
+    CHECK(!gh_enemy_attack_area_00260b30(&move));
+    CHECK(word(enemy->hitareas.units[4].bytes + 0x4c) == take_power);
+  }
 
-  gh_game_title_player player = {0};
-  uint8_t raw[GH_TITLE_PLAYER_BYTES];
-  CHECK(!gh_title_player_construct_00107e40(raw, sizeof(raw), &player.view));
-  memcpy(raw + 0x548, &(uint32_t){0x00640064}, 4);
-  memcpy(player.view.alias_f0, actor->view.alias_f0, 16);
   gh_hitarea_object take;
   int present, index;
   CHECK(!gh_hitarea_object_create_001fe218(init, &player.view, 0, &take,
@@ -100,16 +116,17 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   memcpy((uint8_t *)bindings->entry.work + 0xac, &(uint32_t){0}, 4);
   memcpy((uint8_t *)bindings->entry.work + 0xb0, &(uint32_t){0}, 4);
   CHECK(!gh_frame_counter_advance(bindings->entry.work));
-  CHECK(!gh_hitarea_frame_resume_bound_001fdfd8(init, bindings->entry.work, 1,
-                                                GH_STATIC_BINARY32_REFERENCE,
-                                                &ledger, &lb, &pc));
+  gh_hitarea_status published_status=gh_hitarea_frame_resume_bound_001fdfd8(init, bindings->entry.work, 1,
+                                                GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc);
+  if(published_status)fprintf(stderr,"registered Take ledger status%u pc%08X phase%u slot%u\n",published_status,pc,ledger.phase,ledger.slot);
+  CHECK(!published_status);
   const gh_title_player_view *source = NULL;
   CHECK(!gh_hitarea_object_last_hit_actor(&take, &source) &&
         source == &actor->view && word(take.bytes + 0x4c) == take_power &&
         word(take.bytes + 0x44) == (kind<<16|cue) &&
         word(take.bytes + 0x40) == bank && (word(take.bytes + 0x60) & 1));
   /* The committed ledger remains valid after the producer changes AI rows. */
-  memcpy(p + 0x2f4, &(uint32_t){0}, 4);
+  if(!deflect)memcpy(p + 0x2f4, &(uint32_t){0}, 4);
   uint8_t old_heat[sizeof(init->heat)];
   memcpy(old_heat, init->heat, sizeof(old_heat));
   uint8_t old_save[GH_CORE_SAVE_BYTES];
@@ -138,6 +155,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
    * this fixture makes no claim about a complete player motion/voice owner. */
   gh_game_player_frame frame = {
       .bound = 1, .stage = 10, .damage_stage = 3, .b = pb};
+  const gh_game_mt random_before_damage=init->random;
   int slot = enemy->entry.slot;
   gh_game_title_player *published = init->enemy_actors[slot];
   init->enemy_actors[slot] = NULL;
@@ -161,7 +179,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   CHECK(registry < enemy->entry.b.pools->object_slots);
   const void *registry_owner = enemy->entry.b.pools->objects[registry].owner;
   const uint32_t take_flags = word(take.bytes + 0x60);
-  for (unsigned wrong = 0; wrong < (split?14u:12u); ++wrong) {
+  for (unsigned wrong = 0; wrong < (deflect?18u:split?14u:12u); ++wrong) {
     if (wrong == 0)
       memcpy(take.bytes + 0x44, &(uint16_t){1}, 2);
     if (wrong == 1)
@@ -188,6 +206,10 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
       memcpy(raw + 0x160c, &(uint32_t){retained+1}, 4);
     if(wrong==12)memcpy(take.bytes+0x60,&(uint32_t){1},4);
     if(wrong==13)memcpy(take.bytes+0x60,&(uint32_t){2},4);
+    if(wrong==14)memcpy(take.bytes+0x4c,&(uint32_t){1},4);
+    if(wrong==15)memcpy(p+0x2f4,&(uint32_t){0x00026f00},4);
+    if(wrong==16)memcpy(p+0x2f4,&(uint32_t){0x01016f00},4);
+    if(wrong==17)memcpy(p+0x2f4,&(uint32_t){0x00016900},4);
     for (unsigned retry = 0; retry < 2; ++retry)
       CHECK(gh_game_player_frame_00108ab0(&frame, &pb) ==
                 GH_PLAYER_FRAME_UNSUPPORTED &&
@@ -203,6 +225,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     enemy->entry.b.pools->objects[registry].owner = registry_owner;
     memcpy(take.bytes + 0x60, &take_flags, 4);
     memcpy(take.bytes + 0x46, &(uint16_t){kind}, 2);
+    if(deflect){memcpy(take.bytes+0x4c,&take_power,4);memcpy(p+0x2f4,&(uint32_t){0x00016f00},4);}
     frame.pending_damage = (int32_t)(take_power-retained);
     memcpy(raw + 0x160c, &retained, 4);
   }
@@ -214,6 +237,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
         word(raw + 0x160c)==retained);
   uint32_t heat_after = word(init->heat + 4);
   const uint16_t score_after=(uint16_t)word(bindings->entry.save.bytes+0x1c);
+  if(deflect)CHECK(score_after==0&&!heat_after&&!memcmp(&random_before_damage,&init->random,sizeof(random_before_damage)));
   if(split){
    CHECK(score_after==580&&probe.successful_sounds==0);
    for(unsigned retry=0;retry<2;++retry){
@@ -229,14 +253,43 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
         frame.frontier == 0x2cba48 && word(raw + 0x548) == (expected_hp<<16|100u) &&
         word(init->heat + 4) == heat_after && probe.sounds == 2);
   }
+  if(deflect){
+    /* Bounded PL00 suffix: real ELF dispatch, then CORECF must precede the
+     * still-unavailable player-motion binding. No full animation is claimed. */
+    const gh_game_mt before_reaction=init->random;const uint32_t original_room=bindings->entry.work->room;
+    static const uint32_t rooms[]={0x100,0x103,0x200};
+    pb.auxiliary_bindings_known=1;memset(raw+0x6a0,0,4);
+    for(unsigned r=0;r<3;++r){
+      bindings->entry.work->room=rooms[r];memcpy(raw+0x2f4,&(uint32_t){0x201},4);memset(raw+0x54c,0,4);
+      probe=(em00_take_probe){.program=0xcf};
+      frame=(gh_game_player_frame){.bound=1,.stage=14,.state_entry=0x11a820,.b=pb};
+      CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+        frame.frontier==0x2cba48&&frame.state_entry==0x11ac80&&frame.hurt_phase==1&&probe.sounds==1&&
+        word(raw+0x548)==0x00640064&&!word(raw+0x54c));
+      CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+        frame.frontier==0x2cba48&&probe.sounds==2);
+      probe.split=1;
+      for(unsigned retry=0;retry<2;++retry)CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+        frame.frontier==0x2a8578&&frame.hurt_phase==2&&probe.sounds==3&&
+        word(raw+0x54c)==0x41200000&&word(raw+0x548)==0x00640064&&
+        !word(init->heat+4)&&!memcmp(&init->random,&before_reaction,sizeof(before_reaction)));
+    }
+    bindings->entry.work->room=original_room;
+    puts("PASS live EM03 default Give49/0->typed Take, HP/Heat/score/MT unchanged,18 admission rejects; PL00 ELF01/02->CORECF->motion binding in3 rooms with no repeated sound on retry");
+  }
   CHECK(!gh_hitarea_object_clear_shapes_001fd580(&take, &present, &pc));
   CHECK(!gh_hitarea_object_release_empty_001fe278(&take, &pc));
   CHECK(!gh_hitarea_forget_actor_native(init, &player.view));
+  if(deflect)enemy->motion.motion=saved_motion;
   memcpy(p, saved, actor->view.size);
   free(saved);
   memcpy(init->heat, old_heat, sizeof(old_heat));
   memcpy(bindings->entry.save.bytes, old_save, sizeof(old_save));
   init->continue_count = old_continue;
+  if(deflect){
+    for(unsigned i=0;i<64;++i)if(init->enemy_actors[i])memcpy(((gh_game_title_player *)init->enemy_actors[i])->view.bytes+0x54c,&saved_cooldown[i],4);
+    memcpy((uint8_t*)bindings->entry.work+0xac,&saved_ac,4);memcpy((uint8_t*)bindings->entry.work+0xb0,&saved_b0,4);memcpy((uint8_t*)bindings->entry.work+0x210,&saved_clock,4);
+  }
   printf("PASS registered unarmed stamp%u kind%02X real Give%u -> Take%u HP100->%u once; retained source and rejection/retry checks\n",stamp,kind,give_power,take_power,expected_hp);
   if(split)printf("SPLIT_TAKE kind%X immediate%u retained%u CORE%X score900->580 single-successful-sound\n",kind,take_power-retained,retained,probe.program);
   return 0;

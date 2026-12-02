@@ -642,7 +642,7 @@ static gh_player_frame_status hurt_reaction_0011aaa0(gh_game_player_frame *s)
  return hurt_input_00123938(s);
 }
 
-/* Original PL00 01/02 reaction after the boss's zero-power deflection. */
+/* Original PL00 01/02 reaction after a zero-power deflection. Room-independent. */
 static gh_player_frame_status hurt_deflect_0011ac80(gh_game_player_frame *s)
 {
  enum { SOUND=1, MOTION, CAMERA, VIBRATE, RELEASE, SAMPLE, ROTATE, TRANSLATE, INPUT };
@@ -651,7 +651,7 @@ static gh_player_frame_status hurt_deflect_0011ac80(gh_game_player_frame *s)
  uint8_t *p=actor->bytes;
  uint32_t pc=0;
  if(!s->hurt_phase){
-  if(b->work->room!=0x103||p[0x2f7]||p[0x2f6]>1)
+  if(p[0x2f7]||p[0x2f6]>1)
    return fail(s,0x11ac80,GH_PLAYER_FRAME_UNSUPPORTED);
   s->hurt_phase=p[0x2f6]?SAMPLE:SOUND;
  }
@@ -1112,6 +1112,16 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      !source->bytes[0x1651]&&!source->bytes[0x2f7];
    const int r104_close=r104_em03&&source->bytes[0x2f6]==1&&override_bank==1&&half(take+0x44)==0x28;
    const unsigned source_move=half(source->bytes+0x2f4);
+   /* Default23D7D0 publishes the same Give49 as the boss arm. Authenticate
+    * the live EMS/model owner and the committed Take, not room/stamp. */
+   const int registered_deflect=unarmed&&unarmed->work==b->work&&
+     unarmed->enemy_entry->b.init==b->init&&
+     unarmed->enemy_entry->request.dependency_kind>=0x200&&
+     unarmed->enemy_entry->request.dependency_kind<=0x204&&
+     source_move==0x6f00&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&
+     s->pending_damage_kind==0x49&&half(take+0x46)==0x49&&
+     !w(take+0x4c)&&!s->pending_damage&&!residual&&w(take+0x60)==3&&
+     override_bank==UINT32_MAX&&!half(take+0x44);
    /* 21FD50 pairs the light hit with the later fall. 21A538 can emit the
     * stronger fall directly from the low-rank 19D0 sequence. */
    const int r104_combo=r104_close&&source_move==0x1600&&
@@ -1573,7 +1583,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      override_bank==UINT32_MAX&&!cue&&direct_take_kind&&
      half(take+0x46)==s->pending_damage_kind&&(w(take+0x60)&1)&&!residual&&
      s->pending_damage==(int32_t)w(take+0x4c);
-   if(!registered_em0a_split&&!ordinary_unarmed_take&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
+   if(!registered_deflect&&!registered_em0a_split&&!ordinary_unarmed_take&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
       !area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
       !em03_fall&&!arena_hit&&!em14_sphere&&!em0a_override&&!em0a_kick&&!em0a_reverse&&!em0a_wide&&
       !west_em0a_timed&&!west_em0a_reverse&&!west_em0a_face_kick&&
@@ -4351,7 +4361,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   const unsigned selector=p[0x2f5];
   const int r104_grab=selector==9&&b->work->room==0x104;
   const int devil_grab=selector==0xd&&b->work->room==0x100;
-  if(selector!=0&&selector!=1&&(selector!=2||b->work->room!=0x103)&&selector!=3&&selector!=4&&
+  if(selector!=0&&selector!=1&&selector!=2&&selector!=3&&selector!=4&&
      selector!=5&&selector!=6&&selector!=8&&!r104_grab&&selector!=0xa&&selector!=0xb&&!devil_grab&&selector!=0xf)
    return fail(s,0x11a820,GH_PLAYER_FRAME_UNSUPPORTED);
   if(!b->auxiliary_bindings_known||b->aux_6a0||w(p+0x6a0))
