@@ -29,6 +29,10 @@ extern "C" {
 typedef struct gh_startup_host gh_startup_host;
 enum { GH_STARTUP_RATE_NUMERATOR = 30000, GH_STARTUP_RATE_DENOMINATOR = 1001 };
 typedef gh_id_error (*gh_host_mc_frame_begin)(void *);
+typedef struct {uint32_t frame_counter,work_flags,work_mode,build_parity;} gh_host_render_reset_request;
+typedef gh_id_error (*gh_host_render_reset)(void *,const gh_host_render_reset_request *,uint32_t *frontier);
+/* Before tick0, bind the actual current-build owner. An absent provider is a
+ * precise31A338 frontier; CPU QA must explicitly prove its queue is empty. */
 typedef gh_id_error (*gh_host_fade_consumer)(void *,const gh_fade_draw *);
 typedef struct {
  void *context;
@@ -56,6 +60,9 @@ typedef enum {
     GH_HOST_OK, GH_HOST_ARGUMENT, GH_HOST_MEMORY, GH_HOST_DISC,
     GH_HOST_THREADS, GH_HOST_ASSET, GH_HOST_AUDIO, GH_HOST_ENTRY_UNAVAILABLE
 } gh_host_error;
+gh_host_error gh_startup_host_set_render_warm_reset(gh_startup_host *,gh_host_render_reset,void *);
+gh_id_error gh_startup_host_render_warm_reset_0031a338(gh_startup_host *,uint32_t *frontier);
+
 typedef struct gh_startup_snapshot {
     gh_host_phase phase;
     gh_host_error error;

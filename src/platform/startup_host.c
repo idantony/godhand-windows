@@ -154,6 +154,7 @@ struct gh_startup_host {
     gh_scene_loaded_room loaded_room;
     gh_mc_load_menu_memory mc_load_menu;
     gh_mc_draw_consumer mc_draw;
+    gh_host_render_reset render_warm_reset;void *render_warm_context;
     gh_object_static_emit world_emit;void *world_context;
     gh_shadow_emit shadow_emit;void *shadow_context;gh_shadow_templates shadow_templates;
     gh_actor_draw_emit actor_emit;void *actor_context;
@@ -2758,6 +2759,28 @@ gh_host_error gh_startup_host_set_continuation(gh_startup_host *h,const gh_start
     if(c->enabled && gh_frame_seed_0031ceb8(&h->frame_random,&h->game_init.random,GH_FRAME_CHOP_REFERENCE)!=GH_FRAME_OK)
         return GH_HOST_ASSET;
     return GH_HOST_OK;
+}
+gh_host_error gh_startup_host_set_render_warm_reset(gh_startup_host *h,gh_host_render_reset reset,void *context)
+{
+ if(!h||!reset||!context||h->ticks||h->phase!=GH_HOST_RUNNING)return GH_HOST_ARGUMENT;
+ if(!on_owner(h))return GH_HOST_THREADS;
+ if(h->render_warm_reset&&(h->render_warm_reset!=reset||h->render_warm_context!=context))return GH_HOST_ARGUMENT;
+ h->render_warm_reset=reset;h->render_warm_context=context;return GH_HOST_OK;
+}
+gh_id_error gh_startup_host_render_warm_reset_0031a338(gh_startup_host *h,uint32_t *frontier)
+{
+ if(!h||!frontier)return GH_ID_ARGUMENT;
+ *frontier=0;
+ if(!on_owner(h))return GH_ID_ARGUMENT;
+ if(!h->render_warm_reset){*frontier=0x31a338;return GH_ID_UNSUPPORTED;}
+ uint32_t frame;memcpy(&frame,(const uint8_t*)&h->work+0x210,4);
+ const gh_host_render_reset_request request={frame,h->work.flags,(uint32_t)h->work.mode,frame&1u};
+ gh_id_error e=h->render_warm_reset(h->render_warm_context,&request,frontier);
+ if(e){if(!*frontier)*frontier=0x31a338;return e;}
+ /* Only unfinished current-build markers. Completed serials/ready metadata
+  * still describe the independently owned previous frame. */
+ h->mc_frame_pending=h->scene_frame_pending=h->scene_frame_open=0;
+ return GH_ID_OK;
 }
 gh_host_error gh_startup_host_set_mc_frame_begin(gh_startup_host *h,gh_host_mc_frame_begin begin,void *context)
 {

@@ -1,3 +1,4 @@
+#include "platform/render_warm_reset.h"
 /* Native execution driver. Unrecovered original consumers remain explicit
  * frontiers; reaching one never means the game has finished or is playable. */
 #include "platform/startup_host.h"
@@ -100,6 +101,12 @@ static constexpr uint64_t world_identity=UINT64_C(1)<<63;
 static constexpr uint64_t shadow_identity=UINT64_C(1)<<62;
 static constexpr uint64_t actor_identity=UINT64_C(1)<<61;
 static constexpr uint64_t effect_identity=UINT64_C(1)<<60;
+static gh_id_error reset_render_warm(void *opaque,const gh_host_render_reset_request *request,uint32_t *frontier)
+{
+ if(!opaque||!request||!frontier||request->build_parity!=(request->frame_counter&1u))return GH_ID_ARGUMENT;
+ *frontier=0;
+ return gh_render_reset_current_build(*(NativeApp*)opaque);
+}
 static gh_id_error begin_mc(void *opaque)
 {
     auto &app=*(NativeApp*)opaque;gh_startup_snapshot s={};
@@ -1333,6 +1340,8 @@ static int run_native_application(int argc,char **argv)
         }
 #endif
         host_error=gh_startup_host_set_mc_consumers(app.host,draw_mc,&app,post_mc,&app);
+        if(host_error!=GH_HOST_OK)break;
+        host_error=gh_startup_host_set_render_warm_reset(app.host,reset_render_warm,&app);
         if(host_error!=GH_HOST_OK)break;
         host_error=gh_startup_host_set_mc_frame_begin(app.host,begin_mc,&app);
         if(host_error!=GH_HOST_OK)break;

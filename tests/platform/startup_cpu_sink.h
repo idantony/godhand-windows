@@ -67,7 +67,16 @@ __typeof__(&waveOutRestart) __imp_waveOutRestart=sink_device;
 
 typedef struct {
  unsigned world,actor,shadow,effects,ui,movie;
+ unsigned render_warm_resets;uint32_t last_reset_parity;
 } fixture_sink;
+/* Each CPU callback consumes its command immediately into cumulative counters;
+ * this owner has no queued packets, bitmap or display-pending half to discard. */
+static gh_id_error cpu_render_warm_reset(void *p,const gh_host_render_reset_request *request,uint32_t *frontier)
+{
+ if(!p||!request||!frontier||request->build_parity!=(request->frame_counter&1u))return GH_ID_ARGUMENT;
+ fixture_sink *sink=(fixture_sink*)p;*frontier=0;
+ ++sink->render_warm_resets;sink->last_reset_parity=request->build_parity;return GH_ID_OK;
+}
 static gh_id_error begin(void *p){GH_CPU_SINK_CHECK(p);return GH_ID_OK;}
 static gh_id_error mc_draw(void *p,const gh_id_draw_job *job)
 {fixture_sink *f=(fixture_sink *)p;GH_CPU_SINK_CHECK(job&&job->entry);f->ui++;return GH_ID_OK;}
@@ -107,6 +116,7 @@ static int configure_cpu_sink(gh_startup_host *host,fixture_sink *sink,const cha
  const gh_startup_continuation continuation={1,1,GH_SE_DSP_NATIVE_LINEAR_REFERENCE,ffmpeg,movie,sink};
  const gh_host_scene_ui_callbacks callbacks={sink,scene_begin,scene_draw,scene_fan,scene_cover,scene_message,scene_radar,save_map_draw};
  return gh_startup_host_set_continuation(host,&continuation)==GH_HOST_OK&&
+        gh_startup_host_set_render_warm_reset(host,cpu_render_warm_reset,sink)==GH_HOST_OK&&
         gh_startup_host_set_mc_consumers(host,mc_draw,sink,post,sink)==GH_HOST_OK&&
         gh_startup_host_set_mc_frame_begin(host,begin,sink)==GH_HOST_OK&&
         gh_startup_host_set_fade_consumer(host,fade_draw,sink)==GH_HOST_OK&&

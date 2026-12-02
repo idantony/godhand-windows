@@ -1,4 +1,5 @@
 #include "mc_renderer.h"
+#include "render_warm_reset.h"
 #include "ui_text_renderer.h"
 #include "ui_sprite_renderer.h"
 #include "ui_polygon_renderer.h"
@@ -192,6 +193,8 @@ extern "C" void gh_mc_renderer_begin(gh_mc_renderer *r)
     for(size_t i=3;i<r->frame.size();i+=4)r->frame[i]=128;
     r->status={};r->begun=true;r->queued.clear();r->queue_failed=false;
 }
+extern "C" gh_id_error gh_mc_renderer_warm_reset(gh_mc_renderer *r)
+{return r?gh_render_reset_ui_builder(*r):GH_ID_ARGUMENT;}
 static gh_id_error render_font_group(gh_mc_renderer *r,const gh_font_state *fonts,
     const gh_id_text_glyph *glyphs,size_t count,gh_ui_error *gpu)
 {

@@ -261,6 +261,8 @@ def main():
         ("game-event-audio", "tests/core/test_game_event_audio.c", "iso"),
         ("game-event-link", "tests/core/test_game_event_link.c", "iso"),
         ("startup-event-module-release", "tests/platform/test_startup_event_module_release.c", "iso"),
+        ("startup-render-warm", "tests/platform/test_startup_render_warm.c", "none"),
+        ("render-warm-build", "tests/platform/test_render_warm_build.cpp", "none"),
         ("startup-event-stage2", "tests/platform/test_startup_event_stage2.c", "iso"),
         ("startup-arena-owners", "tests/platform/test_startup_arena_owners.c", "scratch-iso"),
         ("r100-scripts", "tests/core/test_r100_scripts.c", "iso"),
@@ -740,7 +742,10 @@ def main():
             transport = [recording_voice_object] if name in recording_transport_tests else []
         # A fixture's own transport symbols precede the archive, so the linker
         # selects only production modules still needed by that fixture.
-        run("compile-" + name + "-tests", common + ["-Isrc/core", "-Isrc/platform", "-Isrc/rooms", "-Isrc/assets"]
+        test_driver = common
+        if source.endswith(".cpp"):
+            test_driver = [compiler, "c++", *["-std=c++17" if arg == "-std=c11" else arg for arg in common[2:]]]
+        run("compile-" + name + "-tests", test_driver + ["-Isrc/core", "-Isrc/platform", "-Isrc/rooms", "-Isrc/assets"]
             + [source, *transport, native_archive, "-o", extra_test_path(name)])
 
     baseline_path = PROJECT / "analysis" / "disc-baseline.json"
