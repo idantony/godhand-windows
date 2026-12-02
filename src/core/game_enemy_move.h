@@ -101,6 +101,7 @@ typedef struct {
     uint8_t player_aux_698_known, state1_phase, state71_phase, state71_exit;
     uint16_t reaction_resource_offset;
     gh_motion_sound_request reaction_sound;
+    float reaction_ray_from[4],reaction_ray_to[4];
     gh_enemy_ema2_damage_call near_damage;
     gh_enemy_ema2_hit_sound near_sound;
     void *near_sound_context;
