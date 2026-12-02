@@ -80,6 +80,15 @@ static int r102_gate_guard_effect_actor(const gh_title_player_view *actor)
     (w(actor->bytes+0x640)&0xffffu)==0x10&&!actor->bytes[0x1650];
 }
 
+/* The same original 268508 part4 stun request on the registered R102 EM03. */
+static int r102_em03_stun_effect_actor(const gh_title_player_view *actor)
+{
+ const uint8_t *p=actor?actor->bytes:NULL;
+ return p&&actor->size>=0x17cc+4&&actor->original_vtable214==0x4479c8&&
+    (w(p+0x2fc)>>16)==0x202&&w(p+0x564)==0x203&&
+    (w(p+0x640)&0xffffu)==8&&!p[0x1650]&&!w(p+0x16c4);
+}
+
 static int r101_side_em00_effect_actor(const gh_title_player_view *actor)
 {
  const uint8_t *p=actor?actor->bytes:NULL;
@@ -119,7 +128,7 @@ static int r101_wave4_em27_actor(const gh_title_player_view *actor);
 gh_effect_status gh_effect_create_em00_stun_part4_00306900(gh_effect_create_call *c,
  const gh_title_player_view *actor)
 {
- if(!r102_gate_guard_effect_actor(actor)&&!r101_side_em00_effect_actor(actor)&&!r101_wave4_em27_actor(actor))return GH_EFFECT_ARGUMENT;
+ if(!r102_gate_guard_effect_actor(actor)&&!r102_em03_stun_effect_actor(actor)&&!r101_side_em00_effect_actor(actor)&&!r101_wave4_em27_actor(actor))return GH_EFFECT_ARGUMENT;
  return create_stun_part4(c,actor,3);
 }
 
@@ -2272,7 +2281,8 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  }
  if(actor&&actor==view->selector&&view->model&&view->model->work&&
     ((view->model->work->room==0x101&&(r101_side_em00_effect_actor(actor)||r101_wave4_em27_actor(actor)))||
-     (view->model->work->room==0x102&&r102_gate_guard_effect_actor(actor))||
+     (view->model->work->room==0x102&&(r102_gate_guard_effect_actor(actor)||
+      (r102_em03_stun_effect_actor(actor)&&gh_enemy_entry_model_is_default_counter(view->model))))||
      (view->model->work->room==0x103&&r103_em0a_effect_actor(actor)))&&view->model->root.bytes==actor->bytes&&view->model->part_count>4&&
     view->part==view->model->parts+4&&payload&&view->payload_size==0x260&&
     w(payload+0x18c)==0x00040000u&&w(payload+0x110)==3&&payload[0x1ec]==4)
