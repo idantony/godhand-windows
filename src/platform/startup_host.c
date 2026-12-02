@@ -1835,6 +1835,17 @@ static int game_initialize(void *context,gh_game_loop *loop)
 {
     gh_startup_host *h=context;
     gh_core_save_view save={h->save_bytes,sizeof(h->save_bytes)};
+    /* The new Main clears game_state before dispatching state 0. Its first
+     * state 1 may reuse the same Cockpit and UI manager from the old Main. */
+    if(h->warm_root_stage==11){
+        gh_game_services_status ready=gh_game_services_prepare_main_reentry(h->services);
+        if(ready){
+            h->unavailable_entry=h->services?gh_game_services_frontier(h->services):0;
+            if(!h->unavailable_entry)h->unavailable_entry=0x2a5b18;
+            return failure(h,GH_HOST_ASSET,h->services?gh_game_services_detail(h->services):(int)ready);
+        }
+        h->warm_root_stage=0;
+    }
     return (int)gh_game_init_002a5b18(&h->game_init,&h->work,
         &loop->game_state[0],&h->game_rate,save);
 }
