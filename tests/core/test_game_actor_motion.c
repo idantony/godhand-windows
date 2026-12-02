@@ -105,25 +105,27 @@ static void em02_bit8_steps(const gh_bundle *room,const uint8_t *data,size_t n,c
 static void em02_zero_blend(const gh_bundle *room,const uint8_t *data,size_t n,const uint8_t *elf,size_t en)
 {
  gh_bundle_entry md,tm;C(!gh_enemy_bundle_find(data,n,"MD",1,&md)&&!gh_enemy_bundle_find(data,n,"TM3",1,&tm));
- for(unsigned landing=0;landing<2;++landing){
+ const size_t rows[]={0x630,0x5c0,0x370,0x378,0x380,0x388};
+ for(unsigned target=0;target<6;++target){
+ const unsigned landing=target==1,death=target>=2,blend=death?5:landing?3:0;
  uint32_t rotations[255][3],part_flags[255],root_values[6];unsigned mirrored_parts=0;
  for(unsigned mirror=0;mirror<2;++mirror){
   gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(16*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,room,heap));
   uint8_t raw[GH_EM202_BYTES]={0};gh_title_player_view view;
   C(!gh_enemy202_construct_00201fa0(raw,sizeof(raw),&view));
   wr(raw+0x2fc,0x02020000);wr(raw+0x564,0x203);raw[0x640]=19;raw[0x641]=0;
-  wr(raw+0x2f4,landing?0x00020801:0x00020a01);raw[0x17c3]=(uint8_t)mirror;wr(raw+0x16c4,0);raw[0x1650]=0;
-  wr(raw+0x548,landing?0x0000004a:0x0006004a);
+  wr(raw+0x2f4,death?0x00000102:landing?0x00020801:0x00020a01);raw[0x17c3]=(uint8_t)mirror;wr(raw+0x16c4,0);raw[0x1650]=0;
+  wr(raw+0x548,target?0x0000004a:0x0006004a);wr(raw+0x17b4,death?10:0);
   raw[0x570]=raw[0x571]=255;
   gh_boot_work work={.room=0x100};gh_actor_model model={0};int original;
   C(gh_actor_model_initialize_00149738(&model,&view,&work,&pools,&md,&tm,0,0,GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready);
   gh_motion_ik_globals globals={0};C(!gh_motion_ik_globals_from_elf(&globals,elf,en));
   gh_actor_motion_bindings b={.model=&model,.resource=data,.resource_bytes=n,.work=&work,.ik_globals=&globals};
-  const size_t row=landing?0x5c0:0x630,motion=rd(data+row),seq=rd(data+row+4);gh_actor_motion state={0};
-  const uint32_t duration=landing?0x40400000:0;
-  C(!gh_actor_motion_begin_parameters_002a8578(&state,&b,motion,seq,0,landing?3:0,(uint16_t)(mirror*2))&&state.complete&&
+  const size_t row=rows[target],motion=rd(data+row),seq=rd(data+row+4);gh_actor_motion state={0};
+  const uint32_t duration=death?0x40a00000:landing?0x40400000:0;
+  C(!gh_actor_motion_begin_parameters_002a8578(&state,&b,motion,seq,0,blend,(uint16_t)(mirror*2))&&state.complete&&
    state.flags==mirror*2&&raw[0x434]==mirror*2&&!rd(raw+0x430)&&rd(raw+0x438)==duration&&rd(raw+0x43c)==duration&&
-   rd(raw+0x27c)==(landing?0x3f800000u:0));
+   rd(raw+0x27c)==(target?0x3f800000u:0));
   wr(raw+0x430,0x41200000);uint32_t pc;
   C(!gh_actor_motion_sample_00158328(&state,GH_STATIC_BINARY32_REFERENCE,&pc));
   if(!mirror){
@@ -147,10 +149,10 @@ static void em02_zero_blend(const gh_bundle *room,const uint8_t *data,size_t n,c
    }
    C(mirrored_parts);
   }
-  C(rd(raw+0x548)==(landing?0x0000004au:0x0006004au)&&!gh_actor_model_release(&model)&&!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));
+  C(rd(raw+0x548)==(target?0x0000004au:0x0006004au)&&!gh_actor_model_release(&model)&&!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));
  }
  }
- puts("PASS original EM02 MD1 rows630/5C0 flags0/2: zero-blend recoil and HP0 landing blend3, real mirrored root/paired rotations, original mirror bit retained");
+ puts("PASS original EM02 MD1 rows630/5C0/370/378/380/388 flags0/2: zero-blend recoil, HP0 landing blend3 and four death blend5 poses, real mirrored root/paired rotations, mirror bit retained");
 }
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,n,em_n;uint8_t*r=load(d,"st1/r100.dat",&rn),*data=load(d,"pl/pl00.dat",&n),*em=load(d,"em/em02.dat",&em_n);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t *elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));gh_disc_close(d);gh_bundle room,bundle;gh_bundle_entry md,texture;C(!gh_bundle_open(r,rn,&room)&&!gh_bundle_open(data,n,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&texture));
  em02_zero_blend(&room,em,em_n,elf,en);em02_bit8_steps(&room,em,em_n,elf,en);free(em);free(elf);

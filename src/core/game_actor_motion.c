@@ -141,7 +141,7 @@ unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
 }
 
 /* 255EB0 passes276468's original mirror2 to its two clips;254E48/E50
- * retains it for the HP0 landing. 1575FC stores that bit independently of a3.
+ * and25F07C retain it for the HP0 landing/death. 1575FC stores it independently of a3.
  * Admit these actual rows on the same native EM02/MD owner only. */
 static int west_leap_mirror_start(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
@@ -156,6 +156,12 @@ static int west_leap_mirror_start(const gh_actor_motion_bindings *b,size_t motio
  size_t row=SIZE_MAX;
  if(state==0x0a01)row=p[0x2f6]==0&&blend==3?0x628:p[0x2f6]==2&&!blend?0x630:SIZE_MAX;
  else if(state==0x0801&&p[0x2f6]==2&&!half(p+0x54a)&&blend==3)row=0x5c0;
+ else if(state==0x0102&&!p[0x2f6]&&!half(p+0x54a)&&rd(p+0x17b4)==10&&blend==5){
+  /* 25ED00 defaultdependency203 selects these four authored pairs before
+   * entering2A8578. This callee neither selects a row nor draws again. */
+  for(size_t at=0x370;at<=0x388;at+=8)
+   if(span(b->resource_bytes,at,8)&&motion==rd(b->resource+at)&&candidate==rd(b->resource+at+4)){row=at;break;}
+ }
  if(row==SIZE_MAX||!span(b->resource_bytes,row,8)||motion!=rd(b->resource+row)||
     candidate!=rd(b->resource+row+4))return 0;
  gh_bundle_entry md;
