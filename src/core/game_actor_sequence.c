@@ -62,14 +62,21 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
     * subject to their existing native normalization and backend descriptors. */
    const uint32_t state=w(m->root.bytes+0x2f4);
    const int short_grab=entry->request.dependency_kind==0x200&&state==0x00010a01;
+   /* 117600 binds the same live EM00 lender's 538/53C escape pair.
+    * Resource identity comes from its registry entry, not the DAT filename:
+    * the R102 type-200 actor can use an exchanged EM02 resource. */
+   const int escape=entry->request.dependency_kind==0x200&&
+      !entry->request.dependency_flags&&state==0x00013900u;
    const int long_grab=gh_enemy_entry_model_is_default_counter(owner)&&
       entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
       !w(owner->root.bytes+0x6ec)&&
       (state==0x00010b01||state==0x00030b01||state==0x00070b01);
-   const size_t row=short_grab?0x520:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
-   if((!short_grab&&!long_grab)||!span(resource->file_extent,row,8)||
+   const size_t row=escape?0x538:short_grab?0x520:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
+   if((!short_grab&&!long_grab&&!escape)||!span(resource->file_extent,row,8)||
       s->motion.offset!=w(data+row)||s->sequence_offset!=w(data+row+4)||
       s->start_frame_bits||s->flags||s->blend_frames!=(long_grab&&state==0x00070b01?3:0))return 0;
+   /* Allocation padding is not authored SEQ data. */
+   n=resource->file_extent;
   }else if(s->b.borrowed_resource_handle||s->b.borrowed_resource_entry||s->b.borrowed_resource_pools||gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||
      m->script.bytes!=md.bytes||m->script.size!=md.size)return 0;
   if(!span(n,s->motion.offset,4)||memcmp(data+s->motion.offset,"mtb3",4))return 0;
