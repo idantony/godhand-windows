@@ -1366,6 +1366,55 @@ static int r100_stamp10_roulette_receiver(const gh_enemy_actor *enemy,const uint
     return r100_west_em00(enemy,actor)&&half(actor+0x640)==10&&half(actor+0x2fe)==0x202;
 }
 
+/* Same original Give27 service for registered cEm00 receivers. Authenticate
+ * the retained Take and actual registered runtime OM3BE/subtype2C producer;
+ * neither room placement nor the receiver's current action selects damage. */
+static int registered_roulette_shockwave_take(const gh_enemy_actor *enemy)
+{
+ if(!enemy)return 0;
+ const gh_enemy_entry *entry=&enemy->entry;
+ const gh_actor_model *receiver=&entry->initialize.model.model;
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_title_player_view *source=NULL;gh_title_player_view *actor=NULL;
+ if(!gh_enemy_entry_model_is_registered(receiver)||!entry->b.init||!entry->b.work||
+    !enemy->hitareas.created[0]||!body->bytes||body->size<0x64||body->fallback||body->group!=2||
+    body->state!=entry->b.init||gh_hitarea_object_actor(body,&actor)||actor!=&entry->object.view||
+    half(body->bytes+0x46)!=0x27||word(body->bytes+0x4c)!=80||word(body->bytes+0x60)!=3||
+    word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||
+    gh_hitarea_object_last_hit_actor(body,&source)||!source||!source->bytes||source->size!=0x630||
+    source->original_vtable214!=0x4290c8||word(source->bytes+0x214)!=0x4290c8||
+    half(source->bytes+0x2fe)!=0x3be||word(source->bytes+0x610)!=0x2c)return 0;
+ const gh_room_pools *pools=entry->b.pools;
+ if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return 0;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *binding=pools->objects+i;
+  if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->object||!binding->owner)continue;
+  const gh_om_object *object=binding->object;
+  if(source!=&object->view)continue;
+  const gh_om_factory *factory=binding->owner;
+  if(!object->runtime_created||object->runtime_kind!=0x3be||object->runtime_resource_id!=0xffff||
+     object->source.bytes||!object->registered||object->handle!=binding->handle||!object->initialization||
+     factory->bindings.work!=entry->b.work||factory->bindings.pools!=pools)return 0;
+  const gh_om3be_state *state=(const gh_om3be_state *)object->initialization;
+  const gh_om_initializer_bindings *b=state->common.bindings;
+  gh_actor_model *model=NULL;gh_title_player_view *producer=NULL;
+  return b&&b==factory->bindings.initializer&&b->work==entry->b.work&&b->init==entry->b.init&&
+     state->common.object==object&&state->stage==9&&state->shooter&&state->shooter==b->player&&
+     state->shooter->bytes&&state->shooter->size>=0x15f8&&
+     state->shooter->original_vtable214==0x41d220&&word(state->shooter->bytes+0x214)==0x41d220&&
+     half(state->shooter->bytes+0x2fe)==0x100&&
+     !gh_om_factory_model_at(factory,object->handle,&model)&&model==&state->common.model&&
+     model->work==entry->b.work&&model->pools==pools&&model->root.bytes==source->bytes&&
+     model->root.alias_f0==source->alias_f0&&
+     state->attack_created&&state->attack.bytes&&state->attack.size==0x60&&
+     !state->attack.fallback&&state->attack.group==1&&state->attack.state==entry->b.init&&
+     !gh_hitarea_object_actor(&state->attack,&producer)&&producer==source&&
+     half(state->attack.bytes+0x46)==0x27&&word(state->attack.bytes+0x4c)==80&&
+     word(state->attack.bytes+0x40)==UINT32_MAX&&!half(state->attack.bytes+0x44);
+ }
+ return 0;
+}
+
 static gh_actor_motion_status roulette_shockwave_hit(gh_enemy202_hit_call *call,
     gh_enemy_actor *enemy, const gh_title_player_view *source, unsigned rank,
     uint32_t *frontier)
@@ -1392,7 +1441,8 @@ static gh_actor_motion_status roulette_shockwave_hit(gh_enemy202_hit_call *call,
         (move==0x0700&&p[0x2f6]==1&&p[0x2f7]==1));
     const int west_stamp10=r100_stamp10_roulette_receiver(enemy,p)&&(call->phase||
         (move==0x0700&&p[0x2f6]==1&&p[0x2f7]==1&&rank==5));
-    if(!arena&&!em03&&!r200&&!west_stamp10)return stop(frontier,0x20a178);
+    if(!arena&&!em03&&!r200&&!west_stamp10&&!registered_roulette_shockwave_take(enemy))
+        return stop(frontier,0x20a178);
     if (call->phase==0) {
         const float drain=number(p+0x770), cooldown=number(p+0x54c);
         const float block=number(p+0x1740), armor=number(p+0x1734);
@@ -2758,7 +2808,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     if(effect==0x53&&!om307)return stop(frontier,0x208f34);
     const int triangle = triangle_take_supported(enemy, p, effect);
     const int amplified = (half(p + 0x3ac) & 0x100u) != 0;
-    const int shockwave=effect==0x27&&(word(p+0x564)==0x214||word(p+0x564)==0x215||
+    const int shockwave=effect==0x27&&(registered_roulette_shockwave_take(enemy)||word(p+0x564)==0x214||word(p+0x564)==0x215||
         r104_em03_damage_receiver(enemy,p)||r200_shockwave_receiver(enemy,p)||r100_stamp10_roulette_receiver(enemy,p));
     const int boss_square=effect==7&&r103_boss_player_strike_target(enemy,p);
     const gh_title_player_view *catapult_source=NULL;
@@ -3104,7 +3154,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         call->phase=10;
         return GH_ACTOR_MOTION_OK;
     }
-    const int shockwave=call->effect==0x27&&(dependency==0x214||dependency==0x215||
+    const int shockwave=call->effect==0x27&&(registered_roulette_shockwave_take(enemy)||dependency==0x214||dependency==0x215||
         r104_em03_damage_receiver(enemy,p)||r200_shockwave_receiver(enemy,p)||r100_stamp10_roulette_receiver(enemy,p));
     const gh_title_player_view *grenade_source=NULL;
     const int grenade=call->effect==0x30&&take_effect==0x30&&
