@@ -114,6 +114,7 @@ gh_voice_status gh_se_voice_request_stop_00375050(gh_se_voice_engine *,uint32_t 
  * Original void ignores queue-full; accepted48-command bound is preserved. */
 gh_voice_status gh_se_voice_stop_bank_002cbc58(gh_se_voice_engine *,int16_t bank,int16_t ticks);
 gh_voice_status gh_se_voice_stop_linked_for_shutdown(gh_se_voice_engine *);
+int gh_se_voice_driver_busy_00375180(const gh_se_voice_engine *);
 /* Original ascending bank0..51 stops10 plus pending EE-node removal. */
 void gh_se_voice_discard_unsubmitted_bank_002cbe68(gh_se_voice_engine *,int16_t bank);
 unsigned gh_se_voice_bank_nodes(const gh_se_voice_engine *,int16_t bank);

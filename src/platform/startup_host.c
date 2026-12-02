@@ -3013,9 +3013,18 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
   if(sound){detail=shutdown.detail?shutdown.detail:(int)sound;*frontier=shutdown.frontier;
    result=sound==GH_SOUND_EXIT_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;}
   else{
-   /* Next call is the SDK stop command with handle zero. It occupies a
-    * command slot even when no per-voice handles remain. */
-   *frontier=0x375050;result=GH_RESET_UNSUPPORTED;
+   int accepted=0;
+   detail=gh_se_voice_request_stop_00375050(h->voices,0,0,&accepted);
+   if(detail){*frontier=0x375050;result=GH_RESET_FAILED;}
+   else{
+    int busy=gh_se_voice_driver_busy_00375180(h->voices);
+#ifdef GH_NATIVE_STARTUP_QA
+    fprintf(stderr,"QA_SOFT_RESET_DRIVER {\"tick\":%llu,\"global_stop_accepted\":%d,\"kind1_busy\":%d}\n",
+     (unsigned long long)h->ticks,accepted,busy);
+#endif
+    *frontier=busy?0x2ca470:0x2ca148;
+    result=GH_RESET_UNSUPPORTED;
+   }
   }
  }
  else {result=GH_RESET_UNSUPPORTED;*frontier=pc;}

@@ -41,7 +41,8 @@ typedef struct {
  gh_adx_key key;
  int16_t decibels[128];
 } sequence_audio;
-struct gh_se_voice_engine {const gh_audio_registry *registry;gh_audio_output *output;gh_se_mix mix;struct voice voices[64];int channels[51],head;uint32_t serial,frontier;const void *origin_seh;size_t origin_seh_size;uint8_t origin_scene_bound;struct {uint32_t handle;int16_t ticks;} stops[48];unsigned stop_count;uint32_t actor_stop_retry[8];gh_se_pitch_reference pitch;sequence_audio sequence;gh_se_attached_failure attached_failure;};
+typedef struct {uint32_t handle;int16_t ticks;uint8_t consumed;} voice_stop;
+struct gh_se_voice_engine {const gh_audio_registry *registry;gh_audio_output *output;gh_se_mix mix;struct voice voices[64];int channels[51],head;uint32_t serial,frontier;const void *origin_seh;size_t origin_seh_size;uint8_t origin_scene_bound;voice_stop stops[48];unsigned stop_count;uint8_t last_kind1_count;uint32_t actor_stop_retry[8];gh_se_pitch_reference pitch;sequence_audio sequence;gh_se_attached_failure attached_failure;};
 static unsigned h(const uint8_t *p){return (unsigned)p[0]|(unsigned)p[1]<<8;}
 static uint32_t w(const uint8_t *p){return (uint32_t)h(p)|(uint32_t)h(p+2)<<16;}
 static float sound_float(uint32_t bits){float value;memcpy(&value,&bits,4);return value;}
@@ -5345,11 +5346,32 @@ static gh_voice_status stop_command(gh_se_voice_engine *s,int index,int ticks)
  return GH_VOICE_OK;
 }
 
-static gh_voice_status sequence_queued_stops(gh_se_voice_engine *s)
+static gh_voice_status sequence_queued_stops(gh_se_voice_engine *s,uint64_t *retain_retiring)
 {
  /* Original 375050 reserves its shared command before this frame's EE
   * start commands. 37BE98 observes that order for the ADX link allocator. */
+ int has_global=0;
+ for(unsigned q=0;q<s->stop_count;q++)
+  if(!s->stops[q].consumed&&!s->stops[q].handle)has_global=1;
  for(unsigned q=0;q<s->stop_count;q++){
+  voice_stop *cmd=&s->stops[q];
+  if(cmd->consumed)continue;
+  if(has_global){
+   /* 37C388 visits occupied links in slot order. A zero owner matches
+    * every link. Stop these before any new starts acquire their slots. */
+   for(unsigned ch=0;ch<51;ch++){
+    int index=s->channels[ch];
+    if(index<0)continue;
+    struct voice *v=&s->voices[index];
+    if(cmd->handle&&cmd->handle!=v->info.original_handle)continue;
+    gh_voice_status error=stop_command(s,index,cmd->ticks);
+    if(error)return error;
+    if(v->used&&v->info.retiring)*retain_retiring|=UINT64_C(1)<<index;
+    if(cmd->handle)break;
+   }
+   cmd->consumed=1;
+   continue;
+  }
   for(int j=s->head;j!=-1;j=s->voices[j].next){
    struct voice *v=s->voices+j;
    if(!v->external_channels||v->info.original_handle!=s->stops[q].handle)continue;
@@ -5357,7 +5379,7 @@ static gh_voice_status sequence_queued_stops(gh_se_voice_engine *s)
     gh_voice_status error=stop_command(s,j,s->stops[q].ticks);
     if(error){s->frontier=0x37d820;return error;}
    }
-   s->stops[q].handle=0;
+   cmd->consumed=1;
    break;
   }
  }
@@ -5376,10 +5398,12 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
  /* 375380 ages existing links before37BE98 consumes this frame's queue.
   * Newly constructed37C160 links start at0 and must stay0 this visit. */
  for(unsigned c=0;c<51;++c)if(s->channels[c]!=-1){struct voice *old=s->voices+s->channels[c];if(old->age!=UINT32_MAX)++old->age;}
- gh_voice_status queued=sequence_queued_stops(s);
+ uint64_t retain_retiring=0;
+ gh_voice_status queued=sequence_queued_stops(s,&retain_retiring);
  if(queued)return queued;
  while(i!=-1){struct voice *v=s->voices+i;int next=v->next;
   if(!v->used){i=next;continue;}
+  if(retain_retiring&(UINT64_C(1)<<i)){++v->ee_age;i=next;continue;}
   /* 2CDA80 publishes the descriptor's bit before checking the IOP reply. */
   if(!v->info.retiring&&gate_close_voice(v)){
    if(!flags_ac||!flags_b0)return unsupported(s,0x2cda80);
@@ -5468,12 +5492,18 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
   *375F68/37BE98 before37CAE0. SamplesPlayed is the explicit native busy
   * acknowledgement replacing asynchronous IOP feedback, not an EE oracle. */
  for(unsigned q=0;q<s->stop_count;q++)for(int j=s->head;j!=-1;j=s->voices[j].next){struct voice*v=s->voices+j;
-  if(v->info.original_handle!=s->stops[q].handle||!v->info.native_voice)continue;
+  if(s->stops[q].consumed||v->info.original_handle!=s->stops[q].handle||!v->info.native_voice)continue;
   gh_voice_status e=stop_command(s,j,s->stops[q].ticks);if(e)return e;
   break;
  }
  s->stop_count=0;
- for(int j=s->head;j!=-1;j=s->voices[j].next){struct voice*v=s->voices+j;if(!v->info.stopping||!v->info.native_voice)continue;
+ /* 37CAE0 counts occupied links in its scan, including a PCM link whose
+  * ramp retires it at this visit. Supported native SE uses kind 1. */
+ uint8_t kind1=0;
+ for(int j=s->head;j!=-1;j=s->voices[j].next){struct voice*v=s->voices+j;
+  if(!v->info.native_voice)continue;
+  ++kind1;
+  if(!v->info.stopping)continue;
   if(!v->info.stop_current){gh_voice_status e=gh_audio_output_stop(s->output,v->info.native_voice);if(e&&e!=GH_VOICE_BOUNDS)return e;
    if(v->info.channel<51&&s->channels[v->info.channel]==j)s->channels[v->info.channel]=-1;
    v->info.channel=NONE;v->info.native_voice=0;v->info.retiring=1;v->info.stopping=0;
@@ -5491,6 +5521,7 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
    if(e==GH_VOICE_BOUNDS)drop(s,j,0);else if(e)return e;
   }
  }
+ s->last_kind1_count=kind1;
  return GH_VOICE_OK;
 }
 gh_voice_status gh_se_voice_update_with_sound_flags(gh_se_voice_engine*s,uint32_t *flags_ac,uint32_t *flags_b0)
@@ -5542,7 +5573,7 @@ unsigned gh_se_voice_external_adx_nodes(const gh_se_voice_engine *s)
 }
 unsigned gh_se_voice_active_nodes(const gh_se_voice_engine*s){unsigned n=0;if(s)for(unsigned i=0;i<64;i++)n+=s->voices[i].used==1;return n;}
 gh_voice_status gh_se_voice_request_stop_00375050(gh_se_voice_engine*s,uint32_t handle,int16_t ticks,int*accepted){
- if(!s||!handle||!accepted)return GH_VOICE_ARGUMENT;*accepted=0;s->frontier=0;
+ if(!s||!accepted||(!handle&&ticks!=0))return GH_VOICE_ARGUMENT;*accepted=0;s->frontier=0;
  if(ticks < -1)return unsupported(s,0x378020);
  /* Zero/finished ramp sets the IOP 3998 fast-release override. A -1
   * key-off keeps the sample's release rate and needs a native tail. */
@@ -5552,7 +5583,15 @@ gh_voice_status gh_se_voice_request_stop_00375050(gh_se_voice_engine*s,uint32_t 
    return unsupported(s,0x37d820);
  }
  if(s->stop_count==48)return GH_VOICE_OK;
- s->stops[s->stop_count].handle=handle;s->stops[s->stop_count].ticks=ticks;s->stop_count++;*accepted=1;return GH_VOICE_OK;
+ s->stops[s->stop_count++]=(voice_stop){handle,ticks,0};*accepted=1;return GH_VOICE_OK;
+}
+
+int gh_se_voice_driver_busy_00375180(const gh_se_voice_engine *s)
+{
+ /* 37D1A8(1,0) skips STOP records. Native START records are allocated
+  * and dispatched within one owner-thread update. Between updates the
+  * remaining term is the last completed kind-1 activity count. */
+ return s&&s->last_kind1_count!=0;
 }
 gh_voice_status gh_se_voice_stop_actor_002cbba0(gh_se_voice_engine *s,uint32_t handle)
 {

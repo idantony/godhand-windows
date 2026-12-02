@@ -32,6 +32,21 @@ int main(int argc,char**argv){
  C(gh_se_voice_request_stop_00375050(s,handle,-2,&accepted)==GH_VOICE_UNSUPPORTED&&!accepted&&gh_se_voice_frontier(s)==0x378020);
  C(!gh_se_voice_request_stop_00375050(s,handle,0,&accepted)&&accepted&&!gh_se_voice_update(s)&&!gh_se_voice_query(s,handle,&v)&&v.retiring&&!v.native_voice&&!v.stop_count);
  C(!gh_se_voice_update(s)&&!gh_se_voice_active_nodes(s));
+ /* 375180 ignores queued STOP records. Observe the previous SDK scan even
+  * after the command is accepted. A new start follows the global stop. */
+ uint32_t other,later;
+ C(!gh_se_voice_driver_busy_00375180(s));
+ C(!gh_se_voice_request_stop_00375050(s,0,0,&accepted)&&accepted&&!gh_se_voice_driver_busy_00375180(s));
+ C(!gh_se_voice_request_origin(s,0,0x2d,-1,-1,0,0,&handle)&&handle&&!gh_se_voice_update(s));
+ C(gh_se_voice_driver_busy_00375180(s)&&!gh_se_voice_query(s,handle,&v)&&v.native_voice);
+ C(!gh_se_voice_request_origin(s,0,0x160,-1,-1,0,0,&other)&&other&&!gh_se_voice_update(s));
+ C(!gh_se_voice_query(s,handle,&v)&&v.native_voice&&!gh_se_voice_query(s,other,&v)&&v.native_voice);
+ C(!gh_se_voice_request_stop_00375050(s,0,0,&accepted)&&accepted&&gh_se_voice_driver_busy_00375180(s));
+ C(!gh_se_voice_request_origin(s,0,0x15e,-1,-1,0,0,&later)&&later&&!gh_se_voice_update(s));
+ C(!gh_se_voice_query(s,handle,&v)&&v.retiring&&!v.native_voice&&!gh_se_voice_query(s,other,&v)&&v.retiring&&!v.native_voice);
+ C(!gh_se_voice_query(s,later,&v)&&v.native_voice&&gh_se_voice_driver_busy_00375180(s));
+ C(!gh_se_voice_request_stop_00375050(s,0,0,&accepted)&&accepted&&!gh_se_voice_update(s));
+ C(!gh_se_voice_driver_busy_00375180(s)&&!gh_se_voice_update(s)&&!gh_se_voice_active_nodes(s));
  gh_se_voice_destroy(s);gh_audio_output_destroy(out);gh_audio_registry_destroy(r);gh_disc_close(d);
  puts("PASS real muted native source Stop10 queue48, actual integer step/count/gain, zero at11/stop12/EE retirement13");return 0;
 }
