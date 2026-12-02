@@ -89,7 +89,7 @@ const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *owner,con
 static uint32_t object_word(const uint8_t *);
 /* Authenticate the actual published ledger source, without container casts.
  * Live AI parameters may already differ from the Give committed to Take. */
-const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(
+const gh_actor_model *gh_enemy_ems_unarmed_take_model(
     const gh_enemy_ems *owner, const gh_title_player_view *view)
 {
     if (!owner || !view) return NULL;
@@ -104,13 +104,20 @@ const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(
             !gh_enemy_entry_model_is_registered(model) ||
             model->enemy_entry != &enemy->entry ||
             enemy->entry.request.object_kind != 0x202 ||
-            enemy->entry.request.dependency_kind != 0x200 ||
-            object_word(p+0x564) != 0x200 || object_word(p+0x6ec) ||
+            object_word(p+0x6ec) ||
             enemy->timers.held || enemy->timers.room_weapon_handle ||
             enemy->timers.room_weapon_stage) return NULL;
         return model;
     }
     return NULL;
+}
+
+const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(
+    const gh_enemy_ems *owner,const gh_title_player_view *view)
+{
+ const gh_actor_model *model=gh_enemy_ems_unarmed_take_model(owner,view);
+ return model&&model->enemy_entry->request.dependency_kind==0x200&&
+     object_word(view->bytes+0x564)==0x200?model:NULL;
 }
 
 static gh_scene_placement_status motion_error(gh_actor_motion_status status)

@@ -73,6 +73,8 @@ typedef struct {
 } gh_enemy_ems_live;
 /* First-authentication lookup for a published ledger Take source. No view/container cast. */
 const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *,const gh_title_player_view *);
+/* Same published typed EMS lifetime contract, independent of mutable AI rows. */
+const gh_actor_model *gh_enemy_ems_unarmed_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Borrow registered runtime storage; use one Move cursor per physical row. */
 gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *,uint32_t handle,gh_enemy_ems_live *);

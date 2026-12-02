@@ -1570,17 +1570,18 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&override_bank==UINT32_MAX&&!cue&&
      w(source->bytes+0x1870)==2&&w(source->bytes+0x1874)==60&&w(source->bytes+0x1878)==0x3e&&
      s->pending_damage_kind==0x3e&&w(take+0x4c)==60&&s->pending_damage==45&&residual==15;
-   /* 109928 transfers ordinary Give37 directly from the committed Take.
+   /* 109928 transfers ordinary Give37/3D directly from the committed Take.
     * Source lifetime and absence of a weapon are typed EMS facts; neither
     * current AI rows nor room/stamp select the original HP routine. */
-   const gh_actor_model *unarmed_em00 =
-     gh_enemy_ems_unarmed_em00_take_model(b->enemies,source);
-   const int ordinary_em00_take = unarmed_em00&&unarmed_em00->work==b->work&&
-     unarmed_em00->enemy_entry->b.init==b->init&&
-     override_bank==UINT32_MAX&&!cue&&s->pending_damage_kind==0x37&&
-     half(take+0x46)==0x37&&(w(take+0x60)&1)&&!residual&&
+   const gh_actor_model *unarmed = gh_enemy_ems_unarmed_take_model(b->enemies,source);
+   const int direct_take_kind=s->pending_damage_kind==0x37||
+     (s->pending_damage_kind==0x3d&&s->pending_damage>=0&&w(take+0x60)==3);
+   const int ordinary_unarmed_take = unarmed&&unarmed->work==b->work&&
+     unarmed->enemy_entry->b.init==b->init&&
+     override_bank==UINT32_MAX&&!cue&&direct_take_kind&&
+     half(take+0x46)==s->pending_damage_kind&&(w(take+0x60)&1)&&!residual&&
      s->pending_damage==(int32_t)w(take+0x4c);
-   if(!ordinary_em00_take&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
+   if(!ordinary_unarmed_take&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
       !area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
       !em03_fall&&!arena_hit&&!em14_sphere&&!em0a_override&&!em0a_kick&&!em0a_reverse&&!em0a_wide&&
       !west_em0a_timed&&!west_em0a_reverse&&!west_em0a_face_kick&&
