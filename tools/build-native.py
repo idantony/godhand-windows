@@ -257,6 +257,7 @@ def main():
         ("game-om324", "tests/core/test_game_om324.c", "both"),
         ("r003-om339", "tests/core/test_r003_om339.c", "both"),
         ("r102-om338", "tests/core/test_r102_om338.c", "both"),
+        ("r101-om303-break", "tests/core/test_r101_om303_break.c", "both"),
         ("r102-om311", "tests/core/test_r102_om311.c", "both"),
         ("r102-room-prefix", "tests/core/test_r102_room.c", "both"),
         ("game-om33f", "tests/core/test_game_om33f.c", "both"),

@@ -80,6 +80,7 @@ gh_object_step_status gh_om_frame_next_call(gh_om_frame_state *);
 gh_object_step_status gh_om_frame_model_at(const gh_om_frame_state *,gh_actor_model **out);
 /* Borrow without requiring or executing original Move. */
 gh_object_step_status gh_om_factory_model_at(const gh_om_factory *,uint32_t handle,gh_actor_model **out);
+const gh_om_factory *gh_om_fragment_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om338_break_factory(const gh_actor_model *);
 /* Resolve the registered OM338 owner from its canonical factory/model-root
  * view. Equal copied descriptors and objects from another pool are rejected. */
