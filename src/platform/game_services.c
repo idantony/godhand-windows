@@ -5839,6 +5839,13 @@ void gh_game_services_qa_enable_r105_exit_fixture(gh_game_services *s)
  if(s)s->qa_r105_exit_fixture=1;
 }
 
+static void qa_west_uint(const char *field,int known,uint32_t value)
+{
+ fprintf(stderr,",\"%s\":",field);
+ if(known)fprintf(stderr,"%u",value);
+ else fputs("null",stderr);
+}
+
 void gh_game_services_qa_trace_r100_west(gh_game_services *s,uint64_t tick)
 {
  if(!s||s->b.work->room!=0x100||!s->room_state.active||
@@ -5849,7 +5856,17 @@ void gh_game_services_qa_trace_r100_west(gh_game_services *s,uint64_t tick)
  if(defeated==UINT32_MAX)return;
  const uint32_t flags=u32(s->room_state.active+4);
  const uint8_t *counter=s->r100.work.pointer;
- uint64_t signature=((uint64_t)flags<<32)^defeated^u32(counter)^counter[5];
+ const unsigned known=s->r100.known_work_bytes;
+ const int counter_known=(known&15u)==15u,flagged_known=(known&(1u<<5))!=0;
+ const uint32_t counter_value=counter_known?u32(counter):0,flagged=flagged_known?counter[5]:0;
+ /* Use the room task's linked-list and placement rules. WEST_AT2 also lists
+  * actors outside the countable kind range. */
+ uint32_t alive=0;
+ int has614=0;
+ const int alive_known=gh_r100_count_alive_00001028(init,&s->room_state,&alive,&has614)==GH_R100_SCRIPT_OK;
+ uint64_t signature=((uint64_t)flags<<32)^defeated^counter_value^flagged;
+ signature=signature*UINT64_C(1099511628211)^(known&0x2fu);
+ signature=signature*UINT64_C(1099511628211)^(alive_known?alive:UINT32_MAX);
  signature=signature*UINT64_C(1099511628211)^battle->battle_stage;
  signature=signature*UINT64_C(1099511628211)^battle->battle_tail_stage;
  /* Observe the SAME mutable AKG triangles used by 1331B8, without calling
@@ -5904,13 +5921,17 @@ void gh_game_services_qa_trace_r100_west(gh_game_services *s,uint64_t tick)
  s->qa_r100_west_signature=signature;
  gh_at_native_unit at10={0};
  const int at10_status=gh_scene_at_find_id_002c3118(&s->scene_at,10,&at10);
- const uint32_t at10_flags=!at10_status&&at10.bytes&&at10.size>=0x54?u32(at10.bytes+0x50):0;
- fprintf(stderr,"QA_R100_GATE {\"tick\":%llu,\"defeated\":%u,\"counter\":%u,"
-  "\"flagged\":%u,\"scenario\":%u,\"at10_flags\":%u,\"battle_stage\":%u,"
+ const int at10_known=!at10_status&&at10.bytes&&at10.size>=0x54;
+ fprintf(stderr,"QA_R100_GATE {\"tick\":%llu,\"sample_phase\":\"post_tick\",\"defeated\":%u",
+  (unsigned long long)tick,defeated);
+ qa_west_uint("counter",counter_known,counter_value);
+ qa_west_uint("flagged",flagged_known,flagged);
+ qa_west_uint("alive",alive_known,alive);
+ qa_west_uint("at10_flags",at10_known,at10_known?u32(at10.bytes+0x50):0);
+ fprintf(stderr,",\"scenario\":%u,\"battle_stage\":%u,"
   "\"spawn_index\":%u,\"tail_stage\":%u,\"frontier\":%u,"
   "\"h03_collision\":{\"known\":%u,\"triangle_count\":%u,\"disabled_count\":%u},\"doors\":[",
-  (unsigned long long)tick,defeated,u32(counter),counter[5],flags,at10_flags,
-  battle->battle_stage,battle->battle_spawn_index,battle->battle_tail_stage,battle->frontier,
+  flags,battle->battle_stage,battle->battle_spawn_index,battle->battle_tail_stage,battle->frontier,
   h03_known,h03_triangles,h03_disabled);
  unsigned doors=0;
  for(size_t i=0;i<s->om_factory.count;++i){
@@ -5941,7 +5962,7 @@ void gh_game_services_qa_trace_r100_west(gh_game_services *s,uint64_t tick)
   memcpy(&stamp,raw+0x640,sizeof(stamp));
   float position[3]={0};
   if(actor->view.alias_f0)memcpy(position,actor->view.alias_f0,sizeof(position));
-  fprintf(stderr,"QA_R100_WEST_AT2 {\"tick\":%llu,\"slot\":%u,\"stamp\":%u,\"kind\":%u,"
+  fprintf(stderr,"QA_R100_WEST_AT2 {\"tick\":%llu,\"sample_phase\":\"post_tick\",\"slot\":%u,\"stamp\":%u,\"kind\":%u,"
    "\"hp\":%u,\"state\":%u,\"position\":[%.9g,%.9g,%.9g],\"flag614\":%u}\n",
    (unsigned long long)tick,i,stamp,kind,hp,u32(raw+0x2f4),
    (double)position[0],(double)position[1],(double)position[2],raw[0x614]);
