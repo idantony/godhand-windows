@@ -539,7 +539,8 @@ gh_player_target_status gh_player_throw_target_position(const gh_player_target_b
   return status?fail(frontier,0x275978,status):GH_PLAYER_TARGET_OK;
  }
  const uint8_t *method=elf_span(b->elf,b->elf_bytes,view->original_vtable214+0x68,8);
- if(!method||half(method)||w(method+4)!=0x2a93a8)
+ const uint8_t *position_method=elf_span(b->elf,b->elf_bytes,view->original_vtable214+0x80,8);
+ if(!method||half(method)||w(method+4)!=0x2a93a8||!position_method||half(position_method)||w(position_method+4)!=0x2a9458)
   return fail(frontier,0x124e68,GH_PLAYER_TARGET_UNSUPPORTED);
  return point(view,position)?GH_PLAYER_TARGET_OK:fail(frontier,0x2a93a8,GH_PLAYER_TARGET_ARGUMENT);
 }

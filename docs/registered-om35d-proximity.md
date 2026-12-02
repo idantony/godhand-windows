@@ -67,7 +67,8 @@ real-disc fixture checks five real emitter allocations, fixed seeds/no MT,
 retry stability and the subsequent sound boundary in every existing rounding
 mode. The following flags/timer/player-facing operations use the existing
 original services in caller order; CORE0:106 still requires its normal voice
-provider. Virtual+88/+8C publication and step3 remain explicit boundaries.
+provider. That initial archive stopped before virtual+88/+8C publication and step3;
+the subsequent bindings are documented below.
 This is initialization coverage, not evidence of a completed animation,
 visible effect, open door or room clear.
 
@@ -88,3 +89,11 @@ following public MIT1B7EE0 uses the existing target-position virtual. Its proven
 outside2-unit/no-prompt path now completes; in-range action publication stays
 explicitly unsupported. Step3 movement and unproved branches remain separate.
 A completed initialization/Move is not an open-door or defeat claim.
+
+The activated object can also enter the heavy actor's existing mode1 target
+query. That query now uses the same typed object-position service as other
+native target consumers. Both original virtual slots (2A93A8 then2A9458) are
+verified against the actual ELF; the old single-vtable restriction is removed,
+without changing candidate order, filtering, range, cone or visibility. Unknown
+position overrides remain explicit. The activation sound request itself is
+retained inside the frame, giving interrupted calls a stable request key.

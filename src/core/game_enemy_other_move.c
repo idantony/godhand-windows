@@ -146,9 +146,13 @@ static gh_actor_motion_status mode1_lookup_00291010(gh_enemy_other_move *s,
         if(view.size<0x5bc)return stop(s,0x1b79e0,GH_ACTOR_MOTION_BOUNDS);
         uint32_t object_flags=word(p+0x5b0),target_flags=word(p+0x5b8);
         if((object_flags&4u)||!(target_flags&0x1000u)||!gh_player_target_object_eligible_001b79e0(&view))continue;
-        if(view.original_vtable214!=0x42aa98)return stop(s,0x2915ac,GH_ACTOR_MOTION_UNSUPPORTED);
-        float target[3];
-        if(!point(&view,target))return stop(s,0x2a9458,GH_ACTOR_MOTION_BOUNDS);
+        /* Original2915AC calls the object's position virtual, shared by
+         * registered scroll meshes and OMS objects. The existing getter
+         * validates both2A93A8 and2A9458 from the original ELF. */
+        float target[3];const gh_player_target object_target={.handle=handle,.view=view};
+        const gh_player_target_status position_status=gh_player_throw_target_position(b,&object_target,target,&pc);
+        if(position_status)return stop(s,pc?pc:0x2915ac,
+            position_status==GH_PLAYER_TARGET_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_BOUNDS);
         const int wide=(target_flags&0x400u)!=0;
         int accepted;
         gh_actor_motion_status status=mode1_candidate(s,root,origin,target,wide?400:100,

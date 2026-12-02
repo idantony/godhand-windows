@@ -263,12 +263,13 @@ static gh_object_step_status activate35d_prefix(gh_om_frame_state *s,uint32_t *f
    return fail(s,pc?pc:0x2da038,frontier,GH_OBJSTEP_UNSUPPORTED);
   if(gh_id_angle_reference_001f7d48(add(number(p+0x104),delta),&yaw))
    return fail(s,0x1f7d48,frontier,GH_OBJSTEP_UNSUPPORTED);
-  memcpy(p+0x104,&yaw,4);s->om35d_activation_stage=7;
+  memcpy(p+0x104,&yaw,4);
+  s->break_sound=(gh_motion_sound_request){.model=model,.actor=&s->object->view,.bank=0,.program=0x106};
+  s->om35d_activation_stage=7;
  }
  if(s->om35d_activation_stage==7){
   if(!s->runtime.break_sound)return fail(s,0x2cba48,frontier,GH_OBJSTEP_UNSUPPORTED);
-  const gh_motion_sound_request request={.model=model,.actor=&s->object->view,.bank=0,.program=0x106};
-  uint32_t handle=0;const gh_actor_motion_status status=s->runtime.break_sound(s->runtime.context,&request,&handle,&pc);
+  uint32_t handle=0;const gh_actor_motion_status status=s->runtime.break_sound(s->runtime.context,&s->break_sound,&handle,&pc);
   if(status)return fail(s,pc?pc:0x2cba48,frontier,
       status==GH_ACTOR_MOTION_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE);
   put(p+0xaf4,handle);s->om35d_activation_stage=8;

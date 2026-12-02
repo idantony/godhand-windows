@@ -6,6 +6,7 @@
 #include "game_enemy_factory.h"
 #include "game_enemy_entry.h"
 #include "game_om_base.h"
+#include "game_om35d.h"
 #include "game_om_initialize.h"
 #include "disc.h"
 #include <stdio.h>
@@ -23,6 +24,26 @@ typedef struct {uint8_t bytes[0x900];gh_title_player_view view;uint32_t handle;}
 typedef struct {item *items;unsigned count;const gh_game_title_player *enemies;const uint32_t *enemy_handles;unsigned enemy_count;} resolver;
 static gh_player_target_status resolve(void*opaque,uint32_t handle,gh_title_player_view*out,uint32_t*f){resolver*r=opaque;for(unsigned i=0;i<r->count;i++)if(r->items[i].handle==handle){*out=r->items[i].view;return GH_PLAYER_TARGET_OK;}for(unsigned i=0;i<r->enemy_count;i++)if(r->enemy_handles[i]==handle){*out=r->enemies[i].view;return GH_PLAYER_TARGET_OK;}if(f)*f=0x12a610;return GH_PLAYER_TARGET_UNSUPPORTED;}
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t index;gh_disc_entry e;C(!gh_disc_find(d,path,&index)&&!gh_disc_entry_at(d,index,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,index,0,p,*n));return p;}
+static void test_object_position_virtuals(const gh_player_target_bindings *b){
+ uint8_t raw[0xb00]={0};gh_player_target target={0};C(!gh_om35d_construct_001ae798(raw,sizeof(raw),&target.view));
+ const float expected[3]={-11.7f,0,-7};memcpy(target.view.alias_f0,expected,12);float out[3]={99,99,99};uint32_t pc=0;
+ const uint32_t tables[]={0x42aa98,0x428090};
+ for(unsigned i=0;i<2;i++){
+  target.view.original_vtable214=tables[i];put(raw+0x214,tables[i]);
+  C(!gh_player_throw_target_position(b,&target,out,&pc)&&!memcmp(out,expected,12));
+ }
+ uint8_t *elf=(uint8_t *)b->elf;const unsigned count=half(elf+44),stride=half(elf+42);const uint32_t ph=w(elf+28);
+ uint8_t *method=NULL;for(unsigned i=0;i<count;i++){
+  uint8_t *segment=elf+ph+i*stride;const uint32_t base=w(segment+8),bytes=w(segment+16),address=0x428114;
+  if(w(segment)==1&&address>=base&&(uint64_t)address+4<=(uint64_t)base+bytes)method=elf+w(segment+4)+address-base;
+ }
+ C(method&&w(method)==0x2a9458);const uint32_t saved=w(method);put(method,0x2a9460);
+ C(gh_player_throw_target_position(b,&target,out,&pc)==GH_PLAYER_TARGET_UNSUPPORTED);put(method,saved);
+ C(!gh_player_throw_target_position(b,&target,out,&pc));
+ gh_player_target_bindings truncated=*b;truncated.elf_bytes=51;
+ C(gh_player_throw_target_position(&truncated,&target,out,&pc)==GH_PLAYER_TARGET_UNSUPPORTED);
+ puts("PASS shared scroll/registered-prop position virtual pair: actual ELF2A93A8->2A9458, wrong data getter and truncated ELF rejected");
+}
 static void test_enemy_focus(const gh_player_target_bindings *b,item *om)
 {
  gh_game_init_state *init=calloc(1,sizeof(*init));
@@ -232,4 +253,4 @@ int main(int argc,char**argv){C(argc==3);FILE*f=fopen(argv[2],"rb");C(f&&!fseek(
  const float out_of_reach[3]={10,0,10};
  memcpy(items[1].view.alias_f0,out_of_reach,sizeof(out_of_reach));
  C(!gh_player_small_object_gate_00129cc8(&b,&pc)&&!pc);
- test_enemy_focus(&b,&items[2]);for(unsigned i=0;i<3;i++)C(!gh_room_object_unregister(&pools,items[i].handle,&resolver_state));gh_scene_ray_triangle_state_release(&actors);C(!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));free(data);free(elf);printf("PASS realR100 registry/LOS positiveblock,typedIDfilter/pickup/interact/tielater/flags/strict364; SDKatan12675 longdouble oracle max%.9g,4FEnv\n",maximum);return 0;}
+ test_object_position_virtuals(&b);test_enemy_focus(&b,&items[2]);for(unsigned i=0;i<3;i++)C(!gh_room_object_unregister(&pools,items[i].handle,&resolver_state));gh_scene_ray_triangle_state_release(&actors);C(!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));free(data);free(elf);printf("PASS realR100 registry/LOS positiveblock,typedIDfilter/pickup/interact/tielater/flags/strict364; SDKatan12675 longdouble oracle max%.9g,4FEnv\n",maximum);return 0;}
