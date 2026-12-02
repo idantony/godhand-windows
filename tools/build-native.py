@@ -331,6 +331,7 @@ def main():
         ("game-enemy-motion", "tests/core/test_game_enemy_motion.c", "iso"),
         ("game-enemy-2ad", "tests/core/test_game_enemy_2ad.c", "iso"),
         ("game-enemy-weapon", "tests/core/test_game_enemy_weapon.c", "iso"),
+        ("game-weapon-effect-release", "tests/core/test_game_weapon_effect_release.c", "iso"),
         ("r003-om382", "tests/core/test_r003_om382.c", "both"),
         ("game-enemy-2a2-init", "tests/core/test_game_enemy_2a2_init.c", "iso"),
         ("game-enemy-row2-actor", "tests/core/test_game_enemy_row2_actor.c", "iso"),

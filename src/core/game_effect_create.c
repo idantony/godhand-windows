@@ -3654,7 +3654,7 @@ static int stamp19_attack_esp_bound(const gh_game_effects *owner,const gh_effect
  return 0;
 }
 
-static int r101_weapon_esp_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
+int gh_effect_weapon_esp_is_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
 {
  if(!v||!v->payload||v->payload_size!=0x400||!v->record.bytes||v->record.size!=0x2f0||
     (v->type!=9&&v->type!=0x12&&v->type!=0x18&&v->type!=0x1a)||
@@ -3680,7 +3680,7 @@ static int r101_weapon_esp_bound(const gh_game_effects *owner,const gh_effect_es
 int gh_effect_attack_esp_is_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
 {
  if(r200_attack_esp_bound(owner,v)||gh_effect_em00_attack_esp_is_bound(owner,v)||stamp19_attack_esp_bound(owner,v)||
-    r101_weapon_esp_bound(owner,v)||
+    gh_effect_weapon_esp_is_bound(owner,v)||
     (v&&(v->type==9||v->type==0x12)&&gh_effect_em03_esp_is_bound(owner,v)))return 1;
  if(!v||v->type!=0x12||!v->payload||v->payload_size!=0x400)return 0;
  const uint32_t profile=w(v->payload+0x23a);
@@ -4195,7 +4195,7 @@ gh_effect_status gh_effect_create_esp_commit_18(gh_game_effects*e,unsigned slot,
  gh_effect_status status=gh_effect_create_esp_at(e,slot,&view);
  if(status||view.serial!=serial||view.type!=0x18||view.initialized||
     w(view.payload+0xf0)!=esp_vtable(0x18)||!view.globals||!view.globals->initialized||
-    ((view.actor||view.selector)&&!r101_weapon_esp_bound(e,&view)&&
+    ((view.actor||view.selector)&&!gh_effect_weapon_esp_is_bound(e,&view)&&
      !gh_effect_em00_attack_esp_is_bound(e,&view)&&!gh_effect_em03_esp_is_bound(e,&view)))return GH_EFFECT_ARGUMENT;
  e->native->esps[slot].initialized=1;
  return GH_EFFECT_OK;
