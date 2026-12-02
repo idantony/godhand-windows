@@ -3931,12 +3931,15 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
     death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==powers[producer]&&
     !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==programs[producer]&&word(body->bytes+0x60)==3);
   uint8_t producer_body[0x64];memcpy(producer_body,body->bytes,sizeof(producer_body));
-  for(unsigned sequence=0;sequence<4;++sequence)for(unsigned phase=0;phase<2;++phase)for(unsigned test=0;test<45;++test){
-   static const uint16_t sequence_flags[]={0x840,0x800,0x880,0x8c0};
+  for(unsigned sequence=0;sequence<17;++sequence)for(unsigned phase=0;phase<2;++phase)for(unsigned test=0;test<36;++test){
+   static const uint16_t sequence_flags[]={0x840,0x800,0x880,0x8c0,0,
+    1,2,0x10,0x40,0x80,0x200,0x400,0x1000,0x2000,0x4000,0x8000,0xfed3};
    /* The fourth combination is a same-state orthogonal flag control,
     * not a claim that8C0 was observed on the authored replay clip. */
-   static const unsigned previous_hp[]={74,71,67,67},previous_count[]={0,1,2,2};
-   const unsigned before_hp=previous_hp[sequence],before_count=previous_count[sequence];
+   /* The fifth case is the actual fresh t2883 Take: HP63/count3/SEQ0.
+    * A zero SEQ is preserved, not rewritten as the earlier bit800 frame. */
+   static const unsigned previous_hp[]={74,71,67,67,63},previous_count[]={0,1,2,2,3};
+   const unsigned before_hp=sequence<5?previous_hp[sequence]:63,before_count=sequence<5?previous_count[sequence]:3;
    memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
    memcpy(body->bytes,producer_body,sizeof(producer_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));
    memcpy(enemy->entry.b.save.bytes,saved_save,sizeof(saved_save));
@@ -3957,7 +3960,8 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
    uint32_t seed=1,draw[6];gh_game_mt expected,states[6];
    for(;;++seed){CHECK(seed<10000);gh_game_mt_seed_0030f2b0(&expected,seed);
     for(unsigned i=0;i<6;++i){CHECK(!gh_game_mt_next_0030f348(&expected,&draw[i]));states[i]=expected;}
-    if((test==1?(draw[1]&31u)==3:(draw[1]&31u)!=3)&&((test==2||test==3)?!(draw[3]&3u):1))break;
+    if((test==1?(draw[1]&31u)==3:(draw[1]&31u)!=3)&&((test==2||test==3)?!(draw[3]&3u):1)&&
+       ((test==1||test==2||test==3)||4u+(draw[2]&3u)>before_count+1u))break;
    }
    gh_game_mt_seed_0030f2b0(&init->random,seed);const gh_game_mt before=init->random;
    if(test==4)enemy->entry.b.work->room=0x101;if(test==5)memcpy(e+0x640,&(uint16_t){7},2);
@@ -3971,10 +3975,10 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
    if(test==21)memcpy(body->bytes+0x44,&(uint16_t){programs[producer]==100?10:100},2);
    if(test==22)enemy->entry.request.dependency_kind=0x203;if(test==23)memcpy(body->bytes+0x60,&(uint32_t){1},4);
    if(test==24)init->heat[0x10]=1;if(test==25)memcpy(p+0x5fc,&(uint32_t){1},4);
-   if(test==26)memset(e+0x3ac,0,2);if(test==27)e[0x2f6]=2;if(test==28)memset(e+0x54a,0,2);
+   if(test==26)memcpy(e+0x3ac,&(uint16_t){0x100},2);if(test==27)e[0x2f6]=2;if(test==28)memset(e+0x54a,0,2);
    if(test==29)e[0x2f7]=1;if(test==30)memcpy(e+0x2fe,&(uint16_t){0x201},2);if(test==31)memcpy(e+0x564,&(uint32_t){0x203},4);
    if(test>=32){
-    static const uint16_t other_bits[]={1,2,4,8,0x10,0x20,0x100,0x200,0x400,0x1000,0x2000,0x4000,0x8000};
+    static const uint16_t other_bits[]={4,8,0x20,0x100};
     const uint16_t forbidden=(uint16_t)(sequence_flags[sequence]|other_bits[test-32]);memcpy(e+0x3ac,&forbidden,2);
    }
    opening_counter_sound cue={.model=enemy->motion.motion.b.model,.actor=&enemy->entry.object.view};
@@ -3992,7 +3996,7 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
       !death_half(e+0x17c8)&&e[0x17bf]==draw[5]%3u&&!memcmp(heat,init->heat,sizeof(heat))&&
       !memcmp(&states[5],&init->random,sizeof(before)));
    }else{
-    if(status)fprintf(stderr,"stamp8Square producer%u phase%u case%u status%d pc%08X cursor%u\n",producer,phase,test,status,pc,call.phase);
+    if(status)fprintf(stderr,"stamp8Square producer%u phase%u seq%04X case%u status%d pc%08X cursor%u\n",producer,phase,sequence_flags[sequence],test,status,pc,call.phase);
     CHECK(!status&&!pc&&call.phase==5&&!cue.attempts&&call.reacted==(test!=1)&&
       death_half(e+0x54a)==(test==1?before_hp:before_hp-powers[producer])&&
       !memcmp(&states[test==1?1:test==3?3:2],&init->random,sizeof(before)));
@@ -4002,7 +4006,24 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
    CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&word(e+0x548)==hp&&
      word(e+0x2f4)==state&&word(e+0x17a4)==damage&&damage==powers[producer]&&!memcmp(&complete,&init->random,sizeof(complete)));
    if(!test){
-    /* Resume the real208BE0 caller at its retained Take result. Score4 at
+    /* The same original branch mask must reject at the retained post-Take
+     * boundary without changing HP, score, stun, RNG or repeated-call state. */
+    static const uint16_t unsupported[]={4,8,0x20,0x100};
+    for(unsigned bit=0;bit<4;++bit){
+     const uint16_t blocked=(uint16_t)(sequence_flags[sequence]|unsupported[bit]);
+     memcpy(e+0x3ac,&blocked,2);
+     uint8_t retained[0x1944];memcpy(retained,e,sizeof(retained));
+     for(unsigned retry=0;retry<2;++retry)
+      CHECK(gh_enemy202_hit_stun_0028ed28(enemy,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x208f34&&
+       !memcmp(retained,e,sizeof(retained))&&!memcmp(&complete,&init->random,sizeof(complete)));
+    }
+    memcpy(e+0x3ac,&sequence_flags[sequence],2);
+   }
+   if(!test&&(sequence<5||sequence==16)){
+    /* Bound impact allocations in this shared real-resource fixture. The
+     * original four values, actual zero and all orthogonal bits together
+     * exercise the retained suffix; every vector above exercises the Take.
+     * Resume the real208BE0 caller at its retained Take result. Score4 at
      * rank2 is +4; Give7 adds10stun without RNG, then271518 uses3MT. */
     const size_t rank_table=0x3bf160-0xff000;
     CHECK(rank_table+8<=lb->boot_elf_size&&word((const uint8_t*)lb->boot_elf+rank_table)==1000&&
@@ -4041,7 +4062,7 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
  memcpy(init->heat,saved_heat,sizeof(saved_heat));init->random=original;
  memcpy(enemy->entry.b.save.bytes,saved_save,sizeof(saved_save));init->continue_count=continues;
  for(unsigned i=0;i<5;++i)memcpy(give[i].bytes,saved_give[i],0x50);free(saved);free(saved_player);
- puts("PASS realfactory8 rank2 Square0/4/10/13 canonical collision ledger: SEQ800/840/880/8C0 typedphase0/1,HP74count0/71count1/67count2,3MT ordinary,2MT CDfalse,4MT rear,6MT D140/cue retry,41 negatives per producer/phase/SEQ rejecteveryotherbit; real208BE0 score4/stun10(noMT)/impact3MT/58:10EST/body0:100or10 audio pause retries once");
+ puts("PASS realfactory8 rank2 Square0/4/10/13 canonical collision ledger: ordinarySEQ mask12C=0 (17 orthogonal vectors) typedphase0/1,HP74count0/71count1/67count2/63count3,3MT ordinary,2MT CDfalse,4MT rear,6MT D140/cue retry,32 negatives per producer/phase/SEQ reject4originalbranchbits; real208BE0 score4/stun10(noMT)/impact3MT/58:10EST/body0:100or10 audio pause retries once;4originalbranchbits rejected without mutation on repeated post-Take");
  return 0;
 }
 
