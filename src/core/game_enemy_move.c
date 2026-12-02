@@ -5558,6 +5558,11 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
     const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
     const int r101_armed=work->room==0x101&&dependency==0x203&&half(p+0x640)==13&&
         !p[0x1650]&&!word(p+0x6ec)&&held&&held->weapon&&held->weapon->kind==0x361;
+    /* A room pickup owns the native equivalent of actor+6EC. The original
+     * 213398 selects the same 454/458 pair used by an equipped enemy. */
+    const int armed=r101_armed||(r102_em00_stamp3(work,p)&&word(p+0x16c4)==8&&
+        !p[0x2f7]&&!held&&gh_enemy_timers_room_weapon(&enemy->timers)&&
+        registered_motion(&s->runtime)&&gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
     const int gate=r102_gate_reinforcement(work,p);
     const int r101_scenery=r101_scenery_enemy(work,p);
     const int area11=(r102_area11_obstacle(work,p)&&word(p+0x16c4)==2)||r102_area11_em02(work,p);
@@ -5573,7 +5578,7 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
     const int r200=(r200_em1a||r200_wave||(work->room==0x200&&dependency==0x202&&r200_stamp==1))&&
         !p[0x1650]&&!p[0x2f7];
     const int existing_profile = r101 || em0f || r102 || r105 || r200 || area11 ||
-        gate || em0a || r101_armed || r101_scenery || arena || r104 ||
+        gate || em0a || armed || r101_scenery || arena || r104 ||
         r100_at2_enemy(work,p) || (work->room == 0x100 && (dependency == 0x200 || dependency == 0x203)) ||
         (registered_released_formation_owner(s,p)&&half(p+0x2f4)==0x500&&p[0x2f6]<=1&&!p[0x2f7]);
     /* At 213198 EM00 selects the default B0/B4 pair. 213398 substitutes
@@ -5593,9 +5598,9 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             const gh_object_view *resource=&enemy->entry.resource;
-            const size_t row=r104?0x18f8:r101_armed?0x454:(boss||r200_em1a)?0x10b0:em0a?0x830:em0f?0xd00:
+            const size_t row=r104?0x18f8:armed?0x454:(boss||r200_em1a)?0x10b0:em0a?0x830:em0f?0xd00:
                 (dependency==0x202||dependency==0x203)?0x650:0xb0;
-            if(!r101_armed&&(word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers)))
+            if(!armed&&(word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers)))
                 return stop(s,0x2133a4,GH_ACTOR_MOTION_UNSUPPORTED);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -5605,7 +5610,7 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
                 return stop(s,0x213390,GH_ACTOR_MOTION_UNSUPPORTED);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,mtb,seq,0,10,p[0x17c3]?2:0,
-                !r101&&!r102&&!r105&&!r200&&!gate&&!em0a&&!r101_armed&&!arena&&!r104);
+                !r101&&!r102&&!r105&&!r200&&!gate&&!em0a&&!armed&&!arena&&!r104);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
@@ -5744,7 +5749,7 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
     const int r101_armed=work->room==0x101&&dependency==0x203&&stamp==13&&!p[0x1650]&&
         !p[0x2f7]&&held&&held->weapon&&held->weapon->kind==0x361;
     const int r102_armed=work->room==0x102&&dependency==0x200&&stamp==3&&p[0x1650]==1&&
-        p[0x2f7]==1&&word(p+0x16c4)==8&&room_weapon&&room_weapon->runtime_kind==0x363;
+        p[0x2f7]<=1&&word(p+0x16c4)==8&&room_weapon&&room_weapon->runtime_kind==0x363;
     const int east_unarmed=work->room==0x102&&dependency==0x200&&stamp==3&&p[0x1650]==1&&
         !p[0x2f7]&&!room_weapon;
     const int r102=r102_armed||east_unarmed||(r102_area11_obstacle(work,p)&&word(p+0x16c4)==2)||
