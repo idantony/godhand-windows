@@ -108,7 +108,7 @@ static gh_effect_status emitter_transform(gh_game_effects_frame*s,uint8_t*p,cons
      gh_actor_matrix_product_00147548(world,offset,world,s->b.policy,&pc))
     return fail(s,pc?pc:0x302bc8,GH_EFFECT_UNSUPPORTED);
  }else{
-  if((v->actor&&!gh_effect_r103_slide_camera_emitter_is_bound(v)&&
+  if((v->actor&&!gh_effect_slide_camera_emitter_is_bound(s->b.storage.effects,v)&&
       !gh_effect_player_heat_root_emitter_is_bound(v)&&
       !gh_effect_ev05_partless_is_bound(v->record,v->actor,v->selector))||v->part||
      w(p+4)||w(p+8)||w(p+0x10))return fail(s,0x2b61b0,GH_EFFECT_UNSUPPORTED);
@@ -319,7 +319,7 @@ static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
     !gh_effect_stamp19_attack_part_is_bound(&current)&&!gh_effect_r200_attack_emitter_is_bound(s->b.storage.effects,&current)&&!gh_effect_r101_weapon_emitter_is_bound(&current)&&
     !gh_effect_player_attachment_emitter_is_bound(&current)&&!gh_effect_devil_emitter_is_bound(s->b.storage.effects,&current)&&
   (!gh_effect_emad_emitter_is_bound(s->b.storage.effects,&current)&&!gh_effect_em03_emitter_is_bound(s->b.storage.effects,&current))&&
-  !gh_effect_player_heat_root_emitter_is_bound(&current)&&!gh_effect_r103_slide_camera_emitter_is_bound(&current)&&
+  !gh_effect_player_heat_root_emitter_is_bound(&current)&&!gh_effect_slide_camera_emitter_is_bound(s->b.storage.effects,&current)&&
   (((current.actor||current.selector)&&!gh_esp14_nested_sprite_is_bound(current.record,current.actor,current.selector)&&
     !gh_effect_ev05_partless_is_bound(current.record,current.actor,current.selector))||current.model||current.part))return fail(s,0x2b5cf0,GH_EFFECT_UNSUPPORTED);
   if(w(p+8))return fail(s,0x2b5e58,GH_EFFECT_UNSUPPORTED);if(w(p+4))return fail(s,0x2b5cf0,GH_EFFECT_UNSUPPORTED);unsigned off=(i>>5)*4;uint8_t*mask=s->b.storage.emitters+0x26020+off;put(mask,w(mask)|(UINT32_C(0x80000000)>>(i&31)));return GH_EFFECT_OK;}
