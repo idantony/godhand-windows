@@ -3575,6 +3575,7 @@ gh_host_phase gh_startup_host_tick(gh_startup_host *h)
     if(h->continuation.enabled){
         /* Actual30AC40 relative order. Other outer-loop GS/OT/boot operations
          * are still outside this developer host, not successful empty calls. */
+        gh_frame_clear_system_words_0030ad10(&h->work);
         if(gh_frame_rate_policy(&h->work)!=GH_FRAME_OK){
             failure(h,GH_HOST_ASSET,GH_FRAME_ARGUMENT);h->phase=GH_HOST_FAILED;return h->phase;
         }

@@ -36,6 +36,10 @@ int main(void)
         CHECK(((unsigned char*)&work)[0x568]==(phase==1?60u:30u)&&work.phase569==phase);
         CHECK(!memcmp(&work,&before,0x55c)&&!memcmp((unsigned char*)&work+0x56a,(unsigned char*)&before+0x56a,sizeof(work)-0x56a));
     }
+    memset(&work,0xa5,sizeof(work));
+    gh_frame_clear_system_words_0030ad10(&work);
+    for(size_t i=0;i<sizeof(work);i++)
+        CHECK(((const uint8_t *)&work)[i]==(i>=0x58c&&i<0x5a0?0:0xa5));
     memset(&work,0,sizeof(work));uint32_t maximum=UINT32_MAX;memcpy((unsigned char*)&work+0x210,&maximum,4);
     CHECK(gh_frame_counter_advance(&work)==GH_FRAME_OK&&word(&work,0x210)==0);
     for(unsigned i=0;i<1000;++i){uint32_t discarded,value;

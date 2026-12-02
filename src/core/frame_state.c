@@ -48,6 +48,13 @@ uint32_t gh_frame_jitter_bits_0031d020_word(uint32_t value)
     uint32_t magnitude=(uint32_t)(difference<0?-difference:difference);
     return encode_chop(magnitude,97)|(difference<0?UINT32_C(0x80000000):0);
 }
+void gh_frame_clear_system_words_0030ad10(gh_boot_work *work)
+{
+    /* 30B078 and 30B088 both return to the same five-word clear at the
+     * head of the frame loop. The field sample is separately stored at +214. */
+    memset((uint8_t *)work+0x58c,0,0x14);
+}
+
 gh_frame_error gh_frame_rate_policy(gh_boot_work *work)
 {
     if(!work)return GH_FRAME_ARGUMENT;
