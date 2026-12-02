@@ -32,3 +32,10 @@ new regression. Original attack-selector vectors remain in the focused group.
 The original262AA8 evidence shows its common prefix preceding dependency
 dispatch without room/stamp selection. Private analysis and same-input replay
 receipts are kept under `.work/verification/registered-west-em03-proximity-dec02`.
+
+The next unchanged replay reached4124 and exposed the same released formation
+boundary on stamp4/EM02, phase1. Both202 and203 use the existing264204 and
+660/664 services. The descriptor owner is shared for these two original
+dependencies; the supported idle phases are1/2 and selector06 phases0/1.
+The fixture now exercises both actual factory instances and both idle phases,
+without replacing their request identity or assigning another actor's stamp.

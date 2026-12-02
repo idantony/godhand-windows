@@ -5303,10 +5303,10 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
               frame.substate67_motion.release_previous==(word(actor+0x564)==0x200));
         CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
         memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
-        if(stamp==5){
-            /* Real AT02 EM03 can release mode6 to mode0 before 262AA8.
+        if(stamp==4||stamp==5){
+            /* Real AT02 EM02/EM03 can release mode6 to mode0 before 262AA8.
              * Its canonical descriptor still owns the common near checks. */
-            for(unsigned trial=0;trial<6;++trial){
+            for(unsigned trial=0;trial<7;++trial){
                 memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
                 memcpy(actor+0x2f4,&(uint32_t){0x00020000},4);memset(actor+0x16c4,0,4);
                 memcpy(actor+0x16d0,&(uint32_t){0x04200402},4);memcpy(actor+0x16d4,&(uint32_t){0x08000000},4);
@@ -5315,6 +5315,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 const uint32_t published=entry->entry.published;
                 const gh_enemy_request request=entry->entry.request;
                 const gh_actor_model *identity=entry->entry.initialize.model.model.native_identity;
+                if(trial==6)memcpy(actor+0x2f4,&(uint32_t){0x00010000},4);
                 if(trial==1)entry->entry.published=0;
                 if(trial==2)entry->entry.request.appearance=1;
                 if(trial==3)memcpy(actor+0x6ec,&(uint32_t){1},4);
@@ -5323,7 +5324,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 frame=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46};
                 CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
                 const gh_actor_motion_status near=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
-                if(!trial){
+                if(!trial||trial==6){
                     if(near)fprintf(stderr,"releasedEM03 near status%d pc%08X sub%u\n",near,frame.frontier,frame.substate67_stage);
                     CHECK(!near&&frame.original_returned&&word(actor+0x2f4)==0x1300);
                     const gh_game_mt once=init->random;uint8_t snapshot[sizeof(before)];memcpy(snapshot,actor,sizeof(snapshot));
