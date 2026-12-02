@@ -175,6 +175,8 @@ def main():
     parser.add_argument("--destination", type=Path, required=True)
     parser.add_argument("--clean-git-head", action="store_true",
                         help="Freeze exactly the current clean tracked authored HEAD; reject dirty/untracked inputs")
+    parser.add_argument("--resources-from", type=Path, metavar="PROJECT",
+                        help="Borrow the disc baseline, reference and tools from this project's checkout for a clean HEAD freeze")
     parser.add_argument("--base-snapshot", type=Path, help="Reuse exact authored inputs from an immutable snapshot")
     parser.add_argument("--overlay", action="append", default=[], help="Explicit authored E: path replacing/adding a base input; repeatable")
     parser.add_argument("--overlay-bundle", type=Path, action="append", default=[],
@@ -183,8 +185,12 @@ def main():
                         action="append", default=[],
                         help="Pin a reviewed replacement for one bundle dependency in a new, untested composition")
     args = parser.parse_args()
+    if args.resources_from and not args.clean_git_head:
+        parser.error("--resources-from requires --clean-git-head")
     destination = args.destination.resolve()
-    if SCRATCH not in destination.parents or destination.exists():
+    resource_project = args.resources_from.resolve() if args.resources_from else None
+    scratch = work_root(resource_project) if resource_project else SCRATCH
+    if scratch not in destination.parents or destination.exists():
         parser.error("Destination must be a new directory below the project's active work root")
     frozen_files = {}
     git_head = None
@@ -316,10 +322,15 @@ def main():
     if rebases:
         parser.error("Unused dependency rebases: " + str(sorted(rebases)))
     resources = base if args.base_snapshot else PROJECT
+    if resource_project:
+        resources = resource_project
     disc_baseline = resources / "analysis/disc-baseline.json"
     if not disc_baseline.is_file():
         parser.error("Disc baseline is missing: " + str(disc_baseline))
     baseline_digest = digest(disc_baseline)
+    local_baseline = PROJECT / "analysis/disc-baseline.json"
+    if resource_project and local_baseline.is_file() and digest(local_baseline) != baseline_digest:
+        parser.error("Borrowed disc baseline differs from the selected worktree")
     if args.base_snapshot and receipt.get("disc_baseline_sha256", baseline_digest) != baseline_digest:
         parser.error("Disc baseline changed in the base snapshot")
     frozen_files[disc_baseline] = baseline_digest
@@ -367,6 +378,8 @@ def main():
     if args.base_snapshot:
         receipt.update(base_snapshot=str(base), base_snapshot_receipt_sha256=base_receipt_sha256,
                        explicit_overlays=args.overlay)
+    if resource_project:
+        receipt["borrowed_resource_project"] = str(resource_project)
     if bundles:
         receipt["frozen_overlay_bundles"] = bundles
     if rebased:

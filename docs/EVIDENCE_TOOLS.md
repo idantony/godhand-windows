@@ -94,6 +94,11 @@ finished port or execute guest instructions in the production runtime.
   该工具可直接读取已结束的 CPU 或 Direct3D 手柄回放日志，列出库存观测区间与相邻
   节拍的卡数变化。缺少观测的旧日志会标为未知；CPU 回放回执也包含这份汇总。
 - `tools/freeze-source.py` records immutable authored source and checked worker
+  inputs. A fresh linked worktree can use `--clean-git-head --resources-from PROJECT`
+  to borrow that checkout's toolchain and reference data. Its source receipt
+  records the worktree commit, the resource checkout and the disc baseline hash.
+  新工作树可直接借用项目的工具与私有输入，收据分别记录源码提交、资源目录和镜像基线哈希。
+  It also supports verified worker
   bundles. Build reports fingerprint the exact inputs; staged source can come
   from that verified copy while other workers continue editing.
   Worker receipts with absolute paths use their `relative` names and must

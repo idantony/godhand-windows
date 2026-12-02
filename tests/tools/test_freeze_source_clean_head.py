@@ -80,6 +80,24 @@ class CleanHeadTests(unittest.TestCase):
         self.assertFalse(any(name.startswith(('.tools/', 'reference/', 'analysis/')) for name in receipt['source_sha256']))
         self.assertTrue((first / 'src/base.c').is_file())
 
+    def test_plain_git_worktree_borrows_resources_without_copying_private_files(self):
+        # A fresh linked checkout only has the tracked reference/.gitkeep.
+        checkout = self.root / '.work' / 'checkout'
+        checkout.parent.mkdir()
+        self.git('worktree', 'add', '--detach', str(checkout), 'HEAD')
+        output = self.root / '.work' / 'borrowed'
+        argv = ['freeze-source.py', '--clean-git-head', '--resources-from', str(self.root),
+                '--destination', str(output)]
+        with patch.object(FREEZE, 'PROJECT', checkout), patch.object(sys, 'argv', argv), \
+                contextlib.redirect_stdout(io.StringIO()):
+            FREEZE.main()
+        receipt = json.loads((output / 'analysis/source-snapshot.json').read_bytes())
+        self.assertEqual(receipt['source_project'], str(checkout))
+        self.assertEqual(receipt['borrowed_resource_project'], str(self.root))
+        self.assertEqual((output / 'reference').resolve(), self.root / 'reference')
+        self.assertEqual((output / '.tools').resolve(), self.root / '.tools')
+        self.assertNotIn('reference/private.iso', receipt['source_sha256'])
+
     def test_dirty_tracked_staged_deleted_and_untracked_rejected(self):
         for kind in ('modified', 'staged', 'deleted', 'untracked'):
             with self.subTest(kind=kind):
