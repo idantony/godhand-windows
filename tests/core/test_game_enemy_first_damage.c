@@ -5506,7 +5506,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         if(stamp==4||stamp==5){
             /* Real AT02 EM02/EM03 can release mode6 to mode0 before 262AA8.
              * Its canonical descriptor still owns the common near checks. */
-            for(unsigned trial=0;trial<11;++trial){
+            for(unsigned trial=0;trial<12;++trial){
                 memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
                 memcpy(actor+0x2f4,&(uint32_t){0x00020000},4);memset(actor+0x16c4,0,4);
                 memcpy(actor+0x16d0,&(uint32_t){0x04200402},4);memcpy(actor+0x16d4,&(uint32_t){0x08000000},4);
@@ -5529,6 +5529,10 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                     memcpy(actor+0x2f4,&(uint32_t){0x01010700},4);
                     memcpy(actor+0x618,&(uint32_t){0x3f8a5579},4);
                 }
+                if(trial==11){
+                    memcpy(actor+0x2f4,&(uint32_t){0x00010900},4);
+                    memcpy(actor+0x618,&(uint32_t){0x3fa981b1},4);
+                }
                 if(trial==1)entry->entry.published=0;
                 if(trial==2)entry->entry.request.appearance=1;
                 if(trial==3)memcpy(actor+0x6ec,&(uint32_t){1},4);
@@ -5537,6 +5541,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 frame=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46};
                 if(trial==9){frame.pending_ai_pc=0x2130c8;frame.substate67_stage=188;}
                 if(trial==10){frame.pending_ai_pc=0x213ea8;frame.substate67_stage=209;}
+                if(trial==11){frame.pending_ai_pc=0x2147d0;frame.substate67_stage=109;}
                 CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
                 const gh_actor_motion_status near=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
                 if(!trial||trial>=6){
@@ -5553,6 +5558,50 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             }
             memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
             puts("PASS canonical released formation EM03 near262AA8 original early escape+idempotence, noMT/HP; unpublished/wrongdescriptor/weapon/model/mode rejected");
+            /* Full 2147D0 entry: real EM02 rows and the original common
+             * manager reaction; variant2 uses exactly its original one draw. */
+            const uint8_t manager_reaction=init->enemies[0x53d];
+            for(unsigned variant=0;variant<3;++variant){
+                memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+                memcpy(actor+0x2f4,&(uint32_t){0x900|(variant<<24)},4);memset(actor+0x16c4,0,4);
+                memcpy(actor+0x618,&(uint32_t){0x3fa981b1},4);memset(actor+0x16c0,0,4);
+                memset(actor+0x1734,0,4);memset(actor+0x770,0,4);memset(actor+0x17cc,0,4);
+                memset(actor+0x16d8,0,4);memcpy(actor+0x5a8,&(float){1},4);
+                init->enemies[0x53d]=1;
+                entry->motion.motion.b.sound=record_stamp19_attack_sound;entry->motion.motion.b.sound_context=entry;
+                gh_game_mt side_rng=saved_rng;uint32_t side_draw=0;
+                if(variant==2)CHECK(!gh_game_mt_next_0030f348(&side_rng,&side_draw));
+                const unsigned row=0x66c+((variant==2?side_draw&1u:variant)?8:0);
+                frame=(gh_enemy202_move){.stage=10};
+                CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
+                const gh_actor_motion_status side=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
+                if(side)fprintf(stderr,"released sidestep variant%u status%d pc%08X stage%u row%X\n",variant,side,frame.frontier,frame.substate67_stage,frame.reaction_resource_offset);
+                CHECK(!side&&frame.original_returned&&frame.pending_ai_pc==0x2147d0&&
+                    frame.reaction_resource_offset==row&&frame.substate67_motion.release_previous&&
+                    frame.substate67_motion.motion_offset==word(entry->entry.resource.bytes+row)&&
+                    frame.substate67_motion.candidate_offset==word(entry->entry.resource.bytes+row+4)&&
+                    word(actor+0x2f4)==0x01000700&&!memcmp(&side_rng,&init->random,sizeof(side_rng))&&
+                    word(actor+0x548)==word(before+0x548));
+                const gh_game_mt once=init->random;uint8_t snapshot[sizeof(before)];memcpy(snapshot,actor,sizeof(snapshot));
+                CHECK(!gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size)&&
+                    !memcmp(snapshot,actor,sizeof(snapshot))&&!memcmp(&once,&init->random,sizeof(once)));
+                /* Retry the original tail after its completed bind, with
+                 * current state already changed by a native chooser. */
+                frame.original_returned=0;frame.stage=10;frame.substate67_stage=109;
+                const uint8_t *bound_resource=frame.substate67_motion.next.resource;
+                frame.substate67_motion.next.resource=bound_resource+1;
+                CHECK(gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+                    frame.frontier==0x262aa8&&!memcmp(snapshot,actor,sizeof(snapshot))&&
+                    !memcmp(&once,&init->random,sizeof(once)));
+                frame.substate67_motion.next.resource=bound_resource;
+                CHECK(!gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size)&&
+                    frame.original_returned&&word(actor+0x2f4)==0x01000700&&
+                    word(actor+0x548)==word(snapshot+0x548)&&
+                    !memcmp(&once,&init->random,sizeof(once)));
+            }
+            init->enemies[0x53d]=manager_reaction;
+            memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+            puts("PASS registered EM02/EM03 original0900 variants0/1/2 rows66C/674 -> common262AA8 manager reaction, exact MT/C1/HP and idempotent completion");
             /* The same authored owner takes original selector06 row660/664. */
             memcpy(actor+0x2f4,&(uint32_t){0x600},4);memset(actor+0x16c4,0,4);
             memcpy(actor+0x618,&(uint32_t){0x428066c0},4);memset(actor+0x16c0,0,4);
