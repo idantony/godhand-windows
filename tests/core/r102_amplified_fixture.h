@@ -81,8 +81,9 @@ static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
       pc==0x131e10&&word(init->heat+4)==gain&&death_half(e+0x54a)==hp-damage&&!memcmp(&rng,&init->random,sizeof(rng)));
      enemy->b.actors=actors;status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);}
     if(status)fprintf(stderr,"R102 amplified reaction square%u status%d pc%08X phase%u\n",square,status,pc,call.phase);
+    /* Original Heat accumulation uses EE chop-to-zero: 0.8 + 4 is 40999999. */
     CHECK(!status&&!pc&&call.reacted&&call.phase==5&&death_half(e+0x54a)==hp-damage&&
-     word(init->heat+4)==(square?0x4099999au:0x40c00000u)&&word(e+0x17b4)==damage&&word(e+0x2f4)==(square?0x101u:0x701u)&&!memcmp(&rng,&init->random,sizeof(rng)));
+     word(init->heat+4)==(square?0x40999999u:0x40c00000u)&&word(e+0x17b4)==damage&&word(e+0x2f4)==(square?0x101u:0x701u)&&!memcmp(&rng,&init->random,sizeof(rng)));
     const uint32_t gain=word(init->heat+4);CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&
      death_half(e+0x54a)==hp-damage&&word(init->heat+4)==gain&&!memcmp(&rng,&init->random,sizeof(rng)));
     gh_game_mt expected=rng;uint32_t draw=0;if(!square)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
