@@ -4411,14 +4411,15 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
   enemy->motion.motion.b.sound=opening_counter_cue;enemy->motion.motion.b.sound_context=&cue;
   gh_enemy202_hit_call call={0};uint32_t pc=0;
   gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,test==20?6u:1u,&pc);
-  if(test>=4&&test<22){if(!status||cue.attempts)fprintf(stderr,"counter reject producer%u skill%u test%u status%d pc%08X cue%u\n",producer,consumer,test,status,pc,cue.attempts);CHECK(status&&!cue.attempts&&word(e+0x2f4)!=0x01006900u);continue;}
+  if(test>=4&&test<22&&test!=4){if(!status||cue.attempts)fprintf(stderr,"counter reject producer%u skill%u test%u status%d pc%08X cue%u\n",producer,consumer,test,status,pc,cue.attempts);CHECK(status&&!cue.attempts&&word(e+0x2f4)!=0x01006900u);continue;}
   if(test==24){
    CHECK(status&&pc==0x20d2a0&&call.phase==6&&!cue.attempts&&
      death_half(e+0x54a)==40-powers[producer]&&!memcmp(&expected,&init->random,sizeof(expected)));
    CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&pc==0x20d2a0&&
      !memcmp(&expected,&init->random,sizeof(expected)));continue;
   }
-  if(test==1||test==25){
+  /* The registered room101 owner is now a valid cross-room counter. */
+  if(test==1||test==4||test==25){
    CHECK(!gh_game_mt_next_0030f348(&expected,&draws[3]));
    CHECK(status&&pc==0x2cba48&&call.phase==33&&cue.attempts==1&&
      word(e+0x2f4)==0x01006900u&&death_half(e+0x54a)==40&&
@@ -4705,6 +4706,61 @@ static int check_registered_counter_move(gh_enemy_actor *enemy,gh_game_title_pla
 }
 
 /* Exercise the second real species/owner, not a forged stamp on EM02. */
+/* Reuse a real registered EM03 and its published PL00 Take in other rooms.
+ * The actual R101 EMS owner is independently exercised by the CPU replay. */
+static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_player *player)
+{
+ uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];gh_game_init_state *init=enemy->entry.b.init;
+ gh_actor_model *model=&enemy->entry.initialize.model.model;
+ CHECK(gh_enemy_entry_model_is_registered(model)&&word(e+0x564)==0x203);
+ uint8_t *saved=malloc(enemy->entry.object.view.size),*saved_player=malloc(player->view.size);
+ CHECK(saved&&saved_player);memcpy(saved,e,enemy->entry.object.view.size);memcpy(saved_player,p,player->view.size);
+ uint8_t saved_body[0x64];memcpy(saved_body,body->bytes,sizeof(saved_body));
+ const gh_game_mt rng=init->random;const gh_enemy_request request=enemy->entry.request;
+ const gh_object_view resource=enemy->entry.resource;const gh_actor_motion motion=enemy->motion.motion;
+ gh_actor_model *identity=model->native_identity;const uint8_t parts_ready=model->parts_ready;
+ const int16_t room=enemy->entry.b.work->room;const uint8_t heat=init->heat[0x10];
+ for(unsigned test=0;test<12;++test){
+  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+  memcpy(body->bytes,saved_body,sizeof(saved_body));enemy->entry.request=request;enemy->entry.resource=resource;
+  enemy->motion.motion=motion;model->native_identity=identity;model->parts_ready=parts_ready;
+  enemy->entry.b.work->room=test==1?0x105:0x101;init->heat[0x10]=0;
+  memcpy(e+0x2f4,&(uint32_t){0x00014700},4);memcpy(e+0x54a,&(uint16_t){74},2);
+  memset(e+0x54c,0,4);memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);
+  memset(e+0x17cc,0,4);memcpy(e+0x3ac,&(uint16_t){0x0800},2);
+  memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+  memset(e+0x16e8,0,8);memcpy(e+0x760,&(float){0.01f},4);
+  e[0x17b9]=0;e[0x17ba]=e[0x17bb]=e[0x17bc]=e[0x17bd]=1;e[0x17bf]=1;e[0x17c1]=0;
+  memcpy(p+0x2f4,&(uint32_t){0x00010b00},4);memset(p+0x5fc,0,4);
+  if(test==2)model->native_identity=NULL;
+  if(test==3)enemy->entry.request.dependency_kind=0x202;
+  if(test==4)enemy->entry.resource.file_extent_known=0;
+  if(test==5)enemy->motion.motion.b.model=NULL;
+  if(test==6)model->parts_ready=0;
+  if(test==7)enemy->entry.request.entry_number++;
+  if(test==8)e[0x17bc]=2;
+  if(test==9)e[0x1650]=1;
+  if(test==10)memcpy(e+0x6ec,&(uint32_t){1},4);
+  if(test==11)e[0x17bd]=2;
+  gh_game_mt_seed_0030f2b0(&init->random,123);gh_game_mt expected=init->random;
+  gh_enemy202_hit_call call={0};uint32_t pc=0;
+  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
+  if(test>=2){CHECK(status&&pc==0x20a178&&call.phase==0&&death_half(e+0x54a)==74&&
+    !memcmp(&expected,&init->random,sizeof(expected)));continue;}
+  uint32_t discarded;CHECK(!gh_game_mt_next_0030f348(&expected,&discarded)&&
+    !gh_game_mt_next_0030f348(&expected,&discarded));
+  fprintf(stderr,"registered EM03 Square test%u status%d pc%08X phase%u reacted%u state%08X hp%u mt%u expected%u power%u\n",test,status,pc,call.phase,call.reacted,word(e+0x2f4),death_half(e+0x54a),init->random.index,expected.index,word(body->bytes+0x4c));
+  CHECK(!status&&!pc&&call.phase==5&&call.reacted&&death_half(e+0x54a)==71&&
+    word(e+0x2f4)==0x0001&&!memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+ memcpy(body->bytes,saved_body,sizeof(saved_body));enemy->entry.request=request;enemy->entry.resource=resource;
+ enemy->motion.motion=motion;model->native_identity=identity;model->parts_ready=parts_ready;
+ enemy->entry.b.work->room=room;init->heat[0x10]=heat;init->random=rng;free(saved);free(saved_player);
+ puts("PASS registered EM03 Square same published Take across rooms, original two ordered MT draws, HP74->71; ten forged/unsupported owner profiles rejected before HP/MT");return 0;
+}
+
 static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_player *player,
  const gh_hitarea_object give[5],gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,
  const uint8_t *elf,size_t elf_size,const gh_object_opacity_environment *opacity,
@@ -6502,6 +6558,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             CHECK(!gh_hitarea_frame_resume_bound_001fdfd8(init,work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&frontier));
             CHECK(!gh_hitarea_object_last_hit_actor(death_body,&source)&&source==&player.view&&
                 death_body->bytes[0x46]==7&&word(death_body->bytes+0x4c)==3);
+            CHECK(!check_registered_em03_square(near,&player));
             CHECK(!check_opening_square_counter(near,&player,tail.give_objects,&ledger,&lb,elf,elf_size));
             CHECK(!check_om307_counter_contact(disc,room_bundle,room,b,near,&player,tail.give_objects,&ledger,&lb,elf,elf_size,first->enemy202));
             gh_enemy202_hit_call lethal={0};

@@ -247,10 +247,31 @@ static int r102_close_em00_punch(const gh_enemy_actor *enemy, const uint8_t *act
     return (stamp==0x10&&!actor[0x1650])||(stamp==0x0b&&actor[0x1650]==5);
 }
 
-static int r102_em03_punch(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
-    return effect == 7 && enemy->entry.object.view.size > 0x1650 &&
-        word(actor + 0x564) == 0x203 && half(actor + 0x640) == 8 && !actor[0x1650] &&
-        enemy->entry.b.work && enemy->entry.b.work->room == 0x102;
+static int r102_em03_punch(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect) {
+    return effect==7&&enemy->entry.object.view.size>0x1650&&
+        word(actor+0x564)==0x203&&half(actor+0x640)==8&&!actor[0x1650]&&
+        enemy->entry.b.work&&enemy->entry.b.work->room==0x102;
+}
+
+/* cEm03's ordinary Square Take uses the same existing selector-1 service.
+ * Retain the established direct R102 contract; other placements require the
+ * live registered EMS/model owner and its original unarmed selector profile. */
+static int em03_punch(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
+    if(effect!=7||enemy->entry.object.view.size<=0x1650||
+       word(actor+0x564)!=0x203||actor[0x1650]||!enemy->entry.b.work)return 0;
+    if(r102_em03_punch(enemy,actor,effect))return 1;
+    if(enemy->entry.object.view.size<=0x17bd)return 0;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    if(!body->bytes||body->size<0x64)return 0;
+    const uint32_t power=word(body->bytes+0x4c);const unsigned program=half(body->bytes+0x44);
+    if(half(body->bytes+0x46)!=7||word(body->bytes+0x40)||word(body->bytes+0x60)!=3||
+       !(((power==3||power==4)&&program==100)||(power==6&&program==10)))return 0;
+    const gh_actor_model *model=&enemy->entry.initialize.model.model;
+    return gh_enemy_entry_model_is_default_counter(model)&&model->root.bytes==actor&&
+        enemy->motion.motion.b.model==model&&enemy->entry.request.dependency_kind==0x203&&
+        !enemy->entry.request.dependency_flags&&!enemy->entry.request.appearance&&
+        !word(actor+0x16c4)&&!word(actor+0x6ec)&&!actor[0x17b9]&&actor[0x17ba]==1&&
+        actor[0x17bb]==1&&actor[0x17bc]==1&&actor[0x17bd]==1;
 }
 
 static int r102_at0b_em02_punch(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
@@ -2027,7 +2048,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         ((opening_square_power==3||opening_square_power==4)&&opening_square_program==100)||
         (opening_square_power==6&&opening_square_program==10);
     const uint32_t dependency = word(p + 0x564);
-    const int opening_203 = r100_stamp19(enemy,p)||r102_em03_punch(enemy,p,effect)||(triangle&&
+    const int opening_203 = r100_stamp19(enemy,p)||em03_punch(enemy,p,effect)||(triangle&&
         (r100_at2_em03(enemy,p)||r100_west_em02_em03(enemy,p)||(dependency==0x203&&r103_arena_punch_target(enemy,dependency))));
     const int west_em00=triangle&&r100_west_em00(enemy,p);
     const int stamp8_square_contact=effect==7&&rank==2&&opening_square_producer&&
@@ -2965,7 +2986,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int body_collateral=effect==0x2e&&gh_enemy_r102_body_collateral_take(enemy);
     if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !body_collateral && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !room_unarmed_punch(enemy, p, effect) &&
-         !r102_em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
+         !em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
          !r102_at0b_em02_punch(enemy,p,effect)) ||
         (amplified && !ceramic && !grenade && !shockwave && !heat_contact && !back_circle && !boss_square && !r104_punch &&
          !r101_key_carrier_punch(enemy,p,effect) &&
@@ -3369,7 +3390,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
             !triangle_take_supported(enemy,p,call->effect) && !back_circle &&
             !room_unarmed_punch(enemy, p, half(body->bytes + 0x46)) &&
-            !r102_em03_punch(enemy, p, half(body->bytes + 0x46)) &&
+            !em03_punch(enemy, p, half(body->bytes + 0x46)) &&
             !original_em27_punch(enemy, p, half(body->bytes + 0x46)) &&
             !r102_at0b_em02_punch(enemy,p,take_effect))) ||
         init->heat[0x10] || (boost_timer&&!boosted_impact) ||
