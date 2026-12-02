@@ -42,13 +42,22 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    if(owner!=&entry->initialize.model.model||owner->work!=m->work||
       owner->pools!=s->b.borrowed_resource_pools||!gh_enemy_entry_model_is_registered(owner))return 0;
    const gh_object_view *resource=&entry->resource;
-   /* 129718 selector2/11C348 uses the registered EM00 row520 pair.
-    * Preserve PL00's own MD; a borrowed SEQ is never relabelled as direct. */
-   if(!s->b.borrowed_resource_handle||entry->handle!=s->b.borrowed_resource_handle||
-      entry->request.dependency_kind!=0x200||w(m->root.bytes+0x2f4)!=0x00010a01||
+   if(entry->handle!=s->b.borrowed_resource_handle||
       !resource->file_extent_known||resource->file_extent>resource->size||
-      data!=resource->bytes||n!=resource->size||!span(resource->file_extent,0x520,8)||
-      s->motion.offset!=w(data+0x520)||s->sequence_offset!=w(data+0x524)||
+      data!=resource->bytes||n!=resource->size)return 0;
+   /* Original 129718 binds EM00 row520 for selector2, or EM03 row808
+    * for selector3/11C608. Authenticate the retained resource, not PL00 MD.
+    * Only the observed initial long-grab CF record is admitted here; later
+    * phases and other commands retain their existing boundary. */
+   const int short_grab=entry->request.dependency_kind==0x200&&
+      w(m->root.bytes+0x2f4)==0x00010a01;
+   const int long_grab=gh_enemy_entry_model_is_default_counter(owner)&&
+      entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
+      !w(owner->root.bytes+0x6ec)&&w(m->root.bytes+0x2f4)==0x00010b01&&
+      r->bank==0&&r->program==0xcf&&s->sequence_index==0;
+   const size_t row=short_grab?0x520:0x808;
+   if((!short_grab&&!long_grab)||!span(resource->file_extent,row,8)||
+      s->motion.offset!=w(data+row)||s->sequence_offset!=w(data+row+4)||
       s->start_frame_bits||s->flags||s->blend_frames)return 0;
   }else if(s->b.borrowed_resource_handle||s->b.borrowed_resource_entry||s->b.borrowed_resource_pools||gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||
      m->script.bytes!=md.bytes||m->script.size!=md.size)return 0;

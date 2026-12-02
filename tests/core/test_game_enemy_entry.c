@@ -8,34 +8,42 @@
 #include <fenv.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
-static uint8_t *borrowed_short_proof(gh_disc *disc,gh_enemy_entry_bindings *b)
+static uint8_t *borrowed_proof(gh_disc *disc,gh_enemy_entry_bindings *b,int long_grab)
 {
- size_t bytes,pl_bytes;uint8_t *data=load(disc,"em/em00.dat",&bytes),*pl=load(disc,"pl/pl00.dat",&pl_bytes);
+ size_t bytes,pl_bytes;uint8_t *data=load(disc,long_grab?"em/em02.dat":"em/em00.dat",&bytes),*pl=load(disc,"pl/pl00.dat",&pl_bytes);
  gh_stage_slots slots={0};gh_game_objects *objects;gh_enemy_entry_bindings owned=*b;
  C(!gh_game_objects_create(&slots,1,&objects)&&!gh_stage_slots_reset(&slots,b->room_heap));owned.room_objects=objects;b=&owned;
  int added;C(!gh_game_objects_add_pinned_001fece0(b->room_objects,0x202,data,bytes,&added)&&added);
  C(!gh_game_objects_set_file_extent(b->room_objects,0x202,data,bytes));
- gh_enemy_request request={.object_kind=0x202,.dependency_kind=0x200,.entry_number=20,.flags=0x04000000};
+ const unsigned row=long_grab?0x808:0x520,index=long_grab?0:3,program=long_grab?0xcf:0xd0;
+ gh_enemy_request request={.object_kind=0x202,.dependency_kind=long_grab?0x203:0x200,.entry_number=long_grab?19:20,.flags=0x04000000};
  gh_enemy_entry source={0};int original;gh_actor_model_status created=gh_enemy_entry_002905d0(&source,b,&request,0,0,&original);fprintf(stderr,"BORROW_FACTORY status%u frontier%08X published%u\n",created,source.frontier,source.published);C((created==GH_ACTOR_MODEL_OK||created==GH_ACTOR_MODEL_UNSUPPORTED)&&source.published);
  gh_actor_model *owner=&source.initialize.model.model;C(gh_enemy_entry_model_is_registered(owner));
  gh_bundle bundle;gh_bundle_entry md;C(!gh_bundle_open(pl,pl_bytes,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md));
  uint8_t raw[GH_TITLE_PLAYER_BYTES];gh_title_player_view view;C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&view));
- memcpy(raw+0x2f4,&(uint32_t){0x00010a01},4);memcpy(raw+0x2fe,&(uint16_t){0x100},2);
+ memcpy(raw+0x2f4,&(uint32_t){long_grab?0x00010b01:0x00010a01},4);memcpy(raw+0x2fe,&(uint16_t){0x100},2);
  gh_actor_model player={.root=view,.work=b->work,.script={.bytes=md.bytes,.size=md.size},.bound=1,.parts_ready=1};player.native_identity=&player;
  gh_actor_motion motion={.b={.model=&player,.resource=source.resource.bytes,.resource_bytes=source.resource.size,.work=b->work,
    .borrowed_resource_owner=owner,.borrowed_resource_entry=&source,.borrowed_resource_pools=b->pools,.borrowed_resource_handle=source.handle},.bound=1,.complete=1,.sequence_valid=1,
-   .sequence_offset=*(const uint32_t*)(data+0x524),.sequence_stage=1,.sequence_pending=4,.sequence_index=3};
+   .sequence_offset=*(const uint32_t*)(data+row+4),.sequence_stage=1,.sequence_pending=4,.sequence_index=index};
  player.motion_owner=&motion;
- C(!gh_motion_open_mtb3(data,source.resource.size,*(const uint32_t*)(data+0x520),&motion.motion));
+ C(!gh_motion_open_mtb3(data,source.resource.size,*(const uint32_t*)(data+row),&motion.motion));
  const uint8_t *seq=data+motion.sequence_offset;C(!memcmp(seq,"SEQ\0",4));
- const unsigned count=seq[14]|(unsigned)seq[15]<<8,table=seq[12]|(unsigned)seq[13]<<8;C(count>3);
- const uint8_t *record=seq+table+36;C((record[2]|(unsigned)record[3]<<8)==0xd0);
- motion.pending_sound=(gh_motion_sound_request){.model=&player,.actor=&player.root,.bank=0,.program=0xd0,
-   .sequence_owner=&motion,.sequence_record_index=3};
+ const unsigned count=seq[14]|(unsigned)seq[15]<<8,table=seq[12]|(unsigned)seq[13]<<8;C(count>index);
+ const uint8_t *record=seq+table+index*12;C((record[2]|(unsigned)record[3]<<8)==program);
+ motion.pending_sound=(gh_motion_sound_request){.model=&player,.actor=&player.root,.bank=0,.program=(int16_t)program,
+   .sequence_owner=&motion,.sequence_record_index=index};
  memcpy(motion.pending_sound.sequence_record,record,12);motion.sequence_source_flags=record[6];
  gh_sequence_sound_proof proof;const gh_game_mt before=b->init->random;
- for(unsigned i=0;i<3;i++)C(gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof)&&proof.source_program==0xd0);
+ for(unsigned i=0;i<3;i++)C(gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof)&&proof.source_program==program);
  C(!memcmp(&before,&b->init->random,sizeof(before)));
+ if(long_grab){
+  const size_t saved=motion.sequence_offset;motion.sequence_offset=*(const uint32_t*)(data+0x7fc);
+  C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));motion.sequence_offset=saved;
+  motion.pending_sound.sequence_record[2]++;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));motion.pending_sound.sequence_record[2]--;
+  raw[0x2f6]=3;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));raw[0x2f6]=1;
+  motion.pending_sound.program=0xd0;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));motion.pending_sound.program=(int16_t)program;
+ }
  const uint32_t handle=source.handle;
  motion.b.borrowed_resource_pools=NULL;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));motion.b.borrowed_resource_pools=b->pools;
  motion.b.borrowed_resource_handle++;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));motion.b.borrowed_resource_handle=handle;
@@ -56,7 +64,7 @@ static uint8_t *borrowed_short_proof(gh_disc *disc,gh_enemy_entry_bindings *b)
  C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));source.resource.bytes=resource;
  C(gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));C(!gh_enemy_entry_abort_prefix(&source));
  gh_game_objects_destroy(objects);free(pl);/* pinned bytes are now unreferenced */
- puts("PASS actual EM00 factory/row520 SEQ D0 proof; repeated pending is pure; abort, reused slot/model with stale handle, size/resource/flags/owner mismatches reject");return data;
+ puts(long_grab?"PASS actual EM03 factory/row808 CF, wrong row/record/phase/command and stale/reused registry reject":"PASS actual EM00 factory/row520 D0 registry lifetime");return data;
 }
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));
@@ -78,7 +86,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  C(gh_enemy_entry_002905d0(&entry,&b,&changed,0,0,&original)==GH_ACTOR_MODEL_BUSY&&serial==0);
  init->enemy_actors[0]=&foreign;C(gh_enemy_entry_abort_prefix(&entry)==GH_ACTOR_MODEL_BUSY&&entry.initialize.model.model.ready&&pools.blocks[0].used_count==parts);init->enemy_actors[0]=&entry.object;
  C(!gh_enemy_entry_abort_prefix(&entry)&&!pools.blocks[0].used_count&&!pools.blocks[1].used_count&&vector->count==0&&init->enemy_actors[9]==&foreign&&init->enemy_top==init->enemies+180&&init->enemy_last==init->enemy_top&&init->enemy_next[9]==255);
- uint8_t *em00=borrowed_short_proof(d,&b);
- gh_game_objects_destroy(objects);gh_game_objects_destroy(global);free(em00);free(init);
+ uint8_t *em00=borrowed_proof(d,&b,0),*em03=borrowed_proof(d,&b,1);
+ gh_game_objects_destroy(objects);gh_game_objects_destroy(global);free(em00);free(em03);free(init);
  C(!fesetround(FE_TONEAREST));C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(em);free(room);gh_disc_close(d);puts("PASS actualEntryEm202 realresource/serialwrap/registry/manager/model31/scopedforeign-preservingabort frontier28EBF0");return 0;
 }
