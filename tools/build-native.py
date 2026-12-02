@@ -564,6 +564,7 @@ def main():
     }
     recording_voice_object = output / "se_voice_recording_transport.o"
     recording_a0_voice_object = output / "se_voice_recording_a0_boundary.o"
+    recording_core_attack_voice_object = output / "se_voice_recording_core_attack_boundary.o"
     recording_sequence_voice_object = output / "se_voice_recording_sequence.o"
     try:
         manifest["test_contracts"] = check_contracts(PROJECT, extra_tests)
@@ -672,7 +673,9 @@ def main():
         name, source, _ = test
         if name in ("se-adx-sequence", "game-enemy-6b-sound"):
             transport = [recording_sequence_voice_object]
-        elif name in ("game-registered-seq-a0", "game-registered-seq-core-attack"):
+        elif name == "game-registered-seq-core-attack":
+            transport = [recording_core_attack_voice_object]
+        elif name == "game-registered-seq-a0":
             transport = [recording_a0_voice_object]
         else:
             transport = [recording_voice_object] if name in recording_transport_tests else []
@@ -766,9 +769,13 @@ def main():
             if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-core-attack")):
                 boundary_symbols = ("gh_audio_get_program", "gh_audio_sample_at",
                                     "gh_audio_decode_ps_adpcm", "gh_audio_decode_ps_adpcm_loop")
-                compile_object("compile-se-voice-a0-data-boundary", "src/core/se_voice.c",
-                               recording_a0_voice_object,
-                               [*symbols, *("-D" + name + "=__wrap_" + name for name in boundary_symbols)])
+                for test_name, target_object in (("game-registered-seq-a0", recording_a0_voice_object),
+                                                  ("game-registered-seq-core-attack", recording_core_attack_voice_object)):
+                    if test_name in recorded:
+                        stereo = ["-Dgh_audio_output_play_stereo=__wrap_gh_audio_output_play_stereo"] if test_name == "game-registered-seq-core-attack" else []
+                        compile_object("compile-se-voice-" + test_name + "-data-boundary", "src/core/se_voice.c",
+                                       target_object,
+                                       [*symbols, *stereo, *("-D" + name + "=__wrap_" + name for name in boundary_symbols)])
             if recorded.intersection(("se-adx-sequence", "game-enemy-6b-sound")):
                 compile_object("compile-se-voice-recording-sequence", "src/core/se_voice.c",
                                recording_sequence_voice_object,
@@ -789,7 +796,10 @@ def main():
         if recorded - {"se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0", "game-registered-seq-core-attack"}:
             artifacts.add(recording_voice_object)
         if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-core-attack")):
-            artifacts.add(recording_a0_voice_object)
+            if "game-registered-seq-a0" in recorded:
+                artifacts.add(recording_a0_voice_object)
+            if "game-registered-seq-core-attack" in recorded:
+                artifacts.add(recording_core_attack_voice_object)
         if recorded.intersection(("se-adx-sequence", "game-enemy-6b-sound")):
             artifacts.add(recording_sequence_voice_object)
         finish_build("focused-passed", artifacts)
