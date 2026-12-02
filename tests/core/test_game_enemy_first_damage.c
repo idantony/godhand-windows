@@ -8022,6 +8022,50 @@ static int run_fixture(int argc,char **argv,int attack_effect)
         second_live.move202&&second_live.move202!=first_live.move202&&second_live.physical_row==2);
     CHECK(!gh_enemy_ems_live_at(owner,word((uint8_t*)v->allocation.pointer+4*4),&heavy_live)&&
         heavy_live.actor==init->enemy_actors[4]&&heavy_live.model&&heavy_live.shadow&&!heavy_live.move202);
+    /* Canonical heavy model is owned by its separate virtual Init and the
+     * same published factory. Its actual home-approach SEQ starts CORE AA. */
+    {
+        gh_actor_model *model=heavy_live.model;
+        CHECK(gh_enemy_entry_model_is_registered_heavy(model)&&!gh_enemy_entry_model_is_registered(model));
+        gh_enemy_entry *entry=(gh_enemy_entry *)model->enemy_entry;
+        gh_actor_motion *motion=&heavy_live.enemy2a2->prefix.motion;
+        const gh_actor_motion saved=*motion;const gh_actor_motion *saved_owner=model->motion_owner;
+        const gh_game_mt random_before=init->random;const uint32_t hp=word(model->root.bytes+0x548);
+        const uint8_t *resource=entry->resource.bytes;const size_t seq=0x731a0;
+        CHECK(entry->resource.file_extent>seq+0x20&&!memcmp(resource+seq,"SEQ",4));
+        const size_t record=seq+(resource[seq+12]|(unsigned)resource[seq+13]<<8);
+        CHECK(record+12<=entry->resource.file_extent&&word(resource+record)==0x00aa0040);
+        motion->b.model=model;motion->b.work=model->work;motion->b.resource=resource;
+        motion->b.resource_bytes=entry->resource.file_extent;motion->bound=motion->complete=motion->sequence_valid=1;
+        motion->sequence_stage=1;motion->sequence_pending=4;motion->sequence_offset=seq;motion->sequence_index=0;
+        motion->sequence_source_flags=resource[record+6];model->motion_owner=motion;
+        motion->pending_sound=(gh_motion_sound_request){.model=model,.actor=&model->root,
+            .sequence_owner=motion,.bank=0,.program=0xaa};
+        memcpy(motion->pending_sound.sequence_record,resource+record,12);
+        gh_sequence_sound_proof proof;
+        CHECK(gh_actor_motion_sequence_sound_proof(&motion->pending_sound,&proof)&&
+            proof.resource==resource&&proof.resource_bytes==entry->resource.file_extent&&
+            proof.source_program==0xaa&&!proof.source_bank&&!proof.source_flags&&!proof.variations&&
+            gh_actor_sequence_core_footstep_base(&proof)==0xaa);
+        for(unsigned invalid=0;invalid<7;++invalid){
+            const uint8_t published=entry->published;const gh_actor_model *canonical=entry->heavy_model;
+            const uint32_t dependency=word(model->root.bytes+0x564);const size_t extent=entry->resource.file_extent;
+            if(invalid==0)entry->published=0;
+            if(invalid==1)entry->heavy_model=NULL;
+            if(invalid==2)memcpy(model->root.bytes+0x564,&(uint32_t){0x202},4);
+            if(invalid==3)motion->b.resource=resource+1;
+            if(invalid==4)entry->resource.file_extent--;
+            if(invalid==5)motion->pending_sound.sequence_record[2]^=1;
+            if(invalid==6)model->motion_owner=NULL;
+            CHECK(!gh_actor_motion_sequence_sound_proof(&motion->pending_sound,&proof));
+            entry->published=published;entry->heavy_model=canonical;entry->resource.file_extent=extent;
+            memcpy(model->root.bytes+0x564,&dependency,4);motion->b.resource=resource;
+            memcpy(motion->pending_sound.sequence_record,resource+record,12);model->motion_owner=motion;
+        }
+        CHECK(!memcmp(&random_before,&init->random,sizeof(random_before))&&word(model->root.bytes+0x548)==hp);
+        *motion=saved;model->motion_owner=saved_owner;
+        puts("PASS heavy factory separate model/own SEQ AA resource proof, noMT/HP; unpublished/wrong owner/dependency/resource/extent/record/motion rejected");
+    }
     CHECK(!gh_enemy_ems_live_at(owner,word((uint8_t*)v->allocation.pointer+5*4),&selector1_live)&&
         selector1_live.actor==init->enemy_actors[5]&&selector1_live.enemy202&&
         selector1_live.physical_row==6);

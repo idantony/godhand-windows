@@ -18,7 +18,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
     r->actor!=&m->root||r->other_actor||r->argument7||r->argument8||s->b.work!=m->work)return 0;
  const uint8_t *data=s->b.resource;
  const size_t n=s->b.resource_bytes,o=s->sequence_offset;
- if(gh_enemy_entry_model_is_registered(m)){
+ if(gh_enemy_entry_model_is_registered(m)||gh_enemy_entry_model_is_registered_heavy(m)){
   const gh_object_view *resource=&m->enemy_entry->resource;
   if(!resource->bytes||data!=resource->bytes||n!=resource->file_extent||
      !resource->file_extent_known||resource->file_extent>resource->size)return 0;

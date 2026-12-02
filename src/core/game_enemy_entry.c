@@ -40,6 +40,28 @@ int gh_enemy_entry_model_is_registered(const gh_actor_model *model)
     (word(actor,0x640)&0xffffu)==entry->request.entry_number;
 }
 
+/* 284AF8 has a separate native virtual-Init owner. Its factory publishes the
+ * same actor/registry/resource contract, without pretending to be an EM202. */
+int gh_enemy_entry_model_is_registered_heavy(const gh_actor_model *model)
+{
+ if(!model||model->native_identity!=model||!model->bound||!model->parts_ready||
+    !model->ready||!model->root.bytes||model->root.size<0x15c4||!model->enemy_entry)return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ if(entry->heavy_model!=model||!entry->published||!entry->handle||entry->slot<0||entry->slot>=64||
+    !entry->b.init||!entry->b.work||!entry->b.pools||model->work!=entry->b.work||model->pools!=entry->b.pools||
+    model->root.bytes!=entry->object.view.bytes||model->root.size!=entry->object.view.size||
+    model->root.alias_f0!=entry->object.view.alias_f0||
+    entry->b.init->enemy_actors[entry->slot]!=&entry->object||entry->b.init->enemies[entry->slot*20+16]!=1||
+    model->root.original_vtable214!=0x448ca0||word(model->root.bytes,0x214)!=0x448ca0||
+    entry->request.object_kind!=0x2a2||word(model->root.bytes,0x564)!=entry->request.dependency_kind||
+    (word(model->root.bytes,0x2fc)>>16)!=entry->request.object_kind||
+    (word(model->root.bytes,0x640)&0xffffu)!=entry->request.entry_number||
+    !entry->resource.bytes||!entry->resource.file_extent_known||entry->resource.file_extent>entry->resource.size)return 0;
+ void *registered=NULL;
+ return !gh_room_object_lookup(entry->b.pools,entry->handle,GH_ROOM_OBJECT_ENEMY,entry,&registered)&&
+    registered==&entry->object;
+}
+
 int gh_enemy_entry_is_released_formation(const gh_enemy_entry *entry)
 {
  if(!entry||!gh_enemy_entry_model_is_registered(&entry->initialize.model.model))return 0;

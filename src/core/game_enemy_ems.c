@@ -195,6 +195,14 @@ static gh_actor_motion_status enter_2a2(ems_entry *slot,const gh_enemy_ems_bindi
         *frontier=0x290770;
         return GH_ACTOR_MOTION_UNSUPPORTED;
     }
+    /* Bind the completed separate virtual-Init model to its real factory.
+     * Existing model/voice release keeps this entry alive until borrows end. */
+    gh_actor_model *model=&heavy->init.prefix.model.model;
+    if(heavy->init.prefix.resource.bytes!=entry->resource.bytes||
+       heavy->init.prefix.resource.file_extent!=entry->resource.file_extent||
+       heavy->init.prefix.model.resource!=entry->resource.bytes)
+        return GH_ACTOR_MOTION_ARGUMENT;
+    model->enemy_entry=entry;entry->heavy_model=model;
     slot->actor=&entry->object;
     slot->handle=entry->handle;
     slot->registry_owner=entry;

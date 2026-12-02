@@ -14,9 +14,12 @@ typedef struct {gh_game_init_state *init;gh_room_pools *pools;gh_game_objects *r
 typedef struct gh_enemy_entry {gh_enemy_entry_bindings b;gh_enemy_request request;int32_t manager_kind;uint32_t argument,stage,frontier,handle;
  int slot;uint8_t resource_from_room,room_reference,global_reference,published,preload_reference;
  gh_game_title_player object;gh_object_view resource;gh_object_resource_load load,global_load;gh_object_sound_load sound;
+ /* Separate virtual Init owns the heavy model; never the ordinary initialize member. */
+ const gh_actor_model *heavy_model;
  gh_enemy_initialize initialize;} gh_enemy_entry;
 /* Authenticates the original immutable request through the same published owner. */
 int gh_enemy_entry_model_is_registered(const gh_actor_model *);
+int gh_enemy_entry_model_is_registered_heavy(const gh_actor_model *);
 /* Canonical released unarmed EM02/EM03 formation descriptor, independent of
  * placement and room. Timers and the current producer remain caller-owned. */
 int gh_enemy_entry_is_released_formation(const gh_enemy_entry *);

@@ -8,6 +8,7 @@
 #include "game_actor_sequence.h"
 #include "game_enemy_entry.h"
 #include "enemy_se_banks.h"
+#include "native_frontier_summary.h"
 #include "game_om_frame.h"
 #include "game_camera.h"
 #include "game_actor_scroll_links.h"
@@ -1407,7 +1408,7 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
     v->model->enemy_entry->resource.bytes==v->sequence_resource)
   return core_ae_sample_family(p,sample);
  if(v->sequence_core_aa&&v->part_index==-1&&
-    gh_enemy_entry_model_is_registered(v->model)&&
+    (gh_enemy_entry_model_is_registered(v->model)||gh_enemy_entry_model_is_registered_heavy(v->model))&&
     v->model->enemy_entry->resource.bytes==v->sequence_resource)
   return core_walk_sample_family(v->requested_program,program,p,sample);
  uint32_t dependency=w(actor+0x564);
@@ -4811,7 +4812,27 @@ gh_voice_status gh_se_voice_request_attached_sequence_resolved(gh_se_voice_engin
  }else if(valid&&proof.bank!=bank)valid=0;
  if(claims_sequence&&!valid){
   if(handle)*handle=0;
-  return s?unsupported(s,0x2cbf78):GH_VOICE_ARGUMENT;
+  if(!s)return GH_VOICE_ARGUMENT;
+  unsupported(s,0x2cbf78);
+  note_attached_failure(s,(gh_se_attached_failure){.flags=flags,.part_index=part,
+      .delay=delay,.bank=bank,.program=program,.status=GH_VOICE_UNSUPPORTED},model);
+  const char *trace=getenv("GODHAND_TRACE_NATIVE_INPUT");
+  if(trace&&!strcmp(trace,"1")){
+   const gh_actor_motion *motion=request->sequence_owner;
+   gh_frontier_json out={0};
+   gh_frontier_append(&out,"NATIVE_SEQUENCE_SOUND_STOP {\"bank\":%d,\"program\":%d,\"part\":%d,\"flags\":%u,\"delay\":%d,\"actor\":",bank,program,part,flags,delay);
+   gh_frontier_actor(&out,model?&model->root:NULL,0,0,1);
+   gh_frontier_append(&out,",\"registered_entry\":%u,\"native_identity\":%u,\"surface\":%u,\"record_index\":%zu,\"record_words\":[%u,%u,%u],\"motion\":",
+       (unsigned)gh_enemy_entry_model_is_registered(model),(unsigned)(model&&model->native_identity==model),
+       request->sequence_surface,request->sequence_record_index,w(request->sequence_record),w(request->sequence_record+4),w(request->sequence_record+8));
+   if(motion)gh_frontier_append(&out,"{\"bound\":%u,\"complete\":%u,\"sequence_valid\":%u,\"stage\":%u,\"pending\":%u,\"owner_matches\":%u,\"request_matches\":%u,\"model_matches\":%u,\"work_matches\":%u,\"resource_bytes\":%zu,\"motion_offset\":%zu,\"sequence_offset\":%zu}",
+       motion->bound,motion->complete,motion->sequence_valid,motion->sequence_stage,motion->sequence_pending,
+       (unsigned)(model&&model->motion_owner==motion),(unsigned)(request==&motion->pending_sound),(unsigned)(motion->b.model==model),
+       (unsigned)(model&&motion->b.work==model->work),motion->b.resource_bytes,motion->motion.offset,motion->sequence_offset);
+   else gh_frontier_append(&out,"null");
+   gh_frontier_append(&out,"}\n");if(!out.failed)fputs(out.bytes,stderr);
+  }
+  return GH_VOICE_UNSUPPORTED;
  }
  return request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,valid?&proof:NULL,resolved_origin);
 }
