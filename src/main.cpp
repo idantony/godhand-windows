@@ -1469,8 +1469,10 @@ static int run_native_application(int argc,char **argv)
                     }
                     qa_control.presented(app.prepared_scene_serial);
                     qa_repeat_square.presented(app.prepared_scene_serial);
-                    if(app.prepared_scene_serial>=qa_capture_frame&&app.prepared_scene_serial<=qa_last_capture_scene)
+                    if(app.prepared_scene_serial>=qa_capture_frame&&app.prepared_scene_serial<=qa_last_capture_scene){
                         std::fprintf(stderr,"QA_CAPTURE_PRESENTED %llu\n",(unsigned long long)app.prepared_scene_serial);
+                        if(max_ticks&&app.snapshot.ticks>=max_ticks){result=3;break;}
+                    }
                     if(qa_r102_walk.complete){result=0;break;}
                     if(qa_r102_punch.applies(app.snapshot)&&qa_r102_punch.press_room_frame&&
                        qa_r102_frames==qa_r102_punch.press_room_frame+QAR102PunchProbe::capture_count){
@@ -1610,7 +1612,16 @@ static int run_native_application(int argc,char **argv)
                 // must report a frontier as unfinished, not successful play.
                 result=prefix&&phase==GH_HOST_FRONTIER&&app.presented_mc>0?0:4;break;
             }
-            if(max_ticks&&app.snapshot.ticks>=max_ticks){result=3;break;}
+            if(max_ticks&&app.snapshot.ticks>=max_ticks){
+#ifdef GH_NATIVE_STARTUP_QA
+                // A requested capture on the last tick still has its normal
+                // presentation pending. Stop at that presentation, before a
+                // further replay input or scheduler update.
+                if(app.display_pending&&app.pending_scene&&qa_last_capture_scene&&
+                   qa_last_capture_scene==app.prepared_scene_serial)continue;
+#endif
+                result=3;break;
+            }
 #ifdef GH_NATIVE_STARTUP_QA
             // The fast QA route retains the normal startup and movie pacing.
             if(qa_r102_punch_fast&&(qa_r003_handoff||qa_r102_frames))continue;
