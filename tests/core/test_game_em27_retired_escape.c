@@ -78,6 +78,10 @@ static gh_actor_motion_status turn_release(void *context,const gh_title_player_v
   if(probe->pause){*pc=0x306200;return GH_ACTOR_MOTION_UNSUPPORTED;}}
  *pc=0;return GH_ACTOR_MOTION_OK;
 }
+#define CHECK C
+#include "registered_unarmed_take_fixture.inc"
+#undef CHECK
+
 /* Reuse this fixture's already loaded R101 EMS, model, pools and owner.
  * Only this unit-test continuation selects 6B; the gameplay replay remains raw input. */
 static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init,
@@ -315,6 +319,7 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  candidate->entry.b.save.bytes[0x1c]=(uint8_t)saved_heat;candidate->entry.b.save.bytes[0x1d]=(uint8_t)(saved_heat>>8);
  live.enemy202->motion.motion.b.sound=saved_binding.sound;
  live.enemy202->motion.motion.b.sound_context=saved_binding.sound_context;
+ C(!verify_registered_unarmed_take(owner,&candidate->b,elf,elfBytes,9,0,5,0x3d,0x3fc00000,7,97));
  init->active_camera=previous_camera;
  free(player_bytes);
 }
