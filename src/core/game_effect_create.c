@@ -89,6 +89,23 @@ static int r102_em03_stun_effect_actor(const gh_title_player_view *actor)
     (w(p+0x640)&0xffffu)==8&&!p[0x1650]&&!w(p+0x16c4);
 }
 
+/* 290770 unlinks the manager before the original physical owner dies.
+ * Require the still-owned room registry and exact resource/model lifetime. */
+static int r102_em03_stun_model_owner(const gh_actor_model *m,const gh_title_player_view *actor)
+{
+ if(!m||!r102_em03_stun_effect_actor(actor)||m->native_identity!=m||!m->bound||
+    !m->parts_ready||!m->enemy_entry||m->root.bytes!=actor->bytes)return 0;
+ const gh_enemy_entry *e=m->enemy_entry;
+ if(m!=&e->initialize.model.model||actor->bytes!=e->object.view.bytes||!e->handle||
+    e->request.object_kind!=0x202||e->request.dependency_kind!=0x203||
+    e->request.entry_number!=8||e->request.appearance||e->request.dependency_flags||
+    m->pools!=e->b.pools||m->work!=e->b.work||e->initialize.model.resource!=e->resource.bytes||
+    !e->resource.file_extent_known||e->resource.file_extent>e->resource.size)return 0;
+ void *registered=NULL;
+ return !gh_room_object_lookup(e->b.pools,e->handle,GH_ROOM_OBJECT_ENEMY,e,&registered)&&
+    registered==&e->object;
+}
+
 static int r101_side_em00_effect_actor(const gh_title_player_view *actor)
 {
  const uint8_t *p=actor?actor->bytes:NULL;
@@ -2282,7 +2299,7 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  if(actor&&actor==view->selector&&view->model&&view->model->work&&
     ((view->model->work->room==0x101&&(r101_side_em00_effect_actor(actor)||r101_wave4_em27_actor(actor)))||
      (view->model->work->room==0x102&&(r102_gate_guard_effect_actor(actor)||
-      (r102_em03_stun_effect_actor(actor)&&gh_enemy_entry_model_is_default_counter(view->model))))||
+      r102_em03_stun_model_owner(view->model,actor)))||
      (view->model->work->room==0x103&&r103_em0a_effect_actor(actor)))&&view->model->root.bytes==actor->bytes&&view->model->part_count>4&&
     view->part==view->model->parts+4&&payload&&view->payload_size==0x260&&
     w(payload+0x18c)==0x00040000u&&w(payload+0x110)==3&&payload[0x1ec]==4)
@@ -5268,7 +5285,7 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
  struct gh_effect_native *n=e->native;
  if(n->owner!=e)return GH_EFFECT_ARGUMENT;
  detach_destroying_emitters(n,actor);
- if(r101_wave4_em27_actor(actor)&&actor->bytes[0x2f4]==2){
+ if((r101_wave4_em27_actor(actor)||r102_em03_stun_effect_actor(actor))&&actor->bytes[0x2f4]==2){
   /* 2FCB88 already detached this CORE04 trail's transform. Its world-space
    * history and lifetime remain active after 30F5A0 frees the actor. */
   for(unsigned i=0;i<1024;++i){
@@ -5289,6 +5306,9 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
    if(!isfinite(tint))return GH_EFFECT_UNSUPPORTED;
    m->retired_actor=(gh_effect_retired_actor){
     .flags=w(p+0x250),.tint_alpha=tint,.opacity={p[0x2b6],p[0x2b7],p[0x2bc]},.valid=1};
+#ifdef GH_NATIVE_STARTUP_QA
+   if(r102_em03_stun_effect_actor(actor))fprintf(stderr,"QA_R102_STUN_RETIRED_SPRITE slot=%u serial=%u detached=1 tag=%08X\n",i,m->serial,w(payload+0x23a));
+#endif
    m->actor=m->selector=NULL;
   }
  }
