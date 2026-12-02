@@ -15336,17 +15336,11 @@ static int registered_em00_shockwave_recoil(const gh_enemy202_move *s,const uint
        s->runtime.motion!=&s->enemy->motion.motion)return 0;
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *motion=s->runtime.motion;
-    const gh_object_view *resource=&entry->resource;
-    if(motion->b.model!=&entry->initialize.model.model||entry->object.view.bytes!=p||
-       !gh_actor_motion_registered_em00_recoil(&motion->b))return 0;
-    if(!p[0x2f6])return gh_enemy_registered_roulette_shockwave_take(s->enemy);
-    if(!motion->bound||!motion->complete||!motion->sequence_valid||
-       motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent)return 0;
-    for(size_t row=0x548;row<=0x568;row+=8){
-        if(motion->motion.offset==word(resource->bytes+row)&&
-           motion->sequence_offset==word(resource->bytes+row+4))return 1;
-    }
-    return 0;
+    if(!p||entry->object.view.size<0x2f8||entry->object.view.bytes!=p||
+       half(p+0x2f4)!=0x0301||motion->b.model!=&entry->initialize.model.model)return 0;
+    if(!p[0x2f6])return gh_actor_motion_registered_em00_recoil(&motion->b)&&
+        gh_enemy_registered_roulette_shockwave_take(s->enemy);
+    return gh_actor_motion_bound_em00_recoil(motion);
 }
 
 static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_move *s,uint8_t *p)

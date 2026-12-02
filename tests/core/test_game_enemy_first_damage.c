@@ -7459,6 +7459,15 @@ static int verify_registered_em00_recoil_resource(gh_enemy_ems_live *live)
     memcpy(p+0x17b4,&(uint32_t){80},4);
     memset(p+0x54a,0,2);
     CHECK(gh_actor_motion_registered_em00_recoil(&motion->b));
+    gh_actor_motion saved_motion=*motion;
+    const uint8_t *data=motion->b.resource;
+    CHECK(!gh_motion_open_mtb3(data,motion->b.resource_bytes,word(data+0x548),&motion->motion));
+    motion->bound=motion->complete=motion->sequence_valid=1;
+    motion->sequence_offset=word(data+0x54c);
+    CHECK(gh_actor_motion_bound_em00_recoil(motion));
+    motion->sequence_offset++;
+    CHECK(!gh_actor_motion_bound_em00_recoil(motion));
+    *motion=saved_motion;
     for(unsigned id=4;id<=8;id+=4){
         gh_effect_create_call effect={0};
         gh_title_player_view alias=live->actor->view;

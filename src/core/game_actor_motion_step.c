@@ -64,7 +64,8 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const uint8_t *p=model->root.bytes;
  const unsigned admitted=gh_actor_motion_begin_flags(&s->b)|(s->flags&2u);
  if(admitted&2u)return admitted|8u;
- if(gh_actor_motion_registered_em0a_recoil(&s->b))return admitted|8u;
+ if(gh_actor_motion_registered_em0a_recoil(&s->b)||gh_actor_motion_bound_em00_recoil(s))
+  return admitted|8u;
  if(gh_actor_motion_registered_em0a_fall(&s->b)){
   const size_t row=p[0x2f6]<=1?0xb4c:0xb54;
   if(s->motion.bytes==s->b.resource&&s->sequence_valid&&

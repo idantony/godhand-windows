@@ -106,6 +106,19 @@ int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *b)
     rd(p+0x17b4)==80&&registered_unarmed_resource(b,0x200,0,0x570);
 }
 
+int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *motion)
+{
+ if(!motion||!motion->b.model||motion->b.model->motion_owner!=motion||
+    !motion->bound||!motion->complete||!motion->sequence_valid||
+    motion->motion.bytes!=motion->b.resource||motion->motion.size!=motion->b.resource_bytes||
+    !gh_actor_motion_registered_em00_recoil(&motion->b))return 0;
+ const uint8_t *resource=motion->b.resource;
+ for(size_t row=0x548;row<=0x568;row+=8){
+  if(motion->motion.offset==rd(resource+row)&&motion->sequence_offset==rd(resource+row+4))return 1;
+ }
+ return 0;
+}
+
 int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *b)
 {
  if(!registered_unarmed_resource(b,0x20a,2,0xa28))return 0;
