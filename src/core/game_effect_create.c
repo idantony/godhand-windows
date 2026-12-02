@@ -18,7 +18,7 @@
 #endif
 typedef struct {const gh_title_player_view *actor,*selector;const gh_actor_model *model,*provider_model;uint32_t part_index,part_handle;
  const uint8_t *record;uint32_t serial;uint8_t associated,initialized,quiesced;int32_t first_esp_child;} emitter_metadata;
-typedef struct {gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death,r100_slide_member;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
+typedef struct {gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death,r100_slide_member,registered_em0a_sweep;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
 struct gh_effect_native {gh_game_effects *owner;uint8_t *esp,*emitters;uint32_t serial;gh_room_pools *trail_pools;
  emitter_metadata slots[256];esp_metadata esps[1024];struct gh_effects_frame_globals *frame_globals;gh_game_scene_tables *frame_actors;};
 static int r103_em0a_effect_actor(const gh_title_player_view *actor);
@@ -27,6 +27,7 @@ static int r200_attack_owner(const gh_actor_model *,const gh_title_player_view *
 static int r200_attack_row(const gh_game_effects *,unsigned,gh_effect_view);
 static int r100_slide_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
 static int r100_slide_row(const gh_game_effects *,unsigned,gh_effect_view);
+static int registered_em0a_sweep_row(const gh_game_effects *,gh_effect_view);
 
 static uint32_t w(const uint8_t*p){uint32_t v;memcpy(&v,p,4);return v;}
 static void ww(uint8_t*p,uint32_t v){memcpy(p,&v,4);}
@@ -1167,6 +1168,8 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
 {
  if(!request||request->bank!=0x58||request->mode||request->selector!=-1||
     (!r200_attack_owner(model,request->actor,request->index)&&
+     !(gh_effect_registered_em0a_sweep_owner(model,request->actor,request->index)&&
+       w(request->actor->bytes+0x2f4)==0x00011500u)&&
      !(r100_slide_owner(model,request->actor,request->index)&&
        !request->actor->bytes[0x2f4]&&request->actor->bytes[0x2f5]==0x19&&
        request->actor->bytes[0x2f6]==em0a_slide_phase(request->index)&&
@@ -1397,8 +1400,10 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  }
  if(c->configuration_model){
   const int slide=r100_slide_owner(c->configuration_model,c->request.actor,c->request.index);
-  if(c->count!=(slide?r103_em0a_slide_rows(c->request.index):r200_attack_rows(c->request.index)))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
-  for(unsigned i=0;i<c->count;i++)if(!(slide?r100_slide_row(c->owner,c->request.index,
+  const int sweep=gh_effect_registered_em0a_sweep_owner(c->configuration_model,c->request.actor,c->request.index);
+  if(c->count!=(sweep?6:slide?r103_em0a_slide_rows(c->request.index):r200_attack_rows(c->request.index)))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  for(unsigned i=0;i<c->count;i++)if(!(sweep?registered_em0a_sweep_row(c->owner,
+      (gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0}):slide?r100_slide_row(c->owner,c->request.index,
       (gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0}):r200_attack_row(c->owner,c->request.index,
       (gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0})))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -1567,7 +1572,9 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   static const uint8_t parts[]={16,16,10,10,0,0};
   static const uint8_t types[]={9,0x12,9,0x12,0,0};
   const int16_t room=em0a_attack_room(c->request.actor);
-  if(!b->work||room!=b->work->room||c->count!=em0a_attack_effect_count(room,index))
+  if(!b->work||!((b->model==c->configuration_model&&
+      gh_effect_registered_em0a_sweep_owner(b->model,c->request.actor,index)&&c->count==6)||
+      (room==b->work->room&&c->count==em0a_attack_effect_count(room,index))))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;++i){
    const uint8_t *row=entry.bytes+16+i*0x2f0;
@@ -1977,7 +1984,7 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  if(curved)ww(p+0xf0,0x44fc98); /* 304DB0's only override. */
  c->slot=slot;c->serial=++e->native->serial;
  const gh_title_player_view *actor=c->configuration_2fa158?c->event_row_actor:c->request.actor;
- e->native->slots[slot]=(emitter_metadata){.actor=actor,.selector=c->attachment_selector?c->attachment_selector:(c->request.selector==-1?c->request.actor:NULL),.record=r,.serial=c->serial,.associated=1,.first_esp_child=-1,.provider_model=r100_slide_owner(c->configuration_model,actor,c->request.index)?c->configuration_model:NULL};c->stage=2;return GH_EFFECT_OK;
+ e->native->slots[slot]=(emitter_metadata){.actor=actor,.selector=c->attachment_selector?c->attachment_selector:(c->request.selector==-1?c->request.actor:NULL),.record=r,.serial=c->serial,.associated=1,.first_esp_child=-1,.provider_model=(r100_slide_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_sweep_owner(c->configuration_model,actor,c->request.index))?c->configuration_model:NULL};c->stage=2;return GH_EFFECT_OK;
 }
 static gh_effect_status initialize_prefix(gh_effect_create_call*c,const gh_effect_create_bindings*b,const uint8_t*r){
  emitter_metadata*m=&c->owner->native->slots[c->slot];uint8_t*p=b->storage.emitters+(size_t)c->slot*0x260;
@@ -2100,7 +2107,8 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
  if(c->configuration_model&&(b->model!=c->configuration_model||
     b->work!=c->configuration_model->work||
     (!r200_attack_owner(b->model,c->request.actor,c->request.index)&&
-     !r100_slide_owner(b->model,c->request.actor,c->request.index))))
+     !r100_slide_owner(b->model,c->request.actor,c->request.index)&&
+     !gh_effect_registered_em0a_sweep_owner(b->model,c->request.actor,c->request.index))))
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
  if(!c->stage){e=select_est(c,b);if(e||c->complete)return e;}
  while(c->row<c->count){const uint8_t*r=c->est.bytes+16+(size_t)c->row*0x2f0;if(c->stage==1){if(r[0x136]!=c->configuration_nested_group){c->row++;continue;}if(c->configuration_2fa158){e=resolve_event_actor(c,b,r);if(e)return e;}const gh_title_player_view *actor=c->configuration_2fa158?c->event_row_actor:c->request.actor;if(!actor&&(int8_t)r[0xbe]!=-1&&(int8_t)r[0xbe]!=-4){c->original_return=0;c->complete=1;return GH_EFFECT_OK;}e=allocate(c,b,r);if(e||c->complete)return e;}
@@ -2460,6 +2468,42 @@ static int r100_slide_owner(const gh_actor_model *model,const gh_title_player_vi
     registered==&entry->object;
 }
 
+/* Shared authored EM0A sweep; authenticate the actual factory/resource owner,
+ * independently of room placement and mutable action fields. */
+int gh_effect_registered_em0a_sweep_owner(const gh_actor_model *model,
+ const gh_title_player_view *actor,unsigned member)
+{
+ if(member!=0x1d||!model||!actor||!actor->bytes||actor->size<0x1898||
+    !gh_enemy_entry_model_is_registered(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ if(actor!=&entry->object.view||entry->request.object_kind!=0x202||
+    entry->request.dependency_kind!=0x20a||entry->request.dependency_flags||
+    w(actor->bytes+0x564)!=0x20a||(w(actor->bytes+0x2fc)>>16)!=0x202||
+    entry->initialize.model.occurrence!=2||entry->resource.kind!=0x202||
+    !entry->resource.bytes||!entry->resource.file_extent_known||
+    entry->resource.file_extent<0x8e0||entry->resource.file_extent>entry->resource.size||
+    entry->initialize.model.resource!=entry->resource.bytes)return 0;
+ gh_bundle_entry md;
+ if(gh_enemy_bundle_find(entry->resource.bytes,entry->resource.file_extent,"MD",2,&md)||
+    model->script.bytes!=md.bytes||model->script.size!=md.size)return 0;
+ gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
+ gh_object_view held;
+ return holder&&!gh_game_objects_find(holder,0x202,&held)&&held.bytes==entry->resource.bytes&&
+    held.file_extent_known&&held.file_extent==entry->resource.file_extent&&held.file_extent<=held.size;
+}
+
+static int registered_em0a_sweep_row(const gh_game_effects *owner,gh_effect_view record)
+{
+ gh_effect_view est;
+ if(!record.bytes||record.size!=0x2f0||lookup_est(owner,0x58,0x1d,&est)||
+    !est.bytes||est.size<16+6*0x2f0||w(est.bytes+4)!=6)return 0;
+ static const uint8_t parts[]={16,16,10,10,0,0},types[]={9,0x12,9,0x12,0,0};
+ for(unsigned i=0;i<6;i++)if(record.bytes==est.bytes+16+i*0x2f0)
+  return record.bytes[0xbe]==parts[i]&&record.bytes[0x133]==types[i]&&
+      em0a_attack_effect_row(record.bytes,0x1d);
+ return 0;
+}
+
 static int r100_slide_row(const gh_game_effects *owner,unsigned member,gh_effect_view record)
 {
  gh_effect_view est;const unsigned count=r103_em0a_slide_rows(member);
@@ -2675,7 +2719,8 @@ int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *v)
  if(profile==0x001d0058u||profile==0x001e0058u||profile==0x00240058u){
   const int16_t room=em0a_attack_room(v->actor);
   const unsigned part=v->record.bytes[0xbe],index=profile>>16;
-  return v->model->work&&room==v->model->work->room&&em0a_attack_effect_count(room,index)&&
+  return ((gh_effect_registered_em0a_sweep_owner(v->model,v->actor,index))||
+         (v->model->work&&room==v->model->work->room&&em0a_attack_effect_count(room,index)))&&
          part<v->model->part_count&&v->part==v->model->parts+part&&
          em0a_attack_effect_row(v->record.bytes,index);
  }
@@ -3519,6 +3564,21 @@ int gh_effect_player_attachment_esp_is_bound(const gh_game_effects *e,const gh_e
  return authenticated_esp(e,v,1);
 }
 
+static int registered_em0a_sweep_esp_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
+{
+ if(!owner||!owner->native||owner->native->owner!=owner||!v||!v->payload||
+    v->payload_size!=0x400||v->actor!=v->selector||!v->record.bytes||v->record.size!=0x2f0)return 0;
+ const uintptr_t base=(uintptr_t)owner->native->esp,at=(uintptr_t)v->payload;
+ if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
+ const unsigned slot=(unsigned)((at-base)/0x400u);const esp_metadata *m=owner->native->esps+slot;
+ return m->associated&&!m->quiesced&&m->registered_em0a_sweep&&m->serial==v->serial&&
+    m->actor==v->actor&&m->selector==v->selector&&m->record.bytes==v->record.bytes&&
+    m->type==v->type&&v->type==v->record.bytes[0x133]&&
+    (!m->initialized||w(v->payload+0x23a)==0x001d0058u)&&
+    (w(owner->native->esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31)))&&
+    registered_em0a_sweep_row(owner,v->record);
+}
+
 int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
 {
  if(r200_attack_esp_bound(owner,v))return 1;
@@ -3526,6 +3586,9 @@ int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
   * after serial/actor/record corruption, including before 3013B8 writes23A. */
  if(owner&&owner->native&&owner->native->owner==owner&&v&&v->payload){
   const uintptr_t base=(uintptr_t)owner->native->esp,at=(uintptr_t)v->payload;
+  if(at>=base&&at-base<1024u*0x400u&&!((at-base)%0x400u)&&
+     owner->native->esps[(at-base)/0x400u].registered_em0a_sweep)
+   return registered_em0a_sweep_esp_bound(owner,v);
   if(at>=base&&at-base<1024u*0x400u&&!((at-base)%0x400u)&&
      owner->native->esps[(at-base)/0x400u].r100_slide_member)
    return r100_slide_esp_bound(owner,v);
@@ -3842,7 +3905,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   }
  }
  if(e->native->serial==UINT32_MAX){*f=0x2faa88;return GH_EFFECT_UNSUPPORTED;}
- uint8_t*p=b->esp+(size_t)i*0x400;memset(p,0,0x400);construct_esp_base(p,type,vtable);if(type==3||type==9||type==0x20||type==0x1f||type==0x24)ww(p+0x2d4,0x3f800000);if(type==0x1f)ww(p+0x30c,0x3f800000);if(type==4)vf0(p+0x2c0);if(type==5){vf0(p+0x2f0);vf0(p+0x300);vf0(p+0x370);vf0(p+0x380);vf0(p+0x390);}if(type==0x14)gh_esp14_construct_tail_002ffd88(p);if(type==0x15){vf0(p+0x2c0);vf0(p+0x2e0);}uint32_t id=++e->native->serial;esp_metadata*m=&e->native->esps[i];*m=(esp_metadata){.record=source.record,.actor=source.actor,.selector=source.selector,.light_part=type==5?source.part:NULL,.serial=id,.emitter_serial=source_serial,.emitter_slot=source_slot,.associated=1,.type=(uint8_t)type,.parent_emitter=-1,.previous=-1,.next=-1,.r200_attack_member=(uint8_t)(r200_attack?(attack_profile>>16):0),.r100_slide_member=(uint8_t)(r100_slide?(attack_profile>>16):0),.r100_stamp20_death=(uint8_t)(death_ground&&source.model&&source.model->work&&source.model->work->room==0x100&&r100_stamp20_dead_actor(source.actor)),.knockdown=(uint8_t)(knock||death_ground),.player_attachment=(uint8_t)(player_attachment||player_heat_root),.heat_model=e->native->slots[source_slot].provider_model,.target120_known_null=(uint8_t)((bound||(!source.actor&&!source.selector))&&!w(source.payload+0x218))};unsigned off=(i>>5)*4;uint32_t mask=UINT32_C(0x80000000)>>(i&31);ww(b->esp+0x100000+off,w(b->esp+0x100000+off)|mask);ww(b->esp+0x100080+off,w(b->esp+0x100080+off)&~mask);ww(b->esp+0x100100+off,w(b->esp+0x100100+off)&~mask);*slot=i;*serial=id;*allocated=1;return GH_EFFECT_OK;
+ uint8_t*p=b->esp+(size_t)i*0x400;memset(p,0,0x400);construct_esp_base(p,type,vtable);if(type==3||type==9||type==0x20||type==0x1f||type==0x24)ww(p+0x2d4,0x3f800000);if(type==0x1f)ww(p+0x30c,0x3f800000);if(type==4)vf0(p+0x2c0);if(type==5){vf0(p+0x2f0);vf0(p+0x300);vf0(p+0x370);vf0(p+0x380);vf0(p+0x390);}if(type==0x14)gh_esp14_construct_tail_002ffd88(p);if(type==0x15){vf0(p+0x2c0);vf0(p+0x2e0);}uint32_t id=++e->native->serial;esp_metadata*m=&e->native->esps[i];*m=(esp_metadata){.record=source.record,.actor=source.actor,.selector=source.selector,.light_part=type==5?source.part:NULL,.serial=id,.emitter_serial=source_serial,.emitter_slot=source_slot,.associated=1,.type=(uint8_t)type,.parent_emitter=-1,.previous=-1,.next=-1,.r200_attack_member=(uint8_t)(r200_attack?(attack_profile>>16):0),.r100_slide_member=(uint8_t)(r100_slide?(attack_profile>>16):0),.registered_em0a_sweep=(uint8_t)(gh_effect_registered_em0a_sweep_owner(e->native->slots[source_slot].provider_model,source.actor,attack_profile>>16)&&registered_em0a_sweep_row(e,source.record)),.r100_stamp20_death=(uint8_t)(death_ground&&source.model&&source.model->work&&source.model->work->room==0x100&&r100_stamp20_dead_actor(source.actor)),.knockdown=(uint8_t)(knock||death_ground),.player_attachment=(uint8_t)(player_attachment||player_heat_root),.heat_model=e->native->slots[source_slot].provider_model,.target120_known_null=(uint8_t)((bound||(!source.actor&&!source.selector))&&!w(source.payload+0x218))};unsigned off=(i>>5)*4;uint32_t mask=UINT32_C(0x80000000)>>(i&31);ww(b->esp+0x100000+off,w(b->esp+0x100000+off)|mask);ww(b->esp+0x100080+off,w(b->esp+0x100080+off)&~mask);ww(b->esp+0x100100+off,w(b->esp+0x100100+off)&~mask);*slot=i;*serial=id;*allocated=1;return GH_EFFECT_OK;
 }
 gh_effect_status gh_effect_create_esp_at(const gh_game_effects*e,unsigned slot,gh_effect_esp_view*out){
  if(!e||!out||slot>=1024||!e->native||e->native->owner!=e)return GH_EFFECT_ARGUMENT;const esp_metadata*m=&e->native->esps[slot];if(!m->associated||m->quiesced||!(w(e->native->esp+0x100000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31))))return GH_EFFECT_UNSUPPORTED;

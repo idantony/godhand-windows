@@ -1289,6 +1289,32 @@ static int r100_actor0_slide_sequence(const gh_enemy202_move *s,const uint8_t *p
  return 0;
 }
 
+/* The queued 58:1D packet is authored by EM02's shared EM0A attack row.
+ * Bind it to its actual registered model and immutable SEQ producer, rather
+ * than the room or the actor's current personal skill. */
+static int registered_em0a_sweep_sequence(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(s->pending_ai_pc!=0x21a538||word(p+0x2f4)!=0x00011500u||!s->runtime.motion||
+    !gh_effect_registered_em0a_sweep_owner(&s->runtime.entry->initialize.model.model,
+       &s->runtime.entry->object.view,0x1d))return 0;
+ const gh_actor_motion *motion=s->runtime.motion;
+ const gh_object_view *resource=&s->runtime.entry->resource;
+ if(motion->b.model!=&s->runtime.entry->initialize.model.model||
+    motion->b.model->motion_owner!=motion||motion->b.work!=s->runtime.entry->b.work||motion->b.resource!=resource->bytes||
+    motion->b.resource_bytes!=resource->file_extent||!motion->bound||!motion->complete||
+    !motion->sequence_valid||motion->motion.bytes!=resource->bytes||
+    motion->motion.size!=resource->file_extent||motion->motion.offset!=word(resource->bytes+0x8d8)||
+    motion->sequence_offset!=word(resource->bytes+0x8dc))return 0;
+ const size_t seq=motion->sequence_offset;
+ if(seq>resource->file_extent||resource->file_extent-seq<0x20)return 0;
+ const uint8_t *source=resource->bytes+seq;const size_t offset=half(source+0x14);
+ if(memcmp(source,"SEQ\0",4)||source[0x1c]!=1||half(source+0x16)!=1||
+    offset>resource->file_extent-seq||resource->file_extent-seq-offset<12)return 0;
+ const uint8_t *record=source+offset;
+ return !word(record)&&half(record+4)==1&&!record[6]&&record[7]==0x58&&
+    record[8]==0x1d&&record[9]==0xff&&record[10]==3&&!record[11];
+}
+
 static int r103_arena_boss(const gh_enemy_entry *enemy)
 {
  return enemy->request.entry_number<2&&
@@ -1602,7 +1628,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int arena_em0a=s->pending_ai_pc==0x21a538&&r103_arena_em0a(s->runtime.entry);
     const int west_em0a=s->pending_ai_pc==0x21a538&&work->room==0x100&&dependency==0x20a&&
         !half(p+0x640)&&p[0x1650]==3;
-    const int em0a=west_em0a||r102_em0a||arena_em0a;
+    const int registered_sweep=registered_em0a_sweep_sequence(s,p);
+    const int em0a=west_em0a||r102_em0a||arena_em0a||registered_sweep;
     const int route=((s->pending_ai_pc==0x218c48||s->pending_ai_pc==0x21a218)&&r102_route_runner(work,p))||
         (s->enemy&&r101_arena_em0f(s->enemy)&&(s->pending_ai_pc==0x213710||
          (s->pending_ai_pc==0x218c48&&word(p+0x16c4)==7&&
@@ -1693,7 +1720,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     }
 #endif
     const int explicit_root=landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust||om307_fall_root;
-    if(!charge&&!charge_records&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
+    if(!registered_sweep&&!charge&&!charge_records&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
        !route&&!lunge&&!em0f_strike&&!wave4_short&&!wave4_escape&&!r101&&!r102&&!r102_em02&&!west_em02&&!r200_em02&&!r200_sequence&&!r102_em0a&&!story_escape&&!r200_melee&&!r200_trail&&
        !r105&&!arena&&!arena_boss_attack&&!paired_boss&&!arena_escape&&!formation&&!arena_slide&&!west_slide&&!arena_em0a&&
        ((!devil&&!devil_grab&&!devil_hold&&!devil_ranged&&!devil_melee&&!devil_combo&&!escape&&!em0a&&(s->pending_ai_pc!=0x21a538||
@@ -1706,7 +1733,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     if(count>8)return stop(s,0x14fb48,GH_ACTOR_MOTION_BOUNDS);
     if(charge_records&&(count>2||s->death_effect_cursor>count))
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(west_slide&&count>1)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
+    if((west_slide||registered_sweep)&&count>1)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     if(r200_sequence&&count&&(!r200_sequence_record||count!=1))
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     const gh_title_player_view *actor=&s->runtime.entry->object.view;
@@ -1775,7 +1802,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
            !((entry[1]==0x34&&flags==7u)||(entry[1]==0x4f&&flags==5u))))
             return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
         const int em0a_strike=entry[1]==0x1e&&flags==7u;
-        const int em0a_sweep=(r102_em0a||arena_em0a)&&entry[1]==0x1d&&flags==3u;
+        const int em0a_sweep=(r102_em0a||arena_em0a||registered_sweep)&&entry[1]==0x1d&&flags==3u;
         const int em0a_west_pair=west_em0a&&!p[0x2f4]&&p[0x2f5]==0x15&&p[0x2f6]==1&&
             !p[0x2f7]&&entry[1]==0x24&&flags==7u;
         if(em0a&&(entry[0]!=0x58||mode||(!em0a_strike&&!em0a_sweep&&!em0a_west_pair)))
@@ -1830,7 +1857,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
             const gh_boot_work *sequence_work=charge||charge_records||(r105&&s->reaction_resource_offset==0x19c&&
                 flags==3u&&request.bank==0x58&&request.index==0x46&&!mode)?work:NULL;
             status=explicit_root?gh_effect_create_enemy_death_part0_00306900(call,actor,mode):
-                (r200_sequence||r200_em02||west_slide)?gh_effect_create_actor_sequence_model_0014fb48(call,&request,
+                (r200_sequence||r200_em02||west_slide||registered_sweep)?gh_effect_create_actor_sequence_model_0014fb48(call,&request,
                     word(p+0x114),bindings.model):
                 gh_effect_create_actor_sequence_in_room_0014fb48(call,&request,word(p+0x114),sequence_work);
             if(status)return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
