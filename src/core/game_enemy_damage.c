@@ -1,4 +1,5 @@
 #include "game_enemy_damage.h"
+#include "native_frontier_summary.h"
 #include "game_enemy_row2.h"
 #include "game_camera.h"
 #include "frame_state.h"
@@ -38,6 +39,30 @@ static gh_actor_motion_status damage_stop_at(uint32_t *frontier, uint32_t entry,
 }
 #define stop(frontier, entry) damage_stop_at((frontier), (entry), __func__, __LINE__)
 #endif
+
+static gh_actor_motion_status guarded_damage_stop(uint32_t *frontier,uint32_t pc,
+    const char *guard,const char *function,unsigned line,const gh_enemy202_hit_call *call,
+    const gh_enemy_entry *entry,const gh_hitarea_object *body,
+    const gh_title_player_view *source,const gh_title_player_view *player,unsigned rank)
+{
+    gh_native_frontier_summary record={
+        .guard=guard,.function=function,.file="game_enemy_damage.c",.line=line,.stage=call->phase,.rank=rank,.frontier=pc,
+        .receiver=&entry->object.view,.receiver_handle=entry->handle,
+        .receiver_handle_known=entry->handle!=0,.source=source,.player=player,
+        .room=entry->b.work?entry->b.work->room:0,
+        .work_clock=entry->b.work?word((const uint8_t *)entry->b.work+0x210):0,
+        .work_known=entry->b.work!=NULL,.contact=body->bytes,.contact_size=body->size,
+        .heat_known=entry->b.init!=NULL,.heat_active=entry->b.init?entry->b.init->heat[0x10]:0};
+    /* Keep the existing QA source location at the actual rejected guard. */
+#ifdef GH_NATIVE_STARTUP_QA
+    const gh_actor_motion_status status=damage_stop_at(frontier,pc,function,line);
+#else
+    const gh_actor_motion_status status=stop(frontier,pc);
+#endif
+    record.status=(unsigned)status;
+    gh_native_frontier_emit(&record);
+    return status;
+}
 
 #ifdef GH_NATIVE_STARTUP_QA
 static void qa_stamp8_take(const char *where,const gh_enemy_actor *enemy,const uint8_t *p,
@@ -1460,7 +1485,8 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
                 word(p+0x760),word(p+0x5a8),word(p+0x16d0),word(p+0x16d4),
                 entry->b.init->random.index,entry->b.init->random.words[0]);
 #endif
-            return stop(frontier,0x20a7e0);
+            return guarded_damage_stop(frontier,0x20a7e0,"direct_player_hit.rank_or_mode",
+                __func__,__LINE__,call,entry,body,source,player,rank);
         }
         /* 20A78C..20A81C: ordinary rank3+ pressure is still added when
          * 16EC is zero. 26ECD0's220..223 branch skips both voices; the
@@ -2297,7 +2323,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 (unsigned)flags, (unsigned)behavior, (unsigned)status,
                 (unsigned)p[0x2f4], (unsigned)p[0x2f5], (unsigned)effect);
 #endif
-            return stop(frontier, 0x20a7e0);
+            return guarded_damage_stop(frontier,0x20a7e0,"gh_enemy202_hit.reaction_state",
+                __func__,__LINE__,call,&enemy->entry,body,source,player,rank);
         }
         /* Both bosses use 20CAC8 selector0, 20D398 selector2, and 20CD00 selector1.
          * At rank one the original probes decline Give07 and Give12 without MT. */

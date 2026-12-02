@@ -1,0 +1,49 @@
+#include "../../src/core/native_frontier_summary.h"
+#define CHECK(value) do{if(!(value)){fprintf(stderr,"fixture check failed line%u\n",(unsigned)__LINE__);return 1;}}while(0)
+
+int main(int argc,char **argv)
+{
+    CHECK(argc==2);
+    uint8_t receiver_bytes[0x1944]={0},player_bytes[0x1690]={0},contact[0x64]={0};
+#define PUT(target,offset,type,value) do{type v=(value);memcpy((target)+(offset),&v,sizeof(v));}while(0)
+    PUT(receiver_bytes,0x2fe,uint16_t,0x202);
+    PUT(receiver_bytes,0x2f4,uint32_t,0x01016900);
+    PUT(receiver_bytes,0x640,uint16_t,19);
+    PUT(receiver_bytes,0x564,uint32_t,0x203);
+    PUT(receiver_bytes,0x54a,uint16_t,31);
+    PUT(receiver_bytes,0x17bd,uint8_t,1);
+    PUT(receiver_bytes,0xb0,uint32_t,0x3f800000);
+    PUT(player_bytes,0x2fe,uint16_t,0x100);
+    PUT(player_bytes,0x2f4,uint32_t,0x00010b00);
+    PUT(player_bytes,0x640,uint16_t,999); /* This player field is NOT an enemy stamp. */
+    PUT(player_bytes,0x564,uint32_t,888);
+    PUT(contact,0x46,uint16_t,7);
+    PUT(contact,0x4c,uint32_t,4);
+#undef PUT
+    uint8_t before_receiver[sizeof(receiver_bytes)],before_player[sizeof(player_bytes)],before_contact[sizeof(contact)];
+    memcpy(before_receiver,receiver_bytes,sizeof(receiver_bytes));
+    memcpy(before_player,player_bytes,sizeof(player_bytes));memcpy(before_contact,contact,sizeof(contact));
+    gh_title_player_view receiver={.bytes=receiver_bytes,.size=sizeof(receiver_bytes),.alias_f0=receiver_bytes+0xb0};
+    gh_title_player_view player={.bytes=player_bytes,.size=sizeof(player_bytes),.alias_f0=player_bytes+0xb0};
+    gh_native_frontier_summary record={.guard="direct_player_hit.rank_or_mode",.function="direct_player_hit",
+        .file="game_enemy_damage.c",.line=1463,.stage=3,.rank=1,.status=4,.frontier=0x20a7e0,
+        .receiver_handle=253,.receiver_handle_known=1,.room=0x100,.work_clock=1855,.work_known=1,
+        .receiver=&receiver,.source=&player,.player=&player,.contact=contact,.contact_size=sizeof(contact)};
+    if(!strcmp(argv[1],"reaction"))record.guard="gh_enemy202_hit.reaction_state";
+    if(!strcmp(argv[1],"escaped"))record.guard="guard\"with\\quote";
+    if(!strcmp(argv[1],"short")){
+        receiver.size=0x2f5;receiver.alias_f0=NULL;record.receiver_handle_known=0;
+        record.work_known=0;record.contact_size=0;
+    }
+    if(!strcmp(argv[1],"unknown"))record.receiver=record.source=record.player=NULL;
+    if(!strcmp(argv[1],"success"))record.frontier=0;
+    if(!strcmp(argv[1],"stale"))record.status=0;
+    errno=123;
+    gh_native_frontier_emit(&record);
+    CHECK(errno==123);
+    CHECK(!memcmp(receiver_bytes,before_receiver,sizeof(receiver_bytes)));
+    CHECK(!memcmp(player_bytes,before_player,sizeof(player_bytes)));
+    CHECK(!memcmp(contact,before_contact,sizeof(contact)));
+    puts("PASS unchanged actor/contact bytes and errno");
+    return 0;
+}

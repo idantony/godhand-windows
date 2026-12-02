@@ -1171,3 +1171,9 @@ rules remain in use; ignored private trees are not enumerated or copied.
 This flag cannot be combined with base/overlay/rebase options. Existing modes
 retain their behavior. A concurrent change leaves failed scratch without a
 successful snapshot receipt; retry with a fresh destination.
+
+Ordinary failure tracing through `GODHAND_TRACE_NATIVE_INPUT=1` now distinguishes
+the two enemy Take guards that share `0020A7E0`. Its `NATIVE_FRONTIER` summary
+records bounded actor/contact context and explicit unknowns without enabling QA
+or changing default zero-argument behavior. See
+[ordinary frontier summaries](docs/native-frontier-summary.md).
