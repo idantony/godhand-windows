@@ -260,6 +260,7 @@ def main():
         ("game-event-audio", "tests/core/test_game_event_audio.c", "iso"),
         ("game-event-link", "tests/core/test_game_event_link.c", "iso"),
         ("startup-event-module-release", "tests/platform/test_startup_event_module_release.c", "iso"),
+        ("startup-event-stage2", "tests/platform/test_startup_event_stage2.c", "iso"),
         ("r100-scripts", "tests/core/test_r100_scripts.c", "iso"),
         ("r100-roof-task", "tests/core/test_r100_roof_task.c", "iso"),
         ("r100-counter-task", "tests/core/test_r100_counter_task.c", "iso"),
@@ -761,7 +762,7 @@ def main():
 
     def extra_test_command(test):
         name, _, inputs = test
-        requires_audio = name in ("game-event-create", "se-voice", "se-stop", "se-bank2", "se-voice-stop-bank",
+        requires_audio = name in ("game-event-create", "startup-event-stage2", "se-voice", "se-stop", "se-bank2", "se-voice-stop-bank",
                                   "mc-control-flow", "bgm-requests", "bgm-automatic", "adx-stream", "video-pause", "r020-title",
                                   "game-services", "game-scene-exit", "scene-exit-cleanup", "game-object-sound", "sound-scene-exit")
         if ((requires_audio and not args.hardware_audio) or (inputs == "movie" and not args.movie_codec)

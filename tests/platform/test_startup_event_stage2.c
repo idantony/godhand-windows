@@ -26,9 +26,21 @@ static void verify_event_prefix(gh_startup_host *host,int finish_io)
     host->event.fields.state=2;
     host->event.fields.phase=0;
     size_t heap_before=gh_heap_used(host->heap);
+    /* Explicit negative owner guard: no DVD reservation before cold default
+     * selection is complete. Restore the same real owner for the IO checks. */
+    const uint32_t before_job=host->dvd.id_counter;
+    host->default_arena.complete=0;
     CHECK(gh_game_event_update_00296530(&host->event)==GH_EVENT_CALLEE);
-    CHECK(host->event.frontier==0x2d1900 && host->event.callee_error==GH_EVENT_UNSUPPORTED);
+    CHECK(host->event.frontier==0x31c8b8 && !host->event_module.requested &&
+        host->dvd.id_counter==before_job && gh_heap_used(host->heap)==heap_before);
+    host->default_arena.complete=1;
+    CHECK(gh_game_event_update_00296530(&host->event)==GH_EVENT_CALLEE);
+    /* Channel1 is intentionally unbound in this module/IO fixture. Its real
+     * PREPARE rejects the absent owner with ARGUMENT, not fake audio success. */
+    CHECK(host->event.frontier==0x2d1900 && host->event.callee_error==GH_EVENT_ARGUMENT);
     CHECK(host->event_module.requested && host->event_module.file_bytes==80431);
+    CHECK(host->event_module.allocation.owner==host->default_arena.binding.heap &&
+        host->event_module.allocation.owner==host->heap);
     CHECK(host->event_create.substep==2 && host->event_create.bank==52);
     CHECK(!host->event_link.bound && !host->event_resource.requested);
     uint32_t job=host->event_module.job, id_counter=host->dvd.id_counter;
@@ -52,6 +64,7 @@ static void verify_event_prefix(gh_startup_host *host,int finish_io)
         CHECK(!gh_game_event_resource_begin_00297540(&host->event_resource,&host->event,&host->dvd,host->heap));
         resource_job=host->event_resource.job;
         CHECK(resource_job && resource_job!=job && host->event_resource.file_bytes==873872);
+        CHECK(host->event_resource.allocation.owner==host->default_arena.binding.heap);
         CHECK(gh_dvd_check(&host->dvd,resource_job));
     }
     CHECK(!event_abort_resources(host) && !gh_dvd_check(&host->dvd,job));
@@ -76,6 +89,10 @@ int main(int argc,char **argv)
     CHECK(!gh_display_state_from_elf(&host->display,host->boot_reference,host->boot_reference_bytes));
     CHECK(!gh_display_static_initialize_002a48a8(&host->display,1,0xffff));
     CHECK(!gh_heap_create(2*1024*1024,&host->heap));
+    CHECK(!gh_arena_default_begin_0030ecf8(&host->default_arena,host->heap,0));
+    CHECK(!gh_arena_default_finish_0030edec(&host->default_arena));
+    gh_heap *selected=NULL;
+    CHECK(!gh_arena_default_heap(&host->default_arena,&selected) && selected==host->heap);
     gh_dvd_jobs_init(&host->dvd,host->disc);
     int32_t native;
     gh_se_mix mix;

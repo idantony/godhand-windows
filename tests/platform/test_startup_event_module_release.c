@@ -7,11 +7,15 @@ static void blocked(gh_startup_host *h,uint32_t expected,int relative){
  C(soft_reset_service(h,0x2962f0,0,&ready,&frontier)==GH_RESET_UNSUPPORTED&&!ready&&frontier==expected&&h->event_link_relative==relative);
 }
 static void load_module(gh_startup_host *h){
- C(!gh_game_event_module_begin_00297378(&h->event_module,&h->event,&h->work,&h->dvd,h->heap));int done=0;
+ gh_heap *selected=NULL;C(!gh_arena_default_heap(&h->default_arena,&selected)&&selected==h->heap);
+ C(!gh_game_event_module_begin_00297378(&h->event_module,&h->event,&h->work,&h->dvd,selected));int done=0;
  for(unsigned i=0;i<8&&!done;i++)C(!gh_dvd_pump(&h->dvd)&&!gh_game_event_module_poll_00297428(&h->event_module,&done));C(done);
 }
 int main(int argc,char **argv){
  C(argc==2);gh_startup_host *h=calloc(1,sizeof(*h));C(h);h->event.initialized=1;
+ C(!gh_heap_create(16*1024*1024,&h->heap));
+ C(!gh_arena_default_begin_0030ecf8(&h->default_arena,h->heap,0)&&
+   !gh_arena_default_finish_0030edec(&h->default_arena));
  int ready=-1;uint32_t frontier=0;
  C(!soft_reset_service(h,0x2962f0,0,&ready,&frontier)&&ready&&!frontier&&h->event_module_release.stage==3);
  h->event_timing.components=&h->event_link.components;blocked(h,0x5578,1);C(h->event_timing.components==&h->event_link.components);
@@ -31,7 +35,7 @@ int main(int argc,char **argv){
  gh_game_effects effects={.event_registered_41c=1};h->event_effect_play.effects=&effects;blocked(h,0x5478,1);C(effects.event_registered_41c);h->event_effect_play=(gh_event_effect_play){0};
  h->event_additional_light.link=&h->event_link;blocked(h,0x296ef0,0);C(h->event_additional_light.link);h->event_additional_light=(gh_event_additional_light){0};
  /* Real same-disc image/link ownership, without constructing any scene. */
- C(!gh_disc_open(argv[1],&h->disc)&&!gh_heap_create(16*1024*1024,&h->heap));gh_dvd_jobs_init(&h->dvd,h->disc);
+ C(!gh_disc_open(argv[1],&h->disc));gh_dvd_jobs_init(&h->dvd,h->disc);
  size_t en=(size_t)gh_disc_boot_elf_size(h->disc);uint8_t *elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(h->disc,0,elf,en));
  load_module(h);C(!gh_game_event_link_002be890(&h->event_link,&h->event_module,elf,en));h->event.fields.flags=0x80;
  gh_event_module other=h->event_module;h->event_link.module=&other;blocked(h,0x2be8b0,0);C(h->event_module.allocation.pointer&&h->event_link.bound);h->event_link.module=&h->event_module;
