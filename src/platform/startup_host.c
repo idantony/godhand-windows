@@ -252,7 +252,8 @@ struct gh_startup_host {
     gh_sound_warm_start warm_sound;
     gh_soft_reset_disc soft_reset_archive;
     gh_soft_reset_arenas soft_reset_arenas;
-    gh_soft_reset soft_reset;int soft_reset_active,soft_reset_sound_started;uint64_t soft_reset_boundary;
+    gh_soft_reset soft_reset;int soft_reset_active,soft_reset_sound_started;
+    gh_reset_field_clock soft_reset_clock;
 #ifdef GH_NATIVE_STARTUP_QA
     gh_qa_title_audio_checkpoint qa_title_audio_hold;
     gh_qa_sound_exit_tape qa_sound_exit_tape;
@@ -3289,6 +3290,8 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
    *frontier=0x30edec;result=GH_RESET_UNSUPPORTED;
   }
  }
+ else if(pc==0x30b618)h->soft_reset_clock.field_count=0;
+ else if(pc==0x30b624)gh_reset_prepare_title_work(&h->work);
  else {result=GH_RESET_UNSUPPORTED;*frontier=pc;}
 #ifdef GH_NATIVE_STARTUP_QA
  const int trace=1;
@@ -3322,16 +3325,17 @@ static int soft_reset_elapsed_field(gh_startup_host *h)
 #else
  const char *setting=getenv("GODHAND_TRACE_NATIVE_INPUT");const int trace=setting&&!strcmp(setting,"1");
 #endif
- if(trace)fprintf(stderr,"NATIVE_SOFT_RESET_SYNC {\"tick\":%llu,\"boundary\":%llu,\"clock\":\"host-elapsed-ntsc-field\",\"nominal_numerator\":1001,\"nominal_denominator\":60000,\"elapsed_us\":%llu}\n",
-  (unsigned long long)h->ticks,(unsigned long long)(h->soft_reset_boundary+1),
+ gh_reset_field_elapsed(&h->soft_reset_clock);
+ if(trace)fprintf(stderr,"NATIVE_SOFT_RESET_SYNC {\"tick\":%llu,\"boundary\":%llu,\"field_count\":%u,\"clock\":\"host-elapsed-ntsc-field\",\"nominal_numerator\":1001,\"nominal_denominator\":60000,\"elapsed_us\":%llu}\n",
+  (unsigned long long)h->ticks,(unsigned long long)h->soft_reset_clock.boundary,h->soft_reset_clock.field_count,
   (unsigned long long)((uint64_t)(now.QuadPart-start.QuadPart)*1000000/(uint64_t)frequency.QuadPart));
- h->soft_reset_boundary++;return 1;
+ return 1;
 }
 static gh_host_phase soft_reset_advance(gh_startup_host *h)
 {
  gh_reset_status status;
  do{
-  status=gh_soft_reset_step(&h->soft_reset,h->soft_reset_boundary,soft_reset_service,h);
+  status=gh_soft_reset_step(&h->soft_reset,h->soft_reset_clock.boundary,soft_reset_service,h);
   if(status==GH_RESET_PENDING&&!soft_reset_elapsed_field(h)){
    entry_frontier(h,0x395398,0,GH_GAME_UNAVAILABLE);h->phase=GH_HOST_FRONTIER;return h->phase;
   }
@@ -3342,8 +3346,8 @@ static gh_host_phase soft_reset_advance(gh_startup_host *h)
 #endif
   entry_frontier(h,h->soft_reset.frontier?h->soft_reset.frontier:0x30b420,0,
    status==GH_RESET_UNSUPPORTED?GH_GAME_UNAVAILABLE:GH_GAME_ARGUMENT);h->phase=GH_HOST_FRONTIER;
- }else if(status==GH_RESET_OK){/* Only a recovered prefix currently exists. */
-  entry_frontier(h,0x30ecf8,0,GH_GAME_UNAVAILABLE);h->phase=GH_HOST_FRONTIER;
+ }else if(status==GH_RESET_OK){/* 30AFA4 returns to the outer warm entry at 30ACD8. */
+  entry_frontier(h,0x30b728,0,GH_GAME_UNAVAILABLE);h->phase=GH_HOST_FRONTIER;
  }
  return h->phase;
 }
@@ -3428,7 +3432,7 @@ gh_host_phase gh_startup_host_tick(gh_startup_host *h)
         trace_soft_reset_owners(h,"QA_TITLE_SOFT_RESET_BEGIN");
 #endif
         h->soft_reset=(gh_soft_reset){0};h->warm_sound=(gh_sound_warm_start){0};
-        h->soft_reset_boundary=0;h->soft_reset_sound_started=0;
+        h->soft_reset_clock=(gh_reset_field_clock){0};h->soft_reset_sound_started=0;
         h->soft_reset_arenas=(gh_soft_reset_arenas){0};
         gh_soft_reset_disc_begin(&h->soft_reset_archive);
         h->soft_reset_active=1;return soft_reset_advance(h);

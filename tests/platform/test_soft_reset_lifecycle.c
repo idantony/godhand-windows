@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
-typedef struct {unsigned calls,stops,polls,closes,cancels,sound_waits,arena_waits;uint32_t pc[64],argument[64];int idle,sound_finished;uint32_t reject;} fixture;
+typedef struct {unsigned calls,stops,polls,closes,cancels,sound_waits,arena_waits;uint32_t pc[64],argument[64];int idle,sound_finished;uint32_t reject;gh_reset_field_clock clock;gh_boot_work work;} fixture;
 static gh_reset_status service(void *v,uint32_t pc,unsigned argument,int *ready,uint32_t *f){
  fixture *s=v;s->pc[s->calls]=pc;s->argument[s->calls++]=argument;
  if(pc==0x2ca040&&s->sound_waits){--s->sound_waits;return GH_RESET_PENDING;}
@@ -13,6 +13,8 @@ static gh_reset_status service(void *v,uint32_t pc,unsigned argument,int *ready,
  if(pc==0x2b4da8)s->stops++;
  if(pc==0x2b4e48){s->polls++;*ready=s->idle;}
  if(pc==0x2b4a30){C(s->idle);s->closes++;}
+ if(pc==0x30b618)s->clock.field_count=0;
+ if(pc==0x30b624)gh_reset_prepare_title_work(&s->work);
  return GH_RESET_OK;
 }
 typedef struct {unsigned calls;uint32_t arenas[16];unsigned reject;gh_reset_status status;} arena_fixture;
@@ -67,8 +69,25 @@ int main(void){
  C(gh_soft_reset_step(&s,10809,service,&f)==GH_RESET_PENDING);
  unsigned paused_calls=f.calls;
  C(gh_soft_reset_step(&s,10809,service,&f)==GH_RESET_PENDING&&f.calls==paused_calls);
- C(gh_soft_reset_step(&s,10810,service,&f)==GH_RESET_OK&&f.calls==paused_calls+1);
- unsigned all_calls=f.calls;C(gh_soft_reset_step(&s,10811,service,&f)==GH_RESET_OK&&f.calls==all_calls);
+ /* The clear of 753D80 never rewinds the host sequence used for SyncV. */
+ f.clock=(gh_reset_field_clock){10810,UINT32_MAX};memset(&f.work,0xa5,sizeof(f.work));
+ f.work.pad588[2]=0x25;
+ unsigned char expected[sizeof(f.work)];memcpy(expected,&f.work,sizeof(expected));
+ expected[0x585]&=0x7f;expected[0x58a]|=0x80;
+ expected[0x5b0]=0x20;expected[0x5b1]=0;memset(expected+0x5a0,0,4);
+ C(gh_soft_reset_step(&s,f.clock.boundary,service,&f)==GH_RESET_PENDING&&f.calls==paused_calls+2);
+ C(f.pc[paused_calls]==0x30ecf8&&f.pc[paused_calls+1]==0x30b618);
+ C(f.clock.field_count==0&&f.clock.boundary==10810&&f.work.room!=(int16_t)0x20);
+ C(gh_soft_reset_step(&s,f.clock.boundary,service,&f)==GH_RESET_PENDING&&f.calls==paused_calls+2);
+ gh_reset_field_elapsed(&f.clock);C(f.clock.boundary==10811&&f.clock.field_count==1);
+ f.reject=0x2be200;
+ C(gh_soft_reset_step(&s,f.clock.boundary,service,&f)==GH_RESET_UNSUPPORTED&&s.frontier==0x2be200);
+ C(f.pc[paused_calls+2]==0x30b624&&f.pc[paused_calls+3]==0x2be200);
+ C(!memcmp(expected,&f.work,sizeof(expected)));
+ f.reject=0;unsigned before_poll=f.calls;
+ C(gh_soft_reset_step(&s,f.clock.boundary,service,&f)==GH_RESET_OK&&f.calls==before_poll+1);
+ C(f.pc[before_poll]==0x2be200&&f.clock.field_count==1);
+ unsigned all_calls=f.calls;C(gh_soft_reset_step(&s,10812,service,&f)==GH_RESET_OK&&f.calls==all_calls);
  /* Owner progress belongs inside one30ECF8 call. Already completed phases
   * must not be released again on unsupported, pending, or ordinary retries. */
  gh_soft_reset_arenas arenas={0};arena_fixture a={.reject=0x754210,.status=GH_RESET_UNSUPPORTED};
