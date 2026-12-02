@@ -2033,11 +2033,16 @@ static int core_enemy_turn_profile(const struct voice *v,int16_t bank,int16_t pr
       actor[0x1650]==6&&(h(actor+0x2f4)==0x0800||h(actor+0x2f4)==0x4b00||h(actor+0x2f4)==0x4d00||
        h(actor+0x2f4)==0x6c00||h(actor+0x2f4)==0x0d01||h(actor+0x2f4)==0x1401)&&
       actor[0x2f6]==1&&(!actor[0x2f7]||(h(actor+0x2f4)==0x0800&&actor[0x2f7]==1));
+  /* The shared registered 214298 caller uses the same CORE8D producer;
+   * original2CBF78 has no room/stamp selector. Keep descriptor/PCM checks. */
+  const int registered_em27_turn=v->part_index==-1&&dependency==0x227&&
+      h(actor+0x2f4)==0x0800&&actor[0x2f6]==1&&actor[0x2f7]<=1&&
+      gh_enemy_entry_model_is_registered(v->model);
   const int r101_wave4_evade=dependency==0x227&&root->size>0x1650&&v->part_index==-1&&
       v->model->work&&v->model->work->room==0x101&&(stamp==0x1e||stamp==0x26)&&actor[0x1650]==6&&
       h(actor+0x2f4)==0x0a00&&actor[0x2f6]==1&&actor[0x2f7]==1;
   if(!r200_step&&!ema2_home&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&!gate_em0a&&!east_em27&&!r101_gate&&
-     !r101_wave4_turn&&!r101_wave4_evade&&
+     !r101_wave4_turn&&!r101_wave4_evade&&!registered_em27_turn&&
      !r101_key_carrier&&!side_turn&&!side_launch&&
      !r102_em0f_voice_source(v)&&!r105_em27_voice_source(v)&&!r100_em0a_formation_source(v)&&!arena_landing&&!arena_turn&&!boss_turn&&!flank_turn&&!r104_turn)return 0;
  }else if(!v->combat_profile)return 0;
