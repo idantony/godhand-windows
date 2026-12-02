@@ -211,9 +211,12 @@ executable and use the project's `tools/replay-cpu-routes.py` with
 `--receipt LINK_RECEIPT --plan ROUTES.json --destination NEW_DIR --jobs 2`.
 Each JSON array entry has a unique `name` and a `reference` directory.
 For a raw-controller recording also specify `through_tick`, the last state
-that must match from tick one. Keep the plan beside the private recordings.
-The result lists the matched prefix and observed stop separately for every
-route. A successfully executed player-update replay can still disagree on
+that must match from tick one. For an older R100 player-update recording,
+set the optional `sound_exit_reference` to the recording of the matching
+title exit described below. Paths are relative to the plan file. Keep the
+plan beside the private recordings. Each result gives its matched prefix,
+observed stop and available audio wait counts. The `extra` count covers new
+observations after the measured waits. A player-update replay can disagree on
 health, input or timing. Check the aggregate exit status and the individual
 comparison logs. GPU presentation needs its own device evidence.
 
