@@ -3404,7 +3404,8 @@ static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,fl
 {
     const unsigned room=s->enemy->b.entry.work->room,stamp=half(p+0x640);
     const int released=registered_released_formation_owner(s,p)&&!p[0x2f7]&&
-        ((half(p+0x2f4)==0&&p[0x2f6]<=3)||(half(p+0x2f4)==0x600&&p[0x2f6]<=1));
+        ((half(p+0x2f4)==0&&p[0x2f6]<=3)||
+         ((half(p+0x2f4)==0x500||half(p+0x2f4)==0x600)&&p[0x2f6]<=1));
     return isfinite(distance)&&distance>=0&&distance<=144.0f&&
         (released||registered_released_triangle_reaction(s,p)||(word(p+0x564)==0x203&&((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
          (room==0x101&&stamp==13&&p[0x1650]==0)||r103_arena_em03(&s->enemy->entry)||
@@ -5451,7 +5452,8 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
         !p[0x1650]&&!p[0x2f7];
     const int existing_profile = r101 || em0f || r102 || r105 || r200 || area11 ||
         gate || em0a || r101_armed || r101_scenery || arena || r104 ||
-        r100_at2_enemy(work,p) || (work->room == 0x100 && (dependency == 0x200 || dependency == 0x203));
+        r100_at2_enemy(work,p) || (work->room == 0x100 && (dependency == 0x200 || dependency == 0x203)) ||
+        (registered_released_formation_owner(s,p)&&half(p+0x2f4)==0x500&&p[0x2f6]<=1&&!p[0x2f7]);
     /* At 213198 EM00 selects the default B0/B4 pair. 213398 substitutes
      * the held-weapon pair. The unarmed call at 2133D0 releases its old SEQ. */
     const int unarmed_default = !existing_profile && dependency == 0x200 &&
