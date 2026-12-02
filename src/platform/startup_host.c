@@ -1,3 +1,4 @@
+#include "native_media_observation.h"
 /* Native integration of recovered0030D358, not an emulator or new game loop.
  * Actual control-flow evidence: startup-task-evidence.json and ghidra-startup.json.
  * Host policies/timing substitutions: startup-host-verification.json. */
@@ -248,8 +249,8 @@ struct gh_startup_host {
 #ifdef GH_NATIVE_STARTUP_QA
     gh_qa_title_audio_checkpoint qa_title_audio_hold;
     gh_qa_sound_exit_tape qa_sound_exit_tape;
-    uint64_t qa_sound_exit_epoch;
 #endif
+    uint64_t observed_sound_exit_epoch;
     uint8_t factory_serial;int factory_serial_ready;
     uint8_t game_over_timeout_bank;
 };
@@ -2126,9 +2127,7 @@ static gh_scene_exit_status scene_exit_consumer(void *context,uint32_t address,u
     if(address==0x2caa00){
         e=gh_sound_scene_exit_bind(&h->sound_exit,&h->sound_scene,h->bgm,h->voices);
         if(!e)e=gh_sound_scene_exit_begin_002caa00(&h->sound_exit);
-#ifdef GH_NATIVE_STARTUP_QA
-        if(!e)h->qa_sound_exit_epoch++;
-#endif
+        if(!e)h->observed_sound_exit_epoch++;
     }else if(address==0x2cab58){
 #ifdef GH_NATIVE_STARTUP_QA
         gh_sound_exit_observation observed={0};
@@ -2136,7 +2135,7 @@ static gh_scene_exit_status scene_exit_consumer(void *context,uint32_t address,u
         uint16_t next=0;memcpy(&next,(const uint8_t*)&h->work+0x5b4,2);
         if(!e){
             int raw=*original_return;
-            gh_qa_sound_exit_row row={h->ticks,h->qa_sound_exit_epoch,h->work.room,next,
+            gh_qa_sound_exit_row row={h->ticks,h->observed_sound_exit_epoch,h->work.room,next,
                 h->game_loop.game_state[0],h->game_loop.game_state[1],
                 (uint64_t)observed.bgm_ready,observed.se_nodes,0};
             if(!gh_qa_sound_exit_apply(&h->qa_sound_exit_tape,&row,raw,original_return)){
@@ -2158,7 +2157,16 @@ static gh_scene_exit_status scene_exit_consumer(void *context,uint32_t address,u
                 (unsigned long long)row.bgm_ready,(unsigned long long)row.se_nodes,*original_return,raw,!e);
         }
 #else
-        e=gh_sound_scene_exit_wait_002cab58(&h->sound_exit,original_return);
+        if(gh_native_media_observation_enabled()){
+            gh_sound_exit_observation observed={0};
+            e=gh_sound_scene_exit_observe_wait(&h->sound_exit,original_return,&observed);
+            if(!e){
+                uint16_t next=0;memcpy(&next,(const uint8_t*)&h->work+0x5b4,2);
+                gh_native_media_observe_wait(h->ticks,h->observed_sound_exit_epoch,
+                    h->work.room,next,h->game_loop.game_state[0],h->game_loop.game_state[1],
+                    observed.bgm_ready,observed.se_nodes,*original_return);
+            }
+        }else e=gh_sound_scene_exit_wait_002cab58(&h->sound_exit,original_return);
 #endif
     }
     else if(address==0x2ca910)e=gh_sound_scene_exit_finalize_002ca910(&h->sound_exit);

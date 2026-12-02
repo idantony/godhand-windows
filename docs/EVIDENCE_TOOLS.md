@@ -352,3 +352,18 @@ experiments require an explicit archived developer launch. Base controller
 post-reload override; use the full `QA_NATIVE_STATE` input fields and applied
 suffix records for those intervals. Completion certifies the bounded probe,
 not a defeat, room transition or complete gameplay route.
+
+### Ordinary Windows media observations
+
+The zero-argument Windows program exports actual audio-exit waits and Movie0
+frame/EOF poll indices only with `GODHAND_TRACE_NATIVE_INPUT=1`. The stderr
+markers retain the existing `QA_SOUND_EXIT_WAIT` and `QA_MOVIE0_READ_POLLS`
+formats for `sound_exit_schedule.records()` and
+`movie0_polls.recorded_movie_polls()`. Ordinary wait rows additionally identify
+`origin: ordinary-observed`; their raw and exposed readiness are identical.
+These are measurements, with no schedule consumption, hold, injected readiness,
+or playback delay in the ordinary build. A Movie0 record requires successful
+real EOF after 90 frames; incomplete movies do not produce a completed record.
+Existing reader limits still apply and may reject an unusually slow measured
+movie rather than relabel it as a reusable QA schedule. Preserve the original
+ordinary launch, log, executable receipt and input trace with any derived tape.

@@ -7,7 +7,7 @@
 #include <string.h>
 #include "video_player.h"
 #include "winmm_trace.h"
-#if defined(GH_NATIVE_STARTUP_QA)
+#include "native_media_observation.h"
 enum { QA_MOVIE0_FRAMES = 90, QA_MOVIE0_MAX_POLL = 600 };
 typedef struct {
     unsigned long due[QA_MOVIE0_FRAMES + 1];
@@ -20,18 +20,10 @@ typedef struct {
  * from audio completion, which can arrive on a later host update. */
 static void qa_report_movie_polls(const qa_movie_schedule *schedule)
 {
-    char record[(QA_MOVIE0_FRAMES + 1) * (3 * sizeof(unsigned long) + 2)];
-    size_t used = 0;
-    for (unsigned i = 0; i <= QA_MOVIE0_FRAMES; ++i) {
-        const int count = snprintf(record + used, sizeof(record) - used, "%s%lu",
-                                   i ? "," : "", schedule->read_at[i]);
-        if (count < 0 || (size_t)count >= sizeof(record) - used)
-            return;
-        used += (size_t)count;
-    }
-    fprintf(stderr, "QA_MOVIE0_READ_POLLS [%s]\n", record);
+    gh_native_media_observe_movie(schedule->read_at,QA_MOVIE0_FRAMES+1);
 }
 
+#if defined(GH_NATIVE_STARTUP_QA)
 /* Each entry is the poll index for the next real frame, followed by real EOF. */
 static int qa_movie_schedule_load(qa_movie_schedule *schedule)
 {
@@ -65,9 +57,7 @@ static int qa_movie_schedule_load(qa_movie_schedule *schedule)
 #endif
 typedef struct {HANDLE process,read;} stream;
 struct gh_video_player {stream video;HWAVEOUT audio;WAVEHDR header;unsigned char *pcm,*rgba;size_t pcm_bytes;uint64_t frames;LARGE_INTEGER start,frequency,pause_start;DWORD owner;gh_video_present present;void*context;int prepared,started,eof,muted,trace_done,paused;unsigned trace_stream;uint32_t exit_code;gh_video_error error;
-#if defined(GH_NATIVE_STARTUP_QA)
 qa_movie_schedule qa_schedule;
-#endif
 };
 static wchar_t *wide(const char*s){int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s,-1,NULL,0);wchar_t*w;if(!n)return NULL;w=malloc((size_t)n*sizeof(*w));if(w&&!MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s,-1,w,n)){free(w);return NULL;}return w;}
 static int quote(wchar_t *out,size_t *used,const wchar_t *in){size_t i=0;if(*used+2>=32760)return 0;out[(*used)++]=L'"';while(in[i]){size_t slashes=0;while(in[i]==L'\\'){slashes++;i++;}if(in[i]==L'"'||!in[i])slashes*=2;if(*used+slashes+3>=32760)return 0;while(slashes--)out[(*used)++]=L'\\';if(in[i]==L'"')out[(*used)++]=L'\\';if(in[i])out[(*used)++]=in[i++];}out[(*used)++]=L'"';out[(*used)++]=L' ';out[*used]=0;return 1;}
@@ -152,16 +142,20 @@ gh_video_error gh_video_poll(gh_video_player*p,gh_video_status*out){
  }
  QueryPerformanceCounter(&now);ns=(uint64_t)(now.QuadPart-p->start.QuadPart)*1000000000/(uint64_t)p->frequency.QuadPart;due=p->frames*UINT64_C(1001000000000)/30000;
  int consume=ns>=due;
-#if defined(GH_NATIVE_STARTUP_QA)
+#if !defined(GH_NATIVE_STARTUP_QA)
+ if(!p->eof&&gh_native_media_observation_enabled()){
+#else
  if(!p->eof){
+#endif
      const unsigned long poll=p->qa_schedule.poll++;
+#if defined(GH_NATIVE_STARTUP_QA)
      if(p->qa_schedule.enabled){
          if(p->frames>QA_MOVIE0_FRAMES)return p->error=GH_VIDEO_CODEC;
          consume=poll==p->qa_schedule.due[p->frames];
      }
+#endif
      if(consume&&p->frames<=QA_MOVIE0_FRAMES)p->qa_schedule.read_at[p->frames]=poll;
  }
-#endif
  if(!p->eof&&consume){
   while(used<640*448*4){BOOL ok=ReadFile(p->video.read,p->rgba+used,(DWORD)(640*448*4-used),&count,NULL);if(!ok&&GetLastError()!=ERROR_BROKEN_PIPE)return p->error=GH_VIDEO_PROCESS;if(!count)break;used+=count;}
 #if defined(GH_NATIVE_STARTUP_QA)
@@ -170,9 +164,13 @@ gh_video_error gh_video_poll(gh_video_player*p,gh_video_status*out){
 #endif
   if(!used){DWORD code;if(WaitForSingleObject(p->video.process,10000)!=WAIT_OBJECT_0||!GetExitCodeProcess(p->video.process,&code))return p->error=GH_VIDEO_PROCESS;p->exit_code=code;if(code||!p->frames)return p->error=GH_VIDEO_CODEC;p->eof=1;}
   else{if(used!=640*448*4)return p->error=GH_VIDEO_CODEC;if(!p->present(p->context,p->rgba,used,640,448,due))return p->error=GH_VIDEO_PRESENT;p->frames++;}
+  if(p->eof&&p->frames==QA_MOVIE0_FRAMES){
 #if defined(GH_NATIVE_STARTUP_QA)
-  if(p->eof&&p->frames==QA_MOVIE0_FRAMES)qa_report_movie_polls(&p->qa_schedule);
+   qa_report_movie_polls(&p->qa_schedule);
+#else
+   if(gh_native_media_observation_enabled())qa_report_movie_polls(&p->qa_schedule);
 #endif
+  }
  }
  out->frames_presented=p->frames;out->audio_sample_frames=p->pcm_bytes/4;out->video_eof=p->eof;out->audio_done=(p->header.dwFlags&WHDR_DONE)!=0;out->complete=p->eof&&out->audio_done;out->process_exit=p->exit_code;
  if(p->trace_stream&&out->audio_done&&!p->trace_done){
