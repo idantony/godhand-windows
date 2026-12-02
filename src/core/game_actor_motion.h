@@ -19,7 +19,12 @@ typedef gh_actor_motion_status (*gh_motion_sound_consumer)(void *,const gh_motio
 typedef struct gh_actor_motion_bindings {gh_actor_model *model;const uint8_t *resource;size_t resource_bytes;gh_boot_work *work;
  gh_motion_effect_consumer effect;void *context;const struct gh_motion_ik_globals *ik_globals;
  gh_core_save_view save;uint8_t save_binding_known;gh_motion_sound_consumer sound;void *sound_context;
- gh_frame_random *sequence_random;} gh_actor_motion_bindings;
+ gh_frame_random *sequence_random;
+ /* Same registered source retained by the authenticated player motion bind.
+  * Handle survives slot/model address reuse; every SEQ proof rechecks it. */
+ const gh_actor_model *borrowed_resource_owner;
+ const struct gh_enemy_entry *borrowed_resource_entry;gh_room_pools *borrowed_resource_pools;
+ uint32_t borrowed_resource_handle;} gh_actor_motion_bindings;
 typedef struct gh_actor_motion {gh_actor_motion_bindings b;gh_motion_view motion;size_t sequence_offset;
  gh_motion_cache caches[255];uint32_t stage,frontier,detail;size_t release_index;
  uint16_t flags;uint8_t bound,complete,sequence_valid;

@@ -1505,6 +1505,18 @@ static gh_player_init_status player_motion_initialize(void*p,const gh_player_mot
    .effect=player_motion_effect,.context=s,.ik_globals=s->b.motion_ik_globals,.save=s->b.save,.save_binding_known=1,
    .sound=s->player_sound.bound?gh_actor_attached_sound_motion:NULL,.sound_context=s->player_sound.bound?&s->player_sound:NULL,
    .sequence_random=s->b.frame_random};
+  if(r->resource!=s->player_factory.resource.bytes&&s->player_grab_attacker){
+   gh_enemy_ems_live source={0};
+   if(!gh_enemy_ems_live_at(s->enemies,s->player_grab_attacker,&source)&&source.enemy202&&
+      source.model&&gh_enemy_entry_model_is_registered(source.model)&&
+      source.model->work==r->work&&source.enemy202->entry.resource.bytes==r->resource&&
+      source.enemy202->entry.resource.size==r->resource_bytes){
+    b.borrowed_resource_owner=source.model;
+    b.borrowed_resource_entry=&source.enemy202->entry;
+    b.borrowed_resource_pools=source.enemy202->entry.b.pools;
+    b.borrowed_resource_handle=source.enemy202->entry.handle;
+   }
+  }
   gh_actor_motion_status e;gh_actor_motion_call *call=&s->player_motion_call;
   if(call->active&&!call->complete){
    /* Retry the same original invocation after a late native frontier. */

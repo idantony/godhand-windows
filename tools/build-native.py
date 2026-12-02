@@ -324,6 +324,7 @@ def main():
         ("game-registered-seq-core-attack", "tests/core/test_game_registered_seq_core_attack.c", "iso"),
         ("game-registered-seq-aa", "tests/core/test_game_registered_seq_aa.c", "iso"),
         ("game-enemy-factory", "tests/core/test_game_enemy_factory.c", "none"),
+        ("game-enemy-entry", "tests/core/test_game_enemy_entry.c", "iso"),
         ("game-enemy-manager", "tests/core/test_game_enemy_manager.c", "none"),
         ("game-enemy-random", "tests/core/test_game_enemy_random.c", "none"),
         ("game-enemy-timer-math", "tests/core/test_game_enemy_timer_math.c", "none"),
