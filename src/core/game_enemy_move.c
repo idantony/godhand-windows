@@ -2211,7 +2211,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         s->pending_ai_pc==0x214298&&mode==0x0800&&p[0x2f6]==1&&p[0x2f7]<=1&&
         registered_motion(&s->runtime)&&!p[0x1864];
     const int registered_unarmed_return=s->pending_ai_pc==0x21fd50&&mode==0x1600&&
-        p[0x2f6]==1&&registered_unarmed16_owner(s,p)&&!p[0x1864];
+        p[0x2f6]==1&&registered_unarmed16_owner(s,p)&&p[0x1864]<=1;
     /* 2141EC may choose again after 214184 already returned the actor to idle. */
     const int r101_em27_run_tail=r101_arena_em27(work,p)&&s->pending_ai_pc==0x213ea8&&
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
