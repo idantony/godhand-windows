@@ -13222,9 +13222,11 @@ static gh_actor_motion_status advance_short_rear_reaction(gh_enemy202_move *s,ui
         const uint8_t *row=enemy->entry.resource.bytes+row_offset;
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
+            /* 24D3F4 clears t1, so the EM00 Square call releases its old SEQ. */
+            const int release_previous=!triangle&&r102_em00_stamp11(enemy->entry.b.work,p);
             const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,word(row),word(row+4),triangle?0:word(p+0x608),2,
-                p[0x17c3]?0x42:0x40,0);
+                p[0x17c3]?0x42:0x40,release_previous);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
@@ -13554,8 +13556,8 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         (triangle&&(opening_triangle||r104||r103_arena_jumper(owner)));
     const int gate_guard=(dependency==0x200&&stamp==0x10&&
         work->room==0x102&&!p[0x1650])||gate_em0a_reaction;
-    const int east_em00=!triangle&&work->room==0x102&&
-        dependency==0x200&&stamp==3&&p[0x1650]==1;
+    const int r102_square_rear=!triangle&&(r102_em00_stamp3(work,p)||
+        (r102_em00_stamp11(work,p)&&registered_motion(runtime)));
     const int side_em00=s->enemy&&r101_arena_airborne(s->enemy)&&dependency==0x200&&stamp==0x16;
     const int side_em27_stun=r101_arena_em27(work,p)&&!p[0x2f7]&&
         (word(p+0x17b4)==3||(!triangle&&word(p+0x17b4)==6));
@@ -13567,7 +13569,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     if(s->state1_phase==6){
         if((boss_triangle||r104||gate_rear)&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
             s->state1_phase=p[0x2f6]==2?30:triangle?36:35;
-        else if(east_em00&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
+        else if(r102_square_rear&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
             s->state1_phase=p[0x2f6]==2?30:35;
         else if(p[0x2f6]==1)s->state1_phase=11;
         else if((rear||devil_rear)&&p[0x2f6]==2)s->state1_phase=30;
@@ -13586,7 +13588,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
                     return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
                 if(ordered_abs(angle)>2.3561945f){
                     p[0x2f6]=2;
-                    if(!rear&&!devil_rear&&!east_em00&&!boss_triangle&&!r104&&!gate_rear){
+                    if(!rear&&!devil_rear&&!r102_square_rear&&!boss_triangle&&!r104&&!gate_rear){
                         s->state1_phase=19;
                         return stop(s,triangle?entry:0x24d0f0,GH_ACTOR_MOTION_UNSUPPORTED);
                     }
