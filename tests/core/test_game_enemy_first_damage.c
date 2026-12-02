@@ -624,6 +624,13 @@ static int scenery_contact(const gh_bundle *room_bundle,unsigned kind,
         word(give_shape.record+0x1f0)==(kind==0x303?0x40400000u:0x3f800000u));
 
     uint32_t frontier;
+    /* The intact OM304 Give is inactive after Init. This fixture tests its
+     * active contact, entered through original SetDamageCollActive for both
+     * OM304 and OM303, independently of either initializer's default state. */
+    const uint32_t give_flags=word(give_shape.record),give_class=word(give_shape.record+0x10);
+    if(kind==0x304)CHECK(!(give_flags&2u));
+    CHECK(!gh_hitarea_object_set_active_001fd668(give,1,&frontier)&&!frontier&&
+        word(give_shape.record)==(give_flags|2u)&&word(give_shape.record+0x10)==give_class);
     CHECK(!gh_collision_pairs_step_002b9d58(b->shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&frontier));
     gh_hitarea_status hit=gh_hitarea_frame_resume_bound_001fdfd8(b->entry.init,b->entry.work,1,
         GH_STATIC_BINARY32_REFERENCE,ledger,ledger_bindings,&frontier);
