@@ -3458,7 +3458,12 @@ static gh_reset_status warm_root_advance(gh_startup_host *h,uint32_t *frontier)
   h->warm_root_stage=3;
  }
  /* The supplied ELF's intervening 306D10 returns without writes. */
- if(h->warm_root_stage==3){*frontier=0x30cf10;return GH_RESET_UNSUPPORTED;}
+ if(h->warm_root_stage==3){
+  gh_id_error error=gh_startup_host_display_initialize_0030cf10(h,frontier);
+  if(error==GH_ID_BUSY)return GH_RESET_PENDING;
+  if(error)return error==GH_ID_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+  h->warm_root_stage=4;
+ }
  if(h->warm_root_stage==4){
   /* In this image 3077B0 returns its fade argument without modifying it.
    * Reinitialize the existing subscreen manager in place. */
@@ -3527,6 +3532,15 @@ static gh_host_phase soft_reset_advance(gh_startup_host *h)
  if(status==GH_RESET_UNSUPPORTED||status==GH_RESET_FAILED){
 #ifdef GH_NATIVE_STARTUP_QA
   trace_soft_reset_owners(h,"QA_TITLE_SOFT_RESET_STOP");
+  if(h->warm_root_stage){
+   gh_game_services_scene_view scene;
+   if(!gh_game_services_get_scene_view(h->services,&scene)&&scene.room_state){
+    fprintf(stderr,"QA_WARM_ROOT_STATE tick=%llu stage=%u display_ready=%u room_page=%u live_page=%d core_save_difficulty=%u slot0=%u slot3=%u loading_active=%u\n",
+     (unsigned long long)h->ticks,h->warm_root_stage,(unsigned)h->screen_textures.initialized,
+     scene.room_state->native_handle,scene.room_state->active!=NULL,h->save_bytes[0x1f],
+     h->records[0].running,h->records[3].running,h->system_menu.active_3c2554);
+   }
+  }
   gh_heap_qa_trace_live(h->heap);
 #endif
   entry_frontier(h,h->soft_reset.frontier?h->soft_reset.frontier:0x30b420,0,
