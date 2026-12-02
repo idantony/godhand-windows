@@ -314,6 +314,45 @@ static int r102_stamp2_punch(const gh_enemy_actor *enemy, const uint8_t *actor, 
     return effect == 7 && r102_stamp2(enemy, actor);
 }
 
+/* Retained PL00 contact on the already registered, unarmed R102 EM0A.
+ * Authenticate the resource owner, not a state-only extension of a room list.
+ * Power comes from the published Take, never the player's later skill. */
+static int r102_amplified_player_contact(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    if(!enemy||!body||!player||!player->bytes||player->size<0x15f8||
+       !enemy->entry.b.init||!enemy->entry.b.work)return 0;
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
+    const gh_actor_model *model=&enemy->entry.initialize.model.model;
+    if(!p||!r102_stamp2(enemy,p)||enemy->entry.request.object_kind!=0x202||
+       enemy->entry.request.dependency_kind!=0x20a||enemy->entry.request.entry_number!=2||
+       enemy->entry.request.appearance!=5||enemy->entry.request.dependency_flags||
+       enemy->motion.motion.b.model!=model||
+       !gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b)||
+       !enemy->hitareas.created[0]||body!=&enemy->hitareas.units[0]||
+       !body->bytes||body->size<0x64||body->fallback||body->group!=2||
+       body->state!=enemy->entry.b.init||body->state->heat[0x10]||
+       gh_hitarea_object_actor(body,&owner)||owner!=&enemy->entry.object.view||
+       gh_hitarea_object_last_hit_actor(body,&source)||source!=player||
+       player->original_vtable214!=0x41d220||word(player->bytes+0x214)!=0x41d220||
+       half(player->bytes+0x2fe)!=0x100||word(player->bytes+0x5fc)||
+       word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
+    const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
+    return (effect==0x12&&power==12&&program==10)||(effect==7&&power==3&&program==100);
+}
+
+static int r102_amplified_player_post(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    if(!r102_amplified_player_contact(enemy,body,player))return 0;
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c);
+    return half(p+0x3ac)==0x900&&word(p+0x17b4)==power*2&&
+        word(p+0x17ac)==half(p+0x54a)+power*2&&
+        word(p+0x2f4)==(effect==0x12?0x701u:0x101u);
+}
+
 static int r104_em03_damage_receiver(const gh_enemy_actor *enemy,const uint8_t *actor)
 {
     return gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
@@ -2204,6 +2243,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         half(p+0x2f4)==0x0701&&p[0x2f6]==1&&!p[0x2f7]&&
         !half(p+0x54a)&&(half(p+0x3ac)&4u);
 
+    const int r102_amplified=rank==1&&r102_amplified_player_contact(enemy,body,player)&&
+        half(p+0x3ac)==0x900&&word(p+0x16d0)==0x04200002u&&
+        word(p+0x16d4)==0x08000400u&&!p[0x2f4]&&p[0x2f6]==1&&!p[0x2f7]&&
+        ((effect==0x12&&p[0x2f5]==0x15)||(effect==7&&p[0x2f5]==0x4b));
+
     if (call->phase == 0) {
         const float drain = number(p + 0x770), cooldown = number(p + 0x54c);
         const float block = number(p + 0x1740), armor = number(p + 0x1734);
@@ -2253,7 +2297,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             r100_west_em02_em03(enemy,p) && p[0x2f5] == 0x18 && p[0x2f6] == 1;
         const int boss_heat=heat_contact&&boss_strike&&p[0x2f6]==1&&
             (p[0x2f5]==0x4b||(dependency==0x214&&p[0x2f5]==0x16));
-        const int verified_motion = (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int verified_motion = r102_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
@@ -2723,7 +2767,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             }
         }
         /* 20D218 returns before the counter RNG on the amplified effect-7 Take. */
-        const int skip_counter = (flags & 0x100u) && (r104_triangle||(boss_strike&&effect==7) || r102_close_em00_punch(enemy, p, effect) ||
+        const int skip_counter = (flags & 0x100u) && (r102_amplified||r104_triangle||(boss_strike&&effect==7) || r102_close_em00_punch(enemy, p, effect) ||
             r102_stamp2_punch(enemy, p, effect));
         if (p[0x17bb] && !skip_counter && !word(player->bytes + 0x5fc) && block <= 0 &&
             !body->state->heat[0x10] && !(number(p + 0x17cc) > 0)) {
@@ -2891,7 +2935,7 @@ counter_cue:
         const int amplified_square = (half(p + 0x3ac) & 0x100u) &&
             ((boss_strike&&effect==7)||r102_stamp2_punch(enemy,p,effect));
         /* 20BF34 uses the fall for Give12 if stunned or amplified. */
-        const int triangle_fall=stunned||(r104_triangle&&(half(p+0x3ac)&0x100u));
+        const int triangle_fall=stunned||((r104_triangle||r102_amplified)&&(half(p+0x3ac)&0x100u));
         p[0x2f5] = triangle ? (triangle_fall ? 7 : 1) : (stunned || amplified_square ? 1 : 0);
         p[0x2f6] = p[0x2f7] = 0;
         call->reacted = 1;
@@ -3015,7 +3059,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         (amplified && !ceramic && !grenade && !shockwave && !heat_contact && !back_circle && !boss_square && !r104_punch &&
          !r101_key_carrier_punch(enemy,p,effect) &&
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,effect)) && !r101_side_arena_punch(enemy,p,effect) &&
-         !(triangle && (r200_em02_triangle_recoil(enemy,p)||r100_amplified_triangle_receiver(enemy,p) ||
+         !(triangle && (r102_amplified_player_post(enemy,body,source)||r200_em02_triangle_recoil(enemy,p)||r100_amplified_triangle_receiver(enemy,p) ||
         r104_amplified_triangle_fall(enemy,p) || r103_first_wave_em00(enemy) || r103_arena_em0a(enemy,p) || r103_boss_player_strike_target(enemy,p))) &&
          !r102_close_em00_punch(enemy, p, effect) && !r102_stamp2_punch(enemy, p, effect)))
         return stop(frontier, 0x208f34);
@@ -3242,6 +3286,22 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     }
     if(call->effect==0x2a)
         return take_impact_00271810(call,&enemy->entry,body,enemy,player,frontier);
+    if(r102_amplified_player_post(enemy,body,player)&&
+       (call->effect==0x12||(!call->effect&&half(body->bytes+0x46)==7))){
+        /* Existing 271518/critical/Heat request cursor, using the original
+         * manager byte for 292F08. Do not assume the scene or critical guard. */
+        if((int32_t)word(init->enemies+0x514)>0)return stop(frontier,0x271cf8);
+        gh_actor_motion_status status=gh_enemy202_impact_position_00271518(enemy,call->impact.position,frontier);
+        if(status)return status;
+        const int critical=!(word((const uint8_t*)enemy->entry.b.work+0x590)&0x800u)&&
+            !(word(p+0x16d4)&0x8000u);
+        call->impact.bank=critical?0x58:0;
+        call->impact.index=critical?(init->enemies[0x538]?0:0x12):0x40;
+        call->impact.scale=1;call->impact.mode=-1;
+        call->impact.heat_after_critical=(uint8_t)critical;
+        call->phase=10;
+        return GH_ACTOR_MOTION_OK;
+    }
     const uint32_t dependency = word(p + 0x564);
     const int manager_active = (int32_t)word(init->enemies + 0x514) > 0;
     const uint32_t boost_timer=word(player->bytes+0x5fc);
