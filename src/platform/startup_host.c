@@ -2997,6 +2997,11 @@ gh_host_phase gh_startup_host_tick(gh_startup_host *h)
         for(i=0;i<4;++i)if(h->records[i].running)active=1;
         if(!active)h->phase=h->error==GH_HOST_ENTRY_UNAVAILABLE?GH_HOST_FRONTIER:GH_HOST_COMPLETE;
     }
+#ifdef GH_NATIVE_STARTUP_QA
+    /* Renderer callbacks may take snapshots inside tasks, before ticks advances. */
+    if(h->phase==GH_HOST_RUNNING || h->phase==GH_HOST_COMPLETE)
+        gh_game_services_qa_trace_r100_west(h->services,h->ticks);
+#endif
     return h->phase;
 }
 static const uint8_t* diagnostic_hitarea_slot(const gh_game_init_state*s,unsigned slot)
@@ -3063,7 +3068,6 @@ gh_host_error gh_startup_host_snapshot(const gh_startup_host *h,gh_startup_snaps
     out->id=h->id_global;out->audio=h->audio;out->game_state=h->game_loop.game_state[0];
     out->game_assets_loaded=h->game_assets_loaded;out->game_rate=h->game_rate;
 #ifdef GH_NATIVE_STARTUP_QA
-    gh_game_services_qa_trace_r100_west(h->services,h->ticks);
     out->gameplay_random_index=h->game_init.random.index;
     out->gameplay_random_block_word=h->game_init.random.words[0];
 #endif
