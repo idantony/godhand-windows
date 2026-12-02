@@ -1652,7 +1652,11 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
     (!sample||(w(sample)==0x1ea40u&&w(sample+4)==16000u&&
       w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
  const uint8_t *actor=r102_em0a_voice_actor(v);
- const int gate_attack=actor&&
+ /* Original EM02 row950/954 (SEQ318A00 frame2) retains the live EM0A bank.
+  * Only the published charge owner may use its unchanged program6 sample. */
+ const int gate_charge=actor&&v->requested_bank==bank&&v->requested_program==6&&program==6&&
+    w(actor+0x2f4)==0x00011a00u&&gh_enemy_entry_model_is_registered(v->model);
+ const int gate_attack=gate_charge||(actor&&
     (((h(actor+0x2f4)==0x1500||h(actor+0x2f4)==0x4400)&&actor[0x2f6]==1&&
       ((v->requested_program==0x2c&&program==0x2c)||
        (v->requested_program==4&&(program==4||program==5))))||
@@ -1662,7 +1666,7 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
      (h(actor+0x2f4)==0x4500&&actor[0x2f6]==1&&v->requested_program==0x2c&&program==0x2c)||
      (h(actor+0x2f4)==0x6c00&&actor[0x2f6]==1&&v->requested_program==4&&(program==4||program==5))||
      (h(actor+0x2f4)==0x4c00&&(actor[0x2f6]==1||actor[0x2f6]==3)&&
-      v->requested_program==4&&(program==4||program==5)));
+      v->requested_program==4&&(program==4||program==5))));
  if(!em0a_actor_bank(v,bank)||v->part_index!=-1||
     (!r100_em0a_formation_source(v)&&!gate_attack&&!arena_cue&&!arena_close&&!arena_strike_tail)||
     h(p+2)!=(unsigned)program||w(p+12)!=0x00200000u||w(p+20)!=0x005a0040u||

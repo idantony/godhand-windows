@@ -19,6 +19,11 @@
 extern "C" {
 #endif
 
+/* Original 224090 resource words for supported charge dependencies/phases.
+ * Returns -1 without writing either output when the selection is unsupported. */
+int gh_enemy_charge_sequence_00224090(unsigned dependency,unsigned phase,unsigned heat,
+    size_t *motion_word,size_t *sequence_word);
+
 /* Original 21A654 selection for exchanged default-family dependencies.
  * This leaf selects rows/parameters only; live callers authenticate the entry
  * and retain the actual model/resource before admitting attack execution. */

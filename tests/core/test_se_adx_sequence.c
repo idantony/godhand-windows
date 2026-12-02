@@ -1196,6 +1196,7 @@ int main(int argc,char **argv)
         gh_se_voice_destroy(voices);
     }
     check_r102_em0a_6b_recovery_voice(registry,disc,&control,elf,elf_bytes);
+    check_r102_em0a_charge_start_voice(registry,disc,&control,elf,elf_bytes);
     free(elf);
     gh_audio_registry_destroy(registry);
     gh_disc_close(disc);

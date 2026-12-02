@@ -923,6 +923,15 @@ static int r104_charge_actor(const gh_title_player_view *actor)
     w(actor->bytes+0x1644)==0x80000&&!actor->bytes[0x1650]&&!actor->bytes[0x1651];
 }
 
+/* R102's authored gate EM0A uses the same CORE58 charge EST members.
+ * Keep this identity separate from the R104-only A8 motion effects. */
+static int r102_charge_actor(const gh_title_player_view *actor)
+{
+ /* 1644 is a mutable copy of the spawn flags; the gate clears it on entry. */
+ return em0a_attack_room(actor)==0x102&&actor->size>=0x16c8&&
+    actor->bytes[0x1651]==2&&!w(actor->bytes+0x16c4);
+}
+
 static unsigned em03_sequence_effect_count(unsigned member)
 {
  switch(member){
@@ -1048,7 +1057,8 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
   if(!r104_charge_actor(actor)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x21||
      actor->bytes[0x2f6]!=1||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0x58&&request->index==0x1a&&request->mode>=-1&&request->mode<=0){
-  if(!r104_charge_actor(actor)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x1a||
+  if((!r104_charge_actor(actor)&&(!work||work->room!=0x102||!r102_charge_actor(actor)))||
+     actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x1a||
      actor->bytes[0x2f6]>(request->mode==-1?0u:1u)||actor->bytes[0x2f7])
    return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0xa8&&em03_sequence_effect_count(request->index)&&!request->mode){
@@ -1058,7 +1068,8 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
      actor->bytes[0x2f6]!=(approach?3:1)||actor->bytes[0x2f7]>(approach?1:0))
    return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0x58&&request->index==0x1c&&request->mode==-1){
-  if(!r104_charge_actor(actor)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x1a||
+  if((!r104_charge_actor(actor)&&(!work||work->room!=0x102||!r102_charge_actor(actor)))||
+     actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x1a||
      actor->bytes[0x2f6]!=4||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0x58&&(request->index==0x2b||request->index==0x46)&&!request->mode){
   const int16_t room=wide_strike_effect_room(actor,request->index);
@@ -1354,6 +1365,18 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  if(status)return fail(c,0x306030,status);
  if(entry.size<16||w(entry.bytes)!=0x545345){c->original_return=0;c->complete=1;return GH_EFFECT_OK;}
  c->est=entry;c->count=w(c->est.bytes+4);if(c->count>(c->est.size-16)/0x2f0)return fail(c,0x3066d0,GH_EFFECT_BOUNDS);c->config_flags=(w((const uint8_t*)b->work+0x5e4)&0x40)?2:0;
+ if(c->request.bank==0x58&&(c->request.index==0x1a||c->request.index==0x1c)&&
+    r102_charge_actor(c->request.actor)){
+  if(b->work->room!=0x102||!b->model||b->model->work!=b->work||
+     !b->model->parts_ready||b->model->root.bytes!=c->request.actor->bytes||
+     !c->configuration_nested_scale||c->request.selector!=-1||c->count!=1||
+     (c->request.index==0x1a?(c->request.mode!=-1&&c->request.mode!=0):c->request.mode!=-1))
+   return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
+  const uint8_t *row=entry.bytes+16;
+  if(w(row)!=0x1e3e8010u||w(row+4)!=0x00c00000u||row[0xbe]||
+     row[0x128]||row[0x133]!=0x1a||row[0x136])
+   return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+ }
  if(c->configuration_model){
   const int slide=r100_slide_owner(c->configuration_model,c->request.actor,c->request.index);
   if(c->count!=(slide?r103_em0a_slide_rows(c->request.index):r200_attack_rows(c->request.index)))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -3316,7 +3339,7 @@ static int em03_spawn_row(const gh_game_effects *owner,gh_effect_view row,
 static int em03_charge_row(const gh_game_effects *owner,gh_effect_view row,
  const gh_title_player_view *actor,const gh_title_player_view *selector,unsigned index)
 {
- if(actor!=selector||!r104_charge_actor(actor)||!row.bytes||row.size!=0x2f0)return 0;
+ if(actor!=selector||(!r104_charge_actor(actor)&&!r102_charge_actor(actor))||!row.bytes||row.size!=0x2f0)return 0;
  gh_effect_view est;
  return !gh_effect_est_at_00306030(owner,0x58,index,&est)&&est.bytes&&
     est.size>=16+0x2f0&&w(est.bytes+4)==1&&row.bytes==est.bytes+16&&
@@ -3405,7 +3428,8 @@ int gh_effect_em03_emitter_is_bound(const gh_game_effects *owner,const gh_effect
  if(((tag==0x001a0058u&&(mode==UINT32_MAX||mode==0))||
      (tag==0x001c0058u&&mode==UINT32_MAX))&&
     em03_charge_row(owner,v->record,v->actor,v->selector,tag>>16))
-  return v->model&&v->model->root.bytes==v->actor->bytes&&v->model->part_count&&
+  return v->model&&(!r102_charge_actor(v->actor)||(v->model->work&&v->model->work->room==0x102))&&
+    v->model->root.bytes==v->actor->bytes&&v->model->part_count&&
     v->part==v->model->parts;
  if(!mode&&(em03_sequence_effect_bound(owner,v->record,v->actor,v->selector,tag)||
     ((tag&0xffffu)==0xa8&&em03_melee_row(owner,v->record,v->actor,v->selector,tag>>16))||
