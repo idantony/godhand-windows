@@ -1,8 +1,37 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T12:39:20Z",
-  "stage": "windows-combat-and-second-continue",
+  "verified_utc": "2026-12-02T16:39:46Z",
+  "stage": "west-third-defeat-and-r102-combat",
   "playable": false,
+  "west_third_defeat_and_r102_combat": {
+    "tested_runtime": "c89cccfce38de71c9c5f5f7c932246c5228c83a8",
+    "cpu_case_count": 8,
+    "native_tests_passed": 425,
+    "python_tests_passed": 540,
+    "r100_west": {
+      "shared_player_updates": 2750,
+      "tick_offset": 0,
+      "scene_offset": 0,
+      "measured_audio_waits": 13,
+      "scene_frames_presented": 4405,
+      "third_registered_defeat_tick": 4361,
+      "enemies_still_alive": 7,
+      "both_west_gates_closed": true,
+      "terminal_tick": 4556,
+      "frontier": "00262AA8"
+    },
+    "r102_saved_window_run": {
+      "tested_runtime": "9170701",
+      "raw_inputs_compared": 3219,
+      "scene_frames_presented": 2919
+    },
+    "ordinary_keyboard": {
+      "executable_sha256": "24c359ba78d6e7432c6d1029af57183cf18f85b9bfbf29c2aff8a0b838aec954",
+      "close_tick": 1867,
+      "scene_frames_presented": 1699,
+      "exit_code": 0
+    }
+  },
   "windows_combat_and_second_continue": {
     "ordinary_keyboard": {
       "commit": "27bdae4ae75c2eabde301716f46b67ec91168b6d",

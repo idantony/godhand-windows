@@ -1,6 +1,21 @@
 # God Hand Windows source port
 
-## Current verified runs, 2026-12-02
+## Current verified runs, 2026-12-03
+
+Use `.work/verification/west-third-defeat-r102-dec03/acceptance-summary.json`
+for the local `c89cccf` runtime. The same binary passed eight CPU recordings.
+The R100 device matched 2,750 player updates, and the ordinary process closed
+normally at tick 1867. The room recorded its third defeat at 4361; both gate
+panels stayed closed. Compare room and actor samples from before retirement and
+after it. Zero HP, removal from the actor list, and the room's defeat count can
+change on separate updates. Use each recording's own measured audio schedule.
+
+For local audible tests both Codex chats use a process-session mixer setting
+of 10%. Set it before first output and read it back. Older binaries can run
+their existing silent routes. Record the mixer observation separately from PCM
+decoding or a hardware buffer completing.
+
+## Earlier public milestone, 2026-12-02
 
 Use the lead worktree at `.work/worktrees/r200-entry-wave-checkpoint`.
 Read the first section of `docs/PROGRESS.md` for the current public results.

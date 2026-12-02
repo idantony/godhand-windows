@@ -2,6 +2,7 @@
 
 ## User requirements
 
+- Both Codex chats use 10% Windows per-process audio volume for audible game tests. Keep silent tests muted. Set `GODHAND_TEST_VOLUME_PERCENT=10` on the protected test process before launch and verify session readback before playback. Use silent mode for older binaries without that protection. Leave all other applications and the endpoint master volume under the user's control.
 - Port the existing PS2 game; preserve the original gameplay and assets.
 - Follow the OpenGOAL style of recovering readable source and replacing platform dependencies with native implementations.
 - Do not substitute a packaged PS2 emulator or a generic instruction-translated runtime for the requested source port.

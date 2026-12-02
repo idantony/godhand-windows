@@ -4,6 +4,31 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## Empty-card west fight and R102 / 空卡西街战斗与 R102
+
+On the recorded New Game roulette route, the west street still counted eight
+live enemies at tick 4342. At tick 4361 the room counted seven live enemies and
+three defeats. Both gate panels remained closed. CPU and Direct3D agreed on
+all 2,750 recorded player updates, including tick and scene numbers and all 13
+recorded waits for title audio. The window presented 4,405 scene frames. This
+route stopped at tick 4556 during the next opponent's update. The earlier route
+to R105 used a different input recording.
+
+在空卡新游戏的轮盘录像中，西街在第 4342 步仍有 8 名敌人存活，第 4361 步记录为
+7 名存活、3 名已击倒。两扇西门均保持关闭。CPU 和 Direct3D 在 2,750 次玩家更新中
+逐项一致，步数、场景编号和标题音频的 13 次等待也吻合。窗口呈现了 4,405 个场景帧。
+这条路线在第 4556 步更新下一名敌人时停下。此前到达 R105 使用的是另一段输入录像。
+
+The same CPU executable passed eight recorded regression cases across R100,
+R101 and R102. A separate R102 window run matched 3,219 inputs and presented
+2,919 scene frames. The ordinary Windows program accepted keyboard movement
+and attacks and exited normally at tick 1867 after presenting 1,699 scene frames.
+The native suite passed 425 tests and the Python suite passed 540.
+
+同一个 CPU 可执行文件通过了 R100、R101 和 R102 的八条输入回放。独立的 R102 窗口
+回放对齐了 3,219 个输入，呈现 2,919 个场景帧。普通 Windows 程序接受键盘移动和攻击，
+呈现 1,699 个场景帧后在第 1867 步正常退出。425 项原生测试与 540 项 Python 测试均通过。
+
 ## Windows keyboard combat and Continue / Windows 键盘战斗与死亡重试
 
 | Route and build / 路线与构建 | Observed endpoint / 实测结果 |

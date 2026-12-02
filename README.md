@@ -2,20 +2,22 @@
 
 [English](#english) · [简体中文](#简体中文)
 
-**Opening fight and Continue / 开场战斗与死亡重试**
+**West street combat and R102 / 西街战斗与 R102**
 
 The ordinary Windows program starts a New Game from an empty card, accepts keyboard
 movement and attacks, and closes normally after 1,699 presented scene frames.
-On a longer recorded controller route, Gene defeats the opening pair and continues
-fighting. CPU and Direct3D match across 2,675 player updates. Starting with a
-zero-keycard R101 save, the Continue menu accepts Yes and returns Gene to the room
-at 100 HP. A wall partly blocks the camera upon re-entry. Continuous progression
-through the west gate and the full campaign remain open. [Tested builds and routes](docs/PROGRESS.md)
+On the empty-card west street route, Gene uses a roulette move after the opening
+fight. The room registers a third defeat at tick 4,361, and its live enemy count
+falls from eight to seven. Both west gate panels remain closed on this route.
+A separate R102 save reproduces 3,219 steps on CPU and Direct3D, with 2,919
+scene frames presented. In R101, Continue restores Gene to 100 HP. The full
+campaign is still in development. [Tested builds and routes](docs/PROGRESS.md)
 
 普通 Windows 程序可从空卡开始新游戏，接受键盘移动和攻击，在呈现 1,699 个场景帧后正常关窗。
-另一路手柄回放中，Gene 击倒开场两敌后继续战斗，CPU 与 Direct3D 的 2,675 次玩家更新一致。
-从 R101 的零钥匙卡存档出发，死亡后可在 Continue 菜单选择 Yes，以 100 HP 回到本房间。
-重新进房时门墙会遮挡镜头。从空卡连续通过西门及全流程通关仍待验证。[各版本与路线实测](docs/PROGRESS.md)
+在空卡开局的西街手柄路线上，Gene 击倒开场两敌后发动轮盘招式。第 4,361 步，房间登记第三次击倒，
+存活敌人从 8 名降到 7 名，这条路线上的两扇西门仍然关闭。另从 R102 存档出发，CPU 和 Direct3D
+逐项对齐了 3,219 步，窗口实际呈现 2,919 个场景帧。R101 的死亡重试可将 Gene 的 HP 恢复到 100。
+完整战役仍在移植中。[各版本与路线实测](docs/PROGRESS.md)
 
 **Playing and saving on Windows / Windows 启动、操作与存读档 · 2026-12-02**
 
