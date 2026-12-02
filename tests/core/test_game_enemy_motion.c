@@ -1149,7 +1149,9 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
  const unsigned queue_rows[]={0x98c,0x98c,0x998,0x9a0,0x9a8};
  const unsigned queue_seq[]={0x320500,0x320580,0x321040,0x322300,0x323600};
  const unsigned queue_groups[]={0x15,0x1f,0x16,0x17,0x18},queue_phases[]={1,1,3,5,7};
- for(unsigned q=0;q<5;++q)for(unsigned trial=0;trial<=20;++trial){
+ for(unsigned q=0;q<5;++q)for(unsigned trial=0;trial<=23;++trial){
+  /* Keep the original 0..20 order; append R102 identity negatives only to group17. */
+  if(trial>=21&&q!=3)continue;
   memcpy(raw,baseline,sizeof(baseline));work.room=0x100;model->script=script;model->native_identity=model;
   enemy->entry.request=request;enemy->entry.resource=original_resource;enemy->entry.published=1;
   enemy->entry.object.view.original_vtable214=0x4479c8;
@@ -1181,6 +1183,17 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
    case 18:motion->complete=0;break;
    case 19:motion->sequence_valid=0;break;
    case 20:word_at(raw+0x548,148);break;
+   case 21:work.room=0x102;enemy->entry.request.entry_number=2;
+      enemy->entry.request.appearance=5;enemy->entry.request.flags=0x10000000u;
+      raw[0x640]=2;raw[0x1650]=5;word_at(raw+0x16c4,0);
+      init->enemy_actors[enemy->entry.slot]=NULL;break;
+   case 22:work.room=0x103;enemy->entry.request.entry_number=2;
+      enemy->entry.request.appearance=5;enemy->entry.request.flags=0x10000000u;
+      raw[0x640]=2;raw[0x1650]=5;word_at(raw+0x16c4,0);break;
+   case 23:work.room=0x102;enemy->entry.request.entry_number=2;
+      enemy->entry.request.appearance=5;enemy->entry.request.flags=0x10000000u;
+      raw[0x640]=2;raw[0x1650]=5;word_at(raw+0x16c4,0);
+      C(!gh_model_open_scr(md0.bytes,md0.size,&model->script));break;
   }
   gh_game_mt_seed_0030f2b0(&init->random,77);const gh_game_mt before=init->random;
   gh_enemy202_move move={.enemy=enemy,.stage=10,.pending_ai_pc=0x2236e8};
@@ -1188,6 +1201,7 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
   move.impact_bindings.storage.effects=effects;
   C(gh_enemy_sequence_effects_0014fb48(&move)!=GH_ACTOR_MOTION_OK);
   if(trial){
+   if(trial==21)init->enemy_actors[enemy->entry.slot]=&enemy->entry.object;
    C(move.frontier==0x14fb48&&!move.death_effect_create.active&&!move.death_effect_cursor);
   }else{
    if(move.frontier!=0x306528)fprintf(stderr,"actor0 queue%02X pc%08X active%u\n",queue_groups[q],move.frontier,move.death_effect_create.active);

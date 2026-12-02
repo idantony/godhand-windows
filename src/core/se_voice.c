@@ -24,7 +24,7 @@
 struct voice {
  const uint8_t *sequence_resource;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
- uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn;
+ uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_local_slide;
  uint8_t sequence_player_deflect;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
@@ -1628,6 +1628,16 @@ static const uint8_t *r100_em0a_slide_actor(const struct voice *v)
  return w(actor+0x214)==0x4479c8&&w(actor+0x16c4)==9?actor:NULL;
 }
 
+/* Both fixed local cues borrow the same authenticated rank1 slide SEQ.
+ * Keep that origin while pending, or after a decoded voice detaches. */
+static int r102_slide_local_origin(const struct voice *v,int16_t bank,int16_t program)
+{
+ return v->sequence_local_slide&&v->requested_bank==bank&&
+    v->requested_program==program&&(program==6||program==0x18)&&
+    (v->model?(gh_enemy_entry_model_is_registered(v->model)&&
+       v->model->enemy_entry->resource.bytes==v->sequence_resource):v->combat_profile);
+}
+
 static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
@@ -1659,7 +1669,8 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
     w(p+32)==0x00010085u&&w(p+36)==0x400&&w(p+40)==0xffff&&!w(p+44)&&
     (!sample||(w(sample)==(program==0xa?0x19130u:0x1bfd0u)&&w(sample+4)==11025&&
       w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
- if(((arena&&arena_state==0x1900&&arena[0x2f6]==1&&!arena[0x2f7])||west_slide)&&
+ if(((arena&&arena_state==0x1900&&arena[0x2f6]==1&&!arena[0x2f7])||west_slide||
+     r102_slide_local_origin(v,bank,program))&&
     em0a_actor_bank(v,bank)&&v->part_index==-1&&v->requested_program==0x18&&program==0x18)
   return h(p)==(unsigned)bank&&h(p+2)==0x18&&w(p+4)==0x02230010u&&
     w(p+8)==0x23c&&w(p+12)==0x00200000u&&
@@ -1668,11 +1679,12 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
     (!sample||(w(sample)==0x1ea40u&&w(sample+4)==16000u&&
       w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
  const uint8_t *actor=r102_em0a_voice_actor(v);
+ const int gate_slide6=program==6&&r102_slide_local_origin(v,bank,program);
  /* Original EM02 row950/954 (SEQ318A00 frame2) retains the live EM0A bank.
   * Only the published charge owner may use its unchanged program6 sample. */
  const int gate_charge=actor&&v->requested_bank==bank&&v->requested_program==6&&program==6&&
     w(actor+0x2f4)==0x00011a00u&&gh_enemy_entry_model_is_registered(v->model);
- const int gate_attack=gate_charge||(actor&&
+ const int gate_attack=gate_slide6||gate_charge||(actor&&
     (((h(actor+0x2f4)==0x1500||h(actor+0x2f4)==0x4400)&&actor[0x2f6]==1&&
       ((v->requested_program==0x2c&&program==0x2c)||
        (v->requested_program==4&&(program==4||program==5))))||
@@ -4529,6 +4541,18 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      (origin->variations?program-origin->source_program<origin->variations:program==origin->source_program)&&
      w(model->root.bytes+0x564)==0x227){
    v->sequence_local_attack=1;v->sequence_resource=origin->resource;
+  }
+  if(resolved_origin&&origin&&part==-1&&origin->source_bank==1&&
+     origin->source_program==program&&(program==6||program==0x18)&&
+     !origin->source_flags&&!origin->variations&&
+     origin->record_index==(program==6?0u:3u)&&r102_em0a_voice_actor(v)&&
+     w(model->root.bytes+0x2f4)==0x00011900u&&
+     gh_enemy_entry_model_is_registered(model)&&
+     origin->resource==model->enemy_entry->resource.bytes&&
+     origin->resource_bytes==model->enemy_entry->resource.file_extent&&
+     origin->resource_bytes>=0x998&&
+     origin->sequence_offset==w(origin->resource+0x990)){
+   v->sequence_local_slide=1;v->sequence_resource=origin->resource;
   }
   /* 2CE588 can prime a last-frame cue after the actor has selected its next motion. */
   if(bank==1&&program==17&&part==-1){
