@@ -185,12 +185,20 @@ typedef struct {
  gh_motion_sound_request request;
  uint32_t handle;
  unsigned calls;
+ int require_registered_proof;
 } square4_sequence_sound;
 static gh_actor_motion_status square4_sequence_consumer(void *opaque,
  const gh_motion_sound_request *request,uint32_t *handle,uint32_t *frontier)
 {
  square4_sequence_sound *p=opaque;
  p->request=*request;++p->calls;
+ if(p->require_registered_proof){
+  gh_sequence_sound_proof proof;C(gh_enemy_entry_model_is_registered(request->model)&&
+    gh_actor_motion_sequence_sound_proof(request,&proof));
+  gh_motion_sound_request copy=*request;uint32_t rejected=0,pc=0;
+  C(gh_actor_attached_sound_motion(p->source,&copy,&rejected,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    !rejected&&pc==0x2cbf78);
+ }
  const gh_actor_motion_status status=gh_actor_attached_sound_motion(p->source,request,handle,frontier);
  if(!status)p->handle=*handle;
  return status;
@@ -1297,15 +1305,31 @@ int main(int argc,char **argv)
    if(spawn&&!req.entry_number)break;
   }
   C(physical<64&&req.object_kind==0x202&&req.dependency_kind==0x20a&&req.appearance==3);
-  C(!gh_enemy202_allocate_003130e0(&enemy,heap,&work,&original)&&original);
-  memcpy(enemy.view.bytes+0x2fe,&req.object_kind,2);memcpy(enemy.view.bytes+0x564,&req.dependency_kind,4);
-  memcpy(enemy.view.bytes+0x640,&(uint16_t){0},2);enemy.view.bytes[0x1650]=3;
-  memcpy(enemy.view.bytes+0x16c4,&(uint32_t){9},4);
-  C(!gh_enemy_model_initialize_00208268(&model,&enemy.view,&resource,&work,&pools,heap,&fog,
-    GH_STATIC_BINARY32_REFERENCE,&original)&&original);
+  /* Enter the real EMS request through native publication and resource
+   * ownership, rather than lending an unregistered stand-alone model. */
+  gh_game_init_state *slide_init=calloc(1,sizeof(*slide_init));C(slide_init);
+  gh_game_init_state_initialize(slide_init);C(!gh_game_enemy_reset_00290230(slide_init));
+  gh_stage_slots slide_global_slots={0},slide_room_slots={0};gh_game_objects *slide_global,*slide_objects;
+  C(!gh_game_objects_create(&slide_global_slots,0,&slide_global)&&!gh_game_objects_create(&slide_room_slots,1,&slide_objects));
+  C(!gh_stage_slots_reset(&slide_global_slots,heap)&&!gh_stage_slots_reset(&slide_room_slots,heap));
+  int slide_added;C(!gh_game_objects_add_pinned_001fece0(slide_objects,0x202,resource_bytes,em_bytes,&slide_added)&&slide_added);
+  C(!gh_game_objects_set_file_extent(slide_objects,0x202,resource_bytes,em_bytes));
+  uint8_t slide_scenario=0,slide_serial=255;
+  gh_enemy_entry slide_entry={0};gh_enemy_entry_bindings slide_binding={.init=slide_init,.pools=&pools,
+   .global_objects=slide_global,.room_objects=slide_objects,.work=&work,.room_heap=heap,.packet_heap=heap,
+   .fog_rgb=&fog,.save=save,.scenario14=&slide_scenario,.factory_serial=&slide_serial,.policy=GH_STATIC_BINARY32_REFERENCE};
+  const uint32_t slide_sound_flags=word((uint8_t *)&work+0x5e4);
+  memcpy((uint8_t *)&work+0x5e4,&(uint32_t){slide_sound_flags|0x20000000u},4);
+  C(gh_enemy_entry_002905d0(&slide_entry,&slide_binding,&req,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&
+    slide_entry.frontier==0x28ebf0&&slide_entry.published&&!original);
+  memcpy((uint8_t *)&work+0x5e4,&slide_sound_flags,4);
+gh_game_title_player *slide_actor=&slide_entry.object;
+  gh_enemy_model *slide_model=&slide_entry.initialize.model;
+  C(gh_enemy_entry_model_is_registered(&slide_model->model));
+  memcpy(slide_actor->view.bytes+0x16c4,&(uint32_t){9},4);
   gh_bundle_entry md2;C(!gh_enemy_bundle_find(resource_bytes,em_bytes,"MD",2,&md2)&&
-    model.model.script.bytes==md2.bytes&&model.model.script.size==md2.size);
-  memcpy(enemy.view.alias_f0,anchor,sizeof(anchor));store(enemy.view.bytes+0x5a8,1);
+    slide_model->model.script.bytes==md2.bytes&&slide_model->model.script.size==md2.size);
+  memcpy(slide_actor->view.alias_f0,anchor,sizeof(anchor));store(slide_actor->view.bytes+0x5a8,1);
   C(!gh_enemy_se_request_002cb278(banks,&work,0x20a,&bank)&&bank>=1);
   int ready=0;for(unsigned i=0;i<16&&!ready;++i){
    C(!gh_dvd_pump(&dvd)&&!gh_enemy_se_banks_update_002cf440(banks)&&!gh_enemy_se_ready_002cb778(banks,bank,&ready));
@@ -1330,13 +1354,13 @@ int main(int argc,char **argv)
    {0x320580,10,1,6,6,5,11025,0xbbb0},{0x320580,14,1,0x8d,0x8d,92,16000,0x95340},
    {0x320580,36,1,0x11,0x11,12,16000,0x5be0},{0x320580,39,1,0x18,0x18,16,16000,0x1ea40},
    {0x322300,12,5,0xb4,0xb4,108,16000,0xe6d0},{0x323600,13,7,0xb4,0xb4,108,16000,0xe6d0}};
-  const gh_title_player_view root=model.model.root;uint8_t *actor=enemy.view.bytes;
-  uint8_t *saved=malloc(enemy.view.size);C(saved);memcpy(saved,actor,enemy.view.size);
+  const gh_title_player_view root=slide_model->model.root;uint8_t *actor=slide_actor->view.bytes;
+  uint8_t *saved=malloc(slide_actor->view.size);C(saved);memcpy(saved,actor,slide_actor->view.size);
   const uint8_t saved_phase=work.phase569;work.phase569=2;
   for(unsigned trial=0;trial<23;++trial){
    const unsigned which=trial<6?trial:3;const int local_cue=which==0||which==2||which==3;
    const int16_t selected_bank=local_cue?(int16_t)bank:0;
-   memcpy(actor,saved,enemy.view.size);model.model.root=root;work.room=0x100;
+   memcpy(actor,saved,slide_actor->view.size);slide_model->model.root=root;work.room=0x100;
    memcpy(actor+0x2f4,&(uint32_t){0x1900u|(uint32_t)cues[which].phase<<16},4);
    memcpy(actor+0x54a,&(uint16_t){148},2);store(actor+0x5a8,1);store(actor+0x430,cues[which].frame);
    store(actor+0x41c,-1);store(actor+0x444,1);store(actor+0x3a8,1);store(actor+0x440,1);
@@ -1355,23 +1379,24 @@ int main(int argc,char **argv)
    if(trial==11)memcpy(actor+0x16c4,&(uint32_t){8},4);
    if(trial==12)memcpy(actor+0x564,&(uint32_t){0x200},4);
    if(trial==13)memcpy(actor+0x2fe,&(uint16_t){0x203},2);
-   if(trial==14)model.model.root.original_vtable214=0x41d220;
+   if(trial==14)slide_model->model.root.original_vtable214=0x41d220;
    if(trial==15)memcpy(actor+0x214,&(uint32_t){0x4479c0},4);
    if(trial==16)actor[0x2f6]=0;
    if(trial==17)actor[0x2f6]=2;
    if(trial==18)actor[0x2f7]=1;
    if(trial==19)memcpy(actor+0x2f4,&(uint16_t){0x1500},2);
-   if(trial==20)model.model.root.size=0x16c7;
+   if(trial==20)slide_model->model.root.size=0x16c7;
    if(trial==21)row[16]^=1;
    if(trial==6||trial==22)memcpy((uint8_t *)sample.data,&(uint32_t){cues[which].offset+16},4);
    C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
    gh_game_mt_seed_0030f2b0(&random,123);expected=random;
    gh_frame_random frame={.auxiliary_word=103,.policy=GH_FRAME_CHOP_REFERENCE},before_frame=frame;
-   square4_sequence_sound sink={.source=&source};uint32_t pc=0;const unsigned before=submissions;
+   square4_sequence_sound sink={.source=&source,.require_registered_proof=1};uint32_t pc=0;const unsigned before=submissions;
    if(trial<8){
-    gh_actor_motion sequence={.b={.model=&model.model,.resource=resource_bytes,.resource_bytes=em_bytes,.work=&work,
+    gh_actor_motion sequence={.b={.model=&slide_model->model,.resource=resource_bytes,.resource_bytes=em_bytes,.work=&work,
       .sound=square4_sequence_consumer,.sound_context=&sink,.sequence_random=&frame},.sequence_offset=cues[which].seq,
       .bound=1,.complete=1,.sequence_valid=1};
+    slide_model->model.motion_owner=&sequence;
     gh_actor_motion_status status=gh_actor_motion_sequence_002c7fd0(&sequence,1,GH_STATIC_BINARY32_REFERENCE,&pc);
     if(trial==6){
      C(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x35fc&&!sink.handle&&sequence.sequence_pending==4&&submissions==before);
@@ -1401,19 +1426,21 @@ int main(int argc,char **argv)
    }else{
     /* Hold the genuinely resolved SES bank fixed while falsifying one owner
      * field; another dependency's legitimate disabled cue is not this test. */
-    gh_motion_sound_request cue={.model=&model.model,.actor=&model.model.root,.bank=(int16_t)bank,.program=0x18};uint32_t handle=0;
+    gh_motion_sound_request cue={.model=&slide_model->model,.actor=&slide_model->model.root,.bank=(int16_t)bank,.program=0x18};uint32_t handle=0;
     const gh_actor_motion_status status=registry_motion(&source,&cue,&handle,&pc);
     if(status!=GH_ACTOR_MOTION_UNSUPPORTED)fprintf(stderr,"slide local18 negative%u status%u pc%08X\n",trial,(unsigned)status,pc);
     C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&pc&&submissions==before);
    }
    memcpy(row,saved_row,48);memcpy((uint8_t *)sample.data,&cues[which].offset,4);
    C(!memcmp(&random,&expected,sizeof(random))&&!memcmp(&frame,&before_frame,sizeof(frame)));
-   C(!gh_actor_attached_sound_abort(&source)&&!model.model.sound_borrowers&&stops==submissions);
+   C(!gh_actor_attached_sound_abort(&source)&&!slide_model->model.sound_borrowers&&stops==submissions);
   }
-  model.model.root=root;memcpy(actor,saved,enemy.view.size);free(saved);work.phase569=saved_phase;
-  free(local);free(core);C(!gh_enemy_model_release_prefix(&model)&&!gh_game_title_player_release(&enemy));
+  slide_model->model.root=root;memcpy(actor,saved,slide_actor->view.size);free(saved);work.phase569=saved_phase;
+  free(local);free(core);C(!gh_enemy_entry_abort_prefix(&slide_entry));
+  gh_game_objects_destroy(slide_objects);gh_game_objects_destroy(slide_global);free(slide_init);
+
   bank=saved_bank;resolved=saved_resolved;
-  puts("PASS DERIVED original R1000 EM02 MD2 slide six SEQ cues/SES PCM, dependency bank, no cue MT, local18 sample retry/transition and fifteen exclusions; not a native replay claim");
+  puts("PASS registered original R1000 EM02 MD2 slide six SEQ cues/host/SES PCM, copied request rejection, dependency bank, no cue MT, local18 retry/transition and fifteen direct exclusions; entry prefix, not action replay");
  }
 
  /* Actual R105 stamp2 is authored as EM00 and exchanges to EM27 at Init. */
@@ -1890,6 +1917,8 @@ int main(int argc,char **argv)
    gh_actor_motion sequence={.b={.model=&player_model,.resource=player_data,.resource_bytes=player_bytes,
     .work=&work,.sound=square4_sequence_consumer,.sound_context=&sink,.sequence_random=&frame_random},
     .sequence_offset=combos[combo].seq[0],.bound=1,.complete=1,.sequence_valid=1};
+   C(!gh_motion_open_mtb3(player_data,player_bytes,combos[combo].mtb,&sequence.motion));
+   player_model.motion_owner=&sequence;
    const unsigned before=submissions;uint32_t pc=0;
    gh_actor_motion_status status;
    if(trial<3){

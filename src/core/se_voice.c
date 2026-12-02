@@ -4670,7 +4670,10 @@ gh_voice_status gh_se_voice_request_attached_sequence_resolved(gh_se_voice_engin
  int valid=gh_actor_motion_sequence_sound_proof(request,&proof)&&proof.model==model&&
     proof.program==program&&request&&
     ((part==-1&&!request->part)||(part>=0&&(uint32_t)part<model->part_count&&request->part==model->parts+part));
- if(valid&&proof.bank==1&&proof.source_bank==1&&banks){
+ /* Canonical AA/AE steps may normalize CORE bank0 into logical bank1.
+  * Resolve that bank through the same registered actor mapping as native
+  * source-bank1 records; source_bank remains intact for descriptor guards. */
+ if(valid&&proof.bank==1&&banks){
   int32_t actual=-1;
   if(!s||!gh_enemy_se_banks_uses_registry(banks,s->registry)||
      gh_enemy_se_resolve_002cb418(banks,w(model->root.bytes+0x564),&actual)||actual!=bank){
