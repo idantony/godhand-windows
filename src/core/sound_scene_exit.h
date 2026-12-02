@@ -17,6 +17,7 @@ gh_sound_exit_status gh_sound_scene_exit_bind(gh_sound_scene_exit *,gh_sound_sce
 gh_sound_exit_status gh_sound_scene_exit_begin_002caa00(gh_sound_scene_exit *);
 /* 2CA040 through 2CB070. Later driver drain and bank reset have separate owners. */
 gh_sound_exit_status gh_sound_shutdown_release_linked(gh_sound_scene_exit *);
+gh_sound_exit_status gh_sound_heap_close_002cd780(gh_sound_scene_exit *,uint32_t original_heap);
 /* Exact original boolean; no elapsed frames, SE/BGM pumping or forced EOS. */
 typedef struct {int bgm_ready;uint32_t se_nodes;} gh_sound_exit_observation;
 /* Read-only observation of the same live conditions; does not pump audio. */

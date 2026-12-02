@@ -22,7 +22,7 @@ typedef struct gh_sound_control {uint32_t flags_ac,flags_b0;int32_t bgm_state_13
  uint32_t previous_mask54,event_mask58,base_mask5c;
  uint32_t listener_position_c0[4],listener_matrix_d0[16];
  int32_t listener_mode110;void *ts_head2c;
- uint32_t unload_a4,field30,field_a8;gh_sound_heap_registry_owner room_heaps[2];
+ uint32_t unload_a4,field30,field_a8;gh_sound_heap_registry_owner room_heaps[2],startup_heap;
  /* ONE actual160..1DF ring and1E0 index. SupportedSE variants currently0. */
  gh_sound_recent recent[16];int32_t recent_pos;uint8_t recent_initialized;
  /* Canonical dynamic subset of original+3C cSeData table; no second sample registry. */

@@ -41,6 +41,7 @@ gh_voice_status gh_sound_control_from_startup(gh_sound_control *s,gh_disc *d,con
   for(unsigned i=0;i<3;i++){uint32_t self;error=initial_word(d,globals[i]+0x380,&self);if(error)return error;if(self)return GH_VOICE_UNSUPPORTED;}
   candidate.room_heaps[0]=(gh_sound_heap_registry_owner){registry,0x6036a0,1,0};
   candidate.room_heaps[1]=(gh_sound_heap_registry_owner){registry,0x603310,1,0};
+  candidate.startup_heap=(gh_sound_heap_registry_owner){registry,0x602f80,1,0};
  }
  /* Validate decisive actualboot instructions before applying postconstructor
   * values that differ from ELF BSS. Constants are primarycode signatures,

@@ -66,6 +66,35 @@ static gh_sound_exit_status release_bank(gh_sound_scene_exit*s,int16_t bank){
   * bank unregister/IOP consequences remain precise2CBE68 unsupported above. */
  e=gh_audio_release_bank(s->scene->registry,bank);if(e)return bad(s,0x2cf310,e,GH_SOUND_EXIT_NATIVE);return GH_SOUND_EXIT_OK;
 }
+gh_sound_exit_status gh_sound_heap_close_002cd780(gh_sound_scene_exit *s,uint32_t original_heap)
+{
+ if(!valid(s))return GH_SOUND_EXIT_ARGUMENT;
+ gh_sound_control *control=s->scene->control;
+ gh_sound_heap_registry_owner *owner;
+ switch(original_heap){
+  case 0x6036a0:owner=&control->room_heaps[0];break;
+  case 0x603310:owner=&control->room_heaps[1];break;
+  case 0x602f80:owner=&control->startup_heap;break;
+  default:return bad(s,0x2cd780,0,GH_SOUND_EXIT_ARGUMENT);
+ }
+ if(!owner->identity_verified||owner->registry!=s->scene->registry||owner->original_global!=original_heap)
+  return bad(s,0x2cd780,0,GH_SOUND_EXIT_ARGUMENT);
+ /* cSeData_SelectHeap maps CORE/PL00 to the persistent heap. Its other
+  * two heaps have distinct bank sets and can close at normal room exit. */
+ for(int16_t bank=0;bank<48;++bank){
+  uint32_t belongs=0x603310;
+  if(bank==0||bank==3)belongs=0x602f80;
+  else if(bank==1||(bank>=7&&bank<=13)||(bank>=16&&bank<=19))belongs=0x6036a0;
+  if(belongs!=original_heap)continue;
+  gh_sound_span programs,system,samples,afd;
+  gh_audio_status status=gh_audio_bank_views(owner->registry,bank,&programs,&system,&samples,&afd);
+  if(status==GH_AUDIO_OK)return bad(s,0x2cd890,bank,GH_SOUND_EXIT_UNSUPPORTED);
+  if(status!=GH_AUDIO_NOT_FOUND)return bad(s,0x2cd780,status,GH_SOUND_EXIT_NATIVE);
+ }
+ owner->closed=1;s->frontier=0;s->detail=0;
+ return GH_SOUND_EXIT_OK;
+}
+
 gh_sound_exit_status gh_sound_scene_exit_finalize_002ca910(gh_sound_scene_exit*s){
  static const int16_t banks[12]={1,7,8,9,10,11,12,13,16,17,18,19};
  if(!valid(s)||!s->begun)return GH_SOUND_EXIT_ARGUMENT;s->frontier=0;
@@ -73,14 +102,10 @@ gh_sound_exit_status gh_sound_scene_exit_finalize_002ca910(gh_sound_scene_exit*s
  if(s->final_stage==0){s->scene->control->flags_b0&=0xff7fffffu;s->scene->control->flags_ac&=0xff7fffffu;
   gh_sound_exit_status e=release_bank(s,2);if(e)return e;s->scene->bank2=(gh_audio_token){0};s->final_stage=1;}
  if(s->final_stage==1){for(unsigned i=0;i<12;i++){gh_sound_exit_status e=release_bank(s,banks[i]);if(e)return e;}s->final_stage=2;}
- while(s->final_stage<4){unsigned index=s->final_stage-2;gh_sound_heap_registry_owner*heap=&s->scene->control->room_heaps[index];
-  uint32_t expected=index?0x603310:0x6036a0;
-  if(!heap->identity_verified||heap->registry!=s->scene->registry||heap->original_global!=expected)return bad(s,0x2cd780,0,GH_SOUND_EXIT_ARGUMENT);
-  for(int16_t bank=0;bank<48;bank++){int listed=bank==1||(bank>=7&&bank<=13)||(bank>=16&&bank<=19);int belongs=index?(bank!=0&&bank!=3&&!listed):listed;
-   if(belongs){gh_sound_span a,b,c,d;gh_audio_status e=gh_audio_bank_views(s->scene->registry,bank,&a,&b,&c,&d);
-    if(e==GH_AUDIO_OK)return bad(s,0x2cd890,bank,GH_SOUND_EXIT_UNSUPPORTED);
-    if(e!=GH_AUDIO_NOT_FOUND)return bad(s,0x2cd780,e,GH_SOUND_EXIT_NATIVE);}
-  }heap->closed=1;s->final_stage++;
+ while(s->final_stage<4){
+  gh_sound_exit_status e=gh_sound_heap_close_002cd780(s,s->final_stage==2?0x6036a0:0x603310);
+  if(e)return e;
+  s->final_stage++;
  }
  if(s->final_stage==4){gh_bgm_status e=gh_bgm_requests_scene_exit_finalize(s->bgm);if(e)return bad(s,gh_bgm_requests_frontier(s->bgm),e,GH_SOUND_EXIT_NATIVE);s->final_stage=5;}
  s->scene->control->unload_a4=0;s->scene->ready=0;s->frontier=0;return GH_SOUND_EXIT_OK;

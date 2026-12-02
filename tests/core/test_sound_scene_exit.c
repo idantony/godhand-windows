@@ -68,6 +68,11 @@ int main(int argc,char**argv){
  C(!scene.seh.bytes&&!scene.bmh.bytes&&!scene.ts.bytes&&control.ts_head2c==&scene.ts_rows[0]);
  C(!gh_bgm_event_set_002d15a8(bgm,0,0,0)&&gh_bgm_requests_active(bgm)==1);
  C(!gh_sound_shutdown_release_linked(&state)&&!gh_bgm_requests_active(bgm)&&!gh_heap_used(h));
+ C(gh_sound_heap_close_002cd780(&state,0x602f80)==GH_SOUND_EXIT_UNSUPPORTED&&state.detail==0&&!control.startup_heap.closed);
+ C(!gh_audio_release_bank(r,0));
+ C(gh_sound_heap_close_002cd780(&state,0x602f80)==GH_SOUND_EXIT_UNSUPPORTED&&state.detail==3&&!control.startup_heap.closed);
+ C(!gh_audio_release_bank(r,3)&&!gh_sound_heap_close_002cd780(&state,0x602f80)&&control.startup_heap.closed);
+ C(!gh_sound_heap_close_002cd780(&state,0x602f80));
  gh_bgm_requests_destroy(bgm);gh_se_voice_destroy(voices);gh_audio_output_destroy(out);C(!gh_heap_used(h)&&!gh_heap_destroy(h));gh_audio_registry_destroy(r);gh_disc_close(d);
  puts("PASS real muted BGM/PCM pending cancel, exact preserved fade/countdown/ready predicate, actual bank2 release/native registry heap closure and preserved parent banks");return 0;
 }
