@@ -96,19 +96,42 @@ def export(proof_path, output, layer, scene):
     else:
         serial, raw = late_replay_capture(proof, proof_path.resolve().parent, layer, scene)
 
-    stride = WIDTH * 4
-    pixels = bytearray(HEIGHT * (1 + WIDTH * 3))
-    for y in range(HEIGHT):
-        row = raw[y * stride:(y + 1) * stride]
-        first = y * (1 + WIDTH * 3) + 1
-        for channel in range(3):
-            pixels[first + channel:first + WIDTH * 3:3] = row[channel::4]
-    header = struct.pack(">IIBBBBB", WIDTH, HEIGHT, 8, 2, 0, 0, 0)
-    png = (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", header)
-           + png_chunk(b"IDAT", zlib.compress(pixels, 9)) + png_chunk(b"IEND", b""))
+    png = rgba_png(raw, WIDTH, HEIGHT)
     with output.open("xb") as stream:
         stream.write(png)
     return serial, hashlib.sha256(png).hexdigest()
+
+
+def rgba_png(raw, width, height):
+    if type(width) is not int or type(height) is not int or not 0 < width <= 4096 or not 0 < height <= 4096 or len(raw) != width * height * 4:
+        raise ValueError("Invalid RGBA dimensions/size")
+    stride = width * 4
+    pixels = bytearray(height * (1 + width * 3))
+    for y in range(height):
+        row = raw[y * stride:(y + 1) * stride]
+        first = y * (1 + width * 3) + 1
+        for channel in range(3):
+            pixels[first + channel:first + width * 3:3] = row[channel::4]
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", header)
+            + png_chunk(b"IDAT", zlib.compress(pixels, 9)) + png_chunk(b"IEND", b""))
+
+
+def export_backbuffer(proof_path, output):
+    proof = json.loads(proof_path.read_text(encoding="utf-8"))
+    token = proof.get("token")
+    if (proof.get("status") != "captured" or proof.get("source") != "swapchain-backbuffer-before-present"
+            or type(token) is not int or not 0 < token <= 2**64-1
+            or proof_path.name != f"backbuffer-{token}.json" or proof.get("format") != "RGBA8"
+            or type(proof.get("present_serial")) is not int or proof["present_serial"] <= 0):
+        raise ValueError("Invalid backbuffer capture provenance")
+    raw = proof_path.with_suffix(".rgba").read_bytes()
+    if type(proof.get("bytes")) is not int or proof["bytes"] != len(raw):
+        raise ValueError("Backbuffer byte count differs")
+    png = rgba_png(raw, proof.get("width"), proof.get("height"))
+    with output.open("xb") as stream:
+        stream.write(png)
+    return token, hashlib.sha256(raw).hexdigest(), hashlib.sha256(png).hexdigest()
 
 
 def main():
@@ -116,9 +139,16 @@ def main():
     parser.add_argument("--proof", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--layer", choices=("composite", "world"), default="composite")
+    parser.add_argument("--window-backbuffer", action="store_true", help="Export an opt-in actual swapchain capture; no presented-screen claim")
     parser.add_argument("--scene", type=int, help="Default is the latest nonblack presented scene")
     args = parser.parse_args()
     try:
+        if args.window_backbuffer:
+            if args.scene is not None or args.layer != "composite":
+                raise ValueError("Backbuffer mode does not accept scene/layer selection")
+            token, raw_sha, sha256 = export_backbuffer(args.proof, args.output)
+            print(f"Backbuffer token {token}, raw SHA256 {raw_sha}, PNG SHA256 {sha256}")
+            return
         scene, sha256 = export(args.proof, args.output, args.layer, args.scene)
     except (OSError, KeyError, TypeError, ValueError) as error:
         parser.exit(1, f"{error}\n")
