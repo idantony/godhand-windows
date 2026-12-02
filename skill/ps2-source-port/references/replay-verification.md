@@ -216,3 +216,23 @@ The result lists the matched prefix and observed stop separately for every
 route. A successfully executed player-update replay can still disagree on
 health, input or timing. Check the aggregate exit status and the individual
 comparison logs. GPU presentation needs its own device evidence.
+
+### Scene exits that depend on audio completion
+
+When two runs first disagree on a room transition, compare their room and
+main-state fields before comparing the first player update or RNG. A hardware
+audio callback can become ready on a different host tick even with identical
+input, movie reads and RNG. At the original wait call, record the host tick,
+room pair, call context, physical device state and result exposed to gameplay.
+Replay may hold an early success until its recorded poll. If the device is
+still busy at the required release, retain the failed run and its actual
+device state. Verify the host consumed the intended schedule and compare the
+gameplay prefix again. A rendered device run provides independent evidence.
+
+In this project, CPU and device QA record `QA_SOUND_EXIT_WAIT` at the scene
+exit and report consumption at shutdown. For an older R100 recording,
+`replay-r100-newgame-cpu-case.py --sound-exit-reference DONOR` accepts a
+measured recording after an exact comparison of movie reads and every startup
+state field through entry into R100. The launch identifies the measurement
+source. The old recording supplies gameplay timing, while its original device
+readiness stays unknown. These title states and tick offsets are game-specific.
