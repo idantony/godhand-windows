@@ -1351,14 +1351,9 @@ static int registered_default_counter_owner(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
-    const uint8_t *p=enemy->entry.object.view.bytes;
-    const uint32_t dependency=word(p+0x564),power=word(body->bytes+0x4c);
+    const uint32_t power=word(body->bytes+0x4c);
     const unsigned program=half(body->bytes+0x44);
-    return dependency>=0x200&&dependency<=0x203&&
-        enemy->entry.request.object_kind==0x202&&
-        p[0x1650]==enemy->entry.request.appearance&&
-        gh_enemy_entry_model_is_registered(model)&&enemy->motion.motion.b.model==model&&
-        enemy->entry.object.view.original_vtable214==model->root.original_vtable214&&
+    return gh_enemy_entry_model_is_default_counter(model)&&enemy->motion.motion.b.model==model&&
         player->size>=0x1684&&player->original_vtable214==0x41d220&&
         word(player->bytes+0x214)==0x41d220&&half(player->bytes+0x2fe)==0x100&&
         half(body->bytes+0x46)==7&&!word(body->bytes+0x40)&&word(body->bytes+0x60)==3&&

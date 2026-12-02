@@ -4294,10 +4294,100 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
  puts("PASS counter69 retained real Square ledgers:33HP restore before cue, exact timer1103237182/flags,1+1MT, half/byte reset widths, no replayed HP/Heat/MT after pause,0MT expired6F and320 strict rejects");return 0;
 }
 
+static int check_registered_counter_move(gh_enemy_actor *enemy,gh_game_title_player *player,
+ const uint8_t *elf,size_t elf_size,const gh_object_opacity_environment *opacity,
+ const gh_scene_nearcheck *navigation)
+{
+ gh_actor_model *model=&enemy->entry.initialize.model.model;
+ gh_actor_motion saved_motion=enemy->motion.motion;
+ uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
+ CHECK(gh_enemy_entry_model_is_default_counter(model));
+ uint8_t *saved=malloc(enemy->entry.object.view.size),*parts=malloc(model->part_count*0x220);
+ CHECK(saved&&parts);memcpy(saved,e,enemy->entry.object.view.size);
+ for(unsigned i=0;i<model->part_count;++i)memcpy(parts+i*0x220,model->parts[i].bytes,0x220);
+ const gh_game_mt saved_random=enemy->entry.b.init->random;
+ gh_actor_model *identity=model->native_identity;model->native_identity=NULL;
+ CHECK(!gh_enemy_entry_model_is_default_counter(model));model->native_identity=identity;
+ const uint8_t extent_known=enemy->entry.resource.file_extent_known;
+ const size_t extent=enemy->entry.resource.file_extent;
+ enemy->entry.resource.file_extent_known=0;CHECK(!gh_enemy_entry_model_is_default_counter(model));
+ enemy->entry.resource.file_extent_known=extent_known;
+ enemy->entry.resource.file_extent=enemy->entry.resource.size+1;
+ CHECK(!gh_enemy_entry_model_is_default_counter(model));enemy->entry.resource.file_extent=extent;
+ for(unsigned mirror=0;mirror<2;++mirror)for(unsigned entry_phase=0;entry_phase<=2;entry_phase+=2){
+  memcpy(e,saved,enemy->entry.object.view.size);enemy->motion.motion=saved_motion;
+  for(unsigned i=0;i<model->part_count;++i)memcpy(model->parts[i].bytes,parts+i*0x220,0x220);
+  memcpy(e+0x2f4,&(uint32_t){0x01006900u|(entry_phase<<16)},4);e[0x17c3]=(uint8_t)mirror;
+  if(mirror){
+   const gh_actor_motion_bindings *binding=&enemy->motion.motion.b;
+   const size_t row=entry_phase?0x3a4:0x39c;
+   const size_t motion=word(enemy->entry.resource.bytes+row),candidate=word(enemy->entry.resource.bytes+row+4);
+   CHECK(gh_actor_motion_parameters_supported(binding,motion,candidate,0,entry_phase?10:3,2));
+   CHECK(!gh_actor_motion_parameters_supported(binding,motion,candidate+4,0,entry_phase?10:3,2)&&
+     !gh_actor_motion_parameters_supported(binding,motion,candidate,0,entry_phase?3:10,2)&&
+     !gh_actor_motion_parameters_supported(binding,motion,candidate,0x3f800000,entry_phase?10:3,2));
+   e[0x17c3]=0;CHECK(!gh_actor_motion_parameters_supported(binding,motion,candidate,0,entry_phase?10:3,2));
+   e[0x17c3]=1;
+  }
+  /* These are valid original component inputs, not edits to a live replay.
+   * No held weapon or override/hazard is invented for this ordinary owner. */
+  CHECK(!word(e+0x6f0)&&!word(e+0x708));
+  memcpy(p+0x630,player->view.alias_f0,12);
+  gh_game_mt_seed_0030f2b0(&enemy->entry.b.init->random,77);
+  unsigned frames=0,opening=0,exit=0;const uint32_t hp=word(e+0x548);
+  for(;frames<160&&death_half(e+0x2f4)==0x6900;++frames){
+   gh_enemy202_move move={0};
+   CHECK(!gh_enemy202_move_bind_opacity(&move,opacity)&&
+     !gh_enemy202_move_bind_navigation(&move,navigation)&&
+     !gh_enemy202_move_bind_player_aux_698(&move,NULL));
+   move.stage=3;
+   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+   if(status){fprintf(stderr,"registered counter Move mirror%u entry%u frame%u pc%08X stage%u cursor%u mode%08X motion%zx seq%zx flags%u\n",
+     mirror,entry_phase,frames,move.frontier,move.stage,move.substate67_stage,word(e+0x2f4),
+     enemy->motion.motion.motion.offset,enemy->motion.motion.sequence_offset,enemy->motion.motion.flags);}
+   CHECK(!status&&!move.frontier&&move.original_returned&&word(e+0x548)==hp);
+   if(move.substate67_motion.active){
+    const size_t row=move.substate67_motion.blend_frames==3?0x39c:0x3a4;
+    CHECK(move.substate67_motion.start_frame_bits==0&&move.substate67_motion.release_previous&&
+      move.substate67_motion.flags==(mirror?2u:0u)&&
+      move.substate67_motion.motion_offset==word(enemy->entry.resource.bytes+row)&&
+      move.substate67_motion.candidate_offset==word(enemy->entry.resource.bytes+row+4));
+    if(row==0x39c)++opening;else ++exit;
+   }
+  }
+  CHECK(frames&&frames<160&&death_half(e+0x2f4)!=0x6900);
+  CHECK(entry_phase?exit>0:opening>0);
+  fprintf(stderr,"registered counter Move complete mirror%u entry%u frames%u opening%u exit%u mode%08X RNG%u\n",
+    mirror,entry_phase,frames,opening,exit,word(e+0x2f4),enemy->entry.b.init->random.index);
+ }
+ /* The two unported original weapon cleanup calls remain strict and
+  * resumable after the real bind/two draws; no synthetic release succeeds. */
+ for(unsigned which=0;which<2;++which){
+  memcpy(e,saved,enemy->entry.object.view.size);enemy->motion.motion=saved_motion;
+  for(unsigned i=0;i<model->part_count;++i)memcpy(model->parts[i].bytes,parts+i*0x220,0x220);
+  memcpy(e+0x2f4,&(uint32_t){0x01006900},4);e[0x17c3]=0;
+  memcpy(e+(which?0x708:0x6f0),&(uint32_t){1},4);
+  gh_game_mt_seed_0030f2b0(&enemy->entry.b.init->random,77);
+  gh_game_mt expected=enemy->entry.b.init->random;uint32_t draw;
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
+  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x23afd8};
+  const uint32_t frontier=which?0x1d05c0:0x1d04d0;
+  CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&move.frontier==frontier&&
+    !memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected)));
+  CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&move.frontier==frontier&&
+    !memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected)));
+ }
+ memcpy(e,saved,enemy->entry.object.view.size);enemy->motion.motion=saved_motion;
+ for(unsigned i=0;i<model->part_count;++i)memcpy(model->parts[i].bytes,parts+i*0x220,0x220);
+ enemy->entry.b.init->random=saved_random;free(saved);free(parts);
+ puts("PASS actual registered counter owner: full69 opening/turn/sample/root impulse/timer/exit decision, canonical39C+3A4 rows, variants1+mirror0/2 and original release/HP ownership");return 0;
+}
+
 /* Exercise the second real species/owner, not a forged stamp on EM02. */
 static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_player *player,
  const gh_hitarea_object give[5],gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,
- const uint8_t *elf,size_t elf_size)
+ const uint8_t *elf,size_t elf_size,const gh_object_opacity_environment *opacity,
+ const gh_scene_nearcheck *navigation)
 {
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
  gh_hitarea_object *body=&enemy->hitareas.units[0];gh_game_init_state *init=enemy->entry.b.init;
@@ -4372,6 +4462,11 @@ static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_pla
       cue.attempts==2&&death_half(e+0x54a)==39&&word(e+0x173c)==timer&&
       word(e+0x17c4)==UINT32_MAX&&!death_half(e+0x17c8)&&e[0x17bf]==draw[4]%3u&&
       !memcmp(&expected,&init->random,sizeof(expected)));
+    if(producer==1&&!pose){
+     enemy->motion.motion.b.sound=sound;enemy->motion.motion.b.sound_context=sound_context;
+     memcpy(player->view.alias_f0,location,12);
+     CHECK(!check_registered_counter_move(enemy,player,elf,elf_size,opacity,navigation));
+    }
    }
   }
  }
@@ -5394,7 +5489,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         entry->motion.motion=motion_before;
         init->random=rng;
         puts("PASS actual EM00 stamp20 selector6C unsigned six-way clip and detail override");
-        if(!attack_effect)CHECK(!check_registered_em00_counter(entry,&player,tail.give_objects,&ledger,&lb,elf,elf_size));
+        if(!attack_effect)CHECK(!check_registered_em00_counter(entry,&player,tail.give_objects,&ledger,&lb,elf,elf_size,&opacity,navigation));
 
         if(!attack_effect){
             gh_collision_pair_shape colliders[4];

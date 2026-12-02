@@ -192,13 +192,33 @@ static int registered_em27_turn(const gh_actor_motion_bindings *b,size_t motion,
  return 0;
 }
 
+/* 23AFD8 uses raw mirror2 and raw-t1-zero for both default counter
+ * clips. Authenticate the complete call on the same registered resource. */
+static int registered_default_counter_motion(const gh_actor_motion_bindings *b,
+ size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(flags!=2||start||!b||!b->model||!b->work||!b->resource||
+    !gh_enemy_entry_model_is_default_counter(b->model))return 0;
+ const gh_enemy_entry *entry=b->model->enemy_entry;
+ const uint8_t *p=b->model->root.bytes;
+ if(b->work!=entry->b.work||b->resource!=entry->resource.bytes||
+    b->resource_bytes!=entry->resource.file_extent||half(p+0x2f4)!=0x6900||
+    p[0x2f7]>1||!p[0x17c3])return 0;
+ const unsigned phase=p[0x2f6],dependency=rd(p+0x564);
+ if((phase!=0&&phase!=2)||blend!=(phase?10u:3u))return 0;
+ const size_t row=phase?0x3a4:(dependency<=0x201?0x39c:0x7c4);
+ return span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&
+    candidate==rd(b->resource+row+4);
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
  const int leap=west_leap_mirror_start(b,motion,candidate,start,blend,flags);
  const int turn=registered_em27_turn(b,motion,candidate,start,blend,flags);
- return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn)?2u:0u)))&&
+ const int counter=registered_default_counter_motion(b,motion,candidate,start,blend,flags);
+ return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn||counter)?2u:0u)))&&
     (!start||gh_actor_motion_seek_start_for_motion(b,motion,candidate,start,blend,flags))&&(!flags||blend||leap);
 }
 

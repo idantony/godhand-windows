@@ -6601,6 +6601,10 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
     gh_title_player_view *actor=&enemy->entry.object.view;
     gh_boot_work *work=enemy->b.entry.work;
     uint32_t pc=0;
+    const int registered_counter=gh_enemy_entry_model_is_default_counter(motion->b.model)&&
+        motion->b.model==&enemy->entry.initialize.model.model&&
+        motion->b.resource==enemy->entry.resource.bytes&&
+        motion->b.resource_bytes==enemy->entry.resource.file_extent;
     const unsigned dependency=word(p+0x564),stamp=half(p+0x640);
     const int r100=work->room==0x100&&
         ((dependency==0x203&&stamp==19)||(dependency==0x200&&(stamp==8||stamp==20)));
@@ -6628,8 +6632,8 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
     const int r200_em02=dependency==0x202&&stamp==1&&!p[0x1650]&&
         gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)&&
         (word(p+0x17b4)==12||word(p+0x17b4)==24);
-    if((!r100&&!r101&&!r102&&!em0a&&!arena&&!em03&&!east_em00&&!at0b_em02&&!west_counter&&!r104&&!r200_em02)||
-       p[0x2f7]>(unsigned)(r101||em0a||em03||arena_em0a||east_em00||at0b_em02||boss||west_counter||r104||opening_counter))
+    if((!r100&&!r101&&!r102&&!em0a&&!arena&&!em03&&!east_em00&&!at0b_em02&&!west_counter&&!r104&&!r200_em02&&!registered_counter)||
+       p[0x2f7]>(unsigned)(r101||em0a||em03||arena_em0a||east_em00||at0b_em02||boss||west_counter||r104||opening_counter||registered_counter))
         return stop(s,0x23afd8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
@@ -6653,6 +6657,7 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
         size_t offset=boss?(p[0x2f6]?0x1b88:0x1b80):
             (em0a||arena_em0a)?(p[0x2f6]?0xb7c:0xb74):
             (p[0x2f6]?0x3a4:((dependency==0x200||arena_em27)?0x39c:0x7c4));
+        if(registered_counter)offset=p[0x2f6]?0x3a4:(dependency<=0x201?0x39c:0x7c4);
         if(r104)offset=p[0x2f6]?0x1a20:0x1a18;
         const gh_object_view *resource=&enemy->entry.resource;
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<offset+8||
@@ -6662,7 +6667,7 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
         if(!call->active){
             const uint8_t *row=resource->bytes+offset;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
-                call,motion,&motion->b,word(row),word(row+4),0,p[0x2f6]?10:3,p[0x17c3]?2:0,!(r101||east_em00||r104));
+                call,motion,&motion->b,word(row),word(row+4),0,p[0x2f6]?10:3,p[0x17c3]?2:0,registered_counter||!(r101||east_em00||r104));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
