@@ -12,6 +12,7 @@
 #include "game_player_root_delta.h"
 #include "game_player_post_init.h"
 #include "game_enemy_ems.h"
+#include "native_player_take_summary.h"
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
@@ -31,36 +32,13 @@ static gh_player_frame_status player_frame_failure(gh_game_player_frame *s,uint3
     s->frontier_line=line;
     return status;
 }
-#ifdef GH_NATIVE_STARTUP_QA
 static gh_player_frame_status fail_at_source(gh_game_player_frame *s,uint32_t pc,
  gh_player_frame_status status,const char *caller,unsigned line)
 {
- const gh_title_player_view *player=s->b.player?&s->b.player->view:NULL;
- const uint8_t *p=player&&player->bytes&&player->size>=0x1618?player->bytes:NULL;
- const gh_hitarea_object *take=s->b.take_object;
- const uint8_t *hit=take&&take->bytes&&take->size>=0x64?take->bytes:NULL;
- const gh_title_player_view *source=NULL;
- const unsigned source_status=hit?(unsigned)gh_hitarea_object_last_hit_actor(take,&source):UINT32_MAX;
- const uint8_t *from=source&&source->bytes&&source->size>=0x300?source->bytes:NULL;
- fprintf(stderr,"QA_PLAYER_FRAME_STOP {\"file\":\"game_player_frame.c\",\"line\":%u,"
-  "\"function\":\"%s\",\"damage\":%d,\"damage_kind\":%u,\"pc\":\"%08X\",\"status\":%u,\"room\":%u,\"stage\":%u,\"damage_stage\":%u,"
-  "\"pending_damage\":%d,\"pending_give\":%u,\"hp\":%u,\"state\":%u,\"residual\":%u,"
-  "\"take_give\":%u,\"take_power\":%u,\"take_bank\":%u,\"take_program\":%u,\"take_flags\":%u,"
-  "\"source_status\":%u,\"source_kind\":%u,\"source_dependency\":%u,\"source_stamp\":%u,"
-  "\"source_state\":%u,\"source_sequence\":%u}\n",
-  line,caller,s->pending_damage,(unsigned)s->pending_damage_kind,pc,(unsigned)status,s->b.work?s->b.work->room:0,s->stage,(unsigned)s->damage_stage,
-  s->pending_damage,(unsigned)s->pending_damage_kind,p?w(p+0x548)>>16:0,p?w(p+0x2f4):0,
-  p?w(p+0x160c):0,hit?w(hit+0x44)>>16:0,hit?w(hit+0x4c):0,hit?w(hit+0x40):0,
-  hit?w(hit+0x44)&0xffffu:0,hit?w(hit+0x60):0,source_status,
-  from?w(from+0x2fc)>>16:0,from&&source->size>=0x568?w(from+0x564):0,
-  from&&source->size>=0x644?w(from+0x640)&0xffffu:0,from?w(from+0x2f4):0,
-  from&&source->size>=0x3b0?w(from+0x3ac)&0xffffu:0);
+ gh_player_take_frontier_emit(s,pc,(unsigned)status,caller,line);
  return player_frame_failure(s,pc,status,line);
 }
 #define fail(s,pc,e) fail_at_source((s),(pc),(e),__func__,__LINE__)
-#else
-#define fail(s,pc,status) player_frame_failure((s),(pc),(status),__LINE__)
-#endif
 static gh_player_frame_status enemy_focus(gh_game_player_frame *s,float range,float cone,gh_player_target *out)
 {
  const gh_player_frame_bindings *b=&s->b;
