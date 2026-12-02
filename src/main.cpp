@@ -17,6 +17,7 @@
 #include "platform/ui_fade_renderer.h"
 #include "platform/model_renderer.h"
 #include "platform/native_effect_sprite.h"
+#include "platform/native_stage_timing.h"
 #include "platform/static_world_queue.h"
 #include "platform/shadow_world_packet.h"
 #include "platform/actor_world_queue.h"
@@ -42,6 +43,7 @@ struct QueuedEffect {
     std::vector<gh_effect_trans_vertex> triangles;
 };
 struct NativeApp {
+    NativeStageTiming timing;
     gh_startup_host *host=nullptr;
     gh_window_host *window=nullptr;
     gh_mc_renderer *renderer=nullptr;
@@ -309,7 +311,7 @@ static int suspend_movie_output(void *opaque,int paused)
 static int present_movie(void *opaque,const unsigned char *rgba,size_t bytes,unsigned width,unsigned height,uint64_t)
 {
     auto &app=*(NativeApp*)opaque;
-    app.window_error=gh_window_present_when_ready(app.window,rgba,bytes,width,height,4,3);
+    app.window_error=app.timing.measure(NativeStageTiming::MoviePresent,[&]{return gh_window_present_when_ready(app.window,rgba,bytes,width,height,4,3);});
     if(app.window_error!=GH_WINDOW_OK)return 0;
     app.surface_kind=2;++app.presented_movie;return 1;
 }
@@ -652,6 +654,7 @@ static gh_id_error draw_ordered_marker(void *opaque,size_t index,uint8_t *rgba,s
 
 static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
 {
+    NativeStageTiming::Scope timing(app.timing,NativeStageTiming::Build);
     try {
 #ifdef GH_NATIVE_STARTUP_QA
     auto failure=[&](const char *step,gh_id_error code,size_t index=0,size_t limit=0){
@@ -1316,12 +1319,14 @@ static int run_native_application(int argc,char **argv)
         if(!gh_frame_clock_init(&clock,GH_STARTUP_RATE_NUMERATOR,GH_STARTUP_RATE_DENOMINATOR))break;
         host_error=gh_startup_host_snapshot(app.host,&app.snapshot);if(host_error!=GH_HOST_OK)break;
         for(;;){
-            gh_native_input_snapshot input={};app.window_error=gh_window_poll_device(app.window,app.snapshot.work,&input);
+            NativeStageTiming::Loop timing_loop(app.timing,app.snapshot.ticks,app.snapshot.scene_frame_serial,
+                app.snapshot.current_room,app.snapshot.game_state,(unsigned)app.snapshot.phase);
+            gh_native_input_snapshot input={};app.window_error=app.timing.measure(NativeStageTiming::Poll,[&]{return gh_window_poll_device(app.window,app.snapshot.work,&input);});
             if(app.window_error!=GH_WINDOW_OK){result=app.window_error==GH_WINDOW_CLOSED?0:1;break;}
             // The original outer loop submits the previous parity's OT before
             // updating tasks. Keep the completed bitmap, not borrowed resources.
             if(app.display_pending){
-                app.window_error=gh_window_present_when_ready(app.window,app.queued_pixels.data(),app.queued_pixels.size(),512,448,4,3);
+                app.window_error=app.timing.measure(NativeStageTiming::Present,[&]{return gh_window_present_when_ready(app.window,app.queued_pixels.data(),app.queued_pixels.size(),512,448,4,3);});
                 if(app.window_error!=GH_WINDOW_OK){result=app.window_error==GH_WINDOW_CLOSED?0:1;break;}
                 // The original display copy follows the complete frame OT.
                 // Its base-zero texel is visible to the following frame.
@@ -1454,7 +1459,7 @@ static int run_native_application(int argc,char **argv)
             }
 #endif
             host_error=gh_startup_host_set_input(app.host,&input);if(host_error!=GH_HOST_OK)break;
-            gh_host_phase phase=gh_startup_host_tick(app.host);
+            gh_host_phase phase=app.timing.measure(NativeStageTiming::Host,[&]{return gh_startup_host_tick(app.host);});
             if(app.window_error==GH_WINDOW_CLOSED){result=0;break;}
             host_error=gh_startup_host_snapshot(app.host,&app.snapshot);if(host_error!=GH_HOST_OK)break;
             if(trace_native_input)write_native_input_trace(app,input,synthetic_input);
@@ -1534,10 +1539,11 @@ static int run_native_application(int argc,char **argv)
             // The fast QA route retains the normal startup and movie pacing.
             if(qa_r102_punch_fast&&(qa_r003_handoff||qa_r102_frames))continue;
 #endif
-            app.window_error=gh_window_wait_frame(app.window,&clock);
+            app.window_error=app.timing.measure(NativeStageTiming::Wait,[&]{return gh_window_wait_frame(app.window,&clock);});
             if(app.window_error!=GH_WINDOW_OK){result=app.window_error==GH_WINDOW_CLOSED?0:1;break;}
         }
     }while(false);
+    app.timing.flush("loop-exit");
     if(disc)gh_disc_close(disc);
     gh_mc_render_status renderer={};gh_mc_renderer_inspect(app.renderer,&renderer);
     uint32_t system_flags5d8=0,work_flags588=0,work_flags58c=0,work_flags594=0,work_flags598=0,work_flags5e0=0,work_flags5e4=0;
