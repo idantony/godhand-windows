@@ -10,6 +10,7 @@
 #include "platform/startup_qa_repeat_square.h"
 #include "platform/startup_qa_title.h"
 #include "platform/startup_qa_raw_pad_tape.h"
+#include "platform/startup_qa_peripheral_input.h"
 #include "platform/startup_qa_save_map_continue.h"
 #endif
 #include "platform/window_host.h"
@@ -51,6 +52,8 @@ struct NativeApp {
     gh_static_world_queue *world_queue=nullptr;
     gh_actor_world_queue *actor_queue=nullptr;
     gh_startup_snapshot snapshot={};
+    gh_native_input_snapshot peripheral_latest={};uint64_t peripheral_latest_tick=0;
+    bool trace_peripheral=false;
     std::vector<unsigned char> elf;
     std::vector<unsigned char> queued_pixels;
     std::vector<unsigned char> world_pixels;
@@ -73,6 +76,26 @@ struct NativeApp {
     gh_effect_post_status effect_post_error=GH_EFFECT_POST_OK;
     gh_fade_draw frame_fade={};bool frame_fade_seen=false;
 };
+static gh_input_poll_status live_peripheral_input(void *context,uint64_t tick,uint64_t ordinal,
+ const gh_boot_work *work,gh_native_input_snapshot *out)
+{
+ auto &app=*static_cast<NativeApp*>(context);gh_native_gamepad_sample physical={};
+ app.window_error=gh_window_poll_device_observe(app.window,work,out,&physical);
+ if(app.window_error==GH_WINDOW_CLOSED)return GH_INPUT_POLL_CLOSED;
+ if(app.window_error!=GH_WINDOW_OK)return GH_INPUT_POLL_FAILED;
+ app.peripheral_latest=*out;app.peripheral_latest_tick=tick;
+ if(app.trace_peripheral)std::fprintf(stderr,
+  "NATIVE_PERIPHERAL_INPUT {\"tick\":%llu,\"ordinal\":%llu,\"input\":{\"synthetic\":false,\"focused\":%d,\"connected\":%d,"
+  "\"held\":%u,\"pressed\":%u,\"released\":%u,\"analog_valid\":%u,\"digital\":%u,\"wire\":[%u,%u,%u,%u],\"axes\":[%d,%d,%d,%d]},"
+  "\"physical_gamepad\":[%u,%d,%d,%d,%d,%u,%u,%u]}\n",
+  (unsigned long long)tick,(unsigned long long)ordinal,out->focused,out->connected,
+  out->raw_held,out->raw_pressed,out->raw_released,(unsigned)out->analog_valid,out->analog.digital_raw,
+  (unsigned)out->analog.wire[0],(unsigned)out->analog.wire[1],(unsigned)out->analog.wire[2],(unsigned)out->analog.wire[3],
+  (int)out->analog.axes[0],(int)out->analog.axes[1],(int)out->analog.axes[2],(int)out->analog.axes[3],
+  (unsigned)physical.buttons,(int)physical.left_x,(int)physical.left_y,(int)physical.right_x,
+  (int)physical.right_y,(unsigned)physical.left_trigger,(unsigned)physical.right_trigger,(unsigned)physical.connected);
+ return GH_INPUT_POLL_OK;
+}
 static constexpr uint64_t world_identity=UINT64_C(1)<<63;
 static constexpr uint64_t shadow_identity=UINT64_C(1)<<62;
 static constexpr uint64_t actor_identity=UINT64_C(1)<<61;
@@ -1104,6 +1127,7 @@ static int run_native_application(int argc,char **argv)
     const char *iso=nullptr,*profile=nullptr,*ffmpeg=nullptr;
     bool show=false,muted=false,prefix=false,trace_native_input=false;uint64_t max_ticks=0;
 #ifdef GH_NATIVE_STARTUP_QA
+    QAPeripheralInput qa_peripheral;
     bool qa_confirm=false,qa_new_game=false,qa_load=false;unsigned qa_captured=0,qa_capture_count=1;gh_native_input qa_input={};
     bool qa_r003=false,qa_r102=false;
     uint64_t qa_r102_first=0,qa_r102_last=0,qa_r102_frames=0;
@@ -1287,6 +1311,15 @@ static int run_native_application(int argc,char **argv)
         if(gh_actor_world_queue_create(&app.actor_queue)!=GH_ACTOR_WORLD_OK)break;
         host_error=gh_startup_host_create_with_profile(iso,profile,1,0,64*1024*1024,&app.host);
         if(host_error!=GH_HOST_OK)break;
+        app.trace_peripheral=trace_native_input;
+#ifdef GH_NATIVE_STARTUP_QA
+        if(qa_confirm){
+            if(!qa_peripheral.load(&qa_input,std::getenv("GODHAND_QA_PERIPHERAL_INPUT_TAPE")))break;
+            host_error=gh_startup_host_set_peripheral_input(app.host,QAPeripheralInput::poll,&qa_peripheral);
+        }else
+#endif
+            host_error=gh_startup_host_set_peripheral_input(app.host,live_peripheral_input,&app);
+        if(host_error!=GH_HOST_OK)break;
         app.window_error=gh_window_set_output_suspension(app.window,suspend_movie_output,&app);
         if(app.window_error!=GH_WINDOW_OK)break;
 #ifdef GH_NATIVE_STARTUP_QA
@@ -1469,6 +1502,10 @@ static int run_native_application(int argc,char **argv)
             gh_host_phase phase=app.timing.measure(NativeStageTiming::Host,[&]{return gh_startup_host_tick(app.host);});
             if(app.window_error==GH_WINDOW_CLOSED){result=0;break;}
             host_error=gh_startup_host_snapshot(app.host,&app.snapshot);if(host_error!=GH_HOST_OK)break;
+            if(app.peripheral_latest_tick==app.snapshot.ticks)input=app.peripheral_latest;
+#ifdef GH_NATIVE_STARTUP_QA
+            if(qa_confirm)qa_peripheral.trace_input(app.snapshot.ticks,input);
+#endif
             if(trace_native_input)write_native_input_trace(app,input,synthetic_input);
 #ifdef GH_NATIVE_STARTUP_QA
             if(qa_raw_tape_path)qa_trace_native_state(app.host,app.snapshot,input);
@@ -1603,6 +1640,11 @@ static int run_native_application(int argc,char **argv)
         app.snapshot.hitarea_hit_indices[0],app.snapshot.hitarea_hit_indices[1],app.snapshot.hitarea_hit_indices[2],app.snapshot.hitarea_hit_indices[3],
         app.snapshot.hitarea_hit_kinds[0],app.snapshot.hitarea_hit_kinds[1],app.snapshot.hitarea_hit_kinds[2],app.snapshot.hitarea_hit_kinds[3],
         app.snapshot.hitarea_hit_distance_bits[0],app.snapshot.hitarea_hit_distance_bits[1],app.snapshot.hitarea_hit_distance_bits[2],app.snapshot.hitarea_hit_distance_bits[3]);
+#ifdef GH_NATIVE_STARTUP_QA
+    if(qa_confirm&&!qa_peripheral.finish()){
+        std::fprintf(stderr,"QA peripheral input tape was not fully consumed\n");result=1;
+    }
+#endif
     const char *voice_tag=trace_native_input?"NATIVE_ATTACHED_VOICE_FAILURE":nullptr;
     if(trace_native_input&&app.snapshot.player_frontier_line&&app.snapshot.player_update_frontier&&
        app.snapshot.player_update_frontier==app.snapshot.unavailable_entry)

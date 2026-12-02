@@ -252,6 +252,7 @@ struct gh_startup_host {
     gh_game_scene_exit scene_exit;
     gh_sound_scene_exit sound_exit;
     gh_sound_warm_start warm_sound;
+    gh_peripheral_input peripheral_input;
     gh_soft_reset_disc soft_reset_archive;
     gh_soft_reset_arenas soft_reset_arenas;
     gh_soft_reset soft_reset;int soft_reset_active,soft_reset_sound_started;
@@ -2764,6 +2765,11 @@ gh_host_error gh_startup_host_set_mc_frame_begin(gh_startup_host *h,gh_host_mc_f
     if(!on_owner(h))return GH_HOST_THREADS;
     h->mc_begin=begin;h->mc_begin_context=context;return GH_HOST_OK;
 }
+gh_host_error gh_startup_host_set_peripheral_input(gh_startup_host *h,gh_input_poll_source source,void *context)
+{
+ if(!h||!on_owner(h)||h->phase!=GH_HOST_RUNNING||h->ticks)return GH_HOST_ARGUMENT;
+ h->peripheral_input=(gh_peripheral_input){source,context,0};return GH_HOST_OK;
+}
 gh_host_error gh_startup_host_set_input(gh_startup_host *h,const gh_native_input_snapshot *input)
 {
     if(!h || !input || h->phase!=GH_HOST_RUNNING)return GH_HOST_ARGUMENT;
@@ -3300,6 +3306,10 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
  }
  else if(pc==0x30b618)h->soft_reset_clock.field_count=0;
  else if(pc==0x30b624)gh_reset_prepare_title_work(&h->work);
+ else if(pc==0x2be200){
+  gh_peripheral_status status=gh_peripheral_input_poll_002be200(&h->peripheral_input,&h->dvd,&h->work,h->ticks,&detail,frontier);
+  if(status)result=status==GH_PERIPHERAL_NO_SAMPLE?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+ }
  else {result=GH_RESET_UNSUPPORTED;*frontier=pc;}
 #ifdef GH_NATIVE_STARTUP_QA
  const int trace=1;

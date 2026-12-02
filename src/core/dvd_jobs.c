@@ -124,3 +124,10 @@ gh_dvd_error gh_dvd_jobs_reset_00201018(gh_dvd_jobs*q){
  if(!q||!q->disc||q->current < -1||q->current>=GH_DVD_JOB_COUNT)return GH_DVD_ARGUMENT;
  memset(q->jobs,0,sizeof(q->jobs));q->current=-1;q->queue_state=0;return GH_DVD_OK;
 }
+
+gh_dvd_error gh_dvd_fixed_media_gate_002019f8(const gh_dvd_jobs *q,unsigned *state){
+ if(!q||!state||!q->disc)return GH_DVD_ARGUMENT;
+ gh_disc_error error=gh_disc_check_fixed_media(q->disc);
+ if(error)return GH_DVD_IO;
+ *state=0;return GH_DVD_OK;
+}

@@ -8,6 +8,7 @@
 #include "../src/platform/startup_qa_save_map_continue.h"
 #include "../src/platform/disc.h"
 #include "../src/platform/startup_qa_raw_pad_tape.h"
+#include "../src/platform/startup_qa_peripheral_input.h"
 #include "../src/platform/startup_qa_title_audio_hold.h"
 #include "../src/platform/startup_qa_game_over.h"
 #include <cerrno>
@@ -128,6 +129,10 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     bool ordinary_new_game)
 {
     if(!configure_cpu_sink(host,&sink,ffmpeg))return fail("consumer setup");
+    QAPeripheralInput peripheral;
+    if(!peripheral.load(&input,std::getenv("GODHAND_QA_PERIPHERAL_INPUT_TAPE"))||
+       gh_startup_host_set_peripheral_input(host,QAPeripheralInput::poll,&peripheral)!=GH_HOST_OK)
+        return fail("extra peripheral input source");
     const char *port_tape=ordinary_new_game?std::getenv("GODHAND_QA_WINDOW_PORT_TAPE"):nullptr;
     std::vector<unsigned> window_ports;
     if(port_tape){
@@ -275,6 +280,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         const uint32_t previous_player=snapshot.player_handle,previous_hp=snapshot.player_hp;
         gh_startup_host_tick(host);
         if(gh_startup_host_snapshot(host,&snapshot)!=GH_HOST_OK)return fail("scheduler snapshot");
+        peripheral.trace_input(snapshot.ticks,controls);
         bool observe_over=false;
         if(over_trace&&snapshot.player_pose_ready){
             const auto game_over=gh_startup_host_qa_game_over_state(host);
@@ -444,6 +450,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         (unsigned long long)r003_handoff,(unsigned long long)r003_frames,r003_cut,
         (unsigned long long)r102_first_tick,(unsigned long long)r102_frames,r102_world,r102_actors,sink.movie,
         (unsigned long long)post_victory_frames,combat.complete()||pad_complete||walk.complete||card_complete||retry_complete?"true":"false");
+    if(!peripheral.finish())return fail("unconsumed extra peripheral input samples");
     if(combat.complete()||pad_complete||walk.complete||card_complete||retry_complete)return 0;
     return snapshot.phase==GH_HOST_FRONTIER?4:snapshot.phase==GH_HOST_RUNNING?3:1;
 }

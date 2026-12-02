@@ -9,6 +9,7 @@
 #include "../core/mc_control.h"
 #include "video_player.h"
 #include "native_input.h"
+#include "peripheral_input.h"
 #include "../core/se_voice.h"
 #include "../core/sound_control.h"
 #include "../core/game_movie_pool.h"
@@ -215,6 +216,9 @@ gh_host_error gh_startup_host_read_scene_wrap_row(gh_startup_host *,uint32_t pix
 /* Owner-fiber only, normally once before each timed engine tick. Writes raw
  * 32-bit and logical64-bit original work fields via memcpy, no host-long casts.
  * Does not invent physical input, replay, analog or pad-lock policy. */
+/* Bind before tick0; source/context outlive the host. Used only when the
+ * original reset lifecycle explicitly polls peripherals, not every frame. */
+gh_host_error gh_startup_host_set_peripheral_input(gh_startup_host *,gh_input_poll_source,void *);
 gh_host_error gh_startup_host_set_input(gh_startup_host *,const gh_native_input_snapshot *);
 #ifdef GH_NATIVE_STARTUP_QA
 /* Explicit pre-tick opt-in for the controlled R105 exit replay. */

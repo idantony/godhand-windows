@@ -190,6 +190,7 @@ def main():
     common = c_driver(compiler)
     modules = NATIVE_MODULES.copy()
     extra_tests = [
+        ("peripheral-input", "tests/platform/test_peripheral_input.c", "iso"),
         ("soft-reset-disc", "tests/platform/test_soft_reset_disc.c", "iso"),
         ("arena-default", "tests/platform/test_arena_default.c", "iso"),
         ("disc-partition", "tests/platform/test_disc_partition.c", "scratch-iso"),

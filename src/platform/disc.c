@@ -376,3 +376,17 @@ gh_disc_error gh_disc_file_read(gh_disc_file *f,uint64_t off,void *buffer,size_t
     }
     return GH_DISC_OK;
 }
+
+gh_disc_error gh_disc_check_fixed_media(const gh_disc *d){
+    if(!d||!d->file)return GH_DISC_ARGUMENT;
+#ifdef _WIN32
+    HANDLE file=(HANDLE)_get_osfhandle(_fileno(d->file));BY_HANDLE_FILE_INFORMATION info;
+    if(file==INVALID_HANDLE_VALUE||GetFileType(file)!=FILE_TYPE_DISK||
+       !GetFileInformationByHandle(file,&info))return GH_DISC_IO;
+    uint64_t size=((uint64_t)info.nFileSizeHigh<<32)|info.nFileSizeLow;
+#else
+    struct stat info;if(fstat(fileno(d->file),&info)||!S_ISREG(info.st_mode)||info.st_size<0)return GH_DISC_IO;
+    uint64_t size=(uint64_t)info.st_size;
+#endif
+    return size==d->size?GH_DISC_OK:GH_DISC_IO;
+}

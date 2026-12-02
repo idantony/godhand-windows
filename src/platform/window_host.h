@@ -17,6 +17,10 @@ gh_window_error gh_window_set_output_suspension(gh_window_host *,gh_window_suspe
 void gh_window_destroy(gh_window_host*);
 gh_window_error gh_window_poll(gh_window_host*,gh_native_input_snapshot*);
 gh_window_error gh_window_poll_device(gh_window_host*,const gh_boot_work*,gh_native_input_snapshot*);
+/* Same actual poll/mapping, additionally return its physical XInput sample
+ * for optional ordinary recording. No second device read or frame wait. */
+gh_window_error gh_window_poll_device_observe(gh_window_host*,const gh_boot_work*,
+ gh_native_input_snapshot*,gh_native_gamepad_sample*);
 /* RGBbytepreserving nearest presentation; alpha is alreadycomposited and
  * displayedopaque. Explicitdisplayaspect e.g4/3 independentofrawpixelaspect.
  * Aspectfit letterboxblack; no inferredGS/fade/gameframe rendering. */

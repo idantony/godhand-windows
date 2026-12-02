@@ -51,6 +51,11 @@ gh_dvd_error gh_dvd_check_wait_frame(gh_dvd_jobs *,uint32_t,gh_task_threads *);
  * are synchronous: no in-flight DMA/CRI handle exists to fake-cancel. Allocations
  * remain caller-owned, disc/id_counter/diagnostics remain the same owner. */
 gh_dvd_error gh_dvd_jobs_reset_00201018(gh_dvd_jobs *);
+/* 2019F8 reads the independent media gate +110C, NOT queue_state +1108.
+ * Native fixed-file media has no tray event/countdown. Report state0 only
+ * while its real opened regular file remains available at its opened size.
+ * Does not pump jobs, change queue state, or infer readiness from idle. */
+gh_dvd_error gh_dvd_fixed_media_gate_002019f8(const gh_dvd_jobs *,unsigned *state);
 int gh_dvd_cancel(gh_dvd_jobs *,uint32_t id);
 #ifdef __cplusplus
 }

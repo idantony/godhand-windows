@@ -27,6 +27,7 @@ static void qa_write_trace_line(const char *format,...)
     if(qa_atomic_trace)qa_write_trace_line(__VA_ARGS__); \
     else std::fprintf(stderr,__VA_ARGS__); \
 } while(0)
+#include "startup_qa_pad_sample.h"
 /* QA-only tick-indexed physical samples, identical to the original D3D tape. */
 static bool qa_load_tick_pad_tape(const char *path,std::vector<gh_native_gamepad_sample> &samples)
 {
@@ -35,12 +36,10 @@ static bool qa_load_tick_pad_tape(const char *path,std::vector<gh_native_gamepad
     int lx=0,ly=0,rx=0,ry=0,parsed=0;bool valid=true;
     while((parsed=std::fscanf(file,"%llu %u %d %d %d %d %u %u %u",
         &tick,&buttons,&lx,&ly,&rx,&ry,&left,&right,&connected))==9){
-        if(tick!=samples.size()||tick>=100000||buttons>UINT16_MAX||
-           lx<INT16_MIN||lx>INT16_MAX||ly<INT16_MIN||ly>INT16_MAX||
-           rx<INT16_MIN||rx>INT16_MAX||ry<INT16_MIN||ry>INT16_MAX||
-           left>UINT8_MAX||right>UINT8_MAX||connected>1){valid=false;break;}
-        samples.push_back({uint16_t(buttons),int16_t(lx),int16_t(ly),int16_t(rx),int16_t(ry),
-            uint8_t(left),uint8_t(right),uint8_t(connected)});
+        gh_native_gamepad_sample sample={};
+        if(tick!=samples.size()||tick>=100000||
+           !qa_make_pad_sample(buttons,lx,ly,rx,ry,left,right,connected,sample)){valid=false;break;}
+        samples.push_back(sample);
     }
     valid=valid&&parsed==EOF&&!std::ferror(file)&&!samples.empty();
     return std::fclose(file)==0&&valid;

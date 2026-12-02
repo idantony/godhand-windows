@@ -101,7 +101,9 @@ int main(int argc,char **argv){
  C(!view(p).reader_open&&view(p).state==GH_PARTITION_IDLE);
  C(gh_disc_partition_request(p,d,0,"_DATA.AFS",&token)==GH_DISC_OK);
  gh_disc_close(d);d=NULL;
+ gh_disc *media=NULL;C(gh_disc_open(path,&media)==GH_DISC_OK&&gh_disc_check_fixed_media(media)==GH_DISC_OK);
  FILE *truncated=fopen(path,"wb");C(truncated&&!fclose(truncated));
+ C(gh_disc_check_fixed_media(media)==GH_DISC_IO);gh_disc_close(media);
  C(gh_disc_partition_poll(p,0,&state)==GH_DISC_IO&&state==GH_PARTITION_FAILED&&!view(p).reader_open);
  gh_disc_close(d);gh_disc_partition_destroy(&p);gh_disc_partition_destroy(&p);gh_disc_partition_destroy(&other);
  C(!p&&!other);puts("disc partition: PASS (real ISO, interleaved readers, independent close, pathname replacement, lifecycle/errors)");return 0;

@@ -49,6 +49,10 @@ gh_disc_error gh_disc_file_open_root(gh_disc *,const char *path,gh_disc_file **)
 uint64_t gh_disc_file_size(const gh_disc_file *);
 gh_disc_error gh_disc_file_read(gh_disc_file *,uint64_t offset,void *,size_t bytes);
 void gh_disc_file_close(gh_disc_file **);
+/* Fixed native ISO media: query the actual owned regular-file handle and
+ * unchanged length without reading/moving its cursor. No PS2 tray event or
+ * countdown is synthesized; disappearance/changed length is an I/O error. */
+gh_disc_error gh_disc_check_fixed_media(const gh_disc *);
 const char *gh_disc_error_string(gh_disc_error error);
 #ifdef __cplusplus
 }

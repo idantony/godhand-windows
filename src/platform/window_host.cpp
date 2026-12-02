@@ -77,10 +77,14 @@ extern "C" gh_window_error gh_window_poll(gh_window_host*p,gh_native_input_snaps
  gh_native_gamepad_sample sample={};auto error=poll_gamepad(p,sample,false);if(error)return error;
  return gh_native_input_tick(&p->input,sample.buttons,out)?GH_WINDOW_OK:GH_WINDOW_ARGUMENT;
 }
-extern "C" gh_window_error gh_window_poll_device(gh_window_host*p,const gh_boot_work*w,gh_native_input_snapshot*out){
+extern "C" gh_window_error gh_window_poll_device_observe(gh_window_host*p,const gh_boot_work*w,gh_native_input_snapshot*out,gh_native_gamepad_sample*physical){
  if(!w||!out)return GH_WINDOW_ARGUMENT;
  gh_native_gamepad_sample sample={};auto error=poll_gamepad(p,sample,true);if(error)return error;
- return gh_native_input_tick_device(&p->input,w,&sample,out)?GH_WINDOW_OK:GH_WINDOW_ARGUMENT;
+ if(!gh_native_input_tick_device(&p->input,w,&sample,out))return GH_WINDOW_ARGUMENT;
+ if(physical)*physical=sample;return GH_WINDOW_OK;
+}
+extern "C" gh_window_error gh_window_poll_device(gh_window_host*p,const gh_boot_work*w,gh_native_input_snapshot*out){
+ return gh_window_poll_device_observe(p,w,out,nullptr);
 }
 extern "C" gh_window_error gh_window_present_when_ready(gh_window_host*p,const unsigned char*rgba,size_t bytes,unsigned sw,unsigned sh,unsigned an,unsigned ad){
  for(;;){
