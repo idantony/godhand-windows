@@ -2,21 +2,22 @@
 
 ## Current verified runs, 2026-12-03
 
-R101 Game Over No reaches warm audio initialization at `002C9F58`.
-In `.work/verification/soft-reset-sound-dec03/table-host-cadence` (680582c), all
-10,800 preceding input samples and states matched, as did the 27 audio waits.
-At tick 10,801 CORE/PL00/BGM0 flags changed from 127/127/15 to 0/0/0 and all
-three heaps closed. Disc queue reset, card module cleanup and six elapsed-field
-waits completed. The three card files kept their hashes. The natural route
-had no linked streams on shutdown. `table-host-focused.json` includes separate
-active, pending and borrowed owner checks with muted output. The ordinary
-Windows host linked in `media-host-ordinary` at 5cc29e2. This route was run in
-the CPU QA host. A playable return to the title is still unverified.
+R101 Game Over No reaches event module release (`002962F0`) in the CPU QA host.
+Use `.work/verification/soft-reset-sound-dec03/group-host-tail/verification.json`
+at `8f9053d`. All 10,800 preceding inputs and states and all 27 audio waits
+matched. The three card files kept their hashes. At tick 10,801 warm audio
+initialization completed with group 0 pending, the disc and movie subsystems
+reinitialized and room module cleanup returned. The focused device tests in
+`group-host-focused.json` cover audio configuration and reopening with a real
+stream. The replay has yet to reach an interactive title. The ordinary Windows
+host linked at `5cc29e2` in `media-host-ordinary`.
 
-The merged R102 combat run is `combined-r102-heavy-3781` in the same
-directory. All 3,781 input and state records match, with 13 waits.
-After two knockdowns the boosted third-enemy reaction stops at
-`0020A4E8` with 73 player HP. The historical gate trigger requires six.
+On the integration branch, `combined-r102-heavy-3781` in the same directory
+records two knockdowns and 73 player HP. The combat branch advanced further.
+See `.work/verification/r102-amplified-fecc3f0-dec03/HANDOFF.md` and
+`final-strict/verification.json`. The original 3,781 samples completed.
+Three further neutral samples reached tick 3,784, where the downed enemy took
+12 damage and the reaction stopped at `0020A7E0`. Gate progress remained 2/6.
 
 The latest ordinary Windows New Game/Retry evidence is under
 `.work/verification/ordinary-input-parity-dec03/window-grab-retry-integrated`

@@ -13,17 +13,25 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
-In a muted CPU replay, two enemies fell in R102. At tick 3,781 the next
-enemy's hit reaction stopped the route with 73 player HP and the gate still
-closed. In a separate Game Over **No** replay, all 10,800 preceding input and
-state records matched. At tick 10,801 the game released its sound banks, closed
-all three sound heaps, reset the disc queue and completed memory-card module cleanup.
-The replay stopped at audio reinitialization on the way back to the title.
+In a muted CPU replay on the R102 combat branch, the original 3,781-step recording
+ran to its end with 73 player HP and two of the six enemies defeated. With three
+more neutral controller samples, the third enemy took another hit while down.
+Its HP fell from 100 to 88 at tick 3,784. The replay stopped during its reaction,
+with the gate still closed.
 
-静音 CPU 回放中，R102 已击倒两名敌人。第 3,781 步，第三名敌人的受击处理
-中断了流程，玩家剩 73 HP，房门仍关闭。另一条路线在 Game Over 选「否」后，
-前 10,800 步输入和游戏状态全部匹配。第 10,801 步释放了声音库，关闭了三个声音堆，
-重置了读盘队列并完成存储卡模块清理。返回标题的流程目前停在重新初始化声音的位置。
+R102 战斗分支的静音 CPU 回放已跑完原录带的 3,781 步，玩家剩 73 HP，击倒计数为
+2/6。追加三个中立手柄样本后，第三名敌人在倒地时再次受到攻击，第 3,784 步 HP
+从 100 降到 88。回放停在这次受击反应，门仍关闭。
+
+On the integration branch (`8f9053d`), a muted R101 replay selected **No** at
+Game Over. All 10,800 preceding inputs and states matched the reference, as did
+all 27 audio waits. Tick 10,801 completed warm audio initialization, disc and
+movie reinitialization, and room module cleanup. The replay stopped at event
+module release on the way to the title. The three save files kept their hashes.
+
+整合分支（`8f9053d`）的 R101 静音回放在 Game Over 选择「否」。前 10,800 步的输入、
+游戏状态及 27 次音频等待与参考记录全部一致。第 10,801 步完成声音、读盘和过场模块
+的重新初始化，并清理了房间模块。返回标题的流程停在事件模块释放处，三个存档文件的哈希均保持一致。
 
 In build `f8c9834`, an ordinary keyboard New Game reached R100. Gene died,
 the player confirmed Retry with **Z**, moved again with **W** and attacked with

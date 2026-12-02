@@ -309,6 +309,15 @@ comparison fields identical. Check the elapsed time and tick count in
 `verification.json` and the actual release in the trace. On the 4794-tick
 Continue recording the paced replay took 160.1 seconds and matched all 34 waits.
 
+When only late device callbacks require real time, first compare a candidate
+fast prefix and paced tail with a fully paced run of the same executable,
+recording and starting save. Compare all inputs and state fields through the
+last shared tick, movie polls, audio waits and final save hashes. Retain the
+first mismatch and use full pacing if any observation differs. For the R101
+Game Over No recording, `--window-cadence-from-tick 10500` reduced wall time
+from 362 to 50 seconds with all 10,801 input/state pairs intact. Recheck the
+transition tick if the recording or device timing changes.
+
 When reviewing shutdown, capture owner counts immediately before the release.
 A real route with zero streams exercises the empty branch. Use a separate
 muted device test with queued PCM, a playing stream and a prepared stream to
