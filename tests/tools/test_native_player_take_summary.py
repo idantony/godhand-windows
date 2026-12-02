@@ -16,6 +16,8 @@ class NativePlayerTakeSummaryTests(unittest.TestCase):
                               if (p / '.tools/zig-x86_64-windows-0.17.1/zig.exe').is_file()), None)
         if cls.canonical is None:
             raise unittest.SkipTest('Project Zig toolchain is not installed')
+        # Snapshots/worktrees borrow .tools; keep their CRT/compiler cache shared.
+        cls.canonical = (cls.canonical / '.tools').resolve().parent
         scratch = cls.canonical / '.work/tool-tests'
         scratch.mkdir(parents=True, exist_ok=True)
         cls.temp = tempfile.TemporaryDirectory(prefix='player-take-', dir=scratch)
@@ -75,6 +77,16 @@ class NativePlayerTakeSummaryTests(unittest.TestCase):
 
     def test_qa_uses_same_fields_without_ordinary_switch(self):
         self.assertEqual(self.record(mode='qa', switch=None), self.record())
+
+    def test_actual_input_context_and_unknown_bounds(self):
+        r = self.record()['input']
+        self.assertEqual((r['pressed'], r['work_flags'], r['sequence'], r['flags']),
+                         (0x12, 0x2000000, 0x70, 0x20))
+        self.assertEqual([r[k] for k in ('direction', 'stick', 'buffer621', 'buffer622',
+                                        'buffer623', 'buffer624', 'buffer627')], list(range(1, 8)))
+        short = self.record('short')['input']
+        self.assertTrue(all(short[k] is None for k in ('pressed', 'work_flags', 'sequence',
+                                                     'flags', 'buffer621', 'buffer627')))
 
     def test_short_missing_failed_relations_are_unknown(self):
         short = self.record('short')

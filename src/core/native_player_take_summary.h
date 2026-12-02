@@ -47,6 +47,21 @@ static inline void gh_player_take_frontier_emit(const gh_game_player_frame *s,
     gh_frontier_named_field(&out,player,"hp",0x54a,2,1);
     gh_frontier_named_field(&out,player,"state",0x2f4,4,1);
     gh_frontier_named_field(&out,player,"residual",0x160c,4,1);
+    gh_frontier_append(&out,",\"input\":{\"started\":%u,\"result\":%d,\"owner_present\":%s,\"bindings_present\":%s",
+        (unsigned)s->input_started,s->input_result,s->b.idle_input?"true":"false",
+        s->b.idle_input_bindings?"true":"false");
+    gh_frontier_named_field(&out,&work,"pressed",8,4,1);
+    gh_frontier_named_field(&out,&work,"work_flags",0x5d8,4,1);
+    gh_frontier_named_field(&out,player,"sequence",0x3ac,2,1);
+    gh_frontier_named_field(&out,player,"flags",0x15f4,4,1);
+    gh_frontier_named_field(&out,player,"direction",0x61e,1,1);
+    gh_frontier_named_field(&out,player,"stick",0x61f,1,1);
+    gh_frontier_named_field(&out,player,"buffer621",0x621,1,1);
+    gh_frontier_named_field(&out,player,"buffer622",0x622,1,1);
+    gh_frontier_named_field(&out,player,"buffer623",0x623,1,1);
+    gh_frontier_named_field(&out,player,"buffer624",0x624,1,1);
+    gh_frontier_named_field(&out,player,"buffer627",0x627,1,1);
+    gh_frontier_append(&out,"}");
     gh_frontier_named_field(&out,&hit,"take_give",0x46,2,1);
     gh_frontier_named_field(&out,&hit,"take_power",0x4c,4,1);
     gh_frontier_named_field(&out,&hit,"take_bank",0x40,4,1);

@@ -18,6 +18,9 @@ int main(int argc,char **argv){
  P(e,0x2fe,uint16_t,0x202);P(e,0x2f4,uint32_t,0x00011500);P(e,0x640,uint16_t,19);P(e,0x564,uint32_t,0x203);P(e,0x54a,uint16_t,50);
  P(h,0x46,uint16_t,0x42);P(h,0x4c,uint32_t,20);P(h,0x40,uint32_t,0xf6);P(h,0x44,uint16_t,7);P(h,0x60,uint32_t,3);
  gh_hitarea_object take={.bytes=h,.size=sizeof(h)};gh_boot_work work={0};work.room=0x100;
+ P((uint8_t *)&work,8,uint32_t,0x12);P((uint8_t *)&work,0x5d8,uint32_t,0x2000000);
+ P(p,0x3ac,uint16_t,0x70);P(p,0x15f4,uint32_t,0x20);
+ p[0x61e]=1;p[0x61f]=2;p[0x621]=3;p[0x622]=4;p[0x623]=5;p[0x624]=6;p[0x627]=7;
  gh_game_player_frame s={0};s.b.player=&player;s.b.take_object=&take;s.b.take_binding_known=1;s.b.work=&work;s.stage=10;s.damage_stage=4;s.pending_damage=15;s.pending_damage_kind=0x42;
  s.damage_sound_request=(gh_motion_sound_request){.actor=&player.view,.other_actor=&enemy,.bank=-1,.program=7,.argument7=2,.argument8=3};s.hurt_phase=2;s.hurt_sample_phase=1;s.hurt_sound_program=9;
  fixture_owner=&player.view;fixture_source=&enemy;
