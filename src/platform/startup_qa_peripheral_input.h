@@ -24,7 +24,7 @@ struct QAPeripheralInput {
       !qa_make_pad_sample(buttons,lx,ly,rx,ry,left,right,connected,pad)){valid=false;break;}
    rows.push_back({tick,focused,port,pad});
   }
-  valid=valid&&parsed==EOF&&!std::ferror(file)&&!rows.empty();
+  valid=valid&&parsed==EOF&&!std::ferror(file);
   return std::fclose(file)==0&&valid;
  }
  static gh_input_poll_status poll(void *context,uint64_t tick,uint64_t ordinal,

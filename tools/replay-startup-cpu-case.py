@@ -25,6 +25,9 @@ SOUND_EXIT_SPEC.loader.exec_module(sound_exit_schedule)
 MOVIE_SPEC = importlib.util.spec_from_file_location('startup_movie_polls', Path(__file__).with_name('movie0_polls.py'))
 movie0 = importlib.util.module_from_spec(MOVIE_SPEC)
 MOVIE_SPEC.loader.exec_module(movie0)
+PERIPHERAL_SPEC = importlib.util.spec_from_file_location('startup_peripheral_tape', Path(__file__).with_name('peripheral_input_tape.py'))
+peripheral_module = importlib.util.module_from_spec(PERIPHERAL_SPEC)
+PERIPHERAL_SPEC.loader.exec_module(peripheral_module)
 
 
 def digest(path):
@@ -95,6 +98,14 @@ def segment_samples(original, start, plan):
 
 
 def replay(args):
+    peripheral = peripheral_module.PeripheralTape(watch.raw_record)
+    try:
+        return _replay(args, peripheral)
+    finally:
+        peripheral.close()
+
+
+def _replay(args, peripheral):
     if not args.idle_timeout > 0:
         raise ValueError("positive idle timeout required")
     ref = args.reference.resolve()
@@ -226,14 +237,16 @@ def replay(args):
                         segment_start_index=args.through_tick, segment_end_index=segment_end)
     if variant_tick is not None:
         recorded.update(reference_tape_sha256=reference_tape_hash, first_changed_input_tick=variant_tick)
+    recorded["peripheral_input"] = peripheral.prepare(args, trial, environment, limit)
     # Alternative inputs intentionally stop claiming the old route after its
     # compared prefix. Otherwise retain every old context within the run cap.
-    sound_exit_through = args.through_tick if variant is not None else int(cmd[4])
+    sound_exit_through = args.through_tick if variant is not None or peripheral.expected else int(cmd[4])
     sound_exit_metadata = sound_exit_schedule.prepare(
         ref, trial, launch, environment, through_tick=sound_exit_through, extend=True)
     recorded.update(sound_exit_metadata)
     if heap_origins:
         recorded["heap_origins_requested"] = True
+    peripheral.apply_environment(environment)
     if window_cadence:
         recorded["window_cadence_requested"] = True
     if cadence_from is not None:
@@ -245,6 +258,7 @@ def replay(args):
     stderr = trial / "stderr.log"
     check = trial / "comparison.json"
     with stderr.open("xb") as err, (trial / "stdout.log").open("xb") as out:
+        peripheral.unchanged()
         child = subprocess.Popen(cmd, env=environment, stdout=out, stderr=err)
         try:
             comparison = watch.observe(baseline, stderr, child=child,
@@ -253,6 +267,7 @@ def replay(args):
             if child.poll() is None:
                 child.terminate()
                 child.wait()
+            peripheral.unchanged()
     comparison.update(baseline_sha256=baseline.sha256, child_exit=child.returncode)
     check.write_text(json.dumps(comparison, indent=2) + "\n", encoding="utf-8")
     if comparison["status"] != "matched":
@@ -301,6 +316,7 @@ def replay(args):
                 cadence_reports.append(json.loads(line.split(" ", 1)[1]))
             if line.startswith("QA_CPU_WINDOW_CADENCE_TAIL "):
                 cadence_tail_reports.append(json.loads(line.split(" ", 1)[1]))
+            peripheral.observe(line, order.pending)
             inventory.line(line)
     if (len(physical_rows) != len(output_rows) or
             physical_rows != tape_rows[:len(physical_rows)] or
@@ -323,6 +339,7 @@ def replay(args):
         path.write_text(json.dumps(origins, indent=2) + "\n", encoding="utf-8")
         summary["heap_origins"] = {"blocks": origins["blocks"], "bytes": origins["bytes"],
                                    "sha256": digest(path)}
+    summary['peripheral_input'] = peripheral.verify()
     if window_cadence or cadence_from is not None:
         if len(cadence_reports) != 1:
             raise ValueError("the executable did not confirm the requested Windows cadence")
@@ -412,6 +429,11 @@ def main():
                              "Fields: frames, x/y (left stick), rx/ry, buttons, left/right "
                              "(triggers), connected; defaults neutral/connected. pulse_every "
                              "presses buttons on segment frames 0,N,2N. Cap defaults to segment end.")
+    parser.add_argument("--peripheral-input-tape", type=Path,
+                        help="explicit independent extra-poll tape; never inherited from the old launch")
+    parser.add_argument("--peripheral-input-origin", choices=("ordinary-window", "authored-test"))
+    parser.add_argument("--peripheral-input-source", type=Path,
+                        help="ordinary-window process.json authenticating its observed extra polls")
     parser.add_argument("--ignore-scene", action="store_true")
     parser.add_argument("--idle-timeout", type=float, default=90)
     parser.add_argument("--heap-origins", action="store_true",

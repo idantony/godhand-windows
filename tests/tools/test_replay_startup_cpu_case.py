@@ -52,6 +52,160 @@ class RecordedCaseTests(unittest.TestCase):
                                     destination=self.root / "trial", from_tick=1, through_tick=2,
                                     tick_cap=None, movie_polls=None, variant_tape=None, ignore_scene=False, idle_timeout=5)
 
+    def peripheral_fixture(self, row='3 0 1 1 4096 0 0 0 0 0 0 1', status=0, outcome=True):
+        extra = ''
+        if row is not None:
+            extra += f"  print('QA_PERIPHERAL_INPUT {row}', file=sys.stderr)\n"
+        if outcome:
+            result = dict(tick=3, operation=40, pc='002BE200', argument=0,
+                          status=status, detail=1 if status else 0, ready=0, sync_completed=12)
+            extra += f"  print('NATIVE_SOFT_RESET_STEP '+json.dumps({result!r}), file=sys.stderr)\n"
+        text = self.probe_text.replace(" print('QA_NATIVE_STATE", ' if i==2:\n' + extra + " print('QA_NATIVE_STATE")
+        self.program.write_text(text)
+
+    def configure_peripheral(self, text='3 0 1 1 4096 0 0 0 0 0 0 1\n', origin='authored-test'):
+        self.extra = self.root/'extra.txt'
+        self.extra.write_bytes(text.encode('ascii'))
+        self.args.peripheral_input_tape = self.extra
+        self.args.peripheral_input_origin = origin
+
+    def ordinary_peripheral_source(self):
+        folder = self.root/'ordinary-source'
+        folder.mkdir()
+        controls = dict(synthetic=False, analog_valid=1, focused=1, connected=1,
+                        digital=0x40, wire=[128]*4)
+        observation = dict(tick=3, ordinal=0, input=controls)
+        (folder/'stderr.log').write_text('NATIVE_PERIPHERAL_INPUT '+json.dumps(observation)+'\n')
+        (folder/'stdout.log').write_text(json.dumps(dict(synthetic_input=False, hidden=False,
+                                                       prefix_mode=False, exit_code=4)))
+        process = dict(argv=[str(self.exe)], returncode=4, exe_sha256=CASE.digest(self.exe))
+        for name in ('stdout.log', 'stderr.log'):
+            process[name+'_sha256'] = CASE.digest(folder/name)
+        path = folder/'process.json'
+        path.write_text(json.dumps(process))
+        return path
+
+    def test_peripheral_environment_and_old_launch_are_never_inherited(self):
+        launch_path = self.ref/'launch.json'
+        launch = json.loads(launch_path.read_text())
+        launch['peripheral_input'] = dict(archived_input='missing-old-file')
+        launch_path.write_text(json.dumps(launch))
+        self.program.write_text("import os\nassert 'GODHAND_QA_PERIPHERAL_INPUT_TAPE' not in os.environ\n"+self.probe_text)
+        with patch.dict(os.environ, {'GODHAND_QA_PERIPHERAL_INPUT_TAPE':'missing-parent-file'}):
+            CASE.replay(self.args)
+        summary = json.loads((self.args.destination/'verification.json').read_text())['peripheral_input']
+        self.assertFalse(summary['enabled'])
+        self.assertEqual((summary['observed_polls'], summary['poll_attempts']), (0, 0))
+
+    def test_explicit_empty_peripheral_tape_records_the_missing_sample_boundary(self):
+        self.configure_peripheral('')
+        self.peripheral_fixture(row=None, status=2)
+        CASE.replay(self.args)
+        summary = json.loads((self.args.destination/'verification.json').read_text())['peripheral_input']
+        self.assertEqual((summary['expected_polls'], summary['observed_polls'], summary['poll_attempts']), (0, 0, 1))
+        self.assertEqual(summary['poll_results'][0]['status'], 2)
+        self.assertEqual(summary['historical_input_samples_added'], 0)
+
+    def test_authored_peripheral_event_is_archived_and_counted_separately(self):
+        self.configure_peripheral()
+        self.peripheral_fixture()
+        CASE.replay(self.args)
+        launch = json.loads((self.args.destination/'launch.json').read_text())['peripheral_input']
+        summary = json.loads((self.args.destination/'verification.json').read_text())
+        self.assertEqual(launch['origin'], 'authored-test')
+        self.assertEqual(launch['input_sha256'], CASE.digest(self.extra))
+        self.assertNotEqual(Path(launch['archived_input']), self.extra)
+        self.assertEqual(Path(launch['archived_input']).read_bytes(), self.extra.read_bytes())
+        self.assertEqual(summary['compared'], {'raw':2, 'state':2})
+        self.assertEqual(summary['peripheral_input']['observed_polls'], 1)
+        self.assertEqual(summary['peripheral_input']['historical_input_samples_added'], 0)
+
+    def test_ordinary_peripheral_origin_requires_authenticated_matching_observations(self):
+        self.configure_peripheral(origin='ordinary-window')
+        source = self.ordinary_peripheral_source()
+        self.args.peripheral_input_source = source
+        self.peripheral_fixture()
+        CASE.replay(self.args)
+        summary = json.loads((self.args.destination/'verification.json').read_text())['peripheral_input']
+        self.assertEqual(summary['origin'], 'ordinary-window')
+        self.assertEqual(summary['source']['process_sha256'], CASE.digest(source))
+        self.assertTrue(Path(summary['source']['archived_directory']).is_dir())
+        self.args.destination = self.root/'wrong-ordinary-payload'
+        self.extra.write_text('3 0 1 1 0 0 0 0 0 0 0 1\n')
+        with self.assertRaisesRegex(ValueError, 'differs from the recorded ordinary'):
+            CASE.replay(self.args)
+
+    def test_peripheral_origin_and_comparison_window_are_explicit(self):
+        for label, text, origin in [('no-origin', '3 0 1 1 0 0 0 0 0 0 0 1\n', None),
+                                    ('old-prefix', '2 0 1 1 0 0 0 0 0 0 0 1\n', 'authored-test'),
+                                    ('past-cap', '4 0 1 1 0 0 0 0 0 0 0 1\n', 'authored-test'),
+                                    ('ordinal', '3 1 1 1 0 0 0 0 0 0 0 1\n', 'authored-test'),
+                                    ('truncated', '3 0 1 1 0\n', 'authored-test')]:
+            with self.subTest(label=label):
+                self.args.destination = self.root/label
+                self.configure_peripheral(text, origin)
+                with patch.object(CASE.subprocess, 'Popen') as spawn:
+                    with self.assertRaises(ValueError):
+                        CASE.replay(self.args)
+                    spawn.assert_not_called()
+
+    def test_peripheral_actual_tick_count_and_result_are_all_required(self):
+        for label, row, outcome in [('wrong-tick','2 0 1 1 4096 0 0 0 0 0 0 1',True),
+                                    ('missing', None, True),
+                                    ('missing-result', '3 0 1 1 4096 0 0 0 0 0 0 1', False)]:
+            with self.subTest(label=label):
+                self.args.destination = self.root/label
+                self.configure_peripheral()
+                self.peripheral_fixture(row, outcome=outcome)
+                with self.assertRaisesRegex(ValueError, 'peripheral'):
+                    CASE.replay(self.args)
+
+    def test_peripheral_source_and_copy_are_checked_after_child_exit(self):
+        for label in ('original', 'copy'):
+            self.args.destination = self.root/label
+            self.configure_peripheral()
+            self.peripheral_fixture()
+            target = repr(str(self.extra)) if label=='original' else "os.environ['GODHAND_QA_PERIPHERAL_INPUT_TAPE']"
+            self.program.write_text("import os\nfrom pathlib import Path\nPath("+target+").write_text('changed')\n"+self.program.read_text())
+            with self.assertRaisesRegex(ValueError, 'peripheral input/source identity changed'):
+                CASE.replay(self.args)
+
+    def test_peripheral_branch_limits_old_media_contexts_to_the_unchanged_prefix(self):
+        self.configure_peripheral()
+        self.peripheral_fixture()
+        with patch.object(CASE.sound_exit_schedule, 'prepare', return_value={}) as prepare:
+            CASE.replay(self.args)
+        self.assertEqual(prepare.call_args.kwargs['through_tick'], self.args.through_tick)
+
+    def test_peripheral_origin_logs_and_archived_payload_are_authenticated(self):
+        self.configure_peripheral(origin='ordinary-window')
+        source = self.ordinary_peripheral_source()
+        self.args.peripheral_input_source = source
+        source.with_name('stderr.log').write_text('changed')
+        with patch.object(CASE.subprocess, 'Popen') as spawn:
+            with self.assertRaisesRegex(ValueError, 'source log hash mismatch'):
+                CASE.replay(self.args)
+            spawn.assert_not_called()
+        self.args.peripheral_input_source = None
+        self.args.peripheral_input_origin = 'authored-test'
+        self.args.destination = self.root/'wrong-archive'
+        original = CASE.peripheral_module.PeripheralTape.capture
+        def wrong_payload(owner, path):
+            data, value = original(owner, path)
+            return data, ('0'*64 if Path(path).name=='peripheral-input.txt' else value)
+        with patch.object(CASE.peripheral_module.PeripheralTape, 'capture', wrong_payload):
+            with self.assertRaisesRegex(ValueError, 'archived peripheral tape differs'):
+                CASE.replay(self.args)
+
+    def test_ordinary_peripheral_source_is_still_pinned_during_execution(self):
+        self.configure_peripheral(origin='ordinary-window')
+        source = self.ordinary_peripheral_source()
+        self.args.peripheral_input_source = source
+        self.peripheral_fixture()
+        self.program.write_text("from pathlib import Path\nPath("+repr(str(source.with_name('stderr.log')))+").write_text('changed')\n"+self.program.read_text())
+        with self.assertRaisesRegex(ValueError, 'peripheral input/source identity changed'):
+            CASE.replay(self.args)
+
     def test_child_volume_overrides_parent_after_old_filter(self):
         self.program.write_text("import os\nassert os.environ['GODHAND_TEST_VOLUME_PERCENT']=='10'\n" + self.probe_text)
         for index, value in enumerate((None, '95')):

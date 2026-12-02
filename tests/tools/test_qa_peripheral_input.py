@@ -16,7 +16,7 @@ int main(int argc,char **argv){
  gh_boot_work work={};gh_native_input_snapshot out={};gh_native_input before=input;
  C(QAPeripheralInput::poll(&q,99999,0,&work,&out)==GH_INPUT_POLL_UNAVAILABLE);
  C(q.cursor==0&&!std::memcmp(&input,&before,sizeof(input)));
- if(!path){C(q.finish());return 0;}
+ if(!path||q.rows.empty()){C(q.finish());return 0;}
  C(!q.finish());
  for(size_t i=0;i<q.rows.size();i++){
   const auto tick=q.rows[i].tick;
@@ -72,6 +72,7 @@ class QAPeripheralInputTests(unittest.TestCase):
 
     def test_absent_extra_sample_is_unavailable(self):
         self.run_case('absent', None, 0)
+        self.run_case('explicit-empty', '', 0)
 
     def test_explicit_samples_share_mapping_and_enforce_coverage(self):
         self.run_case('one', '100 0 1 1 4096 0 0 0 0 0 0 1\n', 0)
@@ -84,7 +85,6 @@ class QAPeripheralInputTests(unittest.TestCase):
             'focus': '100 0 2 1 0 0 0 0 0 0 0 1\n',
             'axis': '100 0 1 1 0 32768 0 0 0 0 0 1\n',
             'truncated': '100 0 1 1 0 0 0 0 0 0 0\n',
-            'empty': '',
             'trailing': '100 0 1 1 0 0 0 0 0 0 0 1\nextra',
         }
         for name, text in cases.items():

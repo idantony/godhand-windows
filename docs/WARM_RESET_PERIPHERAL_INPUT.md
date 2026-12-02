@@ -73,3 +73,26 @@ Ordinary/QA main, CPU probe, window provider and QA host compile separately.
 No game window or GPU is required for these tests. Reset scheduling and arena
 lifecycle are unchanged; reaching this new call still requires those earlier
 operations to complete independently.
+
+## CPU runner receipt
+
+`replay-startup-cpu-case.py --peripheral-input-tape PATH
+--peripheral-input-origin authored-test` declares an authored test branch.
+For recorded ordinary controls select `ordinary-window` and add
+`--peripheral-input-source PATH/process.json`; the runner authenticates the
+zero-argument process, executable and logs, then compares every extra row to
+its NATIVE_PERIPHERAL_INPUT observation using the existing merged-input converter.
+It archives the exact extra file and source logs, hashes them, holds source
+identities through execution, and checks the original and copies before/after.
+Inherited environment or a prior launch's extra file is always removed.
+
+All nonempty extra events must follow `--through-tick` and fit `--tick-cap`.
+They have their own expected/observed counts and actual poll results; they add
+zero historical frame-input samples. Old sound-exit contexts are retained only
+through the unchanged prefix once an extra input branch is requested. Actual
+QA rows must match tick, ordinal, payload and their surrounding raw/state pair
+and successful2BE200 outcome. A missing provider remains an explicit boundary.
+An explicit empty file is valid zero coverage, never a neutral input event.
+Supplied rows not consumed, changed inputs, false ordinary provenance or
+unconfirmed actual poll results fail verification. No current historical
+recording is claimed to contain an extra sample merely because this tool exists.
