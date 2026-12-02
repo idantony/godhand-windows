@@ -6279,6 +6279,11 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
     const unsigned dependency=word(p+0x564),stamp=half(p+0x640);
     const int r100=work->room==0x100&&
         ((dependency==0x203&&stamp==19)||(dependency==0x200&&(stamp==8||stamp==20)));
+    /* 20D140/274238 publishes variant one for the observed opening EM02.
+     * 43A644 selects the same 7C4 pair; 23B298 adds its original -0.3 impulse. */
+    const int opening_counter=r100&&dependency==0x203&&stamp==19&&
+        actor->original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&
+        (word(p+0x2fc)>>16)==0x202&&!p[0x1650]&&!word(p+0x16c4);
     const int r102=work->room==0x102&&dependency==0x200&&
         ((stamp==0x0b&&p[0x1650]==5)||(stamp==0x10&&!p[0x1650]));
     const int west_counter=r100_at2_enemy(work,p)||r100_at3_enemy(work,p)||
@@ -6299,7 +6304,7 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
         gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)&&
         (word(p+0x17b4)==12||word(p+0x17b4)==24);
     if((!r100&&!r101&&!r102&&!em0a&&!arena&&!em03&&!east_em00&&!at0b_em02&&!west_counter&&!r104&&!r200_em02)||
-       p[0x2f7]>(unsigned)(r101||em0a||em03||arena_em0a||east_em00||at0b_em02||boss||west_counter||r104))
+       p[0x2f7]>(unsigned)(r101||em0a||em03||arena_em0a||east_em00||at0b_em02||boss||west_counter||r104||opening_counter))
         return stop(s,0x23afd8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
