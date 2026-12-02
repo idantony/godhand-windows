@@ -157,6 +157,22 @@ gh_bgm_status gh_bgm_requests_enable_native(gh_bgm_requests*s,const gh_adx_key*k
  if(s->decibels[0]!=-960||s->decibels[127]!=0)return fail(s,0x373ff0,GH_BGM_UNSUPPORTED);
  s->key=*k;s->muted=muted;s->native_enabled=1;s->frontier=0;return GH_BGM_OK;
 }
+gh_bgm_status gh_bgm_requests_finish_native(gh_bgm_requests *s)
+{
+ if(!own(s))return GH_BGM_ARGUMENT;
+ for(unsigned i=0;i<16;i++){
+  const request *q=&s->requests[i];
+  if(q->occupied||q->linked||q->player||q->event_prefetch_decoder||
+     q->work.pointer||q->encoded.pointer||q->start_pending)
+   return fail(s,0x324ac8,GH_BGM_BUSY);
+ }
+ s->native_enabled=0;
+ s->event_output_enabled=0;
+ memset(&s->key,0,sizeof(s->key));
+ memset(s->decibels,0,sizeof(s->decibels));
+ s->frontier=0;
+ return GH_BGM_OK;
+}
 static gh_bgm_status gain(gh_bgm_requests*s,request*q,float volume){
  unsigned group=u32(q->scalar+0x54);if(group>=3||!isfinite(volume)||volume<0)return fail(s,0x373ff0,GH_BGM_UNSUPPORTED);
  float master,category;memcpy(&master,&s->control->gain_bits[group],4);memcpy(&category,&s->control->gain_bits[group+3],4);

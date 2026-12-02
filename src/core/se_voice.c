@@ -3762,6 +3762,16 @@ gh_voice_status gh_se_voice_bind_external_adx(gh_se_voice_engine *s,gh_disc *dis
  return GH_VOICE_OK;
 }
 
+gh_voice_status gh_se_voice_finish_external_adx(gh_se_voice_engine *s)
+{
+ if(!s)return GH_VOICE_ARGUMENT;
+ if(gh_se_voice_external_adx_nodes(s)||gh_se_voice_attached_reservations(s))
+  return unsupported(s,0x324ac8);
+ s->sequence=(sequence_audio){0};
+ s->frontier=0;
+ return GH_VOICE_OK;
+}
+
 typedef struct {
  int16_t program;
  uint8_t row,member,channels,first_channel,priority;

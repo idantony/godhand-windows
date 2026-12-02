@@ -124,6 +124,8 @@ static gh_se_voice_engine *new_engine(const gh_audio_registry *registry,gh_disc 
     CHECK(gh_se_voice_request_origin(voices,2,0x32,-1,-1,0,0,&handle)==GH_VOICE_UNSUPPORTED&&
         !handle&&gh_se_voice_frontier(voices)==0x2cb8a0);
     CHECK(!gh_se_voice_bind_external_adx(voices,disc,control,elf,elf_bytes));
+    CHECK(!gh_se_voice_finish_external_adx(voices));
+    CHECK(gh_se_voice_request_origin(voices,2,0x32,-1,-1,0,0,&handle)==GH_VOICE_UNSUPPORTED&&!handle);
     CHECK(!gh_se_voice_bind_external_adx(voices,disc,control,elf,elf_bytes));
     return voices;
 }
@@ -303,6 +305,7 @@ static void check_gate_clip(gh_se_voice_engine *voices,gh_audio_registry *regist
     const unsigned submitted=transport.count;
     const uint32_t handle=request(voices,test->program);
     CHECK(voice_info(voices,handle).pending&&gh_se_voice_external_adx_nodes(voices)==1);
+    CHECK(gh_se_voice_finish_external_adx(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x324ac8);
     uint32_t duplicate=99;
     CHECK(!gh_se_voice_request_origin(voices,2,test->program,-1,-1,0,0,&duplicate)&&!duplicate);
     if(!strcmp(archive,"se/r100.afs")&&test->program==0x34){

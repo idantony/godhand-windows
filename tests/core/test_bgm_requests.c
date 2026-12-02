@@ -44,6 +44,7 @@ int main(int argc,char**argv){
  CHECK(!gh_bgm_requests_inspect(s,0,&v)&&v.linked&&v.prepared&&v.transport.prepared&&!v.transport.started&&!v.transport.submitted_frames&&!v.transport.queued_buffers&&v.transport.muted);
  CHECK(u32(v.original_scalars+0xb0)==1&&u32(v.original_scalars+0x14)==0x42900000&&v.stream_flags==3&&v.transport.gain>.4027f&&v.transport.gain<.4028f);
  CHECK(!gh_bgm_event_set_002d15a8(s,0,0,0)&&gh_bgm_requests_active(s)==2&&!gh_bgm_requests_inspect(s,1,&v));
+ CHECK(gh_bgm_requests_finish_native(s)==GH_BGM_BUSY&&gh_bgm_requests_active(s)==2);
  CHECK(gh_bgm_requests_abort_pending(s)==GH_BGM_BUSY);
  uint32_t old_ac=control.flags_ac,old_b0=control.flags_b0;
  CHECK(!gh_bgm_event_fade_002d1768(s,55,15,0,-1)&&control.flags_ac==old_ac&&control.flags_b0==old_b0);
@@ -86,6 +87,9 @@ int main(int argc,char**argv){
  CHECK(v.transport.completed_frames>0);
  CHECK(!gh_bgm_event_stop_002d1800(s,0));for(unsigned i=0;i<61;i++)CHECK(!gh_bgm_requests_update_002d0938(s,&work));CHECK(!gh_bgm_requests_active(s)&&!gh_heap_used(h));
  free(init);gh_game_children_destroy(children);
+ CHECK(!gh_bgm_requests_finish_native(s)&&!gh_bgm_requests_finish_native(s));
+ CHECK(!gh_bgm_requests_enable_native(s,&key,1,GH_BGM_GAIN_NATIVE_DB_REFERENCE));
+ CHECK(!gh_bgm_event_set_002d15a8(s,0,0,0)&&!gh_bgm_requests_inspect(s,0,&v)&&v.transport.prepared);
  gh_bgm_requests_destroy(s);CHECK(gh_heap_destroy(h)==GH_MEM_OK);gh_audio_registry_destroy(r);gh_disc_close(d);
  puts("PASS realBGM0 nativeSet/no-autoplay/actual-muted-Start-consumption/Stop/fade/list/tick/source/FEnv");return 0;
 }

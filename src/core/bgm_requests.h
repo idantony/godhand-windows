@@ -43,6 +43,7 @@ gh_bgm_status gh_bgm_event_set_prefix_002d15a8(gh_bgm_requests *,uint32_t event,
  * binary32 nearest pow10 reference; not a claim of originalSPU2 DSP equality.
  * Configure before requests; masterMute is player-local, before firststart. */
 gh_bgm_status gh_bgm_requests_enable_native(gh_bgm_requests *,const gh_adx_key *,int muted,gh_bgm_gain_policy);
+gh_bgm_status gh_bgm_requests_finish_native(gh_bgm_requests *);
 /* Original archive 0x81 row 0 mode-4 prefetch in the common 16 slots.
  * Links a paused software decoder with resident source and no audio endpoint. */
 gh_bgm_status gh_bgm_event_prefetch_002d1c78(gh_bgm_requests *,
