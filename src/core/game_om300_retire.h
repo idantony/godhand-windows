@@ -50,6 +50,8 @@ gh_room_pool_status gh_om300_retire_0030f8b0(gh_om300_full_retirement *,
 /* Release the native cross-model part borrow during ordered State5 teardown. */
 gh_room_pool_status gh_om_retire_player_paper_borrow(gh_om_factory *,gh_actor_model *,uint32_t *);
 uint32_t gh_om_retire_entry(uint32_t kind);
+/* Registry-backed admission for the implemented placed fragment destructors. */
+int gh_om_fragment_destroy_descriptor(gh_om_factory *,uint32_t,const gh_title_player_view *,uint32_t entry,uint32_t vtable);
 gh_room_pool_status gh_om_retire_mark_00312708(gh_om_factory *,uint32_t,gh_se_voice_engine *,uint32_t *);
 /* Ordinary 30F650 removes 754C58 before dispatching the verified mode 3
  * destructor. The Trans owner compacts the primary registry after return. */

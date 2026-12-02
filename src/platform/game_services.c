@@ -9139,11 +9139,11 @@ gh_game_services_status gh_game_services_trans_actor(gh_game_services*s,const gh
  if(f)*f=0;if(!s||!q||!provider||!f||work!=s->b.work)return GH_SERVICES_ARGUMENT;
  if(r101_held_weapon_destroy_descriptor(s,q))return destroy_ems_weapon(s,q,f);
  if(q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&
-    ((q->original_entry==0x1867c0&&q->original_vtable==0x422f90)||
+    ((gh_om_fragment_destroy_descriptor(&s->om_factory,q->handle,&q->actor,q->original_entry,q->original_vtable))||
+     (q->original_entry==0x1867c0&&q->original_vtable==0x422f90)||
      (q->original_entry==0x1c00c8&&q->original_vtable==0x429b88)||
      (q->original_entry==0x187d10&&q->original_vtable==0x423338)||
      (q->original_entry==0x188af0&&q->original_vtable==0x423400)||
-     (q->original_entry==0x19df58&&q->original_vtable==0x426180&&s->b.work->room==0x102)||
      (q->original_entry==0x189008&&q->original_vtable==0x423608)||
      (q->original_entry==0x18c120&&q->original_vtable==0x4238d8)||
      (q->original_entry==0x191dc0&&q->original_vtable==0x424128)||
