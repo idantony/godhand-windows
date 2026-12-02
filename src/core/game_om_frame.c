@@ -208,15 +208,14 @@ static gh_object_step_status special3eb(gh_om_frame_state*s,gh_static_transform_
   s->special_phase=2;
  }return GH_OBJSTEP_OK;
 }
-/* Original1AF3B8 activation prefix. The embedded cOmSub owns part0,
- * while the following SetEffect4A remains a separate original dependency. */
+/* Original1AF3B8 activation: same registered part0 and same-owner SetEffect. */
 static gh_object_step_status activate35d_prefix(gh_om_frame_state *s,uint32_t *frontier)
 {
  gh_om_init_state *owner=common(s);gh_actor_model *model=NULL;uint8_t *p=s->object->view.bytes;
  if(s->object->view.size<0x990+GH_OM_SUB_BYTES||
     gh_om_factory_model_at(s->factory,s->object->handle,&model)||model!=&owner->model)
   return fail(s,0x1c6898,frontier,GH_OBJSTEP_UNSUPPORTED);
- if(!s->om35d_activation_stage){s->sub_motion=(gh_om_sub_binding){0};s->om35d_activation_stage=1;}
+ if(!s->om35d_activation_stage){s->sub_motion=(gh_om_sub_binding){0};s->activation_effect=(gh_effect_create_call){0};s->om35d_activation_stage=1;}
  uint32_t pc=0;
  if(s->om35d_activation_stage==1){
   const float offset[3]={0,2.4f,0};
@@ -236,9 +235,46 @@ static gh_object_step_status activate35d_prefix(gh_om_frame_state *s,uint32_t *f
    return fail(s,pc?pc:0x1fd668,frontier,GH_OBJSTEP_CALLEE);
   s->om35d_activation_stage=4;
  }
- /* No effect provider with this original index/owner contract is bound yet.
-  * Do not route SetEffect through the unrelated break/release callbacks. */
- return fail(s,0x306528,frontier,GH_OBJSTEP_UNSUPPORTED);
+ if(s->om35d_activation_stage==4){
+  if(!s->runtime.create_effect)return fail(s,0x306528,frontier,GH_OBJSTEP_UNSUPPORTED);
+  if(!s->activation_effect.active){
+   /* Original1AF450..46C: a3=NULL, t0=-1, t1=-1. */
+   const gh_effect_create_request request={.bank=0,.index=0x4a,
+       .actor=&s->object->view,.mode=-1,.selector=-1};
+   if(gh_effect_create_begin(&s->activation_effect,&request))return fail(s,0x306528,frontier,GH_OBJSTEP_ARGUMENT);
+  }
+  const gh_object_step_status status=s->runtime.create_effect(s->runtime.context,
+      &s->activation_effect,model,&pc);
+  if(status)return fail(s,pc?pc:0x306528,frontier,status);
+  if(!s->activation_effect.complete)return fail(s,0x306528,frontier,GH_OBJSTEP_CALLEE);
+  s->om35d_activation_stage=5;
+ }
+ if(s->om35d_activation_stage==5){
+  put(p+0x250,word(p+0x250)&~2u);put(p+0x5b8,word(p+0x5b8)&~0x2000u);
+  sh(p+0x608,30);p[0xaf0]=1;s->om35d_activation_stage=6;
+ }
+ if(s->om35d_activation_stage==6){
+  const gh_title_player_view *player=s->environment.current_player;
+  if(!s->environment.player_binding_known||!player||!player->alias_f0||!s->object->view.alias_f0)
+   return fail(s,0x2db6b0,frontier,GH_OBJSTEP_UNSUPPORTED);
+  float from[3],to[3],delta,yaw;memcpy(from,s->object->view.alias_f0,12);memcpy(to,player->alias_f0,12);
+  if(gh_player_target_angle_002da038(owner->bindings->elf,owner->bindings->elf_bytes,
+     from,to,number(p+0x104),3.1415927f,&delta,&pc))
+   return fail(s,pc?pc:0x2da038,frontier,GH_OBJSTEP_UNSUPPORTED);
+  if(gh_id_angle_reference_001f7d48(add(number(p+0x104),delta),&yaw))
+   return fail(s,0x1f7d48,frontier,GH_OBJSTEP_UNSUPPORTED);
+  memcpy(p+0x104,&yaw,4);s->om35d_activation_stage=7;
+ }
+ if(s->om35d_activation_stage==7){
+  if(!s->runtime.break_sound)return fail(s,0x2cba48,frontier,GH_OBJSTEP_UNSUPPORTED);
+  const gh_motion_sound_request request={.model=model,.actor=&s->object->view,.bank=0,.program=0x106};
+  uint32_t handle=0;const gh_actor_motion_status status=s->runtime.break_sound(s->runtime.context,&request,&handle,&pc);
+  if(status)return fail(s,pc?pc:0x2cba48,frontier,
+      status==GH_ACTOR_MOTION_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE);
+  put(p+0xaf4,handle);s->om35d_activation_stage=8;
+ }
+ /* Original virtual+88/+8C result publication and step3 remain unbound. */
+ return fail(s,0x1af518,frontier,GH_OBJSTEP_UNSUPPORTED);
 }
 /* Actual35D state0 body, preserving ordered prefixes on retry. */
 static gh_object_step_status special35d(gh_om_frame_state*s,gh_static_transform_policy policy,uint32_t*f){
@@ -258,8 +294,8 @@ static gh_object_step_status special35d(gh_om_frame_state*s,gh_static_transform_
   if(p[0x2f6]==2){
    /* Original case2 uses signed984 and full 1F7E28 squared distance.
     * The positive-timer wait requires no new MT or effect. The activation
-    * prefix binds the original part0 cOmSub; its following SetEffect4A
-    * remains the next explicit dependency before AF0/sound publication. */
+    * prefix binds the original part0 cOmSub and same-owner SetEffect4A;
+    * each following caller stage advances only after its real service. */
    const uint16_t timer=(uint16_t)half(p+0x984);
    if(!timer||timer>=0x8000)return activate35d_prefix(s,f);
    const float distance=add(add(mul(d[0],d[0]),mul(d[1],d[1])),mul(d[2],d[2]));
@@ -3304,7 +3340,7 @@ gh_object_step_status gh_om_frame_bind_runtime(gh_om_frame_state*s,const gh_om_f
  if(s->runtime_bound){
   const gh_om_frame_runtime *old=&s->runtime;
   return old->init==b->init&&old->canonical_rate==b->canonical_rate&&old->solids==b->solids&&
-   old->context==b->context&&old->break_effect==b->break_effect&&old->break_sound==b->break_sound&&
+   old->context==b->context&&old->break_effect==b->break_effect&&old->create_effect==b->create_effect&&old->break_sound==b->break_sound&&
    old->break_collision==b->break_collision&&old->remove_sound==b->remove_sound&&old->ik_globals==b->ik_globals&&
    old->throw_fuse_effect==b->throw_fuse_effect&&old->release_effect==b->release_effect&&old->fragment_atan_coeff==b->fragment_atan_coeff&&
    old->action_buttons==b->action_buttons&&old->resolve_actor==b->resolve_actor&&

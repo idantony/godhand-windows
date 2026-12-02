@@ -55,3 +55,18 @@ Private before/after goldens and focused receipts are under
 Unknown guest mount words remain an explicit1C7310 boundary. The OM35D binding
 currently covers the observed empty mount list; R105 keeps its existing typed
 mounted-player/enemy updates and their order outside the shared numeric core.
+
+The original1AF468 SetEffect call now uses the existing306528 native factory:
+bank0/index4A, same registered OM model/actor, NULL configuration, mode-1,
+selector-1. The latter two integer arguments are not the NULL config argument.
+The original CORE table contains five class0 rows attached to part0, with
+ESP00/ESP1A consumers. No resource bytes are copied into the repository.
+The frame owns a persistent effect-call cursor; factory retries cannot restart
+already completed rows or the preceding cOmSub initialization. The focused
+real-disc fixture checks five real emitter allocations, fixed seeds/no MT,
+retry stability and the subsequent sound boundary in every existing rounding
+mode. The following flags/timer/player-facing operations use the existing
+original services in caller order; CORE0:106 still requires its normal voice
+provider. Virtual+88/+8C publication and step3 remain explicit boundaries.
+This is initialization coverage, not evidence of a completed animation,
+visible effect, open door or room clear.

@@ -7385,6 +7385,23 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
  return GH_OBJSTEP_OK;
 }
 
+/* Same native effect factory for explicit registered-object SetEffect calls.
+ * OM caller proves live factory model and retains the call across retries. */
+static gh_object_step_status om_create_effect(void *context,gh_effect_create_call *call,
+ const gh_actor_model *model,uint32_t *frontier)
+{
+ gh_game_services *s=context;
+ if(!s||!call||!model||!frontier||!s->b.camera_envelope||model->work!=s->b.work||
+    !model->parts_ready||(!call->request.actor||call->request.actor->bytes!=model->root.bytes))
+  return GH_OBJSTEP_ARGUMENT;
+ const gh_effect_create_bindings bindings={.storage=player_effect_storage(s),.work=s->b.work,
+     .random=&s->b.init->random,.model=model,.atan_coeff=s->b.camera_envelope->atan_coeff};
+ const gh_effect_status status=gh_game_effect_create_00306528(call,&bindings);
+ *frontier=call->frontier;
+ if(status)return status==GH_EFFECT_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE;
+ return call->complete?GH_OBJSTEP_OK:GH_OBJSTEP_CALLEE;
+}
+
 static gh_object_step_status om364_fuse_effect(void *context,gh_om364_state *state,uint32_t *frontier)
 {
  gh_game_services *s=context;
@@ -8676,7 +8693,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   gh_object_step_status environment_status=gh_om_frame_bind_environment(state,&environment);
   if(environment_status){*f=state->frontier?state->frontier:entry;return GH_SERVICES_ASSET;}
   gh_om_frame_runtime runtime={.init=s->b.init,.canonical_rate=s->b.rate,
-   .solids=&s->collision_solids,.context=s,.break_effect=om_break_effect,
+   .solids=&s->collision_solids,.context=s,.break_effect=om_break_effect,.create_effect=om_create_effect,
    .break_sound=om_break_sound,.break_collision=om_break_collision,.remove_sound=om_remove_sound,.stop_sound=om_stop_sound,.catapult_impact_sound=om_catapult_impact_sound,.ik_globals=s->b.motion_ik_globals,.release_effect=om_motion_effect,
   .throw_fuse_effect=om364_fuse_effect,.throw_blast_effect=om364_blast_effect,.stop_throw_voice=om364_stop_voice,
    .fragment_atan_coeff=s->b.camera_envelope?s->b.camera_envelope->atan_coeff:NULL,

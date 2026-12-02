@@ -7,6 +7,7 @@
 #include "game_collision_solid_step.h"
 #include "game_actor_motion.h"
 #include "game_om_sub.h"
+#include "game_effect_create.h"
 #include "game_action_buttons.h"
 #ifdef __cplusplus
 extern "C" {
@@ -42,6 +43,8 @@ typedef struct {
  gh_game_collision_solids *solids;
  void *context;
  gh_om_break_effect break_effect;
+ /* Explicit original SetEffect integer ABI; caller retains retry cursor. */
+ gh_object_step_status (*create_effect)(void *,gh_effect_create_call *,const gh_actor_model *,uint32_t *);
  gh_motion_sound_consumer break_sound;
  gh_om_break_collision break_collision;
  gh_om_remove_sound remove_sound;
@@ -70,7 +73,7 @@ typedef struct {const gh_om_factory *factory;gh_om_object *object;
  uint32_t projectile_impact[3];
  gh_om_box_item_drop box_item_drop;
  gh_om_item_pickup pickup;
- gh_om_sub_binding sub_motion;uint8_t om35d_activation_stage;
+ gh_om_sub_binding sub_motion;gh_effect_create_call activation_effect;uint8_t om35d_activation_stage;
  uint8_t runtime_bound,special_phase,box_lottery_phase;} gh_om_frame_state;
 gh_object_step_status gh_om_frame_move(gh_om_frame_state *,const gh_om_factory *,const gh_object_move_request *,const gh_boot_work *,gh_static_transform_policy,uint32_t *frontier);
 /* Borrow same canonical init/PlCamera/Work5F4 publisher for original2A87E8. */
