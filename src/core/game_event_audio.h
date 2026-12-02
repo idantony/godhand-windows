@@ -58,6 +58,9 @@ gh_game_event_status gh_event_audio_channel1_tick_002d0068(gh_event_audio_channe
 gh_game_event_status gh_event_audio_channel1_shutdown(gh_event_audio_channel1 *);
 gh_game_event_status gh_event_audio_channel1_data_end_002d1958(gh_event_audio_channel1 *);
 
+/* 2CFF90 archive1 after ALL16 BGM nodes reset; cancel DVD and owned AFD/AFS,
+ * preserve the canonical channel/provider identity. No event fade is sent. */
+gh_game_event_status gh_event_audio_channel1_reset_data_002cff90(gh_event_audio_channel1 *);
 #ifdef __cplusplus
 }
 #endif

@@ -260,3 +260,15 @@ gh_game_event_status gh_event_audio_channel1_data_end_002d1958(gh_event_audio_ch
     }
     return reset_channel(s);
 }
+
+gh_game_event_status gh_event_audio_channel1_reset_data_002cff90(gh_event_audio_channel1 *s)
+{
+ if(!s||!s->control||!s->control->initialized||!s->dvd||!s->heap||!s->registry||
+    !gh_bgm_requests_uses_owners(s->requests,s->registry,s->control))return GH_EVENT_ARGUMENT;
+ if(gh_bgm_requests_active(s->requests)||gh_bgm_requests_pending(s->requests))
+  return fail(s,0x2cff90,0,GH_EVENT_UNSUPPORTED);
+ const void *owner=gh_audio_event_afs_owner(s->registry);
+ if((owner&&owner!=s)||((s->flags&4)!=0)!=(owner==s))
+  return fail(s,0x322f58,0,GH_EVENT_UNSUPPORTED);
+ return reset_channel(s);
+}

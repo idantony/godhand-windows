@@ -128,6 +128,9 @@ unsigned gh_se_voice_external_adx_nodes(const gh_se_voice_engine *);
 uint32_t gh_se_voice_frontier(const gh_se_voice_engine *);
 /* Frontier addresses below100000 refer to user snddrv.irx; larger addresses
  * refer to boot ELF. No guest address is invoked as a host function pointer. */
+/* 2CDA48 over all64 EE slots, only after real driver drain.
+ * Cancels unpublished reservations and balances borrowed actor references. */
+gh_voice_status gh_se_voice_reset_table_002cda48(gh_se_voice_engine *);
 #ifdef __cplusplus
 }
 #endif

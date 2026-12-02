@@ -852,3 +852,15 @@ gh_bgm_status gh_bgm_requests_release_linked_for_shutdown(gh_bgm_requests *s)
 }
 
 int gh_bgm_requests_uses_owners(const gh_bgm_requests*s,const gh_audio_registry*r,const gh_sound_control*c){return own(s)&&r&&c&&s->registry==r&&s->control==c;}
+
+gh_bgm_status gh_bgm_requests_reset_nodes_002cc578(gh_bgm_requests *s)
+{
+ if(!own(s))return GH_BGM_ARGUMENT;
+ if(s->head!=-1||gh_bgm_requests_active(s))return fail(s,0x2cc578,GH_BGM_BUSY);
+ for(unsigned i=0;i<16;i++){
+  const request *q=&s->requests[i];
+  if(q->player&&q->transport.started)return fail(s,0x2cc578,GH_BGM_BUSY);
+ }
+ gh_bgm_status e=gh_bgm_requests_abort_pending(s);if(e)return e;
+ s->head=-1;s->frontier=0;return GH_BGM_OK;
+}

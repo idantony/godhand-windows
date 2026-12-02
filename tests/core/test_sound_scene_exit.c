@@ -1,11 +1,20 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "sound_scene_exit.h"
+#include "enemy_se_banks.h"
+#include "game_actor_model.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
+static gh_voice_status probe(void *context,const float position[4],int check,
+ gh_se_attached_environment *environment,uint32_t *frontier){
+ (void)position;(void)check;
+ if(context){*frontier=0x1000;return GH_VOICE_UNSUPPORTED;}
+ *environment=(gh_se_attached_environment){.output_mode=1,.gain64_bits=0x3f800000,.se_level_q8=0x5a00,
+ .listener_matrix_d0={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1}};*frontier=0;return GH_VOICE_OK;
+}
 int main(int argc,char**argv){
  gh_disc*d;gh_audio_registry*r;gh_heap*h;gh_sound_control control={0};gh_sound_scene scene={0};gh_audio_output*out;int32_t native_error;
  C(argc==2&&!gh_disc_open(argv[1],&d)&&!gh_audio_registry_create(&r)&&!gh_heap_create(64*1024*1024,&h));
@@ -68,11 +77,65 @@ int main(int argc,char**argv){
  C(!scene.seh.bytes&&!scene.bmh.bytes&&!scene.ts.bytes&&control.ts_head2c==&scene.ts_rows[0]);
  C(!gh_bgm_event_set_002d15a8(bgm,0,0,0)&&gh_bgm_requests_active(bgm)==1);
  C(!gh_sound_shutdown_release_linked(&state)&&!gh_bgm_requests_active(bgm)&&!gh_heap_used(h));
+ /* Full reset uses the same owners, actual registered/pending dynamic SE,
+  * pending BGM0 and registered BGM1. No provider identity is destroyed. */
+ gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,d);gh_event_audio_channel1 event={0};
+ C(!gh_event_audio_channel1_bind(&event,&control,&dvd,h)&&!gh_event_audio_channel1_bind_registry(&event,r)&&!gh_event_audio_channel1_bind_lifecycle(&event,bgm));
+ C(!gh_bgm_event_set_002d15a8(bgm,0,0,0));
+ C(gh_sound_shutdown_reset_tables(&state,&event)==GH_SOUND_EXIT_BUSY&&gh_audio_startup_ready(r,0,0,0));
+ C(!gh_sound_shutdown_release_linked(&state));
+ C(!gh_se_voice_request_origin(voices,0,0x160,-1,-1,0,0,&a)&&!gh_se_voice_update(voices));
+ C(gh_sound_shutdown_reset_tables(&state,&event)==GH_SOUND_EXIT_UNSUPPORTED&&state.frontier==0x375180&&gh_audio_startup_ready(r,0,0,0));
+ C(!gh_sound_shutdown_release_linked(&state)&&!gh_se_voice_update(voices)&&!gh_se_voice_update(voices));
+ C(!gh_se_voice_driver_busy_00375180(voices));
+ /* Same real PL00 death descriptor and existing attached service; the actor
+  * is borrowed, never destroyed by a sound-table reset. */
+ C(!gh_se_voice_bind_pitch_reference(voices,d));
+ work.room=0x101;uint8_t raw[0x1980]={0};memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){2},4);memcpy(raw+0xb0,(float[]){0,0,1,1},16);
+ gh_actor_model model={.bound=1,.parts_ready=1,.work=&work,.root={.bytes=raw,.size=sizeof(raw),.alias_f0=raw+0xb0,.original_vtable214=0x41d220}};model.native_identity=&model;
+ uint32_t borrowed_handle=0;
+ C(!gh_se_voice_request_attached(voices,&model,&borrowed_handle,&model,-1,0,0xd6,0,0,probe,NULL,NULL,NULL,&borrowed_handle)&&borrowed_handle&&model.sound_borrowers==1);
+ model.native_identity=NULL;C(gh_se_voice_reset_table_002cda48(voices)==GH_VOICE_UNSUPPORTED&&model.sound_borrowers==1);
+ model.native_identity=&model;C(!gh_se_voice_reset_table_002cda48(voices)&&!model.sound_borrowers&&model.bound&&gh_se_voice_query(voices,borrowed_handle,&active_info)==GH_VOICE_BOUNDS);
+ uint32_t newer=0;C(!gh_se_voice_request_attached(voices,&model,&newer,&model,-1,0,0xd6,0,0,probe,NULL,NULL,NULL,&newer)&&newer&&newer!=borrowed_handle);
+ C(!gh_se_voice_reset_table_002cda48(voices)&&!model.sound_borrowers);
+ uint32_t reservation=0;C(gh_se_voice_request_attached(voices,&model,&reservation,&model,-1,0,0xd6,0,0,probe,&model,NULL,NULL,&reservation)==GH_VOICE_UNSUPPORTED&&model.sound_borrowers==1);
+ C(gh_se_voice_attached_reservations(voices)==1&&!gh_se_voice_reset_table_002cda48(voices)&&!gh_se_voice_attached_reservations(voices)&&!model.sound_borrowers);
+ C(!gh_event_audio_channel1_service(&event,GH_EVENT_AUDIO_PREPARE_002D1900,1,0,&ready,&state.frontier));
+ for(unsigned i=0;i<16&&gh_dvd_check(&dvd,event.job);i++)C(!gh_dvd_pump(&dvd));
+ C(!gh_event_audio_channel1_tick_002d0068(&event)&&event.flags==7&&gh_audio_event_afs_owner(r)==&event);
+ gh_heap *room_heap;C(!gh_heap_create(8*1024*1024,&room_heap));
+ gh_enemy_se_bindings bindings={.control=&control,.registry=r,.disc=d,.dvd=&dvd,.default_heap=h,.room_heap=room_heap,.voices=voices};gh_enemy_se_banks *banks;
+ C(!gh_enemy_se_banks_from_startup(&bindings,&banks));work.room=0x100;int32_t slot;int loaded=0;
+ C(!gh_enemy_se_request_002cb278(banks,&work,0x20a,&slot)&&slot==1);
+ for(unsigned i=0;i<50&&!loaded;i++){C(!gh_dvd_pump(&dvd)&&!gh_enemy_se_banks_update_002cf440(banks)&&!gh_enemy_se_ready_002cb778(banks,1,&loaded));}C(loaded);
+ gh_enemy_se_slot_view bank_view;C(!gh_enemy_se_slot_at(banks,1,&bank_view));gh_audio_token dynamic=bank_view.token;
+ C(!gh_enemy_se_request_002cb278(banks,&work,0x200,&slot)&&slot==7&&!gh_enemy_se_slot_at(banks,slot,&bank_view)&&gh_dvd_check(&dvd,bank_view.job));uint32_t cancelled=bank_view.job;
+ C(gh_bgm_event_set_prefix_002d15a8(bgm,0,0,0)==GH_BGM_UNSUPPORTED&&gh_bgm_requests_pending(bgm)==1&&!gh_bgm_requests_active(bgm));
+ gh_event_audio_channel1 foreign=event;
+ C(gh_sound_shutdown_reset_tables(&state,&foreign)==GH_SOUND_EXIT_UNSUPPORTED&&state.frontier==0x322f58&&gh_audio_token_complete(r,dynamic));
+ C(!gh_sound_shutdown_reset_tables(&state,&event));
+ C(!gh_heap_used(h)&&!gh_heap_used(room_heap)&&!gh_dvd_check(&dvd,cancelled)&&!gh_audio_token_complete(r,dynamic)&&!gh_audio_startup_ready(r,0,0,0));
+ for(int16_t bank=0;bank<48;bank++){gh_sound_span views[4];C(gh_audio_bank_views(r,bank,views,views+1,views+2,views+3)==GH_AUDIO_NOT_FOUND);}
+ gh_sound_span bgm_table;C(gh_audio_bgm0_table(r,&bgm_table)==GH_AUDIO_NOT_FOUND&&!gh_audio_event_afs_owner(r));
+ C(event.control==&control&&event.requests==bgm&&event.registry==r&&event.mode==-1&&event.event_no==-1);
+ C(control.enemy_se_banks==banks&&!gh_bgm_requests_active(bgm)&&!gh_bgm_requests_pending(bgm)&&!gh_se_voice_active_nodes(voices));
+ C(!gh_sound_shutdown_reset_tables(&state,&event)); /* idempotent empty tables */
+ ses=malloc((size_t)de.size);C(ses&&!gh_disc_read(d,fi,0,ses,(size_t)de.size));gh_audio_token later;
+ C(gh_audio_commit_se(r,48,ses,(size_t)de.size,&later)==GH_AUDIO_ARGUMENT&&gh_audio_commit_se(r,51,ses,(size_t)de.size,&later)==GH_AUDIO_ARGUMENT);
+ C(!gh_audio_commit_se(r,4,ses,(size_t)de.size,&later)&&later.generation>extra.generation&&!gh_audio_token_complete(r,extra));free(ses);
+ C(!gh_audio_release_bank(r,4)&&!gh_audio_startup_load(r,d)); /* SAME registry can reload */
+ C(!gh_bgm_event_set_002d15a8(bgm,0,0,0)&&!gh_sound_shutdown_release_linked(&state));
+ C(!gh_event_audio_channel1_service(&event,GH_EVENT_AUDIO_PREPARE_002D1900,1,0,&ready,&state.frontier)&&gh_dvd_check(&dvd,event.job));cancelled=event.job;
+ C(!gh_sound_shutdown_reset_tables(&state,&event)&&!gh_dvd_check(&dvd,cancelled)&&!gh_heap_used(h));
+ C(!gh_event_audio_channel1_shutdown(&event)&&!gh_enemy_se_banks_destroy(banks)&&!gh_heap_destroy(room_heap));
+ /* Reload both persistent banks to exercise rejection at each owner. */
+ C(!gh_audio_startup_load(r,d));
  C(gh_sound_heap_close_002cd780(&state,0x602f80)==GH_SOUND_EXIT_UNSUPPORTED&&state.detail==0&&!control.startup_heap.closed);
  C(!gh_audio_release_bank(r,0));
  C(gh_sound_heap_close_002cd780(&state,0x602f80)==GH_SOUND_EXIT_UNSUPPORTED&&state.detail==3&&!control.startup_heap.closed);
  C(!gh_audio_release_bank(r,3)&&!gh_sound_heap_close_002cd780(&state,0x602f80)&&control.startup_heap.closed);
  C(!gh_sound_heap_close_002cd780(&state,0x602f80));
  gh_bgm_requests_destroy(bgm);gh_se_voice_destroy(voices);gh_audio_output_destroy(out);C(!gh_heap_used(h)&&!gh_heap_destroy(h));gh_audio_registry_destroy(r);gh_disc_close(d);
- puts("PASS real muted BGM/PCM pending cancel, exact preserved fade/countdown/ready predicate, actual bank2 release/native registry heap closure and preserved parent banks");return 0;
+ puts("PASS real muted scene exit plus64 voice/52 logical SE/16 BGM/2 data reset, pending and borrowed owners, actual cancellations, strict identity and monotonic reload");return 0;
 }

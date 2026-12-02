@@ -110,3 +110,38 @@ gh_sound_exit_status gh_sound_scene_exit_finalize_002ca910(gh_sound_scene_exit*s
  if(s->final_stage==4){gh_bgm_status e=gh_bgm_requests_scene_exit_finalize(s->bgm);if(e)return bad(s,gh_bgm_requests_frontier(s->bgm),e,GH_SOUND_EXIT_NATIVE);s->final_stage=5;}
  s->scene->control->unload_a4=0;s->scene->ready=0;s->frontier=0;return GH_SOUND_EXIT_OK;
 }
+
+gh_sound_exit_status gh_sound_shutdown_reset_tables(gh_sound_scene_exit *s,gh_event_audio_channel1 *event)
+{
+ if(!valid(s)||!event||event->control!=s->scene->control||event->registry!=s->scene->registry||
+    event->requests!=s->bgm||!event->dvd||!event->heap||
+    !gh_bgm_requests_uses_owners(s->bgm,s->scene->registry,s->scene->control)||
+    !gh_se_voice_uses_registry(s->voices,s->scene->registry))return GH_SOUND_EXIT_ARGUMENT;
+ if(s->scene->job||s->scene->loading.pointer)return bad(s,0x2cf310,0,GH_SOUND_EXIT_BUSY);
+ /* Validate archive1 before freeing archive0. Foreign registration is never stolen. */
+ const void *owner=gh_audio_event_afs_owner(s->scene->registry);
+ if((owner&&owner!=event)||((event->flags&4)!=0)!=(owner==event))
+  return bad(s,0x322f58,0,GH_SOUND_EXIT_UNSUPPORTED);
+ if(gh_bgm_requests_active(s->bgm))return bad(s,0x2cc578,0,GH_SOUND_EXIT_BUSY);
+ gh_voice_status ve=gh_se_voice_reset_table_002cda48(s->voices);
+ if(ve)return bad(s,gh_se_voice_frontier(s->voices),ve,GH_SOUND_EXIT_UNSUPPORTED);
+ /* Original52 cSeData entries are NOT52 SDK banks. This host's only SE
+  * publication API validates SDK ids0..47. Dynamic cSeData owners must use
+  * their canonical release (DVD cancel, generation check, recorded heap).
+  * Logical48..51 cannot contain a published native bank in this model. */
+ if(s->scene->control->enemy_se_banks&&
+    !gh_enemy_se_banks_uses_registry(s->scene->control->enemy_se_banks,s->scene->registry))
+  return bad(s,0x2cf310,0,GH_SOUND_EXIT_ARGUMENT);
+ for(int16_t bank=0;bank<52;bank++){
+  if(bank<48){gh_sound_exit_status e=release_bank(s,bank);if(e)return e;}
+  else if(gh_se_voice_bank_in_use(s->voices,bank))return bad(s,0x2cf310,bank,GH_SOUND_EXIT_UNSUPPORTED);
+ }
+ s->scene->bank2=(gh_audio_token){0};
+ gh_bgm_status be=gh_bgm_requests_reset_nodes_002cc578(s->bgm);
+ if(be)return bad(s,gh_bgm_requests_frontier(s->bgm),be,be==GH_BGM_BUSY?GH_SOUND_EXIT_BUSY:GH_SOUND_EXIT_NATIVE);
+ gh_audio_status ae=gh_audio_bgm0_reset_data(s->scene->registry);
+ if(ae)return bad(s,0x2cff90,ae,GH_SOUND_EXIT_NATIVE);
+ gh_game_event_status ee=gh_event_audio_channel1_reset_data_002cff90(event);
+ if(ee)return bad(s,event->frontier,ee,GH_SOUND_EXIT_NATIVE);
+ s->frontier=0;s->detail=0;return GH_SOUND_EXIT_OK;
+}

@@ -286,3 +286,13 @@ gh_audio_status gh_audio_external_sample(const gh_audio_registry *r,int16_t id,
  member=(uint32_t)row->data[2]|(uint32_t)row->data[3]<<8;
  return gh_audio_afs_member(r,id,member,offset,size);
 }
+
+gh_audio_status gh_audio_bgm0_reset_data(gh_audio_registry *r)
+{
+ if(!r)return GH_AUDIO_ARGUMENT;
+ free(r->bgm_table);free(r->bgm_afs.pairs);
+ r->bgm_table=NULL;r->bgm_size=0;r->bgm_afs=(directory){0};r->bgm_flags=0;
+ return GH_AUDIO_OK;
+}
+const void *gh_audio_event_afs_owner(const gh_audio_registry *r)
+{return r?r->event_afs_owner:NULL;}

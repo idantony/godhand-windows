@@ -71,6 +71,10 @@ gh_audio_status gh_audio_event_afs_register(gh_audio_registry *,const void *owne
 gh_audio_status gh_audio_event_afs_member(const gh_audio_registry *,const void *owner,
     uint32_t index,uint64_t *offset,uint64_t *size);
 gh_audio_status gh_audio_event_afs_release(gh_audio_registry *,const void *owner);
+/* 2CFF90 archive0 only, after all BGM node borrowers have retired.
+ * Does not replace registry identity or reset SE generation allocation. */
+gh_audio_status gh_audio_bgm0_reset_data(gh_audio_registry *);
+const void *gh_audio_event_afs_owner(const gh_audio_registry *);
 #ifdef __cplusplus
 }
 #endif

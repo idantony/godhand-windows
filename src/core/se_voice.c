@@ -5688,3 +5688,27 @@ int gh_se_voice_bank_in_use(const gh_se_voice_engine *s,int16_t bank)
  * loaded through the SAME disc; no module execution or DSP emulation. */
 gh_voice_status gh_se_voice_bind_pitch_reference(gh_se_voice_engine*s,gh_disc*d){if(!s||!d)return GH_VOICE_ARGUMENT;if(s->pitch.loaded||s->head!=-1||gh_se_voice_attached_reservations(s))return GH_VOICE_UNSUPPORTED;return gh_se_pitch_load_reference(&s->pitch,d);}
 gh_voice_status gh_se_voice_pitch_state(const gh_se_voice_engine*s,uint16_t*out){if(!s||!out)return GH_VOICE_ARGUMENT;if(!s->pitch.loaded)return GH_VOICE_UNSUPPORTED;*out=s->pitch.random_state;return GH_VOICE_OK;}
+
+gh_voice_status gh_se_voice_reset_table_002cda48(gh_se_voice_engine *s)
+{
+ if(!s)return GH_VOICE_ARGUMENT;
+ /* No stop, decoder poll or forced EOS here: 2CA040 drains SDE first. */
+ if(s->last_kind1_count)return unsupported(s,0x375180);
+ for(unsigned i=0;i<64;i++)if(s->voices[i].used){
+  const struct voice *v=&s->voices[i];
+  if(v->info.native_voice||v->info.retiring)return unsupported(s,0x375180);
+  if(v->model){unsigned held=0;
+   for(unsigned j=0;j<64;j++)held+=s->voices[j].used&&s->voices[j].model==v->model;
+   if(!v->model->bound||v->model->native_identity!=v->model||v->model->sound_borrowers<held)
+    return unsupported(s,0x2cda48);
+  }
+ }
+ for(unsigned i=0;i<64;i++)if(s->voices[i].used)drop(s,(int)i,0);
+ memset(s->voices,0,sizeof(s->voices));
+ for(unsigned i=0;i<51;i++)s->channels[i]=-1;
+ s->head=-1;memset(s->stops,0,sizeof(s->stops));s->stop_count=0;
+ memset(s->actor_stop_retry,0,sizeof(s->actor_stop_retry));
+ memset(&s->attached_failure,0,sizeof(s->attached_failure));
+ /* Keep serial monotonic: stale native handles must not name new voices. */
+ s->frontier=0;return GH_VOICE_OK;
+}

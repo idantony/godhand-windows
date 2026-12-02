@@ -2,6 +2,7 @@
 #define GH_SOUND_SCENE_EXIT_H
 #include "sound_scene.h"
 #include "bgm_requests.h"
+#include "game_event_audio.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -24,6 +25,10 @@ typedef struct {int bgm_ready;uint32_t se_nodes;} gh_sound_exit_observation;
 gh_sound_exit_status gh_sound_scene_exit_observe_wait(gh_sound_scene_exit *,int *,gh_sound_exit_observation *);
 gh_sound_exit_status gh_sound_scene_exit_wait_002cab58(gh_sound_scene_exit *,int *original_return);
 gh_sound_exit_status gh_sound_scene_exit_finalize_002ca910(gh_sound_scene_exit *);
+/* 2CA148:64 EE voices,52 logical SE data slots,16 BGM nodes,2 BGM data.
+ * Requires completed real driver drain and same canonical event channel.
+ * Safe to retry after a partial native cancellation; does not close heaps. */
+gh_sound_exit_status gh_sound_shutdown_reset_tables(gh_sound_scene_exit *,gh_event_audio_channel1 *);
 #ifdef __cplusplus
 }
 #endif

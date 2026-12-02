@@ -115,6 +115,9 @@ gh_bgm_status gh_bgm_requests_inspect(const gh_bgm_requests *,unsigned,gh_bgm_re
  * pretend to implement originalStop/BgmEventFade or audio completion. */
 gh_bgm_status gh_bgm_requests_abort_pending(gh_bgm_requests *);
 void gh_bgm_requests_destroy(gh_bgm_requests *);
+/* 2CC578 over all16 nodes after linked release; cancels only unsubmitted
+ * preparations. Registry/provider/borrowed scene bindings remain attached. */
+gh_bgm_status gh_bgm_requests_reset_nodes_002cc578(gh_bgm_requests *);
 #ifdef __cplusplus
 }
 #endif
