@@ -371,6 +371,7 @@ def main():
         ("memory-card-end", "tests/platform/test_memory_card_end.c", "none"),
         ("mc-control-flow", "tests/core/test_mc_control_flow.c", "iso"),
         ("audio-events", "tests/platform/test_audio_events.c", "iso"),
+        ("audio-effect-config", "tests/platform/test_audio_effect_config.c", "elf"),
         ("audio-session-volume", "tests/platform/test_audio_session_volume.c", "none"),
         ("audio-session-volume-sink", "tests/platform/test_audio_session_volume_sink.c", "none"),
         ("qa-sound-exit-tape", "tests/platform/test_qa_sound_exit_tape.c", "none"),
