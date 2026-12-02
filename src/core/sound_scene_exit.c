@@ -216,3 +216,27 @@ gh_sound_exit_status gh_sound_warm_start_002c9f58(gh_sound_warm_start *w,gh_soun
  }
  w->frontier=0;w->detail=0;return GH_SOUND_EXIT_OK;
 }
+
+gh_sound_exit_status gh_sound_startup_reload_002ca798(const gh_sound_warm_start *w,
+ gh_sound_scene_exit *s,gh_event_audio_channel1 *event,gh_disc *disc)
+{
+ if(!w||!valid(s)||!event||!disc||w->stage!=5||w->owner!=s||w->event!=event||w->disc!=disc||
+ !s->scene->startup_bound||event->control!=s->scene->control||event->registry!=s->scene->registry||
+ event->requests!=s->bgm||!event->dvd||event->dvd->disc!=disc||!event->heap||
+ !gh_bgm_requests_uses_owners(s->bgm,s->scene->registry,s->scene->control)||
+ !gh_se_voice_uses_registry(s->voices,s->scene->registry))return GH_SOUND_EXIT_ARGUMENT;
+ gh_sound_heap_registry_owner *heap=&s->scene->control->startup_heap;
+ if(!heap->identity_verified||heap->registry!=s->scene->registry||heap->original_global!=0x602f80||heap->closed)
+  return bad(s,0x2cd638,0,GH_SOUND_EXIT_UNSUPPORTED);
+ if(s->scene->job||s->scene->loading.pointer||event->flags||event->job||event->afd.pointer||event->work.pointer||event->register_pending)
+  return bad(s,0x2ca798,0,GH_SOUND_EXIT_BUSY);
+ for(int16_t bank=0;bank<=3;bank+=3)if(gh_se_voice_bank_in_use(s->voices,bank))
+  return bad(s,0x2cf310,bank,GH_SOUND_EXIT_BUSY);
+ if(gh_bgm_requests_pending(s->bgm)||gh_bgm_requests_active(s->bgm))
+  return bad(s,0x2cff90,0,GH_SOUND_EXIT_BUSY);
+ /* Exactly the existing CORE ->PL00 ->BGM0 release/load/wait adapter.
+  * No device/engine create, codec re-enable, gain reset or owner replacement. */
+ gh_audio_status e=gh_audio_startup_load(s->scene->registry,disc);
+ if(e)return bad(s,0x2ca798,e,GH_SOUND_EXIT_NATIVE);
+ s->frontier=0;s->detail=0;return GH_SOUND_EXIT_OK;
+}

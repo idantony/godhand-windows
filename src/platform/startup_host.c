@@ -1701,10 +1701,16 @@ static int initialize_native_bgm(gh_startup_host *h)
 static int sound_startup(void *context)
 {
     gh_startup_host *h=context;
-    /* Current first boot skips the later conditional reload. Do not replace
-     * live banks beneath voices until that lifecycle has a preserved-serial
-     * native consumer; make a future actual reload an explicit frontier. */
-    if(h->voices)return entry_frontier(h,0x2ca798,0,GH_VOICE_UNSUPPORTED);
+    /* Warm2C9F58 already rearmed these SAME native engines. Only the
+     * original2CA798 resources are reloaded, never cold native registrations. */
+    if(h->voices){
+        gh_sound_exit_status reload=gh_sound_startup_reload_002ca798(&h->warm_sound,
+            &h->sound_exit,&h->event_audio,h->disc);
+        if(reload)return entry_frontier(h,reload==GH_SOUND_EXIT_ARGUMENT?0x2ca798:
+            (h->sound_exit.frontier?h->sound_exit.frontier:0x2ca798),0,
+            reload==GH_SOUND_EXIT_ARGUMENT?(int)reload:(h->sound_exit.detail?h->sound_exit.detail:(int)reload));
+        return 0;
+    }
     gh_audio_status e=gh_audio_startup_load(h->audio,h->disc);
     if(e)return failure(h,GH_HOST_AUDIO,(int)e);
     if(!h->sound_control.initialized){gh_voice_status se=gh_sound_control_from_startup(&h->sound_control,h->disc,h->audio);if(se)return failure(h,GH_HOST_AUDIO,se);}

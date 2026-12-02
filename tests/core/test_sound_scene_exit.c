@@ -177,8 +177,31 @@ int main(int argc,char**argv){
   * This is not inside warm init, does not complete group0, and executes no
   * gameplay. Use the SAME native BGM manager, not a replacement owner. */
  fprintf(stderr,"WARM_TEST_RELOAD {\"explicit_test_only\":true,\"warm_stage\":%u,\"frontier\":%u}\n",(unsigned)warm.stage,warm.frontier);
- C(!gh_audio_startup_load(r,d)&&warm.stage==5&&!warm.frontier&&control.effects.group==0);
- C(!gh_bgm_event_set_002d15a8(bgm,0,0,0)&&!gh_bgm_event_start_002d1610(bgm,0,0,0));
+ gh_sound_warm_start incomplete=warm;incomplete.stage=4;
+ C(gh_sound_startup_reload_002ca798(&incomplete,&state,&event,d)==GH_SOUND_EXIT_ARGUMENT&&!gh_audio_startup_ready(r,0,0,0));
+ gh_event_audio_channel1 foreign_event=event;foreign_event.control=NULL;
+ C(gh_sound_startup_reload_002ca798(&warm,&state,&foreign_event,d)==GH_SOUND_EXIT_ARGUMENT&&!gh_audio_startup_ready(r,0,0,0));
+ control.startup_heap.closed=1;
+ C(gh_sound_startup_reload_002ca798(&warm,&state,&event,d)==GH_SOUND_EXIT_UNSUPPORTED&&state.frontier==0x2cd638&&!gh_audio_startup_ready(r,0,0,0));
+ control.startup_heap.closed=0;event.register_pending=1;
+ C(gh_sound_startup_reload_002ca798(&warm,&state,&event,d)==GH_SOUND_EXIT_BUSY&&state.frontier==0x2ca798&&!gh_audio_startup_ready(r,0,0,0));event.register_pending=0;
+ C(!gh_sound_startup_reload_002ca798(&warm,&state,&event,d)&&gh_audio_startup_ready(r,0,0,0)&&warm.stage==5&&!warm.frontier&&control.effects.group==0);
+ C(!memcmp(gains,control.gain_bits,sizeof(gains))&&control.output_mode==output_mode&&!gh_audio_output_get_gain(out,&actual_gain)&&actual_gain==0);
+ /* Pending CORE borrows block replacement before a bank is invalidated. */
+ uint32_t retained_handle;C(!gh_se_voice_request_origin(voices,0,0x15e,-1,-1,0,0,&retained_handle)&&retained_handle);
+ gh_sound_span old_views[4],after_views[4];C(!gh_audio_bank_views(r,0,old_views,old_views+1,old_views+2,old_views+3));
+ C(gh_sound_startup_reload_002ca798(&warm,&state,&event,d)==GH_SOUND_EXIT_BUSY&&state.frontier==0x2cf310&&state.detail==0);
+ C(!gh_audio_bank_views(r,0,after_views,after_views+1,after_views+2,after_views+3)&&!memcmp(old_views,after_views,sizeof(old_views)));
+ gh_se_voice_discard_unsubmitted_bank_002cbe68(voices,0);C(!gh_se_voice_active_nodes(voices));
+ C(!gh_sound_startup_reload_002ca798(&warm,&state,&event,d));
+ uint32_t next_handle;C(!gh_se_voice_request_origin(voices,0,0x15e,-1,-1,0,0,&next_handle)&&next_handle&&next_handle!=retained_handle);
+ gh_se_voice_discard_unsubmitted_bank_002cbe68(voices,0);C(!gh_se_voice_active_nodes(voices));
+ C(!gh_bgm_event_set_002d15a8(bgm,0,0,0));
+ C(gh_bgm_requests_pending(bgm)==1&&gh_sound_startup_reload_002ca798(&warm,&state,&event,d)==GH_SOUND_EXIT_BUSY&&state.frontier==0x2cff90);
+ C(!gh_bgm_event_start_002d1610(bgm,0,0,0));
+ gh_sound_span before_bgm,after_bgm;C(!gh_audio_bgm0_table(r,&before_bgm));
+ C(gh_sound_startup_reload_002ca798(&warm,&state,&event,d)==GH_SOUND_EXIT_BUSY&&state.frontier==0x2cff90);
+ C(!gh_audio_bgm0_table(r,&after_bgm)&&before_bgm.data==after_bgm.data&&before_bgm.size==after_bgm.size);
  C(!gh_bgm_requests_inspect(bgm,0,&v)&&v.prepared&&v.transport.prepared&&v.transport.started&&v.transport.muted&&v.transport.submitted_frames);
  for(unsigned i=0;i<100&&!v.transport.completed_frames;i++){
   Sleep(5);C(!gh_bgm_requests_update_002d0938(bgm,&work)&&!gh_bgm_requests_inspect(bgm,0,&v));

@@ -37,6 +37,14 @@ typedef struct {
  uint8_t stage;uint32_t frontier;int detail;
 } gh_sound_warm_start;
 gh_sound_exit_status gh_sound_warm_start_002c9f58(gh_sound_warm_start *,gh_sound_scene_exit *,gh_event_audio_channel1 *,gh_disc *,int muted);
+/* Original2CA798 resource sequence after a completed warm invocation. Reuses
+ * the canonical native engines, preserves gain/mode/serials and never replays
+ * cold static initialization. Live bank0/3 borrows, BGM nodes or loaders block
+ * before any registry replacement. Partial load errors remain retryable while
+ * these owners stay idle; no game completion or provider startup is implied. */
+gh_sound_exit_status gh_sound_startup_reload_002ca798(const gh_sound_warm_start *,
+ gh_sound_scene_exit *,gh_event_audio_channel1 *,gh_disc *);
+
 #ifdef __cplusplus
 }
 #endif
