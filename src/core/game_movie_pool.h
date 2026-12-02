@@ -19,6 +19,9 @@ typedef struct {uint32_t counter,busy_mask,movie_active_3c3cd4;uint8_t busy;floa
  * setupbelongsprovider, not emulatedCRIdeviceinit. Coldtracks trulyhave
  * no nativeplayer; no decoderready/outputcompletion isclaimedbycreate. */
 gh_movie_status gh_movie_pool_create_002b4960(gh_movie_pool **);
+/* Reinitialize the same borrowed pool after every native player has closed.
+ * Preserve its provider and the separately owned global movie-active flag. */
+gh_movie_status gh_movie_pool_reinitialize_002b4960(gh_movie_pool *);
 gh_movie_status gh_movie_pool_set_provider(gh_movie_pool *,gh_movie_provider,void *);
 gh_movie_status gh_movie_pool_first_free_002b4f38(const gh_movie_pool *,int *slot);
 /* CommitonlyAFTERrealbackendopen. OriginalMovieStart game-side state:

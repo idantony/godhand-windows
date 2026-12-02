@@ -42,6 +42,11 @@ int main(void){
  C(gh_soft_reset_step(&s,10807,service,&f)==GH_RESET_PENDING&&f.calls==after_dvd);
  C(gh_soft_reset_step(&s,10808,service,&f)==GH_RESET_PENDING&&f.pc[f.calls-1]==0x2ae5e8);
  C(gh_soft_reset_step(&s,10809,service,&f)==GH_RESET_UNSUPPORTED&&s.frontier==0x2c9f58&&s.completed_sync==8);
+ unsigned after_sound_init=f.calls;
+ f.reject=0x2962f0;
+ C(gh_soft_reset_step(&s,10809,service,&f)==GH_RESET_UNSUPPORTED&&s.frontier==0x2962f0);
+ const uint32_t media_restart[]={0x2c9f58,0x200ac0,0x2b4960,0x2be818,0x2962f0};
+ C(f.calls==after_sound_init+5&&!memcmp(f.pc+after_sound_init,media_restart,sizeof(media_restart)));
  C(rng==123&&input==456&&frame==789);
  gh_soft_reset t={0};fixture bad={.reject=0x150078};
  C(gh_soft_reset_step(&t,1,service,&bad)==GH_RESET_PENDING);

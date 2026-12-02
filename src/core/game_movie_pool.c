@@ -11,7 +11,17 @@ static void w32(uint8_t*p,uint32_t n){for(unsigned i=0;i<4;i++)p[i]=(uint8_t)(n>
 static void reset(gh_movie_pool*p,unsigned i){memset(p->track[i].scalar,0,0xac);w32(p->track[i].scalar+0x58,UINT32_MAX);w32(p->track[i].scalar+0x5c,UINT32_MAX);p->track[i].scalar[0x40]=31;p->track[i].scalar[0x42]=100;p->track[i].clip_flags=0;}
 gh_movie_status gh_movie_pool_create_002b4960(gh_movie_pool**out){
  if(!out)return GH_MOVIE_ARGUMENT;*out=calloc(1,sizeof(gh_movie_pool));if(!*out)return GH_MOVIE_MEMORY;
- for(unsigned i=0;i<3;i++)reset(*out,i);return GH_MOVIE_OK;
+ return gh_movie_pool_reinitialize_002b4960(*out);
+}
+gh_movie_status gh_movie_pool_reinitialize_002b4960(gh_movie_pool *p){
+ if(!p)return GH_MOVIE_ARGUMENT;
+ if(p->updating)return GH_MOVIE_BUSY;
+ for(unsigned i=0;i<3;i++)if(p->track[i].player)return GH_MOVIE_BUSY;
+ p->counter=0;p->busy=0;p->busy_mask=0;p->frontier=0;
+ for(unsigned i=0;i<3;i++){
+  reset(p,i);p->track[i].cached=0;
+ }
+ return GH_MOVIE_OK;
 }
 gh_movie_status gh_movie_pool_set_provider(gh_movie_pool*p,gh_movie_provider f,void*context){
  if(!p)return GH_MOVIE_ARGUMENT;if(p->updating)return GH_MOVIE_BUSY;

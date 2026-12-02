@@ -3127,6 +3127,19 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
    detail=gh_mc_module_unload_002ae5e8(save_owns?save:load,&h->mc_bindings,frontier);
    if(detail)result=detail==GH_MC_TASK_BUSY?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
   }
+ }else if(pc==0x200ac0){
+  if(!h->disc||h->dvd.disc!=h->disc)result=GH_RESET_FAILED;
+  else gh_dvd_jobs_init(&h->dvd,h->disc);
+ }else if(pc==0x2b4960){
+  detail=gh_movie_pool_reinitialize_002b4960(h->movies);
+  if(detail)result=detail==GH_MOVIE_BUSY?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+ }else if(pc==0x2be818){
+  gh_game_services_scene_view scene;
+  if(gh_game_services_get_scene_view(h->services,&scene)||!scene.module)result=GH_RESET_FAILED;
+  else if(scene.module->bound){
+   detail=gh_room_module_release(scene.module);
+   if(detail)result=detail==GH_ROOM_MODULE_BUSY?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+  }
  }
  else {result=GH_RESET_UNSUPPORTED;*frontier=pc;}
 #ifdef GH_NATIVE_STARTUP_QA
