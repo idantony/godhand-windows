@@ -23,17 +23,21 @@ R102 战斗分支的静音 CPU 回放已跑完原录带的 3,781 步，玩家剩
 2/6。追加三个中立手柄样本后，第三名敌人在倒地时再次受到攻击，第 3,784 步 HP
 从 100 降到 88。回放停在这次受击反应，门仍关闭。
 
-On the integration branch (`9e2e3f7`), a muted R101 replay selected **No** at
-Game Over. All 10,800 preceding inputs and states matched the reference, as did
-all 27 audio waits. Tick 10,801 restarted sound and movies, released the room and
-event modules, and cleared scenario tasks, collisions and lights. Six reads
-reloaded all 1,445 entries in the disc's `_DATA.AFS` directory. The replay
-stopped at the memory arena reset. The three save files kept their hashes.
+In build `92cf278`, a muted R101 replay selected **No** at Game Over. The first
+10,800 inputs and states and all 27 audio waits matched the reference. At tick
+10,801 the game reloaded 1,445 disc directory entries and finished resetting
+all six memory arenas. It then requested another controller reading within the
+same tick. The historical recording ends before that reading. Reaching an
+interactive title through this route is still unverified. A separate test
+supplied one neutral controller sample at the extra poll. It reached the warm
+display initialization at `0030CF10`. All three save files kept their hashes in
+both runs.
 
-整合分支（`9e2e3f7`）的 R101 静音回放在 Game Over 选择「否」。前 10,800 步的输入、
-游戏状态及 27 次音频等待与参考记录全部一致。第 10,801 步重启了声音和过场模块，释放了
-房间和事件模块，随后清理了场景任务、碰撞和灯光。程序分六次从光盘重新读完
-`_DATA.AFS` 目录的 1,445 项。返回标题的流程停在内存区重置处，三个存档文件的哈希均保持一致。
+在 `92cf278` 的 R101 静音回放里，Game Over 选择「否」后，前 10,800 步的输入、游戏
+状态和 27 次音频等待均与参考一致。第 10,801 步重新读完光盘目录的 1,445 项并完成六个
+内存区的重置。随后程序在同一步再次读取手柄，旧录像止于这次额外采样之前。沿这条路线
+返回可操作标题仍待验证。另一条测试在该处单独提供一次无按键输入，随后走到显示系统
+重新初始化（`0030CF10`）。两条回放中三个存档文件的哈希均保持一致。
 
 In build `f8c9834`, an ordinary keyboard New Game reached R100. Gene died,
 the player confirmed Retry with **Z**, moved again with **W** and attacked with

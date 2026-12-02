@@ -2,7 +2,24 @@
 
 ## Current verified runs, 2026-12-03
 
-R101 Game Over No reaches the warm memory arena reset (`0030ECF8`) in the CPU
+The latest R101 Game Over No replay is
+`.work/verification/soft-reset-sound-dec03/external-owner-tail/verification.json`
+at `92cf278`. It matched 10,800 inputs and states, 27 audio waits and all
+three card hashes. Tick 10,801 completed the six arena phases and stopped at the
+extra controller poll `0031A808`. The historical recording supplies no sample
+at that ordinal. Its shared heap went from 49 allocations / 8,077,316 bytes
+to 47 / 6,602,752 after the 1,474,560-byte room pack and the four-byte R101
+work allocation were released. Preserve the old prefix receipt when recording
+new ordinary input or testing a separately identified authored extra sample.
+
+The same binary accepted one authored neutral input in
+`external-owner-authored/verification.json`, after the same strict prefix. It
+reached the warm display initialization at `0030CF10`. The separate sample
+has a traced poll and a pinned hash. No historical input was added. The R102
+cross-check on that binary matched all 3,784 samples and states, 13 waits and
+three card file hashes (`external-owner-r102-summary.json`).
+
+The earlier R101 Game Over No replay reached the warm memory arena reset (`0030ECF8`) in the CPU
 QA host. Use `.work/verification/soft-reset-sound-dec03/disc-host-tail/verification.json`
 at `9e2e3f7`. All 10,800 preceding inputs and states and all 27 audio waits
 matched. The three card files kept their hashes. At tick 10,801 warm audio
