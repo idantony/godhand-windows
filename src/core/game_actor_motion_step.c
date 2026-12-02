@@ -71,6 +71,11 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
      s->motion.offset==rd(s->b.resource+row)&&s->sequence_offset==rd(s->b.resource+row+4))
    return admitted|8u;
  }
+ if(gh_actor_motion_registered_em0a_recover(&s->b)&&s->motion.bytes==s->b.resource&&s->sequence_valid){
+  static const size_t rows[]={0xa70,0xb04,0xb0c,0xb14};
+  for(unsigned i=0;i<4;++i)if(s->motion.offset==rd(s->b.resource+rows[i])&&
+     s->sequence_offset==rd(s->b.resource+rows[i]+4))return admitted|8u;
+ }
  /* Original 24C3C8 sets 434 bit 8 for the ordinary frontal reaction.
   * Sample tests bit 2, sequence tests bit 20, and advance tests 1/4/10. */
  if(model->root.size<0x568)return 0x40u;

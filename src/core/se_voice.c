@@ -563,7 +563,8 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
  const gh_actor_motion *recoil=model?model->motion_owner:NULL;
  if(request==0x0c&&program==0x0c&&v->source_owner&&v->part_index==-1&&
     recoil&&recoil->b.model==model&&
-    (gh_actor_motion_registered_em0a_recoil(&recoil->b)||gh_actor_motion_registered_em0a_fall(&recoil->b))&&
+    (gh_actor_motion_registered_em0a_recoil(&recoil->b)||gh_actor_motion_registered_em0a_fall(&recoil->b)||
+     gh_actor_motion_registered_em0a_recover(&recoil->b))&&
     em0a_actor_bank(v,bank)&&v->requested_bank==bank)
   return w(p)==(0x000c0000u|(uint16_t)bank)&&w(p+4)==0x012e000au&&w(p+8)==0x25au&&
     w(p+12)==0x00200000u&&w(p+16)==0x00730073u&&w(p+20)==0x005a0040u&&
