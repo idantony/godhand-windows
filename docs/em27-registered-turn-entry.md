@@ -36,3 +36,24 @@ Private receipts for this check are under
 `.work/verification/adapt-214298-dec02/`: `focused-complete.json` and
 `disc-turn-evidence.json`. This is native component and actual-disc evidence,
 not a PS2 hardware or complete gameplay claim.
+
+## Existing CORE8D service adaptation
+
+The bfedbaf R101 controller replay stopped at update 2178 in the attached
+voice duplicate guard, with CORE bank 0/program 8D on registered stamp9,
+runtime227, state0800/phase1/variant1. The existing Windows sound bridge had
+already delivered the original request; its producer allowlist omitted this
+registered turn owner. MIT upstream 0e4ab641 `002cbf78.c` matches voices by
+bank/program and signed age, with no room or stamp selector.
+
+`core_enemy_turn_profile` now admits the same registered runtime227 turn
+producer (phase1, variants0/1, root part). Existing descriptor, sample,
+ADSR, channel, duplicate handling and native transport remain in use.
+`game-registered-seq-sound` also loads the real R101 stamp9 and its authored
+DC/E0 turn SEQ, retries its CORE8D request, rejects phase0/variant2/lost
+publication, checks duplicate suppression, and submits nonzero original PCM
+through the recording transport after later action selection. The existing
+R102 COREAE proof and `game-enemy-6b-sound` remain passing. The new positive
+case fails against 118d0d0 before this service adaptation. Receipts are under
+`.work/verification/r101-registered-turn-sound-dec02/`. The component test is
+not a real Windows device or complete R101 replay claim.
