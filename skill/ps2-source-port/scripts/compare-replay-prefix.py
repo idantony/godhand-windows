@@ -123,17 +123,19 @@ def first_field_difference(left, right, path="$"):
         return dict(field=path, kind="type", expected=left, actual=right)
     if isinstance(left, dict):
         for key in sorted(left.keys() | right.keys()):
-            location = path + "[" + json.dumps(key) + "]"
             if key not in left or key not in right:
-                return dict(field=location, kind="missing_field", expected_present=key in left,
-                            actual_present=key in right, expected=left.get(key), actual=right.get(key))
-            difference = first_field_difference(left[key], right[key], location)
+                return dict(field=f"{path}[{json.dumps(key)}]", kind="missing_field",
+                            expected_present=key in left, actual_present=key in right,
+                            expected=left.get(key), actual=right.get(key))
+            difference = first_field_difference(left[key], right[key], "")
             if difference:
+                difference["field"] = f"{path}[{json.dumps(key)}]{difference['field']}"
                 return difference
     elif isinstance(left, list):
         for index, (a, b) in enumerate(zip(left, right)):
-            difference = first_field_difference(a, b, f"{path}[{index}]")
+            difference = first_field_difference(a, b, "")
             if difference:
+                difference["field"] = f"{path}[{index}]{difference['field']}"
                 return difference
         if len(left) != len(right):
             return dict(field=path, kind="array_length", expected=len(left), actual=len(right))

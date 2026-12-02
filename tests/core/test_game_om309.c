@@ -1,4 +1,6 @@
 #include "game_om309.h"
+#include "game_om300_retire.h"
+#include "game_object_live_trans.h"
 #include "game_om041c.h"
 #include "game_om35d.h"
 #include "game_om324.h"
@@ -13,6 +15,131 @@
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*b=malloc(*n);C(b&&!gh_disc_read(d,i,0,b,*n));return b;}
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
+
+typedef struct {
+  gh_om300_retire_bindings bindings;
+  gh_om300_full_retirement retirement;
+  unsigned calls;
+} item_retire_case;
+static gh_object_step_status item_resolve(void *raw, uint32_t handle, gh_title_player_view *view,
+                                          uint32_t *frontier) {
+  item_retire_case *fixture = raw;
+  *frontier = 0;
+  return gh_om_factory_object_view(fixture->bindings.factory, handle, view) ? GH_OBJSTEP_CALLEE
+                                                                            : GH_OBJSTEP_OK;
+}
+static gh_object_step_status item_destroy(void *raw, const gh_object_trans_request *request,
+                                          const gh_boot_work *work, uint32_t *frontier) {
+  (void)work;
+  item_retire_case *fixture = raw;
+  C(request->kind == GH_OBJECT_TRANS_DESTROY && request->original_entry == 0x1c00c8 &&
+    request->original_vtable == 0x429b88 && request->argument == 3 && !request->this_delta);
+  ++fixture->calls;
+  gh_om300_full_retirement negative = {0};
+  request->actor.bytes[0x2fe] ^= 1;
+  gh_room_pool_status denied = gh_om_destroy_detached_mode3(
+      &negative, &fixture->bindings, request->handle, &request->actor, request->original_entry);
+  C(denied == GH_POOL_UNSUPPORTED && negative.frontier == 0x1c00c8 && !negative.prefix.stage);
+  request->actor.bytes[0x2fe] ^= 1;
+  gh_room_pool_status status =
+      gh_om_destroy_detached_mode3(&fixture->retirement, &fixture->bindings, request->handle,
+                                   &request->actor, request->original_entry);
+  *frontier = fixture->retirement.frontier;
+  return status ? GH_OBJSTEP_CALLEE : GH_OBJSTEP_OK;
+}
+static void verify_placed_item_retirement(gh_om_factory *factory, gh_game_scene_tables *tables,
+                                          gh_game_collision_solids *solids, gh_boot_work *work,
+                                          const uint8_t *elf, size_t elf_size) {
+  gh_collision_scroll_mutation scroll = {0};
+  gh_room_pools *pools = factory->bindings.pools;
+  C(work == factory->bindings.work);
+  for (unsigned i = 0; i < 3; i++) {
+    gh_om_object *object = factory->objects + 9 + i;
+    C(object->source.type == 0x3d3 + i && !object->runtime_created && object->registered &&
+      object->acquired);
+    gh_title_player_view actor = object->view;
+    uint32_t handle = object->handle;
+    gh_actor_model *model = &object->initialization->model;
+    gh_object_view resource;
+    C(!gh_game_objects_find(factory->bindings.objects, object->source.type, &resource));
+    C(resource.use_count == -100);
+    /* Fixture resources are pinned in the original resource manager. */
+    const int32_t original_refs = resource.use_count;
+    uint32_t flags = 0xa0000002u;
+    memcpy(actor.bytes + 0x250, &flags, 4);
+    item_retire_case fixture = {
+        .bindings = {.factory = factory, .tables = tables, .scroll = &scroll, .solids = solids}};
+    gh_om300_full_retirement rejected = {0};
+    uint8_t before[0x690];
+    memcpy(before, actor.bytes, sizeof(before));
+    gh_title_player_view wrong = actor;
+    uint8_t other[0x690];
+    memcpy(other, actor.bytes, sizeof(other));
+    wrong.bytes = other;
+    C(gh_om_destroy_detached_mode3(&rejected, &fixture.bindings, handle, &wrong, 0x1c00c8) ==
+          GH_POOL_ARGUMENT &&
+      !rejected.stage);
+    C(gh_om_destroy_detached_mode3(&rejected, &fixture.bindings, handle, &actor, 0x1c00cc) ==
+          GH_POOL_ARGUMENT &&
+      !rejected.stage);
+    C(gh_om_destroy_detached_mode3(&rejected, &fixture.bindings, handle + 1, &actor, 0x1c00c8) ==
+          GH_POOL_ARGUMENT &&
+      !rejected.stage);
+    uint16_t room = work->room;
+    work->room = 0x102;
+    C(gh_om_destroy_detached_mode3(&rejected, &fixture.bindings, handle, &actor, 0x1c00c8) ==
+          GH_POOL_ARGUMENT &&
+      !rejected.stage);
+    work->room = room;
+    /* Wrong raw kind is exercised after the live caller detaches the secondary registry. */
+    actor.bytes[0x214] ^= 1;
+    C(gh_om_destroy_detached_mode3(&rejected, &fixture.bindings, handle, &actor, 0x1c00c8) ==
+          GH_POOL_ARGUMENT &&
+      !rejected.stage);
+    actor.bytes[0x214] ^= 1;
+    model->external_borrowers = 1;
+    C(gh_om_destroy_detached_mode3(&rejected, &fixture.bindings, handle, &actor, 0x1c00c8) ==
+          GH_POOL_UNSUPPORTED &&
+      rejected.frontier == 0x1496c0 && !rejected.stage);
+    model->external_borrowers = 0;
+    C(!memcmp(before, actor.bytes, sizeof(before)) && object->acquired && object->registered);
+    C(!gh_game_objects_find(factory->bindings.objects, object->source.type, &resource) &&
+      resource.use_count == original_refs);
+    gh_game_object_step step = {0};
+    C(!gh_game_object_step_construct_002c53a8(&step, object->initialization->bindings->init));
+    step.live_objects = (gh_object_move_bindings){
+        .resolve = item_resolve, .context = &fixture, .elf = elf, .elf_bytes = elf_size};
+    step.live_bound = 1;
+    const gh_object_trans_bindings trans = {.invoke = item_destroy, .context = &fixture};
+    C(!gh_game_object_step_bind_trans(&step, &trans));
+    uint32_t count = pools->vectors[0].count, frontier = 0;
+    int erased = 0;
+    gh_object_step_status status =
+        gh_object_live_trans_one_0030f650(&step, pools, work, handle, &erased, &frontier);
+    if (status)
+      fprintf(stderr, "item retire kind%X status%d frontier%08X prefix%u stage%u\n", 0x3d3 + i,
+              status, frontier, fixture.retirement.prefix.stage, fixture.retirement.stage);
+    C(!status && erased && !frontier && fixture.calls == 1 && fixture.retirement.stage == 5 &&
+      pools->vectors[0].count == count - 1 && !object->view.bytes && !object->registered &&
+      !object->acquired);
+    void *lookup = NULL;
+    C(gh_room_object_lookup(pools, handle, GH_ROOM_OBJECT_OM, factory, &lookup) == GH_POOL_BOUNDS);
+    C(!gh_game_objects_find(factory->bindings.objects, 0x3d3 + i, &resource) &&
+      resource.use_count == original_refs && resource.state == 3);
+    C(!gh_om_destroy_detached_mode3(&fixture.retirement, &fixture.bindings, handle, &actor,
+                                    0x1c00c8) &&
+      fixture.calls == 1 && pools->vectors[0].count == count - 1);
+    rejected = (gh_om300_full_retirement){0};
+    C(gh_om_destroy_detached_mode3(&rejected, &fixture.bindings, handle, &actor, 0x1c00c8) ==
+          GH_POOL_ARGUMENT &&
+      !rejected.stage);
+  }
+  C(!gh_collision_scroll_mutation_release(&scroll));
+  puts("PASS actual R101 D3/D4/D5 detached mode3: shared original destructor, wrong "
+       "identity/room/entry/VT/kind and borrowed model rejection, resource/registry release, "
+       "duplicate idempotence");
+}
+
 int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fseek(ef,0,SEEK_END));long en=ftell(ef);C(en>0&&!fseek(ef,0,SEEK_SET));uint8_t*elf=malloc((size_t)en);C(elf&&fread(elf,1,(size_t)en,ef)==(size_t)en);fclose(ef);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,fn,f3n,f4n,f5n,f7n,fan,fen,f10n,f20n,f22n,f23n,f24n,f3fn,f46n,f54n,f5dn,f9n;uint8_t*raw=load(d,"st1/r100.dat",&rn),*file=load(d,"om/om00.dat",&fn);uint8_t*file3=load(d,"om/om03.dat",&f3n);uint8_t*file4=load(d,"om/om04.dat",&f4n);uint8_t*file5=load(d,"om/om05.dat",&f5n);uint8_t*file7=load(d,"om/om07.dat",&f7n);uint8_t*filea=load(d,"om/om0a.dat",&fan);uint8_t*filee=load(d,"om/om0e.dat",&fen);uint8_t*file10=load(d,"om/om10.dat",&f10n);uint8_t*file20=load(d,"om/om20.dat",&f20n);uint8_t*file22=load(d,"om/om22.dat",&f22n);uint8_t*file23=load(d,"om/om23.dat",&f23n);uint8_t*file24=load(d,"om/om24.dat",&f24n);uint8_t*file3f=load(d,"om/om3f.dat",&f3fn);uint8_t*file46=load(d,"om/om46.dat",&f46n);uint8_t*file54=load(d,"om/om54.dat",&f54n);uint8_t*file5d=load(d,"om/om5d.dat",&f5dn);uint8_t*file9=load(d,"om/om09.dat",&f9n);gh_bundle room;gh_bundle_entry oms;C(!gh_bundle_open(raw,rn,&room)&&!gh_bundle_find(&room,"OMS",0,&oms));gh_om_scene_placements placement={0};int original;C(gh_om_scene_bind_001c3cb8(&placement,&oms,&original)==GH_PLACE_UNSUPPORTED);gh_om_placement_record first;C(!gh_om_scene_record_at(&placement,0,&first)&&first.type==0x300&&first.bytes[0x2d]==0);gh_game_prepare prepare={0};uint8_t state=0;C(!gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},0x100,&state));gh_room_state room_state;C(!gh_room_state_select_002bebc8(&prepare,0x100,0,&room_state));gh_heap*heap;gh_room_pools pools={0};C(!gh_heap_create(16*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));size_t baseline=gh_heap_used(heap);gh_stage_slots gs={0},rs={0};gh_game_objects*global,*local;C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&local)&&!gh_stage_slots_reset(&gs,NULL)&&!gh_stage_slots_reset(&rs,NULL));int added;C(!gh_game_objects_add_pinned_001fece0(global,0x300,file,fn,&added)&&!gh_game_objects_set_file_extent(global,0x300,file,fn));C(!gh_game_objects_add_pinned_001fece0(global,0x303,file3,f3n,&added)&&!gh_game_objects_set_file_extent(global,0x303,file3,f3n));C(!gh_game_objects_add_pinned_001fece0(global,0x304,file4,f4n,&added)&&!gh_game_objects_set_file_extent(global,0x304,file4,f4n));C(!gh_game_objects_add_pinned_001fece0(global,0x305,file5,f5n,&added)&&!gh_game_objects_set_file_extent(global,0x305,file5,f5n));C(!gh_game_objects_add_pinned_001fece0(global,0x307,file7,f7n,&added)&&!gh_game_objects_set_file_extent(global,0x307,file7,f7n));C(!gh_game_objects_add_pinned_001fece0(global,0x30a,filea,fan,&added)&&!gh_game_objects_set_file_extent(global,0x30a,filea,fan));C(!gh_game_objects_add_pinned_001fece0(global,0x30e,filee,fen,&added)&&!gh_game_objects_set_file_extent(global,0x30e,filee,fen));C(!gh_game_objects_add_pinned_001fece0(global,0x310,file10,f10n,&added)&&!gh_game_objects_set_file_extent(global,0x310,file10,f10n));C(!gh_game_objects_add_pinned_001fece0(global,0x320,file20,f20n,&added)&&!gh_game_objects_set_file_extent(global,0x320,file20,f20n));C(!gh_game_objects_add_pinned_001fece0(global,0x322,file22,f22n,&added)&&!gh_game_objects_set_file_extent(global,0x322,file22,f22n));C(!gh_game_objects_add_pinned_001fece0(global,0x323,file23,f23n,&added)&&!gh_game_objects_set_file_extent(global,0x323,file23,f23n));C(!gh_game_objects_add_pinned_001fece0(global,0x324,file24,f24n,&added)&&!gh_game_objects_set_file_extent(global,0x324,file24,f24n));C(!gh_game_objects_add_pinned_001fece0(global,0x33f,file3f,f3fn,&added)&&!gh_game_objects_set_file_extent(global,0x33f,file3f,f3fn));C(!gh_game_objects_add_pinned_001fece0(global,0x346,file46,f46n,&added)&&!gh_game_objects_set_file_extent(global,0x346,file46,f46n));C(!gh_game_objects_add_pinned_001fece0(global,0x354,file54,f54n,&added)&&!gh_game_objects_set_file_extent(global,0x354,file54,f54n));C(!gh_game_objects_add_pinned_001fece0(global,0x35d,file5d,f5dn,&added)&&!gh_game_objects_set_file_extent(global,0x35d,file5d,f5dn));C(!gh_game_objects_add_pinned_001fece0(global,0x309,file9,f9n,&added)&&!gh_game_objects_set_file_extent(global,0x309,file9,f9n));gh_boot_work work={0};uint8_t serial=0;uint32_t fog=0x123456;gh_om_initializer_bindings init={.work=&work,.packet_heap=heap,.fog_rgb=&fog};gh_om_factory_bindings b={.pools=&pools,.work=&work,.room_state=&room_state,.objects=global,.room_objects=local,.factory_serial=&serial,.initializer=&init};const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};gh_game_math_globals math={0};C(!gh_game_math_globals_from_elf(&math,elf,(size_t)en)&&!gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff));gh_collision_pairs pairs={0};C(!gh_collision_pairs_construct_002b8ae0(&pairs,heap)&&!gh_collision_pairs_initialize_002b8b50(&pairs));baseline=gh_heap_used(heap);gh_game_init_state*hitstate=malloc(sizeof(*hitstate));C(hitstate);gh_game_init_state_initialize(hitstate);uint32_t frontier;C(!gh_hitarea_objects_construct_001fde00(hitstate,&frontier)&&!gh_game_object_pool_reset_001fdea8(hitstate));gh_hitarea_shape_bindings shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE};uint8_t foreign_raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view foreign_actor;C(!gh_title_player_construct_00107e40(foreign_raw,sizeof(foreign_raw),&foreign_actor));gh_hitarea_object foreign_unit;int nonnull;C(!gh_hitarea_object_create_001fe218(hitstate,&foreign_actor,0,&foreign_unit,&nonnull,&frontier)&&nonnull);uint32_t zero[3]={0};int index;C(!gh_hitarea_add_sphere_001fdaf0(&foreign_unit,&shapes,foreign_raw+0x80,zero,0x3e800000,&index,&frontier)&&index==0);const uint8_t*foreign_node;gh_collision_pair_shape foreign_shape;C(!gh_hitarea_node_at(&foreign_unit,0,&foreign_node,&foreign_shape));gh_game_collision_solids solids={0};gh_game_collision_solids_reset_00134690(&solids);gh_collision_solid_unit*foreign_solid;gh_collision_native_sphere*foreign_solid_sphere;C(!gh_collision_solid_create_unit_001346f8(&solids,heap,&foreign_actor,5,0x3e4ccccd,&foreign_solid,&frontier)&&!gh_collision_solid_create_sphere_00134880(&solids,&foreign_actor,foreign_raw+0x80,zero,0x3f000000,&foreign_solid_sphere,&frontier));baseline=gh_heap_used(heap);gh_game_scene_tables tables={0};C(!gh_scene_actors_0012e670(&tables,&room));gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&tables,heap));gh_om_door_shared shared={0};C(!gh_om_door_shared_from_elf(&shared,elf,(size_t)en));
 
  _Alignas(16) uint8_t fragment308[0x920];
@@ -182,6 +309,7 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
   C(actor[0x2f6]==4&&actor[0x660]==1&&!w(actor+0x630)&&(w(entry)&0xffff)==0xffff);
   C(gh_om_r101_item_collect_001c24e8(placed->initialization)==GH_PLACE_UNSUPPORTED);
  }
+ verify_placed_item_retirement(&fragments,&tables,&solids,&work,elf,(size_t)en);
  C(!gh_om_factory_release(&fragments)&&!pools.arenas[2].live_allocations);
  free(r101);
  /* Numeric leaf is deliberately boundedPCSX2-defaultChopZeroREFERENCE,

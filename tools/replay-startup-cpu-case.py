@@ -49,6 +49,43 @@ def tape_samples(path):
     return rows
 
 
+def segment_samples(original, start, plan):
+    """Replace samples after the compared prefix; retain any untouched tail."""
+    segments = plan.get("segments") if isinstance(plan, dict) else None
+    if not isinstance(segments, list) or not segments:
+        raise ValueError("segments must be a nonempty list")
+    if type(start) is not int or not 0 <= start <= len(original):
+        raise ValueError("segment prefix must exist in the original tape")
+    fields = ("buttons", "x", "y", "rx", "ry", "left", "right", "connected")
+    allowed = set(fields) | {"frames", "pulse_every"}
+    rows = [list(row) for row in original]
+    cursor = start
+    for segment in segments:
+        if not isinstance(segment, dict) or set(segment) - allowed:
+            raise ValueError("unknown segment field")
+        if any(type(value) is not int for value in segment.values()):
+            raise ValueError("segment values must be integers")
+        frames = segment.get("frames", 0)
+        pulse = segment.get("pulse_every")
+        if not 1 <= frames <= 100000 or cursor + frames > 100000:
+            raise ValueError("segments require finite positive frames, at most 100000 samples")
+        if pulse is not None and pulse <= 0:
+            raise ValueError("pulse_every must be positive")
+        sample = [segment.get(field, int(field == "connected")) for field in fields]
+        # Reuse the recorder's exact raw ranges, including triggers/connection.
+        watch.raw_record("QA_R200_APPLIED " + " ".join(map(str, [cursor, *sample])))
+        for frame in range(frames):
+            row = [cursor, *sample]
+            if pulse is not None and frame % pulse:
+                row[1] = 0
+            if cursor < len(rows):
+                rows[cursor] = row
+            else:
+                rows.append(row)
+            cursor += 1
+    return rows, cursor
+
+
 def replay(args):
     if not args.idle_timeout > 0:
         raise ValueError("positive idle timeout required")
@@ -83,16 +120,29 @@ def replay(args):
     reference_tape_hash = tape_hash
     variant_tick = None
     variant_path = getattr(args, "variant_tape", None)
-    if variant_path is not None:
+    segments_path = getattr(args, "segments", None)
+    generated = None
+    variant = None
+    if segments_path is not None:
+        if variant_path is not None:
+            raise ValueError("choose either --segments or --variant-tape")
+        segment_bytes = segments_path.read_bytes()
+        segments_hash = hashlib.sha256(segment_bytes).hexdigest()
+        generated, segment_end = segment_samples(tape_rows, args.through_tick, json.loads(segment_bytes))
+        if args.tick_cap is not None and args.tick_cap < segment_end:
+            raise ValueError("tick cap must cover all segment frames")
+        variant = generated
+    elif variant_path is not None:
         tape = variant_path.resolve()
         variant = tape_samples(tape)
+        tape_hash = digest(tape)
+    if variant is not None:
         variant_tick = next((i for i, (a, b) in enumerate(zip(tape_rows, variant), 1) if a != b), None)
         if variant_tick is None and len(variant) != len(tape_rows):
             variant_tick = min(len(variant), len(tape_rows)) + 1
         if variant_tick is None or variant_tick <= args.through_tick:
             raise ValueError("variant must first change an input after the compared prefix")
         tape_rows = variant
-        tape_hash = digest(tape)
     polls = args.movie_polls
     pinned_polls = launch.get("movie_poll_schedule_sha256")
     if polls is None and pinned_polls:
@@ -110,10 +160,17 @@ def replay(args):
         raise ValueError("choose an independent, fresh destination for the new run")
     trial.mkdir(parents=True, exist_ok=False)
     shutil.copytree(card, trial / "profile")
+    if generated is not None:
+        tape = trial / "segments-pad.txt"
+        tape.write_text("".join(" ".join(map(str, row)) + "\n" for row in generated),
+                        encoding="ascii")
+        tape_hash = digest(tape)
     cmd = [str(exe), *original[1:3], str(trial / "profile"), *original[4:]]
     cmd[6] = str(tape)
     if args.tick_cap is not None:
         cmd[4] = str(args.tick_cap)
+    if generated is not None and args.tick_cap is None:
+        cmd[4] = str(segment_end)
     environment = os.environ.copy()
     variable = "GODHAND_QA_MOVIE0_POLL_SCHEDULE"
     environment.pop(variable, None)
@@ -123,6 +180,10 @@ def replay(args):
                 "card_before": expected, "exe_sha256": receipt["executable_sha256"],
                 "tape_sha256": tape_hash, "movie_poll_schedule": str(polls) if polls else None,
                 "movie_poll_schedule_sha256": schedule_hash}
+    if generated is not None:
+        recorded.update(segments=str(segments_path.resolve()),
+                        segments_sha256=segments_hash,
+                        segment_start_index=args.through_tick, segment_end_index=segment_end)
     if variant_tick is not None:
         recorded.update(reference_tape_sha256=reference_tape_hash, first_changed_input_tick=variant_tick)
     (trial / "launch.json").write_text(json.dumps(recorded, indent=2) + "\n", encoding="utf-8")
@@ -204,6 +265,11 @@ def main():
     parser.add_argument("--movie-polls", type=Path)
     parser.add_argument("--variant-tape", type=Path,
                         help="try alternative physical inputs after an unchanged comparison prefix")
+    parser.add_argument("--segments", type=Path,
+                        help="JSON segments replace inputs after --through-tick; preserve prefix/tail. "
+                             "Fields: frames, x/y (left stick), rx/ry, buttons, left/right "
+                             "(triggers), connected; defaults neutral/connected. pulse_every "
+                             "presses buttons on segment frames 0,N,2N. Cap defaults to segment end.")
     parser.add_argument("--ignore-scene", action="store_true")
     parser.add_argument("--idle-timeout", type=float, default=90)
     args = parser.parse_args()

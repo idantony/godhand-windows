@@ -1,0 +1,123 @@
+# Replay verification
+
+For a completed replay check, require every expected gameplay sample and a
+terminal report for the intended endpoint. Compare simulation state by gameplay
+update and report tick or presentation offsets alongside it. Use partial
+overlap to locate the next failure. When each input produces one simulation
+step, verify their order in the log and pair the input index with its resulting
+tick. Parse the tape with the same numeric and whitespace rules as its native
+reader. Give the comparison tool its own copy of the input card. On timeout
+it should reap only the process it launched. Record the observed endpoint and
+check it against the route's acceptance criteria.
+
+## Build and source identity
+
+For reruns, reuse binaries when their
+hashes and source pins match and write results to a fresh scratch directory.
+For parallel builds from isolated source copies, keep scratch and logs
+separate and share only content-keyed compiled objects. Check the cache
+directory and reused object count in both receipts before timing a change.
+Derive source copies from their authored-input manifest. A frozen tree can
+borrow tools and original resources through directory links; a recursive copy
+that follows those links can duplicate dependencies or disc data unintentionally.
+When a shared target replaces its latest report, archive the complete terminal
+report before releasing the target. Prefer a builder's fresh-path archive
+option so a forgotten copy cannot require another run. Preserve individual
+logs too; an archive of the report does not archive the referenced files.
+For replay comparisons, keep a copy of the linked executable with its receipt.
+Check the source manifest against the requested snapshot and the copy's hash
+against the link report before another worker reuses the same output path.
+For behavior guarded by a compile definition, check the affected source's
+recorded compile command for the required flag, including on a cache hit.
+Before launching, use [check-windows-build-steps.py](../scripts/check-windows-build-steps.py)
+with one `--require STEP=ARG` per exact argument needed by the replay.
+An asynchronous decoder can shift the first input or RNG checkpoint by a
+host update. Capture the reference poll schedule when exact replay needs it.
+Use a QA-only switch to schedule reads from the actual decoder. Require real
+decoded frame counts, decoder EOF and device audio completion in the result.
+Record the schedule hash and compare early typed checkpoints before running
+the long input tape. Also exercise the normal device-paced build.
+When a shared source list feeds the game and QA builds, store that list in
+its own small module. Fingerprint it in each build that consumes it. A change
+to test registration can then reuse the game's build evidence, while a source
+list change invalidates both. This saves a second acceptance run after an
+unrelated change to the test runner.
+
+Keep the build report in the executable's scratch directory so each build
+preserves its own evidence. When verification and Windows builds use separate
+scratch directories, pass each directory explicitly to the release check.
+Require a passing full verification report, matching source digests from both
+reports, and a match to the frozen snapshot receipt. Fail when a selected
+report is missing. Explicitly selected extra files must keep any digest
+already recorded in a build report.
+Record the process exit code even when it produces no replay report.
+## Observe a complete run
+
+When available, use `run-startup-qa.py --scratch RUN --verify-archive SHA256`
+to recheck a completed Retry or recorded-pad victory. Use the pinned
+`startup-process.json` digest. This mode reads the local logs and captures.
+When a project exposes a controlled transition route through its QA launcher,
+verify the original menu inputs and the first presentations in the next room.
+The God Hand `--r102-walk` mode uses the saved-open R105 fixture and checks
+EV04, Continue, R102 movement, and both composited and pre-UI captures.
+Its `--r102-punch` mode uses an isolated `profile-load` card. It checks title
+load, the mapped Square input, target HP change, and the presented hit sequence.
+When the Windows QA launcher offers `--trace-native-input`, enable it to
+pin the last observed input and resulting tick on a long run. An optional
+`--wall-timeout` keeps partial logs and capture hashes in the process receipt.
+Choose a deadline using measured wall time. A timeout records an interrupted
+observation with no normal exit status.
+
+## Compare input and state
+
+Use [compare-replay-prefix.py](../scripts/compare-replay-prefix.py) with selected
+record tags and a shared exclusive tick limit to verify an archived replay
+prefix. Its comparison function accepts a live line stream and returns at the
+first difference. Keep the replay runner responsible for the process lifetime,
+input hashes, and terminal-state verification beyond that prefix.
+When several native checks report one original address, keep the diagnostic
+records between the final input and its matching state. Record the failing
+source line and the snapshot used to build the executable. For an update
+that handles an earlier event, also record the actual object, request and
+processing stage. This distinguishes the actor that caused the stop from
+other actors updated in that frame.
+
+After restoring a random draw, compare the original route through its first
+changed draw. Replay the remaining inputs on the corrected build and read
+its inventory and room again. Keep each successful route tied to its build.
+For a tag emitted once per game tick, add `--require-contiguous --from-tick N`.
+This verifies every tick up to the exclusive limit, even when both logs end
+at the same earlier tick. The result identifies the first differing JSON field.
+If a presentation counter differs before gameplay diverges, add
+`--first-difference-per-field`. One pass then reports the first divergence
+of each field and checks both tails for missing ticks. Keep the counter
+offset when reporting the first gameplay difference.
+For PID-scoped Windows input tests using a Python fixture, verify that the
+process object belongs to the interpreter that creates the window. A Windows
+virtual-environment launcher can create a child interpreter with a different
+PID. Launch the base interpreter for that fixture and retain the window's
+owner/class/visibility checks.
+For older plain-text traces, repeat `--text-prefix` for each record prefix
+followed by `tickN` or `tick=N`. Combine `--tag` and `--text-prefix` when
+input, state and actual presentation are written in different formats. The
+comparison verifies their relative order under one exclusive tick limit.
+Use `--before-line-prefix` when the baseline mixes state records and native
+diagnostics. This checks every preceding byte and excludes the selected
+baseline line, so a recovered failure can turn into a successful state update.
+
+Several host guards can report one original program address. For such a stop,
+record the selected handler and the rejecting host source location in a private
+diagnostic build. Compare the input and state up to the same contact before
+grouping failures from different scenes.
+
+## Extend a route with controller input
+
+When extending a verified controller route, keep the matched prefix and record
+only the following physical inputs as finite segments. Save the resulting
+tape and its hash. Check the raw samples the program consumed, the inventory
+transition, and the final state separately. For a collected object, keep
+playing through its removal and verify the reward was credited once.
+
+Version recorded input formats and preserve changed analog fields during
+deduplication. Keep the comparable archive schema stable when accepting an
+older recording or adding supported input columns.

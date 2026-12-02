@@ -92,16 +92,22 @@ static gh_camera_status finish(gh_camera_envelope*s,gh_camera_follow*follow,
         (word(target.bytes+0x564)==0x21a&&!(word(target.bytes+0x640)&0xffffu))||
         (word(target.bytes+0x564)==0x201&&!target.bytes[0x1650]&&
          ((word(target.bytes+0x640)&0xffffu)==6||(word(target.bytes+0x640)&0xffffu)==7)));
-    if(target.original_vtable214!=0x4479c8||(kind!=0x202&&!arena&&!west_devil&&!r104&&!r200))
+    if(target.original_vtable214==0x4479c8&&kind!=0x202&&!arena&&!west_devil&&!r104&&!r200)
      return fail(f,0x13a73c,GH_CAMERA_UNSUPPORTED);
     float point[3];
-    if(gh_enemy_target_position_00275978(&target,point))return fail(f,0x275978,GH_CAMERA_UNSUPPORTED);
+    /* Original13A73C/13A78C call the same target214+68 virtual.
+     * Reuse its bounded existing adapter; retain cEm authorization above. */
+    gh_player_target position_target={0};position_target.handle=target_handle;
+    position_target.view=target;uint32_t position_frontier=0;
+    if(gh_player_throw_target_position(targets,&position_target,point,&position_frontier))
+     return fail(f,position_frontier==0x124e68?0x13a73c:position_frontier,GH_CAMERA_UNSUPPORTED);
     const float x=add(point[0],-number(follow->player->alias_f0));
     const float z=add(point[2],-number(follow->player->alias_f0+8));
     const float distance=add(mul(x,x),mul(z,z));
     if(!isfinite(distance)||!isfinite(player_y))return fail(f,0x1f7eb0,GH_CAMERA_NUMERIC);
     if(distance<9){
-     if(gh_enemy_target_position_00275978(&target,point))return fail(f,0x275978,GH_CAMERA_UNSUPPORTED);
+     if(gh_player_throw_target_position(targets,&position_target,point,&position_frontier))
+      return fail(f,position_frontier==0x124e68?0x13a78c:position_frontier,GH_CAMERA_UNSUPPORTED);
      height=mul(add(point[1],-player_y),0.5f);
     }
     active=1;

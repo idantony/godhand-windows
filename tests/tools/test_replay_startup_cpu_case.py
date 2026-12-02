@@ -50,6 +50,46 @@ class RecordedCaseTests(unittest.TestCase):
                                     destination=self.root / "trial", from_tick=1, through_tick=2,
                                     tick_cap=None, movie_polls=None, variant_tape=None, ignore_scene=False, idle_timeout=5)
 
+    def test_segments_preserve_prefix_tail_and_all_raw_fields(self):
+        original = CASE.tape_samples(self.tape)
+        rows, end = CASE.segment_samples(original, 1, {"segments": [
+            {"frames": 1, "x": -32768, "y": 32767, "rx": 42, "ry": -9,
+             "buttons": 65535, "left": 255, "right": 7, "connected": 0}]})
+        self.assertEqual(end, 2)
+        self.assertEqual(rows, [original[0], [1, 65535, -32768, 32767, 42, -9, 255, 7, 0], original[2]])
+        self.assertEqual(original, CASE.tape_samples(self.tape))
+        rows, end = CASE.segment_samples(original, 3, {"segments": [
+            {"frames": 4, "buttons": 8, "pulse_every": 2}, {"frames": 1, "buttons": 4}]})
+        self.assertEqual([row[1] for row in rows[3:]], [8, 0, 8, 0, 4])
+        self.assertEqual(end, 8)
+
+    def test_bad_segments_rejected_before_creating_or_launching(self):
+        bad = [{"frames": 0}, {"frames": -1}, {"frames": True}, {"frames": 1.5},
+               {"frames": 100001}, {"frames": 1, "pulse_every": 0},
+               {"frames": 1, "x": 32768}, {"frames": 1, "left": -1},
+               {"frames": 1, "connected": 2}, {"frames": 1, "typo": 1}]
+        self.args.segments = self.root / "segments.json"
+        for segment in bad:
+            with self.subTest(segment=segment):
+                self.args.segments.write_text(json.dumps({"segments": [segment]}))
+                with self.assertRaises(ValueError):
+                    CASE.replay(self.args)
+                self.assertFalse(self.args.destination.exists())
+
+    def test_segments_run_and_record_generated_tape(self):
+        self.args.segments = self.root / "segments.json"
+        self.args.segments.write_text(json.dumps({"segments": [{"frames": 1}]}))
+        # Last original sample has connection 1, so change it to zero first.
+        self.tape.write_text(self.tape.read_text().replace("2 0 0 0 0 0 0 0 1", "2 0 0 0 0 0 0 0 0"))
+        launch = json.loads((self.ref / "launch.json").read_text())
+        launch["tape_sha256"] = CASE.digest(self.tape)
+        (self.ref / "launch.json").write_text(json.dumps(launch))
+        CASE.replay(self.args)
+        recorded = json.loads((self.args.destination / "launch.json").read_text())
+        self.assertEqual(recorded["first_changed_input_tick"], 3)
+        self.assertEqual(recorded["segment_start_index"], 2)
+        self.assertEqual(recorded["tape_sha256"], CASE.digest(self.args.destination / "segments-pad.txt"))
+
     def test_replays_from_separate_card_through_goal_and_checks_later_input(self):
         CASE.replay(self.args)
         result = json.loads((self.args.destination / "verification.json").read_bytes())

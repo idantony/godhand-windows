@@ -33,11 +33,18 @@ static gh_player_frame_status target_error(gh_player_square_frame *s,uint32_t pc
 static gh_player_frame_status target_position(gh_player_square_frame *s,
  const gh_player_square_frame_bindings *b,float xyz[3])
 {
- const gh_player_target *target=b->target_640;
- uint16_t kind=target->view.bytes&&target->view.size>=0x300?half(target->view.bytes+0x2fe):0;
- if(kind<0x200||kind>=0x300)return stop(s,0x124e68,GH_PLAYER_FRAME_UNSUPPORTED);
- gh_player_target_status status=gh_enemy_target_position_00275978(&target->view,xyz);
- return status?target_error(s,0x275978,status):GH_PLAYER_FRAME_OK;
+ const gh_title_player_view *view=&b->target_640->view;
+ if(view->original_vtable214==0x4479c8){
+  const unsigned kind=view->bytes&&view->size>=0x300?half(view->bytes+0x2fe):0;
+  if(kind<0x200||kind>=0x300)return stop(s,0x124e68,GH_PLAYER_FRAME_UNSUPPORTED);
+  const gh_player_target_status status=gh_enemy_target_position_00275978(view,xyz);
+  return status?target_error(s,0x275978,status):GH_PLAYER_FRAME_OK;
+ }
+ /* 124E68 also dispatches the original virtual for registered scene objects. */
+ uint32_t pc=0;
+ const gh_player_target_status status=gh_player_throw_target_position(
+     b->target_bindings,b->target_640,xyz,&pc);
+ return status?target_error(s,pc?pc:0x124e68,status):GH_PLAYER_FRAME_OK;
 }
 static gh_player_frame_status camera_exit(gh_player_square_frame *s,const gh_player_square_frame_bindings *b)
 {

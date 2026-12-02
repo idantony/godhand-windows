@@ -704,7 +704,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
   gh_om_object *object=registered_om(factory,handle);
   const int r101_placed=object&&factory->bindings.initializer&&
       factory->bindings.initializer->work&&factory->bindings.initializer->work->room==0x101&&
-      !object->runtime_created&&(om_kind(object)==0x330||om_kind(object)==0x3d3);
+      !object->runtime_created&&(om_kind(object)==0x330||r101_placed_item(object));
   if(!object||(!r101_placed&&om_kind(object)!=0x300&&om_kind(object)!=0x304&&om_kind(object)!=0x305&&om_kind(object)!=0x307&&om_kind(object)!=0x309&&om_kind(object)!=0x30a&&
       om_kind(object)!=0x331&&om_kind(object)!=0x332&&om_kind(object)!=0x33f&&om_kind(object)!=0x346&&
      om_kind(object)!=0x313&&om_kind(object)!=0x324&&om_kind(object)!=0x326&&om_kind(object)!=0x356&&om_kind(object)!=0x363&&

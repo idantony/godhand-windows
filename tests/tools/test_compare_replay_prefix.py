@@ -25,6 +25,14 @@ class ContinuousFieldDifferences(unittest.TestCase):
         return PREFIX.compare_continuous(left, right, "STATE", end,
                                          first_difference_per_field=True)
 
+    def test_nested_difference_preserves_escaped_keys_and_custom_root(self):
+        left = {'room': [{'item"2': [0, 1], 'z': False}]}
+        right = {'room': [{'z': True, 'item"2': [0, True]}]}
+        delta = PREFIX.first_field_difference(left, right, path="root")
+        self.assertEqual(delta['field'], 'root["room"][0][' + json.dumps('item"2') + '][1]')
+        self.assertEqual(delta['kind'], 'type')
+        self.assertIs(delta['actual'], True)
+
     def test_collects_later_fields_without_ignoring_first(self):
         left = self.rows(dict(scene=1, rng=[1]), dict(scene=2, rng=[2]),
                          dict(scene=3, rng=[3]))
