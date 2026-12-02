@@ -7995,6 +7995,22 @@ static int r100_west_death_item_enemy(const gh_game_services *s,const gh_enemy_a
     (stamp==31&&dependency==0x200)||(stamp==32&&dependency==0x202);
 }
 
+/* The death routine has already selected the currency kind. Resolve its own
+ * pending create through the live EMS row, including on initializer retries. */
+static int r102_em00_currency_request(const gh_game_services *s,const gh_enemy_actor *enemy,
+ const gh_om_box_item_drop *drop,uint16_t kind)
+{
+ if(s->b.work->room!=0x102||kind!=0x3c4||!enemy)return 0;
+ const gh_enemy_entry *entry=&enemy->entry;
+ if(entry->b.work!=s->b.work||entry->b.init!=s->b.init||entry->b.pools!=s->om_factory.bindings.pools||
+    entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x200)return 0;
+ gh_enemy_ems_live live={0};
+ return !gh_enemy_ems_live_at(s->enemies,entry->handle,&live)&&live.enemy202==enemy&&
+    live.actor==&entry->object&&live.move202&&live.move202->enemy==enemy&&
+    &live.move202->death_drop==drop&&live.move202->death_item==kind&&
+    gh_enemy_entry_model_is_registered(live.model)&&u32(live.model->root.bytes+0x564)==0x200;
+}
+
 static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_item_drop *drop,
  const gh_enemy_actor *enemy,uint16_t kind,uint32_t *frontier)
 {
@@ -8025,7 +8041,9 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
  const int wave4_loot=(kind==0x3c1||kind==0x3c3||kind==0x3df)&&s->b.work->room==0x101&&actor&&
      enemy->entry.object.view.size>=0x1651&&actor[0x1650]==6&&(u32(actor+0x2fc)>>16)==0x202&&
      u32(actor+0x564)==0x227&&((u32(actor+0x640)&0xffffu)==30||(u32(actor+0x640)&0xffffu)==38);
- if(!boss_drop&&!key_drop&&!east&&!side_currency&&!side_grenade_loot&&!wave4_loot&&!r100_west_death_item_enemy(s,enemy,kind)&&!((kind==0x3c4&&(arena||r102_em00_grab_attacker(s,enemy)))||
+ if(!boss_drop&&!key_drop&&!east&&!side_currency&&!side_grenade_loot&&!wave4_loot&&
+    !r102_em00_currency_request(s,enemy,drop,kind)&&!r100_west_death_item_enemy(s,enemy,kind)&&
+    !((kind==0x3c4&&(arena||r102_em00_grab_attacker(s,enemy)))||
       (kind==0x3d0&&arena)||(kind==0x3c8&&r103_grab_attacker(s,enemy,0x20a)))){
   *frontier=0x30fa98;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
