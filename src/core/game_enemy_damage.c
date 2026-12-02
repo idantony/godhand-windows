@@ -1675,17 +1675,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
 
     /* The R100 EM03 receivers have the same original 0203 reaction probes.
      * The west formation enters through the actual Triangle effect. */
-    /* Original set0 Square producers share Give07 but retain their exact
-     * configured power/program pairs. Player input can advance to phase0
-     * after hitarea publication; both observed phase0 and phase1 are valid. */
-    const uint32_t opening_square_skill=word(player->bytes+0x5e8);
+    /* 20D140 reads the published Take effect, not the player's current skill.
+     * 10A438 fills Give parameters and 1FDFD8 copies them into the receiver;
+     * the player may select another combo skill before this Take is consumed.
+     * Keep the supported published parameter pairs independently authenticated. */
     const unsigned opening_square_program=half(body->bytes+0x44);
     const uint32_t opening_square_power=word(body->bytes+0x4c);
     const int opening_square_producer=
-        (opening_square_skill==0&&opening_square_power==3&&opening_square_program==100)||
-        ((opening_square_skill==4||opening_square_skill==10)&&
-         opening_square_power==4&&opening_square_program==100)||
-        (opening_square_skill==13&&opening_square_power==6&&opening_square_program==10);
+        ((opening_square_power==3||opening_square_power==4)&&opening_square_program==100)||
+        (opening_square_power==6&&opening_square_program==10);
     const uint32_t dependency = word(p + 0x564);
     const int opening_203 = r100_stamp19(enemy,p)||r102_em03_punch(enemy,p,effect)||(triangle&&
         (r100_at2_em03(enemy,p)||r100_west_em02_em03(enemy,p)||(dependency==0x203&&r103_arena_punch_target(enemy,dependency))));
