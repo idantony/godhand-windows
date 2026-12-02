@@ -7,6 +7,7 @@
 #include "game_om303.h"
 #include "game_om_frame.h"
 #include "game_player_targets.h"
+#include "game_om_frame.h"
 #ifdef GH_NATIVE_STARTUP_QA
 #include <stdio.h>
 #endif
@@ -609,6 +610,42 @@ static uint32_t scenery_hit_vtable(unsigned kind)
 {
     return kind == 0x303 ? 0x423230u : kind == 0x304 ? 0x423338u : 0;
 }
+
+/* The already implemented zero-power scenery impact uses the same critical
+ * effect on any authenticated cEm202 receiver. Neither room nor item selects it. */
+static int registered_amplified_scenery(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ const gh_enemy_entry *entry=&enemy->entry;
+ const gh_actor_model *receiver=&entry->initialize.model.model;
+ if(!gh_enemy_entry_model_is_registered(receiver)||entry->request.object_kind!=0x202||
+    body->fallback||body->state!=entry->b.init||body->group!=2||body->size<0x64||
+    half(body->bytes+0x46)!=0x2e||word(body->bytes+0x4c)||
+    word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return 0;
+ gh_title_player_view *target=NULL;const gh_title_player_view *source=NULL;
+ if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
+    gh_hitarea_object_last_hit_actor(body,&source)||!source||source==player||
+    !source->bytes||source->size<0x300)return 0;
+ const uint32_t vtable=scenery_hit_vtable(half(source->bytes+0x2fe));
+ if(!vtable||source->original_vtable214!=vtable||word(source->bytes+0x214)!=vtable)return 0;
+ const gh_room_pools *pools=entry->b.pools;
+ if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return 0;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *binding=pools->objects+i;
+  if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->object||!binding->owner)continue;
+  const gh_om_object *object=binding->object;
+  if(source!=&object->view)continue;
+  gh_actor_model *canonical=NULL;
+  return object->source.bytes&&!object->runtime_created&&object->registered&&object->stage==7&&
+     object->source.type==half(source->bytes+0x2fe)&&object->handle==binding->handle&&
+     !gh_om_factory_model_at(binding->owner,binding->handle,&canonical)&&canonical&&
+     canonical->work==entry->b.work&&canonical->pools==pools&&
+     canonical->root.bytes==source->bytes&&canonical->root.size==source->size&&
+     canonical->root.alias_f0==source->alias_f0;
+ }
+ return 0;
+}
+
 
 static int r100_counter_collateral(const gh_enemy_actor *enemy,const uint8_t *actor,
     const gh_title_player_view *source, uint32_t power)
@@ -3082,6 +3119,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         (r200_em02_triangle_recoil(enemy,p)||r100_amplified_triangle_receiver(enemy,p) || r104_amplified_triangle_fall(enemy,p) ||
          r103_first_wave_em00(enemy) ||
          r103_arena_em0a(enemy,p) || r103_boss_player_strike_target(enemy,p));
+    const int amplified_scenery=amplified&&call->effect==0x2e&&!manager_active&&!init->heat[0x10]&&!boost_timer&&
+        reaction==0x1101&&!p[0x2f6]&&!p[0x2f7]&&registered_amplified_scenery(enemy,body,player);
     const int boss_square=take_effect==7&&r103_boss_player_strike_target(enemy,p);
     const int r104_punch=take_effect==7&&!call->effect&&take_power==3&&
         gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
@@ -3089,7 +3128,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
          ((reaction==0x2100||r104_square_brace_is_exposed(p))&&r104_player_punch(enemy,p,take_effect)));
     const int stamp8_square=!call->effect&&r100_stamp8_square_post(enemy,p,body);
     if (amplified && (manager_active ||
-        (!amplified_triangle && !boss_square && !r104_punch && !back_circle && !r101_key_carrier_punch(enemy,p,take_effect) &&
+        (!amplified_scenery && !amplified_triangle && !boss_square && !r104_punch && !back_circle && !r101_key_carrier_punch(enemy,p,take_effect) &&
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,take_effect)) &&
          !r101_side_arena_punch(enemy,p,take_effect) && !r102_close_em00_punch(enemy, p, half(body->bytes + 0x46)) &&
          !r102_stamp2_punch(enemy, p, half(body->bytes + 0x46)))))
@@ -3097,7 +3136,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     if (amplified && ((word((const uint8_t *)enemy->entry.b.work + 0x590) & 0x800u) ||
                       (word(p + 0x16d4) & 0x8000u)))
         return stop(frontier, 0x271d7c);
-    if ((!thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !scenery_reaction_enemy(enemy,p) :
+    if ((!amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !scenery_reaction_enemy(enemy,p) :
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
             !triangle_take_supported(enemy,p,call->effect) && !back_circle &&
             !room_unarmed_punch(enemy, p, half(body->bytes + 0x46)) &&
