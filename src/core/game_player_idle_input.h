@@ -20,6 +20,8 @@ gh_player_frame_status gh_game_player_interact_prompt_002dc108(
 gh_player_frame_status gh_game_player_pickup_prompt_002dbd40(
  const gh_player_idle_input_bindings *,const gh_player_target *,uint32_t *frontier);
 gh_player_frame_status gh_game_player_input_cleanup_0012bfb8(const gh_player_frame_bindings *,uint32_t *frontier);
+/* 124110 selects dodge variant 0 on a buffered forward stick input. */
+int gh_game_player_buffered_evade_00124110(uint8_t *player);
 /* Shared right-stick selection in original 123938, after the camera gate. */
 gh_player_frame_status gh_game_player_directional_dodge_00124154(
  const gh_title_player_view *,uint32_t *frontier);

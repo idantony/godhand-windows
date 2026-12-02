@@ -180,22 +180,21 @@ static gh_player_frame_status attack_input(gh_player_square_frame *s,
   }
  }
  if(sequence&0x40){
+  if(gh_game_player_buffered_evade_00124110(p)){
+   s->input_result=1;
+   return GH_PLAYER_FRAME_OK;
+  }
   put(p+0x15f4,word(p+0x15f4)|0x400u);
-  if(p[0x627]||p[0x61e]){
-   if(!p[0x627]){
-    if(!f->camera||!f->camera->constructed||!f->camera->identity)
-     return stop(s,0x138f88,GH_PLAYER_FRAME_UNSUPPORTED);
-    if(((uint32_t)f->camera->identity->mode&1u)&&word(f->camera->fields+0x520)){
-     s->input_result=0;
-     return GH_PLAYER_FRAME_OK;
-    }
-    uint32_t pc=0;
-    const gh_player_frame_status status=gh_game_player_directional_dodge_00124154(&f->player->view,&pc);
-    if(status)return stop(s,pc?pc:0x124154,status);
-   }else{
-    p[0x2f4]=p[0x2f6]=p[0x2f7]=0;
-    p[0x2f5]=6;
+  if(p[0x61e]){
+   if(!f->camera||!f->camera->constructed||!f->camera->identity)
+    return stop(s,0x138f88,GH_PLAYER_FRAME_UNSUPPORTED);
+   if(((uint32_t)f->camera->identity->mode&1u)&&word(f->camera->fields+0x520)){
+    s->input_result=0;
+    return GH_PLAYER_FRAME_OK;
    }
+   uint32_t pc=0;
+   const gh_player_frame_status status=gh_game_player_directional_dodge_00124154(&f->player->view,&pc);
+   if(status)return stop(s,pc?pc:0x124154,status);
    s->input_result=1;
    return GH_PLAYER_FRAME_OK;
   }

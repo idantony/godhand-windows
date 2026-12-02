@@ -13,6 +13,17 @@ static gh_player_frame_status fail(gh_player_idle_input*s,uint32_t pc,gh_player_
 static gh_player_frame_status done(gh_player_idle_input*s,int*out,int value){s->phase=100;s->frontier=0;*out=value;return GH_PLAYER_FRAME_OK;}
 static gh_player_frame_status transition(gh_player_idle_input*s,int*out,unsigned sub,unsigned select){uint8_t*p=s->b.frame.player->view.bytes;p[0x2f4]=0;p[0x2f5]=(uint8_t)sub;p[0x2f6]=0;p[0x2f7]=(uint8_t)select;return done(s,out,1);}
 
+int gh_game_player_buffered_evade_00124110(uint8_t *player)
+{
+ if(!player[0x627])return 0;
+ put(player+0x15f4,w(player+0x15f4)|0x400u);
+ player[0x2f4]=0;
+ player[0x2f5]=6;
+ player[0x2f6]=0;
+ player[0x2f7]=0;
+ return 1;
+}
+
 gh_player_frame_status gh_game_player_directional_dodge_00124154(
  const gh_title_player_view *actor,uint32_t *frontier)
 {
@@ -239,8 +250,8 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
     return fail(s,0x123acc,GH_PLAYER_FRAME_UNSUPPORTED);
    if(!b->auxiliary_bindings_known||b->aux_698||b->aux_6a0||w(p+0x698)||w(p+0x6a0))
     return fail(s,0x1240f8,GH_PLAYER_FRAME_UNSUPPORTED);
+   if(gh_game_player_buffered_evade_00124110(p))return done(s,out,1);
    put(p+0x15f4,w(p+0x15f4)|0x400u);
-   if(p[0x627])return transition(s,out,6,0);
    if(p[0x61e]){
     if(!b->camera||!b->camera->constructed||!b->camera->identity)
      return fail(s,0x138f88,GH_PLAYER_FRAME_UNSUPPORTED);
@@ -350,7 +361,8 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
   if(e)return fail(s,pc,e);
   if(selected||mode!=IDLE_INPUT)return done(s,out,selected);
  }
- if(s->phase==7){if(p[0x623]||p[0x621]){if(p[0x61f]&&num(p+0x608)>2.3561945f)return fail(s,0x12c000,GH_PLAYER_FRAME_UNSUPPORTED);if(w(p+0x15f4)&0x8000)return transition(s,out,12,p[0x623]?2:0);return fail(s,0x12c000,GH_PLAYER_FRAME_UNSUPPORTED);}if(w(work+8)&1){if(!p[0x2f4]&&p[0x2f5]==10)return done(s,out,0);return transition(s,out,10,0);}put(p+0x15f4,w(p+0x15f4)|0x400);if(p[0x627])return transition(s,out,6,0);if(p[0x61e]){if(!b->camera||!b->camera->constructed||!b->camera->identity)return fail(s,0x138f88,GH_PLAYER_FRAME_UNSUPPORTED);if(((uint32_t)b->camera->identity->mode&1u)&&w(b->camera->fields+0x520))return done(s,out,0);
+ if(s->phase==7){if(p[0x623]||p[0x621]){if(p[0x61f]&&num(p+0x608)>2.3561945f)return fail(s,0x12c000,GH_PLAYER_FRAME_UNSUPPORTED);if(w(p+0x15f4)&0x8000)return transition(s,out,12,p[0x623]?2:0);return fail(s,0x12c000,GH_PLAYER_FRAME_UNSUPPORTED);}if(w(work+8)&1){if(!p[0x2f4]&&p[0x2f5]==10)return done(s,out,0);return transition(s,out,10,0);}if(gh_game_player_buffered_evade_00124110(p))return done(s,out,1);
+  put(p+0x15f4,w(p+0x15f4)|0x400);if(p[0x61e]){if(!b->camera||!b->camera->constructed||!b->camera->identity)return fail(s,0x138f88,GH_PLAYER_FRAME_UNSUPPORTED);if(((uint32_t)b->camera->identity->mode&1u)&&w(b->camera->fields+0x520))return done(s,out,0);
   const gh_player_frame_status status=gh_game_player_directional_dodge_00124154(&b->player->view,&pc);
   return status?fail(s,pc,status):done(s,out,1);
  }if(w(work+8)&4){if(!p[0x2f4]&&p[0x2f5]==4)return done(s,out,0);return transition(s,out,4,0);}put(p+0x15f4,w(p+0x15f4)|0x500);s->phase=8;}

@@ -629,7 +629,63 @@ static void check_fall_clip_rows(uint8_t *elf,size_t elf_bytes)
  free(init);
 }
 
+/* Resume the real hurt caller at its input phase through the public frame API.
+ * A missing post-frame node cache catches the selected state before any next
+ * dodge motion can execute; this is not a direct private-helper invocation. */
+static void check_hurt_buffered_evade(const void *elf,size_t elf_bytes)
+{
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ gh_game_init_state_initialize(init);
+ gh_game_title_player player={0};
+ uint8_t actor[GH_TITLE_PLAYER_BYTES];
+ gh_boot_work work={.room=0x102};
+ uint8_t other_bytes[0x300]={0};
+ gh_title_player_view other={.bytes=other_bytes,.size=sizeof(other_bytes)};
+ enum { EMPTY, UNKNOWN, HAS_6A0, HAS_698 };
+ for(unsigned auxiliary=EMPTY;auxiliary<=HAS_698;++auxiliary){
+  memset(actor,0,sizeof(actor));
+  C(!gh_title_player_construct_00107e40(actor,sizeof(actor),&player.view));
+  put(actor+0x2f4,0x00010101u); /* Actual 11AAA0 hurt state, motion already live. */
+  put(actor+0x3ac,0x40u);
+  put(actor+0x548,0x00440064u); /* HP68 / max100, no damage call in this gate. */
+  put(actor+0x15f4,0x10000000u);
+  put(actor+0x54c,0x3f800000u);
+  actor[0x627]=2;
+  actor[0x61e]=1; /* Would require the intentionally absent right-stick camera. */
+  put(actor+0x610,0x7fc00000u);
+  put(actor+0x614,0x7fc00000u);
+  if(auxiliary==HAS_698)put(actor+0x698,1);
+  if(auxiliary==HAS_6A0)put(actor+0x6a0,1);
+  gh_game_mt_seed_0030f2b0(&init->random,3261);
+  const gh_game_mt before=init->random;
+  const gh_player_frame_bindings b={.player=&player,.work=&work,.init=init,
+   .current_player=&player.view,.elf=elf,.elf_bytes=elf_bytes,
+   .auxiliary_bindings_known=auxiliary!=UNKNOWN,
+   .aux_698=auxiliary==HAS_698?&other:NULL,.aux_6a0=auxiliary==HAS_6A0?&other:NULL,
+   .numeric_policy=GH_CAMERA_NATIVE_BINARY32_REFERENCE};
+  C(!b.camera&&!b.node_cache);
+  gh_game_player_frame frame={.b=b,.bound=1,.stage=15,
+   .state_entry=0x11aaa0,.hurt_phase=10};
+  const gh_player_frame_status status=gh_game_player_frame_00108ab0(&frame,&b);
+  C(status==GH_PLAYER_FRAME_UNSUPPORTED);
+  C(w(actor+0x548)==0x00440064u&&!memcmp(&before,&init->random,sizeof(before)));
+  C(actor[0x627]==2&&actor[0x61e]==1&&w(actor+0x54c)==0x3f800000u&&
+    w(actor+0x610)==0x7fc00000u&&w(actor+0x614)==0x7fc00000u);
+  if(auxiliary==UNKNOWN||auxiliary==HAS_6A0){
+   C(frame.frontier==0x123938&&frame.stage==15&&!frame.input_result&&
+     w(actor+0x2f4)==0x00010101u&&w(actor+0x15f4)==0x10000000u);
+  }else{
+   C(frame.frontier==0x1236e8&&frame.stage==17&&frame.input_result==1&&
+     w(actor+0x2f4)==0x600u&&w(actor+0x15f4)==0x10000400u);
+   C(frame.post_state.effect_phase==2&&!frame.post_state.effect_action);
+  }
+ }
+ free(init);
+ puts("PASS hurt buffered evade through 11AAA0: state 0600 before right-stick input, 698 bypassed, 6A0 and unknown ownership retained");
+}
+
 int main(int argc,char**argv){C(argc==2||argc==3);FILE*f=fopen(argv[1],"rb");C(f&&!fseek(f,0,SEEK_END));long bytes=ftell(f);C(bytes>52&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)bytes);C(elf&&fread(elf,1,(size_t)bytes,f)==(size_t)bytes);fclose(f);
+check_hurt_buffered_evade(elf,(size_t)bytes);
 check_fall_clip_rows(elf,(size_t)bytes);
 check_rise_attack_bind(elf,(size_t)bytes);
 check_r101_dying_dispatch(elf,(size_t)bytes);

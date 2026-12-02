@@ -413,8 +413,15 @@ static gh_player_frame_status hurt_input_00123938(gh_game_player_frame *s)
   if(s->input_result)return GH_PLAYER_FRAME_OK;
  }
  if(animation&0x40u){
-  if(b->work->room==0x700||(w(work+0x5d8)&0x02000000u)||p[0x627]||
-     !b->auxiliary_bindings_known||b->aux_698||b->aux_6a0||w(p+0x698)||w(p+0x6a0))
+  if(b->work->room==0x700||(w(work+0x5d8)&0x02000000u)||
+     !b->auxiliary_bindings_known||b->aux_6a0||w(p+0x6a0))
+   return fail(s,0x123938,GH_PLAYER_FRAME_UNSUPPORTED);
+  /* 1240F8 tests 6A0 before the buffered evade; 698 is not read on this path. */
+  if(gh_game_player_buffered_evade_00124110(p)){
+   s->input_result=1;
+   return GH_PLAYER_FRAME_OK;
+  }
+  if(b->aux_698||w(p+0x698))
    return fail(s,0x123938,GH_PLAYER_FRAME_UNSUPPORTED);
   if(p[0x61e]){
    /* 1240DC admits the original directional dodge during SEQ bit 40. */
