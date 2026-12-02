@@ -1134,7 +1134,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* The original EM0A 21A538 table shares these retained Take classes:
     * 93C/918: default 3E/37; 8D8/8CC/8E4: CORE F6 3C/37;
     * 8F0 (21D1C0): CORE F6 3E; wide232500: CORE F6 42;
-    * reverse231AC0: default3E. Authored power/anger scaling has already
+    * reverse231AC0: default3E; charge224090: CORE F5 42.
+    * Authored power/anger scaling has already
     * been committed by 260B30. Do not reread mutable source AI parameters or
     * replace it with a per-motion constant. 109928 alone selects the 1/4
     * residual for falls; 37/3C are unsplit. The same existing HP, score,
@@ -1143,7 +1144,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const uint32_t take_power=w(take+0x4c);
    static const struct {uint16_t kind,cue;uint32_t bank;uint8_t split;} em0a_classes[]={
      {0x37,0,UINT32_MAX,0},{0x37,0xf6,0,0},{0x3c,0xf6,0,0},
-     {0x3e,0,UINT32_MAX,1},{0x3e,0xf6,0,1},{0x42,0xf6,0,1}};
+     {0x3e,0,UINT32_MAX,1},{0x3e,0xf6,0,1},{0x42,0xf6,0,1},
+     {0x42,0xf5,0,1}};
    int registered_em0a_take=0;
    if(unarmed&&unarmed->work==b->work&&unarmed->enemy_entry->b.init==b->init&&
       unarmed->enemy_entry->request.dependency_kind==0x20a&&dependency==0x20a&&
