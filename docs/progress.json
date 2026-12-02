@@ -1,8 +1,14 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T23:41:55+00:00",
-  "stage": "integrated-r102-five-defeats-cpu-and-four-defeats-device",
+  "verified_utc": "2026-12-02T23:56:38+00:00",
+  "stage": "r102-five-defeats-full-direct3d-and-ordinary-r100-title-reentry",
   "playable": false,
+  "full_native_regression": {
+    "build": "f46b9f788d2f5ae0a5129ecdab857f45124bd8c4",
+    "tests_passed": 444, "tests_failed": 0, "tests_skipped": 0,
+    "source_snapshot_sha256": "0a3caf168fc129f10e6adbceb8f699e4e4ec492cac3b81cd7c0e7f2aa1246d42",
+    "report_sha256": "8df3a9385f4306f017997090ce27dfad8b1f911a3d5f0e3223a7d444dd545473"
+  },
   "ordinary_r100_game_over_no": {
     "windows_build": "f46b9f7", "first_control_tick": 1731,
     "death_tick": 3313, "no_confirm_input_tick": 3512,
@@ -14,6 +20,10 @@
   "r102_fifth_registered_defeat": {
     "room_counter_build": "175b739",
     "integrated_windows_cpu_build": "59348dc",
+    "full_direct3d_build": "59348dc",
+    "direct3d_matched_input_state_pairs": 9012, "scene_presentations": 8713,
+    "direct3d_confirmed_capture_presentations": [8861, 8862, 8863],
+    "direct3d_matched_audio_waits": 13, "direct3d_save_files_unchanged": 3,
     "registered_defeats": 5, "gate_requirement": 6, "gate_open": false,
     "tick": 9012, "hp": 100, "matched_input_state_pairs": 9012,
     "matched_audio_waits": 13, "save_files_unchanged": 3

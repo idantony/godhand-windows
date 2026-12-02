@@ -16,9 +16,11 @@ at 100 HP. The integrated `59348dc` Windows CPU evidence is in
 input/state pairs and all 13 recorded waits match. The earlier four-defeat
 Direct3D run in `r102-four-device-7807` has a strict 7,807-pair match. Of its
 three requested frames only 7,656 and 7,657 have presentation acknowledgments.
-Use the device runner with measured movie polls and a same-source CPU/device
-pair for a fresh terminal-frame test. Keep a failed capture receipt separate
-from a successful state comparison.
+The full `59348dc` Direct3D fifth-defeat run in `r102-five-device-9012`
+matches all 9,012 raw and state rows and all 13 waits from tick 1. It presented
+8,713 scene frames and acknowledged all three requested captures, 8,861 to
+8,863. Use its verification receipt and raw captures as the baseline for any
+shortened rendering experiment. The private composite is `registered-fifth.png`.
 
 The integrated R101 first-keycard retest on `4b70133` still has zero cards
 at tick 10,097 (`0020A178`). Start at

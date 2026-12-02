@@ -42,11 +42,20 @@ and CPU runs on `4b70133` matched all 7,807 input/state pairs. Direct3D
 confirmed presentation of scene frames 7,656 and 7,657. The final captured
 frame, 7,658, had no presentation receipt on this build.
 
+The full Direct3D replay on `59348dc` also matched all 9,012 inputs and
+states of the five-defeat route. It presented 8,713 scene frames. The last
+three requested frames reached presentation, including the one showing Gene
+beside a fallen enemy and a money bag in the bar.
+
 R102 开门需要击倒六名敌人，房间已登记**五次击倒**。第 9,012 步 Gene 仍有
 100 HP。Windows 整合版 `59348dc` 从存档做无画面回放，9,012 步的输入和状态、
 13 次音频等待以及三个存档文件的哈希均吻合。另一条四次击倒路线在 `4b70133`
 的 Direct3D 和 CPU 回放中对齐了全部 7,807 步。图形版确认已呈现场景帧 7,656
 和 7,657，最后抓取的 7,658 帧缺少呈现记录。
+
+五次击倒路线也已在 `59348dc` 从头跑完 Direct3D 回放。全部 9,012 步输入与
+状态和 CPU 版吻合，共呈现 8,713 个场景帧，最后请求的三帧均已呈现。末帧中，
+Gene 站在酒吧柜台前，身旁是倒下的敌人和钱袋。
 
 The historical R101 first-keycard route still needs an integrated reproduction.
 On `4b70133`, replaying the same zero-keycard save and input stopped empty-handed
