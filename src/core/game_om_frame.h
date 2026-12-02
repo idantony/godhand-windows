@@ -81,6 +81,9 @@ gh_object_step_status gh_om_frame_model_at(const gh_om_frame_state *,gh_actor_mo
 /* Borrow without requiring or executing original Move. */
 gh_object_step_status gh_om_factory_model_at(const gh_om_factory *,uint32_t handle,gh_actor_model **out);
 const gh_om_factory *gh_om338_break_factory(const gh_actor_model *);
+/* Resolve the registered OM338 owner from its canonical factory/model-root
+ * view. Equal copied descriptors and objects from another pool are rejected. */
+const gh_om_object *gh_om338_break_owner(const gh_room_pools *,const gh_title_player_view *actor);
 /* Actual1BD430 contact consumer. Call once per original occurrence. */
 gh_object_step_status gh_om_frame_contacts_001bd430(gh_om_frame_state *,uint32_t *frontier);
 /* Original156488 bit conversion (exponent31 maps to finitefloat, not IEEE

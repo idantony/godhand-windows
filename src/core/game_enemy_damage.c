@@ -3,6 +3,8 @@
 #include "game_camera.h"
 #include "frame_state.h"
 #include "game_hitarea_frame.h"
+#include "game_om303.h"
+#include "game_om_frame.h"
 #include "game_player_targets.h"
 #ifdef GH_NATIVE_STARTUP_QA
 #include <stdio.h>
@@ -1086,7 +1088,31 @@ static unsigned triangle_counter(uint8_t *p,const gh_title_player_view *player,
     return 0;
 }
 
-static gh_actor_motion_status r101_box_reaction(gh_enemy202_hit_call *call,
+/* Use the same registered OMS instance that published the timed Give sphere. */
+static int r102_om338_take(const gh_enemy_actor *enemy,const gh_title_player_view *source)
+{
+ const gh_enemy_entry *entry=&enemy->entry;
+ if(!entry->b.work||entry->b.work->room!=0x102||entry->request.object_kind!=0x202||
+    entry->request.dependency_kind!=0x20a||entry->request.entry_number!=2||
+    entry->request.appearance!=5||!gh_enemy_entry_model_is_registered(&entry->initialize.model.model))return 0;
+ const gh_om_object *object=gh_om338_break_owner(entry->b.pools,source);
+ if(!object||!object->initialization)return 0;
+ const gh_om303_state *prop=(const gh_om303_state *)object->initialization;
+ const gh_hitarea_object *give=&prop->sphere_unit,*take=&enemy->hitareas.units[0];
+ gh_title_player_view *owner=NULL,*receiver=NULL;
+ const gh_title_player_view *last=NULL;
+ return prop->sphere_created&&give->group==1&&!give->fallback&&take->group==2&&!take->fallback&&
+     give->state==entry->b.init&&take->state==give->state&&
+     !gh_hitarea_object_actor(give,&owner)&&owner==source&&
+     !gh_hitarea_object_actor(take,&receiver)&&receiver==&entry->object.view&&
+     !gh_hitarea_object_last_hit_actor(take,&last)&&last==source&&
+     give->bytes&&give->size>=0x50&&take->bytes&&take->size>=0x64&&
+     half(give->bytes+0x46)==0x32&&!word(give->bytes+0x4c)&&
+     half(take->bytes+0x46)==0x32&&!word(take->bytes+0x4c)&&
+     word(take->bytes+0x40)==UINT32_MAX&&!half(take->bytes+0x44)&&(word(take->bytes+0x60)&1u);
+}
+
+static gh_actor_motion_status prop_hit_reaction(gh_enemy202_hit_call *call,
  gh_enemy_actor *enemy, unsigned rank, uint32_t *frontier)
 {
  uint8_t *p=enemy->entry.object.view.bytes;
@@ -1101,12 +1127,12 @@ static gh_actor_motion_status r101_box_reaction(gh_enemy202_hit_call *call,
  const unsigned rage=p[0x17bd];
  if((rage==1&&rank>=3)||(rage==2&&rank>=2)){
   const int32_t old=(int32_t)word(p+0x16e8);
-  const uint32_t increment=(int32_t)word(p+0x16ec)<1?20:0;
+  const uint32_t increment=(int32_t)word(p+0x16ec)<1?(call->effect==0x32?5u:20u):0;
   if((int64_t)old+increment>200)return stop(frontier,0x26ecd0);
   put(p+0x16e8,(uint32_t)old+increment);
  }
 
- /* 20D138 returns zero. The four counter probes exclude effect36.
+ /* 20D138 returns zero. The four counter probes exclude effects 32 and 36.
   * 20CAC8's initial mode1 RNG draw precedes the effect test. */
  if(p[0x17bc]==1){
   uint32_t draw;
@@ -1122,23 +1148,27 @@ static gh_actor_motion_status r101_box_reaction(gh_enemy202_hit_call *call,
  return GH_ACTOR_MOTION_OK;
 }
 
-/* 20A178 kind36 from the live R101 Wood Box. For source kind030A
- * and flags4/5 both zero, 28FB88 neither scales damage nor shares HP. */
-static gh_actor_motion_status r101_box_hit(gh_enemy202_hit_call *call,
+/* Both prop sources use the non-player 28FB88 path with flags 4/5 zero.
+ * The final 431780 table selects 20C9D0 for both 32 and 36. */
+static gh_actor_motion_status prop_hit(gh_enemy202_hit_call *call,
  gh_enemy_actor *enemy,const gh_title_player_view *source,unsigned rank,uint32_t *frontier)
 {
  enum { BOX_DAMAGE_COMMITTED=32 };
  uint8_t *p=enemy->entry.object.view.bytes;
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
- if(!source||!source->bytes||source->size<0x648||source->original_vtable214!=0x4238d8||
+ const uint16_t effect=half(body->bytes+0x46);
+ if(effect==0x32){
+  if(!r102_om338_take(enemy,source)||(!call->phase&&word(p+0x2f4)!=0x00031a00u))
+   return stop(frontier,0x20a178);
+ }else if(!source||!source->bytes||source->size<0x648||source->original_vtable214!=0x4238d8||
     word(source->bytes+0x214)!=0x4238d8||half(source->bytes+0x2fe)!=0x30a||
     half(source->bytes+0x2f4)!=0x0100||!enemy->entry.b.work||
     enemy->entry.b.work->room!=0x101||word(p+0x564)!=0x227||half(p+0x640)!=9||
     enemy->entry.object.view.original_vtable214!=0x4479c8)
   return stop(frontier,0x20a178);
- if(call->effect==0x36&&call->phase==BOX_DAMAGE_COMMITTED)
-  return r101_box_reaction(call,enemy,rank,frontier);
- if(call->effect==0x36&&call->phase>=5&&call->reacted)
+ if(call->effect==effect&&call->phase==BOX_DAMAGE_COMMITTED)
+  return prop_hit_reaction(call,enemy,rank,frontier);
+ if(call->effect==effect&&call->phase>=5&&call->reacted)
   return GH_ACTOR_MOTION_OK;
  if(call->phase)return stop(frontier,0x20a178);
 
@@ -1169,10 +1199,14 @@ static gh_actor_motion_status r101_box_hit(gh_enemy202_hit_call *call,
  put(p+0x17a8,word(p+0x17a8)+power);
  put(p+0x17b4,power);
  put(p+0x1940,0xbd4ccccdu);
+ if(effect==0x32){ /* EM0A's 20A6F0 attached sound request. */
+  put(p+0x17c4,1);
+  put_half(p+0x17c8,0x2a);
+ }
  put(p+0x54c,0x40400000u);
- call->effect=0x36;
+ call->effect=(uint8_t)effect;
  call->phase=BOX_DAMAGE_COMMITTED;
- return r101_box_reaction(call,enemy,rank,frontier);
+ return prop_hit_reaction(call,enemy,rank,frontier);
 }
 
 enum { EM0A_COUNTER_START=15, EM0A_COUNTER_SOUND=42, EM0A_COUNTER_FINISH };
@@ -1638,7 +1672,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
 #endif
     if (effect == 0x2e || effect == 0x30 || effect == 0x52 || effect == 0x53)
         return environment_hit(call, &enemy->entry, body, enemy, source, player, rank, frontier);
-    if(effect==0x36)return r101_box_hit(call,enemy,source,rank,frontier);
+    if(effect==0x32||effect==0x36)return prop_hit(call,enemy,source,rank,frontier);
     if(effect==0x27)return roulette_shockwave_hit(call,enemy,source,rank,frontier);
     if(effect==0x2a&&rank==5&&r100_stamp31_heat_receiver(&enemy->entry)&&
        r100_heat_wave_source(&enemy->entry,body,source,player)&&
@@ -2587,6 +2621,13 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const float timer = number(p + 0x17cc);
     const gh_hitarea_object *body = &enemy->hitareas.units[0];
     const uint16_t effect = body->bytes && body->size >= 0x48 ? half(body->bytes + 0x46) : 0;
+    const gh_title_player_view *ceramic_source=NULL;
+    const int ceramic=effect==0x32;
+    /* 4300B0 and 4302C8 dispatch this contact to the existing single-draw
+     * 208E84 increment before the common amplification and 17CC timer test. */
+    if(ceramic&&(word(p+0x2f4)!=0x00000101u||
+       gh_hitarea_object_last_hit_actor(body,&ceramic_source)||!r102_om338_take(enemy,ceramic_source)))
+        return stop(frontier,0x208e48);
     const gh_title_player_view *source=NULL;
     const int has_source=(effect==0x2a||effect==0x0f||effect==0x30)&&body->bytes&&body->size>=0x50&&
         !gh_hitarea_object_last_hit_actor(body,&source)&&source&&source->bytes&&source->size>=0x600;
@@ -2618,7 +2659,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !room_unarmed_punch(enemy, p, effect) &&
          !r102_em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
          !r102_at0b_em02_punch(enemy,p,effect)) ||
-        (amplified && !grenade && !shockwave && !heat_contact && !back_circle && !boss_square && !r104_punch &&
+        (amplified && !ceramic && !grenade && !shockwave && !heat_contact && !back_circle && !boss_square && !r104_punch &&
          !r101_key_carrier_punch(enemy,p,effect) &&
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,effect)) && !r101_side_arena_punch(enemy,p,effect) &&
          !(triangle && (r200_em02_triangle_recoil(enemy,p)||r100_amplified_triangle_receiver(enemy,p) ||
@@ -2626,7 +2667,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          !r102_close_em00_punch(enemy, p, effect) && !r102_stamp2_punch(enemy, p, effect)))
         return stop(frontier, 0x208f34);
     unsigned increment = 10;
-    if (triangle || effect == 0x52 || grenade || heat_contact || shockwave || back_circle || om307) {
+    if (ceramic || triangle || effect == 0x52 || grenade || heat_contact || shockwave || back_circle || om307) {
         uint32_t random;
         if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &random))
             return stop(frontier, 0x31cfe0);
@@ -2816,6 +2857,34 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     gh_core_save_view save = enemy->entry.b.save;
     if (actor->size < 0x1944 || !actor->alias_f0 || !body->bytes || body->size < 0x50)
         return stop(frontier, 0x271810);
+    if(call->effect==0x32){
+        const gh_title_player_view *source=NULL;
+        if(!enemy->entry.b.work||body->size<0x64||body->fallback||body->group!=2||
+           body->state!=init||half(body->bytes+0x46)!=0x32||word(body->bytes+0x4c)||
+           word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||
+           word(body->bytes+0x60)!=3||gh_hitarea_object_last_hit_actor(body,&source)||
+           source==player||!r102_om338_take(enemy,source)||
+           word(p+0x2f4)!=0x00000101u)
+            return stop(frontier,0x271810);
+        /* The positive-manager CORE0:C arm has a different sound tail.
+         * Keep that unverified caller continuation at its original branch. */
+        if((int32_t)word(init->enemies+0x514)>0)return stop(frontier,0x271ca8);
+        if(!(half(p+0x3ac)&0x100u))return stop(frontier,0x271cf8);
+        gh_actor_motion_status status=gh_enemy202_impact_position_00271518(
+            enemy,call->impact.position,frontier);
+        if(status)return status;
+        const int critical=!(word((const uint8_t *)enemy->entry.b.work+0x590)&0x800u)&&
+            !(word(p+0x16d4)&0x8000u);
+        /* 271CA4 retains the manager as a0 through 271D28 ->292F08.
+         * Its byte538 suppresses only CORE58:12, not CORE01 or CORE0:40. */
+        call->impact.bank=critical?0x58:0;
+        call->impact.index=critical?(init->enemies[0x538]?0:0x12):0x40;
+        call->impact.scale=1;
+        call->impact.mode=-1;
+        call->impact.heat_after_critical=(uint8_t)critical;
+        call->phase=10;
+        return GH_ACTOR_MOTION_OK;
+    }
     if(call->effect==0x2a)
         return take_impact_00271810(call,&enemy->entry,body,enemy,player,frontier);
     const uint32_t dependency = word(p + 0x564);

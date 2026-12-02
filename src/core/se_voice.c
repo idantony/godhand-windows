@@ -2996,6 +2996,16 @@ static int boost_impact_voice(const struct voice *v,int16_t bank,int16_t program
 
   const uint8_t *arena_boss=r103_boss_voice_actor(v);
   const uint8_t *actor=v->model->root.bytes;
+  /* Actual OM338 Give32 reaches 271DF4 with the registered gate EM0A.
+   * Reuse unchanged CORE121; only an already admitted voice may prepare
+   * again after the standing response advances to phase1. */
+  const uint8_t *gate=r102_em0a_voice_actor(v);
+  const int gate_ceramic=gate&&gh_enemy_entry_model_is_registered(v->model)&&
+      v->model->root.size>=0x17d0&&w(gate+0x214)==0x4479c8&&
+      h(gate+0x2f4)==0x0101&&!gate[0x2f7]&&
+      (!gate[0x2f6]||(v->combat_profile&&gate[0x2f6]==1))&&
+      h(gate+0x3ac)==0x09c1&&h(gate+0x54a)>0&&h(gate+0x54a)<0x8000&&
+      !w(gate+0x17b4)&&w(gate+0x17c4)==1&&h(gate+0x17c8)==0x2a;
   const uint32_t dependency=arena_boss?w(arena_boss+0x564):0;
   const int side_actor=actor&&v->model->root.size>=0x17b8&&v->model->work&&
       v->model->work->room==0x101&&v->model->root.original_vtable214==0x4479c8&&
@@ -3036,7 +3046,7 @@ static int boost_impact_voice(const struct voice *v,int16_t bank,int16_t program
        (h(actor+0x2fe)==0x202&&w(actor+0x564)==0x200&&h(actor+0x640)==31))&&
       h(actor+0x2f4)==0x0101&&!actor[0x2f7]&&w(actor+0x17b4)==5&&
       (!actor[0x2f6]||(v->combat_profile&&actor[0x2f6]==1));
-  if(!west_scenery&&!west_boosted_hit&&!west_heat_wave&&!r100_devil_scenery_voice_actor(v)&&!active_impact&&!local&&
+  if(!gate_ceramic&&!west_scenery&&!west_boosted_hit&&!west_heat_wave&&!r100_devil_scenery_voice_actor(v)&&!active_impact&&!local&&
      !r102_east_em27_voice(v,0x1101,0)&&
      !(v->combat_profile&&r102_east_em27_voice(v,0x1101,1)))return 0;
  }else if(!v->combat_profile)return 0;
