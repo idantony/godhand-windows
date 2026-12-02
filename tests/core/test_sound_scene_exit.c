@@ -197,7 +197,7 @@ int main(int argc,char**argv){
  uint32_t next_handle;C(!gh_se_voice_request_origin(voices,0,0x15e,-1,-1,0,0,&next_handle)&&next_handle&&next_handle!=retained_handle);
  gh_se_voice_discard_unsubmitted_bank_002cbe68(voices,0);C(!gh_se_voice_active_nodes(voices));
  C(!gh_bgm_event_set_002d15a8(bgm,0,0,0));
- C(gh_bgm_requests_pending(bgm)==1&&gh_sound_startup_reload_002ca798(&warm,&state,&event,d)==GH_SOUND_EXIT_BUSY&&state.frontier==0x2cff90);
+ C(gh_bgm_requests_active(bgm)==1&&gh_sound_startup_reload_002ca798(&warm,&state,&event,d)==GH_SOUND_EXIT_BUSY&&state.frontier==0x2cff90);
  C(!gh_bgm_event_start_002d1610(bgm,0,0,0));
  gh_sound_span before_bgm,after_bgm;C(!gh_audio_bgm0_table(r,&before_bgm));
  C(gh_sound_startup_reload_002ca798(&warm,&state,&event,d)==GH_SOUND_EXIT_BUSY&&state.frontier==0x2cff90);

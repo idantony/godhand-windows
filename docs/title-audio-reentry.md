@@ -34,7 +34,7 @@ this resource reload neither re-enables it nor rebinds cold callbacks.
 The extended sound-scene-exit native test invokes this production reload after
 proving warm init left every bank empty. It covers incomplete warm state, wrong
 Event owner, closed heap, unfinished Event registration, pending CORE voice,
-pending BGM and actual playing muted ADX. Failures precede registry replacement;
+prepared linked BGM before Start and actual playing muted ADX. Failures precede registry replacement;
 old table views remain valid. Successful reuse preserves gain/mode and voice
 handle progression; the same BGM manager prepares, submits and completes real
 muted ADX, then releases it. This is a native module/ownership test, not a game
