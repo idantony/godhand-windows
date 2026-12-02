@@ -26,6 +26,8 @@ gh_voice_status gh_sound_control_from_startup(gh_sound_control *s,gh_disc *d,con
  if(!s || !d || !registry)return GH_VOICE_ARGUMENT;if(s->initialized)return GH_VOICE_UNSUPPORTED;
  if(!gh_audio_startup_ready(registry,0,0,0))return GH_VOICE_UNSUPPORTED;
  error=initial_word(d,0x5feea4,&candidate.unload_a4);if(error)return error;
+ error=initial_word(d,0x5fee30,&candidate.field30);if(error)return error;
+ error=initial_word(d,0x5feea8,&candidate.field_a8);if(error)return error;
  error=initial_word(d,0x5feeac,&candidate.flags_ac);if(error)return error;
  error=initial_word(d,0x5feeb0,&candidate.flags_b0);if(error)return error;
  error=initial_word(d,0x5fef3c,&bgm);if(error)return error;

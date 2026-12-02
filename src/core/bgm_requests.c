@@ -818,4 +818,21 @@ gh_bgm_status gh_bgm_requests_scene_exit_finalize(gh_bgm_requests*s){
  }s->frontier=0;return GH_BGM_OK;
 }
 
+gh_bgm_status gh_bgm_requests_release_linked_for_shutdown(gh_bgm_requests *s)
+{
+ if(!own(s))return GH_BGM_ARGUMENT;
+ /* 2CCB10 stops the provider, frees its stream data, then unlinks the
+  * request. Removing the head leaves any unlinked preparation alone. */
+ while(s->head>=0){
+  request *q=&s->requests[s->head];
+  if(q->player&&gh_adx_stream_stop(q->player)!=GH_ADX_OK)
+   return fail(s,0x373430,GH_BGM_NATIVE);
+  gh_bgm_status error=clear_stream(s,q);
+  if(error)return error;
+  unlink_request(s,q);
+ }
+ s->frontier=0;
+ return GH_BGM_OK;
+}
+
 int gh_bgm_requests_uses_owners(const gh_bgm_requests*s,const gh_audio_registry*r,const gh_sound_control*c){return own(s)&&r&&c&&s->registry==r&&s->control==c;}

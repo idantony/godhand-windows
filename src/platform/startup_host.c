@@ -2997,6 +2997,27 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
    if(detail||v.native_player){result=GH_RESET_UNSUPPORTED;break;}}
  }else if(!pc)h->work.flags&=UINT32_C(0xf5ffff75);
  else if(pc==0x3076e0)gh_screen_fade_kill_003076e0(&h->fade);
+ else if(pc==0x2ca040){
+  gh_sound_scene_exit shutdown={0};
+  gh_sound_exit_status sound=gh_sound_scene_exit_bind(&shutdown,&h->sound_scene,h->bgm,h->voices);
+#ifdef GH_NATIVE_STARTUP_QA
+  unsigned voices_before=gh_se_voice_active_nodes(h->voices),music_before=gh_bgm_requests_active(h->bgm);
+  uint32_t flags_before=h->sound_control.flags_ac;
+#endif
+  if(!sound)sound=gh_sound_shutdown_release_linked(&shutdown);
+#ifdef GH_NATIVE_STARTUP_QA
+  fprintf(stderr,"QA_SOFT_RESET_AUDIO {\"tick\":%llu,\"se_before\":%u,\"se_after\":%u,\"bgm_before\":%u,\"bgm_after\":%u,\"bgm_pending\":%u,\"flags_ac_before\":%u,\"flags_ac_after\":%u,\"status\":%u}\n",
+   (unsigned long long)h->ticks,voices_before,gh_se_voice_active_nodes(h->voices),music_before,
+   gh_bgm_requests_active(h->bgm),gh_bgm_requests_pending(h->bgm),flags_before,h->sound_control.flags_ac,(unsigned)sound);
+#endif
+  if(sound){detail=shutdown.detail?shutdown.detail:(int)sound;*frontier=shutdown.frontier;
+   result=sound==GH_SOUND_EXIT_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;}
+  else{
+   /* Next call is the SDK stop command with handle zero. It occupies a
+    * command slot even when no per-voice handles remain. */
+   *frontier=0x375050;result=GH_RESET_UNSUPPORTED;
+  }
+ }
  else {result=GH_RESET_UNSUPPORTED;*frontier=pc;}
 #ifdef GH_NATIVE_STARTUP_QA
  const int trace=1;

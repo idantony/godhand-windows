@@ -9,14 +9,38 @@ gh_sound_exit_status gh_sound_scene_exit_bind(gh_sound_scene_exit*s,gh_sound_sce
  if(!s||!scene||!scene->startup_bound||!scene->control||!scene->control->initialized||!b||!v||!gh_bgm_requests_uses_owners(b,scene->registry,scene->control)||!gh_se_voice_uses_registry(v,scene->registry))return GH_SOUND_EXIT_ARGUMENT;
  *s=(gh_sound_scene_exit){.scene=scene,.bgm=b,.voices=v};return GH_SOUND_EXIT_OK;
 }
+static gh_sound_exit_status clear_room_sound_views(gh_sound_scene_exit *s)
+{
+ /* 2CB070 clears +24, +20 and +28. The +2C linked list belongs to 2CB080. */
+ s->scene->bmh=(gh_bundle_entry){0};
+ s->scene->seh=(gh_bundle_entry){0};
+ s->scene->ts=(gh_bundle_entry){0};
+ gh_voice_status error=gh_se_voice_bind_origin_seh(s->voices,NULL,0);
+ return error?bad(s,0x2cb070,error,GH_SOUND_EXIT_NATIVE):GH_SOUND_EXIT_OK;
+}
+
+gh_sound_exit_status gh_sound_shutdown_release_linked(gh_sound_scene_exit *s)
+{
+ if(!valid(s))return GH_SOUND_EXIT_ARGUMENT;
+ gh_voice_status se=gh_se_voice_stop_linked_for_shutdown(s->voices);
+ if(se)return bad(s,gh_se_voice_frontier(s->voices),se,GH_SOUND_EXIT_NATIVE);
+ gh_bgm_status bgm=gh_bgm_requests_release_linked_for_shutdown(s->bgm);
+ if(bgm)return bad(s,gh_bgm_requests_frontier(s->bgm),bgm,GH_SOUND_EXIT_NATIVE);
+ gh_sound_control *control=s->scene->control;
+ control->flags_ac=0;
+ control->flags_b0=0;
+ control->field30=0;
+ control->field_a8=0;
+ s->frontier=0;s->detail=0;
+ return clear_room_sound_views(s);
+}
+
 gh_sound_exit_status gh_sound_scene_exit_begin_002caa00(gh_sound_scene_exit*s){
  if(!valid(s))return GH_SOUND_EXIT_ARGUMENT;if(s->begun)return GH_SOUND_EXIT_BUSY;s->frontier=0;
  gh_sound_control*c=s->scene->control;c->flags_b0=(c->flags_b0&0xffc7ffffu)|0x800000;c->flags_ac=(c->flags_ac&0xffc7ffffu)|0x800000;
  gh_voice_status ve=gh_se_voice_scene_exit_begin(s->voices);if(ve)return bad(s,gh_se_voice_frontier(s->voices),ve,ve==GH_VOICE_UNSUPPORTED?GH_SOUND_EXIT_UNSUPPORTED:GH_SOUND_EXIT_NATIVE);
  gh_bgm_status be=gh_bgm_requests_scene_exit_begin(s->bgm);if(be)return bad(s,gh_bgm_requests_frontier(s->bgm),be,be==GH_BGM_UNSUPPORTED?GH_SOUND_EXIT_UNSUPPORTED:GH_SOUND_EXIT_NATIVE);
- /* Exact2CB070 clears +28,+24,+20, not +2C linked-list head. */
- s->scene->ts=(gh_bundle_entry){0};s->scene->bmh=(gh_bundle_entry){0};s->scene->seh=(gh_bundle_entry){0};
- ve=gh_se_voice_bind_origin_seh(s->voices,NULL,0);if(ve)return bad(s,0x2cb070,ve,GH_SOUND_EXIT_NATIVE);
+ gh_sound_exit_status cleared=clear_room_sound_views(s);if(cleared)return cleared;
  s->begun=1;s->frontier=0;return GH_SOUND_EXIT_OK;
 }
 gh_sound_exit_status gh_sound_scene_exit_wait_002cab58(gh_sound_scene_exit*s,int*out){

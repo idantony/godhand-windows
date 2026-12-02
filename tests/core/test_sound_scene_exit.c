@@ -49,6 +49,25 @@ int main(int argc,char**argv){
  C(gh_sound_scene_exit_finalize_002ca910(&state)==GH_SOUND_EXIT_OK&&state.final_stage==5&&control.room_heaps[0].closed&&control.room_heaps[1].closed&&!control.unload_a4);
  C(!gh_audio_token_complete(r,token)&&gh_audio_startup_ready(r,NULL,NULL,NULL)&&!(control.flags_ac&0x800000));
  C(!gh_bgm_requests_inspect(bgm,0,&v)&&v.encoded.data==encoded&&v.prepared); /* bank2 unload preserves BGM0 owner */
+ /* Shutdown releases the paused stream retained by normal room exit and a
+  * playing stream. Verify the shared heap while the pool is alive. */
+ C(!gh_bgm_event_set_002d15a8(bgm,0,0,0)&&gh_bgm_requests_active(bgm)==2&&gh_heap_used(h));
+ C(!gh_bgm_event_start_002d1610(bgm,0,0,0)&&!gh_bgm_requests_inspect(bgm,1,&v));
+ C(v.transport.started&&v.transport.submitted_frames&&v.transport.muted);
+ C(!gh_se_voice_request_origin(voices,0,0x160,-1,-1,0,0,&a)&&a&&!gh_se_voice_update(voices));
+ C(!gh_se_voice_query(voices,a,&active_info)&&active_info.native_voice);
+ C(!gh_se_voice_request_origin(voices,0,0x15e,-1,-1,0,0,&b)&&b);
+ control.field30=11;control.field_a8=12;control.flags_ac=13;control.flags_b0=14;
+ control.ts_head2c=&scene.ts_rows[0];
+ uint8_t borrowed=1;scene.seh.bytes=scene.bmh.bytes=scene.ts.bytes=&borrowed;
+ C(!gh_sound_shutdown_release_linked(&state));
+ C(!gh_bgm_requests_active(bgm)&&!gh_bgm_requests_pending(bgm)&&!gh_heap_used(h));
+ C(!gh_se_voice_query(voices,a,&active_info)&&active_info.native_voice&&gh_se_voice_query(voices,b,&active_info)==GH_VOICE_BOUNDS);
+ C(!gh_se_voice_update(voices)&&!gh_se_voice_update(voices)&&!gh_se_voice_active_nodes(voices));
+ C(!control.flags_ac&&!control.flags_b0&&!control.field30&&!control.field_a8);
+ C(!scene.seh.bytes&&!scene.bmh.bytes&&!scene.ts.bytes&&control.ts_head2c==&scene.ts_rows[0]);
+ C(!gh_bgm_event_set_002d15a8(bgm,0,0,0)&&gh_bgm_requests_active(bgm)==1);
+ C(!gh_sound_shutdown_release_linked(&state)&&!gh_bgm_requests_active(bgm)&&!gh_heap_used(h));
  gh_bgm_requests_destroy(bgm);gh_se_voice_destroy(voices);gh_audio_output_destroy(out);C(!gh_heap_used(h)&&!gh_heap_destroy(h));gh_audio_registry_destroy(r);gh_disc_close(d);
  puts("PASS real muted BGM/PCM pending cancel, exact preserved fade/countdown/ready predicate, actual bank2 release/native registry heap closure and preserved parent banks");return 0;
 }

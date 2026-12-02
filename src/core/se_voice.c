@@ -5549,6 +5549,31 @@ gh_voice_status gh_se_voice_stop_actor_002cbba0(gh_se_voice_engine *s,uint32_t h
  return GH_VOICE_OK;
 }
 
+static gh_voice_status stop_linked_node(gh_se_voice_engine *s,int index,int16_t ticks)
+{
+ const struct voice *voice=&s->voices[index];
+ if(voice->info.native_voice||voice->info.retiring){
+  int accepted;
+  /* The original void call ignores a full command queue. */
+  return gh_se_voice_request_stop_00375050(s,voice->info.original_handle,ticks,&accepted);
+ }
+ drop(s,index,0);
+ return GH_VOICE_OK;
+}
+
+gh_voice_status gh_se_voice_stop_linked_for_shutdown(gh_se_voice_engine *s)
+{
+ if(!s)return GH_VOICE_ARGUMENT;
+ s->frontier=0;
+ /* 2CA060 walks the live list once. Unlink preserves the removed node's
+  * own next link. Unpublished attached reservations are outside this list. */
+ for(int i=s->head;i!=-1;i=s->voices[i].next){
+  gh_voice_status error=stop_linked_node(s,i,0);
+  if(error)return error;
+ }
+ return GH_VOICE_OK;
+}
+
 gh_voice_status gh_se_voice_stop_bank_002cbc58(gh_se_voice_engine*s,int16_t bank,int16_t ticks){
  if(!s||bank<0||bank>=52)return GH_VOICE_ARGUMENT;if(ticks < -1)return unsupported(s,0x378020);s->frontier=0;
  /* Check before dropping pending nodes or publishing any stop commands. */
@@ -5558,7 +5583,7 @@ gh_voice_status gh_se_voice_stop_bank_002cbc58(gh_se_voice_engine*s,int16_t bank
    return unsupported(s,0x37d820);
  }
  for(int i=s->head;i!=-1;){struct voice*v=s->voices+i;int next=v->next;
-  if(v->info.bank==bank){if(v->info.native_voice||v->info.retiring){int accepted;gh_voice_status e=gh_se_voice_request_stop_00375050(s,v->info.original_handle,ticks,&accepted);if(e)return e;/* Originalvoid ignores queuefull. */}else drop(s,i,0);}i=next;
+  if(v->info.bank==bank){gh_voice_status e=stop_linked_node(s,i,ticks);if(e)return e;}i=next;
  }return GH_VOICE_OK;
 }
 gh_voice_status gh_se_voice_scene_exit_begin(gh_se_voice_engine*s){
