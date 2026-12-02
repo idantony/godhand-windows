@@ -148,3 +148,13 @@ executable. A controller tape indexed by a player update can issue several
 samples in one update. Preserve that indexing when the other room uses a raw
 sample per game tick. If RNG or event timing changes, keep the first differing
 state and verify the actual outcome on the new build.
+
+## Reuse verified static inputs
+
+For repeated QA on one disc and decoder, keep the successful run receipt as
+the next reference. The R100 CPU runner reuses their SHA-256 only when the
+prior receipt matches its launch record and the open file still has the same
+identity, size, timestamps and filesystem change time. New inputs, legacy
+receipts and filesystems without a change time get a fresh hash. The tape,
+executable and optional movie schedule are checked each run. The reported
+byte count covers the runner's input hashing; it excludes game reads.

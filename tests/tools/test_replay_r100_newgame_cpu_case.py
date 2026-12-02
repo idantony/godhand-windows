@@ -1,6 +1,7 @@
 """Focused fail-closed regressions for the R100 replay evidence runner."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -67,6 +68,31 @@ class ReplayTests(unittest.TestCase):
         path.write_bytes(b'changed-iso')
         self.assertFalse(pins.unchanged())
         self.assertEqual(pins.bytes_read, 11)
+
+    def test_static_input_reuse_checks_change_time_and_falls_back_without_it(self):
+        path = self.root / 'disc'
+        path.write_bytes(b'first')
+        def observe(prior=None):
+            pins = runner.InputPins()
+            try:
+                value = pins.pin(path, static=True, prior=prior)
+                self.assertTrue(pins.unchanged())
+                return pins.static_inputs[str(path)], pins.bytes_read, value
+            finally:
+                pins.close()
+
+        original, size, first_hash = observe()
+        self.assertEqual(size, 5)
+        self.assertGreater(original['change_time'], 0)
+        self.assertEqual(observe(original)[1:], (0, first_hash))
+        times = path.stat()
+        path.write_bytes(b'other')
+        os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+        changed, size, second_hash = observe(original)
+        self.assertEqual(size, 5)
+        self.assertNotEqual(first_hash, second_hash)
+        with patch.object(runner, 'change_time', return_value=None):
+            self.assertEqual(observe(changed)[1:], (5, second_hash))
 
     def make_recording(self):
         ref = self.root / 'ref'
@@ -157,7 +183,15 @@ class ReplayTests(unittest.TestCase):
         second = self.root / 'second'
         with patch.object(runner.subprocess, 'Popen', side_effect=replay):
             self.assertTrue(runner.run(ref, receipt, first, match_movie_polls=True)['recorded_movie_reads_match'])
-            self.assertTrue(runner.run(first, receipt, second)['recorded_movie_reads_match'])
+            repeated = runner.run(first, receipt, second)
+            self.assertTrue(repeated['recorded_movie_reads_match'])
+            self.assertEqual({pin['source'] for pin in repeated['static_inputs'].values()}, {'prior-verified-input'})
+            launch_path = first / 'launch.json'
+            original = launch_path.read_bytes()
+            launch_path.write_bytes(original + b' ')
+            rehashed = runner.run(first, receipt, self.root / 'changed-launch')
+            self.assertEqual({pin['source'] for pin in rehashed['static_inputs'].values()}, {'hashed-this-run'})
+            launch_path.write_bytes(original)
             observed = log([*polls[:-1], 181])
             with self.assertRaisesRegex(ValueError, 'actual Movie0 reads differ'):
                 runner.run(first, receipt, self.root / 'different-read')

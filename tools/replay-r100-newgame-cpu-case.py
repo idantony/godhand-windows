@@ -95,6 +95,26 @@ def identity(stat):
             ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')}
 
 
+def change_time(stream):
+    if os.name != 'nt':
+        return os.fstat(stream.fileno()).st_ctime_ns
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    # FileBasicInfo exposes the NT change timestamp. Python st_ctime on older
+    # Windows hosts exposes creation time, which survives an in-place rewrite.
+    class FileBasicInfo(ctypes.Structure):
+        _fields_ = [(field, ctypes.c_int64) for field in
+                    ('created', 'accessed', 'written', 'changed')] + [('attributes', wintypes.DWORD)]
+
+    info = FileBasicInfo()
+    handle = wintypes.HANDLE(msvcrt.get_osfhandle(stream.fileno()))
+    if ctypes.windll.kernel32.GetFileInformationByHandleEx(handle, 0, ctypes.byref(info), ctypes.sizeof(info)):
+        return info.changed
+    return None
+
+
 class InputPins:
     """Hash once through held source handles; later compare identity/metadata.
 
@@ -104,25 +124,43 @@ class InputPins:
     def __init__(self):
         self.files = {}
         self.bytes_read = 0
+        self.static_inputs = {}
 
-    def pin(self, path):
+    def pin(self, path, *, static=False, prior=None):
         path = Path(path)
         stream = path.open('rb')
         before = identity(os.fstat(stream.fileno()))
         self.files[str(path)] = (stream, before)
-        result = hashlib.sha256()
-        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
-            self.bytes_read += len(chunk)
-            result.update(chunk)
-        if identity(os.fstat(stream.fileno())) != before or identity(path.stat()) != before:
-            raise ValueError('input changed while hashing')
-        return result.hexdigest()
+        stamp = change_time(stream) if static else None
+        can_reuse = static and bool(before['st_dev'] and before['st_ino'] and stamp)
+        previous_hash = prior.get('sha256') if isinstance(prior, dict) else None
+        reuse = (can_reuse and isinstance(previous_hash, str) and
+                 re.fullmatch('[0-9a-f]{64}', previous_hash) is not None and
+                 prior.get('identity') == before and prior.get('change_time') == stamp)
+        if reuse:
+            value = previous_hash
+        else:
+            result = hashlib.sha256()
+            for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                self.bytes_read += len(chunk)
+                result.update(chunk)
+            value = result.hexdigest()
+        if (identity(os.fstat(stream.fileno())) != before or identity(path.stat()) != before or
+                (static and change_time(stream) != stamp)):
+            raise ValueError('input changed while pinning')
+        if static:
+            self.static_inputs[str(path)] = dict(identity=before, change_time=stamp, sha256=value,
+                                                source='prior-verified-input' if reuse else 'hashed-this-run')
+        return value
 
     def unchanged(self):
         try:
-            return all(identity(os.fstat(stream.fileno())) == before and
-                       identity(Path(path).stat()) == before
-                       for path, (stream, before) in self.files.items())
+            for path, (stream, before) in self.files.items():
+                if identity(os.fstat(stream.fileno())) != before or identity(Path(path).stat()) != before:
+                    return False
+                if path in self.static_inputs and change_time(stream) != self.static_inputs[path]['change_time']:
+                    return False
+            return True
         except OSError:
             return False
 
@@ -141,7 +179,8 @@ def run(reference, receipt_path, destination, timeout=300, match_movie_polls=Fal
 
 def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls):
     launch_path = reference / 'launch.json'
-    launch = read(launch_path)
+    launch_bytes = launch_path.read_bytes()
+    launch = json.loads(launch_bytes)
     cmd = launch.get('command', launch.get('argv'))
     if (not isinstance(cmd, list) or len(cmd) != 9 or cmd[5] != '--pad-tape'
             or cmd[7] != '--after-victory-frames' or not all(isinstance(x, str) for x in cmd)
@@ -178,10 +217,22 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls)
     if inputs[str(local_tape)] != launch.get('tape_sha256'):
         raise ValueError('actual copied tape differs from reference launch hash')
     rows = tape_check(local_tape)
-    inputs.update({str(Path(p)): pins.pin(p) for p in (cmd[1], cmd[2])})
+    reference_result = reference / 'verification.json'
+    previous = read(reference_result) if reference_result.is_file() else {}
+    prior_inputs = previous.get('static_inputs')
+    if (not isinstance(prior_inputs, dict) or previous.get('status') != 'replayed-evidence-only' or
+            previous.get('input_identity_unchanged') is not True or
+            previous.get('launch_sha256') != hashlib.sha256(launch_bytes).hexdigest()):
+        prior_inputs = {}
+    for name in cmd[1:3]:
+        path = str(Path(name))
+        prior = prior_inputs.get(path)
+        if isinstance(prior, dict) and prior.get('sha256') != launch.get('input_sha256', {}).get(path):
+            prior = None
+        inputs[path] = pins.pin(path, static=True, prior=prior)
     iso = Path(cmd[1])
     baseline_path = iso.parent / 'analysis/disc-baseline.json'
-    iso_provenance = {'status': 'measured-this-run; no reference ISO hash',
+    iso_provenance = {'status': pins.static_inputs[str(iso)]['source'] + '; no project ISO hash',
                       'sha256': inputs[str(iso)]}
     if baseline_path.is_file():
         source = read(baseline_path)['source_iso']
@@ -241,7 +292,8 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls)
                   terminal_changes={k: {'reference': baseline_terminal.get(k), 'replay': terminal.get(k)}
                                     for k in baseline_terminal.keys() | terminal.keys()
                                     if baseline_terminal.get(k) != terminal.get(k)},
-                  status='replayed-evidence-only', comparison_sha256=digest(destination / 'comparison.json'))
+                  status='replayed-evidence-only', comparison_sha256=digest(destination / 'comparison.json'),
+                  launch_sha256=digest(destination / 'launch.json'), static_inputs=pins.static_inputs)
     write(destination / 'verification.json', result)
     if timed_out or child.returncode not in (0, 3, 4) or not result['input_identity_unchanged'] or not result['absent_card_remained_absent']:
         raise ValueError('replay integrity failed; see verification.json')
