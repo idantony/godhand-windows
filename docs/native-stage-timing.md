@@ -43,3 +43,40 @@ The standalone `tests/platform/test_native_stage_timing.cpp` exercises disabled
 silence,30-loop aggregation, context flush and final partial flush without
 starting the game, graphics, audio or a window. Actual-route performance must
 be measured in the next explicitly enabled ordinary run.
+
+## Offline summaries
+
+Run without launching a game or inspecting another process:
+
+```powershell
+python -B tools/summarize-stage-timing.py PATH/stderr.log --output PATH/timing-summary.json
+```
+
+Omit `--output` for JSON on stdout. An output file must be new. The result pins
+the source log hash and retains process IDs. Groups use `(pid, room, state,
+phase)`, merging all windows with that context, including returns to a room.
+Tick/scene endpoints span the group and do not imply uninterrupted residence.
+`loops` sums the original iteration counts; it is not inferred from ticks or
+scene deltas. Total loop wall time is the sum of measured windows, not elapsed
+process lifetime (nor concurrent-process elapsed time).
+
+Each stage reports summed calls/wall time, wall time per measured loop, weighted
+wall time per call, and the maximum observed single-call wall time. No-call
+averages are null. `main_thread_cpu` keeps known CPU time and unavailable loop
+counts; its full total/average is null when a window reported unavailable CPU.
+Historical traces lacking the child-stage contract have unknown unallocated
+frame-build time, rather than zero. For the declared nonoverlapping children,
+`frame_build_unallocated` subtracts only world_submit, world_readback and
+ui_flush from the inclusive frame_build total. It reports the measured-loop
+coverage. Six-decimal input rounding alone may produce a tiny negative residual;
+up to .000003ms is clamped to zero, larger inconsistencies fail.
+
+The tool never sums nested stages into a purported frame cost: movie_present
+is included in host_tick, and the three frame-build children are included in
+frame_build. All are CPU-side wall durations and may contain driver stalls;
+none is GPU execution time. No GPU estimate is calculated. Duplicate fields,
+malformed/truncated timing lines, invalid numbers, missing basic stages,
+unsupported nesting, duplicate/overlapping windows and reversed ranges fail.
+Unrelated game stderr lines are ignored. Unit fixtures exercise weighted
+aggregation, partial CPU availability, legacy traces and rejection paths;
+performance claims still require comparable actual runs.
