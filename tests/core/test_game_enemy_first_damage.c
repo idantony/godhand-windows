@@ -22,6 +22,7 @@
 #include "game_om303.h"
 #include "game_om_factory.h"
 #include "game_om307.h"
+#include "game_hitarea_internal.h"
 #include "game_om_initialize.h"
 #include "id_layout_rotation.h"
 #include "game_effect_create.h"
@@ -4700,10 +4701,104 @@ static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_pla
  puts("PASS real registered EM00 owner, ELF power0/4/13 -> collision Take, independent later skill29/0, attack+recovery poses, rear mandatoryMT, variant1 cue pause, HP/timer restored once and reset after cue");return 0;
 }
 
+static int check_registered_om307_contact(gh_enemy_actor *enemy,gh_om_object *om,
+ gh_om307_state *state,const gh_enemy_actor_bindings *b,gh_game_title_player *player,
+ gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size)
+{
+ gh_game_init_state *init=b->entry.init;uint8_t *e=enemy->entry.object.view.bytes;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];uint32_t pc=0;
+ CHECK(enemy->entry.request.dependency_kind==0x20a&&gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
+ uint8_t *saved=malloc(enemy->entry.object.view.size);CHECK(saved);memcpy(saved,e,enemy->entry.object.view.size);
+ uint8_t old_body[0x64],old_matrix[64],old_position[12];memcpy(old_body,body->bytes,sizeof(old_body));
+ memcpy(old_position,om->view.alias_f0,12);
+ /* Fixture cleanup snapshots metadata; the tested source below is published
+  * exclusively by the real collision/Take ledger, never assigned by a test. */
+ gh_title_player_view *old_source=init->hitarea_native->last_hit_actors[body->index];
+ uint8_t *matrix=state->common.model.parts[2].bytes+0x80;memcpy(old_matrix,matrix,64);
+ const uint8_t *node,*center;gh_collision_pair_shape shape;
+ CHECK(!gh_hitarea_node_at(body,0,&node,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
+ const uint32_t old_shape_flags=word(shape.record);
+ memcpy(om->view.alias_f0,center,12);
+ memset(matrix,0,64);for(unsigned i=0;i<4;++i)memcpy(matrix+i*20,&(float){1},4);memcpy(matrix+0x30,center,12);
+ memcpy(e+0x54a,&(uint16_t){148},2);memcpy(e+0x2f4,&(uint32_t){0x00011500},4);
+ memcpy(e+0x250,&(uint32_t){word(e+0x250)&~0x8000u},4);
+ memset(e+0x54c,0,4);memset(body->bytes+0x60,0,4);
+ CHECK(!gh_hitarea_object_set_active_001fd668(body,1,&pc));
+ CHECK(!gh_collision_pairs_step_002b9d58(b->shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+   !gh_hitarea_frame_resume_bound_001fdfd8(init,b->entry.work,1,GH_STATIC_BINARY32_REFERENCE,ledger,lb,&pc));
+ const gh_title_player_view *source=NULL;
+ CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&om->view&&
+   death_half(body->bytes+0x46)==0x53&&word(body->bytes+0x4c)==10&&word(body->bytes+0x60)==3);
+ uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
+ const gh_game_mt before=init->random;const uint32_t room=b->entry.work->room;
+ uint8_t old_score[4];memcpy(old_score,b->entry.save.bytes+0x1c,4);
+ gh_actor_model *identity=enemy->entry.initialize.model.model.native_identity;
+ const uint8_t *resource=enemy->entry.initialize.model.resource;
+ const unsigned om_stage=state->stage;const uint32_t producer_power=word(state->box_a.bytes+0x4c);
+ const unsigned published_flag=enemy->entry.published;
+ const uint8_t *old_elf=enemy->entry.b.boot_elf;const size_t old_elf_size=enemy->entry.b.boot_elf_bytes;
+ enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
+ for(unsigned test=0;test<14;++test){
+  memcpy(e,saved,enemy->entry.object.view.size);memcpy(body->bytes,published,sizeof(published));
+  memcpy(e+0x2f4,&(uint32_t){0x00011500},4);memcpy(e+0x54a,&(uint16_t){148},2);
+  memset(e+0x54c,0,4);memcpy(e+0x3ac,&(uint16_t){0x10},2);
+  memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+  memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
+  memset(e+0x17bc,0,1);e[0x17bd]=1;memset(e+0x17a4,0,8);
+  init->random=before;b->entry.work->room=test==1?0x200:room;
+  if(test==2)enemy->entry.initialize.model.model.native_identity=NULL;
+  if(test==3)enemy->entry.initialize.model.resource=NULL;
+  if(test==4)state->stage=7;
+  if(test==5)memcpy(state->box_a.bytes+0x4c,&(uint32_t){9},4);
+  if(test==6)enemy->entry.published=0;
+  if(test==7)memcpy(body->bytes+0x60,&(uint32_t){1},4);
+  if(test==8)memcpy(e+0x16d0,&(uint32_t){0x04202002},4);
+  if(test==9)memcpy(e+0x16d4,&(uint32_t){0x08000440},4);
+  if(test==10)memcpy(e+0x3ac,&(uint16_t){0x18},2);
+  if(test==11)e[0x17bc]=1;
+  if(test==12)memcpy(e+0x54a,&(uint16_t){0},2);
+  if(test==13)memcpy(e+0x54a,&(uint16_t){10},2);
+  gh_enemy202_hit_call call={0};gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
+  if(test>=2){CHECK(status&&pc==0x20a178&&!memcmp(&before,&init->random,sizeof(before))&&
+    death_half(e+0x54a)==(test==12?0:test==13?10:148)&&!word(e+0x17a4));}
+  else{
+   if(status)fprintf(stderr,"registered OM307 status%d pc%08X\n",status,pc);
+   CHECK(!status&&call.reacted&&call.phase==5&&word(e+0x2f4)==0xa01&&death_half(e+0x54a)==138&&
+     word(e+0x17ac)==148&&word(e+0x17a4)==10&&word(e+0x17a8)==10&&word(e+0x17b4)==10&&
+     word(e+0x54c)==0x40400000&&!memcmp(&before,&init->random,sizeof(before)));
+   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&death_half(e+0x54a)==138&&
+     word(e+0x17a4)==10&&!memcmp(&before,&init->random,sizeof(before)));
+   memset((uint8_t *)b->entry.save.bytes+0x1c,0,4);memset(e+0x5b4,0,4);
+   gh_game_mt expected=before;uint32_t draw;
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));const uint32_t stun=15u<<(draw&1u);
+   for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   gh_enemy202_move move={.stage=2,.damage=call};
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
+     move.frontier==0x306838&&move.damage.phase==10&&death_half(e+0x54a)==138&&
+     death_half(b->entry.save.bytes+0x1c)==24&&word(e+0x5b4)==stun&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
+     move.frontier==0x306838&&death_half(e+0x54a)==138&&word(e+0x17a4)==10&&
+     death_half(b->entry.save.bytes+0x1c)==24&&word(e+0x5b4)==stun&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  enemy->entry.initialize.model.model.native_identity=identity;enemy->entry.initialize.model.resource=resource;
+  state->stage=om_stage;memcpy(state->box_a.bytes+0x4c,&producer_power,4);enemy->entry.published=published_flag;
+ }
+ memcpy(e,saved,enemy->entry.object.view.size);memcpy(body->bytes,old_body,sizeof(old_body));
+ init->hitarea_native->last_hit_actors[body->index]=old_source;
+ memcpy(matrix,old_matrix,64);memcpy(om->view.alias_f0,old_position,12);
+ memcpy(shape.record,&old_shape_flags,4);init->random=before;b->entry.work->room=room;
+ memcpy((uint8_t *)b->entry.save.bytes+0x1c,old_score,4);
+ enemy->entry.b.boot_elf=old_elf;enemy->entry.b.boot_elf_bytes=old_elf_size;free(saved);
+ puts("PASS registered EM0A real OM307 Give53/10 ledger: two rooms, HP148->138/A01/cooldown3/zero Take MT, score24/stun1+impact3 MT once on retry and12 identity/branch negatives");
+ return 0;
+}
+
 static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundle,
  const gh_room_state *room,const gh_enemy_actor_bindings *b,gh_enemy_actor *enemy,
  gh_game_title_player *player,const gh_hitarea_object player_give[5],
- gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size)
+ gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_enemy_actor *registered)
 {
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
  gh_hitarea_object *body=&enemy->hitareas.units[0];gh_game_init_state *init=b->entry.init;
@@ -4760,6 +4855,10 @@ static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundl
    word(body->bytes+0x40)==UINT32_MAX&&death_half(body->bytes+0x44)==0&&
    death_half(body->bytes+0x46)==0x53&&word(body->bytes+0x4c)==10&&word(body->bytes+0x60)==3);
  uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
+ gh_title_player_view *published_source=init->hitarea_native->last_hit_actors[body->index];
+ CHECK(!check_registered_om307_contact(registered,om,state,b,player,ledger,lb,elf,elf_size));
+ memcpy(body->bytes,published,sizeof(published));
+ init->hitarea_native->last_hit_actors[body->index]=published_source;
  const uint32_t om_vtable=om->view.original_vtable214;const size_t om_size=om->view.size;
  for(unsigned test=0;test<20;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
@@ -6079,7 +6178,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             CHECK(!gh_hitarea_object_last_hit_actor(death_body,&source)&&source==&player.view&&
                 death_body->bytes[0x46]==7&&word(death_body->bytes+0x4c)==3);
             CHECK(!check_opening_square_counter(near,&player,tail.give_objects,&ledger,&lb,elf,elf_size));
-            CHECK(!check_om307_counter_contact(disc,room_bundle,room,b,near,&player,tail.give_objects,&ledger,&lb,elf,elf_size));
+            CHECK(!check_om307_counter_contact(disc,room_bundle,room,b,near,&player,tail.give_objects,&ledger,&lb,elf,elf_size,first->enemy202));
             gh_enemy202_hit_call lethal={0};
             status=gh_enemy202_hit_0020a178(&lethal,near,&player.view,1,&frontier);
             fprintf(stderr,"stamp19 lethal Take status%d pc%08x flags%04x behavior%08x statusflags%08x state%08x HP%u\n",

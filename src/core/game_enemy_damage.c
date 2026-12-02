@@ -5,6 +5,7 @@
 #include "frame_state.h"
 #include "game_hitarea_frame.h"
 #include "game_om303.h"
+#include "game_om307.h"
 #include "game_om_frame.h"
 #include "game_player_targets.h"
 #include "game_om_frame.h"
@@ -818,6 +819,57 @@ static int r100_om307_contact(const gh_enemy_actor *enemy,const gh_hitarea_objec
         half(p+0x2fe)==0x202&&!p[0x1650]&&!word(p+0x16c4);
 }
 
+/* OM307's original A box supplies Give53/10. Authenticate both registered
+ * objects and the real producer, independently of placement or room. This is
+ * the ordinary alive Take domain, not the old EM03 counter/death admission. */
+static int registered_em0a_om307_contact(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *source)
+{
+ if(!enemy||!body||!body->bytes||body->size<0x64||!source||!source->bytes||
+    source->size!=0xce0||source->original_vtable214!=0x423608||
+    word(source->bytes+0x214)!=0x423608||half(source->bytes+0x2fe)!=0x307||
+    (word(source->bytes+0x2f4)!=0x102u&&word(source->bytes+0x2f4)!=0x202u))return 0;
+ const gh_enemy_entry *entry=&enemy->entry;
+ const gh_actor_model *model=&entry->initialize.model.model;
+ gh_title_player_view *target=NULL;const gh_title_player_view *published=NULL;
+ if(!gh_enemy_entry_model_is_registered(model)||entry->request.object_kind!=0x202||
+    entry->request.dependency_kind!=0x20a||word(model->root.bytes+0x564)!=0x20a||
+    enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||
+    entry->resource.kind!=0x202||!entry->resource.file_extent_known||
+    entry->resource.file_extent>entry->resource.size||
+    body->fallback||body->group!=2||body->state!=entry->b.init||
+    gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
+    gh_hitarea_object_last_hit_actor(body,&published)||published!=source||
+    half(body->bytes+0x46)!=0x53||word(body->bytes+0x4c)!=10||
+    word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return 0;
+ const gh_room_pools *pools=entry->b.pools;
+ if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return 0;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *binding=pools->objects+i;
+  if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->object||!binding->owner)continue;
+  const gh_om_object *object=binding->object;
+  if(source!=&object->view)continue;
+  const gh_om_factory *factory=binding->owner;
+  if(!object->registered||object->runtime_created||!object->source.bytes||object->source.type!=0x307||
+     !object->initialization||object->handle!=binding->handle||
+     factory->bindings.pools!=pools||factory->bindings.work!=entry->b.work)return 0;
+  const gh_om307_state *state=(const gh_om307_state *)object->initialization;
+  const gh_om_initializer_bindings *b=state->common.bindings;
+  gh_actor_model *canonical=NULL;gh_title_player_view *producer=NULL;
+  return b&&b==factory->bindings.initializer&&b->init==entry->b.init&&b->work==entry->b.work&&
+     state->stage==8&&state->common.object==object&&state->a_created&&
+     !gh_om_factory_model_at(factory,object->handle,&canonical)&&canonical==&state->common.model&&
+     canonical->root.bytes==source->bytes&&canonical->root.alias_f0==source->alias_f0&&
+     canonical->work==entry->b.work&&canonical->pools==pools&&
+     state->box_a.bytes&&state->box_a.size==0x60&&!state->box_a.fallback&&
+     state->box_a.group==1&&state->box_a.state==entry->b.init&&
+     !gh_hitarea_object_actor(&state->box_a,&producer)&&producer==source&&
+     half(state->box_a.bytes+0x46)==0x53&&word(state->box_a.bytes+0x4c)==10&&
+     word(state->box_a.bytes+0x40)==UINT32_MAX&&!half(state->box_a.bytes+0x44);
+ }
+ return 0;
+}
+
 enum { WEST_COUNTER_SOUND = 33, WEST_COUNTER_RESET };
 static void restore_counter_hp(uint8_t *p);
 static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *,gh_enemy_actor *,uint32_t *);
@@ -835,7 +887,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const unsigned source_kind = half(source->bytes + 0x2fe);
     const uint32_t power = word(body->bytes + 0x4c);
     const uint16_t effect = half(body->bytes + 0x46);
-    const int om307=effect==0x53&&r100_om307_contact(enemy,body,source);
+    const int registered_om307=effect==0x53&&registered_em0a_om307_contact(enemy,body,source);
+    const int om307=effect==0x53&&(registered_om307||r100_om307_contact(enemy,body,source));
     const uint32_t om_behavior=word(p+0x16d0);
     const int om_counter=om_behavior==0x04202402u&&
         (call->phase||(word(p+0x2f4)==0x01016900u&&(int16_t)half(p+0x54a)>10));
@@ -846,7 +899,10 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
           (int16_t)half(p+0x54a)>=0&&(uint32_t)half(p+0x54a)<=power));
     if(effect==0x53&&(!om307||(rank!=1&&(!om_a01_dead_take||rank!=2))||entry->b.init->heat[0x10]||
        !player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
-       (!om_counter&&!om_a01_dead_take)||word(p+0x16d4)!=0x08000000u||
+       (!om_counter&&!om_a01_dead_take&&!registered_om307)||
+       (!registered_om307&&word(p+0x16d4)!=0x08000000u)||
+       (registered_om307&&((om_behavior&0x80e020u)||(word(p+0x16d4)&0x80040u)||
+          (int16_t)half(p+0x54a)<=0||(!call->phase&&half(p+0x54a)<=power)||p[0x17bc]||p[0x17bd]>1))||
        (half(p+0x3ac)&0x12cu)||
        (om_a01_dead_take&&half(p+0x3ac)))){
 #ifdef GH_NATIVE_STARTUP_QA
@@ -908,7 +964,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         word(source->bytes + 0x214) != source_vtable ||
         actor->original_vtable214 != 0x4479c8 || word(p + 0x214) != 0x4479c8 ||
         (!devil_scenery && !devil_recoil && (!enemy || (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult) ||
-          (!explosive && !catapult && !recoil && !west_em0a && !scenery_reaction_enemy(enemy,p)))) ||
+          (!explosive && !catapult && !recoil && !west_em0a && !registered_om307 && !scenery_reaction_enemy(enemy,p)))) ||
         word(body->bytes + 0x40) != UINT32_MAX)
         return stop(frontier, 0x20a178);
     if (source_kind == 0x202) {
@@ -2803,7 +2859,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int grenade=has_source&&r101_grenade_contact(enemy,source,effect,word(body->bytes+0x4c));
     const gh_title_player_view *om307_source=NULL;
     const int om307=effect==0x53&&!gh_hitarea_object_last_hit_actor(body,&om307_source)&&
-        r100_om307_contact(enemy,body,om307_source)&&
+        (r100_om307_contact(enemy,body,om307_source)||registered_em0a_om307_contact(enemy,body,om307_source))&&
         (word(p+0x2f4)==0x00000a01u||word(p+0x2f4)==0x00006f00u);
     if(effect==0x53&&!om307)return stop(frontier,0x208f34);
     const int triangle = triangle_take_supported(enemy, p, effect);
@@ -3174,7 +3230,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const gh_title_player_view *om307_source=NULL;
     const int om307=call->effect==0x53&&
         (word(p+0x2f4)==0x00000a01u||word(p+0x2f4)==0x00006f00u)&&
-        !gh_hitarea_object_last_hit_actor(body,&om307_source)&&r100_om307_contact(enemy,body,om307_source);
+        !gh_hitarea_object_last_hit_actor(body,&om307_source)&&(r100_om307_contact(enemy,body,om307_source)||registered_em0a_om307_contact(enemy,body,om307_source));
     if(call->effect==0x53&&!om307)return stop(frontier,0x271810);
     if (manager_active) {
         const gh_title_player_view *source = NULL;
