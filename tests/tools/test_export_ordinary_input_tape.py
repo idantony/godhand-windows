@@ -36,7 +36,8 @@ class OrdinaryInputTape(unittest.TestCase):
             self.assertEqual((out[0], out[5], out[6]), (buttons, 255*(i == 0), 255*(i == 1)))
 
     def test_capture_fails_closed_on_incomplete_input(self):
-        for changes in (dict(wire=[0]*3), dict(digital=True), dict(connected=0), dict(synthetic=True)):
+        for changes in (dict(wire=[0]*3), dict(digital=True), dict(connected=2), dict(synthetic=True),
+                        dict(focused=0, digital=64), dict(connected=0, wire=[0]*4)):
             with self.assertRaises(ValueError):
                 tool.sample(dict(controls(), **changes))
         c = controls()
@@ -47,7 +48,7 @@ class OrdinaryInputTape(unittest.TestCase):
     def test_window_with_an_actual_frontier_can_be_exported_and_pinned(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            c = controls()
+            c = dict(controls(), focused=0)
             end = dict(ticks=1, frontier="002CBF78", synthetic_input=False, hidden=False,
                        prefix_mode=False, exit_code=4, scene_frames_presented=0)
             row = dict(tick=1, host_phase=1, room=256, game_state=4, rng=[6, 7], scene_presents=0,
@@ -70,6 +71,7 @@ class OrdinaryInputTape(unittest.TestCase):
             receipt = tool.export(manifest, root / "out")
             self.assertEqual(receipt["source_frontier"], end["frontier"])
             pair = (root / "out/comparison-reference.log").read_text().splitlines()
+            self.assertEqual((root / "out/window-port.txt").read_text(), "0 0 1\n")
             self.assertEqual(pair[0], "QA_R200_APPLIED 0 0 0 0 0 0 0 0 1")
             state = json.loads(pair[1].split(" ", 1)[1])
             self.assertEqual(state["player"], [78, 9, 8, 1, 2, 3])

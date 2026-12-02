@@ -124,9 +124,27 @@ struct R102CardProbe {
 
 static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh_native_input &input,
     uint64_t max_ticks,bool controlled_r003,QAR100PadTape &tape,uint64_t after_victory,bool jump_r105,
-    bool walk_r102,bool approach_r102,bool save_r102,bool load_r102,uint64_t load_frames,bool steer_r102,const std::vector<gh_native_gamepad_sample> *raw,gh_qa_title_audio_checkpoint audio_checkpoint)
+    bool walk_r102,bool approach_r102,bool save_r102,bool load_r102,uint64_t load_frames,bool steer_r102,const std::vector<gh_native_gamepad_sample> *raw,gh_qa_title_audio_checkpoint audio_checkpoint,
+    const char *port_tape)
 {
     if(!configure_cpu_sink(host,&sink,ffmpeg))return fail("consumer setup");
+    std::vector<unsigned> window_ports;
+    if(port_tape){
+        if(!raw)return fail("window port trace requires raw samples");
+        FILE *file=std::fopen(port_tape,"rb");
+        if(!file)return fail("window port trace open");
+        unsigned tick=0,focused=0,connected=0;
+        int parsed=0;
+        bool valid=true;
+        while((parsed=std::fscanf(file,"%u %u %u",&tick,&focused,&connected))==3){
+            if(tick!=window_ports.size()||tick>=raw->size()||focused>1||connected>1){valid=false;break;}
+            window_ports.push_back(focused|(connected<<1));
+        }
+        valid=valid&&parsed==EOF&&!std::ferror(file)&&window_ports.size()==raw->size();
+        if(std::fclose(file)!=0||!valid)return fail("invalid window port trace");
+    }
+    unsigned previous_port=3;
+    uint64_t port_ticks=0,port_changes=0;
     const char *over_trace_option=std::getenv("GODHAND_QA_GAME_OVER_TRACE");
     if(over_trace_option&&std::strcmp(over_trace_option,"1"))return fail("game-over trace option");
     const bool over_trace=over_trace_option!=nullptr;
@@ -207,6 +225,15 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
             retry.presented(snapshot,gh_startup_host_qa_game_over_state(host),false); // observed CPU scene, not presented
             retry_confirm=retry.wants_confirm(snapshot,gh_startup_host_qa_game_over_state(host));
             if(retry_confirm)gh_native_input_key(&input,'Z',1); // existing Cross mapping, as Windows QA retry
+        }
+        if(port_tape){
+            const unsigned port=window_ports[static_cast<size_t>(snapshot.ticks)];
+            const unsigned changed=previous_port^port;
+            if(changed&2)gh_native_input_connected(&input,(port>>1)&1);
+            if(changed&1)gh_native_input_focus(&input,port&1);
+            port_changes+=changed!=0;
+            previous_port=port;
+            ++port_ticks;
         }
         gh_native_input_snapshot controls={};
         if(!gh_native_input_tick_device(&input,snapshot.work,&pad,&controls)||
@@ -327,6 +354,8 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
             Sleep(15);
         }
     }
+    if(port_tape)std::fprintf(stderr,"QA_WINDOW_PORT_TAPE {\"ticks\":%llu,\"changes\":%llu}\n",
+                              (unsigned long long)port_ticks,(unsigned long long)port_changes);
     const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count();
     if(window_cadence)std::fprintf(stderr,
         "QA_CPU_WINDOW_CADENCE {\"numerator\":%u,\"denominator\":%u,\"ticks\":%llu,\"seconds\":%.6f}\n",
@@ -487,7 +516,8 @@ int main(int argc,char **argv)
     }
     fixture_sink sink={};
     const int result=replay(host,sink,argv[2],input,max_ticks,controlled_r003,tape,after_victory,jump_r105,
-                            walk_r102,approach_r102,save_r102,load_r102,load_frames,steer_new_game||steer_after_load,raw_input?&raw:nullptr,audio_checkpoint);
+                            walk_r102,approach_r102,save_r102,load_r102,load_frames,steer_new_game||steer_after_load,raw_input?&raw:nullptr,audio_checkpoint,
+                            raw_new_game?std::getenv("GODHAND_QA_WINDOW_PORT_TAPE"):nullptr);
     if(gh_startup_host_destroy(host)!=GH_HOST_OK){
         std::fprintf(stderr,"CPU replay host cleanup failed\n");
         if(result==0)return 1;

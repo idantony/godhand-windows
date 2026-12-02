@@ -375,9 +375,11 @@ on a completed, traced, zero-argument window run that started with an absent car
 The exporter checks the ordinary executable and both process logs against their recorded hashes.
 It uses the digital word and four controller wire bytes sampled each tick. Those bytes also
 represent keyboard movement. The exported tape chooses an equivalent controller value for each byte.
-Recordings from before the wire bytes were logged, or with inactive input, are rejected.
+The companion `window-port.txt` records focus and port connection on each tick.
+Recordings from before the wire bytes were logged cannot be exported.
 
 The CPU probe accepts `ISO FFMPEG ABSENT_PROFILE TICKS --raw-new-game-tape CAPTURE/input.txt`.
+Set `GODHAND_QA_WINDOW_PORT_TAPE` to the companion file to replay focus and connection changes.
 Use the ordinary trace's measured movie and sound schedules for timing-sensitive comparisons.
 Compare `CAPTURE/comparison-reference.log` and the CPU stderr with `watch-replay-prefix.py`
 through the recorded tick count. The reference contains observed Windows state, including RNG,

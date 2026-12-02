@@ -16,10 +16,10 @@ BUTTONS = (
 
 
 def sample(controls):
-    if (controls["synthetic"] is not False or
-            any(type(controls[key]) is not int or controls[key] != 1
-                for key in ("focused", "connected", "analog_valid"))):
-        raise ValueError("expected a focused ordinary input sample with a connected port")
+    if (controls["synthetic"] is not False or type(controls["analog_valid"]) is not int or
+            controls["analog_valid"] != 1 or any(type(controls[key]) is not int or
+            controls[key] not in (0, 1) for key in ("focused", "connected"))):
+        raise ValueError("expected an ordinary window input and valid port state")
     if "wire" not in controls or "digital" not in controls:
         raise ValueError("this recording predates capture of pre-mapping input")
     digital, wire = controls["digital"], controls["wire"]
@@ -27,6 +27,8 @@ def sample(controls):
             not isinstance(wire, list) or len(wire) != 4 or
             any(type(v) is not int or not 0 <= v <= 255 for v in wire)):
         raise ValueError("invalid digital or analog wire sample")
+    if not (controls["focused"] and controls["connected"]) and (digital or wire != [128]*4):
+        raise ValueError("inactive input supplied an active wire or digital word")
     rx, ry, lx, ly = [(v - 128) * 256 for v in wire]
     # Select one XInput value for each observed byte. The Y axis is inverted.
     buttons = sum(mask for bit, mask in BUTTONS if digital & bit)
@@ -67,7 +69,7 @@ def export(process_path, destination):
             terminal["prefix_mode"] is not False or terminal["exit_code"] != process["returncode"] or
             terminal["exit_code"] not in (0, 4)):
         raise ValueError("not an ordinary window recording with a completed exit or native frontier")
-    tape, reference = [], []
+    tape, reference, ports = [], [], []
     last = None
     for line in stderr.splitlines():
         if line.startswith(b"NATIVE_INPUT "):
@@ -82,6 +84,7 @@ def export(process_path, destination):
                 raise ValueError(f"ordinary input tick {tick + 1}: {error}") from error
             values = " ".join(str(v) for v in [tick, *values])
             tape.append(values)
+            ports.append(f"{tick} {row['input']['focused']} {row['input']['connected']}")
             reference.extend(("QA_R200_APPLIED " + values, "QA_NATIVE_STATE " + json.dumps(state)))
             last = row
     if (last is None or len(tape) != terminal["ticks"] or len(tape) != process["trace_rows"] or
@@ -95,7 +98,7 @@ def export(process_path, destination):
                   source_frontier=last["frontier"], source_presented_frames=last["scene_presents"],
                   scope="XInput-equivalent samples derived from the observed digital word and raw wire bytes; "
                         "reference states observed in the Windows process. CPU execution is a separate check.")
-    for filename, lines in (("input.txt", tape), ("comparison-reference.log", reference)):
+    for filename, lines in (("input.txt", tape), ("window-port.txt", ports), ("comparison-reference.log", reference)):
         content = ("\n".join(lines) + "\n").encode("ascii")
         (destination / filename).write_bytes(content)
         record[filename + "_sha256"] = hashlib.sha256(content).hexdigest()
