@@ -21,7 +21,7 @@
 #undef GH_R200_CHECK
 
 typedef struct {
-    size_t frames;
+    size_t frames,nonzero;
     uint64_t hash;
     float gain,right_gain;
     unsigned active,stops,channels;
@@ -55,6 +55,7 @@ static gh_voice_status record_play(gh_audio_output *output,const gh_adpcm_pcm *p
         .gain=left,.right_gain=right,.active=1,.channels=channels,
         .loop_first=pcm->loop_first,.loop_frames=pcm->loop_frames
     };
+    for(size_t i=0;i<pcm->frames*channels;i++)transport.voices[transport.count].nonzero+=pcm->samples[i]!=0;
     *handle=++transport.count;
     return GH_VOICE_OK;
 }
@@ -355,6 +356,42 @@ static gh_voice_status attached_sequence_probe(void *context,const float positio
     environment->se_level_q8=0x5a00;
     environment->gain64_bits=0x3f800000;
     return status;
+}
+
+/* 109A10 CORE F5 uses the same original impact PCM in every room. */
+static void check_player_charge_impact(gh_audio_registry *registry,gh_disc *disc,
+    gh_sound_control *control,const void *elf,size_t elf_bytes)
+{
+    const uint16_t rooms[]={0x103,0x104,0x100,0x101,0x102,0x200};
+    recorded_voice reference={0};
+    for(unsigned r=0;r<sizeof(rooms)/sizeof(*rooms);r++){
+        uint8_t raw[0x1610]={0};gh_boot_work work={.room=(int16_t)rooms[r]};
+        memcpy(raw+0x2fe,&(const uint16_t){0x100},2);
+        memcpy(raw+0x2f4,&(const uint32_t){0x00010000},4);
+        memcpy(raw+0x5a8,&(const float){1},4);
+        memcpy(raw+0x160c,&(const uint32_t){r==5?15:10},4);
+        gh_actor_model model={.bound=1,.parts_ready=1,.work=&work,
+            .root={.bytes=raw,.size=sizeof(raw),.alias_f0=raw+0xf0,.original_vtable214=0x41d220}};
+        model.native_identity=&model;
+        gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
+        CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));
+        uint32_t handle=0;const unsigned before=transport.count;
+        CHECK(!gh_se_voice_request_attached(voices,&model,&handle,&model,-1,0,0xf5,0,0,
+            attached_sequence_probe,NULL,NULL,NULL,&handle)&&handle);
+        gh_se_voice_info info=voice_info(voices,handle);
+        CHECK(info.pending&&info.program==0xf5&&info.sample_slot==119&&info.rate==20000&&info.adsr2==0x5fc0);
+        if(r==2){transport.fail_next=1;CHECK(gh_se_voice_update(voices)==GH_VOICE_PLATFORM&&
+            voice_info(voices,handle).pending&&transport.count==before);}
+        CHECK(!gh_se_voice_update(voices));info=voice_info(voices,handle);
+        CHECK(!info.pending&&info.native_voice&&transport.count==before+1);
+        const recorded_voice actual=transport.voices[info.native_voice-1];
+        CHECK(actual.frames&&actual.channels==1&&actual.nonzero);
+        if(!r)reference=actual;
+        else CHECK(actual.frames==reference.frames&&actual.hash==reference.hash);
+        printf("PASS PL00 CORE F5 room%03X PCM%016llx frames%zu residual%u\n",rooms[r],
+            (unsigned long long)actual.hash,actual.frames,r==5?15:10);
+        gh_se_voice_destroy(voices);CHECK(!model.sound_borrowers);
+    }
 }
 
 static void check_roulette_player(gh_audio_registry *registry,gh_disc *disc,
@@ -1197,6 +1234,7 @@ int main(int argc,char **argv)
     }
     check_r102_em0a_6b_recovery_voice(registry,disc,&control,elf,elf_bytes);
     check_r102_em0a_charge_start_voice(registry,disc,&control,elf,elf_bytes);
+    check_player_charge_impact(registry,disc,&control,elf,elf_bytes);
     free(elf);
     gh_audio_registry_destroy(registry);
     gh_disc_close(disc);

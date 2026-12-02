@@ -23,6 +23,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
                                     unsigned take_power, unsigned expected_hp) {
   const unsigned split=kind==0x3e||kind==0x42;
   const unsigned deflect=kind==0x49;
+  const unsigned charge=kind==0x42&&bank==0&&cue==0xf5;
   const unsigned resume_sound=split||bank==0;
   const unsigned retained=split?take_power/4u:0u;
   gh_game_init_state *init = bindings->entry.init;
@@ -64,7 +65,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   memcpy(raw + 0x548, &(uint32_t){0x00640064}, 4);
   memcpy(raw + 0x54c, &(uint32_t){0}, 4);
   memcpy(player.view.alias_f0, actor->view.alias_f0, 16);
-  memcpy(p + 0x2f4, &(uint32_t){deflect?0x00006f00:kind==0x42?0x00014500:0x00011500}, 4);
+  memcpy(p + 0x2f4, &(uint32_t){deflect?0x00006f00:charge?0x00031a00:kind==0x42?0x00014500:0x00011500}, 4);
   memcpy(p + 0x76c, &scale, 4);
   memcpy(p + 0x3ac, &(uint16_t){1}, 2);
   const uint32_t give[5] = {profile, give_power, kind, bank, cue};
@@ -74,7 +75,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
                            .runtime = {&enemy->entry, &enemy->b, &enemy->nodes,
                                        &enemy->hitareas, &enemy->motion.motion,
                                        &enemy->timers},
-                           .pending_ai_pc = kind==0x42?0x232500:0x21a538};
+                           .pending_ai_pc = charge?0x224090:kind==0x42?0x232500:0x21a538};
   if(deflect){
     /* Resume the real default23D7D0 at GIVE after its separately verified
      * motion/effect/F6 prefix. Do not fabricate the published ledger. */
