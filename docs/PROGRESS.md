@@ -4,6 +4,36 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## Windows audio and recorded inputs / Windows 音量与输入回放
+
+The ordinary program built from `4316251` accepted 34 keyboard events, presented
+1,699 scene frames and closed normally at tick 1867. Before playback its three
+Windows audio paths read back 10% from the game's own mixer session. The run
+recorded one XAudio2 check, four music-stream checks and one movie check.
+
+同一普通程序从空卡开局，接受 34 次键盘事件并呈现 1,699 个场景帧，在第 1867 步
+正常关窗。播放前，音效、音乐和过场各自从游戏进程的 Windows 音量会话读回 10%。
+记录中有一次音效检查、四次音乐流检查和一次过场检查。
+
+Three CPU regressions used the same executable. R100 matched 11,071 player
+updates through tick 12877. R101 matched all 4,794 controller and state records
+through Continue. R102 matched the first 2,533 records and ran to tick 3013.
+In the first R101 attempt the movie ended one poll early and the game-state
+change moved from tick 143 to 142. Replaying the 91 movie reads measured in
+that same recording reproduced the full input and state history. All 426
+native tests and 556 Python tests passed.
+
+三条 CPU 回放共用一个可执行文件。R100 对齐 11,071 次玩家更新，跑到第 12877 步。
+R101 包括死亡重试在内的 4,794 步输入和状态全部一致。R102 核对了前 2,533 步，
+运行到第 3013 步。首次 R101 回放的片尾提前一次轮询，游戏状态在第 142 步切换；
+按同一份录像实测的 91 次读取时机复跑后，切换回到第 143 步，全程输入和状态一致。
+426 项原生测试和 556 项 Python 测试全部通过。
+
+This public build carries the platform and verification updates on the
+`7aaa469` gameplay baseline. Separate integration builds cover later combat
+branches. 本次公开构建在 `7aaa469` 玩法基线上更新了 Windows 平台和验证工具。
+更远的战斗分支在独立的本地整合构建中验证。
+
 ## Windows keyboard combat and Continue / Windows 键盘战斗与死亡重试
 
 | Route and build / 路线与构建 | Observed endpoint / 实测结果 |

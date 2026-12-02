@@ -18,13 +18,14 @@ movement and attacks, and closes normally after 1,699 presented scene frames.
 On a longer recorded controller route, Gene defeats the opening pair and continues
 fighting. CPU and Direct3D match across 2,675 player updates. Starting with a
 zero-keycard R101 save, the Continue menu accepts Yes and returns Gene to the room
-at 100 HP. A wall partly blocks the camera upon re-entry. Continuous progression
-through the west gate and the full campaign remain open. [Tested builds and routes](docs/PROGRESS.md)
+at 100 HP. A wall partly blocks the camera upon re-entry. The two west gate
+panels stay closed on this combat recording. The full campaign is still in development.
+[Tested builds and routes](docs/PROGRESS.md)
 
 普通 Windows 程序可从空卡开始新游戏，接受键盘移动和攻击，在呈现 1,699 个场景帧后正常关窗。
 另一路手柄回放中，Gene 击倒开场两敌后继续战斗，CPU 与 Direct3D 的 2,675 次玩家更新一致。
 从 R101 的零钥匙卡存档出发，死亡后可在 Continue 菜单选择 Yes，以 100 HP 回到本房间。
-重新进房时门墙会遮挡镜头。从空卡连续通过西门及全流程通关仍待验证。[各版本与路线实测](docs/PROGRESS.md)
+重新进房时门墙会遮挡镜头。这段战斗回放结束时两扇西门仍然关闭，完整战役仍在移植中。[各版本与路线实测](docs/PROGRESS.md)
 
 **Playing and saving on Windows / Windows 启动、操作与存读档 · 2026-12-02**
 

@@ -1,5 +1,14 @@
 # God Hand Windows source port
 
+## Windows platform checks, 2026-12-03
+
+The public test run uses Windows runtime `4316251` and verification tools
+`5a2099f`. Its private receipts are in
+`.work/verification/test-session-volume-dec03/published-acceptance.json`.
+Read the first section of `docs/PROGRESS.md` for the three route endpoints.
+The two chats use 10% Windows session volume for audible game tests. Archived
+silent recordings keep their original mute setting.
+
 ## Current verified runs, 2026-12-02
 
 Use the lead worktree at `.work/worktrees/r200-entry-wave-checkpoint`.
