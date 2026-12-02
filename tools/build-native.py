@@ -101,10 +101,12 @@ def main():
     env.update({"TEMP": temporary, "TMP": temporary, "TMPDIR": temporary,
                 "ZIG_GLOBAL_CACHE_DIR": str(compiler_cache),
                 "ZIG_LOCAL_CACHE_DIR": str(scratch / "cache" / "zig-local"), "PYTHONDONTWRITEBYTECODE": "1"})
+    test_env = {**env, "GODHAND_TEST_VOLUME_PERCENT": "10"}
     manifest = {"created_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                 "compiler": str(compiler), "compiler_version": subprocess.check_output([str(compiler), "version"], text=True).strip(),
                 "compiler_cache": str(compiler_cache),
                 "target": "x86_64-windows-gnu", "status": "running", "steps": [],
+                "test_audio_session_percent_requested": 10,
                 "is_playable_game": False, "purpose": "Verify recovered game functions and native original-disc resource access"}
     report = logs / "focused-verification.json" if args.focus else native_build_report(scratch)
     latest_report = PROJECT / "analysis/native-verification.json"
@@ -135,7 +137,8 @@ def main():
             command = command[:2] + ["@" + response["path"]]
         started = time.monotonic()
         try:
-            result = subprocess.run([str(item) for item in command], cwd=PROJECT, env=env,
+            child_env = test_env if label.startswith("test-") else env
+            result = subprocess.run([str(item) for item in command], cwd=PROJECT, env=child_env,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         except OSError as error:
             result = subprocess.CompletedProcess(command, 1, "Compiler launch failed: " + str(error))
