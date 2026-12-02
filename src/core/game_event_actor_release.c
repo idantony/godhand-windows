@@ -139,6 +139,9 @@ static gh_game_event_status release_associated(gh_event_actor_release *s, size_t
         uint8_t *p = child->object.view.bytes;
         put(p + 0x2f0, word(p + 0x2f0) | 1);
         put(p + 0x250, word(p + 0x250) & ~0x10000u);
+        /* The attachment now borrows the original player again. Do not retain
+         * the Event model pointer after its following virtual destructor. */
+        extra->jacket_parent = NULL;
         extra->retargeted = 0;
     }
     if (index == 0 && extra->weapon) {

@@ -1352,11 +1352,23 @@ int main(int argc, char **argv) {
     event.fields.phase=0;
     event.fields.flags|=0x181;
     CHECK(!gh_game_event_set_stage(&event,4,release_test_stage,&release_path));
+    /* A suspended restore retains its real Event owner; only successful
+     * reattachment may retire that borrow before the model is destroyed. */
+    gh_actor_model *event_jacket_parent=extra.jacket_parent;
+    gh_actor_model *original_jacket_parent=extra.previous.parent_model;
+    CHECK(extra.retargeted && event_jacket_parent && original_jacket_parent);
+    extra.previous.parent_model=NULL;
+    CHECK(gh_event_actor_start_release_00297a88(&release,&frontier)==GH_EVENT_UNSUPPORTED &&
+          frontier==0x100ed8 && extra.retargeted && extra.jacket_parent==event_jacket_parent);
+    extra.previous.parent_model=original_jacket_parent;
     CHECK(!gh_game_event_update_00296530(&event)&&event.fields.phase==1&&release.release_started);
     for(unsigned phase=2;phase<=8;++phase)
         CHECK(!gh_game_event_update_00296530(&event)&&event.fields.phase==phase);
     CHECK(!gh_game_event_update_00296530(&event)&&event.fields.phase==8&&!release_path.stage.in_cleanup);
     CHECK(gh_event_actor_start_release_00297a88(&release, &frontier) == GH_EVENT_OK && !frontier);
+    CHECK(!extra.retargeted && !extra.jacket_parent);
+    CHECK(gh_event_actor_start_release_00297a88(&release,&frontier)==GH_EVENT_OK &&
+          !frontier && !extra.jacket_parent);
     CHECK(child.model.external_parent == &parent_model && attachment.parent_model == &parent_model);
     CHECK((word(child.object.view.bytes + 0x2f0) & 1) && !(word(child.object.view.bytes + 0x250) & 0x10000));
     CHECK(!motions[0].bound && !extra.accessory_handle && !state.actor_handles[0] && !state.actor_handles[8]);
