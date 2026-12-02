@@ -25,3 +25,9 @@ Independent old-Move and old-effect cohorts detect each missing binding.
 The sound seam in this focused fixture records requests only; real CPU/device
 sound and collision observations are reported separately in the private case
 `.work/verification/registered-west-strike-effect-dec02`.
+
+The next actual call at4162 returns the released formation from selector06 to
+idle phase0 before the same262AA8 checks. Those checks do not use the caller's
+idle phase. The existing canonical owner now admits idle0/1/2 consistently;
+both real factory fixtures cover all three, and the previous module fails the
+new phase0 case. The original transition and near algorithm are unchanged.
