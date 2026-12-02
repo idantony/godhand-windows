@@ -13,15 +13,19 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
-On the R102 combat branch, controller inputs brought the third enemy to zero HP
-at tick 6,179. The player had 31 HP. The replay stopped in the hit reaction at
-`0020A7E0`, before the room counted the defeat. The gate remained closed with
-two of six defeats registered. Build `b0dde6a` reproduced all 6,179 inputs and
-states on Windows in a muted CPU replay.
+In build `d0ed135`, the R102 room registered the **third of six defeats**.
+A Square attack reduced the enemy from 1 HP to zero at tick 6,179. The death
+animation advanced and the room counted the defeat at tick 6,235. The player
+had 31 HP and could still move. Two muted Windows CPU runs, one with a room
+counter trace, matched on all 6,479 inputs and states. The gate was still closed
+at the last room-counter sample. Integration build `df3f14b` reproduced all
+6,479 steps and 13 audio waits. All three save files kept their hashes.
 
-R102 战斗分支用手柄输入在第 6,179 步把第三名敌人打到 0 HP，玩家剩 31 HP。
-回放停在受击处理（`0020A7E0`），房间计数仍为 2/6，门仍关闭。Windows 版
-`b0dde6a` 的静音 CPU 回放复现了全部 6,179 步输入和状态。
+在 `d0ed135` 的 R102 回放中，房间已登记**六次击倒中的第三次**。第 6,179 步，
+一记方块键攻击把敌人从 1 HP 打到 0 HP。死亡动作继续播放，第 6,235 步房间计数
+变为 3/6。玩家剩 31 HP，之后仍可移动。两次 Windows 静音 CPU 回放的 6,479 步
+输入和状态全部一致，其中一次额外记录了房间计数。最后一次采样时，门仍关闭。
+本地整合版 `df3f14b` 也复现了全部 6,479 步和 13 次音频等待，三个存档文件哈希保持一致。
 
 In build `92cf278`, a muted R101 replay selected **No** at Game Over. The first
 10,800 inputs and states and all 27 audio waits matched the reference. At tick
