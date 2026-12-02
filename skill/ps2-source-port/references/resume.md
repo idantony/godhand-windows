@@ -6,6 +6,14 @@ Use the lead worktree at `.work/worktrees/r200-entry-wave-checkpoint`.
 Read the first section of `docs/PROGRESS.md` for the current public results.
 Check the live commit and its receipts before continuing a replay.
 
+The joint build `b30cd58` with all three room branches is frozen at
+`.work/verification/r100-r101-r102-native-integration-dec02/source`.
+Open `integrated-results.json` beside it for receipts. Current CPU stops:
+R100 tick 2353, actor 20 in its counter; R101 carrier tick 2196,
+state 1600; R102 tick 2315, charge effects queued. The separate zero-card
+R101 Retry and R200 control still match. All 417 native checks and 473
+Python tests passed. The last device proof for R100 is the case below.
+
 In `.work/verification/registered-counter-945703c-dec02` the R100 CPU and
 Direct3D builds match through 589 player updates. At tick 2336 actor 20
 recovers to 37 HP and enters state 6900. Its movement handler stops at

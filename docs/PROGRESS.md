@@ -4,6 +4,28 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## Three-room integration / 三房间整合实测
+
+On CPU build `b30cd58`, the opening R100 opponent entered its counter motion.
+Seventeen further player updates completed before combat reached an unfinished
+hit response at tick 2353. The latest Direct3D run used `945703c` and matched
+that build's 589 CPU player updates through the start of the counter. It
+presented 2,195 scene frames and kept the west gate closed. In R101, the
+carrier completed its turn and voice request and selected its next action
+before stopping at tick 2196 with zero keycards. The R102 charge advanced from
+tick 2281 to a pair of queued effects at 2315. All 2,315 inputs and states
+matched the independent fixed-movie-poll recording. The integrated source passed
+417 native checks (including hardware audio, movies and ADX comparisons) and
+473 Python tests. The campaign remains incomplete.
+
+CPU 构建 `b30cd58` 中，R100 敌人进入反击动作，随后又完成了 17 次玩家更新，
+第 2,353 步到达尚待接通的受击反应。最近一次 Direct3D 实测使用 `945703c`，
+与该版本 CPU 的 589 次更新逐项一致，实际呈现 2,195 个场景帧，西门仍关闭。
+R101 携卡敌人已完成转身、启动语音并选出下一动作，第 2,196 步停止，仍为零卡。
+R102 敌人的冲撞从第 2,281 步推进到第 2,315 步的两条待处理效果。固定片头
+轮询后，全部 2,315 条输入与状态均和独立录制一致。整合源码通过 417 项原生
+检查（含设备音频、影片和 ADX 对照）及 473 项 Python 测试。连续通关仍待验证。
+
 ## R100 combat on CPU and Direct3D / R100 开场战斗实测
 
 On `bfedbaf`, both builds entered R100 at tick 475. All 552 sampled player updates

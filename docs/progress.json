@@ -1,8 +1,59 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T06:24:01Z",
-  "stage": "R100-device-combat-registered-contact",
+  "verified_utc": "2026-12-02T07:41:06Z",
+  "stage": "three-room-native-integration",
   "playable": false,
+  "three_room_integration": {
+    "commit": "b30cd582e688d1d14e1190eaa6374d4b6e879a9b",
+    "native_checks": 417,
+    "optional_native_skipped": 0,
+    "python_tool_tests": 473,
+    "CPU_routes": {
+      "R100": {
+        "tick": 2353,
+        "frontier": "0020A7E0",
+        "receipt_sha256": "5a3ec70628e1f7d92afc2bc2369b410bfc0e37e8d266b005f53ec2c2f7f9471d"
+      },
+      "R101-carrier": {
+        "tick": 2196,
+        "frontier": "0021FD50",
+        "receipt_sha256": "3876b01f9c17426767e7e8c915fabbaaeea0479689a888c4f8f8e80fd5d58ff4"
+      },
+      "R101-retry": {
+        "tick": 1943,
+        "frontier": "00000000",
+        "receipt_sha256": "2ce4f7d09995a78b434af777fbf7fb74da4f6df130dde4c741ee35892711df7e"
+      },
+      "R102": {
+        "tick": 2315,
+        "frontier": "0014FB48",
+        "receipt_sha256": "b7e220064368e8443f64f0d652a8f777a224448a3bed8da11e08b1755b32685b"
+      },
+      "R200": {
+        "tick": 1979,
+        "frontier": "0020A178",
+        "receipt_sha256": "69e9ead8836fd2ec475f01a79656ca3589ae0cebbba9699bf5b630775b843824"
+      }
+    },
+    "R102_matched_inputs_and_states": 2315,
+    "R100_CPU_completed_player_updates": 606,
+    "R100_latest_device": {
+      "commit": "945703c",
+      "completed_player_updates": 589,
+      "scene_presents": 2195,
+      "terminal_tick": 2336,
+      "frontier": "0023AFD8"
+    },
+    "R101_ordinary_retry": {
+      "commit": "cf0be5d",
+      "hp": 100,
+      "forward_updates": 26,
+      "horizontal_distance": 3.198,
+      "scene_presents": 1740,
+      "unchanged_save_files": 3
+    },
+    "continuous_campaign_verified": false
+  },
   "registered_contact_replays": {
     "code_commit": "bfedbafe9d79341d5b7e22d64ca250bb332b8ae8",
     "R100": {
