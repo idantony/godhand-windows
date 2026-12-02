@@ -237,6 +237,7 @@ uint64_t gh_game_services_ui_resource_epoch(const gh_game_services *);
 gh_game_services_status gh_game_services_create(const gh_game_services_bindings *,gh_game_services **);
 #ifdef GH_NATIVE_STARTUP_QA
 void gh_game_services_qa_enable_r105_exit_fixture(gh_game_services *);
+void gh_game_services_qa_trace_r100_west(gh_game_services *,uint64_t tick);
 #endif
 void gh_game_services_clear_player_vibration_0031bd88(gh_game_services *);
 gh_game_services_status gh_game_services_state1(gh_game_services *);

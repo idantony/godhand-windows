@@ -10,6 +10,9 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+#endif
 
 enum { EMS_ROWS=64, EMS_ROW_BYTES=24, EMS_ROWS_OFFSET=12 };
 typedef struct {
@@ -733,6 +736,13 @@ gh_actor_motion_status gh_enemy_ems_devil_step_00208be0(gh_enemy_ems *owner,uint
     gh_enemy202_move *move=&devil->move;
     if(move->original_returned)*move=(gh_enemy202_move){0};
     move->projectile_factory=owner->bindings->projectile_factory;
+    move->devil_item_spawn=owner->bindings->devil_item_spawn;
+    move->devil_item_context=owner->bindings->devil_item_context;
+    move->devil_release=owner->bindings->devil_release;
+    move->devil_release_context=owner->bindings->devil_release_context;
+    move->devil_player_grab=owner->bindings->devil_player_grab;
+    move->devil_grab_context=owner->bindings->devil_grab_context;
+    move->grab_buttons=owner->bindings->action_buttons;
     move->impact_bindings=*effects;
     move->opacity=opacity;
     move->navigation=navigation;
@@ -877,14 +887,23 @@ gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *owner,uint32_t hand
     *out=(gh_enemy_ems_live){0};
     if(!owner||owner->running||owner->closing)return GH_PLACE_OK;
     if(owner->devil&&owner->devil->live&&owner->devil->factory.entry.handle==handle){
-        if(!devil_registered(owner))return GH_PLACE_BUSY;
         ems_devil *devil=owner->devil;
-        out->actor=&devil->factory.entry.object;
+        gh_enemy_entry *actor=&devil->factory.entry;
+        if(!devil_registered(owner)){
+            /* 290770 unlinks cEms before 30F8B0 destroys the registered cObj. */
+            void *registered=NULL;
+            if(actor->published||!actor->object.view.bytes||actor->object.view.size<0x300||
+               !(object_word(actor->object.view.bytes+0x250)&0x80000000u)||
+               gh_room_object_lookup(actor->b.pools,handle,GH_ROOM_OBJECT_ENEMY,actor,&registered)||
+               registered!=&actor->object)return GH_PLACE_BUSY;
+        }
+        out->actor=&actor->object;
         out->model=&devil->factory.entry.initialize.model.model;
         out->shadow=&devil->pose.shadow.shadow;
         out->marker_id=&devil->initialize.tail.base.cockpit_base;
         out->devil=1;
         out->devil_motion=&devil->initialize.motion.motion;
+        out->devil_entry=actor;
         out->devil_hitareas=&devil->finish.hitareas;
         out->devil_solids=&devil->pose.solids;
         out->init=devil->factory.entry.b.init;
@@ -1694,12 +1713,14 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
     if(call->stage==2){*original=call->original_return;return GH_ACTOR_MOTION_OK;}
     ems_entry *entry=retire_find(owner,handle);
     if(entry&&entry->enemy2ad)return retire_stop(frontier,0x28e068);
-    gh_enemy_entry *actor=entry?retire_entry(entry):NULL;
+    const int devil=owner->devil&&owner->devil->live&&owner->devil->factory.entry.handle==handle;
+    gh_enemy_entry *actor=devil?&owner->devil->factory.entry:entry?retire_entry(entry):NULL;
     if(!actor||!actor->published){
         call->owner=owner;call->handle=handle;call->stage=2;
         return GH_ACTOR_MOTION_OK;
     }
-    if(!actor_registered(owner,entry)||!actor->object.view.bytes||actor->object.view.size<0x642)
+    if((devil?!devil_registered(owner):!actor_registered(owner,entry))||
+       !actor->object.view.bytes||actor->object.view.size<0x642)
         return retire_stop(frontier,0x290770);
     gh_game_init_state *manager=actor->b.init;
     if(!manager||!unlink_slot(manager,actor,0))return retire_stop(frontier,0x290988);
@@ -1715,7 +1736,9 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
             (request_stamp==0||request_stamp==11)&&gh_enemy201_is_r200_entry(&actor->request,actor->b.work->room);
         const int r200_intermediate=call->r200_intermediate&&kind==0x201&&
             gh_enemy201_is_r200_entry(&actor->request,actor->b.work->room);
-        if(kind!=0x202&&kind!=0x2a2&&!r103&&!r104&&!r200&&!r200_key&&!r200_intermediate)
+        const int retired_devil=devil&&kind==0x220&&actor->b.work->room==0x100&&
+            !hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2;
+        if(kind!=0x202&&kind!=0x2a2&&!r103&&!r104&&!r200&&!r200_key&&!r200_intermediate&&!retired_devil)
             return retire_stop(frontier,0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */
@@ -1790,7 +1813,9 @@ static gh_actor_motion_status retire_mode3(gh_enemy_ems *owner,gh_enemy_full_ret
     gh_enemy_entry *actor=devil?&devil->factory.entry:entry?retire_entry(entry):NULL;
     if(devil){
         void *registered=NULL;
-        if(detached||!devil->live||(!actor->published&&call->stage<5)||
+        const int marked=actor->object.view.bytes&&actor->object.view.size>=0x300&&
+            (object_word(actor->object.view.bytes+0x250)&0x80000000u);
+        if(!devil->live||(!actor->published&&call->stage<5&&!marked)||
            gh_room_object_lookup(actor->b.pools,handle,GH_ROOM_OBJECT_ENEMY,actor,&registered)||
            registered!=&actor->object)
             return retire_stop(frontier,0x290770);
@@ -1818,8 +1843,25 @@ static gh_actor_motion_status retire_mode3(gh_enemy_ems *owner,gh_enemy_full_ret
             return retire_stop(frontier,0x1496c0);
         int borrowed;
         if(gh_effect_create_prepare_actor_retirement(b->effects,&actor->object.view)||
-           gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed)||borrowed)
+           gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed)||borrowed){
+#ifdef GH_NATIVE_STARTUP_QA
+            if(actor->b.work&&actor->b.work->room==0x100){
+                const uint8_t *p=actor->object.view.bytes;
+                uint16_t owner570=0xffff;
+                if(actor->object.view.size>=0x572)memcpy(&owner570,p+0x570,2);
+                fprintf(stderr,"QA_R100_ENEMY_RETIRE {\"where\":\"ems_stage0_borrowed\",\"tick\":%u,\"handle\":%u,\"kind\":%u,\"dependency\":%u,\"stamp\":%u,\"appearance\":%u,\"detached\":%u,\"devil\":%u,\"published\":%u,\"factory_stage\":%u,\"call_stage\":%u,\"destructor_stage\":%u,\"view214\":%u,\"original_vtable\":%u,\"flags250\":%u,\"state\":%u,\"owner570\":%u,\"model_ready\":%u,\"model_owner\":%u,\"external_parts\":%u,\"external_borrowers\":%u,\"sound_borrowers\":%u}\n",
+                    object_word((const uint8_t *)actor->b.work+0x210),handle,
+                    object_word(p+0x2fc)>>16,actor->object.view.size>=0x568?object_word(p+0x564):0,
+                    actor->object.view.size>=0x642?(unsigned)(p[0x640]|(p[0x641]<<8)):0,
+                    actor->object.view.size>=0x1651?p[0x1650]:0,detached!=NULL,devil!=NULL,actor->published,
+                    actor->stage,call->stage,call->destructor.stage,object_word(p+0x214),
+                    actor->object.view.original_vtable214,object_word(p+0x250),object_word(p+0x2f4),owner570,
+                    model->ready,model->root.bytes==p,model->external_parts!=NULL,model->external_borrowers,model->sound_borrowers);
+                gh_effect_create_trace_actor_refs_qa(b->effects,&actor->object.view,"ems_stage0_borrowed",handle);
+            }
+#endif
             return retire_stop(frontier,0x305b90);
+        }
         unsigned primary_matches=0,secondary_matches=0,at=0;
         for(unsigned i=0;i<primary->count;i++)
             primary_matches+=object_word((uint8_t *)primary->allocation.pointer+4*i)==handle;
@@ -1865,7 +1907,7 @@ static gh_actor_motion_status retire_mode3(gh_enemy_ems *owner,gh_enemy_full_ret
          * the native manager borrow before freeing that same wrapper. */
         if(actor->published&&!unlink_slot(actor->b.init,actor,1))
             return retire_stop(frontier,0x290988);
-        if(entry&&entry->enemy202)
+        if(!devil&&entry&&entry->enemy202)
             gh_game_cockpit_forget_r104_boss(entry->enemy202->b.cockpit,&actor->object.view);
         if(gh_game_title_player_release(&actor->object))return retire_stop(frontier,0x30f5a0);
         call->stage=6;
@@ -1886,6 +1928,15 @@ gh_actor_motion_status gh_enemy_ems_finish_detached_mode3(gh_enemy_ems *owner,
 {
     if(!frontier||!owner||!call||call->stage!=6||call->owner!=owner||call->handle!=handle)
         return GH_ACTOR_MOTION_ARGUMENT;
+    ems_devil *devil=owner->devil;
+    if(devil&&devil->factory.entry.handle==handle){
+        gh_enemy_entry *actor=&devil->factory.entry;
+        if(actor->published||registry_owner!=actor||
+           gh_room_object_unregister(actor->b.pools,handle,actor))
+            return retire_stop(frontier,0x30f7d0);
+        free(devil);owner->devil=NULL;call->stage=7;
+        return GH_ACTOR_MOTION_OK;
+    }
     ems_entry *entry=retire_find(owner,handle);
     gh_enemy_entry *actor=entry?retire_entry(entry):NULL;
     if(!actor||actor->published||!registry_owner||entry->registry_owner!=registry_owner||

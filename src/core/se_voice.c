@@ -15,11 +15,14 @@
 #include <fenv.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+#endif
 #define NONE 255
 struct voice {const uint8_t *sequence_resource;uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
  gh_se_attached_probe probe;void *probe_context;gh_se_attached_random random;void *random_context;
- uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued;int16_t requested_bank,requested_program;
+ uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued,r100_direct5_origin;int16_t requested_bank,requested_program;
  const gh_se_attached_environment *ts_environment;uint16_t ts_distance;
  uint32_t flags18,flags1c;uint16_t selected_pitch,submitted_pitch;int16_t selected_offset;uint8_t pitch_setup,spatial_slow,combat_profile,external_channels,door_spatial,emad_loop,emad_occluded,verified_live_gain;uint16_t spatial_gain;};
 typedef struct {
@@ -437,6 +440,30 @@ static int r104_em03_take_profile(const struct voice *v,int16_t bank,int16_t pro
 
 static int heavy_recoil_voice_source(const struct voice *v);
 
+/* Authored R100 north EM00, after the original Give27 power80 lethal hit. */
+static const uint8_t *r100_stamp10_heavy_recoil_voice_actor(const struct voice *v)
+{
+ const gh_actor_model *model=v->model;
+ if(!v->source_owner||v->part_index!=-1||!model||!model->work||model->work->room!=0x100||
+    !model->root.bytes||model->root.size<0x17b8||model->root.original_vtable214!=0x4479c8)
+  return NULL;
+ const uint8_t *actor=model->root.bytes;
+ return h(actor+0x2fe)==0x202&&w(actor+0x564)==0x200&&h(actor+0x640)==10&&
+    actor[0x1650]==5&&w(actor+0x16c4)==6&&!h(actor+0x54a)&&w(actor+0x17b4)==80?actor:NULL;
+}
+
+/* EM02 row530 is the original west31 counter after the real arg1D escape. */
+static int r100_stamp31_counter_voice_actor(const struct voice *v)
+{
+ const gh_actor_model *model=v->model;
+ const gh_title_player_view *root=model?&model->root:NULL;
+ const uint8_t *actor=root?root->bytes:NULL;
+ return v->source_owner&&v->part_index==-1&&model&&model->work&&model->work->room==0x100&&
+    actor&&root->size>=0x16c8&&root->original_vtable214==0x4479c8&&
+    w(actor+0x214)==0x4479c8&&h(actor+0x2fe)==0x202&&w(actor+0x564)==0x200&&
+    h(actor+0x640)==31&&!actor[0x1650]&&!w(actor+0x16c4)&&w(actor+0x2f4)==0x01011d01u;
+}
+
 /* The original R200 EM0C sound operation authenticates the same acquired
  * occurrence2 model and immutable request, rather than the actor's later AI. */
 static int r200_em0c_cue_owner(const struct voice *v)
@@ -446,8 +473,20 @@ static int r200_em0c_cue_owner(const struct voice *v)
     v->model->enemy_entry->request.dependency_kind==0x20c;
 }
 
-/* EM00/EM02/EM03/EM27 attack SEQs use local programs 4 and 6. EM27's
- * unarmed selector16 also requests the fixed program 5 directly. */
+/* EM00/EM02/EM03/EM27 attack SEQs use local programs 4 and 6. The observed
+ * R100 EM00 and EM27 selector16 SEQs also request fixed program 5. */
+static int r100_stamp10_direct5_actor(const struct voice *v)
+{
+ const gh_actor_model *model=v->model;
+ const gh_title_player_view *root=model?&model->root:NULL;
+ const uint8_t *actor=root?root->bytes:NULL;
+ return actor&&root->size>=0x16d8&&model->work&&model->work->room==0x100&&
+    v->part_index==-1&&root->original_vtable214==0x4479c8&&
+    h(actor+0x2fe)==0x202&&w(actor+0x564)==0x200&&h(actor+0x640)==10&&
+    actor[0x1650]==5&&w(actor+0x16c4)==6&&w(actor+0x2f4)==0x00011600u&&
+    (w(actor+0x16d4)&0x400u);
+}
+
 static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
@@ -513,12 +552,13 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
  const uint8_t *boss=r103_boss_voice_actor(v);
  const unsigned boss_state=boss?h(boss+0x2f4):0;
  if(!r104_em03_voice_actor(v)&&request==0x0c&&program==0x0c&&bank>=1&&bank!=2&&bank!=3&&v->requested_bank==bank){
+  const int west=r100_stamp10_heavy_recoil_voice_actor(v)!=NULL;
   return v->source_owner&&(heavy_recoil_voice_source(v)||(!v->model&&v->combat_profile))&&
     w(p)==(0x000c0000u|(uint16_t)bank)&&w(p+4)==0x012e000bu&&w(p+8)==0x255u&&
-    w(p+12)==0x00200000u&&w(p+16)==0x007d007du&&w(p+20)==0x005a0040u&&
+     w(p+12)==0x00200000u&&w(p+16)==(west?0x00690069u:0x007d007du)&&w(p+20)==0x005a0040u&&
     w(p+24)==0x0064ff9cu&&w(p+28)==0x00020000u&&w(p+32)==0x00010045u&&
     w(p+36)==0x400u&&w(p+40)==0xffffu&&!w(p+44)&&
-    (!sample||(w(sample)==0x194b0u&&w(sample+4)==11025&&w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
+     (!sample||(w(sample)==(west?0xd0e0u:0x194b0u)&&w(sample+4)==11025&&w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
  }
  if(boss&&v->source_owner&&!boss[0x2f7]&&
     ((boss_state==0x6c00&&boss[0x2f6]==1)||
@@ -664,10 +704,14 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
  const unsigned gain=h(p+0x10);
  const unsigned index=(unsigned)(program-4);
  const gh_title_player_view *root=v->model?&v->model->root:NULL;
+ /* Only a voice already authenticated against the live stamp10 SEQ origin
+  * may prepare its saved request again after the actor changes moves. */
+ const int north_saved=sample&&v->r100_direct5_origin&&v->combat_profile&&direct_five&&
+    v->requested_bank==bank&&v->info.bank==bank&&v->info.program==program;
  const int detached=v->combat_profile&&!root&&sample;
  static const uint32_t em02_offsets[]={0x2c00,0x32a0,0x3b80};
  static const uint32_t em27_offsets[]={0x87d0,0x9010,0x97a0,0xaa40};
- const int em02=program<=6&&gain==(program==4?120u:125u)&&
+ const int em02=!north_saved&&program<=6&&gain==(program==4?120u:125u)&&
     ((root&&root->bytes&&root->size>=0x568&&w(root->bytes+0x564)==0x202)||
      (detached&&w(sample)==em02_offsets[index]));
  const int r101_gate=root&&root->bytes&&root->size>0x1650&&v->model->work&&
@@ -684,10 +728,15 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
      ((request==5||request==6)&&h(root->bytes+0x2f4)==0x1600)||
      ((request==4||request==6)&&h(root->bytes+0x2f4)==0x1500)||
      ((request==4||request==6)&&h(root->bytes+0x2f4)==0x4d00));
- const int em27=gain==127&&(r101_stamp9||r101_gate||r101_wave4_local||r105_em27_voice_source(v)||r102_east_em27_voice(v,0x1600,1)||
+ const int em27=!north_saved&&gain==127&&(r101_stamp9||r101_gate||r101_wave4_local||r105_em27_voice_source(v)||r102_east_em27_voice(v,0x1600,1)||
     (request==4&&r102_east_em27_voice(v,0x1500,1))||
     (detached&&w(sample)==em27_offsets[index]));
  const uint8_t *actor=root?root->bytes:NULL;
+ /* EM02 row138 / SEQ198AC0 emits local5 directly with no variation.
+  * Fresh requests require the live identity. Repreparation retains only the
+  * saved origin and still checks this exact descriptor and sample below. */
+ const int north_em00_direct5=direct_five&&gain==127&&v->requested_bank==bank&&
+    (north_saved||r100_stamp10_direct5_actor(v));
  const int side_em0f=actor&&root->size>0x1650&&v->model->work&&v->model->work->room==0x101&&
     root->original_vtable214==0x4479c8&&h(actor+0x2fe)==0x202&&w(actor+0x564)==0x20f&&
     actor[0x1650]==6&&
@@ -702,11 +751,11 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
      (run_cue&&!actor[0x2f7]&&((h(actor+0x2f4)==0x0600&&actor[0x2f6]<=1)||
       (h(actor+0x2f4)==0x1500&&actor[0x2f6]==1)||
       (h(actor+0x2f4)==0x6300&&actor[0x2f6]==7))));
- const int em0f=(landing_cue||run_cue)&&gain==125&&
+ const int em0f=!north_saved&&(landing_cue||run_cue)&&gain==125&&
     (em0f_state||(detached&&w(sample)==em0f_offset));
  const uint32_t dependency=em0f?0x20f:em02?0x202:em27?0x227:gain==127?0x200:gain==125?0x203:0;
- if(!dependency||(direct_five&&!em27))return 0;
- if(root){
+ if(!dependency||(direct_five&&!em27&&!north_em00_direct5))return 0;
+ if(root&&!north_saved){
   if(!root->bytes||root->size<0x568||root->original_vtable214!=0x4479c8||
      w(root->bytes+0x564)!=dependency)return 0;
   const uint16_t state=h(root->bytes+0x2f4);
@@ -717,7 +766,7 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
       h(actor+0x2fe)==0x201&&dependency==0x200&&h(actor+0x640)==2&&!actor[0x1650]&&
       w(actor+0x2f4)==0x00011500u;
   if(h(actor+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03&&!r200_em00_stamp2)return 0;
- }else if(!v->combat_profile)return 0;
+ }else if(!root&&!v->combat_profile)return 0;
  const int random_variant=program==request&&!direct_five&&(!(em02||em0f)||program==4);
  const unsigned variants=random_variant?0x10185u:0x10085u;
  if(h(p+4)!=(unsigned)(program-1)||w(p+6)!=0x0250022au||h(p+0xe)!=0x20||
@@ -1025,6 +1074,11 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
    const int r100_west_em00=room==0x100&&bank==8&&v->requested_bank==bank&&
        dependency==0x200&&stamp==10&&root->size>0x1650&&actor[0x1650]==5&&
        w(actor+0x2f4)==0x00016c00u;
+   /* Actual tick8768 uses the same original EM00 local10 row on stamp31. */
+   const int r100_west_patrol_em00=room==0x100&&bank==8&&v->requested_bank==bank&&
+       dependency==0x200&&stamp==31&&root->size>=0x16d8&&h(actor+0x2fe)==0x202&&
+       !actor[0x1650]&&!w(actor+0x16c4)&&w(actor+0x2f4)==0x00016c00u&&
+       w(actor+0x16d4)==0x08000000u&&w(p+8)==0x255u&&w(p+12)==0x00200000u;
    /* Armed EM02's original 3E4 motion directly requests local row 10. */
    const int r100_armed_em02=room==0x100&&dependency==0x202&&stamp==18&&
        root->size>0x1650&&root->bytes[0x1650]==9&&h(root->bytes+0x2f4)==0x6c00&&
@@ -1052,7 +1106,7 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
        ((dependency==0x203&&stamp==30&&w(root->bytes+0x16c4)==2)||
         (dependency==0x202&&stamp==32&&!w(root->bytes+0x16c4)))&&
        h(root->bytes+0x2f4)==0x6c00&&root->bytes[0x2f6]==1;
-   if(!r100&&!r100_west_em00&&!r100_armed_em02&&!west_wave&&!r101&&!r102&&!r102_at0b&&!r105_em00&&!r105_em03&&
+   if(!r100&&!r100_west_em00&&!r100_west_patrol_em00&&!r100_armed_em02&&!west_wave&&!r101&&!r102&&!r102_at0b&&!r105_em00&&!r105_em03&&
       !r103_em00_voice_actor(v)&&!arena_em03)return 0;
   }
  }else if(!v->combat_profile||program==0x10)return 0;
@@ -1386,6 +1440,7 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
   const int wave4_counter=v->model->work&&v->model->work->room==0x101&&
       v->model->root.size>0x1650&&dependency==0x227&&actor[0x1650]==6&&
       (side_stamp==30||side_stamp==38)&&state==0x1d01&&actor[0x2f6]==1&&actor[0x2f7]==1;
+  const int west_counter=r100_stamp31_counter_voice_actor(v);
   const uint8_t *gate_actor=r102_voice_actor(v);
   const unsigned west_stamp=h(actor+0x640);
   const int west_formation=v->model->root.size>=0x16c8&&w(actor+0x16c4)==6&&actor[0x1650]==2&&
@@ -1396,13 +1451,13 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
      (west_formation||west_wave)&&
      (state==0x0701||state==0x0102)&&phase==1&&!h(actor+0x54a)&&v->part_index==-1;
   /* The original 25E790 and 25BCC0 motion SEQs play CORE B4. */
-  if(!ema2_step&&!west_death&&!paired_death&&!recoil_step&&!r200_landing&&!side&&!blast_floor&&!em0f_grab_end&&!wave4_death&&!wave4_counter&&(!gate_actor||dependency!=0x200||gate_actor[0x2f6]!=1))return 0;
+  if(!ema2_step&&!west_death&&!paired_death&&!recoil_step&&!r200_landing&&!side&&!blast_floor&&!em0f_grab_end&&!wave4_death&&!wave4_counter&&!west_counter&&(!gate_actor||dependency!=0x200||gate_actor[0x2f6]!=1))return 0;
   const unsigned stamp=gate_actor?h(gate_actor+0x640):0,state=gate_actor?h(gate_actor+0x2f4):0;
   const int fallen=gate_actor&&state==2&&!h(gate_actor+0x54a)&&
       ((stamp==0x10&&!gate_actor[0x1650])||(stamp==11&&gate_actor[0x1650]==5));
   const int west=gate_actor&&stamp==7&&v->model->root.size>=0x16c8&&!gate_actor[0x1650]&&w(gate_actor+0x16c4)==2;
   const int counter=gate_actor&&((stamp==11&&gate_actor[0x1650]==5)||west)&&state==0x1d01&&gate_actor[0x2f7]==1;
-  return (fallen||counter||paired_death||west_death||ema2_step||recoil_step||r200_landing||side||blast_floor||em0f_grab_end||wave4_death||wave4_counter)&&v->part_index==-1&&
+  return (fallen||counter||paired_death||west_death||ema2_step||recoil_step||r200_landing||side||blast_floor||em0f_grab_end||wave4_death||wave4_counter||west_counter)&&v->part_index==-1&&
     w(p)==0x00b40000u&&w(p+4)==0x0420006cu&&w(p+8)==0x25au&&w(p+12)==0x00200000u&&
     w(p+16)==0x00640064u&&w(p+20)==0x005a0040u&&w(p+24)==0x0080ff80u&&
     w(p+28)==0x00010000u&&w(p+32)==0x00060005u&&w(p+36)==0x301u&&
@@ -2064,6 +2119,14 @@ static int heavy_recoil_voice_source(const struct voice *v)
  const uint8_t *boss=r103_boss_voice_actor(v);
  const uint8_t *em03=r104_em03_voice_actor(v);
  if(em03&&v->model->root.size>=0x17b8&&w(em03+0x17b4)==80)boss=em03;
+ const uint8_t *north=r100_stamp10_heavy_recoil_voice_actor(v);
+ if(north){
+  /* 24F878/24F8A0 and 24FFE0 queue the recoil cues. Wall recovery repeats
+   * them at 250EA4/250F28/250F4C while its original phase is still 2. */
+  if(h(north+0x2f4)==0x0401&&north[0x2f6]==2&&!north[0x2f7])
+   return (w(north+0x16d0)&0x1000u)!=0;
+  if(!boss)boss=north;
+ }
  const gh_actor_model *model=v->model;
  if(v->source_owner&&model&&model->work&&model->work->room==0x200&&model->root.bytes&&
     model->root.size>=0x17b8&&model->root.original_vtable214==0x4479c8){
@@ -2155,8 +2218,16 @@ static int core_enemy_attack_profile(const struct voice *v,int16_t bank,int16_t 
       (dependency==0x201&&(h(r200_actor+0x640)==6||h(r200_actor+0x640)==7)&&
        (program==0x83||program==0x87)))&&
      !r200_actor[0x1650]&&w(r200_actor+0x2f4)==0x00011500u);
-  if(program82&&!r200_melee)return 0;
-  if(h(root->bytes+0x2fe)!=0x202&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee){
+  /* Actual Devil 234D30 opens fixed EM20 row1D90/SEQ127300;
+   * its sole sound record is frame15 CORE82, with no SEQ variation. */
+  const int west_devil_grab=program82&&!v->requested_bank&&v->part_index==-1&&
+      v->model->work&&v->model->work->room==0x100&&root->size>=0x16c8&&
+      root->original_vtable214==0x4479c8&&h(r200_actor+0x2fe)==0x220&&dependency==0x220&&
+      h(r200_actor+0x640)==0xff&&!r200_actor[0x1650]&&r200_actor[0x1651]==0xff&&
+      w(r200_actor+0x1644)==0x400000u&&!w(r200_actor+0x16c4)&&
+      w(r200_actor+0x2f4)==0x00014b00u&&w(p+8)==0x246u&&w(p+12)==0x00200000u;
+  if(program82&&!r200_melee&&!west_devil_grab)return 0;
+  if(h(root->bytes+0x2fe)!=0x202&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee&&!west_devil_grab){
    const uint8_t *em00=r103_em00_voice_actor(v);
    const int arena_em00=em00&&(program==0x83||program==0x87||
        (program==0x85&&h(em00+0x2f4)==0x1500&&em00[0x2f6]==1));
@@ -2206,7 +2277,7 @@ static int core_enemy_attack_profile(const struct voice *v,int16_t bank,int16_t 
       (stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23)&&
       ((program==0x83&&state==0x1500)||(program84&&state==0x3400))&&
       actor[0x2f6]==1&&!actor[0x2f7];
-  if(!sequence_a0&&!r101_em02&&!r101_em0f&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee&&!area11&&!em27&&!west_em02&&!wave_em02&&
+  if(!sequence_a0&&!r101_em02&&!r101_em0f&&!boss_attack&&!r104_grab&&!r104_melee&&!r200_melee&&!west_devil_grab&&!area11&&!em27&&!west_em02&&!wave_em02&&
      !em0a_core_attack_source(v,program)&&
      (dependency!=0x200||aged)&&(dependency!=0x203||program84))return 0;
  }else if(!v->combat_profile)return 0;
@@ -2286,7 +2357,11 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
   const int north_death=dep==0x203&&stamp==11&&v->model->work&&v->model->work->room==0x100&&
       root->size>=0x16c8&&root->bytes[0x1650]==5&&w(root->bytes+0x16c4)==6&&
       state==0x0701&&root->bytes[0x2f6]==1&&!root->bytes[0x2f7]&&!h(root->bytes+0x54a);
-  if(!arena_counter&&!arena_knockdown&&!boss_knockdown&&!r200_wall_death&&!((dep==0x203&&stamp==19)||(dep==0x200&&stamp==20)||
+  const uint8_t *north=r100_stamp10_heavy_recoil_voice_actor(v);
+  const int north_floor=north&&!north[0x2f7]&&
+      ((state==0x0301&&north[0x2f6]==3)||(state==0x0401&&north[0x2f6]==5)||
+       (state==0x0102&&north[0x2f6]==1));
+  if(!arena_counter&&!arena_knockdown&&!boss_knockdown&&!r200_wall_death&&!north_floor&&!r100_stamp31_counter_voice_actor(v)&&!((dep==0x203&&stamp==19)||(dep==0x200&&stamp==20)||
        r100_em0a_formation_source(v)||stamp8_death||at3_death||north_death||gate_blowaway||gate_em03||east_counter))return 0;
  }else if(!v->combat_profile)return 0;
  if(w(p+4)!=0x0420006cu||w(p+8)!=0x25a||w(p+12)!=0x00200000u||
@@ -2301,6 +2376,14 @@ static int player_fall_voice_model(const struct voice *v)
 {
  return v->source_owner&&v->model&&v->model->root.bytes&&v->model->root.size>=0x300&&
     v->model->root.original_vtable214==0x41d220&&h(v->model->root.bytes+0x2fe)==0x100;
+}
+
+/* Actual 129718 arg5 enters PL00 D01; 11CEE8 binds EM20 row1DA0. */
+static int r100_devil_held_player_voice(const struct voice *v)
+{
+ return player_fall_voice_model(v)&&v->part_index==-1&&v->model->work&&
+    v->model->work->room==0x100&&v->model->root.size>=0x1660&&
+    w(v->model->root.bytes+0x2f4)==0x00010d01u;
 }
 
 /* R100 Devil Init calls CORE 05 with the canonical EM20 root. The original
@@ -2505,7 +2588,7 @@ static int em00_counter_voice_model(const struct voice *v)
     ((stamp==11&&actor[0x1650]==5)||(stamp==3&&actor[0x1650]==1)||
      (stamp==7&&model->root.size>=0x16c8&&!actor[0x1650]&&w(actor+0x16c4)==2))&&
     actor[0x2f6]==1&&actor[0x2f7]==1;
- const int ordinary=(opening||story)&&h(actor+0x2fe)==0x202&&w(actor+0x564)==0x200;
+ const int ordinary=(opening||story||r100_stamp31_counter_voice_actor(v))&&h(actor+0x2fe)==0x202&&w(actor+0x564)==0x200;
  const int wave4=model->work->room==0x101&&model->root.size>0x1650&&
     h(actor+0x2fe)==0x202&&w(actor+0x564)==0x227&&actor[0x1650]==6&&
     (stamp==0x1e||stamp==0x26)&&actor[0x2f6]==1&&actor[0x2f7]==1;
@@ -2618,11 +2701,11 @@ static int core_ground_impact_profile(const struct voice *v,const uint8_t *p)
     v->info.bank||v->info.program!=0x11c)return 0;
  const uint8_t *em03=r104_em03_voice_actor(v);
  const int kick=em03&&h(em03+0x2f4)==0x4500&&em03[0x2f6]==1&&!em03[0x2f7];
- int throw_impact=0;
+ int throw_impact=r100_devil_held_player_voice(v);
  if(player_fall_voice_model(v)&&v->model->work&&v->model->work->room==0x103){
   const uint8_t *actor=v->model->root.bytes;
   const int em0a=h(actor+0x2f4)==0x0801&&actor[0x2f6]==3&&!actor[0x2f7];
-  throw_impact=em0a||r103_boss_throw_player_voice_model(v);
+  throw_impact=throw_impact||em0a||r103_boss_throw_player_voice_model(v);
  }
  return (kick||throw_impact)&&
     w(p)==0x011c0000u&&w(p+4)==0x0100008eu&&w(p+8)==0x264&&
@@ -2712,7 +2795,10 @@ static int enemy_death_cue_profile(const struct voice *v,int16_t bank,int16_t pr
       ((stamp==32&&dependency==0x202)||(stamp==31&&dependency==0x200));
   const int north=root->size>=0x16c8&&w(actor+0x16c4)==6&&actor[0x1650]==5&&
       stamp==11&&dependency==0x203;
-  const int west=room==0x100&&em202&&(west_formation||west_wave||at3||north)&&
+  const uint8_t *north_heavy=r100_stamp10_heavy_recoil_voice_actor(v);
+  const int north_knockdown=north_heavy&&h(actor+0x2f4)==0x0102&&
+      actor[0x2f6]<=1&&!actor[0x2f7]&&v->requested_bank==bank;
+  const int west=room==0x100&&em202&&(west_formation||west_wave||at3||north||north_knockdown)&&
       h(actor+0x2f4)==0x0102&&!h(actor+0x54a);
   const int side=room==0x101&&em202&&
       ((dependency==0x200&&(stamp==0x16||stamp==0x18))||(dependency==0x202&&stamp==0x27)||
@@ -2824,11 +2910,11 @@ static int item_drop_profile(const struct voice *v)
  const unsigned program=(unsigned)v->requested_program;
  const int drop=program==0xfa&&(((room==0x101||room==0x102||room==0x103)&&kind==0x3d6)||
     (room>=0x101&&room<=0x103&&kind==0x3c4)||
-    (room==0x103&&(kind==0x3d0||kind==0x3c8||kind==0x3d1||kind==0x3d7))||((room==0x101||room==0x102)&&kind==0x3df)||
+    (room==0x103&&(kind==0x3d0||kind==0x3c8||kind==0x3d1||kind==0x3d7))||((room==0x100||room==0x101||room==0x102)&&kind==0x3df)||
     (room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e3||kind==0x3e0))||
     (room==0x100&&(kind==0x3c4||kind==0x3c8||kind==0x3d6||kind==0x3e0||kind==0x3e1))||
     (room==0x104&&(kind==0x3d6||kind==0x3e0||kind==0x3e1))||(room==0x200&&kind==0x3d9));
- const int collect=program==0xfc&&(room==0x101||room==0x102)&&kind==0x3df&&model->root.bytes[0x2f6]==4;
+ const int collect=program==0xfc&&(room==0x100||room==0x101||room==0x102)&&kind==0x3df&&model->root.bytes[0x2f6]==4;
  if(!drop&&!collect)return 0;
  return !h(p)&&h(p+2)==program&&h(p+4)==(collect?0x7cu:0x7au)&&
     w(p+6)==(collect?0x00780104u:0x02780104u)&&!w(p+0xa)&&
@@ -2900,9 +2986,28 @@ static int boost_impact_voice(const struct voice *v,int16_t bank,int16_t program
       (!actor[0x2f6]||(v->combat_profile&&actor[0x2f6]==1))&&!actor[0x2f7];
   const int west_scenery=v->model->work&&v->model->work->room==0x100&&actor&&
       v->model->root.original_vtable214==0x4479c8&&v->model->root.size>=0x17b8&&
-      h(actor+0x2fe)==0x202&&w(actor+0x564)==0x203&&h(actor+0x640)==11&&actor[0x1650]==5&&
-      w(actor+0x16c4)==6&&h(actor+0x2f4)==0x1101&&!actor[0x2f6]&&!actor[0x2f7]&&!w(actor+0x17b4);
-  if(!west_scenery&&!r100_devil_scenery_voice_actor(v)&&!active_impact&&!local&&
+      h(actor+0x2fe)==0x202&&actor[0x1650]==5&&
+      ((w(actor+0x564)==0x203&&h(actor+0x640)==11)||(w(actor+0x564)==0x200&&h(actor+0x640)==10))&&
+      w(actor+0x16c4)==6&&h(actor+0x2f4)==0x1101&&!actor[0x2f7]&&!w(actor+0x17b4)&&
+      (!actor[0x2f6]||(v->combat_profile&&actor[0x2f6]==1));
+  /* Actual R100 ticks7716/8228/8231: unmanaged boosted Take12/12 reaches
+   * 271DF4..271E08 and queues CORE121, including a fresh lethal phase1 hit. */
+  const int west_boosted_hit=v->model->work&&v->model->work->room==0x100&&actor&&
+      v->model->root.original_vtable214==0x4479c8&&v->model->root.size>=0x17b8&&
+      h(actor+0x2fe)==0x202&&w(actor+0x564)==0x202&&h(actor+0x640)==32&&!actor[0x1650]&&
+      !w(actor+0x16c4)&&(h(actor+0x2f4)==0x0101||
+       (h(actor+0x2f4)==0x0701&&!h(actor+0x54a)))&&!actor[0x2f7]&&w(actor+0x17b4)==12&&
+      (!actor[0x2f6]||(actor[0x2f6]==1&&(v->combat_profile||h(actor+0x2f4)==0x0701)));
+  /* The authenticated R100 activation wave reaches271DF4 after Give2A/5.
+   * A fresh phase1 voice remains rejected; an admitted voice may finish there. */
+  const int west_heat_wave=v->model->work&&v->model->work->room==0x100&&actor&&
+      v->model->root.size>=0x17b8&&v->model->root.original_vtable214==0x4479c8&&
+      w(actor+0x214)==0x4479c8&&!actor[0x1650]&&!w(actor+0x16c4)&&
+      ((h(actor+0x2fe)==0x220&&w(actor+0x564)==0x220&&h(actor+0x640)==0xff)||
+       (h(actor+0x2fe)==0x202&&w(actor+0x564)==0x200&&h(actor+0x640)==31))&&
+      h(actor+0x2f4)==0x0101&&!actor[0x2f7]&&w(actor+0x17b4)==5&&
+      (!actor[0x2f6]||(v->combat_profile&&actor[0x2f6]==1));
+  if(!west_scenery&&!west_boosted_hit&&!west_heat_wave&&!r100_devil_scenery_voice_actor(v)&&!active_impact&&!local&&
      !r102_east_em27_voice(v,0x1101,0)&&
      !(v->combat_profile&&r102_east_em27_voice(v,0x1101,1)))return 0;
  }else if(!v->combat_profile)return 0;
@@ -2959,13 +3064,23 @@ static int player_heat_finish_voice(const struct voice *v,int16_t bank,int16_t p
  return 0;
 }
 
+static int r100_player_roulette_source(const struct voice *voice,unsigned state)
+{
+ const gh_actor_model *model=voice->model;
+ return voice->source_owner&&voice->part_index==-1&&model&&model->work&&
+    model->work->room==0x100&&model->root.bytes&&model->root.size>=0x5ec&&
+    model->root.original_vtable214==0x41d220&&h(model->root.bytes+0x2fe)==0x100&&
+    h(model->root.bytes+0x2f4)==state&&model->root.bytes[0x2f6]==1&&!model->root.bytes[0x2f7];
+}
+
 static int r103_roulette_motion_voice_profile(const struct voice *voice,
     int16_t bank,int16_t program,const uint8_t *row,const uint8_t *sample)
 {
  const gh_actor_model *model=voice->model;
  if(!voice->source_owner||bank!=3||program<0x1a||program>0x1c||
     voice->requested_bank||voice->requested_program!=program+200||voice->part_index!=-1||
-    !model||!model->work||(model->work->room!=0x103&&model->work->room!=0x104&&model->work->room!=0x200)||
+    !model||!model->work||((model->work->room!=0x103&&model->work->room!=0x104&&model->work->room!=0x200)&&
+      !r100_player_roulette_source(voice,0x2300))||
     !model->root.bytes||
     model->root.size<0x300||model->root.original_vtable214!=0x41d220||
     h(model->root.bytes+0x2fe)!=0x100||h(model->root.bytes+0x2f4)!=0x2300)
@@ -3040,11 +3155,42 @@ static int r101_om364_one_shot(const struct voice *v,int16_t bank,int16_t progra
     (!sample||(w(sample)==0x436f0u&&w(sample+4)==18000u&&w(sample+8)==0x5fc080ffu&&!w(sample+12)));
 }
 
+#ifdef GH_NATIVE_STARTUP_QA
+static void qa_pcm_prepare(gh_se_voice_engine *s,const struct voice *v,int16_t bank,
+ int16_t program,const uint8_t *p,const char *where,unsigned line)
+{
+ const gh_actor_model *model=v->model;
+ const uint8_t *actor=model?model->root.bytes:NULL;
+ const size_t size=model?model->root.size:0;
+ gh_sound_span sample={0},tail={0};
+ const int found=gh_audio_sample_at(s->registry,bank,h(p+4),&sample,&tail)==GH_AUDIO_OK&&sample.size==16;
+ fprintf(stderr,"QA_SE_PCM where=%s line=%u request=%d/%d selected=%d/%d root=%zu room=%04X "
+    "kind=%04X dep=%04X stamp=%u app=%u home=%u state=%08X flags16D0=%08X flags16D4=%08X "
+    "combat=%u direct5_origin=%u pitch_setup=%u selected_pitch=%u age=%u ee_age=%u pending=%u "
+    "descriptor=",where,line,v->requested_bank,v->requested_program,bank,program,size,
+    model&&model->work?(unsigned)model->work->room:0,
+    actor&&size>=0x300?h(actor+0x2fe):0,actor&&size>=0x568?w(actor+0x564):0,
+    actor&&size>=0x642?h(actor+0x640):0,actor&&size>0x1650?actor[0x1650]:0,
+    actor&&size>=0x16c8?w(actor+0x16c4):0,actor&&size>=0x2f8?w(actor+0x2f4):0,
+    actor&&size>=0x16d4?w(actor+0x16d0):0,actor&&size>=0x16d8?w(actor+0x16d4):0,
+    v->combat_profile,v->r100_direct5_origin,v->pitch_setup,v->selected_pitch,v->age,v->ee_age,v->info.pending);
+ for(unsigned i=0;i<12;++i)fprintf(stderr,"%s%08X",i?",":"",w(p+i*4));
+ fprintf(stderr," sample=%08X,%08X,%08X,%08X\n",found?w(sample.data):0,
+    found?w(sample.data+4):0,found?w(sample.data+8):0,found?w(sample.data+12):0);
+}
+#define PCM_UNSUPPORTED() (qa_pcm_prepare(s,candidate,bank,program,p,"FAIL",__LINE__),unsupported(s,0x35fc))
+#else
+#define PCM_UNSUPPORTED() unsupported(s,0x35fc)
+#endif
 static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,int16_t program,const uint8_t*p,struct voice*candidate,uint16_t selected_pitch){
+#ifdef GH_NATIVE_STARTUP_QA
+ if(candidate->r100_direct5_origin||r100_stamp10_direct5_actor(candidate))
+  qa_pcm_prepare(s,candidate,bank,program,p,"BEGIN",__LINE__);
+#endif
  gh_audio_pcm_release(&candidate->pcm);
  unsigned slot=h(p+4),rate,level;gh_sound_span descriptor,tail;gh_voice_status result;
- slot=h(p+4);if(gh_audio_sample_at(s->registry,bank,slot,&descriptor,&tail)!=GH_AUDIO_OK)return unsupported(s,0x35fc);
- if(descriptor.size!=16)return unsupported(s,0x35fc);
+ slot=h(p+4);if(gh_audio_sample_at(s->registry,bank,slot,&descriptor,&tail)!=GH_AUDIO_OK)return PCM_UNSUPPORTED();
+ if(descriptor.size!=16)return PCM_UNSUPPORTED();
  uint16_t adsr1=(uint16_t)h(descriptor.data+8),adsr2=(uint16_t)h(descriptor.data+10);
  int square_voice=candidate->source_owner&&bank==3&&program>=1&&program<=3&&adsr2==0x5fcb;
  const gh_actor_model *heat_model=candidate->model;
@@ -3060,7 +3206,11 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     candidate->model->work&&candidate->model->work->room==0x103&&
     h(candidate->model->root.bytes+0x2f4)==0x0201&&candidate->model->root.bytes[0x2f6]==1&&
     !candidate->model->root.bytes[0x2f7];
- const int hurt_program_nine=program==9&&(boss_throw||boss_deflect_reaction);
+ const int devil_hold_voice=r100_devil_held_player_voice(candidate)&&
+    !candidate->requested_bank&&candidate->requested_program==0xd1&&bank==3&&program==9;
+ if(devil_hold_voice&&(w(p)!=0x00090003u||w(p+4)!=0x000f0009u||
+    w(p+8)!=0x55u||w(p+12)!=0x00210000u))return PCM_UNSUPPORTED();
+ const int hurt_program_nine=program==9&&(boss_throw||boss_deflect_reaction||devil_hold_voice);
  const int hurt_program_six=program==6&&candidate->part_index==-1&&candidate->model&&
     candidate->model->root.bytes&&candidate->model->root.size>=0x300&&
     (heat_activation||boss_throw||h(candidate->model->root.bytes+0x2f4)==0x0b01||
@@ -3100,6 +3250,11 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     h(candidate->model->root.bytes+0x2fe)==0x100&&
     (h(candidate->model->root.bytes+0x2f4)==0x0102||
      h(candidate->model->root.bytes+0x2f4)==0x0002||
+     r100_devil_held_player_voice(candidate)||
+     /* Actual corrected R100 short catch: 11C348 still owns A01 on death. */
+     (candidate->model->work->room==0x100&&candidate->model->root.size>=0x1660&&
+      w(candidate->model->root.bytes+0x214)==0x41d220&&
+      w(candidate->model->root.bytes+0x2f4)==0x00010a01u)||
      r103_boss_throw_player_voice_model(candidate)||r103_hold_death_player_voice(candidate)||
      /* 11BF20 calls CORE D6 while the lethal R104 hold still owns PL00. */
      (candidate->model->work->room==0x104&&h(candidate->model->root.bytes+0x2f4)==0x0901&&
@@ -3140,7 +3295,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
      (candidate->model->work->room==0x103&&(skill==0||skill==29))||
      (candidate->model->work->room==0x104&&skill==29&&h(player+0x2f6)==1)))||
     (player&&candidate->model->work&&
-     (candidate->model->work->room==0x103||candidate->model->work->room==0x104||
+     (r100_player_roulette_source(candidate,0x2b00)||candidate->model->work->room==0x103||candidate->model->work->room==0x104||
       candidate->model->work->room==0x200)&&
      candidate->model->root.original_vtable214==0x41d220&&h(player+0x2fe)==0x100&&
      h(player+0x2f4)==0x2b00&&player[0x2f6]==1&&!player[0x2f7])||
@@ -3189,7 +3344,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const gh_actor_model *pickup_model=candidate->model;
  const unsigned pickup_room=pickup_model&&pickup_model->work?pickup_model->work->room:0;
  const int boost_or_heal_cue=program==0x17&&candidate->requested_program==0xdf&&player&&
-    (((pickup_room==0x101||pickup_room==0x102)&&pickup_model->root.size>=0x600&&w(player+0x5fc)==600)||pickup_room==0x103);
+    (((pickup_room==0x100||pickup_room==0x101||pickup_room==0x102)&&pickup_model->root.size>=0x600&&w(player+0x5fc)==600)||pickup_room==0x103);
  const int large_currency_cue=program==0x16&&candidate->requested_program==0xde&&
     (pickup_room==0x101||pickup_room==0x103);
  /* R101 cOmItem 03E3 ordinary acquisition maps CORE D3 to PL00 row 11. */
@@ -3217,57 +3372,57 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     (w(descriptor.data)!=(program==0x121?0x176d0u:0x35460u)||
     w(descriptor.data+4)!=(program==0x121?20000u:18000u)||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int hurt5_impact=r103_hurt5_impact_profile(candidate,p,NULL);
  if(hurt5_impact&&!r103_hurt5_impact_profile(candidate,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int ground_impact=core_ground_impact_profile(candidate,p);
  if(ground_impact&&(w(descriptor.data)!=0xcde10u||w(descriptor.data+4)!=16000||
-    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return unsupported(s,0x35fc);
+    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  const uint32_t mount_fall_sample=enemy_scene_motion_sample(candidate,bank,program,p);
  if(mount_fall_sample&&(w(descriptor.data)!=mount_fall_sample||
     w(descriptor.data+4)!=(bank?11025u:program==0xb8?14000u:16000u)||
-    w(descriptor.data+8)!=(bank?0x5fcb80ffu:0x5fc080ffu)||w(descriptor.data+12)))return unsupported(s,0x35fc);
+    w(descriptor.data+8)!=(bank?0x5fcb80ffu:0x5fc080ffu)||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  const int close_impact=core_close_impact_profile(candidate,p);
  if(close_impact&&(w(descriptor.data)!=(program==0xf5?0x20540u:485136u)||
     w(descriptor.data+4)!=(program==0xf5?20000u:18000u)||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int player_hurt=player_hurt_profile(candidate,bank,program,p,descriptor.data);
  const int recovery=recovery_footing_profile(candidate,p,descriptor.data);
  const int door=scene_door_open_profile(candidate);
  const unsigned prop_break_room=room_prop_break_profile(candidate);
  const int item_drop=item_drop_profile(candidate);
  if(item_drop&&(w(descriptor.data)!=(program==0xfc?0x8a7c0u:0x7ad70u)||w(descriptor.data+4)!=16000||
-    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return unsupported(s,0x35fc);
+    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  const uint32_t prop_sample=prop_break_room==0x100?(candidate->requested_program==4?0x12bc0u:0xf630u):prop_break_room==0x102?0x113c0u:
     prop_break_room==0x103?0x5570u:prop_break_room==0x104?0x2d80u:0xe710u;
  if(prop_break_room&&(w(descriptor.data)!=(prop_break_room==0x200?0u:prop_sample)||
     w(descriptor.data+4)!=(prop_break_room==0x200?20000u:16000u)||
-    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return unsupported(s,0x35fc);
+    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  if(door){
   const unsigned kind=h(candidate->model->root.bytes+0x2fe);
   uint32_t sample_offset=0x19750u;
   if(kind==0x313)sample_offset=0x1e00u;
   if(kind==0x333)sample_offset=0x1b4e0u;
   if(w(descriptor.data)!=sample_offset||w(descriptor.data+4)!=14000||
-     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12))return unsupported(s,0x35fc);
+     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12))return PCM_UNSUPPORTED();
  }
  const int devil_rise=r100_devil_rise_cue(candidate,bank,program,p,NULL);
  if(devil_rise&&!r100_devil_rise_cue(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int devil_idle=r100_devil_idle_cue(candidate,bank,program,p,NULL);
  if(devil_idle&&!r100_devil_idle_cue(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int devil_retreat=r100_devil_retreat_cue(candidate,bank,program,p,NULL);
  if(devil_retreat&&!r100_devil_retreat_cue(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int devil_ranged=r100_devil_ranged_cue(candidate,bank,program,p);
  if(devil_ranged&&(w(descriptor.data)||w(descriptor.data+4)!=22050||
-    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return unsupported(s,0x35fc);
+    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  const int devil_spawn=r100_devil_spawn_cue(candidate,p);
  if(devil_spawn&&(w(descriptor.data)!=0x40b70||w(descriptor.data+4)!=18000||
-    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return unsupported(s,0x35fc);
+    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  int impact_voice=adsr2==0x5fcb&&em0a_impact_profile(candidate,bank,program,p)&&
                   w(descriptor.data)==(program==0x2a?0u:0x2b80u)&&w(descriptor.data+4)==16000;
  int reaction_voice=adsr2==0x5fcb&&enemy_reaction_profile(candidate,bank,program,p,descriptor.data);
@@ -3296,13 +3451,13 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   const uint32_t offset=lava?(program==0x18?0x8cf0u:0xc3f0u):ts_loop?0xdf40u:emad_loop?0:fuse_loop?0x2f0c0u:0x2b80u;
   if(w(descriptor.data)!=offset||w(descriptor.data+4)!=rate||
      adsr1!=0x80ff||adsr2!=(emad_loop?0x5fcb:0x5fc0)||w(descriptor.data+12)!=1||
-     (emad_loop?tail.size!=extent:tail.size<extent))return unsupported(s,0x35fc);
+     (emad_loop?tail.size!=extent:tail.size<extent))return PCM_UNSUPPORTED();
   result=gh_audio_decode_ps_adpcm_loop(tail.data,extent,&candidate->pcm);
   if(result){s->frontier=0x35fc;return result;}
   if((gate_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_frames!=814u*28u))||
      (fuse_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=534u*28u||
          candidate->pcm.loop_frames!=531u*28u))){
-   gh_audio_pcm_release(&candidate->pcm);return unsupported(s,0x35fc);
+   gh_audio_pcm_release(&candidate->pcm);return PCM_UNSUPPORTED();
   }
   /* The stable PCM repeat is appended after the full first pass.
    * Authored ADPCM block 197 marks its source, not its host PCM position. */
@@ -3310,7 +3465,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   const size_t blocks=extent/16;
   if(ts_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=blocks*28u||
                candidate->pcm.loop_frames!=(blocks-repeat_block)*28u)){
-   gh_audio_pcm_release(&candidate->pcm);return unsupported(s,0x35fc);
+   gh_audio_pcm_release(&candidate->pcm);return PCM_UNSUPPORTED();
   }
   /* Bake key-on in source sample time. The repeating tail uses the
    * sustain level at loop entry in this native DSP reference. */
@@ -3344,56 +3499,56 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   return unsupported(s,0x35fc);
  const int grenade_cue=r101_om364_one_shot(candidate,bank,program,p,NULL);
  if(grenade_cue&&!r101_om364_one_shot(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int pressure_cue=enemy_pressure_cue_profile(candidate,bank,program,p,NULL);
  if(pressure_cue&&!enemy_pressure_cue_profile(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int roulette_motion_voice=r103_roulette_motion_voice_profile(candidate,bank,program,p,descriptor.data);
  const int evade_voice=player_evade_award_voice(candidate,bank,program,p,descriptor.data);
- if(adsr1!=0x80ff||(adsr2!=0x5fc0&&!evade_voice&&!roulette_motion_voice&&!pressure_cue&&!ema2_timer_voice&&!square_voice&&!back_circle_voice&&!triangle_voice&&!escape_voice&&!taunt_voice&&!player_cc&&!player_cd&&!hurt_voice&&!player_death&&!fall_grunt&&!pickup_voice&&!impact_voice&&!em0a_attack_voice&&!reaction_voice&&!timed_voice&&!sequence_voice&&!local_cue_voice&&!attack_voice&&!death_voice&&!mount_fall_sample)||w(descriptor.data+12))return unsupported(s,0x35fc);
+ if(adsr1!=0x80ff||(adsr2!=0x5fc0&&!evade_voice&&!roulette_motion_voice&&!pressure_cue&&!ema2_timer_voice&&!square_voice&&!back_circle_voice&&!triangle_voice&&!escape_voice&&!taunt_voice&&!player_cc&&!player_cd&&!hurt_voice&&!player_death&&!fall_grunt&&!pickup_voice&&!impact_voice&&!em0a_attack_voice&&!reaction_voice&&!timed_voice&&!sequence_voice&&!local_cue_voice&&!attack_voice&&!death_voice&&!mount_fall_sample)||w(descriptor.data+12))return PCM_UNSUPPORTED();
  static const uint32_t ema2_impact_offsets[]={0x553c0,0x56490,0x54300};
  int ema2_voice=adsr2==0x5fc0&&core_ema2_impact_profile(candidate,bank,program,p)&&
                 w(descriptor.data)==ema2_impact_offsets[program-0x96]&&w(descriptor.data+4)==22050;
  const int footstep=core_enemy_footstep_profile(candidate,bank,program,p,NULL);
  if(footstep&&!core_enemy_footstep_profile(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int player_weapon_impact=core_r101_weapon_player_impact_profile(candidate,bank,program,p,NULL);
  if(player_weapon_impact&&!core_r101_weapon_player_impact_profile(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int weapon_swing=weapon_swing_profile(candidate,bank,program,p,NULL);
  if(weapon_swing&&!weapon_swing_profile(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int weapon_contact=core_r102_weapon_contact(candidate,bank,program,p,NULL);
  if(weapon_contact&&!core_r102_weapon_contact(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int turn_core=core_enemy_turn_profile(candidate,bank,program,p,NULL);
  if(turn_core&&!core_enemy_turn_profile(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int knockdown_core=core_knockdown_profile(candidate,bank,program,p,NULL);
  if(knockdown_core&&!core_knockdown_profile(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int ticket=r102_ticket_spawn_profile(candidate,p);
  if(ticket&&(w(descriptor.data)!=0x7ad70u||w(descriptor.data+4)!=16000||
-    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return unsupported(s,0x35fc);
+    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  const int attack_core=core_enemy_attack_profile(candidate,bank,program,p,NULL);
  if(attack_core&&!core_enemy_attack_profile(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int boosted_impact=boost_impact_voice(candidate,bank,program,p,NULL);
  if(boosted_impact&&!boost_impact_voice(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int finish_voice=player_heat_finish_voice(candidate,bank,program,p,NULL);
  if(finish_voice&&!player_heat_finish_voice(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int heat_aura=player_active_heat_voice(candidate,bank,program,p,NULL);
  if(heat_aura&&!player_active_heat_voice(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  const int roulette_windup=r103_roulette_windup_cue(candidate);
  if(roulette_windup&&(w(descriptor.data)!=(program==0x120?0x8d840u:0x1aab0u)||
     w(descriptor.data+4)!=(program==0x120?16000u:22050u)||
-    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return unsupported(s,0x35fc);
+    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  const int centered_motion=centered_enemy_motion_profile(candidate,bank,program,p,NULL);
  if(centered_motion&&!centered_enemy_motion_profile(candidate,bank,program,p,descriptor.data))
-  return unsupported(s,0x35fc);
+  return PCM_UNSUPPORTED();
  if(roulette_windup||centered_motion||finish_voice||heat_aura||boosted_impact||impact_voice||reaction_voice||ema2_voice||ema2_timer_voice||timed_voice||footstep||sequence_voice||attack_core||evade_voice||
     local_cue_voice||weapon_swing||weapon_contact||turn_core||attack_voice||death_voice||knockdown_core||player_hurt||recovery||
     devil_spawn||devil_rise||devil_idle||devil_ranged||devil_retreat||em0a_attack_voice||
@@ -3404,6 +3559,9 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  candidate->info.pitch_q12=selected_pitch?selected_pitch:(uint16_t)((uint64_t)rate*4096/48000);
  result=gh_audio_decode_ps_adpcm(tail.data,tail.size,&candidate->pcm);if(result){s->frontier=0x35fc;return result;}
  result=render(&candidate->pcm,candidate->info.pitch_q12);if(result){gh_audio_pcm_release(&candidate->pcm);return result;}
+ if(attack_voice&&program==5&&candidate->requested_program==5&&
+    candidate->requested_bank==bank&&r100_stamp10_direct5_actor(candidate))
+  candidate->r100_direct5_origin=1;
  /* The pending pitch update can prepare the same sound after EM03 switches
   * moves. Keep the admitted source and continue validating its sample. */
  if(attack_voice&&bank==1&&program==17&&candidate->requested_bank==bank&&
@@ -3416,6 +3574,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  candidate->info.adsr1=adsr1;candidate->info.adsr2=adsr2;candidate->info.program=program;candidate->info.bank=bank;candidate->info.pending=1;candidate->info.channel=NONE;
  return GH_VOICE_OK;
 }
+#undef PCM_UNSUPPORTED
 static gh_voice_status prepare_pcm(gh_se_voice_engine*s,int16_t bank,int16_t program,const uint8_t*p,struct voice*candidate){return prepare_pcm_with_pitch(s,bank,program,p,candidate,0);}
 gh_voice_status gh_se_voice_create(const gh_audio_registry *r,gh_audio_output *output,const gh_se_mix *mix,gh_se_voice_engine **out)
 {
@@ -3456,8 +3615,9 @@ static int core_grab_sequence(const struct voice *v)
 {
  const uint8_t *p=v->descriptor;
  const uint8_t *boss=r103_boss_voice_actor(v);
- const int wall_recoil=v->source_owner&&v->part_index==-1&&boss&&
-    h(boss+0x2f4)==0x0401&&boss[0x2f6]==3&&!boss[0x2f7];
+ const uint8_t *wall_actor=boss?boss:r100_stamp10_heavy_recoil_voice_actor(v);
+ const int wall_recoil=v->source_owner&&v->part_index==-1&&wall_actor&&
+    h(wall_actor+0x2f4)==0x0401&&wall_actor[0x2f6]==3&&!wall_actor[0x2f7];
  const gh_actor_model *model=v->model;
  const uint8_t *p_actor=model?model->root.bytes:NULL;
  const int r200_wall=v->source_owner&&v->part_index==-1&&model&&model->work&&model->work->room==0x200&&
@@ -3538,7 +3698,8 @@ static int core_roulette_sequence(const struct voice *v)
  const gh_actor_model *model=v->model;
  if(!v->source_owner||v->requested_bank||v->requested_program!=4||
     v->info.bank||v->info.program!=4||v->part_index!=-1||
-    !model||!model->work||(model->work->room!=0x103&&model->work->room!=0x104&&model->work->room!=0x200)||
+    !model||!model->work||((model->work->room!=0x103&&model->work->room!=0x104&&model->work->room!=0x200)&&
+      !r100_player_roulette_source(v,0x2b00))||
     !model->root.bytes||model->root.size<0x300||model->root.original_vtable214!=0x41d220)
   return 0;
  const uint8_t *actor=model->root.bytes,*p=v->descriptor;
@@ -4176,7 +4337,8 @@ static int r103_roulette_windup_cue(const struct voice *voice)
  const int heavy=program==0x120;
  return voice->source_owner&&!voice->requested_bank&&(heavy||program==0x3f)&&
     voice->requested_program==voice->info.program&&!voice->info.bank&&voice->part_index==-1&&
-    model&&model->work&&(model->work->room==0x103||model->work->room==0x104||model->work->room==0x200)&&
+     model&&model->work&&(r100_player_roulette_source(voice,0x2300)||
+       model->work->room==0x103||model->work->room==0x104||model->work->room==0x200)&&
     model->root.bytes&&
     model->root.size>=0x300&&model->root.original_vtable214==0x41d220&&
     h(model->root.bytes+0x2fe)==0x100&&h(model->root.bytes+0x2f4)==0x2300&&
@@ -4774,7 +4936,7 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
  const int roulette_cue=!v->info.pending&&v->info.native_voice&&
     !v->external_channels&&(v->flags18==4||v->flags18==5)&&(v->flags1c==3||v->flags1c==5)&&
     v->part_index==-1&&v->model&&v->model->work&&
-    (v->model->work->room==0x103||v->model->work->room==0x104||v->model->work->room==0x200)&&
+    (v->model->work->room==0x100||v->model->work->room==0x103||v->model->work->room==0x104||v->model->work->room==0x200)&&
     h(v->descriptor+0x14)==64&&h(v->descriptor+0x10)==h(v->descriptor+0x12)&&
     ((env.sound_flags_ac&&env.sound_flags_b0&&
       (*env.sound_flags_ac&*env.sound_flags_b0&0x400000u))||v->spatial_slow);

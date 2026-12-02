@@ -11,6 +11,10 @@ The 42 forward inputs moved Gene 5.54 units horizontally. See
 `.work/verification/r101-fixed-room-items-and-census-20261202/fixed-retry-control.json`.
 The Direct3D run reproduced all 1943 inputs, 1319 gameplay states and both item
 censuses. See `.work/verification/r101-fixed-early-retry-direct3d-20261202`.
+The ordinary no-argument executable at bf46a11 also accepted one Z confirmation
+on a fresh zero-card save copy, restored 100 HP and moved 4.00 units on 26 W
+updates. Its native keyboard trace and normal window close are under
+`.work/verification/ordinary-r101-fixed-items-retry-ed3c96-20261202`.
 Use the sparse `inventory.room_item_loads` receipt for future reload comparisons.
 The old one-key route reaches a different enemy hit at 1509 on the corrected RNG.
 Treat earlier upper-floor controller discoveries as navigation evidence until replayed.

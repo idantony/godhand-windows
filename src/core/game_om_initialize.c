@@ -37,7 +37,8 @@ static gh_scene_placement_status select_placement_texture(gh_om_init_state *s,
 gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh_om_object*o,const gh_om_initializer_bindings*b,int*out){
  if(!s||!o||!b||!out||!b->work||!b->packet_heap||!b->fog_rgb||!o->registered||!o->view.bytes||o->view.size<0x5f8||!o->resource.bytes||!o->resource.file_extent_known||!o->resource.file_extent||o->resource.file_extent>o->resource.size)return GH_PLACE_ARGUMENT;
  const uint16_t kind=o->runtime_kind;
- const int field_item=gh_om_runtime_field_item(kind)&&(kind!=0x3d9||b->work->room==0x200);
+ const int field_item=gh_om_runtime_field_item(kind)&&
+     (kind!=0x3d8||b->work->room==0x100)&&(kind!=0x3d9||b->work->room==0x200);
  const int runtime=o->runtime_created&&!o->source.bytes&&
    (kind==0x3eb||kind==0x376||kind==0x363||kind==0x364||kind==0x353||kind==0x3be||
     (kind==0x3bd&&b->work->room==0x200)||kind==0x3da||field_item||gh_om_currency_item(o,b->work->room));

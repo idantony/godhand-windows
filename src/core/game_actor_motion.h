@@ -35,6 +35,10 @@ typedef struct gh_actor_motion {gh_actor_motion_bindings b;gh_motion_view motion
  * Raw guest428/42C remain zero: this owner supplies their native identities. */
 /* start0, flags0 or positive-blend flag40 native domain; positiveblend uses original SAMEpart+40
  * capturedlocalmatrices and438/43C counters, sameIKglobals binding. */
+/* Shared pre-release admission; includes255EB0's typed EM02 mirror2 rows
+ * with blend3/zero respectively. Flags and blend remain separate arguments. */
+int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *,size_t motion,
+ size_t raw_a2_candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags);
 /* Shared original nonzero start admission, before 2A84A8 releases old SEQ. */
 int gh_actor_motion_mirror_supported(const gh_actor_model *);
 unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *);

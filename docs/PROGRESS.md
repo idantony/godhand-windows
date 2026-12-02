@@ -4,6 +4,34 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## R100 opening battle and R101 Retry on one build / 同一构建的 R100 开场战斗与 R101 重试
+
+One build now includes the R100 opening battle and the R101 item restoration.
+On the CPU run, the second R100 defeat counted at update 2,614 with 85 HP.
+A Direct3D run of the same controller route selected a different enemy action
+and reached `0023D7D0` before the second defeat. The gate is still closed on
+both recordings. On this build the ordinary Windows R101 keyboard run again
+restored 100 HP and moved Gene 4.00 units after Retry.
+
+同一版本已合入 R100 开场战斗和 R101 物品恢复。CPU 回放中，门禁在第 2,614
+步记下第二次击倒，此时 Gene 有 85 HP。同一份输入在 Direct3D 实机上引出了
+另一种敌人动作，在第二次击倒前到达 `0023D7D0`。两次验证的门均仍关闭。
+该版普通 Windows 主程序也复现了 R101 重试后恢复 100 HP 并移动 4.00 个单位。
+
+## R101 Retry with the ordinary Windows executable / 普通 Windows 主程序的 R101 重试
+
+The ordinary executable at `bf46a11` started without arguments and loaded a
+copied zero-keycard save. With keyboard messages sent to the game window,
+Gene reached 0 HP at tick 1,682. The game consumed Z at 1,923, restored
+100 HP at 2,011 and accepted 26 W-key updates. Gene moved 4.00 units.
+The game presented 1,740 scene frames and exited normally with all three
+save-file hashes unchanged.
+
+构建 `bf46a11` 的普通主程序无参数启动，读取了零卡存档副本。测试向游戏窗口
+发送键盘消息，Gene 在第 1,682 步自然死亡，第 1,923 步接受 Z 键确认，第 2,011 步
+恢复 100 HP。随后连续 26 步的 W 键输入让 Gene 移动 4.00 个单位。Windows 实际
+呈现 1,740 个场景帧，正常退出后，三个存档文件的哈希均与开局时一致。
+
 ## R101 item restoration on Retry / R101 重试后的房间物品
 
 On the corrected native CPU build, a zero-keycard save entered R101 with three

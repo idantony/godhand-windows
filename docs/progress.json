@@ -3,6 +3,47 @@
   "verified_utc": "2026-12-02T03:55:00Z",
   "stage": "r101-verified-fixed-item-reload",
   "playable": false,
+  "R100_R101_same_build": {
+    "parents": [
+      "bf46a11",
+      "cf4104d"
+    ],
+    "R100_CPU": {
+      "second_defeat": 2614,
+      "hp": 85,
+      "terminal_tick": 2698,
+      "terminal_frontier": "000035FC",
+      "evidence_sha256": "69ee011784413e72ed924decf0f55675b6dcad8913e91b93d4212cfa35a46019"
+    },
+    "R100_Direct3D": {
+      "defeated": 0,
+      "hp": 64,
+      "terminal_tick": 2462,
+      "terminal_frontier": "0023D7D0",
+      "evidence_sha256": "3fcef25ce93095ed35594dc761d59addd737e95eef9097b289b2bbc84f36fc70"
+    },
+    "R101_ordinary": {
+      "restored_hp": 100,
+      "walk_units": 3.9980593019229613,
+      "evidence_sha256": "4d631aa1fef37af85c8614adb06c2377df71cc5be03b18dfa0c56a12e384b425"
+    }
+  },
+  "R101_ordinary_keyboard_retry": {
+    "code_commit": "bf46a11",
+    "exe_sha256": "ed3c96f0c13483a03fdc6941d35df86f7f482f0ee86d502bcf6b82931c28ebc9",
+    "input": "keyboard messages posted to the ordinary game window",
+    "args": [],
+    "death_tick": 1682,
+    "confirm_consumed_tick": 1923,
+    "full_health_tick": 2011,
+    "restored_hp": 100,
+    "held_W_updates": 26,
+    "movement": 3.9980593019229613,
+    "scene_frames_presented": 1740,
+    "save_files_unchanged": 3,
+    "exit": 0,
+    "evidence_sha256": "0f82c7144450adbfad7cd79cc49d5193084442f14b40ca2d74b6585d34a5fb1d"
+  },
   "R101_corrected_placement_retry": {
     "channel": "native CPU with copied zero-card profile",
     "census_columns": [

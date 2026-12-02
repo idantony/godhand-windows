@@ -41,7 +41,27 @@ static void put(uint8_t*p,uint32_t n){memcpy(p,&n,4);}
 static void sh(uint8_t*p,uint16_t n){memcpy(p,&n,2);}
 static float add(float a,float b){volatile float n=a+b;return n;}
 static float mul(float a,float b){volatile float n=a*b;return n;}
-static gh_object_step_status fail(gh_om_frame_state*s,uint32_t pc,uint32_t*f,gh_object_step_status e){s->frontier=pc;if(f)*f=pc;return e;}
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+#endif
+static gh_object_step_status fail_at(gh_om_frame_state*s,uint32_t pc,uint32_t*f,gh_object_step_status e,unsigned line)
+{
+#ifdef GH_NATIVE_STARTUP_QA
+ if(s&&s->factory&&s->factory->bindings.work&&s->factory->bindings.work->room==0x100&&
+    (pc==0x31d000||pc==0x291010||pc==0x30fa98||pc==0x30fe68)&&s->object&&s->object->view.bytes&&s->object->view.size>=0x5b4){
+  const uint8_t *p=s->object->view.bytes;
+  fprintf(stderr,"QA_R100_OM_FRONTIER {\"source_line\":%u,\"pc\":%u,\"handle\":%u,\"kind\":%u,\"runtime_kind\":%u,"
+    "\"state\":%u,\"subtype\":%u,\"flags5b0\":%u,\"special_phase\":%u,\"drop_stage\":%u,\"selected_kind\":%u,\"rng_index\":%u,\"pity\":%u}\n",
+    line,pc,s->object->handle,s->object->source.type,s->object->runtime_kind,word(p+0x2f4),word(p+0x560),word(p+0x5b0),
+    s->special_phase,s->box_item_drop.stage,s->box_item_drop.selected_kind,s->runtime.init?s->runtime.init->random.index:0,
+    s->runtime.init?word(s->runtime.init->enemies+0x534):0);
+ }
+#else
+ (void)line;
+#endif
+ s->frontier=pc;if(f)*f=pc;return e;
+}
+#define fail(s,pc,f,e) fail_at(s,pc,f,e,__LINE__)
 uint32_t gh_om_half_bits_00156488(uint16_t n){uint32_t fraction=n&0x3ff,exponent=(n>>10)&31;if(!exponent){exponent=1;if(!fraction)exponent=UINT32_C(0xffffff90);else{do{fraction<<=1;exponent--;}while(!(fraction&0x400));fraction&=0x3ff;}}return ((uint32_t)n&0x8000)<<16|((exponent+0x70)<<23)|(fraction<<13);}
 static int tutorial(const gh_om_object*o){return o&&o->runtime_created&&o->runtime_kind==0x3eb&&!o->source.bytes;}
 static int catapult(const gh_om_object *o)
@@ -633,30 +653,65 @@ static gh_object_step_status box_fragments_spawn(gh_om_frame_state *s,uint32_t *
  return GH_OBJSTEP_OK;
 }
 
+static gh_player_target_status om_drop_target_resolve(void *context,uint32_t handle,
+ gh_title_player_view *out,uint32_t *frontier)
+{
+ gh_om_frame_state *s=context;
+ if(!s->runtime.resolve_actor)return GH_PLAYER_TARGET_UNSUPPORTED;
+ const gh_object_step_status status=s->runtime.resolve_actor(s->runtime.context,handle,out,frontier);
+ return !status?GH_PLAYER_TARGET_OK:status==GH_OBJSTEP_UNSUPPORTED?GH_PLAYER_TARGET_UNSUPPORTED:GH_PLAYER_TARGET_CALLEE;
+}
+
 /* 292650 continues the parameter-zero lottery after the pity gate. */
 static gh_object_step_status gong_drop_choice_00292650(
     gh_om_frame_state *s,unsigned rank,unsigned difficulty,uint32_t *frontier)
 {
  gh_game_init_state *init=s->runtime.init;
  gh_game_mt random=init->random;
- const float primary=fragment_random(&random,1);
- uint16_t kind;
- if(primary>=.9f){
-  /* 2927DC can use a live nearby enemy before final selection. */
-  return fail(s,0x291010,frontier,GH_OBJSTEP_UNSUPPORTED);
- }else if(primary>=.85f){
-  kind=0x3e2;
- }else if(primary>=.5f){
-  const float secondary=fragment_random(&random,1);
-  kind=secondary>=.95f?0x3de:secondary>=.75f?0x3e1:0x3e0;
- }else{
-  const float secondary=fragment_random(&random,1);
-  kind=secondary>=.95f?0x3d0:secondary>=.85f?0x3d1:secondary>=.55f?0x3c8:0x3c1;
-  if(kind==0x3d0&&rank>=3){
+ uint16_t kind=s->box_item_drop.selected_kind;
+ if(!s->box_lottery_phase){
+  const float primary=fragment_random(&random,1);
+  if(primary>=.9f){
+   const gh_om_initializer_bindings *initializer=s->factory->bindings.initializer;
+   if(!initializer||initializer->work->room!=0x100||s->object->source.type!=0x30a||
+      s->object->view.original_vtable214!=0x4238d8||!s->object->view.alias_f0)
+    return fail(s,0x291010,frontier,GH_OBJSTEP_UNSUPPORTED);
+   /* 2927DC can pause in the typed query. The pity and primary draws have
+    * already happened; retain that original continuation before entering it. */
+   init->random=random;
+   s->box_item_drop.selected_kind=kind=0x3df;
+   s->box_lottery_phase=1;
+  }else if(primary>=.85f){
+   kind=0x3e2;
+  }else if(primary>=.5f){
+   const float secondary=fragment_random(&random,1);
+   kind=secondary>=.95f?0x3de:secondary>=.75f?0x3e1:0x3e0;
+  }else{
+   const float secondary=fragment_random(&random,1);
+   kind=secondary>=.95f?0x3d0:secondary>=.85f?0x3d1:secondary>=.55f?0x3c8:0x3c1;
+   if(kind==0x3d0&&rank>=3){
+    uint32_t draw;
+    if(gh_game_mt_next_0030f348(&random,&draw))
+     return fail(s,0x31cfe0,frontier,GH_OBJSTEP_CALLEE);
+    if(draw&1u)kind=0x3d1;
+   }
+  }
+ }
+ if(s->box_lottery_phase==1){
+  /* Original mode1: drop position, yaw0, range25, full cone. */
+  const gh_om_initializer_bindings *initializer=s->factory->bindings.initializer;
+  const gh_player_target_bindings targets={.pools=s->factory->bindings.pools,
+      .actors=s->runtime.scene_tables,.resolve=om_drop_target_resolve,.context=s,
+      .elf=initializer->elf,.elf_bytes=initializer->elf_bytes};
+  float origin[3];memcpy(origin,s->object->view.alias_f0,sizeof(origin));
+  gh_player_target nearby={0};uint32_t pc=0;
+  const gh_player_target_status status=gh_death_drop_target_00291010(&targets,init,origin,&nearby,&pc);
+  if(status)return fail(s,pc?pc:0x291010,frontier,GH_OBJSTEP_UNSUPPORTED);
+  kind=0x3df;
+  if(!nearby.handle){
    uint32_t draw;
-   if(gh_game_mt_next_0030f348(&random,&draw))
-    return fail(s,0x31cfe0,frontier,GH_OBJSTEP_CALLEE);
-   if(draw&1u)kind=0x3d1;
+   if(gh_game_mt_next_0030f348(&random,&draw))return fail(s,0x31cfe0,frontier,GH_OBJSTEP_CALLEE);
+   kind=(draw&1u)?0x3e0:0x3c8;
   }
  }
  const float final=fragment_random(&random,1);
@@ -674,7 +729,13 @@ static gh_object_step_status gong_drop_choice_00292650(
    return fail(s,0x31cfe0,frontier,GH_OBJSTEP_CALLEE);
   kind=(draw&1u)?0x3c1:0x3c8;
  }
+#ifdef GH_NATIVE_STARTUP_QA
+ if(s->factory->bindings.work->room==0x100)
+  fprintf(stderr,"QA_R100_OM_DROP {\"handle\":%u,\"kind\":%u,\"selected_kind\":%u,\"rng_index\":%u}\n",
+    s->object->handle,s->object->source.type,kind,random.index);
+#endif
  init->random=random;
+ s->box_lottery_phase=2;
  s->box_item_drop.selected_kind=kind;
  s->special_phase=7;
  return GH_OBJSTEP_OK;
@@ -691,6 +752,7 @@ static gh_object_step_status fragment30a_drop_002923e8(gh_om_frame_state *s,uint
  const int16_t score=(int16_t)half(initializer->save.bytes+0x1c);
  const unsigned rank=score<1000?1:score<3000?2:score<4000?3:5;
  const unsigned difficulty=initializer->save.bytes[0x1f];
+ if(s->special_phase==12)return gong_drop_choice_00292650(s,rank,difficulty,f);
  const uint32_t modulus=difficulty!=2&&(!difficulty||init->continue_count>=4)?40u:50u;
  const uint32_t pity=word(init->enemies+0x534);
  if(pity>INT32_MAX/10u)return fail(s,0x292498,f,GH_OBJSTEP_UNSUPPORTED);
@@ -711,8 +773,14 @@ static gh_object_step_status fragment30a_drop_002923e8(gh_om_frame_state *s,uint
   return GH_OBJSTEP_OK;
  }
  put(init->enemies+0x534,0);
- if(initializer->work->room==0x104&&s->object->source.type==0x332)
+ /* 292648 enters the same parameter-zero 292650 lottery for this
+  * original R100 OM30A box as for the authored R104 gong. */
+ if((initializer->work->room==0x104&&s->object->source.type==0x332)||
+    (initializer->work->room==0x100&&s->object->source.type==0x30a&&
+     s->object->view.original_vtable214==0x4238d8)){
+  s->special_phase=12;
   return gong_drop_choice_00292650(s,rank,difficulty,f);
+ }
  s->special_phase=9;
  return fail(s,0x31d000,f,GH_OBJSTEP_UNSUPPORTED);
 }
@@ -798,6 +866,10 @@ static gh_object_step_status box_break(gh_om_frame_state *s,
     }
    }
    if(s->special_phase==6)s->special_phase=11;
+  }
+  if(s->special_phase==12){
+   const gh_object_step_status status=fragment30a_drop_002923e8(s,f);
+   if(status)return status;
   }
   if(s->special_phase==7){
    if(!s->runtime.drop_item)return fail(s,0x30fa98,f,GH_OBJSTEP_UNSUPPORTED);
@@ -1884,7 +1956,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  gh_om3be_state *state=(gh_om3be_state *)frame->object->initialization;
  uint8_t *p=frame->object->view.bytes,*position=frame->object->view.alias_f0;
  const uint32_t kind=word(p+0x610);
- const int roulette=kind==0x2c&&(work->room==0x103||work->room==0x104||work->room==0x200)&&state->shooter;
+ const int roulette=kind==0x2c&&(work->room==0x100||work->room==0x103||work->room==0x104||work->room==0x200)&&state->shooter;
  const int devil=kind==3&&work->room==0x100;
  const int em03=kind==0&&work->room==0x104&&state->shooter;
  const int uses_contact=devil||em03;

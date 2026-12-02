@@ -12,6 +12,7 @@
 | Save to an empty slot / 另存到空槽 | Created slot 1 while keeping slot 0 intact, then selected the new save from the title and entered R104 / 在保留原槽 0 的情况下新建槽 1，重启后选中新档进入 R104 |
 | Minimize and resume / 最小化后恢复 | The opening movie pauses its picture and audio. The title and active R102 gameplay also resume, with movement and saves intact / 片头画面和声音随最小化暂停；标题及 R102 游玩中均能恢复，角色可继续移动，存档完好 |
 | Resume play from the new record / 从新写入的存档继续操作 | EV05 finished, then 26 keyboard samples moved Gene 3.074 units. Direct3D presented 2,276 scene frames / EV05 播完后，连续 26 次键盘输入让 Gene 移动了 3.074 单位。Direct3D 共呈现 2,276 个场景帧 |
+| R101 zero-keycard save, defeat and Retry / R101 零卡档死亡重试 | The ordinary executable accepted one Z confirmation, restored 100 HP and moved Gene 4.00 units on 26 W-key updates. All three save files kept their hashes / 普通主程序接受一次 Z 键确认，恢复至 100 HP；连续 26 次 W 键输入后 Gene 移动 4.00 个单位，三个存档文件哈希均未变 |
 | Natural defeat and Retry in R104 / R104 自然受击、死亡与重试 | With no combat input after EV05, Gene fell from 100 HP to 0. The original Retry menu restored 100 HP, then 26 W-key ticks moved him 3.072 units / EV05 后不作战斗输入，Gene 从 100 HP 自然受击至 0；原版 Retry 菜单恢复 100 HP，随后 26 次 W 键输入移动了 3.072 单位 |
 
 These runs used the local disc image and a standard Windows account. On first

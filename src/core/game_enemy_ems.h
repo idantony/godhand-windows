@@ -22,6 +22,12 @@ typedef struct {
     gh_effect_create_bindings effects_2ad;
     gh_game_action_buttons *action_buttons;
     gh_om_factory *projectile_factory;
+    gh_enemy_devil_item_drop devil_item_spawn;
+    void *devil_item_context;
+    gh_enemy_devil_release devil_release;
+    void *devil_release_context;
+    gh_enemy_devil_player_grab devil_player_grab;
+    void *devil_grab_context;
 } gh_enemy_ems_bindings;
 
 /* The prefix already owns the stop gate, DVD/SE preload, and spawn cursor.
@@ -59,6 +65,7 @@ typedef struct {
     gh_id_base **marker_id;
     struct gh_enemy2ad_init_tail *enemy2ad;
     gh_actor_motion *devil_motion;
+    gh_enemy_entry *devil_entry; /* Same canonical owner; never an enemy202 cast. */
     gh_enemy_hitareas *devil_hitareas;
     gh_enemy_solids *devil_solids;
     gh_game_init_state *init;

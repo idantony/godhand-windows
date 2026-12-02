@@ -33,6 +33,43 @@ static int sound(void*p){context*c=p;gh_audio_status e=gh_audio_startup_load(c->
 }
 static void assets_task(void*p,int32_t arg){context*c=p;(void)arg;c->assets_result=gh_game_assets_0030d5c8(c->bindings.assets,gh_core_save_costume(c->bindings.save));c->assets_returned=1;}
 static void *payload(gh_disc*d,const char*path,size_t*bytes){size_t index;gh_disc_entry e;CHECK(gh_disc_find(d,path,&index)==GH_DISC_OK&&gh_disc_entry_at(d,index,&e)==GH_DISC_OK);void*p=malloc((size_t)e.size);CHECK(p&&gh_disc_read(d,index,0,p,(size_t)e.size)==GH_DISC_OK);*bytes=(size_t)e.size;return p;}
+static void roulette_command(context *c,gh_game_services_scene_view *scene)
+{
+ uint8_t *player=scene->title_player->view.bytes,saved[0x1660];
+ CHECK(player&&scene->title_player->view.size>=sizeof(saved));
+ memcpy(saved,player,sizeof(saved));
+ const int16_t original_room=c->bindings.work->room;
+ const uint32_t flags_b0=c->sound_control.flags_b0,flags_ac=c->sound_control.flags_ac;
+ const uint16_t rooms[]={0x100,0x103,0x104,0x200};
+ for(unsigned i=0;i<sizeof(rooms)/sizeof(rooms[0]);++i){
+  memcpy(player,saved,sizeof(saved));c->bindings.work->room=rooms[i];
+  memset(player+0x698,0,4);memset(player+0x6a0,0,4);memset(player+0x161c,0,4);
+  memcpy(player+0x2f4,&(uint32_t){0x00012b00},4);
+  memcpy(player+0x165c,&(uint32_t){1},4);memcpy(player+0x640,&(uint32_t){1},4);
+  c->sound_control.flags_b0=flags_b0|0x400000u;c->sound_control.flags_ac=flags_ac|0x400000u;
+  uint32_t frontier;
+  CHECK(!gh_game_services_roulette_command_00125f38(c->services,14,&frontier)&&!frontier);
+  CHECK(!memcmp(player+0x2f4,&(uint32_t){0x2300},4)&&
+        !memcmp(player+0x165c,&(uint32_t){0},4)&&
+        !memcmp(player+0x54c,&(uint32_t){0x41f00000},4)&&player[0x648]==0x5a&&
+        !(c->sound_control.flags_b0&0x400000u)&&!(c->sound_control.flags_ac&0x400000u));
+ }
+ for(unsigned trial=0;trial<8;++trial){
+  memcpy(player,saved,sizeof(saved));c->bindings.work->room=trial==1?0x101:0x100;
+  memset(player+0x698,0,4);memset(player+0x6a0,0,4);memset(player+0x161c,0,4);
+  memcpy(player+0x2f4,&(uint32_t){0x00012b00},4);
+  if(trial>=2&&trial<=5)++player[0x2f4+trial-2];
+  if(trial>=6)memcpy(player+(trial==6?0x698:0x6a0),&(uint32_t){1},4);
+  uint8_t before[0x1660];memcpy(before,player,sizeof(before));
+  uint32_t frontier;
+  CHECK(gh_game_services_roulette_command_00125f38(c->services,trial?14:3,&frontier)==GH_SCENE_STEP_UNSUPPORTED&&
+        frontier==(trial==6?0x12ac28u:trial==7?0x12b928u:0x125f38u)&&
+        !memcmp(before,player,sizeof(before)));
+ }
+ memcpy(player,saved,sizeof(saved));c->bindings.work->room=original_room;
+ c->sound_control.flags_b0=flags_b0;c->sound_control.flags_ac=flags_ac;
+ puts("PASS original Roulette14 native R100/R103/R104/R200 handoff and eight unchanged rejection cases");
+}
 int main(int argc,char**argv){
  gh_disc*disc;CHECK(argc==2&&gh_disc_open(argv[1],&disc)==GH_DISC_OK);size_t core_bytes,language_bytes;
  void*core=payload(disc,"etc/core.bin",&core_bytes),*language=payload(disc,"etc/core_usa.bin",&language_bytes);gh_bundle bundle;gh_bundle_entry idd;
@@ -59,6 +96,7 @@ int main(int argc,char**argv){
   CHECK(snapshot.frontier==0&&snapshot.cockpit_ready&&snapshot.id_entries==443&&snapshot.id_runs==40&&!snapshot.scenario_active&&snapshot.room_loaded&&snapshot.room_pools_ready);
   gh_game_services_scene_view scene;CHECK(gh_game_services_get_scene_view(c.services,&scene)==GH_SERVICES_OK);
   CHECK(scene.root->assets==&assets&&scene.root->init==init&&scene.root->children==&children&&scene.root->loop==&loop);
+  roulette_command(&c,&scene);
   CHECK(scene.scenario->records!=records&&scene.scenario->count==16&&scene.scenario_threads!=threads&&scene.scenario_bytes[0x14]==0xa5);
   CHECK(!em_set_first_byte&&scene.module->bound&&scene.module->hook4.kind==GH_SCENE_HOOK_ABSENT&&scene.module->hook8.kind==GH_SCENE_HOOK_NATIVE&&scene.module->hook12.kind==GH_SCENE_HOOK_NATIVE);
   CHECK(scene.title_player->ready&&scene.title_player->view.alias_f0==scene.title_player->view.bytes+0xb0&&scene.scene_tables->actors_ready&&!scene.collision_solids->unit_head);

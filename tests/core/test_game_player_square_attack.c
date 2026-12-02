@@ -22,9 +22,13 @@ typedef struct {
  gh_actor_motion_bindings bindings;
  unsigned begins,sounds;
  int block;
- unsigned triangle,alias;
+ unsigned triangle,alias,style3;
  uint32_t expected_start,expected_blend;
 } bridge;
+static gh_player_init_status capture_motion(void*ctx,const gh_player_motion_request*r,uint32_t*f)
+{
+ *(gh_player_motion_request*)ctx=*r;*f=0x2a8578;return GH_PLAYER_INIT_UNSUPPORTED;
+}
 static gh_player_init_status begin_motion(void*ctx,const gh_player_motion_request*r,uint32_t*f)
 {
  bridge *b=ctx;
@@ -32,7 +36,8 @@ static gh_player_init_status begin_motion(void*ctx,const gh_player_motion_reques
  if(b->alias==2)C(r->start_frame_bits==b->expected_start&&r->blend_frames==b->expected_blend);
  else if(b->alias)C(r->start_frame_bits==0x3f800000u);
  else if(b->triangle)C(r->motion_offset==word(r->resource+0x110)&&
-    r->sequence_candidate_offset==word(r->resource+0x118)&&r->start_frame_bits==0x40a00000u&&r->blend_frames==7&&
+    r->sequence_candidate_offset==word(r->resource+0x118)&&r->start_frame_bits==0x40a00000u&&
+    r->blend_frames==(b->style3?5u:7u)&&
     r->flags==0x40&&r->release_previous_sequence);
  else C(r->motion_offset==0x955a0&&r->sequence_candidate_offset==0x96520&&
    !r->start_frame_bits&&r->blend_frames==7&&r->flags==0x40&&r->release_previous_sequence);
@@ -58,7 +63,8 @@ static gh_actor_motion_status sound(void *context,const gh_motion_sound_request 
  C(r->actor==&b->bindings.model->root&&r->model==b->bindings.model&&!r->part);
  if(b->alias==2){++b->sounds;*handle=17;return GH_ACTOR_MOTION_OK;}
  if(b->triangle){
-  C(num(b->bindings.model->root.bytes+0x430)==(b->sounds?12.0f:8.0f)); C(r->bank==0&&r->program==(b->sounds?243:203));
+  C(num(b->bindings.model->root.bytes+0x430)==(b->sounds?12.0f:8.0f));
+  C(r->bank==0&&r->program==(b->sounds?243:203));
   ++b->sounds;*handle=17;return GH_ACTOR_MOTION_OK;
  }
  C(r->bank==0&&r->program==(b->sounds<2?203:24));
@@ -339,7 +345,8 @@ int main(int argc,char**argv){
   }
 
   const unsigned triangle=mode>=4;
-  backend.triangle=triangle;
+  backend.triangle=triangle;backend.style3=mode>=8;
+  memcpy(raw+0x5f2,&(uint16_t){backend.style3?3:0},2);
   if(triangle){
    int selected;
    raw[0x622]=3;
@@ -359,6 +366,37 @@ int main(int argc,char**argv){
   C(!fesetround(modes[mode%4])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
   C(gh_player_square_attack_begin_00126918(&call,&bindings)==GH_PLAYER_FRAME_UNSUPPORTED&&
     call.frontier==0x2a8578&&call.stage==1&&backend.begins==1&&!raw[0x5e0]);
+  if(triangle){
+   /* The selected hit sides identify skill29 before saved5E8 changes.
+    * Test both original style blends and reject malformed native seeks. */
+   const uint32_t state=word(raw+0x2f4),cursor=word(raw+0x5e0);
+   const uint32_t blend=backend.style3?5:7;
+   gh_player_motion_request captured={0};
+   gh_player_frame_bindings style_bindings=bindings;
+   style_bindings.initialize_motion=capture_motion;style_bindings.motion_context=&captured;
+   memcpy(raw+0x5f2,&(uint16_t){3},2);
+   gh_player_square_attack style_call={0};
+   C(gh_player_square_attack_begin_00126918(&style_call,&style_bindings)==GH_PLAYER_FRAME_UNSUPPORTED);
+   C(captured.start_frame_bits==0x40a00000u&&captured.blend_frames==5&&
+      captured.sequence_candidate_offset==word(pl+0x11c));
+   memcpy(raw+0x2f4,&(uint32_t){0xb00},4);
+   C(gh_actor_motion_seek_start(&backend.bindings,0x40a00000u,5,0x40));
+   C(!gh_actor_motion_seek_start(&backend.bindings,0x40a00000u,7,0x40));
+   memcpy(raw+0x5f2,&(uint16_t){0},2);
+   C(gh_actor_motion_seek_start(&backend.bindings,0x40a00000u,blend,0x40));
+   memcpy(raw+0x5e0,&(uint32_t){3},4);
+   C(gh_actor_motion_seek_start(&backend.bindings,0x40a00000u,blend,0x40));
+   C(!gh_actor_motion_seek_start(&backend.bindings,0x40800000u,blend,0x40));
+   C(!gh_actor_motion_seek_start(&backend.bindings,0x40a00000u,backend.style3?7:5,0x40));
+   C(!gh_actor_motion_seek_start(&backend.bindings,0x40a00000u,blend,0));
+   memcpy(raw+0x1674,&(uint32_t){7},4);
+   C(!gh_actor_motion_seek_start(&backend.bindings,0x40a00000u,blend,0x40));
+   memcpy(raw+0x1674,&(uint32_t){0x12},4);
+   raw[0x2f6]=1;C(!gh_actor_motion_seek_start(&backend.bindings,0x40a00000u,blend,0x40));
+   const size_t size=model.root.size;model.root.size=0x1683;
+   raw[0x2f6]=0;C(!gh_actor_motion_seek_start(&backend.bindings,0x40a00000u,blend,0x40));
+   model.root.size=size;memcpy(raw+0x2f4,&state,4);memcpy(raw+0x5e0,&cursor,4);
+  }
   gh_player_frame_status e=gh_player_square_attack_begin_00126918(&call,&bindings);
   if(e)fprintf(stderr,"Begin %d frontier %X native %X detail %X\n",e,call.frontier,backend.motion.frontier,backend.motion.detail);
   C(!e&&call.stage==2&&raw[0x5e0]==1&&raw[0x434]==0x40&&word(raw+0x1668)==(triangle?12u:3u)&&
@@ -370,7 +408,8 @@ int main(int argc,char**argv){
      backend.motion.sequence_offset,backend.motion.motion.frames);
   C(backend.motion.motion.frames==(triangle?49u:19u)&&backend.motion.sequence_valid&&
     backend.motion.sequence_offset==(triangle?word(pl+0x118):0x96520u)&&!memcmp(raw+0x310,raw+0x320,12));
-  C(num(raw+0x430)==(triangle?5.0f:0.0f)&&num(raw+0x438)==7.0f); unsigned strike_frames=0;int moved=0;
+  C(num(raw+0x430)==(triangle?5.0f:0.0f)&&num(raw+0x438)==(backend.style3?5.0f:7.0f));
+  unsigned strike_frames=0;int moved=0;
   for(unsigned i=0;i<(triangle?20u:10u);i++){
    float before=num(raw+0x430);
    gh_actor_motion_status step=gh_actor_motion_step_00157c18(&backend.motion,rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);

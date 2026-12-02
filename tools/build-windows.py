@@ -180,8 +180,10 @@ def main():
         obj = build / (name + ".o")
         driver = c_driver(compiler)
         if args.target in ("startup-qa", "startup-cpu-qa") and name in (
-                "startup_host", "game_services", "video_player", "game_enemy_move", "game_enemy_damage",
-                "game_player_frame", "game_om_frame", "audio_events"):
+            "startup_host", "game_services", "video_player", "game_enemy_move",
+            "game_enemy_damage", "game_player_frame", "game_om_frame", "se_voice", "audio_events",
+            "game_effect_create", "game_room_death_dispatch", "game_enemy_ems",
+        ):
             driver += ["-DGH_NATIVE_STARTUP_QA=1"]
         compile_object("compile-" + name, driver + ["-c", source, "-o", obj], source, obj)
         return obj

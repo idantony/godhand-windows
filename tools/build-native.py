@@ -303,6 +303,7 @@ def main():
         ("game-enemy-r200-live-recoil", "tests/core/test_game_enemy_r200_live_recoil.c", "none"),
         ("game-enemy-first-damage", "tests/core/test_game_enemy_first_damage.c", "iso"),
         ("game-enemy-r104-ordinary", "tests/core/test_game_enemy_r104_ordinary.c", "iso"),
+        ("game-enemy-motion", "tests/core/test_game_enemy_motion.c", "iso"),
         ("game-enemy-2ad", "tests/core/test_game_enemy_2ad.c", "iso"),
         ("game-enemy-weapon", "tests/core/test_game_enemy_weapon.c", "iso"),
         ("r003-om382", "tests/core/test_r003_om382.c", "both"),
@@ -646,7 +647,7 @@ def main():
 
     def compile_extra_test(test):
         name, source, _ = test
-        if name == "se-adx-sequence":
+        if name in ("se-adx-sequence", "game-enemy-6b-sound"):
             transport = [recording_sequence_voice_object]
         elif name == "game-registered-seq-a0":
             transport = [recording_a0_voice_object]
@@ -736,7 +737,7 @@ def main():
             functions = ("play", "active", "stop", "voice_gain", "voice_pitch_ratio")
             symbols = ["-Dgh_audio_output_" + name + "=__wrap_gh_audio_output_" + name
                        for name in functions]
-            if recorded - {"se-adx-sequence", "game-registered-seq-a0"}:
+            if recorded - {"se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0"}:
                 compile_object("compile-se-voice-recording-transport",
                                "src/core/se_voice.c", recording_voice_object, symbols)
             if "game-registered-seq-a0" in recorded:
@@ -745,7 +746,7 @@ def main():
                 compile_object("compile-se-voice-a0-data-boundary", "src/core/se_voice.c",
                                recording_a0_voice_object,
                                [*symbols, *("-D" + name + "=__wrap_" + name for name in boundary_symbols)])
-            if "se-adx-sequence" in recorded:
+            if recorded.intersection(("se-adx-sequence", "game-enemy-6b-sound")):
                 compile_object("compile-se-voice-recording-sequence", "src/core/se_voice.c",
                                recording_sequence_voice_object,
                                [*symbols,
@@ -762,11 +763,11 @@ def main():
         artifacts = {output / "windows-public-headers.o", native_archive, *objects.values()}
         artifacts.update(command[0] for _, command in focused_commands)
         artifacts.update(Path(entry["path"]) for entry in manifest["response_files"])
-        if recorded - {"se-adx-sequence", "game-registered-seq-a0"}:
+        if recorded - {"se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0"}:
             artifacts.add(recording_voice_object)
         if "game-registered-seq-a0" in recorded:
             artifacts.add(recording_a0_voice_object)
-        if "se-adx-sequence" in recorded:
+        if recorded.intersection(("se-adx-sequence", "game-enemy-6b-sound")):
             artifacts.add(recording_sequence_voice_object)
         finish_build("focused-passed", artifacts)
         return

@@ -56,6 +56,10 @@ typedef gh_actor_motion_status (*gh_enemy202_player_grab)(void *,const gh_enemy_
 typedef gh_actor_motion_status (*gh_enemy202_devil_spawn)(void *,const gh_enemy_actor *,
     const gh_enemy_request *,uint32_t *);
 typedef gh_actor_motion_status (*gh_enemy202_death_release)(void *,const gh_enemy_actor *,uint32_t *);
+typedef gh_actor_motion_status (*gh_enemy_devil_release)(void *,const gh_enemy_entry *,uint32_t *);
+typedef gh_actor_motion_status (*gh_enemy_devil_player_grab)(void *,const gh_enemy_entry *,unsigned,uint32_t *);
+typedef gh_actor_motion_status (*gh_enemy_devil_item_drop)(void *,gh_om_box_item_drop *,
+    const gh_title_player_view *,uint16_t,uint32_t *);
 typedef gh_actor_motion_status (*gh_enemy202_item_drop)(void *,gh_om_box_item_drop *,const gh_enemy_actor *,uint16_t,uint32_t *);
 
 typedef struct {
@@ -107,6 +111,7 @@ typedef struct {
     uint16_t reaction_resource_offset;
     gh_motion_sound_request reaction_sound;
     gh_enemy_recovery_call recovery;
+    float reaction_ray_from[4],reaction_ray_to[4];
     gh_enemy_ema2_damage_call near_damage;
     gh_enemy_ema2_hit_sound near_sound;
     void *near_sound_context;
@@ -115,6 +120,8 @@ typedef struct {
     gh_enemy_request death_transform_request;
     gh_enemy202_player_grab player_grab;
     void *player_grab_context;
+    gh_enemy_devil_player_grab devil_player_grab;
+    void *devil_grab_context;
     gh_game_action_buttons *grab_buttons;
     gh_enemy202_devil_spawn devil_spawn;
     void *devil_spawn_context;
@@ -125,6 +132,10 @@ typedef struct {
     uint16_t death_item;
     uint8_t death_fade_phase;
     gh_om_box_item_drop death_drop;
+    gh_enemy_devil_item_drop devil_item_spawn;
+    void *devil_item_context;
+    gh_enemy_devil_release devil_release;
+    void *devil_release_context;
     gh_enemy202_item_drop death_item_spawn;
     void *death_item_context;
     gh_effect_create_call death_effect_create, ambient_light_effect, stun_effect_create, blowaway_effect;

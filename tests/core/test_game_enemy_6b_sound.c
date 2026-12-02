@@ -6,6 +6,7 @@
 #include "game_enemy_ems.h"
 #include "game_scene_tables.h"
 #include "game_ray_query.h"
+#include "adx.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,27 +16,47 @@ static uint8_t *read_file(gh_disc*d,const char*p,size_t*n){size_t i;gh_disc_entr
 typedef struct {gh_sound_scene*s;gh_bundle*b;gh_boot_work*w;gh_dvd_jobs*d;gh_heap*h;gh_task_threads*t;int done;} loader;
 static void load(void*p,int32_t unused){loader*l=p;(void)unused;C(!gh_sound_scene_initialize_002cabe8(l->s,l->b,l->w,l->d,l->h,l->t));l->done=1;}
 static void store(void*p,float f){memcpy(p,&f,4);}
+static uint32_t word(const void *p){uint32_t value;memcpy(&value,p,4);return value;}
 /* GNU link wrapping records calls from unchanged production se_voice.
  * No implementation here initializes a device or claims samples played. */
-typedef struct {float left,right;size_t frames;int live;} recorded_voice;
-static recorded_voice submitted[48];
+typedef struct {float left,right;size_t frames;int live;unsigned channels;uint64_t hash;} recorded_voice;
+static recorded_voice submitted[256];
 static unsigned submissions,gain_updates,stops,pitch_updates;
 static char command_order[256];
 static unsigned command_count;
 static uint16_t latest_target,latest_submitted;
 static max_align_t transport;
-gh_voice_status __wrap_gh_audio_output_play(gh_audio_output *output,const gh_adpcm_pcm *pcm,
- uint32_t rate,float left,float right,uint32_t *handle)
+static uint64_t pcm_hash(const int16_t *pcm,size_t count)
+{
+ uint64_t hash=UINT64_C(14695981039346656037);
+ for(size_t i=0;i<count;++i){
+  const uint16_t sample=(uint16_t)pcm[i];
+  hash=(hash^(sample&255u))*UINT64_C(1099511628211);
+  hash=(hash^(sample>>8))*UINT64_C(1099511628211);
+ }
+ return hash;
+}
+static gh_voice_status record_pcm(gh_audio_output *output,const gh_adpcm_pcm *pcm,
+ uint32_t rate,float left,float right,uint32_t *handle,unsigned channels)
 {
  C(output==(gh_audio_output *)&transport&&pcm&&pcm->samples&&pcm->frames&&rate==48000);
  C(submissions<sizeof(submitted)/sizeof(submitted[0])&&left>=0&&right>=0);
  size_t nonzero=0;
- for(size_t i=0;i<pcm->frames;++i)nonzero+=pcm->samples[i]!=0;
+ for(size_t i=0;i<pcm->frames*channels;++i)nonzero+=pcm->samples[i]!=0;
  C(nonzero>0);
- submitted[submissions]=(recorded_voice){left,right,pcm->frames,1};
+ submitted[submissions]=(recorded_voice){left,right,pcm->frames,1,channels,pcm_hash(pcm->samples,pcm->frames*channels)};
  *handle=++submissions;
  return GH_VOICE_OK;
 }
+gh_voice_status __wrap_gh_audio_output_play(gh_audio_output *output,const gh_adpcm_pcm *pcm,
+ uint32_t rate,float left,float right,uint32_t *handle)
+{return record_pcm(output,pcm,rate,left,right,handle,1);}
+gh_voice_status __wrap_gh_audio_output_play_stereo(gh_audio_output *output,const gh_adpcm_pcm *pcm,
+ uint32_t rate,float left,float right,uint32_t *handle)
+{return record_pcm(output,pcm,rate,left,right,handle,2);}
+gh_voice_status __wrap_gh_audio_output_play_q12(gh_audio_output *output,const gh_adpcm_pcm *pcm,
+ uint16_t pitch,float left,float right,uint32_t *handle)
+{C(pitch&&!pcm->loop_frames);return record_pcm(output,pcm,48000,left,right,handle,1);}
 gh_voice_status __wrap_gh_audio_output_active(gh_audio_output *output,uint32_t handle,
  int *active,uint64_t *played)
 {
@@ -85,6 +106,150 @@ static void check_program(gh_audio_registry *registry,int16_t bank,int16_t progr
  for(size_t block=0;block<pcm.source_bytes;block+=16)
   C(tail.data[block+1]==(block+16==pcm.source_bytes?1:0));
  gh_audio_pcm_release(&pcm);
+}
+
+/* Select the original AFD row independently of the attached voice's clip
+ * lookup, then compare the complete decoded stereo PCM at the transport. */
+static uint64_t core_sequence_hash(gh_audio_registry *registry,gh_disc *disc,
+ const uint8_t *elf,size_t elf_size,unsigned row,unsigned member,uint32_t frames)
+{
+ gh_sound_span afd;uint64_t offset,bytes;
+ C(!gh_audio_external_sample(registry,0,(int16_t)row,&afd,&offset,&bytes)&&afd.size==32&&
+   afd.data[0]==row&&!afd.data[1]&&afd.data[2]==member&&!afd.data[3]);
+ size_t index;C(!gh_disc_find(disc,"se/core.afs",&index));
+ uint8_t *encoded=malloc((size_t)bytes);C(encoded&&!gh_disc_read(disc,index,offset,encoded,(size_t)bytes));
+ gh_adx_key key;gh_adx_decoder *decoder;gh_adx_info info;
+ C(!gh_adx_key_from_elf(elf,elf_size,&key)&&!gh_adx_open(encoded,(size_t)bytes,&key,&decoder)&&
+   !gh_adx_inspect(decoder,&info)&&info.channels==2&&info.sample_rate==48000&&info.sample_count==frames);
+ int16_t *pcm=malloc((size_t)frames*2*sizeof(*pcm));size_t decoded;
+ C(pcm&&!gh_adx_decode(decoder,pcm,frames,&decoded)&&decoded==frames);
+ const uint64_t hash=pcm_hash(pcm,(size_t)frames*2);
+ free(pcm);gh_adx_close(decoder);free(encoded);return hash;
+}
+
+static void check_original_ses_row(gh_audio_registry *registry,const uint8_t *ses,
+ size_t bytes,int16_t bank,int16_t program)
+{
+ C(bytes>=0x30&&!memcmp(ses,"SES\0",4));
+ const uint32_t programs=word(ses+0x10),samples=word(ses+0x20);
+ C(programs+8u<=bytes&&samples<=bytes&&(unsigned)program<word(ses+programs));
+ const size_t row_offset=programs+word(ses+programs+4)+(size_t)program*48;
+ C(row_offset+48<=bytes);
+ uint8_t actual[48],expected[48];memcpy(expected,ses+row_offset,48);
+ memcpy(expected,&(uint32_t){(uint32_t)(uint16_t)program<<16|(uint16_t)bank},4);
+ C(!gh_audio_get_program(registry,bank,program,0,actual)&&!memcmp(actual,expected,48));
+ const unsigned slot=expected[4]|(unsigned)expected[5]<<8;
+ gh_sound_span sample,tail;
+ C((size_t)samples+(slot+1u)*16<=bytes&&!gh_audio_sample_at(registry,bank,(int16_t)slot,&sample,&tail)&&
+   sample.size==16&&!memcmp(sample.data,ses+samples+slot*16,16));
+}
+
+/* Supply the public attached-voice environment from the real loaded control.
+ * The complete replay resolves EM00 to bank8; this isolated registry fixture
+ * commits the original SES there without inventing the preceding load order. */
+static gh_voice_status registry_probe(void *opaque,const float *position,int check_seh,
+ gh_se_attached_environment *out,uint32_t *frontier)
+{
+ gh_actor_attached_sound *s=opaque;gh_sound_control *c=s->b.control;
+ C(s->bound&&c->initialized&&s->b.scene->ready&&position);
+ if(check_seh)C(!s->b.scene->seh.bytes&&!s->b.scene->seh.size);
+ const uint8_t *work=(const uint8_t *)s->b.work;
+ *out=(gh_se_attached_environment){.system_flags_5e4=word(work+0x5e4),.game_flags_5d8=word(work+0x5d8),
+   .debug58c=(int32_t)word(work+0x58c),.gain64_bits=s->b.scene->ratios60[1],.se_level_q8=0x5a00,
+   .output_mode=c->output_mode,.listener_mode110=c->listener_mode110,
+   .sound_flags_ac=&c->flags_ac,.sound_flags_b0=&c->flags_b0,.scene_tables=s->scene_tables};
+ memcpy(out->listener_position_c0,c->listener_position_c0,sizeof(out->listener_position_c0));
+ memcpy(out->listener_matrix_d0,c->listener_matrix_d0,sizeof(out->listener_matrix_d0));
+ *frontier=0;return GH_VOICE_OK;
+}
+
+static gh_voice_status registry_random(void *opaque,uint32_t *out,uint32_t *frontier)
+{
+ gh_actor_attached_sound *s=opaque;*frontier=0;
+ return gh_game_mt_next_0030f348(s->b.random,out)?GH_VOICE_ARGUMENT:GH_VOICE_OK;
+}
+
+static gh_actor_motion_status registry_motion(gh_actor_attached_sound *s,
+ const gh_motion_sound_request *request,uint32_t *handle,uint32_t *frontier)
+{
+ const gh_voice_status status=gh_se_voice_request_attached(s->b.voices,s,request,request->model,
+   -1,request->bank,request->program,0,0,registry_probe,s,registry_random,s,handle);
+ *frontier=gh_se_voice_frontier(s->b.voices);
+ return status==GH_VOICE_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:
+   status?GH_ACTOR_MOTION_CALLEE:GH_ACTOR_MOTION_OK;
+}
+
+typedef struct {
+ gh_disc *disc;gh_audio_registry *registry;gh_se_voice_engine *voices;
+ gh_actor_attached_sound *source;gh_actor_attached_sound_bindings *bindings;
+ gh_game_scene_tables *tables;gh_boot_work *work;gh_game_mt *random;
+} wave_audio_fixture;
+
+/* Same CORE121 descriptor, exercised with each real MD/TM3 resource owner. */
+static void check_r100_wave_voice(wave_audio_fixture *f,gh_game_title_player *actor,
+ gh_enemy_model *model,unsigned dependency,unsigned stamp)
+{
+ const gh_title_player_view saved_view=actor->view,saved_root=model->model.root;
+ uint8_t *raw=actor->view.bytes,*saved=malloc(actor->view.size);C(saved);
+ memcpy(saved,raw,actor->view.size);
+ size_t bytes;uint8_t *ses=read_file(f->disc,"se/core.ses",&bytes);
+ check_original_ses_row(f->registry,ses,bytes,0,0x121);
+ gh_sound_span sample,tail;C(!gh_audio_sample_at(f->registry,0,147,&sample,&tail)&&sample.size==16&&
+   word(sample.data)==0x176d0&&word(sample.data+4)==20000&&word(sample.data+8)==0x5fc080ff);
+ gh_adpcm_pcm pcm={0};C(!gh_audio_decode_ps_adpcm(tail.data,tail.size,&pcm)&&pcm.frames);
+ const size_t raw_frames=pcm.frames;gh_audio_pcm_release(&pcm);
+ for(unsigned trial=0;trial<18;++trial){
+  actor->view=saved_view;model->model.root=saved_root;memcpy(raw,saved,actor->view.size);f->work->room=0x100;
+  memcpy(raw+0x2fe,&(uint16_t){dependency==0x220?0x220u:0x202u},2);
+  memcpy(raw+0x564,&dependency,4);memcpy(raw+0x640,&(uint16_t){stamp},2);
+  raw[0x1650]=0;memcpy(raw+0x16c4,&(uint32_t){0},4);
+  memcpy(raw+0x2f4,&(uint32_t){0x0101},4);memcpy(raw+0x17b4,&(uint32_t){5},4);
+  memcpy(raw+0x54a,&(uint16_t){1},2);store(raw+0x5a8,1);
+  if(trial==3)f->work->room=0x105;
+  if(trial==4)memcpy(raw+0x640,&(uint16_t){stamp-1},2);
+  if(trial==5)memcpy(raw+0x564,&(uint32_t){0x201},4);
+  if(trial==6)raw[0x1650]=1;
+  if(trial==7)memcpy(raw+0x16c4,&(uint32_t){6},4);
+  if(trial==8)memcpy(raw+0x2f4,&(uint32_t){0x1101},4);
+  if(trial==9)raw[0x2f6]=1;
+  if(trial==10)raw[0x2f7]=1;
+  if(trial==11)memcpy(raw+0x17b4,&(uint32_t){3},4);
+  if(trial==12)memcpy(raw+0x2fe,&(uint16_t){dependency==0x220?0x202u:0x220u},2);
+  if(trial==13)model->model.root.original_vtable214=0x41d220;
+  if(trial==14)actor->view.size=model->model.root.size=0x17b7;
+  if(trial==15)memcpy(raw+0x214,&(uint32_t){0x4479c0},4);
+  if(trial==16)raw[0x2f6]=2;
+  C(!gh_actor_attached_sound_bind(f->source,f->bindings)&&
+    !gh_actor_attached_sound_bind_scene_tables(f->source,f->tables));
+  if(trial==2||trial==17)memcpy((uint8_t *)sample.data,&(uint32_t){0x176e0},4);
+  gh_motion_sound_request cue={.model=&model->model,.actor=&actor->view,.bank=0,.program=0x121};
+  uint32_t handle=0,frontier=0;const unsigned before=submissions;const gh_game_mt expected=*f->random;
+  gh_actor_motion_status status=gh_actor_attached_sound_motion(f->source,&cue,&handle,&frontier);
+  if(trial>=3&&trial<=16){
+   C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x2cbf78&&submissions==before);
+  }else if(trial==17){
+   C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x35fc&&submissions==before);
+  }else{
+   if(trial==2){
+    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x35fc&&submissions==before);
+    memcpy((uint8_t *)sample.data,&(uint32_t){0x176d0},4);
+    C(!gh_actor_attached_sound_motion(f->source,&cue,&handle,&frontier)&&handle&&!frontier);
+   }else C(!status&&handle&&!frontier);
+   uint32_t duplicate=99;C(!gh_actor_attached_sound_motion(f->source,&cue,&duplicate,&frontier)&&!duplicate&&!frontier);
+   if(trial==1)raw[0x2f6]=1;
+   C(!gh_se_voice_update(f->voices));gh_se_voice_info info;
+   C(!gh_se_voice_query(f->voices,handle,&info)&&info.native_voice&&!info.pending&&
+     info.bank==0&&info.program==0x121&&info.sample_slot==147&&info.rate==20000&&info.adsr2==0x5fc0&&
+     submissions==before+1&&submitted[before].channels==1&&submitted[before].frames>raw_frames);
+   printf("R100 wave dep%03X stamp%u CORE121 raw%zu PCM%zu hash%016llX\n",
+      dependency,stamp,raw_frames,submitted[before].frames,(unsigned long long)submitted[before].hash);
+  }
+  memcpy((uint8_t *)sample.data,&(uint32_t){0x176d0},4);
+  C(!memcmp(f->random,&expected,sizeof(expected)));
+  C(!gh_actor_attached_sound_abort(f->source)&&stops==submissions&&!model->model.sound_borrowers);
+ }
+ actor->view=saved_view;model->model.root=saved_root;memcpy(raw,saved,actor->view.size);
+ f->work->room=0x100;free(saved);free(ses);
 }
 
 int main(int argc,char **argv)
@@ -221,6 +386,267 @@ int main(int argc,char **argv)
  }
  C(!gh_actor_attached_sound_abort(&source)&&submissions==3&&stops==3);
 
+ /* Actual tick8768 stamp31 resolves logical bank1/local10 to EM00 bank8.
+  * This is audio frontier coverage, not acceptance of the HP0 player route. */
+ size_t grab_ses_size;uint8_t *grab_ses=read_file(disc,"se/em00.ses",&grab_ses_size);
+ gh_sound_span unused_view;
+ C(gh_audio_bank_views(registry,8,&unused_view,&unused_view,&unused_view,&unused_view)==GH_AUDIO_NOT_FOUND);
+ gh_audio_token grab_token;
+ C(!gh_audio_commit_se(registry,8,grab_ses,grab_ses_size,&grab_token)&&gh_audio_token_complete(registry,grab_token));
+ check_original_ses_row(registry,grab_ses,grab_ses_size,8,0x10);
+ gh_sound_span grab_sample,grab_tail,grab_programs,grab_sys,grab_bytes,grab_afd;
+ C(!gh_audio_sample_at(registry,8,12,&grab_sample,&grab_tail)&&grab_sample.size==16&&
+   word(grab_sample.data)==0x131a0&&word(grab_sample.data+4)==11025&&
+   word(grab_sample.data+8)==0x5fcb80ff&&!word(grab_sample.data+12));
+ C(!gh_audio_bank_views(registry,8,&grab_programs,&grab_sys,&grab_bytes,&grab_afd));
+ const size_t grab_row_offset=word(grab_programs.data+4)+0x10u*48;
+ C(grab_row_offset+48<=grab_programs.size);
+ uint8_t *grab_row=(uint8_t *)grab_programs.data+grab_row_offset,grab_original_row[48];
+ memcpy(grab_original_row,grab_row,48);
+ const gh_title_player_view grab_original_view=enemy.view,grab_original_root=model.model.root;
+ uint8_t *grab_actor=enemy.view.bytes,*grab_saved_actor=malloc(enemy.view.size);
+ C(grab_saved_actor);memcpy(grab_saved_actor,grab_actor,enemy.view.size);
+ for(unsigned trial=0;trial<18;++trial){
+  work.room=0x100;enemy.view=grab_original_view;model.model.root=grab_original_root;
+  memcpy(grab_actor,grab_saved_actor,enemy.view.size);
+  memcpy(grab_actor+0x2fe,&(uint16_t){0x202},2);memcpy(grab_actor+0x564,&(uint32_t){0x200},4);
+  memcpy(grab_actor+0x640,&(uint16_t){31},2);grab_actor[0x1650]=0;
+  memcpy(grab_actor+0x16c4,&(uint32_t){0},4);memcpy(grab_actor+0x2f4,&(uint32_t){0x00016c00},4);
+  memcpy(grab_actor+0x16d4,&(uint32_t){0x08000000},4);
+  if(trial==4)work.room=0x105;
+  if(trial==5)memcpy(grab_actor+0x640,&(uint16_t){30},2);
+  if(trial==6)memcpy(grab_actor+0x564,&(uint32_t){0x202},4);
+  if(trial==7)grab_actor[0x1650]=1;
+  if(trial==8)memcpy(grab_actor+0x16c4,&(uint32_t){6},4);
+  if(trial==9)memcpy(grab_actor+0x2f4,&(uint32_t){0x00016b00},4);
+  if(trial==10)grab_actor[0x2f6]=0;
+  if(trial==11)grab_actor[0x2f7]=1;
+  if(trial==12)memcpy(grab_actor+0x16d4,&(uint32_t){0x08000001},4);
+  if(trial==13)memcpy(grab_actor+0x2fe,&(uint16_t){0x201},2);
+  if(trial==14)model.model.root.original_vtable214=0x41d220;
+  if(trial==15)model.model.root.size=enemy.view.size=0x16d7;
+  if(trial==2)memcpy((uint8_t *)grab_sample.data,&(uint32_t){0x131b0},4);
+  if(trial==3||trial==16)grab_row[10]=1;
+  if(trial==17)grab_row[12]=1;
+  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+  gh_motion_sound_request cue={.model=&model.model,.actor=&enemy.view,.bank=8,.program=0x10};
+  uint32_t handle=0,frontier=0;const unsigned before=submissions;expected=random;
+  gh_actor_motion_status status=registry_motion(&source,&cue,&handle,&frontier);
+  if(trial>=4){
+   if(status!=GH_ACTOR_MOTION_UNSUPPORTED||handle||frontier!=0x2cbf78)
+    fprintf(stderr,"stamp31 trial%u status%u handle%u frontier%08X\n",trial,(unsigned)status,handle,frontier);
+   C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x2cbf78&&submissions==before);
+  }else{
+   if(trial==2){
+    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x35fc&&submissions==before);
+    memcpy((uint8_t *)grab_sample.data,&(uint32_t){0x131a0},4);
+    C(!registry_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier);
+   }else if(trial==3){
+    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x2cbf78&&submissions==before);
+    memcpy(grab_row,grab_original_row,48);
+    C(!gh_actor_attached_sound_abort(&source)&&!model.model.sound_borrowers);
+    C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+    C(!registry_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier);
+   }else C(!status&&handle&&!frontier);
+   uint32_t duplicate=99;
+   C(!registry_motion(&source,&cue,&duplicate,&frontier)&&!duplicate&&!frontier);
+   if(trial==1){
+    control.listener_mode110=2;
+    C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2cf058&&submissions==before);
+    control.listener_mode110=1;
+   }
+   C(!gh_se_voice_update(voices));gh_se_voice_info info;
+   C(!gh_se_voice_query(voices,handle,&info)&&info.bank==8&&info.program==0x10&&
+     !info.pending&&info.native_voice&&info.position_mode==2&&info.sample_slot==12&&info.rate==11025&&
+     info.adsr2==0x5fcb&&submissions==before+1&&submitted[before].frames>24780&&submitted[before].channels==1);
+   printf("R100 stamp31 local10 bank8 sample12 raw24780 PCM%zu hash%016llX pitch%u\n",
+     submitted[before].frames,(unsigned long long)submitted[before].hash,info.pitch_q12);
+  }
+  memcpy(grab_row,grab_original_row,48);
+  C(!memcmp(&random,&expected,sizeof(random)));
+  C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!model.model.sound_borrowers);
+ }
+ enemy.view=grab_original_view;model.model.root=grab_original_root;
+ memcpy(grab_actor,grab_saved_actor,enemy.view.size);work.room=0x100;
+ check_original_ses_row(registry,grab_ses,grab_ses_size,8,0x10);
+ C(!gh_audio_release_bank(registry,8));
+ free(grab_saved_actor);free(grab_ses);
+ puts("PASS actual stamp31 EM00 local10 original SES/PCM, no game MT, duplicate, listener/sample/descriptor retry and 14 identity/descriptor exclusions");
+
+ /* Original Devil234D30 uses fixed EM20 row1D90/SEQ127300, even at rank5.
+  * The sole frame15 CORE82 record has no SEQ or descriptor variation. */
+ size_t devil_data_size,devil_core_size;
+ uint8_t *devil_data=read_file(disc,"em/em20.dat",&devil_data_size),
+   *devil_core=read_file(disc,"se/core.ses",&devil_core_size);
+ C(devil_data_size==1240192&&word(devil_data+0x1d90)==0x124ec0&&word(devil_data+0x1d94)==0x127300&&
+   !memcmp(devil_data+0x127300,"SEQ\0",4)&&word(devil_data+0x12730c)==0x00010020&&
+   !memcmp(devil_data+0x127320,(uint8_t[]){15,0,0x82,0,0,0,0,0,0,0,0,0},12)&&
+   !devil_data[0x127316]&&!devil_data[0x127317]&&devil_data[0x12731c]==1);
+ gh_game_title_player devil_actor={0};gh_enemy_model devil_model={0};
+ C(!gh_enemy202_allocate_003130e0(&devil_actor,heap,&work,&original)&&original);
+ uint8_t *da=devil_actor.view.bytes;
+ memcpy(da+0x2fe,&(uint16_t){0x220},2);memcpy(da+0x564,&(uint32_t){0x220},4);
+ gh_object_view devil_resource={.bytes=devil_data,.kind=0x220,.size=devil_data_size,
+   .file_extent=devil_data_size,.file_extent_known=1};
+ C(!gh_enemy_model_initialize_00208268(&devil_model,&devil_actor.view,&devil_resource,&work,&pools,heap,&fog,
+   GH_STATIC_BINARY32_REFERENCE,&original)&&original);
+ memcpy(devil_actor.view.alias_f0,anchor,sizeof(anchor));store(da+0x5a8,1);
+ check_original_ses_row(registry,devil_core,devil_core_size,0,0x82);
+ gh_sound_span devil_sample,devil_tail,devil_programs,devil_sys,devil_samples,devil_afd;
+ C(!gh_audio_sample_at(registry,0,85,&devil_sample,&devil_tail)&&devil_sample.size==16&&
+   word(devil_sample.data)==0xa3bc0&&word(devil_sample.data+4)==16000&&
+   word(devil_sample.data+8)==0x5fc080ff&&!word(devil_sample.data+12));
+ gh_adpcm_pcm devil_pcm={0};
+ C(!gh_audio_decode_ps_adpcm(devil_tail.data,devil_tail.size,&devil_pcm)&&devil_pcm.frames);
+ const size_t devil_raw_frames=devil_pcm.frames;gh_audio_pcm_release(&devil_pcm);
+ C(!gh_audio_bank_views(registry,0,&devil_programs,&devil_sys,&devil_samples,&devil_afd));
+ const size_t devil_row_offset=word(devil_programs.data+4)+0x82u*48;
+ C(devil_row_offset+48<=devil_programs.size);
+ uint8_t *devil_row=(uint8_t *)devil_programs.data+devil_row_offset,devil_saved_row[48];
+ memcpy(devil_saved_row,devil_row,48);
+ const gh_title_player_view devil_view=devil_actor.view,devil_root=devil_model.model.root;
+ for(unsigned trial=0;trial<20;++trial){
+  work.room=0x100;devil_actor.view=devil_view;devil_model.model.root=devil_root;
+  memcpy(da+0x2fe,&(uint16_t){0x220},2);memcpy(da+0x564,&(uint32_t){0x220},4);
+  memcpy(da+0x640,&(uint16_t){0xff},2);memcpy(da+0x1644,&(uint32_t){0x400000},4);
+  da[0x1650]=0;da[0x1651]=0xff;memcpy(da+0x16c4,&(uint32_t){0},4);
+  memcpy(da+0x2f4,&(uint32_t){0x00014b00},4);
+  if(trial==4)work.room=0x200;
+  if(trial==5)memcpy(da+0x2fe,&(uint16_t){0x202},2);
+  if(trial==6)memcpy(da+0x564,&(uint32_t){0x200},4);
+  if(trial==7)memcpy(da+0x640,&(uint16_t){0xfe},2);
+  if(trial==8)da[0x1650]=1;
+  if(trial==9)memcpy(da+0x16c4,&(uint32_t){6},4);
+  if(trial==10)memcpy(da+0x2f4,&(uint32_t){0x00011500},4);
+  if(trial==11)da[0x2f6]=0;
+  if(trial==12)da[0x2f6]=2;
+  if(trial==13)da[0x2f7]=1;
+  if(trial==14)memcpy(da+0x1644,&(uint32_t){0},4);
+  if(trial==15)da[0x1651]=0;
+  if(trial==16)devil_model.model.root.original_vtable214=0x41d220;
+  if(trial==17)devil_actor.view.size=devil_model.model.root.size=0x16c7;
+  if(trial==2)memcpy((uint8_t *)devil_sample.data,&(uint32_t){0xa3bd0},4);
+  if(trial==3||trial==18)devil_row[10]=1;
+  if(trial==19)devil_row[12]=1;
+  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+  gh_motion_sound_request cue={.model=&devil_model.model,.actor=&devil_actor.view,.bank=0,.program=0x82};
+  uint32_t handle=0,frontier=0;const unsigned before=submissions;expected=random;
+  gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
+  if(trial==2||trial==3)
+   fprintf(stdout,"Devil CORE82 retry trial%u status%u handle%u frontier%08X submissions%u/%u\n",
+     trial,(unsigned)status,handle,frontier,submissions,before);
+  if(trial>=4){
+   if(status||!handle||frontier)
+    fprintf(stderr,"Devil CORE82 trial%u status%u handle%u frontier%08X\n",trial,(unsigned)status,handle,frontier);
+   /* Generic PS-ADPCM may be queued, but an unapproved spatial owner must
+    * fail attached update before any PCM is submitted to the transport. */
+   C(!status&&handle&&!frontier&&submissions==before);
+   C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2cf058&&submissions==before);
+  }else{
+   if(trial==2){
+    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x35fc&&submissions==before);
+    memcpy((uint8_t *)devil_sample.data,&(uint32_t){0xa3bc0},4);
+    C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier);
+   }else if(trial==3){
+    C(!status&&handle&&!frontier&&submissions==before);
+    C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2cf058&&submissions==before);
+    memcpy(devil_row,devil_saved_row,48);
+    C(!gh_actor_attached_sound_abort(&source)&&!devil_model.model.sound_borrowers);
+    C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+    C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier);
+   }else C(!status&&handle&&!frontier);
+   /* CORE82 age byte22 is zero: original repeated requests are not suppressed. */
+   uint32_t second=0;
+   C(!gh_actor_attached_sound_motion(&source,&cue,&second,&frontier)&&second&&second!=handle&&!frontier);
+   if(trial==1){
+    control.listener_mode110=2;
+    C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2cf058&&submissions==before);
+    control.listener_mode110=1;
+   }
+   C(!gh_se_voice_update(voices));gh_se_voice_info info;
+   C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&info.bank==0&&
+     info.program==0x82&&info.sample_slot==85&&info.rate==16000&&info.adsr2==0x5fc0&&
+     submissions==before+2&&submitted[before].frames>devil_raw_frames&&submitted[before].channels==1);
+   printf("R100 Devil4B CORE82 sample85 raw%zu PCM%zu hash%016llX pitch%u\n",devil_raw_frames,
+      submitted[before].frames,(unsigned long long)submitted[before].hash,info.pitch_q12);
+  }
+  memcpy(devil_row,devil_saved_row,48);
+  C(!memcmp(&random,&expected,sizeof(random)));
+  C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!devil_model.model.sound_borrowers);
+ }
+ /* State50 has no direct sound call: the actual EM20 row1D98 SEQ129D40
+  * uses generic mode-zero CORE0C/1D and the existing local4 variation. */
+ devil_actor.view=devil_view;devil_model.model.root=devil_root;work.room=0x100;
+ memcpy(da+0x2fe,&(uint16_t){0x220},2);memcpy(da+0x564,&(uint32_t){0x220},4);
+ memcpy(da+0x640,&(uint16_t){0xff},2);memcpy(da+0x1644,&(uint32_t){0x400000},4);
+ da[0x1650]=0;da[0x1651]=0xff;memcpy(da+0x16c4,&(uint32_t){0},4);
+ memcpy(da+0x2f4,&(uint32_t){0x00015000},4);
+ C(word(devil_data+0x1d98)==0x127340&&word(devil_data+0x1d9c)==0x129d40&&
+   !memcmp(devil_data+0x127340,"mtb3",4)&&!memcmp(devil_data+0x129d40,"SEQ\0",4)&&
+   word(devil_data+0x129d4c)==0x00030020&&
+   !memcmp(devil_data+0x129d60,(uint8_t[]){2,0,12,0,0,0,0,0,0,0,0,0,
+       22,0,4,0,0,0,0,0,1,0,0,0,33,0,29,0,0,0,0,0,0,0,0,0},36)&&
+   !devil_data[0x129d56]&&!devil_data[0x129d57]);
+ int32_t devil_bank;ready=0;
+ C(!gh_enemy_se_request_002cb278(banks,&work,0x220,&devil_bank)&&devil_bank>=4);
+ for(unsigned n=0;n<16&&!ready;++n){
+  C(!gh_dvd_pump(&dvd)&&!gh_enemy_se_banks_update_002cf440(banks));
+  C(!gh_enemy_se_ready_002cb778(banks,devil_bank,&ready));
+ }
+ C(ready);size_t devil_ses_size;uint8_t *devil_ses=read_file(disc,"se/em20.ses",&devil_ses_size);
+ for(unsigned trial=0;trial<5;++trial){
+  const int local=trial>=2;const int16_t requested=local?4:trial?0x1d:0x0c;
+  int16_t selected=requested;expected=random;
+  if(local){
+   const unsigned variant=trial-2;uint32_t roll;
+   for(unsigned seed=1;;++seed){gh_game_mt_seed_0030f2b0(&random,seed);expected=random;
+    C(!gh_game_mt_next_0030f348(&expected,&roll));if(roll%3==variant)break;}
+   selected=(int16_t)(4+variant);
+  }
+  check_original_ses_row(registry,local?devil_ses:devil_core,local?devil_ses_size:devil_core_size,
+    local?(int16_t)devil_bank:0,selected);
+  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+  gh_motion_sound_request cue={.model=&devil_model.model,.actor=&devil_actor.view,
+    .bank=(int16_t)(local?1:0),.program=requested};
+  uint32_t handle=0,frontier=0;const unsigned before=submissions;
+  C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier);
+  C(!gh_se_voice_update(voices));gh_se_voice_info info;
+  C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&
+    info.bank==(local?devil_bank:0)&&info.program==selected&&info.sample_slot==(unsigned)(local?selected-1:trial?22:6)&&
+    info.rate==(local?11025u:trial?16000u:22050u)&&info.adsr2==0x5fc0&&
+    info.position_mode==(unsigned)(local?2:0)&&submissions==before+1&&!memcmp(&random,&expected,sizeof(random)));
+  printf("Devil50 request%02X selected%02X mode%u PCM%zu\n",requested,selected,info.position_mode,submitted[before].frames);
+  C(!gh_actor_attached_sound_abort(&source)&&!devil_model.model.sound_borrowers&&stops==submissions);
+ }
+ free(devil_ses);
+ puts("PASS existing Devil50 generic CORE0C/1D and original local4/5/6 SES/PCM, one original variation MT only");
+ wave_audio_fixture wave_fixture={disc,registry,voices,&source,&binding,&tables,&work,&random};
+ check_r100_wave_voice(&wave_fixture,&devil_actor,&devil_model,0x220,0xff);
+ C(!gh_enemy_model_release_prefix(&devil_model)&&!gh_game_title_player_release(&devil_actor));
+ free(devil_data);
+ puts("PASS actual EM20 fixed4B opening CORE82 original SES/PCM, zero gameMT, no-age duplicate semantics, 16 identity/descriptor exclusions and three retry paths");
+ /* Existing R200 EM1A CORE82 owner remains accepted with its actual MD/TM3. */
+ size_t r200_core_asset_size;uint8_t *r200_core_asset=read_file(disc,"em/em01.dat",&r200_core_asset_size);
+ gh_game_title_player r200_core_actor={0};gh_enemy_model r200_core_model={0};work.room=0x200;
+ C(!gh_enemy202_allocate_003130e0(&r200_core_actor,heap,&work,&original)&&original);
+ memcpy(r200_core_actor.view.bytes+0x2fe,&(uint16_t){0x201},2);
+ memcpy(r200_core_actor.view.bytes+0x564,&(uint32_t){0x21a},4);
+ gh_object_view r200_core_resource={.bytes=r200_core_asset,.kind=0x201,.size=r200_core_asset_size,
+   .file_extent=r200_core_asset_size,.file_extent_known=1};
+ C(!gh_enemy_model_initialize_00208268(&r200_core_model,&r200_core_actor.view,&r200_core_resource,
+   &work,&pools,heap,&fog,GH_STATIC_BINARY32_REFERENCE,&original)&&original);
+ memcpy(r200_core_actor.view.bytes+0x2f4,&(uint32_t){0x00011500},4);
+ memcpy(r200_core_actor.view.alias_f0,anchor,sizeof(anchor));store(r200_core_actor.view.bytes+0x5a8,1);
+ C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+ gh_motion_sound_request r200_core_cue={.model=&r200_core_model.model,.actor=&r200_core_actor.view,.bank=0,.program=0x82};
+ uint32_t r200_core_handle=0,r200_core_frontier=0;const unsigned before_r200_core=submissions;expected=random;
+ C(!gh_actor_attached_sound_motion(&source,&r200_core_cue,&r200_core_handle,&r200_core_frontier)&&r200_core_handle&&!r200_core_frontier);
+ C(!gh_se_voice_update(voices)&&submissions==before_r200_core+1&&!memcmp(&random,&expected,sizeof(random)));
+ C(!gh_actor_attached_sound_abort(&source)&&!r200_core_model.model.sound_borrowers&&stops==submissions);
+ C(!gh_enemy_model_release_prefix(&r200_core_model)&&!gh_game_title_player_release(&r200_core_actor));
+ free(r200_core_asset);free(devil_core);work.room=0x100;
+ puts("PASS original R200 EM1A CORE82 typed owner and real EM01 model/CORE PCM preserved");
+
  const size_t attack_frames[]={4312,3388,5684,9044};
  for(int16_t program=4;program<=6;program+=2){
   for(unsigned variant=0;variant<2;++variant){
@@ -259,6 +685,259 @@ int main(int argc,char **argv)
    C(!gh_actor_attached_sound_abort(&source)&&stops==submissions);
   }
  }
+
+ /* Actual row138's rank5 SEQ uses explicit local5 without a variation draw. */
+ C(em_bytes>0x198ae8&&word(resource_bytes+0x140)==0x198ac0&&
+   !memcmp(resource_bytes+0x198ac0,"SEQ\0",4));
+ const uint8_t *combo_sequence=resource_bytes+0x198ac0;
+ uint16_t sound_offset,sound_count;
+ memcpy(&sound_offset,combo_sequence+12,2);memcpy(&sound_count,combo_sequence+14,2);
+ unsigned fixed_fives=0;
+ for(unsigned i=0;i<sound_count;++i){
+  C((size_t)0x198ac0+sound_offset+(i+1u)*12<=em_bytes);
+  const uint8_t *record=combo_sequence+sound_offset+i*12;
+  uint16_t program,variations;memcpy(&program,record+2,2);memcpy(&variations,record+4,2);
+  if(program==5&&record[8]==1){C(!variations);++fixed_fives;}
+ }
+ C(fixed_fives==4);check_program(registry,(int16_t)bank,5,4,11025,3388);
+ uint8_t *actor=enemy.view.bytes;
+ const uint32_t previous_state=word(actor+0x2f4),previous_home=word(actor+0x16c4),
+   previous_flags=word(actor+0x16d4);
+ uint16_t previous_stamp;memcpy(&previous_stamp,actor+0x640,2);
+ const uint8_t previous_appearance=actor[0x1650];
+ const size_t previous_root_size=model.model.root.size;
+ const struct {int16_t room;uint16_t stamp;uint8_t appearance;uint32_t home,state,flags;int short_view;} fixed5_cases[]={
+  {0x100,10,5,6,0x00011600,0x08000400,0},
+  {0x101,10,5,6,0x00011600,0x08000400,0},
+  {0x100,9,5,6,0x00011600,0x08000400,0},
+  {0x100,10,4,6,0x00011600,0x08000400,0},
+  {0x100,10,5,5,0x00011600,0x08000400,0},
+  {0x100,10,5,6,0x00001600,0x08000400,0},
+  {0x100,10,5,6,0x01011600,0x08000400,0},
+  {0x100,10,5,6,0x00011600,0x08000000,0},
+  {0x100,10,5,6,0x00011600,0x08000400,1}
+ };
+ for(unsigned trial=0;trial<sizeof(fixed5_cases)/sizeof(fixed5_cases[0]);++trial){
+  work.room=fixed5_cases[trial].room;
+  memcpy(actor+0x640,&fixed5_cases[trial].stamp,2);actor[0x1650]=fixed5_cases[trial].appearance;
+  memcpy(actor+0x16c4,&fixed5_cases[trial].home,4);
+  memcpy(actor+0x2f4,&fixed5_cases[trial].state,4);
+  memcpy(actor+0x16d4,&fixed5_cases[trial].flags,4);
+  C(!gh_actor_attached_sound_bind(&source,&binding)&&
+    !gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+  model.model.root.size=fixed5_cases[trial].short_view?0x16d7:previous_root_size;
+  gh_motion_sound_request fixed5={.model=&model.model,.actor=&enemy.view,.bank=1,.program=5};
+  uint32_t handle=0,frontier=0;
+  const unsigned before=submissions;expected=random;
+  gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&fixed5,&handle,&frontier);
+  if(trial){
+   const gh_actor_motion_status expected_status=fixed5_cases[trial].short_view?
+     GH_ACTOR_MOTION_ARGUMENT:GH_ACTOR_MOTION_UNSUPPORTED;
+   const uint32_t expected_frontier=fixed5_cases[trial].short_view?0:0x2cbf78;
+   if(status!=expected_status||handle||frontier!=expected_frontier||submissions!=before)
+    fprintf(stderr,"fixed5 trial=%u root_size=%zu status=%d handle=%u frontier=%08X submissions=%u/%u\n",
+      trial,model.model.root.size,status,handle,frontier,submissions,before);
+   C(status==expected_status&&!handle&&frontier==expected_frontier&&submissions==before);
+  }else{
+   C(!status&&handle&&!frontier);
+   uint32_t duplicate=99;
+   C(!gh_actor_attached_sound_motion(&source,&fixed5,&duplicate,&frontier)&&!duplicate&&!frontier);
+   C(!gh_se_voice_attached_reservations(voices)&&model.model.sound_borrowers==1);
+   C(!gh_se_voice_update(voices));
+   gh_se_voice_info info;
+   C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&
+     info.bank==bank&&info.program==5&&info.sample_slot==4&&info.rate==11025&&
+     info.adsr2==0x5fcb&&info.position_mode==2&&info.channel>=42&&info.channel<=44);
+   C(submissions==before+1&&submitted[before].frames>3388);
+  }
+  C(!memcmp(&random,&expected,sizeof(random)));
+  C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!model.model.sound_borrowers);
+ }
+ /* Once admitted, the same saved direct5 request survives the original
+  * state/active-bit transition before its pitch-dependent PCM preparation.
+  * A new request in that later state must still fail its live-origin check. */
+ const uint32_t deferred_states[]={0x00011600,0x00011500,0x00010000};
+ for(unsigned trial=0;trial<sizeof(deferred_states)/sizeof(deferred_states[0]);++trial){
+  model.model.root.size=previous_root_size;
+  work.room=0x100;memcpy(actor+0x640,&(uint16_t){10},2);actor[0x1650]=5;
+  memcpy(actor+0x16c4,&(uint32_t){6},4);
+  memcpy(actor+0x2f4,&(uint32_t){0x00011600},4);
+  memcpy(actor+0x16d4,&(uint32_t){0x08000400},4);
+  C(!gh_actor_attached_sound_bind(&source,&binding)&&
+    !gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+  gh_motion_sound_request admitted={.model=&model.model,.actor=&enemy.view,.bank=1,.program=5};
+  uint32_t handle=0,frontier=0;
+  const unsigned before=submissions;expected=random;
+  C(!gh_actor_attached_sound_motion(&source,&admitted,&handle,&frontier)&&handle&&!frontier);
+  gh_se_voice_info pending;
+  C(!gh_se_voice_query(voices,handle,&pending)&&pending.pending&&!pending.native_voice&&
+    pending.bank==bank&&pending.program==5&&pending.sample_slot==4&&!pending.pitch_q12);
+  memcpy(actor+0x2f4,deferred_states+trial,4);
+  memcpy(actor+0x16d4,&(uint32_t){0x08000000},4);
+  gh_motion_sound_request fresh=admitted;
+  uint32_t rejected=99;
+  C(gh_actor_attached_sound_motion(&source,&fresh,&rejected,&frontier)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    !rejected&&frontier==0x2cbf78&&submissions==before);
+  gh_sound_span sample,tail;
+  C(!gh_audio_sample_at(registry,(int16_t)bank,4,&sample,&tail)&&sample.size==16);
+  const uint32_t sample_offset=word(sample.data);
+  if(trial==2){
+   /* The cache authenticates an origin, never a replacement sample. */
+   memcpy((uint8_t *)sample.data,&(uint32_t){sample_offset+16},4);
+   C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x35fc&&
+     submissions==before);
+   memcpy((uint8_t *)sample.data,&sample_offset,4);
+  }
+  C(!gh_se_voice_update(voices));
+  gh_se_voice_info info;
+  C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&
+    info.bank==bank&&info.program==5&&info.sample_slot==4&&info.rate==11025&&
+    info.adsr2==0x5fcb&&info.position_mode==2&&info.channel>=42&&info.channel<=44);
+  C(submissions==before+1&&submitted[before].frames>3388&&!memcmp(&random,&expected,sizeof(random)));
+  C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!model.model.sound_borrowers);
+ }
+ model.model.root.size=previous_root_size;
+ work.room=0x100;memcpy(actor+0x640,&previous_stamp,2);actor[0x1650]=previous_appearance;
+ memcpy(actor+0x2f4,&previous_state,4);memcpy(actor+0x16c4,&previous_home,4);
+ memcpy(actor+0x16d4,&previous_flags,4);
+ puts("PASS actual R100 stamp10 SEQ198AC0 explicit local5: fixed SES/sample, unchanged MT, duplicate/PCM/abort, eight identity and bounds exclusions");
+ puts("PASS admitted direct5 origin survives deferred state/active transitions; fresh requests and replacement samples remain rejected");
+
+ /* The lethal stamp10 chain is authenticated against the actual EM00 SES
+  * and EM02 sequences, including CORE's two external stereo cues. */
+ const uint32_t lethal_hp=word(actor+0x548),lethal_damage=word(actor+0x17b4),
+   lethal_flags=word(actor+0x16d0);
+ const struct {int16_t bank,program;unsigned slot,rate,offset,adsr,frames;uint32_t words[11];} lethal_rows[]={
+  {0,0x2b,32,22050,0xbddd0,0x5fc080ff,47908,
+   {0x020e0020,0x266,0x00210000,0x00780078,0x005a0040,0x01000100,0x00ff0000,0x00060004,0,0xffff,0}},
+  {1,0x0c,11,11025,0xd0e0,0x5fcb80ff,20860,
+   {0x012e000b,0x255,0x00200000,0x00690069,0x005a0040,0x0064ff9c,0x00020000,0x00010045,0x400,0xffff,0}},
+  {0,0x2e,0,18000,0x40b70,0x5fc080ff,0,
+   {0x01300000,0x264,0x00220000,0x007f007f,0x005a0040,0,0,0x00060004,0,10,0}},
+  {0,7,0,18000,0x40b70,0x5fc080ff,0,
+   {0x01310000,0x270,0x00220000,0x007f007f,0x005a0040,0,0,0x00060004,0,20,0}},
+  {0,0xb4,108,16000,0xe6d0,0x5fc080ff,14196,
+   {0x0420006c,0x25a,0x00200000,0x00640064,0x005a0040,0x0080ff80,0x00010000,0x00060005,0x301,0xffff,0}},
+  {1,8,7,11025,0x7b40,0x5fcb80ff,18564,
+   {0x012e0007,0x25f,0x00200000,0x00780078,0x005a0040,0x0064ff38,0,0x00010145,0x400,0xffff,0}},
+  {1,9,8,11025,0xa4c0,0x5fcb80ff,19740,
+   {0x012e0008,0x25f,0x00200000,0x00780078,0x005a0040,0x0064ff38,0,0x00010045,0x400,0xffff,0}}
+ };
+ for(unsigned i=0;i<sizeof(lethal_rows)/sizeof(lethal_rows[0]);++i){
+  const int16_t actual_bank=lethal_rows[i].bank?(int16_t)bank:0;
+  uint8_t row[48];gh_sound_span sample,tail;
+  C(!gh_audio_get_program(registry,actual_bank,lethal_rows[i].program,0,row)&&
+    word(row)==((uint32_t)(uint16_t)lethal_rows[i].program<<16|(uint16_t)actual_bank));
+  for(unsigned j=0;j<11;++j)C(word(row+4+j*4)==lethal_rows[i].words[j]);
+  C(!gh_audio_sample_at(registry,actual_bank,(int16_t)lethal_rows[i].slot,&sample,&tail)&&sample.size==16&&
+    word(sample.data)==lethal_rows[i].offset&&word(sample.data+4)==lethal_rows[i].rate&&
+    word(sample.data+8)==lethal_rows[i].adsr&&!word(sample.data+12));
+  if(lethal_rows[i].frames){
+   gh_adpcm_pcm pcm={0};C(!gh_audio_decode_ps_adpcm(tail.data,tail.size,&pcm)&&pcm.frames==lethal_rows[i].frames);
+   gh_audio_pcm_release(&pcm);
+  }
+ }
+ const struct {uint32_t row,sequence;uint16_t program,frame,count;} lethal_sequences[]={
+  {0x560,0x253b00,0xb4,1,2},{0x568,0x255240,0xb4,1,1},
+  {0x578,0x257080,7,1,1},{0x584,0x257d40,0xb4,1,1},
+  {0x59c,0x25c300,7,1,1},{0x5a8,0x25d300,0xb4,1,1},
+  {0x370,0x1f5140,0xb4,39,1}
+ };
+ for(unsigned i=0;i<sizeof(lethal_sequences)/sizeof(lethal_sequences[0]);++i){
+  const uint32_t seq=word(resource_bytes+lethal_sequences[i].row+4);
+  C(seq==lethal_sequences[i].sequence&&(size_t)seq+32<=em_bytes&&!memcmp(resource_bytes+seq,"SEQ\0",4));
+  uint16_t offset,count;memcpy(&offset,resource_bytes+seq+12,2);memcpy(&count,resource_bytes+seq+14,2);
+  C(count==lethal_sequences[i].count&&(size_t)seq+offset+count*12<=em_bytes);
+  const uint8_t *record=resource_bytes+seq+offset;
+  uint16_t frame,program,variations;memcpy(&frame,record,2);memcpy(&program,record+2,2);memcpy(&variations,record+4,2);
+  C(frame==lethal_sequences[i].frame&&program==lethal_sequences[i].program&&!variations&&!(record[8]&0x7f));
+ }
+ size_t elf_size=(size_t)gh_disc_boot_elf_size(disc);uint8_t *audio_elf=malloc(elf_size);
+ C(audio_elf&&!gh_disc_read_boot_elf(disc,0,audio_elf,elf_size)&&
+   !gh_se_voice_bind_external_adx(voices,disc,&control,audio_elf,elf_size));
+ const uint64_t recoil_stereo_hash=core_sequence_hash(registry,disc,audio_elf,elf_size,10,1,125551),
+   wall_stereo_hash=core_sequence_hash(registry,disc,audio_elf,elf_size,20,2,225044);
+ const struct {uint32_t state;int16_t program,bank;unsigned row,variant;} lethal_cases[]={
+  {0x00000301,0x2b,0,0,0},{0x00000301,0x0c,1,1,0},{0x00000301,0x2e,0,2,0},
+  {0x00020401,0x2b,0,0,0},{0x00020401,0x0c,1,1,0},{0x00020401,0x2e,0,2,0},
+  {0x00030401,7,0,3,0},{0x00030301,0xb4,0,4,0},{0x00050401,0xb4,0,4,0},
+  {0x00000102,8,1,5,0},{0x00000102,8,1,6,1},{0x00010102,0xb4,0,4,0}
+ };
+ for(unsigned i=0;i<sizeof(lethal_cases)/sizeof(lethal_cases[0]);++i){
+  model.model.root.size=previous_root_size;work.room=0x100;
+  memcpy(actor+0x640,&(uint16_t){10},2);actor[0x1650]=5;memcpy(actor+0x16c4,&(uint32_t){6},4);
+  memcpy(actor+0x54a,&(uint16_t){0},2);memcpy(actor+0x17b4,&(uint32_t){80},4);
+  memcpy(actor+0x16d0,&(uint32_t){0x04201102},4);memcpy(actor+0x2f4,&lethal_cases[i].state,4);
+  gh_game_mt_seed_0030f2b0(&random,lethal_cases[i].variant?1:2);expected=random;
+  if(lethal_cases[i].program==8){uint32_t roll;C(!gh_game_mt_next_0030f348(&expected,&roll)&&(roll&1u)==lethal_cases[i].variant);}
+  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+  gh_motion_sound_request cue={.model=&model.model,.actor=&enemy.view,.bank=lethal_cases[i].bank,.program=lethal_cases[i].program};
+  uint32_t handle=0,frontier=0;const unsigned before=submissions;
+  gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
+  if(status)fprintf(stderr,"lethal cue=%u status=%d frontier=%08X\n",i,status,frontier);
+  C(!status&&handle&&!frontier&&!memcmp(&random,&expected,sizeof(random)));
+  if(lethal_cases[i].program==8)actor[0x2f6]=1; /* Original 25F0B8 advances after queuing. */
+  C(!gh_se_voice_update(voices));
+  gh_se_voice_info info;const unsigned row=lethal_cases[i].row;
+  C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&
+    info.program==lethal_rows[row].program&&info.bank==(lethal_rows[row].bank?bank:0)&&
+    submissions==before+1&&submitted[before].frames&&!memcmp(&random,&expected,sizeof(random)));
+  if(lethal_cases[i].program==7||lethal_cases[i].program==0x2e){
+   const int recoil=lethal_cases[i].program==0x2e;
+   C(info.rate==48000&&info.sample_slot==(recoil?10u:20u)&&info.channel>=48&&info.channel<=50&&
+     submitted[before].channels==2&&submitted[before].frames==(recoil?125551u:225044u)&&
+     submitted[before].hash==(recoil?recoil_stereo_hash:wall_stereo_hash));
+  }else C(info.sample_slot==lethal_rows[row].slot&&info.rate==lethal_rows[row].rate&&
+    info.adsr2==(lethal_rows[row].adsr>>16)&&submitted[before].channels==1&&
+    submitted[before].frames>lethal_rows[row].frames);
+  C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!model.model.sound_borrowers);
+ }
+ /* Pin the bank actor so wrong dependency exercises source authentication,
+  * rather than stopping earlier at an intentionally unloaded sound bank. */
+ uint8_t bank_actor_bytes[0x568]={0};memcpy(bank_actor_bytes+0x2fe,&(uint16_t){0x202},2);
+ memcpy(bank_actor_bytes+0x564,&(uint32_t){0x200},4);
+ gh_title_player_view bank_actor={.bytes=bank_actor_bytes,.size=sizeof(bank_actor_bytes)};
+ const unsigned negative_cues[]={0,1,2,6,11,9};
+ for(unsigned i=0;i<sizeof(negative_cues)/sizeof(negative_cues[0]);++i){
+  const unsigned which=negative_cues[i];
+  for(unsigned bad=0;bad<11;++bad){
+   if(bad==10&&i>=3)continue; /* Only the recoil calls require 16D0 bit1000. */
+   work.room=0x100;memcpy(actor+0x2fe,&(uint16_t){0x202},2);
+   memcpy(actor+0x564,&(uint32_t){0x200},4);memcpy(actor+0x640,&(uint16_t){10},2);
+   actor[0x1650]=5;memcpy(actor+0x16c4,&(uint32_t){6},4);
+   memcpy(actor+0x54a,&(uint16_t){0},2);memcpy(actor+0x17b4,&(uint32_t){80},4);
+   memcpy(actor+0x2f4,&lethal_cases[which].state,4);memcpy(actor+0x16d0,&(uint32_t){0x04201102},4);
+   if(bad==0)work.room=0x101;
+   if(bad==1)memcpy(actor+0x2fe,&(uint16_t){0x201},2);
+   if(bad==2)memcpy(actor+0x564,&(uint32_t){0x202},4);
+   if(bad==3)memcpy(actor+0x640,&(uint16_t){9},2);
+   if(bad==4)actor[0x1650]=4;
+   if(bad==5)memcpy(actor+0x16c4,&(uint32_t){5},4);
+   if(bad==6)memcpy(actor+0x54a,&(uint16_t){1},2);
+   if(bad==7)memcpy(actor+0x17b4,&(uint32_t){79},4);
+   if(bad==8)actor[0x2f6]=i<3?2:i==3?2:i==4?0:2;
+   if(bad==9)actor[0x2f7]=1;
+   if(bad==10)memcpy(actor+0x16d0,&(uint32_t){0x04200102},4);
+   gh_game_mt_seed_0030f2b0(&random,2);expected=random;
+   if(lethal_cases[which].program==8){uint32_t roll;C(!gh_game_mt_next_0030f348(&expected,&roll));}
+   C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+   gh_motion_sound_request cue={.model=&model.model,.actor=&enemy.view,.other_actor=lethal_cases[which].bank?&bank_actor:NULL,
+     .bank=lethal_cases[which].bank,.program=lethal_cases[which].program};
+   uint32_t handle=0,frontier=0;const unsigned before=submissions;
+   gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
+   if(status!=GH_ACTOR_MOTION_UNSUPPORTED||frontier!=0x2cbf78)
+    fprintf(stderr,"lethal negative cue=%u bad=%u status=%d frontier=%08X\n",which,bad,status,frontier);
+   C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x2cbf78&&submissions==before&&
+     !memcmp(&random,&expected,sizeof(random)));
+   C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!model.model.sound_borrowers);
+  }
+ }
+ work.room=0x100;memcpy(actor+0x2fe,&(uint16_t){0x202},2);memcpy(actor+0x564,&(uint32_t){0x200},4);
+ memcpy(actor+0x640,&previous_stamp,2);actor[0x1650]=previous_appearance;
+ memcpy(actor+0x16c4,&previous_home,4);memcpy(actor+0x2f4,&previous_state,4);
+ memcpy(actor+0x548,&lethal_hp,4);memcpy(actor+0x17b4,&lethal_damage,4);memcpy(actor+0x16d0,&lethal_flags,4);
+ free(audio_elf);
+ puts("PASS actual stamp10 lethal recoil/wall/floor/death SES/SEQ, CORE stereo AFS PCM, original MT variants and 63 narrow identity/state exclusions");
 
  C(!gh_actor_attached_sound_bind(&source,&binding));
  C(!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
@@ -404,6 +1083,188 @@ int main(int argc,char **argv)
  C(submissions==before_turn+1&&submitted[before_turn].frames);
  C(!gh_actor_attached_sound_abort(&source)&&stops==submissions);
  }
+ /* Actual tick7716 EM02 boosted Take12/12 queues CORE121 at 271E08.
+  * Use the original CORE SES/sample and a real EM02 MD/TM3 model. */
+ size_t boosted_ses_size;uint8_t *boosted_ses=read_file(disc,"se/core.ses",&boosted_ses_size);
+ check_original_ses_row(registry,boosted_ses,boosted_ses_size,0,0x121);
+ gh_sound_span boosted_sample,boosted_tail;
+ C(!gh_audio_sample_at(registry,0,147,&boosted_sample,&boosted_tail)&&boosted_sample.size==16&&
+   word(boosted_sample.data)==0x176d0&&word(boosted_sample.data+4)==20000&&
+   word(boosted_sample.data+8)==0x5fc080ff&&!word(boosted_sample.data+12));
+ gh_adpcm_pcm boosted_pcm={0};
+ C(!gh_audio_decode_ps_adpcm(boosted_tail.data,boosted_tail.size,&boosted_pcm)&&boosted_pcm.frames);
+ const size_t boosted_raw_frames=boosted_pcm.frames;gh_audio_pcm_release(&boosted_pcm);
+ for(unsigned owner=0;owner<5;++owner){
+ const int scenery=owner==1||owner==2,lethal=owner>=3,fresh_lethal_phase1=owner==4;
+ const unsigned boosted_stamp=scenery?(owner==1?10u:11u):32u;
+ for(unsigned trial=0;trial<(lethal?18u:17u);++trial){
+  work.room=0x100;model.model.root.original_vtable214=0x4479c8;model.model.root.size=previous_root_size;
+  enemy.view.size=previous_root_size;
+  memcpy(actor+0x2fe,&(uint16_t){0x202},2);memcpy(actor+0x564,&(uint32_t){scenery?(owner==1?0x200u:0x203u):0x202u},4);
+  memcpy(actor+0x640,&(uint16_t){boosted_stamp},2);actor[0x1650]=scenery?5:0;
+  memcpy(actor+0x16c4,&(uint32_t){scenery?6u:0u},4);
+  memcpy(actor+0x2f4,&(uint32_t){scenery?0x1101u:lethal?(fresh_lethal_phase1?0x00010701u:0x0701u):0x0101u},4);
+  memcpy(actor+0x17b4,&(uint32_t){scenery?0u:12u},4);
+  memcpy(actor+0x54a,&(uint16_t){scenery?74u:lethal?0u:56u},2);store(actor+0x5a8,1);
+  if(trial==3)work.room=0x105;
+  if(trial==4)memcpy(actor+0x640,&(uint16_t){31},2);
+  if(trial==5)memcpy(actor+0x564,&(uint32_t){0x201},4);
+  if(trial==6)actor[0x1650]=scenery?6:1;
+  if(trial==7)memcpy(actor+0x16c4,&(uint32_t){scenery?0u:6u},4);
+  if(trial==8)memcpy(actor+0x2f4,&(uint32_t){scenery?0x0101u:0x1101u},4);
+  if(trial==9)actor[0x2f6]=lethal?2:1; /* standing fresh phase1 stays excluded */
+  if(trial==10)actor[0x2f7]=1;
+  if(trial==11)memcpy(actor+0x17b4,&(uint32_t){3},4);
+  if(trial==12)memcpy(actor+0x2fe,&(uint16_t){0x220},2);
+  if(trial==13)model.model.root.original_vtable214=0x41d220;
+  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+  /* Keep the actor/model views equal so the profile itself sees short bounds. */
+  if(trial==14)model.model.root.size=enemy.view.size=0x17b7;
+  if(trial==15||trial==16)memcpy((uint8_t *)boosted_sample.data,&(uint32_t){0x176e0},4);
+  if(trial==17)memcpy(actor+0x54a,&(uint16_t){1},2); /* no fresh lethal profile while alive */
+  gh_motion_sound_request cue={.model=&model.model,.actor=&enemy.view,.bank=0,.program=0x121};
+  uint32_t handle=0;frontier=0;const unsigned before=submissions;expected=random;
+  gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
+  if((trial>=3&&trial<=14)||trial==17){
+   if(status!=GH_ACTOR_MOTION_UNSUPPORTED||handle||frontier!=0x2cbf78||submissions!=before)
+    fprintf(stderr,"stamp%u negative trial%u status%u handle%u frontier%08X before%u after%u root%zu\n",
+      boosted_stamp,trial,(unsigned)status,handle,frontier,before,submissions,model.model.root.size);
+   C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x2cbf78&&submissions==before);
+  }else if(trial==15){
+   C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x35fc&&submissions==before);
+  }else{
+   if(trial==16){
+    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x35fc);
+    memcpy((uint8_t *)boosted_sample.data,&(uint32_t){0x176d0},4);
+    C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier);
+   }else C(!status&&handle&&!frontier);
+   uint32_t duplicate=99;
+   C(!gh_actor_attached_sound_motion(&source,&cue,&duplicate,&frontier)&&!duplicate&&!frontier);
+   if(trial==1)actor[0x2f6]=1; /* same authenticated voice survives normal queued phase advance */
+   C(!gh_se_voice_update(voices));gh_se_voice_info info;
+   C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&info.bank==0&&
+     info.program==0x121&&info.sample_slot==147&&info.rate==20000&&info.adsr2==0x5fc0&&
+     submissions==before+1&&submitted[before].channels==1&&submitted[before].frames>boosted_raw_frames);
+   if(owner==3&&trial==0){
+    /* Tick8228 creates the voice; a new tick8231 lethal phase1 hit must
+     * authenticate before the original CORE121 six-tick duplicate search. */
+    actor[0x2f6]=1;
+    C(!gh_se_voice_update(voices)&&!gh_se_voice_update(voices));
+    gh_motion_sound_request repeated_hit=cue;uint32_t repeated_handle=99;
+    C(!gh_actor_attached_sound_motion(&source,&repeated_hit,&repeated_handle,&frontier)&&
+      !repeated_handle&&!frontier&&submissions==before+1);
+    C(!gh_se_voice_query(voices,handle,&info)&&info.native_voice&&!info.pending);
+   }
+   printf("R100 stamp%u state%04X CORE121 raw %zu PCM %zu hash %016llX pitch %u\n",
+      boosted_stamp,(unsigned)(actor[0x2f4]|(unsigned)actor[0x2f5]<<8),boosted_raw_frames,
+      submitted[before].frames,(unsigned long long)submitted[before].hash,info.pitch_q12);
+  }
+  if(trial==15)memcpy((uint8_t *)boosted_sample.data,&(uint32_t){0x176d0},4);
+  C(!memcmp(&random,&expected,sizeof(random)));
+  C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!model.model.sound_borrowers);
+ }
+ }
+ free(boosted_ses);model.model.root.size=previous_root_size;
+ puts("PASS actual stamp32 standing/lethal phase0+1 and stamp10/stamp11 CORE121 original SES/PCM, three-tick duplicate, 62 fresh identity/HP exclusions, sample tamper/retry and no game MT draw");
+ check_r100_wave_voice(&wave_fixture,&enemy,&model,0x200,31);
+ /* The actual escape counter binds EM02 row530/SEQ24B380, not EM00 DAT.
+  * Its logical local bank still resolves the original dependency200 SES. */
+ C(word(resource_bytes+0x534)==0x24b380&&!memcmp(resource_bytes+0x24b380,"SEQ\0",4));
+ const uint8_t *counter_seq=resource_bytes+0x24b380;
+ const unsigned counter_offset=counter_seq[12]|(unsigned)counter_seq[13]<<8;
+ C(counter_seq[14]==5&&!counter_seq[15]);
+ const struct {uint16_t frame,program;uint8_t bank;} counter_records[]={
+  {29,0,1},{79,0xb4,0},{37,7,0},{37,0x123,0},{37,0x134,0}};
+ for(unsigned i=0;i<5;++i){
+  const uint8_t *record=counter_seq+counter_offset+12*i;
+  C((record[0]|(unsigned)record[1]<<8)==counter_records[i].frame&&
+    (record[2]|(unsigned)record[3]<<8)==counter_records[i].program&&
+    !word(record+4)&&record[8]==counter_records[i].bank&&!record[9]&&!record[10]&&!record[11]);
+ }
+ size_t counter_core_size;uint8_t *counter_core=read_file(disc,"se/core.ses",&counter_core_size);
+ gh_sound_span counter_programs,counter_sys,counter_samples,counter_afd;
+ C(!gh_audio_bank_views(registry,0,&counter_programs,&counter_sys,&counter_samples,&counter_afd));
+ const gh_title_player_view counter_view=enemy.view,counter_root=model.model.root;
+ uint8_t *counter_saved=malloc(enemy.view.size);C(counter_saved);memcpy(counter_saved,actor,enemy.view.size);
+ static const uint16_t counter_core_cues[]={7,0x123,0x134,0xb4};
+ for(unsigned which=0;which<4;++which){
+  const unsigned program=counter_core_cues[which];
+  check_original_ses_row(registry,counter_core,counter_core_size,0,(int16_t)program);
+  uint8_t *row=(uint8_t *)counter_programs.data+word(counter_programs.data+4)+program*48;
+  uint8_t saved_row[48];memcpy(saved_row,row,48);
+  const unsigned sample_slot=row[4]|(unsigned)row[5]<<8;
+  gh_sound_span sample,tail;C(!gh_audio_sample_at(registry,0,(int16_t)sample_slot,&sample,&tail)&&sample.size==16);
+  size_t raw_frames=0;
+  if(which){gh_adpcm_pcm pcm={0};C(!gh_audio_decode_ps_adpcm(tail.data,tail.size,&pcm)&&pcm.frames);
+   raw_frames=pcm.frames;gh_audio_pcm_release(&pcm);}
+  for(unsigned trial=0;trial<16;++trial){
+   enemy.view=counter_view;model.model.root=counter_root;memcpy(actor,counter_saved,enemy.view.size);work.room=0x100;
+   memcpy(actor+0x2fe,&(uint16_t){0x202},2);memcpy(actor+0x564,&(uint32_t){0x200},4);
+   memcpy(actor+0x640,&(uint16_t){31},2);actor[0x1650]=0;memcpy(actor+0x16c4,&(uint32_t){0},4);
+   memcpy(actor+0x2f4,&(uint32_t){0x01011d01},4);memcpy(actor+0x54a,&(uint16_t){0},2);store(actor+0x5a8,1);
+   if(trial==3)work.room=0x105;
+   if(trial==4)memcpy(actor+0x640,&(uint16_t){30},2);
+   if(trial==5)memcpy(actor+0x564,&(uint32_t){0x203},4);
+   if(trial==6)actor[0x1650]=1;
+   if(trial==7)memcpy(actor+0x16c4,&(uint32_t){6},4);
+   if(trial==8)memcpy(actor+0x2f4,&(uint32_t){0x01011d00},4);
+   if(trial==9)actor[0x2f6]=0;
+   if(trial==10)actor[0x2f6]=2;
+   if(trial==11)actor[0x2f7]=0;
+   if(trial==12)model.model.root.original_vtable214=0x41d220;
+   if(trial==13)memcpy(actor+0x214,&(uint32_t){0x4479c0},4);
+   if(trial==14)memcpy(actor+0x2fe,&(uint16_t){0x201},2);
+   if(trial==15)enemy.view.size=model.model.root.size=0x16c7;
+   if(trial==1)row[16]^=1;
+   C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+   gh_motion_sound_request cue={.model=&model.model,.actor=&enemy.view,.bank=0,.program=(int16_t)program};
+   uint32_t handle=0,pc=0;const unsigned before=submissions;expected=random;
+   gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&pc);
+   if(trial>=3){
+    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&pc==0x2cbf78&&submissions==before);
+   }else{
+    if(trial==1){
+     C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&pc==0x2cbf78&&submissions==before);
+     memcpy(row,saved_row,48);C(!gh_actor_attached_sound_abort(&source));
+     C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+     C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&pc)&&handle&&!pc);
+    }else C(!status&&handle&&!pc);
+    uint32_t duplicate=99;C(!gh_actor_attached_sound_motion(&source,&cue,&duplicate,&pc)&&!duplicate&&!pc);
+    C(!gh_se_voice_update(voices));gh_se_voice_info info;
+    C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&
+      !info.bank&&info.program==(int)program&&submissions==before+1);
+    if(!which)C(submitted[before].channels==2&&submitted[before].frames==225044&&submitted[before].hash==wall_stereo_hash);
+    else C(info.sample_slot==sample_slot&&info.rate==word(sample.data+4)&&
+      submitted[before].channels==1&&submitted[before].frames>raw_frames);
+    printf("R100 stamp31 1D01 CORE%03X slot%u PCM%zu hash%016llX\n",program,sample_slot,
+      submitted[before].frames,(unsigned long long)submitted[before].hash);
+   }
+   memcpy(row,saved_row,48);C(!memcmp(&random,&expected,sizeof(random)));
+   C(!gh_actor_attached_sound_abort(&source)&&!model.model.sound_borrowers&&stops==submissions);
+  }
+ }
+ size_t counter_local_size;uint8_t *counter_local=read_file(disc,"se/em00.ses",&counter_local_size);
+ for(unsigned variant=0;variant<2;++variant){
+  enemy.view=counter_view;model.model.root=counter_root;memcpy(actor,counter_saved,enemy.view.size);work.room=0x100;
+  memcpy(actor+0x2fe,&(uint16_t){0x202},2);memcpy(actor+0x564,&(uint32_t){0x200},4);
+  memcpy(actor+0x640,&(uint16_t){31},2);actor[0x1650]=0;memcpy(actor+0x16c4,&(uint32_t){0},4);
+  memcpy(actor+0x2f4,&(uint32_t){0x01011d01},4);memcpy(actor+0x54a,&(uint16_t){0},2);store(actor+0x5a8,1);
+  uint32_t roll;for(unsigned seed=1;;++seed){gh_game_mt_seed_0030f2b0(&random,seed);expected=random;
+   C(!gh_game_mt_next_0030f348(&expected,&roll));if(roll%2==variant)break;}
+  check_original_ses_row(registry,counter_local,counter_local_size,(int16_t)bank,(int16_t)variant);
+  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+  gh_motion_sound_request cue={.model=&model.model,.actor=&enemy.view,.bank=1,.program=0};
+  uint32_t handle=0,pc=0;const unsigned before=submissions;
+  C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&pc)&&handle&&!pc&&!gh_se_voice_update(voices));
+  gh_se_voice_info info;C(!gh_se_voice_query(voices,handle,&info)&&info.native_voice&&!info.pending&&
+    info.bank==bank&&info.program==(int)variant&&info.sample_slot==variant&&info.rate==11025&&
+    info.adsr2==0x5fcb&&submissions==before+1&&!memcmp(&random,&expected,sizeof(random)));
+  C(!gh_actor_attached_sound_abort(&source)&&!model.model.sound_borrowers&&stops==submissions);
+ }
+ free(counter_local);
+ enemy.view=counter_view;model.model.root=counter_root;memcpy(actor,counter_saved,enemy.view.size);
+ work.room=0x100;free(counter_saved);free(counter_core);
+ puts("PASS actual stamp31 EM02 row530 counter CORE7/123/134/B4 original SES/PCM, descriptor retry, duplicates,52 typed rejects and unchanged gameMT");
  C(!gh_enemy_model_release_prefix(&model)&&!gh_game_title_player_release(&enemy));
 
  /* Actual R105 stamp2 is authored as EM00 and exchanges to EM27 at Init. */
@@ -724,6 +1585,277 @@ int main(int argc,char **argv)
   printf("R%03X Gene recovery cue 8C slot 91 PCM %zu\n",work.room,submitted[before_footing].frames);
   C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!player_model.sound_borrowers);
  }
+ /* Read the complete original 114608 / 112A48 sound tables: sequence
+  * variation zero still leaves CORE46's descriptor variation intact. */
+ const struct {uint32_t row,sequence;uint16_t count,programs[9];} roulette_sequences[]={
+  {0x220,0xc8020,4,{0x46,0x46,0xcc,0x29}},
+  {0x228,0xc98e0,4,{0x46,0x46,0xcc,0x29}},
+  {0x450,0x1137a0,9,{0xe3,0x3f,8,0xe2,0x29,0x46,0x46,0x120,0xe4}}
+ };
+ for(unsigned i=0;i<sizeof(roulette_sequences)/sizeof(roulette_sequences[0]);++i){
+  const uint32_t seq=word(player_data+roulette_sequences[i].row+4);
+  C(seq==roulette_sequences[i].sequence&&(size_t)seq+32<=player_bytes&&!memcmp(player_data+seq,"SEQ\0",4));
+  uint16_t offset,count;memcpy(&offset,player_data+seq+12,2);memcpy(&count,player_data+seq+14,2);
+  C(count==roulette_sequences[i].count&&(size_t)seq+offset+count*12<=player_bytes);
+  for(unsigned j=0;j<count;++j){
+   const uint8_t *record=player_data+seq+offset+j*12;uint16_t program,variation;
+   memcpy(&program,record+2,2);memcpy(&variation,record+4,2);
+   C(program==roulette_sequences[i].programs[j]&&!variation&&!record[8]);
+  }
+ }
+ size_t core_ses_size,pl00_ses_size;
+ uint8_t *core_ses=read_file(disc,"se/core.ses",&core_ses_size),
+   *pl00_ses=read_file(disc,"se/pl00.ses",&pl00_ses_size);
+ const struct {uint32_t state;int16_t request,bank,selected;unsigned slot,rate,variant;} roulette_cues[]={
+  {0x00012b00,0xcc,3,4,4,11025,0},{0x00012b00,0xcd,3,5,5,11025,0},
+  {0x00012b00,4,0,4,16,48000,0},{0x00012b00,0x46,0,0x46,47,14000,0},
+  {0x00012b00,0x46,0,0x47,48,14000,1},{0x00012b00,0x29,0,0x29,30,16000,0},
+  {0x00012300,0xe4,3,0x1c,25,11025,0},{0x00012300,0xe3,3,0x1b,24,11025,0},
+  {0x00012300,0xe2,3,0x1a,23,11025,0},{0x00012300,0x3f,0,0x3f,43,22050,0},
+  {0x00012300,0x120,0,0x120,146,16000,0},{0x00012300,8,0,8,3,16000,0},
+  {0x00012300,0x29,0,0x29,30,16000,0},{0x00012300,0x46,0,0x46,47,14000,0},
+  {0x00012300,0x46,0,0x47,48,14000,1}
+ };
+ const uint32_t old_work_flags=word((uint8_t *)&work+0x5e4),
+   old_sound_ac=control.flags_ac,old_sound_b0=control.flags_b0;
+ for(unsigned i=0;i<sizeof(roulette_cues)/sizeof(roulette_cues[0]);++i){
+  work.room=0x100;memcpy(player.bytes+0x2f4,&roulette_cues[i].state,4);
+  memcpy(player.bytes+0x3ac,&(uint16_t){0x100},2);store(player.bytes+0x5a8,1);
+  memcpy((uint8_t *)&work+0x5e4,&old_work_flags,4);control.flags_ac=old_sound_ac;control.flags_b0=old_sound_b0;
+  check_original_ses_row(registry,roulette_cues[i].bank?pl00_ses:core_ses,
+    roulette_cues[i].bank?pl00_ses_size:core_ses_size,roulette_cues[i].bank,roulette_cues[i].selected);
+  gh_game_mt_seed_0030f2b0(&random,roulette_cues[i].variant?1:2);expected=random;
+  if(roulette_cues[i].request==0x46){uint32_t roll;C(!gh_game_mt_next_0030f348(&expected,&roll)&&(roll&1u)==roulette_cues[i].variant);}
+  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+  gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=roulette_cues[i].request};
+  uint32_t handle=0;frontier=0;const unsigned before=submissions;
+  gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
+  if(status)fprintf(stderr,"R100 Roulette cue=%u request=%X status=%d pc=%08X\n",i,cue.program,status,frontier);
+  C(!status&&handle&&!frontier&&!memcmp(&random,&expected,sizeof(random)));
+  gh_voice_status update=gh_se_voice_update(voices);
+  if(update)fprintf(stderr,"R100 Roulette update cue=%u status=%d pc=%08X\n",i,update,gh_se_voice_frontier(voices));
+  C(!update);
+  gh_se_voice_info info;
+  C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&
+    info.bank==roulette_cues[i].bank&&info.program==roulette_cues[i].selected&&
+    info.sample_slot==roulette_cues[i].slot&&info.rate==roulette_cues[i].rate&&
+    submissions==before+1&&submitted[before].frames&&!memcmp(&random,&expected,sizeof(random)));
+  if(cue.program==4)C(submitted[before].channels==2&&submitted[before].frames==225044&&
+    submitted[before].hash==wall_stereo_hash&&info.channel>=48&&info.channel<=50);
+  else C(submitted[before].channels==1);
+  if(cue.program==0x29||cue.program==0x46){
+   /* Only existing active voices follow the original global wheel mix bits. */
+   control.flags_ac|=0x400000u;control.flags_b0|=0x400000u;
+   memcpy((uint8_t *)&work+0x5e4,&(uint32_t){old_work_flags|0x08000000u},4);
+   store(player.bytes+0x5a8,.1f);
+   const unsigned gains_before=gain_updates;
+   C(!gh_se_voice_update(voices)&&gain_updates>gains_before&&submissions==before+1);
+  }
+  C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!player_model.sound_borrowers);
+ }
+ /* These newly admitted requests retain fresh typed PLAYER and exact phase
+  * guards. CD's pre-existing PLAYER descriptor policy remains unchanged. */
+ const unsigned roulette_negative_cues[]={0,2,6,7,8,10};
+ for(unsigned i=0;i<sizeof(roulette_negative_cues)/sizeof(roulette_negative_cues[0]);++i){
+  const unsigned which=roulette_negative_cues[i];
+  for(unsigned bad=0;bad<6;++bad){
+   work.room=0x100;memcpy(player.bytes+0x2f4,&roulette_cues[which].state,4);
+   memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);store(player.bytes+0x5a8,1);
+   player_model.root.original_vtable214=0x41d220;
+   memcpy(player.bytes+0x3ac,&(uint16_t){0x100},2);
+   memcpy((uint8_t *)&work+0x5e4,&old_work_flags,4);control.flags_ac=old_sound_ac;control.flags_b0=old_sound_b0;
+   if(bad==0)work.room=0x101;
+   if(bad==1)memcpy(player.bytes+0x2fe,&(uint16_t){0x202},2);
+   if(bad==2)player_model.root.original_vtable214=0x4479c8;
+   if(bad==3)player.bytes[0x2f6]=0;
+   if(bad==4)player.bytes[0x2f7]=1;
+   if(bad==5)memcpy(player.bytes+0x2f4,&(uint32_t){0x00010000},4);
+   C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+   gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=roulette_cues[which].request};
+   uint32_t handle=0;frontier=0;const unsigned before=submissions;expected=random;
+   gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
+   if(status!=GH_ACTOR_MOTION_UNSUPPORTED||!frontier)
+    fprintf(stderr,"R100 Roulette negative cue=%u bad=%u status=%d pc=%08X\n",which,bad,status,frontier);
+   C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier&&submissions==before&&
+     !memcmp(&random,&expected,sizeof(random)));
+   C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!player_model.sound_borrowers);
+  }
+ }
+ player_model.root.original_vtable214=0x41d220;memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);
+ memcpy((uint8_t *)&work+0x5e4,&old_work_flags,4);control.flags_ac=old_sound_ac;control.flags_b0=old_sound_b0;
+ /* Actual OMDF model plus the typed item root used by 2923E8/1C2408.
+  * Only the sound transport is recorded; no item lifecycle is fabricated. */
+ work.room=0x100;
+ size_t omdf_size;uint8_t *omdf=read_file(disc,"om/omdf.dat",&omdf_size);
+ gh_bundle omdf_bundle;gh_bundle_entry omdf_md,omdf_tm3;
+ C(omdf_size==5472&&!gh_bundle_open(omdf,omdf_size,&omdf_bundle)&&
+   !gh_bundle_find(&omdf_bundle,"MD",0,&omdf_md)&&!gh_bundle_find(&omdf_bundle,"TM3",0,&omdf_tm3));
+ uint8_t item_raw[0x690]={0};gh_title_player_view item_view;
+ C(!gh_game_object_construct_002a7338(item_raw,sizeof(item_raw),&item_view));
+ item_view.original_vtable214=0x429b88;memcpy(item_raw+0x2fe,&(uint16_t){0x3df},2);
+ gh_actor_model item_model={0};
+ C(!gh_actor_model_bind_packet_inputs(&item_model,heap,&fog)&&
+   !gh_actor_model_initialize_00149738(&item_model,&item_view,&work,&pools,&omdf_md,&omdf_tm3,
+      0,1,GH_STATIC_BINARY32_REFERENCE,&original)&&original);
+ memcpy(item_view.alias_f0,anchor,sizeof(anchor));store(item_raw+0x5a8,1);
+ check_original_ses_row(registry,core_ses,core_ses_size,0,0xfa);
+ check_original_ses_row(registry,core_ses,core_ses_size,0,0xfc);
+ check_original_ses_row(registry,pl00_ses,pl00_ses_size,3,0x17);
+ check_program(registry,3,0x17,21,11025,5208);
+ const int16_t pickup_rooms[]={0x100,0x101,0x102};
+ for(unsigned room=0;room<sizeof(pickup_rooms)/sizeof(pickup_rooms[0]);++room){
+  work.room=pickup_rooms[room];
+  for(unsigned collect=0;collect<2;++collect){
+   item_raw[0x2f6]=collect?4:0;
+   C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+   gh_motion_sound_request cue={.model=&item_model,.actor=&item_view,.bank=0,.program=(int16_t)(collect?0xfc:0xfa)};
+   uint32_t handle=0;frontier=0;const unsigned before=submissions;expected=random;
+   C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier);
+   uint32_t duplicate=99;
+   C(!gh_actor_attached_sound_motion(&source,&cue,&duplicate,&frontier)&&!duplicate&&!frontier);
+   C(!gh_se_voice_update(voices));gh_se_voice_info info;
+   C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&info.bank==0&&
+     info.program==cue.program&&info.sample_slot==(collect?124u:122u)&&info.rate==16000&&
+     info.adsr2==0x5fc0&&submissions==before+1&&submitted[before].channels==1&&
+     submitted[before].frames>(collect?21700u:21056u)&&!memcmp(&random,&expected,sizeof(random)));
+   C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!item_model.sound_borrowers);
+  }
+ }
+ for(unsigned collect=0;collect<2;++collect){
+  for(unsigned bad=0;bad<(collect?5u:4u);++bad){
+   work.room=0x100;item_view.size=sizeof(item_raw);item_model.root.size=sizeof(item_raw);
+   item_model.root.original_vtable214=0x429b88;memcpy(item_raw+0x2fe,&(uint16_t){0x3df},2);
+   item_raw[0x2f6]=collect?4:0;
+   if(bad==0)work.room=0x105;
+   if(bad==1)memcpy(item_raw+0x2fe,&(uint16_t){0x3dd},2);
+   if(bad==2)item_model.root.original_vtable214=0x41d220;
+   if(bad==3)item_view.size=item_model.root.size=sizeof(item_raw)-1;
+   if(bad==4)item_raw[0x2f6]=3;
+   C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+   gh_motion_sound_request cue={.model=&item_model,.actor=&item_view,.bank=0,.program=(int16_t)(collect?0xfc:0xfa)};
+   uint32_t handle=0;frontier=0;const unsigned before=submissions;expected=random;
+   C(gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)==GH_ACTOR_MOTION_UNSUPPORTED&&
+     !handle&&frontier==0x2cbf78&&submissions==before&&!memcmp(&random,&expected,sizeof(random)));
+   C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!item_model.sound_borrowers);
+  }
+ }
+ item_view.size=item_model.root.size=sizeof(item_raw);item_model.root.original_vtable214=0x429b88;
+ memcpy(item_raw+0x2fe,&(uint16_t){0x3df},2);work.room=0x100;
+ for(unsigned trial=0;trial<8;++trial){
+  work.room=trial==4?0x105:0x100;player_model.root.original_vtable214=trial==5?0x4479c8:0x41d220;
+  memcpy(player.bytes+0x2fe,&(uint16_t){trial==6?0x202:0x100},2);
+  memcpy(player.bytes+0x5fc,&(uint32_t){trial==7?599:600},4);store(player.bytes+0x5a8,1);
+  const int item_cue=trial<3;item_raw[0x2f6]=4;
+  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+  gh_motion_sound_request cue={.model=item_cue?&item_model:&player_model,.actor=item_cue?&item_view:&player,
+    .bank=0,.program=(int16_t)(item_cue?0xfc:0xdf)};
+  gh_sound_span sample,tail;const int16_t actual_bank=item_cue?0:3,slot=item_cue?124:21;
+  C(!gh_audio_sample_at(registry,actual_bank,slot,&sample,&tail)&&sample.size==16);
+  const uint32_t original_offset=word(sample.data);
+  if(trial==1||trial==2)memcpy((uint8_t *)sample.data,&(uint32_t){original_offset+16},4);
+  uint32_t handle=0;frontier=0;const unsigned before=submissions;expected=random;
+  gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
+  if(trial==1||trial>=4){
+   C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x35fc&&submissions==before);
+   if(trial==1)memcpy((uint8_t *)sample.data,&original_offset,4);
+  }else{
+   if(trial==2){
+    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x35fc);
+    memcpy((uint8_t *)sample.data,&original_offset,4);
+    C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier);
+   }else C(!status&&handle&&!frontier);
+   C(!gh_se_voice_update(voices));gh_se_voice_info info;
+   C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&
+     info.bank==actual_bank&&info.program==(item_cue?0xfc:0x17)&&info.sample_slot==(unsigned)slot&&
+     info.rate==(item_cue?16000u:11025u)&&info.adsr2==(item_cue?0x5fc0:0x5fcb)&&
+     submissions==before+1&&submitted[before].frames>(item_cue?21700u:5208u));
+  }
+  C(!memcmp(&random,&expected,sizeof(random)));
+  C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!item_model.sound_borrowers&&!player_model.sound_borrowers);
+ }
+ player_model.root.original_vtable214=0x41d220;memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);work.room=0x100;
+ C(!gh_actor_model_release(&item_model));free(omdf);
+ puts("PASS actual OMDF R100/R101/R102 FA/FC and PLAYER DF: original SES/PCM, no MT, typed/phase/bounds/timer exclusions and sample tamper/retry");
+ /* Actual playerD01 binds original EM20 row1DA0 through 23A300(arg0F).
+  * Authenticate that source SEQ, then exercise the real PL00 voice owner. */
+ size_t held_data_size;uint8_t *held_data=read_file(disc,"em/em20.dat",&held_data_size);
+ C(held_data_size==1240192&&word(held_data+0x1da0)==0x129dc0&&word(held_data+0x1da4)==0x12c6c0&&
+   !memcmp(held_data+0x12c6c0,"SEQ\0",4)&&word(held_data+0x12c6cc)==0x00020020&&
+   !memcmp(held_data+0x12c6e0,(uint8_t[]){3,0,0xd1,0,0,0,0,0,0,0,0,0,
+        38,0,0x1c,1,0,0,0,0,0,0,0,0},24));
+ const size_t held_root_size=player_model.root.size,held_view_size=player.size;
+ const struct {int16_t request,bank,program;unsigned slot,rate,offset,adsr;} held_cues[]={
+   {0xd1,3,9,9,11025,0xeaf0,0x5fcb},{0x11c,0,0x11c,142,16000,0xcde10,0x5fc0},
+   {0xd6,3,14,13,11025,0x8d80,0x5fcb}};
+ for(unsigned held_case=0;held_case<4;++held_case){
+  const unsigned which=held_case==3?2:held_case;
+  const uint32_t held_state=held_case==3?0x00010a01u:0x00010d01u;
+  check_original_ses_row(registry,held_cues[which].bank?pl00_ses:core_ses,
+    held_cues[which].bank?pl00_ses_size:core_ses_size,held_cues[which].bank,held_cues[which].program);
+  for(unsigned trial=0;trial<(held_case==3?13u:which==2?12u:11u);++trial){
+   work.room=0x100;player_model.root.size=held_root_size;player.size=held_view_size;
+   player_model.root.original_vtable214=0x41d220;memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);
+   memcpy(player.bytes+0x214,&(uint32_t){0x41d220},4);
+   memcpy(player.bytes+0x2f4,&held_state,4);store(player.bytes+0x5a8,1);
+   memcpy(player.bytes+0x54a,&(uint16_t){which==2?0u:1u},2);
+   if(trial==3)work.room=0x101;
+   if(trial==4)memcpy(player.bytes+0x2f4,&(uint32_t){0x00010b01},4);
+   if(trial==5)player.bytes[0x2f6]=0;
+   if(trial==6)player.bytes[0x2f6]=2;
+   if(trial==7)player.bytes[0x2f7]=1;
+   if(trial==8)memcpy(player.bytes+0x2fe,&(uint16_t){0x202},2);
+   if(trial==9)player_model.root.original_vtable214=0x4479c8;
+   if(trial==10)player_model.root.size=player.size=0x165f;
+   if(trial==11)memcpy(player.bytes+0x54a,&(uint16_t){1},2);
+   if(trial==12)memcpy(player.bytes+0x214,&(uint32_t){0x41d228},4);
+   C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+   gh_sound_span sample,tail;C(!gh_audio_sample_at(registry,held_cues[which].bank,held_cues[which].slot,&sample,&tail)&&sample.size==16);
+   C(word(sample.data)==held_cues[which].offset&&word(sample.data+4)==held_cues[which].rate);
+   if(trial==1)memcpy((uint8_t *)sample.data,&(uint32_t){held_cues[which].offset+16},4);
+   gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=held_cues[which].request};
+   uint32_t handle=0;frontier=0;expected=random;const unsigned before=submissions;
+   gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
+   if(trial>=3){
+    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==(which==1?0x2cbf78u:0x35fcu)&&submissions==before);
+   }else{
+    if(trial==1){
+     C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x35fc&&submissions==before);
+     memcpy((uint8_t *)sample.data,&held_cues[which].offset,4);
+     C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier);
+    }else C(!status&&handle&&!frontier);
+    uint32_t duplicate=0;
+    C(!gh_actor_attached_sound_motion(&source,&cue,&duplicate,&frontier)&&!frontier);
+    C(which==1?!duplicate:(duplicate&&duplicate!=handle));
+    C(!gh_se_voice_update(voices));gh_se_voice_info info;
+    C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&info.bank==held_cues[which].bank&&
+      info.program==held_cues[which].program&&info.sample_slot==held_cues[which].slot&&info.rate==held_cues[which].rate&&
+      info.adsr2==held_cues[which].adsr&&submissions==before+(which==1?1u:2u));
+    printf("PLAYER %s request%03X selected%d/%02X PCM%zu\n",held_case==3?"A01":"D01",cue.program,info.bank,info.program,submitted[before].frames);
+   }
+   C(!memcmp(&random,&expected,sizeof(random)));
+   C(!gh_actor_attached_sound_abort(&source)&&!player_model.sound_borrowers&&stops==submissions);
+  }
+ }
+ player_model.root.size=held_root_size;player.size=held_view_size;player_model.root.original_vtable214=0x41d220;
+ memcpy(player.bytes+0x214,&(uint32_t){0x41d220},4);
+ memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);work.room=0x100;
+ for(unsigned variant=0;variant<3;++variant){
+  memcpy(player.bytes+0x2f4,&(uint32_t){0x00010d01},4);memcpy(player.bytes+0x54a,&(uint16_t){1},2);
+  uint32_t roll;for(unsigned seed=1;;++seed){gh_game_mt_seed_0030f2b0(&random,seed);expected=random;
+   C(!gh_game_mt_next_0030f348(&expected,&roll));if(roll%3==variant)break;}
+  check_original_ses_row(registry,pl00_ses,pl00_ses_size,3,(int16_t)(15+variant));
+  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+  gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=0xd7};
+  uint32_t handle=0;frontier=0;const unsigned before=submissions;
+  C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier&&!gh_se_voice_update(voices));
+  gh_se_voice_info info;C(!gh_se_voice_query(voices,handle,&info)&&info.bank==3&&info.program==(int)(15+variant)&&
+    info.native_voice&&submissions==before+1&&!memcmp(&random,&expected,sizeof(random)));
+  C(!gh_actor_attached_sound_abort(&source)&&!player_model.sound_borrowers&&stops==submissions);
+ }
+ free(held_data);
+ puts("PASS actual playerD01 D1/11C/HP0D6 and corrected R100 A01 HP0D6 original SES/PCM,35 identity/HP exclusions, sample retry,0MT and age semantics; existing aliveD7 three variants preserve one MT");
+ free(pl00_ses);free(core_ses);
+ puts("PASS R100 original Roulette 114608/112A48 complete SEQ cues, CC/CD, CORE04 loop PCM, CORE46 MT, active slow mix and 36 fresh-origin exclusions");
  C(!gh_actor_model_release(&player_model));
  free(player_data);
  C(!gh_enemy_se_banks_destroy(banks));

@@ -4,6 +4,7 @@
 #include "game_actor_motion_ik.h"
 #include "game_actor_inverse.h"
 #include "game_actor_external_parent.h"
+#include "game_enemy_model.h"
 #include <fenv.h>
 #include <string.h>
 #include <math.h>
@@ -82,7 +83,12 @@ static gh_actor_motion_status capture_blend(gh_actor_motion*s)
 int gh_actor_motion_mirror_supported(const gh_actor_model *model){
  if(!model||!model->root.bytes||model->root.size<0x642||!model->work||model->work->room!=0x100)return 0;
  const uint8_t *p=model->root.bytes;
- return half(p+0x2fe)==0x220&&rd(p+0x564)==0x220&&half(p+0x640)==0xff;
+ const int devil=half(p+0x2fe)==0x220&&rd(p+0x564)==0x220&&half(p+0x640)==0xff;
+ const int west_recoil=model->root.size>0x17c3&&model->root.original_vtable214==0x4479c8&&
+    half(p+0x2fe)==0x202&&rd(p+0x564)==0x200&&half(p+0x640)==10&&
+    p[0x1650]==5&&rd(p+0x16c4)==6&&rd(p+0x17b4)==80&&!half(p+0x54a)&&
+    (half(p+0x2f4)==0x0301||half(p+0x2f4)==0x0401||half(p+0x2f4)==0x0102)&&p[0x17c3];
+ return devil||west_recoil;
 }
 
 unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
@@ -133,6 +139,46 @@ unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
      (half(p+0x2f4)==0x0102&&!p[0x2f7]&&!half(p+0x54a)));
  return (r101_grenade||side_em27||blowaway||east_rear||boss_mirror||r200_blowaway||r200_recoil||
       gh_actor_motion_mirror_supported(b->model))?0x42u:0x40u;
+}
+
+/* 255EB0 passes276468's original mirror2 to its two clips;254E48/E50
+ * and25F07C retain it for the HP0 landing/death. 1575FC stores it independently of a3.
+ * Admit these actual rows on the same native EM02/MD owner only. */
+static int west_leap_mirror_start(const gh_actor_motion_bindings *b,size_t motion,
+ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(flags!=2||start||!b||!b->model||!b->resource||!b->work)return 0;
+ const gh_actor_model *m=b->model;const gh_title_player_view *v=&m->root;const uint8_t *p=v->bytes;
+ if(m->native_identity!=m||m->work!=b->work||b->work->room!=0x100||!p||v->size<0x17c4||
+    v->original_vtable214!=0x4479c8||rd(p+0x214)!=0x4479c8||half(p+0x2fe)!=0x202||
+    rd(p+0x564)!=0x203||half(p+0x640)!=19||p[0x1650]||rd(p+0x16c4)||
+    p[0x2f7]||!p[0x17c3])return 0;
+ const unsigned state=half(p+0x2f4);
+ size_t row=SIZE_MAX;
+ if(state==0x0a01)row=p[0x2f6]==0&&blend==3?0x628:p[0x2f6]==2&&!blend?0x630:SIZE_MAX;
+ else if(state==0x0801&&p[0x2f6]==2&&!half(p+0x54a)&&blend==3)row=0x5c0;
+ else if(state==0x0102&&!p[0x2f6]&&!half(p+0x54a)&&rd(p+0x17b4)==10&&blend==5){
+  /* 25ED00 defaultdependency203 selects these four authored pairs before
+   * entering2A8578. This callee neither selects a row nor draws again. */
+  for(size_t at=0x370;at<=0x388;at+=8)
+   if(span(b->resource_bytes,at,8)&&motion==rd(b->resource+at)&&candidate==rd(b->resource+at+4)){row=at;break;}
+ }
+ if(row==SIZE_MAX||!span(b->resource_bytes,row,8)||motion!=rd(b->resource+row)||
+    candidate!=rd(b->resource+row+4))return 0;
+ gh_bundle_entry md;
+ /* 2DDEA0 selects MD occurrence1 for original kind202/dependency203.
+  * Enemy bundles also permit their authored empty directory entries. */
+ return !gh_enemy_bundle_find(b->resource,b->resource_bytes,"MD",1,&md)&&
+    m->script.bytes==md.bytes&&m->script.size==md.size;
+}
+
+int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
+ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(!b||!b->model)return 0;
+ const int leap=west_leap_mirror_start(b,motion,candidate,start,blend,flags);
+ return !(flags&~(gh_actor_motion_begin_flags(b)|(leap?2u:0u)))&&
+    (!start||gh_actor_motion_seek_start_for_motion(b,motion,candidate,start,blend,flags))&&(!flags||blend||leap);
 }
 
 int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_bits,
@@ -187,11 +233,14 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
   return start_bits==0x40e00000u; /* R104 EM03 variant zero at 21521C. */
  if(kind!=0x202)return 0;
  if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a)return 0;
- if(b->work&&b->work->room==0x100&&b->model->root.size>0x1650&&!p[0x1650]&&
+ if(b->work&&b->work->room==0x100&&b->model->root.size>0x1650&&
     !p[0x2f4]&&p[0x2f5]==0x70&&!p[0x2f6]&&!p[0x2f7]&&blend_frames==2&&!(flags&~2u)){
   const unsigned stamp=half(p+0x640);
-  if(((stamp==29||stamp==32)&&dependency==0x202)||((stamp==19||stamp==30)&&dependency==0x203)||(stamp==31&&dependency==0x200))
-   return start_bits==0x40000000u; /* The original 23E6B0 counter starts at sample two. */
+  const int opening=!p[0x1650]&&(((stamp==29||stamp==32)&&dependency==0x202)||
+      ((stamp==19||stamp==30)&&dependency==0x203)||(stamp==31&&dependency==0x200));
+  const int north=dependency==0x200&&stamp==10&&b->model->root.size>=0x16c8&&
+      p[0x1650]==5&&rd(p+0x16c4)==6;
+  if(opening||north)return start_bits==0x40000000u; /* Original 23E6B0 starts at sample two. */
  }
  if(!p[0x2f4]&&p[0x2f5]==0x71&&!p[0x2f6]&&blend_frames==10&&!flags)
   return start_bits==0x41a00000u||start_bits==0x42700000u;
@@ -261,7 +310,7 @@ static gh_actor_motion_status begin_motion(gh_actor_motion*s,const gh_actor_moti
  if(b->model->root.size<required)return GH_ACTOR_MOTION_ARGUMENT;
  uint8_t*p=b->model->root.bytes;
  const int seek=gh_actor_motion_seek_start_for_motion(b,motion,sequence,start_frame_bits,blend_frames,flags);
- if((flags&~gh_actor_motion_begin_flags(b))||(start_frame_bits&&!seek)||(flags&&!blend_frames))return fail(s,0x157568,flags?flags:start_frame_bits);
+ if(!gh_actor_motion_parameters_supported(b,motion,sequence,start_frame_bits,blend_frames,flags))return fail(s,0x157568,flags?flags:start_frame_bits);
  if(blend_frames&&b->model->native_identity!=b->model)return GH_ACTOR_MOTION_ARGUMENT;
  if(blend_frames&&(!b->ik_globals||!b->ik_globals->initialized||(b->model->blend_globals&&b->model->blend_globals!=b->ik_globals)))return fail(s,0x156d70,0);
  if(s->bound&&(s->b.model!=b->model||s->b.resource!=b->resource||s->b.work!=b->work||s->motion.offset!=motion||s->sequence_offset!=sequence||s->flags!=flags||s->start_frame_bits!=start_frame_bits||s->blend_frames!=blend_frames))return GH_ACTOR_MOTION_BUSY;

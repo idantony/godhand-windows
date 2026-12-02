@@ -357,15 +357,15 @@ static gh_voice_status attached_sequence_probe(void *context,const float positio
     return status;
 }
 
-static void check_r200_roulette_player(gh_audio_registry *registry,gh_disc *disc,
-    const gh_sound_control *control,const void *elf,size_t elf_bytes)
+static void check_roulette_player(gh_audio_registry *registry,gh_disc *disc,
+    const gh_sound_control *control,const void *elf,size_t elf_bytes,unsigned room)
 {
     const gate_clip_case clip={4,16,2,2,48,227328,253952,225044};
     const uint32_t loop_start=8448,loop_end=222256;
     const uint64_t expected=reference_clip_hash(registry,disc,elf,elf_bytes,
           "se/core.afs",0,&clip,loop_start,loop_end);
-    gh_boot_work work={.room=0x200};
-    uint8_t raw[0x5ac]={0};
+    gh_boot_work work={.room=(int16_t)room};
+    uint8_t raw[0x5ec]={0};
     memcpy(raw+0x2f4,&(const uint32_t){0x00012b00},4);
     memcpy(raw+0x2fe,&(const uint16_t){0x100},2);
     memcpy(raw+0x3ac,&(const uint16_t){0x100},2);
@@ -397,7 +397,25 @@ static void check_r200_roulette_player(gh_audio_registry *registry,gh_disc *disc
     CHECK(gh_se_voice_frontier(voices)==0x2ce588&&transport.count==before+1);
     gh_se_voice_destroy(voices);
     CHECK(!model.sound_borrowers);
-    puts("PASS original R200 Roulette CORE0:04 stereo ADX, exact PCM and inactive phase rejection");
+    if(room==0x100){
+        for(unsigned bad=0;bad<5;++bad){
+            memcpy(raw+0x2f4,&(const uint32_t){0x00012b00},4);
+            memcpy(raw+0x2fe,&(const uint16_t){0x100},2);
+            memcpy(raw+0x3ac,&(const uint16_t){0x100},2);
+            model.root.size=sizeof(raw);model.root.original_vtable214=0x41d220;
+            if(bad==0)model.root.size=sizeof(raw)-1;
+            if(bad==1)memcpy(raw+0x2fe,&(const uint16_t){0x202},2);
+            if(bad==2)model.root.original_vtable214=0x4479c8;
+            if(bad==3)raw[0x2f7]=1;
+            if(bad==4)memcpy(raw+0x3ac,&(const uint16_t){0},2);
+            voices=new_engine(registry,disc,control,elf,elf_bytes);handle=0;
+            CHECK(gh_se_voice_request_attached(voices,&model,&handle,&model,-1,0,clip.program,0,0,
+                  attached_sequence_probe,NULL,NULL,NULL,&handle)==GH_VOICE_UNSUPPORTED&&!handle);
+            CHECK(gh_se_voice_frontier(voices)==0x2ce588&&transport.count==before+1);
+            gh_se_voice_destroy(voices);CHECK(!model.sound_borrowers);
+        }
+    }
+    printf("PASS original R%03X Roulette CORE0:04 stereo ADX, exact looping PCM and fresh phase/identity rejection\n",room);
 }
 
 static void check_devil_critical_owner(gh_audio_registry *registry,gh_disc *disc,
@@ -1140,7 +1158,9 @@ int main(int argc,char **argv)
     }
     check_paired_player_grab(registry,disc,&control,elf,elf_bytes,0x100);
     check_paired_player_grab(registry,disc,&control,elf,elf_bytes,0x105);
-    check_r200_roulette_player(registry,disc,&control,elf,elf_bytes);
+    const unsigned roulette_rooms[]={0x100,0x103,0x104,0x200};
+    for(unsigned i=0;i<sizeof(roulette_rooms)/sizeof(roulette_rooms[0]);++i)
+        check_roulette_player(registry,disc,&control,elf,elf_bytes,roulette_rooms[i]);
     check_devil_critical_owner(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_core8d(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_surface_cue(registry,disc,&control,elf,elf_bytes);

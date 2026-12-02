@@ -68,7 +68,9 @@ static const uint8_t*parent_matrix(const gh_actor_model*m,unsigned index){const 
   }
   if(s->stage==4){
    if(rd(a+0x154)&0x4000){unsigned child=i+3;uint8_t*q=m->parts[child].bytes;const uint8_t*parent=parent_matrix(m,child);if(!q||!parent){result=GH_ACTOR_MOTION_BOUNDS;break;}
-    if(gh_actor_part_world_001501d0(&m->parts[child],parent,rd(p+0x250),policy,f)){result=fail(s,f,*f?*f:0x1501d0);break;}
+    /* parent_matrix borrows +80. Original1501D0 resolves the parent base
+     * from child+148, then reads its matrix and inherited +120 scale. */
+    if(gh_actor_part_world_001501d0(&m->parts[child],parent-0x80,rd(p+0x250),policy,f)){result=fail(s,f,*f?*f:0x1501d0);break;}
    }s->stage=5;
   }
   if(s->stage==5){if(!b->ik_globals||!b->atan_coeff){result=fail(s,f,0x153158);break;}result=gh_actor_two_bone_00153158(m,i,b->work,b->ik_globals,b->atan_coeff,policy,f);if(result){s->frontier=*f;break;}s->stage=6;}
@@ -116,7 +118,7 @@ static const uint8_t*parent_matrix(const gh_actor_model*m,unsigned index){const 
    wr(last->bytes+0x154,rd(last->bytes+0x154)&~0x200000u);
    s->stage=12;
   }
-  if(s->stage==12){if(rd(a+0x154)&0x4000){unsigned child=i+3;result=gh_actor_part_rebuild_00150138(m,child,policy,f);if(result){s->frontier=*f;break;}const uint8_t*parent=parent_matrix(m,child);if(!parent){result=GH_ACTOR_MOTION_BOUNDS;break;}if(gh_actor_part_world_001501d0(&m->parts[child],parent,rd(p+0x250),policy,f)){result=fail(s,f,*f?*f:0x1501d0);break;}}s->stage=0;s->index++;}
+  if(s->stage==12){if(rd(a+0x154)&0x4000){unsigned child=i+3;result=gh_actor_part_rebuild_00150138(m,child,policy,f);if(result){s->frontier=*f;break;}const uint8_t*parent=parent_matrix(m,child);if(!parent){result=GH_ACTOR_MOTION_BOUNDS;break;}if(gh_actor_part_world_001501d0(&m->parts[child],parent-0x80,rd(p+0x250),policy,f)){result=fail(s,f,*f?*f:0x1501d0);break;}}s->stage=0;s->index++;}
  }
  if(!result)memset(s,0,sizeof(*s));if(fesetenv(&env))return fail(s,f,0x152a20);return result;
 }
