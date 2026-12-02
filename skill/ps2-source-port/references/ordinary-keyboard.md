@@ -14,6 +14,13 @@ Use the two adjacent input-trace rows around the capture marker to identify
 the room and state. Input tick, scene presentation count and swapchain serial
 can all differ.
 
+When confirming a menu item, an accepted key can change the menu subphase on
+that same tick. Match the pressed edge to the pending action before branching
+on the post-tick menu state. Keep the first acknowledgment of each posted
+action so that a later press of the same key has its own receipt. Replay the
+captured input/state rows through the keyboard driver offline before spending
+another full window run on a missing menu acknowledgment.
+
 Use `scripts/win32_keyboard.py` to send timed key presses or schedule them
 from a state reported by the ordinary application. Use
 `HiddenWindowKeyboard.replay(events, started_at)` for a timed recording.

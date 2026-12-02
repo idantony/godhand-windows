@@ -124,6 +124,11 @@ If a presentation counter differs before gameplay diverges, add
 `--first-difference-per-field`. One pass then reports the first divergence
 of each field and checks both tails for missing ticks. Keep the counter
 offset when reporting the first gameplay difference.
+If both runs later enter the same controllable state, use a declared checkpoint
+and an explicit comparison span to locate the next divergence. Record the full
+strict first difference, any fields excluded from the checkpoint, and the first
+differing field after that span. A one-tick agreement establishes one matching
+sample. It gives a place to inspect the next update.
 For startup records beginning at tick0, explicitly use `--from-tick 0`.
 Add repeatable `--transition-field room --transition-field main` with
 `--first-difference-per-field` to retain each side's first in-window value/type

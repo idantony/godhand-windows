@@ -1,8 +1,30 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T23:15:55+00:00",
-  "stage": "ordinary-windows-loaded-r101-window-and-cpu-replay",
+  "verified_utc": "2026-12-02T23:41:55+00:00",
+  "stage": "integrated-r102-five-defeats-cpu-and-four-defeats-device",
   "playable": false,
+  "ordinary_r100_game_over_no": {
+    "windows_build": "f46b9f7", "first_control_tick": 1731,
+    "death_tick": 3313, "no_confirm_input_tick": 3512,
+    "press_start_tick": 3604, "start_confirm_input_tick": 3617,
+    "game_select_tick": 3627, "menu_direction_verified": false,
+    "route_end": "test driver missed transition-frame input",
+    "terminal_tick": 5114, "frontier": "00000000"
+  },
+  "r102_fifth_registered_defeat": {
+    "room_counter_build": "175b739",
+    "integrated_windows_cpu_build": "59348dc",
+    "registered_defeats": 5, "gate_requirement": 6, "gate_open": false,
+    "tick": 9012, "hp": 100, "matched_input_state_pairs": 9012,
+    "matched_audio_waits": 13, "save_files_unchanged": 3
+  },
+  "r101_first_card_historical_input_retest": {
+    "reference_build": "2c3eea0", "windows_cpu_build": "4b70133",
+    "terminal_tick": 10097, "frontier": "0020A178", "hp": 46,
+    "terminal_keycards": 0, "matching_raw_inputs": 10097,
+    "first_strict_difference_tick": 142, "first_play_rng_difference_tick": 626,
+    "save_files_unchanged": 3
+  },
   "ordinary_r101_loaded_card": {
     "windows_build": "77856d9",
     "windows_room_control_tick": 589,
@@ -19,12 +41,15 @@
     "save_files_unchanged": 3
   },
   "r102_fourth_registered_defeat": {
-    "scope": "independent combat branch and CPU replay",
+    "scope": "independent combat branch and Windows CPU and Direct3D replay",
     "strict_replay_build": "1a5e8dd",
     "integration_replay_build": "4b70133",
     "registered_defeats": 4, "gate_requirement": 6, "gate_open": false,
     "tick": 7807, "hp": 31, "matched_input_state_pairs": 7807,
-    "matched_audio_waits": 13, "save_files_unchanged": 3
+    "matched_audio_waits": 13, "save_files_unchanged": 3,
+    "direct3d_matched_input_state_pairs": 7807,
+    "direct3d_confirmed_capture_presentations": [7656, 7657],
+    "direct3d_capture_without_presentation_receipt": 7658
   },
   "r101_game_over_no": {
     "scope": "Windows CPU with original data and no graphics window",

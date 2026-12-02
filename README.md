@@ -13,6 +13,15 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
+In the ordinary Windows build `f46b9f7`, Gene died in R100. Selecting **No**
+on the Game Over screen returned to **Press Start**. A second keyboard press
+opened the title menu. The menu-direction check in this run stopped after its
+test driver missed the input on the frame the menu changed.
+
+普通 Windows 版 `f46b9f7` 已验证 R100 的死亡返回流程。Gene 阵亡后，在继续
+画面选**否**能回到「Press Start」，再次按键能打开标题菜单。测试驱动在菜单
+切换的同一帧漏记了按键，这次运行只验证到菜单打开。
+
 The ordinary Windows executable loaded a private R101 save from its title menu.
 It displayed 743 scene frames. At 100 HP the captured 640×480 window backbuffer
 shows Gene running past two vases. He then took a hit and reached 82 HP. This
@@ -25,14 +34,28 @@ for the seven live title sounds to finish cut replay time from 35 to 8 seconds.
 这条路线在第 1,042 步停在场景物件更新（`0018E128`）。两次 CPU 回放的每一步输入和状态
 都和窗口一致。只在标题退出时等待七个音源真正播完，这段回放就从 35 秒缩短到 8 秒。
 
-On a separate R102 combat build, the room registered **four of six defeats**
-at tick 7,807. Gene had 31 HP and the gate was closed. Build `1a5e8dd`
-reproduced the route from the save. Integrated build `4b70133` also matched all
-7,807 input/state pairs and 13 audio waits. The three save files retained their original hashes.
+The R102 room registered **five of the six defeats required to open the gate**.
+At tick 9,012 Gene had 100 HP. The integrated Windows CPU replay on `59348dc`
+matched all 9,012 inputs and states from the save, all 13 audio waits and the
+hashes of all three save files. On a separate four-defeat route, the Direct3D
+and CPU runs on `4b70133` matched all 7,807 input/state pairs. Direct3D
+confirmed presentation of scene frames 7,656 and 7,657. The final captured
+frame, 7,658, had no presentation receipt on this build.
 
-独立战斗分支的 R102 已在第 7,807 步登记**四次击倒，开门需要六次**。此时 Gene
-剩 31 HP，门仍关闭。`1a5e8dd` 从同一存档独立复现了这条路线。整合版 `4b70133`
-也对齐了 7,807 步输入与状态、13 次音频等待，三个存档文件的哈希保持一致。
+R102 开门需要击倒六名敌人，房间已登记**五次击倒**。第 9,012 步 Gene 仍有
+100 HP。Windows 整合版 `59348dc` 从存档做无画面回放，9,012 步的输入和状态、
+13 次音频等待以及三个存档文件的哈希均吻合。另一条四次击倒路线在 `4b70133`
+的 Direct3D 和 CPU 回放中对齐了全部 7,807 步。图形版确认已呈现场景帧 7,656
+和 7,657，最后抓取的 7,658 帧缺少呈现记录。
+
+The historical R101 first-keycard route still needs an integrated reproduction.
+On `4b70133`, replaying the same zero-keycard save and input stopped empty-handed
+at tick 10,097 (`0020A178`). At the first controllable update, tick 626, the
+two runs already differed in random-number consumption.
+
+R101 旧版的首张钥匙卡路线仍待整合版复现。`4b70133` 使用相同的零卡存档与输入，
+在第 10,097 步停住（`0020A178`），卡数仍为零。进入可操作状态后的第一次更新
+（第 626 步）已出现随机数消耗差异。
 
 In build `d0ed135`, the R102 room registered the **third of six defeats**.
 A Square attack reduced the enemy from 1 HP to zero at tick 6,179. The death

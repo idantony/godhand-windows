@@ -2,6 +2,31 @@
 
 ## Current verified runs, 2026-12-03
 
+The ordinary R100 `f46b9f7` run reached Press Start again at 3,604 after death
+at 3,313 and the Game Over No confirmation at 3,512. At 3,617 the second Z
+press changed the title subphase on the input tick. The private test driver
+missed this acknowledgment and kept the menu idle until its deadline. Consult
+`.work/verification/ordinary-no-title-dec03/r100-verified-owners-no/trial/stderr.log`
+for the input and state transition together. Its process report overwrote the
+earlier No-confirm tick with the later Z press. The log preserves both.
+
+R102 reached five registered defeats at tick 9,012, gate still closed, Gene
+at 100 HP. The integrated `59348dc` Windows CPU evidence is in
+`.work/verification/soft-reset-sound-dec03/r102-five-host-9012`. Its 9,012
+input/state pairs and all 13 recorded waits match. The earlier four-defeat
+Direct3D run in `r102-four-device-7807` has a strict 7,807-pair match. Of its
+three requested frames only 7,656 and 7,657 have presentation acknowledgments.
+Use the device runner with measured movie polls and a same-source CPU/device
+pair for a fresh terminal-frame test. Keep a failed capture receipt separate
+from a successful state comparison.
+
+The integrated R101 first-keycard retest on `4b70133` still has zero cards
+at tick 10,097 (`0020A178`). Start at
+`.work/verification/r101-first-card-current-integration-dec03/HANDOFF.md`.
+The strict launch divergence starts at 142. The first playable update at
+626 differs by three random draws after the other game fields realign at 625.
+The exact caller remains unverified. Keep the historical first-card recording.
+
 Ordinary Windows build `77856d9` loaded R101 from a private card. See
 `.work/verification/ordinary-no-title-dec03/r101-load-no-window`. The PNG in
 `capture/r101-street.png` is the actual swapchain buffer between ticks 634 and
