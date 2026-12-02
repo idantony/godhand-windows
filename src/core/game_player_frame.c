@@ -1862,7 +1862,7 @@ static gh_player_frame_status hurt_devil_grab_0011cee8(gh_game_player_frame *s)
    return fail(s,0x23a300,GH_PLAYER_FRAME_UNSUPPORTED);
   const gh_player_motion_request request={.player=b->player,.model=b->model,.work=b->work,
    .resource=r->bytes,.resource_bytes=r->size,.motion_offset=w(r->bytes+0x1da0),
-   .sequence_candidate_offset=w(r->bytes+0x1da4),.rate=b->rate};
+   .sequence_candidate_offset=w(r->bytes+0x1da4),.release_previous_sequence=1,.rate=b->rate};
   gh_player_init_status status=b->initialize_motion(b->motion_context,&request,&pc);
   if(status)return fail(s,pc?pc:0x2a8578,status==GH_PLAYER_INIT_UNSUPPORTED?
    GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);
@@ -2014,7 +2014,7 @@ static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
    return fail(s,0x23a300,GH_PLAYER_FRAME_UNSUPPORTED);
   const gh_player_motion_request request={.player=b->player,.model=b->model,.work=b->work,
     .resource=resource->bytes,.resource_bytes=resource->size,.motion_offset=w(resource->bytes+0x520),
-    .sequence_candidate_offset=w(resource->bytes+0x524),.release_previous_sequence=!em27&&!r102_em00&&!arena&&!west31,.rate=b->rate};
+    .sequence_candidate_offset=w(resource->bytes+0x524),.release_previous_sequence=!em27&&!r102_em00&&!arena,.rate=b->rate};
   gh_player_init_status status=b->initialize_motion(b->motion_context,&request,&pc);
   if(status)return fail(s,pc?pc:0x2a8578,status==GH_PLAYER_INIT_UNSUPPORTED?
       GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);

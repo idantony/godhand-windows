@@ -1381,7 +1381,7 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
     r->resource==resource->bytes&&r->resource_bytes==resource->size&&
     r->motion_offset==u32(resource->bytes+0x1da0)&&
     r->sequence_candidate_offset==u32(resource->bytes+0x1da4)&&!r->start_frame_bits&&
-    !r->blend_frames&&!r->flags&&!r->release_previous_sequence;
+    !r->blend_frames&&!r->flags&&r->release_previous_sequence==1;
  }
  if(!live.enemy202)return 0;
  if(p[0x2f4]==1&&selector==0xf&&!phase&&p[0x2f7]<=1&&
@@ -1441,7 +1441,7 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
   r->motion_offset==u32(resource->bytes+row)&&
   r->sequence_candidate_offset==u32(resource->bytes+row+4)&&
   !r->start_frame_bits&&r->blend_frames==(phase>=4?3u:0u)&&!r->flags&&
-  r->release_previous_sequence==(west_short_grab?0:
+  r->release_previous_sequence==(west_short_grab?1:
     (s->b.work->room==0x100||long_grab||r102_counter||em27_counter||(arena&&counter)));
 }
 static gh_player_init_status actor_sound_prepare(gh_game_services*s,gh_actor_attached_sound*sound,uint32_t*frontier){

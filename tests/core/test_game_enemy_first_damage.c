@@ -3375,7 +3375,7 @@ static gh_player_init_status devil_selector_d_begin(void *context,const gh_playe
     devil_selector_d_fixture *f=context;
     if(r->player!=f->player||r->resource!=f->resource->bytes||r->resource_bytes!=f->resource->size||
        r->motion_offset!=0x129dc0||r->sequence_candidate_offset!=0x12c6c0||r->start_frame_bits||
-       r->blend_frames||r->flags||r->release_previous_sequence)return GH_PLAYER_INIT_ARGUMENT;
+       r->blend_frames||r->flags||!r->release_previous_sequence)return GH_PLAYER_INIT_ARGUMENT;
     *pc=0x2a8578;return f->begins++?GH_PLAYER_INIT_OK:GH_PLAYER_INIT_UNSUPPORTED;
 }
 static gh_player_frame_status devil_selector_d_camera(void *context,const gh_actor_model *model,uint32_t *pc)
@@ -3486,6 +3486,32 @@ static int check_devil_player_selector_d(gh_enemy_ems *owner,gh_enemy_entry *ent
     for(unsigned i=0;i<sphere_count;i++)memcpy((uint8_t *)spheres[i]->allocation.pointer+8,&enabled[i],4);
     puts("PASS canonical Devil selectorD original dispatch, EM20 arg0F request, paused bind/camera, owner rejects and real50power HP/death retries without staleTake or MT changes");
     return 0;
+}
+
+typedef struct {const gh_effect_create_bindings *effects;const gh_title_player_view *actor;
+ unsigned reject,attempts,completed;} original_motion_release_fixture;
+static gh_actor_motion_status original_motion_release(void *opaque,const gh_title_player_view *actor,
+ int32_t kind,uint32_t mode,uint32_t *pc)
+{
+ original_motion_release_fixture *f=opaque;
+ if(!actor||actor->bytes!=f->actor->bytes)return GH_ACTOR_MOTION_ARGUMENT;
+ ++f->attempts;
+ if(f->reject){--f->reject;*pc=0x306200;return GH_ACTOR_MOTION_CALLEE;}
+ const gh_actor_motion_status status=release_stamp19_effect((void *)f->effects,actor,kind,mode,pc);
+ if(!status)++f->completed;
+ return status;
+}
+static int original_devil_previous_sequence(gh_actor_motion *motion,const gh_effect_create_bindings *effects)
+{
+ /* Bind an actual EM20 motion/SEQ with one authored release record. No
+  * particle success or fake actor is supplied by this fixture setup. */
+ CHECK(word(motion->b.resource+0x1cd0)==0xfddc0&&word(motion->b.resource+0x1cd4)==0xffa40&&
+   death_half(motion->b.resource+0xffa56)==1);
+ gh_actor_motion_bindings previous=motion->b;previous.effect=release_stamp19_effect;previous.context=(void *)effects;
+ gh_actor_motion_call call={0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call,motion,&previous,0xfddc0,0xffa40,0,0,0,1)&&
+   !gh_actor_motion_call_step_002a8578(&call)&&motion->sequence_valid&&motion->sequence_offset==0xffa40);
+ return 0;
 }
 
 typedef struct {gh_enemy_actor *enemy;unsigned offers,sounds,reject_sound;} west31_grab_fixture;
@@ -3632,7 +3658,39 @@ static int check_west31_short_grab(gh_disc *disc,const gh_room_state *room,const
     if(before&& !death_half(p+0x54a)){++hits;CHECK((death_half(p+0x3ac)&2u)&&!word(p+0x5f4));break;}
     CHECK(death_half(p+0x54a)==26&&death_half(p+0x568)==1);
    }
-   CHECK(hits==1&&frames>0);memcpy(player->bytes+0x2f4,&player_state,4);
+   CHECK(hits==1&&frames>0);
+   /* Interrupt the genuine row530/58:59 prefix with each restored caller.
+    * Both must execute old-SEQ 2A84A8, including its real typed FX stop. */
+   const gh_motion_effect_consumer old_release=motion->b.effect;void *old_context=motion->b.context;
+   for(unsigned next=0;next<2;++next){
+    CHECK(motion->sequence_offset==0x24b380);
+    memcpy(p+0x2f4,&(uint32_t){next?0x4d00:0x01001d01},4);memcpy(p+0x54a,&(uint16_t){26},2);
+    memset((uint8_t *)work+8,0,4);const uint32_t old_sample=word(p+0x430);
+    original_motion_release_fixture release={&counter_effects,&actor->view,2,0,0};
+    motion->b.effect=original_motion_release;motion->b.context=&release;
+    move=(gh_enemy202_move){0};CHECK(!gh_enemy202_move_bind_navigation(&move,navigation)&&
+      !gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_impact(&move,&counter_effects)&&
+      !gh_enemy202_move_bind_player_grab(&move,west31_grab_offer,&f,&buttons));
+    for(unsigned pause=0;pause<2;++pause){
+     CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_CALLEE&&
+       move.frontier==0x306200&&move.substate67_motion.release_previous==1&&!release.completed&&
+       word(p+0x430)==old_sample&&death_half(p+0x54a)==26&&
+       !memcmp(&counter_expected,&init->random,sizeof(counter_expected)));
+    }
+    gh_game_mt after=counter_expected;
+    if(!next)for(unsigned i=0;i<10;++i)if(!counter_est.bytes[16+i*0x2f0+0x28e]){
+      uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&after,&draw));}
+    CHECK(!gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)&&move.original_returned&&
+      release.completed==1&&release.attempts==3&&death_half(p+0x570)==0xffff&&
+      motion->sequence_offset==(next?0x2438c0:0x24b380)&&!memcmp(&after,&init->random,sizeof(after)));
+    counter_expected=after;
+   }
+   unsigned stopped=0;for(unsigned slot=0;slot<256;++slot){gh_effect_emitter_view emitter;
+    if(gh_effect_create_emitter_at(counter_owner,slot,&emitter)||emitter.actor!=&actor->view||
+       word(emitter.payload+0x18c)!=0x00590058u)continue;
+    CHECK(word(emitter.payload+0x114)&0x40000000u);++stopped;}
+   CHECK(stopped==20);motion->b.effect=old_release;motion->b.context=old_context;
+   memcpy(player->bytes+0x2f4,&player_state,4);
    gh_effect_create_forget_on_owner_destroy(counter_owner);
    free(counter_owner);free(counter_esp);free(counter_emit);free(core);free(rd);
   }
@@ -3672,6 +3730,7 @@ static int check_devil_weak_rear(gh_enemy_ems *owner,const gh_enemy_ems_live *li
  memcpy(saved_body,body->bytes,body->size);const uint16_t heat=death_half(b->entry.save.bytes+0x1c);
  const uint16_t player_hp=death_half(player->bytes+0x54a);
  const gh_motion_sound_consumer saved_sound=motion->b.sound;void *saved_context=motion->b.sound_context;
+ const gh_motion_effect_consumer old_release=motion->b.effect;void *old_release_context=motion->b.context;
  const uint8_t *resource=live->devil_entry->resource.bytes;
  CHECK(word(resource+0x540)==0xa5600&&word(resource+0x544)==0xa6dc0&&
    !death_half(resource+0xa6dd6)&&resource[0xa6ddc]==1);
@@ -3683,10 +3742,20 @@ static int check_devil_weak_rear(gh_enemy_ems *owner,const gh_enemy_ems_live *li
   memset(p+0x17cc,0,4);memcpy(p+0x5b4,&(uint32_t){16},4);p[0x17c3]=(uint8_t)mirror;
   memset((uint8_t *)b->entry.save.bytes+0x1c,0,2);init->heat[0x10]=1;init->random=random;
   init->enemies[0x518]=1; /* Match the actual 04200102 ambient-owner bit. */
+  CHECK(!original_devil_previous_sequence(motion,effects));
   gh_game_mt expected=random;uint32_t draws[3];
   for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,draws+i));
   devil_weak_sound_fixture sound={live,2,0};motion->b.sound=devil_weak_sound;motion->b.sound_context=&sound;
+  original_motion_release_fixture release={effects,&live->devil_entry->object.view,2,0,0};
+  motion->b.effect=original_motion_release;motion->b.context=&release;
   uint32_t pc=0,sample=0;
+  CHECK(motion->sequence_offset==0xffa40);
+  const uint32_t before_release_sample=word(p+0x430);
+  for(unsigned pause=0;pause<2;++pause){
+   CHECK(gh_enemy_ems_devil_step_00208be0(owner,live->devil_entry->handle,camera,NULL,opacity,navigation,
+     effects,player,elf,elf_size,&pc)==GH_ACTOR_MOTION_CALLEE&&pc==0x306200&&!release.completed&&
+     death_half(p+0x54a)==301&&word(p+0x430)==before_release_sample&&!memcmp(&random,&init->random,sizeof(random)));
+  }
   for(unsigned pause=0;pause<2;++pause){
    gh_actor_motion_status status=gh_enemy_ems_devil_step_00208be0(owner,live->devil_entry->handle,camera,NULL,
      opacity,navigation,effects,player,elf,elf_size,&pc);
@@ -3705,8 +3774,10 @@ static int check_devil_weak_rear(gh_enemy_ems *owner,const gh_enemy_ems_live *li
   CHECK(!status&&!pc&&sound.attempts==3&&word(p+0x2f4)==0x00030101&&
     death_half(p+0x54a)==301&&death_half(player->bytes+0x54a)==player_hp&&
     !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x5f4)==wait-1&&!death_half(p+0x3ae));
+  CHECK(release.completed&&release.attempts==release.completed+2&&death_half(p+0x570)==0xffff);
  }
  motion->b.sound=saved_sound;motion->b.sound_context=saved_context;
+ motion->b.effect=old_release;motion->b.context=old_release_context;
  memcpy(p,saved,live->actor->view.size);memcpy(body->bytes,saved_body,body->size);
  memcpy(init->heat,saved_heat,sizeof(saved_heat));init->random=random;
  init->enemies[0x518]=saved_ambient;
@@ -4091,6 +4162,43 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
               word(entry->entry.resource.bytes+rows[draw%5])&&!frame.substate67_motion.release_previous);
         CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
         memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+        if(stamp==4){
+            /* Corrected replay: active AT02 EM02 has released home_mode0
+             * and still calls the original far262AA8 prefix at distance1579. */
+            float saved_player_position[3];memcpy(saved_player_position,player.view.alias_f0,12);
+            for(unsigned trial=0;trial<5;++trial){
+                memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+                memcpy(player.view.alias_f0,(float[]){0,0,0},12);
+                memcpy(entry->entry.object.view.alias_f0,(float[]){40,0,0},12);
+                memcpy(actor+0x2f4,&(uint32_t){0x00020000},4);memset(actor+0x16c4,0,4);
+                memcpy(actor+0x16d0,&(uint32_t){0x04200402},4);memset(actor+0x16d4,0,4);
+                memcpy(actor+0x618,&(uint32_t){0x44c57dbd},4);
+                memset(actor+0x16c0,0,4);memset(actor+0x1734,0,4);memset(actor+0x770,0,4);memset(actor+0x17cc,0,4);
+                memset(actor+0x16ec,0,4);memcpy(actor+0x1644,&(uint32_t){word(actor+0x1644)&~0x40000000u},4);
+                memcpy(actor+0x5f4,&(uint32_t){15},4);memcpy(actor+0x16d8,&(uint32_t){3},4);
+                memcpy(actor+0x1660,(float[]){trial?0:30,0,0},12);
+                memcpy(actor+0x16c8,&(float){trial?100:5},4);
+                if(trial==2)actor[0x1650]=1;
+                if(trial==3)memcpy(actor+0x16c4,&(uint32_t){9},4);
+                if(trial==4)memcpy(actor+0x640,&(uint16_t){6},2);
+                frame=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46};
+                CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
+                const gh_actor_motion_status far=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
+                if(trial<2){
+                    if(far)fprintf(stderr,"stamp4 far trial%u status%d pc%08X sub%u\n",trial,far,frame.frontier,frame.substate67_stage);
+                    CHECK(!far&&frame.original_returned&&word(actor+0x548)==word(before+0x548)&&
+                      !memcmp(&saved_rng,&init->random,sizeof(saved_rng)));
+                    if(!trial)CHECK(word(actor+0x2f4)==0x1300&&word(actor+0x16c4)==6&&
+                      word(actor+0x16c0)==0x43e10000u&&!(word(actor+0x16d0)&2u)&&
+                      !memcmp(actor+0x16b0,actor+0x1660,12));
+                    else CHECK(word(actor+0x2f4)==0x00020000&&!word(actor+0x16c4)&&word(actor+0x5f4)==14);
+                }else CHECK(far==GH_ACTOR_MOTION_UNSUPPORTED&&frame.frontier==0x262aa8&&
+                    !memcmp(&saved_rng,&init->random,sizeof(saved_rng)));
+            }
+            memcpy(player.view.alias_f0,saved_player_position,12);
+            memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+            puts("PASS real AT02 stamp4 active far262AA8: original home-range choice vs no attack, unchanged MT/HP, wrong appearance/home/stamp rejected");
+        }
         if(stamp==3){
             memcpy(actor+0x2f4,&(uint32_t){0x00001300},4);
             memcpy(actor+0x16c0,&(uint32_t){0x43e08000},4);
@@ -5550,15 +5658,24 @@ static int check_devil_grab_opening(gh_enemy_ems *owner,const gh_enemy_ems_live 
  memcpy(raw+0x2f4,&(uint32_t){0x4b00},4);raw[0x17c3]=0;
  const gh_game_mt random=init->random;const int rounding=fegetround();
  const gh_motion_sound_consumer saved_sound=motion->b.sound;void *saved_context=motion->b.sound_context;
+ const gh_motion_effect_consumer saved_release=motion->b.effect;void *saved_release_context=motion->b.context;
+ original_motion_release_fixture release={effects,&live->devil_entry->object.view,2,0,0};
+ motion->b.effect=original_motion_release;motion->b.context=&release;
  devil_opening_sound_fixture sound={.live=live};motion->b.sound=devil_opening_sound;motion->b.sound_context=&sound;
  gh_game_pl_camera camera={0};gh_game_devil_camera devil_camera={0};
  CHECK(init->active_camera&&!gh_game_camera_construct_pl_00139bc8(&camera,init->active_camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
  gh_object_opacity_environment opacity={init,&camera,player,1};
  unsigned successes=0,pauses=0;uint32_t pc=0;
+ unsigned release_pauses=0;
  for(unsigned attempt=0;attempt<32&&successes<18;++attempt){
   const gh_actor_motion_status status=gh_enemy_ems_devil_step_00208be0(owner,live->devil_entry->handle,
     &devil_camera,NULL,&opacity,navigation,effects,player,elf,elf_size,&pc);
   if(status){
+   if(pc==0x306200){
+    CHECK(status==GH_ACTOR_MOTION_CALLEE&&release_pauses<2&&!release.completed&&!successes&&
+      !memcmp(&random,&init->random,sizeof(random)));
+    ++release_pauses;continue;
+   }
    fprintf(stderr,"Devil4B opening attempt%u status%d pc%08X state%08X sample%08X sound%u/%u\n",
      attempt,status,pc,word(raw+0x2f4),word(raw+0x430),sound.attempts,sound.completed);
    CHECK(status==GH_ACTOR_MOTION_CALLEE&&pc==0x2cba48&&sound.attempts==1&&!sound.completed&&!pauses);
@@ -5572,7 +5689,9 @@ static int check_devil_grab_opening(gh_enemy_ems *owner,const gh_enemy_ems_live 
   CHECK(fegetround()==rounding&&!memcmp(&random,&init->random,sizeof(random)));
  }
  CHECK(successes==18&&pauses==1&&sound.attempts==2&&sound.completed==1);
+ CHECK(release_pauses==2&&release.completed&&release.attempts==release.completed+2&&death_half(raw+0x570)==0xffff);
  motion->b.sound=saved_sound;motion->b.sound_context=saved_context;
+ motion->b.effect=saved_release;motion->b.context=saved_release_context;
  memcpy(p+0x54c,&cooldown,4);memcpy(save+0x1c,&heat,2);
  puts("PASS real EM20 234D30 opening, exact row/empty effect table, original CORE82 sound retry and unchanged MT");
  return 0;
@@ -5601,16 +5720,25 @@ static int check_devil_grab_hold(gh_enemy_ems *owner,const gh_enemy_ems_live *li
  memcpy(p+0x54c,&(float){30},4);memcpy(p+0x550,(float[]){.125f,0,-.0625f},12);
  memcpy(raw+0x2f4,&(uint32_t){0x5000},4);
  const gh_motion_sound_consumer saved_sound=motion->b.sound;void *saved_context=motion->b.sound_context;
+ const gh_motion_effect_consumer saved_release=motion->b.effect;void *saved_release_context=motion->b.context;
+ CHECK(!original_devil_previous_sequence(motion,effects));
+ original_motion_release_fixture release={effects,&live->devil_entry->object.view,2,0,0};
+ motion->b.effect=original_motion_release;motion->b.context=&release;
  devil_hold_sound_fixture sound={.live=live};motion->b.sound=devil_hold_sound;motion->b.sound_context=&sound;
  gh_game_pl_camera camera={0};gh_game_devil_camera devil_camera={0};
  CHECK(init->active_camera&&!gh_game_camera_construct_pl_00139bc8(&camera,init->active_camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
  gh_object_opacity_environment opacity={init,&camera,player,1};
  const gh_game_mt random=init->random;const uint32_t hp=word(raw+0x548),player_hp=word(p+0x548);
- const int rounding=fegetround();unsigned ticks=0,pauses=0;int pending=0;uint16_t retained=0;uint32_t sample=0,pc=0;
+ const int rounding=fegetround();unsigned ticks=0,pauses=0,release_pauses=0;int pending=0;uint16_t retained=0;uint32_t sample=0,pc=0;
  for(unsigned attempt=0;attempt<160&&death_half(raw+0x2f4)==0x5000;++attempt){
   const gh_actor_motion_status status=gh_enemy_ems_devil_step_00208be0(owner,live->devil_entry->handle,
     &devil_camera,NULL,&opacity,navigation,effects,player,elf,elf_size,&pc);
   if(status){
+   if(pc==0x306200){
+    CHECK(status==GH_ACTOR_MOTION_CALLEE&&release_pauses<2&&!release.completed&&!ticks&&
+      !sound.completed&&word(raw+0x548)==hp&&!memcmp(&random,&init->random,sizeof(random)));
+    ++release_pauses;continue;
+   }
    fprintf(stderr,"Devil50 hold attempt%u status%d pc%08X state%08X sample%08X cues%u\n",
       attempt,status,pc,word(raw+0x2f4),word(raw+0x430),sound.completed);
    if(pc!=0x2cba48)fprintf(stderr,"Devil50 model pc%08X detail%u root scales %08X/%08X/%08X flags%08X\n",
@@ -5646,7 +5774,9 @@ static int check_devil_grab_hold(gh_enemy_ems *owner,const gh_enemy_ems_live *li
  }
  CHECK(!pending&&ticks>=33&&pauses==3&&sound.completed==3&&sound.attempts[0]==2&&sound.attempts[1]==2&&
    sound.attempts[2]==2&&word(raw+0x2f4)==0x6c00&&!death_half(raw+0x56e));
+ CHECK(release_pauses==2&&release.completed==1&&release.attempts==3&&death_half(raw+0x570)==0xffff);
  motion->b.sound=saved_sound;motion->b.sound_context=saved_context;
+ motion->b.effect=saved_release;motion->b.context=saved_release_context;
  memcpy(p+0x54c,&cooldown,4);memcpy(p+0x550,saved_delta,12);
  puts("PASS real EM20 236C60 hold, native motion through6C, three sound retries, 15 follow deltas and unchanged HP/MT");
  return 0;

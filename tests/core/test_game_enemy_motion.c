@@ -164,7 +164,7 @@ static void west_recoil_entry(const uint8_t *elf,size_t elf_bytes,const uint8_t 
        path,mirrored,row,move.frontier,move.state1_phase,move.death_phase,move.substate67_motion.active);
   C(move.substate67_motion.active&&move.substate67_motion.motion_offset==read_word(resource+row)&&
     move.substate67_motion.candidate_offset==read_word(resource+row+4)&&
-    !move.substate67_motion.release_previous&&!memcmp(&expected,&init->random,sizeof(expected)));
+    move.substate67_motion.release_previous&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
  free(raw);free(init);free(enemy);
  puts("PASS stamp10 Give27 power80 normal 0301 entry, six identity exclusions, real EM00 heavy/wall/death rows and RNG");
