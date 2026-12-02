@@ -3729,7 +3729,11 @@ static int core_critical_sequence(const struct voice *v)
     (state==0x0101||(state==0x0701&&model->root.size>=0x17b8&&w(actor+0x17b4)==24));
  const int r200=model->work->room==0x200&&model->root.size>=0x17b8&&h(actor+0x2fe)==0x201&&
     dependency==0x202&&stamp==1&&!actor[0x1650]&&w(actor+0x2f4)==0x0101u&&w(actor+0x17b4)==24;
- return (room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
+ /* 271D5C is shared by registered cEm202 amplified scenery reactions. */
+ const int registered_scenery=gh_enemy_entry_model_is_registered(model)&&
+    model->enemy_entry->resource.kind==0x202&&model->enemy_entry->request.object_kind==0x202&&
+    state==0x1101&&!actor[0x2f6]&&!actor[0x2f7];
+ return (registered_scenery||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
     ((west_em02||west_em03)&&h(actor+0x2fe)==0x202))&&
     (h(actor+0x3ac)&0x100u)&&v->part_index==-1&&
     !v->requested_bank&&v->requested_program==1&&!v->info.bank&&v->info.program==1&&

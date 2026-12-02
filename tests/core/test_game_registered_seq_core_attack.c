@@ -35,7 +35,7 @@ gh_audio_status __wrap_gh_audio_get_program(const gh_audio_registry *r,int16_t b
  int32_t index,int event_table,uint8_t descriptor[48])
 {
  gh_audio_status status=gh_audio_get_program(r,bank,index,event_table,descriptor);
- if(!status&&data_fault==1&&!bank&&index==0x85)descriptor[0x10]^=1;
+ if(!status&&((data_fault==1&&!bank&&index==0x85)||(data_fault==4&&!bank&&index==1)))descriptor[0x10]^=1;
  return status;
 }
 gh_audio_status __wrap_gh_audio_sample_at(const gh_audio_registry *r,int16_t bank,
@@ -74,6 +74,20 @@ gh_voice_status __wrap_gh_audio_output_play(gh_audio_output *out,const gh_adpcm_
  printf("SEQ_PCM_CAPTURE frames%zu hash%016llX\n",pcm->frames,(unsigned long long)hash((const uint8_t *)pcm->samples,pcm->frames*sizeof(*pcm->samples)));
  C(voice_record.nonzero);voice_record.plays++;voice_record.live=1;*handle=voice_record.plays;return GH_VOICE_OK;
 }
+/* Original stereo transport boundary; no device playback is claimed. */
+static unsigned critical_plays;
+gh_voice_status __wrap_gh_audio_output_play_stereo(gh_audio_output *out,const gh_adpcm_pcm *pcm,
+ uint32_t rate,float left,float right,uint32_t *handle)
+{
+ C(out==(gh_audio_output *)&voice_record&&pcm&&pcm->samples&&pcm->frames==130514&&rate==48000);
+ C(left>=0&&right>=0);size_t nonzero=0;
+ for(size_t i=0;i<pcm->frames*2;i++)nonzero+=pcm->samples[i]!=0;
+ C(nonzero);critical_plays++;voice_record.plays++;voice_record.live=1;*handle=voice_record.plays;
+ printf("REGISTERED_CORE01 stereo frames%zu hash%016llX nonzero%zu\n",pcm->frames,
+  (unsigned long long)hash((const uint8_t *)pcm->samples,pcm->frames*2*sizeof(*pcm->samples)),nonzero);
+ return GH_VOICE_OK;
+}
+
 gh_voice_status __wrap_gh_audio_output_active(gh_audio_output *out,uint32_t handle,int *active,uint64_t *played)
 {C(out==(gh_audio_output *)&voice_record&&handle>=1);*active=voice_record.live;*played=1;return GH_VOICE_OK;}
 gh_voice_status __wrap_gh_audio_output_stop(gh_audio_output *out,uint32_t handle)
@@ -211,6 +225,31 @@ static int verify_case(const char *iso,int turn){gh_disc*disc;C(!gh_disc_open(is
  printf("A0_GAMEPLAY_MT_UNCHANGED source_variations0\n");
  printf("A0_PCM requested%d selected%d slot%u frames%zu rate%u plays%u nonzero%zu\n",0x85,info.program,info.sample_slot,(size_t)info.frames,info.rate,voice_record.plays,voice_record.nonzero);
  C(!gh_se_voice_abort_attached_owner(voices,&bridge)&&!model->sound_borrowers);
+ /* Same registered real EMS owner enters original 271D5C after scenery impact. */
+ gh_sound_control critical_control={0};C(!gh_sound_control_from_startup(&critical_control,disc,registry));
+ C(!gh_se_voice_bind_external_adx(voices,disc,&critical_control,elf,elfBytes));
+ put(raw+0x2f4,0x1101);memcpy(raw+0x3ac,&(uint16_t){0x9c0},2);
+ for(unsigned bad=0;bad<5;bad++){
+  if(bad==0)enemy->entry.published=0;
+  if(bad==1)model->native_identity=NULL;
+  if(bad==2)memcpy(raw+0x3ac,&(uint16_t){0x8c0},2);
+  if(bad==3)raw[0x2f6]=1;
+  if(bad==4)data_fault=4;
+  uint32_t cue=0;const unsigned before=critical_plays;
+  C(gh_se_voice_request_attached(voices,enemy,&cue,model,-1,0,1,0,0,recovery_probe,&audio_tables,NULL,NULL,&cue)&&!cue);
+  C(critical_plays==before&&!memcmp(&mt_before,&init->random,sizeof(mt_before)));
+  C(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
+  enemy->entry.published=1;model->native_identity=model;memcpy(raw+0x3ac,&(uint16_t){0x9c0},2);raw[0x2f6]=0;data_fault=0;
+ }
+ uint32_t critical_handle=0;const unsigned before_critical=critical_plays;
+ C(!gh_se_voice_request_attached(voices,enemy,&critical_handle,model,-1,0,1,0,0,
+   recovery_probe,&audio_tables,NULL,NULL,&critical_handle)&&critical_handle);
+ C(!gh_se_voice_query(voices,critical_handle,&info)&&info.pending&&info.sample_slot==26&&info.rate==48000);
+ C(!gh_se_voice_update(voices)&&critical_plays==before_critical+1);
+ C(!gh_se_voice_query(voices,critical_handle,&info)&&info.native_voice&&!info.pending);
+ C(!gh_se_voice_update(voices)&&critical_plays==before_critical+1&&!memcmp(&mt_before,&init->random,sizeof(mt_before)));
+ C(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
+ puts("PASS registered CORE01 amplified1101: real EMS owner, stereo AFD26, bad owner/sequence/phase/descriptor, no MT, no duplicate update");
  gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);C(!gh_enemy_actor_shutdown_native(enemy));free(enemy);
  C(!gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&!gh_collision_pairs_sweep_002ba250(&pairs,&frontier));C(!fesetround(FE_TONEAREST));C(!gh_collision_scroll_mutation_release(&scroll));gh_scene_ray_triangle_state_release(&actors);C(!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_pairs_release(&pairs));C(!gh_game_cockpit_destroy(cockpit));gh_id_runtime_destroy(runtime);free(ids);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));C(roomHash==hash(roomData,roomBytes)&&emHash==hash(emData,emBytes)&&coreHash==hash(coreData,coreBytes));free(init);free(elf);free(coreData);free(emData);free(roomData);gh_disc_close(disc);puts("PASS registered authored CORE85: retry, descriptor/sample/decode guards, PCM after later action, unchanged MT and release");return 0;}
 int main(int argc,char **argv){C(argc==2);C(!verify_case(argv[1],0));C(!verify_case(argv[1],1));return 0;}
