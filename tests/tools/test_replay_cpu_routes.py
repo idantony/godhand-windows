@@ -58,6 +58,10 @@ class TestCpuRouteAcceptance(unittest.TestCase):
             plan.write_text(json.dumps([row]), encoding='utf-8')
             source.write_text(json.dumps({'command': ['exe', 'a', 'b', 'c', 'd', '--pad-tape', 'f']}))
             self.assertEqual(routes.read_plan(plan, base / 'results')[0][4], base / 'audio')
+            plan.write_text(json.dumps([dict(row, window_cadence=True)]))
+            with self.assertRaisesRegex(ValueError, 'raw controller recording'):
+                routes.read_plan(plan, base / 'results')
+            plan.write_text(json.dumps([row]))
             with self.assertRaisesRegex(ValueError, 'overlaps an audio recording'):
                 routes.read_plan(plan, base / 'audio' / 'results')
             source.write_text(json.dumps({'argv': ['exe', 'a', 'b', 'c', 'd', '--raw-r200-tape', 'f']}))

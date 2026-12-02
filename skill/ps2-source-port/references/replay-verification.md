@@ -267,3 +267,12 @@ field from the first tick through the required last tick, with zero exclusions.
 Keep the original comparison and the new one. The new run can then replay the
 measured waits on a busy machine. Report the number consumed along with the
 matching inputs. If the device misses a required release, preserve the failure.
+
+If a fast R101 replay reports a busy device at a measured release, the raw
+CPU runner accepts `--window-cadence`. A route plan can set
+`"window_cadence": true` for that raw recording. It gives actual audio
+callbacks the same wall time per tick as the ordinary Windows loop
+(30000/1001 ticks per second). Keep the physical input, wait transcript and
+comparison fields identical. Check the elapsed time and tick count in
+`verification.json` and the actual release in the trace. On the 4794-tick
+Continue recording the paced replay took 160.1 seconds and matched all 34 waits.

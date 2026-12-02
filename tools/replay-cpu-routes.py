@@ -24,7 +24,7 @@ def read_plan(path, destination):
     routes = []
     names = set()
     for row in rows:
-        if not isinstance(row, dict) or row.keys() - {'name', 'reference', 'through_tick', 'sound_exit_reference'}:
+        if not isinstance(row, dict) or row.keys() - {'name', 'reference', 'through_tick', 'sound_exit_reference', 'window_cadence'}:
             raise ValueError('unexpected route plan fields')
         name = row.get('name')
         if (not isinstance(name, str) or not re.fullmatch(r'[a-z][a-z0-9-]{0,63}', name)
@@ -39,6 +39,9 @@ def read_plan(path, destination):
         argv = launch.get('command', launch.get('argv'))
         mode = argv[5] if isinstance(argv, list) and len(argv) >= 7 else None
         through = row.get('through_tick')
+        pace = row.get('window_cadence', False)
+        if 'window_cadence' in row and (type(pace) is not bool or mode != '--raw-r200-tape'):
+            raise ValueError(f'{name}: window_cadence requires a raw controller recording and a boolean')
         donor = None
         if 'sound_exit_reference' in row:
             if (mode != '--pad-tape' or not isinstance(row['sound_exit_reference'], str)
@@ -52,7 +55,7 @@ def read_plan(path, destination):
                 raise ValueError(f'{name}: set through_tick for the exact raw/state prefix')
         elif mode != '--pad-tape' or 'through_tick' in row:
             raise ValueError(f'{name}: expected a physical-pad recording, with through_tick only for raw tapes')
-        routes.append((name, reference, mode, through, donor))
+        routes.append((name, reference, mode, through, donor, pace))
     return routes
 
 
@@ -102,13 +105,15 @@ def check_prefix(mode, through, launch, verification, comparison, executable):
 
 
 def run_route(route, destination, receipt, executable):
-    name, reference, mode, through, donor = route
+    name, reference, mode, through, donor, pace = route
     trial = destination / name
     command = [sys.executable, '-B', str(RAW if through is not None else R100),
                '--reference', str(reference), '--receipt', str(receipt), '--destination', str(trial)]
     command.append('--match-movie-polls')
     if through is not None:
         command += ['--from-tick', '1', '--through-tick', str(through)]
+    if pace:
+        command.append('--window-cadence')
     if donor is not None:
         command += ['--sound-exit-reference', str(donor)]
     result = dict(name=name, reference=str(reference), command=command, passed=False)
@@ -127,6 +132,10 @@ def run_route(route, destination, receipt, executable):
         result.update(checked_audio_waits(launch, verification, donor))
         if through is not None:
             result['movie_read_timing'] = verification['movie_read_timing']
+        if pace:
+            if launch.get('window_cadence_requested') is not True:
+                raise ValueError('missing Windows-cadence launch setting')
+            result['window_cadence'] = verification['window_cadence']
         result.update(passed=True, verification_sha256=runner.digest(trial / 'verification.json'))
     except (KeyError, TypeError, ValueError, OSError) as error:
         result['error'] = str(error)
