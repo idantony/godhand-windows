@@ -57,6 +57,40 @@ int main(int argc,char **argv)
     player_bytes[0x3ac]=0x20;
     C(!gh_player_square_input_00123fc8(&player,save,init,1,&result,&frontier)&&result==1&&
       word(player_bytes+0x5e0)==0x00030000);
+    /* Original Circle branch, shared by idle and interruptible callers. */
+    for(unsigned mode=0;mode<2;++mode)for(unsigned back=0;back<2;++back)
+    for(unsigned current=0;current<2;++current)for(unsigned exhausted=0;exhausted<2;++exhausted)
+    for(unsigned cancel=0;cancel<2;++cancel){
+        const unsigned set=back?5u:2u;
+        memset(player_bytes,0,sizeof(player_bytes));player_bytes[0x623]=3;player_bytes[0x61f]=(uint8_t)back;
+        put(player_bytes+0x608,back?0x4016cbe5u:0);put(player_bytes+0x2f4,0x00010b00);
+        put(player_bytes+0x5e0,((current?set:0u)<<16)|(exhausted?4u:1u));
+        put(save_bytes+0x1d0+set*0x24,4);player_bytes[0x3ac]=(uint8_t)(0x10u|(cancel?0x20u:0u));
+        const uint32_t before=word(player_bytes+0x5e0);
+        C(!gh_player_circle_input_00123de4(&player,save,(int)mode,&result,&frontier)&&!frontier);
+        const int blocked=mode&&current&&exhausted&&!cancel;
+        C(result==!blocked&&word(player_bytes+0x2f4)==(blocked?0x00010b00u:0x00000b00u)&&
+          word(player_bytes+0x5e0)==(blocked?before:set<<16));
+    }
+    for(unsigned maximum=0;maximum<2;++maximum){
+        memset(player_bytes,0,sizeof(player_bytes));player_bytes[0x623]=3;player_bytes[0x3ac]=0x10;
+        put(player_bytes+0x5e0,0x00020000);put(player_bytes+0x2f4,0x00010b00);
+        put(save_bytes+0x218,maximum?0xffffffffu:0);
+        C(!gh_player_circle_input_00123de4(&player,save,1,&result,&frontier)&&!result&&
+          word(player_bytes+0x2f4)==0x00010b00&&word(player_bytes+0x5e0)==0x00020000);
+    }
+    memset(player_bytes,0,sizeof(player_bytes));player_bytes[0x623]=3;
+    put(player_bytes+0x15f4,0x8000);put(player_bytes+0x5e0,0x00020004);
+    C(!gh_player_circle_input_00123de4(&player,(gh_core_save_view){0},1,&result,&frontier)&&result&&
+      word(player_bytes+0x2f4)==0x02000c00&&word(player_bytes+0x5e0)==0x00020004);
+    player_bytes[0x61f]=1;put(player_bytes+0x608,0x7fc00000);
+    C(gh_player_circle_input_00123de4(&player,save,1,&result,&frontier)==GH_PLAYER_FRAME_NUMERIC&&frontier==0x123de4);
+    put(player_bytes+0x608,0x4016cbe4);put(player_bytes+0x15f4,0);put(player_bytes+0x5e0,0x00020001);
+    C(gh_player_circle_input_00123de4(&player,(gh_core_save_view){save_bytes,0x21b},1,&result,&frontier)==
+      GH_PLAYER_FRAME_ARGUMENT&&frontier==0x1fb830);
+    C(gh_player_circle_input_00123de4(&player,save,2,&result,&frontier)==GH_PLAYER_FRAME_ARGUMENT);
+    player_bytes[0x623]=0;C(gh_player_circle_input_00123de4(&player,save,1,&result,&frontier)==GH_PLAYER_FRAME_ARGUMENT);
+    puts("PASS shared original Circle mode0/1, set2/set5, exact exhausted+SEQ20 gate, mode8000, threshold and malformed bindings");
     free(init);
     puts("PASS actual ISO mode table and Move dispatch, NewGame Square combo0, heat/caller gates, backwards boundary and alternate state");
     return 0;

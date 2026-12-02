@@ -74,6 +74,41 @@ gh_player_frame_status gh_player_square_input_00123fc8(
     return GH_PLAYER_FRAME_OK;
 }
 
+/* MIT func_0012C000 and local123DE4/123E7C: different sets are not
+ * exhausted. The original mode0 return is independent of ComboMax. */
+gh_player_frame_status gh_player_circle_input_00123de4(
+    const gh_title_player_view *player,gh_core_save_view save,int caller_mode,
+    int *original_return,uint32_t *frontier)
+{
+    if(!original_return||!frontier)return GH_PLAYER_FRAME_ARGUMENT;
+    *original_return=0;*frontier=0;
+    if(!player||!player->bytes||player->size<0x15f8||!player->bytes[0x623]||
+       (caller_mode!=0&&caller_mode!=1)){
+        *frontier=0x123de4;return GH_PLAYER_FRAME_ARGUMENT;
+    }
+    uint8_t *p=player->bytes;float angle=0;
+    if(p[0x61f]){
+        angle=number(p+0x608);
+        if(!isfinite(angle)){*frontier=0x123de4;return GH_PLAYER_FRAME_NUMERIC;}
+    }
+    const int back=angle>2.35619449615478515625f;
+    if(!back&&(word(p+0x15f4)&0x8000u)){
+        p[0x2f4]=p[0x2f6]=0;p[0x2f5]=0x0c;p[0x2f7]=2;
+        *original_return=1;return GH_PLAYER_FRAME_OK;
+    }
+    const unsigned selected=back?5u:2u;
+    if(caller_mode&&half(p+0x5e2)==selected){
+        const size_t offset=0x1d0+selected*0x24;
+        if(!save.bytes||save.size<offset+4){*frontier=0x1fb830;return GH_PLAYER_FRAME_ARGUMENT;}
+        int32_t maximum;memcpy(&maximum,save.bytes+offset,4);
+        if((int32_t)half(p+0x5e0)>=maximum&&!(half(p+0x3ac)&0x20u))
+            return GH_PLAYER_FRAME_OK;
+    }
+    store_half(p+0x5e2,(uint16_t)selected);store_half(p+0x5e0,0);
+    p[0x2f4]=p[0x2f6]=p[0x2f7]=0;p[0x2f5]=0x0b;
+    *original_return=1;return GH_PLAYER_FRAME_OK;
+}
+
 gh_player_frame_status gh_player_triangle_input_00123f44(
     const gh_title_player_view *player,gh_core_save_view save,int caller_mode,
     int *original_return,uint32_t *frontier)

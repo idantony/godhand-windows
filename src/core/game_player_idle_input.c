@@ -341,12 +341,10 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
  if(s->phase==6){/*2948C8's TWO original fields, notenemy_kept16. */if(w(b->init->enemies+0x5ac)||w(b->init->enemies+0x5b0))return fail(s,0x2948c8,GH_PLAYER_FRAME_UNSUPPORTED);s->phase=7;}
  if(s->phase==7&&mode==REACTION_INPUT&&!p[0x621]&&!p[0x622])return done(s,out,0);
  if(s->phase==7&&mode==IDLE_INPUT&&p[0x623]){
-  /* 123DE4..123EC0 reads the stick and player flags in every room.
-   * Combo exhaustion only affects the interruptible caller. */
-  const int back=p[0x61f]&&num(p+0x608)>2.3561945f;
-  if(!back&&(w(p+0x15f4)&0x8000u))return transition(s,out,12,2);
-  put(p+0x5e0,(back?5u:2u)<<16);
-  return transition(s,out,0x0b,0);
+  int selected;
+  const gh_player_frame_status status=gh_player_circle_input_00123de4(
+      &b->player->view,b->save,0,&selected,&pc);
+  return status?fail(s,pc,status):done(s,out,selected);
  }
  if(s->phase==7&&!p[0x623]&&p[0x622]){
   int selected;

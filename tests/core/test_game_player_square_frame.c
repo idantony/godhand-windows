@@ -181,6 +181,19 @@ int main(int argc,char**argv){
   C(!raw[0x2f5]&&!raw[0x2f6]&&call.ended&&active==(triangle?3u:2u)&&raw[0x5e4]==1&&
     !raw[0x5e6]&&!word(raw+0x1668)&&!word(raw+0x166c)&&!(word(raw+0x15f4)&2));
   C(fegetround()==modes[mode%4]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
+  /* Actual4794: Circle edge3, no stick, SEQ50, set0/slot1 during Square. */
+  const int16_t circle_room=work.room;
+  for(unsigned room_index=0;room_index<4;++room_index){
+   static const int16_t rooms[]={0x100,0x101,0x104,0x200};work.room=rooms[room_index];
+   memset(raw+0x61e,0,10);raw[0x623]=3;memcpy(raw+0x3ac,&(uint16_t){0x50},2);
+   memcpy(raw+0x15f4,&(uint32_t){0x20},4);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);
+   memcpy(raw+0x5e0,&(uint32_t){1},4);memset(raw+0x608,0,8);
+   memset((uint8_t*)&work,0,16);memcpy((uint8_t*)&work+8,&(uint32_t){64},4);
+   gh_player_square_frame circle={.stage=15};
+   C(!gh_game_player_square_frame_0010d3a8(&circle,&attack)&&circle.input_result&&circle.stage==17&&
+     word(raw+0x2f4)==0xb00&&word(raw+0x5e0)==0x00020000);
+  }
+  work.room=circle_room;
   for(unsigned i=0;i<5;i++)C(!gh_hitarea_shapes_abort_object(&give[i],&pc)&&
                              !gh_hitarea_object_release_empty_001fe278(&give[i],&pc));
   C(!gh_collision_pairs_release(&pairs));

@@ -96,9 +96,7 @@ static gh_player_frame_status attack_input(gh_player_square_frame *s,
     }
    }
   }
-  const int back_circle=p[0x623]&&p[0x61f]&&
-      value(p+0x608)>2.3561945f;
-  if(p[0x623]&&!back_circle)return stop(s,0x123ae0,GH_PLAYER_FRAME_UNSUPPORTED);
+  const int circle=p[0x623]!=0;
   if(!b->target_bindings)return stop(s,0x129cc8,GH_PLAYER_FRAME_UNSUPPORTED);
   uint32_t pc=0;
   if(p[0x622]){
@@ -151,15 +149,10 @@ static gh_player_frame_status attack_input(gh_player_square_frame *s,
   if(e)return target_error(s,pc?pc:0x129cc8,e);
   if(word(f->init->enemies+0x5ac)||word(f->init->enemies+0x5b0))
    return stop(s,0x12a108,GH_PLAYER_FRAME_UNSUPPORTED);
-  if(back_circle){
-   /* 123E18 uses 12C000(set5) before clearing the attack cursor. */
-   if(!f->save.bytes||f->save.size<GH_CORE_SAVE_BYTES)return stop(s,0x1fb830,GH_PLAYER_FRAME_UNSUPPORTED);
-   if(half(p+0x5e2)==5&&half(p+0x5e0)>=word(f->save.bytes+0x284)&&!(sequence&0x20))
-    return GH_PLAYER_FRAME_OK;
-   sh(p+0x5e2,5);sh(p+0x5e0,0);
-   p[0x2f4]=p[0x2f6]=p[0x2f7]=0;p[0x2f5]=0xb;
-   s->input_result=1;
-   return GH_PLAYER_FRAME_OK;
+  if(circle){
+   const gh_player_frame_status status=gh_player_circle_input_00123de4(
+       &f->player->view,f->save,1,&s->input_result,&pc);
+   return status?stop(s,pc?pc:0x123de4,status):GH_PLAYER_FRAME_OK;
   }
   if(p[0x622]){
    const gh_player_frame_status status=gh_player_triangle_input_00123f44(
