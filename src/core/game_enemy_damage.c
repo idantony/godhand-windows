@@ -317,7 +317,7 @@ static int r102_stamp2_punch(const gh_enemy_actor *enemy, const uint8_t *actor, 
 /* Retained PL00 contact on the already registered, unarmed R102 EM0A.
  * Authenticate the resource owner, not a state-only extension of a room list.
  * Power comes from the published Take, never the player's later skill. */
-static int r102_amplified_player_contact(const gh_enemy_actor *enemy,
+static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
     if(!enemy||!body||!player||!player->bytes||player->size<0x15f8||
@@ -345,7 +345,7 @@ static int r102_amplified_player_contact(const gh_enemy_actor *enemy,
 static int r102_amplified_player_post(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
-    if(!r102_amplified_player_contact(enemy,body,player))return 0;
+    if(!r102_em0a_player_contact(enemy,body,player))return 0;
     const uint8_t *p=enemy->entry.object.view.bytes;
     const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c);
     return half(p+0x3ac)==0x900&&word(p+0x17b4)==power*2&&
@@ -2243,7 +2243,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         half(p+0x2f4)==0x0701&&p[0x2f6]==1&&!p[0x2f7]&&
         !half(p+0x54a)&&(half(p+0x3ac)&4u);
 
-    const int r102_amplified=rank==1&&r102_amplified_player_contact(enemy,body,player)&&
+    const int r102_amplified=rank==1&&r102_em0a_player_contact(enemy,body,player)&&
         half(p+0x3ac)==0x900&&word(p+0x16d0)==0x04200002u&&
         word(p+0x16d4)==0x08000400u&&!p[0x2f4]&&p[0x2f6]==1&&!p[0x2f7]&&
         ((effect==0x12&&p[0x2f5]==0x15)||(effect==7&&p[0x2f5]==0x4b));
@@ -2575,16 +2575,21 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 return GH_ACTOR_MOTION_OK;
             }
         }
-        /* The original dead-HP table sends effect 07 to 20BB80 and
-         * effect 12 to 20BBB0. Both bosses use this cEm00 table. */
+        /* 20B3A8 skips the 0x800000 live bracing response at zero HP.
+         * The registered standing receiver then uses the same dead-HP
+         * table: Give07 -> 20BB80, Give12 -> 20BBB0. */
+        const int gate_em0a_lethal = !half(p+0x54a) && rank==1 && !p[0x2f4] &&
+            (p[0x2f5]==0x4b || p[0x2f5]==0x15) && p[0x2f6]==1 && !p[0x2f7] &&
+            r102_em0a_player_contact(enemy,body,player);
+        const uint32_t excluded_behavior = gate_em0a_lethal ? 0x6020u : 0x806020u;
         const int r102_em00 = r102_close_em00_punch(enemy, p, effect);
         const int lethal_wave4=effect==7&&r101_wave4_em27(enemy,p)&&half(p+0x2f4)==0x0f01&&
             p[0x2f6]==1&&!p[0x2f7]&&word(p+0x17b4)==3&&p[0x17bd]==2;
-        if ((opening_pair || r102_em00 || arena_em0a || boss_strike ||
+        if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike ||
              r101_side_arena_punch(enemy,p,effect) || lethal_wave4) &&
             !half(p + 0x54a) && rank &&
             (triangle||rank < 3) && (p[0x17bd] == 1 || lethal_wave4) &&
-            !(flags & 0x2cu) && !(behavior & 0x806020u) &&
+            !(flags & 0x2cu) && !(behavior & excluded_behavior) &&
             !(status & 0x180040u) && !(p[0x2f4] == 1 && p[0x2f5] == 0x16)) {
             p[0x2f4] = triangle ? 1 : 2;
             p[0x2f5] = triangle ? 7 : 0;
