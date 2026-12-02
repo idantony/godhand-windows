@@ -438,6 +438,104 @@ static void west_om307_fall_entry(const uint8_t *elf,size_t elf_bytes,
  free(raw);free(init);free(enemy);
  puts("PASS stamp19 A01: ELF dispatch255EB0, actual EM02 628/630 C1+parameters, one mirrorMT/retry,13 identity exclusions, same-invocation turn/fall XYZW cursor, pre-sample SEQ4 gate");
 }
+static void west_om307_fall_root_queue(const uint8_t *elf,size_t elf_bytes,
+ const uint8_t *resource,size_t resource_bytes)
+{
+ gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));gh_game_init_state *init=calloc(1,sizeof(*init));
+ gh_game_effects *effects=calloc(1,sizeof(*effects));uint8_t *raw=calloc(1,0x1980);
+ C(enemy&&init&&effects&&raw);gh_room_pools pools={0};gh_boot_work work={.room=0x100};
+ const uint8_t original[12]={0xff,0xff,0xff,0xff,0,0,0,0x58,2,0,1,0};
+ C(resource_bytes>0x273d80&&read_word(resource+0x630)==0x272a00&&
+   read_word(resource+0x634)==0x273d40&&!memcmp(resource+0x273d74,original,12));
+ for(unsigned trial=0;trial<=28;++trial){
+  memset(enemy,0,sizeof(*enemy));memset(raw,0,0x1980);work.room=0x100;
+  enemy->entry.published=1;enemy->entry.b.init=init;enemy->entry.b.work=&work;enemy->entry.b.pools=&pools;
+  enemy->b.entry=enemy->entry.b;
+  enemy->entry.request=(gh_enemy_request){.object_kind=0x202,.dependency_kind=0x203,.entry_number=19};
+  enemy->entry.object.view=(gh_title_player_view){.bytes=raw,.size=0x1980,.alias_f0=raw+0xf0,.original_vtable214=0x4479c8};
+  enemy->entry.resource=(gh_object_view){.bytes=resource,.size=resource_bytes,.file_extent=resource_bytes,
+    .file_extent_known=1,.kind=0x202};
+  gh_actor_model *model=&enemy->entry.initialize.model.model;
+  model->root=enemy->entry.object.view;model->work=&work;model->native_identity=model;
+  gh_actor_motion *motion=&enemy->motion.motion;
+  motion->b=(gh_actor_motion_bindings){.model=model,.work=&work,.resource=resource,.resource_bytes=resource_bytes};
+  motion->bound=motion->complete=motion->sequence_valid=1;
+  C(!gh_motion_open_mtb3(resource,resource_bytes,read_word(resource+0x630),&motion->motion));
+  motion->sequence_offset=read_word(resource+0x634);
+  word_at(raw+0x214,0x4479c8);word_at(raw+0x2f4,0x00030a01);raw[0x2fe]=2;raw[0x2ff]=2;
+  word_at(raw+0x564,0x203);raw[0x640]=19;word_at(raw+0x548,(6u<<16)|74u);word_at(raw+0x17b4,10);
+  word_at(raw+0x16d0,0x04210002);word_at(raw+0x16d4,0x08000000);word_at(raw+0x3ac,1u<<16);
+  raw[0x3b0]=0x58;raw[0x3b1]=2;word_at(raw+0x3b4,UINT32_MAX);raw[0x3b9]=1;
+  gh_enemy202_move move={.enemy=enemy,.stage=8,.pending_ai_pc=0x255eb0,.state1_phase=18,.substate67_stage=9};
+  move.runtime=(gh_enemy_move_actor){.entry=&enemy->entry,.motion=motion};
+  /* Leave the original factory's work unbound: pause after the real root
+   * constructor, so caller mapping and retry can be checked independently. */
+  move.impact_bindings.storage.effects=effects;
+  switch(trial){
+   case 1:work.room=0x101;break;
+   case 2:raw[0x640]=18;break;
+   case 3:word_at(raw+0x564,0x200);break;
+   case 4:raw[0x1650]=1;break;
+   case 5:word_at(raw+0x16c4,1);break;
+   case 6:word_at(raw+0x214,0x4479c9);break;
+   case 7:enemy->entry.object.view.original_vtable214=0x4479c9;break;
+   case 8:raw[0x2fe]=3;break;
+   case 9:word_at(raw+0x17b4,12);break;
+   case 10:word_at(raw+0x548,74);break;
+   case 11:raw[0x2f6]=1;break;
+   case 12:raw[0x2f7]=1;break;
+   case 13:motion->motion.offset=read_word(resource+0x628);break;
+   case 14:motion->sequence_offset=read_word(resource+0x62c);break;
+   case 15:motion->sequence_valid=0;break;
+   case 16:enemy->entry.resource.kind=0x203;break;
+   case 17:enemy->entry.resource.file_extent_known=0;break;
+   case 18:model->native_identity=NULL;break;
+   case 19:model->root.bytes=raw+4;break;
+   case 20:move.pending_ai_pc=0x255eb1;break;
+   case 21:move.state1_phase=15;break;
+   case 22:raw[0x3b1]=3;break;
+   case 23:raw[0x3b8]=0xff;break;
+   case 24:raw[0x3b9]=3;break;
+   case 25:word_at(raw+0x3ac,2u<<16);break;
+   case 26:enemy->entry.request.entry_number=18;break;
+   case 27:enemy->entry.resource.file_extent=0x638;break;
+   case 28:move.substate67_stage=8;break;
+  }
+  gh_game_mt_seed_0030f2b0(&init->random,77);const gh_game_mt expected=init->random;
+  C(gh_enemy_sequence_effects_0014fb48(&move)!=GH_ACTOR_MOTION_OK);
+  if(trial){
+   if(move.frontier!=0x14fb48)fprintf(stderr,"A01 root queue negative%u pc%08X\n",trial,move.frontier);
+   C(move.frontier==0x14fb48&&!move.death_effect_create.active&&!move.death_effect_cursor);
+  }else{
+   const gh_effect_create_call pending=move.death_effect_create;
+   C(move.frontier==0x306528&&pending.active&&!pending.complete&&pending.configuration_death_part_zero==1&&
+     pending.request.bank==0x58&&pending.request.index==2&&pending.request.mode==-1&&
+     pending.request.selector==-1&&pending.request.actor==&enemy->entry.object.view&&!move.reaction_resource_offset);
+   for(unsigned retry=0;retry<2;++retry)C(gh_enemy_sequence_effects_0014fb48(&move)!=GH_ACTOR_MOTION_OK&&
+     move.frontier==0x306528&&!memcmp(&pending,&move.death_effect_create,sizeof(pending))&&!move.death_effect_cursor);
+   /* Enter the actual public Move continuation at the original root Trans,
+    * rather than constructing an imaginary SAMPLE-time effect callback. */
+   uint8_t player_bytes[0x640]={0};float rate=1;
+   const gh_title_player_view player={.bytes=player_bytes,.size=sizeof(player_bytes),.alias_f0=player_bytes+0xf0};
+   enemy->stage=13;enemy->b.canonical_rate=&rate;
+   gh_enemy202_move chained={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x255eb0,
+     .state1_phase=17,.substate67_stage=9};
+   chained.impact_bindings.storage.effects=effects;
+   C(gh_enemy202_move_00208be0(&chained,enemy,&player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
+     chained.frontier==0x306528&&chained.state1_phase==18&&chained.substate67_stage==9&&
+     chained.death_effect_create.configuration_death_part_zero==1&&chained.death_effect_create.active&&
+     chained.death_effect_create.request.actor==&enemy->entry.object.view);
+   const gh_effect_create_call chained_pending=chained.death_effect_create;
+   C(gh_enemy202_move_00208be0(&chained,enemy,&player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
+     chained.frontier==0x306528&&!memcmp(&chained_pending,&chained.death_effect_create,sizeof(chained_pending))&&
+     !chained.death_effect_cursor&&chained.state1_phase==18&&chained.substate67_stage==9);
+  }
+  C(!memcmp(&expected,&init->random,sizeof(expected))&&raw[0x54a]==(trial==10?0:6));
+ }
+ free(raw);free(effects);free(init);free(enemy);
+ puts("PASS A01 original EM02 row630/634 frame0 queue at DONE18/body9 -> 306900 explicit root part0, unbound-factory retry without MT, debug-row-zero and28 identity/resource/queue exclusions including SAMPLE15");
+}
+
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));
  size_t core_n;uint8_t*core=load(d,"etc/core_usa.bin",&core_n);gh_bundle cb;gh_bundle_entry idd;C(!gh_bundle_open(core,core_n,&cb)&&!gh_id_find_language_data(&cb,&idd));gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));
@@ -472,6 +570,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  west_triangle_entry(elf,(size_t)en);
   west_opening_counter_entry(elf,(size_t)en,em,m);
   west_om307_fall_entry(elf,(size_t)en,em,m);
+   west_om307_fall_root_queue(elf,(size_t)en,em,m);
  size_t em00_bytes;uint8_t *em00=load(d,"em/em00.dat",&em00_bytes);
  west_recoil_entry(elf,(size_t)en,em00,em00_bytes);free(em00);
  west_devil_reward(elf,(size_t)en);

@@ -1268,6 +1268,39 @@ static int r200_attack_sequence(const gh_enemy202_move *s,const uint8_t **effect
     return 0;
 }
 
+static int r100_stamp19_om307_reaction(const gh_enemy_entry *,const uint8_t *);
+
+static int r100_om307_fall_root_effect(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_motion *motion=s->runtime.motion;
+    if(!s->enemy||entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion||
+       s->pending_ai_pc!=0x255eb0||s->state1_phase!=18||s->substate67_stage!=9||
+       !r100_stamp19_om307_reaction(entry,p)||word(p+0x2f4)!=0x00030a01u||
+       !entry->published||!motion->bound||!motion->complete||!motion->sequence_valid)return 0;
+    const gh_object_view *resource=&entry->resource;
+    const gh_actor_model *model=&entry->initialize.model.model;
+    if(resource->kind!=0x202||!resource->bytes||!resource->file_extent_known||
+       resource->file_extent>resource->size||resource->file_extent<0x638||
+       motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
+       motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent||
+       motion->b.model!=model||model->native_identity!=model||model->root.bytes!=p||
+       motion->b.work!=entry->b.work||motion->motion.offset!=word(resource->bytes+0x630)||
+       motion->sequence_offset!=word(resource->bytes+0x634))return 0;
+    const size_t sequence=motion->sequence_offset;
+    if(sequence>resource->file_extent||resource->file_extent-sequence<0x20)return 0;
+    const uint8_t *seq=resource->bytes+sequence;
+    const size_t offset=half(seq+0x14);
+    if(memcmp(seq,"SEQ\0",4)||seq[0x1c]!=1||half(seq+0x16)!=1||
+       offset>resource->file_extent-sequence||resource->file_extent-sequence-offset<12)return 0;
+    const uint8_t *record=seq+offset,*queued=p+0x3b0;
+    /* Original EM02 row630/634 frame0: 14FC50 flags1 -> 14FCCC ->
+     * 306900, explicit root part0 with offset0 and unit scale. */
+    return word(record)==UINT32_MAX&&!half(record+4)&&record[7]==0x58&&record[8]==2&&
+        !record[9]&&record[10]==1&&half(p+0x3ae)==1&&queued[0]==0x58&&queued[1]==2&&
+        word(queued+4)==UINT32_MAX&&!queued[8]&&queued[9]==1;
+}
+
 gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
 {
     if(!s||!s->runtime.entry||!s->runtime.entry->object.view.bytes||
@@ -1387,7 +1420,53 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         gh_enemy_entry_model_is_r200(&s->runtime.entry->initialize.model.model);
     const uint8_t *r200_sequence_record=NULL;
     const int r200_sequence=r200_attack_sequence(s,&r200_sequence_record);
-    const int explicit_root=landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust;
+    const int om307_fall_root=r100_om307_fall_root_effect(s,p);
+#ifdef GH_NATIVE_STARTUP_QA
+    if(!om307_fall_root&&s->pending_ai_pc==0x255eb0&&work->room==0x100&&half(p+0x640)==19){
+        const gh_enemy_entry *owner=s->runtime.entry;
+        const gh_object_view *resource=&owner->resource;
+        const gh_actor_motion *motion=s->runtime.motion;
+        const gh_actor_model *model=motion->b.model;
+        const int row_known=resource->bytes&&resource->size>=0x638;
+        const size_t sequence=motion->sequence_offset;
+        const uint8_t *seq=resource->bytes&&sequence<=resource->size&&
+            resource->size-sequence>=0x20?resource->bytes+sequence:NULL;
+        const size_t offset=seq?half(seq+0x14):0;
+        const uint8_t *record=seq&&offset<=resource->size-sequence&&
+            resource->size-sequence-offset>=12?seq+offset:NULL;
+        fprintf(stderr,"QA_R100_A01_ROOT_PREFLIGHT {\"state_cursor\":%u,\"body_cursor\":%u,"
+            "\"pending_pc\":%u,\"move_stage\":%u,\"canonical_enemy\":%u,\"canonical_motion\":%u,"
+            "\"published\":%u,\"request_kind\":%u,\"request_dependency\":%u,\"request_stamp\":%u,\"request_appearance\":%u,"
+            "\"view_size\":%zu,\"raw_vtable\":%u,\"typed_vtable\":%u,\"kind\":%u,\"dependency\":%u,"
+            "\"state\":%u,\"appearance\":%u,\"home\":%u,\"hp\":%u,\"last_damage\":%u,"
+            "\"resource_kind\":%u,\"resource_file_kind\":%u,\"resource_state\":%u,\"resource_size\":%zu,"
+            "\"file_extent\":%zu,\"file_extent_known\":%u,\"binding_bytes\":%zu,\"motion_size\":%zu,"
+            "\"resource_matches_binding\":%u,\"resource_matches_motion\":%u,\"bound\":%u,\"complete\":%u,\"sequence_valid\":%u,"
+            "\"active_motion_offset\":%zu,\"active_sequence_offset\":%zu,\"row_known\":%u,\"raw630\":%u,\"raw634\":%u,"
+            "\"model_present\":%u,\"model_is_owner\":%u,\"native_model_same\":%u,\"root_same\":%u,"
+            "\"root_size\":%zu,\"binding_work_same\":%u,\"model_work_same\":%u,"
+            "\"seq_known\":%u,\"seq_magic\":%u,\"effect_format\":%u,\"source_count\":%u,\"source_offset\":%zu,"
+            "\"record_known\":%u,\"record_mode\":%u,\"record_frame\":%u,\"record_bank\":%u,\"record_index\":%u,\"record_part\":%u,\"record_flags\":%u,"
+            "\"queue_count\":%u,\"queue_bank\":%u,\"queue_index\":%u,\"queue_mode\":%u,\"queue_part\":%u,\"queue_flags\":%u}\n",
+            s->state1_phase,s->substate67_stage,s->pending_ai_pc,s->stage,
+            s->enemy&&owner==&s->enemy->entry,s->enemy&&motion==&s->enemy->motion.motion,
+            owner->published,owner->request.object_kind,owner->request.dependency_kind,owner->request.entry_number,owner->request.appearance,
+            owner->object.view.size,word(p+0x214),owner->object.view.original_vtable214,half(p+0x2fe),word(p+0x564),
+            word(p+0x2f4),p[0x1650],word(p+0x16c4),half(p+0x54a),word(p+0x17b4),
+            resource->kind,resource->file_kind,resource->state,resource->size,
+            resource->file_extent,resource->file_extent_known,motion->b.resource_bytes,motion->motion.size,
+            motion->b.resource==resource->bytes,motion->motion.bytes==resource->bytes,
+            motion->bound,motion->complete,motion->sequence_valid,motion->motion.offset,motion->sequence_offset,
+            row_known,row_known?word(resource->bytes+0x630):0,row_known?word(resource->bytes+0x634):0,
+            model!=NULL,model==&owner->initialize.model.model,model&&model->native_identity==model,
+            model&&model->root.bytes==p,model?model->root.size:0,motion->b.work==work,model&&model->work==work,
+            seq!=NULL,seq?word(seq):0,seq?seq[0x1c]:0,seq?half(seq+0x16):0,offset,
+            record!=NULL,record?word(record):0,record?half(record+4):0,record?record[7]:0,
+            record?record[8]:0,record?record[9]:0,record?record[10]:0,
+            half(p+0x3ae),p[0x3b0],p[0x3b1],word(p+0x3b4),p[0x3b8],p[0x3b9]);
+    }
+#endif
+    const int explicit_root=landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust||om307_fall_root;
     if(!charge&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
        !route&&!lunge&&!em0f_strike&&!wave4_short&&!wave4_escape&&!r101&&!r102&&!r102_em02&&!west_em02&&!r200_em02&&!r200_sequence&&!r102_em0a&&!story_escape&&!r200_melee&&!r200_trail&&
        !r105&&!arena&&!arena_boss_attack&&!paired_boss&&!arena_escape&&!formation&&!arena_slide&&!arena_em0a&&
@@ -14898,7 +14977,59 @@ static gh_actor_motion_status advance_om307_fall_00255eb0(gh_enemy202_move *s,ui
         int ended;
         const gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,
             *enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
-        if(status)return stop(s,pc?pc:0x157c18,status);
+        if(status){
+#ifdef GH_NATIVE_STARTUP_QA
+            const gh_actor_model *model=motion->b.model;
+            const uintptr_t base=(uintptr_t)motion->b.resource;
+            const uintptr_t md=model?(uintptr_t)model->script.bytes:0;
+            const int md_in_resource=base&&md>=base&&
+                md-base<=motion->b.resource_bytes&&model&&
+                model->script.size<=motion->b.resource_bytes-(md-base);
+            /* Read-only caller snapshot: keep the approved sampling library,
+             * its cursor, original 434 bit 8 and every guest field intact. */
+            fprintf(stderr,"QA_R100_A01_SAMPLE_STOP {\"pc\":\"%08X\",\"status\":%u,"
+                "\"move_cursor\":%u,\"motion_frontier\":\"%08X\",\"motion_detail\":%u,"
+                "\"motion_stage\":%u,\"step_stage\":%u,\"sequence_stage\":%u,"
+                "\"sequence_index\":%u,\"sequence_pending\":%u,\"bound\":%u,\"complete\":%u,"
+                "\"state\":%u,\"phase\":%u,\"variant\":%u,\"motion_flags\":%u,"
+                "\"flags434\":%u,\"flags3ac\":%u,\"mirror17c3\":%u,"
+                "\"rate_bits\":%u,\"step_rate_bits\":%u,\"work_phase569\":%u,"
+                "\"frame430_bits\":%u,\"remaining438_bits\":%u,\"duration43c_bits\":%u,"
+                "\"speed440_bits\":%u,\"speed444_bits\":%u,\"blend27c_bits\":%u,"
+                "\"step_dt_bits\":%u,\"step_ratio_bits\":%u,\"start_frame_bits\":%u,"
+                "\"blend_frames\":%u,\"resource_row\":%u,\"mtb_offset\":%zu,"
+                "\"mtb_size\":%zu,\"mtb_frames\":%u,\"mtb_tracks\":%u,\"mtb_flags\":%u,"
+                "\"sequence_offset\":%zu,\"sequence_valid\":%u,"
+                "\"resource_matches_owner\":%u,\"mtb_matches_resource\":%u,"
+                "\"model_present\":%u,\"model_native_identity\":%u,\"model_root_matches_owner\":%u,"
+                "\"model_root_size\":%zu,\"model_kind\":%u,\"model_vtable\":%u,"
+                "\"model_ready\":%u,\"model_parts_ready\":%u,\"model_part_count\":%u,"
+                "\"model_frontier\":%u,\"model_detail_part_index\":%u,"
+                "\"model_md_in_resource\":%u,\"model_md_offset\":%zu,\"model_md_size\":%zu}\n",
+                pc,(unsigned)status,s->state1_phase,motion->frontier,motion->detail,
+                motion->stage,motion->step_stage,motion->sequence_stage,
+                motion->sequence_index,motion->sequence_pending,motion->bound,motion->complete,
+                half(p+0x2f4),p[0x2f6],p[0x2f7],motion->flags,
+                half(p+0x434),half(p+0x3ac),p[0x17c3],
+                bits(*enemy->b.canonical_rate),motion->step_rate_bits,
+                motion->b.work?motion->b.work->phase569:0,
+                word(p+0x430),word(p+0x438),word(p+0x43c),word(p+0x440),word(p+0x444),word(p+0x27c),
+                bits(motion->step_dt),bits(motion->step_ratio),motion->start_frame_bits,
+                motion->blend_frames,s->reaction_resource_offset,motion->motion.offset,
+                motion->motion.size,motion->motion.frames,motion->motion.count,motion->motion.flags,
+                motion->sequence_offset,motion->sequence_valid,
+                motion->b.resource==s->runtime.entry->resource.bytes,
+                motion->motion.bytes==motion->b.resource,model!=NULL,
+                model&&model->native_identity==model,model&&model->root.bytes==p,
+                model?model->root.size:0,
+                model&&model->root.bytes&&model->root.size>=0x300?half(model->root.bytes+0x2fe):0,
+                model?model->root.original_vtable214:0,model?model->ready:0,
+                model?model->parts_ready:0,model?model->part_count:0,
+                model?model->frontier:0,model?model->detail:0,
+                md_in_resource,md_in_resource?(size_t)(md-base):0,model?model->script.size:0);
+#endif
+            return stop(s,pc?pc:0x157c18,status);
+        }
         if(p[0x2f5]==0x0a&&p[0x2f6]==1&&ended)put(p+0x5f4,word(p+0x5f4)|1u);
         s->state1_phase=ROTATE;
     }
