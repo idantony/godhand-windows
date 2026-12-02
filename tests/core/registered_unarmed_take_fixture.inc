@@ -293,3 +293,51 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   if(split)printf("SPLIT_TAKE kind%X immediate%u retained%u CORE%X score900->580 single-successful-sound\n",kind,take_power-retained,retained,probe.program);
   return 0;
 }
+
+/* Real entered EM0A owner: authored candidates and typed service boundaries. */
+static int verify_registered_em0a_recoil(gh_enemy_ems *owner,const gh_enemy_actor_bindings *b)
+{
+ gh_game_title_player *actor=NULL;uint32_t handle;gh_enemy_ems_live live={0};
+ CHECK(!gh_enemy_manager_get_00290868(b->entry.init,0,&actor)&&actor&&
+   !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+ gh_actor_motion *motion=&live.enemy202->motion.motion;
+ uint8_t *saved=malloc(actor->view.size);CHECK(saved);memcpy(saved,actor->view.bytes,actor->view.size);
+ uint8_t *p=actor->view.bytes;const gh_game_mt initial=b->entry.init->random;
+ const gh_object_view resource=live.enemy202->entry.resource;
+ memcpy(p+0x2f4,&(uint32_t){0x0301},4);memcpy(p+0x17b4,&(uint32_t){80},4);
+ for(unsigned at=0x6e4;at<=0x6ec;at+=4)memset(p+at,0,4);
+ memset(p+0x70c,0,4);memset(p+0x730,0,4);memset(p+0x738,0,4);
+ for(unsigned mirror=0;mirror<2;mirror++){
+  p[0x17c3]=(uint8_t)mirror;
+  CHECK(gh_actor_motion_registered_em0a_recoil(&motion->b)&&
+    gh_actor_motion_begin_flags(&motion->b)==(mirror?0x42u:0x40u));
+  for(size_t row=0x9f8;row<=0xa20;row+=8){
+   gh_motion_view clip;const size_t mt=word(resource.bytes+row),seq=word(resource.bytes+row+4);
+   CHECK(!gh_motion_open_mtb3(resource.bytes,resource.file_extent,mt,&clip)&&
+     !memcmp(resource.bytes+seq,"SEQ\0",4)&&
+     gh_actor_motion_parameters_supported(&motion->b,mt,seq,0,row<0xa10?2:5,mirror?2:0));
+  }
+  for(unsigned id=4;id<=8;id+=4){gh_effect_create_call create={0};
+   CHECK(gh_effect_create_enemy_knockdown_002a8608(&create,&actor->view,id)==GH_EFFECT_UNSUPPORTED);
+   CHECK(!gh_effect_create_enemy_knockdown_model_002a8608(&create,&actor->view,id,live.model));}
+ }
+ for(unsigned bad=0;bad<9;bad++){
+  const gh_actor_motion_bindings good=motion->b;const uint8_t published=live.enemy202->entry.published;
+  if(bad==0)live.enemy202->entry.published=0;
+  if(bad==1)motion->b.resource++;
+  if(bad==2)motion->b.resource_bytes--;
+  if(bad==3)live.enemy202->entry.resource.file_extent_known=0;
+  if(bad==4)memcpy(p+0x6ec,&(uint32_t){1},4);
+  if(bad==5)p[0x2f6]=4;
+  if(bad==6)p[0x2f7]=1;
+  if(bad==7)memcpy(p+0x17b4,&(uint32_t){79},4);
+  if(bad==8)p[0x17c3]=2;
+  CHECK(!gh_actor_motion_registered_em0a_recoil(&motion->b));
+  motion->b=good;live.enemy202->entry.published=published;live.enemy202->entry.resource=resource;
+  memset(p+0x6ec,0,4);p[0x2f6]=p[0x2f7]=p[0x17c3]=0;memcpy(p+0x17b4,&(uint32_t){80},4);
+ }
+ CHECK(!memcmp(&initial,&b->entry.init->random,sizeof(initial)));
+ memcpy(p,saved,actor->view.size);free(saved);
+ puts("PASS registered EM0A recoil:6 real MTB3/SEQ rows, mirror0/2 and blends2/5,typed dust/trail constructor,9 ownership/phase/resource rejects, unchanged MT");
+ return 0;
+}

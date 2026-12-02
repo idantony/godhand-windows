@@ -558,6 +558,17 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
  }
  const uint8_t *boss=r103_boss_voice_actor(v);
  const unsigned boss_state=boss?h(boss+0x2f4):0;
+ /* Original 24FFB4/24FFE0 uses EM0A's own fixed local0C descriptor,
+  * not EM00's pitched sample11. Same existing mono ADPCM transport. */
+ const gh_actor_motion *recoil=model?model->motion_owner:NULL;
+ if(request==0x0c&&program==0x0c&&v->source_owner&&v->part_index==-1&&
+    recoil&&recoil->b.model==model&&gh_actor_motion_registered_em0a_recoil(&recoil->b)&&
+    em0a_actor_bank(v,bank)&&v->requested_bank==bank)
+  return w(p)==(0x000c0000u|(uint16_t)bank)&&w(p+4)==0x012e000au&&w(p+8)==0x25au&&
+    w(p+12)==0x00200000u&&w(p+16)==0x00730073u&&w(p+20)==0x005a0040u&&
+    !w(p+24)&&w(p+28)==0x00020000u&&w(p+32)==0x00010045u&&
+    w(p+36)==0x400u&&w(p+40)==0xffffu&&!w(p+44)&&
+    (!sample||(w(sample)==0x14ea0u&&w(sample+4)==11025&&w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
  if(!r104_em03_voice_actor(v)&&request==0x0c&&program==0x0c&&bank>=1&&bank!=2&&bank!=3&&v->requested_bank==bank){
   const int west=r100_stamp10_heavy_recoil_voice_actor(v)!=NULL;
   return v->source_owner&&(heavy_recoil_voice_source(v)||(!v->model&&v->combat_profile))&&
@@ -2170,6 +2181,9 @@ static int heavy_recoil_voice_source(const struct voice *v)
   if(!boss)boss=north;
  }
  const gh_actor_model *model=v->model;
+ const gh_actor_motion *motion=model?model->motion_owner:NULL;
+ if(v->source_owner&&motion&&motion->b.model==model&&
+    gh_actor_motion_registered_em0a_recoil(&motion->b))boss=model->root.bytes;
  if(v->source_owner&&model&&model->work&&model->work->room==0x200&&model->root.bytes&&
     model->root.size>=0x17b8&&model->root.original_vtable214==0x4479c8){
   const uint8_t *p=model->root.bytes;
