@@ -448,6 +448,17 @@ card services and reaches warm sound initialization at `2C9F58`.
 services; pending SyncV completion is reflected in its independent boundary count after
 the elapsed interval. A reached sound boundary is not a usable title restart.
 
+### CPU cadence tail (QA only)
+
+`replay-startup-cpu-case.py --window-cadence-from-tick N` runs fast until
+1-based tick N, then establishes a fresh wall-clock anchor and uses the existing
+30000/1001 Windows cadence. It is mutually exclusive with full `--window-cadence`.
+Neither default nor full cadence changes. The host reports the actual start,
+paced tick count and elapsed tail; the runner authenticates these observations.
+No ready signal is changed: strict input/state/RNG, Movie0 and real sound-exit
+records must still match. A suitable start is recording-specific; if readiness
+diverges, retain the first difference and use full cadence.
+
 ### Native test executable reuse
 
 `build-native.py --reuse-test-executables` explicitly opts into authenticating

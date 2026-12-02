@@ -87,10 +87,34 @@ class RecordedCaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'did not confirm'):
             CASE.replay(self.args)
 
+    def test_tail_cadence_authenticates_start_count_and_elapsed(self):
+        self.args.window_cadence_from_tick = 2
+        for label, start, count, seconds, accepted in [
+                ('good', 2, 2, .08, True), ('wrong-start', 1, 2, .08, False),
+                ('wrong-count', 2, 3, .08, False), ('too-fast', 2, 2, .001, False)]:
+            self.args.destination = self.root / label
+            pace = dict(numerator=30000, denominator=1001, ticks=3, seconds=.08)
+            tail = dict(from_tick=start, paced_ticks=count, seconds=seconds)
+            self.program.write_text(self.probe_text.replace('sys.exit(4)',
+                'assert __import__("os").environ["GODHAND_QA_CPU_WINDOW_CADENCE_FROM_TICK"] == "2"\n'
+                + f"print('QA_CPU_WINDOW_CADENCE '+json.dumps({pace!r}), file=sys.stderr)\n"
+                + f"print('QA_CPU_WINDOW_CADENCE_TAIL '+json.dumps({tail!r}), file=sys.stderr)\nsys.exit(4)"))
+            if accepted:
+                CASE.replay(self.args)
+                self.assertEqual(json.loads((self.args.destination/'verification.json').read_text())['window_cadence_tail'], tail)
+            else:
+                with self.assertRaisesRegex(ValueError, 'cadence'):
+                    CASE.replay(self.args)
+        for invalid in (0, 4):
+            self.args.window_cadence_from_tick = invalid
+            self.args.destination = self.root / f'invalid-{invalid}'
+            with self.assertRaisesRegex(ValueError, 'cadence start tick'):
+                CASE.replay(self.args)
+
     def test_fast_replay_discards_inherited_pacing(self):
-        self.program.write_text("import os\nassert 'GODHAND_QA_CPU_WINDOW_CADENCE' not in os.environ\n"
+        self.program.write_text("import os\nassert 'GODHAND_QA_CPU_WINDOW_CADENCE' not in os.environ\nassert 'GODHAND_QA_CPU_WINDOW_CADENCE_FROM_TICK' not in os.environ\n"
                                 + self.probe_text)
-        with patch.dict(os.environ, {'GODHAND_QA_CPU_WINDOW_CADENCE': '1'}):
+        with patch.dict(os.environ, {'GODHAND_QA_CPU_WINDOW_CADENCE': '1', 'GODHAND_QA_CPU_WINDOW_CADENCE_FROM_TICK': '2'}):
             CASE.replay(self.args)
         receipt = json.loads((self.args.destination / 'verification.json').read_text())
         self.assertNotIn('window_cadence', receipt)

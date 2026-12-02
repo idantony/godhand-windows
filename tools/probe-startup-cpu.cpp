@@ -173,7 +173,15 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     const auto started=std::chrono::steady_clock::now();
     const char *pace_setting=std::getenv("GODHAND_QA_CPU_WINDOW_CADENCE");
     if(pace_setting&&std::strcmp(pace_setting,"1")!=0)return fail("unknown CPU cadence");
-    const bool window_cadence=pace_setting!=nullptr;
+    const char *pace_from_setting=std::getenv("GODHAND_QA_CPU_WINDOW_CADENCE_FROM_TICK");
+    unsigned long long pace_from=1;
+    if(pace_from_setting){
+        char *end=nullptr;errno=0;pace_from=std::strtoull(pace_from_setting,&end,10);
+        if(pace_setting||errno||!end||*end||!pace_from||pace_from_setting[0]=='-')return fail("unknown CPU cadence start tick");
+    }
+    const bool window_cadence=pace_setting||pace_from_setting;
+    uint64_t paced_ticks=0;
+    auto pace_started=started;
     using WindowTick=std::chrono::duration<int,std::ratio<GH_STARTUP_RATE_DENOMINATOR,GH_STARTUP_RATE_NUMERATOR>>;
     const auto period=std::chrono::duration_cast<std::chrono::steady_clock::duration>(WindowTick{1});
     auto next_tick=started;
@@ -346,7 +354,9 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
                 }
             }
         }
-        if(window_cadence){
+        if(window_cadence&&snapshot.ticks>=pace_from){
+            if(!paced_ticks){pace_started=std::chrono::steady_clock::now();next_tick=pace_started;}
+            ++paced_ticks;
             next_tick+=period;
             const auto now=std::chrono::steady_clock::now();
             if(now>next_tick+4*period)next_tick=now;
@@ -362,6 +372,10 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         "QA_CPU_WINDOW_CADENCE {\"numerator\":%u,\"denominator\":%u,\"ticks\":%llu,\"seconds\":%.6f}\n",
         (unsigned)GH_STARTUP_RATE_NUMERATOR,(unsigned)GH_STARTUP_RATE_DENOMINATOR,
         (unsigned long long)snapshot.ticks,seconds);
+    if(pace_from_setting)std::fprintf(stderr,
+        "QA_CPU_WINDOW_CADENCE_TAIL {\"from_tick\":%llu,\"paced_ticks\":%llu,\"seconds\":%.6f}\n",
+        pace_from,(unsigned long long)paced_ticks,
+        std::chrono::duration<double>(std::chrono::steady_clock::now()-pace_started).count());
     combat.report();
     tape.report("CPU_R100_PAD_TAPE");
     walk.report("CPU_R102_WALK",r102_frames);
