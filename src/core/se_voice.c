@@ -108,6 +108,23 @@ static gh_voice_status render(gh_adpcm_pcm *pcm,uint16_t pitch)
  * the attached adapter has already resolved that dependency in the live bank. */
 /* The attached adapter resolves this model's original dependency through
  * the live enemy-bank registry. Check exact EM0A program and sample profiles. */
+#ifdef GH_NATIVE_STARTUP_QA
+/* Read-only attribution for real registered-object queue decisions. A prepared
+ * EE handle is not itself proof that the native channel accepted PCM. */
+static void qa_object_voice_decision(const struct voice *v,const char *decision,unsigned channel,int minimum)
+{
+ const char *trace=getenv("GODHAND_TRACE_NATIVE_INPUT");
+ if(!v->object_handle||!trace||strcmp(trace,"1"))return;
+ fprintf(stderr,"NATIVE_OBJECT_VOICE_DECISION {\"object_handle\":%u,\"original_handle\":%u,\"native_voice\":%u,\"bank\":%d,\"program\":%d,\"decision\":\"%s\",\"channel\":%u,\"priority\":%u,\"minimum_priority\":",
+     v->object_handle,v->info.original_handle,v->info.native_voice,v->info.bank,v->info.program,decision,channel,(unsigned)v->priority);
+ if(minimum<0)fputs("null",stderr);else fprintf(stderr,"%u",(unsigned)minimum);
+ fprintf(stderr,",\"pcm_frames\":%zu,\"source_position\":[%.9g,%.9g,%.9g]}\n",v->pcm.frames,
+     (double)v->info.source_position[0],(double)v->info.source_position[1],(double)v->info.source_position[2]);
+}
+#else
+#define qa_object_voice_decision(v,decision,channel,minimum) ((void)0)
+#endif
+
 static const uint8_t *r103_voice_actor(const struct voice *v, uint8_t appearance)
 {
  const gh_actor_model *model=v->model;
@@ -5441,14 +5458,14 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
   if(v->info.pending){
    /* Original shared SDE queue has48 entries. Overflowed EE voices observe
     * no SDE handle on the next update; don't invent extra queue capacity. */
-   if(issued>=48){v->info.pending=0;i=next;continue;}++issued;
+   if(issued>=48){qa_object_voice_decision(v,"queue-capacity",NONE,-1);v->info.pending=0;i=next;continue;}++issued;
    unsigned first=v->group_first,end=first+v->group_count,channel;
    int replaced=-1;
    for(channel=first;channel<end && s->channels[channel]!=-1;++channel){}
    if(channel==end){
     unsigned minimum=255,picked=first;uint32_t age=0;
     for(unsigned c=first;c<end;++c){struct voice *old=s->voices+s->channels[c];if(old->priority<minimum)minimum=old->priority;}
-    if(v->priority<minimum || (v->priority==minimum && !v->replace_equal)){v->info.pending=0;++v->ee_age;i=next;continue;}
+    if(v->priority<minimum || (v->priority==minimum && !v->replace_equal)){qa_object_voice_decision(v,"priority-suppressed",NONE,(int)minimum);v->info.pending=0;++v->ee_age;i=next;continue;}
     for(unsigned c=first;c<end;++c){struct voice *old=s->voices+s->channels[c];if(old->priority==minimum && age<=old->age){age=old->age;picked=c;}}
     channel=picked;
     replaced=s->channels[channel];
@@ -5493,6 +5510,7 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
       gh_audio_output_play_stereo(s->output,&v->pcm,48000,left_gain,right_gain,&v->info.native_voice):
       gh_audio_output_play(s->output,&v->pcm,48000,left_gain,right_gain,&v->info.native_voice);
    if(error){s->frontier=0x374df8;return error;}
+   qa_object_voice_decision(v,"queued",channel,-1);
    gh_audio_pcm_release(&v->pcm);v->submitted_pitch=v->info.pitch_q12;v->info.pending=0;v->info.channel=(uint8_t)channel;s->channels[channel]=i;
   }else if(!v->info.native_voice)drop(s,i,0);
   if(v->used)++v->ee_age; /* actual EE+24 ADDIU/SW, modulo2^32 */

@@ -107,3 +107,8 @@ unproved config/mode values remain unsupported. Particle provenance survives
 normal emitter unlinking; unregistered/reused object handles fail before stale
 model/part access. No alternate animation, particle data or collision result is
 provided. The original numerical, ground-query and draw consumers still run.
+
+QA-only NATIVE_OBJECT_VOICE_DECISION attributes the actual channel decision to
+object/EE/native handles: queued, original priority suppression, or original
+48-entry queue capacity. A prepared EE handle alone is not native playback.
+The audit emits no sound, consumes no RNG and changes no selection/priority.
