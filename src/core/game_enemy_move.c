@@ -3393,14 +3393,10 @@ static int registered_released_formation_owner(const gh_enemy202_move *s,const u
     const gh_enemy_entry *entry=&s->enemy->entry;
     const gh_object_view *resource=&entry->resource;
     return registered_motion(&s->runtime)&&entry==s->runtime.entry&&
-        entry->object.view.bytes==p&&entry->request.object_kind==0x202&&
-        (entry->request.dependency_kind==0x202||entry->request.dependency_kind==0x203)&&!entry->request.dependency_flags&&
-        entry->request.appearance==2&&p[0x1650]==2&&!word(p+0x16c4)&&
-        word(p+0x564)==entry->request.dependency_kind&&!p[0x17c3]&&!word(p+0x6ec)&&
+        entry->object.view.bytes==p&&gh_enemy_entry_is_released_formation(entry)&&
         !gh_enemy_timers_held_weapon(&s->enemy->timers)&&
         !gh_enemy_timers_room_weapon(&s->enemy->timers)&&
-        resource->kind==0x202&&resource->file_extent_known&&resource->file_extent<=resource->size&&
-        resource->file_extent>=0x700&&s->runtime.motion->b.resource_bytes==resource->file_extent;
+        s->runtime.motion->b.resource_bytes==resource->file_extent;
 }
 
 static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,float distance)

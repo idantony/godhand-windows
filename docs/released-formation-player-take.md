@@ -1,0 +1,26 @@
+# Released formation Triangle contact
+
+The actual west physical route reached work clock4163 with a registered
+EM03 receiver (dependency0203, stamp5, state1500/phase1, HP74). Its native
+Take ledger names the real Player as source and carries Give12/power12,
+CORE0:A, flags3. The player's skill is29. This is contact evidence, before
+damage settlement; the prior stop did not prove HP loss.
+
+The existing west Triangle reaction service admitted formation actors only
+while their mutable home mode was6. The same registered factory actor had
+already released that mode to0. Its ordinary movement service already
+authenticated the original EM02/EM03 descriptor and canonical resource.
+That identity check now lives in the entry module for reuse. Damage admits
+this released descriptor only with the exact retained PL00 Take producer,
+registered native receiver/owner, canonical resource extent and no weapon.
+It does not add a room, placement or current-player-skill shortcut.
+
+The original20A178 cooldown, phase ordering, Triangle heat/probe/MT,
+reaction selection and subsequent service boundaries remain the existing
+implementation. Existing mode6/other receiver admissions retain their
+previous conditions. The new factory fixture runs native10A438 and the
+collision/Take ledger for both dependencies0202 and0203, records HP74 to62
+and state0101, and checks nine invalid identity/payload cases with repeated
+rejection before HP/state/MT writes and successful-call idempotence.
+These focused checks are not a substitute for the subsequent actual CPU
+physical route or device rendering/audio verification.

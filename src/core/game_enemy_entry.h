@@ -17,6 +17,9 @@ typedef struct gh_enemy_entry {gh_enemy_entry_bindings b;gh_enemy_request reques
  gh_enemy_initialize initialize;} gh_enemy_entry;
 /* Authenticates the original immutable request through the same published owner. */
 int gh_enemy_entry_model_is_registered(const gh_actor_model *);
+/* Canonical released unarmed EM02/EM03 formation descriptor, independent of
+ * placement and room. Timers and the current producer remain caller-owned. */
+int gh_enemy_entry_is_released_formation(const gh_enemy_entry *);
 /* Same registered native ordinary200..203 owner for the original default
  * counter timer, motion rows and mirror parameter. No room/placement filter. */
 int gh_enemy_entry_model_is_default_counter(const gh_actor_model *);
