@@ -186,6 +186,7 @@ typedef struct {
  uint32_t handle;
  unsigned calls;
  int require_registered_proof;
+ int check_fixed_duplicate;
 } square4_sequence_sound;
 static gh_actor_motion_status square4_sequence_consumer(void *opaque,
  const gh_motion_sound_request *request,uint32_t *handle,uint32_t *frontier)
@@ -200,7 +201,13 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
     !rejected&&pc==0x2cbf78);
  }
  const gh_actor_motion_status status=gh_actor_attached_sound_motion(p->source,request,handle,frontier);
- if(!status)p->handle=*handle;
+ if(!status){
+  p->handle=*handle;
+  if(p->check_fixed_duplicate){
+   uint32_t duplicate=99,pc=0;
+   C(!gh_actor_attached_sound_motion(p->source,request,&duplicate,&pc)&&!duplicate&&!pc);
+  }
+ }
  return status;
 }
 
@@ -2212,6 +2219,149 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  puts("PASS R100 original Roulette 114608/112A48 complete SEQ cues, CC/CD, CORE04 loop PCM, CORE46 MT, active slow mix and 36 fresh-origin exclusions");
  C(!gh_actor_model_release(&player_model));
  free(player_data);
+
+ /* R102's actual stamp16 recovery: native entry publication, original EM02
+  * motion/SEQ and registry-selected EM00 bank, never a synthetic cue owner. */
+ {
+  C(stops==submissions);
+  C(!gh_enemy_se_banks_destroy(banks));
+  C(!gh_enemy_se_banks_from_startup(&bank_bind,&banks));
+  work.room=0x102;
+  int32_t occupied=-1,recovery_bank=-1;
+  C(!gh_enemy_se_request_002cb278(banks,&work,0x203,&occupied)&&occupied==1);
+  int recovery_ready=0;
+  for(unsigned i=0;i<16&&!recovery_ready;++i)
+   C(!gh_dvd_pump(&dvd)&&!gh_enemy_se_banks_update_002cf440(banks)&&
+     !gh_enemy_se_ready_002cb778(banks,occupied,&recovery_ready));
+  C(recovery_ready&&!gh_enemy_se_request_002cb278(banks,&work,0x200,&recovery_bank)&&recovery_bank==7);
+  recovery_ready=0;
+  for(unsigned i=0;i<16&&!recovery_ready;++i)
+   C(!gh_dvd_pump(&dvd)&&!gh_enemy_se_banks_update_002cf440(banks)&&
+     !gh_enemy_se_ready_002cb778(banks,recovery_bank,&recovery_ready));
+  C(recovery_ready);
+  size_t rbytes,sbytes;uint8_t *rdata=read_file(disc,"st1/r102.dat",&rbytes),
+   *sesdata=read_file(disc,"se/em00.ses",&sbytes);
+  gh_bundle rb;gh_bundle_entry re;gh_game_prepare rp={0};gh_room_state rr;
+  gh_game_scene_tables rt={0};gh_room_pools rpool={0};uint8_t rstop=1;
+  gh_em_scene_placements place={.stop_flag=&rstop};
+  C(!gh_bundle_open(rdata,rbytes,&rb)&&!gh_bundle_find(&rb,"EMS",0,&re)&&
+    !gh_game_prepare_002a5d40(&rp,(gh_core_save_view){0},work.room,&game_state)&&
+    !gh_room_state_select_002bebc8(&rp,work.room,0,&rr)&&
+    !gh_em_scene_bind_native_00294c68(&place,&rr,&re,&work,0,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&loaded)&&loaded&&
+    !gh_scene_actors_0012e670(&rt,&rb)&&!gh_game_room_pools_initialize_002a5d80(&rpool,&rb,heap));
+  unsigned rslot=0;
+  for(;rslot<64;++rslot){
+   int rspawn;int16_t rsaved;uint32_t pc=0;
+   C(!gh_enemy_request_from_room_00294ca0(&rr,rslot,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&req,&rspawn,&rsaved,&pc));
+   if(rspawn&&req.entry_number==16)break;
+  }
+  C(rslot<64&&req.object_kind==0x202&&req.dependency_kind==0x200&&!req.appearance);
+  gh_game_init_state *ri=calloc(1,sizeof(*ri));C(ri);
+  gh_game_init_state_initialize(ri);C(!gh_game_enemy_reset_00290230(ri));
+  gh_stage_slots gs={0},rs={0};gh_game_objects *go,*ro;
+  C(!gh_game_objects_create(&gs,0,&go)&&!gh_game_objects_create(&rs,1,&ro)&&
+    !gh_stage_slots_reset(&gs,heap)&&!gh_stage_slots_reset(&rs,heap));
+  int added;C(!gh_game_objects_add_pinned_001fece0(ro,0x202,resource_bytes,em_bytes,&added)&&added&&
+    !gh_game_objects_set_file_extent(ro,0x202,resource_bytes,em_bytes));
+  uint8_t scenario=0,serial=255;gh_enemy_entry entry={0};
+  gh_enemy_entry_bindings eb={.init=ri,.pools=&rpool,.global_objects=go,.room_objects=ro,.work=&work,
+   .room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save=save,.scenario14=&scenario,.factory_serial=&serial,
+   .banks=banks,.policy=GH_STATIC_BINARY32_REFERENCE};
+  const uint32_t sound_flags=word((uint8_t *)&work+0x5e4);
+  memcpy((uint8_t *)&work+0x5e4,&(uint32_t){sound_flags|0x20000000u},4);
+  C(gh_enemy_entry_002905d0(&entry,&eb,&req,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&entry.published);
+  memcpy((uint8_t *)&work+0x5e4,&sound_flags,4);
+  gh_actor_model *m=&entry.initialize.model.model;uint8_t *a=entry.object.view.bytes;
+  C(gh_enemy_entry_model_is_registered(m)&&word(resource_bytes+0x3e8)==0x2092c0);
+  memcpy(anchor,entry.object.view.alias_f0,sizeof(anchor));
+  float recovery_listener[4]={anchor[0]-3,anchor[1]+1.3f,anchor[2],1};
+  float recovery_matrix[16]={1,0,0,0,0,1,0,0,0,0,1,0,-recovery_listener[0],-recovery_listener[1],-recovery_listener[2],1};
+  memcpy(control.listener_position_c0,recovery_listener,sizeof(recovery_listener));
+  memcpy(control.listener_matrix_d0,recovery_matrix,sizeof(recovery_matrix));
+  const size_t so=word(resource_bytes+0x3e8);const uint8_t *sh=resource_bytes+so;
+  const unsigned sound_offset=sh[12]|(unsigned)sh[13]<<8;
+  C(!memcmp(sh,"SEQ\0",4)&&sh[14]==1&&!sh[15]&&
+    !memcmp(sh+sound_offset,(uint8_t[]){7,0,0x10,0,0,0,0,0,1,0,0,0},12));
+  check_original_ses_row(registry,sesdata,sbytes,(int16_t)recovery_bank,0x10);
+  check_program(registry,(int16_t)recovery_bank,0x10,12,11025,24780);
+  gh_sound_span sample,tail;C(!gh_audio_sample_at(registry,(int16_t)recovery_bank,12,&sample,&tail));
+  const uint32_t sample_offset=word(sample.data);
+  uint8_t *copy=malloc(em_bytes);C(copy);memcpy(copy,resource_bytes,em_bytes);
+  const gh_object_view original_resource=entry.resource;
+  const uint8_t phase=work.phase569;work.phase569=2;
+  for(unsigned trial=0;trial<13;++trial){
+   entry.resource=original_resource;m->native_identity=m;
+   memcpy(a+0x2f4,&(uint32_t){0x00016c00},4);store(a+0x430,7);store(a+0x41c,-1);
+   store(a+0x444,1);store(a+0x3a8,1);store(a+0x440,1);store(a+0x5a8,1);
+   memcpy(a+0x418,&(uint32_t){0},4);memcpy(a+0x424,&(uint32_t){0},4);
+   gh_frame_random fr={.auxiliary_word=103,.policy=GH_FRAME_CHOP_REFERENCE},fr_before=fr;
+   const int valid_origin=trial<3||trial==12;
+   square4_sequence_sound sink={.source=&source,.check_fixed_duplicate=valid_origin};
+   gh_actor_motion seq={.b={.model=m,.resource=resource_bytes,.resource_bytes=em_bytes,.work=&work,
+    .sound=square4_sequence_consumer,.sound_context=&sink,.sequence_random=&fr},
+    .sequence_offset=so,.bound=1,.complete=1,.sequence_valid=1};
+   C(!gh_motion_open_mtb3(resource_bytes,em_bytes,word(resource_bytes+0x3e4),&seq.motion));
+   m->motion_owner=&seq;
+   if(trial==3)m->native_identity=NULL;
+   if(trial==4)seq.motion.bytes=copy;
+   if(trial==5)--seq.motion.size;
+   if(trial==6)++seq.motion.offset;
+   if(trial==7){seq.b.resource=copy;seq.motion.bytes=copy;}
+   if(trial==8)--seq.b.resource_bytes;
+   if(trial==9)entry.resource.file_extent_known=0;
+   if(trial==10)--entry.resource.file_extent;
+   if(trial==11)((uint8_t *)sh)[sound_offset+6]=2;
+   C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&rt));
+   expected=random;const unsigned before=submissions;uint32_t pc=0;
+   if(trial==1)memcpy((uint8_t *)sample.data,&(uint32_t){sample_offset+16},4);
+   gh_actor_motion_status status=gh_actor_motion_sequence_002c7fd0(&seq,1,GH_STATIC_BINARY32_REFERENCE,&pc);
+   if(!valid_origin){C(status!=GH_ACTOR_MOTION_OK&&pc&&!sink.handle&&submissions==before);}
+   else{
+    if(trial==1){
+     C(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x35fc&&seq.sequence_pending==4&&!sink.handle&&m->sound_borrowers==1);
+     C(gh_se_voice_attached_reservations(voices)==1&&!gh_se_voice_bank_nodes(voices,7));
+     C(gh_enemy_se_release_002cf310(banks,7)==GH_ENEMY_SE_BUSY);
+     memcpy((uint8_t *)sample.data,&sample_offset,4);
+     uint32_t other_handle=0,other_frontier=0;
+     ++seq.motion.offset;
+     C(gh_actor_attached_sound_motion(&source,&seq.pending_sound,&other_handle,&other_frontier)==GH_ACTOR_MOTION_UNSUPPORTED&&
+       other_frontier==0x2cbf78&&!other_handle&&gh_se_voice_attached_reservations(voices)==1&&
+       m->sound_borrowers==1&&submissions==before);
+     --seq.motion.offset;
+     C(!gh_actor_motion_sequence_002c7fd0(&seq,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&sink.calls==2);
+    }else C(!status&&!pc&&sink.calls==1);
+    C(sink.handle&&sink.request.bank==1&&sink.request.program==0x10&&m->sound_borrowers==1);
+    C(!gh_se_voice_attached_reservations(voices)&&gh_se_voice_bank_nodes(voices,7)==1);
+    C(gh_enemy_se_release_002cf310(banks,7)==GH_ENEMY_SE_BUSY);
+    C(!gh_actor_motion_sequence_002c7fd0(&seq,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&sink.calls==(trial==1?2u:1u));
+    uint16_t pitch=0;
+    if(trial==12){
+     C(!gh_se_voice_detach_actor_002ce488(voices,m)&&!m->sound_borrowers);
+     C(gh_se_voice_bank_nodes(voices,7)==1);
+    }
+    if(trial==2){
+     memcpy(a+0x2f4,&(uint32_t){0x00011500},4);m->motion_owner=NULL;
+     memcpy((uint8_t *)sample.data,&(uint32_t){sample_offset+16},4);
+     C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x35fc&&submissions==before);
+     C(!gh_se_voice_pitch_state(voices,&pitch));memcpy((uint8_t *)sample.data,&sample_offset,4);
+    }
+    C(!gh_se_voice_update(voices));gh_se_voice_info info;
+    C(!gh_se_voice_query(voices,sink.handle,&info)&&!info.pending&&info.native_voice&&
+      info.bank==7&&info.program==0x10&&info.sample_slot==12&&info.rate==11025&&submissions==before+1&&
+      submitted[before].frames>24780&&submitted[before].hash);
+    if(trial==2){uint16_t resumed;C(!gh_se_voice_pitch_state(voices,&resumed)&&resumed==pitch);}
+   }
+   ((uint8_t *)sh)[sound_offset+6]=0;memcpy((uint8_t *)sample.data,&sample_offset,4);
+   C(!memcmp(&random,&expected,sizeof(random))&&!memcmp(&fr,&fr_before,sizeof(fr)));
+   C(!gh_actor_attached_sound_abort(&source)&&!m->sound_borrowers&&stops==submissions);
+  }
+  C(!gh_se_voice_bank_nodes(voices,7)&&!gh_se_voice_attached_reservations(voices));
+  C(!gh_enemy_se_release_002cf310(banks,7));
+  m->native_identity=m;m->motion_owner=NULL;entry.resource=original_resource;work.phase569=phase;
+  C(!gh_enemy_entry_abort_prefix(&entry));gh_game_objects_destroy(ro);gh_game_objects_destroy(go);free(ri);free(copy);
+  C(!gh_game_room_pools_release(&rpool)&&!gh_scene_actors_reset_0012e800(&rt));free(rdata);free(sesdata);
+  puts("PASS registered R102 stamp16 original EM02 3E4/2092C0 frame7 bank1->7/10 EM00 PCM; reservation retry, one consumption, duplicate suppression, detached deferred retry, no MT and nine owner/resource rejects");
+ }
  C(!gh_enemy_se_banks_destroy(banks));
  gh_se_voice_destroy(voices);
  C(!gh_game_room_pools_release(&pools)&&!gh_task_threads_destroy(threads)&&!gh_heap_destroy(heap));

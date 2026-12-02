@@ -25,7 +25,7 @@ struct voice {
  const uint8_t *sequence_resource;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
- uint8_t sequence_player_deflect,sequence_landing_impact;
+ uint8_t sequence_player_deflect,sequence_landing_impact,sequence_em00_recovery;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
  gh_se_attached_probe probe;void *probe_context;gh_se_attached_random random;void *random_context;
@@ -837,6 +837,18 @@ static int r103_paired_attack_voice_profile(const struct voice *v,int16_t bank,i
 }
 
 /* Resolve the live dependency bank for recovery cues and SEQ program 10. */
+/* The registered EM02 recovery motion carries one fixed EM00 cue in row 3E4. */
+static int em00_recovery_record(const gh_sequence_sound_proof *proof)
+{
+ if(!proof||proof->source_bank!=1||proof->bank!=1||proof->source_program!=0x10||
+    proof->program!=0x10||proof->variations||proof->source_flags||proof->record_index||
+    proof->resource_bytes<0x3ec)return 0;
+ const gh_actor_motion *motion=proof->model->motion_owner;
+ return motion&&motion->motion.bytes==proof->resource&&motion->motion.size==proof->resource_bytes&&
+    motion->motion.offset==w(proof->resource+0x3e4)&&
+    proof->sequence_offset==w(proof->resource+0x3e8)&&h(motion->pending_sound.sequence_record)==7;
+}
+
 static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
@@ -1137,10 +1149,15 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
        ((dependency==0x203&&stamp==30&&w(root->bytes+0x16c4)==2)||
         (dependency==0x202&&stamp==32&&!w(root->bytes+0x16c4)))&&
        h(root->bytes+0x2f4)==0x6c00&&root->bytes[0x2f6]==1;
-   if(!r100&&!r100_west_em00&&!r100_west_patrol_em00&&!r100_armed_em02&&!west_wave&&!r101&&!r102&&!r102_at0b&&!r105_em00&&!r105_em03&&
+   const int captured_recovery=v->sequence_em00_recovery&&dependency==0x200&&v->requested_bank==bank;
+   if(!captured_recovery&&!r100&&!r100_west_em00&&!r100_west_patrol_em00&&!r100_armed_em02&&!west_wave&&!r101&&!r102&&!r102_at0b&&!r105_em00&&!r105_em03&&
       !r103_em00_voice_actor(v)&&!arena_em03)return 0;
   }
+ }else if(v->combat_profile&&v->sequence_em00_recovery&&v->requested_bank==bank&&program==0x10){
+  /* 2CE488 returned the model borrow. Recheck the original PCM row on repitch. */
+  dependency=0x200;
  }else if(!v->combat_profile||program==0x10)return 0;
+ if(v->sequence_em00_recovery&&(w(p+8)!=0x255u||w(p+12)!=0x00200000u))return 0;
  const unsigned alternate=program==0x0b;
  if(w(p+6)!=(dependency==0x227?0x0255022bu:0x0255022du)||h(p+0xe)!=0x20||
     w(p+0x14)!=0x005a0040||h(p+0x1a)!=100||
@@ -4611,6 +4628,17 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    if(v->sequence_core_ae||v->sequence_core_aa||v->sequence_core_a0||v->sequence_core_attack||v->sequence_core_turn||v->sequence_landing_impact)
     v->sequence_resource=origin->resource;
   }
+  if(resolved_origin&&part==-1&&program==0x10&&em00_recovery_record(origin)&&
+     gh_enemy_entry_model_is_registered(model)&&h(model->root.bytes+0x2fe)==0x202&&
+     w(model->root.bytes+0x564)==0x200&&w(model->root.bytes+0x2f4)==0x00016c00u){
+   int32_t slot=-1;
+   const gh_enemy_se_banks *banks=model->enemy_entry->b.banks;
+   if(gh_enemy_se_banks_uses_registry(banks,s->registry)&&
+      !gh_enemy_se_resolve_002cb418(banks,0x200,&slot)&&slot==bank){
+    v->sequence_em00_recovery=1;
+    v->sequence_resource=origin->resource;
+   }
+  }
   if(resolved_origin&&origin&&part==-1&&origin->source_bank==1&&!origin->source_flags&&
      origin->source_program>=4&&origin->source_program<=7&&origin->variations<=2&&
      program>=origin->source_program&&
@@ -4647,6 +4675,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        (h(actor+0x2f4)==0x0600&&actor[0x2f6]==1));
   }
   gh_voice_status positioned=source_position(v,1);if(positioned){drop(s,(int)index,0);s->frontier=0x2cdd18;return positioned;}
+ }else if(s->voices[index].sequence_em00_recovery&&
+          (!resolved_origin||!em00_recovery_record(origin)||origin->resource!=s->voices[index].sequence_resource)){
+  /* The pending SEQ callback owns this reservation until it completes or aborts. */
+  return unsupported(s,0x2cbf78);
  }
  struct voice*v=s->voices+index;if(v->model!=model||v->part_index!=part||v->requested_bank!=bank||v->requested_program!=program||v->probe!=probe||v->probe_context!=probe_context||v->random!=random||v->random_context!=random_context)return GH_VOICE_ARGUMENT;
  if(!v->setup_stage){v->info.bank=bank;v->info.program=program;if(bank==0&&remap_bank_program(program)){v->info.bank=3;v->info.program=(int16_t)(program-200);}gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->variants=v->descriptor[0x21];v->setup_stage=1;}
@@ -5505,6 +5537,12 @@ void gh_se_voice_discard_unsubmitted_bank_002cbe68(gh_se_voice_engine *s,int16_t
  }
 }
 unsigned gh_se_voice_bank_nodes(const gh_se_voice_engine*s,int16_t bank){unsigned n=0;if(s)for(unsigned i=0;i<64;i++)n+=s->voices[i].used==1&&s->voices[i].info.bank==bank;return n;}
+int gh_se_voice_bank_in_use(const gh_se_voice_engine *s,int16_t bank)
+{
+ if(s)for(unsigned i=0;i<64;++i)
+  if(s->voices[i].used&&s->voices[i].info.bank==bank)return 1;
+ return 0;
+}
 
 /* Native sound SDK setup, once before voices: own tables and original RNG,
  * loaded through the SAME disc; no module execution or DSP emulation. */
