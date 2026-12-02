@@ -8602,6 +8602,20 @@ static gh_game_services_status destroy_om(gh_game_services *s,
  if(!s->om_retirement.stage){
   int borrowed;
   if(gh_effect_create_actor_has_live_refs(&s->effects,&object->view,&borrowed)||borrowed){
+#ifdef GH_NATIVE_STARTUP_QA
+   if(s->b.work->room==0x100){
+    const gh_title_player_view *v=&object->view;
+    uint16_t owner570=0xffff;
+    if(v->size>=0x572)memcpy(&owner570,v->bytes+0x570,2);
+    fprintf(stderr,"QA_R100_OM_RETIRE {\"where\":\"destroy_om_borrowed\",\"tick\":%u,\"handle\":%u,\"kind\":%u,\"runtime_created\":%u,\"runtime_kind\":%u,\"source_type\":%u,\"factory_stage\":%u,\"move\":%u,\"destroy_entry\":%u,\"view214\":%u,\"original_vtable\":%u,\"flags250\":%u,\"state\":%u,\"owner570\":%u}\n",
+     u32((const uint8_t *)s->b.work+0x210),request->handle,u32(v->bytes+0x2fc)>>16,
+     object->runtime_created,object->runtime_kind,object->source.type,object->stage,
+     s->om_frames&&index<s->om_frames_capacity?s->om_frames[index].entry:0,
+     request->original_entry,u32(v->bytes+0x214),v->original_vtable214,
+     u32(v->bytes+0x250),u32(v->bytes+0x2f4),owner570);
+    gh_effect_create_trace_actor_refs_qa(&s->effects,v,"destroy_om_borrowed",request->handle);
+   }
+#endif
    *frontier=0x305b90;return GH_SERVICES_FRONTIER;
   }
  }

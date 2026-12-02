@@ -10,6 +10,9 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+#endif
 
 enum { EMS_ROWS=64, EMS_ROW_BYTES=24, EMS_ROWS_OFFSET=12 };
 typedef struct {
@@ -1740,8 +1743,25 @@ static gh_actor_motion_status retire_mode3(gh_enemy_ems *owner,gh_enemy_full_ret
             return retire_stop(frontier,0x1496c0);
         int borrowed;
         if(gh_effect_create_prepare_actor_retirement(b->effects,&actor->object.view)||
-           gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed)||borrowed)
+           gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed)||borrowed){
+#ifdef GH_NATIVE_STARTUP_QA
+            if(actor->b.work&&actor->b.work->room==0x100){
+                const uint8_t *p=actor->object.view.bytes;
+                uint16_t owner570=0xffff;
+                if(actor->object.view.size>=0x572)memcpy(&owner570,p+0x570,2);
+                fprintf(stderr,"QA_R100_ENEMY_RETIRE {\"where\":\"ems_stage0_borrowed\",\"tick\":%u,\"handle\":%u,\"kind\":%u,\"dependency\":%u,\"stamp\":%u,\"appearance\":%u,\"detached\":%u,\"devil\":%u,\"published\":%u,\"factory_stage\":%u,\"call_stage\":%u,\"destructor_stage\":%u,\"view214\":%u,\"original_vtable\":%u,\"flags250\":%u,\"state\":%u,\"owner570\":%u,\"model_ready\":%u,\"model_owner\":%u,\"external_parts\":%u,\"external_borrowers\":%u,\"sound_borrowers\":%u}\n",
+                    object_word((const uint8_t *)actor->b.work+0x210),handle,
+                    object_word(p+0x2fc)>>16,actor->object.view.size>=0x568?object_word(p+0x564):0,
+                    actor->object.view.size>=0x642?(unsigned)(p[0x640]|(p[0x641]<<8)):0,
+                    actor->object.view.size>=0x1651?p[0x1650]:0,detached!=NULL,devil!=NULL,actor->published,
+                    actor->stage,call->stage,call->destructor.stage,object_word(p+0x214),
+                    actor->object.view.original_vtable214,object_word(p+0x250),object_word(p+0x2f4),owner570,
+                    model->ready,model->root.bytes==p,model->external_parts!=NULL,model->external_borrowers,model->sound_borrowers);
+                gh_effect_create_trace_actor_refs_qa(b->effects,&actor->object.view,"ems_stage0_borrowed",handle);
+            }
+#endif
             return retire_stop(frontier,0x305b90);
+        }
         unsigned primary_matches=0,secondary_matches=0,at=0;
         for(unsigned i=0;i<primary->count;i++)
             primary_matches+=object_word((uint8_t *)primary->allocation.pointer+4*i)==handle;

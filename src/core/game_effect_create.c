@@ -13,6 +13,9 @@
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+#endif
 typedef struct {const gh_title_player_view *actor,*selector;const gh_actor_model *model,*heat_model;uint32_t part_index,part_handle;
  const uint8_t *record;uint32_t serial;uint8_t associated,initialized,quiesced;int32_t first_esp_child;} emitter_metadata;
 typedef struct {gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
@@ -4856,6 +4859,41 @@ gh_effect_status gh_effect_create_detach_ev07_stopped_effects(gh_game_effects *e
  }
  return GH_EFFECT_OK;
 }
+
+#ifdef GH_NATIVE_STARTUP_QA
+void gh_effect_create_trace_actor_refs_qa(const gh_game_effects *e,
+ const gh_title_player_view *actor,const char *where,uint32_t handle)
+{
+ if(!e||!actor||!actor->bytes||!e->native||e->native->owner!=e)return;
+ const struct gh_effect_native *n=e->native;
+ uint16_t owner570=0xffff;
+ if(actor->size>=0x572)memcpy(&owner570,actor->bytes+0x570,2);
+ for(unsigned i=0;i<256;i++){
+  const emitter_metadata *m=n->slots+i;
+  if(!(w(n->emitters+0x26000+(i>>5)*4)&(UINT32_C(0x80000000)>>(i&31))))continue;
+  const int actor_ref=m->actor&&m->actor->bytes==actor->bytes;
+  const int selector_ref=m->selector&&m->selector->bytes==actor->bytes;
+  if(!actor_ref&&!selector_ref&&i!=owner570)continue;
+  const uint8_t *p=n->emitters+(size_t)i*0x260;
+  fprintf(stderr,"QA_R100_RETIRE_EFFECT {\"where\":\"%s\",\"handle\":%u,\"emitter\":1,\"slot\":%u,\"serial\":%u,\"associated\":%u,\"initialized\":%u,\"quiesced\":%u,\"actor_ref\":%d,\"selector_ref\":%d,\"owner570\":%u,\"owner570_slot\":%d,\"vtable\":%u,\"flags\":%u,\"mode\":%u,\"kind\":%u,\"tag\":%u,\"first_child\":%d,\"model_present\":%u,\"part_index\":%u,\"part_handle\":%u}\n",
+   where,handle,i,m->serial,m->associated,m->initialized,m->quiesced,actor_ref,selector_ref,
+   owner570,i==owner570,w(p+0xf0),w(p+0x114),w(p+0x110),w(p+0x118),w(p+0x18c),
+   m->first_esp_child,m->model!=NULL,m->part_index,m->part_handle);
+ }
+ for(unsigned i=0;i<1024;i++){
+  const esp_metadata *m=n->esps+i;
+  if(!(w(n->esp+0x100000+(i>>5)*4)&(UINT32_C(0x80000000)>>(i&31))))continue;
+  const int actor_ref=m->actor&&m->actor->bytes==actor->bytes;
+  const int selector_ref=m->selector&&m->selector->bytes==actor->bytes;
+  if(!actor_ref&&!selector_ref)continue;
+  const uint8_t *p=n->esp+(size_t)i*0x400;
+  fprintf(stderr,"QA_R100_RETIRE_EFFECT {\"where\":\"%s\",\"handle\":%u,\"emitter\":0,\"slot\":%u,\"serial\":%u,\"associated\":%u,\"initialized\":%u,\"quiesced\":%u,\"actor_ref\":%d,\"selector_ref\":%d,\"type\":%u,\"vtable\":%u,\"flags\":%u,\"mode\":%u,\"tag\":%u,\"parent\":%d,\"parent_serial\":%u,\"previous\":%d,\"next\":%d,\"source_emitter\":%u,\"source_serial\":%u}\n",
+   where,handle,i,m->serial,m->associated,m->initialized,m->quiesced,actor_ref,selector_ref,
+   m->type,w(p+0xf0),w(p+0x11c),w(p+0x10c),w(p+0x23a),m->parent_emitter,
+   m->parent_serial,m->previous,m->next,m->emitter_slot,m->emitter_serial);
+ }
+}
+#endif
 
 gh_effect_status gh_effect_create_actor_has_live_refs(const gh_game_effects *e,
  const gh_title_player_view *actor,int *borrowed){

@@ -1,5 +1,8 @@
 #include "game_room_death_dispatch.h"
 #include <string.h>
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+#endif
 
 static uint32_t word(const void *bytes)
 {
@@ -19,6 +22,30 @@ static int enemy_kind(uint32_t kind)
 {
  return kind==0x202||kind==0x220||kind==0x2a2||kind==0x2ad;
 }
+
+#ifdef GH_NATIVE_STARTUP_QA
+static void trace_retirement_refs(const gh_room_death_dispatch *state,
+ const gh_room_death_bindings *b,const gh_title_player_view *actor,
+ uint32_t handle,const char *where,int closing)
+{
+ const gh_om_factory *factory=b->door.factory;
+ const gh_boot_work *work=factory?factory->bindings.work:NULL;
+ if(!work||work->room!=0x100||!actor||!actor->bytes||actor->size<0x300)return;
+ const gh_om_object *om=NULL;
+ for(size_t i=0;factory&&i<factory->count;i++)
+  if(factory->objects[i].handle==handle&&factory->objects[i].view.bytes==actor->bytes){
+   om=factory->objects+i;break;
+  }
+ uint16_t owner570=0xffff;
+ if(actor->size>=0x572)memcpy(&owner570,actor->bytes+0x570,2);
+ fprintf(stderr,"QA_R100_OM_RETIRE {\"where\":\"%s\",\"tick\":%u,\"handle\":%u,\"kind\":%u,\"closing\":%d,\"cursor\":%u,\"runtime_created\":%u,\"runtime_kind\":%u,\"source_type\":%u,\"factory_stage\":%u,\"view214\":%u,\"original_vtable\":%u,\"flags250\":%u,\"state\":%u,\"owner570\":%u,\"retire_stage\":%u,\"prefix_stage\":%u}\n",
+  where,word((const uint8_t *)work+0x210),handle,word(actor->bytes+0x2fc)>>16,
+  closing,state->scan.cursor,om?om->runtime_created:0,om?om->runtime_kind:0,
+  om?om->source.type:0,om?om->stage:0,word(actor->bytes+0x214),actor->original_vtable214,
+  word(actor->bytes+0x250),word(actor->bytes+0x2f4),owner570,state->door.stage,state->door.prefix.stage);
+ gh_effect_create_trace_actor_refs_qa(b->effects,actor,where,handle);
+}
+#endif
 
 static gh_room_pool_status retire(gh_room_death_dispatch *state,const gh_room_death_bindings *b)
 {
@@ -142,8 +169,12 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
   }
   int borrowed;
   if(gh_effect_create_prepare_actor_retirement(b->effects,actor)||
-     gh_effect_create_actor_has_live_refs(b->effects,actor,&borrowed))
+     gh_effect_create_actor_has_live_refs(b->effects,actor,&borrowed)){
+#ifdef GH_NATIVE_STARTUP_QA
+   trace_retirement_refs(state,b,actor,handle,"death_dispatch_ref_error",closing);
+#endif
    return fail(state,handle,0x305b90);
+  }
   /* State5 phase1 stops these effects before the 30F8B0 retirement
    * passes. Either phase2 or the final phase5 owner release can reach
    * the last destruction bit, depending on the disk request's timing. */
@@ -153,8 +184,12 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
       (work->room==0x100||work->room==0x102||work->room==0x103||work->room==0x104)&&
       (flags&0xe0000000u)==0xe0000000u;
   if(borrowed&&((kind!=0x2ad&&kind!=0x202&&kind!=0x220&&!exiting_player)||b->enemy.effects!=b->effects||
-     gh_effect_create_quiesce_actor_room_exit(b->enemy.effects,actor)))
+     gh_effect_create_quiesce_actor_room_exit(b->enemy.effects,actor))){
+#ifdef GH_NATIVE_STARTUP_QA
+   trace_retirement_refs(state,b,actor,handle,"death_dispatch_borrowed",closing);
+#endif
    return fail(state,handle,0x305b90);
+  }
   if(kind==0x100&&b->player.model&&b->player.attachment&&
      b->player.model->external_borrowers==(unsigned)b->player.attachment->attached+1u){
    status=gh_om_retire_player_paper_borrow(b->door.factory,b->player.model,&frontier);

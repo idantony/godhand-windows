@@ -257,6 +257,11 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *,con
 gh_effect_status gh_effect_create_detach_ev07_stopped_effects(gh_game_effects *,const gh_title_player_view *);
 gh_effect_status gh_effect_create_actor_has_live_refs(const gh_game_effects *,
  const gh_title_player_view *,int *borrowed);
+#ifdef GH_NATIVE_STARTUP_QA
+/* Passive diagnostics for a rejected retirement; never stops/detaches a slot. */
+void gh_effect_create_trace_actor_refs_qa(const gh_game_effects *,const gh_title_player_view *,
+ const char *where,uint32_t handle);
+#endif
 gh_effect_status gh_effect_create_esp_destroy_hidden_native(gh_game_effects *,unsigned,uint32_t,uint32_t *frontier);
 /* Check a backing allocation before freeing it. Includes paused/hidden slots
  * until their original destructor clears the active mask. */
