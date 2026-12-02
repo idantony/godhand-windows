@@ -3029,14 +3029,15 @@ static void host_update_sound(gh_startup_host *h)
 
 static gh_reset_status soft_reset_sound(gh_startup_host *h,int *detail,uint32_t *frontier)
 {
+ gh_sound_scene_exit shutdown={0};
+ gh_sound_exit_status sound=gh_sound_scene_exit_bind(&shutdown,&h->sound_scene,h->bgm,h->voices);
+ if(sound){*detail=(int)sound;*frontier=0x2ca040;return GH_RESET_FAILED;}
  if(!h->soft_reset_sound_started){
-  gh_sound_scene_exit shutdown={0};
-  gh_sound_exit_status sound=gh_sound_scene_exit_bind(&shutdown,&h->sound_scene,h->bgm,h->voices);
 #ifdef GH_NATIVE_STARTUP_QA
   unsigned voices_before=gh_se_voice_active_nodes(h->voices),music_before=gh_bgm_requests_active(h->bgm);
   uint32_t flags_before=h->sound_control.flags_ac;
 #endif
-  if(!sound)sound=gh_sound_shutdown_release_linked(&shutdown);
+  sound=gh_sound_shutdown_release_linked(&shutdown);
 #ifdef GH_NATIVE_STARTUP_QA
   fprintf(stderr,"QA_SOFT_RESET_AUDIO {\"tick\":%llu,\"se_before\":%u,\"se_after\":%u,\"bgm_before\":%u,\"bgm_after\":%u,\"bgm_pending\":%u,\"flags_ac_before\":%u,\"flags_ac_after\":%u,\"status\":%u}\n",
    (unsigned long long)h->ticks,voices_before,gh_se_voice_active_nodes(h->voices),music_before,
@@ -3062,8 +3063,34 @@ static gh_reset_status soft_reset_sound(gh_startup_host *h,int *detail,uint32_t 
   *detail=h->subsystem_error;*frontier=h->unavailable_entry?h->unavailable_entry:0x2ca470;
   return h->phase==GH_HOST_FRONTIER?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
  }
- *frontier=0x2ca148;
- return GH_RESET_UNSUPPORTED;
+#ifdef GH_NATIVE_STARTUP_QA
+ uint32_t before[3]={0},after[3]={0};
+ gh_audio_startup_ready(h->sound_scene.registry,before,before+1,before+2);
+#endif
+ sound=gh_sound_shutdown_reset_tables(&shutdown,&h->event_audio);
+ /* The persistent sample heap closes last, after both room heaps. */
+ static const uint32_t heaps[]={0x6036a0,0x603310,0x602f80};
+ for(unsigned i=0;!sound&&i<sizeof(heaps)/sizeof(heaps[0]);i++)
+  sound=gh_sound_heap_close_002cd780(&shutdown,heaps[i]);
+#ifdef GH_NATIVE_STARTUP_QA
+ gh_audio_startup_ready(h->sound_scene.registry,after,after+1,after+2);
+ fprintf(stderr,"QA_SOFT_RESET_TABLES {\"tick\":%llu,\"before\":[%u,%u,%u],\"after\":[%u,%u,%u],\"closed\":[%u,%u,%u],\"status\":%u,\"frontier\":\"%08X\"}\n",
+  (unsigned long long)h->ticks,before[0],before[1],before[2],after[0],after[1],after[2],
+  (unsigned)h->sound_control.room_heaps[0].closed,(unsigned)h->sound_control.room_heaps[1].closed,
+  (unsigned)h->sound_control.startup_heap.closed,(unsigned)sound,shutdown.frontier);
+#endif
+ if(sound){
+  *detail=shutdown.detail?shutdown.detail:(int)sound;*frontier=shutdown.frontier?shutdown.frontier:0x2ca148;
+  return sound==GH_SOUND_EXIT_BUSY||sound==GH_SOUND_EXIT_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+ }
+ /* AIXP takes a second ADXT reference on PS2. The host admits only per-stream
+  * ADX decoders and synchronous PCM jobs, so the final ADXT release checks
+  * both native providers. There is no shared AIXP player or ADX worker to join. */
+ gh_bgm_status music=gh_bgm_requests_finish_native(h->bgm);
+ if(music){*detail=(int)music;*frontier=0x324ac8;return music==GH_BGM_BUSY?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;}
+ gh_voice_status se=gh_se_voice_finish_external_adx(h->voices);
+ if(se){*detail=(int)se;*frontier=0x324ac8;return se==GH_VOICE_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;}
+ return GH_RESET_OK;
 }
 
 static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned argument,
