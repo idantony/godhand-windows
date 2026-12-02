@@ -417,3 +417,23 @@ set, Movie0 schedule or checkpoint needs its own strict verification. If this
 real readiness strategy diverges, retain the recording and use the existing
 full cadence; do not shift input ticks or fabricate ready values. This option
 only removes wall-clock pacing; it does not imply more gameplay progress.
+
+### Return-to-title soft-reset prefix
+
+The native30B420 continuation waits each original SyncV on an independent
+QueryPerformanceCounter/Sleep elapsed-time boundary at the nominal NTSC field
+interval1001/60000s. This is a documented native elapsed-time surrogate, not a
+PS2 field interrupt or a measured display-vblank phase; one30Hz host update is
+never treated as onefield. It does not add host input ticks, GlobalTask visits,
+frame RNG or scene updates. Its
+supported prefix reuses registry/model/aux release (including the already empty
+case), black background, four global-fiber cancellations, and movie stop/idle
+provider closure. The native FFmpeg backend owns every process/pipe/wave buffer
+per track and has no persistent codec worker; its finish boundary requires all
+tracks closed. The original flag mask and fade stop then execute. Sound shutdown
+2CA040 remains an explicit boundary: scene-exit BGM retention/fades do not prove
+its different release/reset/heap-close semantics. The retained common bundles,
+room pack, sound registry, saves and title owner are not recreated or fabricated.
+`NATIVE_SOFT_RESET_STEP` (QA or optional ordinary trace) records actual completed
+services; pending SyncV completion is reflected in its independent boundary count after
+the elapsed interval. A reached sound boundary is not a usable title restart.

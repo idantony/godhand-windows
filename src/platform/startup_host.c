@@ -1,3 +1,4 @@
+#include "soft_reset_lifecycle.h"
 #include "native_media_observation.h"
 /* Native integration of recovered0030D358, not an emulator or new game loop.
  * Actual control-flow evidence: startup-task-evidence.json and ghidra-startup.json.
@@ -246,6 +247,7 @@ struct gh_startup_host {
     gh_game_system_menu system_menu;
     gh_game_scene_exit scene_exit;
     gh_sound_scene_exit sound_exit;
+    gh_soft_reset soft_reset;int soft_reset_active;uint64_t soft_reset_boundary;
 #ifdef GH_NATIVE_STARTUP_QA
     gh_qa_title_audio_checkpoint qa_title_audio_hold;
     gh_qa_sound_exit_tape qa_sound_exit_tape;
@@ -2950,12 +2952,110 @@ gh_host_error gh_startup_host_set_effect_consumer(gh_startup_host *h,gh_effect_t
     if(!on_owner(h))return GH_HOST_THREADS;
     h->effect_emit=emit;h->effect_context=context;return GH_HOST_OK;
 }
+
+#ifdef GH_NATIVE_STARTUP_QA
+static void trace_soft_reset_owners(gh_startup_host *h,const char *tag)
+{
+gh_game_services_scene_view owners={0};
+const int known=h->services&&!gh_game_services_get_scene_view(h->services,&owners);
+fprintf(stderr,"%s {\"tick\":%llu,\"main\":%u,\"phase\":%u,\"room\":%u,\"next_room\":%u,\"work_flags\":%u,\"iso_entries\":%zu,\"game_assets_loaded\":%u,\"loaded_bundles\":%u,\"services_known\":%u,\"room_pack_loaded\":%u,\"room_pack_allocation\":%u,\"module_bound\":%u,\"module_allocation\":%u,\"player_ready\":%u,\"pools_initialized\":%u,\"vector_counts\":[%u,%u,%u,%u],\"arena_live_counts\":[%u,%u,%u],\"block_used_counts\":[%u,%u],\"scene_at_ready\":%u,\"title_owner_present\":%u,\"cockpit_owner_present\":%u,\"sound_nodes\":%u}\n",
+    tag,(unsigned long long)h->ticks,h->game_loop.game_state[0],h->game_loop.game_state[1],
+    (unsigned)(uint16_t)h->work.room,(unsigned)((uint8_t*)&h->work)[0x5b4]|((unsigned)((uint8_t*)&h->work)[0x5b5]<<8),
+    h->work.flags,gh_disc_count(h->disc),(unsigned)h->game_assets_loaded,h->bundle_count,(unsigned)known,
+    (unsigned)(known&&owners.room_pack&&owners.room_pack->loaded),(unsigned)(known&&owners.room_pack&&owners.room_pack->allocation.pointer!=NULL),
+    (unsigned)(known&&owners.module&&owners.module->bound),(unsigned)(known&&owners.module&&owners.module->input.allocation.pointer!=NULL),
+    (unsigned)(known&&owners.title_player&&owners.title_player->ready),(unsigned)(known&&owners.pools&&owners.pools->initialized),
+    known&&owners.pools?owners.pools->vectors[0].count:0,known&&owners.pools?owners.pools->vectors[1].count:0,
+    known&&owners.pools?owners.pools->vectors[2].count:0,known&&owners.pools?owners.pools->vectors[3].count:0,
+    known&&owners.pools?owners.pools->arenas[0].live_allocations:0,known&&owners.pools?owners.pools->arenas[1].live_allocations:0,
+    known&&owners.pools?owners.pools->arenas[2].live_allocations:0,known&&owners.pools?owners.pools->blocks[0].used_count:0,
+    known&&owners.pools?owners.pools->blocks[1].used_count:0,(unsigned)(known&&owners.scene_at&&owners.scene_at->ready),
+    (unsigned)(known&&owners.title!=NULL),(unsigned)(known&&owners.cockpit!=NULL),h->voices?gh_se_voice_active_nodes(h->voices):0);
+}
+#endif
+static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned argument,
+ int *ready,uint32_t *frontier)
+{
+ gh_startup_host *h=context;gh_reset_status result=GH_RESET_OK;int detail=0;
+ if(pc==0x30f5f0||pc==0x150078||pc==0x1492c8){
+  gh_scene_exit_status e=scene_exit_consumer(h,pc,0,ready,frontier);
+  if(e)result=e==GH_SCENE_EXIT_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+ }else if(pc==0x30e5c0)gh_scene_background_mode_0030e5c0(&h->work,1,0,0,0);
+ else if(pc==0x2d59f0){detail=gh_task_threads_cancel(h->threads,(int32_t)argument);if(detail)result=GH_RESET_FAILED;}
+ else if(pc==0x2b4da8){
+  for(unsigned i=0;i<3;i++){gh_movie_track_view v;
+   detail=gh_movie_pool_track_at(h->movies,i,&v);if(detail)break;
+   if(v.native_player){detail=gh_movie_pool_stop_002b4d68(h->movies,&h->work,v.cached_handle);if(detail)break;}
+  }if(detail)result=GH_RESET_FAILED;
+ }else if(pc==0x2b4e48){detail=gh_movie_pool_is_idle_002b4e48(h->movies,&h->work,ready);if(detail)result=GH_RESET_FAILED;}
+ else if(pc==0x2b4a30){
+  /* Native video has no shared middleware worker: every decoder process,
+   * pipe, waveOut and buffer belongs to its track and gh_video_close.
+   * Finish only after is_idle invoked those real provider closures. Keep
+   * the pool record itself for the later, separately bounded movie Init. */
+  for(unsigned i=0;i<3;i++){gh_movie_track_view v;detail=gh_movie_pool_track_at(h->movies,i,&v);
+   if(detail||v.native_player){result=GH_RESET_UNSUPPORTED;break;}}
+ }else if(!pc)h->work.flags&=UINT32_C(0xf5ffff75);
+ else if(pc==0x3076e0)gh_screen_fade_kill_003076e0(&h->fade);
+ else {result=GH_RESET_UNSUPPORTED;*frontier=pc;}
+#ifdef GH_NATIVE_STARTUP_QA
+ const int trace=1;
+#else
+ const char *setting=getenv("GODHAND_TRACE_NATIVE_INPUT");const int trace=setting&&!strcmp(setting,"1");
+#endif
+ if(trace)fprintf(stderr,"NATIVE_SOFT_RESET_STEP {\"tick\":%llu,\"operation\":%u,\"pc\":\"%08X\",\"argument\":%u,\"status\":%u,\"detail\":%d,\"ready\":%d,\"sync_completed\":%u}\n",
+  (unsigned long long)h->ticks,h->soft_reset.operation,pc,argument,(unsigned)result,detail,*ready,h->soft_reset.completed_sync);
+ return result;
+}
+/* Native backend has no PS2 field interrupt. Use its existing independent
+ * monotonic clock for one nominal NTSC field, never a30Hz GlobalTask visit.
+ * This is elapsed-time adaptation, not verified display/GS vblank phase. */
+static int soft_reset_elapsed_field(gh_startup_host *h)
+{
+ LARGE_INTEGER frequency,start,now;
+ if(!QueryPerformanceFrequency(&frequency)||frequency.QuadPart<=0||
+    !QueryPerformanceCounter(&start))return 0;
+ uint64_t span;if(!gh_reset_elapsed_field_span((uint64_t)frequency.QuadPart,&span))return 0;
+ do{Sleep(1);if(!QueryPerformanceCounter(&now)||now.QuadPart<start.QuadPart)return 0;}
+ while((uint64_t)(now.QuadPart-start.QuadPart)<span);
+#ifdef GH_NATIVE_STARTUP_QA
+ const int trace=1;
+#else
+ const char *setting=getenv("GODHAND_TRACE_NATIVE_INPUT");const int trace=setting&&!strcmp(setting,"1");
+#endif
+ if(trace)fprintf(stderr,"NATIVE_SOFT_RESET_SYNC {\"tick\":%llu,\"boundary\":%llu,\"clock\":\"host-elapsed-ntsc-field\",\"nominal_numerator\":1001,\"nominal_denominator\":60000,\"elapsed_us\":%llu}\n",
+  (unsigned long long)h->ticks,(unsigned long long)(h->soft_reset_boundary+1),
+  (unsigned long long)((uint64_t)(now.QuadPart-start.QuadPart)*1000000/(uint64_t)frequency.QuadPart));
+ h->soft_reset_boundary++;return 1;
+}
+static gh_host_phase soft_reset_advance(gh_startup_host *h)
+{
+ gh_reset_status status;
+ do{
+  status=gh_soft_reset_step(&h->soft_reset,h->soft_reset_boundary,soft_reset_service,h);
+  if(status==GH_RESET_PENDING&&!soft_reset_elapsed_field(h)){
+   entry_frontier(h,0x395398,0,GH_GAME_UNAVAILABLE);h->phase=GH_HOST_FRONTIER;return h->phase;
+  }
+ }while(status==GH_RESET_PENDING);
+ if(status==GH_RESET_UNSUPPORTED||status==GH_RESET_FAILED){
+#ifdef GH_NATIVE_STARTUP_QA
+  trace_soft_reset_owners(h,"QA_TITLE_SOFT_RESET_STOP");
+#endif
+  entry_frontier(h,h->soft_reset.frontier?h->soft_reset.frontier:0x30b420,0,
+   status==GH_RESET_UNSUPPORTED?GH_GAME_UNAVAILABLE:GH_GAME_ARGUMENT);h->phase=GH_HOST_FRONTIER;
+ }else if(status==GH_RESET_OK){/* Only a recovered prefix currently exists. */
+  entry_frontier(h,0x30b420,0,GH_GAME_UNAVAILABLE);h->phase=GH_HOST_FRONTIER;
+ }
+ return h->phase;
+}
+
 gh_host_phase gh_startup_host_tick(gh_startup_host *h)
 {
     gh_task_run_result r;gh_dvd_error e;unsigned i;int active=0;
     if(!h)return GH_HOST_FAILED;
     if(!on_owner(h))return GH_HOST_FAILED;
     if(h->phase!=GH_HOST_RUNNING)return h->phase;
+    if(h->soft_reset_active)return soft_reset_advance(h);
 #ifdef GH_NATIVE_STARTUP_QA
     if(!h->qa_sound_exit_tape.initialized &&
        (!gh_qa_sound_exit_load(&h->qa_sound_exit_tape,getenv("GODHAND_QA_SOUND_EXIT_TAPE")) ||
@@ -3071,28 +3171,13 @@ gh_host_phase gh_startup_host_tick(gh_startup_host *h)
         for(i=0;i<4;++i)if(h->records[i].running)active=1;
         if(!active)h->phase=h->error==GH_HOST_ENTRY_UNAVAILABLE?GH_HOST_FRONTIER:GH_HOST_COMPLETE;
     }
-    /* Original30AF88 handles the return-to-title soft restart after the
-     * actual frame/task/audio work. Its30B420 host service is not implemented;
-     * stop before running Main5 cleanup again against released owners. */
+    /* Original30AF88 enters reset after frame/task/audio work. The reset
+     * continuation owns following host boundaries; never rerun released Main5. */
     if(h->phase==GH_HOST_RUNNING&&(h->work.flags&0x8000u)&&!(h->work.flags&0x4000u)){
 #ifdef GH_NATIVE_STARTUP_QA
-        gh_game_services_scene_view owners={0};
-        const int known=h->services&&!gh_game_services_get_scene_view(h->services,&owners);
-        fprintf(stderr,"QA_TITLE_SOFT_RESET_FRONTIER {\"tick\":%llu,\"main\":%u,\"phase\":%u,\"room\":%u,\"next_room\":%u,\"work_flags\":%u,\"iso_entries\":%zu,\"game_assets_loaded\":%u,\"loaded_bundles\":%u,\"services_known\":%u,\"room_pack_loaded\":%u,\"room_pack_allocation\":%u,\"module_bound\":%u,\"module_allocation\":%u,\"player_ready\":%u,\"pools_initialized\":%u,\"vector_counts\":[%u,%u,%u,%u],\"arena_live_counts\":[%u,%u,%u],\"block_used_counts\":[%u,%u],\"scene_at_ready\":%u,\"title_owner_present\":%u,\"cockpit_owner_present\":%u,\"sound_nodes\":%u}\n",
-            (unsigned long long)h->ticks,h->game_loop.game_state[0],h->game_loop.game_state[1],
-            (unsigned)(uint16_t)h->work.room,(unsigned)((uint8_t*)&h->work)[0x5b4]|((unsigned)((uint8_t*)&h->work)[0x5b5]<<8),
-            h->work.flags,gh_disc_count(h->disc),(unsigned)h->game_assets_loaded,h->bundle_count,(unsigned)known,
-            (unsigned)(known&&owners.room_pack&&owners.room_pack->loaded),(unsigned)(known&&owners.room_pack&&owners.room_pack->allocation.pointer!=NULL),
-            (unsigned)(known&&owners.module&&owners.module->bound),(unsigned)(known&&owners.module&&owners.module->input.allocation.pointer!=NULL),
-            (unsigned)(known&&owners.title_player&&owners.title_player->ready),(unsigned)(known&&owners.pools&&owners.pools->initialized),
-            known&&owners.pools?owners.pools->vectors[0].count:0,known&&owners.pools?owners.pools->vectors[1].count:0,
-            known&&owners.pools?owners.pools->vectors[2].count:0,known&&owners.pools?owners.pools->vectors[3].count:0,
-            known&&owners.pools?owners.pools->arenas[0].live_allocations:0,known&&owners.pools?owners.pools->arenas[1].live_allocations:0,
-            known&&owners.pools?owners.pools->arenas[2].live_allocations:0,known&&owners.pools?owners.pools->blocks[0].used_count:0,
-            known&&owners.pools?owners.pools->blocks[1].used_count:0,(unsigned)(known&&owners.scene_at&&owners.scene_at->ready),
-            (unsigned)(known&&owners.title!=NULL),(unsigned)(known&&owners.cockpit!=NULL),h->voices?gh_se_voice_active_nodes(h->voices):0);
+        trace_soft_reset_owners(h,"QA_TITLE_SOFT_RESET_BEGIN");
 #endif
-        entry_frontier(h,0x30b420,0,GH_GAME_UNAVAILABLE);h->phase=GH_HOST_FRONTIER;
+        h->soft_reset_active=1;return soft_reset_advance(h);
     }
 #ifdef GH_NATIVE_STARTUP_QA
     /* Renderer callbacks may take snapshots inside tasks, before ticks advances. */
