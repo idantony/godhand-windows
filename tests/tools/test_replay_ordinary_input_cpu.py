@@ -262,6 +262,30 @@ class OrdinaryReplay(unittest.TestCase):
         binding = tool.bind_resources(process, self.iso, self.ffmpeg)
         self.assertEqual([v['method'] for v in binding['files'].values()], ['sha256-equal', 'sha256-equal'])
 
+    def test_verified_static_hashes_are_reused_only_until_the_file_changes(self):
+        port = 'QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}\n'
+        first = self.launch(port_report=port)
+        self.assertEqual(first['status'], 'matched')
+        # The portable and CPU resources are four separate files in this fixture.
+        total = 2 * (self.iso.stat().st_size + self.ffmpeg.stat().st_size)
+        self.assertEqual(first['static_hash_bytes_read'], total)
+        self.args.static_reference = self.args.destination
+        self.args.destination = self.root/'reuse'
+        second = self.launch(port_report=port)
+        self.assertEqual(second['status'], 'matched')
+        reusable = sum(record['identity']['st_size'] for record in first['static_inputs'].values()
+                       if record['change_time'] and record['identity']['st_dev'] and record['identity']['st_ino'])
+        self.assertEqual(second['static_hash_bytes_read'], total - reusable)
+        self.args.destination = self.root/'changed-disc'
+        self.iso.write_bytes(b'new disc content')
+        with self.assertRaisesRegex(ValueError, 'CPU iso differs'):
+            self.launch(port_report=port)
+        self.assertFalse((self.args.destination/'stdout.log').exists())
+        launch = self.args.static_reference/'launch.json'
+        launch.write_bytes(launch.read_bytes() + b' ')
+        with self.assertRaisesRegex(ValueError, 'verified launch'):
+            tool.verified_static_inputs(self.args.static_reference)
+
     def test_project_layout_and_decoder_ambiguity(self):
         project = self.root/'project'
         directory = project/'.work'/'builds'/'main'/'build'/'windows-native'

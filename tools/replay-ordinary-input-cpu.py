@@ -128,7 +128,7 @@ def ordinary_resources(process):
     return dict(layout=layout, resource_root=str(root), iso=str(candidates[0]), ffmpeg=str(decoder))
 
 
-def bind_resources(process, iso, ffmpeg):
+def bind_resources(process, iso, ffmpeg, *, hashes=None):
     selected = ordinary_resources(process)
     binding = dict(selection=selected, files={})
     for role, supplied in (('iso', iso), ('ffmpeg', ffmpeg)):
@@ -138,11 +138,35 @@ def bind_resources(process, iso, ffmpeg):
         item = dict(ordinary_path=selected[role], ordinary_resolved=str(actual),
                     cpu_resolved=str(requested), method='samefile' if same else 'sha256-equal')
         if not same:
-            left, right = cpu.digest(actual), cpu.digest(requested)
+            left, right = ((cpu.digest(actual), cpu.digest(requested)) if hashes is None else
+                           (hashes[str(actual)], hashes[str(requested)]))
             require(left == right, 'CPU ' + role + ' differs from ordinary selected resource')
             item['sha256'] = left
         binding['files'][role] = item
     return binding
+
+
+def verified_static_inputs(reference):
+    """Reuse only file identities whose digests are also in the verified launch."""
+    if reference is None:
+        return {}
+    verification = read(reference / 'verification.json')
+    launch_path = reference / 'launch.json'
+    launch = read(launch_path)
+    require(verification.get('launch_sha256') == cpu.digest(launch_path)
+            and verification.get('input_identity_unchanged') is True,
+            'static reference has no verified launch and unchanged input identities')
+    if verification.get('status') == 'matched' and verification.get('errors') == []:
+        hashes = launch['static_inputs']
+    elif verification.get('status') == 'replayed-evidence-only':
+        hashes = launch['input_sha256']
+    else:
+        raise ValueError('static reference did not finish verification')
+    records = verification.get('static_inputs')
+    require(isinstance(records, dict) and isinstance(hashes, dict),
+            'static reference lacks file identity records or launch hashes')
+    return {path: record for path, record in records.items()
+            if isinstance(record, dict) and record.get('sha256') == hashes.get(path)}
 
 
 def matching_builds(snapshot, cpu_receipt, main_receipt, ordinary_hash):
@@ -223,7 +247,9 @@ def run(args):
     require(math.isfinite(args.idle_timeout) and args.idle_timeout > 0, 'positive idle timeout required')
     reference = args.reference.resolve()
     source, process_path, process = checked_export(reference)
-    resources = bind_resources(process, args.iso, args.ffmpeg)
+    selected = ordinary_resources(process)
+    static_reference = getattr(args, 'static_reference', None)
+    prior = verified_static_inputs(static_reference)
     executable, receipt = matching_builds(args.snapshot, args.cpu_receipt, args.main_receipt,
                                          source['executable_sha256'])
     baseline = watch.Baseline(reference / 'comparison-reference.log', 1, raw_from_index=0)
@@ -270,7 +296,6 @@ def run(args):
                   window_cadence_requested=args.window_cadence, test_volume_percent=10,
                   movie_poll_schedule=str(movie_path), movie_poll_schedule_sha256=cpu.digest(movie_path),
                   comparison_policy='all raw/state fields from tick1; no ignored fields', **waits)
-    launch['resource_binding'] = resources
     if port_path:
         launch['window_port_tape'] = str(port_path)
     pins = archive.InputPins()
@@ -283,9 +308,14 @@ def run(args):
         if port_path:
             paths.append(port_path)
         launch['input_sha256'] = {str(p): pins.pin(p) for p in paths}
-        resource_paths = {local_path(p) for p in (args.iso, args.ffmpeg)}
-        resource_paths.update(Path(item['ordinary_resolved']) for item in resources['files'].values())
-        launch['static_inputs'] = {str(p): pins.pin(p, static=True) for p in sorted(resource_paths)}
+        resource_paths = {local_path(p) for p in (args.iso, args.ffmpeg, selected['iso'], selected['ffmpeg'])}
+        before = pins.bytes_read
+        hashes = {str(p): pins.pin(p, static=True, prior=prior.get(str(p))) for p in sorted(resource_paths)}
+        resources = bind_resources(process, args.iso, args.ffmpeg, hashes=hashes)
+        require(resources['selection'] == selected, 'ordinary resource selection changed before replay')
+        launch.update(resource_binding=resources, static_inputs=hashes,
+                      static_reference=str(static_reference.resolve()) if static_reference else None,
+                      static_hash_bytes_read=pins.bytes_read - before)
         (destination / 'launch.json').write_text(json.dumps(launch, indent=2) + '\n')
         stderr = destination / 'stderr.log'
         with stderr.open('xb') as err, (destination / 'stdout.log').open('xb') as out:
@@ -346,9 +376,12 @@ def run(args):
             result['exit_reason'] = ('native-frontier' if child.returncode == 4 else
                                      'tick-cap' if child.returncode == 3 else 'completed')
         check(validate_output)
-        check(lambda: require(pins.unchanged(), 'pinned inputs changed during replay'))
-        check(lambda: require(bind_resources(process, args.iso, args.ffmpeg) == resources,
+        check(lambda: require(bind_resources(process, args.iso, args.ffmpeg, hashes=hashes) == resources,
                               'ordinary resource selection changed during replay'))
+        result['input_identity_unchanged'] = pins.unchanged()
+        check(lambda: require(result['input_identity_unchanged'], 'pinned inputs changed during replay'))
+        result.update(static_inputs=pins.static_inputs, static_hash_bytes_read=launch['static_hash_bytes_read'],
+                      launch_sha256=cpu.digest(destination / 'launch.json'))
         result['resource_binding'] = resources
         def validate_profile():
             after = empty_profile_identity(profile)
@@ -392,6 +425,8 @@ def main():
     for name in ('reference', 'cpu-receipt', 'main-receipt', 'snapshot', 'iso', 'ffmpeg', 'destination'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--window-cadence', action='store_true', help='pace CPU at30000/1001 and verify readback')
+    parser.add_argument('--static-reference', type=Path, metavar='CASE',
+                        help='reuse verified ISO/decoder hashes when held-file identity and change time still match')
     parser.add_argument('--finite-title-audio', nargs=2, metavar=('TICK', 'ROOM'),
                         help='drain actual finite title sources once (max3s), only at an observed checkpoint')
     parser.add_argument('--idle-timeout', type=float, default=90)

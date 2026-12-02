@@ -391,6 +391,13 @@ native frontier can be reproduced in this workflow. Present counts come from the
 
 ### CPU finite title-audio acceleration
 
+For repeated ordinary-window comparisons, pass `--static-reference CASE` to
+`replay-ordinary-input-cpu.py` with an earlier verified ordinary or R100 pad
+replay. The tool keeps the ISO and decoder open during the new run. It reuses
+their verified hashes only when the file identities, timestamps and native
+change times match. The launch receipt records the number of static bytes
+read for hashing. Distinct portable copies still require the same content hash.
+
 `replay-ordinary-input-cpu.py --finite-title-audio TICK ROOM` opts into a single
 real finite-source drain at an already observed title-state4/phase0 checkpoint,
 before sound-exit begins. For the recorded ordinary empty-card R100 route the
