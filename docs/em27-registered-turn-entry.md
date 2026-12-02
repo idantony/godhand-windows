@@ -57,3 +57,28 @@ R102 COREAE proof and `game-enemy-6b-sound` remain passing. The new positive
 case fails against 118d0d0 before this service adaptation. Receipts are under
 `.work/verification/r101-registered-turn-sound-dec02/`. The component test is
 not a real Windows device or complete R101 replay claim.
+
+## Existing 2705D8 selector entry
+
+The integrated eb1c93e CPU tape reaches 2705D8 at tick2182 from the completed
+214298 turn, with registered stamp9/runtime227 and phase1/variant1. Upstream
+0e4ab641 `002705d8.c` has no special227 selection branch: after its preceding
+probes it uses the same escape, override and final target-angle selection
+already implemented by the host. `00274F50` in `00133408.c` only applies to
+21C/room403; `cEm00_startHitUnitAim` in `001df890.c` only applies to room700.
+The host retains its special-room and auxiliary-object boundaries.
+
+The default entry now accepts a registered227 owner returning from214298,
+state0800/phase1, variants0/1 and zero pending1864, independently of room/stamp.
+It reuses the existing selector without changing its choices or RNG. Nonzero
+pending1864 and nonzero738 release remain unverified for this owner and retain
+their existing stops. Registration is checked before reading1864, so its
+root-size1978 contract protects that access.
+
+The real R101 stamp9 fixture checks escape->13, override->89, forward->00 and
+positive rear angle->08, with no additional MT draw. It checks rejection of
+foreign model/resource/work and pending1. After00/08, the original214298 bottom
+sees the newly reset variant0 and invokes262AA8 again; this fixture keeps its
+262CDC player-auxiliary dependency. The13/89 cases keep the26EF60 tail boundary.
+These are component continuation checks, not a new complete CPU replay.
+Private receipt and log: `.work/verification/registered-2705d8-eb1c93e-dec02/`.
