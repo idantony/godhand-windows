@@ -1099,3 +1099,33 @@ FFmpeg、一个不存在的存档目录和正整数 tick 上限。该工具复�
 
 接下来继续首战和开门流程，验证后续场景、游戏内存档和完整游戏流程。
 本地提交保留回退，大节点才推送。当前状态见 [进展数据](docs/progress.json)。
+
+### Re-run an archived R100 New Game CPU case
+
+`tools/replay-r100-newgame-cpu-case.py` accepts an archived `launch.json`
+with an absent card, `--pad-tape` and `--after-victory-frames`. It validates
+and copies the recorded CSV, pins a fresh successful `startup-cpu-qa` receipt
+to its adjacent archived executable and `build-report.json`, and refuses an
+existing destination. It has no private version-registry dependency.
+
+```powershell
+python -B tools/replay-r100-newgame-cpu-case.py --reference E:/godhand_windows/.work/verification/r100-r101-collision-and-device-integration-dec02/cpu-r100 --receipt E:/godhand_windows/.work/verification/combined-recheck-82007c3-dec02/cpu/startup-cpu-qa/receipt.json --destination E:/godhand_windows/.work/verification/FRESH-R100-CASE
+python -B tools/test-replay-r100-newgame-cpu-case.py
+```
+
+The destination keeps launch/input hashes, a local tape, stdout/stderr, process
+exit and timeout, unchanged-input/absent-card checks, terminal differences, and
+the shared R100 state comparator's first differences and missing updates.
+`replayed-evidence-only` means the run was archived with integrity checks; it
+does not mean matching gameplay, victory or campaign completion. Inspect
+`comparison.json` and `terminal_changes`. A changed build can stop sooner.
+QA environment overrides are removed so ambient debug settings do not alter
+this narrowly supported command. A timeout or unexpected exit retains logs
+and a verification record, then returns failure.
+
+The 82007c3 acceptance at `.work/verification/combined-recheck-82007c3-dec02/cpu-r100-tool-acceptance`
+used the same archived tape/options. The new build stopped at tick 2251,
+frontier `0020D2A0`, exit 4 (old reference tick 2337). It produced 504 player
+samples versus 590; first position difference was update 33, with constant
+scene offset 11. The absent card stayed absent and all pinned run inputs
+kept their hashes. This is evidence of changed execution, not a longer route.

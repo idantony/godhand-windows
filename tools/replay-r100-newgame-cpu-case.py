@@ -1,0 +1,154 @@
+"""Re-run an archived absent-card R100 CPU case with a fresh link receipt.
+
+Comparison describes changed state/terminal evidence; it never asserts victory.
+"""
+import argparse
+import csv
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+
+
+def digest(path):
+    result = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            result.update(chunk)
+    return result.hexdigest()
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def write(path, value):
+    path.write_text(json.dumps(value, indent=2) + '\n', encoding='utf-8')
+
+
+def tape_check(path):
+    with path.open(encoding='ascii', newline='') as stream:
+        rows = csv.reader(stream)
+        header = next(rows, [])
+        base = 'tick,move,buttons,left_x,left_y,right_x,right_y,connected'.split(',')
+        if header not in (base, base + ['left_trigger', 'right_trigger']):
+            raise ValueError('invalid R100 tape header')
+        last_tick = last_move = -1
+        count = 0
+        for fields in rows:
+            if len(fields) != len(header) or any(re.fullmatch(r'-?[0-9]+', x) is None for x in fields):
+                raise ValueError('invalid tape row')
+            tick, move, buttons, *rest = map(int, fields)
+            if tick <= max(0, last_tick) or move < max(0, last_move) or not 0 <= buttons <= 65535:
+                raise ValueError('invalid tape ordering/buttons')
+            if any(not -32768 <= x <= 32767 for x in rest[:4]) or rest[4] not in (0, 1):
+                raise ValueError('invalid tape axes/connection')
+            if any(not 0 <= x <= 255 for x in rest[5:]):
+                raise ValueError('invalid tape trigger')
+            last_tick, last_move = tick, move
+            count += 1
+        if not count:
+            raise ValueError('empty tape')
+    return count
+
+
+def pinned_build(receipt_path):
+    receipt = read(receipt_path)
+    exe = receipt_path.parent / Path(receipt.get('archived_executable', '')).name
+    report_path = receipt_path.parent / 'build-report.json'
+    if (receipt.get('target') != 'startup-cpu-qa' or receipt.get('returncode') != 0
+            or receipt.get('report_fresh') is not True or not receipt.get('archived_executable')
+            or not exe.is_file() or digest(exe) != receipt.get('executable_sha256')
+            or digest(report_path) != receipt.get('report_sha256')):
+        raise ValueError('fresh CPU receipt/executable/report mismatch')
+    report = read(report_path)
+    if report.get('target') != 'startup-cpu-qa' or report.get('status') != 'built':
+        raise ValueError('unsuccessful CPU report')
+    return exe, receipt
+
+
+def run(reference, receipt_path, destination, timeout=300):
+    launch_path = reference / 'launch.json'
+    launch = read(launch_path)
+    cmd = launch.get('command', launch.get('argv'))
+    if (not isinstance(cmd, list) or len(cmd) != 9 or cmd[5] != '--pad-tape'
+            or cmd[7] != '--after-victory-frames' or not all(isinstance(x, str) for x in cmd)
+            or not cmd[4].isdecimal() or int(cmd[4]) <= 0 or not cmd[8].isdecimal()):
+        raise ValueError('expected archived absent-card R100 pad-tape launch')
+    if Path(cmd[3]).exists():
+        raise ValueError('reference starting card must be absent')
+    exe, receipt = pinned_build(receipt_path)
+    tape = Path(cmd[6])
+    if digest(tape) != launch.get('tape_sha256'):
+        raise ValueError('reference tape hash mismatch')
+    rows = tape_check(tape)
+    for path in cmd[1:3]:
+        if not Path(path).is_file():
+            raise ValueError('missing ISO/decoder input')
+    spec = importlib.util.spec_from_file_location('r100_compare', Path(__file__).with_name('compare-r100-pad-traces.py'))
+    compare = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(compare)
+    baseline = compare.samples(reference / 'stderr.log')
+    baseline_terminal = read(reference / 'stdout.log')
+    if timeout <= 0:
+        raise ValueError('timeout must be positive')
+    destination.mkdir(parents=True, exist_ok=False)
+    local_tape = destination / 'pad-tape.csv'
+    local_tape.write_bytes(tape.read_bytes())
+    cmd = [str(exe), *cmd[1:3], str(destination / 'absent-card'), cmd[4], '--pad-tape',
+           str(local_tape), '--after-victory-frames', cmd[8]]
+    inputs = {str(Path(p)): digest(Path(p)) for p in (cmd[0], cmd[1], cmd[2], cmd[6])}
+    write(destination / 'launch.json', dict(command=cmd, reference=str(reference), receipt=str(receipt_path),
+          receipt_sha256=digest(receipt_path), report_sha256=receipt['report_sha256'],
+          tape_sha256=digest(local_tape), input_sha256=inputs, tape_rows=rows,
+          baseline_trace_sha256=digest(reference / 'stderr.log')))
+    environment = {k: v for k, v in os.environ.items() if not k.startswith('GODHAND_QA_')}
+    start = time.monotonic()
+    timed_out = False
+    with (destination / 'stdout.log').open('xb') as out, (destination / 'stderr.log').open('xb') as err:
+        child = subprocess.Popen(cmd, stdout=out, stderr=err, env=environment)
+        try:
+            child.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            child.kill()
+            child.wait()
+    result = dict(child_exit=child.returncode, timed_out=timed_out, elapsed_seconds=time.monotonic()-start,
+                  input_unchanged=all(digest(Path(p)) == h for p, h in inputs.items()),
+                  absent_card_remained_absent=not Path(cmd[3]).exists(),
+                  stdout_sha256=digest(destination / 'stdout.log'), stderr_sha256=digest(destination / 'stderr.log'))
+    write(destination / 'verification.json', result)
+    terminal = read(destination / 'stdout.log')
+    comparison = compare.compare(baseline, compare.samples(destination / 'stderr.log'))
+    write(destination / 'comparison.json', comparison)
+    result.update(terminal=terminal, baseline_terminal=baseline_terminal,
+                  terminal_changes={k: {'reference': baseline_terminal.get(k), 'replay': terminal.get(k)}
+                                    for k in baseline_terminal.keys() | terminal.keys()
+                                    if baseline_terminal.get(k) != terminal.get(k)},
+                  status='replayed-evidence-only', comparison_sha256=digest(destination / 'comparison.json'))
+    write(destination / 'verification.json', result)
+    if timed_out or child.returncode not in (0, 3, 4) or not result['input_unchanged'] or not result['absent_card_remained_absent']:
+        raise ValueError('replay integrity failed; see verification.json')
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('reference', 'receipt', 'destination'):
+        parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--timeout', type=float, default=300)
+    args = parser.parse_args()
+    try:
+        result = run(args.reference.resolve(), args.receipt.resolve(), args.destination.resolve(), args.timeout)
+        print(json.dumps(result, indent=2))
+    except (OSError, ValueError, KeyError) as error:
+        parser.exit(1, str(error) + '\n')
+
+
+if __name__ == '__main__':
+    main()
+
