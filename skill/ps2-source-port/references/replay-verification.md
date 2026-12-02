@@ -227,6 +227,18 @@ when its own trace records the entire sequence. Replay those measurements
 and compare the actual reads. If the recording contains no measurements,
 retain that uncertainty. Another save's timing cannot fill the gap.
 
+### Presenting a recorded New Game on Windows
+
+To replay an empty-card R100 CPU recording in a hidden, muted Direct3D window,
+use `tools/replay-r100-device-case.py --reference CPU_CASE --receipt DEVICE_LINK_RECEIPT
+--snapshot SOURCE/analysis/source-snapshot.json --destination NEW_DIR --capture-frame FRAME`.
+Both link reports must match the frozen source manifest. The runner takes the
+controller tape, Movie0 reads and measured sound-exit waits from the CPU case.
+It sets the game process volume to 10% and compares player updates, frame
+numbers and actual GPU captures. Its idle timeout counts seconds since the last
+new game tick. A slow but advancing run can finish. If the child stalls,
+`verification.json` records the last observed tick and the logs remain available.
+
 ### Scene exits that depend on audio completion
 
 When two runs first disagree on a room transition, compare their room and

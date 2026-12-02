@@ -1,0 +1,167 @@
+"""Replay a recorded empty-card New Game on Direct3D and verify its presented frames."""
+import argparse
+from contextlib import closing
+import importlib.util
+import json
+import math
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+
+
+spec = importlib.util.spec_from_file_location('r100_device_proof', Path(__file__).with_name('verify-r100-device-case.py'))
+proof = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(proof)
+cpu = proof.cpu
+require = proof.require
+TICK = re.compile(rb'^NATIVE_INPUT \{"tick":([0-9]+),')
+
+
+def latest_tick(stream, previous):
+    """Consume complete log lines, retaining the start of a partial write."""
+    while True:
+        start = stream.tell()
+        line = stream.readline()
+        if not line.endswith(b'\n'):
+            stream.seek(start)
+            return previous
+        match = TICK.match(line)
+        if match:
+            previous = max(previous, int(match[1]))
+
+
+def wait_for_game(child, trace_path, idle_seconds):
+    last_tick = 0
+    last_progress = time.monotonic()
+    with trace_path.open('rb') as stream:
+        while child.poll() is None:
+            try:
+                child.wait(timeout=min(2, idle_seconds))
+            except subprocess.TimeoutExpired:
+                pass
+            tick = latest_tick(stream, last_tick)
+            if tick > last_tick:
+                last_tick = tick
+                last_progress = time.monotonic()
+            elif child.poll() is None and time.monotonic() - last_progress >= idle_seconds:
+                child.kill()
+                child.wait()
+                return last_tick, True
+        return latest_tick(stream, last_tick), False
+
+
+def matching_builds(snapshot, cpu_receipt, device_receipt):
+    _, cpu_build = cpu.pinned_build(cpu_receipt)
+    exe, receipt = cpu.pinned_build(device_receipt, 'startup-qa')
+    manifest = cpu.read(snapshot)
+    head = manifest['clean_git_head']['head']
+    require(re.fullmatch('[a-f0-9]{40}', head), 'snapshot has no clean Git revision')
+    cpu_files = cpu.read(cpu_receipt.parent / 'build-report.json')['source_sha256']
+    device_files = cpu.read(device_receipt.parent / 'build-report.json')['source_sha256']
+    shared = cpu_files.keys() & device_files.keys()
+    require(shared and all(manifest['source_sha256'].get(name) == value
+                           for files in (cpu_files, device_files) for name, value in files.items()),
+            'builds differ from the frozen source manifest')
+    return exe, receipt, cpu_build['executable_sha256'], head, len(shared)
+
+
+def run(reference, receipt, snapshot, destination, first, count, idle_seconds):
+    reference, receipt, snapshot, destination = (p.resolve() for p in (reference, receipt, snapshot, destination))
+    require(reference != destination and reference not in destination.parents, 'destination overlaps the CPU case')
+    require(math.isfinite(idle_seconds) and idle_seconds > 0, 'idle timeout must be positive')
+    launch = cpu.read(reference / 'launch.json')
+    checked = cpu.read(reference / 'verification.json')
+    require(checked['status'] == 'replayed-evidence-only' and checked['input_identity_unchanged'] is True
+            and checked['absent_card_remained_absent'] is True and checked['recorded_movie_reads_match'] is True
+            and cpu.digest(reference / 'launch.json') == checked['launch_sha256'], 'incomplete CPU reference')
+    argv = launch['command']
+    require(len(argv) == 9 and argv[5] == '--pad-tape' and argv[7] == '--after-victory-frames'
+            and argv[4].isdigit() and argv[8].isdigit() and 0 < int(argv[8]) < int(argv[4]),
+            'expected an empty-card New Game recording')
+    require(first > 0 and 1 <= count <= 120 and first + count - 1 <= int(argv[4]), 'invalid capture window')
+    cpu_receipt = Path(launch['receipt'])
+    require(cpu.digest(cpu_receipt) == launch['receipt_sha256'], 'CPU link receipt changed')
+    exe, build, cpu_hash, head, shared = matching_builds(snapshot, cpu_receipt, receipt)
+    require(launch['input_sha256'][str(Path(argv[0]))] == cpu_hash, 'CPU reference ran a different executable')
+    require(cpu.digest(reference / 'stderr.log') == checked['stderr_sha256']
+            and cpu.digest(reference / 'stdout.log') == checked['stdout_sha256'], 'CPU reference trace changed')
+    tape, movie = reference / 'pad-tape.csv', reference / 'movie0-polls.txt'
+    with closing(cpu.InputPins()) as pins:
+        require(pins.pin(exe) == build['executable_sha256'] and pins.pin(tape) == launch['tape_sha256']
+                and pins.pin(movie) == launch['movie_poll_schedule_sha256'], 'pinned replay input changed')
+        inputs = {}
+        for path in argv[1:3]:
+            name = str(Path(path))
+            expected = launch['input_sha256'][name]
+            prior = checked.get('static_inputs', {}).get(name, {})
+            value = pins.pin(name, static=True, prior=prior if prior.get('sha256') == expected else None)
+            require(value == expected, 'disc or decoder changed')
+            inputs[name] = value
+        destination.mkdir(parents=True, exist_ok=False)
+        profile = destination / 'absent-card'
+        command = [str(exe), '--iso', argv[1], '--ffmpeg', argv[2], '--profile', str(profile),
+                   '--hidden', '--muted', '--qa-new-game', '--max-ticks', argv[4], '--qa-pad-tape', str(tape),
+                   '--qa-after-victory-frames', argv[8], '--trace-native-input', '--qa-capture',
+                   str(destination / 'scene.rgba'), '--qa-capture-frame', str(first), '--qa-capture-count', str(count)]
+        env = {k: v for k, v in os.environ.items() if not k.startswith('GODHAND_')}
+        env['GODHAND_QA_MOVIE0_POLL_SCHEDULE'] = str(movie)
+        env['GODHAND_TEST_VOLUME_PERCENT'] = '10'
+        waits = proof.sound_exit.prepare(reference, destination, launch, env, extend=False)
+        record = dict(command=command, cpu_case=str(reference), source_commit=head, shared_source_files=shared,
+                      route='Recorded empty-card New Game', build_receipt=str(receipt), build_receipt_sha256=cpu.digest(receipt),
+                      exe_sha256=build['executable_sha256'], report_sha256=build['report_sha256'],
+                      static_sha256_from_authenticated_cpu=inputs, snapshot_sha256=cpu.digest(snapshot),
+                      capture_expected=list(range(first, first + count)), tape_sha256=launch['tape_sha256'],
+                      movie_poll_schedule_sha256=launch['movie_poll_schedule_sha256'], test_volume_percent=10,
+                      environment_overrides={k: v for k, v in env.items() if k.startswith('GODHAND_')}, **waits)
+        cpu.write(destination / 'launch.json', record)
+        stdout, stderr = destination / 'stdout.log', destination / 'stderr.log'
+        with stdout.open('xb') as out, stderr.open('xb') as err:
+            child = subprocess.Popen(command, cwd=destination, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                                     env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            try:
+                cpu.write(destination / 'running.json', dict(pid=child.pid, started=time.time()))
+                last_tick, expired = wait_for_game(child, stderr, idle_seconds)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+        unchanged = pins.unchanged()
+        try:
+            terminal = cpu.read(stdout)
+        except (UnicodeError, ValueError):
+            terminal = None
+        result = dict(timed_out=expired, idle_timeout_seconds=idle_seconds, last_observed_tick=last_tick,
+                      returncode=child.returncode, exe_unchanged=unchanged, tape_unchanged=unchanged,
+                      poll_schedule_unchanged=unchanged, static_identity_unchanged=unchanged,
+                      no_card=not profile.exists(), terminal=terminal, trace_sha256=cpu.digest(stderr),
+                      stdout_sha256=cpu.digest(stdout))
+        cpu.write(destination / 'verification.json', result)
+        require(not expired, f'no new game tick after {last_tick} for {idle_seconds:g} seconds')
+        result.update(proof.sound_exit.verify(destination, record, complete=True))
+        cpu.write(destination / 'verification.json', result)
+        paired = proof.verify(reference, destination)
+        cpu.write(destination / 'paired-replay.json', paired)
+        return paired
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for option in ('reference', 'receipt', 'snapshot', 'destination'):
+        parser.add_argument('--' + option, type=Path, required=True)
+    parser.add_argument('--capture-frame', type=int, required=True)
+    parser.add_argument('--capture-count', type=int, default=1)
+    parser.add_argument('--idle-timeout', type=float, default=150, help='seconds without a new native game tick')
+    args = parser.parse_args()
+    try:
+        result = run(args.reference, args.receipt, args.snapshot, args.destination,
+                     args.capture_frame, args.capture_count, args.idle_timeout)
+        print(json.dumps(result['terminal']))
+    except (KeyError, TypeError, OSError, ValueError) as error:
+        parser.exit(1, str(error) + '\n')
+
+
+if __name__ == '__main__':
+    main()

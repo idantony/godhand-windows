@@ -95,19 +95,19 @@ def first_control_change(original, variant):
     return first
 
 
-def pinned_build(receipt_path):
+def pinned_build(receipt_path, target='startup-cpu-qa'):
     receipt = read(receipt_path)
     exe = receipt_path.parent / Path(receipt.get('archived_executable', '')).name
     report_path = receipt_path.parent / 'build-report.json'
-    if (receipt.get('target') != 'startup-cpu-qa' or receipt.get('returncode') != 0
+    if (receipt.get('target') != target or receipt.get('returncode') != 0
             or receipt.get('report_fresh') is not True or not receipt.get('archived_executable')
             or not exe.is_file() or digest(exe) != receipt.get('executable_sha256')
             or digest(report_path) != receipt.get('report_sha256')):
-        raise ValueError('fresh CPU receipt/executable/report mismatch')
+        raise ValueError(f'fresh {target} receipt/executable/report mismatch')
     report = read(report_path)
-    if (report.get('target') != 'startup-cpu-qa' or report.get('status') != 'built'
+    if (report.get('target') != target or report.get('status') != 'built'
             or report.get('executable_sha256') != receipt.get('executable_sha256')):
-        raise ValueError('unsuccessful CPU report')
+        raise ValueError(f'unsuccessful {target} report')
     return exe, receipt
 
 
