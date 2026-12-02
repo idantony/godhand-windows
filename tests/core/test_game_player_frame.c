@@ -460,6 +460,46 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size)
  free(init);puts("PASS real OM307->PL00 collision ledger Give53/raw10: rank2 HP91->85, rank5->82, lowHP lethal, oldOM346,13 typed/tuple negatives, CORE6E+abort retry and common53 selectors without RNG");
 }
 
+static gh_player_init_status pause_rise_bind(void *opaque,const gh_player_motion_request *request,uint32_t *pc)
+{
+ unsigned *calls=opaque;++*calls;
+ C(request->blend_frames==10&&request->release_previous_sequence==1);
+ *pc=0x2a8578;return GH_PLAYER_INIT_UNSUPPORTED;
+}
+
+static void check_rise_attack_bind(uint8_t *elf,size_t elf_bytes)
+{
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);
+ gh_actor_model model={0};uint8_t resource[0x524]={0};
+ put(resource+0x174,100);put(resource+0x178,200);put(resource+0x51c,300);put(resource+0x520,400);
+ for(unsigned trial=0;trial<4;++trial){
+  gh_game_title_player player={0};uint8_t actor[GH_TITLE_PLAYER_BYTES];
+  gh_boot_work work={.room=0x100};unsigned calls=0;
+  C(!gh_title_player_construct_00107e40(actor,sizeof(actor),&player.view));
+  actor[0x2f7]=trial==1||trial==3;
+  if(trial==2)put((uint8_t *)&work,0x80);
+  memset(actor+0x1660,0xbb,0x25);
+  gh_player_frame_bindings b={.player=&player,.init=init,.work=&work,.elf=elf,.elf_bytes=elf_bytes,
+   .model=&model,.resource=resource,.resource_bytes=sizeof(resource)-(trial==3),
+   .initialize_motion=pause_rise_bind,.motion_context=&calls};
+  gh_game_player_frame f={.b=b,.bound=1,.stage=15,.state_entry=0x11b280};
+  C(gh_game_player_frame_00108ab0(&f,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&f.frontier==0x2a8578);
+  if(trial==3){C(!calls&&!f.hurt_phase&&w(actor+0x1668)==0xbbbbbbbbu);continue;}
+  C(calls==1&&f.hurt_phase==1&&f.pending_motion.motion_offset==(trial?300u:100u));
+  C(f.pending_motion.sequence_candidate_offset==(trial?400u:200u));
+  if(!trial){C(w(actor+0x1668)==0xbbbbbbbbu&&actor[0x1684]==0xbb);continue;}
+  for(unsigned side=0;side<2;++side){
+   C(w(actor+0x1660+side*4)==0x17&&w(actor+0x1668+side*4)==10);
+   C(w(actor+0x1670+side*4)==0x2a&&!w(actor+0x1678+side*4));
+   uint16_t cue;memcpy(&cue,actor+0x1680+side*2,2);C(cue==10);
+  }
+  C(!actor[0x1684]);
+  put(actor+0x1668,123); /* The paused motion bind resumes after the setters. */
+  C(gh_game_player_frame_00108ab0(&f,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&calls==2&&w(actor+0x1668)==123);
+ }
+ free(init);
+}
+
 static void check_fall_clip_rows(uint8_t *elf,size_t elf_bytes)
 {
  static const unsigned variants[]={0,1,2,3,4,5,6,7,255};
@@ -499,6 +539,7 @@ static void check_fall_clip_rows(uint8_t *elf,size_t elf_bytes)
 
 int main(int argc,char**argv){C(argc==2||argc==3);FILE*f=fopen(argv[1],"rb");C(f&&!fseek(f,0,SEEK_END));long bytes=ftell(f);C(bytes>52&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)bytes);C(elf&&fread(elf,1,(size_t)bytes,f)==(size_t)bytes);fclose(f);
 check_fall_clip_rows(elf,(size_t)bytes);
+check_rise_attack_bind(elf,(size_t)bytes);
 check_r101_dying_dispatch(elf,(size_t)bytes);
 check_r101_short_death(elf,(size_t)bytes);
 check_retained_fall(elf,(size_t)bytes,18,92,0,1);

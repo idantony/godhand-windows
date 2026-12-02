@@ -983,6 +983,20 @@ static gh_player_frame_status hurt_stagger_0011b5f8(gh_game_player_frame *s)
  return GH_PLAYER_FRAME_OK;
 }
 
+/* The wake-up strike and Heat kicks configure both player attack sides
+ * through the same original parameter setters before their sequence runs. */
+static void configure_player_kick(uint8_t *p,uint32_t power,uint8_t mode)
+{
+ for(unsigned side=0;side<2;++side){
+  put(p+0x1660+4*side,0x17);
+  put(p+0x1668+4*side,power);
+  put(p+0x1670+4*side,0x2a);
+  put(p+0x1678+4*side,0);
+  sh(p+0x1680+2*side,10);
+ }
+ p[0x1684]=mode;
+}
+
 static gh_player_frame_status hurt_rise_0011b280(gh_game_player_frame *s)
 {
  const gh_player_frame_bindings *b=&s->b;
@@ -993,13 +1007,14 @@ static gh_player_frame_status hurt_rise_0011b280(gh_game_player_frame *s)
   if(p[0x2f6]>1)return GH_PLAYER_FRAME_OK;
   if(p[0x2f6])s->hurt_phase=2;
   else{
-   if(p[0x2f7]||(w((const uint8_t *)b->work)&0xf0u))
-    return fail(s,0x10a408,GH_PLAYER_FRAME_UNSUPPORTED);
-   if(!b->model||!b->resource||b->resource_bytes<0x17c||!b->initialize_motion)
+   const int strike=p[0x2f7]||(w((const uint8_t *)b->work)&0xf0u);
+   const unsigned row=strike?0x51c:0x174;
+   if(!b->model||!b->resource||b->resource_bytes<row+8u||!b->initialize_motion)
     return fail(s,0x2a8578,GH_PLAYER_FRAME_UNSUPPORTED);
-   s->pending_motion=(gh_player_motion_request){.player=b->player,.model=b->model,
-    .work=b->work,.resource=b->resource,.resource_bytes=b->resource_bytes,
-    .motion_offset=w(b->resource+0x174),.sequence_candidate_offset=w(b->resource+0x178),
+   if(strike)configure_player_kick(p,10,0);
+   s->pending_motion=(gh_player_motion_request){.player=b->player,.model=b->model,.work=b->work,
+    .resource=b->resource,.resource_bytes=b->resource_bytes,
+    .motion_offset=w(b->resource+row),.sequence_candidate_offset=w(b->resource+row+4),
     .blend_frames=10,.release_previous_sequence=1,.rate=b->rate};
    s->hurt_phase=1;
   }
@@ -4191,16 +4206,7 @@ static gh_player_frame_status heat_transition_00114120_001142e0(gh_game_player_f
    sh(p+0x5e0,0);sh(p+0x5e2,0);
    p[0x648]=0;
    put(p+0x640,0);
-   if(!finishing){
-    for(unsigned side=0;side<2;++side){
-    put(p+0x1660+4*side,0x17);
-    put(p+0x1668+4*side,5);
-    put(p+0x1670+4*side,0x2a);
-    put(p+0x1678+4*side,0);
-    sh(p+0x1680+2*side,10);
-   }
-    p[0x1684]=1;
-   }
+   if(!finishing)configure_player_kick(p,5,1);
    s->hurt_phase=BIND;
   }
  }
@@ -4215,14 +4221,7 @@ static gh_player_frame_status heat_transition_00114120_001142e0(gh_game_player_f
   if(!finishing)p[0x2f6]=1;
  }
  if(s->hurt_phase==FINISH_GIVE){
-  for(unsigned side=0;side<2;++side){
-   put(p+0x1660+4*side,0x17);
-   put(p+0x1668+4*side,5);
-   put(p+0x1670+4*side,0x2a);
-   put(p+0x1678+4*side,0);
-   sh(p+0x1680+2*side,10);
-  }
-  p[0x1684]=1;
+  configure_player_kick(p,5,1);
   sh(p+0x3ac,(uint16_t)(half(p+0x3ac)|1u));
   const gh_hitarea_status status=gh_player_attack_hitarea_0010a438(actor,b->give_objects,&pc);
   if(status)return fail(s,pc?pc:0x10a438,status==GH_HITAREA_UNSUPPORTED?
