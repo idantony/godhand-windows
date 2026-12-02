@@ -38,6 +38,9 @@ gh_voice_status gh_sound_control_prepare_scene_002ca8c8(gh_sound_control *);
  * update. Audited MC descriptors never set that bit. Other SE event types are
  * rejected by se_voice, not acknowledged as an empty flush. */
 gh_voice_status gh_sound_control_flush_se_002ca5d8(gh_sound_control *,gh_se_voice_engine *);
+/* Warm2C9F58 scalar/listener/recent prefix, using the SAME controller.
+ * Does not restore boot gains/output mode, open heaps, or load banks. */
+gh_voice_status gh_sound_control_warm_prefix_002c9f58(gh_sound_control *,gh_disc *);
 #ifdef __cplusplus
 }
 #endif

@@ -3,6 +3,7 @@
 #include "sound_scene_exit.h"
 #include "enemy_se_banks.h"
 #include <string.h>
+#include <stdlib.h>
 static gh_sound_exit_status bad(gh_sound_scene_exit*s,uint32_t f,int detail,gh_sound_exit_status e){s->frontier=f;s->detail=detail;return e;}
 static int valid(const gh_sound_scene_exit*s){return s&&s->scene&&s->scene->control&&s->scene->control->initialized&&s->scene->registry&&s->bgm&&s->voices;}
 gh_sound_exit_status gh_sound_scene_exit_bind(gh_sound_scene_exit*s,gh_sound_scene*scene,gh_bgm_requests*b,gh_se_voice_engine*v){
@@ -144,4 +145,70 @@ gh_sound_exit_status gh_sound_shutdown_reset_tables(gh_sound_scene_exit *s,gh_ev
  gh_game_event_status ee=gh_event_audio_channel1_reset_data_002cff90(event);
  if(ee)return bad(s,event->frontier,ee,GH_SOUND_EXIT_NATIVE);
  s->frontier=0;s->detail=0;return GH_SOUND_EXIT_OK;
+}
+static gh_sound_exit_status warm_fail(gh_sound_warm_start *w,uint32_t pc,int detail,gh_sound_exit_status status)
+{w->frontier=pc;w->detail=detail;return status;}
+
+gh_sound_exit_status gh_sound_warm_start_002c9f58(gh_sound_warm_start *w,gh_sound_scene_exit *s,gh_event_audio_channel1 *event,gh_disc *disc,int muted)
+{
+ if(!w||!valid(s)||!s->scene->startup_bound||!event||event->control!=s->scene->control||event->registry!=s->scene->registry||event->requests!=s->bgm||
+    !event->dvd||event->dvd->disc!=disc||!event->heap||!disc||(muted!=0&&muted!=1)||
+    !gh_bgm_requests_uses_owners(s->bgm,s->scene->registry,s->scene->control)||
+    !gh_se_voice_uses_registry(s->voices,s->scene->registry))return GH_SOUND_EXIT_ARGUMENT;
+ if(w->owner&&(w->owner!=s||w->event!=event||w->disc!=disc||w->muted!=muted))return GH_SOUND_EXIT_ARGUMENT;
+ if(w->stage>4||(w->stage&&!w->owner))return GH_SOUND_EXIT_ARGUMENT;
+ gh_sound_control *c=s->scene->control;
+ if(w->stage==0){
+  if(s->scene->job||s->scene->loading.pointer||event->flags||event->job||event->afd.pointer||event->work.pointer||event->register_pending||
+     !gh_se_voice_warm_ready(s->voices)||
+     !gh_bgm_requests_warm_ready(s->bgm,disc))return warm_fail(w,0x2c9f58,0,GH_SOUND_EXIT_BUSY);
+  gh_sound_heap_registry_owner *heaps[3]={&c->startup_heap,&c->room_heaps[0],&c->room_heaps[1]};
+  const uint32_t globals[3]={0x602f80,0x6036a0,0x603310};
+  for(unsigned i=0;i<3;i++)if(!heaps[i]->closed||!heaps[i]->identity_verified||
+     heaps[i]->registry!=s->scene->registry||heaps[i]->original_global!=globals[i])
+   return warm_fail(w,0x2cd638,(int)i,GH_SOUND_EXIT_ARGUMENT);
+  for(int16_t bank=0;bank<48;bank++){gh_sound_span a,b,d,e;
+   gh_audio_status status=gh_audio_bank_views(s->scene->registry,bank,&a,&b,&d,&e);
+   if(status!=GH_AUDIO_NOT_FOUND)return warm_fail(w,0x2cf310,bank,GH_SOUND_EXIT_BUSY);
+  }
+  if(c->enemy_se_banks){
+   if(!gh_enemy_se_banks_uses_registry(c->enemy_se_banks,s->scene->registry))return warm_fail(w,0x2cf310,0,GH_SOUND_EXIT_ARGUMENT);
+   for(int bank=0;bank<52;bank++){gh_enemy_se_slot_view view;
+    if(gh_enemy_se_slot_at(c->enemy_se_banks,bank,&view)==GH_ENEMY_SE_OK&&
+       (view.state||view.load_flags||view.capacity||view.job||view.token.generation))return warm_fail(w,0x2cf310,bank,GH_SOUND_EXIT_BUSY);
+   }
+  }
+  gh_sound_span bgm;if(gh_audio_bgm0_table(s->scene->registry,&bgm)!=GH_AUDIO_NOT_FOUND||
+     gh_audio_event_afs_owner(s->scene->registry))return warm_fail(w,0x2cff90,0,GH_SOUND_EXIT_BUSY);
+  gh_voice_status ve=gh_sound_control_warm_prefix_002c9f58(c,disc);
+  if(ve)return warm_fail(w,0x2c9f58,ve,GH_SOUND_EXIT_UNSUPPORTED);
+  gh_bgm_status be=gh_bgm_requests_warm_controller_prefix(s->bgm);
+  if(be)return warm_fail(w,0x2c9f58,be,GH_SOUND_EXIT_NATIVE);
+  w->owner=s;w->event=event;w->disc=disc;w->muted=muted;w->stage=1;
+ }
+ if(w->stage==1){
+  /* Actual2CA008->2CD638 opens ONLY602F80. Registry allocation replaces
+   * SPU addresses5080..100000; no room heap or sample bank is opened here. */
+  c->startup_heap.closed=0;w->stage=2;
+ }
+ if(w->stage==2||w->stage==3){
+  uint64_t length=gh_disc_boot_elf_size(disc);
+  if(length<52||length>32u*1024u*1024u)return warm_fail(w,0x2ca220,0,GH_SOUND_EXIT_UNSUPPORTED);
+  uint8_t *elf=malloc((size_t)length);if(!elf)return warm_fail(w,0x2ca220,0,GH_SOUND_EXIT_NATIVE);
+  if(gh_disc_read_boot_elf(disc,0,elf,(size_t)length)){free(elf);return warm_fail(w,0x2ca220,0,GH_SOUND_EXIT_NATIVE);}
+  if(w->stage==2){
+   gh_adx_key key;
+   if(gh_adx_key_from_elf(elf,(size_t)length,&key)){free(elf);return warm_fail(w,0x2ca34c,0,GH_SOUND_EXIT_UNSUPPORTED);}
+   gh_bgm_status be=gh_bgm_requests_enable_native(s->bgm,&key,muted,GH_BGM_GAIN_NATIVE_DB_REFERENCE);
+   if(be){free(elf);return warm_fail(w,gh_bgm_requests_frontier(s->bgm),be,GH_SOUND_EXIT_NATIVE);}
+   w->stage=3;
+  }
+  gh_voice_status ve=gh_se_voice_bind_external_adx(s->voices,disc,c,elf,(size_t)length);free(elf);
+  if(ve)return warm_fail(w,gh_se_voice_frontier(s->voices),ve,GH_SOUND_EXIT_NATIVE);
+  w->stage=4;s->scene->sound_group130=-1;
+ }
+ /* 2CA020 precedes loadSoundGroup(0). Existing cold binding merely records
+  * group0; it cannot prove3749D8's two SDK effect rows have been restored.
+  * Keep the real next boundary, not a fake successful reverb/device init. */
+ return warm_fail(w,0x2ca390,0,GH_SOUND_EXIT_UNSUPPORTED);
 }

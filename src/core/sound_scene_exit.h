@@ -29,6 +29,14 @@ gh_sound_exit_status gh_sound_scene_exit_finalize_002ca910(gh_sound_scene_exit *
  * Requires completed real driver drain and same canonical event channel.
  * Safe to retry after a partial native cancellation; does not close heaps. */
 gh_sound_exit_status gh_sound_shutdown_reset_tables(gh_sound_scene_exit *,gh_event_audio_channel1 *);
+/* One original warm invocation. Keep this continuation until its frontier is
+ * resolved; completed stages are not replayed on a repeated call. No assets
+ * are loaded. Current supported prefix ends BEFORE group0 SDK effects. */
+typedef struct {
+ gh_sound_scene_exit *owner;gh_event_audio_channel1 *event;gh_disc *disc;int muted;
+ uint8_t stage;uint32_t frontier;int detail;
+} gh_sound_warm_start;
+gh_sound_exit_status gh_sound_warm_start_002c9f58(gh_sound_warm_start *,gh_sound_scene_exit *,gh_event_audio_channel1 *,gh_disc *,int muted);
 #ifdef __cplusplus
 }
 #endif

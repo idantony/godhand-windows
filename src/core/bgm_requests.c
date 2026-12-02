@@ -864,3 +864,17 @@ gh_bgm_status gh_bgm_requests_reset_nodes_002cc578(gh_bgm_requests *s)
  gh_bgm_status e=gh_bgm_requests_abort_pending(s);if(e)return e;
  s->head=-1;s->frontier=0;return GH_BGM_OK;
 }
+int gh_bgm_requests_warm_ready(const gh_bgm_requests *s,gh_disc *disc)
+{
+ if(!own(s)||s->disc!=disc||s->native_enabled||s->event_output_enabled||s->head!=-1)return 0;
+ for(unsigned i=0;i<16;i++){const request *q=s->requests+i;
+  if(q->occupied||q->linked||q->player||q->event_prefetch_decoder||q->work.pointer||q->encoded.pointer||q->start_pending)return 0;
+ }
+ return 1;
+}
+gh_bgm_status gh_bgm_requests_warm_controller_prefix(gh_bgm_requests *s)
+{
+ if(!own(s))return GH_BGM_ARGUMENT;
+ if(!gh_bgm_requests_warm_ready(s,s->disc))return fail(s,0x2c9f58,GH_BGM_BUSY);
+ s->field44=0;s->current128=-2;s->frontier=0;return GH_BGM_OK;
+}

@@ -128,7 +128,7 @@ int main(int argc,char**argv){
  C(!gh_bgm_event_set_002d15a8(bgm,0,0,0)&&!gh_sound_shutdown_release_linked(&state));
  C(!gh_event_audio_channel1_service(&event,GH_EVENT_AUDIO_PREPARE_002D1900,1,0,&ready,&state.frontier)&&gh_dvd_check(&dvd,event.job));cancelled=event.job;
  C(!gh_sound_shutdown_reset_tables(&state,&event)&&!gh_dvd_check(&dvd,cancelled)&&!gh_heap_used(h));
- C(!gh_event_audio_channel1_shutdown(&event)&&!gh_enemy_se_banks_destroy(banks)&&!gh_heap_destroy(room_heap));
+ C(!gh_enemy_se_banks_destroy(banks)&&!gh_heap_destroy(room_heap));
  /* Reload both persistent banks to exercise rejection at each owner. */
  C(!gh_audio_startup_load(r,d));
  C(gh_sound_heap_close_002cd780(&state,0x602f80)==GH_SOUND_EXIT_UNSUPPORTED&&state.detail==0&&!control.startup_heap.closed);
@@ -136,6 +136,39 @@ int main(int argc,char**argv){
  C(gh_sound_heap_close_002cd780(&state,0x602f80)==GH_SOUND_EXIT_UNSUPPORTED&&state.detail==3&&!control.startup_heap.closed);
  C(!gh_audio_release_bank(r,3)&&!gh_sound_heap_close_002cd780(&state,0x602f80)&&control.startup_heap.closed);
  C(!gh_sound_heap_close_002cd780(&state,0x602f80));
+ /* Warm-start must not use cold startup or open either room heap. */
+ C(!gh_sound_heap_close_002cd780(&state,0x6036a0)&&!gh_sound_heap_close_002cd780(&state,0x603310)&&!gh_sound_heap_close_002cd780(&state,0x602f80));
+ gh_sound_warm_start warm={0},unbound={.stage=1};
+ C(gh_sound_warm_start_002c9f58(&unbound,&state,&event,d,1)==GH_SOUND_EXIT_ARGUMENT&&control.startup_heap.closed);
+ C(gh_sound_warm_start_002c9f58(&warm,&state,&event,d,1)==GH_SOUND_EXIT_BUSY&&!warm.stage&&control.startup_heap.closed);
+ C(!gh_bgm_requests_finish_native(bgm)&&!gh_se_voice_finish_external_adx(voices));
+ control.startup_heap.identity_verified=0;
+ C(gh_sound_warm_start_002c9f58(&warm,&state,&event,d,1)==GH_SOUND_EXIT_ARGUMENT&&!warm.stage&&control.startup_heap.closed);
+ control.startup_heap.identity_verified=1;
+ C(gh_sound_warm_start_002c9f58(&warm,&state,&event,d,1)==GH_SOUND_EXIT_BUSY&&!warm.stage&&warm.frontier==0x2cff90&&control.startup_heap.closed);
+ C(!gh_sound_shutdown_reset_tables(&state,&event));
+ for(unsigned i=0;i<6;i++){float custom=(float)(11*(i+1));memcpy(control.gain_bits+i,&custom,4);}control.output_mode=2;
+ uint32_t gains[6];memcpy(gains,control.gain_bits,sizeof(gains));uint8_t output_mode=control.output_mode;
+ control.event_mask50=3;control.listener_mode110=9;control.listener_position_c0[0]=0x3f800000;control.recent[0]=(gh_sound_recent){3,4,5};control.recent_pos=5;
+ float actual_gain=-1;C(!gh_audio_output_get_gain(out,&actual_gain)&&actual_gain==0);
+ gh_sound_exit_status warm_status=gh_sound_warm_start_002c9f58(&warm,&state,&event,d,1);fprintf(stderr,"WARM status%d stage%u frontier%08x detail%d\n",warm_status,warm.stage,warm.frontier,warm.detail);
+ C(warm_status==GH_SOUND_EXIT_UNSUPPORTED&&warm.stage==4&&warm.frontier==0x2ca390);
+ C(!control.startup_heap.closed&&control.room_heaps[0].closed&&control.room_heaps[1].closed&&scene.sound_group130==-1);
+ C(!memcmp(gains,control.gain_bits,sizeof(gains))&&control.output_mode==output_mode&&!gh_audio_output_get_gain(out,&actual_gain)&&actual_gain==0);
+ C(control.event_mask50==0x80000000u&&!control.listener_mode110&&!control.listener_position_c0[0]&&control.listener_position_c0[3]==0x3f800000&&!control.recent_pos&&control.recent[0].bank==-1&&control.recent[0].program==-1&&!control.recent[0].key);
+ gh_bgm_automatic_state automatic;C(gh_bgm_requests_automatic_state(bgm,&automatic)&&automatic.current128==-2);
+ C(!gh_se_voice_warm_ready(voices)&&!gh_bgm_requests_warm_ready(bgm,d)&&gh_bgm_requests_enable_native(bgm,&key,1,GH_BGM_GAIN_NATIVE_DB_REFERENCE)==GH_BGM_BUSY);
+ for(int16_t bank=0;bank<48;bank++){gh_sound_span views[4];C(gh_audio_bank_views(r,bank,views,views+1,views+2,views+3)==GH_AUDIO_NOT_FOUND);}
+ C(gh_audio_bgm0_table(r,&bgm_table)==GH_AUDIO_NOT_FOUND&&!gh_audio_event_afs_owner(r)&&!gh_heap_used(h));
+ control.event_mask50=123;C(gh_sound_warm_start_002c9f58(&warm,&state,&event,d,1)==GH_SOUND_EXIT_UNSUPPORTED&&warm.stage==4&&control.event_mask50==123); /* continuation, not another init */
+ C(gh_sound_warm_start_002c9f58(&warm,&state,&event,d,0)==GH_SOUND_EXIT_ARGUMENT&&control.event_mask50==123);
+ /* The retained real XAudio device still consumes a muted platform PCM
+  * buffer. This is not game playback, group0 restoration or title execution. */
+ int16_t samples[4800]={0};gh_adpcm_pcm platform_pcm={.samples=samples,.frames=4800};uint32_t platform_voice;played=0;
+ C(!gh_audio_output_play(out,&platform_pcm,48000,1,1,&platform_voice));
+ for(unsigned i=0;i<100&&!played;i++){Sleep(5);C(!gh_audio_output_active(out,platform_voice,&native_active,&played));}C(played);
+ C(!gh_audio_output_stop(out,platform_voice)&&!gh_bgm_requests_finish_native(bgm)&&!gh_se_voice_finish_external_adx(voices));
+ C(!gh_event_audio_channel1_shutdown(&event));
  gh_bgm_requests_destroy(bgm);gh_se_voice_destroy(voices);gh_audio_output_destroy(out);C(!gh_heap_used(h)&&!gh_heap_destroy(h));gh_audio_registry_destroy(r);gh_disc_close(d);
  puts("PASS real muted scene exit plus64 voice/52 logical SE/16 BGM/2 data reset, pending and borrowed owners, actual cancellations, strict identity and monotonic reload");return 0;
 }

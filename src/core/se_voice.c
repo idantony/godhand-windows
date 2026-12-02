@@ -5730,3 +5730,9 @@ gh_voice_status gh_se_voice_reset_table_002cda48(gh_se_voice_engine *s)
  /* Keep serial monotonic: stale native handles must not name new voices. */
  s->frontier=0;return GH_VOICE_OK;
 }
+int gh_se_voice_warm_ready(const gh_se_voice_engine *s)
+{
+ if(!s||s->sequence.disc||s->last_kind1_count||s->head!=-1||s->stop_count)return 0;
+ for(unsigned i=0;i<64;i++)if(s->voices[i].used)return 0;
+ return 1;
+}

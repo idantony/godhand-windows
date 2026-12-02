@@ -93,3 +93,25 @@ gh_voice_status gh_sound_control_flush_se_002ca5d8(gh_sound_control *s,gh_se_voi
  s->flags_b0&=~UINT32_C(0x04000000);s->flags_ac&=~UINT32_C(0x04000000);
  return gh_se_voice_update_with_sound_flags(engine,&s->flags_ac,&s->flags_b0);
 }
+
+gh_voice_status gh_sound_control_warm_prefix_002c9f58(gh_sound_control *s,gh_disc *disc)
+{
+ if(!s||!s->initialized||!disc)return GH_VOICE_ARGUMENT;
+ static const uint32_t checks[][2]={
+  {0x2c9f9c,0xae000044},{0x2c9fa4,0xa600012c},{0x2c9fb8,0xae070050},
+  {0x2c9fbc,0xae080128},{0x2c9fc0,0xe60000c0},{0x2c9fc4,0xe60100cc},
+  {0x2ca008,0x0c0b358e},{0x2ca010,0x0c0b2888},{0x2ca020,0xae020130},
+  {0x2ca024,0x0c0b28e4},{0x2cd648,0x24842f80},{0x2cd64c,0x24055080},
+  {0x2cd650,0x0c0b359a},{0x2cd654,0x34c6af80}};
+ for(unsigned i=0;i<sizeof(checks)/sizeof(checks[0]);i++){
+  uint32_t actual;gh_voice_status e=initial_word(disc,checks[i][0],&actual);
+  if(e)return e;if(actual!=checks[i][1])return GH_VOICE_UNSUPPORTED;
+ }
+ s->event_mask50=s->event_mask58=s->base_mask5c=0x80000000u;
+ memset(s->listener_position_c0,0,sizeof(s->listener_position_c0));s->listener_position_c0[3]=0x3f800000;
+ memset(s->listener_matrix_d0,0,sizeof(s->listener_matrix_d0));for(unsigned i=0;i<4;i++)s->listener_matrix_d0[i*5]=0x3f800000;
+ s->listener_mode110=0;
+ for(unsigned i=0;i<16;i++)s->recent[i]=(gh_sound_recent){-1,-1,0};
+ s->recent_pos=0;s->recent_initialized=1;
+ return GH_VOICE_OK;
+}

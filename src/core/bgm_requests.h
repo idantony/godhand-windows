@@ -118,6 +118,9 @@ void gh_bgm_requests_destroy(gh_bgm_requests *);
 /* 2CC578 over all16 nodes after linked release; cancels only unsubmitted
  * preparations. Registry/provider/borrowed scene bindings remain attached. */
 gh_bgm_status gh_bgm_requests_reset_nodes_002cc578(gh_bgm_requests *);
+/* Warm2C9F58 uses the finished SAME ADX owner; no decoder/device or bank load. */
+int gh_bgm_requests_warm_ready(const gh_bgm_requests *,gh_disc *);
+gh_bgm_status gh_bgm_requests_warm_controller_prefix(gh_bgm_requests *);
 #ifdef __cplusplus
 }
 #endif

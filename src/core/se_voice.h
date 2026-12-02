@@ -131,6 +131,8 @@ uint32_t gh_se_voice_frontier(const gh_se_voice_engine *);
 /* 2CDA48 over all64 EE slots, only after real driver drain.
  * Cancels unpublished reservations and balances borrowed actor references. */
 gh_voice_status gh_se_voice_reset_table_002cda48(gh_se_voice_engine *);
+/* Read-only precondition for reusing this finished native owner at warm init. */
+int gh_se_voice_warm_ready(const gh_se_voice_engine *);
 #ifdef __cplusplus
 }
 #endif
