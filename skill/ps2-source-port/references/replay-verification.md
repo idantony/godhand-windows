@@ -180,3 +180,9 @@ to compare every player update and the measured movie schedule. The proof
 binds both builds and the actual presented capture files. Export a chosen
 frame with `export-startup-capture.py --proof PROOF --scene SERIAL --output IMAGE.png`.
 A matched technical stop verifies that recording up to its reported boundary.
+
+Before a public source milestone, check both the index and every new commit
+reachable from the proposed public head. Merges can introduce files later
+deleted or renamed. In this project, run `check-public-tree.py` and then
+`check-public-tree.py --since BASE` from the release tree, with BASE set to
+the confirmed public revision. Preserve the two commit hashes with the audit.

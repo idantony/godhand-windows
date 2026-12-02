@@ -6,6 +6,17 @@ Use the lead worktree at `.work/worktrees/r200-entry-wave-checkpoint`.
 Read the first section of `docs/PROGRESS.md` for the current public results.
 Check the live commit and its receipts before continuing a replay.
 
+Public milestone `7aaa469` combines the ordinary keyboard opening and the
+presented R101 second Continue. Its runtime matches `b2fa03a`. See
+`.work/verification/windows-combat-and-retry-dc93fd9-dec02/acceptance-summary.json`
+for 423 native checks and the three CPU routes, and
+`.work/verification/r101-d3d-natural-retry-01ab300-dec02/acceptance-summary.json`
+for the device recording. One concurrent reload diverged at tick 4265;
+the same executable completed the isolated replay. The public tree also
+passed the 502-test Python suite after the history-audit tool was merged.
+For empty-card route planning use
+`.work/verification/r100-west-physical-progression-dec02/HANDOFF.md`.
+
 ## December 2 input and device handoff
 
 The ordinary keyboard milestone is `27bdae4`. The zero-argument program
