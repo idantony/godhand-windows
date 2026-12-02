@@ -90,7 +90,13 @@ static gh_reset_status gh_startup_external_arena_guard(const gh_startup_host *h,
    gh_audio_status found=gh_audio_bank_views(h->audio,bank,&a,&b,&c,&e);
    if(found==GH_AUDIO_NOT_FOUND)continue;if(found)return GH_RESET_FAILED;
    uint32_t arena=0x754210;gh_enemy_se_slot_view view;
-   if(h->enemy_banks&&gh_enemy_se_slot_at(h->enemy_banks,bank,&view)==GH_ENEMY_SE_OK&&view.source_heap_global)arena=view.source_heap_global;
+   const int dynamic=bank==1||(bank>=7&&bank<=13)||(bank>=16&&bank<=19);
+   if(dynamic){
+    if(!h->enemy_banks||gh_enemy_se_slot_at(h->enemy_banks,bank,&view)!=GH_ENEMY_SE_OK||
+       view.state!=2||!view.source_heap_global||!gh_audio_token_complete(h->audio,view.token))
+     return startup_arena_block(d,0x2cf310,0,"published dynamic SES generation/provenance unknown",(gh_r207_allocation){0},a.size,bank);
+    arena=view.source_heap_global;
+   }
    if(arena==target)return startup_arena_block(d,0x2cf310,arena,"published SES source owner",(gh_r207_allocation){0},a.size,bank);
   }
   gh_sound_span table;

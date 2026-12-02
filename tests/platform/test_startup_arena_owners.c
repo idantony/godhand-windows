@@ -76,6 +76,14 @@ int main(int argc,char **argv){
  int32_t slot;h->work.room=0x504;C(!gh_enemy_se_request_002cb278(h->enemy_banks,&h->work,0x20a,&slot)&&slot==1);
  gh_r207_allocation image;uint32_t source_arena;C(!gh_enemy_se_heap_owner(h->enemy_banks,slot,0,&image,&source_arena)&&image.pointer&&source_arena==0x754220);
  pass(h,0x754210);pass(h,0x754230); /* mapped other arena and actual pending DVD stay alive */
+ /* A present foreign registry generation must not inherit a pending slot's
+  *754220 provenance. The token/ready owner must prove the publication. */
+ gh_enemy_se_slot_view pending_slot;C(!gh_enemy_se_slot_at(h->enemy_banks,slot,&pending_slot));
+ for(unsigned i=0;i<8&&gh_dvd_check(&h->dvd,pending_slot.job);i++)C(!gh_dvd_pump(&h->dvd));
+ const uint8_t *source_image;C(!gh_enemy_se_source_view(h->enemy_banks,slot,&source_image,&bytes));
+ gh_audio_token foreign_token;C(!gh_audio_commit_se(h->audio,(int16_t)slot,source_image,bytes,&foreign_token));
+ C(gh_startup_external_arena_guard(h,0x754210,&d)==GH_RESET_UNSUPPORTED&&!d.original_arena&&d.frontier==0x2cf310);
+ C(!gh_audio_release_bank(h->audio,(int16_t)slot));
  C(!gh_enemy_se_release_002cf310(h->enemy_banks,slot));h->work.room=0x100;
  C(!gh_enemy_se_request_002cb278(h->enemy_banks,&h->work,0x20a,&slot)&&slot==1);
  C(gh_startup_external_arena_guard(h,0x754210,&d)==GH_RESET_UNSUPPORTED&&d.frontier==0x2cf310&&d.original_arena==0x754210);
