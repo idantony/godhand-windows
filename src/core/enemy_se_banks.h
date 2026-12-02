@@ -34,6 +34,8 @@ gh_enemy_se_status gh_enemy_se_source_view(const gh_enemy_se_banks *,int32_t slo
 gh_enemy_se_status gh_enemy_se_mark_failed_002cb7e8(gh_enemy_se_banks *,int32_t slot);
 gh_enemy_se_status gh_enemy_se_release_002cf310(gh_enemy_se_banks *,int32_t slot);
 gh_enemy_se_status gh_enemy_se_banks_destroy(gh_enemy_se_banks *);
+/* Host binding check; no bank creation or game-state mutation. */
+int gh_enemy_se_banks_uses_registry(const gh_enemy_se_banks *,const gh_audio_registry *);
 uint32_t gh_enemy_se_frontier(const gh_enemy_se_banks *);
 int gh_enemy_se_detail(const gh_enemy_se_banks *);
 #ifdef __cplusplus

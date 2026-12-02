@@ -7,6 +7,7 @@
 #include "game_actor_model.h"
 #include "game_actor_sequence.h"
 #include "game_enemy_entry.h"
+#include "enemy_se_banks.h"
 #include "game_camera.h"
 #include "game_actor_scroll_links.h"
 #include "game_ray_query.h"
@@ -19,7 +20,7 @@
 #include <stdio.h>
 #endif
 #define NONE 255
-struct voice {const uint8_t *sequence_resource;uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
+struct voice {const uint8_t *sequence_resource;uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0,sequence_local_attack;gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
  gh_se_attached_probe probe;void *probe_context;gh_se_attached_random random;void *random_context;
  uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued,r100_direct5_origin,r100_slide18_origin;int16_t requested_bank,requested_program;
@@ -728,7 +729,12 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
      ((request==5||request==6)&&h(root->bytes+0x2f4)==0x1600)||
      ((request==4||request==6)&&h(root->bytes+0x2f4)==0x1500)||
      ((request==4||request==6)&&h(root->bytes+0x2f4)==0x4d00));
- const int em27=!north_saved&&gain==127&&(r101_stamp9||r101_gate||r101_wave4_local||r105_em27_voice_source(v)||r102_east_em27_voice(v,0x1600,1)||
+ /* A registered authored logical-bank sequence authenticates this existing
+  * descriptor family independently of room, stamp or later AI state. */
+ const int registered_local=v->sequence_local_attack&&v->part_index==-1&&
+    v->requested_bank==bank&&v->model&&gh_enemy_entry_model_is_registered(v->model)&&
+    v->model->enemy_entry->resource.bytes==v->sequence_resource;
+ const int em27=!north_saved&&gain==127&&(registered_local||r101_stamp9||r101_gate||r101_wave4_local||r105_em27_voice_source(v)||r102_east_em27_voice(v,0x1600,1)||
     (request==4&&r102_east_em27_voice(v,0x1500,1))||
     (detached&&w(sample)==em27_offsets[index]));
  const uint8_t *actor=root?root->bytes:NULL;
@@ -4450,7 +4456,7 @@ static gh_voice_status attached_duplicate(gh_se_voice_engine *s,struct voice *ca
  return GH_VOICE_OK;
 }
 
-static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*owner,const void*key,gh_actor_model*model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe probe,void*probe_context,gh_se_attached_random random,void*random_context,uint32_t*handle,const gh_sequence_sound_proof *origin){
+static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*owner,const void*key,gh_actor_model*model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe probe,void*probe_context,gh_se_attached_random random,void*random_context,uint32_t*handle,const gh_sequence_sound_proof *origin,int resolved_origin){
  if(!owner||!key||!model||!probe||model->native_identity!=model||!model->bound||!model->parts_ready||!model->root.bytes||model->root.size<0x5ac||part < -1||(part>=0&&(uint32_t)part>=model->part_count))return GH_VOICE_ARGUMENT;
  if(flags||delay)return unsupported(s,0x2cdff0);
  unsigned index=64;for(unsigned i=0;i<64;i++)if(s->voices[i].used==2&&s->voices[i].source_owner==owner&&s->voices[i].request_key==key){index=i;break;}
@@ -4465,6 +4471,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       !origin->variations&&program==0xa0&&h(model->root.bytes+0x2fe)==0x202)
     v->sequence_core_a0=1;
    if(v->sequence_core_ae||v->sequence_core_aa||v->sequence_core_a0)v->sequence_resource=origin->resource;
+  }
+  if(resolved_origin&&origin&&part==-1&&origin->source_bank==1&&!origin->source_flags&&
+     origin->source_program>=4&&origin->source_program<=7&&origin->variations<=2&&
+     program>=origin->source_program&&
+     (origin->variations?program-origin->source_program<origin->variations:program==origin->source_program)&&
+     w(model->root.bytes+0x564)==0x227){
+   v->sequence_local_attack=1;v->sequence_resource=origin->resource;
   }
   /* 2CE588 can prime a last-frame cue after the actor has selected its next motion. */
   if(bank==1&&program==17&&part==-1){
@@ -4541,7 +4554,7 @@ static void note_attached_failure(gh_se_voice_engine *s,gh_se_attached_failure f
 static gh_voice_status request_attached_origin(gh_se_voice_engine *s,const void *owner,
  const void *key,gh_actor_model *model,int32_t part,int16_t bank,int16_t program,
  uint32_t flags,int32_t delay,gh_se_attached_probe probe,void *probe_context,
- gh_se_attached_random random,void *random_context,uint32_t *handle,const gh_sequence_sound_proof *origin)
+ gh_se_attached_random random,void *random_context,uint32_t *handle,const gh_sequence_sound_proof *origin,int resolved_origin)
 {
  if(!s||!handle)return GH_VOICE_ARGUMENT;
  *handle=0;
@@ -4550,7 +4563,7 @@ static gh_voice_status request_attached_origin(gh_se_voice_engine *s,const void 
  if(feholdexcept(&env))return GH_VOICE_PLATFORM;
  if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return GH_VOICE_PLATFORM;}
  gh_voice_status status=attached_request_body(s,owner,key,model,part,bank,program,
-     flags,delay,probe,probe_context,random,random_context,handle,origin);
+     flags,delay,probe,probe_context,random,random_context,handle,origin,resolved_origin);
  if(fesetenv(&env))return GH_VOICE_PLATFORM;
  if(status)
   note_attached_failure(s,(gh_se_attached_failure){
@@ -4565,18 +4578,37 @@ gh_voice_status gh_se_voice_request_attached(gh_se_voice_engine *s,const void *o
  const void *key,gh_actor_model *model,int32_t part,int16_t bank,int16_t program,
  uint32_t flags,int32_t delay,gh_se_attached_probe probe,void *probe_context,
  gh_se_attached_random random,void *random_context,uint32_t *handle)
-{return request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,NULL);}
+{return request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,NULL,0);}
 
 gh_voice_status gh_se_voice_request_attached_sequence(gh_se_voice_engine *s,const void *owner,
  const void *key,gh_actor_model *model,int32_t part,int16_t bank,int16_t program,
  uint32_t flags,int32_t delay,gh_se_attached_probe probe,void *probe_context,
  gh_se_attached_random random,void *random_context,uint32_t *handle,const gh_motion_sound_request *request)
 {
+ return gh_se_voice_request_attached_sequence_resolved(s,owner,key,model,part,bank,program,
+     flags,delay,probe,probe_context,random,random_context,handle,request,NULL);
+}
+
+gh_voice_status gh_se_voice_request_attached_sequence_resolved(gh_se_voice_engine *s,const void *owner,
+ const void *key,gh_actor_model *model,int32_t part,int16_t bank,int16_t program,
+ uint32_t flags,int32_t delay,gh_se_attached_probe probe,void *probe_context,
+ gh_se_attached_random random,void *random_context,uint32_t *handle,const gh_motion_sound_request *request,const gh_enemy_se_banks *banks)
+{
  gh_sequence_sound_proof proof;
- const int valid=gh_actor_motion_sequence_sound_proof(request,&proof)&&proof.model==model&&
-    proof.bank==bank&&proof.program==program&&request&&
+ int resolved_origin=0;
+ int valid=gh_actor_motion_sequence_sound_proof(request,&proof)&&proof.model==model&&
+    proof.program==program&&request&&
     ((part==-1&&!request->part)||(part>=0&&(uint32_t)part<model->part_count&&request->part==model->parts+part));
- return request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,valid?&proof:NULL);
+ if(valid&&proof.bank==1&&proof.source_bank==1&&banks){
+  int32_t actual=-1;
+  if(!s||!gh_enemy_se_banks_uses_registry(banks,s->registry)||
+     gh_enemy_se_resolve_002cb418(banks,w(model->root.bytes+0x564),&actual)||actual!=bank){
+   if(handle)*handle=0;
+   return s?unsupported(s,0x2cb418):GH_VOICE_ARGUMENT;
+  }
+  resolved_origin=1;
+ }else if(valid&&proof.bank!=bank)valid=0;
+ return request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,valid?&proof:NULL,resolved_origin);
 }
 
 void gh_se_voice_last_attached_failure(const gh_se_voice_engine *s,gh_se_attached_failure *out)
