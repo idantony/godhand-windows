@@ -3318,11 +3318,31 @@ static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s,uint8_t *
     return GH_ACTOR_MOTION_OK;
 }
 
+static int registered_released_em03_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    /* A released formation keeps its original EM03 near/approach service.
+     * Home mode is mutable; authenticate the canonical factory/resource and
+     * authored formation appearance instead of requiring the former mode6. */
+    const gh_enemy_entry *entry=&s->enemy->entry;
+    const gh_object_view *resource=&entry->resource;
+    return registered_motion(&s->runtime)&&entry==s->runtime.entry&&
+        entry->object.view.bytes==p&&entry->request.object_kind==0x202&&
+        entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
+        entry->request.appearance==2&&p[0x1650]==2&&!word(p+0x16c4)&&
+        word(p+0x564)==0x203&&!p[0x17c3]&&!word(p+0x6ec)&&
+        !gh_enemy_timers_held_weapon(&s->enemy->timers)&&
+        !gh_enemy_timers_room_weapon(&s->enemy->timers)&&
+        resource->kind==0x202&&resource->file_extent_known&&resource->file_extent<=resource->size&&
+        resource->file_extent>=0x700&&s->runtime.motion->b.resource_bytes==resource->file_extent;
+}
+
 static int em03_approach_range(const gh_enemy202_move *s,const uint8_t *p,float distance)
 {
     const unsigned room=s->enemy->b.entry.work->room,stamp=half(p+0x640);
+    const int released=registered_released_em03_owner(s,p)&&!p[0x2f7]&&
+        (word(p+0x2f4)==0x00020000u||(half(p+0x2f4)==0x600&&p[0x2f6]<=1));
     return word(p+0x564)==0x203&&isfinite(distance)&&distance>=0&&distance<=144.0f&&
-        ((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
+        (released||(room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
          (room==0x101&&stamp==13&&p[0x1650]==0)||r103_arena_em03(&s->enemy->entry)||
          r102_em03_stamp8(s->enemy->b.entry.work,p));
 }
@@ -5685,6 +5705,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     /* Registered authored EM03 stamp0: original 213710 selects 660/664,
      * releases prior effects (2A85B8), and retains the common 24BDA0 tail. */
     const gh_enemy_request *registered=&enemy->entry.request;
+    const int released_em03=registered_released_em03_owner(s,p)&&half(p+0x2f4)==0x600&&p[0x2f6]<=1&&!p[0x2f7];
     const int registered_em03=r101_em03_stamp0(work->room,p)&&
         registered->object_kind==0x202&&registered->dependency_kind==0x203&&
         !registered->entry_number&&registered->appearance==1&&
@@ -5702,7 +5723,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     const int r200_em00=dependency==0x200&&stamp==2&&!p[0x1650]&&!p[0x2f7];
     const int r200=((dependency==0x202&&stamp==1)||r200_em1a||r200_wave_em01||r200_em0c||r200_em00)&&
         gh_enemy201_is_r200_entry(&enemy->entry.request,work->room);
-    if((!r200&&!r100&&!r101&&!r101_unarmed&&!registered_em03&&!r101_scenery&&!r102&&!r105&&!arena&&!arena_em0a&&!r104&&!r100_at2_enemy(work,p)&&
+    if((!r200&&!r100&&!r101&&!r101_unarmed&&!registered_em03&&!released_em03&&!r101_scenery&&!r102&&!r105&&!arena&&!arena_em0a&&!r104&&!r100_at2_enemy(work,p)&&
         ((dependency!=0x200&&!r100_em03&&!r100_at2_formation(work,p)&&!em0a)||work->room!=0x100))||
        !isfinite(distance)||distance<0)
         return stop(s,0x213710,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -5822,7 +5843,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
         gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
         if(status)return status;
         /* Positive 24BB68 skips the original 24BDA0 call. */
-        s->substate67_stage=!selected&&(r102||r105||r101_scenery||r101_unarmed||registered_em03||arena||r104)?81:5;
+        s->substate67_stage=!selected&&(r102||r105||r101_scenery||r101_unarmed||registered_em03||released_em03||arena||r104)?81:5;
     }
     if(s->substate67_stage==81){
         gh_actor_motion_status status=enemy_door_jump_0024bda0(s,p);

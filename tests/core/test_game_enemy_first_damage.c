@@ -5402,6 +5402,60 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
               frame.substate67_motion.release_previous==(word(actor+0x564)==0x200));
         CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
         memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+        if(stamp==5){
+            /* Real AT02 EM03 can release mode6 to mode0 before 262AA8.
+             * Its canonical descriptor still owns the common near checks. */
+            for(unsigned trial=0;trial<6;++trial){
+                memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+                memcpy(actor+0x2f4,&(uint32_t){0x00020000},4);memset(actor+0x16c4,0,4);
+                memcpy(actor+0x16d0,&(uint32_t){0x04200402},4);memcpy(actor+0x16d4,&(uint32_t){0x08000000},4);
+                memcpy(actor+0x618,&(uint32_t){0x42842eb3},4);memset(actor+0x760,0,4);
+                memcpy(actor+0x16c0,&(float){1},4);memset(actor+0x1734,0,4);
+                const uint32_t published=entry->entry.published;
+                const gh_enemy_request request=entry->entry.request;
+                const gh_actor_model *identity=entry->entry.initialize.model.model.native_identity;
+                if(trial==1)entry->entry.published=0;
+                if(trial==2)entry->entry.request.appearance=1;
+                if(trial==3)memcpy(actor+0x6ec,&(uint32_t){1},4);
+                if(trial==4)entry->entry.initialize.model.model.native_identity=NULL;
+                if(trial==5)actor[0x17c3]=1;
+                frame=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46};
+                CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
+                const gh_actor_motion_status near=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
+                if(!trial){
+                    if(near)fprintf(stderr,"releasedEM03 near status%d pc%08X sub%u\n",near,frame.frontier,frame.substate67_stage);
+                    CHECK(!near&&frame.original_returned&&word(actor+0x2f4)==0x1300);
+                    const gh_game_mt once=init->random;uint8_t snapshot[sizeof(before)];memcpy(snapshot,actor,sizeof(snapshot));
+                    CHECK(!gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size)&&
+                        !memcmp(snapshot,actor,sizeof(snapshot))&&!memcmp(&once,&init->random,sizeof(once)));
+                }else{fprintf(stderr,"releasedEM03 rejected trial%u status%d pc%08X state%08X\n",trial,near,frame.frontier,word(actor+0x2f4));CHECK(
+                    ((near==GH_ACTOR_MOTION_UNSUPPORTED&&frame.frontier==0x262aa8)||
+                     ((trial==1||trial==2||trial==4)&&near==GH_ACTOR_MOTION_ARGUMENT&&!frame.frontier))&&word(actor+0x2f4)==0x00020000);}
+                CHECK(word(actor+0x548)==word(before+0x548)&&!memcmp(&saved_rng,&init->random,sizeof(saved_rng)));
+                entry->entry.published=published;entry->entry.request=request;entry->entry.initialize.model.model.native_identity=(gh_actor_model *)identity;
+            }
+            memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+            puts("PASS canonical released formation EM03 near262AA8 original early escape+idempotence, noMT/HP; unpublished/wrongdescriptor/weapon/model/mode rejected");
+            /* The same authored owner takes original selector06 row660/664. */
+            memcpy(actor+0x2f4,&(uint32_t){0x600},4);memset(actor+0x16c4,0,4);
+            memcpy(actor+0x618,&(uint32_t){0x428066c0},4);memset(actor+0x16c0,0,4);
+            memcpy(actor+0x16d0,&(uint32_t){0x04000000},4);memset(actor+0x1734,0,4);
+            memcpy(actor+0x16d8,&(uint32_t){3},4);memcpy(actor+0x16a0,player.view.alias_f0,12);
+            memcpy(actor+0x17d0,&(uint32_t){word((const uint8_t *)b->entry.work+0x210)^1u},4);
+            memcpy(actor+0x5a8,&(float){1},4);
+            gh_game_mt chase_rng=saved_rng;uint32_t chase_draw;CHECK(!gh_game_mt_next_0030f348(&chase_rng,&chase_draw));
+            frame=(gh_enemy202_move){.stage=10};
+            CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
+            const gh_actor_motion_status chase=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
+            fprintf(stderr,"releasedEM03 selector06 status%d pc%08X sub%u returned%u ai%08X motion%zx/%X candidate%zx/%X release%u state%08X hold%u delay%u/%u rng%d\n",chase,frame.frontier,frame.substate67_stage,frame.original_returned,frame.pending_ai_pc,frame.substate67_motion.motion_offset,word(entry->entry.resource.bytes+0x660),frame.substate67_motion.candidate_offset,word(entry->entry.resource.bytes+0x664),frame.substate67_motion.release_previous,word(actor+0x2f4),word(actor+0x5f0),word(actor+0x5f4),120+chase_draw%60u,memcmp(&chase_rng,&init->random,sizeof(chase_rng)));
+            CHECK(!chase&&frame.original_returned&&frame.pending_ai_pc==0x213710&&
+                frame.substate67_motion.motion_offset==word(entry->entry.resource.bytes+0x660)&&
+                frame.substate67_motion.candidate_offset==word(entry->entry.resource.bytes+0x664)&&
+                frame.substate67_motion.release_previous&&word(actor+0x2f4)==0x1300&&word(actor+0x16c4)==6&&word(actor+0x5f0)==89&&
+                word(actor+0x5f4)==120+chase_draw%60u&&!memcmp(&chase_rng,&init->random,sizeof(chase_rng)));
+            memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+            puts("PASS released formation EM03 selector06 canonical row660/664, release previous, oneMT/hold90->89 then original home-range return13/6");
+        }
         if(stamp==4){
             /* Corrected replay: active AT02 EM02 has released home_mode0
              * and still calls the original far262AA8 prefix at distance1579. */
