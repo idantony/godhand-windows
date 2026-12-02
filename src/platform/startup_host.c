@@ -3520,9 +3520,19 @@ static gh_reset_status warm_root_advance(gh_startup_host *h,uint32_t *frontier)
   h->system_menu.active_3c2554=0;
   h->warm_root_stage=10;
  }
- /* Root returns to the frame loop, which waits for a field and reads its
-  * parity before dispatching the queued tasks. */
- *frontier=0x395398;return GH_RESET_UNSUPPORTED;
+ if(h->warm_root_stage==10){
+  /* This NTSC profile retains the ELF's interMode; its ResetGraph paths
+   * select interlaced mode. The Windows provider supplies the host field. */
+  const uint8_t *gparam=gh_elf_file_span(h->boot_reference,h->boot_reference_bytes,0x3f8560,2);
+  if(!gparam){*frontier=0x395398;return GH_RESET_UNSUPPORTED;}
+  gh_display_field_status synced=gh_startup_host_display_sync_0030ace4(h,(int16_t)gh_elf_le16(gparam),frontier);
+  if(synced)return synced==GH_FIELD_UNAVAILABLE?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+  h->warm_root_stage=11;
+ }
+ if(h->warm_root_stage!=11){*frontier=0x30ace4;return GH_RESET_FAILED;}
+ h->soft_reset_active=0;
+ *frontier=0;
+ return GH_RESET_OK;
 }
 static gh_host_phase soft_reset_advance(gh_startup_host *h)
 {

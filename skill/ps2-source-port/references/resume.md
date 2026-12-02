@@ -2,7 +2,7 @@
 
 ## Current verified runs, 2026-12-03
 
-The latest R101 Game Over No replay is
+The R101 Game Over No historical-input boundary is in
 `.work/verification/soft-reset-sound-dec03/external-owner-tail/verification.json`
 at `92cf278`. It matched 10,800 inputs and states, 27 audio waits and all
 three card hashes. Tick 10,801 completed the six arena phases and stopped at the
@@ -18,6 +18,16 @@ reached the warm display initialization at `0030CF10`. The separate sample
 has a traced poll and a pinned hash. No historical input was added. The R102
 cross-check on that binary matched all 3,784 samples and states, 13 waits and
 three card file hashes (`external-owner-r102-summary.json`).
+
+At `b0dde6a`, the same extra sample reached `00395398` (warm display sync).
+`warm-display-queue-authored` verified a strict 10,800-frame prefix, 27 waits,
+one extra poll and three intact save files. The QA root trace shows the five
+screen descriptors initialized, no selected RAM save page, and slots 0 and 3
+queued. Check `warm-display-queue-main/receipt.json` for the ordinary Windows
+link. The R102 cross-check on that same CPU executable matched the 6,179-step
+controller route from `.work/verification/r102-third-7841967-dec03/hp0-stock`.
+The third enemy reached zero HP; death processing stopped before the room count
+changed from 2/6. See `warm-display-queue-r102-6179/verification.json`.
 
 The earlier R101 Game Over No replay reached the warm memory arena reset (`0030ECF8`) in the CPU
 QA host. Use `.work/verification/soft-reset-sound-dec03/disc-host-tail/verification.json`

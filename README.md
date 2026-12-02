@@ -13,15 +13,15 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
-In a muted CPU replay on the R102 combat branch, the original 3,781-step recording
-ran to its end with 73 player HP and two of the six enemies defeated. With three
-more neutral controller samples, the third enemy took another hit while down.
-Its HP fell from 100 to 88 at tick 3,784. The replay stopped during its reaction,
-with the gate still closed.
+On the R102 combat branch, controller inputs brought the third enemy to zero HP
+at tick 6,179. The player had 31 HP. The replay stopped in the hit reaction at
+`0020A7E0`, before the room counted the defeat. The gate remained closed with
+two of six defeats registered. Build `b0dde6a` reproduced all 6,179 inputs and
+states on Windows in a muted CPU replay.
 
-R102 战斗分支的静音 CPU 回放已跑完原录带的 3,781 步，玩家剩 73 HP，击倒计数为
-2/6。追加三个中立手柄样本后，第三名敌人在倒地时再次受到攻击，第 3,784 步 HP
-从 100 降到 88。回放停在这次受击反应，门仍关闭。
+R102 战斗分支用手柄输入在第 6,179 步把第三名敌人打到 0 HP，玩家剩 31 HP。
+回放停在受击处理（`0020A7E0`），房间计数仍为 2/6，门仍关闭。Windows 版
+`b0dde6a` 的静音 CPU 回放复现了全部 6,179 步输入和状态。
 
 In build `92cf278`, a muted R101 replay selected **No** at Game Over. The first
 10,800 inputs and states and all 27 audio waits matched the reference. At tick
@@ -29,15 +29,17 @@ In build `92cf278`, a muted R101 replay selected **No** at Game Over. The first
 all six memory arenas. It then requested another controller reading within the
 same tick. The historical recording ends before that reading. Reaching an
 interactive title through this route is still unverified. A separate test
-supplied one neutral controller sample at the extra poll. It reached the warm
-display initialization at `0030CF10`. All three save files kept their hashes in
-both runs.
+supplied one neutral controller sample at the extra poll. Build `b0dde6a`
+then initialized the five screen textures' descriptors, reset the in-memory save
+pages and queued the main and resource tasks. It reached their first wait for a
+display refresh. All three save files kept their hashes.
 
 在 `92cf278` 的 R101 静音回放里，Game Over 选择「否」后，前 10,800 步的输入、游戏
 状态和 27 次音频等待均与参考一致。第 10,801 步重新读完光盘目录的 1,445 项并完成六个
 内存区的重置。随后程序在同一步再次读取手柄，旧录像止于这次额外采样之前。沿这条路线
-返回可操作标题仍待验证。另一条测试在该处单独提供一次无按键输入，随后走到显示系统
-重新初始化（`0030CF10`）。两条回放中三个存档文件的哈希均保持一致。
+返回可操作标题仍待验证。另一条测试在该处单独提供一次无按键输入。`b0dde6a` 随后
+初始化五个屏幕纹理描述符、重置内存存档页，并将主循环和资源任务放入队列。程序走到
+执行这两个任务前的第一次显示刷新等待。三个磁盘存档文件的哈希均保持一致。
 
 In build `f8c9834`, an ordinary keyboard New Game reached R100. Gene died,
 the player confirmed Retry with **Z**, moved again with **W** and attacked with
