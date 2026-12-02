@@ -190,6 +190,8 @@ def main():
     common = c_driver(compiler)
     modules = NATIVE_MODULES.copy()
     extra_tests = [
+        ("game-start", "tests/core/test_game_start.c", "both"),
+        ("task-threads", "tests/platform/test_task_threads.c", "none"),
         ("peripheral-input", "tests/platform/test_peripheral_input.c", "iso"),
         ("soft-reset-disc", "tests/platform/test_soft_reset_disc.c", "iso"),
         ("arena-default", "tests/platform/test_arena_default.c", "iso"),
@@ -876,7 +878,6 @@ def main():
     run("compile-room-tests", common + [objects["r207"], "tests/rooms/test_r207.c", "-o", output / "test_r207.exe"])
     run("compile-memory-tests", common + [objects["memory"], objects["r207"], "tests/platform/test_memory.c", "-o", output / "test_memory.exe"])
     run("compile-task-tests", common + ["-Isrc/core", objects["tasks"], "tests/core/test_tasks.c", "-o", output / "test_tasks.exe"])
-    run("compile-task-thread-tests", common + ["-Isrc/platform", objects["tasks"], objects["task_threads"], "tests/platform/test_task_threads.c", "-o", output / "test_task_threads.exe"])
     run("compile-tim2-tests", common + [objects["tim2"], "tests/assets/test_tim2.c", "-o", output / "test_tim2.exe"])
     run("compile-tim2-decoder", common + [objects["tim2"], "tools/decode-tim2.c", "-o", output / "decode-tim2.exe"])
     run("compile-model-tests", common + [objects["model"], "tests/assets/test_model.c", "-o", output / "test_model.exe"])
@@ -893,7 +894,6 @@ def main():
     font_objects = [objects[name] for name in ("font_texture", "font_state", "core_bundle", "disc")]
     run("compile-font-texture-tests", common + font_objects + ["tests/assets/test_font_texture.c", "-o", output / "test_font_texture.exe"])
     run("compile-font-qa-cli", common + font_objects + ["tools/font-texture-qa.c", "-o", output / "font-texture-qa.exe"])
-    run("compile-game-start-tests", common + ["-Isrc/core"] + [objects[name] for name in ("game_start", "dvd_jobs", "memory", "disc", "tasks", "task_threads")] + ["tests/core/test_game_start.c", "-o", output / "test_game_start.exe"])
     run("compile-mc-id-tests", common + ["-Isrc/core"] + [objects[name] for name in ("mc_boot_id", "menu_state", "core_bundle", "dvd_jobs", "memory", "tasks", "task_threads", "disc")] + ["tests/core/test_mc_boot_id.c", "-o", output / "test_mc_boot_id.exe"])
     run("compile-font-draw-tests", common + [objects["font_draw"], objects["font_state"], objects["core_bundle"], objects["disc"], "tests/core/test_font_draw.c", "-o", output / "test_font_draw.exe"])
     run("compile-game-gate-tests", common + ["-Isrc/core"] + [objects[name] for name in ("game_gate", "game_start", "dvd_jobs", "memory", "tasks", "task_threads", "disc")] + ["tests/core/test_game_gate.c", "-o", output / "test_game_gate.exe"])
@@ -918,7 +918,6 @@ def main():
         run("test-room", [output / "test_r207.exe"])
         run("test-memory", [output / "test_memory.exe"])
         run("test-tasks", [output / "test_tasks.exe"])
-        run("test-task-threads", [output / "test_task_threads.exe"])
         run("test-tim2", [output / "test_tim2.exe", PROJECT / "reference" / "render" / "face_hm00.tm2"])
         run("test-model", [output / "test_model.exe", PROJECT / "reference" / "model" / "om0e.scr"])
         run("test-startup-task", [output / "test_startup_task.exe"])
@@ -932,7 +931,6 @@ def main():
         run("test-audio-startup", [output / "test_audio_startup.exe", original_iso])
         run("test-startup-host", [output / "test_startup_host.exe", original_iso] + (["--hardware-audio"] if args.hardware_audio else []))
         run("test-font-texture", [output / "test_font_texture.exe", original_iso])
-        run("test-game-start", [output / "test_game_start.exe", original_iso, PROJECT / "reference" / "SLUS_215.03"])
         run("test-mc-id", [output / "test_mc_boot_id.exe", original_iso])
         run("test-font-draw", [output / "test_font_draw.exe", original_iso])
         run("test-game-gate", [output / "test_game_gate.exe", original_iso])
