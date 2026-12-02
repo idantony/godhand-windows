@@ -16493,7 +16493,8 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
                 ((word(p+0x564)==0x200&&half(p+0x640)==0x16)||
                  (word(p+0x564)==0x203&&half(p+0x640)==0x20));
             const int grenade=r101_arena_em0f(s->enemy)&&!positive_hp(p)&&word(p+0x17b4)==50;
-            s->death_fade_phase=(arena||west||side||grenade||r102_em00_stamp3(work,p))?
+            const int east=r102_em03_stamp8(work,p)&&gh_enemy_entry_model_is_registered(&entry->initialize.model.model);
+            s->death_fade_phase=(arena||west||side||grenade||east||r102_em00_stamp3(work,p))?
                 DEATH_DROP_FALLBACK_DRAW:DEATH_DROP_CURRENCY;
         }
     }
