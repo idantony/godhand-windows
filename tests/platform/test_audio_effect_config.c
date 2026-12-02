@@ -1,4 +1,5 @@
 #include "audio_effect_config.h"
+#include "../core/se_voice.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -54,5 +55,23 @@ int main(int argc,char**argv)
  C(!memcmp(&s.pending[1],&before.pending[1],sizeof(s.pending[1]))&&!memcmp(s.published,before.published,sizeof(s.published)));
  s.group0[1].right=0;C(!gh_audio_effect_group0_002ca390(&s)&&s.group==0);
  C(!gh_audio_effect_publish_00374b00(&s)&&!memcmp(s.pending,s.published,sizeof(s.pending)));
+ /* Empty real voice driver tick: the borrowed output marker is never used;
+  * no voices are requested, no device is created and no PCM is submitted. */
+ gh_audio_registry*registry=NULL;gh_se_voice_engine*engine=NULL;
+ unsigned output_marker=0;
+ gh_se_mix mix={.output_mode=1,.se_level_q8=0x5a00,.dsp_policy=GH_SE_DSP_NATIVE_LINEAR_REFERENCE};
+ C(!gh_audio_registry_create(&registry));
+ C(!gh_se_voice_create(registry,(gh_audio_output*)(void*)&output_marker,&mix,&engine));
+ gh_audio_effect_config cold={0},other=s;
+ C(gh_se_voice_bind_effect_config(engine,&cold)==GH_VOICE_ARGUMENT);
+ C(!gh_se_voice_bind_effect_config(engine,&s)&&!gh_se_voice_bind_effect_config(engine,&s));
+ C(gh_se_voice_bind_effect_config(engine,&other)==GH_VOICE_UNSUPPORTED);
+ C(gh_se_voice_bind_effect_config(engine,NULL)==GH_VOICE_ARGUMENT);
+ before=s;s.group=-1;s.group0[0].left=24;
+ C(!gh_audio_effect_group0_002ca390(&s)&&s.pending[0].left==24);
+ C(!memcmp(s.published,before.published,sizeof(s.published))); /* NOT published by loader */
+ C(!gh_se_voice_update(engine)&&!memcmp(s.pending,s.published,sizeof(s.pending)));
+ other.pending[0].left=88;C(other.published[0].left!=88); /* rejected owner remains untouched */
+ gh_se_voice_destroy(engine);gh_audio_registry_destroy(registry);
  free(elf);puts("PASS ELF-sourced effect group0: validation-before-store, full32B two-core publication, preserved tail, same-group idempotence and per-row retry; no DSP/device");return 0;
 }

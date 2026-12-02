@@ -42,7 +42,7 @@ typedef struct {
  int16_t decibels[128];
 } sequence_audio;
 typedef struct {uint32_t handle;int16_t ticks;uint8_t consumed;} voice_stop;
-struct gh_se_voice_engine {const gh_audio_registry *registry;gh_audio_output *output;gh_se_mix mix;struct voice voices[64];int channels[51],head;uint32_t serial,frontier;const void *origin_seh;size_t origin_seh_size;uint8_t origin_scene_bound;voice_stop stops[48];unsigned stop_count;uint8_t last_kind1_count;uint32_t actor_stop_retry[8];gh_se_pitch_reference pitch;sequence_audio sequence;gh_se_attached_failure attached_failure;};
+struct gh_se_voice_engine {const gh_audio_registry *registry;gh_audio_output *output;gh_se_mix mix;struct voice voices[64];int channels[51],head;uint32_t serial,frontier;const void *origin_seh;size_t origin_seh_size;uint8_t origin_scene_bound;voice_stop stops[48];unsigned stop_count;uint8_t last_kind1_count;uint32_t actor_stop_retry[8];gh_se_pitch_reference pitch;sequence_audio sequence;gh_se_attached_failure attached_failure;gh_audio_effect_config *effect_config;};
 static unsigned h(const uint8_t *p){return (unsigned)p[0]|(unsigned)p[1]<<8;}
 static uint32_t w(const uint8_t *p){return (uint32_t)h(p)|(uint32_t)h(p+2)<<16;}
 static float sound_float(uint32_t bits){float value;memcpy(&value,&bits,4);return value;}
@@ -3758,6 +3758,13 @@ gh_voice_status gh_se_voice_create(const gh_audio_registry *r,gh_audio_output *o
  if(mix->dsp_policy!=GH_SE_DSP_NATIVE_LINEAR_REFERENCE)return GH_VOICE_UNSUPPORTED;
  s=calloc(1,sizeof(*s));if(!s)return GH_VOICE_MEMORY;s->registry=r;s->output=output;s->mix=*mix;s->head=-1;for(unsigned i=0;i<51;++i)s->channels[i]=-1;*out=s;return GH_VOICE_OK;
 }
+gh_voice_status gh_se_voice_bind_effect_config(gh_se_voice_engine *s,gh_audio_effect_config *config)
+{
+ if(!s||!config||!config->initialized)return GH_VOICE_ARGUMENT;
+ if(s->effect_config&&s->effect_config!=config)return GH_VOICE_UNSUPPORTED;
+ s->effect_config=config;return GH_VOICE_OK;
+}
+
 gh_voice_status gh_se_voice_bind_origin_seh(gh_se_voice_engine *s,const void *bytes,size_t size)
 {
  if(!s || (!bytes && size))return GH_VOICE_ARGUMENT;
@@ -5550,6 +5557,13 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
   }
  }
  s->last_kind1_count=kind1;
+ /* Actual375414 calls374B00 after37CAE0 and before the outgoing
+  * channel/voice tables. No publication occurs at2CA390/3749D8.
+  * This copies parameters only: wet routing/DSP remain strict above. */
+ if(s->effect_config){
+  gh_voice_status e=gh_audio_effect_publish_00374b00(s->effect_config);
+  if(e){s->frontier=0x374b00;return e;}
+ }
  return GH_VOICE_OK;
 }
 gh_voice_status gh_se_voice_update_with_sound_flags(gh_se_voice_engine*s,uint32_t *flags_ac,uint32_t *flags_b0)

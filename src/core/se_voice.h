@@ -2,11 +2,16 @@
 #define GODHAND_CORE_SE_VOICE_H
 #include "../platform/audio_startup.h"
 #include "../platform/audio_events.h"
+#include "../platform/audio_effect_config.h"
 #include "game_init.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
 typedef struct gh_se_voice_engine gh_se_voice_engine;
+/* Borrow one live initialized effect owner until engine destruction. Same
+ * pointer rebinding is idempotent; replacing/unbinding the owner is rejected.
+ * Publication at the driver's 375414 boundary does not implement wet DSP. */
+gh_voice_status gh_se_voice_bind_effect_config(gh_se_voice_engine *,gh_audio_effect_config *);
 /* Optional once-only native sound SDK table/RNG setup, before any live voices.
  * Reads user's libsd through SAME disc, no executable module loading. */
 gh_voice_status gh_se_voice_bind_pitch_reference(gh_se_voice_engine *,gh_disc *);
