@@ -16937,7 +16937,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int stamp11=r102_em00_stamp11(work,p)&&(p[0x2f5]==0||p[0x2f5]==2);
         const int story_counter=p[0x2f5]==2&&
             (r102_em00_stamp3(work,p)||r102_em00_stamp7_grab(work,p));
-        const int gate_em0a=r102_gate_em0a(work,p)&&(p[0x2f5]==1||p[0x2f5]==2);
+        const int gate_em0a=r102_gate_em0a(work,p)&&(p[0x2f5]==1||p[0x2f5]==2||
+            (!p[0x2f5]&&gh_actor_motion_registered_em0a_resource(&motion->b)));
         const int em03=r102_em03_stamp8(work,p)&&(p[0x2f5]==0||p[0x2f5]==2);
         const int r102=work->room==0x102&&((dependency==0x200&&(guard||stamp11))||
             story_counter||gate_em0a||em03)&&
@@ -16996,13 +16997,17 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         if(p[0x2f6])s->death_phase=5;
         else{
             const gh_object_view *resource=&entry->resource;
-            if(!resource->file_extent_known||resource->file_extent<0x348||
+            const int gate_em0a=r102_gate_em0a(work,p);
+            const size_t required=gate_em0a?0xadc:0x348;
+            if(!resource->file_extent_known||resource->file_extent<required||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x25e790,GH_ACTOR_MOTION_BOUNDS);
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            s->reaction_resource_offset=(draw&1u)?0x340:0x338;
+            /* 443AC0[dependency-205] selects 25E8D4 for 020A. */
+            if(gate_em0a)s->reaction_resource_offset=(draw&1u)?0xacc:0xad4;
+            else s->reaction_resource_offset=(draw&1u)?0x340:0x338;
             s->death_phase=2;
         }
     }

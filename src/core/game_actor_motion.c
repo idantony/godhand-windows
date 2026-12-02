@@ -152,6 +152,14 @@ int gh_actor_motion_registered_em0a_resource(const gh_actor_motion_bindings *b)
  return !rd(p+0x6f0)&&!rd(p+0x700)&&!rd(p+0x704);
 }
 
+int gh_actor_motion_bound_em0a_standing_death(const gh_actor_motion *motion)
+{
+ if(!motion||!gh_actor_motion_registered_em0a_resource(&motion->b))return 0;
+ const uint8_t *p=motion->b.model->root.bytes;
+ return half(p+0x2f4)==2&&p[0x2f6]<=1&&!p[0x2f7]&&!half(p+0x54a)&&
+    bound_resource_rows(motion,0xacc,0xad4);
+}
+
 int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *b)
 {
  if(!gh_actor_motion_registered_em0a_resource(b))return 0;

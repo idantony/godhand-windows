@@ -120,7 +120,8 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const uint8_t *p=model->root.bytes;
  const unsigned admitted=gh_actor_motion_begin_flags(&s->b)|(s->flags&2u);
  if(admitted&2u)return admitted|8u;
- if(gh_actor_motion_bound_short_grab_death(s))return admitted|8u;
+ /* 25EC50 sets bit 8 before advancing the bound standing death clip. */
+ if(gh_actor_motion_bound_short_grab_death(s)||gh_actor_motion_bound_em0a_standing_death(s))return admitted|8u;
  if(gh_actor_motion_registered_em0a_recoil(&s->b)||gh_actor_motion_bound_em00_recoil(s))
   return admitted|8u;
  if(gh_actor_motion_registered_em0a_fall(&s->b)){
