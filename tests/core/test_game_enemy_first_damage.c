@@ -3960,7 +3960,12 @@ static int check_north11_grab_opening(gh_disc *disc,const gh_enemy_ems_live *liv
    !gh_game_camera_construct_pl_00139bc8(&camera,init->active_camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
  gh_object_opacity_environment opacity_environment={init,&camera,player,1};
  gh_object_opacity_environment *opacity=&opacity_environment;
- CHECK(request->object_kind==0x202&&request->dependency_kind==0x203&&request->entry_number==11&&request->appearance==5);
+ const int r102=request->entry_number==8&&request->appearance==0&&enemy->entry.b.work->room==0x102;
+ CHECK(request->object_kind==0x202&&request->dependency_kind==0x203&&
+   (r102||(request->entry_number==11&&request->appearance==5)));
+ const uint16_t expected_stamp=(uint16_t)request->entry_number;
+ const uint8_t expected_appearance=request->appearance;
+ const uint32_t expected_home=r102?0u:6u;
  size_t en;uint8_t *em02=load(disc,"em/em02.dat",&en);CHECK(em02&&enemy->entry.resource.kind==0x202&&
    enemy->entry.resource.file_extent_known&&enemy->entry.resource.file_extent==en&&
    !memcmp(enemy->entry.resource.bytes,em02,en)&&motion->b.resource==enemy->entry.resource.bytes&&
@@ -3971,20 +3976,28 @@ static int check_north11_grab_opening(gh_disc *disc,const gh_enemy_ems_live *liv
  const uint16_t heat=death_half(enemy->entry.b.save.bytes+0x1c),player_hp=death_half(player->bytes+0x54a);
  for(unsigned rank5=0;rank5<2;++rank5){
   memcpy(p,saved,enemy->entry.object.view.size);*motion=saved_motion;init->random=random;
-  memcpy(p+0x2f4,&(uint32_t){0x4b00},4);memcpy(p+0x16c4,&(uint32_t){6},4);
+  memcpy(p+0x2f4,&(uint32_t){0x4b00},4);memcpy(p+0x16c4,&(uint32_t){expected_home},4);
   memcpy(p+0x54a,&(uint16_t){74},2);memcpy(p+0x16d0,&(uint32_t){0x04200002},4);
   memcpy(p+0x16d4,&(uint32_t){0x08000000},4);memset(p+0x17cc,0,4);
   memcpy((uint8_t *)enemy->entry.b.save.bytes+0x1c,&(uint16_t){rank5?32767:0},2);
   float far_player[3];memcpy(far_player,enemy->entry.object.view.alias_f0,12);far_player[0]+=100;
   memcpy(player->alias_f0,far_player,12);
-  for(unsigned rejected=0;rejected<5;++rejected){
+  for(unsigned rejected=0;rejected<(r102?6u:5u);++rejected){
    if(!rejected)memcpy(p+0x640,&(uint16_t){10},2);
-   if(rejected==1)p[0x1650]=4;if(rejected==2)memcpy(p+0x16c4,&(uint32_t){5},4);
+   if(rejected==1)p[0x1650]=(uint8_t)(expected_appearance+1);if(rejected==2)memcpy(p+0x16c4,&(uint32_t){expected_home+1},4);
    if(rejected==3)memcpy(p+0x214,&(uint32_t){0},4);if(rejected==4)p[0x2f7]=1;
+   gh_actor_model *registered_model=&enemy->entry.initialize.model.model;
+   gh_actor_model *identity=registered_model->native_identity;const uint8_t published=enemy->entry.published;
+   if(rejected==5)enemy->entry.published=0;
    gh_enemy202_move denied={.stage=10,.pending_ai_pc=0x234d30};
-   CHECK(gh_enemy202_move_00208be0(&denied,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
-     denied.frontier==0x234d30&&death_half(p+0x54a)==74&&!memcmp(&random,&init->random,sizeof(random)));
-   memcpy(p+0x640,&(uint16_t){11},2);p[0x1650]=5;memcpy(p+0x16c4,&(uint32_t){6},4);
+   const gh_actor_motion_status rejected_status=gh_enemy202_move_00208be0(&denied,enemy,player,elf,elf_size);
+   /* Registration failures are rejected by the typed move-argument seam
+    * before a frontier is assigned; valid owners with wrong poses reach4B. */
+   CHECK((rejected>=5?(rejected_status==GH_ACTOR_MOTION_ARGUMENT&&!denied.frontier):
+     (rejected_status==GH_ACTOR_MOTION_UNSUPPORTED&&denied.frontier==0x234d30))&&
+     death_half(p+0x54a)==74&&!memcmp(&random,&init->random,sizeof(random)));
+   enemy->entry.published=published;registered_model->native_identity=identity;
+   memcpy(p+0x640,&(uint16_t){expected_stamp},2);p[0x1650]=expected_appearance;memcpy(p+0x16c4,&(uint32_t){expected_home},4);
    memcpy(p+0x214,&(uint32_t){0x4479c8},4);p[0x2f7]=0;
   }
   west31_grab_fixture cue={.enemy=enemy,.reject_sound=1};motion->b.sound=west31_grab_sound;motion->b.sound_context=&cue;
@@ -4126,6 +4139,28 @@ static gh_actor_motion_status stamp8_post_sound_pause(void *context,const gh_mot
  s->pending=request;++s->attempts;*handle=0;*frontier=0x2cba48;
  return GH_ACTOR_MOTION_UNSUPPORTED;
 }
+static int check_r102_stamp8_grab_factory(gh_disc *disc,const gh_enemy_actor_bindings *bindings,
+ const gh_effect_create_bindings *effects,const gh_title_player_view *player,
+ const gh_scene_nearcheck *navigation,const void *elf,size_t elf_size)
+{
+ gh_enemy_actor_bindings b=*bindings;const uint16_t room=b.entry.work->room;
+ const gh_game_mt random=b.entry.init->random;b.entry.work->room=0x102;
+ b.entry.boot_elf=elf;b.entry.boot_elf_bytes=elf_size;
+ gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));CHECK(enemy);
+ gh_enemy_request request={.object_kind=0x202,.dependency_kind=0x203,.entry_number=8,
+  .appearance=0,.flags=0,.position_xyz={0x447a0000,0,0x447a0000}};
+ gh_game_title_player *original=NULL;
+ const gh_actor_motion_status entered=gh_enemy_actor_enter_002905d0(enemy,&b,&request,0,0,&original);
+ if(entered)fprintf(stderr,"R102 stamp8 factory status%d PC%08X stage%u entry%u\n",entered,enemy->frontier,enemy->stage,enemy->entry.stage);
+ CHECK(!entered&&original==&enemy->entry.object&&gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
+ gh_enemy_ems_live live={.enemy202=enemy};
+ CHECK(!check_north11_grab_opening(disc,&live,effects,player,navigation,elf,elf_size));
+ CHECK(!gh_enemy_actor_shutdown_native(enemy));free(enemy);
+ b.entry.work->room=room;b.entry.init->random=random;
+ puts("PASS actual R102 stamp08 factory EM03: shared original grab rows rank1/5, voice retry and scoped pose exclusions");
+ return 0;
+}
+
 static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player *player,
  const gh_hitarea_object give[5],gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,
  const gh_effect_create_bindings *effects)
@@ -5327,6 +5362,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
     }
     CHECK(!word(e+0x54c));
     if(!attack_effect)CHECK(!check_r102_amplified_fixture(b,&player,tail.give_objects,&ledger,&lb,elf,elf_size,room));
+    if(!attack_effect)CHECK(!check_r102_stamp8_grab_factory(disc,b,effect_bind,&player.view,navigation,elf,elf_size));
     if(attack_effect==17||attack_effect==19){
         CHECK(!em00_attack_effect(target->enemy202,&player,b,effect_bind,elf,elf_size,attack_effect==19));
         goto release_player;

@@ -3418,9 +3418,29 @@ static int registered_default_grab_motion(const gh_enemy202_move *s)
          call->next.resource_bytes==resource->file_extent&&call->motion_offset==motion->motion.offset&&
          call->candidate_offset==motion->sequence_offset));
 }
+/* R102's authored unarmed EM03 owns the same 234E24 rows as the
+ * released formations. Keep its actual factory/resource identity separate. */
+static int registered_r102_em03_grab_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!s->enemy||!registered_motion(&s->runtime))return 0;
+    const gh_enemy_entry *entry=&s->enemy->entry;
+    const gh_object_view *resource=&entry->resource;
+    return entry==s->runtime.entry&&entry->object.view.bytes==p&&
+        gh_enemy_entry_model_is_registered(&entry->initialize.model.model)&&
+        r102_em03_stamp8(entry->b.work,p)&&entry->request.object_kind==0x202&&
+        entry->request.dependency_kind==0x203&&entry->request.entry_number==8&&
+        !entry->request.appearance&&!entry->request.flags&&!entry->request.dependency_flags&&!word(p+0x16c4)&&
+        resource->kind==0x202&&resource->bytes&&resource->file_extent_known&&
+        resource->file_extent>=0x7d8&&resource->file_extent<=resource->size&&
+        s->runtime.motion->b.resource==resource->bytes&&
+        s->runtime.motion->b.resource_bytes==resource->file_extent&&
+        !gh_enemy_timers_held_weapon(&s->enemy->timers)&&
+        !gh_enemy_timers_room_weapon(&s->enemy->timers);
+}
 static int registered_default_grab_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(!s->enemy||s->pending_ai_pc!=0x234d30||!registered_released_formation_owner(s,p))return 0;
+    if(!s->enemy||s->pending_ai_pc!=0x234d30||
+       (!registered_released_formation_owner(s,p)&&!registered_r102_em03_grab_owner(s,p)))return 0;
     if(half(p+0x2f4)==0x4b00)return p[0x2f6]<=1&&!p[0x2f7];
     return ((s->substate67_stage>=175&&s->substate67_stage<=180)||
             (s->substate67_stage>=5&&s->substate67_stage<=32))&&registered_default_grab_motion(s);
