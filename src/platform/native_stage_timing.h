@@ -9,7 +9,7 @@
 
 // Opt-in main-thread wall-clock observation. No GPU timestamp/query or wait.
 struct NativeStageTiming {
-    enum Stage {Poll,Host,Build,Present,MoviePresent,Wait,Count};
+    enum Stage {Poll,Host,Build,Present,MoviePresent,Wait,WorldSubmit,WorldReadback,UiFlush,Count};
     using Clock=std::chrono::steady_clock;
     struct Total {uint64_t calls=0;double ms=0,max_ms=0;};
     bool enabled=false,active=false;
@@ -28,11 +28,12 @@ struct NativeStageTiming {
         const double cpu_end=thread_cpu_ms();
         std::fprintf(stderr,"NATIVE_STAGE_TIMING {\"pid\":%lu,\"reason\":\"%s\",\"room\":%u,\"state\":%u,\"phase\":%u,"
             "\"loops\":%llu,\"first_tick\":%llu,\"last_tick\":%llu,\"first_scene\":%llu,\"last_scene\":%llu,"
-            "\"loop_wall_ms\":%.6f,\"main_thread_cpu_ms\":%.6f,\"gpu_ms\":null,\"host_includes_movie_present\":true,\"stages\":{",
+            "\"loop_wall_ms\":%.6f,\"main_thread_cpu_ms\":%.6f,\"gpu_ms\":null,\"host_includes_movie_present\":true,"
+            "\"frame_build_includes\":[\"world_submit\",\"world_readback\",\"ui_flush\"],\"ui_flush_includes_ordered_marker_draws\":true,\"stages\":{",
             (unsigned long)GetCurrentProcessId(),reason,room,state,phase,(unsigned long long)loops,
             (unsigned long long)first_tick,(unsigned long long)last_tick,(unsigned long long)first_scene,
             (unsigned long long)last_scene,wall_ms,cpu_start<0||cpu_end<0?-1:cpu_end-cpu_start);
-        const char*names[Count]={"poll","host_tick","frame_build","present","movie_present","frame_wait"};
+        const char*names[Count]={"poll","host_tick","frame_build","present","movie_present","frame_wait","world_submit","world_readback","ui_flush"};
         for(unsigned i=0;i<Count;++i)std::fprintf(stderr,"%s\"%s\":{\"calls\":%llu,\"wall_ms\":%.6f,\"max_wall_ms\":%.6f}",
             i?",":"",names[i],(unsigned long long)total[i].calls,total[i].ms,total[i].max_ms);
         std::fprintf(stderr,"}}\n");active=false;loops=0;wall_ms=0;for(auto&t:total)t=Total{};

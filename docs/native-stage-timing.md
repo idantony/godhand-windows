@@ -12,6 +12,17 @@ that transitions rooms belongs to its entry context. Loops can differ from
 completed host ticks, including close/error iterations. There is no per-frame
 timing log.
 
+`world_submit`, `world_readback`, and `ui_flush` are nonoverlapping children of
+`frame_build` (also identified by `frame_build_includes`). Submission covers
+world/actor/shadow/effect processing and D3D uploads/draw calls before readback.
+Readback wraps the actual `gh_model_renderer_readback` call, including its
+CopyResource, blocking Map and CPU copies for color/optional depth. UI flush
+wraps the selected MC/UI blend flush; ordered marker draws invoked from this
+flush are included there. None is a GPU timestamp. The remaining measured
+frame-build wall time includes ordering, buffer sizing, copies and glue; it can
+be calculated as the total minus these measured children without estimating
+GPU time. Do not add children to the inclusive frame-build total.
+
 `stages` contains calls, total `wall_ms`, and `max_wall_ms` for device/message
 polling, host tick, complete frame preparation, previous-frame presentation,
 movie presentation, and frame-clock waiting. `frame_wait` includes its message

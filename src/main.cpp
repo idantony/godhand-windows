@@ -720,6 +720,8 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
     const bool world_surface=!world_order.empty()||message_depth||fade_depth;
     OrderedMarkerDraw marker_draw{app,0,0};
     if(world_surface){
+        {
+        NativeStageTiming::Scope timing(app.timing,NativeStageTiming::WorldSubmit);
         const gh_display_state *display=app.snapshot.display;
         if(!scene||!display||!display->initialized||display->screen_width!=512||display->screen_lines!=448||display->gs_y_origin!=1824)return GH_ID_UNSUPPORTED;
         if(!app.world_renderer)app.world_gpu_error=gh_model_renderer_create(512,448,&app.world_renderer);
@@ -867,13 +869,17 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
             }
         }
         if(frame_mask){app.world_frontier=0x15b0f0;return GH_ID_UNSUPPORTED;}
+        }
         app.world_pixels.resize(512*448*4);
         if(message_depth||fade_depth||!ordered_markers.empty())world_depth.resize(512*448);
-        app.world_gpu_error=gh_model_renderer_readback(app.world_renderer,app.world_pixels.data(),app.world_pixels.size(),
-            world_depth.empty()?nullptr:world_depth.data(),world_depth.size());
+        app.world_gpu_error=app.timing.measure(NativeStageTiming::WorldReadback,[&]{return
+            gh_model_renderer_readback(app.world_renderer,app.world_pixels.data(),app.world_pixels.size(),
+                world_depth.empty()?nullptr:world_depth.data(),world_depth.size());});
         if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
     }
     gh_id_error error;
+    {
+    NativeStageTiming::Scope timing(app.timing,NativeStageTiming::UiFlush);
     if(!ordered_markers.empty()){
         app.world_frontier=0x15bcf0;
         error=gh_mc_renderer_flush_queued_with_scene_draws(app.renderer,ui_order.data(),ui_order.size(),
@@ -885,6 +891,7 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
             app.world_pixels.data(),app.world_pixels.size()):
         gh_mc_renderer_flush_queued_on_background_with_depth(app.renderer,ui_order.data(),ui_order.size(),
             app.world_pixels.data(),app.world_pixels.size(),world_depth.data(),world_depth.size());
+    }
 #ifdef GH_NATIVE_STARTUP_QA
     if(app.frame_fade_seen&&app.frame_fade.test==0x70000)
         std::fprintf(stderr,"QA_FADE_DEPTH scene%llu state%02X test%05llX uiGroups%llu depthPixels%llu result%u\n",

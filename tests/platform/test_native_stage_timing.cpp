@@ -8,6 +8,10 @@ int main(){
     for(unsigned i=0;i<31;++i){
         NativeStageTiming::Loop loop(timing,tick,scene,256,4,0);
         if(timing.measure(NativeStageTiming::Host,[]{return 42;})!=42)return 2;
+        {NativeStageTiming::Scope build(timing,NativeStageTiming::Build);
+            timing.measure(NativeStageTiming::WorldSubmit,[]{return 0;});
+            timing.measure(NativeStageTiming::WorldReadback,[]{return 0;});
+            timing.measure(NativeStageTiming::UiFlush,[]{return 0;});}
         ++tick;++scene;
     }
     {NativeStageTiming::Loop loop(timing,tick,scene,257,4,0);++tick;}
