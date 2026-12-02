@@ -3404,7 +3404,7 @@ static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,fl
 {
     const unsigned room=s->enemy->b.entry.work->room,stamp=half(p+0x640);
     const int released=registered_released_formation_owner(s,p)&&!p[0x2f7]&&
-        ((half(p+0x2f4)==0&&p[0x2f6]<=2)||(half(p+0x2f4)==0x600&&p[0x2f6]<=1));
+        ((half(p+0x2f4)==0&&p[0x2f6]<=3)||(half(p+0x2f4)==0x600&&p[0x2f6]<=1));
     return isfinite(distance)&&distance>=0&&distance<=144.0f&&
         (released||registered_released_triangle_reaction(s,p)||(word(p+0x564)==0x203&&((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
          (room==0x101&&stamp==13&&p[0x1650]==0)||r103_arena_em03(&s->enemy->entry)||

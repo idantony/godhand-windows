@@ -37,3 +37,12 @@ canonical784/78C rows and returns to a live decision without repeated HP
 loss. It verifies the original ordered clip, delay and short-wait MT draws.
 No change to2705D8 was needed: its ordinary202/203 dependencies were
 already admitted. The full physical route is verified separately.
+
+That replay produced one additional complete player Move2358 at4163 and
+then stopped at4164 on the other registered formation member: EM02 idle
+phase3, HP74, squared distance bits4164FC33. The original211C08 phase3
+also visits262AA8. Its same canonical near-range admission now includes
+that phase; the existing factory early-escape regression covers this exact
+phase/distance for both descriptors without consuming MT or changing HP.
+This observation did not prove stamp5's complete recoil or another defeat:
+the room's last known defeated/counter/alive values remained2/10/8.
