@@ -1161,6 +1161,10 @@ bytes against Git clean/EOL rules even for assume-unchanged files. Authored
 inputs use the public source scope and binary/size rules. The receipt retains
 HEAD, tree, blob identities, exact copied source SHA256 and verification status.
 Committed additions and deletions need no manual overlay list.
+The full native suite checks its selected `reference/` directory before
+compiling: `SLUS_215.03`, `render/face_hm00.tm2`, `model/om0e.scr` and
+`overlays/r207.rel` must exist. An incomplete borrowed directory reports all
+missing fixtures immediately; it is not populated or redirected automatically.
 `reference/.gitkeep` is recorded as a borrowed tracked path, rather than a
 missing authored file. Existing tool/reference junction and disc-baseline
 rules remain in use; ignored private trees are not enumerated or copied.
