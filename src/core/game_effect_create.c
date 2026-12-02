@@ -932,6 +932,18 @@ static int r102_charge_actor(const gh_title_player_view *actor)
     actor->bytes[0x1651]==2&&!w(actor->bytes+0x16c4);
 }
 
+int gh_effect_r102_charge_shake_row(const gh_game_effects *owner,const uint8_t *row)
+{
+ gh_effect_view est;
+ return row&&!gh_effect_est_at_00306030(owner,0x58,0x23,&est)&&est.bytes&&
+    est.size>=16+0x2f0&&w(est.bytes+4)==1&&row==est.bytes+16&&
+    w(row)==0x1e3e0010u&&w(row+4)==0x00800000u&&!row[0xbe]&&
+    !row[0x128]&&row[0x133]==0x18&&!row[0x136]&&
+    w(row+0x13c)==0x3c23d70au&&w(row+0x140)==0x3fcccccdu&&
+    w(row+0x144)==0x3f800000u&&w(row+0x148)==0x3f800000u&&
+    w(row+0x18c)==0xffu;
+}
+
 static unsigned em03_sequence_effect_count(unsigned member)
 {
  switch(member){
@@ -1056,6 +1068,9 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
  }else if(request->bank==0xa8&&request->index==0x13&&!request->mode){
   if(!r104_charge_actor(actor)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x21||
      actor->bytes[0x2f6]!=1||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
+ }else if(request->bank==0x58&&(request->index==0x1b||request->index==0x23)&&!request->mode){
+  if(!work||work->room!=0x102||!r102_charge_actor(actor)||
+     w(actor->bytes+0x2f4)!=0x00031a00u)return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0x58&&request->index==0x1a&&request->mode>=-1&&request->mode<=0){
   if((!r104_charge_actor(actor)&&(!work||work->room!=0x102||!r102_charge_actor(actor)))||
      actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x1a||
@@ -1365,16 +1380,19 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  if(status)return fail(c,0x306030,status);
  if(entry.size<16||w(entry.bytes)!=0x545345){c->original_return=0;c->complete=1;return GH_EFFECT_OK;}
  c->est=entry;c->count=w(c->est.bytes+4);if(c->count>(c->est.size-16)/0x2f0)return fail(c,0x3066d0,GH_EFFECT_BOUNDS);c->config_flags=(w((const uint8_t*)b->work+0x5e4)&0x40)?2:0;
- if(c->request.bank==0x58&&(c->request.index==0x1a||c->request.index==0x1c)&&
+ if(c->request.bank==0x58&&(c->request.index==0x1a||c->request.index==0x1b||
+    c->request.index==0x1c||c->request.index==0x23)&&
     r102_charge_actor(c->request.actor)){
   if(b->work->room!=0x102||!b->model||b->model->work!=b->work||
      !b->model->parts_ready||b->model->root.bytes!=c->request.actor->bytes||
      !c->configuration_nested_scale||c->request.selector!=-1||c->count!=1||
-     (c->request.index==0x1a?(c->request.mode!=-1&&c->request.mode!=0):c->request.mode!=-1))
+     (c->request.index==0x1a?(c->request.mode!=-1&&c->request.mode!=0):
+      c->request.index==0x1c?c->request.mode!=-1:c->request.mode!=0))
    return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
   const uint8_t *row=entry.bytes+16;
-  if(w(row)!=0x1e3e8010u||w(row+4)!=0x00c00000u||row[0xbe]||
-     row[0x128]||row[0x133]!=0x1a||row[0x136])
+  if(c->request.index==0x23?!gh_effect_r102_charge_shake_row(c->owner,row):
+     (w(row)!=0x1e3e8010u||w(row+4)!=0x00c00000u||row[0xbe]||
+      row[0x128]||row[0x133]!=0x1a||row[0x136]))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  if(c->configuration_model){
@@ -3340,6 +3358,7 @@ static int em03_charge_row(const gh_game_effects *owner,gh_effect_view row,
  const gh_title_player_view *actor,const gh_title_player_view *selector,unsigned index)
 {
  if(actor!=selector||(!r104_charge_actor(actor)&&!r102_charge_actor(actor))||!row.bytes||row.size!=0x2f0)return 0;
+ if(index==0x1b&&!r102_charge_actor(actor))return 0;
  gh_effect_view est;
  return !gh_effect_est_at_00306030(owner,0x58,index,&est)&&est.bytes&&
     est.size>=16+0x2f0&&w(est.bytes+4)==1&&row.bytes==est.bytes+16&&
@@ -3425,7 +3444,13 @@ int gh_effect_em03_emitter_is_bound(const gh_game_effects *owner,const gh_effect
 {
  if(!v||!v->initialized||!v->payload||v->payload_size!=0x260)return 0;
  const uint32_t tag=w(v->payload+0x18c),mode=w(v->payload+0x110);
+ /* Authenticated effects retain their owner across subsequent AI phases. */
+ if(tag==0x00230058u&&!mode&&r102_charge_actor(v->actor)&&v->actor==v->selector&&
+    gh_effect_r102_charge_shake_row(owner,v->record.bytes)&&v->record.size==0x2f0)
+  return v->model&&v->model->work&&v->model->work->room==0x102&&
+    v->model->root.bytes==v->actor->bytes&&v->model->part_count&&v->part==v->model->parts;
  if(((tag==0x001a0058u&&(mode==UINT32_MAX||mode==0))||
+     (tag==0x001b0058u&&!mode)||
      (tag==0x001c0058u&&mode==UINT32_MAX))&&
     em03_charge_row(owner,v->record,v->actor,v->selector,tag>>16))
   return v->model&&(!r102_charge_actor(v->actor)||(v->model->work&&v->model->work->room==0x102))&&
@@ -3451,7 +3476,11 @@ int gh_effect_em03_esp_is_bound(const gh_game_effects *owner,const gh_effect_esp
 {
  return v&&((v->type==0&&(em03_spawn_row(owner,v->record,v->actor,v->selector)||
                          em03_selector21_row(owner,v->record,v->actor,v->selector)))||
+    (v->type==0x18&&r102_charge_actor(v->actor)&&v->actor==v->selector&&
+     v->record.size==0x2f0&&gh_effect_r102_charge_shake_row(owner,v->record.bytes)&&
+     v->payload&&v->payload_size==0x400&&w(v->payload+0x23a)==0x00230058u&&!w(v->payload+0x10c))||
     (v->type==0x1a&&(em03_charge_row(owner,v->record,v->actor,v->selector,0x1a)||
+                    em03_charge_row(owner,v->record,v->actor,v->selector,0x1b)||
                     em03_charge_row(owner,v->record,v->actor,v->selector,0x1c)))||
     (v->type==0&&em03_projectile_row_bound(owner,v->record,v->actor,v->selector))||
     (v->payload&&v->payload_size==0x400&&!w(v->payload+0x10c)&&
@@ -4167,7 +4196,7 @@ gh_effect_status gh_effect_create_esp_commit_18(gh_game_effects*e,unsigned slot,
  if(status||view.serial!=serial||view.type!=0x18||view.initialized||
     w(view.payload+0xf0)!=esp_vtable(0x18)||!view.globals||!view.globals->initialized||
     ((view.actor||view.selector)&&!r101_weapon_esp_bound(e,&view)&&
-     !gh_effect_em00_attack_esp_is_bound(e,&view)))return GH_EFFECT_ARGUMENT;
+     !gh_effect_em00_attack_esp_is_bound(e,&view)&&!gh_effect_em03_esp_is_bound(e,&view)))return GH_EFFECT_ARGUMENT;
  e->native->esps[slot].initialized=1;
  return GH_EFFECT_OK;
 }

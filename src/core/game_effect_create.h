@@ -116,6 +116,8 @@ typedef struct {gh_effect_view record;const gh_title_player_view *actor,*selecto
  uint8_t *payload;size_t payload_size;int32_t first_esp_child;} gh_effect_emitter_view;
 int gh_effect_devil_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_em03_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
+/* Exact CORE58:23 authored row; owner/room remain the caller's responsibility. */
+int gh_effect_r102_charge_shake_row(const gh_game_effects *owner,const uint8_t *row);
 int gh_effect_emad_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_player_stun_row(gh_effect_view);
 int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *);
