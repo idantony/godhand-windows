@@ -350,3 +350,31 @@ class RecordedCaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "schedule differs"):
             CASE.replay(self.args)
         self.assertFalse(self.args.destination.exists())
+
+    def test_movie_reads_are_replayed_and_verified_even_without_an_old_launch_pin(self):
+        values = list(range(90)) + [96]
+        marker = 'QA_MOVIE0_READ_POLLS ' + json.dumps(values) + '\n'
+        trace = self.ref / 'stderr.log'
+        trace.write_text(trace.read_text() + marker)
+        probe = (self.probe_text.split('sys.exit(4)')[0] +
+                 "import os, pathlib\np = pathlib.Path(os.environ['GODHAND_QA_MOVIE0_POLL_SCHEDULE'])\n" +
+                 "print('QA_MOVIE0_READ_POLLS ' + json.dumps(list(map(int,p.read_text().splitlines()))), file=sys.stderr)\n" +
+                 "sys.exit(4)\n")
+        self.program.write_text(probe)
+        self.args.match_movie_polls = True
+        CASE.replay(self.args)
+        proof = json.loads((self.args.destination / 'verification.json').read_bytes())
+        self.assertEqual(proof['movie_read_timing']['reads'], 91)
+        self.assertEqual(proof['movie_read_timing']['status'], 'matched')
+        self.assertEqual((self.args.destination / 'movie0-polls.txt').read_text().splitlines()[-1], '96')
+        self.args.destination = self.root / 'unconsumed'
+        self.program.write_text(self.probe_text)
+        with self.assertRaisesRegex(ValueError, 'expected one completed Movie0'):
+            CASE.replay(self.args)
+
+    def test_old_trace_without_movie_reads_runs_and_reports_that_limit(self):
+        self.args.match_movie_polls = True
+        CASE.replay(self.args)
+        proof = json.loads((self.args.destination / 'verification.json').read_bytes())
+        self.assertEqual(proof['movie_read_timing'], {'status': 'not-recorded'})
+        self.assertFalse((self.args.destination / 'movie0-polls.txt').exists())

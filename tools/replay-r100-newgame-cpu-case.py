@@ -36,17 +36,10 @@ def write(path, value):
     path.write_text(json.dumps(value, indent=2) + '\n', encoding='utf-8')
 
 
-def recorded_movie_polls(trace):
-    prefix = b'QA_MOVIE0_READ_POLLS '
-    with trace.open('rb') as stream:
-        records = [json.loads(line[len(prefix):]) for line in stream if line.startswith(prefix)]
-    if len(records) != 1:
-        raise ValueError('expected one completed Movie0 read trace for movie timing replay')
-    polls = records[0]
-    if (not isinstance(polls, list) or len(polls) != 91 or any(type(n) is not int for n in polls)
-            or polls[0] != 0 or polls[-1] > 600 or any(a >= b for a, b in zip(polls, polls[1:]))):
-        raise ValueError('Movie0 read trace is outside the QA decoder schedule')
-    return ''.join(f'{n}\n' for n in polls).encode('ascii')
+MOVIE_SPEC = importlib.util.spec_from_file_location('r100_movie_polls', Path(__file__).with_name('movie0_polls.py'))
+movie0 = importlib.util.module_from_spec(MOVIE_SPEC)
+MOVIE_SPEC.loader.exec_module(movie0)
+recorded_movie_polls = movie0.recorded_movie_polls
 
 
 def tape_check(path):
