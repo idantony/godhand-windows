@@ -348,6 +348,11 @@ Hash the schedule in the replay receipt and check `compile-video_player` for
 `-DGH_NATIVE_STARTUP_QA=1` in the matching build report before launch.
 Compare the typed startup trace and continue only if the captured prefix
 matches. The 90 RGBA frames and EOF still come from the actual codec.
+Recent QA binaries emit `QA_MOVIE0_READ_POLLS` after the decoder delivers
+90 frames and a successful end-of-file read. With `--match-movie-polls` the
+R100 CPU runner saves these observed indices and checks them against the next
+decoder run. Audio can finish later. Compare the initial random state and
+first gameplay update as well when establishing reproducibility.
 
 ## Inspect original T32 uploads
 
