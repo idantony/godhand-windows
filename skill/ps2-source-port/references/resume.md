@@ -6,6 +6,19 @@ Use the lead worktree at `.work/worktrees/r200-entry-wave-checkpoint`.
 Read the first section of `docs/PROGRESS.md` for the current public results.
 Check the live commit and its receipts before continuing a replay.
 
+In `.work/verification/registered-counter-945703c-dec02` the R100 CPU and
+Direct3D builds match through 589 player updates. At tick 2336 actor 20
+recovers to 37 HP and enters state 6900. Its movement handler stops at
+0023AFD8 before completing the tick. The device presented 2,195 scene frames.
+The same source passed 417 native checks with audio, codec and both reference
+WAVs enabled. See `native-with-media.json` and `device-r100-471/HANDOFF.md`.
+In R101, the eb1c93e carrier starts a nonzero XAudio2 buffer at 2178 and
+reaches 2705D8 at 2182. The separate ordinary R101 retry check at cf0be5d
+recovered 100 HP, moved 3.198 units, then closed with its three files intact.
+The dedicated R102 branch 4410402 completed the previous blocked charge at
+2281 and reached 2315 on the same input with recorded movie polling. See
+`.work/verification/r102-224090-dec02/HANDOFF.md` for the two pinned runs.
+
 The private case `.work/verification/retained-hit-and-registered-turn-bfedbaf-dec02`
 contains both archived executables. R100 on CPU and Direct3D enters at 475
 and matches 552 player updates. The hit on actor 19 completes at 2251.

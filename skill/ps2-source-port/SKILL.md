@@ -448,4 +448,7 @@ identical across revisions.
 During an iteration, build the executable needed by the upcoming test. In the
 God Hand project, `tools/build-project.py --only startup-cpu-qa` selects one
 inspection target and keeps the shared object cache and standard build directory.
-Use the complete build when verifying a milestone.
+For a focused native check, use `--only native-tests --focus TEST` to select
+the standard test directory and cache. A clean committed checkout can be
+frozen with `tools/freeze-source.py --clean-git-head --destination PATH`.
+Compare the source and the executable receipts before reusing an archived run.
