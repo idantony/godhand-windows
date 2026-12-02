@@ -1317,6 +1317,34 @@ static int r200_attack_sequence(const gh_enemy202_move *s,const uint8_t **effect
 
 static int r100_stamp19_om307_reaction(const gh_enemy_entry *,const uint8_t *);
 
+/* Actual Square Take on R100 stamp8 reaches the ordinary 24C3C8 front
+ * reaction. Object202 retains EM02 with MD occurrence0 for dependency200. */
+static int r100_stamp8_square_front(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_motion *motion=s->runtime.motion;
+    const uint32_t power=word(p+0x17b4);
+    if(!s->enemy||entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion||!entry->published||
+       !entry->b.work||entry->b.work->room!=0x100||s->dispatch_pc!=0x24c0f0||
+       entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x200||
+       entry->request.entry_number!=8||entry->request.appearance!=5||
+       entry->object.view.bytes!=p||entry->object.view.size<0x1944||
+       entry->object.view.original_vtable214!=0x4479c8||word(p+0x214)!=0x4479c8||
+       half(p+0x2fe)!=0x202||word(p+0x564)!=0x200||half(p+0x640)!=8||
+       p[0x1650]!=5||word(p+0x16c4)||!positive_hp(p)||(power!=3&&power!=4&&power!=6)||
+       half(p+0x2f4)!=0x0001||p[0x2f6]>1||p[0x2f7])return 0;
+    const gh_object_view *resource=&entry->resource;
+    const gh_actor_model *model=&entry->initialize.model.model;
+    gh_bundle_entry md;
+    return resource->kind==0x202&&resource->bytes&&resource->file_extent_known&&
+        resource->file_extent<=resource->size&&resource->file_extent>=0x784&&
+        motion->b.resource==resource->bytes&&motion->b.resource_bytes==resource->file_extent&&
+        motion->b.model==model&&motion->b.work==entry->b.work&&model->work==entry->b.work&&
+        model->native_identity==model&&model->root.bytes==p&&
+        !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",0,&md)&&
+        model->script.bytes==md.bytes&&model->script.size==md.size;
+}
+
 static int r100_om307_md1_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -13468,7 +13496,31 @@ rear_reaction:
         int ended;
         gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,
             *runtime->bindings->canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
-        if(status)return stop(s,pc?pc:0x157c18,status);
+        if(status){
+#ifdef GH_NATIVE_STARTUP_QA
+            if(!triangle&&r100_stamp8_square_front(s,p)){
+                fprintf(stderr,"QA_R100_STAMP8_SQUARE_SAMPLE {\"clock\":%u,\"state\":%u,"
+                    "\"flags434\":%u,\"begin_flags\":%u,\"mirror17c3\":%u,"
+                    "\"step_stage\":%u,\"sequence_stage\":%u,\"sequence_index\":%u,"
+                    "\"sequence_pending\":%u,\"sequence_flags\":%u,\"motion_offset\":%zu,"
+                    "\"sequence_offset\":%zu,\"frames\":%u,\"tracks\":%u,\"header_flags\":%u,"
+                    "\"start_bits\":%u,\"blend_frames\":%u,\"motion_flags\":%u,"
+                    "\"canonical_md0\":%u,\"bound\":%u,\"complete\":%u,\"sequence_valid\":%u,"
+                    "\"model_ready\":%u,\"parts_ready\":%u,\"part_count\":%u,"
+                    "\"rate_bits\":%u,\"actor_rate_bits\":%u,"
+                    "\"mt_index\":%u,\"pc\":\"%08X\",\"status\":%u}\n",
+                    word((const uint8_t *)work+0x210),word(p+0x2f4),half(p+0x434),
+                    gh_actor_motion_begin_flags(&motion->b),p[0x17c3],motion->step_stage,
+                    motion->sequence_stage,motion->sequence_index,motion->sequence_pending,half(p+0x3ac),
+                    motion->motion.offset,motion->sequence_offset,motion->motion.frames,motion->motion.count,
+                    motion->motion.flags,motion->start_frame_bits,motion->blend_frames,motion->flags,1u,
+                    motion->bound,motion->complete,motion->sequence_valid,motion->b.model->ready,
+                    motion->b.model->parts_ready,motion->b.model->part_count,
+                    bits(*runtime->bindings->canonical_rate),word(p+0x5a8),init->random.index,pc,(unsigned)status);
+            }
+#endif
+            return stop(s,pc?pc:0x157c18,status);
+        }
         s->state1_phase=ended?13:14;
     }
     if(s->state1_phase==13){
@@ -15369,7 +15421,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int om307_fall=r100_stamp19_om307_reaction(entry,p)&&p[0x2f5]==0x0a&&p[0x2f6]<=3&&!p[0x2f7];
         const int om307_landing=r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7];
-        if(!(om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
+        const int stamp8_square=r100_stamp8_square_front(s,p);
+        if(!(stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
             r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
               r102_east_em27(work,p)||r102_area11_em02(work,p))&&p[0x2f5]==0)||
