@@ -45,7 +45,23 @@ static gh_actor_motion_status release_effect(void*ctx,const gh_title_player_view
  unsigned slot=0;gh_effect_status e=gh_game_effect_release_00306200(&b->effects,actor,kind,mode,f,&slot);if(e)return GH_ACTOR_MOTION_CALLEE;C(b->completed<8);b->kinds[b->completed]=kind;b->modes[b->completed++]=mode;return GH_ACTOR_MOTION_OK;}
 
 typedef struct {unsigned calls,completed;int block_second;int16_t expected;const gh_actor_model*model;uint32_t handles[8];} sound_observer;
-static gh_actor_motion_status sound_fixture(void*o,const gh_motion_sound_request*r,uint32_t*handle,uint32_t*f){sound_observer*s=o;s->calls++;C(r->model==s->model&&r->actor==&s->model->root&&!r->other_actor&&!r->part&&r->bank==0&&r->program==s->expected&&!r->argument7&&!r->argument8);if(s->calls==2&&s->block_second){s->block_second=0;*f=0x2cdd18;return GH_ACTOR_MOTION_UNSUPPORTED;}*handle=s->completed?100+s->completed:0;s->handles[s->completed++]=*handle;return GH_ACTOR_MOTION_OK;}
+static gh_actor_motion_status sound_fixture(void*o,const gh_motion_sound_request*r,uint32_t*handle,uint32_t*f){sound_observer*s=o;
+ static int proof_checked;
+ if(!proof_checked){
+  gh_sequence_sound_proof proof;
+  C(gh_actor_motion_sequence_sound_proof(r,&proof));
+  C(proof.model==r->model&&proof.source_program==0x1e);
+  gh_motion_sound_request copy=*r;C(!gh_actor_motion_sequence_sound_proof(&copy,&proof));
+  gh_actor_motion *motion=(gh_actor_motion *)r->sequence_owner;
+  gh_actor_motion clone=*motion;clone.pending_sound.sequence_owner=&clone;
+  C(!gh_actor_motion_sequence_sound_proof(&clone.pending_sound,&proof));
+  size_t bytes=motion->b.resource_bytes;motion->b.resource_bytes=motion->sequence_offset+16;
+  C(!gh_actor_motion_sequence_sound_proof(r,&proof));motion->b.resource_bytes=bytes;
+  const uint8_t *script=r->model->script.bytes;r->model->script.bytes=script+1;
+  C(!gh_actor_motion_sequence_sound_proof(r,&proof));r->model->script.bytes=script;
+  C(gh_actor_motion_sequence_sound_proof(r,&proof));proof_checked=1;
+ }
+ s->calls++;C(r->model==s->model&&r->actor==&s->model->root&&!r->other_actor&&!r->part&&r->bank==0&&r->program==s->expected&&!r->argument7&&!r->argument8);if(s->calls==2&&s->block_second){s->block_second=0;*f=0x2cdd18;return GH_ACTOR_MOTION_UNSUPPORTED;}*handle=s->completed?100+s->completed:0;s->handles[s->completed++]=*handle;return GH_ACTOR_MOTION_OK;}
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));sequence_effect_fixture(d);size_t rn,n,cn;uint8_t*r=load(d,"st1/r100.dat",&rn),*data=load(d,"pl/pl00.dat",&n),*core=load(d,"etc/core.dat",&cn);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));gh_disc_close(d);
  gh_bundle room,bundle;gh_bundle_entry md,texture;C(!gh_bundle_open(r,rn,&room)&&!gh_bundle_open(data,n,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&texture));gh_heap*heap;C(!gh_heap_create(16*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view view;C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&view));gh_boot_work work={0};gh_actor_model model={0};int original;C(gh_actor_model_initialize_00149738(&model,&view,&work,&pools,&md,&texture,0,0,GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready);
  gh_game_effects*effects=calloc(1,sizeof(*effects));uint8_t*a=calloc(1,0x100180),*b=calloc(1,0x26060);C(a&&b&&effects&&!gh_game_effects_initialize_00305a68(effects,a,0x100180,b,0x26060,core,cn,&room));bridge observer={.effects={.effects=effects,.esp=a,.esp_bytes=0x100180,.emitters=b,.emitter_bytes=0x26060}};gh_motion_ik_globals globals={0};C(!gh_motion_ik_globals_from_elf(&globals,elf,en));gh_actor_motion current={0};gh_actor_motion_bindings bindings={.model=&model,.resource=data,.resource_bytes=n,.work=&work,.effect=release_effect,.context=&observer,.ik_globals=&globals};size_t motion=rd(data+0x28),seq=rd(data+0x2c);
