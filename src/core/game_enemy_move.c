@@ -4074,6 +4074,11 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,work->room);
     const int r200_turn=gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)&&
         motion->b.work==work&&registered_motion(&s->runtime);
+    /* 214298 selects by runtime emNo; registration authenticates the original
+     * request, model and resource, including dependency200 -> runtime227. */
+    const int em27=word(p+0x564)==0x227;
+    if(em27&&!registered_motion(&s->runtime))
+        return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
     if(!s->substate67_stage){
         if(p[0x2f6]==0)s->substate67_stage=54;
@@ -4100,8 +4105,6 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
             size_t offset;
             switch(word(p+0x564)){
             case 0x227:
-                if(!r102_east_em27(work,p)&&!r101_arena_em27(work,p))
-                    return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
                 /* Original 4359DC/435BDC select the default turn rows. */
                 offset=positive?0xe4:0xdc;
                 break;
@@ -4145,7 +4148,7 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
                 return stop(s,0x2146a8,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+offset),word(resource->bytes+offset+4),
-                0,5,p[0x17c3]?2:0,!boss&&!r104&&!r102_east_em27(work,p)&&!r101_arena_em27(work,p)&&word(p+0x564)!=0x201);
+                0,5,p[0x17c3]?2:0,!boss&&!r104&&word(p+0x564)!=0x201);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

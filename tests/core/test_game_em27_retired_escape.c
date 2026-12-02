@@ -9,6 +9,7 @@
 #include "game_enemy_request.h"
 #include "game_enemy_move.h"
 #include "game_actor_sequence.h"
+#include "game_player_targets.h"
 #include "game_camera_envelope.h"
 #include "game_world_light.h"
 #include "game_ray_static.h"
@@ -67,6 +68,15 @@ static void stamp9_6b_reject_fixture(gh_enemy_actor *e,const gh_title_player_vie
  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,e,player,elf,n);
  C(status&&word(a+0x2f4)==state&&word(a+0x16d0)==flags&&!memcmp(&random,&e->entry.b.init->random,sizeof(random)));
  printf("REJECT %s status=%d pc=%08x no-state-or-RNG-change\n",label,status,move.frontier);
+}
+typedef struct {unsigned sentinel_calls;int pause;} turn_release_probe;
+static gh_actor_motion_status turn_release(void *context,const gh_title_player_view *actor,
+ int32_t kind,uint32_t mode,uint32_t *pc)
+{
+ turn_release_probe *probe=context;C(actor&&actor->bytes);
+ if(kind==321){C(mode==2);++probe->sentinel_calls;
+  if(probe->pause){*pc=0x306200;return GH_ACTOR_MOTION_UNSUPPORTED;}}
+ *pc=0;return GH_ACTOR_MOTION_OK;
 }
 /* Reuse this fixture's already loaded R101 EMS, model, pools and owner.
  * Only this unit-test continuation selects 6B; the gameplay replay remains raw input. */
@@ -142,6 +152,65 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
 
  live.enemy202->motion.motion.b.sound=saved_binding.sound;
  live.enemy202->motion.motion.b.sound_context=saved_binding.sound_context;
+ /* Original 214298: same registered stamp9 resource, both turn signs and
+  * 276468 mirror choices. No room/stamp override is used by the caller. */
+ for(unsigned mirror=0;mirror<2;mirror++)for(unsigned direction=0;direction<2;direction++){
+  put(a+0x2f4,0x01000800);a[0x17c3]=(uint8_t)mirror;put(a+0x104,0);
+  float from[3],dest[3],turn;memcpy(from,actor->view.alias_f0,12);memcpy(dest,from,12);
+  dest[0]+=direction?1.0f:-1.0f;dest[2]+=1.0f;memcpy(a+0x16a0,dest,12);
+  C(!gh_player_target_angle_002da038(elf,elfBytes,from,dest,0,3.14159274f,&turn,&pc));
+  const size_t row=((turn>0)^mirror)?0xe4:0xdc;
+  gh_motion_view clip;C(!gh_motion_open_mtb3(candidate->entry.resource.bytes,
+     candidate->entry.resource.file_extent,word(candidate->entry.resource.bytes+row),&clip));
+  if(!mirror&&!direction){
+   /* The registered contract rejects bad resource/work/model before a call. */
+   for(unsigned bad=0;bad<3;bad++){
+    gh_actor_motion_bindings good=candidate->motion.motion.b;
+    gh_boot_work foreign_work=*work;gh_actor_model foreign_model=*live.model;
+    if(bad==0)candidate->motion.motion.b.resource++;
+    if(bad==1)candidate->motion.motion.b.work=&foreign_work;
+    if(bad==2)candidate->motion.motion.b.model=&foreign_model;
+    gh_enemy202_move rejected={.stage=10,.pending_ai_pc=0x214298};
+    gh_game_mt rng=init->random;
+    gh_actor_motion_status rejected_status=gh_enemy202_move_00208be0(&rejected,candidate,&player.view,elf,elfBytes);
+    C(rejected_status&&rejected.frontier==0x214298&&!rejected.substate67_motion.active&&a[0x2f6]==0);
+    C(!memcmp(&rng,&init->random,sizeof(rng)));candidate->motion.motion.b=good;
+   }
+  }
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x214298};
+  turn_release_probe release={.pause=1};
+  gh_actor_motion_bindings release_binding=candidate->motion.motion.b;
+  size_t sequence_count=candidate->motion.motion.sequence_valid?
+      (size_t)(candidate->motion.motion.b.resource[candidate->motion.motion.sequence_offset+0x16]|
+      (unsigned)candidate->motion.motion.b.resource[candidate->motion.motion.sequence_offset+0x17]<<8):0;
+  if(!mirror&&!direction){
+   candidate->motion.motion.b.effect=turn_release;candidate->motion.motion.b.context=&release;
+   a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+   status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+   C(status&&move.frontier==0x306200&&move.substate67_motion.active&&
+     !move.substate67_motion.complete&&move.substate67_motion.index==sequence_count&&
+     move.substate67_motion.stage==1&&!a[0x2f6]&&release.sentinel_calls==1);
+   release.pause=0;
+  }
+  status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  printf("TURN mirror%u sign%u status%d pc%08x stage%u row%zx release%u complete%u phase%u\n",
+      mirror,direction,status,move.frontier,move.substate67_stage,row,
+      move.substate67_motion.release_previous,move.substate67_motion.complete,a[0x2f6]);
+  C(move.substate67_motion.complete&&move.substate67_motion.release_previous==1&&a[0x2f6]==1);
+  C(move.substate67_motion.motion_offset==word(candidate->entry.resource.bytes+row)&&
+    move.substate67_motion.candidate_offset==word(candidate->entry.resource.bytes+row+4)&&
+    move.substate67_motion.flags==(mirror?2:0)&&move.substate67_motion.blend_frames==5&&
+    !move.substate67_motion.start_frame_bits);
+  gh_actor_motion after=candidate->motion.motion;gh_game_mt rng=init->random;
+  C(!gh_actor_motion_call_step_002a8578(&move.substate67_motion));
+  C(!memcmp(&after,&candidate->motion.motion,sizeof(after))&&!memcmp(&rng,&init->random,sizeof(rng)));
+  C(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x26ef60&&move.substate67_stage==8);
+  if(!mirror&&!direction){
+   C(release.sentinel_calls==2&&a[0x570]==255&&a[0x571]==255);
+   candidate->motion.motion.b.effect=release_binding.effect;
+   candidate->motion.motion.b.context=release_binding.context;
+  }
+ }
  init->active_camera=previous_camera;
  free(player_bytes);
 }
