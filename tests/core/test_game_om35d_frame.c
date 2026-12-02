@@ -25,7 +25,29 @@ static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state
  C(!gh_om_frame_bind_environment(&state,&env)&&!gh_om_frame_bind_runtime(&state,&runtime));gh_object_step_status e=gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);if(e)fprintf(stderr,"35D status%d pc%08X phase%u special%u\n",e,pc,state.phase,state.special_phase);C(!e&&state.complete&&p[0x2f6]==1&&!memcmp(&random,&init->random,sizeof(random)));C(fegetround()==rounding&&fetestexcept(FE_ALL_EXCEPT)==flags);C(w(p+0x5a8)==0x3f800000&&w(p+0x444)==0x3f800000);C(!memcmp(p+0x490,o->view.alias_f0,12));uint8_t before[0xb00];memcpy(before,p,sizeof(before));C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&!memcmp(before,p,sizeof(before)));C(!gh_om_frame_next_call(&state));p[0x2f5]=1;C(gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x1af630);p[0x2f5]=0;
  /* Genuine close-player branch consumes exactly one SAME MT word. */
  memcpy(player->alias_f0,o->view.alias_f0,12);p[0x2f6]=0;gh_game_mt expected=init->random;uint32_t raw;C(!gh_game_mt_next_0030f348(&expected,&raw));uint32_t ub=gh_frame_unit_bits_0030f518_word(raw);float unit;memcpy(&unit,&ub,4);unsigned selected=unit<=.33f?1:unit<=.66f?2:3;
- C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&state.complete&&p[0x2f6]==2&&w(p+0x980)==selected&&!memcmp(&expected,&init->random,sizeof(expected)));C(!gh_om_frame_next_call(&state));C(gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x1af230);C(!memcmp(&expected,&init->random,sizeof(expected)));
+ C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&state.complete&&p[0x2f6]==2&&w(p+0x980)==selected&&!memcmp(&expected,&init->random,sizeof(expected)));C(!gh_om_frame_next_call(&state));
+ /* Same registered descriptor serves the original countdown in any room. */
+ const int16_t rooms[]={0x100,0x101,0x200};const int16_t saved_room=work->room;
+ for(unsigned room=0;room<3;room++){
+  work->room=rooms[room];
+  for(unsigned boundary=0;boundary<3;boundary++){
+   float at[3];memcpy(at,o->view.alias_f0,12);at[boundary==2?1:0]+=boundary==0?4.999f:5.0f;
+   memcpy(player->alias_f0,at,12);p[0x2f6]=2;p[0x2f7]=7;
+   memcpy(p+0x984,&(uint16_t){300},2);
+   C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&state.complete&&
+     p[0x2f6]==(boundary==0?2:1)&&p[0x2f7]==(boundary==0?7:0)&&
+     (w(p+0x984)&0xffffu)==299&&w(p+0x980)==selected&&!memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy(before,p,sizeof(before));C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&!memcmp(before,p,sizeof(before)));
+   C(!gh_om_frame_next_call(&state));
+  }
+ }
+ work->room=saved_room;memcpy(player->alias_f0,o->view.alias_f0,12);p[0x2f6]=2;
+ memcpy(p+0x984,&(uint16_t){1},2);
+ C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&state.complete&&!(w(p+0x984)&0xffffu));
+ C(!gh_om_frame_next_call(&state));
+ for(unsigned retry=0;retry<2;retry++)C(gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x1c6898&&
+   p[0x2f6]==2&&!(w(p+0x984)&0xffffu)&&!p[0xaf0]&&!w(p+0xaf4)&&!memcmp(&expected,&init->random,sizeof(expected)));
+ printf("PASS registered OM35D descriptor countdown3rooms/full3D boundary25,one decrement/idempotent/noMT,1->0 then strict1C6898 retry\n");
  }C(count==1);
 }
 
