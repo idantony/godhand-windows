@@ -14,7 +14,8 @@ static gh_voice_status f6_environment(void *context,const float position[4],int 
   .listener_matrix_d0={0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000}};
  *pc=0;return GH_VOICE_OK;
 }
-static void check_default_deflect(const char *iso)
+#include "default_deflect_forced45_fixture.inc"
+static void check_default_deflect(const char *iso,const char *mt_path)
 {
  gh_disc *disc;C(!gh_disc_open(iso,&disc));size_t rn,en;
  uint8_t *room=load(disc,"st1/r100.dat",&rn),*resource=load(disc,"em/em02.dat",&en);
@@ -62,6 +63,7 @@ static void check_default_deflect(const char *iso)
  /* A caller at the unadapted decision remains stopped before any RNG draw or phase edit. */
  raw[0x2f6]=1;call=(gh_enemy202_move){.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x23d7d0,.substate67_stage=107};
  C(gh_enemy202_move_00208be0(&call,enemy,&player,NULL,0)==GH_ACTOR_MOTION_UNSUPPORTED&&call.frontier==0x26ee40&&!memcmp(&random,&init->random,sizeof(random))&&raw[0x2f6]==1);
+ check_default_deflect_forced45(disc,enemy,&player,mt_path);
  /* Real CORE descriptor/decoder through the pending API. A non-device token
   * is never updated/submitted; abort releases only the pending PCM borrow. */
  size_t ses_bytes;uint8_t *ses=load(disc,"se/core.ses",&ses_bytes);

@@ -82,3 +82,49 @@ original SES/ADPCM, ADSR and resampler. It records4452 raw frames and19400
 rendered frames, validates sample-tamper retry without duplicate submission or
 MT changes, and15 invalid contexts. Transport capture does not prove sound
 played on a device. Ordinary1860 progression still needs a later real rerun.
+
+## Observed default forced45 early return
+
+A fail-only observation of the same9061eb2 ordinary route identified the real
+1865 owner/model, heat1/save1C54,6F/phase1, no weapon, close nonrear target
+and probe17B9=0. The captured complete MT(index612) produces2379323084,
+whose low2bits select forced268068. That service selects45/variant0 and
+returns before the normal heat/dependency fallback or another draw.
+
+The native adapter admits only this verified registered-owner/field profile
+and initial MT outcome. Admission checks a copy; unsupported cases retain the
+pre-decision26EE40 frontier with no committed state/MT. The admitted prefix
+sets17CA30 and16DC0, commits exactly one MT, then reuses the existing forced
+service. Its early return skips the fallback and root rotation/translation.
+An invocation tag retains pending forced service/body-tail retries after actor
+state has changed to4500; it is not an actor phase byte. The tag cannot bypass
+model/entry/resource ownership checks. Other normal suffixes remain guarded.
+
+The real registered EM03 fixture accepts an optional third argument to
+`test_game_enemy_motion.exe`: a private2500-byte little-endian gh_game_mt
+snapshot(words624 then index). Standard focused runs use a deterministic seed.
+Both verify the exact prefix, original timer/no shared-manager rewrite, single
+draw, candidate/variant and untouched root pose. Deliberate forced-service and
+body-tail failures test retry without another draw or timer replay;21 unsupported
+profiles retain the old boundary. Complete ordinary progress remains a separate
+zero-argument keyboard acceptance with the unchanged planned1867 close.
+
+### Registered normal state45 continuation
+
+The next ordinary frontier at232500 is the real EM03 state45 dispatch. The
+pinned ELF dependency slot439AF4 selects232648: fixed power20, shape2, Give37,
+targetFFFFFFFF/cue0 and row6F4 (EM02 motion2A7AC0, normal SEQ2A9840). It does
+not use the existing EM0A row8F0/Give42 parameters or draw another MT word.
+The adapter connects this case to the existing motion, SEQ and Give services
+only for the registered EM03 resource owner, unarmed variant0 and measured
+heat1 profile. Other profiles retain the original232500 boundary. The original
+state45 terminal path chooses its successor directly, without the separate
+default-attack Devil override.
+
+The existing registered-wide fixture now also creates the actual R100 EM03
+entry through the production room request/factory. Its complete64-frame motion
+publishes two authored Give frames, submits four recording sound requests,
+returns to idle and leaves MT unchanged. Fourteen invalid owner/resource/state/
+heat cases, including repeat attempts, preserve state/MT and the old frontier.
+The existing EM0A fixture remains covered independently. These are native
+module checks; ordinary presentation and planned close require a separate run.
