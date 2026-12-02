@@ -1,6 +1,9 @@
 #include "game_actor_motion_call.h"
 #include "game_actor_motion_ik.h"
 #include "game_effect_release.h"
+#include "game_effect_create.h"
+#include "game_enemy_factory.h"
+#include "game_enemy_model.h"
 #include "disc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,11 +12,94 @@
 static uint32_t rd(const uint8_t*p){uint32_t x;memcpy(&x,p,4);return x;}
 static void wr(uint8_t*p,uint32_t x){memcpy(p,&x,4);}
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*b=malloc(*n);C(b&&!gh_disc_read(d,i,0,b,*n));return b;}
-typedef struct {gh_effect_release_bindings effects;unsigned calls,completed,block42,block53;int32_t kinds[8];uint32_t modes[8];} bridge;
-static gh_actor_motion_status release_effect(void*ctx,const gh_title_player_view*actor,int32_t kind,uint32_t mode,uint32_t*f){bridge*b=ctx;b->calls++;if((kind==42&&b->block42)||(kind==53&&b->block53)){if(kind==42)b->block42=0;else b->block53=0;*f=0x306200;return GH_ACTOR_MOTION_UNSUPPORTED;}
- unsigned slot=0;gh_effect_status e=gh_game_effect_release_00306200(&b->effects,actor,kind,mode,f,&slot);if(e)return GH_ACTOR_MOTION_CALLEE;C(b->completed<8);b->kinds[b->completed]=kind;b->modes[b->completed++]=mode;return GH_ACTOR_MOTION_OK;}
-int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,n,cn;uint8_t*r=load(d,"st1/r100.dat",&rn),*data=load(d,"pl/pl00.dat",&n),*core=load(d,"etc/core.dat",&cn);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));gh_disc_close(d);
- gh_bundle room,bundle;gh_bundle_entry md,texture;C(!gh_bundle_open(r,rn,&room)&&!gh_bundle_open(data,n,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&texture));gh_heap*heap;C(!gh_heap_create(16*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view view;C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&view));gh_boot_work work={0};gh_actor_model model={0};int original;C(gh_actor_model_initialize_00149738(&model,&view,&work,&pools,&md,&texture,0,0,GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready);
+typedef struct {gh_effect_release_bindings effects;unsigned calls,completed,block42,block53,block0;int32_t kinds[64];uint32_t modes[64];} bridge;
+static gh_actor_motion_status release_effect(void*ctx,const gh_title_player_view*actor,int32_t kind,uint32_t mode,uint32_t*f){bridge*b=ctx;b->calls++;if((kind==42&&b->block42)||(kind==53&&b->block53)||(!kind&&b->block0)){if(kind==42)b->block42=0;else if(kind==53)b->block53=0;else b->block0=0;*f=0x306200;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ unsigned slot=0;gh_effect_status e=gh_game_effect_release_00306200(&b->effects,actor,kind,mode,f,&slot);if(e)return GH_ACTOR_MOTION_CALLEE;C(b->completed<64);b->kinds[b->completed]=kind;b->modes[b->completed++]=mode;return GH_ACTOR_MOTION_OK;}
+static unsigned attack_emitters(gh_game_effects *effects,int stopped)
+{
+ unsigned count=0;for(unsigned i=0;i<256;++i){gh_effect_emitter_view v;
+  if(!gh_effect_create_emitter_at(effects,i,&v)&&v.initialized&&gh_effect_stamp19_attack_part_is_bound(&v))
+   count+=(unsigned)(!!(rd(v.payload+0x114)&0x40000000u)==stopped);}
+ return count;
+}
+static void em02_call(const gh_bundle *room,const uint8_t *data,size_t n,const uint8_t *core,size_t cn,
+ const uint8_t *elf,size_t en)
+{
+ gh_bundle_entry md,tm;C(!gh_enemy_bundle_find(data,n,"MD",1,&md)&&!gh_enemy_bundle_find(data,n,"TM3",1,&tm));
+ for(unsigned mirror=0;mirror<2;++mirror)for(unsigned skip=0;skip<2;++skip){
+  gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(16*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,room,heap));
+  uint8_t raw[GH_EM202_BYTES]={0};gh_title_player_view view;C(!gh_enemy202_construct_00201fa0(raw,sizeof(raw),&view));
+  wr(raw+0x2fc,0x02020000);wr(raw+0x564,0x203);raw[0x640]=19;raw[0x641]=0;
+  wr(raw+0x2f4,0x00011500);wr(raw+0x16c4,0);raw[0x1650]=0;raw[0x570]=raw[0x571]=255;
+  gh_boot_work work={.room=0x100};gh_actor_model model={0};int original;
+  C(gh_actor_model_initialize_00149738(&model,&view,&work,&pools,&md,&tm,0,0,GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready);
+  gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,en));
+  gh_game_effects *effects=calloc(1,sizeof(*effects));uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+  C(effects&&esp&&emit&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,cn,room));
+  bridge observer={.effects={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060,
+    .actor_match=gh_effect_create_actor_match,.context=effects}};
+  gh_actor_motion_bindings b={.model=&model,.resource=data,.resource_bytes=n,.work=&work,.ik_globals=&ik,.effect=release_effect,.context=&observer};
+  gh_actor_motion current={0};const size_t old_motion=rd(data+0x6b0),old_seq=rd(data+0x6b4);
+  C(!gh_actor_motion_begin_002a8578(&current,&b,old_motion,old_seq,0)&&current.sequence_valid);
+  unsigned kind0=0;const unsigned table=data[old_seq+0x14]|(unsigned)data[old_seq+0x15]<<8;
+  const unsigned count=data[old_seq+0x16]|(unsigned)data[old_seq+0x17]<<8;
+  for(unsigned i=0;i<count;++i)kind0+=(unsigned)!rd(data+old_seq+table+i*12);C(kind0);
+  gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,123);
+  gh_effect_create_request request={.bank=0x58,.index=0x2d,.actor=&model.root,.selector=-1};gh_effect_create_call create={0};
+  gh_effect_create_bindings eb={.storage=observer.effects,.work=&work,.random=&random,.model=&model};
+  C(!gh_effect_create_actor_sequence_in_room_0014fb48(&create,&request,0x3f800000,&work)&&!gh_game_effect_create_00306528(&create,&eb)&&create.complete);
+  const unsigned live=attack_emitters(effects,0);C(live==4&&!attack_emitters(effects,1));const gh_game_mt before=random;
+  wr(raw+0x2f4,0x00020a01);raw[0x17c3]=(uint8_t)mirror;wr(raw+0x548,0x0006004a);
+  const size_t motion=rd(data+0x630),seq=rd(data+0x634);gh_actor_motion_call call={0};
+  observer.block0=1;const unsigned attempts=observer.calls;
+  C(!gh_actor_motion_call_open_parameters_002a8578(&call,&current,&b,motion,seq,0,0,(uint16_t)(mirror*2),!skip));
+  if(skip){
+   C(!gh_actor_motion_call_step_002a8578(&call)&&call.complete&&observer.calls==attempts&&attack_emitters(effects,0)==live);
+  }else{
+   C(gh_actor_motion_call_step_002a8578(&call)==GH_ACTOR_MOTION_UNSUPPORTED&&call.frontier==0x306200&&
+    !call.complete&&current.sequence_valid&&current.sequence_offset==old_seq&&current.motion.offset==old_motion&&
+    attack_emitters(effects,0)==live&&!attack_emitters(effects,1));
+   C(!gh_actor_motion_call_step_002a8578(&call)&&call.complete&&!attack_emitters(effects,0)&&attack_emitters(effects,1)==live);
+  }
+  C(current.complete&&current.sequence_valid&&current.sequence_offset==seq&&current.motion.offset==motion&&
+    current.flags==mirror*2&&raw[0x434]==mirror*2&&!rd(raw+0x438)&&!rd(raw+0x43c)&&
+    rd(raw+0x548)==0x0006004a&&!memcmp(&before,&random,sizeof(before)));
+  unsigned complete_calls=observer.calls;wr(raw+0x430,0x40e00000);
+  C(!gh_actor_motion_call_step_002a8578(&call)&&observer.calls==complete_calls&&rd(raw+0x430)==0x40e00000);
+  if(mirror&&!skip){
+   uint8_t saved[GH_EM202_BYTES];memcpy(saved,raw,sizeof(saved));
+   for(unsigned negative=0;negative<18;++negative){
+    memcpy(raw,saved,sizeof(saved));gh_actor_motion_bindings next=b;size_t m=motion,q=seq;uint32_t start=0,blend=0;uint16_t flags=2;
+    model.native_identity=&model;model.root.original_vtable214=0x4479c8;model.script.bytes=md.bytes;
+    if(negative==0)work.room=0x101;if(negative==1)raw[0x640]=18;if(negative==2)wr(raw+0x564,0x200);
+    if(negative==3)raw[0x1650]=5;if(negative==4)wr(raw+0x16c4,6);if(negative==5)raw[0x2f6]=1;
+    if(negative==6)raw[0x2f7]=1;if(negative==7)raw[0x17c3]=0;if(negative==8)flags=0x42;
+    if(negative==9)blend=1;if(negative==10)start=0x3f800000;if(negative==11)q=SIZE_MAX;
+    if(negative==12)m=rd(data+0x628);if(negative==13)model.native_identity=NULL;
+    if(negative==14)model.root.original_vtable214=0;if(negative==15)wr(raw+0x214,0);
+    if(negative==16)model.script.bytes=md.bytes+4;if(negative==17)wr(raw+0x2fc,0x02010000);
+    gh_actor_motion_call denied={0};C(gh_actor_motion_call_open_parameters_002a8578(&denied,&current,&next,m,q,start,blend,flags,1)&&
+      !denied.active&&observer.calls==complete_calls&&current.sequence_offset==seq&&rd(raw+0x430)==0x40e00000);
+    work.room=0x100;
+   }
+   memcpy(raw,saved,sizeof(saved));model.native_identity=&model;model.root.original_vtable214=0x4479c8;model.script.bytes=md.bytes;
+   /* The same original276468 mirror2 is already required in phase0,
+    * whose blend3 still captures real same-part matrices and IK globals. */
+   wr(raw+0x2f4,0x00000a01);gh_actor_motion_call opening={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&opening,&current,&b,rd(data+0x628),rd(data+0x62c),0,3,2,1)&&
+     !gh_actor_motion_call_step_002a8578(&opening)&&opening.complete&&current.flags==2&&
+     rd(raw+0x438)==0x40400000&&rd(raw+0x43c)==0x40400000&&!memcmp(&before,&random,sizeof(before)));
+  }
+  /* End this isolated effects owner after proving the actual stop requests;
+   * this is host teardown, not a claim that asynchronous ESTs were freed. */
+  gh_effect_create_forget_on_owner_destroy(effects);
+  C(!gh_actor_model_release(&model)&&!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));
+  free(effects);free(esp);free(emit);
+ }
+ puts("PASS real EM02 MD1 rows628/630 mirror0+1: old authored SEQ and4 real58:2D EST stop requests, unavailable release retries once, C0 retainsEST control, zero-blend keepsmirror2, positive3 blend,18 rejects, unchanged HP/MT");
+}
+int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,n,cn,emn;uint8_t*r=load(d,"st1/r100.dat",&rn),*data=load(d,"pl/pl00.dat",&n),*core=load(d,"etc/core.dat",&cn);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en),*em=load(d,"em/em02.dat",&emn);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));gh_disc_close(d);
+ gh_bundle room,bundle;gh_bundle_entry md,texture;C(!gh_bundle_open(r,rn,&room)&&!gh_bundle_open(data,n,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&texture));em02_call(&room,em,emn,core,cn,elf,en);free(em);gh_heap*heap;C(!gh_heap_create(16*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view view;C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&view));gh_boot_work work={0};gh_actor_model model={0};int original;C(gh_actor_model_initialize_00149738(&model,&view,&work,&pools,&md,&texture,0,0,GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready);
  gh_game_effects*effects=calloc(1,sizeof(*effects));uint8_t*a=calloc(1,0x100180),*b=calloc(1,0x26060);C(a&&b&&effects&&!gh_game_effects_initialize_00305a68(effects,a,0x100180,b,0x26060,core,cn,&room));bridge observer={.effects={.effects=effects,.esp=a,.esp_bytes=0x100180,.emitters=b,.emitter_bytes=0x26060}};gh_motion_ik_globals globals={0};C(!gh_motion_ik_globals_from_elf(&globals,elf,en));gh_actor_motion current={0};gh_actor_motion_bindings bindings={.model=&model,.resource=data,.resource_bytes=n,.work=&work,.effect=release_effect,.context=&observer,.ik_globals=&globals};size_t motion=rd(data+0x28),seq=rd(data+0x2c);
  C(!gh_actor_motion_begin_002a8578(&current,&bindings,motion,motion,0)&&current.complete&&!current.sequence_valid&&observer.completed==1); /* cold570kind0 realcold306200 scan */
  gh_actor_motion_call call={0};C(!gh_actor_motion_call_open_002a8578(&call,&current,&bindings,motion,seq,0));C(!gh_actor_motion_call_step_002a8578(&call)&&call.complete&&current.complete&&current.sequence_valid&&current.sequence_offset==seq);
