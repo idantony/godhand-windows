@@ -26,7 +26,8 @@ struct voice {
  const uint8_t *sequence_resource;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
- uint8_t sequence_player_deflect,sequence_landing_impact,sequence_em00_recovery;
+ uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery;
+ uint32_t sequence_recovery_dependency;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
  gh_se_attached_probe probe;void *probe_context;gh_se_attached_random random;void *random_context;
@@ -838,8 +839,8 @@ static int r103_paired_attack_voice_profile(const struct voice *v,int16_t bank,i
 }
 
 /* Resolve the live dependency bank for recovery cues and SEQ program 10. */
-/* The registered EM02 recovery motion carries one fixed EM00 cue in row 3E4. */
-static int em00_recovery_record(const gh_sequence_sound_proof *proof)
+/* The default recovery family carries the same fixed local cue in its own row3E4. */
+static int default_recovery_record(const gh_sequence_sound_proof *proof)
 {
  if(!proof||proof->source_bank!=1||proof->bank!=1||proof->source_program!=0x10||
     proof->program!=0x10||proof->variations||proof->source_flags||proof->record_index||
@@ -1150,15 +1151,15 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
        ((dependency==0x203&&stamp==30&&w(root->bytes+0x16c4)==2)||
         (dependency==0x202&&stamp==32&&!w(root->bytes+0x16c4)))&&
        h(root->bytes+0x2f4)==0x6c00&&root->bytes[0x2f6]==1;
-   const int captured_recovery=v->sequence_em00_recovery&&dependency==0x200&&v->requested_bank==bank;
+   const int captured_recovery=v->sequence_default_recovery&&dependency==v->sequence_recovery_dependency&&v->requested_bank==bank;
    if(!captured_recovery&&!r100&&!r100_west_em00&&!r100_west_patrol_em00&&!r100_armed_em02&&!west_wave&&!r101&&!r102&&!r102_at0b&&!r105_em00&&!r105_em03&&
       !r103_em00_voice_actor(v)&&!arena_em03)return 0;
   }
- }else if(v->combat_profile&&v->sequence_em00_recovery&&v->requested_bank==bank&&program==0x10){
+ }else if(v->combat_profile&&v->sequence_default_recovery&&v->requested_bank==bank&&program==0x10){
   /* 2CE488 returned the model borrow. Recheck the original PCM row on repitch. */
-  dependency=0x200;
+  dependency=v->sequence_recovery_dependency;
  }else if(!v->combat_profile||program==0x10)return 0;
- if(v->sequence_em00_recovery&&(w(p+8)!=0x255u||w(p+12)!=0x00200000u))return 0;
+ if(v->sequence_default_recovery&&(w(p+8)!=0x255u||w(p+12)!=0x00200000u))return 0;
  const unsigned alternate=program==0x0b;
  if(w(p+6)!=(dependency==0x227?0x0255022bu:0x0255022du)||h(p+0xe)!=0x20||
     w(p+0x14)!=0x005a0040||h(p+0x1a)!=100||
@@ -4630,14 +4631,16 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    if(v->sequence_core_ae||v->sequence_core_aa||v->sequence_core_a0||v->sequence_core_attack||v->sequence_core_turn||v->sequence_landing_impact)
     v->sequence_resource=origin->resource;
   }
-  if(resolved_origin&&part==-1&&program==0x10&&em00_recovery_record(origin)&&
+  if(resolved_origin&&part==-1&&program==0x10&&default_recovery_record(origin)&&
      gh_enemy_entry_model_is_registered(model)&&h(model->root.bytes+0x2fe)==0x202&&
-     w(model->root.bytes+0x564)==0x200&&w(model->root.bytes+0x2f4)==0x00016c00u){
+     (w(model->root.bytes+0x564)==0x200||w(model->root.bytes+0x564)==0x203)&&
+     w(model->root.bytes+0x2f4)==0x00016c00u){
    int32_t slot=-1;
    const gh_enemy_se_banks *banks=model->enemy_entry->b.banks;
    if(gh_enemy_se_banks_uses_registry(banks,s->registry)&&
-      !gh_enemy_se_resolve_002cb418(banks,0x200,&slot)&&slot==bank){
-    v->sequence_em00_recovery=1;
+      !gh_enemy_se_resolve_002cb418(banks,w(model->root.bytes+0x564),&slot)&&slot==bank){
+    v->sequence_default_recovery=1;
+    v->sequence_recovery_dependency=w(model->root.bytes+0x564);
     v->sequence_resource=origin->resource;
    }
   }
@@ -4677,8 +4680,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        (h(actor+0x2f4)==0x0600&&actor[0x2f6]==1));
   }
   gh_voice_status positioned=source_position(v,1);if(positioned){drop(s,(int)index,0);s->frontier=0x2cdd18;return positioned;}
- }else if(s->voices[index].sequence_em00_recovery&&
-          (!resolved_origin||!em00_recovery_record(origin)||origin->resource!=s->voices[index].sequence_resource)){
+ }else if(s->voices[index].sequence_default_recovery&&
+          (!resolved_origin||!default_recovery_record(origin)||origin->resource!=s->voices[index].sequence_resource)){
   /* The pending SEQ callback owns this reservation until it completes or aborts. */
   return unsupported(s,0x2cbf78);
  }
@@ -4743,6 +4746,32 @@ static void note_attached_failure(gh_se_voice_engine *s,gh_se_attached_failure f
   }
  }
  s->attached_failure=failure;
+}
+
+static void trace_sequence_sound_failure(const gh_motion_sound_request *request,
+ const gh_actor_model *model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,
+ unsigned claims,unsigned valid,unsigned resolved)
+{
+ const int saved_errno=errno;
+  const char *trace=getenv("GODHAND_TRACE_NATIVE_INPUT");
+  if(trace&&!strcmp(trace,"1")){
+   const gh_actor_motion *motion=request?request->sequence_owner:NULL;
+   if(!model||model->motion_owner!=motion)motion=NULL;
+   gh_frontier_json out={0};
+   gh_frontier_append(&out,"NATIVE_SEQUENCE_SOUND_STOP {\"bank\":%d,\"program\":%d,\"part\":%d,\"flags\":%u,\"delay\":%d,\"actor\":",bank,program,part,flags,delay);
+   gh_frontier_actor(&out,model?&model->root:NULL,0,0,1);
+   gh_frontier_append(&out,",\"claims_sequence\":%u,\"valid_sequence\":%u,\"resolved_origin\":%u",claims,valid,resolved);
+   gh_frontier_append(&out,",\"registered_entry\":%u,\"native_identity\":%u,\"surface\":%u,\"record_index\":%zu,\"record_words\":[%u,%u,%u],\"motion\":",
+       (unsigned)gh_enemy_entry_model_is_registered(model),(unsigned)(model&&model->native_identity==model),
+       request?request->sequence_surface:0,request?request->sequence_record_index:0,request?w(request->sequence_record):0,request?w(request->sequence_record+4):0,request?w(request->sequence_record+8):0);
+   if(motion)gh_frontier_append(&out,"{\"bound\":%u,\"complete\":%u,\"sequence_valid\":%u,\"stage\":%u,\"pending\":%u,\"owner_matches\":%u,\"request_matches\":%u,\"model_matches\":%u,\"work_matches\":%u,\"resource_bytes\":%zu,\"motion_offset\":%zu,\"sequence_offset\":%zu}",
+       motion->bound,motion->complete,motion->sequence_valid,motion->sequence_stage,motion->sequence_pending,
+       (unsigned)(model&&model->motion_owner==motion),(unsigned)(request==&motion->pending_sound),(unsigned)(motion->b.model==model),
+       (unsigned)(model&&motion->b.work==model->work),motion->b.resource_bytes,motion->motion.offset,motion->sequence_offset);
+   else gh_frontier_append(&out,"null");
+   gh_frontier_append(&out,"}\n");if(!out.failed)fputs(out.bytes,stderr);
+  }
+ errno=saved_errno;
 }
 
 static gh_voice_status request_attached_origin(gh_se_voice_engine *s,const void *owner,
@@ -4817,25 +4846,12 @@ gh_voice_status gh_se_voice_request_attached_sequence_resolved(gh_se_voice_engin
   unsupported(s,0x2cbf78);
   note_attached_failure(s,(gh_se_attached_failure){.flags=flags,.part_index=part,
       .delay=delay,.bank=bank,.program=program,.status=GH_VOICE_UNSUPPORTED},model);
-  const char *trace=getenv("GODHAND_TRACE_NATIVE_INPUT");
-  if(trace&&!strcmp(trace,"1")){
-   const gh_actor_motion *motion=request->sequence_owner;
-   gh_frontier_json out={0};
-   gh_frontier_append(&out,"NATIVE_SEQUENCE_SOUND_STOP {\"bank\":%d,\"program\":%d,\"part\":%d,\"flags\":%u,\"delay\":%d,\"actor\":",bank,program,part,flags,delay);
-   gh_frontier_actor(&out,model?&model->root:NULL,0,0,1);
-   gh_frontier_append(&out,",\"registered_entry\":%u,\"native_identity\":%u,\"surface\":%u,\"record_index\":%zu,\"record_words\":[%u,%u,%u],\"motion\":",
-       (unsigned)gh_enemy_entry_model_is_registered(model),(unsigned)(model&&model->native_identity==model),
-       request->sequence_surface,request->sequence_record_index,w(request->sequence_record),w(request->sequence_record+4),w(request->sequence_record+8));
-   if(motion)gh_frontier_append(&out,"{\"bound\":%u,\"complete\":%u,\"sequence_valid\":%u,\"stage\":%u,\"pending\":%u,\"owner_matches\":%u,\"request_matches\":%u,\"model_matches\":%u,\"work_matches\":%u,\"resource_bytes\":%zu,\"motion_offset\":%zu,\"sequence_offset\":%zu}",
-       motion->bound,motion->complete,motion->sequence_valid,motion->sequence_stage,motion->sequence_pending,
-       (unsigned)(model&&model->motion_owner==motion),(unsigned)(request==&motion->pending_sound),(unsigned)(motion->b.model==model),
-       (unsigned)(model&&motion->b.work==model->work),motion->b.resource_bytes,motion->motion.offset,motion->sequence_offset);
-   else gh_frontier_append(&out,"null");
-   gh_frontier_append(&out,"}\n");if(!out.failed)fputs(out.bytes,stderr);
-  }
+  trace_sequence_sound_failure(request,model,part,bank,program,flags,delay,claims_sequence,valid,resolved_origin);
   return GH_VOICE_UNSUPPORTED;
  }
- return request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,valid?&proof:NULL,resolved_origin);
+ gh_voice_status status=request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,valid?&proof:NULL,resolved_origin);
+ if(status)trace_sequence_sound_failure(request,model,part,bank,program,flags,delay,claims_sequence,valid,resolved_origin);
+ return status;
 }
 
 void gh_se_voice_last_attached_failure(const gh_se_voice_engine *s,gh_se_attached_failure *out)

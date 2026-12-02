@@ -2220,27 +2220,27 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  C(!gh_actor_model_release(&player_model));
  free(player_data);
 
- /* R102's actual stamp16 recovery: native entry publication, original EM02
-  * motion/SEQ and registry-selected EM00 bank, never a synthetic cue owner. */
- {
+ /* Actual R102 stamp16 and R100 stamp5 share ownEM02 row3E4/frame7.
+  * Each registered factory keeps its own dependency-loaded SES/PCM. */
+ for(unsigned em03=0;em03<2;++em03){
   C(stops==submissions);
   C(!gh_enemy_se_banks_destroy(banks));
   C(!gh_enemy_se_banks_from_startup(&bank_bind,&banks));
-  work.room=0x102;
+  work.room=em03?0x100:0x102;
   int32_t occupied=-1,recovery_bank=-1;
-  C(!gh_enemy_se_request_002cb278(banks,&work,0x203,&occupied)&&occupied==1);
+  C(!gh_enemy_se_request_002cb278(banks,&work,em03?0x200:0x203,&occupied)&&occupied==1);
   int recovery_ready=0;
   for(unsigned i=0;i<16&&!recovery_ready;++i)
    C(!gh_dvd_pump(&dvd)&&!gh_enemy_se_banks_update_002cf440(banks)&&
      !gh_enemy_se_ready_002cb778(banks,occupied,&recovery_ready));
-  C(recovery_ready&&!gh_enemy_se_request_002cb278(banks,&work,0x200,&recovery_bank)&&recovery_bank==7);
+  C(recovery_ready&&!gh_enemy_se_request_002cb278(banks,&work,em03?0x203:0x200,&recovery_bank)&&recovery_bank==7);
   recovery_ready=0;
   for(unsigned i=0;i<16&&!recovery_ready;++i)
    C(!gh_dvd_pump(&dvd)&&!gh_enemy_se_banks_update_002cf440(banks)&&
      !gh_enemy_se_ready_002cb778(banks,recovery_bank,&recovery_ready));
   C(recovery_ready);
-  size_t rbytes,sbytes;uint8_t *rdata=read_file(disc,"st1/r102.dat",&rbytes),
-   *sesdata=read_file(disc,"se/em00.ses",&sbytes);
+  size_t rbytes,sbytes;uint8_t *rdata=read_file(disc,em03?"st1/r100.dat":"st1/r102.dat",&rbytes),
+   *sesdata=read_file(disc,em03?"se/em03.ses":"se/em00.ses",&sbytes);
   gh_bundle rb;gh_bundle_entry re;gh_game_prepare rp={0};gh_room_state rr;
   gh_game_scene_tables rt={0};gh_room_pools rpool={0};uint8_t rstop=1;
   gh_em_scene_placements place={.stop_flag=&rstop};
@@ -2253,9 +2253,9 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   for(;rslot<64;++rslot){
    int rspawn;int16_t rsaved;uint32_t pc=0;
    C(!gh_enemy_request_from_room_00294ca0(&rr,rslot,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&req,&rspawn,&rsaved,&pc));
-   if(rspawn&&req.entry_number==16)break;
+   if(rspawn&&req.entry_number==(em03?5u:16u))break;
   }
-  C(rslot<64&&req.object_kind==0x202&&req.dependency_kind==0x200&&!req.appearance);
+  C(rslot<64&&req.object_kind==0x202&&req.dependency_kind==(em03?0x203u:0x200u)&&req.appearance==(em03?2u:0u));
   gh_game_init_state *ri=calloc(1,sizeof(*ri));C(ri);
   gh_game_init_state_initialize(ri);C(!gh_game_enemy_reset_00290230(ri));
   gh_stage_slots gs={0},rs={0};gh_game_objects *go,*ro;
@@ -2283,7 +2283,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   C(!memcmp(sh,"SEQ\0",4)&&sh[14]==1&&!sh[15]&&
     !memcmp(sh+sound_offset,(uint8_t[]){7,0,0x10,0,0,0,0,0,1,0,0,0},12));
   check_original_ses_row(registry,sesdata,sbytes,(int16_t)recovery_bank,0x10);
-  check_program(registry,(int16_t)recovery_bank,0x10,12,11025,24780);
+  check_program(registry,(int16_t)recovery_bank,0x10,12,11025,em03?22064:24780);
   gh_sound_span sample,tail;C(!gh_audio_sample_at(registry,(int16_t)recovery_bank,12,&sample,&tail));
   const uint32_t sample_offset=word(sample.data);
   uint8_t *copy=malloc(em_bytes);C(copy);memcpy(copy,resource_bytes,em_bytes);
@@ -2348,7 +2348,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
     C(!gh_se_voice_update(voices));gh_se_voice_info info;
     C(!gh_se_voice_query(voices,sink.handle,&info)&&!info.pending&&info.native_voice&&
       info.bank==7&&info.program==0x10&&info.sample_slot==12&&info.rate==11025&&submissions==before+1&&
-      submitted[before].frames>24780&&submitted[before].hash);
+      submitted[before].frames>(em03?22064u:24780u)&&submitted[before].hash);
     if(trial==2){uint16_t resumed;C(!gh_se_voice_pitch_state(voices,&resumed)&&resumed==pitch);}
    }
    ((uint8_t *)sh)[sound_offset+6]=0;memcpy((uint8_t *)sample.data,&sample_offset,4);
@@ -2360,7 +2360,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   m->native_identity=m;m->motion_owner=NULL;entry.resource=original_resource;work.phase569=phase;
   C(!gh_enemy_entry_abort_prefix(&entry));gh_game_objects_destroy(ro);gh_game_objects_destroy(go);free(ri);free(copy);
   C(!gh_game_room_pools_release(&rpool)&&!gh_scene_actors_reset_0012e800(&rt));free(rdata);free(sesdata);
-  puts("PASS registered R102 stamp16 original EM02 3E4/2092C0 frame7 bank1->7/10 EM00 PCM; reservation retry, one consumption, duplicate suppression, detached deferred retry, no MT and nine owner/resource rejects");
+  printf("PASS registered %s originalEM02 3E4/2092C0 frame7 bank1->7/10 ownPCM; reservation retry, one consumption, duplicate suppression, detached deferred retry, noMT and nine owner/resource rejects\n",em03?"R100 stamp5 EM03":"R102 stamp16 EM00");
  }
  C(!gh_enemy_se_banks_destroy(banks));
  gh_se_voice_destroy(voices);
