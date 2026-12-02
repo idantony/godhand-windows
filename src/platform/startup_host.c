@@ -8,6 +8,7 @@
 #include "startup_host.h"
 #ifdef GH_NATIVE_STARTUP_QA
 #include "startup_qa_title_audio_hold.h"
+#include "startup_qa_sound_exit_tape.h"
 #endif
 #include "../core/dvd_jobs.h"
 #include "../core/game_gate.h"
@@ -246,6 +247,8 @@ struct gh_startup_host {
     gh_sound_scene_exit sound_exit;
 #ifdef GH_NATIVE_STARTUP_QA
     gh_qa_title_audio_checkpoint qa_title_audio_hold;
+    gh_qa_sound_exit_tape qa_sound_exit_tape;
+    uint64_t qa_sound_exit_epoch;
 #endif
     uint8_t factory_serial;int factory_serial_ready;
     uint8_t game_over_timeout_bank;
@@ -2097,18 +2100,39 @@ static gh_scene_exit_status scene_exit_consumer(void *context,uint32_t address,u
     if(address==0x2caa00){
         e=gh_sound_scene_exit_bind(&h->sound_exit,&h->sound_scene,h->bgm,h->voices);
         if(!e)e=gh_sound_scene_exit_begin_002caa00(&h->sound_exit);
-    }else if(address==0x2cab58){
-        e=gh_sound_scene_exit_wait_002cab58(&h->sound_exit,original_return);
 #ifdef GH_NATIVE_STARTUP_QA
+        if(!e)h->qa_sound_exit_epoch++;
+#endif
+    }else if(address==0x2cab58){
+#ifdef GH_NATIVE_STARTUP_QA
+        gh_sound_exit_observation observed={0};
+        e=gh_sound_scene_exit_observe_wait(&h->sound_exit,original_return,&observed);
         uint16_t next=0;memcpy(&next,(const uint8_t*)&h->work+0x5b4,2);
-        if(!e && *original_return && gh_qa_title_hold_applies(h->qa_title_audio_hold,
-           h->work.room,next,h->game_loop.game_state[0],h->sound_exit.begun)){
-            *original_return=gh_qa_title_hold_ready(h->qa_title_audio_hold,h->ticks,
-                h->work.room,next,h->game_loop.game_state[0],h->sound_exit.begun,*original_return);
-            fprintf(stderr,"QA_REAL_TITLE_READY tick=%llu real_ready=1 expose=%u hold_until=%llu next=%04X\n",
-                (unsigned long long)h->ticks,(unsigned)*original_return,
-                (unsigned long long)h->qa_title_audio_hold.tick,(unsigned)next);
+        if(!e){
+            int raw=*original_return;
+            gh_qa_sound_exit_row row={h->ticks,h->qa_sound_exit_epoch,h->work.room,next,
+                h->game_loop.game_state[0],h->game_loop.game_state[1],
+                (uint64_t)observed.bgm_ready,observed.se_nodes,0};
+            if(!gh_qa_sound_exit_apply(&h->qa_sound_exit_tape,&row,raw,original_return)){
+                fprintf(stderr,"QA_SOUND_EXIT_TAPE_ERROR tick=%llu epoch=%llu cursor=%llu reason=%s\n",
+                    (unsigned long long)h->ticks,(unsigned long long)row.epoch,(unsigned long long)h->qa_sound_exit_tape.cursor,h->qa_sound_exit_tape.error?h->qa_sound_exit_tape.error:"invalid-state");
+                e=GH_SOUND_EXIT_NATIVE;
+            }
+            if(!e && raw && gh_qa_title_hold_applies(h->qa_title_audio_hold,h->work.room,next,
+                h->game_loop.game_state[0],h->sound_exit.begun)){
+                *original_return=gh_qa_title_hold_ready(h->qa_title_audio_hold,h->ticks,h->work.room,next,
+                    h->game_loop.game_state[0],h->sound_exit.begun,*original_return);
+                fprintf(stderr,"QA_REAL_TITLE_READY tick=%llu real_ready=1 expose=%u hold_until=%llu next=%04X\n",
+                    (unsigned long long)h->ticks,(unsigned)*original_return,
+                    (unsigned long long)h->qa_title_audio_hold.tick,(unsigned)next);
+            }
+            fprintf(stderr,"QA_SOUND_EXIT_WAIT {\"tick\":%llu,\"epoch\":%llu,\"room\":%llu,\"next_room\":%llu,\"state\":%llu,\"phase\":%llu,\"bgm_ready\":%llu,\"se_nodes\":%llu,\"exposed_ready\":%d,\"raw_ready\":%d,\"accepted\":%d}\n",
+                (unsigned long long)row.tick,(unsigned long long)row.epoch,(unsigned long long)row.room,
+                (unsigned long long)row.next_room,(unsigned long long)row.state,(unsigned long long)row.phase,
+                (unsigned long long)row.bgm_ready,(unsigned long long)row.se_nodes,*original_return,raw,!e);
         }
+#else
+        e=gh_sound_scene_exit_wait_002cab58(&h->sound_exit,original_return);
 #endif
     }
     else if(address==0x2ca910)e=gh_sound_scene_exit_finalize_002ca910(&h->sound_exit);
@@ -2898,6 +2922,22 @@ gh_host_phase gh_startup_host_tick(gh_startup_host *h)
     if(!h)return GH_HOST_FAILED;
     if(!on_owner(h))return GH_HOST_FAILED;
     if(h->phase!=GH_HOST_RUNNING)return h->phase;
+#ifdef GH_NATIVE_STARTUP_QA
+    if(!h->qa_sound_exit_tape.initialized &&
+       (!gh_qa_sound_exit_load(&h->qa_sound_exit_tape,getenv("GODHAND_QA_SOUND_EXIT_TAPE")) ||
+        (h->qa_sound_exit_tape.enabled&&h->qa_title_audio_hold.tick))){
+        fprintf(stderr,"QA_SOUND_EXIT_TAPE_ERROR reason=invalid-file-or-conflicting-hold\n");
+        failure(h,GH_HOST_ARGUMENT,0);h->phase=GH_HOST_FAILED;return h->phase;
+    }
+    const char *qa_extend=getenv("GODHAND_QA_SOUND_EXIT_EXTEND");
+    if(qa_extend){
+        if(strcmp(qa_extend,"1")||!h->qa_sound_exit_tape.enabled){
+            fprintf(stderr,"QA_SOUND_EXIT_TAPE_ERROR reason=invalid-extension-option\n");
+            h->qa_sound_exit_tape.failed=1;failure(h,GH_HOST_ARGUMENT,0);h->phase=GH_HOST_FAILED;return h->phase;
+        }
+        h->qa_sound_exit_tape.extend=1;
+    }
+#endif
     if(h->continuation.enabled){
         /* Actual30AC40 relative order. Other outer-loop GS/OT/boot operations
          * are still outside this developer host, not successful empty calls. */
@@ -3295,6 +3335,17 @@ gh_host_error gh_startup_host_destroy(gh_startup_host *h)
     unsigned i;
     if(!h)return GH_HOST_ARGUMENT;
     if(!on_owner(h))return GH_HOST_THREADS;
+#ifdef GH_NATIVE_STARTUP_QA
+    int qa_tape_ok=1;
+    if(!h->qa_sound_exit_tape.initialized)
+        qa_tape_ok=gh_qa_sound_exit_load(&h->qa_sound_exit_tape,getenv("GODHAND_QA_SOUND_EXIT_TAPE"));
+    size_t qa_expected=h->qa_sound_exit_tape.count,qa_matched=h->qa_sound_exit_tape.cursor;
+    qa_tape_ok=gh_qa_sound_exit_finish(&h->qa_sound_exit_tape)&&qa_tape_ok;
+    fprintf(stderr,"QA_SOUND_EXIT_TAPE_END {\"enabled\":%d,\"expected\":%llu,\"matched\":%llu,\"extra\":%llu,\"complete\":%d,\"extend\":%d}\n",
+        h->qa_sound_exit_tape.enabled,(unsigned long long)qa_expected,(unsigned long long)qa_matched,
+        (unsigned long long)h->qa_sound_exit_tape.extra,qa_tape_ok,h->qa_sound_exit_tape.extend);
+    if(!qa_tape_ok)fprintf(stderr,"QA_SOUND_EXIT_TAPE_ERROR reason=unconsumed-or-failed\n");
+#endif
     /* Cancel before freeing any views retained on a suspended C stack. */
     for(i=0;i<4;++i)if(gh_task_threads_cancel(h->threads,(int32_t)i)!=GH_THREAD_OK)
         return GH_HOST_THREADS;
@@ -3364,5 +3415,9 @@ gh_host_error gh_startup_host_destroy(gh_startup_host *h)
     gh_memory_card_close(h->card);
     if(gh_heap_destroy(h->heap)!=GH_MEM_OK)return GH_HOST_MEMORY;
     if(gh_task_threads_destroy(h->threads)!=GH_THREAD_OK)return GH_HOST_THREADS;
-    gh_disc_close(h->disc);free(h->boot_reference);free(h->ffmpeg_path);free(h->iso_path);free(h);return GH_HOST_OK;
+    gh_disc_close(h->disc);free(h->boot_reference);free(h->ffmpeg_path);free(h->iso_path);free(h);
+#ifdef GH_NATIVE_STARTUP_QA
+    if(!qa_tape_ok)return GH_HOST_ARGUMENT;
+#endif
+    return GH_HOST_OK;
 }

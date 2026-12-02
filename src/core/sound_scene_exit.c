@@ -23,6 +23,13 @@ gh_sound_exit_status gh_sound_scene_exit_wait_002cab58(gh_sound_scene_exit*s,int
  if(!valid(s)||!out||!s->begun)return GH_SOUND_EXIT_ARGUMENT;int ready;gh_bgm_status e=gh_bgm_requests_scene_exit_ready(s->bgm,&ready);
  if(e)return bad(s,0x2cab58,e,GH_SOUND_EXIT_NATIVE);*out=ready&&!gh_se_voice_active_nodes(s->voices);s->frontier=0;return GH_SOUND_EXIT_OK;
 }
+gh_sound_exit_status gh_sound_scene_exit_observe_wait(gh_sound_scene_exit*s,int*out,gh_sound_exit_observation*observation){
+ if(!valid(s)||!out||!observation||!s->begun)return GH_SOUND_EXIT_ARGUMENT;
+ int ready;gh_bgm_status e=gh_bgm_requests_scene_exit_ready(s->bgm,&ready);
+ if(e)return bad(s,0x2cab58,e,GH_SOUND_EXIT_NATIVE);
+ observation->bgm_ready=ready;observation->se_nodes=gh_se_voice_active_nodes(s->voices);
+ *out=ready&&!observation->se_nodes;s->frontier=0;return GH_SOUND_EXIT_OK;
+}
 static gh_sound_exit_status release_bank(gh_sound_scene_exit*s,int16_t bank){
  if(s->scene->control->enemy_se_banks){gh_enemy_se_slot_view view;gh_enemy_se_banks*owner=s->scene->control->enemy_se_banks;if(gh_enemy_se_slot_at(owner,bank,&view)==GH_ENEMY_SE_OK){gh_enemy_se_status error=gh_enemy_se_release_002cf310(owner,bank);if(error)return bad(s,gh_enemy_se_frontier(owner),error,error==GH_ENEMY_SE_BUSY?GH_SOUND_EXIT_BUSY:GH_SOUND_EXIT_UNSUPPORTED);}}
  if(gh_se_voice_bank_nodes(s->voices,bank))return bad(s,0x2cbe68,bank,GH_SOUND_EXIT_UNSUPPORTED);

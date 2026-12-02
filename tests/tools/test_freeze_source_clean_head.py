@@ -117,6 +117,19 @@ class CleanHeadTests(unittest.TestCase):
                 self.freeze('--clean-git-head')
         self.assertFalse((self.root / '.work/freeze-1/analysis/source-snapshot.json').exists())
 
+    def test_clean_freeze_reuses_source_hashes_across_pin_checks(self):
+        source = self.root / 'src/base.c'
+        original_read = Path.read_bytes
+        reads = []
+        def count_reads(path):
+            if path == source:
+                reads.append(path)
+            return original_read(path)
+        with patch.object(Path, 'read_bytes', count_reads):
+            output, receipt = self.freeze('--clean-git-head')
+        self.assertLessEqual(len(reads), 5)
+        self.assertEqual(receipt['source_sha256']['src/base.c'], FREEZE.digest(output / 'src/base.c'))
+
     def test_committed_private_or_binary_inputs_rejected(self):
         self.put('src/private.iso', 'image sentinel')
         self.git('add', '-f', 'src/private.iso')

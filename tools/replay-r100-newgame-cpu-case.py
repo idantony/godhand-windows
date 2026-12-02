@@ -14,6 +14,11 @@ import re
 import subprocess
 import time
 
+SOUND_SPEC = importlib.util.spec_from_file_location(
+    'r100_sound_exit_schedule', Path(__file__).with_name('sound_exit_schedule.py'))
+sound_exit = importlib.util.module_from_spec(SOUND_SPEC)
+SOUND_SPEC.loader.exec_module(sound_exit)
+
 
 def digest(path):
     result = hashlib.sha256()
@@ -192,15 +197,17 @@ class InputPins:
             stream.close()
 
 
-def run(reference, receipt_path, destination, timeout=300, match_movie_polls=False, variant_tape=None):
+def run(reference, receipt_path, destination, timeout=300, match_movie_polls=False, variant_tape=None,
+        sound_exit_reference=None):
     pins = InputPins()
     try:
-        return _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape)
+        return _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape,
+                    sound_exit_reference)
     finally:
         pins.close()
 
 
-def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape):
+def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape, sound_exit_reference):
     launch_path = reference / 'launch.json'
     launch_bytes = launch_path.read_bytes()
     launch = json.loads(launch_bytes)
@@ -282,7 +289,31 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
         inputs[str(movie_path)] = movie_hash
         movie_settings.update(movie_poll_schedule=str(movie_path), movie_poll_schedule_sha256=movie_hash)
         environment['GODHAND_QA_MOVIE0_POLL_SCHEDULE'] = str(movie_path)
-    write(destination / 'launch.json', dict(**variant_metadata, **movie_settings, command=cmd, reference=str(reference), receipt=str(receipt_path),
+    sound_through = None
+    if variant_metadata:
+        first_move = variant_metadata['first_changed_move']
+        sound_through = max((row['tick'] for move, row in baseline.items() if move < first_move),
+                            default=min(row['tick'] for row in baseline.values()) - 1)
+    sound_origin = reference
+    sound_launch = launch
+    donor_metadata = {}
+    if sound_exit_reference is not None:
+        donor_spec = importlib.util.spec_from_file_location(
+            'r100_sound_reference', Path(__file__).with_name('r100_sound_reference.py'))
+        donor = importlib.util.module_from_spec(donor_spec)
+        donor_spec.loader.exec_module(donor)
+        source = donor.validate_donor(reference, sound_exit_reference)
+        sound_origin = Path(source['reference'])
+        sound_through = source['through_tick'] if sound_through is None else min(sound_through, source['through_tick'])
+        sound_launch = read(sound_origin / 'launch.json')
+        donor_metadata['sound_exit_reference'] = source
+    sound_settings = sound_exit.prepare(sound_origin, destination, sound_launch, environment, through_tick=sound_through)
+    if sound_settings:
+        sound_path = sound_settings['sound_exit_schedule']
+        inputs[sound_path] = pins.pin(sound_path)
+        if inputs[sound_path] != sound_settings['sound_exit_schedule_sha256']:
+            raise ValueError('written audio exit schedule differs from the recorded polls')
+    write(destination / 'launch.json', dict(**variant_metadata, **movie_settings, **donor_metadata, **sound_settings, command=cmd, reference=str(reference), receipt=str(receipt_path),
           receipt_sha256=digest(receipt_path), report_sha256=receipt['report_sha256'],
           tape_sha256=inputs[str(local_tape)], input_sha256=inputs, tape_rows=rows,
           input_identity={path: before for path, (_, before) in pins.files.items()},
@@ -306,6 +337,7 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
     write(destination / 'verification.json', result)
     if timed_out or child.returncode not in (0, 3, 4) or not result['input_identity_unchanged'] or not result['absent_card_remained_absent']:
         raise ValueError('replay integrity failed; see verification.json')
+    result.update(sound_exit.verify(destination, sound_settings, complete=False))
     if movie_bytes is not None:
         result['recorded_movie_reads_match'] = False
         write(destination / 'verification.json', result)
@@ -344,11 +376,14 @@ def main():
     parser.add_argument('--match-movie-polls', action='store_true',
                         help='repeat the observed frame and EOF reads from the reference run')
     parser.add_argument('--variant-tape', type=Path, help='change physical controls on the same tick/Move timeline')
+    parser.add_argument('--sound-exit-reference', type=Path,
+                        help='use measured title audio polls from a recording with an identical R100 startup')
     parser.add_argument('--timeout', type=float, default=300)
     args = parser.parse_args()
     try:
         result = run(args.reference.resolve(), args.receipt.resolve(), args.destination.resolve(), args.timeout,
-                     match_movie_polls=args.match_movie_polls, variant_tape=args.variant_tape)
+                     match_movie_polls=args.match_movie_polls, variant_tape=args.variant_tape,
+                     sound_exit_reference=args.sound_exit_reference)
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, str(error) + '\n')

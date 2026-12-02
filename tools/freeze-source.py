@@ -119,7 +119,7 @@ def normalized_hash(value, name, *, optional=False):
     return value.lower()
 
 
-def clean_head_inputs(project):
+def clean_head_inputs(project, raw_hashes=None):
     """Inventory only Git-visible paths; never recurse into ignored resources."""
     def git(*args, **kwargs):
         return subprocess.check_output(['git', *args], cwd=project, **kwargs)
@@ -150,8 +150,13 @@ def clean_head_inputs(project):
         path = project / name
         if not path.is_file() or project not in path.resolve().parents:
             raise ValueError('Missing or escaped authored input: ' + name)
-        if path.stat().st_size > 1024 * 1024 or b'\0' in path.read_bytes():
+        if path.stat().st_size > 1024 * 1024:
             raise ValueError('Binary or oversized authored input: ' + name)
+        data = path.read_bytes()
+        if len(data) > 1024 * 1024 or b'\0' in data:
+            raise ValueError('Binary or oversized authored input: ' + name)
+        if raw_hashes is not None:
+            raw_hashes[path] = hashlib.sha256(data).hexdigest()
         paths[name] = path
         blobs[name] = oid.decode()
     names = sorted(paths)
@@ -187,14 +192,17 @@ def main():
         if args.base_snapshot or args.overlay or args.overlay_bundle or args.rebase_dependency:
             parser.error('--clean-git-head cannot be combined with base/overlay/rebase options')
         try:
-            head_paths, git_head = clean_head_inputs(PROJECT)
+            head_paths, git_head = clean_head_inputs(PROJECT, frozen_files)
         except (ValueError, subprocess.CalledProcessError) as error:
             parser.error(str(error))
-        frozen_files.update((path, digest(path)) for path in head_paths.values())
 
-    def require_frozen():
+    def require_frozen(observed):
         for source, expected in frozen_files.items():
-            if not source.is_file() or digest(source) != expected:
+            if source in observed:
+                actual = observed[source]
+            else:
+                actual = digest(source) if source.is_file() else None
+            if actual != expected:
                 raise SystemExit("Frozen input changed while composing snapshot: " + str(source))
 
     if args.base_snapshot:
@@ -318,18 +326,22 @@ def main():
     junctions = {name: (resources / name).resolve() for name in (".tools", "reference")}
     if any(not target.is_dir() for target in junctions.values()):
         parser.error("The selected source lacks its tool or game-data directory")
-    require_frozen()
+    def source_hashes():
+        current = {path: digest(path) for path in paths.values()}
+        require_frozen(current)
+        return {name: current[path] for name, path in paths.items()}
+
+    before = source_hashes()
     destination.mkdir(parents=True)
+    for parent in {(destination / name).parent for name in names}:
+        parent.mkdir(parents=True, exist_ok=True)
     for attempt in range(3):
-        require_frozen()
-        before = {name: digest(paths[name]) for name in names}
+        if attempt:
+            before = source_hashes()
         for name in names:
-            target = destination / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(paths[name], target)
-        after = {name: digest(paths[name]) for name in names}
+            shutil.copyfile(paths[name], destination / name)
         copied = {name: digest(destination / name) for name in names}
-        require_frozen()
+        after = source_hashes()
         if before == after == copied:
             break
     else:
@@ -364,7 +376,7 @@ def main():
             final_paths, final_head = clean_head_inputs(PROJECT)
         except (ValueError, subprocess.CalledProcessError) as error:
             raise SystemExit('Clean Git HEAD changed during freeze: ' + str(error))
-        require_frozen()
+        require_frozen({})
         if final_head != git_head or set(final_paths) != set(paths):
             raise SystemExit('Clean Git HEAD changed during freeze')
         receipt['freezer'] = dict(path=str(Path(__file__).resolve()), sha256=digest(Path(__file__)))
