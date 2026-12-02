@@ -1,3 +1,4 @@
+#include "arena_default.h"
 #include "soft_reset_lifecycle.h"
 #include "soft_reset_disc.h"
 #include "native_media_observation.h"
@@ -95,7 +96,7 @@ typedef struct loaded_bundle {
 } loaded_bundle;
 struct gh_startup_host {
     gh_disc *disc;
-    gh_heap *heap;
+    gh_heap *heap;gh_arena_default default_arena;
     gh_audio_registry *audio;
     gh_task_threads *threads;
     gh_task_record32 records[4];
@@ -847,10 +848,14 @@ static int event_create_stage(void *context,gh_game_event *event,int *done)
         gh_game_event_status status=event_rearm_create(h);
         if(status){event->frontier=0x297038;return status;}
     }
+    gh_heap *event_heap=NULL;
+    if(gh_arena_default_heap(&h->default_arena,&event_heap)){
+        event->frontier=0x31c8b8;return GH_EVENT_UNSUPPORTED;
+    }
     const gh_event_create_bindings bindings={
         .event=event,.work=&h->work,.module=&h->event_module,
         .components=&h->event_link.components,.resource=&h->event_resource,
-        .dvd=&h->dvd,.heap=h->heap,.voices=h->voices,
+        .dvd=&h->dvd,.heap=event_heap,.voices=h->voices,
         .boot_elf=h->boot_reference,.boot_elf_bytes=h->boot_reference_bytes,
         .module_link_002be890=event_module_link,.audio_channel1=event_audio_channel1,
         .data_bind_002977e8=event_data_bind,.data_prepare_002979f0=event_data_prepare,
@@ -2675,6 +2680,10 @@ gh_host_error gh_startup_host_create_with_profile(const char *iso,const char *pr
     if(gh_disc_open(iso,&h->disc)!=GH_DISC_OK) {e=GH_HOST_DISC;goto failed;}
     if(gh_system_menu_from_disc(&h->system_menu,h->disc)!=GH_SYSTEM_MENU_OK){e=GH_HOST_ASSET;goto failed;}
     if(gh_heap_create(capacity,&h->heap)!=GH_MEM_OK)goto failed;
+    /* Native cold arena storage already exists in this owner. Bind the actual
+     * indirect allocator before any Event/SDK consumer; do not use guest bases. */
+    if(gh_arena_default_begin_0030ecf8(&h->default_arena,h->heap,0)||
+       gh_arena_default_finish_0030edec(&h->default_arena))goto failed;
     if(gh_audio_registry_create(&h->audio)!=GH_AUDIO_OK)goto failed;
     if(gh_movie_pool_create_002b4960(&h->movies)!=GH_MOVIE_OK)goto failed;
     if(gh_movie_pool_set_provider(h->movies,movie_provider,h)!=GH_MOVIE_OK)goto failed;
@@ -3280,14 +3289,13 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
  }
  else if(pc==0x1ffbf0)result=gh_soft_reset_disc_step(&h->soft_reset_archive,h->disc,ready,&detail,frontier);
  else if(pc==0x30ecf8){
-  result=gh_soft_reset_arenas_step(&h->soft_reset_arenas,argument,
+  detail=(int)gh_arena_default_begin_0030ecf8(&h->default_arena,h->heap,argument);
+  if(detail){*frontier=0x30ecf8;result=GH_RESET_FAILED;}
+  else result=gh_soft_reset_arenas_step(&h->soft_reset_arenas,argument,
    soft_reset_arena_owner,h,&detail,frontier);
   if(result==GH_RESET_OK){
-   /* Original bounds7C0000..1FFB000 and fixed arena bases/sizes are
-    * guest allocation coordinates, never addresses for the shared host heap.
-    * The final default selector3C3CF0 and completion byte3C3CFC require
-    * their canonical native owner; do not claim the flag write happened. */
-   *frontier=0x30edec;result=GH_RESET_UNSUPPORTED;
+   detail=(int)gh_arena_default_finish_0030edec(&h->default_arena);
+   if(detail){*frontier=0x30edec;result=GH_RESET_FAILED;}
   }
  }
  else if(pc==0x30b618)h->soft_reset_clock.field_count=0;

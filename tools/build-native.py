@@ -191,6 +191,7 @@ def main():
     modules = NATIVE_MODULES.copy()
     extra_tests = [
         ("soft-reset-disc", "tests/platform/test_soft_reset_disc.c", "iso"),
+        ("arena-default", "tests/platform/test_arena_default.c", "iso"),
         ("disc-partition", "tests/platform/test_disc_partition.c", "scratch-iso"),
         ("native-test-assertions", "tests/platform/test_native_assertions.c", "none"),
         ("nested-tasks", "tests/platform/test_nested_tasks.c", "none"),
