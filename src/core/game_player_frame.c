@@ -2106,7 +2106,7 @@ static int em0a_grab_impact_source(const gh_player_frame_bindings *b)
 /* Gene's short grab response to original 129718 selector 2. */
 static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
 {
- enum { PLACE=1, BIND, AUX, FOLLOW, CAMERA, ADVANCE, END, ROTATE, TRANSLATE, DAMAGE, RANK, VOICE, VIBRATE, DEATH_SE };
+ enum { PLACE=1, BIND, AUX, FOLLOW, CAMERA, ADVANCE, END, ROTATE, TRANSLATE, DAMAGE, RANK, VOICE, VIBRATE, DEATH_SE, DEATH_RANK, DONE };
  const gh_player_frame_bindings *b=&s->b;
  const gh_title_player_view *attacker=b->grab_attacker;
  uint8_t *p=b->player->view.bytes;
@@ -2205,13 +2205,18 @@ static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
   s->hurt_phase=s->motion_ended?END:ROTATE;
  }
  if(s->hurt_phase==END){
-  if((int16_t)half(p+0x54a)<=0)return fail(s,0x11c4f0,GH_PLAYER_FRAME_UNSUPPORTED);
+  if((int16_t)half(p+0x54a)<=0){
+   /* Original11C4C8 dead motion completion publishes Work747A24 bit8;
+    * it does not run the live release-camera/state transition. */
+   b->work->flags|=8u;s->hurt_phase=ROTATE;
+  }else{
   if(!b->damage_camera_exit)return fail(s,0x124f60,GH_PLAYER_FRAME_UNSUPPORTED);
   gh_player_frame_status status=b->damage_camera_exit(b->damage_context,b,&pc);
   if(status)return fail(s,pc?pc:0x124f60,status);
   put(p+0x15f4,w(p+0x15f4)&~2u);
   p[0x2f4]=1;p[0x2f5]=4;p[0x2f6]=p[0x2f7]=0;
   s->hurt_phase=ROTATE;
+  }
  }
  if(s->hurt_phase==ROTATE){
   if(gh_player_root_rotation_0014f9f0(&b->player->view,b->work,GH_STATIC_BINARY32_REFERENCE,&pc))
@@ -2240,12 +2245,28 @@ static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
  }
  if(s->hurt_phase==VOICE){
   const int dead=(int16_t)half(p+0x54a)<=0;
+  if(dead)sh(p+0x54a,0);
   gh_player_frame_status status=hurt_sound(s,dead?0xd6:0xd7);
   if(status)return status;
   s->hurt_phase=dead?DEATH_SE:VIBRATE;
  }
- if(s->hurt_phase==DEATH_SE)return fail(s,0x2ca718,GH_PLAYER_FRAME_UNSUPPORTED);
- return hurt_vibration_0012c348(s,2);
+ if(s->hurt_phase==DEATH_SE){
+  if(!b->death_fade)return fail(s,0x2ca718,GH_PLAYER_FRAME_UNSUPPORTED);
+  const gh_player_frame_status status=b->death_fade(b->damage_context,&pc);
+  if(status)return fail(s,pc?pc:0x2ca718,status);
+  s->hurt_phase=DEATH_RANK;
+ }
+ if(s->hurt_phase==DEATH_RANK){
+  const gh_player_frame_status status=damage_score_001fa280(s,1000);
+  if(status)return status;
+  sh(p+0x434,half(p+0x434)|8u);s->hurt_phase=VIBRATE;
+ }
+ if(s->hurt_phase==VIBRATE){
+  const gh_player_frame_status status=hurt_vibration_0012c348(s,2);
+  if(status)return status;
+  s->hurt_phase=DONE;
+ }
+ return GH_PLAYER_FRAME_OK;
 }
 
 static gh_player_frame_status em0a_grab_camera_exit(gh_game_player_frame *s,int escape)
