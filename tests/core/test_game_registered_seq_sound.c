@@ -114,8 +114,13 @@ static gh_actor_motion_status proof_sound(void *context,const gh_motion_sound_re
    if(bad==1)raw[0x2f7]=2;
    if(bad==2)entry->b.init->enemy_actors[entry->slot]=NULL;
    uint32_t rejected=0;
+   /* Mutable state alone still cannot authorize this cue. A copied request
+    * lacks the new canonical SEQ permission; the lost-publication case also
+    * exercises a genuinely stale canonical request. */
+   gh_motion_sound_request copied=*request;
+   const gh_motion_sound_request *origin=bad<2?&copied:request;
    C(gh_se_voice_request_attached_sequence(b->voices,b,request,request->model,-1,0,0x8d,0,0,
-       recovery_probe,b->tables,NULL,NULL,&rejected,request)==GH_VOICE_UNSUPPORTED&&!rejected&&!voice_record.plays);
+       recovery_probe,b->tables,NULL,NULL,&rejected,origin)==GH_VOICE_UNSUPPORTED&&!rejected&&!voice_record.plays);
    C(!gh_se_voice_abort_attached_owner(b->voices,b)&&!request->model->sound_borrowers);
    put(raw+0x2f4,state);entry->b.init->enemy_actors[entry->slot]=published;
   }

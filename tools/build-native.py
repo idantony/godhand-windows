@@ -316,6 +316,7 @@ def main():
         ("game-r102-hold-voice", "tests/core/test_game_r102_hold_voice.c", "iso"),
         ("game-registered-seq-sound", "tests/core/test_game_registered_seq_sound.c", "iso"),
         ("game-registered-seq-a0", "tests/core/test_game_registered_seq_a0.c", "iso"),
+        ("game-registered-seq-turn", "tests/core/test_game_registered_seq_turn.c", "iso"),
         ("game-registered-seq-core-attack", "tests/core/test_game_registered_seq_core_attack.c", "iso"),
         ("game-registered-seq-aa", "tests/core/test_game_registered_seq_aa.c", "iso"),
         ("game-enemy-factory", "tests/core/test_game_enemy_factory.c", "none"),
@@ -563,7 +564,7 @@ def main():
     recording_transport_tests = {
         "game-om324-started-pitch", "game-enemy-started-pitch", "game-ema2-impact-sound", "game-enemy-impact-sound",
         "game-enemy-state71-sound", "game-enemy-6b-sound", "se-adx-sequence",
-        "save-map-sound", "r101-live-mono-gain", "game-enemy-r200-alias", "game-r102-hold-voice", "game-registered-seq-sound", "game-registered-seq-aa", "game-registered-seq-a0", "game-registered-seq-core-attack",
+        "save-map-sound", "r101-live-mono-gain", "game-enemy-r200-alias", "game-r102-hold-voice", "game-registered-seq-sound", "game-registered-seq-aa", "game-registered-seq-turn", "game-registered-seq-a0", "game-registered-seq-core-attack",
     }
     recording_voice_object = output / "se_voice_recording_transport.o"
     recording_a0_voice_object = output / "se_voice_recording_a0_boundary.o"
@@ -678,7 +679,7 @@ def main():
             transport = [recording_sequence_voice_object]
         elif name == "game-registered-seq-core-attack":
             transport = [recording_core_attack_voice_object]
-        elif name == "game-registered-seq-a0":
+        elif name in ("game-registered-seq-a0", "game-registered-seq-turn"):
             transport = [recording_a0_voice_object]
         else:
             transport = [recording_voice_object] if name in recording_transport_tests else []
@@ -766,15 +767,15 @@ def main():
             functions = ("play", "active", "stop", "voice_gain", "voice_pitch_ratio")
             symbols = ["-Dgh_audio_output_" + name + "=__wrap_gh_audio_output_" + name
                        for name in functions]
-            if recorded - {"se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0", "game-registered-seq-core-attack"}:
+            if recorded - {"se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack"}:
                 compile_object("compile-se-voice-recording-transport",
                                "src/core/se_voice.c", recording_voice_object, symbols)
-            if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-core-attack")):
+            if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack")):
                 boundary_symbols = ("gh_audio_get_program", "gh_audio_sample_at",
                                     "gh_audio_decode_ps_adpcm", "gh_audio_decode_ps_adpcm_loop")
                 for test_name, target_object in (("game-registered-seq-a0", recording_a0_voice_object),
                                                   ("game-registered-seq-core-attack", recording_core_attack_voice_object)):
-                    if test_name in recorded:
+                    if test_name in recorded or (test_name == "game-registered-seq-a0" and "game-registered-seq-turn" in recorded):
                         stereo = ["-Dgh_audio_output_play_stereo=__wrap_gh_audio_output_play_stereo"] if test_name == "game-registered-seq-core-attack" else []
                         compile_object("compile-se-voice-" + test_name + "-data-boundary", "src/core/se_voice.c",
                                        target_object,
@@ -796,10 +797,10 @@ def main():
         artifacts = {output / "windows-public-headers.o", native_archive, *objects.values()}
         artifacts.update(command[0] for _, command in focused_commands)
         artifacts.update(Path(entry["path"]) for entry in manifest["response_files"])
-        if recorded - {"se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0", "game-registered-seq-core-attack"}:
+        if recorded - {"se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack"}:
             artifacts.add(recording_voice_object)
-        if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-core-attack")):
-            if "game-registered-seq-a0" in recorded:
+        if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack")):
+            if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-turn")):
                 artifacts.add(recording_a0_voice_object)
             if "game-registered-seq-core-attack" in recorded:
                 artifacts.add(recording_core_attack_voice_object)
