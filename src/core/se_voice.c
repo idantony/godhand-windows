@@ -4327,7 +4327,9 @@ static unsigned room_prop_break_profile(const struct voice *v)
  }
  if(v->requested_program||v->info.program)return 0;
  const int box=kind==0x30a&&vtable==0x4238d8;
- if(room==0x100){
+ const int registered_fragment=(kind==0x303||kind==0x338)&&gh_om_fragment_break_factory(v->model);
+ if(registered_fragment){}
+ else if(room==0x100){
   const int door=kind==0x300&&vtable==0x422f90;
   const int barrel=kind==0x305&&vtable==0x423400&&root->size>=0x5f8&&!h(root->bytes+0x5f6);
   if(!door&&!barrel&&!box)return 0;
@@ -4335,13 +4337,13 @@ static unsigned room_prop_break_profile(const struct voice *v)
   const int door=(kind==0x313&&vtable==0x424128)||(kind==0x330&&vtable==0x425b90);
   if(!door&&!box&&!(kind==0x304&&vtable==0x423338))return 0;
  }else if(room==0x102){
-  const int ceramic=kind==0x338&&vtable==0x426180&&gh_om338_break_factory(v->model);
+  const int ceramic=((kind==0x338&&vtable==0x426180)||(kind==0x303&&vtable==0x423230))&&gh_om_fragment_break_factory(v->model);
   if(!ceramic&&(kind!=0x309||vtable!=0x4237e8))return 0;
  }else if(room==0x103){
   const int fixture=kind==0x33f&&vtable==0x4267f8;
   if(!box&&!fixture)return 0;
  }else return 0;
- const unsigned gain=room==0x100?120:127;
+ const unsigned gain=registered_fragment?h(p+16):room==0x100?120:127;
  if(w(p)!=2||w(p+4)!=0x02170000u||w(p+8)!=0x254u||w(p+12)!=0x00200000u||
     w(p+16)!=gain*0x10001u||w(p+20)!=0x005a0040u||w(p+24)!=0x0080ff00u||
     w(p+28)||w(p+32)!=0x00030004u||w(p+36)!=0x300u||w(p+40)!=0xffffu||w(p+44))
