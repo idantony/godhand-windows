@@ -18,6 +18,11 @@ def line(tick, bgm, nodes, exposed, **extra):
     return 'QA_SOUND_EXIT_WAIT ' + json.dumps(row) + '\n'
 
 
+def consumed(count, extra=0):
+    return 'QA_SOUND_EXIT_TAPE_END ' + json.dumps(dict(enabled=1, expected=count, matched=count,
+                                                       extra=extra, complete=1, extend=1)) + '\n'
+
+
 class SoundExitScheduleTests(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
@@ -37,7 +42,7 @@ class SoundExitScheduleTests(unittest.TestCase):
         old = sound.prepare(self.ref, self.run, {}, env)
         self.assertEqual(env[sound.ENV], old['sound_exit_schedule'])
         self.assertEqual(env[sound.EXTEND], '1')
-        self.write(self.run, [line(471, 1, 0, 0), self.logs[1]])
+        self.write(self.run, [line(471, 1, 0, 0), self.logs[1], consumed(2)])
         result = sound.verify(self.run, old, complete=True)
         self.assertEqual(result['sound_exit_waits']['matched'], 2)
         next_run = self.run.parent / 'again'
@@ -47,7 +52,7 @@ class SoundExitScheduleTests(unittest.TestCase):
 
     def test_missing_changed_extra_and_extended_polls(self):
         old = sound.prepare(self.ref, self.run, {}, {})
-        for lines in ([], [self.logs[1]], [*self.logs, line(475, 1, 0, 1, epoch=2)]):
+        for lines in ([], [self.logs[1]], [*self.logs, line(475, 1, 0, 1, epoch=2), consumed(2, 1)]):
             self.write(self.run, lines)
             with self.assertRaises(ValueError):
                 sound.verify(self.run, old, complete=True)
@@ -59,7 +64,7 @@ class SoundExitScheduleTests(unittest.TestCase):
     def test_completed_state_window_excludes_next_poll(self):
         old = sound.prepare(self.ref, self.run, {}, {}, through_tick=472)
         self.assertEqual(1, old['sound_exit_polls'])
-        self.write(self.run, self.logs[:1])
+        self.write(self.run, [self.logs[0], consumed(1)])
         self.assertEqual('matched', sound.verify(self.run, old, complete=True)['sound_exit_waits']['status'])
 
     def test_legacy_and_first_recording(self):
@@ -89,6 +94,13 @@ class SoundExitScheduleTests(unittest.TestCase):
         Path(old['sound_exit_schedule']).write_bytes(b'changed\n')
         with self.assertRaisesRegex(ValueError, 'hash'):
             sound.verify(self.run, old, complete=True)
+
+    def test_matching_visible_rows_without_consumption_receipt_fail(self):
+        old = sound.prepare(self.ref, self.run, {}, {})
+        for trailer in ('', consumed(1)):
+            self.write(self.run, [*self.logs, trailer])
+            with self.assertRaisesRegex(ValueError, 'confirm consumption'):
+                sound.verify(self.run, old, complete=True)
 
 
 if __name__ == '__main__':

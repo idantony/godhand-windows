@@ -5,6 +5,7 @@ from pathlib import Path
 
 
 TAG = b'QA_SOUND_EXIT_WAIT'
+END = b'QA_SOUND_EXIT_TAPE_END'
 ENV = 'GODHAND_QA_SOUND_EXIT_TAPE'
 EXTEND = 'GODHAND_QA_SOUND_EXIT_EXTEND'
 FIELDS = ('tick', 'epoch', 'room', 'next_room', 'state', 'phase', 'bgm_ready', 'se_nodes', 'exposed_ready')
@@ -20,23 +21,35 @@ def _unique(pairs):
 
 
 def _validate(row):
-    if len(row) != len(FIELDS) or any(type(n) is not int or not 0 <= n <= 0xffffffff for n in row):
+    if len(row) != len(FIELDS) or any(type(n) is not int or not 0 <= n < 1 << 64 for n in row):
         raise ValueError('audio wait fields must be unsigned integers')
-    if (row[2] > 0xffff or row[3] > 0xffff or row[6] > 1 or row[8] > 1
+    if (not row[1] or row[2] > 0xffff or row[3] > 0xffff or row[4] > 255 or row[5] > 255
+            or row[6] > 1 or row[7] > 0xffffffff or row[8] > 1
             or (row[8] and (not row[6] or row[7]))):
         raise ValueError('invalid audio wait context or release without physical readiness')
     return row
 
 
-def records(path):
+def _capture(path):
     rows = []
+    end = None
     with Path(path).open('rb') as stream:
         for number, line in enumerate(stream, 1):
             if line.startswith(b'QA_SOUND_EXIT_TAPE_ERROR'):
                 raise ValueError(f'audio exit tape rejected by the host on line {number}')
+            if line.startswith(END):
+                if end is not None or not line.startswith(END + b' ') or not line.endswith(b'\n'):
+                    raise ValueError(f'invalid audio exit completion on line {number}')
+                end = json.loads(line[len(END) + 1:], object_pairs_hook=_unique)
+                required = {'enabled', 'expected', 'matched', 'extra', 'complete', 'extend'}
+                if (not isinstance(end, dict) or not required <= end.keys()
+                        or any(type(end[key]) is not int or end[key] < 0 for key in required)
+                        or end['enabled'] > 1 or end['extend'] > 1 or end['complete'] != 1):
+                    raise ValueError('incomplete audio exit tape')
+                continue
             if not line.startswith(TAG):
                 continue
-            if not line.startswith(TAG + b' ') or not line.endswith(b'\n'):
+            if end is not None or not line.startswith(TAG + b' ') or not line.endswith(b'\n'):
                 raise ValueError(f'malformed audio wait marker on line {number}')
             record = json.loads(line[len(TAG) + 1:], object_pairs_hook=_unique)
             try:
@@ -48,10 +61,14 @@ def records(path):
                 raise ValueError(f'audio device readiness mismatch on line {number}')
             if 'accepted' in record and (type(record['accepted']) is not int or record['accepted'] != 1):
                 raise ValueError(f'audio wait rejected on line {number}')
-            if rows and row[0] < rows[-1][0]:
-                raise ValueError(f'audio wait clock moved backwards on line {number}')
+            if rows and (row[0] <= rows[-1][0] or row[1] < rows[-1][1]):
+                raise ValueError(f'audio wait tick or epoch out of order on line {number}')
             rows.append(row)
-    return rows
+    return rows, end
+
+
+def records(path):
+    return _capture(path)[0]
 
 
 def visible(rows):
@@ -80,18 +97,25 @@ def _compare(expected, actual):
             raise ValueError(f'audio exit poll {i} differs: expected {left}, observed {right}')
 
 
+def _consumed(end, metadata, count, extra):
+    if (end is None or end['enabled'] != 1 or end['expected'] != count or end['matched'] != count
+            or end['extra'] != extra or end['extend'] != int(metadata.get('sound_exit_extend', False))):
+        raise ValueError('host did not confirm consumption of the pinned audio exit tape')
+
+
 def prepare(reference, destination, launch, environment, *, through_tick=None, extend=True):
     """Pin measured reference polls. Return launch fields for the new process."""
     environment.pop(ENV, None)
     environment.pop(EXTEND, None)
     if through_tick is not None and (type(through_tick) is not int or through_tick < 0):
         raise ValueError('invalid last audio wait tick')
-    observed = records(reference / 'stderr.log')
+    observed, end = _capture(reference / 'stderr.log')
     if 'sound_exit_schedule' in launch or 'sound_exit_schedule_sha256' in launch:
         old = _tape(launch)
         _compare(old, observed)
         if len(observed) < len(old) or (not launch.get('sound_exit_extend') and len(observed) != len(old)):
             raise ValueError('reference did not reproduce its pinned audio wait count')
+        _consumed(end, launch, len(old), len(observed) - len(old))
     if through_tick is not None:
         # The host polls before incrementing ticks. WAIT N belongs to
         # completed state N+1, including on the first tick of an epoch.
@@ -111,7 +135,7 @@ def prepare(reference, destination, launch, environment, *, through_tick=None, e
 
 def verify(destination, metadata, *, complete):
     """Verify every planned poll; label new polls observed beyond a pinned prefix."""
-    observed = records(destination / 'stderr.log')
+    observed, end = _capture(destination / 'stderr.log')
     if 'sound_exit_schedule' not in metadata:
         if 'sound_exit_schedule_sha256' in metadata:
             raise ValueError('missing pinned audio exit schedule')
@@ -121,5 +145,6 @@ def verify(destination, metadata, *, complete):
     if len(observed) < len(expected) or (complete and len(observed) != len(expected)):
         raise ValueError(f'audio exit poll count: expected {len(expected)}, observed {len(observed)}')
     extra = len(observed) - len(expected)
+    _consumed(end, metadata, len(expected), extra)
     return {'sound_exit_waits': {'status': 'extended' if extra else 'matched',
                                  'matched': len(expected), 'extra': extra, 'observed': len(observed)}}
