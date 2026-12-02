@@ -6273,6 +6273,29 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const uint32_t dependency=word(p+0x564);
     const unsigned stamp=half(p+0x640);
     const uint32_t mode=word(p+0x16c4);
+    const size_t destination_row=dependency==0x200?0xb0:0x650;
+    const gh_actor_motion_call *destination_call=&s->substate67_motion;
+    const int destination_resume=s->substate67_stage>=95&&s->substate67_stage<=104&&
+        destination_call->active&&destination_call->complete&&destination_call->current==motion&&
+        destination_call->next.resource==enemy->entry.resource.bytes&&
+        enemy->entry.resource.bytes&&enemy->entry.resource.file_extent_known&&
+        enemy->entry.resource.file_extent<=enemy->entry.resource.size&&
+        enemy->entry.resource.file_extent>=destination_row+8&&
+        destination_call->motion_offset==word(enemy->entry.resource.bytes+destination_row)&&
+        destination_call->candidate_offset==word(enemy->entry.resource.bytes+destination_row+4);
+    /* Original mode1 (the deferred 295F80 destination) shares this handler
+     * across registered unarmed defaults. 436690 selects 218FC4, whose
+     * dependency table selects B0/B4 or 650/654, not the mode0 walk rows. */
+    const int registered_destination=mode==1&&registered_motion(&s->runtime)&&
+        &enemy->entry==s->runtime.entry&&enemy->entry.object.view.bytes==p&&
+        enemy->entry.request.object_kind==0x202&&!enemy->entry.request.dependency_flags&&
+        enemy->entry.request.dependency_kind==dependency&&
+        (dependency==0x200||dependency==0x202||dependency==0x203)&&
+        enemy->entry.resource.kind==0x202&&enemy->entry.resource.file_extent_known&&
+        enemy->entry.resource.file_extent<=enemy->entry.resource.size&&
+        motion->b.resource_bytes==enemy->entry.resource.file_extent&&
+        ((half(p+0x2f4)==0x1300&&p[0x2f6]<=1&&!p[0x2f7])||destination_resume)&&!word(p+0x6ec)&&
+        !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers);
     const int explosive_escape=mode==7&&r101_arena_em0f(enemy)&&p[0x2f7]<=1;
     const int r105=mode==2&&r105_battle_enemy(work,p);
     const int area11=work->room==0x102&&mode==2&&
@@ -6283,7 +6306,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const int arena_reinforcement=arena&&stamp>=2&&mode==2;
     /* AT02 uses its original approach and both west waves can walk to their camera destination. */
     const int at2=r100_at2_enemy(work,p);
-    const int camera_walk=(at2||r100_at3_enemy(work,p))&&mode==0;
+    const int camera_walk=registered_destination||((at2||r100_at3_enemy(work,p))&&mode==0);
     const int approach=r105||area11||gate||arena_boss||arena_reinforcement||(at2&&mode==2);
     const int r102=r102_route_runner(work,p)&&(mode==0||mode==10||mode==11||mode==12);
     if(r102&&(s->substate67_stage>=110||(s->substate67_stage==0&&(p[0x2f6]==10||p[0x2f6]==11))))
@@ -6326,6 +6349,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
             /* Modes 0, 2, 6 and 8 use the same dependency table. Mode 3
              * uses 10B0/10B4 for the EM14 and EM15 walking animation. */
             size_t row=dependency==0x200?0xc0:(em0a||(arena_reinforcement&&dependency==0x20a))?0x840:0x660;
+            if(registered_destination)row=destination_row;
             if(r200_home)row=dependency==0x20c?0x1ec4:r200_em1a_home?0x10c0:
                 dependency==0x202?0x660:0xc0;
             if(explosive_escape)row=0xd10;
