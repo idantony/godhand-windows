@@ -8,7 +8,7 @@ import subprocess
 import sys
 import threading
 
-from compiled_objects import OBJECT_CACHE_DIRECTORY
+from compiled_objects import OBJECT_CACHE_DIRECTORY, source_hashes
 from workspace_paths import work_root, windows_build_report, overlaps_authored_tree
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -78,7 +78,30 @@ def report_stamp(path):
     return stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size, file_sha256(path)
 
 
-def run_windows_archived(command, directory, project=None):
+def keep_verified_executable(data, project, directory):
+    sources = data["source_sha256"]
+    if (not isinstance(sources, dict) or not sources
+            or any(not name or Path(name).anchor or ".." in Path(name).parts for name in sources)):
+        raise ValueError("Invalid Windows source manifest")
+    if source_hashes(project, sources) != sources:
+        raise ValueError("Windows report sources differ from the requested project")
+    executable = Path(data["executable"])
+    payload = executable.read_bytes()
+    if hashlib.sha256(payload).hexdigest() != data["executable_sha256"]:
+        raise ValueError("Windows executable changed before archiving")
+    saved = directory / executable.name
+    partial = saved.with_suffix(saved.suffix + ".partial")
+    stream = partial.open("xb")
+    try:
+        with stream:
+            stream.write(payload)
+        partial.rename(saved)
+    finally:
+        partial.unlink(missing_ok=True)
+    return str(saved)
+
+
+def run_windows_archived(command, directory, project=None, keep_executable=False):
     project = PROJECT if project is None else project
     target = command[command.index("--target") + 1]
     scratch = Path(command[command.index("--scratch") + 1])
@@ -133,6 +156,8 @@ def run_windows_archived(command, directory, project=None):
             if created < datetime.datetime.fromisoformat(receipt["started_utc"]):
                 raise ValueError("Windows report predates this child invocation")
             receipt.update(verify_windows_report(data, target, fixed_report.parent))
+            if keep_executable:
+                receipt["archived_executable"] = keep_verified_executable(data, project, destination)
         except (KeyError, OSError, TypeError, ValueError) as error:
             receipt["validation_error"] = str(error)
             receipt["returncode"] = 1
@@ -157,7 +182,11 @@ def main(argv=None):
                         help="preserve the native verification report in a new file (never overwrite)")
     parser.add_argument("--windows-report-dir", type=Path, metavar="FRESH_DIR",
                         help="archive each Windows target report and live stdout/stderr in a new directory")
+    parser.add_argument("--keep-executable", action="store_true",
+                        help="also keep a verified Windows executable beside each archived target receipt")
     args = parser.parse_args(argv)
+    if args.keep_executable and args.windows_report_dir is None:
+        parser.error("--keep-executable requires --windows-report-dir")
     if not 1 <= args.jobs <= 16:
         parser.error("--jobs must be in 1..16")
     if args.archive_report is not None:
@@ -176,7 +205,7 @@ def main(argv=None):
     for command in build_commands(args):
         print(subprocess.list2cmdline(command), flush=True)
         if args.windows_report_dir is not None and "--target" in command:
-            returncode = run_windows_archived(command, args.windows_report_dir)
+            returncode = run_windows_archived(command, args.windows_report_dir, keep_executable=args.keep_executable)
         else:
             returncode = subprocess.run(command, cwd=PROJECT).returncode
         if returncode:

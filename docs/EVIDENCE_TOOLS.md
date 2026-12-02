@@ -50,6 +50,18 @@ finished port or execute guest instructions in the production runtime.
   verified static memory operands as register + signed offset + nominal width.
   Register operands alone do not establish class fields, aliases or live values.
   Optional SNR2/REL metadata can identify imports; unresolved calls stay unknown.
+- `tools/frontier-evidence.py` accepts a trace or a list of addresses and an
+  upstream Git revision. It reports the containing function, the offset from
+  its entry, and possible native source locations. Use the exact source snapshot
+  from the executable's build receipt for trace line numbers. The address and
+  source classification can then guide a comparison with the local disc ELF.
+  给定回放日志或一组地址、上游 Git 版本和本次程序的源码快照，可查出所属函数、
+  函数内偏移和本地候选源码位置，再与用户镜像内的 ELF 核对。
+- For repeatable input trials, add `--keep-executable` to a single-target
+  `tools/build-project.py --windows-report-dir DIR` build. The target receipt's
+  `archived_executable` is a verified copy that survives the next shared build.
+  需要复跑同一组输入时，在单目标构建中加上这两个选项。回执会记录程序副本的路径，
+  构建工具会核对本次源码和程序哈希，下一次增量构建仍可复用同一个构建目录。
 - `tools/freeze-source.py` records immutable authored source and checked worker
   bundles. Build reports fingerprint the exact inputs; staged source can come
   from that verified copy while other workers continue editing.

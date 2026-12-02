@@ -54,7 +54,13 @@ def replay(args):
     if not original or len(original) < 7 or original[5] != "--raw-r200-tape":
         raise ValueError("expected startup CPU arguments with a physical-pad tape")
     receipt = json.loads(args.receipt.read_bytes())
-    exe = args.executable.resolve()
+    if args.executable is None:
+        saved = receipt.get("archived_executable")
+        if not saved or not Path(saved).name:
+            raise ValueError("this receipt has no archived executable; supply --executable")
+        exe = (args.receipt.resolve().parent / Path(saved).name).resolve()
+    else:
+        exe = args.executable.resolve()
     if (receipt.get("target") != "startup-cpu-qa" or not receipt.get("report_fresh")
             or receipt.get("returncode") != 0 or digest(exe) != receipt["executable_sha256"]):
         raise ValueError("CPU executable does not match the fresh successful link receipt")
@@ -146,8 +152,9 @@ def replay(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("reference", "executable", "receipt", "destination"):
+    for name in ("reference", "receipt", "destination"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--executable", type=Path, help="override the executable kept beside the link receipt")
     parser.add_argument("--from-tick", type=int, required=True)
     parser.add_argument("--through-tick", type=int, required=True)
     parser.add_argument("--tick-cap", type=int)

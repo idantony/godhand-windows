@@ -146,6 +146,7 @@ if mode not in ('stale', 'failed'):
         'steps': [{'returncode': 0}],
         'executable': str(executable),
         'executable_sha256': executable_sha256,
+        'source_sha256': {'module.c': hashlib.sha256(b'requested source').hexdigest()},
     }
     (build_directory / 'build-report.json').write_text(json.dumps(report))
 
@@ -153,17 +154,18 @@ exit_code = 7 if mode in ('failed', 'failed-report') else 0
 sys.exit(exit_code)
 """
 
-    def run_child(self, root, mode):
+    def run_child(self, root, mode, keep=False):
         scratch = root / "scratch"
         evidence = root / "evidence"
         evidence.mkdir()
+        (root / "module.c").write_bytes(b'other source' if mode == 'other-source' else b'requested source')
         command = [
             sys.executable, "-B", "-c", self.CHILD, mode,
             "--target", "native", "--scratch", str(scratch),
         ]
         with patch.object(build.sys, "stdout", io.StringIO()) as live_stdout, \
              patch.object(build.sys, "stderr", io.StringIO()) as live_stderr:
-            exit_code = build.run_windows_archived(command, evidence, project=root)
+            exit_code = build.run_windows_archived(command, evidence, project=root, keep_executable=keep)
         receipt = json.loads((evidence / "native/receipt.json").read_text())
         return exit_code, receipt, live_stdout.getvalue(), live_stderr.getvalue()
 
@@ -201,6 +203,31 @@ sys.exit(exit_code)
                 self.assertEqual(exit_code, 1)
                 self.assertIn(expected_error, receipt["validation_error"])
                 self.assertTrue((root / "evidence/native/build-report.json").is_file())
+
+    def test_kept_executable_survives_reuse_of_the_shared_build_slot(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            code, receipt, _, _ = self.run_child(root, "success", keep=True)
+            self.assertEqual(code, 0)
+            Path(receipt["executable"]).write_bytes(b"next build")
+            saved = Path(receipt["archived_executable"])
+            self.assertEqual(saved, root / "evidence/native/owned-fixture.exe")
+            self.assertEqual(build.file_sha256(saved), receipt["executable_sha256"])
+
+    def test_kept_executable_rejects_a_fresh_report_from_another_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            code, receipt, _, _ = self.run_child(root, "other-source", keep=True)
+            self.assertEqual(code, 1)
+            self.assertIn("sources differ", receipt["validation_error"])
+            self.assertNotIn("archived_executable", receipt)
+            self.assertFalse((root / "evidence/native/owned-fixture.exe").exists())
+
+    def test_keep_requires_an_archive_destination(self):
+        with patch.object(build.subprocess, "run") as child, patch("sys.stderr"):
+            with self.assertRaises(SystemExit):
+                build.main(["--only", "main", "--keep-executable"])
+            child.assert_not_called()
 
     def test_stale_report_is_never_archived_as_new_on_success_or_failure(self):
         for mode, expected_exit_code in [("stale", 1), ("failed", 7)]:

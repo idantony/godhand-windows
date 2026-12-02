@@ -289,6 +289,9 @@ When a shared target replaces its latest report, archive the complete terminal
 report before releasing the target. Prefer a builder's fresh-path archive
 option so a forgotten copy cannot require another run. Preserve individual
 logs too; an archive of the report does not archive the referenced files.
+For replay comparisons, keep a copy of the linked executable with its receipt.
+Check the source manifest against the requested snapshot and the copy's hash
+against the link report before another worker reuses the same output path.
 For behavior guarded by a compile definition, check the affected source's
 recorded compile command for the required flag, including on a cache hit.
 Before launching, use [check-windows-build-steps.py](scripts/check-windows-build-steps.py)

@@ -68,6 +68,28 @@ class RecordedCaseTests(unittest.TestCase):
             CASE.replay(self.args)
         self.assertFalse(self.args.destination.exists())
 
+    def test_moved_archive_uses_its_sibling_and_validates_its_digest(self):
+        self.args.executable = None
+        saved = self.root / "recorded.exe"
+        saved.write_bytes(b"owned fixture")
+        receipt = json.loads(self.receipt.read_text())
+        receipt.update(archived_executable=str(self.root / "old-location" / saved.name),
+                       executable_sha256=CASE.digest(saved))
+        self.receipt.write_text(json.dumps(receipt))
+        self.card.write_text("changed")
+        with self.assertRaisesRegex(ValueError, "starting card"):
+            CASE.replay(self.args)
+        saved.write_bytes(b"wrong build")
+        with self.assertRaisesRegex(ValueError, "link receipt"):
+            CASE.replay(self.args)
+        self.assertFalse(self.args.destination.exists())
+
+    def test_legacy_receipt_requests_explicit_executable(self):
+        self.args.executable = None
+        with self.assertRaisesRegex(ValueError, "supply --executable"):
+            CASE.replay(self.args)
+        self.assertFalse(self.args.destination.exists())
+
     def test_idle_owned_child_is_reaped_without_a_pass(self):
         self.program.write_text("import time; time.sleep(20)")
         self.args.idle_timeout = 0.25

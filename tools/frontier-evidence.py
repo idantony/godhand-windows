@@ -1,0 +1,233 @@
+"""Locate pinned upstream coverage and host candidates without game text/bytes.
+
+Companion to function-context.py: no Ghidra report, disassembly or ELF required.
+Locations are leads, not proof of equivalent or callable original behavior.
+"""
+import argparse
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import re
+import subprocess
+
+SPEC = importlib.util.spec_from_file_location('function_context', Path(__file__).with_name('function-context.py'))
+CONTEXT = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(CONTEXT)
+
+
+def git(root, *arguments):
+    return subprocess.check_output(['git', '-C', str(root), *arguments], stderr=subprocess.PIPE)
+
+
+def load_upstream(root, pin):
+    commit = git(root, 'rev-parse', '--verify', pin + '^{commit}').decode().strip()
+    report_bytes = git(root, 'show', commit + ':progress/report.json')
+    symbols_bytes = git(root, 'show', commit + ':config/symbol_addrs.txt')
+    report = json.loads(report_bytes)
+    symbols = {name: int(value, 16) for name, value in re.findall(
+        r'^\s*(\S+)\s*=\s*0x([0-9a-fA-F]+)\s*;', symbols_bytes.decode(), re.M)}
+    blobs = {}
+    for record in git(root, 'ls-tree', '-r', '-z', commit, '--', 'src').split(b'\0'):
+        if record:
+            info, path = record.split(b'\t', 1)
+            blobs[path.decode()] = info.decode().split()[2]
+    functions = []
+    for unit in report['units']:
+        for function in unit.get('functions', []):
+            name = function['name']
+            start = symbols.get(name)
+            provenance = 'config/symbol_addrs.txt'
+            if start is None:
+                match = re.fullmatch(r'func_([0-9a-fA-F]{8})', name)
+                if not match:
+                    continue
+                start = int(match[1], 16)
+                provenance = 'canonical address in function name'
+            size = int(function.get('size', 0))
+            if size <= 0:
+                continue
+            source = unit['name'] + '.c'
+            readable = source in blobs and source.startswith('src/')
+            functions.append(dict(unit=unit['name'], name=name, start=start, end=start + size,
+                                  size=size, address_provenance=provenance,
+                                  readable_c=readable, source_path=source if readable else None,
+                                  source_blob=blobs.get(source) if readable else None,
+                                  upstream_complete=unit.get('metadata', {}).get('complete'),
+                                  upstream_fuzzy_match_percent=function.get('fuzzy_match_percent')))
+    return functions, dict(commit=commit, report_sha256=hashlib.sha256(report_bytes).hexdigest(),
+                           symbols_sha256=hashlib.sha256(symbols_bytes).hexdigest())
+
+
+def locate(functions, address):
+    result = []
+    for function in functions:
+        if function['start'] <= address < function['end']:
+            item = dict(function)
+            item.update(start=CONTEXT.hx(function['start']), end_exclusive=CONTEXT.hx(function['end']),
+                        is_function_entry=address == function['start'], offset=address - function['start'])
+            result.append(item)
+    return result
+
+
+DEFINITION = re.compile(r'(?m)^[ \t]*(?:[A-Za-z_]\w*[* \t]+)+([A-Za-z_]\w*)\s*\([^;{}]*\)\s*\{')
+C_NONCODE = re.compile(r'/\*[\s\S]*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
+
+
+def code_only(text):
+    return C_NONCODE.sub(lambda match: re.sub(r'[^\n]', ' ', match[0]), text)
+
+
+def host_locations(source, addresses):
+    """One rg search; emit only metadata, never matched source text."""
+    needles = sorted({f'{value:x}' for value in addresses})
+    command = ['rg', '--json', '-i', '-F', '--glob', '*.c', '--glob', '*.h', '--glob', '*.cpp']
+    for needle in needles:
+        command += ['-e', needle]
+    proc = subprocess.run(command + [str(source / 'src')], capture_output=True, text=True, timeout=30)
+    if proc.returncode not in (0, 1):
+        raise ValueError('host source search failed: ' + proc.stderr[:200])
+    result = {value: [] for value in addresses}
+    patterns = {value: re.compile(r'(?<![0-9a-fA-F])(?:0x)?0*' + f'{value:x}' + r'(?![0-9a-fA-F])', re.I)
+                for value in addresses}
+    cache = {}
+    for encoded in proc.stdout.splitlines():
+        record = json.loads(encoded)
+        if record['type'] != 'match':
+            continue
+        data = record['data']; path = Path(data['path']['text'])
+        if path not in cache:
+            raw = path.read_bytes(); text = raw.decode('utf-8')
+            definitions = [(text.count('\n', 0, match.start()) + 1, match[1]) for match in DEFINITION.finditer(code_only(text))]
+            cache[path] = (hashlib.sha256(raw).hexdigest(), definitions)
+        digest, definitions = cache[path]; line = data['line_number']; text = data['lines']['text']
+        preceding = next(((n, name) for n, name in reversed(definitions) if n <= line), None)
+        definition = next(((n, name) for n, name in definitions if n == line), None)
+        for address in addresses:
+            if not patterns[address].search(text):
+                continue
+            item = dict(path=str(path.resolve()), line=line, file_sha256=digest, kind='source_reference')
+            if re.search(r'\b(?:stop|fail)\s*\(', text):
+                item['kind'] = 'frontier_or_failure_reference'
+            if preceding:
+                item['preceding_definition'] = dict(line=preceding[0], name=preceding[1])
+            tagged = re.search(r'_([0-9a-fA-F]{6,8})$', definition[1]) if definition else None
+            if tagged and int(tagged[1], 16) == address:
+                item.update(kind='function_definition', function=definition[1])
+            result[address].append(item)
+    return result
+
+
+def log_frontier(path):
+    first = None; markers = []
+    with path.open(encoding='utf-8-sig') as stream:
+        for number, line in enumerate(stream, 1):
+            tag, _, body = line.partition(' ')
+            if tag in ('QA_NATIVE_STATE', 'NATIVE_INPUT'):
+                row = json.loads(body)
+                value = CONTEXT.address(row.get('frontier', '0'))
+                if value and first is None:
+                    first = dict(address=CONTEXT.hx(value), tick=row.get('tick'), line=number, tag=tag)
+            elif tag.endswith('_STOP'):
+                row = json.loads(body)
+                markers.append({key: row[key] for key in ('pc', 'file', 'line', 'function', 'status') if key in row})
+    return dict(path=str(path.resolve()), sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                first_runtime_frontier=first, source_markers=markers)
+
+
+def map_markers(observation, source):
+    cache = {}
+    for marker in observation['source_markers']:
+        name = Path(str(marker.get('file', '')).replace('\\', '/')).name
+        if name not in cache:
+            candidates = []
+            for path in (source / 'src').rglob(name) if name else ():
+                if path.is_file():
+                    raw = path.read_bytes()
+                    candidates.append((str(path.resolve()), hashlib.sha256(raw).hexdigest(), len(raw.splitlines())))
+            cache[name] = candidates
+        line = marker.get('line')
+        marker['source_candidates'] = [dict(path=path, file_sha256=digest,
+            line_in_bounds=type(line) is int and 1 <= line <= count) for path, digest, count in cache[name]]
+        marker['source_mapping_ambiguous'] = len(marker['source_candidates']) > 1
+
+
+def build(project, source, upstream, pin, addresses, log=None, max_hits=40):
+    if not (project / 'tools/function-context.py').is_file() or not (source / 'src').is_dir():
+        raise ValueError('explicit project/source roots must contain tools/function-context.py and src respectively')
+    functions, provenance = load_upstream(upstream, pin)
+    observation = log_frontier(log) if log else None
+    if observation:
+        map_markers(observation, source)
+    values = list(dict.fromkeys(addresses))
+    if observation and observation['first_runtime_frontier']:
+        value = CONTEXT.address(observation['first_runtime_frontier']['address'])
+        if value not in values:
+            values.append(value)
+    if any(type(value) is not int or not 0 <= value <= 0xffffffff for value in values):
+        raise ValueError('addresses must be unsigned32-bit hexadecimal values')
+    if not values:
+        raise ValueError('provide addresses or a log with an actual nonzero runtime frontier')
+    located = {value: locate(functions, value) for value in values}
+    # Read only the queried C blobs, not every source in the upstream tree.
+    # Their text is used for a definition check and never included in output.
+    paths = {item['source_path'] for items in located.values() for item in items if item['source_path']}
+    texts = {path: git(upstream, 'show', provenance['commit'] + ':' + path).decode() for path in sorted(paths)}
+    for items in located.values():
+        for item in items:
+            item['c_definition_found'] = bool(item['source_path'] and re.search(
+                r'\b' + re.escape(item['name']) + r'\s*\([^;{}]*\)\s*\{', code_only(texts[item['source_path']])))
+            item['readable_c'] = item['readable_c'] and item['c_definition_found']
+    queries = set(values) | {int(item['start'], 16) for items in located.values() for item in items}
+    host = host_locations(source, queries)
+    output = []
+    for value in values:
+        units = located[value]; starts = {int(item['start'], 16) for item in units}
+        definitions = sorted([hit for start in starts | {value} for hit in host[start] if hit['kind'] == 'function_definition'],
+                             key=lambda hit: (hit['path'], hit['line']))
+        readable = any(item['readable_c'] for item in units)
+        references = host[value]
+        classification = ('readable_c_with_host_candidate' if definitions else
+                          'readable_c_with_host_references' if references else 'readable_c_only') if readable else (
+            'host_candidate_with_upstream_asm_or_unknown' if definitions else
+            'c_definition_unconfirmed' if any(item['source_path'] for item in units) else 'asm_only' if units else 'unmapped')
+        output.append(dict(address=CONTEXT.hx(value), classification=classification,
+                           containing_functions=units, ambiguous_containment=len(units) > 1,
+                           host_definitions=definitions, host_references=references[:max_hits],
+                           host_references_truncated=len(references) > max_hits,
+                           user_elf_match='not_checked', reuse_proven=False))
+    return dict(project_root=str(project.resolve()), source_root=str(source.resolve()),
+                upstream_root=str(upstream.resolve()), upstream_pin=pin, upstream=provenance,
+                observation=observation, addresses=output, limitations=[
+                    'Metadata containment is not a function-entry claim or a binary-verified boundary.',
+                    'Readable C/upstream complete/fuzzy scores do not prove agreement with the supplied patched ELF.',
+                    'Address-tagged host definitions/references are location candidates, not proof of full coverage, ABI safety or reusable behavior.',
+                    'preceding_definition is a lexical navigation hint, not a parsed enclosing scope.',
+                    'A mapped marker and selected source root do not by themselves authenticate the executable build.',
+                    'No original game text, instructions or bytes are emitted.'])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('project-root', 'source-root', 'upstream-root'):
+        parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--pin', required=True)
+    parser.add_argument('--address', action='append', default=[], help='Hex address; repeat or comma-separate')
+    parser.add_argument('--log', type=Path)
+    parser.add_argument('--max-host-hits', type=int, default=40)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    if args.max_host_hits < 1:
+        parser.error('max-host-hits must be positive')
+    try:
+        addresses = [CONTEXT.address(value) for group in args.address for value in group.split(',')]
+        result = build(args.project_root, args.source_root, args.upstream_root, args.pin,
+                       addresses, args.log, args.max_host_hits)
+        with args.output.open('x', encoding='utf-8') as stream:
+            json.dump(result, stream, indent=2); stream.write('\n')
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        parser.exit(1, str(error) + '\n')
+
+
+if __name__ == '__main__':
+    main()
