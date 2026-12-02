@@ -1,0 +1,94 @@
+/* Synthetic registered owners; original ELF supplies the actual direction math.
+ * The independent same-tape CPU run supplies real resource/contact evidence. */
+#include "game_enemy_damage.h"
+#include "game_enemy_entry.h"
+#include "game_enemy_factory.h"
+#include "game_enemy_row2.h"
+#include "game_hitarea_frame.h"
+#include "game_hitarea_internal.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define C(x) do{if(!(x)){fprintf(stderr,"line%d: %s\n",__LINE__,#x);return 1;}}while(0)
+static void put(void *p,uint32_t v){memcpy(p,&v,4);}
+static void sh(void *p,uint16_t v){memcpy(p,&v,2);}
+static uint32_t word(const void *p){uint32_t v;memcpy(&v,p,4);return v;}
+static int bind_entry(gh_enemy_actor *a,gh_game_init_state *init,gh_boot_work *work,
+ gh_room_pools *pools,unsigned slot,unsigned dep,unsigned stamp,unsigned appearance){
+ gh_enemy_entry *e=&a->entry;e->object.view.bytes=calloc(1,GH_EM202_BYTES);C(e->object.view.bytes);
+ C(!gh_enemy202_construct_00201fa0(e->object.view.bytes,GH_EM202_BYTES,&e->object.view));
+ uint8_t *p=e->object.view.bytes;sh(p+0x2fe,0x202);put(p+0x564,dep);sh(p+0x640,stamp);p[0x1650]=appearance;
+ e->request.object_kind=0x202;e->request.dependency_kind=dep;e->request.entry_number=stamp;e->request.appearance=appearance;
+ e->b.init=init;e->b.work=work;e->b.pools=pools;e->slot=(int)slot;e->handle=slot+1;e->published=1;
+ e->resource.bytes=p;e->resource.size=GH_EM202_BYTES;e->initialize.model.resource=p;
+ C(!gh_enemy_model_occurrence_002ddea0(0x202,dep,&e->initialize.model.occurrence));
+ gh_actor_model *m=&e->initialize.model.model;m->native_identity=m;m->enemy_entry=e;m->bound=m->parts_ready=1;
+ m->root=e->object.view;m->work=work;m->pools=pools;
+ init->enemy_actors[slot]=&e->object;init->enemies[slot*20+16]=1;
+ pools->objects[slot]=(gh_room_object_binding){.object=&e->object,.owner=e,.kind=GH_ROOM_OBJECT_ENEMY,.handle=e->handle};
+ C(gh_enemy_entry_model_is_registered(m));return 0;
+}
+int main(int argc,char **argv){
+ C(argc==2);FILE *f=fopen(argv[1],"rb");C(f);C(!fseek(f,0,SEEK_END));long n=ftell(f);C(n>0);rewind(f);
+ uint8_t *elf=malloc((size_t)n);C(elf&&fread(elf,1,(size_t)n,f)==(size_t)n);fclose(f);
+ gh_enemy_actor *receiver=calloc(1,sizeof(*receiver)),*sender=calloc(1,sizeof(*sender));
+ gh_game_init_state *init=calloc(1,sizeof(*init));gh_boot_work *work=calloc(1,sizeof(*work));C(receiver&&sender&&init&&work);
+ gh_room_object_binding objects[2]={0};gh_room_pools pools={.initialized=1,.objects=objects,.object_slots=2,.object_capacity=2};work->room=0x102;
+ C(!bind_entry(receiver,init,work,&pools,0,0x200,16,0));C(!bind_entry(sender,init,work,&pools,1,0x20a,2,5));
+ receiver->entry.b.boot_elf=elf;receiver->entry.b.boot_elf_bytes=(size_t)n;
+ uint32_t pc=0;int original=0;C(!gh_hitarea_objects_construct_001fde00(init,&pc));
+ gh_hitarea_object *body=&receiver->hitareas.units[0];
+ C(!gh_hitarea_object_create_001fe218(init,&receiver->entry.object.view,1,body,&original,&pc)&&original);
+ receiver->hitareas.created[0]=1;init->hitarea_native->last_hit_actors[body->index]=&sender->entry.object.view;
+ gh_game_title_player player={0};uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};
+ C(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player.view));
+ uint8_t *p=receiver->entry.object.view.bytes,*q=sender->entry.object.view.bytes;
+ unsigned passes=0,failures=0;
+ for(unsigned bad=0;bad<17;bad++){
+  put(p+0x2f4,0x01016900);put(p+0x16d0,0x04202402);put(p+0x16d4,0x08000000);sh(p+0x3ac,0xc0);
+  sh(p+0x54a,47);sh(p+0x548,74);put(p+0x17ac,57);p[0x17bc]=1;put(p+0x104,3214677526u);
+  put(p+0x760,986871808u);put(p+0x173c,1107066366u);put(p+0x54c,0x41700000);
+  put(q+0x2f4,0x00031900);q[0x1650]=5;sender->entry.request.appearance=5;
+  const uint32_t rp[3]={1090938764u,1025758992u,3252374438u},sp[3]={1090824762u,1025758992u,3253005738u};
+  memcpy(receiver->entry.object.view.alias_f0,rp,12);memcpy(sender->entry.object.view.alias_f0,sp,12);
+  put(body->bytes+0x40,UINT32_MAX);sh(body->bytes+0x44,0);sh(body->bytes+0x46,0x2e);put(body->bytes+0x4c,10);put(body->bytes+0x60,3);
+  init->heat[0x10]=0;put(player_bytes+0x5fc,0);objects[1].owner=&sender->entry;
+  receiver->entry.b.boot_elf=elf;receiver->entry.b.boot_elf_bytes=(size_t)n;
+  receiver->entry.b.init=init;player.view.bytes=player_bytes;player.view.size=sizeof(player_bytes);
+  init->hitarea_native->last_hit_actors[body->index]=&sender->entry.object.view;
+  const gh_title_player_view *current_player=&player.view;
+  sender->entry.initialize.model.model.native_identity=&sender->entry.initialize.model.model;
+  if(bad==1){float front[3]={7.2f,0.04f,-26.97f};memcpy(sender->entry.object.view.alias_f0,front,12);}
+  if(bad==2)objects[1].owner=NULL;
+  if(bad==3)sender->entry.initialize.model.model.native_identity=NULL;
+  if(bad==4)put(body->bytes+0x4c,11);
+  if(bad==5)sh(p+0x3ac,0xc8);
+  if(bad==6)put(p+0x16d4,0x08080000);
+  if(bad==7)put(p+0x2f4,0x00016900);
+  if(bad==8)init->heat[0x10]=1;
+  if(bad==9)put(q+0x2f4,0x00021900);
+  if(bad==10)sh(body->bytes+0x44,1);
+  if(bad==11)put(player_bytes+0x5fc,1);
+  if(bad==12)current_player=NULL;
+  if(bad==13)player.view.size=0x5ff;
+  if(bad==14)receiver->entry.b.boot_elf=NULL;
+  if(bad==15)receiver->entry.b.init=NULL;
+  if(bad==16)init->hitarea_native->last_hit_actors[body->index]=&player.view;
+  gh_game_mt_seed_0030f2b0(&init->random,123);gh_game_mt expected=init->random;uint32_t draw=0;
+  const gh_game_mt before=init->random;uint8_t receiver_before[GH_EM202_BYTES];memcpy(receiver_before,p,sizeof(receiver_before));
+  gh_enemy202_hit_call call={.phase=2,.effect=0x2e};
+  const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,receiver,current_player,1,&pc);
+  if(!bad){
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   C(!status&&call.phase==5&&call.reacted&&word(p+0x2f4)==0x00001101&&
+     !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x17ac)==57&&p[0x54a]==47&&
+     word(p+0x173c)==1107066366u&&word(p+0x54c)==0x41700000);passes++;
+   uint8_t completed[GH_EM202_BYTES];memcpy(completed,p,sizeof(completed));
+   C(!gh_enemy202_hit_0020a178(&call,receiver,current_player,1,&pc)&&
+     !memcmp(completed,p,sizeof(completed))&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }else{C(status&&call.phase==2&&!call.reacted&&
+     !memcmp(receiver_before,p,sizeof(receiver_before))&&!memcmp(&before,&init->random,sizeof(before)));failures++;}
+ }
+ printf("PASS R102 rear body: %u ordinary response, one MT and retry; %u front/owner/model/parameter/state guards\n",passes,failures);
+ gh_hitarea_detach_after_pool_reset(init);free(p);free(q);free(receiver);free(sender);free(init);free(work);free(elf);return 0;
+}

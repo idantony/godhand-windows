@@ -1213,7 +1213,29 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             /* The rear arm reaches20B394. Give53's ordinary probes cannot
              * counter; its alive table4318C8 selects20C9A8 (0A01). */
         }
-        if ((status & (grounded_barrel?0x180040u:0x80040u)) || (behavior & (om307?0x804020u:0x806020u)) ||
+        /* Actual R102 registered EM0A body -> EM00 Take2E. 20B05C
+         * tests the retained source, before the front-facing timer branch.
+         * This rear arm reaches the existing ordinary probes below; C0 has
+         * no grounded bit, so it must not use the nested26A338 table. */
+        int r102_rear_body=0;
+        if(enemy&&effect==0x2e&&call->effect==0x2e&&rank==1&&
+           gh_enemy_r102_body_collateral_take(enemy)&&entry->b.init&&
+           player&&player->bytes&&player->size>=0x600&&
+           !entry->b.init->heat[0x10]&&!word(player->bytes+0x5fc)&&
+           word(p+0x2f4)==0x01016900u&&behavior==0x04202402u&&
+           status==0x08000000u&&flags==0xc0u&&half(p+0x54a)>0&&
+           p[0x17bc]==1&&word(source->bytes+0x2f4)==0x00031900u&&
+           actor->alias_f0&&source->alias_f0){
+            float from[3],to[3],angle;
+            memcpy(from,actor->alias_f0,sizeof(from));
+            memcpy(to,source->alias_f0,sizeof(to));
+            if(gh_player_target_angle_002da038(entry->b.boot_elf,entry->b.boot_elf_bytes,
+                from,to,number(p+0x104),3.1415927f,&angle,frontier))
+                return stop(frontier,0x2da038);
+            r102_rear_body=fabsf(angle)>1.5707964f;
+        }
+        if ((status & (grounded_barrel?0x180040u:0x80040u)) ||
+            (behavior & ((om307||r102_rear_body)?0x804020u:0x806020u)) ||
             (flags & (grounded_barrel?0x24u:0x2cu)) || early_reaction)
             return guarded_damage_stop(frontier, 0x20b394, "environment_reaction", __func__,
                 __LINE__, call, entry, body, source, player, rank);
