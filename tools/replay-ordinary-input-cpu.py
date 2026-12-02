@@ -86,6 +86,82 @@ def empty_profile_identity(path):
     return {'device': info.st_dev, 'inode': info.st_ino}
 
 
+def local_path(path, depth=0):
+    """Resolve links without entering the project's forbidden cold G drive."""
+    value = str(path)
+    if value.startswith('\\\\?\\') and len(value) > 6 and value[5] == ':':
+        value = value[4:]
+    path = Path(os.path.abspath(value))
+    require(depth < 32, 'resource link nesting exceeds32')
+    require(path.drive.upper().replace('\\\\?\\', '') != 'G:', 'G drive resources are not allowed')
+    parts = path.parts
+    current = Path(parts[0])
+    for index, part in enumerate(parts[1:], 1):
+        current /= part
+        info = current.lstat()
+        if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+            target = Path(os.readlink(current))
+            if not target.is_absolute():
+                target = current.parent / target
+            return local_path(target.joinpath(*parts[index + 1:]), depth + 1)
+    return path
+
+
+def ordinary_resources(process):
+    """Read-only mirror of native_launch_paths.h, including its priority rules."""
+    require(len(process['argv']) == 1, 'resource resolution requires zero-argument ordinary launch')
+    executable = local_path(process['argv'][0])
+    require(executable.is_file(), 'ordinary executable is missing')
+    directory = executable.parent
+    def nonempty(path):
+        try:
+            actual = local_path(path)
+            return actual.is_file() and actual.stat().st_size > 0
+        except FileNotFoundError:
+            return False
+    def isos(root):
+        return [p for p in root.iterdir() if p.suffix.lower() == '.iso' and local_path(p).is_file()]
+    candidates = isos(directory)
+    decoder = directory / 'ffmpeg.exe'
+    root, layout = directory, 'portable'
+    if nonempty(decoder) and len(candidates) > 1:
+        raise ValueError('ambiguous ordinary portable ISO selection')
+    if not (nonempty(decoder) and len(candidates) == 1):
+        root = directory
+        for component in ('windows-native', 'build', 'main', 'builds', '.work'):
+            require(root.name.lower() == component, 'ordinary launch has no supported resource layout')
+            root = root.parent
+        layout = 'project'
+        candidates = isos(root)
+        decoders = [p/'bin'/'ffmpeg.exe' for p in (root/'.tools').iterdir()
+                    if p.name.lower().startswith('ffmpeg-') and local_path(p).is_dir()
+                    and nonempty(p/'bin'/'ffmpeg.exe')]
+        require(len(decoders) == 1, 'ambiguous or missing ordinary packaged decoder')
+        decoder = decoders[0]
+    require(len(candidates) == 1 and nonempty(candidates[0]), 'ambiguous or missing ordinary ISO')
+    require(isinstance(process.get('resource_root'), str) and
+            os.path.samefile(local_path(process['resource_root']), root),
+            'ordinary recorded resource_root differs from zero-argument selection')
+    return dict(layout=layout, resource_root=str(root), iso=str(candidates[0]), ffmpeg=str(decoder))
+
+
+def bind_resources(process, iso, ffmpeg):
+    selected = ordinary_resources(process)
+    binding = dict(selection=selected, files={})
+    for role, supplied in (('iso', iso), ('ffmpeg', ffmpeg)):
+        actual, requested = local_path(selected[role]), local_path(supplied)
+        require(actual.is_file() and requested.is_file(), 'missing resource file: ' + role)
+        same = os.path.samefile(actual, requested)
+        item = dict(ordinary_path=selected[role], ordinary_resolved=str(actual),
+                    cpu_resolved=str(requested), method='samefile' if same else 'sha256-equal')
+        if not same:
+            left, right = cpu.digest(actual), cpu.digest(requested)
+            require(left == right, 'CPU ' + role + ' differs from ordinary selected resource')
+            item['sha256'] = left
+        binding['files'][role] = item
+    return binding
+
+
 def matching_builds(snapshot, cpu_receipt, main_receipt, ordinary_hash):
     executable, receipt = archive.pinned_build(cpu_receipt)
     _, main = archive.pinned_build(main_receipt, 'native')
@@ -121,6 +197,7 @@ def run(args):
     require(math.isfinite(args.idle_timeout) and args.idle_timeout > 0, 'positive idle timeout required')
     reference = args.reference.resolve()
     source, process_path, process = checked_export(reference)
+    resources = bind_resources(process, args.iso, args.ffmpeg)
     executable, receipt = matching_builds(args.snapshot, args.cpu_receipt, args.main_receipt,
                                          source['executable_sha256'])
     baseline = watch.Baseline(reference / 'comparison-reference.log', 1, raw_from_index=0)
@@ -163,6 +240,7 @@ def run(args):
                   window_cadence_requested=args.window_cadence, test_volume_percent=10,
                   movie_poll_schedule=str(movie_path), movie_poll_schedule_sha256=cpu.digest(movie_path),
                   comparison_policy='all raw/state fields from tick1; no ignored fields', **waits)
+    launch['resource_binding'] = resources
     if port_path:
         launch['window_port_tape'] = str(port_path)
     pins = archive.InputPins()
@@ -175,7 +253,9 @@ def run(args):
         if port_path:
             paths.append(port_path)
         launch['input_sha256'] = {str(p): pins.pin(p) for p in paths}
-        launch['static_inputs'] = {str(p): pins.pin(p, static=True) for p in (args.iso, args.ffmpeg)}
+        resource_paths = {local_path(p) for p in (args.iso, args.ffmpeg)}
+        resource_paths.update(Path(item['ordinary_resolved']) for item in resources['files'].values())
+        launch['static_inputs'] = {str(p): pins.pin(p, static=True) for p in sorted(resource_paths)}
         (destination / 'launch.json').write_text(json.dumps(launch, indent=2) + '\n')
         stderr = destination / 'stderr.log'
         with stderr.open('xb') as err, (destination / 'stdout.log').open('xb') as out:
@@ -237,6 +317,9 @@ def run(args):
                                      'tick-cap' if child.returncode == 3 else 'completed')
         check(validate_output)
         check(lambda: require(pins.unchanged(), 'pinned inputs changed during replay'))
+        check(lambda: require(bind_resources(process, args.iso, args.ffmpeg) == resources,
+                              'ordinary resource selection changed during replay'))
+        result['resource_binding'] = resources
         def validate_profile():
             after = empty_profile_identity(profile)
             require(after == profile_identity, 'CPU replaced the mounted empty profile directory')

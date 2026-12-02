@@ -22,6 +22,17 @@ window-port data are rejected. Both archived build receipts, reports and EXEs
 must be successful and match the same frozen source manifest. The ordinary
 process EXE hash must match the main receipt.
 
+Resource selection mirrors `native_launch_paths.h`: first the executable's
+canonical directory with exactly one top-level ISO and a nonempty `ffmpeg.exe`,
+otherwise only the exact `.work/builds/main/build/windows-native` project layout
+with one root ISO and one `.tools/ffmpeg-*/bin/ffmpeg.exe`. The recorded
+`resource_root` must identify the selected root. Ambiguous or missing candidates
+are rejected. CPU ISO/decoder parameters must identify the same files, or both
+files must have independently equal SHA-256 content. `resource_binding` records
+the layout, selected paths, resolved targets and identity/equality method.
+Both sides are pinned during execution and resource selection is checked again
+at exit. File links are supported; G-drive links are rejected before traversal.
+
 The CPU child uses `--raw-new-game-tape` and a newly created private empty profile
 directory, matching the ordinary launcher's pre-mount directory creation.
 The source receipt's `profile_existed_before=false` describes the state before

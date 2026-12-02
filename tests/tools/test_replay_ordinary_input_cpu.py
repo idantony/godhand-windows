@@ -42,7 +42,7 @@ class OrdinaryReplay(unittest.TestCase):
         end = dict(ticks=3, frontier='002CBF78', synthetic_input=False, hidden=False,
                    prefix_mode=False, exit_code=4, scene_frames_presented=3)
         (self.original / 'stdout.log').write_text(json.dumps(end))
-        process = dict(argv=[str(self.game)], returncode=4, trace_rows=3,
+        process = dict(argv=[str(self.game)], resource_root=str(self.main), returncode=4, trace_rows=3,
                        profile_existed_before=False, profile_before={}, profile_after={})
         for file, key in ((self.game, 'exe'), (self.original/'stderr.log', 'stderr.log'),
                           (self.original/'stdout.log', 'stdout.log')):
@@ -73,6 +73,8 @@ class OrdinaryReplay(unittest.TestCase):
         self.snapshot.write_text(json.dumps(dict(source_sha256={'src/shared.c': 'abc'})))
         self.iso, self.ffmpeg = self.root/'disc.iso', self.root/'ffmpeg.exe'
         self.iso.write_bytes(b'iso fixture'); self.ffmpeg.write_bytes(b'decoder fixture')
+        (self.main/'game.iso').write_bytes(self.iso.read_bytes())
+        (self.main/'ffmpeg.exe').write_bytes(self.ffmpeg.read_bytes())
         self.args = SimpleNamespace(reference=self.ref, cpu_receipt=self.cpu/'receipt.json',
             main_receipt=self.main/'receipt.json', snapshot=self.snapshot, iso=self.iso,
             ffmpeg=self.ffmpeg, destination=self.root/'result', idle_timeout=5, window_cadence=True)
@@ -235,6 +237,67 @@ class OrdinaryReplay(unittest.TestCase):
             self.assertEqual(result['status'], 'validation-failed')
             self.assertFalse(result['empty_card_directory_unchanged'])
             self.assertTrue(any('profile' in error for error in result['errors']))
+
+    def test_resource_swap_ambiguity_and_recorded_root_rejected(self):
+        process = json.loads(self.process.read_text())
+        for path, role in ((self.iso, 'iso'), (self.ffmpeg, 'ffmpeg')):
+            before = path.read_bytes()
+            path.write_bytes(b'other resource')
+            with self.assertRaisesRegex(ValueError, 'CPU '+role+' differs'):
+                tool.bind_resources(process, self.iso, self.ffmpeg)
+            path.write_bytes(before)
+        extra = self.main/'other.ISO'
+        extra.write_bytes(b'other disc')
+        with self.assertRaisesRegex(ValueError, 'ambiguous'):
+            tool.bind_resources(process, self.iso, self.ffmpeg)
+        extra.unlink()
+        with self.assertRaisesRegex(ValueError, 'resource_root'):
+            tool.bind_resources(dict(process, resource_root=str(self.root)), self.iso, self.ffmpeg)
+
+    def test_portable_samefile_and_verified_copy(self):
+        process = json.loads(self.process.read_text())
+        binding = tool.bind_resources(process, self.main/'game.iso', self.main/'ffmpeg.exe')
+        self.assertEqual(binding['selection']['layout'], 'portable')
+        self.assertEqual([v['method'] for v in binding['files'].values()], ['samefile', 'samefile'])
+        binding = tool.bind_resources(process, self.iso, self.ffmpeg)
+        self.assertEqual([v['method'] for v in binding['files'].values()], ['sha256-equal', 'sha256-equal'])
+
+    def test_project_layout_and_decoder_ambiguity(self):
+        project = self.root/'project'
+        directory = project/'.work'/'builds'/'main'/'build'/'windows-native'
+        directory.mkdir(parents=True)
+        exe = directory/'game.exe'; exe.write_bytes(b'exe')
+        (project/'game.iso').write_bytes(self.iso.read_bytes())
+        decoder = project/'.tools'/'ffmpeg-one'/'bin'/'ffmpeg.exe'
+        decoder.parent.mkdir(parents=True); decoder.write_bytes(self.ffmpeg.read_bytes())
+        process = dict(argv=[str(exe)], resource_root=str(project))
+        selected = tool.bind_resources(process, self.iso, self.ffmpeg)
+        self.assertEqual(selected['selection']['layout'], 'project')
+        second = project/'.tools'/'ffmpeg-two'/'bin'/'ffmpeg.exe'
+        second.parent.mkdir(parents=True); second.write_bytes(b'other decoder')
+        with self.assertRaisesRegex(ValueError, 'ambiguous'):
+            tool.bind_resources(process, self.iso, self.ffmpeg)
+
+    def test_portable_file_links_resolve_to_same_evidence(self):
+        for name, target in (('game.iso', self.iso), ('ffmpeg.exe', self.ffmpeg)):
+            path = self.main/name
+            path.unlink()
+            try:
+                path.symlink_to(target)
+            except OSError as error:
+                self.skipTest('file links unavailable: '+str(error))
+        process = json.loads(self.process.read_text())
+        binding = tool.bind_resources(process, self.iso, self.ffmpeg)
+        self.assertEqual([v['method'] for v in binding['files'].values()], ['samefile', 'samefile'])
+        self.assertEqual(binding['files']['iso']['ordinary_resolved'], str(self.iso))
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows drive guard')
+    def test_g_drive_is_rejected_before_filesystem_access(self):
+        with patch.object(Path, 'lstat', side_effect=AssertionError('must not access G')):
+            with self.assertRaisesRegex(ValueError, 'G drive'):
+                tool.local_path(Path('G:/forbidden.iso'))
+            with self.assertRaisesRegex(ValueError, 'G drive'):
+                tool.local_path(Path('\\\\?\\G:\\forbidden.iso'))
 
 
 if __name__ == '__main__':
