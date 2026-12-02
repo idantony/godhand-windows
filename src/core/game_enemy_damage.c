@@ -244,7 +244,7 @@ static int room_unarmed_punch(const gh_enemy_actor *enemy, const uint8_t *actor,
 /* AT0B's original unarmed EM00 uses the same Give07 amplified Take,
  * ordinary reaction and fatal table as the existing R102 close receivers.
  * Keep the published collision source, factory and resource owners intact. */
-static int r102_area11_em00_square(const gh_enemy_actor *enemy,const uint8_t *actor)
+static int r102_placed_em00_square_proof(const gh_enemy_actor *enemy,const uint8_t *actor)
 {
     if(!enemy||enemy->entry.object.view.bytes!=actor||enemy->entry.object.view.size<0x1944)return 0;
     const gh_enemy_entry *entry=&enemy->entry;
@@ -252,9 +252,8 @@ static int r102_area11_em00_square(const gh_enemy_actor *enemy,const uint8_t *ac
     const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
     const gh_actor_model *model=&entry->initialize.model.model;
     return entry->b.work&&entry->b.work->room==0x102&&word(actor+0x564)==0x200&&
-        half(actor+0x640)==7&&!actor[0x1650]&&word(actor+0x16c4)==2&&
         entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
-        entry->request.entry_number==7&&!entry->request.appearance&&!entry->request.flags&&
+        !entry->request.flags&&
         !entry->request.dependency_flags&&gh_enemy_entry_model_is_registered(model)&&
         enemy->motion.motion.b.model==model&&entry->resource.kind==0x202&&
         entry->resource.file_extent_known&&entry->resource.file_extent<=entry->resource.size&&
@@ -270,11 +269,25 @@ static int r102_area11_em00_square(const gh_enemy_actor *enemy,const uint8_t *ac
         word(body->bytes+0x4c)==3&&word(body->bytes+0x60)==3;
 }
 
+static int r102_area11_em00_square(const gh_enemy_actor *enemy,const uint8_t *actor)
+{
+    return r102_placed_em00_square_proof(enemy,actor)&&half(actor+0x640)==7&&
+        !actor[0x1650]&&word(actor+0x16c4)==2&&enemy->entry.request.entry_number==7&&
+        !enemy->entry.request.appearance;
+}
+
+static int r102_east_em00_square(const gh_enemy_actor *enemy,const uint8_t *actor)
+{
+    return r102_placed_em00_square_proof(enemy,actor)&&half(actor+0x640)==3&&
+        actor[0x1650]==1&&word(actor+0x16c4)==8&&enemy->entry.request.entry_number==3&&
+        enemy->entry.request.appearance==1;
+}
+
 static int r102_close_em00_punch(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
     if(!room_unarmed_punch(enemy,actor,effect)||enemy->entry.b.work->room!=0x102)return 0;
     const unsigned stamp=half(actor+0x640);
     return (stamp==0x10&&!actor[0x1650])||(stamp==0x0b&&actor[0x1650]==5)||
-        r102_area11_em00_square(enemy,actor);
+        r102_area11_em00_square(enemy,actor)||r102_east_em00_square(enemy,actor);
 }
 
 static int r102_em03_punch(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect) {
@@ -2327,7 +2340,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             r100_west_em02_em03(enemy,p) && p[0x2f5] == 0x18 && p[0x2f6] == 1;
         const int boss_heat=heat_contact&&boss_strike&&p[0x2f6]==1&&
             (p[0x2f5]==0x4b||(dependency==0x214&&p[0x2f5]==0x16));
-        const int verified_motion = r102_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int east_square_windup=rank==1&&effect==7&&r102_east_em00_square(enemy,p)&&
+            half(p+0x2f4)==0x4700&&p[0x2f6]==1&&!p[0x2f7]&&half(p+0x3ac)==0x900&&
+            word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u;
+        const int verified_motion = east_square_windup || r102_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);

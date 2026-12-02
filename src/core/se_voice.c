@@ -3904,8 +3904,13 @@ static int core_critical_sequence(const struct voice *v)
     model->enemy_entry->request.entry_number==7&&!model->enemy_entry->request.appearance&&
     !model->enemy_entry->request.flags&&!model->enemy_entry->request.dependency_flags&&
     model->enemy_entry->resource.kind==0x202;
+ const int r102_three=model->work->room==0x102&&stamp==3&&actor[0x1650]==1&&
+    model->root.size>=0x17b8&&w(actor+0x16c4)==8&&
+    gh_enemy_entry_model_is_default_counter(model)&&model->enemy_entry->request.entry_number==3&&
+    model->enemy_entry->request.dependency_kind==0x200&&!model->enemy_entry->request.dependency_flags&&
+    model->enemy_entry->request.appearance==1&&!actor[0x2f6]&&!actor[0x2f7]&&w(actor+0x17b4)==6;
  const int r102=model->work->room==0x102&&model->root.size>0x1650&&
-    ((stamp==0x10&&!actor[0x1650])||(stamp==0x0b&&actor[0x1650]==5)||r102_seven)&&
+    ((stamp==0x10&&!actor[0x1650])||(stamp==0x0b&&actor[0x1650]==5)||r102_seven||r102_three)&&
     (state==0x0001||(state==0x0002&&!h(actor+0x54a)));
  const int r102_em0a=model->work->room==0x102&&stamp==2&&state==0x0101&&
     model->root.size>0x1650&&actor[0x1650]==5&&w(actor+0x564)==0x20a;
