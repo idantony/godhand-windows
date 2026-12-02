@@ -489,7 +489,66 @@ static void test_r102_charge_sequence(gh_disc *disc,gh_heap *heap,const void *co
  /* Fixture hook for the separately owned R102 effect-queue retry test. */
  check_r102_charge_queue_retry(native,&bindings);
 
+ /* Same original knockdown factory/EST rows as the real amplified fall. */
+ gh_game_scene_tables fall_actors={0};gh_camera_envelope fall_envelope={0};uint32_t fall_pc=0;
+ C(!gh_scene_actors_0012e670(&fall_actors,&room)&&
+   !gh_game_camera_envelope_from_elf(&fall_envelope,elf,elf_size,&fall_pc)&&
+   !gh_effect_create_bind_trail_pools(effects,&pools));
+ cb.actors=&fall_actors;cb.atan_coeff=fall_envelope.atan_coeff;
+ put(actor->bytes+0x2f4,0x0701);put(actor->bytes+0x17b4,24);
+ memcpy(actor->bytes+0x3ac,&(uint16_t){0x900},2);
+ memcpy(actor->bytes+0x54a,&(uint16_t){100},2);
+ put(actor->bytes+0x114,0x3f800000);
+ gh_effect_view fall_est;C(!gh_effect_est_at_00306030(effects,0x58,0x2f,&fall_est));
+ C(fall_est.size>=16&&w(fall_est.bytes)==0x545345);
+ gh_effect_create_call fall={0};
+ C(!gh_effect_create_enemy_knockdown_model_002a8608(&fall,actor,0x2f,model)&&
+   !gh_game_effect_create_00306528(&fall,&bindings)&&fall.complete);
+ unsigned matched_fall=0;
+ for(unsigned slot=0;slot<256;++slot){
+  gh_effect_emitter_view v;if(gh_effect_create_emitter_at(effects,slot,&v))continue;
+  if(w(v.payload+0x18c)!=0x002f0058u)continue;
+  C(v.record.bytes>=fall_est.bytes+16&&v.record.bytes+v.record.size<=fall_est.bytes+fall_est.size&&
+    v.model==model&&v.actor==actor&&v.selector==actor&&v.part==model->parts+v.record.bytes[0xbe]&&
+    w(v.record.bytes+4)==0x00c00000&&gh_effect_knockdown_emitter_is_bound(&v));
+  matched_fall++;
+  const gh_model_view script=model->script;const gh_enemy_request saved_request=entry->request;
+  for(unsigned bad=0;bad<7;++bad){
+   gh_effect_emitter_view forged=v;
+   if(bad==0)forged.part=v.part+1;
+   if(bad==1)forged.selector=NULL;
+   if(bad==2)model->native_identity=NULL;
+   if(bad==3)entry->request.dependency_kind=0x200;
+   if(bad==4)model->script.bytes++;
+   if(bad==5)work.room=0x101;
+   if(bad==6)actor->bytes[0x1650]=4;
+   C(!gh_effect_knockdown_emitter_is_bound(&forged));
+   model->native_identity=model;entry->request=saved_request;model->script=script;
+   work.room=0x102;actor->bytes[0x1650]=5;
+  }
+  float world_matrix[16];uint32_t pc=0;
+  C(!gh_effect_node_world_matrix_native(effects,1,slot,v.serial,world_matrix,GH_STATIC_BINARY32_REFERENCE,&pc));
+  for(unsigned k=0;k<16;++k)C(isfinite(world_matrix[k]));
+  gh_esp_create_call child={0};C(!gh_esp_create_begin_00300e30(&child,slot,v.serial));
+  const gh_effect_status made=gh_game_esp_create_00300e30(&child,&cb);
+  if(made)fprintf(stderr,"R102 fall ESP status%u pc%08X stage%u\n",made,child.frontier,child.stage);
+  C(!made&&child.complete&&child.allocated);
+  gh_effect_esp_view esp_view;C(!gh_effect_create_esp_at(effects,child.slot,&esp_view)&&
+    esp_view.initialized&&esp_view.type==v.record.bytes[0x133]&&esp_view.record.bytes==v.record.bytes&&
+    esp_view.actor==actor&&gh_effect_knockdown_esp_is_bound(effects,&esp_view));
+  gh_effect_esp_view forged=esp_view;++forged.serial;C(!gh_effect_knockdown_esp_is_bound(effects,&forged));
+  forged=esp_view;forged.record.bytes+=0x2f0;C(!gh_effect_knockdown_esp_is_bound(effects,&forged));
+  const gh_game_mt after=random;
+  C(!gh_game_esp_create_00300e30(&child,&cb)&&!memcmp(&after,&random,sizeof(random)));
+  /* A later Move must not invalidate the already bound emitter/ESP source. */
+  put(actor->bytes+0x2f4,0x00011100);
+  C(gh_effect_knockdown_emitter_is_bound(&v)&&gh_effect_knockdown_esp_is_bound(effects,&esp_view));
+ }
+ C(matched_fall==6);
+ printf("PASS R102 registered amplified fall CORE58:2F: %u immutable part/type rows, native world/ESP0/9/1A, 54 exclusions and completed retry\n",matched_fall);
+
  gh_effect_create_forget_on_owner_destroy(effects);
+ C(!gh_scene_actors_reset_0012e800(&fall_actors));
  C(!gh_enemy_entry_abort_prefix(entry));
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools));
