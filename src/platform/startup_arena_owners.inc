@@ -25,6 +25,34 @@ static gh_reset_status startup_arena_view(uint32_t target,gh_startup_arena_diagn
  }
  return startup_arena_block(d,pc,0,name,(gh_r207_allocation){(void *)source,NULL},bytes,(int)target);
 }
+#ifdef GH_NATIVE_STARTUP_QA
+#include "id_view_diagnostic.h"
+static void startup_trace_id_views(const gh_startup_host *h,uint32_t target,
+ const gh_startup_heap_owner *owners,size_t count)
+{
+ const char *enabled=getenv("GODHAND_QA_ID_VIEW_OWNERS");
+ if(!enabled||strcmp(enabled,"1"))return;
+ for(unsigned slot=0;slot<32;slot++){
+  const gh_id_pair *pair=&h->id.pair[slot];
+  if(!pair->bound&&!pair->data.bytes&&!pair->texture_data.bytes)continue;
+  for(unsigned part=0;part<2;part++){
+   const gh_bundle_entry *view=part?&pair->texture_data:&pair->data;
+   gh_id_view_match match=gh_id_view_classify(view->bytes,view->size,NULL,0,0);
+   for(size_t i=0;i<count;i++){
+    gh_id_view_match candidate=gh_id_view_classify(view->bytes,view->size,
+     owners[i].allocation.pointer,owners[i].bytes,i);
+    if(candidate.owner_index!=SIZE_MAX){match=candidate;if(!strcmp(match.classification,"contained"))break;}
+   }
+   const gh_startup_heap_owner *owner=match.owner_index==SIZE_MAX?NULL:owners+match.owner_index;
+   fprintf(stderr,"QA_ID_VIEW_OWNER {\"tick\":%llu,\"target_arena\":%u,\"slot\":%u,\"bound\":%u,\"part\":\"%s\",\"pointer\":\"%p\",\"bytes\":%zu,\"classification\":\"%s\",\"owner\":\"%s\",\"owner_pointer\":\"%p\",\"owner_bytes\":%zu,\"owner_offset\":%zu,\"owner_arena\":%u,\"release_pc\":%u}\n",
+    (unsigned long long)h->ticks,target,slot,(unsigned)pair->bound,part?"texture":"data",
+    (const void*)view->bytes,view->size,match.classification,owner?owner->name:"unknown",
+    owner?owner->allocation.pointer:NULL,owner?owner->bytes:0,match.offset,
+    owner?owner->arena:0,owner?owner->release_pc:0);
+  }
+ }
+}
+#endif
 static gh_reset_status gh_startup_external_arena_guard(const gh_startup_host *h,uint32_t target,gh_startup_arena_diagnostic *d)
 {
  if(!h||!d||!h->heap||(target!=0x754210&&target!=0x754230))return GH_RESET_FAILED;
@@ -141,6 +169,9 @@ static gh_reset_status gh_startup_external_arena_guard(const gh_startup_host *h,
   if(card.read_buffer){status=startup_arena_view(target,d,owners,count,card.read_buffer,1,0x3148,"MC pending read buffer provenance");if(status)return status;}
   if(card.write_buffer){status=startup_arena_view(target,d,owners,count,card.write_buffer,1,0x3148,"MC pending write buffer provenance");if(status)return status;}
  }
+#ifdef GH_NATIVE_STARTUP_QA
+ startup_trace_id_views(h,target,owners,count);
+#endif
  /* Fonts/UI may legally borrow retained common or later room memory. Only
   * stale/unclassified/target-source views stop; no blanket empty-ID demand. */
  for(unsigned i=0;i<5;i++)if(h->font.slots[i].bound){const gh_font_slot *f=h->font.slots+i;

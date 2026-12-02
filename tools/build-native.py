@@ -195,6 +195,7 @@ def main():
         ("peripheral-input", "tests/platform/test_peripheral_input.c", "iso"),
         ("soft-reset-disc", "tests/platform/test_soft_reset_disc.c", "iso"),
         ("arena-default", "tests/platform/test_arena_default.c", "iso"),
+        ("id-view-diagnostic", "tests/platform/test_id_view_diagnostic.c", "none"),
         ("disc-partition", "tests/platform/test_disc_partition.c", "scratch-iso"),
         ("native-test-assertions", "tests/platform/test_native_assertions.c", "none"),
         ("nested-tasks", "tests/platform/test_nested_tasks.c", "none"),
