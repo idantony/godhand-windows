@@ -1879,7 +1879,7 @@ static gh_player_init_status begin_motion(void*ctx,const gh_player_motion_reques
  bridge *b=ctx;
  b->begins++;
  if(b->triangle)VERIFY(r->motion_offset==0x992e0&&r->sequence_candidate_offset==0x9ad20&&
-   !r->start_frame_bits&&r->blend_frames==5&&r->flags==0x40&&r->release_previous_sequence);
+   r->start_frame_bits==0x40a00000u&&r->blend_frames==7&&r->flags==0x40&&r->release_previous_sequence);
  else VERIFY(r->motion_offset==0x955a0&&r->sequence_candidate_offset==0x96520&&
    !r->start_frame_bits&&r->blend_frames==7&&r->flags==0x40&&r->release_previous_sequence);
  if(b->block){b->block=0;*f=0x2a8578;return GH_PLAYER_INIT_UNSUPPORTED;}

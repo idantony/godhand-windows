@@ -87,8 +87,8 @@ gh_player_frame_status gh_player_square_attack_begin_00126918(
   s->bindings=b;s->skill=(uint8_t)skill;
   s->motion=(gh_player_motion_request){.player=b->player,.work=b->work,
    .model=b->model,.resource=b->resource,.resource_bytes=b->resource_bytes,
-   .motion_offset=motion,.sequence_candidate_offset=sequence,.start_frame_bits=skill==13?0x3f800000u:0,
-   .blend_frames=triangle||variant==3?5:7,
+   .motion_offset=motion,.sequence_candidate_offset=sequence,.start_frame_bits=triangle?0x40a00000u:skill==13?0x3f800000u:0,
+   .blend_frames=variant==3?5:7,
    .flags=0x40,.release_previous_sequence=1,.rate=b->rate};
   sh(p+0x5e2,(uint16_t)set);sh(p+0x5e0,(uint16_t)slot);
   sh(p+0x5e4,0);sh(p+0x5e6,0);

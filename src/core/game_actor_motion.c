@@ -151,6 +151,15 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
  if(kind==0x100&&b->work&&b->work->room==0x103&&b->model->root.original_vtable214==0x41d220&&
     half(p+0x2f4)==0x0700&&!p[0x2f6]&&!p[0x2f7]&&blend_frames==3&&!flags)
   return start_bits==0x40000000u; /* 10D0E0 starts each forward evade clip at frame two. */
+ /* 1274B8 starts skill29 at five; 1293E8 keeps the style-selected blend.
+  * 5E8 still names the previous skill until ComboObj_startNext completes.
+  * Both configured strike sides identify this already selected PL00 call. */
+ if(kind==0x100&&b->model->root.original_vtable214==0x41d220&&
+    b->model->root.size>=0x1684&&half(p+0x2f4)==0x0b00&&!p[0x2f6]&&
+    rd(p+0x1660)==1&&rd(p+0x1664)==1&&
+    rd(p+0x1670)==0x12&&rd(p+0x1674)==0x12&&flags==0x40u&&
+    blend_frames==(half(p+0x5f2)==3?5u:7u))
+  return start_bits==0x40a00000u;
  if(kind==0x100&&b->model->root.original_vtable214==0x41d220&&b->model->root.size>=0x5e4&&
     half(p+0x2f4)==0x0b00&&!p[0x2f6]&&half(p+0x5e0)==3&&!half(p+0x5e2)&&
     flags==0x40u&&(blend_frames==5||blend_frames==7))
