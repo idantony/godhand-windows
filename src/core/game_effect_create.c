@@ -18,7 +18,7 @@
 #endif
 typedef struct {const gh_title_player_view *actor,*selector;const gh_actor_model *model,*heat_model;uint32_t part_index,part_handle;
  const uint8_t *record;uint32_t serial;uint8_t associated,initialized,quiesced;int32_t first_esp_child;} emitter_metadata;
-typedef struct {gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
+typedef struct {gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
 struct gh_effect_native {gh_game_effects *owner;uint8_t *esp,*emitters;uint32_t serial;gh_room_pools *trail_pools;
  emitter_metadata slots[256];esp_metadata esps[1024];struct gh_effects_frame_globals *frame_globals;gh_game_scene_tables *frame_actors;};
 static int r103_em0a_effect_actor(const gh_title_player_view *actor);
@@ -2671,6 +2671,15 @@ static int r100_west_death_owner(const gh_title_player_view *actor,const gh_boot
     (w(p+0x548)>>16)==0&&(p[0x2f4]==1||p[0x2f4]==2);
 }
 
+static int r100_stamp20_dead_actor(const gh_title_player_view *actor)
+{
+ if(!actor||!actor->bytes||actor->size<0x16c8||actor->original_vtable214!=0x4479c8)return 0;
+ const uint8_t *p=actor->bytes;
+ return (w(p+0x2fc)>>16)==0x202&&w(p+0x564)==0x200&&
+    (w(p+0x640)&0xffffu)==20&&!p[0x1650]&&!w(p+0x16c4)&&
+    !(w(p+0x548)>>16)&&p[0x2f4]==2;
+}
+
 int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
 {
  if(!v||!v->payload||v->payload_size!=0x260)return 0;
@@ -3650,7 +3659,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   }
  }
  if(e->native->serial==UINT32_MAX){*f=0x2faa88;return GH_EFFECT_UNSUPPORTED;}
- uint8_t*p=b->esp+(size_t)i*0x400;memset(p,0,0x400);construct_esp_base(p,type,vtable);if(type==3||type==9||type==0x20||type==0x1f||type==0x24)ww(p+0x2d4,0x3f800000);if(type==0x1f)ww(p+0x30c,0x3f800000);if(type==4)vf0(p+0x2c0);if(type==5){vf0(p+0x2f0);vf0(p+0x300);vf0(p+0x370);vf0(p+0x380);vf0(p+0x390);}if(type==0x14)gh_esp14_construct_tail_002ffd88(p);if(type==0x15){vf0(p+0x2c0);vf0(p+0x2e0);}uint32_t id=++e->native->serial;esp_metadata*m=&e->native->esps[i];*m=(esp_metadata){.record=source.record,.actor=source.actor,.selector=source.selector,.light_part=type==5?source.part:NULL,.serial=id,.emitter_serial=source_serial,.emitter_slot=source_slot,.associated=1,.type=(uint8_t)type,.parent_emitter=-1,.previous=-1,.next=-1,.r200_attack_member=(uint8_t)(r200_attack?(attack_profile>>16):0),.knockdown=(uint8_t)(knock||death_ground),.player_attachment=(uint8_t)(player_attachment||player_heat_root),.heat_model=e->native->slots[source_slot].heat_model,.target120_known_null=(uint8_t)((bound||(!source.actor&&!source.selector))&&!w(source.payload+0x218))};unsigned off=(i>>5)*4;uint32_t mask=UINT32_C(0x80000000)>>(i&31);ww(b->esp+0x100000+off,w(b->esp+0x100000+off)|mask);ww(b->esp+0x100080+off,w(b->esp+0x100080+off)&~mask);ww(b->esp+0x100100+off,w(b->esp+0x100100+off)&~mask);*slot=i;*serial=id;*allocated=1;return GH_EFFECT_OK;
+ uint8_t*p=b->esp+(size_t)i*0x400;memset(p,0,0x400);construct_esp_base(p,type,vtable);if(type==3||type==9||type==0x20||type==0x1f||type==0x24)ww(p+0x2d4,0x3f800000);if(type==0x1f)ww(p+0x30c,0x3f800000);if(type==4)vf0(p+0x2c0);if(type==5){vf0(p+0x2f0);vf0(p+0x300);vf0(p+0x370);vf0(p+0x380);vf0(p+0x390);}if(type==0x14)gh_esp14_construct_tail_002ffd88(p);if(type==0x15){vf0(p+0x2c0);vf0(p+0x2e0);}uint32_t id=++e->native->serial;esp_metadata*m=&e->native->esps[i];*m=(esp_metadata){.record=source.record,.actor=source.actor,.selector=source.selector,.light_part=type==5?source.part:NULL,.serial=id,.emitter_serial=source_serial,.emitter_slot=source_slot,.associated=1,.type=(uint8_t)type,.parent_emitter=-1,.previous=-1,.next=-1,.r200_attack_member=(uint8_t)(r200_attack?(attack_profile>>16):0),.r100_stamp20_death=(uint8_t)(death_ground&&source.model&&source.model->work&&source.model->work->room==0x100&&r100_stamp20_dead_actor(source.actor)),.knockdown=(uint8_t)(knock||death_ground),.player_attachment=(uint8_t)(player_attachment||player_heat_root),.heat_model=e->native->slots[source_slot].heat_model,.target120_known_null=(uint8_t)((bound||(!source.actor&&!source.selector))&&!w(source.payload+0x218))};unsigned off=(i>>5)*4;uint32_t mask=UINT32_C(0x80000000)>>(i&31);ww(b->esp+0x100000+off,w(b->esp+0x100000+off)|mask);ww(b->esp+0x100080+off,w(b->esp+0x100080+off)&~mask);ww(b->esp+0x100100+off,w(b->esp+0x100100+off)&~mask);*slot=i;*serial=id;*allocated=1;return GH_EFFECT_OK;
 }
 gh_effect_status gh_effect_create_esp_at(const gh_game_effects*e,unsigned slot,gh_effect_esp_view*out){
  if(!e||!out||slot>=1024||!e->native||e->native->owner!=e)return GH_EFFECT_ARGUMENT;const esp_metadata*m=&e->native->esps[slot];if(!m->associated||m->quiesced||!(w(e->native->esp+0x100000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31))))return GH_EFFECT_UNSUPPORTED;
@@ -4744,9 +4753,10 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
    m->actor=m->selector=NULL;
   }
  }
- const int opening=actor->size>=0x644&&actor->original_vtable214==0x4479c8&&
+ const int opening20=r100_stamp20_dead_actor(actor)&&w(actor->bytes+0x2f4)==0x00040202u;
+ const int opening=opening20||(actor->size>=0x644&&actor->original_vtable214==0x4479c8&&
     (w(actor->bytes+0x2fc)>>16)==0x202&&w(actor->bytes+0x564)==0x203&&
-    (w(actor->bytes+0x640)&0xffffu)==19;
+    (w(actor->bytes+0x640)&0xffffu)==19);
  const int r102_ground=(r102_gate_guard_effect_actor(actor)||em00_escape_effect_room(actor)==0x102||
     r102_gate_em0a_ground_actor(actor)||r102_em03_death_actor(actor))&&actor->bytes[0x2f4]==2;
  /* The ESP remains authenticated by the 58:02 ground emitter at allocation. */
@@ -4769,7 +4779,11 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
   if(!(w(n->esp+0x100000+(i>>5)*4)&bit)||!m->associated||!m->initialized||
      m->actor!=actor||m->selector!=actor||m->parent_emitter!=-1||m->previous!=-1||m->next!=-1)
    continue;
+  /* The emitter may already be gone or its slot reused. Admission was
+   * captured from the SAME canonical R100 source at original allocation. */
+  if(opening20&&(!m->r100_stamp20_death||!m->emitter_serial||m->emitter_slot>=256))continue;
   const uint8_t *payload=n->esp+(size_t)i*0x400;
+  if(opening20&&(w(payload+4)||!m->target120_known_null))continue;
   if((w(payload+0x11c)&0x80u)||w(payload+0x120))continue;
   if(em03_retained){
    const uint32_t tag=w(payload+0x23a);
@@ -4800,6 +4814,18 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
   m->retired_actor=(gh_effect_retired_actor){
    .flags=w(p+0x250),.tint_alpha=tint,
    .opacity={p[0x2b6],p[0x2b7],p[0x2bc]},.valid=1};
+#ifdef GH_NATIVE_STARTUP_QA
+  if(opening20){
+   const unsigned source=m->emitter_slot;
+   const int source_live=(w(n->emitters+0x26000+(source>>5)*4)&
+       (UINT32_C(0x80000000)>>(source&31)))!=0;
+   fprintf(stderr,"QA_R100_DEATH_SPRITE_RETAIN {\"slot\":%u,\"serial\":%u,\"source_emitter\":%u,\"source_serial\":%u,\"source_live\":%d,\"source_current_serial\":%u,\"source_record_match\":%u,\"source_flags\":%u,\"tag\":%u,\"node4\":%u,\"target120\":%u,\"actor_flags\":%u,\"tint_bits\":%u,\"opacity\":[%u,%u,%u]}\n",
+    i,m->serial,source,m->emitter_serial,source_live,n->slots[source].serial,
+    n->slots[source].record==m->record.bytes,w(n->emitters+(size_t)source*0x260+0x114),
+    w(payload+0x23a),w(payload+4),w(payload+0x120),m->retired_actor.flags,w(p+0x24c),
+    p[0x2b6],p[0x2b7],p[0x2bc]);
+  }
+#endif
   m->actor=m->selector=NULL;
  }
  return GH_EFFECT_OK;
@@ -4887,10 +4913,16 @@ void gh_effect_create_trace_actor_refs_qa(const gh_game_effects *e,
   const int selector_ref=m->selector&&m->selector->bytes==actor->bytes;
   if(!actor_ref&&!selector_ref)continue;
   const uint8_t *p=n->esp+(size_t)i*0x400;
-  fprintf(stderr,"QA_R100_RETIRE_EFFECT {\"where\":\"%s\",\"handle\":%u,\"emitter\":0,\"slot\":%u,\"serial\":%u,\"associated\":%u,\"initialized\":%u,\"quiesced\":%u,\"actor_ref\":%d,\"selector_ref\":%d,\"type\":%u,\"vtable\":%u,\"flags\":%u,\"mode\":%u,\"tag\":%u,\"parent\":%d,\"parent_serial\":%u,\"previous\":%d,\"next\":%d,\"source_emitter\":%u,\"source_serial\":%u}\n",
+  const unsigned source=m->emitter_slot;
+  const int source_live=source<256&&(w(n->emitters+0x26000+(source>>5)*4)&
+      (UINT32_C(0x80000000)>>(source&31)))!=0;
+  fprintf(stderr,"QA_R100_RETIRE_EFFECT {\"where\":\"%s\",\"handle\":%u,\"emitter\":0,\"slot\":%u,\"serial\":%u,\"associated\":%u,\"initialized\":%u,\"quiesced\":%u,\"actor_ref\":%d,\"selector_ref\":%d,\"type\":%u,\"vtable\":%u,\"flags\":%u,\"mode\":%u,\"tag\":%u,\"parent\":%d,\"parent_serial\":%u,\"previous\":%d,\"next\":%d,\"source_emitter\":%u,\"source_serial\":%u,\"source_live\":%d,\"source_current_serial\":%u,\"source_record_match\":%u,\"source_flags\":%u,\"retire_provenance20\":%u,\"node4\":%u,\"target120\":%u,\"target120_known_null\":%u}\n",
    where,handle,i,m->serial,m->associated,m->initialized,m->quiesced,actor_ref,selector_ref,
    m->type,w(p+0xf0),w(p+0x11c),w(p+0x10c),w(p+0x23a),m->parent_emitter,
-   m->parent_serial,m->previous,m->next,m->emitter_slot,m->emitter_serial);
+   m->parent_serial,m->previous,m->next,m->emitter_slot,m->emitter_serial,source_live,
+   source<256?n->slots[source].serial:0,source<256&&n->slots[source].record==m->record.bytes,
+   source<256?w(n->emitters+(size_t)source*0x260+0x114):0,m->r100_stamp20_death,
+   w(p+4),w(p+0x120),m->target120_known_null);
  }
 }
 #endif

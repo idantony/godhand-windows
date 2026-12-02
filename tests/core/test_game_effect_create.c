@@ -5,6 +5,8 @@
 #include "game_esp_update.h"
 #include "display_state.h"
 #include "game_effects_frame.h"
+#include "game_effects_trans.h"
+#include "game_camera_projection.h"
 #include "game_camera_envelope.h"
 #include <math.h>
 #include "game_player_init_tail.h"
@@ -517,6 +519,175 @@ static void test_r100_stamp20_wide_strike(gh_disc *disc,gh_heap *heap,const void
  puts("PASS R100 stamp20 kind202 EM02 row19C/SEQ1A9680 CORE58:2B: real six EST rows and emitter/ESP consumers, 11 tuple rejects, room/descriptor and model retry RNG");
 }
 
+typedef struct {unsigned packets,retries;int reject;} death_sprite_packets;
+static gh_effect_status death_sprite_emit(void *opaque,const gh_effect_trans_packet *packet)
+{
+ death_sprite_packets *p=opaque;
+ C(packet->kind==GH_EFFECT_PASS_SPRITE&&packet->original_callee==0x2fec38);
+ if(p->reject){p->reject=0;++p->retries;return GH_EFFECT_UNSUPPORTED;}
+ ++p->packets;return GH_EFFECT_OK;
+}
+static uint32_t death_sprite_clock(void *opaque){return ++*(uint32_t *)opaque;}
+static gh_effect_status death_create_checked(gh_effect_create_call *call,
+ const gh_effect_create_bindings *bindings,const char *where)
+{
+ const gh_effect_status status=gh_game_effect_create_00306528(call,bindings);
+ if(status||!call->complete)fprintf(stderr,
+   "death20 %s status%u pc%08X stage%u row%u/%u slot%u config%u bank%u index%u mode%d\n",
+   where,status,call->frontier,call->stage,call->row,call->count,call->slot,
+   call->configuration_positioned,call->request.bank,call->request.index,call->request.mode);
+ return status;
+}
+static void test_r100_stamp20_death_retirement(gh_disc *disc,context *c,
+ const void *core,size_t core_size,const gh_title_player_view *player)
+{
+ size_t rn,en;uint8_t *rd=load(disc,"st1/r100.dat",&rn),*em=load(disc,"em/em02.dat",&en);
+ gh_bundle room;gh_room_pools pools={0};gh_boot_work work={.room=0x100,.canonical_rate574=1};
+ put((uint8_t *)&work+0x5e4,0x20000000);
+ gh_game_title_player enemy={0};int original;uint32_t fog=0;
+ C(!gh_bundle_open(rd,rn,&room)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,c->heap));
+ C(!gh_enemy202_allocate_003130e0(&enemy,c->heap,&work,&original)&&original);
+ uint8_t *actor=enemy.view.bytes;
+ memcpy(actor+0x2fe,&(uint16_t){0x202},2);put(actor+0x564,0x200);
+ gh_object_view resource={.bytes=em,.kind=0x202,.size=en,.file_extent=en,.file_extent_known=1};
+ gh_enemy_model model={0};
+ C(!gh_enemy_model_initialize_00208268(&model,&enemy.view,&resource,&work,&pools,c->heap,&fog,
+   GH_STATIC_BINARY32_REFERENCE,&original)&&original);
+ memcpy(actor+0x640,&(uint16_t){20},2);actor[0x1650]=0;put(actor+0x16c4,0);
+ memcpy(actor+0x54a,&(uint16_t){0},2);put(actor+0x2f4,0x00000202);
+ put(actor+0x250,0x00210020);put(actor+0x24c,0x3f000000);
+ actor[0x2b6]=255;actor[0x2b7]=128;actor[0x2bc]=200;
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ gh_game_effects *effects=calloc(1,sizeof(*effects));
+ gh_game_init_state *init=calloc(1,sizeof(*init));
+ C(esp&&emit&&effects&&init);gh_game_init_state_initialize(init);
+ gh_game_mt_seed_0030f2b0(&init->random,20);
+ C(!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,core_size,&room));
+ const gh_effect_release_bindings storage={.effects=effects,.esp=esp,.emitters=emit,
+   .esp_bytes=0x100180,.emitter_bytes=0x26060};
+ gh_effect_create_bindings producer={.storage=storage,.work=&work,.random=&init->random,.model=&model.model};
+ gh_effect_create_call create={0};
+ C(!gh_effect_create_enemy_death_part0_00306900(&create,&enemy.view,-1)&&
+   !gh_game_effect_create_00306528(&create,&producer)&&create.complete&&create.count==1);
+ gh_effect_emitter_view source;C(!gh_effect_create_emitter_at(effects,create.slot,&source));
+ const uint32_t source_serial=source.serial;
+ gh_effect_view est;C(!gh_effect_est_at_00306030(effects,0x58,2,&est)&&w(est.bytes+4)==1&&
+   source.record.bytes==est.bytes+16&&source.record.bytes[0x133]==0x1a);
+ C((uintptr_t)est.bytes>=(uintptr_t)core&&(uintptr_t)est.bytes-(uintptr_t)core<core_size&&
+   est.size<=core_size-((uintptr_t)est.bytes-(uintptr_t)core));
+ uint8_t original_record[0x2f0];memcpy(original_record,source.record.bytes,sizeof(original_record));
+ gh_effects_frame_globals globals={0};gh_camera_envelope envelope={0};uint32_t pc=0,clock=0;
+ gh_game_scene_tables actors={0};gh_game_scene_aux profile={0};
+ C(!gh_effects_frame_globals_from_elf(&globals,c->elf,c->elf_size)&&
+   !gh_game_camera_envelope_from_elf(&envelope,c->elf,c->elf_size,&pc)&&
+   !gh_scene_actors_0012e670(&actors,&room));
+ producer.atan_coeff=envelope.atan_coeff;
+ const gh_effects_frame_bindings update={.storage=storage,.work=&work,.init=init,
+   .current_player=player,.globals=&globals,.profile=&profile,.clock=death_sprite_clock,
+   .clock_context=&clock,.atan_coeff=envelope.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.actors=&actors};
+ gh_game_effects_frame frame={0};unsigned age=0;
+ for(;age<120;++age){
+  gh_effect_status status=gh_game_effects_frame_update_0030f228(&frame,&update);
+  if(status)fprintf(stderr,"death20 spawn age%u status%u pc%08X em%u esp%u\n",age,status,frame.frontier,frame.emitter_index,frame.esp_index);
+  C(!status);
+  if(!(w(emit+0x26000+(create.slot>>5)*4)&(0x80000000u>>(create.slot&31))))break;
+ }
+ C(age<120);
+ unsigned slots[1024],live=0;
+ for(unsigned slot=0;slot<1024;++slot){gh_effect_esp_view v;
+  if(gh_effect_create_esp_at(effects,slot,&v))continue;
+  C(v.initialized&&v.type==0x1a&&v.actor==&enemy.view&&v.selector==&enemy.view&&
+    v.parent_emitter==-1&&v.previous==-1&&v.next==-1&&!w(v.payload+4)&&!w(v.payload+0x120)&&
+    v.target120_known_null&&v.emitter_slot==create.slot&&v.emitter_serial==source_serial&&
+    v.record.bytes==est.bytes+16&&w(v.payload+0x23a)==0x00020058&&w(v.payload+0x10c)==UINT32_MAX);
+  slots[live++]=slot;
+ }
+ C(live>0);
+ /* Reuse the original emitter slot for a different immutable EST family;
+  * the old ESPs must retain their own birth row and serial independently. */
+ gh_effect_create_call other={0};const uint32_t zero_position[3]={0,0,0};
+ C(!gh_effect_create_om_sparkle_begin_00306838(&other,zero_position)&&
+   !death_create_checked(&other,&producer,"source-slot-reuse")&&other.complete);
+ gh_effect_emitter_view replacement;C(!gh_effect_create_emitter_at(effects,create.slot,&replacement)&&
+   replacement.serial!=source_serial&&replacement.record.bytes!=est.bytes+16);
+ put(actor+0x2f4,0x00040202);put(actor+0x250,0xe0210020);
+ const gh_game_mt retained_random=init->random;
+ for(unsigned trial=0;trial<8;++trial){
+  uint32_t old=0;unsigned offset=0;int borrowed=0;
+  switch(trial){case 0:offset=0x640;break;case 1:offset=0x564;break;case 2:offset=0x16c4;break;
+   case 3:offset=0x1650;break;case 4:offset=0x548;break;case 5:offset=0x2f4;break;case 6:offset=0x250;break;
+   default:break;}
+  const uint32_t vt=enemy.view.original_vtable214;
+  if(trial<7){old=w(actor+offset);put(actor+offset,old^(trial==4?0x10000u:trial==6?0x8000u:1u));}
+  else enemy.view.original_vtable214=0;
+  C(!gh_effect_create_prepare_actor_retirement(effects,&enemy.view)&&
+    !gh_effect_create_actor_has_live_refs(effects,&enemy.view,&borrowed)&&borrowed);
+  if(trial<7)put(actor+offset,old);else enemy.view.original_vtable214=vt;
+ }
+ for(unsigned trial=0;trial<3;++trial){
+  const unsigned offset=trial==0?4:trial==1?0x120:0x11c;
+  uint32_t prior[1024];
+  for(unsigned i=0;i<live;++i){uint8_t *p=esp+(size_t)slots[i]*0x400;
+   prior[i]=w(p+offset);put(p+offset,prior[i]|(trial==2?0x80u:1u));}
+  int blocked=0;C(!gh_effect_create_prepare_actor_retirement(effects,&enemy.view)&&
+    !gh_effect_create_actor_has_live_refs(effects,&enemy.view,&blocked)&&blocked&&
+    !memcmp(&init->random,&retained_random,sizeof(retained_random)));
+  for(unsigned i=0;i<live;++i){gh_effect_esp_view v;C(!gh_effect_create_esp_at(effects,slots[i],&v)&&
+    v.actor==&enemy.view&&!v.retired_actor.valid);put(v.payload+offset,prior[i]);}
+ }
+ uint8_t *before=malloc(0x100180);C(before);memcpy(before,esp,0x100180);
+ int borrowed=1;
+ C(!gh_effect_create_prepare_actor_retirement(effects,&enemy.view)&&
+   !gh_effect_create_actor_has_live_refs(effects,&enemy.view,&borrowed)&&!borrowed&&
+   !memcmp(before,esp,0x100180)&&!memcmp(&init->random,&retained_random,sizeof(retained_random)));
+ for(unsigned i=0;i<live;++i){gh_effect_esp_view v;C(!gh_effect_create_esp_at(effects,slots[i],&v)&&
+   !v.actor&&!v.selector&&v.retired_actor.valid&&v.retired_actor.flags==0xe0210020&&
+   v.retired_actor.tint_alpha==0.5f&&v.retired_actor.opacity[1]==128&&
+   !memcmp(v.record.bytes,original_record,sizeof(original_record))&&gh_effect_knockdown_esp_is_bound(effects,&v));
+  gh_effect_esp_view forged=v;++forged.serial;C(!gh_effect_knockdown_esp_is_bound(effects,&forged));
+  forged=v;forged.record.bytes+=0x2f0;C(!gh_effect_knockdown_esp_is_bound(effects,&forged));
+  float alpha=0;C(!gh_effect_actor_sprite_alpha_002fec38(effects,&v,128,1,&alpha,&pc)&&alpha>25&&alpha<26);
+ }
+ C(!gh_effect_create_prepare_actor_retirement(effects,&enemy.view)&&!memcmp(before,esp,0x100180));
+ uint8_t *old_actor=enemy.view.bytes;
+ C(!gh_enemy_model_release_prefix(&model)&&!gh_game_title_player_release(&enemy));
+ memset(&model,0xa5,sizeof(model));memset(em,0xa5,en);free(em);em=NULL;
+ gh_game_title_player reused={0};C(!gh_enemy202_allocate_003130e0(&reused,c->heap,&work,&original)&&original);
+ C(reused.view.bytes==old_actor);memset(reused.view.bytes,0xa5,reused.view.size);
+ gh_display_state display={0};gh_game_pl_camera camera={0};
+ C(!gh_display_state_from_elf(&display,c->elf,c->elf_size)&&!gh_display_static_initialize_002a48a8(&display,1,0xffff)&&
+   !gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ const float target[3]={0,0,0},eye[3]={2,2,5};memcpy(camera.fields+0x200,target,12);memcpy(camera.fields+0x210,eye,12);
+ const gh_camera_projection_display settings={&display.screen_width,&display.screen_height_bits,
+   &display.pixel_aspect_bits,&display.initialized,GH_CAMERA_NATIVE_BINARY32_REFERENCE};
+ C(!gh_game_camera_project_00138740(&camera,&settings,&pc));init->active_camera=camera.identity;
+ gh_stage_textures *textures=NULL;C(!gh_stage_textures_create(&textures));
+ death_sprite_packets packets={.reject=1};
+ const gh_effects_trans_bindings draw={.storage=storage,.work=&work,.globals=&globals,.display=&display,
+   .policy=GH_STATIC_BINARY32_REFERENCE,.cvt_policy=GH_FRAME_CHOP_REFERENCE,.emit=death_sprite_emit,
+   .context=&packets,.camera=&camera,.init=init,.textures=textures};
+ unsigned pending_seen=0,hidden_seen=0;
+ for(age=0;age<160;++age){
+  gh_game_effects_trans trans={0};gh_effect_status status=gh_game_effects_trans_002fb310(&trans,&draw);
+  if(status){C(packets.retries==1&&trans.pending);C(!gh_game_effects_trans_002fb310(&trans,&draw));}
+  /* Exercise the original ESP scan/Move/destructor phase independently of
+   * the unrelated replacement emitter; it must not spawn extra particles. */
+  frame=(gh_game_effects_frame){.b=update,.stage=4,.bound=1};frame.identity=&frame;
+  C(trans.complete&&!gh_game_effects_frame_update_0030f228(&frame,&update));
+  unsigned remaining=0;for(unsigned i=0;i<32;i++){
+   remaining|=w(esp+0x100000+4*i);pending_seen|=w(esp+0x100080+4*i);
+   hidden_seen|=w(esp+0x100100+4*i);
+  }
+  if(!remaining)break;
+ }
+ C(age<160&&pending_seen&&hidden_seen&&packets.packets>0&&packets.retries==1&&!memcmp(&init->random,&retained_random,sizeof(retained_random))&&
+   !memcmp(est.bytes+16,original_record,sizeof(original_record)));
+ gh_stage_textures_destroy(textures);gh_effect_create_forget_on_owner_destroy(effects);
+ C(!gh_game_title_player_release(&reused)&&!gh_game_room_pools_release(&pools));
+ free(before);free(effects);free(esp);free(emit);free(init);free(rd);
+ printf("PASS R100 stamp20 original 58:02: %u live sprites, owner/model/resource freed and reused, unchanged payload/MT, draw retry and natural Move/Trans destruction\n",live);
+}
+
 static void test_r100_stamp10_recoil(gh_disc *disc,gh_heap *heap,const void *core,size_t core_size)
 {
  size_t room_bytes,resource_bytes;
@@ -724,6 +895,7 @@ int main(int argc,char**argv){C(argc==3);context c={0};FILE*f=fopen(argv[2],"rb"
  test_r105_em00_trail(d,c.heap,core,core_size);
  test_r100_devil_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_r100_stamp20_wide_strike(d,c.heap,core,core_size);
+ test_r100_stamp20_death_retirement(d,&c,core,core_size,&player.view);
  test_r100_stamp10_recoil(d,c.heap,core,core_size);
  gh_effect_create_forget_on_owner_destroy(effects);C(!effects->native&&w(emit+0x26000)==0xfffffffe);free(effects);free(esp);free(emit);free(core);
  C(!gh_hitarea_shapes_abort(init,&frontier)&&!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_solid_units_shutdown(&solids,&frontier));gh_game_player_child_attachment_clear(&attachment);c.publication=NULL;C(!gh_game_player_child_release_prefix(&child)&&!gh_actor_model_release(&c.model)&&!gh_game_player_factory_release_prefix(&factory)&&!gh_collision_pairs_release(&pairs)&&!gh_game_world_light_release_presets(light));free(light);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(c.heap)&&!gh_heap_destroy(c.heap));free(hair);free(pl);free(room);free(init);free(c.elf);gh_disc_close(d);puts("PASS actualISO effects2E eleven realtype0 constructors/partbinds/virtualInit/RNG/occupancy/typedrelease; effect21 ten real Init incl boundedunattachedidentity/retry/cleanup; OM324 actual3-row bank0/1C world transform");return 0;}
