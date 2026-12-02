@@ -9,6 +9,7 @@ import sys
 import threading
 
 from compiled_objects import OBJECT_CACHE_DIRECTORY, source_hashes
+from windows_link_inputs import archive_link_response
 from workspace_paths import work_root, windows_build_report, overlaps_authored_tree
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -56,7 +57,7 @@ def file_sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def verify_windows_report(data, target, build_directory=None):
+def verify_windows_report(data, target, build_directory=None, archived_directory=None):
     """Validate a built report without launching its executable."""
     if not isinstance(data, dict) or data.get("target") != target or data.get("status") != "built":
         raise ValueError("Windows report target/status mismatch")
@@ -66,7 +67,12 @@ def verify_windows_report(data, target, build_directory=None):
     executable = Path(data["executable"]).resolve()
     if build_directory is not None and executable.parent != build_directory.resolve():
         raise ValueError("Windows executable escaped its target build directory")
-    if file_sha256(executable) != data["executable_sha256"]:
+    verified = executable
+    if archived_directory is not None and data.get("archived_executable"):
+        verified = Path(data["archived_executable"]).resolve()
+        if verified != (archived_directory / executable.name).resolve():
+            raise ValueError("Archived executable escaped its private directory")
+    if file_sha256(verified) != data["executable_sha256"]:
         raise ValueError("Windows executable SHA-256 mismatch")
     return {"executable": str(executable), "executable_sha256": data["executable_sha256"]}
 
@@ -86,6 +92,11 @@ def keep_verified_executable(data, project, directory):
     if source_hashes(project, sources) != sources:
         raise ValueError("Windows report sources differ from the requested project")
     executable = Path(data["executable"])
+    if data.get("archived_executable"):
+        saved = Path(data["archived_executable"]).resolve()
+        if saved != (directory / executable.name).resolve() or file_sha256(saved) != data["executable_sha256"]:
+            raise ValueError("Archived executable path/SHA-256 mismatch")
+        return str(saved)
     payload = executable.read_bytes()
     if hashlib.sha256(payload).hexdigest() != data["executable_sha256"]:
         raise ValueError("Windows executable changed before archiving")
@@ -106,9 +117,12 @@ def run_windows_archived(command, directory, project=None, keep_executable=False
     target = command[command.index("--target") + 1]
     scratch = Path(command[command.index("--scratch") + 1])
     fixed_report = windows_build_report(scratch, target)
-    before = report_stamp(fixed_report)
     destination = directory / target
     destination.mkdir()
+    private_report = destination / "build-report.json"
+    command = [*command, "--archive-build-report", str(private_report)]
+    if keep_executable:
+        command.append("--keep-archive-executable")
     receipt = {"target": target, "command": command, "fixed_report": str(fixed_report),
                "started_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()}
     print(f"Windows {target}: starting; logs in {destination}", flush=True)
@@ -140,10 +154,9 @@ def run_windows_archived(command, directory, project=None, keep_executable=False
         except OSError as error:
             receipt.update(returncode=1, launch_error=str(error))
             stderr.write((str(error) + "\n").encode("utf-8"))
-    receipt["report_fresh"] = fixed_report.exists() and report_stamp(fixed_report) != before
+    receipt["report_fresh"] = private_report.exists()
     if receipt["report_fresh"]:
-        report_bytes = fixed_report.read_bytes()
-        (destination / "build-report.json").write_bytes(report_bytes)
+        report_bytes = private_report.read_bytes()
         receipt["report_sha256"] = hashlib.sha256(report_bytes).hexdigest()
     if not receipt["returncode"]:
         try:
@@ -155,7 +168,8 @@ def run_windows_archived(command, directory, project=None, keep_executable=False
             created = datetime.datetime.fromisoformat(data["created_utc"])
             if created < datetime.datetime.fromisoformat(receipt["started_utc"]):
                 raise ValueError("Windows report predates this child invocation")
-            receipt.update(verify_windows_report(data, target, fixed_report.parent))
+            receipt.update(verify_windows_report(data, target, fixed_report.parent, destination))
+            receipt["link_response"] = archive_link_response(data, destination)
             if keep_executable:
                 receipt["archived_executable"] = keep_verified_executable(data, project, destination)
         except (KeyError, OSError, TypeError, ValueError) as error:
