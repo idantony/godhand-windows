@@ -45,21 +45,20 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    if(entry->handle!=s->b.borrowed_resource_handle||
       !resource->file_extent_known||resource->file_extent>resource->size||
       data!=resource->bytes||n!=resource->size)return 0;
-   /* Original 129718 binds EM00 row520 for selector2, or EM03 row808
-    * for selector3/11C608. Authenticate the retained resource, not PL00 MD.
-    * The observed initial CF and subsequent phase3 row7F8/0A records
-    * retain their original command, row and index; other commands remain bounded. */
-   const int short_grab=entry->request.dependency_kind==0x200&&
-      w(m->root.bytes+0x2f4)==0x00010a01;
+   /* Original 129718/11C608 retains the registered EM03 resource while
+    * PL00 consumes its borrowed motion/SEQ. These three observed state/row
+    * pairs share the full original record proof below; sound programs remain
+    * subject to their existing native normalization and backend descriptors. */
+   const uint32_t state=w(m->root.bytes+0x2f4);
+   const int short_grab=entry->request.dependency_kind==0x200&&state==0x00010a01;
    const int long_grab=gh_enemy_entry_model_is_default_counter(owner)&&
       entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
-      !w(owner->root.bytes+0x6ec)&&!r->bank&&s->sequence_index==0&&
-      ((w(m->root.bytes+0x2f4)==0x00010b01&&r->program==0xcf)||
-       (w(m->root.bytes+0x2f4)==0x00030b01&&r->program==0x0a));
-   const size_t row=short_grab?0x520:m->root.bytes[0x2f6]==3?0x7f8:0x808;
+      !w(owner->root.bytes+0x6ec)&&
+      (state==0x00010b01||state==0x00030b01||state==0x00070b01);
+   const size_t row=short_grab?0x520:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
    if((!short_grab&&!long_grab)||!span(resource->file_extent,row,8)||
       s->motion.offset!=w(data+row)||s->sequence_offset!=w(data+row+4)||
-      s->start_frame_bits||s->flags||s->blend_frames)return 0;
+      s->start_frame_bits||s->flags||s->blend_frames!=(long_grab&&state==0x00070b01?3:0))return 0;
   }else if(s->b.borrowed_resource_handle||s->b.borrowed_resource_entry||s->b.borrowed_resource_pools||gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||
      m->script.bytes!=md.bytes||m->script.size!=md.size)return 0;
   if(!span(n,s->motion.offset,4)||memcmp(data+s->motion.offset,"mtb3",4))return 0;
