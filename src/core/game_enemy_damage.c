@@ -128,7 +128,10 @@ static int r100_west_em00(const gh_enemy_actor *enemy,const uint8_t *actor)
         (stamp==31&&!actor[0x1650]&&!home_mode);
 }
 
+static int released_formation_triangle_take(const gh_enemy_actor *,const uint8_t *);
+
 static int r100_west_em02_em03(const gh_enemy_actor *enemy, const uint8_t *actor) {
+    if(released_formation_triangle_take(enemy,actor))return 1;
     if (!enemy->entry.b.work || enemy->entry.b.work->room != 0x100 ||
         enemy->entry.object.view.size < 0x16c8)
         return 0;
@@ -326,15 +329,14 @@ static int r200_em1a_triangle(const gh_enemy_actor *enemy,const uint8_t *actor)
 /* Original PL00 set1 skill29 publishes fixed Give12/power12/CORE0:A.
  * Keep the retained producer and the registered receiver as the admission:
  * the player's current skill and either actor's next action may have changed. */
-int gh_enemy_em0a_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor)
+static int registered_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor)
 {
     if(!enemy||!actor)return 0;
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
     const gh_title_player_view *receiver=&enemy->entry.object.view,*source=NULL;
     gh_title_player_view *owner=NULL;
     if(!gh_enemy_entry_model_is_registered(model)||model->root.bytes!=actor||
-       enemy->entry.request.object_kind!=0x202||enemy->entry.request.dependency_kind!=0x20a||
-       word(actor+0x564)!=0x20a||enemy->entry.resource.kind!=0x202||
+       enemy->entry.request.object_kind!=0x202||enemy->entry.resource.kind!=0x202||
        !enemy->hitareas.created[0])return 0;
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
     return body->bytes&&body->size>=0x64&&!body->fallback&&body->group==2&&
@@ -344,6 +346,21 @@ int gh_enemy_em0a_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor
        half(source->bytes+0x2fe)==0x100&&half(body->bytes+0x46)==0x12&&
        word(body->bytes+0x4c)==12&&word(body->bytes+0x60)==3&&
        !word(body->bytes+0x40)&&half(body->bytes+0x44)==10;
+}
+
+int gh_enemy_em0a_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor)
+{
+    return enemy&&actor&&enemy->entry.request.dependency_kind==0x20a&&
+        word(actor+0x564)==0x20a&&registered_triangle_take(enemy,actor);
+}
+
+static int released_formation_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor)
+{
+    return enemy&&actor&&gh_enemy_entry_is_released_formation(&enemy->entry)&&
+        !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers)&&
+        enemy->motion.motion.b.resource==enemy->entry.resource.bytes&&
+        enemy->motion.motion.b.resource_bytes==enemy->entry.resource.file_extent&&
+        registered_triangle_take(enemy,actor);
 }
 
 static int triangle_take_supported(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {

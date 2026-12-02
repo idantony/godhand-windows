@@ -40,6 +40,19 @@ int gh_enemy_entry_model_is_registered(const gh_actor_model *model)
     (word(actor,0x640)&0xffffu)==entry->request.entry_number;
 }
 
+int gh_enemy_entry_is_released_formation(const gh_enemy_entry *entry)
+{
+ if(!entry||!gh_enemy_entry_model_is_registered(&entry->initialize.model.model))return 0;
+ const uint8_t *p=entry->object.view.bytes;
+ const gh_object_view *resource=&entry->resource;
+ return entry->request.object_kind==0x202&&
+    (entry->request.dependency_kind==0x202||entry->request.dependency_kind==0x203)&&
+    !entry->request.dependency_flags&&entry->request.appearance==2&&p[0x1650]==2&&
+    !word(p,0x16c4)&&word(p,0x564)==entry->request.dependency_kind&&
+    !p[0x17c3]&&!word(p,0x6ec)&&resource->kind==0x202&&resource->file_extent_known&&
+    resource->file_extent<=resource->size&&resource->file_extent>=0x700;
+}
+
 int gh_enemy_entry_model_is_default_counter(const gh_actor_model *model)
 {
  if(!gh_enemy_entry_model_is_registered(model))return 0;

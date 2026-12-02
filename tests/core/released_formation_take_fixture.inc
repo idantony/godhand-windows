@@ -1,0 +1,62 @@
+/* A real factory receiver and native PL00 Give -> collision ledger -> Take. */
+static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_enemy_actor *enemy,
+ gh_game_title_player *player,gh_game_player_init_tail *tail,
+ const gh_hitarea_frame_bindings *lb,gh_hitarea_frame *ledger,const uint8_t *elf,size_t elf_size)
+{
+ gh_game_init_state *init=enemy->entry.b.init;uint8_t *p=enemy->entry.object.view.bytes,*pl=player->view.bytes;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];uint32_t pc=0;
+ uint8_t saved[0x1978],saved_player[GH_TITLE_PLAYER_BYTES],saved_body[0x70],heat[sizeof(init->heat)];
+ memcpy(saved,p,sizeof(saved));memcpy(saved_player,pl,sizeof(saved_player));memcpy(heat,init->heat,sizeof(heat));
+ CHECK(body->size<=sizeof(saved_body));memcpy(saved_body,body->bytes,body->size);const gh_game_mt random=init->random;
+ gh_collision_pair_shape shapes[5],receiver;const uint8_t *node,*center;
+ uint8_t gives[5][0x70],geometry[5][GH_COLLISION_RECORD_BYTES];
+ CHECK(!gh_hitarea_node_at(body,0,&node,&receiver)&&!gh_collision_pair_shape_position(&receiver,&center));
+ for(unsigned i=0;i<5;++i){
+  CHECK(tail->give_objects[i].size<=sizeof(gives[i])&&!gh_hitarea_node_at(&tail->give_objects[i],0,&node,&shapes[i]));
+  memcpy(gives[i],tail->give_objects[i].bytes,tail->give_objects[i].size);memcpy(geometry[i],shapes[i].record,sizeof(geometry[i]));
+ }
+ float matrix[16];memcpy(matrix,b->shapes.math->identity,sizeof(matrix));memcpy(matrix+12,center,12);
+ memcpy(pl+0x80,matrix,sizeof(matrix));memcpy(player->view.alias_f0,center,12);memset(pl+0x100,0,12);
+ memcpy(pl+0x3ac,&(uint16_t){1},2);memcpy(pl+0x1610,&(float){1},4);
+ const size_t parameter=0x3bc7d0-0xff000+29*0x14;
+ CHECK(parameter+4<=elf_size&&word(elf+parameter)==12);
+ memcpy(pl+0x5e8,&(uint32_t){29},4);memcpy(pl+0x1660,&(uint32_t){1},4);
+ memcpy(pl+0x1668,elf+parameter,4);memcpy(pl+0x1670,&(uint32_t){0x12},4);
+ memset(pl+0x1678,0,4);memcpy(pl+0x1680,&(uint16_t){10},2);
+ memset(p+0x54c,0,4);memset(p+0x16c4,0,4);memcpy(p+0x250,&(uint32_t){word(p+0x250)&~0x8000u},4);
+ memcpy(pl+0x250,&(uint32_t){word(pl+0x250)&~0x8000u},4);
+ CHECK(!gh_player_attack_hitarea_0010a438(&player->view,tail->give_objects,&pc)&&
+   !gh_collision_pairs_step_002b9d58(b->shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+   !gh_hitarea_frame_resume_bound_001fdfd8(init,enemy->entry.b.work,1,GH_STATIC_BINARY32_REFERENCE,ledger,lb,&pc));
+ const gh_title_player_view *source=NULL;
+ CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
+   body->bytes[0x46]==0x12&&word(body->bytes+0x4c)==12&&!word(body->bytes+0x40)&&
+   (word(body->bytes+0x44)&0xffffu)==10&&word(body->bytes+0x60)==3);
+ memcpy(p+0x2f4,&(uint32_t){0x00011500},4);memcpy(p+0x3ac,&(uint16_t){0x80},2);
+ memcpy(p+0x16d0,&(uint32_t){0x04200402},4);memcpy(p+0x16d4,&(uint32_t){0x08000400},4);
+ memcpy(p+0x54a,&(uint16_t){74},2);memset(p+0x770,0,4);memset(p+0x1740,0,4);memset(p+0x1734,0,4);
+ memset(p+0x17ca,0,2);memset(pl+0x5fc,0,4);init->heat[0x10]=0;
+ const gh_enemy_request request=enemy->entry.request;const gh_actor_model *identity=enemy->entry.initialize.model.model.native_identity;
+ uint8_t take[0x64];memcpy(take,body->bytes,sizeof(take));const uint32_t hp=word(p+0x548),state=word(p+0x2f4);
+ for(unsigned bad=0;bad<9;++bad){
+  if(bad==0)enemy->entry.published=0;if(bad==1)enemy->entry.initialize.model.model.native_identity=NULL;
+  if(bad==2)enemy->entry.request.appearance=1;if(bad==3)memcpy(p+0x16c4,&(uint32_t){2},4);
+  if(bad==4)memcpy(body->bytes+0x4c,&(uint32_t){11},4);if(bad==5)memcpy(body->bytes+0x44,&(uint16_t){11},2);
+  if(bad==6)memcpy(body->bytes+0x40,&(uint32_t){1},4);if(bad==7)memcpy(body->bytes+0x60,&(uint32_t){1},4);
+  if(bad==8)memcpy(body->bytes+0x46,&(uint16_t){0x13},2);
+  const gh_game_mt before=init->random;gh_enemy202_hit_call reject={0};
+  for(unsigned retry=0;retry<2;++retry)CHECK(gh_enemy202_hit_0020a178(&reject,enemy,&player->view,1,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&
+   pc==0x20a178&&!reject.phase&&word(p+0x548)==hp&&word(p+0x2f4)==state&&!memcmp(&before,&init->random,sizeof(before)));
+  enemy->entry.published=1;enemy->entry.initialize.model.model.native_identity=(gh_actor_model *)identity;enemy->entry.request=request;
+  memset(p+0x16c4,0,4);memcpy(body->bytes,take,sizeof(take));
+ }
+ gh_enemy202_hit_call hit={0};const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc);
+ fprintf(stderr,"RELEASED_TRIANGLE dep%X status%d pc%08X phase%u hp%u state%08X\n",word(p+0x564),status,pc,hit.phase,word(p+0x548)>>16,word(p+0x2f4));
+ CHECK(!status&&!pc&&hit.phase==5&&hit.effect==0x12);
+ const gh_game_mt after=init->random;uint8_t completed[sizeof(saved)];memcpy(completed,p,sizeof(completed));
+ CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc)&&!memcmp(completed,p,sizeof(completed))&&!memcmp(&after,&init->random,sizeof(after)));
+ for(unsigned i=0;i<5;++i){memcpy(tail->give_objects[i].bytes,gives[i],tail->give_objects[i].size);memcpy(shapes[i].record,geometry[i],sizeof(geometry[i]));}
+ memcpy(p,saved,sizeof(saved));memcpy(pl,saved_player,sizeof(saved_player));memcpy(body->bytes,saved_body,body->size);memcpy(init->heat,heat,sizeof(heat));init->random=random;
+ puts("PASS released canonical formation real PL00 skill29 Give12/12 -> Take, 9 rejected identities/payloads retry without HP/state/MT, idempotent hit");
+ return 0;
+}
