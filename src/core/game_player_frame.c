@@ -1109,19 +1109,31 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const uint32_t override_bank=w(take+0x40);
    /* Original R104 EM03 close strikes share the source bank and cue. */
    const uint32_t residual=w(p+0x160c);
-   /* 109928 has already split the committed power. These two EM0A fall
-    * channels use the existing HP/score/reaction services; source AI rows may
-    * change after collision, so authenticate the published EMS owner instead. */
+   /* The original EM0A 21A538 table shares these retained Take classes:
+    * 93C/918: default 3E/37; 8D8/8CC/8E4: CORE F6 3C/37;
+    * 8F0 (21D1C0): CORE F6 3E; wide232500: CORE F6 42;
+    * reverse231AC0: default3E. Authored power/anger scaling has already
+    * been committed by 260B30. Do not reread mutable source AI parameters or
+    * replace it with a per-motion constant. 109928 alone selects the 1/4
+    * residual for falls; 37/3C are unsplit. The same existing HP, score,
+    * sound and ELF reaction services consume the admitted class below. */
    const gh_actor_model *unarmed=gh_enemy_ems_unarmed_take_model(b->enemies,source);
-   const uint32_t split_power=w(take+0x4c);
-   const int registered_em0a_split=unarmed&&unarmed->work==b->work&&
-     unarmed->enemy_entry->b.init==b->init&&
-     unarmed->enemy_entry->request.dependency_kind==0x20a&&dependency==0x20a&&
-     split_power>0&&split_power<=INT32_MAX&&residual==split_power/4u&&
-     s->pending_damage==(int32_t)(split_power-residual)&&w(take+0x60)==3&&
-     half(take+0x46)==s->pending_damage_kind&&
-     ((s->pending_damage_kind==0x3e&&override_bank==UINT32_MAX&&!half(take+0x44))||
-      (s->pending_damage_kind==0x42&&!override_bank&&half(take+0x44)==0xf6));
+   const uint32_t take_power=w(take+0x4c);
+   static const struct {uint16_t kind,cue;uint32_t bank;uint8_t split;} em0a_classes[]={
+     {0x37,0,UINT32_MAX,0},{0x37,0xf6,0,0},{0x3c,0xf6,0,0},
+     {0x3e,0,UINT32_MAX,1},{0x3e,0xf6,0,1},{0x42,0xf6,0,1}};
+   int registered_em0a_take=0;
+   if(unarmed&&unarmed->work==b->work&&unarmed->enemy_entry->b.init==b->init&&
+      unarmed->enemy_entry->request.dependency_kind==0x20a&&dependency==0x20a&&
+      take_power>0&&take_power<=INT32_MAX&&w(take+0x60)==3&&
+      half(take+0x46)==s->pending_damage_kind){
+    for(unsigned i=0;i<sizeof(em0a_classes)/sizeof(em0a_classes[0]);i++){
+     const uint32_t retained=em0a_classes[i].split?take_power/4u:0;
+     if(s->pending_damage_kind==em0a_classes[i].kind&&override_bank==em0a_classes[i].bank&&
+        half(take+0x44)==em0a_classes[i].cue&&residual==retained&&
+        s->pending_damage==(int32_t)(take_power-retained))registered_em0a_take=1;
+    }
+   }
    const int r104_em03=b->work->room==0x104&&source_kind==0x203&&dependency==0x250&&!stamp&&
      source->size>0x1651&&w(source->bytes+0x1644)==0x80000u&&!source->bytes[0x1650]&&
      !source->bytes[0x1651]&&!source->bytes[0x2f7];
@@ -1376,7 +1388,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        s->pending_damage_kind==0x3a&&s->pending_damage==20)||
       (source->bytes[0x2f6]==7&&w(source->bytes+0x188c)==0x3b&&half(source->bytes+0x1894)==0x11d&&
        s->pending_damage_kind==0x3b&&s->pending_damage==40));
-   if(override_bank!=UINT32_MAX&&!registered_em0a_split&&!boss_melee&&!em0a_override&&!arena_slide&&!arena_em0a_f6&&
+   if(override_bank!=UINT32_MAX&&!registered_em0a_take&&!boss_melee&&!em0a_override&&!arena_slide&&!arena_em0a_f6&&
       !em0a_wide&&!west_em0a_face_kick&&!r101_weapon&&!armed47&&!r102_armed16&&!r104_strike&&!r200_em0c)
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
    const int stamp8_attack=b->work->room==0x100&&dependency==0x200&&stamp==8&&
@@ -1598,7 +1610,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      override_bank==UINT32_MAX&&!cue&&direct_take_kind&&
      half(take+0x46)==s->pending_damage_kind&&(w(take+0x60)&1)&&!residual&&
      s->pending_damage==(int32_t)w(take+0x4c);
-   if(!registered_deflect&&!registered_em0a_split&&!ordinary_unarmed_take&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
+   if(!registered_deflect&&!registered_em0a_take&&!ordinary_unarmed_take&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
       !area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
       !em03_fall&&!arena_hit&&!em14_sphere&&!em0a_override&&!em0a_kick&&!em0a_reverse&&!em0a_wide&&
       !west_em0a_timed&&!west_em0a_reverse&&!west_em0a_face_kick&&
@@ -1720,7 +1732,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
                        (kind==0x3d&&(b->work->room==0x100||b->work->room==0x103||
                         b->work->room==0x104||b->work->room==0x105))||
                        (kind==0x3a&&(b->work->room==0x100||b->work->room==0x101||b->work->room==0x102))||
-                       (kind==0x3c&&(b->work->room==0x102||b->work->room==0x104))||
+                       kind==0x3c||
                        ((kind==0x49||kind==0x4e)&&b->work->room==0x103)||
                        (kind==0x53&&b->work->room==0x100);
    uint32_t target;
@@ -1767,7 +1779,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      return fail(s,0x109f80,GH_PLAYER_FRAME_UNSUPPORTED);
    }
    if(((b->work->room==0x100||b->work->room==0x102)&&s->pending_damage_kind==0x3a)||
-      ((b->work->room==0x102||b->work->room==0x104)&&s->pending_damage_kind==0x3c)){
+      s->pending_damage_kind==0x3c){
     uint32_t target;
     if(!elf_word(b,0x41baf0+4*(s->pending_damage_kind-0x37),&target)||target!=0x109facu)
      return fail(s,0x109f80,GH_PLAYER_FRAME_UNSUPPORTED);

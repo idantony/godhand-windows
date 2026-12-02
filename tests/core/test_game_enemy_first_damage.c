@@ -7355,7 +7355,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     gh_scene_nearcheck navigation={0};
     CHECK(!gh_bundle_find(&room_bundle,"PFD",0,&pfd) &&
         !gh_scene_nearcheck_bind_0031c1d0(&navigation,&pfd));
-    if(!attack_effect)CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,19,0,0,0x49,0x3f800000,0,100));
+    if(!attack_effect)CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,19,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
     CHECK(!first_punch(disc,&room_bundle,elf,elf_size,&bindings,owner,&first_live,&second_live,&selector1_live,&stamp10,&stamp11,selector1_other,&weapon_live,
         &room,&navigation,&effect_bind,&light,&impact,attack_effect));
     gh_scene_nearcheck_release(&navigation);
@@ -7368,10 +7368,14 @@ static int run_fixture(int argc,char **argv,int attack_effect)
             !memcmp(emitter.payload+0x40,position,12) && !memcmp(emitter.payload+0x1c0,position,12));
     }
     if(attack_effect==0){
-      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,3,1,20,0x37,0x3f800000,20,91));
-      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,2,20,0x37,0x3f800000,20,91));
-      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0x29,20,0x42,0x3f800000,20,93));
-      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,2,15,0x3e,0x3f800000,15,95));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,3,1,20,0x37,UINT32_MAX,0,0x3f800000,20,91));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,2,20,0x37,UINT32_MAX,0,0x3f800000,20,91));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0x29,20,0x42,0,0xf6,0x3f800000,20,93));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,2,15,0x3e,UINT32_MAX,0,0x3f800000,15,95));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0,20,0x3c,0,0xf6,0x3f800000,20,91));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0,20,0x37,0,0xf6,0x3f800000,20,91));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0,20,0x3e,0,0xf6,0x3f800000,20,93));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0,20,0x3c,0,0xf6,0x3fc00000,30,86));
     }
     gh_scene_dynamic_owner retirement_dynamic={0};
     CHECK(!gh_scene_dynamic_bind(&retirement_dynamic,&actors,heap));
