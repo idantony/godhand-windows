@@ -2772,7 +2772,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         body->state->random=random_state;
                         restore_counter_hp(p);
                         call->phase=15;
-                        return stop(frontier,0x274238);
+                        return guarded_damage_stop(frontier,0x274238,"gh_enemy202_hit.counter_owner",
+                            __func__,__LINE__,call,&enemy->entry,body,source,player,rank);
                     }
                 }
                 body->state->random=random_state;
