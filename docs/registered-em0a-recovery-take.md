@@ -29,6 +29,8 @@ The first-damage native fixture reuses the original Triangle player animation,
 Give publication and collision ledger. Its recovery continuation covers both
 pi/2 sides, strict receiver-facing boundary, negative/positive-zero/negative-zero
 timers, ranks1/2, positive2000 skip and two sound pauses, exact1+1 MT order,
-byte/halfword reset widths, completion retry and20 retained rejection cases.
+byte/halfword reset widths, completion retry and21 retained rejection cases, including a complete authored
+file borrowed within a padded host span: extent-bound motion is accepted, while
+motion incorrectly bound to the whole padded span is rejected.
 These are synthetic receiver-state checks on a real registered resource/Take;
 the separately archived CPU replay establishes actual6014 progression.
