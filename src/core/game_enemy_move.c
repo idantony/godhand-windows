@@ -3434,19 +3434,21 @@ static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,fl
         (s->substate67_stage==52||s->substate67_stage==56||
          s->substate67_stage==59||s->substate67_stage==61);
     const int sidestep=s->pending_ai_pc==0x2147d0&&s->substate67_stage==109;
-    const size_t row=turn?0x67c:0x66c;
-    const int original_pair=(turn||sidestep)&&resource->bytes&&resource->file_extent>=row+16&&
+    const int counter=s->pending_ai_pc==0x23afd8&&s->substate67_stage==109;
+    const size_t row=counter?0x7c4:turn?0x67c:0x66c;
+    const int original_pair=(turn||sidestep||counter)&&resource->bytes&&resource->file_extent>=row+(counter?8u:16u)&&
         ((motion->motion.offset==word(resource->bytes+row)&&motion->sequence_offset==word(resource->bytes+row+4))||
-         (motion->motion.offset==word(resource->bytes+row+8)&&motion->sequence_offset==word(resource->bytes+row+12)));
+         (!counter&&motion->motion.offset==word(resource->bytes+row+8)&&motion->sequence_offset==word(resource->bytes+row+12)));
     const int invocation=!call->active||(call->complete&&call->current==motion&&
         call->next.model==motion->b.model&&call->next.resource==resource->bytes&&
         call->next.resource_bytes==resource->file_extent&&call->motion_offset==motion->motion.offset&&
         call->candidate_offset==motion->sequence_offset);
     const int manoeuvre=original_pair&&invocation&&motion->bound&&motion->complete&&motion->sequence_valid&&
         motion->b.model&&motion->b.model->motion_owner==motion&&!motion->start_frame_bits&&
-        !motion->flags&&motion->blend_frames==(turn?5u:10u)&&
+        !motion->flags&&motion->blend_frames==(counter?3u:turn?5u:10u)&&
         (turn&&state==0x800?p[0x2f6]==1&&p[0x2f7]<=1:
-         sidestep&&state==0x900?p[0x2f6]==1&&p[0x2f7]<=2:1);
+         sidestep&&state==0x900?p[0x2f6]==1&&p[0x2f7]<=2:
+         counter&&state==0x6900?p[0x2f6]==1&&p[0x2f7]<=1:1);
     const int released=(walking||chasing||manoeuvre)&&registered_released_formation_owner(s,p);
     return isfinite(distance)&&distance>=0&&distance<=144.0f&&
         (released||registered_unarmed_destination_owner(s,p)||registered_released_triangle_reaction(s,p)||

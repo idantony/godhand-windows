@@ -5619,6 +5619,32 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 }
                 CHECK(chosen);
             }
+            /* Original 23AFD8:264 is the same interface after15 native
+             * timer ticks, with the already implemented7C4 counter resource. */
+            for(unsigned variant=0;variant<2;++variant){
+                memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+                memcpy(actor+0x2f4,&(uint32_t){0x6900|(variant<<24)},4);memset(actor+0x16c4,0,4);
+                memcpy(actor+0x618,&(uint32_t){0x4140fcef},4);memset(actor+0x16c0,0,4);
+                memset(actor+0x1734,0,4);memset(actor+0x173c,0,4);memset(actor+0x770,0,4);memset(actor+0x17cc,0,4);
+                memcpy(actor+0x5a8,&(float){1},4);init->enemies[0x53d]=1;
+                entry->motion.motion.b.sound=record_stamp19_attack_sound;entry->motion.motion.b.sound_context=entry;
+                gh_game_mt counter_rng=saved_rng;uint32_t ignored;
+                CHECK(!gh_game_mt_next_0030f348(&counter_rng,&ignored)&&!gh_game_mt_next_0030f348(&counter_rng,&ignored));
+                int chosen=0;
+                for(unsigned tick=0;tick<40&&!chosen;++tick){
+                    frame=(gh_enemy202_move){.stage=10};
+                    CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
+                    const gh_actor_motion_status recover=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
+                    if(recover)fprintf(stderr,"released counter variant%u tick%u status%d pc%08X stage%u\n",variant,tick,recover,frame.frontier,frame.substate67_stage);
+                    CHECK(!recover&&frame.original_returned&&frame.pending_ai_pc==0x23afd8&&
+                        !memcmp(&counter_rng,&init->random,sizeof(counter_rng))&&word(actor+0x548)==word(before+0x548));
+                    if(!tick)CHECK(frame.substate67_motion.release_previous&&frame.substate67_motion.blend_frames==3&&
+                        frame.substate67_motion.motion_offset==word(entry->entry.resource.bytes+0x7c4)&&
+                        frame.substate67_motion.candidate_offset==word(entry->entry.resource.bytes+0x7c8));
+                    chosen=word(actor+0x2f4)==0x6c00;
+                }
+                CHECK(chosen);
+            }
             init->enemies[0x53d]=manager_reaction;
             memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
             puts("PASS registered EM02/EM03 original0900 variants0/1/2 rows66C/674 -> common262AA8 manager reaction, exact MT/C1/HP and idempotent completion");
