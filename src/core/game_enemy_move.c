@@ -349,6 +349,8 @@ static int registered_em0a_wide_owner(const gh_enemy_move_actor *runtime,const u
 static int charge_owner_00224090(const gh_enemy_entry *entry,const uint8_t *actor)
 {
     if(gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room))return 1;
+    if(entry->object.view.bytes==actor&&!word(actor+0x6ec)&&!actor[0x17c3]&&
+       gh_effect_registered_em0a_charge_owner(&entry->initialize.model.model,&entry->object.view))return 1;
     return r102_gate_em0a(entry->b.work,actor)&&entry->published&&
         entry->object.view.bytes==actor&&entry->object.view.original_vtable214==0x4479c8&&
         entry->request.object_kind==0x202&&entry->request.dependency_kind==0x20a&&
@@ -357,14 +359,14 @@ static int charge_owner_00224090(const gh_enemy_entry *entry,const uint8_t *acto
         half(actor+0x2fe)==0x202&&entry->resource.kind==0x202;
 }
 
-/* These two heat-selected EM02 sequences attach both charge effects on frame 1.
+/* The shared heat-selected EM02 sequences attach both charge effects on frame 1.
  * Use the sequence already bound by 224090; heat can change after selection. */
 static const uint8_t *r102_charge_effect_records(const gh_enemy202_move *s,const uint8_t *actor)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *motion=s->runtime.motion;
     if(s->pending_ai_pc!=0x224090||word(actor+0x2f4)!=0x00031a00u||
-       entry->b.work->room!=0x102||!charge_owner_00224090(entry,actor)||
+       !charge_owner_00224090(entry,actor)||
        !s->enemy||entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion)return NULL;
     const gh_object_view *resource=&entry->resource;
     const size_t length=resource->file_extent,seq=motion->sequence_offset;
@@ -1857,7 +1859,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
             const gh_boot_work *sequence_work=charge||charge_records||(r105&&s->reaction_resource_offset==0x19c&&
                 flags==3u&&request.bank==0x58&&request.index==0x46&&!mode)?work:NULL;
             status=explicit_root?gh_effect_create_enemy_death_part0_00306900(call,actor,mode):
-                (r200_sequence||r200_em02||west_slide||registered_sweep)?gh_effect_create_actor_sequence_model_0014fb48(call,&request,
+                (r200_sequence||r200_em02||west_slide||registered_sweep||
+                 ((charge||charge_records)&&gh_effect_registered_em0a_charge_owner(bindings.model,actor)))?gh_effect_create_actor_sequence_model_0014fb48(call,&request,
                     word(p+0x114),bindings.model):
                 gh_effect_create_actor_sequence_in_room_0014fb48(call,&request,word(p+0x114),sequence_work);
             if(status)return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -10977,7 +10980,9 @@ static gh_actor_motion_status advance_charge_00224090(gh_enemy202_move *s,uint8_
     const gh_boot_work *work=entry->b.work;
     const gh_game_init_state *init=entry->b.init;
     uint32_t pc=0;
-    if(!charge_owner_00224090(entry,p)||p[0x2f7]||p[0x2f6]>5)
+    if(!charge_owner_00224090(entry,p)||p[0x2f7]||p[0x2f6]>5||
+       (gh_effect_registered_em0a_charge_owner(&entry->initialize.model.model,actor)&&
+        (s->runtime.timers->held||s->runtime.timers->room_weapon_handle||s->runtime.timers->room_weapon_stage)))
         return stop(s,0x224090,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         p[0x186a]=2;
@@ -11033,7 +11038,9 @@ static gh_actor_motion_status advance_charge_00224090(gh_enemy202_move *s,uint8_
         if(!call->active){
             const gh_effect_create_request request={.bank=0x58,.index=0x1a,
                 .actor=actor,.mode=-1,.selector=-1};
-            if(gh_effect_create_actor_sequence_in_room_0014fb48(call,&request,word(p+0x114),work))
+            if((gh_effect_registered_em0a_charge_owner(bindings.model,actor)?
+                gh_effect_create_actor_sequence_model_0014fb48(call,&request,word(p+0x114),bindings.model):
+                gh_effect_create_actor_sequence_in_room_0014fb48(call,&request,word(p+0x114),work)))
                 return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
         }
         if(gh_game_effect_create_00306528(call,&bindings)||!call->complete)
@@ -11129,7 +11136,9 @@ static gh_actor_motion_status advance_charge_00224090(gh_enemy202_move *s,uint8_
         if(!call->active){
             const gh_effect_create_request request={.bank=0x58,.index=0x1c,
                 .actor=actor,.mode=-1,.selector=-1};
-            if(gh_effect_create_actor_sequence_in_room_0014fb48(call,&request,word(p+0x114),work))
+            if((gh_effect_registered_em0a_charge_owner(bindings.model,actor)?
+                gh_effect_create_actor_sequence_model_0014fb48(call,&request,word(p+0x114),bindings.model):
+                gh_effect_create_actor_sequence_in_room_0014fb48(call,&request,word(p+0x114),work)))
                 return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
         }
         if(gh_game_effect_create_00306528(call,&bindings)||!call->complete)
