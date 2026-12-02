@@ -41,6 +41,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *,size_t
  size_t raw_a2_candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags);
 /* Shared original nonzero start admission, before 2A84A8 releases old SEQ. */
 /* Registered EM0A owner for the original 24FA18/2502A8 recoil rows. */
+int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *);
 int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *);
 int gh_actor_motion_registered_em0a_fall(const gh_actor_motion_bindings *);
 /* Canonical resource ownership only; callers still authenticate the action. */

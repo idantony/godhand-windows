@@ -27,6 +27,7 @@ static unsigned r200_attack_rows(unsigned);
 static int r200_attack_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
 static int r200_attack_row(const gh_game_effects *,unsigned,gh_effect_view);
 static int registered_em0a_owner(const gh_actor_model *,const gh_title_player_view *);
+static int registered_em00_owner(const gh_actor_model *,const gh_title_player_view *);
 static int r100_slide_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
 static int r100_slide_row(const gh_game_effects *,unsigned,gh_effect_view);
 static int registered_em0a_sweep_row(const gh_game_effects *,gh_effect_view);
@@ -171,8 +172,9 @@ static gh_effect_status enemy_knockdown(gh_effect_create_call *c,
       w(actor->bytes+0x564)>=0x214&&w(actor->bytes+0x564)<=0x215;
   const int em03=r104_charge_actor(actor)&&actor->size>=0x17b8&&w(actor->bytes+0x17b4)==80;
   const gh_actor_motion *motion=model?model->motion_owner:NULL;
-  const int registered=registered_em0a_owner(model,actor)&&motion&&motion->b.model==model&&
-      gh_actor_motion_registered_em0a_recoil(&motion->b);
+  const int registered=motion&&motion->b.model==model&&
+      ((registered_em0a_owner(model,actor)&&gh_actor_motion_registered_em0a_recoil(&motion->b))||
+       (registered_em00_owner(model,actor)&&gh_actor_motion_registered_em00_recoil(&motion->b)));
   if((!registered&&!arena&&!em03&&!r200_shockwave_actor(actor)&&!r100_stamp10_recoil_owner(actor))||(w(actor->bytes+0x2f4)&0xffffu)!=0x0301)return GH_EFFECT_UNSUPPORTED;
  }
  /* 2A86A0 loads the same actor mirror bit for all of these effect IDs. */
@@ -1968,7 +1970,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    const int dust=c->request.index==4;
    const int r200=b->work->room==0x200&&r200_shockwave_actor(c->request.actor);
    const int west=b->work->room==0x100&&r100_stamp10_recoil_owner(c->request.actor);
-   if((!registered_em0a_owner(b->model,c->request.actor)&&b->work->room!=0x103&&!(b->work->room==0x104&&r104_charge_actor(c->request.actor))&&!r200&&!west)||
+    if((!registered_em0a_owner(b->model,c->request.actor)&&!registered_em00_owner(b->model,c->request.actor)&&
+       b->work->room!=0x103&&!(b->work->room==0x104&&r104_charge_actor(c->request.actor))&&!r200&&!west)||
       c->count!=(dust?1u:2u))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
    for(unsigned i=0;i<c->count;++i){
     const uint8_t *row=entry.bytes+16+i*0x2f0;
@@ -2535,26 +2538,36 @@ static int r100_slide_owner(const gh_actor_model *model,const gh_title_player_vi
 
 /* Shared authored EM0A sweep; authenticate the actual factory/resource owner,
  * independently of room placement and mutable action fields. */
-static int registered_em0a_owner(const gh_actor_model *model,
- const gh_title_player_view *actor)
+static int registered_enemy_effect_owner(const gh_actor_model *model,
+ const gh_title_player_view *actor,uint32_t dependency,unsigned occurrence,size_t extent)
 {
  if(!model||!actor||!actor->bytes||actor->size<0x1898||
-    !gh_enemy_entry_model_is_registered(model))return 0;
+    w(actor->bytes+0x564)!=dependency||!gh_enemy_entry_model_is_registered(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  if(actor!=&entry->object.view||entry->request.object_kind!=0x202||
-    entry->request.dependency_kind!=0x20a||entry->request.dependency_flags||
-    w(actor->bytes+0x564)!=0x20a||(w(actor->bytes+0x2fc)>>16)!=0x202||
-    entry->initialize.model.occurrence!=2||entry->resource.kind!=0x202||
+    entry->request.dependency_kind!=dependency||entry->request.dependency_flags||
+    (w(actor->bytes+0x2fc)>>16)!=0x202||
+    entry->initialize.model.occurrence!=occurrence||entry->resource.kind!=0x202||
     !entry->resource.bytes||!entry->resource.file_extent_known||
-    entry->resource.file_extent<0x8e0||entry->resource.file_extent>entry->resource.size||
+    entry->resource.file_extent<extent||entry->resource.file_extent>entry->resource.size||
     entry->initialize.model.resource!=entry->resource.bytes)return 0;
  gh_bundle_entry md;
- if(gh_enemy_bundle_find(entry->resource.bytes,entry->resource.file_extent,"MD",2,&md)||
+ if(gh_enemy_bundle_find(entry->resource.bytes,entry->resource.file_extent,"MD",occurrence,&md)||
     model->script.bytes!=md.bytes||model->script.size!=md.size)return 0;
  gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
  gh_object_view held;
  return holder&&!gh_game_objects_find(holder,0x202,&held)&&held.bytes==entry->resource.bytes&&
     held.file_extent_known&&held.file_extent==entry->resource.file_extent&&held.file_extent<=held.size;
+}
+
+static int registered_em0a_owner(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ return registered_enemy_effect_owner(model,actor,0x20a,2,0x8e0);
+}
+
+static int registered_em00_owner(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ return registered_enemy_effect_owner(model,actor,0x200,0,0x570);
 }
 
 int gh_effect_registered_em0a_sweep_owner(const gh_actor_model *model,
@@ -3063,7 +3076,8 @@ int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
  const int r104_boss=v->model->work&&v->model->work->room==0x104&&r104_charge_actor(v->actor);
  const int r200_recoil=recoil&&v->model->work&&v->model->work->room==0x200&&r200_shockwave_actor(v->actor);
  const int west_recoil=recoil&&v->model->work&&v->model->work->room==0x100&&r100_stamp10_recoil_owner(v->actor);
- const int registered=recoil&&registered_em0a_owner(v->model,v->actor);
+ const int registered=recoil&&(registered_em0a_owner(v->model,v->actor)||
+                              registered_em00_owner(v->model,v->actor));
  if(recoil&&!registered&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil)return 0;
  if(!registered&&!arena&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil&&(kind!=0x202||
     !((stamp==19&&dependency==0x203)||(stamp==20&&dependency==0x200)||

@@ -80,32 +80,42 @@ static gh_actor_motion_status capture_blend(gh_actor_motion*s)
  m->blend_globals=s->b.ik_globals;
  return GH_ACTOR_MOTION_OK;
 }
-static int registered_em0a_recovery_resource(const gh_actor_motion_bindings *b,size_t extent)
+static int registered_unarmed_resource(const gh_actor_motion_bindings *b,uint32_t dependency,
+                                      unsigned occurrence,size_t extent)
 {
- if(!b||!b->model||!gh_enemy_entry_model_is_registered(b->model))return 0;
+ if(!b||!b->model||!b->model->root.bytes||b->model->root.size<0x17c4||
+    rd(b->model->root.bytes+0x564)!=dependency||!gh_enemy_entry_model_is_registered(b->model))return 0;
  const gh_enemy_entry *entry=b->model->enemy_entry;
  const uint8_t *p=entry->object.view.bytes;
  const gh_object_view *r=&entry->resource;gh_bundle_entry md;
- return entry->request.object_kind==0x202&&entry->request.dependency_kind==0x20a&&
-    !entry->request.dependency_flags&&rd(p+0x564)==0x20a&&p[0x17c3]<=1&&
+ return entry->request.object_kind==0x202&&entry->request.dependency_kind==dependency&&
+    !entry->request.dependency_flags&&p[0x17c3]<=1&&
     !rd(p+0x6e4)&&!rd(p+0x6e8)&&!rd(p+0x6ec)&&!rd(p+0x70c)&&!rd(p+0x730)&&!rd(p+0x738)&&
     b->work==entry->b.work&&r->kind==0x202&&r->bytes&&r->file_extent_known&&
     r->file_extent>=extent&&r->file_extent<=r->size&&
     b->resource==r->bytes&&b->resource_bytes==r->file_extent&&
-    !gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",2,&md)&&
+    !gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",occurrence,&md)&&
     b->model->script.bytes==md.bytes&&b->model->script.size==md.size;
+}
+
+int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *b)
+{
+ if(!b||!b->model||!b->model->root.bytes||b->model->root.size<0x17c4)return 0;
+ const uint8_t *p=b->model->root.bytes;
+ return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&!half(p+0x54a)&&
+    rd(p+0x17b4)==80&&registered_unarmed_resource(b,0x200,0,0x570);
 }
 
 int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *b)
 {
- if(!registered_em0a_recovery_resource(b,0xa28))return 0;
+ if(!registered_unarmed_resource(b,0x20a,2,0xa28))return 0;
  const uint8_t *p=b->model->root.bytes;
  return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&rd(p+0x17b4)==80;
 }
 
 int gh_actor_motion_registered_em0a_resource(const gh_actor_motion_bindings *b)
 {
- if(!registered_em0a_recovery_resource(b,0xb5c))return 0;
+ if(!registered_unarmed_resource(b,0x20a,2,0xb5c))return 0;
  const uint8_t *p=b->model->root.bytes;
  return !rd(p+0x6f0)&&!rd(p+0x700)&&!rd(p+0x704);
 }
@@ -120,7 +130,7 @@ int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *b)
 
 int gh_actor_motion_registered_em0a_fall(const gh_actor_motion_bindings *b)
 {
- if(!registered_em0a_recovery_resource(b,0xb5c))return 0;
+ if(!registered_unarmed_resource(b,0x20a,2,0xb5c))return 0;
  const uint8_t *p=b->model->root.bytes;
  if(p[0x2f7]||rd(p+0x17b4)!=10||rd(p+0x6f0)||rd(p+0x700)||rd(p+0x704))return 0;
  if(half(p+0x2f4)==0x0a01&&p[0x2f6]<=3)return 1;
@@ -142,8 +152,9 @@ int gh_actor_motion_mirror_supported(const gh_actor_model *model){
     p[0x1650]==5&&rd(p+0x16c4)==6&&rd(p+0x17b4)==80&&!half(p+0x54a)&&
     (half(p+0x2f4)==0x0301||half(p+0x2f4)==0x0401||half(p+0x2f4)==0x0102)&&p[0x17c3];
  const gh_actor_motion *motion=model->motion_owner;
- return devil||west_recoil||(motion&&motion->b.model==model&&
-    gh_actor_motion_registered_em0a_recoil(&motion->b)&&p[0x17c3]);
+ return devil||west_recoil||(motion&&motion->b.model==model&&model->root.size>0x17c3&&
+    p[0x17c3]&&(gh_actor_motion_registered_em0a_recoil(&motion->b)||
+                 gh_actor_motion_registered_em00_recoil(&motion->b)));
 }
 
 unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)

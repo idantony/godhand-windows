@@ -15320,6 +15320,27 @@ static int registered_em0a_heavy_recoil(const gh_enemy202_move *s,const uint8_t 
  return 0;
 }
 
+/* Dependency 200 takes the default resource rows at 24F958. Entry uses the
+ * published projectile contact. Later frames retain the selected local clip. */
+static int registered_em00_shockwave_recoil(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!s->enemy||s->runtime.entry!=&s->enemy->entry||
+       s->runtime.motion!=&s->enemy->motion.motion)return 0;
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_motion *motion=s->runtime.motion;
+    const gh_object_view *resource=&entry->resource;
+    if(motion->b.model!=&entry->initialize.model.model||entry->object.view.bytes!=p||
+       !gh_actor_motion_registered_em00_recoil(&motion->b))return 0;
+    if(!p[0x2f6])return gh_enemy_registered_roulette_shockwave_take(s->enemy);
+    if(!motion->bound||!motion->complete||!motion->sequence_valid||
+       motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent)return 0;
+    for(size_t row=0x548;row<=0x568;row+=8){
+        if(motion->motion.offset==word(resource->bytes+row)&&
+           motion->sequence_offset==word(resource->bytes+row+4))return 1;
+    }
+    return 0;
+}
+
 static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_move *s,uint8_t *p)
 {
     enum { START=6, SCREEN_EFFECT, IMPACT, CORE_SWING, CORE_RECOIL,
@@ -15334,8 +15355,8 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
     const int registered_em0a=registered_em0a_heavy_recoil(s,p);
     const int r200=r200_shockwave_recoil_actor(&enemy->entry,p)||
         r200_live_shockwave_recoil_actor(&enemy->entry,p);
-    const int west=r100_west_em00_patrol(enemy->entry.b.work,p)&&
-        !positive_hp(p)&&word(p+0x17b4)==80;
+    const int west=(r100_west_em00_patrol(enemy->entry.b.work,p)&&
+        !positive_hp(p)&&word(p+0x17b4)==80)||registered_em00_shockwave_recoil(s,p);
     put(p+0x16d0,word(p+0x16d0)|0x1000u);
     if(s->state1_phase==START&&p[0x2f6]){
         if(p[0x2f7]||p[0x2f6]>3||(!em03&&!r200&&!west&&!positive_hp(p))||
@@ -16012,7 +16033,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int om307_landing=registered_em0a_landing(s,p)||(r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if(!(registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
+        if(!(registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
             r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
               r102_east_em27(work,p)||r102_area11_em02(work,p))&&p[0x2f5]==0)||

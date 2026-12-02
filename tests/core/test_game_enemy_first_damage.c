@@ -7343,6 +7343,48 @@ static int check_enemy_destructors(gh_enemy_ems *owner,gh_game_init_state *init,
 
 #include "registered_unarmed_take_fixture.inc"
 
+static int verify_registered_em00_recoil_resource(gh_enemy_ems_live *live)
+{
+    gh_actor_motion *motion=&live->enemy202->motion.motion;
+    gh_enemy_entry *entry=&live->enemy202->entry;
+    uint8_t *p=live->actor->view.bytes;
+    const size_t size=live->actor->view.size;
+    uint8_t *original=malloc(size);
+    CHECK(original&&entry->request.dependency_kind==0x200&&motion->b.model==live->model);
+    memcpy(original,p,size);
+    memcpy(p+0x2f4,&(uint32_t){0x0301},4);
+    memcpy(p+0x17b4,&(uint32_t){80},4);
+    memset(p+0x54a,0,2);
+    CHECK(gh_actor_motion_registered_em00_recoil(&motion->b));
+    for(unsigned id=4;id<=8;id+=4){
+        gh_effect_create_call effect={0};
+        gh_title_player_view alias=live->actor->view;
+        CHECK(gh_effect_create_enemy_knockdown_model_002a8608(&effect,&alias,id,live->model)==
+            GH_EFFECT_UNSUPPORTED);
+        CHECK(!gh_effect_create_enemy_knockdown_model_002a8608(&effect,&live->actor->view,id,live->model));
+    }
+    gh_actor_motion_bindings other=motion->b;
+    other.resource_bytes--;
+    CHECK(!gh_actor_motion_registered_em00_recoil(&other));
+    other=motion->b;
+    other.resource++;
+    CHECK(!gh_actor_motion_registered_em00_recoil(&other));
+    p[0x54a]=1;
+    CHECK(!gh_actor_motion_registered_em00_recoil(&motion->b));
+    p[0x54a]=0;
+    p[0x2f7]=1;
+    CHECK(!gh_actor_motion_registered_em00_recoil(&motion->b));
+    p[0x2f7]=0;
+    const uint8_t *script=live->model->script.bytes;
+    live->model->script.bytes=script+1;
+    CHECK(!gh_actor_motion_registered_em00_recoil(&motion->b));
+    live->model->script.bytes=script;
+    CHECK(gh_actor_motion_registered_em00_recoil(&motion->b));
+    memcpy(p,original,size);
+    free(original);
+    return 0;
+}
+
 /* Real entered EM0A owner: authored candidates and typed service boundaries. */
 static int verify_registered_em0a_recoil(gh_enemy_ems *owner,const gh_enemy_actor_bindings *b)
 {
@@ -7642,7 +7684,10 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     gh_scene_nearcheck navigation={0};
     CHECK(!gh_bundle_find(&room_bundle,"PFD",0,&pfd) &&
         !gh_scene_nearcheck_bind_0031c1d0(&navigation,&pfd));
-    if(!attack_effect)CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,19,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
+    if(!attack_effect){
+        CHECK(!verify_registered_em00_recoil_resource(&second_live));
+        CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,19,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
+    }
     CHECK(!first_punch(disc,&room_bundle,elf,elf_size,&bindings,owner,&first_live,&second_live,&selector1_live,&stamp10,&stamp11,selector1_other,&weapon_live,
         &room,&navigation,&effect_bind,&light,&impact,attack_effect));
     gh_scene_nearcheck_release(&navigation);
