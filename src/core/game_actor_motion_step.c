@@ -46,7 +46,8 @@ static int west_stamp8_square_sample(const gh_actor_motion *s)
     m->work->room!=0x100||root->size<0x17c4||root->original_vtable214!=0x4479c8||
     rd(p+0x214)!=0x4479c8||half(p+0x2fe)!=0x202||rd(p+0x564)!=0x200||
     half(p+0x640)!=8||p[0x1650]!=5||rd(p+0x16c4)||rd(p+0x2f4)!=0x00010001||
-    !half(p+0x54a)||half(p+0x54a)>=0x8000||rd(p+0x17b4)!=3||p[0x17c3]||
+    !half(p+0x54a)||half(p+0x54a)>=0x8000||
+    (rd(p+0x17b4)!=3&&rd(p+0x17b4)!=4&&rd(p+0x17b4)!=6)||p[0x17c3]||
     s->flags||s->start_frame_bits||s->blend_frames!=2||!s->sequence_valid||
     s->motion.bytes!=data||s->motion.size!=n||s->motion.flags)return 0;
  size_t row=SIZE_MAX;
