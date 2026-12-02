@@ -22,6 +22,8 @@ gh_voice_status gh_audio_output_create(gh_audio_output **,int32_t *native_error)
 void gh_audio_output_destroy(gh_audio_output *);
 /* Native user/output gain; zero still processes real source buffers. */
 gh_voice_status gh_audio_output_set_gain(gh_audio_output *,float gain);
+/* Actual mastering gain; the test cap is a separate OS session control. */
+gh_voice_status gh_audio_output_get_gain(gh_audio_output *,float *gain);
 /* Copies PCM until actual XAudio2 buffer completion; L/R gains0..1 explicit.
  * Successful submit/start is real voice consumption, not proof of audibility. */
 gh_voice_status gh_audio_output_play(gh_audio_output *,const gh_adpcm_pcm *,

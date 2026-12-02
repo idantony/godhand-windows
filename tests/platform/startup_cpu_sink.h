@@ -7,6 +7,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include "../../src/platform/startup_host.h"
+#include "../../src/platform/test_session_volume.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -19,12 +20,13 @@
 
 /* Record and complete Movie0 and BGM waveOut buffers without a waveOut device.
  * The host still uses its real muted XAudio2 sound-effect transport. */
+static unsigned char cpu_winmm_sink_identity;
 static MMRESULT WINAPI sink_open(LPHWAVEOUT out,UINT device,LPCWAVEFORMATEX format,
  DWORD_PTR callback,DWORD_PTR user,DWORD flags)
 {
  (void)device;(void)callback;(void)user;(void)flags;
  GH_CPU_SINK_CHECK(out&&format&&format->nSamplesPerSec);
- *out=(HWAVEOUT)(uintptr_t)1;
+ *out=(HWAVEOUT)&cpu_winmm_sink_identity;
  return MMSYSERR_NOERROR;
 }
 static MMRESULT WINAPI sink_prepare(HWAVEOUT device,LPWAVEHDR header,UINT size)
@@ -49,6 +51,8 @@ static MMRESULT WINAPI sink_device(HWAVEOUT device){GH_CPU_SINK_CHECK(device);re
 #ifdef __cplusplus
 extern "C" {
 #endif
+int gh_test_session_volume_is_cpu_winmm_sink(uintptr_t handle)
+{return handle==(uintptr_t)&cpu_winmm_sink_identity;}
 __typeof__(&waveOutOpen) __imp_waveOutOpen=sink_open;
 __typeof__(&waveOutPrepareHeader) __imp_waveOutPrepareHeader=sink_prepare;
 __typeof__(&waveOutUnprepareHeader) __imp_waveOutUnprepareHeader=sink_unprepare;

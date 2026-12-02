@@ -1,4 +1,5 @@
 #define WIN32_LEAN_AND_MEAN
+#include "test_session_volume.h"
 #include <windows.h>
 #include <mmsystem.h>
 #include <stdlib.h>
@@ -98,7 +99,10 @@ gh_video_error gh_video_open_movie0(const char*iso,const char*ffmpeg,gh_video_pr
  for(;;){unsigned char chunk[16384];BOOL ok=ReadFile(audio.read,chunk,sizeof(chunk),&read,NULL);if(!ok&&GetLastError()!=ERROR_BROKEN_PIPE){error=GH_VIDEO_PROCESS;goto fail;}if(!read)break;if(read>48000*4*10-p->pcm_bytes){error=GH_VIDEO_CODEC;goto fail;}memcpy(p->pcm+p->pcm_bytes,chunk,read);p->pcm_bytes+=read;}
  if(WaitForSingleObject(audio.process,10000)!=WAIT_OBJECT_0||!GetExitCodeProcess(audio.process,&code)||code||!p->pcm_bytes||p->pcm_bytes%4){error=GH_VIDEO_CODEC;goto fail;}stop(&audio);
  memset(&format,0,sizeof(format));format.wFormatTag=WAVE_FORMAT_PCM;format.nChannels=2;format.nSamplesPerSec=48000;format.wBitsPerSample=16;format.nBlockAlign=4;format.nAvgBytesPerSec=192000;
- if(waveOutOpen(&p->audio,WAVE_MAPPER,&format,0,0,CALLBACK_NULL)!=MMSYSERR_NOERROR){error=GH_VIDEO_AUDIO;goto fail;}p->header.lpData=(LPSTR)p->pcm;p->header.dwBufferLength=(DWORD)p->pcm_bytes;
+ if(waveOutOpen(&p->audio,WAVE_MAPPER,&format,0,0,CALLBACK_NULL)!=MMSYSERR_NOERROR){error=GH_VIDEO_AUDIO;goto fail;}
+ gh_test_session_volume_observation volume;
+ if(gh_test_session_volume_before_waveout("movie",(uintptr_t)p->audio,&volume)!=GH_TEST_SESSION_VOLUME_OK){error=GH_VIDEO_AUDIO;goto fail;}
+ p->header.lpData=(LPSTR)p->pcm;p->header.dwBufferLength=(DWORD)p->pcm_bytes;
  if(waveOutPrepareHeader(p->audio,&p->header,sizeof(p->header))!=MMSYSERR_NOERROR){error=GH_VIDEO_AUDIO;goto fail;}p->prepared=1;
  error=launch(ffmpeg,input,0,&p->video);if(error)goto fail;p->trace_stream=gh_winmm_trace_stream();free(input);*out=p;return GH_VIDEO_OK;
 fail:stop(&audio);free(input);gh_video_close(p);return error;
