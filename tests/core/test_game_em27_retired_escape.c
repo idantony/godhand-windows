@@ -264,6 +264,57 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   C(!memcmp(&rng,&init->random,sizeof(rng)));candidate->motion.motion.b=good;
  }
  a[0x1864]=0;
+ /* Same authenticated request200->runtime227 owns the existing default16
+  * opening and phase1 call. No room/stamp-specific execution seam. */
+ const uint16_t saved_heat=(uint16_t)(candidate->entry.b.save.bytes[0x1c]|
+     (unsigned)candidate->entry.b.save.bytes[0x1d]<<8);
+ live.enemy202->motion.motion.b.sound=stamp9_6b_record_sound;
+ live.enemy202->motion.motion.b.sound_context=&sounds;sounds.pause=0;
+ for(unsigned rank=0;rank<2;rank++){
+  uint8_t *save=candidate->entry.b.save.bytes;save[0x1c]=save[0x1d]=rank?0x7f:0;
+  put(a+0x2f4,0x1600);a[0x17c3]=0;put(a+0x6ec,0);put(a+0x738,0);
+  put(a+0x16c0,0);put(a+0x1734,0);put(a+0x17cc,0);put(a+0x618,0x42c80000u);
+  for(unsigned bad=0;bad<9;bad++){
+   gh_actor_motion_bindings good=candidate->motion.motion.b;gh_actor_model foreign=*live.model;
+   gh_boot_work foreign_work=*work;gh_object_view good_resource=candidate->entry.resource;
+   if(bad==0)candidate->motion.motion.b.model=&foreign;
+   if(bad==1)candidate->motion.motion.b.resource++;
+   if(bad==2)put(a+0x6ec,1);
+   if(bad==3)candidate->motion.motion.b.work=&foreign_work;
+   if(bad==4)a[0x17c3]=1;
+   if(bad==5)a[0x2f7]=1;
+   if(bad==6)a[0x2f6]=2;
+   if(bad==7)candidate->entry.resource.file_extent_known=0;
+   if(bad==8)candidate->entry.resource.size=0x140;
+   const uint32_t rejected_state=word(a+0x2f4);
+   gh_enemy202_move rejected={.stage=10,.pending_ai_pc=0x21fd50};gh_game_mt rng=init->random;
+   C(gh_enemy202_move_00208be0(&rejected,candidate,&player.view,elf,elfBytes)&&
+      rejected.frontier==0x21fd50&&!rejected.substate67_motion.active&&word(a+0x2f4)==rejected_state);
+   C(!memcmp(&rng,&init->random,sizeof(rng)));candidate->motion.motion.b=good;candidate->entry.resource=good_resource;put(a+0x6ec,0);a[0x17c3]=0;put(a+0x2f4,0x1600);
+  }
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x21fd50,.player_aux_698_known=1};
+  C(!gh_enemy202_move_bind_opacity(&move,&opacity));
+  status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  fprintf(stderr,"UNARMED16 rank%u status%d pc%08X stage%u phase%u row%zx seq%zx\n",
+      rank,status,move.frontier,move.substate67_stage,a[0x2f6],move.substate67_motion.motion_offset,move.substate67_motion.candidate_offset);
+  C(!status&&move.original_returned&&a[0x2f6]==1&&move.substate67_motion.complete);
+  C(move.substate67_motion.motion_offset==word(candidate->entry.resource.bytes+0x138)&&
+    move.substate67_motion.candidate_offset==word(candidate->entry.resource.bytes+(rank?0x140:0x13c))&&
+    !move.substate67_motion.release_previous&&move.substate67_motion.blend_frames==10);
+  C(word(a+0x1874)==5&&word(a+0x1878)==0x3d&&word(a+0x1888)==10&&word(a+0x188c)==0x37);
+  unsigned frames=0;
+  while(frames++<180&&(word(a+0x2f4)&0xffffu)==0x1600){
+   C(!gh_frame_counter_advance(work));move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x21fd50,.player_aux_698_known=1};
+   C(!gh_enemy202_move_bind_opacity(&move,&opacity));
+   status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+   if(status)break;
+  }
+  fprintf(stderr,"UNARMED16 END rank%u frames%u status%d pc%08X stage%u state%08X\n",rank,frames,status,move.frontier,move.substate67_stage,word(a+0x2f4));
+  C(!status&&frames<180&&(word(a+0x2f4)&0xffffu)!=0x1600);
+ }
+ candidate->entry.b.save.bytes[0x1c]=(uint8_t)saved_heat;candidate->entry.b.save.bytes[0x1d]=(uint8_t)(saved_heat>>8);
+ live.enemy202->motion.motion.b.sound=saved_binding.sound;
+ live.enemy202->motion.motion.b.sound_context=saved_binding.sound_context;
  init->active_camera=previous_camera;
  free(player_bytes);
 }

@@ -82,3 +82,31 @@ sees the newly reset variant0 and invokes262AA8 again; this fixture keeps its
 262CDC player-auxiliary dependency. The13/89 cases keep the26EF60 tail boundary.
 These are component continuation checks, not a new complete CPU replay.
 Private receipt and log: `.work/verification/registered-2705d8-eb1c93e-dec02/`.
+
+## Existing unarmed16 call on the registered default owner
+
+The b30cd58 CPU run reaches21FD50 at2196 on the same handle524/stamp9,
+request200/runtime227, appearance4, state1600/phase0/variant0 as the earlier
+read-only diagnosis at2243. Enemy HP is322 instead of319. The public MIT pin
+0e4ab641 still keeps21FD50 in an assembly unit; this change does not claim a
+new readable matching implementation of that function.
+
+The host already implements the default row138 opening and phase1, rank-based
+SEQ13C/140 selection, two Give parameter sets, tracking, animation/root update,
+follow-up checks and selector exit. A registered default227 owner now uses that
+same implementation independently of room/stamp, including its existing
+follow-up and zero-pending2705D8 exit. It retains all existing operation and
+parameter values. Registration/root span and resource extent are checked;
+nonzero6EC, held/room weapon, mirror, nonzero variant and phases beyond1 remain
+outside the new admission. A paused common tail remains owned after the
+selector changes the original state. Unverified pending selector branches and
+other downstream functions keep their existing stops.
+
+The real R101 stamp9 component fixture checks both authored sequence choices,
+Give3D power5 and Give37 power10, phase1/root updates and natural return to idle
+(96 and80 fixture updates). It also rejects foreign model/resource/work,
+nonzero6EC, mirror, variant, phase2, unknown extent and a resource allocation
+shorter than its extent. `game-em27-retired-escape` and `game-enemy-motion` pass.
+The sound callback records requests in this fixture; this does not establish
+ordinary Windows playback or new gameplay beyond the real2196 boundary.
+Private receipts: `.work/verification/registered-unarmed16-b30cd58-dec02/`.
