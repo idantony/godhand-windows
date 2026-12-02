@@ -49,6 +49,8 @@ static gh_video_player *queued_silence(void)
     format.nBlockAlign = 4;
     format.nAvgBytesPerSec = 192000;
     C(waveOutOpen(&player->audio, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) == MMSYSERR_NOERROR);
+    gh_test_session_volume_observation volume;
+    C(!gh_test_session_volume_before_waveout("movie",(uintptr_t)player->audio,&volume));
     player->header.lpData = (LPSTR)player->pcm;
     player->header.dwBufferLength = (DWORD)player->pcm_bytes;
     C(waveOutPrepareHeader(player->audio, &player->header, sizeof(player->header)) == MMSYSERR_NOERROR);

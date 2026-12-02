@@ -3,6 +3,7 @@
  * imported. Does not claim SPU2 interpolation/ADSR/reverb or full game audio. */
 #define COBJMACROS
 #include "audio_events.h"
+#include "test_session_volume.h"
 #include <windows.h>
 #include <xaudio2.h>
 #include <stdio.h>
@@ -142,6 +143,10 @@ gh_voice_status gh_audio_output_create(gh_audio_output **out,int32_t *native)
  hr=create(&s->engine,0,XAUDIO2_DEFAULT_PROCESSOR);
  if(SUCCEEDED(hr))hr=IXAudio2_CreateMasteringVoice(s->engine,&s->master,2,48000,0,0,0,AudioCategory_GameEffects);
  if(FAILED(hr)){*native=hr;gh_audio_output_destroy(s);return GH_VOICE_PLATFORM;}
+ gh_test_session_volume_observation volume;
+ if(gh_test_session_volume_before_play("xaudio2",&volume)!=GH_TEST_SESSION_VOLUME_OK){
+  *native=volume.native_hresult;gh_audio_output_destroy(s);return GH_VOICE_PLATFORM;
+ }
  *out=s;return GH_VOICE_OK;
 }
 gh_voice_status gh_audio_output_set_gain(gh_audio_output *s,float gain)
@@ -151,6 +156,12 @@ gh_voice_status gh_audio_output_set_gain(gh_audio_output *s,float gain)
  if(s->trace)fprintf(stderr,"NATIVE_XAUDIO2 {\"event\":\"gain\",\"value\":%.8g}\n",(double)gain);
  return GH_VOICE_OK;
 }
+gh_voice_status gh_audio_output_get_gain(gh_audio_output *s,float *gain)
+{
+ if(!s||!gain)return GH_VOICE_ARGUMENT;
+ IXAudio2MasteringVoice_GetVolume(s->master,gain);return GH_VOICE_OK;
+}
+
 void gh_audio_output_reap(gh_audio_output *s)
 {
  if(!s)return;

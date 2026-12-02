@@ -1,4 +1,5 @@
 #define WIN32_LEAN_AND_MEAN
+#include "test_session_volume.h"
 #include <windows.h>
 #include <mmsystem.h>
 #include <stdlib.h>
@@ -25,6 +26,8 @@ gh_adx_error gh_adx_stream_open(const void*b,size_t n,const gh_adx_key*k,gh_adx_
  e=gh_adx_open(b,n,k,&p->decoder);if(e){free(p);return e;}gh_adx_inspect(p->decoder,&p->info);
  memset(&f,0,sizeof(f));f.wFormatTag=WAVE_FORMAT_PCM;f.nChannels=2;f.nSamplesPerSec=p->info.sample_rate;f.wBitsPerSample=16;f.nBlockAlign=4;f.nAvgBytesPerSec=f.nSamplesPerSec*4;
  if(waveOutOpen(&p->device,WAVE_MAPPER,&f,0,0,CALLBACK_NULL)!=MMSYSERR_NOERROR||waveOutPause(p->device)!=MMSYSERR_NOERROR){gh_adx_stream_close(p);return GH_ADX_DEVICE;}
+ gh_test_session_volume_observation volume;
+ if(gh_test_session_volume_before_waveout("adx",(uintptr_t)p->device,&volume)!=GH_TEST_SESSION_VOLUME_OK){gh_adx_stream_close(p);return GH_ADX_DEVICE;}
  for(i=0;i<QUEUE_COUNT;i++){pcm_buffer*q=&p->buffers[i];q->header.lpData=(LPSTR)q->pcm;q->header.dwBufferLength=sizeof(q->pcm);
   if(waveOutPrepareHeader(p->device,&q->header,sizeof(q->header))!=MMSYSERR_NOERROR){gh_adx_stream_close(p);return GH_ADX_DEVICE;}q->prepared=1;
  }p->trace_stream=gh_winmm_trace_stream();*out=p;return GH_ADX_OK;
