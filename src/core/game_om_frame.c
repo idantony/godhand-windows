@@ -817,7 +817,8 @@ static gh_object_step_status box_break(gh_om_frame_state *s,
      (kind33f&&object->view.original_vtable214==0x4267f8));
  const int west_box=work->room==0x100&&object->source.type==0x30a&&
     object->view.original_vtable214==0x4238d8;
- if((work->room!=((kind331||kind309)?0x102:0x101)&&!arena_box&&!west_box&&!r104_om332)||policy!=GH_STATIC_BINARY32_REFERENCE||!s->runtime_bound||
+ if((work->room!=((kind331||kind309)?0x102:0x101)&&!arena_box&&!west_box&&!r104_om332&&
+      !(kind309&&gh_om309_break_factory(&owner->model)==s->factory))||policy!=GH_STATIC_BINARY32_REFERENCE||!s->runtime_bound||
     !s->runtime.init||fragment->segments!=actor+(kind304?0x610:0x660)||!object->view.alias_f0)
   return fail(s,entry,f,GH_OBJSTEP_UNSUPPORTED);
  if(!actor[0x2f5]&&s->special_phase!=8){
@@ -871,12 +872,14 @@ static gh_object_step_status box_break(gh_om_frame_state *s,
     put(actor+0x5b0,flags|0x10u);
     if(item!=0xffffu){s->special_phase=10;return fail(s,0x292048,f,GH_OBJSTEP_UNSUPPORTED);}
     /* 1B7A78 leaves an unconfigured 304 without random loot. */
-    if(!kind304){
-     gh_object_step_status status=fragment30a_drop_002923e8(s,f);
-     if(status)return status;
-    }
+    if(!kind304)s->special_phase=13; /* Retain the pending call after flag10 commits. */
    }
    if(s->special_phase==6)s->special_phase=11;
+  }
+  if(s->special_phase==13){
+   const gh_object_step_status status=fragment30a_drop_002923e8(s,f);
+   if(status)return status;
+   if(s->special_phase==13)s->special_phase=11;
   }
   if(s->special_phase==12){
    const gh_object_step_status status=fragment30a_drop_002923e8(s,f);
@@ -2874,7 +2877,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    if (status) return status;
    s->phase = 4;
   } else if((s->object->source.type==0x30a||s->object->source.type==0x304||
-       (w->room==0x102&&s->object->source.type==0x309)||
+       (s->object->source.type==0x309)||
        (w->room==0x103&&s->object->source.type==0x33f))&&
        (p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)){
    /* 18C8A8, 188528 and 19F8B0 share 1B79B0 -> 312708, VT+4C empty. */
@@ -3077,20 +3080,22 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
   if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->object||!binding->owner)continue;
   const gh_om_object *object=binding->object;
   const unsigned kind=object->source.type;
-  const size_t bytes=kind==0x303?0x9e0:GH_OM338_BYTES;
-  const uint32_t vtable=kind==0x303?0x423230:0x426180;
-  if((kind!=0x303&&kind!=0x338)||!object->source.bytes||object->runtime_created||
+  const size_t bytes=kind==0x303?0x9e0:kind==0x309?0x9c0:GH_OM338_BYTES;
+  const uint32_t vtable=kind==0x303?0x423230:kind==0x309?0x4237e8:0x426180;
+  if((kind!=0x303&&kind!=0x338&&kind!=0x309)||!object->source.bytes||object->runtime_created||
      !object->registered||object->stage!=7||object->handle!=binding->handle||
      object->view.size!=bytes||object->view.original_vtable214!=vtable||
      !object->view.bytes||word(object->view.bytes+0x214)!=vtable||
-     half(object->view.bytes+0x2fe)!=kind||object->view.bytes[0x2f4]!=2)continue;
+     half(object->view.bytes+0x2fe)!=kind||
+     (object->view.bytes[0x2f4]!=2&&!(kind==0x309&&object->view.bytes[0x2f4]==3)))continue;
   gh_actor_model *canonical=NULL;
   if(gh_om_factory_model_at(binding->owner,binding->handle,&canonical)||
      canonical->native_identity!=canonical||!canonical->ready||!canonical->parts_ready||
      !canonical->work||canonical->pools!=pools||
      canonical->root.bytes!=object->view.bytes||canonical->root.size!=bytes||
      canonical->root.original_vtable214!=vtable||word(canonical->root.bytes+0x214)!=vtable||
-     half(canonical->root.bytes+0x2fe)!=kind||canonical->root.bytes[0x2f4]!=2||
+     half(canonical->root.bytes+0x2fe)!=kind||
+     (canonical->root.bytes[0x2f4]!=2&&!(kind==0x309&&canonical->root.bytes[0x2f4]==3))||
      (actor!=&object->view&&actor!=&canonical->root)||
      (expected_model&&canonical!=expected_model))continue;
   return binding;
@@ -3108,7 +3113,15 @@ const gh_om_object *gh_om338_break_owner(const gh_room_pools *pools,
 /* The positional effect and attached voice borrow the same live OMS instance. */
 const gh_om_factory *gh_om_fragment_break_factory(const gh_actor_model *model)
 {
- if(!model||model->native_identity!=model||!model->pools)return NULL;
+ if(!model||!model->root.bytes||model->root.size<0x300||half(model->root.bytes+0x2fe)==0x309||model->native_identity!=model||!model->pools)return NULL;
+ const gh_room_object_binding *binding=fragment_break_binding(model->pools,&model->root,model);
+ return binding?binding->owner:NULL;
+}
+
+const gh_om_factory *gh_om309_break_factory(const gh_actor_model *model)
+{
+ if(!model||model->native_identity!=model||!model->pools||!model->root.bytes||
+    model->root.size<0x300||half(model->root.bytes+0x2fe)!=0x309)return NULL;
  const gh_room_object_binding *binding=fragment_break_binding(model->pools,&model->root,model);
  return binding?binding->owner:NULL;
 }

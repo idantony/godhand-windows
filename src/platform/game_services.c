@@ -7312,7 +7312,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
    }
    opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
   }else if(kind==0x30a||kind==0x304||kind==0x33f||
-      (kind==0x309&&s->b.work->room==0x102&&model->root.original_vtable214==0x4237e8))opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
+      (kind==0x309&&gh_om309_break_factory(model)==&s->om_factory))opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
   else if(kind==0x363||(s->b.work->room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e0))||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
       ((s->b.work->room==0x100||s->b.work->room==0x104)&&(kind==0x3e0||kind==0x3e1))||(s->b.work->room==0x100&&kind==0x3d8)||(kind>=0x3d3&&kind<=0x3d7))
    opened=gh_effect_create_om_sparkle_begin_00306838(call,position);
