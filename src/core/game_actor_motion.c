@@ -5,6 +5,7 @@
 #include "game_actor_inverse.h"
 #include "game_actor_external_parent.h"
 #include "game_enemy_model.h"
+#include "game_enemy_entry.h"
 #include <fenv.h>
 #include <string.h>
 #include <math.h>
@@ -172,12 +173,31 @@ static int west_leap_mirror_start(const gh_actor_motion_bindings *b,size_t motio
     m->script.bytes==md.bytes&&m->script.size==md.size;
 }
 
+/* Original 214298 passes276468's mirror bit for either default EM27 row.
+ * Admit only those complete parameters on the registered resource owner. */
+static int registered_em27_turn(const gh_actor_motion_bindings *b,size_t motion,
+ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(flags!=2||start||blend!=5||!b||!b->model||!b->work||
+    !gh_enemy_entry_model_is_registered(b->model))return 0;
+ const gh_enemy_entry *entry=b->model->enemy_entry;
+ const uint8_t *p=b->model->root.bytes;
+ if(b->work!=entry->b.work||b->resource!=entry->resource.bytes||
+    b->resource_bytes!=entry->resource.file_extent||rd(p+0x564)!=0x227||
+    half(p+0x2f4)!=0x0800||!p[0x17c3])return 0;
+ for(size_t row=0xdc;row<=0xe4;row+=8)
+  if(span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&
+     candidate==rd(b->resource+row+4))return 1;
+ return 0;
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
  const int leap=west_leap_mirror_start(b,motion,candidate,start,blend,flags);
- return !(flags&~(gh_actor_motion_begin_flags(b)|(leap?2u:0u)))&&
+ const int turn=registered_em27_turn(b,motion,candidate,start,blend,flags);
+ return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn)?2u:0u)))&&
     (!start||gh_actor_motion_seek_start_for_motion(b,motion,candidate,start,blend,flags))&&(!flags||blend||leap);
 }
 
