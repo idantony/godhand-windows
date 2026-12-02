@@ -2,6 +2,7 @@
 #include "game_enemy_factory.h"
 #include "disc.h"
 #include "game_actor_sequence.h"
+#include "game_actor_motion_step.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -46,6 +47,12 @@ static uint8_t *borrowed_proof(gh_disc *disc,gh_enemy_entry_bindings *b,int long
   motion.pending_sound.sequence_record_index++;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));motion.pending_sound.sequence_record_index--;
   const size_t offset=motion.motion.offset;motion.motion.offset++;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));motion.motion.offset=offset;
  }
+ if(!long_grab){
+  C(gh_actor_motion_bound_short_grab_death(&motion));
+  memcpy(raw+0x54a,&(uint16_t){1},2);C(!gh_actor_motion_bound_short_grab_death(&motion));memset(raw+0x54a,0,2);
+  motion.motion.offset++;C(!gh_actor_motion_bound_short_grab_death(&motion));motion.motion.offset--;
+  motion.b.borrowed_resource_handle++;C(!gh_actor_motion_bound_short_grab_death(&motion));motion.b.borrowed_resource_handle--;
+ }
  const uint32_t handle=source.handle;
  motion.b.borrowed_resource_pools=NULL;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));motion.b.borrowed_resource_pools=b->pools;
  motion.b.borrowed_resource_handle++;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));motion.b.borrowed_resource_handle=handle;
@@ -56,10 +63,10 @@ static uint8_t *borrowed_proof(gh_disc *disc,gh_enemy_entry_bindings *b,int long
  C(!gh_enemy_entry_abort_prefix(&source));
  motion.b.borrowed_resource_owner=(const gh_actor_model*)(uintptr_t)1; /* no stale owner/resource dereference after unlink */
  const uint8_t *live_resource=motion.b.resource;motion.b.resource=(const uint8_t*)(uintptr_t)1;motion.motion.bytes=motion.b.resource;
- C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));motion.b.borrowed_resource_owner=owner;motion.b.resource=live_resource;motion.motion.bytes=live_resource;
+ C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));C(!gh_actor_motion_bound_short_grab_death(&motion));motion.b.borrowed_resource_owner=owner;motion.b.resource=live_resource;motion.motion.bytes=live_resource;
  created=gh_enemy_entry_002905d0(&source,b,&request,0,0,&original);C((created==GH_ACTOR_MODEL_OK||created==GH_ACTOR_MODEL_UNSUPPORTED)&&source.published);
  C(source.handle!=handle&&gh_enemy_entry_model_is_registered(owner));
- C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
+ C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));C(!gh_actor_motion_bound_short_grab_death(&motion));
  /* Reused model address and same resource are insufficient without a NEW bind. */
  motion.b.borrowed_resource_handle=source.handle;C(gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
  const uint8_t *resource=source.resource.bytes;source.resource.bytes++;
