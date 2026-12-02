@@ -39,11 +39,29 @@ int main(int argc,char **argv)
    observed.session_gain>=0.099999f&&observed.session_gain<=0.100001f);
  C(!gh_audio_output_get_gain(output,&master)&&master==0); /* guard preserves mute */
  int16_t samples[4800];for(unsigned i=0;i<4800;i++)samples[i]=(i/24)&1?1024:-1024;
- const gh_adpcm_pcm pcm={.samples=samples,.frames=4800};uint32_t voice;
+ gh_adpcm_pcm pcm={.samples=samples,.frames=4800,.loop_frames=4800};uint32_t voice;
+ /* A completed XAudio2 stream can reset SamplesPlayed before the next poll.
+  * Observe the frame count on a live loop, then the natural end on a one-shot. */
  C(!gh_audio_output_play(output,&pcm,48000,0.01f,0.01f,&voice));
- int active=1;uint64_t played=0,maximum=0;const ULONGLONG end=GetTickCount64()+2000;
- while(active&&GetTickCount64()<end){C(!gh_audio_output_active(output,voice,&active,&played));if(played>maximum)maximum=played;Sleep(5);}
- C(!active&&maximum>3800&&maximum<=4800);gh_audio_output_reap(output);gh_audio_output_destroy(output);
- printf("PASS real session GetVolume10%%, mastering initially1/muted0 preserved; nonzero PCM submitted and%llu frames observed, silent output only\n",(unsigned long long)maximum);
+ int active=1;uint64_t played=0;
+ ULONGLONG end=GetTickCount64()+3000;
+ do {
+  C(!gh_audio_output_active(output,voice,&active,&played)&&active);
+  if(played>=pcm.frames)break;
+  Sleep(5);
+ }while(GetTickCount64()<end);
+ C(played>=pcm.frames);
+ const uint64_t live_frames=played;
+ C(!gh_audio_output_stop(output,voice));
+ pcm.loop_frames=0;
+ C(!gh_audio_output_play(output,&pcm,48000,0.01f,0.01f,&voice));
+ end=GetTickCount64()+3000;
+ do {
+  C(!gh_audio_output_active(output,voice,&active,&played));
+  if(!active)break;
+  Sleep(5);
+ }while(GetTickCount64()<end);
+ C(!active);gh_audio_output_reap(output);gh_audio_output_destroy(output);
+ printf("PASS real session GetVolume10%%, mastering initially1/muted0 preserved; %llu loop frames observed and 4800-frame one-shot drained\n",(unsigned long long)live_frames);
  return 0;
 }
