@@ -16992,11 +16992,19 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int stamp11=r102_em00_stamp11(work,p)&&(p[0x2f5]==0||p[0x2f5]==2);
         const int story_counter=p[0x2f5]==2&&
             (r102_em00_stamp3(work,p)||r102_em00_stamp7_grab(work,p));
+        /* Same registered AT0B EM00, now entering the original standing
+         * Give07 zero-HP row rather than the paired-grab counter row. */
+        const int area11_square_dead=r102_em00_stamp7_grab(work,p)&&!p[0x2f5]&&
+            registered_motion(runtime)&&gh_enemy_entry_model_is_registered(&entry->initialize.model.model)&&
+            entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
+            entry->request.entry_number==7&&!entry->request.appearance&&!entry->request.flags&&
+            !entry->request.dependency_flags&&entry->resource.kind==0x202&&
+            (word(p+0x17b4)==3||word(p+0x17b4)==6);
         const int gate_em0a=r102_gate_em0a(work,p)&&(p[0x2f5]==1||p[0x2f5]==2||
             (!p[0x2f5]&&gh_actor_motion_registered_em0a_resource(&motion->b)));
         const int em03=r102_em03_stamp8(work,p)&&(p[0x2f5]==0||p[0x2f5]==2);
         const int r102=work->room==0x102&&((dependency==0x200&&(guard||stamp11))||
-            story_counter||gate_em0a||em03)&&
+            story_counter||area11_square_dead||gate_em0a||em03)&&
             !positive_hp(p)&&!p[0x2f7];
         const int arena=!positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&
             (r103_arena_em00(entry)||r103_arena_em03(entry)||
