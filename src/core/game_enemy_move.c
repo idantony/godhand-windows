@@ -3315,8 +3315,22 @@ static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s,uint8_t *
 static int em03_approach_range(const gh_enemy202_move *s,const uint8_t *p,float distance)
 {
     const unsigned room=s->enemy->b.entry.work->room,stamp=half(p+0x640);
+    /* A released formation keeps its original EM03 near/approach service.
+     * Home mode is mutable; authenticate the canonical factory/resource and
+     * authored formation appearance instead of requiring the former mode6. */
+    const gh_enemy_entry *entry=&s->enemy->entry;
+    const gh_object_view *resource=&entry->resource;
+    const int released=registered_motion(&s->runtime)&&entry==s->runtime.entry&&
+        entry->object.view.bytes==p&&entry->request.object_kind==0x202&&
+        entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
+        entry->request.appearance==2&&p[0x1650]==2&&!word(p+0x16c4)&&
+        word(p+0x2f4)==0x00020000u&&!p[0x17c3]&&!word(p+0x6ec)&&
+        !gh_enemy_timers_held_weapon(&s->enemy->timers)&&
+        !gh_enemy_timers_room_weapon(&s->enemy->timers)&&
+        resource->kind==0x202&&resource->file_extent_known&&resource->file_extent<=resource->size&&
+        resource->file_extent>=0x700&&s->runtime.motion->b.resource_bytes==resource->file_extent;
     return word(p+0x564)==0x203&&isfinite(distance)&&distance>=0&&distance<=144.0f&&
-        ((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
+        (released||(room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
          (room==0x101&&stamp==13&&p[0x1650]==0)||r103_arena_em03(&s->enemy->entry)||
          r102_em03_stamp8(s->enemy->b.entry.work,p));
 }
