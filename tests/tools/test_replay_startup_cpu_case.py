@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -50,6 +51,20 @@ class RecordedCaseTests(unittest.TestCase):
         self.args = SimpleNamespace(reference=self.ref, executable=self.exe, receipt=self.receipt,
                                     destination=self.root / "trial", from_tick=1, through_tick=2,
                                     tick_cap=None, movie_polls=None, variant_tape=None, ignore_scene=False, idle_timeout=5)
+
+    def test_child_volume_overrides_parent_after_old_filter(self):
+        self.program.write_text("import os\nassert os.environ['GODHAND_TEST_VOLUME_PERCENT']=='10'\n" + self.probe_text)
+        for index, value in enumerate((None, '95')):
+            self.args.destination = self.root / f'volume-{index}'
+            parent = dict(os.environ);parent.pop('GODHAND_TEST_VOLUME_PERCENT', None)
+            if value is not None: parent['GODHAND_TEST_VOLUME_PERCENT'] = value
+            def filtered(reference, destination, launch, env, **kwargs):
+                env.pop('GODHAND_TEST_VOLUME_PERCENT', None)
+                return {}
+            with patch.dict(os.environ, parent, clear=True), patch.object(CASE.sound_exit_schedule, 'prepare', side_effect=filtered):
+                CASE.replay(self.args)
+                self.assertEqual(os.environ.get('GODHAND_TEST_VOLUME_PERCENT'), value)
+            self.assertEqual(json.loads((self.args.destination/'launch.json').read_text())['test_volume_percent'], 10)
 
     def test_segments_preserve_prefix_tail_and_all_raw_fields(self):
         original = CASE.tape_samples(self.tape)

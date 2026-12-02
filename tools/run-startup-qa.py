@@ -8,6 +8,7 @@ import datetime
 import importlib.util
 import json
 import math
+import os
 from pathlib import Path, PureWindowsPath
 import re
 import stat
@@ -365,7 +366,9 @@ def run(prepared, *, expected_tick_limit=None, wall_timeout=None):
         receipt["pad_tape_sha256_before"] = prepared["pad_tape_sha256"]
     stdout_path = scratch / "startup-newgame.json"
     stderr_path = scratch / "startup-newgame.stderr.log"
-    wait_options = {}
+    environment = {**os.environ, "GODHAND_TEST_VOLUME_PERCENT": "10"}
+    receipt["test_volume_percent"] = 10
+    wait_options = {"env": environment}
     if wall_timeout is not None:
         wait_options["timeout"] = wall_timeout
         receipt["wall_timeout_seconds"] = wall_timeout

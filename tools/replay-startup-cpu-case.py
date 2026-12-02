@@ -209,6 +209,9 @@ def replay(args):
     sound_exit_metadata = sound_exit_schedule.prepare(
         ref, trial, launch, environment, through_tick=sound_exit_through, extend=True)
     recorded.update(sound_exit_metadata)
+    # Test-process protection is applied after schedule/environment filtering.
+    environment["GODHAND_TEST_VOLUME_PERCENT"] = "10"
+    recorded["test_volume_percent"] = 10
     (trial / "launch.json").write_text(json.dumps(recorded, indent=2) + "\n", encoding="utf-8")
     stderr = trial / "stderr.log"
     check = trial / "comparison.json"

@@ -18,6 +18,25 @@ class ReplayTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
 
+    def test_child_volume_overrides_missing_high_and_filtered_environment(self):
+        ref, receipt, _, _ = self.make_recording()
+        class Done:
+            returncode = 4
+            def wait(self, timeout): return self.returncode
+        for index, value in enumerate((None, '95')):
+            parent = {} if value is None else {'GODHAND_TEST_VOLUME_PERCENT': value}
+            def launch(command, stdout, stderr, env):
+                self.assertEqual(env['GODHAND_TEST_VOLUME_PERCENT'], '10')
+                stdout.write(b'{}');stderr.write((ref / 'stderr.log').read_bytes())
+                return Done()
+            def filtered(reference, destination, launch, env, **kwargs):
+                env.pop('GODHAND_TEST_VOLUME_PERCENT', None)
+                return {}
+            destination = self.root / f'volume-{index}'
+            with patch.dict(os.environ, parent, clear=True), patch.object(runner.sound_exit, 'prepare', side_effect=filtered), patch.object(runner.subprocess, 'Popen', side_effect=launch):
+                runner.run(ref, receipt, destination)
+            self.assertEqual(runner.read(destination / 'launch.json')['test_volume_percent'], 10)
+
     def test_receipt_and_report_are_both_pinned(self):
         exe = self.root / 'probe.exe'
         exe.write_bytes(b'cpu')

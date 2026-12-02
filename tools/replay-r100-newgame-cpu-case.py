@@ -306,7 +306,9 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
         inputs[sound_path] = pins.pin(sound_path)
         if inputs[sound_path] != sound_settings['sound_exit_schedule_sha256']:
             raise ValueError('written audio exit schedule differs from the recorded polls')
-    write(destination / 'launch.json', dict(**variant_metadata, **movie_settings, **donor_metadata, **sound_settings, command=cmd, reference=str(reference), receipt=str(receipt_path),
+    # Test-process protection is applied after schedule/environment filtering.
+    environment["GODHAND_TEST_VOLUME_PERCENT"] = "10"
+    write(destination / 'launch.json', dict(**variant_metadata, **movie_settings, **donor_metadata, **sound_settings, test_volume_percent=10, command=cmd, reference=str(reference), receipt=str(receipt_path),
           receipt_sha256=digest(receipt_path), report_sha256=receipt['report_sha256'],
           tape_sha256=inputs[str(local_tape)], input_sha256=inputs, tape_rows=rows,
           input_identity={path: before for path, (_, before) in pins.files.items()},

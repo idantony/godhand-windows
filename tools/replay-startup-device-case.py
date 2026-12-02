@@ -189,6 +189,9 @@ def run(args):
     sound_exit_metadata = cpu.sound_exit_schedule.prepare(
         ref, trial, launch, env, through_tick=last, extend=False)
     recorded.update(sound_exit_metadata)
+    # Test-process protection is applied after schedule/environment filtering.
+    env["GODHAND_TEST_VOLUME_PERCENT"] = "10"
+    recorded["test_volume_percent"] = 10
     write(trial / "launch.json", recorded)
     stderr = trial / "stderr.log"
     with stderr.open("xb") as err, (trial / "stdout.log").open("xb") as out:

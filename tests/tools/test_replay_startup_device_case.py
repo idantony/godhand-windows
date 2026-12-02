@@ -90,6 +90,18 @@ class DeviceCaseTests(unittest.TestCase):
                           'QA scene capture: frame20, 512x448 rawRGBA\n', 'QA_CAPTURE_PRESENTED 20\n'])
         return ''.join(lines)
 
+    def test_child_volume_overrides_parent_after_old_filter(self):
+        for index, value in enumerate((None, '95')):
+            self.args.destination = self.root / f'volume-{index}'
+            parent = {} if value is None else {'GODHAND_TEST_VOLUME_PERCENT': value}
+            def filtered(reference, destination, launch, env, **kwargs):
+                env.pop('GODHAND_TEST_VOLUME_PERCENT', None)
+                return {}
+            with patch.dict(CASE.os.environ, parent, clear=True), patch.object(CASE.cpu.sound_exit_schedule, 'prepare', side_effect=filtered):
+                self.run_case()
+                self.assertEqual(CASE.os.environ.get('GODHAND_TEST_VOLUME_PERCENT'), value)
+            self.assertEqual(json.loads((self.args.destination/'launch.json').read_text())['test_volume_percent'], 10)
+
     def test_device_trace_accepts_generic_resource_observations(self):
         trace = self.output_trace
         for tick in range(1, 4):
@@ -116,6 +128,8 @@ class DeviceCaseTests(unittest.TestCase):
         (self.ref / 'verification.json').write_text(json.dumps(self.proof))
 
     def fake_child(self, command, **kwargs):
+        self.assertEqual(kwargs['env']['GODHAND_TEST_VOLUME_PERCENT'], '10')
+        self.assertIn('--muted', command)
         self.spawned.append(command)
         self.on_launch()
         kwargs['stderr'].write(self.output_trace.encode())

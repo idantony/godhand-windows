@@ -282,7 +282,8 @@ class StartupRunnerTests(unittest.TestCase):
         return data
 
     def fake_run(self, data, trace=b"test-only synthetic launch\n"):
-        def launch(command, stdout, stderr):
+        def launch(command, stdout, stderr, env):
+            self.assertEqual(env["GODHAND_TEST_VOLUME_PERCENT"], "10")
             stdout.write(json.dumps(data).encode("utf-8"))
             stderr.write(trace)
             return subprocess.CompletedProcess(command, data["exit_code"])
@@ -610,11 +611,12 @@ class StartupRunnerTests(unittest.TestCase):
         alpha_only = b"\x00\x00\x00\xff"
         visible = b"\x02\x00\x00\xff"
 
-        def launch(command, stdout, stderr):
+        def launch(command, stdout, stderr, env):
+            self.assertEqual(env["GODHAND_TEST_VOLUME_PERCENT"], "10")
             for path, pixel in ((capture, alpha_only), (later, visible)):
                 path.write_bytes(pixel + bytes(size - 4))
                 path.with_name(path.name + ".world.rgba").write_bytes(visible + bytes(size - 4))
-            return self.fake_run(qa, trace)(command, stdout, stderr)
+            return self.fake_run(qa, trace)(command, stdout, stderr, env)
 
         with patch.object(tool.subprocess, "run", launch):
             tool.run(prepared)
@@ -743,6 +745,17 @@ class StartupRunnerTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(tool.proof.ProofError): self.prepare()
             self.assertEqual(path.read_bytes(), b"preserve"); path.unlink()
 
+    def test_test_child_volume_is_ten_without_changing_parent_or_mute(self):
+        for index, value in enumerate((None, '95')):
+            parent = {} if value is None else {'GODHAND_TEST_VOLUME_PERCENT': value}
+            prepared = tool.prepare(self.snapshot, self.root/f'volume-{index}', self.iso, self.ffmpeg, build_scratch=self.scratch)
+            with patch.dict(tool.os.environ, parent, clear=True), patch.object(tool.subprocess, 'run', self.fake_run(self.qa())):
+                result = tool.run(prepared)
+                self.assertEqual(tool.os.environ.get('GODHAND_TEST_VOLUME_PERCENT'), value)
+            receipt = json.loads((prepared['scratch']/'startup-process.json').read_text())
+            self.assertEqual(receipt['test_volume_percent'], 10)
+            self.assertIn('--muted', receipt['command'])
+
     def test_strict_frontier_exit_keeps_process_and_exact_hashes(self):
         with patch.object(tool.subprocess, "run", self.fake_run(self.qa())):
             result = tool.run(self.prepare())
@@ -767,7 +780,7 @@ class StartupRunnerTests(unittest.TestCase):
         prepared = tool.prepare(self.snapshot, self.scratch, self.iso, self.ffmpeg, trace_native_input=True)
         self.assertIn("--trace-native-input", prepared["command"])
 
-        def interrupted(command, stdout, stderr, timeout):
+        def interrupted(command, stdout, stderr, timeout, env):
             self.assertEqual(timeout, 20)
             stdout.write(b'{"ticks":')
             stderr.write(b'QA_GAME_OVER_STATUS {"menu_scene":0}\n'
@@ -797,9 +810,9 @@ class StartupRunnerTests(unittest.TestCase):
         prepared = self.prepare()
         self.assertNotIn("--trace-native-input", prepared["command"])
 
-        def exited(command, stdout, stderr, timeout):
+        def exited(command, stdout, stderr, timeout, env):
             self.assertEqual(timeout, 20)
-            return self.fake_run(self.qa(world_gpu_error=2))(command, stdout, stderr)
+            return self.fake_run(self.qa(world_gpu_error=2))(command, stdout, stderr, env)
 
         with patch.object(tool.subprocess, "run", exited):
             with self.assertRaisesRegex(tool.proof.ProofError, "world_gpu_error"):
