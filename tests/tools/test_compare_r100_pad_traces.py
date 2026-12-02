@@ -1,6 +1,7 @@
 """Check trace comparison and the baseline gate used before release."""
 
 import json
+import importlib.util
 from pathlib import Path
 import subprocess
 import sys
@@ -160,6 +161,35 @@ class NativeSamplingTests(unittest.TestCase):
              "--left-native-tag", "NATIVE_INPUT"], capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)
         self.assertIn("require --native-room", result.stderr)
+
+
+
+
+class ReplayObservationTests(unittest.TestCase):
+    def test_same_pc_other_actor_extension_and_legacy_metadata(self):
+        spec = importlib.util.spec_from_file_location('r100_compare_observation', TOOL)
+        compare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(compare)
+        left = {move: sample(move) for move in (1, 2)}
+        right = {move: sample(move, scene_shift=7, hp=18 if move == 3 else 20)
+                 for move in (1, 2, 3)}
+        old = dict(frontier='0020D2A0', actor_stamp=19, actor_dependency=515, ticks=302)
+        new = dict(frontier='0020D2A0', actor_stamp=20, actor_dependency=512, ticks=303)
+        result = compare.replay_observation(left, right, old, new, compare.compare(left, right))
+        self.assertTrue(result['same_frontier_different_actor'])
+        self.assertEqual(result['reference_terminal']['actor_stamp'], 19)
+        self.assertEqual(result['replay_terminal']['actor_dependency'], 512)
+        self.assertEqual(result['first_sample_beyond_reference'],
+                         dict(move=3, tick=303, scene=10, hp=[18]))
+        self.assertEqual(result['scene_offset'], dict(initial=7, first_change=None))
+        self.assertTrue(result['reference_sample_prefix_reproduced'])
+        result = compare.replay_observation(left, left, {}, {}, compare.compare(left, left))
+        self.assertIsNone(result['same_frontier_different_actor'])
+        self.assertIsNone(result['first_sample_beyond_reference'])
+        right[1]['hp'] = [1]
+        result = compare.replay_observation(left, right, old, new, compare.compare(left, right))
+        self.assertFalse(result['reference_sample_prefix_reproduced'])
+        self.assertIsNotNone(result['first_sample_beyond_reference'])
 
 
 if __name__ == "__main__":
