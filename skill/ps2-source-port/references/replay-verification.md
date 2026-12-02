@@ -159,6 +159,15 @@ receipts and filesystems without a change time get a fresh hash. The tape,
 executable and optional movie schedule are checked each run. The reported
 byte count covers the runner's input hashing; it excludes game reads.
 
+On Windows, give a portable run access to immutable inputs with
+`borrow-input.py --source FILE --destination NEW_FILE` when the project
+provides it. An NTFS hard link changes the source file's change time and link
+count even when content and the displayed modification time stay identical.
+Creating one during a replay can invalidate a concurrent run's input receipt.
+Verify this on a small disposable file when diagnosing cache misses. Keep the
+portable executable at its expected launch path and the test save in its own
+directory.
+
 For a physical input experiment, produce a second tape with
 `make-r100-pad-variant.py` and pass it to the R100 CPU runner with
 `--variant-tape`. Keep the original launch as the reference. The runner
