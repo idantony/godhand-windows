@@ -8,6 +8,23 @@ static void load_bytes(gh_startup_host *h,const char *name,gh_r207_allocation *o
  uint32_t job=gh_dvd_read_alloc_sized(&h->dvd,name,out,h->heap,0,size,0,0);C(job);
  for(unsigned i=0;i<8&&gh_dvd_check(&h->dvd,job);i++)C(!gh_dvd_pump(&h->dvd));C(!gh_dvd_check(&h->dvd,job));
 }
+static int unavailable_audio(void *host){return entry_frontier(host,0x2ca798,0,GH_VOICE_UNSUPPORTED);}
+static int failed_audio(void *host){return failure(host,GH_HOST_AUDIO,GH_VOICE_ARGUMENT);}
+static void check_asset_task_errors(gh_startup_host *owner)
+{
+ gh_startup_host *h=calloc(1,sizeof(*h));C(h);
+ h->game_assets=(gh_game_assets){.work=&h->work,.dvd=&owner->dvd,.heap=owner->heap,
+     .threads=owner->threads,.sound_context=h};
+ game_assets_entry(h,0);
+ C(h->phase==GH_HOST_FRONTIER&&h->unavailable_entry==0x2ca798);
+ h->error=GH_HOST_OK;h->game_assets.sound_startup=unavailable_audio;
+ game_assets_entry(h,0);
+ C(h->phase==GH_HOST_FRONTIER&&h->error==GH_HOST_ENTRY_UNAVAILABLE&&h->subsystem_error==GH_VOICE_UNSUPPORTED);
+ h->error=GH_HOST_OK;h->game_assets.sound_startup=failed_audio;
+ game_assets_entry(h,0);
+ C(h->phase==GH_HOST_FAILED&&h->error==GH_HOST_AUDIO&&h->subsystem_error==GH_VOICE_ARGUMENT);
+ free(h);
+}
 static void check_warm_save_owners(gh_startup_host *h,gh_game_services_scene_view *scene)
 {
  gh_game_prepare *prepare=scene->prepare;
@@ -104,6 +121,7 @@ int main(int argc,char **argv){
  size_t used=gh_heap_used(h->heap);pass(h,0x754210);pass(h,0x754230);C(gh_heap_used(h->heap)==used&&((uint8_t*)child.pointer)[0]==0x5a&&scene.room_pack->allocation.pointer&&scene.pools->arenas[2].live_allocations);
  C(!gh_room_arena_free_002a9680(scene.pools,child)&&!gh_game_room_pools_release(scene.pools)&&!gh_game_room_pack_release(scene.room_pack));
  check_warm_save_owners(h,&scene);
+ check_asset_task_errors(h);
  C(!gh_game_services_destroy(h->services));h->services=NULL;C(!gh_task_threads_destroy(h->threads));h->threads=NULL;
  /* A real published CORE SES belongs to754210, never754230. No output device. */
  C(!gh_audio_registry_create(&h->audio));gh_r207_allocation ses;uint32_t ses_bytes;load_bytes(h,"se/core.ses",&ses,&ses_bytes);C(!gh_disc_find(h->disc,"se/core.ses",&index)&&!gh_disc_entry_at(h->disc,index,&entry));gh_audio_token token;

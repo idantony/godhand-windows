@@ -2291,8 +2291,12 @@ static void game_assets_entry(void *context,int32_t argument)
     e=gh_game_assets_0030d5c8(&h->game_assets,gh_core_save_costume(save));
     if(!e)h->game_assets_loaded=1;
     else {
-        (void)failure(h,e==GH_GAME_MEMORY?GH_HOST_MEMORY:GH_HOST_ASSET,(int)e);
-        h->phase=GH_HOST_FAILED;
+        if(!h->error){
+            if(e==GH_GAME_UNAVAILABLE)
+                entry_frontier(h,h->game_assets.failed_entry,0,h->game_assets.detail);
+            else failure(h,e==GH_GAME_MEMORY?GH_HOST_MEMORY:GH_HOST_ASSET,(int)e);
+        }
+        h->phase=h->error==GH_HOST_ENTRY_UNAVAILABLE?GH_HOST_FRONTIER:GH_HOST_FAILED;
     }
 }
 static gh_id_error missing_mc_draw(void *context,const gh_id_draw_job *job)
