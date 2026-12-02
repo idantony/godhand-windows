@@ -5326,7 +5326,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             init,b->entry.work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&frontier));
     }
     CHECK(!word(e+0x54c));
-    if(!attack_effect)CHECK(!check_r102_amplified_fixture(b,&player,tail.give_objects,&ledger,&lb,elf,elf_size));
+    if(!attack_effect)CHECK(!check_r102_amplified_fixture(b,&player,tail.give_objects,&ledger,&lb,elf,elf_size,room));
     if(attack_effect==17||attack_effect==19){
         CHECK(!em00_attack_effect(target->enemy202,&player,b,effect_bind,elf,elf_size,attack_effect==19));
         goto release_player;

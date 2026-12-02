@@ -3,7 +3,7 @@
 #include "r102_registered_fall_fixture.h"
 static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
- const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size)
+ const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state)
 {
  gh_enemy_actor_bindings b=*bindings;gh_game_init_state *init=b.entry.init;
  const uint16_t room=b.entry.work->room;const gh_game_mt rng=init->random;
@@ -50,6 +50,42 @@ static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
    death_half(body->bytes+0x46)==(square?7:0x12)&&word(body->bytes+0x4c)==(square?3:12)&&
    !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==(square?100:10)&&word(body->bytes+0x60)==3);
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
+  if(square){
+   /* Keep the actual factory's registered receiver and the just-published
+    * Square Give/pair/Take. HP/pose are explicit fixture inputs, not a replay. */
+   CHECK(room_state&&room_state->active&&room_state->size>=0x1614);
+   const uint32_t defeats=word(room_state->active+0x1610);
+   for(unsigned pose=0;pose<2;++pose)for(unsigned bad=0;bad<3;++bad){
+    memcpy(e,saved,enemy->entry.object.view.size);memcpy(body->bytes,published,sizeof(published));
+    enemy->motion.motion.b=motion;enemy->entry.published=published_flag;enemy->entry.handle=handle;
+    memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;memset(init->heat+4,0,4);init->random=rng;
+    memcpy(e+0x2f4,&(uint32_t){pose?0x00011500:0x00014b00},4);
+    memcpy(e+0x54a,&(uint16_t){1},2);memset(e+0x54c,0,4);memset(e+0x3ac,0,2);memset(e+0x17ca,0,2);
+    memcpy(e+0x16d0,&(uint32_t){0x04a00002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+    memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
+    memset(e+0x17b9,0,4);e[0x17bb]=e[0x17bd]=1;memset(e+0x17a4,0,8);
+    memset(p+0x5fc,0,4);memset(init->enemies+0x514,0,4);
+    if(bad==1)enemy->motion.motion.b.resource=NULL; /* Wrong registered resource owner. */
+    gh_title_player_view counterfeit=player->view;
+    const gh_title_player_view *consumer=bad==2?&counterfeit:&player->view;
+    gh_enemy202_hit_call lethal={0};
+    status=gh_enemy202_hit_0020a178(&lethal,enemy,consumer,1,&pc);
+    if(!bad){
+     CHECK(!status&&!pc&&lethal.phase==5&&lethal.reacted&&
+      !death_half(e+0x54a)&&word(e+0x2f4)==2&&word(e+0x17ac)==1&&word(e+0x17b4)==3);
+    }else CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&word(e+0x2f4)!=2);
+    /* A Take chooses a reaction; the later original death lifecycle owns
+     * room accounting. A completed/rejected retry must not invent a kill. */
+    CHECK(word(room_state->active+0x1610)==defeats);
+    const uint32_t state=word(e+0x2f4),hp=word(e+0x548);const gh_game_mt after=init->random;
+    const gh_actor_motion_status again=gh_enemy202_hit_0020a178(&lethal,enemy,consumer,1,&pc);
+    CHECK((bad?again==GH_ACTOR_MOTION_UNSUPPORTED:again==GH_ACTOR_MOTION_OK)&&
+     word(e+0x2f4)==state&&word(e+0x548)==hp&&word(room_state->active+0x1610)==defeats&&
+     !memcmp(&after,&init->random,sizeof(after)));
+   }
+   enemy->motion.motion.b=motion;
+   puts("PASS registered R102 EM0A lethal Square HP1, 4B/15 phase1, behavior800000: real Take ->2/00, no early room count, stable retry, bad resource/source boundaries");
+  }
   for(unsigned test=0;test<12;++test){
    memcpy(e,saved,enemy->entry.object.view.size);memcpy(body->bytes,published,sizeof(published));
    enemy->motion.motion.b=motion;enemy->entry.published=published_flag;enemy->entry.handle=handle;
