@@ -2497,6 +2497,25 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
 {
  if(!model||!actor||!actor->bytes||actor->size<0x1978)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
+ /* The real R102 EM27 request200/flag1 keeps EM02 MD occurrence0.
+  * Its row144 CORE58:2C is the same registered four-row attack service. */
+ if(member==0x2c&&gh_enemy_entry_model_is_registered(model)&&entry&&
+    entry->b.work&&entry->b.work->room==0x102&&actor==&entry->object.view&&
+    entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
+    entry->request.entry_number==4&&!entry->request.appearance&&
+    !entry->request.flags&&entry->request.dependency_flags==1&&
+    w(actor->bytes+0x564)==0x227&&(w(actor->bytes+0x2fc)>>16)==0x202&&
+    entry->initialize.model.occurrence==0&&entry->resource.kind==0x202&&
+    entry->resource.bytes&&entry->resource.file_extent_known&&
+    entry->resource.file_extent>=0x150&&entry->resource.file_extent<=entry->resource.size&&
+    entry->initialize.model.resource==entry->resource.bytes){
+  gh_bundle_entry md;gh_object_view held;
+  gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
+  return !gh_enemy_bundle_find(entry->resource.bytes,entry->resource.file_extent,"MD",0,&md)&&
+     model->script.bytes==md.bytes&&model->script.size==md.size&&holder&&
+     !gh_game_objects_find(holder,0x202,&held)&&held.bytes==entry->resource.bytes&&
+     held.file_extent_known&&held.file_extent==entry->resource.file_extent&&held.file_extent<=held.size;
+ }
  /* Registered EM02-resource dependencies202/203 share CORE58:2D part15.
   * The shared consumer below still verifies the exact EST rows and live slot,
   * serial, actor, model and part handle. No room or mutable AI identity is used. */

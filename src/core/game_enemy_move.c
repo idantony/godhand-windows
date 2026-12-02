@@ -1441,13 +1441,19 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     const uint8_t *actor=entry->object.view.bytes;
     const int formation=s->enemy&&registered_released_formation_owner(s,actor)&&
         s->pending_ai_pc==0x21a538&&half(actor+0x2f4)==0x1500&&actor[0x2f6]==1&&!actor[0x2f7];
-    if(!formation&&!gh_enemy_entry_model_is_r200(&entry->initialize.model.model))return 0;
+    const int east27=s->enemy&&entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
+        r102_east_em27(entry->b.work,actor)&&s->pending_ai_pc==0x21a538&&
+        half(actor+0x2f4)==0x1500&&actor[0x2f6]==1&&!actor[0x2f7]&&
+        entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
+        entry->request.dependency_flags==1&&!entry->request.flags&&!entry->request.appearance&&
+        gh_enemy_entry_model_is_registered(&entry->initialize.model.model);
+    if(!formation&&!east27&&!gh_enemy_entry_model_is_r200(&entry->initialize.model.model))return 0;
     const unsigned authored=entry->request.dependency_kind;
     const int em0c=authored==0x20c;
     if(!formation&&!em0c&&((authored!=0x200&&authored!=0x201)||!(entry->request.dependency_flags&1u)))return 0;
     const uint32_t dependency=word(entry->object.view.bytes+0x564);
     const gh_object_view *resource=&entry->resource;
-    if((formation?dependency!=authored:em0c?dependency!=0x20c:(dependency!=0x227&&dependency!=0x228))||resource->kind!=(formation?0x202u:0x201u)||
+    if((formation?dependency!=authored:em0c?dependency!=0x20c:(dependency!=0x227&&dependency!=0x228))||resource->kind!=((formation||east27)?0x202u:0x201u)||
        !resource->file_extent_known||resource->file_extent>resource->size||resource->file_extent<0x6c4||
        motion->b.model!=&entry->initialize.model.model||motion->b.work!=entry->b.work||
        motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
@@ -1461,6 +1467,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
         if(motion->motion.offset!=word(resource->bytes+row))continue;
         const unsigned last_delta=formation&&(row==0x69c||row==0x6b0)?4u:8u;
         for(unsigned delta=row==0x6b8?8u:4u;delta<=last_delta;delta+=4){
+            if(east27&&delta!=4)continue;
             if(row==0x6b8&&dependency!=0x227)continue;
             const size_t sequence=word(resource->bytes+row+delta);
             if(motion->sequence_offset!=sequence)continue;
