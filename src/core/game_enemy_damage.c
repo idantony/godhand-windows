@@ -671,6 +671,44 @@ static int registered_amplified_scenery(const gh_enemy_actor *enemy,
 }
 
 
+/* 262750 publishes the body Give independently of the limb attack.
+ * Authenticate the retained Take and both entries in the same live room.
+ * The sender may already have advanced its motion by the time Take runs. */
+int gh_enemy_r102_body_collateral_take(const gh_enemy_actor *enemy)
+{
+    if(!enemy)return 0;
+    const gh_enemy_entry *entry=&enemy->entry;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    if(!entry->b.work||entry->b.work->room!=0x102||entry->request.object_kind!=0x202||
+       entry->request.dependency_kind!=0x200||entry->request.entry_number!=16||
+       entry->request.appearance||entry->request.dependency_flags||!enemy->hitareas.created[0]||
+       !body->bytes||body->size<0x64||body->group!=2||body->fallback||body->state!=entry->b.init||
+       half(body->bytes+0x46)!=0x2e||word(body->bytes+0x4c)!=10||
+       word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return 0;
+    const gh_room_pools *pools=entry->b.pools;
+    if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity||
+       !gh_enemy_entry_model_is_registered(&entry->initialize.model.model)||entry->object.view.bytes[0x1650])return 0;
+    gh_title_player_view *target=NULL;
+    const gh_title_player_view *source=NULL;
+    if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
+       gh_hitarea_object_last_hit_actor(body,&source)||!source||source==target||
+       !source->bytes||source->size<=0x1650||source->original_vtable214!=0x4479c8||
+       word(source->bytes+0x564)!=0x20a||half(source->bytes+0x640)!=2||source->bytes[0x1650]!=5)return 0;
+    for(size_t i=0;i<pools->object_slots;i++){
+        const gh_room_object_binding *binding=&pools->objects[i];
+        if(binding->kind!=GH_ROOM_OBJECT_ENEMY||!binding->object||!binding->owner)continue;
+        const gh_game_title_player *object=binding->object;
+        if(&object->view!=source)continue;
+        const gh_enemy_entry *sender=binding->owner;
+        return object==&sender->object&&sender->handle==binding->handle&&
+            sender->b.pools==pools&&sender->b.init==entry->b.init&&sender->b.work==entry->b.work&&
+            sender->request.object_kind==0x202&&sender->request.dependency_kind==0x20a&&
+            !sender->request.dependency_flags&&sender->request.appearance==5&&
+            gh_enemy_entry_model_is_registered(&sender->initialize.model.model);
+    }
+    return 0;
+}
+
 static int r100_counter_collateral(const gh_enemy_actor *enemy,const uint8_t *actor,
     const gh_title_player_view *source, uint32_t power)
 {
@@ -976,7 +1014,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         word(body->bytes + 0x40) != UINT32_MAX)
         return stop(frontier, 0x20a178);
     if (source_kind == 0x202) {
-        if (!devil_recoil&&(!enemy||!r100_counter_collateral(enemy,p,source,power)))
+        if (!devil_recoil&&(!enemy||(!r100_counter_collateral(enemy,p,source,power)&&
+            !gh_enemy_r102_body_collateral_take(enemy))))
             return stop(frontier, 0x20a178);
     } else if (power && !arena_counter && !explosive && !catapult && !devil_contact && !om307) {
         return stop(frontier, 0x20a178);
@@ -2883,7 +2922,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         (((half(p+0x2f4)==0x0101||half(p+0x2f4)==0x0001)&&!p[0x2f6]&&!p[0x2f7])||
          ((half(p+0x2f4)==0x2100||r104_square_brace_is_exposed(p))&&r104_player_punch(enemy,p,effect)));
     const int stamp8_square=r100_stamp8_square_post(enemy,p,body);
-    if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
+    const int body_collateral=effect==0x2e&&gh_enemy_r102_body_collateral_take(enemy);
+    if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !body_collateral && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !room_unarmed_punch(enemy, p, effect) &&
          !r102_em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
          !r102_at0b_em02_punch(enemy,p,effect)) ||
@@ -2895,7 +2935,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          !r102_close_em00_punch(enemy, p, effect) && !r102_stamp2_punch(enemy, p, effect)))
         return stop(frontier, 0x208f34);
     unsigned increment = 10;
-    if (ceramic || triangle || effect == 0x52 || grenade || heat_contact || shockwave || back_circle || om307) {
+    if (body_collateral || ceramic || triangle || effect == 0x52 || grenade || heat_contact || shockwave || back_circle || om307) {
         uint32_t random;
         if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &random))
             return stop(frontier, 0x31cfe0);
