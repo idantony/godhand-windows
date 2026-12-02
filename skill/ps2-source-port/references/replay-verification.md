@@ -246,3 +246,12 @@ measured recording after an exact comparison of movie reads and every startup
 state field through entry into R100. The launch identifies the measurement
 source. The old recording supplies gameplay timing, while its original device
 readiness stays unknown. These title states and tick offsets are game-specific.
+
+For a raw-input recording that predates the audio markers, look for a later
+run of the same controller tape and starting save that recorded the waits.
+Before using that run as the replay reference, check that its comparison names
+the SHA-256 of the historical trace and matched every raw input and every state
+field from the first tick through the required last tick, with zero exclusions.
+Keep the original comparison and the new one. The new run can then replay the
+measured waits on a busy machine. Report the number consumed along with the
+matching inputs. If the device misses a required release, preserve the failure.

@@ -2,6 +2,23 @@
 
 ## Current verified runs, 2026-12-03
 
+For the integrated build `d2e2401`, use
+`.work/verification/west-player-fall-r102-input-dec03/observed-waits/results.json`.
+One CPU executable reproduced 3675 R100 west player updates through tick 5481,
+3412 R102 inputs and states, the alternate 2710-update street route and all
+4794 inputs and states on R101 Continue. The R101 reference in that plan
+matched the original archive in every field and recorded 34 sound-exit polls.
+The old archive alone can diverge at tick 4265 when a sound is still retiring.
+The original mismatch and the successful measured run are in the same folder.
+The full native test receipt is `native.json` (427 passed).
+
+For the registered EM03 recovery, the separate run
+`.work/verification/west-recovery-b404406-dec03/final-evidence.json`
+records the transition out of 6C00 and returns to normal movement at tick
+5513. Continue from the sound request at tick 5629. Identify the requesting
+object and its resource in the caller before binding a sound. Several unrelated
+callers use the same sound entry address.
+
 Start at `.work/verification/west-r102-shared-calls-dec03` for integration
 build `55224bf`. The ordinary and CPU executables are in the build receipts.
 Four CPU cases passed. R100 stops at tick 5016 before player HP processing.
