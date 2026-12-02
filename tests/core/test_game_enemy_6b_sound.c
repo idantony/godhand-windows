@@ -1755,6 +1755,81 @@ int main(int argc,char **argv)
  size_t core_ses_size,pl00_ses_size;
  uint8_t *core_ses=read_file(disc,"se/core.ses",&core_ses_size),
    *pl00_ses=read_file(disc,"se/pl00.ses",&pl00_ses_size);
+ /* The ordinary PL00 deflection reaches original878/87C's first D1 record.
+  * Exercise its real SEQ callback and descriptor/PCM path without a device. */
+ {
+  const gh_title_player_view saved_root=player_model.root;
+  const gh_model_view saved_script=player_model.script;
+  const gh_actor_motion *saved_motion_owner=player_model.motion_owner;
+  uint8_t saved_player[sizeof(player_raw)];memcpy(saved_player,player_raw,sizeof(saved_player));
+  const size_t motion_offset=word(player_data+0x878),sequence_offset=word(player_data+0x87c);
+  C(motion_offset==0x1b61e0&&sequence_offset==0x1b7f60);
+  const unsigned sound_offset=player_data[sequence_offset+12]|(unsigned)player_data[sequence_offset+13]<<8;
+  uint8_t *record=player_data+sequence_offset+sound_offset;
+  uint8_t saved_record[12];memcpy(saved_record,record,12);
+  C(!memcmp(record,(uint8_t[]){2,0,0xd1,0,0,0,0,0,0,0,0,0},12));
+  check_original_ses_row(registry,pl00_ses,pl00_ses_size,3,9);
+  gh_sound_span sample,tail;C(!gh_audio_sample_at(registry,3,9,&sample,&tail)&&sample.size==16&&
+    word(sample.data)==0xeaf0&&word(sample.data+4)==11025&&word(sample.data+8)==0x5fcb80ff&&!word(sample.data+12));
+  gh_adpcm_pcm raw_pcm;C(!gh_audio_decode_ps_adpcm(tail.data,tail.size,&raw_pcm)&&raw_pcm.frames);
+  const size_t raw_frames=raw_pcm.frames;const uint64_t raw_hash=pcm_hash(raw_pcm.samples,raw_pcm.frames);
+  gh_audio_pcm_release(&raw_pcm);
+  for(unsigned trial=0;trial<20;++trial){
+   memcpy(player_raw,saved_player,sizeof(player_raw));player_model.root=saved_root;player_model.script=saved_script;
+   memcpy(record,saved_record,12);work.room=trial==2?0x101:trial==3?0x103:trial==4?0x200:0x100;work.phase569=2;
+   memcpy(player_raw+0x2f4,&(uint32_t){0x00010201},4);memcpy(player_raw+0x214,&(uint32_t){0x41d220},4);
+   memcpy(player_raw+0x418,&(uint32_t){0},4);memcpy(player_raw+0x434,&(uint16_t){0},2);
+   store(player_raw+0x430,2);store(player_raw+0x41c,-1);store(player_raw+0x444,1);store(player_raw+0x3a8,1);store(player_raw+0x5a8,1);
+   if(trial==5)memcpy(player_raw+0x2f4,&(uint32_t){0x00010b01},4);
+   if(trial==6)player_raw[0x2f6]=0;if(trial==7)player_raw[0x2f6]=2;if(trial==8)player_raw[0x2f7]=1;
+   if(trial==9)player_model.root.original_vtable214=0x4479c8;
+   if(trial==10)memcpy(player_raw+0x214,&(uint32_t){0x41d228},4);
+   if(trial==11)memcpy(player_raw+0x2fe,&(uint16_t){0x202},2);
+   if(trial==12)player_model.root.size=GH_TITLE_PLAYER_BYTES-1;
+   if(trial==16)player_model.script.bytes++;
+   if(trial==19)record[6]=1;
+   C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+   square4_sequence_sound sink={.source=&source};
+   gh_frame_random frame_random={.auxiliary_word=103,.policy=GH_FRAME_CHOP_REFERENCE},frame_expected=frame_random;
+   gh_actor_motion sequence={.b={.model=&player_model,.resource=player_data,.resource_bytes=player_bytes,
+     .work=&work,.sound=square4_sequence_consumer,.sound_context=&sink,.sequence_random=&frame_random},
+     .sequence_offset=sequence_offset,.bound=1,.complete=1,.sequence_valid=1};
+   C(!gh_motion_open_mtb3(player_data,player_bytes,motion_offset,&sequence.motion));
+   player_model.motion_owner=trial==13?NULL:&sequence;
+   if(trial==14)sequence.motion.offset+=4;if(trial==15)sequence.sequence_offset+=4;
+   if(trial==17)sequence.b.resource_bytes--;
+   if(trial==1)memcpy((uint8_t*)sample.data,&(uint32_t){0xeb00},4);
+   expected=random;const unsigned before=submissions;uint32_t pc=0;
+   gh_actor_motion_status status;
+   if(trial==18){gh_motion_sound_request direct={.model=&player_model,.actor=&player_model.root,.bank=0,.program=0xd1};uint32_t handle=0;
+     status=gh_actor_attached_sound_motion(&source,&direct,&handle,&pc);C(!handle);
+   }else status=gh_actor_motion_sequence_002c7fd0(&sequence,1,GH_STATIC_BINARY32_REFERENCE,&pc);
+   if(trial>=5){C(status!=GH_ACTOR_MOTION_OK&&submissions==before);}
+   else{
+    if(trial==1){
+     C(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x35fc&&!sink.handle&&sequence.sequence_pending==4&&submissions==before);
+     memcpy((uint8_t*)sample.data,&(uint32_t){0xeaf0},4);
+     C(!gh_actor_motion_sequence_002c7fd0(&sequence,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&sink.calls==2);
+    }else {
+     if(status)fprintf(stderr,"PL00 deflect trial%u status%u frontier%08X request%04X row878 motion%zx sequence%zx\n",trial,status,pc,(unsigned)(uint16_t)sink.request.program,motion_offset,sequence_offset);
+     C(!status&&!pc&&sink.calls==1);
+    }
+    C(sink.handle&&sink.request.program==0xd1&&!sink.request.bank&&!sequence.sequence_stage&&!sequence.sequence_pending);
+    const unsigned calls=sink.calls;C(!gh_actor_motion_sequence_002c7fd0(&sequence,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&sink.calls==calls);
+    gh_se_voice_info info;C(!gh_se_voice_query(voices,sink.handle,&info)&&info.pending&&!info.native_voice&&submissions==before);
+    C(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,sink.handle,&info)&&!info.pending&&info.native_voice&&
+      info.bank==3&&info.program==9&&info.sample_slot==9&&info.rate==11025&&info.adsr1==0x80ff&&info.adsr2==0x5fcb&&
+      submissions==before+1&&submitted[before].channels==1&&submitted[before].frames>raw_frames);
+    printf("PL00 deflect SEQ frame2 D1 ->3/9 sample9 raw%zu hash%016llX rendered%zu hash%016llX trial%u room%04X\n",
+      raw_frames,(unsigned long long)raw_hash,submitted[before].frames,(unsigned long long)submitted[before].hash,trial,work.room);
+   }
+   C(!memcmp(&random,&expected,sizeof(random))&&!memcmp(&frame_random,&frame_expected,sizeof(frame_random)));
+   C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!player_model.sound_borrowers);
+  }
+  memcpy(player_raw,saved_player,sizeof(player_raw));player_model.root=saved_root;player_model.script=saved_script;
+  player_model.motion_owner=saved_motion_owner;memcpy(record,saved_record,12);work.room=0x100;
+  puts("PASS original PL00878/87C deflect D1 real model/SEQ/PCM, sample retry once, no duplicate/MT,15 wrong model/record/state/direct-format rejections");
+ }
  /* Actual corrected R100 skills4/10: original CA plus SEQ choice%4 selected CC.
   * Exercise the real SEQ interpreter separately from MTB sampling; a failed
   * sample request must retry the selected CC without another frame-Rnd byte. */
