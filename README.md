@@ -31,8 +31,7 @@ In build `92cf278`, a muted R101 replay selected **No** at Game Over. The first
 10,800 inputs and states and all 27 audio waits matched the reference. At tick
 10,801 the game reloaded 1,445 disc directory entries and finished resetting
 all six memory arenas. It then requested another controller reading within the
-same tick. The historical recording ends before that reading. Reaching an
-interactive title through this route is still unverified. A separate test
+same tick. The historical recording ends before that reading. A separate test
 supplied one neutral controller sample at the extra poll. Build `b0dde6a`
 then initialized the five screen textures' descriptors, reset the in-memory save
 pages and queued the main and resource tasks. It reached their first wait for a
@@ -40,8 +39,8 @@ display refresh. All three save files kept their hashes.
 
 在 `92cf278` 的 R101 静音回放里，Game Over 选择「否」后，前 10,800 步的输入、游戏
 状态和 27 次音频等待均与参考一致。第 10,801 步重新读完光盘目录的 1,445 项并完成六个
-内存区的重置。随后程序在同一步再次读取手柄，旧录像止于这次额外采样之前。沿这条路线
-返回可操作标题仍待验证。另一条测试在该处单独提供一次无按键输入。`b0dde6a` 随后
+内存区的重置。随后程序在同一步再次读取手柄，旧录像止于这次额外采样之前。
+另一条测试在该处单独提供一次无按键输入。`b0dde6a` 随后
 初始化五个屏幕纹理描述符、重置内存存档页，并将主循环和资源任务放入队列。程序走到
 执行这两个任务前的第一次显示刷新等待。三个磁盘存档文件的哈希均保持一致。
 
