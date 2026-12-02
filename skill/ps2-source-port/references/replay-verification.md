@@ -1,5 +1,23 @@
 # Replay verification
 
+## Reproduce an ordinary window failure
+
+Record the input at the game boundary after keyboard and controller inputs are
+combined. Keep the digital word, wire-axis bytes, focus and port connection for
+each tick. Presses, releases, repeats and game-side directions can then be
+recomputed by the existing input adapter. Record the post-tick state separately.
+Check that diagnostic fields such as the RNG are populated in the shipping
+build. A field can be present in a shared structure while only the QA build
+assigns it. Preserve that recording and recapture the missing observation.
+
+Compare the launcher's state before launch with the state the game sees on
+its first tick. A Windows launcher can create an empty save directory before
+mounting it. An absent card and an inserted empty card take different boot paths.
+Replay the recorded controls through those menus with any automatic QA button
+presses disabled. Verify from tick one, including the first frame before the
+window gains focus. At the first difference, compare the input sample, mounted
+card status, movie and audio readiness, and game state at that tick.
+
 For a completed replay check, require every expected gameplay sample and a
 terminal report for the intended endpoint. Compare simulation state by gameplay
 update and report tick or presentation offsets alongside it. Use partial
