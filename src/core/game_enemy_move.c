@@ -6783,6 +6783,21 @@ static gh_actor_motion_status choose_devil_002705d8(gh_enemy202_move *,uint8_t *
 static gh_actor_motion_status triangle_rear_clear_00273c38(gh_enemy202_move *s,
     const uint8_t *p,int *clear);
 
+/* Normal dependencies 0200..0204 use the default arm of matched 23D7D0.
+ * Keep its original pack/typed owner, rather than selecting EM14/15 rows. */
+static int registered_default_deflect(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=&s->enemy->entry;
+    const gh_actor_model *model=s->enemy->motion.motion.b.model;
+    return entry->b.work&&entry->resource.kind==0x202&&
+        entry->request.object_kind==0x202&&entry->request.dependency_kind>=0x200&&
+        entry->request.dependency_kind<=0x204&&
+        half(p+0x2fe)==0x202&&
+        half(p+0x2f4)==0x6f00&&p[0x2f6]<=1&&!p[0x2f7]&&
+        gh_enemy_entry_model_is_registered(model)&&model->enemy_entry==entry&&
+        s->enemy->motion.motion.b.resource==entry->resource.bytes;
+}
+
 /* Original 23D7D0 after EM15's frontal recovery guard. */
 static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,uint8_t *p)
 {
@@ -6792,7 +6807,8 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     gh_title_player_view *actor=&enemy->entry.object.view;
     const gh_boot_work *work=enemy->entry.b.work;
     uint32_t pc=0;
-    if(!r103_arena_boss(&enemy->entry)||p[0x2f7]||!enemy->b.canonical_rate)
+    const int normal_default=registered_default_deflect(s,p);
+    if((!r103_arena_boss(&enemy->entry)&&!normal_default)||p[0x2f7]||!enemy->b.canonical_rate)
         return stop(s,0x23d7d0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
@@ -6805,13 +6821,14 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     }
     if(s->substate67_stage==OPEN){
         const gh_object_view *resource=&enemy->entry.resource;
-        if(!resource->bytes||!resource->file_extent_known||resource->file_extent<0x1b98||
+        const size_t row=normal_default?0x3bc:0x1b90;
+        if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,0x23da08,GH_ACTOR_MOTION_BOUNDS);
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
-                call,motion,&motion->b,word(resource->bytes+0x1b90),word(resource->bytes+0x1b94),
+                call,motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),
                 0,1,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
@@ -6864,7 +6881,14 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         put_half(give->bytes+0x44,0);
         const gh_title_player_view *source=NULL;
         float next[3];
-        if(gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source))
+        const gh_hitarea_object *body=&enemy->hitareas.units[0];
+        gh_title_player_view *body_owner=NULL;
+        /* Enemy +698 is the native body descriptor, whose +34 relation lives
+         * in the generation-checked hit ledger. Never reinterpret raw EE pointers. */
+        if((normal_default&&(word(p+0x698)||!enemy->hitareas.created[0]||body->fallback||
+              gh_hitarea_object_actor(body,&body_owner)||body_owner!=actor))||
+           gh_hitarea_object_last_hit_actor(body,&source)||
+           (normal_default&&!source&&word(body->bytes+0x34)))
             return stop(s,0x23db24,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x5f0,0);
         if(source){
@@ -6900,6 +6924,9 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         s->substate67_stage=ended||(half(p+0x3ac)&0x10u)?DECIDE:ROTATE;
     }
     if(s->substate67_stage==DECIDE){
+        /* The normal enemy level/RNG choice is not covered by the boss adapter.
+         * Retain the first original unadapted callee before any choice draw. */
+        if(normal_default)return stop(s,0x26ee40,GH_ACTOR_MOTION_UNSUPPORTED);
         if(heat_category(s)!=1||word(p+0x6ec))
             return stop(s,0x23e5e8,GH_ACTOR_MOTION_UNSUPPORTED);
         put_half(p+0x17ca,30);
