@@ -13166,9 +13166,32 @@ static gh_actor_motion_status triangle_zero_wait(gh_enemy202_move *s,uint8_t *p)
     return GH_ACTOR_MOTION_OK;
 }
 
+static int r102_gate_rear_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    if(!s->enemy||entry!=&s->enemy->entry||!entry->b.work||
+       !r102_gate_em0a(entry->b.work,p)||half(p+0x2f4)!=0x0101||p[0x2f7])return 0;
+    const gh_actor_motion *motion=s->runtime.motion;
+    if(motion!=&s->enemy->motion.motion||motion->b.model!=&entry->initialize.model.model||
+       !gh_enemy_entry_model_is_registered(motion->b.model))return 0;
+    if(!p[0x2f6]||p[0x2f6]==2){
+        const gh_title_player_view *source=NULL;
+        return !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&
+            gh_enemy_r102_om338_take(s->enemy,source);
+    }
+    /* The four-frame Give can expire before the rear clip finishes. */
+    const gh_object_view *resource=&entry->resource;
+    return p[0x2f6]==3&&resource->bytes&&resource->file_extent_known&&
+        resource->file_extent>=0x9f8&&resource->file_extent<=resource->size&&
+        motion->b.resource==resource->bytes&&motion->b.resource_bytes==resource->file_extent&&
+        motion->bound&&motion->complete&&motion->sequence_valid&&
+        motion->motion.bytes==resource->bytes&&motion->motion.offset==word(resource->bytes+0x9f0)&&
+        motion->sequence_offset==word(resource->bytes+0x9f4);
+}
+
 /* The 24D0F0 Square and 24DA80 Triangle rear reactions use distinct clips
  * and wait draws, followed by the same stun, attack-choice and root steps. */
-static gh_actor_motion_status advance_short_rear_reaction(gh_enemy202_move *s,uint8_t *p)
+static gh_actor_motion_status advance_short_rear_reaction(gh_enemy202_move *s,uint8_t *p,int gate_rear)
 {
     enum { PREPARE=30, BIND, VOICE, RECOVERY_CUE, DELAY, STEP_EFFECT, SAMPLE,
         CHOOSE, RESISTANCE, WAIT, ATTACK, ROTATE, TRANSLATE, RECOVERY_DECIDE, OPEN_VOICE, OPEN_OFFSET };
@@ -13179,12 +13202,12 @@ static gh_actor_motion_status advance_short_rear_reaction(gh_enemy202_move *s,ui
     uint32_t pc=0;
     const int triangle=s->pending_ai_pc==0x24da80;
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room);
-    const size_t row_offset=r104?0x9f0u:triangle?0x1268u:0x540u;
+    const size_t row_offset=(r104||gate_rear)?0x9f0u:triangle?0x1268u:0x540u;
     if(s->state1_phase==PREPARE){
         const gh_object_view *resource=&enemy->entry.resource;
         const uint32_t dependency=word(p+0x564);
         const uint32_t selection=triangle?0x43e2f0+(dependency-0x200)*4u:r104?0x43dec0:0x43dd80;
-        const uint32_t entry=triangle?(r104?0x24e76c:0x24e938):r104?0x24d16c:0x24d12c;
+        const uint32_t entry=gate_rear?0x24e75c:triangle?(r104?0x24e76c:0x24e938):r104?0x24d16c:0x24d12c;
         const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,selection,4);
         if(!leaf||word(leaf)!=entry||word(p+0x6ec)||
             !resource->bytes||!resource->file_extent_known||resource->file_extent<row_offset+8||
@@ -13535,6 +13558,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
          r100_west_em03_patrol(work,p)||r100_west_em00_patrol(work,p)||devil);
     const int arena_em0a=r103_arena_em0a(owner);
     const int gate_em0a_reaction=triangle&&r102_gate_em0a(work,p);
+    const int gate_rear=gate_em0a_reaction&&r102_gate_rear_reaction(s,p);
     const int em0a_reaction=gate_em0a_reaction||(triangle&&arena_em0a);
     const int side_heat_finish=triangle&&(s->enemy&&r101_arena_airborne(s->enemy))&&
         ((dependency==0x200&&stamp==0x18)||(dependency==0x203&&stamp==0x28))&&
@@ -13560,7 +13584,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int devil_rear=devil&&triangle&&work->room==0x100&&half(p+0x2fe)==0x220&&
         word(p+0x214)==0x4479c8&&!p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&!p[0x2f7];
     if(s->state1_phase==6){
-        if((boss_triangle||r104)&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
+        if((boss_triangle||r104||gate_rear)&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
             s->state1_phase=p[0x2f6]==2?30:triangle?36:35;
         else if(east_em00&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
             s->state1_phase=p[0x2f6]==2?30:35;
@@ -13581,7 +13605,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
                     return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
                 if(ordered_abs(angle)>2.3561945f){
                     p[0x2f6]=2;
-                    if(!rear&&!devil_rear&&!east_em00&&!boss_triangle&&!r104){
+                    if(!rear&&!devil_rear&&!east_em00&&!boss_triangle&&!r104&&!gate_rear){
                         s->state1_phase=19;
                         return stop(s,triangle?entry:0x24d0f0,GH_ACTOR_MOTION_UNSUPPORTED);
                     }
@@ -13625,7 +13649,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
 rear_reaction:
     if(s->state1_phase>=30){
         const gh_actor_motion_status status=(rear||devil_rear)?advance_triangle_rear_0024e95c(s,p):
-            advance_short_rear_reaction(s,p);
+            advance_short_rear_reaction(s,p,gate_rear);
         if(status)return status;
     }
     if(s->state1_phase==29){
@@ -15609,7 +15633,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int arena_boss=r103_arena_boss(entry)&&
             (p[0x2f5]<=1||p[0x2f5]==3||p[0x2f5]==4||(p[0x2f5]==7&&!positive_hp(p)));
         const int gate_em0a_reaction=r102_gate_em0a(work,p)&&p[0x2f5]==1&&
-            p[0x2f6]<=1&&!p[0x2f7];
+            !p[0x2f7]&&(p[0x2f6]<=1||r102_gate_rear_reaction(s,p));
         const int gate_em0a_blowaway=r102_gate_em0a(work,p)&&p[0x2f5]==8&&p[0x2f7]==2;
         const int r200_catapult=gh_enemy201_is_r200_entry(&entry->request,work->room)&&
             dependency==0x21a&&!half(p+0x640)&&word(p+0x17b4)==20&&
