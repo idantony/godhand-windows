@@ -16,10 +16,11 @@ int main(int argc,char **argv){
  C(v.generation==1&&v.state==GH_PARTITION_LOADING&&v.polls==1&&v.reader_open);
  C(gh_soft_reset_step(&s,100,service,&f)==GH_RESET_PENDING&&f.calls==1);
  for(uint64_t field=101;field<105;field++)C(gh_soft_reset_step(&s,field,service,&f)==GH_RESET_PENDING);
- C(gh_soft_reset_step(&s,105,service,&f)==GH_RESET_OK);
+ C(gh_soft_reset_step(&s,105,service,&f)==GH_RESET_UNSUPPORTED);
+ C(s.frontier==0x30ecf8);
  C(gh_disc_partition_snapshot(f.archive.partition,&v));
  C(v.generation==1&&v.state==GH_PARTITION_READY&&v.polls==6&&v.bytes_read==11568&&!v.reader_open);
- C(f.calls==6&&s.completed_sync==5&&f.archive.attempted);
+ C(f.calls==7&&s.completed_sync==5&&f.archive.attempted);
  int ready=0,detail=0;uint32_t frontier=0;
  C(gh_soft_reset_disc_step(&f.archive,f.disc,&ready,&detail,&frontier)==GH_RESET_OK&&ready);
  C(gh_disc_partition_snapshot(f.archive.partition,&v)&&v.polls==6&&v.generation==1);

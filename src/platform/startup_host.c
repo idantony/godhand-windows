@@ -251,6 +251,7 @@ struct gh_startup_host {
     gh_sound_scene_exit sound_exit;
     gh_sound_warm_start warm_sound;
     gh_soft_reset_disc soft_reset_archive;
+    gh_soft_reset_arenas soft_reset_arenas;
     gh_soft_reset soft_reset;int soft_reset_active,soft_reset_sound_started;uint64_t soft_reset_boundary;
 #ifdef GH_NATIVE_STARTUP_QA
     gh_qa_title_audio_checkpoint qa_title_audio_hold;
@@ -3185,6 +3186,16 @@ static gh_reset_status soft_reset_event_module(gh_startup_host *h,int *detail,ui
  return !status?GH_RESET_OK:status==GH_EVENT_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
 }
 
+static gh_reset_status soft_reset_arena_owner(void *context,unsigned init,
+ uint32_t arena,int *detail,uint32_t *frontier)
+{
+ gh_startup_host *h=context;
+ gh_game_services_status status=gh_game_services_arena_phase_0030ecf8(h->services,(int)init,arena,frontier);
+ *detail=(int)status;
+ if(!status)return GH_RESET_OK;
+ return status==GH_SERVICES_BUSY||status==GH_SERVICES_FRONTIER?
+  GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+}
 static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned argument,
  int *ready,uint32_t *frontier)
 {
@@ -3267,6 +3278,17 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
   }
  }
  else if(pc==0x1ffbf0)result=gh_soft_reset_disc_step(&h->soft_reset_archive,h->disc,ready,&detail,frontier);
+ else if(pc==0x30ecf8){
+  result=gh_soft_reset_arenas_step(&h->soft_reset_arenas,argument,
+   soft_reset_arena_owner,h,&detail,frontier);
+  if(result==GH_RESET_OK){
+   /* Original bounds7C0000..1FFB000 and fixed arena bases/sizes are
+    * guest allocation coordinates, never addresses for the shared host heap.
+    * The final default selector3C3CF0 and completion byte3C3CFC require
+    * their canonical native owner; do not claim the flag write happened. */
+   *frontier=0x30edec;result=GH_RESET_UNSUPPORTED;
+  }
+ }
  else {result=GH_RESET_UNSUPPORTED;*frontier=pc;}
 #ifdef GH_NATIVE_STARTUP_QA
  const int trace=1;
@@ -3407,6 +3429,7 @@ gh_host_phase gh_startup_host_tick(gh_startup_host *h)
 #endif
         h->soft_reset=(gh_soft_reset){0};h->warm_sound=(gh_sound_warm_start){0};
         h->soft_reset_boundary=0;h->soft_reset_sound_started=0;
+        h->soft_reset_arenas=(gh_soft_reset_arenas){0};
         gh_soft_reset_disc_begin(&h->soft_reset_archive);
         h->soft_reset_active=1;return soft_reset_advance(h);
     }
