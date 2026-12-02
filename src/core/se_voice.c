@@ -2575,7 +2575,13 @@ static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
  const uint8_t *boss=r103_boss_voice_actor(v);
  /* Original 23D7D0 plays CORE F6 from the actor that deflected the hit. */
  const int boss_deflect=boss&&h(boss+0x2f4)==0x6f00&&!boss[0x2f6]&&!boss[0x2f7];
- if(!player&&!boss_deflect)return 0;
+ const gh_actor_model *model=v->model;
+ const uint8_t *actor=model?model->root.bytes:NULL;
+ const int normal_deflect=model&&v->part_index==-1&&gh_enemy_entry_model_is_registered(model)&&
+    model->enemy_entry->resource.kind==0x202&&model->enemy_entry->request.object_kind==0x202&&
+    model->enemy_entry->request.dependency_kind>=0x200&&model->enemy_entry->request.dependency_kind<=0x204&&
+    h(actor+0x2f4)==0x6f00&&!actor[0x2f6]&&!actor[0x2f7];
+ if(!player&&!boss_deflect&&!normal_deflect)return 0;
  if(player&&v->info.program==0xf5&&(v->model->work->room==0x103||
     (v->model->work->room==0x104&&v->model->root.size>=0x1610&&w(v->model->root.bytes+0x160c)==10)))
   return w(p)==0x00f50000u&&w(p+4)==0x04060077u&&w(p+8)==0x50&&
@@ -2583,7 +2589,7 @@ static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
     w(p+24)==0x0000ff00u&&w(p+28)==0x00ff0000u&&w(p+32)==5&&
     w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44);
  return v->info.program==0xf6&&
-    (boss_deflect||(player&&(v->model->work->room==0x100||v->model->work->room==0x102||
+    (boss_deflect||normal_deflect||(player&&(v->model->work->room==0x100||v->model->work->room==0x102||
                             v->model->work->room==0x103)))&&
     h(p+4)==120&&w(p+6)==0x00500406u&&
     h(p+0xe)==0x21&&w(p+0x10)==0x007f0078u&&w(p+0x14)==0x005a0040u&&
