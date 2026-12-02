@@ -1471,18 +1471,23 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* Actual R100 opening Square contact during stamp19's attack. The
      * 20D140 probe is shared; its reached threshold still needs the second
      * draw even when the original face test will decline the counter. */
-    const int opening_square_melee_counter=effect==7&&rank==1&&
+    const int opening_square_contact=effect==7&&rank==1&&
         r100_stamp19(enemy,p)&&enemy->entry.request.object_kind==0x202&&
         enemy->entry.request.dependency_kind==0x203&&enemy->entry.request.entry_number==19&&
         enemy->entry.object.view.original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&
         half(p+0x2fe)==0x202&&!p[0x1650]&&!word(p+0x16c4)&&
-        opening_move==0x00011500u&&word(p+0x16d0)==0x04200002u&&
-        word(p+0x16d4)==0x08000400u&&opening_square_producer&&
+        opening_square_producer&&
         !word(body->bytes+0x40)&&word(body->bytes+0x60)==3&&
         (word(player->bytes+0x2f4)==0x00000b00u||word(player->bytes+0x2f4)==0x00010b00u)&&
         player->size>=0x15f8&&
         player->original_vtable214==0x41d220&&word(player->bytes+0x214)==0x41d220&&
         half(player->bytes+0x2fe)==0x100;
+    const int opening_square_melee_counter=opening_square_contact&&
+        opening_move==0x00011500u&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u;
+    const int opening_square_counter_retake=opening_square_contact&&
+        opening_move==0x01016900u&&word(p+0x16d0)==0x04202402u&&
+        word(p+0x16d4)==0x08000000u&&p[0x17bc]==1&&!body->state->heat[0x10]&&
+        !word(player->bytes+0x5fc);
     const int ordinary_punch = room_unarmed_punch(enemy, p, effect);
     const int side_em0f=dependency==0x20f&&r101_side_arena_punch(enemy,p,effect);
     const int em27_punch = original_em27_punch(enemy, p, effect);
@@ -1784,6 +1789,41 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase = 5;
             return GH_ACTOR_MOTION_OK;
         }
+        if(opening_square_counter_retake){
+            /* Give07:430E30 ->20B05C, before the ordinary counter probes.
+             * Only the observed alive/nonamplified counter clip is admitted. */
+            const float facing=number(p+0x760),timer=number(p+0x173c);
+            if(!half(p+0x54a)||(flags&0x12cu)||!isfinite(facing)||!isfinite(timer)||
+               !enemy->entry.object.view.alias_f0||!player->alias_f0)
+                return stop(frontier,0x20b05c);
+            float from[3],to[3],angle;
+            memcpy(from,enemy->entry.object.view.alias_f0,sizeof(from));
+            memcpy(to,player->alias_f0,sizeof(to));
+            const gh_enemy_entry_bindings *binding=&enemy->entry.b;
+            if(gh_player_target_angle_002da038(binding->boot_elf,binding->boot_elf_bytes,
+                from,to,number(p+0x104),3.1415927f,&angle,frontier))return stop(frontier,0x2da038);
+            /* The unobserved rear branch remains a strict frontier instead
+             * of ignoring2000 and running D140's unrelated threshold. */
+            if(fabsf(angle)>1.5707964f||facing>=1.5707964f)
+                return stop(frontier,0x20b05c);
+            if(timer>0){
+                /* CAC8 selector1 draws once, then Give07 necessarily fails.
+                 * Rank1 skips B168's frand. 274238 sees existing2000 and
+                 * preserves173C; its kind1 cue precedes the reset draw. */
+                uint32_t draw;
+                if(gh_game_mt_next_0030f348(&body->state->random,&draw))
+                    return stop(frontier,0x31cfe0);
+                restore_counter_hp(p);
+                p[0x2f4]=p[0x2f6]=0;p[0x2f5]=0x69;p[0x2f7]=1;
+                call->phase=WEST_COUNTER_SOUND;
+                return finish_west_counter(call,enemy,frontier);
+            }
+            /* B1E8 restores HP before selecting6F; no probe/cue/reset MT. */
+            restore_counter_hp(p);
+            p[0x2f4]=p[0x2f6]=p[0x2f7]=0;p[0x2f5]=0x6f;
+            call->reacted=1;call->phase=5;
+            return GH_ACTOR_MOTION_OK;
+        }
         const int at0b_counter=r102_at0b_em02_punch(enemy,p,effect)&&half(p+0x2f4)==0x6900&&
             p[0x2f6]==1&&p[0x2f7]==1&&(behavior&0x2000u)&&!(behavior&0x804020u)&&
             !(status&0x182040u)&&!(flags&0x12cu)&&p[0x17bc]==1&&rank&&rank<=2;
@@ -1841,6 +1881,19 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !p[0x2f4]&&p[0x2f5]==0x69&&p[0x2f6]==1&&p[0x2f7]==1&&
             (behavior&0x2000u)&&!(status&0x80040u)&&!body->state->heat[0x10]&&
             !word(player->bytes+0x5fc);
+#ifdef GH_NATIVE_STARTUP_QA
+        if(r100_stamp19(enemy,p)&&half(p+0x2f4)==0x6900&&(behavior&0x2000u))
+            fprintf(stderr,"QA_R100_COUNTER69_TAKE {\"work_clock\":%u,\"effect\":%u,\"power\":%u,"
+                "\"bank\":%u,\"program\":%u,\"take_flags\":%u,\"source_is_player\":%u,"
+                "\"player_state\":%u,\"skill\":%u,\"state\":%u,\"hp\":%u,\"previous_hp\":%u,"
+                "\"rank\":%u,\"face_bits\":%u,\"timer_bits\":%u,\"probe\":%u,\"sequence\":%u,"
+                "\"flags16d0\":%u,\"flags16d4\":%u,\"heat_active\":%u,\"boost\":%u,\"rng_index\":%u}\n",
+                word((const uint8_t *)enemy->entry.b.work+0x210),effect,word(body->bytes+0x4c),
+                word(body->bytes+0x40),half(body->bytes+0x44),word(body->bytes+0x60),source==player,
+                word(player->bytes+0x2f4),word(player->bytes+0x5e8),word(p+0x2f4),half(p+0x54a),
+                word(p+0x17ac),rank,word(p+0x760),word(p+0x173c),p[0x17bc],flags,behavior,status,
+                body->state->heat[0x10],word(player->bytes+0x5fc),body->state->random.index);
+#endif
         if (guard_counter) {
             /* HEADINGS computed 2DA038 against this same live Player. */
             const float angle=number(p+0x760),timer=number(p+0x173c);
