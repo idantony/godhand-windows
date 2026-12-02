@@ -1,0 +1,127 @@
+/* Native contract fixture: real registered EM0A resource and collision ledger,
+ * with explicit test poses. This is not a room replay or a gate completion. */
+#include "r102_registered_fall_fixture.h"
+static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
+ gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
+ const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size)
+{
+ gh_enemy_actor_bindings b=*bindings;gh_game_init_state *init=b.entry.init;
+ const uint16_t room=b.entry.work->room;const gh_game_mt rng=init->random;
+ uint8_t heat[sizeof(init->heat)],saved_player[GH_TITLE_PLAYER_BYTES],saved_give[5][0x50];
+ memcpy(heat,init->heat,sizeof(heat));memcpy(saved_player,player->view.bytes,sizeof(saved_player));
+ for(unsigned i=0;i<5;++i)memcpy(saved_give[i],give[i].bytes,0x50);
+ const uint32_t manager=word(init->enemies+0x514),work590=word((uint8_t*)b.entry.work+0x590);
+ const uint8_t manager538=init->enemies[0x538];b.entry.work->room=0x102;
+ b.entry.boot_elf=elf;b.entry.boot_elf_bytes=elf_size;
+ gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));CHECK(enemy);
+ gh_enemy_request req={.object_kind=0x202,.dependency_kind=0x20a,.entry_number=2,
+  .appearance=5,.flags=0x10000000,.position_xyz={0x447a0000,0,0x447a0000}};
+ gh_game_title_player *original=NULL;gh_actor_motion_status status=gh_enemy_actor_enter_002905d0(enemy,&b,&req,0,0,&original);
+ if(status)fprintf(stderr,"R102 amplified factory status%d pc%08X stage%u\n",status,enemy->frontier,enemy->stage);
+ CHECK(!status&&original==&enemy->entry.object&&enemy->hitareas.created[0]&&
+  gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b));
+ uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];uint32_t pc=0;
+ uint8_t *saved=malloc(enemy->entry.object.view.size);CHECK(saved);memcpy(saved,e,enemy->entry.object.view.size);
+ uint8_t *fall_state=malloc(enemy->entry.object.view.size);CHECK(fall_state);
+ uint8_t fall_player[GH_TITLE_PLAYER_BYTES],fall_body[0x64];gh_game_mt fall_random={0};
+ const gh_actor_motion_bindings motion=enemy->motion.motion.b;
+ const uint8_t published_flag=enemy->entry.published;const uint32_t handle=enemy->entry.handle;
+ for(unsigned square=0;square<2;++square){
+  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,sizeof(saved_player));
+  const uint8_t *node,*center;gh_collision_pair_shape shape;
+  CHECK(!gh_hitarea_node_at(body,0,&node,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
+  float xyz[3];memcpy(xyz,center,12);xyz[1]-=.75f;
+  float matrix[16]={0};for(unsigned i=0;i<4;++i)matrix[i*5]=1;
+  memcpy(p+0x80,matrix,64);memcpy(p+0xb0,xyz,12);memcpy(player->view.alias_f0,xyz,12);
+  memset(p+0x100,0,12);p[0x3ac]=square?2:1;memcpy(p+0x1610,&(float){1},4);
+  memcpy(p+0x5e8,&(uint32_t){square?0:29},4);memcpy(p+0x2f4,&(uint32_t){0x00010b00},4);memset(p+0x5fc,0,4);
+  for(unsigned i=0;i<2;++i){memcpy(p+0x1660+4*i,&(uint32_t){1},4);
+   memcpy(p+0x1668+4*i,&(uint32_t){square?3:12},4);memcpy(p+0x1670+4*i,&(uint32_t){square?7:0x12},4);
+   memset(p+0x1678+4*i,0,4);memcpy(p+0x1680+2*i,&(uint16_t){square?100:10},2);}
+  memset(e+0x54c,0,4);CHECK(!gh_hitarea_object_set_active_001fd668(body,1,&pc));
+  CHECK(!gh_player_attack_hitarea_0010a438(&player->view,give,&pc)&&
+   !gh_collision_pairs_step_002b9d58(b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+   !gh_hitarea_frame_resume_bound_001fdfd8(init,b.entry.work,1,GH_STATIC_BINARY32_REFERENCE,ledger,lb,&pc));
+  const gh_title_player_view *source=NULL;
+  if(gh_hitarea_object_last_hit_actor(body,&source)||source!=&player->view)
+   fprintf(stderr,"R102 amplified collision source mismatch effect%u flags%u\n",death_half(body->bytes+0x46),word(body->bytes+0x60));
+  CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
+   death_half(body->bytes+0x46)==(square?7:0x12)&&word(body->bytes+0x4c)==(square?3:12)&&
+   !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==(square?100:10)&&word(body->bytes+0x60)==3);
+  uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
+  for(unsigned test=0;test<12;++test){
+   memcpy(e,saved,enemy->entry.object.view.size);memcpy(body->bytes,published,sizeof(published));
+   enemy->motion.motion.b=motion;enemy->entry.published=published_flag;enemy->entry.handle=handle;
+   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;memset(init->heat+4,0,4);init->random=rng;
+   memcpy(e+0x2f4,&(uint32_t){square?0x00014b00:0x00011500},4);
+   memcpy(e+0x54a,&(uint16_t){square?130:124},2);memset(e+0x54c,0,4);
+   memcpy(e+0x3ac,&(uint16_t){0x900},2);memset(e+0x17ca,0,2);
+   memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+   memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
+   memset(e+0x17b9,0,4);e[0x17bb]=e[0x17bd]=1;memset(e+0x17a4,0,8);memset(e+0x5b4,0,4);
+   memcpy(e+0x760,&(float){.25f},4);memset(init->enemies+0x514,0,4);
+   if(test==2)enemy->entry.published=0;
+   if(test==3)enemy->entry.handle++;
+   if(test==4)enemy->motion.motion.b.resource=NULL;
+   if(test==5)memcpy(e+0x2f4,&(uint32_t){square?0x00024b00:0x00021500},4);
+   if(test==6)memcpy(body->bytes+0x4c,&(uint32_t){square?4:11},4);
+   if(test==7)body->fallback=1;
+   if(test==8)memcpy(body->bytes+0x44,&(uint16_t){99},2);
+   if(test==9)enemy->motion.motion.b.resource_bytes--;
+   if(test==11)memcpy(body->bytes+0x60,&(uint32_t){1},4);
+   gh_game_scene_tables *actors=enemy->b.actors;if(test==1)enemy->b.actors=NULL;
+   const uint16_t hp=death_half(e+0x54a);const unsigned damage=square?6:24;
+   gh_enemy202_hit_call call={.phase=test>=2?2:0,.effect=square?0:0x12};
+   gh_title_player_view counterfeit=player->view;
+   status=gh_enemy202_hit_0020a178(&call,enemy,test==10?&counterfeit:&player->view,1,&pc);
+   body->fallback=0;
+   if(test>=2){CHECK(status&&death_half(e+0x54a)==hp&&!word(init->heat+4)&&!memcmp(&rng,&init->random,sizeof(rng)));}
+   else{
+    if(test==1){CHECK(status&&pc==0x131e10&&call.phase==4&&death_half(e+0x54a)==hp-damage&&
+      !memcmp(&rng,&init->random,sizeof(rng)));
+     const uint32_t gain=word(init->heat+4);CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&
+      pc==0x131e10&&word(init->heat+4)==gain&&death_half(e+0x54a)==hp-damage&&!memcmp(&rng,&init->random,sizeof(rng)));
+     enemy->b.actors=actors;status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);}
+    if(status)fprintf(stderr,"R102 amplified reaction square%u status%d pc%08X phase%u\n",square,status,pc,call.phase);
+    /* Original Heat accumulation uses EE chop-to-zero: 0.8 + 4 is 40999999. */
+    CHECK(!status&&!pc&&call.reacted&&call.phase==5&&death_half(e+0x54a)==hp-damage&&
+     word(init->heat+4)==(square?0x40999999u:0x40c00000u)&&word(e+0x17b4)==damage&&word(e+0x2f4)==(square?0x101u:0x701u)&&!memcmp(&rng,&init->random,sizeof(rng)));
+    const uint32_t gain=word(init->heat+4);CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&
+     death_half(e+0x54a)==hp-damage&&word(init->heat+4)==gain&&!memcmp(&rng,&init->random,sizeof(rng)));
+    gh_game_mt expected=rng;uint32_t draw=0;if(!square)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(e+0x5b4)==(square?30u:(15u<<(draw&1u))*3u)&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+    const gh_game_mt post=expected;
+    for(unsigned critical=0;critical<3;++critical){
+     init->random=post;expected=post;for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+     memcpy((uint8_t*)b.entry.work+0x590,&(uint32_t){critical==2?0x800u:0},4);
+     init->enemies[0x538]=(uint8_t)(critical==1);e[0x538]=(uint8_t)(critical!=1);
+     gh_enemy202_hit_call impact=call;impact.phase=9;
+     CHECK(!gh_enemy202_impact_00271810(&impact,enemy,&player->view,&pc)&&impact.phase==10&&
+      impact.impact.bank==(critical==2?0:0x58)&&impact.impact.index==(critical==2?0x40:critical==1?0:0x12)&&
+      impact.impact.heat_after_critical==(critical!=2)&&!memcmp(&expected,&init->random,sizeof(expected)));
+     CHECK(!gh_enemy202_impact_00271810(&impact,enemy,&player->view,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+    }
+    if(!square&&test==1){
+     memcpy(fall_state,e,enemy->entry.object.view.size);memcpy(fall_player,p,sizeof(fall_player));
+     memcpy(fall_body,body->bytes,sizeof(fall_body));fall_random=init->random;
+    }
+   }
+   enemy->b.actors=actors;
+  }
+ }
+ /* Bind last: the real clip changes original SEQ flags used by later damage
+  * cases. Restore the separately captured actual Triangle result first. */
+ enemy->motion.motion.b=motion;enemy->entry.published=published_flag;enemy->entry.handle=handle;
+ memcpy(e,fall_state,enemy->entry.object.view.size);memcpy(p,fall_player,sizeof(fall_player));
+ memcpy(body->bytes,fall_body,sizeof(fall_body));init->random=fall_random;
+ CHECK(!check_r102_registered_fall_entry(enemy,player,elf,elf_size));free(fall_state);
+ memcpy(e,saved,enemy->entry.object.view.size);free(saved);
+ CHECK(!gh_enemy_actor_shutdown_native(enemy));free(enemy);
+ b.entry.work->room=room;memcpy((uint8_t*)b.entry.work+0x590,&work590,4);
+ memcpy(init->enemies+0x514,&manager,4);init->enemies[0x538]=manager538;
+ memcpy(init->heat,heat,sizeof(heat));init->random=rng;memcpy(player->view.bytes,saved_player,sizeof(saved_player));
+ for(unsigned i=0;i<5;++i)memcpy(give[i].bytes,saved_give[i],0x50);
+ puts("PASS registered R102 EM0A amplified Triangle/Square, real ledger, scoped rejects, wall retry, zero reaction MT, stun draws and manager-owned critical cursor");return 0;
+}

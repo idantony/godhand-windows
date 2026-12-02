@@ -3059,6 +3059,25 @@ static int r100_stamp20_dead_actor(const gh_title_player_view *actor)
     !(w(p+0x548)>>16)&&p[0x2f4]==2;
 }
 
+/* Same six immutable CORE58:2F rows as the existing knockdown factory,
+ * now consumed by the actual R102 registered EM02/MD2 recipient. */
+static int r102_registered_knockdown_row(const gh_effect_emitter_view *v)
+{
+ if(!v->model->work||v->model->work->room!=0x102||
+    !registered_em0a_owner(v->model,v->actor)||v->actor->size<=0x1650||
+    (w(v->actor->bytes+0x640)&0xffffu)!=2||v->actor->bytes[0x1650]!=5)return 0;
+ const gh_enemy_entry *entry=v->model->enemy_entry;
+ gh_effect_view est;
+ if(!entry->b.effects||gh_effect_est_at_00306030(entry->b.effects,0x58,0x2f,&est)||
+    !est.bytes||est.size!=16+6*0x2f0||w(est.bytes)!=0x00545345u||w(est.bytes+4)!=6)return 0;
+ static const uint8_t parts[6]={25,20,21,25,25,25};
+ static const uint8_t types[6]={9,9,0,0,0x1a,0};
+ for(unsigned i=0;i<6;i++)if(v->record.bytes==est.bytes+16+i*0x2f0)
+  return v->record.size==0x2f0&&v->record.bytes[0xbe]==parts[i]&&
+    v->record.bytes[0x133]==types[i]&&w(v->record.bytes+4)==0x00c00000u;
+ return 0;
+}
+
 int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
 {
  if(!v||!v->payload||v->payload_size!=0x260)return 0;
@@ -3091,8 +3110,10 @@ int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
  const int r104_boss=v->model->work&&v->model->work->room==0x104&&r104_charge_actor(v->actor);
  const int r200_recoil=recoil&&v->model->work&&v->model->work->room==0x200&&r200_shockwave_actor(v->actor);
  const int west_recoil=recoil&&v->model->work&&v->model->work->room==0x100&&r100_stamp10_recoil_owner(v->actor);
- const int registered=recoil&&(registered_em0a_owner(v->model,v->actor)||
-                              registered_em00_owner(v->model,v->actor));
+ /* A retained emitter follows its original row after Move/phase advances. */
+ const int r102_fall=program==0x002f0058u&&r102_registered_knockdown_row(v);
+ const int registered=r102_fall||(recoil&&(registered_em0a_owner(v->model,v->actor)||
+                              registered_em00_owner(v->model,v->actor)));
  if(recoil&&!registered&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil)return 0;
  if(!registered&&!arena&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil&&(kind!=0x202||
     !((stamp==19&&dependency==0x203)||(stamp==20&&dependency==0x200)||
