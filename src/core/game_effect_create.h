@@ -52,6 +52,8 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
  const gh_effect_create_request *,uint32_t scale,const gh_boot_work *);
 /* Same original14FB48 configuration with the retained canonical R200 model.
  * Captures the original scale and model identity once, before factory retry. */
+/* Canonical registered EM0A factory/resource identity for the shared sweep EST. */
+int gh_effect_registered_em0a_sweep_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
 gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create_call *,
  const gh_effect_create_request *,uint32_t scale,const gh_actor_model *);
 /* Original 14FB48 -> 306900, attached 58:02 with explicit part0

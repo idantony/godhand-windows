@@ -19,13 +19,12 @@ em00_take_sound(void *context, const gh_motion_sound_request *request,
 static int verify_registered_unarmed_take(gh_enemy_ems *owner,
                                     const gh_enemy_actor_bindings *bindings,
                                     const uint8_t *elf, size_t elf_size, unsigned stamp, unsigned profile,
-                                    unsigned give_power, unsigned kind, uint32_t scale,
+                                    unsigned give_power, unsigned kind, uint32_t bank, uint16_t cue, uint32_t scale,
                                     unsigned take_power, unsigned expected_hp) {
   const unsigned split=kind==0x3e||kind==0x42;
   const unsigned deflect=kind==0x49;
+  const unsigned resume_sound=split||bank==0;
   const unsigned retained=split?take_power/4u:0u;
-  const uint32_t bank=kind==0x42?0:UINT32_MAX;
-  const uint16_t cue=kind==0x42?0xf6:0;
   gh_game_init_state *init = bindings->entry.init;
   uint32_t saved_cooldown[64]={0};for(unsigned i=0;i<64;++i)if(init->enemy_actors[i])
     saved_cooldown[i]=word(((gh_game_title_player *)init->enemy_actors[i])->view.bytes+0x54c);
@@ -135,10 +134,10 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   init->continue_count = 0;
   memset(init->heat, 0, sizeof(init->heat));
   memcpy(init->heat, &(float){100}, 4);
-  memcpy(bindings->entry.save.bytes + 0x1c, &(uint16_t){split?900:0}, 2);
+  memcpy(bindings->entry.save.bytes + 0x1c, &(uint16_t){resume_sound?900:0}, 2);
   bindings->entry.save.bytes[0x1f] = 1;
-  em00_take_probe probe = {.split=split,.program=kind==0x42?0xf6:0x6e};
-  if(split)memcpy(raw+0x1620,&(uint32_t){1},4);
+  em00_take_probe probe = {.split=resume_sound,.program=bank==UINT32_MAX?0x6e:cue};
+  if(resume_sound)memcpy(raw+0x1620,&(uint32_t){1},4);
   gh_player_frame_bindings pb = {.player = &player,
                                  .work = bindings->entry.work,
                                  .init = init,
@@ -183,7 +182,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     if (wrong == 0)
       memcpy(take.bytes + 0x44, &(uint16_t){1}, 2);
     if (wrong == 1)
-      memcpy(take.bytes + 0x40, &(uint32_t){kind==0x42?1:0}, 4);
+      memcpy(take.bytes + 0x40, &(uint32_t){bank==UINT32_MAX?0:1}, 4);
     if (wrong == 2)
       memcpy(p + 0x6ec, &(uint32_t){1}, 4);
     if (wrong == 3)
@@ -229,7 +228,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     frame.pending_damage = (int32_t)(take_power-retained);
     memcpy(raw + 0x160c, &retained, 4);
   }
-  if(split)CHECK((uint16_t)word(bindings->entry.save.bytes+0x1c)==900);
+  if(resume_sound)CHECK((uint16_t)word(bindings->entry.save.bytes+0x1c)==900);
   CHECK(gh_game_player_frame_00108ab0(&frame, &pb) ==
             GH_PLAYER_FRAME_UNSUPPORTED &&
         frame.frontier == 0x2cba48 && frame.damage_stage == 6 &&
@@ -238,8 +237,8 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   uint32_t heat_after = word(init->heat + 4);
   const uint16_t score_after=(uint16_t)word(bindings->entry.save.bytes+0x1c);
   if(deflect)CHECK(score_after==0&&!heat_after&&!memcmp(&random_before_damage,&init->random,sizeof(random_before_damage)));
-  if(split){
-   CHECK(score_after==580&&probe.successful_sounds==0);
+  if(resume_sound){
+   CHECK(score_after==(kind==0x37?740:580)&&probe.successful_sounds==0);
    for(unsigned retry=0;retry<2;++retry){
     CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
       frame.frontier==0x2cbba0&&frame.damage_stage==8&&
