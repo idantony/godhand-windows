@@ -6,6 +6,28 @@ Use the lead worktree at `.work/worktrees/r200-entry-wave-checkpoint`.
 Read the first section of `docs/PROGRESS.md` for the current public results.
 Check the live commit and its receipts before continuing a replay.
 
+## December 2 input and device handoff
+
+On the recorded combat variant, CPU and Direct3D matched all 2,675 updates
+through tick 4481 on `ebaca64`, with 4,330 presented scene frames. See
+`.work/verification/wake-up-and-fragment-retirement-ebaca64-dec02/device-attack-after-pair/paired-replay.json`.
+Scene 4211 shows the active opponent just before contact. Scene 4212 has
+visible ghosting; no original-hardware pixel comparison has been recorded.
+Both opening enemies had already retired. The west exit remains unverified
+on the corrected empty-card run.
+
+For the joint `dd28785` baseline, use
+`.work/verification/three-room-contact-and-fall-dd28785-dec02` (421 native
+tests including hardware/media, 490 Python tests). Its empty-card input reaches
+3271, its R101 save reaches 2409, and its R102 save matches the independent
+rear-reaction trace for all 2320 inputs and states. The later R101 build
+`6157b14` reaches tick 2513 after the OM303 object retires and OM309 breaks.
+The ordinary `9061eb2` executable reaches tick 1865 from an empty card with
+the real keyboard route. Its trace, input and window-ownership receipts are in
+`.work/verification/ordinary-r100-9061eb2-dec02`. Keep this separate from
+the longer calibrated Direct3D combat input. Check the current lead and
+the dedicated R102 chat before assigning the next room.
+
 ## Opening street fight on a calibrated input
 
 Read the two run directories under `.work/verification`. The paired
