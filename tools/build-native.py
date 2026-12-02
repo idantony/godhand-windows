@@ -13,6 +13,7 @@ import time
 import threading
 from native_modules import NATIVE_MODULES
 from test_contracts import check_contracts, TestContractError
+from native_test_executables import NativeTestExecutables
 from compiler_response import write_response_file
 from compiled_objects import OBJECT_CACHE_DIRECTORY, ObjectCache, c_driver, project_inputs, source_hashes
 
@@ -58,6 +59,11 @@ def main():
     parser.add_argument("--object-cache", type=Path, default=default_object_cache(PROJECT, OBJECT_CACHE_DIRECTORY),
                         help="Share unchanged compiled objects with Windows and native verification builds")
     parser.add_argument("--no-object-cache", action="store_true", help="Compile every object afresh")
+    reuse_options = parser.add_mutually_exclusive_group()
+    reuse_options.add_argument("--reuse-test-executables", action="store_true",
+                              help="Opt in to verified in-place test EXE reuse; every test still runs")
+    reuse_options.add_argument("--no-test-executable-reuse", action="store_true",
+                              help="Explicitly retain the default compile/link path")
     parser.add_argument("--archive-report", type=Path,
                         help="Also preserve report updates and the final result at a fresh experiment path")
     args = parser.parse_args()
@@ -121,8 +127,12 @@ def main():
     report_lock = threading.Lock()
     last_report = 0.0
 
+    executable_reuse = None
+
     def run(label, command):
         nonlocal last_report
+        started = time.monotonic()
+        plan = None
         # Zig's optimized C driver implicitly defines NDEBUG. Keep fixture
         # assertions active without changing any production module's flags.
         if (len(command)>1 and command[0]==compiler and command[1] in ("cc", "c++")
@@ -131,21 +141,35 @@ def main():
             command = [*command[:2], "-UNDEBUG", *command[2:]]
         if len(command)>1 and command[0]==compiler and command[1] in ("cc", "c++") and "-c" not in command and "-fsyntax-only" not in command:
             command = command + ["-lwinmm"]
+            if executable_reuse:
+                plan = executable_reuse.plan(command)
+                if plan and not plan['hit']:
+                    command = executable_reuse.compiler_command(plan,command)
             response = write_response_file(output / (label + ".rsp"), command[2:])
             with report_lock:
                 manifest.setdefault("response_files", []).append(response)
             command = command[:2] + ["@" + response["path"]]
-        started = time.monotonic()
+        process_executed = False
         try:
             child_env = test_env if label.startswith("test-") else env
-            result = subprocess.run([str(item) for item in command], cwd=PROJECT, env=child_env,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+            if plan and plan['hit']:
+                result = subprocess.CompletedProcess(command,0,"Reused verified existing test executable " + plan['fingerprint'] + "\n")
+            else:
+                result = subprocess.run([str(item) for item in command], cwd=PROJECT, env=child_env,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+                process_executed = True
+                if plan and result.returncode == 0:
+                    executable_reuse.record(plan)
         except OSError as error:
             result = subprocess.CompletedProcess(command, 1, "Compiler launch failed: " + str(error))
         log = logs / (label + ".log")
         log.write_text(result.stdout, encoding="utf-8")
         step = {"name": label, "command": [str(item) for item in command], "returncode": result.returncode,
-                "seconds": round(time.monotonic() - started, 3), "log": str(log), "output": result.stdout[-8000:]}
+                "seconds": round(time.monotonic() - started, 3), "log": str(log), "output": result.stdout[-8000:],
+                "process_executed": process_executed}
+        if plan:
+            step['test_executable_reuse'] = dict(reused=plan['hit'],reason=plan['reason'],receipt=str(plan['receipt']),
+                                                 fingerprint=plan.get('fingerprint'))
         terminal_failure = result.returncode != 0 and (not args.keep_going or not label.startswith("test-"))
         with report_lock:
             manifest["steps"].append(step)
@@ -587,7 +611,7 @@ def main():
         save_report(terminal=True)
         raise SystemExit(str(error))
     source_inputs = {"tools/build-native.py", "tools/native_modules.py", "tools/test_contracts.py", "tools/compiler_response.py", "tools/workspace_paths.py",
-                     "tools/compiled_objects.py", "tests/test_cpp_abi.cpp", "tests/core/test_rng.c",
+                     "tools/compiled_objects.py", "tools/native_test_executables.py", "tests/test_cpp_abi.cpp", "tests/core/test_rng.c",
                      "tests/core/test_boot.c", "tests/platform/test_disc.c", "tests/rooms/test_r207.c",
                      "tests/platform/test_memory.c", "tests/core/test_tasks.c",
                      "tests/platform/test_task_threads.c", "tests/platform/test_scratch.h",
@@ -626,6 +650,10 @@ def main():
         PROJECT, (source for _, source in modules), source_inputs)
     cache = None if args.no_object_cache else ObjectCache.for_build(cache_root, compiler, env)
     cache_writes = []
+    if cache and args.reuse_test_executables:
+        executable_reuse = NativeTestExecutables(PROJECT,output,compiler,env,cache,initial_sources)
+    manifest['test_executable_reuse_policy'] = dict(requested=args.reuse_test_executables,
+        enabled=executable_reuse is not None,default='compile/link; explicit opt-in required')
     save_report()
     last_report = time.monotonic()
 
@@ -657,6 +685,14 @@ def main():
             manifest["status"] = "failed-source-changed-during-build"
             save_report(terminal=True)
             raise SystemExit("Source changed during compilation/testing; rebuild the stabilized inputs")
+        if executable_reuse:
+            try:
+                manifest['test_executable_reuse'] = executable_reuse.finish(final_sources)
+            except (OSError,ValueError) as error:
+                manifest['status'] = 'failed-test-build-input-changed'
+                manifest['test_executable_reuse_error'] = str(error)
+                save_report(terminal=True)
+                raise SystemExit(str(error))
         if cache:
             for key, target in cache_writes:
                 cache.store(key, target)

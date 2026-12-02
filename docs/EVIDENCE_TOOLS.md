@@ -444,3 +444,34 @@ room pack, sound registry, saves and title owner are not recreated or fabricated
 `NATIVE_SOFT_RESET_STEP` (QA or optional ordinary trace) records actual completed
 services; pending SyncV completion is reflected in its independent boundary count after
 the elapsed interval. A reached sound boundary is not a usable title restart.
+
+### Native test executable reuse
+
+`build-native.py --reuse-test-executables` explicitly opts into authenticating
+an existing test EXE in the SAME stable `build/native` root before skipping its
+compiler/linker process. Every selected test still runs. The default remains the
+original compile/link path until full-suite wall-clock evidence supports a change.
+It adds only dependency/receipt metadata, not another EXE cache.
+`--no-test-executable-reuse` explicitly selects the default path; `--no-object-cache`
+also disables reuse. No hardware/audio/game testing is added implicitly. The first
+opt-in build collects compiler dependency receipts and can cost more; legacy
+outputs without this dependency evidence are rebuilt rather than adopted blindly.
+
+The key binds the exact raw test/header/include bytes (no Git/EOL normalization),
+compiler-generated `-MD` dependencies including system headers and `.inc`,
+command/ABI/assertion flags, special recording transport objects, native archive,
+ObjectCache toolchain identity, helper protocol and source-root identity. Header
+search namespaces, including supported parent paths resolved via `-I`, prevent
+new earlier headers from silently shadowing the captured graph. Existing EXE
+bytes are checked before reuse and after tests. Final source SHA authentication
+is shared with the builder, without using mtime to decide source equality.
+Unknown macro/embedded/include mechanisms, unbounded/private search roots,
+time-dependent sources or unverified toolchains rebuild. Cache receipt write
+failure degrades to rebuilding on a later run; actual input changes fail.
+
+Reuse is intentionally conservative across worktree/snapshot paths and after any
+native archive content change. For best repeat speed use the same immutable
+snapshot and stable output root. A Git-clean file with different LF/CRLF bytes
+is a different compiler input. Source changes during a build invalidate its
+receipt. Reports distinguish reused compile/link steps (`process_executed:false`)
+from real test execution; cumulative step seconds are not wall-clock duration.
