@@ -2077,6 +2077,8 @@ static int r101_arena_em27(const gh_boot_work *work,const uint8_t *actor)
 static int registered_scenery_6b_recovery(const gh_enemy202_move *,const uint8_t *,
     const gh_enemy_weapon_init *,const gh_om_object *);
 
+static int registered_motion(const gh_enemy_move_actor *);
+
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -2111,12 +2113,18 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
            mode==0x1500||mode==0x1600||mode==0x4b00||mode==0x4d00||mode==0x6c00||mode==0x0001||mode==0x0d01||mode==0x1401||
            (mode==0x0101&&word(p+0x17b4)==5))&&p[0x2f6]==1))&&
          (!p[0x2f7]||((mode==0x0700||mode==0x0800||mode==0x0900)&&p[0x2f7]==1));
+    /* Original214298 calls this common selector for runtime227 as well.
+     * Its zero-pending default branch is already implemented below; retain
+     * unsupported pending reactions and auxiliary-object release boundaries. */
+    const int registered_turn_return=dependency==0x227&&
+        s->pending_ai_pc==0x214298&&mode==0x0800&&p[0x2f6]==1&&p[0x2f7]<=1&&
+        registered_motion(&s->runtime)&&!p[0x1864];
     /* 2141EC may choose again after 214184 already returned the actor to idle. */
     const int r101_em27_run_tail=r101_arena_em27(work,p)&&s->pending_ai_pc==0x213ea8&&
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
         !r101_em27_run_tail&&
-        !r101_em27_return&&
+        !r101_em27_return&&!registered_turn_return&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
         !r103_arena_boss(&enemy->entry)&&!r101_box&&!r101_scenery_6b&&!r101_gate_guard&&!r102_route_runner(work,p)&&!r105_exchanged_enemy(work,p)&&
         !r102_east_em27(work,p)&&!gh_enemy203_is_r104_entry(&enemy->entry.request,work->room)&&!r200)

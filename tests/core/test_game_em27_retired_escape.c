@@ -229,6 +229,41 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
    candidate->motion.motion.b.context=release_binding.context;
   }
  }
+ /* Complete the existing214298->2705D8 call on this registered owner.
+  * Only the already implemented zero-pending branch is admitted. */
+ for(unsigned choice=0;choice<4;choice++){
+  put(a+0x2f4,0x01010800);a[0x1864]=0;put(a+0x738,0);
+  put(a+0x16c0,choice==0?0x3f800000u:0);put(a+0x1734,choice==1?0x3f800000u:0);
+  put(a+0x104,0);float from[3],dest[3];memcpy(from,actor->view.alias_f0,12);memcpy(dest,from,12);
+  dest[0]+=1;dest[2]+=choice==3?-1.0f:1.0f;memcpy(a+0x16a0,dest,12);
+  float turn;C(!gh_player_target_angle_002da038(elf,elfBytes,from,dest,0,3.14159274f,&turn,&pc));
+  const unsigned expected=choice==0?0x13:choice==1?0x89:turn>1.5707964f?8:0;
+  gh_game_mt rng=init->random;
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x214298,.substate67_stage=60};
+  status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  fprintf(stderr,"SELECT choice%u status%d pc%08X stage%u state%08X expected%02X\n",choice,status,move.frontier,move.substate67_stage,word(a+0x2f4),expected);
+  C(status==GH_ACTOR_MOTION_UNSUPPORTED&&
+    move.frontier==(choice<2?0x26ef60u:0x262cdcu)&&move.substate67_stage==(choice<2?8u:59u));
+  C(a[0x2f4]==0&&a[0x2f5]==expected&&!a[0x2f6]&&!a[0x2f7]&&!a[0x1864]);
+  C(!memcmp(&rng,&init->random,sizeof(rng)));
+  printf("PASS registered214298->2705D8 choice%u next%02X no-extra-MT; retained-tail%08X\n",choice,expected,move.frontier);
+ }
+ put(a+0x16c0,0);put(a+0x1734,0);
+ for(unsigned reject=0;reject<4;reject++){
+  put(a+0x2f4,0x01010800);a[0x1864]=0;
+  gh_actor_motion_bindings good=candidate->motion.motion.b;
+  gh_boot_work foreign_work=*work;gh_actor_model foreign_model=*live.model;
+  if(reject==0)a[0x1864]=1;
+  if(reject==1)candidate->motion.motion.b.resource++;
+  if(reject==2)candidate->motion.motion.b.work=&foreign_work;
+  if(reject==3)candidate->motion.motion.b.model=&foreign_model;
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x214298,.substate67_stage=60};
+  gh_game_mt rng=init->random;
+  status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  C(status&&move.frontier==(reject?0x214298u:0x2705d8u)&&word(a+0x2f4)==0x01010800u);
+  C(!memcmp(&rng,&init->random,sizeof(rng)));candidate->motion.motion.b=good;
+ }
+ a[0x1864]=0;
  init->active_camera=previous_camera;
  free(player_bytes);
 }
