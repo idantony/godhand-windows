@@ -3,6 +3,34 @@
 Updated 2026-12-02 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
+## Latest pause after the December 2 resumption
+
+The lead worktree is `.work/worktrees/r200-entry-wave-checkpoint`. It contains
+the completed dedicated R100 branch through ae4d34b, the original ordinary
+sequence mask (040ce87), registered default response (240b0e3), and the inactive
+Give initialization corrections for OM304 and six related classes (ca6bf32,
+2264221). Contact fixtures explicitly activate the source when testing a hit
+(1e42791). A QA-only title-readiness checkpoint can now accompany New Game
+(d7dfc48). Check live Git for the final resume-document commit.
+
+The initial integrated CPU replay reproduced all 1077 v48 player-update rows
+and the two R101 references before those collision corrections. Evidence is
+under `.work/verification/r100-r101-resume-dec02`. After correcting OM304, the
+same R100 tape follows different original combat and stops at 20D2A0/t2337.
+The R101 direct-carrier tape now hits stamp9, reducing its HP from 322 to 319,
+then stops at 21FD50 on tick 2243 with player HP 100 and zero keycards. See
+`.work/verification/r100-r101-collision-and-device-integration-dec02`.
+The carrier diagnosis is in
+`r101-stamp9-21fd50-readonly-paused-20261202/diagnosis.json`.
+
+The same-source hidden, muted Direct3D test presented 2137 frames and stopped
+at 20D2A0 on tick 2278 with zero graphics errors. The real title audio finished
+after the requested checkpoint. Room 100 loaded at tick 478 versus CPU 475. First player
+positions already differ. The CPU/device comparison remains incomplete.
+The six additional OM corrections have component passes, and the repaired
+contact fixture has its own pass. Their complete combined replay and full
+native suite remain pending. No public push occurred during this resumption.
+
 The corrected fixed-item placement restores the original identity before Init.
 The verified short R101 zero-keycard route uses a natural defeat at 1597, one
 confirm at 1677 and real control with 100 HP at 1784. Coin kinds D3/D4/D5 each
