@@ -1114,6 +1114,19 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const uint32_t override_bank=w(take+0x40);
    /* Original R104 EM03 close strikes share the source bank and cue. */
    const uint32_t residual=w(p+0x160c);
+   /* 109928 has already split the committed power. These two EM0A fall
+    * channels use the existing HP/score/reaction services; source AI rows may
+    * change after collision, so authenticate the published EMS owner instead. */
+   const gh_actor_model *unarmed=gh_enemy_ems_unarmed_take_model(b->enemies,source);
+   const uint32_t split_power=w(take+0x4c);
+   const int registered_em0a_split=unarmed&&unarmed->work==b->work&&
+     unarmed->enemy_entry->b.init==b->init&&
+     unarmed->enemy_entry->request.dependency_kind==0x20a&&dependency==0x20a&&
+     split_power>0&&split_power<=INT32_MAX&&residual==split_power/4u&&
+     s->pending_damage==(int32_t)(split_power-residual)&&w(take+0x60)==3&&
+     half(take+0x46)==s->pending_damage_kind&&
+     ((s->pending_damage_kind==0x3e&&override_bank==UINT32_MAX&&!half(take+0x44))||
+      (s->pending_damage_kind==0x42&&!override_bank&&half(take+0x44)==0xf6));
    const int r104_em03=b->work->room==0x104&&source_kind==0x203&&dependency==0x250&&!stamp&&
      source->size>0x1651&&w(source->bytes+0x1644)==0x80000u&&!source->bytes[0x1650]&&
      !source->bytes[0x1651]&&!source->bytes[0x2f7];
@@ -1358,7 +1371,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        s->pending_damage_kind==0x3a&&s->pending_damage==20)||
       (source->bytes[0x2f6]==7&&w(source->bytes+0x188c)==0x3b&&half(source->bytes+0x1894)==0x11d&&
        s->pending_damage_kind==0x3b&&s->pending_damage==40));
-   if(override_bank!=UINT32_MAX&&!boss_melee&&!em0a_override&&!arena_slide&&!arena_em0a_f6&&
+   if(override_bank!=UINT32_MAX&&!registered_em0a_split&&!boss_melee&&!em0a_override&&!arena_slide&&!arena_em0a_f6&&
       !em0a_wide&&!west_em0a_face_kick&&!r101_weapon&&!armed47&&!r102_armed16&&!r104_strike&&!r200_em0c)
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
    const int stamp8_attack=b->work->room==0x100&&dependency==0x200&&stamp==8&&
@@ -1573,7 +1586,6 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* 109928 transfers ordinary Give37/3D directly from the committed Take.
     * Source lifetime and absence of a weapon are typed EMS facts; neither
     * current AI rows nor room/stamp select the original HP routine. */
-   const gh_actor_model *unarmed = gh_enemy_ems_unarmed_take_model(b->enemies,source);
    const int direct_take_kind=s->pending_damage_kind==0x37||
      (s->pending_damage_kind==0x3d&&s->pending_damage>=0&&w(take+0x60)==3);
    const int ordinary_unarmed_take = unarmed&&unarmed->work==b->work&&
@@ -1581,7 +1593,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      override_bank==UINT32_MAX&&!cue&&direct_take_kind&&
      half(take+0x46)==s->pending_damage_kind&&(w(take+0x60)&1)&&!residual&&
      s->pending_damage==(int32_t)w(take+0x4c);
-   if(!ordinary_unarmed_take&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
+   if(!registered_em0a_split&&!ordinary_unarmed_take&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
       !area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
       !em03_fall&&!arena_hit&&!em14_sphere&&!em0a_override&&!em0a_kick&&!em0a_reverse&&!em0a_wide&&
       !west_em0a_timed&&!west_em0a_reverse&&!west_em0a_face_kick&&

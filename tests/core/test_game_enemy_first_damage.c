@@ -7232,6 +7232,8 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     if(attack_effect==0){
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,3,1,20,0x37,0x3f800000,20,91));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,2,20,0x37,0x3f800000,20,91));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0x29,20,0x42,0x3f800000,20,93));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,2,15,0x3e,0x3f800000,15,95));
     }
     gh_scene_dynamic_owner retirement_dynamic={0};
     CHECK(!gh_scene_dynamic_bind(&retirement_dynamic,&actors,heap));
