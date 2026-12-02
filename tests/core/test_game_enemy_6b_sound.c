@@ -1,4 +1,5 @@
 #include "game_actor_attached_sound.h"
+#include "game_actor_sequence.h"
 #include "game_enemy_factory.h"
 #include "game_enemy_model.h"
 #include "enemy_se_banks.h"
@@ -177,6 +178,22 @@ static gh_actor_motion_status registry_motion(gh_actor_attached_sound *s,
  *frontier=gh_se_voice_frontier(s->b.voices);
  return status==GH_VOICE_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:
    status?GH_ACTOR_MOTION_CALLEE:GH_ACTOR_MOTION_OK;
+}
+
+typedef struct {
+ gh_actor_attached_sound *source;
+ gh_motion_sound_request request;
+ uint32_t handle;
+ unsigned calls;
+} square4_sequence_sound;
+static gh_actor_motion_status square4_sequence_consumer(void *opaque,
+ const gh_motion_sound_request *request,uint32_t *handle,uint32_t *frontier)
+{
+ square4_sequence_sound *p=opaque;
+ p->request=*request;++p->calls;
+ const gh_actor_motion_status status=gh_actor_attached_sound_motion(p->source,request,handle,frontier);
+ if(!status)p->handle=*handle;
+ return status;
 }
 
 typedef struct {
@@ -1603,6 +1620,107 @@ int main(int argc,char **argv)
  size_t core_ses_size,pl00_ses_size;
  uint8_t *core_ses=read_file(disc,"se/core.ses",&core_ses_size),
    *pl00_ses=read_file(disc,"se/pl00.ses",&pl00_ses_size);
+ /* Actual corrected R100 skills4/10: original CA plus SEQ choice%4 selected CC.
+  * Exercise the real SEQ interpreter separately from MTB sampling; a failed
+  * sample request must retry the selected CC without another frame-Rnd byte. */
+ {
+  const struct {unsigned skill,row,frame,other_frame,other_cue;uint32_t mtb,seq[3];} combos[]={
+   {4,0x84,6,8,0x14,0x8ae60,{0x8be60,0x8bee0,0x8bf60}},
+   {10,0xf0,4,7,0x17,0x96620,{0x97860,0x978e0,0x97960}}
+  };
+  for(unsigned combo=0;combo<2;++combo)for(unsigned i=0;i<3;++i){
+   C(word(player_data+combos[combo].row)==combos[combo].mtb);
+   const size_t seq=word(player_data+combos[combo].row+4+i*4);
+   C(seq==combos[combo].seq[i]&&seq+32<=player_bytes&&!memcmp(player_data+seq,"SEQ\0",4));
+   const uint8_t *header=player_data+seq;
+   const unsigned offset=header[12]|(unsigned)header[13]<<8;
+   C(header[14]==2&&!header[15]&&header[0x1a]==1&&seq+offset+24<=player_bytes);
+   uint8_t original[24]={0};
+   const unsigned voice=combo?0:12,other=combo?12:0;
+   original[voice]=(uint8_t)combos[combo].frame;original[voice+2]=0xca;original[voice+4]=4;
+   original[other]=(uint8_t)combos[combo].other_frame;original[other+2]=(uint8_t)combos[combo].other_cue;
+   C(!memcmp(player_data+seq+offset,original,sizeof(original)));
+  }
+  check_original_ses_row(registry,pl00_ses,pl00_ses_size,3,4);
+  gh_sound_span sample,tail,programs,sys,samples,afd;
+  C(!gh_audio_sample_at(registry,3,4,&sample,&tail)&&sample.size==16&&
+    word(sample.data)==0x2440&&word(sample.data+4)==11025&&
+    word(sample.data+8)==0x5fcb80ff&&!word(sample.data+12));
+  gh_adpcm_pcm original_pcm={0};C(!gh_audio_decode_ps_adpcm(tail.data,tail.size,&original_pcm));
+  const size_t raw_frames=original_pcm.frames;const uint64_t raw_hash=pcm_hash(original_pcm.samples,raw_frames);
+  gh_audio_pcm_release(&original_pcm);
+  C(!gh_audio_bank_views(registry,3,&programs,&sys,&samples,&afd));
+  const size_t row_offset=word(programs.data+4)+4u*48;C(row_offset+48<=programs.size);
+  uint8_t *row=(uint8_t *)programs.data+row_offset,saved_row[48];memcpy(saved_row,row,48);
+  const gh_title_player_view saved_root=player_model.root;uint8_t saved_player[GH_TITLE_PLAYER_BYTES];
+  memcpy(saved_player,player.bytes,sizeof(saved_player));const uint8_t saved_phase=work.phase569;
+  const uint32_t saved_work_flags=word((uint8_t *)&work+0x5e4),saved_ac=control.flags_ac,saved_b0=control.flags_b0;
+  for(unsigned combo=0;combo<2;++combo)for(unsigned trial=0;trial<13;++trial){
+   memcpy(player.bytes,saved_player,sizeof(saved_player));player_model.root=saved_root;
+   work.room=0x100;work.phase569=2;memcpy(player.bytes+0x2f4,&(uint32_t){0x00010b00},4);
+   memcpy(player.bytes+0x5e8,&combos[combo].skill,4);memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);
+   memcpy(player.bytes+0x418,&(uint32_t){0},4);store(player.bytes+0x430,(float)combos[combo].frame);store(player.bytes+0x41c,-1);
+   store(player.bytes+0x444,1);store(player.bytes+0x3a8,1);store(player.bytes+0x5a8,1);
+   memcpy((uint8_t *)&work+0x5e4,&saved_work_flags,4);control.flags_ac=saved_ac;control.flags_b0=saved_b0;
+   if(trial==3)work.room=0x101;
+   if(trial==4)memcpy(player.bytes+0x5e8,&(uint32_t){5},4);
+   if(trial==5)player.bytes[0x2f6]=0;
+   if(trial==6)player.bytes[0x2f6]=2;
+   if(trial==7)player.bytes[0x2f7]=1;
+   if(trial==8)player_model.root.original_vtable214=0x4479c8;
+   if(trial==9)memcpy(player.bytes+0x2fe,&(uint16_t){0x202},2);
+   if(trial==10)player_model.root.size=0x5eb;
+   if(trial==11)row[12]^=1;
+   if(trial==1||trial==12)memcpy((uint8_t *)sample.data,&(uint32_t){0x2450},4);
+   C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+   gh_game_mt_seed_0030f2b0(&random,123);expected=random;
+   gh_frame_random frame_random={.auxiliary_word=103,.policy=GH_FRAME_CHOP_REFERENCE},frame_expected=frame_random;
+   uint8_t choice;C(!gh_frame_random_byte_0031cef8(&frame_expected,&choice)&&choice%4==2);
+   square4_sequence_sound sink={.source=&source};
+   gh_actor_motion sequence={.b={.model=&player_model,.resource=player_data,.resource_bytes=player_bytes,
+    .work=&work,.sound=square4_sequence_consumer,.sound_context=&sink,.sequence_random=&frame_random},
+    .sequence_offset=combos[combo].seq[0],.bound=1,.complete=1,.sequence_valid=1};
+   const unsigned before=submissions;uint32_t pc=0;
+   gh_actor_motion_status status;
+   if(trial<3){
+    status=gh_actor_motion_sequence_002c7fd0(&sequence,1,GH_STATIC_BINARY32_REFERENCE,&pc);
+    C(sink.calls==1&&sink.request.bank==0&&sink.request.program==0xcc&&
+      !memcmp(&frame_random,&frame_expected,sizeof(frame_random)));
+    if(trial==1){
+     C(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x35fc&&!sink.handle&&submissions==before&&
+       sequence.sequence_pending==4&&sequence.pending_sound.program==0xcc);
+     memcpy((uint8_t *)sample.data,&(uint32_t){0x2440},4);
+     C(!gh_actor_motion_sequence_002c7fd0(&sequence,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&sink.calls==2&&
+       !memcmp(&frame_random,&frame_expected,sizeof(frame_random)));
+    }else C(!status&&!pc);
+    C(sink.handle&&!sequence.sequence_stage&&!sequence.sequence_pending);
+    const unsigned completed_calls=sink.calls;
+    C(!gh_actor_motion_sequence_002c7fd0(&sequence,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+      sink.calls==completed_calls&&submissions==before&&!memcmp(&frame_random,&frame_expected,sizeof(frame_random)));
+    gh_se_voice_info queued;
+    C(!gh_se_voice_query(voices,sink.handle,&queued)&&queued.pending&&!queued.native_voice&&submissions==before);
+    C(!gh_se_voice_update(voices));gh_se_voice_info info;
+    C(!gh_se_voice_query(voices,sink.handle,&info)&&!info.pending&&info.native_voice&&
+      info.bank==3&&info.program==4&&info.sample_slot==4&&info.rate==11025&&info.adsr1==0x80ff&&
+      info.adsr2==0x5fcb&&info.pitch_q12&&submissions==before+1&&submitted[before].channels==1&&
+      submitted[before].frames>raw_frames);
+    printf("R100 skill%u original CA var4 -> CC PL00slot4 raw%zu hash%016llX PCM%zu hash%016llX pitch%u trial%u\n",
+      combos[combo].skill,raw_frames,(unsigned long long)raw_hash,submitted[before].frames,
+      (unsigned long long)submitted[before].hash,info.pitch_q12,trial);
+   }else{
+    gh_motion_sound_request cue={.model=&player_model,.actor=&player_model.root,.bank=0,.program=0xcc};uint32_t handle=0;
+    status=gh_actor_attached_sound_motion(&source,&cue,&handle,&pc);
+    if(status!=GH_ACTOR_MOTION_UNSUPPORTED)fprintf(stderr,"skill4 CC negative trial%u status%u pc%08X\n",trial,(unsigned)status,pc);
+    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&pc&&submissions==before);
+   }
+   C(!memcmp(&random,&expected,sizeof(random)));
+   memcpy(row,saved_row,48);memcpy((uint8_t *)sample.data,&(uint32_t){0x2440},4);
+   C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!player_model.sound_borrowers);
+  }
+  player_model.root=saved_root;memcpy(player.bytes,saved_player,sizeof(saved_player));work.phase569=saved_phase;
+  memcpy((uint8_t *)&work+0x5e4,&saved_work_flags,4);control.flags_ac=saved_ac;control.flags_b0=saved_b0;
+  puts("PASS R100 skills4/10 six original SEQs CA%4 -> CC, real PL00 descriptor/PCM, one frame-Rnd byte, no gameMT, sample retry/deferred update and twenty exclusions");
+ }
  const struct {uint32_t state;int16_t request,bank,selected;unsigned slot,rate,variant;} roulette_cues[]={
   {0x00012b00,0xcc,3,4,4,11025,0},{0x00012b00,0xcd,3,5,5,11025,0},
   {0x00012b00,4,0,4,16,48000,0},{0x00012b00,0x46,0,0x46,47,14000,0},
