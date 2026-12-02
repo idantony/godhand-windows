@@ -3931,8 +3931,12 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
     death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==powers[producer]&&
     !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==programs[producer]&&word(body->bytes+0x60)==3);
   uint8_t producer_body[0x64];memcpy(producer_body,body->bytes,sizeof(producer_body));
-  for(unsigned sequence=0;sequence<2;++sequence)for(unsigned phase=0;phase<2;++phase)for(unsigned test=0;test<32;++test){
-   const unsigned before_hp=sequence?71:74,before_count=sequence?1:0;
+  for(unsigned sequence=0;sequence<4;++sequence)for(unsigned phase=0;phase<2;++phase)for(unsigned test=0;test<45;++test){
+   static const uint16_t sequence_flags[]={0x840,0x800,0x880,0x8c0};
+   /* The fourth combination is a same-state orthogonal flag control,
+    * not a claim that8C0 was observed on the authored replay clip. */
+   static const unsigned previous_hp[]={74,71,67,67},previous_count[]={0,1,2,2};
+   const unsigned before_hp=previous_hp[sequence],before_count=previous_count[sequence];
    memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
    memcpy(body->bytes,producer_body,sizeof(producer_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));
    memcpy(enemy->entry.b.save.bytes,saved_save,sizeof(saved_save));
@@ -3941,7 +3945,7 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
    enemy->entry.request=request;enemy->entry.b.work->room=room;
    enemy->entry.object.view.original_vtable214=actor_vtable;player->view.original_vtable214=player_vtable;
    memcpy(e+0x2f4,&(uint32_t){0x00011500},4);memcpy(e+0x548,&(uint32_t){(before_hp<<16)|74u},4);
-   memset(e+0x54c,0,4);memcpy(e+0x3ac,&(uint16_t){sequence?0x800:0x840},2);memset(e+0x17ca,0,2);
+   memset(e+0x54c,0,4);memcpy(e+0x3ac,&sequence_flags[sequence],2);memset(e+0x17ca,0,2);
    memcpy(e+0x16d0,&(uint32_t){0x04200202},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
    memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);memset(e+0x770,0,4);
    memset(e+0x16e8,0,8);memset(e+0x17a4,0,8);memcpy(e+0x17ac,&(uint32_t){74},4);
@@ -3969,6 +3973,10 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
    if(test==24)init->heat[0x10]=1;if(test==25)memcpy(p+0x5fc,&(uint32_t){1},4);
    if(test==26)memset(e+0x3ac,0,2);if(test==27)e[0x2f6]=2;if(test==28)memset(e+0x54a,0,2);
    if(test==29)e[0x2f7]=1;if(test==30)memcpy(e+0x2fe,&(uint16_t){0x201},2);if(test==31)memcpy(e+0x564,&(uint32_t){0x203},4);
+   if(test>=32){
+    static const uint16_t other_bits[]={1,2,4,8,0x10,0x20,0x100,0x200,0x400,0x1000,0x2000,0x4000,0x8000};
+    const uint16_t forbidden=(uint16_t)(sequence_flags[sequence]|other_bits[test-32]);memcpy(e+0x3ac,&forbidden,2);
+   }
    opening_counter_sound cue={.model=enemy->motion.motion.b.model,.actor=&enemy->entry.object.view};
    enemy->motion.motion.b.sound=opening_counter_cue;enemy->motion.motion.b.sound_context=&cue;
    gh_enemy202_hit_call call={0};const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,test==20?1:2,&pc);
@@ -4033,7 +4041,7 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
  memcpy(init->heat,saved_heat,sizeof(saved_heat));init->random=original;
  memcpy(enemy->entry.b.save.bytes,saved_save,sizeof(saved_save));init->continue_count=continues;
  for(unsigned i=0;i<5;++i)memcpy(give[i].bytes,saved_give[i],0x50);free(saved);free(saved_player);
- puts("PASS realfactory8 rank2 Square0/4/10/13 canonical collision ledger: SEQ840/800 HP74count0/HP71count1 phase0/1,3MT ordinary,2MT CDfalse,4MT rear,6MT D140/cue retry,28 negatives per producer/phase/SEQ; real208BE0 score4/stun10(noMT)/impact3MT/58:10EST/body0:100or10 audio pause retries once");
+ puts("PASS realfactory8 rank2 Square0/4/10/13 canonical collision ledger: SEQ800/840/880/8C0 typedphase0/1,HP74count0/71count1/67count2,3MT ordinary,2MT CDfalse,4MT rear,6MT D140/cue retry,41 negatives per producer/phase/SEQ rejecteveryotherbit; real208BE0 score4/stun10(noMT)/impact3MT/58:10EST/body0:100or10 audio pause retries once");
  return 0;
 }
 

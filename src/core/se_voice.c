@@ -22,7 +22,7 @@
 struct voice {const uint8_t *sequence_resource;uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
  gh_se_attached_probe probe;void *probe_context;gh_se_attached_random random;void *random_context;
- uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued,r100_direct5_origin;int16_t requested_bank,requested_program;
+ uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued,r100_direct5_origin,r100_slide18_origin;int16_t requested_bank,requested_program;
  const gh_se_attached_environment *ts_environment;uint16_t ts_distance;
  uint32_t flags18,flags1c;uint16_t selected_pitch,submitted_pitch;int16_t selected_offset;uint8_t pitch_setup,spatial_slow,combat_profile,external_channels,door_spatial,emad_loop,emad_occluded,verified_live_gain;uint16_t spatial_gain;};
 typedef struct {
@@ -1605,11 +1605,24 @@ static int r100_em0a_formation_source(const struct voice *v)
     !h(root->bytes+0x640)&&root->bytes[0x1650]==3;
 }
 
+static const uint8_t *r100_em0a_slide_actor(const struct voice *v)
+{
+ if(!r100_em0a_formation_source(v)||v->model->root.size<0x16c8)return NULL;
+ const uint8_t *actor=v->model->root.bytes;
+ return w(actor+0x214)==0x4479c8&&w(actor+0x16c4)==9?actor:NULL;
+}
+
 static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
  const uint8_t *arena=r103_em0a_voice_actor(v);
  const unsigned arena_state=arena?h(arena+0x2f4):0;
+ const uint8_t *west=r100_em0a_slide_actor(v);
+ /* A fresh cue requires phase1. Only that same fully decoded voice may
+  * prepare its unchanged descriptor/sample after the opening advances. */
+ const int west_slide=west&&(w(west+0x2f4)==0x00011900u||
+     (sample&&v->r100_slide18_origin&&v->combat_profile&&
+      v->requested_bank==bank&&v->info.bank==bank&&v->info.program==program));
  const int arena_cue=arena&&(arena_state==0x7500||
     ((arena_state==0x1900||arena_state==0x4500||arena_state==0x4b00||arena_state==0x6c00)&&
      arena[0x2f6]==1&&!arena[0x2f7]))&&
@@ -1630,7 +1643,7 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
     w(p+32)==0x00010085u&&w(p+36)==0x400&&w(p+40)==0xffff&&!w(p+44)&&
     (!sample||(w(sample)==(program==0xa?0x19130u:0x1bfd0u)&&w(sample+4)==11025&&
       w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
- if(arena&&arena_state==0x1900&&arena[0x2f6]==1&&!arena[0x2f7]&&
+ if(((arena&&arena_state==0x1900&&arena[0x2f6]==1&&!arena[0x2f7])||west_slide)&&
     em0a_actor_bank(v,bank)&&v->part_index==-1&&v->requested_program==0x18&&program==0x18)
   return h(p)==(unsigned)bank&&h(p+2)==0x18&&w(p+4)==0x02230010u&&
     w(p+8)==0x23c&&w(p+12)==0x00200000u&&
@@ -3562,6 +3575,10 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  if(attack_voice&&program==5&&candidate->requested_program==5&&
     candidate->requested_bank==bank&&r100_stamp10_direct5_actor(candidate))
   candidate->r100_direct5_origin=1;
+ const uint8_t *slide_actor=r100_em0a_slide_actor(candidate);
+ if(em0a_attack_voice&&program==0x18&&candidate->requested_program==0x18&&
+    candidate->requested_bank==bank&&slide_actor&&w(slide_actor+0x2f4)==0x00011900u)
+   candidate->r100_slide18_origin=1;
  /* The pending pitch update can prepare the same sound after EM03 switches
   * moves. Keep the admitted source and continue validating its sample. */
  if(attack_voice&&bank==1&&program==17&&candidate->requested_bank==bank&&
