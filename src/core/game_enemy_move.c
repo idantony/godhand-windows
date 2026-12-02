@@ -15887,9 +15887,10 @@ static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *ene
                     const uint8_t *thresholds=elf_span(elf,elf_bytes,0x3bf160,20);
                     if(!thresholds)return stop(s,0x1fa280,GH_ACTOR_MOTION_UNSUPPORTED);
                     const uint16_t effect=s->damage.effect;
-                    /* Original 208DC0 awards 24 points on Give0F. */
+                    /* 208DC0 awards 24 on Give0F; Give53 exceeds 208D60's
+                     * table bound and takes the 208DAC default 16. */
                     const unsigned points=effect==0x0f?24u:
-                        (effect==0x2e||effect==0x12||effect==0x2a||effect==0x27||effect==0x36||effect==0x52)?16u:4u;
+                        (effect==0x2e||effect==0x12||effect==0x2a||effect==0x27||effect==0x36||effect==0x52||effect==0x53)?16u:4u;
                     status=gh_enemy202_hit_rank_points_001fa280(enemy,thresholds,points,&pc);
                     if(status)return stop(s,pc?pc:0x1fa280,status);
                     s->damage.phase=8;
