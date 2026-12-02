@@ -2938,7 +2938,9 @@ static int enemy_death_cue_profile(const struct voice *v,int16_t bank,int16_t pr
       !h(root->bytes+0x54a)&&
       (v->combat_profile||(h(root->bytes+0x2f4)==0x0102&&root->bytes[0x2f6]==0));
   const uint8_t *em0a=r102_em0a_voice_actor(v);
-  gate_em0a=em0a&&h(em0a+0x2f4)==0x0102&&em0a[0x2f6]<=1&&!em0a[0x2f7]&&!h(em0a+0x54a);
+  gate_em0a=em0a&&((h(em0a+0x2f4)==0x0102&&em0a[0x2f6]<=1&&!em0a[0x2f7]&&!h(em0a+0x54a))||
+      (v->requested_bank==bank&&v->model->motion_owner&&v->model->motion_owner->b.model==v->model&&
+       gh_actor_motion_bound_em0a_standing_death(v->model->motion_owner)));
   const uint8_t *em03=r102_voice_actor(v);
   const int r102_em03=em03&&dependency==0x203&&stamp==8&&!em03[0x1650]&&h(em03+0x2f4)==2&&!h(em03+0x54a);
   const int boss=r103_boss_voice_actor(v)&&!h(root->bytes+0x54a)&&

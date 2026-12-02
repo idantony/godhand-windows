@@ -53,6 +53,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *,size_t
 int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *);
 int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *);
 int gh_actor_motion_bound_em00_death(const gh_actor_motion *);
+int gh_actor_motion_bound_em0a_standing_death(const gh_actor_motion *);
 int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *);
 int gh_actor_motion_registered_em0a_fall(const gh_actor_motion_bindings *);
 /* Canonical resource ownership only; callers still authenticate the action. */
