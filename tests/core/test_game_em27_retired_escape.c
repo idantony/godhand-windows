@@ -317,6 +317,28 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   fprintf(stderr,"UNARMED16 END rank%u frames%u status%d pc%08X stage%u state%08X\n",rank,frames,status,move.frontier,move.substate67_stage,word(a+0x2f4));
   C(!status&&frames<180&&(word(a+0x2f4)&0xffffu)!=0x1600);
  }
+ /* Original21FD50 FINISH retains a hit request until2705D8 consumes it. */
+ const uint32_t saved_player_state=word(player.view.bytes+0x2f4);
+ for(unsigned trial=0;trial<8;trial++){
+  uint8_t *save=candidate->entry.b.save.bytes;save[0x1c]=save[0x1d]=(trial==2||trial==3)?0x7f:0;
+  put(a+0x2f4,0x00011600);a[0x17c3]=0;a[0x1864]=trial==6?2:1;
+  put(a+0x6ec,0);put(a+0x738,0);put(a+0x16c0,0);put(a+0x1734,0);
+  put(a+0x16ec,trial==4?1:0);put(a+0x760,trial==5?0x40000000u:0);
+  put(a+0x16d4,0x08000400);put(a+0x104,0);
+  float target[3];memcpy(target,actor->view.alias_f0,12);target[0]+=1;target[2]+=1;memcpy(a+0x16a0,target,12);
+  put(player.view.bytes+0x2f4,trial==0?0x601:trial==7?0x501:0);
+  gh_game_mt_seed_0030f2b0(&init->random,trial+7);gh_game_mt expected_rng=init->random;
+  unsigned next=trial==0||trial==4||trial==5||trial==7?0:0x6c;uint32_t draw=0;
+  if(trial==2||trial==3){C(!gh_game_mt_next_0030f348(&expected_rng,&draw));if(draw&1u)next=0;}
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x21fd50,.substate67_stage=205,.state71_exit=1};
+  status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  if(trial==6){C(status&&move.frontier==0x2705d8&&word(a+0x2f4)==0x00011600&&a[0x1864]==2);}
+  else{C(move.frontier!=0x2705d8&&word(a+0x2f4)==next*0x100&&!a[0x1864]);}
+  C(!memcmp(&expected_rng,&init->random,sizeof(expected_rng)));
+  if(trial==6)puts("PASS registered16 unknown pending2 rejected with unchanged state/MT");
+  else printf("PASS registered16 pending trial%u next%02X MTdraws%u frontier%08X\n",trial,next,(trial==2||trial==3)?1:0,move.frontier);
+ }
+ put(player.view.bytes+0x2f4,saved_player_state);put(a+0x16ec,0);put(a+0x760,0);a[0x1864]=0;
  candidate->entry.b.save.bytes[0x1c]=(uint8_t)saved_heat;candidate->entry.b.save.bytes[0x1d]=(uint8_t)(saved_heat>>8);
  live.enemy202->motion.motion.b.sound=saved_binding.sound;
  live.enemy202->motion.motion.b.sound_context=saved_binding.sound_context;
