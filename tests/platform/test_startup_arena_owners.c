@@ -1,6 +1,5 @@
 /* Pure native ownership proof: no startup boot, gameplay, audio or graphics. */
 #include "../../src/platform/startup_host.c"
-#include "../../src/platform/startup_arena_owners.inc"
 #include <stdio.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static void pass(gh_startup_host *h,uint32_t arena){gh_startup_arena_diagnostic d;

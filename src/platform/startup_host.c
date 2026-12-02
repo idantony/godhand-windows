@@ -3225,6 +3225,8 @@ static gh_reset_status soft_reset_event_module(gh_startup_host *h,int *detail,ui
  return !status?GH_RESET_OK:status==GH_EVENT_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
 }
 
+#include "startup_arena_owners.inc"
+
 static gh_reset_status soft_reset_arena_owner(void *context,unsigned init,
  uint32_t arena,int *detail,uint32_t *frontier)
 {
@@ -3232,6 +3234,20 @@ static gh_reset_status soft_reset_arena_owner(void *context,unsigned init,
  gh_game_services_status status=gh_game_services_arena_phase_0030ecf8(h->services,(int)init,arena,frontier);
  *detail=(int)status;
  if(!status)return GH_RESET_OK;
+ if(status==GH_SERVICES_FRONTIER&&
+    ((arena==0x754210&&*frontier==0x30ed5c)||(arena==0x754230&&*frontier==0x30ed74))){
+  gh_startup_arena_diagnostic observation={0};
+  gh_reset_status checked=gh_startup_external_arena_guard(h,arena,&observation);
+#ifdef GH_NATIVE_STARTUP_QA
+  fprintf(stderr,"NATIVE_RESET_ARENA_OWNER tick=%llu arena=%08X status=%u owner=%s source=%08X relative=%u allocation=%p bytes=%zu detail=%d\n",
+   (unsigned long long)h->ticks,arena,(unsigned)checked,observation.owner?observation.owner:"none",
+   observation.frontier,observation.frontier_relative,observation.allocation.pointer,observation.bytes,observation.detail);
+#endif
+  if(checked==GH_RESET_OK)*frontier=0;
+  else if(observation.frontier&&!observation.frontier_relative)*frontier=observation.frontier;
+  *detail=observation.detail;
+  return checked;
+ }
  return status==GH_SERVICES_BUSY||status==GH_SERVICES_FRONTIER?
   GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
 }
@@ -3393,7 +3409,14 @@ static gh_reset_status warm_root_advance(gh_startup_host *h,uint32_t *frontier)
   gh_scene_filter_system_reset_00299348(scene.filters);
   h->warm_root_stage=2;
  }
- *frontier=0x31a338;return GH_RESET_UNSUPPORTED;
+ if(h->warm_root_stage==2){
+  gh_id_error error=gh_startup_host_render_warm_reset_0031a338(h,frontier);
+  if(error==GH_ID_BUSY)return GH_RESET_PENDING;
+  if(error)return error==GH_ID_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+  h->warm_root_stage=3;
+ }
+ /* The supplied ELF's intervening 306D10 returns without writes. */
+ *frontier=0x30cf10;return GH_RESET_UNSUPPORTED;
 }
 static gh_host_phase soft_reset_advance(gh_startup_host *h)
 {
