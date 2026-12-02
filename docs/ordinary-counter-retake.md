@@ -56,3 +56,29 @@ profiles, and PL00 table01/02 -> CORECF -> the unavailable motion binding in
 three room contexts. The bounded suffix does not claim complete player motion,
 vibration or a later random draw. The ordinary keyboard route must still be
 rerun after integration to establish its next real frontier.
+
+## Deflection SEQ voice and the35FC marker
+
+The f6f7edc ordinary run crossed1856 and sampled PL00's01/02 reaction until
+1860. `000035FC` is a shared `se_voice.c` PCM-preparation failure marker,
+not a main-ELF instruction address, MTB offset or blend result. The returned
+failure propagates through attached sound -> SEQ -> motion step ->11AC80.
+
+The original PL00 row878/87C selects motion1B61E0 and SEQ1B7F60. Its first
+format-one sound record is frame2, bank0/programD1, no variants or flags.
+D1 maps to PL00 bank3/program9/sample9, offsetEAF0/rate11025/ADSR80FF,5FCB.
+The existing PCM service admitted this01/02 voice only in the earlier R103
+boss context. The ordinary R100 version uses the same data and service.
+
+The shared SEQ proof now also recognizes this PL00 pair through the live
+native model/motion owner and the resource's same MD0 script. Its actual pending
+record, sequence pointer/index and normalized request must match. Only that
+proved firstD1 record extends the existing deflection PCM admission outside the
+old room. Direct requests and wrong model/resource/state/record formats stay
+stopped. Existing sample/descriptor and decoder checks remain active.
+
+The CPU recording-transport check uses the real PL00 model, original SEQ,
+original SES/ADPCM, ADSR and resampler. It records4452 raw frames and19400
+rendered frames, validates sample-tamper retry without duplicate submission or
+MT changes, and15 invalid contexts. Transport capture does not prove sound
+played on a device. Ordinary1860 progression still needs a later real rerun.

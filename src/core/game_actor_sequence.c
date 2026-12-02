@@ -1,5 +1,6 @@
 #include "game_actor_sequence.h"
 #include "game_enemy_entry.h"
+#include "../assets/core_bundle.h"
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
@@ -14,24 +15,35 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
  const gh_actor_model *m=r->model;
  if(m->motion_owner!=s||r!=&s->pending_sound||s->b.model!=m||
     !s->bound||!s->complete||!s->sequence_valid||s->sequence_stage!=1||s->sequence_pending!=4||
-    r->actor!=&m->root||r->other_actor||r->argument7||r->argument8||
-    !gh_enemy_entry_model_is_registered(m))return 0;
- const gh_enemy_entry *entry=m->enemy_entry;
- const gh_object_view *resource=&entry->resource;
- if(!resource->bytes||s->b.work!=m->work||s->b.resource!=resource->bytes||
-    s->b.resource_bytes!=resource->file_extent||!resource->file_extent_known||
-    resource->file_extent>resource->size)return 0;
- const size_t n=resource->file_extent,o=s->sequence_offset;
+    r->actor!=&m->root||r->other_actor||r->argument7||r->argument8||s->b.work!=m->work)return 0;
+ const uint8_t *data=s->b.resource;
+ const size_t n=s->b.resource_bytes,o=s->sequence_offset;
+ if(gh_enemy_entry_model_is_registered(m)){
+  const gh_object_view *resource=&m->enemy_entry->resource;
+  if(!resource->bytes||data!=resource->bytes||n!=resource->file_extent||
+     !resource->file_extent_known||resource->file_extent>resource->size)return 0;
+ }else{
+  /* PL00 has no EMS entry. Authenticate its existing native model/MD owner
+   * and the deflection's actual878/87C pair, without inventing a registry. */
+  gh_bundle bundle;gh_bundle_entry md;
+  if(m->enemy_entry||m->native_identity!=m||!m->bound||!m->parts_ready||!m->work||
+     !m->root.bytes||m->root.size<GH_TITLE_PLAYER_BYTES||m->root.original_vtable214!=0x41d220||
+     w(m->root.bytes+0x214)!=0x41d220||h(m->root.bytes+0x2fe)!=0x100||
+     !data||n<0x880||s->motion.bytes!=data||s->motion.size!=n||
+     s->motion.offset!=w(data+0x878)||o!=w(data+0x87c)||
+     gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||
+     m->script.bytes!=md.bytes||m->script.size!=md.size)return 0;
+ }
  if(!span(n,o,0x20))return 0;
- const uint8_t *seq=resource->bytes+o;
+ const uint8_t *seq=data+o;
  if(memcmp(seq,"SEQ\0",4)||seq[0x1a]!=1)return 0;
  const unsigned count=h(seq+14),offset=h(seq+12);
  if(offset>n-o)return 0;
  const size_t table=o+offset;
  if(count>(n-table)/12||s->sequence_index>=count||r->sequence_record_index!=s->sequence_index)return 0;
- const uint8_t *record=resource->bytes+table+s->sequence_index*12;
+ const uint8_t *record=data+table+s->sequence_index*12;
  if(memcmp(record,r->sequence_record,12)||s->sequence_source_flags!=record[6])return 0;
- *out=(gh_sequence_sound_proof){.model=m,.resource=resource->bytes,.resource_bytes=n,
+ *out=(gh_sequence_sound_proof){.model=m,.resource=data,.resource_bytes=n,
     .sequence_offset=o,.record_index=s->sequence_index,.source_program=(uint16_t)(h(record+2)+(record[8]&0x30)*16),
     .surface=r->sequence_surface,.variations=(uint16_t)h(record+4),.source_bank=record[8],.source_flags=record[6],.bank=r->bank,.program=r->program};
  return 1;

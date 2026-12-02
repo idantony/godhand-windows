@@ -21,7 +21,7 @@
 #include <stdio.h>
 #endif
 #define NONE 255
-struct voice {const uint8_t *sequence_resource;uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0,sequence_local_attack,sequence_core_attack;gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
+struct voice {const uint8_t *sequence_resource;uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0,sequence_local_attack,sequence_core_attack,sequence_player_deflect;gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
  gh_se_attached_probe probe;void *probe_context;gh_se_attached_random random;void *random_context;
  uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued,r100_direct5_origin,r100_slide18_origin;int16_t requested_bank,requested_program;
@@ -3254,7 +3254,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     h(candidate->model->root.bytes+0x2f4)==0x0f01&&candidate->model->root.bytes[0x2f6]==1&&
     candidate->part_index==-1;
  const int boss_deflect_reaction=candidate->part_index==-1&&player_fall_voice_model(candidate)&&
-    candidate->model->work&&candidate->model->work->room==0x103&&
+    candidate->model->work&&(candidate->model->work->room==0x103||candidate->sequence_player_deflect)&&
     h(candidate->model->root.bytes+0x2f4)==0x0201&&candidate->model->root.bytes[0x2f6]==1&&
     !candidate->model->root.bytes[0x2f7];
  const int devil_hold_voice=r100_devil_held_player_voice(candidate)&&
@@ -4487,6 +4487,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND)return GH_VOICE_OK;if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64)return GH_VOICE_OK;/* GenuineEEpoolfull BEFOREMT. */
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
   if(origin&&part==-1&&!bank){
+   if(h(model->root.bytes+0x2fe)==0x100&&!origin->source_bank&&!origin->source_flags&&
+      !origin->variations&&!origin->record_index&&origin->source_program==0xd1&&program==0xd1)
+    v->sequence_player_deflect=1;
    const int normalized=gh_actor_sequence_core_footstep_base(origin);
    if(normalized==0xae&&program==0xae)v->sequence_core_ae=1;
    if(origin->source_program==0xaa&&(normalized==0xaa||normalized==0xac||
