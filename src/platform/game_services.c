@@ -7305,6 +7305,12 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
         .actor=&model->root,.mode=0,.selector=-1};
     opened=gh_effect_create_begin(call,&catapult);
    }
+  }else if(kind==0x338){
+   /* VT+B0 uses the registered prop's +5EC positional CORE effect. */
+   if(gh_om338_break_factory(model)!=&s->om_factory||u32(model->root.bytes+0x5ec)!=7){
+    *frontier=0x306838;return GH_OBJSTEP_UNSUPPORTED;
+   }
+   opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
   }else if(kind==0x30a||kind==0x304||kind==0x33f||
       (kind==0x309&&s->b.work->room==0x102&&model->root.original_vtable214==0x4237e8))opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
   else if(kind==0x363||(s->b.work->room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e0))||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
@@ -9137,6 +9143,7 @@ gh_game_services_status gh_game_services_trans_actor(gh_game_services*s,const gh
      (q->original_entry==0x1c00c8&&q->original_vtable==0x429b88)||
      (q->original_entry==0x187d10&&q->original_vtable==0x423338)||
      (q->original_entry==0x188af0&&q->original_vtable==0x423400)||
+     (q->original_entry==0x19df58&&q->original_vtable==0x426180&&s->b.work->room==0x102)||
      (q->original_entry==0x189008&&q->original_vtable==0x423608)||
      (q->original_entry==0x18c120&&q->original_vtable==0x4238d8)||
      (q->original_entry==0x191dc0&&q->original_vtable==0x424128)||

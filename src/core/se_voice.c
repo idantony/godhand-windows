@@ -8,6 +8,7 @@
 #include "game_actor_sequence.h"
 #include "game_enemy_entry.h"
 #include "enemy_se_banks.h"
+#include "game_om_frame.h"
 #include "game_camera.h"
 #include "game_actor_scroll_links.h"
 #include "game_ray_query.h"
@@ -4314,7 +4315,8 @@ static unsigned room_prop_break_profile(const struct voice *v)
   const int door=(kind==0x313&&vtable==0x424128)||(kind==0x330&&vtable==0x425b90);
   if(!door&&!box&&!(kind==0x304&&vtable==0x423338))return 0;
  }else if(room==0x102){
-  if(kind!=0x309||vtable!=0x4237e8)return 0;
+  const int ceramic=kind==0x338&&vtable==0x426180&&gh_om338_break_factory(v->model);
+  if(!ceramic&&(kind!=0x309||vtable!=0x4237e8))return 0;
  }else if(room==0x103){
   const int fixture=kind==0x33f&&vtable==0x4267f8;
   if(!box&&!fixture)return 0;
