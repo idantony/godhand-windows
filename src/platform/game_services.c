@@ -7392,7 +7392,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
         .actor=&model->root,.mode=0,.selector=-1};
     opened=gh_effect_create_begin(call,&catapult);
    }
-  }else if(kind==0x338||kind==0x303){
+  }else if(kind==0x338||kind==0x303||kind==0x336){
    /* VT+B0 uses the registered prop's +5EC positional CORE effect. */
    if(gh_om_fragment_break_factory(model)!=&s->om_factory||u32(model->root.bytes+0x5ec)!=7){
     *frontier=0x306838;return GH_OBJSTEP_UNSUPPORTED;

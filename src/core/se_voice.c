@@ -4561,7 +4561,7 @@ static unsigned room_prop_break_profile(const struct voice *v)
  }
  if(v->requested_program||v->info.program)return 0;
  const int box=kind==0x30a&&vtable==0x4238d8;
- const int registered_fragment=((kind==0x303||kind==0x338)&&gh_om_fragment_break_factory(v->model))||
+ const int registered_fragment=((kind==0x303||kind==0x338||kind==0x336)&&gh_om_fragment_break_factory(v->model))||
     (kind==0x309&&gh_om309_break_factory(v->model))||
     (kind==0x304&&gh_om304_break_factory(v->model));
  if(registered_fragment){}
