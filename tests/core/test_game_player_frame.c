@@ -56,6 +56,39 @@ static void test_west31_grab_follow(const uint8_t *elf,size_t elf_size)
  free(init);
  puts("PASS R100 stamp31 selectorA and117600 escape, original phase1/camera retry, unchanged1HP/MT and20 typed identity rejects");
 }
+typedef struct {unsigned cameras,samples;} retired_escape_probe;
+static gh_player_frame_status retired_escape_camera(void *opaque,const gh_actor_model *model,uint32_t *pc)
+{retired_escape_probe *p=opaque;C(model);++p->cameras;*pc=0;return GH_PLAYER_FRAME_OK;}
+static gh_player_frame_status retired_escape_sample(void *opaque,const gh_player_motion_request *request,int *ended,uint32_t *pc)
+{retired_escape_probe *p=opaque;C(request&&request->player&&ended);++p->samples;*pc=0x157c18;return GH_PLAYER_FRAME_UNSUPPORTED;}
+static void test_retired_escape_phase1(const uint8_t *elf,size_t elf_size)
+{
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ for(unsigned trial=0;trial<4;++trial){
+  uint8_t raw[GH_TITLE_PLAYER_BYTES];gh_game_title_player player={0};memset(raw,0,sizeof(raw));
+  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+  put(raw+0x2f4,trial==2?0x00003900:0x00013900);put(raw+0x548,0x00010064);
+  memcpy(raw+0x56e,&(uint16_t){3},2);memcpy(player.view.alias_f0,(float[3]){2,3,4},12);
+  gh_boot_work work={.room=trial==3?0x101:0x100};gh_actor_model model={0};gh_game_collision_solids solids={0};
+  retired_escape_probe probe={0};gh_game_mt_seed_0030f2b0(&init->random,4);const gh_game_mt random=init->random;
+  gh_player_frame_bindings b={.player=&player,.init=init,.work=&work,.solids=&solids,.model=&model,
+   .current_player=&player.view,.grab_attacker_retired=trial!=1,.grab_camera=retired_escape_camera,
+   .advance_motion=retired_escape_sample,.motion_context=&probe,.elf=elf,.elf_bytes=elf_size};
+  gh_game_player_frame frame={.b=b,.bound=1,.stage=15,.state_entry=0x117600};
+  uint8_t before[GH_TITLE_PLAYER_BYTES];memcpy(before,raw,sizeof(raw));
+  C(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED);
+  if(trial)C(frame.frontier==0x117600&&!memcmp(before,raw,sizeof(raw))&&!probe.cameras&&!probe.samples);
+  else{
+   C(frame.frontier==0x157c18&&frame.hurt_phase==6&&probe.cameras==1&&probe.samples==1&&
+     raw[0x56e]==3&&w(raw+0x548)==0x00010064&&!memcmp(player.view.alias_f0,(float[3]){2,3,4},12));
+   memcpy(before,raw,sizeof(raw));
+   C(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x157c18&&
+     probe.cameras==1&&probe.samples==2&&!memcmp(before,raw,sizeof(raw)));
+  }
+  C(!memcmp(&random,&init->random,sizeof(random)));
+ }
+ free(init);puts("PASS typed retired escape phase1 NULLattacker skips follow, motion frontier retry onceprefix, no fake actor/HP/MT mutation");
+}
 static void test_r100_roulette(const uint8_t *elf,size_t elf_size)
 {
  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
@@ -161,4 +194,5 @@ int main(int argc,char**argv){C(argc==2);FILE*f=fopen(argv[1],"rb");C(f&&!fseek(
   * for all signed pad pairs. This checks domain/quadrants, not EEbit identity. */
  test_r100_roulette(elf,(size_t)bytes);
  test_west31_grab_follow(elf,(size_t)bytes);
+ test_retired_escape_phase1(elf,(size_t)bytes);
  long double max_error=0;for(int x=-128;x<=127;x++)for(int y=-128;y<=127;y++){float angle;uint32_t pc;C(!gh_game_angle_001f8180((float)x,(float)y,&angle,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&pc));long double expected=(x||y)?atan2l((long double)x,(long double)y):0,error=fabsl((long double)angle-expected);if(error>max_error)max_error=error;C(error<.000002L);}float untouched=17;uint32_t pc;C(gh_game_angle_001f8180(NAN,1,&untouched,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&pc)==GH_CAMERA_NUMERIC&&untouched==17&&pc==0x1f8180);free(init);free(elf);printf("PASS original108AB0 prefix/history/gates/timers/resume/4FEnv;65536signedpadangle oracle max%.9g; exact frontier306528\n",(double)max_error);return 0;}

@@ -8474,7 +8474,14 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
    const gh_room_state *room=&s->room_state;
    const unsigned stamp=s->player_grab_escape_stamp;
    const int room_id=s->b.work->room;
-   const int authored=(room_id==0x100&&stamp==20)||(room_id==0x102&&(stamp==11||stamp==3||stamp==7))||
+   const uint8_t *retired_row=NULL;
+   /* The canonical arg1D callback publishes this typed stamp before unlink.
+    * Phase1 keeps the player's own bound motion; never recreate a dead actor. */
+   const int west_counter_borrow=room_id==0x100&&stamp==31&&s->player_motion.bound&&
+       s->player_motion.complete&&s->player_motion.b.model==&s->player_model&&
+       s->player_motion.b.work==s->b.work&&s->player_motion.b.resource&&
+       s->player_motion.b.resource_bytes>=0x540;
+   const int authored=(room_id==0x100&&stamp==20)||west_counter_borrow||(room_id==0x102&&(stamp==11||stamp==3||stamp==7))||
         (room_id==0x103&&(stamp==2||stamp==3));
    if(!lookup&&!grab.actor&&authored&&
       v->bytes[0x2f4]==0&&v->bytes[0x2f5]==0x39&&v->bytes[0x2f6]==1&&
@@ -8483,10 +8490,28 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
     for(unsigned i=0;i<room->active[8];++i){
      const uint8_t *row=room->active+12+i*24;
      if(row[0x13]!=stamp)continue;
-     grab_attacker_retired=(row[0x14]==1);
+     retired_row=row;
+     grab_attacker_retired=(row[0x14]==1&&(!west_counter_borrow||
+        (!row[0x10]&&!row[0x11]&&row[0x12]==2)));
      break;
     }
    }
+#ifdef GH_NATIVE_STARTUP_QA
+   if(room_id==0x100&&stamp==31&&
+      (!grab_attacker_retired||!s->player_frame.b.grab_attacker_retired))
+    fprintf(stderr,"QA_R100_RETIRED_ESCAPE {\"work_clock\":%u,\"handle\":%u,\"stamp\":%u,"
+      "\"state\":%u,\"lookup\":%d,\"live_actor\":%u,\"live_enemy\":%u,"
+      "\"retired_row\":%u,\"row_retired\":%u,\"row_appearance\":%u,\"row_dependency\":%u,"
+      "\"row_kind\":%u,\"motion_bound\":%u,\"motion_complete\":%u,\"motion_owner\":%u,"
+      "\"motion_resource_bytes\":%zu,\"sequence_offset\":%zu,\"accepted\":%u}\n",
+      u32((const uint8_t *)s->b.work+0x210),s->player_grab_attacker,stamp,u32(v->bytes+0x2f4),
+      lookup,grab.actor!=NULL,grab.enemy202!=NULL,retired_row!=NULL,retired_row?retired_row[0x14]:0,
+      retired_row?retired_row[0x10]:0,retired_row?retired_row[0x11]:0,retired_row?retired_row[0x12]:0,
+      s->player_motion.bound,s->player_motion.complete,s->player_motion.b.model==&s->player_model,
+      s->player_motion.b.resource_bytes,s->player_motion.sequence_offset,grab_attacker_retired);
+#else
+   (void)retired_row;
+#endif
    if(!grab_attacker_retired){
     *f=v->bytes[0x2f5]==0x39?0x117600:v->bytes[0x2f5]==8?0x11baf8:
        v->bytes[0x2f5]==0xa?0x11c348:v->bytes[0x2f5]==0xb?0x11c608:0x11d4b0;

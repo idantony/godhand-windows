@@ -601,6 +601,8 @@ static int16_t em00_escape_effect_room(const gh_title_player_view *actor)
  if(!em00_family_attack_actor(actor)||actor->size<0x644||w(actor->bytes+0x564)!=0x200)return 0;
  const unsigned stamp=w(actor->bytes+0x640)&0xffffu;
  if(stamp==20)return 0x100;
+ if(stamp==31&&actor->size>=0x16c8&&(w(actor->bytes+0x2fc)>>16)==0x202&&
+    !actor->bytes[0x1650]&&!w(actor->bytes+0x16c4))return 0x100;
  if(actor->size>0x1650&&((stamp==11&&actor->bytes[0x1650]==5)||
     (stamp==3&&actor->bytes[0x1650]==1)||
     (stamp==7&&actor->size>=0x16c8&&!actor->bytes[0x1650]&&w(actor->bytes+0x16c4)==2)))return 0x102;
@@ -1009,8 +1011,10 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
      actor->bytes[0x2f6]!=1||actor->bytes[0x2f7]!=1)return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0x58&&(request->index==0x27||request->index==0x59)&&!request->mode){
   const int16_t escape_room=em00_escape_effect_room(actor);
+  const int west31=escape_room==0x100&&(w(actor->bytes+0x640)&0xffffu)==31;
   if((!escape_room&&!em00_escape_effect_actor(actor))||actor->bytes[0x2f4]!=1||
-     actor->bytes[0x2f5]!=0x1d||((escape_room==0x101||escape_room==0x102)&&actor->bytes[0x2f7]!=1))
+     actor->bytes[0x2f5]!=0x1d||((escape_room==0x101||escape_room==0x102||west31)&&actor->bytes[0x2f7]!=1)||
+     (west31&&actor->bytes[0x2f6]!=1))
    return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0xa8&&em03_melee_est_lines(request->index)&&!request->mode){
   if(!r104_charge_actor(actor)||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x15||
@@ -1536,11 +1540,17 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
      !em0f_route_effect_row(entry.bytes+16))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  if(c->request.bank==0x58&&c->request.index==0x59&&c->configuration_nested_scale){
+  if(em00_escape_effect_room(c->request.actor)==0x100&&(w(c->request.actor->bytes+0x640)&0xffffu)==31&&
+     (b->work->room!=0x100||!b->model||b->model->work!=b->work||
+      b->model->root.bytes!=c->request.actor->bytes))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   if(c->count!=10)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;i++)
    if(!escape_effect_row_59(entry.bytes+16+i*0x2f0,i))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  if(c->request.bank==0x58&&c->request.index==0x27&&c->configuration_nested_scale){
+  if(em00_escape_effect_room(c->request.actor)==0x100&&(w(c->request.actor->bytes+0x640)&0xffffu)==31&&
+     (b->work->room!=0x100||!b->model||b->model->work!=b->work||
+      b->model->root.bytes!=c->request.actor->bytes))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   if(c->count!=4)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<4;i++){
    const uint8_t *row=entry.bytes+16+i*0x2f0;
@@ -2081,7 +2091,8 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  /* 58:27 uses the same attached type7/1A pose and lifetime as PL00 0:42. */
  const int16_t escape_room=em00_escape_effect_room(actor);
  if(actor==view->selector&&view->model&&
-    (escape_room==0x100||(view->model->work&&
+    ((escape_room==0x100&&((w(actor->bytes+0x640)&0xffffu)!=31||
+       (view->model->work&&view->model->work->room==0x100)))||(view->model->work&&
      (((escape_room==0x101||escape_room==0x102)&&view->model->work->room==escape_room)||
       (view->model->work->room==0x103&&em00_escape_effect_actor(actor)))))&&
     view->model->root.bytes==actor->bytes&&view->record.size==0x2f0&&
