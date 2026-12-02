@@ -21,7 +21,12 @@
 #include <stdio.h>
 #endif
 #define NONE 255
-struct voice {const uint8_t *sequence_resource;uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0,sequence_local_attack,sequence_core_attack,sequence_player_deflect;gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
+struct voice {
+ const uint8_t *sequence_resource;
+ uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
+ uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn;
+ uint8_t sequence_player_deflect;
+ gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
  gh_se_attached_probe probe;void *probe_context;gh_se_attached_random random;void *random_context;
  uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued,r100_direct5_origin,r100_slide18_origin;int16_t requested_bank,requested_program;
@@ -1960,8 +1965,11 @@ static int core_enemy_turn_profile(const struct voice *v,int16_t bank,int16_t pr
  }
  if(program!=0x8d&&program!=0x8e)return 0;
  const unsigned alternate=program==0x8e;
+ const int sequence_turn=v->sequence_core_turn&&v->part_index==-1&&
+    gh_enemy_entry_model_is_registered(v->model)&&
+    v->model->enemy_entry->resource.bytes==v->sequence_resource;
  if(alternate&&v->model){
-  if(!r104_rear&&(!r104||(h(r104+0x2f4)!=0x1500&&h(r104+0x2f4)!=0x4500)||
+  if(!sequence_turn&&!r104_rear&&(!r104||(h(r104+0x2f4)!=0x1500&&h(r104+0x2f4)!=0x4500)||
       r104[0x2f6]!=1||r104[0x2f7]||v->part_index!=-1))return 0;
  }else if(v->model){
   const gh_title_player_view *root=&v->model->root;
@@ -2052,7 +2060,7 @@ static int core_enemy_turn_profile(const struct voice *v,int16_t bank,int16_t pr
   const int r101_wave4_evade=dependency==0x227&&root->size>0x1650&&v->part_index==-1&&
       v->model->work&&v->model->work->room==0x101&&(stamp==0x1e||stamp==0x26)&&actor[0x1650]==6&&
       h(actor+0x2f4)==0x0a00&&actor[0x2f6]==1&&actor[0x2f7]==1;
-  if(!r200_step&&!ema2_home&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&!gate_em0a&&!east_em27&&!r101_gate&&
+  if(!sequence_turn&&!r200_step&&!ema2_home&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&!gate_em0a&&!east_em27&&!r101_gate&&
      !r101_wave4_turn&&!r101_wave4_evade&&!registered_em27_turn&&
      !r101_key_carrier&&!side_turn&&!side_launch&&
      !r102_em0f_voice_source(v)&&!r105_em27_voice_source(v)&&!r100_em0a_formation_source(v)&&!arena_landing&&!arena_turn&&!boss_turn&&!flank_turn&&!r104_turn)return 0;
@@ -4502,7 +4510,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       origin->source_program==program&&
       (program==0x83||program==0x84||program==0x85||program==0x87))
     v->sequence_core_attack=1;
-   if(v->sequence_core_ae||v->sequence_core_aa||v->sequence_core_a0||v->sequence_core_attack)
+   /* Fixed authored CORE8D/8E share the existing turn/recovery descriptor
+    * service. Preserve its canonical registered SEQ origin while queued. */
+   if(!origin->source_bank&&!origin->source_flags&&!origin->variations&&
+      origin->source_program==program&&(program==0x8d||program==0x8e))
+    v->sequence_core_turn=1;
+   if(v->sequence_core_ae||v->sequence_core_aa||v->sequence_core_a0||v->sequence_core_attack||v->sequence_core_turn)
     v->sequence_resource=origin->resource;
   }
   if(resolved_origin&&origin&&part==-1&&origin->source_bank==1&&!origin->source_flags&&
