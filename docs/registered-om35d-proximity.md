@@ -13,11 +13,22 @@ second draw. The existing binary32 arithmetic and common object-frame tail
 are retained. Dispatch uses the original OM35D descriptor, without a room,
 OMS index, key or handle permission rule.
 
-At timer0 or a negative signed timer, the next original call is1C6898 on the
-embedded990 service (then1C7D50, active hitarea, effect4A, facing and CORE106).
-These active services remain unsupported. The boundary moves precisely to
-1C6898 before decrement, effects, sound or activation writes. Positive later
-phases and other main/substates retain their existing boundaries.
+At timer0 or a negative signed timer, original1C6898 binds the embedded990
+cOmSub to the actual model's part0, with80 frames, offset(0,2.4,0), and
+acceleration/deceleration fractions0.2/0. The shared native service now covers
+this initialization, the original vibration parameters and active hitarea. The
+following SetEffect4A remains a real boundary at306528, before its allocation,
+AF0 activation, facing and CORE106 publication. Unknown phases and object
+behaviors retain their boundaries; this does not open either battle gate.
+
+`game_om_sub` reuses the existing R105 translational math. The old door adapter
+keeps its original profile guards, mounted actor ordering and hierarchy calls.
+Before extraction, six full-record/position/MT goldens were captured from the
+unchanged native implementation: both directions at rates1,0.5 and2. The
+extracted service matches every sample. Native fixtures also exercise real
+OM35D part0 over81 visits, including completion, with two original MT calls per
+visit, zero deceleration, active child inheritance and frozen child flags.
+These are host numerical and native model checks, not EE hardware captures.
 
 The QA-only OM35D failure summary records the exact source line, descriptor
 identity/bytes, factory and registration state, timer/selection, MT cursor,
@@ -28,7 +39,19 @@ The archived first position field must not be treated as the real origin.
 
 The actual factory fixture verifies the countdown in three rooms, the5m
 horizontal and vertical boundaries, one decrement per invocation, completed
-call idempotence, no extra MT, and timer1->0 followed by a stable1C6898 retry.
+call idempotence, no extra MT, and timer1->0 followed by the real part0/80
+initialization and a stable SetEffect4A boundary.
 The old frame module fails the new regression. Existing initializer and waiting
 object tests remain in the focused group. Private evidence and exact replay
 results are archived in `.work/verification/registered-om35d-proximity-dec02`.
+
+The cOmSub additions use the public MIT wrappers in upstream0e4ab641
+`object/cOmSub.c`, `001c6a90.c` and `001c7d50.c`, the already verified R105
+math, and original zero-ramp guards at1C4418/1C4510. The service keeps native
+model/part references typed; it never truncates them into guest pointer words.
+Private before/after goldens and focused receipts are under
+`.work/verification/native-comsub-part-motion-dec03`.
+
+Unknown guest mount words remain an explicit1C7310 boundary. The OM35D binding
+currently covers the observed empty mount list; R105 keeps its existing typed
+mounted-player/enemy updates and their order outside the shared numeric core.

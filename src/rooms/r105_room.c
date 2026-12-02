@@ -1,4 +1,5 @@
 #include "r105_room.h"
+#include "../core/game_om_sub.h"
 #include "../core/game_enemy_ems.h"
 #include "../core/game_om_frame.h"
 #include "r100_counter_task.h"
@@ -43,17 +44,7 @@ static float gate_vector_add(float a,float b)
     return result;
 }
 
-static float gate_vector_mul(float a,float b)
-{
-    volatile float result=a*b;
-    return result;
-}
 
-static float gate_vector_div(float a,float b)
-{
-    volatile float result=a/b;
-    return result;
-}
 
 static float gate_float(const void *p)
 {
@@ -150,39 +141,10 @@ static gh_scene_status gate_set_reverse(gh_r105_room *state,gh_actor_model *mode
     int reverse,uint32_t *frontier)
 {
     uint8_t *work=state->work.pointer;
-    float base[3],raised[3],angles[3],turned[3],offset[3],rotation[3];
-    memcpy(base,work+0x70,sizeof(base));
-    memcpy(angles,work+0x80,sizeof(angles));
-    memcpy(offset,work+0x90,sizeof(offset));
-    memcpy(rotation,work+0xa0,sizeof(rotation));
-    for(unsigned i=0;i<3;++i){
-        if(!isfinite(base[i])||!isfinite(angles[i])||!isfinite(offset[i])||!isfinite(rotation[i])){
-            *frontier=0x1c7138;
-            return GH_SCENE_UNSUPPORTED;
-        }
-    }
-    fenv_t saved;
-    if(!gate_round(&saved)){
-        *frontier=0x1c7138;
-        return GH_SCENE_UNSUPPORTED;
-    }
-    for(unsigned i=0;i<3;++i){
-        raised[i]=gate_vector_add(base[i],offset[i]);
-        turned[i]=gate_vector_add(angles[i],rotation[i]);
-    }
-    if(fesetenv(&saved)){
-        *frontier=0x1c7138;
-        return GH_SCENE_UNSUPPORTED;
-    }
-    memcpy(work+0xb0,reverse?base:raised,sizeof(base));
-    memcpy(work+0xd0,reverse?raised:base,sizeof(base));
-    memcpy(work+0xc0,reverse?angles:turned,sizeof(angles));
-    memcpy(work+0xe0,reverse?turned:angles,sizeof(angles));
-    work[0]=0;
-    work[1]=(uint8_t)reverse;
-    put_word(work+0x130,word(work+(reverse?0x13c:0x138)));
-    put_word(work+0x134,word(work+(reverse?0x138:0x13c)));
-    gh_scene_status status=gate_translate(state,model,reverse?raised:base,0,frontier);
+    float initial[3];
+    const gh_actor_motion_status prepared=gh_om_sub_reverse_001c7ca0(work,0x170,reverse,initial,frontier);
+    if(prepared)return prepared==GH_ACTOR_MOTION_ARGUMENT?GH_SCENE_ARGUMENT:GH_SCENE_UNSUPPORTED;
+    gh_scene_status status=gate_translate(state,model,initial,0,frontier);
     if(status)return status;
     if(gh_actor_model_update_hierarchy_00149eb8(model,GH_STATIC_BINARY32_REFERENCE)){
         *frontier=model->frontier?model->frontier:0x149eb8;
@@ -360,95 +322,15 @@ static gh_scene_status step_timed_gate(gh_r105_room *state,gh_actor_model *model
        word(work+0x94)!=0x40c00000u||word(work+0x98)||
        word(work+0x130)!=0x3e4ccccdu||word(work+0x134)!=0x3e4ccccdu)
         return GH_SCENE_UNSUPPORTED;
-    float elapsed=gate_float(work+0x2c);
-    const float total=gate_float(work+0x30);
-    const float enemy_rate=gate_float(b->init->enemies+0x548);
-    if(!isfinite(elapsed)||!isfinite(total)||!isfinite(enemy_rate)||enemy_rate<=0||
-       !isfinite(b->work->canonical_rate574)||b->work->canonical_rate574<0)
-        return GH_SCENE_UNSUPPORTED;
-    fenv_t saved;
-    if(!gate_round(&saved))return GH_SCENE_UNSUPPORTED;
-    elapsed=gate_vector_add(elapsed,gate_vector_mul(enemy_rate,b->work->canonical_rate574));
-    if(!isfinite(elapsed)){
-        (void)fesetenv(&saved);
-        return GH_SCENE_UNSUPPORTED;
+    gh_om_sub_output output;
+    const gh_actor_motion_status evaluated=gh_om_sub_step_001c3fc0(work,0x170,
+        gate_float(b->init->enemies+0x548),b->work->canonical_rate574,b->random,&output,frontier);
+    if(evaluated)return evaluated==GH_ACTOR_MOTION_CALLEE?GH_SCENE_CALLEE:GH_SCENE_UNSUPPORTED;
+    for(unsigned i=0;i<output.count;i++){
+        const gh_scene_status status=gate_translate(state,model,output.value[i],output.relative[i],frontier);
+        if(status)return status;
     }
-    uint32_t raw,angular;
-    if(gh_game_mt_next_0030f348(b->random,&raw)||gh_game_mt_next_0030f348(b->random,&angular)){
-        (void)fesetenv(&saved);
-        *frontier=0x31d020;
-        return GH_SCENE_CALLEE;
-    }
-    const uint32_t jitter_bits=gh_frame_jitter_bits_0031d020_word(raw);
-    const float amp=gate_float(work+(elapsed<=gate_float(work+0x140)?0x148:
-        elapsed>gate_vector_add(total,-gate_float(work+0x144))?0x150:0x14c));
-    const float vibration=gate_vector_mul(0.01f,gate_vector_mul(gate_float(&jitter_bits),amp));
-    float start[3],base[3],extra[3]={0,vibration,0};
-    memcpy(start,work+0xd0,sizeof(start));
-    memcpy(base,work+0xb0,sizeof(base));
-    float accel=gate_float(work+0x34),coast=gate_float(work+0x38),decel=gate_float(work+0x3c);
-    if(!work[0]){
-        const float in=gate_float(work+0x130),out=gate_float(work+0x134);
-        const float sum=gate_vector_add(in,out);
-        const float rem=gate_vector_add(1,-sum);
-        const float ratio=gate_vector_div(rem,gate_vector_add(rem,gate_vector_mul(sum,0.5f)));
-        accel=gate_vector_mul(total,in);
-        decel=gate_vector_mul(total,out);
-        coast=gate_vector_add(total,-gate_vector_add(accel,decel));
-        memcpy(work+0x34,&accel,4);
-        memcpy(work+0x38,&coast,4);
-        memcpy(work+0x3c,&decel,4);
-        for(unsigned i=0;i<3;++i){
-            const float distance=gate_vector_add(base[i],-start[i]);
-            const float middle=gate_vector_mul(distance,ratio);
-            const float ramp=gate_vector_add(distance,-middle);
-            const float first=gate_vector_mul(ramp,gate_vector_div(in,sum));
-            const float last=gate_vector_add(ramp,-first);
-            const float acceleration=gate_vector_mul(first,gate_vector_div(2,gate_vector_mul(accel,accel)));
-            const float braking=gate_vector_mul(last,gate_vector_div(-2,gate_vector_mul(decel,decel)));
-            const float velocity=gate_vector_mul(middle,gate_vector_div(1,coast));
-            memcpy(work+0xf0+i*4,&acceleration,4);
-            memcpy(work+0x100+i*4,&braking,4);
-            memcpy(work+0x50+i*4,&velocity,4);
-        }
-        elapsed=1;
-        work[0]=1;
-    }
-    memcpy(work+0x2c,&elapsed,4);
-    const float coast_end=gate_vector_add(accel,coast);
-    if(work[0]==7){
-        *moving=0;
-        return fesetenv(&saved)?GH_SCENE_UNSUPPORTED:GH_SCENE_OK;
-    }
-    if(elapsed>gate_vector_add(coast_end,decel)){
-        work[0]=7;
-        if(fesetenv(&saved))return GH_SCENE_UNSUPPORTED;
-        *moving=0;
-        return gate_translate(state,model,base,0,frontier);
-    }
-    work[0]=(uint8_t)(elapsed<=accel?1:elapsed<=coast_end?3:5);
-    const float ramp_elapsed=work[0]==1?elapsed:accel;
-    const float ramp_sq=gate_vector_mul(gate_vector_mul(ramp_elapsed,ramp_elapsed),0.5f);
-    for(unsigned i=0;i<3;++i){
-        const float acceleration=gate_float(work+0xf0+i*4);
-        const float velocity=gate_float(work+0x50+i*4);
-        float shift=gate_vector_mul(acceleration,ramp_sq);
-        if(work[0]==3)
-            shift=gate_vector_add(shift,gate_vector_mul(velocity,gate_vector_add(elapsed,-accel)));
-        else if(work[0]==5){
-            const float time=gate_vector_add(elapsed,-coast_end);
-            shift=gate_vector_add(shift,gate_vector_mul(velocity,coast));
-            shift=gate_vector_add(shift,gate_vector_mul(velocity,time));
-            const float braking=gate_float(work+0x100+i*4);
-            shift=gate_vector_add(shift,gate_vector_mul(braking,gate_vector_mul(gate_vector_mul(time,time),0.5f)));
-        }
-        extra[i]=gate_vector_add(shift,extra[i]);
-    }
-    if(fesetenv(&saved))return GH_SCENE_UNSUPPORTED;
-    gh_scene_status status=gate_translate(state,model,start,0,frontier);
-    if(!status)status=gate_translate(state,model,extra,1,frontier);
-    *moving=1;
-    return status;
+    *moving=output.moving;return GH_SCENE_OK;
 }
 
 static gh_scene_status resolve_battle_gate(gh_r105_room *state,gh_actor_model **model,

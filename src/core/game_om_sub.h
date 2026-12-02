@@ -1,0 +1,29 @@
+#ifndef GH_GAME_OM_SUB_H
+#define GH_GAME_OM_SUB_H
+#include "game_actor_motion.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+#define GH_OM_SUB_BYTES 0x158u
+typedef struct {float value[2][3];uint8_t relative[2],count,moving;} gh_om_sub_output;
+typedef struct {
+ gh_actor_model *model;const uint8_t *root_identity;const gh_actor_part *part;
+ uint8_t *position,*angles,*record;size_t record_bytes;int32_t part_index;
+ uint32_t count,offset_bits[3],ramp_bits[2];float initial[3];uint8_t stage;
+} gh_om_sub_binding;
+/* Part>=0 selects its original D0 alias; -1 selects the model's F0 alias.
+ * Host ownership is retained semantically, never stored as guest pointers.
+ * Nonzero guest mount words remain unsupported; R105 retains its typed mount adapter. */
+gh_actor_motion_status gh_om_sub_init_position_001c6898(gh_om_sub_binding *,uint8_t *,size_t,
+ gh_actor_model *,int32_t,unsigned,const float[3],float,float,uint32_t *);
+gh_actor_motion_status gh_om_sub_apply_translation(gh_om_sub_binding *,const float[3],int,int,uint32_t *);
+gh_actor_motion_status gh_om_sub_vibration_001c7d50(uint8_t *,size_t,int,int,float,float,float,uint32_t *);
+/* Raw original numeric record only; native actor/part references stay typed. */
+gh_actor_motion_status gh_om_sub_reverse_001c7ca0(uint8_t *,size_t,int,float[3],uint32_t *);
+/* One evaluation commits its original MT and numeric record. Retain output
+ * across downstream retries; apply its ordered absolute/relative writes once. */
+gh_actor_motion_status gh_om_sub_step_001c3fc0(uint8_t *,size_t,float,float,gh_game_mt *,gh_om_sub_output *,uint32_t *);
+#ifdef __cplusplus
+}
+#endif
+#endif

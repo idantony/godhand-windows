@@ -6,6 +6,7 @@
 #include "game_om323.h"
 #include "game_om346.h"
 #include "game_om35d.h"
+#include "game_om_sub.h"
 #include "game_om324.h"
 #include "game_om310.h"
 #include "game_actor_model_nodes.h"
@@ -18,9 +19,10 @@
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*b=malloc(*n);C(b&&!gh_disc_read(d,i,0,b,*n));return b;}
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
+#include "om_sub_motion_fixture.inc"
 static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state*init,const gh_title_player_view*player){
  init->active_camera=NULL;gh_game_mt_seed_0030f2b0(&init->random,123);float one=1;memcpy(init->enemies+0x548,&one,4);unsigned count=0;
- for(size_t i=0;i<f->count;i++){gh_om_object*o=f->objects+i;if(o->source.type!=0x35d)continue;count++;gh_om35d_state*c=(gh_om35d_state*)o->initialization;uint8_t*p=o->view.bytes;float pos[3];memcpy(pos,o->view.alias_f0,12);pos[1]+=100;memcpy(player->alias_f0,pos,12);
+ for(size_t i=0;i<f->count;i++){gh_om_object*o=f->objects+i;if(o->source.type!=0x35d)continue;count++;gh_om35d_state*c=(gh_om35d_state*)o->initialization;check_sub_part0(&c->common.model);uint8_t*p=o->view.bytes;float pos[3];memcpy(pos,o->view.alias_f0,12);pos[1]+=100;memcpy(player->alias_f0,pos,12);
  gh_object_opacity_environment env={init,NULL,player,1};gh_om_frame_runtime runtime={.init=init,.canonical_rate=&one,.solids=c->common.bindings->solids};gh_om_frame_state state={0};gh_object_move_request q={.handle=o->handle,.original_entry=0x1aedb0,.actor=o->view};uint32_t pc=0;int rounding=fegetround(),flags=fetestexcept(FE_ALL_EXCEPT);gh_game_mt random=init->random;
  C(!gh_om_frame_bind_environment(&state,&env)&&!gh_om_frame_bind_runtime(&state,&runtime));gh_object_step_status e=gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);if(e)fprintf(stderr,"35D status%d pc%08X phase%u special%u\n",e,pc,state.phase,state.special_phase);C(!e&&state.complete&&p[0x2f6]==1&&!memcmp(&random,&init->random,sizeof(random)));C(fegetround()==rounding&&fetestexcept(FE_ALL_EXCEPT)==flags);C(w(p+0x5a8)==0x3f800000&&w(p+0x444)==0x3f800000);C(!memcmp(p+0x490,o->view.alias_f0,12));uint8_t before[0xb00];memcpy(before,p,sizeof(before));C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&!memcmp(before,p,sizeof(before)));C(!gh_om_frame_next_call(&state));p[0x2f5]=1;C(gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x1af630);p[0x2f5]=0;
  /* Genuine close-player branch consumes exactly one SAME MT word. */
@@ -45,9 +47,14 @@ static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state
  memcpy(p+0x984,&(uint16_t){1},2);
  C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&state.complete&&!(w(p+0x984)&0xffffu));
  C(!gh_om_frame_next_call(&state));
- for(unsigned retry=0;retry<2;retry++)C(gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x1c6898&&
-   p[0x2f6]==2&&!(w(p+0x984)&0xffffu)&&!p[0xaf0]&&!w(p+0xaf4)&&!memcmp(&expected,&init->random,sizeof(expected)));
- printf("PASS registered OM35D descriptor countdown3rooms/full3D boundary25,one decrement/idempotent/noMT,1->0 then strict1C6898 retry\n");
+ for(unsigned retry=0;retry<2;retry++){
+  C(gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x306528&&
+    state.om35d_activation_stage==4&&state.sub_motion.stage==2&&state.sub_motion.part_index==0&&
+    p[0x2f6]==2&&!(w(p+0x984)&0xffffu)&&!p[0xaf0]&&!w(p+0xaf4)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  C(w(p+0x9c0)==0x42a00000&&w(p+0xa24)==0x4019999a&&w(p+0xac0)==0x3e4ccccd&&!w(p+0xac4)&&p[0x993]==9);
+  if(!retry)memcpy(before,p,sizeof(before));else C(!memcmp(before,p,sizeof(before)));
+ }
+ printf("PASS registered OM35D descriptor countdown3rooms/full3D boundary25,one decrement/idempotent/noMT,1->0 then originalpart0/80/vibration/hitarea prefix, strictSetEffect4A retry\n");
  }C(count==1);
 }
 

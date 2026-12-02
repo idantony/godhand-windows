@@ -1,0 +1,226 @@
+/* Original cOmSub translational numeric service. Public MIT SubInit/cOmSub
+ * wrappers and the existing verified R1051C3FC0 path; original zero-ramp
+ * guards1C4418/4510. No actor lookup, invented trajectory or device work. */
+#include "game_om_sub.h"
+#include <math.h>
+#include <fenv.h>
+#include <string.h>
+static uint32_t word(const void*p){uint32_t v;memcpy(&v,p,4);return v;}
+static void put_word(void*p,uint32_t v){memcpy(p,&v,4);}
+static float gate_float(const void*p){float v;memcpy(&v,p,4);return v;}
+static float gate_vector_add(float a,float b){volatile float v=a+b;return v;}
+static float gate_vector_mul(float a,float b){volatile float v=a*b;return v;}
+static float gate_vector_div(float a,float b){volatile float v=a/b;return v;}
+static int gate_round(fenv_t *saved){if(fegetenv(saved))return 0;if(!fesetround(FE_TONEAREST))return 1;(void)fesetenv(saved);return 0;}
+
+gh_actor_motion_status gh_om_sub_reverse_001c7ca0(uint8_t *work,size_t bytes,int reverse,float initial[3],uint32_t *frontier)
+{
+ if(!work||bytes<GH_OM_SUB_BYTES||!initial||!frontier||(reverse!=0&&reverse!=1))return GH_ACTOR_MOTION_ARGUMENT;
+ *frontier=0x1c7138;
+ float base[3],raised[3],angles[3],turned[3],offset[3],rotation[3];
+ memcpy(base,work+0x70,12);memcpy(angles,work+0x80,12);memcpy(offset,work+0x90,12);memcpy(rotation,work+0xa0,12);
+ for(unsigned i=0;i<3;i++)if(!isfinite(base[i])||!isfinite(angles[i])||!isfinite(offset[i])||!isfinite(rotation[i]))return GH_ACTOR_MOTION_UNSUPPORTED;
+ fenv_t saved;if(!gate_round(&saved))return GH_ACTOR_MOTION_UNSUPPORTED;
+ for(unsigned i=0;i<3;i++){raised[i]=gate_vector_add(base[i],offset[i]);turned[i]=gate_vector_add(angles[i],rotation[i]);}
+ if(fesetenv(&saved))return GH_ACTOR_MOTION_UNSUPPORTED;
+ memcpy(work+0xb0,reverse?base:raised,12);memcpy(work+0xd0,reverse?raised:base,12);
+ memcpy(work+0xc0,reverse?angles:turned,12);memcpy(work+0xe0,reverse?turned:angles,12);
+ work[0]=0;work[1]=(uint8_t)reverse;
+ put_word(work+0x130,word(work+(reverse?0x13c:0x138)));put_word(work+0x134,word(work+(reverse?0x138:0x13c)));
+ memcpy(initial,reverse?raised:base,12);*frontier=0;return GH_ACTOR_MOTION_OK;
+}
+
+gh_actor_motion_status gh_om_sub_step_001c3fc0(uint8_t *work,size_t bytes,float enemy_rate,float canonical_rate,
+ gh_game_mt *random,gh_om_sub_output *output,uint32_t *frontier)
+{
+ if(!work||bytes<GH_OM_SUB_BYTES||!random||!output||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+ *output=(gh_om_sub_output){0};*frontier=0x1c3fc0;
+ const float in=gate_float(work+0x130),out=gate_float(work+0x134);
+ if(work[2]||work[3]!=9||work[0]>7||!isfinite(in)||!isfinite(out)||in<0||out<0||(double)in+(double)out>=1||
+    !isfinite(gate_float(work+0x30))||gate_float(work+0x30)<=0)return GH_ACTOR_MOTION_UNSUPPORTED;
+    float elapsed=gate_float(work+0x2c);
+    const float total=gate_float(work+0x30);
+    if(!isfinite(elapsed)||!isfinite(total)||!isfinite(enemy_rate)||enemy_rate<=0||
+       !isfinite(canonical_rate)||canonical_rate<0)
+        return GH_ACTOR_MOTION_UNSUPPORTED;
+    fenv_t saved;
+    if(!gate_round(&saved))return GH_ACTOR_MOTION_UNSUPPORTED;
+    elapsed=gate_vector_add(elapsed,gate_vector_mul(enemy_rate,canonical_rate));
+    if(!isfinite(elapsed)){
+        (void)fesetenv(&saved);
+        return GH_ACTOR_MOTION_UNSUPPORTED;
+    }
+    uint32_t raw,angular;
+    if(gh_game_mt_next_0030f348(random,&raw)||gh_game_mt_next_0030f348(random,&angular)){
+        (void)fesetenv(&saved);
+        *frontier=0x31d020;
+        return GH_ACTOR_MOTION_CALLEE;
+    }
+    const uint32_t jitter_bits=gh_frame_jitter_bits_0031d020_word(raw);
+    const float amp=gate_float(work+(elapsed<=gate_float(work+0x140)?0x148:
+        elapsed>gate_vector_add(total,-gate_float(work+0x144))?0x150:0x14c));
+    const float vibration=gate_vector_mul(0.01f,gate_vector_mul(gate_float(&jitter_bits),amp));
+    float start[3],base[3],extra[3]={0,vibration,0};
+    memcpy(start,work+0xd0,sizeof(start));
+    memcpy(base,work+0xb0,sizeof(base));
+    float accel=gate_float(work+0x34),coast=gate_float(work+0x38),decel=gate_float(work+0x3c);
+    if(!work[0]){
+        const float in=gate_float(work+0x130),out=gate_float(work+0x134);
+        const float sum=gate_vector_add(in,out);
+        const float rem=gate_vector_add(1,-sum);
+        const float ratio=gate_vector_div(rem,gate_vector_add(rem,gate_vector_mul(sum,0.5f)));
+        accel=gate_vector_mul(total,in);
+        decel=gate_vector_mul(total,out);
+        coast=gate_vector_add(total,-gate_vector_add(accel,decel));
+        memcpy(work+0x34,&accel,4);
+        memcpy(work+0x38,&coast,4);
+        memcpy(work+0x3c,&decel,4);
+        for(unsigned i=0;i<3;++i){
+            const float distance=gate_vector_add(base[i],-start[i]);
+            const float middle=gate_vector_mul(distance,ratio);
+            const float ramp=gate_vector_add(distance,-middle);
+            const float first=sum>0?gate_vector_mul(ramp,gate_vector_div(in,sum)):0;
+            const float last=gate_vector_add(ramp,-first);
+            const float acceleration=accel>0?gate_vector_mul(first,gate_vector_div(2,gate_vector_mul(accel,accel))):0;
+            const float braking=decel>0?gate_vector_mul(last,gate_vector_div(-2,gate_vector_mul(decel,decel))):0;
+            const float velocity=coast>0?gate_vector_mul(middle,gate_vector_div(1,coast)):0;
+            memcpy(work+0xf0+i*4,&acceleration,4);
+            memcpy(work+0x100+i*4,&braking,4);
+            memcpy(work+0x50+i*4,&velocity,4);
+        }
+        elapsed=1;
+        work[0]=1;
+    }
+    memcpy(work+0x2c,&elapsed,4);
+    const float coast_end=gate_vector_add(accel,coast);
+    if(work[0]==7){
+        output->moving=0;
+        if(fesetenv(&saved))return GH_ACTOR_MOTION_UNSUPPORTED;*frontier=0;return GH_ACTOR_MOTION_OK;
+    }
+    if(elapsed>gate_vector_add(coast_end,decel)){
+        work[0]=7;
+        if(fesetenv(&saved))return GH_ACTOR_MOTION_UNSUPPORTED;
+        output->count=1;output->moving=0;memcpy(output->value[0],base,12);
+        *frontier=0;return GH_ACTOR_MOTION_OK;
+    }
+    work[0]=(uint8_t)(elapsed<=accel?1:elapsed<=coast_end?3:5);
+    const float ramp_elapsed=work[0]==1?elapsed:accel;
+    const float ramp_sq=gate_vector_mul(gate_vector_mul(ramp_elapsed,ramp_elapsed),0.5f);
+    for(unsigned i=0;i<3;++i){
+        const float acceleration=gate_float(work+0xf0+i*4);
+        const float velocity=gate_float(work+0x50+i*4);
+        float shift=gate_vector_mul(acceleration,ramp_sq);
+        if(work[0]==3)
+            shift=gate_vector_add(shift,gate_vector_mul(velocity,gate_vector_add(elapsed,-accel)));
+        else if(work[0]==5){
+            const float time=gate_vector_add(elapsed,-coast_end);
+            shift=gate_vector_add(shift,gate_vector_mul(velocity,coast));
+            shift=gate_vector_add(shift,gate_vector_mul(velocity,time));
+            const float braking=gate_float(work+0x100+i*4);
+            shift=gate_vector_add(shift,gate_vector_mul(braking,gate_vector_mul(gate_vector_mul(time,time),0.5f)));
+        }
+        extra[i]=gate_vector_add(shift,extra[i]);
+    }
+    if(fesetenv(&saved))return GH_ACTOR_MOTION_UNSUPPORTED;
+    output->count=2;output->relative[1]=1;output->moving=1;
+    memcpy(output->value[0],start,12);memcpy(output->value[1],extra,12);
+    *frontier=0;return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status sub_target(gh_om_sub_binding *s,uint32_t *frontier)
+{
+ gh_actor_model *m=s->model;
+ if(!m||m->native_identity!=m||!m->bound||!m->parts_ready||!m->ready||
+    m->root.bytes!=s->root_identity||m->root.size<0x114)return GH_ACTOR_MOTION_ARGUMENT;
+ if(s->part_index>=0){
+  const gh_actor_part *part=NULL;
+  if(gh_actor_model_part_at(m,(unsigned)s->part_index,&part)||part!=s->part||
+     !part||!part->bytes||part->alias_d0!=s->position||part->bytes+0x100!=s->angles){
+   *frontier=0x14bfe0;return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+ }else if(s->part_index!=-1||m->root.alias_f0!=s->position||m->root.bytes+0x100!=s->angles)
+  return GH_ACTOR_MOTION_ARGUMENT;
+ return GH_ACTOR_MOTION_OK;
+}
+
+gh_actor_motion_status gh_om_sub_apply_translation(gh_om_sub_binding *s,const float value[3],
+ int relative,int refresh,uint32_t *frontier)
+{
+ if(!s||!value||!frontier||(relative!=0&&relative!=1))return GH_ACTOR_MOTION_ARGUMENT;
+ *frontier=0x1c7310;gh_actor_motion_status status=sub_target(s,frontier);if(status)return status;
+ /* Unknown guest mount words are not native object references. The R105
+  * adapter keeps its existing typed mounted actors outside this binding. */
+ if(!s->record||s->record_bytes<GH_OM_SUB_BYTES)return GH_ACTOR_MOTION_ARGUMENT;
+ for(unsigned offset=0x0c;offset<=0x28;offset+=4)if(word(s->record+offset))return GH_ACTOR_MOTION_UNSUPPORTED;
+ float position[3];memcpy(position,s->position,12);
+ for(unsigned i=0;i<3;i++)if(!isfinite(position[i])||!isfinite(value[i]))return GH_ACTOR_MOTION_UNSUPPORTED;
+ fenv_t saved;if(!gate_round(&saved))return GH_ACTOR_MOTION_UNSUPPORTED;
+ for(unsigned i=0;i<3;i++){
+  const float delta=relative?value[i]:gate_vector_add(value[i],-position[i]);
+  position[i]=gate_vector_add(position[i],delta);
+ }
+ if(fesetenv(&saved))return GH_ACTOR_MOTION_UNSUPPORTED;
+ memcpy(s->position,position,12);
+ if(refresh&&gh_actor_model_update_hierarchy_00149eb8(s->model,GH_STATIC_BINARY32_REFERENCE)){
+  *frontier=s->model->frontier?s->model->frontier:0x149eb8;return GH_ACTOR_MOTION_CALLEE;
+ }
+ *frontier=0;return GH_ACTOR_MOTION_OK;
+}
+
+gh_actor_motion_status gh_om_sub_init_position_001c6898(gh_om_sub_binding *s,uint8_t *record,size_t bytes,
+ gh_actor_model *model,int32_t part_index,unsigned count,const float offset[3],float in,float out,uint32_t *frontier)
+{
+ if(!s||!record||bytes<GH_OM_SUB_BYTES||!model||!offset||!frontier||!count||count>0x1000000u||
+    !isfinite(in)||!isfinite(out)||in<0||out<0||(double)in+(double)out>=1)return GH_ACTOR_MOTION_ARGUMENT;
+ for(unsigned i=0;i<3;i++)if(!isfinite(offset[i]))return GH_ACTOR_MOTION_ARGUMENT;
+ *frontier=0x1c6898;
+ if(s->stage){
+  if(s->model!=model||s->record!=record||s->record_bytes!=bytes||s->part_index!=part_index||s->count!=count||
+     memcmp(s->offset_bits,offset,12)||memcmp(s->ramp_bits,&in,4)||memcmp(s->ramp_bits+1,&out,4))return GH_ACTOR_MOTION_BUSY;
+  if(s->stage==2){*frontier=0;return GH_ACTOR_MOTION_OK;}
+ }else{
+  for(unsigned offset=0x0c;offset<=0x28;offset+=4)if(word(record+offset)){
+   *frontier=0x1c7310;return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  if(model->native_identity!=model||!model->bound||!model->parts_ready||!model->ready||
+     !model->root.bytes||model->root.size<0x114)return GH_ACTOR_MOTION_ARGUMENT;
+  gh_om_sub_binding binding={.model=model,.root_identity=model->root.bytes,.record=record,
+    .record_bytes=bytes,.part_index=part_index,.count=count};
+  if(part_index>=0){
+   if(gh_actor_model_part_at(model,(unsigned)part_index,&binding.part)||!binding.part||!binding.part->bytes){
+    *frontier=0x14bfe0;return GH_ACTOR_MOTION_UNSUPPORTED;
+   }
+   binding.position=binding.part->alias_d0;binding.angles=binding.part->bytes+0x100;
+  }else if(part_index==-1){binding.position=model->root.alias_f0;binding.angles=model->root.bytes+0x100;}
+  else return GH_ACTOR_MOTION_ARGUMENT;
+  if(!binding.position||sub_target(&binding,frontier))return GH_ACTOR_MOTION_ARGUMENT;
+  float base[3],angles[3];memcpy(base,binding.position,12);memcpy(angles,binding.angles,12);
+  for(unsigned i=0;i<3;i++)if(!isfinite(base[i])||!isfinite(angles[i]))return GH_ACTOR_MOTION_UNSUPPORTED;
+  memcpy(binding.offset_bits,offset,12);memcpy(binding.ramp_bits,&in,4);memcpy(binding.ramp_bits+1,&out,4);
+  /* MIT cOmSub_initMove1_pos/001C6968/SubInit_init. Opaque references+4/+8
+   * and+40 are represented by binding, not truncated native addresses. */
+  memcpy(record+0x70,base,12);memcpy(record+0x80,angles,12);
+  memcpy(record+0x90,offset,12);memcpy(record+0xa0,angles,12);
+  record[0]=0;record[2]=0;record[3]=1;
+  const float total=(float)count;memcpy(record+0x30,&total,4);
+  memcpy(record+0x130,&in,4);memcpy(record+0x134,&out,4);
+  memcpy(record+0x138,&in,4);memcpy(record+0x13c,&out,4);
+  gh_actor_motion_status status=gh_om_sub_reverse_001c7ca0(record,bytes,0,binding.initial,frontier);
+  if(status)return status;
+  binding.stage=1;*s=binding;
+ }
+ gh_actor_motion_status status=gh_om_sub_apply_translation(s,s->initial,0,1,frontier);
+ if(!status)s->stage=2;
+ return status;
+}
+
+gh_actor_motion_status gh_om_sub_vibration_001c7d50(uint8_t *record,size_t bytes,int first,int last,
+ float a,float b,float c,uint32_t *frontier)
+{
+ if(!record||bytes<GH_OM_SUB_BYTES||!frontier||first<0||last<0||first>0x1000000||last>0x1000000||
+    !isfinite(a)||!isfinite(b)||!isfinite(c))return GH_ACTOR_MOTION_ARGUMENT;
+ const float start=(float)first,end=(float)last;
+ record[3]|=8u;memcpy(record+0x140,&start,4);memcpy(record+0x144,&end,4);
+ memcpy(record+0x148,&a,4);memcpy(record+0x14c,&b,4);memcpy(record+0x150,&c,4);
+ *frontier=0;return GH_ACTOR_MOTION_OK;
+}
