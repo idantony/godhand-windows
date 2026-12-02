@@ -1635,7 +1635,18 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      override_bank==UINT32_MAX&&!cue&&direct_take_kind&&
      half(take+0x46)==s->pending_damage_kind&&(w(take+0x60)&1)&&!residual&&
      s->pending_damage==(int32_t)w(take+0x4c);
-   if(!registered_deflect&&!registered_em0a_take&&!ordinary_unarmed_take&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
+   /* 109928 splits the published EM02/EM03 Give3E power; the same
+    * original HP call consumes its immediate portion. Source AI may already
+    * have moved on, so authenticate the retained EMS source and Take only. */
+   const int ordinary_unarmed_fall=unarmed&&unarmed->work==b->work&&
+     unarmed->enemy_entry->b.init==b->init&&
+     (dependency==0x202||dependency==0x203)&&
+     unarmed->enemy_entry->request.dependency_kind==dependency&&
+     override_bank==UINT32_MAX&&!cue&&w(take+0x60)==3&&
+     take_power>0&&take_power<=INT32_MAX&&s->pending_damage_kind==0x3e&&
+     half(take+0x46)==0x3e&&residual==take_power/4u&&
+     s->pending_damage==(int32_t)(take_power-take_power/4u);
+   if(!registered_deflect&&!registered_em0a_take&&!ordinary_unarmed_take&&!ordinary_unarmed_fall&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
       !area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
       !em03_fall&&!arena_hit&&!em14_sphere&&!em0a_override&&!em0a_kick&&!em0a_reverse&&!em0a_wide&&
       !west_em0a_timed&&!west_em0a_reverse&&!west_em0a_face_kick&&

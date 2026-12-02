@@ -7934,6 +7934,9 @@ static int run_fixture(int argc,char **argv,int attack_effect)
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0x29,20,0x42,0,0xf6,0x3f800000,20,93));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,10,40,0x42,0,0xf5,0x3f800000,40,86));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,10,40,0x42,0,0xf5,0x3fc00000,60,80));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,4,2,60,0x3e,UINT32_MAX,0,0x3f800000,60,80));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,5,0,30,0x3e,UINT32_MAX,0,0x3f800000,30,90));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,4,2,60,0x3e,UINT32_MAX,0,0x3fc00000,90,69));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,2,15,0x3e,UINT32_MAX,0,0x3f800000,15,95));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0,20,0x3c,0,0xf6,0x3f800000,20,91));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0,20,0x37,0,0xf6,0x3f800000,20,91));

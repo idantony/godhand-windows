@@ -235,6 +235,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
         frame.frontier == 0x2cba48 && frame.damage_stage == 6 &&
         word(raw + 0x548) == (expected_hp<<16|100u) && probe.sounds == 1 &&
         word(raw + 0x160c)==retained);
+  CHECK(!memcmp(&random_before_damage,&init->random,sizeof(random_before_damage)));
   uint32_t heat_after = word(init->heat + 4);
   const uint16_t score_after=(uint16_t)word(bindings->entry.save.bytes+0x1c);
   if(deflect)CHECK(score_after==0&&!heat_after&&!memcmp(&random_before_damage,&init->random,sizeof(random_before_damage)));
