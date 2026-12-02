@@ -180,12 +180,16 @@ def run(args):
         checked(args.capture_frame > 0 and 1 <= args.capture_count <= 120, "invalid capture range")
         cmd.extend(["--qa-capture", str(trial / "screen.rgba"), "--qa-capture-frame",
                     str(args.capture_frame), "--qa-capture-count", str(args.capture_count)])
-    write(trial / "launch.json", dict(argv=cmd, exe_sha256=receipt["executable_sha256"],
+    recorded = dict(argv=cmd, exe_sha256=receipt["executable_sha256"],
           iso_sha256=timing["iso_sha256"], ffmpeg_sha256=timing["ffmpeg_sha256"],
           tape_sha256=launch["tape_sha256"], profile_before=cards, cpu_reference=str(ref),
-          build_receipt_sha256=cpu.digest(args.receipt), device_launch_sha256=cpu.digest(args.device_launch)))
+          build_receipt_sha256=cpu.digest(args.receipt), device_launch_sha256=cpu.digest(args.device_launch))
     baseline = cpu.watch.Baseline(ref / "stderr.log", args.from_tick, last, ignore_scene=True, raw_from_index=0)
     env = {k: v for k, v in os.environ.items() if not k.startswith("GODHAND_QA_")}
+    sound_exit_metadata = cpu.sound_exit_schedule.prepare(
+        ref, trial, launch, env, through_tick=last, extend=False)
+    recorded.update(sound_exit_metadata)
+    write(trial / "launch.json", recorded)
     stderr = trial / "stderr.log"
     with stderr.open("xb") as err, (trial / "stdout.log").open("xb") as out:
         child = subprocess.Popen(cmd, cwd=trial, stdin=subprocess.DEVNULL, stdout=out, stderr=err, env=env,
@@ -222,6 +226,9 @@ def run(args):
                   renderer_errors={k: summary[k] for k in ERROR_FIELDS}, profile_files_unchanged=len(cards),
                   trace_sha256=cpu.digest(stderr), cpu_trace_sha256=proof["trace_sha256"],
                   capture_files=images)
+    # Device replay requires the exact verified CPU terminal and exit, including
+    # the frontier attempt allowed by its last+1 cap, rather than a prefix.
+    result.update(cpu.sound_exit_schedule.verify(trial, sound_exit_metadata, complete=True))
     write(trial / "verification.json", result)
     print(f"{last} matched controller samples, {summary['scene_frames_presented']} Direct3D presentations")
 
