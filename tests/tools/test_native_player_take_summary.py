@@ -95,6 +95,14 @@ class NativePlayerTakeSummaryTests(unittest.TestCase):
         self.assertIsNone(player['source_stamp'])
         self.assertIsNone(player['source_dependency'])
 
+    def test_failed_sequence_effect_reports_only_the_current_readable_slot(self):
+        self.assertIsNone(self.record()['sequence_effect'])
+        self.assertEqual(self.record('effect')['sequence_effect'],
+                         dict(count=2, index=1, parameter=0x58, kind=0x10, mode=0xffffffff, selector=255, flags=7))
+        short = self.record('effect_outside')['sequence_effect']
+        self.assertEqual((short['index'], short['count']), (1, 2))
+        self.assertTrue(all(short[field] is None for field in ('parameter', 'kind', 'mode', 'selector', 'flags')))
+
     def test_success_and_no_frontier_are_silent_in_both_versions(self):
         for mode in ('ordinary', 'qa'):
             for case in ('success', 'no_pc'):

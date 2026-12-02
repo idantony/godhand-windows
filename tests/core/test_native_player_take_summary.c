@@ -26,6 +26,11 @@ int main(int argc,char **argv){
  if(!strcmp(argv[1],"not_pending"))s.damage_stage=3;
  if(!strcmp(argv[1],"bad_relation"))relation_status=GH_HITAREA_ARGUMENT;
  if(!strcmp(argv[1],"player_source"))fixture_source=&player.view;
+ if(!strcmp(argv[1],"effect")||!strcmp(argv[1],"effect_outside")){
+  s.stage=24;s.sequence_effect_index=1;P(p,0x3ae,uint16_t,2);
+  p[0x3bc]=0x58;p[0x3bd]=0x10;P(p,0x3c0,uint32_t,0xffffffff);p[0x3c4]=0xff;p[0x3c5]=7;
+  if(!strcmp(argv[1],"effect_outside"))player.view.size=0x3bc;
+ }
  uint8_t saved_p[sizeof(p)],saved_e[sizeof(e)],saved_h[sizeof(h)];memcpy(saved_p,p,sizeof(p));memcpy(saved_e,e,sizeof(e));memcpy(saved_h,h,sizeof(h));
  gh_game_player_frame expected=s;errno=123;
  if(!strcmp(argv[1],"success"))gh_player_take_frontier_emit(&s,0x12c0f8,0,"fixture",1590);

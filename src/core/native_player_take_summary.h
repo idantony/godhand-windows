@@ -67,6 +67,20 @@ static inline void gh_player_take_frontier_emit(const gh_game_player_frame *s,
         !source||!player?"null":source==player?"true":"false");
     gh_frontier_actor(&out,owner,0,0,0);
     gh_frontier_append(&out,",\"source\":");gh_frontier_actor(&out,source,0,0,enemy);
+    gh_frontier_append(&out,",\"sequence_effect\":");
+    if(s->stage==24&&player&&player->bytes&&player->size>=0x3b0){
+        uint16_t count;memcpy(&count,player->bytes+0x3ae,sizeof(count));
+        const unsigned index=s->sequence_effect_index;
+        const size_t row=0x3b0u+12u*index;
+        gh_frontier_append(&out,"{\"count\":%u,\"index\":%u",(unsigned)count,index);
+        const int known=count<=8&&index<count&&row+12u<=player->size;
+        gh_frontier_named_field(&out,player,"parameter",row,1,known);
+        gh_frontier_named_field(&out,player,"kind",row+1,1,known);
+        gh_frontier_named_field(&out,player,"mode",row+4,4,known);
+        gh_frontier_named_field(&out,player,"selector",row+8,1,known);
+        gh_frontier_named_field(&out,player,"flags",row+9,1,known);
+        gh_frontier_append(&out,"}");
+    }else gh_frontier_append(&out,"null");
     const gh_motion_sound_request *sound=&s->damage_sound_request;
     gh_frontier_append(&out,",\"sound\":{\"request_present\":%s,\"bank\":",sound->actor?"true":"false");
     if(sound->actor)gh_frontier_append(&out,"%d,\"program\":%d,\"argument7\":%u,\"argument8\":%u",
