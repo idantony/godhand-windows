@@ -100,7 +100,9 @@ int main(int argc,char **argv)
  CHECK(!gh_room_state_select_002bebc8(&prepare,0x102,0,&room_state));
  gh_heap *heap;
  gh_room_pools pools={0};
+ gh_room_pools unrelated_pool={0};
  CHECK(!gh_heap_create(16*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
+ CHECK(!gh_game_room_pools_initialize_002a5d80(&unrelated_pool,&room,heap));
  gh_stage_slots global_slots={0},room_slots={0};
  gh_game_objects *global,*local;
  CHECK(!gh_game_objects_create(&global_slots,0,&global)&&!gh_game_objects_create(&room_slots,1,&local));
@@ -161,6 +163,7 @@ int main(int argc,char **argv)
   gh_actor_model *model=NULL;
   CHECK(!gh_om_factory_model_at(&factory,object->handle,&model)&&model==&state->common.model);
   CHECK(model->part_count==6&&model->ready);
+  CHECK(!gh_om338_break_owner(&pools,&object->view));
   for(unsigned part=1;part<6;part++)CHECK((word(model->parts[part].bytes+0x154)&0x18)==0x18);
   const uint8_t *node;
   gh_collision_pair_shape box;
@@ -209,6 +212,11 @@ int main(int argc,char **argv)
    CHECK(!gh_om338_break_factory(&state->common.model));
    put_word((uint8_t *)actor+0x2f4,2);
    CHECK(gh_om338_break_factory(&state->common.model)==&factory);
+   gh_title_player_view copied_actor=object->view;
+   CHECK(gh_om338_break_owner(&pools,&object->view)==object);
+   CHECK(gh_om338_break_owner(&pools,&state->common.model.root)==object);
+   CHECK(!gh_om338_break_owner(&pools,&copied_actor));
+   CHECK(!gh_om338_break_owner(&unrelated_pool,&object->view));
    gh_actor_model copied_model=state->common.model;
    CHECK(!gh_om338_break_factory(&copied_model));
    CHECK(!gh_om_frame_next_call(&frame)&&!gh_om_frame_bind_runtime(&frame,&runtime));
@@ -267,6 +275,7 @@ int main(int argc,char **argv)
 
   }
  }
+ CHECK(!gh_om338_break_owner(&pools,&factory.objects[1].view));
  static const struct {
   const char *path;
   uint16_t kind;
@@ -345,6 +354,7 @@ int main(int argc,char **argv)
        !gh_scene_actors_reset_0012e800(&tables)&&!gh_collision_pairs_release(&pairs));
  gh_game_objects_destroy(local);
  gh_game_objects_destroy(global);
+ CHECK(!gh_game_room_pools_release(&unrelated_pool));
  CHECK(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  for(size_t i=0;i<sizeof(prop_resource)/sizeof(prop_resource[0]);i++)free(prop_resource[i]);
  free(hitareas);free(resource);free(room_data);free(elf);gh_disc_close(disc);

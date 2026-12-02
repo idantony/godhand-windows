@@ -3063,26 +3063,50 @@ gh_object_step_status gh_om_factory_model_at(const gh_om_factory*f,uint32_t hand
  *out=&c->model;return GH_OBJSTEP_OK;
 }
 
-/* The positional effect and attached voice borrow the same live OMS instance. */
-const gh_om_factory *gh_om338_break_factory(const gh_actor_model *model)
+/* Resolve only canonical actor descriptors backed by a registered OMS338.
+ * Both the factory view and its model's real root view are accepted; a copied
+ * descriptor with identical fields is not an owner identity. */
+static const gh_room_object_binding *om338_break_binding(const gh_room_pools *pools,
+ const gh_title_player_view *actor,const gh_actor_model *expected_model)
 {
- if(!model||model->native_identity!=model||!model->ready||!model->parts_ready||
-    !model->work||model->work->room!=0x102||!model->root.bytes||model->root.size!=GH_OM338_BYTES||
-    model->root.original_vtable214!=0x426180||word(model->root.bytes+0x214)!=0x426180||
-    half(model->root.bytes+0x2fe)!=0x338||model->root.bytes[0x2f4]!=2)return NULL;
- const gh_room_pools *pools=model->pools;
- if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return NULL;
+ if(!pools||!actor||!pools->initialized||!pools->objects||
+    pools->object_slots>pools->object_capacity)return NULL;
  for(size_t i=0;i<pools->object_slots;i++){
   const gh_room_object_binding *binding=pools->objects+i;
   if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->object||!binding->owner)continue;
   const gh_om_object *object=binding->object;
-  if(object->view.bytes!=model->root.bytes)continue;
+  if(object->source.type!=0x338||!object->source.bytes||object->runtime_created||
+     !object->registered||object->stage!=7||object->handle!=binding->handle||
+     object->view.size!=GH_OM338_BYTES||object->view.original_vtable214!=0x426180||
+     !object->view.bytes||word(object->view.bytes+0x214)!=0x426180||
+     half(object->view.bytes+0x2fe)!=0x338||object->view.bytes[0x2f4]!=2)continue;
   gh_actor_model *canonical=NULL;
-  if(object->source.type==0x338&&object->source.bytes&&!object->runtime_created&&object->stage==7&&
-     object->handle==binding->handle&&!gh_om_factory_model_at(binding->owner,binding->handle,&canonical)&&
-     canonical==model)return binding->owner;
+  if(gh_om_factory_model_at(binding->owner,binding->handle,&canonical)||
+     canonical->native_identity!=canonical||!canonical->ready||!canonical->parts_ready||
+     !canonical->work||canonical->work->room!=0x102||canonical->pools!=pools||
+     canonical->root.bytes!=object->view.bytes||canonical->root.size!=GH_OM338_BYTES||
+     canonical->root.original_vtable214!=0x426180||word(canonical->root.bytes+0x214)!=0x426180||
+     half(canonical->root.bytes+0x2fe)!=0x338||canonical->root.bytes[0x2f4]!=2||
+     (actor!=&object->view&&actor!=&canonical->root)||
+     (expected_model&&canonical!=expected_model))continue;
+  return binding;
  }
  return NULL;
+}
+
+const gh_om_object *gh_om338_break_owner(const gh_room_pools *pools,
+ const gh_title_player_view *actor)
+{
+ const gh_room_object_binding *binding=om338_break_binding(pools,actor,NULL);
+ return binding?binding->object:NULL;
+}
+
+/* The positional effect and attached voice borrow the same live OMS instance. */
+const gh_om_factory *gh_om338_break_factory(const gh_actor_model *model)
+{
+ if(!model||model->native_identity!=model||!model->pools)return NULL;
+ const gh_room_object_binding *binding=om338_break_binding(model->pools,&model->root,model);
+ return binding?binding->owner:NULL;
 }
 
 gh_object_step_status gh_om_frame_bind_runtime(gh_om_frame_state*s,const gh_om_frame_runtime*b){
