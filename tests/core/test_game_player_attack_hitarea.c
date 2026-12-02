@@ -129,6 +129,19 @@ int main(int argc,char**argv){C(argc==3);context c={0};FILE*f=fopen(argv[2],"rb"
   }
  }
  C(side_cases==146);
+ /* The 10AE28 shape consumes both Heat and wake-up strikes in either slot. */
+ for(unsigned side=0;side<2;++side){
+  actor[0x3ac]=(uint8_t)(1u<<side);actor[0x1684]=(uint8_t)side;
+  put(actor+0x1660+4*side,0x17);put(actor+0x1668+4*side,side?5:10);
+  put(actor+0x1670+4*side,0x2a);put(actor+0x1610,0x3f800000u);
+  C(!gh_player_attack_hitarea_0010a438(&player.view,tail.give_objects,&frontier));
+  C((w(box.record)&2)&&!w(box.record+0x130)&&!w(box.record+0x134)&&!w(box.record+0x138));
+  C(w(box.record+0x1f0)==0x40000000&&w(box.record+0x1f4)==0x40000000&&
+    w(box.record+0x1f8)==0x40000000&&w(tail.give_objects[4].bytes+0x4c)==(side?5u:10u));
+  C(!w(tail.give_objects[4].bytes+0x10)&&!w(tail.give_objects[4].bytes+0x14)&&
+    !w(tail.give_objects[4].bytes+0x18));
+  C(!gh_hitarea_object_set_active_001fd668(&tail.give_objects[4],0,&frontier));
+ }
  memcpy(actor+0x1660,saved_attack,sizeof(saved_attack));
  actor[0x3ac]=3;
  put(actor+0x5e8,0);put(actor+0x1668,3);put(actor+0x1670,7);
