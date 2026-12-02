@@ -6802,7 +6802,8 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
     const int r101=work->room==0x101&&p[0x1650]==6&&
         ((dependency==0x200&&(stamp==0x16||stamp==0x18))||
          (dependency==0x202&&stamp==0x27)||(dependency==0x203&&stamp==0x20)||arena_em27);
-    const int em0a=r102_gate_em0a(work,p);
+    const int em0a=r102_gate_em0a(work,p)||(half(p+0x2f4)==0x6900&&p[0x2f7]==1&&
+        gh_actor_motion_registered_em0a_resource(&motion->b));
     const int em03=r102_em03_stamp8(work,p);
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,work->room);
     const int arena_em0a=r103_arena_em0a(&enemy->entry);
