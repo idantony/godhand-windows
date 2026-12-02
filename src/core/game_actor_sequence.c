@@ -47,15 +47,16 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       data!=resource->bytes||n!=resource->size)return 0;
    /* Original 129718 binds EM00 row520 for selector2, or EM03 row808
     * for selector3/11C608. Authenticate the retained resource, not PL00 MD.
-    * Only the observed initial long-grab CF record is admitted here; later
-    * phases and other commands retain their existing boundary. */
+    * The observed initial CF and subsequent phase3 row7F8/0A records
+    * retain their original command, row and index; other commands remain bounded. */
    const int short_grab=entry->request.dependency_kind==0x200&&
       w(m->root.bytes+0x2f4)==0x00010a01;
    const int long_grab=gh_enemy_entry_model_is_default_counter(owner)&&
       entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
-      !w(owner->root.bytes+0x6ec)&&w(m->root.bytes+0x2f4)==0x00010b01&&
-      r->bank==0&&r->program==0xcf&&s->sequence_index==0;
-   const size_t row=short_grab?0x520:0x808;
+      !w(owner->root.bytes+0x6ec)&&!r->bank&&s->sequence_index==0&&
+      ((w(m->root.bytes+0x2f4)==0x00010b01&&r->program==0xcf)||
+       (w(m->root.bytes+0x2f4)==0x00030b01&&r->program==0x0a));
+   const size_t row=short_grab?0x520:m->root.bytes[0x2f6]==3?0x7f8:0x808;
    if((!short_grab&&!long_grab)||!span(resource->file_extent,row,8)||
       s->motion.offset!=w(data+row)||s->sequence_offset!=w(data+row+4)||
       s->start_frame_bits||s->flags||s->blend_frames)return 0;
