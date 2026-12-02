@@ -3052,6 +3052,10 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          ((half(p+0x2f4)==0x2100||r104_square_brace_is_exposed(p))&&r104_player_punch(enemy,p,effect)));
     const int stamp8_square=r100_stamp8_square_post(enemy,p,body);
     const int body_collateral=effect==0x2e&&gh_enemy_r102_body_collateral_take(enemy);
+    const gh_title_player_view *amplified_source=NULL;
+    const int registered_amplified=effect==0x12&&
+        !gh_hitarea_object_last_hit_actor(body,&amplified_source)&&
+        r102_amplified_player_post(enemy,body,amplified_source);
     if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !body_collateral && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !room_unarmed_punch(enemy, p, effect) &&
          !em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
@@ -3059,7 +3063,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         (amplified && !ceramic && !grenade && !shockwave && !heat_contact && !back_circle && !boss_square && !r104_punch &&
          !r101_key_carrier_punch(enemy,p,effect) &&
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,effect)) && !r101_side_arena_punch(enemy,p,effect) &&
-         !(triangle && (r102_amplified_player_post(enemy,body,source)||r200_em02_triangle_recoil(enemy,p)||r100_amplified_triangle_receiver(enemy,p) ||
+         !(triangle && (registered_amplified||r200_em02_triangle_recoil(enemy,p)||r100_amplified_triangle_receiver(enemy,p) ||
         r104_amplified_triangle_fall(enemy,p) || r103_first_wave_em00(enemy) || r103_arena_em0a(enemy,p) || r103_boss_player_strike_target(enemy,p))) &&
          !r102_close_em00_punch(enemy, p, effect) && !r102_stamp2_punch(enemy, p, effect)))
         return stop(frontier, 0x208f34);
