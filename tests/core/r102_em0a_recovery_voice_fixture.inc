@@ -101,3 +101,61 @@ static void check_r102_em0a_6b_recovery_voice(gh_audio_registry *registry,gh_dis
     }
     puts("PASS EM0A original6C/6B host sample equivalence, twelve negative sources/state, duplicate and failed endpoint retry");
 }
+
+/* Consumer fixture with a genuinely registered EM02-model/EM0A-bank owner.
+ * It does not claim to execute the charge producer. */
+static void check_r102_em0a_charge_start_voice(gh_audio_registry *registry,gh_disc *disc,
+    gh_sound_control *control,const void *elf,size_t elf_bytes)
+{
+    size_t rn,en;uint8_t *room=read_asset(disc,"st1/r102.dat",&rn);
+    uint8_t *resource=read_asset(disc,"em/em02.dat",&en);gh_bundle bundle;
+    CHECK(!gh_bundle_open(room,rn,&bundle));gh_heap *heap;gh_room_pools pools={0};
+    CHECK(!gh_heap_create(32*1024*1024,&heap));
+    CHECK(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));
+    gh_enemy_entry *entry=calloc(1,sizeof(*entry));
+    gh_game_init_state *init=calloc(1,sizeof(*init));CHECK(entry&&init);
+    gh_game_init_state_initialize(init);CHECK(!gh_game_enemy_reset_00290230(init));
+    gh_boot_work work={.room=0x102};int present;uint32_t fog=0,pc;
+    CHECK(!gh_enemy202_allocate_003130e0(&entry->object,heap,&work,&present)&&present);
+    uint8_t *actor=entry->object.view.bytes;
+    entry->b=(gh_enemy_entry_bindings){.init=init,.pools=&pools,.work=&work};
+    entry->request=(gh_enemy_request){.object_kind=0x202,.dependency_kind=0x20a,.entry_number=2};
+    entry->resource=(gh_object_view){.bytes=resource,.size=en,.file_extent=en,.file_extent_known=1,.kind=0x202};
+    memcpy(actor+0x564,&(uint32_t){0x20a},4);memcpy(actor+0x2fe,&(uint16_t){0x202},2);
+    memcpy(actor+0x640,&(uint16_t){2},2);actor[0x1650]=5;
+    CHECK(!gh_enemy_model_initialize_00208268(&entry->initialize.model,&entry->object.view,
+        &entry->resource,&work,&pools,heap,&fog,GH_STATIC_BINARY32_REFERENCE,&present)&&present);
+    gh_actor_model *model=&entry->initialize.model.model;model->enemy_entry=entry;
+    CHECK(!gh_room_object_register(&pools,&entry->object,entry,GH_ROOM_OBJECT_ENEMY,9,&entry->handle));
+    entry->slot=0;CHECK(!gh_enemy_manager_insert_00290048(init,0,&entry->object,0,&pc));
+    entry->published=1;entry->stage=1; /* Own the manually constructed consumer prefix for cleanup. */
+    CHECK(gh_enemy_entry_model_is_registered(model));
+    memcpy(actor+0x548,&(uint32_t){148u<<16|148u},4);
+    memcpy(actor+0x5a8,&(float){1},4);memcpy(model->root.alias_f0,(float[]){3,0,0,1},16);
+    for(unsigned test=0;test<5;++test){
+        memcpy(actor+0x2f4,&(uint32_t){0x00011a00},4);entry->published=1;
+        if(test==1)actor[0x2f6]=0;
+        if(test==2)actor[0x2f6]=2;
+        if(test==3)actor[0x2f7]=1;
+        if(test==4)entry->published=0;
+        gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
+        CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));uint32_t handle=0;
+        const unsigned before=transport.count;
+        gh_voice_status status=gh_se_voice_request_attached(voices,model,&handle,model,-1,8,6,0,0,
+            attached_sequence_probe,NULL,NULL,NULL,&handle);
+        if(!status&&handle)status=gh_sound_control_flush_se_002ca5d8(control,voices);
+        if(test)CHECK(status==GH_VOICE_UNSUPPORTED&&transport.count==before);
+        else{
+            CHECK(!status&&handle&&transport.count==before+1);
+            gh_se_voice_info info=voice_info(voices,handle);
+            CHECK(info.bank==8&&info.program==6&&info.sample_slot==5&&info.rate==11025&&
+                info.adsr1==0x80ff&&info.adsr2==0x5fcb&&info.native_voice);
+        }
+        gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
+    }
+    entry->published=1;
+    CHECK(!gh_enemy_entry_abort_prefix(entry));free(entry);free(init);
+    CHECK(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
+    free(resource);free(room);
+    puts("PASS R102 registered charge1A00 program6, original EM0A slot5 and four phase/owner negatives");
+}

@@ -34,8 +34,53 @@ static void em27_distance_draw_boundary(void)
     }
 }
 
+static void charge_sequence_rows(void)
+{
+ /* User ELF: 2241B4/2241D0, 438440 jump table, 224420, 2248D8. */
+ static const unsigned phases[]={0,2,4};
+ static const size_t motion[]={0x950,0x95c,0x96c};
+ static const size_t em0a_sequence[]={0x960,0x960,0x964,0x964,0x968};
+ static const unsigned ignored_heat[]={0,6,~0u};
+ for(unsigned dep_index=0;dep_index<2;++dep_index){
+  const unsigned dep=dep_index?0x250:0x20a;
+  for(unsigned phase=0;phase<3;++phase){
+   for(unsigned heat=1;heat<=5;++heat){
+    size_t m=0xa5a5,s=0x5a5a;
+    const size_t expected=phase==0?(dep_index?0x958:0x954):
+        phase==2?0x970:dep_index?0x968:em0a_sequence[heat-1];
+    C(gh_enemy_charge_sequence_00224090(dep,phases[phase],heat,&m,&s)==0);
+    C(m==motion[phase]&&s==expected);
+   }
+   for(unsigned i=0;i<sizeof(ignored_heat)/sizeof(*ignored_heat);++i){
+    size_t m=0xa5a5,s=0x5a5a;
+    const int rejected=!dep_index&&phase==1;
+    C(gh_enemy_charge_sequence_00224090(dep,phases[phase],ignored_heat[i],&m,&s)==
+        (rejected?-1:0));
+    if(rejected)C(m==0xa5a5&&s==0x5a5a);
+    else C(m==motion[phase]&&s==(phase==0?(dep_index?0x958:0x954):
+        phase==2?0x970:0x968));
+   }
+  }
+ }
+ static const unsigned invalid_deps[]={0,0x209,0x20b,0x245,0x24f,0x251,0x260,~0u};
+ for(unsigned i=0;i<sizeof(invalid_deps)/sizeof(*invalid_deps);++i){
+  size_t m=0xa5a5,s=0x5a5a;
+  C(gh_enemy_charge_sequence_00224090(invalid_deps[i],2,1,&m,&s)==-1);
+  C(m==0xa5a5&&s==0x5a5a);
+ }
+ static const unsigned invalid_phases[]={1,3,5,6,~0u};
+ for(unsigned dep_index=0;dep_index<2;++dep_index)
+  for(unsigned i=0;i<sizeof(invalid_phases)/sizeof(*invalid_phases);++i){
+   size_t m=0xa5a5,s=0x5a5a;
+   C(gh_enemy_charge_sequence_00224090(dep_index?0x250:0x20a,
+       invalid_phases[i],1,&m,&s)==-1);
+   C(m==0xa5a5&&s==0x5a5a);
+  }
+}
+
 int main(void)
 {
+ charge_sequence_rows();
  recovery_26f120_fixture();
  em27_distance_draw_boundary();
  const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
