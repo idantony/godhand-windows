@@ -24,7 +24,7 @@ def read_plan(path, destination):
     routes = []
     names = set()
     for row in rows:
-        if not isinstance(row, dict) or row.keys() - {'name', 'reference', 'through_tick'}:
+        if not isinstance(row, dict) or row.keys() - {'name', 'reference', 'through_tick', 'sound_exit_reference'}:
             raise ValueError('unexpected route plan fields')
         name = row.get('name')
         if (not isinstance(name, str) or not re.fullmatch(r'[a-z][a-z0-9-]{0,63}', name)
@@ -39,13 +39,39 @@ def read_plan(path, destination):
         argv = launch.get('command', launch.get('argv'))
         mode = argv[5] if isinstance(argv, list) and len(argv) >= 7 else None
         through = row.get('through_tick')
+        donor = None
+        if 'sound_exit_reference' in row:
+            if (mode != '--pad-tape' or not isinstance(row['sound_exit_reference'], str)
+                    or not row['sound_exit_reference'].strip()):
+                raise ValueError(f'{name}: sound_exit_reference requires an R100 recording')
+            donor = (path.parent / row['sound_exit_reference']).resolve()
+            if destination == donor or donor in destination.parents:
+                raise ValueError('destination overlaps an audio recording')
         if mode == '--raw-r200-tape':
             if type(through) is not int or through <= 0:
                 raise ValueError(f'{name}: set through_tick for the exact raw/state prefix')
         elif mode != '--pad-tape' or 'through_tick' in row:
             raise ValueError(f'{name}: expected a physical-pad recording, with through_tick only for raw tapes')
-        routes.append((name, reference, mode, through))
+        routes.append((name, reference, mode, through, donor))
     return routes
+
+
+def checked_audio_waits(launch, verification, donor):
+    waits = verification.get('sound_exit_waits')
+    if donor is not None:
+        source = launch.get('sound_exit_reference') or {}
+        if not source.get('reference') or Path(source['reference']).resolve() != donor:
+            raise ValueError('audio exit reference differs from the route plan')
+        if 'sound_exit_schedule' not in launch:
+            raise ValueError('audio exit reference produced no pinned waits')
+    if 'sound_exit_schedule' in launch:
+        count = launch['sound_exit_polls']
+        if (type(count) is not int or count <= 0 or not isinstance(waits, dict)
+                or waits.get('matched') != count or type(waits.get('extra')) is not int
+                or waits['extra'] < 0 or waits.get('observed') != count + waits['extra']
+                or waits.get('status') != ('extended' if waits['extra'] else 'matched')):
+            raise ValueError('pinned audio exit waits did not match the recording')
+    return {'sound_exit_waits': waits} if waits is not None else {}
 
 
 def check_prefix(mode, through, launch, verification, comparison, executable):
@@ -76,12 +102,14 @@ def check_prefix(mode, through, launch, verification, comparison, executable):
 
 
 def run_route(route, destination, receipt, executable):
-    name, reference, mode, through = route
+    name, reference, mode, through, donor = route
     trial = destination / name
     command = [sys.executable, '-B', str(RAW if through is not None else R100),
                '--reference', str(reference), '--receipt', str(receipt), '--destination', str(trial)]
     command += (['--from-tick', '1', '--through-tick', str(through)] if through is not None
                 else ['--match-movie-polls'])
+    if donor is not None:
+        command += ['--sound-exit-reference', str(donor)]
     result = dict(name=name, reference=str(reference), command=command, passed=False)
     try:
         with (destination / (name + '.log')).open('xb') as log:
@@ -92,8 +120,10 @@ def run_route(route, destination, receipt, executable):
         comparison_path = trial / 'comparison.json'
         if runner.digest(comparison_path) != verification['comparison_sha256']:
             raise ValueError('comparison digest differs from verification')
-        result.update(check_prefix(mode, through, runner.read(trial / 'launch.json'), verification,
+        launch = runner.read(trial / 'launch.json')
+        result.update(check_prefix(mode, through, launch, verification,
                                    runner.read(comparison_path), executable))
+        result.update(checked_audio_waits(launch, verification, donor))
         result.update(passed=True, verification_sha256=runner.digest(trial / 'verification.json'))
     except (KeyError, TypeError, ValueError, OSError) as error:
         result['error'] = str(error)
@@ -103,7 +133,8 @@ def run_route(route, destination, receipt, executable):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--plan', required=True, type=Path,
-                        help='JSON array of name and reference, with through_tick for raw recordings')
+                        help='JSON array of name and reference, with through_tick for raw recordings '
+                             'or optional sound_exit_reference for R100 pad recordings')
     parser.add_argument('--receipt', required=True, type=Path, help='archived startup-cpu-qa link receipt')
     parser.add_argument('--destination', required=True, type=Path, help='fresh result directory')
     parser.add_argument('--jobs', type=int, choices=range(1, 5), default=2)

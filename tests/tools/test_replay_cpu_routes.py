@@ -1,5 +1,7 @@
 import importlib.util
+import json
 from pathlib import Path
+import tempfile
 import unittest
 
 
@@ -44,6 +46,40 @@ class TestCpuRouteAcceptance(unittest.TestCase):
         self.launch['input_sha256']['probe.exe'] = 'other'
         with self.assertRaisesRegex(ValueError, 'identity'):
             self.check_moves()
+
+    def test_plan_resolves_audio_reference_only_for_absent_card_routes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve()
+            recording = base / 'recording'
+            recording.mkdir()
+            source = recording / 'launch.json'
+            plan = base / 'routes.json'
+            row = dict(name='west', reference='recording', sound_exit_reference='audio')
+            plan.write_text(json.dumps([row]), encoding='utf-8')
+            source.write_text(json.dumps({'command': ['exe', 'a', 'b', 'c', 'd', '--pad-tape', 'f']}))
+            self.assertEqual(routes.read_plan(plan, base / 'results')[0][4], base / 'audio')
+            with self.assertRaisesRegex(ValueError, 'overlaps an audio recording'):
+                routes.read_plan(plan, base / 'audio' / 'results')
+            source.write_text(json.dumps({'argv': ['exe', 'a', 'b', 'c', 'd', '--raw-r200-tape', 'f']}))
+            with self.assertRaisesRegex(ValueError, 'R100 recording'):
+                routes.read_plan(plan, base / 'results')
+
+    def test_matrix_reports_only_the_measured_audio_prefix_as_matched(self):
+        donor = Path('audio').resolve()
+        launch = dict(sound_exit_reference={'reference': str(donor)}, sound_exit_schedule='waits',
+                      sound_exit_polls=13)
+        report = dict(status='extended', matched=13, extra=2, observed=15)
+        self.assertEqual(routes.checked_audio_waits(launch, {'sound_exit_waits': report}, donor),
+                         {'sound_exit_waits': report})
+        with self.assertRaisesRegex(ValueError, 'differs'):
+            routes.checked_audio_waits(launch, {'sound_exit_waits': report}, donor.parent)
+        for update in ({'matched': 12}, {'observed': 14}, {'status': 'matched'}, {'extra': -1}):
+            with self.subTest(update=update), self.assertRaisesRegex(ValueError, 'did not match'):
+                routes.checked_audio_waits(launch, {'sound_exit_waits': dict(report, **update)}, donor)
+        with self.assertRaisesRegex(ValueError, 'no pinned waits'):
+            routes.checked_audio_waits({'sound_exit_reference': {'reference': str(donor)}}, {}, donor)
+        observed = {'sound_exit_waits': {'status': 'observed', 'observed': 4}}
+        self.assertEqual(routes.checked_audio_waits({}, observed, None), observed)
 
     def test_raw_partial_or_ignored_fields_fail(self):
         comparison = dict(status='matched', from_tick=1, through_tick=3, matched={'raw': 3, 'state': 3},
