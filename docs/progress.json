@@ -1,8 +1,26 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T17:32:44Z",
-  "stage": "west-follow-up-and-r102-rocker",
+  "verified_utc": "2026-12-02T17:51:32Z",
+  "stage": "west-recovery-and-r102-evade",
   "playable": false,
+  "west_recovery_and_r102_evade": {
+    "tested_cpu_runtime": "5f33ca1a68dc0e7583be18c5f6d484ede0319bc0",
+    "matched_cpu_routes": 4,
+    "west_player_updates": 3823,
+    "west_hp_after_contact": [[5016, 21], [5450, 12]],
+    "west_em03_resumed_movement_tick": 5513,
+    "west_terminal_tick": 5629,
+    "west_frontier": "002CBF78",
+    "west_registered_defeats": 3,
+    "west_live_enemies": 7,
+    "alternate_west_player_updates": 2710,
+    "r102_matching_raw_inputs_and_states": 3412,
+    "r102_frontier": "002CBF78",
+    "r101_continue_matching_raw_inputs_and_states": 4794,
+    "r101_measured_exit_polls_matched": 34,
+    "native_tests_runtime": "d2e2401afadb1f8d65e06a6a5709e2dabe4ebce2",
+    "native_tests_passed": 427
+  },
   "west_follow_up_and_r102_rocker": {
     "tested_runtime": "55224bf15371fb0c0e68135e5a5a8b7ce542412a",
     "matched_cpu_routes": 4,

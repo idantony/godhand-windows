@@ -6,6 +6,22 @@ See [progress.json](progress.json) for the latest verified, machine-readable sta
 
 ## Empty-card west fight and R102 / 空卡西街战斗与 R102
 
+Build `5f33ca1` reproduced four controller recordings on one CPU executable.
+On the west street it matched 3,823 player updates. Gene's HP dropped to 21
+at tick 5016 and to 12 at 5450. The registered EM03 opponent resumed movement
+at 5513. The run stopped at a sound request at 5629 with three defeats and
+seven enemies alive. The alternate street recording matched 2,710 updates.
+R102 matched 3,412 inputs and states and reached the sound request after the
+forward evade. R101 matched 4,794 inputs and states on Continue, including
+34 measured sound-exit polls. Build `d2e2401` passed 427 native tests.
+
+整合版本 `5f33ca1` 用同一 CPU 程序复现四段手柄录像。西街对齐了 3,823 次玩家更新。
+Gene 在第 5016 步受击后剩 21 HP，在第 5450 步剩 12 HP。EM03 敌人在第 5513 步恢复
+移动，游戏在第 5629 步的音效请求处停下。此时已击倒 3 名，仍有 7 名敌人存活。
+另一条西街路线对齐 2,710 次玩家更新。R102 对齐 3,412 步输入和状态，已走到向前闪避以后的
+音效请求。R101 续关对齐 4,794 步，并复现了退场音频的 34 次等待。版本 `d2e2401`
+通过 427 项原生测试。
+
 Integration build `55224bf` matched four recordings. In the R100 roulette
 fight it reached tick 5016 after 3,210 recorded player updates. Gene had
 41 HP when a 60-power contact reached the player's damage handler. The next
