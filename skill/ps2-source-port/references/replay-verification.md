@@ -220,6 +220,13 @@ observations after the measured waits. A player-update replay can disagree on
 health, input or timing. Check the aggregate exit status and the individual
 comparison logs. GPU presentation needs its own device evidence.
 
+For a drift before the title screen, check the measured movie read polls as
+well as the held audio waits. A single poll at end-of-stream can shift the
+first game-state change. A legacy launch receipt can lack a schedule even
+when its own trace records the entire sequence. Replay those measurements
+and compare the actual reads. If the recording contains no measurements,
+retain that uncertainty. Another save's timing cannot fill the gap.
+
 ### Scene exits that depend on audio completion
 
 When two runs first disagree on a room transition, compare their room and

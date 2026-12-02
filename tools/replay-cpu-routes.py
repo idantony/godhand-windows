@@ -106,8 +106,9 @@ def run_route(route, destination, receipt, executable):
     trial = destination / name
     command = [sys.executable, '-B', str(RAW if through is not None else R100),
                '--reference', str(reference), '--receipt', str(receipt), '--destination', str(trial)]
-    command += (['--from-tick', '1', '--through-tick', str(through)] if through is not None
-                else ['--match-movie-polls'])
+    command.append('--match-movie-polls')
+    if through is not None:
+        command += ['--from-tick', '1', '--through-tick', str(through)]
     if donor is not None:
         command += ['--sound-exit-reference', str(donor)]
     result = dict(name=name, reference=str(reference), command=command, passed=False)
@@ -124,6 +125,8 @@ def run_route(route, destination, receipt, executable):
         result.update(check_prefix(mode, through, launch, verification,
                                    runner.read(comparison_path), executable))
         result.update(checked_audio_waits(launch, verification, donor))
+        if through is not None:
+            result['movie_read_timing'] = verification['movie_read_timing']
         result.update(passed=True, verification_sha256=runner.digest(trial / 'verification.json'))
     except (KeyError, TypeError, ValueError, OSError) as error:
         result['error'] = str(error)

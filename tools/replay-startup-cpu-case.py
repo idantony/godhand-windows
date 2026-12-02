@@ -21,6 +21,9 @@ SOUND_EXIT_SPEC = importlib.util.spec_from_file_location(
     'replay_sound_exit_schedule', Path(__file__).with_name('sound_exit_schedule.py'))
 sound_exit_schedule = importlib.util.module_from_spec(SOUND_EXIT_SPEC)
 SOUND_EXIT_SPEC.loader.exec_module(sound_exit_schedule)
+MOVIE_SPEC = importlib.util.spec_from_file_location('startup_movie_polls', Path(__file__).with_name('movie0_polls.py'))
+movie0 = importlib.util.module_from_spec(MOVIE_SPEC)
+MOVIE_SPEC.loader.exec_module(movie0)
 
 
 def digest(path):
@@ -149,12 +152,19 @@ def replay(args):
         tape_rows = variant
     polls = args.movie_polls
     pinned_polls = launch.get("movie_poll_schedule_sha256")
-    if polls is None and pinned_polls:
+    match_movie = getattr(args, "match_movie_polls", False)
+    measured = movie0.recorded_movie_polls(ref / "stderr.log", required=False) if match_movie else None
+    if polls is None and pinned_polls and measured is None:
         if not launch.get("movie_poll_schedule"):
             raise ValueError("this recording pins a movie schedule; supply its file with --movie-polls")
         polls = Path(launch["movie_poll_schedule"])
     polls = polls.resolve() if polls else None
     schedule_hash = digest(polls) if polls else None
+    if measured is not None:
+        measured_hash = hashlib.sha256(measured).hexdigest()
+        if polls and schedule_hash != measured_hash:
+            raise ValueError("explicit movie schedule differs from the reference movie read trace")
+        schedule_hash = measured_hash
     if pinned_polls and pinned_polls != schedule_hash:
         raise ValueError("movie schedule differs from the recording")
     baseline = watch.Baseline(ref / "stderr.log", args.from_tick, args.through_tick,
@@ -163,6 +173,9 @@ def replay(args):
     if trial == ref or ref in trial.parents:
         raise ValueError("choose an independent, fresh destination for the new run")
     trial.mkdir(parents=True, exist_ok=False)
+    if measured is not None and polls is None:
+        polls = trial / "movie0-polls.txt"
+        polls.write_bytes(measured)
     shutil.copytree(card, trial / "profile")
     if generated is not None:
         tape = trial / "segments-pad.txt"
@@ -255,6 +268,14 @@ def replay(args):
                "trace_sha256": digest(stderr), "comparison_sha256": digest(check),
                "card_files_unchanged": len(expected)}
     summary['inventory'] = inventory.finish()
+    if match_movie:
+        if measured is None:
+            summary["movie_read_timing"] = {"status": "not-recorded"}
+        else:
+            if movie0.recorded_movie_polls(stderr) != measured or digest(polls) != schedule_hash:
+                raise ValueError("observed movie reads differ from the reference schedule")
+            summary["movie_read_timing"] = {"status": "matched", "reads": len(measured.splitlines()),
+                                            "schedule_sha256": schedule_hash}
     if variant_tick is not None:
         summary["changed_input_reached"] = len(physical_rows) >= variant_tick
     matching_stops = [dict(tag=tag, **record) for tag, record in stop_records
@@ -277,6 +298,8 @@ def main():
     parser.add_argument("--through-tick", type=int, required=True)
     parser.add_argument("--tick-cap", type=int)
     parser.add_argument("--movie-polls", type=Path)
+    parser.add_argument("--match-movie-polls", action="store_true",
+                        help="Replay and check this recording's measured Movie0 reads when present")
     parser.add_argument("--variant-tape", type=Path,
                         help="try alternative physical inputs after an unchanged comparison prefix")
     parser.add_argument("--segments", type=Path,
