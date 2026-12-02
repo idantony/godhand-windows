@@ -1099,3 +1099,60 @@ FFmpeg、一个不存在的存档目录和正整数 tick 上限。该工具复�
 
 接下来继续首战和开门流程，验证后续场景、游戏内存档和完整游戏流程。
 本地提交保留回退，大节点才推送。当前状态见 [进展数据](docs/progress.json)。
+
+### Re-run an archived R100 New Game CPU case
+
+`tools/replay-r100-newgame-cpu-case.py` accepts an archived `launch.json`
+with an absent card, `--pad-tape` and `--after-victory-frames`. It validates
+and copies the recorded CSV, pins a fresh successful `startup-cpu-qa` receipt
+to its adjacent archived executable and `build-report.json`, and refuses an
+existing destination. It has no private version-registry dependency.
+
+```powershell
+python -B tools/replay-r100-newgame-cpu-case.py --reference E:/godhand_windows/.work/verification/r100-r101-collision-and-device-integration-dec02/cpu-r100 --receipt E:/godhand_windows/.work/verification/combined-recheck-82007c3-dec02/cpu/startup-cpu-qa/receipt.json --destination E:/godhand_windows/.work/verification/FRESH-R100-CASE
+python -B -m unittest discover -s tests/tools -p test_replay_r100_newgame_cpu_case.py
+```
+
+The destination keeps launch/input hashes, a local tape, stdout/stderr, process
+exit and timeout, input identity/absent-card checks, terminal differences, and
+the shared R100 state comparator's first differences and missing updates.
+`replayed-evidence-only` means the run was archived with integrity checks; it
+does not mean matching gameplay, victory or campaign completion. Inspect
+`comparison.json` and `terminal_changes`. A changed build can stop sooner.
+QA environment overrides are removed so ambient debug settings do not alter
+this narrowly supported command. A timeout or unexpected exit retains logs
+and a verification record, then returns failure.
+
+The 82007c3 acceptance at `.work/verification/combined-recheck-82007c3-dec02/cpu-r100-tool-acceptance`
+used the same archived tape/options. The new build stopped at tick 2251,
+frontier `0020D2A0`, exit 4 (old reference tick 2337). It produced 504 player
+samples versus 590; first position difference was update 33, with constant
+scene offset 11. The absent card stayed absent and all pinned run inputs
+kept their hashes. This is evidence of changed execution, not a longer route.
+
+Input hashing uses one pass per run input and keeps its source handle open
+through process completion. Handle and path identity (device/file ID), size,
+mtime and ctime must agree before/after. This detects ordinary writes and
+replacement, not adversarial metadata restoration. It avoids hashing the ISO
+a second time. `input_hash_bytes_read` measures bytes read for these input
+hashes; log/report/receipt hashes and the game's own disc reads are separate.
+When the ISO's adjacent `analysis/disc-baseline.json` names the same resolved
+path, its size and SHA256 are checked and the baseline is identified in
+`iso_provenance`. Without that baseline the hash only identifies this run;
+it does not authenticate the reference recording's ISO.
+
+The single-pass acceptance is retained at
+`.work/verification/combined-recheck-82007c3-dec02/cpu-r100-tool-single-hash-acceptance`.
+The five focused tests cover bad receipt/report pins, malformed/overflowing
+and quoted CSV fields, malformed/duplicate trace updates, source changes
+without a second read, and timeout/unexpected-exit failure records.
+
+The single-pass real run read 1,677,429,798 bytes across the four input hash
+streams (exe 3,858,944; ISO 1,567,686,656; decoder 105,423,872; tape 460,326).
+ISO hash I/O fell from 3,135,373,312 to 1,567,686,656 bytes; its hash matched
+the local project disc baseline. These are logical bytes read by the helper,
+not measured physical disk traffic. Other small evidence hashes and game
+reads are excluded. The rerun still stopped at tick 2251 / `0020D2A0`, exit 4,
+with 504 samples and first position difference at update 33. Its scene offset
+was 1, showing that device/movie timing is not pinned by this archived case;
+the earlier acceptance's offset 11 is not a promised invariant.
