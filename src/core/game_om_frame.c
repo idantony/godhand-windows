@@ -862,9 +862,10 @@ static gh_object_step_status gong_drop_choice_00292650(
   kind=(draw&1u)?0x3c1:0x3c8;
  }
 #ifdef GH_NATIVE_STARTUP_QA
- if(s->factory->bindings.work->room==0x100)
-  fprintf(stderr,"QA_R100_OM_DROP {\"handle\":%u,\"kind\":%u,\"selected_kind\":%u,\"rng_index\":%u}\n",
-    s->object->handle,s->object->source.type,kind,random.index);
+ const unsigned room=s->factory->bindings.work->room;
+ if(room==0x100||room==0x102)
+  fprintf(stderr,"QA_R%03X_OM_DROP {\"handle\":%u,\"kind\":%u,\"selected_kind\":%u,\"rng_index\":%u}\n",
+    room,s->object->handle,s->object->source.type,kind,random.index);
 #endif
  init->random=random;
  s->box_lottery_phase=2;
@@ -905,9 +906,11 @@ static gh_object_step_status fragment30a_drop_002923e8(gh_om_frame_state *s,uint
   return GH_OBJSTEP_OK;
  }
  put(init->enemies+0x534,0);
- /* 292648 enters the same parameter-zero 292650 lottery for this
-  * original R100 OM30A box as for the authored R104 gong. */
- if((initializer->work->room==0x104&&s->object->source.type==0x332)||
+ /* OM331 and OM332 share the 19CA58 break handler and its parameter-zero
+  * drop request. The selected item and every draw stay with 292650. */
+ const int r102_gong=initializer->work->room==0x102&&s->object->source.type==0x331&&
+     s->object->view.original_vtable214==0x425c78u;
+ if(r102_gong||(initializer->work->room==0x104&&s->object->source.type==0x332)||
     (initializer->work->room==0x100&&s->object->source.type==0x30a&&
      s->object->view.original_vtable214==0x4238d8)){
   s->special_phase=12;

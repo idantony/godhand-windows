@@ -170,7 +170,7 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  const uint32_t vtables[]={0x423700,0x4239c8,0x423ab8};
  const char *paths[]={"om/om08.dat","om/om0b.dat","om/om0c.dat"};
  gh_om_factory fragments={0};
- C(!gh_om_factory_bind(&fragments,&b,15));
+ C(!gh_om_factory_bind(&fragments,&b,16));
  for(unsigned i=0;i<3;++i){
   size_t model_size;
   r101_models[i]=load(d,paths[i],&model_size);
@@ -291,6 +291,17 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
   C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,object,&original)&&original);
   C((w(item_save_bytes+0x288)&0xffff)==2+i);
  }
+ /* The R102 OM331 lottery can select the same registered OMD0 model. */
+ work.room=0x102;
+ gh_om_runtime_create gong_drop={0};
+ gh_om_object *gong_item=NULL;
+ C(!gh_om_factory_create_0030fa98(&fragments,&gong_drop,0x3d0,UINT16_MAX,&gong_item));
+ C(gong_item&&gong_item->registered&&gong_item->runtime_kind==0x3d0&&
+   gong_item->view.original_vtable214==0x429b88);
+ C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,gong_item,&original)&&original);
+ C(w(item_save_bytes+0x28a+3*16)==0x03d00102u);
+ C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,gong_item,&original)&&original);
+ C((w(item_save_bytes+0x288)&0xffff)==5);
  work.room=0x101;
  C(!gh_om_placed_currency_value(0x102,0x3d5)&&!gh_om_placed_currency_value(0x101,0x3d6));
  memcpy(saved_before,item_save_bytes,sizeof(saved_before));

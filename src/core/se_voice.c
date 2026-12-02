@@ -2686,7 +2686,14 @@ static int recovery_footing_profile(const struct voice *voice,const uint8_t *row
     model->root.original_vtable214==0x4479c8&&h(actor+0x2fe)==0x202&&w(actor+0x564)==0x227&&
     (stamp==0x1e||stamp==0x26)&&actor[0x1650]==6&&state==1&&!actor[0x2f6]&&!actor[0x2f7]&&
     (w(actor+0x17b4)==3||w(actor+0x17b4)==6)&&!w(actor+0x5b4)&&w(actor+0x17cc)==0x43160000u;
- if(!player&&!gate_guard&&!arena_stun&&!east_rear&&!side_em00&&!side_em27)return 0;
+ /* Same 26F120 owner and exact CORE8C row on the registered R102 EM03. */
+ const unsigned power=model->root.size>=0x17d0?w(actor+0x17b4):0;
+ const int r102_em03=room==0x102&&model->root.size>=0x17d0&&
+    gh_enemy_entry_model_is_default_counter(model)&&h(actor+0x640)==8&&
+    w(actor+0x564)==0x203&&!actor[0x1650]&&!w(actor+0x16c4)&&
+    state==1&&!actor[0x2f6]&&!actor[0x2f7]&&!w(actor+0x5b4)&&
+    w(actor+0x17cc)==0x43160000u&&(power==3||power==4||power==6);
+ if(!player&&!gate_guard&&!arena_stun&&!east_rear&&!side_em00&&!side_em27&&!r102_em03)return 0;
  return w(row)==0x008c0000u&&h(row+4)==91&&w(row+6)==0x024b020eu&&
     h(row+0xa)==0&&h(row+0xc)==0&&h(row+0xe)==0x20&&w(row+0x10)==0x00460046u&&
     w(row+0x14)==0x005a0040u&&!w(row+0x18)&&w(row+0x1c)==0x00010000u&&w(row+0x20)==5&&
@@ -3072,6 +3079,7 @@ static int item_drop_profile(const struct voice *v)
  const unsigned program=(unsigned)v->requested_program;
  const int drop=program==0xfa&&(((room==0x101||room==0x102||room==0x103)&&kind==0x3d6)||
     (room>=0x101&&room<=0x103&&kind==0x3c4)||
+    (room==0x102&&kind==0x3d0)||
     (room==0x103&&(kind==0x3d0||kind==0x3c8||kind==0x3d1||kind==0x3d7))||((room==0x100||room==0x101||room==0x102)&&kind==0x3df)||
     (room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e3||kind==0x3e0))||
     (room==0x100&&(kind==0x3c4||kind==0x3c8||kind==0x3d6||kind==0x3e0||kind==0x3e1))||
@@ -3542,7 +3550,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     (pickup_room==0x101||pickup_room==0x200);
  const int currency_cue=program==12&&candidate->requested_program==0xd4&&
      (pickup_room==0x100||pickup_room==0x101||pickup_room==0x102||pickup_room==0x103);
- const int full_heal_cue=program==20&&candidate->requested_program==0xdc&&(pickup_room==0x101||pickup_room==0x103);
+ const int full_heal_cue=program==20&&candidate->requested_program==0xdc&&
+    (pickup_room==0x101||pickup_room==0x102||pickup_room==0x103);
  const int partial_heal_cue=program==10&&candidate->requested_program==0xd2&&
      (pickup_room==0x100||pickup_room==0x103);
  const int pickup_voice=adsr2==0x5fcb&&candidate->source_owner&&bank==3&&
