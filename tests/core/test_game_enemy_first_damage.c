@@ -7307,6 +7307,44 @@ static int verify_registered_em0a_recoil(gh_enemy_ems *owner,const gh_enemy_acto
   memset(p+0x6ec,0,4);p[0x2f6]=p[0x2f7]=p[0x17c3]=0;memcpy(p+0x17b4,&(uint32_t){80},4);
  }
  CHECK(!memcmp(&initial,&b->entry.init->random,sizeof(initial)));
+ memcpy(p+0x2f4,&(uint32_t){0x0a01},4);memcpy(p+0x17b4,&(uint32_t){10},4);
+ memset(p+0x6f0,0,4);memset(p+0x700,0,8);
+ for(unsigned mirror=0;mirror<2;++mirror)for(unsigned phase=0;phase<=2;phase+=2){
+  p[0x17c3]=(uint8_t)mirror;p[0x2f6]=(uint8_t)phase;
+  const size_t row=phase?0xb54:0xb4c,mt=word(resource.bytes+row),seq=word(resource.bytes+row+4);
+  gh_motion_view clip;
+  CHECK(gh_actor_motion_registered_em0a_fall(&motion->b)&&
+    !gh_motion_open_mtb3(resource.bytes,resource.file_extent,mt,&clip)&&
+    !memcmp(resource.bytes+seq,"SEQ\0",4)&&
+    gh_actor_motion_begin_flags(&motion->b)==(mirror?0x42u:0x40u)&&
+    gh_actor_motion_parameters_supported(&motion->b,mt,seq,0,phase?0:3,mirror?2:0));
+ }
+ for(unsigned bad=0;bad<9;++bad){
+  const gh_actor_motion_bindings good=motion->b;const uint8_t published=live.enemy202->entry.published;
+  if(bad==0)live.enemy202->entry.published=0;
+  if(bad==1)motion->b.resource++;
+  if(bad==2)motion->b.resource_bytes--;
+  if(bad==3)live.enemy202->entry.resource.file_extent_known=0;
+  if(bad==4)memcpy(p+0x700,&(uint32_t){1},4);
+  if(bad==5)p[0x2f6]=4;
+  if(bad==6)p[0x2f7]=1;
+  if(bad==7)memcpy(p+0x17b4,&(uint32_t){11},4);
+  if(bad==8)p[0x17c3]=2;
+  CHECK(!gh_actor_motion_registered_em0a_fall(&motion->b));
+  motion->b=good;live.enemy202->entry.published=published;live.enemy202->entry.resource=resource;
+  memset(p+0x700,0,4);p[0x2f6]=p[0x2f7]=p[0x17c3]=0;memcpy(p+0x17b4,&(uint32_t){10},4);
+ }
+ CHECK(!memcmp(&initial,&b->entry.init->random,sizeof(initial)));
+ puts("PASS registered EM0A original fall B4C/B54 MTB3/SEQ, mirror0/2 blends3/0,9 owner/resource/phase rejects and unchanged MT");
+ const gh_actor_motion prior_motion=*motion;
+ memcpy(p+0x2f4,&(uint32_t){0x00020801},4);
+ motion->bound=motion->sequence_valid=1;motion->motion.bytes=resource.bytes;
+ motion->motion.offset=word(resource.bytes+0xb54);motion->sequence_offset=word(resource.bytes+0xb58);
+ CHECK(gh_actor_motion_registered_em0a_fall(&motion->b));
+ motion->motion.offset=word(resource.bytes+0xb4c);CHECK(!gh_actor_motion_registered_em0a_fall(&motion->b));
+ motion->motion.offset=word(resource.bytes+0xb54);p[0x2f6]=3;CHECK(!gh_actor_motion_registered_em0a_fall(&motion->b));
+ *motion=prior_motion;
+ puts("PASS original fall0801/phase2 suffix admits retained B54 only; wrong clip and next phase stay unsupported");
  memcpy(p,saved,actor->view.size);free(saved);
  puts("PASS registered EM0A recoil:6 real MTB3/SEQ rows, mirror0/2 and blends2/5,typed dust/trail constructor,9 ownership/phase/resource rejects, unchanged MT");
  return 0;

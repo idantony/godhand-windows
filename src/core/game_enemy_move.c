@@ -1454,6 +1454,7 @@ static int r200_attack_sequence(const gh_enemy202_move *s,const uint8_t **effect
 }
 
 static int r100_stamp19_om307_reaction(const gh_enemy_entry *,const uint8_t *);
+static int registered_em0a_om307_fall(const gh_enemy202_move *,const uint8_t *);
 
 /* Actual Square Take on R100 stamp8 reaches the ordinary 24C3C8 front
  * reaction. Object202 retains EM02 with MD occurrence0 for dependency200. */
@@ -1528,19 +1529,21 @@ static int r100_om307_fall_root_effect(const gh_enemy202_move *s,const uint8_t *
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *motion=s->runtime.motion;
+    const int registered=registered_em0a_om307_fall(s,p);
+    const size_t row=registered?0xb54:0x630;
     if(!s->enemy||entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion||
        s->pending_ai_pc!=0x255eb0||s->state1_phase!=18||s->substate67_stage!=9||
-       !r100_stamp19_om307_reaction(entry,p)||word(p+0x2f4)!=0x00030a01u||
+       (!registered&&!r100_stamp19_om307_reaction(entry,p))||word(p+0x2f4)!=0x00030a01u||
        !entry->published||!motion->bound||!motion->complete||!motion->sequence_valid)return 0;
     const gh_object_view *resource=&entry->resource;
     const gh_actor_model *model=&entry->initialize.model.model;
     if(resource->kind!=0x202||!resource->bytes||!resource->file_extent_known||
-       resource->file_extent>resource->size||resource->file_extent<0x638||
+       resource->file_extent>resource->size||resource->file_extent<row+8||
        motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
        motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent||
        motion->b.model!=model||model->native_identity!=model||model->root.bytes!=p||
-       motion->b.work!=entry->b.work||motion->motion.offset!=word(resource->bytes+0x630)||
-       motion->sequence_offset!=word(resource->bytes+0x634))return 0;
+       motion->b.work!=entry->b.work||motion->motion.offset!=word(resource->bytes+row)||
+       motion->sequence_offset!=word(resource->bytes+row+4))return 0;
     const size_t sequence=motion->sequence_offset;
     if(sequence>resource->file_extent||resource->file_extent-sequence<0x20)return 0;
     const uint8_t *seq=resource->bytes+sequence;
@@ -15537,6 +15540,25 @@ static int r100_stamp19_om307_reaction(const gh_enemy_entry *entry,const uint8_t
         !p[0x1650]&&!word(p+0x16c4)&&(positive_hp(p)||!half(p+0x54a))&&word(p+0x17b4)==10;
 }
 
+static int registered_em0a_om307_fall(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
+    !gh_actor_motion_registered_em0a_fall(&s->runtime.motion->b)||!positive_hp(p)||
+    s->enemy->entry.b.init->heat[0x10]||heat_category(s)!=1)return 0;
+ /* Original per-dependency tables select B4C/B54 and the supported no-Heat
+  * speed/rank-one landing arms. Equal model owners do not imply equal rows. */
+ static const uint32_t table[]={0x441854,0x441bf4,0x441a20,0x441dc0};
+ static const uint32_t target[]={0x256038,0x2564ac,0x256428,0x256708};
+ for(unsigned i=0;i<4;++i){const uint8_t *v=elf_span(s->elf,s->elf_bytes,table[i],4);
+  if(!v||word(v)!=target[i])return 0;}
+ if(!p[0x2f6])return gh_enemy_registered_om307_take(s->enemy);
+ const gh_actor_motion *motion=s->runtime.motion;
+ const uint8_t *resource=s->runtime.entry->resource.bytes;
+ return motion->bound&&motion->sequence_valid&&motion->motion.bytes==resource&&
+    ((motion->motion.offset==word(resource+0xb4c)&&motion->sequence_offset==word(resource+0xb50))||
+     (motion->motion.offset==word(resource+0xb54)&&motion->sequence_offset==word(resource+0xb58)));
+}
+
 /* Original 255EB0, reached through selector 0A at 3BF788. The observed
  * unarmed dep0203 uses the default EM02 628/630 pairs in both tables. */
 static gh_actor_motion_status advance_om307_fall_00255eb0(gh_enemy202_move *s,uint8_t *p)
@@ -15548,7 +15570,8 @@ static gh_actor_motion_status advance_om307_fall_00255eb0(gh_enemy202_move *s,ui
     gh_title_player_view *actor=&enemy->entry.object.view;
     const gh_boot_work *work=enemy->entry.b.work;
     uint32_t pc=0;
-    if(!r100_stamp19_om307_reaction(&enemy->entry,p))
+    const int registered_fall=registered_em0a_om307_fall(s,p);
+    if(!registered_fall&&!r100_stamp19_om307_reaction(&enemy->entry,p))
         return stop(s,0x255eb0,GH_ACTOR_MOTION_UNSUPPORTED);
     put(p+0x16d0,word(p+0x16d0)|0x10000u);
     if(s->state1_phase==START){
@@ -15564,6 +15587,12 @@ static gh_actor_motion_status advance_om307_fall_00255eb0(gh_enemy202_move *s,ui
             s->state1_phase=CHOOSE;
         }else if(p[0x2f6]==2){
             put(p+0x1710,0);put(p+0x5c4,0x3e1fbe77u);
+            if(registered_fall){
+                fenv_t env;if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x256428,GH_ACTOR_MOTION_CALLEE);
+                const float speed=mul(number(word(p+0x5c4)),number(0x3f4ccccdu));
+                if(fesetenv(&env))return stop(s,0x256428,GH_ACTOR_MOTION_CALLEE);
+                put(p+0x5c4,bits(speed));
+            }
             s->substate67_motion=(gh_actor_motion_call){0};
             s->state1_phase=OPEN;
         }else s->state1_phase=TURN;
@@ -15580,13 +15609,14 @@ static gh_actor_motion_status advance_om307_fall_00255eb0(gh_enemy202_move *s,ui
         s->state1_phase=OPEN;
     }
     if(s->state1_phase==OPEN){
-        const unsigned row=p[0x2f6]==2?0x630u:0x628u;
+        const unsigned row=registered_fall?(p[0x2f6]==2?0xb54u:0xb4cu):p[0x2f6]==2?0x630u:0x628u;
         const gh_object_view *resource=&enemy->entry.resource;
         if(resource->kind!=0x202||!resource->bytes||!resource->file_extent_known||
            resource->file_extent<row+8||resource->file_extent>resource->size||
            motion->b.resource!=resource->bytes)
             return stop(s,0x255eb0,GH_ACTOR_MOTION_BOUNDS);
         gh_actor_motion_call *call=&s->substate67_motion;
+        s->reaction_resource_offset=row;
         if(!call->active){
             const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),
@@ -15846,7 +15876,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int west_recoil=r100_west_em00_patrol(work,p)&&!positive_hp(p)&&word(p+0x17b4)==80&&
             ((p[0x2f5]==3&&p[0x2f6]<=3&&!p[0x2f7])||
              (p[0x2f5]==4&&p[0x2f6]>=2&&p[0x2f6]<=5&&p[0x2f7]<2));
-        const int om307_fall=r100_stamp19_om307_reaction(entry,p)&&p[0x2f5]==0x0a&&p[0x2f6]<=3&&!p[0x2f7];
+        const int om307_fall=(r100_stamp19_om307_reaction(entry,p)||registered_em0a_om307_fall(s,p))&&p[0x2f5]==0x0a&&p[0x2f6]<=3&&!p[0x2f7];
         const int om307_landing=r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7];
         const int stamp8_square=r100_stamp8_square_front(s,p);

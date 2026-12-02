@@ -871,6 +871,14 @@ static int registered_em0a_om307_contact(const gh_enemy_actor *enemy,
 }
 
 enum { WEST_COUNTER_SOUND = 33, WEST_COUNTER_RESET };
+int gh_enemy_registered_om307_take(const gh_enemy_actor *enemy)
+{
+ if(!enemy)return 0;
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_title_player_view *source=NULL;
+ return !gh_hitarea_object_last_hit_actor(body,&source)&&
+    registered_em0a_om307_contact(enemy,body,source);
+}
 static void restore_counter_hp(uint8_t *p);
 static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *,gh_enemy_actor *,uint32_t *);
 

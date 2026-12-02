@@ -32,6 +32,7 @@ typedef struct {
 /* Canonical registered EM0A receiver and retained original PL00 Triangle Take. */
 /* Canonical registered receiver and original runtime OM3BE retained Give27. */
 int gh_enemy_registered_roulette_shockwave_take(const gh_enemy_actor *);
+int gh_enemy_registered_om307_take(const gh_enemy_actor *);
 int gh_enemy_em0a_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 
 gh_actor_motion_status gh_enemy202_hit_0020a178(
