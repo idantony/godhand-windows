@@ -1,4 +1,5 @@
 #include "soft_reset_lifecycle.h"
+#include "soft_reset_disc.h"
 #include "native_media_observation.h"
 /* Native integration of recovered0030D358, not an emulator or new game loop.
  * Actual control-flow evidence: startup-task-evidence.json and ghidra-startup.json.
@@ -249,6 +250,7 @@ struct gh_startup_host {
     gh_game_scene_exit scene_exit;
     gh_sound_scene_exit sound_exit;
     gh_sound_warm_start warm_sound;
+    gh_soft_reset_disc soft_reset_archive;
     gh_soft_reset soft_reset;int soft_reset_active,soft_reset_sound_started;uint64_t soft_reset_boundary;
 #ifdef GH_NATIVE_STARTUP_QA
     gh_qa_title_audio_checkpoint qa_title_audio_hold;
@@ -2719,6 +2721,7 @@ failed:
     if(h->movies)(void)gh_movie_pool_destroy(h->movies);
     if(h->card)gh_memory_card_close(h->card);
     if(h->heap)(void)gh_heap_destroy(h->heap);
+    gh_soft_reset_disc_destroy(&h->soft_reset_archive);
     if(h->disc)gh_disc_close(h->disc);
       free(h->boot_reference);free(h->iso_path);free(h);return e;
 }
@@ -3263,12 +3266,20 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
    if(detail)result=detail==GH_ROOM_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
   }
  }
+ else if(pc==0x1ffbf0)result=gh_soft_reset_disc_step(&h->soft_reset_archive,h->disc,ready,&detail,frontier);
  else {result=GH_RESET_UNSUPPORTED;*frontier=pc;}
 #ifdef GH_NATIVE_STARTUP_QA
  const int trace=1;
 #else
  const char *setting=getenv("GODHAND_TRACE_NATIVE_INPUT");const int trace=setting&&!strcmp(setting,"1");
 #endif
+ if(trace&&pc==0x1ffbf0){
+  gh_disc_partition_view archive={0};gh_disc_partition_snapshot(h->soft_reset_archive.partition,&archive);
+  fprintf(stderr,"NATIVE_SOFT_RESET_ARCHIVE {\"tick\":%llu,\"attempted\":%d,\"state\":%u,\"generation\":%llu,\"members\":%u,\"polls\":%u,\"bytes_read\":%llu,\"reader_open\":%d,\"error\":%u,\"status\":%u,\"ready\":%d}\n",
+   (unsigned long long)h->ticks,h->soft_reset_archive.attempted,(unsigned)archive.state,
+   (unsigned long long)archive.generation,archive.members,archive.polls,
+   (unsigned long long)archive.bytes_read,archive.reader_open,(unsigned)h->soft_reset_archive.error,(unsigned)result,*ready);
+ }
  if(trace)fprintf(stderr,"NATIVE_SOFT_RESET_STEP {\"tick\":%llu,\"operation\":%u,\"pc\":\"%08X\",\"argument\":%u,\"status\":%u,\"detail\":%d,\"ready\":%d,\"sync_completed\":%u}\n",
   (unsigned long long)h->ticks,h->soft_reset.operation,pc,argument,(unsigned)result,detail,*ready,h->soft_reset.completed_sync);
  return result;
@@ -3310,7 +3321,7 @@ static gh_host_phase soft_reset_advance(gh_startup_host *h)
   entry_frontier(h,h->soft_reset.frontier?h->soft_reset.frontier:0x30b420,0,
    status==GH_RESET_UNSUPPORTED?GH_GAME_UNAVAILABLE:GH_GAME_ARGUMENT);h->phase=GH_HOST_FRONTIER;
  }else if(status==GH_RESET_OK){/* Only a recovered prefix currently exists. */
-  entry_frontier(h,0x30b420,0,GH_GAME_UNAVAILABLE);h->phase=GH_HOST_FRONTIER;
+  entry_frontier(h,0x30ecf8,0,GH_GAME_UNAVAILABLE);h->phase=GH_HOST_FRONTIER;
  }
  return h->phase;
 }
@@ -3396,6 +3407,7 @@ gh_host_phase gh_startup_host_tick(gh_startup_host *h)
 #endif
         h->soft_reset=(gh_soft_reset){0};h->warm_sound=(gh_sound_warm_start){0};
         h->soft_reset_boundary=0;h->soft_reset_sound_started=0;
+        gh_soft_reset_disc_begin(&h->soft_reset_archive);
         h->soft_reset_active=1;return soft_reset_advance(h);
     }
 #ifdef GH_NATIVE_STARTUP_QA
@@ -3774,6 +3786,7 @@ gh_host_error gh_startup_host_destroy(gh_startup_host *h)
     gh_memory_card_close(h->card);
     if(gh_heap_destroy(h->heap)!=GH_MEM_OK)return GH_HOST_MEMORY;
     if(gh_task_threads_destroy(h->threads)!=GH_THREAD_OK)return GH_HOST_THREADS;
+    gh_soft_reset_disc_destroy(&h->soft_reset_archive);
     gh_disc_close(h->disc);free(h->boot_reference);free(h->ffmpeg_path);free(h->iso_path);free(h);
 #ifdef GH_NATIVE_STARTUP_QA
     if(!qa_tape_ok)return GH_HOST_ARGUMENT;
