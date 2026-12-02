@@ -45,3 +45,36 @@ zero-frontier silence, two guard identities at one PC, short/unknown fields,
 player-role safety, JSON escaping and unchanged actor/contact bytes/errno.
 The production damage translation unit is also compiled in ordinary and QA
 modes for the private acceptance. No GPU or fixed build slot is required.
+
+## Player Take failures
+
+The same ordinary opt-in also emits `NATIVE_PLAYER_TAKE_STOP` at an actual
+player-frame failure. The QA build uses this shared formatter with its existing
+`QA_PLAYER_FRAME_STOP` marker, without requiring the ordinary switch. The
+ordinary launch remains zero-argument. Neither version emits the shared record
+for status zero or frontier zero.
+
+The record preserves the QA pending damage/Give, residual, Take power/effect,
+bank/program/flags, source state/sequence and cursor fields. It adds Work clock,
+typed Take owner/source relation status, actor views and stored sound request
+bank/program/arguments plus hurt cursors. A sound `request_present` means a
+stored actor pointer exists; it does not certify that a voice was queued or
+that the request belongs to the current failing Take. Before damage stage4,
+pending values are unknown rather than stale values from an earlier frame.
+Actor handles remain unknown; source stamp/dependency require the established
+ordinary-enemy vtable layout. Player fields are never relabeled as enemy data.
+Missing/short views and unsuccessful typed relation lookups emit null.
+
+The bounded formatter performs no actor writes or gameplay calls. Focused tests
+capture actual fixture stderr and verify ordinary/QA field parity, opt-in and
+success silence, unknown data, role safety and unchanged state/bytes/errno:
+
+```powershell
+python -B -m unittest discover -s tests/tools -p test_native_player_take_summary.py -v
+```
+
+These tests compile the production player-frame translation unit in ordinary
+and QA modes. Relation lookups in the small logging fixture are controlled test
+adapters; the fixture is not a recorded gameplay contact. The existing
+`game-player-frame` native test remains the gameplay-contract check. No new
+ordinary gameplay run is implied by these logging tests.
