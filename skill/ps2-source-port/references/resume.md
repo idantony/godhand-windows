@@ -2,6 +2,18 @@
 
 ## Current verified runs, 2026-12-03
 
+R101 Game Over No now reaches the audio table reset at `002CA148`.
+In `.work/verification/soft-reset-sound-dec03/driver-cadence` all 10,800
+preceding raw inputs and states match, including 27 waits. At tick 10,801
+the global stop was accepted and the last SDK activity count was zero.
+The route had no linked streams on entry. The positive muted device checks
+for streams, voices and heap ownership are archived beside this run.
+
+The merged R102 combat run is `combined-r102-heavy-3781` in the same
+directory. All 3,781 input and state records match, with 13 waits.
+After two knockdowns the boosted third-enemy reaction stops at
+`0020A4E8` with 73 player HP. The historical gate trigger requires six.
+
 The latest ordinary Windows New Game/Retry evidence is under
 `.work/verification/ordinary-input-parity-dec03/window-grab-retry-integrated`
 (`f8c9834`). The ordinary window closed normally at 3642 after death at 3313,

@@ -308,3 +308,11 @@ callbacks the same wall time per tick as the ordinary Windows loop
 comparison fields identical. Check the elapsed time and tick count in
 `verification.json` and the actual release in the trace. On the 4794-tick
 Continue recording the paced replay took 160.1 seconds and matched all 34 waits.
+
+When reviewing shutdown, capture owner counts immediately before the release.
+A real route with zero streams exercises the empty branch. Use a separate
+muted device test with queued PCM, a playing stream and a prepared stream to
+exercise ownership release. Check allocation lifetimes and whether the same
+provider can reopen. Some drivers report activity from their most recent
+completed update. Identify which command types the readiness check counts
+before using a nonempty queue as a reason to advance the clock.

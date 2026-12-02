@@ -13,6 +13,15 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
+In a muted CPU replay, two enemies fell in R102. At tick 3,781 the next
+enemy's hit reaction stopped the route with 73 player HP and the gate still
+closed. A separate Game Over **No** replay reached audio table cleanup at
+tick 10,801. Returning to the title from that menu is still under development.
+
+静音 CPU 回放中，R102 已击倒两名敌人。第 3,781 步，第三名敌人的受击处理
+中断了流程，玩家剩 73 HP，房门仍关闭。另一条路线在 Game Over 选「否」后，
+第 10,801 步走到音频表清理；从该菜单返回标题仍在开发中。
+
 In build `f8c9834`, an ordinary keyboard New Game reached R100. Gene died,
 the player confirmed Retry with **Z**, moved again with **W** and attacked with
 **C**. The window closed normally after 3,473 scene presentations. Replaying
