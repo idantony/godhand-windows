@@ -315,6 +315,9 @@ static gh_effect_status initialize_18(gh_esp_create_call*c,uint8_t*p,const uint8
     int bound=0;
     const gh_game_effects *effects=c->b.storage.effects;
     if(horizontal==-1&&vertical==0){
+       /* The caller authenticates the exact R102 charge EST row; keep the
+        * original -1/0 camera/range path and all later numeric checks. */
+       if(gh_effect_r102_charge_shake_row(effects,r))bound=1;
        if(!gh_effect_est_at_00306030(effects,0,3,&impact)&&impact.bytes&&
           impact.size>=16+2*0x2f0&&r==impact.bytes+16+0x2f0)
           bound=1;

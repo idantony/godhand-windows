@@ -2,6 +2,7 @@
 #include "game_enemy_factory.h"
 #include "game_enemy_model.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_actor.h"
 #include "game_esp14.h"
 #include "game_esp_update.h"
 #include "display_state.h"
@@ -21,6 +22,7 @@
 #define C(x) do{if(!(x)){fprintf(stderr,"FAIL %d %s\n",__LINE__,#x);exit(1);}}while(0)
 static void put(uint8_t*p,uint32_t v){memcpy(p,&v,4);}
 static uint32_t w(const uint8_t*p){uint32_t v;memcpy(&v,p,4);return v;}
+#include "r102_charge_queue_retry.inc"
 static void test_r102_charge_sequence_owner(void)
 {
  uint8_t bytes[0x16c8]={0};
@@ -343,6 +345,118 @@ static void test_r105_em00_trail(gh_disc *disc, gh_heap *heap, const void *core,
     C(!gh_game_room_pools_release(&pools));
     free(effects);free(emit);free(esp);free(enemy_data);free(room_data);
     puts("PASS R105 EM00 CORE 58:46: six original EST rows, live model attachment, room and owner rejection");
+}
+
+/* Real shared EM02 charge owner in the R102 gate. This fixture intentionally
+ * keeps the same room, model, EST and emitter storage alive through ESP18's
+ * camera range check, so the type-23 shake is exercised end to end. */
+static void test_r102_charge_sequence(gh_disc *disc,gh_heap *heap,const void *core,
+ size_t core_size,const void *elf,size_t elf_size)
+{
+ size_t room_size,enemy_size;
+ uint8_t *room_data=load(disc,"st1/r102.dat",&room_size);
+ uint8_t *enemy_data=load(disc,"em/em02.dat",&enemy_size);
+ gh_bundle room;gh_room_pools pools={0};gh_boot_work work={.room=0x102,.canonical_rate574=1};
+ put((uint8_t*)&work+0x5e4,0x20000000);
+ C(!gh_bundle_open(room_data,room_size,&room)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
+ gh_stage_slots gs={0},rs={0};gh_game_objects *global,*objects;
+ C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&objects)&&
+   !gh_stage_slots_reset(&gs,heap)&&!gh_stage_slots_reset(&rs,heap));
+ int added,original=0;C(!gh_game_objects_add_pinned_001fece0(objects,0x202,enemy_data,enemy_size,&added)&&added&&
+   !gh_game_objects_set_file_extent(objects,0x202,enemy_data,enemy_size));
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);
+ C(!gh_game_enemy_reset_00290230(init));
+ uint8_t save_bytes[GH_CORE_SAVE_BYTES]={0},scenario=0,serial=0;uint32_t fog=0;
+ gh_core_save_view save={save_bytes,sizeof(save_bytes)};
+ C(!gh_core_save_system_init(save)&&!gh_core_save_game_init(save,&work));
+
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ gh_game_effects *effects=calloc(1,sizeof(*effects));
+ C(esp&&emit&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,
+   emit,0x26060,core,core_size,&room));
+ const gh_enemy_entry_bindings eb={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,
+   .work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save=save,.scenario14=&scenario,
+   .factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE,.effects=effects};
+ const gh_enemy_request er={.object_kind=0x202,.flags=0x10000000u,.dependency_kind=0x20a,
+   .entry_number=2,.appearance=5};
+ gh_enemy_actor *native=calloc(1,sizeof(*native));C(native);
+ C(gh_enemy_entry_002905d0(&native->entry,&eb,&er,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&
+   native->entry.frontier==0x28ebf0&&native->entry.published&&native->entry.stage==8);
+ gh_enemy_entry *entry=&native->entry;gh_title_player_view *actor=&entry->object.view;
+ gh_actor_model *model=&entry->initialize.model.model;
+ C(entry->resource.bytes==enemy_data&&entry->resource.kind==0x202&&entry->request.dependency_kind==0x20a&&
+   model->parts_ready&&model->enemy_entry==entry&&model->root.bytes==actor->bytes);
+ actor->bytes[0x1651]=2;
+ put(actor->bytes+0x1644,0);put(actor->bytes+0x164c,0);put(actor->bytes+0x16c4,0);
+ put(actor->bytes+0x2f4,0x00031a00);
+ gh_effect_create_bindings bindings={.storage={.effects=effects,.esp=esp,.emitters=emit,
+   .esp_bytes=0x100180,.emitter_bytes=0x26060},.work=&work,.model=model,.random=&init->random};
+ const uint8_t indices[]={0x1b,0x23};
+ unsigned shake_emitter=0;gh_effect_view shake_est={0};
+ for(unsigned i=0;i<2;++i){
+  gh_effect_create_request request={.bank=0x58,.index=indices[i],.actor=actor,
+    .mode=0,.selector=-1};
+  gh_effect_create_call call={0};
+  C(gh_effect_create_actor_sequence_in_room_0014fb48(&call,&request,0x3f800000,&work)==GH_EFFECT_OK);
+  C(call.active&&!call.complete&&call.configuration_nested_scale==0x3f800000);
+  C(!gh_game_effect_create_00306528(&call,&bindings)&&call.complete&&call.row==1&&call.original_return==1);
+  gh_effect_view est;C(!gh_effect_est_at_00306030(effects,0x58,indices[i],&est)&&
+    w(est.bytes)==0x545345&&w(est.bytes+4)==1&&est.size==16+0x2f0);
+  gh_effect_emitter_view emitter;
+  C(!gh_effect_create_emitter_at(effects,call.slot,&emitter)&&emitter.initialized&&
+    emitter.record.bytes==est.bytes+16&&emitter.actor->bytes==actor->bytes&&emitter.model==model&&
+    emitter.part==&model->parts[0]&&gh_effect_em03_emitter_is_bound(effects,&emitter));
+  if(indices[i]==0x23){shake_emitter=call.slot;shake_est=est;}
+ }
+ C(gh_effect_r102_charge_shake_row(effects,shake_est.bytes+16));
+ uint8_t wrong_est_row[0x2f0];memcpy(wrong_est_row,shake_est.bytes+16,sizeof(wrong_est_row));
+ put(wrong_est_row,0x1e3e8010u);
+ C(!gh_effect_r102_charge_shake_row(effects,wrong_est_row));
+
+ /* Exclude wrong room, AI phase, mode and a copied foreign source before any
+  * additional emitter reservation or RNG mutation. */
+ gh_effect_create_request valid_request={.bank=0x58,.index=0x23,.actor=actor,.mode=0,.selector=-1};
+ gh_effect_create_call rejected={0};gh_boot_work wrong_room={.room=0x101};
+ C(gh_effect_create_actor_sequence_in_room_0014fb48(&rejected,&valid_request,0x3f800000,&wrong_room)==GH_EFFECT_UNSUPPORTED&&!rejected.active);
+ put(actor->bytes+0x2f4,0x00021a00);
+ C(gh_effect_create_actor_sequence_in_room_0014fb48(&rejected,&valid_request,0x3f800000,&work)==GH_EFFECT_UNSUPPORTED&&!rejected.active);
+ put(actor->bytes+0x2f4,0x00031a00);
+ valid_request.mode=1;
+ C(gh_effect_create_actor_sequence_in_room_0014fb48(&rejected,&valid_request,0x3f800000,&work)==GH_EFFECT_UNSUPPORTED&&!rejected.active);
+ valid_request.mode=0;
+ uint8_t foreign_bytes[0x16c8];memcpy(foreign_bytes,actor->bytes,sizeof(foreign_bytes));
+ gh_title_player_view foreign=*actor;foreign.bytes=foreign_bytes;put(foreign_bytes+0x564,0x20b);
+ valid_request.actor=&foreign;
+ C(gh_effect_create_actor_sequence_in_room_0014fb48(&rejected,&valid_request,0x3f800000,&work)==GH_EFFECT_UNSUPPORTED&&!rejected.active);
+ valid_request.actor=actor;
+
+ /* Feed the real emitted 23 row through the native type18 consumer. */
+ gh_game_pl_camera camera={0};
+ C(!gh_game_camera_restore_00138d40(init)&&
+   !gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ gh_effects_frame_globals globals={0};
+ C(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size));
+ gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,0x102);
+ gh_esp_create_bindings cb={.storage=bindings.storage,.globals=&globals,.work=&work,
+   .random=&random,.policy=GH_STATIC_BINARY32_REFERENCE,.camera=&camera,
+   .active_camera=init->active_camera};
+ gh_effect_emitter_view shake;C(!gh_effect_create_emitter_at(effects,shake_emitter,&shake));
+ gh_esp_create_call particle={0};
+ C(!gh_esp_create_begin_00300e30(&particle,shake_emitter,shake.serial));
+ C(!gh_game_esp_create_00300e30(&particle,&cb)&&particle.complete&&particle.allocated&&!particle.frontier);
+ gh_effect_esp_view created;C(!gh_effect_create_esp_at(effects,particle.slot,&created)&&
+   created.initialized&&created.type==0x18&&(unsigned)created.parent_emitter==shake_emitter);
+
+ /* Fixture hook for the separately owned R102 effect-queue retry test. */
+ check_r102_charge_queue_retry(native,&bindings);
+
+ gh_effect_create_forget_on_owner_destroy(effects);
+ C(!gh_enemy_entry_abort_prefix(entry));
+ gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
+ C(!gh_game_room_pools_release(&pools));
+ free(native);free(init);free(effects);free(emit);free(esp);free(enemy_data);free(room_data);
+ puts("PASS R102 EM02 CORE58:1B/23 actual EST emitters, guarded source/room/phase/mode and ESP18 camera consumer");
+ fflush(stdout);
 }
 
 static uint32_t roulette_light_clock(void *context){return ++*(uint32_t*)context;}
@@ -1193,6 +1307,7 @@ int main(int argc,char**argv){C(argc==3);test_r102_charge_sequence_owner();conte
  /* Native host destruction detaches only metadata, never fake kills slots. */
  test_om324_break(core,core_size,&bundle,c.elf,c.elf_size);
  test_r105_em00_trail(d,c.heap,core,core_size);
+ test_r102_charge_sequence(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_r100_devil_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_r100_stamp20_wide_strike(d,c.heap,core,core_size);
  test_r100_stamp20_death_retirement(d,&c,core,core_size,&player.view);
