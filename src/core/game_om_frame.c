@@ -47,6 +47,23 @@ static float mul(float a,float b){volatile float n=a*b;return n;}
 static gh_object_step_status fail_at(gh_om_frame_state*s,uint32_t pc,uint32_t*f,gh_object_step_status e,unsigned line)
 {
 #ifdef GH_NATIVE_STARTUP_QA
+ if(s&&s->factory&&s->object&&s->object->source.type==0x35d&&
+    s->object->view.bytes&&s->object->view.size>=0xaf8){
+  const gh_om_object *o=s->object;const uint8_t *p=o->view.bytes;
+  const gh_boot_work *w=s->factory->bindings.work;
+  const gh_title_player_view *player=s->environment_bound?s->environment.current_player:NULL;
+  fprintf(stderr,"QA_OM35D_FRONTIER {\"source_line\":%u,\"pc\":%u,\"status\":%u,\"room\":%d,\"clock\":%u,"
+    "\"handle\":%u,\"registered\":%u,\"factory_stage\":%u,\"runtime_created\":%u,\"source_index\":%u,\"source_key\":%llu,"
+    "\"source_extra_key\":%llu,\"source_version\":%u,\"resource_kind\":%u,\"resource_bytes\":%zu,\"state\":%u,"
+    "\"phase\":%u,\"special_phase\":%u,\"selection980\":%u,\"timer984\":%u,\"timer986\":%u,\"af0\":%u,\"af4\":%u,"
+    "\"hp\":%u,\"flags5b0\":%u,\"rng_index\":%u,\"position_bits\":[%u,%u,%u],\"player_known\":%s,\"player_position_bits\":",
+    line,pc,(unsigned)e,w?w->room:-1,w?word((const uint8_t*)w+0x210):0,o->handle,o->registered,o->stage,o->runtime_created,
+    o->source.index,(unsigned long long)o->source.key,(unsigned long long)o->source.extra_key,o->source.version,o->resource.kind,o->resource.size,
+    word(p+0x2f4),s->phase,s->special_phase,word(p+0x980),half(p+0x984),half(p+0x986),p[0xaf0],word(p+0xaf4),half(p+0x54a),word(p+0x5b0),
+    s->runtime.init?s->runtime.init->random.index:0,o->view.alias_f0?word(o->view.alias_f0):0,o->view.alias_f0?word(o->view.alias_f0+4):0,o->view.alias_f0?word(o->view.alias_f0+8):0,player&&player->alias_f0?"true":"false");
+  if(player&&player->alias_f0)fprintf(stderr,"[%u,%u,%u]",word(player->alias_f0),word(player->alias_f0+4),word(player->alias_f0+8));else fputs("null",stderr);
+  fputs(",\"source_bytes\":\"",stderr);for(size_t i=0;o->source.bytes&&i<o->source.size;i++)fprintf(stderr,"%02x",o->source.bytes[i]);fputs("\"}\n",stderr);
+ }
  if(s&&s->factory&&s->factory->bindings.work&&s->factory->bindings.work->room==0x100&&
     (pc==0x31d000||pc==0x291010||pc==0x30fa98||pc==0x30fe68)&&s->object&&s->object->view.bytes&&s->object->view.size>=0x5b4){
   const uint8_t *p=s->object->view.bytes;
@@ -203,11 +220,23 @@ static gh_object_step_status special35d(gh_om_frame_state*s,gh_static_transform_
   if(!s->environment_bound||!s->environment.player_binding_known||!s->environment.current_player||!s->environment.current_player->alias_f0||!s->object->view.alias_f0)return fail(s,0x2db6b0,f,GH_OBJSTEP_UNSUPPORTED);
   const uint8_t*a=s->object->view.alias_f0,*b=s->environment.current_player->alias_f0;float d[3];for(unsigned k=0;k<3;k++){d[k]=add(number(a+4*k),-number(b+4*k));if(!isfinite(d[k]))return fail(s,0x1af230,f,GH_OBJSTEP_UNSUPPORTED);}
   if(p[0x2f6]==0){p[0x2f7]=0;p[0x2f6]=1;}
-  if(p[0x2f6]!=1)return fail(s,0x1af230,f,GH_OBJSTEP_UNSUPPORTED);
+  if(p[0x2f6]==2){
+   /* Original case2 uses signed984 and full 1F7E28 squared distance.
+    * The positive-timer wait requires no new MT or effect. The activation
+    * prefix starts at1C6898 and remains a real boundary before any writes. */
+   const uint16_t timer=(uint16_t)half(p+0x984);
+   if(!timer||timer>=0x8000)return fail(s,0x1c6898,f,GH_OBJSTEP_UNSUPPORTED);
+   const float distance=add(add(mul(d[0],d[0]),mul(d[1],d[1])),mul(d[2],d[2]));
+   if(!isfinite(distance))return fail(s,0x1f7e28,f,GH_OBJSTEP_UNSUPPORTED);
+   if(distance>=25){p[0x2f7]=0;p[0x2f6]=1;}
+   sh(p+0x984,(uint16_t)(timer-1u));
+  }else if(p[0x2f6]==1){
   if(fabsf(d[1])<1.5f&&add(mul(d[0],d[0]),mul(d[2],d[2]))<25){
    if(!word(p+0x980)){uint32_t raw;if(gh_game_mt_next_0030f348(&s->runtime.init->random,&raw))return fail(s,0x31d000,f,GH_OBJSTEP_UNSUPPORTED);uint32_t bits=gh_frame_unit_bits_0030f518_word(raw);float u;memcpy(&u,&bits,4);uint32_t selection=u<=.33f?1:u<=.66f?2:3;put(p+0x980,selection);sh(p+0x984,selection==1?0:selection==2?150:300);}
    p[0x2f7]=0;p[0x2f6]=2;
-  }s->special_phase=2;
+  }
+  }else return fail(s,0x1af230,f,GH_OBJSTEP_UNSUPPORTED);
+  s->special_phase=2;
  }
  if(s->special_phase==2){
   const gh_hitarea_object*h=c->hitarea_created?&c->hitarea:NULL;if(h&&h->state!=s->runtime.init)return fail(s,0x1b7380,f,GH_OBJSTEP_ARGUMENT);
