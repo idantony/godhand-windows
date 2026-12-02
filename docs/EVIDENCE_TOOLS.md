@@ -367,3 +367,20 @@ real EOF after 90 frames; incomplete movies do not produce a completed record.
 Existing reader limits still apply and may reject an unusually slow measured
 movie rather than relabel it as a reusable QA schedule. Preserve the original
 ordinary launch, log, executable receipt and input trace with any derived tape.
+
+### Replaying the input from an ordinary New Game
+
+Run `python tools/export-ordinary-input-tape.py --process TRIAL/process.json --destination CAPTURE`
+on a completed, traced, zero-argument window run that started with an absent card.
+The exporter checks the ordinary executable and both process logs against their recorded hashes.
+It uses the digital word and four controller wire bytes sampled each tick. Those bytes also
+represent keyboard movement. The exported tape chooses an equivalent controller value for each byte.
+Recordings from before the wire bytes were logged, or with inactive input, are rejected.
+
+The CPU probe accepts `ISO FFMPEG ABSENT_PROFILE TICKS --raw-new-game-tape CAPTURE/input.txt`.
+Use the ordinary trace's measured movie and sound schedules for timing-sensitive comparisons.
+Compare `CAPTURE/comparison-reference.log` and the CPU stderr with `watch-replay-prefix.py`
+through the recorded tick count. The reference contains observed Windows state, including RNG,
+HP, position and scene serial. Its pad samples are the exported equivalents. A recorded
+native frontier can be reproduced in this workflow. Present counts come from the original window.
+

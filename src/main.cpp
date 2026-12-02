@@ -908,24 +908,30 @@ static void write_native_input_trace(const NativeApp &app, const gh_native_input
     std::fprintf(stderr,
         "NATIVE_INPUT {\"tick\":%llu,\"room\":%u,\"next_room\":%u,\"game_state\":%u,"
         "\"scene_serial\":%llu,\"scene_presents\":%llu,\"event_number\":%d,\"event_state\":%u,\"frontier\":\"%08X\","
+        "\"host_phase\":%u,\"rng\":[%u,%u],"
         "\"title\":{\"live\":%u,\"mode\":%u,\"phase\":%u,\"subphase\":%u,\"timer\":%u,\"selection\":%u,\"level\":%u},"
         "\"card\":{\"phase\":%u,\"subphase\":%u,\"load_mode\":%u,\"load_phase\":%u,\"present_mask\":%u},"
         "\"save_map\":{\"active\":%u,\"phase\":%u,\"selected\":%u},"
-        "\"player\":{\"ready\":%u,\"updates\":%llu,\"state_entry\":%u,\"hp\":%u,\"position_bits\":[%u,%u,%u]},"
+        "\"player\":{\"ready\":%u,\"updates\":%llu,\"state_entry\":%u,\"hp\":%u,\"position_bits\":[%u,%u,%u],\"state\":[%u,%u,%u]},"
         "\"input\":{\"synthetic\":%s,\"focused\":%d,\"connected\":%d,\"held\":%u,\"pressed\":%u,"
-        "\"released\":%u,\"analog_valid\":%u,\"axes\":[%d,%d,%d,%d]}}\n",
+        "\"released\":%u,\"analog_valid\":%u,\"axes\":[%d,%d,%d,%d],"
+        "\"digital\":%u,\"wire\":[%u,%u,%u,%u]}}\n",
         (unsigned long long)s.ticks, (unsigned)s.current_room, (unsigned)s.next_room, (unsigned)s.game_state,
         (unsigned long long)s.scene_frame_serial, (unsigned long long)app.presented_scene,
         s.event_number, (unsigned)s.event_state, s.unavailable_entry,
+        (unsigned)s.phase, s.gameplay_random_index, s.gameplay_random_block_word,
         (unsigned)s.title_live, (unsigned)s.title_mode, (unsigned)s.title_phase,
         (unsigned)s.title_subphase, s.title_timer, s.title_game_selection, s.title_level,
         s.mc_phase, s.mc_subphase, (unsigned)s.mc_load_mode, (unsigned)s.mc_load_phase, s.mc_present_mask,
         (unsigned)s.save_map_active, (unsigned)s.save_map_phase, (unsigned)s.save_map_selected,
         (unsigned)s.player_pose_ready, (unsigned long long)s.player_updates_completed,
         s.player_state_entry, (unsigned)s.player_hp, position[0], position[1], position[2],
+        (unsigned)s.player_state[0], (unsigned)s.player_state[1], (unsigned)s.player_state[2],
         synthetic_input ? "true" : "false", input.focused, input.connected,
         input.raw_held, input.raw_pressed, input.raw_released, (unsigned)input.analog_valid,
-        input.analog.axes[0], input.analog.axes[1], input.analog.axes[2], input.analog.axes[3]);
+        input.analog.axes[0], input.analog.axes[1], input.analog.axes[2], input.analog.axes[3],
+        input.analog.digital_raw, (unsigned)input.analog.wire[0], (unsigned)input.analog.wire[1],
+        (unsigned)input.analog.wire[2], (unsigned)input.analog.wire[3]);
 }
 
 static void usage()
