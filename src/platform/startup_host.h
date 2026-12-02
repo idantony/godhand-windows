@@ -1,6 +1,7 @@
 #ifndef GH_STARTUP_HOST_H
 #define GH_STARTUP_HOST_H
 #include "audio_startup.h"
+#include "display_field.h"
 #include "task_threads.h"
 #include "../core/startup_task.h"
 #include "../core/font_state.h"
@@ -61,6 +62,15 @@ typedef enum {
     GH_HOST_OK, GH_HOST_ARGUMENT, GH_HOST_MEMORY, GH_HOST_DISC,
     GH_HOST_THREADS, GH_HOST_ASSET, GH_HOST_AUDIO, GH_HOST_ENTRY_UNAVAILABLE
 } gh_host_error;
+/* Explicit provider only: ordinary HWND desktop mapping or recorded CPU QA.
+ * No provider keeps the original395398 boundary; never guesses from tick. */
+typedef gh_display_field_status (*gh_host_display_field_sampler)(void *,uint64_t tick,
+ int16_t inter_mode,gh_display_field_sample *);
+gh_host_error gh_startup_host_set_display_field_sampler(gh_startup_host *,gh_host_display_field_sampler,void *);
+/* OK advances; UNAVAILABLE preserves the frontier; all other statuses fail.
+ * Original30AD10 clear and subsequent frame scheduling belong to the caller. */
+gh_display_field_status gh_startup_host_display_sync_0030ace4(gh_startup_host *,int16_t inter_mode,uint32_t *frontier);
+
 gh_host_error gh_startup_host_set_render_warm_reset(gh_startup_host *,gh_host_render_reset,void *);
 gh_id_error gh_startup_host_render_warm_reset_0031a338(gh_startup_host *,uint32_t *frontier);
 typedef gh_id_error (*gh_host_display_initialize)(void *,const gh_screen_textures *,uint32_t *frontier);

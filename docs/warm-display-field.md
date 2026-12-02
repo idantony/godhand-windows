@@ -40,7 +40,17 @@ That consumer validates source/counters/rate, then writes exactly four bytes at
 +214: actual DWM count mod2 for original inter=1, otherwise original constant1.
 Do not call the existing elapsed-field counter and label its parity as observed.
 Do not proceed on timeout, unavailable DWM, invalid HWND, refresh-rate change or
-counter discontinuity. The adapter is not wired into startup_host by this change.
+counter discontinuity. The host exposes `gh_startup_host_set_display_field_sampler(h, fn, context)`;
+`fn(context, tick, inter_mode, out)` supplies an explicit actual or recorded
+sample. Bind it before tick0 on the owner thread; a different replacement is
+rejected. `gh_startup_host_display_sync_0030ace4(h, inter_mode, frontier)` calls
+that provider and the real+214 consumer. OK succeeds; UNAVAILABLE preserves the
+395398 boundary; ARGUMENT, TIMEOUT and DISCONTINUITY are failures. The default
+has no provider. The ordinary Windows main binds its actual HWND to this native
+desktop sampler. The warm-root call order is still owned by its caller.
+QA/TRACE emits NATIVE_DISPLAY_FIELD_LATCH after consumption, including an actual
+Work+214 readback, counter provenance, tick/inter_mode and successful-consumption
+ordinal. A failed callback never changes Work and does not advance the ordinal.
 
 CPU QA must provide an explicit recorded sample (sourceRECORDED_DWM), retaining
 the ordinary record's actual counter/rate evidence; there is no automatic device

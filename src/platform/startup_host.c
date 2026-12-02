@@ -157,6 +157,8 @@ struct gh_startup_host {
     gh_mc_load_menu_memory mc_load_menu;
     gh_mc_draw_consumer mc_draw;
     gh_host_render_reset render_warm_reset;void *render_warm_context;
+    gh_host_display_field_sampler display_field_sampler;void *display_field_context;
+    uint64_t display_field_samples;
     gh_object_static_emit world_emit;void *world_context;
     gh_shadow_emit shadow_emit;void *shadow_context;gh_shadow_templates shadow_templates;
     gh_actor_draw_emit actor_emit;void *actor_context;
@@ -2790,6 +2792,8 @@ gh_id_error gh_startup_host_display_initialize_0030cf10(gh_startup_host *h,uint3
  if(id&&!*frontier)*frontier=0x30cf10;
  return id;
 }
+#include "startup_display_field.inc"
+
 gh_host_error gh_startup_host_set_render_warm_reset(gh_startup_host *h,gh_host_render_reset reset,void *context)
 {
  if(!h||!reset||!context||h->ticks||h->phase!=GH_HOST_RUNNING)return GH_HOST_ARGUMENT;

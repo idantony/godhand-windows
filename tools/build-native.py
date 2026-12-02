@@ -433,6 +433,7 @@ def main():
         ("game-event", "tests/core/test_game_event.c", "elf"),
         ("display-state", "tests/core/test_display_state.c", "elf"),
         ("display-field", "tests/platform/test_display_field.c", "none"),
+        ("startup-display-field", "tests/platform/test_startup_display_field.c", "none"),
         ("game-camera-step", "tests/core/test_game_camera_step.c", "iso"),
         ("game-camera-projection", "tests/core/test_game_camera_projection.c", "both"),
         ("game-scene-finish", "tests/core/test_game_scene_finish.c", "iso"),

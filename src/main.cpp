@@ -78,6 +78,14 @@ struct NativeApp {
     gh_effect_post_status effect_post_error=GH_EFFECT_POST_OK;
     gh_fade_draw frame_fade={};bool frame_fade_seen=false;
 };
+static gh_display_field_status sample_desktop_field(void *context,uint64_t tick,int16_t inter,
+ gh_display_field_sample *out)
+{
+ auto &app=*static_cast<NativeApp*>(context);(void)tick;(void)inter;
+ if(!app.window)return GH_FIELD_UNAVAILABLE;
+ const uintptr_t hwnd=gh_window_native_handle(app.window);
+ return hwnd?gh_display_field_wait(hwnd,out):GH_FIELD_UNAVAILABLE;
+}
 static gh_input_poll_status live_peripheral_input(void *context,uint64_t tick,uint64_t ordinal,
  const gh_boot_work *work,gh_native_input_snapshot *out)
 {
@@ -1353,6 +1361,8 @@ static int run_native_application(int argc,char **argv)
         host_error=gh_startup_host_set_mc_consumers(app.host,draw_mc,&app,post_mc,&app);
         if(host_error!=GH_HOST_OK)break;
         host_error=gh_startup_host_set_display_initialize(app.host,initialize_display,&app);
+        if(host_error!=GH_HOST_OK)break;
+        host_error=gh_startup_host_set_display_field_sampler(app.host,sample_desktop_field,&app);
         if(host_error!=GH_HOST_OK)break;
         host_error=gh_startup_host_set_render_warm_reset(app.host,reset_render_warm,&app);
         if(host_error!=GH_HOST_OK)break;
