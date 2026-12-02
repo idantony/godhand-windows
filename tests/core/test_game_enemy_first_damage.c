@@ -4147,7 +4147,7 @@ static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundl
   if(test==9)memset(om->view.bytes+0x214,0,4);
   if(test==10)memcpy(om->view.bytes+0x2fe,&(uint16_t){0x303},2);
   if(test==11)om->view.size=0xcdf;
-  if(test==12)memcpy(om->view.bytes+0x2f4,&(uint32_t){0x202},4);
+  if(test==12)memcpy(om->view.bytes+0x2f4,&(uint32_t){0x302},4);
   if(test==13)memcpy(body->bytes+0x4c,&(uint32_t){9},4);
   if(test==14)memset(body->bytes+0x40,0,4);
   if(test==15)memcpy(body->bytes+0x44,&(uint16_t){10},2);
@@ -4199,20 +4199,24 @@ static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundl
  }
  /* Actual2512 uses a NEW Give53 request during phase3 of A01. The
   * original death table precedes CAC8, even with17BC=1 and a live timer. */
- for(unsigned test=0;test<16;++test){
+ for(unsigned test=0;test<18;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   memcpy(body->bytes,published,sizeof(published));enemy->entry.request=request;
   om->view.size=om_size;om->view.original_vtable214=om_vtable;
   memcpy(om->view.bytes+0x214,&om_vtable,4);memcpy(om->view.bytes+0x2fe,&(uint16_t){0x307},2);
-  memcpy(om->view.bytes+0x2f4,&(uint32_t){0x102},4);
-  const uint16_t hp=test==0?1:test==2?10:test==3?11:test==4?0:6;
+  const int initial_dead=test==4||test==16;
+  memcpy(om->view.bytes+0x2f4,&(uint32_t){initial_dead?0x202u:0x102u},4);
+  const uint16_t hp=test==0?1:test==2?10:test==3?11:initial_dead?0:6;
+  const unsigned rank=test==15?3:initial_dead?2:1;
   memcpy(e+0x2f4,&(uint32_t){0x00030a01},4);memcpy(e+0x54a,&hp,2);memset(e+0x54c,0,4);
   memset(e+0x3ac,0,2);memcpy(e+0x16d0,&(uint32_t){0x04210002},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
   memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);memset(e+0x770,0,4);
-  memcpy(e+0x173c,&(uint32_t){1087391016u},4);memcpy(e+0x17ac,&(uint32_t){16},4);
+  const uint32_t timer=initial_dead?1080068688u:1087391016u;
+  memcpy(e+0x173c,&timer,4);memcpy(e+0x17ac,&(uint32_t){initial_dead?6u:16u},4);
   memcpy(e+0x17a4,&(uint32_t){100},4);memcpy(e+0x17a8,&(uint32_t){200},4);
   memcpy(e+0x17c4,&(uint32_t){UINT32_MAX},4);memset(e+0x17c8,0,2);
-  memcpy(e+0x17ca,&(uint16_t){7},2);e[0x17bc]=e[0x17bd]=1;
+  memcpy(e+0x17ca,&(uint16_t){7},2);e[0x17bc]=1;e[0x17bd]=test==16?2:1;
+  memcpy(e+0x16e8,&(uint32_t){77},4);memset(e+0x16ec,0,4);
   memset(init->heat,0,sizeof(init->heat));memset(p+0x5fc,0,4);
   gh_game_mt_seed_0030f2b0(&init->random,12);gh_game_mt expected=init->random;
   /* No geometry helper is reached in the no2000/HP0 table arm. */
@@ -4225,35 +4229,38 @@ static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundl
   if(test==12)memcpy(om->view.bytes+0x2fe,&(uint16_t){0x303},2);
   if(test==13)om->view.original_vtable214=0;
   if(test==14)memcpy(body->bytes+0x4c,&(uint32_t){9},4);
+  if(test==17)memcpy(om->view.bytes+0x2f4,&(uint32_t){0x302},4);
   opening_counter_sound cue={.model=enemy->motion.motion.b.model,.actor=&enemy->entry.object.view};
   enemy->motion.motion.b.sound=opening_counter_cue;enemy->motion.motion.b.sound_context=&cue;
   gh_enemy202_hit_call call={0};
-  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,test==15?2u:1u,&pc);
-  if(test>=3){CHECK(status&&!cue.attempts&&death_half(e+0x54a)==hp&&!memcmp(&expected,&init->random,sizeof(expected)));continue;}
+  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc);
+  if(test>=3&&!initial_dead){CHECK(status&&!cue.attempts&&death_half(e+0x54a)==hp&&!memcmp(&expected,&init->random,sizeof(expected)));continue;}
   CHECK(!status&&!pc&&call.reacted&&call.phase==5&&call.effect==0x53&&
    word(e+0x2f4)==0x0a01&&!death_half(e+0x54a)&&word(e+0x17ac)==hp&&word(e+0x17b4)==10&&
    word(e+0x17a4)==110&&word(e+0x17a8)==210&&word(e+0x54c)==0x40400000&&
-   word(e+0x173c)==1087391016u&&word(e+0x16d0)==0x04210002u&&word(e+0x16d4)==0x08000000u&&
+   word(e+0x173c)==timer&&word(e+0x16d0)==0x04210002u&&word(e+0x16d4)==0x08000000u&&word(e+0x16e8)==77&&
    word(e+0x17c4)==UINT32_MAX&&!death_half(e+0x17c8)&&death_half(e+0x17ca)==10&&
-   !cue.attempts&&!memcmp(&expected,&init->random,sizeof(expected)));
-  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&!death_half(e+0x54a)&&
+   !cue.attempts&&death_half(p+0x54a)==death_half(saved_player+0x54a)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)&&!death_half(e+0x54a)&&
    word(e+0x17a4)==110&&word(e+0x17a8)==210&&!memcmp(&expected,&init->random,sizeof(expected)));
   enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
   memset((uint8_t *)b->entry.save.bytes+0x1c,0,4);memset(e+0x5b4,0,4);
+  if(rank==2)memcpy((uint8_t *)b->entry.save.bytes+0x1c,&(uint16_t){1000},2);
+  const unsigned score=rank==2?1019:24;
   uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));const uint32_t stun=15u<<(draw&1u);
   for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   gh_enemy202_move move={.stage=2,.damage=call};
   status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
   if(move.frontier!=0x306838)fprintf(stderr,"OM307 lethal%u post status%d pc%08X phase%u\n",hp,status,move.frontier,move.damage.phase);
   CHECK(status&&move.frontier==0x306838&&move.damage.phase==10&&
-   death_half(b->entry.save.bytes+0x1c)==24&&word(e+0x5b4)==stun&&!death_half(e+0x54a)&&
+   death_half(b->entry.save.bytes+0x1c)==score&&word(e+0x5b4)==stun&&!death_half(e+0x54a)&&
    !memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&move.frontier==0x306838&&
-   death_half(b->entry.save.bytes+0x1c)==24&&word(e+0x5b4)==stun&&!death_half(e+0x54a)&&
+   death_half(b->entry.save.bytes+0x1c)==score&&word(e+0x5b4)==stun&&!death_half(e+0x54a)&&
    word(e+0x17a4)==110&&word(e+0x17a8)==210&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
  enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
- puts("PASS real OM307 second Give53 during A01phase3: HP1/6/10 to0, original A01death table before probes,0TakeMT then score16/stun1+impact3MT, no repeated HP/points/draws on retry,13 strict negatives");
+ puts("PASS real OM307 Give53 A01phase3: HP1/6/10 to0 and new HP0/sourcephase2/rank2 TakeTrue, savedHP0 skips pressure,0TakeMT then original score16/stun1+impact3MT, no repeated HP/points/draws on retry,13 strict negatives");
  om->view.size=om_size;om->view.original_vtable214=om_vtable;memcpy(om->view.bytes+0x214,&om_vtable,4);
  CHECK(!gh_om_factory_release(&factory)&&!gh_scene_dynamic_release(&dynamic));
  gh_game_objects_destroy(objects);free(file);

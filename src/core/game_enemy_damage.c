@@ -606,7 +606,8 @@ static int r100_om307_contact(const gh_enemy_actor *enemy,const gh_hitarea_objec
        word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3||
        !source||!source->bytes||source->size!=0xce0||
        source->original_vtable214!=0x423608||word(source->bytes+0x214)!=0x423608||
-       half(source->bytes+0x2fe)!=0x307||word(source->bytes+0x2f4)!=0x00000102u)return 0;
+       half(source->bytes+0x2fe)!=0x307||
+       (word(source->bytes+0x2f4)!=0x00000102u&&word(source->bytes+0x2f4)!=0x00000202u))return 0;
     const gh_title_player_view *v=&enemy->entry.object.view;const uint8_t *p=v->bytes;
     return v->original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&
         half(p+0x2fe)==0x202&&!p[0x1650]&&!word(p+0x16c4);
@@ -633,16 +634,16 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const uint32_t om_behavior=word(p+0x16d0);
     const int om_counter=om_behavior==0x04202402u&&
         (call->phase||(word(p+0x2f4)==0x01016900u&&(int16_t)half(p+0x54a)>10));
-    /* Actual2512: a second authored Give53 hits the completed A01 opening.
-     * Positive HP<=power reaches20BB40's death table, without CAC8. */
-    const int om_a01_lethal=om_behavior==0x04210002u&&
+    /* Actual2512 and2515: Give53 reaches the same death table even when
+     * current HP is already0. A3D8's HP early-out belongs only to Give2E. */
+    const int om_a01_dead_take=om_behavior==0x04210002u&&
         (call->phase||(word(p+0x2f4)==0x00030a01u&&
-          (int16_t)half(p+0x54a)>0&&(uint32_t)half(p+0x54a)<=power));
-    if(effect==0x53&&(!om307||rank!=1||entry->b.init->heat[0x10]||
+          (int16_t)half(p+0x54a)>=0&&(uint32_t)half(p+0x54a)<=power));
+    if(effect==0x53&&(!om307||(rank!=1&&(!om_a01_dead_take||rank!=2))||entry->b.init->heat[0x10]||
        !player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
-       (!om_counter&&!om_a01_lethal)||word(p+0x16d4)!=0x08000000u||
+       (!om_counter&&!om_a01_dead_take)||word(p+0x16d4)!=0x08000000u||
        (half(p+0x3ac)&0x12cu)||
-       (om_a01_lethal&&half(p+0x3ac)))){
+       (om_a01_dead_take&&half(p+0x3ac)))){
 #ifdef GH_NATIVE_STARTUP_QA
         gh_title_player_view *qa_owner=NULL;const gh_title_player_view *qa_source=NULL;
         const int owner_status=gh_hitarea_object_actor(body,&qa_owner);
@@ -729,7 +730,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         }
         put_half(p + 0x3ac, flags);
         put_half(p + 0x17ca, 10);
-        if (hp <= 0 || (behavior & 0x1000u)) {
+        if (!om307&&(hp <= 0 || (behavior & 0x1000u))) {
             call->phase = 5;
             return GH_ACTOR_MOTION_OK;
         }
@@ -754,7 +755,9 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         call->phase = 1;
     }
     if (call->phase == 1) {
-        if ((p[0x17bd] == 1 && rank >= 3) || (p[0x17bd] == 2 && rank >= 2)) {
+        /* 20A768 skips pressure when the newly saved pre-hit HP is0. */
+        if ((!om307||word(p+0x17ac))&&
+            ((p[0x17bd] == 1 && rank >= 3) || (p[0x17bd] == 2 && rank >= 2))) {
             uint32_t points = word(p + 0x16e8);
             if ((int32_t)word(p + 0x16ec) < 1) points += barrel ? 20 : 5;
             if ((int32_t)points > 200) {
