@@ -12,6 +12,9 @@ gh_mem_error gh_heap_destroy(gh_heap *heap);
 gh_mem_error gh_heap_allocate(gh_heap *,size_t size,size_t alignment,gh_r207_allocation *out);
 gh_mem_error gh_heap_release(gh_heap *,gh_r207_allocation allocation);
 size_t gh_heap_used(const gh_heap *);
+#ifdef GH_NATIVE_STARTUP_QA
+void gh_heap_qa_trace_live(const gh_heap *);
+#endif
 /* Explicit per-binding error channel; no process-global allocator state.
  * Capacity measures requested payload bytes, excluding host bookkeeping.
  * Zero-size requests and alignment below 16 are rejected host policies. */

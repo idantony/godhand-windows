@@ -4,12 +4,31 @@
 #include "memory.h"
 #include <stdlib.h>
 #include <stdint.h>
-typedef struct block {void *raw,*pointer;size_t size;struct block *next;} block;
-struct gh_heap {size_t capacity,used;block *blocks;};
+#ifdef GH_NATIVE_STARTUP_QA
+#include <windows.h>
+#include <dbghelp.h>
+#include <stdio.h>
+#include <string.h>
+enum {GH_HEAP_STACK_DEPTH=8};
+#endif
+typedef struct block {void *raw,*pointer;size_t size;struct block *next;
+#ifdef GH_NATIVE_STARTUP_QA
+    unsigned depth;void *frames[];
+#endif
+} block;
+struct gh_heap {size_t capacity,used;block *blocks;
+#ifdef GH_NATIVE_STARTUP_QA
+    int record_origins;
+#endif
+};
 gh_mem_error gh_heap_create(size_t capacity,gh_heap **out) {
     gh_heap *h;if(!out)return GH_MEM_ARGUMENT;*out=NULL;
     if(!capacity)return GH_MEM_ARGUMENT;
     h=calloc(1,sizeof(*h));if(!h)return GH_MEM_SYSTEM;
+#ifdef GH_NATIVE_STARTUP_QA
+    const char *trace=getenv("GODHAND_QA_HEAP_ORIGINS");
+    h->record_origins=trace&&!strcmp(trace,"1");
+#endif
     h->capacity=capacity;*out=h;return GH_MEM_OK;
 }
 gh_mem_error gh_heap_destroy(gh_heap *h) {
@@ -24,11 +43,18 @@ gh_mem_error gh_heap_allocate(gh_heap *h,size_t size,size_t align,gh_r207_alloca
     if(!h||!size||align<16||(align&(align-1)))return GH_MEM_ARGUMENT;
     if(size>SIZE_MAX-(align-1))return GH_MEM_OVERFLOW;
     if(size>h->capacity-h->used)return GH_MEM_CAPACITY;
-    b=malloc(sizeof(*b));if(!b)return GH_MEM_SYSTEM;
+    size_t metadata=sizeof(*b);
+#ifdef GH_NATIVE_STARTUP_QA
+    if(h->record_origins)metadata+=GH_HEAP_STACK_DEPTH*sizeof(void*);
+#endif
+    b=malloc(metadata);if(!b)return GH_MEM_SYSTEM;
     b->raw=malloc(size+align-1);if(!b->raw){free(b);return GH_MEM_SYSTEM;}
     address=(uintptr_t)b->raw;
     if(address>UINTPTR_MAX-(align-1)){free(b->raw);free(b);return GH_MEM_OVERFLOW;}
     b->pointer=(void*)((address+align-1)&~(uintptr_t)(align-1));b->size=size;
+#ifdef GH_NATIVE_STARTUP_QA
+    if(h->record_origins)b->depth=CaptureStackBackTrace(1,GH_HEAP_STACK_DEPTH,b->frames,NULL);
+#endif
     b->next=h->blocks;h->blocks=b;h->used+=size;
     out->pointer=b->pointer;out->owner=h;return GH_MEM_OK;
 }
@@ -56,3 +82,41 @@ gh_mem_error gh_memory_bind(gh_memory_binding *b,gh_heap *h,gh_r207_memory *out)
     out->context=b;out->default_heap=h;out->allocate=cb_alloc;out->release=cb_free;
     return GH_MEM_OK;
 }
+
+#ifdef GH_NATIVE_STARTUP_QA
+void gh_heap_qa_trace_live(const gh_heap *heap){
+    if(!heap||!heap->record_origins)return;
+    HMODULE image=GetModuleHandleW(NULL);
+    if(!image)return;
+    const IMAGE_DOS_HEADER *dos=(const IMAGE_DOS_HEADER*)image;
+    const IMAGE_NT_HEADERS *nt=(const IMAGE_NT_HEADERS*)((const char*)image+dos->e_lfanew);
+    const DWORD64 base=(DWORD64)(uintptr_t)image;
+    wchar_t path[32768];
+    DWORD path_size=GetModuleFileNameW(image,path,sizeof(path)/sizeof(*path));
+    /* Give DbgHelp a private session and load only this executable's symbols. */
+    HANDLE session=(HANDLE)heap;
+    DWORD old=SymGetOptions();
+    SymSetOptions(old|SYMOPT_IGNORE_NT_SYMPATH|SYMOPT_DISABLE_SYMSRV_AUTODETECT|
+                  SYMOPT_EXACT_SYMBOLS|SYMOPT_FAIL_CRITICAL_ERRORS|SYMOPT_NO_PROMPTS);
+    BOOL initialized=path_size&&path_size<sizeof(path)/sizeof(*path)&&SymInitializeW(session,L".",FALSE);
+    DWORD64 loaded=initialized?SymLoadModuleExW(session,NULL,path,NULL,base,nt->OptionalHeader.SizeOfImage,NULL,0):0;
+    size_t blocks=0,total=0;
+    for(const block *b=heap->blocks;b;b=b->next){
+        ++blocks;total+=b->size;
+        fprintf(stderr,"QA_HEAP_LIVE %p %zu",b->pointer,b->size);
+        for(unsigned i=0;i<b->depth;++i){
+            DWORD64 pc=(DWORD64)(uintptr_t)b->frames[i];
+            if(pc<=base||pc-base>=nt->OptionalHeader.SizeOfImage)continue;
+            union {SYMBOL_INFO info;unsigned char storage[sizeof(SYMBOL_INFO)+MAX_SYM_NAME];} symbol={0};
+            symbol.info.SizeOfStruct=sizeof(SYMBOL_INFO);symbol.info.MaxNameLen=MAX_SYM_NAME;
+            DWORD64 displacement=0;
+            const char *name=loaded&&SymFromAddr(session,pc-1,&displacement,&symbol.info)?symbol.info.Name:"?";
+            fprintf(stderr,"\t0x%llx=%s",(unsigned long long)(pc-1-base),name);
+        }
+        fputc('\n',stderr);
+    }
+    fprintf(stderr,"QA_HEAP_TOTAL blocks=%zu bytes=%zu heap_used=%zu\n",blocks,total,heap->used);
+    if(initialized)SymCleanup(session);
+    SymSetOptions(old);
+}
+#endif

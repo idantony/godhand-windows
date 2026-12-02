@@ -3343,6 +3343,7 @@ static gh_host_phase soft_reset_advance(gh_startup_host *h)
  if(status==GH_RESET_UNSUPPORTED||status==GH_RESET_FAILED){
 #ifdef GH_NATIVE_STARTUP_QA
   trace_soft_reset_owners(h,"QA_TITLE_SOFT_RESET_STOP");
+  gh_heap_qa_trace_live(h->heap);
 #endif
   entry_frontier(h,h->soft_reset.frontier?h->soft_reset.frontier:0x30b420,0,
    status==GH_RESET_UNSUPPORTED?GH_GAME_UNAVAILABLE:GH_GAME_ARGUMENT);h->phase=GH_HOST_FRONTIER;

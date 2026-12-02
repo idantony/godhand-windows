@@ -204,7 +204,7 @@ def build_target(args, scratch, sdk, compiler, cache_root, build, logs):
         obj = build / (name + ".o")
         driver = c_driver(compiler)
         if args.target in ("startup-qa", "startup-cpu-qa") and name in (
-            "startup_host", "game_services", "video_player", "game_enemy_move",
+            "startup_host", "memory", "game_services", "video_player", "game_enemy_move",
             "game_enemy_damage", "game_player_frame", "game_om_frame", "se_voice", "audio_events",
             "game_effect_create", "game_room_death_dispatch", "game_enemy_ems",
         ):
@@ -228,9 +228,10 @@ def build_target(args, scratch, sdk, compiler, cache_root, build, logs):
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as executor:
         cpp_objects = list(executor.map(compile_cpp, cpp_sources))
     graphics_libraries = [] if args.target == "startup-cpu-qa" else ["-ld3d11", "-ldxgi", "-ld3dcompiler", "-luser32"]
+    diagnostic_libraries = ["-ldbghelp"] if args.target in ("startup-qa", "startup-cpu-qa") else []
     entrypoint_flags = ["-municode"] if args.target in ("native", "startup-qa") else []
     run("link", [compiler, "c++", "-std=c++17", *flags, *entrypoint_flags, *objects, *cpp_objects,
-                 "-L" + str(sdk), *graphics_libraries, "-lwinmm", "-o", exe])
+                 "-L" + str(sdk), *graphics_libraries, *diagnostic_libraries, "-lwinmm", "-o", exe])
     try:
         verify_link_inputs(report["link_inputs"], build / "link.rsp")
     except (OSError, ValueError) as error:
