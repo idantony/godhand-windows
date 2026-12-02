@@ -167,6 +167,36 @@ gh_id_error gh_game_cockpit_create(gh_id_runtime *r,const gh_id_state *m,gh_game
  w32(s,0x80,0x41df60);w32(s,0x420,0x41e0f0);w32(s,0x1e40,0x41de48);w32(s,0x1f10,0x41e548);w32(s,0x22a0,0x41e0a0);w32(s,0x1aa0,0x41e9b8);
  *out=s;return GH_ID_OK;
 }
+gh_id_error gh_game_cockpit_stage_reset_ready(const gh_game_cockpit *s,const gh_id_runtime *runtime,const gh_id_state *manager){
+ if(!s||!runtime||!manager)return GH_ID_ARGUMENT;
+ if(s->runtime!=runtime||s->manager!=manager||!s->begun||!s->ready||
+    s->ticket.stage||s->middle_boss.stage||s->boss.stage)return GH_ID_BUSY;
+ /* An inactive MC/other resource can still own a bound pair without an ID
+  * run. Its actual owner must retire it before a whole-manager reset. */
+ for(unsigned i=0;i<32;i++)if(i!=1&&(manager->pair[i].bound||
+    manager->pair[i].data.bytes||manager->pair[i].texture_data.bytes))return GH_ID_BUSY;
+ return gh_id_runtime_check_owner_group(runtime,manager,s->owned,s->owned_count);
+}
+gh_id_error gh_game_cockpit_prepare_stage_reset(gh_game_cockpit *s,gh_id_runtime *runtime,const gh_id_state *manager){
+ gh_id_error error=gh_game_cockpit_stage_reset_ready(s,runtime,manager);if(error)return error;
+ /* This is native view retirement for the upcoming manager-wide reset,
+  * not a recovered extra game destructor or a cold Cockpit reconstruction. */
+ while(s->owned_count){int original=0,freed=0;
+  error=gh_id_base_release_002aa078(runtime,s->owned[s->owned_count-1],&original,&freed);
+  if(error||!original||!freed)return error?error:GH_ID_BUSY;
+  --s->owned_count;
+ }
+ memset(s->refs,0,sizeof(s->refs));s->ref_count=0;
+ s->begun=s->ready=s->room_begun=s->room_ready=0;s->frontier=0;
+ s->gameplay_bound=0;s->radar_player=NULL;
+ s->update_stage=s->draw_stage=s->radar_stage=s->heat_stage=0;
+ s->gameplay_index=s->radar_move_stage=s->radar_move_index=s->heat_move_stage=s->widget_step=0;
+ s->game_over_step=s->game_over_entry=s->game_over_choice_step=s->game_over_accepted=0;
+ s->money_draw_index=s->middle_boss_draw_index=s->roulette_draw_index=s->money_draw_moved=0;
+ s->radar_draw_pass=s->radar_draw_index=s->radar_arrow_moved=0;
+ s->gameplay_error=GH_ID_OK;s->gameplay_error_frontier=0;
+ return GH_ID_OK;
+}
 gh_id_error gh_game_cockpit_initialize_00140c88(gh_game_cockpit *s,gh_core_save_view save){
  if(!s||!save.bytes||save.size<GH_CORE_SAVE_BYTES)return GH_ID_ARGUMENT;if(s->begun)return GH_ID_BUSY;s->begun=1;
  memset(s->fields+0x22f0,0,0xcc);memcpy(s->widgets,registry,sizeof(registry));

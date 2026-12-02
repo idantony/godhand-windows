@@ -52,6 +52,11 @@ gh_id_error gh_id_runtime_create(gh_id_state *,int default_manager,gh_id_runtime
 gh_id_error gh_id_runtime_destroy(gh_id_runtime *);
 /* Must be selected with no live objects. Default EXACT; reference policy is
  * explicitly a pinned PCSX2 default numeric model, not PS2 hardware proof. */
+/* Read-only preflight for an impending original whole-manager reset. Every
+ * live job/run must belong exactly to this ordered canonical owner group.
+ * Foreign/orphan jobs, wrong manager and malformed runs reject unchanged. */
+gh_id_error gh_id_runtime_check_owner_group(const gh_id_runtime *,const gh_id_state *,
+ gh_id_base *const *,size_t count);
 gh_id_error gh_id_runtime_set_path_policy(gh_id_runtime *,gh_id_path_policy);
 gh_id_error gh_id_pool_allocate_002ace48(gh_id_runtime *,uint32_t count,int32_t tag,int32_t arg,gh_id_pool_run *);
 /* Original free helper only reclaims a matching LAST run, compares tag but

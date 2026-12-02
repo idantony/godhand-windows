@@ -18,6 +18,12 @@ typedef struct {uint32_t offset,kind,vtable,method;int initialized;} gh_cockpit_
 gh_id_error gh_game_cockpit_create(gh_id_runtime *,const gh_id_state *,gh_game_mt *,gh_game_cockpit **);
 /* Actual140C88 initialization, no draw/output success implied. On a callee
  * frontier earlier mutations and owned ID runs remain inspectable. */
+/* Native ownership adaptation immediately before original2ACC70 on Main
+ * reentry. Requires only this Cockpit's completed static ID runs, no dynamic
+ * resource loads or foreign owners. Preserves object/ELF function statics;
+ * retires ID views, then permits the real140C88 initialization again. */
+gh_id_error gh_game_cockpit_stage_reset_ready(const gh_game_cockpit *,const gh_id_runtime *,const gh_id_state *);
+gh_id_error gh_game_cockpit_prepare_stage_reset(gh_game_cockpit *,gh_id_runtime *,const gh_id_state *);
 gh_id_error gh_game_cockpit_initialize_00140c88(gh_game_cockpit *,gh_core_save_view);
 /* Actual140DE0 once-per-room reset, same registered11widgets in17slots.
  * Borrows canonicalHeat; firstboot Work5F4 playergetter mustbeNULL (typed

@@ -228,7 +228,9 @@ struct gh_game_services {
  uint64_t ui_resource_epoch;
  gh_game_door door;uint8_t system_menu_enabled;uint32_t room_texture_channel;int room_texture_ready;
  gh_stage_object_init old_children,old_cockpit;void *old_context;
- int owns_children,owns_textures,owns_skills,stage_attempted;
+ int owns_children,owns_textures,owns_skills,stage_attempted,stage_completed,stage_reentry_armed;
+ const void *stage_core_source,*stage_language_source;size_t stage_core_bytes,stage_language_bytes;
+ gh_stage_textures *stage_texture_owner;gh_game_children *stage_children_owner;
  gh_game_children *created_children;gh_stage_textures *created_textures;
  uint32_t cockpit_pool_end,cockpit_jobs_end;int cockpit_snapshot;
  uint32_t frontier;int detail,frontier_module_code;gh_game_services_status status;uint32_t main_word4;
@@ -6110,22 +6112,72 @@ create_failure:
  if(b->camera_envelope)(void)gh_game_camera_envelope_bind_model(b->camera_envelope,NULL);
  gh_game_objects_destroy(s->room_objects);gh_game_objects_destroy(s->objects);free(s);return result;
 }
+static gh_game_services_status stage_reentry_ready(gh_game_services *s){
+ if(!s->cockpit||!*s->b.runtime||
+    s->b.stage->assets!=s->b.assets||*s->b.id_global!=s->b.id||
+    s->b.stage->textures!=s->stage_texture_owner||*s->b.children!=s->stage_children_owner||!(s->b.work->flags&0x2000u)||
+    s->b.assets->core.pointer!=s->stage_core_source||s->b.assets->core_size!=s->stage_core_bytes||
+    s->b.language->bytes!=s->stage_language_source||s->b.language->size!=s->stage_language_bytes||
+    (s->owns_children&&*s->b.children!=s->created_children)||
+    (s->owns_textures&&s->b.stage->textures!=s->created_textures))return fail(s,GH_SERVICES_BUSY,0x2a5bb8,0);
+ size_t core_allocation=0;
+ if(gh_heap_allocation_bytes(s->b.assets->heap,s->b.assets->core,&core_allocation)||core_allocation<s->stage_core_bytes)
+  return fail(s,GH_SERVICES_BUSY,0x150c10,GH_MEM_OWNER);
+ if(s->title||s->module.bound||s->module.input.allocation.pointer||s->enemies||s->pools.initialized||
+    s->room_pack.loaded||s->room_pack.allocation.pointer||s->room_pack.job||
+    s->scenario_exit.kind!=GH_SCENE_HOOK_ABSENT||s->scenario_callback104.kind!=GH_SCENE_HOOK_ABSENT)
+  return fail(s,GH_SERVICES_BUSY,0x2a94f0,0);
+ for(unsigned i=0;i<16;i++)if(s->scenario_records[i].running)return fail(s,GH_SERVICES_BUSY,0x2d59f0,0);
+ if(s->title_player.ready||s->player_model.ready||s->work5f8)return fail(s,GH_SERVICES_BUSY,0x30f8b0,0);
+ for(size_t i=0;i<s->pools.object_slots;i++)if(s->pools.objects[i].object)return fail(s,GH_SERVICES_BUSY,0x30f8b0,0);
+ for(unsigned i=0;i<4;i++)if(s->pools.vectors[i].allocation.pointer)return fail(s,GH_SERVICES_BUSY,0x2a94f0,0);
+ for(unsigned i=0;i<3;i++)if(s->pools.arenas[i].allocation.pointer)return fail(s,GH_SERVICES_BUSY,0x2a94f0,0);
+ for(unsigned i=0;i<2;i++)if(s->pools.blocks[i].allocation.pointer)return fail(s,GH_SERVICES_BUSY,0x2a94f0,0);
+ gh_id_error error=gh_game_cockpit_stage_reset_ready(s->cockpit,*s->b.runtime,s->b.id);
+ if(error)return fail(s,GH_SERVICES_BUSY,0x2acc70,error);
+ return GH_SERVICES_OK;
+}
+gh_game_services_status gh_game_services_prepare_main_reentry(gh_game_services *s){
+ if(!s||s->b.loop->game_state[0]!=0)return GH_SERVICES_ARGUMENT;
+ if(!s->stage_completed&&!s->stage_reentry_armed)return fail(s,GH_SERVICES_BUSY,0x2a5bb8,0);
+ gh_game_services_status status=stage_reentry_ready(s);if(status)return status;
+ if(s->stage_reentry_armed)return GH_SERVICES_OK;
+ s->stage_attempted=0;s->stage_completed=0;s->stage_reentry_armed=1;
+ s->frontier=0;s->detail=0;s->status=GH_SERVICES_OK;return GH_SERVICES_OK;
+}
+static int retire_stage_ids(void *context,gh_stage_case1 *stage){
+ gh_game_services *s=context;(void)stage;
+ gh_id_error error=gh_game_cockpit_prepare_stage_reset(s->cockpit,*s->b.runtime,s->b.id);
+ if(error){fail(s,GH_SERVICES_BUSY,0x2acc70,error);return error;}
+ s->cockpit_pool_end=s->cockpit_jobs_end=0;s->cockpit_snapshot=0;++s->ui_resource_epoch;
+ return 0;
+}
 gh_game_services_status gh_game_services_state1(gh_game_services*s){
  gh_stage_status e;gh_id_error ie;gh_stage_case1*stage;
  if(!s||s->b.loop->game_state[0]!=1||!*s->b.runtime)return GH_SERVICES_ARGUMENT;
  if(s->stage_attempted)return fail(s,GH_SERVICES_BUSY,0x2a5bb8,0);
  /* A realMC/otherIDowner mustreleaseitsruns first. Never resetthecanonical
   * manager beneath livehostobjects or silently destroytheiridentity. */
- if(s->b.id->job_count||s->b.id->pool_used)return fail(s,GH_SERVICES_BUSY,0x2acc70,GH_ID_BUSY);
- ie=gh_id_runtime_set_path_policy(*s->b.runtime,GH_ID_PATH_REFERENCE_NEAREST);if(ie)return fail(s,GH_SERVICES_BUSY,0x2acc70,ie);
+ if(s->stage_reentry_armed){
+  gh_game_services_status ready=stage_reentry_ready(s);if(ready)return ready;
+ }else{
+  if(s->b.id->job_count||s->b.id->pool_used)return fail(s,GH_SERVICES_BUSY,0x2acc70,GH_ID_BUSY);
+  ie=gh_id_runtime_set_path_policy(*s->b.runtime,GH_ID_PATH_REFERENCE_NEAREST);if(ie)return fail(s,GH_SERVICES_BUSY,0x2acc70,ie);
+ }
  s->stage_attempted=1;s->frontier=0;s->detail=0;stage=s->b.stage;
  if(!stage->textures){e=gh_stage_textures_create(&stage->textures);if(e)return fail(s,GH_SERVICES_MEMORY,0x1508f8,e);s->owns_textures=1;s->created_textures=stage->textures;}
  stage->assets=s->b.assets;stage->core_bin=s->b.core_bin;stage->core_bin_bytes=s->b.core_bin_size;stage->language=s->b.language;
  stage->font=s->b.font;stage->menu=s->b.menu;stage->id=s->b.id;stage->id_global=s->b.id_global;
  stage->game_state=&s->b.loop->game_state[0];stage->save=s->b.save;stage->room_heap=s->b.assets->heap;
  stage->context=s;stage->init_children_15fd98=initialize_children;stage->init_cockpit_140c88=initialize_cockpit;
- e=gh_game_stage_002a5bb8(stage);if(stage->skills.image)s->owns_skills=1;
+ gh_stage_object_init saved_retirement=stage->retire_id_views;
+ stage->retire_id_views=s->stage_reentry_armed?retire_stage_ids:NULL;
+ e=gh_game_stage_002a5bb8(stage);stage->retire_id_views=saved_retirement;
+ s->stage_reentry_armed=0;if(stage->skills.image)s->owns_skills=1;
  if(e){if(!s->frontier)fail(s,e==GH_STAGE_UNAVAILABLE||e==GH_STAGE_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET,stage->failed_entry,stage->detail);return s->status;}
+ s->stage_completed=1;s->stage_core_source=s->b.assets->core.pointer;s->stage_core_bytes=s->b.assets->core_size;
+ s->stage_language_source=s->b.language->bytes;s->stage_language_bytes=s->b.language->size;
+ s->stage_texture_owner=stage->textures;s->stage_children_owner=*s->b.children;
  s->frontier=0;s->detail=0;s->status=GH_SERVICES_OK;return GH_SERVICES_OK;
 }
 gh_game_services_status gh_game_services_state2(gh_game_services*s){

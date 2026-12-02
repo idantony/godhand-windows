@@ -318,3 +318,18 @@ gh_id_error gh_id_runtime_base_is_live(const gh_id_runtime *r,const gh_id_base *
  for(unsigned i=0;i<JOB_COUNT;i++)if(r->job_owners[i]==base){*live=1;break;}
  return GH_ID_OK;
 }
+gh_id_error gh_id_runtime_check_owner_group(const gh_id_runtime *r,const gh_id_state *manager,
+ gh_id_base *const *owners,size_t count){
+ if(!runtime_valid(r)||!manager||(!owners&&count))return GH_ID_ARGUMENT;
+ if(r->manager!=manager||count!=manager->job_count||count!=r->live_objects)return GH_ID_BUSY;
+ uint32_t cursor=0;
+ for(size_t i=0;i<count;i++){
+  const gh_id_base *base=owners[i];const gh_id_job_view *job=r->jobs+i;
+  if(!base||r->job_owners[i]!=base||!base->owns_run||!base->initialized||
+     !job->active||job->wire_count<=0||job->start!=cursor||cursor>POOL_COUNT||
+     base->entry_count>POOL_COUNT-cursor||base->entries!=r->entries+cursor||base->entry_count!=(uint32_t)job->wire_count||
+     base->resource_number!=job->tag||base->id!=job->arg)return GH_ID_BUSY;
+  cursor+=base->entry_count;
+ }
+ return cursor==manager->pool_used?GH_ID_OK:GH_ID_BUSY;
+}

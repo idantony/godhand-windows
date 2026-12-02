@@ -15,14 +15,62 @@ static void warm_arena_phases(context *);
 static int cover(void*p,gh_game_loop*l){context*c=p;(void)l;return gh_game_gate_002a6ca8(&c->gate);}
 static int modal(void*p,gh_game_loop*l){context*c=p;(void)l;return gh_game_gate_002a6da8(&c->gate);}
 static int state0(void*p,gh_game_loop*l){context*c=p;c->calls[0]++;return gh_game_init_002a5b18(c->bindings.init,c->bindings.work,&l->game_state[0],c->bindings.rate,c->bindings.save);}
+static void warm_stage_reentry(context *);
 static int state1(void*p,gh_game_loop*l){context*c=p;(void)l;c->calls[1]++;if(!c->services){gh_game_services_status e=gh_game_services_create(&c->bindings,&c->services);if(e)return e;
  gh_game_services_scene_view scene;CHECK(gh_game_services_get_scene_view(c->services,&scene)==GH_SERVICES_OK);
  CHECK(scene.scenario_bytes_size==0x114&&scene.scenario_bytes[15]==0x3f&&scene.scenario_bytes[0x112]==0);scene.scenario_bytes[0x14]=0xa5;
  memset(scene.scene_buffer_a,0xa5,scene.scene_buffer_a_size);memset(scene.scene_buffer_b,0xa5,scene.scene_buffer_b_size);*scene.main_word4=999;
  for(unsigned i=0;i<scene.main_record_count;i++){scene.main_records[i].kind=123;scene.main_records[i].handle=777;scene.main_records[i].field=99;}
- }int result=gh_game_services_state1(c->services);if(!result)warm_arena_phases(c);return result;}
+ }int result=gh_game_services_state1(c->services);if(!result){warm_stage_reentry(c);warm_arena_phases(c);}return result;}
 static int state2(void*p,gh_game_loop*l){context*c=p;(void)l;c->calls[2]++;return gh_game_services_state2(c->services);}
 static int state3(void*p,gh_game_loop*l){context*c=p;(void)l;c->calls[3]++;return gh_game_services_state3(c->services);}
+static void warm_stage_reentry(context *c){
+ gh_game_services_scene_view scene;CHECK(!gh_game_services_get_scene_view(c->services,&scene));
+ gh_game_cockpit *cockpit=scene.cockpit;gh_game_children *children=*c->bindings.children;
+ gh_stage_textures *textures=c->bindings.stage->textures;gh_stage_texture_cursor cursor,before_cursor;
+ CHECK(!gh_stage_texture_cursor_get(textures,&before_cursor));
+ gh_id_state *id=c->bindings.id,*before=malloc(sizeof(*before));CHECK(before);*before=*id;
+ const gh_font_state font=*c->bindings.font;const gh_game_mt random=c->bindings.init->random;
+ const void *core=c->bindings.assets->core.pointer;const uint64_t epoch=gh_game_services_ui_resource_epoch(c->services);
+ CHECK(id->pool_used==405&&id->job_count==39&&gh_game_cockpit_ready(cockpit));
+ CHECK(gh_game_services_prepare_main_reentry(c->services)==GH_SERVICES_ARGUMENT);
+ c->bindings.loop->game_state[0]=0;
+ size_t core_size=c->bindings.assets->core_size;c->bindings.assets->core_size--;
+ CHECK(gh_game_services_prepare_main_reentry(c->services)==GH_SERVICES_BUSY);
+ c->bindings.assets->core_size=core_size;
+ gh_r207_allocation core_owner=c->bindings.assets->core;c->bindings.assets->core.owner=NULL;
+ CHECK(gh_game_services_prepare_main_reentry(c->services)==GH_SERVICES_BUSY);
+ c->bindings.assets->core=core_owner;
+ CHECK(!memcmp(before,id,sizeof(*before))&&gh_game_cockpit_ready(cockpit));
+ gh_id_pool_run foreign;int freed=0;
+ CHECK(!gh_id_pool_allocate_002ace48(*c->bindings.runtime,1,777,0,&foreign));
+ *before=*id;
+ const uint32_t used=id->pool_used,runs=id->job_count;
+ CHECK(gh_game_services_prepare_main_reentry(c->services)==GH_SERVICES_BUSY);
+ CHECK(id->pool_used==used&&id->job_count==runs&&gh_game_cockpit_ready(cockpit));
+ CHECK(!memcmp(before,id,sizeof(*before)));
+ CHECK(!gh_id_pool_release_002acf30(*c->bindings.runtime,foreign,777,&freed)&&freed);
+ *before=*id;
+ CHECK(!gh_game_services_prepare_main_reentry(c->services));
+ c->bindings.assets->core_size--;
+ CHECK(gh_game_services_prepare_main_reentry(c->services)==GH_SERVICES_BUSY);
+ c->bindings.assets->core_size=core_size;
+ CHECK(!gh_game_services_prepare_main_reentry(c->services));
+ CHECK(!memcmp(before,id,sizeof(*before))&&!memcmp(&random,&c->bindings.init->random,sizeof(random)));
+ CHECK(gh_game_services_ui_resource_epoch(c->services)==epoch);
+ CHECK(!gh_game_init_002a5b18(c->bindings.init,c->bindings.work,&c->bindings.loop->game_state[0],c->bindings.rate,c->bindings.save));
+ CHECK(!gh_game_services_state1(c->services)&&c->bindings.loop->game_state[0]==2);
+ CHECK(!gh_game_services_get_scene_view(c->services,&scene)&&scene.cockpit==cockpit);
+ CHECK(*c->bindings.children==children&&c->bindings.stage->textures==textures&&c->bindings.assets->core.pointer==core);
+ CHECK(id->pool_used==405&&id->job_count==39&&gh_game_cockpit_ready(cockpit));
+ CHECK(!memcmp(&font,c->bindings.font,sizeof(font)));
+ CHECK(!gh_stage_texture_cursor_get(textures,&cursor)&&!memcmp(&cursor,&before_cursor,sizeof(cursor)));
+ CHECK(gh_game_services_ui_resource_epoch(c->services)==epoch+1);
+ c->bindings.loop->game_state[0]=1;
+ CHECK(gh_game_services_state1(c->services)==GH_SERVICES_BUSY);
+ c->bindings.loop->game_state[0]=2;
+ free(before);puts("PASS warm Main0/1 real stage reinit: same Cockpit/texture/font/children owners,405 IDs39 runs, foreign owner rejected unchanged");
+}
 static void warm_arena_phases(context *c)
 {
  gh_game_services_scene_view v;CHECK(!gh_game_services_get_scene_view(c->services,&v));

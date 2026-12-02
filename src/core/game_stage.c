@@ -364,7 +364,10 @@ gh_stage_status gh_game_stage_002a5bb8(gh_stage_case1 *s){
  }
  STAGE_TRY(0x150c10,gh_stage_core_textures(s->textures,s->assets->core.pointer,s->assets->core_size));
  me=gh_id_bind_global(s->id_global,s->id);if(me){s->failed_entry=0x3c2384;s->detail=(int)me;return GH_STAGE_UNAVAILABLE;}
- me=gh_id_find_language_data(s->language,&idd);if(!me)me=gh_id_system_init_002acc70(s->id,&idd);
+ me=gh_id_find_language_data(s->language,&idd);
+ if(!me&&s->retire_id_views){s->detail=s->retire_id_views(s->context,s);
+  if(s->detail){s->failed_entry=0x2acc70;return GH_STAGE_UNAVAILABLE;}}
+ if(!me)me=gh_id_system_init_002acc70(s->id,&idd);
  if(me){s->failed_entry=0x2acc70;s->detail=(int)me;return GH_STAGE_UNAVAILABLE;}
  memset(s->work_area,0,sizeof(s->work_area)); /*2BF878 clears14A0+9C30+20*/
  STAGE_TRY(0x2bdb78,core_part(s->core_bin,s->core_bin_bytes,1,&vibration,&vibration_size));

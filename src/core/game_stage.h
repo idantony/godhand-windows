@@ -88,6 +88,9 @@ struct gh_stage_case1 {
  uint32_t vibration_phase,vibration_flags;
  gh_stage_slots global_slots,room_slots;void *room_heap;
  gh_stage_skills skills;
+ /* Optional native owner retirement at the real ID SystemInit boundary.
+  * No game initialization may be skipped by this housekeeping hook. */
+ gh_stage_object_init retire_id_views;
  void *context;gh_stage_object_init init_children_15fd98,init_cockpit_140c88;
  uint32_t failed_entry;int detail;
 };

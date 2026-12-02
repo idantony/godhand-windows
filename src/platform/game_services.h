@@ -249,6 +249,11 @@ void gh_game_services_qa_enable_r105_exit_fixture(gh_game_services *);
 void gh_game_services_qa_trace_r100_west(gh_game_services *,uint64_t tick);
 #endif
 void gh_game_services_clear_player_vibration_0031bd88(gh_game_services *);
+/* Explicit new Main lifetime, after old room/module/Scenario release and
+ * before state0 advances to1. Arms a fresh stage attempt only when its entire
+ * retained ID group belongs to the canonical Cockpit. Does not run stage1,
+ * reset ID/font/textures, advance RNG or change the loop state. */
+gh_game_services_status gh_game_services_prepare_main_reentry(gh_game_services *);
 gh_game_services_status gh_game_services_state1(gh_game_services *);
 gh_game_services_status gh_game_services_state2(gh_game_services *);
 gh_game_services_status gh_game_services_state3(gh_game_services *);

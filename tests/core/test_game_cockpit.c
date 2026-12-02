@@ -14,6 +14,33 @@ static const uint8_t *elf_at(const uint8_t *b,size_t size,uint32_t a,size_t n){
  }CHECK(0);return NULL;
 }
 static uint32_t u32(const uint8_t*p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
+static void warm_stage_reset(gh_game_cockpit *cockpit,gh_id_runtime *runtime,gh_id_state *manager,
+ gh_core_save_view save,gh_game_mt *random){
+ size_t size;const uint8_t *fields=gh_game_cockpit_fields(cockpit,&size);uint8_t *before=malloc(size);CHECK(before);memcpy(before,fields,size);
+ gh_game_mt saved_random=*random;gh_id_state *foreign_manager=calloc(1,sizeof(*foreign_manager));CHECK(foreign_manager);
+ CHECK(gh_game_cockpit_stage_reset_ready(cockpit,runtime,foreign_manager)==GH_ID_BUSY);free(foreign_manager);
+ gh_id_pair unowned=manager->pair[11];manager->pair[11]=manager->pair[1];
+ CHECK(gh_game_cockpit_prepare_stage_reset(cockpit,runtime,manager)==GH_ID_BUSY);
+ CHECK(manager->job_count==39&&gh_game_cockpit_ready(cockpit));manager->pair[11]=unowned;
+ gh_id_pool_run foreign;int freed=0;
+ CHECK(!gh_id_pool_allocate_002ace48(runtime,1,777,0,&foreign));
+ CHECK(gh_game_cockpit_prepare_stage_reset(cockpit,runtime,manager)==GH_ID_BUSY);
+ CHECK(manager->pool_used==406&&manager->job_count==40&&gh_game_cockpit_ready(cockpit));
+ CHECK(!memcmp(before,fields,size)&&!memcmp(&saved_random,random,sizeof(saved_random)));
+ CHECK(!gh_id_pool_release_002acf30(runtime,foreign,777,&freed)&&freed);
+ gh_id_base *registered=NULL;CHECK(!gh_game_cockpit_base(cockpit,0xd0,&registered));
+ uint32_t count=registered->entry_count;registered->entry_count++;
+ CHECK(gh_game_cockpit_prepare_stage_reset(cockpit,runtime,manager)==GH_ID_BUSY);
+ registered->entry_count=count;
+ CHECK(!gh_game_cockpit_stage_reset_ready(cockpit,runtime,manager));
+ CHECK(!gh_game_cockpit_prepare_stage_reset(cockpit,runtime,manager));
+ CHECK(!manager->pool_used&&!manager->job_count&&!gh_game_cockpit_ready(cockpit));
+ CHECK(!memcmp(before,fields,size)&&!memcmp(&saved_random,random,sizeof(saved_random)));
+ gh_id_entry *stale=NULL;CHECK(gh_game_cockpit_entry_at(cockpit,0xea0+0x94,&stale)==GH_ID_NOT_FOUND);
+ CHECK(!gh_game_cockpit_initialize_00140c88(cockpit,save)&&gh_game_cockpit_ready(cockpit));
+ CHECK(manager->pool_used==405&&manager->job_count==39);free(before);
+ puts("PASS Cockpit ID reset: foreign/wrong manager rejected, old views retired, fields/RNG retained before real reinit");
+}
 int main(int argc,char **argv){
  gh_disc*d;size_t i,n;gh_disc_entry e;void*b;gh_bundle bundle;gh_bundle_entry idd;
  gh_id_state*m=calloc(1,sizeof(*m));gh_id_runtime*r;gh_game_mt mt={.index=625};
@@ -36,6 +63,7 @@ CHECK(gh_disc_open(argv[1],&d)==GH_DISC_OK);
  for(unsigned j=0;j<5;j++)CHECK(gh_id_pool_allocate_002ace48(r,122,123456,(int)j,&prior[j])==GH_ID_OK);
  CHECK(gh_game_cockpit_create(r,m,&mt,&c)==GH_ID_OK);
  CHECK(gh_game_cockpit_initialize_00140c88(c,sv)==GH_ID_CAPACITY && !gh_game_cockpit_ready(c));
+ CHECK(gh_game_cockpit_prepare_stage_reset(c,r,m)==GH_ID_BUSY);
  CHECK(gh_game_cockpit_destroy(c)==GH_ID_OK && m->pool_used==610 && m->job_count==5);
  for(unsigned j=5;j>0;j--)CHECK(gh_id_pool_release_002acf30(r,prior[j-1],123456,&reclaimed)==GH_ID_OK && reclaimed);
  CHECK(gh_game_cockpit_create(r,m,&mt,&c)==GH_ID_OK);
@@ -48,6 +76,7 @@ CHECK(gh_disc_open(argv[1],&d)==GH_DISC_OK);
  CHECK(fields[0x3a0+0xbe]==255 && fields[0x3a0+0xbf]==255);
  if(result!=GH_ID_OK){fprintf(stderr,"cockpit blocked status%d frontier%08x pool%u jobs%u\n",result,gh_game_cockpit_frontier(c),m->pool_used,m->job_count);}
  CHECK(result==GH_ID_OK && gh_game_cockpit_ready(c));
+ warm_stage_reset(c,r,m,sv,&mt);
  CHECK(m->pool_used>300 && m->job_count>30);
  printf("Cockpit actual pool=%u runs=%u cached entries/gauges verified\n",m->pool_used,m->job_count);
  for(unsigned j=0;j<11;j++){
@@ -103,6 +132,7 @@ CHECK(gh_disc_open(argv[1],&d)==GH_DISC_OK);
  result=gh_game_cockpit_load_middle_boss_0013f330(c,m,&dvd,room_heap);
  if(result)fprintf(stderr,"middle boss HUD blocked %d frontier %08X\n",result,gh_game_cockpit_frontier(c));
  CHECK(result==GH_ID_OK&&m->pair[0x0d].bound&&m->job_count==45&&fields[0x21e8]==1);
+ CHECK(gh_game_cockpit_prepare_stage_reset(c,r,m)==GH_ID_BUSY&&m->job_count==45);
  CHECK(u32(fields+0x1f20)==0x80000000u&&u32(fields+0x1f30)==1);
  CHECK(!gh_game_cockpit_hide_middle_boss(c)&&!u32(fields+0x1f20));
  CHECK(!gh_game_cockpit_base(c,0x1e90,&base)&&base->owns_run&&base->id==0);
