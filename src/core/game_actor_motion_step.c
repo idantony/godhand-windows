@@ -36,6 +36,28 @@ static int west_leap_sample(const gh_actor_motion *s)
     clip.frames==s->motion.frames&&clip.count==s->motion.count&&
     !gh_enemy_bundle_find(data,n,"MD",1,&md)&&m->script.bytes==md.bytes&&m->script.size==md.size;
 }
+/* Original24CCCC/24CCD4 keepsbit8 on this nonloop frontal reaction.
+ * Both active rows use the complete existing SEQ/pose/rootdelta sampler. */
+static int west_stamp8_square_sample(const gh_actor_motion *s)
+{
+ const gh_actor_model *m=s->b.model;const gh_title_player_view *root=&m->root;
+ const uint8_t *p=root->bytes,*data=s->b.resource;const size_t n=s->b.resource_bytes;
+ if(!p||!data||n<0x2e0||!m->parts_ready||m->native_identity!=m||!m->work||m->work!=s->b.work||
+    m->work->room!=0x100||root->size<0x17c4||root->original_vtable214!=0x4479c8||
+    rd(p+0x214)!=0x4479c8||half(p+0x2fe)!=0x202||rd(p+0x564)!=0x200||
+    half(p+0x640)!=8||p[0x1650]!=5||rd(p+0x16c4)||rd(p+0x2f4)!=0x00010001||
+    !half(p+0x54a)||half(p+0x54a)>=0x8000||rd(p+0x17b4)!=3||p[0x17c3]||
+    s->flags||s->start_frame_bits||s->blend_frames!=2||!s->sequence_valid||
+    s->motion.bytes!=data||s->motion.size!=n||s->motion.flags)return 0;
+ size_t row=SIZE_MAX;
+ for(size_t at=0x2d0;at<=0x2d8;at+=8)
+  if(s->motion.offset==rd(data+at)&&s->sequence_offset==rd(data+at+4)){row=at;break;}
+ if(row==SIZE_MAX)return 0;
+ gh_motion_view clip;gh_bundle_entry md;
+ return !gh_motion_open_mtb3(data,n,s->motion.offset,&clip)&&!clip.flags&&
+    clip.frames==s->motion.frames&&clip.count==s->motion.count&&
+    !gh_enemy_bundle_find(data,n,"MD",0,&md)&&m->script.bytes==md.bytes&&m->script.size==md.size;
+}
 static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const gh_actor_model *model=s->b.model;
  const uint8_t *p=model->root.bytes;
@@ -86,7 +108,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(model->root.size>=0x642&&dependency==0x200&&half(p+0x640)==8&&
     model->work&&(uint16_t)model->work->room==0x100&&p[0x2f4]==2&&p[0x2f5]==3)
   return 0x48u;
- if(west_leap_sample(s))return 0x48u;
+ if(west_leap_sample(s)||west_stamp8_square_sample(s))return 0x48u;
  if(p[0x2f5])return 0x40u;
  const int stamp19=model->root.size>=0x642&&dependency==0x203&&half(p+0x640)==19&&
     model->work&&(uint16_t)model->work->room==0x100;
