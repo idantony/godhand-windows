@@ -115,9 +115,9 @@ static gh_id_error initialize_display(void *opaque,const gh_screen_textures *tab
  if(!opaque||!frontier)return GH_ID_ARGUMENT;
  if(gh_screen_textures_validate_native(table)){*frontier=0x30cf10;return GH_ID_UNSUPPORTED;}
  auto &app=*(NativeApp*)opaque;
- if(!app.renderer||!app.world_renderer){*frontier=0x30cf10;return GH_ID_ARGUMENT;}
- /* Register descriptor identity against the existing512x448 backend. No
-  * pixel planes, caches or pending presentation are created/cleared here. */
+ if(!app.renderer){*frontier=0x30cf10;return GH_ID_ARGUMENT;}
+ /* Register the descriptors before the first frame. The first world draw
+  * creates its own renderer once a command actually needs a world surface. */
  app.screen_textures=table;*frontier=0;return GH_ID_OK;
 }
 static gh_id_error reset_render_warm(void *opaque,const gh_host_render_reset_request *request,uint32_t *frontier)
