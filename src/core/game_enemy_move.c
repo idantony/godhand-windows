@@ -6867,7 +6867,7 @@ static gh_actor_motion_status triangle_rear_clear_00273c38(gh_enemy202_move *s,
 
 /* Normal dependencies 0200..0204 use the default arm of matched 23D7D0.
  * Keep its original pack/typed owner, rather than selecting EM14/15 rows. */
-static int registered_default_deflect(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_default_deflect_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=&s->enemy->entry;
     const gh_actor_model *model=s->enemy->motion.motion.b.model;
@@ -6875,9 +6875,54 @@ static int registered_default_deflect(const gh_enemy202_move *s,const uint8_t *p
         entry->request.object_kind==0x202&&entry->request.dependency_kind>=0x200&&
         entry->request.dependency_kind<=0x204&&
         half(p+0x2fe)==0x202&&
-        half(p+0x2f4)==0x6f00&&p[0x2f6]<=1&&!p[0x2f7]&&
         gh_enemy_entry_model_is_registered(model)&&model->enemy_entry==entry&&
         s->enemy->motion.motion.b.resource==entry->resource.bytes;
+}
+
+static int registered_default_deflect(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return registered_default_deflect_owner(s,p)&&half(p+0x2f4)==0x6f00&&
+        p[0x2f6]<=1&&!p[0x2f7];
+}
+
+static gh_actor_motion_status forced_recovery_00268068(gh_enemy202_move *,uint8_t *,gh_game_mt *,int *);
+/* Only the observed no-ray forced45 early return is certified. The general
+ * normal heat/dependency suffix stays at its pre-decision frontier. */
+static int default_deflect_forced45_fields(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const float distance=number(word(p+0x618)),face=number(word(p+0x760));
+    return heat_category(s)==1&&p[0x2f6]==1&&!p[0x2f7]&&!p[0x17b9]&&
+        !word(p+0x6ec)&&!s->enemy->timers.held&&!s->enemy->timers.room_weapon_handle&&
+        !s->enemy->timers.room_weapon_stage&&isfinite(distance)&&distance>=0&&distance<=4&&
+        isfinite(face)&&face>=0&&face<=number(0x3fa78d36)&&
+        (word(p+0x16d0)&0x200000u)&&(word(p+0x16d4)&0x08000000u)&&
+        !(word(p+0x16d4)&0x10380u);
+}
+static gh_actor_motion_status default_deflect_forced45(gh_enemy202_move *s,uint8_t *p)
+{
+    gh_game_init_state *init=s->enemy->entry.b.init;
+    if(s->substate67_stage==107){
+        if(!default_deflect_forced45_fields(s,p))return stop(s,0x26ee40,GH_ACTOR_MOTION_UNSUPPORTED);
+        /* Support probe on a copy, before committing this original prefix. */
+        gh_game_mt next=init->random;uint32_t draw;
+        if(gh_game_mt_next_0030f348(&next,&draw)||(draw&3u))
+            return stop(s,0x26ee40,GH_ACTOR_MOTION_UNSUPPORTED);
+        put_half(p+0x17ca,30);             /* 23DBF4 */
+        put(p+0x16dc,0);                  /* 26EE40(actor,0,0) */
+        init->random=next;                /* 23DC04, committed once */
+        s->substate67_phase=0x6f;
+        s->substate67_stage=110;          /* pending forced268068 */
+    }
+    if(s->substate67_stage==110){
+        if(!default_deflect_forced45_fields(s,p))return stop(s,0x268068,GH_ACTOR_MOTION_UNSUPPORTED);
+        int chosen=0;
+        gh_actor_motion_status status=forced_recovery_00268068(s,p,&init->random,&chosen);
+        if(status)return status;
+        if(!chosen)return stop(s,0x268068,GH_ACTOR_MOTION_UNSUPPORTED);
+        /* 23DC24 returns before heat candidates or root rotation/translation. */
+        s->substate67_stage=5;
+    }
+    return advance_state0_tail(s,p);
 }
 
 /* Original 23D7D0 after EM15's frontal recovery guard. */
@@ -6890,6 +6935,11 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     const gh_boot_work *work=enemy->entry.b.work;
     uint32_t pc=0;
     const int normal_default=registered_default_deflect(s,p);
+    const unsigned tail=s->substate67_stage;
+    const int resumed_default=registered_default_deflect_owner(s,p)&&s->substate67_phase==0x6f&&
+        ((tail>=5&&tail<=32)||tail==37||tail==38)&&word(p+0x2f4)==0x00004500u;
+    if(resumed_default)return advance_state0_tail(s,p);
+    if(normal_default&&s->substate67_phase==0x6f&&tail==110)return default_deflect_forced45(s,p);
     if((!r103_arena_boss(&enemy->entry)&&!normal_default)||p[0x2f7]||!enemy->b.canonical_rate)
         return stop(s,0x23d7d0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -7006,9 +7056,9 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         s->substate67_stage=ended||(half(p+0x3ac)&0x10u)?DECIDE:ROTATE;
     }
     if(s->substate67_stage==DECIDE){
-        /* The normal enemy level/RNG choice is not covered by the boss adapter.
-         * Retain the first original unadapted callee before any choice draw. */
-        if(normal_default)return stop(s,0x26ee40,GH_ACTOR_MOTION_UNSUPPORTED);
+        /* Only the verified normal forced45 early return is connected.
+         * Its other heat/dependency outcomes retain the old frontier. */
+        if(normal_default)return default_deflect_forced45(s,p);
         if(heat_category(s)!=1||word(p+0x6ec))
             return stop(s,0x23e5e8,GH_ACTOR_MOTION_UNSUPPORTED);
         put_half(p+0x17ca,30);
@@ -13026,8 +13076,8 @@ static gh_actor_motion_status triangle_rear_clear_00273c38(gh_enemy202_move *s,
     return GH_ACTOR_MOTION_OK;
 }
 
-/* The 24CEC8 and 24E438 calls both pass forced=1 to the original 268068. */
-static gh_actor_motion_status r104_forced_recovery_00268068(gh_enemy202_move *s,uint8_t *p,
+/* Original23DC1C,24CEC8 and24E438 all pass forced=1 to268068. */
+static gh_actor_motion_status forced_recovery_00268068(gh_enemy202_move *s,uint8_t *p,
     gh_game_mt *random,int *chosen)
 {
     const float distance=number(word(p+0x618)),face=number(word(p+0x760));
@@ -13079,7 +13129,7 @@ static gh_actor_motion_status r104_frontal_recovery_0024cec8(gh_enemy202_move *s
         return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!(draw&3u)&&distance<25.0f&&!init->heat[0x10]){
         int chosen;
-        const gh_actor_motion_status status=r104_forced_recovery_00268068(s,p,&random,&chosen);
+        const gh_actor_motion_status status=forced_recovery_00268068(s,p,&random,&chosen);
         if(status)return status;
         if(chosen){
             init->random=random;
@@ -13113,7 +13163,7 @@ static gh_actor_motion_status triangle_zero_wait(gh_enemy202_move *s,uint8_t *p)
                     return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
                 if(draw&1u){
                     int chosen;
-                    const gh_actor_motion_status status=r104_forced_recovery_00268068(s,p,&random,&chosen);
+                    const gh_actor_motion_status status=forced_recovery_00268068(s,p,&random,&chosen);
                     if(status)return status;
                     if(chosen){
                         init->random=random;
