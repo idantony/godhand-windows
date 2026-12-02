@@ -4,7 +4,23 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
-## Current measured routes, December 3 / 12 月 3 日当前实测
+## Ordinary R100 on Windows and R102 Retry / Windows 普通开局与 R102 重试
+
+| Run / 测试 | Observed / 实测 |
+| --- | --- |
+| `dd2a147` ordinary Windows R100 / 普通 Windows 键盘开局 | 3,301 Direct3D scene frames, 1,744 player updates, zero renderer, world, effect and window errors. Two grabs returned to idle. Gene reached 0 HP at tick 3,469. The process exited with code 4 at the death BGM call `002CA718`. / 呈现 3,301 个场景帧，完成 1,744 次玩家更新。两次抓取结束后均回到待机。第 3,469 步 HP 降到 0，程序停在死亡音乐调用，退出码 4。 |
+| Same Windows recording on CPU / 同一窗口录像的 CPU 回放 | Every raw input and state field matched from tick 1 through 3,469, including RNG and the terminal frame. Five finite title-audio sources drained at tick 446. The recorded release occurred at tick 449. / 从第 1 至 3,469 步，原始输入与状态逐项一致，包含随机数和终态。第 446 步等待五个真实音源排空，复现第 449 步的音频放行。 |
+| `e171a69` R102 Retry, CPU / 存档重试 | The saved game reached 0 HP at 4,627. Retry was triggered at 10,732. R102 gameplay resumed at 10,826 and finished the tape with 100 HP. All 11,786 recorded input/state pairs and 14 audio waits matched. Three save files retained their SHA-256. / 从存档开始，第 4,627 步 HP 归零，第 10,732 步触发重试，第 10,826 步恢复 R102 游戏状态。所有输入、状态以及 14 次音频等待对齐，三个存档文件保持一致。 |
+| Same `e171a69` CPU executable, west street / 同版西街 | All 4,089 player updates matched with zero tick and scene offset. At tick 5,895 a damageable prop created five effect emitters and reached its next sound request at `002CE588`. / 4,089 次玩家更新的步数和场景序号均无偏移。第 5,895 步受击物件创建了五个效果发射器，随后在声音请求处停住。 |
+
+The `e171a69` snapshot passed 428 native tests. The Windows capture and the
+two integrated CPU routes above use the revisions and inputs shown in the table.
+Full campaign progression remains unverified.
+
+整合快照通过 428 项原生测试。上表分别列出普通窗口和两条 CPU 路线各自的构建与输入。
+全流程通关仍待验证。
+
+## Earlier six-route baseline, December 3 / 12 月 3 日六条路线基准
 
 The clean gameplay snapshot `de72bd2` passes **428 native tests**, with no failed
 steps. Its one CPU executable passes all six recordings below. Counts retain

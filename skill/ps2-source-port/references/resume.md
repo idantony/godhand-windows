@@ -2,7 +2,17 @@
 
 ## Current verified runs, 2026-12-03
 
-Start with clean snapshot `de72bd2` and
+For the ordinary keyboard baseline, open
+`.work/verification/ordinary-input-parity-dec03/window-complete-grab`.
+Build `dd2a147` closes at tick 3469 / BGM `002CA718`, with 3301 presentations,
+1744 player updates and HP0. `ordinary-export` and `cpu-finite-3469` reproduce
+all 3469 raw inputs and states including RNG. The finite title-audio checkpoint
+is 446 for this run. In the earlier 2115-step recording it was 445.
+`.work/verification/combined-grab-prop-dec03/cpu-route-summary.json` pins a
+separate integrated build `e171a69` and its 11786-pair R102 Retry and 4089-update
+west prop tests. The next west prop request is `002CE588` in tick 5895.
+
+For the earlier route matrix, start with clean snapshot `de72bd2` and
 `.work/verification/game-over-no-and-r102-drop-dec03/replay/results.json`.
 The SAME CPU executable passes six routes; `native.json` has 428 passed tests.
 West EM03: 4089 player records, terminal5895/001C6898. R102:4216 raw/state

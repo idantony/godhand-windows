@@ -18,6 +18,15 @@ presses disabled. Verify from tick one, including the first frame before the
 window gains focus. At the first difference, compare the input sample, mounted
 card status, movie and audio readiness, and game state at that tick.
 
+If full frame pacing restores a menu audio transition, look for a finite set
+of real audio sources immediately before the recorded release. A QA-only,
+bounded wait can replace whole-run pacing when the backend reports all those
+sources drained and the game neither ticks nor processes input during the wait.
+Derive the checkpoint from each recording. Even two ordinary New Game runs on
+this port selected the same room one tick apart. Verify every input, RNG and
+state from the first tick and retain full pacing for recordings with additional
+device dependencies.
+
 For a completed replay check, require every expected gameplay sample and a
 terminal report for the intended endpoint. Compare simulation state by gameplay
 update and report tick or presentation offsets alongside it. Use partial

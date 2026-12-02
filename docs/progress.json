@@ -1,8 +1,42 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T18:34:05.564995+00:00",
-  "stage": "six-route-game-over-no-and-r102-drop",
+  "verified_utc": "2026-12-02T19:35:17.834014+00:00",
+  "stage": "ordinary-r100-lethal-grab-and-r102-retry",
   "playable": false,
+  "ordinary_r100_and_retry_dec03": {
+    "ordinary_windows": {
+      "commit": "dd2a147d994ceb52941bee9a540f5339907ac7cc",
+      "room": "0100",
+      "ticks": 3469,
+      "presented_scene_frames": 3301,
+      "completed_player_updates": 1744,
+      "hp": 0,
+      "frontier": "002CA718",
+      "process_exit": 4,
+      "cpu_raw_and_state_matches": 3469,
+      "comparison_ignored_fields": [],
+      "finite_title_checkpoint": 446,
+      "audio_exit_observation_tick": 449
+    },
+    "integrated_cpu": {
+      "commit": "e171a69f82a391f44361604058b289835ead50b5",
+      "native_tests_passed": 428,
+      "r102_retry": {
+        "matched_raw_and_state": 11786,
+        "sound_exit_polls": 14,
+        "reload_gameplay_tick": 10826,
+        "terminal_hp": 100,
+        "save_files_unchanged": 3,
+        "cap_exit": 3
+      },
+      "west": {
+        "matched_player_updates": 4089,
+        "terminal_tick": 5895,
+        "frontier": "002CE588",
+        "sound_exit_polls": 13
+      }
+    }
+  },
   "dec03_current_measured_routes": {
     "tested_source_commit": "de72bd2325202ca566a0864adeb40e0102969b9e",
     "native_tests_passed": 428,

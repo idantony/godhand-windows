@@ -13,36 +13,24 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
-Build `de72bd2` passes 428 native tests. One CPU executable reproduces six
-recordings: the west recovery route reaches tick 5,895 after 4,089 matching
-player updates; R102 matches 4,216 input/state pairs; R101 Game Over **No**
-reaches the original scene-exit/soft-reset boundary `0030B420` in R020 at tick
-10,801. R101 Continue runs to tick 6,500, matching its 4,793-record reference.
-The neutral and alternate west recordings also pass. These are CPU regressions,
-not six new Windows presentation tests.
+On Windows, an ordinary keyboard New Game in build `dd2a147` reached R100,
+displayed 3,301 scene frames and ran through two grabs. Gene returned to idle
+after each one. A later lethal hit stopped the run at tick 3,469 during the
+death-music call. A CPU replay of the window recording matched all 3,469 inputs
+and states, including RNG, from the first tick.
 
-A separate `4c21dc5` Direct3D west recording presented 5,660 scene frames and
-matched 4,005 player records against its CPU reference, then stopped at
-`00234D30`. A separate ordinary Windows keyboard run stopped at a real sound
-request (`002CBF78`) at tick 2,115 with 78 HP after 1,947 scene presentations;
-it did not complete normally. R100's original Retry was independently verified
-on CPU: menu confirmation reloads the same room at tick 4,342 with 100 HP,
-and the bounded post-reload movement/attack suffix completes. That Retry run
-has no Windows presentation claim. Earlier R105 recordings remain historical,
-separate routes. [Builds, endpoints and evidence scopes](docs/PROGRESS.md)
+普通 Windows 版 `dd2a147` 用键盘从新游戏进入 R100，呈现了 3,301 个场景帧。
+玩家两次被抓后都回到待机，随后受到致命一击，在第 3,469 步的死亡音乐调用处停住。
+把这次窗口实际收到的输入交给 CPU 回放后，从第一步起的 3,469 条输入和状态逐项一致，包含随机数。
 
-版本 `de72bd2` 通过 428 项原生测试。同一 CPU 程序复现六条录像：西街恢复路线对齐
-4,089 次玩家更新，推进到第 5,895 步；R102 对齐 4,216 对输入和状态；R101 在原版
-Game Over 菜单选择 **No** 后，于第 10,801 步在 R020 到达场景退出／软复位边界
-`0030B420`。R101 Continue 跑到第 6,500 步，对齐其参考录像的 4,793 条记录。
-中立开局和另一条西街录像也通过。这些是 CPU 回归，不是六条新增窗口呈现测试。
+Build `e171a69` passed 428 native tests. On its separate R102 CPU recording,
+Retry reloaded the same room with 100 HP. All 11,786 inputs and states matched
+and the three save files kept their original hashes. The west-street prop
+recording still stops at tick 5,895. [Route details and earlier tests](docs/PROGRESS.md)
 
-独立的 `4c21dc5` 西街 Direct3D 录像实际呈现 5,660 个场景帧，与其 CPU 参考对齐
-4,005 条玩家记录，随后停在 `00234D30`。另一条普通 Windows 键盘路线在呈现 1,947
-个场景帧后，于第 2,115 步、78 HP 时实际停在声音请求 `002CBF78`，并非正常完成。
-R100 原版 Retry 则在独立 CPU 测试中验证：菜单确认后于第 4,342 步重载同一房间、
-恢复 100 HP，随后有限的移动与攻击尾段完成；该 Retry 不作 Windows 呈现声明。
-较早的 R105 记录仍是独立历史路线。[构建、停点与证据范围](docs/PROGRESS.md)
+整合版 `e171a69` 通过 428 项原生测试。另一条 R102 存档 CPU 回放从死亡菜单选择重试，
+玩家以 100 HP 重回同一房间。11,786 条输入和状态全部对齐，三个存档文件的哈希保持一致。
+西街物件路线仍停在第 5,895 步。[各路线实测与历史记录](docs/PROGRESS.md)
 
 **Playing and saving on Windows / Windows 启动、操作与存读档 · 2026-12-02**
 
