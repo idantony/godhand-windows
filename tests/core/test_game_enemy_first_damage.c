@@ -4117,7 +4117,7 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
   /* A later input/animation update owns live skill and attack parameters.
    * Preserve the collision's Take snapshot while changing those live fields. */
  for(unsigned consumer=0;consumer<5;++consumer)
- for(unsigned player_phase=0;player_phase<2;++player_phase)for(unsigned test=0;test<22;++test){
+ for(unsigned player_phase=0;player_phase<2;++player_phase)for(unsigned test=0;test<25;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   memcpy(body->bytes,producer_body,sizeof(producer_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));
   enemy->entry.request=request;enemy->entry.b.work->room=room;
@@ -4128,7 +4128,7 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
   memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);memset(e+0x770,0,4);
   e[0x17b9]=0;e[0x17ba]=e[0x17bb]=e[0x17bc]=e[0x17bd]=1;
   e[0x17bf]=test==3?0:100;e[0x17c1]=0;
-  memcpy(e+0x760,&(float){test==2?2.0f:0.5f},4);
+  memcpy(e+0x760,&(float){(test==2||test==23)?2.0f:0.5f},4);
   memcpy(e+0x17c4,&(uint32_t){1},4);memcpy(e+0x17c8,&(uint16_t){10},2);
   const uint32_t player_state=0xb00u+(player_phase<<16);
   memcpy(p+0x2f4,&player_state,4);memcpy(p+0x5e8,&skills[consumer],4);memset(p+0x5fc,0,4);
@@ -4140,7 +4140,7 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
   uint32_t seed=1,draws[5];gh_game_mt expected;
   for(;;++seed){gh_game_mt_seed_0030f2b0(&expected,seed);
    for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draws[i]));
-   if((test==0?(draws[2]&3u)!=0:(draws[2]&3u)==0))break;
+   if(((test==0||test==22)?(draws[2]&3u)!=0:(draws[2]&3u)==0))break;
   }
   gh_game_mt_seed_0030f2b0(&init->random,seed);
   if(test==4)enemy->entry.b.work->room=0x101;
@@ -4160,11 +4160,20 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
   if(test==18)memcpy(e+0x16d0,&(uint32_t){0x04200006},4);
   if(test==19)enemy->entry.request.object_kind=0x201;
   if(test==21){const uint16_t wrong=(uint16_t)(programs[producer]==100?10:100);memcpy(body->bytes+0x44,&wrong,2);}
+  /* An unbound counter continuation still owns the original facing/MT
+   * decision. Only a selected 274238 call remains unsupported. */
+  if(test>=22)memcpy(e+0x2f4,&(uint32_t){0x00010700},4);
   opening_counter_sound cue={.model=enemy->motion.motion.b.model,.actor=&enemy->entry.object.view};
   enemy->motion.motion.b.sound=opening_counter_cue;enemy->motion.motion.b.sound_context=&cue;
   gh_enemy202_hit_call call={0};uint32_t pc=0;
   gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,test==20?2u:1u,&pc);
-  if(test>=4){CHECK(status&&!cue.attempts&&word(e+0x2f4)!=0x01006900u);continue;}
+  if(test>=4&&test<22){CHECK(status&&!cue.attempts&&word(e+0x2f4)!=0x01006900u);continue;}
+  if(test==24){
+   CHECK(status&&pc==0x20d2a0&&call.phase==6&&!cue.attempts&&
+     death_half(e+0x54a)==40-powers[producer]&&!memcmp(&expected,&init->random,sizeof(expected)));
+   CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&pc==0x20d2a0&&
+     !memcmp(&expected,&init->random,sizeof(expected)));continue;
+  }
   if(test==1){
    CHECK(!gh_game_mt_next_0030f348(&expected,&draws[3]));
    CHECK(status&&pc==0x2cba48&&call.phase==33&&cue.attempts==1&&
@@ -4269,6 +4278,7 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
  enemy->entry.object.view.original_vtable214=actor_vtable;player->view.original_vtable214=player_vtable;
  free(saved);free(saved_player);
  puts("PASS actual collision ledgers Square0/4/10/13 retained across five live skills and changed attack fields, program100/10 phases0+1: original HP37/36/34 or counter40,2/3/5 ordered MT, pause timer/cue/reset once and720 identity/power/program/phase/rank rejects");
+ puts("PASS unbound counter continuation: mandatory second MT before support check; rear/failed roll completes ordinary Take; selected call retains frontier and retry MT exactly once");
  puts("PASS counter69 retained real Square ledgers:33HP restore before cue, exact timer1103237182/flags,1+1MT, half/byte reset widths, no replayed HP/Heat/MT after pause,0MT expired6F and320 strict rejects");return 0;
 }
 
