@@ -118,6 +118,9 @@ static inline void gh_native_frontier_emit(const gh_native_frontier_summary *rec
     gh_frontier_named_field(&out,view,"behavior",0x16d0,4,1);
     gh_frontier_named_field(&out,view,"status",0x16d4,4,1);
     gh_frontier_named_field(&out,view,"timer_bits",0x173c,4,1);
+    gh_frontier_named_field(&out,view,"yaw_bits",0x104,4,1);
+    gh_frontier_named_field(&out,view,"facing_bits",0x760,4,1);
+    gh_frontier_named_field(&out,view,"counter_selector",0x17bc,1,1);
     gh_frontier_named_field(&out,view,"item560",0x560,4,1);
     gh_frontier_append(&out,"},\"player_guard_fields\":{");
     view=record->player;
