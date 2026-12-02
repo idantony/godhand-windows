@@ -14410,6 +14410,36 @@ static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *
     return GH_ACTOR_MOTION_OK;
 }
 
+/* The real registered R102 Triangle receiver reaches selector07. The user's
+ * ELF maps dep20A through440300/4404E0 to ABC/AC4; this is not the B4C
+ * scenery fall. Admit only the observed front contact and its bound suffix. */
+static int registered_r102_em0a_knockdown(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!s->enemy||s->runtime.entry!=&s->enemy->entry||
+       s->runtime.motion!=&s->enemy->motion.motion||
+       !r102_gate_em0a(s->runtime.entry->b.work,p)||
+       !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
+       half(p+0x2f4)!=0x0701||p[0x2f6]>1||p[0x2f7]||p[0x17c3]||
+       !positive_hp(p)||word(p+0x17b4)!=24)return 0;
+    const uint8_t *descriptor=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
+    const uint8_t *front=elf_span(s->elf,s->elf_bytes,0x440314,4);
+    const uint8_t *back=elf_span(s->elf,s->elf_bytes,0x4404f4,4);
+    if(!descriptor||half(descriptor)||half(descriptor+2)!=0xffff||word(descriptor+4)!=0x253de8||
+       !front||word(front)!=0x253f14||!back||word(back)!=0x254090)return 0;
+    if(!p[0x2f6]){
+        const gh_title_player_view *source=NULL;
+        return gh_enemy_em0a_triangle_take(s->enemy,p)&&
+            word(p+0x17ac)==half(p+0x54a)+24u&&
+            !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
+    }
+    const gh_actor_motion *motion=s->runtime.motion;
+    const gh_object_view *resource=&s->runtime.entry->resource;
+    return motion->bound&&motion->complete&&motion->sequence_valid&&
+        motion->motion.bytes==resource->bytes&&motion->motion.size==resource->file_extent&&
+        motion->motion.offset==word(resource->bytes+0xabc)&&
+        motion->sequence_offset==word(resource->bytes+0xac0);
+}
+
 static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -14418,11 +14448,12 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     uint32_t pc=0;
     const int em03=gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
         r104_knockdown_motion(p);
+    const int registered=registered_r102_em0a_knockdown(s,p);
     const unsigned side=p[0x2f7]^(em03&&p[0x17c3]!=0);
     if(s->state1_phase==6){
         const int arena_em0a=r103_arena_em0a(&enemy->entry);
         const int arena=r103_arena_em00(&enemy->entry)||r103_arena_em03(&enemy->entry)||arena_em0a;
-        if((positive_hp(p)&&!arena&&!em03)||p[0x2f6]>1||p[0x2f7]>1||(!em03&&p[0x17c3])||
+        if((positive_hp(p)&&!arena&&!em03&&!registered)||p[0x2f6]>1||p[0x2f7]>1||(!em03&&p[0x17c3])||
            word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers))
             return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x1000u);
@@ -14447,7 +14478,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
                     return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
                 put(p+0x104,bits(angle));
             }
-            s->reaction_resource_offset=arena_em0a||em03?(side?0xac4:0xabc):
+            s->reaction_resource_offset=arena_em0a||em03||registered?(side?0xac4:0xabc):
                 (side?0x5e8:0x5e0);
             s->state1_phase=em03?17:7;
         }
@@ -14514,6 +14545,9 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         s->state1_phase=!ended?11:positive_hp(p)?15:13;
     }
     if(s->state1_phase==15){
+        /* The new caller has not verified the274E98/274150 successor pair.
+         * Do not extend the old arena/R104 zero-return assumption to R102. */
+        if(registered)return stop(s,0x274e98,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_actor_motion_status status=choose_after_knockdown_00274fe8(s,p);
         if(status)return status;
         s->state1_phase=11;
@@ -16114,7 +16148,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int om307_landing=registered_em0a_landing(s,p)||(r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if(!(registered_em03_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
+        if(!(registered_r102_em0a_knockdown(s,p)||registered_em03_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
             r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
               r102_east_em27(work,p)||r102_area11_em02(work,p))&&p[0x2f5]==0)||
