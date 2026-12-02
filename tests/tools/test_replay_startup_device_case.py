@@ -103,6 +103,15 @@ class DeviceCaseTests(unittest.TestCase):
         self.assertEqual(result['inventory']['game_over']['first_retry_ready']['tick'], 2)
         self.assertEqual(result['inventory']['last'], {'tick': 3, 'key_cards': 0})
 
+    def test_room_item_duplication_is_detected_even_when_player_state_matches(self):
+        event = record('QA_ROOM_ITEMS', dict(room=0x101, scan_complete=True, by_kind=[[0x3d5, 1, 1, 1]]))
+        marker = record('QA_NATIVE_STATE', self.state(3, 7))
+        self.assertIn(marker, self.output_trace)
+        self.output_trace = self.output_trace.replace(marker, event + marker)
+        self.proof['inventory']['room_item_loads'] = [dict(tick=3, room=0x101, by_kind=[[0x3d5, 1, 0, 0]])]
+        self.save_proof()
+        self.rejects('inventory coverage or amounts differ')
+
     def save_proof(self):
         (self.ref / 'verification.json').write_text(json.dumps(self.proof))
 

@@ -1797,7 +1797,7 @@ static gh_game_services_status bind_scene_om_factory(gh_game_services *s)
  s->om_initializer=(gh_om_initializer_bindings){.work=s->b.work,.packet_heap=s->b.assets->heap,
   .fog_rgb=s->world_light.scalar+4,.init=s->b.init,.elf=s->b.boot_elf,.elf_bytes=s->b.boot_elf_bytes,
   .shapes=&s->om_shapes,.dynamic=&s->dynamic_objects,.door_shared=s->b.door_shared,
-  .player=&s->title_player.view,.solids=&s->collision_solids,.save=s->b.save};
+  .player=&s->title_player.view,.solids=&s->collision_solids,.save=s->b.save,.room_state=&s->room_state};
  gh_om_factory_bindings bindings={.pools=&s->pools,.work=s->b.work,.room_state=&s->room_state,
   .objects=s->objects,.room_objects=s->room_objects,.factory_serial=s->b.factory_serial,
   .resources=&s->object_resources,.initializer=&s->om_initializer};
@@ -5924,6 +5924,44 @@ static gh_game_services_status restore_room_items(gh_game_services *s)
  }
 }
 
+#ifdef GH_NATIVE_STARTUP_QA
+/* Take one read-only census per completed room placement pass. A runtime
+ * item restored from CoreSave and an OMS item can share the same class. */
+static void qa_trace_room_items(const gh_game_services *s)
+{
+ enum { first_item = 0x3c0, past_item = 0x400 };
+ struct { unsigned placed, runtime, saved; } counts[past_item - first_item] = {0};
+ const uint16_t room = (uint16_t)s->b.work->room;
+ if (room < 0x100) return;
+
+ for (size_t i = 0; i < s->om_factory.count; i++) {
+  const gh_om_object *obj = &s->om_factory.objects[i];
+  const uint32_t kind = obj->runtime_created ? obj->runtime_kind : obj->source.type;
+  if (!obj->registered || kind < first_item || kind >= past_item) continue;
+  if (obj->runtime_created) counts[kind - first_item].runtime++;
+  else counts[kind - first_item].placed++;
+ }
+ unsigned slot = 0;
+ gh_saved_item_spawn item;
+ gh_saved_item_spawn_status scan;
+ while ((scan = gh_core_save_next_room_item(s->b.save, room, slot, &item)) == GH_SPAWN_FOUND) {
+  if (item.kind >= first_item && item.kind < past_item) counts[item.kind - first_item].saved++;
+  slot = item.index + 1;
+ }
+
+ fprintf(stderr, "QA_ROOM_ITEMS {\"room\":%u,\"scan_complete\":%s,\"by_kind\":[",
+         (unsigned)room, scan == GH_SPAWN_OK ? "true" : "false");
+ const char *separator = "";
+ for (unsigned k = 0; k < past_item - first_item; k++) {
+  if (!counts[k].placed && !counts[k].runtime && !counts[k].saved) continue;
+  fprintf(stderr, "%s[%u,%u,%u,%u]", separator, first_item + k, counts[k].placed,
+          counts[k].runtime, counts[k].saved);
+  separator = ",";
+ }
+ fputs("]}\n", stderr);
+}
+#endif
+
 gh_game_services_status gh_game_services_state3(gh_game_services*s){
  gh_boot_work*work;uint8_t*raw;uint32_t flags,frontier;gh_room_status re;gh_camera_status ce;
  if(!s||s->b.loop->game_state[0]!=3)return GH_SERVICES_ARGUMENT;
@@ -6158,7 +6196,11 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
        &s->scene_tables,&s->r100.collision,&result);
    }
    if(pe)return fail(s,pe==GH_PLACE_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET,s->om_placements.frontier?s->om_placements.frontier:0x1c3cb8,pe);
-  }s->case3_stage=29;
+  }
+#ifdef GH_NATIVE_STARTUP_QA
+  qa_trace_room_items(s);
+#endif
+  s->case3_stage=29;
  }
  if(s->case3_stage==29){gh_bundle_entry acd={0};gh_bundle_error be=gh_bundle_find(&room,"ACD",0,&acd);if(be&&be!=GH_BUNDLE_NOT_FOUND)return fail(s,GH_SERVICES_ASSET,0x31ccf0,be);int result;gh_scene_placement_status pe=gh_acd_scene_bind_00137ae8(&s->acd,&acd,&result);if(pe)return fail(s,pe==GH_PLACE_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET,s->acd.frontier?s->acd.frontier:0x137ae8,pe);s->case3_stage=30;}
  if(s->case3_stage==30){

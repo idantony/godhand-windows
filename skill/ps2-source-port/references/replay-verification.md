@@ -110,6 +110,22 @@ record the selected handler and the rejecting host source location in a private
 diagnostic build. Compare the input and state up to the same contact before
 grouping failures from different scenes.
 
+## Verify a death and retry
+
+Capture the frame when health reaches zero, when the retry choice becomes active,
+and when the program consumes the confirmation. Confirm the reloaded player
+accepts a fresh movement input and measure its displacement. A restored health
+value can appear while the room is still loading.
+
+When reentry restores items from a save, inspect both the save serial and the
+live object handle. Check the serialized table before and after the room places
+its static objects. Compare the two populations against the original room flags
+to catch duplicate objects or rewards. Use a copy of the player's save.
+Emit one sparse census after each room placement pass into the regular QA receipt.
+Record the item kind, live placed count, live runtime count and serialized count.
+Preserve repeated entries for the same room. Compare these alongside health and input
+when verifying a reload on a second host.
+
 ## Extend a route with controller input
 
 When extending a verified controller route, keep the matched prefix and record

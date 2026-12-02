@@ -1,9 +1,157 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T02:36:41Z",
-  "stage": "r101-current-combat-first-keycard",
+  "verified_utc": "2026-12-02T03:55:00Z",
+  "stage": "r101-verified-fixed-item-reload",
   "playable": false,
+  "R101_corrected_placement_retry": {
+    "channel": "native CPU with copied zero-card profile",
+    "census_columns": [
+      "kind",
+      "placed_live",
+      "runtime_live",
+      "saved_rows"
+    ],
+    "room_loads": [
+      {
+        "tick": 625,
+        "room": 257,
+        "by_kind": [
+          [
+            979,
+            1,
+            0,
+            0
+          ],
+          [
+            980,
+            1,
+            0,
+            0
+          ],
+          [
+            981,
+            1,
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "tick": 1784,
+        "room": 257,
+        "by_kind": [
+          [
+            979,
+            1,
+            0,
+            0
+          ],
+          [
+            980,
+            1,
+            0,
+            0
+          ],
+          [
+            981,
+            1,
+            0,
+            0
+          ]
+        ]
+      }
+    ],
+    "death_tick": 1597,
+    "retry_ready_tick": 1671,
+    "confirm_tick": 1677,
+    "reloaded_gameplay_tick": 1784,
+    "restored_hp": 100,
+    "keycards": 0,
+    "terminal_tick": 1943,
+    "walk": {
+      "held_from": 1878,
+      "held_through": 1919,
+      "from_xyz": [
+        0.9974496364593506,
+        2.4000000953674316,
+        3.000415563583374
+      ],
+      "to_xyz": [
+        -3.0188474655151367,
+        0.0,
+        -0.8116381168365479
+      ],
+      "displacement": 6.035097027512931,
+      "horizontal_displacement": 5.537363603171796
+    },
+    "unchanged_profile_files": 3,
+    "sha256": {
+      "verification": "05fb61bbe088ecc24d63edf6241e611a0dda470aba20cf98da7b6817390ce59d",
+      "input_tape": "c9320f8191d63394f85439b5980a4f143287afc213f2a08d17d04d570082fdf9",
+      "exe": "f32284f9ba32d4a6b45129b778c17c7b35d4a1b63357b310d33bb4dd083da510",
+      "trace": "59b8eea9094174cde83ca5a60cb5cc8b4313baf87da853eb5e5b1a2165a0481e"
+    },
+    "windows_device": {
+      "raw_samples": 1943,
+      "compared_gameplay_states": 1319,
+      "scene_offset": 0,
+      "scene_frames_presented": 1642,
+      "room_item_census_matches_cpu": true,
+      "profile_files_unchanged": 3,
+      "renderer_errors": {
+        "renderer_error": 0,
+        "world_gpu_error": 0,
+        "effect_post_error": 0,
+        "window_error": 0
+      },
+      "verification_sha256": "6b6895c4d450521e3639da5250bb641868dfc6b1ec65dcc63c5b0ce69cb120db"
+    }
+  },
+  "R101_first_keycard_retry": {
+    "channel": "native CPU; real game data, recorded controller inputs, copied zero-keycard profile",
+    "evidence_sha256": "aca5cba8db3fa66aefd192914aacf6ed6b33597c67976a01f34224b7e3c592e1",
+    "trace_sha256": "445b7854e20613bf698833880834ae479ae4adbf3f122cd194f0c51e4b644ef9",
+    "terminal_tick": 14598,
+    "death_tick": 13832,
+    "ready_tick": 13996,
+    "confirm_tick": 14132,
+    "release_tick": 14133,
+    "reload_began_tick": 14181,
+    "first_main4_after_reload": 14231,
+    "full_health": 100,
+    "keycards": 1,
+    "continue_count": 1,
+    "walk": {
+      "start_tick": 14532,
+      "held_from": 14533,
+      "held_through": 14574,
+      "end_tick": 14598,
+      "from": [
+        -9.426932334899902,
+        0.0,
+        -33.988014221191406
+      ],
+      "to": [
+        -8.336016654968262,
+        0.0,
+        -39.25933074951172
+      ],
+      "displacement": 5.383017273097275
+    },
+    "raw_samples": 14598,
+    "matched_states": 13974,
+    "files_unchanged": 3,
+    "native_default_checks": 397,
+    "native_modules": 384,
+    "tool_tests": 429,
+    "code_commit": "922fe68",
+    "status": "CPU player control verified on 922fe68; duplicated placed currency after Retry",
+    "live_placed_currency_before_death": 3,
+    "live_currency_after_retry": 6
+  },
   "R101_current_first_keycard": {
+    "code_commit": "2c3eea0",
+    "scope": "Historical first keycard; corrected placement changes combat RNG and requires fresh verification.",
     "channel": "native CPU, physical controller sample replay from a zero-keycard save copy",
     "first_keycard": {
       "before": {

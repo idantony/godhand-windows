@@ -29,6 +29,7 @@ class InventoryObserver:
         self.game_over_count = 0
         self.game_over_first = self.game_over_last = self.first_retry_ready = None
         self.game_over_changes = []
+        self.room_item_loads = []
 
     def raw(self, tick):
         if type(tick) is not int or self.pending is not None or tick != self.states + 1:
@@ -40,6 +41,9 @@ class InventoryObserver:
         tick = row['tick']
         if type(tick) is not int or self.pending != tick or tick != self.states + 1:
             raise ValueError(f'inventory state lacks completed raw pair at tick {tick}')
+        if self.room_item_loads and self.room_item_loads[-1]['tick'] == tick:
+            if self.room_item_loads[-1]['room'] != row.get('room'):
+                raise ValueError('room item counts disagree with completed room')
         self.pending = None
         self.states += 1
         self.last_state = row
@@ -50,6 +54,24 @@ class InventoryObserver:
             self.room_states += 1
 
     def line(self, line):
+        if line.startswith('QA_ROOM_ITEMS '):
+            row = json.loads(line.split(' ', 1)[1], object_pairs_hook=unique_object)
+            if (self.pending is None or (self.room_item_loads and
+                    self.room_item_loads[-1]['tick'] == self.pending)):
+                raise ValueError('room item counts lack a unique pending tick')
+            if (not isinstance(row, dict) or set(row) != {'room', 'scan_complete', 'by_kind'} or
+                    type(row['room']) is not int or not 0x100 <= row['room'] <= 0xffff or
+                    row['scan_complete'] is not True or not isinstance(row['by_kind'], list)):
+                raise ValueError('invalid room item census')
+            last_kind = 0x3bf
+            for counts in row['by_kind']:
+                if (not isinstance(counts, list) or len(counts) != 4 or
+                        any(type(n) is not int or n < 0 for n in counts) or
+                        not last_kind < counts[0] < 0x400 or not any(counts[1:])):
+                    raise ValueError('invalid per-kind room item counts')
+                last_kind = counts[0]
+            self.room_item_loads.append(dict(tick=self.pending, room=row['room'], by_kind=row['by_kind']))
+            return
         generic = line.startswith('QA_REPLAY_RESOURCES')
         tag = 'QA_REPLAY_RESOURCES' if generic else 'QA_R101_RESOURCES'
         if not line.startswith(tag):
@@ -120,6 +142,8 @@ class InventoryObserver:
                                    'first': self.game_over_first, 'last': self.game_over_last,
                                    'first_retry_ready': self.first_retry_ready,
                                    'adjacent_tick_changes': self.game_over_changes}
+        if self.room_item_loads:
+            result['room_item_loads'] = self.room_item_loads
         return result
 
 

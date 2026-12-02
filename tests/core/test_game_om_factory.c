@@ -46,7 +46,43 @@ static void check_restored_currency(void)
   C(gh_om_currency_item(&item,0x101));
  }
 }
-int main(int argc,char**argv){check_restored_currency();C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,object_bytes;uint8_t*raw=load(d,"st1/r100.dat",&n),*resource=load(d,"om/om00.dat",&object_bytes);
+static void check_currency_placement(void)
+{
+ for(uint16_t kind=0x3d3;kind<=0x3d5;++kind){
+  uint8_t actor[0x690],record[64]={0},save[GH_CORE_SAVE_BYTES]={0},page[0x1650]={0};
+  gh_om_object item={0};
+  C(!gh_om_r101_item_construct_001c0068(actor,sizeof(actor),&item.view));
+  memcpy(actor+0x2fe,&kind,2);
+  float position[3]={1,2,3};memcpy(record,position,sizeof(position));
+  item.source=(gh_om_placement_record){.bytes=record,.size=sizeof(record),.type=kind,.key=0x12345};
+  item.registered=1;
+  gh_boot_work work={0};work.room=0x101;
+  gh_room_state room={.active=page,.size=sizeof(page)};
+  gh_om_initializer_bindings bindings={.work=&work,.save={save,sizeof(save)},.room_state=&room};
+  gh_om_init_state init={0};item.initialization=&init;
+  C(gh_om_r101_item_fix_position_001c25f0(&init,&item,&bindings)==GH_PLACE_ARGUMENT);
+  uint32_t fixed=0x20;memcpy(actor+0x5b0,&fixed,4);
+  work.room=0x102;
+  C(gh_om_r101_item_fix_position_001c25f0(&init,&item,&bindings)==GH_PLACE_ARGUMENT);
+  work.room=0x101;
+  C(!gh_om_r101_item_fix_position_001c25f0(&init,&item,&bindings));
+  C(init.stage==0&&init.object==&item&&init.bindings==&bindings&&actor[0x676]==2);
+  C(!memcmp(item.view.alias_f0,position,12)&&!memcmp(actor+0x490,position,12));
+  C((word(actor+0x5b8)&0x10)!=0&&!word(save+0x288));
+  memcpy(actor+0x538,&item.source.key,8);
+  init.stage=4;actor[0x2f6]=3;
+  room.size=1;
+  C(gh_om_r101_item_collect_001c24e8(&init)==GH_PLACE_BOUNDS&&actor[0x2f6]==3);
+  room.size=sizeof(page);actor[0x538]^=1;
+  C(gh_om_r101_item_collect_001c24e8(&init)==GH_PLACE_UNSUPPORTED&&actor[0x2f6]==3);
+  actor[0x538]^=1;
+  C(!gh_om_r101_item_collect_001c24e8(&init));
+  int used=0;C(!gh_om_room_slot_used_002bed08(&room,item.source.key,&used)&&used);
+  C(actor[0x2f6]==4&&actor[0x660]==1&&!word(save+0x288));
+  for(unsigned i=0;i<sizeof(save);++i)C(!save[i]);
+ }
+}
+int main(int argc,char**argv){check_currency_placement();check_restored_currency();C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,object_bytes;uint8_t*raw=load(d,"st1/r100.dat",&n),*resource=load(d,"om/om00.dat",&object_bytes);
  gh_bundle bundle;gh_bundle_entry oms;C(!gh_bundle_open(raw,n,&bundle)&&!gh_bundle_find(&bundle,"OMS",0,&oms)&&oms.size==4480);
  gh_om_scene_placements placement={0};int original=9;C(gh_om_scene_bind_001c3cb8(&placement,&oms,&original)==GH_PLACE_UNSUPPORTED&&!original&&placement.count==69&&placement.version==3&&placement.frontier==0x2bed08);
  unsigned histogram[256]={0};for(unsigned i=0;i<69;i++){gh_om_placement_record r;C(!gh_om_scene_record_at(&placement,i,&r)&&r.bytes==oms.bytes+16+i*64&&r.type>=0x300&&r.type<0x400);histogram[r.type&255]++;}C(histogram[0]==3&&histogram[3]==5&&histogram[4]==10&&histogram[0x24]==10&&histogram[0x5d]==1);

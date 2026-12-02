@@ -84,6 +84,32 @@ class InventoryTests(unittest.TestCase):
             with self.subTest(mode=mode), self.assertRaises(ValueError):
                 observer.line('QA_REPLAY_RESOURCES ' + json.dumps(row))
 
+    def test_room_reload_distinguishes_placed_restored_and_serialized_items(self):
+        observer = InventoryObserver()
+        for tick, counts in enumerate(([0x3d3, 1, 0, 0], [0x3d3, 1, 1, 1]), 1):
+            observer.raw(tick)
+            observer.line('QA_ROOM_ITEMS ' + json.dumps(
+                dict(room=0x101, scan_complete=True, by_kind=[counts])))
+            observer.state(dict(tick=tick, room=0x101))
+        self.assertEqual(observer.finish()['room_item_loads'], [
+            dict(tick=1, room=0x101, by_kind=[[0x3d3, 1, 0, 0]]),
+            dict(tick=2, room=0x101, by_kind=[[0x3d3, 1, 1, 1]])])
+
+    def test_room_census_requires_complete_scan_and_matching_room(self):
+        observer = InventoryObserver()
+        observer.raw(1)
+        for rows, complete in (([], False), ([[0x3d3, -1, 0, 0]], True),
+                               ([[0x3d3, 1, 0, 0]] * 2, True)):
+            with self.assertRaises(ValueError):
+                observer.line('QA_ROOM_ITEMS ' + json.dumps(
+                    dict(room=0x101, scan_complete=complete, by_kind=rows)))
+        event = 'QA_ROOM_ITEMS ' + json.dumps(dict(room=0x101, scan_complete=True, by_kind=[]))
+        observer.line(event)
+        with self.assertRaises(ValueError):
+            observer.line(event)
+        with self.assertRaises(ValueError):
+            observer.state(dict(tick=1, room=0x102))
+
     def test_adjacent_changes(self):
         observer = InventoryObserver()
         for tick, count in enumerate((0, 0, 1, 0), 1):

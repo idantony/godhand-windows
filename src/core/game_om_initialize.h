@@ -14,7 +14,8 @@ typedef struct gh_om_initializer_bindings {gh_boot_work *work;gh_heap *packet_he
  gh_game_init_state *init;const gh_hitarea_shape_bindings *shapes;
  gh_scene_dynamic_owner *dynamic;const gh_om_door_shared *door_shared;
  const gh_title_player_view *player;gh_game_collision_solids *solids;
- const void *elf;size_t elf_bytes;gh_core_save_view save;} gh_om_initializer_bindings;
+ const void *elf;size_t elf_bytes;gh_core_save_view save;
+ const gh_room_state *room_state;} gh_om_initializer_bindings;
 typedef struct gh_om_init_state {gh_actor_model model;gh_bundle_entry geometry,texture;
  gh_hitarea_object hitarea;gh_om_door_geometry geometry_state;uint8_t *door_segments;gh_om_object *object;const gh_om_initializer_bindings *bindings;
  uint32_t stage,texture_mode,frontier;int model_return;uint8_t hitarea_created;
@@ -33,6 +34,8 @@ gh_scene_placement_status gh_om_r101_item_initialize_001c0128(gh_om_init_state *
  const gh_om_initializer_bindings *,int *);
 gh_scene_placement_status gh_om_r101_item_collect_001c24e8(gh_om_init_state *);
 gh_scene_placement_status gh_om_r101_item_save_001fb1c0(gh_om_init_state *,const uint8_t *);
+/* Existing OMS cOmItem fixPos call, before original Init44/9C. */
+gh_scene_placement_status gh_om_r101_item_fix_position_001c25f0(gh_om_init_state *,gh_om_object *,const gh_om_initializer_bindings *);
 gh_scene_placement_status gh_om_r101_item_position_001c2630(gh_om_init_state *,const uint8_t *);
 gh_scene_placement_status gh_om_r101_item_follow_001c2378(gh_om_init_state *);
 gh_scene_placement_status gh_om3bd_construct_001b87a8(void *,size_t,gh_title_player_view *);

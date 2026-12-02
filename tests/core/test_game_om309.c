@@ -243,7 +243,13 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  uint8_t item_save_bytes[GH_CORE_SAVE_BYTES];
  init.save=(gh_core_save_view){item_save_bytes,sizeof(item_save_bytes)};
  C(!gh_core_save_system_init(init.save));
+ uint8_t saved_before[GH_CORE_SAVE_BYTES];
+ memcpy(saved_before,item_save_bytes,sizeof(saved_before));
  work.room=0x101;
+ gh_room_state item_room;
+ C(!gh_room_state_select_002bebc8(&prepare,work.room,0,&item_room));
+ init.room_state=&item_room;
+ fragments.bindings.room_state=&item_room;
  const char *item_paths[]={"om/omd3.dat","om/omd4.dat","om/omd5.dat"};
  for(unsigned i=0;i<3;++i){
   size_t item_size;
@@ -254,16 +260,13 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
   gh_om_placement_record record;
   C(!gh_om_scene_record_at(&r101_placement,43+i,&record)&&record.type==kind);
   C(!gh_om_factory_create_record(&fragments,&record,&original)&&original);
-  C(fragments.objects[9+i].view.original_vtable214==0x429b88);
-  const uint8_t *saved=item_save_bytes+0x28a+16*i;
-  C((w(saved)&0xffff)==0x101&&w(saved)>>16==kind&&w(saved+4)==((i+1)<<16|1u));
-  for(unsigned j=0;j<3;++j){
-   float xyz;int16_t saved_coord;
-   memcpy(&xyz,record.bytes+4*j,4);memcpy(&saved_coord,saved+8+2*j,2);
-   C(saved_coord==(int16_t)(xyz*10.0f));
-  }
+  const gh_om_object *placed=&fragments.objects[9+i];
+  const uint8_t *actor=placed->view.bytes;
+  C(gh_om_currency_item(placed,work.room)&&placed->registered&&placed->stage==7);
+  C((w(actor+0x5b0)&0x20)&&actor[0x676]==3&&actor[0x677]==3&&!(w(actor+0x662)&0xffff));
+  C(!memcmp(placed->view.alias_f0,record.bytes,12)&&!memcmp(actor+0x490,record.bytes,12));
+  C(!memcmp(item_save_bytes,saved_before,sizeof(saved_before)));
  }
- C((w(item_save_bytes+0x288)&0xffff)==4);
  /* Actual CreateObj and 1C0128 dispatch on the registered runtime kind. */
  const struct {uint16_t room,kind;const char *path;uint32_t scale;} drops[]={
   {0x101,0x3c1,"om/omc1.dat",0x3f800000},
@@ -283,18 +286,22 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
   C(object&&object->registered&&object->view.original_vtable214==0x429b88);
   C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,object,&original)&&original);
   for(unsigned axis=0;axis<3;++axis)C(w(object->view.bytes+0x110+4*axis)==drops[i].scale);
-  const uint8_t *saved=item_save_bytes+0x28a+16*(3+i);
+  const uint8_t *saved=item_save_bytes+0x28a+16*i;
   C((w(saved)&0xffff)==drops[i].room&&w(saved)>>16==drops[i].kind);
   C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,object,&original)&&original);
-  C((w(item_save_bytes+0x288)&0xffff)==5+i);
+  C((w(item_save_bytes+0x288)&0xffff)==2+i);
  }
  work.room=0x101;
  C(!gh_om_placed_currency_value(0x102,0x3d5)&&!gh_om_placed_currency_value(0x101,0x3d6));
+ memcpy(saved_before,item_save_bytes,sizeof(saved_before));
+ gh_game_scene_tables item_tables={0};gh_collision_scroll_mutation item_collision={0};
+ C(!gh_scene_actors_0012e670(&item_tables,&r101_room));
  const unsigned gold[]={200,200,1000};
  for(unsigned i=0;i<3;++i){
   gh_om_object *placed=&fragments.objects[9+i];
   uint8_t *actor=placed->view.bytes;
-  uint8_t *entry=item_save_bytes+0x28a+16*i;
+  int used;
+  C(!gh_om_room_slot_used_002bed08(&item_room,placed->source.key,&used)&&!used);
   C(gh_om_placed_currency_value(work.room,placed->source.type)==gold[i]);
   /* Advance the actual room placement to its settled, accepted interaction. */
   actor[0x2f6]=3;
@@ -303,12 +310,22 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
   C(kind==placed->source.type);
   actor[0x2fe]^=1;
   C(gh_om_r101_item_collect_001c24e8(placed->initialization)==GH_PLACE_UNSUPPORTED);
-  C(actor[0x2f6]==3&&(w(entry)&0xffff)==0x101);
+  C(actor[0x2f6]==3&&!gh_om_room_slot_used_002bed08(&item_room,placed->source.key,&used)&&!used);
   actor[0x2fe]^=1;
   C(!gh_om_r101_item_collect_001c24e8(placed->initialization));
-  C(actor[0x2f6]==4&&actor[0x660]==1&&!w(actor+0x630)&&(w(entry)&0xffff)==0xffff);
+  C(actor[0x2f6]==4&&actor[0x660]==1&&!w(actor+0x630));
+  C(!gh_om_room_slot_used_002bed08(&item_room,placed->source.key,&used)&&used);
+  C(!memcmp(item_save_bytes,saved_before,sizeof(saved_before)));
+  gh_om_scene_placements reentry=r101_placement;
+  reentry.native_bound=1;reentry.cursor=43+i;reentry.count=reentry.cursor+1;
+  const size_t live_count=fragments.count;
+  C(!gh_om_scene_bind_native_with_collision_001c3cb8(&reentry,&r101_oms,&fragments,
+       &item_tables,&item_collision,&original));
+  C(original&&reentry.cursor==reentry.count&&reentry.skipped==1&&!reentry.created&&fragments.count==live_count);
   C(gh_om_r101_item_collect_001c24e8(placed->initialization)==GH_PLACE_UNSUPPORTED);
  }
+ C(!gh_collision_scroll_mutation_release(&item_collision));
+ C(!gh_scene_actors_reset_0012e800(&item_tables));
  verify_placed_item_retirement(&fragments,&tables,&solids,&work,elf,(size_t)en);
  C(!gh_om_factory_release(&fragments)&&!pools.arenas[2].live_allocations);
  free(r101);

@@ -210,11 +210,20 @@ gh_scene_placement_status gh_om_r101_item_collect_001c24e8(gh_om_init_state *s)
  if((!item->runtime_created&&!placed)||(!placed&&!restored&&!gh_om_runtime_pickup_supported(room,kind))||
     !actor||item->view.size<0x690||
     actor[0x2f4]||actor[0x2f5]||actor[0x2f6]!=3||
-    (w(actor+0x5b0)&0x20u)||!save||s->bindings->save.size<GH_CORE_SAVE_BYTES)
+    (!(w(actor+0x5b0)&0x20u)&&(!save||s->bindings->save.size<GH_CORE_SAVE_BYTES)))
   return fail(s,0x1c24e8,GH_PLACE_UNSUPPORTED);
+ const int fixed=(w(actor+0x5b0)&0x20u)!=0;
+ if(fixed){
+  uint64_t name;memcpy(&name,actor+0x538,8);
+  if(!placed||name!=item->source.key||!s->bindings->room_state)
+   return fail(s,0x2becb0,GH_PLACE_UNSUPPORTED);
+  if(gh_room_state_mark_object_broken_002becb0(s->bindings->room_state,name))
+   return fail(s,0x2becb0,GH_PLACE_BOUNDS);
+ }
  actor[0x2f6]=4;
  actor[0x660]=1;
  put(actor,0x630,0);
+ if(fixed)return GH_PLACE_OK;
  const uint16_t serial=item_half(actor+0x662);
  for(unsigned i=0;i<128;i++){
   uint8_t *entry=save+0x28a+16*i;
@@ -241,10 +250,27 @@ gh_scene_placement_status gh_om_r101_item_save_001fb1c0(gh_om_init_state *s,
  return GH_PLACE_OK;
 }
 
+gh_scene_placement_status gh_om_r101_item_fix_position_001c25f0(gh_om_init_state *s,
+ gh_om_object *o,const gh_om_initializer_bindings *b)
+{
+ if(!s||!o||!b||!b->work||s->stage||o->runtime_created||!o->registered||
+    !o->source.bytes||o->source.size<12||!gh_om_currency_item(o,b->work->room)||
+    !(w(o->view.bytes+0x5b0)&0x20u))return GH_PLACE_ARGUMENT;
+ s->object=o;s->bindings=b;
+ gh_scene_placement_status status=gh_om_r101_item_position_001c2630(s,o->source.bytes);
+ if(status)return status;
+ o->view.bytes[0x676]|=2u;
+ return GH_PLACE_OK;
+}
+
 gh_scene_placement_status gh_om_r101_item_position_001c2630(gh_om_init_state *s,const uint8_t *position)
 {
- if(!s||s->stage!=4||!s->object||!s->bindings||!position)return GH_PLACE_ARGUMENT;
+ if(!s||!s->object||!s->bindings||!s->bindings->work||!position)return GH_PLACE_ARGUMENT;
  uint8_t *actor=s->object->view.bytes;
+ const int preinit=s->stage==0&&!s->object->runtime_created&&
+     gh_om_currency_item(s->object,s->bindings->work->room)&&
+     s->object->source.bytes==position&&(w(actor+0x5b0)&0x20u);
+ if(s->stage!=4&&!preinit)return GH_PLACE_ARGUMENT;
  if(!(w(actor+0x5b0)&0x20u)&&memcmp(actor+0x490,position,12)){
   gh_scene_placement_status status=gh_om_r101_item_save_001fb1c0(s,position);
   if(status)return status;

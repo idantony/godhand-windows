@@ -149,6 +149,13 @@ gh_scene_placement_status gh_om_factory_create_record(gh_om_factory*f,const gh_o
  if(!f->bindings.initializer)return fail(f,0x1b7118,r->index,GH_PLACE_UNSUPPORTED);
  if(f->bindings.initializer->work!=(const void*)f->bindings.work)return GH_PLACE_ARGUMENT;
  if(!o->initialization){o->initialization=calloc(1,state_bytes(r->type));if(!o->initialization)return GH_PLACE_MEMORY;}
+ /* Original 1C3DA4..1C3DC0: item OMS identity precedes virtual Init9C. */
+ if(!o->initialization->stage&&gh_om_placed_currency_value(f->bindings.work->room,r->type)){
+  put(p,0x5b0,word(p+0x5b0)|0x20u);
+  gh_scene_placement_status fixed=gh_om_r101_item_fix_position_001c25f0(
+      o->initialization,o,f->bindings.initializer);
+  if(fixed)return fail(f,0x1c25f0,r->index,fixed);
+ }
  int initialized=0;gh_scene_placement_status status=initialize_class(o,f->bindings.initializer,&initialized);if(status)return fail(f,state_frontier(o),r->index,status);
 
  if(!initialized)return GH_PLACE_OK;

@@ -77,24 +77,64 @@ R200 的 Triangle 动作现从原版第 5 帧开始。用旧零钥匙输入回�
 结算。两钥匙回放中的圆圈踢击在第 1,979 个节拍命中，修正后的效果编号为
 0x19，威力为 10。
 
-On the current combat build, a different controller route cleared the R101
+**R101 item restoration on Retry / R101 重试后的房间物品**
+
+On the corrected native CPU build, a zero-keycard save entered R101 with three
+placed currency items. An enemy defeated Gene at tick 1,597. The Retry menu
+accepted one confirm at 1,677. Gameplay resumed at 1,784 with 100 HP. The
+same three currency kinds each had one placed actor, zero runtime copies and
+zero serialized item rows. After 42 forward inputs and release, Gene had moved
+5.54 units horizontally. The three profile files kept their original hashes. The Direct3D
+build matched 1,943 controller samples, displayed 1,642 scene frames and agreed
+with both room item counts. All four renderer error counters stayed at zero.
+
+修正版原生 CPU 从零卡存档进入 R101，进场时有三件预放金币。Gene 在第 1,597 步
+被敌人击倒，第 1,677 步按下一次确认，第 1,784 步满血恢复操作。重载前后，三种
+金币各有一个场景实例，动态副本和存档物品记录均为零。向前推摇杆 42 步再松开后，
+水平移动了 5.54 个单位，三个存档文件哈希均未变。Direct3D 实机回放逐一复现了
+1,943 次输入，呈现 1,642 个场景帧，进场和重试时的物件计数均与 CPU 一致。
+
+The placement correction also changes combat RNG. On this build the previous
+first-keycard recording reaches an unfinished enemy hit at tick 1,509.
+The first and further keycards need fresh verification with this correction.
+
+金币放置修正也改变了战斗随机数。旧版首卡路线在修正版的第 1,509 步遇到尚未接通的
+敌人受击分支；在修正版上从零卡取得首卡并继续收集，仍待实测。
+
+**Earlier first-keycard build / 旧版首卡记录**
+
+On build `922fe68`, Gene entered the side door with one keycard and 4 HP.
+A hit reduced his HP to zero at tick 13,832. Retry became selectable at
+13,996. One confirm press at 14,132 reloaded R101. Gameplay resumed at
+14,231 with 100 HP and one keycard. Holding the stick forward for 42 updates
+and releasing it moved Gene 5.38 units. All three save files kept their
+original hashes. The room had three placed currency objects before death and six
+after reload. Room item restoration remains under investigation.
+
+在构建 `922fe68` 中，Gene 带着一张钥匙卡和 4 HP 进入侧门，在第 13,832 步倒地。
+第 13,996 步可以选择重试，第 14,132 步按下一次确认。第 14,231 步恢复场内操作时有
+100 HP、1 张钥匙卡。向前推摇杆 42 步后松开，Gene 共移动 5.38 个单位。
+三个存档文件的哈希均与进场前一致。房内金币物件从死亡前的 3 件变成重载后的 6 件，
+物件恢复仍在核查。
+
+At commit `2c3eea0`, a different controller route cleared the R101
 fight and collected the first keycard. Gene turned toward the dropped key
 and walked over it. Inventory changed from 0 to 1 at tick 13,264 and held
 through tick 13,299 with 4 HP. The CPU replay began from a zero-card save
 copy and preserved all three save files.
 
-当前战斗构建在另一条手柄路线上打完了这场战斗。Gene 转身走向敌人掉落的钥匙，
+构建 `2c3eea0` 在另一条手柄路线上打完了这场战斗。Gene 转身走向敌人掉落的钥匙，
 在第 13,264 步取得首张卡，到第 13,299 步仍有 4 HP、1 张卡。此次 CPU 回放
 从零卡存档副本开始，三个存档文件的哈希与开局一致。
 
-The current Windows device build reproduced that pickup. Direct3D presented
+The Windows device build at that commit reproduced the pickup. Direct3D presented
 12,999 scene frames, and the HUD showed one keycard and the next-area prompt
 at tick 13,268. All 13,299 controller samples and 12,675 gameplay states
 matched the CPU reference, with a constant scene-serial offset of seven.
 Two further CPU routes used the side door and collected the 1,000-gold
 placement. The wallet rose from 1,200 to 2,200 while the key count held at one.
 
-同一段输入在当前 Windows 显卡构建中也拿到了首卡。Direct3D 实际呈现 12,999
+同一段输入在该版 Windows 显卡构建中也拿到了首卡。Direct3D 实际呈现 12,999
 个场景帧，第 13,268 步的画面显示钥匙 ×1 和门前的 `NEXT AREA` 提示。13,299
 次手柄输入和 12,675 条玩法状态与 CPU 基准一致，场景序号固定相差 7。后续两条
 CPU 路线分别通过了侧门、领到了 1,000 金币，后者的钱包从 1,200 变为 2,200，

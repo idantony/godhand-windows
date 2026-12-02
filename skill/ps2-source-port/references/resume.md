@@ -3,6 +3,30 @@
 Updated 2026-12-02 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
+The corrected fixed-item placement restores the original identity before Init.
+The verified short R101 zero-keycard route uses a natural defeat at 1597, one
+confirm at 1677 and real control with 100 HP at 1784. Coin kinds D3/D4/D5 each
+have one placed actor, no runtime copy and no saved row on both entry and reentry.
+The 42 forward inputs moved Gene 5.54 units horizontally. See
+`.work/verification/r101-fixed-room-items-and-census-20261202/fixed-retry-control.json`.
+The Direct3D run reproduced all 1943 inputs, 1319 gameplay states and both item
+censuses. See `.work/verification/r101-fixed-early-retry-direct3d-20261202`.
+Use the sparse `inventory.room_item_loads` receipt for future reload comparisons.
+The old one-key route reaches a different enemy hit at 1509 on the corrected RNG.
+Treat earlier upper-floor controller discoveries as navigation evidence until replayed.
+
+At local commit 922fe68, the native CPU run from the zero-card R101 save survives the full death
+and Retry cycle after the first pickup. The menu accepts confirm at 14132,
+room setup restores the saved items, and the player returns to gameplay at
+14231 with 100 HP and one keycard. The verified 42-update walk ends at 14598,
+5.38 units from its starting point. Use the private
+`.work/verification/r101-retry-and-restored-control-20261202` receipts.
+The actor registry shows three placed currency actors before death and six after reload. Treat this run as controller and menu evidence only. Check the live registry and the saved dynamic item table after correcting fixed placement.
+The earlier 30FA98 stop was the first saved currency row at room setup stage
+26. The original initializer reads the saved serial, then the loader writes
+extra, position, yaw and flags. The current upper-stair route is independent;
+the SCA entry and the next carrier require their own run evidence.
+
 The corrected R101 combat path now has a first-keycard CPU recording from
 zero cards. The retreat avoids the dense-input hit limit, survives the
 registered EM27 retirement, and passes placed 03D5. After enemies retire,
