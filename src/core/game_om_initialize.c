@@ -202,7 +202,8 @@ gh_scene_placement_status gh_om_r101_item_collect_001c24e8(gh_om_init_state *s)
  const int16_t room=s->bindings->work->room;
  uint8_t *actor=item->view.bytes;
  uint8_t *save=s->bindings->save.bytes;
- const int placed=!item->runtime_created&&room==0x101&&item->source.type==0x3d3&&
+ const int placed=!item->runtime_created&&gh_om_placed_currency_value(room,item->source.type)&&
+     actor&&item->view.size>=0x690&&item_half(actor+0x2fe)==item->source.type&&
      item->view.original_vtable214==0x429b88;
  if((!item->runtime_created&&!placed)||(!placed&&!gh_om_runtime_pickup_supported(room,kind))||
     !actor||item->view.size<0x690||

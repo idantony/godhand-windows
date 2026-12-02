@@ -22,30 +22,34 @@ static uint8_t *gh_test_r200_asset(gh_disc *disc,const char *path,size_t *bytes)
  *bytes=(size_t)item.size;uint8_t *result=malloc(*bytes);
  GH_R200_CHECK(result&&!gh_disc_read(disc,index,0,result,*bytes));return result;
 }
-static gh_test_r200_entry *gh_test_r200_entry_create(gh_disc *disc,unsigned stamp)
+static gh_test_r200_entry *gh_test_room_entry_create(gh_disc *disc,unsigned room,const char *resource_path,unsigned stamp)
 {
+ GH_R200_CHECK(room==0x200||room==0x101);
  gh_test_r200_entry *f=calloc(1,sizeof(*f));GH_R200_CHECK(f);
  size_t room_bytes,resource_bytes;
- f->room_data=gh_test_r200_asset(disc,"st2/r200.dat",&room_bytes);
- f->resource=gh_test_r200_asset(disc,"em/em01.dat",&resource_bytes);
+ f->room_data=gh_test_r200_asset(disc,room==0x200?"st2/r200.dat":"st1/r101.dat",&room_bytes);
+ f->resource=gh_test_r200_asset(disc,resource_path,&resource_bytes);
  gh_bundle bundle;GH_R200_CHECK(!gh_bundle_open(f->room_data,room_bytes,&bundle));
  gh_bundle_entry ems;GH_R200_CHECK(!gh_bundle_find(&bundle,"EMS",0,&ems));
  GH_R200_CHECK(!gh_heap_create(64*1024*1024,&f->heap));
  GH_R200_CHECK(!gh_game_room_pools_initialize_002a5d80(&f->pools,&bundle,f->heap));
  f->init=calloc(1,sizeof(*f->init));GH_R200_CHECK(f->init);
  gh_game_init_state_initialize(f->init);GH_R200_CHECK(!gh_game_enemy_reset_00290230(f->init));
- f->work.room=0x200;const uint32_t disabled=0x20000000u;
+ f->work.room=room;const uint32_t disabled=0x20000000u;
  memcpy((uint8_t *)&f->work+0x5e4,&disabled,4);
  gh_core_save_view save={f->saved,sizeof(f->saved)};GH_R200_CHECK(!gh_core_save_system_init(save));
- uint8_t state=0;GH_R200_CHECK(!gh_game_prepare_002a5d40(&f->prepare,save,0x200,&state));
- GH_R200_CHECK(!gh_room_state_select_002bebc8(&f->prepare,0x200,0,&f->room));
+ uint8_t state=0;GH_R200_CHECK(!gh_game_prepare_002a5d40(&f->prepare,save,(uint16_t)room,&state));
+ GH_R200_CHECK(!gh_room_state_select_002bebc8(&f->prepare,(uint16_t)room,0,&f->room));
  int loaded;GH_R200_CHECK(!gh_em_scene_load_native_00294b98(&f->placements,&f->room,&ems,&f->work,
     0,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&loaded)&&loaded);
- GH_R200_CHECK(stamp<f->room.active[8]);
- uint32_t flags;memcpy(&flags,f->room.active+12+(size_t)stamp*24+8,4);
+ unsigned record_index=0;
+ for(;record_index<f->room.active[8];record_index++)
+  if(f->room.active[12+(size_t)record_index*24+0x13]==stamp)break;
+ GH_R200_CHECK(record_index<f->room.active[8]);
+ uint32_t flags;memcpy(&flags,f->room.active+12+(size_t)record_index*24+8,4);
  GH_R200_CHECK(!gh_enemy_set_data_flags_00295498(&f->room,(uint16_t)stamp,flags&0x7fffffffu));
  int spawn;int16_t vitality;uint32_t frontier;
- GH_R200_CHECK(!gh_enemy_request_from_room_00294ca0(&f->room,stamp,
+ GH_R200_CHECK(!gh_enemy_request_from_room_00294ca0(&f->room,record_index,
     GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&f->request,&spawn,&vitality,&frontier)&&
     spawn&&f->request.entry_number==stamp);
  GH_R200_CHECK(!gh_game_objects_create(&f->global_slots,0,&f->global)&&
@@ -60,7 +64,11 @@ static gh_test_r200_entry *gh_test_r200_entry_create(gh_disc *disc,unsigned stam
  f->entry=calloc(1,sizeof(*f->entry));GH_R200_CHECK(f->entry);int original;
  GH_R200_CHECK(gh_enemy_entry_002905d0(f->entry,&f->bindings,&f->request,0,0,&original)==
     GH_ACTOR_MODEL_UNSUPPORTED&&f->entry->frontier==0x28ebf0&&f->entry->published);
- GH_R200_CHECK(gh_enemy_entry_model_is_r200(&f->entry->initialize.model.model));return f;
+ GH_R200_CHECK(room==0x200?gh_enemy_entry_model_is_r200(&f->entry->initialize.model.model):gh_enemy_entry_model_is_registered(&f->entry->initialize.model.model));return f;
+}
+static gh_test_r200_entry *gh_test_r200_entry_create(gh_disc *disc,unsigned stamp)
+{
+ return gh_test_room_entry_create(disc,0x200,"em/em01.dat",stamp);
 }
 static void gh_test_r200_entry_destroy(gh_test_r200_entry *f)
 {

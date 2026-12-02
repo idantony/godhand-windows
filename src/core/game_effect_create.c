@@ -2239,6 +2239,19 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
 {
  if(!model||!actor||!actor->bytes||actor->size<0x1978)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
+ /* Registered EM02 uses the same authored CORE58:2D part15 operation.
+  * The shared consumer below still verifies the exact EST rows and live slot,
+  * serial, actor, model and part handle. No room or mutable AI identity is used. */
+ if(member==0x2d&&gh_enemy_entry_model_is_registered(model)&&
+    entry->request.object_kind==0x202&&entry->request.dependency_kind==0x202&&
+    !(entry->request.dependency_flags&1u)&&actor==&entry->object.view){
+  gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
+  gh_object_view held;
+  return entry->resource.kind==0x202&&entry->resource.bytes&&entry->resource.file_extent_known&&
+     entry->resource.file_extent&&entry->resource.file_extent<=entry->resource.size&&holder&&
+     !gh_game_objects_find(holder,0x202,&held)&&held.bytes==entry->resource.bytes&&
+     held.file_extent_known&&held.file_extent==entry->resource.file_extent&&held.file_extent<=held.size;
+ }
  if(!entry||model!=&entry->initialize.model.model||model->native_identity!=model||
     !model->ready||!model->parts_ready||!entry->b.work||entry->b.work->room!=0x200||
     !entry->b.pools||model->work!=entry->b.work||model->pools!=entry->b.pools||!entry->handle||

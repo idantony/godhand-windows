@@ -177,6 +177,16 @@ gh_scene_placement_status gh_om_factory_object_view(const gh_om_factory*f,uint32
  const gh_om_object*o=object;*out=o->view;return GH_PLACE_OK;
 }
 
+unsigned gh_om_placed_currency_value(int16_t room,uint32_t kind)
+{
+ if(room!=0x101)return 0;
+ switch(kind){
+ case 0x3d3:case 0x3d4:return 200;
+ case 0x3d5:return 1000;
+ default:return 0;
+ }
+}
+
 /* Runtime drops which already share the cOmItem constructor, frame and cleanup. */
 int gh_om_runtime_field_item(uint32_t kind)
 {

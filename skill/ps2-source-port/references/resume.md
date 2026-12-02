@@ -3,7 +3,32 @@
 Updated 2026-12-02 local. Check live Git/reports/agents before acting. Changing
 history was compacted; private receipts and Git preserve old checkpoints.
 
-Public checkpoint `82b5d7d` includes the shared attack dispatch and audio
+The corrected R101 combat path now has a first-keycard CPU recording from
+zero cards. The retreat avoids the dense-input hit limit, survives the
+registered EM27 retirement, and passes placed 03D5. After enemies retire,
+key 03E3 is at (−9.60, 0.50, −32.14), about 6.3 units away at tick 13200.
+A calibrated left turn and forward walk give 0→1 at 13264, ending at 13299
+with 4 HP and one card. Check
+`.work/verification/r101-card-route-input-trials-20261202/approach` and
+`.work/verification/r101-owner-gold-side-effects-20261202/r101-first-card`.
+The integrated source has 397 default native passes. Check
+`.work/verification/r101-current-first-card-direct3d-20261202/verification.json`
+before crediting this route on the device. Historical 12605 still uses its
+own combat source and recording.
+
+Public checkpoint `595cd92` includes the original recovery RNG path, field-item
+lifecycle, registered audio, shared skill cases and the Windows flat-shading
+fix. The 396 default native checks, 373 Python tool tests and ten Windows
+targets passed. Seven physical input cases were verified on the integrated
+CPU build. Ordinary R102 matched 1904 full keyboard/gameplay records and
+presented 2190 scene frames. See
+`.work/verification/native-registered-input-inventory-milestone-20261202`.
+The historical Direct3D first card and the corrected-RNG trajectory are
+separate receipts described below. The corrected-RNG Windows Direct3D trial
+under `.work/verification/r101-current-rng-d3d-20261202` is now verified through
+the same frontier at tick 12272; it confirms healing at 11858, not a keycard.
+
+Previous public checkpoint `82b5d7d` includes the shared attack dispatch and audio
 updates. Its ordinary R104 run reproduced death, Retry and movement from
 `02d2385`. The checkpoint passed 414 native checks and 362 tool tests.
 Local integration for this milestone used
@@ -28,8 +53,22 @@ After restoring the original 26F120 random draw, R101 first differs at tick
 11778. At 11833 the live enemy requests item 03C1. The corrected CPU
 run under `.work/verification/r101-room-audio-render-pause-integration-20261202`
 records the item healing Gene from 3 to 23 at 11858, then disposal. It
-reaches EM27 stamp 30 at 12272 with 4 HP and zero cards. The older first
-card remains specific to its recorded source and title timing. The R200
+reaches EM27 stamp 30 at 12272 with 4 HP and zero cards. Windows build
+`85f6a8e7…` independently consumed the same 12272 original physical samples and
+matched all 11648 gameplay states from tick 625, with scene serials constantly
++5 relative to the current CPU reference. At tick 11858, HP rose from 3 to 23.
+It stopped at tick 12272 (0020A7E0) with 4 HP and zero cards. There were 11972
+actual scene presents, zero renderer/world-GPU/effect-post/window errors and
+three unchanged save files. This hidden, muted device-QA route held only
+genuine title-audio readiness until tick 568 for R101; 428 original samples
+remained unconsumed. Presented captures
+`trial/healing.scene-11708.display.png` (11857/3HP) and
+`trial/healing.scene-11712.display.png` (11861/23HP) are under the trial case;
+RGBA originals and lossless RGBA PNGs are retained. Verification SHA-256 is
+`97a1775db039589a6c752c526a377e11a9ca8a8575f527958a28bd68325df62e`;
+`current-heal-and-frontier-acceptance.json` SHA-256 is
+`71f7be4f9ca318afc79dce357634b494d84ea8aad63626825aee600bb38c699e`.
+The older first card remains specific to its recorded source and title timing. The R200
 step-back tape passes two registered EM02 hits (65, 54, 43 HP) and stops at
 EM1A attack 00234D30 at 1335. The tested R102 long tape still enters R103
 with 9 HP. The unmodified Windows keyboard comparison at R102 tick 2489

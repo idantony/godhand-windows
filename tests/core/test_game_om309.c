@@ -162,6 +162,26 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
   C((w(item_save_bytes+0x288)&0xffff)==5+i);
  }
  work.room=0x101;
+ C(!gh_om_placed_currency_value(0x102,0x3d5)&&!gh_om_placed_currency_value(0x101,0x3d6));
+ const unsigned gold[]={200,200,1000};
+ for(unsigned i=0;i<3;++i){
+  gh_om_object *placed=&fragments.objects[9+i];
+  uint8_t *actor=placed->view.bytes;
+  uint8_t *entry=item_save_bytes+0x28a+16*i;
+  C(gh_om_placed_currency_value(work.room,placed->source.type)==gold[i]);
+  /* Advance the actual room placement to its settled, accepted interaction. */
+  actor[0x2f6]=3;
+  uint16_t kind;
+  memcpy(&kind,actor+0x2fe,2);
+  C(kind==placed->source.type);
+  actor[0x2fe]^=1;
+  C(gh_om_r101_item_collect_001c24e8(placed->initialization)==GH_PLACE_UNSUPPORTED);
+  C(actor[0x2f6]==3&&(w(entry)&0xffff)==0x101);
+  actor[0x2fe]^=1;
+  C(!gh_om_r101_item_collect_001c24e8(placed->initialization));
+  C(actor[0x2f6]==4&&actor[0x660]==1&&!w(actor+0x630)&&(w(entry)&0xffff)==0xffff);
+  C(gh_om_r101_item_collect_001c24e8(placed->initialization)==GH_PLACE_UNSUPPORTED);
+ }
  C(!gh_om_factory_release(&fragments)&&!pools.arenas[2].live_allocations);
  free(r101);
  /* Numeric leaf is deliberately boundedPCSX2-defaultChopZeroREFERENCE,

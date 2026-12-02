@@ -1,6 +1,9 @@
 /* Readable original waiting-state Move for verified R100 OM classes.
  * Patched SLUS_215.03; semantic host pointers replace raw644/634/414. */
 #include "game_om_frame.h"
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+#endif
 #include "game_scene_at_geometry.h"
 #include "game_om_fragments.h"
 #include "game_actor_matrix.h"
@@ -1580,6 +1583,25 @@ static gh_object_step_status r101_placed_item_offer(gh_om_frame_state *s,
 
 /* 1C0678's ordinary unattached idle/fall states. Unknown pickup
  * dispatch and active effect requests retain their original boundaries. */
+#ifdef GH_NATIVE_STARTUP_QA
+static gh_object_step_status item_contact_stop_at(gh_om_frame_state *s,const gh_boot_work *work,
+        uint32_t *frontier,unsigned line)
+{
+ const gh_om_object *item=s->object;
+ const uint8_t *raw=item->view.bytes;
+ fprintf(stderr,"QA_ITEM_CONTACT_STOP {\"file\":\"game_om_frame.c\",\"line\":%u,"
+     "\"function\":\"r101_item_move\",\"pc\":\"001C20D8\",\"room\":%u,"
+     "\"runtime_created\":%u,\"runtime_kind\":%u,\"placed_kind\":%u,\"object_kind\":%u,"
+     "\"state_670\":%u,\"flags_676\":%u}\n",
+     line,(unsigned)(uint16_t)work->room,(unsigned)item->runtime_created,(unsigned)item->runtime_kind,
+     (unsigned)item->source.type,(unsigned)half(raw+0x2fe),word(raw+0x670),(unsigned)raw[0x676]);
+ return fail(s,0x1c20d8,frontier,GH_OBJSTEP_UNSUPPORTED);
+}
+#define item_contact_stop(s,work,f) item_contact_stop_at((s),(work),(f),__LINE__)
+#else
+#define item_contact_stop(s,work,f) fail((s),0x1c20d8,(f),GH_OBJSTEP_UNSUPPORTED)
+#endif
+
 static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_work *work,uint32_t *f)
 {
  gh_title_player_view *actor=&s->object->view;
@@ -1588,8 +1610,8 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
   return fail(s,0x1c0678,f,GH_OBJSTEP_ARGUMENT);
  const unsigned kind=s->object->runtime_kind;
  const int16_t room=work->room;
- const int placed_item=!s->object->runtime_created&&room==0x101&&
-     (s->object->source.type==0x3d3||s->object->source.type==0x3d4)&&
+ const int placed_item=!s->object->runtime_created&&
+     gh_om_placed_currency_value(room,s->object->source.type)&&
      half(p+0x2fe)==s->object->source.type&&actor->original_vtable214==0x429b88;
  const int dropped_item=s->object->runtime_created&&gh_om_runtime_pickup_supported(room,kind);
  if(p[0x2f4]){
@@ -1706,7 +1728,7 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
    if(settled){
     const int alive=(int16_t)half(player->bytes+0x54a)>0;
     if(alive&&half((const uint8_t *)work+0x610)==0xffff){
-     if(!player->alias_f0)return fail(s,0x1c20d8,f,GH_OBJSTEP_UNSUPPORTED);
+     if(!player->alias_f0)return item_contact_stop(s,work,f);
      float origin[4],distance=0;
      memcpy(origin,player->alias_f0,sizeof(origin));
      origin[1]=add(origin[1],0.5f);
@@ -1716,7 +1738,7 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
      }
      if(distance<((p[0x676]&4u)?16.0f:4.0f)){
       if((!dropped_item&&!placed_item)||word(p+0x670)!=0x31)
-       return fail(s,0x1c20d8,f,GH_OBJSTEP_UNSUPPORTED);
+       return item_contact_stop(s,work,f);
       int blocked=0;
       if(p[0x676]&1u){
        gh_scene_ray_request ray={.mask=7,.flags=0x204,.segmented=1};

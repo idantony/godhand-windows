@@ -4,6 +4,28 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
+## First keycard with corrected combat timing / 当前战斗逻辑下的首张钥匙卡
+
+On the current combat build, a different controller route cleared the R101
+fight and collected the first keycard. Gene turned toward the dropped key
+and walked over it. Inventory changed from 0 to 1 at tick 13,264 and held
+through tick 13,299 with 4 HP. The CPU replay began from a zero-card save
+copy and preserved all three save files.
+
+当前战斗构建在另一条手柄路线上打完了这场战斗。Gene 转身走向敌人掉落的钥匙，
+在第 13,264 步取得首张卡，到第 13,299 步仍有 4 HP、1 张卡。此次 CPU 回放
+从零卡存档副本开始，三个存档文件的哈希与开局一致。
+
+When the room registry reported no ready enemies, the drop was still present
+6.3 units from the player. Calibrating the analog turn and forward movement
+against observed positions let the player reach it with controller input.
+The three placed items use the same interaction prompt; their base gold
+values are 200, 200 and 1,000. Those items are separate from the dropped key.
+
+只读查询已找不到活动敌人时，钥匙仍在场上，距 Gene 约 6.3 个单位。用实测位置校准摇杆的
+转向和前进后，玩家能走到落点。房内另有三个预放物件，共用交互提示，基础
+金币数依次为 200、200 和 1,000。
+
 ## First R101 keycard on Direct3D / R101 首张钥匙卡的实机呈现 · 2026-12-02
 
 An earlier R101 combat build and its matching native CPU reference consumed
@@ -38,6 +60,20 @@ observer read zero keycards on all 11,701 consecutive ticks from 572 to
 19 enemy HP. An older CPU build picked up a keycard at tick 12,605 on the
 same inputs. Restoring a random draw changes the fight from tick 11,778.
 
+Integrated Windows Direct3D build `85f6a8e7…` repeated this corrected-RNG R101
+route from the unchanged zero-card save copy. HP rose from 3 to 23 at tick
+11,858; at 12,272 it reached the same `0020A7E0` frontier with 4 HP and zero
+keycards. All 12,272 consumed raw controller samples matched the original tape,
+and all 11,648 gameplay states from tick 625 matched the current CPU reference
+except for a constant scene-serial offset of 5. Direct3D presented 11,972 scene
+frames with zero renderer, world-GPU, effect-post and window errors; the three
+save files were unchanged. Frames 11,708 (tick 11,857, 3 HP) and 11,712 (tick
+11,861, 23 HP) have actual presentation markers and losslessly encoded captures.
+The hidden, muted device-QA replay held only genuinely completed title audio
+ready until tick 568 for R101. It ended at the existing frontier, leaving 428
+tape samples unconsumed. Evidence: `.work/verification/r101-current-rng-d3d-20261202`
+(verification SHA-256 `97a1775db039589a6c752c526a377e11a9ca8a8575f527958a28bd68325df62e`).
+
 In R200 two hits took Gene from 65 HP to 54 and then 43. A separate Start
 input opened the pause manager, which stopped before drawing the menu. In
 R102 the ordinary Windows build presented 2,190 scene frames and reproduced
@@ -50,6 +86,16 @@ entering R103 with 9 HP.
 观测，钥匙卡始终为零。中断时 Gene 剩 4 HP，受击的敌人剩 19 HP。旧 CPU 构建用
 同一份输入在第 12,605 步取得过一张卡；恢复原版一次随机取值后，两场战斗从第
 11,778 步开始出现差异。
+
+整合后的 Windows Direct3D 构建 `85f6a8e7…` 从未修改的零卡存档副本复现了这条修正
+RNG 后的 R101 路线。第 11,858 步生命从 3 回到 23；第 12,272 步以 4 HP、0 张卡
+到达同一个 `0020A7E0` 前沿。实际消费的 12,272 条原始手柄样本逐条符合原录带，从
+第 625 步起的 11,648 条玩法状态与当前 CPU 基准吻合，仅场景序号固定相差 5。
+Direct3D 呈现 11,972 个场景帧，renderer、world-GPU、effect-post 和 window 四类
+错误均为零，三份存档文件未变。场景 11,708（第 11,857 步、3 HP）和 11,712
+（第 11,861 步、23 HP）均有实际呈现标记及无损编码截图。这是隐藏、静音的设备
+QA 回放，仅将已经真正完成的标题音频通知延后至 R101 的第 568 步；在既有前沿
+结束，余下 428 条录带样本未消费。回执位于上述独立目录，与历史拿卡结果分开记录。
 
 R200 的两次攻击把 Gene 的生命从 65 先后打到 54 和 43。另一条路线按 Start 打开了
 暂停菜单管理器，流程在绘制菜单前中断。R102 的普通 Windows 主程序呈现了 2,190 个

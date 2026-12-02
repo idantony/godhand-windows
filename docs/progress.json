@@ -1,8 +1,35 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T01:43:26Z",
-  "stage": "r101-healing-pickup-r200-hits-and-r102-ordinary-keyboard-regression",
+  "verified_utc": "2026-12-02T02:23:03Z",
+  "stage": "r101-current-combat-first-keycard",
   "playable": false,
+  "R101_current_first_keycard": {
+    "channel": "native CPU, physical controller sample replay from a zero-keycard save copy",
+    "first_keycard": {
+      "before": {
+        "tick": 13263,
+        "key_cards": 0
+      },
+      "after": {
+        "tick": 13264,
+        "key_cards": 1
+      },
+      "delta": 1
+    },
+    "terminal_tick": 13299,
+    "terminal_hp": 4,
+    "terminal_keycards": 1,
+    "card_files_unchanged": 3,
+    "source_case": ".work/verification/r101-card-route-input-trials-20261202/approach",
+    "verification_sha256": "0f9cd0b7387a3f8d7a28dcee49113f3285ab04340d3ab65431970cab427c0f6f",
+    "placed_currency_base_gold": [
+      200,
+      200,
+      1000
+    ],
+    "native_default_checks": 397,
+    "native_modules": 384
+  },
   "R101_historical_Direct3D_first_keycard": {
     "evidence_sha256": "9940280c5f41e2070a47e16125e4beb2514ea5b7794359390eda2d5f868a0257",
     "recorded_controller_ticks": 12700,
@@ -102,6 +129,55 @@
       "tool_tests": 372,
       "case_receipt_sha256": "64fe06d678cfef20cdd1c899ac0d6ce77db1e8b58dd1c1a8d44d3c7ba35eed7b",
       "recording_sound_test_sha256": "7cc0206b834d2d93029e99a2504c7fff7fdfe68a7b9656909b677769bb6091e6"
+    },
+    "windows_Direct3D_current_R101": {
+      "evidence_case": ".work/verification/r101-current-rng-d3d-20261202",
+      "verification_sha256": "97a1775db039589a6c752c526a377e11a9ca8a8575f527958a28bd68325df62e",
+      "acceptance_sha256": "71f7be4f9ca318afc79dce357634b494d84ea8aad63626825aee600bb38c699e",
+      "executable_sha256": "85f6a8e749d3cf1e2ace7a15a899a9bbaa3e8decfbdcad855b11a8842458082f",
+      "input_channel": "recorded physical controller samples through native device-QA",
+      "entry_fixture": "unchanged original-format zero-keycard R101 save copy",
+      "title_audio_ready_condition": {
+        "real_completion_required": true,
+        "exposed_not_before_tick": 568,
+        "next_room": "0101"
+      },
+      "recorded_controller_samples_consumed": 12272,
+      "original_samples_unconsumed": 428,
+      "matching_room_gameplay_states": 11648,
+      "comparison_from_tick": 625,
+      "scene_serial_offset": 5,
+      "pickup_tick": 11858,
+      "hp_before_pickup": 3,
+      "hp_after_pickup": 23,
+      "terminal_tick": 12272,
+      "player_hp": 4,
+      "frontier": "0020A7E0",
+      "continuously_observed_keycards": 0,
+      "first_inventory_observation": 572,
+      "last_inventory_observation": 12272,
+      "scene_frames_presented": 11972,
+      "errors": {
+        "renderer_error": 0,
+        "world_gpu_error": 0,
+        "effect_post_error": 0,
+        "window_error": 0
+      },
+      "save_files_unchanged": 3,
+      "exit_code": 4,
+      "presented_healing_captures": [
+        {
+          "tick": 11857,
+          "scene": 11708,
+          "hp": 3
+        },
+        {
+          "tick": 11861,
+          "scene": 11712,
+          "hp": 23
+        }
+      ],
+      "scope": "hidden, muted Direct3D device-QA replay to the matching current CPU frontier; historical first-keycard result remains separate"
     }
   },
   "R104_boss_contact": {

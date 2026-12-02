@@ -52,6 +52,20 @@ class StartupCaptureTests(unittest.TestCase):
             TOOL["export"](self.receipt, self.output, "world", 12)
         self.assertFalse(self.output.exists())
 
+    def test_device_receipt_selects_first_unnumbered_frame_and_latest_world(self):
+        _, first = self.raw_frame("screen.rgba", (13, 15, 17, 1))
+        _, world = self.raw_frame("screen.scene-72.rgba.world.rgba", (19, 21, 23, 2))
+        _, first_world = self.raw_frame("screen.rgba.world.rgba", (0, 0, 0, 0))
+        self.load_receipt({"status": "verified-device-replay", "captured_presentations": [71, 72],
+                           "capture_files": {"screen.rgba": first, "screen.rgba.world.rgba": first_world,
+                                             "screen.scene-72.rgba.world.rgba": world}})
+        serial, _ = TOOL["export"](self.receipt, self.output, "composite", 71)
+        self.assertEqual(serial, 71)
+        serial, _ = TOOL["export"](self.receipt, self.directory / "world.png", "world", None)
+        self.assertEqual(serial, 72)
+        with self.assertRaisesRegex(ValueError, "No matching presented capture"):
+            TOOL["export"](self.receipt, self.output, "world", 73)
+
     def test_original_startup_receipt_preserves_explicit_selection(self):
         path, digest = self.raw_frame("candidate.rgba", (50, 20, 10, 255))
         self.load_receipt({

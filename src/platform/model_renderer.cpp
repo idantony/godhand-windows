@@ -214,18 +214,19 @@ static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_
   min_x=(std::min)(min_x,out.xyzd[0]);min_y=(std::min)(min_y,out.xyzd[1]);
   max_x=(std::max)(max_x,out.xyzd[0]);max_y=(std::max)(max_y,out.xyzd[1]);
  }
+ const gh_model_raster_bounds raster=gh_model_raster_bounds_from_fixed4(min_x,min_y,max_x,max_y,r->width,r->height);
+ // The shader returns before accessing color or depth when either dimension is zero.
+ // Retain the state, index, and referenced-vertex checks above for clipped calls.
+ if(!raster.width||!raster.height)return GH_MODEL_GPU_OK;
  Owned<ID3D11Buffer> vb,ib;Owned<ID3D11ShaderResourceView> vv,iv;gh_model_gpu_error e=structured(r,vertices.data(),sizeof(Vertex),(UINT)count,vb,vv);if(e)return e;e=structured(r,indices,4,(UINT)n,ib,iv);if(e)return e;
  const uint32_t frame_flags=s->frame_mask==UINT32_MAX?0x04000000u:
                             s->frame_mask==0xff000000u?0x01000000u:0;
- const gh_model_raster_bounds raster=gh_model_raster_bounds_from_fixed4(min_x,min_y,max_x,max_y,r->width,r->height);
  Parameters p={{r->width,r->height,(uint32_t)n,s->primitive},{(uint32_t)s->test,s->z_write,s->fog_rgb,(uint32_t)s->pabe|((uint32_t)s->fba<<8)|((uint32_t)s->texture_function<<16)|frame_flags|(tcc0?0x02000000u:0u)},
   {(uint32_t)s->alpha&3,((uint32_t)s->alpha>>2)&3,((uint32_t)s->alpha>>4)&3,((uint32_t)s->alpha>>6)&3},{m.width,m.height,(uint32_t)((s->tex1>>5)&1),(uint32_t)(s->alpha>>32)&255},
   {raster.x,raster.y,raster.width,raster.height}};
  r->context.p->UpdateSubresource(r->parameters.p,0,nullptr,&p,0,0);ID3D11Buffer*constant=r->parameters.p;ID3D11ShaderResourceView*views[]={m.view.p,vv.p,iv.p};ID3D11UnorderedAccessView*targets[]={r->color_target.p,r->depth_target.p};
  r->context.p->CSSetShader(r->shader.p,nullptr,0);r->context.p->CSSetConstantBuffers(0,1,&constant);r->context.p->CSSetShaderResources(0,3,views);r->context.p->CSSetUnorderedAccessViews(0,2,targets,nullptr);
- // Keep one ordered submission even when all samples miss the viewport.
- const bool has_samples=raster.width&&raster.height;
- r->context.p->Dispatch(has_samples?(raster.width+7)/8:1,has_samples?(raster.height+7)/8:1,1);
+ r->context.p->Dispatch((raster.width+7)/8,(raster.height+7)/8,1);
  ID3D11ShaderResourceView*emptyViews[3]={};ID3D11UnorderedAccessView*emptyTargets[2]={};r->context.p->CSSetShaderResources(0,3,emptyViews);r->context.p->CSSetUnorderedAccessViews(0,2,emptyTargets,nullptr);return GH_MODEL_GPU_OK;
 }
 extern "C" gh_model_gpu_error gh_model_renderer_draw(gh_model_renderer*r,const gh_model_draw_state*s,uint32_t texture,

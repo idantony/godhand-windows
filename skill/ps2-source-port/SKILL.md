@@ -248,6 +248,14 @@ encoding instead of shortening evidence paths or dropping inputs. Fingerprint
 the response writer and record response-file hashes; retain process-launch
 errors as failed steps. Exercise an actual long link with spaced Unicode paths.
 
+When comparing Windows builds from different source snapshots, record link cwd
+as an input: identical objects and response bytes can still yield different
+PE/PDB fingerprints if cwd changes. Fix a stable link cwd per target while
+retaining the original source cwd for compilation. Check source/object closures
+and response hashes, then test both identical inputs (matching PE/PDB bytes) and
+a deliberate output-affecting input change (changed fingerprints) to distinguish
+reproducibility from stale cache reuse.
+
 Read-only asset indexing describes the game input: commands may still create
 indexes, reports, caches and build outputs. Respect a request prohibiting those
 writes or test execution instead of assuming every verification command is a read.
@@ -268,6 +276,12 @@ register state, and referenced vertices. Inspect the matching asset by table
 number against an indexed disc entry and log its header and fingerprint. Use
 that report to distinguish an unsupported texture profile from a failure
 in geometry preparation or sampling.
+
+When an enemy has retired and the expected pickup is still missing, inspect
+the live drop and inventory through read-only queries. Compare the actual
+positions, then calibrate turning and walking with short controller samples.
+Keep the starting save and matched prefix so pickup is reproducible without
+moving either actor in software.
 
 When preserving a successful controller route for repeated verification,
 record raw buttons and axes before the original mapping step. Key playback

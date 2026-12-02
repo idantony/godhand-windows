@@ -1,0 +1,234 @@
+"""Replay a verified CPU controller case on Direct3D and compare the device trace."""
+import argparse
+import importlib.util
+import json
+import math
+import os
+import re
+from pathlib import Path
+import shutil
+import subprocess
+
+SPEC = importlib.util.spec_from_file_location(
+    "cpu_case", Path(__file__).with_name("replay-startup-cpu-case.py"))
+cpu = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(cpu)
+ERROR_FIELDS = ("renderer_error", "world_gpu_error", "effect_post_error", "window_error")
+
+
+def checked(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def write(path, value):
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(value, stream, indent=2)
+        stream.write("\n")
+
+
+def verify_trace(reference, device, tape, first, last):
+    """Require contiguous CPU/device observations, including the constant scene offset."""
+    baseline = cpu.watch.Baseline(reference, first, last, ignore_scene=False, raw_from_index=0)
+    observer = cpu.inventory_module.InventoryObserver()
+    input_ticks = 0
+    offset = None
+    last_state = None
+    presented = []
+    capture_sizes = []
+    world_captures = []
+    ready_events = []
+    native = None
+    with device.open(encoding="utf-8") as stream:
+        for line in stream:
+            checked(line.endswith("\n"), "incomplete device trace line")
+            if line.startswith("QA_R200_APPLIED "):
+                tick, sample = cpu.watch.raw_record(line)
+                observer.raw(tick)
+                checked(tick <= last and tick <= len(tape) and
+                        sample == baseline.raw[tick][0] and tape[tick - 1] == [tick - 1, *sample],
+                        f"controller sample differs at tick {tick}")
+            elif line.startswith("QA_NATIVE_STATE "):
+                row = cpu.watch.state_record(line)
+                tick = row["tick"]
+                observer.state(row)
+                checked(native is not None and native["tick"] == tick, f"missing native input at tick {tick}")
+                pad = native["input"]
+                mapped = [pad[k] for k in ("held", "pressed", "released", "analog_valid")] + pad["axes"]
+                checked(mapped == row["input"], f"typed controller state differs at tick {tick}")
+                native = None
+                if tick >= first:
+                    wanted = baseline.states[tick][0]
+                    checked(type(row.get("scene")) is int and type(wanted.get("scene")) is int,
+                            f"missing integer scene serial at tick {tick}")
+                    delta = row["scene"] - wanted["scene"]
+                    if offset is None:
+                        offset = delta
+                    checked(delta == offset, f"scene offset changed at tick {tick}")
+                    difference = cpu.watch.CORE.first_field_difference(wanted, dict(row, scene=wanted["scene"]))
+                    checked(not difference, f"gameplay differs at tick {tick}: {difference}")
+                last_state = row
+            elif line.startswith("NATIVE_INPUT "):
+                sample = json.loads(line.split(" ", 1)[1])
+                checked(native is None and observer.pending == sample["tick"], "native input out of sequence")
+                native = sample
+                input_ticks += 1
+                checked(type(sample.get("tick")) is int and sample["tick"] == input_ticks,
+                        f"native input sequence at tick {input_ticks}")
+            elif line.startswith("QA_REAL_TITLE_READY"):
+                match = re.fullmatch(r"QA_REAL_TITLE_READY tick=(\d+) real_ready=1 expose=([01]) hold_until=(\d+) next=([0-9A-Fa-f]{4})", line.rstrip())
+                checked(match is not None, "malformed real title-ready event")
+                tick, exposed, hold, room = match.groups()
+                ready_events.append((int(tick), int(exposed), int(hold), int(room, 16)))
+            elif line.startswith("QA scene capture:"):
+                size = re.fullmatch(r"QA scene capture: frame(\d+), (\d+)x(\d+) rawRGBA", line.rstrip())
+                checked(size is not None, "malformed scene capture dimensions")
+                dimensions = tuple(map(int, size.groups()))
+                checked(len(world_captures) == len(capture_sizes) + 1 and
+                        world_captures[-1]["scene_serial"] == dimensions[0], "world capture must precede its dimensions")
+                capture_sizes.append(dimensions)
+            elif line.startswith("QA_WORLD_CAPTURE "):
+                checked(len(world_captures) == len(presented), "previous capture has not been presented")
+                world_captures.append(json.loads(line.split(" ", 1)[1]))
+            elif line.startswith("QA_CAPTURE_PRESENTED "):
+                serial = int(line.split()[1])
+                checked(len(capture_sizes) == len(presented) + 1 and
+                        capture_sizes[-1][0] == serial, "capture must be read before presentation")
+                presented.append(serial)
+            observer.line(line)
+    inventory = observer.finish()
+    checked(input_ticks == inventory["completed_ticks"] == last, "incomplete device trace")
+    return dict(terminal=last_state, raw_samples=last, compared_gameplay_states=last-first+1,
+                scene_offset=offset, inventory=inventory, captured_presentations=presented,
+                ready_events=ready_events, world_captures=world_captures, capture_sizes=capture_sizes)
+
+
+def verify_device_outputs(trial, result, hold, room, capture_frame=None, capture_count=1, stem="screen"):
+    events = result["ready_events"]
+    checked(events and tuple(events[-1]) == (hold, 1, hold, room), "real title readiness was not released on the recorded tick")
+    for i, (tick, exposed, target, destination) in enumerate(events):
+        checked(target == hold and destination == room and (i == 0 or events[i - 1][0] < tick) and
+                (tick == hold if exposed else tick < hold), "inconsistent real title-ready sequence")
+    serials = list(range(capture_frame, capture_frame + capture_count)) if capture_frame is not None else []
+    checked(result["captured_presentations"] == serials, "device did not present the requested captures")
+    checked(result["capture_sizes"] == [(serial, 512, 448) for serial in serials], "capture dimensions or scene differ")
+    captures = result["world_captures"]
+    checked([row["scene_serial"] for row in captures] == serials and
+            all(row["world_bytes"] == 512*448*4 and row["presentation_tracking"] is True for row in captures),
+            "world capture records do not match the presentations")
+    expected = set()
+    for i, serial in enumerate(serials):
+        name = f"{stem}.rgba" if i == 0 else f"{stem}.scene-{serial}.rgba"
+        expected.update((name, name + ".world.rgba"))
+    files = {path.name: path for path in trial.glob("*.rgba")}
+    checked(set(files) == expected and all(path.stat().st_size == 512*448*4 for path in files.values()),
+            "captured color or world image is missing or incomplete")
+    return {name: cpu.digest(files[name]) for name in sorted(files)}
+
+
+def run(args):
+    checked(math.isfinite(args.idle_timeout) and args.idle_timeout > 0, "positive finite idle timeout required")
+    checked(1 <= args.capture_count <= 120 and (args.capture_frame is not None or args.capture_count == 1),
+            "capture count requires a valid capture frame")
+    ref = args.reference.resolve()
+    proof = read(ref / "verification.json")
+    launch = read(ref / "launch.json")
+    original = launch["argv"]
+    checked(proof["status"] == "verified-prefix" and proof["trace_sha256"] == cpu.digest(ref / "stderr.log"),
+            "CPU trace does not match its successful verification")
+    checked(len(original) == 7 and original[5] == "--raw-r200-tape", "expected a physical-pad CPU load")
+    last = proof["terminal"]["tick"]
+    checked(1 <= args.from_tick <= last and proof["applied_samples"] == last and
+            proof["exit"] in (3, 4), "invalid reference range or exit")
+    timing = read(args.device_launch)
+    clock = timing["argv"]
+    checked("--qa-load" in clock and "--qa-hold-title-audio-ready" in clock, "missing recorded title timing")
+    i = clock.index("--qa-hold-title-audio-ready")
+    hold, room = int(clock[i + 1]), int(clock[i + 2], 0)
+    checked(0 < hold <= last and 0 <= room <= 65535, "invalid recorded title timing")
+    iso, codec = Path(original[1]), Path(original[2])
+    for path, field in ((iso, "iso_sha256"), (codec, "ffmpeg_sha256")):
+        checked(cpu.digest(path) == timing[field], f"{field} differs from the device reference")
+    receipt = read(args.receipt)
+    exe = Path(receipt["archived_executable"])
+    checked(receipt["target"] == "startup-qa" and receipt["report_fresh"] and receipt["returncode"] == 0
+            and cpu.digest(exe) == receipt["executable_sha256"]
+            and cpu.digest(args.receipt.parent / "build-report.json") == receipt["report_sha256"],
+            "device executable or report differs from its successful build receipt")
+    profile, pad = Path(original[3]), Path(original[6])
+    checked(launch["tape_sha256"] == cpu.digest(pad), "controller tape hash differs")
+    samples = cpu.tape_samples(pad)
+    cards = {Path(name).as_posix(): value for name, value in launch["card_before"].items()}
+    checked(cards and cards == cpu.card_files(profile), "CPU reference profile changed")
+    trial = args.destination.resolve()
+    checked(trial != ref and ref not in trial.parents and profile not in trial.parents,
+            "choose a fresh destination outside the reference")
+    trial.mkdir(parents=True, exist_ok=False)
+    copied = trial / "profile"
+    shutil.copytree(profile, copied)
+    checked(cards == cpu.card_files(copied), "profile copy differs")
+    checked(len(samples) >= last, "input tape ends before the CPU terminal tick")
+    cap = last if proof["exit"] == 3 else min(len(samples), last + 1)
+    cmd = [str(exe), "--iso", str(iso), "--ffmpeg", str(codec), "--profile", str(copied), "--hidden",
+           "--muted", "--max-ticks", str(cap), "--qa-load", "--qa-raw-r200-tape", str(pad),
+           "--qa-hold-title-audio-ready", str(hold), hex(room), "--trace-native-input"]
+    if args.capture_frame is not None:
+        checked(args.capture_frame > 0 and 1 <= args.capture_count <= 120, "invalid capture range")
+        cmd.extend(["--qa-capture", str(trial / "screen.rgba"), "--qa-capture-frame",
+                    str(args.capture_frame), "--qa-capture-count", str(args.capture_count)])
+    write(trial / "launch.json", dict(argv=cmd, exe_sha256=receipt["executable_sha256"],
+          iso_sha256=timing["iso_sha256"], ffmpeg_sha256=timing["ffmpeg_sha256"],
+          tape_sha256=launch["tape_sha256"], profile_before=cards, cpu_reference=str(ref),
+          build_receipt_sha256=cpu.digest(args.receipt), device_launch_sha256=cpu.digest(args.device_launch)))
+    baseline = cpu.watch.Baseline(ref / "stderr.log", args.from_tick, last, ignore_scene=True, raw_from_index=0)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GODHAND_QA_")}
+    stderr = trial / "stderr.log"
+    with stderr.open("xb") as err, (trial / "stdout.log").open("xb") as out:
+        child = subprocess.Popen(cmd, cwd=trial, stdin=subprocess.DEVNULL, stdout=out, stderr=err, env=env,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        try:
+            comparison = cpu.watch.observe(baseline, stderr, child=child, idle_timeout=args.idle_timeout,
+                                           stop_on_difference=True)
+        finally:
+            if child.poll() is None:
+                child.terminate()
+                child.wait()
+    write(trial / "comparison.json", comparison)
+    checked(comparison["status"] == "matched" and child.returncode == proof["exit"],
+            f"device comparison {comparison['status']}, process exit {child.returncode}")
+    result = verify_trace(ref / "stderr.log", stderr, samples, args.from_tick, last)
+    summary = read(trial / "stdout.log")
+    checked(summary["ticks"] == last and summary["frontier"] == proof["terminal"]["frontier"]
+            and int(summary["room"], 16) == proof["terminal"]["room"] and summary["scene_frames_presented"] > 0
+            and all(summary[k] == 0 for k in ERROR_FIELDS), "device presentation or terminal mismatch")
+    checked(result["inventory"] == proof["inventory"], "inventory coverage or amounts differ")
+    checked(cards == cpu.card_files(copied) == cpu.card_files(profile) and
+            cpu.digest(pad) == launch["tape_sha256"], "profile or tape changed during replay")
+    images = verify_device_outputs(trial, result, hold, room, args.capture_frame, args.capture_count)
+    result.update(status="verified-device-replay", exit=child.returncode, scene_frames_presented=summary["scene_frames_presented"],
+                  renderer_errors={k: summary[k] for k in ERROR_FIELDS}, profile_files_unchanged=len(cards),
+                  trace_sha256=cpu.digest(stderr), cpu_trace_sha256=proof["trace_sha256"],
+                  capture_files=images)
+    write(trial / "verification.json", result)
+    print(f"{last} matched controller samples, {summary['scene_frames_presented']} Direct3D presentations")
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--reference", required=True, type=Path, help="verified CPU case with original input and profile")
+    cli.add_argument("--receipt", required=True, type=Path, help="archived startup-qa build receipt")
+    cli.add_argument("--device-launch", required=True, type=Path, help="prior device media hashes and real title-audio timing")
+    cli.add_argument("--destination", required=True, type=Path)
+    cli.add_argument("--from-tick", required=True, type=int, help="first gameplay state to compare; all inputs are checked")
+    cli.add_argument("--idle-timeout", type=float, default=90)
+    cli.add_argument("--capture-frame", type=int)
+    cli.add_argument("--capture-count", type=int, default=1)
+    args = cli.parse_args()
+    try:
+        run(args)
+    except (ValueError, KeyError, OSError) as err:
+        cli.exit(1, f"Device replay failed: {err}\n")

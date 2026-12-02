@@ -21,13 +21,13 @@ static gh_actor_motion_status sequence_release(void *context,const gh_title_play
  unsigned slot;gh_effect_status status=gh_game_effect_release_00306200(context,actor,kind,mode,frontier,&slot);
  return !status?GH_ACTOR_MOTION_OK:status==GH_EFFECT_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
 }
-static void run(gh_disc*d,unsigned stamp,unsigned member,int interrupted){
- gh_test_r200_entry*f=gh_test_r200_entry_create(d,stamp);
+static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,int interrupted){
+ gh_test_r200_entry*f=room_id==0x200?gh_test_r200_entry_create(d,stamp):gh_test_room_entry_create(d,room_id,"em/em02.dat",stamp);
  size_t cn;uint8_t*core=gh_test_r200_asset(d,"etc/core.dat",&cn);
  size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));
  gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,en));
  gh_bundle room;size_t ri;gh_disc_entry re;
- C(!gh_disc_find(d,"st2/r200.dat",&ri)&&!gh_disc_entry_at(d,ri,&re)&&!gh_bundle_open(f->room_data,(size_t)re.size,&room));
+ C(!gh_disc_find(d,room_id==0x200?"st2/r200.dat":"st1/r101.dat",&ri)&&!gh_disc_entry_at(d,ri,&re)&&!gh_bundle_open(f->room_data,(size_t)re.size,&room));
  gh_game_effects*e=calloc(1,sizeof(*e));uint8_t*esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
  C(e&&esp&&emit&&!gh_game_effects_initialize_00305a68(e,esp,0x100180,emit,0x26060,core,cn,&room));
  C(!gh_effect_create_bind_trail_pools(e,&f->pools));
@@ -57,6 +57,31 @@ static void run(gh_disc*d,unsigned stamp,unsigned member,int interrupted){
  gh_effect_create_call create={0};
  gh_actor_motion motion={0};
  if(!alias){
+  if(room_id==0x101){
+   /* Decode the genuine EM02 SEQ at its authored effect frame. Its next
+    * sound is frame3; this bounded frame1 producer needs no sound substitute. */
+   int special;C(!gh_enemy_manager_step_rates_00290250(f->init,1,&special));
+   gh_actor_motion_bindings mb={.model=m,.resource=f->entry->resource.bytes,
+    .resource_bytes=f->entry->resource.file_extent,.work=&f->work,
+    .effect=sequence_release,.context=&cb.storage,.ik_globals=&ik};
+   C(!gh_actor_motion_begin_002a8578(&motion,&mb,w(mb.resource+0x98),w(mb.resource+0x9c),0));
+   C(!gh_actor_motion_sequence_002c7fd0(&motion,1,GH_STATIC_BINARY32_REFERENCE,&frontier));
+   gh_actor_motion_call open={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&open,&motion,&mb,
+    w(mb.resource+0x6b0),w(mb.resource+0x6b4),0,10,0,1));
+   C(!gh_actor_motion_call_step_002a8578(&open)&&open.complete);
+   const float effect_frame=1;memcpy(m->root.bytes+0x430,&effect_frame,4);
+   C(!gh_actor_motion_sequence_002c7fd0(&motion,1,GH_STATIC_BINARY32_REFERENCE,&frontier));
+   C((w(m->root.bytes+0x3ac)>>16)==1);
+   const uint8_t *queued=m->root.bytes+0x3b0;
+   C(queued[0]==0x58&&queued[1]==0x2d&&queued[8]==0xff&&queued[9]==3&&!w(queued+4));
+   request.bank=queued[0];request.index=queued[1];
+   memcpy(m->root.bytes+0x80,root,64);
+   for(unsigned i=0;i<m->part_count;i++){
+    part[12]=i==15?7:7+(float)i;part[13]=i==15?8:8+(float)i;part[14]=i==15?9:9+(float)i;
+    memcpy(m->parts[i].bytes+0x80,part,64);
+   }
+  }
   C(!gh_effect_create_actor_sequence_in_room_0014fb48(&create,&request,effect_scale,&f->work));
   C(!gh_game_effect_create_00306528(&create,&cb)&&create.complete&&create.row==expected_rows);
  }else{
@@ -134,6 +159,22 @@ static void run(gh_disc*d,unsigned stamp,unsigned member,int interrupted){
   gh_effect_emitter_view v;C(!gh_effect_create_emitter_at(e,i,&v)&&gh_effect_r200_attack_emitter_is_bound(e,&v));
   C(v.record.bytes==est.bytes+16+i*0x2f0&&v.part==m->parts+v.record.bytes[0xbe]&&v.model==m&&w(v.payload+0x1e0)==effect_scale);
   size_t old_size=f->entry->object.view.size;f->entry->object.view.size=0x214;C(!gh_effect_r200_attack_emitter_is_bound(e,&v));f->entry->object.view.size=old_size;
+  if(room_id==0x101){
+   const uint8_t published=f->entry->published;f->entry->published=0;
+   C(!gh_effect_r200_attack_emitter_is_bound(e,&v));f->entry->published=published;
+   const uint32_t tag=w(v.payload+0x18c),wrong_tag=0x002c0058;
+   memcpy(v.payload+0x18c,&wrong_tag,4);C(!gh_effect_r200_attack_emitter_is_bound(e,&v));
+   memcpy(v.payload+0x18c,&tag,4);
+   const uint32_t wrong_bank=0x002d0059;
+   memcpy(v.payload+0x18c,&wrong_bank,4);C(!gh_effect_r200_attack_emitter_is_bound(e,&v));
+   memcpy(v.payload+0x18c,&tag,4);
+   const uint32_t dependency=w(m->root.bytes+0x564),wrong_dependency=0x203;
+   memcpy(m->root.bytes+0x564,&wrong_dependency,4);C(!gh_effect_r200_attack_emitter_is_bound(e,&v));
+   memcpy(m->root.bytes+0x564,&dependency,4);
+   const size_t extent=f->entry->resource.file_extent;f->entry->resource.file_extent=0;
+   C(!gh_effect_r200_attack_emitter_is_bound(e,&v));f->entry->resource.file_extent=extent;
+   C(gh_effect_r200_attack_emitter_is_bound(e,&v));
+  }
   gh_effect_emitter_view bad=v;bad.serial++;C(!gh_effect_r200_attack_emitter_is_bound(e,&bad));
   bad=v;bad.part=m->parts+(v.record.bytes[0xbe]?0:1);C(!gh_effect_r200_attack_emitter_is_bound(e,&bad));
   uint8_t copied[0x2f0];memcpy(copied,v.record.bytes,sizeof(copied));bad=v;bad.record.bytes=copied;C(!gh_effect_r200_attack_emitter_is_bound(e,&bad));
@@ -183,9 +224,13 @@ static void run(gh_disc*d,unsigned stamp,unsigned member,int interrupted){
  C(!gh_effect_create_actor_has_live_refs(e,&f->entry->object.view,&borrowed)&&!borrowed);
  gh_effect_create_forget_on_owner_destroy(e);gh_scene_ray_triangle_state_release(&actors);free(e);free(esp);free(emit);free(elf);free(core);
  gh_test_r200_entry_destroy(f);
- printf("PASS R200 stamp%02X CORE58:%02X all%u originalrows, actualSEQproducer/scale/owner retry, native detached provenance and natural lifetime\n",stamp,member,expected_rows);
+ printf("PASS room%04X stamp%02X CORE58:%02X all%u originalrows, actualSEQproducer/scale/owner retry, native detached provenance and natural lifetime\n",room_id,stamp,member,expected_rows);
 }
 
+static void run(gh_disc *disc,unsigned stamp,unsigned member,int interrupted)
+{
+ run_room(disc,0x200,stamp,member,interrupted);
+}
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));run(d,1,0x2d,0);run(d,0x11,0x2d,0);
  const unsigned members[]={0x2c,0x5a,0x2b,0x46,0x31};
- for(unsigned i=0;i<5;i++){run(d,0x15,members[i],0);if(i<4)run(d,0x0b,members[i],0);}run(d,1,0x2d,1);run(d,0x0b,0x2c,1);run(d,0x15,0x31,1);gh_disc_close(d);return 0;}
+ for(unsigned i=0;i<5;i++){run(d,0x15,members[i],0);if(i<4)run(d,0x0b,members[i],0);}run(d,1,0x2d,1);run(d,0x0b,0x2c,1);run(d,0x15,0x31,1);run_room(d,0x101,5,0x2d,0);run_room(d,0x101,5,0x2d,1);gh_disc_close(d);return 0;}

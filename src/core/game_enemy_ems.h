@@ -69,6 +69,14 @@ const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *,const gh
 const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Borrow registered runtime storage; use one Move cursor per physical row. */
 gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *,uint32_t handle,gh_enemy_ems_live *);
+/* A room-owner witness minted only from the actual registered EM27 grab source.
+ * It survives that same actor's completed native retirement, never its reuse. */
+int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *,uint32_t,
+ const gh_title_player_view *attacker,const gh_title_player_view *player);
+int gh_enemy_ems_retired_em27_escape(const gh_enemy_ems *,uint32_t,
+ const gh_title_player_view *player);
+void gh_enemy_ems_end_em27_escape(gh_enemy_ems *,const gh_title_player_view *player);
+
 gh_actor_motion_status gh_enemy_ems_move_2ad_0028e420(gh_enemy_ems *,uint32_t,
     const gh_object_opacity_environment *,const void *,size_t,const gh_se_voice_engine *,
     gh_motion_sound_consumer,void *,uint32_t *);

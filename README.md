@@ -77,6 +77,16 @@ R200 的 Triangle 动作现从原版第 5 帧开始。用旧零钥匙输入回�
 结算。两钥匙回放中的圆圈踢击在第 1,979 个节拍命中，修正后的效果编号为
 0x19，威力为 10。
 
+On the current combat build, a different controller route cleared the R101
+fight and collected the first keycard. Gene turned toward the dropped key
+and walked over it. Inventory changed from 0 to 1 at tick 13,264 and held
+through tick 13,299 with 4 HP. The CPU replay began from a zero-card save
+copy and preserved all three save files.
+
+当前战斗构建在另一条手柄路线上打完了这场战斗。Gene 转身走向敌人掉落的钥匙，
+在第 13,264 步取得首张卡，到第 13,299 步仍有 4 HP、1 张卡。此次 CPU 回放
+从零卡存档副本开始，三个存档文件的哈希与开局一致。
+
 A Windows Direct3D replay starting from a zero-keycard R101 save recorded
 the first card at tick 12,605. Four ticks later the presented frame showed
 the door prompt and a keycard count of one. The run presented 12,400 scene
@@ -93,12 +103,28 @@ On the R101 CPU controller recording, restoring the original recovery random
 draw changed the fight at tick 11,778. An enemy dropped a healing item, and
 Gene picked it up at tick 11,858, restoring his HP from 3 to 23. The run
 reached another enemy hit at tick 12,272 with 4 HP and zero keycards.
+
+Windows Direct3D reproduced the corrected-RNG R101 route: HP rose from 3 to 23
+at tick 11,858, then the run stopped at `0020A7E0` at tick 12,272 with 4 HP and
+zero keycards. All 12,272 controller samples and 11,648 gameplay states from
+tick 625 matched the CPU reference, apart from a constant scene-serial offset
+of 5. It presented 11,972 scene frames with zero renderer errors and unchanged
+save files. This device-QA replay exposed genuinely completed title audio no
+earlier than tick 568 for R101.
+
 On a separate R200 recording, two hits reduced Gene’s HP from 65 to 54
 and then 43. The next enemy attack stopped at tick 1,335.
 
 在 R101 的 CPU 手柄回放中，恢复原版的一次随机取值后，战斗从第 11,778 个节拍
 开始发生变化。敌人掉落回复道具，Gene 在第 11,858 步拾取，生命从 3 回到 23。
 第 12,272 步停在另一名敌人的受击处理，此时 Gene 剩 4 HP，持有 0 张钥匙卡。
+
+Windows Direct3D 也复现了修正 RNG 后的 R101 路线：第 11,858 步生命从 3 回到 23，
+第 12,272 步以 4 HP、0 张钥匙卡停在 `0020A7E0`。全部 12,272 次手柄输入和从第
+625 步起的 11,648 条玩法状态与 CPU 基准吻合，只有场景序号固定相差 5。共呈现
+11,972 个场景帧，渲染无报错，存档文件不变。这是设备 QA 回放；仅将已经真正完成
+的标题音频通知延后到 R101 的第 568 步。
+
 在另一条 R200 录带中，Gene 连挨两次攻击，生命从 65 降到 54，再降到 43。
 随后敌人的一次攻击在第 1,335 步中断。
 

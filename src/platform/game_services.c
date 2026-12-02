@@ -6524,7 +6524,7 @@ gh_action_step_status gh_game_services_r101_placed_item_action(gh_game_services 
  for(size_t i=0;i<s->om_factory.count;++i){
   gh_om_object *item=s->om_factory.objects+i;
   if(item!=argument)continue;
-  if(item->stage!=7||item->runtime_created||(item->source.type!=0x3d3&&item->source.type!=0x3d4)||
+  if(item->stage!=7||item->runtime_created||!gh_om_placed_currency_value(s->b.work->room,item->source.type)||
      !item->view.bytes||item->view.size<0x690||item->view.original_vtable214!=0x429b88||
      item->view.original_kind4ac!=0x4298b0)return GH_ACTION_STEP_OK;
   const uint8_t *actor=item->view.bytes;
@@ -6687,6 +6687,11 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
    if(!*frontier)*frontier=0x2ca34c;
    return voice==GH_VOICE_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
   }
+ }
+ if(em27&&s->b.work->room==0x101&&selector==0x39&&!gh_enemy_ems_begin_em27_escape(s->enemies,enemy->entry.handle,
+      &enemy->entry.object.view,&s->title_player.view)){
+  *frontier=0x129718;
+  return GH_ACTOR_MOTION_UNSUPPORTED;
  }
  p[0x2f4]=argument==0x1d?0:1;p[0x2f5]=(uint8_t)selector;p[0x2f6]=p[0x2f7]=0;
  gh_soft_event_status status=room_soft_player_abort(s,frontier);
@@ -7674,7 +7679,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
  const int roulette_orb=room==0x101&&kind==0x3e0;
  const int key_card=room==0x101&&kind==0x3e3;
  const int road_key=room==0x200&&kind==0x3d9;
- const int placed_currency=room==0x101&&(kind==0x3d3||kind==0x3d4);
+ const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
  const int large_currency=room==0x101&&kind==0x3c3;
  if((room==0x101||room==0x102)&&kind==0x3df)return om_attack_boost_0012c708(s,pickup,item,frontier);
  if(!(((room>=0x100&&room<=0x103)&&kind==0x3d6)||
@@ -7713,7 +7718,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
    count=count>=8?9:count<-1?0:count+1;
    memcpy(save+offset,&count,sizeof(count));
   }else if(roulette_orb?roulette_full:!heal||hp==maximum){
-   const int payout=heal?heal->gold:roulette_orb?300:boss_currency?1000:large_currency?500:200;
+   const int payout=heal?heal->gold:roulette_orb?300:boss_currency?1000:large_currency?500:placed_currency?placed_currency:200;
    const int32_t amount=(premium?2:1)*payout;
    int32_t count,money;
    memcpy(&count,save+0x24,4);memcpy(&money,save+0x20,4);
@@ -8225,7 +8230,8 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
    const unsigned stamp=s->player_grab_escape_stamp;
    const int room_id=s->b.work->room;
    const int authored=(room_id==0x100&&stamp==20)||(room_id==0x102&&(stamp==11||stamp==3||stamp==7))||
-        (room_id==0x103&&(stamp==2||stamp==3));
+        (room_id==0x103&&(stamp==2||stamp==3))||
+        gh_enemy_ems_retired_em27_escape(s->enemies,s->player_grab_attacker,&s->title_player.view);
    if(!lookup&&!grab.actor&&authored&&
       v->bytes[0x2f4]==0&&v->bytes[0x2f5]==0x39&&v->bytes[0x2f6]==1&&
       room->record&&room->record->room==room_id&&room->active&&room->size>=12&&
@@ -8245,7 +8251,9 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   }
  }
  gh_player_frame_bindings b={.player=&s->title_player,.work=s->b.work,.init=s->b.init,.camera=s->player_frame.bound?s->player_frame.b.camera:enemy_scene_camera(s),.save=s->b.save,
-  .grab_attacker=grab_attacker,.grab_attacker_retired=grab_attacker_retired,.grab_resource=grab_resource,.grab_camera=player_grab_camera,.opacity_camera=&s->camera,.scenario={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},.effects=&s->player_frame_effects,
+  .grab_attacker=grab_attacker,.grab_attacker_retired=grab_attacker_retired,
+  .grab_attacker_handle=(s->b.work->room==0x101&&(grab_attacker||grab_attacker_retired))?s->player_grab_attacker:0,
+  .grab_resource=grab_resource,.grab_camera=player_grab_camera,.opacity_camera=&s->camera,.scenario={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},.effects=&s->player_frame_effects,
   .current_player=&s->title_player.view,.elf=s->b.boot_elf,.elf_bytes=s->b.boot_elf_bytes,.numeric_policy=GH_CAMERA_NATIVE_BINARY32_REFERENCE,
   .scene_at=&s->scene_at,.take_object=&s->player_tail.take_object,.give_objects=s->player_tail.give_objects,.solids=&s->collision_solids,
   .collision_pairs=&s->collision_pairs,.enemies=s->enemies,
@@ -8275,6 +8283,8 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
  if(!s->player_frame.bound)s->player_idle_bindings=(gh_player_idle_input_bindings){.frame=b,
   .targets=gh_game_services_scene_targets(s),.action_buttons=&s->action_buttons};
  gh_player_frame_status e=gh_game_player_frame_00108ab0(&s->player_frame,&b);*f=s->player_frame.frontier;
+ if(!e&&(v->bytes[0x2f4]||v->bytes[0x2f5]!=0x39))
+  gh_enemy_ems_end_em27_escape(s->enemies,&s->title_player.view);
  if(!e&&s->player_frame.stage==31&&!s->player_frame.bound)s->update_diagnostic.player_updates_completed++;
  return !e?GH_SERVICES_OK:e==GH_PLAYER_FRAME_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET;
 }

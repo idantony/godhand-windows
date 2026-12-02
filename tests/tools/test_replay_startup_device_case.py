@@ -1,0 +1,332 @@
+"""Independent acceptance/failure fixtures; no device, build or game launch."""
+import contextlib
+import importlib.util
+import io
+import json
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+SCRIPT = Path(__file__).resolve().parents[2] / 'tools/replay-startup-device-case.py'
+SPEC = importlib.util.spec_from_file_location('startup_device_case_tests', SCRIPT)
+CASE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(CASE)
+
+
+def record(tag, value):
+    return tag + ' ' + json.dumps(value) + '\n'
+
+
+class DeviceCaseTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.ref = self.root / 'reference'
+        self.profile = self.ref / 'profile'
+        self.profile.mkdir(parents=True)
+        (self.profile / 'slot').write_bytes(b'original card')
+        self.iso, self.codec, self.exe = [self.root / name for name in ('disc.iso', 'ffmpeg.exe', 'probe.exe')]
+        for path in (self.iso, self.codec, self.exe):
+            path.write_bytes(path.name.encode())
+        self.tape = self.root / 'pad.txt'
+        self.tape.write_text(''.join(f'{i} 0 0 0 0 0 0 0 1\n' for i in range(3)))
+        self.samples = CASE.cpu.tape_samples(self.tape)
+        self.reference_trace = self.trace(offset=0, device=False)
+        (self.ref / 'stderr.log').write_text(self.reference_trace)
+        observer = CASE.cpu.inventory_module.InventoryObserver()
+        for tick in range(1, 4):
+            observer.raw(tick)
+            observer.state(self.state(tick))
+            observer.line(record('QA_R101_RESOURCES', dict(tick=tick, key_cards=0)))
+        self.proof = dict(status='verified-prefix', trace_sha256=CASE.cpu.digest(self.ref / 'stderr.log'),
+                          terminal=self.state(3), applied_samples=3, exit=3, inventory=observer.finish())
+        self.save_proof()
+        self.launch = dict(argv=['cpu.exe', str(self.iso), str(self.codec), str(self.profile), '3',
+                                 '--raw-r200-tape', str(self.tape)],
+                           tape_sha256=CASE.cpu.digest(self.tape), card_before=CASE.cpu.card_files(self.profile))
+        (self.ref / 'launch.json').write_text(json.dumps(self.launch))
+        self.device_launch = self.root / 'device-launch.json'
+        self.timing = dict(argv=['probe.exe', '--qa-load', '--qa-hold-title-audio-ready', '1', '0x101'],
+                           iso_sha256=CASE.cpu.digest(self.iso), ffmpeg_sha256=CASE.cpu.digest(self.codec))
+        self.device_launch.write_text(json.dumps(self.timing))
+        self.receipt = self.root / 'receipt.json'
+        (self.root / 'build-report.json').write_text('{"status":"built"}\n')
+        self.build_receipt = dict(target='startup-qa', report_fresh=True, returncode=0,
+                                  archived_executable=str(self.exe), executable_sha256=CASE.cpu.digest(self.exe),
+                                  report_sha256=CASE.cpu.digest(self.root / 'build-report.json'))
+        self.receipt.write_text(json.dumps(self.build_receipt))
+        self.args = SimpleNamespace(reference=self.ref, receipt=self.receipt, device_launch=self.device_launch,
+                                    destination=self.root / 'trial', from_tick=2, idle_timeout=1,
+                                    capture_frame=20, capture_count=1)
+        self.output_trace = self.trace()
+        self.summary = dict(ticks=3, frontier='00000000', room='0101', scene_frames_presented=3,
+                            renderer_error=0, world_gpu_error=0, effect_post_error=0, window_error=0)
+        self.exit_code = 3
+        self.capture_payload = bytes(512 * 448 * 4)
+        self.emit_files = True
+        self.on_launch = lambda: None
+        self.spawned = []
+
+    @staticmethod
+    def state(tick, offset=0):
+        return dict(tick=tick, phase=0, room=257, state=4, scene=tick + 10 + offset,
+                    frontier='00000000', rng=[1, 2], player=[100, tick], xyz=[0, 0, 0],
+                    input=[0, 0, 0, 1, 0, 0, 0, 0])
+
+    def trace(self, offset=7, device=True):
+        lines = ['QA_REAL_TITLE_READY tick=1 real_ready=1 expose=1 hold_until=1 next=0101\n'] if device else []
+        for tick in range(1, 4):
+            lines.append(f'QA_R200_APPLIED {tick - 1} 0 0 0 0 0 0 0 1\n')
+            if device:
+                lines.append(record('NATIVE_INPUT', dict(tick=tick, input=dict(held=0, pressed=0, released=0, analog_valid=1, axes=[0, 0, 0, 0]))))
+            lines.append(record('QA_NATIVE_STATE', self.state(tick, offset)))
+            lines.append(record('QA_R101_RESOURCES', dict(tick=tick, key_cards=0)))
+        if device:
+            lines.extend([record('QA_WORLD_CAPTURE', dict(scene_serial=20, world_bytes=512*448*4,
+                                                          presentation_tracking=True)),
+                          'QA scene capture: frame20, 512x448 rawRGBA\n', 'QA_CAPTURE_PRESENTED 20\n'])
+        return ''.join(lines)
+
+    def save_proof(self):
+        (self.ref / 'verification.json').write_text(json.dumps(self.proof))
+
+    def fake_child(self, command, **kwargs):
+        self.spawned.append(command)
+        self.on_launch()
+        kwargs['stderr'].write(self.output_trace.encode())
+        kwargs['stderr'].flush()
+        kwargs['stdout'].write(json.dumps(self.summary).encode())
+        kwargs['stdout'].flush()
+        if self.emit_files and '--qa-capture' in command:
+            path = Path(command[command.index('--qa-capture') + 1])
+            path.write_bytes(self.capture_payload)
+            path.with_name(path.name + '.world.rgba').write_bytes(self.capture_payload)
+        return SimpleNamespace(pid=12345, returncode=self.exit_code, poll=lambda: self.exit_code,
+                               wait=lambda: self.exit_code, terminate=lambda: None)
+
+    def run_case(self):
+        with patch.object(CASE.subprocess, 'Popen', side_effect=self.fake_child), contextlib.redirect_stdout(io.StringIO()):
+            CASE.run(self.args)
+        return json.loads((self.args.destination / 'verification.json').read_text())
+
+    def rejects(self, pattern=None):
+        with self.assertRaises((ValueError, KeyError, OSError)) as error:
+            self.run_case()
+        if pattern:
+            self.assertRegex(str(error.exception), pattern)
+        self.assertFalse((self.args.destination / 'verification.json').exists())
+
+    def test_accepts_constant_scene_offset_and_records_capture_hashes(self):
+        result = self.run_case()
+        self.assertEqual(result['status'], 'verified-device-replay')
+        self.assertEqual(result['scene_offset'], 7)
+        self.assertEqual(result['raw_samples'], 3)
+        self.assertEqual(result['compared_gameplay_states'], 2)
+        self.assertEqual(result['captured_presentations'], [20])
+        self.assertEqual(len(result['capture_files']), 2)
+        self.assertEqual(CASE.cpu.card_files(self.profile), CASE.cpu.card_files(self.args.destination / 'profile'))
+
+    def test_changed_raw_before_gameplay_range_rejected(self):
+        self.output_trace = self.output_trace.replace('QA_R200_APPLIED 0 0 ', 'QA_R200_APPLIED 0 1 ')
+        self.rejects()
+
+    def test_changed_final_gameplay_rejected(self):
+        row = self.state(3, 7)
+        self.output_trace = self.output_trace.replace(record('QA_NATIVE_STATE', row),
+                                                     record('QA_NATIVE_STATE', dict(row, player=[99, 3])))
+        self.rejects()
+
+    def test_nonconstant_scene_offset_rejected(self):
+        row = self.state(3, 7)
+        self.output_trace = self.output_trace.replace(record('QA_NATIVE_STATE', row),
+                                                     record('QA_NATIVE_STATE', dict(row, scene=row['scene']+1)))
+        self.rejects('scene offset')
+
+    def test_missing_scene_serial_rejected(self):
+        row = self.state(3, 7)
+        changed = dict(row)
+        del changed['scene']
+        self.output_trace = self.output_trace.replace(record('QA_NATIVE_STATE', row), record('QA_NATIVE_STATE', changed))
+        self.rejects()
+
+    def test_truncated_tail_even_after_matched_prefix_rejected(self):
+        self.output_trace += 'unfinished diagnostic'
+        self.rejects()
+
+    def test_extra_raw_after_terminal_rejected(self):
+        self.output_trace += 'QA_R200_APPLIED 3 0 0 0 0 0 0 0 1\n'
+        self.rejects()
+
+    def test_missing_final_state_rejected(self):
+        self.output_trace = self.output_trace.replace(record('QA_NATIVE_STATE', self.state(3, 7)), '')
+        self.rejects()
+
+    def test_duplicate_or_missing_native_input_rejected(self):
+        self.output_trace += record('NATIVE_INPUT', dict(tick=3))
+        self.rejects()
+
+    def test_inventory_amount_change_rejected(self):
+        self.output_trace = self.output_trace.replace('"tick": 3, "key_cards": 0', '"tick": 3, "key_cards": 1')
+        self.rejects('inventory')
+
+    def test_inventory_coverage_missing_rejected(self):
+        self.output_trace = self.output_trace.replace(record('QA_R101_RESOURCES', dict(tick=2, key_cards=0)), '')
+        self.rejects('inventory')
+
+    def test_reference_hash_failure_does_not_launch(self):
+        (self.ref / 'stderr.log').write_text(self.reference_trace + 'changed\n')
+        self.rejects('CPU trace')
+        self.assertEqual(self.spawned, [])
+
+    def test_receipt_report_hash_failure_does_not_launch(self):
+        (self.root / 'build-report.json').write_text('changed')
+        self.rejects('receipt')
+        self.assertEqual(self.spawned, [])
+
+    def test_reference_profile_change_does_not_launch(self):
+        (self.profile / 'extra').write_bytes(b'unrecorded')
+        self.rejects('profile')
+        self.assertEqual(self.spawned, [])
+
+    def test_profile_mutation_during_child_rejected(self):
+        self.on_launch = lambda: (self.args.destination / 'profile' / 'slot').write_bytes(b'changed')
+        self.rejects('profile')
+
+    def test_tape_mutation_during_child_rejected(self):
+        self.on_launch = lambda: self.tape.write_text(self.tape.read_text() + '3 0 0 0 0 0 0 0 1\n')
+        self.rejects('tape')
+
+    def test_wrong_exit_rejected(self):
+        self.exit_code = 4
+        self.rejects('exit')
+
+    def test_renderer_failure_rejected(self):
+        self.summary['renderer_error'] = 1
+        self.rejects('presentation')
+
+    def test_no_actual_presentations_rejected(self):
+        self.summary['scene_frames_presented'] = 0
+        self.rejects('presentation')
+
+    def test_summary_terminal_mismatch_rejected(self):
+        self.summary['ticks'] = 2
+        self.rejects('terminal')
+
+    def test_missing_real_title_ready_rejected(self):
+        self.output_trace = self.output_trace.replace('QA_REAL_TITLE_READY tick=1 real_ready=1 expose=1 hold_until=1 next=0101\n', '')
+        self.rejects()
+
+    def test_title_ready_must_be_exposed_at_recorded_checkpoint(self):
+        self.output_trace = self.output_trace.replace('expose=1 hold_until=1 next=0101', 'expose=0 hold_until=1 next=0101')
+        self.rejects()
+
+    def test_title_ready_wrong_room_rejected(self):
+        self.output_trace = self.output_trace.replace('next=0101', 'next=0102')
+        self.rejects()
+
+    def test_capture_marker_without_actual_files_rejected(self):
+        self.emit_files = False
+        self.rejects()
+
+    def test_short_capture_file_rejected(self):
+        self.capture_payload = b'not a full frame'
+        self.rejects()
+
+    def test_capture_requires_world_readback(self):
+        self.output_trace = self.output_trace.replace(record('QA_WORLD_CAPTURE', dict(scene_serial=20, world_bytes=512*448*4,
+                                                                                     presentation_tracking=True)), '')
+        self.rejects()
+
+    def test_capture_requires_correct_dimensions(self):
+        self.output_trace = self.output_trace.replace('512x448 rawRGBA', '448x512 rawRGBA')
+        self.rejects()
+
+    def test_capture_wrong_presented_scene_rejected(self):
+        self.output_trace = self.output_trace.replace('QA_CAPTURE_PRESENTED 20', 'QA_CAPTURE_PRESENTED 21')
+        self.rejects()
+
+    def test_typed_input_payload_must_match_same_tick_state(self):
+        native = record('NATIVE_INPUT', dict(tick=3, input=dict(held=0, pressed=0, released=0, analog_valid=1, axes=[0, 0, 0, 0])))
+        self.output_trace = self.output_trace.replace(native, native.replace('"held": 0', '"held": 1'))
+        self.rejects('typed controller')
+
+    def test_extra_unlisted_capture_file_rejected(self):
+        original = self.fake_child
+        def extra(command, **kwargs):
+            child = original(command, **kwargs)
+            (self.args.destination / 'unrequested.rgba').write_bytes(self.capture_payload)
+            return child
+        with patch.object(self, 'fake_child', side_effect=extra):
+            self.rejects()
+
+    def test_wrong_world_readback_serial_rejected(self):
+        self.output_trace = self.output_trace.replace('"scene_serial": 20', '"scene_serial": 21')
+        self.rejects()
+
+    def test_untracked_world_readback_rejected(self):
+        self.output_trace = self.output_trace.replace('"presentation_tracking": true', '"presentation_tracking": false')
+        self.rejects()
+
+    def test_readback_without_actual_presentation_rejected(self):
+        self.output_trace = self.output_trace.replace('QA_CAPTURE_PRESENTED 20\n', '')
+        self.rejects()
+
+    def test_title_ready_duplicate_release_rejected(self):
+        self.output_trace += 'QA_REAL_TITLE_READY tick=1 real_ready=1 expose=1 hold_until=1 next=0101\n'
+        self.rejects()
+
+    def test_title_ready_wrong_hold_target_rejected(self):
+        self.output_trace = self.output_trace.replace('hold_until=1', 'hold_until=2')
+        self.rejects()
+
+    def test_missing_native_input_lane_rejected(self):
+        self.output_trace = ''.join(line for line in self.output_trace.splitlines(keepends=True)
+                                    if not line.startswith('NATIVE_INPUT '))
+        self.rejects()
+
+    def test_capture_manifest_covers_numbered_series(self):
+        self.args.capture_count = 2
+        self.output_trace += record('QA_WORLD_CAPTURE', dict(scene_serial=21, world_bytes=512*448*4,
+                                                            presentation_tracking=True))
+        self.output_trace += 'QA scene capture: frame21, 512x448 rawRGBA\nQA_CAPTURE_PRESENTED 21\n'
+        original = self.fake_child
+        def series(command, **kwargs):
+            child = original(command, **kwargs)
+            for suffix in ('screen.scene-21.rgba', 'screen.scene-21.rgba.world.rgba'):
+                (self.args.destination / suffix).write_bytes(self.capture_payload)
+            return child
+        with patch.object(self, 'fake_child', side_effect=series):
+            result = self.run_case()
+        self.assertEqual(set(result['capture_files']), {'screen.rgba', 'screen.rgba.world.rgba',
+                                                       'screen.scene-21.rgba', 'screen.scene-21.rgba.world.rgba'})
+
+    def test_failed_observation_terminates_and_reaps_owned_child(self):
+        calls = []
+        child = SimpleNamespace(pid=12345, returncode=None)
+        child.poll = lambda: child.returncode
+        def terminate():
+            calls.append('terminate')
+            child.returncode = 9
+        def wait():
+            calls.append('wait')
+            return child.returncode
+        child.terminate, child.wait = terminate, wait
+        with patch.object(CASE.subprocess, 'Popen', return_value=child), \
+                patch.object(CASE.cpu.watch, 'observe', return_value=dict(status='pending')), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(ValueError, 'pending'):
+                CASE.run(self.args)
+        self.assertEqual(calls, ['terminate', 'wait'])
+        self.assertFalse((self.args.destination / 'verification.json').exists())
+
+    def test_nonpositive_idle_timeout_rejected_before_launch(self):
+        self.args.idle_timeout = 0
+        self.rejects()
+        self.assertEqual(self.spawned, [])
+
+
+if __name__ == '__main__':
+    unittest.main()

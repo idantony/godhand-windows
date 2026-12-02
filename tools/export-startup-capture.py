@@ -52,6 +52,27 @@ def late_replay_capture(proof, directory, layer, scene):
             raise ValueError("Multiple captures for the same presented scene")
         candidates[serial] = name, sha256
 
+    return read_presented_capture(directory, candidates, scene)
+
+
+def device_replay_capture(proof, directory, layer, scene):
+    presented = proof["captured_presentations"]
+    if (not isinstance(presented, list) or not presented or
+            any(type(serial) is not int or serial <= 0 or serial != presented[0] + i
+                for i, serial in enumerate(presented))):
+        raise ValueError("No consecutive presented device captures")
+    candidates = {}
+    for index, serial in enumerate(presented):
+        if scene is not None and serial != scene:
+            continue
+        name = "screen.rgba" if index == 0 else f"screen.scene-{serial}.rgba"
+        if layer == "world":
+            name += ".world.rgba"
+        candidates[serial] = name, proof["capture_files"][name]
+    return read_presented_capture(directory, candidates, scene)
+
+
+def read_presented_capture(directory, candidates, scene):
     for serial in sorted(candidates, reverse=True):
         name, sha256 = candidates[serial]
         path = (directory / name).resolve(strict=True)
@@ -67,6 +88,8 @@ def export(proof_path, output, layer, scene):
     proof = json.loads(proof_path.read_text(encoding="utf-8-sig"))
     if proof.get("tool") == "record-startup-frontier" and proof.get("schema") == 1:
         serial, raw = startup_capture(proof, layer, scene)
+    elif proof.get("status") == "verified-device-replay":
+        serial, raw = device_replay_capture(proof, proof_path.resolve().parent, layer, scene)
     else:
         serial, raw = late_replay_capture(proof, proof_path.resolve().parent, layer, scene)
 

@@ -90,6 +90,7 @@ class RecordedCaseTests(unittest.TestCase):
             marker("QA_PLAYER_FRAME_STOP", dict(stop, pc="000000AB")),
             marker("QA_ENEMY_HIT_STATE", {"pc": pc, "hp": 14}),
             marker("QA_ENEMY_DAMAGE_STOP", dict(stop, line=51)),
+            marker("QA_ITEM_CONTACT_STOP", dict(stop, line=72)),
             marker("QA_PLAYER_FRAME_STOP", stop),
             lines[5].replace("00000000", pc),
             marker("QA_ENEMY_STOP", dict(stop, line=99)),
@@ -100,6 +101,7 @@ class RecordedCaseTests(unittest.TestCase):
         self.assertEqual(result["terminal_source_stops"], [
             {"tag": "QA_ENEMY_HIT_STATE", "pc": pc, "hp": 14},
             dict(stop, line=51, tag="QA_ENEMY_DAMAGE_STOP"),
+            dict(stop, line=72, tag="QA_ITEM_CONTACT_STOP"),
             dict(stop, tag="QA_PLAYER_FRAME_STOP"),
         ])
 

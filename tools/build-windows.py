@@ -20,6 +20,16 @@ PROJECT = Path(__file__).resolve().parents[1]
 DEFAULT_SCRATCH = work_root(PROJECT)
 
 
+def prepare_windows_step(name, command, project, build):
+    """Keep source-relative compilation and reproducible Windows link metadata."""
+    if name != "link":
+        return command, project, None
+    # The driver constructs absolute object, SDK and output paths before linking.
+    # LLD also fingerprints its working directory in the executable's PDB ID.
+    response = write_response_file(build / "link.rsp", command[2:])
+    return [*command[:2], "@" + response["path"]], build, response
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=("mc-frame", "title-ui", "native", "startup-qa", "startup-cpu-qa",
@@ -114,13 +124,12 @@ def main():
         write_build_report(report_path, data)
         write_build_report(latest_report, data)
     def run(name, command):
-        if name == "link":
-            response = write_response_file(build / "link.rsp", command[2:])
+        command, command_cwd, response = prepare_windows_step(name, command, PROJECT, build)
+        if response is not None:
             with report_lock:
                 report.setdefault("response_files", []).append(response)
-            command = command[:2] + ["@" + response["path"]]
         try:
-            result = subprocess.run([str(v) for v in command], cwd=PROJECT, env=env,
+            result = subprocess.run([str(v) for v in command], cwd=command_cwd, env=env,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         except OSError as error:
             result = subprocess.CompletedProcess(command, 1, "Compiler launch failed: " + str(error))
@@ -128,7 +137,7 @@ def main():
         log.write_text(result.stdout, encoding="utf-8")
         with report_lock:
             report["steps"].append({"name": name, "command": [str(part) for part in command],
-                                    "returncode": result.returncode, "log": str(log)})
+                                    "returncode": result.returncode, "log": str(log), "cwd": str(command_cwd)})
         if result.returncode:
             with report_lock:
                 report["status"] = "failed"
@@ -172,7 +181,7 @@ def main():
         driver = c_driver(compiler)
         if args.target in ("startup-qa", "startup-cpu-qa") and name in (
                 "startup_host", "game_services", "video_player", "game_enemy_move", "game_enemy_damage",
-                "game_player_frame", "audio_events"):
+                "game_player_frame", "game_om_frame", "audio_events"):
             driver += ["-DGH_NATIVE_STARTUP_QA=1"]
         compile_object("compile-" + name, driver + ["-c", source, "-o", obj], source, obj)
         return obj

@@ -58,6 +58,14 @@ struct gh_enemy_ems {
     const uint8_t *page;
     ems_entry entries[EMS_ROWS];
     ems_devil *devil;
+    struct {
+        const gh_title_player_view *player;
+        const void *registry_owner; /* compared before free, then cleared */
+        const uint8_t *page;
+        uint32_t handle;
+        unsigned row;
+        uint8_t stamp,retired;
+    } escape_source;
     uint8_t running, closing;
 };
 
@@ -310,6 +318,8 @@ static gh_scene_placement_status spawn(gh_enemy_ems *owner,uint32_t *frontier,in
         }
 
         if(!entry->entered){
+            if(owner->escape_source.retired&&owner->escape_source.row==index)
+                memset(&owner->escape_source,0,sizeof(owner->escape_source));
             gh_actor_motion_status status;
             if(request.object_kind==0x202 &&
                 (gh_enemy202_is_room_supported_profile(&request,bindings->actor.entry.work->room) ||
@@ -460,6 +470,8 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
         request->entry_number==0x13&&request->dependency_kind==0x20a&&
         request->appearance==3&&!request->flags&&!request->dependency_flags;
     *frontier=0x2905d0;
+    if(owner->escape_source.retired&&owner->escape_source.row==call->index)
+        memset(&owner->escape_source,0,sizeof(owner->escape_source));
     gh_actor_motion_status status;
     if(gh_enemy202_is_room_supported_profile(request,room)||gate_appearance3||
        gh_enemy201_is_r200_entry(request,room)){
@@ -795,6 +807,67 @@ gh_scene_placement_status gh_enemy_ems_handle_for_actor(const gh_enemy_ems *owne
         break;
     }
     return GH_PLACE_OK;
+}
+
+static int escape_page(const gh_enemy_ems *owner)
+{
+ return owner&&owner->bindings&&owner->room&&owner->room->record&&
+    owner->room->record->room==0x101&&owner->bindings->actor.entry.work&&
+    owner->bindings->actor.entry.work->room==0x101&&!owner->running&&!owner->closing&&
+    owner->page==owner->room->active&&valid_page(owner->room);
+}
+int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
+ const gh_title_player_view *attacker,const gh_title_player_view *player)
+{
+ if(!escape_page(owner)||!player||!player->bytes||player->size<=0x2f6)return 0;
+ gh_enemy_ems_live live={0};
+ if(gh_enemy_ems_live_at(owner,handle,&live)||!live.enemy202||!live.actor||!live.model||
+    attacker!=&live.actor->view||live.physical_row>=owner->page[8]||
+    !gh_enemy_entry_model_is_registered(live.model))return 0;
+ const gh_enemy_entry *entry=&live.enemy202->entry;
+ const gh_enemy_request *r=&entry->request;
+ const uint8_t *a=attacker->bytes,*row=owner->page+12+live.physical_row*24;
+ const int same_source=owner->escape_source.player==player&&owner->escape_source.handle==handle&&
+    owner->escape_source.registry_owner==entry&&owner->escape_source.page==owner->page&&
+    owner->escape_source.row==live.physical_row;
+ if(!a||attacker->size<=0x1650||attacker->original_vtable214!=0x4479c8||
+    entry!=live.model->enemy_entry||entry->handle!=handle||entry->b.init!=owner->bindings->actor.entry.init||
+    r->object_kind!=0x202||r->dependency_kind!=0x200||r->appearance!=6||
+    (r->entry_number!=30&&r->entry_number!=38)||object_word(a+0x564)!=0x227||
+    (a[0x640]|(unsigned)a[0x641]<<8)!=r->entry_number||a[0x1650]!=6||
+    a[0x2f4]!=1||a[0x2f5]!=0x1d||a[0x2f7]!=1||(row[0x14]&&!same_source)||
+    row[0x13]!=r->entry_number||row[0x10]!=6||row[0x11]!=0||row[0x12]!=2)
+  return 0;
+ if(owner->escape_source.player&&(owner->escape_source.player!=player||
+    (player->bytes[0x2f4]==0&&player->bytes[0x2f5]==0x39&&owner->escape_source.handle!=handle)))return 0;
+ owner->escape_source.player=player;
+ owner->escape_source.registry_owner=entry;
+ owner->escape_source.page=owner->page;
+ owner->escape_source.handle=handle;
+ owner->escape_source.row=live.physical_row;
+ owner->escape_source.stamp=(uint8_t)r->entry_number;
+ owner->escape_source.retired=0;
+ return 1;
+}
+int gh_enemy_ems_retired_em27_escape(const gh_enemy_ems *owner,uint32_t handle,
+ const gh_title_player_view *player)
+{
+ if(!escape_page(owner)||!player||owner->escape_source.player!=player||!handle||
+    owner->escape_source.handle!=handle||!owner->escape_source.retired||
+    owner->escape_source.registry_owner||owner->escape_source.page!=owner->page||
+    owner->escape_source.row>=owner->page[8]||!player->bytes||player->size<=0x2f6||
+    player->bytes[0x2f4]||player->bytes[0x2f5]!=0x39||player->bytes[0x2f6]!=1)return 0;
+ const unsigned i=owner->escape_source.row;
+ const ems_entry *entry=&owner->entries[i];
+ const uint8_t *row=owner->page+12+i*24;
+ return !entry->entered&&!entry->actor&&!entry->handle&&!entry->registry_owner&&
+    !entry->enemy202&&!entry->enemy2a2&&!entry->enemy2ad&&row[0x14]==1&&
+    row[0x13]==owner->escape_source.stamp&&row[0x10]==6&&!row[0x11]&&row[0x12]==2;
+}
+void gh_enemy_ems_end_em27_escape(gh_enemy_ems *owner,const gh_title_player_view *player)
+{
+ if(owner&&owner->escape_source.player==player)
+  memset(&owner->escape_source,0,sizeof(owner->escape_source));
 }
 
 gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *owner,uint32_t handle,
@@ -1818,6 +1891,16 @@ gh_actor_motion_status gh_enemy_ems_finish_detached_mode3(gh_enemy_ems *owner,
     if(!actor||actor->published||!registry_owner||entry->registry_owner!=registry_owner||
        gh_room_object_unregister(actor->b.pools,handle,registry_owner))
         return retire_stop(frontier,0x30f7d0);
+    if(owner->escape_source.handle==handle&&owner->escape_source.registry_owner==registry_owner){
+        const int page_ok=owner->room&&owner->page==owner->room->active&&valid_page(owner->room)&&
+            owner->escape_source.page==owner->page&&owner->escape_source.row==(unsigned)(entry-owner->entries)&&
+            owner->escape_source.row<owner->page[8];
+        const uint8_t *row=page_ok?owner->page+12+owner->escape_source.row*24:NULL;
+        if(row&&row[0x13]==owner->escape_source.stamp&&row[0x14]==1){
+            owner->escape_source.retired=1;
+            owner->escape_source.registry_owner=NULL;
+        }else memset(&owner->escape_source,0,sizeof(owner->escape_source));
+    }
     free(entry->enemy202);
     free(entry->enemy2a2);
     free(entry->enemy2ad);

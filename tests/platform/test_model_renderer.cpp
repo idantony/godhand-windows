@@ -467,6 +467,17 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  C(!gh_model_renderer_draw(r,&state,texture,carry.data(),carry.size(),indices,3));oracle(carried,material,state,perspective);compare(r,carried,"unreferencedInvalidCarry/realIndices");
  const uint32_t used_carry[3]={0,1,3};C(gh_model_renderer_draw(r,&state,texture,carry.data(),carry.size(),used_carry,3)==GH_MODEL_GPU_UNSUPPORTED);compare(r,carried,"referencedInvalidCarryAtomic");
  C(!gh_model_renderer_draw(r,&state,texture,carry.data(),carry.size(),indices,0));compare(r,carried,"noIndicesNoVertexConsumption");expected=carried;
+ // A fully clipped triangle still validates all referenced data. It leaves
+ // the previous surface intact and later visible draws retain their order.
+ auto clipped=perspective;
+ for(unsigned i=0;i<3;++i)clipped[i].xyz_fixed4[0]=(int32_t)state.xy_offset_x16-(i==1?32:64);
+ C(!gh_model_renderer_draw(r,&state,texture,clipped.data(),3,indices,3));
+ compare(r,carried,"clippedNoPixels");
+ clipped[1].stq[2]=std::numeric_limits<float>::quiet_NaN();
+ C(gh_model_renderer_draw(r,&state,texture,clipped.data(),3,indices,3)==GH_MODEL_GPU_UNSUPPORTED);
+ compare(r,carried,"invalidClippedVertexAtomic");
+ C(!gh_model_renderer_draw(r,&state,texture,perspective.data(),3,indices,3));
+ oracle(carried,material,state,perspective);compare(r,carried,"visibleAfterClipped");
  wide_triangles(r,material,texture,state);
  display_texel(r,state);
  effect_packets(r,material,texture,state);
