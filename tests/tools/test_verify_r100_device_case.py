@@ -20,8 +20,8 @@ class SoundExitComparison(unittest.TestCase):
             return VERIFY.compare_sound_exit(*paths)
 
     def row(self, **changes):
-        value = dict(tick=463, epoch=0, room=32, next_room=256, state=5,
-                     phase=0, bgm_ready=1, se_nodes=0, exposed_ready=0,
+        value = dict(tick=463, epoch=1, room=32, next_room=256, state=5,
+                     phase=2, bgm_ready=1, se_nodes=0, exposed_ready=0,
                      raw_ready=1, accepted=1)
         value.update(changes)
         return 'QA_SOUND_EXIT_WAIT ' + json.dumps(value) + '\n'
@@ -33,7 +33,7 @@ class SoundExitComparison(unittest.TestCase):
         self.assertNotEqual(result['cpu'], result['device'])
 
     def test_visible_context_and_release_must_match(self):
-        for change in (dict(tick=464), dict(epoch=1), dict(room=33),
+        for change in (dict(tick=464), dict(epoch=2), dict(room=33),
                        dict(next_room=257), dict(state=3), dict(phase=1),
                        dict(exposed_ready=1)):
             with self.subTest(change=change), self.assertRaises(ValueError):
