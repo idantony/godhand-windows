@@ -275,6 +275,27 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
      (unsigned)candidate->entry.b.save.bytes[0x1d]<<8);
  live.enemy202->motion.motion.b.sound=stamp9_6b_record_sound;
  live.enemy202->motion.motion.b.sound_context=&sounds;sounds.pause=0;
+ const uint32_t sixc_player_state=word(player.view.bytes+0x2f4);
+ /* Actual43AF74 selects the shared six-row 6C default; raw t1=0 releases old SEQ. */
+ for(unsigned pick=0;pick<6;pick++){
+  uint32_t seed=0,draw=0;gh_game_mt expected;
+  for(;;seed++){gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;C(!gh_game_mt_next_0030f348(&expected,&draw));if(draw%6==pick)break;}
+  candidate->entry.b.save.bytes[0x1c]=candidate->entry.b.save.bytes[0x1d]=0;
+  put(a+0x2f4,0x6c00);a[0x17c3]=0;a[0x1864]=0;put(a+0x6ec,0);put(a+0x738,0);put(a+0x16c0,0);put(a+0x1734,0);
+  put(a+0x16ec,0);put(a+0x760,0);put(player.view.bytes+0x2f4,0);
+  const unsigned before_sixc_sound=sounds.calls;
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x23c620,.player_aux_698_known=1};
+  C(!gh_enemy202_move_bind_opacity(&move,&opacity));
+  status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  if(status)fprintf(stderr,"REGISTERED6C pick%u status%d pc%08X stage%u\n",pick,status,move.frontier,move.substate67_stage);
+  C(!status&&move.original_returned&&a[0x2f6]==1&&move.reaction_resource_offset==0x3c4+8*pick&&move.substate67_motion.complete);
+  C(move.substate67_motion.motion_offset==word(candidate->entry.resource.bytes+0x3c4+8*pick)&&move.substate67_motion.candidate_offset==word(candidate->entry.resource.bytes+0x3c8+8*pick)&&move.substate67_motion.release_previous==1&&move.substate67_motion.blend_frames==10);
+  /* A first-frame cue can draw once more, separately from row selection. */
+  if(sounds.calls!=before_sixc_sound){C(sounds.calls==before_sixc_sound+1);C(!gh_game_mt_next_0030f348(&expected,&draw));}
+  C(!memcmp(&expected,&init->random,sizeof(expected)));
+  printf("PASS registered6C original row%03X/release1 actual resource\n",0x3c4+8*pick);
+ }
+ put(player.view.bytes+0x2f4,sixc_player_state);
  for(unsigned rank=0;rank<2;rank++){
   uint8_t *save=candidate->entry.b.save.bytes;save[0x1c]=save[0x1d]=rank?0x7f:0;
   put(a+0x2f4,0x1600);a[0x17c3]=0;put(a+0x6ec,0);put(a+0x738,0);
