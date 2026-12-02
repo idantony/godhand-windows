@@ -1457,7 +1457,18 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !p[0x1650]&&!word(p+0x16c4)&&
         word(body->bytes+0x4c)==3&&word(player->bytes+0x2f4)==0x00010b00u&&
         !word(player->bytes+0x5e8);
-    /* Actual R100 opening Square0 contact during stamp19's attack. The
+    /* Original set0 Square producers share Give07 but retain their exact
+     * configured power/program pairs. Player input can advance to phase0
+     * after hitarea publication; both observed phase0 and phase1 are valid. */
+    const uint32_t opening_square_skill=word(player->bytes+0x5e8);
+    const unsigned opening_square_program=half(body->bytes+0x44);
+    const uint32_t opening_square_power=word(body->bytes+0x4c);
+    const int opening_square_producer=
+        (opening_square_skill==0&&opening_square_power==3&&opening_square_program==100)||
+        ((opening_square_skill==4||opening_square_skill==10)&&
+         opening_square_power==4&&opening_square_program==100)||
+        (opening_square_skill==13&&opening_square_power==6&&opening_square_program==10);
+    /* Actual R100 opening Square contact during stamp19's attack. The
      * 20D140 probe is shared; its reached threshold still needs the second
      * draw even when the original face test will decline the counter. */
     const int opening_square_melee_counter=effect==7&&rank==1&&
@@ -1466,11 +1477,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         enemy->entry.object.view.original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&
         half(p+0x2fe)==0x202&&!p[0x1650]&&!word(p+0x16c4)&&
         opening_move==0x00011500u&&word(p+0x16d0)==0x04200002u&&
-        word(p+0x16d4)==0x08000400u&&word(body->bytes+0x4c)==3&&
-        !word(body->bytes+0x40)&&half(body->bytes+0x44)==100&&word(body->bytes+0x60)==3&&
-        word(player->bytes+0x2f4)==0x00000b00u&&player->size>=0x15f8&&
+        word(p+0x16d4)==0x08000400u&&opening_square_producer&&
+        !word(body->bytes+0x40)&&word(body->bytes+0x60)==3&&
+        (word(player->bytes+0x2f4)==0x00000b00u||word(player->bytes+0x2f4)==0x00010b00u)&&
+        player->size>=0x15f8&&
         player->original_vtable214==0x41d220&&word(player->bytes+0x214)==0x41d220&&
-        !word(player->bytes+0x5e8);
+        half(player->bytes+0x2fe)==0x100;
     const int ordinary_punch = room_unarmed_punch(enemy, p, effect);
     const int side_em0f=dependency==0x20f&&r101_side_arena_punch(enemy,p,effect);
     const int em27_punch = original_em27_punch(enemy, p, effect);
@@ -2015,7 +2027,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 const int synchronous_counter=stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||
                     r101_side_arena_punch(enemy,p,effect)||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101)||r104_counter;
                 const int faces=number(p+0x760)<=1.5707964f;
-                /* 20D2A0 always draws before the face test. A rear turn cannot enter 274238 here. */
+                /* 20D2F8 sets the face result; 20D30C still draws on the rear arm. */
                 const int r104_rear_pressure=r104_recovery&&p[0x2f5]==8&&!faces;
                 if(!triangle&&!r102_em00&&!synchronous_counter&&!r103_arena_punch_target(enemy,dependency)&&
                    !r104_rear_pressure&&!opening_square_pressure&&!opening_square_melee_counter){
