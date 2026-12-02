@@ -198,6 +198,10 @@ def replay(args):
     cmd[6] = str(tape)
     cmd[4] = str(limit)
     environment = os.environ.copy()
+    heap_origins = getattr(args, "heap_origins", False)
+    environment.pop("GODHAND_QA_HEAP_ORIGINS", None)
+    if heap_origins:
+        environment["GODHAND_QA_HEAP_ORIGINS"] = "1"
     window_cadence = getattr(args, "window_cadence", False)
     cadence_from = getattr(args, "window_cadence_from_tick", None)
     if cadence_from is not None and (window_cadence or cadence_from < 1 or cadence_from > limit):
@@ -228,6 +232,8 @@ def replay(args):
     sound_exit_metadata = sound_exit_schedule.prepare(
         ref, trial, launch, environment, through_tick=sound_exit_through, extend=True)
     recorded.update(sound_exit_metadata)
+    if heap_origins:
+        recorded["heap_origins_requested"] = True
     if window_cadence:
         recorded["window_cadence_requested"] = True
     if cadence_from is not None:
@@ -258,6 +264,8 @@ def replay(args):
     physical_rows = []
     cadence_reports = []
     cadence_tail_reports = []
+    heap_rows = []
+    heap_stops = []
     order = watch.PairOrder()
     stop_records = []
     inventory = inventory_module.InventoryObserver()
@@ -265,6 +273,13 @@ def replay(args):
         for line in stream:
             if not line.endswith('\n'):
                 raise ValueError('incomplete final replay log line')
+            if heap_origins:
+                if line.startswith("QA_TITLE_SOFT_RESET_STOP "):
+                    heap_stops.append(json.loads(line.split(" ", 1)[1])["tick"])
+                elif line.startswith(("QA_HEAP_LIVE ", "QA_HEAP_TOTAL ")):
+                    if len(heap_stops) != 1:
+                        raise ValueError("heap records require a single observed reset stop")
+                    heap_rows.append(line.rstrip("\n"))
             if line.startswith("QA_NATIVE_STATE "):
                 row = watch.state_record(line)
                 order.accept('state', row['tick'])
@@ -300,6 +315,14 @@ def replay(args):
                "trace_sha256": digest(stderr), "comparison_sha256": digest(check),
                "card_files_unchanged": len(expected)}
     summary['inventory'] = inventory.finish()
+    if heap_origins:
+        if heap_stops != [output_rows[-1]["tick"]]:
+            raise ValueError("missing terminal soft-reset heap snapshot")
+        origins = summarize_heap_origins(heap_rows)
+        path = trial / "heap-origins.json"
+        path.write_text(json.dumps(origins, indent=2) + "\n", encoding="utf-8")
+        summary["heap_origins"] = {"blocks": origins["blocks"], "bytes": origins["bytes"],
+                                   "sha256": digest(path)}
     if window_cadence or cadence_from is not None:
         if len(cadence_reports) != 1:
             raise ValueError("the executable did not confirm the requested Windows cadence")
@@ -340,6 +363,37 @@ def replay(args):
     print(f"{len(physical_rows)} samples, terminal {output_rows[-1]['frontier']}, exit {status}")
 
 
+def summarize_heap_origins(lines):
+    groups = {}
+    pointers = set()
+    total = None
+    size_sum = 0
+    for line in lines:
+        if total is not None:
+            raise ValueError("extra records after heap snapshot")
+        if line.startswith("QA_HEAP_TOTAL "):
+            match = re.fullmatch(r"QA_HEAP_TOTAL blocks=(\d+) bytes=(\d+) heap_used=(\d+)", line)
+            if not match:
+                raise ValueError("invalid heap total")
+            total = tuple(map(int, match.groups()))
+            continue
+        head, *frames = line.split("\t")
+        match = re.fullmatch(r"QA_HEAP_LIVE ([0-9a-fA-F]+) ([1-9]\d*)", head)
+        if not match or any(not re.fullmatch(r"0x[0-9a-fA-F]+=.+", frame) for frame in frames):
+            raise ValueError("invalid live heap record")
+        pointer, size = int(match[1], 16), int(match[2])
+        if not pointer or pointer in pointers:
+            raise ValueError("invalid or duplicate live heap pointer")
+        pointers.add(pointer)
+        size_sum += size
+        group = groups.setdefault(tuple(frames), {"frames": frames, "allocations": [], "bytes": 0})
+        group["allocations"].append({"pointer": hex(pointer), "bytes": size})
+        group["bytes"] += size
+    if total != (len(pointers), size_sum, size_sum):
+        raise ValueError("missing or inconsistent live heap total")
+    return {"blocks": len(pointers), "bytes": size_sum, "call_stacks": list(groups.values())}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("reference", "receipt", "destination"):
@@ -360,6 +414,8 @@ def main():
                              "presses buttons on segment frames 0,N,2N. Cap defaults to segment end.")
     parser.add_argument("--ignore-scene", action="store_true")
     parser.add_argument("--idle-timeout", type=float, default=90)
+    parser.add_argument("--heap-origins", action="store_true",
+                        help="capture live native allocations at a soft-reset stop and check their total")
     cadence = parser.add_mutually_exclusive_group()
     cadence.add_argument("--window-cadence", action="store_true",
                         help="pace CPU ticks at the ordinary Windows frame rate for real audio callbacks")

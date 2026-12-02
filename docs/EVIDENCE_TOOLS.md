@@ -448,6 +448,19 @@ card services and reaches warm sound initialization at `2C9F58`.
 services; pending SyncV completion is reflected in its independent boundary count after
 the elapsed interval. A reached sound boundary is not a usable title restart.
 
+### Finding allocations that survive a soft reset
+
+Pass `--heap-origins` to `replay-startup-cpu-case.py` when the recorded route
+stops during soft reset. Keep the matching build PDB beside the archived test
+executable to resolve function names locally. The test host captures caller
+addresses when the native heap allocates and reports just the blocks still
+live at the stop. `heap-origins.json` groups those blocks by call site, keeps
+their pointer and size, and must account for the full heap balance. An
+unresolved symbol is printed as `?` beside its executable-relative address.
+Pointer values identify owners within one process. Use the call site, the
+matching executable and the original allocation arguments to establish the
+corresponding arena.
+
 ### CPU cadence tail (QA only)
 
 `replay-startup-cpu-case.py --window-cadence-from-tick N` runs fast until

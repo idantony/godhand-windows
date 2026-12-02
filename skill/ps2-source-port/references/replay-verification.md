@@ -319,6 +319,12 @@ from 362 to 50 seconds with all 10,801 input/state pairs intact. Recheck the
 transition tick if the recording or device timing changes.
 
 When reviewing shutdown, capture owner counts immediately before the release.
+If several original arenas share one native allocator, capture the allocation
+call stacks for blocks that survive the stop. Check their sizes against every
+byte the allocator still owns, then match the call sites to original allocator
+arguments and the current owners. Repeated sizes alone cannot identify an
+arena. The God Hand runner records this with `--heap-origins`. Keep its
+executable and matching local symbols together.
 A real route with zero streams exercises the empty branch. Use a separate
 muted device test with queued PCM, a playing stream and a prepared stream to
 exercise ownership release. Check allocation lifetimes and whether the same

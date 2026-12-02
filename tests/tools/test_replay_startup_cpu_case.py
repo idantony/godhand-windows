@@ -119,6 +119,23 @@ class RecordedCaseTests(unittest.TestCase):
         receipt = json.loads((self.args.destination / 'verification.json').read_text())
         self.assertNotIn('window_cadence', receipt)
 
+    def test_heap_origin_receipt_verifies_all_live_bytes(self):
+        self.args.heap_origins = True
+        records = ["QA_TITLE_SOFT_RESET_STOP " + json.dumps({"tick": 3}),
+                   "QA_HEAP_LIVE 000000A0 16\t0x123=load",
+                   "QA_HEAP_LIVE 000000B0 4\t0x456=?",
+                   "QA_HEAP_TOTAL blocks=2 bytes=20 heap_used=20"]
+        emit = "\n".join(f"print({r!r}, file=sys.stderr)" for r in records)
+        self.program.write_text("import os\nassert os.environ['GODHAND_QA_HEAP_ORIGINS']=='1'\n"
+                                + self.probe_text.replace("sys.exit(4)", emit + "\nsys.exit(4)"))
+        CASE.replay(self.args)
+        result = json.loads((self.args.destination / "heap-origins.json").read_text())
+        self.assertEqual((result["blocks"], result["bytes"]), (2, 20))
+        for broken in (records[1:-1], [records[1], records[1], records[-1]],
+                       [*records[1:-1], "QA_HEAP_TOTAL blocks=2 bytes=20 heap_used=24"]):
+            with self.assertRaises(ValueError):
+                CASE.summarize_heap_origins(broken)
+
     def test_segments_preserve_prefix_tail_and_all_raw_fields(self):
         original = CASE.tape_samples(self.tape)
         rows, end = CASE.segment_samples(original, 1, {"segments": [
