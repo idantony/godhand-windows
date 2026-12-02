@@ -56,12 +56,13 @@ static gh_effect_status prepare(const gh_effects_trans_bindings*b,unsigned slot,
  if(word(p+0x11c)&0x800000u){*out=(gh_effect_trans_packet){0};return GH_EFFECT_OK;}
  const unsigned stride=word(p+0x2e4);
  const uint32_t pc=stride==1?0x2ec398:0x2edf70,flags=word(p+0x11c),mode=word(p+0x2e0);
+ const int atlas_ribbon=v->type==9&&stride>1&&mode==1;
  const gh_display_state*d=b->display;
  if(!d||!d->initialized||!b->camera||!b->init||!b->camera->constructed||
     b->camera->identity!=b->init->active_camera||b->camera->policy!=GH_CAMERA_NATIVE_BINARY32_REFERENCE||
     b->cvt_policy!=GH_FRAME_CHOP_REFERENCE||b->policy!=GH_STATIC_BINARY32_REFERENCE)
   return reject(f,0x147528,GH_EFFECT_UNSUPPORTED);
- if(!stride||(two_edges?(packet_edges?(mode!=12u&&mode!=13u):(mode!=4u&&mode!=5u)):(mode&~2u))||!v->target120_known_null||word(p+0x120)||word(p+0x114)||
+ if(!stride||(two_edges?(packet_edges?(mode!=12u&&mode!=13u):(mode!=4u&&mode!=5u)):(!atlas_ribbon&&(mode&~2u)))||!v->target120_known_null||word(p+0x120)||word(p+0x114)||
     !(flags&0x1000000u)||(int8_t)p[0x101]>2)
   return reject(f,pc,GH_EFFECT_UNSUPPORTED);
  const float *history=NULL,*other_history=NULL;
@@ -129,12 +130,12 @@ static gh_effect_status prepare(const gh_effects_trans_bindings*b,unsigned slot,
   if(flags&0x10000000u){u_origin=add(u_origin,u);u=-u;}
   if(flags&0x08000000u){v_origin=add(v_origin,v_step);v_step=-v_step;}
   v_origin=add(offset,v_origin);
- }else if(two_edges&&(mode&1)){
+ }else if((two_edges&&(mode&1))||atlas_ribbon){
   const int frame=(int8_t)p[0x244];
   if(p[0x245]!=1||p[0x246]!=2||frame<0||frame>=2||
      !material->height||material->height%2||word(p+0x2d8)||word(p+0x2d4)!=0x3f800000u)
    return reject(f,pc,GH_EFFECT_UNSUPPORTED);
-  /* 2EDF70 replaces both strips' UV with the current 1x2 atlas cell. */
+  /* The atlas block at 2EEB44 reads the current cell for either strip geometry. */
   u_origin=flags&0x10000000u?1.0f:0.0f;
   v_origin=mul((float)frame,0.5f);
   v_step=0.5f;
@@ -173,7 +174,7 @@ static gh_effect_status prepare(const gh_effects_trans_bindings*b,unsigned slot,
   }
   float texture_v_step=divf(mul(v_step,(float)i),(float)(count-1));
   if(packet_edges)texture_v_step=mul(texture_v_step,num(p+0x2d4));
-  const float texture_v=two_edges?add(v_origin,texture_v_step):texture_v_step;
+  const float texture_v=(two_edges||atlas_ribbon)?add(v_origin,texture_v_step):texture_v_step;
   gh_effect_trans_quad segment={0};
   for(unsigned side=0;side<2;side++){
    float corner[3],clip[4];

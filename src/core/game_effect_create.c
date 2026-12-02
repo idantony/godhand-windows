@@ -4656,7 +4656,8 @@ gh_effect_status gh_effect_create_esp_trail_init_002ebf98(gh_game_effects *e,uns
  const uint8_t *r=view.record.bytes,*p=view.payload;
  /* 2EBF98 uses sixteen points for zero in the authored history byte. */
  const unsigned count=r[0x18d]?r[0x18d]:16u;
- if(count<2||count>120||r[0x18e]||p[0x245]!=1||p[0x246]!=1||
+ const int split_atlas=p[0x245]==1&&p[0x246]==2&&r[0x12c]==1&&r[0x12d]==2;
+ if(count<2||count>120||r[0x18e]||(!split_atlas&&(p[0x245]!=1||p[0x246]!=1))||
     w(p+0x2e0)||w(p+0x2dc)||w(p+0x2d4)!=0x3f800000u||view.parent_emitter<0){
 #ifdef GH_NATIVE_STARTUP_QA
   fprintf(stderr,"QA_TRAIL_INIT_STOP slot=%u serial=%u reason=parameters count=%u "
@@ -4665,7 +4666,10 @@ gh_effect_status gh_effect_create_esp_trail_init_002ebf98(gh_game_effects *e,uns
 #endif
   return GH_EFFECT_UNSUPPORTED;
  }
- return initialize_trail(e,slot,&view,work594,position,NULL,count,frontier);
+ const gh_effect_status status=initialize_trail(e,slot,&view,work594,position,NULL,count,frontier);
+ /* 2EBE90 sets bit zero when the texture spans more than one cell. */
+ if(!status&&split_atlas)ww(view.payload+0x2e0,1);
+ return status;
 }
 
 /* 2F6258 evaluates the same node after translating it in parent space,

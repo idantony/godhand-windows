@@ -4,6 +4,9 @@
 #include "game_actor_motion_call.h"
 #include "game_actor_motion_ik.h"
 #include "game_effect_create.h"
+#include "game_esp_create.h"
+#include "game_effects_frame.h"
+#include "game_camera_envelope.h"
 #include "game_hitarea_frame.h"
 #include "game_collision_pair_queries.h"
 #include "game_scene_exit_leaves.h"
@@ -104,7 +107,8 @@ static void test_wake_effect_sequence(const uint8_t *pl,size_t bytes)
  free(init);
 }
 
-static void test_wake_attachments(gh_game_title_player *player,const gh_effect_create_bindings *bindings)
+static void test_wake_attachments(gh_game_title_player *player,const gh_effect_create_bindings *bindings,
+ const uint8_t *elf,size_t elf_size)
 {
  uint8_t *raw=player->view.bytes;
  put(raw+0x2fc,0x01000000);put(raw+0x2f4,0x01010401);put(raw+0x114,0x3f800000);
@@ -114,19 +118,34 @@ static void test_wake_attachments(gh_game_title_player *player,const gh_effect_c
  C(!gh_game_effect_create_00306528(&call,bindings)&&call.complete&&call.count==14);
  /* Once created, a part attachment can outlive the motion that emitted it. */
  put(raw+0x2f4,0);
- unsigned emitters=0,sprites=0,trails=0;
+ gh_effects_frame_globals globals={0};gh_camera_envelope envelope={0};uint32_t pc=0;
+ C(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size)&&
+   !gh_game_camera_envelope_from_elf(&envelope,elf,elf_size,&pc));
+ C(!gh_effect_create_bind_trail_pools(bindings->storage.effects,bindings->model->pools));
+ const gh_esp_create_bindings children={.storage=bindings->storage,.random=bindings->random,
+  .work=bindings->work,.policy=GH_STATIC_BINARY32_REFERENCE,.globals=&globals,.atan_coeff=envelope.atan_coeff};
+ unsigned emitters=0,sprites=0,trails=0,split_atlases=0;
  for(unsigned slot=0;slot<256;slot++){
   gh_effect_emitter_view view;
   if(gh_effect_create_emitter_at(bindings->storage.effects,slot,&view)||
      w(view.payload+0x18c)!=0x004d0000u)continue;
   C(view.initialized&&gh_effect_player_attachment_emitter_is_bound(&view));
   if(view.record.bytes[0x133]==0)++sprites;
-  if(view.record.bytes[0x133]==9)++trails;
+  if(view.record.bytes[0x133]==9){
+   gh_esp_create_call create={0};gh_effect_esp_view child;
+   C(!gh_esp_create_begin_00300e30(&create,slot,view.serial));
+   C(!gh_game_esp_create_00300e30(&create,&children)&&create.complete&&create.allocated);
+   C(!gh_effect_create_esp_at(bindings->storage.effects,create.slot,&child)&&child.initialized);
+   const int split=view.record.bytes[0x12d]==2;
+   C(child.payload[0x249]==view.record.bytes[0x18d]&&w(child.payload+0x2e4)==4&&
+     w(child.payload+0x2e0)==(unsigned)split&&child.record.bytes==view.record.bytes);
+   split_atlases+=(unsigned)split;++trails;
+  }
   ++emitters;
   view.part=view.model->parts;
   C(!gh_effect_player_attachment_emitter_is_bound(&view));
  }
- C(emitters==14&&sprites==10&&trails==4);
+ C(emitters==14&&sprites==10&&trails==4&&split_atlases==2);
 }
 
 static void test_grab_native_release(const char *iso,const uint8_t *elf,size_t elf_size)
@@ -243,7 +262,7 @@ static void test_grab_native_release(const char *iso,const uint8_t *elf,size_t e
   printf("PASS native grab release target%u oldSEQ%zx sounds%u liveEST%u stopped%u retry attempts%u releases%u unchanged HP/MT\n",
    target,old_seq,sound_count,live,stopped,attempts,released);
   }
-  if(!target)test_wake_attachments(&player,&eb);
+  if(!target)test_wake_attachments(&player,&eb,elf,elf_size);
   gh_effect_create_forget_on_owner_destroy(effects);
   C(!gh_actor_model_release(&model)&&!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));
   free(effects);free(esp);free(emitters);free(init);
