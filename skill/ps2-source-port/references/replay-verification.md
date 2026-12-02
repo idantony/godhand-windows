@@ -27,6 +27,11 @@ this port selected the same room one tick apart. Verify every input, RNG and
 state from the first tick and retain full pacing for recordings with additional
 device dependencies.
 
+The ordinary replay runner can derive this checkpoint with
+`--finite-title-audio-from-window`. It accepts a single measured title release
+preceded by a unique room-selection tick. A later death/retry release belongs
+to its own scene and still needs to match that recording.
+
 For a completed replay check, require every expected gameplay sample and a
 terminal report for the intended endpoint. Compare simulation state by gameplay
 update and report tick or presentation offsets alongside it. Use partial

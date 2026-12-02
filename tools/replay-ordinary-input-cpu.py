@@ -243,6 +243,35 @@ def finite_title_readback(log, checkpoint):
     return dict(gate=gate[0],wait=wait)
 
 
+def recorded_finite_checkpoint(log):
+    """Find a unique selected-room tick immediately preceding measured title teardown."""
+    waits = [dict(zip(cpu.sound_exit_schedule.FIELDS, row))
+             for row in cpu.sound_exit_schedule.records(log) if row[2] == 0x20]
+    require(len(waits) == 1, 'recorded finite wait requires a single title audio poll')
+    wait = waits[0]
+    room, last = wait['next_room'], wait['tick']
+    require(room not in (0, 0x20) and wait['state'] == 5 and wait['phase'] == 2 and
+            wait['exposed_ready'] == 1, 'recorded title audio poll is not a release')
+    title = {}
+    with Path(log).open('rb') as stream:
+        for line in stream:
+            if not line.startswith(b'NATIVE_INPUT '):
+                continue
+            frame = json.loads(line[len(b'NATIVE_INPUT '):])
+            tick = frame['tick']
+            if tick > last:
+                break
+            if frame['room'] == 0x20:
+                title[tick] = (frame['game_state'], frame['next_room'])
+    require(title.get(last) == (5, room), 'recorded release has no matching title state')
+    tick = last
+    while title.get(tick) == (5, room):
+        tick -= 1
+    require(tick > 0 and title.get(tick) == (4, room) and title.get(tick-1) != (4, room),
+            'recorded title selection has no unique pre-exit tick')
+    return tick, room
+
+
 def run(args):
     require(math.isfinite(args.idle_timeout) and args.idle_timeout > 0, 'positive idle timeout required')
     reference = args.reference.resolve()
@@ -256,7 +285,14 @@ def run(args):
     tape = reference / 'input.txt'
     samples = cpu.tape_samples(tape)
     require(len(samples) == baseline.end == source['ticks'], 'export tape/reference length differs')
-    checkpoint = finite_title_checkpoint(getattr(args, 'finite_title_audio', None), len(samples), args.window_cadence)
+    checkpoint_args = getattr(args, 'finite_title_audio', None)
+    from_window = getattr(args, 'finite_title_audio_from_window', False)
+    if from_window:
+        require(not checkpoint_args and not args.window_cadence,
+                'choose one title audio timing mode')
+        tick, room = recorded_finite_checkpoint(process_path.with_name('stderr.log'))
+        checkpoint_args = [str(tick), str(room)]
+    checkpoint = finite_title_checkpoint(checkpoint_args, len(samples), args.window_cadence)
     port_path = reference / 'window-port.txt' if 'window-port.txt_sha256' in source else None
     ports = window_ports(port_path, len(samples)) if port_path else None
     movie = cpu.movie0.recorded_movie_polls(process_path.with_name('stderr.log'), required=True)
@@ -292,7 +328,7 @@ def run(args):
                   snapshot=str(args.snapshot.resolve()), cpu_receipt=str(args.cpu_receipt.resolve()),
                   main_receipt=str(args.main_receipt.resolve()), card_before={},
                   profile_mount='present-empty', profile_identity_before=profile_identity,
-                  finite_title_audio_checkpoint=checkpoint,
+                  finite_title_audio_checkpoint=checkpoint, finite_title_audio_from_window=from_window,
                   window_cadence_requested=args.window_cadence, test_volume_percent=10,
                   movie_poll_schedule=str(movie_path), movie_poll_schedule_sha256=cpu.digest(movie_path),
                   comparison_policy='all raw/state fields from tick1; no ignored fields', **waits)
@@ -429,6 +465,8 @@ def main():
                         help='reuse verified ISO/decoder hashes when held-file identity and change time still match')
     parser.add_argument('--finite-title-audio', nargs=2, metavar=('TICK', 'ROOM'),
                         help='drain actual finite title sources once (max3s), only at an observed checkpoint')
+    parser.add_argument('--finite-title-audio-from-window', action='store_true',
+                        help='derive the finite-source checkpoint from the ordinary title selection and release')
     parser.add_argument('--idle-timeout', type=float, default=90)
     args = parser.parse_args()
     try:

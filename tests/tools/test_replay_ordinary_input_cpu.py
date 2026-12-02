@@ -262,6 +262,27 @@ class OrdinaryReplay(unittest.TestCase):
         binding = tool.bind_resources(process, self.iso, self.ffmpeg)
         self.assertEqual([v['method'] for v in binding['files'].values()], ['sha256-equal', 'sha256-equal'])
 
+    def test_recorded_finite_wait_tracks_title_selection_per_window(self):
+        log = self.root/'audio-checkpoint.log'
+        def frame(tick, state, next_room):
+            return 'NATIVE_INPUT ' + json.dumps(dict(tick=tick, room=32, game_state=state,
+                                                     next_room=next_room)) + '\n'
+        def wait(tick, room=32):
+            return 'QA_SOUND_EXIT_WAIT ' + json.dumps(dict(tick=tick, epoch=1 if room==32 else 2,
+                room=room, next_room=256, state=5, phase=2, bgm_ready=1, se_nodes=0,
+                exposed_ready=1, raw_ready=1, accepted=1)) + '\n'
+        for selected in (445, 446):
+            rows = frame(selected-1,4,0) + frame(selected,4,256)
+            exit_rows = ''.join(frame(selected+i,5,256) for i in (1,2,3))
+            log.write_text(rows + exit_rows + wait(selected+3) + wait(selected+100,256))
+            self.assertEqual(tool.recorded_finite_checkpoint(log),(selected,256))
+            log.write_text(frame(selected-1,4,256) + frame(selected,4,256) + exit_rows + wait(selected+3))
+            with self.assertRaisesRegex(ValueError, 'unique pre-exit'):
+                tool.recorded_finite_checkpoint(log)
+            log.write_text(rows + exit_rows + wait(selected+2) + wait(selected+3))
+            with self.assertRaisesRegex(ValueError, 'single title audio poll'):
+                tool.recorded_finite_checkpoint(log)
+
     def test_verified_static_hashes_are_reused_only_until_the_file_changes(self):
         port = 'QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}\n'
         first = self.launch(port_report=port)

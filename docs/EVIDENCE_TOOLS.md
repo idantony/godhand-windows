@@ -391,6 +391,13 @@ native frontier can be reproduced in this workflow. Present counts come from the
 
 ### CPU finite title-audio acceleration
 
+`--finite-title-audio-from-window` finds the checkpoint in an ordinary
+recording with a single measured title-audio release. It follows the title's
+exit states back to the unique tick that selected the destination room.
+Two keyboard captures selected R100 at ticks 445 and 446 respectively.
+The CPU must then confirm the real device drain and match every recorded input
+and state. Use explicit timing or full pacing for other recordings.
+
 For repeated ordinary-window comparisons, pass `--static-reference CASE` to
 `replay-ordinary-input-cpu.py` with an earlier verified ordinary or R100 pad
 replay. The tool keeps the ISO and decoder open during the new run. It reuses
