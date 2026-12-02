@@ -140,8 +140,8 @@ unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
       gh_actor_motion_mirror_supported(b->model))?0x42u:0x40u;
 }
 
-/* 255EB0 passes276468's original mirror2 both to its blend3 opening and
- * its zero-blend second clip. 1575FC stores that bit independently of a3.
+/* 255EB0 passes276468's original mirror2 to its two clips;254E48/E50
+ * retains it for the HP0 landing. 1575FC stores that bit independently of a3.
  * Admit these actual rows on the same native EM02/MD owner only. */
 static int west_leap_mirror_start(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
@@ -151,8 +151,11 @@ static int west_leap_mirror_start(const gh_actor_motion_bindings *b,size_t motio
  if(m->native_identity!=m||m->work!=b->work||b->work->room!=0x100||!p||v->size<0x17c4||
     v->original_vtable214!=0x4479c8||rd(p+0x214)!=0x4479c8||half(p+0x2fe)!=0x202||
     rd(p+0x564)!=0x203||half(p+0x640)!=19||p[0x1650]||rd(p+0x16c4)||
-    half(p+0x2f4)!=0x0a01||p[0x2f7]||!p[0x17c3])return 0;
- const size_t row=p[0x2f6]==0&&blend==3?0x628:p[0x2f6]==2&&!blend?0x630:SIZE_MAX;
+    p[0x2f7]||!p[0x17c3])return 0;
+ const unsigned state=half(p+0x2f4);
+ size_t row=SIZE_MAX;
+ if(state==0x0a01)row=p[0x2f6]==0&&blend==3?0x628:p[0x2f6]==2&&!blend?0x630:SIZE_MAX;
+ else if(state==0x0801&&p[0x2f6]==2&&!half(p+0x54a)&&blend==3)row=0x5c0;
  if(row==SIZE_MAX||!span(b->resource_bytes,row,8)||motion!=rd(b->resource+row)||
     candidate!=rd(b->resource+row+4))return 0;
  gh_bundle_entry md;
