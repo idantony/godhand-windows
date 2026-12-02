@@ -9,6 +9,7 @@
 #include "../src/platform/disc.h"
 #include "../src/platform/startup_qa_raw_pad_tape.h"
 #include "../src/platform/startup_qa_title_audio_hold.h"
+#include "../src/platform/startup_qa_game_over.h"
 #include <cerrno>
 #include <chrono>
 #include <cstdlib>
@@ -126,6 +127,20 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     bool walk_r102,bool approach_r102,bool save_r102,bool load_r102,uint64_t load_frames,bool steer_r102,const std::vector<gh_native_gamepad_sample> *raw,gh_qa_title_audio_checkpoint audio_checkpoint)
 {
     if(!configure_cpu_sink(host,&sink,ffmpeg))return fail("consumer setup");
+    const char *over_trace_option=std::getenv("GODHAND_QA_GAME_OVER_TRACE");
+    if(over_trace_option&&std::strcmp(over_trace_option,"1"))return fail("game-over trace option");
+    const bool over_trace=over_trace_option!=nullptr;
+    const char *retry_option=std::getenv("GODHAND_QA_GAME_OVER_RETRY");
+    if(retry_option&&(std::strcmp(retry_option,"1")||!tape.enabled||raw||controlled_r003||jump_r105||load_r102))
+        return fail("game-over retry requires original New Game pad tape");
+    QAGameOverRetryProbe retry;retry.enabled=retry_option!=nullptr;
+    bool retry_released=false;
+    std::vector<gh_native_gamepad_sample> retry_post_pad;
+    const char *retry_post_path=std::getenv("GODHAND_QA_RETRY_PAD_TAPE");
+    if(retry_post_path&&(!retry.enabled||!qa_load_tick_pad_tape(retry_post_path,retry_post_pad)))
+        return fail("post-retry tick pad tape");
+    uint64_t retry_post_origin=0;size_t retry_post_applied=0;bool retry_post_complete=false;
+    bool over_seen=false;int over_previous_ready=-1;uint32_t over_previous_count=UINT32_MAX,over_previous_state=0;
     QAStartupTitleProbe title;
     QASaveMapContinueProbe r002_save_map;
     R102CardProbe card;
@@ -154,7 +169,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     bool pad_complete=false;
     int r003_cut=-1,r002_cut=-2,r002_state=-1;
     bool finite_wait_done=false;
-    while(snapshot.ticks<max_ticks&&snapshot.phase==GH_HOST_RUNNING&&!combat.complete()&&!pad_complete&&!walk.complete&&!card_complete){
+    while(snapshot.ticks<max_ticks&&snapshot.phase==GH_HOST_RUNNING&&!combat.complete()&&!pad_complete&&!walk.complete&&!card_complete&&(!retry.first_reloaded_scene||(!retry_post_pad.empty()&&!retry_post_complete))){
         if(audio_checkpoint.tick&&!finite_wait_done&&snapshot.ticks==audio_checkpoint.tick){
             gh_qa_finite_audio_wait observation={};
             if(gh_startup_host_qa_wait_title_finite_audio(host,audio_checkpoint,&observation)!=GH_VOICE_OK)
@@ -180,9 +195,36 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         if(walk.applies(snapshot))pad=walk.sample(snapshot,r102_frames);
         if(punch.applies(snapshot))
             pad=steer_r102?punch.sample_live(host,snapshot,r102_frames):punch.sample(r102_frames);
+        bool retry_post_sampling=false;
+        if(retry.first_reloaded_scene&&!retry_post_pad.empty()){
+            if(!retry_post_origin)retry_post_origin=snapshot.ticks;
+            const uint64_t index=snapshot.ticks-retry_post_origin;
+            if(index>=retry_post_pad.size())return fail("post-retry tape coverage");
+            pad=retry_post_pad[static_cast<size_t>(index)];retry_post_sampling=true;
+        }
+        bool retry_confirm=false;
+        if(retry.enabled){
+            retry.presented(snapshot,gh_startup_host_qa_game_over_state(host),false); // observed CPU scene, not presented
+            retry_confirm=retry.wants_confirm(snapshot,gh_startup_host_qa_game_over_state(host));
+            if(retry_confirm)gh_native_input_key(&input,'Z',1); // existing Cross mapping, as Windows QA retry
+        }
         gh_native_input_snapshot controls={};
         if(!gh_native_input_tick_device(&input,snapshot.work,&pad,&controls)||
            gh_startup_host_set_input(host,&controls)!=GH_HOST_OK)return fail("native input");
+        if(retry_post_sampling){++retry_post_applied;qa_trace_raw_pad(snapshot.ticks,pad);}
+        if(retry_confirm){
+            retry.record_confirm(snapshot.ticks,controls);
+            std::fprintf(stderr,"QA_CPU_RETRY_INPUT {\"event\":\"press\",\"tick\":%llu,\"raw_held\":%u,\"raw_pressed\":%u,\"raw_released\":%u,\"mapped_pressed\":%llu,\"mapped_released\":%llu}\n",
+                (unsigned long long)snapshot.ticks,controls.raw_held,controls.raw_pressed,controls.raw_released,
+                (unsigned long long)controls.pressed,(unsigned long long)controls.released);
+            if(!retry.confirm_edge)return fail("retry Cross edge");
+        }else if(retry.press_tick&&snapshot.ticks==retry.press_tick+1){
+            retry_released=(controls.raw_released&0x40u)&&(controls.released&0x10000000u);
+            std::fprintf(stderr,"QA_CPU_RETRY_INPUT {\"event\":\"release\",\"tick\":%llu,\"raw_held\":%u,\"raw_pressed\":%u,\"raw_released\":%u,\"mapped_pressed\":%llu,\"mapped_released\":%llu}\n",
+                (unsigned long long)snapshot.ticks,controls.raw_held,controls.raw_pressed,controls.raw_released,
+                (unsigned long long)controls.pressed,(unsigned long long)controls.released);
+            if(!retry_released)return fail("retry Cross release");
+        }
         if(approach_r102&&snapshot.current_room==0x102){
             if(r102_frames==8&&pad.left_y&&controls.analog_valid)
                 std::fprintf(stderr,"CPU_R102_APPROACH_ANALOG frame=%llu tick=%llu y=%d axis=%d\n",
@@ -197,7 +239,24 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         const uint32_t previous_player=snapshot.player_handle,previous_hp=snapshot.player_hp;
         gh_startup_host_tick(host);
         if(gh_startup_host_snapshot(host,&snapshot)!=GH_HOST_OK)return fail("scheduler snapshot");
-        if(raw)qa_trace_native_state(host,snapshot,controls);
+        bool observe_over=false;
+        if(over_trace&&snapshot.player_pose_ready){
+            const auto game_over=gh_startup_host_qa_game_over_state(host);
+            uint32_t state_word=0;std::memcpy(&state_word,snapshot.player_state,4);
+            if(!snapshot.player_hp||game_over.retry_ready||over_seen){
+                observe_over=!over_seen||game_over.retry_ready!=over_previous_ready||
+                    game_over.continue_count!=over_previous_count||state_word!=over_previous_state||snapshot.ticks%128==0;
+                over_seen=true;over_previous_ready=game_over.retry_ready;
+                over_previous_count=game_over.continue_count;over_previous_state=state_word;
+            }
+        }
+        if(retry_post_sampling&&retry_post_applied==retry_post_pad.size())retry_post_complete=true;
+        if(retry.enabled){
+            const auto game_over=gh_startup_host_qa_game_over_state(host);
+            retry.observe(snapshot,game_over);
+            retry.presented(snapshot,game_over,false);
+        }
+        if(raw||observe_over||retry.enabled)qa_trace_native_state(host,snapshot,controls);
         punch.observe(host,snapshot,controls);
         if(approach_r102&&snapshot.current_room==0x102&&previous_player&&
            snapshot.player_handle==previous_player&&snapshot.player_hp<previous_hp)
@@ -315,6 +374,15 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
                 snapshot.current_actor_hp548,take[0x44/4]>>16,take[0x4c/4],take[0x60/4]);
         }
     }
+    const bool retry_complete=retry.enabled&&retry.confirm_edge&&retry_released&&retry.first_reloaded_scene&&
+        snapshot.phase==GH_HOST_RUNNING&&(retry_post_pad.empty()||retry_post_complete);
+    if(retry_post_path)std::fprintf(stderr,"QA_CPU_RETRY_SUFFIX {\"origin_tick\":%llu,\"planned\":%zu,\"applied\":%zu,\"complete\":%s}\n",
+        (unsigned long long)retry_post_origin,retry_post_pad.size(),retry_post_applied,retry_post_complete?"true":"false");
+    if(retry.enabled)std::fprintf(stderr,"QA_CPU_RETRY {\"menu_scene_observed\":%llu,\"menu_epoch\":%llu,\"press_tick\":%llu,\"continue_tick\":%llu,\"handoff_tick\":%llu,\"continues_before\":%u,\"continues_after\":%u,\"first_reloaded_scene\":%llu,\"reload_epoch\":%llu,\"hp\":%u,\"released\":%s,\"complete\":%s,\"presented\":false}\n",
+        (unsigned long long)retry.menu_scene,(unsigned long long)retry.menu_epoch,(unsigned long long)retry.press_tick,
+        (unsigned long long)retry.continue_tick,(unsigned long long)retry.handoff_tick,retry.continues_before,retry.continues_after,
+        (unsigned long long)retry.first_reloaded_scene,(unsigned long long)snapshot.ui_resource_epoch,snapshot.player_hp,
+        retry_released?"true":"false",retry_complete?"true":"false");
     std::printf("{\"scope\":\"native scheduler and packets, no graphics presentation\","
         "\"ticks\":%llu,\"elapsed_seconds\":%.3f,\"room\":\"%04X\",\"next_room\":\"%04X\","
         "\"game_state\":%u,\"scene_stage\":%u,\"phase\":%u,\"frontier\":\"%08X\","
@@ -331,8 +399,8 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         (unsigned long long)completed_frames,sink.world,sink.actor,sink.effects,
         (unsigned long long)r003_handoff,(unsigned long long)r003_frames,r003_cut,
         (unsigned long long)r102_first_tick,(unsigned long long)r102_frames,r102_world,r102_actors,sink.movie,
-        (unsigned long long)post_victory_frames,combat.complete()||pad_complete||walk.complete||card_complete?"true":"false");
-    if(combat.complete()||pad_complete||walk.complete||card_complete)return 0;
+        (unsigned long long)post_victory_frames,combat.complete()||pad_complete||walk.complete||card_complete||retry_complete?"true":"false");
+    if(combat.complete()||pad_complete||walk.complete||card_complete||retry_complete)return 0;
     return snapshot.phase==GH_HOST_FRONTIER?4:snapshot.phase==GH_HOST_RUNNING?3:1;
 }
 

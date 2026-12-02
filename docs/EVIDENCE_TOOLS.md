@@ -318,3 +318,37 @@ line numbers and tick delta. Set `N` to the required exclusive limit; missing
 ticks/selected fields remain errors, and absent transitions are explicit nulls.
 It reads only the supplied logs and does not run or control a game process.
 See the [replay verification guide](../skill/ps2-source-port/references/replay-verification.md).
+
+## CPU Game Over observation and explicit Retry variants
+
+`probe-startup-cpu.exe` keeps its existing arguments. Set
+`GODHAND_QA_GAME_OVER_TRACE=1` on the child process to reuse the existing
+`QA_NATIVE_STATE` / `QA_REPLAY_RESOURCES` observations after zero HP, on state
+changes and periodically. `retry_ready=1` comes from the original cockpit's
+active panel, phase and Retry choice; zero HP alone is not a menu witness.
+
+For a separate New Game `--pad-tape` experiment, explicitly set
+`GODHAND_QA_GAME_OVER_RETRY=1`. The existing `QAGameOverRetryProbe` waits for
+that menu, uses the native Z-to-Cross input mapping once, verifies both mapped
+press and release, and observes the continue counter, same-room handoff, new
+UI epoch and restored HP. `QA_CPU_RETRY` describes CPU observations and always
+sets `presented:false`; it is not a Windows presentation test. With no suffix,
+the probe stops at the first observed reloaded scene.
+
+Optionally set `GODHAND_QA_RETRY_PAD_TAPE` to an explicit post-reload physical
+tape in the existing nine-column tick format (`tick buttons lx ly rx ry lt rt
+connected`). Its local tick starts at zero and is bound to the observed reload
+tick, not a guessed clock. The existing parser validates it. The probe records
+the actual applied samples as `QA_R200_APPLIED`, advances the normal native
+input path, and waits until all samples complete or a real frontier occurs.
+Keep the original tape, suffix provenance, new launch/environment, actual
+press/release and card verification separately. Label any newly authored
+release/neutral tail as a new plan rather than an old measured record.
+
+All switches are absent by default and affect only the developer CPU probe.
+The standard Python replay runners sanitize QA environment variables, so these
+experiments require an explicit archived developer launch. Base controller
+`QA_R100_PAD_STATE` records do not describe an added keyboard Cross or a
+post-reload override; use the full `QA_NATIVE_STATE` input fields and applied
+suffix records for those intervals. Completion certifies the bounded probe,
+not a defeat, room transition or complete gameplay route.
