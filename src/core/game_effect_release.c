@@ -39,7 +39,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
          gh_effect_knockdown_emitter_is_bound(&view)||gh_effect_em00_attack_emitter_is_bound(&view)||
          gh_effect_devil_emitter_is_bound(b->effects,&view)||
          (catapult&&gh_effect_r200_catapult_part_is_bound(view.record,view.actor,view.selector))||
-         (em03_effect&&gh_effect_em03_emitter_is_bound(b->effects,&view))||
+         (kind==0&&gh_effect_em03_emitter_is_bound(b->effects,&view))||
          (attached&&(gh_effect_player_attachment_emitter_is_bound(&view)||
           gh_effect_player_heat_root_emitter_is_bound(&view))))))){
     /* 302918 only sets the stop request. The Effects step owns child
@@ -58,8 +58,8 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
         ((kind==0&&gh_effect_r200_attack_esp_is_bound(b->effects,&view))||
          gh_effect_devil_esp_is_bound(b->effects,&view)||
          (catapult&&gh_effect_r200_catapult_part_is_bound(view.record,view.actor,view.selector))||
-         (em03_effect&&(gh_effect_em03_esp_is_bound(b->effects,&view)||
-          gh_effect_attack_esp_is_bound(b->effects,&view)))||
+         (kind==0&&gh_effect_em03_esp_is_bound(b->effects,&view))||
+         (em03_effect&&gh_effect_attack_esp_is_bound(b->effects,&view))||
          (((kind==0&&(profile==0x002b0058u||profile==0x002c0058u||profile==0x001d0058u||
                       profile==0x00500058u||profile==0x00460058u||profile==0x00290058u||profile==0x005a0058u||profile==0x005c0058u))||boss_strike)&&
           gh_effect_em00_attack_esp_is_bound(b->effects,&view))||

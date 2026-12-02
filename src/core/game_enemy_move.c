@@ -13222,11 +13222,10 @@ static gh_actor_motion_status advance_short_rear_reaction(gh_enemy202_move *s,ui
         const uint8_t *row=enemy->entry.resource.bytes+row_offset;
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
-            /* 24D3F4 clears t1, so the EM00 Square call releases its old SEQ. */
-            const int release_previous=!triangle&&r102_em00_stamp11(enemy->entry.b.work,p);
+            /* Both 24D3FC and 24E980 pass t1=0 to release the previous SEQ. */
             const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,word(row),word(row+4),triangle?0:word(p+0x608),2,
-                p[0x17c3]?0x42:0x40,release_previous);
+                p[0x17c3]?0x42:0x40,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
