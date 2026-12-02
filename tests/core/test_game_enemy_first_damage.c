@@ -2339,6 +2339,93 @@ static gh_actor_motion_status em0a_front_record_sound(void *context,const gh_mot
     return GH_ACTOR_MOTION_OK;
 }
 
+typedef struct {const gh_actor_model *model;const gh_title_player_view *actor;unsigned calls;int blocked;} em0a_recover_cue;
+static gh_actor_motion_status em0a_recover_sound(void *context,const gh_motion_sound_request *request,uint32_t *handle,uint32_t *pc)
+{
+ em0a_recover_cue *cue=context;
+ CHECK(request->model==cue->model&&request->actor==cue->actor&&request->bank==0&&request->program==0x7c);
+ cue->calls++;*handle=0;*pc=cue->blocked?0x2cba48:0;
+ return cue->blocked?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_OK;
+}
+/* Retained real Triangle Take produced by the original player/collision path.
+ * This isolates its recovery continuation; no fabricated owner or Take bytes. */
+static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_player *player,const uint8_t *elf,size_t elf_size)
+{
+ uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];gh_game_init_state *init=enemy->entry.b.init;
+ CHECK(gh_enemy_em0a_triangle_take(enemy,e));
+ fprintf(stderr,"RECOVER_RESOURCE span%zu extent%zu motion%zu\n",enemy->entry.resource.size,enemy->entry.resource.file_extent,enemy->motion.motion.b.resource_bytes);
+ uint8_t *saved=malloc(enemy->entry.object.view.size),*saved_player=malloc(player->view.size);
+ CHECK(saved&&saved_player);memcpy(saved,e,enemy->entry.object.view.size);memcpy(saved_player,p,player->view.size);
+ uint8_t saved_body[0x64],saved_heat[sizeof(init->heat)];memcpy(saved_body,body->bytes,sizeof(saved_body));memcpy(saved_heat,init->heat,sizeof(saved_heat));
+ const uint8_t *boot=enemy->entry.b.boot_elf;const size_t boot_size=enemy->entry.b.boot_elf_bytes;
+ enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
+ const gh_game_mt random=init->random;const gh_actor_motion_bindings bindings=enemy->motion.motion.b;
+ const gh_object_view resource=enemy->entry.resource;gh_actor_model *model=&enemy->entry.initialize.model.model;
+ gh_actor_model *identity=model->native_identity;const uint8_t published=enemy->entry.published;
+ float epos[3],ppos[3];memcpy(epos,enemy->entry.object.view.alias_f0,12);memcpy(ppos,player->view.alias_f0,12);
+ for(unsigned test=0;test<28;++test){
+  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);memcpy(body->bytes,saved_body,sizeof(saved_body));
+  memcpy(init->heat,saved_heat,sizeof(saved_heat));init->heat[0x10]=0;gh_game_mt_seed_0030f2b0(&init->random,123);
+  enemy->motion.motion.b=bindings;enemy->entry.resource=resource;model->native_identity=identity;enemy->entry.published=published;
+  memcpy(enemy->entry.object.view.alias_f0,(float[]){0,0,0},12);memcpy(player->view.alias_f0,(float[]){0,0,1},12);
+  memcpy(e+0x104,&(float){0},4);memcpy(e+0x760,&(float){0.5f},4);memset(p+0x5fc,0,4);
+  memcpy(e+0x2f4,&(uint32_t){0x01016900},4);memcpy(e+0x54a,&(uint16_t){28},2);memcpy(e+0x548,&(uint16_t){74},2);
+  memcpy(e+0x17ac,&(uint32_t){40},4);memcpy(e+0x17b4,&(uint32_t){12},4);
+  memcpy(e+0x16d0,&(uint32_t){0x04202402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);memset(e+0x3ac,0,2);
+  e[0x17bd]=1;e[0x17bc]=1;e[0x17b9]=e[0x17ba]=e[0x17bb]=1;
+  memcpy(e+0x173c,&(float){test==1?0.0f:test==2?-0.0f:(test==3||test==26)?12.0f:-0.333f},4);
+  memcpy(e+0x17c4,&(uint32_t){123},4);memcpy(e+0x17c8,&(uint32_t){0x56781234},4);e[0x17bf]=0xa5;
+  em0a_recover_cue cue={.model=model,.actor=&enemy->entry.object.view,.blocked=1};
+  enemy->motion.motion.b.sound=em0a_recover_sound;enemy->motion.motion.b.sound_context=&cue;
+  if(test==4)model->native_identity=NULL;
+  if(test==5)enemy->entry.published=0;
+  if(test==6)enemy->motion.motion.b.model=NULL;
+  if(test==7)enemy->motion.motion.b.resource=NULL;
+  if(test==8)enemy->entry.resource.file_extent_known=0;
+  if(test==9)enemy->entry.resource.file_extent=enemy->entry.resource.size+1;
+  if(test==10)memcpy(body->bytes+0x4c,&(uint32_t){11},4);
+  if(test==11)memcpy(body->bytes+0x44,&(uint16_t){11},2);
+  if(test==12)memcpy(body->bytes+0x40,&(uint32_t){1},4);
+  if(test==13)memcpy(body->bytes+0x60,&(uint32_t){1},4);
+  if(test==14)memcpy(p+0x214,&(uint32_t){0},4);
+  if(test==15)e[0x2f7]=0;
+  if(test==16)e[0x2f6]=2;
+  if(test==17)memcpy(e+0x760,&(float){2},4);
+  if(test==18)memcpy(player->view.alias_f0,(float[]){0,0,-1},12);
+  if(test==19)init->heat[0x10]=1;
+  if(test==20)memcpy(p+0x5fc,&(uint32_t){1},4);
+  if(test==22)memcpy(e+0x173c,&(uint32_t){0x7fc12345},4);
+  if(test==23)memcpy(e+0x760,&(uint32_t){0x3fc90fdb},4);
+  if(test==24)memcpy(player->view.alias_f0,(float[]){1,0,0},12);
+  if(test==25)memcpy(player->view.alias_f0,(float[]){-1,0,0},12);
+  unsigned rank=test==21?3:test>=26?2:1;
+  const uint32_t timer_bits=word(e+0x173c);
+  gh_game_mt before=init->random;gh_enemy202_hit_call call={.phase=3,.effect=0x12};uint32_t pc;
+  const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc);
+  if(test<3||test==24||test==25||test==27){
+   fprintf(stderr,"RECOVER_CASE %u status%u pc%08X callphase%u reacted%u state%08X HP%u MT%u/%u owner%d\n",test,status,pc,call.phase,call.reacted,word(e+0x2f4),word(e+0x548)>>16,init->random.index,before.index,gh_enemy_em0a_triangle_take(enemy,e));
+   CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(e+0x2f4)==0x6f00&&word(e+0x173c)==timer_bits&&(word(e+0x548)>>16)==40&&!cue.calls&&!memcmp(&before,&init->random,sizeof(before)));
+   const gh_enemy202_hit_call completed=call;CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)&&!memcmp(&call,&completed,sizeof(call))&&!memcmp(&before,&init->random,sizeof(before)));
+  }else if(test==3||test==26){
+   uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&before,&draw));
+   CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x2cba48&&call.phase==42&&cue.calls==1&&(word(e+0x548)>>16)==40&&word(e+0x2f4)==0x01006900&&word(e+0x173c)==0x41400000&&!memcmp(&before,&init->random,sizeof(before)));
+   CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&cue.calls==2&&!memcmp(&before,&init->random,sizeof(before)));
+   cue.blocked=0;CHECK(!gh_game_mt_next_0030f348(&before,&draw));
+   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)&&call.phase==5&&cue.calls==3&&word(e+0x17c4)==UINT32_MAX&&word(e+0x17c8)==0x56780000&&e[0x17bf]==draw%3&&!memcmp(&before,&init->random,sizeof(before)));
+  }else{
+   fprintf(stderr,"RECOVER_REJECT test%u status%u state%08X pc%08X phase%u MT%u/%u\n",test,status,word(e+0x2f4),pc,call.phase,init->random.index,before.index);
+   if(test<=14)CHECK(!memcmp(&before,&init->random,sizeof(before))&&(word(e+0x548)>>16)==28);
+   CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&word(e+0x2f4)!=0x6f00&&!cue.calls);
+  }
+ }
+ enemy->motion.motion.b=bindings;enemy->entry.resource=resource;model->native_identity=identity;enemy->entry.published=published;
+ memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);memcpy(body->bytes,saved_body,sizeof(saved_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));init->random=random;
+ enemy->entry.b.boot_elf=boot;enemy->entry.b.boot_elf_bytes=boot_size;
+ memcpy(enemy->entry.object.view.alias_f0,epos,12);memcpy(player->view.alias_f0,ppos,12);free(saved);free(saved_player);
+ puts("PASS registered EM0A recovery retained real Triangle: negative/zero timer0MT6F, positive2000skip timer and1+1MT cue pause/retry, owner/resource/source/context/rear/Heat/rank retained boundaries");return 0;
+}
+
 static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *enemy,
     gh_game_title_player *player, gh_actor_model *model, const uint8_t *pl, size_t pl_size,
     const uint8_t *elf, size_t elf_size, gh_game_player_init_tail *tail, camera_target_fixture *resolver,
@@ -2404,6 +2491,7 @@ static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *ene
           body->bytes[0x46]==0x12&&word(body->bytes+0x4c)==12);
     if(mode==20){
         CHECK(gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
+        CHECK(!check_registered_em0a_recover(enemy,player,elf,elf_size));
         CHECK(word(p+0x5e8)==29&&word(body->bytes+0x40)==0&&
           (word(body->bytes+0x44)&0xffffu)==10&&word(body->bytes+0x60)==3);
         memcpy(e+0x2f4,&(uint32_t){0x00011500},4);memcpy(e+0x3ac,&(uint16_t){0x8800},2);

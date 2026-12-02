@@ -346,6 +346,19 @@ int gh_enemy_em0a_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor
        !word(body->bytes+0x40)&&half(body->bytes+0x44)==10;
 }
 
+/* Same authored PL00 Give12 ledger and live EM0A registration as ordinary Take.
+ * Recovery uses no room/stamp admission; its resource and motion must still be
+ * borrowed from that exact registered owner. */
+static int registered_em0a_recover_take(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+    const gh_actor_model *model=&enemy->entry.initialize.model.model;
+    return gh_enemy_em0a_triangle_take(enemy,p)&&enemy->motion.motion.b.model==model&&
+        enemy->motion.motion.b.resource==enemy->entry.resource.bytes&&
+        enemy->motion.motion.b.resource_bytes==enemy->entry.resource.file_extent&&
+        enemy->entry.resource.file_extent_known&&
+        enemy->entry.resource.file_extent<=enemy->entry.resource.size;
+}
+
 static int triangle_take_supported(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
     return effect==0x12&&(gh_enemy_em0a_triangle_take(enemy,actor)||r100_stamp19(enemy,actor)||r100_stamp20(enemy,actor)||
         r100_stamp8(enemy,actor)||r100_at2_em03(enemy,actor)||r104_em03_damage_receiver(enemy,actor)||
@@ -1409,7 +1422,8 @@ enum { EM0A_COUNTER_START=15, EM0A_COUNTER_SOUND=42, EM0A_COUNTER_FINISH };
 static gh_actor_motion_status em0a_counter_00274238(gh_enemy202_hit_call *call,
     gh_enemy_actor *enemy,uint8_t *p,unsigned rank,uint32_t *frontier)
 {
-    if((!r103_arena_em0a(enemy,p)&&!r103_boss_player_strike_target(enemy,p))||!rank||rank>5)
+    if((!r103_arena_em0a(enemy,p)&&!r103_boss_player_strike_target(enemy,p)&&
+        !(rank<=2&&registered_em0a_recover_take(enemy,p)))||!rank||rank>5)
         return stop(frontier,0x274238);
     gh_actor_motion *motion=&enemy->motion.motion;
     gh_game_mt *random=&enemy->entry.b.init->random;
@@ -2523,7 +2537,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20B140 accepts frontal Give07 and Give12 during the bosses' recovery.
          * 20CAC8 selector0 returns false without the earlier draw. */
         const int boss_recover=boss_strike&&p[0x2f7]<=1&&!p[0x17bc];
-        const int em0a_recover=arena_em0a&&effect==0x12&&p[0x2f7]==1;
+        const int em0a_recover=(arena_em0a||registered_em0a_recover_take(enemy,p))&&
+            effect==0x12&&p[0x2f7]==1;
         const int side_recover=r101_side_arena_punch(enemy,p,effect)&&p[0x2f7]==1&&p[0x17bc]==1;
         const int recover=(boss_recover||em0a_recover||side_recover)&&half(p+0x2f4)==0x6900&&
             p[0x2f6]==1&&(behavior&0x2000u)&&!(behavior&0x804020u)&&
