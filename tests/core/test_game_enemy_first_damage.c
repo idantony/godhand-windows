@@ -5650,6 +5650,44 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                     !memcmp(&saved_rng,&init->random,sizeof(saved_rng))&&word(actor+0x548)==word(before+0x548));
             }
             memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+            /* The same released owners retain the original234E24 grab bind,
+             * including the rank5 alternate SEQ and C1 previous release. */
+            const uint16_t grab_heat=death_half(entry->entry.b.save.bytes+0x1c);
+            float grab_player[3];memcpy(grab_player,player.view.alias_f0,12);
+            for(unsigned rank5=0;rank5<2;++rank5){
+                memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+                memcpy(actor+0x2f4,&(uint32_t){0x4b00},4);memset(actor+0x16c4,0,4);
+                memset(actor+0x17cc,0,4);memcpy(actor+0x5a8,&(float){1},4);
+                memcpy((uint8_t *)entry->entry.b.save.bytes+0x1c,&(uint16_t){rank5?32767:0},2);
+                float far[3];memcpy(far,entry->entry.object.view.alias_f0,12);far[0]+=100;
+                memcpy(player.view.alias_f0,far,12);
+                frame=(gh_enemy202_move){.stage=10};
+                CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
+                const gh_actor_motion_status grab=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
+                if(grab)fprintf(stderr,"released4B stamp%u rank5%u status%d pc%08X stage%u\n",stamp,rank5,grab,frame.frontier,frame.substate67_stage);
+                CHECK(!grab&&frame.original_returned&&frame.pending_ai_pc==0x234d30&&
+                    frame.substate67_motion.release_previous&&frame.substate67_motion.blend_frames==10&&
+                    frame.substate67_motion.motion_offset==word(entry->entry.resource.bytes+0x7cc)&&
+                    frame.substate67_motion.candidate_offset==word(entry->entry.resource.bytes+(rank5?0x7d4:0x7d0))&&
+                    !memcmp(&saved_rng,&init->random,sizeof(saved_rng))&&word(actor+0x548)==word(before+0x548));
+                uint8_t snapshot[sizeof(before)];memcpy(snapshot,actor,sizeof(snapshot));
+                CHECK(!gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size)&&
+                    !memcmp(snapshot,actor,sizeof(snapshot))&&!memcmp(&saved_rng,&init->random,sizeof(saved_rng)));
+            }
+            for(unsigned invalid=0;invalid<4;++invalid){
+                memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+                memcpy(actor+0x2f4,&(uint32_t){0x4b00},4);memset(actor+0x16c4,0,4);
+                if(invalid==0)actor[0x2f7]=1;
+                if(invalid==1)actor[0x2f6]=2;
+                if(invalid==2)actor[0x17c3]=1;
+                if(invalid==3)memcpy(actor+0x564,&(uint32_t){0x200},4);
+                frame=(gh_enemy202_move){.stage=10};
+                CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
+                CHECK(gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size)!=GH_ACTOR_MOTION_OK&&
+                    !memcmp(&saved_rng,&init->random,sizeof(saved_rng))&&word(actor+0x548)==word(before+0x548));
+            }
+            memcpy(player.view.alias_f0,grab_player,12);memcpy((uint8_t *)entry->entry.b.save.bytes+0x1c,&grab_heat,2);
+            memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
             /* Real AT02 EM02/EM03 can release mode6 to mode0 before 262AA8.
              * Its canonical descriptor still owns the common near checks. */
             for(unsigned trial=0;trial<11;++trial){
