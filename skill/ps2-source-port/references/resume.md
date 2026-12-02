@@ -2,15 +2,16 @@
 
 ## Current verified runs, 2026-12-03
 
-R101 Game Over No reaches event module release (`002962F0`) in the CPU QA host.
-Use `.work/verification/soft-reset-sound-dec03/group-host-tail/verification.json`
-at `8f9053d`. All 10,800 preceding inputs and states and all 27 audio waits
+R101 Game Over No reaches disc archive re-registration (`001FFBF0`) in the CPU
+QA host. Use `.work/verification/soft-reset-sound-dec03/event-host-tail/verification.json`
+at `f5bda4c`. All 10,800 preceding inputs and states and all 27 audio waits
 matched. The three card files kept their hashes. At tick 10,801 warm audio
 initialization completed with group 0 pending, the disc and movie subsystems
-reinitialized and room module cleanup returned. The focused device tests in
+reinitialized, room and event module cleanup returned, and scenario, collision
+and lighting teardown completed. The focused device tests in
 `group-host-focused.json` cover audio configuration and reopening with a real
 stream. The replay has yet to reach an interactive title. The ordinary Windows
-host linked at `5cc29e2` in `media-host-ordinary`.
+host linked at `356d3e5` in `arena-host-main/native`.
 
 On the integration branch, `combined-r102-heavy-3781` in the same directory
 records two knockdowns and 73 player HP. The combat branch advanced further.
