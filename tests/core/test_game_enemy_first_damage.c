@@ -2326,6 +2326,18 @@ static int west_at3_boosted_triangle_impact(gh_enemy_actor *enemy,const gh_title
     return 0;
 }
 
+typedef struct {gh_enemy_actor *enemy;unsigned calls;} em0a_front_audio;
+static gh_actor_motion_status em0a_front_record_sound(void *context,const gh_motion_sound_request *request,
+    uint32_t *handle,uint32_t *pc)
+{
+    em0a_front_audio *q=context;
+    VERIFY(request->model==&q->enemy->entry.initialize.model.model&&
+      request->actor->bytes==q->enemy->entry.object.view.bytes&&!request->part);
+    ++q->calls;*handle=q->calls;*pc=0;
+    fprintf(stderr,"EM0A_FRONT_CUE %d:%d\n",request->bank,request->program);
+    return GH_ACTOR_MOTION_OK;
+}
+
 static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *enemy,
     gh_game_title_player *player, gh_actor_model *model, const uint8_t *pl, size_t pl_size,
     const uint8_t *elf, size_t elf_size, gh_game_player_init_tail *tail, camera_target_fixture *resolver,
@@ -2460,6 +2472,58 @@ static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *ene
           (word(e+0x548)>>16)==hp-12&&word(e+0x5b4)==stun&&word(b->entry.save.bytes+0x1c)==points&&
           !memcmp(&after,&b->entry.init->random,sizeof(after)));
         printf("PASS registered EM0A authored skill29 Triangle: 10 rejection/retry guards, retained producer, HP once, exact probe MT, score24/stun, actual58:10 and retained1:2A sound boundary\n");
+        gh_game_pl_camera camera={0};CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&b->entry.init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+        memcpy(camera.fields+0x200,enemy->entry.object.view.alias_f0,12);memcpy(camera.fields+0x210,player->view.alias_f0,12);
+        gh_object_opacity_environment opacity={b->entry.init,&camera,&player->view,1};
+        gh_actor_motion_bindings original=enemy->motion.motion.b;em0a_front_audio audio={.enemy=enemy};
+        enemy->motion.motion.b.sound=em0a_front_record_sound;enemy->motion.motion.b.sound_context=&audio;
+        const uint32_t yaw=word(e+0x104);
+        const gh_object_view resource=enemy->entry.resource;
+        for(unsigned bad=0;bad<8;bad++){
+            gh_actor_motion_bindings good=enemy->motion.motion.b;gh_actor_model copy=enemy->entry.initialize.model.model;
+            gh_boot_work other=*b->entry.work;
+            if(bad==0)enemy->motion.motion.b.model=&copy;
+            if(bad==1)enemy->motion.motion.b.resource++;
+            if(bad==2)enemy->motion.motion.b.work=&other;
+            if(bad==3)enemy->entry.resource.file_extent_known=0;
+            if(bad==4)enemy->entry.resource.size=0x9d8;
+            if(bad==5)e[0x17c3]=1;
+            if(bad==6)e[0x2f6]=2;
+            if(bad==7){float rear,old_yaw;memcpy(&old_yaw,e+0x104,4);CHECK(!gh_id_angle_reference_001f7d48(old_yaw+3.14159274f,&rear));memcpy(e+0x104,&rear,4);}
+            gh_game_mt rng=b->entry.init->random;uint32_t state=word(e+0x2f4),flags=word(e+0x16d0);
+            gh_enemy202_move rejected={.stage=8};
+            CHECK(gh_enemy202_move_00208be0(&rejected,enemy,&player->view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+              rejected.frontier==0x24c0f0&&!rejected.state1_phase&&word(e+0x2f4)==state&&word(e+0x16d0)==flags&&
+              !memcmp(&rng,&b->entry.init->random,sizeof(rng)));
+            enemy->motion.motion.b=good;enemy->entry.resource=resource;e[0x17c3]=0;e[0x2f6]=0;memcpy(e+0x104,&yaw,4);
+        }
+        gh_game_mt predicted=b->entry.init->random;uint32_t row_draw;CHECK(!gh_game_mt_next_0030f348(&predicted,&row_draw));
+        gh_enemy202_move front={.stage=8,.player_aux_698_known=1};CHECK(!gh_enemy202_move_bind_opacity(&front,&opacity));
+        status=gh_enemy202_move_00208be0(&front,enemy,&player->view,elf,elf_size);
+        fprintf(stderr,"EM0A_FRONT_OPEN status%d pc%08X state%08X row%X statephase%u\n",status,front.frontier,word(e+0x2f4),front.reaction_resource_offset,front.state1_phase);
+        CHECK(!status&&front.original_returned&&e[0x2f6]==1&&front.substate67_motion.complete&&
+          front.reaction_resource_offset==(row_draw&1u?0x9d0u:0x9d8u)&&front.substate67_motion.blend_frames==2);
+        /* A later update owns the bound front row after Take expiry. A forged
+         * sequence cannot acquire that continuation. */
+        const size_t sequence=enemy->motion.motion.sequence_offset;
+        enemy->motion.motion.sequence_offset++;
+        gh_game_mt paused_mt=b->entry.init->random;uint32_t paused_state=word(e+0x2f4);
+        gh_enemy202_move forged={.stage=8};
+        CHECK(gh_enemy202_move_00208be0(&forged,enemy,&player->view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+          forged.frontier==0x24c0f0&&word(e+0x2f4)==paused_state&&!memcmp(&paused_mt,&b->entry.init->random,sizeof(paused_mt)));
+        enemy->motion.motion.sequence_offset=sequence;
+        memcpy(body->bytes+0x60,&(uint32_t){0},4);
+        unsigned frames=0;
+        while(frames++<200&&word(e+0x2f4)==0x00010101){
+            CHECK(!gh_frame_counter_advance(b->entry.work));front=(gh_enemy202_move){.stage=8,.player_aux_698_known=1};
+            CHECK(!gh_enemy202_move_bind_opacity(&front,&opacity));
+            status=gh_enemy202_move_00208be0(&front,enemy,&player->view,elf,elf_size);
+            if(status)break;
+        }
+        fprintf(stderr,"EM0A_FRONT_END frames%u status%d pc%08X state%08X audio%u\n",frames,status,front.frontier,word(e+0x2f4),audio.calls);
+        CHECK(!status&&frames<200&&word(e+0x2f4)!=0x00010101&&
+          (word(e+0x548)>>16)==hp-12&&audio.calls==3);
+        enemy->motion.motion.b=original;
         return 0;
     }
     if(mode==2)CHECK(!west_at3_boosted_triangle_impact(enemy,&player->view));
