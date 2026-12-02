@@ -14809,7 +14809,7 @@ static int r100_stamp19_om307_reaction(const gh_enemy_entry *entry,const uint8_t
         entry->object.view.bytes==p&&entry->object.view.size>=0x1944&&
         entry->object.view.original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&
         half(p+0x2fe)==0x202&&word(p+0x564)==0x203&&half(p+0x640)==19&&
-        !p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&word(p+0x17b4)==10;
+        !p[0x1650]&&!word(p+0x16c4)&&(positive_hp(p)||!half(p+0x54a))&&word(p+0x17b4)==10;
 }
 
 /* Original 255EB0, reached through selector 0A at 3BF788. The observed

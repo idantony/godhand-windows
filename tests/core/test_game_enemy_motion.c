@@ -363,14 +363,14 @@ static void west_om307_fall_entry(const uint8_t *elf,size_t elf_bytes,
  C(!gh_enemy_bundle_find(resource,resource_bytes,"MD",1,&md));
  C(!gh_model_open_scr(md.bytes,md.size,&model.script));
  const uint32_t identity[]={0x100,0x203,19,0,0,0x202,0x4479c8,0x4479c8,10};
- for(unsigned phase=0;phase<=2;phase+=2)for(unsigned trial=0;trial<=13;++trial){
+  for(unsigned lethal=0;lethal<2;++lethal)for(unsigned phase=0;phase<=2;phase+=2)for(unsigned trial=0;trial<=13;++trial){
   uint32_t fields[9];memcpy(fields,identity,sizeof(fields));if(trial&&trial<=9)++fields[trial-1];
   memset(raw,0,0x1980);work.room=(int16_t)fields[0];enemy->entry.request.entry_number=trial==13?18:19;
   word_at(raw+0x2f4,0x0a01u|((trial==11?4:phase)<<16)|(trial==10?0x01000000u:0));
   word_at(raw+0x564,fields[1]);raw[0x640]=(uint8_t)fields[2];raw[0x1650]=(uint8_t)fields[3];
   word_at(raw+0x16c4,fields[4]);raw[0x2fe]=(uint8_t)fields[5];raw[0x2ff]=(uint8_t)(fields[5]>>8);
   word_at(raw+0x214,fields[6]);enemy->entry.object.view.original_vtable214=fields[7];
-  word_at(raw+0x17b4,fields[8]);word_at(raw+0x548,trial==12?74u:(6u<<16)|74u);
+   word_at(raw+0x17b4,fields[8]);word_at(raw+0x548,((trial==12?0x8000u:lethal?0u:6u)<<16)|74u);
   raw[0x17c3]=(uint8_t)(phase!=0);
   word_at(raw+0xfc,0x3e800000);raw[0x570]=7;word_at(raw+0x574,2);
   enemy->motion.motion=(gh_actor_motion){.b=bindings,.bound=1,.complete=1};
@@ -436,7 +436,7 @@ static void west_om307_fall_entry(const uint8_t *elf,size_t elf_bytes,
  C(read_word(raw+0x5c4)==0x7fc00000&&read_word(raw+0xf4)==fallen&&(read_word(raw+0x434)&8u)&&
    !memcmp(&expected,&init->random,sizeof(expected)));
  free(raw);free(init);free(enemy);
- puts("PASS stamp19 A01: ELF dispatch255EB0, actual EM02 628/630 C1+parameters, one mirrorMT/retry,13 identity exclusions, same-invocation turn/fall XYZW cursor, pre-sample SEQ4 gate");
+  puts("PASS stamp19 alive/HP0 A01: ELF dispatch255EB0, actual EM02 628/630 C1+parameters, one mirrorMT/retry,13 identity exclusions per HP profile, same-invocation turn/fall XYZW cursor, pre-sample SEQ4 gate");
 }
 static void west_om307_fall_root_queue(const uint8_t *elf,size_t elf_bytes,
  const uint8_t *resource,size_t resource_bytes)
@@ -447,7 +447,7 @@ static void west_om307_fall_root_queue(const uint8_t *elf,size_t elf_bytes,
  const uint8_t original[12]={0xff,0xff,0xff,0xff,0,0,0,0x58,2,0,1,0};
  C(resource_bytes>0x273d80&&read_word(resource+0x630)==0x272a00&&
    read_word(resource+0x634)==0x273d40&&!memcmp(resource+0x273d74,original,12));
- for(unsigned trial=0;trial<=28;++trial){
+ for(unsigned lethal=0;lethal<2;++lethal)for(unsigned trial=0;trial<=28;++trial){
   memset(enemy,0,sizeof(*enemy));memset(raw,0,0x1980);work.room=0x100;
   enemy->entry.published=1;enemy->entry.b.init=init;enemy->entry.b.work=&work;enemy->entry.b.pools=&pools;
   enemy->b.entry=enemy->entry.b;
@@ -463,7 +463,7 @@ static void west_om307_fall_root_queue(const uint8_t *elf,size_t elf_bytes,
   C(!gh_motion_open_mtb3(resource,resource_bytes,read_word(resource+0x630),&motion->motion));
   motion->sequence_offset=read_word(resource+0x634);
   word_at(raw+0x214,0x4479c8);word_at(raw+0x2f4,0x00030a01);raw[0x2fe]=2;raw[0x2ff]=2;
-  word_at(raw+0x564,0x203);raw[0x640]=19;word_at(raw+0x548,(6u<<16)|74u);word_at(raw+0x17b4,10);
+  word_at(raw+0x564,0x203);raw[0x640]=19;word_at(raw+0x548,((lethal?0u:6u)<<16)|74u);word_at(raw+0x17b4,10);
   word_at(raw+0x16d0,0x04210002);word_at(raw+0x16d4,0x08000000);word_at(raw+0x3ac,1u<<16);
   raw[0x3b0]=0x58;raw[0x3b1]=2;word_at(raw+0x3b4,UINT32_MAX);raw[0x3b9]=1;
   gh_enemy202_move move={.enemy=enemy,.stage=8,.pending_ai_pc=0x255eb0,.state1_phase=18,.substate67_stage=9};
@@ -481,7 +481,7 @@ static void west_om307_fall_root_queue(const uint8_t *elf,size_t elf_bytes,
    case 7:enemy->entry.object.view.original_vtable214=0x4479c9;break;
    case 8:raw[0x2fe]=3;break;
    case 9:word_at(raw+0x17b4,12);break;
-   case 10:word_at(raw+0x548,74);break;
+   case 10:word_at(raw+0x548,(0x8000u<<16)|74u);break;
    case 11:raw[0x2f6]=1;break;
    case 12:raw[0x2f7]=1;break;
    case 13:motion->motion.offset=read_word(resource+0x628);break;
@@ -530,10 +530,11 @@ static void west_om307_fall_root_queue(const uint8_t *elf,size_t elf_bytes,
      chained.frontier==0x306528&&!memcmp(&chained_pending,&chained.death_effect_create,sizeof(chained_pending))&&
      !chained.death_effect_cursor&&chained.state1_phase==18&&chained.substate67_stage==9);
   }
-  C(!memcmp(&expected,&init->random,sizeof(expected))&&raw[0x54a]==(trial==10?0:6));
+  C(!memcmp(&expected,&init->random,sizeof(expected))&&
+    (read_word(raw+0x548)>>16)==(trial==10?0x8000u:lethal?0u:6u));
  }
  free(raw);free(effects);free(init);free(enemy);
- puts("PASS A01 original EM02 row630/634 frame0 queue at DONE18/body9 -> 306900 explicit root part0, unbound-factory retry without MT, debug-row-zero and28 identity/resource/queue exclusions including SAMPLE15");
+ puts("PASS alive/HP0 A01 original EM02 row630/634 frame0 queue at DONE18/body9 -> 306900 explicit root part0, unbound-factory retry without MT, debug-row-zero and28 identity/resource/queue exclusions per HP profile including SAMPLE15");
 }
 
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
