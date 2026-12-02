@@ -82,6 +82,12 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
     word_at(raw+0x2f4,0x01000800);
     C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
       move.frontier==0x157c18&&release.attempts==attempts);
+    /* The completed original turn calls 262AA8. Mode1 retains its actual
+     * near-range path and positive destination timer; no replacement draw. */
+    word_at(raw+0x618,0x42c80000);word_at(raw+0x760,0);word_at(raw+0x16c0,0x43fa0000);
+    move=(gh_enemy202_move){.stage=8,.pending_ai_pc=0x214298,.substate67_stage=52};
+    (void)gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
+    C(move.frontier!=0x262aa8&&read_word(raw+0x2f4)==0x1300&&!move.substate67_motion.active);
    }
    C(!memcmp(&random,&init->random,sizeof(random))&&read_word(raw+0x548)==0x004a004a);
   }

@@ -2748,13 +2748,21 @@ int gh_effect_stamp19_attack_part_is_bound(const gh_effect_emitter_view *v)
         !w(v->payload+0x110)&&v->payload[0x1ec]==0xff;
 }
 
+int gh_effect_slide_camera_emitter_is_bound(const gh_game_effects *owner,const gh_effect_emitter_view *v)
+{
+ /* 303A30 retains the selector for part -1. The source slot still owns the
+  * registered provider model, even though there is no matrix-bearing part. */
+ return v&&v->payload&&v->payload_size==0x260&&v->initialized&&
+    v->actor==v->selector&&!v->model&&!v->part&&
+    v->record.bytes&&v->record.size==0x2f0&&!w(v->payload+0x110)&&v->payload[0x1ec]==0xff&&
+    w(v->payload+0x18c)==0x00180058u&&
+    (r103_em0a_effect_actor(v->actor)||r100_slide_actor(v->actor)||r100_slide_source_bound(owner,v))&&
+    r103_em0a_slide_row(v->record.bytes,0x18,0);
+}
+
 int gh_effect_r103_slide_camera_emitter_is_bound(const gh_effect_emitter_view *v)
 {
- /* 303A30 keeps the actor selection but leaves the part absent for -1. */
- return v&&v->payload&&v->payload_size==0x260&&v->initialized&&
-    (r103_em0a_effect_actor(v->actor)||r100_slide_actor(v->actor))&&v->actor==v->selector&&!v->model&&!v->part&&
-    v->record.bytes&&v->record.size==0x2f0&&!w(v->payload+0x110)&&v->payload[0x1ec]==0xff&&
-    w(v->payload+0x18c)==0x00180058u&&r103_em0a_slide_row(v->record.bytes,0x18,0);
+ return gh_effect_slide_camera_emitter_is_bound(NULL,v);
 }
 
 int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *v)
