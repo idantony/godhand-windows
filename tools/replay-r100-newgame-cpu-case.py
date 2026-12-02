@@ -3,10 +3,10 @@
 Comparison describes changed state/terminal evidence; it never asserts victory.
 """
 import argparse
-import csv
 import hashlib
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -32,7 +32,9 @@ def write(path, value):
 
 def tape_check(path):
     with path.open(encoding='ascii', newline='') as stream:
-        rows = csv.reader(stream)
+        # Windows C++ text streams remove CRLF, but keep other token whitespace.
+        rows = ((line[:-2] if line.endswith('\r\n') else
+                 line[:-1] if line.endswith('\n') else line).split(',') for line in stream)
         header = next(rows, [])
         base = 'tick,move,buttons,left_x,left_y,right_x,right_y,connected'.split(',')
         if header not in (base, base + ['left_trigger', 'right_trigger']):
@@ -42,7 +44,10 @@ def tape_check(path):
         for fields in rows:
             if len(fields) != len(header) or any(re.fullmatch(r'-?[0-9]+', x) is None for x in fields):
                 raise ValueError('invalid tape row')
-            tick, move, buttons, *rest = map(int, fields)
+            values = list(map(int, fields))
+            if any(not -(1 << 63) <= value < (1 << 63) for value in values):
+                raise ValueError('tape integer outside C int64 range')
+            tick, move, buttons, *rest = values
             if tick <= max(0, last_tick) or move < max(0, last_move) or not 0 <= buttons <= 65535:
                 raise ValueError('invalid tape ordering/buttons')
             if any(not -32768 <= x <= 32767 for x in rest[:4]) or rest[4] not in (0, 1):
@@ -71,7 +76,56 @@ def pinned_build(receipt_path):
     return exe, receipt
 
 
+def identity(stat):
+    return {key: getattr(stat, key) for key in
+            ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')}
+
+
+class InputPins:
+    """Hash once through held source handles; later compare identity/metadata.
+
+    This detects ordinary writes/replacements, not adversarial metadata restoration.
+    It does not equate static path names with authenticated reference content.
+    """
+    def __init__(self):
+        self.files = {}
+        self.bytes_read = 0
+
+    def pin(self, path):
+        path = Path(path)
+        stream = path.open('rb')
+        before = identity(os.fstat(stream.fileno()))
+        self.files[str(path)] = (stream, before)
+        result = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            self.bytes_read += len(chunk)
+            result.update(chunk)
+        if identity(os.fstat(stream.fileno())) != before or identity(path.stat()) != before:
+            raise ValueError('input changed while hashing')
+        return result.hexdigest()
+
+    def unchanged(self):
+        try:
+            return all(identity(os.fstat(stream.fileno())) == before and
+                       identity(Path(path).stat()) == before
+                       for path, (stream, before) in self.files.items())
+        except OSError:
+            return False
+
+    def close(self):
+        for stream, _ in self.files.values():
+            stream.close()
+
+
 def run(reference, receipt_path, destination, timeout=300):
+    pins = InputPins()
+    try:
+        return _run(reference, receipt_path, destination, timeout, pins)
+    finally:
+        pins.close()
+
+
+def _run(reference, receipt_path, destination, timeout, pins):
     launch_path = reference / 'launch.json'
     launch = read(launch_path)
     cmd = launch.get('command', launch.get('argv'))
@@ -94,17 +148,30 @@ def run(reference, receipt_path, destination, timeout=300):
     spec.loader.exec_module(compare)
     baseline = compare.samples(reference / 'stderr.log')
     baseline_terminal = read(reference / 'stdout.log')
-    if timeout <= 0:
+    if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError('timeout must be positive')
     destination.mkdir(parents=True, exist_ok=False)
     local_tape = destination / 'pad-tape.csv'
     local_tape.write_bytes(tape.read_bytes())
     cmd = [str(exe), *cmd[1:3], str(destination / 'absent-card'), cmd[4], '--pad-tape',
            str(local_tape), '--after-victory-frames', cmd[8]]
-    inputs = {str(Path(p)): digest(Path(p)) for p in (cmd[0], cmd[1], cmd[2], cmd[6])}
+    inputs = {str(Path(p)): pins.pin(p) for p in (cmd[0], cmd[1], cmd[2], cmd[6])}
+    iso = Path(cmd[1])
+    baseline_path = iso.parent / 'analysis/disc-baseline.json'
+    iso_provenance = {'status': 'measured-this-run; no reference ISO hash',
+                      'sha256': inputs[str(iso)]}
+    if baseline_path.is_file():
+        source = read(baseline_path)['source_iso']
+        if Path(source['path']).resolve() == iso.resolve():
+            if source['sha256'] != inputs[str(iso)] or source['size'] != iso.stat().st_size:
+                raise ValueError('ISO differs from project disc baseline')
+            iso_provenance.update(status='matches-project-disc-baseline',
+                                  baseline=str(baseline_path), baseline_sha256=digest(baseline_path))
     write(destination / 'launch.json', dict(command=cmd, reference=str(reference), receipt=str(receipt_path),
           receipt_sha256=digest(receipt_path), report_sha256=receipt['report_sha256'],
           tape_sha256=digest(local_tape), input_sha256=inputs, tape_rows=rows,
+          input_identity={path: before for path, (_, before) in pins.files.items()},
+          input_hash_bytes_read=pins.bytes_read, iso_provenance=iso_provenance,
           baseline_trace_sha256=digest(reference / 'stderr.log')))
     environment = {k: v for k, v in os.environ.items() if not k.startswith('GODHAND_QA_')}
     start = time.monotonic()
@@ -118,10 +185,13 @@ def run(reference, receipt_path, destination, timeout=300):
             child.kill()
             child.wait()
     result = dict(child_exit=child.returncode, timed_out=timed_out, elapsed_seconds=time.monotonic()-start,
-                  input_unchanged=all(digest(Path(p)) == h for p, h in inputs.items()),
+                  input_identity_unchanged=pins.unchanged(), input_hash_bytes_read=pins.bytes_read,
                   absent_card_remained_absent=not Path(cmd[3]).exists(),
                   stdout_sha256=digest(destination / 'stdout.log'), stderr_sha256=digest(destination / 'stderr.log'))
+    result['status'] = 'failed'
     write(destination / 'verification.json', result)
+    if timed_out or child.returncode not in (0, 3, 4) or not result['input_identity_unchanged'] or not result['absent_card_remained_absent']:
+        raise ValueError('replay integrity failed; see verification.json')
     terminal = read(destination / 'stdout.log')
     comparison = compare.compare(baseline, compare.samples(destination / 'stderr.log'))
     write(destination / 'comparison.json', comparison)
@@ -131,7 +201,7 @@ def run(reference, receipt_path, destination, timeout=300):
                                     if baseline_terminal.get(k) != terminal.get(k)},
                   status='replayed-evidence-only', comparison_sha256=digest(destination / 'comparison.json'))
     write(destination / 'verification.json', result)
-    if timed_out or child.returncode not in (0, 3, 4) or not result['input_unchanged'] or not result['absent_card_remained_absent']:
+    if timed_out or child.returncode not in (0, 3, 4) or not result['input_identity_unchanged'] or not result['absent_card_remained_absent']:
         raise ValueError('replay integrity failed; see verification.json')
     return result
 
