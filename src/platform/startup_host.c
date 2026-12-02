@@ -189,6 +189,7 @@ struct gh_startup_host {
     gh_event_module event_module;
     gh_event_resource event_resource;
     gh_event_link event_link;
+    gh_event_module_release event_module_release;
     gh_event_create_state event_create;
     gh_event_data_prefix event_data;
     gh_event_timing event_timing;
@@ -780,23 +781,38 @@ static gh_game_event_status event_abnormal_fade(void *context, uint32_t *frontie
            status == GH_BGM_UNSUPPORTED ? GH_EVENT_UNSUPPORTED : GH_EVENT_CALLEE;
 }
 
+static int event_actor_factory_has_owner(const gh_event_actor_factory *actor)
+{
+    return actor->handle||actor->object.view.bytes||actor->model.bound||actor->room_reference||
+        actor->global_reference||actor->model.sound_borrowers||actor->model.external_borrowers||
+        actor->model.external_owner||actor->model.external_parts;
+}
+
+static int event_actor_owners_released(const gh_startup_host *h)
+{
+    if(h->event_actor_create.work.pointer||h->event_actor_create.task_live||
+        h->event_actor_extra.retargeted||h->event_actor_extra.weapon||
+        h->event_actor_extra.accessory_handle||h->event_actor_extra.accessory_parts.count||
+        h->event_actor_extra.pendulum_parent||h->event_actor_extra.jacket_parent||
+        h->event_actor_extra.ev04_el18_accessory)return 0;
+    for(size_t i=0;i<sizeof(h->event_actor_extra.row_parts)/sizeof(*h->event_actor_extra.row_parts);++i)
+        if(h->event_actor_extra.row_parts[i].count)return 0;
+    if(h->event_actor_roster.capacity>GH_EVENT_ACTOR_ROSTER_CAPACITY||
+        (h->event_actor_roster.capacity&&h->event_actor_roster.rows!=h->event_actor_rows))return 0;
+    for(size_t i=0;i<sizeof(h->event_actor_rows)/sizeof(*h->event_actor_rows);++i)
+        if(event_actor_factory_has_owner(&h->event_actor_rows[i]))return 0;
+    if(event_actor_factory_has_owner(&h->event_actor_extra.olivia_accessory))return 0;
+    for(size_t i=0;i<3;i++)if(event_actor_factory_has_owner(&h->event_actor_extra.ev04_accessory[i]))return 0;
+    return 1;
+}
+
 static gh_game_event_status event_rearm_create(gh_startup_host *h)
 {
     /* These continuations belong to one Event, while the host and Event
      * identity survive room changes. The original Release must finish first. */
     if(h->event.fields.phase||h->event_module.allocation.pointer||
         h->event_resource.allocation.pointer||h->event_timing.allocation.pointer||
-        h->event_actor_create.work.pointer||h->event_actor_create.task_live||
-        h->event_actor_extra.retargeted||h->event_actor_extra.weapon||
-        h->event_actor_extra.accessory_handle||h->event_actor_extra.accessory_parts.count)
-        return GH_EVENT_UNSUPPORTED;
-    for(size_t i=0;i<sizeof(h->event_actor_extra.row_parts)/sizeof(*h->event_actor_extra.row_parts);++i)
-        if(h->event_actor_extra.row_parts[i].count)return GH_EVENT_UNSUPPORTED;
-    for(size_t i=0;i<h->event_actor_roster.capacity;++i){
-        const gh_event_actor_factory *actor=&h->event_actor_roster.rows[i];
-        if(actor->handle||actor->object.view.bytes||actor->model.bound||
-            actor->room_reference||actor->global_reference)return GH_EVENT_UNSUPPORTED;
-    }
+        !event_actor_owners_released(h))return GH_EVENT_UNSUPPORTED;
 
     h->event_create=(gh_event_create_state){0};
     h->event_play=(gh_event_play_state){0};
@@ -812,6 +828,7 @@ static gh_game_event_status event_rearm_create(gh_startup_host *h)
     h->event_actor_release=(gh_event_actor_release){0};
     h->event_release=(gh_event_release_stage){0};
     h->event_release_module_unloaded=0;
+    h->event_module_release=(gh_event_module_release){0};
     return GH_EVENT_OK;
 }
 
@@ -3095,6 +3112,76 @@ static gh_reset_status soft_reset_sound(gh_startup_host *h,int *detail,uint32_t 
  return GH_RESET_OK;
 }
 
+/* Read-only proof for2962F0. The original Quit/release services own every
+ * detach below; this guard must never abort an active Event to make it pass. */
+static gh_game_event_status event_module_quiescent(void *context,gh_event_module_release_phase phase,
+ const gh_game_event *event,const gh_event_module *module,const gh_event_link *link,
+ uint32_t *frontier,int *relative,int *detail)
+{
+ gh_startup_host *h=context;
+ if(!h||!frontier||!relative||!detail||event!=&h->event||module!=&h->event_module||link!=&h->event_link)return GH_EVENT_ARGUMENT;
+ *frontier=0;*relative=0;*detail=0;
+ if((phase==GH_EVENT_MODULE_VERIFY_UNLINK&&(!link->bound||link->module!=module||link->module_job!=module->job))||
+    (phase==GH_EVENT_MODULE_VERIFY_FREE&&link->bound)){*frontier=0x2be8b0;return GH_EVENT_UNSUPPORTED;}
+ if((event->fields.flags&4)||h->event_play.quit_pending||(h->event_quit.started&&!h->event_quit.completed)){
+  *frontier=0x296ef0;return GH_EVENT_UNSUPPORTED;
+ }
+ if(h->event_quit.completed&&(!h->event_quit.started||h->event_quit.event!=event||
+    h->event_quit.components!=&h->event_link.components||h->event_quit.work!=&h->work)){
+  *frontier=0x296ef0;return GH_EVENT_ARGUMENT;
+ }
+ if(h->event_timing.allocation.pointer||h->event_timing.components){*frontier=0x5578;*relative=1;return GH_EVENT_UNSUPPORTED;}
+ if(!event_actor_owners_released(h)||
+    (h->event_actor_create.bindings.components&&!h->event_actor_release.complete)||
+    ((h->event_actor_play.initialized||h->event_actor_play.active)&&!h->event_actor_release.complete)){
+  *frontier=0x297ad0;return GH_EVENT_UNSUPPORTED;
+ }
+ if(h->game_init.active_camera==&h->event_camera.identity||h->event_camera.motion.bytes||
+    (h->event_camera_quit.stage&&h->event_camera_quit.stage<4)){
+  *frontier=0x4d50;*relative=1;return GH_EVENT_UNSUPPORTED;
+ }
+ if(h->event_data.components||h->event_data.bound||h->event_data.data||
+    h->event_effect_play.data||h->event_effect_play.esp||h->event_effect_play.emitters||
+    (h->event_effect_quit.play&&!h->event_effect_quit.completed)||
+    h->event_light_filter.components||h->event_light_filter.data||h->event_additional_light.link||
+    h->event_additional_light.data||h->event_scr_light.data||h->event_message_play.data){
+  *frontier=h->event_quit.completed?0x2974f0:0x296ef0;return GH_EVENT_UNSUPPORTED;
+ }
+ if(h->event_play.components&&!h->event_quit.completed){*frontier=0x296ef0;return GH_EVENT_UNSUPPORTED;}
+ gh_game_effects *effects=h->event_effect_play.effects;
+ if(h->services){gh_game_services_scene_view scene;
+  if(gh_game_services_get_scene_view(h->services,&scene)){*frontier=0x5478;*relative=1;return GH_EVENT_CALLEE;}
+  if(effects&&effects!=scene.effects){*frontier=0x5478;*relative=1;return GH_EVENT_ARGUMENT;}effects=scene.effects;
+ }
+ if(effects){
+  if(effects->event_registered_41c||effects->event_data.bytes){*frontier=0x5478;*relative=1;return GH_EVENT_UNSUPPORTED;}
+  const gh_r207_allocation sources[2]={module->allocation,h->event_resource.allocation};
+  const size_t sizes[2]={module->allocated_bytes,h->event_resource.allocated_bytes};
+  for(unsigned i=0;i<2;i++)if(sources[i].pointer){int borrowed=0;
+   gh_effect_status status=gh_effect_create_source_has_live_refs(effects,sources[i].pointer,sizes[i],&borrowed);
+   if(status||borrowed){*frontier=0x30ee08;*detail=status;return status==GH_EFFECT_ARGUMENT?GH_EVENT_CALLEE:GH_EVENT_UNSUPPORTED;}
+  }
+ }
+ return GH_EVENT_OK;
+}
+
+static gh_reset_status soft_reset_event_module(gh_startup_host *h,int *detail,uint32_t *frontier)
+{
+ const gh_event_module_release_bindings bindings={&h->event,&h->event_module,&h->event_link,event_module_quiescent,h};
+ gh_game_event_status status;
+ /* Core's no-allocation path needs no free callback. The host still checks
+  * for active component/camera/effect consumers before resetting the Event. */
+ if(!h->event_module.allocation.pointer&&!h->event_link.bound){int relative=0;
+  status=event_module_quiescent(h,GH_EVENT_MODULE_VERIFY_FREE,&h->event,&h->event_module,&h->event_link,frontier,&relative,detail);
+  h->event_link_relative=relative;
+  if(status){if(!*detail)*detail=(int)status;return status==GH_EVENT_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;}
+ }
+ status=gh_event_module_release_002962f0(&h->event_module_release,&bindings);
+ *detail=h->event_module_release.detail?h->event_module_release.detail:(int)status;
+ *frontier=h->event_module_release.frontier;h->event_link_relative=h->event_module_release.frontier_relative;
+ return !status?GH_RESET_OK:status==GH_EVENT_UNSUPPORTED?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+}
+
 static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned argument,
  int *ready,uint32_t *frontier)
 {
@@ -3158,6 +3245,8 @@ static gh_reset_status soft_reset_service(void *context,uint32_t pc,unsigned arg
  }else if(pc==0x2b4960){
   detail=gh_movie_pool_reinitialize_002b4960(h->movies);
   if(detail)result=detail==GH_MOVIE_BUSY?GH_RESET_UNSUPPORTED:GH_RESET_FAILED;
+ }else if(pc==0x2962f0){
+  result=soft_reset_event_module(h,&detail,frontier);*ready=result==GH_RESET_OK;
  }else if(pc==0x2be818){
   gh_game_services_scene_view scene;
   if(gh_game_services_get_scene_view(h->services,&scene)||!scene.module)result=GH_RESET_FAILED;

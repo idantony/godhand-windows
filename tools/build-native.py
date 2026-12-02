@@ -256,6 +256,7 @@ def main():
         ("game-scene-message-create", "tests/core/test_game_scene_message_create.c", "iso"),
         ("game-event-audio", "tests/core/test_game_event_audio.c", "iso"),
         ("game-event-link", "tests/core/test_game_event_link.c", "iso"),
+        ("startup-event-module-release", "tests/platform/test_startup_event_module_release.c", "iso"),
         ("r100-scripts", "tests/core/test_r100_scripts.c", "iso"),
         ("r100-roof-task", "tests/core/test_r100_roof_task.c", "iso"),
         ("r100-counter-task", "tests/core/test_r100_counter_task.c", "iso"),
