@@ -36,6 +36,7 @@ int main(int argc,char **argv)
     C(gh_id_lookup_002acd78(manager,11,1,&view)==GH_ID_OK);
     memset(manager->pool,0xa5,sizeof(manager->pool));C(gh_id_runtime_create(manager,1,&runtime)==GH_ID_OK);
     C(gh_id_base_initialize_002a9ea0(runtime,&object,11,0,0,0,&ret)==GH_ID_OK && ret==1);
+    int native_live;gh_id_base unrelated={0};C(!gh_id_runtime_base_is_live(runtime,&object,&native_live)&&native_live);C(!gh_id_runtime_base_is_live(runtime,&unrelated,&native_live)&&!native_live);
     C(object.initialized && object.entry_count==67 && object.mode==6 && object.id==0 && object.resource_number==11);
     C(bits(object.vector_a[3])==0x3f800000 && bits(object.vector_a[0])==0 && bits(object.f40)==0x3c23d70a && object.h44==128);
     C(manager->job_count==1 && manager->pool_used==67);

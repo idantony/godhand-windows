@@ -310,3 +310,11 @@ gh_id_error gh_id_pool_compact_002ad108(gh_id_runtime*r,int*original){
  r->manager->job_count=last+1;r->manager->pool_used=(uint32_t)total;for(unsigned i=last+1;i<count;i++)r->jobs[i].active=0;
  *original=1;return GH_ID_OK;
 }
+
+gh_id_error gh_id_runtime_base_is_live(const gh_id_runtime *r,const gh_id_base *base,int *live)
+{
+ if(!runtime_valid(r)||!base||!live)return GH_ID_ARGUMENT;
+ *live=0;
+ for(unsigned i=0;i<JOB_COUNT;i++)if(r->job_owners[i]==base){*live=1;break;}
+ return GH_ID_OK;
+}

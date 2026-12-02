@@ -52,6 +52,11 @@ gh_mc_error gh_memory_card_request_save_icon_write(gh_memory_card *,gh_mc_save_i
 /* pending command executes real filesystem query here; completed=1 reports
  * completed result. With no queued command completed=0. Overlap is BUSY. */
 gh_mc_error gh_memory_card_poll(gh_memory_card *,int *completed,gh_mc_result *);
+/* Read-only native filesystem ownership; no poll/End/abort. Open files and
+ * staged writes can outlive a completed command; borrowed buffers cannot be
+ * inferred from module flags. Endpoint itself may remain allocated. */
+typedef struct {unsigned pending,ended,open_file,staged_write;const void *read_buffer,*write_buffer;} gh_mc_ownership;
+gh_mc_error gh_memory_card_ownership(const gh_memory_card *,gh_mc_ownership *);
 #ifdef __cplusplus
 }
 #endif

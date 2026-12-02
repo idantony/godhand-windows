@@ -371,3 +371,11 @@ gh_mc_error gh_memory_card_poll(gh_memory_card *c,int *done,gh_mc_result *r)
     }
     *done=1;return GH_MC_OK;
 }
+
+gh_mc_error gh_memory_card_ownership(const gh_memory_card *c,gh_mc_ownership *out)
+{
+ if(!c||!out)return GH_MC_ARGUMENT;
+ *out=(gh_mc_ownership){c->command,c->ended,c->save!=NULL,
+  c->write.lock!=NULL||c->write.directory!=NULL||c->write.original!=NULL,c->header,c->write_record};
+ return GH_MC_OK;
+}

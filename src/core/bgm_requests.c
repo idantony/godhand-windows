@@ -878,3 +878,8 @@ gh_bgm_status gh_bgm_requests_warm_controller_prefix(gh_bgm_requests *s)
  if(!gh_bgm_requests_warm_ready(s,s->disc))return fail(s,0x2c9f58,GH_BGM_BUSY);
  s->field44=0;s->current128=-2;s->frontier=0;return GH_BGM_OK;
 }
+gh_bgm_status gh_bgm_requests_heap_owner(const gh_bgm_requests *s,unsigned slot,unsigned part,gh_r207_allocation *out)
+{
+ if(!own(s)||!out||slot>=16||part>=2)return GH_BGM_ARGUMENT;
+ *out=part?s->requests[slot].encoded:s->requests[slot].work;return GH_BGM_OK;
+}

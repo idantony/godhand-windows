@@ -263,6 +263,9 @@ const char *gh_game_services_frontier_module(const gh_game_services *);
  * beforeRootbackend, views beforeassets. Doesnotown/rootruntime,assets,save,
  * borrowedstage or preexistingchildren/textures. Freesowneronlyonsuccess. */
 gh_game_services_status gh_game_services_destroy(gh_game_services *);
+/* Read-only canonical R101 room work, allocated by REL100 through
+ * MemDefalutHeapPtr (754220 after30ECF8). No arena release/mutation. */
+gh_game_services_status gh_game_services_r101_work_owner(const gh_game_services *,gh_r207_allocation *);
 #ifdef __cplusplus
 }
 #endif

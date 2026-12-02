@@ -88,6 +88,9 @@ gh_id_error gh_id_base_set_family_display(gh_id_runtime *,gh_id_base *,int32_t i
  * belong to this base; preserves parent/texture/jitters and invokes no RNG. */
 gh_id_error gh_id_entry_restore_source_002aa2d0(gh_id_base *,gh_id_entry *);
 gh_id_error gh_id_base_restart_anim(gh_id_base *,gh_id_random_u32,void *context);
+/* Read-only lifetime query for ONE canonical Base, not a global empty-UI
+ * requirement. Other retained common/room Base owners may remain active. */
+gh_id_error gh_id_runtime_base_is_live(const gh_id_runtime *,const gh_id_base *,int *live);
 #ifdef __cplusplus
 }
 #endif

@@ -38,6 +38,8 @@ gh_enemy_se_status gh_enemy_se_banks_destroy(gh_enemy_se_banks *);
 int gh_enemy_se_banks_uses_registry(const gh_enemy_se_banks *,const gh_audio_registry *);
 uint32_t gh_enemy_se_frontier(const gh_enemy_se_banks *);
 int gh_enemy_se_detail(const gh_enemy_se_banks *);
+/* Read-only native image/table/sample ownership and original selected pool. */
+gh_enemy_se_status gh_enemy_se_heap_owner(const gh_enemy_se_banks *,int32_t slot,unsigned part,gh_r207_allocation *,uint32_t *original_arena);
 #ifdef __cplusplus
 }
 #endif

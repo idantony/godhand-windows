@@ -20,6 +20,13 @@ void gh_heap_qa_trace_live(const gh_heap *);
  * Zero-size requests and alignment below 16 are rejected host policies. */
 typedef struct {gh_heap *heap;gh_mem_error last_error;} gh_memory_binding;
 gh_mem_error gh_memory_bind(gh_memory_binding *,gh_heap *,gh_r207_memory *out);
+/* Read-only exact membership proof. Every live block must appear ONCE in
+ * expected; NULL entries are ignored. Never frees/reset an arena. Unknown
+ * blocks report BUSY and their actual identity/bytes, missing/foreign aliases
+ * report OWNER. Valid expected blocks from other arenas may remain live. */
+gh_mem_error gh_heap_verify_membership(const gh_heap *,const gh_r207_allocation *expected,size_t count,
+ gh_r207_allocation *unmatched,size_t *unmatched_bytes);
+gh_mem_error gh_heap_allocation_bytes(const gh_heap *,gh_r207_allocation,size_t *);
 #ifdef __cplusplus
 }
 #endif

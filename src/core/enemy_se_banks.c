@@ -55,3 +55,10 @@ uint32_t gh_enemy_se_frontier(const gh_enemy_se_banks*s){return s?s->frontier:0;
 
 int gh_enemy_se_banks_uses_registry(const gh_enemy_se_banks *s,const gh_audio_registry *registry)
 {return valid(s)&&s->b.registry==registry;}
+
+gh_enemy_se_status gh_enemy_se_heap_owner(const gh_enemy_se_banks *s,int32_t id,unsigned part,gh_r207_allocation *out,uint32_t *arena)
+{
+ if(!valid(s)||!out||!arena||part>=3)return GH_ENEMY_SE_ARGUMENT;
+ const enemy_slot *entry=slot((gh_enemy_se_banks *)s,id);if(!entry)return GH_ENEMY_SE_BOUNDS;
+ *out=part==0?entry->image:part==1?entry->tables:entry->samples;*arena=entry->source_heap;return GH_ENEMY_SE_OK;
+}

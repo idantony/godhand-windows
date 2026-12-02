@@ -9549,3 +9549,6 @@ gh_game_services_status gh_game_services_begin_next_room(gh_game_services*s){
  s->case3_stage=0;s->case3_reloaded_player=0;s->frontier_module_code=0;s->frontier=0;s->detail=0;s->status=GH_SERVICES_OK;return GH_SERVICES_OK;
 }
 uint64_t gh_game_services_ui_resource_epoch(const gh_game_services*s){return s?s->ui_resource_epoch:0;}
+
+gh_game_services_status gh_game_services_r101_work_owner(const gh_game_services *s,gh_r207_allocation *out)
+{if(!s||!out)return GH_SERVICES_ARGUMENT;*out=s->r101_work;return GH_SERVICES_OK;}

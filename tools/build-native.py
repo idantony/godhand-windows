@@ -262,6 +262,7 @@ def main():
         ("game-event-link", "tests/core/test_game_event_link.c", "iso"),
         ("startup-event-module-release", "tests/platform/test_startup_event_module_release.c", "iso"),
         ("startup-event-stage2", "tests/platform/test_startup_event_stage2.c", "iso"),
+        ("startup-arena-owners", "tests/platform/test_startup_arena_owners.c", "scratch-iso"),
         ("r100-scripts", "tests/core/test_r100_scripts.c", "iso"),
         ("r100-roof-task", "tests/core/test_r100_roof_task.c", "iso"),
         ("r100-counter-task", "tests/core/test_r100_counter_task.c", "iso"),
@@ -643,6 +644,7 @@ def main():
     # Capture transitive/shared ABI inputs too: a module's public header can
     # borrow a second owner's layout without sharing its source filename.
     source_inputs.update(path.relative_to(PROJECT).as_posix() for path in (PROJECT / "src").rglob("*.h"))
+    source_inputs.update(path.relative_to(PROJECT).as_posix() for path in (PROJECT / "src").rglob("*.inc"))
     for pattern in ("*.h", "*.inc"):
         source_inputs.update(path.relative_to(PROJECT).as_posix() for path in (PROJECT / "tests").rglob(pattern))
     source_inputs.update({"tests/assets/oracle_static_mesh_transform.py",

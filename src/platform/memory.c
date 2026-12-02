@@ -120,3 +120,27 @@ void gh_heap_qa_trace_live(const gh_heap *heap){
     SymSetOptions(old);
 }
 #endif
+gh_mem_error gh_heap_verify_membership(const gh_heap *h,const gh_r207_allocation *expected,size_t count,
+ gh_r207_allocation *unmatched,size_t *bytes)
+{
+ if(!h||(!expected&&count)||!unmatched||!bytes||count>4096)return GH_MEM_ARGUMENT;
+ *unmatched=(gh_r207_allocation){0};*bytes=0;
+ for(size_t i=0;i<count;i++)if(expected[i].pointer){
+  if(expected[i].owner!=h){*unmatched=expected[i];return GH_MEM_OWNER;}
+  for(size_t j=0;j<i;j++)if(expected[j].pointer==expected[i].pointer){*unmatched=expected[i];return GH_MEM_OWNER;}
+  const block *b=h->blocks;while(b&&b->pointer!=expected[i].pointer)b=b->next;
+  if(!b){*unmatched=expected[i];return GH_MEM_OWNER;}
+ }
+ for(const block *b=h->blocks;b;b=b->next){size_t i;
+  for(i=0;i<count;i++)if(expected[i].pointer==b->pointer)break;
+  if(i==count){*unmatched=(gh_r207_allocation){b->pointer,(void *)h};*bytes=b->size;return GH_MEM_BUSY;}
+ }
+ return GH_MEM_OK;
+}
+gh_mem_error gh_heap_allocation_bytes(const gh_heap *h,gh_r207_allocation allocation,size_t *bytes)
+{
+ if(!h||!bytes)return GH_MEM_ARGUMENT;*bytes=0;
+ if(allocation.owner!=h||!allocation.pointer)return GH_MEM_OWNER;
+ for(const block *b=h->blocks;b;b=b->next)if(b->pointer==allocation.pointer){*bytes=b->size;return GH_MEM_OK;}
+ return GH_MEM_OWNER;
+}
