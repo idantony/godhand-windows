@@ -1,3 +1,4 @@
+#include "../src/platform/startup_qa_display_refresh.h"
 /* Developer replay of the native scheduler and packet producers. */
 #include "../tests/platform/startup_cpu_sink.h"
 #include "../src/platform/startup_qa_repeat_square.h"
@@ -126,9 +127,12 @@ struct R102CardProbe {
 static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh_native_input &input,
     uint64_t max_ticks,bool controlled_r003,QAR100PadTape &tape,uint64_t after_victory,bool jump_r105,
     bool walk_r102,bool approach_r102,bool save_r102,bool load_r102,uint64_t load_frames,bool steer_r102,const std::vector<gh_native_gamepad_sample> *raw,gh_qa_title_audio_checkpoint audio_checkpoint,
-    bool ordinary_new_game)
+    bool ordinary_new_game,QADisplayRefresh &refresh)
 {
     if(!configure_cpu_sink(host,&sink,ffmpeg))return fail("consumer setup");
+    if(refresh.mode!=QADisplayRefresh::Disabled&&
+       gh_startup_host_set_display_field_sampler(host,QADisplayRefresh::poll,&refresh)!=GH_HOST_OK)
+        return fail("explicit DWM refresh sampler binding");
     QAPeripheralInput peripheral;
     if(!peripheral.load(&input,std::getenv("GODHAND_QA_PERIPHERAL_INPUT_TAPE"))||
        gh_startup_host_set_peripheral_input(host,QAPeripheralInput::poll,&peripheral)!=GH_HOST_OK)
@@ -457,6 +461,8 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
 
 int main(int argc,char **argv)
 {
+    QADisplayRefresh refresh;
+    if(!refresh.strip(argc,argv))return fail("explicit DWM refresh option/tape validation");
     const bool raw_new_game=(argc==7||argc==10)&&!std::strcmp(argv[5],"--raw-new-game-tape");
     const bool raw_r200=(argc==7||argc==8||argc==10)&&!std::strcmp(argv[5],"--raw-r200-tape");
     const bool raw_input=raw_r200||raw_new_game;
@@ -480,7 +486,7 @@ int main(int argc,char **argv)
     const bool pad_tape=(argc==7||post_victory)&&!std::strcmp(argv[5],"--pad-tape");
     if(argc!=5&&!controlled_r003&&!pad_tape&&!load_r102&&!raw_input){
         std::fprintf(stderr,"Usage: probe-startup-cpu <ISO> <FFmpeg> <profile path> <max ticks> "
-            "[--raw-new-game-tape TAPE [--qa-wait-title-finite-audio TICK ROOM] | --raw-r200-tape TAPE [--qa-wait-title-finite-audio [TICK ROOM]] | --r003-controlled | --r105-jump | --r102-walk | --r102-approach | --r102-save | --r102-title-load [frames | --r102-approach] | --pad-tape CSV [--after-victory-frames N]]\n");
+            "[--qa-refresh-native | --qa-refresh-recorded FILE] [--raw-new-game-tape TAPE [--qa-wait-title-finite-audio TICK ROOM] | --raw-r200-tape TAPE [--qa-wait-title-finite-audio [TICK ROOM]] | --r003-controlled | --r105-jump | --r102-walk | --r102-approach | --r102-save | --r102-title-load [frames | --r102-approach] | --pad-tape CSV [--after-victory-frames N]]\n");
         return 2;
     }
     QAR100PadTape tape;
@@ -537,9 +543,10 @@ int main(int argc,char **argv)
         return fail("controlled R105 exit setup");
     }
     fixture_sink sink={};
-    const int result=replay(host,sink,argv[2],input,max_ticks,controlled_r003,tape,after_victory,jump_r105,
+    int result=replay(host,sink,argv[2],input,max_ticks,controlled_r003,tape,after_victory,jump_r105,
                             walk_r102,approach_r102,save_r102,load_r102,load_frames,steer_new_game||steer_after_load,raw_input?&raw:nullptr,audio_checkpoint,
-                            raw_new_game);
+                            raw_new_game,refresh);
+    if(!refresh.finish())result=fail("unconsumed recorded DWM refresh samples");
     if(gh_startup_host_destroy(host)!=GH_HOST_OK){
         std::fprintf(stderr,"CPU replay host cleanup failed\n");
         if(result==0)return 1;

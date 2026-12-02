@@ -64,6 +64,51 @@ Its optional `--device` performs only a real DWM timing query/short wait; status
 unavailable is reported as unsupported, not successful sampling. Neither test
 starts the game, creates a window, plays audio or proves a warm title transition.
 
+## Explicit CPU replay inputs
+
+The formal `tools/replay-startup-cpu-case.py` runner accepts two mutually
+exclusive options. Without either, CPU QA does not install a sampler and retains
+the existing missing-sample boundary. The choice is never inherited from the
+reference launch.
+
+- `--qa-refresh-native`: query the real local desktop DWM provider at each actual
+  host field-latch call. This creates no window and requests no focus or graphic
+  presentation. It is a **new local measurement**, not the display timing of an
+  older controller recording. Unavailable DWM, timeout or invalid progression
+  does not create a replacement sample.
+- `--qa-refresh-recorded FILE`: consume an explicit recorded-DWM tape in ordinal,
+  host-tick and inter-mode order. No real DWM query runs in this mode. Missing,
+  extra, wrong-context or invalid rows fail verification. Original refresh and
+  qpcVBlank values are retained; no frame number, elapsed QPC or counter editing
+  supplies a different phase.
+
+To compare the two possible native field mappings, select actual even/odd
+observations from a native provider log (or a previous successful
+`QA_DISPLAY_REFRESH_SAMPLE` with source1). For each alternative, create a fresh
+tape, binding it explicitly to the call tick and inter-mode under test:
+
+```powershell
+python -B tools/prepare-display-field-tape.py --source REAL_DWM_LOG --destination phase0.txt --tick ACTUAL_CALL_TICK --inter-mode 1 --phase 0
+python -B tools/prepare-display-field-tape.py --source REAL_DWM_LOG --destination phase1.txt --tick ACTUAL_CALL_TICK --inter-mode 1 --phase 1
+```
+
+The helper selects an existing matching observation; it cannot flip its counter
+or manufacture a missing phase. Its receipt preserves the donor path/hash and
+sample. The target context is an explicit **new QA binding**, not a claim that
+the historical pad tape recorded that sample. The tape header contains
+`GODHAND_DWM_FIELD_TAPE_V1 SOURCE_LOG_SHA256`; each decimal row contains ordinal,
+tick, inter-mode, refresh-before, refresh-after, qpcVBlank-before, qpcVBlank-after,
+rate numerator and denominator. Direct probe flags must be at the command tail.
+
+`launch.json` records the chosen mode/source/tape hash and planned contexts.
+`QA_DISPLAY_REFRESH_SAMPLE` records actual consumption and full source counters;
+`NATIVE_DISPLAY_FIELD_LATCH` records the independent host `Work+214` readback.
+The runner checks both records field-for-field, the resulting bit and the final
+planned/consumed count, writing them to `verification.json`. A live request that
+never reaches a latch reports `not-reached`, not successful measurement. These
+checks do not establish PS2 CSR phase, window-output vblank, presentation or any
+new gameplay coverage.
+
 Official API contracts:
 - https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmgetcompositiontiminginfo
 - https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ns-dwmapi-dwm_timing_info

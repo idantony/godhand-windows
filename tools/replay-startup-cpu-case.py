@@ -22,6 +22,9 @@ SOUND_EXIT_SPEC = importlib.util.spec_from_file_location(
     'replay_sound_exit_schedule', Path(__file__).with_name('sound_exit_schedule.py'))
 sound_exit_schedule = importlib.util.module_from_spec(SOUND_EXIT_SPEC)
 SOUND_EXIT_SPEC.loader.exec_module(sound_exit_schedule)
+DISPLAY_FIELD_SPEC = importlib.util.spec_from_file_location('replay_display_field', Path(__file__).with_name('display_field_schedule.py'))
+display_field = importlib.util.module_from_spec(DISPLAY_FIELD_SPEC)
+DISPLAY_FIELD_SPEC.loader.exec_module(display_field)
 MOVIE_SPEC = importlib.util.spec_from_file_location('startup_movie_polls', Path(__file__).with_name('movie0_polls.py'))
 movie0 = importlib.util.module_from_spec(MOVIE_SPEC)
 MOVIE_SPEC.loader.exec_module(movie0)
@@ -260,6 +263,9 @@ def _replay(args, peripheral):
     # Test-process protection is applied after schedule/environment filtering.
     environment["GODHAND_TEST_VOLUME_PERCENT"] = "10"
     recorded["test_volume_percent"] = 10
+    refresh_metadata = display_field.prepare(getattr(args, "qa_refresh_native", False),
+        getattr(args, "qa_refresh_recorded", None), trial, cmd)
+    recorded.update(refresh_metadata)
     (trial / "launch.json").write_text(json.dumps(recorded, indent=2) + "\n", encoding="utf-8")
     stderr = trial / "stderr.log"
     check = trial / "comparison.json"
@@ -382,6 +388,7 @@ def _replay(args, peripheral):
     # This runner permits a shorter prefix or an extended/variant route.
     # Every shared sound-exit context must still match the reference.
     summary.update(sound_exit_schedule.verify(trial, sound_exit_metadata, complete=False))
+    summary.update(display_field.verify(trial, refresh_metadata))
     (trial / "verification.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(f"{len(physical_rows)} samples, terminal {output_rows[-1]['frontier']}, exit {status}")
 
@@ -440,6 +447,11 @@ def main():
     parser.add_argument("--peripheral-input-origin", choices=("ordinary-window", "authored-test"))
     parser.add_argument("--peripheral-input-source", type=Path,
                         help="ordinary-window process.json authenticating its observed extra polls")
+    refresh = parser.add_mutually_exclusive_group()
+    refresh.add_argument("--qa-refresh-native", action="store_true",
+                         help="explicit NEW local desktop DWM measurement at each real field-latch call; no window")
+    refresh.add_argument("--qa-refresh-recorded", type=Path,
+                         help="explicit observed DWM sample tape; never inferred/inherited from historical pad input")
     parser.add_argument("--ignore-scene", action="store_true")
     parser.add_argument("--idle-timeout", type=float, default=90)
     parser.add_argument("--heap-origins", action="store_true",

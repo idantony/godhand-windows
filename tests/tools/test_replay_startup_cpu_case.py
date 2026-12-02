@@ -15,6 +15,28 @@ SPEC.loader.exec_module(CASE)
 
 
 class RecordedCaseTests(unittest.TestCase):
+    def test_explicit_refresh_native_is_forwarded_and_verified(self):
+        self.args.qa_refresh_native = True
+        with patch.object(CASE.display_field, 'verify', return_value={'display_refresh': {'status': 'fixture-verified'}}) as verify:
+            CASE.replay(self.args)
+        launch = json.loads((self.args.destination / 'launch.json').read_bytes())
+        proof = json.loads((self.args.destination / 'verification.json').read_bytes())
+        self.assertEqual(launch['argv'][-1], '--qa-refresh-native')
+        self.assertEqual(launch['display_refresh']['mode'], 'native-dwm')
+        self.assertEqual(proof['display_refresh']['status'], 'fixture-verified')
+        self.assertEqual(verify.call_args.args[1]['display_refresh']['mode'], 'native-dwm')
+
+    def test_explicit_refresh_recorded_is_copied_and_forwarded(self):
+        tape = self.root / 'field.txt'
+        tape.write_text('GODHAND_DWM_FIELD_TAPE_V1 ' + 'a' * 64 + '\n0 3 1 6 8 1560192477110 1560192643776 10000000 55556\n')
+        self.args.qa_refresh_recorded = tape
+        with patch.object(CASE.display_field, 'verify', return_value={}):
+            CASE.replay(self.args)
+        launch = json.loads((self.args.destination / 'launch.json').read_bytes())
+        self.assertEqual(launch['argv'][-2], '--qa-refresh-recorded')
+        self.assertEqual(Path(launch['argv'][-1]).read_bytes(), tape.read_bytes())
+        self.assertEqual(launch['display_refresh']['planned'][0]['tick'], 3)
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
