@@ -5479,7 +5479,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
             puts("PASS actual released formation dep202/203 melee selector, canonical row/shape2/power/kind/default cue, exactly oneMT");
             CHECK(!verify_released_formation_effect(disc,room_bundle,entry,&player,navigation,&opacity,effect_bind,elf,elf_size));
-            CHECK(!verify_released_formation_take(b,entry,&player,&tail,&lb,&ledger,elf,elf_size));
+            CHECK(!verify_released_formation_take(b,entry,&player,&tail,&lb,&ledger,elf,elf_size,navigation,&opacity));
         }
         if(stamp==4){
             /* Corrected replay: active AT02 EM02 has released home_mode0

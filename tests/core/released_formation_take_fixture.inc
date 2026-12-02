@@ -1,9 +1,11 @@
 /* A real factory receiver and native PL00 Give -> collision ledger -> Take. */
 static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_enemy_actor *enemy,
  gh_game_title_player *player,gh_game_player_init_tail *tail,
- const gh_hitarea_frame_bindings *lb,gh_hitarea_frame *ledger,const uint8_t *elf,size_t elf_size)
+ const gh_hitarea_frame_bindings *lb,gh_hitarea_frame *ledger,const uint8_t *elf,size_t elf_size,
+ const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity)
 {
  gh_game_init_state *init=enemy->entry.b.init;uint8_t *p=enemy->entry.object.view.bytes,*pl=player->view.bytes;
+ const gh_actor_motion saved_motion=enemy->motion.motion;
  gh_hitarea_object *body=&enemy->hitareas.units[0];uint32_t pc=0;
  uint8_t saved[0x1978],saved_player[GH_TITLE_PLAYER_BYTES],saved_body[0x70],heat[sizeof(init->heat)];
  memcpy(saved,p,sizeof(saved));memcpy(saved_player,pl,sizeof(saved_player));memcpy(heat,init->heat,sizeof(heat));
@@ -55,8 +57,38 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
  CHECK(!status&&!pc&&hit.phase==5&&hit.effect==0x12);
  const gh_game_mt after=init->random;uint8_t completed[sizeof(saved)];memcpy(completed,p,sizeof(completed));
  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc)&&!memcmp(completed,p,sizeof(completed))&&!memcmp(&after,&init->random,sizeof(after)));
+ /* The just-settled Take enters the original24C0F0 ->24DA80 table. */
+ CHECK((word(p+0x548)>>16)==62&&word(p+0x2f4)==0x0101&&word(p+0x17b4)==12);
+ enemy->motion.motion.b.sound=record_stamp19_attack_sound;enemy->motion.motion.b.sound_context=enemy;
+ memset(p+0x104,0,4);float front[3];memcpy(front,enemy->entry.object.view.alias_f0,12);front[2]+=1;
+ memcpy(player->view.alias_f0,front,12);
+ gh_enemy202_move reaction={0};
+ /* Select the existing no-player-auxiliary fixture domain explicitly. The
+  * complete saved Player, including this guest slot, is restored below. */
+ memset(pl+0x698,0,4);
+ CHECK(!gh_enemy202_move_bind_player_aux_698(&reaction,NULL));
+ CHECK(!gh_enemy202_move_bind_navigation(&reaction,navigation)&&!gh_enemy202_move_bind_opacity(&reaction,opacity));
+ reaction.stage=8;
+ gh_actor_motion_status resumed=gh_enemy202_move_00208be0(&reaction,enemy,&player->view,elf,elf_size);
+ fprintf(stderr,"RELEASED_REACTION dep%X status%d pc%08X row%X phase%u state%08X\n",word(p+0x564),resumed,reaction.frontier,reaction.reaction_resource_offset,reaction.state1_phase,word(p+0x2f4));
+ CHECK(!resumed&&reaction.pending_ai_pc==0x24da80&&
+   (reaction.reaction_resource_offset==0x784||reaction.reaction_resource_offset==0x78c)&&p[0x2f6]==1);
+ gh_game_mt reaction_mt=after;uint32_t clip_draw,delay_draw,short_draw;
+ CHECK(!gh_game_mt_next_0030f348(&reaction_mt,&clip_draw)&&!gh_game_mt_next_0030f348(&reaction_mt,&delay_draw)&&
+   !gh_game_mt_next_0030f348(&reaction_mt,&short_draw));
+ CHECK(reaction.reaction_resource_offset==0x784+(clip_draw&1u)*8u&&!memcmp(&reaction_mt,&init->random,sizeof(reaction_mt)));
+ for(unsigned frame=0;frame<80&&p[0x2f4]==1;++frame){
+  reaction=(gh_enemy202_move){0};
+  CHECK(!gh_enemy202_move_bind_player_aux_698(&reaction,NULL));
+  CHECK(!gh_enemy202_move_bind_navigation(&reaction,navigation)&&!gh_enemy202_move_bind_opacity(&reaction,opacity));
+  reaction.stage=8;
+  resumed=gh_enemy202_move_00208be0(&reaction,enemy,&player->view,elf,elf_size);
+  if(resumed)fprintf(stderr,"RELEASED_RECOVERY dep%X frame%u status%d pc%08X state%08X phase%u\n",word(p+0x564),frame,resumed,reaction.frontier,word(p+0x2f4),reaction.state1_phase);
+  CHECK(!resumed&&(word(p+0x548)>>16)==62);
+ }
+ CHECK(!p[0x2f4]&&(word(p+0x548)>>16)==62);
  for(unsigned i=0;i<5;++i){memcpy(tail->give_objects[i].bytes,gives[i],tail->give_objects[i].size);memcpy(shapes[i].record,geometry[i],sizeof(geometry[i]));}
- memcpy(p,saved,sizeof(saved));memcpy(pl,saved_player,sizeof(saved_player));memcpy(body->bytes,saved_body,body->size);memcpy(init->heat,heat,sizeof(heat));init->random=random;
- puts("PASS released canonical formation real PL00 skill29 Give12/12 -> Take, 9 rejected identities/payloads retry without HP/state/MT, idempotent hit");
+ memcpy(p,saved,sizeof(saved));memcpy(pl,saved_player,sizeof(saved_player));memcpy(body->bytes,saved_body,body->size);memcpy(init->heat,heat,sizeof(heat));init->random=random;enemy->motion.motion=saved_motion;
+ puts("PASS released canonical formation real PL00 skill29 Give12/12 -> Take, 9 rejected identities/payloads retry without HP/state/MT, idempotent hit, original clip+delay+short-wait draws and recoil -> live decision");
  return 0;
 }

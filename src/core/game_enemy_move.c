@@ -2245,6 +2245,7 @@ static int registered_scenery_6b_recovery(const gh_enemy202_move *,const uint8_t
 
 static int registered_motion(const gh_enemy_move_actor *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
+static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
 
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
@@ -3405,7 +3406,7 @@ static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,fl
     const int released=registered_released_formation_owner(s,p)&&!p[0x2f7]&&
         ((half(p+0x2f4)==0&&p[0x2f6]<=2)||(half(p+0x2f4)==0x600&&p[0x2f6]<=1));
     return isfinite(distance)&&distance>=0&&distance<=144.0f&&
-        (released||(word(p+0x564)==0x203&&((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
+        (released||registered_released_triangle_reaction(s,p)||(word(p+0x564)==0x203&&((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
          (room==0x101&&stamp==13&&p[0x1650]==0)||r103_arena_em03(&s->enemy->entry)||
          r102_em03_stamp8(s->enemy->b.entry.work,p))));
 }
@@ -13777,6 +13778,12 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
     return GH_ACTOR_MOTION_OK;
 }
 
+static int registered_released_triangle_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->enemy&&registered_released_formation_owner(s,p)&&positive_hp(p)&&
+        p[0x2f4]==1&&p[0x2f5]==1&&p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==12;
+}
+
 static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *runtime=&s->runtime;
@@ -13794,10 +13801,10 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int boss_square=arena_boss&&!triangle;
     const int boss_triangle=arena_boss&&triangle;
     const int r104=gh_enemy203_is_r104_entry(&owner->request,work->room);
-    const int opening_triangle=work->room==0x100&&
+    const int opening_triangle=registered_released_triangle_reaction(s,p)||(work->room==0x100&&
         ((stamp==19&&dependency==0x203)||((stamp==8||stamp==20)&&dependency==0x200)||
          r100_at2_formation(work,p)||r100_at2_enemy(work,p)||r100_at3_enemy(work,p)||
-         r100_west_em03_patrol(work,p)||r100_west_em00_patrol(work,p)||devil);
+         r100_west_em03_patrol(work,p)||r100_west_em00_patrol(work,p)||devil));
     const int arena_em0a=r103_arena_em0a(owner);
     const int gate_em0a_reaction=triangle&&r102_gate_em0a(work,p);
     const int gate_rear=gate_em0a_reaction&&r102_gate_rear_reaction(s,p);
@@ -15915,7 +15922,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
          * state 01/00. Its dependency 203 takes the ordinary 774/77C rows. */
         const int stamp19=dependency==0x203&&half(p+0x640)==19&&
             (uint16_t)work->room==0x100;
-        const int west=r100_at2_enemy(work,p)||r100_at2_formation(work,p)||r100_at3_enemy(work,p);
+        const int west=r100_at2_enemy(work,p)||r100_at2_formation(work,p)||r100_at3_enemy(work,p)||
+            registered_released_triangle_reaction(s,p);
         const int stamp20=dependency==0x200&&half(p+0x640)==20&&
             (uint16_t)work->room==0x100;
         const int stamp8=dependency==0x200&&half(p+0x640)==8&&
