@@ -10,9 +10,17 @@ near actor into the far-only helper and rejected distance<=144 at262AA8.
 The same registered authored formation descriptor now retains the existing
 common262AA8 and ordinary212670 continuation after home release. The added
 permission requires canonical EMS/model/resource/work ownership, EM02/203,
-matching appearance2, home_mode0, phase2/variant0 and no raw/typed held or room
+matching appearance2, home_mode0, idle phase2/variant0 and no raw/typed held or room
 weapon. There is no room or actor stamp condition. Other formats retain their
 old boundaries; this change does not rewrite near checks or attack selection.
+
+That first replay selected original0600 and reached the next213710 owner guard.
+The same canonical descriptor also owns this existing approach Move: dep203
+selects MD2 row660/664, releases prior SEQ, draws one MT word for120..179,
+sets hold90 and uses the existing turn/root-motion/common checks. The added
+format admits0600 phase0/1 variant0 and reuses its near checks; no new motion
+or chooser is introduced. The real factory fixture verifies the selected pair,
+one MT, hold90->89 and the subsequent original home-range return13/mode6.
 
 The actual factory fixture uses the entered stamp5 as a concrete instance,
 selects the original early escape through the shared near helper, and checks
