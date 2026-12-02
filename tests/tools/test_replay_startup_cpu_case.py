@@ -66,6 +66,35 @@ class RecordedCaseTests(unittest.TestCase):
                 self.assertEqual(os.environ.get('GODHAND_TEST_VOLUME_PERCENT'), value)
             self.assertEqual(json.loads((self.args.destination/'launch.json').read_text())['test_volume_percent'], 10)
 
+    def test_window_cadence_requires_a_matching_host_observation(self):
+        self.args.window_cadence = True
+        for label, seconds, accepted in [('complete', .11, True), ('too-fast', .002, False)]:
+            self.args.destination = self.root / label
+            observation = dict(numerator=30000, denominator=1001, ticks=3, seconds=seconds)
+            program = self.probe_text.replace('sys.exit(4)',
+                    'assert __import__("os").environ["GODHAND_QA_CPU_WINDOW_CADENCE"] == "1"\n'
+                    + f"print('QA_CPU_WINDOW_CADENCE '+json.dumps({observation!r}), file=sys.stderr)\nsys.exit(4)")
+            self.program.write_text(program)
+            if accepted:
+                CASE.replay(self.args)
+                receipt = json.loads((self.args.destination / 'verification.json').read_text())
+                self.assertEqual(receipt['window_cadence'], observation)
+            else:
+                with self.assertRaisesRegex(ValueError, 'incomplete Windows-cadence'):
+                    CASE.replay(self.args)
+        self.args.destination = self.root / 'old-host'
+        self.program.write_text(self.probe_text)
+        with self.assertRaisesRegex(ValueError, 'did not confirm'):
+            CASE.replay(self.args)
+
+    def test_fast_replay_discards_inherited_pacing(self):
+        self.program.write_text("import os\nassert 'GODHAND_QA_CPU_WINDOW_CADENCE' not in os.environ\n"
+                                + self.probe_text)
+        with patch.dict(os.environ, {'GODHAND_QA_CPU_WINDOW_CADENCE': '1'}):
+            CASE.replay(self.args)
+        receipt = json.loads((self.args.destination / 'verification.json').read_text())
+        self.assertNotIn('window_cadence', receipt)
+
     def test_segments_preserve_prefix_tail_and_all_raw_fields(self):
         original = CASE.tape_samples(self.tape)
         rows, end = CASE.segment_samples(original, 1, {"segments": [

@@ -26,6 +26,7 @@
 extern "C" {
 #endif
 typedef struct gh_startup_host gh_startup_host;
+enum { GH_STARTUP_RATE_NUMERATOR = 30000, GH_STARTUP_RATE_DENOMINATOR = 1001 };
 typedef gh_id_error (*gh_host_mc_frame_begin)(void *);
 typedef gh_id_error (*gh_host_fade_consumer)(void *,const gh_fade_draw *);
 typedef struct {

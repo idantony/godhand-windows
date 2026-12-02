@@ -15,6 +15,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 static int fail(const char *operation)
@@ -136,6 +137,12 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     gh_startup_snapshot snapshot={};
     if(gh_startup_host_snapshot(host,&snapshot)!=GH_HOST_OK)return fail("initial snapshot");
     const auto started=std::chrono::steady_clock::now();
+    const char *pace_setting=std::getenv("GODHAND_QA_CPU_WINDOW_CADENCE");
+    if(pace_setting&&std::strcmp(pace_setting,"1")!=0)return fail("unknown CPU cadence");
+    const bool window_cadence=pace_setting!=nullptr;
+    using WindowTick=std::chrono::duration<int,std::ratio<GH_STARTUP_RATE_DENOMINATOR,GH_STARTUP_RATE_NUMERATOR>>;
+    const auto period=std::chrono::duration_cast<std::chrono::steady_clock::duration>(WindowTick{1});
+    auto next_tick=started;
     uint64_t completed_frames=0,r003_handoff=0,r003_frames=0;
     uint64_t post_victory_frames=0;
     uint64_t r102_first_tick=0,r102_frames=0;
@@ -252,10 +259,20 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
                 }
             }
         }
-        // Let the real asynchronous video decoder produce Movie0's next frame.
-        if(sink.movie&&!snapshot.movie_video.complete)Sleep(15);
+        if(window_cadence){
+            next_tick+=period;
+            const auto now=std::chrono::steady_clock::now();
+            if(now>next_tick+4*period)next_tick=now;
+            std::this_thread::sleep_until(next_tick);
+        }else if(sink.movie&&!snapshot.movie_video.complete){
+            Sleep(15);
+        }
     }
     const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count();
+    if(window_cadence)std::fprintf(stderr,
+        "QA_CPU_WINDOW_CADENCE {\"numerator\":%u,\"denominator\":%u,\"ticks\":%llu,\"seconds\":%.6f}\n",
+        (unsigned)GH_STARTUP_RATE_NUMERATOR,(unsigned)GH_STARTUP_RATE_DENOMINATOR,
+        (unsigned long long)snapshot.ticks,seconds);
     combat.report();
     tape.report("CPU_R100_PAD_TAPE");
     walk.report("CPU_R102_WALK",r102_frames);

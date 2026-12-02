@@ -1307,7 +1307,7 @@ static int run_native_application(int argc,char **argv)
             host_error=gh_startup_host_set_continuation(app.host,&config);
             if(host_error!=GH_HOST_OK)break;
         }
-        if(!gh_frame_clock_init(&clock,30000,1001))break;
+        if(!gh_frame_clock_init(&clock,GH_STARTUP_RATE_NUMERATOR,GH_STARTUP_RATE_DENOMINATOR))break;
         host_error=gh_startup_host_snapshot(app.host,&app.snapshot);if(host_error!=GH_HOST_OK)break;
         for(;;){
             gh_native_input_snapshot input={};app.window_error=gh_window_poll_device(app.window,app.snapshot.work,&input);

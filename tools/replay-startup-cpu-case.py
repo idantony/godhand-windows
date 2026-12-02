@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import re
 from pathlib import Path
@@ -189,6 +190,10 @@ def replay(args):
     if generated is not None and args.tick_cap is None:
         cmd[4] = str(segment_end)
     environment = os.environ.copy()
+    window_cadence = getattr(args, "window_cadence", False)
+    environment.pop("GODHAND_QA_CPU_WINDOW_CADENCE", None)
+    if window_cadence:
+        environment["GODHAND_QA_CPU_WINDOW_CADENCE"] = "1"
     variable = "GODHAND_QA_MOVIE0_POLL_SCHEDULE"
     environment.pop(variable, None)
     if polls:
@@ -209,6 +214,8 @@ def replay(args):
     sound_exit_metadata = sound_exit_schedule.prepare(
         ref, trial, launch, environment, through_tick=sound_exit_through, extend=True)
     recorded.update(sound_exit_metadata)
+    if window_cadence:
+        recorded["window_cadence_requested"] = True
     # Test-process protection is applied after schedule/environment filtering.
     environment["GODHAND_TEST_VOLUME_PERCENT"] = "10"
     recorded["test_volume_percent"] = 10
@@ -233,6 +240,7 @@ def replay(args):
         raise ValueError(f"unexpected CPU exit {status}, see {stderr}")
     output_rows = []
     physical_rows = []
+    cadence_reports = []
     order = watch.PairOrder()
     stop_records = []
     inventory = inventory_module.InventoryObserver()
@@ -257,6 +265,8 @@ def replay(args):
                      "QA_ROOM_SETUP_STOP ", "QA_SAVED_ITEM_SPAWN_STOP ")):
                 tag, payload = line.split(" ", 1)
                 stop_records.append((tag, json.loads(payload)))
+            if line.startswith("QA_CPU_WINDOW_CADENCE "):
+                cadence_reports.append(json.loads(line.split(" ", 1)[1]))
             inventory.line(line)
     if (len(physical_rows) != len(output_rows) or
             physical_rows != tape_rows[:len(physical_rows)] or
@@ -271,6 +281,15 @@ def replay(args):
                "trace_sha256": digest(stderr), "comparison_sha256": digest(check),
                "card_files_unchanged": len(expected)}
     summary['inventory'] = inventory.finish()
+    if window_cadence:
+        if len(cadence_reports) != 1:
+            raise ValueError("the executable did not confirm the requested Windows cadence")
+        pace = cadence_reports[0]
+        if ((pace["numerator"], pace["denominator"], pace["ticks"]) != (30000, 1001, len(physical_rows))
+                or not math.isfinite(pace["seconds"])
+                or pace["seconds"] < (pace["ticks"] - 1) * pace["denominator"] / pace["numerator"]):
+            raise ValueError("incomplete Windows-cadence observation")
+        summary["window_cadence"] = pace
     if match_movie:
         if measured is None:
             summary["movie_read_timing"] = {"status": "not-recorded"}
@@ -312,6 +331,8 @@ def main():
                              "presses buttons on segment frames 0,N,2N. Cap defaults to segment end.")
     parser.add_argument("--ignore-scene", action="store_true")
     parser.add_argument("--idle-timeout", type=float, default=90)
+    parser.add_argument("--window-cadence", action="store_true",
+                        help="pace CPU ticks at the ordinary Windows frame rate for real audio callbacks")
     args = parser.parse_args()
     if args.tick_cap is not None and args.tick_cap < args.through_tick:
         parser.error("tick cap must cover the comparison window")
