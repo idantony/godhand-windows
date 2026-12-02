@@ -2258,7 +2258,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
         if ((!verified_motion&&(!r104_punch||r104_recovery||r104_braced)) || p[0x2f4] || p[0x2f7] || !rank)
-            return stop(frontier, 0x20a4e8);
+            return guarded_damage_stop(frontier, 0x20a4e8, "amplified_motion", __func__,
+                __LINE__, call, &enemy->entry, body, source, player, rank);
         /* 20A4CC adds a separate Heat gain before switching on the hit kind. */
         gh_actor_motion_status status = gain_heat_002a9978(&enemy->entry.b, rank == 5 ? 1.0f : 4.0f, frontier);
         if (status) return status;
