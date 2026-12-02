@@ -7218,6 +7218,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     gh_scene_nearcheck navigation={0};
     CHECK(!gh_bundle_find(&room_bundle,"PFD",0,&pfd) &&
         !gh_scene_nearcheck_bind_0031c1d0(&navigation,&pfd));
+    if(!attack_effect)CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,19,0,0,0x49,0x3f800000,0,100));
     CHECK(!first_punch(disc,&room_bundle,elf,elf_size,&bindings,owner,&first_live,&second_live,&selector1_live,&stamp10,&stamp11,selector1_other,&weapon_live,
         &room,&navigation,&effect_bind,&light,&impact,attack_effect));
     gh_scene_nearcheck_release(&navigation);
