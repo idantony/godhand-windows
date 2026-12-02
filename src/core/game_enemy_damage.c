@@ -52,7 +52,9 @@ static gh_actor_motion_status guarded_damage_stop(uint32_t *frontier,uint32_t pc
         .room=entry->b.work?entry->b.work->room:0,
         .work_clock=entry->b.work?word((const uint8_t *)entry->b.work+0x210):0,
         .work_known=entry->b.work!=NULL,.contact=body->bytes,.contact_size=body->size,
-        .heat_known=entry->b.init!=NULL,.heat_active=entry->b.init?entry->b.init->heat[0x10]:0};
+        .heat_known=entry->b.init!=NULL,.heat_active=entry->b.init?entry->b.init->heat[0x10]:0,
+        .call_effect_known=1,.call_effect=call->effect,.manager_known=entry->b.init!=NULL,
+        .manager=entry->b.init?word(entry->b.init->enemies+0x514):0};
     /* Keep the existing QA source location at the actual rejected guard. */
 #ifdef GH_NATIVE_STARTUP_QA
     const gh_actor_motion_status status=damage_stop_at(frontier,pc,function,line);

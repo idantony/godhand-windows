@@ -12,6 +12,7 @@ int main(int argc,char **argv)
     PUT(receiver_bytes,0x564,uint32_t,0x203);
     PUT(receiver_bytes,0x54a,uint16_t,31);
     PUT(receiver_bytes,0x17bd,uint8_t,1);
+    PUT(receiver_bytes,0x560,uint32_t,0x11223344);
     PUT(receiver_bytes,0xb0,uint32_t,0x3f800000);
     PUT(player_bytes,0x2fe,uint16_t,0x100);
     PUT(player_bytes,0x2f4,uint32_t,0x00010b00);
@@ -27,13 +28,14 @@ int main(int argc,char **argv)
     gh_title_player_view player={.bytes=player_bytes,.size=sizeof(player_bytes),.alias_f0=player_bytes+0xb0};
     gh_native_frontier_summary record={.guard="direct_player_hit.rank_or_mode",.function="direct_player_hit",
         .file="game_enemy_damage.c",.line=1463,.stage=3,.rank=1,.status=4,.frontier=0x20a7e0,
-        .receiver_handle=253,.receiver_handle_known=1,.room=0x100,.work_clock=1855,.work_known=1,
+        .receiver_handle=253,.receiver_handle_known=1,.call_effect_known=1,.call_effect=0x12,
+        .manager_known=1,.manager=0,.room=0x100,.work_clock=1855,.work_known=1,
         .receiver=&receiver,.source=&player,.player=&player,.contact=contact,.contact_size=sizeof(contact)};
     if(!strcmp(argv[1],"reaction"))record.guard="gh_enemy202_hit.reaction_state";
     if(!strcmp(argv[1],"escaped"))record.guard="guard\"with\\quote";
     if(!strcmp(argv[1],"short")){
         receiver.size=0x2f5;receiver.alias_f0=NULL;record.receiver_handle_known=0;
-        record.work_known=0;record.contact_size=0;
+        record.work_known=0;record.contact_size=0;record.call_effect_known=record.manager_known=0;
     }
     if(!strcmp(argv[1],"unknown"))record.receiver=record.source=record.player=NULL;
     if(!strcmp(argv[1],"success"))record.frontier=0;
