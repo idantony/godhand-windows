@@ -1,6 +1,15 @@
 #include "game_prepare.h"
+#include "room_save_reset.h"
 #include <string.h>
 static void zero16(uint8_t *p){p[0]=p[1]=0;}
+void gh_room_save_system_init_002beb80(gh_game_prepare *storage)
+{
+ /* cRoomSave_systemInit in the pinned source clears the seven saved pages,
+  * the spare page and the current page pointer. The page index survives. */
+ memset(storage->fields+0x1660,0,0x9c30);
+ memset(storage->fields+8,0,0x1650);
+ memset(storage->fields,0,4);
+}
 gh_init_status gh_game_stage_clear_002bf8c8(gh_game_prepare *s,gh_core_save_view save,int16_t room){
  if(!s||(!save.bytes&&save.size)||(save.bytes&&save.size<GH_CORE_SAVE_BYTES))return GH_INIT_ARGUMENT;
  /* Original CoreSave1F9B10, in original call order. */
@@ -12,8 +21,7 @@ gh_init_status gh_game_stage_clear_002bf8c8(gh_game_prepare *s,gh_core_save_view
  }
  s->global_0061a994=0; /*2D9D48(61A990,0) writes+4 only*/
  if(room!=0x20&&save.bytes)memcpy(save.bytes+0x84,save.bytes+0x80,4); /*1FAC80/1FAC98*/
- /*2BEB80 clears two distinct ranges, preserving+4word and1658..165Fgap. */
- memset(s->fields+0x1660,0,0x9c30);memset(s->fields+8,0,0x1650);memset(s->fields,0,4);
+ gh_room_save_system_init_002beb80(s);
  return GH_INIT_OK;
 }
 

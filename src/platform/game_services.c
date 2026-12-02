@@ -3,6 +3,7 @@
 #include "../core/game_player_square_frame.h"
 #include "../core/game_player_attack_hitarea.h"
 #include "../core/game_enemy_move.h"
+#include "../core/room_save_reset.h"
 #include "game_services.h"
 #include "../core/game_effects_frame.h"
 #include "../core/game_enemy_2ad.h"
@@ -914,6 +915,7 @@ static gh_scene_status room_results_move(void *context,uint32_t *frontier)
    if(gh_game_stage_clear_002bf8c8(&s->prepare,s->b.save,s->b.work->room)){
     *frontier=0x2bf8c8;return GH_SCENE_UNSUPPORTED;
    }
+   gh_room_state_forget_page(&s->room_state);
    w32(save+0xb8c,u32(save+0xb8c)|1u);
    s->results_phase=1;
   }
@@ -6130,6 +6132,7 @@ gh_game_services_status gh_game_services_state2(gh_game_services*s){
  if(!s||s->b.loop->game_state[0]!=2)return GH_SERVICES_ARGUMENT;
  gh_init_status e=gh_game_prepare_002a5d40(&s->prepare,s->b.save,s->b.work->room,&s->b.loop->game_state[0]);
  if(e)return fail(s,GH_SERVICES_ASSET,0x2a5d40,e);
+ gh_room_state_forget_page(&s->room_state);
  /* Native continuation cursor belongs to one original case3 invocation.
   * The canonical services/owners persist when state2 prepares another room. */
  s->case3_stage=0;s->case3_reloaded_player=0;s->frontier_module_code=0;

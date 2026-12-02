@@ -8,6 +8,41 @@ static void load_bytes(gh_startup_host *h,const char *name,gh_r207_allocation *o
  uint32_t job=gh_dvd_read_alloc_sized(&h->dvd,name,out,h->heap,0,size,0,0);C(job);
  for(unsigned i=0;i<8&&gh_dvd_check(&h->dvd,job);i++)C(!gh_dvd_pump(&h->dvd));C(!gh_dvd_check(&h->dvd,job));
 }
+static void check_warm_save_owners(gh_startup_host *h,gh_game_services_scene_view *scene)
+{
+ gh_game_prepare *prepare=scene->prepare;
+ gh_room_state *room=scene->room_state;
+ memset(prepare,0xa5,sizeof(*prepare));
+ C(!gh_room_state_select_002bebc8(prepare,0x102,0,room));
+ const gh_room_record *record=room->record;
+ const uint32_t handle=room->native_handle;
+ C(handle&&room->active);
+ uint8_t expected[GH_CORE_SAVE_BYTES];
+ C(!gh_core_save_system_init((gh_core_save_view){expected,sizeof(expected)}));
+ memset(h->save_bytes,0xab,sizeof(h->save_bytes));
+ const gh_screen_fade fade=h->fade;
+ uint32_t debug=0x800,frontier=0;
+ memcpy(h->work.pad590+4,&debug,4);
+ h->warm_root_stage=4; /* The independent test begins after display setup. */
+ C(warm_root_advance(h,&frontier)==GH_RESET_FAILED&&frontier==0x15fd98);
+ C(h->save_bytes[0]==0xab&&room->native_handle==handle);
+ C(!gh_game_children_create(NULL,&h->game_children));
+ C(warm_root_advance(h,&frontier)==GH_RESET_UNSUPPORTED&&frontier==0x201ad0);
+ C(h->warm_root_stage==6&&!memcmp(&fade,&h->fade,sizeof(fade)));
+ C(!memcmp(h->save_bytes,expected,sizeof(expected))&&prepare->global_0061a994==0xa5a5a5a5u);
+ C(!room->active&&!room->native_handle&&!room->size&&room->record==record);
+ for(unsigned i=0;i<sizeof(prepare->fields);i++){
+  uint8_t value=(i>=4&&i<8)||(i>=0x165c&&i<0x1660)?0xa5:0;
+  if(i==0x1658)value=1; /* Selected R102 page index is preserved. */
+  C(prepare->fields[i]==value);
+ }
+ /* A later missing provider must not cause either in-RAM reset to run again. */
+ h->save_bytes[0]=0x7b;prepare->fields[8]=0xb7;
+ C(warm_root_advance(h,&frontier)==GH_RESET_UNSUPPORTED&&frontier==0x201ad0);
+ C(h->save_bytes[0]==0x7b&&prepare->fields[8]==0xb7);
+ gh_game_children_destroy(h->game_children);h->game_children=NULL;
+ memset(h->work.pad590+4,0,4);
+}
 int main(int argc,char **argv){
  C(argc==3);gh_startup_host *h=calloc(1,sizeof(*h));C(h&&!gh_heap_create(64*1024*1024,&h->heap));gh_startup_arena_diagnostic d;
  pass(h,0x754210);pass(h,0x754230);
@@ -55,6 +90,7 @@ int main(int argc,char **argv){
  gh_room_arena_allocation child;C(!gh_room_arena_allocate_002a9538(scene.pools,0x754c10,0,32,16,&child)&&child.pointer);memset(child.pointer,0x5a,32);
  size_t used=gh_heap_used(h->heap);pass(h,0x754210);pass(h,0x754230);C(gh_heap_used(h->heap)==used&&((uint8_t*)child.pointer)[0]==0x5a&&scene.room_pack->allocation.pointer&&scene.pools->arenas[2].live_allocations);
  C(!gh_room_arena_free_002a9680(scene.pools,child)&&!gh_game_room_pools_release(scene.pools)&&!gh_game_room_pack_release(scene.room_pack));
+ check_warm_save_owners(h,&scene);
  C(!gh_game_services_destroy(h->services));h->services=NULL;C(!gh_task_threads_destroy(h->threads));h->threads=NULL;
  /* A real published CORE SES belongs to754210, never754230. No output device. */
  C(!gh_audio_registry_create(&h->audio));gh_r207_allocation ses;uint32_t ses_bytes;load_bytes(h,"se/core.ses",&ses,&ses_bytes);C(!gh_disc_find(h->disc,"se/core.ses",&index)&&!gh_disc_entry_at(h->disc,index,&entry));gh_audio_token token;

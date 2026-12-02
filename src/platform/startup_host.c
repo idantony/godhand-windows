@@ -19,6 +19,7 @@
 #include "../core/game_gate.h"
 #include "../core/game_init.h"
 #include "../core/game_stage.h"
+#include "../core/room_save_reset.h"
 #include "../core/game_children.h"
 #include "../core/frame_state.h"
 #include "../core/sound_scene_tick.h"
@@ -3388,16 +3389,22 @@ static int soft_reset_elapsed_field(gh_startup_host *h)
   (unsigned long long)((uint64_t)(now.QuadPart-start.QuadPart)*1000000/(uint64_t)frequency.QuadPart));
  return 1;
 }
+static gh_reset_status warm_root_print(gh_startup_host *h,uint32_t address,uint32_t *frontier)
+{
+ const uint8_t *text=gh_elf_file_span(h->boot_reference,h->boot_reference_bytes,address,24);
+ const uint8_t *end=text?memchr(text,0,24):NULL;
+ if(!end||memchr(text,'%',(size_t)(end-text))){*frontier=0x3a6a20;return GH_RESET_UNSUPPORTED;}
+ (void)fwrite(text,1,(size_t)(end-text),stdout);
+ return GH_RESET_OK;
+}
+
 /* 30AFA4 returns to 30ACD8, which invokes the outer warm entry. Its work
  * block and filter writes precede the packet reset and the RAM save resets. */
 static gh_reset_status warm_root_advance(gh_startup_host *h,uint32_t *frontier)
 {
  if(h->warm_root_stage==0){
-  const uint8_t *message=gh_elf_file_span(h->boot_reference,h->boot_reference_bytes,0x450518,24);
-  const uint8_t *end=message?memchr(message,0,24):NULL;
-  if(!end||memchr(message,'%',(size_t)(end-message))){*frontier=0x3a6a20;return GH_RESET_UNSUPPORTED;}
-  /* This call has only a literal format string. Its return value is unused. */
-  (void)fwrite(message,1,(size_t)(end-message),stdout);
+  gh_reset_status printed=warm_root_print(h,0x450518,frontier);
+  if(printed)return printed;
   gh_boot_work_system_start_0030b728(&h->work);
   h->warm_root_stage=1;
  }
@@ -3416,7 +3423,37 @@ static gh_reset_status warm_root_advance(gh_startup_host *h,uint32_t *frontier)
   h->warm_root_stage=3;
  }
  /* The supplied ELF's intervening 306D10 returns without writes. */
- *frontier=0x30cf10;return GH_RESET_UNSUPPORTED;
+ if(h->warm_root_stage==3){*frontier=0x30cf10;return GH_RESET_UNSUPPORTED;}
+ if(h->warm_root_stage==4){
+  /* In this image 3077B0 returns its fade argument without modifying it.
+   * Reinitialize the existing subscreen manager in place. */
+  if(gh_game_children_initialize_0015fd98(h->game_children)){
+   *frontier=0x15fd98;return GH_RESET_FAILED;
+  }
+  gh_core_save_view ram={h->save_bytes,sizeof(h->save_bytes)};
+  if(gh_core_save_system_init(ram)){*frontier=0x1f9848;return GH_RESET_FAILED;}
+  h->warm_root_stage=5;
+ }
+ if(h->warm_root_stage==5){
+  gh_game_services_scene_view scene;
+  if(gh_game_services_get_scene_view(h->services,&scene)||!scene.prepare||!scene.room_state){
+   *frontier=0x2beb80;return GH_RESET_FAILED;
+  }
+  gh_room_save_system_init_002beb80(scene.prepare);
+  gh_room_state_forget_page(scene.room_state);
+  h->warm_root_stage=6;
+ }
+ if(h->warm_root_stage==6){
+  uint32_t debug_flags;memcpy(&debug_flags,h->work.pad590+4,sizeof(debug_flags));
+  /* Patched 31C348 returns immediately. The optional debug manager at
+   * 585038 needs a bound owner before its first two bytes can be cleared. */
+  if(debug_flags&0x800u){*frontier=0x201ad0;return GH_RESET_UNSUPPORTED;}
+  gh_reset_status printed=warm_root_print(h,0x450530,frontier);
+  if(printed)return printed;
+  h->warm_root_stage=7;
+ }
+ *frontier=(h->work.flags&0x80000u)?0x2a5998:0x30d358;
+ return GH_RESET_UNSUPPORTED;
 }
 static gh_host_phase soft_reset_advance(gh_startup_host *h)
 {
