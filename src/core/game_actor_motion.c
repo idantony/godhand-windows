@@ -106,17 +106,36 @@ int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *b)
     rd(p+0x17b4)==80&&registered_unarmed_resource(b,0x200,0,0x570);
 }
 
-int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *motion)
+static int bound_resource_rows(const gh_actor_motion *motion,size_t first,size_t last)
 {
  if(!motion||!motion->b.model||motion->b.model->motion_owner!=motion||
     !motion->bound||!motion->complete||!motion->sequence_valid||
-    motion->motion.bytes!=motion->b.resource||motion->motion.size!=motion->b.resource_bytes||
-    !gh_actor_motion_registered_em00_recoil(&motion->b))return 0;
+    !motion->b.resource||motion->b.resource_bytes<last+8||
+    motion->motion.bytes!=motion->b.resource||motion->motion.size!=motion->b.resource_bytes)return 0;
  const uint8_t *resource=motion->b.resource;
- for(size_t row=0x548;row<=0x568;row+=8){
+ for(size_t row=first;row<=last;row+=8){
   if(motion->motion.offset==rd(resource+row)&&motion->sequence_offset==rd(resource+row+4))return 1;
  }
  return 0;
+}
+
+int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *motion)
+{
+ return motion&&gh_actor_motion_registered_em00_recoil(&motion->b)&&
+    bound_resource_rows(motion,0x548,0x568);
+}
+
+int gh_actor_motion_bound_em00_death(const gh_actor_motion *motion)
+{
+ if(!motion||!motion->b.model||!motion->b.model->root.bytes||
+    motion->b.model->root.size<0x17c4)return 0;
+ const uint8_t *p=motion->b.model->root.bytes;
+ const unsigned state=half(p+0x2f4);
+ if((state!=0x0102&&state!=0x0202)||p[0x2f7]||half(p+0x54a)||rd(p+0x17b4)!=80||
+    !registered_unarmed_resource(&motion->b,0x200,0,0x570))return 0;
+ /* The landed clip remains bound until 25ED00 selects the default death row. */
+ if(state==0x0102&&!p[0x2f6]&&bound_resource_rows(motion,0x560,0x568))return 1;
+ return p[0x2f6]<=(state==0x0102?1u:4u)&&bound_resource_rows(motion,0x370,0x388);
 }
 
 int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *b)

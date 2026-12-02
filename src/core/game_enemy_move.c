@@ -3420,9 +3420,12 @@ static int registered_unarmed_destination_owner(const gh_enemy202_move *s,const 
 static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,float distance)
 {
     const unsigned room=s->enemy->b.entry.work->room,stamp=half(p+0x640);
-    const int released=registered_released_formation_owner(s,p)&&!p[0x2f7]&&
-        ((half(p+0x2f4)==0&&p[0x2f6]<=3)||
-         ((half(p+0x2f4)==0x500||half(p+0x2f4)==0x600)&&p[0x2f6]<=1));
+    const unsigned state=half(p+0x2f4);
+    const int walking=!p[0x2f7]&&((state==0&&p[0x2f6]<=3)||
+        ((state==0x500||state==0x600)&&p[0x2f6]<=1));
+    /* 214274 calls the same selector from both chase variants. */
+    const int chasing=s->pending_ai_pc==0x213ea8&&state==0x700&&p[0x2f6]==1&&p[0x2f7]<=1;
+    const int released=(walking||chasing)&&registered_released_formation_owner(s,p);
     return isfinite(distance)&&distance>=0&&distance<=144.0f&&
         (released||registered_unarmed_destination_owner(s,p)||registered_released_triangle_reaction(s,p)||
          (word(p+0x564)==0x203&&((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
@@ -16606,7 +16609,8 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
     const int grenade=r101_arena_em0f(enemy)&&word(p+0x17b4)==50;
     const int em03=gh_enemy203_is_r104_entry(&entry->request,work->room)&&word(p+0x17b4)==80;
     const int r200_stamp0=r200_shockwave_recoil_actor(entry,p)&&!half(p+0x640);
-    const int west=r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80;
+    const int west=(r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80)||
+        gh_actor_motion_bound_em00_death(motion);
     /* Actual 25ED00 default dependency203 keeps276468's mirror bit and
      * selects the original 370/378 or380/388 pair with one irand. */
     const int om307_death=r100_om307_knockdown_death_owner(s,p);
@@ -16850,7 +16854,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             (p[0x2f5]==0||p[0x2f5]==2);
         const int r200=r200_shockwave_recoil_actor(entry,p)&&!stamp&&
             !positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
-        if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!grenade&&!wave4&&!r200&&!(devil&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7]))
+        if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!grenade&&!wave4&&!r200&&
+           !gh_actor_motion_bound_em00_death(motion)&&!(devil&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7]))
             return stop(s,0x25e600,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x6e4)||word(p+0x6e8))return stop(s,0x26a938,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x6ec)||gh_enemy_timers_weapon_kind(runtime->timers))

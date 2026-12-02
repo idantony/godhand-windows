@@ -2895,6 +2895,9 @@ static int enemy_death_cue_profile(const struct voice *v,int16_t bank,int16_t pr
   const int north=root->size>=0x16c8&&w(actor+0x16c4)==6&&actor[0x1650]==5&&
       stamp==11&&dependency==0x203;
   const uint8_t *north_heavy=r100_stamp10_heavy_recoil_voice_actor(v);
+  const gh_actor_motion *motion=v->model->motion_owner;
+  const int registered_knockdown=h(actor+0x2f4)==0x0102&&motion&&motion->b.model==v->model&&
+      gh_actor_motion_bound_em00_death(motion)&&v->requested_bank==bank;
   const int north_knockdown=north_heavy&&h(actor+0x2f4)==0x0102&&
       actor[0x2f6]<=1&&!actor[0x2f7]&&v->requested_bank==bank;
   const int west=room==0x100&&em202&&(west_formation||west_wave||at3||north||north_knockdown)&&
@@ -2928,7 +2931,7 @@ static int enemy_death_cue_profile(const struct voice *v,int16_t bank,int16_t pr
      w(p+36)==0x400&&w(p+40)==0xffff&&!w(p+44)&&
      (!sample||(w(sample)==(program==8?0xd2e0u:0xe360u)&&w(sample+4)==11025&&
                 w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
-  if(!opening&&!r102&&!arena&&!gate_em0a&&!r102_em03&&!boss&&!west&&!side)return 0;
+  if(!opening&&!r102&&!arena&&!gate_em0a&&!r102_em03&&!boss&&!west&&!side&&!registered_knockdown)return 0;
  }else if(!v->combat_profile)return 0;
  if((dependency==0x202||!v->model)&&w(p+24)==0x0064ff38&&h(p+4)==(unsigned)(program-2))
   return w(p+4)==(0x012e0000u|(unsigned)(program-2))&&w(p+8)==0x25f&&

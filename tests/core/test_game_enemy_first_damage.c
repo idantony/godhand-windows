@@ -5506,7 +5506,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         if(stamp==4||stamp==5){
             /* Real AT02 EM02/EM03 can release mode6 to mode0 before 262AA8.
              * Its canonical descriptor still owns the common near checks. */
-            for(unsigned trial=0;trial<10;++trial){
+            for(unsigned trial=0;trial<11;++trial){
                 memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
                 memcpy(actor+0x2f4,&(uint32_t){0x00020000},4);memset(actor+0x16c4,0,4);
                 memcpy(actor+0x16d0,&(uint32_t){0x04200402},4);memcpy(actor+0x16d4,&(uint32_t){0x08000000},4);
@@ -5525,6 +5525,10 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                     memcpy(actor+0x2f4,&(uint32_t){0x00010500},4);
                     memcpy(actor+0x618,&(uint32_t){0x41ded540},4);
                 }
+                if(trial==10){
+                    memcpy(actor+0x2f4,&(uint32_t){0x01010700},4);
+                    memcpy(actor+0x618,&(uint32_t){0x3f8a5579},4);
+                }
                 if(trial==1)entry->entry.published=0;
                 if(trial==2)entry->entry.request.appearance=1;
                 if(trial==3)memcpy(actor+0x6ec,&(uint32_t){1},4);
@@ -5532,6 +5536,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 if(trial==5)actor[0x17c3]=1;
                 frame=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46};
                 if(trial==9){frame.pending_ai_pc=0x2130c8;frame.substate67_stage=188;}
+                if(trial==10){frame.pending_ai_pc=0x213ea8;frame.substate67_stage=209;}
                 CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
                 const gh_actor_motion_status near=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
                 if(!trial||trial>=6){
@@ -7472,6 +7477,17 @@ static int verify_registered_em00_recoil_resource(gh_enemy_ems_live *live)
     CHECK(gh_actor_motion_bound_em00_recoil(motion));
     motion->sequence_offset++;
     CHECK(!gh_actor_motion_bound_em00_recoil(motion));
+    memcpy(p+0x2f4,&(uint32_t){0x0102},4);
+    CHECK(!gh_actor_motion_bound_em00_death(motion));
+    CHECK(!gh_motion_open_mtb3(data,motion->b.resource_bytes,word(data+0x560),&motion->motion));
+    motion->sequence_offset=word(data+0x564);
+    CHECK(gh_actor_motion_bound_em00_death(motion));
+    p[0x2f6]=1;
+    CHECK(!gh_actor_motion_bound_em00_death(motion));
+    CHECK(!gh_motion_open_mtb3(data,motion->b.resource_bytes,word(data+0x370),&motion->motion));
+    motion->sequence_offset=word(data+0x374);
+    CHECK(gh_actor_motion_bound_em00_death(motion));
+    memcpy(p+0x2f4,&(uint32_t){0x0301},4);
     *motion=saved_motion;
     for(unsigned id=4;id<=8;id+=4){
         gh_effect_create_call effect={0};
