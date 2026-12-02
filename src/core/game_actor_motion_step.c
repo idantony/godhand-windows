@@ -1,6 +1,7 @@
 #include "game_actor_motion_step.h"
 #include "game_actor_matrix.h"
 #include "game_actor_sequence.h"
+#include "game_enemy_model.h"
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
@@ -13,6 +14,28 @@ static float add(float a,float b){volatile float x=a+b;return x;}
 static float sub(float a,float b){volatile float x=a-b;return x;}
 static float mul(float a,float b){volatile float x=a*b;return x;}
 static gh_actor_motion_status fail(uint32_t*f,uint32_t a){*f=a;return GH_ACTOR_MOTION_UNSUPPORTED;}
+/* 255EB0 sets434 bit8 before both original samples. The two authored
+ * nonloop clips use the existing complete sample/root-delta path. */
+static int west_leap_sample(const gh_actor_motion *s)
+{
+ const gh_actor_model *m=s->b.model;const gh_title_player_view *root=&m->root;
+ const uint8_t *p=root->bytes,*data=s->b.resource;const size_t n=s->b.resource_bytes;
+ if(!data||n<0x638||!m->parts_ready||m->native_identity!=m||!m->work||m->work!=s->b.work||
+    m->work->room!=0x100||root->size<0x17c4||root->original_vtable214!=0x4479c8||
+    rd(p+0x214)!=0x4479c8||half(p+0x2fe)!=0x202||rd(p+0x564)!=0x203||
+    half(p+0x640)!=19||p[0x1650]||rd(p+0x16c4)||p[0x2f7]||p[0x17c3]||
+    s->flags||s->start_frame_bits||!s->sequence_valid||s->motion.bytes!=data||s->motion.size!=n||s->motion.flags)
+  return 0;
+ size_t row=SIZE_MAX;
+ if(half(p+0x2f4)==0x0a01&&p[0x2f6]==1&&s->blend_frames==3)row=0x628;
+ if(((half(p+0x2f4)==0x0a01&&p[0x2f6]==3)||
+     (half(p+0x2f4)==0x0801&&p[0x2f6]==2))&&!s->blend_frames)row=0x630;
+ if(row==SIZE_MAX||s->motion.offset!=rd(data+row)||s->sequence_offset!=rd(data+row+4))return 0;
+ gh_motion_view clip;gh_bundle_entry md;
+ return !gh_motion_open_mtb3(data,n,s->motion.offset,&clip)&&!clip.flags&&
+    clip.frames==s->motion.frames&&clip.count==s->motion.count&&
+    !gh_enemy_bundle_find(data,n,"MD",1,&md)&&m->script.bytes==md.bytes&&m->script.size==md.size;
+}
 static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const gh_actor_model *model=s->b.model;
  const uint8_t *p=model->root.bytes;
@@ -63,6 +86,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(model->root.size>=0x642&&dependency==0x200&&half(p+0x640)==8&&
     model->work&&(uint16_t)model->work->room==0x100&&p[0x2f4]==2&&p[0x2f5]==3)
   return 0x48u;
+ if(west_leap_sample(s))return 0x48u;
  if(p[0x2f5])return 0x40u;
  const int stamp19=model->root.size>=0x642&&dependency==0x203&&half(p+0x640)==19&&
     model->work&&(uint16_t)model->work->room==0x100;
