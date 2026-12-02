@@ -1343,6 +1343,28 @@ static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *call,
     return GH_ACTOR_MOTION_OK;
 }
 
+/* 274238's default timer arm is shared by the native ordinary200..203
+ * species. Bind it through the registered actor/model owner, independent of
+ * room, placement number, current motion and the player's later combo skill.
+ * The typed Take owner/source were already authenticated by20A178. */
+static int registered_default_counter_owner(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    const gh_actor_model *model=&enemy->entry.initialize.model.model;
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    const uint32_t dependency=word(p+0x564),power=word(body->bytes+0x4c);
+    const unsigned program=half(body->bytes+0x44);
+    return dependency>=0x200&&dependency<=0x203&&
+        enemy->entry.request.object_kind==0x202&&
+        p[0x1650]==enemy->entry.request.appearance&&
+        gh_enemy_entry_model_is_registered(model)&&enemy->motion.motion.b.model==model&&
+        enemy->entry.object.view.original_vtable214==model->root.original_vtable214&&
+        player->size>=0x1684&&player->original_vtable214==0x41d220&&
+        word(player->bytes+0x214)==0x41d220&&half(player->bytes+0x2fe)==0x100&&
+        half(body->bytes+0x46)==7&&!word(body->bytes+0x40)&&word(body->bytes+0x60)==3&&
+        (((power==3||power==4)&&program==100)||(power==6&&program==10));
+}
+
 /* EM20 owns a distinct native runtime and shares the original 208BE0 Take
  * entry for the live scenery or direct player body contacts. */
 /* The actual PL00 activation producer is shared by the two observed receivers.
@@ -2352,6 +2374,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 const int r104_counter=r104_ordinary||(r104_triangle&&grab_windup)||r104_turn_counter;
                 const int synchronous_counter=stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||
                     r101_side_arena_punch(enemy,p,effect)||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101)||r104_counter;
+                const int registered_counter=registered_default_counter_owner(enemy,body,player);
                 const int faces=number(p+0x760)<=1.5707964f;
                 /* 20D2F8 sets the face result; 20D30C still draws after the facing test has ruled out the counter. */
                 const int r104_rear_pressure=r104_recovery&&p[0x2f5]==8&&!faces;
@@ -2364,7 +2387,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                      * calling 274238. An unavailable counter target must not
                      * reject the ordinary Take when that call is not selected. */
                     if(!triangle&&!r102_em00&&!synchronous_counter&&!r103_arena_punch_target(enemy,dependency)&&
-                       !r104_rear_pressure&&!opening_square_pressure&&!opening_square_melee_counter){
+                       !r104_rear_pressure&&!opening_square_pressure&&!opening_square_melee_counter&&!registered_counter){
                         body->state->random=random_state;
 #ifdef GH_NATIVE_STARTUP_QA
                         fprintf(stderr,"QA_SQUARE_COUNTER_STOP {\"effect\":%u,\"power\":%u,"
@@ -2386,8 +2409,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         call->phase=EM0A_COUNTER_START;
                         return em0a_counter_00274238(call,enemy,p,rank,frontier);
                     }
-                    const int west_counter=(triangle&&r100_west_em02_em03(enemy,p))||opening_square_melee_counter;
-                    if(r102_em00||synchronous_counter||west_counter){
+                    const int queued_counter=(triangle&&r100_west_em02_em03(enemy,p))||opening_square_melee_counter||registered_counter;
+                    if(r102_em00||synchronous_counter||queued_counter){
                         /* 274238's ordinary dependency arm and 20D358's counter reset
                          * commit only once after the original ordered RNG draws. */
                         float duration=0;
@@ -2417,7 +2440,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                                 if(fesetenv(&env))return stop(frontier,0x274238);
                             }
                         }
-                        if(west_counter){
+                        if(queued_counter){
                             /* 20D34C passes variant 1. CORE 7C plays before
                              * the queued cue is cleared and the reset draw. */
                             body->state->random=random_state;

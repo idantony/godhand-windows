@@ -4090,6 +4090,10 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
  const gh_enemy_request request=enemy->entry.request;const uint16_t room=enemy->entry.b.work->room;
  const uint8_t *boot_elf=enemy->entry.b.boot_elf;const size_t boot_bytes=enemy->entry.b.boot_elf_bytes;
  enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
+ gh_actor_model *registered_model=&enemy->entry.initialize.model.model;
+ gh_actor_model *saved_identity=registered_model->native_identity;
+ const gh_enemy_entry *saved_registered_owner=registered_model->enemy_entry;
+ const unsigned saved_published=enemy->entry.published;
  const uint32_t actor_vtable=enemy->entry.object.view.original_vtable214,player_vtable=player->view.original_vtable214;
  const gh_motion_sound_consumer sound=enemy->motion.motion.b.sound;void *sound_context=enemy->motion.motion.b.sound_context;
  uint8_t saved_give[5][0x50];for(unsigned i=0;i<5;++i)memcpy(saved_give[i],give[i].bytes,0x50);
@@ -4117,9 +4121,11 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
   /* A later input/animation update owns live skill and attack parameters.
    * Preserve the collision's Take snapshot while changing those live fields. */
  for(unsigned consumer=0;consumer<5;++consumer)
- for(unsigned player_phase=0;player_phase<2;++player_phase)for(unsigned test=0;test<25;++test){
+ for(unsigned player_phase=0;player_phase<2;++player_phase)for(unsigned test=0;test<26;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   memcpy(body->bytes,producer_body,sizeof(producer_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));
+  registered_model->native_identity=saved_identity;registered_model->enemy_entry=saved_registered_owner;
+  enemy->entry.published=(uint8_t)saved_published;
   enemy->entry.request=request;enemy->entry.b.work->room=room;
   enemy->entry.object.view.original_vtable214=actor_vtable;player->view.original_vtable214=player_vtable;
   memcpy(e+0x2f4,&(uint32_t){0x00011500},4);memcpy(e+0x54a,&(uint16_t){40},2);
@@ -4146,35 +4152,36 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
   if(test==4)enemy->entry.b.work->room=0x101;
   if(test==5)memcpy(e+0x640,&(uint16_t){18},2);
   if(test==6)e[0x1650]=1;
-  if(test==7)memcpy(e+0x16c4,&(uint32_t){6},4);
+  if(test==7)enemy->entry.published=0;
   if(test==8)enemy->entry.object.view.original_vtable214=0;
-  if(test==9)memcpy(e+0x2f4,&(uint32_t){0x00021500},4);
+  if(test==9)memcpy(e+0x564,&(uint32_t){0x2a2},4);
   if(test==10){const uint32_t wrong=5;memcpy(body->bytes+0x4c,&wrong,4);}
   if(test==11)memcpy(body->bytes+0x40,&(uint32_t){1},4);
   if(test==12)memcpy(body->bytes+0x44,&(uint16_t){1},2);
   if(test==13)player->view.original_vtable214=0;
   if(test==14)enemy->entry.request.entry_number=18;
-  if(test==15)memcpy(p+0x2f4,&(uint32_t){0x00020b00},4);
+  if(test==15)memcpy(p+0x2fe,&(uint16_t){0x101},2);
   if(test==16)memset(body->bytes+0x44,0,2);
   if(test==17)memcpy(body->bytes+0x60,&(uint32_t){1},4);
-  if(test==18)memcpy(e+0x16d0,&(uint32_t){0x04200006},4);
+  if(test==18)registered_model->enemy_entry=NULL;
   if(test==19)enemy->entry.request.object_kind=0x201;
   if(test==21){const uint16_t wrong=(uint16_t)(programs[producer]==100?10:100);memcpy(body->bytes+0x44,&wrong,2);}
-  /* An unbound counter continuation still owns the original facing/MT
-   * decision. Only a selected 274238 call remains unsupported. */
-  if(test>=22)memcpy(e+0x2f4,&(uint32_t){0x00010700},4);
+  /* Registered ownership binds the shared default timer/cue implementation,
+   * including this different motion. A forged registration stays unbound. */
+  if(test>=4)memcpy(e+0x2f4,&(uint32_t){0x00010700},4);
+  if(test==24)registered_model->native_identity=NULL;
   opening_counter_sound cue={.model=enemy->motion.motion.b.model,.actor=&enemy->entry.object.view};
   enemy->motion.motion.b.sound=opening_counter_cue;enemy->motion.motion.b.sound_context=&cue;
   gh_enemy202_hit_call call={0};uint32_t pc=0;
-  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,test==20?2u:1u,&pc);
-  if(test>=4&&test<22){CHECK(status&&!cue.attempts&&word(e+0x2f4)!=0x01006900u);continue;}
+  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,test==20?6u:1u,&pc);
+  if(test>=4&&test<22){if(!status||cue.attempts)fprintf(stderr,"counter reject producer%u skill%u test%u status%d pc%08X cue%u\n",producer,consumer,test,status,pc,cue.attempts);CHECK(status&&!cue.attempts&&word(e+0x2f4)!=0x01006900u);continue;}
   if(test==24){
    CHECK(status&&pc==0x20d2a0&&call.phase==6&&!cue.attempts&&
      death_half(e+0x54a)==40-powers[producer]&&!memcmp(&expected,&init->random,sizeof(expected)));
    CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&pc==0x20d2a0&&
      !memcmp(&expected,&init->random,sizeof(expected)));continue;
   }
-  if(test==1){
+  if(test==1||test==25){
    CHECK(!gh_game_mt_next_0030f348(&expected,&draws[3]));
    CHECK(status&&pc==0x2cba48&&call.phase==33&&cue.attempts==1&&
      word(e+0x2f4)==0x01006900u&&death_half(e+0x54a)==40&&
@@ -4206,6 +4213,8 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
  for(unsigned player_phase=0;player_phase<2;++player_phase)for(unsigned retake=0;retake<12;++retake){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   memcpy(body->bytes,producer_body,sizeof(producer_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));
+  registered_model->native_identity=saved_identity;registered_model->enemy_entry=saved_registered_owner;
+  enemy->entry.published=(uint8_t)saved_published;
   enemy->entry.request=request;enemy->entry.b.work->room=room;
   enemy->entry.object.view.original_vtable214=actor_vtable;player->view.original_vtable214=player_vtable;
   memcpy(e+0x2f4,&(uint32_t){0x01016900},4);memcpy(e+0x54a,&(uint16_t){33},2);
@@ -4269,6 +4278,8 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
     word(e+0x548)==hp&&word(e+0x2f4)==state&&!memcmp(&complete,&init->random,sizeof(complete)));
  }
  }
+ registered_model->native_identity=saved_identity;registered_model->enemy_entry=saved_registered_owner;
+ enemy->entry.published=(uint8_t)saved_published;
  enemy->motion.motion.b.sound=sound;enemy->motion.motion.b.sound_context=sound_context;
  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
  memcpy(body->bytes,saved_body,sizeof(saved_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));
@@ -4278,8 +4289,98 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
  enemy->entry.object.view.original_vtable214=actor_vtable;player->view.original_vtable214=player_vtable;
  free(saved);free(saved_player);
  puts("PASS actual collision ledgers Square0/4/10/13 retained across five live skills and changed attack fields, program100/10 phases0+1: original HP37/36/34 or counter40,2/3/5 ordered MT, pause timer/cue/reset once and720 identity/power/program/phase/rank rejects");
+ puts("PASS registered default counter owner across motion and five later skills, real cue pause+retry, HP restore, timer jitter and ordered MT; forged model/registration/request rejected");
  puts("PASS unbound counter continuation: mandatory second MT before support check; rear/failed roll completes ordinary Take; selected call retains frontier and retry MT exactly once");
  puts("PASS counter69 retained real Square ledgers:33HP restore before cue, exact timer1103237182/flags,1+1MT, half/byte reset widths, no replayed HP/Heat/MT after pause,0MT expired6F and320 strict rejects");return 0;
+}
+
+/* Exercise the second real species/owner, not a forged stamp on EM02. */
+static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_player *player,
+ const gh_hitarea_object give[5],gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,
+ const uint8_t *elf,size_t elf_size)
+{
+ uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];gh_game_init_state *init=enemy->entry.b.init;
+ CHECK(word(e+0x564)==0x200&&gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
+ uint8_t *saved=malloc(enemy->entry.object.view.size),*saved_player=malloc(player->view.size);
+ CHECK(saved&&saved_player);memcpy(saved,e,enemy->entry.object.view.size);memcpy(saved_player,p,player->view.size);
+ uint8_t saved_body[0x64],saved_heat[sizeof(init->heat)],saved_give[5][0x50];
+ memcpy(saved_body,body->bytes,sizeof(saved_body));memcpy(saved_heat,init->heat,sizeof(saved_heat));
+ for(unsigned j=0;j<5;++j)memcpy(saved_give[j],give[j].bytes,0x50);
+ const gh_game_mt saved_random=init->random;
+ const gh_motion_sound_consumer sound=enemy->motion.motion.b.sound;void *sound_context=enemy->motion.motion.b.sound_context;
+ const uint8_t *boot=enemy->entry.b.boot_elf;const size_t boot_size=enemy->entry.b.boot_elf_bytes;
+ enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
+ const uint8_t *node,*center;gh_collision_pair_shape sphere;uint32_t pc=0;
+ CHECK(!gh_hitarea_node_at(body,0,&node,&sphere)&&!gh_collision_pair_shape_position(&sphere,&center));
+ float euler[3]={0},matrix[16],location[3],yaw,actor_yaw;memcpy(&actor_yaw,e+0x104,4);
+ CHECK(!gh_id_angle_reference_001f7d48(actor_yaw+3.14159274f,&yaw));euler[1]=yaw;
+ CHECK(!gh_actor_matrix_rotation_00147728(euler,0,matrix,GH_STATIC_BINARY32_REFERENCE,&pc));
+ memcpy(location,center,12);location[1]-=1.15f;location[0]-=matrix[8]*.7f;location[2]-=matrix[10]*.7f;
+ static const unsigned producer_skills[]={0,4,13};
+ for(unsigned producer=0;producer<3;++producer){
+  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+  CHECK(!gh_hitarea_object_set_active_001fd668(&give[4],0,&pc)&&
+    !gh_hitarea_frame_resume_bound_001fdfd8(init,enemy->entry.b.work,1,GH_STATIC_BINARY32_REFERENCE,ledger,lb,&pc));
+  memcpy(p+0x80,matrix,64);memcpy(p+0xb0,location,12);memcpy(player->view.alias_f0,location,12);memcpy(p+0x100,euler,12);
+  const size_t power_offset=0x3bc7d0-0xff000+producer_skills[producer]*0x14;
+  CHECK(power_offset+4<=elf_size);const uint32_t power=word(elf+power_offset);
+  CHECK(power==(producer==0?3u:producer==1?4u:6u));p[0x3ac]=2;memcpy(p+0x1610,&(float){1},4);
+  memcpy(p+0x5e8,&producer_skills[producer],4);
+  for(unsigned side=0;side<2;++side){
+   memset(p+0x1660+4*side,0,4);memcpy(p+0x1668+4*side,&power,4);
+   memcpy(p+0x1670+4*side,&(uint32_t){7},4);memset(p+0x1678+4*side,0,4);
+   memcpy(p+0x1680+2*side,&(uint16_t){producer==2?10:100},2);
+  }
+  CHECK(!gh_player_attack_hitarea_0010a438(&player->view,give,&pc)&&
+    !gh_collision_pairs_step_002b9d58(enemy->b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    !gh_hitarea_frame_resume_bound_001fdfd8(init,enemy->entry.b.work,1,GH_STATIC_BINARY32_REFERENCE,ledger,lb,&pc));
+  const gh_title_player_view *source=NULL;
+  CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
+    death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==power&&word(body->bytes+0x60)==3);
+  uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
+  for(unsigned pose=0;pose<2;++pose)for(unsigned rear=0;rear<2;++rear){
+   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+   memcpy(body->bytes,published,sizeof(published));memcpy(init->heat,saved_heat,sizeof(saved_heat));init->heat[0x10]=0;
+   memcpy(e+0x2f4,&(uint32_t){pose?0x00010700:0x00011500},4);
+   memcpy(e+0x548,&(uint32_t){(40u<<16)|74u},4);memset(e+0x54c,0,4);memset(e+0x3ac,0,2);
+   memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+   memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
+   e[0x17b9]=e[0x17ba]=e[0x17bb]=e[0x17bc]=e[0x17bd]=1;e[0x17bf]=100;e[0x17c1]=0;
+   memcpy(e+0x760,&(float){rear?2.0f:0.5f},4);memcpy(e+0x17c4,&(uint32_t){1},4);
+   memcpy(e+0x17c8,&(uint16_t){10},2);memcpy(p+0x2f4,&(uint32_t){0x00010b00},4);
+   memcpy(p+0x5e8,&(uint32_t){29},4);memset(p+0x5fc,0,4);
+   uint32_t seed=1,draw[5];gh_game_mt expected;
+   for(;;++seed){gh_game_mt_seed_0030f2b0(&expected,seed);
+    for(unsigned k=0;k<3;++k)CHECK(!gh_game_mt_next_0030f348(&expected,&draw[k]));
+    if(!(draw[2]&3u))break;
+   }
+   gh_game_mt_seed_0030f2b0(&init->random,seed);
+   opening_counter_sound cue={.model=enemy->motion.motion.b.model,.actor=&enemy->entry.object.view};
+   enemy->motion.motion.b.sound=opening_counter_cue;enemy->motion.motion.b.sound_context=&cue;
+   gh_enemy202_hit_call call={0};gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
+   if(rear){CHECK(!status&&!pc&&call.phase==5&&call.reacted&&!cue.attempts&&
+     death_half(e+0x54a)==40-power&&!memcmp(&expected,&init->random,sizeof(expected)));}
+   else{
+    CHECK(!gh_game_mt_next_0030f348(&expected,&draw[3]));
+    CHECK(status&&pc==0x2cba48&&call.phase==33&&cue.attempts==1&&word(e+0x2f4)==0x01006900&&
+      death_half(e+0x54a)==40&&word(e+0x173c)>=0x42200000&&word(e+0x173c)<0x42300000&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+    const uint32_t timer=word(e+0x173c);memcpy(e+0x54a,&(uint16_t){39},2);
+    memcpy(p+0x5e8,&(uint32_t){0},4);CHECK(!gh_game_mt_next_0030f348(&expected,&draw[4]));
+    CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&!pc&&call.phase==5&&
+      cue.attempts==2&&death_half(e+0x54a)==39&&word(e+0x173c)==timer&&
+      word(e+0x17c4)==UINT32_MAX&&!death_half(e+0x17c8)&&e[0x17bf]==draw[4]%3u&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+   }
+  }
+ }
+ enemy->motion.motion.b.sound=sound;enemy->motion.motion.b.sound_context=sound_context;
+ memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+ memcpy(body->bytes,saved_body,sizeof(saved_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));init->random=saved_random;
+ for(unsigned j=0;j<5;++j)memcpy(give[j].bytes,saved_give[j],0x50);
+ enemy->entry.b.boot_elf=boot;enemy->entry.b.boot_elf_bytes=boot_size;free(saved);free(saved_player);
+ puts("PASS real registered EM00 owner, ELF power0/4/13 -> collision Take, independent later skill29/0, attack+recovery poses, rear mandatoryMT, variant1 cue pause, HP/timer restored once and reset after cue");return 0;
 }
 
 static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundle,
@@ -5293,6 +5394,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         entry->motion.motion=motion_before;
         init->random=rng;
         puts("PASS actual EM00 stamp20 selector6C unsigned six-way clip and detail override");
+        if(!attack_effect)CHECK(!check_registered_em00_counter(entry,&player,tail.give_objects,&ledger,&lb,elf,elf_size));
 
         if(!attack_effect){
             gh_collision_pair_shape colliders[4];
