@@ -1,8 +1,116 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T17:51:32Z",
-  "stage": "west-recovery-and-r102-evade",
+  "verified_utc": "2026-12-02T18:34:05.564995+00:00",
+  "stage": "six-route-game-over-no-and-r102-drop",
   "playable": false,
+  "dec03_current_measured_routes": {
+    "tested_source_commit": "de72bd2325202ca566a0864adeb40e0102969b9e",
+    "native_tests_passed": 428,
+    "same_cpu_executable_sha256": "8deb2531daeb55e87ce07657b610de23fd30cdc76b76437084c082fe04e7279e",
+    "cpu_routes": [
+      {
+        "name": "west-em03-recovery",
+        "unit": "player updates",
+        "matched": 4089,
+        "terminal_tick": 5895,
+        "frontier": "001C6898",
+        "room": "0100",
+        "sound_exit_polls_matched": 13
+      },
+      {
+        "name": "r102-registered-drop",
+        "unit": "raw/state pairs",
+        "matched": 4216,
+        "terminal_tick": 4216,
+        "frontier": "00306528",
+        "room": 258,
+        "sound_exit_polls_matched": 13
+      },
+      {
+        "name": "r101-game-over-no",
+        "unit": "raw/state pairs",
+        "matched": 10801,
+        "terminal_tick": 10801,
+        "frontier": "0030B420",
+        "room": 32,
+        "sound_exit_polls_matched": 27
+      },
+      {
+        "name": "new-game-neutral",
+        "unit": "player updates",
+        "matched": 2617,
+        "terminal_tick": 20500,
+        "frontier": "00000000",
+        "room": "0100",
+        "sound_exit_polls_matched": 13
+      },
+      {
+        "name": "west-nonlethal-input",
+        "unit": "player updates",
+        "matched": 2710,
+        "terminal_tick": 4516,
+        "frontier": "0020A178",
+        "room": "0100",
+        "sound_exit_polls_matched": 13
+      },
+      {
+        "name": "r101-continue",
+        "unit": "raw/state pairs",
+        "matched": 4793,
+        "terminal_tick": 6500,
+        "frontier": "00000000",
+        "room": 257,
+        "sound_exit_polls_matched": 34
+      }
+    ],
+    "r101_no_usable_title_verified": false,
+    "western_device": {
+      "build": "4c21dc50b3e2402db20c84093507754fb858ae1c",
+      "presented_scene_frames": 5660,
+      "matched_player_records": 4005,
+      "completed_player_updates_counter": 4006,
+      "terminal_tick": 5811,
+      "frontier": "00234D30",
+      "current_source_device_test": false
+    },
+    "ordinary_r100": {
+      "channel": "ordinary Windows keyboard",
+      "terminal_tick": 2115,
+      "scene_presentations": 1947,
+      "hp": 78,
+      "frontier": "002CBF78",
+      "process_exit": 4,
+      "normal_close_posted": true,
+      "normal_completion": false,
+      "player_sound_request": 208,
+      "voice_failure_effective_program": 207
+    },
+    "r100_retry": {
+      "channel": "native CPU only",
+      "gameplay_source": "2e637d2 plus 7fdc52f",
+      "qa_source": "44cb754",
+      "ready_tick": 4246,
+      "confirm_and_continue_increment_tick": 4247,
+      "first_reloaded_scene_tick": 4342,
+      "restored_hp": 100,
+      "post_reload_samples": 106,
+      "idle_after_second_square_tick": 4417,
+      "terminal_tick": 4448,
+      "terminal_hp": 100,
+      "xz_displacement": 3.870952,
+      "exit": 0,
+      "frontier": "00000000",
+      "new_sound_exit_polls": 13,
+      "total_sound_exit_polls": 26,
+      "presented": false,
+      "hit_or_new_room_verified": false
+    },
+    "historical_r105_is_separate": true,
+    "evidence_sha256": {
+      "six_route_results": "2a4fba4d68f0043173944ef8215af822426f36f595e7256baad9fd100457a7f2",
+      "native": "699277c99a32de59f913e6af824955cbe43f3cebd3ce98cad01a257030546e13"
+    }
+  },
   "west_recovery_and_r102_evade": {
     "tested_cpu_runtime": "5f33ca1a68dc0e7583be18c5f6d484ede0319bc0",
     "matched_cpu_routes": 4,

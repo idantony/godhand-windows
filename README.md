@@ -11,29 +11,38 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 原生测试工具把游戏进程的 Windows 音量设为 10%。音效、音乐和过场各自在播放前回读
 音量，原先静音的测试继续静音。[Windows 音频测试说明](docs/test-session-volume.md)
 
-**West street combat and R102 / 西街战斗与 R102**
+**Current measured routes / 当前路线实测 · 2026-12-03**
 
-The ordinary Windows program starts a New Game from an empty card, accepts keyboard
-movement and attacks, and closes normally after 1,699 presented scene frames.
-On the empty-card west street route, Gene uses a roulette move after the opening
-fight. The room registers a third defeat at tick 4,361, and its live enemy count
-falls from eight to seven. Both west gate panels remain closed on this route.
-The CPU replay follows two more hits. Gene's HP falls from 41 to 21 and
-then to 12. The next opponent recovers and resumes moving at tick 5,513.
-The route reaches a sound request at tick 5,629.
-A separate R102 save reproduces 3,261 steps on CPU and Direct3D, with 2,961
-scene frames presented. Its CPU replay now reaches step 3,412 after a forward
-evade. In R101, Continue restores Gene to 100 HP. The full
-campaign is still in development. [Tested builds and routes](docs/PROGRESS.md)
+Build `de72bd2` passes 428 native tests. One CPU executable reproduces six
+recordings: the west recovery route reaches tick 5,895 after 4,089 matching
+player updates; R102 matches 4,216 input/state pairs; R101 Game Over **No**
+reaches the original scene-exit/soft-reset boundary `0030B420` in R020 at tick
+10,801. R101 Continue runs to tick 6,500, matching its 4,793-record reference.
+The neutral and alternate west recordings also pass. These are CPU regressions,
+not six new Windows presentation tests.
 
-普通 Windows 程序可从空卡开始新游戏，接受键盘移动和攻击，在呈现 1,699 个场景帧后正常关窗。
-在空卡开局的西街手柄路线上，Gene 击倒开场两敌后发动轮盘招式。第 4,361 步，房间登记第三次击倒，
-存活敌人从 8 名降到 7 名，这条路线上的两扇西门仍然关闭。CPU 回放中，Gene 接下来两次受击，
-HP 从 41 降到 21，再降到 12。对手在第 5,513 步恢复移动，路线在第 5,629 步到达音效请求。
-另从 R102 存档出发，CPU 和 Direct3D 逐项对齐了 3,261 步，窗口实际呈现 2,961 个场景帧。
-这条路线的 CPU 回放已走完向前闪避，推进到第 3,412 步。
-R101 的死亡重试可将 Gene 的 HP 恢复到 100。
-完整战役仍在移植中。[各版本与路线实测](docs/PROGRESS.md)
+A separate `4c21dc5` Direct3D west recording presented 5,660 scene frames and
+matched 4,005 player records against its CPU reference, then stopped at
+`00234D30`. A separate ordinary Windows keyboard run stopped at a real sound
+request (`002CBF78`) at tick 2,115 with 78 HP after 1,947 scene presentations;
+it did not complete normally. R100's original Retry was independently verified
+on CPU: menu confirmation reloads the same room at tick 4,342 with 100 HP,
+and the bounded post-reload movement/attack suffix completes. That Retry run
+has no Windows presentation claim. Earlier R105 recordings remain historical,
+separate routes. [Builds, endpoints and evidence scopes](docs/PROGRESS.md)
+
+版本 `de72bd2` 通过 428 项原生测试。同一 CPU 程序复现六条录像：西街恢复路线对齐
+4,089 次玩家更新，推进到第 5,895 步；R102 对齐 4,216 对输入和状态；R101 在原版
+Game Over 菜单选择 **No** 后，于第 10,801 步在 R020 到达场景退出／软复位边界
+`0030B420`。R101 Continue 跑到第 6,500 步，对齐其参考录像的 4,793 条记录。
+中立开局和另一条西街录像也通过。这些是 CPU 回归，不是六条新增窗口呈现测试。
+
+独立的 `4c21dc5` 西街 Direct3D 录像实际呈现 5,660 个场景帧，与其 CPU 参考对齐
+4,005 条玩家记录，随后停在 `00234D30`。另一条普通 Windows 键盘路线在呈现 1,947
+个场景帧后，于第 2,115 步、78 HP 时实际停在声音请求 `002CBF78`，并非正常完成。
+R100 原版 Retry 则在独立 CPU 测试中验证：菜单确认后于第 4,342 步重载同一房间、
+恢复 100 HP，随后有限的移动与攻击尾段完成；该 Retry 不作 Windows 呈现声明。
+较早的 R105 记录仍是独立历史路线。[构建、停点与证据范围](docs/PROGRESS.md)
 
 **Playing and saving on Windows / Windows 启动、操作与存读档 · 2026-12-02**
 
@@ -265,7 +274,7 @@ room exit to R105. After Gene's defeat, Cross confirms Continue in the original
 Game Over menu. Windows presents the reloaded R105 with Gene at 100 HP. A
 separate native CPU replay continues for 60 game frames after that reload.
 
-The current Windows QA build repeats the controlled R105 test. Direct3D
+The archived Windows QA build repeats the controlled R105 test. Direct3D
 presents Game Over at scene 4230 and the reloaded R105 at scene 4322 with
 100 HP and zero renderer errors. The standard Windows executable also loads
 an R102 save through the original menus, presents 539 scene frames, and
@@ -582,7 +591,7 @@ Triangle press, taking the boss from 1,070 to 1,046 HP.
   factory and registries. The first original FX call 0x30F228 completes and
   creates four ambient emitters. Subsequent opening frames create original
   event effects, update their lifetimes and render sprites and framebuffer warp.
-- The current regression build passes 390 native checks.
+- That earlier regression build passed 390 native checks.
   This run includes muted hardware audio and movie decoding. Earlier runs also
   exercised the two optional independent ADX sample comparisons.
   Restricted GPU pixels match separate CPU equations. The recovered OT traversal
@@ -826,7 +835,7 @@ Windows 新游戏回放通过摇杆走到首个教程，按圆圈打开原版面
 Gene 战败后，按叉键在原版 Game Over 菜单中选择继续。Windows 呈现重载后的 R105，Gene
 恢复到 100 HP。单独的无画面原盘回放在这次重载后又完成 60 帧。
 
-当前 Windows 验证构建复跑了受控的 R105 流程。Direct3D 在第 4230 帧呈现 Game Over，
+当时的 Windows 验证构建复跑了受控的 R105 流程。Direct3D 在第 4230 帧呈现 Game Over，
 并于第 4322 帧呈现重载后的 R105。Gene 恢复到 100 HP，渲染错误为零。标准 Windows
 程序还通过原版菜单加载了 R102 存档，呈现 539 帧，并响应普通键盘移动。测试存档文件
 保持原有字节。
@@ -1030,7 +1039,7 @@ Gene 能以 100 HP 挣脱，随后可以移动并再次发动三角攻击。保�
   地面IK与矩阵回写，随后完成出生和摄像机绑定。来自3EB的4个运行时教程
   物件使用原工厂和注册表。首个原始 FX 调用 0x30F228 创建 4 个环境发射器。
   后续片头帧创建原剧情特效，更新其生命周期，并绘制精灵和画面扭曲。
-- 当前回归构建通过 390 项原生检查，包括静音设备音频和影片解码。
+- 当时的回归构建通过 390 项原生检查，包括静音设备音频和影片解码。
   先前回归也完成了两项可选的独立 ADX 样本对比。受限 GPU 像素与独立 CPU 方程一致。
   绘制保留原 OT 的层级、
   深度、同桶后进先出和上一帧提交顺序。

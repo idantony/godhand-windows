@@ -4,7 +4,84 @@ This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
 See [progress.json](progress.json) for the latest verified, machine-readable state.
 
-## Empty-card west fight and R102 / 空卡西街战斗与 R102
+## Current measured routes, December 3 / 12 月 3 日当前实测
+
+The clean gameplay snapshot `de72bd2` passes **428 native tests**, with no failed
+steps. Its one CPU executable passes all six recordings below. Counts retain
+the archive's unit: player updates and raw/state pairs are not interchangeable.
+
+干净玩法快照 `de72bd2` 通过 **428 项原生测试**，没有失败步骤。同一 CPU 程序通过
+下列六条录像。计数沿用各档案的单位，玩家更新次数与原始输入／状态对不能混用。
+
+| CPU recording / CPU 录像 | Matched records / 对齐记录 | Terminal tick / 终止步 | Endpoint / 停点 |
+| --- | --- | --- | --- |
+| West EM03 recovery / 西街 EM03 恢复 | 4,089 player updates / 玩家更新 | 5,895 | R100 `001C6898` |
+| R102 registered drop / R102 登记掉落 | 4,216 raw/state pairs / 输入状态对 | 4,216 | R102 `00306528` |
+| R101 Game Over No / R101 死亡菜单 No | 10,801 raw/state pairs / 输入状态对 | 10,801 | R020 `0030B420`, original scene-exit/soft-reset boundary / 原版场景退出与软复位边界 |
+| New Game neutral / 中立新游戏 | 2,617 player updates / 玩家更新 | 20,500 | R100, frontier 0 / 边界 0 |
+| West nonlethal input / 西街非致命输入 | 2,710 player updates / 玩家更新 | 4,516 | R100 `0020A178` |
+| R101 Continue / R101 续关 | 4,793 raw/state pairs / 输入状态对 | 6,500 | R101, frontier 0 / 边界 0 |
+
+The Continue comparison ends at reference tick 4,793; the same run continues at
+window cadence to 6,500. Each route matches its own measured sound-exit schedule:
+13 polls for the west, R102 and neutral cases, 27 for No, and 34 for Continue.
+The No result exposes the unfinished soft-reset operation; it does not prove a
+completed return to a usable title or a second New Game.
+
+Continue 的参考比较截至第 4,793 步，同次运行按窗口节拍继续到 6,500。各路线复现
+各自实测的音频退场等待：西街、R102 与中立路线为 13 次，No 为 27 次，Continue 为
+34 次。No 的结果是显露尚未完成的软复位操作，不能据此宣称已回到可操作标题或开始第二局。
+
+Separate Windows evidence must retain its revision and input. The `4c21dc5`
+west device replay presented 5,660 scene frames, matched all 4,005 recorded
+player updates with zero tick/scene offset, and stopped at tick 5,811 at
+`00234D30`. The terminal counter is 4,006 completed player updates; 4,005 is
+the recorded comparison count. Renderer, world, effect and window errors were
+zero. This is an older device receipt, not a `de72bd2` device test.
+
+独立窗口证据保留各自的版本与输入。`4c21dc5` 西街设备回放呈现 5,660 个场景帧，
+4,005 条已记录玩家更新全部对齐，步数和场景偏移均为零；第 5,811 步停在 `00234D30`。
+终态计数器为完成 4,006 次玩家更新，4,005 是实际记录比较数。渲染器、世界、特效与窗口
+错误均为零。这是较早版本的设备实测，不能标成 `de72bd2` 的窗口测试。
+
+The separate ordinary R100 keyboard trial reaches tick 2,115, presents 1,947
+scene frames and has 78 HP when `002CBF78` rejects a sound request. Its process
+returns 4 despite the driver posting a close message. The stop log records a
+player sound request 208 and an attached-voice failure on effective program 207;
+these are distinct diagnostic fields, not evidence of normal shutdown.
+
+独立普通版 R100 键盘测试推进到第 2,115 步，呈现 1,947 个场景帧，在 78 HP 时被
+声音请求边界 `002CBF78` 拦住。尽管驱动发出了关窗消息，进程返回值仍为 4。停点日志
+分别记录玩家声音请求 208 和附着声音有效程序 207 的失败；这是不同诊断字段，不能
+把它们合并或写成正常退出。
+
+R100 Retry uses another CPU recording: gameplay source `2e637d2` plus `7fdc52f`,
+QA tool snapshot `44cb754`. The original menu becomes ready at 4,246; a real
+confirm edge changes Continue from 0 to 1 at 4,247, and the first fresh scene
+at 4,342 has 100 HP. The 106-sample post-reload suffix accepts movement and two
+Square actions, returns to idle at 4,417 and ends at 4,448 with 100 HP and
+3.870952 units of observed XZ displacement. It exits 0 with frontier 0. There
+is no evidenced hit, retirement, new room or GPU presentation. Retry contributes
+13 newly observed sound-exit polls in addition to the original 13; those extra
+polls are not relabelled as old measurements. All R100 Retry variants use private absent-card paths.
+
+R100 Retry 来自另一条 CPU 录像：玩法源码为 `2e637d2` 加 `7fdc52f`，QA 工具快照为
+`44cb754`。原版菜单在第 4,246 步就绪，真实确认边沿在 4,247 把 Continue 从 0 改为
+1，第 4,342 步的新场景为 100 HP。重载后的 106 次输入接受移动和两次方块攻击，
+4,417 回到待机，4,448 结束时仍为 100 HP，实测 XZ 位移 3.870952 单位，退出值和
+边界均为 0。没有命中、退役、进入新房间或 GPU 呈现的实证。Retry 在原有 13 次等待之外
+新增实测 13 次声音退场轮询，新增部分不冒充旧档测量。R100 Retry 的各个变体均使用私有空卡路径。
+
+Evidence: private `game-over-no-and-r102-drop-dec03/replay/results.json` and
+`native.json`; `registered-grab-continue-windows-dec03/western-window` and
+`ordinary-r100/trial`; `r100-original-death-menu-dec03/HANDOFF.md`.
+The older R105 routes below remain historical and use different inputs and
+revisions; they do not establish current continuous R100-to-R105 progression.
+
+证据位于上述私有档案。下方较早的 R105 路线保留为历史，使用不同输入与版本，不能
+据此认定当前版本已连续完成 R100 到 R105 的推进。
+
+## Earlier west fight and R102 receipts / 较早西街战斗与 R102 档案
 
 Build `5f33ca1` reproduced four controller recordings on one CPU executable.
 On the west street it matched 3,823 player updates. Gene's HP dropped to 21

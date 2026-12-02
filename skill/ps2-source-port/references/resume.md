@@ -2,6 +2,41 @@
 
 ## Current verified runs, 2026-12-03
 
+Start with clean snapshot `de72bd2` and
+`.work/verification/game-over-no-and-r102-drop-dec03/replay/results.json`.
+The SAME CPU executable passes six routes; `native.json` has 428 passed tests.
+West EM03: 4089 player records, terminal5895/001C6898. R102:4216 raw/state
+pairs, terminal4216/00306528. R101 No:10801 pairs, terminal10801 inR020 at
+0030B420 (unfinished original soft reset, not a completed usable title).
+Neutral:2617 player records, terminal20500/frontier0. Alternate west:2710 player
+records, terminal4516/0020A178. R101 Continue:4793 reference pairs, followed by
+window cadence to6500/frontier0; do not report6500 matched reference pairs.
+Each uses its own measured exit-poll schedule (13/13/27/13/13/34).
+
+Keep the separate device revision explicit:
+`.work/verification/registered-grab-continue-windows-dec03/western-window`
+is the `4c21dc5` actual Direct3D receipt:5660 presented scene frames,4005
+recorded player comparisons, zero offsets/errors; terminal5811/00234D30.
+The terminal completed-player counter is4006, not the compared-record count.
+It is not a de72bd2 presentation test. The sibling `ordinary-r100/trial`
+stops2115/002CBF78 with78HP and1947 presentations, exit4 despite a posted
+close. Inspect both actual sound diagnostics (player request208 versus voice
+program207); do not call this normal shutdown or silently substitute the old
+1699-frame normal-close record.
+
+For actual R100 Retry use
+`.work/verification/r100-original-death-menu-dec03/HANDOFF.md`: gameplay
+2e637d2 plus7fdc52f, QA44cb754. Ready4246, confirm/Continue+1 at4247,
+reload4342/100HP. The106-sample post-reload variant finishes4448,100HP,
+XZ displacement3.870952, with two accepted Square actions and idle4417;
+exit0/frontier0, CPU only. Preserve its original42 input rows and the64 newly
+planned neutral rows separately. Retry adds13 actual exit polls (26 total),
+not13 fabricated historical polls. No demonstrated hit, retirement or new room.
+Older R105 archives remain separate, differently revised routes and do not
+prove present continuous progression from the current west recording.
+
+## Earlier December 3 receipts
+
 For the integrated build `d2e2401`, use
 `.work/verification/west-player-fall-r102-input-dec03/observed-waits/results.json`.
 One CPU executable reproduced 3675 R100 west player updates through tick 5481,
