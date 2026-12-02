@@ -1036,6 +1036,12 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
   if(!work||work->room!=0x100||!actor->bytes||actor->size<0x300||
      actor->original_vtable214!=0x41d220||(w(actor->bytes+0x2fc)>>16)!=0x100||
      w(actor->bytes+0x2f4)!=0x00010d01u||scale!=w(actor->bytes+0x114))return GH_EFFECT_UNSUPPORTED;
+ }else if(request->bank==0&&request->index==0x4d&&!request->mode){
+  /* PL00's wake-up strike queues its own frame-zero SEQ on either selection path. */
+  if(!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x41d220||
+     w(actor->bytes+0x214)!=actor->original_vtable214||(w(actor->bytes+0x2fc)>>16)!=0x100||
+     (w(actor->bytes+0x2f4)&0x00ffffffu)!=0x00010401u||
+     scale!=w(actor->bytes+0x114))return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0&&request->index>=0x29&&request->index<=0x2b&&!request->mode){
   if(!forward_evade_effect_actor(actor))return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0&&((request->index==0x3e&&request->mode==-1)||

@@ -997,6 +997,28 @@ static void configure_player_kick(uint8_t *p,uint32_t power,uint8_t mode)
  p[0x1684]=mode;
 }
 
+static int wake_up_effect(const gh_game_player_frame *s,const uint8_t *entry)
+{
+ const gh_player_frame_bindings *b=&s->b;
+ const gh_player_motion_request *motion=&s->pending_motion;
+ if(s->state_entry!=0x11b280||entry[0]!=0||entry[1]!=0x4d||w(entry+4)!=0||
+    entry[8]!=0xff||entry[9]!=7||!b->model||b->model->root.bytes!=b->player->view.bytes||
+    motion->model!=b->model||motion->player!=b->player||motion->work!=b->work||
+    motion->resource!=b->resource||motion->resource_bytes!=b->resource_bytes||
+    !b->resource||b->resource_bytes<0x524||
+    motion->motion_offset!=w(b->resource+0x51c)||motion->sequence_candidate_offset!=w(b->resource+0x520))
+  return 0;
+ const size_t pos=motion->sequence_candidate_offset;
+ if(pos>b->resource_bytes||b->resource_bytes-pos<0x20)return 0;
+ const uint8_t *seq=b->resource+pos;
+ if(memcmp(seq,"SEQ",4)||seq[0x1c]!=1||half(seq+0x16)!=1)return 0;
+ const unsigned row=half(seq+0x14);
+ if(row<0x20||row>b->resource_bytes-pos||b->resource_bytes-pos-row<12)return 0;
+ const uint8_t *record=seq+row;
+ return !w(record)&&!half(record+4)&&record[7]==entry[0]&&record[8]==entry[1]&&
+        record[9]==entry[8]&&record[10]==entry[9];
+}
+
 static gh_player_frame_status hurt_rise_0011b280(gh_game_player_frame *s)
 {
  const gh_player_frame_bindings *b=&s->b;
@@ -4826,7 +4848,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      if(e)return fail(s,pc?pc:0x306200,GH_PLAYER_FRAME_CALLEE);
     }else{
      const uint32_t mode=w(entry+4);
-     const int rise=entry[1]==0x3e&&mode==UINT32_MAX;
+     const int rise=(entry[1]==0x3e&&mode==UINT32_MAX)||wake_up_effect(s,entry);
      const int grab=entry[1]==0x42&&mode==0&&s->state_entry==0x11c348;
      const int heat_finish=entry[1]==0x28&&mode==0&&s->state_entry==0x1142e0;
      const int em0a_grab=b->work->room==0x103&&s->state_entry==0x11baf8&&p[0x2f6]==3&&

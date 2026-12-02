@@ -58,6 +58,52 @@ static uint8_t *grab_release_load(gh_disc *disc,const char *path,size_t *size)
  uint8_t *bytes=malloc(*size=(size_t)entry.size);
  C(bytes&&!gh_disc_read(disc,index,0,bytes,*size));return bytes;
 }
+typedef struct {
+ const gh_title_player_view *owner;
+ unsigned calls;
+} wake_effect_probe;
+
+static gh_player_frame_status begin_wake_effect(void *context,const gh_player_frame_effect_request *r,
+ uint32_t *frontier)
+{
+ wake_effect_probe *probe=context;
+ C(r->actor==probe->owner&&!r->parameter_bits&&r->kind==0x4d&&!r->mode&&r->selector==-1);
+ const gh_effect_create_request request={.bank=r->parameter_bits,.index=(uint32_t)r->kind,
+  .actor=r->actor,.mode=(int32_t)r->mode,.selector=r->selector};
+ gh_effect_create_call call={0};
+ C(!gh_effect_create_actor_sequence_0014fb48(&call,&request,r->sequence_scale));
+ C(call.active&&call.configuration_nested_scale==w(r->actor->bytes+0x114));
+ ++probe->calls;*frontier=0x3066d0;
+ return GH_PLAYER_FRAME_UNSUPPORTED;
+}
+
+static void test_wake_effect_sequence(const uint8_t *pl,size_t bytes)
+{
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ gh_boot_work work={0};
+ gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
+ C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+ put(raw+0x2fc,0x01000000);put(raw+0x2f4,0x01010401);put(raw+0x114,0x3f800000);
+ raw[0x3ae]=1;raw[0x3b1]=0x4d;raw[0x3b8]=0xff;raw[0x3b9]=7;
+ gh_actor_model model={.root=player.view};wake_effect_probe probe={.owner=&player.view};
+ C(bytes>=0x524);
+ const gh_player_frame_bindings b={.player=&player,.init=init,.work=&work,.model=&model,
+  .resource=pl,.resource_bytes=bytes,.effect_create=begin_wake_effect,.effect_context=&probe};
+ gh_game_player_frame f={.b=b,.bound=1,.stage=24,.state_entry=0x11b280,
+  .pending_motion={.player=&player,.model=&model,.work=&work,.resource=pl,.resource_bytes=bytes,
+  .motion_offset=w(pl+0x51c),.sequence_candidate_offset=w(pl+0x174)}};
+ C(gh_game_player_frame_00108ab0(&f,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&
+   f.frontier==0x306528&&!probe.calls&&!f.sequence_effect_index);
+ f.pending_motion.sequence_candidate_offset=w(pl+0x520);
+ C(gh_game_player_frame_00108ab0(&f,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&
+   f.frontier==0x3066d0&&probe.calls==1&&!f.sequence_effect_index);
+ /* A stale sequence binding cannot dispatch the pending slot on retry. */
+ --f.pending_motion.resource_bytes;
+ C(gh_game_player_frame_00108ab0(&f,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&
+   f.frontier==0x306528&&probe.calls==1&&!f.sequence_effect_index);
+ free(init);
+}
+
 static void test_grab_native_release(const char *iso,const uint8_t *elf,size_t elf_size)
 {
  gh_disc *disc;C(!gh_disc_open(iso,&disc));size_t rn,pn,cn,en,dn;
@@ -66,6 +112,7 @@ static void test_grab_native_release(const char *iso,const uint8_t *elf,size_t e
  uint8_t *core=grab_release_load(disc,"etc/core.dat",&cn);
  uint8_t *em=grab_release_load(disc,"em/em02.dat",&en);
  uint8_t *devil=grab_release_load(disc,"em/em20.dat",&dn);gh_disc_close(disc);
+ test_wake_effect_sequence(pl,pn);
  gh_bundle room,bundle;gh_bundle_entry md,tm;
  C(!gh_bundle_open(room_bytes,rn,&room)&&!gh_bundle_open(pl,pn,&bundle)&&
    !gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&tm));
