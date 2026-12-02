@@ -190,6 +190,7 @@ def main():
     common = c_driver(compiler)
     modules = NATIVE_MODULES.copy()
     extra_tests = [
+        ("disc-partition", "tests/platform/test_disc_partition.c", "scratch-iso"),
         ("native-test-assertions", "tests/platform/test_native_assertions.c", "none"),
         ("nested-tasks", "tests/platform/test_nested_tasks.c", "none"),
         ("id-path", "tests/core/test_id_path.c", "iso"),

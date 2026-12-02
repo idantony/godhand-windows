@@ -12,10 +12,13 @@
 #include <limits.h>
 #ifdef _WIN32
 #include <windows.h>
+#include <io.h>
 #define SEEK64 _fseeki64
 #define TELL64 _ftelli64
 #else
 #include <sys/types.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #define SEEK64 fseeko
 #define TELL64 ftello
 #endif
@@ -293,4 +296,83 @@ gh_disc_error gh_disc_read_blocks(gh_disc *d,size_t i,uint64_t block_offset,void
         if(j!=entry->afs_index && length && other>=start && (uint64_t)other<start+rounded)return GH_DISC_BOUNDS;
     }
     return read_at(d,entry->iso_offset+block_offset*2048,buffer,block_count*2048);
+}
+
+/* A real separately owned reader for an ISO region. Windows ReOpenFile binds
+ * the existing file object (no path race) and OVERLAPPED offsets avoid shared
+ * CRT/kernel positions. POSIX dup+pread retains the inode without moving it. */
+struct gh_disc_file {
+    uint64_t offset,size;
+#ifdef _WIN32
+    HANDLE file,event;
+#else
+    int fd;
+#endif
+};
+void gh_disc_file_close(gh_disc_file **owner) {
+    if(!owner||!*owner)return;
+    gh_disc_file *f=*owner;*owner=NULL;
+#ifdef _WIN32
+    if(f->event)CloseHandle(f->event);
+    if(f->file!=INVALID_HANDLE_VALUE)CloseHandle(f->file);
+#else
+    if(f->fd>=0)close(f->fd);
+#endif
+    free(f);
+}
+uint64_t gh_disc_file_size(const gh_disc_file *f){return f?f->size:0;}
+gh_disc_error gh_disc_file_open_root(gh_disc *d,const char *path,gh_disc_file **out){
+    if(!out)return GH_DISC_ARGUMENT;*out=NULL;
+    uint64_t off,size;
+    gh_disc_error error=iso_regular_file(d,path,&off,&size);if(error)return error;
+    gh_disc_file *f=calloc(1,sizeof(*f));if(!f)return GH_DISC_MEMORY;
+    f->offset=off;f->size=size;
+#ifdef _WIN32
+    f->file=INVALID_HANDLE_VALUE;
+    HANDLE parent=(HANDLE)_get_osfhandle(_fileno(d->file));
+    BY_HANDLE_FILE_INFORMATION before,after;
+    if(parent==INVALID_HANDLE_VALUE||GetFileType(parent)!=FILE_TYPE_DISK||
+       !GetFileInformationByHandle(parent,&before))goto failed;
+    f->file=ReOpenFile(parent,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                       FILE_FLAG_OVERLAPPED|FILE_FLAG_RANDOM_ACCESS);
+    if(f->file==INVALID_HANDLE_VALUE||!GetFileInformationByHandle(f->file,&after)||
+       before.dwVolumeSerialNumber!=after.dwVolumeSerialNumber||
+       before.nFileIndexHigh!=after.nFileIndexHigh||before.nFileIndexLow!=after.nFileIndexLow||
+       before.nFileSizeHigh!=after.nFileSizeHigh||before.nFileSizeLow!=after.nFileSizeLow)goto failed;
+    f->event=CreateEventW(NULL,TRUE,FALSE,NULL);if(!f->event)goto failed;
+#else
+    f->fd=-1;
+    struct stat before,after;
+    int parent=fileno(d->file);
+    if(fstat(parent,&before)||!S_ISREG(before.st_mode))goto failed;
+    f->fd=dup(parent);
+    if(f->fd<0||fstat(f->fd,&after)||before.st_dev!=after.st_dev||before.st_ino!=after.st_ino||
+       before.st_size!=after.st_size)goto failed;
+#endif
+    *out=f;return GH_DISC_OK;
+failed:
+    gh_disc_file_close(&f);return GH_DISC_IO;
+}
+gh_disc_error gh_disc_file_read(gh_disc_file *f,uint64_t off,void *buffer,size_t bytes){
+    if(!f||(!buffer&&bytes))return GH_DISC_ARGUMENT;
+    if(!fits(off,bytes,f->size)||f->offset>INT64_MAX||off>INT64_MAX-f->offset)return GH_DISC_BOUNDS;
+    unsigned char *target=buffer;uint64_t position=f->offset+off;
+    while(bytes){
+#ifdef _WIN32
+        DWORD count=bytes>0x40000000u?0x40000000u:(DWORD)bytes,got=0;
+        OVERLAPPED operation={0};operation.Offset=(DWORD)position;
+        operation.OffsetHigh=(DWORD)(position>>32);operation.hEvent=f->event;
+        if(!ResetEvent(f->event))return GH_DISC_IO;
+        if(!ReadFile(f->file,target,count,&got,&operation)){
+            if(GetLastError()!=ERROR_IO_PENDING||!GetOverlappedResult(f->file,&operation,&got,TRUE))return GH_DISC_IO;
+        }
+        if(got!=count)return GH_DISC_IO;
+#else
+        size_t count=bytes>0x40000000u?0x40000000u:bytes;
+        ssize_t got=pread(f->fd,target,count,(off_t)position);
+        if(got<0||(size_t)got!=count)return GH_DISC_IO;
+#endif
+        position+=count;target+=count;bytes-=count;
+    }
+    return GH_DISC_OK;
 }

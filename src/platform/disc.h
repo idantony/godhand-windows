@@ -40,6 +40,15 @@ gh_disc_error gh_disc_read_boot_elf(gh_disc *,uint64_t offset,void *,size_t byte
  * Read-only, same disc owner, bounded regular files; no extraction. */
 gh_disc_error gh_disc_iso_file_size(gh_disc *,const char *path,uint64_t *size);
 gh_disc_error gh_disc_read_iso_file(gh_disc *,const char *path,uint64_t offset,void *,size_t bytes);
+/* Independent bounded root-file reader, opened from the actual ISO handle,
+ * never by reopening an untrusted pathname. Reads are position-independent;
+ * parent/child readers may be interleaved. The parent may close first. A reader
+ * has one owner thread; close clears the caller's pointer and is idempotent. */
+typedef struct gh_disc_file gh_disc_file;
+gh_disc_error gh_disc_file_open_root(gh_disc *,const char *path,gh_disc_file **);
+uint64_t gh_disc_file_size(const gh_disc_file *);
+gh_disc_error gh_disc_file_read(gh_disc_file *,uint64_t offset,void *,size_t bytes);
+void gh_disc_file_close(gh_disc_file **);
 const char *gh_disc_error_string(gh_disc_error error);
 #ifdef __cplusplus
 }
