@@ -3154,13 +3154,8 @@ static int item_drop_profile(const struct voice *v)
  const unsigned kind=h(model->root.bytes+0x2fe);
  const int16_t room=model->work->room;
  const unsigned program=(unsigned)v->requested_program;
- const int drop=program==0xfa&&(((room==0x101||room==0x102||room==0x103)&&kind==0x3d6)||
-    (room>=0x101&&room<=0x103&&kind==0x3c4)||
-    (room==0x102&&(kind==0x3d0||kind==0x3c1))||
-    (room==0x103&&(kind==0x3d0||kind==0x3c8||kind==0x3d1||kind==0x3d7))||((room==0x100||room==0x101||room==0x102)&&kind==0x3df)||
-    (room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e3||kind==0x3e0))||
-    (room==0x100&&(kind==0x3c4||kind==0x3c8||kind==0x3d6||kind==0x3e0||kind==0x3e1))||
-    (room==0x104&&(kind==0x3d6||kind==0x3e0||kind==0x3e1))||(room==0x200&&kind==0x3d9));
+ const int drop=program==0xfa&&(gh_om_runtime_pickup_supported(room,(uint16_t)kind)||
+    ((room==0x100||room==0x104)&&(kind==0x3e0||kind==0x3e1)));
  const int collect=program==0xfc&&(room==0x100||room==0x101||room==0x102)&&kind==0x3df&&model->root.bytes[0x2f6]==4;
  if(!drop&&!collect)return 0;
  return !h(p)&&h(p+2)==program&&h(p+4)==(collect?0x7cu:0x7au)&&

@@ -11,6 +11,10 @@ static void bind(void*p,int32_t argument){bindtask*t=p;(void)argument;t->status=
 static uint32_t word(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 static void check_restored_currency(void)
 {
+ C(gh_om_runtime_pickup_supported(0x103,0x3e0));
+ C(gh_om_runtime_pickup_supported(0x101,0x3e0));
+ C(!gh_om_runtime_pickup_supported(0x103,0x3e1)&&!gh_om_runtime_pickup_supported(0x103,0x3e2));
+ C(!gh_om_runtime_pickup_supported(0x105,0x3e0)&&!gh_om_runtime_pickup_supported(0x200,0x3e0));
  for(uint16_t kind=0x3d3;kind<=0x3d5;++kind){
   uint8_t actor[0x690],save[GH_CORE_SAVE_BYTES]={0};
   gh_om_object item={0};

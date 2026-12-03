@@ -48,6 +48,10 @@ int gh_om_currency_item(const gh_om_object *,int16_t room);
 /* Authored runtime kinds with the ordinary 1C24E8 collection path. */
 int gh_om_runtime_field_item(uint32_t kind);
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind);
+/* Current registered cOmItem owner and acquired resource, never a borrowed
+ * actor/vtable resemblance. Establishes registry lifetime before raw reads. */
+int gh_om_factory_runtime_item_owner(const gh_om_factory *,const gh_title_player_view *,
+ uint16_t kind,const gh_om_object **original_object);
 gh_scene_placement_status gh_om_factory_initialize_runtime_item_001c0128(gh_om_factory *,gh_om_object *,int *original_return);
 gh_scene_placement_status gh_om_factory_initialize_runtime_3d6(gh_om_factory *,gh_om_object *,int *original_return);
 gh_scene_placement_status gh_om_factory_object_view(const gh_om_factory *,uint32_t handle,gh_title_player_view *);

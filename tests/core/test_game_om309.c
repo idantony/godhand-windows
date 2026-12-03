@@ -160,7 +160,7 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  gh_om_placement_record next;C(gh_om_scene_record_at(&placement,69,&next)==GH_PLACE_BOUNDS);C(!gh_om_factory_release(&factory)&&!pools.blocks[0].used_count&&!pools.blocks[1].used_count&&!pools.vectors[0].count&&!pools.arenas[2].live_allocations&&gh_heap_used(heap)==baseline&&!tables.pending_actor_head&&!tables.pending_actor_count&&foreign_unit.bytes[0x4a]&&w(foreign_shape.record)==3&&solids.unit_count==1&&solids.native_units==foreign_solid&&solids.global_00460d18==1);}
  C(!fesetround(FE_TONEAREST));
  size_t r101_size;
- uint8_t *r101=load(d,"st1/r101.dat",&r101_size),*r101_models[15];
+ uint8_t *r101=load(d,"st1/r101.dat",&r101_size),*r101_models[16];
  gh_bundle r101_room;gh_bundle_entry r101_oms;
  C(!gh_bundle_open(r101,r101_size,&r101_room)&&!gh_bundle_find(&r101_room,"OMS",0,&r101_oms));
  gh_om_scene_placements r101_placement={0};
@@ -170,7 +170,7 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  const uint32_t vtables[]={0x423700,0x4239c8,0x423ab8};
  const char *paths[]={"om/om08.dat","om/om0b.dat","om/om0c.dat"};
  gh_om_factory fragments={0};
- C(!gh_om_factory_bind(&fragments,&b,16));
+ C(!gh_om_factory_bind(&fragments,&b,17));
  for(unsigned i=0;i<3;++i){
   size_t model_size;
   r101_models[i]=load(d,paths[i],&model_size);
@@ -271,7 +271,8 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  const struct {uint16_t room,kind;const char *path;uint32_t scale;} drops[]={
   {0x101,0x3c1,"om/omc1.dat",0x3f800000},
   {0x101,0x3c3,"om/omc3.dat",0x40000000},
-  {0x103,0x3d0,"om/omd0.dat",0x3f800000}
+  {0x103,0x3d0,"om/omd0.dat",0x3f800000},
+  {0x103,0x3e0,"om/ome0.dat",0x3f800000}
  };
  for(unsigned i=0;i<sizeof(drops)/sizeof(drops[0]);++i){
   size_t size;
@@ -286,6 +287,23 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
   C(object&&object->registered&&object->view.original_vtable214==0x429b88);
   C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,object,&original)&&original);
   for(unsigned axis=0;axis<3;++axis)C(w(object->view.bytes+0x110+4*axis)==drops[i].scale);
+  const gh_om_object *owned=NULL;
+  C(gh_om_factory_runtime_item_owner(&fragments,&object->view,drops[i].kind,&owned)&&owned==object);
+  gh_title_player_view foreign=object->view;foreign.bytes=(uint8_t *)(uintptr_t)1;
+  C(!gh_om_factory_runtime_item_owner(&fragments,&foreign,drops[i].kind,&owned)&&!owned);
+  gh_om_factory wrong_owner=fragments;
+  C(!gh_om_factory_runtime_item_owner(&wrong_owner,&object->view,drops[i].kind,&owned));
+  uint16_t saved_id=object->runtime_resource_id;object->runtime_resource_id=0;
+  C(!gh_om_factory_runtime_item_owner(&fragments,&object->view,drops[i].kind,&owned));
+  object->runtime_resource_id=saved_id;
+  uint8_t registered=object->registered;object->registered=0;
+  C(!gh_om_factory_runtime_item_owner(&fragments,&object->view,drops[i].kind,&owned));
+  object->registered=registered;
+  const uint8_t *resource_bytes=object->resource.bytes;object->resource.bytes++;
+  C(!gh_om_factory_runtime_item_owner(&fragments,&object->view,drops[i].kind,&owned));
+  object->resource.bytes=resource_bytes;
+  C(gh_om_factory_runtime_item_owner(&fragments,&object->view,drops[i].kind,&owned)&&owned==object);
+
   const uint8_t *saved=item_save_bytes+0x28a+16*i;
   C((w(saved)&0xffff)==drops[i].room&&w(saved)>>16==drops[i].kind);
   C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,object,&original)&&original);
@@ -299,9 +317,9 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  C(gong_item&&gong_item->registered&&gong_item->runtime_kind==0x3d0&&
    gong_item->view.original_vtable214==0x429b88);
  C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,gong_item,&original)&&original);
- C(w(item_save_bytes+0x28a+3*16)==0x03d00102u);
+ C(w(item_save_bytes+0x28a+4*16)==0x03d00102u);
  C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,gong_item,&original)&&original);
- C((w(item_save_bytes+0x288)&0xffff)==5);
+ C((w(item_save_bytes+0x288)&0xffff)==6);
  work.room=0x101;
  C(!gh_om_placed_currency_value(0x102,0x3d5)&&!gh_om_placed_currency_value(0x101,0x3d6));
  memcpy(saved_before,item_save_bytes,sizeof(saved_before));
@@ -346,4 +364,4 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  for(unsigned m=0;m<4;m++){C(!fesetround(modes[m])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));for(unsigned selector=0;selector<256;selector++){uint32_t result[3],pc=0;C(!gh_om324_scale_reference((uint8_t)selector,result,&pc)&&!pc);const uint32_t raw[3]={0x40000000,0x3f99999a,0x3e4ccccd};float den[3],num[3],actual[3];memcpy(den,raw,12);memcpy(num,raw,12);memcpy(actual,result,12);if(selector==1){num[0]=1;uint32_t n=0x3fb33333;memcpy(num+1,&n,4);}else if(selector==2){uint32_t n=0x3f666666;memcpy(num,&n,4);memcpy(num+1,&n,4);}fenv_t oracle;C(!feholdexcept(&oracle));for(unsigned k=0;k<3;k++)C(fabsl((long double)actual[k]-(long double)num[k]/den[k])<0.00000006L);C(!fesetenv(&oracle));C(fegetround()==modes[m]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);}}
  /* Independent exactbinary64 rational-product oracle for all256originalswitchinputs. */for(unsigned m=0;m<4;m++){C(!fesetround(modes[m])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));const uint32_t factors[]={0x3f800000,0x3f800000,0x3fa66666,0x3fcccccd,0x40000000,0x40133333,0x40266666,0x40400000,0x40533333};for(unsigned level=0;level<256;level++){uint16_t hp;uint32_t pc=0;C(!gh_om35d_hp_chopzero_reference((uint8_t)level,&hp,&pc)&&!pc);uint32_t bits=factors[level<=8?level:0];float f;memcpy(&f,&bits,4);fenv_t oracle;C(!feholdexcept(&oracle));double exact=(double)f*140.0;volatile uint16_t expected=(uint16_t)exact;C(hp==expected);C(!fesetenv(&oracle));C(fegetround()==modes[m]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);}uint16_t hp;uint32_t pc=0;C(!gh_om35d_hp_chopzero_reference(2,&hp,&pc)&&hp==181&&!gh_om35d_hp_chopzero_reference(5,&hp,&pc)&&hp==321&&!gh_om35d_hp_chopzero_reference(8,&hp,&pc)&&hp==461);}
  C(!fesetround(FE_TONEAREST));float factor;uint32_t bits=0x3fb33333;memcpy(&factor,&bits,4);volatile float nearest=factor*80.0f;C((int)nearest==112);
- C(!gh_collision_solid_release_unit_001347e8(&solids,&foreign_actor,&frontier)&&gh_collision_solid_units_empty(&solids));C(!gh_hitarea_shapes_abort_object(&foreign_unit,&frontier)&&!gh_hitarea_object_release_empty_001fe278(&foreign_unit,&frontier)&&!gh_game_object_pool_release_001fdfa8(hitstate,&frontier));free(hitstate);C(!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables)&&!gh_collision_pairs_release(&pairs));C(!fesetround(FE_TONEAREST));gh_game_objects_destroy(local);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));for(unsigned i=0;i<15;++i)free(r101_models[i]);free(file9);free(file5d);free(file54);free(file46);free(file3f);free(file24);free(file23);free(file22);free(file20);free(file10);free(filee);free(filea);free(file7);free(file5);free(file4);free(file3);free(elf);free(file);free(raw);gh_disc_close(d);puts("PASS actual R100 69-object/4-FEnv fixture and actual R101 fragment, door, canopy, pillar and persistent pickup placement");return 0;}
+ C(!gh_collision_solid_release_unit_001347e8(&solids,&foreign_actor,&frontier)&&gh_collision_solid_units_empty(&solids));C(!gh_hitarea_shapes_abort_object(&foreign_unit,&frontier)&&!gh_hitarea_object_release_empty_001fe278(&foreign_unit,&frontier)&&!gh_game_object_pool_release_001fdfa8(hitstate,&frontier));free(hitstate);C(!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables)&&!gh_collision_pairs_release(&pairs));C(!fesetround(FE_TONEAREST));gh_game_objects_destroy(local);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));for(unsigned i=0;i<16;++i)free(r101_models[i]);free(file9);free(file5d);free(file54);free(file46);free(file3f);free(file24);free(file23);free(file22);free(file20);free(file10);free(filee);free(filea);free(file7);free(file5);free(file4);free(file3);free(elf);free(file);free(raw);gh_disc_close(d);puts("PASS actual R100 69-object/4-FEnv fixture and actual R101 fragment, door, canopy, pillar and persistent pickup placement");return 0;}

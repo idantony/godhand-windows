@@ -221,14 +221,44 @@ int gh_om_runtime_field_item(uint32_t kind)
 
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
 {
- return (kind==0x3d6&&room>=0x100&&room<=0x104)||
+ return (kind==0x3e0&&(room==0x101||room==0x103))||
+        (kind==0x3d6&&room>=0x100&&room<=0x104)||
         (kind==0x3c4&&room>=0x100&&room<=0x103)||
         (room==0x100&&(kind==0x3c8||kind==0x3d8))||
         (room==0x102&&(kind==0x3d0||kind==0x3c1))||
         (room==0x103&&(kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3d7))||
         ((room==0x100||room==0x101||room==0x102)&&kind==0x3df)||
-        (room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e0||kind==0x3e3))||
+        (room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e3))||
         (room==0x200&&kind==0x3d9);
+}
+
+int gh_om_factory_runtime_item_owner(const gh_om_factory *f,const gh_title_player_view *view,
+ uint16_t kind,const gh_om_object **out)
+{
+ if(out)*out=NULL;
+ if(!f||!f->bound||!f->bindings.work||!f->objects||f->count>f->capacity||!view||!out||
+    !gh_om_runtime_pickup_supported(f->bindings.work->room,kind))return 0;
+ for(size_t i=0;i<f->count;++i){
+  const gh_om_object *o=f->objects+i;
+  if(!o->registered||!o->runtime_created||o->runtime_kind!=kind||o->runtime_resource_id!=UINT16_MAX||
+     o->view.bytes!=view->bytes||o->stage!=4)continue;
+  void *live=NULL;
+  /* Establish registry ownership before inspecting actor/resource memory. */
+  if(gh_room_object_lookup(f->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,f,&live)||live!=o)return 0;
+  if(!view->bytes||o->allocation.pointer!=view->bytes||o->allocation.bytes<0x690||
+     view->size<0x690||view->alias_f0!=o->view.alias_f0||view->original_vtable214!=0x429b88||
+     view->original_kind4ac!=0x4298b0||word(view->bytes+0x214)!=0x429b88||
+     (word(view->bytes+0x2fc)>>16)!=kind||!o->acquired||!o->initialization||
+     o->initialization->object!=o||o->initialization->bindings!=f->bindings.initializer||
+     !o->initialization->model.ready||o->initialization->model.root.bytes!=view->bytes||
+     !o->resource.bytes||!o->resource.file_extent_known||!o->resource.file_extent||
+     (o->resource_manager!=f->bindings.objects&&o->resource_manager!=f->bindings.room_objects))return 0;
+  gh_object_view resource;
+  if(gh_game_objects_find(o->resource_manager,kind,&resource)||resource.bytes!=o->resource.bytes||
+     resource.file_extent!=o->resource.file_extent||!resource.use_count)return 0;
+  *out=o;return 1;
+ }
+ return 0;
 }
 
 gh_scene_placement_status gh_om_factory_create_0030fa98(gh_om_factory*f,gh_om_runtime_create*c,uint16_t kind,uint16_t id,gh_om_object**out){

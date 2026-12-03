@@ -7433,6 +7433,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
  if(!s->b.camera_envelope)return GH_OBJSTEP_UNSUPPORTED;
  if(!call->active||call->complete) {
   uint16_t kind;
+  const gh_om_object *registered_item=NULL;
   memcpy(&kind,model->root.bytes+0x2fe,sizeof(kind));
   gh_effect_status opened;
   if(kind==0x313||(kind==0x300&&s->b.work->room==0x100)||
@@ -7455,7 +7456,10 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
    opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
   }else if(kind==0x30a||kind==0x304||kind==0x33f||
       (kind==0x309&&gh_om309_break_factory(model)==&s->om_factory))opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
-  else if(kind==0x363||(s->b.work->room==0x102&&kind==0x3c1)||(s->b.work->room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e0))||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
+  else if(kind==0x363||(s->b.work->room==0x102&&kind==0x3c1)||(s->b.work->room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e0))||
+      (kind==0x3e0&&gh_om_runtime_pickup_supported(s->b.work->room,kind)&&
+       gh_om_factory_runtime_item_owner(&s->om_factory,&model->root,kind,&registered_item)&&
+       &registered_item->initialization->model==model)||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
       ((s->b.work->room==0x100||s->b.work->room==0x104)&&(kind==0x3e0||kind==0x3e1))||(s->b.work->room==0x100&&kind==0x3d8)||(kind>=0x3d3&&kind<=0x3d7))
    opened=gh_effect_create_om_sparkle_begin_00306838(call,position);
   else if(kind==0x305)opened=gh_effect_create_om305_break_begin_001c2ce0(call,position);
@@ -8145,20 +8149,24 @@ static int r100_west_death_item_enemy(const gh_game_services *s,const gh_enemy_a
 
 /* The death routine has already selected the item. Resolve its own
  * pending create through the live EMS row, including on initializer retries. */
-static int r102_registered_death_drop(const gh_game_services *s,const gh_enemy_actor *enemy,
+static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_actor *enemy,
  const gh_om_box_item_drop *drop,uint16_t kind)
 {
- if(s->b.work->room!=0x102||(kind!=0x3c4&&kind!=0x3c1)||!enemy)return 0;
+ if(!enemy)return 0;
  const gh_enemy_entry *entry=&enemy->entry;
  if(entry->b.work!=s->b.work||entry->b.init!=s->b.init||entry->b.pools!=s->om_factory.bindings.pools||
-    entry->request.object_kind!=0x202||!entry->object.view.bytes)return 0;
+    !entry->object.view.bytes)return 0;
  const unsigned dependency=entry->request.dependency_kind;
+ const int arena_orb=kind==0x3e0&&gh_enemy204_is_r103_entry(&entry->request,s->b.work->room);
+ if(!arena_orb){
+ if(s->b.work->room!=0x102||(kind!=0x3c4&&kind!=0x3c1)||entry->request.object_kind!=0x202)return 0;
  const int registered17=dependency==0x202&&entry->request.entry_number==0x17&&
     !entry->request.appearance&&!entry->request.flags&&!entry->request.dependency_flags&&
     entry->object.view.size>=0x17b8&&u32(entry->object.view.bytes+0x16c4)==2;
  if(kind==0x3c1&&!registered17)return 0;
  if(dependency!=0x200&&!registered17&&!(dependency==0x203&&entry->request.entry_number==8&&
     !entry->request.appearance&&!entry->request.flags&&!entry->request.dependency_flags))return 0;
+ }
  gh_enemy_ems_live live={0};
  return !gh_enemy_ems_live_at(s->enemies,entry->handle,&live)&&live.enemy202==enemy&&
     live.actor==&entry->object&&live.move202&&live.move202->enemy==enemy&&
@@ -8197,7 +8205,7 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
      enemy->entry.object.view.size>=0x1651&&actor[0x1650]==6&&(u32(actor+0x2fc)>>16)==0x202&&
      u32(actor+0x564)==0x227&&((u32(actor+0x640)&0xffffu)==30||(u32(actor+0x640)&0xffffu)==38);
  if(!boss_drop&&!key_drop&&!east&&!side_currency&&!side_grenade_loot&&!wave4_loot&&
-    !r102_registered_death_drop(s,enemy,drop,kind)&&!r100_west_death_item_enemy(s,enemy,kind)&&
+    !registered_item_death_drop(s,enemy,drop,kind)&&!r100_west_death_item_enemy(s,enemy,kind)&&
     !((kind==0x3c4&&(arena||r102_em00_grab_attacker(s,enemy)))||
       (kind==0x3d0&&arena)||(kind==0x3c8&&r103_grab_attacker(s,enemy,0x20a)))){
   *frontier=0x30fa98;return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -8282,7 +8290,9 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
  }
  const int boss_currency=room==0x103&&kind==0x3d7;
  const int devil_currency=room==0x100&&kind==0x3d8;
- const int roulette_orb=room==0x101&&kind==0x3e0;
+ const gh_om_object *registered_orb=NULL;
+ const int roulette_orb=kind==0x3e0&&(room==0x101||(gh_om_runtime_pickup_supported(room,kind)&&
+     gh_om_factory_runtime_item_owner(&s->om_factory,item,kind,&registered_orb)));
  const int key_card=room==0x101&&kind==0x3e3;
  const int road_key=room==0x200&&kind==0x3d9;
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
