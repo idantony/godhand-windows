@@ -2228,10 +2228,11 @@ static gh_effect_status initialize_record(gh_effect_create_call*c,const gh_effec
  c->stage=4;return GH_EFFECT_OK;
 }
 gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh_effect_create_bindings*b){
- if(c&&((c->owner&&c->owner->native_shutdown)||
-    (b&&b->storage.effects&&b->storage.effects->native_shutdown)))
+ if(!c||!b||!b->work||!c->active||c->identity!=c)return GH_EFFECT_ARGUMENT;
+ if((c->owner&&c->owner->native_shutdown)||
+    (b->storage.effects&&b->storage.effects->native_shutdown))
   return fail(c,0x306528,GH_EFFECT_ARGUMENT);
- if(!c||!b||!b->work||!c->active||c->identity!=c)return GH_EFFECT_ARGUMENT;c->frontier=0;if(c->complete)return GH_EFFECT_OK;
+ c->frontier=0;if(c->complete)return GH_EFFECT_OK;
  if(c->request.actor&&(!c->request.actor->bytes||c->request.actor->size<0x2b5))return GH_EFFECT_ARGUMENT;gh_effect_status e=storage(c,b);if(e)return e;
  if(c->configuration_model&&(b->model!=c->configuration_model||
     b->work!=c->configuration_model->work||
