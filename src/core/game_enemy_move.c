@@ -5924,6 +5924,10 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
      * releases prior effects (2A85B8), and retains the common 24BDA0 tail. */
     const gh_enemy_request *registered=&enemy->entry.request;
     const int released_formation=registered_released_formation_owner(s,p)&&half(p+0x2f4)==0x600&&p[0x2f6]<=1&&!p[0x2f7];
+    /* Mode1 is an original mutable destination mode, not a new placement.
+     * Reuse its existing canonical/unarmed registry-resource proof. */
+    const int registered_destination=registered_unarmed_destination_owner(s,p)&&
+        half(p+0x2f4)==0x0600&&p[0x2f6]<=1&&!p[0x2f7];
     const int registered_em03=r101_em03_stamp0(work->room,p)&&
         registered->object_kind==0x202&&registered->dependency_kind==0x203&&
         !registered->entry_number&&registered->appearance==1&&
@@ -5941,7 +5945,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     const int r200_em00=dependency==0x200&&stamp==2&&!p[0x1650]&&!p[0x2f7];
     const int r200=((dependency==0x202&&stamp==1)||r200_em1a||r200_wave_em01||r200_em0c||r200_em00)&&
         gh_enemy201_is_r200_entry(&enemy->entry.request,work->room);
-    if((!r200&&!r100&&!r101&&!r101_unarmed&&!registered_em03&&!released_formation&&!r101_scenery&&!r102&&!r105&&!arena&&!arena_em0a&&!r104&&!r100_at2_enemy(work,p)&&
+    if((!r200&&!r100&&!r101&&!r101_unarmed&&!registered_em03&&!released_formation&&!registered_destination&&!r101_scenery&&!r102&&!r105&&!arena&&!arena_em0a&&!r104&&!r100_at2_enemy(work,p)&&
         ((dependency!=0x200&&!r100_em03&&!r100_at2_formation(work,p)&&!em0a)||work->room!=0x100))||
        !isfinite(distance)||distance<0)
         return stop(s,0x213710,GH_ACTOR_MOTION_UNSUPPORTED);
