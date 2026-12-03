@@ -21,6 +21,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
                                     const uint8_t *elf, size_t elf_size, unsigned stamp, unsigned profile,
                                     unsigned give_power, unsigned kind, uint32_t bank, uint16_t cue, uint32_t scale,
                                     unsigned take_power, unsigned expected_hp) {
+  const unsigned arena_em00=bindings->entry.work->room==0x103;
   const unsigned split=kind==0x3e||kind==0x42;
   const unsigned deflect=kind==0x49;
   const unsigned charge=kind==0x42&&bank==0&&cue==0xf5;
@@ -37,11 +38,14 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   gh_enemy_ems_live live = {0};
   CHECK(!gh_enemy_ems_live_at(owner, handle, &live) && live.enemy202);
   gh_enemy_actor *enemy = live.enemy202;
+  const gh_actor_model *(*take_model)(const gh_enemy_ems *,const gh_title_player_view *)=
+      bindings->entry.work->room==0x103 ? gh_enemy_ems_r103_em00_take_model :
+      gh_enemy_ems_unarmed_take_model;
   uint8_t *p = actor->view.bytes;
-  CHECK(gh_enemy_ems_unarmed_take_model(owner, &actor->view) ==
+  CHECK(take_model(owner, &actor->view) ==
         live.model);
   gh_title_player_view copied = actor->view;
-  CHECK(!gh_enemy_ems_unarmed_take_model(owner, &copied));
+  CHECK(!take_model(owner, &copied));
   gh_actor_motion saved_motion=enemy->motion.motion;
   uint8_t *saved = malloc(actor->view.size);
   CHECK(saved);
@@ -169,7 +173,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   init->enemy_actors[slot] = published;
   gh_actor_model *identity = live.model->native_identity;
   live.model->native_identity = NULL;
-  CHECK(!gh_enemy_ems_unarmed_take_model(owner, &actor->view));
+  CHECK(!take_model(owner, &actor->view));
   live.model->native_identity = identity;
   const uint8_t *resource = enemy->entry.initialize.model.resource;
   size_t registry = 0;
@@ -179,7 +183,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   CHECK(registry < enemy->entry.b.pools->object_slots);
   const void *registry_owner = enemy->entry.b.pools->objects[registry].owner;
   const uint32_t take_flags = word(take.bytes + 0x60);
-  for (unsigned wrong = 0; wrong < (deflect?18u:split?14u:12u); ++wrong) {
+  for (unsigned wrong = 0; wrong < (deflect?18u:arena_em00?15u:split?14u:12u); ++wrong) {
     if (wrong == 0)
       memcpy(take.bytes + 0x44, &(uint16_t){1}, 2);
     if (wrong == 1)
@@ -225,7 +229,8 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     enemy->entry.b.pools->objects[registry].owner = registry_owner;
     memcpy(take.bytes + 0x60, &take_flags, 4);
     memcpy(take.bytes + 0x46, &(uint16_t){kind}, 2);
-    if(deflect){memcpy(take.bytes+0x4c,&take_power,4);memcpy(p+0x2f4,&(uint32_t){0x00016f00},4);}
+    if(deflect||arena_em00)memcpy(take.bytes+0x4c,&take_power,4);
+    if(deflect)memcpy(p+0x2f4,&(uint32_t){0x00016f00},4);
     frame.pending_damage = (int32_t)(take_power-retained);
     memcpy(raw + 0x160c, &retained, 4);
   }

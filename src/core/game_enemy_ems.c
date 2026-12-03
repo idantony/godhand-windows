@@ -99,8 +99,8 @@ const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *owner,con
 static uint32_t object_word(const uint8_t *);
 /* Authenticate the actual published ledger source, without container casts.
  * Live AI parameters may already differ from the Give committed to Take. */
-const gh_actor_model *gh_enemy_ems_unarmed_take_model(
-    const gh_enemy_ems *owner, const gh_title_player_view *view)
+static const gh_actor_model *registered_unarmed_take_model(
+    const gh_enemy_ems *owner, const gh_title_player_view *view, unsigned kind)
 {
     if (!owner || !view) return NULL;
     for (unsigned i = 0; i < EMS_ROWS; ++i) {
@@ -113,13 +113,30 @@ const gh_actor_model *gh_enemy_ems_unarmed_take_model(
         if (!row->entered || enemy->stage != 13 ||
             !gh_enemy_entry_model_is_registered(model) ||
             model->enemy_entry != &enemy->entry ||
-            enemy->entry.request.object_kind != 0x202 ||
+            enemy->entry.request.object_kind != kind ||
             object_word(p+0x6ec) ||
             enemy->timers.held || enemy->timers.room_weapon_handle ||
             enemy->timers.room_weapon_stage) return NULL;
         return model;
     }
     return NULL;
+}
+
+const gh_actor_model *gh_enemy_ems_unarmed_take_model(
+    const gh_enemy_ems *owner, const gh_title_player_view *view)
+{
+    return registered_unarmed_take_model(owner, view, 0x202);
+}
+
+const gh_actor_model *gh_enemy_ems_r103_em00_take_model(
+    const gh_enemy_ems *owner, const gh_title_player_view *view)
+{
+    const gh_actor_model *model=registered_unarmed_take_model(owner,view,0x204);
+    if(!model)return NULL;
+    const gh_enemy_entry *entry=model->enemy_entry;
+    return entry->request.dependency_kind==0x200 &&
+        (entry->request.entry_number==2 || entry->request.entry_number==3) &&
+        gh_enemy204_is_r103_entry(&entry->request,model->work->room) ? model : NULL;
 }
 
 const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(
