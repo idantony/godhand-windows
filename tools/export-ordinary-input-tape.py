@@ -60,6 +60,8 @@ def checked_bytes(path, expected):
 def owned_close_tail(process, terminal, rows):
     """Reuse ordinary acceptance's ownership and neutral-tail checks, without
     inventing a driver observation of the final update after WM_CLOSE."""
+    if process.get("backbuffer_capture"):
+        raise ValueError("capture-time updates require an explicit ordinary lifecycle receipt")
     observed = process.get("trace_rows")
     if (type(observed) is not int or observed <= 0 or len(rows) != observed + 1 or
             type(process.get("returncode")) is not int or process["returncode"] != 0 or
@@ -113,7 +115,7 @@ def export(process_path, destination):
         raise ValueError("not an ordinary window recording with a completed exit or native frontier")
     tape, reference, ports = [], [], []
     # Exact-count recordings retain the original streaming memory behavior.
-    rows = [] if process.get("trace_rows") != terminal["ticks"] else None
+    rows = [] if process.get("ordinary_window_lifecycle") or process.get("trace_rows") != terminal["ticks"] else None
     last = None
     for line in stderr.splitlines():
         if line.startswith(b"NATIVE_INPUT "):
@@ -142,6 +144,12 @@ def export(process_path, destination):
     tail = None
     if len(tape) != process["trace_rows"]:
         tail = owned_close_tail(process, terminal, rows)
+    lifecycle_record = None
+    if process.get("ordinary_window_lifecycle"):
+        spec = importlib.util.spec_from_file_location("ordinary_window_report", Path(__file__).with_name("ordinary_window_report.py"))
+        lifecycle = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lifecycle)
+        lifecycle_record = lifecycle.validate(process, terminal, rows, process_path.parent)
     destination.mkdir(parents=True, exist_ok=False)
     record = dict(source_process=str(process_path.resolve()), process_sha256=hashlib.sha256(manifest).hexdigest(),
                   executable_sha256=process["exe_sha256"], stderr_sha256=process["stderr.log_sha256"],
@@ -152,6 +160,8 @@ def export(process_path, destination):
     if tail is not None:
         record["driver_observed_ticks"] = process["trace_rows"]
         record["normal_close_tail"] = tail
+    if lifecycle_record is not None:
+        record["ordinary_window_lifecycle"] = lifecycle_record
     if card:
         record["card_files"] = card
     for filename, lines in (("input.txt", tape), ("window-port.txt", ports), ("comparison-reference.log", reference)):
