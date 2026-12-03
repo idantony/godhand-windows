@@ -67,14 +67,17 @@ Direct3D matched all 16,020 controller inputs and gameplay states and
 presented 15,720 scene frames. The captures include the last frame at 9 HP
 and the next at 29 HP.
 He entered the boss wave at 20 HP with two roulette charges and full Heat.
-At tick 16,112 a Shockwave took the second boss from 621 to 541 HP. The hit
-effect stopped that update before the next scene could be presented.
+In a CPU replay on `ec37dc9`, one Shockwave hit both bosses on successive
+updates, 16,112 and 16,113. Each went from 621 to 541 HP. Both updates
+completed. At 16,732, with Gene at 1 HP, the replay stopped on the first
+boss's next reaction.
 
 构建 `4347216` 的另一条 R103 手柄录带中，第五名敌人掉出了回复道具。Gene 在第 15,392 步拾取，
 生命从 9 回到 29。Direct3D 回放的 16,020 步输入与游戏状态都与 CPU 逐步吻合，
 共呈现 15,720 个场景帧，截到了从 9 HP 变为 29 HP 的相邻两帧。
-他以 20 HP、两格轮盘和满 Heat 进入双头目战。第 16,112 步，
-冲击波把第二名头目的生命从 621 降到 541，该步在命中特效处中断。
+他以 20 HP、两格轮盘和满 Heat 进入双头目战。`ec37dc9` 的 CPU 回放中，
+同一记冲击波在第 16,112 和 16,113 步先后命中两名头目，各从 621 降到 541 HP。
+两步都完成了。第 16,732 步，Gene 剩 1 HP，回放停在第一名头目的后续反应。
 
 In the R103 boss fight, a Direct3D replay matched all 17,951 recorded
 inputs and gameplay states. It presented 9,701 scene frames, including the
@@ -301,14 +304,15 @@ The older four-defeat route on `4b70133` matched 7,807 steps: scene frames
 `4b70133` 对齐 7,807 步，其中场景 7,656、7,657 已确认呈现，抓取的 7,658
 缺少呈现回执。
 
-The historical R101 first-keycard route still needs an integrated reproduction.
-On `4b70133`, replaying the same zero-keycard save and input stopped empty-handed
-at tick 10,097 (`0020A178`). At the first controllable update, tick 626, the
-two runs already differed in random-number consumption.
+On the R101 zero-keycard save, the original input on `4b70133` stopped at
+10,097. On a different controller route, Gene reached the enemy carrying a
+keycard. Build `ec37dc9` matched all 10,277 inputs and states from that
+recording, including the enemy's attack trail. The next attack-area request
+stopped the update there. Gene had 58 HP and zero keycards.
 
-R101 旧版的首张钥匙卡路线仍待整合版复现。`4b70133` 使用相同的零卡存档与输入，
-在第 10,097 步停住（`0020A178`），卡数仍为零。进入可操作状态后的第一次更新
-（第 626 步）已出现随机数消耗差异。
+R101 零卡存档的原录带在 `4b70133` 上停于第 10,097 步。换一条手柄路线后，
+Gene 接近了携带钥匙卡的敌人。`ec37dc9` 复现了这条录带全部 10,277 步输入与状态，
+包括敌人攻击时的拖尾效果。回放随后停在攻击判定区域的请求上，Gene 剩 58 HP，卡数为零。
 
 In build `d0ed135`, the R102 room registered the **third of six defeats**.
 A Square attack reduced the enemy from 1 HP to zero at tick 6,179. The death
