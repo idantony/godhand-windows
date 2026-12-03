@@ -1,8 +1,29 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-03T01:26:55+00:00",
-  "stage": "r103-eight-hit-cpu-and-ordinary-title-return-load",
+  "verified_utc": "2026-12-03T02:23:55+00:00",
+  "stage": "r103-two-waves-cpu-and-opening-defeats-full-direct3d",
   "playable": false,
+  "r103_first_two_waves": {
+    "runtime": "Windows CPU", "start": "copied R102 save",
+    "last_live_input_sha256": "8e0644b29abb3e61dc72854bd8e21f19bd7aa0e08260971e46d9540c7c55a46e",
+    "registered_defeat_ticks": [13251, 13359, 14325, 14494],
+    "third_wave_start_tick": 14494, "last_live_tick": 15093, "player_hp": 9,
+    "third_wave_hp_by_stamp": {"4": 100, "5": 52}, "exit_open": false,
+    "following_player_death_tick": 15094, "matched_input_state_pairs_through_death": 15094
+  },
+  "r103_two_opening_opponents_defeated": {
+    "start": "copied R102 save", "windows_cpu_builds": ["c41c5f2", "71baf6b"],
+    "input_sha256": "ba8c5cdd2600480b46747fda359e61ad8705945a2b782703a8e141e463ada015",
+    "matched_input_state_pairs": 13654, "matched_audio_waits": 26, "retries": 0,
+    "opponents": [{"handle": 338, "stamp": 3, "starting_hp": 74, "zero_hp_tick": 13165, "removed_tick": 13293},
+      {"handle": 337, "stamp": 2, "starting_hp": 74, "zero_hp_tick": 13273, "removed_tick": 13401}],
+    "player_hp_at_final_removal": 41, "terminal_tick": 13654, "terminal_room": "0103",
+    "terminal_player_hp": 28, "card_files_unchanged": 3,
+    "full_device": {"build": "71baf6b", "matched_input_state_pairs": 13654,
+      "scene_frames_presented": 13353, "captures": [13121, 13122, 13123, 13124],
+      "last_presented_tick": 13653, "terminal_scene_13504_presented": false,
+      "matched_audio_waits": 26, "renderer_errors": 0, "card_files_unchanged": 3}
+  },
   "r103_arena_two_attack_sequences": {
     "build": "71baf6b", "start": "copied R102 save", "runtime": "Windows CPU",
     "matched_input_state_pairs": 12618, "scheduled_audio_waits_matched": 26,
@@ -10,9 +31,13 @@
     "hit_ticks": [12178, 12196, 12214, 12234, 12564, 12580, 12598, 12618],
     "target_hp_after_hits": [71, 67, 63, 57, 54, 50, 46, 40], "terminal_player_hp": 73,
     "target_observation_build": "c41c5f2", "card_files_unchanged": 3,
+    "full_device": {"matched_input_state_pairs": 12618, "scene_frames_presented": 12318,
+      "matched_audio_waits": 26, "renderer_errors": 0, "card_files_unchanged": 3},
     "accelerated_device": {"matched_input_state_pairs": 12618, "draw_skip_ticks": [800, 8750],
-      "draw_skip_end_exclusive": true, "tail_presentation_check": "rejected",
-      "missing_presentation_tick": 11088, "unchanged_scene_serial": 10938},
+      "draw_skip_end_exclusive": true, "scene_frames_presented": 4368,
+      "initial_tail_check": "rejected", "native_nonpublication_tick": 11088, "unchanged_scene_serial": 10938,
+      "reverified_tail": true, "byte_equal_full_device_captures": [12465, 12466, 12467, 12468],
+      "byte_equal_layers_per_capture": ["world", "composite"]},
     "next_contact": {"observed_build": "c41c5f2", "tick": 12619, "target_handle": 338,
       "target_hp": 74, "frontier": "0020A4E8"}, "first_wave_cleared": false
   },
@@ -52,15 +77,27 @@
     "after_registered_manager_removal": {"build": "acf4112", "tick": 11042, "frontier": "001C91B0"},
     "after_registered_weapon_routing": {"build": "c53a620", "tick": 11042, "frontier": "0028E068",
       "active_emitter_references": 3, "active_particle_references": 18, "card_files_unchanged": 3,
-      "same_effect_references_after_180_additional_menu_ticks": true}
+      "same_effect_references_after_180_additional_menu_ticks": true},
+    "long_gate_route": {"build": "71baf6b", "retained_confirm_index": 11672,
+      "terminal_tick": 11696, "frontier": "0028E068", "owner_handle": 256, "owner_stamp": 63,
+      "active_emitter_references": 3, "active_particle_references": 18,
+      "slot_list_reached": false, "card_files_unchanged": 3},
+    "effect_bank_last_release": {
+      "fix_commit": "3ab47e2", "clean_replay_build": "895fb2b84188469af8146d71d47d9326115e1806",
+      "cpu_executable_sha256": "8c9acc7245866a9a3757816f929f19c5de4177cddf6f0fe41ff2f0ebf7249321",
+      "matched_predestructor_inputs_and_states": [11041, 11695], "stop_ticks": [11042, 11696],
+      "frontier": "00305778", "matched_waits_per_run": 13,
+      "observer": {"stop_requested_emitters": 3, "paused_particles": 18, "source_still_referenced": true},
+      "slot_list_reached": false, "card_files_unchanged_per_run": 3
+    }
   },
   "full_native_regression": {
-    "build": "71baf6b6d709999e8926c77d3ec6a2ae6380d1a5",
-    "tests_passed": 447, "tests_failed": 0, "tests_skipped": 0,
-    "source_snapshot_sha256": "090b554ec88f3b6e51bea0ac02dfd86b63aa1ae3813205a4c4d25d583b175ca0",
-    "report_sha256": "33734feb774a933b1111a0c615b48864910b758c5caa0806e8a8fc687d771f9c"
+    "build": "895fb2b84188469af8146d71d47d9326115e1806",
+    "tests_passed": 448, "tests_failed": 0, "tests_skipped": 0,
+    "source_snapshot_sha256": "24bde9a8e8858973fb18a14a49ac6923707d7f5116c0e81da2758e1d7be8a4e4",
+    "report_sha256": "f53719e711c9ba3660a9047cfa64dc45b15b5b86fc8d071a5720cc71e6abdd1e"
   },
-  "python_tool_regression": {"build": "773da22", "tests_passed": 718, "tests_failed": 0},
+  "python_tool_regression": {"build": "4c7388a", "tests_passed": 773, "tests_failed": 0},
   "incremental_host_verification": {
     "build": "3736bdb", "base": "654f469",
     "native_cases": ["qa-draw-skip", "window-capture-request"],

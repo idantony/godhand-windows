@@ -2,19 +2,41 @@
 
 ## Current verified runs, 2026-12-03
 
-For the two R103 attack sequences, start with
+For the longest R103 arena route, start with
+`.work/verification/r103-arena-after-13654-dec03/HANDOFF.md` and
+`longest-live-receipt.json` in that directory. Four enemies reached the room's
+registered-dead state. At tick 14,494 the room opened the third wave.
+The original input survived through 15,093 and a clean CPU replay confirmed
+the death one tick later. The arena exit remained closed. Use each opponent's
+registered-dead flag to date the wave change. Its HP can reach zero earlier.
+
+The R103 combat recording with a full device comparison is in
+`.work/verification/r103-first-ko-c41c5f2-dec03/HANDOFF.md`. Starting
+from the copied R102 card, handles 338 and 337 both reached zero HP and
+left the scene registry by tick 13,401. The 13,654-step recording includes
+another 253 updates and ends with Gene at 28 HP. Use the
+`main-two-defeats/verification.json` reference for a device replay.
+The full Direct3D run in `r103-two-defeats-device-71baf6b-dec03/device`
+matched all 13,654 steps, presented 13,353 frames and saved the second
+knockout at scene 13,123. The last actual presentation was at tick 13,653.
+The old QA runner exited one tick later with scene 13,504 pending. The
+matching accelerated recording also lacks that terminal presentation.
+Only the four captured scenes have comparable composite and world pixels.
+
+For the shorter eight-hit R103 recording, start with
 `.work/verification/r103-combo-host-integration-dec03/eight-hits/verification.json`.
 The integrated `71baf6b` build matches 12,618 input/state pairs. Per-enemy HP
 comes from the read-only object observer in `r103-square-cc-654f469-dec03/result.json`.
 The same registered opponent (handle 337, stamp 2) fell from 74 to 40.
 Extending that recording to 12,619 reaches a different opponent (338) at
-`0020A4E8`. Preserve that distinction when probing the first arena defeat.
+`0020A4E8`. The two-defeat recording uses a different set of attacks.
 
-The adjacent `device/comparison.json` matches all inputs and states. The
-accelerated capture verifier rejected tick 11,088 where the scene serial
-stays at 10,938. Keep the original run as evidence of the refusal. Check
-the separate `full-presentation/device/verification.json` for the outcome
-of the run with every scheduled draw enabled before citing a capture.
+The full device run in `full-presentation/device` presented 12,318 frames.
+At 11,088 the host advanced its game state without publishing a new scene.
+The independently revalidated accelerated case is in
+`qa-native-nonpublication-dec03/revalidated`. The paired receipt
+`eight-hits-full-vs-accelerated.json` verifies the four world and four
+composite captures. The accelerated run presented 4,368 frames.
 
 The ordinary `acf4112` run in `.work/verification/ordinary-warm-load-after-no-v2-dec03`
 starts a new game with a private R102 slot already present. The title defaults
@@ -35,6 +57,35 @@ after manager removal and registered weapon teardown. Compare
 An extra 180 menu ticks preserved the same 21 live effect references and
 all three card files. The earlier 11,039 stop at the same address occurred
 during manager removal. Keep the two operations distinct.
+
+Choosing Save on the longer six-defeat recording stops at 11,696 with the
+same registered owner. See `long-r102-save-71baf6b-dec03/acceptance.json`.
+Before altering any lifetime guard, use `tools/frontier-evidence.py --elf`
+with the local boot ELF and the pinned upstream. The address of
+`EffObj_teardown` belongs to the multi-function unit `src/cod/00129ba0.c`.
+Follow the release wrapper through the table helper to `func_00305858`,
+which calls `Effect_killByMode` on the last reference. The actual local ELF
+range hashes and direct targets are in
+`upstream-20261203-targets/patched-calls-eaae18d0.json`.
+
+The bank fix and the two Save tapes are recorded in
+`effect-bank-last-release-dec03/acceptance.json`. The short tape's observer
+found the embedded bank unregistered, three emitters stopped and 18 particles
+paused. The same records still borrowed the source allocation. The native
+guard at 00305778 protects that allocation before physical release. Both runs
+keep all three card files unchanged and stop before the slot list. Check
+the frozen source IDs in the receipt before repeating a specific run.
+
+Inspect the existing deferred source allocations in `src/core/game_objects.c`
+before introducing another retention mechanism. The room object manager
+already binds a source-borrow callback in `game_services.c`. Check which
+manager owns the allocation on this tape. Keeping the source bytes alive
+does not establish that the emitter's actor view or model parts are still
+valid. Check those references separately through the next effects update.
+For an existing actor example see `gh_esp14_collect_retired` in
+`game_esp14.c` and its slot-reuse test in `test_game_esp14.c`. That path
+lets the scheduler run while an unregistered ESP14 child still has an
+effect borrower. Its model destructor has already run at that point.
 
 Use `.work/verification/r102-r103-window-integration-dec03` for the integrated
 R102-to-R103 route on `654f469`. Its `cpu-full-route` matches all 12,672 inputs
