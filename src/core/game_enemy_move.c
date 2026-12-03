@@ -17452,6 +17452,9 @@ static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *ene
                     if(status)return status;
                     if(s->damage.impact.bank==0&&(s->damage.impact.index==0x40||
                        (s->damage.impact.index==0xc&&s->damage.effect==0x2a&&rt->entry->b.init->heat[0x10])))s->damage.phase=61;
+                    /* Positive-manager271CC8 creates CORE0:C, then returns
+                     * at271CE8 without visiting271D5C's critical CORE01. */
+                    else if(s->damage.impact.bank==0&&s->damage.impact.index==0xc)s->damage.phase=11;
                     else s->damage.phase=(half(p+0x3ac)&0x100u)?17:11;
                 }
                 if(s->damage.phase==61){

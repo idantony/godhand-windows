@@ -1951,7 +1951,8 @@ static gh_effect_status capture_knockdown(void *ctx,const gh_effect_trans_packet
     return GH_EFFECT_OK;
 }
 static int stamp10_roulette_ledger(const gh_enemy_actor_bindings *b,gh_enemy_actor *enemy,
-    const gh_title_player_view *player,const gh_hitarea_frame_bindings *lb,gh_hitarea_frame *ledger)
+    const gh_title_player_view *player,const gh_hitarea_frame_bindings *lb,gh_hitarea_frame *ledger,
+    gh_disc *disc,const gh_bundle *room_bundle,const gh_effect_create_bindings *effects)
 {
     uint8_t *e=enemy->entry.object.view.bytes;
     uint8_t saved[0x1944],saved_heat[sizeof(b->entry.init->heat)],projectile_bytes[0x630]={0};
@@ -2114,6 +2115,38 @@ static int stamp10_roulette_ledger(const gh_enemy_actor_bindings *b,gh_enemy_act
             CHECK(!gh_enemy202_impact_00271810(&impact,enemy,player,&pc)&&!pc&&
                 !memcmp(&completed,&impact,sizeof(impact))&&
                 !memcmp(&expected_impact,&b->entry.init->random,sizeof(expected_impact)));
+            if(branch==1){
+                size_t core_size;uint8_t *core=load(disc,"etc/core.dat",&core_size);
+                gh_game_effects *local=calloc(1,sizeof(*local));
+                uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+                CHECK(core&&local&&esp&&emit&&!gh_game_effects_initialize_00305a68(
+                    local,esp,0x100180,emit,0x26060,core,core_size,room_bundle));
+                gh_effect_create_bindings bindings=*effects;
+                bindings.storage=(gh_effect_release_bindings){.effects=local,.esp=esp,.esp_bytes=0x100180,
+                    .emitters=emit,.emitter_bytes=0x26060};
+                gh_enemy202_move move={.stage=2,.damage=impact};
+                CHECK(!gh_enemy202_move_bind_impact(&move,&bindings));
+                gh_actor_motion *motion=&enemy->motion.motion;
+                const gh_actor_motion_bindings prior_bindings=motion->b;
+                scenery_sound_check cue={.actor=&enemy->entry.object.view};
+                motion->b.sound=scenery_sound;motion->b.sound_context=&cue;
+                status=gh_enemy202_move_00208be0(&move,enemy,player,lb->boot_elf,lb->boot_elf_size);
+                CHECK(status==GH_ACTOR_MOTION_CALLEE&&move.frontier==0x2cba48&&
+                    move.damage.phase==11&&move.impact_create.complete&&move.impact_create.row==4&&
+                    cue.attempts[0]==1&&move.hit_sound.bank==0&&move.hit_sound.program==10);
+                const uint32_t serial=move.impact_create.serial;
+                const gh_game_mt after_create=b->entry.init->random;
+                const gh_motion_sound_request *pending=cue.pending[0];
+                cue.attempts[0]=0; /* Keep the real ledger sound suspended once more. */
+                status=gh_enemy202_move_00208be0(&move,enemy,player,lb->boot_elf,lb->boot_elf_size);
+                CHECK(status==GH_ACTOR_MOTION_CALLEE&&move.damage.phase==11&&
+                    move.impact_create.serial==serial&&cue.pending[0]==pending&&
+                    !memcmp(&after_create,&b->entry.init->random,sizeof(after_create))&&
+                    !memcmp(before,e,sizeof(before)));
+                motion->b=prior_bindings;b->entry.init->random=expected_impact;
+                gh_effect_create_forget_on_owner_destroy(local);
+                free(emit);free(esp);free(local);free(core);
+            }
         }
         memcpy(e,impact_actor,sizeof(impact_actor));
         memcpy(b->entry.init->heat,impact_heat,sizeof(impact_heat));
@@ -2493,10 +2526,11 @@ static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_pla
 static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *enemy,
     gh_game_title_player *player, gh_actor_model *model, const uint8_t *pl, size_t pl_size,
     const uint8_t *elf, size_t elf_size, gh_game_player_init_tail *tail, camera_target_fixture *resolver,
-    const gh_hitarea_frame_bindings *lb, gh_hitarea_frame *ledger, const gh_effect_create_bindings *effect, const gh_room_state *room, const gh_enemy_ems_live *live, int mode)
+    const gh_hitarea_frame_bindings *lb, gh_hitarea_frame *ledger, const gh_effect_create_bindings *effect, const gh_room_state *room, const gh_enemy_ems_live *live, int mode,
+    gh_disc *disc,const gh_bundle *room_bundle)
 {
     uint8_t *p=player->view.bytes, *e=enemy->entry.object.view.bytes;
-    if(mode==2)CHECK(!stamp10_roulette_ledger(b,enemy,&player->view,lb,ledger));
+    if(mode==2)CHECK(!stamp10_roulette_ledger(b,enemy,&player->view,lb,ledger,disc,room_bundle,effect));
     if(mode==2)CHECK(!stamp10_recoil_devil_ledger(b,enemy,&player->view,lb,ledger));
     gh_motion_ik_globals ik={0};
     gh_frame_random random={0};
@@ -5682,7 +5716,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
     if(attack_effect>=2){
         camera_target_fixture resolver={.enemies=owner,.player=&factory,.child=&child};
         CHECK(!triangle_ledger(b,target->enemy202,&player,&setup.model,pl,pl_size,elf,elf_size,
-            &tail,&resolver,&lb,&ledger,effect_bind,room,target,attack_effect));
+            &tail,&resolver,&lb,&ledger,effect_bind,room,target,attack_effect,disc,room_bundle));
         goto release_player;
     }
     /* Original skill29 class1 Give4, before the class0 Square resets size. */
