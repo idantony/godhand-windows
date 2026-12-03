@@ -2929,6 +2929,8 @@ static gh_object_step_status om364_move_001b0f70(gh_om_frame_state *frame,uint32
 }
 
 
+static const gh_om_factory *r101_cylinder_factory(const gh_actor_model *model,unsigned mode);
+
 static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_static_transform_policy policy,uint32_t*f){
  uint8_t*p=s->object->view.bytes;gh_om_init_state*c=common(s);
  if(!s->phase){if(word((const uint8_t*)w+0x5d8)&0x20000000u){s->complete=1;return GH_OBJSTEP_OK;}put(p+0x5b4,0);s->phase=1;}
@@ -3041,7 +3043,9 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
     }
     s->phase=4;
    }else if((layered&&(phase==2||phase==3||s->special_phase==8))||
-      (kind==0x30c&&phase==2&&gh_om30c_break_factory(&((gh_om303_state*)s->object->initialization)->common.model)==s->factory)){
+      (kind==0x30c&&(phase==2||phase==3)&&r101_cylinder_factory(&c->model,phase)==s->factory)){
+    /* 18E450 and 19CD80 both call cOmBase_dieCommon (1B79B0).
+     * Both vtables dispatch their +4C callback to the empty 14E928. */
     gh_object_step_status status=(phase==2||s->special_phase==8)?box_break(s,w,policy,f):remove_object(s,f);
     if(status)return status;
     s->phase=4;
@@ -3368,16 +3372,14 @@ const gh_om_factory *gh_om310_rocker_factory(const gh_actor_model *model)
  return NULL;
 }
 
-/* Original18E128/18E6B0 reuse the layered box methods only for this
- * canonical placed owner. No copied model or unrelated cylinder state. */
-const gh_om_factory *gh_om30c_break_factory(const gh_actor_model *model)
+static const gh_om_factory *r101_cylinder_factory(const gh_actor_model *model,unsigned mode)
 {
  const gh_om_factory *factory=NULL;
  const gh_om_object *object=gh_om_registered_model_owner(model,&factory);
  if(!object||model->work->room!=0x101||object->source.type!=0x30c||
     object->view.size!=0x8a0||object->view.original_vtable214!=0x423ab8u||
     word(object->view.bytes+0x214)!=0x423ab8u||half(object->view.bytes+0x2fe)!=0x30c||
-    object->view.bytes[0x2f4]!=2||object->view.bytes[0x2f5]>3)return NULL;
+    object->view.bytes[0x2f4]!=mode||(mode==2&&object->view.bytes[0x2f5]>3))return NULL;
  const gh_om303_state *fragment=(const gh_om303_state*)object->initialization;
  const uintptr_t base=(uintptr_t)object->resource.bytes,script=(uintptr_t)model->script.bytes;
  if(!fragment||fragment->stage!=5||&fragment->common.model!=model||
@@ -3385,6 +3387,11 @@ const gh_om_factory *gh_om30c_break_factory(const gh_actor_model *model)
     model->script.size>object->resource.file_extent||
     script-base>object->resource.file_extent-model->script.size)return NULL;
  return factory;
+}
+
+const gh_om_factory *gh_om30c_break_factory(const gh_actor_model *model)
+{
+ return r101_cylinder_factory(model,2);
 }
 
 const gh_om_factory *gh_om309_break_factory(const gh_actor_model *model)

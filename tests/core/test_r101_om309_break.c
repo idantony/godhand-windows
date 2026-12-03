@@ -173,6 +173,19 @@ static int verify(int argc,char **argv,int cylinder)
  CHECK(status&&frontier==0x1fa010);
  gh_game_mt retained=hitareas->random;CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&frontier==0x1fa010&&!memcmp(&retained,&hitareas->random,sizeof(retained)));
  CHECK(probe.effects==2&&probe.sounds==2&&probe.collisions==2);
+ if(cylinder){
+  gh_om_frame_state die={0};
+  put_word(actor+0x2f4,3);
+  CHECK(!owner(&state->common.model));
+  CHECK(!gh_om_frame_bind_environment(&die,&environment)&&!gh_om_frame_bind_runtime(&die,&runtime));
+  CHECK(gh_om_frame_move(&die,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE);
+  CHECK(frontier==0x2cbe18&&probe.removes==1&&!(word(actor+0x250)&0x80000000u));
+  CHECK(!gh_om_frame_move(&die,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
+  CHECK(probe.removes==2&&(word(actor+0x250)&0x80000002u)==0x80000002u);
+  CHECK(!gh_om_frame_next_call(&die));
+  CHECK(!gh_om_frame_move(&die,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
+  CHECK(probe.removes==2&&!memcmp(&retained,&hitareas->random,sizeof(retained)));
+ }
  CHECK(!gh_om_factory_release(&factory)&&gh_heap_used(heap)==baseline);
  CHECK(!gh_game_object_pool_release_001fdfa8(hitareas,&frontier)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables)&&!gh_collision_pairs_release(&pairs));
  gh_game_objects_destroy(local);gh_game_objects_destroy(global);CHECK(!gh_game_room_pools_release(&unrelated_pool)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
