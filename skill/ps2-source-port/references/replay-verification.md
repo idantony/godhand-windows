@@ -393,3 +393,8 @@ the requested action finished independently of whether the game shut down cleanl
 When other workers can commit during a long source freeze, select the revision
 first and freeze from a detached worktree at that commit. Start builds after the
 snapshot receipt exists. Compare the captured file hashes again after the run.
+Independent snapshots can share a mutable build directory when the build entry
+point takes an OS-held lock before writing and holds it through report publication.
+Keep each run's evidence in a separate directory. Verify this using two simultaneous
+build requests, checking that both actually run their selected tests and produce
+their own receipts after acquiring the shared directory in turn.

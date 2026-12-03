@@ -15,6 +15,7 @@ from native_modules import NATIVE_MODULES
 from test_contracts import check_contracts, TestContractError
 from native_test_executables import NativeTestExecutables
 from compiler_response import write_response_file
+from windows_link_inputs import BuildDirectoryLock
 from compiled_objects import OBJECT_CACHE_DIRECTORY, ObjectCache, c_driver, project_inputs, source_hashes
 
 from workspace_paths import (default_object_cache, native_build_report, overlaps_authored_tree,
@@ -81,13 +82,11 @@ def main():
         if overlaps_authored_tree(archive_report, PROJECT):
             parser.error("Archived reports must stay outside authored source directories")
         archive_report.parent.mkdir(parents=True, exist_ok=True)
-    wave_inputs = {"adx-reference": args.adx_reference_wave,
-                   "event-adx-reference": args.event_adx_reference_wave}
     if not 1 <= args.jobs <= 16:
         parser.error("--jobs must be in 1..16")
     if args.focus and args.skip_tests:
         parser.error("--focus runs selected tests and cannot be combined with --skip-tests")
-    compiler, scratch = args.compiler.resolve(), args.scratch.resolve()
+    scratch = args.scratch.resolve()
     compiler_cache = args.compiler_cache.resolve()
     if overlaps_authored_tree(compiler_cache, PROJECT):
         parser.error("Compiler cache must stay outside authored source directories")
@@ -96,6 +95,16 @@ def main():
         parser.error("Object cache must stay outside authored source directories")
     if overlaps_authored_tree(scratch, PROJECT):
         parser.error("Build scratch must stay outside authored source directories")
+    with BuildDirectoryLock(scratch / "locks/native-tests", wait=True):
+        if archive_report and archive_report.exists():
+            parser.error("Archived report appeared while waiting for the shared build directory")
+        return build_native(args, parser, scratch, compiler_cache, cache_root, archive_report)
+
+
+def build_native(args, parser, scratch, compiler_cache, cache_root, archive_report):
+    compiler = args.compiler.resolve()
+    wave_inputs = {"adx-reference": args.adx_reference_wave,
+                   "event-adx-reference": args.event_adx_reference_wave}
     output = scratch / "build" / "native"
     logs = scratch / "logs" / "native"
     (PROJECT / "analysis").mkdir(parents=True, exist_ok=True)
@@ -638,7 +647,8 @@ def main():
         save_report(terminal=True)
         raise SystemExit(str(error))
     source_inputs = {"tools/build-native.py", "tools/native_modules.py", "tools/test_contracts.py", "tools/compiler_response.py", "tools/workspace_paths.py",
-                     "tools/compiled_objects.py", "tools/native_test_executables.py", "tests/test_cpp_abi.cpp", "tests/core/test_rng.c",
+                     "tools/compiled_objects.py", "tools/native_test_executables.py", "tools/windows_link_inputs.py",
+                     "tests/test_cpp_abi.cpp", "tests/core/test_rng.c",
                      "tests/core/test_boot.c", "tests/platform/test_disc.c", "tests/rooms/test_r207.c",
                      "tests/platform/test_memory.c", "tests/core/test_tasks.c",
                      "tests/platform/test_task_threads.c", "tests/platform/test_scratch.h",

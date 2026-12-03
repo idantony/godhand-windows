@@ -122,6 +122,26 @@ class LinkInputTests(unittest.TestCase):
         with BuildDirectoryLock(self.root / 'target'):
             pass
 
+    def test_second_native_build_waits_for_owner_before_using_same_directory(self):
+        directory = self.root / 'locks/native-tests'
+        code = ("from windows_link_inputs import BuildDirectoryLock\n"
+                f"with BuildDirectoryLock({str(directory)!r}, wait=True):\n"
+                " print('acquired', flush=True)\n")
+        with BuildDirectoryLock(directory):
+            child = subprocess.Popen([sys._base_executable, '-B', '-c', code],
+                                     cwd=Path(__file__).resolve().parents[2] / 'tools',
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                self.assertIn(b'Waiting for shared build directory', child.stdout.readline())
+                self.assertIsNone(child.poll())
+            except BaseException:
+                child.terminate()
+                child.communicate()
+                raise
+        out, err = child.communicate(timeout=60)
+        self.assertEqual(child.returncode, 0, err)
+        self.assertEqual(out.strip(), b'acquired')
+
     def test_response_changed_during_link_rejected(self):
         Path(self.response['path']).write_bytes(b'replaced by another writer')
         with self.assertRaisesRegex(ValueError, 'response changed'):

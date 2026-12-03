@@ -5,11 +5,13 @@ recipe key locates bytes; the archived content SHA independently authenticates t
 """
 import argparse
 import base64
+import errno
 import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
+import time
 
 from compiled_objects import ObjectCache
 from compiler_response import write_response_file
@@ -21,8 +23,9 @@ class BuildDirectoryLock:
     Keep the lock container in place: unlinking it lets two writers lock different
     files under the same name. All writers must use this build entry point.
     """
-    def __init__(self, directory):
+    def __init__(self, directory, *, wait=False):
         self.path = Path(directory) / '.windows-build.lock'
+        self.wait = wait
 
     def __enter__(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -31,17 +34,30 @@ class BuildDirectoryLock:
         if not self.stream.tell():
             self.stream.write(b'\0')
             self.stream.flush()
-        self.stream.seek(0)
         try:
-            if os.name == 'nt':
-                import msvcrt
-                msvcrt.locking(self.stream.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(self.stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
+            announced = False
+            while True:
+                self.stream.seek(0)
+                try:
+                    if os.name == 'nt':
+                        import msvcrt
+                        msvcrt.locking(self.stream.fileno(), msvcrt.LK_NBLCK, 1)
+                    else:
+                        import fcntl
+                        fcntl.flock(self.stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError as error:
+                    if error.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                        raise
+                    if not self.wait:
+                        raise SystemExit('Windows build target already owned: ' + str(self.path))
+                    if not announced:
+                        print('Waiting for shared build directory ' + str(self.path.parent), flush=True)
+                        announced = True
+                    time.sleep(0.25)
+        except BaseException:
             self.stream.close()
-            raise SystemExit('Windows build target already owned: ' + str(self.path))
+            raise
         return self
 
     def __exit__(self, *error):
