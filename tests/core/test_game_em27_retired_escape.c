@@ -421,6 +421,17 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  sounds.pause=0;status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
  C(move.frontier!=0x24d0f0&&a[0x2f6]==3&&!memcmp(&rear_expected,&init->random,sizeof(rear_expected)));
  puts("PASS registered R101 Square rear original540/544/start0or10/blend2, source negatives and paused-cue retry without duplicate MT");
+ /* Same registered540/544 completion reaches the unchanged selector. */
+ put(a+0x2f4,0x00030001);a[0x1864]=0;put(a+0x738,0);put(a+0x16c0,0);put(a+0x1734,0);
+ const size_t good_rear_sequence=short_motion->sequence_offset;
+ short_motion->sequence_offset+=4;gh_game_mt rear_return_rng=init->random;
+ move=(gh_enemy202_move){.stage=8,.pending_ai_pc=0x24c3c8,.state1_phase=37};
+ status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+ C(status&&move.frontier==0x2705d8&&word(a+0x2f4)==0x00030001&&!memcmp(&rear_return_rng,&init->random,sizeof(rear_return_rng)));
+ short_motion->sequence_offset=good_rear_sequence;
+ status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+ C(move.frontier!=0x2705d8&&!a[0x2f4]&&!a[0x1864]&&!memcmp(&rear_return_rng,&init->random,sizeof(rear_return_rng)));
+ puts("PASS registered R101 rear completion selector, wrongSEQ retry and unchanged MT");
  short_motion->b.effect=saved_binding.effect;short_motion->b.context=saved_binding.context;
  put(player.view.bytes+0x2f4,saved_player_state);put(a+0x16ec,0);put(a+0x760,0);a[0x1864]=0;
  candidate->entry.b.save.bytes[0x1c]=(uint8_t)saved_heat;candidate->entry.b.save.bytes[0x1d]=(uint8_t)(saved_heat>>8);
