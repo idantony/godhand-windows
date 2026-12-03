@@ -54,6 +54,14 @@ typedef struct {
     uint8_t live,original_null;
 } ems_devil;
 
+typedef struct ems_retired_2ad {
+    ems_entry entry; /* pointer companions only; the allocated wrapper never moves */
+    gh_enemy_full_retirement retirement;
+    const gh_enemy_deferred_2ad *identity;
+    uint64_t serial;
+    struct ems_retired_2ad *next;
+} ems_retired_2ad;
+
 struct gh_enemy_ems {
     gh_em_resource_prefix *prefix;
     const gh_room_state *room;
@@ -61,6 +69,8 @@ struct gh_enemy_ems {
     const uint8_t *page;
     ems_entry entries[EMS_ROWS];
     ems_devil *devil;
+    ems_retired_2ad *retired_2ad;
+    uint64_t retired_serial;
     struct {
         const gh_title_player_view *player;
         const void *registry_owner; /* compared before free, then cleared */
@@ -1574,6 +1584,7 @@ gh_actor_motion_status gh_enemy_ems_release_native(gh_enemy_ems **slot,uint32_t 
     *frontier=0;
     gh_enemy_ems *owner=*slot;
     if(!owner)return GH_ACTOR_MOTION_OK;
+    if(owner->retired_2ad){*frontier=0x30f5a0;return GH_ACTOR_MOTION_UNSUPPORTED;}
     owner->closing=1;
     owner->running=0;
     gh_actor_motion_status devil_status=gh_enemy_ems_abort_devil_native(owner,frontier);
@@ -1835,6 +1846,50 @@ static int same_retire_bindings(const gh_enemy_retire_bindings *a,const gh_enemy
         a->sound_context==b->sound_context&&a->voices==b->voices;
 }
 
+static gh_actor_motion_status retire_backing(gh_enemy_ems *owner,gh_enemy_full_retirement *call,
+    gh_enemy_entry *actor,ems_entry *entry,gh_actor_model *model,
+    const gh_enemy_retire_bindings *b,uint32_t *frontier)
+{
+    if(call->stage==2){
+        int borrowed=0;
+        if(entry&&entry->enemy2ad){
+            gh_effect_view source;
+            if(gh_enemy2ad_effect_data(&actor->resource,&source)||
+               gh_effect_create_source_has_live_refs(b->effects,source.bytes,source.size,&borrowed)||borrowed)
+                return retire_stop(frontier,0x305778);
+        }
+        if(gh_effect_create_prepare_actor_retirement(b->effects,&actor->object.view)||
+           gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed)||borrowed)
+            return retire_stop(frontier,0x305b90);
+        gh_actor_motion_status status=retire_resource(actor,b,frontier);
+        if(status)return status;
+        call->stage=3;
+    }
+    if(call->stage==3){
+        if(gh_collision_pair_shapes_retire_model_native(owner->bindings->actor.shapes.pairs,model)||
+           gh_hitarea_forget_actor_native(actor->b.init,&actor->object.view))
+            return retire_stop(frontier,0x1496c0);
+        gh_scene_dynamic_forget_sphere_actor(b->dynamic,&actor->object.view);
+        call->stage=4;
+    }
+    if(call->stage==4){
+        gh_actor_model_status status=gh_actor_model_retire_001496c0(model,&call->model,frontier);
+        if(status)return *frontier?model_error(status):retire_stop(frontier,0x1496c0);
+        call->stage=5;
+    }
+    if(call->stage==5){
+        /* Standalone State5 deletes the registered actor directly. Retire
+         * the native manager borrow before freeing that same wrapper. */
+        if(actor->published&&!unlink_slot(actor->b.init,actor,1))
+            return retire_stop(frontier,0x290988);
+        if(entry&&entry->enemy202)
+            gh_game_cockpit_forget_r104_boss(entry->enemy202->b.cockpit,&actor->object.view);
+        if(gh_game_title_player_release(&actor->object))return retire_stop(frontier,0x30f5a0);
+        call->stage=6;
+    }
+    return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status retire_mode3(gh_enemy_ems *owner,gh_enemy_full_retirement *call,
     uint32_t handle,const gh_title_player_view *detached,const gh_enemy_retire_bindings *b,uint32_t *frontier)
 {
@@ -1925,44 +1980,7 @@ static gh_actor_motion_status retire_mode3(gh_enemy_ems *owner,gh_enemy_full_ret
             return status?status:retire_stop(frontier,0x14e5d0);
         call->stage=2;
     }
-    if(call->stage==2){
-        int borrowed=0;
-        if(entry&&entry->enemy2ad){
-            gh_effect_view source;
-            if(gh_enemy2ad_effect_data(&actor->resource,&source)||
-               gh_effect_create_source_has_live_refs(b->effects,source.bytes,source.size,&borrowed)||borrowed)
-                return retire_stop(frontier,0x305778);
-        }
-        if(gh_effect_create_prepare_actor_retirement(b->effects,&actor->object.view)||
-           gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed)||borrowed)
-            return retire_stop(frontier,0x305b90);
-        gh_actor_motion_status status=retire_resource(actor,b,frontier);
-        if(status)return status;
-        call->stage=3;
-    }
-    if(call->stage==3){
-        if(gh_collision_pair_shapes_retire_model_native(owner->bindings->actor.shapes.pairs,model)||
-           gh_hitarea_forget_actor_native(actor->b.init,&actor->object.view))
-            return retire_stop(frontier,0x1496c0);
-        gh_scene_dynamic_forget_sphere_actor(b->dynamic,&actor->object.view);
-        call->stage=4;
-    }
-    if(call->stage==4){
-        gh_actor_model_status status=gh_actor_model_retire_001496c0(model,&call->model,frontier);
-        if(status)return *frontier?model_error(status):retire_stop(frontier,0x1496c0);
-        call->stage=5;
-    }
-    if(call->stage==5){
-        /* Standalone State5 deletes the registered actor directly. Retire
-         * the native manager borrow before freeing that same wrapper. */
-        if(actor->published&&!unlink_slot(actor->b.init,actor,1))
-            return retire_stop(frontier,0x290988);
-        if(!devil&&entry&&entry->enemy202)
-            gh_game_cockpit_forget_r104_boss(entry->enemy202->b.cockpit,&actor->object.view);
-        if(gh_game_title_player_release(&actor->object))return retire_stop(frontier,0x30f5a0);
-        call->stage=6;
-    }
-    return GH_ACTOR_MOTION_OK;
+    return retire_backing(owner,call,actor,entry,model,b,frontier);
 }
 
 gh_actor_motion_status gh_enemy_ems_destroy_detached_mode3(gh_enemy_ems *owner,
@@ -2008,6 +2026,139 @@ gh_actor_motion_status gh_enemy_ems_finish_detached_mode3(gh_enemy_ems *owner,
     gh_enemy_timers retiring_weapon=entry->retiring_weapon;
     *entry=(ems_entry){.retiring_weapon=retiring_weapon};
     call->stage=7;
+    return GH_ACTOR_MOTION_OK;
+}
+
+static int deferred_2ad_completed(const gh_enemy_ems *owner,const gh_enemy_deferred_2ad *call)
+{
+    return call->stage==3&&call->serial&&call->serial<=owner->retired_serial&&
+        call->retirement.owner==owner&&call->retirement.handle==call->handle&&
+        call->retirement.stage==7&&call->retirement.destructor.owner==owner&&
+        call->retirement.destructor.handle==call->handle&&
+        call->retirement.destructor.stage==6&&call->retirement.destructor.motion.complete;
+}
+
+static ems_retired_2ad **deferred_2ad_link(gh_enemy_ems *owner,
+    const gh_enemy_deferred_2ad *call)
+{
+    ems_retired_2ad **link=&owner->retired_2ad;
+    while(*link){
+        if((*link)->identity==call&&(*link)->serial==call->serial&&
+           (*link)->entry.handle==call->handle)return link;
+        link=&(*link)->next;
+    }
+    return link;
+}
+
+gh_actor_motion_status gh_enemy_ems_deferred_2ad_view(const gh_enemy_ems *owner,
+    const gh_enemy_deferred_2ad *call,gh_enemy_retained_backing *out)
+{
+    if(!owner||!call||!out||call->identity!=call||call->owner!=owner||call->stage!=2)
+        return GH_ACTOR_MOTION_ARGUMENT;
+    const ems_retired_2ad *node=owner->retired_2ad;
+    while(node&&(node->identity!=call||node->serial!=call->serial||node->entry.handle!=call->handle))
+        node=node->next;
+    if(!node||!node->entry.enemy2ad)return GH_ACTOR_MOTION_ARGUMENT;
+    if(node->retirement.stage!=2)return GH_ACTOR_MOTION_BUSY;
+    const ems_2ad *scenery=node->entry.enemy2ad;
+    *out=(gh_enemy_retained_backing){.actor=&scenery->entry.object.view,
+        .model=&scenery->init.model.model,.source=scenery->entry.resource,
+        .serial=node->serial,.handle=node->entry.handle};
+    return GH_ACTOR_MOTION_OK;
+}
+
+gh_actor_motion_status gh_enemy_ems_defer_2ad_mode3(gh_enemy_ems *owner,
+    gh_enemy_deferred_2ad *call,uint32_t handle,const gh_title_player_view *detached,
+    const gh_enemy_retire_bindings *b,uint32_t *frontier)
+{
+    if(!owner||!call||!b||!frontier||!handle||owner->running||owner->closing)
+        return GH_ACTOR_MOTION_ARGUMENT;
+    *frontier=0;
+    if(call->stage){
+        if(call->stage>3||!call->serial||call->serial>owner->retired_serial||
+           call->identity!=call||call->owner!=owner||call->handle!=handle||
+           !same_retire_bindings(&call->retirement.bindings,b))return GH_ACTOR_MOTION_ARGUMENT;
+        if(call->stage==3)return deferred_2ad_completed(owner,call)?GH_ACTOR_MOTION_OK:GH_ACTOR_MOTION_ARGUMENT;
+        if(call->stage==2)return *deferred_2ad_link(owner,call)?GH_ACTOR_MOTION_OK:GH_ACTOR_MOTION_ARGUMENT;
+    }else if(call->identity||call->owner||call->serial||call->handle||call->retirement.owner)
+        return GH_ACTOR_MOTION_ARGUMENT;
+    ems_entry *entry=retire_find(owner,handle);
+    gh_enemy_entry *actor=entry?retire_entry(entry):NULL;
+    if(!entry||!entry->enemy2ad||entry->enemy202||entry->enemy2a2||
+       !actor_registered(owner,entry)||actor->published||entry->registry_owner!=actor||
+       !entry->enemy2ad->init.model.model.ready||
+       entry->enemy2ad->init.model.model.root.bytes!=actor->object.view.bytes||
+       (detached&&detached!=&actor->object.view))return GH_ACTOR_MOTION_ARGUMENT;
+    if(!call->stage){
+        if(owner->retired_serial==UINT64_MAX)return GH_ACTOR_MOTION_BUSY;
+        call->identity=call;call->owner=owner;call->handle=handle;call->stage=1;
+        call->serial=++owner->retired_serial;call->retirement.bindings=*b;
+    }
+    gh_actor_motion_status status=retire_mode3(owner,&call->retirement,handle,detached,b,frontier);
+    if(!status&&call->retirement.stage==6){
+        status=gh_enemy_ems_finish_detached_mode3(owner,&call->retirement,handle,entry->registry_owner,frontier);
+        if(!status)call->stage=3;
+        return status;
+    }
+    if(status!=GH_ACTOR_MOTION_UNSUPPORTED||call->retirement.stage!=2||
+       (*frontier!=0x305778&&*frontier!=0x305b90))return status;
+    gh_effect_view source;
+    int source_borrowed=0,actor_borrowed=0;
+    if(!entry->enemy2ad->bank_released||
+       gh_enemy2ad_effect_data(&actor->resource,&source)||
+       gh_effect_create_source_has_live_refs(b->effects,source.bytes,source.size,&source_borrowed)||
+       gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&actor_borrowed)||
+       (!source_borrowed&&!actor_borrowed))return status;
+    ems_retired_2ad *node=calloc(1,sizeof(*node));
+    if(!node)return retire_stop(frontier,0x30f550);
+    node->entry=*entry;node->retirement=call->retirement;node->identity=call;
+    if(gh_room_object_unregister(actor->b.pools,handle,entry->registry_owner)){
+        free(node);return retire_stop(frontier,0x30f7d0);
+    }
+    node->serial=call->serial;
+    node->next=owner->retired_2ad;owner->retired_2ad=node;
+    *entry=(ems_entry){0};
+    call->serial=node->serial;call->stage=2;
+    *frontier=0;
+    return GH_ACTOR_MOTION_OK;
+}
+
+gh_actor_motion_status gh_enemy_ems_collect_deferred_2ad(gh_enemy_ems *owner,
+    gh_enemy_deferred_2ad *call,int *collected,uint32_t *frontier)
+{
+    if(!owner||!call||!collected||!frontier||call->identity!=call||call->owner!=owner)
+        return GH_ACTOR_MOTION_ARGUMENT;
+    *frontier=0;*collected=0;
+    if(call->stage==3){
+        if(!deferred_2ad_completed(owner,call))return GH_ACTOR_MOTION_ARGUMENT;
+        *collected=1;return GH_ACTOR_MOTION_OK;
+    }
+    if(call->stage!=2||owner->running||owner->closing)return GH_ACTOR_MOTION_ARGUMENT;
+    ems_retired_2ad **link=deferred_2ad_link(owner,call),*node=*link;
+    if(!node||!node->entry.enemy2ad)return GH_ACTOR_MOTION_ARGUMENT;
+    ems_2ad *scenery=node->entry.enemy2ad;
+    gh_enemy_entry *actor=&scenery->entry;
+    const gh_enemy_retire_bindings *b=&node->retirement.bindings;
+    if(node->retirement.stage==2){
+        gh_effect_view source;int borrowed=0;
+        if(gh_enemy2ad_effect_data(&actor->resource,&source)||
+           gh_effect_create_source_has_live_refs(b->effects,source.bytes,source.size,&borrowed))
+            return retire_stop(frontier,0x305778);
+        if(borrowed)return GH_ACTOR_MOTION_OK;
+        if(gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed))
+            return retire_stop(frontier,0x305b90);
+        if(borrowed)return GH_ACTOR_MOTION_OK;
+        gh_actor_model *model=&scenery->init.model.model;
+        if(model->external_owner||model->external_parts||model->external_borrowers||model->sound_borrowers)
+            return GH_ACTOR_MOTION_OK;
+    }
+    gh_actor_motion_status status=retire_backing(owner,&node->retirement,actor,&node->entry,
+        &scenery->init.model.model,b,frontier);
+    if(status)return status;
+    if(node->retirement.stage!=6)return retire_stop(frontier,0x30f5a0);
+    *link=node->next;
+    free(scenery);free(node);
+    call->retirement.stage=7;call->stage=3;*collected=1;
     return GH_ACTOR_MOTION_OK;
 }
 

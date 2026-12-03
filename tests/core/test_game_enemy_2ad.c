@@ -12,6 +12,7 @@
 #include "game_enemy_ems.h"
 #include "game_enemy_retire.h"
 #include "game_effects_frame.h"
+#include "game_effect_node.h"
 #include "disc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +26,19 @@ static uint8_t *load(gh_disc *disc,const char *name,size_t *n){
  return p;
 }
 static uint32_t word(const uint8_t *p){uint32_t x;memcpy(&x,p,4);return x;}
+static gh_actor_motion_status deferred_release_effect(void *context,
+ const gh_title_player_view *actor,int32_t kind,uint32_t mode,uint32_t *frontier)
+{
+ unsigned slot=0;
+ return gh_game_effect_release_00306200(context,actor,kind,mode,frontier,&slot)?
+   GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_OK;
+}
+static gh_object_status deferred_empty_sound(void *context,int32_t slot,uint32_t *frontier)
+{
+ (void)context;
+ if(slot!=-1)return GH_OBJECT_UNSUPPORTED;
+ *frontier=0;return GH_OBJECT_OK;
+}
 static uint32_t effect_clock(void *context){return ++*(uint32_t *)context;}
 static gh_voice_status emad_probe(void *ctx,const float *position,int seh,
  gh_se_attached_environment *out,uint32_t *frontier){
@@ -625,8 +639,6 @@ int main(int argc,char **argv){
  C(!gh_enemy_ems_remove_00290770(owner,&fresh_removal,handle,se,&removed,&pc)&&!removed&&!pc);
  C(gh_enemy_ems_remove_00290770(owner,&removal,handle+1,se,&removed,&pc)==GH_ACTOR_MOTION_ARGUMENT);
  free(manager_before);
- gh_se_voice_destroy(se);
- gh_audio_registry_destroy(audio);
  C(gh_enemy_ems_2ad_dtor_motion_0028e068(owner,handle,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x305778);
  C(gh_enemy_ems_2ad_dtor_motion_0028e068(owner,handle,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x305778);
  /* The actual registered destructor performs logical bank kill, but its
@@ -657,6 +669,122 @@ int main(int argc,char **argv){
  gh_effect_create_forget_on_owner_destroy(effects);
  C(!gh_enemy_ems_release_native(&owner,&pc)&&!pc&&!owner);
  C(!move_list->count&&!actor_list->count&&!init->enemy_top&&!effects->emd_tables[0xd7].bytes);
+ /* Isolated native ownership test: a real second bank registration keeps
+  * original D7 authentication available while old-wrapper collection runs.
+  * This does not claim final-bank generation authentication is implemented. */
+ memset(esp,0,0x100180);memset(emit,0,0x26060);
+ C(!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,core_size,&bundle));
+ gh_scene_dynamic_owner deferred_dynamic={0};
+ gh_game_collision_solids deferred_solids={0};
+ gh_collision_pairs deferred_pairs={0};
+ gh_game_collision_solids_reset_00134690(&deferred_solids);
+ C(!gh_collision_pairs_construct_002b8ae0(&deferred_pairs,heap));
+ C(!gh_scene_dynamic_bind(&deferred_dynamic,&tables,heap));
+ ems_bindings.actor.solids=&deferred_solids;
+ ems_bindings.actor.shapes.pairs=&deferred_pairs;
+ /* Leave the previous menu test's global effect-suppression branch. */
+ memcpy((uint8_t *)&work+0x5d8,&(uint32_t){word((const uint8_t *)&work+0x5d8)&~0x10000000u},4);
+ /* Same no-SE-loader fixture option used by the first constructor above. */
+ memcpy((uint8_t *)&work+0x5e4,&(uint32_t){word((const uint8_t *)&work+0x5e4)|0x20000000u},4);
+ gh_em_resource_prefix deferred_prefix={.stage=5,.prefix_complete=1,.spawn_cursor=8,.page=room.active};
+ gh_scene_placement_status deferred_spawn=gh_enemy_ems_spawn_00294ca0(&owner,&deferred_prefix,&room,&ems_bindings,&pc,&detail);
+ printf("deferred2AD spawn status%d pc%08x detail%d\n",deferred_spawn,pc,detail);
+ C(!deferred_spawn);
+ uint32_t old_handle=word(move_list->allocation.pointer);
+ gh_enemy_ems_live old_live;
+ C(!gh_enemy_ems_live_at(owner,old_handle,&old_live)&&old_live.enemy2ad);
+ const gh_title_player_view *stable_view=&old_live.actor->view;
+ const uint8_t *stable_bytes=stable_view->bytes,*stable_part=old_live.model->parts[0].bytes;
+ const gh_actor_model *stable_model=old_live.model;
+ gh_enemy_retire_bindings retire_bindings={.effects=effects,.dynamic=&deferred_dynamic,
+   .release_effect=deferred_release_effect,.effect_context=&tail_bindings.effect.storage,
+   .release_sound_slot=deferred_empty_sound,.voices=se};
+ printf("deferred2AD before emittermask%08x esp%08x rootflags%08x\n",word(emit+0x26000),word(esp+0x100000),word(stable_bytes+0x250));
+ gh_enemy_deferred_2ad deferred={0};
+ C(gh_enemy_ems_defer_2ad_mode3(owner,&deferred,old_handle,NULL,&retire_bindings,&pc)==GH_ACTOR_MOTION_ARGUMENT);
+ C(!deferred.stage&&!deferred.identity);
+ C(!gh_game_effects_register_2ad_00305758(effects,effect));
+ gh_enemy_manager_remove deferred_remove={0};
+ C(!gh_enemy_ems_remove_00290770(owner,&deferred_remove,old_handle,se,&removed,&pc)&&removed);
+ /* The mode3 adapter receives the original aged deletion-flag precondition. */
+ memcpy(old_live.actor->view.bytes+0x250,&(uint32_t){word(stable_bytes+0x250)|0xa0000000u},4);
+ C(!gh_hitarea_objects_construct_001fde00(init,&pc)&&!gh_game_object_pool_reset_001fdea8(init));
+ gh_hitarea_object deferred_area;int area_created;
+ C(!gh_hitarea_object_create_001fe218(init,&old_live.actor->view,0,&deferred_area,&area_created,&pc)&&area_created);
+ gh_actor_motion_status deferred_status=gh_enemy_ems_defer_2ad_mode3(owner,&deferred,
+   old_handle,NULL,&retire_bindings,&pc);
+ printf("deferred2AD after emittermask%08x esp%08x\n",word(emit+0x26000),word(esp+0x100000));
+ printf("deferred2AD handoff status%d pc%08x stage%u original%u\n",deferred_status,pc,deferred.stage,deferred.retirement.stage);
+ C(!deferred_status&&!pc&&deferred.stage==2);
+ void *old_registered=NULL;
+ C(gh_room_object_lookup(&pools,old_handle,GH_ROOM_OBJECT_ENEMY,&deferred,&old_registered)==GH_POOL_BOUNDS);
+ C(!move_list->count&&!actor_list->count&&!gh_enemy_ems_lookup(owner,old_handle));
+ gh_enemy_retained_backing retained_backing;
+ C(!gh_enemy_ems_deferred_2ad_view(owner,&deferred,&retained_backing)&&
+   retained_backing.actor==stable_view&&retained_backing.actor->bytes==stable_bytes&&
+   retained_backing.model==stable_model&&stable_model->ready&&stable_model->parts[0].bytes==stable_part);
+ for(unsigned emitter_index=0;emitter_index<3;++emitter_index){
+   gh_effect_emitter_view retained_emitter;float retained_matrix[16];
+   C(!gh_effect_create_emitter_at(effects,emitter_index,&retained_emitter)&&
+     retained_emitter.actor==stable_view&&retained_emitter.model==stable_model&&
+     retained_emitter.part==stable_model->parts&&gh_effect_emad_emitter_is_bound(effects,&retained_emitter));
+   C(!gh_effect_node_world_matrix_native(effects,1,emitter_index,retained_emitter.serial,
+     retained_matrix,GH_STATIC_BINARY32_REFERENCE,&pc));
+ }
+ size_t held_bytes=gh_heap_used(heap);int collected=1;
+ C(!gh_enemy_ems_collect_deferred_2ad(owner,&deferred,&collected,&pc)&&!collected&&!pc&&gh_heap_used(heap)==held_bytes);
+ C(!gh_enemy_ems_defer_2ad_mode3(owner,&deferred,old_handle,NULL,&retire_bindings,&pc)&&gh_heap_used(heap)==held_bytes);
+ gh_enemy_retire_bindings wrong_bindings=retire_bindings;wrong_bindings.release_sound_slot=NULL;
+ C(gh_enemy_ems_defer_2ad_mode3(owner,&deferred,old_handle,NULL,&wrong_bindings,&pc)==GH_ACTOR_MOTION_ARGUMENT);
+ C(gh_enemy_ems_defer_2ad_mode3(owner,&deferred,old_handle+1,NULL,&retire_bindings,&pc)==GH_ACTOR_MOTION_ARGUMENT);
+ gh_enemy_deferred_2ad fake_complete={.owner=owner,.handle=old_handle,.stage=3};
+ fake_complete.identity=&fake_complete;
+ C(gh_enemy_ems_collect_deferred_2ad(owner,&fake_complete,&collected,&pc)==GH_ACTOR_MOTION_ARGUMENT);
+ C(gh_heap_used(heap)==held_bytes&&stable_model->ready&&stable_model->parts[0].bytes==stable_part);
+
+ gh_enemy_deferred_2ad alias=deferred;
+ C(gh_enemy_ems_deferred_2ad_view(owner,&alias,&retained_backing)==GH_ACTOR_MOTION_ARGUMENT);
+ C(gh_enemy_ems_collect_deferred_2ad(owner,&alias,&collected,&pc)==GH_ACTOR_MOTION_ARGUMENT);
+ C(gh_enemy_ems_release_native(&owner,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x30f5a0&&owner);
+ gh_enemy_ems_set_call next_generation={0};gh_game_title_player *next_actor=NULL;
+ C(!gh_enemy_ems_set_002952d0(owner,&next_generation,63,&next_actor,&pc)&&next_actor);
+ uint32_t next_handle;
+ C(!gh_enemy_ems_handle_for_actor(owner,next_actor,&next_handle)&&next_handle!=old_handle);
+ gh_enemy_ems_live next_live;
+ C(!gh_enemy_ems_live_at(owner,next_handle,&next_live)&&next_live.physical_row==8&&
+   next_live.actor!=old_live.actor&&next_live.model!=stable_model);
+ C(!gh_enemy_ems_deferred_2ad_view(owner,&deferred,&retained_backing)&&
+   retained_backing.actor==stable_view&&retained_backing.model==stable_model);
+ unsigned next_esp=0;
+ C(!gh_game_effect_sweep_003062a8(&tail_bindings.effect.storage,&next_esp,0,0xd7,0,&pc));
+ effect_move=(gh_game_effects_frame){0};
+ for(unsigned frame=0;frame<12&&!collected;++frame){
+   C(!gh_game_effects_frame_update_0030f228(&effect_move,&effect_frame));
+   gh_actor_motion_status collection=gh_enemy_ems_collect_deferred_2ad(owner,&deferred,&collected,&pc);
+   printf("deferred2AD collect frame%u status%d pc%08x collected%d\n",frame,collection,pc,collected);
+   C(!collection&&!pc);
+ }
+ C(collected&&deferred.stage==3&&next_live.model->ready&&next_actor->view.bytes&&
+   !gh_enemy_ems_live_at(owner,next_handle,&next_live));
+ held_bytes=gh_heap_used(heap);
+ C(!gh_enemy_ems_collect_deferred_2ad(owner,&deferred,&collected,&pc)&&collected&&!pc&&gh_heap_used(heap)==held_bytes);
+ C(gh_enemy_ems_deferred_2ad_view(owner,&deferred,&retained_backing)==GH_ACTOR_MOTION_ARGUMENT);
+ /* The newer generation also uses its actual original prefix, with no FX
+  * borrowers now: this exercises the immediate-completion lane separately. */
+ gh_enemy_manager_remove next_remove={0};
+ C(!gh_enemy_ems_remove_00290770(owner,&next_remove,next_handle,se,&removed,&pc)&&removed);
+ memcpy(next_actor->view.bytes+0x250,&(uint32_t){word(next_actor->view.bytes+0x250)|0xa0000000u},4);
+ gh_enemy_deferred_2ad next_deferred={0};
+ C(!gh_enemy_ems_defer_2ad_mode3(owner,&next_deferred,next_handle,NULL,&retire_bindings,&pc)&&
+   next_deferred.stage==3);
+ C(!gh_enemy_ems_collect_deferred_2ad(owner,&next_deferred,&collected,&pc)&&collected&&!pc);
+ C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner);
+ C(!gh_game_effects_release_2ad_00305778(effects,effect));
+ gh_effect_create_forget_on_owner_destroy(effects);
+ C(!gh_scene_dynamic_release(&deferred_dynamic)&&!gh_collision_pairs_release(&deferred_pairs));
+ gh_hitarea_detach_after_pool_reset(init);
+ puts("PASS owned2AD stable view/model/part retirement, real registry+EMS row reuse, live-FX no-free, normal effect drain and idempotent collect");
+ gh_se_voice_destroy(se);gh_audio_registry_destroy(audio);
  C(!gh_game_cockpit_destroy(cockpit)&&!gh_id_runtime_destroy(runtime));
  C(!gh_scene_actors_reset_0012e800(&tables));
  free(elf);free(id);free(language_data);

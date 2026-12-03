@@ -85,6 +85,40 @@ gh_actor_motion_status gh_enemy_ems_destroy_detached_mode3(gh_enemy_ems *,
     const gh_enemy_retire_bindings *,uint32_t *);
 gh_actor_motion_status gh_enemy_ems_finish_detached_mode3(gh_enemy_ems *,
     gh_enemy_full_retirement *,uint32_t,const void *registry_owner,uint32_t *);
+/* Native-only ownership handoff, not an original destructor success.
+ * Call after logical manager removal. The service runs the existing mode3
+ * prefix, then may detach a registered owned2AD wrapper while Effects still
+ * borrow its SAME actor/view/model/source. Zero-init one stable call per owner.
+ * Bindings, Effects, heaps and room owners must outlive deferred collection. */
+typedef struct {
+    gh_enemy_full_retirement retirement;
+    const void *identity;
+    const gh_enemy_ems *owner;
+    uint64_t serial;
+    uint32_t handle;
+    uint8_t stage; /* 1 original prefix, 2 detached backing, 3 collected */
+} gh_enemy_deferred_2ad;
+typedef struct {
+    const gh_title_player_view *actor;
+    const gh_actor_model *model;
+    gh_object_view source;
+    uint64_t serial;
+    uint32_t handle;
+} gh_enemy_retained_backing;
+gh_actor_motion_status gh_enemy_ems_defer_2ad_mode3(gh_enemy_ems *,gh_enemy_deferred_2ad *,
+    uint32_t handle,const gh_title_player_view *detached_secondary,
+    const gh_enemy_retire_bindings *,uint32_t *frontier);
+/* Query is a retained-lifetime witness, never an active-registry lookup.
+ * It is borrowed until next collect, not a new strong lease. BUSY means a
+ * physical tail has begun and suspended; no new consumer may borrow it. */
+gh_actor_motion_status gh_enemy_ems_deferred_2ad_view(const gh_enemy_ems *,
+    const gh_enemy_deferred_2ad *,gh_enemy_retained_backing *);
+/* Borrowed yields OK/collected0 without original-call acknowledgement.
+ * Only no-FX-borrow permits the existing physical resource/model/actor tail.
+ * Errors preserve the same cursor; completed collect is idempotent. */
+gh_actor_motion_status gh_enemy_ems_collect_deferred_2ad(gh_enemy_ems *,
+    gh_enemy_deferred_2ad *,int *collected,uint32_t *frontier);
+
 #ifdef __cplusplus
 }
 #endif
