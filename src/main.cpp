@@ -7,6 +7,9 @@
 #include "platform/startup_qa_title_audio_hold.h"
 #include "platform/startup_qa_draw_skip.h"
 #include "platform/startup_qa_capture_scenes.h"
+#ifdef GH_NATIVE_STARTUP_QA
+#include "platform/startup_qa_tick_cap.h"
+#endif
 #include "platform/startup_qa_r100_pad_tape.h"
 #include "platform/startup_qa_r102_walk.h"
 #include "platform/startup_qa_r102_punch.h"
@@ -1160,7 +1163,7 @@ static int run_native_application(int argc,char **argv)
     bool show=false,muted=false,prefix=false,trace_native_input=false;uint64_t max_ticks=0;
 #ifdef GH_NATIVE_STARTUP_QA
     QAPeripheralInput qa_peripheral;
-    QADrawSkip qa_draw_skip;QACaptureScenes qa_capture_scenes;bool qa_capture_range_explicit=false;
+    QADrawSkip qa_draw_skip;QACaptureScenes qa_capture_scenes;QATickCap qa_tick_cap;bool qa_capture_range_explicit=false;
     bool qa_confirm=false,qa_new_game=false,qa_load=false;unsigned qa_captured=0,qa_capture_count=1;gh_native_input qa_input={};
     bool qa_r003=false,qa_r102=false;
     uint64_t qa_r102_first=0,qa_r102_last=0,qa_r102_frames=0;
@@ -1431,6 +1434,16 @@ static int run_native_application(int argc,char **argv)
         }
         if(!gh_frame_clock_init(&clock,GH_STARTUP_RATE_NUMERATOR,GH_STARTUP_RATE_DENOMINATOR))break;
         host_error=gh_startup_host_snapshot(app.host,&app.snapshot);if(host_error!=GH_HOST_OK)break;
+#ifdef GH_NATIVE_STARTUP_QA
+        auto finish_qa_tick_cap=[&](bool drained){
+            const int code=QATickCap::exit_code(qa_capture!=nullptr,qa_captured,qa_capture_count);
+            std::fprintf(stderr,"QA_TICK_CAP_END {\"tick\":%llu,\"cap\":%llu,\"drained\":%s,\"scene\":%llu,\"prepared_scene\":%llu,\"scene_presents\":%llu,\"mc_presents\":%llu,\"exit\":%d}\n",
+                (unsigned long long)app.snapshot.ticks,(unsigned long long)max_ticks,drained?"true":"false",
+                (unsigned long long)app.snapshot.scene_frame_serial,(unsigned long long)app.prepared_scene_serial,
+                (unsigned long long)app.presented_scene,(unsigned long long)app.presented_mc,code);
+            return code;
+        };
+#endif
         for(;;){
             NativeStageTiming::Loop timing_loop(app.timing,app.snapshot.ticks,app.snapshot.scene_frame_serial,
                 app.snapshot.current_room,app.snapshot.game_state,(unsigned)app.snapshot.phase);
@@ -1452,6 +1465,10 @@ static int run_native_application(int argc,char **argv)
                 app.frame_serial=app.pending_mc_serial;app.presented_fade_serial=app.pending_fade_serial;
                 if(app.pending_scene)++app.presented_scene;else ++app.presented_mc;
 #ifdef GH_NATIVE_STARTUP_QA
+                const auto qa_cap_present=qa_tick_cap.after_present(app.snapshot.ticks,app.pending_scene,
+                    app.pending_scene?app.prepared_scene_serial:app.pending_mc_serial,
+                    app.pending_scene?app.presented_scene:app.presented_mc);
+                if(qa_cap_present==QATickCap::invalid){result=5;break;}
                 if(app.pending_scene)qa_draw_skip.present(app.snapshot.ticks,app.prepared_scene_serial);
                 if(app.pending_scene){
                     if(qa_retry.enabled){
@@ -1514,12 +1531,9 @@ static int run_native_application(int argc,char **argv)
                     if(qa_capture_scenes.enabled?(qa_last_capture_scene&&qa_last_capture_scene==app.prepared_scene_serial):
                        app.prepared_scene_serial>=qa_capture_frame&&app.prepared_scene_serial<=qa_last_capture_scene){
                         std::fprintf(stderr,"QA_CAPTURE_PRESENTED %llu\n",(unsigned long long)app.prepared_scene_serial);
-                        if(max_ticks&&app.snapshot.ticks>=max_ticks){result=qa_capture_scenes.enabled&&qa_captured!=qa_capture_count?5:3;break;}
                     }
-                    // Sparse plans may end before the tick cap. Still complete the
-                    // real terminal Present before stopping, without capturing it.
-                    if(qa_capture_scenes.enabled&&max_ticks&&app.snapshot.ticks>=max_ticks){
-                        result=qa_captured==qa_capture_count?3:5;break;
+                    if(qa_cap_present==QATickCap::complete){
+                        app.display_pending=false;result=finish_qa_tick_cap(true);break;
                     }
                     if(qa_r102_walk.complete){result=0;break;}
                     if(qa_r102_punch.applies(app.snapshot)&&qa_r102_punch.press_room_frame&&
@@ -1548,6 +1562,9 @@ static int run_native_application(int argc,char **argv)
                         break;
                     }
                     if((!qa_retry.enabled&&qa_repeat_square.complete())||qa_retry.reloaded_scene){result=0;break;}
+                }
+                if(qa_cap_present==QATickCap::complete){
+                    app.display_pending=false;result=finish_qa_tick_cap(true);break;
                 }
 #endif
                 app.display_pending=false;
@@ -1677,14 +1694,13 @@ static int run_native_application(int argc,char **argv)
             }
             if(max_ticks&&app.snapshot.ticks>=max_ticks){
 #ifdef GH_NATIVE_STARTUP_QA
-                // A requested capture on the last tick still has its normal
-                // presentation pending. Stop at that presentation, before a
-                // further replay input or scheduler update.
-                if(app.display_pending&&app.pending_scene&&
-                   (qa_capture_scenes.enabled||(qa_last_capture_scene&&qa_last_capture_scene==app.prepared_scene_serial)))continue;
-                if(qa_capture_scenes.enabled&&qa_captured!=qa_capture_count){
-                    std::fprintf(stderr,"Sparse capture plan incomplete at tick cap.\n");result=5;break;
-                }
+                const auto qa_cap_update=qa_tick_cap.after_update(app.snapshot.ticks,max_ticks,
+                    app.display_pending,app.pending_scene,
+                    app.pending_scene?app.prepared_scene_serial:app.pending_mc_serial,
+                    app.pending_scene?app.presented_scene:app.presented_mc);
+                if(qa_cap_update==QATickCap::drain)continue;
+                if(qa_cap_update==QATickCap::invalid){result=5;break;}
+                result=finish_qa_tick_cap(false);break;
 #endif
                 result=3;break;
             }
