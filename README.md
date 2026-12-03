@@ -129,6 +129,11 @@ only in the save time and its checksum.
 A new CPU process started with the six files from the CPU writer. It confirmed
 the most recent slot (001), then selected Continue on the map. By tick 720
 Gene was in R103 at 100 HP. Both slots retained their hashes through tick 1,000.
+A separate CPU process loaded a copy of the card written by Direct3D and
+reached the same room with 100 HP. All six files retained their hashes.
+The ordinary Windows program also cold-loaded the Direct3D writer's card
+from the title menu. After the arena intro, 24 keyboard movement samples moved
+Gene 2.836 units at 100 HP. The six files retained their hashes.
 
 The ordinary Windows executable on `9e18f22` also loaded slot 001 from a
 six-file copy of the card written by the same revision's CPU build. It started
@@ -151,11 +156,22 @@ Windows 整合版 `654f469` 从 R102 存档副本开始，已在无画面回放�
 新的 CPU 进程用 CPU 版写出的六个文件启动，从标题菜单确认最新的
 001 号槽，再在地图上选「继续」。第 720 步 Gene 已进入 R103，生命为 100。
 回放运行到第 1,000 步，两个槽的文件哈希均保持一致。
+另一个 CPU 进程读取了 Direct3D 实际写出的卡副本，也以 100 HP 进入竞技场，
+六个文件的哈希全部保持一致。
+普通 Windows 程序也从标题菜单读回了显卡版写出的卡。竞技场开场结束后，
+24 次键盘移动输入让 Gene 前进 2.836 个单位，生命为 100，六个卡文件的哈希保持一致。
 
 普通 Windows 程序 `9e18f22` 也完成了读档。用同版本 CPU 构建写出的六个文件启动
 零参数程序，从标题菜单读入 001。竞技场开场结束后，连续 24 次键盘移动输入让 Gene
 前进 2.836 个场景单位。窗口呈现 1,179 个场景帧，捕获了 640×480 的游戏画面，
 随后正常关闭。六个文件的哈希全部保持一致。
+
+A second ordinary keyboard run loaded the same slot and approached the opening
+opponents. A single C press triggered Gene's light attack at tick 1,492. He
+returned to idle at 1,524 with 100 HP. This run measured the player's action.
+
+另一次普通版键盘测试从同一存档进场，向开场敌人靠近。单按一次 C 后，Gene
+在第 1,492 步出轻拳，第 1,524 步收招并回到待机，生命为 100。这次实测确认了玩家的出拳动作。
 
 On R100's absent-card New Game CPU route, the registered enemy's normal wall
 response reduced its HP from 44 to 34. The original CORE 0:7 sound binding
