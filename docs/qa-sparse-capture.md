@@ -55,3 +55,27 @@ MC UI. Scene counters do not prove an MC-only Present, so those observations
 are labeled explicitly. This query is capture planning evidence, not capture
 acceptance, image comparison or proof that future replay timing will match.
 Use the existing readback/actual-Present receipt verifier for final acceptance.
+
+
+### Require a world layer
+
+A scene Present alone can contain only UI. Use `--require-world` when planning
+world+composite captures. Without explicit world evidence, even an otherwise
+proven scene Present is excluded; the old unfiltered query remains unchanged.
+The Python API accepts `require_world=True`.
+
+Startup QA with `--trace-native-input` now emits `QA_SCENE_PRESENT_WORLD` only
+after a successful scene Present: `tick`, `scene_serial`, cumulative
+`scene_presents`, and the actual matching pre-UI `world_bytes`. This observes
+the existing buffer without another readback. Ordinary builds do not emit this
+record. Zero bytes means no world layer; absent records mean unknown, not world.
+The current 512x448 RGBA world layer requires917504 bytes. This proves a layer
+exists, not that its content is visually correct or unobscured.
+
+An ordered, matching old `QA_WORLD_CAPTURE` with `presentation_tracking:true`
+and `QA_CAPTURE_PRESENTED` can also prove that scene's captured world layer.
+An orphaned readback is insufficient. Explicit Present evidence can prove the
+last frame without a following input sample; old capture logs lacking the final
+counter keep that count unknown. Mismatched ticks/serials/counters are rejected.
+Never infer world availability for neighboring or uncaptured frames from one
+successful capture, UI phase, simulation state, room or serial proximity.

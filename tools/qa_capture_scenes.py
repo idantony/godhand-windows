@@ -57,7 +57,67 @@ def verify_evidence(lines, scenes):
     return actual
 
 
-def query_presented_scenes(lines, scenes):
+def _world_present_proofs(lines, rows):
+    """Associate explicit successful Presents with their own pre-display sample."""
+    import json
+    import re
+    by_line = {row['line']: row for row in rows}
+    by_tick = {row['tick']: row for row in rows}
+    proofs = {}
+    current, pending = None, None
+
+    def uint(row, key):
+        value = row.get(key)
+        if type(value) is not int or not 0 <= value <= 2**64-1:
+            raise ValueError('world Present proof requires uint64 ' + key)
+        return value
+
+    def add(sample, serial, size, number, source, count=None):
+        if sample is None or sample['scene_serial'] != serial or not serial:
+            raise ValueError('world Present proof differs from its native sample')
+        following = by_tick.get(sample['tick'] + 1)
+        if count is not None and count != sample['scene_presents'] + 1:
+            raise ValueError('world Present count does not follow its pre-display sample')
+        if following is not None:
+            if following['scene_presents'] != sample['scene_presents'] + 1:
+                raise ValueError('explicit world Present contradicts the next scene counter')
+            count = following['scene_presents']
+        old = proofs.get(sample['tick'])
+        if old and old['world_bytes'] != size:
+            raise ValueError('conflicting world layer size for the same Present')
+        proof = dict(world_bytes=size, world_status='present' if size == 512*448*4 else
+                     'empty' if not size else 'unsupported-size',
+                     evidence=source, evidence_line=number, presents_after=count)
+        if not old or source == 'qa-scene-present-world':
+            proofs[sample['tick']] = proof
+
+    for number, line in enumerate(lines, 1):
+        if number in by_line:
+            current = by_line[number]
+        elif line.startswith('QA_SCENE_PRESENT_WORLD '):
+            row = json.loads(line.split(' ', 1)[1])
+            tick, serial, count, size = [uint(row, key) for key in
+                                        ('tick', 'scene_serial', 'scene_presents', 'world_bytes')]
+            if current is None or tick != current['tick']:
+                raise ValueError('world Present tick differs from the native sample')
+            add(current, serial, size, number, 'qa-scene-present-world', count)
+        elif line.startswith('QA_WORLD_CAPTURE '):
+            row = json.loads(line.split(' ', 1)[1])
+            serial, size = uint(row, 'scene_serial'), uint(row, 'world_bytes')
+            pending = (current, serial, size, number) if row.get('presentation_tracking') is True else None
+        elif line.startswith('QA_CAPTURE_PRESENTED '):
+            match = re.fullmatch(r'QA_CAPTURE_PRESENTED (\d+)', line.rstrip())
+            if match is None:
+                raise ValueError('malformed actual captured Present')
+            if pending and pending[1] == int(match[1]) and pending[0] is current:
+                sample, serial, size, capture_line = pending
+                add(sample, serial, size, number, 'legacy-world-capture-presented')
+                proofs[sample['tick']]['capture_line'] = capture_line
+            pending = None
+    return proofs
+
+
+def query_presented_scenes(lines, scenes, *, require_world=False):
     """Suggest captures from adjacent pre-display samples, never verify pixels.
 
     Native main logs the published scene before preparing its display bitmap.
@@ -65,6 +125,7 @@ def query_presented_scenes(lines, scenes):
     MC presents do not increase this counter. Gaps/jumps/tails prove no serial.
     """
     import json
+    lines = list(lines)
     targets = validate(scenes)
     if targets is None:
         raise ValueError('query requires explicit scene serials')
@@ -111,6 +172,24 @@ def query_presented_scenes(lines, scenes):
             item['mc_only_present'] = 'not-proven-by-scene-counter'
         observations.append(item)
 
+    if require_world:
+        proofs = _world_present_proofs(lines, rows)
+        candidates = []
+        for item in observations:
+            proof = proofs.get(item['tick'])
+            item['scene_present_status'] = item['status']
+            if proof is None:
+                item['world_status'] = 'unknown'
+                if item['status'] == 'proven-scene-present':
+                    item.update(status='world-layer-unproven', reason='missing-world-present-evidence')
+                continue
+            item.update(proof)
+            if proof['world_status'] == 'present':
+                item.update(status='proven-scene-present', reason='explicit-present-with-world-layer')
+                candidates.append(item)
+            else:
+                item.update(status='world-layer-unproven', reason='world-layer-' + proof['world_status'])
+
     def nearest(target, before):
         possible = [c for c in candidates if (c['serial'] < target if before else c['serial'] > target)]
         if not possible:
@@ -124,11 +203,12 @@ def query_presented_scenes(lines, scenes):
         seen = [o for o in observations if o['serial'] == scene]
         status = ('proven-scene-present' if exact else 'scene-not-observed' if not seen else
                   'no-scene-present-observed' if all(o['status'] == 'no-scene-present-observed' for o in seen)
+                  else 'world-layer-unproven' if require_world and any(o['status'] == 'world-layer-unproven' for o in seen)
                   else 'unproven')
         results.append(dict(requested_scene=scene, status=status, exact=exact,
                             nearest_before=nearest(scene, True), nearest_after=nearest(scene, False),
                             observations=seen))
-    return dict(status='offline-present-evidence', samples=len(rows),
+    return dict(status='offline-present-evidence', **({'require_world': True} if require_world else {}), samples=len(rows),
                 proven_intervals=len(candidates), gaps=gaps,
                 final_unpaired=observations[-1], queries=results,
                 scope='Capture planning only. No pixel/capture acceptance or MC-only Present proof; no targets changed.')
@@ -142,6 +222,7 @@ def main():
     parser = argparse.ArgumentParser(description='Query actual scene Present candidates in an existing native device log.')
     parser.add_argument('--log', required=True, type=Path)
     parser.add_argument('--scenes', required=True, help='Strictly increasing comma-separated positive scene serials')
+    parser.add_argument('--require-world', action='store_true', help='Only suggest scenes with explicit matching pre-UI world-layer Present evidence')
     parser.add_argument('--output', type=Path, help='New private JSON result; existing files are never overwritten')
     args = parser.parse_args()
     try:
@@ -149,7 +230,7 @@ def main():
             raise ValueError('scenes require unsigned ASCII decimal serials')
         payload = args.log.read_bytes()
         result = query_presented_scenes(payload.decode('utf-8').splitlines(),
-                                        [int(item) for item in args.scenes.split(',')])
+                                        [int(item) for item in args.scenes.split(',')], require_world=args.require_world)
         result.update(log=str(args.log.resolve()), log_sha256=hashlib.sha256(payload).hexdigest())
         text = json.dumps(result, indent=2) + '\n'
         if args.output:

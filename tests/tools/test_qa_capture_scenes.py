@@ -79,6 +79,61 @@ class SceneQueryTests(unittest.TestCase):
             self.assertEqual(second.returncode, 2)
             self.assertEqual(output.read_bytes(), payload)
 
+    def test_world_required_needs_explicit_layer_not_just_present(self):
+        rows = [line(1, 7, 0), line(2, 8, 1),
+                'QA_SCENE_PRESENT_WORLD ' + json.dumps(dict(tick=2, scene_serial=8, scene_presents=2, world_bytes=0)),
+                line(3, 9, 2),
+                'QA_SCENE_PRESENT_WORLD ' + json.dumps(dict(tick=3, scene_serial=9, scene_presents=3, world_bytes=917504)),
+                line(4, 10, 3)]
+        result = qa.query_presented_scenes(rows, [7, 8, 9], require_world=True)
+        missing, empty, good = result['queries']
+        self.assertEqual(missing['status'], 'world-layer-unproven')
+        self.assertEqual(missing['observations'][0]['world_status'], 'unknown')
+        self.assertEqual(empty['observations'][0]['world_status'], 'empty')
+        self.assertEqual(missing['exact'], [])
+        self.assertEqual(empty['exact'], [])
+        self.assertEqual(good['exact'][0]['world_bytes'], 917504)
+        self.assertEqual(missing['nearest_after'][0]['serial'], 9)
+        # Legacy mode retains its old scene-counter-only contract.
+        self.assertEqual(qa.query_presented_scenes(rows, [7])['queries'][0]['status'], 'proven-scene-present')
+
+    def test_explicit_world_present_proves_last_frame_without_guessing_counter(self):
+        rows = [line(5, 17, 3),
+                'QA_SCENE_PRESENT_WORLD ' + json.dumps(dict(tick=5, scene_serial=17, scene_presents=4, world_bytes=917504))]
+        result = qa.query_presented_scenes(rows, [17], require_world=True)
+        self.assertEqual(result['queries'][0]['exact'][0]['presents_after'], 4)
+        self.assertEqual(qa.query_presented_scenes(rows, [17])['queries'][0]['status'], 'unproven')
+
+    def test_legacy_captured_world_requires_actual_matching_present(self):
+        world = 'QA_WORLD_CAPTURE ' + json.dumps(dict(scene_serial=17, world_bytes=917504, presentation_tracking=True))
+        rows = [line(5, 17, 3), world]
+        self.assertEqual(qa.query_presented_scenes(rows, [17], require_world=True)['queries'][0]['exact'], [])
+        proof = qa.query_presented_scenes(rows + ['QA_CAPTURE_PRESENTED 17'], [17], require_world=True)
+        witness = proof['queries'][0]['exact'][0]
+        self.assertEqual(witness['evidence'], 'legacy-world-capture-presented')
+        self.assertIsNone(witness['presents_after'])  # No post-Present counter in this old log.
+        wrong = qa.query_presented_scenes(rows + ['QA_CAPTURE_PRESENTED 18'], [17], require_world=True)
+        self.assertEqual(wrong['queries'][0]['exact'], [])
+
+    def test_wrong_world_context_counts_sizes_rejected_or_unproven(self):
+        for change in (dict(tick=2), dict(scene_serial=18), dict(scene_presents=3), dict(world_bytes=True)):
+            event = dict(tick=1, scene_serial=17, scene_presents=4, world_bytes=917504)
+            event.update(change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                qa.query_presented_scenes([line(1, 17, 3), 'QA_SCENE_PRESENT_WORLD ' + json.dumps(event)], [17], require_world=True)
+        event = 'QA_SCENE_PRESENT_WORLD ' + json.dumps(dict(tick=1, scene_serial=17, scene_presents=4, world_bytes=917504))
+        with self.assertRaises(ValueError):
+            qa.query_presented_scenes([line(1, 17, 3), event, line(2, 18, 3)], [17], require_world=True)
+        unsupported = event.replace('917504', '16')
+        self.assertEqual(qa.query_presented_scenes([line(1, 17, 3), unsupported], [17], require_world=True)['queries'][0]['exact'], [])
+
+    def test_legacy_world_does_not_cross_native_ticks_or_untracked_capture(self):
+        world = 'QA_WORLD_CAPTURE ' + json.dumps(dict(scene_serial=17, world_bytes=917504, presentation_tracking=True))
+        rows = [line(1, 17, 3), world, line(2, 17, 3), 'QA_CAPTURE_PRESENTED 17']
+        self.assertEqual(qa.query_presented_scenes(rows, [17], require_world=True)['queries'][0]['exact'], [])
+        rows = [line(1, 17, 3), world.replace('true', 'false'), 'QA_CAPTURE_PRESENTED 17']
+        self.assertEqual(qa.query_presented_scenes(rows, [17], require_world=True)['queries'][0]['exact'], [])
+
     def test_existing_capture_plan_validation_unchanged(self):
         self.assertEqual(qa.validate([1, 4]), [1, 4])
         for scenes in (None, [], [4, 1], [True]):

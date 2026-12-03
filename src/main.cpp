@@ -1469,6 +1469,10 @@ static int run_native_application(int argc,char **argv)
                 app.frame_serial=app.pending_mc_serial;app.presented_fade_serial=app.pending_fade_serial;
                 if(app.pending_scene)++app.presented_scene;else ++app.presented_mc;
 #ifdef GH_NATIVE_STARTUP_QA
+                if(app.pending_scene&&trace_native_input)
+                    std::fprintf(stderr,"QA_SCENE_PRESENT_WORLD {\"tick\":%llu,\"scene_serial\":%llu,\"scene_presents\":%llu,\"world_bytes\":%llu}\n",
+                        (unsigned long long)app.snapshot.ticks,(unsigned long long)app.prepared_scene_serial,
+                        (unsigned long long)app.presented_scene,(unsigned long long)app.world_pixels.size());
                 const auto qa_cap_present=qa_tick_cap.after_present(app.snapshot.ticks,app.pending_scene,
                     app.pending_scene?app.prepared_scene_serial:app.pending_mc_serial,
                     app.pending_scene?app.presented_scene:app.presented_mc);
