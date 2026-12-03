@@ -3,6 +3,7 @@
 #include "game_om_fragments.h"
 #include "game_om_frame.h"
 #include "disc.h"
+#include "se_voice.h"
 #include "game_camera_envelope.h"
 #include "game_hitarea_frame.h"
 #include "game_om300_retire.h"
@@ -16,7 +17,7 @@ static uint32_t word(const uint8_t *p){uint32_t value;memcpy(&value,p,4);return 
 static uint16_t half(const uint8_t *p){uint16_t value;memcpy(&value,p,2);return value;}
 static void put_word(uint8_t *p,uint32_t value){memcpy(p,&value,4);}
 
-typedef struct {unsigned effects,sounds,collisions,removes;uint64_t collision_key;} om338_break_probe;
+typedef struct {unsigned effects,sounds,collisions,removes;uint64_t collision_key;int program;} om338_break_probe;
 static gh_object_step_status om338_break_effect_probe(void *context,const gh_actor_model *model,
  const uint32_t position[3],uint32_t yaw,uint32_t *frontier)
 {
@@ -29,7 +30,7 @@ static gh_actor_motion_status om338_break_sound_probe(void *context,const gh_mot
  uint32_t *handle,uint32_t *frontier)
 {
  om338_break_probe *probe=context;
- CHECK(request&&request->bank==2&&request->program==0);
+ CHECK(request&&request->bank==2&&request->program==probe->program);
  if(handle)*handle=0;
  if(++probe->sounds==1){if(frontier)*frontier=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
  return GH_ACTOR_MOTION_OK;
@@ -58,7 +59,7 @@ static uint8_t *load(gh_disc *disc,const char *path,size_t *size)
  return p;
 }
 
-int main(int argc,char **argv)
+static int verify(int argc,char **argv,int cylinder)
 {
  CHECK(argc==3);
  FILE *file=fopen(argv[2],"rb");
@@ -71,7 +72,7 @@ int main(int argc,char **argv)
  CHECK(!gh_disc_open(argv[1],&disc));
  size_t room_size,resource_size;
  uint8_t *room_data=load(disc,"st1/r101.dat",&room_size);
- uint8_t *resource=load(disc,"om/om09.dat",&resource_size);
+ uint8_t *resource=load(disc,cylinder?"om/om0c.dat":"om/om09.dat",&resource_size);
  gh_bundle room;
  gh_bundle_entry oms;
  CHECK(!gh_bundle_open(room_data,room_size,&room)&&!gh_bundle_find(&room,"OMS",0,&oms));
@@ -92,8 +93,8 @@ int main(int argc,char **argv)
  gh_game_objects *global,*local;
  CHECK(!gh_game_objects_create(&global_slots,0,&global)&&!gh_game_objects_create(&room_slots,1,&local));
  CHECK(!gh_stage_slots_reset(&global_slots,NULL)&&!gh_stage_slots_reset(&room_slots,NULL));
- CHECK(!gh_game_objects_add_pinned_001fece0(local,0x309,resource,resource_size,&original));
- CHECK(!gh_game_objects_set_file_extent(local,0x309,resource,resource_size));
+ CHECK(!gh_game_objects_add_pinned_001fece0(local,cylinder?0x30c:0x309,resource,resource_size,&original));
+ CHECK(!gh_game_objects_set_file_extent(local,cylinder?0x30c:0x309,resource,resource_size));
  gh_boot_work work={.room=0x101};
  gh_game_math_globals math={0};
  CHECK(!gh_game_math_globals_from_elf(&math,elf,(size_t)elf_size)&&!gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff));
@@ -118,32 +119,55 @@ int main(int argc,char **argv)
  gh_om_factory factory={0};
  CHECK(!gh_om_factory_bind(&factory,&bindings,25));
 
- gh_om_placement_record record;CHECK(!gh_om_scene_record_at(&records,10,&record)&&record.type==0x309);
+ gh_om_placement_record record;unsigned physical=10;
+ if(cylinder){physical=0;while(!gh_om_scene_record_at(&records,physical,&record)&&record.type!=0x30c)physical++;}
+ CHECK(!gh_om_scene_record_at(&records,physical,&record)&&record.type==(cylinder?0x30c:0x309));
  CHECK(!gh_om_factory_create_record(&factory,&record,&original)&&original&&factory.count==1);
  gh_om_object *object=&factory.objects[0];gh_om303_state *state=(gh_om303_state*)object->initialization;
- uint8_t *actor=object->view.bytes;CHECK(state->common.model.part_count==9&&state->segments==actor+0x660);
- CHECK(object->resource.file_extent==21472&&object->source.index==10&&object->registered);
+ uint8_t *actor=object->view.bytes;CHECK(state->common.model.part_count==(cylinder?6:9)&&state->segments==actor+0x660);
+ CHECK(object->resource.file_extent==(cylinder?resource_size:21472)&&object->source.index==physical&&object->registered);
  CHECK(word(actor+0x560)==0xffff&&word(actor+0x5ec)==0&&half(actor+0x5f6)==0);
- CHECK(!gh_om309_break_factory(&state->common.model));put_word(actor+0x2f4,2);
- CHECK(gh_om309_break_factory(&state->common.model)==&factory);
- gh_actor_model copy=state->common.model;CHECK(!gh_om309_break_factory(&copy));
- state->common.model.native_identity=NULL;CHECK(!gh_om309_break_factory(&state->common.model));state->common.model.native_identity=&state->common.model;
+ const gh_om_factory *(*owner)(const gh_actor_model *)=cylinder?gh_om30c_break_factory:gh_om309_break_factory;
+ CHECK(!owner(&state->common.model));put_word(actor+0x2f4,2);
+ CHECK(owner(&state->common.model)==&factory);
+ gh_actor_model copy=state->common.model;CHECK(!owner(&copy));
+ state->common.model.native_identity=NULL;CHECK(!owner(&state->common.model));state->common.model.native_identity=&state->common.model;
+ if(cylinder){
+  CHECK(object->view.original_vtable214==0x423ab8&&object->view.size==0x8a0);
+  gh_actor_model clone=state->common.model;clone.native_identity=&clone;CHECK(!owner(&clone));
+  for(unsigned fault=0;fault<5;fault++){
+   const uint32_t mode=word(actor+0x2f4),vt=word(actor+0x214);const uint16_t room_id=work.room;
+   const size_t extent=object->resource.file_extent;
+   if(fault==0)work.room=0x102;if(fault==1)put_word(actor+0x214,0x425c78);
+   if(fault==2)put_word(actor+0x2f4,1);if(fault==3)put_word(actor+0x2f4,3);
+   if(fault==4)object->resource.file_extent=1;
+   CHECK(!owner(&state->common.model));work.room=room_id;put_word(actor+0x214,vt);put_word(actor+0x2f4,mode);object->resource.file_extent=extent;
+  }
+  size_t ses_bytes;uint8_t *ses=load(disc,"se/r101.ses",&ses_bytes);gh_audio_registry *audio;gh_audio_token token;
+  CHECK(!gh_audio_registry_create(&audio)&&!gh_audio_commit_se_with_external_index(audio,2,ses,ses_bytes,disc,&token));
+  uint8_t row[48];gh_sound_span sample,tail;
+  CHECK(!gh_audio_get_program(audio,2,15,0,row)&&word(row)==0x000f0002&&word(row+4)==0x02170003&&word(row+8)==0x254);
+  CHECK(!gh_audio_sample_at(audio,2,3,&sample,&tail)&&sample.size==16&&word(sample.data)==0xb8f0&&word(sample.data+4)==16000&&word(sample.data+8)==0x5fc080ff);
+  gh_adpcm_pcm pcm={0};CHECK(!gh_audio_decode_ps_adpcm(tail.data,tail.size,&pcm)&&pcm.frames);
+  printf("R101_SES2F slot3 offsetB8F0 rate16000 frames%zu\n",(size_t)pcm.frames);gh_audio_pcm_release(&pcm);
+  gh_audio_registry_destroy(audio);free(ses);
+ }
  const float rate=1;gh_game_collision_solids solids={0};gh_camera_envelope envelope={0};
  CHECK(!gh_game_camera_envelope_from_elf(&envelope,elf,(size_t)elf_size,&frontier));
- om338_break_probe probe={.collision_key=(uint64_t)word(actor+0x544)<<32|word(actor+0x540)};
+ om338_break_probe probe={.program=cylinder?0xf:0,.collision_key=(uint64_t)word(actor+0x544)<<32|word(actor+0x540)};
  gh_om_frame_runtime runtime={.init=hitareas,.canonical_rate=&rate,.solids=&solids,.context=&probe,
   .break_effect=om338_break_effect_probe,.break_sound=om338_break_sound_probe,.break_collision=om338_collision_probe,
   .remove_sound=om338_remove_probe,.fragment_atan_coeff=envelope.atan_coeff};
  gh_om_frame_state frame={0};gh_object_opacity_environment environment={.init=hitareas};
  CHECK(!gh_om_frame_bind_environment(&frame,&environment)&&!gh_om_frame_bind_runtime(&frame,&runtime));
- gh_object_move_request request={.handle=object->handle,.original_entry=0x18b568,.actor=object->view};
+ gh_object_move_request request={.handle=object->handle,.original_entry=cylinder?0x18df18:0x18b568,.actor=object->view};
  put_word((uint8_t *)&work+0x574,0x3f800000);put_word(hitareas->enemies+0x548,0x3f800000);gh_game_mt_seed_0030f2b0(&hitareas->random,42);
  CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE&&frontier==0x306838);
  CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE&&frontier==0x2cba48);
- gh_game_mt expected=hitareas->random;uint32_t ignored;for(unsigned i=0;i<48;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&ignored));
+ gh_game_mt expected=hitareas->random;uint32_t ignored;for(unsigned i=0;i<(cylinder?30:48);i++)CHECK(!gh_game_mt_next_0030f348(&expected,&ignored));
  CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE&&frontier==0x1331b8);
  CHECK(!memcmp(&expected,&hitareas->random,sizeof(expected)));
- for(unsigned i=1;i<9;i++)CHECK(state->segments[i*0x60+0x54]==1);
+ for(unsigned i=1;i<(cylinder?6:9);i++)CHECK(state->segments[i*0x60+0x54]==1);
  gh_object_step_status status=gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier);
  fprintf(stderr,"OM309 next status%u frontier%08X special%u draws%u\n",status,frontier,frame.special_phase,hitareas->random.index);
  CHECK(status&&frontier==0x1fa010);
@@ -153,5 +177,7 @@ int main(int argc,char **argv)
  CHECK(!gh_game_object_pool_release_001fdfa8(hitareas,&frontier)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables)&&!gh_collision_pairs_release(&pairs));
  gh_game_objects_destroy(local);gh_game_objects_destroy(global);CHECK(!gh_game_room_pools_release(&unrelated_pool)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  free(hitareas);free(resource);free(room_data);free(elf);gh_disc_close(disc);
- puts("PASS actual R101 OMS10/OM09 registered shared break prefix, original48MT, retries, retained unbound drop-service boundary and scoped cleanup");return 0;
+ puts(cylinder?"PASS actual R101 OM30C registered shared break prefix,30MT, retries, original downstream boundary":"PASS actual R101 OMS10/OM09 registered shared break prefix, original48MT, retries, retained unbound drop-service boundary and scoped cleanup");return 0;
 }
+
+int main(int argc,char **argv){CHECK(!verify(argc,argv,0));CHECK(!verify(argc,argv,1));return 0;}

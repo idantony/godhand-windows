@@ -87,6 +87,7 @@ gh_object_step_status gh_om_frame_model_at(const gh_om_frame_state *,gh_actor_mo
 gh_object_step_status gh_om_factory_model_at(const gh_om_factory *,uint32_t handle,gh_actor_model **out);
 /* Canonical live non-runtime OMS owner; no Move or resource reconstruction. */
 const gh_om_object *gh_om_registered_model_owner(const gh_actor_model *,const gh_om_factory **);
+const gh_om_factory *gh_om30c_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om309_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om304_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om310_rocker_factory(const gh_actor_model *);

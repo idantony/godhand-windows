@@ -1939,10 +1939,11 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  if(c->configuration_positioned&&c->request.bank==0&&c->request.index==0xcc){
   static const uint8_t textures[]={0,0,2,203};
   if(!b->model||!b->model->root.bytes||b->model->root.size<0x300||
-     b->model->root.original_vtable214!=0x425c78u||c->count!=sizeof(textures))
+     (b->model->root.original_vtable214!=0x425c78u&&!gh_om30c_break_factory(b->model))||c->count!=sizeof(textures))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   const unsigned kind=w(b->model->root.bytes+0x2fc)>>16;
-  if(!((b->work->room==0x102&&kind==0x331)||(b->work->room==0x104&&kind==0x332)))
+  if(!((b->work->room==0x102&&kind==0x331)||(b->work->room==0x104&&kind==0x332)||
+       (kind==0x30c&&gh_om30c_break_factory(b->model))))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<sizeof(textures);++i){
    const uint8_t *row=entry.bytes+16+i*0x2f0;
