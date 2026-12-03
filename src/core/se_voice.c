@@ -27,7 +27,7 @@ struct voice {
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
- uint8_t sequence_square_cc;
+ uint8_t sequence_square_cc,sequence_paired_thrust;
  uint32_t sequence_recovery_dependency;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  const gh_om_factory *object_factory;uint32_t object_handle;
@@ -835,7 +835,7 @@ static int r103_paired_attack_voice_profile(const struct voice *v,int16_t bank,i
  const uint8_t *p,const uint8_t *sample)
 {
  if(!v->source_owner||bank<1||bank==2||bank==3||v->requested_bank!=bank||v->requested_program!=program||
-    !r103_boss_paired_attack(r103_boss_voice_actor(v)))return 0;
+    (!r103_boss_paired_attack(r103_boss_voice_actor(v))&&!v->sequence_paired_thrust))return 0;
  if(w(p)!=(((uint32_t)program<<16)|(uint16_t)bank)||w(p+20)!=0x005a0040u||
     w(p+40)!=0xffffu||w(p+44))return 0;
  if(program==0x1a){
@@ -4866,6 +4866,16 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      origin->sequence_offset==w(origin->resource+0x990)){
    v->sequence_local_slide=1;v->sequence_resource=origin->resource;
   }
+  /* The registered EM04 thrust row supplies fixed local cues for both variants. */
+  if(resolved_origin&&origin&&part==-1&&
+     origin->source_bank==1&&origin->source_program==program&&!origin->source_flags&&
+     !origin->variations&&
+     gh_enemy_entry_model_is_registered(model)&&r103_boss_voice_actor(v)&&
+     w(model->root.bytes+0x564)==0x214&&w(model->root.bytes+0x2f4)==0x00011700u&&
+     origin->resource==model->enemy_entry->resource.bytes&&
+     origin->resource_bytes==model->enemy_entry->resource.file_extent&&origin->resource_bytes>=0x1b48&&
+     origin->sequence_offset==w(origin->resource+0x1b44))
+   v->sequence_paired_thrust=1;
   /* 2CE588 can prime a last-frame cue after the actor has selected its next motion. */
   if(bank==1&&program==17&&part==-1){
    const uint8_t *actor=r104_em03_voice_actor(v);
