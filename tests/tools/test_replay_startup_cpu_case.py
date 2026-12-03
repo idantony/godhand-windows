@@ -15,6 +15,33 @@ SPEC.loader.exec_module(CASE)
 
 
 class RecordedCaseTests(unittest.TestCase):
+    def test_reads_relative_case_owned_inputs_from_an_older_archive(self):
+        receipt = self.ref / "launch.json"
+        launch = json.loads(receipt.read_bytes())
+        files = {"movie_poll_schedule": "movie0-polls.txt", "sound_exit_schedule": "sound-exit-waits.txt"}
+        for key, filename in files.items():
+            (self.ref / filename).write_bytes(b"sample")
+            launch[key] = str(Path("old-work-dir") / filename)
+        (self.ref / "segments-pad.txt").write_bytes(b"tape")
+        launch["argv"][6] = str(Path("old-work-dir") / "segments-pad.txt")
+        receipt.write_text(json.dumps(launch), encoding="utf8")
+        normalized = CASE.recorded_launch(self.ref)
+        for key, filename in files.items():
+            self.assertEqual(Path(normalized[key]), self.ref / filename)
+        self.assertEqual(Path(normalized["argv"][6]), self.ref / "segments-pad.txt")
+        self.assertEqual(json.loads(receipt.read_bytes()), launch)
+
+    def test_new_relative_run_records_portable_card_path(self):
+        previous = Path.cwd()
+        self.addCleanup(os.chdir, previous)
+        os.chdir(self.root)
+        self.args.destination = Path("relative-cpu-run")
+        CASE.replay(self.args)
+        argv = json.loads((self.args.destination / "launch.json").read_bytes())["argv"]
+        profile = Path(argv[3])
+        self.assertTrue(profile.is_absolute())
+        self.assertEqual(profile, self.args.destination.resolve() / "profile")
+
     def test_explicit_refresh_native_is_forwarded_and_verified(self):
         self.args.qa_refresh_native = True
         with patch.object(CASE.display_field, 'verify', return_value={'display_refresh': {'status': 'fixture-verified'}}) as verify:

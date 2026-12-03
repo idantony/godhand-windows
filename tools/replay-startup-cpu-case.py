@@ -46,6 +46,24 @@ def card_files(directory):
             for path in directory.rglob("*") if path.is_file()}
 
 
+def recorded_launch(directory):
+    """Recover locally owned inputs from older receipts with relative paths."""
+    launch = json.loads((directory / "launch.json").read_bytes())
+    for field, filename in (("movie_poll_schedule", "movie0-polls.txt"),
+                            ("sound_exit_schedule", "sound-exit-waits.txt")):
+        value = launch.get(field)
+        local = directory / filename
+        if value and not Path(value).is_absolute() and Path(value).name == filename and local.is_file():
+            launch[field] = str(local)
+    argv = launch.get("argv", launch.get("command"))
+    if isinstance(argv, list) and len(argv) >= 7:
+        path = Path(argv[6])
+        local = directory / "segments-pad.txt"
+        if not path.is_absolute() and path.name == local.name and local.is_file():
+            argv[6] = str(local)
+    return launch
+
+
 def tape_samples(path):
     # fscanf consumes whitespace-separated decimal fields, not physical lines.
     tokens = path.read_text(encoding="ascii").split()
@@ -112,7 +130,7 @@ def _replay(args, peripheral):
     if not args.idle_timeout > 0:
         raise ValueError("positive idle timeout required")
     ref = args.reference.resolve()
-    launch = json.loads((ref / "launch.json").read_bytes())
+    launch = recorded_launch(ref)
     original = launch.get("argv", launch.get("command"))
     if not original or len(original) < 7 or original[5] != "--raw-r200-tape":
         raise ValueError("expected startup CPU arguments with a physical-pad tape")
@@ -195,7 +213,7 @@ def _replay(args, peripheral):
         raise ValueError("movie schedule differs from the recording")
     baseline = watch.Baseline(ref / "stderr.log", args.from_tick, args.through_tick,
                               ignore_scene=args.ignore_scene, raw_from_index=0)
-    trial = args.destination.resolve()
+    trial = args.destination.absolute().resolve()
     if trial == ref or ref in trial.parents:
         raise ValueError("choose an independent, fresh destination for the new run")
     trial.mkdir(parents=True, exist_ok=False)

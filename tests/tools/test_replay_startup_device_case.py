@@ -3,6 +3,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -313,6 +314,18 @@ class DeviceCaseTests(unittest.TestCase):
         self.assertEqual(result['captured_presentations'], [20])
         self.assertEqual(len(result['capture_files']), 2)
         self.assertEqual(CASE.cpu.card_files(self.profile), CASE.cpu.card_files(self.args.destination / 'profile'))
+
+    def test_new_relative_run_passes_absolute_card_and_capture_to_child(self):
+        previous = Path.cwd()
+        self.addCleanup(os.chdir, previous)
+        os.chdir(self.root)
+        self.args.destination = Path("relative-device-run")
+        self.run_case()
+        argv = json.loads((self.args.destination / "launch.json").read_bytes())["argv"]
+        for flag, name in [("--profile", "profile"), ("--qa-capture", "screen.rgba")]:
+            path = Path(argv[argv.index(flag) + 1])
+            self.assertTrue(path.is_absolute())
+            self.assertEqual(path, self.args.destination.resolve() / name)
 
     def test_sound_exit_preparation_and_complete_verification_are_recorded(self):
         for enabled in (False, True):

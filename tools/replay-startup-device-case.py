@@ -200,7 +200,7 @@ def run(args):
             "capture count requires a valid capture frame")
     ref = args.reference.resolve()
     proof = read(ref / "verification.json")
-    launch = read(ref / "launch.json")
+    launch = cpu.recorded_launch(ref)
     original = launch["argv"]
     checked(proof["status"] == "verified-prefix" and proof["trace_sha256"] == cpu.digest(ref / "stderr.log"),
             "CPU trace does not match its successful verification")
@@ -241,11 +241,15 @@ def run(args):
         source_proof = verify_cpu_receipt(args.cpu_receipt, launch, read(args.receipt.parent / "build-report.json"),
                                           getattr(args, "snapshot", None))
     profile, pad = Path(original[3]), Path(original[6])
+    if not profile.is_absolute() and profile.name == "profile":
+        profile = ref / "profile"
     checked(launch["tape_sha256"] == cpu.digest(pad), "controller tape hash differs")
     samples = cpu.tape_samples(pad)
     cards = {Path(name).as_posix(): value for name, value in launch["card_before"].items()}
     checked(cards and cards == cpu.card_files(profile), "CPU reference profile changed")
-    trial = args.destination.resolve()
+    # On Windows Python 3.9 resolve() can return a relative path for a
+    # nonexistent leaf. The child changes cwd to this fresh directory.
+    trial = args.destination.absolute().resolve()
     checked(trial != ref and ref not in trial.parents and profile not in trial.parents,
             "choose a fresh destination outside the reference")
     trial.mkdir(parents=True, exist_ok=False)

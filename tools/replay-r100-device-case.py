@@ -68,7 +68,7 @@ def matching_builds(snapshot, cpu_receipt, device_receipt):
 
 
 def run(reference, receipt, snapshot, destination, first, count, idle_seconds, stage_timing=False):
-    reference, receipt, snapshot, destination = (p.resolve() for p in (reference, receipt, snapshot, destination))
+    reference, receipt, snapshot, destination = (p.absolute().resolve() for p in (reference, receipt, snapshot, destination))
     require(reference != destination and reference not in destination.parents, 'destination overlaps the CPU case')
     require(math.isfinite(idle_seconds) and idle_seconds > 0, 'idle timeout must be positive')
     launch = cpu.read(reference / 'launch.json')
