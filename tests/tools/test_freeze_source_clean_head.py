@@ -80,6 +80,7 @@ class CleanHeadTests(unittest.TestCase):
         self.assertFalse(any(name.startswith(('.tools/', 'reference/', 'analysis/')) for name in receipt['source_sha256']))
         self.assertTrue((first / 'src/base.c').is_file())
 
+    @patch.dict('os.environ', {'GODHAND_WORK_ROOT': ''})
     def test_plain_git_worktree_borrows_resources_without_copying_private_files(self):
         # A fresh linked checkout only has the tracked reference/.gitkeep.
         checkout = self.root / '.work' / 'checkout'
