@@ -61,6 +61,21 @@ R103，生命为 100。写档的 11,355 步和读档的 1,000 步分别与各自
 仍与写档时一致。用 CPU 重放此次窗口键盘录带，全部 1,905 步的输入和游戏
 状态逐步一致。
 
+On a separate R103 controller recording at `4347216`, the fifth arena enemy dropped a
+health pickup. Gene collected it at tick 15,392 and went from 9 to 29 HP.
+Direct3D matched all 16,020 controller inputs and gameplay states and
+presented 15,720 scene frames. The captures include the last frame at 9 HP
+and the next at 29 HP.
+He entered the boss wave at 20 HP with two roulette charges and full Heat.
+At tick 16,112 a Shockwave took the second boss from 621 to 541 HP. The hit
+effect stopped that update before the next scene could be presented.
+
+构建 `4347216` 的另一条 R103 手柄录带中，第五名敌人掉出了回复道具。Gene 在第 15,392 步拾取，
+生命从 9 回到 29。Direct3D 回放的 16,020 步输入与游戏状态都与 CPU 逐步吻合，
+共呈现 15,720 个场景帧，截到了从 9 HP 变为 29 HP 的相邻两帧。
+他以 20 HP、两格轮盘和满 Heat 进入双头目战。第 16,112 步，
+冲击波把第二名头目的生命从 621 降到 541，该步在命中特效处中断。
+
 In the R103 boss fight, a Direct3D replay matched all 17,951 recorded
 inputs and gameplay states. It presented 9,701 scene frames, including the
 last one, and skipped 7,950 earlier draws. Late captures show ghosting on
