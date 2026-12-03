@@ -16645,7 +16645,9 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
              (s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN&&s->death_item==0x3c1)))&&
            !(s->death_item==0x3e0&&gh_enemy204_is_r103_entry(&s->enemy->entry.request,work->room))&&
            (s->death_item!=0x3e0||!r101_arena_em0f(s->enemy)||word(p+0x17b4)!=50)&&
-           (s->death_item!=0x3c8||!r103_arena_em0a(&s->enemy->entry)))
+           !((s->death_item==0x3c8||
+              (s->death_item==0x3c1&&s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN))&&
+             r103_arena_em0a(&s->enemy->entry)))
             return stop(s,0x30fa98,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!s->death_item_spawn)return stop(s,0x30fa98,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t pc=0;

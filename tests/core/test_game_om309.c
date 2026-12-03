@@ -170,7 +170,7 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  const uint32_t vtables[]={0x423700,0x4239c8,0x423ab8};
  const char *paths[]={"om/om08.dat","om/om0b.dat","om/om0c.dat"};
  gh_om_factory fragments={0};
- C(!gh_om_factory_bind(&fragments,&b,17));
+ C(!gh_om_factory_bind(&fragments,&b,18));
  for(unsigned i=0;i<3;++i){
   size_t model_size;
   r101_models[i]=load(d,paths[i],&model_size);
@@ -320,6 +320,18 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  C(w(item_save_bytes+0x28a+4*16)==0x03d00102u);
  C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,gong_item,&original)&&original);
  C((w(item_save_bytes+0x288)&0xffff)==6);
+ /* Reuse the already loaded OMC1 resource for the R103 arena drop. */
+ work.room=0x103;
+ gh_om_runtime_create arena_drop={0};
+ gh_om_object *arena_item=NULL;
+ const gh_om_object *arena_owner=NULL;
+ C(!gh_om_factory_create_0030fa98(&fragments,&arena_drop,0x3c1,UINT16_MAX,&arena_item));
+ C(arena_item&&arena_item->resource.bytes==r101_models[12]);
+ C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,arena_item,&original)&&original);
+ C(gh_om_factory_runtime_item_owner(&fragments,&arena_item->view,0x3c1,&arena_owner)&&arena_owner==arena_item);
+ C(w(item_save_bytes+0x28a+5*16)==0x03c10103u);
+ C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,arena_item,&original)&&original);
+ C((w(item_save_bytes+0x288)&0xffff)==7);
  work.room=0x101;
  C(!gh_om_placed_currency_value(0x102,0x3d5)&&!gh_om_placed_currency_value(0x101,0x3d6));
  memcpy(saved_before,item_save_bytes,sizeof(saved_before));

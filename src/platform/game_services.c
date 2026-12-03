@@ -7465,7 +7465,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
   }else if(kind==0x30a||kind==0x304||kind==0x33f||
       (kind==0x309&&gh_om309_break_factory(model)==&s->om_factory))opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
   else if(kind==0x363||(s->b.work->room==0x102&&kind==0x3c1)||(s->b.work->room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e0))||
-      (kind==0x3e0&&gh_om_runtime_pickup_supported(s->b.work->room,kind)&&
+      ((kind==0x3e0||(kind==0x3c1&&s->b.work->room==0x103))&&gh_om_runtime_pickup_supported(s->b.work->room,kind)&&
        gh_om_factory_runtime_item_owner(&s->om_factory,&model->root,kind,&registered_item)&&
        &registered_item->initialization->model==model)||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
       ((s->b.work->room==0x100||s->b.work->room==0x104)&&(kind==0x3e0||kind==0x3e1))||(s->b.work->room==0x100&&kind==0x3d8)||(kind>=0x3d3&&kind<=0x3d7))
@@ -8234,7 +8234,7 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
  if(!boss_drop&&!key_drop&&!east&&!side_currency&&!side_grenade_loot&&!wave4_loot&&
     !registered_item_death_drop(s,enemy,drop,kind)&&!r100_west_death_item_enemy(s,enemy,kind)&&
     !((kind==0x3c4&&(arena||r102_em00_grab_attacker(s,enemy)))||
-      (kind==0x3d0&&arena)||(kind==0x3c8&&r103_grab_attacker(s,enemy,0x20a)))){
+      (kind==0x3d0&&arena)||((kind==0x3c1||kind==0x3c8)&&r103_grab_attacker(s,enemy,0x20a)))){
   *frontier=0x30fa98;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
  const gh_title_player_view *source=&enemy->entry.object.view;
@@ -8295,21 +8295,18 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
  /* The four health pickups share the full-HP payout, recovery and sound
   * calls. Each row carries the arguments of its original 1C0678 case. */
  static const struct health_pickup {
-  uint16_t room,kind;
+  uint16_t kind;
   float fraction;
   int16_t gold,program;
  } health_items[]={
-  {0x101,0x3c1,0.2f,100,0xd3},
-  {0x102,0x3c1,0.2f,100,0xd3},
-  {0x100,0x3c8,0.3f,200,0xd2},
-  {0x103,0x3c8,0.3f,200,0xd2},
-  {0x102,0x3d0,1.0f,1000,0xdc},
-  {0x103,0x3d0,1.0f,1000,0xdc},
-  {0x103,0x3d1,0.5f,500,0xdf}
+  {0x3c1,0.2f,100,0xd3},
+  {0x3c8,0.3f,200,0xd2},
+  {0x3d0,1.0f,1000,0xdc},
+  {0x3d1,0.5f,500,0xdf}
  };
  const struct health_pickup *heal=NULL;
  for(size_t i=0;i<sizeof(health_items)/sizeof(health_items[0]);++i){
-  if(health_items[i].room==room&&health_items[i].kind==kind&&
+  if(health_items[i].kind==kind&&gh_om_runtime_pickup_supported(room,kind)&&
      (room!=0x100||(item->bytes[0x660]==1&&u32(item->bytes+0x634)==10))){
    heal=&health_items[i];
    break;
