@@ -2,6 +2,23 @@
 
 ## Current verified runs, 2026-12-03
 
+The R103 hardware run in
+`.work/verification/r103-boss-melee-device-44388b0-dec03/device-verified-window`
+matched 17,951 inputs and states with 9,701 presentations. It skipped draws
+at ticks 800 through 8,749. Compare scene 15,795 against the full-draw case
+below. Its world and composite are the first capture in the new directory,
+named `screen.rgba.world.rgba` and `screen.rgba`. Both match the corresponding
+full-draw planes byte for byte. Scene 17,790 shows apparent ghosting on the
+actors and HUD. The cause and original visual reference still need checking.
+
+For the CPU double hit, use
+`.work/verification/r103-boss-controls-dec03/r2-8b-double-hit-proof.json`.
+The two bosses each lost 18 HP at tick 18,110. For the separate lethal-hit
+and Retry recording on integrated build `427e61a`, use
+`.work/verification/integrated-route-checks-427e61a-dec03/retry-same-tape`.
+Cross at 18,061 increments the continue count once. At 18,260 Gene has
+100 HP in R103. Both routes started from the R102 save.
+
 Full Direct3D replay `.work/verification/save-integrated-4202015-dec03/boss-entry-device/verification.json`
 matches 16,015 inputs and states from the R102 card, with 15,715 actual
 presentations. Scene 15,865 was presented at the cap. The subsequent CPU

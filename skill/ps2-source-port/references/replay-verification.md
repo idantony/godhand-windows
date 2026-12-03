@@ -1,5 +1,17 @@
 # Replay verification
 
+## Measure an encounter in the ordinary executable
+
+For an attack whose target has not yet been confirmed, record the ordinary
+input edge, player position and heading, and each relevant actor's identity,
+action, position and HP before and after the attack. Follow the same actor
+across complete samples using its room lifetime and registration handle.
+Rooms may register later waves before they enter the fight. Check the
+original encounter's activation conditions and observe the target landing or
+moving before using distance to time a button press. Keep any distance
+threshold in the test driver. Attribute damage to an attacker only when the
+game also recorded the hit source.
+
 ## Reproduce an ordinary window failure
 
 Record the input at the game boundary after keyboard and controller inputs are

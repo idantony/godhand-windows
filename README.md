@@ -13,6 +13,20 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
+In the R103 boss fight, a Direct3D replay matched all 17,951 recorded
+inputs and gameplay states. It presented 9,701 scene frames, including the
+last one, and skipped 7,950 earlier draws. Late captures show ghosting on
+the characters and HUD. On a separate CPU recording, one attack at tick
+18,110 took the two bosses to 337 and 331 HP. Gene was alive with 1 HP at
+18,188. The arena exit remained closed. On another CPU route, a boss attack
+killed Gene. A Cross press selected Retry and he returned to R103 with 100 HP.
+
+R103 双头目战的 Direct3D 回放对齐了全部 17,951 步输入与游戏状态。测试跳过
+中段 7,950 次绘制，实际呈现 9,701 个场景帧，包含最后一帧。战斗后段的截图中，
+人物和 HUD 可见重影。另一条 CPU 录带在第 18,110 步同时命中两名头目，两人
+分别剩 337 和 331 HP。第 18,188 步 Gene 仍有 1 HP，竞技场出口仍关闭。
+还有一条 CPU 路线验证了被头目击倒后按叉键重试，Gene 在 R103 恢复至 100 HP。
+
 From a copy of an R102 bar save, recorded controller input cleared all three
 R103 arena waves. The sixth defeat registered at tick 15,844 and both bosses
 entered with 621 HP each. Windows Direct3D build `4202015` matched the CPU
