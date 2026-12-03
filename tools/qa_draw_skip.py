@@ -11,6 +11,17 @@ def validate(interval, cap, *, measured, first_tick, capture):
     return first, end
 
 
+def validate_gameplay_window(interval, states):
+    """Check the device's game-state and title-room guards against the CPU trace."""
+    first, end = interval
+    for tick in range(first, end):
+        row = states[tick][0]
+        state, room = row.get('state'), row.get('room')
+        if (state is not None and state != 4) or room == 0x20:
+            raise ValueError(f'draw skip crosses a non-gameplay CPU sample at tick {tick} '
+                             f'(room={room}, state={state}, end exclusive={end})')
+
+
 def _index_native_witnesses(lines, ticks):
     state, native = {}, {}
     for line in lines:

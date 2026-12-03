@@ -6,6 +6,15 @@ from unittest.mock import patch
 SPEC=importlib.util.spec_from_file_location('draw_skip',Path(__file__).resolve().parents[2]/'tools/qa_draw_skip.py')
 M=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(M)
 class DrawSkipTests(unittest.TestCase):
+    def test_gameplay_window_ends_before_room_exit(self):
+        rows = {n: ({'room': 0x102, 'state': state}, 0)
+                for n, state in ((11039, 4), (11040, 5))}
+        M.validate_gameplay_window((11039, 11040), rows)
+        with self.assertRaisesRegex(ValueError, 'tick 11040'):
+            M.validate_gameplay_window((11039, 11041), rows)
+        with self.assertRaisesRegex(ValueError, 'tick 800'):
+            M.validate_gameplay_window((800, 801), {800: ({'room': 0x20, 'state': 4}, 0)})
+
     def rows(self):
         return [('QA_DRAW_PRESENT ',dict(tick=799,scene=600,ordinal=1)),
                 ('QA_DRAW_SKIP ',dict(tick=800,scene=601,ordinal=1,last_presented_scene=600)),

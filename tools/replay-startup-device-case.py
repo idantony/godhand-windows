@@ -281,6 +281,9 @@ def run(args):
     checked(capture_scenes is None or measured,'sparse scenes require measured timing and zero scene offset')
     skip_interval = draw_skip.validate(getattr(args, 'skip_draw_ticks', None), last,
         measured=measured, first_tick=args.from_tick, capture=args.capture_frame is not None or capture_scenes is not None)
+    baseline = cpu.watch.Baseline(ref / "stderr.log", args.from_tick, last, ignore_scene=not measured, raw_from_index=0)
+    if skip_interval:
+        draw_skip.validate_gameplay_window(skip_interval, baseline.states)
     media_path = getattr(args, "media_manifest", None) or getattr(args, "device_launch", None)
     checked(media_path is not None, "media manifest or legacy device launch required")
     checked(not getattr(args, "media_manifest", None) or measured,
@@ -358,7 +361,6 @@ def run(args):
           timing_mode="measured-cpu" if measured else "legacy-title-hold", **source_proof)
     if capture_scenes is not None:
         recorded['capture_scenes'] = capture_scenes
-    baseline = cpu.watch.Baseline(ref / "stderr.log", args.from_tick, last, ignore_scene=not measured, raw_from_index=0)
     if save_slot is not None:
         # verify_trace below compares all of these states to the device, including
         # the save task phase and slot mask on both sides of card verification.
