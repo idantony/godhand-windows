@@ -3552,17 +3552,20 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         (((reaction==0x0101||reaction==0x0001)&&!p[0x2f6]&&!p[0x2f7])||
          ((reaction==0x2100||r104_square_brace_is_exposed(p))&&r104_player_punch(enemy,p,take_effect)));
     const int stamp8_square=!call->effect&&r100_stamp8_square_post(enemy,p,body);
-    if (amplified && (manager_active ||
+    /* Original271CAC reaches271CF8 only when manager+514 <=0.
+     * The authenticated positive-manager contacts above use CORE0:C,
+     * independently of amplified/critical fields and292F08 byte538. */
+    if (amplified && !manager_active &&
         (!amplified_scenery && !amplified_triangle && !boss_square && !r104_punch && !back_circle && !r101_key_carrier_punch(enemy,p,take_effect) &&
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,take_effect)) &&
          !r101_side_arena_punch(enemy,p,take_effect) && !r102_close_em00_punch(enemy, p, half(body->bytes + 0x46)) &&
-         !r102_stamp2_punch(enemy, p, half(body->bytes + 0x46))))){
+         !r102_stamp2_punch(enemy, p, half(body->bytes + 0x46)))){
 #ifdef GH_NATIVE_STARTUP_QA
         trace_impact_stop("QA_IMPACT_STOP",0x271cf8,call,enemy,player);
 #endif
         return stop(frontier, 0x271cf8);
     }
-    if (amplified && ((word((const uint8_t *)enemy->entry.b.work + 0x590) & 0x800u) ||
+    if (amplified && !manager_active && ((word((const uint8_t *)enemy->entry.b.work + 0x590) & 0x800u) ||
                       (word(p + 0x16d4) & 0x8000u)))
         return stop(frontier, 0x271d7c);
     if ((!amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !scenery_reaction_enemy(enemy,p) :
@@ -3590,7 +3593,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     call->impact.scale=1;
     call->impact.mode=-1;
     /* 292F08 tests the original actor byte before the unbound effect. */
-    if (amplified && p[0x538]) call->impact.index = 0;
+    if (amplified && !manager_active && p[0x538]) call->impact.index = 0;
     call->phase = 10;
     return GH_ACTOR_MOTION_OK;
 }

@@ -2068,6 +2068,59 @@ static int stamp10_roulette_ledger(const gh_enemy_actor_bindings *b,gh_enemy_act
         CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&
             !memcmp(&completed,&hit,sizeof(hit))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
     }
+    /* Reuse this real factory/OM3BE Give->Take ledger to exercise the
+     * caller-independent271CA8 manager fork. R103 replay covers the boss. */
+    {
+        uint8_t impact_actor[sizeof(saved)],impact_heat[sizeof(saved_heat)];
+        memcpy(impact_actor,e,sizeof(impact_actor));
+        memcpy(impact_heat,b->entry.init->heat,sizeof(impact_heat));
+        const gh_game_mt impact_random=b->entry.init->random;
+        const uint32_t manager=word(b->entry.init->enemies+0x514);
+        const uint32_t boost=word(player->bytes+0x5fc);
+        uint8_t *work=(uint8_t *)b->entry.work;
+        const uint32_t work590=word(work+0x590),hit_x=word(body->bytes+0x20);
+        for(unsigned branch=0;branch<10;++branch){
+            memcpy(e,impact_actor,sizeof(impact_actor));
+            memcpy(b->entry.init->heat,impact_heat,sizeof(impact_heat));
+            b->entry.init->heat[0x10]=(uint8_t)(branch==5);
+            memcpy(b->entry.init->enemies+0x514,&(uint32_t){branch==8?0:branch==9?UINT32_MAX:1},4);
+            memcpy(player->bytes+0x5fc,&(uint32_t){branch==6?1:0},4);
+            memcpy(work+0x590,&(uint32_t){branch==2?work590|0x800u:work590&~0x800u},4);
+            memcpy(e+0x3ac,&(uint16_t){branch?0x100:0},2);
+            memcpy(e+0x16d4,&(uint32_t){branch==3?word(e+0x16d4)|0x8000u:word(e+0x16d4)&~0x8000u},4);
+            e[0x538]=(uint8_t)(branch==4);
+            memcpy(body->bytes+0x20,&hit_x,4);
+            if(branch==7)memcpy(body->bytes+0x20,&(uint32_t){0x7fc00000},4);
+            b->entry.init->random=impact_random;
+            gh_game_mt expected_impact=impact_random;uint32_t ignored;
+            for(unsigned j=0;j<3;++j)CHECK(!gh_game_mt_next_0030f348(&expected_impact,&ignored));
+            uint8_t before[sizeof(saved)];memcpy(before,e,sizeof(before));
+            gh_enemy202_hit_call impact={.phase=9,.effect=0x27,.reacted=1};
+            gh_actor_motion_status status=gh_enemy202_impact_00271810(&impact,enemy,player,&pc);
+            if(branch>=5){
+                const uint32_t expected_pc=branch<7?0x271df4:branch==7?0x271518:0x271cf8;
+                CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==expected_pc&&impact.phase==9&&
+                    !memcmp(before,e,sizeof(before))&&!memcmp(&impact_random,&b->entry.init->random,sizeof(impact_random)));
+                if(branch>=8)continue; /* Unknown nonmanager amplified path remains blocked. */
+                b->entry.init->heat[0x10]=0;memset(player->bytes+0x5fc,0,4);
+                memcpy(body->bytes+0x20,&hit_x,4);
+                status=gh_enemy202_impact_00271810(&impact,enemy,player,&pc);
+            }
+            if(status)fprintf(stderr,"manager Shockwave branch%u status%u pc%08x\n",branch,status,pc);
+            CHECK(!status&&!pc&&impact.phase==10&&impact.impact.bank==0&&impact.impact.index==0xc&&
+                impact.impact.scale==1&&impact.impact.mode==-1&&!impact.impact.heat_after_critical&&
+                !memcmp(before,e,sizeof(before))&&!memcmp(&expected_impact,&b->entry.init->random,sizeof(expected_impact)));
+            const gh_enemy202_hit_call completed=impact;
+            CHECK(!gh_enemy202_impact_00271810(&impact,enemy,player,&pc)&&!pc&&
+                !memcmp(&completed,&impact,sizeof(impact))&&
+                !memcmp(&expected_impact,&b->entry.init->random,sizeof(expected_impact)));
+        }
+        memcpy(e,impact_actor,sizeof(impact_actor));
+        memcpy(b->entry.init->heat,impact_heat,sizeof(impact_heat));
+        b->entry.init->random=impact_random;
+        memcpy(b->entry.init->enemies+0x514,&manager,4);memcpy(player->bytes+0x5fc,&boost,4);
+        memcpy(work+0x590,&work590,4);memcpy(body->bytes+0x20,&hit_x,4);
+    }
     CHECK(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&give,&pc));
     CHECK(!gh_hitarea_forget_actor_native(b->entry.init,&projectile));
     memcpy(e,saved,sizeof(saved));
