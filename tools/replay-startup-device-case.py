@@ -259,6 +259,11 @@ def verify_cpu_receipt(path, launch, device_report, snapshot=None):
 
 
 def run(args):
+    warp_range = getattr(args, "warp_trace_scenes", None)
+    if warp_range is not None:
+        checked(re.fullmatch(r"[0-9]+:[0-9]+", warp_range), "invalid warp trace scene range")
+        first_scene, last_scene = map(int, warp_range.split(":"))
+        checked(first_scene <= last_scene < 2**64, "invalid warp trace scene endpoints")
     capture_scenes = capture_scenes_module.validate(getattr(args,'capture_scenes',None))
     if capture_scenes is not None:
         checked(args.capture_frame is None and getattr(args,'capture_count',None) is None,
@@ -382,6 +387,9 @@ def run(args):
         recorded.update(measured_movie(ref, launch, trial, env))
         checked(sound_exit_metadata, "measured timing requires real CPU sound-exit WAIT records")
     recorded.update(sound_exit_metadata)
+    if warp_range is not None:
+        env["GODHAND_QA_WARP_TRACE_SCENES"] = warp_range
+        recorded["warp_trace_scenes"] = warp_range
     # Test-process protection is applied after schedule/environment filtering.
     env["GODHAND_TEST_VOLUME_PERCENT"] = "10"
     recorded["test_volume_percent"] = 10
@@ -473,6 +481,8 @@ if __name__ == "__main__":
     cli.add_argument("--idle-timeout", type=float, default=90)
     cli.add_argument("--capture-frame", type=int)
     cli.add_argument("--capture-count", type=int, default=None)
+    cli.add_argument("--warp-trace-scenes", metavar="FIRST:LAST",
+                     help="record the QA warp source for this inclusive range of scene serials")
     cli.add_argument("--capture-scenes", nargs="+", type=int, help="measured replay: strictly increasing exact scene serials; exclusive with frame/count")
     cli.add_argument('--skip-draw-ticks', nargs=2, type=int, metavar=('FIRST','END_EXCLUSIVE'),
                      help='experimental measured QA only: omit middle drawing, retain16 drawn tail ticks')

@@ -305,6 +305,25 @@ class DeviceCaseTests(unittest.TestCase):
                 self.assertEqual(CASE.os.environ.get('GODHAND_TEST_VOLUME_PERCENT'), value)
             self.assertEqual(json.loads((self.args.destination/'launch.json').read_text())['test_volume_percent'], 10)
 
+    def test_warp_trace_requires_an_explicit_scene_range(self):
+        key = "GODHAND_QA_WARP_TRACE_SCENES"
+        for name, requested in (("default", None), ("enabled", "1:3")):
+            self.args.destination = self.root / name
+            self.args.warp_trace_scenes = requested
+            with patch.dict(os.environ, {key: "99:100"}):
+                self.run_case()
+            launch = json.loads((self.args.destination / "launch.json").read_text())
+            self.assertEqual(self.child_env.get(key), requested)
+            self.assertEqual(launch.get("warp_trace_scenes"), requested)
+
+    def test_invalid_warp_trace_precedes_device_and_output(self):
+        for value in ("2:1", "1:18446744073709551616", "-1:3", "1,2", "1:"):
+            with self.subTest(value=value):
+                self.args.warp_trace_scenes = value
+                self.rejects("warp trace")
+                self.assertFalse(self.args.destination.exists())
+                self.assertFalse(self.spawned)
+
     def test_device_trace_accepts_generic_resource_observations(self):
         trace = self.output_trace
         for tick in range(1, 4):
@@ -331,6 +350,7 @@ class DeviceCaseTests(unittest.TestCase):
         (self.ref / 'verification.json').write_text(json.dumps(self.proof))
 
     def fake_child(self, command, **kwargs):
+        self.child_env = kwargs["env"]
         self.assertEqual(kwargs['env']['GODHAND_TEST_VOLUME_PERCENT'], '10')
         self.assertIn('--muted', command)
         self.spawned.append(command)
