@@ -68,7 +68,7 @@ static void r101_card_attack_area(gh_test_r200_entry *f,gh_actor_motion *motion,
  puts("PASS registered R101 factory9 row144 profile1 Give37/20, original HitArea initializer, source/SEQ/parameter negatives and unchanged RNG");
 }
 static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,int interrupted){
- const int r101_card=room_id==0x101&&stamp==9&&member==0x2c;
+ const int r101_card=room_id==0x101&&stamp==9&&(member==0x2c||member==0x2b);
  gh_test_r200_entry*f=room_id==0x200?gh_test_r200_entry_create(d,stamp):gh_test_room_entry_create(d,room_id,"em/em02.dat",stamp);
  size_t cn;uint8_t*core=gh_test_r200_asset(d,"etc/core.dat",&cn);
  size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));
@@ -167,7 +167,7 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
   producer.reaction_resource_offset=0xffff; /* Not an operation identity. */
   uint32_t ai=r101_card?0x00011500u:0xff011500u;memcpy(m->root.bytes+0x2f4,&ai,4);
   if(r101_card){
-   r101_card_attack_area(f,&motion,elf,en);
+   if(member==0x2c)r101_card_attack_area(f,&motion,elf,en);
    producer.pending_ai_pc=0x21a538;
    C(gh_effect_registered_r101_em27_short_owner(m,&f->entry->object.view));
    gh_title_player_view clone=f->entry->object.view;
@@ -300,4 +300,4 @@ static void run(gh_disc *disc,unsigned stamp,unsigned member,int interrupted)
 }
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));run(d,1,0x2d,0);run(d,0x11,0x2d,0);
  const unsigned members[]={0x2c,0x5a,0x2b,0x46,0x31};
- for(unsigned i=0;i<5;i++){run(d,0x15,members[i],0);if(i<4)run(d,0x0b,members[i],0);}run(d,1,0x2d,1);run(d,0x0b,0x2c,1);run(d,0x15,0x31,1);run_room(d,0x101,5,0x2d,0);run_room(d,0x101,5,0x2d,1);run_room(d,0x101,9,0x2c,0);run_room(d,0x101,9,0x2c,1);gh_disc_close(d);return 0;}
+ for(unsigned i=0;i<5;i++){run(d,0x15,members[i],0);if(i<4)run(d,0x0b,members[i],0);}run(d,1,0x2d,1);run(d,0x0b,0x2c,1);run(d,0x15,0x31,1);run_room(d,0x101,5,0x2d,0);run_room(d,0x101,5,0x2d,1);run_room(d,0x101,9,0x2c,0);run_room(d,0x101,9,0x2c,1);run_room(d,0x101,9,0x2b,0);run_room(d,0x101,9,0x2b,1);gh_disc_close(d);return 0;}

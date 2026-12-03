@@ -2564,7 +2564,7 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
 {
  /* Same original four-row58:2C lifetime for the entered R101 factory.
   * Other members and direct/unregistered requests stay unchanged. */
- if(member==0x2c&&gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
+ if((member==0x2c||member==0x2b)&&gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
  if(!model||!actor||!actor->bytes||actor->size<0x1978)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  /* The real R102 EM27 request200/flag1 keeps EM02 MD occurrence0.

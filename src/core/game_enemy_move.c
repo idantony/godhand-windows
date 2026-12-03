@@ -1479,7 +1479,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
         0x69c,0x6a4,0x6b0,0x6dc,0x6f4};
     for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);i++){
         const unsigned row=rows[i];
-        if(r101_short&&row!=0x144)continue;
+        if(r101_short&&row!=0x144&&row!=0x19c)continue;
         if(formation!=(row==0x69c||row==0x6a4||row==0x6b0||row==0x6dc||row==0x6f4))continue;
         if(em0c!=(row==0x1ef0||row==0x1f00)||resource->file_extent<row+12u)continue;
         if(motion->motion.offset!=word(resource->bytes+row))continue;
@@ -7917,6 +7917,8 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     const int r101_card_short=profile==1&&
         gh_effect_registered_r101_em27_short_owner(owned_model,&runtime->entry->object.view)&&
         registered_attack_sequence(s,&r101_short_record)&&
+        runtime->motion->motion.offset==word(runtime->entry->resource.bytes+0x144)&&
+        runtime->motion->sequence_offset==word(runtime->entry->resource.bytes+0x148)&&
         word(p+params+4)==20&&word(p+params+8)==0x37&&
         word(p+params+12)==UINT32_MAX&&!cue;
     const int alias_short=alias_attack&&profile==1&&s->reaction_resource_offset==0x144;
