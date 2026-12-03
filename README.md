@@ -79,6 +79,13 @@ boss's next reaction.
 同一记冲击波在第 16,112 和 16,113 步先后命中两名头目，各从 621 降到 541 HP。
 两步都完成了。第 16,732 步，Gene 剩 1 HP，回放停在第一名头目的后续反应。
 
+On `086b7e3`, Windows Direct3D presented 16,431 scene frames on that
+Shockwave route. All 16,732 inputs and gameplay states matched the CPU run.
+Captures of both hits include the world render and final composite.
+
+在 `086b7e3` 上，Windows Direct3D 沿这条冲击波路线实际呈现了 16,431 个场景帧。
+全部 16,732 步输入与游戏状态逐步对齐 CPU 回放。两次命中都截到了场景渲染与最终合成画面。
+
 In the R103 boss fight, a Direct3D replay matched all 17,951 recorded
 inputs and gameplay states. It presented 9,701 scene frames, including the
 last one, and skipped 7,950 earlier draws. Late captures show ghosting on

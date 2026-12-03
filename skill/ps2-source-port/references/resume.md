@@ -21,6 +21,12 @@ player is grabbed. The ordinary executable is in `ordinary-build/native`.
 rate. It matches all 10,277 input and state samples and returns to fast
 execution after the audio release. `r103-20hp` matches all 16,732 samples.
 
+`device-r103-20hp/verification.json` in that same directory compares the
+full Direct3D run to this CPU run. All 16,732 inputs and states match, with
+16,431 scene presentations. `preview-r103-20hp/r103-scene-15963-composite.png`
+shows the second hit. The six world/composite pairs and their hashes are in
+the preview manifest. Enemy HP comes from the separate CPU observations.
+
 For the R103 third-wave health pickup, read
 `.work/verification/r103-field-item-3c1-dec03/verified-pickup.json`.
 The same controller tape reaches 9→29 HP at tick 15,392 with the pickup cue
@@ -100,6 +106,11 @@ For the absent-card R100 route, use
 The original input reaches 16,421 with Gene at 42 HP. The next step stops
 on a different enemy (EM03 at 00213710). This recording has the legacy
 Move trace, startup RNG and 13 audio waits. Use the R100 replay runner.
+The follow-up on `b3e2a2f` is in
+`.work/verification/arena-integration-b3e2a2f-dec03/r100-newgame/`.
+It matches all 13,923 shared Move samples and reaches tick 16,819 in R100.
+The baseline predates per-tick state recording. The absent card remained
+absent. Resume at the heavy enemy's zero-HP update, `002856C0`.
 
 For the separate R103 throw recording, `boss-seq-audio-b91215e-dec03/native-sound-route.json`
 compares the same pad tape on both executables. Build `9e18f22` stopped on its
