@@ -5,6 +5,7 @@
 #ifdef GH_NATIVE_STARTUP_QA
 #include "platform/startup_qa_game_over.h"
 #include "platform/startup_qa_title_audio_hold.h"
+#include "platform/startup_qa_draw_skip.h"
 #include "platform/startup_qa_r100_pad_tape.h"
 #include "platform/startup_qa_r102_walk.h"
 #include "platform/startup_qa_r102_punch.h"
@@ -1154,6 +1155,7 @@ static int run_native_application(int argc,char **argv)
     bool show=false,muted=false,prefix=false,trace_native_input=false;uint64_t max_ticks=0;
 #ifdef GH_NATIVE_STARTUP_QA
     QAPeripheralInput qa_peripheral;
+    QADrawSkip qa_draw_skip;
     bool qa_confirm=false,qa_new_game=false,qa_load=false;unsigned qa_captured=0,qa_capture_count=1;gh_native_input qa_input={};
     bool qa_r003=false,qa_r102=false;
     uint64_t qa_r102_first=0,qa_r102_last=0,qa_r102_frames=0;
@@ -1185,6 +1187,11 @@ static int run_native_application(int argc,char **argv)
         else if(!std::strcmp(argv[i],"--trace-native-input"))trace_native_input=true;
 #ifdef GH_NATIVE_STARTUP_QA
         else if(!std::strcmp(argv[i],"--qa-new-game")){qa_new_game=true;qa_confirm=true;}
+        else if(!std::strcmp(argv[i],"--qa-skip-draw-ticks")&&i+2<argc){
+            if(qa_draw_skip.enabled||!QADrawSkip::number(argv[i+1],qa_draw_skip.first)||
+               !QADrawSkip::number(argv[i+2],qa_draw_skip.end))return 2;
+            qa_draw_skip.enabled=true;i+=2;
+        }
         else if(!std::strcmp(argv[i],"--qa-load")){qa_load=true;qa_confirm=true;}
         else if(!std::strcmp(argv[i],"--qa-r003-controlled")){qa_r003=true;qa_new_game=true;qa_confirm=true;}
         else if(!std::strcmp(argv[i],"--qa-r102-capture")||!std::strcmp(argv[i],"--qa-r102-walk")){
@@ -1297,6 +1304,27 @@ static int run_native_application(int argc,char **argv)
     bool synthetic_input=false;
 #ifdef GH_NATIVE_STARTUP_QA
     synthetic_input=qa_confirm;
+#endif
+#ifdef GH_NATIVE_STARTUP_QA
+    if(qa_draw_skip.enabled){
+        const char *draw_movie=std::getenv("GODHAND_QA_MOVIE0_POLL_SCHEDULE");
+        const char *draw_sound=std::getenv("GODHAND_QA_SOUND_EXIT_TAPE");
+        bool draw_measured=false;
+        if(draw_movie&&*draw_movie&&draw_sound&&*draw_sound){
+            try{
+                std::error_code movie_error,sound_error;
+                draw_measured=std::filesystem::is_regular_file(std::filesystem::u8path(draw_movie),movie_error)&&
+                    std::filesystem::is_regular_file(std::filesystem::u8path(draw_sound),sound_error)&&
+                    !movie_error&&!sound_error&&!std::getenv("GODHAND_QA_SOUND_EXIT_EXTEND")&&!qa_title_audio_hold.tick;
+            }catch(const std::exception&){draw_measured=false;}
+        }
+        const bool draw_raw_load=qa_load&&!qa_new_game&&qa_raw_tape_path&&!qa_r003&&!qa_r102&&
+            !qa_control.mode&&!qa_repeat_square.enabled&&!qa_retry.enabled&&!qa_pad_tape.enabled&&
+            !qa_r102_walk.enabled&&!qa_r102_punch.enabled;
+        if(!qa_draw_skip.valid(max_ticks,draw_raw_load,draw_measured,!show&&muted,trace_native_input)){
+            std::fprintf(stderr,"QA draw skip requires bounded raw replay, measured media, hidden mute, trace and16 final drawn ticks.\n");return 2;
+        }
+    }
 #endif
     NativeApp app;gh_disc *disc=nullptr;int result=1;gh_host_error host_error=GH_HOST_OK;
     gh_frame_clock clock={};
@@ -1411,6 +1439,7 @@ static int run_native_application(int argc,char **argv)
                 app.frame_serial=app.pending_mc_serial;app.presented_fade_serial=app.pending_fade_serial;
                 if(app.pending_scene)++app.presented_scene;else ++app.presented_mc;
 #ifdef GH_NATIVE_STARTUP_QA
+                if(app.pending_scene)qa_draw_skip.present(app.snapshot.ticks,app.prepared_scene_serial);
                 if(app.pending_scene){
                     if(qa_retry.enabled){
                         const auto capture=qa_retry.presented(app.snapshot,gh_startup_host_qa_game_over_state(app.host),
@@ -1573,6 +1602,17 @@ static int run_native_application(int argc,char **argv)
                     app.snapshot.title_timer,app.snapshot.title_game_selection,app.snapshot.title_level);qa_title_trace=trace;}
             }
 #endif
+#ifdef GH_NATIVE_STARTUP_QA
+            const bool qa_skip_drawing=qa_draw_skip.contains(app.snapshot.ticks);
+            if(qa_skip_drawing){
+                if(!app.snapshot.scene_frame_ready||app.snapshot.game_state!=4||app.snapshot.current_room==0x20||app.display_pending){
+                    std::fprintf(stderr,"QA draw skip reached non-gameplay or pending display boundary.\n");result=5;break;
+                }
+                qa_draw_skip.skip(app.snapshot.ticks,app.snapshot.scene_frame_serial,app.prepared_scene_serial);
+                // Never certify retained pixels as this skipped frame's display history.
+                app.display_base0_known=false;app.frame_building=false;
+            }else
+#endif
             if(app.snapshot.mc_frame_ready&&app.snapshot.mc_frame_serial!=app.prepared_mc_serial){
                 gh_id_error error=prepare_ui_display(app,false);
                 if(error!=GH_ID_OK){std::fprintf(stderr,"Native MC OT preparation failed: %u\n",(unsigned)error);break;}
@@ -1623,6 +1663,7 @@ static int run_native_application(int argc,char **argv)
                 result=3;break;
             }
 #ifdef GH_NATIVE_STARTUP_QA
+            if(qa_draw_skip.contains(app.snapshot.ticks))continue;
             // The fast QA route retains the normal startup and movie pacing.
             if(qa_r102_punch_fast&&(qa_r003_handoff||qa_r102_frames))continue;
 #endif
@@ -1630,6 +1671,9 @@ static int run_native_application(int argc,char **argv)
             if(app.window_error!=GH_WINDOW_OK){result=app.window_error==GH_WINDOW_CLOSED?0:1;break;}
         }
     }while(false);
+#ifdef GH_NATIVE_STARTUP_QA
+    qa_draw_skip.finish();
+#endif
     app.timing.flush("loop-exit");
     if(disc)gh_disc_close(disc);
     gh_mc_render_status renderer={};gh_mc_renderer_inspect(app.renderer,&renderer);

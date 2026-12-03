@@ -436,6 +436,7 @@ def main():
         ("display-state", "tests/core/test_display_state.c", "elf"),
         ("display-field", "tests/platform/test_display_field.c", "none"),
         ("qa-display-refresh", "tests/platform/test_qa_display_refresh.cpp", "scratch"),
+        ("qa-draw-skip", "tests/platform/test_qa_draw_skip.cpp", "none"),
         ("startup-display-field", "tests/platform/test_startup_display_field.c", "none"),
         ("game-camera-step", "tests/core/test_game_camera_step.c", "iso"),
         ("game-camera-projection", "tests/core/test_game_camera_projection.c", "both"),

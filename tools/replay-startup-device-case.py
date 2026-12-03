@@ -14,6 +14,9 @@ SPEC = importlib.util.spec_from_file_location(
     "cpu_case", Path(__file__).with_name("replay-startup-cpu-case.py"))
 cpu = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(cpu)
+DRAW_SPEC = importlib.util.spec_from_file_location('device_draw_skip', Path(__file__).with_name('qa_draw_skip.py'))
+draw_skip = importlib.util.module_from_spec(DRAW_SPEC)
+DRAW_SPEC.loader.exec_module(draw_skip)
 ERROR_FIELDS = ("renderer_error", "world_gpu_error", "effect_post_error", "window_error")
 
 
@@ -198,6 +201,8 @@ def run(args):
     checked(1 <= args.from_tick <= last and proof["applied_samples"] == last and
             proof["exit"] in (3, 4), "invalid reference range or exit")
     measured = getattr(args, "match_movie_polls", False)
+    skip_interval = draw_skip.validate(getattr(args, 'skip_draw_ticks', None), last,
+        measured=measured, first_tick=args.from_tick, capture=args.capture_frame is not None)
     media_path = getattr(args, "media_manifest", None) or getattr(args, "device_launch", None)
     checked(media_path is not None, "media manifest or legacy device launch required")
     checked(not getattr(args, "media_manifest", None) or measured,
@@ -249,6 +254,8 @@ def run(args):
         checked(args.capture_frame > 0 and 1 <= args.capture_count <= 120, "invalid capture range")
         cmd.extend(["--qa-capture", str(trial / "screen.rgba"), "--qa-capture-frame",
                     str(args.capture_frame), "--qa-capture-count", str(args.capture_count)])
+    if skip_interval:
+        cmd.extend(['--qa-skip-draw-ticks', *map(str, skip_interval)])
     recorded = dict(argv=cmd, exe_sha256=receipt["executable_sha256"],
           iso_sha256=timing["iso_sha256"], ffmpeg_sha256=timing["ffmpeg_sha256"],
           tape_sha256=launch["tape_sha256"], profile_before=cards, cpu_reference=str(ref),
@@ -294,6 +301,9 @@ def run(args):
                 "device Movie0 reads differ from CPU measurements")
         checked(cpu.digest(trial / "movie0-polls.txt") == recorded["movie_poll_schedule_sha256"],
                 "movie schedule changed during replay")
+    if skip_interval:
+        result['draw_skip'] = draw_skip.verify(stderr.read_text(encoding='utf-8').splitlines(),
+            skip_interval, last, summary['scene_frames_presented'])
     observed_inventory = result["inventory"]
     reference_inventory = proof["inventory"]
     # Older CPU recordings lack some optional observations. Require a match
@@ -333,6 +343,8 @@ if __name__ == "__main__":
     cli.add_argument("--idle-timeout", type=float, default=90)
     cli.add_argument("--capture-frame", type=int)
     cli.add_argument("--capture-count", type=int, default=1)
+    cli.add_argument('--skip-draw-ticks', nargs=2, type=int, metavar=('FIRST','END_EXCLUSIVE'),
+                     help='experimental measured QA only: omit middle drawing, retain16 drawn tail ticks')
     args = cli.parse_args()
     try:
         run(args)
