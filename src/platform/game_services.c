@@ -9032,7 +9032,8 @@ static int enemy_destroy_descriptor(const gh_object_trans_request *q)
 {
  return q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&
   ((q->original_entry==0x202058&&q->original_vtable==0x4479c8)||
-   (q->original_entry==0x284a90&&q->original_vtable==0x448ca0));
+   (q->original_entry==0x284a90&&q->original_vtable==0x448ca0)||
+   (q->original_entry==0x28e068&&q->original_vtable==0x44a528));
 }
 static int registered_weapon_destroy_descriptor(const gh_game_services *s,const gh_object_trans_request *q)
 {
@@ -9059,7 +9060,8 @@ static gh_game_services_status destroy_ems_enemy(gh_game_services *s,const gh_ob
 {
  gh_enemy_ems_live live;
  if(gh_enemy_ems_live_at(s->enemies,q->handle,&live)||!live.actor||live.held_weapon||
-    live.actor->view.bytes!=q->actor.bytes){
+    live.actor->view.bytes!=q->actor.bytes||live.actor->view.size!=q->actor.size||
+    (q->original_entry==0x28e068&&(!live.enemy2ad||live.actor->view.original_vtable214!=0x44a528))){
   *frontier=q->original_entry;
   return GH_SERVICES_FRONTIER;
  }
@@ -9076,7 +9078,7 @@ static gh_game_services_status destroy_ems_enemy(gh_game_services *s,const gh_ob
  s->retiring_enemy_row=live.physical_row;s->retiring_enemy_devil=(uint8_t)devil;
  s->enemy_retire_sound=(gh_object_sound_binding){s->b.sound_control,s->b.voices};
  const gh_enemy_retire_bindings b={.effects=&s->effects,.dynamic=&s->dynamic_objects,
-  .release_effect=retiring_enemy_effect,.effect_context=s,
+  .release_effect=retiring_enemy_effect,.effect_context=s,.voices=s->b.voices,
   .release_sound_slot=gh_sound_object_slot_release_002cb340,.sound_context=&s->enemy_retire_sound};
  gh_actor_motion_status status=gh_enemy_ems_destroy_detached_mode3(s->enemies,&s->enemy_retirement,
   q->handle,&q->actor,&b,frontier);

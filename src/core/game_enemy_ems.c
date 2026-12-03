@@ -261,6 +261,13 @@ static gh_actor_motion_status enter_2ad(ems_entry *slot,const gh_enemy_ems_bindi
 static gh_actor_motion_status release_2ad(ems_entry *slot,gh_game_effects *effects,uint32_t *frontier)
 {
     ems_2ad *scenery=slot->enemy2ad;
+    gh_effect_view backing;
+    int borrowed=0;
+    if(scenery->init.stage&&(gh_enemy2ad_effect_data(&scenery->entry.resource,&backing)||
+       gh_effect_create_source_has_live_refs(effects,backing.bytes,backing.size,&borrowed)||borrowed)){
+        *frontier=0x28e068;
+        return GH_ACTOR_MOTION_UNSUPPORTED;
+    }
     if(scenery->init.stage&&!scenery->bank_released){
         gh_effect_view data;
         if(effects!=scenery->init.effects_owner||
@@ -1659,16 +1666,18 @@ gh_actor_motion_status gh_enemy_ems_2ad_dtor_bank_00305778(gh_enemy_ems *owner,
     ems_entry *slot=retire_find(owner,handle);
     if(!slot||!slot->enemy2ad||!actor_registered(owner,slot))return GH_ACTOR_MOTION_ARGUMENT;
     ems_2ad *scenery=slot->enemy2ad;
-    if(scenery->bank_released)return GH_ACTOR_MOTION_OK;
     gh_game_effects *effects=owner->bindings->effects_2ad.storage.effects;
     gh_effect_view source;
-    int borrowed;
     if(!effects||effects!=scenery->init.effects_owner||
-       gh_enemy2ad_effect_data(&scenery->entry.resource,&source)||
-       gh_effect_create_source_has_live_refs(effects,source.bytes,source.size,&borrowed)||borrowed||
-       gh_game_effects_release_2ad_00305778(effects,source))
+       gh_enemy2ad_effect_data(&scenery->entry.resource,&source))
         return retire_stop(frontier,0x305778);
-    scenery->bank_released=1;
+    if(!scenery->bank_released){
+        if(gh_game_effects_release_2ad_00305778(effects,source))
+            return retire_stop(frontier,effects->frontier?effects->frontier:0x305778);
+        scenery->bank_released=1;
+    }
+    /* This entry only retires the logical bank. Physical backing/actor/model
+     * checks belong before resource release, after the derived/base prefix. */
     return GH_ACTOR_MOTION_OK;
 }
 
@@ -1837,7 +1846,6 @@ static gh_actor_motion_status retire_mode3(gh_enemy_ems *owner,gh_enemy_full_ret
     ems_entry *entry=retire_find(owner,handle);
     ems_devil *devil=owner->devil;
     if(devil&&devil->factory.entry.handle!=handle)devil=NULL;
-    if(entry&&entry->enemy2ad&&detached)return retire_stop(frontier,0x28e068);
     gh_enemy_entry *actor=devil?&devil->factory.entry:entry?retire_entry(entry):NULL;
     if(devil){
         void *registered=NULL;
@@ -1870,8 +1878,11 @@ static gh_actor_motion_status retire_mode3(gh_enemy_ems *owner,gh_enemy_full_ret
         if(model->external_owner||model->external_parts||model->external_borrowers||model->sound_borrowers)
             return retire_stop(frontier,0x1496c0);
         int borrowed;
-        if(gh_effect_create_prepare_actor_retirement(b->effects,&actor->object.view)||
-           gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed)||borrowed){
+        /* The registered 2AD derived destructor itself owns the original
+         * bank-wide kill. Its bank step retains the backing guard; all other
+         * classes keep the existing preflight. No physical free occurs here. */
+        if((!entry||!entry->enemy2ad)&&(gh_effect_create_prepare_actor_retirement(b->effects,&actor->object.view)||
+           gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed)||borrowed)){
 #ifdef GH_NATIVE_STARTUP_QA
             if(actor->b.work&&actor->b.work->room==0x100){
                 const uint8_t *p=actor->object.view.bytes;
@@ -1914,6 +1925,16 @@ static gh_actor_motion_status retire_mode3(gh_enemy_ems *owner,gh_enemy_full_ret
         call->stage=2;
     }
     if(call->stage==2){
+        int borrowed=0;
+        if(entry&&entry->enemy2ad){
+            gh_effect_view source;
+            if(gh_enemy2ad_effect_data(&actor->resource,&source)||
+               gh_effect_create_source_has_live_refs(b->effects,source.bytes,source.size,&borrowed)||borrowed)
+                return retire_stop(frontier,0x305778);
+        }
+        if(gh_effect_create_prepare_actor_retirement(b->effects,&actor->object.view)||
+           gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed)||borrowed)
+            return retire_stop(frontier,0x305b90);
         gh_actor_motion_status status=retire_resource(actor,b,frontier);
         if(status)return status;
         call->stage=3;

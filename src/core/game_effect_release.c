@@ -90,3 +90,53 @@ gh_effect_status gh_game_effect_release_00306200(const gh_effect_release_binding
  if(mode==0||mode==2){e=scan(b,actor,kind,1,f,slot);if(e)return e;}
  return GH_EFFECT_OK;
 }
+
+/* Shared original bank/flag retirement; mode2 visits ESP before emitters. */
+static int live(const uint8_t *masks, unsigned stride, unsigned slot)
+{
+    const unsigned offset = (slot >> 5) * 4;
+    const uint32_t bit = UINT32_C(0x80000000) >> (slot & 31);
+    return (rd(masks + offset) & bit) && !(rd(masks + offset + stride) & bit) &&
+           !(rd(masks + offset + 2 * stride) & bit);
+}
+
+static int selected(const uint8_t *p, unsigned offset, uint32_t flags, int bank, int exclude) {
+    if (flags && !(rd(p + offset) & flags)) return 0;
+    if (bank < 0) return 1;
+    unsigned tag_offset = offset == 0x104 ? 0x23a : 0x18c;
+    unsigned tag = p[tag_offset] | (unsigned)p[tag_offset + 1] << 8;
+    return (tag == (unsigned)bank) != exclude;
+}
+
+gh_effect_status gh_game_effect_sweep_003062a8(const gh_effect_release_bindings *storage, unsigned *next_esp,
+    uint32_t flags, int bank, int exclude, uint32_t *frontier)
+{
+    if (!storage || !storage->effects || !storage->effects->ready || !next_esp || *next_esp>1024 ||
+        !frontier || !storage->esp || storage->esp_bytes<0x100180 ||
+        !storage->emitters || storage->emitter_bytes<0x26060 || bank < -1 || bank>=1250 ||
+        (exclude!=0 && exclude!=1)) return GH_EFFECT_ARGUMENT;
+    for (; *next_esp < 1024; ++*next_esp) {
+        const unsigned i = *next_esp;
+        const uint8_t *p = storage->esp + i * 0x400;
+        if (!live(storage->esp + 0x100000, 0x80, i) || !selected(p, 0x104, flags, bank, exclude)) continue;
+        *frontier = 0x2fbe50;
+        gh_effect_esp_view view;
+        if (gh_effect_create_esp_at(storage->effects, i, &view) || view.payload != p)
+            return GH_EFFECT_UNSUPPORTED;
+        uint32_t child = 0;
+        gh_effect_status status = gh_effect_create_esp_pause_002fbe50(storage->effects, i, view.serial, &child);
+        if (status) {
+            if (child) *frontier = child;
+            return status;
+        }
+    }
+    /* 302918 only requests emitter retirement. 300628 owns its actual
+     * deferred child unlink, mask progression, and destructor. */
+    for (unsigned i = 0; i < 256; ++i) {
+        uint8_t *p = storage->emitters + i * 0x260;
+        if (live(storage->emitters + 0x26000, 0x20, i) && selected(p, 0x118, flags, bank, exclude))
+            { uint32_t stop=rd(p+0x114)|0x40000000u; memcpy(p+0x114,&stop,4); }
+    }
+    *next_esp = 0;
+    return GH_EFFECT_OK;
+}

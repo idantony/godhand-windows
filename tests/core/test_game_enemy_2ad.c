@@ -238,19 +238,33 @@ int main(int argc,char **argv){
  gh_effect_emitter_view retained;
  C(gh_effect_create_quiesce_actor_room_exit(effects,&entry.object.view)==GH_EFFECT_UNSUPPORTED);
  C(!gh_effect_create_emitter_at(effects,0,&retained));
- /* These are the actual State5 stop requests, with active masks still set. */
- for(unsigned i=0;i<3;i++){
-    uint8_t *stop=emit+0x260*i+0x114;
-    uint32_t value=word(stop)|0x40000000u;
-    memcpy(stop,&value,4);
+ /* Ordinary decrements must not kill or change the source mapping. */
+ while(effects->resources[bank].references>1){
+    C(!gh_game_effects_release_2ad_00305778(effects,effect));
+    C(!(word(emit+0x114)&0x40000000u)&&!word(esp+0x100080));
  }
- C(gh_effect_create_quiesce_actor_room_exit(effects,&entry.object.view)==GH_EFFECT_UNSUPPORTED);
- C(!gh_effect_create_emitter_at(effects,0,&retained));
- for(unsigned i=0;i<5;i++){
-    gh_effect_esp_view sprite;
-    C(!gh_effect_create_esp_at(effects,i,&sprite));
-    C(!gh_effect_create_esp_pause_002fbe50(effects,i,sprite.serial,&pc));
- }
+ /* A real partial failure pauses slot0, stops before slot1, and must not
+  * repeat the decrement, discard TBL proof, or request any emitter stop. */
+ uint32_t unknown_child=1;memcpy(esp+0x400+4,&unknown_child,4);
+ C(gh_game_effects_release_2ad_00305778(effects,effect)==GH_EFFECT_UNSUPPORTED);
+ C(effects->frontier==0x2b5cf0&&effects->resources[bank].references==0&&
+   effects->resources[bank].releasing&&effects->resources[bank].release_esp==1&&
+   !effects->emd_tables[0xd7].bytes&&effects->resources[bank].tbl0.bytes&&
+   word(esp+0x100080)==0x80000000u&&!(word(emit+0x114)&0x40000000u));
+ C(gh_game_effects_register_2ad_00305758(effects,effect)==GH_EFFECT_UNSUPPORTED);
+ uint8_t *foreign=malloc(effect.size);C(foreign);memcpy(foreign,effect.bytes,effect.size);
+ C(gh_game_effects_release_2ad_00305778(effects,(gh_effect_view){foreign,effect.size})==GH_EFFECT_ARGUMENT);
+ C(effects->resources[bank].release_esp==1&&!effects->resources[bank].references);
+ unknown_child=0;memcpy(esp+0x400+4,&unknown_child,4);
+ C(!gh_game_effect_sweep_003062a8(&tail_bindings.effect.storage,
+   &effects->resources[bank].release_esp,0,0xd7,0,&pc));
+ C(effects->resources[bank].releasing&&word(esp+0x100080)==0xf8000000u);
+ for(unsigned i=0;i<3;i++)C(word(emit+i*0x260+0x114)&0x40000000u);
+ C(word(emit+0x26000)==0xe0000000u&&word(esp+0x100000)==0xf8000000u);
+ C(gh_game_effects_register_2ad_00305758(effects,(gh_effect_view){foreign,effect.size})==GH_EFFECT_UNSUPPORTED);
+ free(foreign);
+ /* Independently retain the existing State5 companion-retirement test.
+  * The actual kill has completed, and the pending table is still bound. */
  C(!gh_effect_create_quiesce_actor_room_exit(effects,&entry.object.view));
  C(!gh_effect_create_quiesce_actor_room_exit(effects,&entry.object.view));
  int borrowed=1;
@@ -258,10 +272,13 @@ int main(int argc,char **argv){
  C(!gh_effect_create_source_has_live_refs(effects,effect.bytes,effect.size,&borrowed)&&!borrowed);
  C(gh_effect_create_emitter_at(effects,0,&retained)==GH_EFFECT_UNSUPPORTED);
  C(word(emit+0x26000)==0xe0000000u&&word(esp+0x100000)==0xf8000000u);
- C(!gh_game_effects_release_2ad_00305778(effects,effect)&&effects->emd_tables[0xd7].bytes);
+ C(!gh_game_effects_release_2ad_00305778(effects,effect)&&effects->resources[bank].kind==5);
+ C(gh_game_effects_register_2ad_00305758(effects,effect)==GH_EFFECT_UNSUPPORTED);
+ uint8_t *new_generation=malloc(effect.size);C(new_generation);memcpy(new_generation,effect.bytes,effect.size);
+ C(gh_game_effects_register_2ad_00305758(effects,(gh_effect_view){new_generation,effect.size})==GH_EFFECT_UNSUPPORTED);
+ free(new_generation);
  gh_effect_create_forget_on_owner_destroy(effects);
- C(!gh_game_effects_release_2ad_native(effects,effect));
- C(!gh_game_effects_release_2ad_native(effects,effect)&&!effects->emd_tables[0xd7].bytes);
+ C(!effects->emd_tables[0xd7].bytes);
  C(!memcmp(prior_entries,effects->emitter_entries,sizeof(prior_entries)));
  C(!gh_enemy_model_release_prefix(&live.model));
  C(!gh_enemy_entry_abort_prefix(&entry)&&!move_list->count&&!actor_list->count&&!init->enemy_top);
@@ -530,7 +547,17 @@ int main(int argc,char **argv){
  gh_audio_registry_destroy(audio);
  C(gh_enemy_ems_2ad_dtor_motion_0028e068(owner,handle,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x305778);
  C(gh_enemy_ems_2ad_dtor_motion_0028e068(owner,handle,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x305778);
+ /* The actual registered destructor performs logical bank kill, but its
+  * still-live typed companions must continue to pin source/model storage. */
+ C(!gh_enemy_ems_2ad_dtor_bank_00305778(owner,handle,&pc));
+ C(!effects->emd_tables[0xd7].bytes);
+ int actual_borrow=0;C(!gh_effect_create_source_has_live_refs(effects,effect.bytes,effect.size,&actual_borrow)&&actual_borrow);
+ for(unsigned i=0;i<3;i++)C(word(emit+i*0x260+0x114)&0x40000000u);
+ const size_t before_guard=gh_heap_used(heap);
+ C(!gh_enemy_ems_2ad_dtor_bank_00305778(owner,handle,&pc));
+ C(!gh_enemy_ems_live_at(owner,handle,&retained_owner)&&retained_owner.model->ready);
  C(gh_enemy_ems_release_native(&owner,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x28e068&&owner);
+ C(gh_heap_used(heap)==before_guard);
  gh_effect_create_forget_on_owner_destroy(effects);
  C(!gh_enemy_ems_release_native(&owner,&pc)&&!pc&&!owner);
  C(!move_list->count&&!actor_list->count&&!init->enemy_top&&!effects->emd_tables[0xd7].bytes);

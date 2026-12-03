@@ -1,5 +1,5 @@
 /* Original effect setup; upstream MIT LICENSE.upstream. Evidence JSON. */
-#include "game_effects.h"
+#include "game_effect_release.h"
 #include <string.h>
 static uint32_t u32(const uint8_t*p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static gh_effect_status fail(gh_game_effects*s,uint32_t f,int d,gh_effect_status e){s->frontier=f;s->detail=d;return e;}
@@ -94,6 +94,7 @@ gh_effect_status gh_game_effects_initialize_00305a68(gh_game_effects*s,
  if(!s||!a||az<0x100180||!b||bz<0x26060||!core||!room)return GH_EFFECT_ARGUMENT;
  if(s->event_registered_41c)return fail(s,0x2fa0e8,0,GH_EFFECT_UNSUPPORTED);
  s->frontier=0;s->detail=0;s->active=0;s->ready=0;
+ s->esp_storage=a;s->esp_storage_bytes=az;s->emitter_storage=b;s->emitter_storage_bytes=bz;
  /* Read eachbit anew, matching original loops; no invented clearing/killing. */
  for(unsigned i=0;i<256;i++){unsigned off=(i>>5)*4;uint32_t mask=0x80000000u>>(i&31);if((u32(b+0x26000+off)&mask)&&!(u32(b+0x26020+off)&mask)&&!(u32(b+0x26040+off)&mask))return fail(s,0x302918,(int)i,GH_EFFECT_UNSUPPORTED);}
  for(unsigned i=0;i<1024;i++){unsigned off=(i>>5)*4;uint32_t mask=0x80000000u>>(i&31);if((u32(a+0x100000+off)&mask)&&!(u32(a+0x100080+off)&mask)&&!(u32(a+0x100100+off)&mask))return fail(s,0x2fbe50,(int)i,GH_EFFECT_UNSUPPORTED);}
@@ -125,10 +126,27 @@ static gh_effect_status register_embedded_effects(gh_game_effects *s,unsigned ki
     if(u32(emitters.bytes+16))return fail(s,0x306a48,0,GH_EFFECT_UNSUPPORTED);
     for(unsigned i=0;i<64;i++){
         const gh_effect_resource *resource=s->resources+i;
-        if(resource->kind==(int32_t)kind&&(resource->references==UINT32_MAX||
+        if(resource->kind==(int32_t)kind&&(resource->releasing||resource->references==UINT32_MAX||
            resource->tbl0.bytes!=table0.bytes||resource->tbl1.bytes!=table1.bytes||
            s->emd_tables[kind].bytes!=emitters.bytes))
             return fail(s,0x305908,(int)i,GH_EFFECT_UNSUPPORTED);
+    }
+    /* A completed table release may leave paused/stop-requested original
+     * slots pending their real pool retirement. Do not let a fresh same-ID
+     * registration make those old companions resolve a different generation. */
+    int registered=0;
+    for(unsigned i=0;i<64;i++)registered|=s->resources[i].kind==(int32_t)kind;
+    if(!registered){
+        const uint8_t *bases[2]={s->esp_storage,s->emitter_storage};
+        const unsigned counts[2]={1024,256},strides[2]={0x400,0x260};
+        const unsigned masks[2]={0x100000,0x26000},tags[2]={0x23a,0x18c};
+        if(!bases[0]||!bases[1])return fail(s,0x305908,0,GH_EFFECT_ARGUMENT);
+        for(unsigned k=0;k<2;k++)for(unsigned i=0;i<counts[k];i++){
+            const uint8_t *p=bases[k]+i*strides[k];
+            if((u32(bases[k]+masks[k]+(i>>5)*4)&(UINT32_C(0x80000000)>>(i&31)))&&
+               (unsigned)(p[tags[k]]|p[tags[k]+1]<<8)==kind)
+                return fail(s,0x305908,(int)i,GH_EFFECT_UNSUPPORTED);
+        }
     }
     return reg(s,kind,&bundle);
 }
@@ -168,6 +186,7 @@ gh_effect_status gh_game_effects_release_2ad_native(gh_game_effects *s,gh_effect
 static gh_effect_status release_embedded_effects(gh_game_effects *s,unsigned kind,gh_effect_view data)
 {
     if(!s||!s->ready||!data.bytes)return GH_EFFECT_ARGUMENT;
+    s->frontier=0;s->detail=0;
     gh_bundle bundle;
     gh_bundle_entry table0,table1,emitters;
     if(gh_bundle_open(data.bytes,data.size,&bundle)||
@@ -176,13 +195,26 @@ static gh_effect_status release_embedded_effects(gh_game_effects *s,unsigned kin
     for(unsigned i=0;i<64;i++){
         gh_effect_resource *resource=s->resources+i;
         if(resource->kind!=(int32_t)kind)continue;
-        if(!resource->references||resource->tbl0.bytes!=table0.bytes||
-           resource->tbl1.bytes!=table1.bytes||s->emd_tables[kind].bytes!=emitters.bytes)
+        if((!resource->references&&!resource->releasing)||resource->tbl0.bytes!=table0.bytes||
+           resource->tbl0.size!=table0.size||resource->tbl1.bytes!=table1.bytes||resource->tbl1.size!=table1.size||
+           (!resource->releasing&&s->emd_tables[kind].bytes!=emitters.bytes)||
+           (resource->releasing&&s->emd_tables[kind].bytes))
             return GH_EFFECT_ARGUMENT;
-        if(!--resource->references){
-            *resource=(gh_effect_resource){.kind=5};
+        if(!resource->releasing){
+            if(--resource->references)return GH_EFFECT_OK;
+            /* Original305858 ->306BB0 precedes mode2 kill. Keep TBL views
+             * until kill completes so existing typed ESP validation can run.
+             * A failed call cannot decrement again or admit a new bank. */
+            resource->releasing=1;
             s->emd_tables[kind]=(gh_effect_view){0};
         }
+        const gh_effect_release_bindings storage={.effects=s,.esp=s->esp_storage,
+            .esp_bytes=s->esp_storage_bytes,.emitters=s->emitter_storage,
+            .emitter_bytes=s->emitter_storage_bytes};
+        gh_effect_status status=gh_game_effect_sweep_003062a8(&storage,&resource->release_esp,
+            0,(int)kind,0,&s->frontier);
+        if(status)return status;
+        *resource=(gh_effect_resource){.kind=5};
         return GH_EFFECT_OK;
     }
     return GH_EFFECT_ARGUMENT;

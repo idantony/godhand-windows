@@ -150,14 +150,6 @@ gh_game_event_status gh_event_effect_init_00005000(gh_event_effect_play *state,
     return GH_EVENT_OK;
 }
 
-static int live(const uint8_t *masks, unsigned stride, unsigned slot)
-{
-    const unsigned offset = (slot >> 5) * 4;
-    const uint32_t bit = UINT32_C(0x80000000) >> (slot & 31);
-    return (word(masks + offset) & bit) && !(word(masks + offset + stride) & bit) &&
-           !(word(masks + offset + 2 * stride) & bit);
-}
-
 static gh_game_event_status effect_status(gh_effect_status status)
 {
     switch (status) {
@@ -168,43 +160,10 @@ static gh_game_event_status effect_status(gh_effect_status status)
     }
 }
 
-/* Flag sweeps may exclude bank D7. Final resource release selects bank 6
- * directly. All three active masks are read anew for each slot. */
-static int selected(const uint8_t *p, unsigned offset, uint32_t flags, int bank, int exclude) {
-    if (flags && !(word(p + offset) & flags)) return 0;
-    if (bank < 0) return 1;
-    unsigned tag_offset = offset == 0x104 ? 0x23a : 0x18c;
-    unsigned tag = p[tag_offset] | (unsigned)p[tag_offset + 1] << 8;
-    return (tag == (unsigned)bank) != exclude;
-}
-
 static gh_game_event_status sweep(const gh_effect_release_bindings *storage, unsigned *next_esp,
     uint32_t flags, int bank, int exclude, uint32_t *frontier)
 {
-    for (; *next_esp < 1024; ++*next_esp) {
-        const unsigned i = *next_esp;
-        const uint8_t *p = storage->esp + i * 0x400;
-        if (!live(storage->esp + 0x100000, 0x80, i) || !selected(p, 0x104, flags, bank, exclude)) continue;
-        *frontier = 0x2fbe50;
-        gh_effect_esp_view view;
-        if (gh_effect_create_esp_at(storage->effects, i, &view) || view.payload != p)
-            return GH_EVENT_UNSUPPORTED;
-        uint32_t child = 0;
-        gh_effect_status status = gh_effect_create_esp_pause_002fbe50(storage->effects, i, view.serial, &child);
-        if (status) {
-            if (child) *frontier = child;
-            return effect_status(status);
-        }
-    }
-    /* 302918 only requests emitter retirement. 300628 owns its actual
-     * deferred child unlink, mask progression, and destructor. */
-    for (unsigned i = 0; i < 256; ++i) {
-        uint8_t *p = storage->emitters + i * 0x260;
-        if (live(storage->emitters + 0x26000, 0x20, i) && selected(p, 0x118, flags, bank, exclude))
-            put(p + 0x114, word(p + 0x114) | 0x40000000u);
-    }
-    *next_esp = 0;
-    return GH_EVENT_OK;
+    return effect_status(gh_game_effect_sweep_003062a8(storage,next_esp,flags,bank,exclude,frontier));
 }
 
 gh_game_event_status gh_event_effect_move_00005050(gh_event_effect_play *state,
