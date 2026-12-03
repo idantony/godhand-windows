@@ -1312,7 +1312,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* 22FAE0's two original paired kick rows both deliver the shared fall Take. */
    const int boss_kick=b->work->room==0x103&&source_kind==0x204&&stamp<2&&
      dependency==0x214u+stamp&&source->size>=0x1896&&source->bytes[0x1650]==15&&
-     half(source->bytes+0x2f4)==0x1700&&source->bytes[0x2f6]==1&&source->bytes[0x2f7]==1&&
+     half(source->bytes+0x2f4)==0x1700&&source->bytes[0x2f6]==1&&
+     (source->bytes[0x2f7]==1||(!source->bytes[0x2f7]&&registered_arena_boss_source(b,source,stamp)))&&
      (w(source->bytes+0x1870)==2||w(source->bytes+0x1870)==12)&&w(source->bytes+0x1874)==20&&
      s->pending_damage_kind==0x3e&&override_bank==UINT32_MAX&&!half(take+0x44)&&
      ((w(take+0x4c)==20&&s->pending_damage==15&&w(p+0x160c)==5)||
