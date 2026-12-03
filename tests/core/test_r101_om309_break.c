@@ -185,6 +185,16 @@ static int verify(int argc,char **argv,int cylinder)
   CHECK(!gh_om_frame_next_call(&die));
   CHECK(!gh_om_frame_move(&die,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
   CHECK(probe.removes==2&&!memcmp(&retained,&hitareas->random,sizeof(retained)));
+  const uint32_t destructor=0x18dce0,vtable=0x423ab8;
+  CHECK(gh_om_fragment_destroy_descriptor(&factory,object->handle,&object->view,destructor,vtable));
+  CHECK(!gh_om_fragment_destroy_descriptor(&factory,object->handle,&object->view,0x19c610,vtable));
+  CHECK(!gh_om_fragment_destroy_descriptor(&factory,object->handle,&object->view,destructor,0x425c78));
+  gh_title_player_view wrong_view=object->view;
+  wrong_view.size--;
+  CHECK(!gh_om_fragment_destroy_descriptor(&factory,object->handle,&wrong_view,destructor,vtable));
+  work.room=0x104;
+  CHECK(!gh_om_fragment_destroy_descriptor(&factory,object->handle,&object->view,destructor,vtable));
+  work.room=0x101;
  }
  CHECK(!gh_om_factory_release(&factory)&&gh_heap_used(heap)==baseline);
  CHECK(!gh_game_object_pool_release_001fdfa8(hitareas,&frontier)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables)&&!gh_collision_pairs_release(&pairs));

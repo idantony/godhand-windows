@@ -695,12 +695,21 @@ gh_room_pool_status gh_om_retire_0030f8b0(gh_om300_full_retirement *state,
  return GH_POOL_OK;
 }
 
+static int placed_fragment_destructor(const gh_om_factory *factory,const gh_om_object *object)
+{
+ if(!object||!object->source.bytes||object->runtime_created)return 0;
+ const unsigned kind=om_kind(object);
+ /* The placed R101 cylinder's 18DCE0 and the layered 19C610 release
+  * the same +650 hit area before calling 1C7DE0. */
+ if(kind==0x30c)return factory->bindings.work&&factory->bindings.work->room==0x101;
+ return kind==0x303||kind==0x338||kind==0x336;
+}
+
 int gh_om_fragment_destroy_descriptor(gh_om_factory *factory,uint32_t handle,
  const gh_title_player_view *view,uint32_t entry,uint32_t vtable)
 {
  gh_om_object *object=registered_om(factory,handle);
- if(!object||!view||!view->bytes||!object->source.bytes||object->runtime_created||
-    (om_kind(object)!=0x303&&om_kind(object)!=0x338&&om_kind(object)!=0x336))return 0;
+ if(!view||!view->bytes||!placed_fragment_destructor(factory,object))return 0;
  /* Mode3 checks the initial raw vtable, then its prefix rewrites it.
   * Admission must allow retries of the same registered descriptor. */
  return entry==gh_om_retire_entry(om_kind(object))&&vtable==class_vtable(object)&&
@@ -721,8 +730,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
   const int r101_placed=object&&factory->bindings.initializer&&
       factory->bindings.initializer->work&&factory->bindings.initializer->work->room==0x101&&
       ((!object->runtime_created&&om_kind(object)==0x330)||r101_currency_item(object));
-  const int placed_fragment=object&&!object->runtime_created&&object->source.bytes&&
-      (om_kind(object)==0x303||om_kind(object)==0x338||om_kind(object)==0x336);
+  const int placed_fragment=placed_fragment_destructor(factory,object);
   if(!object||(!r101_placed&&!placed_fragment&&om_kind(object)!=0x300&&om_kind(object)!=0x304&&om_kind(object)!=0x305&&om_kind(object)!=0x307&&om_kind(object)!=0x309&&om_kind(object)!=0x30a&&
       om_kind(object)!=0x331&&om_kind(object)!=0x332&&om_kind(object)!=0x33f&&om_kind(object)!=0x346&&
      om_kind(object)!=0x313&&om_kind(object)!=0x324&&om_kind(object)!=0x326&&om_kind(object)!=0x356&&om_kind(object)!=0x363&&
