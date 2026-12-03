@@ -21,20 +21,31 @@ the R103 opening event, 16 stick inputs moved Gene about 0.51 units. He
 finished at 100 HP. All 12,672 inputs and states and 26 audio waits matched
 the reference. The three save files kept their hashes.
 
+The full Windows Direct3D run then matched the CPU on every one of those
+12,672 steps, presented 12,372 scene frames and captured Gene under the
+arena lights in R103. Choosing **Save** at the R102 exit on a separate
+recording stopped before the slot list at `0028E068`. Its card files
+remained unchanged.
+
 Windows 整合版 `654f469` 从 R102 存档副本开始，已在无画面回放中打完酒吧战、
 穿门并在 R103 恢复操作。第 9,986 步登记第六次击倒，第 10,943 步进入开门触发区，
 第 11,248 步穿过中门。第 11,672 步选**不存档**，第 11,710 步切入 R103。
 开场事件结束后，连续 16 次摇杆输入让 Gene 移动约 0.51 个单位，终点生命为 100。
 全部 12,672 步输入与状态、26 次音频等待均与参考记录吻合，三个存档文件的哈希保持一致。
 
-In the ordinary Windows build `f46b9f7`, Gene died in R100. Selecting **No**
-on the Game Over screen returned to **Press Start**. A second keyboard press
-opened the title menu. The Right key changed the selection from 0 to 1
-on tick 3,632. The window accepted the key release on tick 3,634.
+完整 Windows Direct3D 图形回放也逐步对齐了这 12,672 步，共呈现 12,372 个
+场景帧，末帧能看到 Gene 站在 R103 竞技场的灯光下。另一条录带在 R102 出口选择
+**存档**后，在显示槽列表前停在 `0028E068`，存档文件保持原样。
 
-普通 Windows 版 `f46b9f7` 已验证 R100 的死亡返回流程。Gene 阵亡后，在继续
-画面选**否**能回到「Press Start」，再次按键打开标题菜单。第 3,632 步按右键，
-菜单选择从 0 变为 1，第 3,634 步窗口收到松键。
+In the ordinary Windows build `3736bdb`, Gene died in R100. Selecting **No**
+on the Game Over screen returned to **Press Start**. A second keyboard press
+opened the title menu. The Right key selected **Load Game** at tick 3,632.
+A 640×480 image captured from the window backbuffer shows that selection.
+The game then closed normally.
+
+普通 Windows 版 `3736bdb` 已验证 R100 的死亡返回流程。Gene 阵亡后，在继续
+画面选**否**能回到「Press Start」，再次按键打开标题菜单。第 3,632 步按右键
+选中了 **Load Game**。窗口捕获的 640×480 画面确认了选中项，随后游戏正常关闭。
 
 The ordinary Windows executable loaded a private R101 save from its title menu.
 It displayed 743 scene frames. At 100 HP the captured 640×480 window backbuffer

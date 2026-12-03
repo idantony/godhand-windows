@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-03T00:09:36+00:00",
-  "stage": "integrated-r102-six-defeats-through-r103-player-control",
+  "verified_utc": "2026-12-03T00:29:13+00:00",
+  "stage": "full-direct3d-r102-six-defeats-through-r103-player-control",
   "playable": false,
   "r102_six_defeats_to_r103": {
     "windows_cpu_build": "654f469",
@@ -11,15 +11,35 @@
     "entered_r103_tick": 11710, "movement_samples_after_event": 16,
     "terminal_tick": 12672, "terminal_room": "0103", "terminal_hp": 100,
     "matched_input_state_pairs": 12672, "matched_audio_waits": 26,
-    "save_files_unchanged": 3
+    "save_files_unchanged": 3,
+    "full_direct3d_build": "654f469",
+    "direct3d_matched_input_state_pairs": 12672, "scene_presentations": 12372,
+    "direct3d_confirmed_capture_presentations": [12520, 12521, 12522],
+    "direct3d_matched_audio_waits": 26, "direct3d_errors": 0
+  },
+  "r102_exit_save_choice_retest": {
+    "windows_cpu_build": "654f469", "terminal_tick": 11039,
+    "frontier": "0028E068", "child_exit": 4, "card_files_unchanged": 3
   },
   "full_native_regression": {
-    "build": "f46b9f788d2f5ae0a5129ecdab857f45124bd8c4",
-    "tests_passed": 444, "tests_failed": 0, "tests_skipped": 0,
-    "source_snapshot_sha256": "0a3caf168fc129f10e6adbceb8f699e4e4ec492cac3b81cd7c0e7f2aa1246d42",
-    "report_sha256": "8df3a9385f4306f017997090ce27dfad8b1f911a3d5f0e3223a7d444dd545473"
+    "build": "654f46970459c60665b11d16d2748588b64da947",
+    "tests_passed": 445, "tests_failed": 0, "tests_skipped": 0,
+    "source_snapshot_sha256": "d15b50d67a6b86329a35b7b858d9144a958cc70ccab6a55b3ff11b796d79b403",
+    "report_sha256": "ffa4d2ac7b57c53d72452594f19603f7f01d6f5fe67decfa7ef656e3d0a8203b"
+  },
+  "incremental_host_verification": {
+    "build": "3736bdb", "base": "654f469",
+    "native_cases": ["qa-draw-skip", "window-capture-request"],
+    "window_cases": ["default", "CRLF capture request"],
+    "python_tests_passed": 78
   },
   "ordinary_r100_game_over_no": {
+    "capture_retest": {
+      "windows_build": "3736bdb", "death_tick": 3313, "returned_title_tick": 3604,
+      "start_received_tick": 3617, "right_received_tick": 3632, "right_released_tick": 3634,
+      "selected_menu_item": "Load Game", "backbuffer_dimensions": [640, 480],
+      "present_serial": 3584, "trace_rows": 3640, "exit_code": 0
+    },
     "windows_build": "f46b9f7", "first_control_tick": 1731,
     "death_tick": 3313, "no_confirm_input_tick": 3512,
     "press_start_tick": 3604, "start_confirm_input_tick": 3617,

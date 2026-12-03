@@ -10,7 +10,20 @@ at 9,986, the middle gate opened at 10,943 and the route entered R103 at
 `r102-six-door-d0ed135-dec03/clean-r103-12672` is the longer route. The
 12,020-step route has different gate and room transition ticks.
 
-For the ordinary returned title, the raw records in
+The same snapshot and card passed the entire Direct3D recording in
+`device-full-route`. All 12,672 raw inputs and states, 26 waits and three
+card hashes match. Frame 12,522 in `device-full-route/r103-control.png`
+shows the arena after player control resumed. The device presented 12,372
+scene frames. Choosing Save on the shorter route is a separate test.
+`save-selection-baseline` stops at 11,039 before a slot write; consult its
+input, card and frontier records when testing that menu.
+
+The ordinary `3736bdb` rerun completed death, No, Press Start and Right.
+`.work/verification/ordinary-no-title-dec03/r100-returned-title-crlf-3736bdb/verification.json`
+ties the Load Game selection at tick 3,632 to the captured 640×480 backbuffer
+and records the 10% session readbacks. The PNG is next to the receipt.
+
+For the previous ordinary returned title run, the raw records in
 `.work/verification/ordinary-no-title-dec03/r100-verified-menu-confirm-no/trial`
 show selection 0 to 1 at 3,632 with right held, followed by release at 3,634.
 Another run reached the same menu but its screenshot request contained CRLF,
