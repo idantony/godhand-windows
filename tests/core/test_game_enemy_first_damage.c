@@ -8052,6 +8052,22 @@ static int verify_registered_em0a_recoil(gh_enemy_ems *owner,const gh_enemy_acto
   CHECK(!gh_actor_motion_parameters_supported(&motion->b,walk,walk_seq,0,10,2));
   memset(p+0x6f0,0,4);memcpy(p+0x564,&(uint32_t){0x20a},4);
  }
+ memcpy(p+0x54a,&(uint16_t){138},2);p[0x17c3]=1;
+ for(unsigned variant=0;variant<2;++variant)for(size_t row=0x85c;row<=0x864;row+=8){
+  memcpy(p+0x2f4,&(uint32_t){0x0800},4);p[0x2f7]=(uint8_t)variant;
+  const size_t turn=word(resource.bytes+row),seq=word(resource.bytes+row+4);
+  CHECK(!gh_motion_open_mtb3(resource.bytes,resource.file_extent,turn,&walk_clip)&&
+    !memcmp(resource.bytes+seq,"SEQ\0",4)&&
+    gh_actor_motion_parameters_supported(&motion->b,turn,seq,0,5,0)&&
+    gh_actor_motion_parameters_supported(&motion->b,turn,seq,0,5,2));
+  CHECK(!gh_actor_motion_parameters_supported(&motion->b,turn,seq+4,0,5,2)&&
+    !gh_actor_motion_parameters_supported(&motion->b,turn,seq,0,10,2)&&
+    !gh_actor_motion_parameters_supported(&motion->b,turn,seq,0x3f800000,5,2));
+  p[0x2f6]=1;CHECK(!gh_actor_motion_parameters_supported(&motion->b,turn,seq,0,5,2));p[0x2f6]=0;
+  p[0x2f7]=2;CHECK(!gh_actor_motion_parameters_supported(&motion->b,turn,seq,0,5,2));p[0x2f7]=(uint8_t)variant;
+  p[0x17c3]=0;CHECK(!gh_actor_motion_parameters_supported(&motion->b,turn,seq,0,5,2));p[0x17c3]=1;
+ }
+ puts("PASS registered EM0A original214298 turn85C/864 mirrors0/2, both variants and wrong phase/row/flags reject");
  puts("PASS registered EM0A mode6 walk840/844 original mirror0/2, wrong row/SEQ/start/blend/state/owner rejects");
  CHECK(!memcmp(&initial,&b->entry.init->random,sizeof(initial)));
  puts("PASS registered EM0A A70 landing and B04/B0C/B14 getup candidates, mirrors0/2 blends3/10 and5 unsupported-domain rejects with unchanged MT");
