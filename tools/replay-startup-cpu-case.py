@@ -350,14 +350,21 @@ def _replay(args, peripheral):
         environment["GODHAND_QA_HEAP_ORIGINS"] = "1"
     window_cadence = getattr(args, "window_cadence", False)
     cadence_from = getattr(args, "window_cadence_from_tick", None)
+    cadence_through = getattr(args, "window_cadence_through_tick", None)
     if cadence_from is not None and (window_cadence or cadence_from < 1 or cadence_from > limit):
         raise ValueError("cadence start tick must be within the replay and excludes full cadence")
+    if cadence_through is not None and (cadence_from is None or
+            not cadence_from <= cadence_through <= limit):
+        raise ValueError("invalid Windows cadence end tick")
+    environment.pop("GODHAND_QA_CPU_WINDOW_CADENCE_THROUGH_TICK", None)
     environment.pop("GODHAND_QA_CPU_WINDOW_CADENCE_FROM_TICK", None)
     environment.pop("GODHAND_QA_CPU_WINDOW_CADENCE", None)
     if window_cadence:
         environment["GODHAND_QA_CPU_WINDOW_CADENCE"] = "1"
     if cadence_from is not None:
         environment["GODHAND_QA_CPU_WINDOW_CADENCE_FROM_TICK"] = str(cadence_from)
+    if cadence_through is not None:
+        environment["GODHAND_QA_CPU_WINDOW_CADENCE_THROUGH_TICK"] = str(cadence_through)
     variable = "GODHAND_QA_MOVIE0_POLL_SCHEDULE"
     environment.pop(variable, None)
     if polls:
@@ -398,6 +405,8 @@ def _replay(args, peripheral):
         recorded["window_cadence_requested"] = True
     if cadence_from is not None:
         recorded["window_cadence_from_tick_requested"] = cadence_from
+    if cadence_through is not None:
+        recorded["window_cadence_through_tick_requested"] = cadence_through
     # Test-process protection is applied after schedule/environment filtering.
     environment["GODHAND_TEST_VOLUME_PERCENT"] = "10"
     recorded["test_volume_percent"] = 10
@@ -434,6 +443,7 @@ def _replay(args, peripheral):
     physical_rows = []
     cadence_reports = []
     cadence_tail_reports = []
+    cadence_range_reports = []
     heap_rows = []
     heap_stops = []
     cleanup = {"status": "unreported"}
@@ -481,6 +491,8 @@ def _replay(args, peripheral):
                 stop_records.append((tag, json.loads(payload)))
             if line.startswith("QA_CPU_WINDOW_CADENCE "):
                 cadence_reports.append(json.loads(line.split(" ", 1)[1]))
+            if line.startswith("QA_CPU_WINDOW_CADENCE_RANGE "):
+                cadence_range_reports.append(json.loads(line.split(" ", 1)[1]))
             if line.startswith("QA_CPU_WINDOW_CADENCE_TAIL "):
                 cadence_tail_reports.append(json.loads(line.split(" ", 1)[1]))
             peripheral.observe(line, order.pending)
@@ -527,7 +539,7 @@ def _replay(args, peripheral):
                 raise ValueError("the executable did not confirm the requested cadence tail")
             tail = cadence_tail_reports[0]
             if (tail["from_tick"] != cadence_from or
-                    tail["paced_ticks"] != max(0, len(physical_rows) - cadence_from + 1)):
+                    tail["paced_ticks"] != max(0, min(len(physical_rows), cadence_through or len(physical_rows)) - cadence_from + 1)):
                 raise ValueError("incomplete Windows-cadence tail observation")
             measured_seconds, measured_ticks = tail["seconds"], tail["paced_ticks"]
             summary["window_cadence_tail"] = tail
@@ -535,6 +547,18 @@ def _replay(args, peripheral):
                 or not math.isfinite(measured_seconds)
                 or measured_seconds < (measured_ticks - 1) * pace["denominator"] / pace["numerator"]):
             raise ValueError("incomplete Windows-cadence observation")
+        if cadence_through is not None:
+            if len(cadence_range_reports) != 1:
+                raise ValueError("the executable did not confirm the requested cadence range")
+            bounded = cadence_range_reports[0]
+            expected_first = cadence_from if measured_ticks else 0
+            expected_last = min(len(physical_rows), cadence_through) if measured_ticks else 0
+            if (bounded != dict(from_tick=cadence_from, through_tick=cadence_through,
+                    first_paced_tick=expected_first, last_paced_tick=expected_last,
+                    paced_ticks=measured_ticks, seconds=measured_seconds)
+                    or measured_seconds < 0 or (not measured_ticks and measured_seconds != 0)):
+                raise ValueError("incomplete Windows-cadence range observation")
+            summary["window_cadence_range"] = bounded
         summary["window_cadence"] = pace
     if match_movie:
         if measured is None:
@@ -631,6 +655,8 @@ def main():
     cadence = parser.add_mutually_exclusive_group()
     cadence.add_argument("--window-cadence", action="store_true",
                         help="pace CPU ticks at the ordinary Windows frame rate for real audio callbacks")
+    parser.add_argument("--window-cadence-through-tick", type=int,
+                        help="inclusive last paced tick; requires --window-cadence-from-tick")
     cadence.add_argument("--window-cadence-from-tick", type=int,
                          help="run fast before this 1-based tick, then pace at the Windows frame rate")
     args = parser.parse_args()

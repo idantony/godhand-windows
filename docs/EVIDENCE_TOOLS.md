@@ -502,6 +502,18 @@ No ready signal is changed: strict input/state/RNG, Movie0 and real sound-exit
 records must still match. A suitable start is recording-specific; if readiness
 diverges, retain the first difference and use full cadence.
 
+Add `--window-cadence-through-tick M` to pace only the inclusive 1-based
+post-tick interval N..M, then resume the original fast replay path. M requires
+N and must fit the input cap. This changes wall-clock scheduling only: actual
+audio readiness still must satisfy the recorded sound-exit protocol. The runner
+clears inherited cadence settings and requires `QA_CPU_WINDOW_CADENCE_RANGE`
+with requested bounds, actual first/last paced ticks (zero if unreached), actual
+count, and elapsed time frozen after the last paced sleep. Early stops report
+only reached ticks. Binaries lacking that proof are rejected; full cadence and
+unbounded from-tick retain their previous contracts. Interval timing includes
+host work between paced ticks and is not a GPU or controlled performance test.
+
+
 ### Native test executable reuse
 
 `build-native.py --reuse-test-executables` explicitly opts into authenticating

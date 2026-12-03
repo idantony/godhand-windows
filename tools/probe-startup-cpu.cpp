@@ -190,7 +190,16 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         char *end=nullptr;errno=0;pace_from=std::strtoull(pace_from_setting,&end,10);
         if(pace_setting||errno||!end||*end||!pace_from||pace_from_setting[0]=='-')return fail("unknown CPU cadence start tick");
     }
+    const char *pace_through_setting=std::getenv("GODHAND_QA_CPU_WINDOW_CADENCE_THROUGH_TICK");
+    unsigned long long pace_through=UINT64_MAX;
+    if(pace_through_setting){
+        char *end=nullptr;errno=0;pace_through=std::strtoull(pace_through_setting,&end,10);
+        if(!pace_from_setting||errno||!end||*end||pace_through<pace_from||
+           pace_through>max_ticks||pace_through_setting[0]=='-')return fail("unknown CPU cadence end tick");
+    }
     const bool window_cadence=pace_setting||pace_from_setting;
+    uint64_t first_paced_tick=0,last_paced_tick=0;
+    double range_seconds=0;
     uint64_t paced_ticks=0;
     auto pace_started=started;
     using WindowTick=std::chrono::duration<int,std::ratio<GH_STARTUP_RATE_DENOMINATOR,GH_STARTUP_RATE_NUMERATOR>>;
@@ -367,13 +376,16 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
                 }
             }
         }
-        if(window_cadence&&snapshot.ticks>=pace_from){
+        if(window_cadence&&snapshot.ticks>=pace_from&&snapshot.ticks<=pace_through){
             if(!paced_ticks){pace_started=std::chrono::steady_clock::now();next_tick=pace_started;}
+            if(!paced_ticks)first_paced_tick=snapshot.ticks;
+            last_paced_tick=snapshot.ticks;
             ++paced_ticks;
             next_tick+=period;
             const auto now=std::chrono::steady_clock::now();
             if(now>next_tick+4*period)next_tick=now;
             std::this_thread::sleep_until(next_tick);
+            range_seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-pace_started).count();
         }else if(sink.movie&&!snapshot.movie_video.complete){
             Sleep(15);
         }
@@ -388,7 +400,11 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     if(pace_from_setting)std::fprintf(stderr,
         "QA_CPU_WINDOW_CADENCE_TAIL {\"from_tick\":%llu,\"paced_ticks\":%llu,\"seconds\":%.6f}\n",
         pace_from,(unsigned long long)paced_ticks,
-        std::chrono::duration<double>(std::chrono::steady_clock::now()-pace_started).count());
+        pace_through_setting?range_seconds:std::chrono::duration<double>(std::chrono::steady_clock::now()-pace_started).count());
+    if(pace_through_setting)std::fprintf(stderr,
+        "QA_CPU_WINDOW_CADENCE_RANGE {\"from_tick\":%llu,\"through_tick\":%llu,\"first_paced_tick\":%llu,\"last_paced_tick\":%llu,\"paced_ticks\":%llu,\"seconds\":%.6f}\n",
+        pace_from,pace_through,(unsigned long long)first_paced_tick,
+        (unsigned long long)last_paced_tick,(unsigned long long)paced_ticks,range_seconds);
     combat.report();
     tape.report("CPU_R100_PAD_TAPE");
     walk.report("CPU_R102_WALK",r102_frames);
