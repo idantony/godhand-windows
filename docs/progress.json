@@ -1,8 +1,21 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-03T01:01:30+00:00",
-  "stage": "full-direct3d-r103-retry-and-ordinary-title-return-load",
+  "verified_utc": "2026-12-03T01:26:55+00:00",
+  "stage": "r103-eight-hit-cpu-and-ordinary-title-return-load",
   "playable": false,
+  "r103_arena_two_attack_sequences": {
+    "build": "71baf6b", "start": "copied R102 save", "runtime": "Windows CPU",
+    "matched_input_state_pairs": 12618, "scheduled_audio_waits_matched": 26,
+    "target_handle": 337, "target_stamp": 2, "initial_target_hp": 74,
+    "hit_ticks": [12178, 12196, 12214, 12234, 12564, 12580, 12598, 12618],
+    "target_hp_after_hits": [71, 67, 63, 57, 54, 50, 46, 40], "terminal_player_hp": 73,
+    "target_observation_build": "c41c5f2", "card_files_unchanged": 3,
+    "accelerated_device": {"matched_input_state_pairs": 12618, "draw_skip_ticks": [800, 8750],
+      "draw_skip_end_exclusive": true, "tail_presentation_check": "rejected",
+      "missing_presentation_tick": 11088, "unchanged_scene_serial": 10938},
+    "next_contact": {"observed_build": "c41c5f2", "tick": 12619, "target_handle": 338,
+      "target_hp": 74, "frontier": "0020A4E8"}, "first_wave_cleared": false
+  },
   "ordinary_new_game_death_then_load": {
     "build": "acf4112", "runtime": "ordinary Windows keyboard", "rooms": ["0020", "0100", "0020", "0102"],
     "r100_death_tick": 2912, "game_over_no_tick": 3111, "returned_title_tick": 3203,
@@ -42,11 +55,12 @@
       "same_effect_references_after_180_additional_menu_ticks": true}
   },
   "full_native_regression": {
-    "build": "654f46970459c60665b11d16d2748588b64da947",
-    "tests_passed": 445, "tests_failed": 0, "tests_skipped": 0,
-    "source_snapshot_sha256": "d15b50d67a6b86329a35b7b858d9144a958cc70ccab6a55b3ff11b796d79b403",
-    "report_sha256": "ffa4d2ac7b57c53d72452594f19603f7f01d6f5fe67decfa7ef656e3d0a8203b"
+    "build": "71baf6b6d709999e8926c77d3ec6a2ae6380d1a5",
+    "tests_passed": 447, "tests_failed": 0, "tests_skipped": 0,
+    "source_snapshot_sha256": "090b554ec88f3b6e51bea0ac02dfd86b63aa1ae3813205a4c4d25d583b175ca0",
+    "report_sha256": "33734feb774a933b1111a0c615b48864910b758c5caa0806e8a8fc687d771f9c"
   },
+  "python_tool_regression": {"build": "773da22", "tests_passed": 718, "tests_failed": 0},
   "incremental_host_verification": {
     "build": "3736bdb", "base": "654f469",
     "native_cases": ["qa-draw-skip", "window-capture-request"],

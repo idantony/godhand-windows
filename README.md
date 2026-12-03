@@ -13,6 +13,28 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
+In R103, Gene landed four Square attacks on one opponent, evaded with the
+stick, then landed four more. The opponent's HP fell from 74 to 57 to 40.
+Gene finished at 73 HP. The integrated Windows CPU build (`71baf6b`)
+matched the recorded input and game state at all 12,618 steps. Extending the
+recording by one step reaches an unresolved contact with the second opponent.
+The first arena wave is still active.
+
+On the accelerated Direct3D run, all 12,618 inputs and states matched. At
+tick 11,088 the game clock advanced while the scene serial stayed at 10,938.
+The capture checker requires a presentation at every tick after drawing
+resumes and rejected this run. The full Direct3D retry route below has
+separate presentation evidence.
+
+在 R103 竞技场，Gene 对同一名敌人打出四击，用摇杆闪避后再打出四击。该敌人的
+HP 从 74 降到 57，再降到 40，Gene 剩 73 HP。Windows CPU 集成版（`71baf6b`）
+复验了全部 12,618 步的输入与游戏状态。录带再走一步，攻击碰到第二名敌人时
+仍会中断，竞技场第一波还在进行。
+
+加速 Direct3D 回放也对齐了全部 12,618 步输入和状态。第 11,088 步游戏时钟
+前进，场景序号仍为 10,938。截图工具要求恢复绘制后每一步都呈现新画面，这条
+回放因此未通过画面验收。下文的竞技场死亡重试有独立的全程绘制记录。
+
 In the ordinary Windows program (`acf4112`), a keyboard run started a new
 game, reached R100, and returned to the title after Gene died. **Load Game**
 then restored the existing R102 slot in the same process. Gene walked 1.88

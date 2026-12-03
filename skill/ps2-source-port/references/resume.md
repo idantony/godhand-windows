@@ -2,6 +2,20 @@
 
 ## Current verified runs, 2026-12-03
 
+For the two R103 attack sequences, start with
+`.work/verification/r103-combo-host-integration-dec03/eight-hits/verification.json`.
+The integrated `71baf6b` build matches 12,618 input/state pairs. Per-enemy HP
+comes from the read-only object observer in `r103-square-cc-654f469-dec03/result.json`.
+The same registered opponent (handle 337, stamp 2) fell from 74 to 40.
+Extending that recording to 12,619 reaches a different opponent (338) at
+`0020A4E8`. Preserve that distinction when probing the first arena defeat.
+
+The adjacent `device/comparison.json` matches all inputs and states. The
+accelerated capture verifier rejected tick 11,088 where the scene serial
+stays at 10,938. Keep the original run as evidence of the refusal. Check
+the separate `full-presentation/device/verification.json` for the outcome
+of the run with every scheduled draw enabled before citing a capture.
+
 The ordinary `acf4112` run in `.work/verification/ordinary-warm-load-after-no-v2-dec03`
 starts a new game with a private R102 slot already present. The title defaults
 to Load Game on this card. Select New Game explicitly for the first visit.
