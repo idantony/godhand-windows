@@ -11,6 +11,10 @@ import shutil
 import subprocess
 
 DEFAULT_IDLE_TIMEOUT = 90.0
+ENEMY_SPEC = importlib.util.spec_from_file_location('replay_enemy_observation', Path(__file__).with_name('enemy_observation.py'))
+enemy_observation = importlib.util.module_from_spec(ENEMY_SPEC)
+ENEMY_SPEC.loader.exec_module(enemy_observation)
+
 
 WATCH = Path(__file__).with_name("watch-replay-prefix.py")
 SPEC = importlib.util.spec_from_file_location("live_replay_prefix", WATCH)
@@ -333,10 +337,13 @@ def _replay(args, peripheral):
         tape.write_text("".join(" ".join(map(str, row)) + "\n" for row in generated),
                         encoding="ascii")
         tape_hash = digest(tape)
+    original = enemy_observation.strip_argv(original)
     cmd = [str(exe), *original[1:3], str(run_profile), *original[4:]]
     cmd[6] = str(tape)
     cmd[4] = str(limit)
+    enemy_metadata = enemy_observation.prepare(getattr(args,"observe_enemies",None),limit,cmd)
     environment = os.environ.copy()
+    environment.pop("GODHAND_TRACE_NATIVE_ENEMIES",None)
     heap_origins = getattr(args, "heap_origins", False)
     environment.pop("GODHAND_QA_HEAP_ORIGINS", None)
     if heap_origins:
@@ -359,6 +366,8 @@ def _replay(args, peripheral):
                 "card_before": expected, "exe_sha256": receipt["executable_sha256"],
                 "tape_sha256": tape_hash, "movie_poll_schedule": str(polls) if polls else None,
                 "movie_poll_schedule_sha256": schedule_hash}
+    if enemy_metadata is not None:
+        recorded["enemy_observation_requested"] = enemy_metadata
     if save_slot is not None:
         recorded["expected_save_slot"] = save_slot
     if written_source:
@@ -532,6 +541,7 @@ def _replay(args, peripheral):
     # Every shared sound-exit context must still match the reference.
     summary.update(sound_exit_schedule.verify(trial, sound_exit_metadata, complete=False))
     summary.update(display_field.verify(trial, refresh_metadata))
+    summary.update(enemy_observation.verify(stderr,enemy_metadata,summary["terminal"]["tick"]))
     (trial / "verification.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(f"{len(physical_rows)} samples, terminal {output_rows[-1]['frontier']}, exit {status}")
 
@@ -599,6 +609,8 @@ def main():
                          help="explicit NEW local desktop DWM measurement at each real field-latch call; no window")
     refresh.add_argument("--qa-refresh-recorded", type=Path,
                          help="explicit observed DWM sample tape; never inferred/inherited from historical pad input")
+    parser.add_argument("--observe-enemies",nargs=2,type=int,metavar=("FIRST_TICK","LAST_TICK"),
+                        help="read-only post-tick enemy roster window; default disabled")
     parser.add_argument("--ignore-scene", action="store_true")
     parser.add_argument("--idle-timeout", type=float, default=DEFAULT_IDLE_TIMEOUT)
     parser.add_argument("--heap-origins", action="store_true",

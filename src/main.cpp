@@ -26,6 +26,7 @@
 #include "platform/model_renderer.h"
 #include "platform/native_effect_sprite.h"
 #include "platform/native_stage_timing.h"
+#include "platform/native_enemy_observation_trace.h"
 #include "platform/static_world_queue.h"
 #include "platform/shadow_world_packet.h"
 #include "platform/actor_world_queue.h"
@@ -1026,26 +1027,8 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
 static void write_native_enemy_observation(const NativeApp &app)
 {
     const char *setting=std::getenv("GODHAND_TRACE_NATIVE_ENEMIES");
-    if(!setting||std::strcmp(setting,"1"))return;
-    const auto emit=[](void *context,const gh_native_enemy_observation *row){
-        const auto &app=*static_cast<const NativeApp *>(context);
-        std::fprintf(stderr,"NATIVE_ENEMY_STATE {\"tick\":%llu,\"room\":%u,\"room_epoch\":%llu,"
-            "\"handle\":%u,\"kind\":%u,\"dependency\":%u,\"stamp\":%u,\"hp\":%u,"
-            "\"state\":[%u,%u,%u],\"position_bits\":[%u,%u,%u],"
-            "\"yaw_bits\":%u,\"actor_flags\":%u,\"cooldown_bits\":%u}\n",
-            (unsigned long long)app.snapshot.ticks,(unsigned)app.snapshot.current_room,
-            (unsigned long long)row->room_epoch,row->handle,row->kind,row->dependency,
-            (unsigned)row->stamp,(unsigned)row->hp,(unsigned)row->state[0],
-            (unsigned)row->state[1],(unsigned)row->state[2],row->position_bits[0],
-            row->position_bits[1],row->position_bits[2],row->yaw_bits,row->actor_flags,row->cooldown_bits);
-    };
-    uint64_t epoch=0;size_t count=0;
-    const auto status=gh_startup_host_observe_enemies(app.host,emit,
-        const_cast<NativeApp *>(&app),&epoch,&count);
-    uint32_t player_yaw_bits=0;std::memcpy(&player_yaw_bits,&app.snapshot.player_yaw,4);
-    std::fprintf(stderr,"NATIVE_ENEMY_ROSTER {\"tick\":%llu,\"room\":%u,\"room_epoch\":%llu,"
-        "\"count\":%llu,\"status\":%u,\"player_yaw_bits\":%u}\n",(unsigned long long)app.snapshot.ticks,
-        (unsigned)app.snapshot.current_room,(unsigned long long)epoch,(unsigned long long)count,(unsigned)status,player_yaw_bits);
+    if(setting&&!std::strcmp(setting,"1"))
+        gh_native_enemy_observation_trace(app.host,app.snapshot);
 }
 
 static void write_native_input_trace(const NativeApp &app, const gh_native_input_snapshot &input,

@@ -120,6 +120,37 @@ class RecordedCaseTests(unittest.TestCase):
         self.assertTrue(profile.is_absolute())
         self.assertEqual(profile, self.args.destination.resolve() / "profile")
 
+    def test_enemy_observation_is_explicit_forwarded_and_verified(self):
+        self.args.observe_enemies = [2, 3]
+        self.args.through_tick = self.args.tick_cap = 3
+        rows = ''.join('NATIVE_ENEMY_ROSTER ' + json.dumps(dict(tick=tick, room=257,
+            room_epoch=7, count=0, status=0, player_yaw_bits=1065353216)) + '\n' for tick in (2, 3))
+        suffix = "assert sys.argv[-3:]==['--observe-enemies','2','3']\n" + 'sys.stderr.write('+repr(rows)+')\n'
+        self.program.write_text(self.probe_text.replace('sys.exit(4)', suffix+'sys.exit(4)'))
+        CASE.replay(self.args)
+        launch = json.loads((self.args.destination/'launch.json').read_text())
+        proof = json.loads((self.args.destination/'verification.json').read_text())
+        self.assertEqual(launch['enemy_observation_requested']['first_tick'], 2)
+        self.assertEqual(proof['enemy_observation']['observed_ticks'], 2)
+        self.assertTrue(proof['enemy_observation']['complete'])
+
+    def test_enemy_observation_missing_rows_is_not_success(self):
+        self.args.observe_enemies = [1, 2]
+        with self.assertRaisesRegex(ValueError, 'missing enemy roster'):
+            CASE.replay(self.args)
+
+    def test_enemy_observation_never_inherits_reference_or_environment(self):
+        path = self.ref/'launch.json'
+        launch = json.loads(path.read_text())
+        launch['argv'] += ['--observe-enemies', '1', '2']
+        path.write_text(json.dumps(launch))
+        suffix = 'import os\nassert "--observe-enemies" not in sys.argv\nassert "GODHAND_TRACE_NATIVE_ENEMIES" not in os.environ\n'
+        self.program.write_text(self.probe_text.replace('sys.exit(4)', suffix+'sys.exit(4)'))
+        with patch.dict(os.environ, {'GODHAND_TRACE_NATIVE_ENEMIES':'1'}):
+            CASE.replay(self.args)
+        launch = json.loads((self.args.destination/'launch.json').read_text())
+        self.assertNotIn('enemy_observation_requested', launch)
+
     def test_explicit_refresh_native_is_forwarded_and_verified(self):
         self.args.qa_refresh_native = True
         with patch.object(CASE.display_field, 'verify', return_value={'display_refresh': {'status': 'fixture-verified'}}) as verify:

@@ -1,0 +1,39 @@
+#include "../../src/platform/startup_qa_enemy_observation.h"
+#include "../../src/platform/native_enemy_observation_trace.h"
+#include <cassert>
+#include <string>
+static bool empty=false;
+extern "C" gh_host_error gh_startup_host_observe_enemies(gh_startup_host *,
+ gh_native_enemy_observer emit,void *context,uint64_t *epoch,size_t *count)
+{
+    *epoch=7;*count=empty?0:1;
+    if(!empty){gh_native_enemy_observation row={};row.room_epoch=7;row.handle=526;
+        row.kind=514;row.dependency=515;row.stamp=13;row.hp=68;row.position_bits[0]=123;
+        emit(context,&row);}
+    return GH_HOST_OK;
+}
+int main(){
+    QAEnemyObservation disabled;assert(!disabled.contains(1));
+    uint64_t number=0;assert(!QAEnemyObservation::number("-1",number));
+    assert(!QAEnemyObservation::number("0",number));
+    assert(!QAEnemyObservation::number("18446744073709551616",number));
+    char a[]="cpu",b[]="--observe-enemies",c[]="9735",d[]="9765",e[]="tail";
+    char *args[]={a,b,c,d,e,nullptr};int argc=5;QAEnemyObservation q;
+    assert(q.strip(argc,args)&&argc==2&&args[1]==e&&args[2]==nullptr);
+    assert(!q.contains(9734)&&q.contains(9735)&&q.contains(9765)&&!q.contains(9766));
+    char *duplicate[]={a,b,c,d,b,c,d,nullptr};argc=7;QAEnemyObservation twice;
+    assert(!twice.strip(argc,duplicate));
+    char *reverse[]={a,b,d,c,nullptr};argc=4;QAEnemyObservation reversed;
+    assert(!reversed.strip(argc,reverse));
+    char *missing[]={a,b,c,nullptr};argc=3;QAEnemyObservation short_option;
+    assert(!short_option.strip(argc,missing));
+    gh_startup_snapshot snapshot={};snapshot.ticks=9735;snapshot.current_room=257;snapshot.player_yaw=1;
+    std::FILE *file=std::tmpfile();assert(file);
+    gh_native_enemy_observation_trace(nullptr,snapshot,file);empty=true;
+    gh_native_enemy_observation_trace(nullptr,snapshot,file);std::rewind(file);
+    char bytes[2048]={};const auto n=std::fread(bytes,1,sizeof(bytes)-1,file);std::fclose(file);
+    const std::string text(bytes,n);
+    assert(text.find("NATIVE_ENEMY_STATE {\"tick\":9735,\"room\":257,\"room_epoch\":7,\"handle\":526")!=std::string::npos);
+    assert(text.find("\"player_yaw_bits\":1065353216")!=std::string::npos);
+    assert(text.find("\"count\":0,\"status\":0")!=std::string::npos);
+}
