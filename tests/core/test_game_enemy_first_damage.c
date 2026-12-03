@@ -8025,6 +8025,34 @@ static int verify_registered_em0a_recoil(gh_enemy_ems *owner,const gh_enemy_acto
   CHECK(!gh_actor_motion_registered_em0a_recover(&motion->b));
   memcpy(p+0x54a,&(uint16_t){138},2);memset(p+0x6f0,0,4);memcpy(p+0x17b4,&(uint32_t){10},4);
  }
+ /* The same original276468 mirror bit survives get-up into mode6.
+  * Admit only the existing registered840/844 walk call, never another row. */
+ memcpy(p+0x2f4,&(uint32_t){0x1300},4);memcpy(p+0x16c4,&(uint32_t){6},4);
+ p[0x17c3]=1;
+ const size_t walk=word(resource.bytes+0x840),walk_seq=word(resource.bytes+0x844);
+ gh_motion_view walk_clip;
+ CHECK(!gh_motion_open_mtb3(resource.bytes,resource.file_extent,walk,&walk_clip)&&
+   !memcmp(resource.bytes+walk_seq,"SEQ\0",4));
+ CHECK(gh_actor_motion_parameters_supported(&motion->b,walk,walk_seq,0,10,0)&&
+   gh_actor_motion_parameters_supported(&motion->b,walk,walk_seq,0,10,2));
+ CHECK(!gh_actor_motion_parameters_supported(&motion->b,walk+4,walk_seq,0,10,2)&&
+   !gh_actor_motion_parameters_supported(&motion->b,walk,walk_seq+4,0,10,2)&&
+   !gh_actor_motion_parameters_supported(&motion->b,walk,walk_seq,0,3,2)&&
+   !gh_actor_motion_parameters_supported(&motion->b,walk,walk_seq,0x3f800000,10,2));
+ for(unsigned bad=0;bad<7;++bad){
+  memcpy(p+0x2f4,&(uint32_t){0x1300},4);memcpy(p+0x16c4,&(uint32_t){6},4);
+  memcpy(p+0x54a,&(uint16_t){138},2);p[0x17c3]=1;
+  if(bad==0)p[0x2f6]=1;
+  if(bad==1)p[0x2f7]=1;
+  if(bad==2)memset(p+0x54a,0,2);
+  if(bad==3)memset(p+0x16c4,0,4);
+  if(bad==4)p[0x17c3]=0;
+  if(bad==5)memcpy(p+0x6f0,&(uint32_t){1},4);
+  if(bad==6)memcpy(p+0x564,&(uint32_t){0x214},4);
+  CHECK(!gh_actor_motion_parameters_supported(&motion->b,walk,walk_seq,0,10,2));
+  memset(p+0x6f0,0,4);memcpy(p+0x564,&(uint32_t){0x20a},4);
+ }
+ puts("PASS registered EM0A mode6 walk840/844 original mirror0/2, wrong row/SEQ/start/blend/state/owner rejects");
  CHECK(!memcmp(&initial,&b->entry.init->random,sizeof(initial)));
  puts("PASS registered EM0A A70 landing and B04/B0C/B14 getup candidates, mirrors0/2 blends3/10 and5 unsupported-domain rejects with unchanged MT");
  memcpy(p,saved,actor->view.size);free(saved);

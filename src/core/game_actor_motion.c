@@ -331,6 +331,20 @@ static int registered_default_counter_motion(const gh_actor_motion_bindings *b,
     candidate==rd(b->resource+row+4);
 }
 
+/* Existing218C48 mode6 passes276468's retained mirror selector to the
+ * registered EM0A walk pair840/844. Authenticate this call, not every clip
+ * on an actor which happened to finish a mirrored recovery. */
+static int registered_em0a_home_motion(const gh_actor_motion_bindings *b,size_t motion,
+ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(flags!=2||start||blend!=10||!gh_actor_motion_registered_em0a_resource(b))return 0;
+ const uint8_t *p=b->model->root.bytes;
+ const unsigned hp=half(p+0x54a);
+ return hp&&hp<0x8000u&&half(p+0x2f4)==0x1300&&!p[0x2f6]&&!p[0x2f7]&&
+    rd(p+0x16c4)==6&&p[0x17c3]==1&&
+    motion==rd(b->resource+0x840)&&candidate==rd(b->resource+0x844);
+}
+
 /* 24D12C and 24D14C select both offsets from the receiver's registered resource.
  * 24D3B8 chooses frame zero or ten before the same blend and mirror call. */
 static int r102_registered_rear_motion(const gh_actor_motion_bindings *b,size_t motion,
@@ -367,9 +381,10 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  const int turn=registered_em27_turn(b,motion,candidate,start,blend,flags);
  const int counter=registered_default_counter_motion(b,motion,candidate,start,blend,flags);
  const int rear=r102_registered_rear_motion(b,motion,candidate,start,blend,flags);
+ const int home=registered_em0a_home_motion(b,motion,candidate,start,blend,flags);
  const int wall=flags==2&&!start&&blend==3&&gh_actor_motion_registered_em0a_wall_clip(b,motion,candidate)&&
     b->model->root.bytes[0x17c3];
- return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn||counter||rear||wall)?2u:0u)))&&
+ return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn||counter||rear||wall||home)?2u:0u)))&&
     (!start||gh_actor_motion_seek_start_for_motion(b,motion,candidate,start,blend,flags))&&(!flags||blend||leap);
 }
 
