@@ -1,4 +1,5 @@
 import hashlib
+import copy
 import importlib.util
 import json
 from pathlib import Path
@@ -18,6 +19,100 @@ def controls():
 
 
 class OrdinaryInputTape(unittest.TestCase):
+    def close_tail_window(self, root, observed=2, extra=1):
+        manifest, record = self.recorded_window(root)
+        template = json.loads((root/'stderr.log').read_text().split(' ', 1)[1])
+        rows = []
+        for tick in range(1, observed + extra + 1):
+            row = copy.deepcopy(template)
+            row.update(tick=tick, host_phase=0, frontier='00000000',
+                       scene_serial=tick, scene_presents=tick)
+            rows.append(row)
+        terminal = dict(ticks=len(rows), frontier='00000000', synthetic_input=False,
+                        hidden=False, prefix_mode=False, exit_code=0, scene_frames_presented=len(rows),
+                        host_phase=0, host_error=0, subsystem_error=0, renderer_error=0,
+                        world_gpu_error=0, effect_post_error=0, window_error=4)
+        record.update(returncode=0, trace_rows=observed, normal_close_posted=True,
+                      close_reason='route-owned-WM_CLOSE', pid=100, hwnd=200,
+                      visible=True, child_token_is_elevated=0, desktop='private-test')
+        common = dict(pid=100, hwnd=200, visible=True, desktop='private-test',
+                      **{'class': 'GodHandNativeWindowHost'})
+        record['events'] = [dict(message=message, key=90, trace_tick=1) for message in (256, 257)]
+        record['window_owner_checks'] = [dict(common, reason='keyboard-post', phase=rows[0], **event)
+                                         for event in record['events']]
+        record['window_owner_checks'].append(dict(common, reason='route-close',
+            trace_tick=observed, phase=rows[observed-1], message=None, key=None))
+        self.sync_window(root, manifest, record, terminal, rows)
+        return manifest, record, terminal, rows
+
+    def sync_window(self, root, manifest, record, terminal, rows):
+        (root/'stdout.log').write_text(json.dumps(terminal))
+        (root/'stderr.log').write_text(''.join('NATIVE_INPUT '+json.dumps(row)+'\n' for row in rows))
+        for name in ('stdout.log', 'stderr.log'):
+            record[name+'_sha256'] = hashlib.sha256((root/name).read_bytes()).hexdigest()
+        manifest.write_text(json.dumps(record))
+
+    def test_normal_owned_close_exports_all_1757_observations_without_claiming_driver_saw_tail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            manifest, _, _, _ = self.close_tail_window(root, observed=1756)
+            result=tool.export(manifest,root/'export')
+            self.assertEqual(result['ticks'],1757)
+            self.assertEqual(result['driver_observed_ticks'],1756)
+            self.assertEqual(result['normal_close_tail']['extra_ticks'],1)
+            self.assertEqual(result['source_frontier'],'00000000')
+            self.assertEqual(len((root/'export/input.txt').read_text().splitlines()),1757)
+
+    def test_close_tail_rejects_missing_or_inconsistent_ownership_and_abnormal_exit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            manifest, record, terminal, rows = self.close_tail_window(root)
+            mutations = [
+                lambda p,t,r: p.update(normal_close_posted=False),
+                lambda p,t,r: p.update(close_reason='watchdog-WM_CLOSE'),
+                lambda p,t,r: p.update(window_owner_checks=[]),
+                lambda p,t,r: p['window_owner_checks'][-1].update(pid=101),
+                lambda p,t,r: p['window_owner_checks'][-1].update(
+                    phase=dict(p['window_owner_checks'][-1]['phase'],room=257)),
+                lambda p,t,r: p['window_owner_checks'].append(copy.deepcopy(p['window_owner_checks'][-1])),
+                lambda p,t,r: p.update(child_token_is_elevated=1),
+                lambda p,t,r: p['events'][-1].update(trace_tick=2),
+                lambda p,t,r: t.update(window_error=0),
+                lambda p,t,r: t.update(host_error=1),
+                lambda p,t,r: (t.update(exit_code=4),p.update(returncode=4)),
+                lambda p,t,r: p.update(trace_rows=True),
+                lambda p,t,r: p.update(returncode=False),
+            ]
+            for index,mutate in enumerate(mutations):
+                with self.subTest(index=index):
+                    p,t,r=copy.deepcopy((record,terminal,rows));mutate(p,t,r)
+                    self.sync_window(root,manifest,p,t,r)
+                    destination=root/f'rejected-{index}'
+                    with self.assertRaises(ValueError):tool.export(manifest,destination)
+                    self.assertFalse(destination.exists())
+
+    def test_close_tail_rejects_active_input_port_changes_and_long_or_discontinuous_tails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            manifest, record, terminal, rows = self.close_tail_window(root)
+            mutations = [
+                lambda p,t,r: r[-1]['input'].update(held=64,pressed=64,digital=64),
+                lambda p,t,r: r[-1]['input'].update(wire=[129,128,128,128]),
+                lambda p,t,r: r[-1]['input'].update(axes=[1,0,0,0]),
+                lambda p,t,r: r[-1]['input'].update(focused=0),
+                lambda p,t,r: r[-1]['input'].update(connected=0),
+                lambda p,t,r: r[-2]['input'].update(held=64,digital=64),
+                lambda p,t,r: r[-1].update(tick=4),
+                lambda p,t,r: r[-1].update(host_phase=1),
+            ]
+            for index,mutate in enumerate(mutations):
+                p,t,r=copy.deepcopy((record,terminal,rows));mutate(p,t,r)
+                self.sync_window(root,manifest,p,t,r)
+                with self.subTest(index=index), self.assertRaises(ValueError):
+                    tool.export(manifest,root/f'rejected-{index}')
+            manifest,_,_,_=self.close_tail_window(root,extra=2)
+            with self.assertRaises(ValueError):tool.export(manifest,root/'long-tail')
+
     def recorded_window(self, root, card=None, existed=False):
         card = {} if card is None else card
         exe = root/'game.exe';exe.write_bytes(b'ordinary executable')
@@ -59,6 +154,8 @@ class OrdinaryInputTape(unittest.TestCase):
                 manifest,_=self.recorded_window(root,{},existed)
                 record=tool.export(manifest,root/('existed' if existed else 'new'))
                 self.assertNotIn('card_files',record)
+                self.assertNotIn('driver_observed_ticks',record)
+                self.assertNotIn('normal_close_tail',record)
                 self.assertEqual((root/('existed' if existed else 'new')/'window-port.txt').read_text(),'0 1 1\n')
 
     def test_changed_missing_or_unproven_nonempty_card_is_rejected(self):

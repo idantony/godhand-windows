@@ -1,9 +1,11 @@
 """Export an ordinary Windows recording with an unchanged memory card."""
 import argparse
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import re
+import sys
 
 
 # Input masks at the native keyboard/XInput adapter, before game-side mapping.
@@ -55,6 +57,41 @@ def checked_bytes(path, expected):
     return data
 
 
+def owned_close_tail(process, terminal, rows):
+    """Reuse ordinary acceptance's ownership and neutral-tail checks, without
+    inventing a driver observation of the final update after WM_CLOSE."""
+    observed = process.get("trace_rows")
+    if (type(observed) is not int or observed <= 0 or len(rows) != observed + 1 or
+            type(process.get("returncode")) is not int or process["returncode"] != 0 or
+            process.get("normal_close_posted") is not True or
+            process.get("close_reason") != "route-owned-WM_CLOSE" or
+            terminal.get("window_error") != 4 or terminal.get("frontier") != "00000000" or
+            rows[-1].get("host_phase") != 0 or
+            any(type(terminal.get(key)) is not int or terminal[key] != 0 for key in
+                ("host_phase", "host_error", "subsystem_error", "renderer_error",
+                 "world_gpu_error", "effect_post_error", "exit_code"))):
+        raise ValueError("extra window input requires one observed normal owned-close tail")
+    # The checker is independently importable by path, like other project tools.
+    # Its existing dependencies are local tools too; do not retain a sys.path change.
+    original_path = sys.path[:]
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        spec = importlib.util.spec_from_file_location(
+            "ordinary_close_evidence", Path(__file__).with_name("check-ordinary-save-reload.py"))
+        checker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(checker)
+    finally:
+        sys.path[:] = original_path
+    checker.check_owned_events(dict(process=process, rows=rows[:observed]), observed)
+    result = checker.check_capture_tail(dict(process=process, rows=rows), observed)
+    for row in rows[observed - 1:]:
+        pad = row["input"]
+        if pad["digital"] != 0 or pad["wire"] != [128] * 4 or any(
+                pad[key] != 0 for key in ("held", "pressed", "released")) or pad["axes"] != [0] * 4:
+            raise ValueError("owned-close observation and tail must have neutral physical input")
+    return {key: value for key, value in result.items() if key != "rows"}
+
+
 def export(process_path, destination):
     manifest = process_path.read_bytes()
     process = json.loads(manifest)
@@ -75,6 +112,8 @@ def export(process_path, destination):
             terminal["exit_code"] not in (0, 4)):
         raise ValueError("not an ordinary window recording with a completed exit or native frontier")
     tape, reference, ports = [], [], []
+    # Exact-count recordings retain the original streaming memory behavior.
+    rows = [] if process.get("trace_rows") != terminal["ticks"] else None
     last = None
     for line in stderr.splitlines():
         if line.startswith(b"NATIVE_INPUT "):
@@ -91,11 +130,18 @@ def export(process_path, destination):
             tape.append(values)
             ports.append(f"{tick} {row['input']['focused']} {row['input']['connected']}")
             reference.extend(("QA_R200_APPLIED " + values, "QA_NATIVE_STATE " + json.dumps(state)))
+            if rows is not None:
+                rows.append(row)
             last = row
-    if (last is None or len(tape) != terminal["ticks"] or len(tape) != process["trace_rows"] or
+    if (last is None or len(tape) != terminal["ticks"] or
             last["frontier"] != terminal["frontier"] or
             last["scene_presents"] != terminal["scene_frames_presented"]):
         raise ValueError("window trace disagrees with the terminal report")
+    if type(process.get("trace_rows")) is not int or process["trace_rows"] <= 0:
+        raise ValueError("invalid driver-observed trace row count")
+    tail = None
+    if len(tape) != process["trace_rows"]:
+        tail = owned_close_tail(process, terminal, rows)
     destination.mkdir(parents=True, exist_ok=False)
     record = dict(source_process=str(process_path.resolve()), process_sha256=hashlib.sha256(manifest).hexdigest(),
                   executable_sha256=process["exe_sha256"], stderr_sha256=process["stderr.log_sha256"],
@@ -103,6 +149,9 @@ def export(process_path, destination):
                   source_frontier=last["frontier"], source_presented_frames=last["scene_presents"],
                   scope="XInput-equivalent samples derived from the observed digital word and raw wire bytes; "
                         "reference states observed in the Windows process. CPU execution is a separate check.")
+    if tail is not None:
+        record["driver_observed_ticks"] = process["trace_rows"]
+        record["normal_close_tail"] = tail
     if card:
         record["card_files"] = card
     for filename, lines in (("input.txt", tape), ("window-port.txt", ports), ("comparison-reference.log", reference)):
