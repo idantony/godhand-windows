@@ -10,4 +10,6 @@ Reproduce the R103 close-combat recording with its original 17,951 inputs, measu
 
 On build `77e9981` the five captured world/composite pairs matched the earlier ten image planes byte for byte. Scenes 17,790 and 17,801 each sampled the previous composite and then twice sampled the current world. The reported source frames were 17,789 and 17,800. Assessing the intended visual effect still requires an original reference.
 
+For these packets the original display texture uses a 512×512 coordinate domain and the intermediate texture uses 256×256. At output pixel (470, 240) of scene 17,790, the recorded coordinates project to source y positions of approximately 241 and 121 respectively. This accounts for the vertical displacement a HUD element can undergo during the effect. The frame parity and copy timing still need a same-view PS2 comparison.
+
 Run `tools/build-project.py --only native-tests --focus qa-warp-trace` for the range and buffer-identity fixture.

@@ -12,4 +12,3 @@ int main(){
     assert(gh_qa_warp_fnv1a64(a,3)==gh_qa_warp_fnv1a64(a,3));
     assert(gh_qa_warp_fnv1a64(a,3)!=gh_qa_warp_fnv1a64(b,3));
 }
-
