@@ -2782,8 +2782,38 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if (boss_strike && triangle && rank >= 2 && (flags&0x100u))
             return stop(frontier, 0x20d398);
         const int opening_collateral_counter=(opening_square_pressure&&opening_square_collateral)||stamp8_square_contact;
-        if (!triangle && counter_selector && rank >= 2 && !opening_collateral_counter)
-            return stop(frontier, 0x20cd00);
+        /* Matched20CD00's default Give07/selector1 at the observed rank2 uses the
+         * existing1/32 probe below, not Triangle's earlier20D398 roll.
+         * Admit only the canonical registered boss and its own binding. */
+        const gh_actor_model *counter_model=&enemy->entry.initialize.model.model;
+        const gh_object_view *counter_resource=&enemy->entry.resource;
+        const int boss_square_counter=boss_strike&&effect==7&&counter_selector==1&&
+            rank==2&&source==player&&gh_enemy_entry_model_is_registered(counter_model)&&
+            enemy->motion.motion.b.model==counter_model&&counter_resource->file_extent_known&&
+            counter_resource->file_extent<=counter_resource->size&&
+            enemy->motion.motion.b.resource==counter_resource->bytes&&
+            enemy->motion.motion.b.resource_bytes==counter_resource->file_extent;
+        if (!triangle && counter_selector && rank >= 2 && !opening_collateral_counter&&!boss_square_counter){
+#ifdef GH_NATIVE_STARTUP_QA
+            fprintf(stderr,"QA_COUNTER_PROBE_STOP {\"pc\":\"0020CD00\",\"handle\":%u,\"rank\":%u,"
+                "\"effect\":%u,\"power\":%u,\"bank\":%u,\"program\":%u,\"take_flags\":%u,"
+                "\"source_is_player\":%u,\"registered_model\":%u,\"motion_model_matches\":%u,"
+                "\"resource_matches\":%u,\"counter_selector\":%u,\"selector17b9\":%u,"
+                "\"face_bits\":%u,\"rate_bits\":%u,\"stun_bits\":%u,\"block_bits\":%u,"
+                "\"counter_vital\":%u,\"sequence_flags\":%u,\"heat\":%u,\"player_boost\":%u,"
+                "\"status\":%u,\"rng_index\":%u}\n",
+                enemy->entry.handle,rank,effect,word(body->bytes+0x4c),word(body->bytes+0x40),
+                half(body->bytes+0x44),word(body->bytes+0x60),source==player,
+                gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model),
+                enemy->motion.motion.b.model==&enemy->entry.initialize.model.model,
+                enemy->motion.motion.b.resource==enemy->entry.resource.bytes,
+                counter_selector,p[0x17b9],word(p+0x760),word(p+0x5a8),word(p+0x17cc),
+                word(p+0x1740),word(p+0x17ac),flags,body->state->heat[0x10],
+                word(player->bytes+0x5fc),status,body->state->random.index);
+#endif
+            return guarded_damage_stop(frontier,0x20cd00,"counter_selector_rank",__func__,
+                __LINE__,call,&enemy->entry,body,source,player,rank);
+        }
         /* Selector 2 validates the east EM27 row without the selector 1 draw. */
         if ((hit_probe_selector || (boss_strike&&triangle)) && !side_em0f) {
             gh_game_mt mt=body->state->random;
@@ -2805,7 +2835,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         }
         const float block = number(p + 0x1740);
         if (!isfinite(block)) return stop(frontier, 0x20d140);
-        if(boss_recovery||opening_collateral_counter){
+        if(boss_recovery||opening_collateral_counter||boss_square_counter){
             /* 20CD00 uses the original 1/32 roll for the boss at rank one
              * and the opening stamp20 Give07 with selector1 at rank three. */
             const float face=number(p+0x760),rate=number(p+0x5a8),stun=number(p+0x17cc);
