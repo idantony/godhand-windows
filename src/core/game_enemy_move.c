@@ -9329,13 +9329,19 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int wide_kick=(registered_em0a_wide_owner(runtime,p)||gate_em0a||arena_em0a)&&s->pending_ai_pc==0x232500;
     const int em03_45=s->pending_ai_pc==0x232500&&registered_em03_45_owner(s,p);
     const int west_patrol=r100_west_em03_patrol(work,p);
+    /* 21A538 groups the registered unarmed 202/203 resource selector.
+     * Mode1 uses the same original call as mode6, including old-SEQ release.
+     * Keep unverified mirror/weapon/variant inputs at their real boundary. */
+    const int unarmed_attack=s->pending_ai_pc==0x21a538&&
+        (dependency==0x202||dependency==0x203)&&half(p+0x2f4)==0x1500&&
+        p[0x2f6]<=1&&!p[0x2f7]&&!p[0x17c3]&&registered_unarmed_destination_owner(s,p);
     const int released_attack=s->enemy&&registered_released_formation_owner(s,p)&&
         s->pending_ai_pc==0x21a538&&half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&!p[0x2f7];
     const int devil=work->room==0x100&&dependency==0x220&&half(p+0x2fe)==0x220&&
         half(p+0x640)==0xff&&s->pending_ai_pc==0x21a538&&!p[0x2f7];
     uint32_t pc=0;
     if((s->pending_ai_pc==0x231ac0&&!reverse)||(s->pending_ai_pc==0x232500&&!wide_kick&&!r104_wide&&!em03_45)||
-       (!released_attack&&!r101&&!r102&&!r105&&!r200&&!arena&&!arena_em0a&&!arena_em27&&!em0f&&!boss&&!devil&&!r104&&!r104_wide&&!em03_45&&!west_patrol&&!r100_at2_formation(work,p)&&
+       (!unarmed_attack&&!released_attack&&!r101&&!r102&&!r105&&!r200&&!arena&&!arena_em0a&&!arena_em27&&!em0f&&!boss&&!devil&&!r104&&!r104_wide&&!em03_45&&!west_patrol&&!r100_at2_formation(work,p)&&
         !r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&
         (work->room!=0x100||(!em00_family&&!em0a&&(dependency!=0x203||half(p+0x640)!=19))))||
         word(p+0x6ec)||gh_enemy_timers_weapon_kind(runtime->timers))
@@ -9582,7 +9588,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 &s->substate67_motion,motion,&motion->b,word(resource->bytes+row),
                 word(resource->bytes+seq),0,reverse?3:10,p[0x17c3]?2:0,
-                recovered_selector||wide_kick||devil||west_patrol||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
+                recovered_selector||wide_kick||devil||west_patrol||unarmed_attack||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
             if(status)return stop(s,s->substate67_motion.frontier?s->substate67_motion.frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(&s->substate67_motion);

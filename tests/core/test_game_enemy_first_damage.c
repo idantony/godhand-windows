@@ -5402,6 +5402,72 @@ static int check_mode1_approach(const gh_enemy_ems_live *live,const gh_title_pla
  return 0;
 }
 
+static int check_mode1_attack(const gh_enemy_ems_live *live,const gh_title_player_view *player,
+ const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity,
+ const uint8_t *elf,size_t elf_size)
+{
+ gh_enemy_actor *enemy=live->enemy202;gh_enemy_entry *entry=&enemy->entry;
+ gh_actor_model *model=&entry->initialize.model.model;gh_actor_motion *motion=&enemy->motion.motion;
+ uint8_t *actor=entry->object.view.bytes;const size_t bytes=entry->object.view.size;
+ uint8_t *before=malloc(bytes);CHECK(before);memcpy(before,actor,bytes);
+ const gh_actor_motion saved_motion=*motion;const gh_actor_model saved_model=*model;
+ gh_game_mt saved_rng=entry->b.init->random;const uint8_t published=entry->published;
+ const gh_object_view resource=entry->resource;const gh_enemy_request request=entry->request;
+ CHECK(gh_enemy_entry_model_is_registered(model)&&request.entry_number==11&&request.appearance==5&&request.dependency_kind==0x203);
+ for(unsigned bad=0;bad<10;++bad){
+  memcpy(actor,before,bytes);*motion=saved_motion;*model=saved_model;entry->b.init->random=saved_rng;
+  entry->published=published;entry->resource=resource;entry->request=request;
+  memcpy(actor+0x2f4,&(uint32_t){0x1500},4);memcpy(actor+0x16c4,&(uint32_t){1},4);
+  if(bad==0)memset(actor+0x16c4,0,4);
+  if(bad==1)actor[0x2f6]=2;
+  if(bad==2)actor[0x2f7]=1;
+  if(bad==3)memcpy(actor+0x6ec,&(uint32_t){1},4);
+  if(bad==4)entry->published=0;
+  if(bad==5)entry->resource.bytes++;
+  if(bad==6)entry->request.dependency_flags=1;
+  if(bad==7)actor[0x17c3]=1;
+  if(bad==8)entry->resource.file_extent_known=0;
+  if(bad==9)entry->resource.file_extent++;
+  gh_enemy202_move frame={.stage=10};
+  CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,opacity));
+  CHECK(gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size)!=GH_ACTOR_MOTION_OK&&
+    !memcmp(&saved_rng,&entry->b.init->random,sizeof(saved_rng))&&word(actor+0x548)==word(before+0x548));
+ }
+ memcpy(actor,before,bytes);*motion=saved_motion;*model=saved_model;entry->b.init->random=saved_rng;
+ entry->published=published;entry->resource=resource;entry->request=request;
+ memcpy(actor+0x2f4,&(uint32_t){0x1500},4);memcpy(actor+0x16c4,&(uint32_t){1},4);
+ memset(actor+0x6ec,0,4);actor[0x17c3]=0;
+ memcpy(actor+0x618,&(uint32_t){0x40000000},4);memcpy(actor+0x16a0,player->alias_f0,12);
+ memcpy(actor+0x5a8,&(float){1},4);
+ const size_t part_bytes=entry->b.pools->blocks[0].payload_bytes;
+ uint8_t *parts=malloc(part_bytes*model->part_count);CHECK(parts);
+ for(unsigned i=0;i<model->part_count;i++)memcpy(parts+i*part_bytes,model->parts[i].bytes,part_bytes);
+ const float *rate=enemy->b.canonical_rate;enemy->b.canonical_rate=NULL;
+ gh_game_mt expected=saved_rng;uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ unsigned heat=0;CHECK(!gh_core_save_game_level_001fa010(entry->b.save,elf,elf_size,&heat)&&heat>=1&&heat<=5);
+ const unsigned row=draw%3u==2?0x6b0:heat>1&&draw%3u!=1?0x6f4:0x6a4;
+ const unsigned seq=row+((heat==5&&(row==0x6a4||row==0x6f4))?8:4);
+ gh_enemy202_move frame={.stage=10};
+ CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,opacity));
+ gh_actor_motion_status result=gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size);
+ fprintf(stderr,"mode1 attack status%d pc%08X stage%u row%zx/%zx rng%d\n",result,frame.frontier,frame.substate67_stage,frame.substate67_motion.motion_offset,frame.substate67_motion.candidate_offset,memcmp(&expected,&entry->b.init->random,sizeof(expected)));
+ CHECK(result==GH_ACTOR_MOTION_UNSUPPORTED&&frame.frontier==0x157c18&&frame.substate67_stage==163&&
+   frame.substate67_motion.complete&&frame.substate67_motion.release_previous&&
+   frame.substate67_motion.motion_offset==word(resource.bytes+row)&&frame.substate67_motion.candidate_offset==word(resource.bytes+seq)&&
+   !motion->flags&&!motion->start_frame_bits&&motion->blend_frames==10&&actor[0x2f6]==1&&
+   word(actor+0x5f4)==0&&word(actor+0x1874)==(draw%3u==2?60u:20u)&&
+   word(actor+0x1878)==(draw%3u==2?0x3eu:0x37u)&&word(actor+0x548)==word(before+0x548)&&!memcmp(&expected,&entry->b.init->random,sizeof(expected)));
+ uint8_t *paused=malloc(bytes);CHECK(paused);memcpy(paused,actor,bytes);
+ CHECK(gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&frame.frontier==0x157c18&&
+   !memcmp(paused,actor,bytes)&&!memcmp(&expected,&entry->b.init->random,sizeof(expected)));
+ enemy->b.canonical_rate=rate;
+ for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*part_bytes,part_bytes);
+ memcpy(actor,before,bytes);*motion=saved_motion;*model=saved_model;entry->b.init->random=saved_rng;
+ free(paused);free(parts);free(before);
+ puts("PASS registered mode1 EM03 existing21A538 near selector, canonical resource pair/start0/blend10, oldSEQ release, one MT draw, unchangedHP/exact retry and10 owner/domain negatives");
+ return 0;
+}
+
 static int check_mode1_short_catch(const gh_enemy_ems_live *live,const gh_title_player_view *player,
  const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity,const void *elf,size_t elf_size)
 {
@@ -5751,6 +5817,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         original&&!gh_game_objects_set_file_extent(global,0x304,scenery,scenery_bytes));
     CHECK(!scenery_contact(room_bundle,0x304,room,b,waiting_enemy,&player.view,&lb,&ledger,effect_bind,navigation,&opacity));
     if(!attack_effect)CHECK(!check_mode1_approach(stamp11,&player.view,navigation,&opacity,elf,elf_size));
+    if(!attack_effect)CHECK(!check_mode1_attack(stamp11,&player.view,navigation,&opacity,elf,elf_size));
     if(!attack_effect)CHECK(!check_mode1_short_catch(stamp10,&player.view,navigation,&opacity,elf,elf_size));
     CHECK(stamp11->actor->view.bytes[0x640]==11 && word(stamp11->actor->view.bytes+0x564)==0x203);
     move=(gh_enemy202_move){0};
