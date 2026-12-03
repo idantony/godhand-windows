@@ -58,6 +58,7 @@ int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *);
 int gh_actor_motion_registered_em0a_fall(const gh_actor_motion_bindings *);
 /* Canonical resource ownership only; callers still authenticate the action. */
 int gh_actor_motion_registered_em0a_resource(const gh_actor_motion_bindings *);
+int gh_actor_motion_registered_em0a_wall_clip(const gh_actor_motion_bindings *,size_t motion,size_t sequence);
 int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *);
 int gh_actor_motion_mirror_supported(const gh_actor_model *);
 unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *);

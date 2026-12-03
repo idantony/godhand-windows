@@ -147,6 +147,9 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     r102_seven_standing_death_sample(s))return admitted|8u;
  if(gh_actor_motion_registered_em0a_recoil(&s->b)||gh_actor_motion_bound_em00_recoil(s))
   return admitted|8u;
+ if(s->motion.bytes==s->b.resource&&s->sequence_valid&&
+    gh_actor_motion_registered_em0a_wall_clip(&s->b,s->motion.offset,s->sequence_offset))
+  return admitted|8u;
  if(gh_actor_motion_registered_em0a_fall(&s->b)){
   const size_t row=p[0x2f6]<=1?0xb4c:0xb54;
   if(s->motion.bytes==s->b.resource&&s->sequence_valid&&

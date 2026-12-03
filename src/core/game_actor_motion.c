@@ -152,6 +152,18 @@ int gh_actor_motion_registered_em0a_resource(const gh_actor_motion_bindings *b)
  return !rd(p+0x6f0)&&!rd(p+0x700)&&!rd(p+0x704);
 }
 
+int gh_actor_motion_registered_em0a_wall_clip(const gh_actor_motion_bindings *b,size_t motion,size_t sequence)
+{
+ if(!b||!b->work||b->work->room!=0x100||!b->model||
+    !b->model->root.bytes||b->model->root.size<0x17c4)return 0;
+ const uint8_t *p=b->model->root.bytes;
+ if(half(p+0x2f4)!=0x0401||p[0x2f6]<2||p[0x2f6]>5||p[0x2f7]>1||
+    !half(p+0x54a)||rd(p+0x17b4)!=80||!gh_actor_motion_registered_em0a_resource(b))return 0;
+ static const size_t rows[2][2]={{0x578,0x59c},{0x584,0x5a8}};
+ const size_t row=rows[p[0x2f6]>=4][p[0x2f7]];
+ return motion==rd(b->resource+row)&&sequence==rd(b->resource+row+4);
+}
+
 int gh_actor_motion_bound_em0a_standing_death(const gh_actor_motion *motion)
 {
  if(!motion||!gh_actor_motion_registered_em0a_resource(&motion->b))return 0;
@@ -353,7 +365,9 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  const int turn=registered_em27_turn(b,motion,candidate,start,blend,flags);
  const int counter=registered_default_counter_motion(b,motion,candidate,start,blend,flags);
  const int rear=r102_registered_rear_motion(b,motion,candidate,start,blend,flags);
- return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn||counter||rear)?2u:0u)))&&
+ const int wall=flags==2&&!start&&blend==3&&gh_actor_motion_registered_em0a_wall_clip(b,motion,candidate)&&
+    b->model->root.bytes[0x17c3];
+ return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn||counter||rear||wall)?2u:0u)))&&
     (!start||gh_actor_motion_seek_start_for_motion(b,motion,candidate,start,blend,flags))&&(!flags||blend||leap);
 }
 
