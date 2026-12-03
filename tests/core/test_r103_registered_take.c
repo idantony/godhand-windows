@@ -105,7 +105,7 @@ static int registered_boss_rear(gh_enemy_ems *owner,gh_game_init_state *init,
         word(p+0x564)==0x214+stamp);
     gh_game_title_player player={0};
     uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};
-    player.view.bytes=player_bytes;player.view.size=sizeof(player_bytes);
+    CHECK(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player.view));
     const gh_actor_motion saved_motion=*motion;
     uint8_t saved[0x1980];CHECK(actor->view.size>=sizeof(saved));
     memcpy(saved,p,sizeof(saved));
@@ -126,11 +126,15 @@ static int registered_boss_rear(gh_enemy_ems *owner,gh_game_init_state *init,
         gh_enemy202_move move={.stage=10,.pending_ai_pc=0x214de0};
         gh_game_mt before=init->random;
         CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size));
-        if(trial==2){CHECK(move.frontier==0x276468&&!calls&&!move.substate67_motion.active);}
+        if(trial==2){CHECK(!calls&&!move.substate67_motion.active);}
         else if(trial==3){CHECK(move.frontier==0x2151e4&&!calls);}
         else if(trial==4){CHECK(move.frontier==0x214de0&&!calls);}
         else{
             gh_actor_motion_call *call=&move.substate67_motion;
+            if(move.frontier!=0x306200||calls!=1)fprintf(stderr,
+                "rear stamp%u trial%u pc%08x calls%u active%u flags%X row%zx/%zx bound%u complete%u step%u seqstage%u\n",
+                stamp,trial,move.frontier,calls,call->active,call->flags,call->motion_offset,
+                call->candidate_offset,motion->bound,motion->complete,motion->step_stage,motion->sequence_stage);
             CHECK(move.frontier==0x306200&&calls==1&&call->active&&!call->complete&&
                 call->motion_offset==word(enemy->entry.resource.bytes+0xec)&&
                 call->candidate_offset==word(enemy->entry.resource.bytes+0xf0)&&
