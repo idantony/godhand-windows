@@ -14,6 +14,7 @@
 #include "../core/game_effects_trans.h"
 #include "model_raster_bounds.h"
 #include "d3d11_adapter.h"
+#include "model_readback_audit.h"
 template<class T>struct Owned{T*p=nullptr;~Owned(){if(p)p->Release();}T**out(){return &p;}Owned()=default;Owned(const Owned&)=delete;};
 struct Material{uint64_t identity;unsigned width,height;Owned<ID3D11Texture2D> image;Owned<ID3D11ShaderResourceView> view;};
 struct Vertex{int32_t xyzd[4];float stq[4];uint32_t rgba[4];};
@@ -22,6 +23,7 @@ struct Parameters{uint32_t surface[4],state[4],blend[4],texture[4],raster[4];};
 static_assert(sizeof(Parameters)==80,"shader constant buffer");
 struct gh_model_renderer{
  unsigned width,height;DWORD thread;bool begun=false;
+ ModelReadbackAudit audit;
  Owned<ID3D11Device> device;Owned<ID3D11DeviceContext> context;Owned<ID3D11ComputeShader> shader;
  Owned<ID3D11Buffer> parameters;Owned<ID3D11Texture2D> color,depth,color_readback,depth_readback;
  Owned<ID3D11UnorderedAccessView> color_target,depth_target;
@@ -168,7 +170,7 @@ extern "C" gh_model_gpu_error gh_model_renderer_upload(gh_model_renderer*r,const
 extern "C" gh_model_gpu_error gh_model_renderer_begin(gh_model_renderer*r,uint32_t rgb,uint32_t z){
  if(!r||r->thread!=GetCurrentThreadId())return GH_MODEL_GPU_ARGUMENT;if(z>65535)return GH_MODEL_GPU_UNSUPPORTED;
  UINT color[4]={rgb&255,(rgb>>8)&255,(rgb>>16)&255,0},depth[4]={z,0,0,0};
- r->context.p->ClearUnorderedAccessViewUint(r->color_target.p,color);r->context.p->ClearUnorderedAccessViewUint(r->depth_target.p,depth);r->begun=true;return GH_MODEL_GPU_OK;
+ r->context.p->ClearUnorderedAccessViewUint(r->color_target.p,color);r->context.p->ClearUnorderedAccessViewUint(r->depth_target.p,depth);r->begun=true;r->audit.write(true,true);return GH_MODEL_GPU_OK;
 }
 static gh_model_gpu_error structured(gh_model_renderer*r,const void*data,UINT stride,UINT count,Owned<ID3D11Buffer>&buffer,Owned<ID3D11ShaderResourceView>&view){
  D3D11_BUFFER_DESC bd={};bd.ByteWidth=stride*count;bd.Usage=D3D11_USAGE_IMMUTABLE;bd.BindFlags=D3D11_BIND_SHADER_RESOURCE;bd.MiscFlags=D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;bd.StructureByteStride=stride;
@@ -245,6 +247,7 @@ static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_
  r->context.p->UpdateSubresource(r->parameters.p,0,nullptr,&p,0,0);ID3D11Buffer*constant=r->parameters.p;ID3D11ShaderResourceView*views[]={m.view.p,vv.p,iv.p};ID3D11UnorderedAccessView*targets[]={r->color_target.p,r->depth_target.p};
  r->context.p->CSSetShader(r->shader.p,nullptr,0);r->context.p->CSSetConstantBuffers(0,1,&constant);r->context.p->CSSetShaderResources(0,3,views);r->context.p->CSSetUnorderedAccessViews(0,2,targets,nullptr);
  r->context.p->Dispatch((raster.width+7)/8,(raster.height+7)/8,1);
+ r->audit.write(true,true); // Conservative: dispatch may write either UAV, regardless of masks.
  ID3D11ShaderResourceView*emptyViews[3]={};ID3D11UnorderedAccessView*emptyTargets[2]={};r->context.p->CSSetShaderResources(0,3,emptyViews);r->context.p->CSSetUnorderedAccessViews(0,2,emptyTargets,nullptr);return GH_MODEL_GPU_OK;
 }
 extern "C" gh_model_gpu_error gh_model_renderer_draw(gh_model_renderer*r,const gh_model_draw_state*s,uint32_t texture,
@@ -346,6 +349,12 @@ extern "C" gh_model_gpu_error gh_model_renderer_readback(gh_model_renderer*r,uin
  for(unsigned y=0;y<r->height;y++)std::memcpy(rgba+(size_t)y*r->width*4,(const uint8_t*)map.pData+(size_t)y*map.RowPitch,r->width*4);r->context.p->Unmap(r->color_readback.p,0);
  if(z){r->context.p->CopyResource(r->depth_readback.p,r->depth.p);GPU(r->context.p->Map(r->depth_readback.p,0,D3D11_MAP_READ,0,&map));
   for(unsigned y=0;y<r->height;y++)std::memcpy(z+(size_t)y*r->width,(const uint8_t*)map.pData+(size_t)y*map.RowPitch,r->width*4);r->context.p->Unmap(r->depth_readback.p,0);}
+ if(r->audit.active()){
+ auto &a=r->audit;size_t n=(size_t)r->width*r->height*4;
+ bool same_color=a.repeat(rgba,n,false),same_depth=z?a.repeat(z,n,true):false;
+ std::fprintf(stderr,"NATIVE_MODEL_READBACK_AUDIT {\"tick\":%llu,\"frame\":%llu,\"ordinal\":%llu,\"site\":\"%s\",\"pc\":%u,\"kind\":%u,\"source\":%u,\"destination\":%u,\"width\":%u,\"height\":%u,\"color_bytes\":%llu,\"depth_bytes\":%llu,\"color_generation\":%llu,\"depth_generation\":%llu,\"color_fnv1a64\":\"%016llx\",\"depth_fnv1a64\":\"%016llx\",\"exact_same_frame_color_repeat\":%s,\"exact_same_frame_depth_repeat\":%s}\n",
+ (unsigned long long)a.tick,(unsigned long long)a.frame,(unsigned long long)++a.ordinal,a.site,a.pc,a.kind,a.source,a.destination,r->width,r->height,(unsigned long long)n,(unsigned long long)(z?n:0),(unsigned long long)a.color,(unsigned long long)a.depth,(unsigned long long)a.hash(rgba,n),(unsigned long long)(z?a.hash(z,n):0),same_color?"true":"false",same_depth?"true":"false");
+ }
  return GH_MODEL_GPU_OK;
 }
 
@@ -362,6 +371,7 @@ extern "C" gh_model_gpu_error gh_model_renderer_replace_color(
     // draw() unbinds its UAVs. The immediate context orders the upload after
     // previous draws and before subsequent dispatches on the same texture.
     renderer->context.p->UpdateSubresource(renderer->color.p, 0, nullptr, rgba, row_bytes, 0);
+    renderer->audit.write(true,false);
     GPU(renderer->device.p->GetDeviceRemovedReason());
     return GH_MODEL_GPU_OK;
 }
@@ -380,7 +390,15 @@ extern "C" gh_model_gpu_error gh_model_renderer_replace_surface(
 
     const UINT row_bytes = renderer->width * 4u;
     renderer->context.p->UpdateSubresource(renderer->color.p, 0, nullptr, rgba, row_bytes, 0);
+    renderer->audit.write(true,false);
     renderer->context.p->UpdateSubresource(renderer->depth.p, 0, nullptr, depth, row_bytes, 0);
+    renderer->audit.write(false,true);
     GPU(renderer->device.p->GetDeviceRemovedReason());
     return GH_MODEL_GPU_OK;
+}
+
+extern "C" void gh_model_renderer_audit_context(gh_model_renderer *r,uint64_t tick,uint64_t frame,const char *site,uint32_t pc,uint32_t kind,uint32_t source,uint32_t destination){
+ if(!r||r->thread!=GetCurrentThreadId())return;
+ static const bool enabled=[](){char value[4]={};return GetEnvironmentVariableA("GODHAND_TRACE_MODEL_READBACK",value,sizeof(value))==1&&value[0]=='1';}();
+ if(!enabled)return;auto &a=r->audit;a.enabled=true;a.tick=tick;a.frame=frame;a.site=site;a.pc=pc;a.kind=kind;a.source=source;a.destination=destination;
 }

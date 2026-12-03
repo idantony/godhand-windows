@@ -441,6 +441,7 @@ static gh_id_error consume_scene_warp(NativeApp &app,const gh_effect_trans_packe
         post.initialize(x,y);
         post.warp_capture.resize(256*448*4);
         auto &scene=post.pixels[0];
+        gh_model_renderer_audit_context(app.world_renderer,app.snapshot.ticks,app.snapshot.scene_frame_serial,"scene-capture",packet.original_callee,(uint32_t)packet.kind,(uint32_t)packet.source,(uint32_t)packet.destination);
         app.world_gpu_error=app.timing.measure(ordered?NativeStageTiming::OrderedReadback:NativeStageTiming::EffectReadback,[&]{
             return gh_model_renderer_readback(app.world_renderer,scene.data(),scene.size(),nullptr,0);});
         if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
@@ -660,6 +661,7 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
            (p.destination&&!(post.cleared&(1u<<p.destination))))return GH_ID_UNSUPPORTED;
         if(p.source==GH_EFFECT_SURFACE_SCENE_COLOR||p.destination==GH_EFFECT_SURFACE_SCENE_COLOR){
             auto &scene=post.pixels[0];
+            gh_model_renderer_audit_context(app.world_renderer,app.snapshot.ticks,app.snapshot.scene_frame_serial,"postprocess",p.original_callee,(uint32_t)p.kind,(uint32_t)p.source,(uint32_t)p.destination);
             app.world_gpu_error=app.timing.measure(ordered?NativeStageTiming::OrderedReadback:NativeStageTiming::EffectReadback,[&]{
                 return gh_model_renderer_readback(app.world_renderer,scene.data(),scene.size(),nullptr,0);});
             if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
@@ -700,6 +702,7 @@ static gh_id_error draw_ordered_marker(void *opaque,size_t index,uint8_t *rgba,s
     PostFrame post;
     auto error=consume_effect(app,packet,sampler,post,draw.x,draw.y,0,true);
     if(error!=GH_ID_OK)return error;
+    gh_model_renderer_audit_context(app.world_renderer,app.snapshot.ticks,app.snapshot.scene_frame_serial,"ordered-final",packet.original_callee,(uint32_t)packet.kind,(uint32_t)packet.source,(uint32_t)packet.destination);
     app.world_gpu_error=app.timing.measure(NativeStageTiming::OrderedReadback,[&]{
         return gh_model_renderer_readback(app.world_renderer,rgba,bytes,depth,depth_count);});
     if(app.world_gpu_error!=GH_MODEL_GPU_OK){
@@ -929,6 +932,7 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
         }
         app.world_pixels.resize(512*448*4);
         if(message_depth||fade_depth||!ordered_markers.empty())world_depth.resize(512*448);
+        gh_model_renderer_audit_context(app.world_renderer,app.snapshot.ticks,app.snapshot.scene_frame_serial,"world-final",0,0,0,0);
         app.world_gpu_error=app.timing.measure(NativeStageTiming::WorldReadback,[&]{return
             gh_model_renderer_readback(app.world_renderer,app.world_pixels.data(),app.world_pixels.size(),
                 world_depth.empty()?nullptr:world_depth.data(),world_depth.size());});

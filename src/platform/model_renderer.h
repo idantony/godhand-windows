@@ -63,6 +63,8 @@ gh_model_gpu_error gh_model_renderer_draw_trail(gh_model_renderer *,const gh_mod
  uint32_t texture,const gh_static_gs_vertex *,size_t vertex_count,const uint32_t *indices);
 /* Packed RGBA8 in top-to-bottom row order. Pass NULL and zero for color-only readback. */
 gh_model_gpu_error gh_model_renderer_readback(gh_model_renderer *,uint8_t *rgba,size_t rgba_bytes,uint32_t *z,size_t z_count);
+/* Opt-in bounded observational audit; never skips GPU work. site must have static lifetime. */
+void gh_model_renderer_audit_context(gh_model_renderer *,uint64_t tick,uint64_t frame,const char *site,uint32_t pc,uint32_t kind,uint32_t source,uint32_t destination);
 /* Replace the active scene color with a complete packed RGBA8 image. All
  * four channels are raw bytes, including GS alpha. Subsequent draws use the
  * existing color UAV, depth, and cached material handles. Call after begin
