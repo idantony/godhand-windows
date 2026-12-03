@@ -17,6 +17,9 @@ SPEC.loader.exec_module(cpu)
 DRAW_SPEC = importlib.util.spec_from_file_location('device_draw_skip', Path(__file__).with_name('qa_draw_skip.py'))
 draw_skip = importlib.util.module_from_spec(DRAW_SPEC)
 DRAW_SPEC.loader.exec_module(draw_skip)
+CAPTURE_SPEC = importlib.util.spec_from_file_location('device_capture_scenes',Path(__file__).with_name('qa_capture_scenes.py'))
+capture_scenes_module = importlib.util.module_from_spec(CAPTURE_SPEC)
+CAPTURE_SPEC.loader.exec_module(capture_scenes_module)
 ERROR_FIELDS = ("renderer_error", "world_gpu_error", "effect_post_error", "window_error")
 
 
@@ -111,7 +114,7 @@ def verify_trace(reference, device, tape, first, last):
                 ready_events=ready_events, world_captures=world_captures, capture_sizes=capture_sizes)
 
 
-def verify_device_outputs(trial, result, hold, room, capture_frame=None, capture_count=1, stem="screen"):
+def verify_device_outputs(trial, result, hold, room, capture_frame=None, capture_count=1, stem="screen", *, capture_scenes=None):
     events = result["ready_events"]
     if hold is None:
         checked(not events, "manual title hold is forbidden in measured timing mode")
@@ -120,7 +123,7 @@ def verify_device_outputs(trial, result, hold, room, capture_frame=None, capture
         for i, (tick, exposed, target, destination) in enumerate(events):
             checked(target == hold and destination == room and (i == 0 or events[i - 1][0] < tick) and
                     (tick == hold if exposed else tick < hold), "inconsistent real title-ready sequence")
-    serials = list(range(capture_frame, capture_frame + capture_count)) if capture_frame is not None else []
+    serials = capture_scenes_module.validate(capture_scenes) if capture_scenes is not None else (list(range(capture_frame, capture_frame + capture_count)) if capture_frame is not None else [])
     checked(result["captured_presentations"] == serials, "device did not present the requested captures")
     checked(result["capture_sizes"] == [(serial, 512, 448) for serial in serials], "capture dimensions or scene differ")
     captures = result["world_captures"]
@@ -187,8 +190,13 @@ def verify_cpu_receipt(path, launch, device_report, snapshot=None):
 
 
 def run(args):
+    capture_scenes = capture_scenes_module.validate(getattr(args,'capture_scenes',None))
+    if capture_scenes is not None:
+        checked(args.capture_frame is None and getattr(args,'capture_count',None) is None,
+                'capture scenes cannot mix a capture frame/count')
+    capture_count = len(capture_scenes) if capture_scenes is not None else (1 if getattr(args,'capture_count',None) is None else args.capture_count)
     checked(math.isfinite(args.idle_timeout) and args.idle_timeout > 0, "positive finite idle timeout required")
-    checked(1 <= args.capture_count <= 120 and (args.capture_frame is not None or args.capture_count == 1),
+    checked(1 <= capture_count <= 120 and (capture_scenes is not None or args.capture_frame is not None or capture_count == 1),
             "capture count requires a valid capture frame")
     ref = args.reference.resolve()
     proof = read(ref / "verification.json")
@@ -201,8 +209,9 @@ def run(args):
     checked(1 <= args.from_tick <= last and proof["applied_samples"] == last and
             proof["exit"] in (3, 4), "invalid reference range or exit")
     measured = getattr(args, "match_movie_polls", False)
+    checked(capture_scenes is None or measured,'sparse scenes require measured timing and zero scene offset')
     skip_interval = draw_skip.validate(getattr(args, 'skip_draw_ticks', None), last,
-        measured=measured, first_tick=args.from_tick, capture=args.capture_frame is not None)
+        measured=measured, first_tick=args.from_tick, capture=args.capture_frame is not None or capture_scenes is not None)
     media_path = getattr(args, "media_manifest", None) or getattr(args, "device_launch", None)
     checked(media_path is not None, "media manifest or legacy device launch required")
     checked(not getattr(args, "media_manifest", None) or measured,
@@ -250,10 +259,12 @@ def run(args):
            "--trace-native-input"]
     if not measured:
         cmd.extend(["--qa-hold-title-audio-ready", str(hold), hex(room)])
-    if args.capture_frame is not None:
-        checked(args.capture_frame > 0 and 1 <= args.capture_count <= 120, "invalid capture range")
+    if capture_scenes is not None:
+        cmd.extend(['--qa-capture',str(trial/'screen.rgba'),'--qa-capture-scenes',','.join(map(str,capture_scenes))])
+    elif args.capture_frame is not None:
+        checked(args.capture_frame > 0 and 1 <= capture_count <= 120, "invalid capture range")
         cmd.extend(["--qa-capture", str(trial / "screen.rgba"), "--qa-capture-frame",
-                    str(args.capture_frame), "--qa-capture-count", str(args.capture_count)])
+                    str(args.capture_frame), "--qa-capture-count", str(capture_count)])
     if skip_interval:
         cmd.extend(['--qa-skip-draw-ticks', *map(str, skip_interval)])
     recorded = dict(argv=cmd, exe_sha256=receipt["executable_sha256"],
@@ -261,7 +272,16 @@ def run(args):
           tape_sha256=launch["tape_sha256"], profile_before=cards, cpu_reference=str(ref),
           build_receipt_sha256=cpu.digest(args.receipt), media_manifest_sha256=cpu.digest(media_path),
           timing_mode="measured-cpu" if measured else "legacy-title-hold", **source_proof)
+    if capture_scenes is not None:
+        recorded['capture_scenes'] = capture_scenes
     baseline = cpu.watch.Baseline(ref / "stderr.log", args.from_tick, last, ignore_scene=not measured, raw_from_index=0)
+    if capture_scenes is not None:
+        tick_by_scene = {}
+        for tick,row in sorted(baseline.states.items()):
+            tick_by_scene.setdefault(row[0]['scene'],tick)
+        checked(all(scene in tick_by_scene for scene in capture_scenes),'requested sparse scene is outside the verified CPU range')
+        checked(not skip_interval or all(tick_by_scene[scene]>=skip_interval[1] for scene in capture_scenes),
+                'draw-skip sparse captures must all be in the actually resumed tail')
     env = {k: v for k, v in os.environ.items() if not k.startswith("GODHAND_QA_")}
     sound_exit_metadata = cpu.sound_exit_schedule.prepare(
         ref, trial, launch, env, through_tick=last, extend=False)
@@ -301,13 +321,15 @@ def run(args):
                 "device Movie0 reads differ from CPU measurements")
         checked(cpu.digest(trial / "movie0-polls.txt") == recorded["movie_poll_schedule_sha256"],
                 "movie schedule changed during replay")
+    if capture_scenes is not None:
+        result['capture_scenes'] = capture_scenes
     if skip_interval:
         draw_lines = stderr.read_text(encoding='utf-8').splitlines()
         # Distinguish isolated host nonpublication using independent state/Present counters.
         # Missing QA_DRAW_PRESENT alone is never sufficient evidence.
         result['draw_skip'] = draw_skip.verify(draw_lines, skip_interval, last, summary['scene_frames_presented'])
         result['tail_capture_presentations'] = draw_skip.verify_captures(draw_lines, result['draw_skip'],
-            result['captured_presentations'])
+            result['captured_presentations'],requested_scenes=capture_scenes)
     observed_inventory = result["inventory"]
     reference_inventory = proof["inventory"]
     # Older CPU recordings lack some optional observations. Require a match
@@ -320,7 +342,7 @@ def run(args):
     checked(comparable_inventory == reference_inventory, "inventory coverage or amounts differ")
     checked(cards == cpu.card_files(copied) == cpu.card_files(profile) and
             cpu.digest(pad) == launch["tape_sha256"], "profile or tape changed during replay")
-    images = verify_device_outputs(trial, result, hold, room, args.capture_frame, args.capture_count)
+    images = verify_device_outputs(trial, result, hold, room, args.capture_frame, capture_count,capture_scenes=capture_scenes)
     result.update(status="verified-device-tail-replay" if skip_interval else "verified-device-replay", exit=child.returncode, scene_frames_presented=summary["scene_frames_presented"],
                   renderer_errors={k: summary[k] for k in ERROR_FIELDS}, profile_files_unchanged=len(cards),
                   trace_sha256=cpu.digest(stderr), cpu_trace_sha256=proof["trace_sha256"],
@@ -346,7 +368,8 @@ if __name__ == "__main__":
     cli.add_argument("--from-tick", required=True, type=int, help="first gameplay state to compare; all inputs are checked")
     cli.add_argument("--idle-timeout", type=float, default=90)
     cli.add_argument("--capture-frame", type=int)
-    cli.add_argument("--capture-count", type=int, default=1)
+    cli.add_argument("--capture-count", type=int, default=None)
+    cli.add_argument("--capture-scenes", nargs="+", type=int, help="measured replay: strictly increasing exact scene serials; exclusive with frame/count")
     cli.add_argument('--skip-draw-ticks', nargs=2, type=int, metavar=('FIRST','END_EXCLUSIVE'),
                      help='experimental measured QA only: omit middle drawing, retain16 drawn tail ticks')
     args = cli.parse_args()

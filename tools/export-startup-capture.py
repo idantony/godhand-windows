@@ -57,11 +57,14 @@ def late_replay_capture(proof, directory, layer, scene):
 
 
 def device_replay_capture(proof, directory, layer, scene):
-    presented = proof["captured_presentations"]
-    if (not isinstance(presented, list) or not presented or
-            any(type(serial) is not int or serial <= 0 or serial != presented[0] + i
-                for i, serial in enumerate(presented))):
-        raise ValueError("No consecutive presented device captures")
+    spec=importlib.util.spec_from_file_location('export_capture_scenes',Path(__file__).with_name('qa_capture_scenes.py'))
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    presented=module.presented(proof)
+    if proof.get('capture_scenes') is not None:
+        trace=(directory/'stderr.log').read_bytes()
+        if hashlib.sha256(trace).hexdigest()!=proof.get('trace_sha256'):
+            raise ValueError('sparse capture trace differs from receipt')
+        module.verify_evidence(trace.decode('utf-8').splitlines(),presented)
     base = proof.get("capture_basename", "screen")
     if not isinstance(base, str) or base in ("", ".", "..") or any(c in base for c in ("/", "\\", ":", "\x00")):
         raise ValueError("Invalid capture basename")
@@ -102,7 +105,7 @@ def verify_tail_receipt(proof, directory):
                              proof['terminal']['tick'], proof['scene_frames_presented'])
     if observed != draw:
         raise ValueError('tail draw summary differs from actual Present records')
-    captures = module.verify_captures(lines, observed, proof['captured_presentations'])
+    captures = module.verify_captures(lines, observed, proof['captured_presentations'],requested_scenes=proof.get('capture_scenes'))
     if (proof.get('status') == 'verified-device-tail-replay' or 'tail_capture_presentations' in proof):
         if proof.get('tail_capture_presentations') != captures:
             raise ValueError('tail captures differ from actual resumed Present records')

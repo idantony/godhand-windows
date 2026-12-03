@@ -112,10 +112,17 @@ def verify(lines, interval, cap, presented_count):
     return result
 
 
-def verify_captures(lines, draw, serials):
+def verify_captures(lines, draw, serials, *, requested_scenes=None):
     """Match captured scene serials to actual resumed Present records, never infer ticks."""
+    if requested_scenes is not None:
+        import importlib.util
+        from pathlib import Path
+        spec=importlib.util.spec_from_file_location('draw_capture_scenes',Path(__file__).with_name('qa_capture_scenes.py'))
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        if serials != module.validate(requested_scenes):
+            raise ValueError('captured tail differs from requested sparse scenes')
     if (not serials or any(type(s) is not int or s <= 0 for s in serials)
-            or any(b != a+1 for a,b in zip(serials,serials[1:]))):
+            or any((b <= a if requested_scenes is not None else b != a+1) for a,b in zip(serials,serials[1:]))):
         raise ValueError('tail replay needs consecutive captured scene serials')
     actual = [json.loads(line.split(' ',1)[1]) for line in lines if line.startswith('QA_DRAW_PRESENT ')]
     first = draw['first_after']

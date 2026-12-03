@@ -6,6 +6,7 @@
 #include "platform/startup_qa_game_over.h"
 #include "platform/startup_qa_title_audio_hold.h"
 #include "platform/startup_qa_draw_skip.h"
+#include "platform/startup_qa_capture_scenes.h"
 #include "platform/startup_qa_r100_pad_tape.h"
 #include "platform/startup_qa_r102_walk.h"
 #include "platform/startup_qa_r102_punch.h"
@@ -1004,6 +1005,7 @@ static void usage()
 #ifdef GH_NATIVE_STARTUP_QA
     std::fprintf(stderr,"       --qa-game-over-retry --qa-capture FILE [--qa-r003-controlled | --qa-r102-capture]\n");
     std::fprintf(stderr,"       --qa-r102-walk [--qa-load] --qa-capture FILE [--qa-capture-count 36]\n");
+    std::fprintf(stderr,"       --qa-load --qa-raw-r200-tape FILE --qa-capture FILE --qa-capture-scenes SCENE,SCENE,...\n");
     std::fprintf(stderr,"       --qa-r102-punch [--qa-load] --qa-capture FILE --qa-capture-count 32\n");
     std::fprintf(stderr,"       --qa-load --qa-raw-r200-tape TAPE  replay bounded physical samples; trace packet state/RNG\n");
     std::fprintf(stderr,"       --qa-hold-title-audio-ready TICK ROOM  QA-only: delay exposing actual title-exit audio completion; ROOM decimal or 0xHEX\n");
@@ -1158,7 +1160,7 @@ static int run_native_application(int argc,char **argv)
     bool show=false,muted=false,prefix=false,trace_native_input=false;uint64_t max_ticks=0;
 #ifdef GH_NATIVE_STARTUP_QA
     QAPeripheralInput qa_peripheral;
-    QADrawSkip qa_draw_skip;
+    QADrawSkip qa_draw_skip;QACaptureScenes qa_capture_scenes;bool qa_capture_range_explicit=false;
     bool qa_confirm=false,qa_new_game=false,qa_load=false;unsigned qa_captured=0,qa_capture_count=1;gh_native_input qa_input={};
     bool qa_r003=false,qa_r102=false;
     uint64_t qa_r102_first=0,qa_r102_last=0,qa_r102_frames=0;
@@ -1238,8 +1240,10 @@ static int run_native_application(int argc,char **argv)
             }
         }
         else if(!std::strcmp(argv[i],"--qa-capture")&&i+1<argc)qa_capture=argv[++i];
-        else if(!std::strcmp(argv[i],"--qa-capture-frame")&&i+1<argc)qa_capture_frame=std::strtoull(argv[++i],nullptr,10);
+        else if(!std::strcmp(argv[i],"--qa-capture-frame")&&i+1<argc){qa_capture_range_explicit=true;qa_capture_frame=std::strtoull(argv[++i],nullptr,10);}
+        else if(!std::strcmp(argv[i],"--qa-capture-scenes")&&i+1<argc){if(!qa_capture_scenes.parse(argv[++i])){usage();return 2;}}
         else if(!std::strcmp(argv[i],"--qa-capture-count")&&i+1<argc){
+            qa_capture_range_explicit=true;
             char *end=nullptr;
             const auto value=std::strtoull(argv[++i],&end,10);
             if(!value||value>qa_max_capture_count||!end||*end){usage();return 2;}
@@ -1274,6 +1278,12 @@ static int run_native_application(int argc,char **argv)
         return 2;
     }
     if(qa_load&&(qa_new_game||prefix)){std::fprintf(stderr,"QA load requires the full title flow and a separate profile.\n");return 2;}
+    if(qa_capture_scenes.enabled){
+        if(qa_capture_range_explicit||!qa_capture||!qa_raw_tape_path||!qa_load||qa_r003||qa_r102||qa_retry.enabled||qa_pad_tape_path||qa_control.mode||qa_repeat_square.enabled){
+            std::fprintf(stderr,"Sparse scene capture requires raw load replay and cannot mix a capture range or scripted probe.\n");return 2;
+        }
+        qa_capture_count=static_cast<unsigned>(qa_capture_scenes.scenes.size());
+    }
     if(qa_r102&&(prefix||qa_control.mode||qa_repeat_square.enabled||!qa_capture)){
         std::fprintf(stderr,"R102 QA requires a capture path and its own gameplay input.\n");return 2;
     }
@@ -1501,9 +1511,10 @@ static int run_native_application(int argc,char **argv)
                     }
                     qa_control.presented(app.prepared_scene_serial);
                     qa_repeat_square.presented(app.prepared_scene_serial);
-                    if(app.prepared_scene_serial>=qa_capture_frame&&app.prepared_scene_serial<=qa_last_capture_scene){
+                    if(qa_capture_scenes.enabled?(qa_last_capture_scene&&qa_last_capture_scene==app.prepared_scene_serial):
+                       app.prepared_scene_serial>=qa_capture_frame&&app.prepared_scene_serial<=qa_last_capture_scene){
                         std::fprintf(stderr,"QA_CAPTURE_PRESENTED %llu\n",(unsigned long long)app.prepared_scene_serial);
-                        if(max_ticks&&app.snapshot.ticks>=max_ticks){result=3;break;}
+                        if(max_ticks&&app.snapshot.ticks>=max_ticks){result=qa_capture_scenes.enabled&&qa_captured!=qa_capture_count?5:3;break;}
                     }
                     if(qa_r102_walk.complete){result=0;break;}
                     if(qa_r102_punch.applies(app.snapshot)&&qa_r102_punch.press_room_frame&&
@@ -1628,9 +1639,13 @@ static int run_native_application(int argc,char **argv)
                     app.snapshot.event_cut==1&&app.snapshot.event_cut_frame>=8.0f;
                 const bool r102_scene=(qa_r003_handoff||qa_load)&&app.snapshot.current_room==0x102&&app.snapshot.game_state==4;
                 const bool capture_due=!qa_r102_punch.enabled||qa_r102_punch.press_room_frame;
-                if(qa_capture&&capture_due&&qa_captured<qa_capture_count&&app.snapshot.scene_frame_serial>=qa_capture_frame&&
+                if(qa_capture_scenes.missed(app.snapshot.scene_frame_serial,qa_captured)){
+                    std::fprintf(stderr,"Sparse capture scene was not drawn at its exact publication.\n");result=5;break;
+                }
+                if(qa_capture&&capture_due&&qa_captured<qa_capture_count&&
+                   (qa_capture_scenes.enabled?qa_capture_scenes.due(app.snapshot.scene_frame_serial,qa_captured):app.snapshot.scene_frame_serial>=qa_capture_frame)&&
                    (qa_r102?r102_scene:!qa_r003||controlled_scene)){
-                    if(qa_capture_count>1&&app.world_pixels.empty()){
+                    if((qa_capture_count>1||qa_capture_scenes.enabled)&&app.world_pixels.empty()){
                         std::fprintf(stderr,"QA capture range requires the matching pre-UI world frame\n");break;
                     }
                     const std::string path=qa_capture_path(qa_capture,qa_captured,app.snapshot.scene_frame_serial);
@@ -1662,6 +1677,9 @@ static int run_native_application(int argc,char **argv)
                 // further replay input or scheduler update.
                 if(app.display_pending&&app.pending_scene&&qa_last_capture_scene&&
                    qa_last_capture_scene==app.prepared_scene_serial)continue;
+                if(qa_capture_scenes.enabled&&qa_captured!=qa_capture_count){
+                    std::fprintf(stderr,"Sparse capture plan incomplete at tick cap.\n");result=5;break;
+                }
 #endif
                 result=3;break;
             }

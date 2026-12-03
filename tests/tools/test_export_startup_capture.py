@@ -148,5 +148,37 @@ class StartupCaptureTests(unittest.TestCase):
         self.load_receipt(proof)
         with self.assertRaises(ValueError):TOOL['export'](self.receipt,self.output,'composite',620)
 
+    def sparse_receipt(self):
+        proof=self.tail_receipt();proof['capture_scenes']=[610,621];proof['captured_presentations']=[610,621]
+        _,sha=self.raw_frame('screen.scene-621.rgba',(70,80,90,255));proof['capture_files']['screen.scene-621.rgba']=sha
+        module=run_path(str(ROOT/'tools/qa_draw_skip.py'));lines=(self.directory/'stderr.log').read_text().splitlines()
+        for scene in [610,621]:
+            lines += ['QA_WORLD_CAPTURE '+json.dumps(dict(scene_serial=scene,world_bytes=512*448*4,presentation_tracking=True)),f'QA scene capture: frame{scene}, 512x448 rawRGBA',f'QA_CAPTURE_PRESENTED {scene}']
+        trace=('\n'.join(lines)+'\n').encode();(self.directory/'stderr.log').write_bytes(trace);proof['trace_sha256']=hashlib.sha256(trace).hexdigest()
+        proof['tail_capture_presentations']=module['verify_captures'](lines,proof['draw_skip'],[610,621],requested_scenes=[610,621])
+        return proof
+    def test_sparse_export_maps_each_actual_present_and_hash(self):
+        proof=self.sparse_receipt();self.load_receipt(proof)
+        self.assertEqual(TOOL['export'](self.receipt,self.output,'composite',610)[0],610)
+        self.assertEqual(TOOL['export'](self.receipt,self.directory/'second.png','composite',621)[0],621)
+        (self.directory/'screen.scene-621.rgba').write_bytes(b'changed')
+        with self.assertRaises(ValueError):TOOL['export'](self.receipt,self.output,'composite',621)
+    def test_sparse_plan_required_and_cannot_relabel_actual_presentations(self):
+        for kind in ['missing','different','reverse']:
+            proof=self.sparse_receipt()
+            if kind=='missing':proof.pop('capture_scenes')
+            elif kind=='different':proof['capture_scenes']=[610,620]
+            else:proof['capture_scenes']=[621,610];proof['captured_presentations']=[621,610]
+            self.load_receipt(proof)
+            with self.assertRaises(ValueError):TOOL['export'](self.receipt,self.output,'composite',621)
+
+    def test_sparse_full_replay_requires_real_capture_protocol_even_with_rehashed_trace(self):
+        proof=self.sparse_receipt();proof['status']='verified-device-replay';proof.pop('draw_skip');proof.pop('tail_capture_presentations')
+        self.load_receipt(proof)
+        self.assertEqual(TOOL['export'](self.receipt,self.output,'composite',621)[0],621)
+        trace=(self.directory/'stderr.log').read_bytes().replace(b'QA_CAPTURE_PRESENTED 621\n',b'')
+        (self.directory/'stderr.log').write_bytes(trace);proof['trace_sha256']=hashlib.sha256(trace).hexdigest();self.load_receipt(proof)
+        with self.assertRaises(ValueError):TOOL['export'](self.receipt,self.directory/'bad.png','composite',621)
+
 if __name__ == "__main__":
     unittest.main()

@@ -599,5 +599,40 @@ class DeviceCaseTests(unittest.TestCase):
         self.assertEqual(self.spawned, [])
 
 
+    def sparse_case(self):
+        self.measured_case();self.args.capture_frame=None;self.args.capture_count=None;self.args.capture_scenes=[11,13]
+        lines=[line for line in self.output_trace.splitlines(True) if not line.startswith(('QA_WORLD_CAPTURE ','QA scene capture:','QA_CAPTURE_PRESENTED '))]
+        self.output_trace=''.join(lines)
+        for tick,scene in [(1,11),(3,13)]:
+            marker=record('QA_R101_RESOURCES',dict(tick=tick,key_cards=0))
+            capture=record('QA_WORLD_CAPTURE',dict(scene_serial=scene,world_bytes=512*448*4,presentation_tracking=True))+f'QA scene capture: frame{scene}, 512x448 rawRGBA\nQA_CAPTURE_PRESENTED {scene}\n'
+            self.output_trace=self.output_trace.replace(marker,marker+capture)
+        def extra():
+            for name in ['screen.scene-13.rgba','screen.scene-13.rgba.world.rgba']:(self.args.destination/name).write_bytes(self.capture_payload)
+        self.on_launch=extra
+    def test_sparse_exact_scenes_route_and_receipt(self):
+        self.sparse_case();result=self.run_case();command=self.spawned[0]
+        self.assertEqual(command[command.index('--qa-capture-scenes')+1],'11,13')
+        self.assertNotIn('--qa-capture-frame',command);self.assertNotIn('--qa-capture-count',command)
+        self.assertEqual(result['capture_scenes'],[11,13]);self.assertEqual(result['captured_presentations'],[11,13])
+        self.assertEqual(len(result['capture_files']),4)
+    def test_sparse_invalid_order_or_ambiguous_range_never_launches(self):
+        for scenes,frame,count in [([13,11],None,None),([11,11],None,None),([],None,None),([0],None,None),([True],None,None),([11],20,None),([11],None,1),([2**64],None,None),(list(range(1,122)),None,None)]:
+            self.args.capture_scenes=scenes;self.args.capture_frame=frame;self.args.capture_count=count
+            self.rejects();self.assertFalse(self.spawned)
+    def test_sparse_scene_outside_verified_range_never_launches(self):
+        self.sparse_case();self.args.capture_scenes=[14];self.rejects('outside the verified');self.assertFalse(self.spawned)
+    def test_sparse_missing_requested_present_is_not_substituted(self):
+        self.sparse_case();self.output_trace=self.output_trace.replace('scene_serial": 13','scene_serial": 12').replace('frame13,','frame12,').replace('QA_CAPTURE_PRESENTED 13','QA_CAPTURE_PRESENTED 12')
+        self.rejects('requested captures')
+    def test_capture_count_zero_still_rejected(self):
+        self.args.capture_count=0;self.rejects();self.assertFalse(self.spawned)
+
+    def test_sparse_skip_cannot_request_an_omitted_or_prefix_scene(self):
+        self.sparse_case();self.args.skip_draw_ticks=(1,2)
+        with patch.object(CASE.draw_skip,'validate',return_value=(1,2)):
+            self.rejects('actually resumed tail')
+        self.assertFalse(self.spawned)
+
 if __name__ == '__main__':
     unittest.main()
