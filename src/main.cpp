@@ -8,6 +8,7 @@
 #include "platform/startup_qa_draw_skip.h"
 #include "platform/startup_qa_capture_scenes.h"
 #include "platform/startup_qa_warp_trace.h"
+#include "platform/startup_qa_world_draw_trace.h"
 #ifdef GH_NATIVE_STARTUP_QA
 #include "platform/startup_qa_tick_cap.h"
 #endif
@@ -58,6 +59,7 @@ struct NativeApp {
     NativeStageTiming timing;
 #ifdef GH_NATIVE_STARTUP_QA
     GhQaWarpTrace warp_trace{std::getenv("GODHAND_QA_WARP_TRACE_SCENES")};
+    GhQaWorldDrawTrace world_draw_trace{std::getenv("GODHAND_QA_WORLD_DRAW_SCENE")};
     uint64_t queued_pixels_tick=0;
 #endif
     gh_startup_host *host=nullptr;
@@ -854,6 +856,13 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
                 const auto &packet=app.effect_queue[encoded&~effect_identity].packet;
                 auto e=consume_effect(app,packet,sampler,post,x,y,frame_mask);
                 if(e)return failure("world-effect",e,encoded);
+#ifdef GH_NATIVE_STARTUP_QA
+                if(app.world_draw_trace.contains(app.snapshot.scene_frame_serial))
+                    std::fprintf(stderr,"QA_WORLD_EFFECT {\"tick\":%llu,\"scene\":%llu,\"world_rank\":%zu,\"effect_index\":%zu,\"pc\":\"%08X\",\"kind\":%u,\"source\":%u,\"destination\":%u}\n",
+                        (unsigned long long)app.snapshot.ticks,(unsigned long long)app.snapshot.scene_frame_serial,
+                        wi,encoded&~effect_identity,packet.original_callee,(unsigned)packet.kind,
+                        (unsigned)packet.source,(unsigned)packet.destination);
+#endif
                 if(packet.restores_scene_target)frame_mask=packet.restore_frame_mask;
                 if(packet.kind!=GH_EFFECT_PASS_SCENE_CAPTURE){
                     gs_test=packet.test;gs_alpha=packet.alpha;tests_known=true;
@@ -876,6 +885,11 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
                 state.frame_mask=frame_mask;
                 app.world_gpu_error=gh_model_renderer_draw(app.world_renderer,&state,texture,packet.vertices,packet.vertex_count,packet.indices,packet.triangles*3);
                 if(app.world_gpu_error!=GH_MODEL_GPU_OK){app.world_frontier=0x15ec60;return GH_ID_UNSUPPORTED;}
+                #ifdef GH_NATIVE_STARTUP_QA
+                app.world_draw_trace.draw(stderr,app.snapshot.ticks,app.snapshot.scene_frame_serial,
+                    "shadow",wi,encoded&~shadow_identity,0,"unavailable",0,0,g.bank,g.depth,0,0,g.tex0,
+                    false,entry.material,state,packet.vertices,packet.vertex_count,packet.indices,packet.triangles*3);
+#endif
                 ++app.world_packets;continue;
             }
             if(encoded&actor_identity){
@@ -935,6 +949,13 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
                         qa_actor_gpu_failure(g,packet,state);
 #endif
                         app.world_frontier=0x31a650;return GH_ID_UNSUPPORTED;}
+#ifdef GH_NATIVE_STARTUP_QA
+                    app.world_draw_trace.draw(stderr,app.snapshot.ticks,app.snapshot.scene_frame_serial,
+                        "actor",wi,i,j,"model-first-node-handle",command.model->first_node_handle,
+                        command.selected_program,command.bank,command.depth,packet.stream,packet.batch,packet.tex0,
+                        packet.samples_display_base0!=0,packet.material,state,packet.vertices,packet.vertex_count,
+                        packet.indices,packet.triangles*3);
+#endif
                     if(packet.triangles)++app.world_packets;
                 }
                 continue;
@@ -976,6 +997,14 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
                     app.world_frontier=0x14b810;
                     return GH_ID_UNSUPPORTED;
                 }
+#ifdef GH_NATIVE_STARTUP_QA
+                app.world_draw_trace.draw(stderr,app.snapshot.ticks,app.snapshot.scene_frame_serial,
+                    "static",wi,i,j,"object-handle",g.command.handle,g.command.selected_program,
+                    g.command.bank,g.command.depth,packet.substream,packet.batch,
+                    packet.samples_display_base0?0:packet.material->source_tex0,
+                    packet.samples_display_base0!=0,packet.material,state,packet.vertices,packet.vertex_count,
+                    packet.indices,packet.triangles*3);
+#endif
                 if(packet.triangles)++app.world_packets;
             }
         }
