@@ -146,6 +146,43 @@ class DeviceCaseTests(unittest.TestCase):
         self.assertEqual(launch['source_comparison'], 'all-src-hashes-equal')
         self.assertEqual(Path(launch['movie_poll_schedule']).read_text(), ''.join(f'{i}\n' for i in range(91)))
 
+    def test_device_save_requires_the_same_record_and_keeps_both_starting_cards(self):
+        from shutil import copytree
+        from test_check_ordinary_save_reload import save_record
+        self.measured_case()
+        name = "BASLUS-21503GODHD001"
+        def save(profile, room):
+            slot = profile / name
+            slot.mkdir()
+            (slot / name).write_bytes(save_record(room))
+            for icon in ("godh0.ico", "icon.sys"):
+                (slot / icon).write_bytes(b"icon")
+        cpu_output = self.ref / "written-profile"
+        copytree(self.profile, cpu_output)
+        save(cpu_output, 0x103)
+        rows = [dict(self.state(i), card=[14, int(i == 3), 0, 0, 3 if i == 3 else 1])
+                for i in range(1, 4)]
+        source = self.ref / "stderr.log"
+        trace = source.read_text()
+        for row in rows:
+            old, new = record("QA_NATIVE_STATE", self.state(row["tick"])), record("QA_NATIVE_STATE", row)
+            trace = trace.replace(old, new)
+            self.output_trace = self.output_trace.replace(old, new)
+        source.write_text(trace)
+        self.launch.update(expected_save_slot=1)
+        self.launch["argv"][3] = str(cpu_output)
+        (self.ref / "launch.json").write_text(json.dumps(self.launch))
+        self.proof.update(trace_sha256=CASE.cpu.digest(source),
+                          slot_write=CASE.cpu.verify_written_slot(self.launch["card_before"], cpu_output, 1, rows))
+        self.save_proof()
+        self.on_launch = lambda: save(self.args.destination / "written-profile", 0x103)
+        self.assertEqual(self.run_case()["slot_write"], self.proof["slot_write"])
+        self.assertEqual(CASE.cpu.card_files(self.args.destination / "profile"), self.launch["card_before"])
+        self.assertEqual(CASE.cpu.card_files(self.profile), self.launch["card_before"])
+        self.args.destination = self.root / "different-device"
+        self.on_launch = lambda: save(self.args.destination / "written-profile", 0x104)
+        self.rejects("device slot write differs")
+
     def test_snapshot_allows_target_specific_inputs_but_verifies_each(self):
         self.measured_case()
         snapshot = self.root / 'source'

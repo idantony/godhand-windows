@@ -275,7 +275,13 @@ def run(args):
         source_proof = verify_cpu_receipt(args.cpu_receipt, launch, device_report,
                                           getattr(args, "snapshot", None))
     profile, pad = Path(original[3]), Path(original[6])
-    if not profile.is_absolute() and profile.name == "profile":
+    save_slot = launch.get("expected_save_slot")
+    if save_slot is not None:
+        checked(type(save_slot) is int and 0 <= save_slot < 20 and
+                measured and args.from_tick == 1 and proof.get("slot_write", {}).get("slot") == save_slot,
+                "save replay requires the same verified CPU slot and a full measured input/state comparison")
+        profile = ref / "profile"
+    elif not profile.is_absolute() and profile.name == "profile":
         profile = ref / "profile"
     checked(launch["tape_sha256"] == cpu.digest(pad), "controller tape hash differs")
     samples = cpu.tape_samples(pad)
@@ -287,8 +293,12 @@ def run(args):
     checked(trial != ref and ref not in trial.parents and profile not in trial.parents,
             "choose a fresh destination outside the reference")
     trial.mkdir(parents=True, exist_ok=False)
-    copied = trial / "profile"
-    shutil.copytree(profile, copied)
+    initial_profile = trial / "profile"
+    shutil.copytree(profile, initial_profile)
+    copied = initial_profile
+    if save_slot is not None:
+        copied = trial / "written-profile"
+        shutil.copytree(initial_profile, copied)
     checked(cards == cpu.card_files(copied), "profile copy differs")
     checked(len(samples) >= last, "input tape ends before the CPU terminal tick")
     cap = last if proof["exit"] == 3 else min(len(samples), last + 1)
@@ -313,6 +323,13 @@ def run(args):
     if capture_scenes is not None:
         recorded['capture_scenes'] = capture_scenes
     baseline = cpu.watch.Baseline(ref / "stderr.log", args.from_tick, last, ignore_scene=not measured, raw_from_index=0)
+    if save_slot is not None:
+        # verify_trace below compares all of these states to the device, including
+        # the save task phase and slot mask on both sides of card verification.
+        card_rows = [baseline.states[tick][0] for tick in range(1, last + 1)]
+        cpu_write = cpu.verify_written_slot(cards, ref / "written-profile", save_slot, card_rows)
+        checked(cpu_write == proof["slot_write"], "CPU saved profile differs from its verified write")
+        recorded["expected_save_slot"] = save_slot
     if capture_scenes is not None:
         tick_by_scene = {}
         for tick,row in sorted(baseline.states.items()):
@@ -380,11 +397,19 @@ def run(args):
             del comparable_inventory[lane]
             result[lane + "_comparison"] = "device-only-observation"
     checked(comparable_inventory == reference_inventory, "inventory coverage or amounts differ")
-    checked(cards == cpu.card_files(copied) == cpu.card_files(profile) and
-            cpu.digest(pad) == launch["tape_sha256"], "profile or tape changed during replay")
+    checked(cards == cpu.card_files(profile) == cpu.card_files(initial_profile) and
+            cpu.digest(pad) == launch["tape_sha256"],
+            "reference profile or tape changed during replay")
+    if save_slot is None:
+        checked(cards == cpu.card_files(copied), "device profile changed during replay")
+        result["profile_files_unchanged"] = len(cards)
+    else:
+        result["slot_write"] = cpu.verify_written_slot(cards, copied, save_slot, card_rows)
+        checked(result["slot_write"] == cpu_write, "device slot write differs from the CPU write")
+        result["source_profile_files_unchanged"] = len(cards)
     images = verify_device_outputs(trial, result, hold, room, args.capture_frame, capture_count,capture_scenes=capture_scenes)
     result.update(status="verified-device-tail-replay" if skip_interval else "verified-device-replay", exit=child.returncode, scene_frames_presented=summary["scene_frames_presented"],
-                  renderer_errors={k: summary[k] for k in ERROR_FIELDS}, profile_files_unchanged=len(cards),
+                  renderer_errors={k: summary[k] for k in ERROR_FIELDS},
                   trace_sha256=cpu.digest(stderr), cpu_trace_sha256=proof["trace_sha256"],
                   capture_files=images)
     # Device replay requires the exact verified CPU terminal and exit, including
