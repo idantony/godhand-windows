@@ -91,6 +91,8 @@ typedef struct gh_services_esp14_slot {
     uint32_t serial;
 } gh_services_esp14_slot;
 
+#include "game_services_deferred_types.inc"
+
 struct gh_game_services {
  gh_game_services_bindings b;gh_game_cockpit *cockpit;
  gh_game_objects *objects,*room_objects;gh_game_prepare prepare;
@@ -180,6 +182,7 @@ struct gh_game_services {
  } player_prop;
  gh_enemy_manager_remove enemy_removal;
  gh_enemy_full_retirement enemy_retirement;
+ gh_services_deferred_enemy *deferred_enemies;
  gh_object_sound_binding enemy_retire_sound;
  const uint8_t *retiring_enemy_actor;
  unsigned retiring_enemy_row;uint8_t retiring_enemy_devil;
@@ -6698,6 +6701,9 @@ gh_game_services_status gh_game_services_destroy(gh_game_services*s){
    s->esp14_retired=slot->retired_next;
    free(slot);
   }
+  {uint32_t f=0;gh_game_services_status e=gh_game_services_collect_deferred_enemies(s,&f);
+   if(e)return fail(s,e,f,0);
+   if(s->deferred_enemies)return fail(s,GH_SERVICES_FRONTIER,0x305778,0);}
   if(s->enemies){
    const gh_room_vector *registered=NULL;
    if(gh_room_registry_view(&s->pools,0x754c30,&registered))return fail(s,GH_SERVICES_ASSET,0x30f16c,0);
@@ -9065,15 +9071,27 @@ static gh_game_services_status enemy_retire_status(gh_actor_motion_status status
  if(!*frontier)*frontier=pc;
  return status==GH_ACTOR_MOTION_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET;
 }
+#include "game_services_deferred.inc"
+
 static gh_game_services_status destroy_ems_enemy(gh_game_services *s,const gh_object_trans_request *q,
  uint32_t *frontier)
 {
+ gh_services_deferred_enemy *pending=deferred_enemy_at(s,q->handle);
+ if(pending&&pending->token.stage>=2){
+  if(pending->actor!=q->actor.bytes||q->original_entry!=0x28e068||q->original_vtable!=0x44a528)
+   return GH_SERVICES_ARGUMENT;
+  return GH_SERVICES_OK;
+ }
  gh_enemy_ems_live live;
  if(gh_enemy_ems_live_at(s->enemies,q->handle,&live)||!live.actor||live.held_weapon||
     live.actor->view.bytes!=q->actor.bytes||live.actor->view.size!=q->actor.size||
     (q->original_entry==0x28e068&&(!live.enemy2ad||live.actor->view.original_vtable214!=0x44a528))){
   *frontier=q->original_entry;
   return GH_SERVICES_FRONTIER;
+ }
+ if(live.enemy2ad){
+  gh_actor_motion_status status=defer_enemy_backing(s,q->handle,&live.actor->view,0,frontier);
+  return enemy_retire_status(status,q->original_entry,frontier);
  }
  const uint8_t *raw=live.actor->view.bytes;
  const int devil=live.devil&&s->b.work->room==0x100&&live.physical_row==64&&
@@ -9120,6 +9138,13 @@ gh_game_services_status gh_game_services_trans_erase(gh_game_services *s,const g
 {
  if(!s||!q||!handled||!frontier)return GH_SERVICES_ARGUMENT;
  *handled=0;*frontier=0;
+ gh_services_deferred_enemy *deferred=deferred_enemy_at(s,q->handle);
+ if(deferred&&q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&
+    q->original_entry==0x28e068&&q->original_vtable==0x44a528){
+  if(deferred->token.stage<2||deferred->actor!=q->actor.bytes||deferred->registry_owner!=owner)
+   return GH_SERVICES_ARGUMENT;
+  deferred->acknowledged=1;*handled=1;return GH_SERVICES_OK;
+ }
  if(q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&
     q->original_entry==0x1c91b0&&q->original_vtable==0x42aa98&&s->enemy_retirement.stage==7&&
     s->enemy_retirement.handle==q->handle&&s->retiring_enemy_actor==q->actor.bytes){
@@ -9255,6 +9280,7 @@ static gh_game_services_status retire_scene_objects(gh_game_services *s,int clos
     .hitarea=s->b.init,.pairs=&s->collision_pairs,.dynamic=&s->dynamic_objects,
     .effects=&s->effects,.voices=s->b.voices,.enemies=s->enemies,
     .retire_effect_model=retire_scene_effect_model,.effect_context=s,
+    .defer_2ad=scene_defer_enemy_backing,.deferred_context=s,
     .enemy={.effects=&s->effects,.dynamic=&s->dynamic_objects,
      .release_effect=scene_retiring_enemy_effect,.effect_context=s,
      .release_sound_slot=gh_sound_object_slot_release_002cb340,
@@ -9270,6 +9296,12 @@ static gh_game_services_status retire_scene_objects(gh_game_services *s,int clos
   }
  }
  if(primary->count)return GH_SERVICES_OK;
+ gh_game_services_status collected=gh_game_services_collect_deferred_enemies(s,frontier);
+ if(collected)return collected;
+ if(s->deferred_enemies){
+  if(!closing)return GH_SERVICES_OK; /* physical owner is still live */
+  *frontier=0x305778;return GH_SERVICES_FRONTIER;
+ }
 
  /* Native descriptor arrays are no longer borrowed once the last original
   * actor has retired. The original State5 phase5 still owns pool teardown. */

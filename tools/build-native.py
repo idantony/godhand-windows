@@ -346,6 +346,7 @@ def main():
         ("game-movie-pool", "tests/core/test_game_movie_pool.c", "none"),
         ("game-services", "tests/platform/test_game_services.c", "iso"),
         ("game-services-enemy-gate", "tests/platform/test_game_services_enemy_gate.c", "iso"),
+        ("game-services-deferred", "tests/platform/test_game_services_deferred.c", "none"),
         ("game-enemy-actor", "tests/core/test_game_enemy_actor.c", "iso"),
         ("game-effect-r200-em0c-producer", "tests/core/test_game_effect_r200_em0c_producer.c", "iso"),
         ("game-effect-r200-part15", "tests/core/test_game_effect_r200_part15.c", "iso"),

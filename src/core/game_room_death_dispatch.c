@@ -55,7 +55,8 @@ static gh_room_pool_status retire(gh_room_death_dispatch *state,const gh_room_de
  const int factory_weapon=state->retiring_kind==0x363&&b->door.factory&&
     !gh_om_factory_object_view(b->door.factory,handle,&om);
  if(enemy_kind(state->retiring_kind)||(state->retiring_kind==0x363&&!factory_weapon)){
-  gh_actor_motion_status enemy=state->retiring_kind==0x363?
+  gh_actor_motion_status enemy=state->retiring_kind==0x2ad&&b->defer_2ad?
+   b->defer_2ad(b->deferred_context,handle,&entry):state->retiring_kind==0x363?
    gh_enemy_ems_retire_weapon_0030f8b0(b->enemies,&state->enemy,handle,&b->enemy,&entry):
    gh_enemy_ems_retire_0030f8b0(b->enemies,&state->enemy,handle,&b->enemy,&entry);
   if(enemy)return fail(state,handle,entry?entry:0x290770);
@@ -183,7 +184,7 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
   const int exiting_player=kind==0x100&&work&&
       (work->room==0x100||work->room==0x102||work->room==0x103||work->room==0x104)&&
       (flags&0xe0000000u)==0xe0000000u;
-  if(borrowed&&((kind!=0x2ad&&kind!=0x202&&kind!=0x220&&!exiting_player)||b->enemy.effects!=b->effects||
+  if(borrowed&&!(kind==0x2ad&&b->defer_2ad)&&((kind!=0x2ad&&kind!=0x202&&kind!=0x220&&!exiting_player)||b->enemy.effects!=b->effects||
      gh_effect_create_quiesce_actor_room_exit(b->enemy.effects,actor))){
 #ifdef GH_NATIVE_STARTUP_QA
    trace_retirement_refs(state,b,actor,handle,"death_dispatch_borrowed",closing);

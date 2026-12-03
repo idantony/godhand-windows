@@ -190,6 +190,9 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
 gh_game_services_status gh_game_services_trans_erase(gh_game_services *,
     const gh_object_trans_request *,const void *owner,int *handled,uint32_t *);
 gh_game_services_status gh_game_services_scene_retire_objects_0030f8b0(gh_game_services *,uint32_t *frontier,uint32_t *blocked_handle);
+/* Call after genuine Effects progress; borrowed backing remains pending.
+ * Errors retain every owner/token and physical-tail cursor for retry. */
+gh_game_services_status gh_game_services_collect_deferred_enemies(gh_game_services *,uint32_t *frontier);
 gh_game_services_status gh_game_services_scene_release_owners(gh_game_services *,uint32_t *frontier,uint32_t *blocked_handle);
 /* Owner-scoped phases of30ECF8(1), not a whole-host heap reset. Caller passes
  * each original arena separately, after its original actor/module teardown.

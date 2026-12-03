@@ -51,3 +51,31 @@ bad-token/binding rejection, idempotence, and the no-FX immediate lane.
 The resource in this fixture is pinned; owned-source allocation/recycle behavior
 has separate `game-object-resources` coverage. This test alone does not prove
 the final-bank Save/menu route is functional.
+
+## Native host wiring
+
+The services owner now allocates one stable native token per original EMS
+handle. Tokens are never stored in or moved with the reusable physical EMS row.
+The existing manager removal precedes the handoff; an already-unlinked actor is
+accepted by the typed service, while still-published or wrong owners remain
+errors. The room dispatcher has an optional owned2AD callback; absent callbacks
+retain the previous synchronous path. Its ordinary marking passes are unchanged.
+Only the proven owned2AD handoff bypasses the dispatcher's eager quiescence;
+unknown classes and resource/authentication failures still stop.
+
+Ordinary Trans retains its metadata until its original erase acknowledgement.
+Room retirement acknowledges its own registry compaction independently. After
+successful 30F228 Effects progress, startup_host calls
+`gh_game_services_collect_deferred_enemies`. Room owner release and native
+shutdown also collect before releasing EMS. A pending backing keeps EMS, Effects,
+dynamic storage, sound bindings and room heaps alive; successful logical marking
+is not claimed as a physical free. Final owner release still stops at305778 when
+readers remain. Prefix and physical-tail errors keep the exact original frontier
+and retry cursor. This does not clear masks or implement missing consumers.
+
+The game-services-deferred test runs the actual host queue implementation with
+controlled EMS API responses: stable-address prefix retry, already-unlinked lane,
+borrowed no-free, two old handles sharing one reused physical row, collection
+failure, and delayed Trans acknowledgement. Real resource/model/effect behavior
+remains covered separately by game-enemy-2ad. Full R102 Save replay is a separate
+integration check; these unit results do not claim it has completed.

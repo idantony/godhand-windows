@@ -1595,7 +1595,11 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         }
         gh_effect_status e=gh_game_effects_frame_update_0030f228(&h->effects_frame,&b);
         if(e&&frontier)*frontier=h->effects_frame.frontier?h->effects_frame.frontier:address;
-        return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
+        if(e)return GH_SCENE_STEP_CALLEE;
+        uint32_t collected_frontier=0;
+        gh_game_services_status collected=gh_game_services_collect_deferred_enemies(h->services,&collected_frontier);
+        if(collected&&frontier)*frontier=collected_frontier?collected_frontier:address;
+        return collected?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
     }
     else if(address==0x1ffe10){
         const gh_save_map_bindings map=scene_save_map_bindings(h,&s);

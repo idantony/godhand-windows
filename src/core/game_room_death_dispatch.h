@@ -21,6 +21,10 @@ typedef struct {
  gh_se_voice_engine *voices;
  gh_enemy_ems *enemies;
  gh_enemy_retire_bindings enemy;
+ /* Optional native owned2AD handoff. Success acknowledges logical removal,
+  * not physical backing release; the host retains its stable token. */
+ gh_actor_motion_status (*defer_2ad)(void *,uint32_t handle,uint32_t *frontier);
+ void *deferred_context;
  gh_room_pool_status (*retire_effect_model)(void *,uint32_t handle,int closing,
      int *handled,int *retired,uint32_t *frontier);
  void *effect_context;

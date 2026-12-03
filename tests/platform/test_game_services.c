@@ -17,6 +17,10 @@ static int modal(void*p,gh_game_loop*l){context*c=p;(void)l;return gh_game_gate_
 static int state0(void*p,gh_game_loop*l){context*c=p;c->calls[0]++;return gh_game_init_002a5b18(c->bindings.init,c->bindings.work,&l->game_state[0],c->bindings.rate,c->bindings.save);}
 static void warm_stage_reentry(context *);
 static int state1(void*p,gh_game_loop*l){context*c=p;(void)l;c->calls[1]++;if(!c->services){gh_game_services_status e=gh_game_services_create(&c->bindings,&c->services);if(e)return e;
+ uint32_t collected_frontier=1;
+ CHECK(!gh_game_services_collect_deferred_enemies(c->services,&collected_frontier)&&!collected_frontier);
+ CHECK(gh_game_services_collect_deferred_enemies(c->services,NULL)==GH_SERVICES_ARGUMENT);
+ CHECK(gh_game_services_collect_deferred_enemies(NULL,&collected_frontier)==GH_SERVICES_ARGUMENT);
  gh_r207_allocation room_work_owners[2];
  CHECK(!gh_game_services_default_room_work_owners(c->services,room_work_owners)&&!room_work_owners[0].pointer&&!room_work_owners[1].pointer);
  CHECK(gh_game_services_default_room_work_owners(c->services,NULL)==GH_SERVICES_ARGUMENT);
