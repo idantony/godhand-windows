@@ -2517,9 +2517,35 @@ static int em02_em03_attack_actor(const gh_title_player_view *actor)
 /* Same original positive-part attack operation. The room registry and
  * acquired EM01 holder outlive manager unlink; mutable AI fields are not owner
  * authentication. Detached ESPs retain creator provenance below. */
+int gh_effect_registered_r101_em27_short_owner(const gh_actor_model *model,
+ const gh_title_player_view *actor)
+{
+ if(!model||!actor||!gh_enemy_entry_model_is_registered(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ if(!entry||!model->work||model->work->room!=0x101||actor!=&entry->object.view||
+    entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x200||
+    entry->request.dependency_flags!=1||entry->request.flags||
+    entry->request.entry_number!=9||entry->request.appearance!=4||
+    actor->size<=0x1650||w(actor->bytes+0x564)!=0x227||actor->bytes[0x1650]!=4||
+    entry->initialize.model.occurrence!=0||entry->resource.kind!=0x202||
+    !entry->resource.bytes||!entry->resource.file_extent_known||
+    entry->resource.file_extent<0x150||entry->resource.file_extent>entry->resource.size||
+    entry->initialize.model.resource!=entry->resource.bytes)return 0;
+ gh_bundle_entry md;
+ gh_object_view held;
+ gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
+ return !gh_enemy_bundle_find(entry->resource.bytes,entry->resource.file_extent,"MD",0,&md)&&
+    model->script.bytes==md.bytes&&model->script.size==md.size&&holder&&
+    !gh_game_objects_find(holder,0x202,&held)&&held.bytes==entry->resource.bytes&&
+    held.file_extent_known&&held.file_extent==entry->resource.file_extent&&held.file_extent<=held.size;
+}
+
 static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_view *actor,
     unsigned member)
 {
+ /* Same original four-row58:2C lifetime for the entered R101 factory.
+  * Other members and direct/unregistered requests stay unchanged. */
+ if(member==0x2c&&gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
  if(!model||!actor||!actor->bytes||actor->size<0x1978)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  /* The real R102 EM27 request200/flag1 keeps EM02 MD occurrence0.

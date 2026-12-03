@@ -58,6 +58,9 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
 int gh_effect_registered_em0a_sweep_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
 /* Same published EM02/MD2 owner for original 224090 CORE58 charge effects. */
 int gh_effect_registered_em0a_charge_owner(const gh_actor_model *,const gh_title_player_view *);
+/* Canonical exchanged EM00 factory used by R101's registered EM27 short trail.
+ * Lifetime proof only: independent of mutable AI, carry and animation fields. */
+int gh_effect_registered_r101_em27_short_owner(const gh_actor_model *,const gh_title_player_view *);
 gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create_call *,
  const gh_effect_create_request *,uint32_t scale,const gh_actor_model *);
 /* Original 14FB48 -> 306900, attached 58:02 with explicit part0
