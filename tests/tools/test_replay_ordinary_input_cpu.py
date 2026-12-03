@@ -76,9 +76,11 @@ class OrdinaryReplay(unittest.TestCase):
         self.iso.write_bytes(b'iso fixture'); self.ffmpeg.write_bytes(b'decoder fixture')
         (self.main/'game.iso').write_bytes(self.iso.read_bytes())
         (self.main/'ffmpeg.exe').write_bytes(self.ffmpeg.read_bytes())
+        # Functional real-child fixtures use the production idle budget;
+        # dedicated timeout checks below set their own short deadline.
         self.args = SimpleNamespace(reference=self.ref, cpu_receipt=self.cpu/'receipt.json',
             main_receipt=self.main/'receipt.json', snapshot=self.snapshot, iso=self.iso,
-            ffmpeg=self.ffmpeg, destination=self.root/'result', idle_timeout=5, window_cadence=True)
+            ffmpeg=self.ffmpeg, destination=self.root/'result', idle_timeout=90, window_cadence=True)
 
     def use_nonempty_card(self, *, files=True):
         self.source_card = self.main/'saves'/'slot0'
@@ -102,7 +104,7 @@ class OrdinaryReplay(unittest.TestCase):
         tool.exporter.export(self.process, self.ref)
         self.args.reference = self.ref
 
-    def launch(self, change=None, audio='', port_report='', child_action=''):
+    def launch(self, change=None, audio='', port_report='', child_action='', startup_delay=0):
         text = (self.ref/'comparison-reference.log').read_text()
         if change:
             text = change(text)
@@ -116,7 +118,7 @@ class OrdinaryReplay(unittest.TestCase):
                 'assert not p.samefile(source)\n'
                 'for name in expected:\n assert not (p/name).samefile(source/name)\n'
                 'assert (p/"empty-directory").is_dir()\n')
-        fixture.write_text('import sys,os\n'+child_card_check+'assert os.environ["GODHAND_TEST_VOLUME_PERCENT"]=="10"\n'
+        fixture.write_text('import sys,os,time\n'+'time.sleep('+repr(startup_delay)+')\n'+child_card_check+'assert os.environ["GODHAND_TEST_VOLUME_PERCENT"]=="10"\n'
             'assert os.environ["GODHAND_QA_CPU_WINDOW_CADENCE"]=="1"\n'
             + ('assert "GODHAND_QA_SOUND_EXIT_TAPE" in os.environ\n' if audio else
                'assert "GODHAND_QA_SOUND_EXIT_TAPE" not in os.environ\n')
@@ -156,6 +158,25 @@ class OrdinaryReplay(unittest.TestCase):
                          json.loads((self.args.destination/'launch.json').read_text())['profile_identity_before'])
         self.assertEqual(result['comparison']['matched'], {'raw': 3, 'state': 3})
         self.assertEqual(result['exit_reason'], 'native-frontier')
+
+    def test_real_child_delayed_start_retains_full_functional_validation(self):
+        # A real child may start slowly under a full native/Python gate.
+        # This is not an idle-timeout test: all three input/state rows and
+        # the actual movie/cadence/window-port readbacks must still match.
+        result = self.launch(startup_delay=6,
+            port_report='QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}\n')
+        self.assertEqual(result['status'], 'matched', result)
+        self.assertEqual(result['errors'], [])
+        self.assertEqual(result['comparison']['matched'], {'raw': 3, 'state': 3})
+
+    def test_explicit_short_idle_deadline_still_rejects_unstarted_child(self):
+        self.args.idle_timeout = 0.05
+        result = self.launch(startup_delay=1,
+            port_report='QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}\n')
+        self.assertEqual(result['status'], 'validation-failed')
+        self.assertEqual(result['comparison']['live']['status'], 'pending')
+        self.assertEqual(result['comparison']['matched'], {'raw': 0, 'state': 0})
+        self.assertTrue(result['comparison']['live']['owned_child']['stopped_by_runner'])
 
     def test_existing_card_with_only_empty_directories_keeps_its_layout(self):
         self.use_nonempty_card(files=False)
