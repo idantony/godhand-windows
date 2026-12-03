@@ -151,10 +151,13 @@ class DeviceCaseTests(unittest.TestCase):
         from test_check_ordinary_save_reload import save_record
         self.measured_case()
         name = "BASLUS-21503GODHD001"
-        def save(profile, room):
+        cpu_clock = bytes.fromhex("00 36 17 11 00 03 12 26")
+        def save(profile, room, clock=cpu_clock, padding=0):
             slot = profile / name
             slot.mkdir()
-            (slot / name).write_bytes(save_record(room))
+            data = bytearray(save_record(room, clock=clock))
+            data[-1] = padding
+            (slot / name).write_bytes(data)
             for icon in ("godh0.ico", "icon.sys"):
                 (slot / icon).write_bytes(b"icon")
         cpu_output = self.ref / "written-profile"
@@ -179,6 +182,19 @@ class DeviceCaseTests(unittest.TestCase):
         self.assertEqual(self.run_case()["slot_write"], self.proof["slot_write"])
         self.assertEqual(CASE.cpu.card_files(self.args.destination / "profile"), self.launch["card_before"])
         self.assertEqual(CASE.cpu.card_files(self.profile), self.launch["card_before"])
+        self.args.destination = self.root / "later"
+        self.on_launch = lambda: save(self.args.destination / "written-profile", 0x103,
+                                      bytes.fromhex("00 28 27 11 00 03 12 26"))
+        comparison = self.run_case()["slot_write_comparison"]
+        self.assertEqual(comparison, dict(byte_identical=False, cpu_local_time="2026-12-03T11:17:36",
+                                          device_local_time="2026-12-03T11:27:28"))
+        self.args.destination = self.root / "bad-clock"
+        self.on_launch = lambda: save(self.args.destination / "written-profile", 0x103,
+                                      bytes.fromhex("00 7F 27 11 00 03 12 26"))
+        self.rejects("invalid Windows save clock")
+        self.args.destination = self.root / "different-padding"
+        self.on_launch = lambda: save(self.args.destination / "written-profile", 0x103, padding=1)
+        self.rejects("differs outside")
         self.args.destination = self.root / "different-device"
         self.on_launch = lambda: save(self.args.destination / "written-profile", 0x104)
         self.rejects("device slot write differs")

@@ -23,11 +23,12 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def save_record(room=0x104):
+def save_record(room=0x104, *, clock=bytes(8)):
     data = bytearray(0xB400)
     struct.pack_into("<I", data, 0, 0x3DCCCCCD)
     struct.pack_into("<H", data, 0xC, room)
     struct.pack_into("<HH", data, 0x2C, room, 0x101)
+    data[0x12:0x1A] = clock
     checksum = 0x9BE6FA3B72AFDA1D
     for offset in range(0, 0xB108, 8):
         checksum ^= struct.unpack_from("<Q", data, offset)[0]
