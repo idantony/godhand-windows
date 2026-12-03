@@ -2159,13 +2159,14 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=0xd3};
   gh_sound_span sample,tail;
   C(!gh_audio_sample_at(registry,3,11,&sample,&tail)&&sample.size==16&&word(sample.data)==0x1c890);
+  const uint32_t sample_offset=word(sample.data),wrong_offset=sample_offset+16;
   const unsigned before=submissions;
   uint32_t handle=0;
   expected=random;
-  store((uint8_t *)sample.data,0x1c8a0);
+  memcpy((uint8_t *)sample.data,&wrong_offset,sizeof(wrong_offset));
   C(gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)==GH_ACTOR_MOTION_UNSUPPORTED&&
     !handle&&frontier==0x35fc&&submissions==before);
-  store((uint8_t *)sample.data,0x1c890);
+  memcpy((uint8_t *)sample.data,&sample_offset,sizeof(sample_offset));
   C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier);
   C(!gh_se_voice_update(voices));
   gh_se_voice_info info;
