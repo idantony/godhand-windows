@@ -11,6 +11,13 @@ timestamps, and compare every other slot and icon in full. Confirm the second
 process's selected room, player state, physical input and final card manifest.
 God Hand's CPU runner accepts both writer directories with `--profile-from-writes`.
 
+Before replaying a long controller variation, locate its first changed sample
+and compare that tick with the observed stopping point. Compare decoded samples
+against the input actually consumed by the old run. Two files can have different
+hashes and supply the same controls through the stop. To reuse an earlier gameplay
+observation, also match the executable, initial save, extra input polls, and
+movie and audio timing. God Hand's `compare-pad-prefix.py` checks the pad channel.
+
 ## Measure an encounter in the ordinary executable
 
 For an attack whose target has not yet been confirmed, record the ordinary

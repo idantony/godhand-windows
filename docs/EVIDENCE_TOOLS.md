@@ -319,6 +319,16 @@ ticks/selected fields remain errors, and absent transitions are explicit nulls.
 It reads only the supplied logs and does not run or control a game process.
 See the [replay verification guide](../skill/ps2-source-port/references/replay-verification.md).
 
+## Compare a controller variation with the observed end
+
+Before trying another controller tape against a known stop, run
+`python tools/compare-pad-prefix.py VERIFIED_CPU_CASE CANDIDATE_TAPE`.
+The report gives the first differing tick and controls, and checks every
+applied pad sample against the previous run. If the candidate first changes
+after that run stopped, changing the tape cannot affect its earlier pad
+input. Check the executable, starting card and timing inputs before carrying
+over any gameplay result.
+
 ## Reopen a newly written card in a second CPU process
 
 Run the writer recording with `--expect-save-slot N`. In a separate

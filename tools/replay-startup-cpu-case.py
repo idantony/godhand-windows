@@ -153,8 +153,12 @@ def recorded_launch(directory):
 
 
 def tape_samples(path):
+    return parse_tape(path.read_text(encoding="ascii"))
+
+
+def parse_tape(text):
     # fscanf consumes whitespace-separated decimal fields, not physical lines.
-    tokens = path.read_text(encoding="ascii").split()
+    tokens = text.split()
     if not tokens or len(tokens) % 9:
         raise ValueError("tape requires complete groups of nine decimal integers")
     rows = []
