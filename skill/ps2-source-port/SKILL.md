@@ -393,6 +393,13 @@ In the God Hand QA launcher, pass `--expect-tick-limit` with `--max-ticks` for
 an intentionally bounded observation. The launcher and the evidence recorder
 share the completion check for that run, including positive presented frames.
 
+To validate faster replays that omit drawing, keep one full-device baseline.
+Compare all input and state samples on the same tape, then compare both the
+world surface and final composite at the same presented scenes. At an update
+with no new scene, check the host's scene serial and the device's successful
+presentation counter on neighboring updates. Note where in the loop each
+counter is sampled. A screenshot establishes equality only at its own scene.
+
 Record device readiness, the update that exposes it to the game, and the first
 completed room update separately. Count the intervening exit phases when
 choosing a QA release tick. Sample shared CPU and renderer diagnostics in the

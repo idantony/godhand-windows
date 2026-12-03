@@ -97,6 +97,11 @@ def _compare(expected, actual):
             raise ValueError(f'audio exit poll {i} differs: expected {left}, observed {right}')
 
 
+def release_schedule(path, sha256):
+    """Return the game-visible waits from a hash-verified measured schedule."""
+    return visible(_tape(dict(sound_exit_schedule=path, sound_exit_schedule_sha256=sha256)))
+
+
 def _consumed(end, metadata, count, extra):
     if (end is None or end['enabled'] != 1 or end['expected'] != count or end['matched'] != count
             or end['extra'] != extra or end['extend'] != int(metadata.get('sound_exit_extend', False))):

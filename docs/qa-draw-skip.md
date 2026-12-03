@@ -16,4 +16,20 @@ The receipt reports `native_nonpublication` separately; it does not increment `a
 
 Tests cover positive independent evidence, missing/duplicate/conflicting witnesses, counter/serial/frontier mutations and consecutive gaps. Existing device routing and capture-export tests also verify forwarding/revalidation. Original full physical rendering and accelerated rendering may have different cumulative Present totals; only the local observed counter deltas are compared. Media schedules and full input/state matching remain separate required checks, not inferred from nonpublication.
 
-When gaps exist, their immediate actual Present neighbors are checked before any independent-trace indexing. All required four-tick neighborhoods are then indexed in one pass through the raw log; each gap reads only its four indexed records. The2000-isolated-gap regression bounds JSON parsing by log line count. A gap-free legacy receipt requires no independent-trace indexing.
+When gaps exist, the verifier checks the neighboring presentations and indexes the four-tick neighborhoods in a single pass. A test with 2,000 isolated gaps bounds the number of JSON parses by the number of log lines. A gap-free receipt needs no additional index.
+
+## Compare an accelerated run with a full render
+
+Run `python -B tools/compare-device-captures.py FULL_CASE CANDIDATE_CASE` on
+two completed measured replays with the same input tape, initial save files,
+media and captured scenes. The baseline must have drawn the full route.
+The candidate can also be a full render when testing a renderer change.
+Pass `--output PATH` to retain the comparison in a new JSON file.
+
+The comparison reads both sealed traces and checks every controller sample
+and game state. It verifies each local media schedule against its recorded
+hash and compares the release decisions that the game observed. Physical
+voice counts may vary between equivalent release decisions. For two full
+renders the presentation counters must also agree at every tick. Each
+captured scene is compared byte for byte in both the world and composite
+RGBA images. Equality covers those sampled scenes.
