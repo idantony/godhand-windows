@@ -7,6 +7,168 @@
 typedef struct {gh_game_objects *manager;gh_object_resource_bindings bindings;gh_object_resource_load op;gh_object_view view;gh_object_status status;uint32_t frontier;int done;int reference;} task;
 static void load(void*p,int32_t kind){task*t=p;t->status=gh_game_objects_load_wait_001fe8a0(&t->op,t->manager,(uint32_t)kind,&t->bindings,t->reference,&t->view,&t->frontier);t->done=1;}
 static uint32_t word(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
+
+/* Only public holder/DVD/fiber/heap APIs; no fabricated owned source records. */
+typedef struct {
+    const uint8_t *source[34];
+    size_t size[34];
+    unsigned held[34], calls[34], count, sound_calls;
+} source_borrows;
+
+static gh_object_status source_borrowed(void *context, const void *source,
+    size_t size, int *borrowed)
+{
+    source_borrows *b = context;
+    for (unsigned n = b->count; n; --n) {
+        unsigned i = n - 1;
+        if (b->source[i] != source) continue;
+        C(b->size[i] == size);
+        b->calls[i]++;
+        *borrowed = b->held[i] != 0;
+        return GH_OBJECT_OK;
+    }
+    C(0); /* Every probe must refer to an actually loaded source allocation. */
+    return GH_OBJECT_ARGUMENT;
+}
+
+static gh_object_status release_empty_sound(void *context, int32_t slot,
+    uint32_t *frontier)
+{
+    source_borrows *b = context;
+    C(slot == -1);
+    b->sound_calls++;
+    *frontier = 0;
+    return GH_OBJECT_OK;
+}
+
+static task load_owned_source(gh_game_objects *objects,
+    gh_object_resource_bindings bindings, gh_task_manager *manager,
+    source_borrows *borrows)
+{
+    task t = {.manager = objects, .bindings = bindings, .reference = 1};
+    int32_t slot;
+    C(!gh_task_threads_start(bindings.threads, 2, load, &t, 0x300, &slot));
+    for (unsigned visit = 0; !t.done && visit < 32; ++visit)
+        C(!gh_tasks_run_matching_002d52a0(manager).status && !gh_dvd_pump(bindings.dvd));
+    C(t.done && t.status == GH_OBJECT_OK && !t.frontier &&
+        t.view.state == 3 && t.view.use_count == 1 && borrows->count < 34);
+    unsigned i = borrows->count++;
+    borrows->source[i] = t.view.bytes;
+    borrows->size[i] = t.view.size;
+    borrows->held[i] = 1;
+    return t;
+}
+
+static gh_object_status release_owned_source(gh_game_objects *objects,
+    const task *t, source_borrows *borrows, uint32_t *frontier)
+{
+    C(!gh_game_objects_release_event_001fed78(objects, 0x300, t->view.bytes,
+        release_empty_sound, borrows, frontier));
+    C(!gh_game_objects_update_001fe748(objects, frontier)); /* 5 -> 6 */
+    C(!gh_game_objects_update_001fe748(objects, frontier)); /* 6 -> 7 */
+    return gh_game_objects_update_001fe748(objects, frontier); /* real source retirement */
+}
+
+static void verify_deferred_sources(gh_disc *disc, gh_task_manager *manager,
+    gh_task_threads *threads)
+{
+    gh_stage_slots slots = {0};
+    gh_game_objects *objects;
+    gh_heap *heap;
+    gh_dvd_jobs dvd;
+    source_borrows borrows = {0};
+    size_t index;
+    gh_disc_entry file;
+    C(!gh_disc_find(disc, "om/om00.dat", &index) && !gh_disc_entry_at(disc, index, &file));
+    size_t bytes = ((size_t)file.size + 2047) & ~(size_t)2047;
+    C(bytes && bytes < SIZE_MAX / 35 && !gh_heap_create(bytes * 35, &heap));
+    gh_dvd_jobs_init(&dvd, disc);
+    gh_object_resource_bindings bindings = {.dvd = &dvd, .heap = heap, .threads = threads};
+    C(!gh_game_objects_create(&slots, 0, &objects) && !gh_stage_slots_reset(&slots, heap));
+    gh_game_objects_bind_source_borrower(objects, source_borrowed, &borrows);
+    uint32_t frontier;
+    task old = load_owned_source(objects, bindings, manager, &borrows);
+    uint8_t proof[128];
+    C(bytes >= sizeof(proof));
+    memcpy(proof, old.view.bytes, sizeof(proof));
+    C(!release_owned_source(objects, &old, &borrows, &frontier));
+    gh_object_view view;
+    int unloaded;
+    C(!gh_game_objects_is_unloaded_001fefd0(objects, 0x300, &unloaded) && unloaded);
+    C(gh_game_objects_find(objects, 0x300, &view) == GH_OBJECT_MISSING);
+    C(gh_heap_used(heap) == bytes && !memcmp(proof, old.view.bytes, sizeof(proof)));
+    C(!gh_game_objects_update_001fe748(objects, &frontier) && gh_heap_used(heap) == bytes);
+
+    task current = load_owned_source(objects, bindings, manager, &borrows);
+    C(current.op.index == old.op.index && current.view.bytes != old.view.bytes);
+    C(gh_heap_used(heap) == bytes * 2);
+    borrows.held[0] = 0;
+    C(!gh_game_objects_update_001fe748(objects, &frontier));
+    size_t allocation_bytes;
+    C(gh_heap_allocation_bytes(heap, (gh_r207_allocation){(void *)old.view.bytes, heap},
+        &allocation_bytes) == GH_MEM_OWNER);
+    C(!gh_heap_allocation_bytes(heap, (gh_r207_allocation){(void *)current.view.bytes, heap},
+        &allocation_bytes) && allocation_bytes == bytes);
+    C(!gh_game_objects_find(objects, 0x300, &view) && view.bytes == current.view.bytes &&
+        view.use_count == 1 && gh_heap_used(heap) == bytes &&
+        !memcmp(proof, current.view.bytes, sizeof(proof)));
+    unsigned old_probes = borrows.calls[0];
+    for (unsigned i = 0; i < 3; ++i)
+        C(!gh_game_objects_update_001fe748(objects, &frontier));
+    C(borrows.calls[0] == old_probes && gh_heap_used(heap) == bytes);
+    C(!release_owned_source(objects, &current, &borrows, &frontier));
+    C(gh_heap_used(heap) == bytes);
+    task newest = load_owned_source(objects, bindings, manager, &borrows);
+    C(newest.op.index == old.op.index && newest.view.bytes != current.view.bytes);
+    /* No FX borrows this new generation yet. An expired old lease must not
+     * free its source, even if the native allocator reused the old address. */
+    borrows.held[2] = 0;
+    for (unsigned i = 0; i < 3; ++i)
+        C(!gh_game_objects_update_001fe748(objects, &frontier));
+    C(!gh_heap_allocation_bytes(heap, (gh_r207_allocation){(void *)newest.view.bytes, heap},
+        &allocation_bytes) && allocation_bytes == bytes);
+    C(gh_heap_used(heap) == bytes * 2 && borrows.calls[0] == old_probes &&
+        !gh_game_objects_find(objects, 0x300, &view) && view.bytes == newest.view.bytes &&
+        !memcmp(proof, newest.view.bytes, sizeof(proof)));
+    printf("OBSERVE deferred source generation3 reused-old-address=%d\n",
+        newest.view.bytes == old.view.bytes);
+    C(!release_owned_source(objects, &newest, &borrows, &frontier) && gh_heap_used(heap) == bytes);
+    borrows.held[1] = 0;
+    C(!gh_game_objects_update_001fe748(objects, &frontier) && !gh_heap_used(heap));
+    C(borrows.sound_calls == 30);
+    gh_game_objects_destroy(objects);
+
+    /* The 33rd real owned source reaches the 32-entry defer capacity normally. */
+    borrows = (source_borrows){0};
+    slots = (gh_stage_slots){0};
+    C(!gh_game_objects_create(&slots, 0, &objects) && !gh_stage_slots_reset(&slots, heap));
+    gh_game_objects_bind_source_borrower(objects, source_borrowed, &borrows);
+    task last = {0};
+    for (unsigned i = 0; i < 33; ++i) {
+        last = load_owned_source(objects, bindings, manager, &borrows);
+        gh_object_status status = release_owned_source(objects, &last, &borrows, &frontier);
+        C(status == (i < 32 ? GH_OBJECT_OK : GH_OBJECT_CAPACITY));
+        C(gh_heap_used(heap) == bytes * (i + 1));
+    }
+    C(frontier == 0x2a9680 && borrows.sound_calls == 320);
+    C(!gh_game_objects_find(objects, 0x300, &view) && view.bytes == last.view.bytes && view.state == 7);
+    C(gh_game_objects_update_001fe748(objects, &frontier) == GH_OBJECT_CAPACITY &&
+        gh_heap_used(heap) == bytes * 33 && borrows.sound_calls == 320);
+    /* Observe whether an older now-unborrowed lease is collected before retry.
+     * Do not turn a capacity limitation into permission to discard any source. */
+    borrows.held[0] = 0;
+    gh_object_status older_recovery = gh_game_objects_update_001fe748(objects, &frontier);
+    C(older_recovery == GH_OBJECT_OK || older_recovery == GH_OBJECT_CAPACITY);
+    printf("OBSERVE deferred32 older-unborrowed retry status=%d frontier=%08X bytes=%zu\n",
+        older_recovery, frontier, gh_heap_used(heap));
+    for (unsigned i = 0; i < borrows.count; ++i) borrows.held[i] = 0;
+    C(!gh_game_objects_update_001fe748(objects, &frontier) && !gh_heap_used(heap));
+    C(borrows.sound_calls == 330);
+    gh_game_objects_destroy(objects);
+    C(!gh_heap_destroy(heap));
+    puts("PASS actual public-API EST source lease, source/slot generation isolation, deferred recycle and 32-capacity no-free retry");
+}
+
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));gh_heap*heap;C(!gh_heap_create(8*1024*1024,&heap));gh_dvd_jobs dvd;gh_dvd_jobs_init(&dvd,d);gh_task_record32 records[4]={0};gh_task_manager manager={.records=records,.capacity=4,.count=4,.current_index=-1};gh_task_threads*threads;C(!gh_task_threads_create(&manager,&threads));
  gh_stage_slots slots={0};gh_game_objects*objects;C(!gh_game_objects_create(&slots,0,&objects)&&!gh_stage_slots_reset(&slots,heap));
  task t={.manager=objects,.bindings={.dvd=&dvd,.heap=heap,.threads=threads},.reference=1};int32_t slot;C(!gh_task_threads_start(threads,2,load,&t,0x300,&slot));
@@ -35,6 +197,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  gh_game_objects_destroy(objects);C(!gh_heap_used(heap));slots=(gh_stage_slots){0};C(!gh_game_objects_create(&slots,0,&objects)&&!gh_stage_slots_reset(&slots,heap));
  task abort={.manager=objects,.bindings=t.bindings,.reference=1};C(!gh_task_threads_start(threads,2,load,&abort,0x304,&slot));C(!gh_tasks_run_matching_002d52a0(&manager).status&&!abort.done&&gh_heap_used(heap)>0);
  C(!gh_task_threads_cancel(threads,2));uint32_t pending_job=dvd.id_counter;gh_game_objects_destroy(objects);objects=NULL;C(!gh_dvd_check(&dvd,pending_job)&&!gh_heap_used(heap));
+ verify_deferred_sources(d,&manager,threads);
  C(!gh_task_threads_destroy(threads));C(!gh_heap_used(heap)&&!gh_heap_destroy(heap));gh_disc_close(d);
  printf("PASS actual1FE8A0 om00/om03 DVD+fiber resources, fullsectorbytes/fileextent-capacity/state/ref/pinnedreuse/noIOshortcut/unknownsoundfrontier/ownedcleanup in%u visits; notmodelready\n",visits);return 0;
 }
