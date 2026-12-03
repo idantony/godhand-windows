@@ -2,6 +2,17 @@
 
 ## Current verified runs, 2026-12-03
 
+The `ec37dc9` integration receipts are under
+`.work/verification/r101-r103-integration-ec37dc9-dec03`.
+`r103-20hp` records both bosses taking the same Shockwave at ticks
+16,112 and 16,113. The next stop is the first boss's reaction at 16,732.
+`r103-19hp` compares all 16,420 inputs and states from the two-sidestep
+route. Gene still has 6 HP while grabbed. Host shutdown reports a busy
+resource at 00290770 after the final update. `r101-paced` matches all
+10,277 zero-keycard route updates through the carrier's attack-area request.
+The companion fast run `r101` stopped at audio release tick 4,263 with a
+sound node still active. Preserve both timing records.
+
 For the R103 third-wave health pickup, read
 `.work/verification/r103-field-item-3c1-dec03/verified-pickup.json`.
 The same controller tape reaches 9→29 HP at tick 15,392 with the pickup cue
