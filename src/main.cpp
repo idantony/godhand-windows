@@ -7,6 +7,7 @@
 #include "platform/startup_qa_title_audio_hold.h"
 #include "platform/startup_qa_draw_skip.h"
 #include "platform/startup_qa_capture_scenes.h"
+#include "platform/startup_qa_warp_trace.h"
 #ifdef GH_NATIVE_STARTUP_QA
 #include "platform/startup_qa_tick_cap.h"
 #endif
@@ -48,9 +49,16 @@ struct ShadowEntry {gh_shadow_world_packet packet;const gh_stage_material *mater
 struct QueuedEffect {
     gh_effect_trans_packet packet;
     std::vector<gh_effect_trans_vertex> triangles;
+#ifdef GH_NATIVE_STARTUP_QA
+    size_t qa_ot_rank=0; bool qa_ot_known=false;
+#endif
 };
 struct NativeApp {
     NativeStageTiming timing;
+#ifdef GH_NATIVE_STARTUP_QA
+    GhQaWarpTrace warp_trace{std::getenv("GODHAND_QA_WARP_TRACE_SCENES")};
+    uint64_t queued_pixels_tick=0;
+#endif
     gh_startup_host *host=nullptr;
     gh_window_host *window=nullptr;
     gh_mc_renderer *renderer=nullptr;
@@ -432,6 +440,28 @@ static void report_scene_warp_bounds(const NativeApp &app,const gh_effect_trans_
     std::fprintf(stderr,"]}\n");
 }
 #endif
+#ifdef GH_NATIVE_STARTUP_QA
+static void trace_warp_source(const NativeApp &app,const gh_effect_trans_packet &packet,
+    const unsigned char *source,size_t bytes,bool display_base0,bool ordered)
+{
+    if(!app.warp_trace.contains(app.snapshot.scene_frame_serial))return;
+    size_t index=0;bool found=false;
+    for(;index<app.effect_queue.size();++index)if(&app.effect_queue[index].packet==&packet){found=true;break;}
+    const auto *entry=found?&app.effect_queue[index]:nullptr;
+    std::fprintf(stderr,"QA_WARP_SOURCE {\"tick\":%llu,\"scene\":%llu,\"source_kind\":\"%s\","
+        "\"source_scene\":%llu,\"source_mc\":%llu,\"source_tick\":%llu,\"source_bytes\":%zu,"
+        "\"source_fnv1a64\":\"%016llX\",\"slot\":%u,\"serial\":%u,\"pc\":\"%08X\","
+        "\"effect_index\":%zu,\"ot_known\":%s,\"ot_rank\":%zu,\"ordered_ui\":%s}\n",
+        (unsigned long long)app.snapshot.ticks,(unsigned long long)app.snapshot.scene_frame_serial,
+        display_base0?"previous-composite-display-base0":"current-world-capture-3c00",
+        (unsigned long long)(display_base0?(app.pending_scene?app.prepared_scene_serial:0):app.snapshot.scene_frame_serial),
+        (unsigned long long)(display_base0&&!app.pending_scene?app.prepared_mc_serial:0),
+        (unsigned long long)(display_base0?app.queued_pixels_tick:app.snapshot.ticks),bytes,
+        (unsigned long long)gh_qa_warp_fnv1a64(source,bytes),packet.slot,packet.serial,packet.original_callee,
+        index,entry&&entry->qa_ot_known?"true":"false",entry?entry->qa_ot_rank:0,ordered?"true":"false");
+    /* Existing packet dump preserves exact screen XY and STQ bit patterns and GS state. */
+}
+#endif
 static gh_id_error consume_scene_warp(NativeApp &app,const gh_effect_trans_packet &packet,
     WorldSampler &sampler,PostFrame &post,uint32_t x,uint32_t y,bool ordered)
 {
@@ -504,6 +534,13 @@ static gh_id_error consume_scene_warp(NativeApp &app,const gh_effect_trans_packe
         state.primitive=(uint16_t)packet.prim;state.frame_mask=packet.frame_mask;
         state.xy_offset_x16=x;state.xy_offset_y16=y;state.zbuf_psm=58;
         state.z_write=(uint8_t)((packet.zbuf>>32)==0);state.colclamp=state.native_float_reference=1;
+#ifdef GH_NATIVE_STARTUP_QA
+        if(app.warp_trace.contains(app.snapshot.scene_frame_serial)){
+            const auto &source=display_base0?app.queued_pixels:post.warp_capture;
+            trace_warp_source(app,packet,source.data(),source.size(),display_base0,ordered);
+            report_scene_warp_bounds(app,packet,sampler.tex1,clamp,"source_trace");
+        }
+#endif
         if(display_base0){
             if(post.display_copy.empty()){
                 post.display_copy.resize(512*448*4);
@@ -740,6 +777,19 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
     std::vector<uint32_t> world_depth;
     std::vector<gh_mc_scene_draw> ordered_markers;
     size_t world_prefix_count=0;
+#ifdef GH_NATIVE_STARTUP_QA
+    if(app.warp_trace.contains(app.snapshot.scene_frame_serial)){
+        for(size_t rank=0;rank<order.size();++rank){
+            const auto identity=app.groups[order[rank]].identity;
+            if((identity&world_identity)&&(identity&effect_identity)){
+                size_t index=(size_t)(identity&~(world_identity|effect_identity));
+                if(index<app.effect_queue.size()){
+                    app.effect_queue[index].qa_ot_rank=rank;app.effect_queue[index].qa_ot_known=true;
+                }
+            }
+        }
+    }
+#endif
     for(size_t i:order){const auto &g=app.groups[i];
         if(g.identity&world_identity){
             size_t encoded=(size_t)(g.identity&~world_identity);
@@ -963,6 +1013,9 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
     size_t bytes=0;const unsigned char *base=gh_mc_renderer_pixels(app.renderer,&bytes);
     if(!base||bytes!=512*448*4)return GH_ID_UNSUPPORTED;
     app.queued_pixels.assign(base,base+bytes);app.display_pending=true;
+#ifdef GH_NATIVE_STARTUP_QA
+    app.queued_pixels_tick=app.snapshot.ticks;
+#endif
     app.pending_scene=scene;app.pending_fade_serial=app.snapshot.fade_draw_serial;
     app.pending_mc_serial=app.snapshot.mc_frame_serial;
     if(scene)app.prepared_scene_serial=app.snapshot.scene_frame_serial;
