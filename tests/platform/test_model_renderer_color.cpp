@@ -54,8 +54,12 @@ int main() {
     check(gh_model_renderer_replace_color(raw, nullptr, image.size()) == GH_MODEL_GPU_ARGUMENT, "reject null pixels");
     check(gh_model_renderer_readback(raw, readback.data(), readback.size(), nullptr, 0) == GH_MODEL_GPU_OK && readback == image,
           "color-only exact RGBA after upload and rejected writes");
-    check(gh_model_renderer_readback(raw, readback.data(), readback.size(), depth.data(), depth.size()) == GH_MODEL_GPU_OK,
-          "read existing depth");
+    std::fill(readback.begin(),readback.end(),0); // A caller may modify its previous output.
+    check(gh_model_renderer_readback(raw, readback.data(), readback.size(), depth.data(), depth.size()) == GH_MODEL_GPU_OK && readback==image,
+          "unchanged staging copies full color into modified caller and adds depth");
+    std::vector<uint8_t> another(readback.size());
+    check(gh_model_renderer_readback(raw,another.data(),another.size(),nullptr,0)==GH_MODEL_GPU_OK&&another==image,
+          "unchanged staging copies into a distinct caller buffer");
     check(std::all_of(depth.begin(), depth.end(), [](uint32_t z) { return z == initial_z; }), "depth survives color replacement");
     check(gh_model_renderer_upload(raw, &material, &cached_texture) == GH_MODEL_GPU_OK && cached_texture == second_texture,
           "second cached material handle survives replacement");
@@ -81,5 +85,10 @@ int main() {
     check(std::equal(texel, texel + 4, readback.data() + covered * 4) && depth[covered] == next_z, "draw writes replacement target");
     check(std::equal(image.data() + outside * 4, image.data() + outside * 4 + 4, readback.data() + outside * 4) &&
           depth[outside] == initial_z, "draw preserves uncovered replacement pixels and depth");
+    check(gh_model_renderer_replace_surface(raw,image.data(),image.size(),depth.data(),depth.size())==GH_MODEL_GPU_OK,"replace both planes");
+    check(gh_model_renderer_readback(raw,readback.data(),readback.size(),nullptr,0)==GH_MODEL_GPU_OK&&readback==image,"both-plane replacement invalidates color staging");
+    check(gh_model_renderer_begin(raw,0x030201,17)==GH_MODEL_GPU_OK,"begin invalidates both staging planes");
+    check(gh_model_renderer_readback(raw,readback.data(),readback.size(),depth.data(),depth.size())==GH_MODEL_GPU_OK,"read reset planes");
+    check(readback[0]==1&&readback[1]==2&&readback[2]==3&&readback[3]==0&&std::all_of(depth.begin(),depth.end(),[](uint32_t z){return z==17;}),"reset plane values are not stale staging");
     std::puts("PASS scene RGBA replacement, preserved depth and material cache, subsequent draw");
 }
