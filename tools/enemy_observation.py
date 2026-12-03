@@ -21,7 +21,7 @@ def prepare(request,limit,command):
 def verify(path,request,terminal_tick):
     if request is None:return {}
     first,last=request['first_tick'],request['last_tick'];end=min(last,terminal_tick)
-    pending=[];ticks=[];total=0
+    pending=[];ticks=[];total=0;zero_epoch_ticks=[]
     def number(value,bits):
         if type(value) is not int or not 0<=value<2**bits:raise ValueError('invalid enemy observation integer')
     for line in path.read_text().splitlines():
@@ -41,6 +41,8 @@ def verify(path,request,terminal_tick):
             if any((r['tick'],r['room'],r['room_epoch'])!=(tick,row['room'],row['room_epoch']) for r in pending):raise ValueError('enemy roster identity context differs')
             if len({r['handle'] for r in pending})!=len(pending):raise ValueError('duplicate enemy handle in roster')
             ticks.append(tick);total+=len(pending);pending=[]
+            if row['room_epoch']==0:zero_epoch_ticks.append(tick)
     if pending or len(ticks)!=max(0,end-first+1):raise ValueError('missing enemy roster rows')
     return {'enemy_observation':dict(request,status='verified',observed_ticks=len(ticks),enemy_rows=total,
-        complete=terminal_tick>=last,first_observed=ticks[0] if ticks else None,last_observed=ticks[-1] if ticks else None)}
+        complete=terminal_tick>=last,first_observed=ticks[0] if ticks else None,last_observed=ticks[-1] if ticks else None,
+        zero_room_epoch_ticks=zero_epoch_ticks,nonzero_room_epoch_ticks=len(ticks)-len(zero_epoch_ticks))}

@@ -33,3 +33,9 @@ class EnemyObservation(unittest.TestCase):
     def test_zero_roster_and_early_stop_are_honest(self):
         self.path.write_text('NATIVE_ENEMY_ROSTER '+json.dumps(dict(tick=2,room=257,room_epoch=7,count=0,status=0,player_yaw_bits=1))+'\n')
         r=M.verify(self.path,self.request,2)['enemy_observation'];self.assertFalse(r['complete']);self.assertEqual(r['enemy_rows'],0)
+
+    def test_zero_epoch_does_not_claim_live_empty_world(self):
+        self.path.write_text('NATIVE_ENEMY_ROSTER '+json.dumps(dict(tick=2,room=257,room_epoch=0,count=0,status=0,player_yaw_bits=1))+'\n')
+        r=M.verify(self.path,self.request,2)['enemy_observation']
+        self.assertEqual(r['zero_room_epoch_ticks'],[2])
+        self.assertEqual(r['nonzero_room_epoch_ticks'],0)
