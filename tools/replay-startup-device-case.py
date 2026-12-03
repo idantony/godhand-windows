@@ -38,7 +38,27 @@ def write(path, value):
         stream.write("\n")
 
 
-def verify_trace(reference, device, tape, first, last):
+def verify_tick_cap(end, native, state, summary):
+    """Cross-check the native drain against the pre-display trace and final counters."""
+    counts = ("tick", "cap", "scene", "prepared_scene", "scene_presents", "mc_presents", "exit")
+    checked(isinstance(end, dict) and all(type(end.get(k)) is int and end[k] >= 0 for k in counts)
+            and type(end.get("drained")) is bool, "invalid tick-cap record")
+    checked(isinstance(native, dict) and isinstance(state, dict) and isinstance(summary, dict),
+            "tick-cap record requires a native trace, final state and display summary")
+    checked(end["tick"] == end["cap"] == state["tick"] == native["tick"] == summary["ticks"]
+            and end["exit"] == summary["exit_code"] == 3, "tick-cap boundary differs")
+    checked(end["scene"] == state["scene"] == native["scene_serial"] == summary["scene_frame_serial"]
+            and end["scene_presents"] == summary["scene_frames_presented"]
+            and end["mc_presents"] == summary["mc_frames_presented"], "tick-cap display counters differ")
+    before = native["scene_presents"]
+    checked(type(before) is int and before >= 0, "invalid pre-display scene counter")
+    delta = end["scene_presents"] - before
+    checked(delta in (0, 1) and (not delta or end["drained"] and end["prepared_scene"] == end["scene"]),
+            "tick-cap pending scene did not match successful presentation")
+    return dict(**end, scene_presents_before_display=before, terminal_scene_presented=bool(delta))
+
+
+def verify_trace(reference, device, tape, first, last, *, summary=None, require_tick_cap=False):
     """Require contiguous CPU/device observations, including the constant scene offset."""
     baseline = cpu.watch.Baseline(reference, first, last, ignore_scene=False, raw_from_index=0)
     observer = cpu.inventory_module.InventoryObserver()
@@ -50,6 +70,8 @@ def verify_trace(reference, device, tape, first, last):
     world_captures = []
     ready_events = []
     native = None
+    terminal_native = None
+    cap_end = None
     with device.open(encoding="utf-8") as stream:
         for line in stream:
             checked(line.endswith("\n"), "incomplete device trace line")
@@ -83,9 +105,16 @@ def verify_trace(reference, device, tape, first, last):
                 sample = json.loads(line.split(" ", 1)[1])
                 checked(native is None and observer.pending == sample["tick"], "native input out of sequence")
                 native = sample
+                if sample["tick"] == last:
+                    terminal_native = sample
                 input_ticks += 1
                 checked(type(sample.get("tick")) is int and sample["tick"] == input_ticks,
                         f"native input sequence at tick {input_ticks}")
+            elif line.startswith("QA_TICK_CAP_END "):
+                checked(cap_end is None and last_state and last_state["tick"] == last,
+                        "duplicate or premature tick-cap record")
+                cap_end = json.loads(line.split(" ", 1)[1])
+                checked(isinstance(cap_end, dict), "invalid tick-cap record")
             elif line.startswith("QA_REAL_TITLE_READY"):
                 match = re.fullmatch(r"QA_REAL_TITLE_READY tick=(\d+) real_ready=1 expose=([01]) hold_until=(\d+) next=([0-9A-Fa-f]{4})", line.rstrip())
                 checked(match is not None, "malformed real title-ready event")
@@ -109,9 +138,13 @@ def verify_trace(reference, device, tape, first, last):
             observer.line(line)
     inventory = observer.finish()
     checked(input_ticks == inventory["completed_ticks"] == last, "incomplete device trace")
-    return dict(terminal=last_state, raw_samples=last, compared_gameplay_states=last-first+1,
+    result = dict(terminal=last_state, raw_samples=last, compared_gameplay_states=last-first+1,
                 scene_offset=offset, inventory=inventory, captured_presentations=presented,
                 ready_events=ready_events, world_captures=world_captures, capture_sizes=capture_sizes)
+    checked(not require_tick_cap or cap_end is not None, "missing tick-cap record from instrumented build")
+    if cap_end is not None:
+        result["tick_cap"] = verify_tick_cap(cap_end, terminal_native, last_state, summary)
+    return result
 
 
 def verify_device_outputs(trial, result, hold, room, capture_frame=None, capture_count=1, stem="screen", *, capture_scenes=None):
@@ -236,9 +269,10 @@ def run(args):
             and cpu.digest(args.receipt.parent / "build-report.json") == receipt["report_sha256"],
             "device executable or report differs from its successful build receipt")
     source_proof = {}
+    device_report = read(args.receipt.parent / "build-report.json")
     if measured:
         checked(getattr(args, "cpu_receipt", None) is not None, "measured timing requires --cpu-receipt")
-        source_proof = verify_cpu_receipt(args.cpu_receipt, launch, read(args.receipt.parent / "build-report.json"),
+        source_proof = verify_cpu_receipt(args.cpu_receipt, launch, device_report,
                                           getattr(args, "snapshot", None))
     profile, pad = Path(original[3]), Path(original[6])
     if not profile.is_absolute() and profile.name == "profile":
@@ -314,8 +348,10 @@ def run(args):
     checked(not comparison.get("owned_child", {}).get("stopped_by_runner"), "device child was terminated by runner")
     checked(comparison["status"] == "matched" and child.returncode == proof["exit"],
             f"device comparison {comparison['status']}, process exit {child.returncode}")
-    result = verify_trace(ref / "stderr.log", stderr, samples, args.from_tick, last)
     summary = read(trial / "stdout.log")
+    cap_build = "src/platform/startup_qa_tick_cap.h" in device_report.get("source_sha256", {})
+    result = verify_trace(ref / "stderr.log", stderr, samples, args.from_tick, last, summary=summary,
+                          require_tick_cap=cap_build and child.returncode == 3)
     checked(summary["ticks"] == last and summary["frontier"] == proof["terminal"]["frontier"]
             and int(summary["room"], 16) == proof["terminal"]["room"] and summary["scene_frames_presented"] > 0
             and all(summary[k] == 0 for k in ERROR_FIELDS), "device presentation or terminal mismatch")

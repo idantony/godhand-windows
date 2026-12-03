@@ -305,6 +305,29 @@ class DeviceCaseTests(unittest.TestCase):
             self.assertRegex(str(error.exception), pattern)
         self.assertFalse((self.args.destination / 'verification.json').exists())
 
+    def test_tick_cap_separates_actual_scene_present_from_an_idle_tick(self):
+        state = dict(tick=3, scene=20)
+        native = dict(tick=3, scene_serial=20, scene_presents=7)
+        summary = dict(ticks=3, exit_code=3, scene_frame_serial=20,
+                       scene_frames_presented=8, mc_frames_presented=1)
+        end = dict(tick=3, cap=3, scene=20, prepared_scene=20, drained=True,
+                   scene_presents=8, mc_presents=1, exit=3)
+        verify = CASE.verify_tick_cap
+        self.assertTrue(verify(end, native, state, summary)["terminal_scene_presented"])
+        idle = dict(end, drained=False, scene_presents=7)
+        self.assertFalse(verify(idle, native, state, dict(summary, scene_frames_presented=7))["terminal_scene_presented"])
+        for invalid in (dict(end, prepared_scene=19), dict(end, drained=False),
+                        dict(end, mc_presents=2), dict(end, cap=4)):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                verify(invalid, native, state, summary)
+
+    def test_instrumented_build_requires_terminal_report(self):
+        report = self.root / 'build-report.json'
+        report.write_text(json.dumps({"source_sha256": {"src/platform/startup_qa_tick_cap.h": "a" * 64}}))
+        self.build_receipt["report_sha256"] = CASE.cpu.digest(report)
+        self.receipt.write_text(json.dumps(self.build_receipt))
+        self.rejects("missing tick-cap record")
+
     def test_accepts_constant_scene_offset_and_records_capture_hashes(self):
         result = self.run_case()
         self.assertEqual(result['status'], 'verified-device-replay')
