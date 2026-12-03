@@ -42,3 +42,44 @@ class DrawSkipTests(unittest.TestCase):
         for serials in ([600],[819],[621,620],[]):
             with self.subTest(serials=serials):
                 with self.assertRaises(ValueError):M.verify_captures(lines,draw,serials)
+
+    def idle_rows(self):
+        rows=[(tag,dict(r)) for tag,r in self.rows() if not(tag=='QA_DRAW_PRESENT ' and r['tick']==810)]
+        ordinal=0
+        for tag,r in rows:
+            if tag=='QA_DRAW_PRESENT ':
+                ordinal+=1;r['ordinal']=ordinal
+                if r['tick']>810:r['scene']-=1
+            elif tag=='QA_DRAW_SKIP_END ':r['presented']=19
+        for tick,scene,count in [(809,610,8),(810,610,9),(811,611,9),(812,612,10)]:
+            state=3 if tick==809 else 4
+            rows.append(('QA_NATIVE_STATE ',dict(tick=tick,room=259,state=state,scene=scene,rng=[1,2],frontier='00000000',phase=0,xyz=[0,0,0],player=[100,3,0,0,0,0])))
+            rows.append(('NATIVE_INPUT ',dict(tick=tick,room=259,next_room=259,game_state=state,scene_serial=scene,scene_presents=count,rng=[1,2],frontier='00000000',host_phase=0,player=dict(position_bits=[0,0,0],hp=100,updates=3,state_entry=0,state=[0,0,0]))))
+        return rows
+    def verify_idle(self,rows):
+        return M.verify([tag+json.dumps(r) for tag,r in rows],(800,802),820,19)
+    def test_independent_native_unpublished_step_is_not_a_present(self):
+        draw=self.verify_idle(self.idle_rows())
+        self.assertEqual(draw['native_nonpublication'][0]['tick'],810)
+        self.assertEqual(draw['actually_presented'],19)
+        lines=[tag+json.dumps(r) for tag,r in self.idle_rows()]
+        self.assertEqual(M.verify_captures(lines,draw,[619,620])[-1]['tick'],820)
+        with self.assertRaises(ValueError):M.verify_captures(lines,draw,[810])
+    def test_nonpublication_rejects_missing_or_disagreeing_independent_witness(self):
+        for kind in ['no-native','no-state','duplicate','counter','new-scene','player','frontier','no-neighbor']:
+            rows=self.idle_rows()
+            if kind in ['no-native','no-state']:
+                tag='NATIVE_INPUT ' if kind=='no-native' else 'QA_NATIVE_STATE '
+                rows=[(t,r) for t,r in rows if not(t==tag and r['tick']==810)]
+            elif kind=='duplicate':rows.append(next((t,r) for t,r in rows if t=='NATIVE_INPUT ' and r['tick']==810))
+            elif kind=='no-neighbor':rows=[(t,r) for t,r in rows if not(t=='QA_DRAW_PRESENT ' and r['tick']==811)]
+            else:
+                for tag,r in rows:
+                    if r.get('tick')!=810:continue
+                    if kind=='counter' and tag=='NATIVE_INPUT ':r['scene_presents']=8
+                    if kind=='new-scene' and tag=='NATIVE_INPUT ':r['scene_serial']+=1
+                    if kind=='new-scene' and tag=='QA_NATIVE_STATE ':r['scene']+=1
+                    if kind=='player' and tag=='NATIVE_INPUT ':r['player']['hp']=99
+                    if kind=='frontier' and tag in ['NATIVE_INPUT ','QA_NATIVE_STATE ']:r['frontier']='12345678'
+            with self.subTest(kind=kind):
+                with self.assertRaises(ValueError):self.verify_idle(rows)

@@ -11,7 +11,52 @@ def validate(interval, cap, *, measured, first_tick, capture):
     return first, end
 
 
+def native_nonpublication(lines, tick):
+    """Prove an isolated unpublished scene from independent host and real Present counters.
+
+    NATIVE_INPUT is emitted after host update and before this tick's display is
+    prepared. Its scene_presents includes the preceding tick's actual Present.
+    No absent QA_DRAW_PRESENT record is used to establish this proof.
+    """
+    state, native = {}, {}
+    for line in lines:
+        for tag, target in [('QA_NATIVE_STATE ', state), ('NATIVE_INPUT ', native)]:
+            if line.startswith(tag):
+                row = json.loads(line[len(tag):])
+                if tick-1 <= row['tick'] <= tick+2:
+                    if row['tick'] in target:
+                        raise ValueError('duplicate nonpublication witness')
+                    target[row['tick']] = row
+    if set(state) != set(range(tick-1,tick+3)) or set(native) != set(state):
+        raise ValueError('nonpublication lacks complete independent neighboring traces')
+    for t, q in state.items():
+        n = native[t]
+        if (q['room'] != n['room'] or q['state'] != n['game_state'] or
+                q['scene'] != n['scene_serial'] or q['rng'] != n['rng'] or
+                q['frontier'] != '00000000' or n['frontier'] != '00000000' or
+                q['phase'] != n['host_phase'] or q['xyz'] != n['player']['position_bits'] or
+                q['player'] != [n['player']['hp'],n['player']['updates'],
+                                n['player']['state_entry'],*n['player']['state']]):
+            raise ValueError('independent nonpublication state witnesses disagree')
+    a,b,c,d = [native[t] for t in range(tick-1,tick+3)]
+    if (len({n['room'] for n in (a,b,c,d)}) != 1 or
+            any(n['next_room'] != n['room'] for n in (a,b,c,d)) or
+            not a['scene_serial'] == b['scene_serial'] or
+            c['scene_serial'] != b['scene_serial']+1 or
+            d['scene_serial'] != c['scene_serial']+1 or
+            b['player']['updates'] != a['player']['updates'] or
+            [b['scene_presents']-a['scene_presents'],c['scene_presents']-b['scene_presents'],
+             d['scene_presents']-c['scene_presents']] != [1,0,1]):
+        raise ValueError('gap is not an isolated native scene nonpublication')
+    return dict(tick=tick,scene=b['scene_serial'],room=b['room'],
+                state_before=a['game_state'],state=b['game_state'],
+                following_scene=c['scene_serial'],
+                actual_present_counters=[n['scene_presents'] for n in (a,b,c,d)],
+                evidence='independent host publication serial and successful Present counter')
+
+
 def verify(lines, interval, cap, presented_count):
+    lines = list(lines)
     first, end = interval
     skipped, presented, totals = [], [], []
     for line in lines:
@@ -32,15 +77,26 @@ def verify(lines, interval, cap, presented_count):
             or presented[-1]['tick'] != cap or not any(r['tick'] < first for r in presented)
             or not any(r['tick'] >= end for r in presented)):
         raise ValueError('draw skip lacks real prefix/resumed/terminal presentation')
-    if [r['tick'] for r in presented if r['tick'] >= end] != list(range(end,cap+1)):
-        raise ValueError('resumed drawn tail is incomplete')
+    tail = {r['tick']:r for r in presented if r['tick'] >= end}
+    gaps = sorted(set(range(end,cap+1))-set(tail))
+    idle = []
+    for tick in gaps:
+        if tick-1 not in tail or tick+1 not in tail:
+            raise ValueError('resumed drawn tail has an unbounded or consecutive gap')
+        witness = native_nonpublication(lines,tick)
+        if tail[tick-1]['scene'] != witness['scene'] or tail[tick+1]['scene'] != witness['following_scene']:
+            raise ValueError('nonpublication does not bridge actual neighboring Present records')
+        idle.append(witness)
     before = [r for r in presented if r['tick'] < first][-1]
     after = next(r for r in presented if r['tick'] >= end)
     if any(r['last_presented_scene'] != before['scene'] for r in skipped):
         raise ValueError('skipped frame falsely advanced the presented serial')
-    return dict(first=first,end_exclusive=end,skipped=len(skipped),actually_presented=len(presented),
+    result = dict(first=first,end_exclusive=end,skipped=len(skipped),actually_presented=len(presented),
                 last_before=before,first_after=after,terminal=presented[-1],
                 acceptance='Experimental omission only; full input/media and tail pixels need independent comparison')
+    if idle:
+        result['native_nonpublication'] = idle
+    return result
 
 
 def verify_captures(lines, draw, serials):

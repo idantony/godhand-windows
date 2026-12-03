@@ -133,5 +133,20 @@ class StartupCaptureTests(unittest.TestCase):
         self.load_receipt(proof)
         self.assertEqual(TOOL['export'](self.receipt,self.output,'composite',621)[0],621)
 
+    def test_tail_export_revalidates_native_nonpublication_witness(self):
+        fixture=run_path(str(ROOT/'tests/tools/test_qa_draw_skip.py'))['DrawSkipTests']()
+        rows=fixture.idle_rows();lines=[tag+json.dumps(row)+'\n' for tag,row in rows]
+        module=run_path(str(ROOT/'tools/qa_draw_skip.py'));trace=''.join(lines).encode()
+        (self.directory/'stderr.log').write_bytes(trace)
+        _,sha=self.raw_frame('screen.rgba',(100,50,20,255))
+        draw=module['verify'](lines,(800,802),820,19)
+        proof=dict(status='verified-device-tail-replay',draw_skip=draw,terminal=dict(tick=820),scene_frames_presented=19,trace_sha256=hashlib.sha256(trace).hexdigest(),captured_presentations=[620],capture_files={'screen.rgba':sha},tail_capture_presentations=module['verify_captures'](lines,draw,[620]))
+        self.load_receipt(proof)
+        serial,_=TOOL['export'](self.receipt,self.output,'composite',620)
+        self.assertEqual(serial,620)
+        proof['draw_skip']['native_nonpublication'][0]['scene']+=1
+        self.load_receipt(proof)
+        with self.assertRaises(ValueError):TOOL['export'](self.receipt,self.output,'composite',620)
+
 if __name__ == "__main__":
     unittest.main()

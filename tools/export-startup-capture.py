@@ -89,6 +89,7 @@ def read_presented_capture(directory, candidates, scene):
 
 
 def verify_tail_receipt(proof, directory):
+    """Recheck actual presentations and any independently proved nonpublication; no invented pixels."""
     spec = importlib.util.spec_from_file_location('capture_draw_skip', Path(__file__).with_name('qa_draw_skip.py'))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

@@ -122,12 +122,14 @@ class DeviceCaseTests(unittest.TestCase):
         self.measured_case()
         self.args.skip_draw_ticks=(1,2)  # Compact routing fixture; bounds tested separately.
         association=[dict(tick=3,scene=20,ordinal=2)]
+        idle=[dict(tick=2,scene=19,evidence='independent witness fixture')]
         with patch.object(CASE.draw_skip,'validate',return_value=(1,2)), \
-                patch.object(CASE.draw_skip,'verify',return_value={'first_after':association[0]}), \
+                patch.object(CASE.draw_skip,'verify',return_value={'first_after':association[0],'native_nonpublication':idle}), \
                 patch.object(CASE.draw_skip,'verify_captures',return_value=association) as verify:
             result=self.run_case()
         self.assertEqual(result['status'],'verified-device-tail-replay')
         self.assertEqual(result['tail_capture_presentations'],association)
+        self.assertEqual(result['draw_skip']['native_nonpublication'],idle)
         self.assertEqual(verify.call_args.args[2],result['captured_presentations'])
 
     def test_measured_no_hold_replays_own_movie_and_real_wait(self):

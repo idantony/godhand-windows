@@ -303,6 +303,8 @@ def run(args):
                 "movie schedule changed during replay")
     if skip_interval:
         draw_lines = stderr.read_text(encoding='utf-8').splitlines()
+        # Distinguish isolated host nonpublication using independent state/Present counters.
+        # Missing QA_DRAW_PRESENT alone is never sufficient evidence.
         result['draw_skip'] = draw_skip.verify(draw_lines, skip_interval, last, summary['scene_frames_presented'])
         result['tail_capture_presentations'] = draw_skip.verify_captures(draw_lines, result['draw_skip'],
             result['captured_presentations'])
