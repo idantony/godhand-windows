@@ -21,6 +21,40 @@ def record(tag, value):
 
 
 class DeviceCaseTests(unittest.TestCase):
+    def test_cpu_readonly_observation_tail_is_validated_and_not_forwarded(self):
+        self.launch['argv'].extend(['--observe-enemies', '2', '3'])
+        path = self.ref / 'launch.json'
+        path.write_text(json.dumps(self.launch))
+        original = path.read_bytes()
+        self.run_case()
+        self.assertNotIn('--observe-enemies', self.spawned[0])
+        recorded = json.loads((self.args.destination / 'launch.json').read_text())
+        self.assertEqual(recorded['cpu_readonly_enemy_observation']['first_tick'], 2)
+        self.assertEqual(recorded['cpu_readonly_enemy_observation']['last_tick'], 3)
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_invalid_cpu_observation_or_unknown_tail_never_launches(self):
+        base = self.launch['argv'][:]
+        tails = [[], ['--observe-enemies'], ['--observe-enemies', '1'],
+                 ['--observe-enemies', '0', '2'], ['--observe-enemies', '3', '2'],
+                 ['--observe-enemies', '1', '4'], ['--observe-enemies', '-1', '2'],
+                 ['--observe-enemies', '+1', '2'], ['--observe-enemies', '1.0', '2'],
+                 ['--observe-enemies', '１', '2'], ['--unknown', '1', '2'],
+                 ['--observe-enemies', '1', '2', '--observe-enemies', '1', '2']]
+        for tail in tails[1:]:
+            with self.subTest(tail=tail):
+                self.launch['argv'] = base + tail
+                (self.ref / 'launch.json').write_text(json.dumps(self.launch))
+                with patch.object(CASE.subprocess, 'Popen') as spawn:
+                    with self.assertRaises(ValueError): CASE.run(self.args)
+                    spawn.assert_not_called()
+                self.assertFalse(self.args.destination.exists())
+        misplaced = base[:5] + ['--observe-enemies', '1', '2'] + base[5:]
+        with self.assertRaises(ValueError): CASE.physical_cpu_argv(misplaced)
+        oversized = base[:]; oversized[4] = '18446744073709551616'
+        with self.assertRaises(ValueError):
+            CASE.physical_cpu_argv(oversized + ['--observe-enemies', '1', '18446744073709551616'])
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

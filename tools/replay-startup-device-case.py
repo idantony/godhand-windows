@@ -28,6 +28,22 @@ def checked(condition, message):
         raise ValueError(message)
 
 
+def physical_cpu_argv(argv):
+    """Retain the recorded launch; strip only a validated read-only CPU tail."""
+    checked(isinstance(argv, list) and all(isinstance(v, str) for v in argv)
+            and len(argv) in (7, 10) and argv[5] == '--raw-r200-tape'
+            and '--observe-enemies' not in argv[:7], 'expected a physical-pad CPU load')
+    metadata = None
+    if len(argv) == 10:
+        checked(argv[7] == '--observe-enemies'
+                and all(re.fullmatch(r'[0-9]+', value) for value in (argv[4], argv[8], argv[9])),
+                'invalid inherited enemy observation tail')
+        checked(1 <= int(argv[4]) < 2**64, 'invalid inherited CPU tick limit')
+        # Reuse the CPU producer's range contract before its stripping helper.
+        metadata = cpu.enemy_observation.prepare([int(argv[8]), int(argv[9])], int(argv[4]), [])
+    return cpu.enemy_observation.strip_argv(argv), metadata
+
+
 def read(path):
     return json.loads(path.read_bytes())
 
@@ -243,10 +259,9 @@ def run(args):
     ref = args.reference.resolve()
     proof = read(ref / "verification.json")
     launch = cpu.recorded_launch(ref)
-    original = launch["argv"]
+    original, inherited_observation = physical_cpu_argv(launch["argv"])
     checked(proof["status"] == "verified-prefix" and proof["trace_sha256"] == cpu.digest(ref / "stderr.log"),
             "CPU trace does not match its successful verification")
-    checked(len(original) == 7 and original[5] == "--raw-r200-tape", "expected a physical-pad CPU load")
     last = proof["terminal"]["tick"]
     checked(1 <= args.from_tick <= last and proof["applied_samples"] == last and
             proof["exit"] in (3, 4), "invalid reference range or exit")
@@ -334,6 +349,8 @@ def run(args):
           timing_mode="measured-cpu" if measured else "legacy-title-hold", **source_proof)
     if capture_scenes is not None:
         recorded['capture_scenes'] = capture_scenes
+    if inherited_observation is not None:
+        recorded['cpu_readonly_enemy_observation'] = inherited_observation
     if save_slot is not None:
         # verify_trace below compares all of these states to the device, including
         # the save task phase and slot mask on both sides of card verification.
