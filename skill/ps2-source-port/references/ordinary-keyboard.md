@@ -144,3 +144,34 @@ The mixed/all-muted protocol fixture is also offline:
 ```text
 python -B -m unittest tests.tools.test_check_ordinary_save_reload.OrdinarySingleRunTests.test_actual_readback_distinguishes_windows_mute_from_app_muted -v
 ```
+
+
+## Pending input receipts across UI transitions
+
+`AnchorKeyboard` plans and posts key messages; it does not prove they were
+received. `PendingInputAction(posted_tick, mask, selection_before=...)` is an
+independent read-only observer in the same helper. Supply the trace's actual
+input mask (not a virtual-key code unless that trace uses those codes).
+
+For every trace row, call the action's `observe(tick, pressed, released,
+eligible=..., selection=...)` **before** branching on the current menu state.
+Eligibility should describe the action's broad owning context. Do not gate the
+observation on the pre-action subphase: the very row carrying the received edge
+may already show the new subphase. After the strictly later actual pressed edge,
+the helper preserves first `received_tick`, `released_tick` and optional
+`selection_changed_tick`/`selection_after`. Releases remain observable when the
+UI changed context. Repeated identical observations are idempotent; conflicting
+or decreasing ticks fail. A post, missing edge, or unrelated context supplies no
+receipt. Returned dictionaries are copies.
+
+This helper does not select menus, retry inputs, schedule key releases, certify
+that a screen was drawn, or turn an absent input into success. The driver still
+owns keyup scheduling, timeouts, process/window ownership checks, and requiring
+all action receipts before progressing. Omit selection arguments for actions
+that do not change a selection. Existing planner/poster interfaces are unchanged.
+
+Offline helper tests (no window or device):
+
+```text
+python -B -m unittest discover -s tests/tools -p test_pending_input_action.py
+```

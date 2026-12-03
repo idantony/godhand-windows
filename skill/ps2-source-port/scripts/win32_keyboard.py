@@ -138,6 +138,52 @@ class AnchorKeyboard:
             raise ValueError("Trace ended before the state plan completed")
 
 
+_NO_SELECTION = object()
+
+
+class PendingInputAction:
+    """Observe a posted action's first real edge before dispatching the next UI state.
+
+    The caller supplies its trace's mask and eligibility, never a UI subphase
+    requirement. This class sends no input and cannot turn a post into a receipt.
+    """
+
+    def __init__(self, posted_tick, mask, *, selection_before=_NO_SELECTION):
+        if type(posted_tick) is not int or posted_tick < 0 or type(mask) is not int or mask <= 0:
+            raise ValueError("An action requires a nonnegative posted tick and positive input mask")
+        self.posted_tick, self.mask = posted_tick, mask
+        self.selection_before = deepcopy(selection_before) if selection_before is not _NO_SELECTION else _NO_SELECTION
+        self.receipt = {}
+        self.previous_tick = None
+        self.previous_sample = None
+
+    def observe(self, tick, pressed, released, *, eligible=True, selection=_NO_SELECTION):
+        if (any(type(n) is not int or n < 0 for n in (tick, pressed, released))
+                or type(eligible) is not bool):
+            raise ValueError("Input observations require nonnegative integer fields and boolean eligibility")
+        sample = (pressed, released, eligible, selection is not _NO_SELECTION,
+                  deepcopy(selection) if selection is not _NO_SELECTION else None)
+        if self.previous_tick is not None:
+            if tick < self.previous_tick or (tick == self.previous_tick and sample != self.previous_sample):
+                raise ValueError("Conflicting or out-of-order action observation")
+            if tick == self.previous_tick:
+                return deepcopy(self.receipt)
+        self.previous_tick, self.previous_sample = tick, sample
+        if tick <= self.posted_tick:
+            return deepcopy(self.receipt)
+        if eligible and pressed & self.mask:
+            self.receipt.setdefault('received_tick', tick)
+        if 'received_tick' in self.receipt:
+            # The release may arrive after the action changed the UI context.
+            if released & self.mask:
+                self.receipt.setdefault('released_tick', tick)
+            if (eligible and selection is not _NO_SELECTION and self.selection_before is not _NO_SELECTION
+                    and selection != self.selection_before):
+                self.receipt.setdefault('selection_changed_tick', tick)
+                self.receipt.setdefault('selection_after', deepcopy(selection))
+        return deepcopy(self.receipt)
+
+
 class HiddenWindowKeyboard:
     def __init__(self, process, window_class, timeout=12):
         self.process = process
