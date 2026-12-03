@@ -25,3 +25,33 @@ The portable C++ plan test checks parsing, overflow, transactional rejection, ex
 A full Windows Direct3D run on `4202015` matched all 16,015 CPU inputs and states. It captured scenes 15,694, 15,795, 15,856, 15,864 and 15,865 during the arena boss entrance. The device's presentation count advanced from 15,714 to 15,715 when it presented the final scene. A separate full/tail pair matched ten image planes across five scenes, including terminal scene 13,504.
 
 For a replay that creates a save, record the CPU run with `--expect-save-slot N`. The graphics runner uses its own copy of the original card. Both records must pass the original checksum. The checker compares the game data, padding, icons and every protected file byte for byte. A difference in the Windows save time is reported with both validated local times. Use the entire resulting card when verifying a load in a fresh process.
+
+## Offline Present candidates
+
+Before selecting sparse targets, query an existing device trace without running
+or changing a replay:
+
+```powershell
+python -B tools/qa_capture_scenes.py --log CASE/stderr.log --scenes 1200,1250 --output FRESH-query.json
+```
+
+The output keeps the requested serials and gives exact, nearest earlier and
+nearest later **proven** candidates, with tick, serial and before/after scene
+Present counts. It never changes the capture plan. JSON output files must be
+new. `query_presented_scenes(lines, scenes)` exposes the same offline API.
+
+`NATIVE_INPUT` records the current published scene and a pre-display cumulative
+scene counter. Only an increase of exactly one at the next consecutive tick is
+attributed to that scene. Unchanged counts provide no scene Present in that
+observed interval. Missing ticks and counter jumps remain unproven; the final
+sample has no following observation, even when a separate terminal receipt
+exists. Decreasing counters are rejected: query separate counter epochs rather
+than mixing resets. Missing serials are distinguished from observed but
+unpresented scenes. Every tied actual witness is retained rather than silently
+choosing one. Empty nearest lists mean no such evidence exists in this log.
+
+An active card menu can publish simulation scene serials while displaying only
+MC UI. Scene counters do not prove an MC-only Present, so those observations
+are labeled explicitly. This query is capture planning evidence, not capture
+acceptance, image comparison or proof that future replay timing will match.
+Use the existing readback/actual-Present receipt verifier for final acceptance.
