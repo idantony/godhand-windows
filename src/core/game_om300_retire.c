@@ -701,7 +701,7 @@ static int placed_fragment_destructor(const gh_om_factory *factory,const gh_om_o
  const unsigned kind=om_kind(object);
  /* The placed R101 cylinder's 18DCE0 and the layered 19C610 release
   * the same +650 hit area before calling 1C7DE0. */
- if(kind==0x30c)return factory->bindings.work&&factory->bindings.work->room==0x101;
+ if(kind==0x30b||kind==0x30c)return factory->bindings.work&&factory->bindings.work->room==0x101;
  return kind==0x303||kind==0x338||kind==0x336;
 }
 

@@ -5,6 +5,7 @@
 #include "disc.h"
 #include "se_voice.h"
 #include "game_camera_envelope.h"
+#include "game_effect_create.h"
 #include "game_hitarea_frame.h"
 #include "game_om300_retire.h"
 #include "game_object_live_trans.h"
@@ -59,8 +60,15 @@ static uint8_t *load(gh_disc *disc,const char *path,size_t *size)
  return p;
 }
 
-static int verify(int argc,char **argv,int cylinder)
+static const gh_om_factory *cylinder_owner(const gh_actor_model *model)
 {
+ return gh_om_r101_cylinder_break_factory(model,NULL);
+}
+
+static int verify(int argc,char **argv,uint16_t kind)
+{
+ const int cylinder=kind==0x30b||kind==0x30c;
+ const uint32_t vtable=kind==0x30b?0x4239c8:0x423ab8;
  CHECK(argc==3);
  FILE *file=fopen(argv[2],"rb");
  CHECK(file&&!fseek(file,0,SEEK_END));
@@ -72,7 +80,7 @@ static int verify(int argc,char **argv,int cylinder)
  CHECK(!gh_disc_open(argv[1],&disc));
  size_t room_size,resource_size;
  uint8_t *room_data=load(disc,"st1/r101.dat",&room_size);
- uint8_t *resource=load(disc,cylinder?"om/om0c.dat":"om/om09.dat",&resource_size);
+ uint8_t *resource=load(disc,kind==0x30b?"om/om0b.dat":kind==0x30c?"om/om0c.dat":"om/om09.dat",&resource_size);
  gh_bundle room;
  gh_bundle_entry oms;
  CHECK(!gh_bundle_open(room_data,room_size,&room)&&!gh_bundle_find(&room,"OMS",0,&oms));
@@ -93,8 +101,8 @@ static int verify(int argc,char **argv,int cylinder)
  gh_game_objects *global,*local;
  CHECK(!gh_game_objects_create(&global_slots,0,&global)&&!gh_game_objects_create(&room_slots,1,&local));
  CHECK(!gh_stage_slots_reset(&global_slots,NULL)&&!gh_stage_slots_reset(&room_slots,NULL));
- CHECK(!gh_game_objects_add_pinned_001fece0(local,cylinder?0x30c:0x309,resource,resource_size,&original));
- CHECK(!gh_game_objects_set_file_extent(local,cylinder?0x30c:0x309,resource,resource_size));
+ CHECK(!gh_game_objects_add_pinned_001fece0(local,kind,resource,resource_size,&original));
+ CHECK(!gh_game_objects_set_file_extent(local,kind,resource,resource_size));
  gh_boot_work work={.room=0x101};
  gh_game_math_globals math={0};
  CHECK(!gh_game_math_globals_from_elf(&math,elf,(size_t)elf_size)&&!gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff));
@@ -120,20 +128,24 @@ static int verify(int argc,char **argv,int cylinder)
  CHECK(!gh_om_factory_bind(&factory,&bindings,25));
 
  gh_om_placement_record record;unsigned physical=10;
- if(cylinder){physical=0;while(!gh_om_scene_record_at(&records,physical,&record)&&record.type!=0x30c)physical++;}
- CHECK(!gh_om_scene_record_at(&records,physical,&record)&&record.type==(cylinder?0x30c:0x309));
+ if(cylinder){physical=0;while(!gh_om_scene_record_at(&records,physical,&record)&&record.type!=kind)physical++;}
+ CHECK(!gh_om_scene_record_at(&records,physical,&record)&&record.type==kind);
  CHECK(!gh_om_factory_create_record(&factory,&record,&original)&&original&&factory.count==1);
  gh_om_object *object=&factory.objects[0];gh_om303_state *state=(gh_om303_state*)object->initialization;
  uint8_t *actor=object->view.bytes;CHECK(state->common.model.part_count==(cylinder?6:9)&&state->segments==actor+0x660);
  CHECK(object->resource.file_extent==(cylinder?resource_size:21472)&&object->source.index==physical&&object->registered);
  CHECK(word(actor+0x560)==0xffff&&word(actor+0x5ec)==0&&half(actor+0x5f6)==0);
- const gh_om_factory *(*owner)(const gh_actor_model *)=cylinder?gh_om30c_break_factory:gh_om309_break_factory;
+ const gh_om_factory *(*owner)(const gh_actor_model *)=cylinder?cylinder_owner:gh_om309_break_factory;
  CHECK(!owner(&state->common.model));put_word(actor+0x2f4,2);
  CHECK(owner(&state->common.model)==&factory);
  gh_actor_model copy=state->common.model;CHECK(!owner(&copy));
  state->common.model.native_identity=NULL;CHECK(!owner(&state->common.model));state->common.model.native_identity=&state->common.model;
  if(cylinder){
-  CHECK(object->view.original_vtable214==0x423ab8&&object->view.size==0x8a0);
+  CHECK(object->view.original_vtable214==vtable&&object->view.size==0x8a0);
+  CHECK((gh_om30c_break_factory(&state->common.model)==&factory)==(kind==0x30c));
+  gh_effect_create_call effect={0};uint32_t xyz[3]={0};
+  CHECK(!gh_effect_create_r101_cylinder_break(&effect,&state->common.model,xyz));
+  CHECK(!effect.request.bank&&effect.request.index==(kind==0x30b?0xcb:0xcc));
   gh_actor_model clone=state->common.model;clone.native_identity=&clone;CHECK(!owner(&clone));
   for(unsigned fault=0;fault<5;fault++){
    const uint32_t mode=word(actor+0x2f4),vt=word(actor+0x214);const uint16_t room_id=work.room;
@@ -160,7 +172,7 @@ static int verify(int argc,char **argv,int cylinder)
   .remove_sound=om338_remove_probe,.fragment_atan_coeff=envelope.atan_coeff};
  gh_om_frame_state frame={0};gh_object_opacity_environment environment={.init=hitareas};
  CHECK(!gh_om_frame_bind_environment(&frame,&environment)&&!gh_om_frame_bind_runtime(&frame,&runtime));
- gh_object_move_request request={.handle=object->handle,.original_entry=cylinder?0x18df18:0x18b568,.actor=object->view};
+ gh_object_move_request request={.handle=object->handle,.original_entry=kind==0x30b?0x18d160:kind==0x30c?0x18df18:0x18b568,.actor=object->view};
  put_word((uint8_t *)&work+0x574,0x3f800000);put_word(hitareas->enemies+0x548,0x3f800000);gh_game_mt_seed_0030f2b0(&hitareas->random,42);
  CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE&&frontier==0x306838);
  CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE&&frontier==0x2cba48);
@@ -185,7 +197,7 @@ static int verify(int argc,char **argv,int cylinder)
   CHECK(!gh_om_frame_next_call(&die));
   CHECK(!gh_om_frame_move(&die,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
   CHECK(probe.removes==2&&!memcmp(&retained,&hitareas->random,sizeof(retained)));
-  const uint32_t destructor=0x18dce0,vtable=0x423ab8;
+  const uint32_t destructor=kind==0x30b?0x18cf28:0x18dce0;
   CHECK(gh_om_fragment_destroy_descriptor(&factory,object->handle,&object->view,destructor,vtable));
   CHECK(!gh_om_fragment_destroy_descriptor(&factory,object->handle,&object->view,0x19c610,vtable));
   CHECK(!gh_om_fragment_destroy_descriptor(&factory,object->handle,&object->view,destructor,0x425c78));
@@ -200,7 +212,10 @@ static int verify(int argc,char **argv,int cylinder)
  CHECK(!gh_game_object_pool_release_001fdfa8(hitareas,&frontier)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables)&&!gh_collision_pairs_release(&pairs));
  gh_game_objects_destroy(local);gh_game_objects_destroy(global);CHECK(!gh_game_room_pools_release(&unrelated_pool)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  free(hitareas);free(resource);free(room_data);free(elf);gh_disc_close(disc);
- puts(cylinder?"PASS actual R101 OM30C registered shared break prefix,30MT, retries, original downstream boundary":"PASS actual R101 OMS10/OM09 registered shared break prefix, original48MT, retries, retained unbound drop-service boundary and scoped cleanup");return 0;
+ printf("PASS R101 object %03X registered break, retry and cleanup checks\n",kind);return 0;
 }
 
-int main(int argc,char **argv){CHECK(!verify(argc,argv,0));CHECK(!verify(argc,argv,1));return 0;}
+int main(int argc,char **argv)
+{
+ CHECK(!verify(argc,argv,0x309));CHECK(!verify(argc,argv,0x30c));CHECK(!verify(argc,argv,0x30b));return 0;
+}

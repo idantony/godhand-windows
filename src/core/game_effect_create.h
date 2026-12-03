@@ -106,6 +106,7 @@ gh_effect_status gh_effect_create_catapult_impact_00306838(gh_effect_create_call
 gh_effect_status gh_effect_create_devil_projectile_impact_00306838(gh_effect_create_call *,const uint32_t world_xyz[3]);
 gh_effect_status gh_effect_create_em03_projectile_impact_00306838(gh_effect_create_call *,const uint32_t world_xyz[3]);
 gh_effect_status gh_effect_create_om331_break_begin_0019ca58(gh_effect_create_call *,const uint32_t world_xyz[3]);
+gh_effect_status gh_effect_create_r101_cylinder_break(gh_effect_create_call *,const gh_actor_model *,const uint32_t world_xyz[3]);
 gh_effect_status gh_effect_create_om305_break_begin_001c2ce0(gh_effect_create_call *,const uint32_t world_xyz[3]);
 gh_effect_status gh_effect_create_player_impact_begin_00306838(gh_effect_create_call *,
  const uint32_t world_xyz[3]);

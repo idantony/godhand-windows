@@ -7477,8 +7477,8 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
     opened=gh_effect_create_om307_break_begin_00306838(call,u32(model->root.bytes+0x5ec));
    else opened=gh_effect_create_om346_break_begin_00306838(call,position);
   }
-  else if(kind==0x30c&&gh_om30c_break_factory(model)==&s->om_factory)
-   opened=gh_effect_create_om331_break_begin_0019ca58(call,position);
+  else if((kind==0x30b||kind==0x30c)&&gh_om_r101_cylinder_break_factory(model,NULL)==&s->om_factory)
+   opened=gh_effect_create_r101_cylinder_break(call,model,position);
   else if(((kind==0x331&&s->b.work->room==0x102)||(kind==0x332&&s->b.work->room==0x104))&&
           model->root.original_vtable214==0x425c78)
    opened=gh_effect_create_om331_break_begin_0019ca58(call,position);
