@@ -417,6 +417,10 @@ the host and renderer are healthy, and the intended frames were presented.
 In the God Hand QA launcher, pass `--expect-tick-limit` with `--max-ticks` for
 an intentionally bounded observation. The launcher and the evidence recorder
 share the completion check for that run, including positive presented frames.
+Record the last completed game update and the host shutdown result separately.
+Some runners preserve the tick-limit or gameplay-stop exit code when destruction
+also fails. Capture the destructor result and its resource diagnostic. Older
+recordings without a success marker can only establish the outcome they logged.
 
 To validate faster replays that omit drawing, keep one full-device baseline.
 Compare all input and state samples on the same tape, then compare both the
@@ -424,6 +428,10 @@ world surface and final composite at the same presented scenes. At an update
 with no new scene, check the host's scene serial and the device's successful
 presentation counter on neighboring updates. Note where in the loop each
 counter is sampled. A screenshot establishes equality only at its own scene.
+When locating a repeated image, replay the captured input and timing first.
+Match the actor pose and gameplay state as well as the scene serial, then
+inspect the world surface before HUD composition. Different poses with the same
+scene number support independent observations only.
 
 Record device readiness, the update that exposes it to the game, and the first
 completed room update separately. Count the intervening exit phases when
