@@ -9,3 +9,12 @@ Set `GODHAND_TRACE_MODEL_READBACK=1` before launching an explicitly authorized t
 The portable `tests/test-model-readback-audit.cpp` checks gating, exact equality, caller mutation, frame/write invalidation and independent staging-plane validity without a device. `tests/platform/test_model_renderer_color.cpp` additionally checks actual GPU results across repeated reads, distinct/modified caller buffers, rendering, complete replacement and begin/clear. Device tests need an explicitly available GPU; they create no game/window/audio.
 
 Performance counters are CPU-side wall intervals, not GPU timestamps. Effect readback is nested in world-submit and ordered readback in UI-flush. Enable audit hashing only for proof; compare ordinary timings with it disabled, alongside actual state/input parity and real backbuffer bytes. One pair of timings is not a stable speedup claim.
+
+
+The portable test is registered as `model-readback-audit` in the existing full
+native manifest and can be run alone with
+`python -B tools/build-native.py --focus model-readback-audit --scratch PRIVATE_SCRATCH --archive-report FRESH.json`.
+It requires no device or game resources. The offscreen color/depth fixture seeds
+old cached depth, replaces it with a different full-surface pattern, performs a
+color-only read, then verifies every depth pixel before any subsequent begin or
+clear. A missing replacement-depth invalidation must fail this check.

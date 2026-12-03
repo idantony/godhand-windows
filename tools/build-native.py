@@ -199,6 +199,7 @@ def main():
         ("disc-partition", "tests/platform/test_disc_partition.c", "scratch-iso"),
         ("native-test-assertions", "tests/platform/test_native_assertions.c", "none"),
         ("window-capture-request", "tests/platform/test_window_capture_request.c", "none"),
+        ("model-readback-audit", "tests/test-model-readback-audit.cpp", "none"),
         ("nested-tasks", "tests/platform/test_nested_tasks.c", "none"),
         ("id-path", "tests/core/test_id_path.c", "iso"),
         ("mc-error", "tests/core/test_mc_error.c", "iso"),
