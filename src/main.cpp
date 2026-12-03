@@ -1516,6 +1516,11 @@ static int run_native_application(int argc,char **argv)
                         std::fprintf(stderr,"QA_CAPTURE_PRESENTED %llu\n",(unsigned long long)app.prepared_scene_serial);
                         if(max_ticks&&app.snapshot.ticks>=max_ticks){result=qa_capture_scenes.enabled&&qa_captured!=qa_capture_count?5:3;break;}
                     }
+                    // Sparse plans may end before the tick cap. Still complete the
+                    // real terminal Present before stopping, without capturing it.
+                    if(qa_capture_scenes.enabled&&max_ticks&&app.snapshot.ticks>=max_ticks){
+                        result=qa_captured==qa_capture_count?3:5;break;
+                    }
                     if(qa_r102_walk.complete){result=0;break;}
                     if(qa_r102_punch.applies(app.snapshot)&&qa_r102_punch.press_room_frame&&
                        qa_r102_frames==qa_r102_punch.press_room_frame+QAR102PunchProbe::capture_count){
@@ -1675,8 +1680,8 @@ static int run_native_application(int argc,char **argv)
                 // A requested capture on the last tick still has its normal
                 // presentation pending. Stop at that presentation, before a
                 // further replay input or scheduler update.
-                if(app.display_pending&&app.pending_scene&&qa_last_capture_scene&&
-                   qa_last_capture_scene==app.prepared_scene_serial)continue;
+                if(app.display_pending&&app.pending_scene&&
+                   (qa_capture_scenes.enabled||(qa_last_capture_scene&&qa_last_capture_scene==app.prepared_scene_serial)))continue;
                 if(qa_capture_scenes.enabled&&qa_captured!=qa_capture_count){
                     std::fprintf(stderr,"Sparse capture plan incomplete at tick cap.\n");result=5;break;
                 }
