@@ -359,6 +359,33 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   if(trial==6)puts("PASS registered16 unknown pending2 rejected with unchanged state/MT");
   else printf("PASS registered16 pending trial%u next%02X MTdraws%u frontier%08X\n",trial,next,(trial==2||trial==3)?1:0,move.frontier);
  }
+ /* Actual registered row144 attack end: the measured pending1/heat1
+  * enters the existing6C branch without consuming another MT word. */
+ put(a+0x2f4,0x00011500);a[0x17c3]=0;put(a+0x6ec,0);
+ gh_actor_motion_call short_open={0};gh_actor_motion *short_motion=&candidate->motion.motion;
+ C(!gh_actor_motion_call_open_parameters_002a8578(&short_open,short_motion,&short_motion->b,
+   word(candidate->entry.resource.bytes+0x144),word(candidate->entry.resource.bytes+0x148),0,0,0,0));
+ C(!gh_actor_motion_call_step_002a8578(&short_open)&&short_open.complete);
+ candidate->entry.b.save.bytes[0x1c]=candidate->entry.b.save.bytes[0x1d]=0;
+ for(unsigned trial=0;trial<5;trial++){
+  put(a+0x2f4,0x00011500);a[0x1864]=trial==1?2:1;put(a+0x738,0);
+  put(a+0x16c0,0);put(a+0x1734,0);put(a+0x16ec,0);put(a+0x760,0x3db2ba00);
+  put(a+0x16d0,0x04200002);put(a+0x1704,0);put(player.view.bytes+0x2f4,0x00010101);
+  const size_t seq=short_motion->sequence_offset;const uint8_t app=candidate->entry.request.appearance;
+  const uint8_t *resource=candidate->entry.initialize.model.resource;
+  if(trial==2)short_motion->sequence_offset+=4;
+  if(trial==3)candidate->entry.request.appearance++;
+  if(trial==4)candidate->entry.initialize.model.resource++;
+  gh_game_mt rng=init->random;
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x21a538,.substate67_stage=166,.state71_exit=1};
+  status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  if(trial)C(status&&word(a+0x2f4)==0x00011500);
+  else C(move.frontier!=0x2705d8&&word(a+0x2f4)==0x00006c00&&!a[0x1864]);
+  C(!memcmp(&rng,&init->random,sizeof(rng)));
+  short_motion->sequence_offset=seq;candidate->entry.request.appearance=app;
+  candidate->entry.initialize.model.resource=resource;
+ }
+ puts("PASS registered R101 row144 attack-return pending1 to6C/no extra MT; pending2/SEQ/factory/resource rejected");
  put(player.view.bytes+0x2f4,saved_player_state);put(a+0x16ec,0);put(a+0x760,0);a[0x1864]=0;
  candidate->entry.b.save.bytes[0x1c]=(uint8_t)saved_heat;candidate->entry.b.save.bytes[0x1d]=(uint8_t)(saved_heat>>8);
  live.enemy202->motion.motion.b.sound=saved_binding.sound;

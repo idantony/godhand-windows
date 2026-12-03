@@ -2348,6 +2348,11 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int registered_turn_return=dependency==0x227&&
         s->pending_ai_pc==0x214298&&mode==0x0800&&p[0x2f6]==1&&p[0x2f7]<=1&&
         registered_motion(&s->runtime)&&!p[0x1864];
+    const uint8_t *short_record=NULL;
+    const int registered_short_return=s->pending_ai_pc==0x21a538&&mode==0x1500&&
+        p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
+        gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
+        registered_attack_sequence(s,&short_record);
     const int registered_unarmed_return=s->pending_ai_pc==0x21fd50&&mode==0x1600&&
         p[0x2f6]==1&&registered_unarmed16_owner(s,p)&&p[0x1864]<=1;
     /* 2141EC may choose again after 214184 already returned the actor to idle. */
@@ -2355,7 +2360,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
         !r101_em27_run_tail&&
-        !r101_em27_return&&!registered_turn_return&&!registered_unarmed_return&&
+        !r101_em27_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&
         !(s->pending_ai_pc==0x23c620&&mode==0x6c00&&p[0x2f6]==1&&
           registered_unarmed16_owner(s,p)&&p[0x1864]<=1)&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
