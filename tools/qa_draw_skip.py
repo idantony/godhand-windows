@@ -11,23 +11,34 @@ def validate(interval, cap, *, measured, first_tick, capture):
     return first, end
 
 
-def native_nonpublication(lines, tick):
-    """Prove an isolated unpublished scene from independent host and real Present counters.
-
-    NATIVE_INPUT is emitted after host update and before this tick's display is
-    prepared. Its scene_presents includes the preceding tick's actual Present.
-    No absent QA_DRAW_PRESENT record is used to establish this proof.
-    """
+def _index_native_witnesses(lines, ticks):
     state, native = {}, {}
     for line in lines:
         for tag, target in [('QA_NATIVE_STATE ', state), ('NATIVE_INPUT ', native)]:
             if line.startswith(tag):
                 row = json.loads(line[len(tag):])
-                if tick-1 <= row['tick'] <= tick+2:
+                if row['tick'] in ticks:
                     if row['tick'] in target:
                         raise ValueError('duplicate nonpublication witness')
                     target[row['tick']] = row
-    if set(state) != set(range(tick-1,tick+3)) or set(native) != set(state):
+    return state, native
+
+
+def native_nonpublication(lines, tick):
+    """Prove nonpublication from independent host and real Present counters.
+
+    NATIVE_INPUT is after host update and before this tick's display preparation;
+    its scene_presents includes the preceding tick's successful Present. Missing
+    QA_DRAW_PRESENT is not used to establish this proof.
+    """
+    return _prove_nonpublication(*_index_native_witnesses(lines,set(range(tick-1,tick+3))),tick)
+
+
+def _prove_nonpublication(all_state, all_native, tick):
+    required = set(range(tick-1,tick+3))
+    state = {t:all_state[t] for t in required if t in all_state}
+    native = {t:all_native[t] for t in required if t in all_native}
+    if set(state) != required or set(native) != required:
         raise ValueError('nonpublication lacks complete independent neighboring traces')
     for t, q in state.items():
         n = native[t]
@@ -80,10 +91,12 @@ def verify(lines, interval, cap, presented_count):
     tail = {r['tick']:r for r in presented if r['tick'] >= end}
     gaps = sorted(set(range(end,cap+1))-set(tail))
     idle = []
+    if any(tick-1 not in tail or tick+1 not in tail for tick in gaps):
+        raise ValueError('resumed drawn tail has an unbounded or consecutive gap')
+    # Parse the independent traces once, regardless of how many isolated gaps.
+    indexed = _index_native_witnesses(lines,{t for tick in gaps for t in range(tick-1,tick+3)}) if gaps else None
     for tick in gaps:
-        if tick-1 not in tail or tick+1 not in tail:
-            raise ValueError('resumed drawn tail has an unbounded or consecutive gap')
-        witness = native_nonpublication(lines,tick)
+        witness = _prove_nonpublication(*indexed,tick)
         if tail[tick-1]['scene'] != witness['scene'] or tail[tick+1]['scene'] != witness['following_scene']:
             raise ValueError('nonpublication does not bridge actual neighboring Present records')
         idle.append(witness)

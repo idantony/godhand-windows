@@ -2,6 +2,7 @@ import importlib.util
 import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 SPEC=importlib.util.spec_from_file_location('draw_skip',Path(__file__).resolve().parents[2]/'tools/qa_draw_skip.py')
 M=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(M)
 class DrawSkipTests(unittest.TestCase):
@@ -83,3 +84,29 @@ class DrawSkipTests(unittest.TestCase):
                     if kind=='frontier' and tag in ['NATIVE_INPUT ','QA_NATIVE_STATE ']:r['frontier']='12345678'
             with self.subTest(kind=kind):
                 with self.assertRaises(ValueError):self.verify_idle(rows)
+
+    def test_many_isolated_gaps_parse_independent_traces_once(self):
+        gaps=set(range(810,6810,3));cap=6812
+        rows=self.rows()[:3];scene=602;ordinal=1;count=1
+        for tick in range(802,cap+1):
+            if tick not in gaps:
+                scene+=1;ordinal+=1
+                rows.append(('QA_DRAW_PRESENT ',dict(tick=tick,scene=scene,ordinal=ordinal)))
+            rows.append(('QA_NATIVE_STATE ',dict(tick=tick,room=259,state=4,scene=scene,rng=[1,2],frontier='00000000',phase=0,xyz=[0,0,0],player=[100,3,0,0,0,0])))
+            rows.append(('NATIVE_INPUT ',dict(tick=tick,room=259,next_room=259,game_state=4,scene_serial=scene,scene_presents=count,rng=[1,2],frontier='00000000',host_phase=0,player=dict(position_bits=[0,0,0],hp=100,updates=3,state_entry=0,state=[0,0,0]))))
+            if tick not in gaps:count+=1
+        rows.append(('QA_DRAW_SKIP_END ',dict(first=800,end_exclusive=802,skipped=2,presented=ordinal)))
+        lines=[tag+json.dumps(row) for tag,row in rows]
+        with patch.object(M.json,'loads',wraps=json.loads) as parse:
+            draw=M.verify(lines,(800,802),cap,ordinal)
+            self.assertLessEqual(parse.call_count,len(lines))
+        self.assertEqual(len(draw['native_nonpublication']),2000)
+    def test_consecutive_gaps_rejected_before_independent_trace_parsing(self):
+        rows=self.idle_rows();rows=[(tag,r) for tag,r in rows if not(tag=='QA_DRAW_PRESENT ' and r['tick']==811)]
+        ordinal=0
+        for tag,r in rows:
+            if tag=='QA_DRAW_PRESENT ':ordinal+=1;r['ordinal']=ordinal
+            if tag=='QA_DRAW_SKIP_END ':r['presented']=ordinal
+        lines=[tag+json.dumps(r) for tag,r in rows]
+        with patch.object(M,'_index_native_witnesses',side_effect=AssertionError('must reject before indexing')):
+            with self.assertRaises(ValueError):M.verify(lines,(800,802),820,ordinal)
