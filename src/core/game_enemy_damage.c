@@ -3299,6 +3299,35 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     return GH_ACTOR_MOTION_OK;
 }
 
+#ifdef GH_NATIVE_STARTUP_QA
+/* Called only after the impact path has checked the target, player and hit record. */
+static void trace_impact_stop(const char *tag,uint32_t frontier,const gh_enemy202_hit_call *call,
+        const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+    const gh_boot_work *work=enemy->entry.b.work;
+    if(!work)return;
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    const gh_game_init_state *init=enemy->entry.b.init;
+    const gh_title_player_view *source=NULL;
+    const gh_hitarea_status status=gh_hitarea_object_last_hit_actor(body,&source);
+    const int known=!status&&source&&source->bytes&&source->size>=0x300;
+    fprintf(stderr,"%s {\"pc\":\"%08X\",\"room\":%u,\"work_clock\":%u,\"phase\":%u,\"effect\":%u,"
+        "\"take_effect\":%u,\"take_power\":%d,\"take_bank\":%u,\"hp\":%u,"
+        "\"dependency\":%u,\"stamp\":%u,\"appearance\":%u,\"home_mode\":%u,"
+        "\"state\":%u,\"heat\":%u,\"boost_timer\":%u,\"manager_active\":%d,"
+        "\"amplified\":%d,\"flags16d0\":%u,\"flags16d4\":%u,"
+        "\"source_status\":%d,\"source_player\":%d,\"source_kind\":%u,"
+        "\"source_vtable214\":%u,\"source_raw214\":%u,\"source_state\":%u}\n",
+        tag,(unsigned)frontier,(unsigned)work->room,word((const uint8_t *)work+0x210),call->phase,call->effect,
+        half(body->bytes+0x46),(int32_t)word(body->bytes+0x4c),word(body->bytes+0x40),half(p+0x54a),
+        word(p+0x564),half(p+0x640),p[0x1650],word(p+0x16c4),word(p+0x2f4),init->heat[0x10],
+        word(player->bytes+0x5fc),(int32_t)word(init->enemies+0x514)>0,(half(p+0x3ac)&0x100u)!=0,
+        word(p+0x16d0),word(p+0x16d4),status,source==player,known?half(source->bytes+0x2fe):0,
+        known?source->original_vtable214:0,known?word(source->bytes+0x214):0,known?word(source->bytes+0x2f4):0);
+}
+#endif
+
 gh_actor_motion_status gh_enemy202_impact_00271810(
     gh_enemy202_hit_call *call, gh_enemy_actor *enemy, const gh_title_player_view *player,
     uint32_t *frontier) {
@@ -3527,8 +3556,12 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         (!amplified_scenery && !amplified_triangle && !boss_square && !r104_punch && !back_circle && !r101_key_carrier_punch(enemy,p,take_effect) &&
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,take_effect)) &&
          !r101_side_arena_punch(enemy,p,take_effect) && !r102_close_em00_punch(enemy, p, half(body->bytes + 0x46)) &&
-         !r102_stamp2_punch(enemy, p, half(body->bytes + 0x46)))))
+         !r102_stamp2_punch(enemy, p, half(body->bytes + 0x46))))){
+#ifdef GH_NATIVE_STARTUP_QA
+        trace_impact_stop("QA_IMPACT_STOP",0x271cf8,call,enemy,player);
+#endif
         return stop(frontier, 0x271cf8);
+    }
     if (amplified && ((word((const uint8_t *)enemy->entry.b.work + 0x590) & 0x800u) ||
                       (word(p + 0x16d4) & 0x8000u)))
         return stop(frontier, 0x271d7c);
@@ -3542,25 +3575,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         init->heat[0x10] || (boost_timer&&!boosted_impact) ||
         (!manager_active && !boosted_impact && (!save.bytes || save.size < 0xaf))){
 #ifdef GH_NATIVE_STARTUP_QA
-        if(enemy->entry.b.work&&enemy->entry.b.work->room==0x100){
-            const gh_title_player_view *qa_source=NULL;
-            const gh_hitarea_status qa_source_status=gh_hitarea_object_last_hit_actor(body,&qa_source);
-            const int qa_source_valid=!qa_source_status&&qa_source&&qa_source->bytes&&qa_source->size>=0x300;
-            fprintf(stderr,"QA_R100_IMPACT_STOP {\"work_clock\":%u,\"phase\":%u,\"effect\":%u,"
-                "\"take_effect\":%u,\"take_power\":%d,\"take_bank\":%u,\"hp\":%u,"
-                "\"dependency\":%u,\"stamp\":%u,\"appearance\":%u,\"home_mode\":%u,"
-                "\"state\":%u,\"heat\":%u,\"boost_timer\":%u,\"manager_active\":%d,"
-                "\"amplified\":%d,\"flags16d0\":%u,\"flags16d4\":%u,"
-                "\"source_status\":%d,\"source_player\":%d,\"source_kind\":%u,"
-                "\"source_vtable214\":%u,\"source_raw214\":%u,\"source_state\":%u}\n",
-                word((const uint8_t *)enemy->entry.b.work+0x210),call->phase,call->effect,
-                take_effect,take_power,word(body->bytes+0x40),half(p+0x54a),
-                dependency,half(p+0x640),p[0x1650],word(p+0x16c4),word(p+0x2f4),
-                init->heat[0x10],boost_timer,manager_active,amplified,word(p+0x16d0),word(p+0x16d4),
-                qa_source_status,qa_source==player,qa_source_valid?half(qa_source->bytes+0x2fe):0,
-                qa_source_valid?qa_source->original_vtable214:0,qa_source_valid?word(qa_source->bytes+0x214):0,
-                qa_source_valid?word(qa_source->bytes+0x2f4):0);
-        }
+        if(enemy->entry.b.work&&enemy->entry.b.work->room==0x100)
+            trace_impact_stop("QA_R100_IMPACT_STOP",0x271810,call,enemy,player);
 #endif
         return stop(frontier, 0x271810);
     }
