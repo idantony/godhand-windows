@@ -436,6 +436,7 @@ def _replay(args, peripheral):
     cadence_tail_reports = []
     heap_rows = []
     heap_stops = []
+    cleanup = {"status": "unreported"}
     order = watch.PairOrder()
     stop_records = []
     inventory = inventory_module.InventoryObserver()
@@ -443,6 +444,17 @@ def _replay(args, peripheral):
         for line in stream:
             if not line.endswith('\n'):
                 raise ValueError('incomplete final replay log line')
+            if line.startswith("Native game services cleanup failed ("):
+                detail = re.fullmatch(r"Native game services cleanup failed \((-?\d+), detail (-?\d+) at ([0-9A-F]{8})\)\n", line)
+                if not detail or "services" in cleanup or cleanup["status"] != "unreported":
+                    raise ValueError("invalid game services cleanup diagnostic")
+                cleanup["services"] = {"status": int(detail[1]), "detail": int(detail[2]),
+                                       "address": detail[3]}
+            elif line in ("CPU replay host cleanup failed\n", "CPU replay host cleanup complete\n"):
+                result = "failed" if line.endswith("failed\n") else "complete"
+                if cleanup["status"] != "unreported" or (result == "complete" and "services" in cleanup):
+                    raise ValueError("conflicting host cleanup diagnostics")
+                cleanup["status"] = result
             if heap_origins:
                 if line.startswith("QA_TITLE_SOFT_RESET_STOP "):
                     heap_stops.append(json.loads(line.split(" ", 1)[1])["tick"])
@@ -484,6 +496,7 @@ def _replay(args, peripheral):
         raise ValueError("recorded load's starting card changed during replay")
     summary = {"status": "verified-prefix", "compared": comparison["matched"],
                "terminal": output_rows[-1], "applied_samples": len(physical_rows),
+               "host_cleanup": cleanup,
                "exit": status, "seconds": comparison["elapsed_seconds"],
                "trace_sha256": digest(stderr), "comparison_sha256": digest(check)}
     if written_source:

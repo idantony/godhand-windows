@@ -211,6 +211,34 @@ class RecordedCaseTests(unittest.TestCase):
                                     tick_cap=None, movie_polls=None, variant_tape=None, ignore_scene=False,
                                     idle_timeout=CASE.DEFAULT_IDLE_TIMEOUT)
 
+    def test_cleanup_outcome_is_separate_from_verified_prefix_and_exit(self):
+        cases = [
+            ([], {"status": "unreported"}),
+            (["CPU replay host cleanup complete"], {"status": "complete"}),
+            (["CPU replay host cleanup failed"], {"status": "failed"}),
+            (["Native game services cleanup failed (5, detail 3 at 00290770)",
+              "CPU replay host cleanup failed"],
+             {"status": "failed", "services": {"status": 5, "detail": 3, "address": "00290770"}}),
+        ]
+        for number, (messages, expected) in enumerate(cases):
+            with self.subTest(expected=expected):
+                self.args.destination = self.root / f"cleanup-{number}"
+                tail = "".join(f"print({line!r}, file=sys.stderr)\n" for line in messages)
+                self.program.write_text(self.probe_text.replace("sys.exit(4)", tail + "sys.exit(3)"))
+                CASE.replay(self.args)
+                report = json.loads((self.args.destination / "verification.json").read_text())
+                self.assertEqual(report["host_cleanup"], expected)
+                self.assertEqual((report["status"], report["exit"]), ("verified-prefix", 3))
+
+    def test_contradictory_cleanup_diagnostics_reject_verification(self):
+        messages = ("Native game services cleanup failed (5, detail 3 at 00290770)",
+                    "CPU replay host cleanup complete")
+        tail = "".join(f"print({line!r}, file=sys.stderr)\n" for line in messages)
+        self.program.write_text(self.probe_text.replace("sys.exit(4)", tail + "sys.exit(3)"))
+        with self.assertRaisesRegex(ValueError, "conflicting host cleanup diagnostics"):
+            CASE.replay(self.args)
+        self.assertFalse((self.args.destination / "verification.json").exists())
+
     def peripheral_fixture(self, row='3 0 1 1 4096 0 0 0 0 0 0 1', status=0, outcome=True):
         extra = ''
         if row is not None:

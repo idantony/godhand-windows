@@ -557,6 +557,6 @@ int main(int argc,char **argv)
     if(gh_startup_host_destroy(host)!=GH_HOST_OK){
         std::fprintf(stderr,"CPU replay host cleanup failed\n");
         if(result==0)return 1;
-    }
+    }else std::fprintf(stderr,"CPU replay host cleanup complete\n");
     return result;
 }
