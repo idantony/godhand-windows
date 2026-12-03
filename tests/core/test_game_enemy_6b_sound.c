@@ -2151,6 +2151,31 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  player_model.root.original_vtable214=0x41d220;memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);work.room=0x100;
  C(!gh_actor_model_release(&item_model));free(omdf);
  puts("PASS actual OMDF R100/R101/R102 FA/FC and PLAYER DF: original SES/PCM, no MT, typed/phase/bounds/timer exclusions and sample tamper/retry");
+ /* The R103 OMC1 heal requests CORE D3 from the player, mapping to PL00 row 11. */
+ work.room=0x103;
+ check_original_ses_row(registry,pl00_ses,pl00_ses_size,3,11);
+ C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+ {
+  gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=0xd3};
+  gh_sound_span sample,tail;
+  C(!gh_audio_sample_at(registry,3,11,&sample,&tail)&&sample.size==16&&word(sample.data)==0x1c890);
+  const unsigned before=submissions;
+  uint32_t handle=0;
+  expected=random;
+  store((uint8_t *)sample.data,0x1c8a0);
+  C(gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    !handle&&frontier==0x35fc&&submissions==before);
+  store((uint8_t *)sample.data,0x1c890);
+  C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier)&&handle&&!frontier);
+  C(!gh_se_voice_update(voices));
+  gh_se_voice_info info;
+  C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&
+    info.bank==3&&info.program==11&&info.sample_slot==11&&info.rate==11025&&
+    submissions==before+1&&submitted[before].channels==1&&submitted[before].frames>0&&
+    !memcmp(&random,&expected,sizeof(random)));
+ }
+ C(!gh_actor_attached_sound_abort(&source)&&!player_model.sound_borrowers);
+ work.room=0x100;
  /* Actual playerD01 binds original EM20 row1DA0 through 23A300(arg0F).
   * Authenticate that source SEQ, then exercise the real PL00 voice owner. */
  size_t held_data_size;uint8_t *held_data=read_file(disc,"em/em20.dat",&held_data_size);

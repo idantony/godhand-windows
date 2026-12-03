@@ -3620,9 +3620,9 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     (((pickup_room==0x100||pickup_room==0x101||pickup_room==0x102)&&pickup_model->root.size>=0x600&&w(player+0x5fc)==600)||pickup_room==0x103);
  const int large_currency_cue=program==0x16&&candidate->requested_program==0xde&&
     (pickup_room==0x101||pickup_room==0x103);
- /* R101 cOmItem 03E3 ordinary acquisition maps CORE D3 to PL00 row 11. */
- const int key_card_cue=program==11&&candidate->requested_program==0xd3&&
-    (pickup_room==0x101||pickup_room==0x200);
+ /* Key cards and the R103 OMC1 pickup request the same PL00 cue. */
+ const int pickup_d3_cue=program==11&&candidate->requested_program==0xd3&&
+    (pickup_room==0x101||pickup_room==0x103||pickup_room==0x200);
  const int currency_cue=program==12&&candidate->requested_program==0xd4&&
      (pickup_room==0x100||pickup_room==0x101||pickup_room==0x102||pickup_room==0x103);
  const int full_heal_cue=program==20&&candidate->requested_program==0xdc&&
@@ -3630,7 +3630,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int partial_heal_cue=program==10&&candidate->requested_program==0xd2&&
      (pickup_room==0x100||pickup_room==0x103);
  const int pickup_voice=adsr2==0x5fcb&&candidate->source_owner&&bank==3&&
-    (boost_or_heal_cue||large_currency_cue||currency_cue||full_heal_cue||partial_heal_cue||key_card_cue)&&candidate->requested_bank==0&&candidate->part_index==-1&&
+    (boost_or_heal_cue||large_currency_cue||currency_cue||full_heal_cue||partial_heal_cue||pickup_d3_cue)&&candidate->requested_bank==0&&candidate->part_index==-1&&
     pickup_model->root.bytes&&
     pickup_model->root.size>=0x300&&pickup_model->root.original_vtable214==0x41d220&&
     h(pickup_model->root.bytes+0x2fe)==0x100&&w(p)==(((uint32_t)program<<16)|3u)&&
@@ -3639,7 +3639,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(p+0x14)==0x005a0040u&&!w(p+0x18)&&w(p+0x1c)==0x00ff0000u&&w(p+0x20)==5&&
     !w(p+0x24)&&w(p+0x28)==0xffff&&!w(p+0x2c)&&
     w(descriptor.data)==(boost_or_heal_cue?0x21d30u:large_currency_cue?0x20b50u:full_heal_cue?0x1ef30u:
-        partial_heal_cue?0x1dc60u:key_card_cue?0x1c890u:0x1baf0u)&&
+        partial_heal_cue?0x1dc60u:pickup_d3_cue?0x1c890u:0x1baf0u)&&
     w(descriptor.data+4)==11025;
  int fall_grunt=adsr2==0x5fcb&&player_fall_grunt_profile(candidate,bank,program,p,descriptor.data);
  if((core_fall_impact_profile(candidate,p)||core_grab_impact_profile(candidate,p))&&
