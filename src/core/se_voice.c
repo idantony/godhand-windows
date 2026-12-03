@@ -4874,12 +4874,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      origin->sequence_offset==w(origin->resource+0x990)){
    v->sequence_local_slide=1;v->sequence_resource=origin->resource;
   }
-  /* The registered EM04 thrust row supplies fixed local cues for both variants. */
+  /* Both registered partners use the same EM04 motion row and local SE bank. */
   if(resolved_origin&&origin&&part==-1&&
      origin->source_bank==1&&origin->source_program==program&&!origin->source_flags&&
      !origin->variations&&
      gh_enemy_entry_model_is_registered(model)&&r103_boss_voice_actor(v)&&
-     w(model->root.bytes+0x564)==0x214&&w(model->root.bytes+0x2f4)==0x00011700u&&
+     w(model->root.bytes+0x2f4)==0x00011700u&&
      origin->resource==model->enemy_entry->resource.bytes&&
      origin->resource_bytes==model->enemy_entry->resource.file_extent&&origin->resource_bytes>=0x1b48&&
      origin->sequence_offset==w(origin->resource+0x1b44))
