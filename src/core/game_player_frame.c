@@ -12,6 +12,7 @@
 #include "game_player_root_delta.h"
 #include "game_player_post_init.h"
 #include "game_enemy_ems.h"
+#include "game_enemy_row2.h"
 #include "native_player_take_summary.h"
 #include <string.h>
 #include <math.h>
@@ -1083,6 +1084,25 @@ static gh_player_frame_status hurt_rise_0011b280(gh_game_player_frame *s)
  return hit?fail(s,pc?pc:0x10a438,hit==GH_HITAREA_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE):GH_PLAYER_FRAME_OK;
 }
 
+/* The Take ledger already owns the scaled power. The boss manager and EMS
+ * must still identify the same attacker used by the collision producer. */
+static int registered_arena_boss_source(const gh_player_frame_bindings *b,
+    const gh_title_player_view *source, unsigned stamp)
+{
+    if (!b->init || !b->enemies || b->work->room != 0x103 || stamp >= 2) return 0;
+    const gh_game_title_player *boss = b->init->enemy_r103_boss[stamp];
+    uint32_t handle;
+    if (!boss || &boss->view != source ||
+        gh_enemy_ems_handle_for_actor(b->enemies, boss, &handle) || !handle) return 0;
+    gh_enemy_ems_live live;
+    if (gh_enemy_ems_live_at(b->enemies, handle, &live) || live.actor != boss ||
+        !gh_enemy_entry_model_is_registered(live.model)) return 0;
+    const gh_enemy_entry *entry = live.model->enemy_entry;
+    return entry->b.init == b->init && entry->b.work == b->work &&
+        entry->request.entry_number == stamp &&
+        gh_enemy204_is_r103_entry(&entry->request, b->work->room);
+}
+
 static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_player_frame_bindings*b=&s->b;uint8_t*p=b->player->view.bytes;uint32_t pc=0;
  if(!s->damage_stage){if(w((const uint8_t*)b->work+0x58c)&8){s->damage_stage=7;return GH_PLAYER_FRAME_OK;}float timer=number(w(p+0x15d0)),cooldown=number(w(p+0x54c));if(!isfinite(timer)||!isfinite(cooldown))return fail(s,0x12cae0,GH_PLAYER_FRAME_NUMERIC);s->damage_stage=(uint8_t)(timer<=0&&cooldown<=0?1:3);}
  if(s->damage_stage==1){if(!b->scene_at)return fail(s,0x2c2490,GH_PLAYER_FRAME_UNSUPPORTED);if(!b->player->view.alias_f0)return fail(s,0x2db6b0,GH_PLAYER_FRAME_ARGUMENT);float point[3];memcpy(point,b->player->view.alias_f0,12);uint32_t values[3];int hit;gh_scene_at_status e=gh_scene_at_damage_region_002c2490(b->scene_at,point,values,&hit,&pc);if(e)return fail(s,pc?pc:0x2c2490,e==GH_AT_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);if(hit){memcpy(p+0x15e0,values,12);put(p+0x15d0,0x42b40000);s->damage_region_hit=1;s->pending_effect=(gh_player_frame_effect_request){&b->player->view,0x4b,0,0,UINT32_MAX,-1,0};s->damage_stage=2;}else s->damage_stage=3;}
@@ -1314,7 +1334,13 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        ((flank_take_power==40&&s->pending_damage==30&&flank_residual==10)||
         (flank_take_power==60&&s->pending_damage==45&&flank_residual==15&&
          w(source->bytes+0x1874)==40&&w(source->bytes+0x1878)==0x3e))));
-   const int arena_hit=(arena_attack&&(arena_em00||arena_em03||arena_em0a_short||arena_em0a_fall))||
+   /* 109928 forwards a default-bank Take3D without the quarter-power
+    * residual used by falls. Its source may have advanced its Give sequence. */
+   const int boss_light_take=source_kind==0x204&&s->pending_damage_kind==0x3d&&
+     half(take+0x46)==0x3d&&w(take+0x60)==3&&override_bank==UINT32_MAX&&!half(take+0x44)&&
+     !residual&&s->pending_damage>0&&(uint32_t)s->pending_damage==take_power&&
+     registered_arena_boss_source(b,source,stamp);
+   const int arena_hit=boss_light_take||(arena_attack&&(arena_em00||arena_em03||arena_em0a_short||arena_em0a_fall))||
      arena_slide||arena_em0a_f6||arena_reverse||boss_melee||em15_short||em14_short||boss_deflect||boss_kick||boss_flank;
    const int em14_sphere=b->work->room==0x103&&source_kind==0x204&&dependency==0x214&&!stamp&&
      source->size>=0x1896&&source->bytes[0x1650]==15&&half(source->bytes+0x2f4)==0x1500&&
