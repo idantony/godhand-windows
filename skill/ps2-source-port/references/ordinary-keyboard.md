@@ -175,3 +175,33 @@ Offline helper tests (no window or device):
 ```text
 python -B -m unittest discover -s tests/tools -p test_pending_input_action.py
 ```
+
+
+### Ordinary backbuffer check-run opt-in
+
+For an ordinary run with the diagnostic capture enabled, add
+`--capture-dir CAPTURE_DIR` to the existing `check-run` command. The process
+receipt's capture environment, request token (LF or CRLF), exact metadata,
+original RGBA dimensions/byte count/hash and one successful native capture log
+must agree. The capture must be bracketed by consecutive actual input snapshots
+after the driver's final observation. Only the existing swapchain-before-Present
+source is accepted; this is not a desktop scanout or screenshot-content claim.
+
+This explicit mode also accepts precisely the known two startup lines
+`GAME INITIALIZE START` and `GAME START`, in that order, before the unique
+terminal JSON object, or the older pure JSON stdout. Unknown text, duplicate
+terminal objects and truncated output fail. Without this option the old pure
+JSON/identical driver-and-terminal-tick contract is unchanged.
+
+`--expected-close-tick` remains the driver-observed owned close tick, not an
+adjusted terminal tick. Capture mode permits at most one additional actual
+neutral input/state snapshot before terminal exit. Its entire original row is
+retained in `capture_tail`, and it must contain no held/pressed/released input,
+nonzero axes or port-state change. No extra posted action or received-input
+match is inferred. An optional reference compares the driver-observed prefix;
+its tail is preserved separately rather than treated as matched input.
+
+The ordinary process, successful non-QA build, zero-argument invocation,
+owned-window key timeline/normal close, volume readbacks, unchanged profile and
+explicit user-profile preservation checks still apply. Captures do not imply a
+particular gameplay outcome or all-frame image equivalence.

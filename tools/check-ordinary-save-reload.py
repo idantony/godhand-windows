@@ -159,7 +159,30 @@ def test_volume_evidence(path, process):
                 records=records)
 
 
-def process_evidence(path, inputs, role, *, allow_empty_profile=False):
+def capture_terminal(path):
+    require(path.read_bytes().endswith(b"\n"), "capture terminal stdout is truncated")
+    text = path.read_text(encoding="utf-8-sig")
+    startup = "GAME INITIALIZE START\nGAME START\n"
+    prefix = []
+    if text.startswith(startup):
+        text = text[len(startup):]
+        prefix = startup.splitlines()
+    require(text.endswith("\n"), "capture terminal stdout is truncated")
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            require(key not in result, "duplicate terminal JSON field")
+            result[key] = value
+        return result
+    try:
+        terminal = json.loads(text, object_pairs_hook=unique)
+    except ValueError as error:
+        raise proof.ProofError("capture stdout requires only known startup lines and one terminal JSON") from error
+    require(isinstance(terminal, dict), "capture terminal JSON must be an object")
+    return terminal, prefix
+
+
+def process_evidence(path, inputs, role, *, allow_empty_profile=False, capture_mode=False):
     process, fact = inputs.report(path)
     argv = process.get("argv")
     require(isinstance(argv, list) and len(argv) == 1 and isinstance(argv[0], str),
@@ -179,7 +202,7 @@ def process_evidence(path, inputs, role, *, allow_empty_profile=False):
     for name, log in (("stdout.log", stdout), ("stderr.log", stderr)):
         require(name + "_sha256" in process, f"missing {role}.{name}_sha256")
         inputs.checked(log, process[name + "_sha256"])
-    terminal, _ = inputs.report(stdout)
+    terminal, startup_lines = capture_terminal(stdout) if capture_mode else (inputs.report(stdout)[0], [])
     for key in ("host_phase", "host_error", "subsystem_error", "renderer_error",
                 "world_gpu_error", "effect_post_error", "exit_code"):
         require(type(terminal.get(key)) is int and terminal[key] == 0,
@@ -193,7 +216,9 @@ def process_evidence(path, inputs, role, *, allow_empty_profile=False):
     require(type(terminal.get("scene_frames_presented")) is int and
             terminal["scene_frames_presented"] > 0, f"{role} needs real scene presents")
     rows = trace_rows(stderr)
-    require(process.get("trace_rows") == len(rows) == terminal.get("ticks"),
+    observed = process.get("trace_rows")
+    require(len(rows) == terminal.get("ticks") and type(observed) is int and
+            ((0 < observed <= len(rows) <= observed + 1) if capture_mode else observed == len(rows)),
             f"{role} trace/terminal tick count mismatch or missing trace_rows")
     require(rows[-1].get("scene_presents") == terminal["scene_frames_presented"],
             f"{role} terminal/trace presents mismatch")
@@ -206,7 +231,8 @@ def process_evidence(path, inputs, role, *, allow_empty_profile=False):
     outcome = process.get("route_outcome")
     require(isinstance(outcome, dict), f"missing {role}.route_outcome")
     return dict(process=process, fact=fact, terminal=terminal,
-                rows=rows, before=before, after=after, outcome=outcome, exe=exe, volume=volume)
+                rows=rows, before=before, after=after, outcome=outcome, exe=exe, volume=volume,
+                stdout_startup_lines=startup_lines)
 
 
 def check_created_slot(write, record, changed):
@@ -455,10 +481,84 @@ def check_owned_events(run, close_tick):
     return actual
 
 
-def validate_run(process_path, receipt_path, profile, close_tick, reference=None, preservation=None, reference_from_tick=1, require_unmuted_session=False):
+def check_capture_tail(run, close_tick):
+    process, rows = run['process'], run['rows']
+    require(process['trace_rows'] == close_tick, "capture close tick differs from driver-observed last tick")
+    tail = rows[close_tick:]
+    for row in tail:
+        pad = row['input']
+        require(all(pad.get(key) == 0 for key in ('held', 'pressed', 'released')) and
+                pad.get('axes') == [0, 0, 0, 0] and
+                all(pad.get(key) == rows[close_tick-1]['input'].get(key)
+                    for key in ('focused', 'connected', 'analog_valid')),
+                "capture tail has new input or port-state changes")
+    return dict(driver_observed_ticks=close_tick, terminal_ticks=len(rows), extra_ticks=len(tail),
+                rows=tail, scope="actual neutral tail observations; no extra driver action or input-match claim")
+
+
+def check_backbuffer_capture(run, directory, inputs):
+    directory = directory.absolute()
+    require(stat.S_ISDIR(regular(directory).st_mode), "capture path is not a regular directory")
+    process = run['process']
+    env = process['environment_overrides']
+    require(isinstance(env.get('GODHAND_WINDOW_CAPTURE_DIR'), str) and
+            Path(env['GODHAND_WINDOW_CAPTURE_DIR']).resolve() == directory.resolve(), "capture environment directory mismatch")
+    request = directory / 'request.txt'
+    regular(request); inputs.checked(request)
+    data = request.read_bytes()
+    match = re.fullmatch(rb'([0-9]+)\r?\n', data)
+    require(match is not None and len(data) < 32 and 0 < int(match[1]) < 1 << 64, "invalid capture request token")
+    token = int(match[1])
+    metadata_path, raw = directory / f'backbuffer-{token}.json', directory / f'backbuffer-{token}.rgba'
+    require({p.name for p in directory.iterdir()} == {request.name, metadata_path.name, raw.name},
+            "capture directory has missing or unexpected files")
+    regular(metadata_path); regular(raw)
+    metadata, fact = inputs.report(metadata_path)
+    require(metadata.get('status') == 'captured' and metadata.get('source') == 'swapchain-backbuffer-before-present' and
+            type(metadata.get('token')) is int and metadata['token'] == token and metadata.get('format') == 'RGBA8' and
+            type(metadata.get('present_serial')) is int and 0 < metadata['present_serial'] < 1 << 64,
+            "invalid backbuffer provenance")
+    width, height = metadata.get('width'), metadata.get('height')
+    require(all(type(v) is int and 0 < v <= 4096 for v in (width, height)) and
+            type(metadata.get('bytes')) is int and metadata['bytes'] == width*height*4 == raw.stat().st_size,
+            "backbuffer original dimensions/byte size mismatch")
+    capture = process.get('backbuffer_capture')
+    require(isinstance(capture, dict) and capture.get('metadata') == metadata and
+            isinstance(capture.get('path'), str) and Path(capture['path']).resolve() == raw.resolve() and
+            isinstance(capture.get('rgba_sha256'), str), "process backbuffer receipt mismatch")
+    digest = inputs.checked(raw, capture['rgba_sha256'])
+    if 'capture_request_hex' in process:
+        require(process['capture_request_hex'] == data.hex(), "capture request bytes differ from receipt")
+    records, before, after, pending = [], None, None, False
+    trace = Path(run['fact']['path']).parent / 'stderr.log'
+    for line in trace.read_text(encoding='utf-8-sig').splitlines(keepends=True):
+        if line.startswith('NATIVE_INPUT '):
+            row = json.loads(line.split(' ', 1)[1])
+            if pending:
+                after, pending = row, False
+            before = row
+        elif line.startswith('NATIVE_WINDOW_CAPTURE'):
+            require(line.startswith('NATIVE_WINDOW_CAPTURE ') and line.endswith('\n'),
+                    'malformed/truncated capture trace')
+            record = json.loads(line.split(' ', 1)[1])
+            require(all(type(record.get(key)) is type(metadata[key]) and record[key] == metadata[key] for key in
+                        ('status', 'source', 'token', 'present_serial', 'width', 'height')),
+                    "capture trace does not match its backbuffer receipt")
+            require(before is not None, "capture has no preceding actual input observation")
+            records.append((record, before))
+            pending = True
+    require(len(records) == 1 and after is not None and after['tick'] == records[0][1]['tick'] + 1,
+            "capture needs one successful record bracketed by actual consecutive observations")
+    require(records[0][1]['tick'] >= process['trace_rows'], "capture occurred before the driver close observation")
+    return dict(metadata=metadata, metadata_receipt=fact, rgba_sha256=digest,
+                raw_path=str(raw), request_hex=data.hex(), observation_ticks=[records[0][1]['tick'], after['tick']],
+                scope="actual backbuffer before Present; no desktop scanout or gameplay-outcome claim")
+
+
+def validate_run(process_path, receipt_path, profile, close_tick, reference=None, preservation=None, reference_from_tick=1, require_unmuted_session=False, capture_dir=None):
     """Read-only, ordinary single-run proof; no gameplay or physical-HID inference."""
     inputs = proof.Inputs()
-    run = process_evidence(process_path, inputs, "run", allow_empty_profile=True)
+    run = process_evidence(process_path, inputs, "run", allow_empty_profile=True, capture_mode=capture_dir is not None)
     process, terminal = run["process"], run["terminal"]
     if require_unmuted_session:
         require(run["volume"]["unmuted_readback_observations"] > 0,
@@ -468,7 +568,8 @@ def validate_run(process_path, receipt_path, profile, close_tick, reference=None
             profile.absolute() == resource / "saves" / "slot0", "ordinary default resource/profile path mismatch")
     environment = process.get("environment_overrides")
     require(isinstance(environment, dict) and environment.get("GODHAND_TRACE_NATIVE_INPUT") == "1" and
-            set(environment) <= {"GODHAND_TRACE_NATIVE_INPUT", "GODHAND_TEST_VOLUME_PERCENT"} and
+            set(environment) <= ({"GODHAND_TRACE_NATIVE_INPUT", "GODHAND_TEST_VOLUME_PERCENT"} |
+                                 ({"GODHAND_WINDOW_CAPTURE_DIR"} if capture_dir is not None else set())) and
             environment.get("GODHAND_TEST_VOLUME_PERCENT") in (None, "10"),
             "ordinary receipt has unknown/missing environment overrides")
     require(run["before"] == run["after"], "portable save profile changed during run")
@@ -483,7 +584,10 @@ def validate_run(process_path, receipt_path, profile, close_tick, reference=None
                 isinstance(observed.get("axes"), list) and len(observed["axes"]) == 4 and
                 all(type(axis) is int and -32768 <= axis <= 32767 for axis in observed["axes"]),
                 "missing/invalid actually received input fields")
-    events = check_owned_events(run, close_tick)
+    capture_tail = check_capture_tail(run, close_tick) if capture_dir is not None else None
+    owned_run = dict(run, rows=run['rows'][:close_tick]) if capture_dir is not None else run
+    events = check_owned_events(owned_run, close_tick)
+    capture = check_backbuffer_capture(run, capture_dir, inputs) if capture_dir is not None else None
     receipt, receipt_fact = inputs.report(receipt_path)
     require(receipt.get("target") == "native" and receipt.get("returncode") == 0 and
             type(receipt.get("returncode")) is int and receipt.get("report_fresh") is True,
@@ -510,10 +614,13 @@ def validate_run(process_path, receipt_path, profile, close_tick, reference=None
     require(type(reference_from_tick) is int and 1 <= reference_from_tick <= close_tick,
             "invalid explicit input comparison start tick")
     if reference:
-        baseline = process_evidence(reference, inputs, "reference", allow_empty_profile=True)
-        expected_events = check_owned_events(baseline, close_tick)
-        require(len(run["rows"]) == len(baseline["rows"]), "reference trace length differs")
-        differences = [a["tick"] for a, b in zip(run["rows"], baseline["rows"]) if a["input"] != b["input"]]
+        baseline = process_evidence(reference, inputs, "reference", allow_empty_profile=True,
+                                    capture_mode=capture_dir is not None)
+        baseline_tail = check_capture_tail(baseline, close_tick) if capture_dir is not None else None
+        baseline_owned = dict(baseline, rows=baseline['rows'][:close_tick]) if capture_dir is not None else baseline
+        expected_events = check_owned_events(baseline_owned, close_tick)
+        require(len(owned_run["rows"]) == len(baseline_owned["rows"]), "reference trace length differs")
+        differences = [a["tick"] for a, b in zip(owned_run["rows"], baseline_owned["rows"]) if a["input"] != b["input"]]
         compare_events = [event for event in events if event["trace_tick"] >= reference_from_tick]
         expected_events = [event for event in expected_events if event["trace_tick"] >= reference_from_tick]
         require(compare_events == expected_events, "posted-key timeline differs from reference in comparison window")
@@ -523,6 +630,9 @@ def validate_run(process_path, receipt_path, profile, close_tick, reference=None
         input_comparison = dict(first_tick=reference_from_tick, last_tick=close_tick,
                                 compared_ticks=close_tick-reference_from_tick+1,
                                 first_input_difference_anywhere=differences[0] if differences else None)
+        if capture_dir is not None:
+            input_comparison.update(scope="driver-observed prefix only; capture tails not input-matched",
+                                    reference_tail=baseline_tail)
         reference_fact = baseline["fact"]
     protected = []
     if preservation:
@@ -547,8 +657,12 @@ def validate_run(process_path, receipt_path, profile, close_tick, reference=None
                 posted_events=len(events), exe_sha256=process["exe_sha256"], process=run["fact"], test_volume=run["volume"], unmuted_session_required=require_unmuted_session,
                 build_receipt=receipt_fact, profile=profile_fact, reference=reference_fact, input_comparison=input_comparison,
                 protected_user_profiles=protected,
+                **(dict(backbuffer_capture=capture, capture_tail=capture_tail, stdout_startup_lines=run['stdout_startup_lines'])
+                   if capture_dir is not None else {}),
                 inputs_sha256={str(path): digest for path, digest in inputs.files.items()},
-                limitations=["Trusted unsigned local receipts; no independent OS/HID or screenshot proof.",
+                limitations=[("Trusted unsigned local receipts; backbuffer proof is not desktop scanout or OS/HID proof."
+                              if capture_dir is not None else
+                              "Trusted unsigned local receipts; no independent OS/HID or screenshot proof."),
                              "No gameplay outcome inferred; received input comparison requires --reference.",
                              "Only explicitly supplied profiles checked; user-save protection requires --preservation.",
                              "Missing actual test-session readbacks are not-recorded, never inferred from environment."])
@@ -564,11 +678,12 @@ def check_run_main(argv):
     parser.add_argument("--reference-from-tick", type=int, default=1, help="explicit inclusive comparison start; default1, no shift/alignment")
     parser.add_argument("--preservation", type=Path, help="existing preservation.json with user_saves_before roots/existed/files")
     parser.add_argument("--require-unmuted-session", action="store_true", help="separate sound acceptance needs an actual unmuted session readback")
+    parser.add_argument("--capture-dir", type=Path, help="explicit actual backbuffer receipt directory; permits one recorded neutral close tail")
     parser.add_argument("--output", type=Path, help="fresh offline proof, never overwrite")
     args = parser.parse_args(argv)
     try:
         result = validate_run(args.process, args.receipt, args.profile, args.expected_close_tick,
-                              args.reference, args.preservation, args.reference_from_tick, args.require_unmuted_session)
+                              args.reference, args.preservation, args.reference_from_tick, args.require_unmuted_session, args.capture_dir)
         text = json.dumps(result, indent=2) + "\n"
         if args.output:
             with args.output.open("x", encoding="utf-8") as stream:

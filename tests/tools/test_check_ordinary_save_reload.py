@@ -581,6 +581,120 @@ class OrdinarySingleRunTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ordinary visible, unmuted"):
             self.validate()
 
+    def capture_fixture(self):
+        self.capture_dir = self.root / "capture"
+        self.capture_dir.mkdir()
+        (self.capture_dir / "request.txt").write_bytes(b"1\r\n")
+        self.pixels = self.capture_dir / "backbuffer-1.rgba"
+        self.pixels.write_bytes(bytes(range(16)))
+        self.capture_meta = dict(status="captured", source="swapchain-backbuffer-before-present",
+            token=1, present_serial=10, width=2, height=2, format="RGBA8", bytes=16)
+        (self.capture_dir / "backbuffer-1.json").write_text(json.dumps(self.capture_meta))
+        self.process["environment_overrides"]["GODHAND_WINDOW_CAPTURE_DIR"] = str(self.capture_dir)
+        self.process["backbuffer_capture"] = dict(metadata=self.capture_meta.copy(),
+            rgba_sha256=digest(self.pixels.read_bytes()), path=str(self.pixels))
+        self.process["capture_request_hex"] = "310d0a"
+        self.rows["read"].append(dict(copy.deepcopy(self.rows["read"][-1]), tick=5, scene_presents=5))
+        self.terminals["read"].update(ticks=5, scene_frames_presented=5)
+        self.capture_sync()
+
+    def capture_sync(self, *, prefix="GAME INITIALIZE START\nGAME START\n", extra_stdout=""):
+        self.sync("read")
+        folder = self.root / "read"
+        capture = {key: self.capture_meta[key] for key in ("status", "source", "token", "present_serial", "width", "height")}
+        text = (folder / "stderr.log").read_text()
+        marker = "NATIVE_INPUT " + json.dumps(self.rows["read"][4]) + "\n"
+        text = text.replace(marker, "NATIVE_WINDOW_CAPTURE " + json.dumps(capture) + "\n" + marker)
+        (folder / "stderr.log").write_text(text)
+        (folder / "stdout.log").write_text(prefix + json.dumps(self.terminals["read"]) + "\n" + extra_stdout)
+        self.process["stdout.log_sha256"] = digest((folder / "stdout.log").read_bytes())
+        self.process["stderr.log_sha256"] = digest((folder / "stderr.log").read_bytes())
+        (folder / "process.json").write_text(json.dumps(self.process))
+
+    def test_explicit_capture_accepts_known_stdout_and_preserves_real_tail(self):
+        self.capture_fixture()
+        result = self.validate(capture_dir=self.capture_dir)
+        self.assertEqual(result["ticks"], 5)
+        self.assertEqual(result["capture_tail"]["driver_observed_ticks"], 4)
+        self.assertEqual(result["capture_tail"]["extra_ticks"], 1)
+        self.assertEqual(result["capture_tail"]["rows"], self.rows["read"][4:])
+        self.assertEqual(result["backbuffer_capture"]["observation_ticks"], [4, 5])
+        self.assertEqual(result["backbuffer_capture"]["rgba_sha256"], digest(self.pixels.read_bytes()))
+        self.assertEqual(result["stdout_startup_lines"], ["GAME INITIALIZE START", "GAME START"])
+        self.capture_sync(prefix="")
+        self.assertEqual(self.validate(capture_dir=self.capture_dir)["stdout_startup_lines"], [])
+        with self.assertRaises(ValueError):
+            self.validate()  # No capture opt-in retains the original strict contract.
+
+    def test_capture_rejects_unknown_stdout_duplicate_terminal_or_truncation(self):
+        self.capture_fixture()
+        for prefix, extra in (("unknown startup\n", ""), ("GAME START\n", ""), ("", "{}\n")):
+            self.capture_sync(prefix=prefix, extra_stdout=extra)
+            with self.assertRaisesRegex(ValueError, "known startup lines and one terminal JSON"):
+                self.validate(capture_dir=self.capture_dir)
+
+    def test_capture_rejects_new_input_in_tail_and_wrong_close_tick(self):
+        self.capture_fixture()
+        self.rows["read"][-1]["input"]["pressed"] = 64
+        self.capture_sync()
+        with self.assertRaisesRegex(ValueError, "tail has new input"):
+            self.validate(capture_dir=self.capture_dir)
+        self.rows["read"][-1]["input"]["pressed"] = 0
+        self.capture_sync()
+        with self.assertRaisesRegex(ValueError, "driver-observed last tick"):
+            CHECK.validate_run(self.root / "read/process.json", self.build / "receipt.json", self.profile, 5,
+                               capture_dir=self.capture_dir)
+
+    def test_capture_rejects_truncated_terminal_excess_tail_and_wrong_environment(self):
+        self.capture_fixture()
+        folder = self.root / "read"
+        stdout = folder / "stdout.log"
+        stdout.write_bytes(stdout.read_bytes().rstrip(b"\n"))
+        self.process["stdout.log_sha256"] = digest(stdout.read_bytes())
+        (folder / "process.json").write_text(json.dumps(self.process))
+        with self.assertRaisesRegex(ValueError, "stdout is truncated"):
+            self.validate(capture_dir=self.capture_dir)
+        self.capture_sync()
+        self.process["environment_overrides"]["GODHAND_WINDOW_CAPTURE_DIR"] = str(self.root / "other")
+        self.capture_sync()
+        with self.assertRaisesRegex(ValueError, "capture environment directory"):
+            self.validate(capture_dir=self.capture_dir)
+        self.process["environment_overrides"]["GODHAND_WINDOW_CAPTURE_DIR"] = str(self.capture_dir)
+        self.rows["read"].append(dict(copy.deepcopy(self.rows["read"][-1]), tick=6, scene_presents=6))
+        self.terminals["read"].update(ticks=6, scene_frames_presented=6)
+        self.capture_sync()
+        with self.assertRaisesRegex(ValueError, "trace/terminal tick count"):
+            self.validate(capture_dir=self.capture_dir)
+
+    def test_capture_reference_compares_only_observed_prefix_and_retains_tail(self):
+        self.capture_fixture()
+        result = self.validate(capture_dir=self.capture_dir, reference=self.root / "read/process.json")
+        self.assertEqual(result["input_comparison"]["compared_ticks"], 4)
+        self.assertEqual(result["input_comparison"]["reference_tail"]["extra_ticks"], 1)
+
+    def test_capture_rejects_wrong_source_dimensions_hash_and_request(self):
+        self.capture_fixture()
+        original = self.capture_meta.copy()
+        for changes, message in ((dict(source="PrintWindow"), "provenance"),
+                                 (dict(width=3), "dimensions/byte size")):
+            self.capture_meta.update(changes)
+            self.process["backbuffer_capture"]["metadata"] = self.capture_meta.copy()
+            (self.capture_dir / "backbuffer-1.json").write_text(json.dumps(self.capture_meta))
+            self.capture_sync()
+            with self.assertRaisesRegex(ValueError, message):
+                self.validate(capture_dir=self.capture_dir)
+            self.capture_meta = original.copy()
+        self.process["backbuffer_capture"]["metadata"] = original.copy()
+        (self.capture_dir / "backbuffer-1.json").write_text(json.dumps(original))
+        self.capture_sync()
+        self.pixels.write_bytes(b"changed same len")
+        with self.assertRaisesRegex(ValueError, "SHA256 mismatch"):
+            self.validate(capture_dir=self.capture_dir)
+        self.pixels.write_bytes(bytes(range(16)))
+        (self.capture_dir / "request.txt").write_bytes(b"1\n2\n")
+        with self.assertRaisesRegex(ValueError, "request token"):
+            self.validate(capture_dir=self.capture_dir)
+
     def test_new_profile_file_during_validation_is_not_missed(self):
         original = CHECK.proof.Inputs.recheck
         def concurrent_file(inputs):
