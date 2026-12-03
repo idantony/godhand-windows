@@ -2,7 +2,49 @@
 
 ## Current verified runs, 2026-12-03
 
-For the longest R103 arena route, start with
+Full Direct3D replay `.work/verification/save-integrated-4202015-dec03/boss-entry-device/verification.json`
+matches 16,015 inputs and states from the R102 card, with 15,715 actual
+presentations. Scene 15,865 was presented at the cap. The subsequent CPU
+recording `r103-boss-take-ea30fed-dec03/boss-hit-retry/verification.json`
+continues through a hit taking Gene from 21 to 8 HP, defeat, a Cross
+press at 16,193, and recovery to 100 HP in R103 by 16,330.
+
+For the first verified empty-slot write at the bar exit, use
+`.work/verification/save-host-e14c8f6-dec03/slot1-write-and-reload.json`.
+The write completed at 11,128. Slot 001 contains a valid R103 record
+and both icons. All three files in slot 000 retained their hashes.
+Use the writer's immutable `profile` for replaying the write with
+`--expect-save-slot 1`. Start a fresh load with its entire `written-profile`.
+In `slot1-reload-continue`, the fresh title menu preselected 001 from the
+record timestamps. Cross at ticks 455, 461 and 650 confirmed the slot, the
+load and Continue. The room changed to R103 at 687 and reached play state
+at 720 with 100 HP. All six files stayed unchanged through tick 1,000.
+In the earlier attempts, pressing Down from the default selected empty slot 002.
+
+Integration build `35279c6` repeated all 11,355 inputs and states of the
+successful save. Its separate boss retry replay diverged at 11,058 during
+the R102 transition (`00305778`). Both runs are in
+`.work/verification/boss-and-slot-milestone-35279c6-dec03/`. Recheck both
+with the same executable when changing resource lifetime on room exit.
+Build `6ba8045` (integrated as `9e18f22`) passed both complete recordings.
+See `.work/verification/effect-exit-lifetime-35279c6-dec03/`, cases
+`boss-retry` and `slot1-written`. After Effects shutdown, the room exit used
+the existing operation for releasing the readers of a stopped queue.
+
+For the R103 third wave, start with
+`.work/verification/r103-wave-three-controls-dec03/HANDOFF.md`. On one tape
+the room registered the fifth defeat at 15,365 and removed its actor at
+15,407. The separate `DROP-3E0.md` reproduces a different input that stops
+while creating a drop at 15,361. Keep each tape's item results separate.
+The subsequent `main-boss-stable` and `main-boss-stop` recordings in this
+directory reached both bosses. The room registered the sixth defeat at
+15,844. The last clean step was 16,015 with both bosses at 621 HP. Tick
+16,016 reached 0012C0F8 while resolving a hit on the player.
+The earlier full-draw recording in `r103-third-wave-device-71baf6b-dec03/device`
+matches all 15,094 input/state pairs and presents 14,793 scene frames.
+Scene 14,345 shows the third wave starting.
+
+For the first two waves, start with
 `.work/verification/r103-arena-after-13654-dec03/HANDOFF.md` and
 `longest-live-receipt.json` in that directory. Four enemies reached the room's
 registered-dead state. At tick 14,494 the room opened the third wave.
@@ -50,7 +92,7 @@ The device and CPU matched every game state and the release schedule.
 Real XAudio2 voice counts also varied across repeat runs of the same CPU
 binary. See `r103-se-node-repeat-654f469-dec03` for the comparison.
 
-R102 exit Save currently reaches independent scenery destruction at 11,042,
+On an earlier build, R102 exit Save reached independent scenery destruction at 11,042,
 after manager removal and registered weapon teardown. Compare
 `scene-owner-manager-remove-dec03/scenery-acceptance.json` with
 `save-registration-integration-dec03/delayed-save-scenery/ownership-comparison.json`.
@@ -58,7 +100,7 @@ An extra 180 menu ticks preserved the same 21 live effect references and
 all three card files. The earlier 11,039 stop at the same address occurred
 during manager removal. Keep the two operations distinct.
 
-Choosing Save on the longer six-defeat recording stops at 11,696 with the
+Choosing Save on the earlier six-defeat recording stopped at 11,696 with the
 same registered owner. See `long-r102-save-71baf6b-dec03/acceptance.json`.
 Before altering any lifetime guard, use `tools/frontier-evidence.py --elf`
 with the local boot ELF and the pinned upstream. The address of

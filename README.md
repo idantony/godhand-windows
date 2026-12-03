@@ -13,31 +13,64 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
-Starting from the R102 bar save, a Windows CPU replay cleared the first two
-waves of the R103 arena. The room counted four defeats and started the third
-wave at tick 14,494. Gene survived through tick 15,093 with 9 HP. The arena
-exit was still closed. The full Direct3D replay below covers the first two
-knockouts on this route.
+From a copy of an R102 bar save, recorded controller input cleared all three
+R103 arena waves. The sixth defeat registered at tick 15,844 and both bosses
+entered with 621 HP each. Windows Direct3D build `4202015` matched the CPU
+on all 16,015 inputs and states and presented 15,715 scene frames. Gene had
+21 HP and the exit remained closed. A subsequent CPU replay continued the
+fight. The boss hit left Gene at 8 HP. After defeat, a Cross input at tick
+16,193 selected Retry. At tick 16,330 Gene was back in R103 with 100 HP.
+The same CPU executable on `6ba8045` reproduced all 16,330 retry inputs
+and states and also passed the bar save route below. On a separate CPU
+recording (`57bb27f`), two Shockwaves and their knockback took both bosses
+from 621 to 451 HP by tick 16,465. Clearing both from full health remains open.
 
-从 R102 酒吧存档出发，Windows CPU 回放已打完 R103 竞技场前两波。房间登记了
-四次击倒，在第 14,494 步开启第三波。Gene 存活到第 15,093 步，剩 9 HP，
-竞技场出口仍关闭。这条路线的前两次击倒也已通过下面的全程 Direct3D 图形复验。
+从 R102 酒吧存档副本出发，录制的手柄输入打完了 R103 竞技场三波敌人。
+第 15,844 步登记第六次击倒，两名头目各以 621 HP 登场。Windows Direct3D 构建
+`4202015` 的 16,015 步输入与状态全部和 CPU 吻合，实际呈现 15,715 个场景帧。
+此时 Gene 剩 21 HP，出口仍关闭。后续 CPU 回放中，头目一击让 Gene 剩下 8 HP。
+阵亡后在第 16,193 步按叉键重试，到第 16,330 步已在 R103 恢复至 100 HP。
+`6ba8045` 的同一个 CPU 程序既复现了重试录带全部 16,330 步输入与状态，也验证了
+下述酒吧存档路线。另一条 CPU 录带（`57bb27f`）中，两次冲击波及其击退让两名头目
+在第 16,465 步均由 621 HP 降至 451 HP。从两名头目满血打到胜利的过程仍待验证。
+
+Full Direct3D has verified the first two waves and the start of wave three:
+all 15,094 CPU input/state pairs matched, with 14,793 scene presentations.
+Wave three started at tick 14,494; Gene had 9 HP at 15,093 and died on the
+following update. The exit remained closed.
+
+全程 Direct3D 已验证前两波及第三波登场：15,094 步输入与状态全部对齐 CPU，
+实际呈现 14,793 个场景帧。第三波在第 14,494 步开启，Gene 在第 15,093 步剩
+9 HP，下一步阵亡，出口仍关闭。
 
 From a copied R102 save, Gene defeated the two opening R103 opponents with
 recorded controller input. Both started at 74 HP. They reached zero at
 ticks 13,165 and 13,273 and left the actor registry at 13,293 and 13,401.
 Gene had 41 HP when the second opponent left. Two Windows CPU builds matched
-all 13,654 input/state pairs. Full Direct3D on `71baf6b` also matched
-every step, presented 13,353 scene frames and captured the second knockout.
+all 13,654 input/state pairs. Full Direct3D also matched every step and
+captured the second knockout. An updated QA run presented 13,354 scene frames,
+including the recording's terminal scene.
 The recording ends in R103 with Gene at 28 HP. All three save files kept
 their original hashes.
 
 从 R102 存档副本出发，实测用手柄输入击倒了 R103 竞技场开场的两名敌人。两人
 均从 74 HP 起，在第 13,165、13,273 步降到零，各自完成死亡动作并在第 13,293、
 13,401 步退场。第二人退场时 Gene 还剩 41 HP。两份 Windows CPU 构建与全程
-Direct3D 图形版均对齐 13,654 步输入与状态。图形版实际呈现 13,353 帧，截取了
-第二人被击倒的场面。录带结束时 Gene 还有 28 HP，仍在 R103，三个存档文件的
-哈希均保持一致。
+Direct3D 图形版均对齐 13,654 步输入与状态，并截取了第二人被击倒的场面。
+更新后的 QA 回放实际呈现 13,354 个场景帧，包含录带的终点场景。录带结束时 Gene
+还有 28 HP，仍在 R103，三个存档文件的哈希均保持一致。
+
+On that same 13,654-step recording, the full and accelerated QA device runs
+matched all inputs/states and 26 audio waits. Five captured scenes, comprising
+ten world/composite image planes, matched byte for byte. The accelerated run
+omitted 7,950 middle draws and presented 5,404 scenes versus 13,354 in the full
+run. Measured wall time for this pair was 982.4 → 511.8 seconds. This is one
+QA case; the omitted middle frames have no rendering verification.
+
+在同一条 13,654 步录带上，全程与加速 QA 图形回放的输入、状态及 26 次音频等待
+均吻合。五个场景的十张场景层/合成层图像逐字节一致。加速回放跳过中段 7,950 次
+绘制，实际呈现 5,404 个场景，全程版为 13,354 个。本组实测墙钟时间为
+982.4 → 511.8 秒；这是单个 QA 个案，被跳过的中段画面未经渲染验证。
 
 On a separate eight-hit recording, four Square attacks, a stick evade and
 four more hits took one opponent from 74 to 40 HP. Full Direct3D matched
@@ -82,11 +115,13 @@ the reference. The three save files kept their hashes.
 
 The full Windows Direct3D run then matched the CPU on every one of those
 12,672 steps, presented 12,372 scene frames and captured Gene under the
-arena lights in R103. Choosing **Save** at the exit on a separate recording
-still stops before the slot list. The effect-bank fix now stops three emitters
-and pauses 18 particles on the last release. Their native records still hold
-references to a scene object's data. Both tested Save routes stop before
-freeing that data, with all three card files unchanged.
+arena lights in R103. A separate CPU replay on `e14c8f6` chose **Save** at the
+exit, selected empty slot 001 and completed the write at tick 11,128. The new
+46,080-byte record passed the original checksum and points to R103. Both icon
+files were created and all three files in slot 000 retained their hashes.
+A new CPU process started with all six files. At the title menu it confirmed
+the most recent slot (001), then selected Continue on the map. By tick 720
+Gene was in R103 at 100 HP. Both slots retained their hashes through tick 1,000.
 
 Windows 整合版 `654f469` 从 R102 存档副本开始，已在无画面回放中打完酒吧战、
 穿门并在 R103 恢复操作。第 9,986 步登记第六次击倒，第 10,943 步进入开门触发区，
@@ -95,10 +130,23 @@ Windows 整合版 `654f469` 从 R102 存档副本开始，已在无画面回放�
 全部 12,672 步输入与状态、26 次音频等待均与参考记录吻合，三个存档文件的哈希保持一致。
 
 完整 Windows Direct3D 图形回放也逐步对齐了这 12,672 步，共呈现 12,372 个
-场景帧，末帧能看到 Gene 站在 R103 竞技场的灯光下。另一条录带在 R102 出口选择
-**存档**后，仍停在显示槽列表前。修复后，效果库在最后一次释放时会停掉 3 个发射器、
-暂停 18 个粒子。它们的记录仍引用一个场景对象的数据。两条保存路线均在释放这块数据前
-停下，三个存档文件的哈希均保持一致。
+场景帧，末帧能看到 Gene 站在 R103 竞技场的灯光下。另一条 CPU 回放在
+`e14c8f6` 的 R102 出口选择**存档**，选中空槽 001，第 11,128 步完成写盘。
+新存档为 46,080 字节，通过原格式校验，目标房间为 R103。两个图标文件均已生成，
+旧槽 000 的三个文件哈希一致。新的 CPU 进程用这六个文件启动，从标题菜单确认最新的
+001 号槽，再在地图上选「继续」。第 720 步 Gene 已进入 R103，生命为 100。
+回放运行到第 1,000 步，两个槽的文件哈希均保持一致。
+
+On R100's absent-card New Game CPU route, the registered enemy's normal wall
+response reduced its HP from 44 to 34. The original CORE 0:7 sound binding
+then allowed 30 further completed Move updates. On build `ded81a6` the enemy
+also finished getting up and entered state `1300`. The next stop was tick
+12,975 (`00157568`). All 13 recorded audio waits matched on this CPU route.
+
+R100 空卡新游戏 CPU 路线中，已登记敌人的常规撞墙反应将其生命从 44 降到 34。
+接通原 CORE 0:7 声音绑定后，同一手柄输入又完成 30 次 Move 更新。
+构建 `ded81a6` 中，该敌人随后完成起身，进入状态 `1300`。CPU 回放的下一停点
+为第 12,975 步 `00157568`，13 次录制音频等待均吻合。
 
 In the ordinary Windows build `3736bdb`, Gene died in R100. Selecting **No**
 on the Game Over screen returned to **Press Start**. A second keyboard press
@@ -122,28 +170,18 @@ for the seven live title sounds to finish cut replay time from 35 to 8 seconds.
 这条路线在第 1,042 步停在场景物件更新（`0018E128`）。两次 CPU 回放的每一步输入和状态
 都和窗口一致。只在标题退出时等待七个音源真正播完，这段回放就从 35 秒缩短到 8 秒。
 
-In an earlier R102 recording the room registered **five of six defeats**.
-At tick 9,012 Gene had 100 HP. The integrated Windows CPU replay on `59348dc`
-matched all 9,012 inputs and states from the save, all 13 audio waits and the
-hashes of all three save files. On a separate four-defeat route, the Direct3D
-and CPU runs on `4b70133` matched all 7,807 input/state pairs. Direct3D
-confirmed presentation of scene frames 7,656 and 7,657. The final captured
-frame, 7,658, had no presentation receipt on this build.
+Earlier R102 checkpoints remain recorded separately. On the five-of-six
+defeat route, CPU and full Direct3D on `59348dc` matched all 9,012 inputs and
+states, 13 audio waits and three card hashes. Gene had 100 HP; Direct3D
+presented 8,713 scene frames, including all three requested final captures.
+The older four-defeat route on `4b70133` matched 7,807 steps: scene frames
+7,656 and 7,657 have presentation receipts, while capture 7,658 does not.
 
-The full Direct3D replay on `59348dc` also matched all 9,012 inputs and
-states of the five-defeat route. It presented 8,713 scene frames. The last
-three requested frames reached presentation, including the one showing Gene
-beside a fallen enemy and a money bag in the bar.
-
-较早的一条 R102 录像登记了**六次击倒中的五次**。第 9,012 步 Gene 仍有
-100 HP。Windows 整合版 `59348dc` 从存档做无画面回放，9,012 步的输入和状态、
-13 次音频等待以及三个存档文件的哈希均吻合。另一条四次击倒路线在 `4b70133`
-的 Direct3D 和 CPU 回放中对齐了全部 7,807 步。图形版确认已呈现场景帧 7,656
-和 7,657，最后抓取的 7,658 帧缺少呈现记录。
-
-五次击倒路线也已在 `59348dc` 从头跑完 Direct3D 回放。全部 9,012 步输入与
-状态和 CPU 版吻合，共呈现 8,713 个场景帧，最后请求的三帧均已呈现。末帧中，
-Gene 站在酒吧柜台前，身旁是倒下的敌人和钱袋。
+较早的 R102 检查点单独保留：五次击倒路线在 `59348dc` 的 CPU 与全程 Direct3D
+上对齐了全部 9,012 步、13 次音频等待和三份卡文件哈希，Gene 剩 100 HP。
+图形版呈现 8,713 个场景帧，末尾请求的三帧均有呈现记录。更早的四次击倒路线在
+`4b70133` 对齐 7,807 步，其中场景 7,656、7,657 已确认呈现，抓取的 7,658
+缺少呈现回执。
 
 The historical R101 first-keycard route still needs an integrated reproduction.
 On `4b70133`, replaying the same zero-keycard save and input stopped empty-handed

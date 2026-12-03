@@ -1,5 +1,11 @@
 # Sparse device captures
 
+For QA builds that use `startup_qa_tick_cap.h`, the replay receipt records
+`tick_cap.terminal_scene_presented`. The checker compares the native trace
+before display with the renderer's final counters. A positive result means
+the scene was actually presented on the final tick. Earlier captures remain
+available by their own scene serials. Older builds have no tick-cap record.
+
 Measured QA replay can capture a strictly increasing list of exact published scene serials in one run:
 
 ```
@@ -14,4 +20,8 @@ Each selected scene retains the original pre-UI world and composite512x448 RGBA 
 
 New receipts record the exact `capture_scenes` list and require actual captured_presentations to equal it. The exporter validates this plan, the trace SHA256, full world/dimension/read-before-actual-Present protocol, and requested image SHA256. Tail exports additionally recheck actual resumed Present associations, including independent native nonpublication proofs; no unpresented scene is invented. Export individual composite/world scenes using existing `--scene SERIAL --layer composite|world`.
 
-The portable C++ plan test checks strict parsing, overflow, transactional rejection, exact due/missed behavior and120-target bounds without GPU. Python replay/export tests cover forwarding, exact scene matching, ambiguity, omissions, plan tampering, missing actual presentation despite rehashed trace, and changed pixels. A freshly built startup-qa is still required before real sparse D3D acceptance; compilation and synthetic fixtures alone are not a device capture result.
+The portable C++ plan test checks parsing, overflow, transactional rejection, exact due/missed behavior and the 120-target limit. Python replay/export tests cover argument forwarding, scene matching, ambiguity, omissions, plan tampering, missing presentations and changed pixels.
+
+A full Windows Direct3D run on `4202015` matched all 16,015 CPU inputs and states. It captured scenes 15,694, 15,795, 15,856, 15,864 and 15,865 during the arena boss entrance. The device's presentation count advanced from 15,714 to 15,715 when it presented the final scene. A separate full/tail pair matched ten image planes across five scenes, including terminal scene 13,504.
+
+For a replay that creates a save, record the CPU run with `--expect-save-slot N`. The graphics runner uses its own copy of the original card. Both records must pass the original checksum. The checker compares the game data, padding, icons and every protected file byte for byte. A difference in the Windows save time is reported with both validated local times. Use the entire resulting card when verifying a load in a fresh process.

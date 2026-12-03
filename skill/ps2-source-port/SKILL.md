@@ -98,6 +98,10 @@ resource identity and audit consumers through destruction. Equal entries in
 one jump table do not establish equal entries in other tables. Validate cleanup
 after the original manager unlink; a live-manager ownership check may then be
 invalid even while the actor's registry and borrowed resources remain alive.
+If an effects queue outlives a registry entry, observe both the last reader
+and the next use of that registry slot. Retain the allocation by generation
+until the last reader releases it. Test collection during normal updates
+and room teardown.
 
 Make platform boundaries meaningful operations with traceable source addresses.
 Require their implementations and report unavailable operations explicitly;
@@ -126,6 +130,11 @@ evidence. The God Hand project provides `tools/check-ordinary-save-reload.py`
 for an occupied-slot overwrite. Pass `--new-slot` for an empty slot. It checks
 the registration bit changing during the write, the new record and both
 icons, and the hashes of every pre-existing card file.
+For replayable save tests, keep the starting card immutable. Give each CPU
+or graphics run its own writable copy and compare both final manifests.
+Start the reload test with the complete written card. Capture the selected
+slot and the room reached after confirming it. A scan that discovers multiple
+slots establishes only that the title menu recognizes them.
 
 For sequence-triggered audio, trace both the request and its selected sound
 descriptor. A zero variation in the sequence can still select another sample
@@ -302,6 +311,13 @@ a recorded route or extending one with controller input. It covers frozen source
 and build receipts, continuous input and state comparison, and checks for a
 complete endpoint. Record the first gameplay difference and any presentation
 offset before changing the route.
+
+On the final scheduler tick, record whether a display was queued. When it was,
+let the device present it before accepting another controller sample. Compare
+the successful presentation counter before and after the final display. A
+screenshot captured earlier in the run and a matching final simulation state
+can coexist with an unpresented final scene. Test this with a capture window
+that ends several frames before the tick cap.
 
 For a bounded window check that omits intermediate drawing, preserve the
 verified startup pacing and compare the original input and state records.
