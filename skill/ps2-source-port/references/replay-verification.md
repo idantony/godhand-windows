@@ -1,5 +1,16 @@
 # Replay verification
 
+## Verify a fresh save through a new process
+
+Keep the recorded writer, the fresh writer and the title-load recording as
+separate cases. Check which saved file the old load started with. Validate the
+fresh write against its completion frames and on-disk checksum, then use the
+fresh writer's actual files for the next launch. When writers stamp real time,
+compare every byte outside the documented timestamp and checksum, verify both
+timestamps, and compare every other slot and icon in full. Confirm the second
+process's selected room, player state, physical input and final card manifest.
+God Hand's CPU runner accepts both writer directories with `--profile-from-writes`.
+
 ## Measure an encounter in the ordinary executable
 
 For an attack whose target has not yet been confirmed, record the ordinary

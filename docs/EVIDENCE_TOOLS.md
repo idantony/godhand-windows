@@ -319,6 +319,22 @@ ticks/selected fields remain errors, and absent transitions are explicit nulls.
 It reads only the supplied logs and does not run or control a game process.
 See the [replay verification guide](../skill/ps2-source-port/references/replay-verification.md).
 
+## Reopen a newly written card in a second CPU process
+
+Run the writer recording with `--expect-save-slot N`. In a separate
+`replay-startup-cpu-case.py` invocation, use the original load recording as
+`--reference` and add `--profile-from-writes RECORDED_WRITE FRESH_WRITE`.
+Both arguments identify complete CPU writer case directories. The first must
+have produced the card used in the original load recording. The second supplies
+the actual bytes copied into the new process's card directory.
+
+The runner checks the writer's completion frames, on-disk record checksum,
+icons and other slots for each card. Two valid writes may differ in their
+Windows timestamps and resulting checksums. The load still has to match the
+requested input and state comparison. Inspect `written_card_source` in the load
+receipt for both writers' verification hashes and the launch receipt hash.
+Use the title-load trace and active room to establish how far the reader got.
+
 ## CPU Game Over observation and explicit Retry variants
 
 `probe-startup-cpu.exe` keeps its existing arguments. Set

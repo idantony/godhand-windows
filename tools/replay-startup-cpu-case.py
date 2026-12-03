@@ -31,6 +31,9 @@ MOVIE_SPEC.loader.exec_module(movie0)
 PERIPHERAL_SPEC = importlib.util.spec_from_file_location('startup_peripheral_tape', Path(__file__).with_name('peripheral_input_tape.py'))
 peripheral_module = importlib.util.module_from_spec(PERIPHERAL_SPEC)
 PERIPHERAL_SPEC.loader.exec_module(peripheral_module)
+CARD_SPEC = importlib.util.spec_from_file_location('replay_save_cards', Path(__file__).with_name('replay_save_cards.py'))
+save_cards = importlib.util.module_from_spec(CARD_SPEC)
+CARD_SPEC.loader.exec_module(save_cards)
 
 
 def digest(path):
@@ -80,6 +83,53 @@ def verify_written_slot(before, directory, slot, rows):
                     verified_tick=current["tick"], record=record, changed_files=changed,
                     profile_after=after, **saved)
     raise ValueError(f"missing completed card verification for slot {slot}")
+
+
+def certified_write(directory):
+    """Recheck the writer's on-disk files and its original card-completion frames."""
+    receipt_path = directory / "verification.json"
+    receipt_bytes = receipt_path.read_bytes()
+    result = json.loads(receipt_bytes)
+    write = result.get("slot_write")
+    if result.get("status") != "verified-prefix" or not isinstance(write, dict):
+        raise ValueError("expected a completed CPU slot-write receipt")
+    before = json.loads((directory / "launch.json").read_bytes())["card_before"]
+    if before != card_files(directory / "profile") or digest(directory / "comparison.json") != result["comparison_sha256"]:
+        raise ValueError("writer's starting card or comparison has changed")
+    tick = write["verified_tick"]
+    if type(tick) is not int or tick < 2:
+        raise ValueError("invalid slot-write completion tick")
+    trace = hashlib.sha256()
+    frames = []
+    with (directory / "stderr.log").open("rb") as lines:
+        for line in lines:
+            trace.update(line)
+            if line.startswith(b"QA_NATIVE_STATE "):
+                state = json.loads(line.split(b" ", 1)[1])
+                if state["tick"] in (tick - 1, tick):
+                    frames.append(state)
+    profile = directory / "written-profile"
+    if (trace.hexdigest() != result["trace_sha256"] or len(frames) != 2
+            or [row["tick"] for row in frames] != [tick - 1, tick]
+            or verify_written_slot(before, profile, write["slot"], frames) != write):
+        raise ValueError("slot write no longer matches the writer's trace or card")
+    return write, profile, hashlib.sha256(receipt_bytes).hexdigest()
+
+
+def replacement_card(paths, reference_files):
+    original_case, fresh_case = [path.resolve() for path in paths]
+    original, original_profile, original_sha = certified_write(original_case)
+    fresh, fresh_profile, fresh_sha = certified_write(fresh_case)
+    if original["profile_after"] != reference_files:
+        raise ValueError("recorded load did not start from the specified original write")
+    compared = save_cards.compare_slot_writes(original, fresh, original_profile, fresh_profile)
+    provenance = dict(recorded_write=str(original_case), recorded_verification_sha256=original_sha,
+                      fresh_write=str(fresh_case), fresh_verification_sha256=fresh_sha,
+                      slot=fresh["slot"], byte_identical=compared["byte_identical"])
+    if not compared["byte_identical"]:
+        provenance.update(recorded_local_time=compared["cpu_local_time"],
+                          fresh_local_time=compared["device_local_time"])
+    return fresh_profile, fresh["profile_after"], provenance
 
 
 def recorded_launch(directory):
@@ -196,6 +246,11 @@ def _replay(args, peripheral):
     expected = {Path(name).as_posix(): value for name, value in recorded_card.items()}
     if not expected or card_files(card) != expected:
         raise ValueError("reference card differs from the recorded starting card")
+    recorded_files = expected
+    source_writes = getattr(args, "profile_from_writes", None)
+    written_source = None
+    if source_writes is not None:
+        card, expected, written_source = replacement_card(source_writes, expected)
     tape = Path(original[6])
     tape_hash = digest(tape)
     tape_rows = tape_samples(tape)
@@ -255,6 +310,8 @@ def _replay(args, peripheral):
     trial = args.destination.absolute().resolve()
     if trial == ref or ref in trial.parents:
         raise ValueError("choose an independent, fresh destination for the new run")
+    if source_writes and any(p.resolve() == trial or p.resolve() in trial.parents for p in source_writes):
+        raise ValueError("choose a destination outside the source write cases")
     trial.mkdir(parents=True, exist_ok=False)
     if measured is not None and polls is None:
         polls = trial / "movie0-polls.txt"
@@ -298,6 +355,8 @@ def _replay(args, peripheral):
                 "movie_poll_schedule_sha256": schedule_hash}
     if save_slot is not None:
         recorded["expected_save_slot"] = save_slot
+    if written_source:
+        recorded["written_card_source"] = written_source
     if generated is not None:
         recorded.update(segments=str(segments_path.resolve()),
                         segments_sha256=segments_hash,
@@ -401,10 +460,15 @@ def _replay(args, peripheral):
         raise ValueError("consumed input or simulation ticks differ from the original tape")
     if card_files(card) != expected or card_files(initial_profile) != expected:
         raise ValueError("the input card or its replay copy changed")
+    if written_source and card_files(ref / "profile") != recorded_files:
+        raise ValueError("recorded load's starting card changed during replay")
     summary = {"status": "verified-prefix", "compared": comparison["matched"],
                "terminal": output_rows[-1], "applied_samples": len(physical_rows),
                "exit": status, "seconds": comparison["elapsed_seconds"],
                "trace_sha256": digest(stderr), "comparison_sha256": digest(check)}
+    if written_source:
+        summary["written_card_source"] = dict(written_source, input_card_files=len(expected),
+                                              launch_sha256=digest(trial / "launch.json"))
     if save_slot is None:
         summary["card_files_unchanged"] = len(expected)
     else:
@@ -502,6 +566,8 @@ def main():
     parser.add_argument("--tick-cap", type=int)
     parser.add_argument("--expect-save-slot", type=int, metavar="N",
                         help="require an actual write in slot 0..19 of a separate replay card")
+    parser.add_argument("--profile-from-writes", type=Path, nargs=2, metavar=("RECORDED_WRITE", "FRESH_WRITE"),
+                        help="reopen the fresh writer's actual card after checking both verified slot writes")
     parser.add_argument("--movie-polls", type=Path)
     parser.add_argument("--match-movie-polls", action="store_true",
                         help="Replay and check this recording's measured Movie0 reads when present")

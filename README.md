@@ -39,6 +39,17 @@ at 1,588. The replay continued to its requested end at 3,042 in R101.
 第 1,235 步掉落道具时停止。这条录带前 1,042 步来自真实键盘输入，随后保持
 无输入。Gene 于第 1,588 步生命归零，回放在 R101 运行至指定的第 3,042 步。
 
+On integrated CPU build `21d4701`, the R102 exit wrote slot 001 at tick
+11,128. A second process on the same build loaded that exact card from the
+title. At tick 720 Gene was in R103 with 100 HP. All 11,355 writer steps and
+1,000 reader steps matched their respective recordings. The reader preserved
+all six card files.
+
+集成 CPU 构建 `21d4701` 在第 11,128 步从 R102 出口写入 001 号槽。
+同一构建的第二个进程从标题菜单读入这次写出的存档，第 720 步 Gene 在
+R103，生命为 100。写档的 11,355 步和读档的 1,000 步分别与各自录带吻合，
+读档后两个槽的六个文件哈希均保持一致。
+
 In the R103 boss fight, a Direct3D replay matched all 17,951 recorded
 inputs and gameplay states. It presented 9,701 scene frames, including the
 last one, and skipped 7,950 earlier draws. Late captures show ghosting on

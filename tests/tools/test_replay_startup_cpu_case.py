@@ -15,12 +15,12 @@ SPEC.loader.exec_module(CASE)
 
 
 class RecordedCaseTests(unittest.TestCase):
-    def test_save_variant_preserves_its_starting_card_for_replay(self):
+    def make_slot_write(self, clock=bytes(8)):
         from test_check_ordinary_save_reload import save_record
         self.args.expect_save_slot = 1
         self.args.through_tick = 1
         valid = self.root / "valid.bin"
-        valid.write_bytes(save_record(0x103))
+        valid.write_bytes(save_record(0x103, clock=clock))
         self.program.write_text(
             "import json,sys,pathlib\n"
             "card=pathlib.Path(sys.argv[2]); name='BASLUS-21503GODHD001'\n"
@@ -34,7 +34,10 @@ class RecordedCaseTests(unittest.TestCase):
             " print('QA_NATIVE_STATE '+json.dumps(row),file=sys.stderr)\n"
             "sys.exit(3)\n")
         CASE.replay(self.args)
-        case = self.args.destination
+        return self.args.destination
+
+    def test_save_variant_preserves_its_starting_card_for_replay(self):
+        case = self.make_slot_write()
         self.assertEqual(CASE.card_files(case / "profile"), CASE.card_files(self.ref / "profile"))
         launch = json.loads((case / "launch.json").read_bytes())
         self.assertEqual(Path(launch["argv"][3]), case / "written-profile")
@@ -42,6 +45,31 @@ class RecordedCaseTests(unittest.TestCase):
         self.assertEqual((save["slot"], save["operation"], save["verified_tick"], save["target_room"]),
                          (1, "create", 3, 0x103))
         self.assertEqual(CASE.card_files(case / "written-profile"), save["profile_after"])
+
+    def test_reopen_uses_the_new_writers_files_and_records_its_identity(self):
+        original = self.make_slot_write(bytes.fromhex("00 01 02 03 00 03 12 26"))
+        self.args.destination = self.root / "second-writer"
+        fresh = self.make_slot_write(bytes.fromhex("00 02 02 03 00 03 12 26"))
+        old_files = CASE.card_files(original / "written-profile")
+        profile, new_files, source = CASE.replacement_card([original, fresh], old_files)
+        self.assertEqual(profile, fresh / "written-profile")
+        self.assertEqual(new_files, CASE.card_files(profile))
+        self.assertNotEqual(new_files, old_files)
+        self.assertEqual(source["fresh_verification_sha256"], CASE.digest(fresh / "verification.json"))
+        self.assertFalse(source["byte_identical"])
+        self.assertEqual(source["fresh_local_time"], "2026-12-03T03:02:02")
+        with self.assertRaisesRegex(ValueError, "recorded load did not start"):
+            CASE.replacement_card([original, fresh], {})
+        (fresh / "written-profile/BASLUS-21503GODHD001/icon.sys").write_bytes(b"changed icon")
+        with self.assertRaisesRegex(ValueError, "trace or card"):
+            CASE.replacement_card([original, fresh], old_files)
+
+    def test_reopen_rejects_a_changed_writer_trace(self):
+        writer = self.make_slot_write()
+        with (writer / "stderr.log").open("ab") as trace:
+            trace.write(b"added after certification\n")
+        with self.assertRaisesRegex(ValueError, "trace or card"):
+            CASE.certified_write(writer)
 
     def test_overwrite_rejects_unrelated_changes_invalid_bytes_and_missing_card_completion(self):
         from test_check_ordinary_save_reload import save_record
