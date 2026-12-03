@@ -1902,7 +1902,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   const gh_title_player_view saved_root=player_model.root;uint8_t saved_player[GH_TITLE_PLAYER_BYTES];
   memcpy(saved_player,player.bytes,sizeof(saved_player));const uint8_t saved_phase=work.phase569;
   const uint32_t saved_work_flags=word((uint8_t *)&work+0x5e4),saved_ac=control.flags_ac,saved_b0=control.flags_b0;
-  for(unsigned combo=0;combo<2;++combo)for(unsigned trial=0;trial<13;++trial){
+  for(unsigned combo=0;combo<2;++combo)for(unsigned trial=0;trial<18;++trial){
    memcpy(player.bytes,saved_player,sizeof(saved_player));player_model.root=saved_root;
    work.room=0x100;work.phase569=2;memcpy(player.bytes+0x2f4,&(uint32_t){0x00010b00},4);
    memcpy(player.bytes+0x5e8,&combos[combo].skill,4);memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);
@@ -1918,7 +1918,12 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    if(trial==9)memcpy(player.bytes+0x2fe,&(uint16_t){0x202},2);
    if(trial==10)player_model.root.size=0x5eb;
    if(trial==11)row[12]^=1;
-   if(trial==1||trial==12)memcpy((uint8_t *)sample.data,&(uint32_t){0x2450},4);
+   /* R103's live skill4 uses the second authored SEQ pointer (8BEE0).
+    * Keep the original R100 matrix, and exercise both supported skills with
+    * real provenance rather than admitting an unattested direct CC call. */
+   if(trial>=13)work.room=0x103;
+   if(trial==15)store(player.bytes+0x430,(float)combos[combo^1].frame);
+   if(trial==1||trial==12||trial==17)memcpy((uint8_t *)sample.data,&(uint32_t){0x2450},4);
    C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
    gh_game_mt_seed_0030f2b0(&random,123);expected=random;
    gh_frame_random frame_random={.auxiliary_word=103,.policy=GH_FRAME_CHOP_REFERENCE},frame_expected=frame_random;
@@ -1926,16 +1931,17 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    square4_sequence_sound sink={.source=&source};
    gh_actor_motion sequence={.b={.model=&player_model,.resource=player_data,.resource_bytes=player_bytes,
     .work=&work,.sound=square4_sequence_consumer,.sound_context=&sink,.sequence_random=&frame_random},
-    .sequence_offset=combos[combo].seq[0],.bound=1,.complete=1,.sequence_valid=1};
+    .sequence_offset=combos[trial==15?combo^1:combo].seq[trial>=13?1:0],.bound=1,.complete=1,.sequence_valid=1};
    C(!gh_motion_open_mtb3(player_data,player_bytes,combos[combo].mtb,&sequence.motion));
    player_model.motion_owner=&sequence;
+   if(trial==16)player_model.motion_owner=NULL;
    const unsigned before=submissions;uint32_t pc=0;
    gh_actor_motion_status status;
-   if(trial<3){
+   if(trial<3||trial==13||trial==17){
     status=gh_actor_motion_sequence_002c7fd0(&sequence,1,GH_STATIC_BINARY32_REFERENCE,&pc);
     C(sink.calls==1&&sink.request.bank==0&&sink.request.program==0xcc&&
       !memcmp(&frame_random,&frame_expected,sizeof(frame_random)));
-    if(trial==1){
+    if(trial==1||trial==17){
      C(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x35fc&&!sink.handle&&submissions==before&&
        sequence.sequence_pending==4&&sequence.pending_sound.program==0xcc);
      memcpy((uint8_t *)sample.data,&(uint32_t){0x2440},4);
@@ -1953,9 +1959,14 @@ gh_game_title_player *slide_actor=&slide_entry.object;
       info.bank==3&&info.program==4&&info.sample_slot==4&&info.rate==11025&&info.adsr1==0x80ff&&
       info.adsr2==0x5fcb&&info.pitch_q12&&submissions==before+1&&submitted[before].channels==1&&
       submitted[before].frames>raw_frames);
-    printf("R100 skill%u original CA var4 -> CC PL00slot4 raw%zu hash%016llX PCM%zu hash%016llX pitch%u trial%u\n",
-      combos[combo].skill,raw_frames,(unsigned long long)raw_hash,submitted[before].frames,
+    printf("R%03X skill%u original CA var4 -> CC PL00slot4 raw%zu hash%016llX PCM%zu hash%016llX pitch%u trial%u\n",
+      work.room,combos[combo].skill,raw_frames,(unsigned long long)raw_hash,submitted[before].frames,
       (unsigned long long)submitted[before].hash,info.pitch_q12,trial);
+   }else if(trial==15||trial==16){
+    status=gh_actor_motion_sequence_002c7fd0(&sequence,1,GH_STATIC_BINARY32_REFERENCE,&pc);
+    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc&&!sink.handle&&submissions==before&&
+      sink.calls==1&&sink.request.bank==0&&sink.request.program==0xcc&&sequence.sequence_pending==4&&
+      !memcmp(&frame_random,&frame_expected,sizeof(frame_random)));
    }else{
     gh_motion_sound_request cue={.model=&player_model,.actor=&player_model.root,.bank=0,.program=0xcc};uint32_t handle=0;
     status=gh_actor_attached_sound_motion(&source,&cue,&handle,&pc);
@@ -1968,7 +1979,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   }
   player_model.root=saved_root;memcpy(player.bytes,saved_player,sizeof(saved_player));work.phase569=saved_phase;
   memcpy((uint8_t *)&work+0x5e4,&saved_work_flags,4);control.flags_ac=saved_ac;control.flags_b0=saved_b0;
-  puts("PASS R100 skills4/10 six original SEQs CA%4 -> CC, real PL00 descriptor/PCM, one frame-Rnd byte, no gameMT, sample retry/deferred update and twenty exclusions");
+  puts("PASS R100/R103 skills4/10 original SEQs CA%4 -> CC, real PL00 descriptor/PCM, R103 second SEQ pointer, owner/row/direct exclusions, one frame-Rnd byte and sample retry/deferred update");
  }
  const struct {uint32_t state;int16_t request,bank,selected;unsigned slot,rate,variant;} roulette_cues[]={
   {0x00012b00,0xcc,3,4,4,11025,0},{0x00012b00,0xcd,3,5,5,11025,0},

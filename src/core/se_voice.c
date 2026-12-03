@@ -27,6 +27,7 @@ struct voice {
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
+ uint8_t sequence_square_cc;
  uint32_t sequence_recovery_dependency;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  const gh_om_factory *object_factory;uint32_t object_handle;
@@ -869,6 +870,29 @@ static int default_recovery_record(const gh_sequence_sound_proof *proof)
  return motion&&motion->motion.bytes==proof->resource&&motion->motion.size==proof->resource_bytes&&
     motion->motion.offset==w(proof->resource+0x3e4)&&
     proof->sequence_offset==w(proof->resource+0x3e8)&&h(motion->pending_sound.sequence_record)==7;
+}
+
+/* The three PL00 SEQs in each Square skill row share the same CA variation
+ * record. Capture its owner at request time, before a deferred pitch update. */
+static int player_square_cc_record(const gh_sequence_sound_proof *proof)
+{
+ const gh_actor_model *model=proof->model;
+ const gh_actor_motion *motion=model->motion_owner;
+ if(proof->source_bank||proof->source_flags||proof->source_program!=0xca||
+    proof->variations!=4||proof->program!=0xcc||model->enemy_entry||
+    model->root.size<GH_TITLE_PLAYER_BYTES||model->root.original_vtable214!=0x41d220||
+    w(model->root.bytes+0x2f4)!=0x00010b00u||!motion||
+    motion->b.borrowed_sequence_resource||motion->b.borrowed_resource_owner)return 0;
+ const uint32_t skill=w(model->root.bytes+0x5e8);
+ if(skill!=4&&skill!=10)return 0;
+ const size_t row=skill==4?0x84:0xf0;
+ if(proof->resource_bytes<row+16||motion->motion.offset!=w(proof->resource+row)||
+    proof->record_index!=(skill==4?1u:0u))return 0;
+ const uint8_t *record=motion->pending_sound.sequence_record;
+ if(w(record)!=(skill==4?0x00ca0006u:0x00ca0004u)||w(record+4)!=4||w(record+8))return 0;
+ return proof->sequence_offset==w(proof->resource+row+4)||
+        proof->sequence_offset==w(proof->resource+row+8)||
+        proof->sequence_offset==w(proof->resource+row+12);
 }
 
 static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t program,
@@ -3536,7 +3560,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(descriptor.data+4)==11025;
  const int player_cc=adsr2==0x5fcb&&candidate->source_owner&&bank==3&&program==4&&
     candidate->requested_bank==0&&candidate->requested_program==0xcc&&candidate->part_index==-1&&
-    ((candidate->model&&candidate->model->work&&candidate->model->root.bytes&&
+    ((candidate->sequence_square_cc&&w(p)==0x00040003u)||
+    (candidate->model&&candidate->model->work&&candidate->model->root.bytes&&
     candidate->model->root.size>=0x5ec&&candidate->model->root.original_vtable214==0x41d220&&
     h(candidate->model->root.bytes+0x2fe)==0x100&&h(candidate->model->root.bytes+0x2f4)==0x0b00&&
      ((candidate->model->work->room==0x100&&(skill==29||((skill==0||skill==4||skill==10)&&h(player+0x2f6)==1)))||
@@ -4748,6 +4773,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND)return GH_VOICE_OK;if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64)return GH_VOICE_OK;/* GenuineEEpoolfull BEFOREMT. */
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;if(!bank&&program==0x106&&h(model->root.bytes+0x2fe)==0x35d){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
   if(origin&&part==-1&&!bank){
+   if(program==0xcc)v->sequence_square_cc=(uint8_t)player_square_cc_record(origin);
    if(origin->borrowed_grab_impact){
     v->sequence_borrowed_grab_impact=1;
     v->sequence_resource=origin->resource;
