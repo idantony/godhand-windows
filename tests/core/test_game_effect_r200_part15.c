@@ -21,6 +21,52 @@ static gh_actor_motion_status sequence_release(void *context,const gh_title_play
  unsigned slot;gh_effect_status status=gh_game_effect_release_00306200(context,actor,kind,mode,frontier,&slot);
  return !status?GH_ACTOR_MOTION_OK:status==GH_EFFECT_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
 }
+/* Operation-level bindings start with the genuine R101 factory/model/SEQ.
+ * HitArea construction itself is the existing production initializer. */
+static void r101_card_attack_area(gh_test_r200_entry *f,gh_actor_motion *motion,
+ const void *elf,size_t elf_bytes)
+{
+ gh_enemy_entry *entry=f->entry;uint8_t *p=entry->object.view.bytes;
+ uint8_t *saved=malloc(entry->object.view.size);C(saved);memcpy(saved,p,entry->object.view.size);
+ gh_game_math_globals math={0};C(!gh_game_math_globals_from_elf(&math,elf,elf_bytes)&&
+  !gh_game_math_static_initialize_003079c8(&math,&f->work,1,0xffff));
+ uint32_t pc=0;C(!gh_hitarea_objects_construct_001fde00(f->init,&pc)&&!gh_game_object_pool_reset_001fdea8(f->init));
+ gh_collision_pairs pairs={0};C(!gh_collision_pairs_construct_002b8ae0(&pairs,f->heap)&&!gh_collision_pairs_initialize_002b8b50(&pairs));
+ gh_enemy_entry_tail tail={.entry=entry};gh_enemy_hp hp={.tail=&tail};
+ gh_enemy_motion em={.hp=&hp};gh_enemy_pose pose={.motion=&em};gh_enemy_shadow shadow={.pose=&pose};
+ gh_enemy_solids solids={.shadow=&shadow};gh_enemy_node_cache nodes={.solids=&solids};
+ gh_enemy_timers timers={.nodes=&nodes};gh_enemy_behavior behavior={.timers=&timers,.stage=2};
+ gh_enemy_hitareas hits={0};gh_hitarea_shape_bindings bindings={.pairs=&pairs,.math=&math,.policy=GH_STATIC_BINARY32_REFERENCE};
+ C(gh_enemy_hitareas_initialize_00207018(&hits,&behavior,&bindings)==GH_ACTOR_MOTION_UNSUPPORTED&&hits.stage==4&&hits.frontier==0x26b9e8);
+ gh_enemy202_move state={.runtime={.entry=entry,.motion=motion,.hitareas=&hits},.pending_ai_pc=0x21a538};
+ memcpy(p+0x3ac,&(uint16_t){1},2);
+ memcpy(p+0x76c,&(uint32_t){0x3f800000},4);
+ const uint32_t params[]={1,20,0x37,UINT32_MAX,0};memcpy(p+0x1870,params,sizeof(params));
+ const uint8_t *node;gh_collision_pair_shape box;C(!gh_hitarea_node_at(&hits.units[4],0,&node,&box));
+ const gh_game_mt rng=f->init->random;
+ for(unsigned bad=0;bad<6;bad++){
+  uint8_t record[GH_COLLISION_RECORD_BYTES];memcpy(record,box.record,sizeof(record));
+  uint8_t app=entry->request.appearance;const size_t seq=motion->sequence_offset;
+  const uint8_t *resource=entry->initialize.model.resource;
+  if(bad==0)entry->request.appearance++;
+  if(bad==1)motion->sequence_offset+=4;
+  if(bad==2)entry->initialize.model.resource++;
+  if(bad==3)memcpy(p+0x1878,&(uint32_t){0x3e},4);
+  if(bad==4)memcpy(p+0x187c,&(uint32_t){0},4);
+  if(bad==5)memcpy(p+0x1880,&(uint32_t){1},4);
+  C(gh_enemy_attack_area_00260b30(&state)==GH_ACTOR_MOTION_UNSUPPORTED&&state.frontier==0x260b30&&
+    !memcmp(record,box.record,sizeof(record))&&!memcmp(&rng,&f->init->random,sizeof(rng)));
+  entry->request.appearance=app;motion->sequence_offset=seq;entry->initialize.model.resource=resource;
+  memcpy(p+0x1870,params,sizeof(params));
+ }
+ C(!gh_enemy_attack_area_00260b30(&state)&&!memcmp(&rng,&f->init->random,sizeof(rng)));
+ C(w(hits.units[4].bytes+0x4c)==20&&(hits.units[4].bytes[0x46]==0x37)&&
+   w(box.record+0x1f0)==0x3f800000&&w(box.record+0x1f4)==0x3f000000&&w(box.record+0x1f8)==0x3f800000);
+ C(!gh_enemy_hitareas_abort_prefix(&hits)&&!gh_game_object_pool_release_001fdfa8(f->init,&pc));
+ C(!gh_collision_pairs_sweep_002ba250(&pairs,&pc)&&!gh_collision_pairs_sweep_002ba250(&pairs,&pc)&&!gh_collision_pairs_release(&pairs));
+ memcpy(p,saved,entry->object.view.size);free(saved);
+ puts("PASS registered R101 factory9 row144 profile1 Give37/20, original HitArea initializer, source/SEQ/parameter negatives and unchanged RNG");
+}
 static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,int interrupted){
  const int r101_card=room_id==0x101&&stamp==9&&member==0x2c;
  gh_test_r200_entry*f=room_id==0x200?gh_test_r200_entry_create(d,stamp):gh_test_room_entry_create(d,room_id,"em/em02.dat",stamp);
@@ -121,6 +167,7 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
   producer.reaction_resource_offset=0xffff; /* Not an operation identity. */
   uint32_t ai=r101_card?0x00011500u:0xff011500u;memcpy(m->root.bytes+0x2f4,&ai,4);
   if(r101_card){
+   r101_card_attack_area(f,&motion,elf,en);
    producer.pending_ai_pc=0x21a538;
    C(gh_effect_registered_r101_em27_short_owner(m,&f->entry->object.view));
    gh_title_player_view clone=f->entry->object.view;

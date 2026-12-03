@@ -7897,12 +7897,20 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         runtime->motion->b.model==owned_model&&runtime->motion->b.resource==runtime->entry->resource.bytes&&
         gh_enemy_entry_model_is_r200(owned_model)&&word(p+params+4)==20&&
         word(p+params+8)==0x37&&word(p+params+12)==UINT32_MAX&&!cue;
+    const uint8_t *r101_short_record=NULL;
+    /* The entered R101 exchanged factory uses the same original row144
+     * profile1 Give as its authenticated four-row short trail. */
+    const int r101_card_short=profile==1&&
+        gh_effect_registered_r101_em27_short_owner(owned_model,&runtime->entry->object.view)&&
+        registered_attack_sequence(s,&r101_short_record)&&
+        word(p+params+4)==20&&word(p+params+8)==0x37&&
+        word(p+params+12)==UINT32_MAX&&!cue;
     const int alias_short=alias_attack&&profile==1&&s->reaction_resource_offset==0x144;
     const int alias_node_kick=alias_attack&&dependency==0x228&&profile==7&&
         s->reaction_resource_offset==0x1fc;
     if((profile>2&&!weapon_swing&&!long_kick&&!reverse_kick&&!wide_kick&&!randomized_charge&&!em14_special&&!formation_capture&&!devil_melee&&!r104_brace&&!r104_wide&&!alias_node_kick)||
        (profile==1&&word(p+0x564)!=0x200&&!r105_exchanged_enemy(runtime->entry->b.work,p)&&
-        !r102_east_em27(runtime->entry->b.work,p)&&!boss_attack&&!wave4_short&&!r200_wave_far&&!alias_short))
+        !r102_east_em27(runtime->entry->b.work,p)&&!boss_attack&&!wave4_short&&!r200_wave_far&&!alias_short&&!r101_card_short))
         return stop(s,0x260b30,GH_ACTOR_MOTION_UNSUPPORTED);
     gh_hitarea_object *give=&runtime->hitareas->units[1];
     const uint8_t *node;
