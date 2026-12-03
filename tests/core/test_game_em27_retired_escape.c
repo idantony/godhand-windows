@@ -386,6 +386,42 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   candidate->entry.initialize.model.resource=resource;
  }
  puts("PASS registered R101 row144 attack-return pending1 to6C/no extra MT; pending2/SEQ/factory/resource rejected");
+ /* Original patched table explicitly sends runtime227 to24D12C/540/544. */
+
+ put(a+0x2f4,0x00020001);put(a+0x17b4,3);put(a+0x6ec,0);a[0x17c3]=0;
+ const size_t rear_motion=word(candidate->entry.resource.bytes+0x540),rear_seq=word(candidate->entry.resource.bytes+0x544);
+ for(unsigned bad=0;bad<6;bad++){
+  gh_actor_motion_bindings wrong=short_motion->b;gh_actor_model copied=*live.model;
+  uint8_t app=candidate->entry.request.appearance;
+  if(bad==0)wrong.model=&copied;
+  if(bad==1)wrong.resource++;
+  if(bad==2)wrong.resource_bytes--;
+  if(bad==3)candidate->entry.request.appearance++;
+  if(bad==4)put(a+0x17b4,6);
+  C(!gh_actor_motion_parameters_supported(&wrong,rear_motion+(bad==5?4:0),rear_seq,0x41200000,2,0x40));
+  candidate->entry.request.appearance=app;put(a+0x17b4,3);
+ }
+ for(unsigned mirror=0;mirror<2;mirror++)for(unsigned start=0;start<2;start++){
+  a[0x17c3]=(uint8_t)mirror;
+  C(gh_actor_motion_parameters_supported(&short_motion->b,rear_motion,rear_seq,start?0x41200000:0,2,mirror?0x42:0x40));
+ }
+ a[0x17c3]=0;put(a+0x2f4,0x00020001);put(a+0x17b4,3);put(a+0x17cc,0);put(a+0x5b4,0);
+ const gh_game_mt rear_before=init->random;gh_game_mt rear_expected=rear_before;uint32_t rear_draw;
+ for(unsigned i=0;i<3;i++)C(!gh_game_mt_next_0030f348(&rear_expected,&rear_draw));
+ sounds.pause=1;sounds.calls=0;short_motion->b.sound=stamp9_6b_record_sound;short_motion->b.sound_context=&sounds;
+ turn_release_probe rear_release={0};short_motion->b.effect=turn_release;short_motion->b.context=&rear_release;
+ move=(gh_enemy202_move){.stage=8,.pending_ai_pc=0x24c3c8,.state1_phase=6};
+ status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+ fprintf(stderr,"REGISTERED REAR pause status%d pc%08X phase%u statephase%u callstage%u complete%u motion%zx seq%zx\n",status,move.frontier,move.state1_phase,a[0x2f6],move.substate67_motion.stage,move.substate67_motion.complete,short_motion->motion.offset,short_motion->sequence_offset);
+ C(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2cba48&&a[0x2f6]==2&&
+   move.substate67_motion.complete&&short_motion->motion.offset==rear_motion&&short_motion->sequence_offset==rear_seq);
+ gh_game_mt paused=init->random;C(memcmp(&paused,&rear_before,sizeof(paused)));
+ status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+ C(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2cba48&&!memcmp(&paused,&init->random,sizeof(paused)));
+ sounds.pause=0;status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+ C(move.frontier!=0x24d0f0&&a[0x2f6]==3&&!memcmp(&rear_expected,&init->random,sizeof(rear_expected)));
+ puts("PASS registered R101 Square rear original540/544/start0or10/blend2, source negatives and paused-cue retry without duplicate MT");
+ short_motion->b.effect=saved_binding.effect;short_motion->b.context=saved_binding.context;
  put(player.view.bytes+0x2f4,saved_player_state);put(a+0x16ec,0);put(a+0x760,0);a[0x1864]=0;
  candidate->entry.b.save.bytes[0x1c]=(uint8_t)saved_heat;candidate->entry.b.save.bytes[0x1d]=(uint8_t)(saved_heat>>8);
  live.enemy202->motion.motion.b.sound=saved_binding.sound;

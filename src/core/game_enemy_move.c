@@ -14073,6 +14073,10 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         (triangle&&(opening_triangle||r104||r103_arena_jumper(owner)));
     const int gate_guard=(dependency==0x200&&stamp==0x10&&
         work->room==0x102&&!p[0x1650])||gate_em0a_reaction;
+    const int r101_card_rear=!triangle&&positive_hp(p)&&!p[0x2f5]&&
+        p[0x2f6]<=3&&!p[0x2f7]&&!word(p+0x6ec)&&word(p+0x17b4)==3&&
+        registered_motion(runtime)&&gh_effect_registered_r101_em27_short_owner(
+            &owner->initialize.model.model,&owner->object.view);
     const int r102_square_rear=!triangle&&(r102_em00_stamp3(work,p)||
         (registered_motion(runtime)&&(r102_em00_stamp11(work,p)||
         (s->enemy&&r102_area11_em02(work,p)&&owner->request.object_kind==0x202&&
@@ -14093,7 +14097,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int devil_rear=devil&&triangle&&work->room==0x100&&half(p+0x2fe)==0x220&&
         word(p+0x214)==0x4479c8&&!p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&!p[0x2f7];
     if(s->state1_phase==6){
-        if((boss_triangle||r104||gate_rear)&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
+        if((boss_triangle||r104||gate_rear||r101_card_rear)&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
             s->state1_phase=p[0x2f6]==2?30:triangle?36:35;
         else if(r102_square_rear&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
             s->state1_phase=p[0x2f6]==2?30:35;
@@ -14114,7 +14118,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
                     return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
                 if(ordered_abs(angle)>2.3561945f){
                     p[0x2f6]=2;
-                    if(!rear&&!devil_rear&&!r102_square_rear&&!boss_triangle&&!r104&&!gate_rear){
+                    if(!rear&&!devil_rear&&!r102_square_rear&&!boss_triangle&&!r104&&!gate_rear&&!r101_card_rear){
                         s->state1_phase=19;
                         return stop(s,triangle?entry:0x24d0f0,GH_ACTOR_MOTION_UNSUPPORTED);
                     }

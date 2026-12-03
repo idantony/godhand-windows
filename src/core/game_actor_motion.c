@@ -6,6 +6,7 @@
 #include "game_actor_external_parent.h"
 #include "game_enemy_model.h"
 #include "game_enemy_entry.h"
+#include "game_effect_create.h"
 #include <fenv.h>
 #include <string.h>
 #include <math.h>
@@ -359,10 +360,10 @@ static int registered_em0a_movement_motion(const gh_actor_motion_bindings *b,siz
 
 /* 24D12C and 24D14C select both offsets from the receiver's registered resource.
  * 24D3B8 chooses frame zero or ten before the same blend and mirror call. */
-static int r102_registered_rear_motion(const gh_actor_motion_bindings *b,size_t motion,
+static int registered_square_rear_motion(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
- if(!b||!b->work||b->work->room!=0x102||!b->model||!b->resource||
+ if(!b||!b->work||(b->work->room!=0x102&&b->work->room!=0x101)||!b->model||!b->resource||
     !b->model->root.bytes||b->model->root.size<=0x17c3||blend!=2||
     (start&&start!=0x41200000u))return 0;
  const uint8_t *p=b->model->root.bytes;
@@ -373,7 +374,9 @@ static int r102_registered_rear_motion(const gh_actor_motion_bindings *b,size_t 
  const int reinforcement=half(p+0x640)==0x17&&rd(p+0x564)==0x202&&!p[0x1650]&&
     rd(p+0x16c4)==2&&entry->request.object_kind==0x202&&entry->request.dependency_kind==0x202&&
     entry->request.entry_number==0x17&&!entry->request.appearance&&entry->resource.kind==0x202;
- if(!em00&&!reinforcement)return 0;
+ const int r101_card=b->work->room==0x101&&rd(p+0x17b4)==3&&
+    gh_effect_registered_r101_em27_short_owner(b->model,&entry->object.view);
+ if(!(b->work->room==0x102&&(em00||reinforcement))&&!r101_card)return 0;
  return entry->b.work==b->work&&entry->resource.bytes==b->resource&&
     entry->resource.file_extent_known&&entry->resource.file_extent==b->resource_bytes&&
     entry->resource.file_extent<=entry->resource.size&&span(b->resource_bytes,0x540,8)&&
@@ -392,7 +395,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  }
  const int turn=registered_em27_turn(b,motion,candidate,start,blend,flags);
  const int counter=registered_default_counter_motion(b,motion,candidate,start,blend,flags);
- const int rear=r102_registered_rear_motion(b,motion,candidate,start,blend,flags);
+ const int rear=registered_square_rear_motion(b,motion,candidate,start,blend,flags);
  const int home=registered_em0a_movement_motion(b,motion,candidate,start,blend,flags);
  const int wall=flags==2&&!start&&blend==3&&gh_actor_motion_registered_em0a_wall_clip(b,motion,candidate)&&
     b->model->root.bytes[0x17c3];
@@ -474,7 +477,7 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
 int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
- if(r102_registered_rear_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ if(registered_square_rear_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(b&&b->model&&b->model->root.bytes&&b->model->root.size>=0x300){
   const uint8_t *p=b->model->root.bytes;
   if(half(p+0x2fe)==0x100&&b->model->root.original_vtable214==0x41d220&&
