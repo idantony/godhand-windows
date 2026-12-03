@@ -129,6 +129,15 @@ and an explicit comparison span to locate the next divergence. Record the full
 strict first difference, any fields excluded from the checkpoint, and the first
 differing field after that span. A one-tick agreement establishes one matching
 sample. It gives a place to inspect the next update.
+
+For a long GPU rerun, first retain an end-to-end reference that actually drew
+the target frames. If a QA run omits earlier drawing, keep the original input
+and media observations. Compare every input and state, the number of actual
+presentations and the bytes of the final images. Account for the omitted
+presentations and record the first frame drawn after the gap. Rendering can
+depend on earlier frame contents, so validate each new route and interval.
+The Windows example is in `docs/qa-bounded-draw-skip.md` in the God Hand
+project.
 For startup records beginning at tick0, explicitly use `--from-tick 0`.
 Add repeatable `--transition-field room --transition-field main` with
 `--first-difference-per-field` to retain each side's first in-window value/type

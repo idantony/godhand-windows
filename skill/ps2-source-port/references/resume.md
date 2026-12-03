@@ -2,6 +2,21 @@
 
 ## Current verified runs, 2026-12-03
 
+Use `.work/verification/r102-r103-window-integration-dec03` for the integrated
+R102-to-R103 route on `654f469`. Its `cpu-full-route` matches all 12,672 inputs
+and states and both audio-release epochs (26 waits). The counter reached six
+at 9,986, the middle gate opened at 10,943 and the route entered R103 at
+11,710 after declining the save. The reference in
+`r102-six-door-d0ed135-dec03/clean-r103-12672` is the longer route. The
+12,020-step route has different gate and room transition ticks.
+
+For the ordinary returned title, the raw records in
+`.work/verification/ordinary-no-title-dec03/r100-verified-menu-confirm-no/trial`
+show selection 0 to 1 at 3,632 with right held, followed by release at 3,634.
+Another run reached the same menu but its screenshot request contained CRLF,
+which the version under test rejected. Keep the actual input and capture
+acknowledgments distinct. The earlier test-driver failure is recorded below.
+
 The ordinary R100 `f46b9f7` run reached Press Start again at 3,604 after death
 at 3,313 and the Game Over No confirmation at 3,512. At 3,617 the second Z
 press changed the title subphase on the input tick. The private test driver

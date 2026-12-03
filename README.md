@@ -13,14 +13,28 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
+From a copied R102 save, the Windows CPU build `654f469` replayed the bar
+fight and exit through to player control in R103. The sixth defeat registered
+at tick 9,986. Gene reached the gate trigger at 10,943, crossed the gate at
+11,248 and chose **Don't save** at 11,672. The room changed at 11,710. After
+the R103 opening event, 16 stick inputs moved Gene about 0.51 units. He
+finished at 100 HP. All 12,672 inputs and states and 26 audio waits matched
+the reference. The three save files kept their hashes.
+
+Windows 整合版 `654f469` 从 R102 存档副本开始，已在无画面回放中打完酒吧战、
+穿门并在 R103 恢复操作。第 9,986 步登记第六次击倒，第 10,943 步进入开门触发区，
+第 11,248 步穿过中门。第 11,672 步选**不存档**，第 11,710 步切入 R103。
+开场事件结束后，连续 16 次摇杆输入让 Gene 移动约 0.51 个单位，终点生命为 100。
+全部 12,672 步输入与状态、26 次音频等待均与参考记录吻合，三个存档文件的哈希保持一致。
+
 In the ordinary Windows build `f46b9f7`, Gene died in R100. Selecting **No**
 on the Game Over screen returned to **Press Start**. A second keyboard press
-opened the title menu. The menu-direction check in this run stopped after its
-test driver missed the input on the frame the menu changed.
+opened the title menu. The Right key changed the selection from 0 to 1
+on tick 3,632. The window accepted the key release on tick 3,634.
 
 普通 Windows 版 `f46b9f7` 已验证 R100 的死亡返回流程。Gene 阵亡后，在继续
-画面选**否**能回到「Press Start」，再次按键能打开标题菜单。测试驱动在菜单
-切换的同一帧漏记了按键，这次运行只验证到菜单打开。
+画面选**否**能回到「Press Start」，再次按键打开标题菜单。第 3,632 步按右键，
+菜单选择从 0 变为 1，第 3,634 步窗口收到松键。
 
 The ordinary Windows executable loaded a private R101 save from its title menu.
 It displayed 743 scene frames. At 100 HP the captured 640×480 window backbuffer
@@ -34,7 +48,7 @@ for the seven live title sounds to finish cut replay time from 35 to 8 seconds.
 这条路线在第 1,042 步停在场景物件更新（`0018E128`）。两次 CPU 回放的每一步输入和状态
 都和窗口一致。只在标题退出时等待七个音源真正播完，这段回放就从 35 秒缩短到 8 秒。
 
-The R102 room registered **five of the six defeats required to open the gate**.
+In an earlier R102 recording the room registered **five of six defeats**.
 At tick 9,012 Gene had 100 HP. The integrated Windows CPU replay on `59348dc`
 matched all 9,012 inputs and states from the save, all 13 audio waits and the
 hashes of all three save files. On a separate four-defeat route, the Direct3D
@@ -47,7 +61,7 @@ states of the five-defeat route. It presented 8,713 scene frames. The last
 three requested frames reached presentation, including the one showing Gene
 beside a fallen enemy and a money bag in the bar.
 
-R102 开门需要击倒六名敌人，房间已登记**五次击倒**。第 9,012 步 Gene 仍有
+较早的一条 R102 录像登记了**六次击倒中的五次**。第 9,012 步 Gene 仍有
 100 HP。Windows 整合版 `59348dc` 从存档做无画面回放，9,012 步的输入和状态、
 13 次音频等待以及三个存档文件的哈希均吻合。另一条四次击倒路线在 `4b70133`
 的 Direct3D 和 CPU 回放中对齐了全部 7,807 步。图形版确认已呈现场景帧 7,656

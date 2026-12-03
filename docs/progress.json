@@ -1,8 +1,18 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-02T23:56:38+00:00",
-  "stage": "r102-five-defeats-full-direct3d-and-ordinary-r100-title-reentry",
+  "verified_utc": "2026-12-03T00:09:36+00:00",
+  "stage": "integrated-r102-six-defeats-through-r103-player-control",
   "playable": false,
+  "r102_six_defeats_to_r103": {
+    "windows_cpu_build": "654f469",
+    "input_sha256": "01558c7c3fa4361bb38ae017a7d22a307c9c6d0c6b4db16a7103669dd5900549",
+    "sixth_defeat_tick": 9986, "gate_trigger_tick": 10943,
+    "crossed_gate_tick": 11248, "declined_save_tick": 11672,
+    "entered_r103_tick": 11710, "movement_samples_after_event": 16,
+    "terminal_tick": 12672, "terminal_room": "0103", "terminal_hp": 100,
+    "matched_input_state_pairs": 12672, "matched_audio_waits": 26,
+    "save_files_unchanged": 3
+  },
   "full_native_regression": {
     "build": "f46b9f788d2f5ae0a5129ecdab857f45124bd8c4",
     "tests_passed": 444, "tests_failed": 0, "tests_skipped": 0,
@@ -13,9 +23,9 @@
     "windows_build": "f46b9f7", "first_control_tick": 1731,
     "death_tick": 3313, "no_confirm_input_tick": 3512,
     "press_start_tick": 3604, "start_confirm_input_tick": 3617,
-    "game_select_tick": 3627, "menu_direction_verified": false,
-    "route_end": "test driver missed transition-frame input",
-    "terminal_tick": 5114, "frontier": "00000000"
+    "game_select_tick": 3627, "menu_direction_verified": true,
+    "right_pressed_tick": 3632, "selection_change": [0, 1],
+    "right_released_tick": 3634, "terminal_tick": 3639, "frontier": "00000000"
   },
   "r102_fifth_registered_defeat": {
     "room_counter_build": "175b739",
