@@ -429,7 +429,7 @@ static void report_scene_warp_bounds(const NativeApp &app,const gh_effect_trans_
 }
 #endif
 static gh_id_error consume_scene_warp(NativeApp &app,const gh_effect_trans_packet &packet,
-    WorldSampler &sampler,PostFrame &post,uint32_t x,uint32_t y)
+    WorldSampler &sampler,PostFrame &post,uint32_t x,uint32_t y,bool ordered)
 {
     if(!sampler.known()||!packet.inherited_sampler)return GH_ID_UNSUPPORTED;
     if(packet.kind==GH_EFFECT_PASS_SCENE_CAPTURE){
@@ -437,7 +437,8 @@ static gh_id_error consume_scene_warp(NativeApp &app,const gh_effect_trans_packe
         post.initialize(x,y);
         post.warp_capture.resize(256*448*4);
         auto &scene=post.pixels[0];
-        app.world_gpu_error=gh_model_renderer_readback(app.world_renderer,scene.data(),scene.size(),nullptr,0);
+        app.world_gpu_error=app.timing.measure(ordered?NativeStageTiming::OrderedReadback:NativeStageTiming::EffectReadback,[&]{
+            return gh_model_renderer_readback(app.world_renderer,scene.data(),scene.size(),nullptr,0);});
         if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
         gh_effect_post_surface target={post.warp_capture.data(),post.warp_capture.size(),256*4,256,448};
         const gh_effect_post_sampler state={sampler.tex1,sampler.clamp,1,GH_EFFECT_SAMPLE_NATIVE_SEPARABLE_4BIT};
@@ -524,11 +525,11 @@ static gh_id_error consume_scene_warp(NativeApp &app,const gh_effect_trans_packe
     return GH_ID_OK;
 }
 static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p,WorldSampler &sampler,
-    PostFrame &post,uint32_t x,uint32_t y,uint32_t scene_frame_mask)
+    PostFrame &post,uint32_t x,uint32_t y,uint32_t scene_frame_mask,bool ordered=false)
 {
     app.world_frontier=p.original_callee;
     if(p.kind==GH_EFFECT_PASS_SCENE_CAPTURE||p.kind==GH_EFFECT_PASS_SCENE_WARP)
-        return consume_scene_warp(app,p,sampler,post,x,y);
+        return consume_scene_warp(app,p,sampler,post,x,y,ordered);
     if(p.kind==GH_EFFECT_PASS_SPRITE){
         // 15BCF0 writes TEX1_1/CLAMP_1 and inherits the scene target.
         // ESP 2FEC38 instead inherits TEX1_1 and restores FRAME/ZBUF.
@@ -655,7 +656,8 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
            (p.destination&&!(post.cleared&(1u<<p.destination))))return GH_ID_UNSUPPORTED;
         if(p.source==GH_EFFECT_SURFACE_SCENE_COLOR||p.destination==GH_EFFECT_SURFACE_SCENE_COLOR){
             auto &scene=post.pixels[0];
-            app.world_gpu_error=gh_model_renderer_readback(app.world_renderer,scene.data(),scene.size(),nullptr,0);
+            app.world_gpu_error=app.timing.measure(ordered?NativeStageTiming::OrderedReadback:NativeStageTiming::EffectReadback,[&]{
+                return gh_model_renderer_readback(app.world_renderer,scene.data(),scene.size(),nullptr,0);});
             if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
         }
     }
@@ -692,9 +694,10 @@ static gh_id_error draw_ordered_marker(void *opaque,size_t index,uint8_t *rgba,s
     // 15BCF0 writes its own TEX1 and CLAMP. The draw inherits an unmasked scene target.
     WorldSampler sampler;
     PostFrame post;
-    auto error=consume_effect(app,packet,sampler,post,draw.x,draw.y,0);
+    auto error=consume_effect(app,packet,sampler,post,draw.x,draw.y,0,true);
     if(error!=GH_ID_OK)return error;
-    app.world_gpu_error=gh_model_renderer_readback(app.world_renderer,rgba,bytes,depth,depth_count);
+    app.world_gpu_error=app.timing.measure(NativeStageTiming::OrderedReadback,[&]{
+        return gh_model_renderer_readback(app.world_renderer,rgba,bytes,depth,depth_count);});
     if(app.world_gpu_error!=GH_MODEL_GPU_OK){
         app.world_frontier=packet.original_callee;
         return GH_ID_UNSUPPORTED;

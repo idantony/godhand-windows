@@ -45,6 +45,21 @@ class TimingTests(unittest.TestCase):
         self.assertEqual(first['stages']['frame_build']['wall_ms'], 20)
         self.assertIsNone(result['gpu_ms'])
 
+    def test_nested_readbacks(self):
+        a = row()
+        a['readback_includes'] = MOD.READBACK
+        for name in MOD.READBACK:
+            a['stages'][name] = dict(calls=1, wall_ms=1., max_wall_ms=1.)
+        g = self.summarize([a])['groups'][0]
+        self.assertEqual(g['frame_build_unallocated']['wall_ms'], 4.)
+        a['stages']['ordered_readback'].update(wall_ms=3.)
+        with self.assertRaisesRegex(ValueError, 'exceeds parent'):
+            self.summarize([a])
+        a['stages']['ordered_readback'].update(wall_ms=1.)
+        del a['readback_includes']
+        with self.assertRaisesRegex(ValueError, 'nesting contract'):
+            self.summarize([a])
+
     def test_unknown_cpu_and_old_unsplit_trace_are_explicit(self):
         a = row()
         a['main_thread_cpu_ms'] = -1

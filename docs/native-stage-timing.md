@@ -80,3 +80,19 @@ unsupported nesting, duplicate/overlapping windows and reversed ranges fail.
 Unrelated game stderr lines are ignored. Unit fixtures exercise weighted
 aggregation, partial CPU availability, legacy traces and rejection paths;
 performance claims still require comparable actual runs.
+
+Intermediate readbacks are now measured as `effect_readback` nested inside
+`world_submit`, and `ordered_readback` nested inside `ui_flush`. The latter
+includes both readbacks requested by ordered effects and the final ordered
+marker readback. `readback_includes` declares these inclusive parent relations.
+`world_readback` retains its original meaning: final world color/depth readback.
+Do not subtract intermediate categories from frame_build a second time. The
+summarizer accepts older records without these categories; their intermediate
+readback cost remains unknown. These opt-in scopes preserve every call, its
+arguments, return value and order. Disabled scopes perform no clock reads.
+
+This narrow diagnostic does not yet split model draw preparation, immutable
+uploads or bind/Dispatch, and makes no GPU-time or speedup claim. Run an existing
+short measured device replay with only `GODHAND_TRACE_STAGE_TIMING=1` added to
+the child's environment, then summarize its actual stderr with
+`python -B tools/summarize-stage-timing.py CASE/stderr.log --output FRESH.json`.

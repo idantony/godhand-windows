@@ -7,6 +7,7 @@ from pathlib import Path
 
 TAG = 'NATIVE_STAGE_TIMING '
 CHILDREN = ['world_submit', 'world_readback', 'ui_flush']
+READBACK = {'effect_readback': 'world_submit', 'ordered_readback': 'ui_flush'}
 BASE = ('poll', 'host_tick', 'frame_build', 'present', 'movie_present', 'frame_wait')
 
 
@@ -67,13 +68,19 @@ def summarize(path):
                         'unsupported GPU or host nesting contract')
                 stages = row['stages']
                 require(isinstance(stages, dict) and set(BASE) <= stages.keys(), 'missing timing stages')
-                require(set(stages) <= set(BASE) | set(CHILDREN), 'unknown stage nesting')
+                require(set(stages) <= set(BASE) | set(CHILDREN) | set(READBACK), 'unknown stage nesting')
                 for name, value in stages.items():
                     calls = integer(value['calls'], name + '.calls')
                     ms = duration(value['wall_ms'], name + '.wall_ms')
                     maximum = duration(value['max_wall_ms'], name + '.max_wall_ms')
                     require((calls > 0 or ms == maximum == 0) and maximum <= ms + .000002,
                             'inconsistent stage totals')
+                if set(stages) & set(READBACK) or 'readback_includes' in row:
+                    require(row.get('readback_includes') == READBACK and set(READBACK) <= stages.keys(),
+                            'unsupported readback nesting contract')
+                    for child, parent in READBACK.items():
+                        require(parent in stages and stages[child]['wall_ms'] <= stages[parent]['wall_ms'] + .000002,
+                                'readback exceeds parent')
                 allocation = None
                 if 'frame_build_includes' in row:
                     require(row['frame_build_includes'] == CHILDREN and set(CHILDREN) <= stages.keys(),
