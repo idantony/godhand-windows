@@ -215,6 +215,12 @@ For an enemy defeat, sample health, the death action, the room-owned counter
 and the gate separately. The original scheduler may update them on different
 frames.
 
+For a pickup, record the selected kind and its owner, the first health change,
+the audio request and the first new scene presented after the change. A failed
+audio submission can leave the new health in memory on the previous scene
+serial. Reuse the same input and card to verify the first completed update
+and check that retrying the audio submission awards the item only once.
+
 Capture the frame when health reaches zero, when the retry choice becomes active,
 and when the program consumes the confirmation. Confirm the reloaded player
 accepts a fresh movement input and measure its displacement. A restored health

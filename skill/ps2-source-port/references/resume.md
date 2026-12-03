@@ -2,6 +2,13 @@
 
 ## Current verified runs, 2026-12-03
 
+For the R103 third-wave health pickup, read
+`.work/verification/r103-field-item-3c1-dec03/verified-pickup.json`.
+The same controller tape reaches 9→29 HP at tick 15,392 with the pickup cue
+active. At 16,112 the recorded hit identifies a Shockwave against
+the second boss at 541 HP. The QA callback in `impact-source-replay` records
+the projectile owner and amplified impact.
+
 For the R102 save followed by a cold ordinary Windows load, use
 `.work/verification/ordinary-bidirectional-milestone-21d4701-dec03`.
 `save-load-combat-verified.json` identifies the new write and the
