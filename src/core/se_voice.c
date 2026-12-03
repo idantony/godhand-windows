@@ -5343,9 +5343,17 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
          w(v->descriptor+0x10)==0x00280028u;
  }
  if(room!=0x102)return 0;
- if(kind==0x100)
-  return v->info.program==0x1e&&v->flags18==5&&v->flags1c==3&&
-         w(v->descriptor+0x10)==0x00190019u;
+ if(kind==0x100){
+  const int original_walk=v->info.program==0x1e&&v->flags18==5&&v->flags1c==3;
+  /* The actual finite CORE46 player step survives the R102 map fade.
+   * Keep its native instance/pitch and use the existing original +64 gain. */
+  const int retained_walk=!v->requested_bank&&v->requested_program==0x46&&
+      v->info.program==0x46&&!v->external_channels&&!v->info.position_mode&&
+      v->flags18==5&&v->flags1c==5&&w(actor+0x5a8)==0x3f800000u&&
+      w(v->descriptor)==0x00460000u&&w(v->descriptor+4)==0x021c002fu&&
+      w(v->descriptor+8)==0x41u&&w(v->descriptor+12)==0x00200000u;
+  return (original_walk||retained_walk)&&w(v->descriptor+0x10)==0x00190019u;
+ }
 
  const int program=v->info.program;
  if(kind!=0x202||v->model->root.size<=0x1650||w(actor+0x564)!=0x200||
