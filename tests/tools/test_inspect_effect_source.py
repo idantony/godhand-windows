@@ -38,6 +38,15 @@ def event_source():
 
 
 class SourceBounds(unittest.TestCase):
+    def test_core_part_five_uses_second_table(self):
+        raw, _, _ = event_source()
+        struct.pack_into("<6I",raw,0,5,0,0,0,0,0x60)
+        rows=module.core_est_reports(raw,[1,2],None)
+        self.assertEqual([(r["bank"],r["index"],r["row"]) for r in rows],[(0,1,0),(0,2,0)])
+        struct.pack_into("<I",raw,20,len(raw))
+        with self.assertRaisesRegex(ValueError,"bundle outside"):
+            module.core_est_reports(raw,[1],0)
+
     def test_known_typed_row(self):
         report=module.est_row(source(),7,0)
         self.assertEqual((report["esp_type"],report["part"],report["scale_mode"]),(6,-1,2))

@@ -101,6 +101,23 @@ def event_est_reports(raw, indices, row, missing_indices=None):
         raise ValueError("event effect bundle outside source")
     sections = [word(raw, field) for field in range(4, 0x5C, 4)]
     end = min([len(raw)] + [offset for offset in sections if offset > start])
+    return table_est_reports(raw, start, end, 6, indices, row, missing_indices)
+
+
+def core_est_reports(raw, indices, row, missing_indices=None):
+    # Effect setup 305A68 registers part 5 of etc/core.dat as bank 0.
+    count = word(raw, 0)
+    if not 5 <= count <= (len(raw) - 4) // 4:
+        raise ValueError("invalid core part directory")
+    start = word(raw, 5 * 4)
+    if not 4 + count * 4 <= start < len(raw):
+        raise ValueError("core effect bundle outside source")
+    offsets = (word(raw, part * 4) for part in range(1, count + 1))
+    end = min((offset for offset in offsets if start < offset < len(raw)), default=len(raw))
+    return table_est_reports(raw, start, end, 0, indices, row, missing_indices)
+
+
+def table_est_reports(raw, start, end, bank, indices, row, missing_indices):
     table_start, table_end = bundle_bounds(raw[start:end], "TBL", 1)
     table_start += start
     table_end += start
@@ -123,7 +140,7 @@ def event_est_reports(raw, indices, row, missing_indices=None):
         est = table_start + offset
         end = min([table_end] + [table_start + next_offset for next_offset in offsets if next_offset > offset])
         rows = range(est_row_count(raw, est, end)) if row is None else (row,)
-        reports.extend(dict(bank=6, index=index, **describe_est(raw, est, end, number)) for number in rows)
+        reports.extend(dict(bank=bank, index=index, **describe_est(raw, est, end, number)) for number in rows)
     return reports
 
 
@@ -137,6 +154,7 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--room", default="/ST1/R100.DAT")
     source.add_argument("--event", type=int, help="Event number for the original bank 6 table")
+    source.add_argument("--core", action="store_true", help="Read bank 0 from part 5 of etc/core.dat")
     parser.add_argument("--index", type=int, action="append", help="Repeat to inspect several event groups in one ISO read")
     rows = parser.add_mutually_exclusive_group()
     rows.add_argument("--row", type=int, default=0)
@@ -144,10 +162,11 @@ def main():
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
     indices = list(dict.fromkeys(args.index or [0]))
-    if args.event is None and (len(indices) != 1 or args.all_rows):
-        parser.error("Multiple indices and --all-rows require --event")
-    if args.event is not None and not args.index:
-        parser.error("--event requires at least one --index")
+    table_mode = args.core or args.event is not None
+    if not table_mode and (len(indices) != 1 or args.all_rows):
+        parser.error("Multiple indices and --all-rows require --core or --event")
+    if table_mode and not args.index:
+        parser.error("--event and --core require at least one --index")
     output=args.output.resolve()
     if work_root(Path(__file__).resolve().parents[1]) not in output.parents or output.suffix.lower() != ".json" or output.exists():
         raise ValueError("output must be fresh workspace JSON")
@@ -156,7 +175,11 @@ def main():
         files={item["path"].upper():item for item in iso.inventory() if not item["directory"]}
         fst=files["/GODHAND.FST"]
         _,named=parse_fst(iso.read(fst["lba"]*SECTOR,fst["size"]))
-        path = args.room if args.event is None else f"event/ev{args.event:02x}.dat"
+        path = args.room
+        if args.core:
+            path = "etc/core.dat"
+        elif args.event is not None:
+            path = f"event/ev{args.event:02x}.dat"
         entry=next(item for item in named if item["path"].upper()==path.strip("/").upper())
         afs=files["/_DATA.AFS"];base=afs["lba"]*SECTOR
         header=iso.read(base,8)
@@ -167,17 +190,21 @@ def main():
         if offset<8+word(header,4)*8 or offset+size>afs["size"]:
             raise ValueError("AFS slot outside archive")
         raw=iso.read(base+offset,size)
-        if args.event is None:
+        if not table_mode:
             report=est_row(bundle_entry(raw,"SSD"),indices[0],args.row)
             report.update(room=entry["path"],room_sha256=hashlib.sha256(raw).hexdigest())
         else:
+            inspect = core_est_reports if args.core else event_est_reports
             if args.all_rows or len(indices) > 1:
                 missing = []
-                report = {"rows": event_est_reports(raw, indices, None if args.all_rows else args.row, missing),
+                report = {"rows": inspect(raw, indices, None if args.all_rows else args.row, missing),
                           "missing_indices": missing}
             else:
-                report = event_est_row(raw, indices[0], args.row)
-            report.update(event=args.event,event_path=entry["path"],event_sha256=hashlib.sha256(raw).hexdigest())
+                report = inspect(raw, indices, args.row)[0]
+            if args.core:
+                report.update(core_path=entry["path"],core_sha256=hashlib.sha256(raw).hexdigest())
+            else:
+                report.update(event=args.event,event_path=entry["path"],event_sha256=hashlib.sha256(raw).hexdigest())
         report.update(schema=1,iso=str(args.iso.resolve()),limitation="read-only typed source metadata")
         with output.open("x",encoding="utf-8") as stream:json.dump(report,stream,indent=2,allow_nan=False);stream.write("\n")
         print(output)
