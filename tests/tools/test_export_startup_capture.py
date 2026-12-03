@@ -90,5 +90,48 @@ class StartupCaptureTests(unittest.TestCase):
         self.assertEqual(serial, 11)
 
 
+    def tail_receipt(self, captured=621):
+        module=run_path(str(ROOT/'tools/qa_draw_skip.py'))
+        rows=[('QA_DRAW_PRESENT ',dict(tick=799,scene=600,ordinal=1)),
+              ('QA_DRAW_SKIP ',dict(tick=800,scene=601,ordinal=1,last_presented_scene=600)),
+              ('QA_DRAW_SKIP ',dict(tick=801,scene=602,ordinal=2,last_presented_scene=600))]
+        rows += [('QA_DRAW_PRESENT ',dict(tick=t,scene=t-199,ordinal=t-800)) for t in range(802,821)]
+        rows += [('QA_DRAW_SKIP_END ',dict(first=800,end_exclusive=802,skipped=2,presented=20))]
+        lines=[tag+json.dumps(row)+'\n' for tag,row in rows]
+        trace=''.join(lines).encode();(self.directory/'stderr.log').write_bytes(trace)
+        _,sha=self.raw_frame('screen.rgba',(100,50,20,255))
+        draw=module['verify'](lines,(800,802),820,20)
+        proof=dict(status='verified-device-tail-replay',draw_skip=draw,terminal=dict(tick=820),
+                   scene_frames_presented=20,trace_sha256=hashlib.sha256(trace).hexdigest(),
+                   captured_presentations=[captured],capture_files={'screen.rgba':sha})
+        if captured==621:proof['tail_capture_presentations']=module['verify_captures'](lines,draw,[captured])
+        return proof
+
+    def test_verified_tail_export_is_bound_to_actual_resumed_scene(self):
+        self.load_receipt(self.tail_receipt())
+        serial,_=TOOL['export'](self.receipt,self.output,'composite',621)
+        self.assertEqual(serial,621)
+
+    def test_prefix_only_tail_capture_and_tick_as_scene_are_rejected(self):
+        for captured in [600,820]:
+            with self.subTest(captured=captured):
+                self.load_receipt(self.tail_receipt(captured))
+                with self.assertRaises(ValueError):TOOL['export'](self.receipt,self.output,'composite',None)
+                self.assertFalse(self.output.exists())
+
+    def test_tail_export_rejects_changed_trace_and_claimed_present(self):
+        for altered in ['trace','association']:
+            with self.subTest(altered=altered):
+                proof=self.tail_receipt()
+                if altered=='trace':(self.directory/'stderr.log').write_bytes(b'changed')
+                else:proof['tail_capture_presentations'][0]['scene']=620
+                self.load_receipt(proof)
+                with self.assertRaises(ValueError):TOOL['export'](self.receipt,self.output,'composite',621)
+
+    def test_previously_recorded_mixed_status_tail_remains_readable(self):
+        proof=self.tail_receipt();proof['status']='verified-device-replay';proof.pop('tail_capture_presentations')
+        self.load_receipt(proof)
+        self.assertEqual(TOOL['export'](self.receipt,self.output,'composite',621)[0],621)
+
 if __name__ == "__main__":
     unittest.main()

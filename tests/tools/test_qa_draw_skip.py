@@ -33,3 +33,12 @@ class DrawSkipTests(unittest.TestCase):
                 with self.assertRaises(ValueError):M.validate(interval,cap,measured=measured,first_tick=first,capture=capture)
     def test_default_does_not_enable_skip(self):
         self.assertIsNone(M.validate(None,3,measured=False,first_tick=2,capture=False))
+    def test_tail_captures_use_actual_scene_serials_not_ticks(self):
+        lines=[t+json.dumps(r) for t,r in self.rows()]
+        draw=M.verify(lines,(800,802),820,20)
+        captures=M.verify_captures(lines,draw,[620,621])
+        self.assertEqual([r['scene'] for r in captures],[620,621])
+        self.assertEqual([r['tick'] for r in captures],[819,820])
+        for serials in ([600],[819],[621,620],[]):
+            with self.subTest(serials=serials):
+                with self.assertRaises(ValueError):M.verify_captures(lines,draw,serials)

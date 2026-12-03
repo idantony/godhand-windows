@@ -41,3 +41,18 @@ def verify(lines, interval, cap, presented_count):
     return dict(first=first,end_exclusive=end,skipped=len(skipped),actually_presented=len(presented),
                 last_before=before,first_after=after,terminal=presented[-1],
                 acceptance='Experimental omission only; full input/media and tail pixels need independent comparison')
+
+
+def verify_captures(lines, draw, serials):
+    """Match captured scene serials to actual resumed Present records, never infer ticks."""
+    if (not serials or any(type(s) is not int or s <= 0 for s in serials)
+            or any(b != a+1 for a,b in zip(serials,serials[1:]))):
+        raise ValueError('tail replay needs consecutive captured scene serials')
+    actual = [json.loads(line.split(' ',1)[1]) for line in lines if line.startswith('QA_DRAW_PRESENT ')]
+    first = draw['first_after']
+    if first not in actual:
+        raise ValueError('resumed Present boundary is absent')
+    resumed = {row['scene']: row for row in actual[actual.index(first):]}
+    if any(serial not in resumed for serial in serials):
+        raise ValueError('capture is not an actual resumed tail presentation')
+    return [resumed[serial] for serial in serials]

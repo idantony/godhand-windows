@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -87,11 +88,32 @@ def read_presented_capture(directory, candidates, scene):
     raise ValueError("No matching presented capture")
 
 
+def verify_tail_receipt(proof, directory):
+    spec = importlib.util.spec_from_file_location('capture_draw_skip', Path(__file__).with_name('qa_draw_skip.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    trace = (directory / 'stderr.log').read_bytes()
+    if hashlib.sha256(trace).hexdigest() != proof.get('trace_sha256'):
+        raise ValueError('tail presentation trace differs from receipt')
+    lines = trace.decode('utf-8').splitlines()
+    draw = proof['draw_skip']
+    observed = module.verify(lines, (draw['first'], draw['end_exclusive']),
+                             proof['terminal']['tick'], proof['scene_frames_presented'])
+    if observed != draw:
+        raise ValueError('tail draw summary differs from actual Present records')
+    captures = module.verify_captures(lines, observed, proof['captured_presentations'])
+    if (proof.get('status') == 'verified-device-tail-replay' or 'tail_capture_presentations' in proof):
+        if proof.get('tail_capture_presentations') != captures:
+            raise ValueError('tail captures differ from actual resumed Present records')
+
+
 def export(proof_path, output, layer, scene):
     proof = json.loads(proof_path.read_text(encoding="utf-8-sig"))
     if proof.get("tool") == "record-startup-frontier" and proof.get("schema") == 1:
         serial, raw = startup_capture(proof, layer, scene)
-    elif proof.get("status") == "verified-device-replay":
+    elif proof.get("status") in ("verified-device-replay", "verified-device-tail-replay"):
+        if proof.get("status") == "verified-device-tail-replay" or "draw_skip" in proof:
+            verify_tail_receipt(proof, proof_path.resolve().parent)
         serial, raw = device_replay_capture(proof, proof_path.resolve().parent, layer, scene)
     else:
         serial, raw = late_replay_capture(proof, proof_path.resolve().parent, layer, scene)

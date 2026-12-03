@@ -81,3 +81,12 @@ a general speedup. Both children exited normally at the QA cap with code3;
 verification scripts returned0. This is a controlled partial-render QA result,
 not an ordinary player run or all-frame rendering proof. Failure/history cases
 must still retain their real guard and failed output; no readiness is invented.
+
+Tail omission receipts use `status=verified-device-tail-replay`, distinct from
+full-route `verified-device-replay`. Each capture scene must occur in an actual
+`QA_DRAW_PRESENT` record at or after the observed resumed Present boundary;
+tick numbers are not used as scene guesses. `tail_capture_presentations` retains
+those exact records. Prefix-only captures reject. The capture exporter explicitly
+supports the tail status and authenticates its trace and resumed associations.
+Existing full receipts remain readable; older mixed-status omission receipts
+are supported only after the same actual tail-trace validation.

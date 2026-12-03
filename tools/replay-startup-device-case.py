@@ -302,8 +302,10 @@ def run(args):
         checked(cpu.digest(trial / "movie0-polls.txt") == recorded["movie_poll_schedule_sha256"],
                 "movie schedule changed during replay")
     if skip_interval:
-        result['draw_skip'] = draw_skip.verify(stderr.read_text(encoding='utf-8').splitlines(),
-            skip_interval, last, summary['scene_frames_presented'])
+        draw_lines = stderr.read_text(encoding='utf-8').splitlines()
+        result['draw_skip'] = draw_skip.verify(draw_lines, skip_interval, last, summary['scene_frames_presented'])
+        result['tail_capture_presentations'] = draw_skip.verify_captures(draw_lines, result['draw_skip'],
+            result['captured_presentations'])
     observed_inventory = result["inventory"]
     reference_inventory = proof["inventory"]
     # Older CPU recordings lack some optional observations. Require a match
@@ -317,7 +319,7 @@ def run(args):
     checked(cards == cpu.card_files(copied) == cpu.card_files(profile) and
             cpu.digest(pad) == launch["tape_sha256"], "profile or tape changed during replay")
     images = verify_device_outputs(trial, result, hold, room, args.capture_frame, args.capture_count)
-    result.update(status="verified-device-replay", exit=child.returncode, scene_frames_presented=summary["scene_frames_presented"],
+    result.update(status="verified-device-tail-replay" if skip_interval else "verified-device-replay", exit=child.returncode, scene_frames_presented=summary["scene_frames_presented"],
                   renderer_errors={k: summary[k] for k in ERROR_FIELDS}, profile_files_unchanged=len(cards),
                   trace_sha256=cpu.digest(stderr), cpu_trace_sha256=proof["trace_sha256"],
                   capture_files=images)

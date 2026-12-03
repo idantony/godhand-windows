@@ -118,12 +118,25 @@ class DeviceCaseTests(unittest.TestCase):
         self.timing.pop('argv')
         self.device_launch.write_text(json.dumps(self.timing))
 
+    def test_draw_skip_has_distinct_status_and_binds_each_capture(self):
+        self.measured_case()
+        self.args.skip_draw_ticks=(1,2)  # Compact routing fixture; bounds tested separately.
+        association=[dict(tick=3,scene=20,ordinal=2)]
+        with patch.object(CASE.draw_skip,'validate',return_value=(1,2)), \
+                patch.object(CASE.draw_skip,'verify',return_value={'first_after':association[0]}), \
+                patch.object(CASE.draw_skip,'verify_captures',return_value=association) as verify:
+            result=self.run_case()
+        self.assertEqual(result['status'],'verified-device-tail-replay')
+        self.assertEqual(result['tail_capture_presentations'],association)
+        self.assertEqual(verify.call_args.args[2],result['captured_presentations'])
+
     def test_measured_no_hold_replays_own_movie_and_real_wait(self):
         self.measured_case()
         result = self.run_case()
         command = self.spawned[0]
         self.assertNotIn('--qa-hold-title-audio-ready', command)
         self.assertEqual(result['scene_offset'], 0)
+        self.assertEqual(result['status'],'verified-device-replay')
         self.assertEqual(result['sound_exit_waits']['matched'], 1)
         launch = json.loads((self.args.destination / 'launch.json').read_text())
         self.assertEqual(launch['timing_mode'], 'measured-cpu')
