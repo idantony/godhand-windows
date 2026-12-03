@@ -1,6 +1,8 @@
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
+import struct
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -145,6 +147,29 @@ class FrontierEvidenceTests(unittest.TestCase):
         self.assertEqual(result['classification'], 'readable_c_with_host_references')
         self.assertFalse(result['host_definitions'])
         self.assertEqual(result['host_references'][0]['preceding_definition']['name'], 'helper')
+
+    def test_local_elf_hash_and_direct_transfers_are_bound_to_the_selected_span(self):
+        image = bytearray(0x120)
+        image[:7] = b'\x7fELF\x01\x01\x01'
+        struct.pack_into('<H', image, 18, 8)
+        struct.pack_into('<I', image, 28, 52)
+        struct.pack_into('<HH', image, 42, 32, 1)
+        struct.pack_into('<8I', image, 52, 1, 0x100, 0x100000, 0, 32, 32, 5, 16)
+        struct.pack_into('<4I', image, 0x100, (3 << 26) | (0x110000 >> 2),
+                         (2 << 26) | (0x100018 >> 2), (2 << 26) | (0x120000 >> 2), 0x03e00008)
+        path = self.root / 'test.elf'
+        path.write_bytes(image)
+        with patch.object(TOOL, 'git', self.git):
+            result = TOOL.build(self.root, self.root, self.root, 'pin', [0x100010], user_elf=path)
+        self.assertEqual(result['local_elf']['sha256'], hashlib.sha256(image).hexdigest())
+        item = result['addresses'][0]['containing_functions'][0]['local_file_range']
+        self.assertEqual(item['sha256'], hashlib.sha256(image[0x100:]).hexdigest())
+        self.assertEqual(item['file_offset'], 0x100)
+        self.assertEqual(item['direct_transfers'], [
+            dict(site='00100000', target='00110000', kind='direct_call'),
+            dict(site='00100008', target='00120000', kind='external_direct_jump')])
+        with self.assertRaises(ValueError):
+            TOOL.local_function_range(TOOL.CONTEXT.Elf(image), 0x100000, 0x100040)
 
 
 if __name__ == '__main__':

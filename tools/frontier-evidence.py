@@ -9,6 +9,7 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import struct
 import subprocess
 
 SPEC = importlib.util.spec_from_file_location('function_context', Path(__file__).with_name('function-context.py'))
@@ -200,7 +201,27 @@ def map_markers(observation, source):
         marker['source_mapping_ambiguous'] = len(marker['source_candidates']) > 1
 
 
-def build(project, source, upstream, pin, addresses, log=None, max_hits=40):
+def local_function_range(elf, start, end):
+    """Hash a file-backed range and extract its direct MIPS J/JAL destinations."""
+    size = end - start
+    if start % 4 or size <= 0 or size % 4:
+        raise ValueError('upstream function range is not aligned MIPS code')
+    raw = elf.read(start, size)
+    transfers = []
+    for index, (word,) in enumerate(struct.iter_unpack('<I', raw)):
+        opcode = word >> 26
+        if opcode not in (2, 3):
+            continue
+        site = start + 4 * index
+        target = ((site + 4) & 0xf0000000) | ((word & 0x03ffffff) << 2)
+        if opcode == 3 or not start <= target < end:
+            transfers.append(dict(site=CONTEXT.hx(site), target=CONTEXT.hx(target),
+                                  kind='direct_call' if opcode == 3 else 'external_direct_jump'))
+    return dict(file_offset=elf.offset(start, size), size=size, sha256=CONTEXT.digest(raw),
+                direct_transfers=transfers)
+
+
+def build(project, source, upstream, pin, addresses, log=None, max_hits=40, user_elf=None):
     if not (project / 'tools/function-context.py').is_file() or not (source / 'src').is_dir():
         raise ValueError('explicit project/source roots must contain tools/function-context.py and src respectively')
     functions, provenance = load_upstream(upstream, pin)
@@ -217,6 +238,17 @@ def build(project, source, upstream, pin, addresses, log=None, max_hits=40):
     if not values:
         raise ValueError('provide addresses or a log with an actual nonzero runtime frontier')
     located = {value: locate(functions, value) for value in values}
+    image = None
+    if user_elf is not None:
+        elf = CONTEXT.Elf(user_elf.read_bytes())
+        image = dict(path=str(user_elf.resolve()), sha256=CONTEXT.digest(elf.data))
+        local_ranges = {}
+        for matches in located.values():
+            for match in matches:
+                span = (int(match['start'], 16), int(match['end_exclusive'], 16))
+                if span not in local_ranges:
+                    local_ranges[span] = local_function_range(elf, *span)
+                match['local_file_range'] = local_ranges[span]
     # Read only the queried C blobs, not every source in the upstream tree.
     # Their text is used for a definition check and never included in output.
     paths = {item['source_path'] for items in located.values() for item in items if item['source_path']}
@@ -246,9 +278,11 @@ def build(project, source, upstream, pin, addresses, log=None, max_hits=40):
                            user_elf_match='not_checked', reuse_proven=False))
     return dict(project_root=str(project.resolve()), source_root=str(source.resolve()),
                 upstream_root=str(upstream.resolve()), upstream_pin=pin, upstream=provenance,
+                local_elf=image,
                 observation=observation, addresses=output, limitations=[
                     'Metadata containment is not a function-entry claim or a binary-verified boundary.',
                     'Readable C/upstream complete/fuzzy scores do not prove agreement with the supplied patched ELF.',
+                    'When --elf is supplied, range hashes and direct J/JAL destinations describe local file bytes at the upstream span. They do not establish execution, indirect destinations or retail byte equality.',
                     'C definition lines and guards describe the pinned source. Conditional compilation and INCLUDE_ASM references do not establish which body was linked.',
                     'Address-tagged host definitions/references are location candidates, not proof of full coverage, ABI safety or reusable behavior.',
                     'preceding_definition is a lexical navigation hint, not a parsed enclosing scope.',
@@ -263,6 +297,7 @@ def main():
     parser.add_argument('--pin', required=True)
     parser.add_argument('--address', action='append', default=[], help='Hex address; repeat or comma-separate')
     parser.add_argument('--log', type=Path)
+    parser.add_argument('--elf', type=Path, help='hash local boot ELF ranges and identify direct calls/jumps')
     parser.add_argument('--max-host-hits', type=int, default=40)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
@@ -271,7 +306,7 @@ def main():
     try:
         addresses = [CONTEXT.address(value) for group in args.address for value in group.split(',')]
         result = build(args.project_root, args.source_root, args.upstream_root, args.pin,
-                       addresses, args.log, args.max_host_hits)
+                       addresses, args.log, args.max_host_hits, args.elf)
         with args.output.open('x', encoding='utf-8') as stream:
             json.dump(result, stream, indent=2); stream.write('\n')
     except (OSError, ValueError, subprocess.SubprocessError) as error:
