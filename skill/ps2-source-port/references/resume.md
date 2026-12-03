@@ -2,6 +2,17 @@
 
 ## Current verified runs, 2026-12-03
 
+For the R102 save followed by a cold ordinary Windows load, use
+`.work/verification/ordinary-bidirectional-milestone-21d4701-dec03`.
+`save-load-combat-verified.json` identifies the new write and the
+independent CPU reader. `ordinary-fresh-slot/trial/process.json` records
+the keyboard reader and the six unchanged files. The route decision was
+at tick 1,904. The window observed tick 1,905 before closing, and its
+ordinary export includes both. The independent CPU comparison in
+`ordinary-fresh-slot/cpu-parity/verification.json` matched every input
+and state from tick 1 through 1,905. Keep PNG previews beside the capture
+directory so its raw-file manifest can still be verified.
+
 The ordinary keyboard R103 run on `0a8cd78` recorded Gene's HP falling
 from 73 to 66 at tick 1,832 and to 57 at 1,883. The screenshot and volume
 readbacks are under

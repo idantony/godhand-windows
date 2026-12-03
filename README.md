@@ -21,14 +21,16 @@ A later ordinary Windows build also completed the incoming hit. Gene's HP
 fell from 73 to 66 at tick 1,832 and to 57 at 1,883. The enemy interrupted
 his punch. The game captured the backbuffer and closed normally after tick
 1,905. The driver reported the interrupted attack and counted 1,904 ticks;
-the game recorded one more update during capture.
+the game recorded one more update during capture. A repeat observed that last
+update in the window and exported all 1,905 inputs.
 
 普通 Windows 版从新写入的 R103 存档读档，两次用键盘接近首波敌人至 1.12
 个游戏单位。窗口都在第 1,745 步收到一次 C 键，第 1,756 步同一敌人的生命
 从 74 降到 71。一次在扣血时取得 640×480 窗口画面后正常关闭。后续普通
 Windows 构建也完成了反击结算。第 1,832 步 Gene 的生命从 73 降到 66，
 第 1,883 步又降到 57，出拳被打断。游戏取得截图并在第 1,905 步后正常关闭。
-测试驱动报告出拳中断并记录了 1,904 步，游戏在采图期间多执行了一步。
+测试驱动在第 1,904 步判定出拳中断。复测时又观察到采图后的最后一步，
+共导出 1,905 步窗口输入。
 
 A separate R101 CPU replay passed both breakable cylinders and the item
 drop that previously stopped the run at tick 1,235. It used recorded keyboard
@@ -43,12 +45,21 @@ On integrated CPU build `21d4701`, the R102 exit wrote slot 001 at tick
 11,128. A second process on the same build loaded that exact card from the
 title. At tick 720 Gene was in R103 with 100 HP. All 11,355 writer steps and
 1,000 reader steps matched their respective recordings. The reader preserved
-all six card files.
+all six card files. The ordinary Windows executable built from the same source
+then loaded an independent copy of that newly written card from the title.
+It rendered 1,599 scene frames, accepted a keyboard punch and recorded Gene
+at 57 HP after the enemy interrupted him. The window closed normally. All six
+files still matched the original write. Replaying the keyboard recording on the
+CPU matched the window on every input and gameplay state from tick 1 to 1,905.
 
 集成 CPU 构建 `21d4701` 在第 11,128 步从 R102 出口写入 001 号槽。
 同一构建的第二个进程从标题菜单读入这次写出的存档，第 720 步 Gene 在
 R103，生命为 100。写档的 11,355 步和读档的 1,000 步分别与各自录带吻合，
-读档后两个槽的六个文件哈希均保持一致。
+读档后两个槽的六个文件哈希均保持一致。同一源码构建的普通 Windows 主程序
+随后从标题菜单读取这次新写存档的独立副本，呈现 1,599 个场景帧，接受键盘
+出拳，并记录到 Gene 被打断、生命降至 57。窗口正常关闭，两个槽的六个文件
+仍与写档时一致。用 CPU 重放此次窗口键盘录带，全部 1,905 步的输入和游戏
+状态逐步一致。
 
 In the R103 boss fight, a Direct3D replay matched all 17,951 recorded
 inputs and gameplay states. It presented 9,701 scene frames, including the
