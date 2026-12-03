@@ -6764,7 +6764,13 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
         if(word(p+0x6e4)||word(p+0x6e8))return stop(s,0x26a938,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x6f0))return stop(s,0x1d04d0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x708))return stop(s,0x1d05c0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(p[0x17c3]&&!side_em0f&&!side_em27&&!r104)return stop(s,0x276468,GH_ACTOR_MOTION_UNSUPPORTED);
+        /* Matched214DE0 also passes276468's boolean mirror bit for214/215.
+         * Reuse the existing boss motion path only on its registered model;
+         * the authored EC/F0 pair and binding bounds are checked below. */
+        const int boss_mirror=boss&&motion->b.model==&enemy->entry.initialize.model.model&&
+            gh_enemy_entry_model_is_registered(motion->b.model);
+        if(p[0x17c3]&&!side_em0f&&!side_em27&&!r104&&!boss_mirror)
+            return stop(s,0x276468,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             const gh_object_view *resource=&enemy->entry.resource;

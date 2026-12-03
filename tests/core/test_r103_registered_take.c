@@ -77,6 +77,79 @@ static uint32_t word(const uint8_t *bytes)
 
 #include "registered_unarmed_take_fixture.inc"
 
+/* Pause the genuine old-sequence release, rather than claiming an effect was
+ * freed. The raw-input replay separately runs the complete motion service. */
+static gh_actor_motion_status paused_rear_release(void *context,
+    const gh_title_player_view *actor,int32_t kind,uint32_t mode,uint32_t *pc)
+{
+    unsigned *calls=context;
+    CHECK(actor&&actor->bytes&&kind==321&&mode==2);
+    ++*calls;
+    *pc=0x306200;
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+}
+
+static int registered_boss_rear(gh_enemy_ems *owner,gh_game_init_state *init,
+    gh_boot_work *work,const uint8_t *elf,size_t elf_size,unsigned stamp)
+{
+    gh_game_title_player *actor=NULL;
+    uint32_t handle;
+    gh_enemy_ems_live live={0};
+    CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
+        !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
+        !gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+    gh_enemy_actor *enemy=live.enemy202;
+    gh_actor_motion *motion=&enemy->motion.motion;
+    uint8_t *p=actor->view.bytes;
+    CHECK(gh_enemy_entry_model_is_registered(motion->b.model)&&
+        word(p+0x564)==0x214+stamp);
+    gh_game_title_player player={0};
+    uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};
+    player.view.bytes=player_bytes;player.view.size=sizeof(player_bytes);
+    const gh_actor_motion saved_motion=*motion;
+    uint8_t saved[0x1980];CHECK(actor->view.size>=sizeof(saved));
+    memcpy(saved,p,sizeof(saved));
+    const int published=enemy->entry.published;
+    for(unsigned trial=0;trial<6;++trial){
+        *motion=saved_motion;memcpy(p,saved,sizeof(saved));
+        memcpy(p+0x2f4,&(uint32_t){0x01000a00},4);
+        p[0x17c3]=trial==1?255:1;
+        memcpy(p+0x570,&(uint16_t){321},2);
+        memcpy(p+0x574,&(uint32_t){2},4);
+        unsigned calls=0;
+        motion->sequence_valid=0;
+        motion->b.effect=paused_rear_release;motion->b.context=&calls;
+        if(trial==2)enemy->entry.published=0;
+        if(trial==3)motion->b.resource++;
+        if(trial==4)p[0x2f7]=2;
+        if(trial==5)p[0x17c3]=0;
+        gh_enemy202_move move={.stage=10,.pending_ai_pc=0x214de0};
+        gh_game_mt before=init->random;
+        CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size));
+        if(trial==2){CHECK(move.frontier==0x276468&&!calls&&!move.substate67_motion.active);}
+        else if(trial==3){CHECK(move.frontier==0x2151e4&&!calls);}
+        else if(trial==4){CHECK(move.frontier==0x214de0&&!calls);}
+        else{
+            gh_actor_motion_call *call=&move.substate67_motion;
+            CHECK(move.frontier==0x306200&&calls==1&&call->active&&!call->complete&&
+                call->motion_offset==word(enemy->entry.resource.bytes+0xec)&&
+                call->candidate_offset==word(enemy->entry.resource.bytes+0xf0)&&
+                call->start_frame_bits==0&&call->blend_frames==3&&
+                call->flags==(trial==5?0x40:0x42)&&call->release_previous==1);
+            CHECK(!memcmp(&before,&init->random,sizeof(before)));
+            CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&
+                move.frontier==0x306200&&calls==2&&!call->complete&&
+                !memcmp(&before,&init->random,sizeof(before)));
+        }
+        enemy->entry.published=published;
+    }
+    *motion=saved_motion;memcpy(p,saved,sizeof(saved));
+    printf("PASS registered boss%u EC/F0 %08x/%08x mirror0/1/NZ release retry and owner/resource/variant guards\n",
+        stamp,word(enemy->entry.resource.bytes+0xec),word(enemy->entry.resource.bytes+0xf0));
+    (void)work;
+    return 0;
+}
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -198,6 +271,8 @@ int main(int argc,char **argv)
     gh_scene_placement_status result=gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&bindings,&frontier,&detail);
     if(result)fprintf(stderr,"spawn status%d frontier%08x detail%d row%u\n",result,frontier,detail,prefix.spawn_cursor);
     CHECK(!result&&owner);
+    for(unsigned stamp=0;stamp<2;++stamp)
+        CHECK(!registered_boss_rear(owner,init,&work,elf,elf_size,stamp));
     for(unsigned stamp=0;stamp<8;++stamp){
       gh_game_title_player *actor=NULL;uint32_t handle;
       gh_enemy_ems_live live={0};
