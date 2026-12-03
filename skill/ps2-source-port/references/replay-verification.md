@@ -365,3 +365,13 @@ exercise ownership release. Check allocation lifetimes and whether the same
 provider can reopen. Some drivers report activity from their most recent
 completed update. Identify which command types the readiness check counts
 before using a nonempty queue as a reason to advance the clock.
+
+If a capture and window close happen on different threads, retain the driver's
+last observation, the presentation serial and the game's final update count.
+An owned window can complete another update while the driver waits for a capture.
+Verify the raw input and state of that update before exporting it. Record whether
+the requested action finished independently of whether the game shut down cleanly.
+
+When other workers can commit during a long source freeze, select the revision
+first and freeze from a detached worktree at that commit. Start builds after the
+snapshot receipt exists. Compare the captured file hashes again after the run.

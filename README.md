@@ -17,12 +17,27 @@ In two ordinary Windows runs from the new R103 save, Gene approached a
 first-wave enemy to 1.12 world units. The window received one C press at
 tick 1,745. The same enemy's HP fell from 74 to 71 at 1,756 in both runs.
 One run captured the 640×480 backbuffer at the HP change and closed normally.
-The longer run stopped at 1,832 while processing an incoming hit.
+A later ordinary Windows build also completed the incoming hit. Gene's HP
+fell from 73 to 66 at tick 1,832 and to 57 at 1,883. The enemy interrupted
+his punch. The game captured the backbuffer and closed normally after tick
+1,905. The driver reported the interrupted attack and counted 1,904 ticks;
+the game recorded one more update during capture.
 
 普通 Windows 版从新写入的 R103 存档读档，两次用键盘接近首波敌人至 1.12
 个游戏单位。窗口都在第 1,745 步收到一次 C 键，第 1,756 步同一敌人的生命
-从 74 降到 71。一次在扣血时取得 640×480 窗口画面后正常关闭。另一次继续
-运行，在第 1,832 步处理玩家受击时遇到当前停点。
+从 74 降到 71。一次在扣血时取得 640×480 窗口画面后正常关闭。后续普通
+Windows 构建也完成了反击结算。第 1,832 步 Gene 的生命从 73 降到 66，
+第 1,883 步又降到 57，出拳被打断。游戏取得截图并在第 1,905 步后正常关闭。
+测试驱动报告出拳中断并记录了 1,904 步，游戏在采图期间多执行了一步。
+
+A separate R101 CPU replay passed both breakable cylinders and the item
+drop that previously stopped the run at tick 1,235. It used recorded keyboard
+input through tick 1,042 and neutral input afterward. Gene reached zero HP
+at 1,588. The replay continued to its requested end at 3,042 in R101.
+
+另一条 R101 CPU 回放通过了两个圆柱物件的破坏和道具掉落。此前运行会在
+第 1,235 步掉落道具时停止。这条录带前 1,042 步来自真实键盘输入，随后保持
+无输入。Gene 于第 1,588 步生命归零，回放在 R101 运行至指定的第 3,042 步。
 
 In the R103 boss fight, a Direct3D replay matched all 17,951 recorded
 inputs and gameplay states. It presented 9,701 scene frames, including the

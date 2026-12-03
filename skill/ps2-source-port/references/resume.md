@@ -2,6 +2,20 @@
 
 ## Current verified runs, 2026-12-03
 
+The ordinary keyboard R103 run on `0a8cd78` recorded Gene's HP falling
+from 73 to 66 at tick 1,832 and to 57 at 1,883. The screenshot and volume
+readbacks are under
+`.work/verification/ordinary-contact-cpu-dec03/ordinary-r103-take`.
+The driver saw the interrupted punch and counted 1,904 ticks; the game
+recorded 1,905. The saved image comes from the backbuffer at presentation
+1,881. Compare the raw run and the CPU states over 157–1,905. The actual
+title key release differed on ticks 155–156.
+
+In R101 use `.work/verification/r101-cylinder-retirement-dec03/verified-route.json`
+for the cylinder break, cleanup and item drop. Actual keyboard input ends
+at tick 1,042. With neutral input afterward, Gene reached zero HP at 1,588;
+the replay reached its requested limit of 3,042 in R101.
+
 The R103 hardware run in
 `.work/verification/r103-boss-melee-device-44388b0-dec03/device-verified-window`
 matched 17,951 inputs and states with 9,701 presentations. It skipped draws
