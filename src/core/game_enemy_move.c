@@ -14672,27 +14672,29 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     return advance_state0_tail(s,p);
 }
 
-/* Original virtual AC damage for the paired counter. It uses the live
- * player borrow and a direct amount 50, with no hit-area ledger input. */
-static gh_actor_motion_status counter_damage_0028fb88(gh_enemy202_move *s,uint8_t *p)
+/* The matched 0028FB88 TU accepts a direct amount and an optional source.
+ * Both callers enable stage scaling. Only player-sourced calls read the
+ * attack boost and Heat. The Take-ledger method has a separate contract. */
+static gh_actor_motion_status direct_damage_0028fb88(gh_enemy202_move *s,uint8_t *p,
+    unsigned amount,int from_player)
 {
     const gh_title_player_view *player=s->player;
     const gh_boot_work *work=s->enemy->b.entry.work;
     const uint32_t vtable=s->enemy->entry.object.view.original_vtable214;
     const uint8_t *method=elf_span(s->elf,s->elf_bytes,vtable+0xa8,8);
     if(vtable!=0x4479c8||word(p+0x214)!=vtable||!method||word(method)!=0||
-        word(method+4)!=0x28fb88||!player||!player->bytes||player->size<0x600||
-        half(player->bytes+0x2fe)!=0x100)
+        word(method+4)!=0x28fb88||(from_player&&(!player||!player->bytes||
+        player->size<0x600||half(player->bytes+0x2fe)!=0x100)))
         return stop(s,0x28fb88,GH_ACTOR_MOTION_UNSUPPORTED);
     static const float gains[]={1,1,1.3f,1.6f,2,2.3f,2.6f,3,3.3f};
     const unsigned stage=((const uint8_t *)work)[0x5b1];
     fenv_t env;
     if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x28fcf8,GH_ACTOR_MOTION_CALLEE);
     float multiplier=stage<sizeof(gains)/sizeof(*gains)?gains[stage]:1;
-    if(word(player->bytes+0x5fc))multiplier=mul(multiplier,1.5f);
-    if(s->enemy->b.entry.init->heat[0x10])
+    if(from_player&&word(player->bytes+0x5fc))multiplier=mul(multiplier,1.5f);
+    if(from_player&&s->enemy->b.entry.init->heat[0x10])
         multiplier=p[0x622]==1?mul(multiplier,1.5f):add(multiplier,multiplier);
-    const float adjusted=add(mul(50,multiplier),0.5f);
+    const float adjusted=add(mul((float)amount,multiplier),0.5f);
     if(fesetenv(&env)||!isfinite(adjusted)||adjusted<0||adjusted>32000)
         return stop(s,0x28fd14,GH_ACTOR_MOTION_UNSUPPORTED);
     const int hp=(int16_t)(uint16_t)(half(p+0x54a)-(unsigned)adjusted);
@@ -14778,7 +14780,7 @@ static gh_actor_motion_status advance_em00_escape_counter_0025bcc0(gh_enemy202_m
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x25bd38,GH_ACTOR_MOTION_BOUNDS);
             const uint16_t hp=half(p+0x54a);
-            gh_actor_motion_status status=counter_damage_0028fb88(s,p);
+            gh_actor_motion_status status=direct_damage_0028fb88(s,p,50,1);
             if(status)return status;
             const int lethal=!positive_hp(p);
             put_half(p+0x54a,hp);
@@ -14817,7 +14819,7 @@ static gh_actor_motion_status advance_em00_escape_counter_0025bcc0(gh_enemy202_m
         s->substate67_stage=(half(p+0x3ac)&2u)&&word(p+0x5f4)?HIT:SAMPLE;
     }
     if(s->substate67_stage==HIT){
-        const gh_actor_motion_status status=counter_damage_0028fb88(s,p);
+        const gh_actor_motion_status status=direct_damage_0028fb88(s,p,50,1);
         if(status)return status;
         put(p+0x5f4,0);
         if(half(p+0x568))put_half(p+0x54a,0);
@@ -15439,6 +15441,8 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
  * A hit still needs the authored wall-specific reaction. */
 static int r200_shockwave_recoil_actor(const gh_enemy_entry *,const uint8_t *);
 
+static int registered_em0a_heavy_recoil(const gh_enemy202_move *s,const uint8_t *p);
+
 static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -15467,17 +15471,23 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
         if(hit){
             const int west=r100_west_em00_patrol(enemy->entry.b.work,p)&&
                 half(p+0x2f4)==0x0301&&!positive_hp(p)&&word(p+0x17b4)==80;
-            if((!r103_arena_boss(&enemy->entry)&&!r200_shockwave_recoil_actor(&enemy->entry,p)&&!west)||
+            const int em0a=enemy->entry.b.work->room==0x100&&registered_em0a_heavy_recoil(s,p);
+            if((!r103_arena_boss(&enemy->entry)&&!r200_shockwave_recoil_actor(&enemy->entry,p)&&!west&&!em0a)||
                !report.attributes||report.attribute_bytes<8||
                (word(report.attributes+4)&2u))
                 return stop(s,0x2722a0,GH_ACTOR_MOTION_UNSUPPORTED);
             float facing;
             if(gh_id_angle_reference_001f7d48(sub(yaw,number(word(p+0x104))),&facing))
                 return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* 2724EC's ordinary wall applies VT+AC(10,NULL,1,0).
-             * The original stage multiplier is 1 in R103. */
-            const unsigned hp=half(p+0x54a);
-            put_half(p+0x54a,(uint16_t)(hp>10?hp-10:0));
+            /* 272344 excludes the special R409 wall. The ordinary branch
+             * at 2724B4 dispatches VT+AC(10,NULL,1,0). */
+            if(em0a){
+                const gh_actor_motion_status status=direct_damage_0028fb88(s,p,10,0);
+                if(status)return status;
+            }else{
+                const unsigned hp=half(p+0x54a);
+                put_half(p+0x54a,(uint16_t)(hp>10?hp-10:0));
+            }
             p[0x2f4]=1;
             p[0x2f5]=4;
             p[0x2f6]=2;
