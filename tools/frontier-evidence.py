@@ -29,10 +29,83 @@ def load_upstream(root, pin):
     symbols = {name: int(value, 16) for name, value in re.findall(
         r'^\s*(\S+)\s*=\s*0x([0-9a-fA-F]+)\s*;', symbols_bytes.decode(), re.M)}
     blobs = {}
-    for record in git(root, 'ls-tree', '-r', '-z', commit, '--', 'src').split(b'\0'):
+    for record in git(root, 'ls-tree', '-r', '-z', commit, '--', 'src', 'compile_config.json').split(b'\0'):
         if record:
             info, path = record.split(b'\t', 1)
-            blobs[path.decode()] = info.decode().split()[2]
+            mode, kind, blob = info.decode().split()
+            # A symlink/submodule is not a readable translation-unit blob.
+            if kind == 'blob' and mode in ('100644', '100755'):
+                blobs[path.decode()] = blob
+    config_bytes = git(root, 'show', commit + ':compile_config.json') if 'compile_config.json' in blobs else None
+    config = json.loads(config_bytes) if config_bytes is not None else None
+    if config_bytes is not None and not isinstance(config, dict):
+        raise ValueError('pinned compile_config.json must be an object')
+    extensions = ('.c', '.cc', '.cpp', '.cxx')
+
+    def source_path(value):
+        if not isinstance(value, str) or '\\' in value or '..' in value.split('/'):
+            return None
+        while value.startswith('./'):
+            value = value[2:]
+        return value if value.startswith('src/') and value.endswith(extensions) else None
+
+    declared = set()
+    by_name, by_address = {}, {}
+    if config is not None:
+        for entry in config.get('compile_units', []):
+            path = source_path(entry.get('path') if isinstance(entry, dict) else entry)
+            if path:
+                declared.add(path)
+        for entry in config.get('carved_funcs', []):
+            if not isinstance(entry, dict) or 'tu' not in entry:
+                continue
+            address = entry.get('vaddr')
+            if address is not None:
+                try:
+                    address = int(address, 0) if isinstance(address, str) else int(address)
+                except (ValueError, TypeError):
+                    raise ValueError('invalid carved function address in pinned compile config')
+            mapping = (source_path(entry['tu']), address)
+            if entry.get('name'):
+                by_name.setdefault(entry['name'], []).append(mapping)
+            if address is not None:
+                by_address.setdefault(address, []).append(mapping)
+
+    unit_paths = {}
+    for path in blobs:
+        if source_path(path):
+            unit_paths.setdefault(path.rsplit('.', 1)[0], []).append(path)
+    for paths in unit_paths.values():
+        paths.sort()
+
+    def resolve(unit, name, start):
+        if config is None:
+            path = unit + '.c'
+            return ([path] if path in blobs and path.startswith('src/') else []), 'legacy-unit-dot-c'
+        # An explicit carved TU is authoritative: never silently fall back to
+        # a same-named file if its configured target/address is missing or stale.
+        mapped = by_name.get(name)
+        if mapped is not None and any(address is not None and address != start for _, address in mapped):
+            return [], 'configured-address-conflict'
+        reason = 'carved_funcs.name'
+        if mapped is None:
+            mapped = by_address.get(start)
+            reason = 'carved_funcs.vaddr'
+        if mapped is not None:
+            paths = sorted({path for path, _ in mapped if path})
+            if any(path is None or path not in blobs for path, _ in mapped):
+                return paths, 'configured-tu-missing-or-invalid'
+            return paths, reason if len(paths) == 1 else 'ambiguous-configured-tu'
+        # compile_units supplies compiler overrides, not an exclusive source
+        # list. It must not choose between ambiguous .c/.cc/.cpp siblings.
+        # Report units normally omit the extension; require one exact tree
+        # stem, unless the report already supplies the complete source path.
+        if source_path(unit) and unit in blobs:
+            return [unit], 'report-unit-path'
+        paths = unit_paths.get(unit, [])
+        return paths, ('compile_units.path' if paths and paths[0] in declared else 'pinned-unit-stem') if len(paths) == 1 else (
+            'ambiguous-unit-tu' if paths else 'unit-tu-missing')
+
     functions = []
     for unit in report['units']:
         for function in unit.get('functions', []):
@@ -48,16 +121,22 @@ def load_upstream(root, pin):
             size = int(function.get('size', 0))
             if size <= 0:
                 continue
-            source = unit['name'] + '.c'
-            readable = source in blobs and source.startswith('src/')
+            candidates, resolution = resolve(unit['name'], name, start)
+            resolved = len(candidates) == 1 and resolution not in (
+                'configured-tu-missing-or-invalid', 'configured-address-conflict')
+            source = candidates[0] if resolved else None
             functions.append(dict(unit=unit['name'], name=name, start=start, end=start + size,
                                   size=size, address_provenance=provenance,
-                                  readable_c=readable, source_path=source if readable else None,
-                                  source_blob=blobs.get(source) if readable else None,
+                                  readable_c=resolved, source_path=source,
+                                  source_blob=blobs.get(source) if source else None,
+                                  source_candidates=candidates, source_resolution=resolution,
                                   upstream_complete=unit.get('metadata', {}).get('complete'),
                                   upstream_fuzzy_match_percent=function.get('fuzzy_match_percent')))
     return functions, dict(commit=commit, report_sha256=hashlib.sha256(report_bytes).hexdigest(),
-                           symbols_sha256=hashlib.sha256(symbols_bytes).hexdigest())
+                           symbols_sha256=hashlib.sha256(symbols_bytes).hexdigest(),
+                           compile_config_sha256=hashlib.sha256(config_bytes).hexdigest() if config_bytes is not None else None,
+                           compile_config_blob=blobs.get('compile_config.json'),
+                           source_lookup='pinned-compile-config-and-git-tree' if config is not None else 'legacy-unit-dot-c')
 
 
 def locate(functions, address):

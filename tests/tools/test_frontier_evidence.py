@@ -22,6 +22,8 @@ class FrontierEvidenceTests(unittest.TestCase):
         (self.root / 'src/host.c').write_text(
             'static int helper_00100000(void) { return 0; }\n'
             'int other(void) { /* ORIGINAL_GAME_SENTINEL */ return fail(0x100010); }\n')
+        self.config = None
+        self.source_blobs = {'src/cod/00100000.c': b'int func_00100000(void) { return 42; }'}
         self.report = {'units': [
             {'name': 'src/cod/00100000', 'metadata': {'complete': True}, 'functions': [
                 {'name': 'func_00100000', 'size': '32', 'address': '0', 'fuzzy_match_percent': 100}]},
@@ -32,13 +34,17 @@ class FrontierEvidenceTests(unittest.TestCase):
         if args[0] == 'rev-parse':
             return b'0123456789abcdef\n'
         if args[0] == 'ls-tree':
-            return b'100644 blob deadbeef\tsrc/cod/00100000.c\0'
+            paths=list(self.source_blobs)+( ['compile_config.json'] if self.config is not None else [])
+            return b''.join(('100644 blob deadbeef\t'+path+'\0').encode() for path in paths)
         if args[-1].endswith('progress/report.json'):
             return json.dumps(self.report).encode()
         if args[-1].endswith('config/symbol_addrs.txt'):
             return b'func_00100000 = 0x00100000; // type:func\nfunc_00110000 = 0x00110000;\n'
-        if args[-1].endswith('src/cod/00100000.c'):
-            return b'int func_00100000(void) { return 42; }'
+        if args[-1].endswith('compile_config.json'):
+            return json.dumps(self.config).encode()
+        path=args[-1].split(':',1)[-1]
+        if path in self.source_blobs:
+            return self.source_blobs[path]
         self.fail(args)
 
     def build(self, addresses, log=None):
@@ -171,6 +177,88 @@ class FrontierEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             TOOL.local_function_range(TOOL.CONTEXT.Elf(image), 0x100000, 0x100040)
 
+
+    def test_pinned_tree_cc_and_cpp_units_are_resolved(self):
+        for extension in ['.cc','.cpp']:
+            self.config={'compile_units':[{'path':'src/cod/00100000'+extension}]}
+            self.source_blobs={'src/cod/00100000'+extension:b'int func_00100000(void) { return 42; }'}
+            item=self.build([0x100000])['addresses'][0]['containing_functions'][0]
+            self.assertEqual(item['source_path'],'src/cod/00100000'+extension)
+            self.assertTrue(item['readable_c']);self.assertTrue(item['c_definition_found'])
+    def test_explicit_carved_aggregate_does_not_depend_on_unit_filename(self):
+        self.report['units'][0]['name']='asm/cod/part123'
+        self.config={'carved_funcs':[dict(name='func_00100000',vaddr='0x100000',tu='src/cod/aggregate.cpp')]}
+        self.source_blobs={'src/cod/aggregate.cpp':b'int func_00100000(void) { return 42; }'}
+        result=self.build([0x100010]);item=result['addresses'][0]['containing_functions'][0]
+        self.assertEqual(item['source_path'],'src/cod/aggregate.cpp');self.assertEqual(item['source_resolution'],'carved_funcs.name')
+        self.assertTrue(item['readable_c']);self.assertIsNotNone(result['upstream']['compile_config_sha256'])
+    def test_carved_address_mapping_still_requires_the_named_body(self):
+        self.config={'carved_funcs':[dict(name='alias',vaddr='0x100000',tu='src/cod/aggregate.cc')]}
+        self.source_blobs={'src/cod/aggregate.cc':b'int alias(void) { return 42; }'}
+        item=self.build([0x100000])['addresses'][0]['containing_functions'][0]
+        self.assertEqual(item['source_path'],'src/cod/aggregate.cc');self.assertFalse(item['readable_c'])
+        self.assertEqual(item['source_resolution'],'carved_funcs.vaddr')
+    def test_compiler_override_cannot_resolve_same_stem_ambiguity(self):
+        self.config={'compile_units':[{'path':'src/cod/00100000.cc'}]}
+        self.source_blobs['src/cod/00100000.cc']=b'int func_00100000(void) { return 42; }'
+        item=self.build([0x100000])['addresses'][0]['containing_functions'][0]
+        self.assertIsNone(item['source_path']);self.assertFalse(item['readable_c'])
+        self.assertEqual(item['source_resolution'],'ambiguous-unit-tu');self.assertEqual(len(item['source_candidates']),2)
+    def test_ambiguous_carved_config_cannot_promote_either_body(self):
+        self.config={'carved_funcs':[dict(name='func_00100000',vaddr='0x100000',tu=p) for p in ['src/cod/a.cc','src/cod/b.cpp']]}
+        self.source_blobs={p:b'int func_00100000(void) { return 42; }' for p in ['src/cod/a.cc','src/cod/b.cpp']}
+        item=self.build([0x100000])['addresses'][0]['containing_functions'][0]
+        self.assertEqual(item['source_resolution'],'ambiguous-configured-tu');self.assertIsNone(item['source_path']);self.assertFalse(item['readable_c'])
+    def test_explicit_missing_or_invalid_tu_does_not_fall_back(self):
+        for path in ['src/missing.cc','../src/cod/00100000.c','src/cod/../00100000.c','C:/outside.c']:
+            self.config={'carved_funcs':[dict(name='func_00100000',vaddr='0x100000',tu=path)]}
+            item=self.build([0x100000])['addresses'][0]['containing_functions'][0]
+            self.assertIsNone(item['source_path']);self.assertFalse(item['readable_c'])
+            self.assertEqual(item['source_resolution'],'configured-tu-missing-or-invalid')
+    def test_configured_symbol_address_conflict_rejected(self):
+        self.config={'carved_funcs':[dict(name='func_00100000',vaddr='0x200000',tu='src/cod/00100000.c')]}
+        item=self.build([0x100000])['addresses'][0]['containing_functions'][0]
+        self.assertIsNone(item['source_path']);self.assertEqual(item['source_resolution'],'configured-address-conflict')
+    def test_mapped_cc_include_asm_is_not_a_readable_definition(self):
+        self.config={};self.source_blobs={'src/cod/00100000.cc':b'INCLUDE_ASM("asm", func_00100000);'}
+        item=self.build([0x100000])['addresses'][0]['containing_functions'][0]
+        self.assertEqual(item['source_path'],'src/cod/00100000.cc');self.assertTrue(item['include_asm_reference'])
+        self.assertFalse(item['c_definition_found']);self.assertFalse(item['readable_c'])
+    def test_no_config_retains_legacy_dot_c_resolution(self):
+        self.source_blobs={'src/cod/00100000.cc':b'int func_00100000(void) { return 42; }'}
+        item=self.build([0x100000])['addresses'][0]['containing_functions'][0]
+        self.assertIsNone(item['source_path']);self.assertFalse(item['readable_c']);self.assertEqual(item['source_resolution'],'legacy-unit-dot-c')
+    def test_full_report_path_disambiguates_source_extensions(self):
+        self.config={};self.source_blobs['src/cod/00100000.cc']=self.source_blobs['src/cod/00100000.c'];self.report['units'][0]['name']='src/cod/00100000.cc'
+        item=self.build([0x100000])['addresses'][0]['containing_functions'][0]
+        self.assertEqual(item['source_path'],'src/cod/00100000.cc');self.assertTrue(item['readable_c'])
+    def test_symlink_tree_record_is_not_readable_tu(self):
+        original=self.git
+        def linked(root,*args):
+            if args[0]=='ls-tree':return b'120000 blob deadbeef\tsrc/cod/00100000.c\0'
+            return original(root,*args)
+        with patch.object(TOOL,'git',linked):
+            functions,_=TOOL.load_upstream(self.root,'pin')
+        self.assertFalse(functions[0]['readable_c']);self.assertIsNone(functions[0]['source_path'])
+
+    def test_git_reads_use_resolved_commit_not_mutable_pin_or_checkout(self):
+        self.config={'carved_funcs':[dict(name='func_00100000',vaddr='0x100000',tu='src/cod/aggregate.cc')]}
+        self.source_blobs={'src/cod/aggregate.cc':b'int func_00100000(void) { return 42; }'}
+        (self.root/'compile_config.json').write_text('{"carved_funcs":[]}')
+        calls=[];original=self.git
+        def pinned(root,*args):
+            calls.append(args);return original(root,*args)
+        with patch.object(TOOL,'git',pinned):result=TOOL.build(self.root,self.root,self.root,'moving-branch',[0x100000])
+        self.assertTrue(result['addresses'][0]['containing_functions'][0]['readable_c'])
+        self.assertTrue(all(args[1].startswith('0123456789abcdef:') for args in calls if args[0]=='show'))
+        self.assertTrue(all(args[3]=='0123456789abcdef' for args in calls if args[0]=='ls-tree'))
+    def test_invalid_present_compile_config_is_not_absent_config_fallback(self):
+        self.config={};original=self.git
+        def invalid(root,*args):
+            if args[0]=='show' and args[-1].endswith('compile_config.json'):return b'null'
+            return original(root,*args)
+        with patch.object(TOOL,'git',invalid):
+            with self.assertRaisesRegex(ValueError,'must be an object'):TOOL.load_upstream(self.root,'pin')
 
 if __name__ == '__main__':
     unittest.main()
