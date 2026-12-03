@@ -57,6 +57,14 @@ acceptance, image comparison or proof that future replay timing will match.
 Use the existing readback/actual-Present receipt verifier for final acceptance.
 
 
+### Check a draw-skip interval
+
+With `--skip-draw-ticks FIRST END`, the replay tool checks the recorded CPU
+states in the half-open interval before starting Direct3D. For example, a
+transition at tick 11040 permits an end of 11040 and rejects an interval
+that would skip tick 11040. The device also checks scene readiness and pending
+displays at runtime.
+
 ### Require a world layer
 
 A scene Present alone can contain only UI. Use `--require-world` when planning

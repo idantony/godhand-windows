@@ -970,6 +970,29 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
     app.frame_building=false;return GH_ID_OK;
     }catch(const std::bad_alloc&){return GH_ID_MEMORY;}
 }
+static void write_native_enemy_observation(const NativeApp &app)
+{
+    const char *setting=std::getenv("GODHAND_TRACE_NATIVE_ENEMIES");
+    if(!setting||std::strcmp(setting,"1"))return;
+    const auto emit=[](void *context,const gh_native_enemy_observation *row){
+        const auto &app=*static_cast<const NativeApp *>(context);
+        std::fprintf(stderr,"NATIVE_ENEMY_STATE {\"tick\":%llu,\"room\":%u,\"room_epoch\":%llu,"
+            "\"handle\":%u,\"kind\":%u,\"dependency\":%u,\"stamp\":%u,\"hp\":%u,"
+            "\"state\":[%u,%u,%u],\"position_bits\":[%u,%u,%u]}\n",
+            (unsigned long long)app.snapshot.ticks,(unsigned)app.snapshot.current_room,
+            (unsigned long long)row->room_epoch,row->handle,row->kind,row->dependency,
+            (unsigned)row->stamp,(unsigned)row->hp,(unsigned)row->state[0],
+            (unsigned)row->state[1],(unsigned)row->state[2],row->position_bits[0],
+            row->position_bits[1],row->position_bits[2]);
+    };
+    uint64_t epoch=0;size_t count=0;
+    const auto status=gh_startup_host_observe_enemies(app.host,emit,
+        const_cast<NativeApp *>(&app),&epoch,&count);
+    std::fprintf(stderr,"NATIVE_ENEMY_ROSTER {\"tick\":%llu,\"room\":%u,\"room_epoch\":%llu,"
+        "\"count\":%llu,\"status\":%u}\n",(unsigned long long)app.snapshot.ticks,
+        (unsigned)app.snapshot.current_room,(unsigned long long)epoch,(unsigned long long)count,(unsigned)status);
+}
+
 static void write_native_input_trace(const NativeApp &app, const gh_native_input_snapshot &input,
                                      bool synthetic_input)
 {
@@ -1614,6 +1637,7 @@ static int run_native_application(int argc,char **argv)
             if(qa_confirm)qa_peripheral.trace_input(app.snapshot.ticks,input);
 #endif
             if(trace_native_input)write_native_input_trace(app,input,synthetic_input);
+            write_native_enemy_observation(app);
 #ifdef GH_NATIVE_STARTUP_QA
             if(qa_raw_tape_path)qa_trace_native_state(app.host,app.snapshot,input);
 #endif

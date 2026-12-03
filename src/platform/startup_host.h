@@ -1,5 +1,6 @@
 #ifndef GH_STARTUP_HOST_H
 #define GH_STARTUP_HOST_H
+#include "native_enemy_observation.h"
 #include "audio_startup.h"
 #include "display_field.h"
 #include "task_threads.h"
@@ -244,6 +245,8 @@ gh_host_error gh_startup_host_read_scene_wrap_row(gh_startup_host *,uint32_t pix
  * original reset lifecycle explicitly polls peripherals, not every frame. */
 gh_host_error gh_startup_host_set_peripheral_input(gh_startup_host *,gh_input_poll_source,void *);
 gh_host_error gh_startup_host_set_input(gh_startup_host *,const gh_native_input_snapshot *);
+gh_host_error gh_startup_host_observe_enemies(gh_startup_host *,
+ gh_native_enemy_observer,void *,uint64_t *,size_t *);
 #ifdef GH_NATIVE_STARTUP_QA
 /* Explicit pre-tick opt-in for the controlled R105 exit replay. */
 gh_host_error gh_startup_host_qa_enable_r105_exit_fixture(gh_startup_host *);

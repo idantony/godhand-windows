@@ -99,6 +99,7 @@ struct gh_game_services {
  gh_task_record32 scenario_records[16];gh_task_manager scenario;gh_task_threads *scenario_threads;
  uint8_t scenario_scalar[0x114]; /*canonical5FEB00scalarspan;managerhasitsowntypedowner*/
  gh_room_state room_state;gh_room_pack room_pack;gh_room_pools pools;gh_game_pl_camera camera;
+ uint64_t observation_room_epoch; /*host diagnostic identity, not game state*/
  gh_room_module module;gh_collision_pairs collision_pairs;unsigned case3_stage;int sound_load_started;
  uint8_t case3_reloaded_player;
  unsigned saved_item_slot;
@@ -6366,6 +6367,7 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
  gh_bundle bundle;gh_bundle_error be=gh_game_room_pack_bundle(&s->room_pack,&bundle);if(be)return fail(s,GH_SERVICES_ASSET,0x31ccf0,be);
  gh_room_pool_status rp=gh_game_room_pools_initialize_002a5d80(&s->pools,&bundle,s->b.assets->heap);
  if(rp)return fail(s,GH_SERVICES_ASSET,s->pools.failed_entry?s->pools.failed_entry:0x2a5d80,rp);
+ ++s->observation_room_epoch;
  s->case3_stage=1;
  }
  /* Cursor survives a returned frontier. Earlier file waits and destructive
@@ -9634,6 +9636,8 @@ gh_game_services_status gh_game_services_update_diagnostic(const gh_game_service
   }
  }return GH_SERVICES_OK;
 }
+#include "game_services_observation.inc"
+
 gh_game_services_status gh_game_services_get_scene_view(gh_game_services*s,gh_game_services_scene_view*out){
  if(!s||!out)return GH_SERVICES_ARGUMENT;
  *out=(gh_game_services_scene_view){.root=&s->b,.prepare=&s->prepare,.scenario=&s->scenario,

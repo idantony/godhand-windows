@@ -1,0 +1,46 @@
+#include "game_services.h"
+#include "game_enemy_ems.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define C(x) do{if(!(x)){fprintf(stderr,"FAIL %d %s\n",__LINE__,#x);exit(1);}}while(0)
+struct gh_game_services {gh_room_pools pools;gh_enemy_ems *enemies;uint64_t observation_room_epoch;};
+static gh_game_title_player actor;
+static uint32_t expected_handle=17;
+static unsigned lookups,emits;
+static int fail_lookup;
+gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *owner,uint32_t handle,gh_enemy_ems_live *out)
+{
+ C(owner==(gh_enemy_ems*)1);++lookups;*out=(gh_enemy_ems_live){0};
+ if(fail_lookup||handle!=expected_handle)return GH_PLACE_BUSY;
+ out->actor=&actor;return GH_PLACE_OK;
+}
+#include "../../src/platform/game_services_observation.inc"
+static gh_native_enemy_observation last;
+static void receive(void *context,const gh_native_enemy_observation *row)
+{C(context==&last);last=*row;++emits;}
+int main(void)
+{
+ uint8_t bytes[0x642]={0},before[sizeof bytes];float position[3]={1,2,3};
+ actor.view=(gh_title_player_view){.bytes=bytes,.size=sizeof bytes,.alias_f0=(uint8_t*)position};
+ bytes[0x2fe]=2;bytes[0x2ff]=2;bytes[0x564]=0x0a;bytes[0x565]=2;
+ bytes[0x54a]=74;bytes[0x640]=5;bytes[0x2f4]=1;memcpy(before,bytes,sizeof bytes);
+ gh_room_object_binding binding={.object=&actor,.owner=(void*)7,.kind=GH_ROOM_OBJECT_ENEMY,.handle=17};
+ gh_game_services s={.pools={.objects=&binding,.object_slots=1},.enemies=(gh_enemy_ems*)1,.observation_room_epoch=3};
+ uint64_t epoch;size_t count;
+ C(gh_game_services_observe_enemies(&s,receive,&last,&epoch,&count)==GH_SERVICES_OK);
+ C(!lookups&&!emits&&!count&&epoch==3); /* uninitialized pool never scanned */
+ s.pools.initialized=1;
+ C(!gh_game_services_observe_enemies(&s,receive,&last,&epoch,&count));
+ C(count==1&&emits==1&&last.hp==74&&last.handle==17&&last.room_epoch==3&&last.dependency==0x20a);
+ C(!memcmp(before,bytes,sizeof bytes)&&!memcmp(last.position_bits,position,12));
+ fail_lookup=1;binding.object=(void*)1;
+ C(!gh_game_services_observe_enemies(&s,receive,&last,&epoch,&count)&&!count&&emits==1); /* poison stale binding is never read */
+ fail_lookup=0;binding.object=&actor;binding.handle=18;expected_handle=18;bytes[0x54a]=71;
+ C(!gh_game_services_observe_enemies(&s,receive,&last,&epoch,&count)&&last.handle==18&&last.hp==71); /* same physical actor, new handle */
+ s.observation_room_epoch=4;binding.handle=17;expected_handle=17;
+ C(!gh_game_services_observe_enemies(&s,receive,&last,&epoch,&count)&&last.room_epoch==4&&last.handle==17);
+ actor.view.size=0x641;C(!gh_game_services_observe_enemies(&s,receive,&last,&epoch,&count)&&!count);
+ C(gh_game_services_observe_enemies(NULL,receive,&last,&epoch,&count)==GH_SERVICES_ARGUMENT);
+ puts("game-services-observation PASS");return 0;
+}

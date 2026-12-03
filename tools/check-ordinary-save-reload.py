@@ -568,9 +568,10 @@ def validate_run(process_path, receipt_path, profile, close_tick, reference=None
             profile.absolute() == resource / "saves" / "slot0", "ordinary default resource/profile path mismatch")
     environment = process.get("environment_overrides")
     require(isinstance(environment, dict) and environment.get("GODHAND_TRACE_NATIVE_INPUT") == "1" and
-            set(environment) <= ({"GODHAND_TRACE_NATIVE_INPUT", "GODHAND_TEST_VOLUME_PERCENT"} |
+            set(environment) <= ({"GODHAND_TRACE_NATIVE_INPUT", "GODHAND_TEST_VOLUME_PERCENT", "GODHAND_TRACE_NATIVE_ENEMIES"} |
                                  ({"GODHAND_WINDOW_CAPTURE_DIR"} if capture_dir is not None else set())) and
-            environment.get("GODHAND_TEST_VOLUME_PERCENT") in (None, "10"),
+            environment.get("GODHAND_TEST_VOLUME_PERCENT") in (None, "10") and
+            environment.get("GODHAND_TRACE_NATIVE_ENEMIES") in (None, "1"),
             "ordinary receipt has unknown/missing environment overrides")
     require(run["before"] == run["after"], "portable save profile changed during run")
     profile_fact = check_unchanged_directory(profile, run["after"],

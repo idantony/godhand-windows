@@ -539,6 +539,15 @@ class OrdinarySingleRunTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "protected user profile changed"):
             self.validate(preservation=snapshot)
 
+    def test_read_only_enemy_observer_is_explicit_and_does_not_relax_other_checks(self):
+        self.process["environment_overrides"]["GODHAND_TRACE_NATIVE_ENEMIES"] = "1"
+        self.sync("read")
+        self.validate()
+        self.process["environment_overrides"]["GODHAND_TRACE_NATIVE_ENEMIES"] = "yes"
+        self.sync("read")
+        with self.assertRaisesRegex(ValueError, "environment"):
+            self.validate()
+
     def test_test_volume_requires_actual_readback_not_an_environment_claim(self):
         self.process["environment_overrides"]["GODHAND_TEST_VOLUME_PERCENT"] = "10"
         self.sync("read")

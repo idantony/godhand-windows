@@ -1,5 +1,6 @@
 #ifndef GH_GAME_SERVICES_H
 #define GH_GAME_SERVICES_H
+#include "native_enemy_observation.h"
 #include "../core/game_scene_at_step.h"
 #include "../core/game_start.h"
 #include "../core/game_init.h"
@@ -261,6 +262,9 @@ gh_game_services_status gh_game_services_state1(gh_game_services *);
 gh_game_services_status gh_game_services_state2(gh_game_services *);
 gh_game_services_status gh_game_services_state3(gh_game_services *);
 void gh_game_services_inspect(const gh_game_services *,gh_game_services_snapshot *);
+/* Owner-thread caller; does not retain actor pointers or mutate game state. */
+gh_game_services_status gh_game_services_observe_enemies(gh_game_services *,
+ gh_native_enemy_observer,void *,uint64_t *room_epoch,size_t *count);
 uint32_t gh_game_services_frontier(const gh_game_services *);
 int gh_game_services_detail(const gh_game_services *);
 /* NULL leavesexistingmainELF/driver resolver incharge; r020.rel explicitly

@@ -2888,6 +2888,16 @@ gh_host_error gh_startup_host_set_peripheral_input(gh_startup_host *h,gh_input_p
  if(!h||!on_owner(h)||h->phase!=GH_HOST_RUNNING||h->ticks)return GH_HOST_ARGUMENT;
  h->peripheral_input=(gh_peripheral_input){source,context,0};return GH_HOST_OK;
 }
+gh_host_error gh_startup_host_observe_enemies(gh_startup_host*h,
+ gh_native_enemy_observer emit,void*context,uint64_t*epoch,size_t*count)
+{
+ if(!h||!emit||!epoch||!count)return GH_HOST_ARGUMENT;
+ if(!on_owner(h))return GH_HOST_THREADS;
+ *epoch=0;*count=0;
+ if(h->phase!=GH_HOST_RUNNING||!h->services)return GH_HOST_OK;
+ return gh_game_services_observe_enemies(h->services,emit,context,epoch,count)?GH_HOST_ASSET:GH_HOST_OK;
+}
+
 gh_host_error gh_startup_host_set_input(gh_startup_host *h,const gh_native_input_snapshot *input)
 {
     if(!h || !input || h->phase!=GH_HOST_RUNNING)return GH_HOST_ARGUMENT;

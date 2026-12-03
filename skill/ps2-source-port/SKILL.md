@@ -326,6 +326,10 @@ also includes UI-only frames.
 
 For a bounded window check that omits intermediate drawing, preserve the
 verified startup pacing and compare the original input and state records.
+Before launching the device, check the proposed interval against the CPU
+recording for title screens and room transitions. End the interval before
+any transition the renderer requires. Keep the device check for pending
+displays that the CPU trace cannot observe.
 Count omitted frames separately from successful window presents. Resume at a
 frame with verified display-history requirements, then read back the presented
 target frame. Report missing renderer history as an incomplete capture.
