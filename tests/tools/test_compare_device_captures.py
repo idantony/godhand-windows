@@ -341,5 +341,12 @@ class CompareDeviceCaptureTests(unittest.TestCase):
         path=self.candidate/'screen.scene-811.rgba.world.rgba';raw=bytearray(path.read_bytes());raw[0]^=1;path.write_bytes(raw)
         self.reject()
 
+    def test_in_memory_comparison_retains_bounded_incremental_chunks(self):
+        sizes=[];original=self.tool.watch.Comparison.feed
+        def tracked(comparison,data):
+            sizes.append(len(data));return original(comparison,data)
+        with patch.object(self.tool.watch.Comparison,'feed',tracked):self.compare()
+        self.assertGreater(len(sizes),1);self.assertLessEqual(max(sizes),64*1024)
+
 if __name__ == "__main__":
     unittest.main()

@@ -119,7 +119,13 @@ def compare(baseline_dir, candidate_dir):
         require(left_counts == right_counts and left["scene_frames_presented"] == right["scene_frames_presented"],
                 "full replay presentation counters differ")
     comparison = watch.Comparison(left_rows)
-    comparison.feed(right_reader.trace_bytes)
+    content = right_reader.trace_bytes
+    # The incremental checker slices its pending buffer per line. Bound that
+    # buffer even when the verified recording is already fully in memory.
+    for offset in range(0,len(content),64*1024):
+        comparison.feed(content[offset:offset+64*1024])
+        if comparison.outcome:
+            break
     match = comparison.report(final=True)
     pairs = left["raw_samples"]
     require(match["status"] == "matched" and match["matched"] == {"raw": pairs, "state": pairs},
