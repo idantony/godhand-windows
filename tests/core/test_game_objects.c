@@ -37,6 +37,15 @@ static void load_el00(void *context,int32_t kind){
  test->returned=1;
 }
 
+typedef struct {int hold,fail;unsigned probes;} source_hold;
+static gh_object_status source_probe(void *context,const void *source,size_t bytes,int *borrowed){
+ source_hold *hold=context;CHECK(source&&bytes);++hold->probes;
+ if(hold->fail)return GH_OBJECT_BUSY;
+ *borrowed=hold->hold;return GH_OBJECT_OK;
+}
+static gh_object_status release_slot(void *context,int32_t slot,uint32_t *frontier){
+ (void)context;CHECK(slot==-1||slot==17);*frontier=0;return GH_OBJECT_OK;
+}
 static void verify_live_update(gh_disc *disc){
  gh_stage_slots slots={0};
  gh_heap *heap;
@@ -73,7 +82,26 @@ static void verify_live_update(gh_disc *disc){
  CHECK(!gh_game_objects_find(test.objects,0x600,&view)&&view.state==2&&view.bytes==bytes&&test.sound_calls==2);
  for(unsigned i=0;i<4&&!test.returned;i++)CHECK(!gh_tasks_run_matching_002d52a0(&manager).status);
  CHECK(test.returned&&!test.result&&!test.frontier&&test.view.state==3&&test.view.use_count==1&&test.view.bytes==bytes);
- CHECK(!gh_game_objects_release_reference_001ff0b0(test.objects,0x600));
+ gh_object_source_witness witness={0};
+ CHECK(!gh_game_objects_capture_source(test.objects,0x600,bytes,view.file_extent,&witness));
+ CHECK(!gh_game_objects_validate_source(test.objects,&witness,bytes,view.file_extent));
+ source_hold hold={.hold=1,.fail=1};
+ gh_game_objects_bind_source_borrower(test.objects,source_probe,&hold);
+ const size_t held_bytes=gh_heap_used(heap);CHECK(held_bytes);
+ CHECK(gh_game_objects_release_nonpinned_001fef30(test.objects,release_slot,NULL,&frontier)==GH_OBJECT_BUSY);
+ CHECK(gh_heap_used(heap)==held_bytes&&!gh_game_objects_validate_source(test.objects,&witness,bytes,witness.size));
+ hold.fail=0;
+ CHECK(!gh_game_objects_release_nonpinned_001fef30(test.objects,release_slot,NULL,&frontier));
+ CHECK(gh_game_objects_find(test.objects,0x600,&view)==GH_OBJECT_MISSING&&gh_heap_used(heap)==held_bytes);
+ CHECK(!gh_game_objects_validate_source(test.objects,&witness,bytes,witness.size));
+ gh_object_source_witness forged=witness;forged.size++;
+ CHECK(gh_game_objects_validate_source(test.objects,&forged,bytes,1)==GH_OBJECT_MISSING);
+ CHECK(!gh_game_objects_update_bound_001fe748(test.objects,&test.bindings,&frontier)&&gh_heap_used(heap)==held_bytes);
+ hold.hold=0;
+ CHECK(!gh_game_objects_update_bound_001fe748(test.objects,&test.bindings,&frontier)&&!gh_heap_used(heap));
+ CHECK(gh_game_objects_validate_source(test.objects,&witness,bytes,1)==GH_OBJECT_MISSING);
+ CHECK(!gh_game_objects_update_bound_001fe748(test.objects,&test.bindings,&frontier)&&!gh_heap_used(heap));
+
  CHECK(!gh_task_threads_destroy(threads));
  gh_game_objects_destroy(test.objects);
  CHECK(!gh_heap_used(heap)&&!gh_heap_destroy(heap));

@@ -1,8 +1,10 @@
 #include "game_objects.h"
 #include <stdlib.h>
 #include <string.h>
-typedef struct {gh_r207_allocation allocation;size_t bytes;} gh_object_deferred_source;
+#include <stdatomic.h>
+typedef struct {gh_r207_allocation allocation;size_t bytes,view_bytes;uint64_t generation;uint32_t kind;} gh_object_deferred_source;
 struct gh_game_objects {
+ uint64_t identity,generation[80],next_generation;
  gh_object_source_borrowed source_borrowed;
  void *source_borrowed_context;
  gh_object_deferred_source deferred[32];
@@ -21,9 +23,20 @@ static int valid(const gh_game_objects *s,unsigned i){const uint8_t *p=s->slots-
 }
 static int find(const gh_game_objects *s,uint32_t kind){for(uint32_t n=s->slots->count;n;n--)if(valid(s,n-1)&&u32(s->slots->records+(size_t)(n-1)*0x5c+0x20)==kind)return (int)(n-1);return -1;}
 static uint32_t file_kind(uint32_t kind){uint32_t prefix=kind&0xff00;return kind&&prefix!=0x500&&prefix<=0x600?kind|0x40000000:UINT32_MAX;}
+/* Native manager incarnations must not alias after allocator address reuse.
+ * Saturate instead of wrapping; this token never enters original game state. */
+static atomic_uint_fast64_t owner_sequence=ATOMIC_VAR_INIT(0);
+static uint64_t next_owner_identity(void){
+ uint_fast64_t old=atomic_load_explicit(&owner_sequence,memory_order_relaxed);
+ while(old<UINT64_MAX){
+  if(atomic_compare_exchange_weak_explicit(&owner_sequence,&old,old+1,memory_order_relaxed,memory_order_relaxed))return (uint64_t)old+1;
+ }
+ return 0;
+}
 gh_object_status gh_game_objects_create(gh_stage_slots *slots,int room,gh_game_objects **out){
  gh_game_objects *s;if(!slots||!out||(room!=0&&room!=1)||slots->configured)return GH_OBJECT_ARGUMENT;*out=NULL;
- s=calloc(1,sizeof(*s));if(!s)return GH_OBJECT_MEMORY;s->slots=slots;slots->records=&s->records[0][0];slots->count=room?32:80;
+ s=calloc(1,sizeof(*s));if(!s)return GH_OBJECT_MEMORY;
+ s->identity=next_owner_identity();if(!s->identity){free(s);return GH_OBJECT_CAPACITY;}s->slots=slots;slots->records=&s->records[0][0];slots->count=room?32:80;
  slots->bytes=(size_t)slots->count*0x5c;slots->heap_handle=NULL;slots->configured=1;*out=s;return GH_OBJECT_OK;
 }
 void gh_game_objects_bind_source_borrower(gh_game_objects *s,gh_object_source_borrowed probe,void *context)
@@ -50,7 +63,11 @@ static gh_object_status retire_source(gh_game_objects *s,unsigned i)
  for(unsigned pass=0;pass<2;++pass){
   for(unsigned slot=0;slot<sizeof(s->deferred)/sizeof(s->deferred[0]);++slot){
    if(s->deferred[slot].allocation.pointer)continue;
-   s->deferred[slot]=(gh_object_deferred_source){allocation,size};
+   s->deferred[slot]=(gh_object_deferred_source){
+    .allocation=allocation,.bytes=size,
+    .view_bytes=s->source[i].file_extent_known?s->source[i].file_extent:size,
+    .generation=s->generation[i],.kind=u32(s->records[i]+0x20)
+   };
    return GH_OBJECT_OK;
   }
   /* A full queue must collect eligible old leases before rejecting this
@@ -93,6 +110,7 @@ void gh_game_objects_destroy(gh_game_objects *s){if(!s)return;
 gh_object_status gh_game_objects_add_pinned_001fece0(gh_game_objects *s,uint32_t kind,const void *bytes,size_t size,int *original){
  int old,index=-1;uint8_t *p;
  if(original)*original=0;if(!manager_valid(s)||!bytes||!size)return GH_OBJECT_ARGUMENT;
+ if(s->next_generation==UINT64_MAX)return GH_OBJECT_CAPACITY;
  old=find(s,kind);if(old>=0){
   if(s->source[old].allocation.pointer)return GH_OBJECT_BUSY;
   gh_stage_slots one={s->slots->records+(size_t)old*0x5c,0x5c,1,NULL,1};
@@ -104,7 +122,7 @@ gh_object_status gh_game_objects_add_pinned_001fece0(gh_game_objects *s,uint32_t
  /*1FF470 order: useCount1; file-kind mapping; data; ID; file; state2.
   * Native+10 is an owner-local handle(index+1), never a truncated pointer.
   * A canonical1FF028 reset clears it, so stale borrowed views are inactive. */
- w32(p+4,1);w32(p+0x10,(uint32_t)index+1);s->source[index].bytes=bytes;s->source[index].size=size;s->source[index].file_extent=0;s->source[index].file_extent_known=0;
+ w32(p+4,1);w32(p+0x10,(uint32_t)index+1);s->generation[index]=++s->next_generation;s->source[index].bytes=bytes;s->source[index].size=size;s->source[index].file_extent=0;s->source[index].file_extent_known=0;
  w32(p+0x20,kind);w32(p+0xc,file_kind(kind));w32(p,2);w32(p+4,0xffffff9c);
  if(original)*original=1;return GH_OBJECT_OK;
 }
@@ -114,6 +132,11 @@ gh_object_status gh_game_objects_find(const gh_game_objects *s,uint32_t kind,gh_
  if(u32(p+0x10)!=(uint32_t)n+1)return GH_OBJECT_BOUNDS;
  out->bytes=s->source[n].bytes;out->size=s->source[n].size;out->kind=u32(p+0x20);out->state=u32(p);out->flags=u32(p+8);out->file_kind=u32(p+0xc);
  out->file_extent=s->source[n].file_extent;out->file_extent_known=s->source[n].file_extent_known;
+ out->source=(gh_object_source_witness){0};
+ if(out->state==2||out->state==3){
+  out->source=(gh_object_source_witness){s,s->source[n].bytes,
+      out->file_extent_known?out->file_extent:out->size,s->identity,s->generation[n],kind};
+ }
  uint32_t count=u32(p+4);out->use_count=count<=INT32_MAX?(int32_t)count:(int32_t)((int64_t)count-4294967296LL);return GH_OBJECT_OK;
 }
 gh_object_status gh_game_objects_register_startup(gh_game_objects *s,gh_game_assets *assets){
@@ -302,7 +325,9 @@ gh_object_status gh_game_objects_load_wait_001fe8a0(gh_object_resource_load*op,g
   char path[12];if(gh_game_object_path(kind,path)!=GH_GAME_OK)return resource_fail(f,0x307918,GH_OBJECT_UNSUPPORTED);
   size_t entry;gh_disc_entry file;if(gh_disc_find(b->dvd->disc,path,&entry)||gh_disc_entry_at(b->dvd->disc,entry,&file)||file.size>SIZE_MAX)return resource_fail(f,0x200cb0,GH_OBJECT_DISC);
   uint8_t*p=s->slots->records+(size_t)index*0x5c;
+  if(s->next_generation==UINT64_MAX)return GH_OBJECT_CAPACITY;
   uint32_t job=gh_dvd_read_alloc(b->dvd,path,&s->source[index].allocation,b->heap,0,0,0,0);if(!job)return resource_fail(f,0x200cb0,GH_OBJECT_DISC);
+  s->generation[index]=++s->next_generation;
   s->source[index].bytes=s->source[index].allocation.pointer;s->source[index].size=((size_t)file.size+2047)&~(size_t)2047;
   s->source[index].file_extent=(size_t)file.size;s->source[index].file_extent_known=1;s->source[index].heap=b->heap;s->source[index].dvd=b->dvd;s->source[index].job=job;
   w32(p+0x10,(uint32_t)index+1);w32(p+0x14,0);w32(p+0x1c,job);w32(p+0xc,file_kind(kind));w32(p,1);w32(p+8,u32(p+8)|1);w32(p+0x20,kind);
@@ -363,4 +388,42 @@ gh_object_status gh_game_objects_check_ready_001ff238(gh_game_objects*s,uint32_t
  if(f)*f=0;if(!manager_valid(s)||!b||!out)return GH_OBJECT_ARGUMENT;
  *out=0;int index=find(s,kind);if(index<0)return GH_OBJECT_MISSING;
  return check_ready_slot(s,(unsigned)index,s->slots->records+(size_t)index*0x5c,b,out,f);
+}
+
+static int source_contains(const uint8_t *base,size_t capacity,const void *member,size_t bytes){
+ uintptr_t a=(uintptr_t)base,b=(uintptr_t)member;
+ return base&&member&&bytes&&b>=a&&b-a<=capacity&&bytes<=capacity-(b-a);
+}
+gh_object_status gh_game_objects_capture_source(const gh_game_objects *s,uint32_t kind,
+ const void *member,size_t bytes,gh_object_source_witness *out){
+ if(!manager_valid(s)||!out)return GH_OBJECT_ARGUMENT;
+ *out=(gh_object_source_witness){0};int i=find(s,kind);
+ if(i<0)return GH_OBJECT_MISSING;
+ if(u32(s->records[i])!=2&&u32(s->records[i])!=3)return GH_OBJECT_NOT_READY;
+ size_t size=s->source[i].file_extent_known?s->source[i].file_extent:s->source[i].size;
+ if(!s->generation[i]||!source_contains(s->source[i].bytes,size,member,bytes))return GH_OBJECT_BOUNDS;
+ *out=(gh_object_source_witness){s,s->source[i].bytes,size,s->identity,s->generation[i],kind};
+ return GH_OBJECT_OK;
+}
+gh_object_status gh_game_objects_validate_source(const gh_game_objects *s,const gh_object_source_witness *w,
+ const void *member,size_t bytes){
+ if(!manager_valid(s)||!w||w->owner!=s||w->owner_identity!=s->identity||!w->generation||
+    !source_contains(w->bytes,w->size,member,bytes))return GH_OBJECT_ARGUMENT;
+ for(unsigned i=0;i<s->slots->count;i++){
+  size_t size=s->source[i].file_extent_known?s->source[i].file_extent:s->source[i].size;
+  if(s->generation[i]==w->generation&&s->source[i].bytes==w->bytes&&size==w->size&&
+     u32(s->records[i]+0x20)==w->kind){
+   size_t allocation_bytes=0;gh_r207_allocation a=s->source[i].allocation;
+   if(a.pointer&&(a.pointer!=w->bytes||gh_heap_allocation_bytes(a.owner,a,&allocation_bytes)||allocation_bytes<size))return GH_OBJECT_BUSY;
+   return GH_OBJECT_OK;
+  }
+ }
+ for(unsigned i=0;i<32;i++){
+  const gh_object_deferred_source *d=s->deferred+i;
+  if(d->generation!=w->generation||d->kind!=w->kind||d->allocation.pointer!=w->bytes||w->size!=d->view_bytes)continue;
+  size_t allocation_bytes=0;
+  if(gh_heap_allocation_bytes(d->allocation.owner,d->allocation,&allocation_bytes)||allocation_bytes<d->bytes)return GH_OBJECT_BUSY;
+  return GH_OBJECT_OK;
+ }
+ return GH_OBJECT_MISSING;
 }

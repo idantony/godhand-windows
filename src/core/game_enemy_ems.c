@@ -246,6 +246,7 @@ static gh_actor_motion_status enter_2ad(ems_entry *slot,const gh_enemy_ems_bindi
         .effect=bindings->effects_2ad
     };
     tail.effect.model=model;
+    tail.effect.source=scenery->init.source;
     status=gh_enemy2ad_init_tail_0028e320(&scenery->tail,&scenery->init,&entry->object.view,
         &entry->resource,&tail,owners->policy,&result);
     if(status||result!=1){

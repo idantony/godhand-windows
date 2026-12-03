@@ -7,8 +7,17 @@ extern "C" {
 typedef struct gh_game_objects gh_game_objects;
 typedef enum {GH_OBJECT_OK,GH_OBJECT_ARGUMENT,GH_OBJECT_MEMORY,GH_OBJECT_BOUNDS,
  GH_OBJECT_CAPACITY,GH_OBJECT_NOT_READY,GH_OBJECT_MISSING,GH_OBJECT_UNSUPPORTED,GH_OBJECT_DISC,GH_OBJECT_THREAD,GH_OBJECT_BUSY} gh_object_status;
+/* Read-only registration witness; not a new allocation or an owning ref.
+ * Manager must outlive its consumers. Registration epochs reject same-address
+ * slot reuse; deferred owned sources retain the original epoch until recycled. */
+typedef struct {const gh_game_objects *owner;const uint8_t *bytes;size_t size;
+ uint64_t owner_identity,generation;uint32_t kind;} gh_object_source_witness;
 typedef struct {const uint8_t *bytes;size_t size;uint32_t kind,state,flags,file_kind;int32_t use_count;
- size_t file_extent;uint8_t file_extent_known;} gh_object_view;
+ size_t file_extent;uint8_t file_extent_known;gh_object_source_witness source;} gh_object_view;
+gh_object_status gh_game_objects_capture_source(const gh_game_objects *,uint32_t kind,
+ const void *member,size_t bytes,gh_object_source_witness *);
+gh_object_status gh_game_objects_validate_source(const gh_game_objects *,const gh_object_source_witness *,
+ const void *member,size_t bytes);
 /* Actual1FF780(global80)/28FF80(room32) array bindings. Configures the existing
  * canonical stage slot manager; no shadow scalar records. Constructor does not
  * run1FE6C8: originalcase1 must still reset the shared manager. */

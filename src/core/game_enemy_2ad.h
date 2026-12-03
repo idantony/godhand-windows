@@ -32,6 +32,7 @@ typedef struct {
     gh_enemy_base_initialize base;
     const gh_title_player_view *actor;
     const gh_game_effects *effects_owner;
+    gh_object_source_witness source; /* Same registration-time holder incarnation. */
     const uint8_t *resource;
     uint32_t stage,frontier;
 } gh_enemy2ad_init;

@@ -4,6 +4,7 @@
 #include "game_scene_message_draw.h"
 #include <math.h>
 #include "game_actor_motion_ik.h"
+#include "game_actor_matrix.h"
 #include "game_camera_envelope.h"
 #include "game_enemy_2ad.h"
 #include "game_actor_model_trans.h"
@@ -149,6 +150,26 @@ int main(int argc,char **argv){
  C(!gh_stage_slots_reset(&root_slots,NULL)&&!gh_stage_slots_reset(&room_slots,NULL));
  C(!gh_game_objects_add_pinned_001fece0(room_objects,0x2ad,resource_data,resource_size,&original)&&original);
  C(!gh_game_objects_set_file_extent(room_objects,0x2ad,resource_data,resource_size));
+ /* Source epochs reject the same address being registered again. */
+ C(!gh_game_objects_add_pinned_001fece0(root_objects,0x2ad,resource_data,resource_size,&original));
+ gh_object_source_witness witness={0},bad_witness={0};
+ C(!gh_game_objects_capture_source(root_objects,0x2ad,effect.bytes,effect.size,&witness));
+ C(!gh_game_objects_validate_source(root_objects,&witness,effect.bytes,effect.size));
+ C(gh_game_objects_validate_source(room_objects,&witness,effect.bytes,effect.size)==GH_OBJECT_ARGUMENT);
+ C(gh_game_objects_validate_source(root_objects,&bad_witness,effect.bytes,effect.size)==GH_OBJECT_ARGUMENT);
+ C(gh_game_objects_capture_source(root_objects,0x2ad,resource_data+resource_size,1,&bad_witness)==GH_OBJECT_BOUNDS);
+ C(!gh_game_objects_add_pinned_001fece0(root_objects,0x2ad,resource_data,resource_size,&original));
+ C(gh_game_objects_validate_source(root_objects,&witness,effect.bytes,effect.size)==GH_OBJECT_MISSING);
+ gh_game_objects_destroy(root_objects);
+ C(!gh_game_objects_create(&root_slots,0,&root_objects)&&!gh_stage_slots_reset(&root_slots,NULL));
+ C(!gh_game_objects_add_pinned_001fece0(root_objects,0x2ad,resource_data,resource_size,&original));
+ gh_object_source_witness new_owner;
+ C(!gh_game_objects_capture_source(root_objects,0x2ad,effect.bytes,effect.size,&new_owner));
+ C(new_owner.owner_identity!=witness.owner_identity);
+ witness.owner=root_objects; /* Even same address/epoch cannot alias a new manager. */
+ C(gh_game_objects_validate_source(root_objects,&witness,effect.bytes,effect.size)==GH_OBJECT_ARGUMENT);
+
+
  gh_game_init_state *init=malloc(sizeof(*init));C(init);
  gh_game_init_state_initialize(init);C(!gh_game_enemy_reset_00290230(init));
  uint8_t scenario=0,serial=7;
@@ -188,6 +209,7 @@ int main(int argc,char **argv){
      .ik_globals=&ik,.atan_coeff=camera.atan_coeff},.motion={.model=&live.model.model,.resource=resource_data,
      .resource_bytes=resource_size,.work=&work,.ik_globals=&ik,.save=save,.save_binding_known=1},
      .effect={.storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060},
+     .source=live.source,
      .work=&work,.random=&init->random,.model=&live.model.model,.atan_coeff=camera.atan_coeff}};
  gh_enemy2ad_init_tail tail={0};
  const gh_actor_model_status status=gh_enemy2ad_init_tail_0028e320(&tail,&live,&entry.object.view,
@@ -196,6 +218,16 @@ int main(int argc,char **argv){
  C(!status&&original&&tail.stage==7&&tail.effect.complete&&tail.shadow.initialized);
  printf("D7:1 rows %u traversed %u original %d emitter-mask %08x\n",tail.effect.count,tail.effect.row,tail.effect.original_return,word(emit+0x26000));
  C(tail.effect.count==3&&tail.effect.row==3&&tail.effect.original_return&&word(emit+0x26000)==0xe0000000u);
+ gh_stage_slots unknown_slots={0};gh_game_objects *unknown_owner=NULL;
+ C(!gh_game_objects_create(&unknown_slots,1,&unknown_owner)&&!gh_stage_slots_reset(&unknown_slots,NULL));
+ gh_effect_create_bindings unknown_bindings=tail_bindings.effect;unknown_bindings.source=(gh_object_source_witness){.owner=unknown_owner,.kind=0x2ad};
+ gh_effect_create_call unknown_call={0};
+ const gh_effect_create_request unknown_request={.bank=0xd7,.index=1,.actor=&entry.object.view,.mode=-1,.selector=-1};
+ C(!gh_effect_create_begin(&unknown_call,&unknown_request));
+ C(gh_game_effect_create_00306528(&unknown_call,&unknown_bindings)==GH_EFFECT_ARGUMENT);
+ C(!unknown_call.serial&&word(emit+0x26000)==0xe0000000u);
+ gh_game_objects_destroy(unknown_owner);
+
  C(word(entry.object.view.bytes+0x110)==0x3f000000&&word(entry.object.view.bytes+0x114)==0x3f000000&&
    word(entry.object.view.bytes+0x118)==0x3f000000&&entry.object.view.bytes[0x140]==4&&
    !entry.object.view.bytes[0x531]&&!word(entry.object.view.bytes+0x1550));
@@ -263,8 +295,58 @@ int main(int argc,char **argv){
  C(word(emit+0x26000)==0xe0000000u&&word(esp+0x100000)==0xf8000000u);
  C(gh_game_effects_register_2ad_00305758(effects,(gh_effect_view){foreign,effect.size})==GH_EFFECT_UNSUPPORTED);
  free(foreign);
- /* Independently retain the existing State5 companion-retirement test.
-  * The actual kill has completed, and the pending table is still bound. */
+ C(!gh_game_effects_release_2ad_00305778(effects,effect)&&effects->resources[bank].kind==5);
+ gh_effect_view missing_est;
+ C(!gh_effect_est_at_00306030(effects,0xd7,1,&missing_est)&&!missing_est.bytes);
+ gh_effect_emitter_view leased;
+ C(!gh_effect_create_emitter_at(effects,0,&leased)&&gh_effect_emad_emitter_is_bound(effects,&leased));
+ gh_effect_emitter_view forged=leased;forged.serial++;
+ C(!gh_effect_emad_emitter_is_bound(effects,&forged));
+ forged=leased;forged.part++;
+ C(!gh_effect_emad_emitter_is_bound(effects,&forged));
+ uint32_t original_type=entry.object.view.original_vtable214;
+ entry.object.view.original_vtable214=0x41d220;
+ C(!gh_effect_emad_emitter_is_bound(effects,&leased));
+ entry.object.view.original_vtable214=original_type;
+ forged=leased;forged.payload+=0x260;
+ C(!gh_effect_emad_emitter_is_bound(effects,&forged));
+ gh_effect_esp_view leased_esp;
+ C(!gh_effect_create_esp_at(effects,0,&leased_esp)&&gh_effect_emad_esp_is_bound(effects,&leased_esp));
+ gh_effect_esp_view forged_esp=leased_esp;forged_esp.serial++;
+ C(!gh_effect_emad_esp_is_bound(effects,&forged_esp));
+ forged_esp=leased_esp;forged_esp.emitter_serial++;
+ C(!gh_effect_emad_esp_is_bound(effects,&forged_esp));
+ /* A new creation cannot use old slots' retained bank authority. */
+ gh_effect_create_call fresh={0};
+ const gh_effect_create_request fresh_request={.bank=0xd7,.index=1,.actor=&entry.object.view,.mode=-1,.selector=-1};
+ C(!gh_effect_create_begin(&fresh,&fresh_request));
+ C(!gh_game_effect_create_00306528(&fresh,&tail_bindings.effect)&&fresh.complete&&!fresh.original_return);
+ /* Run the existing native consumer with the still-live factory model,
+  * original matrices/record and post-kill masks; no invented game action. */
+ float expected_position[3][3];
+ for(unsigned i=0;i<3;i++){
+    gh_effect_emitter_view v;C(!gh_effect_create_emitter_at(effects,i,&v));
+    float world[16],offset[16],rotation[3],translation[3];const float unit[3]={1,1,1};
+    memcpy(world,v.part->bytes+0x80,sizeof(world));
+    if(word(v.record.bytes+4)&0x400000u){
+        memcpy(world,v.actor->bytes+0x80,sizeof(world));memcpy(world+12,v.part->bytes+0xb0,12);world[15]=1;
+    }
+    memcpy(rotation,v.payload+0x1b0,12);memcpy(translation,v.payload+0x1c0,12);
+    C(!gh_actor_matrix_compose_00147a48(translation,rotation,unit,0,offset,GH_STATIC_BINARY32_REFERENCE,&pc));
+    C(!gh_actor_matrix_product_00147548(world,offset,world,GH_STATIC_BINARY32_REFERENCE,&pc));
+    memcpy(expected_position[i],world+12,12);
+ }
+ gh_game_effects_frame drain={0};
+ C(!gh_game_effects_frame_update_0030f228(&drain,&effect_frame));
+ C(word(emit+0x26020)==0xe0000000u&&word(esp+0x100100)==0xf8000000u);
+ C(live.model.model.ready&&live.model.model.parts[0].bytes);
+ for(unsigned i=0;i<3;i++){
+    gh_effect_emitter_view v;C(!gh_effect_create_emitter_at(effects,i,&v));
+    C(v.model==&live.model.model&&v.part==live.model.model.parts&&
+      gh_effect_emad_emitter_is_bound(effects,&v)&&(word(v.payload+0x114)&0x800000u)&&
+      !memcmp(v.payload+0x40,expected_position[i],12));
+ }
+ /* Keep the independent State5 companion-retirement coverage. */
  C(!gh_effect_create_quiesce_actor_room_exit(effects,&entry.object.view));
  C(!gh_effect_create_quiesce_actor_room_exit(effects,&entry.object.view));
  int borrowed=1;
@@ -272,7 +354,7 @@ int main(int argc,char **argv){
  C(!gh_effect_create_source_has_live_refs(effects,effect.bytes,effect.size,&borrowed)&&!borrowed);
  C(gh_effect_create_emitter_at(effects,0,&retained)==GH_EFFECT_UNSUPPORTED);
  C(word(emit+0x26000)==0xe0000000u&&word(esp+0x100000)==0xf8000000u);
- C(!gh_game_effects_release_2ad_00305778(effects,effect)&&effects->resources[bank].kind==5);
+
  C(gh_game_effects_register_2ad_00305758(effects,effect)==GH_EFFECT_UNSUPPORTED);
  uint8_t *new_generation=malloc(effect.size);C(new_generation);memcpy(new_generation,effect.bytes,effect.size);
  C(gh_game_effects_register_2ad_00305758(effects,(gh_effect_view){new_generation,effect.size})==GH_EFFECT_UNSUPPORTED);
@@ -556,6 +638,20 @@ int main(int argc,char **argv){
  const size_t before_guard=gh_heap_used(heap);
  C(!gh_enemy_ems_2ad_dtor_bank_00305778(owner,handle,&pc));
  C(!gh_enemy_ems_live_at(owner,handle,&retained_owner)&&retained_owner.model->ready);
+ C(gh_enemy_ems_release_native(&owner,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x28e068&&owner);
+ C(gh_heap_used(heap)==before_guard);
+ /* Re-registering identical bytes at the same address must invalidate the
+  * actual old native slot, not merely a copied witness value. */
+ gh_effect_emitter_view old_slot;
+ C(!gh_effect_create_emitter_at(effects,0,&old_slot)&&gh_effect_emad_emitter_is_bound(effects,&old_slot));
+ gh_object_view old_holder;
+ gh_game_objects *source_owner=(gh_game_objects *)actor_live.enemy2ad->prefix->source.owner;
+ C(source_owner);
+ C(!gh_game_objects_find(source_owner,0x2ad,&old_holder));
+ C(old_holder.use_count==-100); /* Existing pinned-source contract. */
+ C(!gh_game_objects_add_pinned_001fece0(source_owner,0x2ad,old_holder.bytes,old_holder.size,&original));
+ C(!gh_game_objects_set_file_extent(source_owner,0x2ad,old_holder.bytes,old_holder.file_extent));
+ C(!gh_effect_emad_emitter_is_bound(effects,&old_slot));
  C(gh_enemy_ems_release_native(&owner,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x28e068&&owner);
  C(gh_heap_used(heap)==before_guard);
  gh_effect_create_forget_on_owner_destroy(effects);

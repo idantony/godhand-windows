@@ -1,6 +1,7 @@
 #ifndef GH_GAME_EFFECT_CREATE_H
 #define GH_GAME_EFFECT_CREATE_H
 #include "game_effect_release.h"
+#include "game_objects.h"
 #include "game_actor_model.h"
 #include "game_init.h"
 #include "game_scene_tables.h"
@@ -16,6 +17,7 @@ typedef gh_effect_status (*gh_effect_event_actor_resolve)(void *,uint16_t kind,u
  const gh_title_player_view **,const gh_actor_model **,uint32_t *frontier);
 typedef struct {gh_effect_release_bindings storage;const gh_boot_work *work;
  gh_game_mt *random;const gh_actor_model *model;
+ gh_object_source_witness source; /* optional witness captured by the original holder acquisition */
  gh_effect_event_actor_resolve event_actor;void *event_actor_context;
  const float *atan_coeff;} gh_effect_create_bindings;
 typedef struct {const void *identity;gh_game_effects *owner;gh_effect_create_request request;

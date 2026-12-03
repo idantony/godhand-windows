@@ -138,6 +138,12 @@ gh_actor_model_status gh_enemy2ad_init_prefix_0028e0e0(gh_enemy2ad_init *state,
     }
     if(state->stage&&(state->actor!=actor||state->resource!=resource->bytes||
        state->effects_owner!=effects))return GH_ACTOR_MODEL_BUSY;
+    if(state->stage&&state->source.owner&&
+       (state->source.owner!=resource->source.owner||
+        state->source.owner_identity!=resource->source.owner_identity||
+        state->source.generation!=resource->source.generation||
+        gh_game_objects_validate_source(state->source.owner,&state->source,
+            resource->bytes,resource->file_extent)))return GH_ACTOR_MODEL_BUSY;
     uint8_t *p=actor->bytes;
     if(!state->stage){
         put_word(p+0x1510,request->object_kind);
@@ -151,6 +157,9 @@ gh_actor_model_status gh_enemy2ad_init_prefix_0028e0e0(gh_enemy2ad_init *state,
         put_word(p+0x564,request->dependency_kind);
         gh_effect_view data;
         gh_effect_status status=gh_enemy2ad_effect_data(resource,&data);
+        if(!status&&resource->source.owner&&
+           gh_game_objects_validate_source(resource->source.owner,&resource->source,data.bytes,data.size))
+            status=GH_EFFECT_ARGUMENT;
         if(!status)status=gh_game_effects_register_2ad_00305758(effects,data);
         if(status){
             state->frontier=effects->frontier?effects->frontier:0x305758;
@@ -159,6 +168,7 @@ gh_actor_model_status gh_enemy2ad_init_prefix_0028e0e0(gh_enemy2ad_init *state,
         state->actor=actor;
         state->resource=resource->bytes;
         state->effects_owner=effects;
+        state->source=resource->source;
         state->stage=1;
     }
     if(state->stage==1){
