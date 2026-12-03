@@ -115,7 +115,14 @@ static void test_r100_item_and_roulette_player_effects(const void *core,size_t c
   if(!bound)fprintf(stderr,"R100 Roulette effect%02X returned%d rows%u occupancy%08X has no bound player emitter\n",
     groups[group].index,call.original_return,call.row,w(emitters+0x26000));
   C(bound&&!memcmp(&random,&completed,sizeof(random)));
-  gh_effect_create_forget_on_owner_destroy(effects);
+  gh_game_effects *copied=malloc(sizeof(*copied));C(copied);*copied=*effects;
+  struct gh_effect_native *native=effects->native;C(native);
+  C(gh_effect_create_begin_native_shutdown(copied)==GH_EFFECT_ARGUMENT&&
+    !copied->native_shutdown&&effects->native==native);free(copied);
+  const uint32_t live_emitters=w(emitters+0x26000),live_esps=w(esp+0x100000);
+  C(!gh_effect_create_begin_native_shutdown(effects)&&effects->native_shutdown&&!effects->native);
+  C(!gh_effect_create_begin_native_shutdown(effects)&&w(emitters+0x26000)==live_emitters&&
+    w(esp+0x100000)==live_esps);
   free(effects);free(esp);free(emitters);
  }
  work->room=original_room;put(player->bytes+0x2f4,original_state);put(player->bytes+0x5fc,original_boost);

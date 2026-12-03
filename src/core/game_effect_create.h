@@ -260,6 +260,10 @@ const struct gh_esp03_active_state *gh_effect_create_esp_heat_aura_state(
 gh_effect_status gh_effect_create_esp_bind_textures(gh_game_effects *,unsigned,uint32_t,gh_effect_view,gh_effect_view);
 /* Native host owner destruction ONLY: detach metadata before actor/model and
  * raw buffers are destroyed; does NOT pretend302918 or clear original masks. */
+/* Whole host owner destruction only. Release validated trail allocations before
+ * ending metadata; preserve original masks and reject subsequent new work.
+ * Failure retains the owner for retry, never acknowledges a game Kill. */
+gh_effect_status gh_effect_create_begin_native_shutdown(gh_game_effects *);
 void gh_effect_create_forget_on_owner_destroy(gh_game_effects *);
 /* Restricted original ambientESP lifecycle; samepool/serial verified. */
 gh_effect_status gh_effect_create_esp_pause_002fbe50(gh_game_effects *,unsigned,uint32_t,uint32_t *frontier);

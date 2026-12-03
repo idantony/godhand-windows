@@ -15,7 +15,7 @@ typedef struct {gh_effect_resource resources[64];gh_effect_view emd_tables[1250]
  gh_effect_view ssd,ear;uint32_t cached408,cached40c,field414;uint8_t active;
  uint32_t vectors[1000][4];gh_effect_pool_node nodes[32],head;uint32_t pool_words[32];
  uint8_t *esp_storage,*emitter_storage;size_t esp_storage_bytes,emitter_storage_bytes;
- uint8_t ready;uint32_t frontier;int detail;struct gh_effect_native *native;
+ uint8_t ready,native_shutdown;uint32_t frontier;int detail;struct gh_effect_native *native;
  uint8_t event_registered_41c;gh_effect_view event_data;} gh_game_effects;
 typedef enum {GH_EFFECT_OK,GH_EFFECT_ARGUMENT,GH_EFFECT_BOUNDS,GH_EFFECT_UNSUPPORTED} gh_effect_status;
 /* Borrow exactcanonicalbuffers alreadyreset by2FAA20/3003F0. Live slots need

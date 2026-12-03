@@ -2228,6 +2228,9 @@ static gh_effect_status initialize_record(gh_effect_create_call*c,const gh_effec
  c->stage=4;return GH_EFFECT_OK;
 }
 gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh_effect_create_bindings*b){
+ if(c&&((c->owner&&c->owner->native_shutdown)||
+    (b&&b->storage.effects&&b->storage.effects->native_shutdown)))
+  return fail(c,0x306528,GH_EFFECT_ARGUMENT);
  if(!c||!b||!b->work||!c->active||c->identity!=c)return GH_EFFECT_ARGUMENT;c->frontier=0;if(c->complete)return GH_EFFECT_OK;
  if(c->request.actor&&(!c->request.actor->bytes||c->request.actor->size<0x2b5))return GH_EFFECT_ARGUMENT;gh_effect_status e=storage(c,b);if(e)return e;
  if(c->configuration_model&&(b->model!=c->configuration_model||
@@ -2268,6 +2271,21 @@ static gh_effect_status release_trail(esp_metadata *view)
  }
  view->trail_pools=NULL;
  return gh_esp03_destroy_002e3500(&view->heat);
+}
+gh_effect_status gh_effect_create_begin_native_shutdown(gh_game_effects *s)
+{
+ if(!s)return GH_EFFECT_ARGUMENT;
+ if(s->native_shutdown)return s->native?GH_EFFECT_ARGUMENT:GH_EFFECT_OK;
+ if(s->native){
+  if(s->native->owner!=s)return GH_EFFECT_ARGUMENT;
+  for(unsigned i=0;i<1024;i++){
+   gh_effect_status status=release_trail(s->native->esps+i);
+   if(status)return status;
+  }
+  free(s->native);s->native=NULL;
+ }
+ s->native_shutdown=1;
+ return GH_EFFECT_OK;
 }
 void gh_effect_create_forget_on_owner_destroy(gh_game_effects*s){if(!s||!s->native)return;if(s->native->owner!=s)return;for(unsigned i=0;i<1024;i++)(void)release_trail(s->native->esps+i);free(s->native);s->native=NULL;}
 

@@ -50,7 +50,7 @@ static gh_effect_status reg(gh_game_effects*s,unsigned id,const gh_bundle*b){
 }
 
 gh_effect_status gh_game_effects_register_event_002fa0b0(gh_game_effects *s, const void *data, size_t bytes) {
- if (!s || !s->ready) return GH_EFFECT_ARGUMENT;
+ if (!s || !s->ready || s->native_shutdown) return GH_EFFECT_ARGUMENT;
  s->frontier = 0;
  s->detail = 0;
  if (!data) return bytes ? fail(s, 0x2fa0b0, 0, GH_EFFECT_ARGUMENT) : GH_EFFECT_OK;
@@ -91,7 +91,7 @@ gh_effect_status gh_game_effects_register_event_002fa0b0(gh_game_effects *s, con
 gh_effect_status gh_game_effects_initialize_00305a68(gh_game_effects*s,
  uint8_t*a,size_t az,uint8_t*b,size_t bz,const void*core,size_t cz,const gh_bundle*room){
  gh_bundle c0,c58,rb;gh_bundle_entry e;gh_bundle_error be;gh_effect_status x;
- if(!s||!a||az<0x100180||!b||bz<0x26060||!core||!room)return GH_EFFECT_ARGUMENT;
+ if(!s||s->native_shutdown||!a||az<0x100180||!b||bz<0x26060||!core||!room)return GH_EFFECT_ARGUMENT;
  if(s->event_registered_41c)return fail(s,0x2fa0e8,0,GH_EFFECT_UNSUPPORTED);
  s->frontier=0;s->detail=0;s->active=0;s->ready=0;
  s->esp_storage=a;s->esp_storage_bytes=az;s->emitter_storage=b;s->emitter_storage_bytes=bz;
@@ -111,7 +111,7 @@ gh_effect_status gh_game_effects_initialize_00305a68(gh_game_effects*s,
 
 static gh_effect_status register_embedded_effects(gh_game_effects *s,unsigned kind,gh_effect_view data)
 {
-    if(!s||!s->ready||!data.bytes)return GH_EFFECT_ARGUMENT;
+    if(!s||!s->ready||s->native_shutdown||!data.bytes)return GH_EFFECT_ARGUMENT;
     s->frontier=0;
     s->detail=0;
     gh_bundle bundle;
@@ -200,6 +200,17 @@ static gh_effect_status release_embedded_effects(gh_game_effects *s,unsigned kin
            (!resource->releasing&&s->emd_tables[kind].bytes!=emitters.bytes)||
            (resource->releasing&&s->emd_tables[kind].bytes))
             return GH_EFFECT_ARGUMENT;
+        /* The whole native owner has already relinquished its host borrows.
+         * Raw original masks intentionally survive; they no longer have native
+         * metadata and cannot be sent through the in-game Kill consumer. Exact
+         * bundle identity/refcounts still guard each surviving asset holder. */
+        if(s->native_shutdown){
+            if(s->native)return GH_EFFECT_ARGUMENT;
+            if(!resource->releasing&&--resource->references)return GH_EFFECT_OK;
+            s->emd_tables[kind]=(gh_effect_view){0};
+            *resource=(gh_effect_resource){.kind=5};
+            return GH_EFFECT_OK;
+        }
         if(!resource->releasing){
             if(--resource->references)return GH_EFFECT_OK;
             /* Original305858 ->306BB0 precedes mode2 kill. Keep TBL views

@@ -6686,7 +6686,8 @@ gh_game_services_status gh_game_services_destroy(gh_game_services*s){
     return fail(s,GH_SERVICES_ASSET,f?f:0x1fe278,0);
    s->player_prop.give_created=0;
   }
-  gh_effect_create_forget_on_owner_destroy(&s->effects);
+  {gh_effect_status e=gh_effect_create_begin_native_shutdown(&s->effects);
+   if(e)return fail(s,GH_SERVICES_ASSET,0x306528,e);}
   for(size_t i=0;i<s->esp14_limit;i++){
    gh_services_esp14_slot *slot=s->esp14_slots[i];
    if(!slot)continue;
