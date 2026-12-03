@@ -680,7 +680,7 @@ static int16_t wide_strike_effect_room(const gh_title_player_view *actor,unsigne
     !(w(actor->bytes+0x640)&0xffffu)&&!actor->bytes[0x1650])return 0x105;
  if(index!=0x2b)return 0;
  if(stamp8_attack_actor(actor))return 0x100;
- if(r103_paired_kick_actor(actor)&&w(actor->bytes+0x564)==0x214)return 0x103;
+ if(r103_paired_kick_actor(actor))return 0x103;
  if(!em00_family_attack_actor(actor)||w(actor->bytes+0x564)!=0x200)return 0;
  if(actor->size>0x1650&&actor->bytes[0x1650]==6&&
     (w(actor->bytes+0x2fc)>>16)==0x202&&(w(actor->bytes+0x640)&0xffffu)==0x18)return 0x101;

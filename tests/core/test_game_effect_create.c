@@ -799,6 +799,38 @@ static void test_registered_roulette_light(gh_disc *disc,gh_heap *heap,const voi
  puts("PASS registered EM0A CORE61: real factory/root/sole EST,15 owner negatives and ESP serial/part/row rejection, class5 point-light update, suspended create/seed retry and original light destructor");
 }
 
+static void test_r103_paired_wide_strike_request(gh_disc *disc)
+{
+ size_t size;
+ uint8_t *resource=load(disc,"em/em04.dat",&size);
+ C(size>=0x1a4);
+ const size_t sequence=w(resource+0x1a0);
+ C(sequence<=size&&size-sequence>=0x20&&!memcmp(resource+sequence,"SEQ\0",4));
+ const uint8_t *seq=resource+sequence;
+ const size_t table=(size_t)seq[0x14]|((size_t)seq[0x15]<<8);
+ C(seq[0x16]==1&&seq[0x17]==0&&table<=size-sequence&&size-sequence-table>=12);
+ const uint8_t *record=seq+table;
+ C(record[7]==0x58&&record[8]==0x2b&&record[9]==0xff&&record[10]==3);
+ uint8_t bytes[0x1651]={0};
+ gh_title_player_view actor={.bytes=bytes,.size=sizeof(bytes),.original_vtable214=0x4479c8};
+ put(bytes+0x214,actor.original_vtable214);
+ memcpy(bytes+0x2fe,&(uint16_t){0x204},2);
+ bytes[0x1650]=15;
+ put(bytes+0x2f4,0x00011500);
+ put(bytes+0x114,0x3f800000);
+ gh_effect_create_request request={.bank=record[7],.index=record[8],.actor=&actor,
+    .mode=(int32_t)w(record),.selector=-1};
+ for(uint16_t stamp=0;stamp<2;++stamp){
+  gh_effect_create_call call={0};
+  put(bytes+0x564,0x214u+stamp);
+  memcpy(bytes+0x640,&(uint16_t){(uint16_t)(1-stamp)},2);
+  C(gh_effect_create_actor_sequence_0014fb48(&call,&request,w(bytes+0x114))==GH_EFFECT_UNSUPPORTED&&!call.active);
+  memcpy(bytes+0x640,&stamp,2);
+  C(!gh_effect_create_actor_sequence_0014fb48(&call,&request,w(bytes+0x114))&&call.active);
+ }
+ free(resource);
+}
+
 static void test_r100_stamp20_wide_strike(gh_disc *disc,gh_heap *heap,const void *core,size_t core_size)
 {
  size_t rn,en;uint8_t *rd=load(disc,"st1/r100.dat",&rn),*em=load(disc,"em/em02.dat",&en);
@@ -1582,6 +1614,7 @@ int main(int argc,char**argv){C(argc==3);test_r102_charge_sequence_owner();conte
  test_r100_devil_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_registered_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_r100_stamp20_wide_strike(d,c.heap,core,core_size);
+ test_r103_paired_wide_strike_request(d);
  test_r100_stamp20_death_retirement(d,&c,core,core_size,&player.view);
  test_r100_stamp19_alive_root_effect(d,&c,core,core_size,&player.view);
  test_r100_actor0_slide(d,&c,core,core_size,&player.view);

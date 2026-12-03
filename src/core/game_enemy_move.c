@@ -1972,7 +1972,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
            (lunge&&(entry[0]!=0x58||entry[1]!=0x5f||mode||flags!=5u))||
            (em0f_strike&&(entry[0]!=0x58||entry[1]!=0x5c||mode||flags!=7u))||
            (arena_boss_attack&&(entry[0]!=0x58||
-            (entry[1]!=0x2c&&(dependency!=0x214||entry[1]!=0x2b))||mode||flags!=3u))||
+            (entry[1]!=0x2c&&entry[1]!=0x2b)||mode||flags!=3u))||
            (paired_boss&&(entry[0]!=0x58||entry[1]!=0x50||mode||flags!=7u))||
            ((r102_em02||arena_em03||west_em02||r200_em02)&&(entry[0]!=0x58||entry[1]!=0x2d||mode||flags!=3u)))
             return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
