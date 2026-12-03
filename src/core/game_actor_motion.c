@@ -341,13 +341,19 @@ static int registered_em0a_movement_motion(const gh_actor_motion_bindings *b,siz
  if(flags!=2||start||!gh_actor_motion_registered_em0a_resource(b))return 0;
  const uint8_t *p=b->model->root.bytes;
  const unsigned hp=half(p+0x54a);
- if(!hp||hp>=0x8000u||p[0x2f6]||p[0x17c3]!=1)return 0;
- if(half(p+0x2f4)==0x1300&&!p[0x2f7]&&rd(p+0x16c4)==6&&blend==10)
+ if(!hp||hp>=0x8000u||p[0x17c3]!=1)return 0;
+ if(half(p+0x2f4)==0x1300&&!p[0x2f6]&&!p[0x2f7]&&rd(p+0x16c4)==6&&blend==10)
   return motion==rd(b->resource+0x840)&&candidate==rd(b->resource+0x844);
  /* Matched214298 chooses either turn row after XOR with this same bit. */
- if(half(p+0x2f4)==0x0800&&p[0x2f7]<=1&&blend==5)
+ if(half(p+0x2f4)==0x0800&&!p[0x2f6]&&p[0x2f7]<=1&&blend==5)
   for(size_t row=0x85c;row<=0x864;row+=8)
    if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
+ /* Matched2112F0's complete idle/retarget call uses828 or830 respectively. */
+ if(half(p+0x2f4)==0x0300&&!p[0x2f7]&&rd(p+0x16c4)==6&&blend==10&&
+    (p[0x2f6]==0||p[0x2f6]==2)){
+  const size_t row=p[0x2f6]?0x830:0x828;
+  return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+ }
  return 0;
 }
 
