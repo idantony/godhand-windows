@@ -123,7 +123,9 @@ Check the record checksum and the room actually reached by that second process.
 When multiple slots are present, check the bit for the selected slot. A
 destination room shared by two valid records needs separate slot-selection
 evidence. The God Hand project provides `tools/check-ordinary-save-reload.py`
-for offline verification of an occupied-slot overwrite.
+for an occupied-slot overwrite. Pass `--new-slot` for an empty slot. It checks
+the registration bit changing during the write, the new record and both
+icons, and the hashes of every pre-existing card file.
 
 For sequence-triggered audio, trace both the request and its selected sound
 descriptor. A zero variation in the sequence can still select another sample

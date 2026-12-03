@@ -279,6 +279,55 @@ class OrdinarySaveReloadTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "requires an existing specified record"):
             self.validate()
 
+    def prepare_created_slot(self):
+        icon = self.profile / SLOT / "godh0.ico"
+        icon.write_bytes(b"model icon")
+        write, read = self.processes["write"], self.processes["read"]
+        write["profile_before"] = {}
+        write["profile_after"][f"{SLOT}/godh0.ico"] = digest(icon.read_bytes())
+        write["route_outcome"].update(new_record=str(self.record), verified_tick=3)
+        read["profile_before"] = dict(write["profile_after"])
+        read["profile_after"] = dict(write["profile_after"])
+        self.rows["write"][2]["card"] = dict(self.rows["write"][1]["card"])
+        self.rows["write"][1]["card"].update(subphase=0, present_mask=0)
+        self.sync("write")
+        self.sync("read")
+
+    def validate_created_slot(self):
+        return CHECK.validate(self.root / "write/process.json", self.root / "read/process.json",
+                              self.profile, RECORD, 0x104, new_slot=True)
+
+    def test_new_slot_on_empty_card_requires_actual_registration_and_three_files(self):
+        self.prepare_created_slot()
+        result = self.validate_created_slot()
+        self.assertEqual(result["slot_registered_tick"], 3)
+        self.assertEqual(result["record_sha256"], digest(self.record.read_bytes()))
+        self.assertEqual(len(result["changed_files"]), 3)
+        self.rows["write"][1]["card"]["present_mask"] = 1
+        self.sync("write")
+        with self.assertRaisesRegex(ValueError, "transition setting"):
+            self.validate_created_slot()
+
+    def test_new_slot_rejects_existing_record_and_missing_icon(self):
+        self.prepare_created_slot()
+        write = self.processes["write"]
+        write["profile_before"][RECORD] = write["profile_after"][RECORD]
+        self.sync("write")
+        with self.assertRaisesRegex(ValueError, "empty specified slot"):
+            self.validate_created_slot()
+        write["profile_before"] = {}
+        del write["profile_after"][f"{SLOT}/icon.sys"]
+        self.sync("write")
+        with self.assertRaisesRegex(ValueError, "both icons"):
+            self.validate_created_slot()
+
+    def test_new_slot_rejects_changes_to_another_slot(self):
+        self.prepare_created_slot()
+        self.processes["write"]["profile_before"]["other/data"] = digest(b"other record")
+        self.sync("write")
+        with self.assertRaisesRegex(ValueError, "create only"):
+            self.validate_created_slot()
+
     def test_cli_writes_fresh_proof_and_refuses_overwrite(self):
         help_run = subprocess.run([sys.executable, "-B", str(TOOLS / "check-ordinary-save-reload.py"),
                                    "--help"], capture_output=True, text=True)

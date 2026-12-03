@@ -1,6 +1,7 @@
-"""Offline proof of ordinary existing-slot OVERWRITE, quit and separate-process reload.
+"""Offline proof of an ordinary save, quit and separate-process reload.
 
-This checks overwriting an existing record, not first save into an empty slot.
+The default verifies an existing-slot OVERWRITE. Use --new-slot for a first
+save into an empty slot, including its two newly written icon files.
 Other valid slots targeting the same room are rejected: present_mask proves
 presence, not which record was selected; this receipt schema has no slot cursor.
 
@@ -208,7 +209,30 @@ def process_evidence(path, inputs, role, *, allow_empty_profile=False):
                 rows=rows, before=before, after=after, outcome=outcome, exe=exe, volume=volume)
 
 
-def validate(write_path, read_path, profile, record, room):
+def check_created_slot(write, record, changed):
+    directory = record.split("/")[0] + "/"
+    require(not any(name.startswith(directory) for name in write["before"]),
+            "new-slot verification requires an empty specified slot")
+    expected = {record, directory + "icon.sys", directory + "godh0.ico"}
+    require(set(changed) == expected and expected <= write["after"].keys(),
+            "new-slot write must create only the specified record and both icons")
+
+
+def check_slot_registered(rows, requested, verified, bit):
+    for index in range(requested, verified):
+        previous = rows[index - 1].get("card", {})
+        current = rows[index].get("card", {})
+        mask = previous.get("present_mask")
+        if (previous.get("load_mode") == current.get("load_mode") == 0 and
+                previous.get("phase") == current.get("phase") == 14 and
+                previous.get("subphase") == 0 and current.get("subphase") == 1 and
+                type(mask) is int and not (mask & bit) and
+                type(current.get("present_mask")) is int and current["present_mask"] == (mask | bit)):
+            return rows[index]["tick"]
+    raise proof.ProofError("new-slot write lacks a verification transition setting the specified slot bit")
+
+
+def validate(write_path, read_path, profile, record, room, *, new_slot=False):
     inputs = proof.Inputs()
     record = record.replace("\\", "/")
     match = re.fullmatch(r"(BASLUS-21503GODHD([0-9]{3}))/\1", record)
@@ -216,7 +240,7 @@ def validate(write_path, read_path, profile, record, room):
     require(type(room) is int and 0 <= room <= 0xFFFF, "room must be a uint16")
     slot = int(match[2])
     slot_bit = 1 << slot
-    write = process_evidence(write_path.resolve(), inputs, "write")
+    write = process_evidence(write_path.resolve(), inputs, "write", allow_empty_profile=new_slot)
     read = process_evidence(read_path.resolve(), inputs, "read")
     wp, rp = write["process"], read["process"]
     require(wp["pid"] != rp["pid"], "write/read require different PIDs")
@@ -226,11 +250,14 @@ def validate(write_path, read_path, profile, record, room):
     for role, process in (("write", wp), ("read", rp)):
         expected = Path(process["resource_root"]).absolute() / "saves" / "slot0"
         require(profile == expected, f"{role} resource_root does not identify final profile")
-    require(record in write["before"] and record in write["after"],
-            "overwrite verification requires an existing specified record")
     changed = sorted(name for name in write["before"].keys() | write["after"].keys()
                      if write["before"].get(name) != write["after"].get(name))
-    require(changed == [record], f"write must change only specified record: {changed}")
+    if new_slot:
+        check_created_slot(write, record, changed)
+    else:
+        require(record in write["before"] and record in write["after"],
+                "overwrite verification requires an existing specified record")
+        require(changed == [record], f"write must change only specified record: {changed}")
     require(read["before"] == write["after"], "read-before differs from write-after")
     require(read["before"] == read["after"], "read modified the card")
     require(disk_manifest(profile, inputs) == read["after"], "final disk profile SHA256 mismatch")
@@ -256,8 +283,14 @@ def validate(write_path, read_path, profile, record, room):
                 "present_mask cannot prove selected slot and no slot cursor evidence is available")
     outcome = write["outcome"]
     require(outcome.get("status") == "save-verified", "write outcome is not save-verified")
-    require(outcome.get("record_before") == write["before"].get(record) and
-            outcome.get("record_after") == write["after"].get(record), "write outcome record SHA mismatch")
+    if new_slot:
+        # Older ordinary drivers put the starting slot's hashes in record_before/after.
+        # The disk-checked manifest identifies the newly created record.
+        if "new_record" in outcome:
+            require(Path(outcome["new_record"]) == profile / record, "write outcome names a different new slot")
+    else:
+        require(outcome.get("record_before") == write["before"].get(record) and
+                outcome.get("record_after") == write["after"].get(record), "write outcome record SHA mismatch")
     requested, verified, returned = (outcome.get(key) for key in
                                    ("save_requested_tick", "verified_tick", "map_return_tick"))
     require(all(type(tick) is int for tick in (requested, verified, returned)) and
@@ -268,6 +301,7 @@ def validate(write_path, read_path, profile, record, room):
             checked.get("subphase") == 1 and
             type(checked.get("present_mask")) is int and checked["present_mask"] & slot_bit,
             "write verified_tick lacks actual card verification state for specified slot")
+    registered_tick = check_slot_registered(write["rows"], requested, verified, slot_bit) if new_slot else None
     returned_map = write["rows"][returned - 1].get("save_map", {})
     require(returned_map.get("active") == 1 and returned_map.get("phase") == 5,
             "write map_return_tick lacks returned save menu")
@@ -295,7 +329,9 @@ def validate(write_path, read_path, profile, record, room):
             requested_map.get("selected") == 0,
             "write save_requested_tick lacks actual selected Save option")
     inputs.recheck()
-    return dict(status="passed", scope="ordinary existing-slot overwrite/normal quit/separate-process reload only",
+    operation = "new-slot creation" if new_slot else "existing-slot overwrite"
+    return dict(status="passed", scope=f"ordinary {operation}/normal quit/separate-process reload only",
+                operation=operation, slot_registered_tick=registered_tick, record_sha256=read["after"][record],
                 specified_slot=slot, alternate_records=alternate_records,
                 exe_sha256=wp["exe_sha256"], write_pid=wp["pid"], read_pid=rp["pid"],
                 write_volume=write["volume"], read_volume=read["volume"],
@@ -522,12 +558,13 @@ def main():
     parser.add_argument("--write", type=Path, required=True, help="write process.json")
     parser.add_argument("--read", type=Path, required=True, help="restart/read process.json")
     parser.add_argument("--profile", type=Path, required=True, help="actual final saves/slot0 directory")
-    parser.add_argument("--record", required=True, help="existing record to overwrite; relative original slot path (empty-slot first save is out of scope)")
+    parser.add_argument("--record", required=True, help="relative original slot record path")
+    parser.add_argument("--new-slot", action="store_true", help="verify creation in an empty slot")
     parser.add_argument("--room", type=lambda value: int(value, 0), required=True)
     parser.add_argument("--output", type=Path, help="write a fresh JSON proof; never overwrite")
     args = parser.parse_args()
     try:
-        result = validate(args.write, args.read, args.profile, args.record, args.room)
+        result = validate(args.write, args.read, args.profile, args.record, args.room, new_slot=args.new_slot)
         text = json.dumps(result, indent=2) + "\n"
         if args.output:
             with args.output.open("x", encoding="utf-8") as stream:
