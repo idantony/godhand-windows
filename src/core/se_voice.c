@@ -2150,7 +2150,9 @@ static int core_enemy_turn_profile(const struct voice *v,int16_t bank,int16_t pr
        (w(actor+0x564)==0x202&&h(actor+0x640)==1&&
         (w(actor+0x2f4)==0x00016b00u||
          (h(actor+0x2f4)==0x0800&&actor[0x2f6]==1&&actor[0x2f7]<=1))));
-  if(!r200_step&&!ema2_home&&(root->original_vtable214!=0x4479c8||
+  /* A registered sequence supplies its own resource identity for CORE 8D,
+   * just as it does for 8E. Direct requests still need their actor profile. */
+  if(!sequence_turn&&!r200_step&&!ema2_home&&(root->original_vtable214!=0x4479c8||
      (h(root->bytes+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!r103_em03_voice_actor(v)&&
       !arena_landing&&!arena_turn&&!boss_turn&&!flank_turn&&!r104_turn)))return 0;
   const uint32_t dependency=w(root->bytes+0x564);
