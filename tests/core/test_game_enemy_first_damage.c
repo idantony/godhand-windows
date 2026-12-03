@@ -8003,13 +8003,25 @@ static int verify_registered_em0a_recoil(gh_enemy_ems *owner,const gh_enemy_acto
     !memcmp(resource.bytes+word(resource.bytes+row+4),"SEQ\0",4)&&
     gh_actor_motion_parameters_supported(&motion->b,word(resource.bytes+row),word(resource.bytes+row+4),0,which?10:3,mirror?2:0));
  }
+ /* The same original257948 rows also follow2508D8 wall recovery, whose
+  * retained Take.power is80. Landing0801 remains the power10 protocol. */
+ memcpy(p+0x17b4,&(uint32_t){80},4);
+ for(unsigned phase=0;phase<2;++phase)for(unsigned mirror=0;mirror<2;++mirror)
+  for(size_t row=0xb04;row<=0xb14;row+=8){
+   memcpy(p+0x2f4,&(uint32_t){0x0d01},4);p[0x2f6]=(uint8_t)phase;p[0x17c3]=(uint8_t)mirror;
+   CHECK(gh_actor_motion_registered_em0a_recover(&motion->b)&&
+     gh_actor_motion_parameters_supported(&motion->b,word(resource.bytes+row),word(resource.bytes+row+4),0,10,mirror?2:0));
+  }
+ memcpy(p+0x2f4,&(uint32_t){0x00020801},4);
+ CHECK(!gh_actor_motion_registered_em0a_recover(&motion->b));
+ memcpy(p+0x17b4,&(uint32_t){10},4);
  for(unsigned bad=0;bad<5;++bad){
   memcpy(p+0x2f4,&(uint32_t){0x0d01},4);p[0x17c3]=0;
   if(bad==0)memcpy(p+0x54a,&(uint16_t){0},2);
   if(bad==1)p[0x2f6]=2;
   if(bad==2)p[0x2f7]=1;
   if(bad==3)memcpy(p+0x6f0,&(uint32_t){1},4);
-  if(bad==4)memcpy(p+0x17b4,&(uint32_t){80},4);
+  if(bad==4)memcpy(p+0x17b4,&(uint32_t){79},4);
   CHECK(!gh_actor_motion_registered_em0a_recover(&motion->b));
   memcpy(p+0x54a,&(uint16_t){138},2);memset(p+0x6f0,0,4);memcpy(p+0x17b4,&(uint32_t){10},4);
  }

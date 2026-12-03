@@ -1507,11 +1507,17 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
 static int r100_stamp19_om307_reaction(const gh_enemy_entry *,const uint8_t *);
 static int registered_em0a_om307_fall(const gh_enemy202_move *,const uint8_t *);
 
+static int registered_em0a_bound_recovery_row(const gh_enemy202_move *,size_t);
+
 static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
  return s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
     gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)&&positive_hp(p)&&
-    word(p+0x17b4)==10&&!s->enemy->entry.b.init->heat[0x10]&&heat_category(s)==1;
+    !s->enemy->entry.b.init->heat[0x10]&&heat_category(s)==1&&
+    (word(p+0x17b4)==10||(word(p+0x17b4)==80&&
+     (half(p+0x2f4)==0x0d01||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948&&
+      (registered_em0a_bound_recovery_row(s,0xb04)||registered_em0a_bound_recovery_row(s,0xb0c)||
+       registered_em0a_bound_recovery_row(s,0xb14))))));
 }
 
 static int registered_em0a_bound_recovery_row(const gh_enemy202_move *s,size_t row)
@@ -1547,7 +1553,12 @@ static int registered_em0a_getup(const gh_enemy202_move *s,const uint8_t *p)
     half(p+0x2f4)!=0x0d01)return 0;
  const uint8_t *dispatch=elf_span(s->elf,s->elf_bytes,0x442450,4);
  if(!dispatch||word(dispatch)!=0x257ac4)return 0;
- if(!p[0x2f6]&&s->runtime.motion->complete&&registered_em0a_bound_recovery_row(s,0xa70))return 1;
+ /* 2508D8's original wall recovery finishes584/5A8, then274FE8 selects
+  * this same257948 get-up without replacing retained Take.power80. */
+ if(!p[0x2f6]&&s->runtime.motion->complete&&
+    ((word(p+0x17b4)==10&&registered_em0a_bound_recovery_row(s,0xa70))||
+     (word(p+0x17b4)==80&&(registered_em0a_bound_recovery_row(s,0x584)||
+                              registered_em0a_bound_recovery_row(s,0x5a8)))))return 1;
  for(size_t row=0xb04;row<=0xb14;row+=8)
   if(registered_em0a_bound_recovery_row(s,row)||registered_em0a_recovery_call(s,row))return 1;
  return 0;

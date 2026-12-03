@@ -176,8 +176,10 @@ int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *b)
 {
  if(!gh_actor_motion_registered_em0a_resource(b))return 0;
  const uint8_t *p=b->model->root.bytes;const unsigned state=half(p+0x2f4),hp=half(p+0x54a);
- return hp&&hp<0x8000u&&rd(p+0x17b4)==10&&!p[0x2f7]&&
-    ((state==0x0801&&(p[0x2f6]==2||p[0x2f6]==3))||(state==0x0d01&&p[0x2f6]<=1));
+ const unsigned power=rd(p+0x17b4);
+ return hp&&hp<0x8000u&&!p[0x2f7]&&
+    ((power==10&&state==0x0801&&(p[0x2f6]==2||p[0x2f6]==3))||
+     ((power==10||power==80)&&state==0x0d01&&p[0x2f6]<=1));
 }
 
 int gh_actor_motion_registered_em0a_fall(const gh_actor_motion_bindings *b)
