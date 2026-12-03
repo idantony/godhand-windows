@@ -1,3 +1,4 @@
+#include "window_capture_request.h"
 /* Explicit diagnostic only. Called after the real swapchain copy, before
  * Present can discard it. Never redraws or reads the desktop/other windows. */
 static bool configure_capture(gh_window_host *p){
@@ -22,10 +23,7 @@ static void capture_backbuffer(gh_window_host *p,ID3D11Texture2D *buffer){
  HANDLE file=CreateFileW(request.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
  if(file==INVALID_HANDLE_VALUE)return;
  char text[32];DWORD count=0;bool read=ReadFile(file,text,sizeof(text),&count,nullptr)!=0;CloseHandle(file);
- uint64_t token=0;bool valid=read&&count>1&&count<sizeof(text)&&text[count-1]=='\n';
- for(DWORD i=0;valid&&i+1<count;i++){
-  unsigned d=(unsigned char)text[i]-'0';if(d>9||token>(UINT64_MAX-d)/10)valid=false;else token=token*10+d;
- }
+ uint64_t token=0;bool valid=read&&gh_window_capture_request_token(text,count,&token);
  if(!valid||!token){if(!p->capture_bad_request)std::fprintf(stderr,"NATIVE_WINDOW_CAPTURE {\"status\":\"bad-request\"}\n");p->capture_bad_request=true;return;}
  p->capture_bad_request=false;if(token<=p->capture_token)return;p->capture_token=token;
  D3D11_TEXTURE2D_DESC desc={};buffer->GetDesc(&desc);

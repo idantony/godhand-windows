@@ -11,7 +11,10 @@ readback occurs. Do not set it on unrelated applications. The diagnostic never
 creates/shows a window, changes rendering, injects input or changes audio.
 
 Atomically publish ASCII request.txt containing a positive uint64 decimal token
-and LF, for example `1\n`. On the next real window presentation, the presenter
+and LF or CRLF. Prefer an exact byte write (`write_bytes(b'1\n')`) to avoid
+platform-dependent text translation. Both `31 0A` and `31 0D 0A` are accepted;
+extra lines, signs, spaces, NULs, truncation, zero and uint64 overflow fail.
+On the next real window presentation, the presenter
 copies GetBuffer(0) into its existing staging texture BEFORE Present can discard
 it. This is the actual RGBA8 swapchain buffer, including aspect-fit/letterbox
 pixels at current client dimensions. It does not redraw the scene or read other
