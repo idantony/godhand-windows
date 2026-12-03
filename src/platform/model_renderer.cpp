@@ -23,7 +23,7 @@ struct Parameters{uint32_t surface[4],state[4],blend[4],texture[4],raster[4];};
 static_assert(sizeof(Parameters)==80,"shader constant buffer");
 struct gh_model_renderer{
  unsigned width,height;DWORD thread;bool begun=false;
- ModelReadbackAudit audit;
+ ModelReadbackAudit audit;ModelReadbackStaging staging;
  Owned<ID3D11Device> device;Owned<ID3D11DeviceContext> context;Owned<ID3D11ComputeShader> shader;
  Owned<ID3D11Buffer> parameters;Owned<ID3D11Texture2D> color,depth,color_readback,depth_readback;
  Owned<ID3D11UnorderedAccessView> color_target,depth_target;
@@ -345,11 +345,14 @@ extern "C" gh_model_gpu_error gh_model_renderer_draw_display_warp(gh_model_rende
 }
 extern "C" gh_model_gpu_error gh_model_renderer_readback(gh_model_renderer*r,uint8_t*rgba,size_t bytes,uint32_t*z,size_t count){
  if(!r||!rgba||!r->begun||r->thread!=GetCurrentThreadId()||bytes!=(size_t)r->width*r->height*4||(z&&count!=(size_t)r->width*r->height))return GH_MODEL_GPU_ARGUMENT;
- r->context.p->CopyResource(r->color_readback.p,r->color.p);D3D11_MAPPED_SUBRESOURCE map={};GPU(r->context.p->Map(r->color_readback.p,0,D3D11_MAP_READ,0,&map));
- for(unsigned y=0;y<r->height;y++)std::memcpy(rgba+(size_t)y*r->width*4,(const uint8_t*)map.pData+(size_t)y*map.RowPitch,r->width*4);r->context.p->Unmap(r->color_readback.p,0);
- if(z){r->context.p->CopyResource(r->depth_readback.p,r->depth.p);GPU(r->context.p->Map(r->depth_readback.p,0,D3D11_MAP_READ,0,&map));
-  for(unsigned y=0;y<r->height;y++)std::memcpy(z+(size_t)y*r->width,(const uint8_t*)map.pData+(size_t)y*map.RowPitch,r->width*4);r->context.p->Unmap(r->depth_readback.p,0);}
+ bool reuse_color=r->staging.reusable(false,r->audit.color);
+ if(!reuse_color)r->context.p->CopyResource(r->color_readback.p,r->color.p);D3D11_MAPPED_SUBRESOURCE map={};GPU(r->context.p->Map(r->color_readback.p,0,D3D11_MAP_READ,0,&map));
+ for(unsigned y=0;y<r->height;y++)std::memcpy(rgba+(size_t)y*r->width*4,(const uint8_t*)map.pData+(size_t)y*map.RowPitch,r->width*4);r->context.p->Unmap(r->color_readback.p,0);r->staging.completed(false,r->audit.color);
+ bool reuse_depth=z&&r->staging.reusable(true,r->audit.depth);
+ if(z){if(!reuse_depth)r->context.p->CopyResource(r->depth_readback.p,r->depth.p);GPU(r->context.p->Map(r->depth_readback.p,0,D3D11_MAP_READ,0,&map));
+  for(unsigned y=0;y<r->height;y++)std::memcpy(z+(size_t)y*r->width,(const uint8_t*)map.pData+(size_t)y*map.RowPitch,r->width*4);r->context.p->Unmap(r->depth_readback.p,0);r->staging.completed(true,r->audit.depth);}
  if(r->audit.active()){
+ std::fprintf(stderr,"NATIVE_MODEL_READBACK_COPY {\"ordinal\":%llu,\"color_copy_reused\":%s,\"depth_copy_reused\":%s}\n",(unsigned long long)(r->audit.ordinal+1),reuse_color?"true":"false",reuse_depth?"true":"false");
  auto &a=r->audit;size_t n=(size_t)r->width*r->height*4;
  bool same_color=a.repeat(rgba,n,false),same_depth=z?a.repeat(z,n,true):false;
  std::fprintf(stderr,"NATIVE_MODEL_READBACK_AUDIT {\"tick\":%llu,\"frame\":%llu,\"ordinal\":%llu,\"site\":\"%s\",\"pc\":%u,\"kind\":%u,\"source\":%u,\"destination\":%u,\"width\":%u,\"height\":%u,\"color_bytes\":%llu,\"depth_bytes\":%llu,\"color_generation\":%llu,\"depth_generation\":%llu,\"color_fnv1a64\":\"%016llx\",\"depth_fnv1a64\":\"%016llx\",\"exact_same_frame_color_repeat\":%s,\"exact_same_frame_depth_repeat\":%s}\n",
