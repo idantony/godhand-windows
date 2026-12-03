@@ -112,8 +112,10 @@ def pinned_build(receipt_path, target='startup-cpu-qa'):
 
 
 def identity(stat):
+    # NT ChangeTime may remain equal across fast hardlink changes. Include link
+    # count for held pins and reuse; old cached identities safely rehash once.
     return {key: getattr(stat, key) for key in
-            ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')}
+            ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns', 'st_nlink')}
 
 
 def change_time(stream):

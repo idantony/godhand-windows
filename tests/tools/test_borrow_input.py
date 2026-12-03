@@ -103,11 +103,56 @@ class BorrowInputTests(unittest.TestCase):
         after = metadata(self.source)
         self.assertEqual(after['attributes'], before['attributes'])
         self.assertEqual(after['links'], before['links'] + 1)
-        self.assertNotEqual(after['changed'], before['changed'])
+        # NT ChangeTime may collide: link count is an independent identity check.
         self.assertFalse(pins.unchanged())
         cached = self.pins()
         cached.pin(self.source, static=True, prior=pins.static_inputs[str(self.source)])
         self.assertEqual(cached.bytes_read, self.source.stat().st_size)
+
+    def test_same_change_time_hardlink_invalidates_held_pin_and_cached_digest(self):
+        # Deterministically model Windows creation time plus a ChangeTime collision;
+        # all other identity fields, including the real link count, remain observed.
+        original_identity = PINS.identity
+        creation = self.source.stat().st_ctime_ns
+        def fixed_creation(stat):
+            result = original_identity(stat)
+            result['st_ctime_ns'] = creation
+            return result
+        with patch.object(PINS, 'identity', side_effect=fixed_creation), \
+                patch.object(PINS, 'change_time', return_value=123456):
+            pins = self.pins()
+            digest = pins.pin(self.source, static=True)
+            prior = pins.static_inputs[str(self.source)]
+            before = metadata(self.source)
+            os.link(self.source, self.destination)
+            after = metadata(self.source)
+            self.assertEqual(after['changed'], before['changed'])
+            self.assertEqual({k: v for k, v in after['identity'].items() if k != 'st_nlink'},
+                             {k: v for k, v in before['identity'].items() if k != 'st_nlink'})
+            self.assertFalse(pins.unchanged())
+            cached = self.pins()
+            self.assertEqual(cached.pin(self.source, static=True, prior=prior), digest)
+            self.assertEqual(cached.bytes_read, self.source.stat().st_size)
+            self.assertEqual(cached.static_inputs[str(self.source)]['source'], 'hashed-this-run')
+            self.assertTrue(cached.unchanged())
+            self.destination.unlink()
+            self.assertFalse(cached.unchanged())
+
+    def test_legacy_identity_without_link_count_rehashes_then_reuses(self):
+        pins = self.pins()
+        digest = pins.pin(self.source, static=True)
+        prior = dict(pins.static_inputs[str(self.source)])
+        prior['identity'] = dict(prior['identity'])
+        del prior['identity']['st_nlink']
+        updated = self.pins()
+        self.assertEqual(updated.pin(self.source, static=True, prior=prior), digest)
+        self.assertEqual(updated.bytes_read, self.source.stat().st_size)
+        self.assertEqual(updated.static_inputs[str(self.source)]['source'], 'hashed-this-run')
+        reused = self.pins()
+        self.assertEqual(reused.pin(self.source, static=True,
+                                   prior=updated.static_inputs[str(self.source)]), digest)
+        self.assertEqual(reused.bytes_read, 0)
+        self.assertTrue(reused.unchanged())
 
     def test_parallel_freezes_do_not_modify_borrowed_inputs_or_invalidate_pins(self):
         for name in ('.tools', 'reference', 'analysis', 'src'):
