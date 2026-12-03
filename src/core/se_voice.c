@@ -3925,9 +3925,10 @@ static int core_grab_sequence(const struct voice *v)
  /* 2508D8 samples the registered wall row at phase3. Authenticate the
   * retained MD2 resource and its exact MTB3/SEQ pair, not an actor stamp. */
  const int em0a_wall=v->source_owner&&v->part_index==-1&&motion&&motion->b.model==model&&
-    motion->bound&&motion->sequence_valid&&p_actor&&p_actor[0x2f6]==3&&
+    motion->bound&&motion->sequence_valid&&
     motion->motion.bytes==motion->b.resource&&motion->motion.size==motion->b.resource_bytes&&
-    gh_actor_motion_registered_em0a_wall_clip(&motion->b,motion->motion.offset,motion->sequence_offset);
+    gh_actor_motion_registered_em0a_wall_clip(&motion->b,motion->motion.offset,motion->sequence_offset)&&
+    p_actor[0x2f6]==3;
  return (em00_counter_voice_model(v)||paired_grab_player_voice_model(v)||wall_recoil||r200_wall||em0a_wall)&&
     !v->requested_bank&&v->requested_program==7&&
     !v->info.bank&&v->info.program==7&& w(p)==0x00070000u&&
