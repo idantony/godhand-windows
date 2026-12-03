@@ -49,6 +49,52 @@ static void fixture(gh_enemy_actor *enemy,gh_game_init_state *init,gh_boot_work 
  enemy->motion.motion.b=(gh_actor_motion_bindings){.model=model,.work=work,.sound=sound,.sound_context=observed};
  gh_game_mt_seed_0030f2b0(&init->random,seed);
 }
+/* Typed post-ledger continuation: the actual recording separately verifies
+ * factory/producer identity. Test only the shared ordered original probes. */
+static void boss_triangle(gh_enemy_actor *enemy,gh_game_init_state *init){
+ unsigned seen[3]={0};
+ gh_boot_work work;uint8_t raw[0x1980],player_raw[GH_TITLE_PLAYER_BYTES];gh_title_player_view player;probe observed;
+ for(dependency=0x214;dependency<=0x215;dependency++)for(rank=1;rank<=5;rank++)for(seed=1;seed<=32;seed++){
+  fixture(enemy,init,&work,raw,&player,player_raw,&observed);
+  gh_hitarea_object *body=&enemy->hitareas.units[0];half(body->bytes+0x46,0x12);put(body->bytes+0x4c,12);half(body->bytes+0x44,0xa);
+  half(raw+0x548,621);half(raw+0x54a,609);put(raw+0x17ac,621);put(raw+0x16d0,0x04200002);put(raw+0x16d4,0x08001400);
+  put(raw+0x2f4,0x00011500);raw[0x17bd]=1;raw[0x17bc]=0;raw[0x17ba]=2;raw[0x17b9]=1;raw[0x17bb]=1;
+  put(raw+0x760,0x3f800000);put(raw+0x5a8,0x3f800000);
+  gh_game_mt expected=init->random;uint32_t draw;unsigned mode=0;
+  if(rank>=2){
+   C(!gh_game_mt_next_0030f348(&expected,&draw));if(!(draw&3u))mode=0x70;
+   if(!mode){C(!gh_game_mt_next_0030f348(&expected,&draw));if((draw&31u)==3)mode=10;}
+  }
+  ++seen[mode==0?0:mode==0x70?1:2];
+  if(!mode)C(!gh_game_mt_next_0030f348(&expected,&draw)); /* ordinary20D140 pressure, count1 below threshold */
+  gh_enemy202_hit_call call={.phase=3,.effect=0x12};uint32_t pc=0;
+  C(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&!pc&&call.phase==5);
+  C(!memcmp(&expected,&init->random,sizeof(expected)));
+  C((word(raw+0x548)>>16)==(mode?621u:609u));
+  C(raw[0x2f4]==(mode?0:1)&&raw[0x2f5]==(mode?mode:1)&&!raw[0x2f6]&&!raw[0x2f7]);
+  gh_game_mt after=init->random;
+  C(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&!memcmp(&after,&init->random,sizeof(after)));
+  C(!gh_game_object_pool_release_001fdfa8(init,&pc));
+ }
+ C(seen[0]&&seen[1]&&seen[2]);
+ dependency=0x214;rank=2;seed=7;
+ for(unsigned fault=0;fault<3;fault++){
+  fixture(enemy,init,&work,raw,&player,player_raw,&observed);
+  gh_hitarea_object *body=&enemy->hitareas.units[0];half(body->bytes+0x46,0x12);put(body->bytes+0x4c,12);half(body->bytes+0x44,0xa);
+  half(raw+0x548,621);half(raw+0x54a,609);put(raw+0x17ac,621);put(raw+0x16d0,0x04200002);put(raw+0x16d4,0x08001400);
+  put(raw+0x2f4,0x00011500);raw[0x17bd]=1;raw[0x17bc]=0;raw[0x17ba]=2;raw[0x17b9]=1;raw[0x17bb]=1;
+  put(raw+0x760,0x3f800000);put(raw+0x5a8,0x3f800000);
+  if(fault==0)half(raw+0x3ac,0x100);
+  if(fault==1)raw[0x17ba]=3;
+  if(fault==2)enemy->entry.request.flags=0;
+  gh_game_mt before=init->random;gh_enemy202_hit_call call={.phase=3,.effect=0x12};uint32_t pc=0;
+  C(gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)==GH_ACTOR_MOTION_UNSUPPORTED);
+  C(pc==(fault==0?0x20d398u:fault==1?0x20cac8u:0x20a178u)&&!memcmp(&before,&init->random,sizeof(before)));
+  C((word(raw+0x548)>>16)==609&&!observed.calls);
+  C(!gh_game_object_pool_release_001fdfa8(init,&pc));
+ }
+ puts("PASS twin Give12 selector0 no-pre-draw, selector2/1 ordered MT, modes70/A and retained damage, ranks1..5 x32 seeds, no duplicate consumption; typed continuation only");
+}
 int main(int argc,char **argv){
  if(argc>2)return 2;const int bosses=argc==2&&!strcmp(argv[1],"boss");const int em0a=argc==2&&!strcmp(argv[1],"em0a");
  const unsigned deps[]={0x20a,0x214,0x215},seeds[]={123,7,0xdeadbeef};
@@ -56,6 +102,7 @@ int main(int argc,char **argv){
  gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));gh_game_init_state *init=malloc(sizeof(*init));
  gh_boot_work work;uint8_t raw[0x1980],player_raw[GH_TITLE_PLAYER_BYTES];gh_title_player_view player;probe observed;unsigned cases=0;
  C(enemy&&init);
+ boss_triangle(enemy,init);
  for(unsigned d=0;d<3;d++){dependency=deps[d];if((bosses&&!d)||(em0a&&d))continue;
   for(rank=1;rank<=5;rank++)for(skip=0;skip<2;skip++)for(unsigned s=0;s<3;s++)for(unsigned m=0;m<4;m++){
    seed=seeds[s];fixture(enemy,init,&work,raw,&player,player_raw,&observed);

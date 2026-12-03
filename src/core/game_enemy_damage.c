@@ -1397,11 +1397,11 @@ static void counter_mode(uint8_t *p,unsigned mode,int extra_cooldown)
     p[0x2f4]=p[0x2f6]=p[0x2f7]=0;
 }
 
-/* Called after the actual 20CAC8 draw. Effect 12 with these two
- * dependency/selector pairs reaches only the bounded 20D398 and 20CD00
- * paths below. A successful counter returns Take's original false. */
+/* Called after 20CAC8's selector-dependent draw (none for selector0).
+ * The caller authenticates effect12 and the supported 20D398/20CD00
+ * selector pair. A successful counter returns Take's original false. */
 static unsigned triangle_counter(uint8_t *p,const gh_title_player_view *player,
-    gh_game_init_state *init,unsigned rank,int stamp20,gh_game_mt *mt,uint32_t *pc)
+    gh_game_init_state *init,unsigned rank,int secondary_counter,gh_game_mt *mt,uint32_t *pc)
 {
     if(rank<2||number(p+0x1740)>0||number(p+0x17cc)>0||
        (int32_t)word(p+0x17ac)<1||(half(p+0x3ac)&0x12cu))return 0;
@@ -1423,7 +1423,7 @@ static unsigned triangle_counter(uint8_t *p,const gh_title_player_view *player,
         }
         if(!(random&3u))return 0x70;
     }
-    if(stamp20&&(ignore_heat||(!init->heat[0x10]&&!player_power))&&
+    if(secondary_counter&&(ignore_heat||(!init->heat[0x10]&&!player_power))&&
        facing<=2.3561945f&&speed>=1){
         if(gh_game_mt_next_0030f348(mt,&random)){
             *pc=0x31cfe0;
@@ -2776,20 +2776,23 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * rejecting effect 7. 20D398 requires selector 3 for effect 7,
          * and 20CD00 rejects selector 0. Selector 1 returns at rank 1.
          * The rank2+ selector1 branch has an additional counter draw. */
-        if (boss_strike && triangle && rank >= 2)
+        /* The registered twins' unamplified Give12 reaches the same
+         * selector2 D398 then selector1 CD00 probes as the existing helper.
+         * Selector0 CAC8 returns without drawing; do not prepend its MT. */
+        if (boss_strike && triangle && rank >= 2 && (flags&0x100u))
             return stop(frontier, 0x20d398);
         const int opening_collateral_counter=(opening_square_pressure&&opening_square_collateral)||stamp8_square_contact;
         if (!triangle && counter_selector && rank >= 2 && !opening_collateral_counter)
             return stop(frontier, 0x20cd00);
         /* Selector 2 validates the east EM27 row without the selector 1 draw. */
-        if (hit_probe_selector && !side_em0f) {
+        if ((hit_probe_selector || (boss_strike&&triangle)) && !side_em0f) {
             gh_game_mt mt=body->state->random;
             uint32_t probe_random;
-            if (gh_game_mt_next_0030f348(&mt, &probe_random))
+            if (hit_probe_selector && gh_game_mt_next_0030f348(&mt, &probe_random))
                 return stop(frontier, 0x31cfe0);
             if(triangle){
                 uint32_t pc=0;
-                const unsigned counter=triangle_counter(p,player,body->state,rank,opening_200,&mt,&pc);
+                const unsigned counter=triangle_counter(p,player,body->state,rank,opening_200||boss_strike,&mt,&pc);
                 if(pc)return stop(frontier,pc);
                 if(counter){
                     body->state->random=mt;
