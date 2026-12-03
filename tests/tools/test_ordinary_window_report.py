@@ -88,6 +88,17 @@ class WindowReport(unittest.TestCase):
             self.assertEqual(proc["route_trace_rows"],2)
             self.assertEqual(proc["route_outcome"],outcome)
 
+    def test_image_ack_before_next_completed_input_is_not_ready_to_close(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);_,_,_,rows=self.recording(root)
+            path=root/"stderr.log";lines=path.read_bytes().splitlines(keepends=True)
+            marker=next(i for i,line in enumerate(lines) if line.startswith(b"NATIVE_WINDOW_CAPTURE "))
+            path.write_bytes(b"".join(lines[:marker+1])+b'NATIVE_INPUT {"tick":4')
+            self.assertIsNone(helper.capture_observations(path,1))
+            path.write_bytes(b"".join(lines[:marker+2]))
+            self.assertEqual(helper.capture_observations(path,1),rows[:4])
+            self.assertIsNone(helper.capture_observations(path,2))
+
     def test_old_capture_receipt_cannot_claim_post_capture_observation(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);manifest,proc,_,_=self.recording(root)

@@ -39,9 +39,37 @@ def observe(path):
     return result
 
 
+def capture_observations(path, token):
+    """Return complete actual observations only after this capture's next tick.
+
+    A JSON/image acknowledgement precedes the host's next NATIVE_INPUT write.
+    Drivers poll this while their owned child is alive, before posting WM_CLOSE.
+    None means not yet observed; no tick or neutral sample is synthesized.
+    """
+    rows, captured, after = [], False, False
+    for line in Path(path).read_bytes().splitlines(keepends=True):
+        if not line.endswith(b"\n"):
+            break
+        if line.startswith(b"NATIVE_WINDOW_CAPTURE "):
+            record = json.loads(line.split(b" ", 1)[1])
+            if record.get("token") == token:
+                if captured or record.get("status") != "captured" or not rows:
+                    raise ValueError("invalid/duplicate live capture observation")
+                captured = True
+        elif line.startswith(b"NATIVE_INPUT "):
+            row = json.loads(line.split(b" ", 1)[1])
+            if type(row.get("tick")) is not int or row["tick"] != len(rows)+1:
+                raise ValueError("noncontinuous ordinary observations")
+            rows.append(row)
+            if captured:
+                after = True
+    return rows if after else None
+
+
 def validate(process, terminal, rows, directory):
     c = checker()
     require = c.require
+    require(not process.get("lifecycle_error"), "driver failed lifecycle finalization")
     lifecycle = process.get("ordinary_window_lifecycle")
     require(isinstance(lifecycle, dict) and type(lifecycle.get("schema")) is int and lifecycle["schema"] == 1, "missing ordinary lifecycle receipt")
     route, close = lifecycle.get("route_tick"), lifecycle.get("close_observed_tick")
