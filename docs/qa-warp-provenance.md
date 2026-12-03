@@ -13,3 +13,24 @@ On build `77e9981` the five captured world/composite pairs matched the earlier t
 For these packets the original display texture uses a 512×512 coordinate domain and the intermediate texture uses 256×256. At output pixel (470, 240) of scene 17,790, the recorded coordinates project to source y positions of approximately 241 and 121 respectively. This accounts for the vertical displacement a HUD element can undergo during the effect. The frame parity and copy timing still need a same-view PS2 comparison.
 
 Run `tools/build-project.py --only native-tests --focus qa-warp-trace` for the range and buffer-identity fixture.
+
+## Offline coordinate check
+
+`python -B tools/analyze-warp-trace.py --trace CASE/stderr.log --scene 17790 --scene 17801 --point 470 120 --point 470 240 --origin 28672 29184 --output FRESH.json`
+
+This reads the existing log once and pairs every source/`source_trace` record in
+order by scene, slot, serial and PC. It retains the original OT rank and decodes
+TEX0's coordinate dimensions independently of the allocated capture byte size.
+The points are in the native renderer target's pixel coordinates; the origin is
+an explicit12.4 GS XY offset, not inferred from a Windows screenshot. Supply the
+origin belonging to the recorded target. Shared fan-edge candidates are retained.
+Missing/mismatched records, unknown OT order, nonfinite coordinates or zero Q at
+a covered point fail; an existing output is never overwritten.
+
+The projected coordinates use double precision and do not implement raster
+coverage, clamping, filtering, alpha blending or GS page layout. A mapping can
+show how existing inputs transport HUD content; it cannot decide whether an
+original effect is correct, establish PS2 parity, or attribute a different frame
+without its own source trace. Existing native sampler and renderer oracle tests
+remain the numerical implementation checks. No game, asset or GPU access is
+required by this CLI.
