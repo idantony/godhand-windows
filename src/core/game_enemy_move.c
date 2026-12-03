@@ -15747,6 +15747,24 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
     return advance_state0_tail(s,p);
 }
 
+/* The two facing variants and their recovery use the same four resource
+ * rows as the existing unarmed wall-motion path. The original jump tables
+ * index by dependency minus 0x202. EM0A has index eight. */
+static int registered_r100_em0a_wall_motion(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_actor *enemy=s->enemy;
+    if(!enemy||enemy->entry.b.work->room!=0x100||s->runtime.entry!=&enemy->entry||
+       s->runtime.motion!=&enemy->motion.motion||enemy->entry.object.view.bytes!=p||
+       half(p+0x2f4)!=0x0401||p[0x2f6]<2||p[0x2f6]>5||p[0x2f7]>1||
+       word(p+0x17b4)!=80||!positive_hp(p)||
+       !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b))return 0;
+    static const uint32_t targets[2][2]={{0x251370,0x251510},{0x25183c,0x251990}};
+    const unsigned recovery=p[0x2f6]>=4,face=p[0x2f7];
+    const uint32_t slot=0x43f190+recovery*0x400+face*0x200;
+    const uint8_t *entry=elf_span(s->elf,s->elf_bytes,slot,4);
+    return entry&&word(entry)==targets[recovery][face];
+}
+
 /* 2508D8 selector04 phase 2 binds the wall recoil clip; 251614
  * advances it until both the original motion and ground tests allow recovery. */
 static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,uint8_t *p)
@@ -15760,8 +15778,9 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
     const int r200=r200_shockwave_recoil_actor(&enemy->entry,p)&&!half(p+0x640);
     const int west=r100_west_em00_patrol(enemy->entry.b.work,p)&&
         !positive_hp(p)&&word(p+0x17b4)==80&&p[0x2f7]<2;
+    const int em0a=registered_r100_em0a_wall_motion(s,p);
     if(s->state1_phase==ENTER){
-        if((!r103_arena_boss(&enemy->entry)&&!r200&&!west)||p[0x2f7]>(unsigned)(r200||west)||
+        if((!r103_arena_boss(&enemy->entry)&&!r200&&!west&&!em0a)||p[0x2f7]>(unsigned)(r200||west||em0a)||
            (!r200&&!west&&!positive_hp(p))||p[0x2f6]<2||p[0x2f6]>5)
             return stop(s,0x2508d8,GH_ACTOR_MOTION_UNSUPPORTED);
         switch(p[0x2f6]){
@@ -15776,7 +15795,7 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
         gh_actor_motion_call *call=&s->substate67_motion;
         if(word(p+0x6f4))return stop(s,0x251570,GH_ACTOR_MOTION_UNSUPPORTED);
         /* Dependency 021A uses 43F170 / 43F370 for the two wall faces. */
-        const size_t row=r200?(p[0x2f7]?0x12c0:0x12a0):west&&p[0x2f7]?0x59c:0x578;
+        const size_t row=r200?(p[0x2f7]?0x12c0:0x12a0):(west||em0a)&&p[0x2f7]?0x59c:0x578;
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,0x251564,GH_ACTOR_MOTION_BOUNDS);
@@ -15834,7 +15853,7 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
     if(s->state1_phase==RECOVER_BIND){
         const gh_object_view *resource=&enemy->entry.resource;
         gh_actor_motion_call *call=&s->substate67_motion;
-        const size_t row=r200?(p[0x2f7]?0x12c8:0x12a8):west&&p[0x2f7]?0x5a8:0x584;
+        const size_t row=r200?(p[0x2f7]?0x12c8:0x12a8):(west||em0a)&&p[0x2f7]?0x5a8:0x584;
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,0x2519bc,GH_ACTOR_MOTION_BOUNDS);
@@ -16244,7 +16263,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int stamp8_square=r100_stamp8_square_front(s,p);
         if(!(((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
              p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_r102_em0a_knockdown(s,p)||registered_em03_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
-            r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
+            registered_r100_em0a_wall_motion(s,p)||r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
               r102_east_em27(work,p)||r102_area11_em02(work,p))&&p[0x2f5]==0)||
             (r102_em00&&half(p+0x640)==0x10&&!p[0x1650]&&p[0x2f5]==1&&
