@@ -9,6 +9,7 @@
 #include "game_actor_model_trans.h"
 #include "game_scene_placements.h"
 #include "game_enemy_ems.h"
+#include "game_enemy_retire.h"
 #include "game_effects_frame.h"
 #include "disc.h"
 #include <stdio.h>
@@ -381,9 +382,7 @@ int main(int argc,char **argv){
  C(!gh_se_voice_query(se,voice,&pending_voice)&&pending_voice.pending&&
     pending_voice.bank==11&&pending_voice.program==0&&pending_voice.position_mode==2&&
     pending_voice.frames==decoded.frames);
- gh_se_voice_destroy(se);
  gh_audio_pcm_release(&decoded);
- gh_audio_registry_destroy(audio);
  free(ses);
  uint8_t scenario_bytes[0x114]={0};
  memset(scenario_bytes+0x5c,0x7b,8);
@@ -501,6 +500,34 @@ int main(int argc,char **argv){
  C(!gh_scenario_message_close_002c4390(scenario_view,&ui,&pc)&&ui.active_head==-1);
  C(!gh_scenario_message_active_002c4350(scenario_view,&ui,&visible,&pc)&&!visible&&
     scenario_bytes[0x112]==0xff&&scenario_bytes[0x113]==0xff);
+ /* Manager-only removal must neither free the registered owner nor its
+  * model/effect references; the existing separate destructor still guards. */
+ gh_game_init_state *manager_before=malloc(sizeof(*manager_before));C(manager_before);
+ memcpy(manager_before,init,sizeof(*init));
+ const size_t used_before_remove=gh_heap_used(heap);
+ gh_enemy_manager_remove removal={0};int removed=0;
+ unsigned manager_slot=0;
+ while(manager_slot<64&&init->enemy_actors[manager_slot]!=actor_live.actor)++manager_slot;
+ C(manager_slot<64);
+ init->enemy_prev[manager_slot]=(uint8_t)manager_slot;
+ C(gh_enemy_ems_remove_00290770(owner,&removal,handle,se,&removed,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&
+   pc==0x290988&&!removed&&!removal.stage&&init->enemy_actors[manager_slot]==actor_live.actor);
+ init->enemy_prev[manager_slot]=manager_before->enemy_prev[manager_slot];
+ C(!memcmp(manager_before,init,sizeof(*init))&&gh_heap_used(heap)==used_before_remove);
+ C(!gh_enemy_ems_remove_00290770(owner,&removal,handle,se,&removed,&pc)&&removed&&!pc&&
+   !init->enemy_top&&!init->enemy_actors[manager_slot]&&
+   gh_heap_used(heap)==used_before_remove&&move_list->count&&actor_list->count);
+ gh_enemy_ems_live retained_owner;
+ C(!gh_enemy_ems_live_at(owner,handle,&retained_owner)&&retained_owner.actor==actor_live.actor&&
+   retained_owner.model==actor_live.model&&retained_owner.model->ready);
+ C(!gh_enemy_ems_remove_00290770(owner,&removal,handle,se,&removed,&pc)&&removed&&!pc&&
+   !init->enemy_top&&gh_heap_used(heap)==used_before_remove);
+ gh_enemy_manager_remove fresh_removal={0};
+ C(!gh_enemy_ems_remove_00290770(owner,&fresh_removal,handle,se,&removed,&pc)&&!removed&&!pc);
+ C(gh_enemy_ems_remove_00290770(owner,&removal,handle+1,se,&removed,&pc)==GH_ACTOR_MOTION_ARGUMENT);
+ free(manager_before);
+ gh_se_voice_destroy(se);
+ gh_audio_registry_destroy(audio);
  C(gh_enemy_ems_2ad_dtor_motion_0028e068(owner,handle,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x305778);
  C(gh_enemy_ems_2ad_dtor_motion_0028e068(owner,handle,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x305778);
  C(gh_enemy_ems_release_native(&owner,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x28e068&&owner);

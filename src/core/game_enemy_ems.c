@@ -1727,7 +1727,6 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
        (call->stage&&(call->owner!=owner||call->handle!=handle)))return GH_ACTOR_MOTION_ARGUMENT;
     if(call->stage==2){*original=call->original_return;return GH_ACTOR_MOTION_OK;}
     ems_entry *entry=retire_find(owner,handle);
-    if(entry&&entry->enemy2ad)return retire_stop(frontier,0x28e068);
     const int devil=owner->devil&&owner->devil->live&&owner->devil->factory.entry.handle==handle;
     gh_enemy_entry *actor=devil?&owner->devil->factory.entry:entry?retire_entry(entry):NULL;
     if(!actor||!actor->published){
@@ -1753,7 +1752,12 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
             gh_enemy201_is_r200_entry(&actor->request,actor->b.work->room);
         const int retired_devil=devil&&kind==0x220&&actor->b.work->room==0x100&&
             !hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2;
-        if(kind!=0x202&&kind!=0x2a2&&!r103&&!r104&&!r200&&!r200_key&&!r200_intermediate&&!retired_devil)
+        /* Manager-only removal retains the registered object/model owner.
+         * The existing death-mark service authenticates this scenery profile
+         * and its no-op virtual mark before unlink_slot commits. Destruction
+         * remains a separate operation, including its live-effect guards. */
+        const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
+        if(kind!=0x202&&kind!=0x2a2&&!scenery&&!r103&&!r104&&!r200&&!r200_key&&!r200_intermediate&&!retired_devil)
             return retire_stop(frontier,0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */
