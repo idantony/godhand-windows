@@ -3921,7 +3921,14 @@ static int core_grab_sequence(const struct voice *v)
     p_actor&&model->root.size>=0x17b8&&model->root.original_vtable214==0x4479c8&&
     h(p_actor+0x2fe)==0x201&&w(p_actor+0x564)==0x21a&&!h(p_actor+0x640)&&!p_actor[0x1650]&&
     w(p_actor+0x17b4)==80&&h(p_actor+0x2f4)==0x0401&&p_actor[0x2f6]==3&&p_actor[0x2f7]<=1;
- return (em00_counter_voice_model(v)||paired_grab_player_voice_model(v)||wall_recoil||r200_wall)&&
+ const gh_actor_motion *motion=model?model->motion_owner:NULL;
+ /* 2508D8 samples the registered wall row at phase3. Authenticate the
+  * retained MD2 resource and its exact MTB3/SEQ pair, not an actor stamp. */
+ const int em0a_wall=v->source_owner&&v->part_index==-1&&motion&&motion->b.model==model&&
+    motion->bound&&motion->sequence_valid&&p_actor&&p_actor[0x2f6]==3&&
+    motion->motion.bytes==motion->b.resource&&motion->motion.size==motion->b.resource_bytes&&
+    gh_actor_motion_registered_em0a_wall_clip(&motion->b,motion->motion.offset,motion->sequence_offset);
+ return (em00_counter_voice_model(v)||paired_grab_player_voice_model(v)||wall_recoil||r200_wall||em0a_wall)&&
     !v->requested_bank&&v->requested_program==7&&
     !v->info.bank&&v->info.program==7&& w(p)==0x00070000u&&
     w(p+4)==0x01310000u&&w(p+8)==0x270u&&w(p+12)==0x00220000u&&

@@ -102,6 +102,68 @@ static void check_r102_em0a_6b_recovery_voice(gh_audio_registry *registry,gh_dis
     puts("PASS EM0A original6C/6B host sample equivalence, twelve negative sources/state, duplicate and failed endpoint retry");
 }
 
+/* A registered resource/sequence consumer test; the live producer is replayed
+ * separately. Decode the existing CORE archive through the shared backend. */
+static void check_registered_em0a_wall_voice(gh_enemy_entry *entry,gh_audio_registry *registry,
+ gh_disc *disc,gh_sound_control *control,const void *elf,size_t elf_bytes)
+{
+ gh_actor_model *model=&entry->initialize.model.model;uint8_t *p=model->root.bytes;
+ gh_boot_work *work=entry->b.work;const int16_t old_room=work->room;
+ uint8_t saved[0x1980];CHECK(model->root.size<=sizeof(saved));memcpy(saved,p,model->root.size);
+ const gh_actor_motion *old_owner=model->motion_owner;
+ gh_actor_motion motion={.b={.model=model,.work=work,.resource=entry->resource.bytes,
+  .resource_bytes=entry->resource.file_extent},.bound=1,.complete=1,.sequence_valid=1};
+ motion.motion.bytes=entry->resource.bytes;motion.motion.size=entry->resource.file_extent;
+ model->motion_owner=&motion;work->room=0x100;
+ memcpy(p+0x2f4,&(uint32_t){0x00030401},4);memcpy(p+0x17b4,&(uint32_t){80},4);
+ memcpy(p+0x54a,&(uint16_t){34},2);
+ const gh_actor_motion_bindings good=motion.b;recorded_voice reference={0};
+ for(unsigned test=0;test<12;++test){
+  entry->published=1;motion.b=good;motion.sequence_valid=1;
+  p[0x2f6]=3;p[0x2f7]=(uint8_t)(test==1);
+  const size_t row=p[0x2f7]?0x59c:0x578;
+  memcpy(&motion.motion.offset,entry->resource.bytes+row,4);
+  memcpy(&motion.sequence_offset,entry->resource.bytes+row+4,4);
+  if(test==2)entry->published=0;
+  if(test==3)motion.b.resource++;
+  if(test==4)motion.sequence_offset++;
+  if(test==5)motion.motion.offset++;
+  if(test==6)p[0x2f6]=2;
+  if(test==7)p[0x2f7]=2;
+  if(test==8)motion.sequence_valid=0;
+  if(test==9)model->motion_owner=NULL;
+  if(test==10)memcpy(p+0x54a,&(uint16_t){0},2);
+  gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
+  uint32_t handle=0;const unsigned before=transport.count;
+  gh_voice_status status=gh_se_voice_request_attached(voices,model,&handle,model,test==11?1:-1,0,7,0,0,
+   attached_sequence_probe,NULL,NULL,NULL,&handle);
+  if(test>=2){
+   if(!status&&handle)status=gh_sound_control_flush_se_002ca5d8(control,voices);
+   CHECK(status==GH_VOICE_UNSUPPORTED&&transport.count==before);
+  }else{
+   if(status)fprintf(stderr,"EM0A wall request %u PC%08x\n",status,gh_se_voice_frontier(voices));
+   CHECK(!status&&handle&&voice_info(voices,handle).pending);
+   uint32_t duplicate=99;
+   CHECK(!gh_se_voice_request_attached(voices,model,&duplicate,model,-1,0,7,0,0,
+    attached_sequence_probe,NULL,NULL,NULL,&duplicate)&&!duplicate);
+   if(test==1){transport.fail_next=1;
+    CHECK(gh_sound_control_flush_se_002ca5d8(control,voices)==GH_VOICE_PLATFORM&&
+     transport.count==before&&voice_info(voices,handle).pending);}
+   CHECK(!gh_sound_control_flush_se_002ca5d8(control,voices)&&transport.count==before+1);
+   const gh_se_voice_info info=voice_info(voices,handle);
+   const recorded_voice actual=transport.voices[info.native_voice-1];
+   CHECK(!info.pending&&info.bank==0&&info.program==7&&actual.channels==2&&actual.frames&&actual.nonzero);
+   if(!test)reference=actual;
+   else CHECK(actual.frames==reference.frames&&actual.hash==reference.hash);
+  }
+  gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
+  model->motion_owner=&motion;memcpy(p+0x54a,&(uint16_t){34},2);
+ }
+ entry->published=1;model->motion_owner=old_owner;work->room=old_room;memcpy(p,saved,model->root.size);
+ printf("PASS registered EM0A wall CORE7 both real rows, stereo PCM%016llx frames%zu,10 rejects, duplicate and endpoint retry\n",
+  (unsigned long long)reference.hash,reference.frames);
+}
+
 /* Consumer fixture with a genuinely registered EM02-model/EM0A-bank owner.
  * It does not claim to execute the charge producer. */
 static void check_r102_em0a_charge_start_voice(gh_audio_registry *registry,gh_disc *disc,
@@ -154,6 +216,7 @@ static void check_r102_em0a_charge_start_voice(gh_audio_registry *registry,gh_di
         gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
     }
     entry->published=1;
+    check_registered_em0a_wall_voice(entry,registry,disc,control,elf,elf_bytes);
     CHECK(!gh_enemy_entry_abort_prefix(entry));free(entry);free(init);
     CHECK(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
     free(resource);free(room);
