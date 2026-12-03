@@ -21,6 +21,23 @@ load and Continue. The room changed to R103 at 687 and reached play state
 at 720 with 100 HP. All six files stayed unchanged through tick 1,000.
 In the earlier attempts, pressing Down from the default selected empty slot 002.
 
+On `9e18f22` the ordinary executable loaded that revision's fresh slot 001.
+The six-file card, keyboard route and swapchain capture are under
+`.work/verification/boss-and-slot-milestone-9e18f22-dec03/slot1-ordinary-readback/`.
+See `single-run-check.json` and `trial/process.json`. The room changed at 534.
+After EV1A, W moved Gene 2.836 units over 24 samples. All six files kept their hashes.
+
+For the absent-card R100 route, use
+`.work/verification/r100-home-motion-9e18f22-dec03/replay-complete/`.
+The original input reaches 16,421 with Gene at 42 HP. The next step stops
+on a different enemy (EM03 at 00213710). This recording has the legacy
+Move trace, startup RNG and 13 audio waits. Use the R100 replay runner.
+
+For the separate R103 throw recording, `boss-seq-audio-b91215e-dec03/native-sound-route.json`
+compares the same pad tape on both executables. Build `9e18f22` stopped on its
+voice request at tick 16,049. Build `c67a3d2` authenticated the sequence's
+resource owner and reached 16,315 with Gene at 3 HP.
+
 Integration build `35279c6` repeated all 11,355 inputs and states of the
 successful save. Its separate boss retry replay diverged at 11,058 during
 the R102 transition (`00305778`). Both runs are in

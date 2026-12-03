@@ -23,7 +23,9 @@ fight. The boss hit left Gene at 8 HP. After defeat, a Cross input at tick
 The same CPU executable on `6ba8045` reproduced all 16,330 retry inputs
 and states and also passed the bar save route below. On a separate CPU
 recording (`57bb27f`), two Shockwaves and their knockback took both bosses
-from 621 to 451 HP by tick 16,465. Clearing both from full health remains open.
+from 621 to 451 HP by tick 16,465. On build `c67a3d2`, follow-up melee
+attacks brought them to 367 and 415 HP. A later dodge kept Gene alive until
+tick 17,527 with 1 HP. He died on the next step. The arena exit is still closed.
 
 从 R102 酒吧存档副本出发，录制的手柄输入打完了 R103 竞技场三波敌人。
 第 15,844 步登记第六次击倒，两名头目各以 621 HP 登场。Windows Direct3D 构建
@@ -32,7 +34,9 @@ from 621 to 451 HP by tick 16,465. Clearing both from full health remains open.
 阵亡后在第 16,193 步按叉键重试，到第 16,330 步已在 R103 恢复至 100 HP。
 `6ba8045` 的同一个 CPU 程序既复现了重试录带全部 16,330 步输入与状态，也验证了
 下述酒吧存档路线。另一条 CPU 录带（`57bb27f`）中，两次冲击波及其击退让两名头目
-在第 16,465 步均由 621 HP 降至 451 HP。从两名头目满血打到胜利的过程仍待验证。
+在第 16,465 步均由 621 HP 降至 451 HP。在构建 `c67a3d2` 中，接上近战后，
+两人的生命进一步降至 367 和 415。一次稍晚的侧闪让 Gene 以 1 HP 撑到第 17,527 步，
+下一步阵亡。竞技场出口仍关闭。
 
 Full Direct3D has verified the first two waves and the start of wave three:
 all 15,094 CPU input/state pairs matched, with 14,793 scene presentations.
@@ -119,9 +123,18 @@ arena lights in R103. A separate CPU replay on `e14c8f6` chose **Save** at the
 exit, selected empty slot 001 and completed the write at tick 11,128. The new
 46,080-byte record passed the original checksum and points to R103. Both icon
 files were created and all three files in slot 000 retained their hashes.
-A new CPU process started with all six files. At the title menu it confirmed
+The Direct3D build also wrote slot 001. It matched all 11,355 recorded input
+and state pairs and presented 10,883 scene frames. The two records differed
+only in the save time and its checksum.
+A new CPU process started with the six files from the CPU writer. It confirmed
 the most recent slot (001), then selected Continue on the map. By tick 720
 Gene was in R103 at 100 HP. Both slots retained their hashes through tick 1,000.
+
+The ordinary Windows executable on `9e18f22` also loaded slot 001 from a
+six-file copy of the card written by the same revision's CPU build. It started
+without command-line arguments. After the arena intro, 24 keyboard movement
+samples moved Gene 2.836 units. The window presented 1,179 scene frames,
+captured a 640×480 backbuffer and closed normally. All six files kept their hashes.
 
 Windows 整合版 `654f469` 从 R102 存档副本开始，已在无画面回放中打完酒吧战、
 穿门并在 R103 恢复操作。第 9,986 步登记第六次击倒，第 10,943 步进入开门触发区，
@@ -133,20 +146,32 @@ Windows 整合版 `654f469` 从 R102 存档副本开始，已在无画面回放�
 场景帧，末帧能看到 Gene 站在 R103 竞技场的灯光下。另一条 CPU 回放在
 `e14c8f6` 的 R102 出口选择**存档**，选中空槽 001，第 11,128 步完成写盘。
 新存档为 46,080 字节，通过原格式校验，目标房间为 R103。两个图标文件均已生成，
-旧槽 000 的三个文件哈希一致。新的 CPU 进程用这六个文件启动，从标题菜单确认最新的
+旧槽 000 的三个文件哈希一致。Direct3D 版也成功写入 001，全部 11,355 步输入和
+状态与 CPU 版吻合，实际呈现 10,883 个场景帧。两份记录仅存档时间及校验值有别。
+新的 CPU 进程用 CPU 版写出的六个文件启动，从标题菜单确认最新的
 001 号槽，再在地图上选「继续」。第 720 步 Gene 已进入 R103，生命为 100。
 回放运行到第 1,000 步，两个槽的文件哈希均保持一致。
+
+普通 Windows 程序 `9e18f22` 也完成了读档。用同版本 CPU 构建写出的六个文件启动
+零参数程序，从标题菜单读入 001。竞技场开场结束后，连续 24 次键盘移动输入让 Gene
+前进 2.836 个场景单位。窗口呈现 1,179 个场景帧，捕获了 640×480 的游戏画面，
+随后正常关闭。六个文件的哈希全部保持一致。
 
 On R100's absent-card New Game CPU route, the registered enemy's normal wall
 response reduced its HP from 44 to 34. The original CORE 0:7 sound binding
 then allowed 30 further completed Move updates. On build `ded81a6` the enemy
 also finished getting up and entered state `1300`. The next stop was tick
-12,975 (`00157568`). All 13 recorded audio waits matched on this CPU route.
+12,975 (`00157568`). With the original mirror argument accepted for this
+enemy's walk, turn and idle animations, the same input ran through tick
+16,421. Gene had 42 HP. A different enemy's update stopped the run at 16,422.
+All 13 recorded audio waits matched and the card remained empty.
 
 R100 空卡新游戏 CPU 路线中，已登记敌人的常规撞墙反应将其生命从 44 降到 34。
 接通原 CORE 0:7 声音绑定后，同一手柄输入又完成 30 次 Move 更新。
 构建 `ded81a6` 中，该敌人随后完成起身，进入状态 `1300`。CPU 回放的下一停点
-为第 12,975 步 `00157568`，13 次录制音频等待均吻合。
+为第 12,975 步 `00157568`。接通该敌人行走、转身和待机动画的原版镜像参数后，
+同一份输入跑完第 16,421 步，Gene 剩 42 HP。第 16,422 步停在另一名敌人的
+状态更新。13 次录制音频等待均吻合，存储卡仍为空。
 
 In the ordinary Windows build `3736bdb`, Gene died in R100. Selecting **No**
 on the Game Over screen returned to **Press Start**. A second keyboard press

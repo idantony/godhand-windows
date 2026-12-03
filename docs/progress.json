@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-03T03:45:07Z",
+  "verified_utc": "2026-12-03T04:10:35Z",
   "stage": "r103-boss-entry-direct3d-and-r102-exit-slot-write",
   "playable": false,
   "r103_first_two_waves": {
@@ -42,6 +42,15 @@
       "terminal_hp": 100, "continue_count": 1, "frontier": "00000000",
       "same_executable_verified_save_steps": 11355}
   },
+  "r103_registered_throw_audio": {
+    "baseline_build": "9e18f22", "baseline_frontier": "002CBF78", "baseline_tick": 16049,
+    "windows_cpu_build": "c67a3d2", "integrated_as": "4d75b4a",
+    "matched_prior_inputs_and_states": 16048, "normal_terminal_tick": 16315,
+    "hit_tick": 16222, "hp_before": 21, "hp_after": 3,
+    "terminal_room": "0103", "unchanged_card_files": 3, "matched_audio_waits": 26,
+    "integration_retest": {"build": "979cb70", "matched_inputs_and_states": 16315,
+      "terminal_player_hp": 3, "terminal_frontier": "00000000"}
+  },
   "r103_two_shockwaves": {
     "windows_cpu_build": "57bb27f", "starting_card_room": "0102",
     "initial_boss_hp": [621, 621], "first_hit_ticks": [16112, 16113],
@@ -51,13 +60,30 @@
     "matched_observer_and_uninstrumented_input_state_pairs": 16809,
     "following_frontier": "00276468", "exit_open": false,
     "canonical_replay": {"build": "9e18f22", "matched_inputs_and_states": 16808,
-      "terminal_frontier": "00000000", "terminal_hp": 21}
+      "terminal_frontier": "00000000", "terminal_hp": 21},
+    "melee_followup": {"build": "c67a3d2", "runtime": "Windows CPU",
+      "boss_hp_at_tick_17410": [367, 415], "player_hp": 1,
+      "matched_inputs_and_states_on_retreat_stop": 17415, "retreat_frontier": "00276468",
+      "delayed_dodge_last_live_tick": 17527, "delayed_dodge_death_tick": 17528,
+      "bosses_defeated": 0, "exit_open": false,
+      "integration_retest": {"build": "979cb70", "matched_inputs_and_states": 17528,
+        "terminal_player_hp": 0, "matched_audio_waits": 26, "unchanged_card_files": 3}}
   },
   "r102_exit_slot_001": {
     "windows_cpu_build": "e14c8f6", "slot": 1, "operation": "create",
     "completed_write_tick": 11128, "target_room": "0103", "source_room": "0102",
     "record_bytes": 46080, "original_checksum_verified": true, "added_files": 3,
     "unchanged_slot_000_files": 3, "terminal_tick": 11355,
+    "direct3d_write": {"build": "e14c8f6", "matched_inputs_and_states": 11355,
+      "scene_presents": 10883, "mc_presents": 359, "terminal_scene_presented": true,
+      "matched_audio_waits": 13, "renderer_errors": 0, "screenshots_requested": 0,
+      "verified_write_tick": 11128, "unchanged_source_files": 3,
+      "record_differences_from_cpu": ["save time", "checksum"]},
+    "ordinary_windows_reload": {"build": "9e18f22", "arguments": 0, "writer": "same revision, CPU replay",
+      "first_r103_tick": 534, "hp": 100, "movement_samples": 24, "movement_xz_units": 2.836,
+      "first_walk_key_press": 1459, "walk_key_release": 1483,
+      "window_backbuffer": [640, 480], "scene_presents": 1179, "mc_presents": 192,
+      "normal_exit": 0, "unchanged_card_files": 6},
     "repeat_build": "35279c6", "matched_input_state_pairs_on_repeat": 11355,
     "repeat_reload": {"build": "35279c6", "card": "same build's freshly written two-slot card",
       "actual_raw_samples": 1000, "first_r103_tick": 687, "first_r103_play_tick": 719,
@@ -122,7 +148,15 @@
       "enemy_hp": 34, "enemy_next_state": "1300", "terminal_tick": 12975,
       "frontier": "00157568", "absent_card_remained_absent": true,
       "canonical_replay": {"build": "9e18f22", "matched_move_updates": 11169,
-        "first_difference_by_field": {}, "terminal_tick": 12975, "frontier": "00157568"}}
+        "first_difference_by_field": {}, "terminal_tick": 12975, "frontier": "00157568"}},
+    "movement_retest": {"build": "3f7e36e", "integrated_as": "0e54b7a",
+      "matched_prior_move_updates": 11169, "matched_startup_rng_rows": 1750,
+      "matched_audio_waits": 13, "last_complete_tick": 16421, "last_complete_player_hp": 42,
+      "terminal_tick": 16422, "frontier": "00213710", "enemy_dependency": "0203",
+      "enemy_hp": 74, "absent_card_remained_absent": true, "room_cleared": false,
+      "integration_retest": {"build": "979cb70", "matched_move_updates": 13923,
+        "first_difference_by_field": {}, "tick_offset": 0, "scene_offset": 0,
+        "terminal_tick": 16422, "frontier": "00213710"}}
   },
   "ordinary_new_game_death_then_load": {
     "build": "acf4112", "runtime": "ordinary Windows keyboard", "rooms": ["0020", "0100", "0020", "0102"],

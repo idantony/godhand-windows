@@ -319,6 +319,11 @@ screenshot captured earlier in the run and a matching final simulation state
 can coexist with an unpresented final scene. Test this with a capture window
 that ends several frames before the tick cap.
 
+A successful presentation can contain only menu or save UI. When a screenshot
+needs both the 3D world and its overlay, select a frame with evidence of a
+world layer on that exact presentation. A rising presentation count alone
+also includes UI-only frames.
+
 For a bounded window check that omits intermediate drawing, preserve the
 verified startup pacing and compare the original input and state records.
 Count omitted frames separately from successful window presents. Resume at a
