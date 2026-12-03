@@ -11713,7 +11713,11 @@ static gh_actor_motion_status advance_em00_substate4d_00236190(gh_enemy202_move 
         !word(p+0x6ec)&&!enemy->timers.held&&!enemy->timers.room_weapon_handle&&
         !enemy->timers.room_weapon_stage&&registered_motion(&s->runtime);
     const int west31=r100_west_short_grab(work,p);
-    if((!em27&&!r102_em00&&!arena&&!owned_short&&!west31&&(work->room!=0x100||word(p+0x564)!=0x200||half(p+0x640)!=20))||
+    /* Same mode1 owner proof as213710, but this original short-catch
+     * method is EM00-only and binds518/51C without mirror or blend. */
+    const int destination_short=registered_unarmed_destination_owner(s,p)&&word(p+0x564)==0x200&&
+        half(p+0x2f4)==0x4d00&&p[0x2f6]<=1&&!p[0x2f7];
+    if((!em27&&!r102_em00&&!arena&&!owned_short&&!west31&&!destination_short&&(work->room!=0x100||word(p+0x564)!=0x200||half(p+0x640)!=20))||
        !s->player||!s->player->bytes||s->player->size<0x55c)
         return stop(s,0x236190,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage)s->substate67_stage=ENTER;

@@ -5402,6 +5402,66 @@ static int check_mode1_approach(const gh_enemy_ems_live *live,const gh_title_pla
  return 0;
 }
 
+static int check_mode1_short_catch(const gh_enemy_ems_live *live,const gh_title_player_view *player,
+ const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity,const void *elf,size_t elf_size)
+{
+ gh_enemy_actor *enemy=live->enemy202;gh_enemy_entry *entry=&enemy->entry;
+ gh_actor_model *model=&entry->initialize.model.model;gh_actor_motion *motion=&enemy->motion.motion;
+ uint8_t *actor=entry->object.view.bytes;const size_t bytes=entry->object.view.size;
+ uint8_t *before=malloc(bytes);CHECK(before);memcpy(before,actor,bytes);
+ const gh_actor_motion saved_motion=*motion;const gh_actor_model saved_model=*model;
+ const gh_game_mt random=entry->b.init->random;const gh_enemy_request request=entry->request;
+ const gh_object_view resource=entry->resource;const uint8_t published=entry->published;
+ CHECK(gh_enemy_entry_model_is_registered(model)&&request.entry_number==10&&request.appearance==5&&request.dependency_kind==0x200);
+ for(unsigned bad=0;bad<7;++bad){
+  memcpy(actor,before,bytes);*motion=saved_motion;*model=saved_model;entry->request=request;entry->resource=resource;entry->published=published;
+  memcpy(actor+0x2f4,&(uint32_t){0x4d00},4);memcpy(actor+0x16c4,&(uint32_t){1},4);
+  if(bad==0)memset(actor+0x16c4,0,4);
+  if(bad==1)actor[0x2f6]=2;
+  if(bad==2)actor[0x2f7]=1;
+  if(bad==3)memcpy(actor+0x6ec,&(uint32_t){1},4);
+  if(bad==4)entry->published=0;
+  if(bad==5)entry->resource.bytes++;
+  if(bad==6)entry->request.dependency_flags=1;
+  gh_enemy202_move frame={.stage=10};
+  CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,opacity));
+  CHECK(gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size)!=GH_ACTOR_MOTION_OK&&
+    !memcmp(&random,&entry->b.init->random,sizeof(random))&&word(actor+0x548)==word(before+0x548));
+ }
+ memcpy(actor,before,bytes);*motion=saved_motion;*model=saved_model;entry->request=request;entry->resource=resource;entry->published=published;
+ const size_t part_bytes=entry->b.pools->blocks[0].payload_bytes;
+ uint8_t *parts=malloc(part_bytes*model->part_count);CHECK(parts);
+ for(unsigned i=0;i<model->part_count;i++)memcpy(parts+i*part_bytes,model->parts[i].bytes,part_bytes);
+ uint8_t *solid_flags[32];uint32_t saved_flags[32];unsigned solids=0;
+ for(gh_collision_solid_unit *u=enemy->b.solids->native_units;u;u=u->next)if(u->object->bytes==actor)
+  for(gh_collision_native_sphere *q=u->spheres;q;q=q->next){CHECK(solids<32);solid_flags[solids]=(uint8_t*)q->allocation.pointer+8;saved_flags[solids]=word(solid_flags[solids]);solids++;}
+ uint8_t delta[12];memcpy(delta,player->bytes+0x550,12);memset(player->bytes+0x550,0,12);
+ const uint16_t heat=death_half(entry->b.save.bytes+0x1c);memcpy((uint8_t*)entry->b.save.bytes+0x1c,&(uint16_t){32000},2);
+ const uint32_t pressed=word((const uint8_t*)entry->b.work+8);memset((uint8_t*)entry->b.work+8,0,4);
+ memcpy(actor+0x2f4,&(uint32_t){0x4d00},4);memcpy(actor+0x16c4,&(uint32_t){1},4);memset(actor+0x6ec,0,4);
+ const float *rate=enemy->b.canonical_rate;enemy->b.canonical_rate=NULL;
+ gh_enemy202_move frame={.stage=10};
+ CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,opacity));
+ gh_actor_motion_status status=gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size);
+ fprintf(stderr,"mode1 short status%d pc%08X stage%u row%zx/%zx\n",status,frame.frontier,frame.substate67_stage,frame.substate67_motion.motion_offset,frame.substate67_motion.candidate_offset);
+ CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&frame.frontier==0x157c18&&frame.substate67_stage==233&&
+   frame.substate67_motion.complete&&frame.substate67_motion.release_previous&&
+   frame.substate67_motion.motion_offset==word(resource.bytes+0x518)&&frame.substate67_motion.candidate_offset==word(resource.bytes+0x51c)&&
+   !motion->flags&&!motion->start_frame_bits&&!motion->blend_frames&&actor[0x2f6]==1&&
+   death_half(actor+0x568)==20&&death_half(actor+0x56a)==4&&death_half(actor+0x56c)==1&&death_half(actor+0x56e)==14&&
+   word(actor+0x54c)==0x40400000&&!memcmp(&random,&entry->b.init->random,sizeof(random)));
+ uint8_t *paused=malloc(bytes);CHECK(paused);memcpy(paused,actor,bytes);
+ CHECK(gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&frame.frontier==0x157c18&&
+   !memcmp(paused,actor,bytes)&&!memcmp(&random,&entry->b.init->random,sizeof(random)));
+ enemy->b.canonical_rate=rate;
+ for(unsigned i=0;i<solids;i++)memcpy(solid_flags[i],saved_flags+i,4);
+ for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*part_bytes,part_bytes);
+ memcpy(player->bytes+0x550,delta,12);memcpy((uint8_t*)entry->b.save.bytes+0x1c,&heat,2);memcpy((uint8_t*)entry->b.work+8,&pressed,4);
+ memcpy(actor,before,bytes);*motion=saved_motion;*model=saved_model;
+ free(paused);free(parts);free(before);
+ puts("PASS actual stamp10 mode1 short518/51C C1/flags0/blend0, original counters, noMT, exact suspended retry and7 owner/domain rejects");return 0;
+}
+
 static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_t *elf, size_t elf_size,
     const gh_enemy_ems_bindings *bindings, gh_enemy_ems *owner, gh_enemy_ems_live *first,
     const gh_enemy_ems_live *appearance2, const gh_enemy_ems_live *selector1,
@@ -5691,6 +5751,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         original&&!gh_game_objects_set_file_extent(global,0x304,scenery,scenery_bytes));
     CHECK(!scenery_contact(room_bundle,0x304,room,b,waiting_enemy,&player.view,&lb,&ledger,effect_bind,navigation,&opacity));
     if(!attack_effect)CHECK(!check_mode1_approach(stamp11,&player.view,navigation,&opacity,elf,elf_size));
+    if(!attack_effect)CHECK(!check_mode1_short_catch(stamp10,&player.view,navigation,&opacity,elf,elf_size));
     CHECK(stamp11->actor->view.bytes[0x640]==11 && word(stamp11->actor->view.bytes+0x564)==0x203);
     move=(gh_enemy202_move){0};
     CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
