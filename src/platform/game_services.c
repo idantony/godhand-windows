@@ -8118,6 +8118,21 @@ static gh_actor_motion_status heavy_offer_item_0028645c(void *context,gh_om_box_
  return GH_ACTOR_MOTION_OK;
 }
 
+static int r101_cylinder_drop_owner(const gh_game_services *s,const gh_om_box_item_drop *drop,
+ const gh_title_player_view *source)
+{
+ if(!s->om_frames||drop->selected_kind)return 0;
+ for(size_t i=0;i<s->om_frames_capacity;++i){
+  const gh_om_frame_state *frame=s->om_frames+i;
+  if(&frame->box_item_drop!=drop)continue;
+  const gh_om_object *object=frame->object;
+  return frame->factory==&s->om_factory&&frame->special_phase==7&&object&&
+      source==&object->view&&object->initialization&&
+      gh_om_r101_cylinder_break_factory(&object->initialization->model,NULL)==&s->om_factory;
+ }
+ return 0;
+}
+
 static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_item_drop *drop,
  const gh_title_player_view *source,uint32_t *frontier)
 {
@@ -8132,7 +8147,9 @@ static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_i
  const uint16_t source_kind=source->bytes&&source->size>=0x300?(uint16_t)(u32(source->bytes+0x2fc)>>16):0;
  const int gong=source->original_vtable214==0x425c78&&
      ((room==0x104&&source_kind==0x332)||(room==0x102&&source_kind==0x331));
- if(!box&&!arena_fixture&&!west_prop&&!gong)return GH_OBJSTEP_ARGUMENT;
+ const int cylinder=room==0x101&&(source_kind==0x30b||source_kind==0x30c)&&
+     r101_cylinder_drop_owner(s,drop,source);
+ if(!box&&!arena_fixture&&!west_prop&&!gong&&!cylinder)return GH_OBJSTEP_ARGUMENT;
  const uint16_t kind=drop->selected_kind?drop->selected_kind:0x3d6;
  if(drop->selected_kind&&!gong&&!(box&&room==0x100))return GH_OBJSTEP_ARGUMENT;
  return om_spawn_dropped_item_002923e8(s,drop,source,kind,!drop->selected_kind,frontier);
