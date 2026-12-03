@@ -2,6 +2,26 @@
 
 ## Current verified runs, 2026-12-03
 
+The ordinary `acf4112` run in `.work/verification/ordinary-warm-load-after-no-v2-dec03`
+starts a new game with a private R102 slot already present. The title defaults
+to Load Game on this card. Select New Game explicitly for the first visit.
+After death, No and a return to the title, Load Game restores R102 in the
+same process. The PNG is bracketed by trace ticks 3,554 and 3,555.
+
+The full 13,310-step R103 Retry is in `.work/verification/r103-retry-654f469-cpu-d3d-dec03`.
+It uses the short R102 gate route and extends 19 steps past tick 13,291.
+The device and CPU matched every game state and the release schedule.
+Real XAudio2 voice counts also varied across repeat runs of the same CPU
+binary. See `r103-se-node-repeat-654f469-dec03` for the comparison.
+
+R102 exit Save currently reaches independent scenery destruction at 11,042,
+after manager removal and registered weapon teardown. Compare
+`scene-owner-manager-remove-dec03/scenery-acceptance.json` with
+`save-registration-integration-dec03/delayed-save-scenery/ownership-comparison.json`.
+An extra 180 menu ticks preserved the same 21 live effect references and
+all three card files. The earlier 11,039 stop at the same address occurred
+during manager removal. Keep the two operations distinct.
+
 Use `.work/verification/r102-r103-window-integration-dec03` for the integrated
 R102-to-R103 route on `654f469`. Its `cpu-full-route` matches all 12,672 inputs
 and states and both audio-release epochs (26 waits). The counter reached six

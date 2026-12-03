@@ -13,6 +13,28 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
+In the ordinary Windows program (`acf4112`), a keyboard run started a new
+game, reached R100, and returned to the title after Gene died. **Load Game**
+then restored the existing R102 slot in the same process. Gene walked 1.88
+world units in 16 inputs at 100 HP. The three files on the copied card kept
+their original hashes.
+
+普通 Windows 版（`acf4112`）用键盘从新游戏进入 R100。Gene 阵亡后选「否」回到
+标题，再选「读取游戏」，同一进程成功读入已有的 R102 存档。Gene 以 100 HP 恢复
+操作，16 步键盘输入移动了 1.88 个单位。存档副本中的三个文件哈希均保持一致。
+
+In a separate full Direct3D replay from the R102 slot, Gene reached R103,
+took damage, died and retried. One Cross press restored him to 100 HP.
+He moved 0.50 units after the restart. The CPU and device runs matched all
+13,310 inputs and game states. The device presented 13,008 scene frames.
+All 39 audio waits released on the same schedule. The observed active sound
+counts varied across runs.
+
+另一条从 R102 存档出发的完整 Direct3D 回放验证了竞技场中的受伤、阵亡和重试。
+按一次叉键后，Gene 在 R103 恢复到 100 HP，随后移动了 0.50 个单位。CPU 与图形
+回放的全部 13,310 步输入和游戏状态吻合，设备呈现了 13,008 个场景帧。39 次音频
+等待的放行时机吻合，各次运行观测到的活动音效数量有差异。
+
 From a copied R102 save, the Windows CPU build `654f469` replayed the bar
 fight and exit through to player control in R103. The sixth defeat registered
 at tick 9,986. Gene reached the gate trigger at 10,943, crossed the gate at
@@ -23,9 +45,10 @@ the reference. The three save files kept their hashes.
 
 The full Windows Direct3D run then matched the CPU on every one of those
 12,672 steps, presented 12,372 scene frames and captured Gene under the
-arena lights in R103. Choosing **Save** at the R102 exit on a separate
-recording stopped before the slot list at `0028E068`. Its card files
-remained unchanged.
+arena lights in R103. Choosing **Save** at the exit on a separate recording
+still stops before the slot list. Two fixes in native object cleanup moved
+that branch forward. At its current stop, three emitters and 18 particles
+still reference a scene object. Its card files remained unchanged.
 
 Windows 整合版 `654f469` 从 R102 存档副本开始，已在无画面回放中打完酒吧战、
 穿门并在 R103 恢复操作。第 9,986 步登记第六次击倒，第 10,943 步进入开门触发区，
@@ -35,7 +58,8 @@ Windows 整合版 `654f469` 从 R102 存档副本开始，已在无画面回放�
 
 完整 Windows Direct3D 图形回放也逐步对齐了这 12,672 步，共呈现 12,372 个
 场景帧，末帧能看到 Gene 站在 R103 竞技场的灯光下。另一条录带在 R102 出口选择
-**存档**后，在显示槽列表前停在 `0028E068`，存档文件保持原样。
+**存档**后，仍停在显示槽列表前。两项原生对象清理修复已让它越过早先的停点；
+当前有 3 个发射器和 18 个粒子仍引用同一个场景对象。存档文件保持原样。
 
 In the ordinary Windows build `3736bdb`, Gene died in R100. Selecting **No**
 on the Game Over screen returned to **Press Start**. A second keyboard press

@@ -1,8 +1,24 @@
 {
   "schema_version": 1,
-  "verified_utc": "2026-12-03T00:29:13+00:00",
-  "stage": "full-direct3d-r102-six-defeats-through-r103-player-control",
+  "verified_utc": "2026-12-03T01:01:30+00:00",
+  "stage": "full-direct3d-r103-retry-and-ordinary-title-return-load",
   "playable": false,
+  "ordinary_new_game_death_then_load": {
+    "build": "acf4112", "runtime": "ordinary Windows keyboard", "rooms": ["0020", "0100", "0020", "0102"],
+    "r100_death_tick": 2912, "game_over_no_tick": 3111, "returned_title_tick": 3203,
+    "r102_entry_tick": 3478, "r102_control_tick": 3537, "r102_hp": 100,
+    "movement_samples": 16, "movement_xz_units": 1.877448, "terminal_tick": 3555,
+    "scene_presentations": 3223, "backbuffer_bracketing_ticks": [3554, 3555],
+    "backbuffer_dimensions": [640, 480], "card_files_unchanged": 3, "exit_code": 0
+  },
+  "r103_retry_after_r102_exit": {
+    "build": "654f469", "runtime": "CPU and full Direct3D from copied R102 slot",
+    "input_state_pairs": 13310, "entered_r103_tick": 11058, "first_damage_tick": 12482,
+    "death_tick": 13006, "retry_input_received_tick": 13173, "restored_100hp_tick": 13229,
+    "movement_samples": 16, "movement_xz_units": 0.5030, "device_scene_presentations": 13008,
+    "scheduled_audio_waits_matched": 39, "cpu_device_sound_node_count_differences": 36,
+    "device_renderer_errors": 0, "card_files_unchanged": 3
+  },
   "r102_six_defeats_to_r103": {
     "windows_cpu_build": "654f469",
     "input_sha256": "01558c7c3fa4361bb38ae017a7d22a307c9c6d0c6b4db16a7103669dd5900549",
@@ -19,7 +35,11 @@
   },
   "r102_exit_save_choice_retest": {
     "windows_cpu_build": "654f469", "terminal_tick": 11039,
-    "frontier": "0028E068", "child_exit": 4, "card_files_unchanged": 3
+    "frontier": "0028E068", "child_exit": 4, "card_files_unchanged": 3,
+    "after_registered_manager_removal": {"build": "acf4112", "tick": 11042, "frontier": "001C91B0"},
+    "after_registered_weapon_routing": {"build": "c53a620", "tick": 11042, "frontier": "0028E068",
+      "active_emitter_references": 3, "active_particle_references": 18, "card_files_unchanged": 3,
+      "same_effect_references_after_180_additional_menu_ticks": true}
   },
   "full_native_regression": {
     "build": "654f46970459c60665b11d16d2748588b64da947",
