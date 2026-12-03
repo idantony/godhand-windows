@@ -46,6 +46,42 @@ def card_files(directory):
             for path in directory.rglob("*") if path.is_file()}
 
 
+def verify_written_slot(before, directory, slot, rows):
+    """Verify the actual memory-card completion and the resulting on-disk record."""
+    if type(slot) is not int or not 0 <= slot < 20:
+        raise ValueError("save slot must be in 0..19")
+    spec = importlib.util.spec_from_file_location(
+        "ordinary_slot_validator", Path(__file__).with_name("check-ordinary-save-reload.py"))
+    validator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(validator)
+    after = validator.disk_manifest(directory, validator.proof.Inputs())
+    name = f"BASLUS-21503GODHD{slot:03d}"
+    record = f"{name}/{name}"
+    changed = sorted(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
+    new_slot = record not in before
+    if new_slot:
+        validator.check_created_slot(dict(before=before, after=after), record, changed)
+        if any((directory / name / icon).stat().st_size == 0 for icon in ("icon.sys", "godh0.ico")):
+            raise ValueError("new save slot has an empty icon")
+    elif changed != [record] or record not in after:
+        raise ValueError(f"overwrite must change only slot {slot}: {changed}")
+    saved = validator.record_info((directory / record).read_bytes())
+    bit = 1 << slot
+    for previous, current in zip(rows, rows[1:]):
+        old, new = previous.get("card"), current.get("card")
+        if (not isinstance(old, list) or not isinstance(new, list) or
+                len(old) != 5 or len(new) != 5 or old[:3] != [14, 0, 0] or new[:3] != [14, 1, 0]):
+            continue
+        if type(old[4]) is not int or type(new[4]) is not int:
+            continue
+        if bool(old[4] & bit) != (not new_slot) or new[4] != (old[4] | bit):
+            continue
+        return dict(slot=slot, operation="create" if new_slot else "overwrite",
+                    verified_tick=current["tick"], record=record, changed_files=changed,
+                    profile_after=after, **saved)
+    raise ValueError(f"missing completed card verification for slot {slot}")
+
+
 def recorded_launch(directory):
     """Recover locally owned inputs from older receipts with relative paths."""
     launch = json.loads((directory / "launch.json").read_bytes())
@@ -129,6 +165,9 @@ def replay(args):
 def _replay(args, peripheral):
     if not args.idle_timeout > 0:
         raise ValueError("positive idle timeout required")
+    save_slot = getattr(args, "expect_save_slot", None)
+    if save_slot is not None and (type(save_slot) is not int or not 0 <= save_slot < 20):
+        raise ValueError("save slot must be in 0..19")
     ref = args.reference.resolve()
     launch = recorded_launch(ref)
     original = launch.get("argv", launch.get("command"))
@@ -220,13 +259,18 @@ def _replay(args, peripheral):
     if measured is not None and polls is None:
         polls = trial / "movie0-polls.txt"
         polls.write_bytes(measured)
-    shutil.copytree(card, trial / "profile")
+    initial_profile = trial / "profile"
+    shutil.copytree(card, initial_profile)
+    run_profile = initial_profile
+    if save_slot is not None:
+        run_profile = trial / "written-profile"
+        shutil.copytree(initial_profile, run_profile)
     if generated is not None:
         tape = trial / "segments-pad.txt"
         tape.write_text("".join(" ".join(map(str, row)) + "\n" for row in generated),
                         encoding="ascii")
         tape_hash = digest(tape)
-    cmd = [str(exe), *original[1:3], str(trial / "profile"), *original[4:]]
+    cmd = [str(exe), *original[1:3], str(run_profile), *original[4:]]
     cmd[6] = str(tape)
     cmd[4] = str(limit)
     environment = os.environ.copy()
@@ -252,6 +296,8 @@ def _replay(args, peripheral):
                 "card_before": expected, "exe_sha256": receipt["executable_sha256"],
                 "tape_sha256": tape_hash, "movie_poll_schedule": str(polls) if polls else None,
                 "movie_poll_schedule_sha256": schedule_hash}
+    if save_slot is not None:
+        recorded["expected_save_slot"] = save_slot
     if generated is not None:
         recorded.update(segments=str(segments_path.resolve()),
                         segments_sha256=segments_hash,
@@ -353,13 +399,17 @@ def _replay(args, peripheral):
             any(s["tick"] != i for i, s in enumerate(output_rows, 1)) or
             not output_rows or order.pending is not None):
         raise ValueError("consumed input or simulation ticks differ from the original tape")
-    if card_files(card) != expected or card_files(trial / "profile") != expected:
+    if card_files(card) != expected or card_files(initial_profile) != expected:
         raise ValueError("the input card or its replay copy changed")
     summary = {"status": "verified-prefix", "compared": comparison["matched"],
                "terminal": output_rows[-1], "applied_samples": len(physical_rows),
                "exit": status, "seconds": comparison["elapsed_seconds"],
-               "trace_sha256": digest(stderr), "comparison_sha256": digest(check),
-               "card_files_unchanged": len(expected)}
+               "trace_sha256": digest(stderr), "comparison_sha256": digest(check)}
+    if save_slot is None:
+        summary["card_files_unchanged"] = len(expected)
+    else:
+        summary["source_card_files_unchanged"] = len(expected)
+        summary["slot_write"] = verify_written_slot(expected, run_profile, save_slot, output_rows)
     summary['inventory'] = inventory.finish()
     if heap_origins:
         if heap_stops != [output_rows[-1]["tick"]]:
@@ -450,6 +500,8 @@ def main():
     parser.add_argument("--from-tick", type=int, required=True)
     parser.add_argument("--through-tick", type=int, required=True)
     parser.add_argument("--tick-cap", type=int)
+    parser.add_argument("--expect-save-slot", type=int, metavar="N",
+                        help="require an actual write in slot 0..19 of a separate replay card")
     parser.add_argument("--movie-polls", type=Path)
     parser.add_argument("--match-movie-polls", action="store_true",
                         help="Replay and check this recording's measured Movie0 reads when present")

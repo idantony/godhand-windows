@@ -15,6 +15,56 @@ SPEC.loader.exec_module(CASE)
 
 
 class RecordedCaseTests(unittest.TestCase):
+    def test_save_variant_preserves_its_starting_card_for_replay(self):
+        from test_check_ordinary_save_reload import save_record
+        self.args.expect_save_slot = 1
+        self.args.through_tick = 1
+        valid = self.root / "valid.bin"
+        valid.write_bytes(save_record(0x103))
+        self.program.write_text(
+            "import json,sys,pathlib\n"
+            "card=pathlib.Path(sys.argv[2]); name='BASLUS-21503GODHD001'\n"
+            "slot=card/name;slot.mkdir()\n"
+            f"(slot/name).write_bytes(pathlib.Path({str(valid)!r}).read_bytes())\n"
+            "for icon in ('icon.sys','godh0.ico'): (slot/icon).write_bytes(b'icon')\n"
+            "for i in range(3):\n"
+            " print(f'QA_R200_APPLIED {i} 0 0 0 0 0 0 0 1',file=sys.stderr)\n"
+            " row=dict(tick=i+1,frontier='00000000')\n"
+            " if i: row['card']=[14,i-1,0,0,1 if i==1 else 3]\n"
+            " print('QA_NATIVE_STATE '+json.dumps(row),file=sys.stderr)\n"
+            "sys.exit(3)\n")
+        CASE.replay(self.args)
+        case = self.args.destination
+        self.assertEqual(CASE.card_files(case / "profile"), CASE.card_files(self.ref / "profile"))
+        launch = json.loads((case / "launch.json").read_bytes())
+        self.assertEqual(Path(launch["argv"][3]), case / "written-profile")
+        save = json.loads((case / "verification.json").read_bytes())["slot_write"]
+        self.assertEqual((save["slot"], save["operation"], save["verified_tick"], save["target_room"]),
+                         (1, "create", 3, 0x103))
+        self.assertEqual(CASE.card_files(case / "written-profile"), save["profile_after"])
+
+    def test_overwrite_rejects_unrelated_changes_invalid_bytes_and_missing_card_completion(self):
+        from test_check_ordinary_save_reload import save_record
+        profile = self.root / "output"
+        name = "BASLUS-21503GODHD000"
+        (profile/name).mkdir(parents=True)
+        record = profile/name/name
+        record.write_bytes(save_record(0x102))
+        before = CASE.card_files(profile)
+        rows = [dict(tick=1, card=[14, 0, 0, 0, 1]), dict(tick=2, card=[14, 1, 0, 0, 1])]
+        record.write_bytes(save_record(0x103))
+        self.assertEqual(CASE.verify_written_slot(before, profile, 0, rows)["operation"], "overwrite")
+        with self.assertRaisesRegex(ValueError, "missing completed"):
+            CASE.verify_written_slot(before, profile, 0, rows[:1])
+        extra = profile / "unrelated"
+        extra.write_bytes(b"x")
+        with self.assertRaisesRegex(ValueError, "only slot 0"):
+            CASE.verify_written_slot(before, profile, 0, rows)
+        extra.unlink()
+        record.write_bytes(b"invalid")
+        with self.assertRaisesRegex(ValueError, "record size"):
+            CASE.verify_written_slot(before, profile, 0, rows)
+
     def test_reads_relative_case_owned_inputs_from_an_older_archive(self):
         receipt = self.ref / "launch.json"
         launch = json.loads(receipt.read_bytes())
