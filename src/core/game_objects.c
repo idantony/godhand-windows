@@ -35,6 +35,8 @@ void gh_game_objects_bind_source_borrower(gh_game_objects *s,gh_object_source_bo
 
 /* Native leases keep a live EST row readable after the original record is
  * removed. They neither hold the old object slot nor block the event task. */
+static gh_object_status recycle_sources(gh_game_objects *s);
+
 static gh_object_status retire_source(gh_game_objects *s,unsigned i)
 {
  const gh_r207_allocation allocation=s->source[i].allocation;
@@ -45,10 +47,19 @@ static gh_object_status retire_source(gh_game_objects *s,unsigned i)
   if(status)return status;
  }
  if(!borrowed)return gh_heap_release(s->source[i].heap,allocation)?GH_OBJECT_BUSY:GH_OBJECT_OK;
- for(unsigned slot=0;slot<sizeof(s->deferred)/sizeof(s->deferred[0]);++slot){
-  if(s->deferred[slot].allocation.pointer)continue;
-  s->deferred[slot]=(gh_object_deferred_source){allocation,size};
-  return GH_OBJECT_OK;
+ for(unsigned pass=0;pass<2;++pass){
+  for(unsigned slot=0;slot<sizeof(s->deferred)/sizeof(s->deferred[0]);++slot){
+   if(s->deferred[slot].allocation.pointer)continue;
+   s->deferred[slot]=(gh_object_deferred_source){allocation,size};
+   return GH_OBJECT_OK;
+  }
+  /* A full queue must collect eligible old leases before rejecting this
+   * still-borrowed source. The ordinary end-of-update collection cannot
+   * run if this release returns early at capacity. */
+  if(!pass){
+   gh_object_status status=recycle_sources(s);
+   if(status)return status;
+  }
  }
  return GH_OBJECT_CAPACITY;
 }

@@ -12,7 +12,7 @@ static uint32_t word(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 typedef struct {
     const uint8_t *source[34];
     size_t size[34];
-    unsigned held[34], calls[34], count, sound_calls;
+    unsigned held[34], calls[34], fail_once[34], count, sound_calls;
 } source_borrows;
 
 static gh_object_status source_borrowed(void *context, const void *source,
@@ -24,6 +24,10 @@ static gh_object_status source_borrowed(void *context, const void *source,
         if (b->source[i] != source) continue;
         C(b->size[i] == size);
         b->calls[i]++;
+        if (b->fail_once[i]) {
+            b->fail_once[i]--;
+            return GH_OBJECT_UNSUPPORTED;
+        }
         *borrowed = b->held[i] != 0;
         return GH_OBJECT_OK;
     }
@@ -154,13 +158,27 @@ static void verify_deferred_sources(gh_disc *disc, gh_task_manager *manager,
     C(!gh_game_objects_find(objects, 0x300, &view) && view.bytes == last.view.bytes && view.state == 7);
     C(gh_game_objects_update_001fe748(objects, &frontier) == GH_OBJECT_CAPACITY &&
         gh_heap_used(heap) == bytes * 33 && borrows.sound_calls == 320);
-    /* Observe whether an older now-unborrowed lease is collected before retry.
-     * Do not turn a capacity limitation into permission to discard any source. */
+    /* Only the oldest source ends its FX borrow; generation33 stays live.
+     * A failed collector probe must preserve the pending original release. */
     borrows.held[0] = 0;
-    gh_object_status older_recovery = gh_game_objects_update_001fe748(objects, &frontier);
-    C(older_recovery == GH_OBJECT_OK || older_recovery == GH_OBJECT_CAPACITY);
-    printf("OBSERVE deferred32 older-unborrowed retry status=%d frontier=%08X bytes=%zu\n",
-        older_recovery, frontier, gh_heap_used(heap));
+    borrows.fail_once[0] = 1;
+    C(gh_game_objects_update_001fe748(objects, &frontier) == GH_OBJECT_UNSUPPORTED &&
+        frontier == 0x2a9680 && gh_heap_used(heap) == bytes * 33 &&
+        borrows.sound_calls == 320);
+    C(!gh_game_objects_find(objects, 0x300, &view) && view.bytes == last.view.bytes && view.state == 7);
+    C(!gh_game_objects_update_001fe748(objects, &frontier) && !frontier);
+    C(borrows.held[32] && gh_heap_used(heap) == bytes * 32 && borrows.sound_calls == 330);
+    C(gh_game_objects_find(objects, 0x300, &view) == GH_OBJECT_MISSING);
+    C(gh_heap_allocation_bytes(heap, (gh_r207_allocation){(void *)borrows.source[0], heap},
+        &allocation_bytes) == GH_MEM_OWNER);
+    for (unsigned i = 1; i < borrows.count; ++i) {
+        C(!gh_heap_allocation_bytes(heap, (gh_r207_allocation){(void *)borrows.source[i], heap},
+            &allocation_bytes) && allocation_bytes == bytes);
+        C(!memcmp(proof, borrows.source[i], sizeof(proof)));
+    }
+    C(!gh_game_objects_update_001fe748(objects, &frontier) &&
+        gh_heap_used(heap) == bytes * 32 && borrows.sound_calls == 330);
+    puts("PASS full deferred32 collects only unborrowed oldest; live generation33 and failed-probe retry preserved");
     for (unsigned i = 0; i < borrows.count; ++i) borrows.held[i] = 0;
     C(!gh_game_objects_update_001fe748(objects, &frontier) && !gh_heap_used(heap));
     C(borrows.sound_calls == 330);
