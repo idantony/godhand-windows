@@ -93,8 +93,27 @@ class OrdinarySaveReloadTests(unittest.TestCase):
                                        exe_sha256=digest(self.exe.read_bytes()), trace_rows=4,
                                        profile_before=copy.deepcopy(before if role == "write" else after),
                                        profile_after=copy.deepcopy(after), route_outcome=outcome)
-        for row in self.rows["read"]:
-            row["card"] = dict(load_mode=1, load_phase=5, present_mask=1)
+        if getattr(self, "cold_reload_fixture", True):
+            self.rows["read"] = []
+            # Complete startup/title/load handoff; UI snapshots are after each update.
+            for tick in range(1, 11):
+                phase = min(max(tick - 2, 0), 5)
+                room = 0x20 if tick <= 8 else 0x104
+                title_live = int(2 <= tick <= 6)
+                self.rows["read"].append(dict(tick=tick, room=room,
+                    next_room=0x104 if phase >= 3 else 0,
+                    game_state=0 if tick == 1 else 3 if tick == 9 else 4,
+                    frontier="00000000", scene_presents=tick, input=dict(synthetic=False),
+                    title=dict(live=title_live, mode=3 if title_live else 0, phase=2 if title_live else 0),
+                    card=dict(load_mode=int(phase > 0), load_phase=phase, present_mask=1), save_map={}))
+            # Two gameplay observations after the room's initialization.
+            self.rows["read"][8]["game_state"] = 4
+            self.terminals["read"].update(ticks=10, scene_frames_presented=10)
+            self.processes["read"].update(trace_rows=10)
+            self.processes["read"]["route_outcome"].update(first_room_tick=9, closed_tick=10)
+        else:
+            for row in self.rows["read"]:
+                row["card"] = dict(load_mode=1, load_phase=5, present_mask=1)
         self.rows["write"][0]["save_map"] = dict(active=1, phase=5, selected=0)
         self.rows["write"][1]["card"] = dict(load_mode=0, phase=14, subphase=1, present_mask=1)
         self.rows["write"][3]["save_map"] = dict(active=1, phase=5, selected=0)
@@ -128,7 +147,7 @@ class OrdinarySaveReloadTests(unittest.TestCase):
     def test_valid_unicode_profile_normal_closed_window_and_real_presents(self):
         result = self.validate()
         self.assertEqual(result["status"], "passed")
-        self.assertEqual(result["read_target_presents"], 2)
+        self.assertEqual(result["read_target_presents"], 1)
         self.assertEqual(result["write_volume"]["status"], "not-recorded")
         self.assertEqual(result["read_volume"]["status"], "not-recorded")
         self.assertEqual(result["record"]["target_room"], 0x104)
@@ -210,7 +229,7 @@ class OrdinarySaveReloadTests(unittest.TestCase):
 
     def test_target_room_requires_present_progress_not_just_terminal_claim(self):
         for row in self.rows["read"]:
-            row["scene_presents"] = 4
+            row["scene_presents"] = self.terminals["read"]["scene_frames_presented"]
         self.sync("read")
         with self.assertRaisesRegex(ValueError, "increasing real presents"):
             self.validate()
@@ -271,6 +290,51 @@ class OrdinarySaveReloadTests(unittest.TestCase):
         result = self.validate()
         self.assertEqual(result["specified_slot"], 0)
         self.assertEqual(result["alternate_records"][0]["target_room"], 0x102)
+
+    def test_existing_gameplay_with_stale_load_complete_is_not_cold_start(self):
+        for row in self.rows["read"]:
+            row.update(room=0x104, next_room=0x104, game_state=4, title=dict(live=0))
+            row["card"] = dict(load_mode=1, load_phase=5, present_mask=1)
+        self.processes["read"]["route_outcome"]["first_room_tick"] = 1
+        self.sync("read")
+        with self.assertRaisesRegex(ValueError, "cold startup"):
+            self.validate()
+
+    def test_cold_load_requires_title_menu_and_ordered_load_phases(self):
+        original = copy.deepcopy(self.rows["read"])
+        self.rows["read"][1]["title"]["live"] = 0
+        self.sync("read")
+        with self.assertRaisesRegex(ValueError, "actual title Load Game menu"):
+            self.validate()
+        self.rows["read"] = original
+        self.rows["read"][5]["card"]["load_phase"] = 3
+        self.sync("read")
+        with self.assertRaisesRegex(ValueError, "ordered title load phases"):
+            self.validate()
+
+    def test_wrong_selected_destination_cannot_be_hidden_by_later_target_room(self):
+        self.rows["read"][4]["next_room"] = 0x102
+        self.sync("read")
+        with self.assertRaisesRegex(ValueError, "different load destination"):
+            self.validate()
+
+    def test_loading_another_room_then_visiting_target_is_not_a_reload(self):
+        self.rows["read"][7].update(room=0x102, game_state=3)
+        self.sync("read")
+        with self.assertRaisesRegex(ValueError, "directly from title"):
+            self.validate()
+
+    def test_title_load_reset_or_live_title_in_target_is_rejected(self):
+        original = copy.deepcopy(self.rows["read"])
+        self.rows["read"][7]["card"]["load_mode"] = 0
+        self.sync("read")
+        with self.assertRaisesRegex(ValueError, "load was reset"):
+            self.validate()
+        self.rows["read"] = original
+        self.rows["read"][8]["title"]["live"] = 1
+        self.sync("read")
+        with self.assertRaisesRegex(ValueError, "still owns a live title"):
+            self.validate()
 
     def test_empty_slot_first_save_is_outside_overwrite_contract(self):
         del self.processes["write"]["profile_before"][RECORD]
@@ -359,6 +423,7 @@ class OrdinarySingleRunTests(unittest.TestCase):
             (self.root / role / "process.json").write_text(json.dumps(self.processes[role]))
 
     def setUp(self):
+        self.cold_reload_fixture = False  # check-run has no paired reload-route claim.
         OrdinarySaveReloadTests.setUp(self)
         self.process = self.processes["read"]
         self.process.update(cwd=str(self.root), profile_existed_before=True, hwnd=50,

@@ -316,6 +316,49 @@ def validate(write_path, read_path, profile, record, room, *, new_slot=False):
                 type(row["card"].get("present_mask")) is int and
                 row["card"]["present_mask"] & slot_bit for row in target),
             "read target trace lacks completed actual card load for specified slot")
+    # A stale load_phase5 in an already-running room is not a cold reload.
+    # Require the observed title load itself, then its direct room handoff.
+    read_rows = read["rows"]
+    initial = read_rows[0]
+    require(initial.get("room") == 0x20 and initial.get("game_state") == 0 and
+            initial.get("title", {}).get("live") == 0 and
+            initial.get("card", {}).get("load_mode") == 0 and
+            initial.get("card", {}).get("load_phase") == 0,
+            "read must begin at cold startup, not an existing gameplay/load-complete state")
+    starts = [i for i, row in enumerate(read_rows) if row.get("card", {}).get("load_mode") == 1]
+    require(starts, "read lacks a title load start")
+    load_start = starts[0]
+    require(any(row.get("room") == 0x20 and row.get("game_state") == 4 and
+                row.get("title", {}).get("live") == 1 and
+                row["title"].get("mode") == 3 and row["title"].get("phase") == 2
+                for row in read_rows[:load_start]), "read lacks the actual title Load Game menu before loading")
+    phases = []
+    selected_tick = completed_tick = None
+    for row in read_rows[load_start:]:
+        card = row.get("card", {})
+        phase = card.get("load_phase")
+        require(card.get("load_mode") == 1 and type(phase) is int and 1 <= phase <= 5,
+                "read title load was reset or has an invalid phase")
+        if not phases or phases[-1] != phase:
+            phases.append(phase)
+        if phase >= 3:
+            require(row.get("next_room") == room,
+                    "read selected a different load destination before target-room entry")
+            if selected_tick is None:
+                selected_tick = row["tick"]
+        if phase == 5 and completed_tick is None:
+            completed_tick = row["tick"]
+    require(phases == [1, 2, 3, 4, 5], "read lacks ordered title load phases1 through5")
+    require(selected_tick is not None and completed_tick is not None,
+            "read lacks actual selected/completed title load")
+    first_room = next((i for i, row in enumerate(read_rows) if row.get("room") != 0x20), None)
+    require(first_room is not None and read_rows[first_room].get("room") == room and
+            selected_tick < completed_tick < read_rows[first_room]["tick"] and
+            all(row.get("room") == 0x20 for row in read_rows[:first_room]) and
+            all(row.get("room") == room for row in read_rows[first_room:]),
+            "read must load directly from title into the target room without another room")
+    require(all(row.get("title", {}).get("live") == 0 for row in read_rows[first_room:]),
+            "read target room still owns a live title menu")
     require(read["terminal"].get("game_state") == 4 and
             read["terminal"].get("room") == f"{room:04X}" and target[-1] == read["rows"][-1],
             "read terminal/last trace not in target gameplay room")
