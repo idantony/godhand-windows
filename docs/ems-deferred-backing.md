@@ -60,8 +60,13 @@ The existing manager removal precedes the handoff; an already-unlinked actor is
 accepted by the typed service, while still-published or wrong owners remain
 errors. The room dispatcher has an optional owned2AD callback; absent callbacks
 retain the previous synchronous path. Its ordinary marking passes are unchanged.
-Only the proven owned2AD handoff bypasses the dispatcher's eager quiescence;
-unknown classes and resource/authentication failures still stop.
+Ordinary Trans preserves live Effects readers through the owned2AD handoff.
+State5 has already requested emitter stop and paused particles via305B90, and
+no longer advances normal Effects. Its room callback therefore invokes the
+existing validated `gh_effect_create_quiesce_actor_room_exit` before handoff.
+Active/unknown records, wrong generation, and failed paused-owner validation
+still block before a token can be created. This is not a bank/source guard
+bypass; the ordinary physical collector still verifies every backing borrow.
 
 Ordinary Trans retains its metadata until its original erase acknowledgement.
 Room retirement acknowledges its own registry compaction independently. After

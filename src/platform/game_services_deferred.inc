@@ -53,7 +53,23 @@ static gh_actor_motion_status defer_enemy_backing(gh_game_services *s,uint32_t h
 }
 
 static gh_actor_motion_status scene_defer_enemy_backing(void *context,uint32_t handle,uint32_t *frontier)
-{return defer_enemy_backing(context,handle,NULL,1,frontier);}
+{
+ gh_game_services *s=context;gh_enemy_ems_live live={0};
+ if(!s||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+ *frontier=0;
+ if(gh_enemy_ems_live_at(s->enemies,handle,&live)||!live.actor||!live.enemy2ad)
+  return GH_ACTOR_MOTION_ARGUMENT;
+ int borrowed=0;
+ /* Unlike ordinary Trans, State5 has already stopped Effects (305B90) and
+  * will not run their next update. Reuse its validated paused-owner detach
+  * before handing off the wrapper; active/unknown consumers still block. */
+ if(gh_effect_create_prepare_actor_retirement(&s->effects,&live.actor->view)||
+    gh_effect_create_actor_has_live_refs(&s->effects,&live.actor->view,&borrowed)||
+    (borrowed&&gh_effect_create_quiesce_actor_room_exit(&s->effects,&live.actor->view))){
+  *frontier=0x305b90;return GH_ACTOR_MOTION_UNSUPPORTED;
+ }
+ return defer_enemy_backing(s,handle,NULL,1,frontier);
+}
 
 gh_game_services_status gh_game_services_collect_deferred_enemies(gh_game_services *s,uint32_t *frontier)
 {

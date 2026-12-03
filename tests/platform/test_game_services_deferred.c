@@ -44,6 +44,13 @@ gh_actor_motion_status gh_enemy_ems_collect_deferred_2ad(gh_enemy_ems *owner,gh_
 }
 gh_object_status gh_sound_object_slot_release_002cb340(void *context,int32_t slot,uint32_t *pc)
 {(void)context;(void)slot;*pc=0;return GH_OBJECT_OK;}
+static unsigned room_quiesces;static int quiesce_fails,prepare_fails,refs_fail;
+gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *effects,const gh_title_player_view *actor)
+{C(effects&&actor);return prepare_fails?GH_EFFECT_UNSUPPORTED:GH_EFFECT_OK;}
+gh_effect_status gh_effect_create_actor_has_live_refs(const gh_game_effects *effects,const gh_title_player_view *actor,int *out)
+{C(effects&&actor&&out);*out=borrowed;return refs_fail?GH_EFFECT_ARGUMENT:GH_EFFECT_OK;}
+gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effects,const gh_title_player_view *actor)
+{C(effects&&actor);room_quiesces++;return quiesce_fails?GH_EFFECT_UNSUPPORTED:GH_EFFECT_OK;}
 #include "../../src/platform/game_services_deferred.inc"
 int main(void)
 {
@@ -60,7 +67,12 @@ int main(void)
  C(gh_game_services_collect_deferred_enemies(&s,&pc)==GH_SERVICES_FRONTIER&&pc==0x28e068&&s.deferred_enemies==first);
  C(!defer_enemy_backing(&s,10,&actors[0].view,0,&pc)&&s.deferred_enemies==first&&calls[0]==2&&first->token.stage==2);
  C(!gh_game_services_collect_deferred_enemies(&s,&pc)&&s.deferred_enemies==first&&first->token.stage==2);
- C(!scene_defer_enemy_backing(&s,11,&pc));gh_services_deferred_enemy *second=s.deferred_enemies;
+ /* A stopped room exit must detach proven paused borrowers BEFORE handoff;
+  * failed validation cannot mint a token or consume the underlying defer. */
+ prepare_fails=1;C(scene_defer_enemy_backing(&s,11,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x305b90&&!calls[1]);prepare_fails=0;
+ refs_fail=1;C(scene_defer_enemy_backing(&s,11,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x305b90&&!calls[1]);refs_fail=0;
+ quiesce_fails=1;C(scene_defer_enemy_backing(&s,11,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x305b90&&!calls[1]&&room_quiesces==1);quiesce_fails=0;
+ C(!scene_defer_enemy_backing(&s,11,&pc)&&room_quiesces==2);gh_services_deferred_enemy *second=s.deferred_enemies;
  C(second!=first&&second->next==first&&second->acknowledged&&first->row==second->row&&identities[0]!=identities[1]);
  C(!defer_enemy_backing(&s,10,&actors[0].view,0,&pc)&&calls[0]==2);
  fail_collect=1;C(gh_game_services_collect_deferred_enemies(&s,&pc)==GH_SERVICES_FRONTIER&&pc==0x1496c0&&s.deferred_enemies==second);
