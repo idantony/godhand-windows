@@ -177,7 +177,8 @@ class RecordedCaseTests(unittest.TestCase):
         (self.ref / "stderr.log").write_text(text)
         self.args = SimpleNamespace(reference=self.ref, executable=self.exe, receipt=self.receipt,
                                     destination=self.root / "trial", from_tick=1, through_tick=2,
-                                    tick_cap=None, movie_polls=None, variant_tape=None, ignore_scene=False, idle_timeout=5)
+                                    tick_cap=None, movie_polls=None, variant_tape=None, ignore_scene=False,
+                                    idle_timeout=CASE.DEFAULT_IDLE_TIMEOUT)
 
     def peripheral_fixture(self, row='3 0 1 1 4096 0 0 0 0 0 0 1', status=0, outcome=True):
         extra = ''
@@ -843,7 +844,7 @@ class RecordedCaseTests(unittest.TestCase):
         self.program.write_text("import time; time.sleep(20)")
         self.args.idle_timeout = 0.25
         with patch.object(CASE.sound_exit_schedule, 'verify') as sound_check, \
-                self.assertRaisesRegex(ValueError, "pending"):
+                self.assertRaisesRegex(ValueError, r"pending after 0\.25s.*0 input and 0 state"):
             CASE.replay(self.args)
         sound_check.assert_not_called()
         result = json.loads((self.args.destination / "comparison.json").read_bytes())

@@ -10,6 +10,8 @@ from pathlib import Path
 import shutil
 import subprocess
 
+DEFAULT_IDLE_TIMEOUT = 90.0
+
 WATCH = Path(__file__).with_name("watch-replay-prefix.py")
 SPEC = importlib.util.spec_from_file_location("live_replay_prefix", WATCH)
 watch = importlib.util.module_from_spec(SPEC)
@@ -406,7 +408,12 @@ def _replay(args, peripheral):
     comparison.update(baseline_sha256=baseline.sha256, child_exit=child.returncode)
     check.write_text(json.dumps(comparison, indent=2) + "\n", encoding="utf-8")
     if comparison["status"] != "matched":
-        raise ValueError(f"prefix comparison {comparison['status']}, see {check}")
+        status = comparison["status"]
+        if status == "pending":
+            matches = comparison["matched"]
+            raise ValueError(f"prefix comparison pending after {args.idle_timeout:g}s without new data "
+                             f"({matches['raw']} input and {matches['state']} state samples matched), see {check}")
+        raise ValueError(f"prefix comparison {status}, see {check}")
     status = child.returncode
     if status not in (0, 3, 4):
         raise ValueError(f"unexpected CPU exit {status}, see {stderr}")
@@ -589,7 +596,7 @@ def main():
     refresh.add_argument("--qa-refresh-recorded", type=Path,
                          help="explicit observed DWM sample tape; never inferred/inherited from historical pad input")
     parser.add_argument("--ignore-scene", action="store_true")
-    parser.add_argument("--idle-timeout", type=float, default=90)
+    parser.add_argument("--idle-timeout", type=float, default=DEFAULT_IDLE_TIMEOUT)
     parser.add_argument("--heap-origins", action="store_true",
                         help="capture live native allocations at a soft-reset stop and check their total")
     cadence = parser.add_mutually_exclusive_group()
