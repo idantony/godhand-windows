@@ -42,3 +42,29 @@ Standalone native test qa-sound-exit-tape covers early gating, late-device
 failure, all six context fields, missing tail, extra polls, explicit extension,
 malformed/truncated/overflow lines and unordered files. It is a synthetic
 protocol test, not a claim of matched real CPU/Direct3D replay.
+
+
+## Offline physical-observation summary
+
+`sound_exit_schedule.verify()` keeps the existing `sound_exit_waits` result and
+its visible-context/release matching rules. For a pinned schedule, it additionally
+returns `sound_exit_physical` schema1 after those checks and host consumption
+have passed. Physical differences alone do not turn a successful timing replay
+into a failure, and real context, release or late-device errors still fail.
+
+`matched_prefix` reports the number of corresponding planned polls, the number
+of polls with any physical difference, their first difference, and separate
+counts/first differences for `bgm_ready`, `se_nodes` and `raw_ready`. Raw ready
+is derived as BGM ready and zero SE nodes; the trace parser already checks that
+against the logged raw value. `releases` records each matched exposed-ready poll
+with expected/observed physical values and clear status. `all_releases_clear` is
+null when the chosen prefix contains no release, rather than a vacuous success.
+
+`unreferenced_tail` reports extension poll count and observed releases separately.
+It has no physical reference comparison. Historical unpinned recordings retain
+the previous observed-only return schema; no comparison is invented for them.
+These summaries describe the sampled owner count/predicate, not voice identity,
+PCM equality, all sound effects, or audible playback equivalence. Counts can
+vary when real asynchronous devices are observed at different wall times even
+when every game/input state and visible release matches. A release-clear
+observation also says nothing about later gameplay's live voices.

@@ -45,10 +45,65 @@ class SoundExitScheduleTests(unittest.TestCase):
         self.write(self.run, [line(471, 1, 0, 0), self.logs[1], consumed(2)])
         result = sound.verify(self.run, old, complete=True)
         self.assertEqual(result['sound_exit_waits']['matched'], 2)
+        physical = result['sound_exit_physical']['matched_prefix']
+        self.assertEqual(physical['different_polls'], 1)
+        self.assertEqual(physical['fields']['bgm_ready']['differences'], 1)
+        self.assertEqual(physical['fields']['se_nodes']['differences'], 1)
+        self.assertEqual(physical['fields']['raw_ready']['differences'], 1)
         next_run = self.run.parent / 'again'
         next_run.mkdir()
         newer = sound.prepare(self.run, next_run, old, {}, extend=False)
         self.assertNotEqual(newer['sound_exit_schedule_sha256'], old['sound_exit_schedule_sha256'])
+
+    def test_identical_physical_observations_report_clear_releases(self):
+        old = sound.prepare(self.ref, self.run, {}, {})
+        self.write(self.run, [*self.logs, consumed(2)])
+        result = sound.verify(self.run, old, complete=True)
+        self.assertEqual(result['sound_exit_waits'], dict(status='matched', matched=2, extra=0, observed=2))
+        physical = result['sound_exit_physical']['matched_prefix']
+        self.assertEqual(physical['polls'], 2)
+        self.assertEqual(physical['different_polls'], 0)
+        self.assertIsNone(physical['first_difference'])
+        self.assertTrue(physical['all_releases_clear'])
+        self.assertEqual(physical['releases'][0]['tick'], 472)
+        for field in physical['fields'].values():
+            self.assertEqual(field, dict(differences=0, first_difference=None))
+
+    def test_only_node_difference_is_observed_without_rejecting_visible_match(self):
+        old = sound.prepare(self.ref, self.run, {}, {})
+        self.write(self.run, [line(471, 0, 2, 0), self.logs[1], consumed(2)])
+        result = sound.verify(self.run, old, complete=True)
+        physical = result['sound_exit_physical']['matched_prefix']
+        self.assertEqual(physical['different_polls'], 1)
+        self.assertEqual(physical['first_difference']['tick'], 471)
+        self.assertEqual(physical['fields']['se_nodes']['first_difference'],
+                         dict(poll=1, tick=471, epoch=1, expected=1, observed=2))
+        self.assertEqual(physical['fields']['bgm_ready']['differences'], 0)
+        self.assertEqual(physical['fields']['raw_ready']['differences'], 0)
+
+    def test_true_release_difference_still_fails_before_any_summary(self):
+        old = sound.prepare(self.ref, self.run, {}, {})
+        self.write(self.run, [self.logs[0], line(472, 1, 0, 0), consumed(2)])
+        with self.assertRaisesRegex(ValueError, 'poll 2 differs'):
+            sound.verify(self.run, old, complete=True)
+
+    def test_extension_physical_rows_are_not_compared_as_prefix(self):
+        old = sound.prepare(self.ref, self.run, {}, {})
+        self.write(self.run, [*self.logs, line(475, 1, 0, 1, epoch=2), consumed(2, 1)])
+        result = sound.verify(self.run, old, complete=False)['sound_exit_physical']
+        self.assertEqual(result['matched_prefix']['polls'], 2)
+        self.assertEqual(result['matched_prefix']['different_polls'], 0)
+        self.assertEqual(len(result['matched_prefix']['releases']), 1)
+        self.assertFalse(result['unreferenced_tail']['physically_compared'])
+        self.assertEqual(result['unreferenced_tail']['polls'], 1)
+        self.assertEqual(result['unreferenced_tail']['releases'][0]['tick'], 475)
+
+    def test_prefix_without_release_does_not_claim_all_clear(self):
+        old = sound.prepare(self.ref, self.run, {}, {}, through_tick=472)
+        self.write(self.run, [self.logs[0], consumed(1)])
+        physical = sound.verify(self.run, old, complete=True)['sound_exit_physical']['matched_prefix']
+        self.assertEqual(physical['releases'], [])
+        self.assertIsNone(physical['all_releases_clear'])
 
     def test_missing_changed_extra_and_extended_polls(self):
         old = sound.prepare(self.ref, self.run, {}, {})

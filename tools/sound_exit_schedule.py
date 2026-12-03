@@ -103,6 +103,46 @@ def _consumed(end, metadata, count, extra):
         raise ValueError('host did not confirm consumption of the pinned audio exit tape')
 
 
+def _physical(row):
+    return dict(bgm_ready=row[6], se_nodes=row[7], raw_ready=int(bool(row[6]) and row[7] == 0))
+
+
+def _physical_report(expected, observed):
+    """Attribute physical differences only after visible prefix/consumption checks."""
+    fields = {key: dict(differences=0, first_difference=None) for key in ('bgm_ready', 'se_nodes', 'raw_ready')}
+    different_polls = 0
+    first = None
+    releases = []
+    for poll, (left, right) in enumerate(zip(expected, observed), 1):
+        before, after = _physical(left), _physical(right)
+        context = dict(poll=poll, tick=left[0], epoch=left[1])
+        changed = False
+        for key in fields:
+            if before[key] != after[key]:
+                changed = True
+                difference = dict(context, expected=before[key], observed=after[key])
+                fields[key]['differences'] += 1
+                if fields[key]['first_difference'] is None:
+                    fields[key]['first_difference'] = difference
+        if changed:
+            different_polls += 1
+            if first is None:
+                first = dict(context, expected=before, observed=after)
+        if left[8]:
+            releases.append(dict(context, expected=before, observed=after,
+                                 expected_clear=bool(before['raw_ready']), observed_clear=bool(after['raw_ready'])))
+    tail = observed[len(expected):]
+    return dict(schema=1, scope='matched-wait-prefix physical observations; not voice identity or playback equivalence',
+                matched_prefix=dict(polls=len(expected), different_polls=different_polls,
+                    first_difference=first, fields=fields, releases=releases,
+                    all_releases_clear=(all(r['expected_clear'] and r['observed_clear'] for r in releases)
+                                        if releases else None)),
+                unreferenced_tail=dict(polls=len(tail), physically_compared=False,
+                    releases=[dict(poll=len(expected)+i, tick=row[0], epoch=row[1],
+                                   observed=_physical(row), observed_clear=bool(_physical(row)['raw_ready']))
+                              for i, row in enumerate(tail, 1) if row[8]]))
+
+
 def prepare(reference, destination, launch, environment, *, through_tick=None, extend=True):
     """Pin measured reference polls. Return launch fields for the new process."""
     environment.pop(ENV, None)
@@ -147,4 +187,5 @@ def verify(destination, metadata, *, complete):
     extra = len(observed) - len(expected)
     _consumed(end, metadata, len(expected), extra)
     return {'sound_exit_waits': {'status': 'extended' if extra else 'matched',
-                                 'matched': len(expected), 'extra': extra, 'observed': len(observed)}}
+                                 'matched': len(expected), 'extra': extra, 'observed': len(observed)},
+            'sound_exit_physical': _physical_report(expected, observed)}
