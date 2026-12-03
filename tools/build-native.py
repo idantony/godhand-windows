@@ -452,6 +452,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("qa-display-refresh", "tests/platform/test_qa_display_refresh.cpp", "scratch"),
         ("qa-draw-skip", "tests/platform/test_qa_draw_skip.cpp", "none"),
         ("qa-warp-trace", "tests/platform/test_startup_qa_warp_trace.cpp", "none"),
+        ("qa-enemy-observation", "tests/platform/test_startup_qa_enemy_observation.cpp", "none"),
         ("qa-capture-scenes", "tests/test-qa-capture-scenes.cpp", "none"),
         ("qa-tick-cap", "tests/platform/test_qa_tick_cap.cpp", "none"),
         ("startup-display-field", "tests/platform/test_startup_display_field.c", "none"),

@@ -10,4 +10,8 @@ Example: use the existing archived CPU receipt, original reference/profile/movie
 
 Tests: tests/platform/test_startup_qa_enemy_observation.cpp exercises explicit parsing/default-off/invalid ranges plus shared output and empty roster; tests/tools/test_enemy_observation.py exercises roster boundaries/counts/identity/early-stop reports; existing CPU runner tests verify explicit argv/receipt, missing-output failure and no reference/environment inheritance.
 
-The existing host API returns epoch0/count0 while the host is not RUNNING or services are absent. `zero_room_epoch_ticks` are explicitly reported and are not proof that enemies disappeared. At a FRONTIER use the preceding live-epoch sample, not an inferred empty world. The tool does not bypass this existing owner/lifecycle guard.
+The existing host API returns epoch0/count0 while the host is not RUNNING or services are absent. `zero_room_epoch_rosters` counts and first/last ticks are explicitly reported and are not proof that enemies disappeared. At a FRONTIER use the preceding live-epoch sample, not an inferred empty world. The tool does not bypass this existing owner/lifecycle guard.
+
+Native portable focus: `tools/build-native.py --focus qa-enemy-observation --scratch PRIVATE` (no game/GPU execution). This fixture is also registered in the normal full native suite.
+
+Verification streams every actual log line and rejects truncated lines. Only current-roster handles and constant-size window counters are retained; it never materializes the complete replay log or a list of all observed ticks.

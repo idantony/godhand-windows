@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 SPEC=importlib.util.spec_from_file_location('enemy_observation',Path(__file__).resolve().parents[2]/'tools/enemy_observation.py')
 M=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(M)
 class EnemyObservation(unittest.TestCase):
@@ -37,5 +38,28 @@ class EnemyObservation(unittest.TestCase):
     def test_zero_epoch_does_not_claim_live_empty_world(self):
         self.path.write_text('NATIVE_ENEMY_ROSTER '+json.dumps(dict(tick=2,room=257,room_epoch=0,count=0,status=0,player_yaw_bits=1))+'\n')
         r=M.verify(self.path,self.request,2)['enemy_observation']
-        self.assertEqual(r['zero_room_epoch_ticks'],[2])
+        self.assertEqual(r['zero_room_epoch_rosters']['count'],1)
+        self.assertEqual(r['zero_room_epoch_rosters']['first_tick'],2)
+        self.assertIn('not proof',r['zero_room_epoch_rosters']['meaning'])
         self.assertEqual(r['nonzero_room_epoch_ticks'],0)
+
+    def test_streams_long_prefix_without_read_text(self):
+        self.rows()
+        records=self.path.read_text()
+        self.path.write_text('UNRELATED_REPLAY_LINE {}\n'*10000+records)
+        with patch.object(Path,'read_text',side_effect=AssertionError('whole log read forbidden')):
+            result=M.verify(self.path,self.request,3)['enemy_observation']
+        self.assertEqual(result['observed_ticks'],2)
+        self.assertEqual(result['enemy_rows'],2)
+
+    def test_truncated_actual_line_rejected_even_after_window(self):
+        self.rows()
+        with self.path.open('a') as stream:
+            stream.write('UNRELATED_INCOMPLETE_LINE')
+        with self.assertRaisesRegex(ValueError,'incomplete'):
+            M.verify(self.path,self.request,3)
+
+    def test_duplicate_handle_rejected_while_streaming_current_roster(self):
+        self.rows(lambda rows: rows.insert(1, ('NATIVE_ENEMY_STATE', dict(rows[0][1]))))
+        with self.assertRaisesRegex(ValueError, 'duplicate enemy handle'):
+            M.verify(self.path, self.request, 3)
