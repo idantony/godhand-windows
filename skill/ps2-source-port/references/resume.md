@@ -13,6 +13,14 @@ resource at 00290770 after the final update. `r101-paced` matches all
 The companion fast run `r101` stopped at audio release tick 4,263 with a
 sound node still active. Preserve both timing records.
 
+For the follow-up on `086b7e3`, use
+`.work/verification/windows-arena-checkpoint-086b7e3-dec03`. The same
+16,420-step two-sidestep route now shuts down cleanly, including while the
+player is grabbed. The ordinary executable is in `ordinary-build/native`.
+`r101-bounded` paces just ticks 4,220 through 4,264 at the Windows update
+rate. It matches all 10,277 input and state samples and returns to fast
+execution after the audio release. `r103-20hp` matches all 16,732 samples.
+
 For the R103 third-wave health pickup, read
 `.work/verification/r103-field-item-3c1-dec03/verified-pickup.json`.
 The same controller tape reaches 9→29 HP at tick 15,392 with the pickup cue
