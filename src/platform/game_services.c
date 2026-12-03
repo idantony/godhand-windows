@@ -9034,11 +9034,11 @@ static int enemy_destroy_descriptor(const gh_object_trans_request *q)
   ((q->original_entry==0x202058&&q->original_vtable==0x4479c8)||
    (q->original_entry==0x284a90&&q->original_vtable==0x448ca0));
 }
-static int r101_held_weapon_destroy_descriptor(const gh_game_services *s,const gh_object_trans_request *q)
+static int registered_weapon_destroy_descriptor(const gh_game_services *s,const gh_object_trans_request *q)
 {
- return s->b.work->room==0x101&&q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&
-    q->original_entry==0x1c91b0&&q->original_vtable==0x42aa98&&q->actor.bytes&&
-    q->actor.size>=0x300&&(u32(q->actor.bytes+0x2fc)>>16)==0x361;
+ return q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&
+    q->original_entry==0x1c91b0&&q->original_vtable==0x42aa98&&
+    gh_enemy_ems_registered_weapon_view(s->enemies,q->handle,&q->actor);
 }
 
 static gh_actor_motion_status retiring_enemy_effect(void *context,const gh_title_player_view *actor,
@@ -9108,7 +9108,8 @@ gh_game_services_status gh_game_services_trans_erase(gh_game_services *s,const g
 {
  if(!s||!q||!handled||!frontier)return GH_SERVICES_ARGUMENT;
  *handled=0;*frontier=0;
- if(s->b.work->room==0x101&&q->original_entry==0x1c91b0&&s->enemy_retirement.stage==7&&
+ if(q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&
+    q->original_entry==0x1c91b0&&q->original_vtable==0x42aa98&&s->enemy_retirement.stage==7&&
     s->enemy_retirement.handle==q->handle&&s->retiring_enemy_actor==q->actor.bytes){
   if(s->retiring_enemy_row>=64)return GH_SERVICES_ARGUMENT;
   if(s->enemy_renders)s->enemy_renders[2*s->retiring_enemy_row+1]=(gh_actor_render_call){0};
@@ -9324,7 +9325,7 @@ gh_game_services_status gh_game_services_release_enemies_002908c0(gh_game_servic
 gh_game_services_status gh_game_services_trans_actor(gh_game_services*s,const gh_object_trans_request*q,
  const gh_boot_work*work,const gh_game_actor_render_provider*provider,uint32_t*f){
  if(f)*f=0;if(!s||!q||!provider||!f||work!=s->b.work)return GH_SERVICES_ARGUMENT;
- if(r101_held_weapon_destroy_descriptor(s,q))return destroy_ems_weapon(s,q,f);
+ if(registered_weapon_destroy_descriptor(s,q))return destroy_ems_weapon(s,q,f);
  if(q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&
     ((gh_om_fragment_destroy_descriptor(&s->om_factory,q->handle,&q->actor,q->original_entry,q->original_vtable))||
      (q->original_entry==0x1867c0&&q->original_vtable==0x422f90)||

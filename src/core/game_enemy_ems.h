@@ -78,6 +78,8 @@ const gh_actor_model *gh_enemy_ems_unarmed_take_model(const gh_enemy_ems *,const
 const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Borrow registered runtime storage; use one Move cursor per physical row. */
 gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *,uint32_t handle,gh_enemy_ems_live *);
+/* Registry-first identity check for the existing typed weapon destructor lane. */
+int gh_enemy_ems_registered_weapon_view(gh_enemy_ems *,uint32_t,const gh_title_player_view *);
 /* A room-owner witness minted only from the actual registered EM27 grab source.
  * It survives that same actor's completed native retirement, never its reuse. */
 int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *,uint32_t,

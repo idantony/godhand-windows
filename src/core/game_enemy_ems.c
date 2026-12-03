@@ -973,6 +973,15 @@ gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *owner,uint32_t hand
     return GH_PLACE_OK;
 }
 
+int gh_enemy_ems_registered_weapon_view(gh_enemy_ems *owner,uint32_t handle,
+    const gh_title_player_view *view)
+{
+    gh_enemy_ems_live live={0};
+    return view&&view->bytes&&!gh_enemy_ems_live_at(owner,handle,&live)&&
+        live.held_weapon&&live.actor&&live.weapon&&live.physical_row<EMS_ROWS&&
+        live.actor->view.bytes==view->bytes&&live.actor->view.size==view->size;
+}
+
 const gh_enemy_weapon_init *gh_enemy_ems_held_weapon(const gh_enemy_ems *owner,
     uint32_t enemy_handle,uint32_t weapon_handle)
 {

@@ -8225,6 +8225,24 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     CHECK(!gh_enemy_ems_live_at(owner,word((uint8_t*)v->allocation.pointer+7*4),&stamp11)&&stamp11.enemy202);
     static const unsigned selector1_slots[3]={8,10,11};
     CHECK(!gh_enemy_ems_live_at(owner,pending_weapon,&weapon_live)&&weapon_live.weapon&&weapon_live.other_move);
+    {
+        const gh_title_player_view *view=&weapon_live.actor->view;
+        CHECK(gh_enemy_ems_registered_weapon_view(owner,pending_weapon,view));
+        CHECK(!gh_enemy_ems_registered_weapon_view(NULL,pending_weapon,view));
+        CHECK(!gh_enemy_ems_registered_weapon_view(owner,pending_weapon+1,view));
+        gh_title_player_view wrong=*view;--wrong.size;
+        CHECK(!gh_enemy_ems_registered_weapon_view(owner,pending_weapon,&wrong));
+        wrong=*view;++wrong.bytes;
+        CHECK(!gh_enemy_ems_registered_weapon_view(owner,pending_weapon,&wrong));
+        size_t slot=0;while(slot<pools.object_slots&&pools.objects[slot].handle!=pending_weapon)++slot;
+        CHECK(slot<pools.object_slots);
+        const void *registered_owner=pools.objects[slot].owner;
+        pools.objects[slot].owner=&wrong;
+        CHECK(!gh_enemy_ems_registered_weapon_view(owner,pending_weapon,view));
+        pools.objects[slot].owner=registered_owner;
+        CHECK(gh_enemy_ems_registered_weapon_view(owner,pending_weapon,view));
+    }
+
     for(unsigned i=0;i<3;i++){
         CHECK(!gh_enemy_ems_live_at(owner,word((uint8_t*)v->allocation.pointer+selector1_slots[i]*4),
             &selector1_other[i]) && selector1_other[i].enemy202 &&
