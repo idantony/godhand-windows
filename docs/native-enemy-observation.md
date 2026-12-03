@@ -19,3 +19,9 @@ bytes describe the same registered actor. HP changes establish only that
 actor's measured HP change. This observer does not attribute an attacker or
 assert a successful Take: that requires separate published hit-source evidence.
 The ordinary input trace and real backbuffer capture remain separate evidence.
+
+`yaw_bits`, `actor_flags`, and `cooldown_bits` copy the actor's original +104,
++250, and +54C fields. The roster's `player_yaw_bits` comes from the existing
+host snapshot. These are raw observations, not an assertion of vulnerability,
+activation, facing alignment, or a valid hitbox. Route-specific QA must establish
+those meanings from its original caller and actual motion evidence.

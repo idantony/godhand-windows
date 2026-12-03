@@ -18,6 +18,8 @@ gh_game_services_status gh_game_services_observe_enemies(gh_game_services*s,
   memcpy(&row.dependency,v->bytes+0x564,4);
   memcpy(&row.hp,v->bytes+0x54a,2);memcpy(&row.stamp,v->bytes+0x640,2);
   memcpy(row.state,v->bytes+0x2f4,3);memcpy(row.position_bits,v->alias_f0,12);
+  memcpy(&row.yaw_bits,v->bytes+0x104,4);memcpy(&row.actor_flags,v->bytes+0x250,4);
+  memcpy(&row.cooldown_bits,v->bytes+0x54c,4);
   emit(context,&row);++*count;
  }
  return GH_SERVICES_OK;

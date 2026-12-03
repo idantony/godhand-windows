@@ -5,7 +5,7 @@
  * Identity is (process, room_epoch, handle), never stamp or physical slot. */
 typedef struct {
  uint64_t room_epoch;
- uint32_t handle,kind,dependency,position_bits[3];
+ uint32_t handle,kind,dependency,position_bits[3],yaw_bits,actor_flags,cooldown_bits;
  uint16_t stamp,hp;
  uint8_t state[3];
 } gh_native_enemy_observation;

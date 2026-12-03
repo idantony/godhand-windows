@@ -25,6 +25,9 @@ int main(void)
  actor.view=(gh_title_player_view){.bytes=bytes,.size=sizeof bytes,.alias_f0=(uint8_t*)position};
  bytes[0x2fe]=2;bytes[0x2ff]=2;bytes[0x564]=0x0a;bytes[0x565]=2;
  bytes[0x54a]=74;bytes[0x640]=5;bytes[0x2f4]=1;memcpy(before,bytes,sizeof bytes);
+ uint32_t yaw=0xbfcccccd,flags=0x104,cooldown=0x3f800000;
+ memcpy(bytes+0x104,&yaw,4);memcpy(bytes+0x250,&flags,4);memcpy(bytes+0x54c,&cooldown,4);
+ memcpy(before,bytes,sizeof bytes);
  gh_room_object_binding binding={.object=&actor,.owner=(void*)7,.kind=GH_ROOM_OBJECT_ENEMY,.handle=17};
  gh_game_services s={.pools={.objects=&binding,.object_slots=1},.enemies=(gh_enemy_ems*)1,.observation_room_epoch=3};
  uint64_t epoch;size_t count;
@@ -34,6 +37,7 @@ int main(void)
  C(!gh_game_services_observe_enemies(&s,receive,&last,&epoch,&count));
  C(count==1&&emits==1&&last.hp==74&&last.handle==17&&last.room_epoch==3&&last.dependency==0x20a);
  C(!memcmp(before,bytes,sizeof bytes)&&!memcmp(last.position_bits,position,12));
+ C(last.yaw_bits==yaw&&last.actor_flags==flags&&last.cooldown_bits==cooldown);
  fail_lookup=1;binding.object=(void*)1;
  C(!gh_game_services_observe_enemies(&s,receive,&last,&epoch,&count)&&!count&&emits==1); /* poison stale binding is never read */
  fail_lookup=0;binding.object=&actor;binding.handle=18;expected_handle=18;bytes[0x54a]=71;
