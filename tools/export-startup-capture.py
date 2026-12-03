@@ -1,6 +1,7 @@
 """Export RGB PNG pixels from a hash-linked, presented startup capture."""
 
 import argparse
+import copy
 import hashlib
 import importlib.util
 import json
@@ -56,27 +57,74 @@ def late_replay_capture(proof, directory, layer, scene):
     return read_presented_capture(directory, candidates, scene)
 
 
+def _read_verified_trace(proof, directory):
+    trace = (directory / 'stderr.log').read_bytes()
+    if hashlib.sha256(trace).hexdigest() != proof.get('trace_sha256'):
+        raise ValueError('capture trace differs from receipt')
+    return trace
+
+
+def _capture_scenes_module():
+    # Cache executable policy code, never a recording's evidence or pixels.
+    if not hasattr(_capture_scenes_module,'module'):
+        spec = importlib.util.spec_from_file_location('export_capture_scenes',Path(__file__).with_name('qa_capture_scenes.py'))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _capture_scenes_module.module = module
+    return _capture_scenes_module.module
+
+
+class DeviceReplayReader:
+    """One verified receipt/trace snapshot; pixel files are checked on every read.
+
+    A reader never reopens the log or trusts a mutated caller-owned receipt.
+    Create a new reader to observe a different recording or a changed trace.
+    """
+    def __init__(self, proof, directory):
+        self._proof = copy.deepcopy(proof)
+        self.directory = Path(directory).resolve()
+        self._trace = None
+        self._lines = None
+        module = _capture_scenes_module()
+        self.presented = tuple(module.presented(self._proof))
+        self.base = self._proof.get('capture_basename', 'screen')
+        if (not isinstance(self.base,str) or self.base in ('','.','..') or
+                any(c in self.base for c in ('/','\\',':','\x00'))):
+            raise ValueError('Invalid capture basename')
+        if self._proof.get('capture_scenes') is not None:
+            module.verify_evidence(self.lines, list(self.presented))
+        if self._proof.get('status') == 'verified-device-tail-replay' or 'draw_skip' in self._proof:
+            _verify_tail_lines(self._proof, self.lines)
+
+    @property
+    def trace_bytes(self):
+        if self._trace is None:
+            self._trace = _read_verified_trace(self._proof,self.directory)
+        return self._trace
+
+    @property
+    def lines(self):
+        if self._lines is None:
+            self._lines = tuple(self.trace_bytes.decode('utf-8').splitlines(keepends=True))
+        return self._lines
+
+    def capture(self, layer, scene):
+        if layer not in ('world','composite'):
+            raise ValueError('Invalid capture layer')
+        candidates = {}
+        for index,serial in enumerate(self.presented):
+            if scene is not None and serial != scene:
+                continue
+            name = f'{self.base}.rgba' if index == 0 else f'{self.base}.scene-{serial}.rgba'
+            if layer == 'world':
+                name += '.world.rgba'
+            candidates[serial] = name,self._proof['capture_files'][name]
+        return read_presented_capture(self.directory,candidates,scene)
+
+
 def device_replay_capture(proof, directory, layer, scene):
-    spec=importlib.util.spec_from_file_location('export_capture_scenes',Path(__file__).with_name('qa_capture_scenes.py'))
-    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    presented=module.presented(proof)
-    if proof.get('capture_scenes') is not None:
-        trace=(directory/'stderr.log').read_bytes()
-        if hashlib.sha256(trace).hexdigest()!=proof.get('trace_sha256'):
-            raise ValueError('sparse capture trace differs from receipt')
-        module.verify_evidence(trace.decode('utf-8').splitlines(),presented)
-    base = proof.get("capture_basename", "screen")
-    if not isinstance(base, str) or base in ("", ".", "..") or any(c in base for c in ("/", "\\", ":", "\x00")):
-        raise ValueError("Invalid capture basename")
-    candidates = {}
-    for index, serial in enumerate(presented):
-        if scene is not None and serial != scene:
-            continue
-        name = f"{base}.rgba" if index == 0 else f"{base}.scene-{serial}.rgba"
-        if layer == "world":
-            name += ".world.rgba"
-        candidates[serial] = name, proof["capture_files"][name]
-    return read_presented_capture(directory, candidates, scene)
+    """Compatibility API: each standalone call verifies its own receipt snapshot."""
+    return DeviceReplayReader(proof,directory).capture(layer,scene)
 
 
 def read_presented_capture(directory, candidates, scene):
@@ -92,14 +140,15 @@ def read_presented_capture(directory, candidates, scene):
 
 
 def verify_tail_receipt(proof, directory):
-    """Recheck actual presentations and any independently proved nonpublication; no invented pixels."""
+    """Compatibility API for validating one complete tail receipt."""
+    trace = _read_verified_trace(proof,Path(directory))
+    _verify_tail_lines(proof,trace.decode('utf-8').splitlines(keepends=True))
+
+
+def _verify_tail_lines(proof, lines):
     spec = importlib.util.spec_from_file_location('capture_draw_skip', Path(__file__).with_name('qa_draw_skip.py'))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    trace = (directory / 'stderr.log').read_bytes()
-    if hashlib.sha256(trace).hexdigest() != proof.get('trace_sha256'):
-        raise ValueError('tail presentation trace differs from receipt')
-    lines = trace.decode('utf-8').splitlines()
     draw = proof['draw_skip']
     observed = module.verify(lines, (draw['first'], draw['end_exclusive']),
                              proof['terminal']['tick'], proof['scene_frames_presented'])
@@ -116,9 +165,7 @@ def export(proof_path, output, layer, scene):
     if proof.get("tool") == "record-startup-frontier" and proof.get("schema") == 1:
         serial, raw = startup_capture(proof, layer, scene)
     elif proof.get("status") in ("verified-device-replay", "verified-device-tail-replay"):
-        if proof.get("status") == "verified-device-tail-replay" or "draw_skip" in proof:
-            verify_tail_receipt(proof, proof_path.resolve().parent)
-        serial, raw = device_replay_capture(proof, proof_path.resolve().parent, layer, scene)
+        serial, raw = DeviceReplayReader(proof,proof_path.resolve().parent).capture(layer,scene)
     else:
         serial, raw = late_replay_capture(proof, proof_path.resolve().parent, layer, scene)
 

@@ -4,6 +4,7 @@ from pathlib import Path
 from runpy import run_path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -179,6 +180,31 @@ class StartupCaptureTests(unittest.TestCase):
         trace=(self.directory/'stderr.log').read_bytes().replace(b'QA_CAPTURE_PRESENTED 621\n',b'')
         (self.directory/'stderr.log').write_bytes(trace);proof['trace_sha256']=hashlib.sha256(trace).hexdigest();self.load_receipt(proof)
         with self.assertRaises(ValueError):TOOL['export'](self.receipt,self.directory/'bad.png','composite',621)
+
+    def test_reader_reuses_sparse_snapshot_but_rechecks_pixel_bytes(self):
+        proof=self.sparse_receipt()
+        for name,sha in list(proof['capture_files'].items()):
+            if name.endswith('.world.rgba'):continue
+            path=self.directory/(name+'.world.rgba');path.write_bytes((self.directory/name).read_bytes());proof['capture_files'][path.name]=sha
+        original=Path.read_bytes;reads=[]
+        def tracked(path):
+            if path.name=='stderr.log':reads.append(path)
+            return original(path)
+        policy=TOOL['_capture_scenes_module']()
+        with patch.object(Path,'read_bytes',tracked),patch.object(policy,'verify_evidence',wraps=policy.verify_evidence) as verify:
+            reader=TOOL['DeviceReplayReader'](proof,self.directory)
+            for scene in [610,621]:
+                for layer in ['world','composite']:self.assertEqual(reader.capture(layer,scene)[0],scene)
+        self.assertEqual(len(reads),1);self.assertEqual(verify.call_count,1)
+        proof['capture_files']['screen.rgba']='0'*64 # Caller metadata cannot alter the validated snapshot.
+        self.assertEqual(reader.capture('composite',610)[0],610)
+        (self.directory/'screen.rgba.world.rgba').write_bytes(b'changed')
+        with self.assertRaises(ValueError):reader.capture('world',610)
+    def test_compatibility_api_validates_each_new_recording_snapshot(self):
+        proof=self.sparse_receipt()
+        self.assertEqual(TOOL['device_replay_capture'](proof,self.directory,'composite',621)[0],621)
+        (self.directory/'stderr.log').write_bytes(b'changed')
+        with self.assertRaises(ValueError):TOOL['device_replay_capture'](proof,self.directory,'composite',621)
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 TOOLS = Path(__file__).resolve().parents[2] / "tools"
 CAP = 820
@@ -54,7 +55,8 @@ class CompareDeviceCaptureTests(unittest.TestCase):
                     player=[100, tick, 0, 0, 0, 0], xyz=[0, 0, 0],
                     input=[0, 0, 0, 1, 0, 0, 0, 0])
 
-    def make_case(self, directory, *, tail=False):
+    def make_case(self, directory, *, tail=False, sparse=False):
+        scenes = [803,811,820] if sparse else SCENES
         directory.mkdir(exist_ok=True)
         movie = "".join(f"{n}\n" for n in range(91)).encode("ascii")
         sound = b"556 1 32 258 5 2 1 7 0\n"
@@ -73,7 +75,7 @@ class CompareDeviceCaptureTests(unittest.TestCase):
             profile_before={"slot/record": digest(profile)},
             exe_sha256=digest(directory.name.encode("ascii")))
         files = {}
-        for index, scene in enumerate(SCENES):
+        for index, scene in enumerate(scenes):
             name = "screen.rgba" if index == 0 else f"screen.scene-{scene}.rgba"
             for world in (False, True):
                 filename = name + (".world.rgba" if world else "")
@@ -97,7 +99,7 @@ class CompareDeviceCaptureTests(unittest.TestCase):
                     lines.append(record("QA_DRAW_SKIP", dict(tick=tick, scene=tick, ordinal=skipped, last_presented_scene=799)))
                 else:
                     lines.append(record("QA_DRAW_PRESENT", dict(tick=tick, scene=tick, ordinal=presented)))
-            if tick in SCENES:
+            if tick in scenes:
                 lines += [record("QA_WORLD_CAPTURE", dict(scene_serial=tick, world_bytes=PIXELS * 4, presentation_tracking=True)),
                           f"QA scene capture: frame{tick}, 512x448 rawRGBA\n", f"QA_CAPTURE_PRESENTED {tick}\n"]
         lines.append(record("QA_MOVIE0_READ_POLLS", list(range(91))))
@@ -110,11 +112,13 @@ class CompareDeviceCaptureTests(unittest.TestCase):
         (directory / "stderr.log").write_bytes(trace)
         proof = dict(status="verified-device-tail-replay" if tail else "verified-device-replay",
             raw_samples=CAP, compared_gameplay_states=CAP, terminal=self.state(CAP), scene_offset=0,
-            trace_sha256=digest(trace), captured_presentations=SCENES.copy(), capture_basename="screen",
+            trace_sha256=digest(trace), captured_presentations=scenes.copy(), capture_basename="screen",
             capture_files=files, scene_frames_presented=presented)
+        if sparse:
+            proof["capture_scenes"] = scenes.copy()
         if tail:
             proof["draw_skip"] = self.draw.verify(trace.decode().splitlines(), (800, 802), CAP, presented)
-            proof["tail_capture_presentations"] = self.draw.verify_captures(trace.decode().splitlines(), proof["draw_skip"], SCENES)
+            proof["tail_capture_presentations"] = self.draw.verify_captures(trace.decode().splitlines(), proof["draw_skip"], scenes,requested_scenes=scenes if sparse else None)
         write(directory / "launch.json", launch)
         write(directory / "verification.json", proof)
 
@@ -316,6 +320,26 @@ class CompareDeviceCaptureTests(unittest.TestCase):
         write(self.candidate / "verification.json", proof)
         self.reject()
 
+
+    def test_sparse_many_frames_both_planes_read_and_verify_each_trace_once(self):
+        self.make_case(self.baseline,sparse=True);self.make_case(self.candidate,sparse=True,tail=True)
+        reads={};original=Path.read_bytes
+        def tracked(path):
+            if path.name=='stderr.log':reads[str(path.resolve())]=reads.get(str(path.resolve()),0)+1
+            return original(path)
+        policy=self.tool.capture._capture_scenes_module()
+        with patch.object(Path,'read_bytes',tracked),patch.object(policy,'verify_evidence',wraps=policy.verify_evidence) as verify:
+            result=self.compare()
+        self.assertEqual(result['captured_scenes'],[803,811,820]);self.assertEqual(result['verified_planes'],6)
+        self.assertEqual(reads,{str((self.baseline/'stderr.log').resolve()):1,str((self.candidate/'stderr.log').resolve()):1})
+        self.assertEqual(verify.call_count,2)
+    def test_sparse_reader_rejects_fake_present_and_changed_world_pixels(self):
+        self.make_case(self.baseline,sparse=True);self.make_case(self.candidate,sparse=True)
+        self.change_trace(lambda t:t.replace('QA_CAPTURE_PRESENTED 811\n','',1))
+        self.reject()
+        self.make_case(self.candidate,sparse=True)
+        path=self.candidate/'screen.scene-811.rgba.world.rgba';raw=bytearray(path.read_bytes());raw[0]^=1;path.write_bytes(raw)
+        self.reject()
 
 if __name__ == "__main__":
     unittest.main()

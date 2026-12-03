@@ -6,6 +6,7 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+from types import SimpleNamespace
 
 
 def sibling(name):
@@ -59,29 +60,38 @@ def read_case(directory, *, baseline):
     require(type(count) is int and 0 < count == proof["compared_gameplay_states"]
             == proof["terminal"]["tick"] and proof["scene_offset"] == 0,
             "device receipt must cover every input and game state from the start")
-    trace = directory / "stderr.log"
-    require(digest(trace) == proof["trace_sha256"], "device trace differs from its receipt")
-    if not full:
-        capture.verify_tail_receipt(proof, directory)
+    reader = capture.DeviceReplayReader(proof,directory)
+    # Reuse the same verified immutable log for evidence, counters and exact
+    # raw/state comparison. Every pixel read still validates its file/hash.
+    lines = reader.lines
 
     captures, counters = [], []
     raw_count = state_count = 0
     final_state_line = None
-    with trace.open(encoding="utf8") as stream:
-        for line in stream:
-            if line.startswith("NATIVE_INPUT "):
-                row = json.loads(line.split(" ", 1)[1])
-                counter = row["scene_presents"]
-                require(row["tick"] == len(counters) + 1 and type(counter) is int and counter >= 0,
-                        "missing or invalid native presentation counter")
-                counters.append(counter)
-            elif line.startswith("QA_R200_APPLIED "):
-                raw_count += 1
-            elif line.startswith("QA_NATIVE_STATE "):
-                state_count += 1
-                final_state_line = line
-            elif line.startswith("QA_CAPTURE_PRESENTED "):
-                captures.append(int(line.removeprefix("QA_CAPTURE_PRESENTED ")))
+    raw_rows, state_rows = {}, {}
+    order = watch.PairOrder()
+    for number,line in enumerate(lines,1):
+        if line.startswith("NATIVE_INPUT "):
+            row = json.loads(line.split(" ", 1)[1])
+            counter = row["scene_presents"]
+            require(row["tick"] == len(counters) + 1 and type(counter) is int and counter >= 0,
+                    "missing or invalid native presentation counter")
+            counters.append(counter)
+        elif line.startswith("QA_R200_APPLIED "):
+            raw_count += 1
+            tick,sample = watch.raw_record(line)
+            require(line.endswith('\n') and tick == raw_count and tick <= count,'raw sequence differs from complete verified range')
+            order.accept('raw',tick)
+            raw_rows[tick] = (sample,number)
+        elif line.startswith("QA_NATIVE_STATE "):
+            state_count += 1
+            row = watch.state_record(line)
+            require(line.endswith('\n') and row['tick'] == state_count and state_count <= count,'state sequence differs from complete verified range')
+            order.accept('state',row['tick'])
+            state_rows[row['tick']] = (row,number)
+            final_state_line = line
+        elif line.startswith("QA_CAPTURE_PRESENTED "):
+            captures.append(int(line.removeprefix("QA_CAPTURE_PRESENTED ")))
     require(len(counters) == raw_count == state_count == count, "trace length differs from the verified range")
     require(watch.state_record(final_state_line) == proof["terminal"], "terminal state differs from its receipt")
     # NATIVE_INPUT may precede the final Present in the same host update.
@@ -89,14 +99,17 @@ def read_case(directory, *, baseline):
             "terminal presentation count differs from the trace")
     require(captures and captures == proof["captured_presentations"], "actual presented captures differ")
     require(len(proof["capture_files"]) == 2 * len(captures), "expected both capture planes for every scene")
-    return proof, inputs, counters
+    require(order.pending is None,'final state lacks its raw pair')
+    baseline_rows = SimpleNamespace(start=1,end=count,raw_start=1,fields=(),ignore_scene=False,
+                                    raw=raw_rows,states=state_rows)
+    return proof, inputs, counters, reader, baseline_rows
 
 
 def compare(baseline_dir, candidate_dir):
     baseline, candidate = Path(baseline_dir).resolve(), Path(candidate_dir).resolve()
     require(baseline != candidate, "choose two separate replay directories")
-    left, left_inputs, left_counts = read_case(baseline, baseline=True)
-    right, right_inputs, right_counts = read_case(candidate, baseline=False)
+    left, left_inputs, left_counts, left_reader, left_rows = read_case(baseline, baseline=True)
+    right, right_inputs, right_counts, right_reader, _ = read_case(candidate, baseline=False)
     for key, value in left_inputs.items():
         require(right_inputs[key] == value, f"replay input differs: {key}")
     require(left["raw_samples"] == right["raw_samples"], "verified input ranges differ")
@@ -105,16 +118,17 @@ def compare(baseline_dir, candidate_dir):
     if right["status"] == "verified-device-replay":
         require(left_counts == right_counts and left["scene_frames_presented"] == right["scene_frames_presented"],
                 "full replay presentation counters differ")
-    reference = watch.Baseline(baseline / "stderr.log")
-    match = watch.observe(reference, candidate / "stderr.log")
+    comparison = watch.Comparison(left_rows)
+    comparison.feed(right_reader.trace_bytes)
+    match = comparison.report(final=True)
     pairs = left["raw_samples"]
     require(match["status"] == "matched" and match["matched"] == {"raw": pairs, "state": pairs},
             f"raw input or game state differs: {match.get('first_difference', match['status'])}")
 
     for scene in scenes:
         for layer in ("world", "composite"):
-            _, original = capture.device_replay_capture(left, baseline, layer, scene)
-            _, current = capture.device_replay_capture(right, candidate, layer, scene)
+            _, original = left_reader.capture(layer,scene)
+            _, current = right_reader.capture(layer,scene)
             if original != current:
                 index = next(i for i, (a, b) in enumerate(zip(original, current)) if a != b)
                 x, y = (index // 4) % capture.WIDTH, (index // 4) // capture.WIDTH
