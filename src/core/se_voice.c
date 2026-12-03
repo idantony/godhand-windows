@@ -2504,6 +2504,16 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
      h(em03+0x2f4)==0x1d01&&em03[0x2f6]==1&&em03[0x2f7]==1;
   const int gate_em03=em03&&dep==0x203&&stamp==8&&!em03[0x1650]&&
      h(em03+0x2f4)==2&&em03[0x2f6]==1&&!em03[0x2f7]&&!h(em03+0x54a);
+  /* EM02.DAT 338/340 authored CORE B4 at frame27/17, original 25E790. */
+  const gh_actor_motion *area11_motion=v->model->motion_owner;
+  const int area11_em02_death=em03&&dep==0x202&&stamp==0x17&&root->size>=0x17b8&&
+      !em03[0x1650]&&w(em03+0x16c4)==2&&h(em03+0x2f4)==2&&em03[0x2f6]==1&&
+      !em03[0x2f7]&&!h(em03+0x54a)&&w(em03+0x17b4)==3&&
+      gh_enemy_entry_model_is_registered(v->model)&&area11_motion&&area11_motion->b.model==v->model&&
+      area11_motion->b.resource==v->model->enemy_entry->resource.bytes&&
+      area11_motion->b.resource_bytes>=0x348&&
+      (area11_motion->sequence_offset==w(area11_motion->b.resource+0x33c)||
+       area11_motion->sequence_offset==w(area11_motion->b.resource+0x344));
   const int at3_death=((dep==0x202&&stamp==32)||(dep==0x200&&stamp==31))&&
       v->model->work&&v->model->work->room==0x100&&
       root->size>=0x16c8&&!root->bytes[0x1650]&&!w(root->bytes+0x16c4)&&
@@ -2516,7 +2526,7 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
       ((state==0x0301&&north[0x2f6]==3)||(state==0x0401&&north[0x2f6]==5)||
        (state==0x0102&&north[0x2f6]==1));
   if(!arena_counter&&!arena_knockdown&&!boss_knockdown&&!r200_wall_death&&!north_floor&&!r100_stamp31_counter_voice_actor(v)&&!((dep==0x203&&stamp==19)||(dep==0x200&&stamp==20)||
-       r100_em0a_formation_source(v)||stamp8_death||at3_death||north_death||sequence_landing||gate_blowaway||gate_em03||east_counter||r102_seven_standing_death_voice(v)))return 0;
+       r100_em0a_formation_source(v)||stamp8_death||at3_death||north_death||sequence_landing||gate_blowaway||gate_em03||area11_em02_death||east_counter||r102_seven_standing_death_voice(v)))return 0;
  }else if(!v->combat_profile)return 0;
  if(w(p+4)!=0x0420006cu||w(p+8)!=0x25a||w(p+12)!=0x00200000u||
     w(p+16)!=0x00640064u||w(p+20)!=0x005a0040u||w(p+24)!=0x0080ff80u||
@@ -2715,7 +2725,12 @@ static int recovery_footing_profile(const struct voice *voice,const uint8_t *row
     w(actor+0x564)==0x203&&!actor[0x1650]&&!w(actor+0x16c4)&&
     state==1&&!actor[0x2f6]&&!actor[0x2f7]&&!w(actor+0x5b4)&&
     w(actor+0x17cc)==0x43160000u&&(power==3||power==4||power==6);
- if(!player&&!gate_guard&&!arena_stun&&!east_rear&&!side_em00&&!side_em27&&!r102_em03)return 0;
+ const int r102_em02=room==0x102&&model->root.size>=0x17d0&&
+    gh_enemy_entry_model_is_default_counter(model)&&h(actor+0x640)==0x17&&
+    w(actor+0x564)==0x202&&!actor[0x1650]&&w(actor+0x16c4)==2&&
+    state==1&&!actor[0x2f6]&&!actor[0x2f7]&&!w(actor+0x5b4)&&
+    w(actor+0x17cc)==0x43160000u&&power==3;
+ if(!player&&!gate_guard&&!arena_stun&&!east_rear&&!side_em00&&!side_em27&&!r102_em03&&!r102_em02)return 0;
  return w(row)==0x008c0000u&&h(row+4)==91&&w(row+6)==0x024b020eu&&
     h(row+0xa)==0&&h(row+0xc)==0&&h(row+0xe)==0x20&&w(row+0x10)==0x00460046u&&
     w(row+0x14)==0x005a0040u&&!w(row+0x18)&&w(row+0x1c)==0x00010000u&&w(row+0x20)==5&&
@@ -3028,7 +3043,15 @@ static int enemy_death_cue_profile(const struct voice *v,int16_t bank,int16_t pr
      w(p+36)==0x400&&w(p+40)==0xffff&&!w(p+44)&&
      (!sample||(w(sample)==(program==8?0xd2e0u:0xe360u)&&w(sample+4)==11025&&
                 w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
-  if(!opening&&!r102&&!arena&&!gate_em0a&&!r102_em03&&!boss&&!west&&!side&&!registered_knockdown)return 0;
+  const int r102_area11_em02=room==0x102&&em202&&dependency==0x202&&stamp==0x17&&
+      root->size>=0x17b8&&!actor[0x1650]&&w(actor+0x16c4)==2&&
+      h(actor+0x2f4)==2&&!h(actor+0x54a)&&!actor[0x2f7]&&
+      (!actor[0x2f6]||(v->combat_profile&&actor[0x2f6]==1))&&w(actor+0x17b4)==3&&
+      gh_enemy_entry_model_is_registered(v->model)&&v->model->enemy_entry->resource.kind==0x202&&
+      v->model->enemy_entry->request.object_kind==0x202&&v->model->enemy_entry->request.dependency_kind==0x202&&
+      v->model->enemy_entry->request.entry_number==0x17&&!v->model->enemy_entry->request.appearance&&
+      !v->model->enemy_entry->request.flags&&!v->model->enemy_entry->request.dependency_flags;
+  if(!opening&&!r102&&!arena&&!gate_em0a&&!r102_em03&&!boss&&!west&&!side&&!registered_knockdown&&!r102_area11_em02)return 0;
  }else if(!v->combat_profile)return 0;
  if((dependency==0x202||!v->model)&&w(p+24)==0x0064ff38&&h(p+4)==(unsigned)(program-2))
   return w(p+4)==(0x012e0000u|(unsigned)(program-2))&&w(p+8)==0x25f&&
@@ -3109,7 +3132,7 @@ static int item_drop_profile(const struct voice *v)
  const unsigned program=(unsigned)v->requested_program;
  const int drop=program==0xfa&&(((room==0x101||room==0x102||room==0x103)&&kind==0x3d6)||
     (room>=0x101&&room<=0x103&&kind==0x3c4)||
-    (room==0x102&&kind==0x3d0)||
+    (room==0x102&&(kind==0x3d0||kind==0x3c1))||
     (room==0x103&&(kind==0x3d0||kind==0x3c8||kind==0x3d1||kind==0x3d7))||((room==0x100||room==0x101||room==0x102)&&kind==0x3df)||
     (room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e3||kind==0x3e0))||
     (room==0x100&&(kind==0x3c4||kind==0x3c8||kind==0x3d6||kind==0x3e0||kind==0x3e1))||
@@ -3904,8 +3927,13 @@ static int core_critical_sequence(const struct voice *v)
     model->enemy_entry->request.entry_number==7&&!model->enemy_entry->request.appearance&&
     !model->enemy_entry->request.flags&&!model->enemy_entry->request.dependency_flags&&
     model->enemy_entry->resource.kind==0x202;
+ const int r102_three=model->work->room==0x102&&stamp==3&&actor[0x1650]==1&&
+    model->root.size>=0x17b8&&w(actor+0x16c4)==8&&
+    gh_enemy_entry_model_is_default_counter(model)&&model->enemy_entry->request.entry_number==3&&
+    model->enemy_entry->request.dependency_kind==0x200&&!model->enemy_entry->request.dependency_flags&&
+    model->enemy_entry->request.appearance==1&&!actor[0x2f6]&&!actor[0x2f7]&&w(actor+0x17b4)==6;
  const int r102=model->work->room==0x102&&model->root.size>0x1650&&
-    ((stamp==0x10&&!actor[0x1650])||(stamp==0x0b&&actor[0x1650]==5)||r102_seven)&&
+    ((stamp==0x10&&!actor[0x1650])||(stamp==0x0b&&actor[0x1650]==5)||r102_seven||r102_three)&&
     (state==0x0001||(state==0x0002&&!h(actor+0x54a)));
  const int r102_em0a=model->work->room==0x102&&stamp==2&&state==0x0101&&
     model->root.size>0x1650&&actor[0x1650]==5&&w(actor+0x564)==0x20a;
@@ -4556,7 +4584,7 @@ static unsigned room_prop_break_profile(const struct voice *v)
  }
  if(v->requested_program||v->info.program)return 0;
  const int box=kind==0x30a&&vtable==0x4238d8;
- const int registered_fragment=((kind==0x303||kind==0x338)&&gh_om_fragment_break_factory(v->model))||
+ const int registered_fragment=((kind==0x303||kind==0x338||kind==0x336)&&gh_om_fragment_break_factory(v->model))||
     (kind==0x309&&gh_om309_break_factory(v->model))||
     (kind==0x304&&gh_om304_break_factory(v->model));
  if(registered_fragment){}
@@ -5315,9 +5343,17 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
          w(v->descriptor+0x10)==0x00280028u;
  }
  if(room!=0x102)return 0;
- if(kind==0x100)
-  return v->info.program==0x1e&&v->flags18==5&&v->flags1c==3&&
-         w(v->descriptor+0x10)==0x00190019u;
+ if(kind==0x100){
+  const int original_walk=v->info.program==0x1e&&v->flags18==5&&v->flags1c==3;
+  /* The actual finite CORE46 player step survives the R102 map fade.
+   * Keep its native instance/pitch and use the existing original +64 gain. */
+  const int retained_walk=!v->requested_bank&&v->requested_program==0x46&&
+      v->info.program==0x46&&!v->external_channels&&!v->info.position_mode&&
+      v->flags18==5&&v->flags1c==5&&w(actor+0x5a8)==0x3f800000u&&
+      w(v->descriptor)==0x00460000u&&w(v->descriptor+4)==0x021c002fu&&
+      w(v->descriptor+8)==0x41u&&w(v->descriptor+12)==0x00200000u;
+  return (original_walk||retained_walk)&&w(v->descriptor+0x10)==0x00190019u;
+ }
 
  const int program=v->info.program;
  if(kind!=0x202||v->model->root.size<=0x1650||w(actor+0x564)!=0x200||
