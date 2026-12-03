@@ -13,6 +13,17 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-03**
 
+In two ordinary Windows runs from the new R103 save, Gene approached a
+first-wave enemy to 1.12 world units. The window received one C press at
+tick 1,745. The same enemy's HP fell from 74 to 71 at 1,756 in both runs.
+One run captured the 640×480 backbuffer at the HP change and closed normally.
+The longer run stopped at 1,832 while processing an incoming hit.
+
+普通 Windows 版从新写入的 R103 存档读档，两次用键盘接近首波敌人至 1.12
+个游戏单位。窗口都在第 1,745 步收到一次 C 键，第 1,756 步同一敌人的生命
+从 74 降到 71。一次在扣血时取得 640×480 窗口画面后正常关闭。另一次继续
+运行，在第 1,832 步处理玩家受击时遇到当前停点。
+
 In the R103 boss fight, a Direct3D replay matched all 17,951 recorded
 inputs and gameplay states. It presented 9,701 scene frames, including the
 last one, and skipped 7,950 earlier draws. Late captures show ghosting on
