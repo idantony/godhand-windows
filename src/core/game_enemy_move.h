@@ -19,6 +19,10 @@
 extern "C" {
 #endif
 
+/* Original twins22FAE0: variant0 selects thrust without any MT call;
+ * variant1 consumes one original unit draw. Other variants remain unknown. */
+gh_actor_motion_status gh_enemy_boss_pair_thrust_0022fae0(gh_game_mt *,unsigned variant,int *thrust);
+
 /* Original 224090 resource words for supported charge dependencies/phases.
  * Returns -1 without writing either output when the selection is unsupported. */
 int gh_enemy_charge_sequence_00224090(unsigned dependency,unsigned phase,unsigned heat,

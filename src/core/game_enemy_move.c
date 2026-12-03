@@ -7825,7 +7825,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     const int em0a_long_kick=(opening_em0a||r102_gate_em0a(runtime->entry->b.work,p)||
         r103_arena_em0a(runtime->entry))&&p[0x2f5]==0x15&&word(p+params+4)==15&&word(p+params+8)==0x37;
     const int boss_long_kick=s->pending_ai_pc==0x22fae0&&r103_arena_boss(runtime->entry)&&
-        p[0x2f5]==0x17&&p[0x2f7]==1&&word(p+params+4)==20&&word(p+params+8)==0x3e&&!cue;
+        p[0x2f5]==0x17&&p[0x2f7]<=1&&word(p+params+4)==20&&word(p+params+8)==0x3e&&!cue;
     const int long_kick=profile==12&&!p[0x2f4]&&p[0x2f6]==1&&
         word(p+params+12)==UINT32_MAX&&(em0a_long_kick||boss_long_kick);
     const int reverse_kick=profile==0x14&&
@@ -8566,6 +8566,19 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     return advance_state0_tail(s,p);
 }
 
+gh_actor_motion_status gh_enemy_boss_pair_thrust_0022fae0(gh_game_mt *mt,unsigned variant,int *thrust)
+{
+    if(!thrust||variant>1||(variant&&!mt))return GH_ACTOR_MOTION_ARGUMENT;
+    int selected=1;
+    if(variant){
+        uint32_t draw;
+        if(gh_game_mt_next_0030f348(mt,&draw))return GH_ACTOR_MOTION_ARGUMENT;
+        selected=number(gh_frame_unit_bits_0030f518_word(draw))>=0.75f;
+    }
+    *thrust=selected;
+    return GH_ACTOR_MOTION_OK;
+}
+
 /* Original EM14/EM15 paired lunge, selected by rear evade at range. */
 static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_move *s,uint8_t *p)
 {
@@ -8576,7 +8589,7 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
     const gh_boot_work *work=enemy->entry.b.work;
     gh_game_init_state *init=enemy->entry.b.init;
     uint32_t pc=0;
-    if(!r103_arena_boss(&enemy->entry)||p[0x2f7]!=1||p[0x2f6]>1||word(p+0x6ec))
+    if(!r103_arena_boss(&enemy->entry)||p[0x2f7]>1||p[0x2f6]>1||word(p+0x6ec))
         return stop(s,0x22fae0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         p[0x186a]=2;
@@ -8599,10 +8612,9 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<0x1b4c||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x230ce0,GH_ACTOR_MOTION_BOUNDS);
-            uint32_t draw;
-            if(gh_game_mt_next_0030f348(&init->random,&draw))
+            int thrust;
+            if(gh_enemy_boss_pair_thrust_0022fae0(&init->random,p[0x2f7],&thrust))
                 return stop(s,0x31d000,GH_ACTOR_MOTION_UNSUPPORTED);
-            const int thrust=number(gh_frame_unit_bits_0030f518_word(draw))>=0.75f;
             const unsigned row=thrust?0x1b40:rank==5?0x1b30:0x1b38;
             s->reaction_resource_offset=(uint16_t)row;
             s->substate67_phase=(uint8_t)(thrust&&rank==5?8:4);

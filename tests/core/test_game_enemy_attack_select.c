@@ -78,8 +78,25 @@ static void charge_sequence_rows(void)
   }
 }
 
+static void boss_pair_draw_boundary(void)
+{
+ for(unsigned seed=0;seed<256;seed++){
+  gh_game_mt mt,expected;gh_game_mt_seed_0030f2b0(&mt,seed);expected=mt;
+  int thrust=17;C(!gh_enemy_boss_pair_thrust_0022fae0(&mt,0,&thrust)&&thrust==1);
+  C(!memcmp(&mt,&expected,sizeof(mt)));
+  uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw));
+  C(!gh_enemy_boss_pair_thrust_0022fae0(&mt,1,&thrust)&&thrust==(draw>=UINT32_C(0xc0000000)));
+  C(!memcmp(&mt,&expected,sizeof(mt)));
+  thrust=17;C(gh_enemy_boss_pair_thrust_0022fae0(&mt,2,&thrust)==GH_ACTOR_MOTION_ARGUMENT&&thrust==17);
+  C(!memcmp(&mt,&expected,sizeof(mt)));
+ }
+ int thrust=0;C(!gh_enemy_boss_pair_thrust_0022fae0(NULL,0,&thrust)&&thrust==1);
+ C(gh_enemy_boss_pair_thrust_0022fae0(NULL,1,&thrust)==GH_ACTOR_MOTION_ARGUMENT);
+ puts("PASS original boss pair variant0 no MT, variant1 one unit draw vs integer threshold, unknown variant unchanged x256 seeds");
+}
 int main(void)
 {
+ boss_pair_draw_boundary();
  charge_sequence_rows();
  recovery_26f120_fixture();
  em27_distance_draw_boundary();
