@@ -24,6 +24,7 @@ static void put(void*p,uint32_t n){memcpy(p,&n,4);}
 #include "player_retained_fall_fixture.inc"
 #include "r101_short_death_fixture.inc"
 #include "short_grab_death_fixture.inc"
+#include "paired_grab_death_fixture.inc"
 #include "r101_dying_dispatch_fixture.inc"
 /* Optional ISO-backed regression. The ordinary ELF-only entry remains useful
  * for guards; this path uses original models, SEQ and live EST constructors. */
@@ -706,6 +707,7 @@ check_rise_attack_bind(elf,(size_t)bytes);
 check_r101_dying_dispatch(elf,(size_t)bytes);
 check_r101_short_death(elf,(size_t)bytes);
 check_short_grab_death(elf,(size_t)bytes);
+check_paired_grab_death(elf,(size_t)bytes);
 check_retained_fall(elf,(size_t)bytes,18,92,0,1);
 check_retained_fall(elf,(size_t)bytes,9,96,0,1);
 check_retained_fall(elf,(size_t)bytes,18,100,1,1);

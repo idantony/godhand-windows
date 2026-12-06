@@ -2194,13 +2194,13 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  const struct {int16_t request,bank,program;unsigned slot,rate,offset,adsr;} held_cues[]={
    {0xd1,3,9,9,11025,0xeaf0,0x5fcb},{0x11c,0,0x11c,142,16000,0xcde10,0x5fc0},
    {0xd6,3,14,13,11025,0x8d80,0x5fcb}};
- for(unsigned held_case=0;held_case<4;++held_case){
-  const unsigned which=held_case==3?2:held_case;
-  const uint32_t held_state=held_case==3?0x00010a01u:0x00010d01u;
+ for(unsigned held_case=0;held_case<5;++held_case){
+  const unsigned which=held_case>=3?2:held_case;
+  const uint32_t held_state=held_case==4?0x00030801u:held_case==3?0x00010a01u:0x00010d01u;
   check_original_ses_row(registry,held_cues[which].bank?pl00_ses:core_ses,
     held_cues[which].bank?pl00_ses_size:core_ses_size,held_cues[which].bank,held_cues[which].program);
-  for(unsigned trial=0;trial<(held_case==3?13u:which==2?12u:11u);++trial){
-   work.room=0x100;player_model.root.size=held_root_size;player.size=held_view_size;
+  for(unsigned trial=0;trial<(held_case>=3?13u:which==2?12u:11u);++trial){
+   work.room=held_case==4?0x102:0x100;player_model.root.size=held_root_size;player.size=held_view_size;
    player_model.root.original_vtable214=0x41d220;memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);
    memcpy(player.bytes+0x214,&(uint32_t){0x41d220},4);
    memcpy(player.bytes+0x2f4,&held_state,4);store(player.bytes+0x5a8,1);
@@ -2222,9 +2222,9 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=held_cues[which].request};
    uint32_t handle=0;frontier=0;expected=random;const unsigned before=submissions;
    gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
-   /* Original11C348 uses the same global D6 cue while A01 owns PL00,
-    * including the actual lethal R101 catch. */
-   const int other_room_lethal_catch=held_case==3&&trial==3;
+   /* Original11C348/A01 and11BAF8/0801 phase3 use the same global D6
+    * cue. Keep the actual R102 caller and an independent room. */
+   const int other_room_lethal_catch=held_case>=3&&trial==3;
    if(trial>=3&&!other_room_lethal_catch){
     C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==(which==1?0x2cbf78u:0x35fcu)&&submissions==before);
    }else{
@@ -2240,7 +2240,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
     C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&info.bank==held_cues[which].bank&&
       info.program==held_cues[which].program&&info.sample_slot==held_cues[which].slot&&info.rate==held_cues[which].rate&&
       info.adsr2==held_cues[which].adsr&&submissions==before+(which==1?1u:2u));
-    printf("PLAYER %s request%03X selected%d/%02X PCM%zu\n",held_case==3?"A01":"D01",cue.program,info.bank,info.program,submitted[before].frames);
+    printf("PLAYER %s request%03X selected%d/%02X PCM%zu\n",held_case==4?"0801phase3":held_case==3?"A01":"D01",cue.program,info.bank,info.program,submitted[before].frames);
    }
    C(!memcmp(&random,&expected,sizeof(random)));
    C(!gh_actor_attached_sound_abort(&source)&&!player_model.sound_borrowers&&stops==submissions);

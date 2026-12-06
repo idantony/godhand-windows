@@ -2611,7 +2611,9 @@ static gh_player_frame_status hurt_paired_grab(gh_game_player_frame *s)
   s->hurt_phase=dead?DEATH_SE:VIBRATE;
  }
  if(s->hurt_phase==DEATH_SE){
-  if(!r104||!b->death_fade)return fail(s,0x2ca718,GH_PLAYER_FRAME_UNSUPPORTED);
+  /* Original11BDD8..11BDEC also calls D6, DieDemoStart and the rank
+   * penalty in this order; this tail is shared with11BF20. */
+  if(!b->death_fade)return fail(s,0x2ca718,GH_PLAYER_FRAME_UNSUPPORTED);
   gh_player_frame_status status=b->death_fade(b->damage_context,&pc);
   if(status)return fail(s,pc?pc:0x2ca718,status);
   s->hurt_phase=DEATH_SCORE;
