@@ -140,7 +140,9 @@ static gh_actor_motion_status proof_sound(void *context,const gh_motion_sound_re
   }
   data_fault=0;
   uint32_t legacy=0;unsigned legacy_owner=0;
-  C(gh_se_voice_request_attached(b->voices,&legacy_owner,&legacy_owner,model,-1,0,0xa0,0,0,recovery_probe,b->tables,NULL,NULL,&legacy)==GH_VOICE_UNSUPPORTED&&!legacy);
+  /* A genuine direct request uses the registered finite CORE capability;
+   * malformed claims of a SEQ above must still fail their provenance checks. */
+  C(!gh_se_voice_request_attached(b->voices,&legacy_owner,&legacy_owner,model,-1,0,0xa0,0,0,recovery_probe,b->tables,NULL,NULL,&legacy)&&legacy&&!voice_record.plays);
   C(!gh_se_voice_abort_attached_owner(b->voices,&legacy_owner));
   clock_t begin=clock();volatile unsigned passed=0;
   for(unsigned i=0;i<100000;i++)passed+=(unsigned)gh_actor_motion_sequence_sound_proof(request,&proof);

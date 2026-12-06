@@ -145,15 +145,14 @@ static gh_actor_motion_status proof_sound(void *context,const gh_motion_sound_re
   }
   data_fault=0;
   uint32_t legacy=0;unsigned legacy_owner=0;
-  /* Registered EM27's original 6C direct producer is supported separately
-   * from canonical SEQ. EM0A's CORE8E still requires its SEQ proof. */
-  const int direct_supported=word(model->root.bytes+0x564)==0x227;
+  /* Genuine direct requests use the registered finite CORE descriptor.
+   * Invalid claimed SEQ requests above cannot inherit that capability. */
   gh_voice_status direct_status=gh_se_voice_request_attached(b->voices,&legacy_owner,&legacy_owner,model,-1,0,wanted_program,0,0,recovery_probe,b->tables,NULL,NULL,&legacy);
-  C(direct_supported?(!direct_status&&legacy):(direct_status==GH_VOICE_UNSUPPORTED&&!legacy));
+  C(!direct_status&&legacy&&!voice_record.plays);
   C(!gh_se_voice_abort_attached_owner(b->voices,&legacy_owner));
   gh_motion_sound_request direct={.model=model,.actor=&model->root,.program=(int16_t)wanted_program};
   direct_status=gh_se_voice_request_attached_sequence(b->voices,&legacy_owner,&legacy_owner,model,-1,0,wanted_program,0,0,recovery_probe,b->tables,NULL,NULL,&legacy,&direct);
-  C(direct_supported?(!direct_status&&legacy):(direct_status==GH_VOICE_UNSUPPORTED&&!legacy));
+  C(!direct_status&&legacy&&!voice_record.plays);
   C(!gh_se_voice_abort_attached_owner(b->voices,&legacy_owner));
   C(model->sound_borrowers==borrowers&&!voice_record.plays);
   clock_t begin=clock();volatile unsigned passed=0;
