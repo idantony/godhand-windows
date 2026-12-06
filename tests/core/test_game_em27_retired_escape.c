@@ -363,14 +363,14 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  /* Actual registered row144 attack end: the measured pending1/heat1
   * enters the existing6C branch without consuming another MT word. */
  gh_actor_motion *short_motion=&candidate->motion.motion;
- for(unsigned attack_row=0;attack_row<10;++attack_row){
- const int reaction=attack_row==5||attack_row==6,counter=attack_row==7,evade=attack_row>=8,completed=reaction||counter||evade;
- const unsigned original_row=evade?0xec:counter?0x3a4:reaction?(attack_row==5?0x2e0:0x2e8):attack_row==4?0xb8:attack_row==3?0x150:attack_row==2?0x518:attack_row?0x1ac:0x144;
- const uint32_t return_state=evade?(attack_row==9?0x00010a00:0x01010a00):counter?0x01036900:reaction?0x00010101:attack_row==4?0x01010700:attack_row==2?0x00014d00:0x00011500;
+ for(unsigned attack_row=0;attack_row<11;++attack_row){
+ const int reaction=attack_row==5||attack_row==6,counter=attack_row==7,evade=attack_row==8||attack_row==9,grab_attempt=attack_row==10,completed=reaction||counter||evade||grab_attempt;
+ const unsigned original_row=grab_attempt?0x50c:evade?0xec:counter?0x3a4:reaction?(attack_row==5?0x2e0:0x2e8):attack_row==4?0xb8:attack_row==3?0x150:attack_row==2?0x518:attack_row?0x1ac:0x144;
+ const uint32_t return_state=grab_attempt?0x00014b00:evade?(attack_row==9?0x00010a00:0x01010a00):counter?0x01036900:reaction?0x00010101:attack_row==4?0x01010700:attack_row==2?0x00014d00:0x00011500;
  put(a+0x2f4,return_state);a[0x17c3]=0;put(a+0x6ec,0);
  gh_actor_motion_call short_open={0};
  C(!gh_actor_motion_call_open_parameters_002a8578(&short_open,short_motion,&short_motion->b,
-   word(candidate->entry.resource.bytes+original_row),word(candidate->entry.resource.bytes+original_row+4),attack_row==9?0x40a00000u:0,evade?3:counter?10:reaction?2:0,evade?0x40:0,completed));
+   word(candidate->entry.resource.bytes+original_row),word(candidate->entry.resource.bytes+original_row+4),attack_row==9?0x40a00000u:0,evade?3:(counter||grab_attempt)?10:reaction?2:0,evade?0x40:0,completed));
  gh_actor_motion_status opened=gh_actor_motion_call_step_002a8578(&short_open);
  if(opened||!short_open.complete)fprintf(stderr,"ATTACK_RETURN_BIND row%X status%u pc%08X stage%u motion_pc%08X\n",
    original_row,(unsigned)opened,short_open.frontier,short_open.stage,short_motion->frontier);
@@ -390,8 +390,8 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   if(trial==3){if(completed)candidate->entry.published=0;else candidate->entry.request.appearance++;}
   if(trial==4&&!completed)candidate->entry.initialize.model.resource++;
   gh_game_mt rng=init->random;
-  move=(gh_enemy202_move){.stage=reaction?8:10,.pending_ai_pc=evade?0x214de0:counter?0x23afd8:reaction?0x24da80:attack_row==4?0x213ea8:attack_row==2?0x236190:0x21a538,
-    .substate67_stage=evade?245:counter?109:attack_row==4?207:attack_row==2?238:166,.state71_exit=1};
+  move=(gh_enemy202_move){.stage=reaction?8:10,.pending_ai_pc=grab_attempt?0x234d30:evade?0x214de0:counter?0x23afd8:reaction?0x24da80:attack_row==4?0x213ea8:attack_row==2?0x236190:0x21a538,
+    .substate67_stage=grab_attempt?174:evade?245:counter?109:attack_row==4?207:attack_row==2?238:166,.state71_exit=1};
   if(completed){
    if(reaction)move.state1_phase=13; /* The real per-frame invocation companion is cleared. */
    short_motion->original_call=original_call;
