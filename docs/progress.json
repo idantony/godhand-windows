@@ -2,69 +2,55 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-06",
-    "full_verification_source": "b49c580c800f4231144081b31c23413191fe9539",
+    "full_verification_source": "61ac9bed39529f7347421c8ad0ec820bb584e964",
     "native_tests_passed": 436,
     "native_steps_passed": 1294,
     "optional_checks_unrequested": 20,
     "frozen_files_unchanged": 1654,
-    "windows_main_executable_sha256": "51a20d3821d824a3c916c2c77d6994bc439feaf72fcec310d144d15761935637",
-    "cpu_executable_sha256": "cf889903f3882e1b61434703a4b009bb70fa29261844568892fb4ff74f0ef13d",
+    "windows_main_built": true,
+    "later_focus_checks": {
+      "b600075": 4,
+      "4d24430": 1
+    },
     "cpu_routes": {
       "r100_triangle": {
-        "matched_move_observations": 14670,
-        "last_move": 15304,
-        "terminal_tick": 17169,
-        "last_sample_player_hp": 10,
-        "counter_completed_stamp": 10,
-        "partial_take_receiver_stamp": 11,
-        "partial_take_receiver_hp": 0,
-        "frontier": "0020A178",
+        "source": "b600075",
+        "matched_move_observations": 14702,
+        "last_move": 15336,
+        "terminal_tick": 17201,
+        "player_hp": 10,
+        "receiver_stamp": 11,
+        "receiver_hp": 0,
+        "frontier": "0025E600",
         "frame_complete": false,
         "card_created": false,
         "matched_sound_waits": 13
       },
-      "r101_third_counter": {
-        "matched_input_state_pairs": 14760,
-        "player_hp": 73,
-        "carrier_hp": 166,
+      "r101_six_counters": {
+        "source": "4d24430",
+        "matched_input_state_pairs": 16774,
+        "counter_lethal_tick": 16716,
+        "carrier_hp_before": 42,
+        "carrier_hp_after": 0,
+        "player_hp": 19,
         "key_cards": 0,
-        "frontier": "00000000",
-        "terminal_reason": "requested cap",
+        "frontier": "0025E600",
+        "frame_complete": false,
         "unchanged_card_files": 3,
         "matched_sound_waits": 27
       },
-      "r102_charge_wall": {
-        "matched_input_state_pairs": 3166,
-        "last_completed_tick": 3165,
-        "wall_receiver_hp_before": 33,
-        "wall_receiver_hp_after": 23,
-        "player_hp": 64,
-        "frontier": "0024C0F0",
+      "r102_square": {
+        "source": "b600075",
+        "matched_input_state_pairs": 4222,
+        "stamp16_zero_hp_tick": 3589,
+        "player_hp": 22,
+        "frontier": "002FBE50",
+        "frame_complete": false,
         "unchanged_card_files": 3,
         "matched_sound_waits": 13
       }
     },
-    "later_integration_source": "e49d78e72a21c4e8bbec87220a02045cc6e22037",
-    "later_native_tests_passed": 5,
-    "r102_wall_getup": {
-      "matched_input_state_pairs": 6800,
-      "matched_enemy_rows": 40062,
-      "wall_recovery_complete_tick": 3196,
-      "getup_start_tick": 3197,
-      "ordinary_motion_tick": 3241,
-      "receiver_hp": 23,
-      "later_player_defeated": true,
-      "cards_unchanged": 3,
-      "matched_sound_waits": 13,
-      "cleanup": "complete"
-    },
-    "shared_mirror_actual_resource_vectors": 360,
-    "shared_mirror_negative_vectors": 12,
-    "core7c_route": "Actual prepared PCM12706 and queued handle; not hardware submission/playback acceptance",
     "new_gpu_gameplay_run": true,
-    "offscreen_d3d_model_component": "passed on same b49 source with actual ISO",
-    "current_room_clearance_or_key_acquisition_verified": false,
-    "campaign_complete": false,
     "bounded_gpu_verification": {
       "source_commit": "da0ea2067c34a2223a7980e4b919824895b38b7c",
       "input_state_pairs_each": 14760,
@@ -91,7 +77,12 @@
         ]
       ],
       "scope": "Two QA omission plans, bounded tail only. Selected view occluded by wood; no full-route rendering or complete animation quality acceptance."
-    }
+    },
+    "core_b4_route": "Source61ac9be actual request boundary: voice_prepared PCM42599/pending handle before voice update. Recording-transport component submission is separate; later logic progress alone does not prove audible playback.",
+    "shared_mirror_actual_resource_vectors": 360,
+    "shared_mirror_negative_vectors": 12,
+    "current_room_clearance_or_key_acquisition_verified": false,
+    "campaign_complete": false
   },
   "historical_sections_scope": "Other sections below retain their original source revisions and verification dates; consult current_milestone for this integration.",
   "verified_utc": "2026-12-03T04:17:08Z",

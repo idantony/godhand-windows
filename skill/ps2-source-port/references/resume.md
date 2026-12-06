@@ -17,44 +17,50 @@ All original game data and binary/decompiler evidence remain private.
 
 ## Current verified integration
 
-Last public main is `47e3bb8`. Full local verification on clean `b49c580`
-is `shared-mirror-audio-b49c580-dec06/integration-acceptance.json`:
-436 actually executed native tests /1294 steps pass,20 optional hardware/codec
-checks unrequested; all1654 frozen authored files unchanged. Ordinary Windows
-main and CPU archived executable hashes verify. The same CPU executable matches:
+Curated source is root `4d24430`, ahead of last verified public47e3bb8.
+The latest full native snapshot is61ac9be:
+`shared-voice-rear-dec06/integration-acceptance.json`.436 actual native tests /
+1294 steps pass,20 hardware/codec checks unrequested;1654 authored files and
+1346 compiled inputs remain unchanged. Main/CPU builds pass. Same-EXE R100
+14680 shared Move records reach17179/CORE58:2 FX, and R1024222 raw/states match.
+Actual retained B4 request is prepared42599 frames/pending1/native_voice0,
+not audible/native submission acceptance. Real MD0/MD1 recording-transport
+components separately prove14196 raw ADPCM frames and one actual submission.
 
-- R101 third escape/counter:14760 full inputs/states, Gene73/carrier166,
-  key count0, frontier0 at cap;3 unchanged cards/27 waits/clean shutdown.
-- R102 charge:3166 full inputs/states;3165 completes the real wall hit
-  stamp16 HP33 ->23;3166 partial wall-motion entry,3 cards/13 waits/cleanup.
-- R100 Triangle:14670 shared Move observations exact through move15304;
-  tick17169 completes stamp10's original queued counter, then stops on a
-  different receiver, stamp11's zero-HP Take. No card is created;13 waits match.
+Subsequent root b600075 integrates original amplified-Triangle post-hit and
+part0 FX ownership. Four affected root native checks pass. Acceptance:
+`part-fx-integration-b600075-dec06/integration-acceptance.json`.
+Its main and CPU build; R10014702 shared Move records match through15336,
+tick17201 original25E600/stamp11dep203/HP0. Node/ESP1A now executes the real
+CORE58:2 authored row. R1024222 input/state pairs still match; stamp16 reaches
+HP0 at3589, terminal Gene22/2FBE50 partial,3 unchanged cards/13 waits/cleanup.
+Separate exact-e49 read-only room observations register one death at3628,
+Gene45 and door closed; do not infer this number from roster or HP.
 
-Actual R10017169 CORE0:7C diagnostic proves voice_prepared,12706 PCM frames,
-returned handle3737, pending1/native_voice0 on stamp10. This is actual prepared
-PCM, not native-buffer submission or audible hardware acceptance. The real
-MD0/MD1 component fixture in8d25b0f separately records PCM submissions at the
-wrapped transport, including sample-preparation pause/resume.
+Root4d24430 integrates the real phase0 heading choice for runtime227 rear.
+The original phase0 geometric probe chooses the rear row only after abs(angle)
+exceeds135 degrees. Front geometry keeps2E0/2E8 and1 MT draw; rear uses540/544
+and0 draw. Genuine107E40 player/Give/collision/Take fixture and the root native
+check pass; do not construct a fake last_hit_actor or test phase2 alone.
+`sixth-counter-4d24430-dec06/integration-acceptance.json`.
+Root main/CPU builds and all16774 R101 inputs/states match. Actual carrier
+stamp9/runtime227 stays42HP through16715, then original sixth counter at16716
+setsHP0, Gene19.16774 stops at25E600/state0202phase0. Keys0,3 unchanged cards,
+27 matched waits/cleanup. Death, drop and key pickup have not completed.
 
-The same frozen source's real-ISO D3D model component passes in1.49 seconds:
-`model-qa-run.json`. It includes independent RGBA/Z oracles, real R100 TM3 and
-15 R101 winding vectors. This is not a new gameplay-window capture.
+Clean main da0ea20 has a separate actual GPU checkpoint:
+`main-multi-gpu-da0ea20-dec06/integration-acceptance.json` and
+`longer-warmup-comparison.json`. Each plan matches14760 raw/states;793/921 real
+Presents and13666/13538 omitted GPU ticks are independently audited. Identical
+source/exe/tape/cards/media,128 additional tail Presents, actual warmup24/38 vs
+152/166 before captures: all four selected raw world/composite planes are
+byte-identical. Wood obstructs the actors; this is bounded tail submission
+acceptance, not complete animation quality or full-route pixel equivalence.
+Later B4/FX/rear code is not in that GPU EXE. GPU slot is now free.
 
-Verified gameplay integration `e49d78e` is ahead of the full b49 checkpoint.
-Local11320b4 additionally includes the QA tool and canonical227 rear caller;
-its newer affected replay is still being established:
-
-- `0bee295` integrates e58876d: authenticated canonical Triangle zero-HP
-  fall Take and original HP0 no-Heat behavior. Root first-damage native check
-  passes. Worker real17179 reaches the original253DE8 CORE0:B4 sound boundary,
-  same14670 Move prefix/no card/13 waits/cleanup. It has not retired the actor.
-- `e49d78e` integrates dedicated d919207 wall/recovery delivery. Five affected
-  root native checks pass. Root same-EXE R102 legal right-dodge replay matches
-  all6800 inputs/states,3 unchanged cards/13 waits/cleanup. stamp16 completes
-  wall recovery3196, gets up3197 and returns to ordinary motion3241 with23HP.
-  Gene is defeated later; the6800 cap is not room clearance. Source and CPU
-  receipt: `wall-getup-e49d78e-dec06/{source,cpu-build/startup-cpu-qa}`.
+Earlier b49c580 full436/default verification, third-counter14760 and offscreen
+real-ISO D3D model component1.49s remain source pinned under
+`shared-mirror-audio-b49c580-dec06`; they are superseded only within their scope.
 
 ## Shared contracts and original-semantics corrections
 
@@ -87,37 +93,40 @@ occur in one partial frame. Do not identify the receiver from PC alone.
 
 ## Active independent ownership
 
-- `r100_zero_hp`: original253DE8 CORE0:B4 registered fall voice, real PCM
-  component and common attached-request receipt. Candidate3a582a8 component
-  records actual14196-frame PCM; real17179 progresses to class1A CORE58:2 FX.
-  Final integrated receipt/production commit is still pending. Owns `src/core/se_voice.c` and its
-  PCM tests now; wall CORE7/B4 from e49 must coexist. Landing/death findings
-  remain `r100-landing-death-dec06-summary.json`; do not patch guessed manager
-  fields. Root owns integration of damage changes. Square is not widened to MD1.
-- `r101_keycard`: legal physical-controller carrier combat and key pickup.
-  Main e49 verified16441-prefix; later carrier42HP/Gene19 at16597 reaches
-  canonical227 rear24DA80. Deliveryf08d34e is root11320b4: original540/544,
-  C1 and completed wrapper identity across later state/mirror changes; five
-  worker native checks pass, real16597+ replay pending. No HP/RNG/card cheats.
-- `ordinary_lifecycle`: original CORE58:2 class1A registered default fall
-  FX emitter/ESP owner after17179. Owns effect_create/node and independent FX
-  tests; do not edit the shared first-damage fixture without coordination.
-  Its completed QA multi-interval tool is root2153bfe/af7394e/8fc7ef2/da0ea20,
-  baseb49 + explicit QA overlays.128 Python/C++ checks and two actual D3D
-  runs match14760 raw/states;793 actual Presents/13666 omitted,27 waits.
-  Four selected raw capture planes agree across both runs. This is bounded
-  tail presentation only; wood obstructs the captured view. Do not call it
-  complete animation visual acceptance or full-route rendering.
-  Root now owns GPU validation on clean da0ea20 main integration, then the
-  longer-warmup control, preserving32 transition ticks/12 actual tail Presents.
-- Dedicated God Hand chat `01a2331b-4639-7922-a8c9-1c0956a8a573`: continues
-  R102 legal input route after d919207 delivery. Its reverse-body dc78b9d
-  (baseb9104e0, tree identical6cc2d60) is already root90eed77; do not repick
-  seven exploratory predecessors. New wall/getup d919207 is root e49d78e.
-  Actual original3186 stamp2 local1/0D ->physical8/0D sound boundary is still
-  separate; share diagnostics and coordinate se_voice ownership before edits.
-- Root: integration, strict original-call review, shared-source verification,
-  reusable tools/skill and substantial public milestones.
+- `ordinary_lifecycle`: move.c advance_death/25E600/25ED00/25F1F0 region only,
+  plus common read-only stop fields and original death fixtures. Two actual
+  callers differ: R10017201 state0102 ->25ED00, manager53E0/raw1644:04000000/
+  SEQ218/completed original5E0 bound; R10116774 state0202 ->25F1F0, manager0/
+  raw1644:0/SEQ8/completed row530. A common caller contract must not force
+  both through a fall row or25ED00. Typed authored200..203/runtime mapping and
+  actual MD/resource/wrapper owner matter; no room/stamp/home whitelist.
+  FX57452e7 is already rootb600075; source proof and reads are in
+  `default-core58-2-part0-dec06/{HANDOFF.json,25E600-READONLY-PLAN.json}`.
+- `r101_keycard`: carrier is HP0, now pre-audits and tests actual original
+  drop/collection successor while ordinary owns death. The real key runtime
+  kind is3E3, not3D3/3D4/3D5 currency. Original REL writes carrier+560=3E3;
+  original drop/spawn/position/COREFA and award-item/save68/clamp9 already
+  exist. Test actual ome3.dat/531/collect/retry/retirement; no production
+  inventory injection. Rearf08/15d are root11320b4/4d24430; do not repick them.
+- `r100_zero_hp`: se_voice.c/PCM fixtures. Final B4 delivery31c23 is rootc66e7fa.
+  Now closes shared finite-SEQ sound domains on original R102 C24: record7
+  frame13 logical1:D ->physical8:D passes with prepared53562-frame pending
+  voice in candidate5889cc9. It continues to record2/frame23 COREB4 at3196.
+  Same common contract is being extended to proven literal CORE0/SEH domain;
+  not a new B4/room/stamp whitelist. Actual factory uses MD2 (old STOCK3186
+  label MD0 was inaccurate). Other flags/delay/variation/AFD/DSP guards remain.
+  Source-domain audit: `r100-default-fall-b4-dec06-common-contract-audit.json`.
+  Generic opt-in `GODHAND_TRACE_ATTACHED_SOUND=1` now records requested bank/
+  program/disposition/handle/PCM/pending for every attached request; old CORE7C
+  env/tag stays compatible. Prepared is distinct from submission/audibility.
+- Dedicated God Hand chat `01a2331b-4639-7922-a8c9-1c0956a8a573`: packages the
+  repeatedly used R102 read-only room/death/gate observation as a reusable,
+  bounded QA tool/CLI and verifies two-hp-buffer. Preserve complete-frame/
+  room_known/epoch and null unknowns; do not use HP or missing roster as count.
+  Its post-hit0d0a55b is already root4ec1779, wall d919 is roote49d78e, reverse
+  body dc78 is root90eed77. Do not repick exploratory predecessor chains.
+- Root: frozen-source integration, source review, targeted vs full checks,
+  CPU/GPU receipt scopes, reusable skill and substantial public checkpoints.
 
 Keep source edits in isolated worktrees. Exchange minimal final commits,
 not whole experimental branches. Confirm final frozen source and executable
@@ -201,8 +210,9 @@ across observer pauses using existing task_threads, but has **no production
 replacement or real274238/PCM equivalence proof**. The interface audit in
 `d140-readable-c-prototype-dec06/real-service-interface/REPORT.md` shows that
 current helpers mix the callee with D140's reset suffix. Direct reuse would
-double-reset. Park the research until a precise callee boundary and an actual
-supported selected-counter PCM owner are available; do not fake sound success.
+double-reset. Canonical CORE7C now has actual PCM owner evidence; the precise
+274238-only boundary and three-way real-service proof remain unfinished.
+Do not fake sound success or double-run the caller suffix.
 
 ## Last public and hardware checkpoints
 

@@ -5,57 +5,59 @@ is readable recovery of original game code with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
-## Shared original motion and wall recovery, December6 / 12月6日共用动作与撞墙恢复
+## Default fall services and original counter route, December6 / 12月6日倒地服务与原版反击路线
 
-Frozen source `b49c580` passes436 actually executed default native tests and
-all1,294 steps;20 optional hardware/codec checks were unrequested. Ordinary
-Windows main and CPU replay builds pass. The [README](../README.md) records
-three same-EXE routes with their exact units and stops: R10014670 shared Move
-observations, R10114760 full input/state pairs, R1023166 full pairs. All1654
-frozen source files remain unchanged through verification.
+The latest full native snapshot is `61ac9be`:436 actual tests /1294 steps pass,
+20 optional hardware/codec checks unrequested,1654 frozen authored files unchanged.
+Its ordinary Windows and CPU builds pass. Its CPU reproduces R10014680 shared
+Move observations to17179/CORE58:2 FX and R1024222 full input/state pairs.
 
-The new registered runtime227 mirror capability has360 actual-resource
-bind/sample/root-reflection vectors plus12 ownership/extent/parameter negatives.
-It keeps original NULL-sequence semantics for bounded non-SEQ candidates and
-MTB aliases. Original callers retain their own state, row, blend and C1 choices.
-Actual CORE7C recording-transport PCM fixtures and the route's prepared/queued
-voice diagnostic are separate from hardware playback acceptance.
+Later integration `b600075` passes four affected native checks and builds both
+ordinary main and CPU. R100 now matches14702 shared Move records through17201,
+next original death-dispatch25E600 partial. R102 matches4222 full pairs to2FBE50;
+stamp16 reachesHP0 at3589. Independent original-room observations at e49 show
+one registered death at3628, with the door closed; these are separate read-only
+receipts, not counts inferred from an empty roster.
 
-Later source `e49d78e` passes five affected native checks and reproduces a
-6800-tick R102 legal right-dodge recording, including40062 enemy rows.
-Stamp16 completes original wall recovery3196, begins get-up3197, returns to
-ordinary motion3241, HP23 unchanged. Gene later loses; no room-clear claim.
-The same integration restores original zero-HP Take and suppresses HP0 Heat.
+The phase0 heading correction `4d24430` passes its real registered-player,
+Give/collision/Take/native-motion fixture. Frontal yaw chooses original2E0/2E8
+with one draw; rear yaw chooses540/544 with none. The same source's CPU matches
+all16774 R101 inputs/states. Six legal grab escapes culminate at16716 in carrier
+42 ->0HP/Gene19. Tick16774 stops at original25E600, key count remains0. The
+[README](../README.md) separates these source/executable scopes.
 
-整合源码 `b49c580` 通过436项实际执行的默认原生测试与全部1294个步骤；20项硬件／codec
-可选检查未启用，普通 Windows 和 CPU 构建成功。三条同程序路线及单位见[README](../README.md)，
-1654份冻结源文件在验证前后均未变化。共用镜像后端通过360组真实资源检查和12项边界负例，
-保留原版非SEQ候选返回空序列的语义，原调用者继续选择动作参数。
+Retained original B4 SEQ ownership authenticates actual MD0/MD1 resources and
+deferred PCM without room/stamp/AI exceptions. The route proves preparation,
+while the recording-transport component independently proves submission. Native
+playback remains separate. The exact authored CORE58:2 part0 row now reuses
+existing node/ESP1A consumers through actor state changes; HP0 does not retire it.
 
-后续 `e49d78e` 五项专项通过，R102合法右闪的6800步与40062条敌人记录完全对齐；
-stamp16完成撞墙恢复并以23血起身。Gene随后战败，没有清场结论。声音证据区分传输层PCM
-提交、路线中的准备／排队及硬件播放。原版零血受击与不增加Heat的行为也已恢复。
+最新完整原生快照 `61ac9be` 的436项实际测试、1294个步骤全部通过，20项硬件／codec检查未启用，
+1654份冻结文件未变；普通Windows和CPU构建成功。后续 `b600075` 四项相关专项通过，R100复现
+14702条Move并到17201步死亡入口，R102复现4222步。独立e49只读房间观察在3628步确认一名
+敌人的死亡登记、门仍关闭，不能从空roster推算这个数字。
 
-Clean main `da0ea20` additionally passes two same-source/device R101 tail
-replays, each matching14760 raw/state samples. Actual Presents793/921 and
-omitted middle ticks13666/13538 are independently audited. The128-frame longer
-actual tail warmup preserves all four selected world/composite raw planes.
-Renderer/world/effect/window errors are zero. Transition/title/media states
-remain drawn; CPU Draw/packet generation continues during omissions. This is
-bounded tail submission evidence. Wood occludes the selected view, so neither
-full-route pixel equivalence nor complete counter-pose quality is established.
+`4d24430` 的真实玩家构造、Give／碰撞／Take专项确认原phase0前后向选择及各自随机数；
+同源码CPU全部16774步输入、状态一致，第六次合法挣脱反击把持钥匙敌人42→0血，但仍停死亡
+入口，钥匙为零。B4证明区分路线中的准备、组件中的记录提交与硬件播放；倒地part0效果复用
+既有node／ESP1A服务，不用HP0提前销毁。完整版本与停点见[README](../README.md)。
 
-干净主线 `da0ea20` 另通过两次相同源码／设备的R101尾段回放，每次14760步输入、状态全部匹配。
-真实呈现793／921帧与省略13666／13538次中段提交分别核验；多绘制128尾帧后，四张所选像素平面
-逐字节一致，渲染相关错误均为零。片头／过渡仍绘制，省略时CPU Draw及图形包继续执行。
-这是有界尾段提交验证，截图被木障碍遮挡，不能据此认定全路线像素或完整反击姿态通过。
+Clean main `da0ea20` separately passes two same-source/device R101 tail replays,
+each matching14760 raw/state samples. Actual Presents793/921 and omitted ticks
+13666/13538 are independently audited;128 additional actual tail frames preserve
+all four selected raw world/composite planes. Renderer/world/effect/window errors
+are zero. Transition/media states remain drawn and CPU Draw/packets continue.
+Wood occludes the selected view: this is bounded tail submission evidence,
+not full-route pixel equivalence or complete counter-pose quality acceptance.
+独立主线 `da0ea20` 两次GPU尾段验证各对齐14760步，实际呈现793／921帧、省略13666／13538次
+中段提交；增加128尾帧后四张所选像素平面一致，渲染相关错误均为零。保留过渡绘制和CPU图形包，
+但截图被木障碍遮挡，不代表全路线像素或完整动作画质通过，也不覆盖后续源码改动。
 
-The original-call checkpoint `f256cc4` and older recordings are retained in
-[route history](route-verification-history.md). In particular, the source-proven
-runtime227 rear-evade tail restores a previously omitted MT draw at14784;
-recordings made with the old shortcut are not oracles for corrected source.
-原版调用阶段 `f256cc4` 与更早录带保留在[历史记录](route-verification-history.md)。
-后撤末尾修正于14784步恢复漏掉的一次原版随机抽样，旧宿主录带不能反过来约束正确源码。
+The [route history](route-verification-history.md) retains older original-call
+checkpoints. Source-proven counter-probe/SEQ100 ordering and the runtime227
+rear-evade MT-tail correction supersede faulty old recordings.
+[历史记录](route-verification-history.md)保留旧版节点；反击探测／SEQ100顺序及runtime227后撤末尾
+随机抽样的源码修正，不能被旧宿主错误录带反向约束。
 
 ## Ordinary R100 on Windows and R102 Retry / Windows 普通开局与 R102 重试
 

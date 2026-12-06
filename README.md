@@ -13,57 +13,53 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-06**
 
-This is an unfinished native source port. Combined source `b49c580` passes
-436 default native tests /1,294 build-test steps and builds the ordinary
-Windows program. Its single CPU executable independently verifies:
+This is an unfinished native source port. Snapshot `61ac9be` passes436
+actually executed default native tests /1,294 build-test steps;20 optional
+hardware/codec checks were unrequested. The ordinary Windows program builds.
+Subsequent FX/post-hit and rear-heading integrations pass their five affected
+native checks. The latest CPU routes retain their source identities:
 
-| Route | Same-build verification | Endpoint |
-| --- | --- | --- |
-| R100 New Game, Triangle | 14,670 shared Move observations match | Tick17,169: original counter completes for stamp10; another receiver, stamp11, stops at its zero-HP Take |
-| R101 three grab escapes/counters | All14,760 inputs and states match | Gene73 HP, carrier166 HP, zero keys; frontier0 at cap |
-| R102 body collision and wall hit | All3,166 inputs and states match | Tick3,165 completes wall damage33→23 HP; next wall-motion entry is partial |
+| Route | Source | Verification | Endpoint |
+| --- | --- | --- | --- |
+| R100 New Game, Triangle | `b600075` | 14,702 shared Move observations match | Tick17,201: Gene10 HP; stamp11 zero-HP fall reaches native sound/FX consumers; next original death-dispatch entry `0025E600` is partial |
+| R101 six grab escapes/counters | `4d24430` | All16,774 inputs and states match | Counter at16,716 lowers carrier42→0 HP; Gene19 HP, zero keys; original death entry `0025E600` remains unfinished |
+| R102 legal Square route | `b600075` | All4,222 inputs and states match | Stamp16 reaches0 HP at3,589; terminal Gene22 HP, next motion rebind `002FBE50`; no room-clear claim |
 
-The shared registered motion backend now supports the original mirrored
-runtime227 calls, with360 actual-resource bind/sample/reflection vectors and
-12 strict boundary negatives. Caller state/row selection remains original.
-The sound component submits actual decoded CORE7C PCM to a recording transport;
-the R100 route separately proves prepared PCM and a queued voice handle.
-Neither observation alone establishes audible playback.
+Saved routes keep all three card files unchanged and match13/27 audio-release
+waits; New Game creates no card. Hosts clean up. The shared registered mirrored
+motion backend passes360 actual-resource vectors and12 boundary negatives.
+Original callers still choose their own states, rows and parameters.
 
-Later integrated source `e49d78e` restores the original zero-HP Take/no-Heat
-behavior and living wall/get-up continuation. Five affected native tests pass;
-a legal right-dodge CPU route matches all6,800 inputs/states and40,062 enemy
-rows. Stamp16 finishes wall recovery and gets up with23HP. Gene is defeated
-later; this recording does not establish room clearance.
+Actual MD0/MD1 sound components submit decoded CORE7C/B4 PCM to a recording
+transport. At the `61ac9be` request boundary, R100 separately confirms B4 prepared PCM
+and a pending voice handle before its update. Later logic progress does not
+itself establish audible playback. Existing node/ESP services now retain the
+real default fall's part0 FX owner across actor state changes.
 
-Saved routes keep all three card files unchanged and match their audio-release
-waits; New Game creates no card. All hosts clean up. The b49 source also passes
-a real-ISO offscreen Direct3D model component check. Clean main `da0ea20`
-also matches all14,760 R101 input/state pairs in two bounded GPU replays:
-793/921 actual Presents and13,666/13,538 omitted middle ticks. Four selected
-world/composite planes are byte-identical with128 additional actual tail frames.
-The captured view is obstructed by wood; this verifies the QA submission path,
-not the complete counter animation, full-route rendering or overall visual quality.
+Separate clean main `da0ea20` matches14,760 R101 input/state pairs in each of
+two bounded GPU replays:793/921 actual Presents and13,666/13,538 omitted middle
+ticks. Four selected world/composite planes are byte-identical with128 additional
+actual tail frames. Wood obstructs the captured view; this establishes the QA
+submission path, not complete counter animation, full-route rendering or overall
+visual quality. Later sound/FX/rear commits are outside that GPU executable.
 
-这是尚未完成的原生源码移植。整合源码 `b49c580` 通过436项默认原生测试、1,294个
-构建测试步骤，普通 Windows 主程序构建成功。同一 CPU 程序验证上表三条路线：
-R100 的14,670条 Move观察一致，第17,169步完成一个敌人的原版反击，随后停在另一名
-零血敌人的受击处理中；R101 三次挣脱反击的14,760步输入、状态全部一致，Gene73血、
-持钥匙敌人166血、零钥匙；R102 复现3,166步，墙面伤害完整结算33→23血。
+这是尚未完成的原生源码移植。快照 `61ac9be` 通过436项实际执行的默认原生测试、
+1,294个构建测试步骤，20项硬件／codec可选检查未启用，普通 Windows 程序构建成功。
+后续效果／命中后处理和后背方向整合的五项相关检查也通过。各路线按上表保留源码版本：
+R100 的14,702条 Move观察一致，零血倒地声音和效果已接通，下一处是死亡分派；
+R101 的16,774步输入、状态全部一致，第六次原版反击将持钥匙敌人42→0血，Gene19血，
+但死亡后继未完成、钥匙仍为零；R102方块路线复现4,222步，stamp16于3,589步归零，未清场。
 
-共用动作后端已支持原版 runtime227 镜像调用，通过360组真实资源绑定、采样和镜像核验，
-并保留12项边界拒绝检查。原调用者仍选择动作状态和资源行。声音组件已向记录传输层提交
-真实 CORE7C PCM；R100 路线另行确认 PCM准备与排队句柄，这些证据不能等同于硬件发声。
+存档路线三份卡文件不变，13／27次音频退场等待匹配，新档没有创建存档，各宿主均完成清理。
+共用镜像动作后端通过360组真实资源检查与12项边界负例；原调用者仍选择动作和参数。
+真实MD0／MD1声音组件向记录传输层提交CORE7C／B4 PCM；在 `61ac9be` 的请求边界，R100另确认B4准备和排队，
+当时尚未到该声音更新；后续逻辑推进本身不等于硬件发声。原节点／ESP服务也已跨角色状态变化
+保留倒地效果的真实part0所有者。
 
-后续整合源码 `e49d78e` 恢复零血受击不增加 Heat 的原行为，并接通撞墙与起身。五项相关
-原生检查通过，合法右闪路线的6,800步输入、状态及40,062条敌人记录全部一致，stamp16以
-23血完成起身。Gene随后战败，仍未验证本房清场或取得钥匙。
-
-存档路线的三份卡文件保持一致，音频退场等待匹配，新档没有创建存档，各宿主均完成清理。
-b49另通过真实ISO的离屏 Direct3D 模型组件检查。干净主线 `da0ea20` 的两次有界GPU回放均
-对齐全部14,760步输入／状态，分别实际呈现793／921帧、省略13,666／13,538个中段提交。
-增加128个实际尾帧后，所选四张world／composite像素平面逐字节相同。截图主体被木障碍遮挡，
-因此只验证这条QA提交路径，不代表完整反击动作、整条路线绘制或整体画质通过。
+独立主线 `da0ea20` 两次有界GPU回放各匹配14,760步输入／状态，实际呈现793／921帧，
+省略13,666／13,538次中段提交。多绘制128尾帧后，四张所选world／composite像素平面逐字节
+相同。截图被木障碍遮挡，因此只验证QA提交路径，不能认定完整反击动作、全路线绘制或整体画质
+通过；后续声音、效果及后背改动不属于这份GPU程序。
 
 Earlier Windows verification includes18,850 presented R100 scene frames.
 The [short cache measurement](docs/structured-upload-cache.md) reduces mean
