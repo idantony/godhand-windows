@@ -147,13 +147,25 @@ r101-paced2 uses original29.97Hz only4000..4318 and passes, including physical
 release at4263. Both records remain unchanged. actual-launch-identities.json
 binds the three passing actual launches; this is not a new full-suite result.
 
+New mixed ac41604/source2 combines that runtime with the actual sound fix and
+reviewed build tools. native3 passes20 actually executed focused tests/436 steps,
+1694 authored/1374 native compile inputs unchanged. CPU and waypoint build;
+actual-identities3.json authenticates both and three actual stock launches.
+CPU03ca6b5648ab123dedbad2e2cc0292dc334bd0dbc25f0ba147f5cd3d16212940
+matches R10015001 Move and R10215959 raw/state in routes2, plus every19000
+R101 raw/state against the new audio continuation in r101-mixed19000.
+R101 stillGene1/key1, no second pickup. Native3 rebuilt20 on strict protocol
+differences; don't claim root reused those EXEs. Parallel workers are now
+adopting the same reviewed helper version to avoid receipt protocol churn.
+
 - ordinary_lifecycle: delivered8880812/e65567d, integratede5009c6/c65ed69:
   miss-component diagnostics plus ten reviewed standalone QA link recipes.
   Root26+6 tool regressions pass. Controlled archive-only variation preserves
   all392 object hashes, changes the archive, and yields10 old relinks versus10
   authenticated reuse plus10 actual tests.31.125s versus16.678s is that bounded
-  experiment only; forced relink did not improve. Now reviewing a freeze/build
-  completion barrier after a real early-start orchestration failure.
+  experiment only; forced relink did not improve. Atomic freeze barrier is
+  integrated below. Now independently owns source-proven220 HP selector through
+  2036B0, using the factory's typed predicate; no initialization-tail edits.
 - r100_zero_hp: d07c3ff escaped-counter passes original18802 through24C0F0,
   25BCC0 and14FB48, binds528/52C/C1. Current actual frontier is306528 CORE58:27
   FX construction, before HIT50. Owns typed birth and retained creator lifetime
@@ -162,6 +174,9 @@ binds the three passing actual launches; this is not a new full-suite result.
   live carrier defeat. Owns dynamic2905D0/2022D0 factory and typed native parent
   alias for kind220. Do not truncate a64-bit parent pointer into a guest word.
   Original28EBF0 writes628; own220 resource/MD preconditions require verification.
+  Also owns2036B0->2042E0 initialization after HP. Original1644 flags0 select
+  1BC0/1BC4/state0400phase0;02000000 selects1CE8/1CEC/SEQ0200/state0E01phase0.
+  Old400000 alone selects1D78/1D7C/state0400phase2; don't reuse it for new flags.
 - Dedicated chat: corrected-source R102 first registration8703/Gene100; second
   HP0 at9199 or alternate9240, same handle418/stamp0B, slot3 resource220.
   Requests flags0/02000000 use each actual frame's parentX/Z. No child observed
@@ -200,6 +215,14 @@ with `tools/build-project.py`, jobs2 and a fresh outer Windows report directory
 per invocation. Keep the necessary archived EXE/link receipt; do not archive
 every test executable. Native builds share the existing OS lock; do not delete
 its container or create another build root to bypass it.
+
+Rootaa79df6/workerbee6b9f now freezes into a fresh same-parent staging directory
+and publishes the final destination only after authored files, borrowed junctions
+and receipt are complete. The receipt records the final snapshot path. Copy or
+publication failure preserves staging and never replaces a competing destination.
+Eleven root freezer regressions pass; the worker also verifies actual1687-file
+freeze plus workflow/junction/reuse consumers. Await completion before building
+even with this barrier; do not launch from the private staging directory.
 
 `tools/verify-build-source.py` binds authored/compiled source, actual native
 test execution, Windows receipt/EXE and modern or legacy launch identities.
