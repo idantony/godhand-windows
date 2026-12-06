@@ -42,6 +42,10 @@ typedef struct {
 gh_actor_motion_status gh_enemy_default_counter_00274238(
     gh_enemy_default_counter_call *, gh_enemy_entry *, gh_actor_motion *, unsigned rank,
     unsigned kind, uint32_t *frontier);
+/* Cancel the retained native C stack before existing voice/resource cleanup.
+ * This does not abort a shared sound owner or roll back the executed prefix.
+ * An unfinished call leaves a native abort barrier until owner teardown. */
+gh_actor_motion_status gh_enemy_d140_cancel_native(gh_enemy_actor *,uint32_t *frontier);
 
 typedef struct {
     gh_enemy202_impact_request impact;

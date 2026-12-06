@@ -67,6 +67,13 @@ static VOID WINAPI enter_task(void *parameter)
     abort();
 }
 gh_task_manager *gh_task_threads_manager(const gh_task_threads *s){return s&&s->thread_id==GetCurrentThreadId()?s->manager:NULL;}
+gh_task_threads *gh_task_threads_current(void)
+{
+    if(!IsThreadAFiber())return NULL;
+    for(gh_task_threads *b=thread_backends;b;b=b->next)
+        if(b->executing&&GetCurrentFiber()==b->executing->fiber)return b;
+    return NULL;
+}
 gh_thread_status gh_task_threads_create(gh_task_manager *m,gh_task_threads **out)
 {
     gh_task_threads *b;
@@ -242,4 +249,21 @@ gh_task_run_result gh_task_threads_run_nested(gh_task_threads *parent,gh_task_th
     result=gh_tasks_run_matching_002d52a0(child->manager);
     child->caller_fiber=previous;
     return result;
+}
+
+gh_thread_status gh_task_threads_destroy_nested(gh_task_threads *parent,gh_task_threads *child)
+{
+    gh_thread_status status=check(parent);
+    if(status)return status;
+    status=check(child);
+    if(status)return status;
+    if(parent==child||!IsThreadAFiber()||!parent->executing||
+       GetCurrentFiber()!=parent->executing->fiber||child->executing||child->converted||
+       parent->root_fiber!=child->root_fiber||child->caller_fiber!=child->root_fiber)
+        return GH_THREAD_INVALID;
+    void *previous=child->caller_fiber;
+    child->caller_fiber=GetCurrentFiber();
+    status=gh_task_threads_destroy(child);
+    if(status)child->caller_fiber=previous;
+    return status;
 }

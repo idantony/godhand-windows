@@ -1,0 +1,243 @@
+/* Original readable20D140, upstream725a51ad, MIT LICENSE.upstream.
+ * Byte access and typed Take replace the32-bit guest pointer at698. Existing
+ * native task stacks retain this C invocation across a strict service stop.
+ * This private host manager is an error continuation, not a new PS2 task or
+ * gameplay sleep: run synchronously until return or a real unsupported callee,
+ * then permit only an explicit retry/cancel with the retained input. */
+#include "../platform/task_threads.h"
+#include <stdlib.h>
+
+struct gh_enemy_d140_invocation {
+    gh_enemy_actor *enemy;
+    gh_enemy202_hit_call *call;
+    const gh_hitarea_object *body;
+    const gh_title_player_view *player;
+    const uint8_t *player_bytes;
+    const uint8_t *actor_bytes;
+    gh_hitarea_object body_identity;
+    gh_object_view resource;
+    uint32_t handle;
+    gh_task_record32 record;
+    gh_task_manager manager;
+    gh_task_threads *threads;
+    gh_game_mt paused_random;
+    uint8_t take[0x70],counter[sizeof(gh_enemy_default_counter_call)];
+    uint8_t *actor_prefix;
+    size_t actor_size;
+    unsigned rank;
+    gh_actor_motion_status status;
+    uint32_t frontier;
+    int result,completed,suspended,cancelled,failed,entered;
+};
+
+static uint32_t original_d140_draw(struct gh_enemy_d140_invocation *s)
+{
+    uint32_t value=0;
+    if(gh_game_mt_next_0030f348(&s->enemy->entry.b.init->random,&value))s->failed=1;
+    return value;
+}
+
+static void original_d140_save_prefix(struct gh_enemy_d140_invocation *s)
+{
+    memcpy(s->actor_prefix,s->enemy->entry.object.view.bytes,s->actor_size);
+    memcpy(s->take,s->body->bytes,s->body->size);
+    memcpy(s->counter,&s->call->counter,sizeof(s->counter));
+    s->paused_random=s->enemy->entry.b.init->random;
+}
+
+static void original_d140_counter(struct gh_enemy_d140_invocation *s)
+{
+    for(;;){
+        s->status=gh_enemy_default_counter_00274238(&s->call->counter,
+            &s->enemy->entry,&s->enemy->motion.motion,s->rank,1,&s->frontier);
+        if(!s->status)return;
+        original_d140_save_prefix(s);
+        s->suspended=1;
+        if(gh_task_threads_sleep(s->threads,1)){
+            s->failed=1;
+            return;
+        }
+        s->suspended=0;
+    }
+}
+
+/* Preserve the original branch order, including the mandatory second draw
+ * after the facing comparison. Callee and D140 suffix have separate owners. */
+static int original_d140_body(struct gh_enemy_d140_invocation *s)
+{
+    uint8_t *s0=s->enemy->entry.object.view.bytes;
+    unsigned short v1;
+    int lim,c,ok,t,n,q,w;
+    if(word(s->player->bytes+0x5fc)!=0)return 0;
+    if(0.0f<number(s0+0x1740))return 0;
+    v1=half(s0+0x3ac);
+    if((v1&8)!=0)goto ret0;
+    if((v1&0x20)!=0)goto ret0;
+    if((v1&4)!=0)goto ret0;
+    n=(int16_t)half(s->body->bytes+0x46);
+    switch(n){
+    case 1:case 2:case 3:case 4:case 7:case 8:case 12:case 14:
+    case 17:case 18:case 19:case 21:case 22:case 23:case 24:
+    case 25:case 26:case 27:case 43:break;
+    case 85:default:return 0;
+    }
+    t=s0[0x17bb];
+    if(t==0)goto ret0;
+    if(t!=1)goto ret0;
+    if(s->enemy->entry.b.init->heat[0x10]!=0)return 0;
+    if(number(s0+0x17cc)>0.0f)return 0;
+    if((half(s0+0x3ac)&0x100)!=0)return 0;
+    if((int32_t)word(s0+0x17ac)<=0)return 0;
+    switch(s->rank){
+    case 1:default:lim=(original_d140_draw(s)&3)+5;break;
+    case 2:lim=(original_d140_draw(s)&3)+4;break;
+    case 3:case 4:lim=(original_d140_draw(s)&3)+3;break;
+    case 5:lim=(original_d140_draw(s)&3)+2;break;
+    }
+    if(s->failed)return -1;
+    if(s0[0x17c1]!=0)lim=lim-2;
+    c=s0[0x17bf]+1;
+    s0[0x17bf]=(uint8_t)c;
+    if((unsigned char)c>=0x65)s0[0x17bf]=0x64;
+    if((unsigned)s0[0x17bf]<(unsigned)lim)return 0;
+    ok=1;
+    if(1.5707964f<number(s0+0x760))ok=0;
+    if((original_d140_draw(s)&3)!=0)ok=0;
+    if(s->failed)return -1;
+    if(ok==0)return 0;
+    q=(int32_t)word(s0+0x17ac);
+    w=(int16_t)half(s0+0x548);
+    put_half(s0+0x54a,(uint16_t)(q>=w?half(s0+0x548):q));
+    original_d140_counter(s);
+    if(s->failed)return -1;
+    put_half(s0+0x17c8,0);
+    put(s0+0x17c4,UINT32_MAX);
+    const uint32_t reset=original_d140_draw(s);
+    if(s->failed)return -1;
+    s0[0x17bf]=(uint8_t)(reset%3u);
+    return 1;
+ret0:
+    return 0;
+}
+
+static void original_d140_task(void *context,int32_t argument)
+{
+    struct gh_enemy_d140_invocation *s=context;
+    (void)argument;
+    s->entered=1;
+    s->result=original_d140_body(s);
+    s->completed=1;
+}
+
+static gh_actor_motion_status original_d140_unstarted_abort(gh_enemy202_hit_call *call,
+    gh_enemy_actor *enemy,uint32_t *frontier)
+{
+    /* The caller's earlier probes may already have consumed MT. A failed
+     * host allocation must not restart that caller prefix on another visit. */
+    call->phase=55;
+    enemy->d140_cancelled=1;
+    return stop(frontier,0x20d140);
+}
+
+gh_actor_motion_status gh_enemy_d140_cancel_native(gh_enemy_actor *enemy,uint32_t *frontier)
+{
+    if(!enemy||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+    *frontier=0;
+    struct gh_enemy_d140_invocation *s=enemy->d140_invocation;
+    if(!s)return GH_ACTOR_MOTION_OK;
+    if(s->enemy!=enemy)return stop(frontier,0x20d140);
+    if(!gh_task_threads_manager(s->threads))return stop(frontier,0x20d140);
+    if(!s->completed&&gh_task_threads_cancel(s->threads,0))return stop(frontier,0x20d140);
+    if(!s->completed||s->failed||s->cancelled)enemy->d140_cancelled=1;
+    s->cancelled=s->completed=1;
+    gh_task_threads *parent=gh_task_threads_current();
+    const gh_thread_status destroyed=parent?gh_task_threads_destroy_nested(parent,s->threads):
+        gh_task_threads_destroy(s->threads);
+    if(destroyed)return stop(frontier,0x20d140);
+    enemy->d140_invocation=NULL;
+    free(s->actor_prefix);
+    free(s);
+    return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
+    gh_enemy_actor *enemy,const gh_hitarea_object *body,const gh_title_player_view *player,
+    unsigned rank,int *selected,uint32_t *frontier)
+{
+    *selected=0;
+    const gh_title_player_view *source=NULL;
+    if(!body||gh_hitarea_object_last_hit_actor(body,&source)||source!=player)
+        return stop(frontier,0x20d140);
+    struct gh_enemy_d140_invocation *s=enemy->d140_invocation;
+    if(!s){
+        if(rank!=1||!body||body->size>0x70||call->counter.owner||call->counter.phase||
+           !gh_enemy_entry_model_is_default_counter(
+            &enemy->entry.initialize.model.model)||enemy->entry.b.init->random.index>624)
+            return original_d140_unstarted_abort(call,enemy,frontier);
+        s=calloc(1,sizeof(*s));
+        if(!s)return original_d140_unstarted_abort(call,enemy,frontier);
+        s->actor_size=enemy->entry.object.view.size;
+        s->actor_bytes=enemy->entry.object.view.bytes;
+        s->actor_prefix=malloc(s->actor_size);
+        if(!s->actor_prefix){free(s);return original_d140_unstarted_abort(call,enemy,frontier);}
+        s->enemy=enemy;s->call=call;s->body=body;s->body_identity=*body;
+        s->player=player;s->player_bytes=player->bytes;s->rank=rank;
+        s->resource=enemy->entry.resource;s->handle=enemy->entry.handle;
+        s->manager=(gh_task_manager){.records=&s->record,.capacity=1,.count=1,.current_index=-1};
+        int32_t slot=-1;
+        if(gh_task_threads_create(&s->manager,&s->threads)){
+            free(s->actor_prefix);free(s);return original_d140_unstarted_abort(call,enemy,frontier);
+        }
+        enemy->d140_invocation=s;
+        call->phase=55;
+        original_d140_save_prefix(s);
+        if(gh_task_threads_start(s->threads,0,original_d140_task,s,0,&slot)||slot!=0){
+            s->failed=s->completed=1;
+            (void)gh_enemy_d140_cancel_native(enemy,frontier);
+            return stop(frontier,0x20d140);
+        }
+    }else{
+        const gh_object_view *r=&enemy->entry.resource;
+        if(s->cancelled||s->call!=call||call->phase!=55||s->enemy!=enemy||s->body!=body||
+           s->player!=player||s->player_bytes!=player->bytes||rank!=s->rank||
+           s->handle!=enemy->entry.handle||s->actor_size!=enemy->entry.object.view.size||
+           s->actor_bytes!=enemy->entry.object.view.bytes||
+           s->body_identity.bytes!=body->bytes||s->body_identity.state!=body->state||
+           s->body_identity.serial!=body->serial||s->body_identity.generation!=body->generation||
+           s->body_identity.size!=body->size||s->body_identity.index!=body->index||
+           s->body_identity.group!=body->group||s->body_identity.fallback!=body->fallback||
+           s->resource.bytes!=r->bytes||s->resource.size!=r->size||s->resource.kind!=r->kind||
+           s->resource.file_extent!=r->file_extent||s->resource.file_extent_known!=r->file_extent_known||
+           s->resource.source.owner!=r->source.owner||
+           s->resource.source.owner_identity!=r->source.owner_identity||
+           s->resource.source.generation!=r->source.generation||
+           (s->resource.source.owner&&gh_game_objects_validate_source(s->resource.source.owner,
+               &s->resource.source,s->resource.bytes,s->resource.file_extent))||
+           !gh_enemy_entry_model_is_default_counter(&enemy->entry.initialize.model.model)||
+           !gh_task_threads_manager(s->threads)||
+           (!s->completed&&(memcmp(s->take,body->bytes,body->size)||
+              memcmp(s->counter,&call->counter,sizeof(s->counter))||
+              (!s->entered&&(memcmp(s->actor_prefix,enemy->entry.object.view.bytes,s->actor_size)||
+                memcmp(&s->paused_random,&enemy->entry.b.init->random,sizeof(s->paused_random)))))))
+            return stop(frontier,0x20d140);
+    }
+    if(!s->completed){
+        gh_task_threads *parent=gh_task_threads_current();
+        const gh_task_run_result run=parent?gh_task_threads_run_nested(parent,s->threads):
+            gh_tasks_run_matching_002d52a0(&s->manager);
+        if(run.status)return stop(frontier,0x20d140);
+    }
+    if(!s->completed){
+        if(!s->suspended||!s->status)return stop(frontier,0x20d140);
+        *frontier=s->frontier;return s->status;
+    }
+    if(s->failed)return stop(frontier,0x20d140);
+    *selected=s->result;
+#ifdef GH_NATIVE_STARTUP_QA
+    if(*selected)trace_counter_cue_complete(enemy,call->counter.sound.model==NULL);
+#endif
+    const gh_actor_motion_status status=gh_enemy_d140_cancel_native(enemy,frontier);
+    if(status)return status;
+    call->phase=*selected?5:3;
+    return GH_ACTOR_MOTION_OK;
+}

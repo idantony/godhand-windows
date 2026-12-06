@@ -1,4 +1,5 @@
 #include "game_enemy_actor.h"
+#include "game_enemy_damage.h"
 #include "game_enemy_row2.h"
 #include <string.h>
 static int same_request(const gh_enemy_request*a,const gh_enemy_request*b){return a->object_kind==b->object_kind&&!memcmp(a->position_xyz,b->position_xyz,12)&&a->yaw_bits==b->yaw_bits&&a->flags==b->flags&&a->dependency_kind==b->dependency_kind&&a->dependency_flags==b->dependency_flags&&a->appearance==b->appearance&&a->entry_number==b->entry_number;}
@@ -32,6 +33,7 @@ static gh_actor_motion_status em03_spawn_effect(gh_enemy_actor *actor)
 static gh_actor_motion_status stop(gh_enemy_actor*s,uint32_t pc,gh_actor_motion_status status){static const uint32_t defaults[]={0x2905d0,0x28ebf0,0x202b88,0x2036b0,0x157c18,0x152a20,0x14ef50,0x1346f8,0x14b730,0x205ae4,0x2064fc,0x1fe218,0x26b9e8};s->frontier=pc?pc:s->stage<13?defaults[s->stage]:0;return status;}
 gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_enemy_actor_bindings*b,const gh_enemy_request*r,int32_t kind,uint32_t argument,gh_game_title_player**original){
  if(!s||!b||!original)return GH_ACTOR_MOTION_ARGUMENT;*original=NULL;
+ if(s->d140_invocation||s->d140_cancelled)return GH_ACTOR_MOTION_BUSY;
  if(s->bound&&(!same_bindings(&s->b,b)||s->manager_kind!=kind||s->argument!=argument||s->null_request!=(r==NULL)||(r&&!same_request(&s->request,r))))return GH_ACTOR_MOTION_BUSY;
  if(!s->bound){s->b=*b;s->manager_kind=kind;s->argument=argument;s->null_request=(uint8_t)(r==NULL);if(r)s->request=*r;s->bound=1;}
  if(s->original_null)return GH_ACTOR_MOTION_OK;
@@ -75,6 +77,7 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
 }
 gh_actor_motion_status gh_enemy_actor_shutdown_native(gh_enemy_actor*s){
  if(!s)return GH_ACTOR_MOTION_ARGUMENT;if(s->entry.published){unsigned index=(unsigned)s->entry.slot;if(index>=64||!s->entry.b.init||s->entry.b.init->enemy_actors[index]!=&s->entry.object)return GH_ACTOR_MOTION_BUSY;}
+ uint32_t cancelled_at=0;gh_actor_motion_status cancelled=gh_enemy_d140_cancel_native(s,&cancelled_at);if(cancelled)return stop(s,cancelled_at,cancelled);
  gh_actor_motion_status status=gh_enemy_timers_release_native(&s->timers);if(status)return status;
  status=gh_enemy_hitareas_abort_prefix(&s->hitareas);if(status)return status;status=gh_enemy_solids_abort_prefix(&s->solids);if(status)return status;
  gh_actor_model_status released=gh_enemy_entry_tail_abort(&s->tail);

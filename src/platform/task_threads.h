@@ -8,6 +8,9 @@ typedef struct gh_task_threads gh_task_threads;
 /* Borrowed canonical identity on its owner OS thread, otherwiseNULL.
  * Never a manager copy; no execution or mutation. */
 gh_task_manager *gh_task_threads_manager(const gh_task_threads *);
+/* Borrow the backend of the currently executing registered native task.
+ * Root/foreign fibers and other OS threads have no current backend here. */
+gh_task_threads *gh_task_threads_current(void);
 typedef void (*gh_native_task_entry)(void *context, int32_t argument);
 typedef enum gh_thread_status {
     GH_THREAD_OK, GH_THREAD_INVALID, GH_THREAD_NO_MEMORY,
@@ -51,6 +54,10 @@ int gh_task_threads_step(void *, gh_task_manager *, gh_task_record32 *);
  * Each suspended task context/record must outlive its task. Root backend cannot
  * convert back to an OS thread until the other managers have been destroyed. */
 gh_task_run_result gh_task_threads_run_nested(gh_task_threads *parent,gh_task_threads *child);
+/* Destroy an inactive child from an executing native parent on the same root.
+ * Active child slots still require completion/cancel; failed cleanup restores
+ * the child's original root caller exactly as run_nested does. */
+gh_thread_status gh_task_threads_destroy_nested(gh_task_threads *parent,gh_task_threads *child);
 #ifdef __cplusplus
 }
 #endif

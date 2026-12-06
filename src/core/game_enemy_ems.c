@@ -1677,12 +1677,28 @@ gh_actor_motion_status gh_enemy_ems_unsuspend_002948e8(const gh_enemy_ems *owner
     return gh_enemy_ems_set_suspend_002948e8(owner, manager, 0, frontier);
 }
 
+gh_actor_motion_status gh_enemy_ems_cancel_d140_native(gh_enemy_ems *owner,uint32_t *frontier)
+{
+    if(!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+    *frontier=0;
+    if(!owner)return GH_ACTOR_MOTION_OK;
+    for(unsigned i=0;i<EMS_ROWS;++i){
+        gh_enemy_actor *actor=owner->entries[i].enemy202;
+        if(!actor)continue;
+        const gh_actor_motion_status status=gh_enemy_d140_cancel_native(actor,frontier);
+        if(status)return status;
+    }
+    return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_enemy_ems_release_native(gh_enemy_ems **slot,uint32_t *frontier)
 {
     if(!slot||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
     *frontier=0;
     gh_enemy_ems *owner=*slot;
     if(!owner)return GH_ACTOR_MOTION_OK;
+    const gh_actor_motion_status cancelled=gh_enemy_ems_cancel_d140_native(owner,frontier);
+    if(cancelled)return cancelled;
     if(owner->retired_2ad){*frontier=0x30f5a0;return GH_ACTOR_MOTION_UNSUPPORTED;}
     owner->closing=1;
     owner->running=0;

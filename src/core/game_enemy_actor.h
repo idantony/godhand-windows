@@ -16,6 +16,8 @@ typedef struct {gh_enemy_entry_bindings entry;gh_game_cockpit *cockpit;const gh_
 typedef struct {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_enemy_hp hp;gh_enemy_motion motion;gh_enemy_pose pose;
  gh_enemy_shadow shadow;gh_enemy_solids solids;gh_effect_create_call spawn_effect;gh_enemy_node_cache nodes;gh_enemy_timers timers;gh_enemy_behavior behavior;
  gh_enemy_hitareas hitareas;gh_enemy_finalize final;gh_enemy_actor_bindings b;gh_enemy_request request;
+ struct gh_enemy_d140_invocation *d140_invocation;
+ uint8_t d140_cancelled; /* Native abort barrier; cleared by owner teardown. */
  int32_t manager_kind;uint32_t argument,stage,frontier;uint8_t bound,null_request,original_null;} gh_enemy_actor;
 /* Supportedoriginal202/20A weaponlessappearance0/3 initialization. Genuine
  * originalactor isreturned ONLYafter2022D0 originalbool1. Everyunknowncallee

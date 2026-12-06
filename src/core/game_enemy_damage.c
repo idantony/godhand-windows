@@ -2023,6 +2023,20 @@ static gh_actor_motion_status roulette_shockwave_hit(gh_enemy202_hit_call *call,
     return GH_ACTOR_MOTION_OK;
 }
 
+#ifdef GH_NATIVE_STARTUP_QA
+static void trace_counter_cue_complete(const gh_enemy_actor *enemy,unsigned cleared)
+{
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    if(gh_enemy_entry_model_is_default_counter(enemy->motion.motion.b.model))
+        fprintf(stderr,"QA_REGISTERED_COUNTER_CUE_COMPLETE {\"tick\":%u,\"stamp\":%u,"
+            "\"dependency\":%u,\"hp\":%u,\"saved_hp\":%u,\"state\":%u,\"timer_bits\":%u,"
+            "\"counter_count\":%u,\"rng_index\":%u,\"rng_block_word\":%u,\"cue_request_cleared\":%u}\n",
+            word((const uint8_t *)enemy->entry.b.work+0x210),half(p+0x640),word(p+0x564),
+            half(p+0x54a),word(p+0x17ac),word(p+0x2f4),word(p+0x173c),p[0x17bf],
+            enemy->entry.b.init->random.index,enemy->entry.b.init->random.words[0],cleared);
+}
+#endif
+
 static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *call,
     gh_enemy_actor *enemy,uint32_t *frontier)
 {
@@ -2039,14 +2053,7 @@ static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *call,
         return stop(frontier,0x31cfe0);
     p[0x17bf]=(uint8_t)(reset%3u);
 #ifdef GH_NATIVE_STARTUP_QA
-    if(gh_enemy_entry_model_is_default_counter(enemy->motion.motion.b.model))
-        fprintf(stderr,"QA_REGISTERED_COUNTER_CUE_COMPLETE {\"tick\":%u,\"stamp\":%u,"
-            "\"dependency\":%u,\"hp\":%u,\"saved_hp\":%u,\"state\":%u,\"timer_bits\":%u,"
-            "\"counter_count\":%u,\"rng_index\":%u,\"rng_block_word\":%u,\"cue_request_cleared\":%u}\n",
-            word((const uint8_t *)enemy->entry.b.work+0x210),half(p+0x640),word(p+0x564),
-            half(p+0x54a),word(p+0x17ac),word(p+0x2f4),word(p+0x173c),p[0x17bf],
-            enemy->entry.b.init->random.index,enemy->entry.b.init->random.words[0],
-            (unsigned)(call->pressure_sound.model==NULL));
+    trace_counter_cue_complete(enemy,call->pressure_sound.model==NULL);
 #endif
     call->phase=5;
     return GH_ACTOR_MOTION_OK;
@@ -2147,6 +2154,8 @@ static gh_actor_motion_status finish_default_d140_counter(gh_enemy202_hit_call *
     call->phase=WEST_COUNTER_RESET;
     return finish_west_counter(call,enemy,frontier);
 }
+
+#include "game_enemy_d140_original.inc"
 
 /* 274238's default timer arm is shared by the native ordinary200..203
  * species. Bind it through the registered actor/model owner, independent of
@@ -2411,6 +2420,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     *frontier = 0;
     if (!call || !enemy || !enemy->entry.b.init || !player || !player->bytes || player->size < 0x600)
         return GH_ACTOR_MOTION_ARGUMENT;
+    if(enemy->d140_cancelled)return stop(frontier,0x20d140);
     uint8_t *p = enemy->entry.object.view.bytes;
     const gh_hitarea_object *body = &enemy->hitareas.units[0];
     if (!p || enemy->entry.object.view.size < 0x1944 || !enemy->hitareas.created[0])
@@ -2422,6 +2432,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         owner != &enemy->entry.object.view || gh_hitarea_object_last_hit_actor(body, &source) ||
         !(word(body->bytes + 0x60) & 1))
         return stop(frontier, 0x20a178);
+
+    if(enemy->d140_invocation){
+        int selected=0;
+        const gh_actor_motion_status status=original_d140_step(call,enemy,body,player,rank,&selected,frontier);
+        if(status)return status;
+        return selected?GH_ACTOR_MOTION_OK:stop(frontier,0x20d140);
+    }
+    if(call->phase==55)return stop(frontier,0x20d140);
 
     /* 20A2F4 rejects a new contact while the existing hit is cooling. */
     if (!call->phase && number(p + 0x54c) > 0.0f)
@@ -3300,6 +3318,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20D218 returns before the counter RNG on the amplified effect-7 Take. */
         /* Matched20D140: SEQ100 returns before rank/threshold RNG for every
          * admitted receiver. Earlier CAC8/D398/CD00 probes retain their order. */
+        /* Bind the certified original frontal default/rank1 input first. */
+        if(rank==1&&source==player&&isfinite(number(p+0x760))&&number(p+0x760)<=1.5707964f&&
+           isfinite(number(p+0x17cc))&&
+           gh_enemy_entry_model_is_default_counter(&enemy->entry.initialize.model.model)){
+            int selected=0;
+            const gh_actor_motion_status status=original_d140_step(call,enemy,body,player,rank,&selected,frontier);
+            if(status)return status;
+            if(selected)return GH_ACTOR_MOTION_OK;
+            goto d140_finished;
+        }
         const int skip_counter = (flags & 0x100u) != 0;
         if (p[0x17bb] && !skip_counter && !word(player->bytes + 0x5fc) && block <= 0 &&
             !body->state->heat[0x10] && !(number(p + 0x17cc) > 0)) {
@@ -3449,6 +3477,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 body->state->random=random_state;
             }
         }
+d140_finished:
         if(call->phase==3)call->phase=4;
     }
 counter_cue:

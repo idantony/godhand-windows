@@ -6650,8 +6650,10 @@ const char *gh_game_services_frontier_module(const gh_game_services*s)
  }
 }
 gh_game_services_status gh_game_services_destroy(gh_game_services*s){
- if(s&&release_r101_room_init(s))return s->status;
  if(!s)return GH_SERVICES_ARGUMENT;
+ {uint32_t pc=0;gh_actor_motion_status cancelled=gh_enemy_ems_cancel_d140_native(s->enemies,&pc);
+  if(cancelled)return fail(s,GH_SERVICES_BUSY,pc?pc:0x20d140,cancelled);}
+ if(release_r101_room_init(s))return s->status;
  if((s->owns_children&&*s->b.children!=s->created_children)||(s->owns_textures&&s->b.stage->textures!=s->created_textures))return fail(s,GH_SERVICES_BUSY,0x2a5bb8,0);
  if(s->results_idd.pointer||s->results_pair_bound){
   uint32_t pc=0;
@@ -8816,6 +8818,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
    return GH_SERVICES_OK;
   }
   if(entry!=0x208be0||!enemy.move202||!enemy.enemy202){*f=entry;return GH_SERVICES_FRONTIER;}
+  if(enemy.enemy202->d140_cancelled){*f=0x20d140;return GH_SERVICES_FRONTIER;}
   gh_enemy202_move *move=enemy.move202;
   if(move->original_returned)*move=(gh_enemy202_move){0};
   if(actor_sound_prepare(s,&s->enemy_sound,f))return GH_SERVICES_ASSET;
