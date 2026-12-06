@@ -1001,8 +1001,9 @@ static int registered_r102_body_take(const gh_enemy_actor *enemy,uint16_t effect
              sender->resource.kind==0x202));
 }
 
-/* Both retained 2E Takes came from the same registered EM00 body Give.
- * The response is selected by the receiver after the contact is resolved. */
+/* 262750's retained EM00 body Give2E10 is independent of placement and
+ * appearance. Authenticate both live typed models; the receiver's original
+ * behavior1000/ordinary branches select the response after contact. */
 static int registered_r102_recoil_take(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *source)
 {
@@ -1012,11 +1013,14 @@ static int registered_r102_recoil_take(const gh_enemy_actor *enemy,
        word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return 0;
     const gh_enemy_entry *receiver=&enemy->entry;
     const uint8_t *p=receiver->object.view.bytes;
-    if(!receiver->b.work||receiver->b.work->room!=0x102||!p||receiver->object.view.size<=0x1650||
-       !((r102_stamp2(enemy,p)&&receiver->request.flags==0x10000000u)||
-         (word(p+0x564)==0x200&&half(p+0x640)==11&&p[0x1650]==5))||
-       receiver->request.object_kind!=0x202||receiver->request.appearance!=5||receiver->request.dependency_flags||
-       receiver->resource.kind!=0x202)
+    if(!receiver->b.work||!p||receiver->object.view.size<=0x1650||
+       (receiver->request.dependency_kind!=0x200&&receiver->request.dependency_kind!=0x20a)||
+       word(p+0x564)!=receiver->request.dependency_kind||
+       receiver->initialize.model.occurrence!=(receiver->request.dependency_kind==0x20a?2u:0u)||
+       receiver->request.object_kind!=0x202||receiver->request.dependency_flags||
+       receiver->resource.kind!=0x202||!source->bytes||source->size<=0x1650||
+       half(source->bytes+0x2fe)!=0x202||word(source->bytes+0x564)!=0x200||
+       source->original_vtable214!=0x4479c8||word(source->bytes+0x214)!=0x4479c8)
         return 0;
     gh_title_player_view *owner=NULL;
     const gh_title_player_view *published=NULL;
@@ -1024,8 +1028,7 @@ static int registered_r102_recoil_take(const gh_enemy_actor *enemy,
        gh_hitarea_object_last_hit_actor(body,&published)||published!=source)return 0;
     const gh_enemy_entry *sender=registered_body_sender(receiver,source);
     return sender&&sender->request.object_kind==0x202&&sender->request.dependency_kind==0x200&&
-        sender->request.entry_number==16&&!sender->request.appearance&&!source->bytes[0x1650]&&
-        !sender->request.dependency_flags&&sender->request.flags==0x10000000u&&sender->resource.kind==0x202;
+        !sender->request.dependency_flags&&!sender->initialize.model.occurrence&&sender->resource.kind==0x202;
 }
 
 static int registered_r102_recoil_response(const gh_enemy_actor *enemy)

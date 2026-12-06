@@ -153,7 +153,9 @@ static int registered_reverse_body_no_reaction(gh_enemy_actor *source,gh_enemy_a
  C(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player.view));
  uint8_t *p=target->entry.object.view.bytes,*q=source->entry.object.view.bytes;
  gh_title_player_view forged=source->entry.object.view;
- for(unsigned trial=0;trial<7;++trial){
+ for(unsigned trial=0;trial<10;++trial){
+  source->entry.request.entry_number=16;source->entry.request.appearance=0;
+  sh(q+0x640,16);q[0x1650]=0;work->room=0x102;
   source->entry.published=target->entry.published=1;
   pools->objects[0].owner=&source->entry;pools->objects[1].owner=&target->entry;
   source->entry.resource.kind=target->entry.resource.kind=0x202;
@@ -180,10 +182,21 @@ static int registered_reverse_body_no_reaction(gh_enemy_actor *source,gh_enemy_a
   if(trial==4)put(p+0x16d0,0x04300002); /* no proof of the reacting branch */
   if(trial==5)put(body->bytes+0x4c,11);
   if(trial==6)source->entry.published=0;
+  if(trial>=7){
+   source->entry.request.entry_number=11;source->entry.request.appearance=5;
+   source->entry.request.flags=0;
+   sh(q+0x640,11);q[0x1650]=5;sh(q+0x54a,54);
+   put(p+0x16d0,0x04301202); /* actual8908 charged receiver */
+   if(trial==8)work->room=0x105;
+   if(trial==9){
+    sh(give->bytes+0x46,7);put(give->bytes+0x4c,99);
+    C(!gh_hitarea_object_set_active_001fd668(give,0,&pc));
+   }
+  }
   gh_game_mt_seed_0030f2b0(&init->random,123);const gh_game_mt before=init->random;
   gh_enemy202_hit_call call={0};
   gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,target,&player.view,1,&pc);
-  if(trial<2){
+  if(trial<2||trial>=7){
    C(!status&&call.phase==5&&!call.reacted&&call.effect==0x2e&&
      p[0x54a]==148&&word(p+0x2f4)==0x00031a00&&
      p[0x17ca]==10&&p[0x17ca+1]==0&&
@@ -196,6 +209,8 @@ static int registered_reverse_body_no_reaction(gh_enemy_actor *source,gh_enemy_a
     word(p+0x17a4)==7&&word(p+0x17a8)==9&&word(p+0x17b4)==11);
  }
  pools->objects[0].owner=&source->entry;source->entry.published=1;
+ source->entry.request.entry_number=16;source->entry.request.appearance=0;
+ sh(q+0x640,16);q[0x1650]=0;work->room=0x102;
  puts("PASS registered reverse body2E: behavior1000 preserves HP/MT/action, normalizes SEQ/timer, retry; provenance/unproved-reaction guards");
  return 0;
 }
