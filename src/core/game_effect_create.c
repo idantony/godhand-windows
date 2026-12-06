@@ -40,7 +40,6 @@ static int r200_attack_owner(const gh_actor_model *,const gh_title_player_view *
 static int r200_attack_row(const gh_game_effects *,unsigned,gh_effect_view);
 static int registered_em0a_owner(const gh_actor_model *,const gh_title_player_view *);
 static int registered_em00_owner(const gh_actor_model *,const gh_title_player_view *);
-static int registered_em00_owner(const gh_actor_model *,const gh_title_player_view *);
 static int r100_slide_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
 static int r100_slide_row(const gh_game_effects *,unsigned,gh_effect_view);
 static int registered_em0a_sweep_row(const gh_game_effects *,gh_effect_view);
