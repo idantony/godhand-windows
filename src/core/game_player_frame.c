@@ -2115,6 +2115,23 @@ static gh_player_frame_status hurt_devil_grab_0011cee8(gh_game_player_frame *s)
  return GH_PLAYER_FRAME_OK;
 }
 
+/* SAME published EMS owner and acquired resource used by 129718 arg3. */
+static int registered_em03_long_grab_attacker(const gh_player_frame_bindings *b)
+{
+ if(b->work->room!=0x100||!b->grab_attacker)return 0;
+ const gh_actor_model *model=gh_enemy_ems_unarmed_take_model(b->enemies,b->grab_attacker);
+ if(!model||!gh_enemy_entry_model_is_default_counter(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ return entry->b.work==b->work&&entry->b.init==b->init&&
+    entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
+    entry->request.flags==0x04000000u&&entry->request.appearance==5&&
+    !w(model->root.bytes+0x6e4)&&!w(model->root.bytes+0x6e8)&&
+    w(model->root.bytes+0x214)==model->root.original_vtable214&&
+    entry->resource.bytes==b->grab_resource.bytes&&b->grab_resource.file_extent_known&&
+    b->grab_resource.file_extent==entry->resource.file_extent&&
+    b->grab_resource.file_extent>=0x818&&b->grab_resource.size==entry->resource.size;
+}
+
 static int r103_grab_attacker(const gh_boot_work *work,const gh_title_player_view *attacker,unsigned dependency)
 {
  if(work->room!=0x103||!attacker||!attacker->bytes||attacker->size<=0x1650)return 0;
@@ -4687,6 +4704,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   const int side=b->work->room==0x101&&attacker->size>0x1650&&
      attacker->original_vtable214==0x4479c8&&source[0x1650]==6&&
      ((dependency==0x202&&stamp==0x27)||(dependency==0x203&&stamp==0x28));
+  const int registered_em03=registered_em03_long_grab_attacker(b);
   const int arena=r103_grab_attacker(b->work,attacker,0x203);
   const int arena_boss=r103_grab_attacker(b->work,attacker,0x214);
   const int wave_em02=b->work->room==0x100&&dependency==0x202&&
@@ -4694,7 +4712,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      attacker->size>=0x16c8&&!source[0x1650]&&
      ((stamp==29&&w(source+0x16c4)==2)||(stamp==32&&!w(source+0x16c4)));
   if((!arena_boss&&!wave_em02&&(p[0x2f6]==4||p[0x2f6]==5))||
-     (!area11&&!side&&!arena&&!arena_boss&&!wave_em02&&(b->work->room!=0x100||dependency!=0x203||stamp!=19)))
+     (!registered_em03&&!area11&&!side&&!arena&&!arena_boss&&!wave_em02&&(b->work->room!=0x100||dependency!=0x203||stamp!=19)))
    return fail(s,0x11c608,GH_PLAYER_FRAME_UNSUPPORTED);
   if(!s->hurt_phase){
    put(p+0x54c,0x40a00000);

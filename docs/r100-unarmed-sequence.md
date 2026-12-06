@@ -60,3 +60,18 @@ dependency 0203 without reading home or appearance. The existing grab service
 can retain this authenticated resource owner after its home transition.
 The native fixture covers both original and home-1 owners at ranks 1 and 5,
 voice suspension/retry, exact motion/SEQ and unchanged HP/random state.
+
+Original 129718 argument 3 maps through ELF table 41CE1C to 12977C, which
+selects player 01/0B and performs the existing soft cleanup. The authored
+reinforcement can now use that existing paired service and its canonical EMS
+unarmed resource lender. No new grab or damage algorithm was introduced.
+Actual-ISO SEQ records and offsets were read for all paired rows; registered
+appearance-five/home-1 borrowed sound proofs cover the live player 808, 7F8
+and 800 rows, including rejection checks already present in the fixture.
+
+The same controller tape now reaches tick 17,300. Player 0B starts at 17,092,
+passes phases 1, 2/3 and 6/7, applies original damage HP 10 -> 5 at 17,124,
+and returns to ordinary control at 17,252. All 14,593 shared Move observations
+and 13 startup sound waits match. The next frontier is 123ACC in the player
+dodge/Take path, after original Give 37/power20. This does not establish the
+R100 door route or a playable renderer.
