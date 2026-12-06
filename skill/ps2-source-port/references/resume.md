@@ -34,37 +34,47 @@ Case `registered-post-grab-fall-dec06/integration-acceptance.json` explicitly
 accepts these two routes and keeps R102 changed behavior outside acceptance.
 Source/build/launch identities are separately authenticated in that case.
 
-Newest local `a7c3eb2` additionally combines MD4 paired-player motion/C2 borrower
-contracts (workerb583f3d+b868732) and original11BAF8 lethal D6/fade/rank tail
-(rooteb06caf). Five affected native checks and main/CPU builds pass from one
-clean freeze: `paired-death-md4-dec07/`. Its real R10119200 paired replay is
-running; inspect the terminal receipt before claiming a result. This is not a
-new436-test full suite or a new GPU build.
+Latest verified source33dbd20 passes437 actual native tests/1296 steps,20 optional
+checks unrequested;1671 frozen authored files and1358 compile inputs unchanged.
+Main/CPU builds pass. `original-c-final-dec07/integration-acceptance.json` joins
+this full suite to the actual fddb0d3 three-route executions by independently
+verified exact CPU EXE byte identity and equal complete compile-source maps.
+Only authored difference is the sound fixture's actual resource binding. Do not
+claim three new launches from the newer archive. CPU SHA1c4006e01019d42c7e3e5f83b592d9678530ce51ac2b54c8c47f8dd9401b07dd.
+R10015001 Move records through15635/tick17500/frontier0; R10118480 all raw/state,
+original SetEm18/handle876 at18444, Gene3/key1; R1026400 all raw/state, firstRetry
+ready4742, Cross5809, HP1005865, battle reentry5915, epoch3/count0/Gene100 at6400.
+Sound waits13/27/26, no-card or3 unchanged card files and cleanup all pass.
 
-Important R102 semantic change: new shared amplified-square post now reaches
-the original CORE0:40/CORE121 tail. At3475, raw/other state match the old source,
-but global MT index363 becomes377. Source5e876d1 and public9c independently
-match old363. The fourteen calls are being verified from original EST/ESP
-creation and first update, not fitted back to the old tape. Current a7c on
-unchanged old physical inputs completes lethal0801/D6/fade at4564, then stops
-at4565/157C18 during existing borrowed motion advance. It does not complete
-Retry. `paired-death-md4-dec07/r102-original-pad-new-post` compares exactly
-through3474; later behavior is a new suffix, not all6400 old states matched.
-The earlier3d diagnostic inherited33 future audio waits and failed cleanup;
-retain it as a failed diagnostic, not acceptance. The new case uses the same
-initial13-wait startup with explicit extended tails and completes cleanup.
+Original amplified Square CORE40/121 tail is accepted after an independently
+recomputed actual actor/SEQ100/manager/EST-instance/MT ledger. Tick3475 changes
+old363 to377 by5 emitter+9 ESP global calls; a tenth ESP uses original local
+LCG. Seven interleaved other-FX draws are separate, not fitted into the14.
+`r102-amplified-post-ledger-dec07/root-verification.json` binds the ledger;
+QA all3476 raw/state pairs match the corrected trace without ignored fields.
+Old pre-tail R1022/6 or5/6 remains historical, not current acceptance. No later
+constant old-trace offset or RNG compensation is applied.
+
+The previous public commit is24a3502. The new release cut contains33db's
+compiled behavior plus documentation; `original-c-final-dec07/publication.json`
+and actual remote main are authoritative after publication. Do not infer
+publication from these local source/validation statements.
 
 ## Scoped component and route evidence
 
-Pure274238 default/rank1/kind1 is in production9ce5443. Its cursor authenticates
-actual entry, motion, full resource view/generation and callback/context;5e876d1
-rejects stale/cross-owner resumes before forwarding or mutation. D140's caller
-reset suffix remains separate. A complete original readable-D140 C/fiber
-candidate, nested task support and cancellation-before-sound-abort are still
-owned by ordinary_lifecycle; do not claim that pending replacement is shipped.
-Private proof: `d140-real-service-e169512-dec06/REPORT.md`, `DELIVERY.json`.
-Its real original-C R100 replay9 matches14722 old C2 Move observations before
-its older base stops at17232/306528; it does not include root's later FX changes.
+Pure274238 default/ranks1..5/kind1 retains entry/motion/work/resource generation,
+callback and rank identity. Actual MD0/MD1 PCM matrices verify added ranks2..5;
+rank5 and the original2000 flag consume no jitter draw. Existing queued callers
+still select their previous rank1 migration scope, not an unverified rank2 path.
+Original D140 C/native stacks are integrated (root61f5850/worker3bef1a6), with
+nested parent support and cancel before sound abort. Its entry is restricted by
+the certified published Take/default/rank1/frontal contract (root02af1a7).
+The full regression caught invalid power5 bypassing this gate; original negative
+tests were retained. A component fixture then needed its genuine motion resource
+binding; do not weaken the entry or alter its rejection assertions to fit it.
+Resume pins identities/Take/resource/counter cursor; HP/skill/current shared MT
+values no longer read by original C are not new guards. Private report:
+`d140-real-service-e169512-dec06/REPORT-original-c.md`. No new GPU claim.
 
 Worker MD4 component proof: `registered-md4-paired-dec06-summary.json` and
 `REGISTERED-MD4-PAIRED-HANDOFF.md`. Actual R101 stamp5 dep202/app4/home0 uses
@@ -81,29 +91,28 @@ prepared, queued and started; no completion before17494, CPU muted. Full17494
 raw/state replay matches. Evidence: `registered-md1-core121-dec06-summary.json`.
 The earlier02cc135 native-only candidate failed actual17436; do not integrate it.
 
-Dedicated God Hand chat continues R102 combat on the earlier5e source. Its
-older exact physical-input route reaches4/6 and later5/6; HP0, original room
-registration and removal are recorded separately. These are exploration on
-that older semantic baseline, not completion on a7c after3475. Handoff:
-`r102-lethal-fall-7da5695-dec06/HANDOFF.md`. Original7c8 fixed fall also proves
-old5732 death,5809 confirmation and5872 Retry100HP under its own source.
+The user-owned dedicated God Hand chat has migrated to the corrected current
+Retry100HP baseline. It owns R102 combat/six defeats/exit. Older5e4/6 and5/6
+are preserved only as exploration. Actual new8904 enemy-to-enemy charge contact
+is a separate source frontier, not a reason to restore old MT. Do not duplicate
+the chat's combat inputs; a separate code owner repairs this contact below.
 
 ## Active parallel ownership
 
-- ordinary_lifecycle: original readable D140/274238 integration, task_threads
-  nested/cancel API and service-destroy ordering. Cancel original C stacks
-  before aborting sound/resources. Pending original-C candidate is not merged.
-- r100_zero_hp: after MD4 delivery, actual R1020801 phase3 HP0 motion frontier
-  157C18, player-motion helpers and exact borrowed-resource contracts. Do not
-  replace a still-playing original clip merely because HP reaches0.
-- r101_keycard: original R101 area2/17B8 and four SetEm calls, canonical plain
-  constructors, plus private read-only3475 impact/FX/MT evidence. Its candidate
-  reached18480 with newly created stamp18/handle876/HP74, Gene3/key1; await the
-  reviewed minimal commits before integration. Placements are room-local:
-  R101 stamp18 is dep200/app0, not the same-numbered R100 weapon actor.
-- User-owned dedicated God Hand chat: physical-input R102 fifth/sixth enemy
-  and exit exploration; preserve its exact source and card. Coordinate actual
-  hardware use and retain normal-pad export followed by stock EXE replay.
+- ordinary_lifecycle: QA-only continuous waypoint pilot/ordinary-pad recorder,
+  isolatedc9f18bf candidate.19103 exported raw/state pairs match stock EXE, but
+  its first candidate reached no waypoint. Continue until an actual two-point
+  traversal proves utility; no HP/MT/position/clock/collision/action writes.
+- r100_zero_hp: R101 original north slope. Actual61f19102 prefix/Gene3/key1,
+  then19103 new stamp18/MD0 original262AA8. Candidateaf9c372 recovers canonical
+  default attack choice and reaches19112/213710; not merged into33db release.
+  Continue this same real owner/row contract; no room/stamp/held-actor swap.
+- r101_keycard: new R1028904 charge Take2F/20, source20A stamp2 to200 stamp16.
+  Actual receiver0100phase1/SEQ0 differs from the old1500 fixture. Recover the
+  original parent gates and typed retained Take without HP/RNG assignments.
+  Evidence `r102-retry-exit-61f5850-dec07/charge-8904/`.
+- Dedicated user-owned chat: corrected R102 Retry100HP combat and exits, normal
+  pad/read-only controller then stock replay. Coordinate hardware and use10%.
 
 Use separate worktrees and narrow reviewed commits. Do not replace entire
 shared source files. After a worker delivery, assign its next independent
@@ -135,12 +144,14 @@ improved8.384 to7.202 seconds with0 recompiled/5 reused and equal EXE hashes;
 this is not a measured full-suite or whole-project speedup. Separate actual
 auth/compile/test time from lock waiting when profiling build turnaround.
 
-Latest full native regression remains frozenb36bf589bb448f15a83816b4f19af8bd7f9ac082:
-436 actual tests/1294 steps,20 optional checks unrequested, authored1661/
-compiled1349 unchanged; `finite-core-all-dec06/integration-acceptance.json`.
-Use focused checks per changed service, then a coherent broad integration run.
-Check registered focus names in build-native.py. Similar assertions in a long
-fixture require unique function/rank/HP/timer context, not a blind line replace.
+Latest full33db regression actually executes437 tests/1296 steps,20 optional
+checks unrequested. Its cross-freeze pass reuses456 test programs/rebuilds1;
+this includes compiled optional programs, not456 executed tests. Actual selected
+437 tests still run. Auth2 snapshots/calls, all396 module objects reused. Keep
+aggregate step timers distinct from wall/lock time. Failed61f/fddb full runs
+remain failed artifacts, not relabelled as the later pass. Focus names come
+from build-native.py; similar fixture assertions need unique function/rank/
+HP/timer context rather than blind replacement.
 
 Native task sleep is counted by selected task visits, not host clock. A real
 sleep1 retry can resume without advancing work_clock; uint16 sleep0 underflows
@@ -159,7 +170,7 @@ not later FX/D140/MD4 executable or complete-route rendering acceptance.
 Push only a coherent verified milestone, then review the whole critical path,
 apply useful workflow changes and give the user a private subjective workload
 percentage in chat. Do not put that percentage on GitHub. Update skill through
-`scripts/sync-skill-from-git.py` from explicit installed base24a3502, then run
+`scripts/sync-skill-from-git.py` from explicit installed base8693b09, then run
 skill-creator quick_validate. Preserve independently edited installed
 `references/godhand-case.md`; do not replace the whole installed directory.
 

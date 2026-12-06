@@ -1,115 +1,94 @@
 {
   "schema_version": 1,
   "current_milestone": {
-    "date": "2026-12-06",
-    "full_verification_source": "b36bf589bb448f15a83816b4f19af8bd7f9ac082",
-    "native_tests_passed": 436,
-    "native_steps_passed": 1294,
+    "date": "2026-12-07",
+    "full_verification_source": "33dbd20759d3726691df9c2e6265395896cc36d7",
+    "native_tests_passed": 437,
+    "native_steps_passed": 1296,
     "optional_checks_unrequested": 20,
-    "frozen_files_unchanged": 1661,
+    "frozen_files_unchanged": 1671,
+    "native_compiled_inputs_unchanged": 1358,
     "windows_main_built": true,
-    "later_focus_checks": {
-      "b600075": 4,
-      "4d24430": 1,
-      "bc93c68": 5,
-      "c2aabf6": 7,
-      "c4520bc": 2,
-      "2714cca": 3,
-      "9c09730": 3
+    "windows_cpu_built": true,
+    "executed_cpu_source": "fddb0d35ce1587eddc17d333bc52a745deb30015",
+    "cpu_executable_sha256": "1c4006e01019d42c7e3e5f83b592d9678530ce51ac2b54c8c47f8dd9401b07dd",
+    "cpu_binary_byte_identical_to_full_source": true,
+    "execution_equivalence_scope": "Both actual archived EXEs and complete CPU compile-source maps match; only authored difference is a test resource binding. Existing route processes are retained under fddb0d3, not relabelled as new launches.",
+    "original_c_integration": {
+      "function": "0020D140",
+      "scope": "Certified published Take; registered default owner; rank1; finite frontal heading and timer",
+      "continuation": "Retained native stack, original caller suffix once, cancel before sound/resource abort",
+      "pure_default_callee": "00274238 ranks1..5/kind1; ranks2..5 verified with actual MD0/MD1 PCM components, not new gameplay acceptance"
     },
     "cpu_routes": {
       "r100_triangle": {
-        "source": "9c09730",
+        "source": "fddb0d3",
         "matched_move_observations": 15001,
         "last_move": 15635,
         "terminal_tick": 17500,
+        "frontier": "00000000",
         "player_hp": 0,
-        "frontier": "00000000",
-        "frame_complete": true,
-        "card_created": false,
         "matched_sound_waits": 13,
-        "next_call": "No native frontier through cap; Gene defeated naturally, room not cleared",
-        "player_zero_tick": 17458
+        "card_created": false,
+        "room_cleared": false
       },
-      "r101_first_key": {
-        "source": "9c09730",
-        "matched_input_state_pairs": 16967,
-        "counter_lethal_tick": 16716,
-        "carrier_hp_before": 42,
-        "carrier_hp_after": 0,
-        "key_award_tick": 16799,
-        "key_cards_before": 0,
-        "key_cards_after": 1,
-        "player_hp": 19,
+      "r101_first_key_and_deferred_spawn": {
+        "source": "fddb0d3",
+        "matched_input_state_pairs": 18480,
+        "terminal_tick": 18480,
         "frontier": "00000000",
-        "frame_complete": true,
-        "frontier_scope": "Original post-key escape finishes with Gene19 and key1; no room exit claim",
+        "player_hp": 3,
+        "key_cards": 1,
+        "original_setem_tick": 18444,
+        "created_stamp": 18,
+        "created_handle": 876,
+        "created_dependency": 512,
+        "created_hp": 74,
         "unchanged_card_files": 3,
         "matched_sound_waits": 27,
-        "player_state": 0
+        "room_exit_verified": false
       },
-      "r102_two_defeats": {
-        "source": "9c09730",
-        "matched_input_state_pairs": 5758,
-        "room_observation_rows": 2132,
-        "first_registered_defeat_tick": 3628,
-        "second_registered_defeat_tick": 4298,
-        "last_complete_tick": 5758,
-        "registered_defeats": 2,
-        "gate_required_defeats": 6,
-        "player_hp": 9,
-        "door_open": false,
+      "r102_original_death_retry": {
+        "source": "fddb0d3",
+        "matched_input_state_pairs": 6400,
+        "terminal_tick": 6400,
         "frontier": "00000000",
-        "frame_complete": true,
-        "terminal_room_fields": "epoch2/defeats2/door closed; observed on complete5758",
+        "first_retry_ready": 4742,
+        "confirm_cross_tick": 5809,
+        "hp100_reinitialized_tick": 5865,
+        "battle_reentry_tick": 5915,
+        "player_hp": 100,
+        "continue_count": 1,
+        "room_epoch": 3,
+        "registered_defeats": 0,
+        "door_open": false,
         "unchanged_card_files": 3,
-        "matched_sound_waits": 13,
-        "roulette_full_gold_award": 300,
-        "gold_award_tick": 5755,
-        "item_first_absent_complete_census_tick": 5758
+        "matched_sound_waits": 26,
+        "room_cleared": false
       }
     },
-    "new_gpu_gameplay_run": true,
-    "core_b4_route": "Source61ac9be actual request boundary: voice_prepared PCM42599/pending handle before voice update. Recording-transport component submission is separate; later logic progress alone does not prove audible playback.",
-    "shared_mirror_actual_resource_vectors": 360,
-    "shared_mirror_negative_vectors": 12,
-    "campaign_complete": false,
-    "latest_integration_source": "9c09730",
-    "key_acquisition_inventory_verified": true,
-    "complete_counter_exit_verified": true,
-    "current_room_clearance_verified": false,
-    "related_python_tool_tests_passed": 207,
-    "latest_windows_build_source": "9c09730",
-    "full_native_and_latest_device_production_sources_identical": true,
-    "build_source_identity_tool_tests_passed": 6,
-    "build_wrapper_tests_passed": 27,
-    "historical_gpu_control": {
-      "source_commit": "da0ea2067c34a2223a7980e4b919824895b38b7c",
-      "input_state_pairs_each": 14760,
-      "actual_presents": [
-        793,
-        921
-      ],
-      "omitted_middle_ticks": [
-        13666,
-        13538
-      ],
-      "additional_actual_tail_frames": 128,
-      "captured_world_composite_planes": 4,
-      "all_four_raw_planes_identical": true,
-      "renderer_world_effect_window_errors": 0,
-      "actual_tail_warmup_before_captures": [
-        [
-          24,
-          38
-        ],
-        [
-          152,
-          166
-        ]
-      ],
-      "scope": "Two QA omission plans, bounded tail only. Selected view occluded by wood; no full-route rendering or complete animation quality acceptance."
+    "r102_corrected_amplified_tail": {
+      "first_changed_tick": 3475,
+      "legacy_mt_index": 363,
+      "corrected_mt_index": 377,
+      "original_emitter_global_draws": 5,
+      "original_esp_global_draws": 9,
+      "local_lcg_esp_count": 1,
+      "actual_qa_input_state_pairs": 3476,
+      "ignored_state_fields": [],
+      "old_recordings_scope": "Earlier2/6 or5/6 routes retain their own source revisions; no constant RNG compensation or old later-state acceptance"
     },
+    "native_test_executable_reuse": {
+      "opt_in": true,
+      "reused_programs": 456,
+      "rebuilt_programs": 1,
+      "actual_tests_executed": 437,
+      "all_selected_tests_executed": true,
+      "snapshot_authentication_calls": 2,
+      "default_policy_unchanged": true
+    },
+    "new_gpu_gameplay_run": false,
+    "full_native_and_latest_device_production_sources_identical": false,
     "bounded_gpu_routes": [
       {
         "route": "R101 first key and counter completion",
@@ -152,9 +131,14 @@
         "inventory_gold_after_separate_observation": 300
       }
     ],
-    "gpu_scope": "Actual bounded tail rendering; all recorded input/state fields match CPU. No full-route rendering, original pixel oracle, or overall visual-quality acceptance. Renderer error counters zero; physical sound polls differ but every required release is clear.",
-    "latest_cpu_source_requires_separate_fx_focus": true,
-    "frontier_diagnostic_tests_passed": 8
+    "gpu_scope": "Earlier separately versioned C2/2714 bounded tails; no current EXE full-route rendering or audible-playback claim",
+    "campaign_complete": false,
+    "current_room_clearance_verified": false,
+    "key_acquisition_inventory_verified": true,
+    "original_r102_retry_verified": true,
+    "build_source_identity_tool_tests_passed": 6,
+    "build_wrapper_tests_passed": 27,
+    "frozen_reuse_strategy_tests_passed": 23
   },
   "historical_sections_scope": "Other sections below retain their original source revisions and verification dates; consult current_milestone for this integration.",
   "verified_utc": "2026-12-03T04:17:08Z",
@@ -4163,5 +4147,161 @@
     "new_gpu_gameplay_run": false,
     "current_room_clearance_or_key_acquisition_verified": false,
     "campaign_complete": false
+  },
+  "dec06_counter_item_milestone": {
+    "date": "2026-12-06",
+    "full_verification_source": "b36bf589bb448f15a83816b4f19af8bd7f9ac082",
+    "native_tests_passed": 436,
+    "native_steps_passed": 1294,
+    "optional_checks_unrequested": 20,
+    "frozen_files_unchanged": 1661,
+    "windows_main_built": true,
+    "later_focus_checks": {
+      "b600075": 4,
+      "4d24430": 1,
+      "bc93c68": 5,
+      "c2aabf6": 7,
+      "c4520bc": 2,
+      "2714cca": 3,
+      "9c09730": 3
+    },
+    "cpu_routes": {
+      "r100_triangle": {
+        "source": "9c09730",
+        "matched_move_observations": 15001,
+        "last_move": 15635,
+        "terminal_tick": 17500,
+        "player_hp": 0,
+        "frontier": "00000000",
+        "frame_complete": true,
+        "card_created": false,
+        "matched_sound_waits": 13,
+        "next_call": "No native frontier through cap; Gene defeated naturally, room not cleared",
+        "player_zero_tick": 17458
+      },
+      "r101_first_key": {
+        "source": "9c09730",
+        "matched_input_state_pairs": 16967,
+        "counter_lethal_tick": 16716,
+        "carrier_hp_before": 42,
+        "carrier_hp_after": 0,
+        "key_award_tick": 16799,
+        "key_cards_before": 0,
+        "key_cards_after": 1,
+        "player_hp": 19,
+        "frontier": "00000000",
+        "frame_complete": true,
+        "frontier_scope": "Original post-key escape finishes with Gene19 and key1; no room exit claim",
+        "unchanged_card_files": 3,
+        "matched_sound_waits": 27,
+        "player_state": 0
+      },
+      "r102_two_defeats": {
+        "source": "9c09730",
+        "matched_input_state_pairs": 5758,
+        "room_observation_rows": 2132,
+        "first_registered_defeat_tick": 3628,
+        "second_registered_defeat_tick": 4298,
+        "last_complete_tick": 5758,
+        "registered_defeats": 2,
+        "gate_required_defeats": 6,
+        "player_hp": 9,
+        "door_open": false,
+        "frontier": "00000000",
+        "frame_complete": true,
+        "terminal_room_fields": "epoch2/defeats2/door closed; observed on complete5758",
+        "unchanged_card_files": 3,
+        "matched_sound_waits": 13,
+        "roulette_full_gold_award": 300,
+        "gold_award_tick": 5755,
+        "item_first_absent_complete_census_tick": 5758
+      }
+    },
+    "new_gpu_gameplay_run": true,
+    "core_b4_route": "Source61ac9be actual request boundary: voice_prepared PCM42599/pending handle before voice update. Recording-transport component submission is separate; later logic progress alone does not prove audible playback.",
+    "shared_mirror_actual_resource_vectors": 360,
+    "shared_mirror_negative_vectors": 12,
+    "campaign_complete": false,
+    "latest_integration_source": "9c09730",
+    "key_acquisition_inventory_verified": true,
+    "complete_counter_exit_verified": true,
+    "current_room_clearance_verified": false,
+    "related_python_tool_tests_passed": 207,
+    "latest_windows_build_source": "9c09730",
+    "full_native_and_latest_device_production_sources_identical": true,
+    "build_source_identity_tool_tests_passed": 6,
+    "build_wrapper_tests_passed": 27,
+    "historical_gpu_control": {
+      "source_commit": "da0ea2067c34a2223a7980e4b919824895b38b7c",
+      "input_state_pairs_each": 14760,
+      "actual_presents": [
+        793,
+        921
+      ],
+      "omitted_middle_ticks": [
+        13666,
+        13538
+      ],
+      "additional_actual_tail_frames": 128,
+      "captured_world_composite_planes": 4,
+      "all_four_raw_planes_identical": true,
+      "renderer_world_effect_window_errors": 0,
+      "actual_tail_warmup_before_captures": [
+        [
+          24,
+          38
+        ],
+        [
+          152,
+          166
+        ]
+      ],
+      "scope": "Two QA omission plans, bounded tail only. Selected view occluded by wood; no full-route rendering or complete animation quality acceptance."
+    },
+    "bounded_gpu_routes": [
+      {
+        "route": "R101 first key and counter completion",
+        "source_commit": "c2aabf6b84d269e9044f1a3eecedd0a79252c1e5",
+        "matched_input_state_pairs": 16967,
+        "actual_scene_presents": 980,
+        "omitted_middle_ticks": 15686,
+        "mc_presents_separate": 186,
+        "capture_scene_serials": [
+          16648,
+          16679,
+          16809
+        ],
+        "actual_tail_warmup_before_captures": [
+          60,
+          91,
+          221
+        ]
+      },
+      {
+        "route": "R102 roulette item pickup and retirement",
+        "source_commit": "2714cca",
+        "matched_input_state_pairs": 5758,
+        "actual_scene_presents": 659,
+        "omitted_middle_ticks": 4800,
+        "mc_presents_separate": 186,
+        "capture_scene_serials": [
+          5581,
+          5606,
+          5609
+        ],
+        "actual_tail_warmup_before_captures": [
+          131,
+          156,
+          159
+        ],
+        "hud_gold_before": 0,
+        "hud_gold_total_at_last_capture": 0,
+        "hud_award_indicator": 300,
+        "inventory_gold_after_separate_observation": 300
+      }
+    ],
+    "gpu_scope": "Actual bounded tail rendering; all recorded input/state fields match CPU. No full-route rendering, original pixel oracle, or overall visual-quality acceptance. Renderer error counters zero; physical sound polls differ but every required release is clear.",
+    "latest_cpu_source_requires_separate_fx_focus": true,
+    "frontier_diagnostic_tests_passed": 8
   }
 }

@@ -11,7 +11,49 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 原生测试工具把游戏进程的 Windows 音量设为 10%。音效、音乐和过场各自在播放前回读
 音量，原先静音的测试继续静音。[Windows 音频测试说明](docs/test-session-volume.md)
 
-**Current measured routes / 当前路线实测 · 2026-12-06**
+**Current measured routes / 当前路线实测 · 2026-12-07**
+
+Frozen source `33dbd20` passes **437 actually executed native tests / 1,296
+steps**, with 20 optional checks unrequested. Main and CPU builds pass; 1,671
+authored files and 1,358 native compile inputs remain unchanged. Its CPU EXE is
+byte-identical to the tested `fddb0d3` EXE below; the later source change supplies
+the real resource binding in a test fixture. Those are retained executions,
+not three newly launched processes under the later archive path.
+
+| Route | Verification on one CPU EXE | Endpoint |
+| --- | --- | --- |
+| R100 New Game | 15,001 shared Move observations match | Tick 17,500, frontier0; Gene naturally defeated; no room clear |
+| R101 key and delayed reinforcement | All 18,480 input/state pairs match | Original SetEm creates stamp18 at18,444; Gene3/key1, frontier0 |
+| R102 original death and Retry | All 6,400 input/state pairs match the corrected baseline | Cross confirms at5,809;100HP at5,865; room reentry at5,915; epoch3/count0 at6,400 |
+
+The bounded original D140 C body now executes on retained native stacks across
+real service failures. Entry checks preserve the certified published Take,
+default owner, rank1 and frontal input domain. The pure default counter callee
+also verifies ranks2–5 with actual MD0/MD1 PCM components; this does not establish
+new higher-rank gameplay routes. Original room scripts and constructors create
+the R101 reinforcement; actor placement numbers are scoped to their room.
+
+The restored amplified-hit tail emits original CORE40/121. Actual actor/EST/ESP
+observations account for five emitter and nine particle global RNG calls at
+R102 tick3,475. Earlier R102 recordings retain their old revisions; subsequent
+gameplay is verified against the corrected baseline. The routes preserve all
+three card hashes (or no card for New Game), match13/27/26 sound-release waits
+and clean up. CPU sound is muted. GPU evidence remains separately versioned
+`c2aabf6`/`2714cca`; no new visual or audible-playback acceptance is claimed here.
+
+完整快照 `33dbd20` 通过 **437项实际执行的原生测试、1,296个步骤**，20项可选检查未启用；
+普通程序与CPU均已构建。1,671份冻结文件和1,358份编译输入保持不变。其CPU程序与实跑
+`fddb0d3` 的EXE字节完全相同，后一次修改只补齐测试夹具的真实资源绑定，因此复用已有路线
+结果，并未声称又启动三次新进程。上表分别验证R100自然死亡、R101原版延后生成敌人和
+R102死亡后正常Retry；均未据此宣称房间清场或完整通关。
+
+原D140可读C现通过原生栈保留真实失败调用的现场，入口仍校验已认证的命中参数、默认角色、
+等级1和正面方向；纯反击子函数的等级2至5另有真实资源／PCM组件验证。R102第3,475步新增的
+14次全局随机数调用已逐项核实为原效果的5次发射器、9次粒子调用，后续使用修正后的基准，
+不强行对齐旧录像。三条路线的存档、13／27／26次声音等待与清理均通过；CPU静音，实际GPU
+验证仍属于较早的独立版本。具体版本和限制见[进度说明](docs/PROGRESS.md)。
+
+**Earlier measured routes / 较早路线实测 · 2026-12-06**
 
 This is an unfinished native source port. Snapshot `b36bf58` passes436
 actually executed default native tests /1,294 build-test steps;20 optional

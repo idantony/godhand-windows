@@ -5,6 +5,60 @@ is readable recovery of original game code with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+## Original C, deferred construction and Retry, December7 / 12月7日原C、延后生成与重试
+
+Frozen `33dbd20` passes437 actually executed native tests /1296 steps,20 optional
+checks unrequested.1671 authored files and1358 compile inputs are unchanged;
+main/CPU builds pass. One initial full run found a missing Take-contract check
+on the original-C entry. That check was restored without changing its negative
+test. A later sound fixture also needed its genuine resource binding supplied.
+Failed reports retain their original status. The final full run passes all437.
+
+Its CPU EXE SHA-256 is
+`1c4006e01019d42c7e3e5f83b592d9678530ce51ac2b54c8c47f8dd9401b07dd`,
+identical to the actually executed `fddb0d3` build. Their entire CPU compile-source
+maps and production sources match; the only authored difference is that test
+fixture. The retained processes reproduce15001 R100 Move observations through
+15635/tick17500,18480 complete R101 raw/state pairs, and6400 R102 pairs. This
+is explicit executable equivalence, not relabelling those processes as new runs.
+
+Original D140 C is integrated for certified published Take/default owner/rank1/
+finite frontal inputs. Native task stacks retain its locals across a real
+274238 sound failure; its caller reset suffix executes once. Cleanup cancels
+those stacks before sound/resource abort. Pure274238 supports the original
+default ranks1..5/kind1 arm, with actual MD0/MD1 timer/PCM retry vectors; higher-rank
+gameplay and other species remain separately scoped.
+
+R101's original17B8 loop retains each2952D0 invocation and increments the work
+counter after the original return. The actual room's18/20/19/21 packets exercise
+the existing constructors and MD0/2/1/0, including original227 texture exchange.
+At18444 the actual route creates only stamp18/handle876/HP74;18480 is Gene3/key1,
+frontier0. Same-numbered placements from other rooms are not substituted.
+
+The amplified Square post restores original CORE40/121 even outside active Heat.
+At R1023475, a bounded read-only QA run matches3476 complete input/state pairs
+and correlates the actual actor/SEQ100/manager with all six EST instances.
+Five emitter plus nine ESP global draws explain363 ->377; one other ESP uses
+the original local LCG. Existing interleaved effects are counted separately.
+No MT compensation or fixed later offset is applied. Older2/6 and5/6 routes keep
+their source labels. The corrected current route completes original lethal0801
+motion, death audio/fade/rank tail and Retry: first ready4742, Cross5809,
+100HP5865, battle reentry5915, epoch3/count0/Gene100 at6400. Card hashes,
+13/27/26 sound waits and cleanup pass. No room clear is established.
+
+完整快照 `33dbd20` 的437项实际测试、1296步骤通过；20项可选检查未启用，普通程序与CPU
+构建成功。最终CPU与实跑 `fddb0d3` 字节相同，生产源码及CPU编译输入相同，明确复用这三条
+实跑记录。原C入口参数漏洞及声音夹具初始化问题分别修复，失败报告仍保留，未改负例迁就实现。
+R101已实际完成原区域触发后的生成，R102按修正后的原版效果／随机数顺序走通死亡与重试，
+6400步100HP、计数0。旧版本的战斗计数保留其自身范围；新版本尚未证明清场。
+
+Build turnaround now uses opt-in authenticated cross-freeze executable reuse.
+The final full run reuses456 test executables and rebuilds1, while all437
+selected tests still execute. The20 unrequested optional checks are not counted
+as executed. Both clean freezes, dependencies, include catalog, toolchain,
+recipe and EXE bytes are authenticated. GPU scope remains the earlier C2/2714
+bounded tails; no new GPU or audible-playback run belongs to this milestone.
+
 ## Counter completion and original item lifecycle, December6 / 12月6日反击结束与原物件生命周期
 
 Full source `b36bf58` passes436 actually executed native tests /1294 steps,

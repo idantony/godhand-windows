@@ -66,6 +66,11 @@ an actor. The same number in another room can select a different constructor,
 resource or weapon. Derive an MD occurrence from the actual constructor and
 bundle entry; a dependency number or filename is not an occurrence index.
 
+Keep the certified native input domain when integrating a recovered original
+body. A valid model owner does not authenticate altered published Take fields.
+Supply the real resource binding in component fixtures so their intended path
+is exercised; preserve negative parameter tests instead of weakening that domain.
+
 Compile public interfaces with the actual host SDK included first. Legacy
 Windows macros such as far/near can erase apparently valid field names; catch
 this with an early C/C++ interface check, and keep QA-only driver code guarded
