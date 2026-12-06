@@ -4987,7 +4987,7 @@ static int check_registered_default_standing(gh_enemy_actor *enemy,gh_game_title
  gh_actor_model *identity=model->native_identity;
  const void *boot=enemy->entry.b.boot_elf;const size_t boot_bytes=enemy->entry.b.boot_elf_bytes;
  enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
- for(unsigned test=0;test<8;++test){
+ for(unsigned test=0;test<9;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
   enemy->entry.request=request;enemy->entry.resource=resource;enemy->motion.motion=motion;
@@ -5002,6 +5002,10 @@ static int check_registered_default_standing(gh_enemy_actor *enemy,gh_game_title
   if(test==4)enemy->entry.resource.file_extent_known=0;
   if(test==5)e[0x17bc]=2;
   if(test==6)memcpy(e+0x6ec,&(uint32_t){1},4);
+  if(test==8){
+   memcpy(e+0x2f4,&(uint32_t){0x0701},4);memset(e+0x54a,0,2);
+   memcpy(e+0x16d0,&(uint32_t){0x24200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000001},4);
+  }
   gh_game_mt_seed_0030f2b0(&init->random,123);const gh_game_mt before=init->random;
   em03_reaction_pause pause={model,&enemy->entry.object.view,0};
   enemy->motion.motion.b.sound=pause_em03_reaction;enemy->motion.motion.b.sound_context=&pause;
@@ -5012,6 +5016,16 @@ static int check_registered_default_standing(gh_enemy_actor *enemy,gh_game_title
    test,(unsigned)status,move.frontier,move.state1_phase,pause.count,word(e+0x2f4),death_half(e+0x434),
    move.substate67_motion.stage,move.substate67_motion.flags,move.substate67_motion.release_previous,
    move.substate67_motion.complete,init->random.index,before.index);
+  if(test==8){
+   CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2a8608&&move.state1_phase==8&&!pause.count&&
+    move.substate67_motion.active&&move.substate67_motion.complete&&move.substate67_motion.release_previous&&
+    !move.substate67_motion.start_frame_bits&&move.substate67_motion.blend_frames==5&&!move.substate67_motion.flags&&
+    enemy->motion.motion.motion.offset==word(resource.bytes+0x5e0)&&enemy->motion.motion.sequence_offset==word(resource.bytes+0x5e4)&&
+    !death_half(e+0x54a)&&!memcmp(&before,&init->random,sizeof(before)));
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    move.frontier==0x2a8608&&move.state1_phase==8&&!pause.count&&!death_half(e+0x54a)&&
+    !memcmp(&before,&init->random,sizeof(before)));continue;
+  }
   if(test>=2&&test<7){CHECK(status&&move.frontier==0x24c0f0&&!pause.count&&
     !memcmp(&before,&init->random,sizeof(before)));continue;}
   CHECK(status&&move.frontier==0x2cba48&&move.state1_phase==(test>=7?31u:8u)&&pause.count==1);

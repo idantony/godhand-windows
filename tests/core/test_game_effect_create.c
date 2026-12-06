@@ -564,6 +564,127 @@ static void test_r102_charge_sequence(gh_disc *disc,gh_heap *heap,const void *co
  fflush(stdout);
 }
 
+/* The measured default253DE8 caller owns the same immutable knockdown rows,
+ * with acquired EM02 MD0 orMD1 and no room/home/AI-state qualification. */
+static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const void *core,
+ size_t core_size,const void *elf,size_t elf_size,unsigned dependency,int16_t room_id)
+{
+ size_t room_size,enemy_size;
+ uint8_t *room_data=load(disc,"st1/r100.dat",&room_size);
+ uint8_t *enemy_data=load(disc,"em/em02.dat",&enemy_size);
+ gh_bundle room;gh_room_pools pools={0};gh_boot_work work={.room=room_id,.canonical_rate574=1};
+ put((uint8_t*)&work+0x5e4,0x20000000);
+ C(!gh_bundle_open(room_data,room_size,&room)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
+ gh_stage_slots gs={0},rs={0};gh_game_objects *global,*objects;
+ C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&objects)&&
+   !gh_stage_slots_reset(&gs,heap)&&!gh_stage_slots_reset(&rs,heap));
+ int added,original=0;C(!gh_game_objects_add_pinned_001fece0(objects,0x202,enemy_data,enemy_size,&added)&&added&&
+   !gh_game_objects_set_file_extent(objects,0x202,enemy_data,enemy_size));
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);
+ C(!gh_game_enemy_reset_00290230(init));
+ uint8_t save_bytes[GH_CORE_SAVE_BYTES]={0},scenario=0,serial=0;uint32_t fog=0;
+ gh_core_save_view save={save_bytes,sizeof(save_bytes)};
+ C(!gh_core_save_system_init(save)&&!gh_core_save_game_init(save,&work));
+
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ gh_game_effects *effects=calloc(1,sizeof(*effects));
+ C(esp&&emit&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,
+   emit,0x26060,core,core_size,&room));
+ const gh_enemy_entry_bindings eb={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,
+   .work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save=save,.scenario14=&scenario,
+   .factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE,.effects=effects};
+ const gh_enemy_request er={.object_kind=0x202,.flags=0x04000000u,.dependency_kind=dependency,
+   .entry_number=dependency==0x203?11:10,.appearance=5};
+ gh_enemy_actor *native=calloc(1,sizeof(*native));C(native);
+ const gh_actor_model_status created=gh_enemy_entry_002905d0(&native->entry,&eb,&er,0,0,&original);
+ C((created==GH_ACTOR_MODEL_OK||created==GH_ACTOR_MODEL_UNSUPPORTED)&&native->entry.published);
+ gh_enemy_entry *entry=&native->entry;gh_title_player_view *actor=&entry->object.view;
+ gh_actor_model *model=&entry->initialize.model.model;
+ C(entry->resource.bytes==enemy_data&&entry->resource.kind==0x202&&entry->request.dependency_kind==dependency&&
+   model->parts_ready&&model->enemy_entry==entry&&model->root.bytes==actor->bytes);
+ C(gh_enemy_entry_model_is_default_counter(model));
+ put(actor->bytes+0x16c4,1);
+ gh_effect_create_bindings bindings={.storage={.effects=effects,.esp=esp,.emitters=emit,
+   .esp_bytes=0x100180,.emitter_bytes=0x26060},.work=&work,.model=model,.random=&init->random};
+ gh_game_pl_camera camera={0};
+ C(!gh_game_camera_restore_00138d40(init)&&
+   !gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ gh_effects_frame_globals globals={0};
+ C(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size));
+ gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,0x102);
+ gh_esp_create_bindings cb={.storage=bindings.storage,.globals=&globals,.work=&work,
+   .random=&random,.policy=GH_STATIC_BINARY32_REFERENCE,.camera=&camera,
+   .active_camera=init->active_camera};
+ gh_game_scene_tables fall_actors={0};gh_camera_envelope fall_envelope={0};uint32_t fall_pc=0;
+ C(!gh_scene_actors_0012e670(&fall_actors,&room)&&
+   !gh_game_camera_envelope_from_elf(&fall_envelope,elf,elf_size,&fall_pc));
+ cb.actors=&fall_actors;cb.atan_coeff=fall_envelope.atan_coeff;
+ put(actor->bytes+0x2f4,0x0701);put(actor->bytes+0x17b4,12);
+ memcpy(actor->bytes+0x3ac,&(uint16_t){0},2);
+ memcpy(actor->bytes+0x54a,&(uint16_t){0},2);
+ put(actor->bytes+0x114,0x3f800000);
+ gh_effect_view fall_est;C(!gh_effect_est_at_00306030(effects,0x58,0x2f,&fall_est));
+ C(fall_est.size>=16&&w(fall_est.bytes)==0x545345);
+ gh_effect_create_call fall={0};
+ C(!gh_effect_create_enemy_knockdown_model_002a8608(&fall,actor,0x2f,model)&&
+   !gh_game_effect_create_00306528(&fall,&bindings)&&fall.complete);
+ /* The first emitter creates the native companion; bind its real room arena
+  * afterward, just as the ordinary effects frame does before ESP creation. */
+ C(!gh_effect_create_bind_trail_pools(effects,&pools));
+ unsigned matched_fall=0;
+ for(unsigned slot=0;slot<256;++slot){
+  gh_effect_emitter_view v;if(gh_effect_create_emitter_at(effects,slot,&v))continue;
+  if(w(v.payload+0x18c)!=0x002f0058u)continue;
+  C(v.record.bytes>=fall_est.bytes+16&&v.record.bytes+v.record.size<=fall_est.bytes+fall_est.size&&
+    v.model==model&&v.actor==actor&&v.selector==actor&&v.part==model->parts+v.record.bytes[0xbe]&&
+    w(v.record.bytes+4)==0x00c00000&&gh_effect_knockdown_emitter_is_bound(&v));
+  matched_fall++;
+  const gh_model_view script=model->script;const gh_enemy_request saved_request=entry->request;
+  uint8_t copied_row[0x2f0];memcpy(copied_row,v.record.bytes,sizeof(copied_row));
+  for(unsigned bad=0;bad<7;++bad){
+   gh_effect_emitter_view forged=v;
+   if(bad==0)forged.part=v.part+1;
+   if(bad==1)forged.selector=NULL;
+   if(bad==2)model->native_identity=NULL;
+   if(bad==3)entry->request.dependency_kind=0x201;
+   if(bad==4)model->script.bytes++;
+   if(bad==5)forged.record.bytes=copied_row;
+   if(bad==6)actor->bytes[0x1650]=4;
+   C(!gh_effect_knockdown_emitter_is_bound(&forged));
+   model->native_identity=model;entry->request=saved_request;model->script=script;
+   work.room=room_id;actor->bytes[0x1650]=5;
+  }
+  float world_matrix[16];uint32_t pc=0;
+  C(!gh_effect_node_world_matrix_native(effects,1,slot,v.serial,world_matrix,GH_STATIC_BINARY32_REFERENCE,&pc));
+  for(unsigned k=0;k<16;++k)C(isfinite(world_matrix[k]));
+  gh_esp_create_call child={0};C(!gh_esp_create_begin_00300e30(&child,slot,v.serial));
+  const gh_effect_status made=gh_game_esp_create_00300e30(&child,&cb);
+  if(made)fprintf(stderr,"default fall ESP dep%X room%X status%u pc%08X stage%u work594%08X arena%u/free%u/live%u\n",
+    dependency,(unsigned)work.room,made,child.frontier,child.stage,w((const uint8_t*)&work+0x594),
+    pools.arenas[1].bytes,pools.arenas[1].free_payload,pools.arenas[1].live_allocations);
+  C(!made&&child.complete&&child.allocated);
+  gh_effect_esp_view esp_view;C(!gh_effect_create_esp_at(effects,child.slot,&esp_view)&&
+    esp_view.initialized&&esp_view.type==v.record.bytes[0x133]&&esp_view.record.bytes==v.record.bytes&&
+    esp_view.actor==actor&&gh_effect_knockdown_esp_is_bound(effects,&esp_view));
+  gh_effect_esp_view forged=esp_view;++forged.serial;C(!gh_effect_knockdown_esp_is_bound(effects,&forged));
+  forged=esp_view;forged.record.bytes+=0x2f0;C(!gh_effect_knockdown_esp_is_bound(effects,&forged));
+  const gh_game_mt after=random;
+  C(!gh_game_esp_create_00300e30(&child,&cb)&&!memcmp(&after,&random,sizeof(random)));
+  /* A later Move must not invalidate the already bound emitter/ESP source. */
+  put(actor->bytes+0x2f4,0x00011100);
+  C(gh_effect_knockdown_emitter_is_bound(&v)&&gh_effect_knockdown_esp_is_bound(effects,&esp_view));
+ }
+ C(matched_fall==6);
+ printf("PASS canonical default CORE58:2F: %u immutable part/type rows, native world/ESP0/9/1A, 54 exclusions and completed retry\n",matched_fall);
+
+ gh_effect_create_forget_on_owner_destroy(effects);
+ C(!gh_scene_actors_reset_0012e800(&fall_actors));
+ C(!gh_enemy_entry_abort_prefix(entry));
+ gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
+ C(!gh_game_room_pools_release(&pools));
+ free(native);free(init);free(effects);free(emit);free(esp);free(enemy_data);free(room_data);
+}
+
 static uint32_t roulette_light_clock(void *context){return ++*(uint32_t*)context;}
 static void test_r100_devil_roulette_light(gh_disc *disc,gh_heap *heap,const void *core,size_t core_size,
  const void *elf,size_t elf_size)
@@ -1618,6 +1739,8 @@ int main(int argc,char**argv){C(argc==3);test_r102_charge_sequence_owner();conte
  test_om324_break(core,core_size,&bundle,c.elf,c.elf_size);
  test_r105_em00_trail(d,c.heap,core,core_size);
  test_r102_charge_sequence(d,c.heap,core,core_size,c.elf,c.elf_size);
+ test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x200,0x105);
+ test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x203,0x107);
  test_r100_devil_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_registered_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_r100_stamp20_wide_strike(d,c.heap,core,core_size);

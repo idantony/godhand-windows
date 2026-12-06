@@ -264,3 +264,32 @@ original0701/phase0 with status08000001. Gene still has10HP. The next source
 frontier is24C0F0's unadapted zero-HP fall admission, not a new Take/rear failure.
 All14514 shared Move samples through15148 match the preceding same-tape run.
 This establishes the current entry/rear milestone, not a completed door route.
+
+
+The next canonical zero-HP0701 entry uses the existing matched253DE8 default
+fall service. Its pure registered owner is shared with the standing family;
+the separate measured fall domain is HP0/step0..1/variant0/mirror0. Native
+coverage confirms5E0/5E4, start0/blend5/C1, and unchanged HP/MT on repeated calls
+at the existing effect-binding boundary. The fall algorithm and original
+landing/death chooser are unchanged.
+
+Real17166 then creates original CORE58:2F and reaches its typed node provider:
+row2 is part21, emitter class0, child0, flags00C00000. The same immutable six
+CORE records are already consumed by the R102 knockdown implementation. Their
+parts are25/20/21/25/25/25 and child types9/9/0/0/1A/0. The existing provider now
+also authenticates canonical registered default MD0/MD1 skeletons using their
+real resource extent, MD, holder and exact CORE record pointer. It retains
+source identity independently of later AI state/home. Existing node, trail,
+ESP0/9/1A and serial/row lifetime consumers perform all work.
+
+Two real native factories (Work room105/107, acquired EM02 MD0/MD1) exercise all
+six world-node matrices and actual ESP initialization,108 owner/record/serial
+exclusions, complete-call retries and a later AI state. Their real trail arena
+is bound after the first emitter creates the native companion, matching the
+ordinary frame's order. The original R102 effects fixture remains unchanged.
+
+On source512df74 the same Triangle tape passes17166's fall/effects and reaches
+17169, Gene10, stamp11 still0HP. All14667 shared Move samples through15301
+match. The next genuine boundary is stamp10's selected274238 counter after a
+Give12/12/CORE0:0A Take in0101/step1, not the fall/effect path. This commit does
+not adapt that counter, change death selection, or establish an opened gate.
