@@ -14243,7 +14243,10 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         !p[0x1650]&&word(p+0x17b4)==12;
     const int r200=r200_em1a||(triangle&&work->room==0x200&&dependency==0x202&&stamp==1&&
         !p[0x1650]&&(word(p+0x17b4)==24||word(p+0x17b4)==12));
-    const int triangle_wait=em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
+    const int card_amplified_recovery=triangle&&word(p+0x2f4)==0x00010101u&&
+        word(p+0x17b4)==6&&registered_motion(runtime)&&
+        gh_effect_registered_r101_em27_short_owner(&owner->initialize.model.model,&owner->object.view);
+    const int triangle_wait=card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
         (triangle&&(opening_triangle||r104||r103_arena_jumper(owner)));
     const int gate_guard=(dependency==0x200&&stamp==0x10&&
         work->room==0x102&&!p[0x1650])||gate_em0a_reaction;
