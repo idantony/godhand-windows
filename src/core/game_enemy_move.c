@@ -7416,11 +7416,14 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     uint32_t pc=0;
     const int normal_default=registered_default_deflect(s,p);
     const unsigned tail=s->substate67_stage;
-    const int resumed_default=registered_default_deflect_owner(s,p)&&s->substate67_phase==0x6f&&
-        ((tail>=5&&tail<=32)||tail==37||tail==38)&&word(p+0x2f4)==0x00004500u;
+    const uint32_t retained_state=word(p+0x2f4);
+    const int retained_default=registered_default_deflect_owner(s,p)&&s->substate67_phase==0x6f;
+    const int resumed_default=retained_default&&((tail>=5&&tail<=32)||tail==37||tail==38)&&
+        (retained_state==0x4500u||retained_state==0x1500u||retained_state==0x4b00u);
+    const int resumed_default_root=retained_default&&(tail==ROTATE||tail==TRANSLATE)&&retained_state==0x1500u;
     if(resumed_default)return advance_state0_tail(s,p);
     if(normal_default&&s->substate67_phase==0x6f&&tail==110)return default_deflect_forced45(s,p);
-    if((!r103_arena_boss(&enemy->entry)&&!normal_default)||p[0x2f7]||!enemy->b.canonical_rate)
+    if((!r103_arena_boss(&enemy->entry)&&!normal_default&&!resumed_default_root)||p[0x2f7]||!enemy->b.canonical_rate)
         return stop(s,0x23d7d0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
@@ -7536,9 +7539,14 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         s->substate67_stage=ended||(half(p+0x3ac)&0x10u)?DECIDE:ROTATE;
     }
     if(s->substate67_stage==DECIDE){
-        /* Only the verified normal forced45 early return is connected.
-         * Its other heat/dependency outcomes retain the old frontier. */
-        if(normal_default)return default_deflect_forced45(s,p);
+        /* The same matched rank1 default family uses the existing shared
+         * fallback when the first draw declines268068. Probe before writes. */
+        if(normal_default){
+            if(!default_deflect_forced45_fields(s,p))return stop(s,0x26ee40,GH_ACTOR_MOTION_UNSUPPORTED);
+            gh_game_mt probe=enemy->entry.b.init->random;uint32_t draw;
+            if(gh_game_mt_next_0030f348(&probe,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!(draw&3u))return default_deflect_forced45(s,p);
+        }
         if(heat_category(s)!=1||word(p+0x6ec))
             return stop(s,0x23e5e8,GH_ACTOR_MOTION_UNSUPPORTED);
         put_half(p+0x17ca,30);
@@ -7583,6 +7591,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
             }
         }
         enemy->entry.b.init->random=random;
+        if(normal_default)s->substate67_phase=0x6f;
         enemy_decision(p,0,selector,variant);
         s->substate67_stage=selector==0x15?ROTATE:5;
     }

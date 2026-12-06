@@ -107,3 +107,18 @@ HP or MT changes. The same tape reaches tick17,329, enemy HP57 after the
 original counter refund and Gene HP5. All14,820 shared Move samples match.
 The next frontier26EE40 belongs to the6F deflect decision's still bounded
 random/forced-recovery suffix; the rank1 pressure path was not changed.
+
+Matched23D7D0's rank1 default family takes the same shared fallback as the
+already implemented boss consumer when its first random word declines the
+forced268068 call. The next word and original270D00 height test select4B or15;
+only15 executes the original root rotation/translation. The native caller
+now remains authenticated after that state write and across paused tails.
+Focused motion tests cover forced45, two-draw15, grab4B and height rejection,
+20 unsupported profiles, and retries without repeated random/root updates.
+
+The unchanged tape reaches the requested tick19,000 with frontier zero and
+18,850 packet frames. All14,830 shared Move samples and13 startup sound waits
+match. Gene dies from an original attack at17,392; stamp11 retains57 HP and
+the doors remain closed. This establishes this source continuation, not a
+completed R100 exit route. Subsequent control variants retain separate input
+provenance and cannot be used as source-parity replays.
