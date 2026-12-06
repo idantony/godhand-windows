@@ -14,24 +14,25 @@
       "bc93c68": 5,
       "c2aabf6": 7,
       "c4520bc": 2,
-      "2714cca": 3
+      "2714cca": 3,
+      "9c09730": 3
     },
     "cpu_routes": {
       "r100_triangle": {
-        "source": "f09a114",
-        "matched_move_observations": 14733,
-        "last_move": 15367,
-        "terminal_tick": 17232,
-        "player_hp": 10,
-        "receiver_stamp": 10,
-        "frontier": "00306528",
-        "frame_complete": false,
+        "source": "9c09730",
+        "matched_move_observations": 15001,
+        "last_move": 15635,
+        "terminal_tick": 17500,
+        "player_hp": 0,
+        "frontier": "00000000",
+        "frame_complete": true,
         "card_created": false,
         "matched_sound_waits": 13,
-        "next_call": "Original CORE58:2B attack effect; original SEQ8 corpse Take and default deflect fallthrough already execute"
+        "next_call": "No native frontier through cap; Gene defeated naturally, room not cleared",
+        "player_zero_tick": 17458
       },
       "r101_first_key": {
-        "source": "f09a114",
+        "source": "9c09730",
         "matched_input_state_pairs": 16967,
         "counter_lethal_tick": 16716,
         "carrier_hp_before": 42,
@@ -48,7 +49,7 @@
         "player_state": 0
       },
       "r102_two_defeats": {
-        "source": "2714cca",
+        "source": "9c09730",
         "matched_input_state_pairs": 5758,
         "room_observation_rows": 2132,
         "first_registered_defeat_tick": 3628,
@@ -73,15 +74,15 @@
     "shared_mirror_actual_resource_vectors": 360,
     "shared_mirror_negative_vectors": 12,
     "campaign_complete": false,
-    "latest_integration_source": "b36bf58",
+    "latest_integration_source": "9c09730",
     "key_acquisition_inventory_verified": true,
     "complete_counter_exit_verified": true,
     "current_room_clearance_verified": false,
     "related_python_tool_tests_passed": 207,
-    "latest_windows_build_source": "2714cca",
+    "latest_windows_build_source": "9c09730",
     "full_native_and_latest_device_production_sources_identical": true,
     "build_source_identity_tool_tests_passed": 6,
-    "build_wrapper_tests_passed": 26,
+    "build_wrapper_tests_passed": 27,
     "historical_gpu_control": {
       "source_commit": "da0ea2067c34a2223a7980e4b919824895b38b7c",
       "input_state_pairs_each": 14760,
@@ -146,10 +147,14 @@
           159
         ],
         "hud_gold_before": 0,
-        "hud_gold_after": 300
+        "hud_gold_total_at_last_capture": 0,
+        "hud_award_indicator": 300,
+        "inventory_gold_after_separate_observation": 300
       }
     ],
-    "gpu_scope": "Actual bounded tail rendering; all recorded input/state fields match CPU. No full-route rendering, original pixel oracle, or overall visual-quality acceptance. Renderer error counters zero; physical sound polls differ but every required release is clear."
+    "gpu_scope": "Actual bounded tail rendering; all recorded input/state fields match CPU. No full-route rendering, original pixel oracle, or overall visual-quality acceptance. Renderer error counters zero; physical sound polls differ but every required release is clear.",
+    "latest_cpu_source_requires_separate_fx_focus": true,
+    "frontier_diagnostic_tests_passed": 8
   },
   "historical_sections_scope": "Other sections below retain their original source revisions and verification dates; consult current_milestone for this integration.",
   "verified_utc": "2026-12-03T04:17:08Z",

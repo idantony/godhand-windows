@@ -14,24 +14,29 @@ source; later changes concern tests and tooling. Direct finite CORE requests are
 independent of AI phase, while unsupported descriptor domains and malformed
 claimed SEQ origins keep their rejection checks.
 
-R100 `f09a114` reproduces14733 shared Move observations to17232/00306528.
+Later main/CPU `9c09730` adds typed canonical MD0 four/six-row attack effects,
+with three affected native checks,8 diagnostic tool tests and27 wrapper tests
+passing. That same CPU reproduces15001 R100 Move observations to17500/frontier0;
+Gene is defeated by original damage at17458, without clearing the room.
 R101 on that same CPU reproduces16967 complete input/state pairs: key1 at16799,
 Gene19, then original counter completion/player state0/frontier0. Separate
 `c2aabf6` actual D3D confirms all16967 pairs and980 scene Presents, with15686
 omitted middle ticks. The original playing resource survives enemy retirement;
 neither actor resurrection nor a replacement player animation is used.
 
-R102 `2714cca` reproduces5758 pairs and2132 bounded room observations. Original
+R102 on that same `9c09730` CPU reproduces5758 pairs and2132 room observations. Original
 count remains2/6 and the door closed; Gene has9HP. The original OM331 drop
 creates3E0, full roulette slots convert its pickup to300 gold at5755, and its
-instance leaves the complete roster at5758. Actual D3D matches all5758 pairs,
-659 scene Presents/4800 omitted ticks; captures show the HUD0->300. Renderer
+instance leaves the complete roster at5758. Separate `2714cca` D3D matches all5758 pairs,
+659 scene Presents/4800 omitted ticks; captures show the300-gold award indicator
+(the animated total still reads0G). Inventory0->300 is observed separately. Renderer
 errors are0. Both GPU runs separately count186 MC Presents and retain the
 recorded release waits; physical audio polls differ but required releases clear.
 These are bounded tail presentations, not full-route rendering or room clears.
 
 完整快照 `b36bf58` 的436项实际测试、1294步骤通过，20项可选检查未启用；1349份编译输入及
-1661份冻结文件未变。普通程序／CPU／设备版 `2714cca` 的生产源码相同。R101原钥匙入库后的
+1661份冻结文件未变。后续 `9c09730` 的普通程序与CPU已构建，三项攻击效果专项通过，
+同一CPU完成三条路线复验；R100到17500步无未实现调用停点，但玩家自然死亡。R101原钥匙入库后的
 反击已正常结束，16967步Gene19血、钥匙1、普通状态；实际D3D也复现完整记录。R102原掉落物
 已完成创建、满轮盘转300金币及名册回收，5758步Gene9血、房间2／6、门关闭，CPU和实际D3D
 均对齐。GPU中段省略绘制，不能据此认定全路线画面或通关；具体版本、计数及范围见[README](../README.md)。
@@ -40,8 +45,10 @@ The new read-only source/build/launch checker passes6 regression groups and
 validates the real native/main/CPU/device receipts, including legacy launches.
 The canonical build wrapper now exposes the existing `--keep-going` policy:
 independent test failures are collected while the final run still fails.
-Its26 existing tool tests pass. Test executable reuse remains an explicit
-opt-in; check the report's requested/enabled fields before attributing misses.
+The wrapper exposes explicit test executable reuse too;27 tool tests pass.
+Two runs of the same frozen source demonstrate compile reuse while the test
+still executes. A second snapshot still rebuilds because of root identity;
+cross-snapshot normalization is not implemented yet.
 
 ## Earlier default fall services / 较早倒地服务节点
 

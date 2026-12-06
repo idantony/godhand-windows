@@ -15,15 +15,15 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 This is an unfinished native source port. Snapshot `b36bf58` passes436
 actually executed default native tests /1,294 build-test steps;20 optional
-hardware/codec checks were unrequested. Main/CPU/device source `2714cca`
-has identical production source hashes; later differences are tests and tools.
+hardware/codec checks were unrequested. Later main/CPU `9c09730` adds shared
+typed MD0 attack effects and passes its three affected native checks.
 The recorded routes retain their exact executable revisions:
 
 | Route | Source | Verification | Endpoint |
 | --- | --- | --- | --- |
-| R100 New Game, Triangle | `f09a114` | 14,733 shared Move observations match | Tick17,232: original attack effect `00306528` is partial; Gene10 HP |
-| R101 first key | `f09a114` | All16,967 inputs and states match | Original award0→1 at16,799; counter finishes normally, Gene19 HP, player state0/frontier0 |
-| R102 Square/right-dodge route | `2714cca` | All5,758 inputs and states match | Original room count2/6; roulette pickup becomes300 gold at5,755; item leaves roster at5,758; Gene9 HP, door closed/frontier0 |
+| R100 New Game, Triangle | `9c09730` | 15,001 shared Move observations match | Tick17,500 cap/frontier0; Gene defeated naturally at17,458; room not cleared |
+| R101 first key | `9c09730` | All16,967 inputs and states match | Original award0→1 at16,799; counter finishes normally, Gene19 HP, player state0/frontier0 |
+| R102 Square/right-dodge route | `9c09730` | All5,758 inputs and states match | Original room count2/6; roulette pickup becomes300 gold at5,755; item leaves roster at5,758; Gene9 HP, door closed/frontier0 |
 
 Saved routes keep all three card files unchanged and match13/27 audio-release
 waits; New Game creates no card. Hosts clean up. The shared registered mirrored
@@ -39,14 +39,14 @@ resurrecting it or rebinding the player's original clip.
 Actual D3D tail replays separately match all16,967 R101 pairs (`c2aabf6`;
 980 scene Presents/15,686 omitted middle ticks) and5,758 R102 pairs (`2714cca`;
 659/4,800). Captures show the counter ending, ordinary standing and the R102
-HUD changing0→300 gold. Renderer error counters are zero. These bounded tails
+HUD displaying the300-gold award. Renderer error counters are zero. These bounded tails
 do not establish full-route rendering or overall visual quality. Physical audio
 polls differ from CPU observations, while every required release is clear.
 
 这是尚未完成的原生源码移植。快照 `b36bf58` 通过436项实际执行的默认原生测试、
-1,294个步骤，20项硬件／codec可选检查未启用。普通程序、CPU和设备版 `2714cca` 的生产源码
-哈希与该完整回归相同，后续差异只有测试和工具。各路线按上表保留实际程序版本：R100对齐
-14,733条Move，到17,232步原攻击效果调用，Gene10血；R101全部16,967步输入、状态一致，
+1,294个步骤，20项硬件／codec可选检查未启用。后续普通程序／CPU版 `9c09730` 接通共用MD0
+攻击效果，三项相关原生检查通过。同一CPU复验上表三条路线：R100对齐15,001条Move，运行至
+17,500步无未实现调用停点，玩家在17,458步自然死亡；R101全部16,967步输入、状态一致，
 16,799步原奖励使库存0→1把钥匙，反击动作随后正常结束，Gene19血并恢复普通状态。
 R102全部5,758步对齐，原房间仍2／6；满轮盘拾取物在5,755步转为300金币，5,758步离开名册，
 Gene9血、门关闭。本项目尚未通过完整关卡或连续通关验收。
@@ -57,7 +57,7 @@ Gene9血、门关闭。本项目尚未通过完整关卡或连续通关验收。
 与实际发声分别报告。反击动作的原资源现在可正确延续到借出角色退休之后，不复活角色或重绑动作。
 
 实际D3D尾段分别对齐R101的16,967步（`c2aabf6`，980帧实际呈现／15,686步中段未绘制）和
-R102的5,758步（`2714cca`，659帧／4,800步）。截图能看到反击结束、恢复站立和金币0→300，
+R102的5,758步（`2714cca`，659帧／4,800步）。截图能看到反击结束、恢复站立和300金币入账提示，
 渲染错误计数为零。尾段验证不能代表全路线绘制或整体画质；音频物理轮询与CPU有差异，
 所有必要的声音退场放行均确认清空。
 

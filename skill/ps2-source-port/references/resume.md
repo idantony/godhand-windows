@@ -43,12 +43,22 @@ and CORE phase changes are accepted independently, but specialized AE still
 requires its existing SEQ domain. Invalid claimed SEQ never falls back to direct.
 Main/CPU/device2714cca has identical src/ hashes to b36; later changes are tests
 and tools. Its actual R1025758 raw/state pairs match,659 scene Presents/4800
-omitted ticks/186 separate MC Presents. Captures5581/5606/5609 show HUD0->300;
+omitted ticks/186 separate MC Presents. Captures5581/5606/5609 show the300-gold
+award indicator; the animated total still reads0G. Actual inventory300 is a
+separate worker read-only observation, not the total shown in these captures.
 Gene9, count2/6, door closed/frontier0.13 waits and3 card hashes match;12 physical
 polls differ but the required release clears. Scope bounded real tail, not full
 rendering or audible playback. shared-native-orb-dec06/integration-acceptance.json.
 Rootf09 actual R10014733 Move records reach17232/306528/stamp10/dep200;
 same CPU matches16967 R101 inputs/states with key1/Gene19/normal state.
+Later clean root9c09730c3e9438093c3ff81a26bf5baa90e17b3b includes912f338
+typed MD0 effects and1131 wrapper reuse flags. Three affected native checks,
+8 frontier and27 wrapper tests pass. Main/CPU build; one EXE matches R10015001
+Move observations through15635/tick17500/frontier0 (real17458 Take37 kills
+Gene1->0), R10116967 raw/states/key1/Gene19 and R1025758/Gene9/count2/6.
+All13/27 waits, save hashes/no-card and cleanup pass. Acceptance:
+shared-md0-effects-dec06/integration-acceptance.json. GPU remainsC2/2714,
+not this later FX executable. Root9c full suite is not a new436-test run.
 The earlier full native snapshot is61ac9be:
 `shared-voice-rear-dec06/integration-acceptance.json`.436 actual native tests /
 1294 steps pass,20 hardware/codec checks unrequested;1654 authored files and
@@ -153,8 +163,16 @@ occur in one partial frame. Do not identify the receiver from PC alone.
   r101-navigation-readonly-dec06/REVIEW.json proposes the original two-part
   slope (-11,-40)->(-11,-50)->(-2,-50), then upper(12,-40); not yet driven.
 - `ordinary_lifecycle`: completed C2 actual GPU proof and navigation audit;
-  now owns an isolated reusable source/build/launch receipt checker, no gameplay
-  production edits. Optional3c416835 ITEM QA is not integrated; its evidence
+  delivered pure274238 c321581 (basee169512), not integrated yet. Final
+  d140-real-service-e169512-dec06/{REPORT.md,DELIVERY.json}, source5/native5
+  have3 actual tests/401steps,1662 unchanged authored files. True Hit phase0
+  HP13->10->D140 refund13/state69/MT5/BF1 and real35FC pause/resume match
+  full actor+MT. Selected C/Fiber/legacy-service three-way actor/MT/CORE7C PCM
+  checks also pass; legacy side is a selected slice, not old full20A178.
+  Original C/Fiber are not production. Live tape validation remains pending.
+  Do not double-run the D140 reset suffix.
+  The source/build identity checker is integrated e169512. Optional3c416835
+  ITEM QA is not integrated; its evidence
   proves handle875 drop16774/award16799,16800 mode1 still registered, not free.
 - `r100_zero_hp`: Move23D7D0/normal-default/268068 local region and the bounded
   native_frontier_summary.h observer. Current17231 has17B9=1,distance>4,
@@ -166,18 +184,26 @@ occur in one partial frame. Do not identify the receiver from PC alone.
   is root39628cd. Corpse SEQ8 d3be393 is root11bf634: Take draws&7 even saved
   HP0, then rank1 Give12 selects0701 and retains post-processing. Total Take
   includes stun/impact and later descriptor draws; never label total1MT.
+  Completed912f338/root8b4231e admits original MD0 effects2C/5A/2B/46 with
+  real resource/MD/SEQ ownership. A claimed typed ESP slot cannot fall back to
+  legacy after serial failure. Root9c verifies the final valid path above.
+  Next assignment is strict opt-in cross-cleanfreeze test EXE reuse; current
+  same-freeze reuse is proved, but cross-root default still rebuilds.
 - Dedicated God Hand chat `01a2331b-4639-7922-a8c9-1c0956a8a573`: delivered
  4e0fe575/rootc4520bc original26EB20 on R102 registered MD2/C20+C24/23A950.
-  Actual source4e0 reaches5730/30FE68, Gene9 and original room count2 before
-  the partial frame. It now owns OM331 selected3E0 factory eligibility there;
-  original handle210 and selected kind are observed, not successful creation.
+  OM331 factory7da5695 is root2714cca, now root9c independently proves5758
+  pickup/retirement. It owns original PL00 fall-pose123040 at stock5732;
+  the right-dodge branch avoids that hit but does not implement the missing call.
   Evidence r102-ground-pitch-c780607-dec06/HANDOFF.md. It also delivered
   bounded R102 room observation a73 (rootfe8), used by root's4417 two-defeat
   run. Original post-hit0d is root4ec1779, wall d919 roote49, reverse dc78 root90.
-- Root: public milestone compiled bc93, local CPU/GPU C2, full baseline61;
-  current full baselineb36 and CPU/device2714 acceptance are aggregated above.
-  r100 FX912f338 and original D140 pure-callee work await separate integration;
-  do not include their worker-only results in public route counts yet.
+- Root: public milestone compiled bc93; next cut is fullb36/latestCPU9c,
+  separately versioned GPU C2/2714. Current acceptance is aggregated above.
+  r101 owns new Damage20A4E8 amplified contact admission. Candidate02cc135
+  passes native but STILL fails real17436 guard; do not cherry-pick it yet.
+  Worker2714 replay confirms all17436 raw/state fields. It is gathering the
+  real owner/ledger/resource mismatch before changing the contract.
+  Ordinary D140 is separate.
 
 Keep source edits in isolated worktrees. Exchange minimal final commits,
 not whole experimental branches. Confirm final frozen source and executable
@@ -243,10 +269,12 @@ to collect independent failures once; compilation failures still stop and any
 failed test still fails the terminal report. Count actually executed tests.
 tools/verify-build-source.py authenticates a frozen snapshot, repeated native
 reports/Windows receipts and modern or legacy launch identities. It is read-only
-and has6 regression groups plus real C2/C452/2714 checks; it does not establish
-gameplay acceptance. Existing test EXE reuse defaults off and is not exposed by
-the current wrapper yet: inspect test_executable_reuse_policy before diagnosing
-cache misses. Its current fingerprint also binds the source root; authenticated
+and has6 regression groups plus real C2/C452/2714/9c checks; it does not establish
+gameplay acceptance. Existing test EXE reuse defaults off;1131/root9c wrapper
+exposes --reuse-test-executables. Same-source same{2,3} real checks record
+reused0/rebuilt1 then reused1/rebuilt0, with actual test execution in both.
+Inspect test_executable_reuse_policy before diagnosing misses. The current
+fingerprint still binds the source root; authenticated
 cross-snapshot reuse is an assigned optimization, not an implemented capability.
 
 `54d6c92` records native invocation/cwd/source hashes, compiled and pre-test
@@ -279,9 +307,12 @@ Do not fake sound success or double-run the caller suffix.
 
 ## Last public and hardware checkpoints
 
-Last public main is `ce4cf7b`; exact remote commit is
-ce4cf7b098919503d34fb0b65d9fa61fc39f5179. Local direct/resource patches
-are not part of that public execution checkpoint. Push only
+The public baseline before this stage was `ce4cf7b`, exact commit
+ce4cf7b098919503d34fb0b65d9fa61fc39f5179. The next cut retains compiled9c,
+fullb36 and separately versioned GPU C2/2714 above. The actual remote and
+shared-md0-effects-dec06/publication.json are authoritative after publication.
+Do not infer publication from a local commit or needlessly push a new resume.
+Push only
 a coherent verified milestone, then review critical path and give the user a
 subjective workload percentage in chat only. Keep the number in private review
 evidence; it is not matching coverage and may decrease after new work appears.
