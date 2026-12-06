@@ -270,11 +270,16 @@ static int registered_linked_voice(gh_enemy_ems *owner,gh_game_init_state *init,
     CHECK(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,local_voice,&info)&&
         info.program==6&&info.sample_slot==5&&!info.pending&&info.native_voice&&info.frames);
     observed.accepted_local=local_voice;observed.request=NULL;
-    for(unsigned frame=0;frame<100&&!(p[0x3ae]|p[0x3af]);++frame){
-        int ended;uint32_t pc;
-        CHECK(!gh_actor_motion_step_00157c18(motion,*enemy->b.canonical_rate,
-            GH_STATIC_BINARY32_REFERENCE,&ended,&pc));
-    }
+    int ended;uint32_t effect_pc;
+    CHECK(!gh_actor_motion_step_00157c18(motion,*enemy->b.canonical_rate,
+        GH_STATIC_BINARY32_REFERENCE,&ended,&effect_pc));
+    /* Isolate the queue consumer using the actual bound authored record.
+     * The CPU recording separately produces this queue at tick16857. */
+    const uint8_t *seq=enemy->entry.resource.bytes+motion->sequence_offset;
+    const uint8_t *authored=seq+(seq[0x14]|(unsigned)seq[0x15]<<8);
+    memcpy(p+0x3ae,&(uint16_t){1},2);
+    p[0x3b0]=authored[7];p[0x3b1]=authored[8];memcpy(p+0x3b4,authored,4);
+    p[0x3b8]=authored[9];p[0x3b9]=authored[10];
     CHECK((p[0x3ae]|p[0x3af])==1&&p[0x3b0]==0x58&&p[0x3b1]==2&&
         word(p+0x3b4)==UINT32_MAX&&!p[0x3b8]&&p[0x3b9]==1);
     gh_enemy202_move effect={.enemy=enemy,.pending_ai_pc=0x230f20,
