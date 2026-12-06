@@ -3796,10 +3796,26 @@ static gh_player_frame_status escape_grab_00117600(gh_game_player_frame *s)
     attacker->bytes[0x1650]==6;
  const int retired_pair=retired&&(b->work->room==0x100||b->work->room==0x102||b->work->room==0x103||
     gh_enemy_ems_retired_em27_escape(b->enemies,b->grab_attacker_handle,actor));
+ const gh_actor_model *short_model=!clip&&attacker?
+    gh_enemy_ems_default_short_grab_model(b->enemies,attacker):NULL;
+ const gh_enemy_entry *short_entry=short_model?short_model->enemy_entry:NULL;
+ gh_enemy_ems_live short_live={0};
+ const int canonical=short_entry&&b->grab_attacker_handle&&
+    !gh_enemy_ems_live_at(b->enemies,b->grab_attacker_handle,&short_live)&&
+    short_live.model==short_model&&short_live.actor==&short_entry->object&&
+    short_entry->b.work==b->work&&short_entry->b.init==b->init&&
+    b->grab_resource.bytes==short_entry->resource.bytes&&b->grab_resource.file_extent_known&&
+    b->grab_resource.file_extent==short_entry->resource.file_extent&&
+    b->grab_resource.size==short_entry->resource.size&&b->grab_resource.kind==short_entry->resource.kind&&
+    b->grab_resource.source.owner==short_entry->resource.source.owner&&
+    b->grab_resource.source.owner_identity==short_entry->resource.source.owner_identity&&
+    b->grab_resource.source.generation==short_entry->resource.source.generation;
  const int card=registered_r101_card_grab_attacker(b,attacker);
  const int unlinked=!clip&&b->enemies&&b->grab_attacker_handle&&
     gh_enemy_ems_unlinked_em27_escape(b->enemies,b->grab_attacker_handle,actor,attacker,&b->grab_resource);
- if(!actor->alias_f0||(!retired_pair&&!opening&&!west31&&!story&&!em27&&!card&&!clip&&!unlinked&&!r103_grab_attacker(b->work,attacker,0x200))){
+ if(!clip&&!unlinked&&b->enemies&&b->grab_attacker_handle&&borrowed&&
+    (opening||west31)&&!canonical)return fail(s,0x117600,GH_PLAYER_FRAME_UNSUPPORTED);
+ if(!actor->alias_f0||(!canonical&&!retired_pair&&!opening&&!west31&&!story&&!em27&&!card&&!clip&&!unlinked&&!r103_grab_attacker(b->work,attacker,0x200))){
 #ifdef GH_NATIVE_STARTUP_QA
   gh_enemy_ems_live live={0};
   const unsigned lookup=b->enemies&&b->grab_attacker_handle?

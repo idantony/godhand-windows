@@ -153,6 +153,23 @@ const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(
      object_word(view->bytes+0x564)==0x200?model:NULL;
 }
 
+const gh_actor_model *gh_enemy_ems_default_short_grab_model(
+ const gh_enemy_ems *owner,const gh_title_player_view *view)
+{
+ const gh_actor_model *model=gh_enemy_ems_unarmed_em00_take_model(owner,view);
+ if(!model||!gh_enemy_entry_model_is_default_counter(model))return NULL;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const gh_object_view *r=&entry->resource;const gh_actor_motion *motion=model->motion_owner;
+ gh_bundle_entry md;
+ return !entry->request.dependency_flags&&entry->initialize.model.occurrence==0&&
+    r->kind==0x202&&r->bytes&&r->file_extent_known&&r->file_extent>=0x540&&r->file_extent<=r->size&&
+    !gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",0,&md)&&md.bytes==model->script.bytes&&md.size==model->script.size&&
+    motion&&motion->b.model==model&&motion->b.work==entry->b.work&&
+    motion->b.resource==r->bytes&&motion->b.resource_bytes==r->file_extent&&
+    !motion->b.borrowed_resource_owner&&!motion->b.borrowed_resource_entry&&
+    !motion->b.borrowed_resource_pools&&!motion->b.borrowed_resource_handle?model:NULL;
+}
+
 static gh_scene_placement_status motion_error(gh_actor_motion_status status)
 {
     switch(status) {
@@ -882,8 +899,8 @@ gh_scene_placement_status gh_enemy_ems_handle_for_actor(const gh_enemy_ems *owne
 static int escape_page(const gh_enemy_ems *owner)
 {
  return owner&&owner->bindings&&owner->room&&owner->room->record&&
-    owner->room->record->room==0x101&&owner->bindings->actor.entry.work&&
-    owner->bindings->actor.entry.work->room==0x101&&!owner->running&&!owner->closing&&
+    owner->bindings->actor.entry.work&&
+    owner->room->record->room==owner->bindings->actor.entry.work->room&&!owner->running&&!owner->closing&&
     owner->page==owner->room->active&&valid_page(owner->room);
 }
 int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
@@ -898,17 +915,33 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
  const gh_enemy_request *r=&entry->request;
  const uint8_t *a=attacker->bytes,*row=owner->page+12+live.physical_row*24;
  const int card=gh_effect_registered_r101_em27_short_owner(live.model,attacker);
+ const int canonical=gh_enemy_ems_default_short_grab_model(owner,attacker)==live.model;
+ const gh_actor_motion *motion=live.model->motion_owner;
+ const gh_actor_motion_invocation *call=motion?&motion->original_call:NULL;
  const int same_source=owner->escape_source.player==player&&owner->escape_source.handle==handle&&
     owner->escape_source.registry_owner==entry&&owner->escape_source.page==owner->page&&
     owner->escape_source.row==live.physical_row;
  if(!a||attacker->size<=0x1650||attacker->original_vtable214!=0x4479c8||
     entry!=live.model->enemy_entry||entry->handle!=handle||entry->b.init!=owner->bindings->actor.entry.init||
     r->object_kind!=0x202||r->dependency_kind!=0x200||
-    (!card&&(r->appearance!=6||(r->entry_number!=30&&r->entry_number!=38)))||object_word(a+0x564)!=0x227||
+    (!canonical&&(owner->room->record->room!=0x101||(!card&&(r->appearance!=6||(r->entry_number!=30&&r->entry_number!=38)))))||
+    object_word(a+0x564)!=(canonical?0x200u:0x227u)||
     (a[0x640]|(unsigned)a[0x641]<<8)!=r->entry_number||a[0x1650]!=r->appearance||
     a[0x2f4]!=1||a[0x2f5]!=0x1d||a[0x2f7]!=1||(row[0x14]&&!same_source)||
     row[0x13]!=r->entry_number||row[0x10]!=r->appearance||row[0x11]!=0||row[0x12]!=2)
   return 0;
+ if(canonical&&(!motion->bound||!motion->complete||!motion->sequence_valid||
+    motion->motion.bytes!=entry->resource.bytes||motion->motion.size!=entry->resource.file_extent||
+    motion->motion.offset!=object_word(entry->resource.bytes+0x518)||
+    motion->sequence_offset!=object_word(entry->resource.bytes+0x51c)||
+    motion->start_frame_bits||motion->blend_frames||motion->flags||
+    !call->complete||call->model!=live.model||call->work!=entry->b.work||
+    call->resource!=entry->resource.bytes||call->resource_bytes!=entry->resource.file_extent||
+    call->motion_offset!=motion->motion.offset||call->candidate_offset!=motion->sequence_offset||
+    call->start_frame_bits||call->blend_frames||call->flags||!call->release_previous||
+    (int16_t)(object_word(a+0x568)&0xffffu)>=1||!(object_word(a+0x3ac)&0x10u)||
+    !((player->bytes[0x2f4]==1&&player->bytes[0x2f5]==0xa)||
+      (same_source&&!player->bytes[0x2f4]&&player->bytes[0x2f5]==0x39))))return 0;
  if(owner->escape_source.player&&(owner->escape_source.player!=player||
     (player->bytes[0x2f4]==0&&player->bytes[0x2f5]==0x39&&owner->escape_source.handle!=handle)))return 0;
  owner->escape_source.player=player;

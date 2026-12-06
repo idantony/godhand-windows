@@ -75,6 +75,8 @@ typedef struct {
 const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Same published typed EMS lifetime contract, independent of mutable AI rows. */
 const gh_actor_model *gh_enemy_ems_unarmed_take_model(const gh_enemy_ems *,const gh_title_player_view *);
+/* Canonical own-resource MD0 short-grab capability, independent of AI/home. */
+const gh_actor_model *gh_enemy_ems_default_short_grab_model(const gh_enemy_ems *,const gh_title_player_view *);
 const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* R103's entered EM00 rows, authenticated through the same canonical factory. */
 const gh_actor_model *gh_enemy_ems_r103_em00_take_model(const gh_enemy_ems *,const gh_title_player_view *);
