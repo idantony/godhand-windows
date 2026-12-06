@@ -4,6 +4,7 @@
 #include "game_effect_create.h"
 #include "game_enemy_factory.h"
 #include "game_enemy_model.h"
+#include "game_enemy_move.h"
 #include "disc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -106,7 +107,72 @@ static void em02_call(const gh_bundle *room,const uint8_t *data,size_t n,const u
  }
   puts("PASS real EM02 MD1 rows628/630/5C0/370/378/380/388 mirror0+1: old SEQ and4 real58:2D EST stop requests, unavailable C1 release retries once, C0 retainsEST control, zero-blend/recoil/landing3/death5 retainmirror2,18+20+4x22 rejects, unchanged HP/MT");
 }
-int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,n,cn,emn;uint8_t*r=load(d,"st1/r100.dat",&rn),*data=load(d,"pl/pl00.dat",&n),*core=load(d,"etc/core.dat",&cn);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en),*em=load(d,"em/em02.dat",&emn);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));gh_disc_close(d);
+static void em03_approach_release(gh_disc *disc,const uint8_t *elf,size_t en,
+ const uint8_t *core,size_t cn)
+{
+ size_t rn,n;uint8_t *room_data=load(disc,"st1/r104.dat",&rn),*data=load(disc,"em/em03.dat",&n);
+ gh_bundle room;gh_heap *heap;gh_room_pools pools={0};
+ C(!gh_bundle_open(room_data,rn,&room)&&!gh_heap_create(32*1024*1024,&heap)&&
+   !gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
+ gh_stage_slots gs={0},rs={0};gh_game_objects *global,*objects;int added;
+ C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&objects)&&
+   !gh_stage_slots_reset(&gs,heap)&&!gh_stage_slots_reset(&rs,heap)&&
+   !gh_game_objects_add_pinned_001fece0(objects,0x203,data,n,&added)&&added&&
+   !gh_game_objects_set_file_extent(objects,0x203,data,n));
+ gh_game_init_state *init=calloc(1,sizeof(*init));gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));C(init&&enemy);
+ gh_game_init_state_initialize(init);C(!gh_game_enemy_reset_00290230(init));
+ gh_boot_work work={.room=0x104,.canonical_rate574=1};float rate=1;uint32_t fog=0;
+ wr((uint8_t *)&work+0x5e4,0x20000000);wr((uint8_t *)&work+0x55c,0x3f800000);
+ uint8_t saved[GH_CORE_SAVE_BYTES]={0},scenario=0,serial=255;
+ gh_enemy_entry_bindings eb={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,
+   .work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save={saved,sizeof(saved)},
+   .scenario14=&scenario,.factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE};
+ gh_game_effects *effects=calloc(1,sizeof(*effects));uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ C(effects&&esp&&emit&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,cn,&room));
+ eb.effects=effects;
+ const gh_enemy_request request={.object_kind=0x203,.dependency_kind=0x250,.flags=0x80000};int original;
+ gh_actor_model_status created=gh_enemy_entry_002905d0(&enemy->entry,&eb,&request,0,0,&original);
+ C((created==GH_ACTOR_MODEL_OK||created==GH_ACTOR_MODEL_UNSUPPORTED)&&enemy->entry.published);
+ gh_actor_model *model=&enemy->entry.initialize.model.model;C(gh_enemy_entry_model_is_registered(model));
+ gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,en));
+ bridge observer={.effects={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060,
+   .actor_match=gh_effect_create_actor_match,.context=effects}};
+ gh_actor_motion *motion=&enemy->motion.motion;
+ gh_actor_motion_bindings b={.model=model,.resource=data,.resource_bytes=n,.work=&work,.ik_globals=&ik,
+   .effect=release_effect,.context=&observer};
+ enemy->b.entry=eb;enemy->b.canonical_rate=&rate;enemy->stage=13;
+ uint8_t player_data[GH_TITLE_PLAYER_BYTES];gh_title_player_view player;
+ C(!gh_title_player_construct_00107e40(player_data,sizeof(player_data),&player));
+ for(unsigned phase=0;phase<=4;phase+=2){
+  uint8_t *p=model->root.bytes;wr(p+0x2f4,(phase<<16)|0x0b00u);wr(p+0x5a8,0x3f800000);
+  p[0x17c3]=0;p[0x570]=p[0x571]=255;
+  memset(motion,0,sizeof(*motion));
+  C(!gh_actor_motion_begin_002a8578(motion,&b,rd(data+0x1934),rd(data+0x1938),0));
+  /* A real pending kind0 release, using the existing effect consumer. */
+  p[0x570]=p[0x571]=0;wr(p+0x574,2);observer.block0=1;
+  const unsigned completed=observer.completed;
+  const uint32_t hp=rd(p+0x548);
+  gh_game_mt_seed_0030f2b0(&init->random,123);const gh_game_mt before=init->random;
+  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x215d40,.substate67_stage=170,.substate67_phase=(uint8_t)phase};
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player,elf,en);
+  C(status&&move.frontier==0x306200&&move.substate67_motion.release_previous&&
+    !move.substate67_motion.complete&&motion->motion.offset==rd(data+0x1934)&&
+    !memcmp(&before,&init->random,sizeof(before)));
+  status=gh_enemy202_move_00208be0(&move,enemy,&player,elf,en);
+  fprintf(stderr,"EM03 approach phase%u status%u pc%08X stage%u release%u completed%u\n",
+    phase,(unsigned)status,move.frontier,move.substate67_stage,move.substate67_motion.release_previous,observer.completed-completed);
+  C(move.substate67_motion.complete&&motion->original_call.complete&&motion->original_call.release_previous&&
+    motion->motion.offset==rd(data+0x1934+phase*4)&&motion->sequence_offset==rd(data+0x1938+phase*4)&&
+    observer.completed>completed&&p[0x570]==255&&p[0x571]==255&&rd(p+0x548)==hp);
+ }
+ C(!gh_enemy_entry_abort_prefix(&enemy->entry));
+ gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
+ C(!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));
+ free(init);free(enemy);free(effects);free(esp);free(emit);free(data);free(room_data);
+ puts("PASS registered R104 EM03 approach three original C1 rows and real oldSEQ/pending release consumer retry");
+}
+
+int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,n,cn,emn;uint8_t*r=load(d,"st1/r100.dat",&rn),*data=load(d,"pl/pl00.dat",&n),*core=load(d,"etc/core.dat",&cn);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en),*em=load(d,"em/em02.dat",&emn);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));em03_approach_release(d,elf,en,core,cn);gh_disc_close(d);
  gh_bundle room,bundle;gh_bundle_entry md,texture;C(!gh_bundle_open(r,rn,&room)&&!gh_bundle_open(data,n,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&texture));em02_call(&room,em,emn,core,cn,elf,en);free(em);gh_heap*heap;C(!gh_heap_create(16*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view view;C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&view));gh_boot_work work={0};gh_actor_model model={0};int original;C(gh_actor_model_initialize_00149738(&model,&view,&work,&pools,&md,&texture,0,0,GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready);
  gh_game_effects*effects=calloc(1,sizeof(*effects));uint8_t*a=calloc(1,0x100180),*b=calloc(1,0x26060);C(a&&b&&effects&&!gh_game_effects_initialize_00305a68(effects,a,0x100180,b,0x26060,core,cn,&room));bridge observer={.effects={.effects=effects,.esp=a,.esp_bytes=0x100180,.emitters=b,.emitter_bytes=0x26060}};gh_motion_ik_globals globals={0};C(!gh_motion_ik_globals_from_elf(&globals,elf,en));gh_actor_motion current={0};gh_actor_motion_bindings bindings={.model=&model,.resource=data,.resource_bytes=n,.work=&work,.effect=release_effect,.context=&observer,.ik_globals=&globals};size_t motion=rd(data+0x28),seq=rd(data+0x2c);
  C(!gh_actor_motion_begin_002a8578(&current,&bindings,motion,motion,0)&&current.complete&&!current.sequence_valid&&observer.completed==1); /* cold570kind0 realcold306200 scan */

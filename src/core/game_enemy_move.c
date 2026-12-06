@@ -4942,7 +4942,8 @@ static gh_actor_motion_status advance_em03_approach_00215d40(gh_enemy202_move *s
                 return stop(s,0x215d40,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),
-                0,10,p[0x17c3]?2:0,0);
+                /* 215DD4/215E78/21600C pass raw t1=0: release the old SEQ. */
+                0,10,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
