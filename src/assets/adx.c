@@ -54,14 +54,15 @@ static int32_t shift12(int64_t n){return n>=0?(int32_t)(n/4096):-(int32_t)((-n+4
 static void reset(gh_adx_decoder*d){unsigned c;d->position=0;d->loaded_block=UINT32_MAX;d->xor_value=d->key.start;for(c=0;c<2;c++){d->history[c][0]=d->info.initial_history[c][0];d->history[c][1]=d->info.initial_history[c][1];}}
 gh_adx_error gh_adx_open(const void*data,size_t size,const gh_adx_key*key,gh_adx_decoder**out){
  const uint8_t*b=data;gh_adx_decoder*d;uint32_t offset,samples;size_t blocks,i,block_bytes;
- uint16_t x;unsigned valid=0,c,channels;int compact;
+ uint16_t x;unsigned valid=0,c,channels;uint32_t rate;int compact;
  if(!b||!key||!out)return GH_ADX_ARGUMENT;*out=NULL;
  if(size<40||be16(b)!=0x8000)return GH_ADX_FORMAT;
  offset=(uint32_t)be16(b+2)+4;compact=offset==0x28;
  if(!compact&&size<64)return GH_ADX_FORMAT;
- channels=b[7];
+ channels=b[7];rate=be32(b+8);
  if(b[4]!=3||b[5]!=18||b[6]!=4||(channels!=2&&!(channels==1&&compact))||
-    be32(b+8)!=48000||be16(b+16)!=500||be16(b+18)!=0x0408)return GH_ADX_UNSUPPORTED;
+    (rate!=48000&&!(rate==24000&&compact&&channels==2))||
+    be16(b+16)!=500||be16(b+18)!=0x0408)return GH_ADX_UNSUPPORTED;
  block_bytes=18u*channels;
  samples=be32(b+12);
  if(!samples||samples>INT32_MAX||(!compact&&offset<62)||offset>size||memcmp(b+offset-6,"(c)CRI",6))return GH_ADX_FORMAT;
@@ -82,11 +83,11 @@ gh_adx_error gh_adx_open(const void*data,size_t size,const gh_adx_key*key,gh_adx
    (uint64_t)offset+((uint64_t)be32(b+48)+31)/32*36!=be32(b+52)))return GH_ADX_FORMAT;
  }
  d=calloc(1,sizeof(*d));if(!d)return GH_ADX_MEMORY;
- d->bytes=b;d->size=size;d->key=*key;d->info.sample_rate=48000;d->info.channels=(uint8_t)channels;
+ d->bytes=b;d->size=size;d->key=*key;d->info.sample_rate=rate;d->info.channels=(uint8_t)channels;
  d->info.sample_count=samples;d->info.data_offset=offset;
  if(!compact){d->info.loop_enabled=(uint8_t)be32(b+36);d->info.loop_start=be32(b+40);d->info.loop_end=be32(b+48);}
  /* Same documented ADX high-pass coefficients; truncate toward zero. */
- {float z=cosf((float)(6.28318530717958647692*500.0/48000.0));float a=(float)(1.4142135623730951-z),v=(float)(1.4142135623730951-1.0);float t=(a-sqrtf((a+v)*(a-v)))/v;
+ {float z=cosf((float)(6.28318530717958647692*500.0/(double)rate));float a=(float)(1.4142135623730951-z),v=(float)(1.4142135623730951-1.0);float t=(a-sqrtf((a+v)*(a-v)))/v;
  d->info.coefficient[0]=(int16_t)(t*8192);d->info.coefficient[1]=(int16_t)(t*t*-4096);}
  for(c=0;c<channels;c++){d->info.initial_history[c][0]=(int16_t)be16(b+24+c*4);d->info.initial_history[c][1]=(int16_t)be16(b+26+c*4);}
  reset(d);*out=d;return GH_ADX_OK;

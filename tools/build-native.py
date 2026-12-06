@@ -485,6 +485,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("adx", "tests/assets/test_adx.c", "adx-reference"),
         ("adx-compact", "tests/assets/test_adx_compact.c", "event-adx-reference"),
         ("adx-mono", "tests/assets/test_adx_mono.c", "iso"),
+        ("adx-core-stereo", "tests/assets/test_adx_core_stereo.c", "iso"),
         ("se-adx-sequence", "tests/core/test_se_adx_sequence.c", "iso"),
         ("adx-stream", "tests/platform/test_adx_stream.c", "iso"),
         ("sound-scene-tick", "tests/core/test_sound_scene_tick.c", "iso"),
