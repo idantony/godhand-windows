@@ -1,3 +1,4 @@
+#include "frame_state.h"
 #include "game_object_sound.h"
 #include "game_camera.h"
 #include "game_camera_projection.h"
@@ -1080,6 +1081,91 @@ static gh_actor_motion_status release_stamp19_fixture(void *p,const gh_enemy_act
         handle,fixture->voices,&removed,frontier);
     fixture->removed+=(unsigned)removed;
     return status;
+}
+
+/* Shared halfword reader is defined later in this large fixture file. */
+static unsigned death_half(const uint8_t *p);
+typedef struct {const gh_enemy_actor *owner;unsigned calls;uint16_t kind;int accept;} registered_drop_probe;
+static gh_actor_motion_status registered_drop_pause(void *opaque,gh_om_box_item_drop *drop,
+ const gh_enemy_actor *owner,uint16_t kind,uint32_t *frontier)
+{
+ registered_drop_probe *probe=opaque;
+ CHECK(owner==probe->owner&&kind==0x3e2&&drop->selected_kind==kind);
+ ++probe->calls;probe->kind=kind;
+ if(!probe->accept){*frontier=0x30fa98;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ drop->stage=6;return GH_ACTOR_MOTION_OK;
+}
+
+/* Component initialization on a real registered actor. This is not a replay
+ * input or a real child-factory success claim: the typed callback is a probe. */
+static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
+ const gh_title_player_view *player,const void *elf,size_t elf_size,const gh_room_state *room)
+{
+ gh_actor_model *model=&enemy->entry.initialize.model.model;
+ CHECK(gh_enemy_entry_model_is_default_counter(model)&&enemy->motion.motion.b.model==model);
+ gh_game_init_state *init=enemy->entry.b.init;
+ const gh_core_save_view save=enemy->entry.b.save;
+ uint8_t *actor=enemy->entry.object.view.bytes;
+ uint8_t *saved_actor=malloc(enemy->entry.object.view.size),*saved_room=malloc(room->size),
+  *saved_save=malloc(save.size);gh_game_init_state *saved_init=malloc(sizeof(*init));
+ CHECK(saved_actor&&saved_room&&saved_save&&saved_init);
+ memcpy(saved_actor,actor,enemy->entry.object.view.size);memcpy(saved_room,room->active,room->size);
+ memcpy(saved_save,save.bytes,save.size);*saved_init=*init;
+ uint8_t *row=NULL;for(unsigned i=0;i<room->active[8];++i)
+  if(room->active[12+i*24+0x13]==death_half(actor+0x640))row=room->active+12+i*24;
+ CHECK(row&&row[0x14]==0);
+ memcpy(actor+0x2f4,&(uint32_t){0x0202},4);memset(actor+0x54a,0,2);
+ memcpy(actor+0x560,&(uint32_t){0xffff},4);memcpy(actor+0x16d4,&(uint32_t){0},4);
+ /* Stop after successful drop and original death registration, before root
+  * motion or real retirement can mutate the surrounding fixture. */
+ memcpy(actor+0x6f4,&(uint32_t){1},4);
+ memcpy(init->enemies+0x534,&(uint32_t){10},4);memset(init->enemies+0x5a8,0,4);
+ init->continue_count=0;save.bytes[0x1f]=2;
+ gh_game_mt expected;unsigned seed;
+ for(seed=0;seed<10000;++seed){uint32_t draw,bits;float choice,finish;
+  gh_game_mt_seed_0030f2b0(&expected,seed);
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)); /* pity */
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));bits=gh_frame_unit_bits_0030f518_word(draw);memcpy(&choice,&bits,4);
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));bits=gh_frame_unit_bits_0030f518_word(draw);memcpy(&finish,&bits,4);
+  if(choice>=.85f&&choice<.9f&&finish<.75f)break;
+ }
+ CHECK(seed<10000);gh_game_mt_seed_0030f2b0(&init->random,seed);
+ registered_drop_probe probe={.owner=enemy};
+ gh_enemy202_move move={.stage=8,.death_phase=1,.pending_ai_pc=0x25f1f0,.death_fade_phase=4,
+  .death_item_spawn=registered_drop_pause,.death_item_context=&probe};
+ CHECK(!gh_enemy202_move_bind_room_state(&move,room));
+ gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
+ if(status!=GH_ACTOR_MOTION_UNSUPPORTED||move.frontier!=0x30fa98)
+  fprintf(stderr,"registered parent drop status%d pc%08X phase%u calls%u\n",status,move.frontier,move.death_fade_phase,probe.calls);
+ CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x30fa98&&probe.calls==1&&
+  move.death_item==0x3e2&&move.death_drop.selected_kind==0x3e2&&move.death_fade_phase==13&&
+  !row[0x14]&&!word(init->enemies+0x534)&&!memcmp(&expected,&init->random,sizeof(expected))&&
+  !memcmp(saved_save+0x8c,save.bytes+0x8c,10)&&!memcmp(saved_save+0xbac,save.bytes+0xbac,10));
+ CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+  move.frontier==0x30fa98&&probe.calls==2&&move.death_item==probe.kind&&
+  move.death_drop.selected_kind==probe.kind&&!row[0x14]&&!memcmp(&expected,&init->random,sizeof(expected)));
+ probe.accept=1;
+ CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+  move.frontier==0x1cf4a8&&probe.calls==3&&row[0x14]==1&&move.death_drop.stage==6&&
+  !memcmp(&expected,&init->random,sizeof(expected)));
+ unsigned local_changes=0,total_changes=0;
+ for(unsigned i=0;i<5;++i){
+  const uint16_t before_local=death_half(saved_save+0x8c+2*i),after_local=death_half(save.bytes+0x8c+2*i);
+  const uint16_t before_total=death_half(saved_save+0xbac+2*i),after_total=death_half(save.bytes+0xbac+2*i);
+  CHECK(after_local==before_local||after_local==(uint16_t)(before_local+1));
+  CHECK(after_total==before_total||after_total==(uint16_t)(before_total+1));
+  local_changes+=after_local!=before_local;total_changes+=after_total!=before_total;
+ }
+ CHECK(local_changes==1&&total_changes==1);
+ uint8_t counted_local[10],counted_total[10];memcpy(counted_local,save.bytes+0x8c,10);memcpy(counted_total,save.bytes+0xbac,10);
+ CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+  move.frontier==0x1cf4a8&&probe.calls==3&&row[0x14]==1&&
+  !memcmp(counted_local,save.bytes+0x8c,10)&&!memcmp(counted_total,save.bytes+0xbac,10)&&!memcmp(&expected,&init->random,sizeof(expected)));
+ memcpy(actor,saved_actor,enemy->entry.object.view.size);memcpy(room->active,saved_room,room->size);
+ memcpy(save.bytes,saved_save,save.size);*init=*saved_init;
+ free(saved_actor);free(saved_room);free(saved_save);free(saved_init);
+ puts("PASS registered ordinary parent 25F1F0 pity/fallback/typed callback: retained kind3E2/full MT across two pauses, death registration only after success and idempotent held-owner frontier");
+ return 0;
 }
 
 static gh_actor_motion_status record_stamp19_attack_sound(void *context,
@@ -7835,6 +7921,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             uint32_t retiring_handle=0;
             CHECK(!gh_enemy_ems_handle_for_actor(owner,&near->entry.object,&retiring_handle)&&retiring_handle);
             const uint32_t prior_count=word(init->enemies+0x508);
+            CHECK(!check_registered_parent_drop_retry(near,&player.view,elf,elf_size,room));
             const unsigned prior_pity=word(init->enemies+0x534);
             gh_game_mt predicted=init->random;
             uint32_t first_draw,second_draw;

@@ -17407,6 +17407,21 @@ enum {
     DEATH_DROP_DEVIL_COUNTED = 17,
 };
 
+/* 273D30's ordinary mode-one call uses the dying actor's F0 alias. Its
+ * released clip is no longer a source of either the position or the item. */
+static int registered_default_drop_owner(const gh_enemy202_move *s)
+{
+    if(!s->enemy||s->runtime.entry!=&s->enemy->entry||
+       s->runtime.motion!=&s->enemy->motion.motion)return 0;
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_title_player_view *actor=&entry->object.view;
+    const gh_actor_model *model=&entry->initialize.model.model;
+    return gh_enemy_entry_model_is_default_counter(model)&&s->runtime.motion->b.model==model&&
+        actor->alias_f0&&half(actor->bytes+0x2f4)==0x0202&&!actor->bytes[0x2f6]&&
+        !actor->bytes[0x2f7]&&!half(actor->bytes+0x54a)&&word(actor->bytes+0x560)==0xffff&&
+        (word(actor->bytes+0x16d4)&0x101002u)==2u;
+}
+
 /* 292650 chooses the original item after the pity threshold succeeds. */
 static gh_actor_motion_status fallback_death_item_00292650(gh_enemy202_move *s)
 {
@@ -17456,6 +17471,7 @@ static gh_actor_motion_status finish_death_item_00292804(gh_enemy202_move *s,uns
         kind=(draw&1u)?0x3c1:0x3c8;
     }
     s->death_item=(uint16_t)kind;
+    s->death_drop.selected_kind=(uint16_t)kind;
     s->death_fade_phase=DEATH_DROP_FALLBACK_SPAWN;
     return GH_ACTOR_MOTION_OK;
 }
@@ -17466,6 +17482,23 @@ static int r100_opening_death_drop(const gh_boot_work *work,const uint8_t *actor
     const uint32_t dependency=word(actor+0x564);
     return work->room==0x100&&!actor[0x1650]&&
         ((stamp==19&&dependency==0x203)||(stamp==20&&dependency==0x200));
+}
+
+static int fallback_drop_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(registered_default_drop_owner(s))return 1;
+    const gh_enemy_entry *entry=&s->enemy->entry;
+    const int arena=r103_arena_em00(entry)||r103_arena_em03(entry)||r103_arena_em0a(entry);
+    const gh_boot_work *work=s->enemy->b.entry.work;
+    const int opening=r100_opening_death_drop(work,p);
+    const int west=r100_at2_formation(work,p)||r100_at2_enemy(work,p)||opening;
+    const int side=r101_arena_airborne(s->enemy)&&
+        ((word(p+0x564)==0x200&&half(p+0x640)==0x16)||
+         (word(p+0x564)==0x203&&half(p+0x640)==0x20));
+    const int grenade=r101_arena_em0f(s->enemy)&&!positive_hp(p)&&word(p+0x17b4)==50;
+    const int east=r102_em03_stamp8(work,p)&&gh_enemy_entry_model_is_registered(&entry->initialize.model.model);
+    return arena||west||side||grenade||east||r102_em00_stamp3(work,p)||
+        registered_r102_area11_stun_owner(s,p)||r101_arena_em27(work,p);
 }
 
 /* Keep the original RNG choice while the item factory works through its
@@ -17521,18 +17554,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
             s->death_fade_phase=DEATH_DROP_CURRENCY_DRAW;
         }else{
             put(init->enemies+0x534,0);
-            const gh_enemy_entry *entry=&s->enemy->entry;
-            const int arena=r103_arena_em00(entry)||r103_arena_em03(entry)||r103_arena_em0a(entry);
-            const gh_boot_work *work=s->enemy->b.entry.work;
-            const int opening=r100_opening_death_drop(work,p);
-            const int west=r100_at2_formation(work,p)||r100_at2_enemy(work,p)||opening;
-            const int side=r101_arena_airborne(s->enemy)&&
-                ((word(p+0x564)==0x200&&half(p+0x640)==0x16)||
-                 (word(p+0x564)==0x203&&half(p+0x640)==0x20));
-            const int grenade=r101_arena_em0f(s->enemy)&&!positive_hp(p)&&word(p+0x17b4)==50;
-            const int east=r102_em03_stamp8(work,p)&&gh_enemy_entry_model_is_registered(&entry->initialize.model.model);
-            s->death_fade_phase=(arena||west||side||grenade||east||r102_em00_stamp3(work,p)||registered_r102_area11_stun_owner(s,p))?
-                DEATH_DROP_FALLBACK_DRAW:DEATH_DROP_CURRENCY;
+            s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
         }
     }
     if(s->death_fade_phase==DEATH_DROP_CURRENCY_DRAW){
@@ -17543,6 +17565,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
         else{s->death_item=0x3c4;s->death_fade_phase=DEATH_DROP_CURRENCY;}
     }
     if(s->death_fade_phase==DEATH_DROP_FALLBACK_DRAW){
+        if(!fallback_drop_owner(s,p))return stop(s,0x292650,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_actor_motion_status status=fallback_death_item_00292650(s);
         if(status)return status;
         s->death_fade_phase=DEATH_DROP_FALLBACK_NEARBY;
@@ -17550,7 +17573,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
     if(s->death_fade_phase==DEATH_DROP_FALLBACK_NEARBY){
         unsigned kind=s->death_item;
         if(kind==0x3df){
-            if(!r102_em00_stamp3(s->enemy->b.entry.work,p)&&
+            if(!registered_default_drop_owner(s)&&!r102_em00_stamp3(s->enemy->b.entry.work,p)&&
                !r101_arena_em27(s->enemy->b.entry.work,p))
                 return stop(s,0x291010,GH_ACTOR_MOTION_UNSUPPORTED);
             float origin[3];
@@ -17579,7 +17602,9 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
         if(!s->death_item)return stop(s,0x31d000,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_boot_work *work=s->enemy->entry.b.work;
         const int opening=r100_opening_death_drop(work,p);
-        if(!authored&&!r102_em00_stamp3(work,p)&&
+        const int registered_fallback=s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN&&
+            registered_default_drop_owner(s);
+        if(!authored&&!registered_fallback&&!r102_em00_stamp3(work,p)&&
            !(s->death_item==0x3c1&&registered_r102_area11_stun_owner(s,p))&&
            s->death_item!=0x3c4&&s->death_item!=0x3d0&&!(opening&&(s->death_item==0x3e0||s->death_item==0x3e1))&&
            !(r101_arena_em27(s->enemy->b.entry.work,p)&&(s->death_item==0x3c3||s->death_item==0x3df||
@@ -17595,7 +17620,6 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
         gh_actor_motion_status status=s->death_item_spawn(s->death_item_context,&s->death_drop,
             s->enemy,s->death_item,&pc);
         if(status)return stop(s,pc?pc:0x30fa98,status);
-        if(s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN)put(init->enemies+0x5a8,s->death_item);
         s->death_fade_phase=DEATH_DROP_COMPLETE;
     }
     return GH_ACTOR_MOTION_OK;

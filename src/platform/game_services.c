@@ -8048,7 +8048,12 @@ static gh_object_step_status om_spawn_dropped_item_002923e8(gh_game_services *s,
   }
   if(reset_pity)memset(s->b.init->enemies+0x534,0,4);
   if(drop->selected_kind)w32(s->b.init->enemies+0x5a8,kind);
-  if(!item){drop->stage=4;*frontier=0x31d000;return GH_OBJSTEP_UNSUPPORTED;}
+  if(!item){
+   /* 29299C returns NULL after 2929A0 stored the last lottery item.
+    * There is no object to initialize, position, sound or retire. */
+   if(drop->selected_kind==kind){drop->stage=6;return GH_OBJSTEP_OK;}
+   drop->stage=4;*frontier=0x31d000;return GH_OBJSTEP_UNSUPPORTED;
+  }
   drop->stage=1;
  }
  if(drop->stage==1){
@@ -8221,6 +8226,15 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
  const gh_enemy_entry *entry=&enemy->entry;
  if(entry->b.work!=s->b.work||entry->b.init!=s->b.init||entry->b.pools!=s->om_factory.bindings.pools||
     !entry->object.view.bytes)return 0;
+ gh_enemy_ems_live live={0};
+ if(gh_enemy_ems_live_at(s->enemies,entry->handle,&live)||live.enemy202!=enemy||
+    live.actor!=&entry->object||!live.move202||live.move202->enemy!=enemy||
+    &live.move202->death_drop!=drop||live.move202->death_item!=kind||
+    !gh_enemy_entry_model_is_registered(live.model))return 0;
+ /* The suspended move owns this exact selected item and its pending
+  * factory call; the OM factory authenticates the requested resource. */
+ if(drop->selected_kind&&drop->selected_kind==kind&&gh_enemy_entry_model_is_default_counter(live.model))
+  return 1;
  const unsigned dependency=entry->request.dependency_kind;
  const int arena_orb=kind==0x3e0&&gh_enemy204_is_r103_entry(&entry->request,s->b.work->room);
  if(!arena_orb){
@@ -8232,11 +8246,7 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
  if(dependency!=0x200&&!registered17&&!(dependency==0x203&&entry->request.entry_number==8&&
     !entry->request.appearance&&!entry->request.flags&&!entry->request.dependency_flags))return 0;
  }
- gh_enemy_ems_live live={0};
- return !gh_enemy_ems_live_at(s->enemies,entry->handle,&live)&&live.enemy202==enemy&&
-    live.actor==&entry->object&&live.move202&&live.move202->enemy==enemy&&
-    &live.move202->death_drop==drop&&live.move202->death_item==kind&&
-    gh_enemy_entry_model_is_registered(live.model)&&u32(live.model->root.bytes+0x564)==dependency;
+ return u32(live.model->root.bytes+0x564)==dependency;
 }
 
 static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_item_drop *drop,
@@ -8279,7 +8289,7 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
  if(!source->alias_f0||source->bytes[0x2f4]!=2||source->bytes[0x2f5]!=2){
   *frontier=0x2929a8;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
- const gh_object_step_status status=om_spawn_dropped_item_002923e8(s,drop,source,kind,!boss_drop&&!key_drop&&!wave4_loot,frontier);
+ const gh_object_step_status status=om_spawn_dropped_item_002923e8(s,drop,source,kind,!drop->selected_kind&&!boss_drop&&!key_drop&&!wave4_loot,frontier);
  return !status?GH_ACTOR_MOTION_OK:status==GH_OBJSTEP_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
 }
 
