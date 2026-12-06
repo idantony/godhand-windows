@@ -18,13 +18,13 @@ Keep original game data, binaries and decompiler output private.
 
 ## Public and current local checkpoints
 
-Remote public main is `24a3502e047ec6fe8c054c618cd0720b5fc0f90f`.
-Its private acceptance/publication/history audit are in
-`E:/godhand_windows/.work/verification/shared-md0-effects-dec06/`.
-The public cut includes compiled9c09730, full nativeb36 and the separately
-versioned C2/2714 GPU cases below; later local commits are not published yet.
+Remote public main is `495fcb590bde69fbd1112bed7f63bdebed23dc92`, pushed and
+remote verified. Private acceptance/publication/history audit and post-push
+review are in `E:/godhand_windows/.work/verification/original-c-final-dec07/`.
+It includes full33db original-C/deferred/Retry validation below. Earlier24a3502
+and its9c/b36/C2/2714 evidence retain their own revisions.
 
-Local clean `3d84708116b2b78439aa74dc37d264d35bb2eefb` combines the pure274238
+Earlier local `3d84708116b2b78439aa74dc37d264d35bb2eefb` combines the pure274238
 callee/retained owner, held amplified Take/post, centered CORE121 finite PCM,
 fixed PL00 fall variant1 and canonical MD4 grab entry. Main/CPU builds and7
 focused checks pass. Same EXE matches R10015001 Move records through15635,
@@ -55,10 +55,11 @@ QA all3476 raw/state pairs match the corrected trace without ignored fields.
 Old pre-tail R1022/6 or5/6 remains historical, not current acceptance. No later
 constant old-trace offset or RNG compensation is applied.
 
-The previous public commit is24a3502. The new release cut contains33db's
-compiled behavior plus documentation; `original-c-final-dec07/publication.json`
-and actual remote main are authoritative after publication. Do not infer
-publication from these local source/validation statements.
+The published495fcb5 cut contains33db's compiled behavior plus documentation;
+`original-c-final-dec07/publication.json` binds the actual remote. New local
+c354a2f adds reviewed MD0 choice/approach and2F charge Take. Three affected
+native checks and main/CPU builds pass at `default-ai-charge-dec07/`; no new
+live combined-route acceptance yet. Further worker fixes below remain separate.
 
 ## Scoped component and route evidence
 
@@ -100,17 +101,22 @@ the chat's combat inputs; a separate code owner repairs this contact below.
 ## Active parallel ownership
 
 - ordinary_lifecycle: QA-only continuous waypoint pilot/ordinary-pad recorder,
-  isolatedc9f18bf candidate.19103 exported raw/state pairs match stock EXE, but
-  its first candidate reached no waypoint. Continue until an actual two-point
-  traversal proves utility; no HP/MT/position/clock/collision/action writes.
+  isolatedc9f18bf+2588ae3. Actual19021/19033 reaches two radius.35 points,
+  auto-stops/Gene3/key1; stock19033 raw/state all exact. Evidence
+  `qa-waypoint-pad-dec07/FINAL-DELIVERY.json`. Before integration, replace the
+  recorder's different-driver-hash requirement with a dedicated QA target,
+  probe-only compile macro and controller-free stock target on the same source.
+  No HP/MT/position/clock/collision/action writes or duplicate build root.
 - r100_zero_hp: R101 original north slope. Actual61f19102 prefix/Gene3/key1,
-  then19103 new stamp18/MD0 original262AA8. Candidateaf9c372 recovers canonical
-  default attack choice and reaches19112/213710; not merged into33db release.
-  Continue this same real owner/row contract; no room/stamp/held-actor swap.
-- r101_keycard: new R1028904 charge Take2F/20, source20A stamp2 to200 stamp16.
-  Actual receiver0100phase1/SEQ0 differs from the old1500 fixture. Recover the
-  original parent gates and typed retained Take without HP/RNG assignments.
-  Evidence `r102-retry-exit-61f5850-dec07/charge-8904/`.
+  then original262AA8. Reviewedaf9c372+c0f20d9 reaches19125/21A538 on slope75
+  atY1.4655; continue that attack entry. Independently fix originaldefault
+  level5 selector%3, and close known-native-stale ->legacyR100 fallback in
+  choice/approach/attack, with epoch/MD/resource proof before model access.
+- r101_keycard: revieweddf9eee0+2c2d48c recovers original2F ordinary reaction:
+  actual8904 receiverHP59->39;8907 secondapp5 receiverHP74->54 then CORE0:43
+  duplicate frontier2CBF78. Own se_voice/finite capability and its fixtures next;
+  no program/room/stamp whitelist or fake sound success. Evidence
+  `registered-charge-take-8904-dec07/HANDOFF.md`.
 - Dedicated user-owned chat: corrected R102 Retry100HP combat and exits, normal
   pad/read-only controller then stock replay. Coordinate hardware and use10%.
 
