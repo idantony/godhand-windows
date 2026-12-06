@@ -8119,8 +8119,8 @@ static gh_actor_motion_status heavy_offer_item_0028645c(void *context,gh_om_box_
  return GH_ACTOR_MOTION_OK;
 }
 
-static int r101_cylinder_drop_owner(const gh_game_services *s,const gh_om_box_item_drop *drop,
- const gh_title_player_view *source)
+static int registered_prop_drop_owner(const gh_game_services *s,const gh_om_box_item_drop *drop,
+ const gh_title_player_view *source,int cylinder)
 {
  if(!s->om_frames||drop->selected_kind)return 0;
  for(size_t i=0;i<s->om_frames_capacity;++i){
@@ -8129,7 +8129,8 @@ static int r101_cylinder_drop_owner(const gh_game_services *s,const gh_om_box_it
   const gh_om_object *object=frame->object;
   return frame->factory==&s->om_factory&&frame->special_phase==7&&object&&
       source==&object->view&&object->initialization&&
-      gh_om_r101_cylinder_break_factory(&object->initialization->model,NULL)==&s->om_factory;
+      (cylinder?gh_om_r101_cylinder_break_factory(&object->initialization->model,NULL):
+       gh_om309_break_factory(&object->initialization->model))==&s->om_factory;
  }
  return 0;
 }
@@ -8149,8 +8150,12 @@ static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_i
  const int gong=source->original_vtable214==0x425c78&&
      ((room==0x104&&source_kind==0x332)||(room==0x102&&source_kind==0x331));
  const int cylinder=room==0x101&&(source_kind==0x30b||source_kind==0x30c)&&
-     r101_cylinder_drop_owner(s,drop,source);
- if(!box&&!arena_fixture&&!west_prop&&!gong&&!cylinder)return GH_OBJSTEP_ARGUMENT;
+     registered_prop_drop_owner(s,drop,source,1);
+ /* MIT 18B778 -> 1B7908 -> 1B7BB8 uses the same parameter-zero drop.
+  * Authenticate the live factory/model and its pending call, as for cylinders. */
+ const int registered309=source_kind==0x309&&source->original_vtable214==0x4237e8&&
+     registered_prop_drop_owner(s,drop,source,0);
+ if(!box&&!arena_fixture&&!west_prop&&!gong&&!cylinder&&!registered309)return GH_OBJSTEP_ARGUMENT;
  const uint16_t kind=drop->selected_kind?drop->selected_kind:0x3d6;
  if(drop->selected_kind&&!gong&&!(box&&room==0x100))return GH_OBJSTEP_ARGUMENT;
  return om_spawn_dropped_item_002923e8(s,drop,source,kind,!drop->selected_kind,frontier);
