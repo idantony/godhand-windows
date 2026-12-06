@@ -3,8 +3,8 @@
 static uint32_t tf_word(const void*p){uint32_t v;memcpy(&v,p,4);return v;}
 static void tf_put(void*p,uint32_t v){memcpy(p,&v,4);}
 typedef void (*gh_transform_factory_fixture_hook)(gh_enemy_devil_entry *,gh_enemy_entry_tail *,void *);
-static void check_transform_factory_with_hook(gh_disc*disc,const gh_enemy_entry_bindings*input,
- gh_transform_factory_fixture_hook hook,void*hook_context)
+static void check_transform_factory_with_hook_policy(gh_disc*disc,const gh_enemy_entry_bindings*input,
+ gh_transform_factory_fixture_hook hook,void*hook_context,int final_source_replaced_pinned)
 {
  gh_enemy_entry_bindings b=*input;const uint16_t old_room=b.work->room;b.work->room=0x102;
  size_t rn,pn,cn;uint8_t*room=load(disc,"st1/r102.dat",&rn),*parent_data=load(disc,"em/em00.dat",&pn),*child_data=load(disc,"em/em20.dat",&cn);
@@ -45,7 +45,7 @@ static void check_transform_factory_with_hook(gh_disc*disc,const gh_enemy_entry_
   const int slot=child->slot;gh_game_title_player foreign={0};b.init->enemy_actors[slot]=&foreign;
   C(gh_enemy_devil_entry_abort_prefix(&call)==GH_ACTOR_MODEL_BUSY&&child->published);b.init->enemy_actors[slot]=&child->object;
   C(!gh_enemy_devil_entry_abort_prefix(&call)&&!call.bound&&!call.parent&&!call.entry.stage&&tf_word(b.init->enemies+0x508)==count);
-  C(!gh_game_objects_find(objects,0x220,&resource)&&!resource.use_count&&!gh_enemy_devil_entry_abort_prefix(&call));
+  C(!gh_game_objects_find(objects,0x220,&resource)&&resource.use_count==(final_source_replaced_pinned&&vector==1?-100:0)&&!gh_enemy_devil_entry_abort_prefix(&call));
   fprintf(stderr,"TRANSFORM_FACTORY vector%u flags%08X own220 bytes%zu childHandle%u parentHandle%u MD0 parts%u prefix28EBF0 rollback_once prefixMTunchanged\n",vector,flags[vector],cn,handle,parent.handle,(unsigned)child_parts);
  }
  /* A different manager/work does not authorize the parent. */
@@ -90,5 +90,8 @@ static void check_transform_factory_with_hook(gh_disc*disc,const gh_enemy_entry_
  puts("PASS own220 factory observedflags0/02000000/actual-current-vectors, typed parent alias, originalNULL vs pending, foreign-preserving rollback and genuine-unlink generation rejection; component SE-disabled, not a completed spawn");
 }
 
+static void check_transform_factory_with_hook(gh_disc*disc,const gh_enemy_entry_bindings*input,
+ gh_transform_factory_fixture_hook hook,void*hook_context)
+{check_transform_factory_with_hook_policy(disc,input,hook,hook_context,0);}
 static void check_transform_factory(gh_disc*disc,const gh_enemy_entry_bindings*input)
 {check_transform_factory_with_hook(disc,input,NULL,NULL);}

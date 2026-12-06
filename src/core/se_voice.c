@@ -37,6 +37,8 @@ struct voice {
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
  size_t finite_resource_bytes,finite_sample_tail_bytes;
  const uint8_t *finite_resource,*finite_sample,*finite_sample_tail;
+ gh_object_source_witness finite_source;
+ uint8_t finite_source_known;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
@@ -2607,10 +2609,28 @@ static int default_knockdown_resource(const gh_actor_model *model,const uint8_t 
 /* Common finite literal-SEQ service capability. The original producer and
  * bank loader choose the cue; this only certifies an already implemented
  * native descriptor/sample domain, independent of room/stamp/AI/row. */
+static int finite_resource_source(const gh_actor_model *model,const uint8_t *data,size_t bytes,
+ gh_object_source_witness *out)
+{
+ if(!gh_enemy_entry_model_is_registered(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
+ if(!data||data!=r->bytes||bytes!=r->file_extent||!r->file_extent_known||bytes>r->size||
+    r->kind!=entry->request.object_kind||r->source.kind!=r->kind||
+    gh_game_objects_validate_source(r->source.owner,&r->source,data,bytes))return 0;
+ *out=r->source;return 1;
+}
+static int same_finite_source(const gh_object_source_witness *a,const gh_object_source_witness *b)
+{
+ return a->owner==b->owner&&a->owner_identity==b->owner_identity&&a->generation==b->generation&&
+    a->bytes==b->bytes&&a->size==b->size&&a->kind==b->kind;
+}
 static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
  if(!v->source_owner||v->part_index!=-1||!gh_enemy_entry_model_is_registered(v->model))return 0;
+ gh_object_source_witness current;
+ if(!finite_resource_source(v->model,data,bytes,&current)||
+    (v->finite_source_known&&!same_finite_source(&v->finite_source,&current)))return 0;
  const gh_enemy_entry *entry=v->model->enemy_entry;
  if(!data||data!=entry->resource.bytes||bytes!=entry->resource.file_extent||
     !entry->resource.file_extent_known||bytes>entry->resource.size||
@@ -2706,6 +2726,9 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
  FINITE_STAGE(5);
  if(!finite_voice_parameters(s,v,&sample,&tail))return;
  FINITE_STAGE(6);
+ /* Direct finite calls arrive here without a SEQ birth witness. Capture
+  * once; a later valid registration at the same address cannot renew it. */
+ if(!v->finite_source_known){v->finite_source=v->model->enemy_entry->resource.source;v->finite_source_known=1;}
  v->registered_finite_voice=1;v->finite_resource=resource;v->finite_resource_bytes=bytes;
  v->finite_sample=sample.data;v->finite_sample_tail=tail.data;v->finite_sample_tail_bytes=tail.size;
  memcpy(v->finite_sample_descriptor,sample.data,16);
@@ -5141,6 +5164,14 @@ static int retained_long_grab_death_proof(const gh_se_voice_engine *s,const void
 static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*owner,const void*key,gh_actor_model*model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe probe,void*probe_context,gh_se_attached_random random,void*random_context,uint32_t*handle,const gh_sequence_sound_proof *origin,int resolved_origin,const char **disposition){
  if(!owner||!key||!model||!probe||model->native_identity!=model||!model->bound||!model->parts_ready||!model->root.bytes||model->root.size<0x5ac||part < -1||(part>=0&&(uint32_t)part>=model->part_count))return GH_VOICE_ARGUMENT;
  if(flags||delay)return unsupported(s,0x2cdff0);
+ gh_object_source_witness birth_source={0};int birth_source_known=0;
+ /* Host provenance for registered own-resource SEQ, before original variant
+  * MT. Keep borrowed/PL00 and independent legacy direct domains separate. */
+ if(origin&&gh_enemy_entry_model_is_registered(model)){
+  if(!finite_resource_source(model,origin->resource,origin->resource_bytes,&birth_source))
+   return unsupported(s,0x2cbf78);
+  birth_source_known=1;
+ }
  unsigned index=64;for(unsigned i=0;i<64;i++)if(s->voices[i].used==2&&s->voices[i].source_owner==owner&&s->voices[i].request_key==key){index=i;break;}
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND){*disposition="bank_missing";return GH_VOICE_OK;}if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64){*disposition="pool_full";return GH_VOICE_OK;}/* GenuineEEpoolfull BEFOREMT. */
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;if((!bank&&program==0x106&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
@@ -5369,6 +5400,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   return unsupported(s,0x2cbf78);
  }
  struct voice*v=s->voices+index;if(v->model!=model||v->part_index!=part||v->requested_bank!=bank||v->requested_program!=program||v->probe!=probe||v->probe_context!=probe_context||v->random!=random||v->random_context!=random_context)return GH_VOICE_ARGUMENT;
+ if(birth_source_known){
+  if(v->finite_source_known&&!same_finite_source(&v->finite_source,&birth_source))return unsupported(s,0x2cbf78);
+  if(!v->finite_source_known){v->finite_source=birth_source;v->finite_source_known=1;}
+ }
  if(v->sequence_default_grab&&
     (v->sequence_default_grab!=1||!default_grab_sequence_resource(v)))
   return unsupported(s,0x2cbf78);
