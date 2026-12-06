@@ -7,9 +7,10 @@ import hashlib
 import json
 import os
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import tempfile
 import threading
+import subprocess
 from compiled_objects import toolchain_key
 
 SCHEMA = 1
@@ -57,7 +58,7 @@ def encoded_hash(value):
 
 
 class NativeTestExecutables:
-    def __init__(self, project, output, compiler, environment, object_cache, initial_sources):
+    def __init__(self, project, output, compiler, environment, object_cache, initial_sources, frozen_equivalence=False):
         self.project, self.output = project.resolve(), output.resolve()
         self.compiler, self.environment = compiler.resolve(), environment
         self.toolchain = object_cache.toolchain
@@ -70,6 +71,126 @@ class NativeTestExecutables:
         self.text = {}
         self.volatile, self.lock = set(), threading.RLock()
         self.hits = self.misses = self.bytes_hashed = 0
+        self.frozen_equivalence = frozen_equivalence
+        self.snapshots, self.snapshot_names = {}, {}
+        self.equivalence_error = None
+        if frozen_equivalence:
+            try:self.authenticate_snapshot(self.project)
+            except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as error:
+                self.equivalence_error = 'unverified frozen snapshot: '+str(error)
+
+    def authenticate_snapshot(self, root):
+        """Bind exact raw bytes to the recorded immutable Git tree, not a claim alone.
+
+        Only the project's existing text/EOL attributes are understood. No Git
+        filters, hooks, arbitrary worktrees, overlay receipts or guessed paths.
+        Both old and current freezes must remain present and unchanged.
+        """
+        root = root.resolve()
+        if root in self.snapshots:return self.snapshots[root]
+        receipt = root/'analysis/source-snapshot.json'
+        receipt_hash = self.digest(receipt)
+        value = json.loads(receipt.read_bytes())
+        head = value['clean_git_head']
+        hashes, blobs = value['source_sha256'], head['authored_git_blobs']
+        if (Path(value['snapshot']).absolute() != root or head.get('verified') is not True or
+                set(hashes) != set(blobs) or head['source_file_count'] != len(hashes) or
+                any(k in value for k in ('base_snapshot','explicit_overlays','frozen_overlay_bundles','rebased_dependencies')) or
+                not all(re.fullmatch('[0-9a-f]{40}',head[k]) for k in ('head','tree'))):
+            raise ValueError('not an exact clean-Git freeze')
+        origin = Path(value['source_project'])
+        def git(*args):
+            return subprocess.check_output(['git','-C',str(origin),*args],stderr=subprocess.DEVNULL,timeout=15)
+        if git('rev-parse',head['head']+'^{tree}').decode().strip()!=head['tree']:
+            raise ValueError('freeze Git tree differs')
+        actual = {}
+        for row in git('ls-tree','-r','-z',head['head']).split(b'\0'):
+            if not row:continue
+            meta,name = row.split(b'\t',1)
+            mode,kind,oid = meta.split();name=name.decode('utf-8')
+            if name=='reference/.gitkeep':continue
+            if mode not in (b'100644',b'100755') or kind!=b'blob':
+                raise ValueError('non-authored Git input')
+            actual[name]=oid.decode()
+        if actual != blobs:raise ValueError('freeze Git blob catalog differs')
+        attributes = (b'* text=auto\n*.c text eol=lf\n*.h text eol=lf\n*.cpp text eol=lf\n'
+                      b'*.py text eol=lf\n*.java text eol=lf\n*.json text eol=lf\n'
+                      b'*.md text eol=lf\n*.ps1 text eol=crlf\n')
+        if (root/'.gitattributes').read_bytes().replace(b'\r\n',b'\n') != attributes:
+            raise ValueError('unsupported Git text attributes')
+        if self.snapshot_namespace(root)!={n for n in hashes if '/' in n}:
+            raise ValueError('frozen authored namespace differs')
+        for name,expected in hashes.items():
+            relative=PurePosixPath(name)
+            if (relative.is_absolute() or '..' in relative.parts or '\\' in name or
+                    relative.parts[0] not in ('src','tests','tools','docs','skill') and len(relative.parts)!=1 or
+                    name.endswith('.gitattributes') and name!='.gitattributes' or
+                    not re.fullmatch('[0-9a-f]{64}',expected)):
+                raise ValueError('unsupported snapshot input name')
+            path=root/name
+            for parent in (path,*path.parents):
+                if parent==root:break
+                info=parent.lstat()
+                if parent.is_symlink() or getattr(info,'st_file_attributes',0)&0x400:
+                    raise ValueError('reparse point in authored snapshot')
+            if self.digest(path)!=expected:raise ValueError('frozen authored bytes differ: '+name)
+            data=path.read_bytes()
+            if len(data)>1024*1024 or b'\0' in data:raise ValueError('non-text snapshot input')
+            clean=data.replace(b'\r\n',b'\n')
+            blob=hashlib.sha1(b'blob '+str(len(clean)).encode()+b'\0'+clean).hexdigest()
+            if blob!=blobs[name]:raise ValueError('frozen bytes differ from Git blob: '+name)
+        if (value['freezer']['sha256']!=hashes['tools/freeze-source.py'] or
+                value['freezer']['sha256']!=hashlib.sha256(Path(__file__).with_name('freeze-source.py').read_bytes()).hexdigest()):
+            raise ValueError('freezer identity differs')
+        self.snapshot_names[root]=self.snapshot_namespace(root)
+        self.snapshots[root]=receipt_hash
+        return receipt_hash
+
+    def snapshot_namespace(self, root):
+        present=set()
+        pending=[root/p for p in ('src','tests','tools','docs','skill') if (root/p).exists()]
+        while pending:
+            directory=pending.pop()
+            info=directory.lstat()
+            if directory.is_symlink() or getattr(info,'st_file_attributes',0)&0x400:
+                raise ValueError('reparse point in authored namespace root')
+            with os.scandir(directory) as children:
+                for item in children:
+                    info=item.stat(follow_symlinks=False)
+                    if item.is_symlink() or getattr(info,'st_file_attributes',0)&0x400:
+                        raise ValueError('reparse point in authored namespace')
+                    path=Path(item.path)
+                    if item.is_dir(follow_symlinks=False):pending.append(path)
+                    elif item.is_file(follow_symlinks=False):present.add(path.relative_to(root).as_posix())
+                    else:raise ValueError('unknown authored namespace entry')
+        return present
+
+    def equivalent_recipe(self, plan):
+        words=plan['recipe']
+        mapping='-ffile-prefix-map='+str(self.project)+'=.'
+        maps=[x for x in words if x.startswith(('-ffile-prefix-map','-fmacro-prefix-map','-fdebug-prefix-map'))]
+        if maps != [mapping]:raise ValueError('unique exact file prefix mapping required')
+        source=self.project_path(plan['source'])
+        if source not in words or any('..' in PurePosixPath(x.replace('\\','/')).parts for x in words):
+            raise ValueError('relative source recipe required')
+        allowed={str(self.compiler),str(plan['target']),*(str(p) for p in plan['binary_inputs'])}
+        normalized=[]
+        for i,word in enumerate(words):
+            if word==mapping:
+                normalized.append('-ffile-prefix-map=FROZEN_PROJECT=.');continue
+            if str(self.project) in word or self.project.as_posix() in word:
+                raise ValueError('unmapped project path in recipe')
+            if (word.startswith(('-D','-U')) and any(c in word for c in '/\\:') or
+                    word not in allowed and (Path(word).is_absolute() or re.match('^[A-Za-z]:',word))):
+                raise ValueError('unsupported macro or absolute recipe path')
+            known=(word in allowed or word in (words[1],source,'-o','-I','-target','x86_64-windows-gnu',
+                '-UNDEBUG','-Wall','-Wextra','-Werror','-ffp-contract=off','-fno-fast-math','-lwinmm') or
+                re.fullmatch(r'-O[0123sz]|-std=(c11|c17|c99|c\+\+11|c\+\+14|c\+\+17|c\+\+20)',word) or
+                re.fullmatch(r'-D[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_+().-]+)?',word) or
+                word.startswith('-I') and len(word)>2 or i and words[i-1]=='-I')
+            if not known:raise ValueError('unsupported frozen-equivalence recipe option: '+word)
+            normalized.append(word)
+        return normalized
 
     def resolve(self,path):
         # Canonicalize each spelling once in a stable build; final byte and
@@ -173,6 +294,11 @@ class NativeTestExecutables:
             if (any(token in data for token in (b'__has_include',b'.incbin',b'.include',b'#embed')) or
                     re.search(rb'#\s*pragma\s+comment\s*\(\s*lib',data)):
                 raise ValueError('unsupported dependency mechanism')
+            if self.frozen_equivalence:
+                if (any(token in data for token in (b'##',b'_Pragma',b'__pragma')) or
+                        re.search(rb'(?m)^\s*#\s*(line|embed|import)\b',data) or
+                        re.search(rb'(?m)^\s*#\s*pragma\s+(?!(once|pack)\b)',data)):
+                    raise ValueError('unsupported macro or source naming mechanism')
             for kind,expression in re.findall(rb'(?m)^\s*#\s*(include_next|include)\s+([^\r\n]+)',data):
                 literal = re.fullmatch(rb'\s*(["<])([^">]+)[">]\s*(?:(?://|/\*).*)?',expression)
                 if kind == b'include_next' or not literal:
@@ -192,7 +318,7 @@ class NativeTestExecutables:
                         for root in roots:cover(self.resolve(root/name))
         return extra_roots
 
-    def fingerprint(self, plan, dependency_paths):
+    def fingerprint(self, plan, dependency_paths, equivalent=False):
         paths = sorted(set(self.resolve(p) for p in dependency_paths))
         if plan['source'] not in paths or any(not self.allowed_dependency(p) for p in paths):
             raise ValueError('dependency outside authenticated source/toolchain')
@@ -207,6 +333,14 @@ class NativeTestExecutables:
         roots = set(plan['include_roots']) | extra_roots | {p.parent for p in paths if self.project_path(p)}
         catalogs = {str(p):self.catalog(p) for p in sorted(roots)}
         binary = {str(p):self.digest(p) for p in plan['binary_inputs']}
+        if equivalent:
+            if self.equivalence_error:raise ValueError(self.equivalence_error)
+            self.authenticate_snapshot(self.project)
+            def name(path):
+                relative=self.project_path(Path(path))
+                return 'project:'+relative if relative else 'external:'+path
+            return encoded_hash(['frozen-equivalence-v1',self.protocol,self.toolchain,self.equivalent_recipe(plan),
+                {name(p):h for p,h in hashes.items()}, {name(p):h for p,h in catalogs.items()},binary]),hashes
         return encoded_hash([SCHEMA,self.protocol,str(self.project),self.toolchain,plan['recipe'],hashes,catalogs,binary]), hashes
 
     def plan(self, command):
@@ -242,16 +376,34 @@ class NativeTestExecutables:
                     hit=False,reason='no verified receipt')
         try:
             previous = json.loads(receipt.read_bytes())
-            if previous['schema'] != SCHEMA or previous.get('protocol') != self.protocol or previous['project'] != str(self.project) or previous['toolchain'] != self.toolchain:
+            if previous['schema'] != SCHEMA or previous.get('protocol') != self.protocol or previous['toolchain'] != self.toolchain:
                 raise ValueError('source root or toolchain differs')
-            key, _ = self.fingerprint(plan,[Path(p) for p in previous['dependencies']])
-            if key != previous['fingerprint']:
+            if self.frozen_equivalence:
+                if self.equivalence_error:raise ValueError(self.equivalence_error)
+                equivalent=previous['frozen_equivalence']
+                if equivalent['version']!=1:raise ValueError('unknown frozen equivalence protocol')
+                old=Path(previous['project']).resolve()
+                if self.authenticate_snapshot(old)!=equivalent['snapshot_manifest_sha256']:
+                    raise ValueError('original freeze manifest changed')
+                paths=[]
+                for spelling in previous['dependencies']:
+                    path=Path(spelling)
+                    try:path=self.project/path.relative_to(old)
+                    except ValueError:pass
+                    paths.append(path)
+                key,_=self.fingerprint(plan,paths,equivalent=True)
+                expected=equivalent['fingerprint']
+            else:
+                if previous['project']!=str(self.project):raise ValueError('source root or toolchain differs')
+                key,_=self.fingerprint(plan,[Path(p) for p in previous['dependencies']])
+                expected=previous['fingerprint']
+            if key != expected:
                 raise ValueError('command or dependency content differs')
             if self.digest(target,fresh=True,observe=False) != previous['executable_sha256']:
                 raise ValueError('existing executable content differs')
             self.observed[target] = previous['executable_sha256']
             plan.update(hit=True,reason='verified existing executable',fingerprint=key)
-        except (OSError,ValueError,KeyError,TypeError) as error:
+        except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as error:
             plan['reason'] = str(error)
         with self.lock:
             if plan['hit']:self.hits += 1
@@ -277,14 +429,21 @@ class NativeTestExecutables:
             payload = dict(schema=SCHEMA,protocol=self.protocol,project=str(self.project),toolchain=self.toolchain,
                            fingerprint=key,dependencies=hashes,recipe=plan['recipe'],
                            executable_sha256=self.digest(plan['target'],fresh=True))
+            if self.frozen_equivalence:
+                equivalent_key,_=self.fingerprint(plan,paths,equivalent=True)
+                payload['frozen_equivalence']=dict(version=1,fingerprint=equivalent_key,
+                    snapshot_manifest_sha256=self.authenticate_snapshot(self.project))
             with self.lock:self.pending.append((plan['receipt'],payload))
-            plan['fingerprint'] = key
-        except (OSError,ValueError,KeyError,TypeError) as error:
+            plan['fingerprint'] = equivalent_key if self.frozen_equivalence else key
+        except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as error:
             plan['reason'] = 'rebuild required next run: '+str(error)
 
     def finish(self, final_sources=None):
         if toolchain_key(self.compiler,self.environment) != self.toolchain:
             raise ValueError('toolchain changed during build')
+        for root,names in self.snapshot_names.items():
+            if self.snapshot_namespace(root)!=names:
+                raise ValueError('frozen authored namespace changed during build')
         for p, expected in list(self.observed.items()):
             name = self.project_path(p)
             # build-native already reread every authored snapshot input.
@@ -313,5 +472,6 @@ class NativeTestExecutables:
                     try:temporary.unlink(missing_ok=True)
                     except OSError:pass
         return dict(reused=self.hits,rebuilt=self.misses,bytes_hashed=self.bytes_hashed,
+                    frozen_equivalence=self.frozen_equivalence,equivalence_error=self.equivalence_error,
                     publication_failures=publication_failures,
                     storage='receipts only; executable remains in stable native output')

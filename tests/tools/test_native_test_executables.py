@@ -127,4 +127,140 @@ class ExistingTestExecutable(unittest.TestCase):
   self.assertEqual(dependencies(b'gh-test-output: a\\ b.h \\\n c\\:x.inc dollar$$.h\n'),['a b.h','c:x.inc','dollar$.h'])
   for data in (b'wrong: a.h',b'gh-test-output: $(unknown)',b'gh-test-output:',b'gh-test-output: a\\q'):
    with self.assertRaises(ValueError):dependencies(data)
+class FrozenEquivalentExecutable(unittest.TestCase):
+ def setUp(self):
+  ExistingTestExecutable.setUp(self)
+  self.count=0
+  self.attributes=(b'* text=auto\n*.c text eol=lf\n*.h text eol=lf\n*.cpp text eol=lf\n'
+   b'*.py text eol=lf\n*.java text eol=lf\n*.json text eol=lf\n*.md text eol=lf\n*.ps1 text eol=crlf\n')
+  (self.project/'.gitattributes').write_bytes(self.attributes)
+  (self.project/'tools').mkdir();(self.project/'tools/freeze-source.py').write_bytes((Path(__file__).resolve().parents[2]/'tools/freeze-source.py').read_bytes())
+  self.git('init','-q')
+ def git(self,*args):
+  import subprocess
+  return subprocess.check_output(['git','-C',str(self.project),*args],stderr=subprocess.DEVNULL)
+ def freeze(self):
+  import shutil,json
+  self.git('add','-A');self.git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-q','--allow-empty','-m','snapshot')
+  self.count+=1;root=self.root/('freeze'+str(self.count))
+  shutil.copytree(self.project,root,ignore=shutil.ignore_patterns('.git'))
+  hashes={};blobs={}
+  for row in self.git('ls-tree','-r','-z','HEAD').split(b'\0'):
+   if not row:continue
+   meta,name=row.split(b'\t',1);name=name.decode();blobs[name]=meta.split()[2].decode()
+   hashes[name]=hashlib.sha256((root/name).read_bytes()).hexdigest()
+  (root/'analysis').mkdir()
+  value=dict(snapshot=str(root),source_project=str(self.project),source_sha256=hashes,
+   freezer=dict(sha256=hashes['tools/freeze-source.py']),clean_git_head=dict(verified=True,
+    head=self.git('rev-parse','HEAD').decode().strip(),tree=self.git('rev-parse','HEAD^{tree}').decode().strip(),
+    source_file_count=len(hashes),authored_git_blobs=blobs))
+  (root/'analysis/source-snapshot.json').write_text(json.dumps(value))
+  return root
+ def cache(self,root,toolchain='tool',equivalent=True):
+  import json
+  hashes=json.loads((root/'analysis/source-snapshot.json').read_text())['source_sha256']
+  return NativeTestExecutables(root,self.output,self.compiler,{},ObjectCache(self.root/'objects',toolchain),hashes,frozen_equivalence=equivalent)
+ def command_for(self,root):
+  return [*self.command,'-ffile-prefix-map='+str(root)+'=.']
+ def publish(self,root):
+  c=self.cache(root);p=c.plan(self.command_for(root));self.target.write_bytes(b'compiled executable')
+  p['depfile'].write_text('gh-test-output: tests/case.c src/h.h src/nested.inc\n');c.record(p)
+  self.assertEqual(len(c.pending),1,p['reason'])
+  with patch('native_test_executables.toolchain_key',return_value='tool'):c.finish()
+  return c,p
+ def test_two_authored_freezes_reuse_only_new_mapped_receipt(self):
+  first=self.freeze();second=self.freeze();self.publish(first)
+  c=self.cache(second);p=c.plan(self.command_for(second));self.assertTrue(p['hit'],p['reason'])
+  self.assertFalse(self.cache(second,equivalent=False).plan(self.command_for(second))['hit'])
+  self.assertEqual(list(self.output.glob('*.exe')),[self.target])
+  with patch('native_test_executables.toolchain_key',return_value='tool'):c.finish()
+ def test_legacy_receipt_is_never_promoted(self):
+  first=self.freeze();second=self.freeze();c=self.cache(first,equivalent=False)
+  p=c.plan(self.command);self.target.write_bytes(b'old executable')
+  p['depfile'].write_text('gh-test-output: tests/case.c src/h.h src/nested.inc\n');c.record(p)
+  with patch('native_test_executables.toolchain_key',return_value='tool'):c.finish()
+  self.assertFalse(self.cache(second).plan(self.command_for(second))['hit'])
+ def test_dependency_inc_binary_and_shadow_changes_rebuild(self):
+  first=self.freeze()
+  for path in (self.header,self.inc,self.archive,self.transport,self.source.parent/'h.h'):
+   with self.subTest(path=path):
+    old=path.read_bytes() if path.exists() else None
+    self.publish(first);path.write_bytes((old or b'')+b'changed')
+    second=self.freeze();p=self.cache(second).plan(self.command_for(second));self.assertFalse(p['hit'],p['reason'])
+    if old is None:path.unlink()
+    else:path.write_bytes(old)
+ def test_changed_executable_flags_toolchain_and_unmapped_options_reject(self):
+  first=self.freeze();second=self.freeze();self.publish(first)
+  data=self.target.read_bytes();info=self.target.stat();self.target.write_bytes(b'X'+data[1:])
+  import os;os.utime(self.target,ns=(info.st_atime_ns,info.st_mtime_ns))
+  self.assertFalse(self.cache(second).plan(self.command_for(second))['hit']);self.target.write_bytes(data)
+  self.assertFalse(self.cache(second,toolchain='other').plan(self.command_for(second))['hit'])
+  for extra in ('-DABI=2','-DROOT="'+str(second)+'"','-g','-ffile-prefix-map=other=.','-fmacro-prefix-map=other=.','-frecord-gcc-switches'):
+   p=self.cache(second).plan([*self.command_for(second),extra]);self.assertFalse(p['hit'],extra)
+ def test_fake_or_changed_current_and_original_snapshot_fail_closed(self):
+  import json
+  first=self.freeze();second=self.freeze();self.publish(first)
+  for root in (first,second):
+   path=root/'src/nested.inc';data=path.read_bytes();path.write_bytes(data+b'X')
+   self.assertFalse(self.cache(second).plan(self.command_for(second))['hit']);path.write_bytes(data)
+   manifest=root/'analysis/source-snapshot.json';original=manifest.read_bytes();value=json.loads(original)
+   value['source_sha256']['src/nested.inc']='0'*64;manifest.write_text(json.dumps(value))
+   self.assertFalse(self.cache(second).plan(self.command_for(second))['hit']);manifest.write_bytes(original)
+  manifest=second/'analysis/source-snapshot.json';value=json.loads(manifest.read_bytes());value['clean_git_head']['verified']=False
+  manifest.write_text(json.dumps(value));self.assertFalse(self.cache(second).plan(self.command_for(second))['hit'])
+ def test_unknown_macros_directives_volatile_and_changed_after_check_never_publish(self):
+  for code in (b'#include HEADER_MACRO\n',b'__DATE__',b'#line 8 "elsewhere"\n',b'__has_include("x")',b'.incbin "hidden"',b'#define JOIN(a,b) a ## b\n',b'_Pragma("once")',b'# embed "asset.bin"\n'):
+   self.source.write_bytes(code);root=self.freeze();c=self.cache(root);p=c.plan(self.command_for(root));self.target.write_bytes(b'exe')
+   p['depfile'].write_text('gh-test-output: tests/case.c src/h.h src/nested.inc\n');c.record(p)
+   self.assertFalse(c.pending,code)
+  self.source.write_bytes(b'stable');root=self.freeze();c,p=self.publish(root)
+  (root/'src/h.h').write_bytes(b'changed')
+  with patch('native_test_executables.toolchain_key',return_value='tool'):
+   with self.assertRaises(ValueError):c.finish()
+ def test_untracked_namespace_forged_tree_and_missing_mapping_reject(self):
+  import json
+  first=self.freeze();second=self.freeze();self.publish(first)
+  self.assertFalse(self.cache(second).plan(self.command)['hit'])
+  extra=second/'tools/unknown.py';extra.write_bytes(b'not in manifest')
+  self.assertFalse(self.cache(second).plan(self.command_for(second))['hit']);extra.unlink()
+  manifest=second/'analysis/source-snapshot.json';original=manifest.read_bytes();value=json.loads(original)
+  value['clean_git_head']['tree']='0'*40;manifest.write_text(json.dumps(value))
+  self.assertFalse(self.cache(second).plan(self.command_for(second))['hit']);manifest.write_bytes(original)
+  c=self.cache(second);p=c.plan(self.command_for(second));self.assertTrue(p['hit'],p['reason'])
+  extra.write_bytes(b'namespace changed after check')
+  with patch('native_test_executables.toolchain_key',return_value='tool'):
+   with self.assertRaises(ValueError):c.finish()
+ def test_real_compiler_file_macros_and_absolute_prefix_mapping(self):
+  import os,subprocess
+  compiler=Path('E:/godhand_windows/.tools/zig-x86_64-windows-0.17.1/zig.exe')
+  if os.name!='nt' or not compiler.is_file():self.skipTest('installed Windows Zig required')
+  self.source.write_bytes(b'#include <stdio.h>\n#include "h.h"\nint main(void){printf("%s|%s|%s\\n",__FILE__,__BASE_FILE__,header_file());return 0;}\n')
+  self.header.write_bytes(b'#include "nested.inc"\nstatic const char *header_file(void){return __FILE__;}\n');self.inc.write_bytes(b'#define VALUE 7\n')
+  first=self.freeze();second=self.freeze();self.compiler=compiler
+  environment=os.environ.copy();environment['ZIG_GLOBAL_CACHE_DIR']='E:/godhand_windows/.work/cache/zig-global'
+  objects=ObjectCache.for_build(self.root/'objects',compiler,environment)
+  self.assertIsNotNone(objects)
+  def real_cache(root):
+   import json
+   return NativeTestExecutables(root,self.output,compiler,environment,objects,json.loads((root/'analysis/source-snapshot.json').read_bytes())['source_sha256'],frozen_equivalence=True)
+  base=[compiler,'cc','-target','x86_64-windows-gnu','-O2','-UNDEBUG','-I','src','tests/case.c','-o',self.target,'-lwinmm']
+  cmd=[*base,'-ffile-prefix-map='+str(first)+'=.'];c=real_cache(first);p=c.plan(cmd)
+  built=subprocess.run([str(x) for x in c.compiler_command(p,cmd)],cwd=first,env=environment,capture_output=True,text=True,timeout=60)
+  self.assertEqual(built.returncode,0,built.stderr);c.record(p);self.assertEqual(len(c.pending),1,p['reason']);c.finish()
+  result=subprocess.check_output([str(self.target)],text=True)
+  self.assertEqual(result.strip().replace('\\','/'),'tests/case.c|tests/case.c|src/h.h')
+  c=real_cache(second);p=c.plan([*base,'-ffile-prefix-map='+str(second)+'=.']);self.assertTrue(p['hit'],p['reason'])
+  self.assertEqual(subprocess.check_output([str(self.target)],text=True),result);c.finish()
+  # Independently make the mapping observable using an absolute input. That
+  # command is deliberately NOT eligible for executable equivalence receipts.
+  for root in (first,second):
+   command=[str(compiler),'cc','-Isrc',str(root/'tests/case.c'),'-o',str(self.target)]
+   built=subprocess.run(command,cwd=root,env=environment,capture_output=True,text=True,timeout=60)
+   self.assertEqual(built.returncode,0,built.stderr)
+   raw=subprocess.check_output([str(self.target)],text=True).replace('\\','/')
+   self.assertIn(root.as_posix()+'/tests/case.c',raw)
+   built=subprocess.run([*command,'-ffile-prefix-map='+str(root)+'=.'],cwd=root,env=environment,capture_output=True,text=True,timeout=60)
+   self.assertEqual(built.returncode,0,built.stderr)
+   self.assertEqual(subprocess.check_output([str(self.target)],text=True).strip().replace('\\','/'),'tests/case.c|tests/case.c|src/h.h')
+
 if __name__=='__main__':unittest.main()

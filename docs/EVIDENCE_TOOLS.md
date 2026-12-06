@@ -580,6 +580,25 @@ is a different compiler input. Source changes during a build invalidate its
 receipt. Reports distinguish reused compile/link steps (`process_executed:false`)
 from real test execution; cumulative step seconds are not wall-clock duration.
 
+The shared `build-project.py` wrapper forwards both explicit policies. A separate
+`--reuse-frozen-test-executables` opt-in accepts equivalent **clean Git freezes**
+across source roots. It actually compiles new test EXEs with the unique
+`-ffile-prefix-map=SNAPSHOT=.` mapping and publishes a versioned equivalence
+receipt only after all checks pass. An older EXE/receipt is never promoted.
+
+Both original and current snapshot directories and their source Git repository
+must remain available. Every authored raw SHA-256, manifest, Git tree/blob and
+supported text/EOL rule is verified; additional or replaced authored namespace
+entries fail closed. Only relative test-source recipes and a bounded known flag
+set are certified. The normalized key replaces the one exact mapping and
+project-local dependency/catalog names; external paths, actual dependency bytes,
+include shadows, binary object/archive bytes, compiler identity and EXE content
+retain their checks. Raw LF/CRLF differences still rebuild. Unmapped paths,
+unknown recipe options, file naming directives, macro includes, volatile or
+embedded-input mechanisms do not receive an equivalence receipt. Default
+`--reuse-test-executables` continues to reject other worktree/snapshot roots.
+Every selected test executes even when its compile/link process is reused.
+
 ### Declared replay checkpoint diagnostic
 
 `python -B tools/diagnose-replay-realignment.py baseline.log replay.log

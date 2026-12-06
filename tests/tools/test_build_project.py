@@ -56,7 +56,7 @@ class UnifiedBuildTests(unittest.TestCase):
         self.assertNotIn("native", [c[c.index("--target") + 1] for c in tools[1:]])
 
     def test_native_reuse_explicit_options_are_forwarded_only_to_native(self):
-        for option in ("--reuse-test-executables", "--no-test-executable-reuse"):
+        for option in ("--reuse-test-executables", "--reuse-frozen-test-executables", "--no-test-executable-reuse"):
             commands = self.commands([option])
             self.assertIn(option, commands[0])
             self.assertTrue(all(option not in command for command in commands[1:]))

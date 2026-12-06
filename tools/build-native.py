@@ -64,6 +64,8 @@ def main():
     reuse_options = parser.add_mutually_exclusive_group()
     reuse_options.add_argument("--reuse-test-executables", action="store_true",
                               help="Opt in to verified in-place test EXE reuse; every test still runs")
+    reuse_options.add_argument("--reuse-frozen-test-executables", action="store_true",
+                              help="Opt in to authenticated clean-freeze equivalence; adds exact file prefix mapping")
     reuse_options.add_argument("--no-test-executable-reuse", action="store_true",
                               help="Explicitly retain the default compile/link path")
     parser.add_argument("--archive-report", type=Path,
@@ -150,6 +152,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 and any(str(item).replace("\\", "/").startswith("tests/")
                         and str(item).endswith((".c", ".cpp")) for item in command[2:])):
             command = [*command[:2], "-UNDEBUG", *command[2:]]
+            if args.reuse_frozen_test_executables:
+                command.append("-ffile-prefix-map="+str(PROJECT)+"=.")
         build_command = list(command)
         if len(command)>1 and command[0]==compiler and command[1] in ("cc", "c++") and "-c" not in command and "-fsyntax-only" not in command:
             command = command + ["-lwinmm"]
@@ -706,9 +710,11 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         raise SystemExit(str(error))
     cache = None if args.no_object_cache else ObjectCache.for_build(cache_root, compiler, env)
     cache_writes = []
-    if cache and args.reuse_test_executables:
-        executable_reuse = NativeTestExecutables(PROJECT,output,compiler,env,cache,initial_sources)
-    manifest['test_executable_reuse_policy'] = dict(requested=args.reuse_test_executables,
+    if cache and (args.reuse_test_executables or args.reuse_frozen_test_executables):
+        executable_reuse = NativeTestExecutables(PROJECT,output,compiler,env,cache,initial_sources,
+                                                 frozen_equivalence=args.reuse_frozen_test_executables)
+    manifest['test_executable_reuse_policy'] = dict(requested=args.reuse_test_executables or args.reuse_frozen_test_executables,
+        frozen_equivalence_requested=args.reuse_frozen_test_executables,
         enabled=executable_reuse is not None,default='compile/link; explicit opt-in required')
     save_report()
     last_report = time.monotonic()
