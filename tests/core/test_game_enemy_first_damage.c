@@ -5288,7 +5288,7 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
  const int16_t room=enemy->entry.b.work->room;const uint8_t heat=init->heat[0x10];
  uint8_t *parts=malloc(model->part_count*0x220);CHECK(parts);
  for(unsigned j=0;j<model->part_count;++j)memcpy(parts+j*0x220,model->parts[j].bytes,0x220);
- for(unsigned test=0;test<17;++test){
+ for(unsigned amplified=0;amplified<2;++amplified)for(unsigned test=0;test<17;++test){
   for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   memcpy(body->bytes,saved_body,sizeof(saved_body));enemy->entry.request=request;enemy->entry.resource=resource;
@@ -5296,7 +5296,7 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
   enemy->entry.b.work->room=test==1?0x105:0x101;init->heat[0x10]=0;
   memcpy(e+0x2f4,&(uint32_t){0x00014700},4);memcpy(e+0x54a,&(uint16_t){74},2);
   memset(e+0x54c,0,4);memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);
-  memset(e+0x17cc,0,4);memcpy(e+0x3ac,&(uint16_t){0x0800},2);
+  memset(e+0x17cc,0,4);memcpy(e+0x3ac,&(uint16_t){amplified?0x0900:0x0800},2);
   memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
   memset(e+0x16e8,0,8);memcpy(e+0x760,&(float){0.01f},4);
   e[0x17b9]=0;e[0x17ba]=e[0x17bb]=e[0x17bc]=e[0x17bd]=1;e[0x17bf]=1;e[0x17c1]=0;
@@ -5319,7 +5319,7 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
    memcpy(e+0x16c4,&(uint32_t){test==12?1:6},4);
    memcpy(e+0x2f4,&(uint32_t){0x00011500},4);
    memcpy(e+0x16d0,&(uint32_t){0x24200002},4);
-   memcpy(e+0x3ac,&(uint16_t){0x80},2);
+   memcpy(e+0x3ac,&(uint16_t){amplified?0x180:0x80},2);
    memcpy(e+0x760,&(uint32_t){1075828920},4);
    e[0x17bf]=2;
   }
@@ -5343,12 +5343,19 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
    CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&word(e+0x2f4)==0x6f00&&
      death_half(e+0x54a)==74&&!memcmp(&expected,&init->random,sizeof(expected)));continue;
   }
-  uint32_t discarded;CHECK(!gh_game_mt_next_0030f348(&expected,&discarded)&&
-    !gh_game_mt_next_0030f348(&expected,&discarded));
+  uint32_t discarded;CHECK(!gh_game_mt_next_0030f348(&expected,&discarded));
+  if(!amplified)CHECK(!gh_game_mt_next_0030f348(&expected,&discarded));
   fprintf(stderr,"registered EM03 Square test%u status%d pc%08X phase%u reacted%u state%08X hp%u mt%u expected%u power%u\n",test,status,pc,call.phase,call.reacted,word(e+0x2f4),death_half(e+0x54a),init->random.index,expected.index,word(body->bytes+0x4c));
-  CHECK(!status&&!pc&&call.phase==5&&call.reacted&&death_half(e+0x54a)==71&&
-    word(e+0x2f4)==0x0001&&!memcmp(&expected,&init->random,sizeof(expected)));
-  if(test==0||test==12||test==13){
+  CHECK(!status&&!pc&&call.phase==5&&call.reacted&&death_half(e+0x54a)==(amplified?68:71)&&word(e+0x17b4)==(amplified?6u:3u)&&
+    word(e+0x2f4)==(amplified?0x0101u:0x0001u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(amplified){
+   uint8_t after_heat[sizeof(init->heat)];memcpy(after_heat,init->heat,sizeof(after_heat));
+   const gh_game_mt after_random=init->random;
+   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&!pc&&
+    death_half(e+0x54a)==68&&word(e+0x17b4)==6&&word(e+0x2f4)==0x101u&&
+    !memcmp(after_heat,init->heat,sizeof(after_heat))&&!memcmp(&after_random,&init->random,sizeof(after_random)));
+  }
+  if(!amplified&&(test==0||test==12||test==13)){
    if(test==13)e[0x2f6]=2;
    const unsigned expected_phase=test==13?32:8;
    em03_reaction_pause pause={model,&enemy->entry.object.view,0};
@@ -5387,6 +5394,72 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
    }
   }
  }
+ /* Use the real OM361 factory, virtual Init and 26AB20 attachment, not a
+  * fabricated held pointer. The constructor's authored stamp2 is only needed
+  * while creating the weapon; contact keeps the original registered publisher. */
+ gh_enemy_timers original_timers=enemy->timers,knife_timers={0};
+ memcpy(e,saved,enemy->entry.object.view.size);enemy->entry.request=request;
+ enemy->entry.request.entry_number=2;enemy->entry.request.appearance=0;
+ memcpy(e+0x1644,&(uint32_t){1},4);
+ const gh_actor_motion_status knife_status=gh_enemy_timers_with_weapon_00205ae4(&knife_timers,&enemy->nodes,enemy->b.numeric_policy,
+   enemy->b.actors,enemy->b.weapon_scroll,&enemy->b.shapes);
+ fprintf(stderr,"genuine knife factory status%d pc%08X stage%u nodes%u actors%p scroll%p\n",knife_status,knife_timers.frontier,knife_timers.stage,enemy->nodes.stage,(void*)enemy->b.actors,(void*)enemy->b.weapon_scroll);
+ CHECK(knife_status==GH_ACTOR_MOTION_UNSUPPORTED&&knife_timers.frontier==0x2064fc&&knife_timers.stage==2);
+ enemy->entry.request=request;enemy->timers=knife_timers;
+ gh_enemy_weapon_init *knife=gh_enemy_timers_held_weapon_runtime(&enemy->timers);
+ CHECK(knife&&knife->weapon->kind==0x361&&knife->attach_stage==5&&knife->parent_model==model);
+ const gh_enemy_weapon_init knife_saved=*knife;const uint16_t knife_kind=knife->weapon->kind;
+ for(unsigned test=0;test<6;++test){
+  *knife=knife_saved;knife->weapon->kind=knife_kind;
+  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+  memcpy(body->bytes,saved_body,sizeof(saved_body));enemy->entry.request=request;
+  enemy->entry.resource=resource;enemy->motion.motion=motion;model->native_identity=identity;
+  enemy->entry.b.work->room=test==1?0x105:room;init->heat[0x10]=0;
+  memcpy(e+0x2f4,&(uint32_t){0x00014700},4);memcpy(e+0x54a,&(uint16_t){74},2);
+  memset(e+0x54c,0,4);memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);
+  memset(e+0x17cc,0,4);memcpy(e+0x3ac,&(uint16_t){0x900},2);
+  memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+  memset(e+0x16e8,0,8);memcpy(e+0x760,&(float){0.01f},4);
+  e[0x17b9]=0;e[0x17ba]=e[0x17bb]=e[0x17bc]=e[0x17bd]=1;e[0x17bf]=1;e[0x17c1]=0;
+  memcpy(p+0x2f4,&(uint32_t){0x10b00},4);memset(p+0x5fc,0,4);
+  if(test==2)knife->parent=NULL;
+  if(test==3)knife->model.external_parent=NULL;
+  if(test==4)knife->attach_stage=4;
+  if(test==5)knife->weapon->kind=0x363;
+  gh_game_mt_seed_0030f2b0(&init->random,123);gh_game_mt expected=init->random;
+  gh_enemy202_hit_call call={0};uint32_t pc=0;
+  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
+  fprintf(stderr,"genuine OM361 amplified test%u status%d pc%08X hp%u state%08X MT%u\n",
+    test,status,pc,death_half(e+0x54a),word(e+0x2f4),init->random.index);
+  if(test>=2){CHECK(status&&pc==0x20a4e8&&death_half(e+0x54a)==74&&
+    !memcmp(&expected,&init->random,sizeof(expected)));}
+  else{uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   CHECK(!status&&!pc&&call.reacted&&death_half(e+0x54a)==68&&word(e+0x2f4)==0x101&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   const uint32_t stun=word(e+0x5b4);
+   CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&!pc&&word(e+0x5b4)==stun+30&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy(e+0x17cc,&(float){1},4);
+   CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&!pc&&word(e+0x5b4)==stun+30&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   const uint32_t manager=word(init->enemies+0x514),work590=word((uint8_t*)enemy->entry.b.work+0x590);
+   const uint8_t manager538=init->enemies[0x538];
+   memcpy(init->enemies+0x514,&(uint32_t){0},4);
+   memcpy((uint8_t*)enemy->entry.b.work+0x590,&(uint32_t){work590&~0x800u},4);
+   init->enemies[0x538]=(uint8_t)test;call.phase=9;
+   for(unsigned axis=0;axis<3;++axis){uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));}
+   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&!pc&&call.phase==10&&
+     call.impact.bank==0x58&&call.impact.index==(test?0:0x12)&&call.impact.heat_after_critical&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   const gh_enemy202_hit_call completed=call;
+   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&!pc&&
+     !memcmp(&completed,&call,sizeof(call))&&!memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy(init->enemies+0x514,&manager,4);init->enemies[0x538]=manager538;
+   memcpy((uint8_t*)enemy->entry.b.work+0x590,&work590,4);
+  }
+ }
+ *knife=knife_saved;knife->weapon->kind=knife_kind;
+ CHECK(!gh_enemy_timers_release_native(&enemy->timers));enemy->timers=original_timers;
  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
  memcpy(body->bytes,saved_body,sizeof(saved_body));enemy->entry.request=request;enemy->entry.resource=resource;
  enemy->motion.motion=motion;model->native_identity=identity;model->parts_ready=parts_ready;
@@ -5394,7 +5467,7 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
  for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
  enemy->entry.b.boot_elf=saved_elf;enemy->entry.b.boot_elf_bytes=saved_elf_size;
  free(parts);free(saved);free(saved_player);
- puts("PASS registered EM03 Square same published Take across rooms/appearance/home, original two ordered MT draws, HP74->71; eleven forged/unsupported owner profiles rejected before HP/MT; frontal MD1 sample and six bad bindings rejected");return 0;
+ puts("PASS registered EM03 Square same published Take across rooms/appearance/home, plain two MT/HP74->71, SEQ100 one MT/HP74->68, repeated amplified Take unchanged; eleven forged/unsupported owner profiles rejected before HP/MT; frontal MD1 sample and six bad bindings rejected");return 0;
 }
 
 /* Same actual published PL00 ledger on a registered EM00, independently
@@ -9087,6 +9160,11 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     gh_em_resource_bindings resource_bindings={
         .em=&em,.room=&room,.room_objects=room_objects,.work=&work,.scenario14=&scenario
     };
+    size_t knife_extent;
+    uint8_t *knife_data=load(disc,"om/om61.dat",&knife_extent);
+    CHECK(knife_data);
+    CHECK(!gh_game_objects_add_pinned_001fece0(global,0x361,knife_data,knife_extent,&pinned)&&pinned);
+    CHECK(!gh_game_objects_set_file_extent(global,0x361,knife_data,knife_extent));
     size_t weapon_extent;
     uint8_t *weapon_data=load(disc,"om/om63.dat",&weapon_extent);
     CHECK(weapon_data);
@@ -9314,7 +9392,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     gh_game_objects_destroy(global);
     CHECK(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
     gh_disc_close(disc);
-    free(weapon_data);free(aux);free(heavy);free(init);free(id);free(elf);free(language_data);free(model_data);free(room_data);
+    free(knife_data);free(weapon_data);free(aux);free(heavy);free(init);free(id);free(elf);free(language_data);free(model_data);free(room_data);
 
     return 0;
 }

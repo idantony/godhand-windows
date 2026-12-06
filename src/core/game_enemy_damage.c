@@ -269,7 +269,7 @@ static int r101_side_arena_punch(const gh_enemy_actor *enemy,const uint8_t *acto
 
 /* The original EM00 probes consume the published Give, not room or later
  * player skill. Authenticate this unarmed selector profile through its owner. */
-static int registered_default_contact_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+static int registered_default_contact_profile(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect,int amplified)
 {
  if((effect!=7&&effect!=0x12)||!enemy||enemy->entry.object.view.bytes!=actor||enemy->entry.object.view.size<=0x17bd)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const gh_actor_model *model=&entry->initialize.model.model;
@@ -281,7 +281,7 @@ static int registered_default_contact_owner(const gh_enemy_actor *enemy,const ui
     word(actor+0x214)!=entry->object.view.original_vtable214||
     enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||
     enemy->motion.motion.b.resource_bytes!=entry->resource.file_extent||word(actor+0x6ec)||
-    gh_enemy_timers_held_weapon(&enemy->timers)||gh_enemy_timers_room_weapon(&enemy->timers)||
+    (!amplified&&gh_enemy_timers_held_weapon(&enemy->timers))||gh_enemy_timers_room_weapon(&enemy->timers)||
     actor[0x17b9]!=(entry->request.dependency_kind==0x203?0:1)||actor[0x17ba]!=1||actor[0x17bb]!=1||actor[0x17bc]!=1||actor[0x17bd]!=1||
     !enemy->hitareas.created[0]||body->fallback||body->group!=2||body->state!=entry->b.init||
     !body->bytes||body->size<0x64||gh_hitarea_object_actor(body,&owner)||owner!=&entry->object.view||
@@ -289,9 +289,22 @@ static int registered_default_contact_owner(const gh_enemy_actor *enemy,const ui
     source->original_vtable214!=0x41d220||word(source->bytes+0x214)!=0x41d220||half(source->bytes+0x2fe)!=0x100||
     body->state->heat[0x10]||word(source->bytes+0x5fc)||
     half(body->bytes+0x46)!=effect||word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
+ /* 20A4CC..20A574 does not test +6EC. Keep ordinary unarmed probes
+  * separate; the amplified caller can retain a real 26AB20-bound OM361. */
+ const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
+ if(held&&(!amplified||!held->weapon||held->weapon->kind!=0x361||held->attach_stage!=5||
+    held->parent!=&entry->object.view||held->parent_model!=model||!held->model.ready||
+    held->model.root.bytes!=held->weapon->object.view.bytes||
+    held->model.external_owner!=held||held->model.external_parent!=model||
+    held->weapon->bindings.pools!=entry->b.pools||held->weapon->bindings.work!=entry->b.work))return 0;
  const uint32_t power=word(body->bytes+0x4c);const unsigned program=half(body->bytes+0x44);
  return effect==0x12?(power==12&&program==10):
     ((power==3||power==4)&&program==100)||(power==6&&program==10);
+}
+
+static int registered_default_contact_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+{
+ return registered_default_contact_profile(enemy,actor,effect,0);
 }
 
 static int registered_em00_square_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
@@ -322,6 +335,13 @@ static int registered_em00_square(const gh_enemy_actor *enemy,const uint8_t *act
 
 /* Retained default Give07 amplified result, authenticated by its published
  * power and canonical owner. 208F34/271810 consume this same invocation. */
+static int registered_default_amplified_post(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+{
+ return effect==7&&registered_default_contact_profile(enemy,actor,effect,1)&&
+    (half(actor+0x3ac)&0x100u)&&
+    word(actor+0x17b4)==(word(enemy->hitareas.units[0].bytes+0x4c)<<1);
+}
+
 static int registered_em00_amplified_post(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
  return registered_em00_square_owner(enemy,actor,effect)&&
@@ -2703,7 +2723,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* Original20A4CC tests SEQ100, then awards Heat and doubles ordinary
          * Give power. The registered21FD50 row138 is the same caller branch. */
         const int card_combo=effect==7&&registered_card_combo_take(enemy,p);
-        const int canonical_square=registered_em00_square_owner(enemy,p,effect);
+        /* 20A4CC..20A574 tests SEQ100 and the published Take kind, not
+         * EM00 versus EM03 or the current attack row.  Keep the same live
+         * default owner, unarmed selectors and retained Give contract. */
+        const int canonical_square=effect==7&&registered_default_contact_profile(enemy,p,effect,1);
         const int verified_motion = card_combo || canonical_square || canonical_triangle || east_square_windup || r102_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
@@ -3591,7 +3614,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          !(triangle && (registered_amplified||registered_default_triangle_post(enemy,p,effect)||
         r200_em02_triangle_recoil(enemy,p)||r100_amplified_triangle_receiver(enemy,p) ||
         r104_amplified_triangle_fall(enemy,p) || r103_first_wave_em00(enemy) || r103_arena_em0a(enemy,p) || r103_boss_player_strike_target(enemy,p))) &&
-         !registered_em00_amplified_post(enemy,p,effect) && !r102_close_em00_punch(enemy, p, effect) && !r102_stamp2_punch(enemy, p, effect)))
+         !registered_default_amplified_post(enemy,p,effect) && !r102_close_em00_punch(enemy, p, effect) && !r102_stamp2_punch(enemy, p, effect)))
         return stop(frontier, 0x208f34);
     unsigned increment = 10;
     if (body_collateral || ceramic || triangle || effect == 0x52 || grenade || heat_contact || shockwave || back_circle || om307) {
@@ -3872,7 +3895,11 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const int registered_triangle=call->effect==0x12&&(int32_t)word(init->enemies+0x514)<=0&&
         registered_default_triangle_post(enemy,p,half(body->bytes+0x46))&&
         !gh_hitarea_object_last_hit_actor(body,&triangle_source)&&triangle_source==player;
-    if(registered_triangle||(r102_amplified_player_post(enemy,body,player)&&
+    const gh_title_player_view *square_source=NULL;
+    const int registered_square=!call->effect&&(int32_t)word(init->enemies+0x514)<=0&&
+        registered_default_amplified_post(enemy,p,half(body->bytes+0x46))&&
+        !gh_hitarea_object_last_hit_actor(body,&square_source)&&square_source==player;
+    if(registered_triangle||registered_square||(r102_amplified_player_post(enemy,body,player)&&
        (call->effect==0x12||(!call->effect&&half(body->bytes+0x46)==7)))){
         /* Existing 271518/critical/Heat request cursor, using the original
          * manager byte for 292F08. Do not assume the scene or critical guard. */
