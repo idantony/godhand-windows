@@ -8872,28 +8872,30 @@ static int verify_registered_em00_recoil_resource(gh_enemy_ems_live *live)
     CHECK(!gh_actor_motion_registered_em00_recoil(&motion->b));
     live->model->script.bytes=script;
     CHECK(gh_actor_motion_registered_em00_recoil(&motion->b));
-    /* This is the genuine entered R100 owner. Live charge power20 with the
-     * 24F638-entry bit must not broaden its R102-only resource admission. */
+    /* The genuine R100 MD0 owner shares the same original20-power caller
+     * contract; room/stamp do not select the platform operation. */
     CHECK(entry->b.work->room==0x100);
     const uint32_t saved_behavior=word(p+0x16d0);
     memcpy(p+0x54a,&(uint16_t){33},2);
     memcpy(p+0x17b4,&(uint32_t){20},4);
     memcpy(p+0x16d0,&(uint32_t){saved_behavior|0x1000u},4);
+    CHECK(gh_actor_motion_registered_em00_recoil(&motion->b));
+    memcpy(p+0x17b4,&(uint32_t){21},4);
     CHECK(!gh_actor_motion_registered_em00_recoil(&motion->b));
-    /* Even a genuine already-bound MD0 pair in phase1 must not grant this
-     * R100 owner the separate R102 stamp16 live-recoil continuation. */
+    memcpy(p+0x17b4,&(uint32_t){20},4);
+    /* A genuine bound MD0 pair survives the original per-frame behavior
+     * reset in phase1, without manufacturing a fresh phase0 invocation. */
     const gh_actor_motion before_live_bound=*motion;
     CHECK(!gh_motion_open_mtb3(data,motion->b.resource_bytes,word(data+0x548),&motion->motion));
     motion->bound=motion->complete=motion->sequence_valid=1;
     motion->sequence_offset=word(data+0x54c);
     p[0x2f6]=1;
     memcpy(p+0x16d0,&(uint32_t){saved_behavior&~0x1000u},4);
-    CHECK(!gh_actor_motion_bound_em00_recoil(motion));
-    /* This registered R100 actor has the same MD0 row pair. The new
-     * living R102 wall continuation must still reject its owner. */
+    CHECK(gh_actor_motion_bound_em00_recoil(motion));
+    /* The same original MD0 pair enters the existing wall continuation. */
     memcpy(p+0x2f4,&(uint32_t){0x00020401},4);
-    CHECK(!gh_actor_motion_registered_em00_wall_resource(&motion->b));
-    CHECK(!gh_actor_motion_bound_em00_wall(motion));
+    CHECK(gh_actor_motion_registered_em00_wall_resource(&motion->b));
+    CHECK(gh_actor_motion_bound_em00_wall(motion));
     memcpy(p+0x2f4,&(uint32_t){0x00000301},4);
     p[0x2f6]=0;
     CHECK(!gh_actor_motion_registered_em00_recoil(&motion->b)&&

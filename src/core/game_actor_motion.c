@@ -103,10 +103,10 @@ static int registered_unarmed_resource(const gh_actor_motion_bindings *b,uint32_
 static int live_charge_receiver(const gh_actor_motion_bindings *b)
 {
  const uint8_t *p=b->model->root.bytes;
- const gh_enemy_request *request=&b->model->enemy_entry->request;
- return (int16_t)half(p+0x54a)>0&&rd(p+0x17b4)==20&&
-    b->work->room==0x102&&request->entry_number==16&&!request->appearance&&
-    request->flags==0x10000000u;
+ /* The caller authenticates the same registered unarmed MD0/resource.
+  * 24F638's positive20-power reaction does not inspect room placement or
+  * appearance; preserve its live numeric domain independently of those. */
+ return (int16_t)half(p+0x54a)>0&&rd(p+0x17b4)==20;
 }
 
 static int registered_em00_recoil_resource(const gh_actor_motion_bindings *b)
