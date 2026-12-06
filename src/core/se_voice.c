@@ -1950,7 +1950,7 @@ static uint32_t enemy_scene_motion_sample(const struct voice *v,int16_t bank,int
  const unsigned side_stamp=side_root?h(side_root+0x640):0;
  const gh_actor_motion *hold=side_model?side_model->motion_owner:NULL;
  const gh_enemy_entry *hold_entry=side_model?side_model->enemy_entry:NULL;
- /* Original 236190 binds 518/51C; that authored SEQ also uses CORE B8. */
+ /* Original 236190 binds 518/51C; its CORE AE cue maps to B8 on surface 4. */
  const int card_hold=side_root&&hold_entry&&w(side_root+0x2f4)==0x00014d00u&&
     gh_effect_registered_r101_em27_short_owner(side_model,&hold_entry->object.view)&&
     hold&&hold->bound&&hold->complete&&hold->sequence_valid&&
