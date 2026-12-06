@@ -5453,7 +5453,11 @@ static int check_r102_seven_amplified(const gh_enemy_actor_bindings *bindings,
     death_half(e+0x54a)==(bad==1?0:9)&&word(e+0x2f4)==(bad==1?2u:0x101u));
    /* Original20BD94 default(dep200) amplifiedGive07 selects01/01;
     * matched20D140 rejectsSEQ100 before touching the counter or MT. */
-   CHECK(!e[0x17bf]&&!memcmp(&random,&init->random,sizeof(random)));
+   gh_game_mt expected_probe=random;uint32_t probe_word;
+   /* Alive selector1 CAC8 draws before its SEQ100 return. CD00 and
+    * D140 then decline without a draw; the dead-HP arm skips the probes. */
+   if(!bad)CHECK(!gh_game_mt_next_0030f348(&expected_probe,&probe_word));
+   CHECK(!e[0x17bf]&&!memcmp(&expected_probe,&init->random,sizeof(expected_probe)));
    const gh_game_mt after=init->random;const uint32_t state=word(e+0x2f4),health=word(e+0x548);
    CHECK(!gh_enemy202_hit_0020a178(&call,enemy,consumer,1,&pc)&&word(e+0x2f4)==state&&word(e+0x548)==health&&
     !memcmp(&after,&init->random,sizeof(after)));
