@@ -34,7 +34,7 @@ Case `registered-post-grab-fall-dec06/integration-acceptance.json` explicitly
 accepts these two routes and keeps R102 changed behavior outside acceptance.
 Source/build/launch identities are separately authenticated in that case.
 
-Latest verified source33dbd20 passes437 actual native tests/1296 steps,20 optional
+Public acceptance source33dbd20 passes437 actual native tests/1296 steps,20 optional
 checks unrequested;1671 frozen authored files and1358 compile inputs unchanged.
 Main/CPU builds pass. `original-c-final-dec07/integration-acceptance.json` joins
 this full suite to the actual fddb0d3 three-route executions by independently
@@ -57,9 +57,21 @@ constant old-trace offset or RNG compensation is applied.
 
 The published495fcb5 cut contains33db's compiled behavior plus documentation;
 `original-c-final-dec07/publication.json` binds the actual remote. New local
-c354a2f adds reviewed MD0 choice/approach and2F charge Take. Three affected
-native checks and main/CPU builds pass at `default-ai-charge-dec07/`; no new
-live combined-route acceptance yet. Further worker fixes below remain separate.
+041b004 combines typed MD0 choice/approach/attack, originallevel5 modulo3,
+post-sample continuation, finite spatial/recoil PCM, MD0 mirror binding and
+retained2E/2F protected returns. `charge-protected-integrated-dec07/` passes
+438 actually executed native checks/1298 steps, main/CPU builds and all three
+routes: R10015001 Move through15635/tick17500; R10119300 all raw/state;
+R1028929 all raw/state, next8930 ordinary2E1 stops20A178. Waits13/27/26,
+movie/card/cleanup and exact build/source/launch identities pass. R100 and
+R101 Gene naturally dead at these caps; no victory or second key is implied.
+
+Current source7098e57371b1977c1904fe32816a562ab2dfcc11 adds EM0A frontal rows
+and recovery (worker0f953786), plus the waypoint WAIT/reuse tool. Four affected
+native checks and main/CPU/pilot builds pass at `em0a-front-integrated-dec07/`;
+own-source route replays and independent ELF/gate review are in progress.
+Do not call041b's438 suite a7098 full-suite run. CPU
+SHA219628ffda45fb848df70c3b0fb59c8a64e63dcda589dff29bfb0422519276aa.
 
 ## Scoped component and route evidence
 
@@ -92,33 +104,39 @@ prepared, queued and started; no completion before17494, CPU muted. Full17494
 raw/state replay matches. Evidence: `registered-md1-core121-dec06-summary.json`.
 The earlier02cc135 native-only candidate failed actual17436; do not integrate it.
 
-The user-owned dedicated God Hand chat has migrated to the corrected current
-Retry100HP baseline. It owns R102 combat/six defeats/exit. Older5e4/6 and5/6
-are preserved only as exploration. Actual new8904 enemy-to-enemy charge contact
-is a separate source frontier, not a reason to restore old MT. Do not duplicate
-the chat's combat inputs; a separate code owner repairs this contact below.
+The user-owned dedicated God Hand chat owns R102 combat/six defeats/exit.
+Corrected3475 baseline actually reaches5/6 at14445/Gene18/dead16 true/doorclosed;
+stock0999 reproduces all15959 samples of this olderc354 route, stopping24CCF0
+with the living EM0A at52HP on a partial frame. These are valid own-source
+results, separate from pre-tail5e exploration and the newer EM0A correction.
+
+Worker0f953/root7098 fixes source-proven dep20A dispatch43DB40->24C658:
+one unsigned draw selects9B0/9B8/9C0, actual21/21/24frame clips. Old774 was
+the wrong dependency's11frame clip. Same4389 hit/HP/draw1822875337/index616->617
+now selects9B8 instead of774; pose changes first, player position4390, RNG4400.
+This is NOT a divergence caused by the separate MD0 level5 attack fix. Original
+variant0 timer semantics are24CD6C onward;24CCF0 was the host frontier marker.
+Keep old five-defeat evidence under its original source. New same-pad route
+passes normalRetry and stops8059: PL00 Give07/3 hits MD0 stamp0B6900variant1.
+`r102-24ccf0-0999-dec07/HANDOFF.md` pins all sources and changed-row evidence.
 
 ## Active parallel ownership
 
-- ordinary_lifecycle: QA-only continuous waypoint pilot/ordinary-pad recorder,
-  isolatedc9f18bf+2588ae3. Actual19021/19033 reaches two radius.35 points,
-  auto-stops/Gene3/key1; stock19033 raw/state all exact. Evidence
-  `qa-waypoint-pad-dec07/FINAL-DELIVERY.json`. Before integration, replace the
-  recorder's different-driver-hash requirement with a dedicated QA target,
-  probe-only compile macro and controller-free stock target on the same source.
-  No HP/MT/position/clock/collision/action writes or duplicate build root.
-- r100_zero_hp: R101 original north slope. Actual61f19102 prefix/Gene3/key1,
-  then original262AA8. Reviewedaf9c372+c0f20d9 reaches19125/21A538 on slope75
-  atY1.4655; continue that attack entry. Independently fix originaldefault
-  level5 selector%3, and close known-native-stale ->legacyR100 fallback in
-  choice/approach/attack, with epoch/MD/resource proof before model access.
-- r101_keycard: revieweddf9eee0+2c2d48c recovers original2F ordinary reaction:
-  actual8904 receiverHP59->39;8907 secondapp5 receiverHP74->54 then CORE0:43
-  duplicate frontier2CBF78. Own se_voice/finite capability and its fixtures next;
-  no program/room/stamp whitelist or fake sound success. Evidence
-  `registered-charge-take-8904-dec07/HANDOFF.md`.
-- Dedicated user-owned chat: corrected R102 Retry100HP combat and exits, normal
-  pad/read-only controller then stock replay. Coordinate hardware and use10%.
+- ordinary_lifecycle: independent actualELF/gate/fixture audit of0f953 EM0A
+  front recovery; readonly evidence in `em0a-front-independent-dec07/`.
+- r100_zero_hp: R101 upper route/second key. Actual0999 completes19125 attack
+  chain through19300/frontier0, Gene naturally dies19148. Waypoint tool keeps
+  earlier18000/19HP prefix; stock21000 raw/state matches retained generation.
+  18512 is genuinely alive11HP atY5.139. A new normal-input detour aroundAKG164
+  reachesarea0 at18676 and generates entries7/10/11/16/17; stock verification
+  is in progress. Use latest7098 same-source CPU/pilot next; no geometry writes.
+- r101_keycard: shared Damage8059 after newEM0A recovery. Existing counter
+  retake class omits actual behavior04202602's auxiliary200 bit; audit original
+  remaining readset and reuse existing timer/CORE7C/modulo3 continuation. Ordinary
+  wall2E1 at8930 remains a separate uncovered domain, not a protected return.
+- Dedicated user-owned chat: newEM0A-source R102 Retry combat, ordinary input
+  or read-only controller then stock replay. Do not relabel old5/6. Coordinate
+  actual fields/ownership with Damage agent and use10% for device tests.
 
 Use separate worktrees and narrow reviewed commits. Do not replace entire
 shared source files. After a worker delivery, assign its next independent
@@ -150,14 +168,26 @@ improved8.384 to7.202 seconds with0 recompiled/5 reused and equal EXE hashes;
 this is not a measured full-suite or whole-project speedup. Separate actual
 auth/compile/test time from lock waiting when profiling build turnaround.
 
-Latest full33db regression actually executes437 tests/1296 steps,20 optional
-checks unrequested. Its cross-freeze pass reuses456 test programs/rebuilds1;
-this includes compiled optional programs, not456 executed tests. Actual selected
-437 tests still run. Auth2 snapshots/calls, all396 module objects reused. Keep
-aggregate step timers distinct from wall/lock time. Failed61f/fddb full runs
-remain failed artifacts, not relabelled as the later pass. Focus names come
-from build-native.py; similar fixture assertions need unique function/rank/
-HP/timer context rather than blind replacement.
+Latest full041b executes438 tests/1298 steps; previous public33db executes437
+with20 optional checks unrequested. Reused test programs still execute: do not
+confuse compiled optional programs or object-cache hits with executed test counts.
+New reports archive every actual test-* stdout/stderr under REPORT.json.outputs
+inside the writer lock; `verified_test_output` binds rawbytes to exact source,
+command, returncode and EXE. Never reconstruct output from the later shared EXE
+or compiler tail. Failed61f/fddb artifacts remain failed. Keep aggregate step
+timers separate from wall/lock time and preserve precise fixture contexts.
+
+`startup-waypoint-qa` is integrated as a separate target in test-tools with
+GH_QA_WAYPOINT_PAD only on the probe C++ TU. Stock CPU preprocesses without the
+pilot and clears controller environment. Same-source CPU/pilot builds share
+production objects. `tools/record-waypoint-pad.py` exports ordinary input and
+automatically performs strict all-field stock replay; no state writes. It rejects
+output/reference overlap before copying. Audio WAIT validation uses the existing
+game-visible release/accepted contract; physical readiness diagnostics may vary.
+`--reuse-generation` authenticates a completed retained capture and its recorder,
+config, cards, schedules, source/EXEs and prefix; it does not rerun generation or
+invent an unknown historical exit code. Actual21000 stock proof is under
+`waypoint-wait-contract-dec07/`. See `docs/qa-waypoint-pad.md` for invocation.
 
 Native task sleep is counted by selected task visits, not host clock. A real
 sleep1 retry can resume without advancing work_clock; uint16 sleep0 underflows
@@ -176,7 +206,7 @@ not later FX/D140/MD4 executable or complete-route rendering acceptance.
 Push only a coherent verified milestone, then review the whole critical path,
 apply useful workflow changes and give the user a private subjective workload
 percentage in chat. Do not put that percentage on GitHub. Update skill through
-`scripts/sync-skill-from-git.py` from explicit installed base8693b09, then run
+`scripts/sync-skill-from-git.py` from explicit installed base82ab4fc, then run
 skill-creator quick_validate. Preserve independently edited installed
 `references/godhand-case.md`; do not replace the whole installed directory.
 

@@ -514,6 +514,13 @@ Let the next ordinary game update process completion, then compare the entire
 state/input/RNG prefix and measure wall time. Keep any recorded decoder schedule
 explicitly test-only and retain a separate device-rendered acceptance run.
 
+At pinned QA audio polls, validate the original game-visible timing and accepted
+release, including physical readiness whenever a release is exposed. Keep live
+voice/node counts and early readiness as separate diagnostics; requiring whole
+diagnostic records to equal a previous run can reject an otherwise exact replay.
+Revalidate retained captures before exporting their input, preserve their actual
+process identity, and verify that exported input in a separate ordinary run.
+
 Recover attribute signedness and scale from actual upload commands and math.
 Do not assume byte weights divide by255, sum normalization is required, or
 normals are renormalized merely because those are familiar graphics conventions.
