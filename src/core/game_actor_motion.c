@@ -313,8 +313,8 @@ static int west_leap_mirror_start(const gh_actor_motion_bindings *b,size_t motio
     m->script.bytes==md.bytes&&m->script.size==md.size;
 }
 
-/* 214298/211C08/213EA8 carry276468's mirror bit into their authored movement rows. */
-static int registered_em27_movement_motion(const gh_actor_motion_bindings *b,size_t motion,
+/* Original runtime227 callers carry276468's mirror bit into their authored rows. */
+static int registered_em27_motion_parameters(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(flags!=2||start||!b||!b->model||!b->work||!b->resource||
@@ -341,6 +341,10 @@ static int registered_em27_movement_motion(const gh_actor_motion_bindings *b,siz
   if(mode==0x0500&&!variant)row=0xb0;
   else if(mode==0x0600&&!variant)row=0xc0;
   else if(mode==0x0700&&variant<=1)row=0xb8;
+  else if(mode==0x1600&&!variant){
+   if(!span(b->resource_bytes,0x138,12)||motion!=rd(b->resource+0x138))return 0;
+   return candidate==rd(b->resource+0x13c)||candidate==rd(b->resource+0x140);
+  }
   else if(mode==0x0900&&variant<=2){
    /* Variant2's original caller already drew and retained its selected row. */
    if(variant==2){
@@ -474,7 +478,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   const size_t row=!p[0x2f6]&&blend==3?0xb4c:p[0x2f6]==2&&!blend?0xb54:SIZE_MAX;
   if(row!=SIZE_MAX&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))leap=1;
  }
- const int movement=registered_em27_movement_motion(b,motion,candidate,start,blend,flags);
+ const int em27=registered_em27_motion_parameters(b,motion,candidate,start,blend,flags);
  const int counter=registered_default_counter_motion(b,motion,candidate,start,blend,flags);
  const int flip=registered_default_flip_motion(b,motion,candidate,start,blend,flags);
  const int rear=registered_square_rear_motion(b,motion,candidate,start,blend,flags);
@@ -482,7 +486,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  const int home=registered_em0a_movement_motion(b,motion,candidate,start,blend,flags);
  const int wall=flags==2&&!start&&blend==3&&gh_actor_motion_registered_em0a_wall_clip(b,motion,candidate)&&
     b->model->root.bytes[0x17c3];
- return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||movement||counter||flip||rear||evade||wall||home)?2u:0u)))&&
+ return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||em27||counter||flip||rear||evade||wall||home)?2u:0u)))&&
     (!start||gh_actor_motion_seek_start_for_motion(b,motion,candidate,start,blend,flags))&&(!flags||blend||leap);
 }
 

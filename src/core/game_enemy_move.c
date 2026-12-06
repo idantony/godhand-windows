@@ -2555,8 +2555,13 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         return_resource->file_extent>=0x548&&
         return_motion->motion.offset==word(return_resource->bytes+0x540)&&
         return_motion->sequence_valid&&return_motion->sequence_offset==word(return_resource->bytes+0x544);
-    const int registered_unarmed_return=s->pending_ai_pc==0x21fd50&&mode==0x1600&&
-        p[0x2f6]==1&&registered_unarmed16_owner(s,p)&&p[0x1864]<=1;
+    const int registered_unarmed_return=s->pending_ai_pc==0x21fd50&&s->substate67_stage==205&&mode==0x1600&&
+        p[0x2f6]==1&&registered_unarmed16_owner(s,p)&&p[0x1864]<=1&&
+        return_motion->motion.offset==word(return_resource->bytes+0x138)&&
+        (return_motion->sequence_offset==word(return_resource->bytes+0x13c)||
+         return_motion->sequence_offset==word(return_resource->bytes+0x140))&&
+        (return_motion->original_call.flags==0||return_motion->original_call.flags==2)&&
+        completed_registered_motion_call(s,0,10,return_motion->original_call.flags);
     /* 2141EC can choose after the same frame's ended-motion choice has
      * committed idle. Retain the original B8/BC owner across both calls. */
     const int registered_chase_return=s->pending_ai_pc==0x213ea8&&
@@ -8643,8 +8648,8 @@ static int registered_unarmed16_owner(const gh_enemy202_move *s,const uint8_t *p
  const gh_enemy_entry *entry=s->runtime.entry;
  const gh_object_view *resource=&entry->resource;
  return entry==&s->enemy->entry&&entry->object.view.bytes==p&&
-    entry->request.object_kind==0x202&&word(p+0x564)==0x227&&
-    !p[0x2f7]&&!p[0x17c3]&&!word(p+0x6ec)&&
+    entry->request.object_kind==0x202&&resource->kind==0x202&&word(p+0x564)==0x227&&
+    !p[0x2f7]&&!word(p+0x6ec)&&
     !gh_enemy_timers_held_weapon(&s->enemy->timers)&&
     !gh_enemy_timers_room_weapon(&s->enemy->timers)&&
     resource->bytes&&resource->file_extent_known&&resource->file_extent>=0x144&&
@@ -8731,8 +8736,8 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
                 return stop(s,0x21ff40,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+sequence),
-                /* Added north identity: 22171C raw t1=0 requires C1. */
-                0,10,p[0x17c3]?2:0,west_6c4||north);
+                /* The shared221718 call's raw t1=0 requires C1. */
+                0,10,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

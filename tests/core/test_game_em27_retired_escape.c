@@ -321,28 +321,39 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   printf("PASS registered6C original row%03X/release1 actual resource\n",0x3c4+8*pick);
  }
  put(player.view.bytes+0x2f4,sixc_player_state);
- for(unsigned rank=0;rank<2;rank++){
+ for(unsigned rank=0;rank<2;rank++)for(unsigned mirror=0;mirror<2;mirror++){
   uint8_t *save=candidate->entry.b.save.bytes;save[0x1c]=save[0x1d]=rank?0x7f:0;
   put(a+0x2f4,0x1600);a[0x17c3]=0;put(a+0x6ec,0);put(a+0x738,0);
   put(a+0x16c0,0);put(a+0x1734,0);put(a+0x17cc,0);put(a+0x618,0x42c80000u);
-  for(unsigned bad=0;bad<9;bad++){
+  for(unsigned bad=0;bad<10;bad++){
    gh_actor_motion_bindings good=candidate->motion.motion.b;gh_actor_model foreign=*live.model;
    gh_boot_work foreign_work=*work;gh_object_view good_resource=candidate->entry.resource;
+   const unsigned published=candidate->entry.published;
    if(bad==0)candidate->motion.motion.b.model=&foreign;
    if(bad==1)candidate->motion.motion.b.resource++;
    if(bad==2)put(a+0x6ec,1);
    if(bad==3)candidate->motion.motion.b.work=&foreign_work;
-   if(bad==4)a[0x17c3]=1;
+   if(bad==4)candidate->entry.published=0;
    if(bad==5)a[0x2f7]=1;
    if(bad==6)a[0x2f6]=2;
    if(bad==7)candidate->entry.resource.file_extent_known=0;
    if(bad==8)candidate->entry.resource.size=0x140;
+   if(bad==9)candidate->entry.resource.kind=0x203;
    const uint32_t rejected_state=word(a+0x2f4);
    gh_enemy202_move rejected={.stage=10,.pending_ai_pc=0x21fd50};gh_game_mt rng=init->random;
-   C(gh_enemy202_move_00208be0(&rejected,candidate,&player.view,elf,elfBytes)&&
-      rejected.frontier==0x21fd50&&!rejected.substate67_motion.active&&word(a+0x2f4)==rejected_state);
-   C(!memcmp(&rng,&init->random,sizeof(rng)));candidate->motion.motion.b=good;candidate->entry.resource=good_resource;put(a+0x6ec,0);a[0x17c3]=0;put(a+0x2f4,0x1600);
+   const gh_actor_motion_status rejected_status=gh_enemy202_move_00208be0(&rejected,candidate,&player.view,elf,elfBytes);
+   const int rejected_at_boundary=bad==4?
+      rejected_status==GH_ACTOR_MOTION_ARGUMENT&&!rejected.frontier:
+      rejected_status&&rejected.frontier==0x21fd50;
+   if(!rejected_at_boundary||rejected.substate67_motion.active||word(a+0x2f4)!=rejected_state)
+    fprintf(stderr,"UNARMED16_REJECT rank%u mirror%u bad%u status%u pc%08X active%u state%08X/%08X registered%u published%u\n",
+      rank,mirror,bad,(unsigned)rejected_status,rejected.frontier,rejected.substate67_motion.active,
+      word(a+0x2f4),rejected_state,gh_enemy_entry_model_is_registered(candidate->motion.motion.b.model),candidate->entry.published);
+   C(rejected_at_boundary&&!rejected.substate67_motion.active&&word(a+0x2f4)==rejected_state);
+   C(!memcmp(&rng,&init->random,sizeof(rng)));candidate->motion.motion.b=good;candidate->entry.resource=good_resource;
+   candidate->entry.published=published;put(a+0x6ec,0);a[0x17c3]=0;put(a+0x2f4,0x1600);
   }
+  a[0x17c3]=(uint8_t)mirror;
   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x21fd50,.player_aux_698_known=1};
   C(!gh_enemy202_move_bind_opacity(&move,&opacity));
   status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
@@ -351,7 +362,8 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   C(!status&&move.original_returned&&a[0x2f6]==1&&move.substate67_motion.complete);
   C(move.substate67_motion.motion_offset==word(candidate->entry.resource.bytes+0x138)&&
     move.substate67_motion.candidate_offset==word(candidate->entry.resource.bytes+(rank?0x140:0x13c))&&
-    !move.substate67_motion.release_previous&&move.substate67_motion.blend_frames==10);
+    move.substate67_motion.release_previous&&move.substate67_motion.blend_frames==10&&
+    move.substate67_motion.flags==(mirror?2u:0u));
   C(word(a+0x1874)==5&&word(a+0x1878)==0x3d&&word(a+0x1888)==10&&word(a+0x188c)==0x37);
   unsigned frames=0;
   while(frames++<180&&(word(a+0x2f4)&0xffffu)==0x1600){
