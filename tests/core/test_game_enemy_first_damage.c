@@ -4052,7 +4052,7 @@ static int check_north11_grab_opening(gh_disc *disc,const gh_enemy_ems_live *liv
    (r102||(request->entry_number==11&&request->appearance==5)));
  const uint16_t expected_stamp=(uint16_t)request->entry_number;
  const uint8_t expected_appearance=request->appearance;
- const uint32_t expected_home=r102?0u:6u;
+ const uint32_t original_home=r102?0u:6u;
  size_t en;uint8_t *em02=load(disc,"em/em02.dat",&en);CHECK(em02&&enemy->entry.resource.kind==0x202&&
    enemy->entry.resource.file_extent_known&&enemy->entry.resource.file_extent==en&&
    !memcmp(enemy->entry.resource.bytes,em02,en)&&motion->b.resource==enemy->entry.resource.bytes&&
@@ -4061,7 +4061,9 @@ static int check_north11_grab_opening(gh_disc *disc,const gh_enemy_ems_live *liv
  uint8_t *saved=malloc(enemy->entry.object.view.size);CHECK(saved);memcpy(saved,p,enemy->entry.object.view.size);
  float player_position[3];memcpy(player_position,player->alias_f0,12);
  const uint16_t heat=death_half(enemy->entry.b.save.bytes+0x1c),player_hp=death_half(player->bytes+0x54a);
- for(unsigned rank5=0;rank5<2;++rank5){
+ for(unsigned profile=0;profile<4;++profile){
+  const unsigned rank5=profile&1u;
+  const uint32_t expected_home=profile<2?original_home:1u;
   memcpy(p,saved,enemy->entry.object.view.size);*motion=saved_motion;init->random=random;
   memcpy(p+0x2f4,&(uint32_t){0x4b00},4);memcpy(p+0x16c4,&(uint32_t){expected_home},4);
   memcpy(p+0x54a,&(uint16_t){74},2);memcpy(p+0x16d0,&(uint32_t){0x04200002},4);
@@ -4071,7 +4073,7 @@ static int check_north11_grab_opening(gh_disc *disc,const gh_enemy_ems_live *liv
   memcpy(player->alias_f0,far_player,12);
   for(unsigned rejected=0;rejected<(r102?6u:5u);++rejected){
    if(!rejected)memcpy(p+0x640,&(uint16_t){10},2);
-   if(rejected==1)p[0x1650]=(uint8_t)(expected_appearance+1);if(rejected==2)memcpy(p+0x16c4,&(uint32_t){expected_home+1},4);
+   if(rejected==1)p[0x1650]=(uint8_t)(expected_appearance+1);if(rejected==2)memcpy(p+0x6ec,&(uint32_t){1},4);
    if(rejected==3)memcpy(p+0x214,&(uint32_t){0},4);if(rejected==4)p[0x2f7]=1;
    gh_actor_model *registered_model=&enemy->entry.initialize.model.model;
    gh_actor_model *identity=registered_model->native_identity;const uint8_t published=enemy->entry.published;
@@ -4085,7 +4087,7 @@ static int check_north11_grab_opening(gh_disc *disc,const gh_enemy_ems_live *liv
      death_half(p+0x54a)==74&&!memcmp(&random,&init->random,sizeof(random)));
    enemy->entry.published=published;registered_model->native_identity=identity;
    memcpy(p+0x640,&(uint16_t){expected_stamp},2);p[0x1650]=expected_appearance;memcpy(p+0x16c4,&(uint32_t){expected_home},4);
-   memcpy(p+0x214,&(uint32_t){0x4479c8},4);p[0x2f7]=0;
+   memcpy(p+0x214,&(uint32_t){0x4479c8},4);memset(p+0x6ec,0,4);p[0x2f7]=0;
   }
   west31_grab_fixture cue={.enemy=enemy,.reject_sound=1};motion->b.sound=west31_grab_sound;motion->b.sound_context=&cue;
   motion->b.effect=release_stamp19_effect;motion->b.context=(void *)effects;

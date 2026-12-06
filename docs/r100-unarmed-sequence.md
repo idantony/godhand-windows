@@ -50,3 +50,13 @@ or home-zero requirement. The focused native damage fixture checks both home
 original motion rows, sound pause and resumed completion. HP and random state
 remain stable across retries. Forged model/resource/appearance disagreement
 profiles remain rejected by the canonical owner validation.
+
+A later same-input replay reaches Work clock 17,067: Gene retains 10 HP and
+the same enemy has 57 HP. The next original AI is 234D30, state 4B00. A
+fail-only replay confirms the authored appearance-five reinforcement request
+(flags 04000000), now in home mode 1, with no held or room weapon and the same
+registered model/resource. Original ELF code selects 7CC and 7D0/7D4 for
+dependency 0203 without reading home or appearance. The existing grab service
+can retain this authenticated resource owner after its home transition.
+The native fixture covers both original and home-1 owners at ranks 1 and 5,
+voice suspension/retry, exact motion/SEQ and unchanged HP/random state.

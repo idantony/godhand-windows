@@ -178,6 +178,19 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
         s->reaction_resource_offset,s->death_effect_cursor,
         (unsigned)s->death_fade_phase,(unsigned)s->death_item,p?half(p+0x54a):0,
         p&&view->size>=0x16d8?word(p+0x16d0):0,p&&view->size>=0x16d8?word(p+0x16d4):0);
+    if(pc==0x234d30&&entry&&p&&view->size>=0x186b&&
+       entry->resource.bytes&&entry->resource.size>=0x7d8){
+        const gh_actor_model *model=&entry->initialize.model.model;
+        const gh_actor_motion *motion=s->runtime.motion;
+        fprintf(stderr,"QA_R100_STAMP11_GRAB_ORIGIN {\"request_flags\":%u,\"dependency_flags\":%u,\"appearance\":%u,\"home\":%u,\"registered\":%u,\"default_counter\":%u,\"published\":%u,\"model_root_same\":%u,\"motion_model_same\":%u,\"resource_same\":%u,\"extent\":%zu,\"held\":[%u,%u,%u],\"room_weapon\":%u,\"selectors\":[%u,%u,%u,%u,%u],\"rows\":[%u,%u,%u]}\n",
+            entry->request.flags,entry->request.dependency_flags,p[0x1650],word(p+0x16c4),
+            gh_enemy_entry_model_is_registered(model),gh_enemy_entry_model_is_default_counter(model),entry->published,
+            model->root.bytes==p,motion&&motion->b.model==model,motion&&motion->b.resource==entry->resource.bytes,
+            entry->resource.file_extent,word(p+0x6e4),word(p+0x6e8),word(p+0x6ec),
+            s->enemy?!!gh_enemy_timers_room_weapon(&s->enemy->timers):0,
+            p[0x17b9],p[0x17ba],p[0x17bb],p[0x17bc],p[0x17bd],
+            word(entry->resource.bytes+0x7cc),word(entry->resource.bytes+0x7d0),word(entry->resource.bytes+0x7d4));
+    }
     return stop(s,pc,e);
 }
 #define stop(s,pc,e) stop_at_source((s),(pc),(e),__LINE__)
@@ -3603,18 +3616,20 @@ static int registered_default_grab_motion(const gh_enemy202_move *s)
          call->next.resource_bytes==resource->file_extent&&call->motion_offset==motion->motion.offset&&
          call->candidate_offset==motion->sequence_offset));
 }
-/* R102's authored unarmed EM03 owns the same 234E24 rows as the
- * released formations. Keep its actual factory/resource identity separate. */
+/* Registered unarmed EM03 owns the original 234E24 rows independently
+ * of mutable home mode; authenticate the acquired model/resource owner. */
 static int registered_r102_em03_grab_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(!s->enemy||!registered_motion(&s->runtime))return 0;
     const gh_enemy_entry *entry=&s->enemy->entry;
     const gh_object_view *resource=&entry->resource;
-    return entry==s->runtime.entry&&entry->object.view.bytes==p&&
-        gh_enemy_entry_model_is_registered(&entry->initialize.model.model)&&
-        r102_em03_stamp8(entry->b.work,p)&&entry->request.object_kind==0x202&&
-        entry->request.dependency_kind==0x203&&entry->request.entry_number==8&&
-        !entry->request.appearance&&!entry->request.flags&&!entry->request.dependency_flags&&!word(p+0x16c4)&&
+    return entry==s->runtime.entry&&entry->object.view.bytes==p&&word(p+0x214)==entry->object.view.original_vtable214&&
+        !word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x6ec)&&
+        gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)&&
+        entry->request.object_kind==0x202&&entry->request.dependency_kind==0x203&&
+        !entry->request.dependency_flags&&
+        ((entry->request.flags==0x04000000u&&entry->request.appearance==5)||
+         r102_em03_stamp8(entry->b.work,p))&&
         resource->kind==0x202&&resource->bytes&&resource->file_extent_known&&
         resource->file_extent>=0x7d8&&resource->file_extent<=resource->size&&
         s->runtime.motion->b.resource==resource->bytes&&
@@ -10967,13 +10982,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
          (dependency==0x202&&stamp==0x27)||(dependency==0x203&&(stamp==0x20||stamp==0x28)));
     const int r101=(r101_em00_stamp12(work->room,p)||r101_key_carrier||side_em00)&&!p[0x2f7];
     const int r104=gh_enemy203_is_r104_entry(&runtime->entry->request,work->room)&&!p[0x2f7];
-    /* Actual north stamp11 remains a normal kind0202 owner of EM02.DAT;
-     * dependency0203 selects 234E24 and the original 7CC/7D0/7D4 rows. */
-    const int north_em03=enemy&&runtime->entry->published&&r100_west_em03_patrol(work,p)&&
-        runtime->entry->request.object_kind==0x202&&runtime->entry->request.dependency_kind==0x203&&
-        runtime->entry->request.entry_number==11&&runtime->entry->request.appearance==5&&
-        actor->original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&half(p+0x2fe)==0x202&&!p[0x2f7];
-    if(!registered_grab&&!north_em03&&!devil&&!r101&&!em0f&&!r104&&!r102_em00&&!area11_em00&&!gate_guard&&!gate_em0a&&!r102_area11_em02(work,p)&&
+    if(!registered_grab&&!devil&&!r101&&!em0f&&!r104&&!r102_em00&&!area11_em00&&!gate_guard&&!gate_em0a&&!r102_area11_em02(work,p)&&
        !r102_gate_reinforcement(work,p)&&!r105&&!arena&&!arena_em0a&&!boss_grab&&!wave_em02&&!r200_wave&&
        (work->room!=0x100||(!em00&&!em0a&&(dependency!=0x203||half(p+0x640)!=19))))
         return stop(s,0x234d30,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -11023,7 +11032,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+sequence),
                 /* 235670 raw t1=0 executes 2A84A8: C release_previous=1. */
-                0,10,p[0x17c3]?2:0,registered_grab||north_em03||devil||wave_em02||(em00&&!r101&&!r102_em00&&!area11_em00&&!gate_guard&&!r105&&!arena&&!r200_wave));
+                0,10,p[0x17c3]?2:0,registered_grab||devil||wave_em02||(em00&&!r101&&!r102_em00&&!area11_em00&&!gate_guard&&!r105&&!arena&&!r200_wave));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
@@ -11169,7 +11178,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             ((dependency==0x203&&stamp==19)||(dependency==0x200&&stamp==20));
         const int west_em0a=work->room==0x100&&dependency==0x20a&&stamp==0&&
             p[0x1650]==3&&!p[0x2f7];
-        const int followup=registered_grab||north_em03||at3_em00||opening||west_em0a;
+        const int followup=registered_grab||at3_em00||opening||west_em0a;
         const unsigned heat=heat_category(s);
         const int choose=heat>=3&&!(number(word(p+0x17cc))>0)&&(flags&0x10u);
         if(!devil&&heat>=3&&!followup&&(!wave_em02||choose))
