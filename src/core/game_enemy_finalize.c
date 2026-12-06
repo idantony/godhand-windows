@@ -7,8 +7,9 @@ gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize*s,gh_enemy_h
  if(!s||!hitareas||hitareas->stage!=4||!hitareas->behavior||!original)return GH_ACTOR_MOTION_ARGUMENT;*original=0;
  if(s->stage&&s->hitareas!=hitareas)return GH_ACTOR_MOTION_BUSY;
  gh_enemy_entry*e=hitareas->behavior->timers->nodes->solids->shadow->pose->motion->hp->tail->entry;uint8_t*p=e->object.view.bytes;
- const int devil=e->request.object_kind==0x220&&e->request.dependency_kind==0x220&&
-     e->b.work->room==0x100&&e->request.flags==0x400000&&e->request.entry_number==0xff;
+ const int devil=gh_enemy_entry_has_registered_transform_resource(e);
+ if((e->request.object_kind==0x220||e->request.dependency_kind==0x220)&&!devil)
+  return GH_ACTOR_MOTION_ARGUMENT;
  const uint32_t runtime_dependency=word(p,0x564);
  /* Original 42FA10 sends all three exchanged dependencies to 207D90.
   * The authored request remains the resource/placement identity. */

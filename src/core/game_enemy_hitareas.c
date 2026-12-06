@@ -7,10 +7,12 @@ gh_actor_motion_status gh_enemy_hitareas_initialize_00207018(gh_enemy_hitareas*s
  if(!s||!behavior||behavior->stage!=2||!behavior->timers||!b||!b->pairs||!b->math)return GH_ACTOR_MOTION_ARGUMENT;
  if(s->stage&&(s->behavior!=behavior||s->b.pairs!=b->pairs||s->b.math!=b->math||s->b.policy!=b->policy))return GH_ACTOR_MOTION_BUSY;
  gh_enemy_entry*e=behavior->timers->nodes->solids->shadow->pose->motion->hp->tail->entry;uint8_t*p=e->object.view.bytes;gh_actor_model*m=&e->initialize.model.model;
+ const int transform=gh_enemy_entry_has_registered_transform_resource(e);
+ if((e->request.object_kind==0x220||e->request.dependency_kind==0x220)&&!transform)
+  return GH_ACTOR_MOTION_ARGUMENT;
  if(!e->b.init->hitarea_cold_constructed){s->frontier=0x1fde00;return GH_ACTOR_MOTION_UNSUPPORTED;}
  uint32_t scale=word(p,0x118);
- const int devil=e->request.object_kind==0x220&&e->request.dependency_kind==0x220&&
-     e->b.work->room==0x100&&e->request.flags==0x400000&&scale==0x3f99999a;
+ const int devil=transform&&scale==0x3f99999a;
  if(scale!=0x3f800000&&!devil&&!gh_enemy201_is_r200_entry(&e->request,e->b.work->room)&&!gh_enemy203_is_r104_entry(&e->request,e->b.work->room)&&!gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)){
   s->frontier=0x2070cc;return GH_ACTOR_MOTION_UNSUPPORTED;
  }

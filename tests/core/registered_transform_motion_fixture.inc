@@ -3,7 +3,7 @@
 #define C(x) TM_CHECK(x)
 #include "transform_factory_fixture.h"
 #undef C
-typedef struct {const gh_enemy_actor_bindings*b;gh_enemy_devil_entry*call;const gh_motion_sound_request*pending;unsigned core_calls,seq_refusals;} transform_motion_probe;
+typedef struct {gh_disc*disc;const gh_enemy_actor_bindings*b;gh_enemy_devil_entry*call;const gh_motion_sound_request*pending;unsigned core_calls,seq_refusals;} transform_motion_probe;
 static gh_actor_motion_status transform_motion_cue(void*opaque,const gh_motion_sound_request*r,uint32_t*handle,uint32_t*pc)
 {
  transform_motion_probe*p=opaque;const gh_enemy_entry*e=&p->call->entry;*handle=0;*pc=0x2cba48;
@@ -88,7 +88,41 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
     !memcmp(saved,a,sizeof(saved))&&b->solids->unit_count==units+1&&!memcmp(&before_pose,&e->b.init->random,sizeof(before_pose)));
   }
   e->b.work->room=room;
+  size_t core_n,room_n;uint8_t*core=load(p->disc,"etc/core.dat",&core_n),*room_data=load(p->disc,"st1/r102.dat",&room_n);
+  gh_bundle room_bundle;TM_CHECK(!gh_bundle_open(room_data,room_n,&room_bundle));
+  gh_game_effects*fx=calloc(1,sizeof(*fx));uint8_t*esp=calloc(1,0x100180),*emitters=calloc(1,0x26060);
+  TM_CHECK(fx&&esp&&emitters&&!gh_game_effects_initialize_00305a68(fx,esp,0x100180,emitters,0x26060,core,core_n,&room_bundle));
+  gh_effect_create_bindings effect={.storage={.effects=fx,.esp=esp,.esp_bytes=0x100180,.emitters=emitters,.emitter_bytes=0x26060},
+   .work=e->b.work,.random=&e->b.init->random,.model=&e->initialize.model.model,.atan_coeff=b->atan_coeff};
+  TM_CHECK(gh_enemy_devil_spawn_effect_00306528(&pose,&effect)==GH_ACTOR_MOTION_UNSUPPORTED&&pose.frontier==0x14b730&&
+   pose.spawn_effect.complete&&pose.solids.stage==4&&!a[0x1868]&&word(a+0x16f0)==0x3f800000);
+  gh_enemy_devil_finish finish={0};int original=0;uint32_t draw=0;
+  gh_game_mt expected=e->b.init->random;for(unsigned i=0;i<4;++i)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  status=gh_enemy_devil_finish_002055b8(&finish,&pose,b->node_names,&b->shapes,&original);
+  fprintf(stderr,"TRANSFORM_SHARED_FINISH flags%08X status%u pc%08X stage%u return%d\n",flags,status,finish.frontier,finish.stage,original);
+  TM_CHECK(!status&&original&&finish.final.complete&&finish.hitareas.stage==4&&finish.behavior.stage==2&&
+   a[0x17b9]==3&&a[0x17b8]==1&&!a[0x17ba]&&a[0x17bd]==1&&a[0x17bb]==1&&!a[0x17bc]&&
+   word(a+0x76c)==0x3f800000&&word(a+0x560)==0xffff&&a[0x17bf]==draw%3&&
+   !memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  for(unsigned i=0;i<6;++i)TM_CHECK(finish.hitareas.created[i]&&!finish.hitareas.units[i].fallback);
+  memcpy(saved,a,sizeof(saved));
+  for(unsigned test=0;test<6;++test){
+   if(test==0)e->published=0;if(test==1)e->resource.bytes++;
+   if(test==2)e->resource.source.generation++;if(test==3)e->resource.file_extent=0;
+   if(test==4)e->request.dependency_kind=0x221;if(test==5)e->transform_owner=NULL;
+   gh_enemy_behavior behavior={0};gh_enemy_hitareas hitareas={0};gh_enemy_finalize final={0};int result=9;
+   TM_CHECK(gh_enemy_behavior_initialize_002064fc(&behavior,&finish.timers)==GH_ACTOR_MOTION_ARGUMENT&&!behavior.stage&&
+    gh_enemy_hitareas_initialize_00207018(&hitareas,&finish.behavior,&b->shapes)==GH_ACTOR_MOTION_ARGUMENT&&!hitareas.stage&&
+    gh_enemy_finalize_00207d40(&final,&finish.hitareas,&result)==GH_ACTOR_MOTION_ARGUMENT&&!result&&!final.stage&&
+    !memcmp(saved,a,sizeof(saved))&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+   e->resource=resource;e->request=request;e->published=published;e->transform_owner=owner;
+  }
+  TM_CHECK(!gh_enemy_devil_finish_002055b8(&finish,&pose,b->node_names,&b->shapes,&original)&&original&&
+   !memcmp(saved,a,sizeof(saved))&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  gh_effect_create_forget_on_owner_destroy(fx);
+  TM_CHECK(!gh_enemy_hitareas_abort_prefix(&finish.hitareas)&&!gh_enemy_timers_release_native(&finish.timers));
   TM_CHECK(!gh_enemy_solids_abort_prefix(&pose.solids)&&b->solids->unit_count==units);
+  free(emitters);free(esp);free(fx);free(room_data);free(core);
  }
  gh_actor_motion_call release={0};TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&release,&init.motion.motion,NULL,NULL)&&!gh_actor_motion_call_release_step_002a84a8(&release));
  /* Native fixture teardown after real release; no game step reads this stack owner. */
@@ -103,7 +137,7 @@ static void check_registered_transform_motion(gh_disc*disc,const gh_enemy_actor_
  TM_CHECK(!gh_game_cockpit_base(b->cockpit,0xe00,&bar));const gh_id_base saved_bar=*bar;
  const size_t entries_bytes=bar->entry_count*sizeof(*bar->entries);void*entries=malloc(entries_bytes?entries_bytes:1);TM_CHECK(entries);
  if(entries_bytes)memcpy(entries,bar->entries,entries_bytes);
- transform_motion_probe probe={.b=b};check_transform_factory_with_hook(disc,&b->entry,transform_motion_hook,&probe);
+ transform_motion_probe probe={.disc=disc,.b=b};check_transform_factory_with_hook(disc,&b->entry,transform_motion_hook,&probe);
  *b->entry.init=*saved;*b->entry.factory_serial=serial;
  if(entries_bytes)memcpy(saved_bar.entries,entries,entries_bytes);*bar=saved_bar;
  free(entries);free(saved);

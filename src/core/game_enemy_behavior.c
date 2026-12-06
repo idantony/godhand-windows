@@ -9,10 +9,11 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
  const int r103_boss=gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&e->request.entry_number<2;
  const int r200=gh_enemy201_is_r200_entry(&e->request,e->b.work->room);
  const uint32_t dependency=e->request.dependency_kind;
+ const int devil=gh_enemy_entry_has_registered_transform_resource(e);
+ if((e->request.object_kind==0x220||dependency==0x220)&&!devil)
+  return GH_ACTOR_MOTION_ARGUMENT;
  if(!s->stage){s->timers=timers;
   /* Actual42E8C0[20A-202]→20654C: SBzero17B9. Ghidra'scase3iswrong. */
-  const int devil=e->request.object_kind==0x220&&e->request.dependency_kind==0x220&&
-      e->b.work->room==0x100&&e->request.flags==0x400000;
   const uint32_t runtime_dependency=word(p,0x564);
   const int exchange=runtime_dependency>=0x227&&runtime_dependency<=0x229;
   uint8_t ordinary=e->request.dependency_kind!=0x20a&&!devil;
