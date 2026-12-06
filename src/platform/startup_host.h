@@ -256,6 +256,8 @@ typedef struct {
     int completed, door_open, dead2, dead16, area15_inside;
 } gh_native_r102_room_observation;
 gh_host_error gh_startup_host_observe_r102_room(gh_startup_host *,gh_native_r102_room_observation *);
+gh_host_error gh_startup_host_observe_enemy_context(gh_startup_host *,
+ gh_native_enemy_context_observer,void *,uint64_t *,int *);
 /* Explicit pre-tick opt-in for the controlled R105 exit replay. */
 gh_host_error gh_startup_host_qa_enable_r105_exit_fixture(gh_startup_host *);
 /* Pre-tick QA opt-in. Suppresses a real ready result until the host tick; never completes audio. */

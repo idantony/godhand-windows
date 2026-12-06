@@ -23,6 +23,7 @@ struct QAEnemyObservation {
         }
         return true;
     }
+    bool single_tick(uint64_t tick)const{return first==last&&contains(tick);}
     bool contains(uint64_t tick)const{return enabled&&first<=tick&&tick<=last;}
 };
 #endif

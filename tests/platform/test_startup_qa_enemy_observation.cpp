@@ -1,3 +1,4 @@
+#define GH_NATIVE_STARTUP_QA 1
 #include "../../src/platform/startup_qa_enemy_observation.h"
 #include "../../src/platform/native_enemy_observation_trace.h"
 #include <cassert>
@@ -12,6 +13,15 @@ extern "C" gh_host_error gh_startup_host_observe_enemies(gh_startup_host *,
         emit(context,&row);}
     return GH_HOST_OK;
 }
+extern "C" gh_host_error gh_startup_host_observe_enemy_context(gh_startup_host *,
+ gh_native_enemy_context_observer emit,void *context,uint64_t *epoch,int *completed)
+{
+ *completed=!empty;*epoch=empty?0:7;
+ if(!empty){gh_native_enemy_context r={};r.handle=526;r.room_epoch=7;r.home16c4=2;r.actor_known=1;
+  emit(context,&r);}
+ std::fesetround(FE_UPWARD);std::feraiseexcept(FE_INVALID);errno=ERANGE;
+ return GH_HOST_OK;
+}
 int main(){
     QAEnemyObservation disabled;assert(!disabled.contains(1));
     uint64_t number=0;assert(!QAEnemyObservation::number("-1",number));
@@ -21,6 +31,8 @@ int main(){
     char *args[]={a,b,c,d,e,nullptr};int argc=5;QAEnemyObservation q;
     assert(q.strip(argc,args)&&argc==2&&args[1]==e&&args[2]==nullptr);
     assert(!q.contains(9734)&&q.contains(9735)&&q.contains(9765)&&!q.contains(9766));
+    assert(!q.single_tick(9735));QAEnemyObservation one;one.enabled=true;one.first=one.last=9735;
+    assert(one.single_tick(9735)&&!one.single_tick(9736));
     char *duplicate[]={a,b,c,d,b,c,d,nullptr};argc=7;QAEnemyObservation twice;
     assert(!twice.strip(argc,duplicate));
     char *reverse[]={a,b,d,c,nullptr};argc=4;QAEnemyObservation reversed;
@@ -33,6 +45,16 @@ int main(){
     gh_native_enemy_observation_trace(nullptr,snapshot,file);std::rewind(file);
     char bytes[2048]={};const auto n=std::fread(bytes,1,sizeof(bytes)-1,file);std::fclose(file);
     const std::string text(bytes,n);
+    file=std::tmpfile();assert(file);empty=false;
+    std::fesetround(FE_DOWNWARD);std::feclearexcept(FE_ALL_EXCEPT);errno=EDOM;
+    gh_native_enemy_context_trace(nullptr,snapshot,file);
+    assert(std::fegetround()==FE_DOWNWARD&&!std::fetestexcept(FE_ALL_EXCEPT)&&errno==EDOM);
+    empty=true;gh_native_enemy_context_trace(nullptr,snapshot,file);std::rewind(file);
+    char context_bytes[4096]={};const auto cn=std::fread(context_bytes,1,sizeof(context_bytes)-1,file);std::fclose(file);
+    const std::string context_text(context_bytes,cn);
+    assert(context_text.find("\"typed_known\":0,\"typed\":null")!=std::string::npos);
+    assert(context_text.find("\"completed\":0,\"room_known\":0,\"room_epoch\":0")!=std::string::npos);
+    std::fesetround(FE_TONEAREST);std::feclearexcept(FE_ALL_EXCEPT);
     assert(text.find("NATIVE_ENEMY_STATE {\"tick\":9735,\"room\":257,\"room_epoch\":7,\"handle\":526")!=std::string::npos);
     assert(text.find("\"player_yaw_bits\":1065353216")!=std::string::npos);
     assert(text.find("\"count\":0,\"status\":0")!=std::string::npos);

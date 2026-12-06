@@ -343,6 +343,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         gh_startup_host_tick(host);
         if(gh_startup_host_snapshot(host,&snapshot)!=GH_HOST_OK)return fail("scheduler snapshot");
         if(enemies.contains(snapshot.ticks))gh_native_enemy_observation_trace(host,snapshot);
+        if(enemies.single_tick(snapshot.ticks))gh_native_enemy_context_trace(host,snapshot);
         const bool observe_room = room_observation.contains(snapshot.ticks);
         if (observe_room && !qa_trace_r102_room(host, snapshot))
             return fail("R102 room observation");

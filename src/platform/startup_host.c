@@ -12,6 +12,8 @@
 #include "../core/game_camera_projection.h"
 #include "startup_host.h"
 #ifdef GH_NATIVE_STARTUP_QA
+#include <fenv.h>
+#include <errno.h>
 #include "startup_qa_title_audio_hold.h"
 #include "startup_qa_sound_exit_tape.h"
 #endif
@@ -2919,6 +2921,18 @@ static int qa_r102_dead_read(const gh_game_init_state *init, const gh_room_state
     if (!actor) return 1;
     if (gh_r100_enemy_dead_0028fb38(room, actor, &dead) != GH_R100_SCRIPT_OK) return -1;
     return dead;
+}
+
+gh_host_error gh_startup_host_observe_enemy_context(gh_startup_host*h,
+ gh_native_enemy_context_observer emit,void*context,uint64_t*epoch,int*completed)
+{
+ if(!h||!emit||!epoch||!completed)return GH_HOST_ARGUMENT;
+ if(!on_owner(h))return GH_HOST_THREADS;
+ *epoch=0;*completed=h->ticks&&h->phase==GH_HOST_RUNNING&&!h->unavailable_entry;
+ if(!*completed||h->game_loop.game_state[0]!=4||!h->services)return GH_HOST_OK;
+ const int saved_errno=errno;fenv_t env;const int have_env=fegetenv(&env)==0;
+ const gh_host_error result=gh_game_services_observe_enemy_context(h->services,emit,context,epoch)?GH_HOST_ASSET:GH_HOST_OK;
+ if(have_env)fesetenv(&env);errno=saved_errno;return result;
 }
 
 gh_host_error gh_startup_host_observe_r102_room(gh_startup_host *h,
