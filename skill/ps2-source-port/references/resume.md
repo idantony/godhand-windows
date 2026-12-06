@@ -2,7 +2,45 @@
 
 ## Resume work, 2026-12-06
 
-The next combined checkpoint is `ea78d6a`, under
+Latest combined CPU checkpoint: `65607ff`, under
+`.work/verification/integrated-counter-render-65607ff-dec06`.
+Its `integration-acceptance.json` pins seven passed focused native checks
+(with the test-only header correction `51ee3c2`) and three routes from the
+same executable. R101 matches all 14,154 prior inputs/states, passes the
+OM309 successful loot stop at 14,155 and reaches 14,200/frontier0/Gene90.
+Three copied card files remain unchanged and 27 sound-exit waits match.
+R100 reproduces all 14,820 shared Move observations to 17,319, Gene5,
+at the next stamp11 Take boundary `0020A7E0`; no card is created.
+R103 matches all 20,800 inputs/states, including active-Heat reactions,
+through the recorded player defeat, with frontier0 and three unchanged
+card files. This is not room-clearance evidence.
+
+The main worktree is locally integrated through `83051a3`, including two
+subsequent R101 chase-selector changes not yet covered by that CPU checkpoint.
+An independent full native/main/model verification freezes `79c4fc6` under
+`.work/verification/integrated-counter-render-full-dec06`; reconcile its final
+receipts before claiming completion. Windows main build and hardware model
+fixture have passed; the full native suite was still running at this update.
+
+R101's worker has a legal second grab-mash counter, keeping Gene100 while
+reducing the key carrier to195, then183 HP. Its verified source is `983307f`,
+reference `r101-card-attack-dec06/card-chase-idle-replay`, ending at14,699.
+The later pressure refactor `ed9c1c0` is unaccepted: it changes RNG at10,503
+and needs original-caller analysis before either accepting or rejecting it.
+Do not mask the difference with tick, HP or RNG-specific conditions.
+R100's worker owns the original ordinary-counter retake after17,319.
+The dedicated chat continues legal R103 control searches with the active-Heat
+fix; use its current receipt rather than an older room-entry binary.
+
+The renderer's bounded structured-upload cache is integrated as `82f0692`.
+Final independent source `fbd7ce4` retains all2,200 input/state observations,
+453 player updates and24 captured pixel planes. The short R100 measurement
+reduces mean loop wall time from55.639–56.508ms to53.806ms. Actual GPU time
+is unavailable; 29.97Hz is not established. See `docs/structured-upload-cache.md`
+and private `r100-render-submit-perf-dec06/PERFORMANCE-HANDOFF.json`.
+Shared Windows target builds now wait on the OS-held lock (`e793471`).
+
+Earlier combined checkpoint: `ea78d6a`, under
 `.work/verification/three-routes-ea78d6a-dec06`.
 `cpu-integration-acceptance.json` records six passed native checks and three
 CPU routes. R100 reaches the 19,000 cap with frontier zero and a defeated

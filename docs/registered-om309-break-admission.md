@@ -8,6 +8,10 @@ across query or spawn retries. The host spawn accepts a positive selected kind
 only from the canonical live OM309 frame in phase7 with completed lottery phase2.
 Focused tests use the actual R101 OM09 fixture and verify both ordinary and
 nearby-query branches, exact MT draws, pity reset and retry without rerolling.
+The combined `65607ff` CPU build reproduces all14,154 previous inputs and
+states, passes the actual14,155 loot stop and reaches14,200 with frontier0
+and Gene90. Its three copied card files remain unchanged and all27 shared
+sound-exit waits match. This is a bounded continuation, not a room clear.
 
 R101 tick2476 was reproduced with a private read-only observer: handle539, kind309, OMS row10, state2, typed/raw vtable4237E8, registered/stage7/runtime-bound, phase2/special0, itemFFFF/effect0/sound0, resource extent21472, nine model parts, flags5B0=9. The original line stopped at the generic state-method fallback before calling the already implemented18B778 break service.
 
