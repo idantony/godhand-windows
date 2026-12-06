@@ -187,13 +187,11 @@ const gh_title_player_view *gh_enemy_devil_entry_parent_view(const gh_enemy_devi
  return &p->object.view;
 }
 
-int gh_enemy_entry_is_registered_transform(const gh_enemy_entry *e)
+int gh_enemy_entry_has_registered_transform_resource(const gh_enemy_entry *e)
 {
- if(!e||!e->transform_owner||&e->transform_owner->entry!=e||
-    e->request.object_kind!=0x220||e->request.dependency_kind!=0x220||
-    !gh_enemy_entry_model_is_registered(&e->initialize.model.model)||
-    e->initialize.entry_parent!=gh_enemy_devil_entry_parent_view(e->transform_owner)||
-    !e->initialize.entry_parent)return 0;
+ if(!e||!e->transform_owner||&e->transform_owner->entry!=e||!e->transform_owner->bound||
+    e->transform_owner->original_null||e->request.object_kind!=0x220||e->request.dependency_kind!=0x220||
+    !gh_enemy_entry_model_is_registered(&e->initialize.model.model))return 0;
  const gh_object_view*r=&e->resource;gh_bundle_entry md,texture;
  if(r->kind!=0x220||!r->bytes||!r->file_extent_known||r->file_extent>r->size||
     (r->source.owner!=e->b.room_objects&&r->source.owner!=e->b.global_objects)||
@@ -203,6 +201,12 @@ int gh_enemy_entry_is_registered_transform(const gh_enemy_entry *e)
  return e->initialize.model.geometry.bytes==md.bytes&&e->initialize.model.geometry.size==md.size&&
     e->initialize.model.model.script.bytes==md.bytes&&e->initialize.model.model.script.size==md.size&&
     e->initialize.model.texture.bytes==texture.bytes&&e->initialize.model.texture.size==texture.size;
+}
+
+int gh_enemy_entry_is_registered_transform(const gh_enemy_entry *e)
+{
+ return gh_enemy_entry_has_registered_transform_resource(e)&&e->initialize.entry_parent&&
+    e->initialize.entry_parent==gh_enemy_devil_entry_parent_view(e->transform_owner);
 }
 
 gh_actor_model_status gh_enemy_devil_entry_002905d0(gh_enemy_devil_entry *call,

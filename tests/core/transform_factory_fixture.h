@@ -72,9 +72,10 @@ static void check_transform_factory_with_hook(gh_disc*disc,const gh_enemy_entry_
  C(!gh_enemy_devil_entry_002905d0(&refused,&wait_b,&request,&parent));C(!gh_enemy_devil_entry_abort_prefix(&refused));gh_game_objects_destroy(failed);free(no_md);
  /* Genuine unlink + same native entry address recreated with a new handle cannot renew an old parent alias. */
  C(gh_enemy_devil_entry_002905d0(&refused,&b,&request,&parent)==GH_ACTOR_MODEL_UNSUPPORTED);const uint32_t old_handle=parent.handle;
- C(!gh_enemy_entry_abort_prefix(&parent)&&!gh_enemy_devil_entry_parent_view(&refused));
+ C(!gh_enemy_entry_abort_prefix(&parent)&&!gh_enemy_devil_entry_parent_view(&refused)&&
+  !gh_enemy_entry_is_registered_transform(&refused.entry)&&gh_enemy_entry_has_registered_transform_resource(&refused.entry));
  C(gh_enemy_entry_002905d0(&parent,&b,&pr,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&parent.handle!=old_handle&&gh_enemy_entry_model_is_registered(&parent.initialize.model.model));
- C(!gh_enemy_devil_entry_parent_view(&refused)&&gh_enemy_devil_entry_002905d0(&refused,&b,&request,&parent)==GH_ACTOR_MODEL_UNSUPPORTED);
+ C(!gh_enemy_devil_entry_parent_view(&refused)&&gh_enemy_entry_has_registered_transform_resource(&refused.entry)&&gh_enemy_devil_entry_002905d0(&refused,&b,&request,&parent)==GH_ACTOR_MODEL_UNSUPPORTED);
  C(!gh_enemy_devil_entry_abort_prefix(&refused)&&gh_enemy_entry_model_is_registered(&parent.initialize.model.model));C(!gh_enemy_entry_abort_prefix(&parent));
  /* The factory parent contract also accepts a genuine registered ownMD2, without a parent-type/room row list. */
  size_t md2_bytes;uint8_t*md2=load(disc,"em/em02.dat",&md2_bytes);gh_stage_slots md2_slots={0};gh_game_objects*md2_objects;

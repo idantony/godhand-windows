@@ -53,6 +53,8 @@ gh_actor_model_status gh_enemy_devil_entry_002905d0(gh_enemy_devil_entry *,
 /* Native alias of original entryParent+628; validate pool handle before owner access. */
 /* Pending factory admission: genuine own220 MD/TM3/source and typed parent. */
 int gh_enemy_entry_is_registered_transform(const gh_enemy_entry *);
+/* Completed consumer retries: retain own child/resource proof without re-reading parent. */
+int gh_enemy_entry_has_registered_transform_resource(const gh_enemy_entry *);
 const gh_title_player_view *gh_enemy_devil_entry_parent_view(const gh_enemy_devil_entry *);
 gh_actor_model_status gh_enemy_devil_entry_abort_prefix(gh_enemy_devil_entry *);
 /* Nativeabort only ownpausedprefix, not original290770/virtual destructor. */
