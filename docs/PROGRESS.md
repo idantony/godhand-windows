@@ -36,6 +36,20 @@ The same integration restores original zero-HP Take and suppresses HP0 Heat.
 stamp16完成撞墙恢复并以23血起身。Gene随后战败，没有清场结论。声音证据区分传输层PCM
 提交、路线中的准备／排队及硬件播放。原版零血受击与不增加Heat的行为也已恢复。
 
+Clean main `da0ea20` additionally passes two same-source/device R101 tail
+replays, each matching14760 raw/state samples. Actual Presents793/921 and
+omitted middle ticks13666/13538 are independently audited. The128-frame longer
+actual tail warmup preserves all four selected world/composite raw planes.
+Renderer/world/effect/window errors are zero. Transition/title/media states
+remain drawn; CPU Draw/packet generation continues during omissions. This is
+bounded tail submission evidence. Wood occludes the selected view, so neither
+full-route pixel equivalence nor complete counter-pose quality is established.
+
+干净主线 `da0ea20` 另通过两次相同源码／设备的R101尾段回放，每次14760步输入、状态全部匹配。
+真实呈现793／921帧与省略13666／13538次中段提交分别核验；多绘制128尾帧后，四张所选像素平面
+逐字节一致，渲染相关错误均为零。片头／过渡仍绘制，省略时CPU Draw及图形包继续执行。
+这是有界尾段提交验证，截图被木障碍遮挡，不能据此认定全路线像素或完整反击姿态通过。
+
 The original-call checkpoint `f256cc4` and older recordings are retained in
 [route history](route-verification-history.md). In particular, the source-proven
 runtime227 rear-evade tail restores a previously omitted MT draw at14784;

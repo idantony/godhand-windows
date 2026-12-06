@@ -61,10 +61,37 @@
     "shared_mirror_actual_resource_vectors": 360,
     "shared_mirror_negative_vectors": 12,
     "core7c_route": "Actual prepared PCM12706 and queued handle; not hardware submission/playback acceptance",
-    "new_gpu_gameplay_run": false,
+    "new_gpu_gameplay_run": true,
     "offscreen_d3d_model_component": "passed on same b49 source with actual ISO",
     "current_room_clearance_or_key_acquisition_verified": false,
-    "campaign_complete": false
+    "campaign_complete": false,
+    "bounded_gpu_verification": {
+      "source_commit": "da0ea2067c34a2223a7980e4b919824895b38b7c",
+      "input_state_pairs_each": 14760,
+      "actual_presents": [
+        793,
+        921
+      ],
+      "omitted_middle_ticks": [
+        13666,
+        13538
+      ],
+      "additional_actual_tail_frames": 128,
+      "captured_world_composite_planes": 4,
+      "all_four_raw_planes_identical": true,
+      "renderer_world_effect_window_errors": 0,
+      "actual_tail_warmup_before_captures": [
+        [
+          24,
+          38
+        ],
+        [
+          152,
+          166
+        ]
+      ],
+      "scope": "Two QA omission plans, bounded tail only. Selected view occluded by wood; no full-route rendering or complete animation quality acceptance."
+    }
   },
   "historical_sections_scope": "Other sections below retain their original source revisions and verification dates; consult current_milestone for this integration.",
   "verified_utc": "2026-12-03T04:17:08Z",

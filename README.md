@@ -38,8 +38,12 @@ later; this recording does not establish room clearance.
 
 Saved routes keep all three card files unchanged and match their audio-release
 waits; New Game creates no card. All hosts clean up. The b49 source also passes
-a real-ISO offscreen Direct3D model component check. A new GPU gameplay
-validation is in progress and is not included in this checkpoint.
+a real-ISO offscreen Direct3D model component check. Clean main `da0ea20`
+also matches all14,760 R101 input/state pairs in two bounded GPU replays:
+793/921 actual Presents and13,666/13,538 omitted middle ticks. Four selected
+world/composite planes are byte-identical with128 additional actual tail frames.
+The captured view is obstructed by wood; this verifies the QA submission path,
+not the complete counter animation, full-route rendering or overall visual quality.
 
 这是尚未完成的原生源码移植。整合源码 `b49c580` 通过436项默认原生测试、1,294个
 构建测试步骤，普通 Windows 主程序构建成功。同一 CPU 程序验证上表三条路线：
@@ -56,7 +60,10 @@ R100 的14,670条 Move观察一致，第17,169步完成一个敌人的原版反�
 23血完成起身。Gene随后战败，仍未验证本房清场或取得钥匙。
 
 存档路线的三份卡文件保持一致，音频退场等待匹配，新档没有创建存档，各宿主均完成清理。
-b49另通过真实ISO的离屏 Direct3D 模型组件检查；新增 GPU玩法验证正在进行，不计入本节点。
+b49另通过真实ISO的离屏 Direct3D 模型组件检查。干净主线 `da0ea20` 的两次有界GPU回放均
+对齐全部14,760步输入／状态，分别实际呈现793／921帧、省略13,666／13,538个中段提交。
+增加128个实际尾帧后，所选四张world／composite像素平面逐字节相同。截图主体被木障碍遮挡，
+因此只验证这条QA提交路径，不代表完整反击动作、整条路线绘制或整体画质通过。
 
 Earlier Windows verification includes18,850 presented R100 scene frames.
 The [short cache measurement](docs/structured-upload-cache.md) reduces mean
