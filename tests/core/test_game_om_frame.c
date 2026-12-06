@@ -114,8 +114,8 @@ static gh_object_step_status item_trans_destroy(void *opaque,const gh_object_tra
 static uint8_t *runtime_pickup_checks(gh_disc *disc,gh_om_factory_bindings *binding,gh_om_initializer_bindings *initializer,
  gh_game_scene_tables *tables,gh_scene_dynamic_owner *dynamic,const gh_hitarea_shape_bindings *shapes,gh_game_init_state *init,uint16_t kind,uint16_t room)
 {
- C(kind==0x3d8||kind==0x3df||kind==0x3e0);
- size_t bytes;uint8_t *resource=load(disc,kind==0x3d8?"om/omd8.dat":kind==0x3df?"om/omdf.dat":"om/ome0.dat",&bytes);C(bytes&&(kind==0x3e0||bytes==(kind==0x3d8?10208u:5472u)));
+ C(kind==0x3d8||kind==0x3df||kind==0x3e0||kind==0x3e3);
+ size_t bytes;uint8_t *resource=load(disc,kind==0x3d8?"om/omd8.dat":kind==0x3df?"om/omdf.dat":kind==0x3e3?"om/ome3.dat":"om/ome0.dat",&bytes);C(bytes&&(kind==0x3e0||bytes==(kind==0x3d8?10208u:kind==0x3e3?15456u:5472u)));
  gh_game_objects *global=binding->objects;int added;
  C(!gh_game_objects_add_pinned_001fece0(global,kind,resource,bytes,&added)&&added&&
    !gh_game_objects_set_file_extent(global,kind,resource,bytes));
@@ -137,9 +137,14 @@ static uint8_t *runtime_pickup_checks(gh_disc *disc,gh_om_factory_bindings *bind
  int original;C(!gh_om_factory_initialize_runtime_item_001c0128(&factory,object,&original)&&original&&object->initialization->model.ready&&
      object->initialization->geometry.bytes&&object->initialization->texture.bytes&&h(save+0x28a)==room&&h(save+0x28c)==kind);
  C(gh_om_runtime_pickup_supported(room,kind)&&!gh_om_runtime_pickup_supported(0x200,kind)&&gh_om_runtime_pickup_supported(0x200,0x3d9));
- uint8_t *raw=object->view.bytes;raw[0x2f6]=3;
+ uint8_t *raw=object->view.bytes;
+ if(kind==0x3e3)C(raw[0x531]==1&&h(raw+0x2fe)==kind&&!w(save+0x68));
+ /* Component entry at original settled step3; real fall/proximity remains
+  * an integration obligation. Collect removes the serial, not inventory. */
+ raw[0x2f6]=3;
  C(!gh_om_r101_item_collect_001c24e8(object->initialization)&&raw[0x2f6]==4&&h(save+0x28a)==0xffff);
  C(gh_om_r101_item_collect_001c24e8(object->initialization)==GH_PLACE_UNSUPPORTED);
+ if(kind==0x3e3)C(!w(save+0x68));
  float rate=1;item_probe probe={.retry=1,.kind=kind};
  gh_om_frame_runtime runtime={.init=init,.canonical_rate=&rate,.solids=&solids,.context=&probe,
      .scene_tables=tables,.award_item=item_award,.remove_sound=item_remove_sound};
@@ -179,4 +184,5 @@ int main(int argc,char**argv){half_checks();C(argc==2);gh_disc*d;C(!gh_disc_open
  uint8_t *omd8_resource=runtime_pickup_checks(d,&b,&init,&tables,&dynamic,&shapes,hitstate,0x3d8,0x100);
  uint8_t *omdf_resource=runtime_pickup_checks(d,&b,&init,&tables,&dynamic,&shapes,hitstate,0x3df,0x100);
  uint8_t *ome0_resource=runtime_pickup_checks(d,&b,&init,&tables,&dynamic,&shapes,hitstate,0x3e0,0x103);
- C(!gh_hitarea_shapes_abort_object(&foreign_unit,&frontier)&&!gh_hitarea_object_release_empty_001fe278(&foreign_unit,&frontier)&&!gh_game_object_pool_release_001fdfa8(hitstate,&frontier));free(hitstate);C(!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables)&&!gh_collision_pairs_release(&pairs));C(!fesetround(FE_TONEAREST));gh_game_objects_destroy(local);gh_game_objects_destroy(global);free(omd8_resource);free(omdf_resource);free(ome0_resource);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(elf);free(file);free(raw);gh_disc_close(d);puts("PASS actualR100 threefirstdoorMove original186928/1BC0A0/contactconsume+clear/UVwrap/hierarchy/4FEnv/resume; actualR100 firstdoor300 real1B7118/1B6FB8 sharedOM00 fullmodel+flags,7sameparts/2nodes,4FEnv/stableprefix/references/abort; threecompleteactualdoors viarealHitAreaBox/dynamiclist/partgates/sourceplacement, foreignplayerShape preserved; nextclass303 realmissingresource1FE8A0");return 0;}
+ uint8_t *ome3_resource=runtime_pickup_checks(d,&b,&init,&tables,&dynamic,&shapes,hitstate,0x3e3,0x101);
+ C(!gh_hitarea_shapes_abort_object(&foreign_unit,&frontier)&&!gh_hitarea_object_release_empty_001fe278(&foreign_unit,&frontier)&&!gh_game_object_pool_release_001fdfa8(hitstate,&frontier));free(hitstate);C(!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables)&&!gh_collision_pairs_release(&pairs));C(!fesetround(FE_TONEAREST));gh_game_objects_destroy(local);gh_game_objects_destroy(global);free(omd8_resource);free(omdf_resource);free(ome0_resource);free(ome3_resource);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(elf);free(file);free(raw);gh_disc_close(d);puts("PASS actualR100 threefirstdoorMove original186928/1BC0A0/contactconsume+clear/UVwrap/hierarchy/4FEnv/resume; actualR100 firstdoor300 real1B7118/1B6FB8 sharedOM00 fullmodel+flags,7sameparts/2nodes,4FEnv/stableprefix/references/abort; threecompleteactualdoors viarealHitAreaBox/dynamiclist/partgates/sourceplacement, foreignplayerShape preserved; nextclass303 realmissingresource1FE8A0");return 0;}
