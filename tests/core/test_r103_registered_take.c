@@ -570,6 +570,24 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
             call.impact.bank==0&&call.impact.index==0x40&&call.impact.scale==1&&
             !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x17b4)==8);
     }
+    for(unsigned fault=0;fault<11;++fault){
+        memcpy(p,ready,sizeof(ready));
+        memcpy(p+0x2f4,&(uint32_t){0x00010900},4);
+        memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+        if(fault<3)memcpy(p+0x3ac,&(uint16_t){(uint16_t)(fault==2?0x20u:4u<<fault)},2);
+        if(fault==3)memcpy(p+0x16d0,&(uint32_t){0x04a00002},4);
+        if(fault==4)memcpy(p+0x16d0,&(uint32_t){0x04202002},4);
+        if(fault==5)memcpy(p+0x16d0,&(uint32_t){0x04204002},4);
+        if(fault==6)memcpy(p+0x16d4,&(uint32_t){0x08001040},4);
+        if(fault==7)memcpy(p+0x16d4,&(uint32_t){0x08081000},4);
+        if(fault==8)memcpy(p+0x2f4,&(uint32_t){0x00031601},4);
+        if(fault==9)memcpy(p+0x54a,&(uint16_t){0},2);
+        if(fault==10)memcpy(p+0x17ac,&(uint32_t){0},4);
+        gh_game_mt before=init->random;
+        gh_enemy202_hit_call call={.phase=3,.effect=0x2a};uint32_t pc=0;
+        CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player,2,&pc)&&pc==0x20bce8&&
+            !memcmp(&before,&init->random,sizeof(before)));
+    }
     memcpy(p,saved,sizeof(saved));memcpy(body->bytes,saved_body,sizeof(saved_body));
     init->random=saved_random;init->heat[0x10]=saved_heat;
     init->hitarea_native->last_hit_actors[body->index]=last;
