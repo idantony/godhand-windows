@@ -2,6 +2,75 @@
 #include "game_enemy_damage.h"
 #include "game_hitarea_internal.h"
 #include "../../src/platform/task_threads.h"
+static void check_default_counter_rank_matrix(gh_enemy_entry *entry,
+ const gh_audio_registry *registry,gh_disc *disc,const gh_se_mix *mix,
+ const gh_actor_attached_sound_bindings *binding,gh_game_scene_tables *tables,
+ uint8_t *sample)
+{
+ gh_actor_model *model=&entry->initialize.model.model;
+ uint8_t *raw=entry->object.view.bytes;
+ const size_t size=entry->object.view.size;
+ uint8_t *saved=malloc(size),*complete=malloc(size);C(saved&&complete);
+ memcpy(saved,raw,size);const gh_game_mt saved_mt=entry->b.init->random;
+ const uint32_t offset=word(sample);
+ static const float bases[5]={40,30,20,20,15};
+ for(unsigned rank=2;rank<=5;++rank){
+  gh_game_mt complete_mt;uint64_t pcm_hash=0;unsigned pcm_frames=0;
+  for(unsigned mode=0;mode<3;++mode){
+   memcpy(raw,saved,size);gh_game_mt_seed_0030f2b0(&entry->b.init->random,3);
+   memcpy(raw+0x16d0,&(uint32_t){mode==2?0x2000:0},4);
+   memcpy(raw+0x173c,&(float){10},4);
+   const gh_game_mt initial=entry->b.init->random;
+   gh_se_voice_engine *voices;
+   C(!gh_se_voice_create(registry,(gh_audio_output *)&transport,mix,&voices)&&
+     !gh_se_voice_bind_pitch_reference(voices,disc));
+   gh_actor_attached_sound source={0};gh_actor_attached_sound_bindings b=*binding;
+   b.voices=voices;b.random=&entry->b.init->random;
+   C(!gh_actor_attached_sound_bind(&source,&b)&&!gh_actor_attached_sound_bind_scene_tables(&source,tables));
+   gh_actor_motion motion={0};motion.b=(gh_actor_motion_bindings){.model=model,
+     .work=entry->b.work,.sound=gh_actor_attached_sound_motion,.sound_context=&source};
+   gh_enemy_default_counter_call call={0};uint32_t pc=0;const unsigned before=submissions;
+   if(mode==1)memcpy(sample,&(uint32_t){offset+16},4);
+   gh_actor_motion_status status=gh_enemy_default_counter_00274238(&call,entry,&motion,rank,1,&pc);
+   if(mode==1){
+    C(status&&pc==0x35fc&&call.phase==1&&model->sound_borrowers==1&&submissions==before);
+    const gh_game_mt prefix=entry->b.init->random;
+    uint8_t *paused=malloc(size);C(paused);memcpy(paused,raw,size);
+    C(gh_enemy_default_counter_00274238(&call,entry,&motion,rank==5?4:rank+1,1,&pc)&&pc==0x274238);
+    C(!memcmp(paused,raw,size)&&!memcmp(&prefix,&entry->b.init->random,sizeof(prefix)));
+    C(gh_enemy_default_counter_00274238(&call,entry,&motion,rank,1,&pc)&&pc==0x35fc&&
+      !memcmp(paused,raw,size)&&!memcmp(&prefix,&entry->b.init->random,sizeof(prefix)));
+    memcpy(sample,&offset,4);free(paused);
+    C(!gh_enemy_default_counter_00274238(&call,entry,&motion,rank,1,&pc));
+   }else C(!status);
+   C(call.phase==2&&!call.sound.model&&word(raw+0x2f4)==0x01006900);
+   const unsigned draws=mode==2||rank==5?0:1;
+   gh_game_mt expected=initial;uint32_t draw;
+   if(draws)C(!gh_game_mt_next_0030f348(&expected,&draw));
+   C(!memcmp(&expected,&entry->b.init->random,sizeof(expected)));
+   float timer;memcpy(&timer,raw+0x173c,4);
+   if(mode==2)C(timer==10);else if(rank==5)C(timer==15);
+   else {
+    fenv_t env;C(!feholdexcept(&env)&&!fesetround(FE_TOWARDZERO));
+    const uint32_t bits=gh_frame_unit_bits_0030f518_word(draw);float unit;
+    memcpy(&unit,&bits,4);volatile float delta=unit*4.0f;
+    volatile float original=bases[rank-1]+delta;
+    const float expected_timer=original;C(!fesetenv(&env));
+    C(!memcmp(&timer,&expected_timer,4));
+   }
+   C(!gh_se_voice_update(voices)&&submissions==before+1&&submitted[before].frames&&submitted[before].hash);
+   if(!mode){memcpy(complete,raw,size);complete_mt=entry->b.init->random;
+     pcm_hash=submitted[before].hash;pcm_frames=submitted[before].frames;}
+   else if(mode==1)C(!memcmp(complete,raw,size)&&!memcmp(&complete_mt,&entry->b.init->random,sizeof(complete_mt))&&
+     pcm_hash==submitted[before].hash&&pcm_frames==submitted[before].frames);
+   C(!gh_actor_attached_sound_abort(&source)&&!model->sound_borrowers);
+   gh_se_voice_destroy(voices);
+  }
+ }
+ memcpy(raw,saved,size);entry->b.init->random=saved_mt;free(complete);free(saved);
+ puts("PASS original274238 default ranks2..5 actualMD0/MD1: realPCM retry full actor/MT/PCM parity, rank identity, rank5 zero draw, existing2000 zero draw");
+}
+
 static void check_default_counter_callee(gh_enemy_entry *entry,
  const gh_audio_registry *registry,gh_disc *disc,const gh_se_mix *mix,
  const gh_actor_attached_sound_bindings *binding,gh_game_scene_tables *tables,
@@ -39,7 +108,7 @@ static void check_default_counter_callee(gh_enemy_entry *entry,
   if(trial==9)call.phase=3;
   if(trial==1)memcpy(sample,&(uint32_t){offset+16},4);
   gh_actor_motion_status status=gh_enemy_default_counter_00274238(&call,entry,&motion,
-    trial==7?2:1,trial==8?0:1,&pc);
+    trial==7?6:1,trial==8?0:1,&pc);
   if(trial>=3){
    C(status&&pc==0x274238&&!call.sound.model&&submissions==before&&
      !memcmp(&before_mt,&entry->b.init->random,sizeof(before_mt)));
@@ -90,6 +159,7 @@ static void check_default_counter_callee(gh_enemy_entry *entry,
   gh_se_voice_destroy(voices);
  }
  memcpy(raw,saved,model->root.size);entry->b.init->random=saved_mt;free(saved);
+ check_default_counter_rank_matrix(entry,registry,disc,mix,binding,tables,sample);
  puts("PASS default274238 callee actualMD0/MD1 timer/state/CORE7C PCM, real preparation retry, existing2000, seven owner/parameter and four paused owner/motion/source/request rejects; HP/BF/pending cue preserved");
 }
 

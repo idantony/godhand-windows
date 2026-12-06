@@ -2063,7 +2063,7 @@ gh_actor_motion_status gh_enemy_default_counter_00274238(
     gh_enemy_default_counter_call *call,gh_enemy_entry *entry,gh_actor_motion *motion,unsigned rank,
     unsigned kind,uint32_t *frontier)
 {
-    if(!call||!entry||!motion||!frontier||rank!=1||kind!=1||call->phase>2)
+    if(!call||!entry||!motion||!frontier||rank<1||rank>5||kind!=1||call->phase>2)
         return stop(frontier,0x274238);
     gh_actor_model *model=&entry->initialize.model.model;
     if(motion->b.model!=model||!gh_enemy_entry_model_is_default_counter(model))
@@ -2072,6 +2072,7 @@ gh_actor_motion_status gh_enemy_default_counter_00274238(
     if(!call->owner){
         if(call->phase)return stop(frontier,0x274238);
         call->owner=entry;
+        call->rank=rank;
         call->motion=motion;
         call->work=entry->b.work;
         call->sound_consumer=motion->b.sound;
@@ -2082,7 +2083,7 @@ gh_actor_motion_status gh_enemy_default_counter_00274238(
         call->handle=entry->handle;
     }
     const gh_object_view *saved=&call->resource;
-    if(call->owner!=entry||call->motion!=motion||call->work!=entry->b.work||
+    if(call->owner!=entry||call->rank!=rank||call->motion!=motion||call->work!=entry->b.work||
        call->actor_bytes!=entry->object.view.bytes||call->actor_size!=entry->object.view.size||
        call->handle!=entry->handle||saved->bytes!=resource->bytes||saved->size!=resource->size||
        saved->kind!=resource->kind||saved->file_extent!=resource->file_extent||
@@ -2100,24 +2101,37 @@ gh_actor_motion_status gh_enemy_default_counter_00274238(
     uint8_t *p=entry->object.view.bytes;
     if(!call->phase){
         if(!(word(p+0x16d0)&0x2000u)){
-            gh_game_mt next=entry->b.init->random;
-            uint32_t jitter;
-            if(gh_game_mt_next_0030f348(&next,&jitter))return stop(frontier,0x31d000);
-            fenv_t env;
-            if(feholdexcept(&env))return stop(frontier,0x274238);
-            if(fesetround(FE_TOWARDZERO)){
-                (void)fesetenv(&env);
-                return stop(frontier,0x274238);
+            /* Matched274238 default emNo arm. Rank5 returns the authored
+             * base duration without calling fRand0_1. */
+            float base;
+            switch(rank){
+            case 1: default: base=40.0f; break;
+            case 2: base=30.0f; break;
+            case 3: base=20.0f; break;
+            case 4: base=20.0f; break;
+            case 5: base=15.0f; break;
             }
-            const uint32_t bits=gh_frame_unit_bits_0030f518_word(jitter);
-            float unit;
-            memcpy(&unit,&bits,4);
-            volatile float delta=unit*4.0f;
-            volatile float duration=40.0f+delta;
-            const float timer=duration;
-            if(fesetenv(&env))return stop(frontier,0x274238);
+            float timer=base;
+            if(rank<5){
+                gh_game_mt next=entry->b.init->random;
+                uint32_t jitter;
+                if(gh_game_mt_next_0030f348(&next,&jitter))return stop(frontier,0x31d000);
+                fenv_t env;
+                if(feholdexcept(&env))return stop(frontier,0x274238);
+                if(fesetround(FE_TOWARDZERO)){
+                    (void)fesetenv(&env);
+                    return stop(frontier,0x274238);
+                }
+                const uint32_t bits=gh_frame_unit_bits_0030f518_word(jitter);
+                float unit;
+                memcpy(&unit,&bits,4);
+                volatile float delta=unit*4.0f;
+                volatile float duration=base+delta;
+                timer=duration;
+                if(fesetenv(&env))return stop(frontier,0x274238);
+                entry->b.init->random=next;
+            }
             memcpy(p+0x173c,&timer,4);
-            entry->b.init->random=next;
         }
         p[0x2f4]=p[0x2f6]=0;
         p[0x2f5]=0x69;

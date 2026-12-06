@@ -32,9 +32,10 @@ typedef struct {
     const uint8_t *actor_bytes;
     size_t actor_size;
     uint32_t handle;
+    unsigned rank;
     uint8_t phase;
 } gh_enemy_default_counter_call;
-/* Callee-only original274238 default timer/state/cue, currently rank1/kind1.
+/* Callee-only original274238 default timer/state/cue, ranks1..5/kind1.
  * The D140 caller owns HP restore, pending cue clear and counter reset.
  * One cursor retains the same entry/handle/motion and resource generation.
  * These are borrowed identities: keep their owners alive until completion or
