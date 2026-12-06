@@ -461,6 +461,34 @@ fixtures can pass while the original caller binding is wrong.
 Keep a recovered geometry leaf separate from palette production, lighting,
 projection, clipping and observed native rendering.
 
+## Measure platform performance without changing original work
+
+Freeze baseline and candidate sources and pin each executable receipt. Replay
+the same physical inputs, media-completion schedules, initial profile and
+hardware adapter. A short cap must reach the scene and controlled behavior
+being measured. Measure a concrete submission hotspot before changing it.
+Keep main-thread CPU time, CPU-side wall time and actual GPU queries distinct;
+submission and blocking readback durations alone do not identify a GPU bottleneck.
+Account for nested timing scopes once. Repeat comparable runs and report the
+observed baseline variation alongside total loop time and the changed stage.
+
+Give platform caches explicit size and lifetime bounds. Preserve draw order,
+data ownership, queued-resource update semantics and the original numerical
+profile. When a larger resource/view capacity replaces a per-draw allocation,
+prove every shader read stays within the current uploaded payload; inspect
+dimension queries and any dependence on out-of-range zero reads. Exercise
+maximum and alternating payload sizes, queued reuse/wrap and atomic rejection
+of malformed indices or parameters.
+
+Strictly compare the full input/state/RNG sequence and actual draw/presentation
+counts, then compare authenticated world and composite pixel bytes at the same
+presented scenes. Keep the capture scope explicit. A screenshot proves equality
+only at its own scene, and a short route's speedup does not establish whole-game
+performance. Recheck the final frozen source after cleanup or formatting, and
+retain its receipts, raw measurements and failed experiments privately. Report
+CPU savings that move into driver/readback waiting separately from total wall
+time gains; preserve all original draws and effects in an optimization claim.
+
 ## Resume and acceptance
 
 Maintain a compact resume reference throughout work: baseline/pin hashes,

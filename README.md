@@ -606,6 +606,10 @@ Windows Direct3D 也复现了修正 RNG 后的 R101 路线：第 11,858 步生�
 
 [Verification details / 验证详情](docs/PROGRESS.md)
 
+See the [short R100 upload-cache measurement](docs/structured-upload-cache.md) for its scoped performance and pixel/state checks.
+
+有界结构缓冲缓存的短 R100 性能及像素/状态核对见[测量说明](docs/structured-upload-cache.md)。
+
 ## English
 
 Recover readable source for the original PS2 **God Hand**, preserve its gameplay
