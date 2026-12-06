@@ -114,6 +114,12 @@ captured identity and heap generation; a fresh lender lookup may legitimately
 disappear after actor retirement. Ending a grant need not unbind the motion.
 A known-stale resource witness must fail before any legacy actor-pointer fallback.
 
+For deferred consumers, validate the source captured at admission as well as the
+current owner's identity. Revalidating only the owner's latest witness can accept
+a new valid generation at the same address. Test actual source replacement where
+the new witness validates and the old one fails; an invalid generation increment
+alone does not prove protection against reuse. Preserve independent detached audio.
+
 Resolve dynamic-module relocations before classifying zero/unknown calls.
 A literal jump target0 may be an unbound import patched by the original loader,
 not logging or an empty function. Trace the relocation type, symbol index/name

@@ -32,7 +32,7 @@ source98e7288 passes438 actually executed native tests/1298 steps, main/CPU/pilo
 1687 authored/1367 compile inputs unchanged. Actual source/build/launch/history audit
 and post-push review: `V/upper-recovery-integrated-dec07/`. No later work below is public.
 
-Latest tested composite fd0a834 combines prior typed MD0/MD2 and original damage/death,
+Prior broad tested composite fd0a834 combines typed MD0/MD2 and original damage/death,
 MD1 paired-grab ownership, MD0 CORE58:27 FX, ordered transform resource readiness,
 retained parent request, real own220 factory, HP selector and the old CORE5 host service.
 `V/transform-grab-integrated-dec07/source2` passes29 executed focused tests/454 steps,
@@ -41,17 +41,31 @@ CPU5eda3a5fd24336f4ac6769711701f039597fc9de26d168091352a7a84d663d05.
 Two same-EXE regressions now pass: R10015001 Move/tick17500 and R10119000 all
 raw/state, Gene1/key1, cleanup/waits/cards; actual-identities2.json binds both.
 This is not a new full-suite result or acceptance of the new R102 transform tail.
-Current local566bbbc additionally includes the long-death slice and the correct
-transform initialization below; it has not yet been rebuilt as a combined source.
+Current localbb41948 additionally includes corrected initialization, original
+CORE5 AFD0/24k, CORE7 provenance, captured audio source epochs and D6. The latest
+9e3734e behavior/hitarea/final-return changes await their combined native run.
 
-**Hold new R102 acceptance beyond CORE5 until its original external route is fixed.**
+New source3/1210cae CPU8a2723a3a099e08be3b7fba4dec9c922d45ff5d31cb5e3aaecc60871fbed6efe
+actually passes CORE5 and correct row binds on both R102 tapes, stopping14EF50.
+source4/78cc908 passes3 focused tests/400steps and both actual routes pass shared
+shadow/solids/FX, stop2070CC at9199/9240. CPU0ec0f02a44a5400607b01ac86a1ce1059255fb262252d5acb033d1bb77c22331;
+strict unchanged prefixes9198/9239,26WAIT/91Movie/cards3/cleanup pass. source4 still
+has wrong R100-only behavior/hitarea/finalize eligibility: do not accept its new
+behavior bytes. 9e3734e corrects all three using genuine own220 resource proof.
+Cases/receipts: `V/transform-grab-integrated-dec07/`; neither route finished its
+terminal update, factory or live child. Full R102 completion remains unproven.
+
+**Preserve the original CORE5 routing correction and its failed history.**
 Actual374DF8 copies SES+28 to queue+48 and sets flag8 unlessFFFF;37BF10 dispatches
 that value through373298. CORE5+28=0 selectsAFD0/1, core.afs member0, stereo24kHz,
 71689 frames/80734 bytes. The old51894-frame ADPCM sample40B70/18000 is a placeholder,
 not this operation. fd0a834/5b58ae5 component output proves its old implementation,
 not original audio correctness. Zero is a valid AFD index; `reverb_index` was only
 an analyst label. Keep all failed/old evidence under its actual source revision.
-The initializer is now corrected, but the audio route is still being integrated.
+326ebb9/d7a2dab (root00fa027/1210cae) fixes that route, not the game algorithm.
+9c1c9d6 (rootfd2a11b) adds only compact stereo24k ADX; source-rate output already
+works. Independent vgmstream complete member0/1 PCM matches394480 samples.
+Member1 is the48k control (AFD18/19), not CORE7's member2 (AFD20).
 
 Last complete mixed routes are ac41604/source2 in `V/post-c320-runtime-dec07/`:
 20 focused tests; exact R10015001 shared Move, R10215959 raw/state, R10119000 raw/state.
@@ -71,9 +85,12 @@ Earlier R101 early4264 device-unready failed honestly; same EXE with original
   Case `V/md1-long-grab-death18952-dec07/DELIVERY.json`. Captured resource/source
   generation and MD1/MD4 C1 proof survive lender retirement/slot reuse; known
   invalid capture cannot fall back. Original Step never queries a live lender.
-  Now owns the next D6 PCM source capability, reusing the existing player_death
-  profile/decoder with authenticated SEQ and gh_actor_motion_bound_long_grab_death.
-  Ordinary owns CORE7 in the same se_voice file; use narrow distinct patches.
+  D6 delivery65a59b1/rootbb41948: `V/r101-long-death-d6-dec07/DELIVERY.json`.
+  native9/10 pass; real0A prefix is retained, D6 adds0MT. Raw ADPCM28392 frames,
+  prepared/recording-submit123717/B8916EBD0D205FC1. Actual sameEXE6228dcbd8c9eac5b5a86a2c8b96f11a70cc8b0c782a5e9d73b91d1bbd5fa5dce
+  matches19001 all fields, D6 prepares at19002, stopsB4 at19042;27WAIT/cards3/cleanup.
+  Actual D6 trace is pending1/native0, not a real transport submission claim.
+  Now independently reviews the full transform constructor changes read-only.
 - r101_keycard: delivered778a37d/164e28f (root68b38c8/566bbbc), restoring
   original2036B0->2042E0 initialization and both actual flags.
   flags0 selects1BC0/1BC4,state0400p0;02000000 selects1CE8/1CEC,SEQ0200,state0E01p0;
@@ -83,20 +100,29 @@ Earlier R101 early4264 device-unready failed honestly; same EXE with original
   `V/transform-initial-flags-dec07/` source5/native5 passes three focused tests.
   Actual two routes stop CORE5/2CE588 at9199/9240 with strict preceding prefixes;
   component callback acknowledgment is not native PCM or live factory completion.
-  Now independently checks AFD0 and platform24k decoding/output support; no se_voice edits.
-- ordinary_lifecycle: fixes CORE5 original AFD0 external route and explicit clip
-  sample rate/control; then separately ports actual MD0 CORE7 SEQ provenance.
+  Now owns a proved generic finite-SEQ source validation gap: real EM20 frame2
+  bank16/raw0 accepted an invalid source witness and consumed1MT in source9.
+  `V/transform-frame2-dec07/` retains the failure; fix birth and captured pending
+  source authentication without room/220 whitelists or changed audio algorithms.
+- ordinary_lifecycle: delivered CORE7 7397dd7/026e9ac (root6f86c5f/6c56b49) and
+  CORE5 captured epoch07f18f0/rootd9c512d. `V/core7-original-audit-dec07/source6`
+  native6/identity6 pass3 actual tests/402steps; real same-address valid epoch A->B
+  rejects old pending, detach-before-replacement still plays independently.
+  Now owns B4 continuation using the D6 captured long-death contract and existing
+  exact B4 SPU service; `V/r101-long-death-b4-audit-dec07/REPORT.md` proves +28FFFF,
+  sampleE6D0/16000/5FC080FF, two authored records at45/72. No new decoder needed.
   Do not accept the older5b58ae5 placeholder PCM as original audio. CORE7 also uses
   existing external ADX, not its ADPCM placeholder.
   Exact tuple+28 selectsAFD20/member2, stereo225044 frames; descriptor byte21=0,
   byte22=6 is duplicate age, not six variants. No added GameMT draw. Keep original
   descriptor/provenance/deferred source/ADX checks and actual-bound C1 proof.
 - Dedicated user-owned chat (local01a2331b-4639-7922-a8c9-1c0956a8a573): owns R102
-  factory-return/parent Take/registration tail. Latest cursor40; hold CORE5 acceptance
-  until the corrected AFD0 path. Also assigned a separate tools-only fail-fast snapshot
-  auth improvement: existing freezer identity mismatch is checked after expensive
-  whole-source scans;29-test report records70.9 auth seconds/24calls/22 known failures.
-  Move the same strict check earlier, never relax authentication or skip test execution.
+  factory-return/parent Take/registration tail. Latest cursor42; preimplements only
+  actual212C08 phase0/1 with1D08/1D0C, not yet an actual reached/live path.
+  Toolbb4ca63/roote89ac37 passes27 root tool tests. Real failing snapshot A/B3.852s
+  ->0.0054s, Git2->0/namespace1->0; valid snapshot still authenticates all1699files.
+  `V/freezer-identity-early-fd0a834-dec07/`. One protocol mismatch/rebuild is expected;
+  never claim full-project speedup from this method timing.
 
 Actual factory/caller evidence: `V/canonical-transform-factory-c8-dec07/`.
 Deliverya08a6ab+7b1788 (root0ff7d55/b918e55) plus caller1e79/bee2/ce69786
@@ -161,8 +187,8 @@ entry correction and all work above; GPU free. No newer pixel/audible claim.
 
 Keep the resume short. Prior detail: [c7 history](resume-history-through-c7f1ea6.md).
 Sync only Git-changed skill files using scripts/sync-skill-from-git.py and the
-last installed head in `V/transform-grab-integrated-dec07/skill-sync5.json` (read
-its actual head; predecessor was a4d168b). Preserve
+last installed head in `V/transform-grab-integrated-dec07/skill-sync7.json` (read
+its actual head; predecessor was2d8e5bb). Preserve
 independent installed godhand-case.md and validate with skill-creator quick_validate.
 
 Actual ELF SHA3192ce89412d028a428970d3fcf58a56514878810e7e0608f2684966b10a3b95;
