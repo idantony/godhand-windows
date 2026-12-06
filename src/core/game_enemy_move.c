@@ -3833,11 +3833,36 @@ static int registered_r102_em03_grab_owner(const gh_enemy202_move *s,const uint8
         !gh_enemy_timers_held_weapon(&s->enemy->timers)&&
         !gh_enemy_timers_room_weapon(&s->enemy->timers);
 }
+/* Original234D30 selects the same7CC leaf for canonical202 and203.
+ * Certify the acquired model occurrence and ordinary resource, not the room,
+ * appearance or the AI state which changes after the paired callback. */
+static int registered_canonical_em02_grab_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!s->enemy||!registered_motion(&s->runtime))return 0;
+    const gh_enemy_entry *entry=&s->enemy->entry;
+    const gh_actor_motion *motion=s->runtime.motion;
+    const gh_actor_model *model=motion->b.model;
+    const gh_object_view *resource=&entry->resource;
+    if(entry!=s->runtime.entry||entry->object.view.bytes!=p||
+       !gh_enemy_entry_model_is_default_counter(model)||entry->request.dependency_kind!=0x202||
+       entry->request.dependency_flags||resource->kind!=0x202||!resource->bytes||
+       !resource->file_extent_known||resource->file_extent<0x7d8||resource->file_extent>resource->size||
+       motion->b.resource_bytes!=resource->file_extent||model->motion_owner!=motion||
+       motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
+       motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||
+       word(p+0x6e4)||word(p+0x6e8)||word(p+0x6ec)||
+       gh_enemy_timers_held_weapon(&s->enemy->timers)||gh_enemy_timers_room_weapon(&s->enemy->timers))return 0;
+    gh_bundle_entry md;
+    return !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",entry->initialize.model.occurrence,&md)&&
+        md.bytes==model->script.bytes&&md.size==model->script.size;
+}
 static int registered_default_grab_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+    const int canonical_em02=registered_canonical_em02_grab_owner(s,p);
     if(!s->enemy||s->pending_ai_pc!=0x234d30||
-       (!registered_released_formation_owner(s,p)&&!registered_r102_em03_grab_owner(s,p)))return 0;
-    if(half(p+0x2f4)==0x4b00)return p[0x2f6]<=1&&!p[0x2f7];
+       (!registered_released_formation_owner(s,p)&&!registered_r102_em03_grab_owner(s,p)&&!canonical_em02))return 0;
+    if(half(p+0x2f4)==0x4b00)return p[0x2f6]<=1&&!p[0x2f7]&&
+        (!canonical_em02||!p[0x2f6]||registered_default_grab_motion(s));
     return ((s->substate67_stage>=175&&s->substate67_stage<=180)||
             (s->substate67_stage>=5&&s->substate67_stage<=32))&&registered_default_grab_motion(s);
 }

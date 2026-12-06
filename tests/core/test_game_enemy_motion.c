@@ -1226,6 +1226,7 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
  puts("PASS R100 actor0 original2236E8: allocatedEM02 MD2/five rank-selected SEQpairs/phase0,2,4,6 parameters+C1, reachablelevels1/2/3/5, no selectionMT, realctor/release retry, committed turn countdown/numeric retry, five typed-model SEQqueues+retry and20 owner/phase/MD/request exclusions");
 }
 
+#include "registered_em02_grab_fixture.inc"
 #include "registered_destination_fixture.inc"
 int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],argc==3?argv[2]:NULL);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));

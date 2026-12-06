@@ -33,6 +33,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   const gh_title_player_view player={.bytes=player_raw,.size=sizeof(player_raw),.alias_f0=player_raw+0xf0};
   uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
   const gh_object_view original_resource=enemy->entry.resource;
+  if(d==1)registered_em02_grab_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,&ik,baseline,&request,&original_resource);
   const unsigned row=d?0x650:0xb0;
   C(read_word(resource+row)&&read_word(resource+row+4));
   for(unsigned trial=0;trial<15;++trial){
