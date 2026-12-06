@@ -15,6 +15,7 @@ static void wr(uint8_t*p,uint32_t x){memcpy(p,&x,4);}
 static void check_forward_evade_seek(void){
  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view view;
  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&view));
+ raw[0x2ff]=1; /* Original factory publishes kind0100 after the constructor. */
  gh_boot_work work={0};gh_actor_model model={.root=view};
  gh_actor_motion_bindings b={.model=&model,.work=&work};
  wr(raw+0x2f4,0x700);
