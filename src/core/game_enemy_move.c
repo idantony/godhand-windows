@@ -1482,6 +1482,14 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     const uint8_t *actor=entry->object.view.bytes;
     const int formation=s->enemy&&registered_released_formation_owner(s,actor)&&
         s->pending_ai_pc==0x21a538&&half(actor+0x2f4)==0x1500&&actor[0x2f6]==1&&!actor[0x2f7];
+    /* 21A538 selects the same 69C..6F4 family for dependencies202/203.
+     * A destination mode is not a different resource/SEQ producer. */
+    const int unarmed=gh_enemy_entry_model_is_registered(&entry->initialize.model.model)&&
+        entry->initialize.model.model.motion_owner==motion&&
+        entry->request.object_kind==0x202&&!entry->request.dependency_flags&&
+        (entry->request.dependency_kind==0x202||entry->request.dependency_kind==0x203)&&
+        s->pending_ai_pc==0x21a538&&word(actor+0x2f4)==0x00011500u;
+    const int unarmed_rows=formation||unarmed;
     const int east27=s->enemy&&entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
         r102_east_em27(entry->b.work,actor)&&s->pending_ai_pc==0x21a538&&
         half(actor+0x2f4)==0x1500&&actor[0x2f6]==1&&!actor[0x2f7]&&
@@ -1491,13 +1499,13 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     const int r101_short=gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)&&
         entry->initialize.model.model.motion_owner==motion&&s->pending_ai_pc==0x21a538&&
         word(actor+0x2f4)==0x00011500u;
-    if(!formation&&!east27&&!r101_short&&!gh_enemy_entry_model_is_r200(&entry->initialize.model.model))return 0;
+    if(!unarmed_rows&&!east27&&!r101_short&&!gh_enemy_entry_model_is_r200(&entry->initialize.model.model))return 0;
     const unsigned authored=entry->request.dependency_kind;
     const int em0c=authored==0x20c;
-    if(!formation&&!r101_short&&!em0c&&((authored!=0x200&&authored!=0x201)||!(entry->request.dependency_flags&1u)))return 0;
+    if(!unarmed_rows&&!r101_short&&!em0c&&((authored!=0x200&&authored!=0x201)||!(entry->request.dependency_flags&1u)))return 0;
     const uint32_t dependency=word(entry->object.view.bytes+0x564);
     const gh_object_view *resource=&entry->resource;
-    if((formation?dependency!=authored:em0c?dependency!=0x20c:(dependency!=0x227&&dependency!=0x228))||resource->kind!=((formation||east27||r101_short)?0x202u:0x201u)||
+    if((unarmed_rows?dependency!=authored:em0c?dependency!=0x20c:(dependency!=0x227&&dependency!=0x228))||resource->kind!=((unarmed_rows||east27||r101_short)?0x202u:0x201u)||
        !resource->file_extent_known||resource->file_extent>resource->size||resource->file_extent<0x6c4||
        motion->b.model!=&entry->initialize.model.model||motion->b.work!=entry->b.work||
        motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
@@ -1507,10 +1515,10 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);i++){
         const unsigned row=rows[i];
         if(r101_short&&row!=0x144&&row!=0x19c&&row!=0x1ac)continue;
-        if(formation!=(row==0x69c||row==0x6a4||row==0x6b0||row==0x6dc||row==0x6f4))continue;
+        if(unarmed_rows!=(row==0x69c||row==0x6a4||row==0x6b0||row==0x6dc||row==0x6f4))continue;
         if(em0c!=(row==0x1ef0||row==0x1f00)||resource->file_extent<row+12u)continue;
         if(motion->motion.offset!=word(resource->bytes+row))continue;
-        const unsigned last_delta=formation&&(row==0x69c||row==0x6b0)?4u:8u;
+        const unsigned last_delta=unarmed_rows&&(row==0x69c||row==0x6b0)?4u:8u;
         for(unsigned delta=row==0x6b8?8u:4u;delta<=last_delta;delta+=4){
             if((east27||r101_short)&&delta!=4)continue;
             if(row==0x6b8&&dependency!=0x227)continue;
@@ -1519,7 +1527,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
             if(sequence>resource->file_extent||resource->file_extent-sequence<0x20)return 0;
             const uint8_t *seq=resource->bytes+sequence;
             if(memcmp(seq,"SEQ\0",4))return 0;
-            const unsigned member=formation?(row==0x6b0?0x2d:0):row==0x144?(delta==4?0x2c:0x5a):
+            const unsigned member=unarmed_rows?(row==0x6b0?0x2d:0):row==0x144?(delta==4?0x2c:0x5a):
                 row==0x19c?(delta==4?0x2b:0x46):row==0x6b8?0x31:
                 row==0x1ef0?(delta==4?0x68:0x69):row==0x1f00?(delta==4?0x6a:0x6b):0;
             if(!member)return !half(seq+0x16);
@@ -1527,7 +1535,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
             if(seq[0x1c]!=1||half(seq+0x16)!=1||offset>resource->file_extent-sequence||
                resource->file_extent-sequence-offset<12)return 0;
             const uint8_t *record=seq+offset;
-            if(word(record)||half(record+4)!=((formation||row==0x6b8)?1u:0u)||record[7]!=0x58||
+            if(word(record)||half(record+4)!=((unarmed_rows||row==0x6b8)?1u:0u)||record[7]!=0x58||
                record[8]!=member||record[9]!=0xff||record[10]!=(em0c?7u:3u))return 0;
             *effect_record=record;return 1;
         }

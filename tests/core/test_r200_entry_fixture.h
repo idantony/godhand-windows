@@ -24,10 +24,10 @@ static uint8_t *gh_test_r200_asset(gh_disc *disc,const char *path,size_t *bytes)
 }
 static gh_test_r200_entry *gh_test_room_entry_create(gh_disc *disc,unsigned room,const char *resource_path,unsigned stamp)
 {
- GH_R200_CHECK(room==0x200||room==0x101);
+ GH_R200_CHECK(room==0x200||room==0x101||room==0x100);
  gh_test_r200_entry *f=calloc(1,sizeof(*f));GH_R200_CHECK(f);
  size_t room_bytes,resource_bytes;
- f->room_data=gh_test_r200_asset(disc,room==0x200?"st2/r200.dat":"st1/r101.dat",&room_bytes);
+ f->room_data=gh_test_r200_asset(disc,room==0x200?"st2/r200.dat":room==0x100?"st1/r100.dat":"st1/r101.dat",&room_bytes);
  f->resource=gh_test_r200_asset(disc,resource_path,&resource_bytes);
  gh_bundle bundle;GH_R200_CHECK(!gh_bundle_open(f->room_data,room_bytes,&bundle));
  gh_bundle_entry ems;GH_R200_CHECK(!gh_bundle_find(&bundle,"EMS",0,&ems));

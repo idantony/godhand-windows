@@ -74,7 +74,7 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
  size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));
  gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,en));
  gh_bundle room;size_t ri;gh_disc_entry re;
- C(!gh_disc_find(d,room_id==0x200?"st2/r200.dat":"st1/r101.dat",&ri)&&!gh_disc_entry_at(d,ri,&re)&&!gh_bundle_open(f->room_data,(size_t)re.size,&room));
+ C(!gh_disc_find(d,room_id==0x200?"st2/r200.dat":room_id==0x100?"st1/r100.dat":"st1/r101.dat",&ri)&&!gh_disc_entry_at(d,ri,&re)&&!gh_bundle_open(f->room_data,(size_t)re.size,&room));
  gh_game_effects*e=calloc(1,sizeof(*e));uint8_t*esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
  C(e&&esp&&emit&&!gh_game_effects_initialize_00305a68(e,esp,0x100180,emit,0x26060,core,cn,&room));
  C(!gh_effect_create_bind_trail_pools(e,&f->pools));
@@ -104,7 +104,7 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
  gh_effect_create_call create={0};
  gh_actor_motion motion={0};
  if(!alias){
-  if(room_id==0x101){
+  if(room_id==0x101||room_id==0x100){
    /* Decode the genuine EM02 SEQ at its authored effect frame. Its next
     * sound is frame3; this bounded frame1 producer needs no sound substitute. */
    int special;C(!gh_enemy_manager_step_rates_00290250(f->init,1,&special));
@@ -129,8 +129,28 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
     memcpy(m->parts[i].bytes+0x80,part,64);
    }
   }
-  C(!gh_effect_create_actor_sequence_in_room_0014fb48(&create,&request,effect_scale,&f->work));
-  C(!gh_game_effect_create_00306528(&create,&cb)&&create.complete&&create.row==expected_rows);
+  if(room_id==0x100){
+   C(stamp==11&&member==0x2d&&f->entry->request.dependency_kind==0x203&&
+     f->entry->request.appearance==5&&motion.sequence_offset==2716416);
+   const uint32_t state=0x00011500;memcpy(m->root.bytes+0x2f4,&state,4);
+   gh_enemy202_move producer={.runtime={.entry=f->entry,.motion=&motion},
+      .pending_ai_pc=0x21a538,.impact_bindings=cb};
+   producer.reaction_resource_offset=0xffff;
+   const gh_game_mt before=f->init->random;
+   uint8_t *queue=m->root.bytes+0x3b0;queue[1]=0x2c;
+   C(gh_enemy_sequence_effects_0014fb48(&producer)==GH_ACTOR_MOTION_UNSUPPORTED&&
+      producer.frontier==0x14fb48&&!w(emit+0x26000)&&!memcmp(&before,&f->init->random,sizeof(before)));
+   queue[1]=0x2d;
+   const size_t sequence=motion.sequence_offset;motion.sequence_offset+=4;
+   C(gh_enemy_sequence_effects_0014fb48(&producer)==GH_ACTOR_MOTION_UNSUPPORTED&&
+      !producer.death_effect_create.active&&!w(emit+0x26000));
+   motion.sequence_offset=sequence;
+   C(!gh_enemy_sequence_effects_0014fb48(&producer)&&producer.death_effect_create.complete&&
+      producer.death_effect_create.row==expected_rows);
+  }else{
+   C(!gh_effect_create_actor_sequence_in_room_0014fb48(&create,&request,effect_scale,&f->work));
+   C(!gh_game_effect_create_00306528(&create,&cb)&&create.complete&&create.row==expected_rows);
+  }
  }else{
   const unsigned row=(member==0x2c||member==0x5a)?0x144:(member==0x2b||member==0x46)?0x19c:0x6b8;
   const unsigned delta=member==0x2c||member==0x2b?4:8;
@@ -280,7 +300,7 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
   }
   if(!interrupted&&orphan&&!recycled){
    gh_effect_create_call again={0};
-   C(!(alias?gh_effect_create_actor_sequence_model_0014fb48(&again,&request,effect_scale,m):
+   C(!((alias||room_id==0x100)?gh_effect_create_actor_sequence_model_0014fb48(&again,&request,effect_scale,m):
       gh_effect_create_actor_sequence_in_room_0014fb48(&again,&request,effect_scale,&f->work)));
    C(!gh_game_effect_create_00306528(&again,&cb)&&again.complete);recycled=1;
   }
@@ -298,6 +318,29 @@ static void run(gh_disc *disc,unsigned stamp,unsigned member,int interrupted)
 {
  run_room(disc,0x200,stamp,member,interrupted);
 }
-int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));run(d,1,0x2d,0);run(d,0x11,0x2d,0);
+int main(int argc,char **argv)
+{
+ C(argc==2);
+ gh_disc *disc;
+ C(!gh_disc_open(argv[1],&disc));
+ run(disc,1,0x2d,0);
+ run(disc,0x11,0x2d,0);
  const unsigned members[]={0x2c,0x5a,0x2b,0x46,0x31};
- for(unsigned i=0;i<5;i++){run(d,0x15,members[i],0);if(i<4)run(d,0x0b,members[i],0);}run(d,1,0x2d,1);run(d,0x0b,0x2c,1);run(d,0x15,0x31,1);run_room(d,0x101,5,0x2d,0);run_room(d,0x101,5,0x2d,1);run_room(d,0x101,9,0x2c,0);run_room(d,0x101,9,0x2c,1);run_room(d,0x101,9,0x2b,0);run_room(d,0x101,9,0x2b,1);gh_disc_close(d);return 0;}
+ for(unsigned i=0;i<5;i++){
+  run(disc,0x15,members[i],0);
+  if(i<4)run(disc,0x0b,members[i],0);
+ }
+ run(disc,1,0x2d,1);
+ run(disc,0x0b,0x2c,1);
+ run(disc,0x15,0x31,1);
+ run_room(disc,0x101,5,0x2d,0);
+ run_room(disc,0x101,5,0x2d,1);
+ run_room(disc,0x101,9,0x2c,0);
+ run_room(disc,0x101,9,0x2c,1);
+ run_room(disc,0x101,9,0x2b,0);
+ run_room(disc,0x101,9,0x2b,1);
+ run_room(disc,0x100,11,0x2d,0);
+ run_room(disc,0x100,11,0x2d,1);
+ gh_disc_close(disc);
+ return 0;
+}
