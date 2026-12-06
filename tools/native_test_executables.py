@@ -115,6 +115,9 @@ class NativeTestExecutables:
                 not all(re.fullmatch('[0-9a-f]{40}',head[k]) for k in ('head','tree'))):
             raise ValueError('not an exact clean-Git freeze')
         origin = Path(value['source_project'])
+        if (value['freezer']['sha256']!=hashes['tools/freeze-source.py'] or
+                value['freezer']['sha256']!=hashlib.sha256(Path(__file__).with_name('freeze-source.py').read_bytes()).hexdigest()):
+            raise ValueError('freezer identity differs')
         def git(*args):
             return subprocess.check_output(['git','-C',str(origin),*args],stderr=subprocess.DEVNULL,timeout=15)
         if git('rev-parse',head['head']+'^{tree}').decode().strip()!=head['tree']:
@@ -158,9 +161,6 @@ class NativeTestExecutables:
             clean=data.replace(b'\r\n',b'\n')
             blob=hashlib.sha1(b'blob '+str(len(clean)).encode()+b'\0'+clean).hexdigest()
             if blob!=blobs[name]:raise ValueError('frozen bytes differ from Git blob: '+name)
-        if (value['freezer']['sha256']!=hashes['tools/freeze-source.py'] or
-                value['freezer']['sha256']!=hashlib.sha256(Path(__file__).with_name('freeze-source.py').read_bytes()).hexdigest()):
-            raise ValueError('freezer identity differs')
         self.snapshot_names[root]=namespace
         self.snapshots[root]=receipt_hash
         return receipt_hash

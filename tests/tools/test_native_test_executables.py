@@ -226,6 +226,29 @@ class FrozenEquivalentExecutable(unittest.TestCase):
   self.assertFalse(self.cache(second,equivalent=False).plan(self.command_for(second))['hit'])
   self.assertEqual(list(self.output.glob('*.exe')),[self.target])
   with patch('native_test_executables.toolchain_key',return_value='tool'):c.finish()
+ def test_freezer_mismatch_rejects_before_git_and_authored_file_checks(self):
+  import json
+  import subprocess
+  receipt_mismatch=self.freeze()
+  receipt=receipt_mismatch/'analysis/source-snapshot.json'
+  value=json.loads(receipt.read_bytes())
+  value['freezer']['sha256']='0'*64
+  receipt.write_text(json.dumps(value))
+  (self.project/'tools/freeze-source.py').write_bytes(b'# earlier freezer\n')
+  previous_freezer=self.freeze()
+  for root in (receipt_mismatch,previous_freezer):
+   with self.subTest(root=root):
+    cache=self.cache(root,equivalent=False)
+    with patch('native_test_executables.subprocess.check_output',wraps=subprocess.check_output) as git, \
+         patch.object(cache,'snapshot_namespace',wraps=cache.snapshot_namespace) as namespace, \
+         patch.object(cache,'digest',wraps=cache.digest) as digest:
+     with self.assertRaisesRegex(ValueError,'freezer identity differs'):
+      cache.authenticate_snapshot(root)
+     git.assert_not_called()
+     namespace.assert_not_called()
+     digest.assert_called_once_with(root/'analysis/source-snapshot.json')
+    self.assertNotIn(root,cache.snapshots)
+    self.assertNotIn(root,cache.snapshot_names)
  def test_legacy_receipt_is_never_promoted(self):
   first=self.freeze();second=self.freeze();c=self.cache(first,equivalent=False)
   p=c.plan(self.command);self.target.write_bytes(b'old executable')
