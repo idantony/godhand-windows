@@ -55,13 +55,24 @@ static void verify_recovery_voice(gh_enemy_ems_live *live,gh_disc *disc,const re
  const unsigned slot=descriptor[4]|(unsigned)descriptor[5]<<8;
  C(slot==cue->slot&&!gh_audio_sample_at(registry,bank,slot,&sample,&tail)&&sample.size==16);
  C(word(sample.data)==cue->sample_offset&&word(sample.data+4)==cue->rate);
- /* Retry the same request after correcting its phase, variant and owner. */
- C(gh_se_voice_request_attached(voices,live,&handle,model,-1,bank,program,0,0,
-   recovery_probe,NULL,NULL,NULL,&handle)==GH_VOICE_UNSUPPORTED&&
-   gh_se_voice_frontier(voices)==0x2cbf78&&!voice_record.plays);
- put(p+0x2f4,motion_state+0x1000000);
- C(gh_se_voice_request_attached(voices,live,&handle,model,-1,bank,program,0,0,
-   recovery_probe,NULL,NULL,NULL,&handle)==GH_VOICE_UNSUPPORTED&&!voice_record.plays);
+ /* Registered CORE descriptors do not depend on the caller's AI phase or
+  * variant. Prepare then abort without transport submission. This fixture's
+  * separate local-bank registry still exercises the older scoped path. */
+ const uint32_t states[]={motion_state+0x10000,motion_state+0x1000000};
+ for(unsigned i=0;i<2;i++){
+  put(p+0x2f4,states[i]);
+  gh_voice_status changed=gh_se_voice_request_attached(voices,live,&handle,model,-1,bank,program,0,0,
+    recovery_probe,NULL,NULL,NULL,&handle);
+  if(!bank){
+   gh_se_voice_info prepared;
+   C(!changed&&handle&&!gh_se_voice_query(voices,handle,&prepared)&&prepared.pending&&
+     !prepared.native_voice&&prepared.attached_model==model&&prepared.bank==bank&&prepared.program==program);
+   C(!gh_se_voice_abort_attached_owner(voices,live)&&!model->sound_borrowers);
+   handle=0;
+  }else C(changed==GH_VOICE_UNSUPPORTED&&!handle);
+  C(!voice_record.plays&&!voice_record.stops);
+ }
+ /* An unpublished owner still cannot borrow its original resource. */
  put(p+0x2f4,motion_state);live->enemy202->entry.published=0;
  C(gh_se_voice_request_attached(voices,live,&handle,model,-1,bank,program,0,0,
    recovery_probe,NULL,NULL,NULL,&handle)==GH_VOICE_UNSUPPORTED&&!voice_record.plays);
