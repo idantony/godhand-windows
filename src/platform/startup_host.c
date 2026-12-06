@@ -1409,7 +1409,7 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
     if(address==0x125f38&&argument==14&&
        (h->work.room==0x100||h->work.room==0x103||h->work.room==0x104||h->work.room==0x200))
         return gh_game_services_roulette_command_00125f38(h->services,argument,frontier);
-    if(address==0x306528&&argument==9&&h->work.room==0x100){
+    if(address==0x306528&&argument==9){
         gh_effect_create_call *effect=&h->enemy_light_effect;
         if(!effect->active||effect->complete){
             const gh_effect_create_request request={.bank=0,.index=9,.mode=1,.selector=-1};
@@ -1427,7 +1427,7 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
             return effect_status==GH_EFFECT_UNSUPPORTED?GH_SCENE_STEP_UNSUPPORTED:GH_SCENE_STEP_CALLEE;
         }
         return effect->complete?GH_SCENE_STEP_OK:GH_SCENE_STEP_CALLEE;
-    }else if(address==0x2d8408&&argument==1&&h->work.room==0x100){
+    }else if(address==0x2d8408&&argument==1){
         const gh_actor_model *model=s.player_model;
         const void *parts[255];
         if(!s.world_light||!model||!model->ready||!s.title_player||model->root.bytes!=s.title_player->view.bytes||

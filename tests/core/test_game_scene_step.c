@@ -77,13 +77,13 @@ static gh_scene_step_status probe_enemy_light(void *context,uint32_t address,
  return GH_SCENE_STEP_UNSUPPORTED;
 }
 
-static void test_live_enemies(gh_game_scene_step_bindings b)
+static void test_live_enemies(gh_game_scene_step_bindings b,uint16_t room)
 {
  gh_game_init_state *init=malloc(sizeof(*init));C(init);
  gh_game_init_state_initialize(init);
  gh_game_mt_seed_0030f2b0(&init->random,7);
  C(!gh_game_enemy_reset_00290230(init));
- gh_boot_work work={.room=0x100,.canonical_rate574=.75f};
+ gh_boot_work work={.room=room,.canonical_rate574=.75f};
  uint8_t save[GH_CORE_SAVE_BYTES]={0},player_bytes[GH_TITLE_PLAYER_BYTES]={0},actor_bytes[2][0x5b0]={{0}};
  gh_game_title_player player={.ready=1},actors[2]={0};
  C(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player.view));
@@ -121,6 +121,15 @@ static void test_live_enemies(gh_game_scene_step_bindings b)
  C(probe.produced==1&&probe.light_attempts==1&&init->enemies[0x538]==4);
  C(gh_game_scene_step_002a6690(&state,&b)==GH_SCENE_STEP_UNSUPPORTED&&state.frontier==0x2d7560&&state.stage==11);
  C(probe.produced==1&&probe.light_attempts==2&&init->enemies[0x538]==4);
+ /* A second complete scene step with the same live 220 keeps the
+  * environment. A room in the original 16-bit excluded range suppresses a fresh start. */
+ state=(gh_game_scene_step){.stage=10};
+ C(gh_game_scene_step_002a6690(&state,&b)==GH_SCENE_STEP_UNSUPPORTED&&state.frontier==0x2d7560);
+ C(probe.produced==1&&probe.light_attempts==2&&init->enemies[0x518]==1);
+ work.room=0x4c;init->enemies[0x518]=0;
+ state=(gh_game_scene_step){.stage=10};
+ C(gh_game_scene_step_002a6690(&state,&b)==GH_SCENE_STEP_UNSUPPORTED&&state.frontier==0x2d7560);
+ C(probe.produced==1&&probe.light_attempts==2&&!init->enemies[0x518]);
  free(init);
 }
 typedef struct {unsigned opens;} pause_probe;
@@ -174,7 +183,9 @@ int main(int argc,char**argv){gh_disc*d;size_t index,elfn;gh_disc_entry asset;ui
  C(gh_game_scene_scenario_before_002c3500(&action_step,&b)==GH_SCENE_STEP_UNSUPPORTED&&action_step.frontier==0x1f7360&&action_step.scenario_before_stage==3);
  buttons.entries[prompt_index].state0c=0;C(!gh_game_scene_scenario_before_002c3500(&action_step,&b)&&!action_step.scenario_before_stage);
  action_step.scenario_before_stage=3;buttons.prompt_next[prompt_index]=(gh_action_link){GH_ACTION_LINK_PROMPT,prompt_index};C(gh_game_scene_scenario_before_002c3500(&action_step,&b)==GH_SCENE_STEP_BOUNDS&&action_step.frontier==0x1f7360);gh_game_action_buttons_reset_001f72c0(&buttons);
- test_live_enemies(b);
+ test_live_enemies(b,0x100);
+ test_live_enemies(b,0x102);
+ test_live_enemies(b,0x14c);
  C(gh_collision_pairs_release(&collision)==GH_COLLISION_OK&&gh_heap_destroy(heap)==GH_MEM_OK);free(init);free(data);free(elf);test_fibers(0);test_fibers(1);test_fibers(2);test_fibers(3);
  puts("PASS actualR020 state4 orderedprefix to30F090, realELFevent/AT/action emptydomains, camera mode4 frontier, independentMainNearCheck, noreplay failureprefix andScenario16 nativefibers +parentSleep/revisit");return 0;
 }
