@@ -2421,7 +2421,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 return stop(frontier,0x26ecd0);
             }
         }
-        if(effect==7&&registered_card_combo_take(enemy,p)&&word(p+0x17ac)&&p[0x17bd]==2&&rank>=2){
+        if(effect==7&&registered_card_square_motion(enemy,p)&&word(p+0x17ac)&&p[0x17bd]==2&&rank>=2){
             /* Original20A7D0..20A81C: pressure is added once before
              * 26ECD0(actor,0), whose default200 threshold returns early. */
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
@@ -2815,7 +2815,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const uint32_t ignored=(recover||guard_counter)?0x2000u:0u;
         /* 20A7D0 suppresses the ordinary pressure gain for EM27 at rank one. */
         const int card_combo=effect==7&&registered_card_combo_take(enemy,p);
-        if((em27_punch||side_em0f)&&p[0x17bd]==2&&rank>=2&&!card_combo)return stop(frontier,0x26ecd0);
+        const int card_pressure=effect==7&&registered_card_square_motion(enemy,p);
+        if((em27_punch||side_em0f)&&p[0x17bd]==2&&rank>=2&&!card_pressure)return stop(frontier,0x26ecd0);
         if (!rank || p[0x17bd] != ((boss_recovery||side_em0f||card_combo) ? 2u : 1u) || !half(p + 0x54a) || (flags & 0x2cu) ||
             (behavior & (opening_pair ? 0x806020u : 0x802020u) & ~ignored) ||
             (status & 0x80040u) || (p[0x2f4] == 1 && p[0x2f5] == 0x16)) {
