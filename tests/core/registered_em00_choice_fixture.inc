@@ -32,6 +32,10 @@ static void registered_em00_choice_case(const uint8_t *elf,size_t elf_bytes,
  registered_em02_grab_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,&grab_ik,baseline,&request,&actual_resource);
   goto cleanup;
  }
+ if(grab_only==3){
+  registered_em00_escape_counter_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,baseline);
+  goto cleanup;
+ }
  if(grab_only==2){
   registered_em00_short_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,baseline);
   goto cleanup;
@@ -250,4 +254,5 @@ static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
  registered_em00_choice_case(elf,elf_bytes,resource,resource_bytes,room,0);
  registered_em00_choice_case(elf,elf_bytes,resource,resource_bytes,room,1);
  registered_em00_choice_case(elf,elf_bytes,resource,resource_bytes,room,2);
+ registered_em00_choice_case(elf,elf_bytes,resource,resource_bytes,room,3);
 }
