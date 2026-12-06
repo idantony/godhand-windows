@@ -92,6 +92,7 @@ typedef struct gh_services_esp14_slot {
 } gh_services_esp14_slot;
 
 #include "game_services_deferred_types.inc"
+#include "game_services_r101_deferred_types.inc"
 
 struct gh_game_services {
  gh_game_services_bindings b;gh_game_cockpit *cockpit;
@@ -151,6 +152,7 @@ struct gh_game_services {
  uint8_t r104_initialized;
  gh_r207_allocation r103_work;uint32_t r103_task_frontier;uint8_t r103_initialized;
  gh_at_native_unit r103_message_areas[2];
+ gh_services_r101_deferred r101_deferred;
  gh_r207_allocation r101_work;uint8_t r101_init_stage,r101_gate_task_active,same_room_door_pose_stage,r101_side_door_entry_stage;uint32_t r101_task_frontier;
  gh_om376_paper r105_paper;
  gh_enemy2ad_action r105_scenery_action;
@@ -283,6 +285,7 @@ static gh_game_services_status release_r101_room_init(gh_game_services *s)
 {
  if(s->r101_work.pointer&&gh_heap_release(s->b.assets->heap,s->r101_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_ASSET,0x30ee08,0);
+ s->r101_deferred=(gh_services_r101_deferred){0};
  s->r101_work=(gh_r207_allocation){0};s->r101_init_stage=0;s->r101_gate_task_active=0;s->same_room_door_pose_stage=0;s->r101_side_door_entry_stage=0;s->r101_task_frontier=0;
  return GH_SERVICES_OK;
 }
@@ -4075,26 +4078,8 @@ static gh_scene_status room_r102_register_followups(gh_game_services *s,uint32_t
  return GH_SCENE_OK;
 }
 
-static void room_r101_wait_area(void *context,int32_t argument)
-{
- gh_game_services *s=context;
- (void)argument;
- do {
-  if(gh_task_threads_sleep(s->scenario_threads,1)!=GH_THREAD_OK)return;
-  gh_at_native_unit unit;
-  if(gh_scene_at_find_id_002c3118(&s->scene_at,2,&unit)){
-   s->r101_task_frontier=0x2c3118;return;
-  }
-  if(unit.bytes&&(u32(unit.bytes+0x50)&0x80000000u)){
-   uint8_t *flags=s->room_state.active+4;
-   w32(flags,u32(flags)|0x80000000u);
-   if(u32(s->room_state.active+0x1610)){
-    s->r101_task_frontier=0x17b8;return; /* Positive deferred SetEm. */
-   }
-   return;
-  }
- } while(1);
-}
+#include "game_services_r101_deferred.inc"
+
 
 static gh_r100_script_status room_r100_checkpoint(void *context,uint32_t *frontier);
 
