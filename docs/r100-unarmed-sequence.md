@@ -91,3 +91,19 @@ The unchanged tape reaches tick 17,319 and enemy HP 54. An additional offline
 comparison with the former 17,306 stop matches all 14,807 shared Move samples,
 including tick and scene counters. The next frontier is 20A7E0 inside the
 enemy Take invocation, requiring its own phase and published-ledger proof.
+
+The next Take is genuine Give7/power3/CORE0:100/flags3, consumed in phase3
+against the same registered owner. Its saved HP is 57, current HP 54, original
+angle approximately -0.0033, face +0.0033, and counter timer -0.9016. Original
+20AF18/B02C/B05C reads neither packed AI state nor authored flag20000000.
+Its expired frontal window takes B1E8: refund this hit to saved HP and select
+6F without drawing MT. The existing default-counter service now retains that
+registered caller instead of requiring the former69 pose. Legacy owner
+requirements, invalid binding/payload probes and cue retry checks remain.
+
+The focused damage fixture passes zero and actual-negative timer cases on
+the registered appearance-five/home-1 EM03, including retry with no extra
+HP or MT changes. The same tape reaches tick17,329, enemy HP57 after the
+original counter refund and Gene HP5. All14,820 shared Move samples match.
+The next frontier26EE40 belongs to the6F deflect decision's still bounded
+random/forced-recovery suffix; the rank1 pressure path was not changed.

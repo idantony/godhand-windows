@@ -2228,14 +2228,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         opening_move==0x00011500u&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u)||stamp8_square_contact;
     /* The same published Take reaches20B05C while a registered default
      * counter is active. Its current skill may already name the next punch. */
-    /* 20AF18/B02C/B05C do not read2F7. A published default-counter
-     * owner also admits variant0; other unverified state layouts stay strict. */
-    const int ordinary_counter_retake=(opening_square_contact||
+    /* 20AF18/B02C/B05C do not read packed state or authored flag20000000.
+     * The registered owner and retained Take select the same counter window. */
+    const int ordinary_counter_retake=((opening_square_contact&&opening_move==0x01016900u)||
         (rank==1&&registered_default_counter_owner(enemy,body,player)&&
          (word(player->bytes+0x2f4)==0x00000b00u||word(player->bytes+0x2f4)==0x00010b00u)))&&
-        p[0x17bd]==1&&(opening_move==0x01016900u||
-         (opening_move==0x00016900u&&
-          registered_default_counter_owner(enemy,body,player)))&&word(p+0x16d0)==0x04202402u&&
+        p[0x17bd]==1&&(word(p+0x16d0)&~0x20000000u)==0x04202402u&&
         word(p+0x16d4)==0x08000000u&&p[0x17bc]==1&&!body->state->heat[0x10]&&
         !word(player->bytes+0x5fc);
     const int ordinary_punch = room_unarmed_punch(enemy, p, effect);
@@ -2809,6 +2807,19 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (behavior & (opening_pair ? 0x806020u : 0x802020u) & ~ignored) ||
             (status & 0x80040u) || (p[0x2f4] == 1 && p[0x2f5] == 0x16)) {
 #ifdef GH_NATIVE_STARTUP_QA
+            qa_stamp8_take("reaction-state",enemy,p,body,source,owner,player,rank,call->phase,
+                (unsigned)hit_probe_selector,ordinary_punch,opening_pair,triangle);
+            if(half(p+0x640)==11&&enemy->entry.object.view.alias_f0&&player->alias_f0){
+                float from[3],to[3],angle=0;uint32_t angle_bits=0,qa_pc=0;
+                memcpy(from,enemy->entry.object.view.alias_f0,12);memcpy(to,player->alias_f0,12);
+                fenv_t qa_env;const int saved_env=!feholdexcept(&qa_env);
+                const int result=saved_env?gh_player_target_angle_002da038(enemy->entry.b.boot_elf,
+                    enemy->entry.b.boot_elf_bytes,from,to,number(p+0x104),3.1415927f,&angle,&qa_pc):-1;
+                if(saved_env)fesetenv(&qa_env);memcpy(&angle_bits,&angle,4);
+                fprintf(stderr,"QA_R100_COUNTER_GEOMETRY {\"work_clock\":%u,\"angle_status\":%d,\"angle_frontier\":%u,\"angle_bits\":%u,\"face_bits\":%u,\"counter_timer_bits\":%u,\"behavior\":%u,\"counter_owner\":%u}\n",
+                    word((const uint8_t *)enemy->entry.b.work+0x210),result,qa_pc,angle_bits,
+                    word(p+0x760),word(p+0x173c),word(p+0x16d0),registered_default_counter_owner(enemy,body,player));
+            }
             fprintf(stderr, "QA_ENEMY_HIT_STATE {\"pc\":\"0020A7E0\",\"rank\":%u,"
                 "\"mode\":%u,\"hp\":%u,\"flags\":%u,\"behavior\":%u,\"status\":%u,"
                 "\"state\":%u,\"phase\":%u,\"effect\":%u}\n",
