@@ -19,6 +19,17 @@ receipts recheck sources and retain complete combined stdout/stderr in fresh
 short tail. Use those private files after a shared build writer releases its
 lock: shared step logs may belong to a later run. No binary copies are made.
 
+With `--archive-report`, every actually executed `test-*` process also writes
+its complete raw combined stdout/stderr directly to fresh private
+`REPORT.json.outputs/` files while the build writer is held. Each `test_output`
+record binds path/size/SHA to command, cwd, compiled/execute EXE identities,
+compiled sources and the initial source manifest. No EXE/DLL copies are made.
+`log` and the JSON output tail remain presentation-only mutable diagnostics;
+markers or matching tails cannot authenticate them after another writer runs.
+`verify-build-source.py` checks new output bindings and full byte hashes when
+present; historical reports without this optional field remain compatible.
+
+
 - Run `python -B tools/build-native.py --focus mc-file-save` for the native
   save-file regression. Its fixture lives under scratch and needs no private
   ISO or extracted files. ISO-dependent checks resolve the disc baseline when

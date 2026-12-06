@@ -15,7 +15,10 @@ sys.path.insert(0, str(TOOLS))
 spec = importlib.util.spec_from_file_location('failure_build', TOOLS / 'build-native.py')
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)
-from native_build_evidence import NativeBuildEvidence
+from native_build_evidence import NativeBuildEvidence, verified_test_output
+verify_spec = importlib.util.spec_from_file_location('output_verify_build_source', TOOLS / 'verify-build-source.py')
+verify = importlib.util.module_from_spec(verify_spec)
+verify_spec.loader.exec_module(verify)
 
 
 class NativeFailureEvidence(unittest.TestCase):
@@ -42,7 +45,7 @@ class NativeFailureEvidence(unittest.TestCase):
                           '");for(int i=0;i<12000;++i)putchar(120);return 1;}\n')
         return project, source
 
-    def run_case(self, project, *, corrupt=False, change_source=False):
+    def run_case(self, project, *, corrupt=False, change_source=False, success=False):
         archive = self.root / (project.name + '.json')
         original_inputs = build.project_inputs
         def inputs(root, modules, names):
@@ -63,10 +66,13 @@ class NativeFailureEvidence(unittest.TestCase):
         with patch.object(build, 'PROJECT', project), patch.object(build, 'NATIVE_MODULES', [('tiny', 'src/core/tiny.c')]), \
                 patch.object(build, 'project_inputs', inputs), patch.object(build, 'check_contracts', return_value={}), \
                 patch.object(NativeBuildEvidence, 'compiled_output', record), \
-                patch.object(sys, 'argv', args), contextlib.redirect_stdout(io.StringIO()), \
-                self.assertRaises(SystemExit) as stopped:
-            build.main()
-        self.assertEqual(stopped.exception.code, 1)
+                patch.object(sys, 'argv', args), contextlib.redirect_stdout(io.StringIO()):
+            if success:
+                build.main()
+            else:
+                with self.assertRaises(SystemExit) as stopped:
+                    build.main()
+                self.assertEqual(stopped.exception.code, 1)
         return json.loads(archive.read_text())
 
     def test_two_source_cases_share_output_but_preserve_first_error_and_identity(self):
@@ -92,6 +98,50 @@ class NativeFailureEvidence(unittest.TestCase):
         self.assertEqual(first['initial_source_sha256'], first['failure_source_sha256'])
         self.assertFalse(first['failure_source_changed'])
         self.assertFalse(first['test_executable_reuse_policy']['enabled'])
+
+    def test_success_bytes_survive_shared_writer_and_reject_normalization_or_truncation(self):
+        def successful(name):
+            project, source = self.case(name)
+            source.write_text(source.read_text().replace('return 1;', 'return 0;').replace(
+                'for(int i=0;', 'fflush(stdout);fputs("STDERR-' + name + r'\n",stderr);for(int i=0;'))
+            return project
+        first = self.run_case(successful('success-A'), success=True)
+        step = next(s for s in first['steps'] if s['name'] == 'test-task-threads')
+        raw = verified_test_output(step, first['initial_source_sha256'])
+        self.assertIn(b'FIRST-success-A\r\n', raw)
+        self.assertIn(b'STDERR-success-A\r\n', raw)
+        self.assertGreater(len(raw), 8000)
+        self.assertNotIn('FIRST-success-A', step['output'])
+        first_archive = self.root / 'success-A.json'
+        project = Path(first['project'])
+        verify.native(first_archive, project, first['source_sha256'])
+        historical = json.loads(json.dumps(first))
+        for row in historical['steps']:
+            row.pop('test_output', None)
+        legacy = self.root / 'legacy.json'
+        legacy.write_text(json.dumps(historical))
+        verify.native(legacy, project, first['source_sha256'])
+        self.run_case(successful('success-B'), success=True)
+        self.assertIn('FIRST-success-B', Path(step['log']).read_text())
+        self.assertEqual(verified_test_output(step, first['initial_source_sha256']), raw)
+        private = Path(step['test_output']['path'])
+        for modified in (raw.replace(b'\r\n', b'\n'), raw[:100] + raw[-8000:]):
+            private.write_bytes(modified)
+            with self.assertRaisesRegex(ValueError, 'size/SHA'):
+                verified_test_output(step, first['initial_source_sha256'])
+            with self.assertRaises(ValueError):
+                verify.native(first_archive, project, first['source_sha256'])
+        private.write_bytes(raw)
+        changed = json.loads(json.dumps(step))
+        changed['test_output']['path'] = step['log']
+        with self.assertRaisesRegex(ValueError, 'binding'):
+            verified_test_output(changed, first['initial_source_sha256'])
+        with self.assertRaisesRegex(ValueError, 'shared logs'):
+            verified_test_output(dict(step, test_output=None), first['initial_source_sha256'])
+        changed = json.loads(json.dumps(step))
+        changed['compiled_sources'][0]['sha256'] = '0' * 64
+        with self.assertRaises(ValueError):
+            verified_test_output(changed, first['initial_source_sha256'])
 
     def test_changed_executable_is_rejected_before_execution(self):
         project, _ = self.case('tampered')

@@ -42,6 +42,7 @@ def compile_inputs(report, snapshot):
 
 
 def native(path, snapshot, manifest):
+    from native_build_evidence import verified_test_output
     report = read(path)
     require(report.get('status') in ('passed', 'focused-passed'), 'Native suite did not pass')
     count = mapping(report, manifest, 'native')
@@ -74,6 +75,8 @@ def native(path, snapshot, manifest):
                     'Native execution/build identity differs: ' + row['name'])
             require(row.get('compiled_sources') and built.get('sources') == row['compiled_sources'],
                     'Native test has no matching compiled source identity')
+        if "test_output" in row:
+            verified_test_output(row, report["initial_source_sha256"])
         tests += 1
     require(tests > 0, 'Native report has no executed tests')
     return dict(path=str(path), sha256=digest(path), status=report['status'],

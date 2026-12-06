@@ -1,5 +1,6 @@
-"""Small build identities and private failure text; never archive binaries."""
+"""Build identities and writer-owned process output; never archive binaries."""
 import hashlib
+import json
 from pathlib import Path
 import threading
 
@@ -8,6 +9,42 @@ def identity(path):
     path = Path(path).resolve()
     return dict(path=str(path), size=path.stat().st_size,
                 sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+
+
+def output_binding(step, output):
+    value = {name: step.get(name) for name in
+             ('name', 'command', 'cwd', 'returncode', 'process_executed',
+              'compiled_sources', 'compiled_executable', 'execution_executable')}
+    value['test_output'] = {k: v for k, v in output.items() if k != 'binding_sha256'}
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def source_binding(sources):
+    return hashlib.sha256(json.dumps(sources, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def verified_test_output(step, initial_sources):
+    """Read only a report-bound private capture, never the mutable shared log."""
+    output = step.get('test_output')
+    if not isinstance(output, dict) or not step.get('process_executed'):
+        raise ValueError('No execution-bound private test output; shared logs/markers are not evidence')
+    command = step.get('command', [])
+    if command and Path(command[0]).suffix.lower() == '.exe':
+        actual, built = step.get('execution_executable'), step.get('compiled_executable')
+        if (not actual or not built or actual.get('path') != command[0] or
+                any(actual.get(k) != built.get(k) for k in ('path', 'size', 'sha256')) or
+                built.get('sources') != step.get('compiled_sources')):
+            raise ValueError('Private test output lacks matching execution/build identity')
+    path = Path(output['path'])
+    if (output.get('format') != 'raw-combined-stdout-stderr-v1' or
+            path.parent.resolve() != Path(output['archive_report'] + '.outputs').resolve() or
+            output.get('source_manifest_sha256') != source_binding(initial_sources) or
+            output.get('binding_sha256') != output_binding(step, output)):
+        raise ValueError('Private test output execution/source binding differs')
+    data = path.read_bytes()
+    if len(data) != output.get('size') or hashlib.sha256(data).hexdigest() != output.get('sha256'):
+        raise ValueError('Private test output size/SHA differs')
+    return data
 
 
 class NativeBuildEvidence:
@@ -64,22 +101,36 @@ class NativeBuildEvidence:
             self.manifest['artifacts'] = list(self.compiled.values())
         return value
 
+    def test_output(self, step, data):
+        """Called with the captured process bytes while the writer is held."""
+        if not self.archive or not step['name'].startswith('test-') or not step['process_executed']:
+            return {}
+        with self.lock:
+            path = self._private_output('.outputs', step['name'], data)
+            output = dict(identity(path), format='raw-combined-stdout-stderr-v1',
+                          archive_report=str(Path(self.archive).resolve()),
+                          source_manifest_sha256=source_binding(self.initial))
+            output['binding_sha256'] = output_binding(step, output)
+            return dict(test_output=output)
+
+    def _private_output(self, suffix, label, data):
+        directory = Path(str(self.archive) + suffix)
+        directory.mkdir(exist_ok=True)
+        path = directory / (label + '.log')
+        index = 1
+        while path.exists():
+            path = directory / (label + '-' + str(index) + '.log')
+            index += 1
+        with path.open('xb') as stream:
+            stream.write(data)
+        return path
+
     def failure(self, label, text):
         """Capture while the build lock is held, before any terminal exit."""
         with self.lock:
             details = {}
             if self.archive:
-                directory = Path(str(self.archive) + '.failures')
-                directory.mkdir(exist_ok=True)
-                path = directory / (label + '.log')
-                # A private archive is fresh; accidental duplicate labels still
-                # preserve prior evidence rather than overwriting it.
-                index = 1
-                while path.exists():
-                    path = directory / (label + '-' + str(index) + '.log')
-                    index += 1
-                with path.open('x', encoding='utf-8', newline='') as stream:
-                    stream.write(text)
+                path = self._private_output('.failures', label, text.encode('utf-8'))
                 details['failure_output'] = identity(path)
             final = {}
             errors = {}

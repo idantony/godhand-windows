@@ -166,6 +166,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 manifest.setdefault("response_files", []).append(response)
             command = command[:2] + ["@" + response["path"]]
         process_executed = False
+        raw_output = None
         details = {}
         try:
             details = evidence.before(label, build_command) if evidence else {}
@@ -175,8 +176,12 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             elif plan and plan['hit']:
                 result = subprocess.CompletedProcess(command,0,"Reused verified existing test executable " + plan['fingerprint'] + "\n")
             else:
+                capture = {} if label.startswith("test-") else dict(text=True, errors="replace")
                 result = subprocess.run([str(item) for item in command], cwd=PROJECT, env=child_env,
-                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **capture)
+                if isinstance(result.stdout, bytes):
+                    raw_output = result.stdout
+                    result.stdout = raw_output.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
                 process_executed = True
                 if plan and result.returncode == 0:
                     executable_reuse.record(plan)
@@ -197,6 +202,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                                                  fingerprint=plan.get('fingerprint'))
         terminal_failure = result.returncode != 0 and (not args.keep_going or not label.startswith("test-"))
         with report_lock:
+            if evidence and raw_output is not None:
+                step.update(evidence.test_output(step, raw_output))
             if result.returncode and evidence:
                 step.update(evidence.failure(label, result.stdout))
             manifest["steps"].append(step)
