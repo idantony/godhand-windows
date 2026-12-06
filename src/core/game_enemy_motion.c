@@ -106,6 +106,41 @@ static gh_actor_motion_status devil_stop(gh_enemy_devil_initialize *s,uint32_t p
  return status;
 }
 
+gh_actor_motion_status gh_enemy_devil_initial_motion_select_00204400(
+ const gh_enemy_entry *e,gh_enemy_devil_motion_selection *out,uint32_t *frontier)
+{
+ if(!e||!out||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+ *frontier=0x2042e0;
+ if(!gh_enemy_entry_has_registered_transform_resource(e)||e->request.appearance||
+    e->object.view.bytes[0x1650]||e->request.entry_number!=0xff||e->request.dependency_flags)
+  return GH_ACTOR_MOTION_UNSUPPORTED;
+ const uint32_t flags=word(e->object.view.bytes,0x1644);
+ if(flags!=e->request.flags)return GH_ACTOR_MOTION_BUSY;
+ gh_enemy_devil_motion_selection selected={.row=0x1bc0,.substate=4};
+ if(flags&0x400000u){selected.row=0x1d78;selected.phase=2;}
+ else if(flags&0x02000000u){selected.row=0x1ce8;selected.mode=1;selected.substate=0xe;selected.sequence_or=0x200;}
+ else if(flags&0x01000000u){*frontier=0x2044a4;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ const gh_object_view*r=&e->resource;
+ if(r->file_extent<selected.row+8){*frontier=0x204a7c;return GH_ACTOR_MOTION_BOUNDS;}
+ selected.motion_offset=word(r->bytes,selected.row);selected.sequence_offset=word(r->bytes,selected.row+4);
+ gh_motion_view motion;
+ if(gh_motion_open_mtb3(r->bytes,r->file_extent,selected.motion_offset,&motion)||
+    selected.sequence_offset>r->file_extent||r->file_extent-selected.sequence_offset<4){
+  *frontier=0x2a8578;return GH_ACTOR_MOTION_BOUNDS;
+ }
+ *out=selected;*frontier=0;return GH_ACTOR_MOTION_OK;
+}
+
+static int same_devil_resource(const gh_enemy_devil_initialize*s,const gh_enemy_entry*e)
+{
+ const gh_object_source_witness*a=&s->source,*b=&e->resource.source;
+ return s->resource==e->resource.bytes&&s->resource_extent==e->resource.file_extent&&
+    s->request_flags==e->request.flags&&s->request_flags==word(e->object.view.bytes,0x1644)&&
+    s->request_appearance==e->request.appearance&&s->request_appearance==e->object.view.bytes[0x1650]&&
+    a->owner==b->owner&&a->owner_identity==b->owner_identity&&a->generation==b->generation&&
+    a->bytes==b->bytes&&a->size==b->size&&a->kind==b->kind;
+}
+
 gh_actor_motion_status gh_enemy_devil_initialize_0028ebf0(gh_enemy_devil_initialize *s,
  gh_enemy_devil_entry *owner,const gh_enemy_devil_bindings *b)
 {
@@ -115,8 +150,14 @@ gh_actor_motion_status gh_enemy_devil_initialize_0028ebf0(gh_enemy_devil_initial
     s->bindings.solids!=b->solids||s->bindings.ik!=b->ik||
     s->bindings.sound!=b->sound||s->bindings.sound_context!=b->sound_context||
     s->bindings.rate!=b->rate))return GH_ACTOR_MOTION_BUSY;
- if(!s->owner){s->owner=owner;s->bindings=*b;}
  gh_enemy_entry *e=&owner->entry;
+ if(!gh_enemy_entry_has_registered_transform_resource(e)||e->request.entry_number!=0xff||
+    e->request.dependency_flags)return GH_ACTOR_MOTION_ARGUMENT;
+ if(!s->owner){
+  s->owner=owner;s->bindings=*b;s->resource=e->resource.bytes;
+  s->resource_extent=e->resource.file_extent;s->source=e->resource.source;s->request_flags=e->request.flags;s->request_appearance=e->request.appearance;
+ }
+ if(!same_devil_resource(s,e))return GH_ACTOR_MOTION_BUSY;
  if(!s->stage){
   gh_actor_model_status status=gh_enemy_devil_continue_002022d0(&s->tail,owner,b->cockpit);
   if(status!=GH_ACTOR_MODEL_UNSUPPORTED||s->tail.stage!=3||s->tail.frontier!=0x202b88)
@@ -132,6 +173,7 @@ gh_actor_motion_status gh_enemy_devil_initialize_0028ebf0(gh_enemy_devil_initial
   put(p,0x54c,0x40a00000);
   /* Original2042E0..F8, before appearance/flags and CORE05. */
   put(p,0x16d4,word(p,0x16d4)|0x00100000u);
+  if(e->request.appearance||p[0x1650])return devil_stop(s,0x2042e8,GH_ACTOR_MOTION_UNSUPPORTED);
   s->cue=(gh_motion_sound_request){.model=&e->initialize.model.model,
       .actor=&e->object.view,.bank=0,.program=5};
   s->stage=2;
@@ -150,22 +192,32 @@ gh_actor_motion_status gh_enemy_devil_initialize_0028ebf0(gh_enemy_devil_initial
   /* 26EB00 starts the original opacity ramp. */
   put(p,0x54c,0x41700000);put(p,0x24c,0);put(p,0x1704,0x3f800000);
   put(p,0x250,word(p,0x250)|0x10u);
-  p[0x2f4]=0;p[0x2f5]=4;p[0x2f6]=2;p[0x2f7]=0;
+  s->stage=6;
+ }
+ if(s->stage==6){
+  uint32_t pc=0;
+  gh_actor_motion_status status=gh_enemy_devil_initial_motion_select_00204400(e,&s->selected,&pc);
+  if(status)return devil_stop(s,pc?pc:0x204400,status);
+  if(s->selected.sequence_or){uint16_t seq;memcpy(&seq,p+0x3ac,2);seq|=s->selected.sequence_or;memcpy(p+0x3ac,&seq,2);}
+  /* 02000000 commits1/0E only AFTER the original begin returns. Other
+   * selected arms write0/04 before begin, matching204414 and2044EC. */
+  if(!s->selected.mode){p[0x2f4]=0;p[0x2f5]=s->selected.substate;p[0x2f6]=s->selected.phase;p[0x2f7]=0;}
   s->stage=4;
  }
  if(s->stage==4){
   const gh_object_view *r=&e->resource;
-  if(!r->bytes||!r->file_extent_known||r->file_extent>r->size||r->file_extent<0x1d80)
+  if(!r->bytes||!r->file_extent_known||r->file_extent>r->size||r->file_extent<s->selected.row+8)
    return devil_stop(s,0x2036b0,GH_ACTOR_MOTION_BOUNDS);
   gh_enemy_motion *m=&s->motion;
   gh_actor_motion_bindings bind={.model=&e->initialize.model.model,.resource=r->bytes,
       .resource_bytes=r->file_extent,.work=e->b.work,.ik_globals=b->ik,
       .sound=b->sound,.sound_context=b->sound_context};
-  m->motion_offset=word(r->bytes,0x1d78);m->sequence_offset=word(r->bytes,0x1d7c);
+  m->motion_offset=s->selected.motion_offset;m->sequence_offset=s->selected.sequence_offset;
   gh_actor_motion_status status=gh_actor_motion_begin_002a8578(
       &m->motion,&bind,m->motion_offset,m->sequence_offset,0);
   if(status)return devil_stop(s,m->motion.frontier?m->motion.frontier:0x2a8578,status);
   m->hp=&s->hp;m->stage=2;
+  if(s->selected.mode){p[0x2f4]=s->selected.mode;p[0x2f5]=s->selected.substate;p[0x2f6]=s->selected.phase;p[0x2f7]=0;}
   if((word(e->b.save.bytes,0x14)&0x4000000)||*e->b.scenario14)
    put(p,0x16d4,word(p,0x16d4)|2u);
   s->stage=5;

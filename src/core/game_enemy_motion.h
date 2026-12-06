@@ -25,13 +25,22 @@ typedef struct {
  float rate;
 } gh_enemy_devil_bindings;
 typedef struct {
+ size_t row,motion_offset,sequence_offset;uint16_t sequence_or;
+ uint8_t mode,substate,phase;
+} gh_enemy_devil_motion_selection;
+/* Original204400 priority and actual own220 rows; no state/MT writes. */
+gh_actor_motion_status gh_enemy_devil_initial_motion_select_00204400(
+ const gh_enemy_entry *,gh_enemy_devil_motion_selection *,uint32_t *);
+typedef struct {
  gh_enemy_devil_entry *owner;
  gh_enemy_devil_bindings bindings;
  gh_enemy_entry_tail tail;
  gh_enemy_hp hp;
  gh_enemy_motion motion;
  gh_motion_sound_request cue;
- uint32_t stage,frontier;
+ gh_enemy_devil_motion_selection selected;
+ const uint8_t *resource;size_t resource_extent;gh_object_source_witness source;
+ uint32_t request_flags,stage,frontier;uint8_t request_appearance;
 } gh_enemy_devil_initialize;
 /* Continues the published Devil factory through the first model pose.
  * A successful prefix remains paused at the original 152A20 solver. */

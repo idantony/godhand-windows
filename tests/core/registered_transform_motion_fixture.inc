@@ -1,0 +1,75 @@
+/* Finite constructor successor components, not a replayed full spawn or PCM claim. */
+#define TM_CHECK(x) do{if(!(x)){fprintf(stderr,"transform-motion line%d: %s\n",__LINE__,#x);exit(1);}}while(0)
+#define C(x) TM_CHECK(x)
+#include "transform_factory_fixture.h"
+#undef C
+typedef struct {const gh_enemy_actor_bindings*b;gh_enemy_devil_entry*call;const gh_motion_sound_request*pending;unsigned core_calls,seq_refusals;} transform_motion_probe;
+static gh_actor_motion_status transform_motion_cue(void*opaque,const gh_motion_sound_request*r,uint32_t*handle,uint32_t*pc)
+{
+ transform_motion_probe*p=opaque;const gh_enemy_entry*e=&p->call->entry;*handle=0;*pc=0x2cba48;
+ TM_CHECK(r->model==&e->initialize.model.model&&r->actor==&e->object.view);
+ if(r->bank||r->program!=5){++p->seq_refusals;return GH_ACTOR_MOTION_CALLEE;} /* Unknown SEQ voice is never acknowledged. */
+ TM_CHECK(!r->part&&!r->other_actor&&!r->argument7&&!r->argument8&&(word(e->object.view.bytes+0x16d4)&0x100000));
+ if(!p->core_calls++){p->pending=r;return GH_ACTOR_MOTION_CALLEE;}
+ TM_CHECK(p->core_calls==2&&p->pending==r);
+ /* Unit callback contract only: acknowledge the independently implemented
+  * CORE05 operation. This is not native PCM preparation or game-path bypass. */
+ *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*tail,void*opaque)
+{
+ transform_motion_probe*p=opaque;const gh_enemy_actor_bindings*b=p->b;p->call=call;p->pending=NULL;p->core_calls=p->seq_refusals=0;
+ gh_enemy_entry*e=&call->entry;uint8_t*a=e->object.view.bytes;
+ TM_CHECK(gh_enemy_devil_continue_002022d0(tail,call,b->cockpit)==GH_ACTOR_MODEL_UNSUPPORTED&&tail->stage==3&&tail->frontier==0x202b88);
+ const gh_game_mt random=e->b.init->random;const uint32_t before_status=word(a+0x16d4);
+ gh_enemy_devil_initialize init={0};init.tail=*tail;
+ gh_enemy_devil_bindings binding={.cockpit=b->cockpit,.solids=b->solids,.ik=b->ik,.sound=transform_motion_cue,.sound_context=p,.rate=*b->canonical_rate};
+ gh_actor_motion_status status=gh_enemy_devil_initialize_0028ebf0(&init,call,&binding);
+ TM_CHECK(status==GH_ACTOR_MOTION_CALLEE&&init.frontier==0x2cba48&&init.stage==2&&p->core_calls==1&&
+  word(a+0x16d4)==(before_status|0x100000)&&word(a+0x54c)==0x40a00000&&!init.motion.motion.bound&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ fprintf(stderr,"TRANSFORM_COMMON flags%08X status%08X->%08X fullMTunchanged CORE05refused-before-solid-opacity\n",e->request.flags,before_status,word(a+0x16d4));
+ const uint8_t saved_app=e->request.appearance;const gh_enemy_request request=e->request;const gh_object_view resource=e->resource;const uint8_t published=e->published;const uint32_t occurrence=e->initialize.model.occurrence;const gh_enemy_devil_entry*owner=e->transform_owner;
+ uint8_t saved[GH_EM202_BYTES],after[GH_EM202_BYTES];memcpy(saved,a,sizeof(saved));
+ gh_enemy_devil_motion_selection selected={0};uint32_t pc=0;
+ TM_CHECK(!gh_enemy_devil_initial_motion_select_00204400(e,&selected,&pc)&&!pc&&selected.row==(request.flags?0x1ce8u:0x1bc0u)&&!memcmp(saved,a,sizeof(saved)));
+ for(unsigned test=0;test<10;++test){
+  if(test==0)e->published=0;if(test==1)e->resource.bytes++;
+  if(test==2)e->resource.source.generation++;if(test==3)e->resource.file_extent=0;
+  if(test==4)e->request.dependency_kind=0x221;if(test==5)e->initialize.model.occurrence=1;
+  if(test==6){e->request.flags=0x1000000;memcpy(a+0x1644,&e->request.flags,4);}
+  if(test==7){e->request.appearance=0x1e;a[0x1650]=0x1e;}
+  if(test==8)e->request.flags^=1;if(test==9)e->transform_owner=NULL;
+  memcpy(after,a,sizeof(after));TM_CHECK(gh_enemy_devil_initial_motion_select_00204400(e,&selected,&pc)&&!memcmp(after,a,sizeof(after))&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+  e->resource=resource;e->request=request;e->published=published;e->initialize.model.occurrence=occurrence;e->transform_owner=owner;memcpy(a,saved,sizeof(saved));
+ }
+ /* Captured invocation parameters do not drift while the real consumer is paused. */
+ const uint32_t flags=word(a+0x1644);memcpy(a+0x1644,&(uint32_t){flags^0x2000000},4);
+ TM_CHECK(gh_enemy_devil_initialize_0028ebf0(&init,call,&binding)==GH_ACTOR_MOTION_BUSY&&p->core_calls==1);memcpy(a+0x1644,&flags,4);
+ status=gh_enemy_devil_initialize_0028ebf0(&init,call,&binding);
+ fprintf(stderr,"TRANSFORM_INITIAL flags%08X status%u pc%08X row%04zX state%08X SEQ%04X sample%08X coreAckUnitOnly%u SEQrefusals%u\n",flags,status,init.frontier,init.selected.row,word(a+0x2f4),death_half(a+0x3ac),word(a+0x430),p->core_calls,p->seq_refusals);
+ TM_CHECK(init.selected.row==(flags?0x1ce8u:0x1bc0u)&&init.motion.motion_offset==word(resource.bytes+init.selected.row)&&init.motion.sequence_offset==word(resource.bytes+init.selected.row+4)&&
+  init.motion.motion.bound&&init.motion.motion.complete&&init.motion.motion.sequence_valid&&word(a+0x2f4)==(flags?0x00000e01u:0x00000400u)&&
+  word(a+0x54c)==0x41700000&&!word(a+0x24c)&&word(a+0x1704)==0x3f800000&&(word(a+0x250)&0x10)&&p->core_calls==2&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ TM_CHECK((status==GH_ACTOR_MOTION_UNSUPPORTED&&init.frontier==0x152a20&&init.motion.stage==4)||init.frontier==0x2cba48);
+ if(init.frontier==0x152a20){TM_CHECK((death_half(a+0x3ac)&0x200u)==(flags?0x200u:0));TM_CHECK(gh_enemy_devil_initialize_0028ebf0(&init,call,&binding)==GH_ACTOR_MOTION_UNSUPPORTED&&init.frontier==0x152a20&&p->core_calls==2);}
+ gh_actor_motion_call release={0};TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&release,&init.motion.motion,NULL,NULL)&&!gh_actor_motion_call_release_step_002a84a8(&release));
+ /* Native fixture teardown after real release; no game step reads this stack owner. */
+ e->initialize.model.model.motion_owner=NULL;e->request.appearance=saved_app;
+}
+static void check_registered_transform_motion(gh_disc*disc,const gh_enemy_actor_bindings*b)
+{
+ (void)check_transform_factory; /* Shared no-hook entry is exercised by its own entry fixture. */
+ /* Isolated component invocations must not seed the later room-replay fixture. */
+ gh_game_init_state*saved=malloc(sizeof(*saved));TM_CHECK(saved);*saved=*b->entry.init;
+ const uint8_t serial=*b->entry.factory_serial;gh_id_base*bar=NULL;
+ TM_CHECK(!gh_game_cockpit_base(b->cockpit,0xe00,&bar));const gh_id_base saved_bar=*bar;
+ const size_t entries_bytes=bar->entry_count*sizeof(*bar->entries);void*entries=malloc(entries_bytes?entries_bytes:1);TM_CHECK(entries);
+ if(entries_bytes)memcpy(entries,bar->entries,entries_bytes);
+ transform_motion_probe probe={.b=b};check_transform_factory_with_hook(disc,&b->entry,transform_motion_hook,&probe);
+ *b->entry.init=*saved;*b->entry.factory_serial=serial;
+ if(entries_bytes)memcpy(saved_bar.entries,entries,entries_bytes);*bar=saved_bar;
+ free(entries);free(saved);
+ puts("PASS own220 actual flags0/02000000 original init rows/states/SEQ, commonstatus/zeroMT, CORE05 refusal then component-only callback ack, resource/input/specialflags rejects; no native PCM or live constructor completion claim");
+}
+
+#undef TM_CHECK

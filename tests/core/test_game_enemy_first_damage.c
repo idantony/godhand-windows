@@ -3535,6 +3535,7 @@ static int em00_attack_effect(gh_enemy_actor *enemy,gh_game_title_player *player
 typedef struct {
     const gh_enemy_devil_entry *devil;
     const gh_motion_sound_request *pending;
+    gh_game_mt before_common;uint32_t status_before;
     unsigned calls;
 } devil_cue_proof;
 
@@ -3548,6 +3549,10 @@ static gh_actor_motion_status devil_cue(void *context,const gh_motion_sound_requ
         request->bank||request->program!=5||request->part||request->other_actor||
         request->argument7||request->argument8)return GH_ACTOR_MOTION_ARGUMENT;
     if(!proof->calls++){
+        CHECK(word(entry->object.view.bytes+0x16d4)==(proof->status_before|0x100000u)&&
+            !memcmp(&proof->before_common,&entry->b.init->random,sizeof(proof->before_common)));
+        fprintf(stderr,"TRANSFORM_COMMON_OLD flags%08X status%08X->%08X fullMTunchanged beforeCORE05\n",
+            entry->request.flags,proof->status_before,word(entry->object.view.bytes+0x16d4));
         proof->pending=request;
         *frontier=0x2cba48;
         return GH_ACTOR_MOTION_CALLEE;
@@ -7992,6 +7997,10 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         gh_enemy_devil_bindings continuation={.cockpit=b->cockpit,.solids=b->solids,.ik=b->ik,
             .sound=devil_cue,.sound_context=&cue,.rate=*b->canonical_rate};
         const uint32_t counter=word(init->enemies+0x55c);
+        /* Certify the2042E0 common write after the real base-prefix consumer;
+         * its possible original HUD randomness is outside this zeroMT slice. */
+        CHECK(gh_enemy_devil_continue_002022d0(&construct.tail,&devil,b->cockpit)==GH_ACTOR_MODEL_UNSUPPORTED&&construct.tail.stage==3&&construct.tail.frontier==0x202b88);
+        cue.before_common=init->random;cue.status_before=word(d+0x16d4);
         gh_actor_motion_status initialized=gh_enemy_devil_initialize_0028ebf0(&construct,&devil,&continuation);
         fprintf(stderr,"stamp8 devil init status%d frontier%08x stage%u hp%u\n",
             initialized,construct.frontier,construct.stage,construct.hp.hp);
@@ -8860,6 +8869,7 @@ static int check_enemy_destructors(gh_enemy_ems *owner,gh_game_init_state *init,
 
 #include "registered_unarmed_take_fixture.inc"
 #include "registered_md0_mirror_fixture.inc"
+#include "registered_transform_motion_fixture.inc"
 
 static int verify_registered_em00_recoil_resource(gh_enemy_ems_live *live)
 {
@@ -9233,6 +9243,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
         .shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE},
         .numeric_policy=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,.weapon_scroll=&scroll
     },.names_2a2=&heavy_names};
+    check_registered_transform_motion(disc,&bindings.actor);
     gh_enemy_ems *owner=NULL;
     gh_em_resource_prefix prefix={0};
     int detail;
