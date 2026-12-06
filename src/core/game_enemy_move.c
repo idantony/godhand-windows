@@ -2491,6 +2491,7 @@ static int registered_scenery_6b_recovery(const gh_enemy202_move *,const uint8_t
 
 static int registered_motion(const gh_enemy_move_actor *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
+static int registered_em27_resource_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
 
 static int completed_registered_motion_call(const gh_enemy202_move *s,uint32_t start,unsigned blend,uint16_t flags)
@@ -2511,6 +2512,21 @@ static int completed_registered_motion_call(const gh_enemy202_move *s,uint32_t s
         call->start_frame_bits==start&&motion->start_frame_bits==start&&
         call->blend_frames==blend&&motion->blend_frames==blend&&
         call->flags==motion->flags&&call->flags==flags&&call->release_previous;
+}
+
+/* Original24E72C selects540/544 for227, then24E980 calls2A8578.
+ * A later selector can change mode/variant/mirror before this invocation
+ * returns; authenticate its durable wrapper contract instead. */
+static int registered_em27_triangle_rear_call(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->runtime.entry||!s->runtime.motion)return 0;
+ const gh_actor_motion *motion=s->runtime.motion;
+ const gh_object_view *resource=&s->runtime.entry->resource;
+ return s->pending_ai_pc==0x24da80&&registered_em27_resource_owner(s,p)&&
+    resource->file_extent>=0x548&&motion->motion.offset==word(resource->bytes+0x540)&&
+    motion->sequence_offset==word(resource->bytes+0x544)&&
+    (motion->original_call.flags==0x40u||motion->original_call.flags==0x42u)&&
+    completed_registered_motion_call(s,0,2,motion->original_call.flags);
 }
 
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
@@ -2598,6 +2614,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         return_resource->file_extent>=0x548&&
         return_motion->motion.offset==word(return_resource->bytes+0x540)&&
         return_motion->sequence_valid&&return_motion->sequence_offset==word(return_resource->bytes+0x544);
+    const int registered_triangle_rear_return=s->state1_phase==34&&p[0x1864]<=1&&
+        registered_em27_triangle_rear_call(s,p);
     const int registered_unarmed_return=s->pending_ai_pc==0x21fd50&&s->substate67_stage==205&&mode==0x1600&&
         p[0x2f6]==1&&registered_unarmed16_owner(s,p)&&p[0x1864]<=1&&
         return_motion->motion.offset==word(return_resource->bytes+0x138)&&
@@ -2623,7 +2641,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
         !r101_em27_run_tail&&
-        !r101_em27_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_chase_return&&!registered_reaction_return&&!registered_counter_return&&!registered_evade_return&&!registered_grab_attempt_return&&
+        !r101_em27_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&!registered_triangle_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_chase_return&&!registered_reaction_return&&!registered_counter_return&&!registered_evade_return&&!registered_grab_attempt_return&&
         !(s->pending_ai_pc==0x23c620&&mode==0x6c00&&p[0x2f6]==1&&
           registered_unarmed16_owner(s,p)&&p[0x1864]<=1)&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
@@ -8686,18 +8704,22 @@ static gh_actor_motion_status advance_devil_combo_0021fd50(gh_enemy202_move *s,u
 
 /* Share the already implemented default rows on the registered resource owner.
  * Registration also establishes the root span before the extended fields. */
-static int registered_unarmed16_owner(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_em27_resource_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(!s->enemy||!registered_motion(&s->runtime))return 0;
  const gh_enemy_entry *entry=s->runtime.entry;
  const gh_object_view *resource=&entry->resource;
  return entry==&s->enemy->entry&&entry->object.view.bytes==p&&
     entry->request.object_kind==0x202&&resource->kind==0x202&&word(p+0x564)==0x227&&
-    !p[0x2f7]&&!word(p+0x6ec)&&
-    !gh_enemy_timers_held_weapon(&s->enemy->timers)&&
-    !gh_enemy_timers_room_weapon(&s->enemy->timers)&&
     resource->bytes&&resource->file_extent_known&&resource->file_extent>=0x144&&
     resource->file_extent<=resource->size&&s->runtime.motion->b.resource_bytes==resource->file_extent;
+}
+
+static int registered_unarmed16_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return registered_em27_resource_owner(s,p)&&!p[0x2f7]&&!word(p+0x6ec)&&
+    !gh_enemy_timers_held_weapon(&s->enemy->timers)&&
+    !gh_enemy_timers_room_weapon(&s->enemy->timers);
 }
 
 /* 21FD50's original unarmed phase0 and phase1 use the bound dependency
@@ -14383,7 +14405,12 @@ static int registered_default_standing_reaction(const gh_enemy202_move *s,const 
 
 static int registered_default_triangle_rear(const gh_enemy202_move *s,const uint8_t *p)
 {
- return registered_default_standing_owner(s,p)&&p[0x2f6]<=3&&!p[0x2f7];
+ const int em27_entry=positive_hp(p)&&half(p+0x2f4)==0x0101&&
+    p[0x2f6]>=2&&p[0x2f6]<=3&&registered_unarmed16_owner(s,p);
+ const int em27_continuation=(s->state1_phase==17||
+    (s->state1_phase>=30&&s->state1_phase<=40))&&registered_em27_triangle_rear_call(s,p);
+ return ((registered_default_standing_owner(s,p)||em27_entry)&&p[0x2f6]<=3&&!p[0x2f7])||
+    em27_continuation;
 }
 
 static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *s,uint8_t *p)
@@ -14453,6 +14480,9 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     if(triangle&&s->state1_phase==19)
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const int rear=triangle&&(registered_default_triangle_rear(s,p)||(dependency==0x203&&r100_at2_enemy(work,p)));
+    if(triangle&&s->state1_phase>=30&&s->state1_phase<=40&&
+       registered_em27_resource_owner(s,p)&&!rear)
+        return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const int devil_rear=devil&&triangle&&work->room==0x100&&half(p+0x2fe)==0x220&&
         word(p+0x214)==0x4479c8&&!p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&!p[0x2f7];
     if(s->state1_phase==6){

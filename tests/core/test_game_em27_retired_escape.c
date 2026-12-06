@@ -650,6 +650,66 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  C(move.frontier!=0x2705d8&&!a[0x2f4]&&!a[0x1864]&&!memcmp(&rear_return_rng,&init->random,sizeof(rear_return_rng)));
  puts("PASS registered R101 rear completion selector, wrongSEQ retry and unchanged MT");
  short_motion->b.effect=saved_binding.effect;short_motion->b.context=saved_binding.context;
+ /* Original43E38C->24E72C gives227 the same Triangle rear540/544
+  * contract. Keep a completed invocation valid after a destination changes. */
+ for(unsigned mirror=0;mirror<2;mirror++){
+  put(a+0x2f4,0x00020101);a[0x17c3]=(uint8_t)mirror;put(a+0x17b4,6);
+  put(a+0x6ec,0);put(a+0x738,0);put(a+0x5b4,0);put(a+0x17cc,0);put(a+0x1704,0);
+  put(a+0x16c0,0);put(a+0x1734,0);a[0x1864]=0;
+  short_motion->b.effect=turn_release;turn_release_probe release={0};short_motion->b.context=&release;
+  short_motion->b.sound=stamp9_6b_record_sound;short_motion->b.sound_context=&sounds;
+  if(!mirror)for(unsigned bad=0;bad<6;bad++){
+   const gh_object_view resource=candidate->entry.resource;
+   const gh_actor_motion_bindings binding=short_motion->b;gh_actor_model copied=*live.model;
+   const unsigned published=candidate->entry.published;
+   if(bad==0)candidate->entry.resource.kind=0x203;
+   if(bad==1)candidate->entry.resource.file_extent=0x544;
+   if(bad==2)short_motion->b.model=&copied;
+   if(bad==3)a[0x2f7]=1;
+   if(bad==4)put(a+0x6ec,1);
+   if(bad==5)candidate->entry.published=0;
+   const uint32_t state=word(a+0x2f4);const gh_game_mt rng=init->random;
+   move=(gh_enemy202_move){.stage=8,.pending_ai_pc=0x24da80,.state1_phase=6};
+   status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+   C(status&&!move.substate67_motion.active&&word(a+0x2f4)==state&&
+     !memcmp(&rng,&init->random,sizeof(rng)));
+   candidate->entry.resource=resource;short_motion->b=binding;candidate->entry.published=published;
+   put(a+0x2f4,0x00020101);put(a+0x6ec,0);
+  }
+  sounds.pause=1;const gh_game_mt before=init->random;gh_game_mt expected=before;uint32_t draw;
+  for(unsigned n=0;n<3;n++)C(!gh_game_mt_next_0030f348(&expected,&draw));
+  move=(gh_enemy202_move){.stage=8,.pending_ai_pc=0x24da80,.state1_phase=6};
+  C(!gh_enemy202_move_bind_opacity(&move,&opacity));
+  status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  if(move.frontier!=0x2cba48)fprintf(stderr,"TRIANGLE227 mirror%u status%d pc%08X phase%u state%08X\n",mirror,status,move.frontier,move.state1_phase,word(a+0x2f4));
+  C(status&&move.frontier==0x2cba48&&move.state1_phase==31&&
+    move.substate67_motion.complete&&move.substate67_motion.release_previous&&
+    move.substate67_motion.motion_offset==rear_motion&&move.substate67_motion.candidate_offset==rear_seq&&
+    move.substate67_motion.flags==(mirror?0x42u:0x40u)&&move.substate67_motion.blend_frames==2&&
+    !move.substate67_motion.start_frame_bits&&!memcmp(&before,&init->random,sizeof(before)));
+  status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  C(status&&move.frontier==0x2cba48&&!memcmp(&before,&init->random,sizeof(before)));
+  sounds.pause=0;status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  C(!status&&move.original_returned&&a[0x2f6]==3&&!memcmp(&expected,&init->random,sizeof(expected)));
+  const gh_actor_motion_invocation invocation=short_motion->original_call;
+  for(unsigned bad=0;bad<3;bad++){
+   put(a+0x2f4,0x01001600);a[0x17c3]=(uint8_t)!mirror;put(a+0x1704,0);
+   short_motion->original_call=invocation;const size_t seq=short_motion->sequence_offset;
+   if(bad==0)short_motion->original_call.complete=0;
+   if(bad==1)short_motion->sequence_offset+=4;
+   const gh_game_mt rng=init->random;
+   move=(gh_enemy202_move){.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x24da80,.state1_phase=38};
+   C(!gh_enemy202_move_bind_opacity(&move,&opacity));
+   status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+   if(bad<2)C(status&&word(a+0x2f4)==0x01001600u);
+   else{
+    if(status||!move.original_returned)fprintf(stderr,"TRIANGLE227 continuation mirror%u status%d pc%08X phase%u stage%u state%08X\n",mirror,status,move.frontier,move.state1_phase,move.substate67_stage,word(a+0x2f4));
+    C(!status&&move.original_returned&&word(a+0x2f4)==0x01001600u);
+   }
+   C(!memcmp(&rng,&init->random,sizeof(rng)));short_motion->sequence_offset=seq;
+  }
+ }
+ short_motion->b.effect=saved_binding.effect;short_motion->b.context=saved_binding.context;
  /* Original short-hold escape callback with the genuine registered factory9. */
  put(a+0x2f4,0x01001d01);put(player.view.bytes+0x2f4,0x00010a01);
  gh_game_mt grant_random=init->random;
