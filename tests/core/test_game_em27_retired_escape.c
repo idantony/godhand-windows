@@ -375,6 +375,8 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  if(opened||!short_open.complete)fprintf(stderr,"ATTACK_RETURN_BIND row%X status%u pc%08X stage%u motion_pc%08X\n",
    original_row,(unsigned)opened,short_open.frontier,short_open.stage,short_motion->frontier);
  C(!opened&&short_open.complete);
+ if(evade)C(gh_actor_motion_seek_start_for_motion(&short_motion->b,short_open.motion_offset,
+   short_open.candidate_offset,short_open.start_frame_bits,short_open.blend_frames,short_open.flags)==(attack_row==9));
  candidate->entry.b.save.bytes[0x1c]=candidate->entry.b.save.bytes[0x1d]=0;
  const gh_actor_motion_invocation original_call=short_motion->original_call;
  for(unsigned trial=0;trial<(completed?9u:attack_row==2?6u:5u);trial++){

@@ -373,6 +373,8 @@ static int registered_boss_rear(gh_enemy_ems *owner,gh_game_init_state *init,
                 call->flags==((trial==5||trial==6)?0x40u:0x42u)&&call->release_previous==1&&
                 word(p+0x600)==(seek?0:0x40a00000u));
             if(seek)CHECK(word(p+0x54c)==0x41700000u);
+            CHECK(gh_actor_motion_seek_start_for_motion(&motion->b,call->motion_offset,
+                call->candidate_offset,call->start_frame_bits,call->blend_frames,call->flags)==seek);
             CHECK(!memcmp(&before,&init->random,sizeof(before)));
             CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&
                 move.frontier==0x306200&&calls==2&&!call->complete&&

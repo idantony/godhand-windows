@@ -359,8 +359,7 @@ static int registered_em0a_movement_motion(const gh_actor_motion_bindings *b,siz
  return 0;
 }
 
-/* 24D12C and 24D14C select both offsets from the receiver's registered resource.
- * 24D3B8 chooses frame zero or ten before the same blend and mirror call. */
+/* 214DE0's shared EC/F0 call starts at zero or five by original variant. */
 static int registered_default_evade_motion(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
@@ -380,6 +379,7 @@ static int registered_default_evade_motion(const gh_actor_motion_bindings *b,siz
     span(b->resource_bytes,0xec,8)&&motion==rd(b->resource+0xec)&&candidate==rd(b->resource+0xf0);
 }
 
+/* 24D12C/24D14C select the receiver's 540/544 pair; 24D3B8 chooses zero or ten. */
 static int registered_square_rear_motion(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
@@ -505,7 +505,8 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
  if(registered_square_rear_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
- if(registered_default_evade_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ /* Start zero uses157B98's ordinary root seeds, not the nonzero seek path. */
+ if(start_bits&&registered_default_evade_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(b&&b->model&&b->model->root.bytes&&b->model->root.size>=0x300){
   const uint8_t *p=b->model->root.bytes;
   if(half(p+0x2fe)==0x100&&b->model->root.original_vtable214==0x41d220&&
