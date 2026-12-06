@@ -15,6 +15,7 @@ static gh_voice_status f6_environment(void *context,const float position[4],int 
  *pc=0;return GH_VOICE_OK;
 }
 #include "default_deflect_forced45_fixture.inc"
+#include "default_death_owner_fixture.inc"
 static void check_default_deflect(const char *iso,const char *mt_path)
 {
  gh_disc *disc;C(!gh_disc_open(iso,&disc));size_t rn,en;
@@ -39,6 +40,7 @@ static void check_default_deflect(const char *iso,const char *mt_path)
  enemy->motion.motion.b=(gh_actor_motion_bindings){.model=model,.resource=resource,.resource_bytes=en,.work=&work,.sound=f6_pending,.sound_context=model};
  word_at(raw+0x2f4,0x6f00);gh_enemy202_move call={.enemy=enemy};
  C(gh_enemy_entry_model_is_registered(model));
+ check_default_death_owner_component(enemy,disc,&player);
  C(read_word(resource+0x3bc)==0x200480&&read_word(resource+0x3c0)==0x201440);
  const uint32_t original_state=read_word(raw+0x2f4);const gh_game_mt random=init->random;
  /* Reject wrong pack/request/stamp/phase/variant/unpublished/foreign model/pack before writes. */
