@@ -2542,7 +2542,7 @@ static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_em27_resource_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
 
-static int completed_registered_motion_call(const gh_enemy202_move *s,uint32_t start,unsigned blend,uint16_t flags)
+static int completed_registered_motion_call_sequence(const gh_enemy202_move *s,uint32_t start,unsigned blend,uint16_t flags,int require_sequence)
 {
     const gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -2550,7 +2550,7 @@ static int completed_registered_motion_call(const gh_enemy202_move *s,uint32_t s
     if(!enemy||entry!=&enemy->entry||motion!=&enemy->motion.motion||!registered_motion(&s->runtime))return 0;
     const gh_object_view *resource=&entry->resource;
     const gh_actor_motion_invocation *call=&motion->original_call;
-    return motion->bound&&motion->complete&&motion->b.model->motion_owner==motion&&motion->sequence_valid&&
+    return motion->bound&&motion->complete&&motion->b.model->motion_owner==motion&&(!require_sequence||motion->sequence_valid)&&
         resource->file_extent_known&&resource->file_extent<=resource->size&&
         motion->motion.bytes==resource->bytes&&motion->motion.size==resource->file_extent&&
         motion->b.resource_bytes==resource->file_extent&&call->complete&&
@@ -2561,6 +2561,9 @@ static int completed_registered_motion_call(const gh_enemy202_move *s,uint32_t s
         call->blend_frames==blend&&motion->blend_frames==blend&&
         call->flags==motion->flags&&call->flags==flags&&call->release_previous;
 }
+
+static int completed_registered_motion_call(const gh_enemy202_move *s,uint32_t start,unsigned blend,uint16_t flags)
+{ return completed_registered_motion_call_sequence(s,start,blend,flags,1); }
 
 /* Original24E72C selects540/544 for227, then24E980 calls2A8578.
  * A later selector can change mode/variant/mirror before this invocation
@@ -6373,6 +6376,8 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     const int registered_destination=registered_unarmed_destination_owner(s,p)&&
         half(p+0x2f4)==0x0600&&p[0x2f6]<=1&&!p[0x2f7];
     const int canonical_approach=registered_unarmed_em00_approach(s,p);
+    if(registered_unarmed_em00_choice_owner(s,p)&&!canonical_approach)
+        return stop(s,0x213710,GH_ACTOR_MOTION_UNSUPPORTED);
     const int registered_em03=r101_em03_stamp0(work->room,p)&&
         registered->object_kind==0x202&&registered->dependency_kind==0x203&&
         !registered->entry_number&&registered->appearance==1&&
@@ -9737,6 +9742,30 @@ gh_actor_motion_status gh_enemy_em0c_attack_parameters_0021fa24(gh_enemy_entry *
     return GH_ACTOR_MOTION_OK;
 }
 
+/* Original21A654 default selector for registered unarmed MD0. The phase1
+ * caller only advances its captured bind; it does not reselect by live heat. */
+static int registered_unarmed_em00_attack(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(s->pending_ai_pc!=0x21a538||!registered_unarmed_em00_choice_owner(s,p)||
+       half(p+0x2f4)!=0x1500||p[0x2f6]>1||p[0x2f7])return 0;
+    if(!p[0x2f6])return 1;
+    const gh_actor_motion *motion=s->runtime.motion;
+    const gh_object_view *resource=&s->runtime.entry->resource;
+    if((motion->original_call.flags&~2u)||
+       !completed_registered_motion_call_sequence(s,0,10,motion->original_call.flags,0))return 0;
+    const size_t candidate=motion->sequence_offset;
+    if(candidate!=SIZE_MAX&&(candidate>resource->file_extent||resource->file_extent-candidate<4))return 0;
+    const int sequence=candidate!=SIZE_MAX&&!memcmp(resource->bytes+candidate,"SEQ\0",4);
+    if(sequence!=motion->sequence_valid)return 0;
+    static const uint16_t rows[]={0x12c,0x144,0x150,0x18c,0x19c,0x1ac,0x21c};
+    for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);i++){
+        const size_t row=rows[i];
+        if(resource->file_extent>=row+12&&motion->motion.offset==word(resource->bytes+row)&&
+           (candidate==word(resource->bytes+row+4)||candidate==word(resource->bytes+row+8)))return 1;
+    }
+    return 0;
+}
+
 static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_t *p)
 {
     if(invalid_registered_motion_witness(s))return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -9801,6 +9830,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     /* 21A538 groups the registered unarmed 202/203 resource selector.
      * Mode1 uses the same original call as mode6, including old-SEQ release.
      * Keep unverified mirror/weapon/variant inputs at their real boundary. */
+    const int canonical_attack=registered_unarmed_em00_attack(s,p);
+    if(s->pending_ai_pc==0x21a538&&registered_unarmed_em00_choice_owner(s,p)&&!canonical_attack)
+        return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
     const int unarmed_attack=s->pending_ai_pc==0x21a538&&
         (dependency==0x202||dependency==0x203)&&half(p+0x2f4)==0x1500&&
         p[0x2f6]<=1&&!p[0x2f7]&&!p[0x17c3]&&registered_unarmed_destination_owner(s,p);
@@ -9810,7 +9842,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         half(p+0x640)==0xff&&s->pending_ai_pc==0x21a538&&!p[0x2f7];
     uint32_t pc=0;
     if((s->pending_ai_pc==0x231ac0&&!reverse)||(s->pending_ai_pc==0x232500&&!wide_kick&&!r104_wide&&!em03_45)||
-       (!unarmed_attack&&!released_attack&&!r101&&!r102&&!r105&&!r200&&!arena&&!arena_em0a&&!arena_em27&&!em0f&&!boss&&!devil&&!r104&&!r104_wide&&!em03_45&&!west_patrol&&!r100_at2_formation(work,p)&&
+       (!canonical_attack&&!unarmed_attack&&!released_attack&&!r101&&!r102&&!r105&&!r200&&!arena&&!arena_em0a&&!arena_em27&&!em0f&&!boss&&!devil&&!r104&&!r104_wide&&!em03_45&&!west_patrol&&!r100_at2_formation(work,p)&&
         !r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&
         (work->room!=0x100||(!em00_family&&!em0a&&(dependency!=0x203||half(p+0x640)!=19))))||
         word(p+0x6ec)||gh_enemy_timers_weapon_kind(runtime->timers))
@@ -10057,7 +10089,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 &s->substate67_motion,motion,&motion->b,word(resource->bytes+row),
                 word(resource->bytes+seq),0,reverse?3:10,p[0x17c3]?2:0,
-                recovered_selector||wide_kick||devil||west_patrol||unarmed_attack||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
+                canonical_attack||recovered_selector||wide_kick||devil||west_patrol||unarmed_attack||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
             if(status)return stop(s,s->substate67_motion.frontier?s->substate67_motion.frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(&s->substate67_motion);
@@ -10184,7 +10216,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 p[0x1650]==3&&!p[0x2f7];
             const int west_patrol_em00=work->room==0x100&&dependency==0x200&&stamp==10&&
                 p[0x1650]==5&&word(p+0x16c4)==6&&!p[0x2f7];
-            const int west_followup=r100_at3_enemy(work,p)||opening||west_em0a||west_patrol_em00;
+            const int west_followup=canonical_attack||r100_at3_enemy(work,p)||opening||west_em0a||west_patrol_em00;
             if((timed&&((!default_attack&&!em0a&&!r200_em1a&&!r200_em0c)||timed!=1))||(!default_attack&&!west_em0a&&word(p+0x5fc))||
                (heat_category(s)>=3&&(hit_flags&0x10u)&&!west_followup))
                 return stop(s,0x21f8f8,GH_ACTOR_MOTION_UNSUPPORTED);
