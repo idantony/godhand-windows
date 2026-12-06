@@ -1259,14 +1259,20 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
  return status;
 }
 
+static int registered_card_counter_effect(const gh_actor_model *model,
+ const gh_title_player_view *actor,unsigned index)
+{
+ return (index==0x27||index==0x59)&&
+    gh_effect_registered_r101_em27_short_owner(model,actor)&&
+    w(actor->bytes+0x2f4)==0x01011d01u;
+}
+
 gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create_call *call,
  const gh_effect_create_request *request,uint32_t scale,const gh_actor_model *model)
 {
  if(!request||request->bank!=0x58||request->selector!=-1)return GH_EFFECT_UNSUPPORTED;
  const int charge=registered_em0a_charge_request(model,request);
- const int card=!request->mode&&(request->index==0x27||request->index==0x59)&&
-    gh_effect_registered_r101_em27_short_owner(model,request->actor)&&
-    w(request->actor->bytes+0x2f4)==0x01011d01u;
+ const int card=!request->mode&&registered_card_counter_effect(model,request->actor,request->index);
  if((!charge&&request->mode)||
     (!charge&&!card&&!r200_attack_owner(model,request->actor,request->index)&&
      !(gh_effect_registered_em0a_sweep_owner(model,request->actor,request->index)&&
@@ -1501,7 +1507,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
       row[0x128]||row[0x133]!=0x1a||row[0x136]))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
- if(c->configuration_model){
+ if(c->configuration_model&&!registered_card_counter_effect(c->configuration_model,c->request.actor,c->request.index)){
   const int charge=gh_effect_registered_em0a_charge_owner(c->configuration_model,c->request.actor)&&
       (c->request.index==0x1a||c->request.index==0x1b||c->request.index==0x1c||c->request.index==0x23);
   const int slide=r100_slide_owner(c->configuration_model,c->request.actor,c->request.index);
@@ -2240,6 +2246,7 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
  if(c->configuration_model&&(b->model!=c->configuration_model||
     b->work!=c->configuration_model->work||
     (!r200_attack_owner(b->model,c->request.actor,c->request.index)&&
+     !registered_card_counter_effect(b->model,c->request.actor,c->request.index)&&
      !r100_slide_owner(b->model,c->request.actor,c->request.index)&&
      !gh_effect_registered_em0a_sweep_owner(b->model,c->request.actor,c->request.index)&&
      !gh_effect_registered_em0a_charge_owner(b->model,c->request.actor))))
