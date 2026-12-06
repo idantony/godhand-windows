@@ -14479,7 +14479,13 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         (word(p+0x17b4)==3||(!triangle&&word(p+0x17b4)==6));
     if(triangle&&s->state1_phase==19)
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int rear=triangle&&(registered_default_triangle_rear(s,p)||(dependency==0x203&&r100_at2_enemy(work,p)));
+    /* Case0 chooses rear only after the original heading test writes step2.
+     * Publish the caller's capability before that test, without changing
+     * frontal wait eligibility or choosing a row from the current trace. */
+    const int em27_rear_probe=triangle&&s->state1_phase==6&&!p[0x2f6]&&
+        positive_hp(p)&&half(p+0x2f4)==0x0101&&registered_unarmed16_owner(s,p);
+    const int rear=triangle&&(registered_default_triangle_rear(s,p)||em27_rear_probe||
+        (dependency==0x203&&r100_at2_enemy(work,p)));
     if(triangle&&s->state1_phase>=30&&s->state1_phase<=40&&
        registered_em27_resource_owner(s,p)&&!rear)
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);

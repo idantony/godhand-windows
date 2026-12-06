@@ -650,6 +650,64 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  C(move.frontier!=0x2705d8&&!a[0x2f4]&&!a[0x1864]&&!memcmp(&rear_return_rng,&init->random,sizeof(rear_return_rng)));
  puts("PASS registered R101 rear completion selector, wrongSEQ retry and unchanged MT");
  short_motion->b.effect=saved_binding.effect;short_motion->b.context=saved_binding.context;
+ /* A genuine published contact supplies the original case0 heading probe.
+  * Rear capability must not redirect a forward source into540/544. */
+ {
+  const gh_hitarea_object original_take=candidate->hitareas.units[0];
+  gh_hitarea_object give,take;int present,index;uint32_t pc=0;
+  const gh_title_player_view manual_player=player.view;
+  uint8_t *geometry_player=calloc(1,GH_TITLE_PLAYER_BYTES);C(geometry_player);
+  C(!gh_title_player_construct_00107e40(geometry_player,GH_TITLE_PLAYER_BYTES,&player.view));
+  put(geometry_player+0x548,0x00640064);
+  float actor_position[4],player_position[4];
+  const uint32_t cooldown=word(a+0x54c),actor_flags=word(a+0x250),player_flags=word(player.view.bytes+0x250);
+  put(a+0x54c,0);put(a+0x250,actor_flags&~0x8000u);put(player.view.bytes+0x250,player_flags&~0x8000u);
+  memcpy(actor_position,actor->view.alias_f0,16);memcpy(player_position,player.view.alias_f0,16);
+  const float far_actor[4]={1000,0,1000,1},far_player[4]={1000,0,1001,1};
+  memcpy(actor->view.alias_f0,far_actor,16);memcpy(player.view.alias_f0,far_player,16);
+  C(!gh_hitarea_object_create_001fe0e8(init,&player.view,0,&give,&present,&pc)&&present);
+  C(!gh_hitarea_object_create_001fe218(init,&actor->view,1,&take,&present,&pc)&&present);
+  float gm[16]={1,0,0,0,0,1,0,0,0,0,1,0,1000,0,1001,1};
+  float tm[16]={1,0,0,0,0,1,0,0,0,0,1,0,1000,0,1000,1};uint32_t offset[3]={0};
+  C(!gh_hitarea_add_sphere_001fdaf0(&give,&candidate->b.shapes,(const uint8_t *)gm,offset,0x40000000,&index,&pc));
+  C(!gh_hitarea_add_sphere_001fdaf0(&take,&candidate->b.shapes,(const uint8_t *)tm,offset,0x40000000,&index,&pc));
+  C(!gh_hitarea_object_set_active_001fd668(&give,1,&pc)&&!gh_hitarea_object_set_active_001fd668(&take,1,&pc));
+  C(!gh_collision_pairs_step_002b9d58(candidate->b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc));
+  uint32_t pause[2];C(!gh_hitarea_pause_words_from_elf(elf,elfBytes,pause));
+  gh_hitarea_frame ledger={0};gh_hitarea_frame_bindings lb={.tables=candidate->b.actors,
+      .boot_elf=elf,.boot_elf_size=elfBytes,.current_player=&player.view,.player_pause_words=pause};
+  put((uint8_t *)work+0xac,0);put((uint8_t *)work+0xb0,0);put(init->object_pool+0xacd0,0);
+  C(!gh_frame_counter_advance(work));
+  gh_hitarea_status published=gh_hitarea_frame_resume_bound_001fdfd8(init,work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc);
+  if(published)fprintf(stderr,"TRIANGLE227 contact status%u pc%08X phase%u slot%u target%u\n",published,pc,ledger.phase,ledger.slot,ledger.target);
+  C(!published);
+  const gh_title_player_view *source=NULL;
+  C(!gh_hitarea_object_last_hit_actor(&take,&source)&&source==&player.view);
+  candidate->hitareas.units[0]=take;turn_release_probe release={0};
+  short_motion->b.effect=turn_release;short_motion->b.context=&release;
+  short_motion->b.sound=stamp9_6b_record_sound;short_motion->b.sound_context=&sounds;
+  for(unsigned rear=0;rear<2;rear++){
+   put(a+0x2f4,0x0101);put(a+0x104,rear?0x40490fdbu:0);a[0x17c3]=0;
+   put(a+0x17b4,6);put(a+0x6ec,0);put(a+0x17cc,0);put(a+0x1704,0);
+   const gh_game_mt before=init->random;gh_game_mt expected=before;uint32_t draw=0;
+   if(!rear)C(!gh_game_mt_next_0030f348(&expected,&draw));sounds.pause=1;
+   move=(gh_enemy202_move){.stage=8,.pending_ai_pc=0x24da80,.state1_phase=6};
+   status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+   C(status&&move.frontier==0x2cba48&&move.substate67_motion.complete&&move.substate67_motion.release_previous);
+   const size_t row=rear?0x540u:(draw&1u)?0x2e8u:0x2e0u;
+   C(move.substate67_motion.motion_offset==word(candidate->entry.resource.bytes+row)&&
+     move.substate67_motion.candidate_offset==word(candidate->entry.resource.bytes+row+4)&&
+     move.substate67_motion.flags==(rear?0x40u:0u)&&a[0x2f6]==(rear?2u:0u));
+   C(!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  sounds.pause=0;candidate->hitareas.units[0]=original_take;
+  C(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_shapes_abort_object(&take,&pc));
+  C(!gh_hitarea_object_release_empty_001fe278(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
+  memcpy(actor->view.alias_f0,actor_position,16);memcpy(player.view.alias_f0,player_position,16);
+  put(a+0x54c,cooldown);put(a+0x250,actor_flags);put(player.view.bytes+0x250,player_flags);
+  player.view=manual_player;free(geometry_player);
+  short_motion->b.effect=saved_binding.effect;short_motion->b.context=saved_binding.context;
+ }
  /* Original43E38C->24E72C gives227 the same Triangle rear540/544
   * contract. Keep a completed invocation valid after a destination changes. */
  for(unsigned mirror=0;mirror<2;mirror++){
