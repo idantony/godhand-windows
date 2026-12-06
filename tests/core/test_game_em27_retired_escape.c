@@ -909,7 +909,6 @@ int main(int argc,char**argv){C(argc==2);
  C(!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202&&live.model&&live.physical_row==physical);
  C(gh_enemy_entry_model_is_registered(live.model)&&word(actor->view.bytes+0x564)==0x227);
  stamp9_recovery_fixture(owner,init,&work,elf,elfBytes);
- registered_md4_pair_fixture(disc,&owner,&room,init,&work,elf,elfBytes);
  uint8_t *player_bytes=calloc(1,GH_TITLE_PLAYER_BYTES);
  C(player_bytes);
  gh_game_title_player player={.view={.bytes=player_bytes,.size=GH_TITLE_PLAYER_BYTES,.alias_f0=player_bytes+0xb0}};
@@ -1087,6 +1086,8 @@ int main(int argc,char**argv){C(argc==2);
     frame.frontier==0x117600&&motion_calls==2);
  C(!gh_enemy_ems_begin_em27_escape(owner,handle,&player.view,&player.view));
  free(player_bytes);
+ /* C2 reset remains free of live lenders; test the new factory afterwards. */
+ registered_md4_pair_fixture(disc,&owner,&room,init,&work,elf,elfBytes);
  C(!gh_enemy_ems_release_native(&owner,&frontier));
  C(effect_hash==hash(effect_data,effect_bytes));
  free(effect_data);
