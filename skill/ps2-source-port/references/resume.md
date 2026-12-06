@@ -1,5 +1,33 @@
 # God Hand Windows source port
 
+## Resume work, 2026-12-06
+
+The curated integration worktree is
+`.work/worktrees/r200-entry-wave-checkpoint`. Build `b0f8897` and its frozen
+source are in `.work/verification/r101-r103-native-b0f8897-dec06`.
+`r101-full` matches all 13,299 input and state records, including RNG.
+It reaches R101 at 100 HP after the recorded defeat and Retry. No keycard
+has been collected. `r103-full` matches all 17,800 records from the Square
+counter recording. Gene has zero HP at the cap; the arena exit remains pending.
+
+The ordinary lifecycle checker fix is integrated as `f51b575`. Its offline
+acceptance is `.work/verification/ordinary-lifecycle-tool-review-dec06`.
+The original window recording has route decision at 1,756 and actual close
+and terminal observation at 1,757. Keep its complete 1,757 samples.
+
+For the alternative Heat stop, use
+`.work/verification/heat-standing-observation-7f24c04-dec06/heat-stop-observed.json`.
+All 17,029 records match. The actual rejected receiver is rank two, EM14
+in 0900/step1, with active Heat and effect 2A. Its source body is unresolved.
+The separate matched `00230F20` linked-turn function is being connected
+from `.work/verification/r103-resume-dec06/high-heat-at-distance`.
+
+The upstream refresh receipt is
+`.work/verification/upstream-source-delta-20261206/receipt.json`.
+The independent public-source cache is `.work/cache/upstream-current-check.git`,
+pin `bf37f411ac88717500ff84969a62ba7edd81deeb`. Preserve older evidence pins
+and the vendor checkout. This refresh supplies no readable `0020A178` body.
+
 ## Current verified runs, 2026-12-03
 
 The `ec37dc9` integration receipts are under

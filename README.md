@@ -11,7 +11,18 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 原生测试工具把游戏进程的 Windows 音量设为 10%。音效、音乐和过场各自在播放前回读
 音量，原先静音的测试继续静音。[Windows 音频测试说明](docs/test-session-volume.md)
 
-**Current measured routes / 当前路线实测 · 2026-12-03**
+**Current measured routes / 当前路线实测 · 2026-12-06**
+
+Integrated CPU build `b0f8897` matches all 13,299 recorded inputs and gameplay
+states on an R101 route through defeat and Retry. Gene has 100 HP at the end,
+with zero keycards. The same executable matches all 17,800 records on an R103
+boss route through a rank-two counter check. Gene has zero HP at that cap.
+The keycard carrier and arena exit still need verification.
+
+整合 CPU 构建 `b0f8897` 逐步复现了 R101 路线的全部 13,299 步输入与游戏状态，
+包括死亡和重试。终点 Gene 恢复到 100 HP，钥匙卡为零。同一个程序也逐步复现了
+R103 头目路线的全部 17,800 步，经过等级二的反击检查，终点 Gene 的生命为零。
+钥匙携带者及竞技场出口仍待验证。
 
 In two ordinary Windows runs from the new R103 save, Gene approached a
 first-wave enemy to 1.12 world units. The window received one C press at
