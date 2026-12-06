@@ -59,6 +59,51 @@ static void registered_em00_escape_counter_rows(const uint8_t *elf,size_t elf_by
    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
      move.frontier==0x157c18&&release.attempts==attempts&&!memcmp(paused,raw,sizeof(paused)));
    const gh_actor_motion bound=enemy->motion.motion;
+   /* Genuine completed528/530 C1, post-sample terrain tail. No synthetic
+    * animation completion or sound acknowledgment is used here. */
+   const uint8_t ground_parts=raw[0x2b4];
+   const uint32_t ground_normal=read_word(raw+0x480);
+   for(unsigned terrain=0;terrain<9;++terrain){
+    enemy->motion.motion=bound;entry->resource=original;
+    word_at(raw+0x3ac,8);word_at(raw+0x1708,0x3f800000);word_at(raw+0x100,0x3e800000);
+    gh_enemy202_move ground={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x25bcc0,
+      .substate67_stage=11};
+    if(terrain==1)enemy->motion.motion.original_call.release_previous=0;
+    if(terrain==2)enemy->motion.motion.sequence_offset++;
+    if(terrain==3)enemy->motion.motion.original_call.start_frame_bits=0x3f800000;
+    if(terrain==4)enemy->motion.motion.original_call.blend_frames=1;
+    if(terrain==5)enemy->motion.motion.original_call.resource_bytes--;
+    if(terrain==6)entry->resource.source.generation++;
+    if(terrain==7)enemy->motion.motion.b.borrowed_resource_handle=1;
+    if(terrain==8)enemy->motion.motion.original_call.model=NULL;
+    C(gh_enemy202_move_00208be0(&ground,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK);
+    if(terrain){fprintf(stderr,"ground guard%u pc%X cursor%u pitch%X\n",terrain,ground.frontier,ground.death_ground_cursor,read_word(raw+0x1708));C((ground.frontier==0x26eb20||ground.frontier==0x25bcc0||ground.frontier==0x24c0f0)&&!ground.death_ground_cursor&&read_word(raw+0x1708)==0x3f800000);}
+    else{
+     if(ground.frontier!=0x131e10)fprintf(stderr,"ground original typed C1 missing-manager pc%X\n",ground.frontier);
+     C(ground.frontier==0x131e10&&!ground.death_ground_cursor&&read_word(raw+0x1708)==0x3f800000);
+     C(gh_enemy202_move_00208be0(&ground,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&ground.frontier==0x131e10&&!ground.death_ground_cursor);
+     /* Real original broad-phase miss, not a fake ray callback: manager AKG
+      * exists but the vertical origin ray is outside its X bounds. */
+     const uint8_t akg=0;gh_game_scene_tables floor={.akg={.bytes=&akg,.size=1},.actors_ready=1};
+     word_at(floor.actor_vec30,0x42c80000);word_at(floor.actor_vec40,0x43480000);
+     enemy->b.actors=&floor;
+     uint8_t matrix[64];memcpy(matrix,raw+0x80,64);memset(raw+0x80,0,64);
+     for(unsigned d=0;d<4;++d)word_at(raw+0x80+d*20,0x3f800000);
+     word_at(raw+0x80+9*4,0x3f000000);
+     /* A genuine numeric boundary in the FOLLOWING275668 call freezes the
+      * tail after both samples, so retry must not repeat rays or pitch. */
+     C(ground_parts);word_at(raw+0x480,0x7fc00000);
+     C(gh_enemy202_move_00208be0(&ground,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK);
+     if(ground.frontier!=0x27571c)fprintf(stderr,"ground floor resume pc%X stage%u cursor%u queries%llu\n",ground.frontier,ground.substate67_stage,ground.death_ground_cursor,(unsigned long long)floor.ray.native_queries);
+     C(ground.frontier==0x27571c&&ground.substate67_stage==12&&ground.death_ground_cursor==2&&floor.ray.native_queries==14);
+     const uint32_t pitch=read_word(raw+0x1708);C(pitch&&pitch==read_word(raw+0x100)&&pitch!=0x3f800000);
+     const uint64_t queries=floor.ray.native_queries;
+     C(gh_enemy202_move_00208be0(&ground,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&ground.frontier==0x27571c&&floor.ray.native_queries==queries&&read_word(raw+0x1708)==pitch);
+     memcpy(raw+0x80,matrix,64);word_at(raw+0x480,ground_normal);enemy->b.actors=NULL;
+    }
+    C(!memcmp(&random,&entry->b.init->random,sizeof(random))&&release.attempts==attempts);
+   }
+   enemy->motion.motion=bound;entry->resource=original;word_at(raw+0x3ac,0);
    enemy->motion.motion.sequence_offset++;
    gh_enemy202_move fresh={.stage=8};
    C(gh_enemy202_move_00208be0(&fresh,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
