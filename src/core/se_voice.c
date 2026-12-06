@@ -2620,9 +2620,12 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   * 23 flags and FF curve sentinel are already consumed by spatial_update;
   * certify that parameter tuple independently of caller/AI/program. */
  const int finite_spatial=p[9]==2&&h(p+14)==0x20&&p[30]<128;
+ /* 3751B8 flags bit0 keeps authored gain/pitch while position still pans.
+  * FF is not dereferenced as a curve in this already implemented lane. */
+ const int finite_fixed_spatial=p[9]==2&&h(p+14)==0x21&&p[30]==0xff;
  const int finite_centered=p[9]==0&&h(p+14)==0x23&&p[30]==0xff;
  if(h(p)!=(uint16_t)v->info.bank||h(p+2)!=(uint16_t)v->info.program||
-    p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||(!finite_spatial&&!finite_centered)||h(p+10)||
+    p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||(!finite_spatial&&!finite_fixed_spatial&&!finite_centered)||h(p+10)||
     h(p+12)||h(p+16)!=h(p+18)||h(p+16)>128||h(p+20)!=64||h(p+22)!=90||
     high-low<0||high-low>32767||h(p+28)||p[31]||
     (flags&~0x45u)||!(flags&4u)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
