@@ -2,6 +2,23 @@
 
 ## Resume work, 2026-12-06
 
+The next combined checkpoint is `ea78d6a`, under
+`.work/verification/three-routes-ea78d6a-dec06`.
+`cpu-integration-acceptance.json` records six passed native checks and three
+CPU routes. R100 reaches the 19,000 cap with frontier zero and a defeated
+player in the neutral tail. R101 reproduces all 13,755 records and ends with
+Gene at 88 HP, carrier at 307 HP and zero keycards. R103 reproduces all
+16,854 records through the next player-consumer stop. `r100-device` is the
+same-source full-draw verification case. Check its terminal report and
+actual process before resuming or launching another device run.
+
+Follow-up player/particle/input changes are locally integrated through
+`6b56fb9`. The frozen source, four passed native checks and pending R103
+replay are in `.work/verification/player-linked-integration-6b56fb9-dec06`.
+The remaining shared Heat-reaction boundary is in `game_enemy_damage.c`.
+R100's new continuation is in `r100-stamp11-effect-dec06-*`; it preserves
+the original pad prefix and uses right-stick input to avoid the lethal hit.
+
 For the R100 heavy death and R101 recovery voice integration, use `d817061`
 under `.work/verification/r100-r101-integrated-d817061-dec06`.
 `integration-acceptance.json` verifies 46 heavy-death observations ending
