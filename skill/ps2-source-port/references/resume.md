@@ -31,11 +31,25 @@ Its actual device replay matches16967 raw/states,980 real scene Presents,
 60/91/221 real tail Presents before capture. Tail drawing only, not full-route
 rendering equivalence.12/27 physical sound polls differ; all3 releases clear.
 Later root11bf634 corpse Take and c4520bc R102 pitch are outside that GPU EXE.
-The current clean root c4520bc has passed first-damage/motion checks and
+Root c4520bc passed first-damage/motion checks and
 main/CPU builds. Its R102 replay matches5730 raw/states: count2, Gene9 at5729;
 partial5730/30FE68 has null room fields. Root R100 reproduces14732 shared Move
 records through15366, reaching17231/26EE40 on stamp10/dep200;13 waits/no card.
-The latest full native snapshot is61ac9be:
+Latest full native source b36bf589bb448f15a83816b4f19af8bd7f9ac082 passes436
+actual tests/1294 steps,20 optional checks unrequested;1661 frozen files and
+1349 compiled inputs remain unchanged. Acceptance finite-core-all-dec06.
+Full regression caught stale direct-CORE fixture assumptions: valid A0/8E
+and CORE phase changes are accepted independently, but specialized AE still
+requires its existing SEQ domain. Invalid claimed SEQ never falls back to direct.
+Main/CPU/device2714cca has identical src/ hashes to b36; later changes are tests
+and tools. Its actual R1025758 raw/state pairs match,659 scene Presents/4800
+omitted ticks/186 separate MC Presents. Captures5581/5606/5609 show HUD0->300;
+Gene9, count2/6, door closed/frontier0.13 waits and3 card hashes match;12 physical
+polls differ but the required release clears. Scope bounded real tail, not full
+rendering or audible playback. shared-native-orb-dec06/integration-acceptance.json.
+Rootf09 actual R10014733 Move records reach17232/306528/stamp10/dep200;
+same CPU matches16967 R101 inputs/states with key1/Gene19/normal state.
+The earlier full native snapshot is61ac9be:
 `shared-voice-rear-dec06/integration-acceptance.json`.436 actual native tests /
 1294 steps pass,20 hardware/codec checks unrequested;1654 authored files and
 1346 compiled inputs remain unchanged. Main/CPU builds pass. Same-EXE R100
@@ -161,7 +175,9 @@ occur in one partial frame. Do not identify the receiver from PC alone.
   bounded R102 room observation a73 (rootfe8), used by root's4417 two-defeat
   run. Original post-hit0d is root4ec1779, wall d919 roote49, reverse dc78 root90.
 - Root: public milestone compiled bc93, local CPU/GPU C2, full baseline61;
-  currentc4520bc native/main/CPU and its extended routes are being aggregated.
+  current full baselineb36 and CPU/device2714 acceptance are aggregated above.
+  r100 FX912f338 and original D140 pure-callee work await separate integration;
+  do not include their worker-only results in public route counts yet.
 
 Keep source edits in isolated worktrees. Exchange minimal final commits,
 not whole experimental branches. Confirm final frozen source and executable
@@ -220,6 +236,18 @@ E:/godhand_windows --destination FRESH/source`. Build from that source with
 checks use a fresh `--archive-report`. Do not copy every test executable.
 Windows/native writers wait on the existing OS-held build lock; never delete
 its container to bypass the queue. Archive evidence before releasing a slot.
+Cancel only your own obsolete queued invocation when final source replaces it;
+do not make other writers compile superseded fixtures after the lock releases.
+For a broad integration use build-project.py --only native-tests --keep-going
+to collect independent failures once; compilation failures still stop and any
+failed test still fails the terminal report. Count actually executed tests.
+tools/verify-build-source.py authenticates a frozen snapshot, repeated native
+reports/Windows receipts and modern or legacy launch identities. It is read-only
+and has6 regression groups plus real C2/C452/2714 checks; it does not establish
+gameplay acceptance. Existing test EXE reuse defaults off and is not exposed by
+the current wrapper yet: inspect test_executable_reuse_policy before diagnosing
+cache misses. Its current fingerprint also binds the source root; authenticated
+cross-snapshot reuse is an assigned optimization, not an implemented capability.
 
 `54d6c92` records native invocation/cwd/source hashes, compiled and pre-test
 EXE hashes and the full private failing stdout. It rejects an uncompiled or

@@ -2,35 +2,37 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-06",
-    "full_verification_source": "61ac9bed39529f7347421c8ad0ec820bb584e964",
+    "full_verification_source": "b36bf589bb448f15a83816b4f19af8bd7f9ac082",
     "native_tests_passed": 436,
     "native_steps_passed": 1294,
     "optional_checks_unrequested": 20,
-    "frozen_files_unchanged": 1654,
+    "frozen_files_unchanged": 1661,
     "windows_main_built": true,
     "later_focus_checks": {
       "b600075": 4,
       "4d24430": 1,
-      "bc93c68": 5
+      "bc93c68": 5,
+      "c2aabf6": 7,
+      "c4520bc": 2,
+      "2714cca": 3
     },
     "cpu_routes": {
       "r100_triangle": {
-        "source": "bc93c68",
-        "matched_move_observations": 14702,
-        "last_move": 15336,
-        "terminal_tick": 17201,
+        "source": "f09a114",
+        "matched_move_observations": 14733,
+        "last_move": 15367,
+        "terminal_tick": 17232,
         "player_hp": 10,
-        "receiver_stamp": 11,
-        "receiver_hp": 0,
-        "frontier": "002CBF78",
+        "receiver_stamp": 10,
+        "frontier": "00306528",
         "frame_complete": false,
         "card_created": false,
         "matched_sound_waits": 13,
-        "next_call": "direct local death voice normalized bank7/program8; original25ED00 death motion already bound"
+        "next_call": "Original CORE58:2B attack effect; original SEQ8 corpse Take and default deflect fallthrough already execute"
       },
       "r101_first_key": {
-        "source": "bc93c68",
-        "matched_input_state_pairs": 16815,
+        "source": "f09a114",
+        "matched_input_state_pairs": 16967,
         "counter_lethal_tick": 16716,
         "carrier_hp_before": 42,
         "carrier_hp_after": 0,
@@ -38,32 +40,49 @@
         "key_cards_before": 0,
         "key_cards_after": 1,
         "player_hp": 19,
-        "frontier": "00117600",
-        "frame_complete": false,
-        "frontier_scope": "Counter phase1 continuation after enemy unlink; not a new pickup animation",
+        "frontier": "00000000",
+        "frame_complete": true,
+        "frontier_scope": "Original post-key escape finishes with Gene19 and key1; no room exit claim",
         "unchanged_card_files": 3,
-        "matched_sound_waits": 27
+        "matched_sound_waits": 27,
+        "player_state": 0
       },
       "r102_two_defeats": {
-        "source": "bc93c68",
-        "matched_input_state_pairs": 4417,
-        "room_observation_rows": 1259,
+        "source": "2714cca",
+        "matched_input_state_pairs": 5758,
+        "room_observation_rows": 2132,
         "first_registered_defeat_tick": 3628,
         "second_registered_defeat_tick": 4298,
-        "last_complete_tick": 4416,
+        "last_complete_tick": 5758,
         "registered_defeats": 2,
         "gate_required_defeats": 6,
-        "player_hp": 18,
+        "player_hp": 9,
         "door_open": false,
-        "frontier": "0020A7E0",
-        "frame_complete": false,
-        "terminal_room_fields": null,
+        "frontier": "00000000",
+        "frame_complete": true,
+        "terminal_room_fields": "epoch2/defeats2/door closed; observed on complete5758",
         "unchanged_card_files": 3,
-        "matched_sound_waits": 13
+        "matched_sound_waits": 13,
+        "roulette_full_gold_award": 300,
+        "gold_award_tick": 5755,
+        "item_first_absent_complete_census_tick": 5758
       }
     },
     "new_gpu_gameplay_run": true,
-    "bounded_gpu_verification": {
+    "core_b4_route": "Source61ac9be actual request boundary: voice_prepared PCM42599/pending handle before voice update. Recording-transport component submission is separate; later logic progress alone does not prove audible playback.",
+    "shared_mirror_actual_resource_vectors": 360,
+    "shared_mirror_negative_vectors": 12,
+    "campaign_complete": false,
+    "latest_integration_source": "b36bf58",
+    "key_acquisition_inventory_verified": true,
+    "complete_counter_exit_verified": true,
+    "current_room_clearance_verified": false,
+    "related_python_tool_tests_passed": 207,
+    "latest_windows_build_source": "2714cca",
+    "full_native_and_latest_device_production_sources_identical": true,
+    "build_source_identity_tool_tests_passed": 6,
+    "build_wrapper_tests_passed": 26,
+    "historical_gpu_control": {
       "source_commit": "da0ea2067c34a2223a7980e4b919824895b38b7c",
       "input_state_pairs_each": 14760,
       "actual_presents": [
@@ -90,15 +109,47 @@
       ],
       "scope": "Two QA omission plans, bounded tail only. Selected view occluded by wood; no full-route rendering or complete animation quality acceptance."
     },
-    "core_b4_route": "Source61ac9be actual request boundary: voice_prepared PCM42599/pending handle before voice update. Recording-transport component submission is separate; later logic progress alone does not prove audible playback.",
-    "shared_mirror_actual_resource_vectors": 360,
-    "shared_mirror_negative_vectors": 12,
-    "campaign_complete": false,
-    "latest_integration_source": "bc93c68",
-    "key_acquisition_inventory_verified": true,
-    "complete_counter_exit_verified": false,
-    "current_room_clearance_verified": false,
-    "related_python_tool_tests_passed": 207
+    "bounded_gpu_routes": [
+      {
+        "route": "R101 first key and counter completion",
+        "source_commit": "c2aabf6b84d269e9044f1a3eecedd0a79252c1e5",
+        "matched_input_state_pairs": 16967,
+        "actual_scene_presents": 980,
+        "omitted_middle_ticks": 15686,
+        "mc_presents_separate": 186,
+        "capture_scene_serials": [
+          16648,
+          16679,
+          16809
+        ],
+        "actual_tail_warmup_before_captures": [
+          60,
+          91,
+          221
+        ]
+      },
+      {
+        "route": "R102 roulette item pickup and retirement",
+        "source_commit": "2714cca",
+        "matched_input_state_pairs": 5758,
+        "actual_scene_presents": 659,
+        "omitted_middle_ticks": 4800,
+        "mc_presents_separate": 186,
+        "capture_scene_serials": [
+          5581,
+          5606,
+          5609
+        ],
+        "actual_tail_warmup_before_captures": [
+          131,
+          156,
+          159
+        ],
+        "hud_gold_before": 0,
+        "hud_gold_after": 300
+      }
+    ],
+    "gpu_scope": "Actual bounded tail rendering; all recorded input/state fields match CPU. No full-route rendering, original pixel oracle, or overall visual-quality acceptance. Renderer error counters zero; physical sound polls differ but every required release is clear."
   },
   "historical_sections_scope": "Other sections below retain their original source revisions and verification dates; consult current_milestone for this integration.",
   "verified_utc": "2026-12-03T04:17:08Z",

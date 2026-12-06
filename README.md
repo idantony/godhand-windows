@@ -13,54 +13,53 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-06**
 
-This is an unfinished native source port. Snapshot `61ac9be` passes436
+This is an unfinished native source port. Snapshot `b36bf58` passes436
 actually executed default native tests /1,294 build-test steps;20 optional
-hardware/codec checks were unrequested. The ordinary Windows program builds.
-Subsequent bindings and shared finite-sound/death services pass their affected
-native checks. The latest combined CPU verifies all three routes below:
+hardware/codec checks were unrequested. Main/CPU/device source `2714cca`
+has identical production source hashes; later differences are tests and tools.
+The recorded routes retain their exact executable revisions:
 
 | Route | Source | Verification | Endpoint |
 | --- | --- | --- | --- |
-| R100 New Game, Triangle | `bc93c68` | 14,702 shared Move observations match | Tick17,201: original death motion binds; next direct local voice `002CBF78` is partial; Gene10 HP |
-| R101 first key | `bc93c68` | All16,815 inputs and states match | Carrier42→0 HP at16,716; original award changes inventory0→1 at16,799; Gene19 HP; counter continuation `00117600` remains unfinished |
-| R102 Square/right-dodge route | `bc93c68` | All4,417 inputs and states match | Original room death count reaches2 at4,298; Gene18 HP, door closed; next Take `0020A7E0` is partial |
+| R100 New Game, Triangle | `f09a114` | 14,733 shared Move observations match | Tick17,232: original attack effect `00306528` is partial; Gene10 HP |
+| R101 first key | `f09a114` | All16,967 inputs and states match | Original award0→1 at16,799; counter finishes normally, Gene19 HP, player state0/frontier0 |
+| R102 Square/right-dodge route | `2714cca` | All5,758 inputs and states match | Original room count2/6; roulette pickup becomes300 gold at5,755; item leaves roster at5,758; Gene9 HP, door closed/frontier0 |
 
 Saved routes keep all three card files unchanged and match13/27 audio-release
 waits; New Game creates no card. Hosts clean up. The shared registered mirrored
 motion backend passes360 actual-resource vectors and12 boundary negatives.
 Original callers still choose their own states, rows and parameters.
 
-Actual MD0/MD1 sound components submit decoded CORE7C/B4 PCM to a recording
-transport. At the `61ac9be` request boundary, R100 separately confirms B4 prepared PCM
-and a pending voice handle before its update. Later logic progress does not
-itself establish audible playback. Existing node/ESP services now retain the
-real default fall's part0 FX owner across actor state changes.
+Actual MD0/MD1 components submit decoded PCM to a recording transport. Direct
+finite voices and SEQ-origin voices keep separate provenance. Prepared PCM,
+recording submission and audible playback remain distinct observations.
+Counter motion resources now outlive the retired lender correctly, without
+resurrecting it or rebinding the player's original clip.
 
-Separate clean main `da0ea20` matches14,760 R101 input/state pairs in each of
-two bounded GPU replays:793/921 actual Presents and13,666/13,538 omitted middle
-ticks. Four selected world/composite planes are byte-identical with128 additional
-actual tail frames. Wood obstructs the captured view; this establishes the QA
-submission path, not complete counter animation, full-route rendering or overall
-visual quality. Later sound/FX/rear commits are outside that GPU executable.
+Actual D3D tail replays separately match all16,967 R101 pairs (`c2aabf6`;
+980 scene Presents/15,686 omitted middle ticks) and5,758 R102 pairs (`2714cca`;
+659/4,800). Captures show the counter ending, ordinary standing and the R102
+HUD changing0→300 gold. Renderer error counters are zero. These bounded tails
+do not establish full-route rendering or overall visual quality. Physical audio
+polls differ from CPU observations, while every required release is clear.
 
-这是尚未完成的原生源码移植。快照 `61ac9be` 通过436项实际执行的默认原生测试、
-1,294个构建测试步骤，20项硬件／codec可选检查未启用，普通 Windows 程序构建成功。
-后续效果、方向选择及共用声音／死亡服务的相关检查也通过。各路线按上表保留源码版本：
-同一整合CPU的R100复现14,702条Move，已绑定原死亡动作，下一处是直接声音服务；
-R101的16,815步输入、状态全部一致，第六次原版反击将敌人42→0血，16799步原奖励流程使
-实际库存0→1把钥匙，Gene19血；随后反击动作续接仍未完成，并非完整拾取／连续通关验收。
-R102方块／右闪路线复现4,417步，原房间死亡累计在4,298步达到2／6，Gene18血，门仍关闭。
+这是尚未完成的原生源码移植。快照 `b36bf58` 通过436项实际执行的默认原生测试、
+1,294个步骤，20项硬件／codec可选检查未启用。普通程序、CPU和设备版 `2714cca` 的生产源码
+哈希与该完整回归相同，后续差异只有测试和工具。各路线按上表保留实际程序版本：R100对齐
+14,733条Move，到17,232步原攻击效果调用，Gene10血；R101全部16,967步输入、状态一致，
+16,799步原奖励使库存0→1把钥匙，反击动作随后正常结束，Gene19血并恢复普通状态。
+R102全部5,758步对齐，原房间仍2／6；满轮盘拾取物在5,755步转为300金币，5,758步离开名册，
+Gene9血、门关闭。本项目尚未通过完整关卡或连续通关验收。
 
 存档路线三份卡文件不变，13／27次音频退场等待匹配，新档没有创建存档，各宿主均完成清理。
 共用镜像动作后端通过360组真实资源检查与12项边界负例；原调用者仍选择动作和参数。
-真实MD0／MD1声音组件向记录传输层提交CORE7C／B4 PCM；在 `61ac9be` 的请求边界，R100另确认B4准备和排队，
-当时尚未到该声音更新；后续逻辑推进本身不等于硬件发声。原节点／ESP服务也已跨角色状态变化
-保留倒地效果的真实part0所有者。
+真实MD0／MD1声音组件向记录传输层提交解码PCM；直接声音与SEQ来源分别认证，准备、记录提交
+与实际发声分别报告。反击动作的原资源现在可正确延续到借出角色退休之后，不复活角色或重绑动作。
 
-独立主线 `da0ea20` 两次有界GPU回放各匹配14,760步输入／状态，实际呈现793／921帧，
-省略13,666／13,538次中段提交。多绘制128尾帧后，四张所选world／composite像素平面逐字节
-相同。截图被木障碍遮挡，因此只验证QA提交路径，不能认定完整反击动作、全路线绘制或整体画质
-通过；后续声音、效果及后背改动不属于这份GPU程序。
+实际D3D尾段分别对齐R101的16,967步（`c2aabf6`，980帧实际呈现／15,686步中段未绘制）和
+R102的5,758步（`2714cca`，659帧／4,800步）。截图能看到反击结束、恢复站立和金币0→300，
+渲染错误计数为零。尾段验证不能代表全路线绘制或整体画质；音频物理轮询与CPU有差异，
+所有必要的声音退场放行均确认清空。
 
 Earlier Windows verification includes18,850 presented R100 scene frames.
 The [short cache measurement](docs/structured-upload-cache.md) reduces mean

@@ -5,9 +5,47 @@ is readable recovery of original game code with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
-## Default fall services and original counter route, December6 / 12月6日倒地服务与原版反击路线
+## Counter completion and original item lifecycle, December6 / 12月6日反击结束与原物件生命周期
 
-The latest full native snapshot is `61ac9be`:436 actual tests /1294 steps pass,
+Full source `b36bf58` passes436 actually executed native tests /1294 steps,
+with20 optional checks unrequested. Its1349 compiled inputs and1661 frozen
+authored files are unchanged. Main/CPU/device `2714cca` has identical production
+source; later changes concern tests and tooling. Direct finite CORE requests are
+independent of AI phase, while unsupported descriptor domains and malformed
+claimed SEQ origins keep their rejection checks.
+
+R100 `f09a114` reproduces14733 shared Move observations to17232/00306528.
+R101 on that same CPU reproduces16967 complete input/state pairs: key1 at16799,
+Gene19, then original counter completion/player state0/frontier0. Separate
+`c2aabf6` actual D3D confirms all16967 pairs and980 scene Presents, with15686
+omitted middle ticks. The original playing resource survives enemy retirement;
+neither actor resurrection nor a replacement player animation is used.
+
+R102 `2714cca` reproduces5758 pairs and2132 bounded room observations. Original
+count remains2/6 and the door closed; Gene has9HP. The original OM331 drop
+creates3E0, full roulette slots convert its pickup to300 gold at5755, and its
+instance leaves the complete roster at5758. Actual D3D matches all5758 pairs,
+659 scene Presents/4800 omitted ticks; captures show the HUD0->300. Renderer
+errors are0. Both GPU runs separately count186 MC Presents and retain the
+recorded release waits; physical audio polls differ but required releases clear.
+These are bounded tail presentations, not full-route rendering or room clears.
+
+完整快照 `b36bf58` 的436项实际测试、1294步骤通过，20项可选检查未启用；1349份编译输入及
+1661份冻结文件未变。普通程序／CPU／设备版 `2714cca` 的生产源码相同。R101原钥匙入库后的
+反击已正常结束，16967步Gene19血、钥匙1、普通状态；实际D3D也复现完整记录。R102原掉落物
+已完成创建、满轮盘转300金币及名册回收，5758步Gene9血、房间2／6、门关闭，CPU和实际D3D
+均对齐。GPU中段省略绘制，不能据此认定全路线画面或通关；具体版本、计数及范围见[README](../README.md)。
+
+The new read-only source/build/launch checker passes6 regression groups and
+validates the real native/main/CPU/device receipts, including legacy launches.
+The canonical build wrapper now exposes the existing `--keep-going` policy:
+independent test failures are collected while the final run still fails.
+Its26 existing tool tests pass. Test executable reuse remains an explicit
+opt-in; check the report's requested/enabled fields before attributing misses.
+
+## Earlier default fall services / 较早倒地服务节点
+
+The earlier full native snapshot is `61ac9be`:436 actual tests /1294 steps pass,
 20 optional hardware/codec checks unrequested,1654 frozen authored files unchanged.
 Its ordinary Windows and CPU builds pass. Its CPU reproduces R10014680 shared
 Move observations to17179/CORE58:2 FX and R1024222 full input/state pairs.
@@ -57,7 +95,7 @@ while the recording-transport component independently proves submission. Native
 playback remains separate. The exact authored CORE58:2 part0 row now reuses
 existing node/ESP1A consumers through actor state changes; HP0 does not retire it.
 
-最新完整原生快照 `61ac9be` 的436项实际测试、1294个步骤全部通过，20项硬件／codec检查未启用，
+较早完整原生快照 `61ac9be` 的436项实际测试、1294个步骤全部通过，20项硬件／codec检查未启用，
 1654份冻结文件未变；普通Windows和CPU构建成功。后续 `b600075` 四项相关专项通过，R100复现
 14702条Move并到17201步死亡入口，R102复现4222步。独立e49只读房间观察在3628步确认一名
 敌人的死亡登记、门仍关闭，不能从空roster推算这个数字。
