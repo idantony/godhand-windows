@@ -2935,8 +2935,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             }
         }
         /* 20D218 returns before the counter RNG on the amplified effect-7 Take. */
-        const int skip_counter = (flags & 0x100u) && (card_combo||r102_amplified||r104_triangle||(boss_strike&&effect==7) || r102_close_em00_punch(enemy, p, effect) ||
-            r102_stamp2_punch(enemy, p, effect));
+        /* Matched20D140: SEQ100 returns before rank/threshold RNG for every
+         * admitted receiver. Earlier CAC8/D398/CD00 probes retain their order. */
+        const int skip_counter = (flags & 0x100u) != 0;
         if (p[0x17bb] && !skip_counter && !word(player->bytes + 0x5fc) && block <= 0 &&
             !body->state->heat[0x10] && !(number(p + 0x17cc) > 0)) {
             uint32_t random;
