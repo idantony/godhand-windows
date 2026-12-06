@@ -38,3 +38,21 @@ pilot events reject verification. Complete console,
 generation identities, ordinary-pad export and stock verification remain in the
 fresh case. An actual gameplay/native frontier remains a frontier; the pilot
 does not bypass it or establish successful navigation merely by issuing inputs.
+
+Audio WAIT checks reuse `sound_exit_schedule.verify`: pinned poll context, timing,
+exposed release and accepted/consumed completion must match. Realtime BGM/SE
+readiness may become ready earlier while the game-visible result remains held;
+that physical disposition is retained in `sound-exit-verification.json`, not
+claimed equivalent playback. A release while physically unready still rejects.
+
+For a completed private generation blocked by a later verifier error, pass
+`--reuse-generation ORIGINAL_CASE` with the original config/reference/receipts
+and a fresh independent output. The tool rechecks source/EXE/seed/card/config,
+command schedules, complete terminal/cleanup and the full preserved prefix,
+then pins/copies the retained logs and exports actual pad for a new stock replay.
+`reuse.json` preserves original paths/hashes and states that no generator ran;
+an unrecorded historical exit code remains unknown. The original failed case is
+never edited. This is not a resume/save-state or a replacement gameplay run.
+New generations also retain the small exact Python recorder source and its
+hash independently of the EXE build source. Legacy generations use their
+recorded frozen recorder hash; no new generator process is inferred from reuse.

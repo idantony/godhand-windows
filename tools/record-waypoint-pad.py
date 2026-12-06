@@ -13,6 +13,8 @@ import importlib.util
 case = Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location('waypoint_build_identity',case/'verify-build-source.py')
 identity=importlib.util.module_from_spec(spec);spec.loader.exec_module(identity)
+sound_spec=importlib.util.spec_from_file_location('waypoint_sound_exit',case/'sound_exit_schedule.py')
+sound_exit_schedule=importlib.util.module_from_spec(sound_spec);sound_spec.loader.exec_module(sound_exit_schedule)
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -69,6 +71,92 @@ def link(path, target):
     return exe,report['source_sha256'],{k:v for k,v in manifest.items() if k.startswith('src/')}
 
 
+def verify_wait_contract(directory, metadata):
+    """Match pinned game-visible polls; retain physical readiness differences."""
+    settings = dict(metadata, sound_exit_extend=True)
+    proof = sound_exit_schedule.verify(directory, settings, complete=False)
+    if proof['sound_exit_waits']['matched'] != metadata['sound_exit_polls']:
+        raise ValueError('audio wait metadata count differs from pinned tape')
+    for row in map(json.loads, tagged(Path(directory)/'stderr.log', 'QA_SOUND_EXIT_WAIT')):
+        if type(row.get('accepted')) is not int or row['accepted'] != 1:
+            raise ValueError('waypoint audio wait was not explicitly accepted')
+    return proof
+
+
+def captured_recorder(source, capture, source_root):
+    name = capture.get('recorder_source')
+    if name is not None and name != 'recorder-source.py':
+        raise ValueError('unsafe retained recorder source path')
+    path = Path(source)/name if name else Path(source_root)/'tools/record-waypoint-pad.py'
+    if digest(path) != capture['recorder_sha256']:
+        raise ValueError('retained generation recorder identity differs')
+    return path
+
+
+def reuse_capture(source, target, args, meta, generator, stock, seedfile):
+    """Pin/copy a completed private capture; never claim a new generator run."""
+    source = Path(source).resolve()
+    independent_destination(target, source)
+    capture = json.loads((source/'generation.json').read_bytes())
+    if (Path(capture['reference']).resolve() != args.reference.resolve() or
+            Path(capture['receipt']).resolve() != args.receipt.resolve() or
+            Path(capture['stock_receipt']).resolve() != args.stock_receipt.resolve() or
+            capture['config'] != json.loads(args.config.read_bytes()) or
+            capture['config_sha256'] != digest(args.config) or
+            capture['stock_exe_sha256'] != digest(stock) or
+            Path(capture['argv'][0]).resolve() != generator.resolve() or
+            capture['argv'][1:3] != meta['argv'][1:3] or
+            capture['seed_sha256'] != digest(source/'seed.pad') or
+            capture['seed_sha256'] != digest(seedfile) or
+            cards(source/'profile') != meta['card_before']):
+        raise ValueError('retained generation input/receipt/config identity differs')
+    config = capture['config']
+    expected_env = {
+        'GODHAND_QA_WAYPOINT_FROM':str(config['from']),
+        'GODHAND_QA_WAYPOINT_ROOM':str(config['room']),
+        'GODHAND_QA_WAYPOINTS':';'.join(','.join(map(str,p)) for p in config['points']),
+        'GODHAND_QA_WAYPOINT_RADIUS':str(config.get('radius',0.6)),
+        'GODHAND_QA_SOUND_EXIT_EXTEND':'1',
+        'GODHAND_QA_MOVIE0_POLL_SCHEDULE':meta['movie_poll_schedule'],
+        'GODHAND_QA_SOUND_EXIT_TAPE':meta['sound_exit_schedule']}
+    if (capture['argv'][4:6] != [str(config['cap']),'--raw-r200-tape'] or
+            Path(capture['argv'][3]).resolve() != source/'profile' or
+            Path(capture['argv'][6]).resolve() != source/'seed.pad' or
+            any(capture['environment'].get(k)!=v for k,v in expected_env.items()) or
+            digest(Path(meta['movie_poll_schedule'])) != meta['movie_poll_schedule_sha256'] or
+            digest(Path(meta['sound_exit_schedule'])) != meta['sound_exit_schedule_sha256']):
+        raise ValueError('retained generation command/input schedule differs')
+    receipt = json.loads(args.receipt.read_bytes())
+    source_root = next(Path(x).parent.parent for x in receipt['command'] if str(x).endswith('build-windows.py'))
+    recorder = captured_recorder(source, capture, source_root)
+    log = (source/'stderr.log').read_bytes()
+    summary = [json.loads(line) for line in (source/'stdout.log').read_text().splitlines()
+               if line.startswith('{"scope":')]
+    states = list(map(json.loads, tagged(source/'stderr.log', 'QA_NATIVE_STATE')))
+    if (not log.rstrip().endswith(b'CPU replay host cleanup complete') or len(summary)!=1 or not states or
+            summary[0]['ticks'] != states[-1]['tick'] or summary[0]['phase'] != states[-1]['phase'] or
+            summary[0]['frontier'] != states[-1]['frontier'] or
+            bool(summary[0]['probe_complete']) != bool(list(tagged(source/'stderr.log','QA_WAYPOINT_COMPLETE'))) or
+            (states[-1]['tick'] != capture['config']['cap'] and not summary[0]['probe_complete'] and
+             states[-1]['frontier']=='00000000')):
+        raise ValueError('retained generation has no complete bounded terminal/cleanup')
+    hashes = {}
+    names = ['generation.json','stderr.log','stdout.log']
+    if capture.get('recorder_source'):
+        names.append(recorder.name)
+    for name in names:
+        original = source/name
+        data = original.read_bytes()
+        (target/name).write_bytes(data)
+        hashes[name] = digest(original)
+        if digest(target/name) != hashes[name]:
+            raise ValueError('retained generation changed while copying')
+    proof = dict(original_generation=str(source), original_files_sha256=hashes,
+                 generator_run_this_invocation=False, original_exit_code_recorded=False)
+    save(target/'reuse.json', proof)
+    return proof
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
@@ -76,6 +164,7 @@ def main():
     parser.add_argument('--receipt', type=Path, required=True)
     parser.add_argument('--config', type=Path, required=True)
     parser.add_argument('--stock-receipt', type=Path, required=True)
+    parser.add_argument('--reuse-generation', type=Path, help='completed private generation; revalidate/export without rerunning it')
     args = parser.parse_args()
     config = json.loads(args.config.read_bytes())
     assert set(config) <= {'from', 'cap', 'room', 'points', 'radius'}
@@ -95,6 +184,8 @@ def main():
     assert generated_src == stock_src
 
     target, ref = independent_destination(args.output, args.reference)
+    if args.reuse_generation:
+        independent_destination(target, args.reuse_generation)
     meta = json.loads((ref/'launch.json').read_bytes())
     receipt_file = args.receipt.resolve()
     receipt = json.loads(receipt_file.read_bytes())
@@ -122,17 +213,25 @@ def main():
         env['GODHAND_QA_CPU_WINDOW_CADENCE_THROUGH_TICK']=str(meta['window_cadence_through_tick_requested'])
     cmd = [str(exe), *meta['argv'][1:3], str(target/'profile'), str(args.cap), '--raw-r200-tape',
            str(seedfile), '--observe-enemies',str(args.start),str(args.cap)]
-    save(target/'generation.json', dict(argv=cmd, receipt=str(receipt_file), card_before=meta['card_before'],
-        seed_sha256=digest(seedfile), reference=str(ref), reference_tape=str(tape),
-        environment={k:v for k,v in env.items() if k.startswith('GODHAND_')},
-        config=config, config_sha256=digest(args.config), stock_receipt=str(args.stock_receipt.resolve()),
-        stock_exe_sha256=digest(stock), same_source_inputs=True, generator_target="startup-waypoint-qa", stock_target="startup-cpu-qa",
-        recorder_sha256=digest(Path(__file__))))
+    reused = None
+    if args.reuse_generation:
+        reused = reuse_capture(args.reuse_generation, target, args, meta, generator, stock, seedfile)
+        run = subprocess.CompletedProcess([], None)  # The historical exit code was not recorded.
+    else:
+        (target/'recorder-source.py').write_bytes(Path(__file__).read_bytes())
+        save(target/'generation.json', dict(argv=cmd, receipt=str(receipt_file), card_before=meta['card_before'],
+            seed_sha256=digest(seedfile), reference=str(ref), reference_tape=str(tape),
+            environment={k:v for k,v in env.items() if k.startswith('GODHAND_')},
+            config=config, config_sha256=digest(args.config), stock_receipt=str(args.stock_receipt.resolve()),
+            stock_exe_sha256=digest(stock), same_source_inputs=True, generator_target="startup-waypoint-qa", stock_target="startup-cpu-qa",
+            recorder_sha256=digest(target/'recorder-source.py'),recorder_source='recorder-source.py'))
+        stderr = target/'stderr.log'
+        with stderr.open('xb') as err, (target/'stdout.log').open('xb') as out:
+            run = subprocess.run(cmd, cwd=case, env=env, stdout=out, stderr=err,
+                                 creationflags=subprocess.CREATE_NO_WINDOW, timeout=420)
+        assert run.returncode in (0,3,4)
     stderr = target/'stderr.log'
-    with stderr.open('xb') as err, (target/'stdout.log').open('xb') as out:
-        run = subprocess.run(cmd, cwd=case, env=env, stdout=out, stderr=err,
-                             creationflags=subprocess.CREATE_NO_WINDOW, timeout=420)
-    assert run.returncode in (0,3,4) and cards(target/'profile')==cards(ref/'profile')==meta['card_before']
+    assert cards(target/'profile')==cards(ref/'profile')==meta['card_before']
     applied = [tuple(map(int,row.split())) for row in tagged(stderr,'QA_R200_APPLIED')]
     reference = [tuple(map(int,row.split())) for row in tagged(ref/'stderr.log','QA_R200_APPLIED')]
     states = list(map(json.loads,tagged(stderr,'QA_NATIVE_STATE')))
@@ -141,28 +240,28 @@ def main():
     assert all(len(row)==9 and row[0]==i and states[i]['tick']==i+1 for i,row in enumerate(applied))
     assert states[:args.start]==old_states[:args.start]
     waits = list(map(json.loads,tagged(stderr,'QA_SOUND_EXIT_WAIT')))
-    assert len(waits)==meta['sound_exit_polls'] and waits==list(map(json.loads,tagged(ref/'stderr.log','QA_SOUND_EXIT_WAIT')))
+    wait_proof = verify_wait_contract(target, meta)
+    save(target/'sound-exit-verification.json', wait_proof)
     export = target/'actual.pad'
     export.write_text(''.join(' '.join(map(str,row))+'\n' for row in applied),encoding='ascii')
     export_cmd = cmd.copy()
     export_cmd[6] = str(export)
     export_cmd[4] = str(len(states))
-    end_wait = list(map(json.loads, tagged(stderr, 'QA_SOUND_EXIT_TAPE_END')))
-    assert len(end_wait)==1 and end_wait[0]['extend']==1 and end_wait[0]['matched']==len(waits)
     save(target/'launch.json', {**{k:meta[k] for k in ('card_before','movie_poll_schedule',
         'movie_poll_schedule_sha256','sound_exit_schedule','sound_exit_schedule_sha256')},
         'argv':export_cmd,'tape_sha256':digest(export),'exe_sha256':digest(exe),
-        'sound_exit_extend':True,'sound_exit_polls':len(waits),
+        'sound_exit_extend':True,'sound_exit_polls':meta['sound_exit_polls'],
         **{k:meta[k] for k in ('window_cadence_from_tick_requested','window_cadence_through_tick_requested') if k in meta},
         'semantics':'Exported physical input for stock CPU replay. Actual generation command is in generation.json.'})
     milestones = list(map(json.loads,tagged(stderr,'QA_WAYPOINT_REACHED')))
     completed = list(map(json.loads,tagged(stderr,'QA_WAYPOINT_COMPLETE')))
-    if run.returncode==0:
+    if run.returncode==0 or completed:
         assert len(milestones)==len(points) and len(completed)==1 and completed[0]==dict(tick=states[-1]['tick'],points=len(points))
     result = dict(samples=len(states), prespecified_prefix=args.start, terminal=states[-1],
         first_input_change=next((i+1 for i,(a,b) in enumerate(zip(applied,reference)) if a!=b),None),
         first_player_zero=next((s['tick'] for s in states[args.start:] if s['room']==257 and s['player'][0]==0),None),
-        waypoint_events=milestones, controller_complete=bool(completed), wait_count=len(waits), exit=run.returncode, card_after=cards(target/'profile'))
+        waypoint_events=milestones, controller_complete=bool(completed), wait_count=len(waits), sound_exit=wait_proof, generation_reused=reused,
+        exit=run.returncode, card_after=cards(target/'profile'))
     save(target/'result.json', result)
     print(len(states),states[-1]['frontier'],states[-1]['player'][0],[(r['tick'],r['index']) for r in milestones])
 

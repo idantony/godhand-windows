@@ -2,6 +2,9 @@ import importlib.util
 from pathlib import Path
 import sys
 import unittest
+import tempfile
+import json
+import hashlib
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -60,6 +63,64 @@ class WaypointBuildTests(unittest.TestCase):
         output = ref.parent / 'independent-trial'
         self.assertEqual(recorder.independent_destination(output, ref),
                          (output.resolve(), ref.resolve()))
+
+
+class RecorderIdentityTests(unittest.TestCase):
+    def test_archived_python_recorder_may_differ_from_exe_build_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);(root/'tools').mkdir();(root/'capture').mkdir()
+            legacy=root/'tools/record-waypoint-pad.py';legacy.write_bytes(b'old frozen tool')
+            archived=root/'capture/recorder-source.py';archived.write_bytes(b'new checked tool')
+            meta=dict(recorder_source=archived.name,recorder_sha256=recorder.digest(archived))
+            self.assertEqual(recorder.captured_recorder(root/'capture',meta,root),archived)
+            with self.assertRaises(ValueError):
+                recorder.captured_recorder(root/'capture',dict(meta,recorder_source='../escape.py'),root)
+            with self.assertRaises(ValueError):
+                recorder.captured_recorder(root/'capture',dict(meta,recorder_sha256='0'*64),root)
+            self.assertEqual(recorder.captured_recorder(root/'capture',dict(recorder_sha256=recorder.digest(legacy)),root),legacy)
+
+
+class WaitContractTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name)
+        tape=self.root/'waits.txt';tape.write_text('1 1 257 0 5 2 1 1 0\n2 1 257 0 5 2 1 0 1\n')
+        self.meta=dict(sound_exit_schedule=str(tape),sound_exit_schedule_sha256=recorder.digest(tape),
+                       sound_exit_extend=True,sound_exit_polls=2)
+        self.rows=[dict(zip(recorder.sound_exit_schedule.FIELDS,row)) for row in
+                   [(1,1,257,0,5,2,1,0,0),(2,1,257,0,5,2,1,0,1)]]
+        for row in self.rows:row.update(raw_ready=1,accepted=1)
+        self.end=dict(enabled=1,expected=2,matched=2,extra=0,complete=1,extend=1)
+
+    def write(self):
+        (self.root/'stderr.log').write_text(''.join('QA_SOUND_EXIT_WAIT '+json.dumps(r)+'\n' for r in self.rows)+
+            'QA_SOUND_EXIT_TAPE_END '+json.dumps(self.end)+'\n')
+
+    def test_earlier_physical_readiness_is_reported_not_game_visible_change(self):
+        self.write();proof=recorder.verify_wait_contract(self.root,self.meta)
+        self.assertEqual(proof['sound_exit_waits']['matched'],2)
+        physical=proof['sound_exit_physical']['matched_prefix']
+        self.assertEqual(physical['different_polls'],1)
+        self.assertTrue(physical['all_releases_clear'])
+
+    def test_illegal_context_acceptance_readiness_and_completion_reject(self):
+        original=json.loads(json.dumps(self.rows));end=dict(self.end)
+        for mutation in ('context','accepted','missing-accepted','early-release','false-release','raw','count','end'):
+            self.rows=json.loads(json.dumps(original));self.end=dict(end)
+            if mutation=='context':self.rows[0]['room']=258
+            if mutation=='accepted':self.rows[0]['accepted']=0
+            if mutation=='missing-accepted':self.rows[0].pop('accepted')
+            if mutation=='early-release':self.rows[0]['exposed_ready']=1
+            if mutation=='false-release':self.rows[1].update(se_nodes=1,raw_ready=0)
+            if mutation=='raw':self.rows[0]['raw_ready']=0
+            if mutation=='count':self.rows.pop()
+            if mutation=='end':self.end['matched']=1
+            self.write()
+            with self.subTest(mutation=mutation),self.assertRaises(ValueError):
+                recorder.verify_wait_contract(self.root,self.meta)
+        self.rows=original;self.end=end;self.write()
+        with self.assertRaises(ValueError):
+            recorder.verify_wait_contract(self.root,dict(self.meta,sound_exit_polls=3))
 
 
 if __name__ == '__main__':
