@@ -7256,6 +7256,11 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         if(attack_effect){
             CHECK(attack_frames>1&&attack_frames<240&&active_frames&&first_attack_row==0x6b0&&!word(actor+0x2f4));
             puts("PASS actual stamp19 selector15 58:2D part15 four emitter publication");
+            /* Original235670 releases that preceding SEQ before opening4B. */
+            const gh_motion_effect_consumer old_effect=near->motion.motion.b.effect;
+            void *old_effect_context=near->motion.motion.b.context;
+            near->motion.motion.b.effect=release_stamp19_effect;
+            near->motion.motion.b.context=(void *)effect_bind;
             memcpy(actor+0x2f4,&(uint32_t){0x00004b00},4);
             for(unsigned frame=0;frame<3;++frame){
                 move=(gh_enemy202_move){0};
@@ -7272,6 +7277,8 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 if(!frame)CHECK(move.substate67_motion.motion_offset==word(near->entry.resource.bytes+0x7cc)&&
                     near->motion.motion.sequence_offset==word(near->entry.resource.bytes+0x7d0));
             }
+            near->motion.motion.b.effect=old_effect;
+            near->motion.motion.b.context=old_effect_context;
             puts("PASS actual stamp19 selector4B motion, tracking, and three Move returns");
         }else CHECK(attack_frames==64 && active_frames==2 && first_attack_row==0x6a4 && word(actor+0x2f4)==0);
         if(!attack_effect){
