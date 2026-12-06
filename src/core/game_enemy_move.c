@@ -2524,9 +2524,19 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int registered_counter_return=s->pending_ai_pc==0x23afd8&&s->substate67_stage==109&&
         mode==0x6900&&p[0x2f6]==3&&p[0x2f7]<=1&&p[0x1864]<=1&&
         completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u);
+    const gh_actor_motion_invocation *evade_call=&return_motion->original_call;
+    /* 215924 or262AA8 has already selected a destination before215C60 calls
+     * this selector. Authenticate the completed EC/F0 invocation, not that
+     * destination's packed mode or its subsequently updated mirror byte. */
     const int registered_evade_return=s->pending_ai_pc==0x214de0&&s->substate67_stage==245&&
-        mode==0x0a00&&p[0x2f6]==1&&p[0x2f7]<=1&&p[0x1864]<=1&&dependency==0x227&&
-        completed_registered_motion_call(s,p[0x2f7]?0:0x40a00000u,3,0x40u|(p[0x17c3]?2u:0u));
+        p[0x1864]<=1&&dependency==0x227&&enemy->entry.request.object_kind==0x202&&
+        return_resource->kind==0x202&&return_resource->bytes&&return_resource->file_extent_known&&
+        return_resource->file_extent<=return_resource->size&&return_resource->file_extent>=0xf4&&
+        return_motion->motion.offset==word(return_resource->bytes+0xec)&&
+        return_motion->sequence_offset==word(return_resource->bytes+0xf0)&&
+        (!evade_call->start_frame_bits||evade_call->start_frame_bits==0x40a00000u)&&
+        (evade_call->flags==0x40u||evade_call->flags==0x42u)&&
+        completed_registered_motion_call(s,evade_call->start_frame_bits,3,evade_call->flags);
     /* Original2357D4 returns the ended default4B call to this same selector. */
     const int registered_grab_attempt_return=s->pending_ai_pc==0x234d30&&s->substate67_stage==174&&
         mode==0x4b00&&p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&dependency==0x227&&
@@ -7060,8 +7070,6 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
         s->substate67_stage=RESET;
     }
     if(side_em0f&&s->substate67_stage==CHOOSE)s->substate67_stage=RESET;
-    /* Original runtime227 takes the default switch arm, directly to2705D8. */
-    if((side_em27||registered_em27)&&s->substate67_stage==CHOOSE)s->substate67_stage=RESET;
     if(s->substate67_stage==CHOOSE){
         if(boss){
             /* 294970 reads the native enemy manager's original pairing timer. */

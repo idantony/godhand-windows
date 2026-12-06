@@ -432,6 +432,33 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   C(move.frontier!=0x2705d8&&!memcmp(&idle_rng,&init->random,sizeof(idle_rng)));
  }
  }
+ /* Actual214DE0 ended-call boundary: table4363AC selects215330, then227
+  * skips228's special test and215374 draws before215924 selects16. Both
+  * original start variants and mirrors must retain that invocation through
+  * the changed destination into215C60/2705D8. Pending1 then selects6C. */
+ for(unsigned variant=0;variant<2;variant++)for(unsigned mirror=0;mirror<2;mirror++){
+  put(a+0x2f4,variant?0x01000a00u:0x0a00u);a[0x17c3]=(uint8_t)mirror;put(a+0x6ec,0);
+  gh_actor_motion_call evade_open={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&evade_open,short_motion,&short_motion->b,
+     word(candidate->entry.resource.bytes+0xec),word(candidate->entry.resource.bytes+0xf0),
+     variant?0:0x40a00000u,3,mirror?0x42:0x40,1));
+  C(!gh_actor_motion_call_step_002a8578(&evade_open)&&evade_open.complete);
+  a[0x2f6]=1;a[0x1864]=1;put(a+0x738,0);put(a+0x16c0,0);put(a+0x1734,0);
+  put(a+0x16ec,0);put(a+0x760,0x3db2ba00);put(a+0x17cc,0);put(a+0x16d4,0x08000400);
+  gh_game_mt expected;uint32_t draw=0;
+  for(unsigned seed=1;;seed++){
+   gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+   C(!gh_game_mt_next_0030f348(&expected,&draw));if(draw&1u)break;
+  }
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x214de0,.substate67_stage=243};
+  status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  if(move.frontier==0x2705d8||word(a+0x2f4)!=0x6c00u||memcmp(&expected,&init->random,sizeof(expected)))
+   fprintf(stderr,"RETREAT_CHOOSE variant%u mirror%u status%u pc%08X state%08X stage%u MT%u/%u\n",
+       variant,mirror,(unsigned)status,move.frontier,word(a+0x2f4),move.substate67_stage,init->random.index,expected.index);
+  C(move.frontier!=0x2705d8&&word(a+0x2f4)==0x6c00u&&!a[0x1864]&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ puts("PASS original227 retreat CHOOSE consumes one MT, writes16 then original pending1 selector6C, both starts/mirrors");
  /* Original patched table explicitly sends runtime227 to24D12C/540/544. */
 
  put(a+0x2f4,0x00020001);put(a+0x17b4,3);put(a+0x6ec,0);a[0x17c3]=0;
