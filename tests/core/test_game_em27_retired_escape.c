@@ -395,6 +395,12 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   candidate->entry.initialize.model.resource=resource;
  }
  printf("PASS registered R101 row%X attack-return pending1 to6C/no extra MT; pending2/SEQ/factory/resource rejected\n",original_row);
+ if(attack_row==4){
+  put(a+0x2f4,0);a[0x1864]=0;gh_game_mt idle_rng=init->random;
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x213ea8,.substate67_stage=207,.state71_exit=1};
+  status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  C(move.frontier!=0x2705d8&&!memcmp(&idle_rng,&init->random,sizeof(idle_rng)));
+ }
  }
  /* Original patched table explicitly sends runtime227 to24D12C/540/544. */
 
