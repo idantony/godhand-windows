@@ -1228,6 +1228,7 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
 
 #include "registered_em02_grab_fixture.inc"
 #include "registered_destination_fixture.inc"
+#include "registered_em00_short_fixture.inc"
 #include "registered_em00_choice_fixture.inc"
 int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],argc==3?argv[2]:NULL);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));

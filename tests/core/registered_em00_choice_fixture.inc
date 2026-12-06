@@ -27,9 +27,13 @@ static void registered_em00_choice_case(const uint8_t *elf,size_t elf_bytes,
  uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
  const gh_object_view actual_resource=enemy->entry.resource;const gh_model_view actual_script=model->script;
  const uint32_t actual_handle=enemy->entry.handle;
- if(grab_only){
+ if(grab_only==1){
  gh_motion_ik_globals grab_ik={0};C(!gh_motion_ik_globals_from_elf(&grab_ik,elf,elf_bytes));
  registered_em02_grab_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,&grab_ik,baseline,&request,&actual_resource);
+  goto cleanup;
+ }
+ if(grab_only==2){
+  registered_em00_short_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,baseline);
   goto cleanup;
  }
  for(unsigned trial=0;trial<14;++trial){
@@ -245,4 +249,5 @@ static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
 {
  registered_em00_choice_case(elf,elf_bytes,resource,resource_bytes,room,0);
  registered_em00_choice_case(elf,elf_bytes,resource,resource_bytes,room,1);
+ registered_em00_choice_case(elf,elf_bytes,resource,resource_bytes,room,2);
 }

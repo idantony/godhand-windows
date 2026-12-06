@@ -12271,6 +12271,7 @@ static gh_actor_motion_status advance_em00_substate4d_00236190(gh_enemy202_move 
     const gh_boot_work *work=enemy->b.entry.work;
     gh_actor_motion *motion=&enemy->motion.motion;
     uint32_t pc=0;
+    if(invalid_registered_motion_witness(s))return stop(s,0x236190,GH_ACTOR_MOTION_UNSUPPORTED);
     const int em27=r105_exchanged_enemy(work,p)||r101_arena_em27(work,p)||
         gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,actor);
     const int r102_em00=r102_em00_stamp11(work,p)||r102_em00_stamp3(work,p)||r102_em00_stamp7_grab(work,p);
@@ -12287,7 +12288,12 @@ static gh_actor_motion_status advance_em00_substate4d_00236190(gh_enemy202_move 
      * method is EM00-only and binds518/51C without mirror or blend. */
     const int destination_short=registered_unarmed_destination_owner(s,p)&&word(p+0x564)==0x200&&
         half(p+0x2f4)==0x4d00&&p[0x2f6]<=1&&!p[0x2f7];
-    if((!em27&&!r102_em00&&!arena&&!owned_short&&!west31&&!destination_short&&(work->room!=0x100||word(p+0x564)!=0x200||half(p+0x640)!=20))||
+    const int short_continuation=(s->substate67_stage>=238&&s->substate67_stage<=241)||
+        (s->substate67_stage>=5&&s->substate67_stage<=32);
+    const int canonical_short=registered_em00_motion_owner(s,p)&&
+        (short_continuation||(registered_unarmed_em00_choice_owner(s,p)&&
+         half(p+0x2f4)==0x4d00&&p[0x2f6]<=1&&!p[0x2f7]));
+    if((!canonical_short&&!em27&&!r102_em00&&!arena&&!owned_short&&!west31&&!destination_short&&(work->room!=0x100||word(p+0x564)!=0x200||half(p+0x640)!=20))||
        !s->player||!s->player->bytes||s->player->size<0x55c)
         return stop(s,0x236190,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage)s->substate67_stage=ENTER;
