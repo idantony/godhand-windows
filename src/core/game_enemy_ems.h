@@ -88,6 +88,16 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *,uint32_t,
  const gh_title_player_view *attacker,const gh_title_player_view *player);
 int gh_enemy_ems_retired_em27_escape(const gh_enemy_ems *,uint32_t,
  const gh_title_player_view *player);
+/* Phase1 can outlive original290770 unlink while its same native allocation
+ * and captured authored resource generation remain available. No publication
+ * or resource reference is changed by this read-only check. */
+/* Phase-one timer-zero clip provenance; independent of later actor retirement.
+ * 1 valid, 0 no matching invocation, -1 matching invocation with invalid source. */
+int gh_enemy_ems_em27_escape_motion(const gh_enemy_ems *,uint32_t,
+    const gh_title_player_view *,const gh_object_view *);
+int gh_enemy_ems_unlinked_em27_escape(const gh_enemy_ems *,uint32_t,
+ const gh_title_player_view *player,const gh_title_player_view *attacker,
+ const gh_object_view *resource);
 void gh_enemy_ems_end_em27_escape(gh_enemy_ems *,const gh_title_player_view *player);
 
 gh_actor_motion_status gh_enemy_ems_move_2ad_0028e420(gh_enemy_ems *,uint32_t,

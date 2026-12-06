@@ -3745,7 +3745,13 @@ static gh_player_frame_status escape_grab_00117600(gh_game_player_frame *s)
 {
  enum { PLACE=1, BIND, RANK, CAMERA, FOLLOW, SAMPLE, END, RESTORE, ROTATE, TRANSLATE };
  const gh_player_frame_bindings *b=&s->b;
- const gh_title_player_view *actor=&b->player->view,*attacker=b->grab_attacker;
+ const gh_title_player_view *actor=&b->player->view;
+ const int clip_status=b->enemies&&b->grab_attacker_handle?
+    gh_enemy_ems_em27_escape_motion(b->enemies,b->grab_attacker_handle,actor,&b->grab_resource):0;
+ if(clip_status<0)return fail(s,0x117600,GH_PLAYER_FRAME_UNSUPPORTED);
+ const int clip=clip_status>0;
+ /* Timer-zero phase one never dereferences the former +694 actor. */
+ const gh_title_player_view *attacker=clip?NULL:b->grab_attacker;
  uint8_t *p=actor->bytes;
  uint32_t pc=0;
  /* Original phase one skips the follow add when +694 has been cleared. */
@@ -3768,8 +3774,31 @@ static gh_player_frame_status escape_grab_00117600(gh_game_player_frame *s)
  const int retired_pair=retired&&(b->work->room==0x100||b->work->room==0x102||b->work->room==0x103||
     gh_enemy_ems_retired_em27_escape(b->enemies,b->grab_attacker_handle,actor));
  const int card=registered_r101_card_grab_attacker(b,attacker);
- if(!actor->alias_f0||(!retired_pair&&!opening&&!west31&&!story&&!em27&&!card&&!r103_grab_attacker(b->work,attacker,0x200)))
+ const int unlinked=!clip&&b->enemies&&b->grab_attacker_handle&&
+    gh_enemy_ems_unlinked_em27_escape(b->enemies,b->grab_attacker_handle,actor,attacker,&b->grab_resource);
+ if(!actor->alias_f0||(!retired_pair&&!opening&&!west31&&!story&&!em27&&!card&&!clip&&!unlinked&&!r103_grab_attacker(b->work,attacker,0x200))){
+#ifdef GH_NATIVE_STARTUP_QA
+  gh_enemy_ems_live live={0};
+  const unsigned lookup=b->enemies&&b->grab_attacker_handle?
+      (unsigned)gh_enemy_ems_live_at(b->enemies,b->grab_attacker_handle,&live):UINT32_MAX;
+  fprintf(stderr,"QA_EM27_ESCAPE_CONTEXT {\"clock\":%u,\"handle\":%u,\"player_state\":%u,"
+      "\"hurt_phase\":%u,\"follow_frames\":%u,\"attacker_present\":%u,\"retired_binding\":%u,"
+      "\"retired\":%u,\"retired_pair\":%u,\"card\":%u,\"lookup\":%u,\"live_actor\":%u,"
+      "\"same_actor\":%u,\"published\":%u,\"model_ready\":%u,\"model_registered\":%u,"
+      "\"attacker_state\":%u,\"attacker_dependency\":%u,\"attacker_stamp\":%u,"
+      "\"motion_resource_bytes\":%zu,\"capture_resource_bytes\":%zu}\n",
+      w((const uint8_t *)b->work+0x210),b->grab_attacker_handle,w(p+0x2f4),s->hurt_phase,
+      half(p+0x56e),attacker!=NULL,(unsigned)b->grab_attacker_retired,retired,retired_pair,card,
+      lookup,live.actor!=NULL,live.actor&&attacker==&live.actor->view,
+      live.enemy202?live.enemy202->entry.published:0,live.model?live.model->ready:0,
+      live.model?gh_enemy_entry_model_is_registered(live.model):0,
+      attacker&&attacker->bytes&&attacker->size>=0x2f8?w(attacker->bytes+0x2f4):UINT32_MAX,
+      attacker&&attacker->bytes&&attacker->size>=0x568?w(attacker->bytes+0x564):UINT32_MAX,
+      attacker&&attacker->bytes&&attacker->size>=0x642?half(attacker->bytes+0x640):UINT32_MAX,
+      b->resource_bytes,b->grab_resource.file_extent);
+#endif
   return fail(s,0x117600,GH_PLAYER_FRAME_UNSUPPORTED);
+ }
  if(!s->hurt_phase){
   put(p+0x54c,0x40a00000);
   put(p+0x250,w(p+0x250)|0x10000u);

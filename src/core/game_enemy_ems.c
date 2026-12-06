@@ -78,7 +78,13 @@ struct gh_enemy_ems {
         uint32_t handle;
         unsigned row;
         uint8_t stamp,appearance,retired;
+        gh_object_view resource;
     } escape_source;
+    struct {
+        const gh_title_player_view *player;
+        uint32_t handle;
+        gh_object_view resource;
+    } escape_motion;
     uint8_t running, closing;
 };
 
@@ -909,8 +915,76 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
  owner->escape_source.stamp=(uint8_t)r->entry_number;
  owner->escape_source.appearance=r->appearance;
  owner->escape_source.retired=0;
+ owner->escape_source.resource=entry->resource;
+ owner->escape_motion.player=player;
+ owner->escape_motion.handle=handle;
+ owner->escape_motion.resource=entry->resource;
  return 1;
 }
+
+static int escape_resource_current(const gh_enemy_ems *owner)
+{
+ const gh_object_view *r=&owner->escape_source.resource;
+ return r->kind==0x202&&r->bytes&&r->file_extent_known&&r->file_extent>=0x540&&
+    r->file_extent<=r->size&&r->source.owner&&
+    !gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent);
+}
+
+/* Original 117760 skips every attacker read when timer56E is zero.  This
+ * authenticates the already borrowed clip independently of an actor slot.  It
+ * is a source witness, not a new owning reference or a motion rebind. */
+int gh_enemy_ems_em27_escape_motion(const gh_enemy_ems *owner,uint32_t handle,
+ const gh_title_player_view *player,const gh_object_view *resource)
+{
+ if(!owner||owner->closing||!player||!resource||!handle||
+    owner->escape_motion.player!=player||owner->escape_motion.handle!=handle||
+    !player->bytes||player->size<=0x56f||player->bytes[0x2f4]||
+    player->bytes[0x2f5]!=0x39||player->bytes[0x2f6]!=1||
+    player->bytes[0x56e]||player->bytes[0x56f])return 0;
+ const gh_object_view *r=&owner->escape_motion.resource;
+ return r->kind==0x202&&r->bytes&&r->file_extent_known&&r->file_extent>=0x540&&
+    r->file_extent<=r->size&&r->source.owner&&
+    resource->bytes==r->bytes&&resource->size==r->size&&resource->kind==r->kind&&
+    resource->file_extent_known&&resource->file_extent==r->file_extent&&
+    resource->source.owner==r->source.owner&&resource->source.owner_identity==r->source.owner_identity&&
+    resource->source.generation==r->source.generation&&
+    !gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent)?1:-1;
+}
+
+int gh_enemy_ems_unlinked_em27_escape(const gh_enemy_ems *owner,uint32_t handle,
+ const gh_title_player_view *player,const gh_title_player_view *attacker,
+ const gh_object_view *resource)
+{
+ if(!escape_page(owner)||!player||!attacker||!resource||!handle||
+    owner->escape_source.player!=player||owner->escape_source.handle!=handle||
+    owner->escape_source.retired||!owner->escape_source.registry_owner||
+    owner->escape_source.page!=owner->page||owner->escape_source.row>=owner->page[8]||
+    !player->bytes||player->size<=0x2f6||player->bytes[0x2f4]||
+    player->bytes[0x2f5]!=0x39||player->bytes[0x2f6]!=1||!escape_resource_current(owner))return 0;
+ const gh_object_view *r=&owner->escape_source.resource;
+ if(resource->bytes!=r->bytes||resource->size!=r->size||resource->kind!=r->kind||
+    !resource->file_extent_known||resource->file_extent!=r->file_extent||
+    resource->source.owner!=r->source.owner||resource->source.owner_identity!=r->source.owner_identity||
+    resource->source.generation!=r->source.generation)return 0;
+ const ems_entry *slot=&owner->entries[owner->escape_source.row];
+ if(!slot->entered||!slot->enemy202||slot->handle!=handle||
+    slot->registry_owner!=owner->escape_source.registry_owner||!actor_registered(owner,slot)||
+    attacker!=&slot->actor->view)return 0;
+ const gh_enemy_entry *entry=&slot->enemy202->entry;
+ const gh_actor_model *model=&entry->initialize.model.model;
+ const uint8_t *row=owner->page+12+owner->escape_source.row*24;
+ size_t allocated=0;
+ return entry==owner->escape_source.registry_owner&&!entry->published&&entry->handle==handle&&
+    entry->object.allocation_domain==GH_PLAYER_ALLOCATION_DEFAULT_HEAP&&
+    entry->object.allocation.pointer==attacker->bytes&&entry->object.allocation.owner&&
+    !gh_heap_allocation_bytes(entry->object.allocation.owner,entry->object.allocation,&allocated)&&
+    allocated>=attacker->size&&model->native_identity==model&&model->bound&&model->ready&&
+    model->parts_ready&&model->enemy_entry==entry&&model->root.bytes==attacker->bytes&&
+    entry->resource.bytes==r->bytes&&entry->resource.file_extent==r->file_extent&&
+    row[0x14]==1&&row[0x13]==owner->escape_source.stamp&&
+    row[0x10]==owner->escape_source.appearance&&!row[0x11]&&row[0x12]==2;
+}
+
 int gh_enemy_ems_retired_em27_escape(const gh_enemy_ems *owner,uint32_t handle,
  const gh_title_player_view *player)
 {
@@ -918,7 +992,8 @@ int gh_enemy_ems_retired_em27_escape(const gh_enemy_ems *owner,uint32_t handle,
     owner->escape_source.handle!=handle||!owner->escape_source.retired||
     owner->escape_source.registry_owner||owner->escape_source.page!=owner->page||
     owner->escape_source.row>=owner->page[8]||!player->bytes||player->size<=0x2f6||
-    player->bytes[0x2f4]||player->bytes[0x2f5]!=0x39||player->bytes[0x2f6]!=1)return 0;
+    player->bytes[0x2f4]||player->bytes[0x2f5]!=0x39||player->bytes[0x2f6]!=1||
+    !escape_resource_current(owner))return 0;
  const unsigned i=owner->escape_source.row;
  const ems_entry *entry=&owner->entries[i];
  const uint8_t *row=owner->page+12+i*24;
@@ -930,6 +1005,8 @@ void gh_enemy_ems_end_em27_escape(gh_enemy_ems *owner,const gh_title_player_view
 {
  if(owner&&owner->escape_source.player==player)
   memset(&owner->escape_source,0,sizeof(owner->escape_source));
+ if(owner&&owner->escape_motion.player==player)
+  memset(&owner->escape_motion,0,sizeof(owner->escape_motion));
 }
 
 gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *owner,uint32_t handle,

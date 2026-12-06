@@ -14,6 +14,7 @@
 #include "game_camera_envelope.h"
 #include "game_world_light.h"
 #include "game_ray_static.h"
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -952,8 +953,56 @@ int main(int argc,char**argv){C(argc==2);
  gh_scene_dynamic_owner dynamic={.bound=1,.tables=&actors};
  gh_enemy_retire_bindings rb={.effects=effects,.dynamic=&dynamic,.release_effect=release_effect,.effect_context=&release};
  gh_enemy_full_retirement retirement={0};
+ /* Genuine original unlink precedes the paused destructor preflight.  The
+  * query must authenticate this allocation without publishing or rebinding it. */
+ const gh_object_view escape_resource=live.enemy202->entry.resource;
+ C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource));
+ player_bytes[0x56e]=1;
+ C(!gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource));
+ player_bytes[0x56e]=0;
+ C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&escape_resource));
+ gh_enemy_manager_remove removal={0};
+ gh_audio_registry *unlink_registry;
+ gh_se_voice_engine *unlink_voices;
+ gh_se_mix unlink_mix;
+ gh_audio_output *silent_output;
+ int32_t silent_native_error;
+ C(!gh_audio_output_create(&silent_output,&silent_native_error)&&!gh_audio_output_set_gain(silent_output,0));
+ C(!gh_audio_registry_create(&unlink_registry)&&
+    !gh_se_mix_boot_defaults_002c9e78(&unlink_mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
+    !gh_se_voice_create(unlink_registry,silent_output,&unlink_mix,&unlink_voices));
+ int removed=0;
+ C(!gh_enemy_ems_remove_00290770(owner,&removal,handle,unlink_voices,&removed,&frontier)&&removed);
+ C(!live.enemy202->entry.published&&live.model->ready);
+ const size_t unlinked_heap=gh_heap_used(heap);
+ C(gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&escape_resource));
+ C(gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&escape_resource)&&
+    gh_heap_used(heap)==unlinked_heap&&!live.enemy202->entry.published);
+ C(!gh_enemy_ems_unlinked_em27_escape(owner,handle+1,&player.view,&actor->view,&escape_resource));
+ gh_title_player_view unlinked_player_copy=player.view,unlinked_actor_copy=actor->view;
+ C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&unlinked_player_copy,&actor->view,&escape_resource));
+ C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&unlinked_actor_copy,&escape_resource));
+ gh_object_view changed_resource=escape_resource;
+ ++changed_resource.source.generation;
+ C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&changed_resource));
+ changed_resource=escape_resource;++changed_resource.source.owner_identity;
+ C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&changed_resource));
+ changed_resource=escape_resource;++changed_resource.bytes;
+ C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&changed_resource));
+ player_bytes[0x2f6]=0;
+ C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&escape_resource));
+ player_bytes[0x2f6]=1;
+ row[0x13]^=1;
+ C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&escape_resource));
+ row[0x13]^=1;
+ dynamic.bound=1;
  gh_actor_motion_status retired=gh_enemy_ems_retire_0030f8b0(owner,&retirement,handle,&rb,&frontier);
  C(!retired&&retirement.stage==7);
+ C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource));
+ C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&escape_resource));
+ gh_se_voice_destroy(unlink_voices);
+ gh_audio_registry_destroy(unlink_registry);
+ gh_audio_output_destroy(silent_output);
  C(gh_enemy_ems_retired_em27_escape(owner,handle,&player.view));
  C(gh_enemy_ems_retired_em27_escape(owner,handle,&player.view));
  const size_t retired_heap=gh_heap_used(heap);
@@ -991,7 +1040,7 @@ int main(int argc,char**argv){C(argc==2);
  player_bytes[0x2f6]=1;
  unsigned motion_calls=0;
  gh_player_frame_bindings fb={.player=&player,.work=&work,.init=init,.enemies=owner,
-    .grab_attacker_retired=1,.grab_attacker_handle=handle,.advance_motion=paused_motion,.motion_context=&motion_calls};
+    .grab_attacker_retired=1,.grab_attacker_handle=handle,.grab_resource=escape_resource,.advance_motion=paused_motion,.motion_context=&motion_calls};
  gh_game_player_frame frame={.b=fb,.bound=1,.stage=15,.state_entry=0x117600,.hurt_phase=6};
  /* Test-constructed suspended SAMPLE boundary: no placement/score rerun. */
  gh_player_frame_status first_step=gh_game_player_frame_00108ab0(&frame,&fb);
@@ -1012,7 +1061,24 @@ int main(int argc,char**argv){C(argc==2);
  gh_enemy_full_retirement second_retirement={0};
  C(!gh_enemy_ems_retire_0030f8b0(owner,&second_retirement,second_handle,&rb,&frontier));
  C(!gh_enemy_ems_retired_em27_escape(owner,handle,&player.view));
+ C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource));
+ /* Actual canonical source epoch reset invalidates the old borrowed witness,
+  * even if the identical authored address is registered again.  Both actors
+  * have already completed their real destructor; this is not a live reset. */
+ C(!gh_stage_slots_reset(&roomSlots,heap));
+ C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource)==-1);
+ C(!gh_game_objects_add_pinned_001fece0(objects,0x202,emData,emBytes,&added)&&added&&
+    !gh_game_objects_set_file_extent(objects,0x202,emData,emBytes));
+ C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource)==-1);
+ fb.grab_resource=escape_resource;
+ fb.grab_attacker=&unlinked_actor_copy; /* stale bytes: must not be read */
+ frame.b=fb;
+ C(gh_game_player_frame_00108ab0(&frame,&fb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+    frame.frontier==0x117600&&motion_calls==2);
+ fb.grab_attacker=NULL;
+ frame.b=fb;
  gh_enemy_ems_end_em27_escape(owner,&player.view);
+ C(!gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource));
  C(!gh_enemy_ems_retired_em27_escape(owner,handle,&player.view));
  C(gh_game_player_frame_00108ab0(&frame,&fb)==GH_PLAYER_FRAME_UNSUPPORTED&&
     frame.frontier==0x117600&&motion_calls==2);
