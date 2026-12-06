@@ -1,5 +1,6 @@
 #include "../../src/core/game_actor_render.h"
 #include "game_enemy_2a2_final.h"
+#include "game_enemy_other_move.h"
 #include "game_camera_envelope.h"
 #include "game_ray_static.h"
 #include "game_enemy_request.h"
@@ -12,6 +13,11 @@
 #include <string.h>
 
 #define CHECK(expr) do { if (!(expr)) { fprintf(stderr,"line %d: %s\n",__LINE__,#expr); return 1; } } while (0)
+
+static gh_actor_motion_status unexpected_release(void *context,uint32_t handle,uint32_t *pc)
+{
+    (void)context;(void)handle;*pc=0x290770;return GH_ACTOR_MOTION_UNSUPPORTED;
+}
 
 static uint8_t *load(gh_disc *disc,const char *path,size_t *extent)
 {
@@ -376,6 +382,42 @@ int main(int argc,char **argv)
             CHECK(!gh_enemy2a2_initialize_00284af8(&full,&actor.view,&requests[variant],0,&resource,
                 &bindings,&pose_bindings,&names,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&original));
             CHECK(original==1&&!memcmp(&expected_random,&init->random,sizeof(expected_random))&&gh_heap_used(heap)==used);
+            if(mode==0&&variant==0){
+                /* Pause the real initialized actor at a deliberately unavailable
+                 * death resource. Repeated recovery must not count the NPC twice. */
+                uint8_t before[GH_EM2A2_BYTES];memcpy(before,bytes,sizeof(before));
+                uint8_t rows[60]={0};rows[8]=2;rows[12+0x13]=7;rows[36+0x13]=6;
+                gh_room_record record={.room=0x100};
+                gh_room_state death_room={.record=&record,.active=rows,.size=sizeof(rows)};
+                memcpy(save_bytes+0x96,&(uint16_t){0xffff},2);
+                memcpy(save_bytes+0xbb6,&(uint16_t){41},2);
+                bytes[0x2f4]=2;bytes[0x2f5]=1;bytes[0x2f6]=0;bytes[0x2f7]=0;
+                memcpy(bytes+0x640,&(uint16_t){6},2);
+                memcpy(bytes+0x54a,&(uint16_t){0},2);
+                gh_enemy_other_move move={.stage=5};
+                CHECK(!gh_enemy_other_move_bind_death(&move,&death_room,save,unexpected_release,NULL));
+                gh_object_view valid_resource=call->resource;
+                call->resource.file_extent=0;
+                for(unsigned retry=0;retry<3;retry++){
+                    CHECK(gh_enemy2a2_move_002856c0(&move,&full,&actor.view)==GH_ACTOR_MOTION_BOUNDS);
+                    CHECK(move.frontier==0x288bd8&&half(save_bytes+0x96)==0&&half(save_bytes+0xbb6)==42);
+                    CHECK(rows[12+0x14]==0&&rows[36+0x14]==1&&bytes[0x2f6]==0);
+                }
+                call->resource=valid_resource;
+                /* Original 0202 keeps its own fade even when the camera-opacity
+                 * helper would force alpha to one for Work+5E4 bit40. */
+                bytes[0x2f5]=2;bytes[0x2f6]=0;
+                memcpy(bytes+0x24c,&(float){.4f},4);
+                const uint32_t work_flags=word((const uint8_t *)&work+0x5e4);
+                memcpy((uint8_t *)&work+0x5e4,&(uint32_t){work_flags|0x40u},4);
+                gh_enemy_other_move fade={.stage=5};
+                CHECK(!gh_enemy_other_move_bind_death(&fade,&death_room,save,unexpected_release,NULL));
+                (void)gh_enemy2a2_move_002856c0(&fade,&full,&actor.view);
+                float alpha;memcpy(&alpha,bytes+0x24c,4);
+                CHECK(alpha>0&&alpha<.4f&&bytes[0x2f6]==1&&half(save_bytes+0x96)==0&&half(save_bytes+0xbb6)==42);
+                memcpy((uint8_t *)&work+0x5e4,&work_flags,4);
+                memcpy(bytes,before,sizeof(before));
+            }
             CHECK(!gh_enemy2a2_pose_release_prefix(pose)&&!gh_collision_pair_shapes_have_live(&pairs));
             CHECK(solids.unit_count==1&&solids.native_units==foreign_unit);
             /* Reuse the same native state after discarding the finished unit

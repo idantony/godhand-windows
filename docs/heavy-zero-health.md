@@ -1,0 +1,37 @@
+# R100 heavy enemy zero-health path
+
+On the absent-card new-game controller recording, the stamp 6 heavy enemy
+now completes its original death motion and fade. The native CPU replay
+continues past the former stop at tick 16,819 to tick 16,921. It then stops
+on another enemy's sequence effect, `0014FB48`, stamp 11, dependency `0203`.
+This is scheduler and packet verification; no device rendering was run.
+
+The heavy's first completed death update records zero HP, its room death
+flag and one stage/total NPC kill. Both counters remain one throughout the
+death. At original Work clock 16,864 its alpha reaches zero, its manager
+entry is unpublished, and its update returns normally. Work clock is logged
+at the actor update and is distinct from the replay's scheduler tick label.
+The exit doors remain closed and the absent card remains absent.
+
+The recovery follows `288930` through `288B78` and `288C98`, including
+`28FB08`/`2BEFE8` room marking and `1FBEE8` NPC counting. Separate continuation
+stages preserve the completed mark, count, motion bind, sound request, motion
+step and fade release when a later native dependency pauses. No HP, drop,
+door or room-transition state is supplied by the port.
+
+The original death clip's complete sound table has one entry: CORE B4 at
+frame 9. Its authenticated native sequence uses the existing impact DSP.
+The separate EMA2 5F death cry retains the original sample and ADSR; the
+allocated sound-bank number is not a fixed resource identity.
+
+The existing heavy tail incorrectly called camera-opacity function `2A87E8`
+on every update. That call is absent from the actual `2856C0` body and reset
+the original fade to opaque. The tail now preserves the original self-managed
+opacity, including its `0202` bypass.
+
+Evidence uses the supplied patched ELF and MIT-licensed upstream C at
+`725a51adc9a8c90a243b2e77e0c21abfeb944e5a`. Local instruction reports verify
+the six recovered entry bodies against that ELF. The replay matches all
+14,257 shared Move observations and all 13 measured startup sound waits.
+Focused tests cover paused death recovery, 16-bit counter wrap, preservation
+of fade alpha and decoded death-cry submission through a device-free recorder.

@@ -1288,6 +1288,26 @@ static int ema2_home_cue_profile(const struct voice *v,int16_t bank,int16_t prog
     w(sample)==(recovery?0x27a0u:0)&&w(sample+4)==11025&&w(sample+8)==0x5fcb80ffu&&!w(sample+12);
 }
 
+/* Original 288C10 requests bank 1/program 5F; native R100 resolves bank 10.
+ * Preserve the authored death sample, envelope and attached spatial mix. */
+static int ema2_death_cue_profile(const struct voice *v,int16_t bank,int16_t program,
+ const uint8_t *p,const uint8_t *sample)
+{
+ const gh_actor_model *model=v->model;
+ if(!v->source_owner||bank<1||program!=0x5f||v->requested_bank!=bank||
+    v->requested_program!=program||v->part_index!=-1||!model||!model->work||
+    model->work->room!=0x100||!model->root.bytes||model->root.size<0x642||
+    model->root.original_vtable214!=0x448ca0)return 0;
+ const uint8_t *actor=model->root.bytes;
+ if(h(actor+0x2fe)!=0x2a2||w(actor+0x564)!=0x2a2||h(actor+0x54a)||
+    h(actor+0x2f4)!=0x0102||actor[0x2f6]||actor[0x2f7])return 0;
+ const uint32_t row[]={0x005f0000u|(uint16_t)bank,0x022d0004,0x250,0x00200000,
+    0x00780078,0x005a0040,0,0x00030000,5,0x401,0xffff,0};
+ for(unsigned i=0;i<12;i++)if(w(p+4*i)!=row[i])return 0;
+ return !sample||(w(sample)==0x3570&&w(sample+4)==11025&&
+    w(sample+8)==0x5fcb80ff&&!w(sample+12));
+}
+
 /* 287090 uses the R102 room bank for EMA2's two poisoned cries.
  * The descriptor and sample slots are from the original se/r102.ses. */
 static int r102_ema2_poison_profile(const struct voice *v,int16_t bank,int16_t program,
@@ -2493,7 +2513,15 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
 {
  if(!v->source_owner||bank||program!=180||v->requested_bank||v->requested_program!=180||
     v->part_index!=-1||w(p)!=0x00b40000u)return 0;
- if(v->model){
+ if(v->model&&v->sequence_landing_impact&&gh_enemy_entry_model_is_registered_heavy(v->model)){
+  const gh_title_player_view *root=&v->model->root;
+  const gh_actor_motion *motion=v->model->motion_owner;
+  if(w(root->bytes+0x564)!=0x2a2||h(root->bytes+0x54a)||
+     w(root->bytes+0x2f4)!=0x00010102u||!motion||motion->b.model!=v->model||
+     motion->b.resource!=v->sequence_resource||motion->b.resource_bytes<0x138||
+     motion->motion.offset!=w(motion->b.resource+0x130)||
+     motion->sequence_offset!=w(motion->b.resource+0x134))return 0;
+ }else if(v->model){
   const gh_title_player_view *root=&v->model->root;
   if(!root->bytes||root->size<0x642||root->original_vtable214!=0x4479c8)return 0;
   const int arena_counter=r103_em00_voice_actor(v)&&h(root->bytes+0x2f4)==0x1d01;
@@ -3713,7 +3741,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
                 w(descriptor.data)==0x5be0&&w(descriptor.data+4)==16000;
  const int ema2_timer_voice=(adsr2==0x5fcb&&
     (ema2_timer_cue_profile(candidate,bank,program,p,descriptor.data)||
-     ema2_home_cue_profile(candidate,bank,program,p,descriptor.data)))||
+     ema2_home_cue_profile(candidate,bank,program,p,descriptor.data)||
+     ema2_death_cue_profile(candidate,bank,program,p,descriptor.data)))||
     (adsr2==0x5fc0&&r102_ema2_poison_profile(candidate,bank,program,p,descriptor.data));
  /* The loop bit also requires the physical ADPCM repeat markers and stable
   * predictor history validated by the decoder. */
@@ -4812,9 +4841,17 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     v->sequence_core_turn=1;
    /* Retain the bound landing sequence across duplicate checks and deferred PCM. */
    if(program==0xb4&&origin->source_program==program&&!origin->source_bank&&
-      !origin->source_flags&&!origin->variations&&gh_enemy_entry_model_is_registered(model)&&
+      !origin->source_flags&&!origin->variations&&
+      (gh_enemy_entry_model_is_registered(model)||gh_enemy_entry_model_is_registered_heavy(model))&&
       origin->resource==model->enemy_entry->resource.bytes){
     const gh_actor_motion *motion=model->motion_owner;
+    if(gh_enemy_entry_model_is_registered_heavy(model)&&!origin->record_index&&
+       motion&&motion->b.model==model&&origin->resource_bytes==motion->b.resource_bytes&&
+       origin->resource_bytes>=0x138&&origin->sequence_offset==motion->sequence_offset&&
+       motion->motion.offset==w(origin->resource+0x130)&&
+       origin->sequence_offset==w(origin->resource+0x134)&&
+       h(motion->pending_sound.sequence_record)==9)
+     v->sequence_landing_impact=1;
     if(motion&&motion->b.model==model&&r102_em0a_voice_actor(v)&&
        gh_actor_motion_bound_em0a_standing_death(motion)&&
        origin->resource_bytes==motion->b.resource_bytes&&origin->sequence_offset==motion->sequence_offset)

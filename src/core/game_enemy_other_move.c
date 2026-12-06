@@ -5,6 +5,7 @@
 #include "game_actor_inverse.h"
 #include "game_scene_at_geometry.h"
 #include "game_enemy_timers.h"
+#include "game_player_root_delta.h"
 #include "frame_state.h"
 #include "id_layout_rotation.h"
 #include <fenv.h>
@@ -39,6 +40,32 @@ static gh_actor_motion_status stop(gh_enemy_other_move *s,uint32_t frontier,
 static gh_actor_motion_status finished(gh_enemy_other_move *s)
 {
     s->original_returned=1;
+    return GH_ACTOR_MOTION_OK;
+}
+
+gh_actor_motion_status gh_enemy_other_move_bind_death(gh_enemy_other_move *s,
+    const gh_room_state *room,gh_core_save_view save,gh_enemy2a2_release release,void *context)
+{
+    if(!s||!room||!release||(s->death_room&&(s->death_room!=room||
+       s->death_save.bytes!=save.bytes||s->death_save.size!=save.size||
+       s->death_release!=release||s->death_context!=context)))return GH_ACTOR_MOTION_ARGUMENT;
+    s->death_room=room;s->death_save=save;s->death_release=release;s->death_context=context;
+    return GH_ACTOR_MOTION_OK;
+}
+
+/* 28FB08 -> 2BEFE8. A missing placement returns zero without changing a row. */
+static gh_actor_motion_status heavy_mark_room(gh_enemy_other_move *s,const gh_enemy2a2_init *prefix)
+{
+    const unsigned stamp=half(prefix->root->bytes+0x640);
+    if(stamp==0xff)return GH_ACTOR_MOTION_OK;
+    const gh_room_state *room=s->death_room;
+    if(!room||!room->record||room->record->room!=prefix->bindings.work->room||
+       !room->active||room->size<12||room->active[8]>64||
+       room->active[8]>(room->size-12)/24)return stop(s,0x2befe8,GH_ACTOR_MOTION_UNSUPPORTED);
+    for(unsigned i=0;i<room->active[8];i++){
+        uint8_t *row=room->active+12+24*i;
+        if(row[0x13]==stamp){row[0x14]=1;break;}
+    }
     return GH_ACTOR_MOTION_OK;
 }
 
@@ -1046,8 +1073,8 @@ static gh_actor_motion_status heavy_move_tail(gh_enemy_other_move *s,gh_enemy2a2
     const gh_static_transform_policy policy=prefix->bindings.policy;
     uint32_t pc=0;
     if(s->stage==12){
-        if(gh_game_object_opacity_002a87e8(root,NULL,prefix->bindings.work,s->opacity,
-            GH_CAMERA_NATIVE_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x2a87e8,GH_ACTOR_MOTION_UNSUPPORTED);
+        /* 2856C0 owns its opacity below. It does not call 2A87E8: that
+         * unrelated camera helper would overwrite 288C98's death fade. */
         s->stage=13;
     }
     if(s->stage==13){
@@ -1141,6 +1168,123 @@ static gh_actor_motion_status heavy_move_tail(gh_enemy_other_move *s,gh_enemy2a2
     return finished(s);
 }
 
+enum { HEAVY_DEATH_DISPATCH=100,HEAVY_DEATH_SOLID,HEAVY_DEATH_MARK,HEAVY_DEATH_COUNT,
+       HEAVY_DEATH_BIND,HEAVY_DEATH_SOUND,HEAVY_DEATH_STEP,HEAVY_DEATH_ROTATE,
+       HEAVY_DEATH_TRANSLATE,HEAVY_DEATH_FADE,HEAVY_DEATH_RELEASE };
+
+/* Original 288930 dispatch, 288B78 death motion, and 288C98 fade/release. */
+static gh_actor_motion_status heavy_death(gh_enemy_other_move *s,gh_enemy2a2_virtual_init *actor)
+{
+    gh_enemy2a2_init *prefix=&actor->prefix;
+    gh_title_player_view *root=prefix->root;
+    uint8_t *p=root->bytes;
+    uint32_t pc=0;
+    if(s->stage==5)s->stage=HEAVY_DEATH_DISPATCH;
+    if(s->stage==HEAVY_DEATH_DISPATCH){
+        const uint32_t held=word(p+0x15c4);
+        if(held){
+            void *object=NULL;
+            if(!s->target_bindings||!s->offer_factory||gh_room_object_lookup(s->target_bindings->pools,
+               held,GH_ROOM_OBJECT_OM,s->offer_factory,&object)||!object)
+                return stop(s,0x1c2490,GH_ACTOR_MOTION_UNSUPPORTED);
+            gh_om_object *item=object;
+            if(!item->view.bytes||item->view.size<0x664)return stop(s,0x1c2490,GH_ACTOR_MOTION_BOUNDS);
+            if(!item->view.bytes[0x660])put(item->view.bytes+0x630,0);
+            put(p+0x15c4,0);
+        }
+        if(p[0x2f5]>=3)p[0x2f5]=0;
+        if(p[0x2f5]!=1&&p[0x2f5]!=2)return stop(s,0x288a58,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->stage=p[0x2f5]==1?HEAVY_DEATH_SOLID:HEAVY_DEATH_FADE;
+    }
+    if(s->stage==HEAVY_DEATH_SOLID){
+        if(gh_collision_solid_set_enabled_001351d8(actor->pose.bindings.solids,root,0,&pc))
+            return stop(s,pc?pc:0x1351d8,GH_ACTOR_MOTION_UNSUPPORTED);
+        put_float(p+0x54c,3);
+        s->stage=p[0x2f6]==0?HEAVY_DEATH_MARK:p[0x2f6]==1?HEAVY_DEATH_STEP:12;
+    }
+    if(s->stage==HEAVY_DEATH_MARK){
+        gh_actor_motion_status status=heavy_mark_room(s,prefix);
+        if(status)return status;
+        s->stage=HEAVY_DEATH_COUNT;
+    }
+    if(s->stage==HEAVY_DEATH_COUNT){
+        /* Original 1FBEE8: null data is a no-op; both fields wrap at 16 bits. */
+        if(s->death_save.bytes){
+            if(s->death_save.size<GH_CORE_SAVE_BYTES)return stop(s,0x1fbee8,GH_ACTOR_MOTION_BOUNDS);
+            put_half(s->death_save.bytes+0x96,(uint16_t)(half(s->death_save.bytes+0x96)+1));
+            put_half(s->death_save.bytes+0xbb6,(uint16_t)(half(s->death_save.bytes+0xbb6)+1));
+        }
+        s->stage=HEAVY_DEATH_BIND;
+    }
+    if(s->stage==HEAVY_DEATH_BIND){
+        const gh_object_view *r=&prefix->resource;
+        if(!r->bytes||!r->file_extent_known||r->file_extent<0x138||r->file_extent>r->size)
+            return stop(s,0x288bd8,GH_ACTOR_MOTION_BOUNDS);
+        if(!s->motion.active){
+            gh_actor_motion_bindings b=prefix->motion.b;
+            b.effect=s->effect;b.context=s->effect_context;b.sound=s->sound;b.sound_context=s->sound_context;
+            gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(&s->motion,
+                &prefix->motion,&b,word(r->bytes+0x130),word(r->bytes+0x134),0,5,0,1);
+            if(status)return stop(s,s->motion.frontier?s->motion.frontier:0x2a8578,status);
+        }
+        gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(&s->motion);
+        if(status)return stop(s,s->motion.frontier?s->motion.frontier:0x2a8578,status);
+        s->stage=HEAVY_DEATH_SOUND;
+    }
+    if(s->stage==HEAVY_DEATH_SOUND){
+        if(!s->sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!s->sound_request.model)s->sound_request=(gh_motion_sound_request){
+            .model=&prefix->model.model,.actor=root,.bank=1,.program=0x5f};
+        uint32_t handle;
+        gh_actor_motion_status status=s->sound(s->sound_context,&s->sound_request,&handle,&pc);
+        if(status)return stop(s,pc?pc:0x2cba48,status);
+        ++p[0x2f6];s->stage=HEAVY_DEATH_STEP;
+    }
+    if(s->stage==HEAVY_DEATH_STEP){
+        if(!actor->pose.bindings.rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
+        int ended;
+        gh_actor_motion_status status=gh_actor_motion_step_00157c18(&prefix->motion,
+            *actor->pose.bindings.rate,prefix->bindings.policy,&ended,&pc);
+        if(status)return stop(s,pc?pc:0x157c18,status);
+        if(ended){p[0x2f4]=2;p[0x2f5]=2;p[0x2f6]=0;p[0x2f7]=0;s->stage=12;}
+        else s->stage=HEAVY_DEATH_ROTATE;
+    }
+    if(s->stage==HEAVY_DEATH_ROTATE){
+        if(gh_player_root_rotation_0014f9f0(root,prefix->bindings.work,prefix->bindings.policy,&pc))
+            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->stage=HEAVY_DEATH_TRANSLATE;
+    }
+    if(s->stage==HEAVY_DEATH_TRANSLATE){
+        if(gh_player_root_translation_0014f928(root,prefix->bindings.work,prefix->bindings.policy,&pc))
+            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->stage=12;
+    }
+    if(s->stage==HEAVY_DEATH_FADE){
+        put_float(p+0x54c,3);
+        if(!p[0x2f6]){
+            gh_actor_motion_status status=heavy_mark_room(s,prefix);
+            if(status)return status;
+            ++p[0x2f6];
+        }
+        if(p[0x2f6]==1){
+            fenv_t env;
+            const float alpha=scalar(p+0x24c);
+            if(!isfinite(alpha)||!begin(&env))return stop(s,0x288cf0,GH_ACTOR_MOTION_CALLEE);
+            float next=sub(alpha,.1f);
+            if(fesetenv(&env))return stop(s,0x288cf0,GH_ACTOR_MOTION_CALLEE);
+            if(next<=0){next=0;s->stage=HEAVY_DEATH_RELEASE;}else s->stage=12;
+            put_float(p+0x24c,next);
+        }else s->stage=12;
+    }
+    if(s->stage==HEAVY_DEATH_RELEASE){
+        if(!s->death_release)return stop(s,0x290770,GH_ACTOR_MOTION_UNSUPPORTED);
+        gh_actor_motion_status status=s->death_release(s->death_context,s->actor_handle,&pc);
+        if(status)return stop(s,pc?pc:0x290770,status);
+        ++p[0x2f6];s->stage=12;
+    }
+    return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
     gh_enemy2a2_virtual_init *actor,const gh_title_player_view *player)
 {
@@ -1202,7 +1346,11 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
         put(p+0x600,word(p+0x600)&0x7fffffffu);
         s->stage=5;
     }
-    if((s->stage==5&&p[0x2f4]==1)||
+    if((s->stage==5&&p[0x2f4]==2)||
+       (s->stage>=HEAVY_DEATH_DISPATCH&&s->stage<=HEAVY_DEATH_RELEASE)){
+        gh_actor_motion_status status=heavy_death(s,actor);
+        if(status)return status;
+    }else if((s->stage==5&&p[0x2f4]==1)||
        (s->stage>=HEAVY_REACTION_SOLID&&s->stage<=HEAVY_REACTION_WORLD)){
         gh_actor_motion_status status=heavy_reaction_002887d0(s,actor);
         if(status)return status;

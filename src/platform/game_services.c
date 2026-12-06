@@ -8500,6 +8500,16 @@ static gh_actor_motion_status release_stamp19_enemy(void *context,const gh_enemy
  return status;
 }
 
+static gh_actor_motion_status heavy_release_00290770(void *context,uint32_t handle,uint32_t *frontier)
+{
+ gh_game_services *s=context;
+ int removed=0;
+ gh_actor_motion_status status=gh_enemy_ems_remove_00290770(s->enemies,&s->enemy_removal,
+    handle,s->b.voices,&removed,frontier);
+ if(!status)s->enemy_removal=(gh_enemy_manager_remove){0};
+ return status;
+}
+
 static gh_actor_motion_status west_devil_release_00290770(void *context,const gh_enemy_entry *entry,
  uint32_t *frontier)
 {
@@ -8751,7 +8761,28 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
        s->enemy_sound.bound?gh_actor_attached_sound_motion:NULL,s->enemy_sound.bound?&s->enemy_sound:NULL);
     if(!status)status=gh_enemy_other_move_bind_2a2_offer(move,heavy_offer_item_0028645c,&s->om_factory,handle);
     if(!status)status=gh_enemy_other_move_bind_navigation(move,&s->step.nearcheck);
+    if(!status)status=gh_enemy_other_move_bind_death(move,&s->room_state,s->b.save,heavy_release_00290770,s);
     if(!status)status=gh_enemy2a2_move_002856c0(move,enemy.enemy2a2,&s->title_player.view);
+#ifdef GH_NATIVE_STARTUP_QA
+    if(work->room==0x100&&enemy.actor->view.size>=0x642&&
+       !enemy.actor->view.bytes[0x54a]&&!enemy.actor->view.bytes[0x54b]&&
+       enemy.actor->view.bytes[0x2f4]==2){
+     const uint8_t *raw=enemy.actor->view.bytes;
+     int room_dead=-1;
+     (void)gh_r100_enemy_dead_0028fb38(&s->room_state,enemy.actor,&room_dead);
+     uint16_t kills=0,total=0;
+     if(s->b.save.bytes&&s->b.save.size>=GH_CORE_SAVE_BYTES){
+      memcpy(&kills,s->b.save.bytes+0x96,2);memcpy(&total,s->b.save.bytes+0xbb6,2);
+     }
+     fprintf(stderr,"QA_R100_HEAVY_DEATH {\"work_clock\":%u,\"handle\":%u,\"stamp\":%u,"
+       "\"hp\":0,\"state\":%u,\"alpha_bits\":%u,\"room_dead\":%d,\"npc_kills\":%u,"
+       "\"total_npc_kills\":%u,\"manager_published\":%u,\"status\":%u,\"frontier\":%u,\"returned\":%u}\n",
+       u32((const uint8_t *)work+0x210),handle,(unsigned)(raw[0x640]|(unsigned)raw[0x641]<<8),
+       u32(raw+0x2f4),u32(raw+0x24c),room_dead,kills,total,
+       enemy.model->enemy_entry?(unsigned)enemy.model->enemy_entry->published:0,
+       (unsigned)status,move->frontier,move->original_returned);
+    }
+#endif
    }else if(entry==0x1c9860&&enemy.weapon){
     gh_held_weapon_effect_context effects={s,&enemy.actor->view};
     status=gh_enemy363_move_001c9860(move,enemy.weapon,held_weapon_motion_effect,&effects);

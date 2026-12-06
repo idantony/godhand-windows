@@ -9,12 +9,14 @@
 #include "game_collision_solid_step.h"
 #include "game_terrain_sphere.h"
 #include "game_enemy_route_graph.h"
+#include "game_room_state.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 typedef gh_actor_motion_status (*gh_enemy2a2_offer_item)(void *,gh_om_box_item_drop *,
     const gh_actor_model *,uint32_t,uint32_t *);
+typedef gh_actor_motion_status (*gh_enemy2a2_release)(void *,uint32_t,uint32_t *);
 
 typedef struct {
     const void *owner;
@@ -44,7 +46,14 @@ typedef struct {
     const gh_om_factory *offer_factory;
     gh_om_box_item_drop offer;
     uint32_t actor_handle;
+    const gh_room_state *death_room;
+    gh_core_save_view death_save;
+    gh_enemy2a2_release death_release;
+    void *death_context;
 } gh_enemy_other_move;
+
+gh_actor_motion_status gh_enemy_other_move_bind_death(gh_enemy_other_move *,
+    const gh_room_state *,gh_core_save_view,gh_enemy2a2_release,void *);
 
 /* Borrow the same room/player resolver and ELF as ordinary player target queries. */
 gh_actor_motion_status gh_enemy_other_move_bind_targets(gh_enemy_other_move *,

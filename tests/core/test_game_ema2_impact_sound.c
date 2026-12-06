@@ -264,6 +264,27 @@ int main(int argc,char **argv)
   C(!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
  }
  C(seen==3&&submissions==stops);
+ /* 288B78's original zero-HP cry uses the loaded EMA2 bank, not CORE. */
+ memcpy(enemy.view.bytes+0x2f4,&(uint32_t){0x102},4);
+ memcpy(enemy.view.bytes+0x54a,&(uint16_t){0},2);
+ memcpy(enemy.view.bytes+0x640,&(uint16_t){6},2);
+ request.program=0x5f;
+ uint8_t death_row[48];gh_sound_span death_sample,death_tail;
+ C(!gh_audio_get_program(registry,(int16_t)bank,0x5f,0,death_row)&&
+   !gh_audio_sample_at(registry,(int16_t)bank,4,&death_sample,&death_tail));
+ uint32_t sample_offset;memcpy(&sample_offset,death_sample.data,4);
+ C(sample_offset==0x3570&&death_row[4]==4&&death_sample.data[10]==0xcb);
+ uint32_t death_handle=0;
+ gh_actor_motion_status death_status=gh_actor_attached_sound_motion(&source,&request,&death_handle,&frontier);
+ if(death_status)fprintf(stderr,"death cue bank %d status %d frontier %08x detail %d\n",bank,death_status,frontier,source.detail);
+ C(!death_status&&death_handle);
+ gh_se_voice_info death_info;
+ C(!gh_se_voice_query(voices,death_handle,&death_info)&&death_info.pending&&
+   death_info.bank==bank&&death_info.program==0x5f&&death_info.sample_slot==4);
+ C(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,death_handle,&death_info)&&
+   death_info.native_voice&&!death_info.pending&&death_info.frames&&death_info.rate==11025&&
+   death_info.adsr1==0x80ff&&death_info.adsr2==0x5fcb&&death_info.attached_model==&model.model);
+ C(!gh_actor_attached_sound_abort(&source)&&!model.model.sound_borrowers&&submissions==stops);
  C(!gh_actor_attached_sound_abort(&source)&&!gh_enemy_se_banks_destroy(banks));
  gh_se_voice_destroy(voices);
  C(!gh_enemy_model_release_prefix(&model)&&!gh_game_title_player_release(&enemy));
