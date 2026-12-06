@@ -15929,7 +15929,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
     const int r200=r200_shockwave_recoil_actor(&enemy->entry,p)||
         r200_live_shockwave_recoil_actor(&enemy->entry,p);
     const int west=(r100_west_em00_patrol(enemy->entry.b.work,p)&&
-        !positive_hp(p)&&word(p+0x17b4)==80)||registered_em00_shockwave_recoil(s,p);
+        !positive_hp(p)&&word(p+0x17b4)==80)||(!positive_hp(p)&&registered_em00_shockwave_recoil(s,p));
     put(p+0x16d0,word(p+0x16d0)|0x1000u);
     if(s->state1_phase==START&&p[0x2f6]){
         if(p[0x2f7]||p[0x2f6]>3||(!em03&&!r200&&!west&&!positive_hp(p))||
