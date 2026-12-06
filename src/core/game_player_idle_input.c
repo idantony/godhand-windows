@@ -220,7 +220,7 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
       (w(p+0x15f4)&0x10u)&&heat[0x10];
   const int finish_heat_square=p[0x2f5]==9&&p[0x2f6]==1&&!p[0x2f7]&&!heat[0x10];
   const int buffered_reaction_square=b->work->room==0x101&&!p[0x2f4]&&
-      (p[0x2f5]==6||active_heat_square||finish_heat_square)&&
+      (p[0x2f5]==6||p[0x2f5]==7||active_heat_square||finish_heat_square)&&
       (seq&0x10u)&&p[0x621]&&!p[0x622]&&!p[0x623]&&!p[0x624]&&!(pressed&7u);
   if(seq&0x40u){
    if(b->work->room==0x700)return fail(s,0x1169d8,GH_PLAYER_FRAME_UNSUPPORTED);

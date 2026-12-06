@@ -67,6 +67,25 @@ static void test_reaction_triangle(gh_room_pools *pools)
  puts("PASS actual hurt SEQ50 buffered Triangle mode1: exhausted/no-save return0, new-set/under-limit/SEQ20 attack, strict other inputs and suffix retry, unchanged HP/cooldown/MT and4FEnv across3 rooms");
 }
 
+static void test_forward_evade_square(gh_room_pools *pools){
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ for(unsigned trial=0;trial<4;++trial){
+  memset(init,0,sizeof(*init));gh_game_mt_seed_0030f2b0(&init->random,17);gh_game_mt random=init->random;
+  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0},save[GH_CORE_SAVE_BYTES]={0};gh_game_title_player player={0};
+  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+  gh_boot_work work={.room=0x101};put(raw+0x2f4,0x00010700);put(raw+0x548,0x00640064);
+  put(raw+0x15f4,0x20);raw[0x621]=3;put(raw+0x5e0,trial==2?4:1);put(save+0x1d0,4);
+  const uint16_t seq=trial==1?0x70:trial==3?0x40:0x50;memcpy(raw+0x3ac,&seq,2);
+  gh_player_idle_input_bindings b={.frame={.player=&player,.work=&work,.init=init,
+   .current_player=&player.view,.auxiliary_bindings_known=1,.save={save,sizeof(save)}},.targets={.pools=pools,.player=&player.view}};
+  gh_player_idle_input call={0};int result=17;
+  gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
+  if(trial==3)C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==0x123acc&&result==17);
+  else C(!status&&result==(trial!=0)&&w(raw+0x2f4)==(trial?0xb00u:0x10700u));
+  C(w(raw+0x548)==0x00640064&&!memcmp(&random,&init->random,sizeof(random)));
+ }
+ free(init);puts("PASS original forward evade Square: bit10 combo readiness/bit20/exhausted set and closed bit40-only, unchanged HP/MT");
+}
 static gh_player_frame_status r2_modal_probe(void *context,const gh_title_player_view *player,uint32_t *pc)
 {
  unsigned *calls=context;(void)player;*pc=0x2c2b58;
@@ -162,4 +181,5 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  check_idle_circle(&b);
  test_mode_one_r2(&pools);
  test_reaction_triangle(&pools);
+ test_forward_evade_square(&pools);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));free(init);free(data);puts("PASS R100 same registry idle-input: pending2E retry,4FEnv, Heat minimum/state9,ready8,dodge6,modal preciseDoorquery then originalskipgate");return 0;}
