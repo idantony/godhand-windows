@@ -361,6 +361,25 @@ static int registered_em0a_movement_motion(const gh_actor_motion_bindings *b,siz
 
 /* 24D12C and 24D14C select both offsets from the receiver's registered resource.
  * 24D3B8 chooses frame zero or ten before the same blend and mirror call. */
+static int registered_default_evade_motion(const gh_actor_motion_bindings *b,size_t motion,
+ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(!b||!b->model||!b->work||!b->resource||!b->model->root.bytes||
+    b->model->root.size<=0x17c3||blend!=3||(start&&start!=0x40a00000u)||
+    !gh_enemy_entry_model_is_registered(b->model))return 0;
+ const gh_enemy_entry *entry=b->model->enemy_entry;
+ const uint8_t *p=b->model->root.bytes;
+ const unsigned dependency=rd(p+0x564);
+ const unsigned kind=dependency==0x227?0x202u:0x204u;
+ return (dependency==0x227||dependency==0x214||dependency==0x215)&&
+    entry->request.object_kind==kind&&entry->resource.kind==kind&&
+    b->work==entry->b.work&&half(p+0x2f4)==0x0a00&&
+    p[0x2f7]<=1&&start==(p[0x2f7]?0u:0x40a00000u)&&flags==(p[0x17c3]?0x42u:0x40u)&&
+    entry->resource.bytes==b->resource&&entry->resource.file_extent_known&&
+    entry->resource.file_extent==b->resource_bytes&&b->resource_bytes<=entry->resource.size&&
+    span(b->resource_bytes,0xec,8)&&motion==rd(b->resource+0xec)&&candidate==rd(b->resource+0xf0);
+}
+
 static int registered_square_rear_motion(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
@@ -403,10 +422,11 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  const int turn=registered_em27_turn(b,motion,candidate,start,blend,flags);
  const int counter=registered_default_counter_motion(b,motion,candidate,start,blend,flags);
  const int rear=registered_square_rear_motion(b,motion,candidate,start,blend,flags);
+ const int evade=registered_default_evade_motion(b,motion,candidate,start,blend,flags);
  const int home=registered_em0a_movement_motion(b,motion,candidate,start,blend,flags);
  const int wall=flags==2&&!start&&blend==3&&gh_actor_motion_registered_em0a_wall_clip(b,motion,candidate)&&
     b->model->root.bytes[0x17c3];
- return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn||counter||rear||wall||home)?2u:0u)))&&
+ return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn||counter||rear||evade||wall||home)?2u:0u)))&&
     (!start||gh_actor_motion_seek_start_for_motion(b,motion,candidate,start,blend,flags))&&(!flags||blend||leap);
 }
 
@@ -485,19 +505,7 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
  if(registered_square_rear_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
- /* 214DE0 variant zero opens the registered pair at EC/F0 five frames in. */
- if(start_bits==0x40a00000u&&blend_frames==3&&b&&b->work&&b->model&&
-    gh_enemy_entry_model_is_registered(b->model)){
-  const gh_enemy_entry *entry=b->model->enemy_entry;
-  const uint8_t *p=b->model->root.bytes;
-  if(b->work==entry->b.work&&entry->request.entry_number<2&&
-     gh_enemy204_is_r103_entry(&entry->request,b->work->room)&&
-     rd(p+0x2f4)==0x00000a00u&&flags==(p[0x17c3]?0x42u:0x40u)&&
-     entry->resource.kind==entry->request.object_kind&&b->resource&&b->resource==entry->resource.bytes&&
-     entry->resource.file_extent_known&&entry->resource.file_extent==b->resource_bytes&&
-     b->resource_bytes<=entry->resource.size&&span(b->resource_bytes,0xec,8)&&
-     motion==rd(b->resource+0xec)&&candidate==rd(b->resource+0xf0))return 1;
- }
+ if(registered_default_evade_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(b&&b->model&&b->model->root.bytes&&b->model->root.size>=0x300){
   const uint8_t *p=b->model->root.bytes;
   if(half(p+0x2fe)==0x100&&b->model->root.original_vtable214==0x41d220&&

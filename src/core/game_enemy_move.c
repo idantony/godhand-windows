@@ -2450,7 +2450,7 @@ static int registered_motion(const gh_enemy_move_actor *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
 
-static int completed_registered_motion_call(const gh_enemy202_move *s,unsigned blend,uint16_t flags)
+static int completed_registered_motion_call(const gh_enemy202_move *s,uint32_t start,unsigned blend,uint16_t flags)
 {
     const gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -2465,7 +2465,7 @@ static int completed_registered_motion_call(const gh_enemy202_move *s,unsigned b
         call->model==motion->b.model&&call->work==entry->b.work&&
         call->resource==resource->bytes&&call->resource_bytes==resource->file_extent&&
         call->motion_offset==motion->motion.offset&&call->candidate_offset==motion->sequence_offset&&
-        !call->start_frame_bits&&!motion->start_frame_bits&&
+        call->start_frame_bits==start&&motion->start_frame_bits==start&&
         call->blend_frames==blend&&motion->blend_frames==blend&&
         call->flags==motion->flags&&call->flags==flags&&call->release_previous;
 }
@@ -2520,13 +2520,13 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     /* Retain the actual completed original invocation across frame resets. */
     const int registered_reaction_return=s->pending_ai_pc==0x24da80&&s->state1_phase==13&&
         mode==0x0101&&p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
-        completed_registered_motion_call(s,2,p[0x17c3]?2u:0u);
+        completed_registered_motion_call(s,0,2,p[0x17c3]?2u:0u);
     const int registered_counter_return=s->pending_ai_pc==0x23afd8&&s->substate67_stage==109&&
         mode==0x6900&&p[0x2f6]==3&&p[0x2f7]<=1&&p[0x1864]<=1&&
-        completed_registered_motion_call(s,10,p[0x17c3]?2u:0u);
+        completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u);
     const int registered_evade_return=s->pending_ai_pc==0x214de0&&s->substate67_stage==245&&
-        mode==0x0a00&&p[0x2f6]==1&&p[0x2f7]==1&&p[0x1864]<=1&&dependency==0x227&&
-        completed_registered_motion_call(s,3,0x40u|(p[0x17c3]?2u:0u));
+        mode==0x0a00&&p[0x2f6]==1&&p[0x2f7]<=1&&p[0x1864]<=1&&dependency==0x227&&
+        completed_registered_motion_call(s,p[0x2f7]?0:0x40a00000u,3,0x40u|(p[0x17c3]?2u:0u));
     const int registered_hold_return=s->pending_ai_pc==0x236190&&mode==0x4d00&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&registered_motion(&s->runtime)&&
         gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
@@ -6964,7 +6964,7 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
     const int registered_em27=word(p+0x564)==0x227&&registered_motion(&s->runtime)&&
         s->runtime.entry==&enemy->entry&&enemy->entry.object.view.bytes==p;
     if((!opening&&!arena&&!boss&&!r104&&!side_em00&&!side_em0f&&!side_em27&&!registered_em27)||
-       (variant!=1&&!(variant==0&&(r104||boss))))
+       (variant!=1&&!(variant==0&&(r104||boss||registered_em27))))
         return stop(s,0x214de0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         if(p[0x2f6]>1)return advance_state0_tail(s,p);
