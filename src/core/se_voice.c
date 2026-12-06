@@ -31,7 +31,7 @@ struct voice {
  const uint8_t *sequence_resource;
  const uint8_t *counter_resource;
  size_t counter_resource_bytes;
- uint8_t registered_core_counter,sequence_default_knockdown;
+ uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
  size_t finite_resource_bytes,finite_sample_tail_bytes;
@@ -2811,11 +2811,19 @@ static int r100_devil_spawn_cue(const struct voice *v,const uint8_t *p)
  const gh_actor_model *model=v->model;
  if(!v->source_owner||v->part_index!=-1||v->requested_bank||v->requested_program!=5||
     v->info.bank||v->info.program!=5||v->info.position_mode!=2||!model||!model->work||
-    model->work->room!=0x100||!model->root.bytes||model->root.size<=0x1651||
+     !model->root.bytes||model->root.size<=0x1651||
     model->root.original_vtable214!=0x4479c8)return 0;
  const uint8_t *actor=model->root.bytes;
- return h(actor+0x2fe)==0x220&&w(actor+0x564)==0x220&&w(actor+0x1644)==0x400000&&
-    actor[0x1651]==0xff&&w(p)==0x00050000&&w(p+4)==0x00310000&&w(p+8)==0x272&&
+ if(model->enemy_entry||v->registered_transform_spawn){
+  /* Original2042E0 requests this direct cue from the registered own220
+   * constructor. A failed native claim keeps its original source identity. */
+  if(!v->direct_request||!gh_enemy_entry_has_registered_transform_resource(model->enemy_entry)||
+     (v->registered_transform_spawn&&
+      (v->counter_resource!=model->enemy_entry->resource.bytes||
+       v->counter_resource_bytes!=model->enemy_entry->resource.file_extent)))return 0;
+ }else if(model->work->room!=0x100||w(actor+0x1644)!=0x400000||actor[0x1651]!=0xff)return 0;
+ return h(actor+0x2fe)==0x220&&w(actor+0x564)==0x220&&
+    w(p)==0x00050000&&w(p+4)==0x00310000&&w(p+8)==0x272&&
     w(p+0xc)==0x00220000&&w(p+0x10)==0x007f007f&&w(p+0x14)==0x005a0040&&
     !w(p+0x18)&&!w(p+0x1c)&&w(p+0x20)==4&&!w(p+0x24)&&!w(p+0x28)&&!w(p+0x2c);
 }
@@ -5051,6 +5059,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     v->counter_resource=model->enemy_entry->resource.bytes;
     v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
   }
+  if(!origin&&!bank&&program==5&&part==-1&&model->enemy_entry&&
+     model->enemy_entry->request.object_kind==0x220){
+   v->registered_transform_spawn=1;
+   v->counter_resource=model->enemy_entry->resource.bytes;
+   v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
+  }
   if(origin&&part==-1){
    /* The matched 230F20 caller bound this ordinary resource row before
     * the actual SEQ queued CORE70. Preserve that origin through pitch setup. */
@@ -5833,6 +5847,10 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
   return unsupported(s,0x2ce588);
  if(v->registered_finite_voice&&v->info.pending&&!registered_finite_voice_profile(s,v,NULL))
   return unsupported(s,0x2ce588);
+ /* Actual detach captures the position and releases the model after PCM is
+  * prepared. Its independent pending voice remains valid with modelNULL. */
+ if(v->registered_transform_spawn&&v->info.pending&&v->model&&
+    !r100_devil_spawn_cue(v,v->descriptor))return unsupported(s,0x2ce588);
  if(v->sequence_default_knockdown&&v->info.pending&&
     !default_knockdown_resource(v->model,v->sequence_resource,v->default_knockdown_resource_bytes))
   return unsupported(s,0x2ce588);
