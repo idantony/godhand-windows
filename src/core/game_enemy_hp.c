@@ -8,8 +8,17 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
  if(policy!=GH_EM_NUMERIC_EXACT&&policy!=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE)return GH_ACTOR_MODEL_ARGUMENT;
  if(s->stage&&s->tail!=t)return GH_ACTOR_MODEL_BUSY;
  gh_enemy_entry*e=t->entry;uint8_t*p=e->object.view.bytes;gh_core_save_view save=e->b.save;
- const int devil=e->request.object_kind==0x220&&e->request.dependency_kind==0x220&&
-     e->b.work->room==0x100&&p[0x186b]==1&&e->request.flags==0x400000;
+ if(s->stage&&s->transform_entry){
+  if(s->transform_entry!=e||!save.bytes||save.size<GH_CORE_SAVE_BYTES||
+     !gh_enemy_entry_has_registered_transform_resource(e)||
+     e->resource.bytes!=s->transform_resource||
+     e->resource.file_extent!=s->transform_resource_bytes||
+     gh_game_objects_validate_source(s->transform_source.owner,&s->transform_source,
+        s->transform_resource,s->transform_resource_bytes))return GH_ACTOR_MODEL_ARGUMENT;
+  s->frontier=0x2036b0;e->frontier=s->frontier;
+  return GH_ACTOR_MODEL_UNSUPPORTED;
+ }
+ const int devil=gh_enemy_entry_is_registered_transform(e);
  const int r103=gh_enemy204_is_r103_entry(&e->request,e->b.work->room);
  const int r103_boss=r103&&e->request.entry_number<2;
  const int r104_boss=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
@@ -20,6 +29,9 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   return GH_ACTOR_MODEL_ARGUMENT;
  if(!s->stage){p[0x622]=0;unsigned level=p[0x186b];static const uint16_t hp20a[]={148,192,236,296,340,399,444,488};
   static const uint16_t hp200[]={74,96,118,148,170,192,222,244};
+  /* Actual42CEF0[220] ->203174, then42D230. 220 takes the zero
+   * bonus branch203578; flags1644 belong to the following motion selector. */
+  static const uint16_t hp220[]={330,370,420,460,500,540,580,620};
   /* Original 42CEF0 sends runtime227/228/229 to202C04, then the same
    * 42D110 rank table and elite17C1 flag. Bonus table42D2F0 defaults to0. */
   const uint32_t runtime_dependency=word(p,0x564);
@@ -28,10 +40,11 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   /* 42CEF0[0x0F] -> 202D9C -> the 42D190 level table. */
   static const uint16_t hp20f[]={37,51,66,81,96,111,125,140};
   const uint16_t *hp=hp200;
-  if(exchange)hp=hp227;
+  if(devil)hp=hp220;
+  else if(exchange)hp=hp227;
   else if(e->request.dependency_kind==0x20a||r200_heavy)hp=hp20a;
   else if(e->request.dependency_kind==0x20f)hp=hp20f;
-  uint32_t value=r104_boss?1000u:r103_boss?580u:devil?330u:level>=2&&level<=8?hp[level-1]:hp[0];
+  uint32_t value=r104_boss?1000u:r103_boss?580u:level>=2&&level<=8?hp[level-1]:hp[0];
   /* Actual1FABB0 visits atmostsix equippedA8 bytes whenroomhigh!=0.
    * The 20A and 200 bonus-switch default is 0; no globalplayerHP read occurs. */
   uint8_t equipped=0;if(((uint16_t)e->b.work->room>>8)!=0){unsigned n=save.bytes[0x156];if(n>6)n=6;for(unsigned i=0;i<n;i++)if(save.bytes[0xa8+i])equipped++;}
@@ -53,7 +66,7 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
    value+=r104_boss?bonus:bonus/4;
   }
   if(!(word(save.bytes,0x14)&0x4000000)){unsigned difficulty=save.bytes[0x1f];if(difficulty==0){if(policy!=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE){s->frontier=0x20367c;return GH_ACTOR_MODEL_UNSUPPORTED;}
-    /* value<=488 exactly converts tobinary32; factor3F4CCCCD is
+    /* These supported HP values exactly convert tobinary32; factor3F4CCCCD is
      * 13421773/2^24. ChopZero product andCVT preserve integerfloor:
      * floor(exactproduct) is itself exactly representable. No hostFEnv. */
     value=(uint32_t)(((uint64_t)value*UINT64_C(13421773))>>24);
@@ -63,6 +76,10 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   if(r104_boss){uint32_t timer=0x40a00000;memcpy(p+0x54c,&timer,4);}
   p[0x622]=(uint8_t)(devil||r103_boss||r104_boss);uint16_t small=(uint16_t)value;memcpy(p+0x548,&small,2);memcpy(p+0x54a,&small,2);
   s->tail=t;s->hp=value;s->equipped_count=equipped;s->stage=1;
+  if(devil){
+   s->transform_entry=e;s->transform_resource=e->resource.bytes;
+   s->transform_resource_bytes=e->resource.file_extent;s->transform_source=e->resource.source;
+  }
  }
  /* Next original2036B0 begins per-dependency data selection. */
  s->frontier=0x2036b0;e->frontier=s->frontier;return GH_ACTOR_MODEL_UNSUPPORTED;
