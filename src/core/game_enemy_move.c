@@ -5446,8 +5446,13 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     uint32_t pc=0;
     const int r105_exchange=r105_exchanged_enemy(work,p);
     const unsigned stamp=half(p+0x640);
-    const int r105_em0a=work->room==0x105&&dependency==0x20a&&appearance==0&&(stamp==3||stamp==5);
-    const int r101_em0a=work->room==0x101&&dependency==0x20a&&appearance==1&&stamp==7;
+    /* Original 20FBB8 selects these unarmed MD2 rows by appearance and
+     * dependency. Registration supplies the resource owner in every room. */
+    const int em0a_entry=dependency==0x20a&&
+        appearance==enemy->entry.request.appearance&&
+        (appearance==0||appearance==1||appearance==5)&&
+        registered_motion(&s->runtime)&&
+        gh_actor_motion_registered_em0a_resource(&motion->b);
     const int em0a_appearance5=dependency==0x20a&&appearance==5;
     const int em0f_appearance0=dependency==0x20f&&appearance==0;
     const int em27_appearance0=dependency==0x227&&appearance==0;
@@ -5457,7 +5462,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const int r101_appearance4=work->room==0x101&&appearance==4&&
         ((stamp==5&&dependency==0x202)||((stamp==9||stamp==10||stamp==11)&&dependency==0x227)||
          (stamp==12&&dependency==0x200));
-    const int r105_entry=r105_exchange||r105_em0a||r101_em0a||appearance1_em03||r101_appearance4;
+    const int r105_entry=r105_exchange||appearance1_em03||r101_appearance4;
     const int r105_stamp8=work->room==0x105&&stamp==8&&dependency==0x202&&appearance==0;
     const int unarmed_em02=dependency==0x202&&appearance==0&&
         ((work->room==0x100&&(stamp==29||stamp==32))||
@@ -5466,13 +5471,15 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const int r104_boss=gh_enemy203_is_r104_entry(&enemy->entry.request,work->room);
     const int r103_minion=appearance==24&&stamp>=2&&
         gh_enemy204_is_r103_entry(&enemy->entry.request,work->room);
+    if(dependency==0x20a&&(appearance==0||appearance==1||appearance==5)&&!em0a_entry)
+        return stop(s,0x20fbb8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         if((r105_stamp8||unarmed_em02||r103_minion||r104_boss)&&held)return stop(s,0x210590,GH_ACTOR_MOTION_UNSUPPORTED);
         if(r105_entry&&(p[0x2f6]>1||held))
             return stop(s,p[0x2f6]>1?0x210a58:0x210590,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!(((appearance==0||appearance==5)&&(dependency==0x200||dependency==0x203))||
             ((appearance==9&&dependency==0x202)||r102_armed_em00)||em0a_appearance5||em0f_appearance0||em27_appearance0||
-            common_appearance1||r105_entry||r105_stamp8||unarmed_em02||r103_minion||r104_boss||r200))
+            common_appearance1||em0a_entry||r105_entry||r105_stamp8||unarmed_em02||r103_minion||r104_boss||r200))
             return stop(s,0x20fbb8,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         switch(p[0x2f6]){
@@ -5521,7 +5528,8 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                     sequence=offset+4;
                 }
             }else if(!enter){
-                if(common_appearance1)offset=0x404;
+                if(em0a_entry)offset=appearance==0?0x414:0xbe0;
+                else if(common_appearance1)offset=0x404;
                 else if(em0a_appearance5)offset=0xbe0;
                 else if(em0f_appearance0)offset=0xfcc;
                 else if(appearance==5)offset=dependency==0x203?0x7bc:0x42c;
@@ -5543,10 +5551,10 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                     return stop(s,0x21000c,GH_ACTOR_MOTION_UNSUPPORTED);
                 offset=0xcf8;
                 sequence=0xcfc;
-            }else if(r105_em0a||r101_em0a){
-                /* Dependency 20A dispatches to 20FD18. */
-                offset=0x828;
-                sequence=0x82c;
+            }else if(em0a_entry){
+                /* Appearance 0:20FD18; appearance 1:2103BC. */
+                offset=appearance==0?0x828:0xbd8;
+                sequence=offset+4;
             }else if(r101_appearance4){
                 /* Original 20FBB8 appearance 4 entry rows. */
                 offset=0x40c;

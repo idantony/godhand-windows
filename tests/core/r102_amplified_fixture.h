@@ -2,6 +2,7 @@
  * with explicit test poses. This is not a room replay or a gate completion. */
 #include "r102_registered_fall_fixture.h"
 #include "r102_square_stun_fixture.h"
+#include "entry_em0a_fixture.h"
 static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state)
@@ -22,6 +23,7 @@ static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
  CHECK(!status&&original==&enemy->entry.object&&enemy->hitareas.created[0]&&
   gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b));
  CHECK(!check_r102_square_stun_fixture(enemy,player,elf,elf_size));
+ CHECK(!check_entry_em0a_fixture(enemy,player,elf,elf_size));
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
  gh_hitarea_object *body=&enemy->hitareas.units[0];uint32_t pc=0;
  uint8_t *saved=malloc(enemy->entry.object.view.size);CHECK(saved);memcpy(saved,e,enemy->entry.object.view.size);
