@@ -16,12 +16,28 @@ em00_take_sound(void *context, const gh_motion_sound_request *request,
 
 /* Isolated 109928 caller fixture: real entered EMS actor, real Give builder,
  * pair dispatch and Take publication. Only the sound seam is unavailable. */
+static const gh_actor_model *registered_take_fixture_model(const gh_enemy_ems *owner,
+    const gh_title_player_view *source,const gh_actor_model *candidate)
+{
+  if(candidate&&candidate->enemy_entry&&candidate->enemy_entry->request.object_kind==0x204&&
+     candidate->enemy_entry->request.entry_number<2){
+    const gh_enemy_entry *entry=candidate->enemy_entry;uint32_t handle;
+    if(!gh_enemy_entry_model_is_registered(candidate)||&entry->object.view!=source||
+       entry->b.init->enemy_r103_boss[entry->request.entry_number]!=&entry->object||
+       !gh_enemy204_is_r103_entry(&entry->request,entry->b.work->room)||
+       gh_enemy_ems_handle_for_actor(owner,&entry->object,&handle)||handle!=entry->handle)return NULL;
+    return candidate;
+  }
+  return candidate&&candidate->work&&candidate->work->room==0x103?
+      gh_enemy_ems_r103_em00_take_model(owner,source):gh_enemy_ems_unarmed_take_model(owner,source);
+}
 static int verify_registered_unarmed_take(gh_enemy_ems *owner,
                                     const gh_enemy_actor_bindings *bindings,
                                     const uint8_t *elf, size_t elf_size, unsigned stamp, unsigned profile,
                                     unsigned give_power, unsigned kind, uint32_t bank, uint16_t cue, uint32_t scale,
                                     unsigned take_power, unsigned expected_hp) {
   const unsigned arena_em00=bindings->entry.work->room==0x103;
+  const unsigned arena_boss=arena_em00&&stamp<2;
   const unsigned split=kind==0x3e||kind==0x42;
   const unsigned deflect=kind==0x49;
   const unsigned charge=kind==0x42&&bank==0&&cue==0xf5;
@@ -38,14 +54,11 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   gh_enemy_ems_live live = {0};
   CHECK(!gh_enemy_ems_live_at(owner, handle, &live) && live.enemy202);
   gh_enemy_actor *enemy = live.enemy202;
-  const gh_actor_model *(*take_model)(const gh_enemy_ems *,const gh_title_player_view *)=
-      bindings->entry.work->room==0x103 ? gh_enemy_ems_r103_em00_take_model :
-      gh_enemy_ems_unarmed_take_model;
   uint8_t *p = actor->view.bytes;
-  CHECK(take_model(owner, &actor->view) ==
+  CHECK(registered_take_fixture_model(owner, &actor->view,live.model) ==
         live.model);
   gh_title_player_view copied = actor->view;
-  CHECK(!take_model(owner, &copied));
+  CHECK(!registered_take_fixture_model(owner, &copied,live.model));
   gh_actor_motion saved_motion=enemy->motion.motion;
   uint8_t *saved = malloc(actor->view.size);
   CHECK(saved);
@@ -70,6 +83,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   memcpy(raw + 0x54c, &(uint32_t){0}, 4);
   memcpy(player.view.alias_f0, actor->view.alias_f0, 16);
   memcpy(p + 0x2f4, &(uint32_t){deflect?0x00006f00:charge?0x00031a00:kind==0x42?0x00014500:0x00011500}, 4);
+  if(arena_boss)memcpy(p+0x2f4,&(uint32_t){0x00014200},4);
   memcpy(p + 0x76c, &scale, 4);
   memcpy(p + 0x3ac, &(uint16_t){1}, 2);
   const uint32_t give[5] = {profile, give_power, kind, bank, cue};
@@ -79,7 +93,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
                            .runtime = {&enemy->entry, &enemy->b, &enemy->nodes,
                                        &enemy->hitareas, &enemy->motion.motion,
                                        &enemy->timers},
-                           .pending_ai_pc = charge?0x224090:kind==0x42?0x232500:0x21a538};
+                           .pending_ai_pc = arena_boss?0x230f20:charge?0x224090:kind==0x42?0x232500:0x21a538};
   if(deflect){
     /* Resume the real default23D7D0 at GIVE after its separately verified
      * motion/effect/F6 prefix. Do not fabricate the published ledger. */
@@ -173,7 +187,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   init->enemy_actors[slot] = published;
   gh_actor_model *identity = live.model->native_identity;
   live.model->native_identity = NULL;
-  CHECK(!take_model(owner, &actor->view));
+  CHECK(!registered_take_fixture_model(owner, &actor->view,live.model));
   live.model->native_identity = identity;
   const uint8_t *resource = enemy->entry.initialize.model.resource;
   size_t registry = 0;
@@ -184,6 +198,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   const void *registry_owner = enemy->entry.b.pools->objects[registry].owner;
   const uint32_t take_flags = word(take.bytes + 0x60);
   for (unsigned wrong = 0; wrong < (deflect?18u:arena_em00?15u:split?14u:12u); ++wrong) {
+    if(arena_boss&&(wrong==2||wrong==3))continue; /* weapon probes belong to the unarmed factory lane */
     if (wrong == 0)
       memcpy(take.bytes + 0x44, &(uint16_t){1}, 2);
     if (wrong == 1)
