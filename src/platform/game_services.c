@@ -1418,20 +1418,11 @@ static void qa_r100_normal_grab_owner(gh_game_services *s,const gh_enemy_actor *
 static int registered_default_long_grab_attacker(const gh_game_services *s,const gh_enemy_actor *enemy)
 {
  if(!enemy)return 0;
- const gh_actor_model *model=gh_enemy_ems_unarmed_take_model(s->enemies,&enemy->entry.object.view);
+ const gh_actor_model *model=gh_enemy_ems_default_long_grab_model(s->enemies,&enemy->entry.object.view);
  if(!model||model!=&enemy->entry.initialize.model.model||!gh_enemy_entry_model_is_default_counter(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
- const gh_object_view *resource=&entry->resource;
- gh_bundle_entry md;
- const int canonical_md4=entry->request.dependency_kind==0x202&&
-    resource->bytes&&resource->file_extent_known&&resource->file_extent>=0x818&&
-    resource->file_extent<=resource->size&&entry->initialize.model.occurrence==4&&
-    !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",4,&md)&&
-    md.bytes==model->script.bytes&&md.size==model->script.size;
- const int em03=s->b.work->room==0x100&&entry->request.dependency_kind==0x203&&
-    entry->request.flags==0x04000000u&&entry->request.appearance==5;
  return entry==&enemy->entry&&entry->b.work==s->b.work&&entry->b.init==s->b.init&&
-    (canonical_md4||em03)&&!entry->request.dependency_flags&&
+    !entry->request.dependency_flags&&
     !u32(model->root.bytes+0x6e4)&&!u32(model->root.bytes+0x6e8)&&
     u32(model->root.bytes+0x214)==model->root.original_vtable214;
 }
@@ -7168,7 +7159,8 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int canonical_long=registered_default_long_grab_attacker(s,enemy);
  const int long_grab=canonical_long||
      r102_area11_grab_attacker(s,enemy)||r101_side_long_grab_attacker(s,enemy);
- if(argument==3&&enemy&&enemy->entry.request.dependency_kind==0x202&&
+ if(argument==3&&enemy&&(enemy->entry.request.dependency_kind==0x202||
+    (enemy->entry.request.object_kind==0x202&&enemy->entry.request.dependency_kind==0x203))&&
     (enemy->entry.handle||enemy->entry.initialize.model.model.enemy_entry)&&!canonical_long){
   *frontier=0x129718;return GH_ACTOR_MOTION_UNSUPPORTED;
  }

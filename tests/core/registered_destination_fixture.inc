@@ -2,8 +2,8 @@
 static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
  const uint8_t *resource,size_t resource_bytes,const gh_bundle *room)
 {
- const unsigned dependencies[]={0x200,0x202,0x203};
- for(unsigned d=0;d<3;++d){
+ const unsigned dependencies[]={0x200,0x202,0x203,0x203};
+ for(unsigned d=0;d<4;++d){
   gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap));
   C(!gh_game_room_pools_initialize_002a5d80(&pools,room,heap));
   gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));gh_game_init_state *init=calloc(1,sizeof(*init));C(enemy&&init);
@@ -13,10 +13,10 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
     !gh_stage_slots_reset(&global_slots,heap)&&!gh_stage_slots_reset(&room_slots,heap));
   int added;C(!gh_game_objects_add_pinned_001fece0(objects,0x202,resource,resource_bytes,&added)&&added&&
     !gh_game_objects_set_file_extent(objects,0x202,resource,resource_bytes));
-  gh_boot_work work={.room=0x100};uint32_t fog=0;uint8_t save[GH_CORE_SAVE_BYTES]={0},scenario=0,serial=0;
+  gh_boot_work work={.room=d==3?0x101:0x100};uint32_t fog=0;uint8_t save[GH_CORE_SAVE_BYTES]={0},scenario=0,serial=0;
   const gh_enemy_request request={.object_kind=0x202,.dependency_kind=dependencies[d],
-    .appearance=d==1?9:5,.entry_number=d==0?10:d==1?18:11,
-    .flags=d==1?0x14000004u:0x04000000u};
+    .appearance=d==3?1:d==1?9:5,.entry_number=d==3?0:d==0?10:d==1?18:11,
+    .flags=d==3?0:d==1?0x14000004u:0x04000000u};
   const gh_enemy_entry_bindings factory={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,
     .work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save={save,sizeof(save)},
     .scenario14=&scenario,.factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE};
@@ -33,7 +33,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   const gh_title_player_view player={.bytes=player_raw,.size=sizeof(player_raw),.alias_f0=player_raw+0xf0};
   uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
   const gh_object_view original_resource=enemy->entry.resource;
-  if(d==1)registered_em02_grab_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,&ik,baseline,&request,&original_resource);
+  if(d==1||d==3)registered_em02_grab_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,&ik,baseline,&request,&original_resource);
   const unsigned row=d?0x650:0xb0;
   C(read_word(resource+row)&&read_word(resource+row+4));
   for(unsigned trial=0;trial<15;++trial){

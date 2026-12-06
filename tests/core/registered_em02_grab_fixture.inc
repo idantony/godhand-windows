@@ -1,4 +1,4 @@
-/* Genuine factory-selected MD4. The source caller chooses7CC; this fixture
+/* Genuine factory-selected MD0/MD1/MD4. The source caller chooses its row; this fixture
  * observes its real C1 constructor pause and complete bound continuation. */
 static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
  const uint8_t *resource,size_t bytes,gh_enemy_actor *enemy,const gh_title_player_view *player,
@@ -9,7 +9,7 @@ static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
  gh_game_init_state *init=entry->b.init;gh_boot_work *work=entry->b.work;
  const unsigned occurrence=entry->initialize.model.occurrence;
  const size_t row=request->dependency_kind==0x200?0x50c:0x7cc;
- gh_bundle_entry md;C((occurrence==0||occurrence==4)&&
+ gh_bundle_entry md;C((occurrence==0||occurrence==1||occurrence==4)&&
    !gh_enemy_bundle_find(resource,bytes,"MD",occurrence,&md)&&md.bytes==model->script.bytes&&md.size==model->script.size);
  const gh_model_view script=model->script;const int16_t room=work->room;
  const uint32_t handle=entry->handle;
@@ -35,8 +35,8 @@ static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
    case 7:word_at(raw+0x6ec,1);break;
    case 8:entry->request.dependency_flags=1;break;
    case 9:entry->request.object_kind=0x203;break;
-   case 10:entry->request.dependency_kind=request->dependency_kind==0x200?0x202:0x203;break;
-   case 11:entry->initialize.model.occurrence=1;break;
+   case 10:entry->request.dependency_kind=request->dependency_kind==0x203?0x202:0x203;break;
+   case 11:entry->initialize.model.occurrence=occurrence==1?0:1;break;
    case 12:model->enemy_entry=NULL;break;
    case 13:entry->resource.file_extent--;break;
    case 14:raw[0x2f7]=1;break;

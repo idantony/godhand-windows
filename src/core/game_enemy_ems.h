@@ -77,6 +77,8 @@ const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *,const gh
 const gh_actor_model *gh_enemy_ems_unarmed_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Canonical own-resource MD0 short-grab capability, independent of AI/home. */
 const gh_actor_model *gh_enemy_ems_default_short_grab_model(const gh_enemy_ems *,const gh_title_player_view *);
+/* Original type3 paired rows808..814, acquired EM03/MD1 or EM02/MD4. */
+const gh_actor_model *gh_enemy_ems_default_long_grab_model(const gh_enemy_ems *,const gh_title_player_view *);
 const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* R103's entered EM00 rows, authenticated through the same canonical factory. */
 const gh_actor_model *gh_enemy_ems_r103_em00_take_model(const gh_enemy_ems *,const gh_title_player_view *);

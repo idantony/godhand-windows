@@ -3865,8 +3865,9 @@ static int registered_canonical_em02_grab_owner(const gh_enemy202_move *s,const 
     const gh_actor_motion *motion=s->runtime.motion;
     const gh_actor_model *model=motion->b.model;
     const gh_object_view *resource=&entry->resource;
+    const uint32_t dependency=entry->request.dependency_kind;
     if(entry!=s->runtime.entry||entry->object.view.bytes!=p||
-       !gh_enemy_entry_model_is_default_counter(model)||entry->request.dependency_kind!=0x202||word(p+0x564)!=0x202||
+       !gh_enemy_entry_model_is_default_counter(model)||(dependency!=0x202&&dependency!=0x203)||word(p+0x564)!=dependency||
        entry->request.dependency_flags||resource->kind!=0x202||!resource->bytes||
        !resource->file_extent_known||resource->file_extent<0x7d8||resource->file_extent>resource->size||
        motion->b.resource_bytes!=resource->file_extent||model->motion_owner!=motion||

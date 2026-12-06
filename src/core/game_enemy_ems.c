@@ -170,6 +170,22 @@ const gh_actor_model *gh_enemy_ems_default_short_grab_model(
     !motion->b.borrowed_resource_pools&&!motion->b.borrowed_resource_handle?model:NULL;
 }
 
+const gh_actor_model *gh_enemy_ems_default_long_grab_model(
+ const gh_enemy_ems *owner,const gh_title_player_view *view)
+{
+ const gh_actor_model *model=gh_enemy_ems_unarmed_take_model(owner,view);
+ if(!model||!gh_enemy_entry_model_is_default_counter(model))return NULL;
+ const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
+ const unsigned occurrence=entry->initialize.model.occurrence;
+ gh_bundle_entry md;
+ return !entry->request.dependency_flags&&
+    ((entry->request.dependency_kind==0x203&&occurrence==1)||
+     (entry->request.dependency_kind==0x202&&occurrence==4))&&
+    r->kind==0x202&&r->bytes&&r->file_extent_known&&r->file_extent>=0x818&&r->file_extent<=r->size&&
+    !gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",occurrence,&md)&&
+    md.bytes==model->script.bytes&&md.size==model->script.size?model:NULL;
+}
+
 static gh_scene_placement_status motion_error(gh_actor_motion_status status)
 {
     switch(status) {

@@ -1088,7 +1088,8 @@ int main(int argc,char**argv){C(argc==2);
  C(!gh_enemy_ems_begin_em27_escape(owner,handle,&player.view,&player.view));
  free(player_bytes);
  /* C2 reset remains free of live lenders; test the new factory afterwards. */
- registered_md4_pair_fixture(disc,&owner,&room,init,&work,elf,elfBytes);
+ registered_long_pair_fixture(disc,&owner,&room,init,&work,elf,elfBytes,5);
+ registered_long_pair_fixture(disc,&owner,&room,init,&work,elf,elfBytes,0);
  registered_md0_escape_fixture(disc,owner,&room,init,&work,elf,elfBytes,&rb);
  C(!gh_enemy_ems_release_native(&owner,&frontier));
  C(effect_hash==hash(effect_data,effect_bytes));
