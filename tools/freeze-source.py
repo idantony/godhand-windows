@@ -12,6 +12,7 @@ import json
 from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
+import tempfile
 
 from workspace_paths import work_root
 
@@ -343,21 +344,24 @@ def main():
         return {name: current[path] for name, path in paths.items()}
 
     before = source_hashes()
-    destination.mkdir(parents=True)
-    for parent in {(destination / name).parent for name in names}:
+    # Publish the requested path only after every borrowed dependency and the
+    # final receipt are ready. A build launched early cannot see partial tools.
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=destination.name + '.freezing-', dir=destination.parent))
+    for parent in {(staging / name).parent for name in names}:
         parent.mkdir(parents=True, exist_ok=True)
     for attempt in range(3):
         if attempt:
             before = source_hashes()
         for name in names:
-            shutil.copyfile(paths[name], destination / name)
-        copied = {name: digest(destination / name) for name in names}
+            shutil.copyfile(paths[name], staging / name)
+        copied = {name: digest(staging / name) for name in names}
         after = source_hashes()
         if before == after == copied:
             break
     else:
         raise SystemExit("Sources kept changing during copy; keep this failed scratch and use a new destination")
-    analysis = destination / "analysis"
+    analysis = staging / "analysis"
     analysis.mkdir(exist_ok=True)
     copied_baseline = analysis / "disc-baseline.json"
     shutil.copyfile(disc_baseline, copied_baseline)
@@ -367,8 +371,8 @@ def main():
     for name, target in junctions.items():
         subprocess.run(["powershell", "-NoProfile", "-Command",
             "& { param($linkPath,$targetPath) New-Item -ItemType Junction -Path $linkPath -Target $targetPath -ErrorAction Stop | Out-Null }",
-            str(destination / name), str(target)], check=True)
-        if (destination / name).resolve() != target:
+            str(staging / name), str(target)], check=True)
+        if (staging / name).resolve() != target:
             raise SystemExit("Borrowed junction did not resolve to its recorded source")
     receipt = {"created_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "source_project": str(PROJECT), "snapshot": str(destination),
@@ -397,6 +401,13 @@ def main():
             verification='Git-clean before/after; authored clean-filter blob IDs match HEAD; source/copy SHA256 match',
             source_file_count=len(copied))
     (analysis / "source-snapshot.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    # Same-parent rename is the completion barrier. Never replace a competing
+    # destination, and retain failed staging directories as diagnostic evidence.
+    if staging.resolve() != staging or staging.parent != destination.parent:
+        raise SystemExit("Freeze staging escaped the publication directory")
+    if destination.exists():
+        raise SystemExit("Freeze destination appeared before publication: " + str(destination))
+    staging.rename(destination)
     print(str(destination))
 
 

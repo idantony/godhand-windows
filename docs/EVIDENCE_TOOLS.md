@@ -143,6 +143,11 @@ present; historical reports without this optional field remain compatible.
   inputs. A fresh linked worktree can use `--clean-git-head --resources-from PROJECT`
   to borrow that checkout's toolchain and reference data. Its source receipt
   records the worktree commit, the resource checkout and the disc baseline hash.
+  The requested destination appears only after a same-parent staging copy has
+  passed all checks, borrowed junctions are ready and its receipt is complete.
+  Await the freezer's successful exit before launching a build. An early launch
+  sees no destination; failed `.freezing-*` siblings remain diagnostic evidence
+  and are not build inputs. Existing live-worktree builds are unchanged.
   新工作树可直接借用项目的工具与私有输入，收据分别记录源码提交、资源目录和镜像基线哈希。
   It also supports verified worker
   bundles. Build reports fingerprint the exact inputs; staged source can come

@@ -139,6 +139,66 @@ class CleanHeadTests(unittest.TestCase):
                 self.freeze('--clean-git-head')
         self.assertFalse((self.root / '.work/freeze-1/analysis/source-snapshot.json').exists())
 
+    def test_final_path_is_invisible_until_receipt_and_junctions_are_complete(self):
+        self.put('tools/build-native.py', 'raise SystemExit(0)\n')
+        self.commit()
+        output = self.root / '.work/freeze-1'
+        original_copy = FREEZE.shutil.copyfile
+        original_rename = Path.rename
+        early = []
+
+        def copying(source, target):
+            self.assertFalse(output.exists())
+            if not early:
+                early.append(subprocess.run([sys.executable, str(output / 'tools/build-native.py')],
+                                            capture_output=True))
+            return original_copy(source, target)
+
+        def publishing(staging, destination):
+            self.assertEqual(destination, output)
+            self.assertEqual(staging.resolve().parent, output.parent)
+            receipt = json.loads((staging / 'analysis/source-snapshot.json').read_bytes())
+            self.assertEqual(receipt['snapshot'], str(output))
+            self.assertEqual((staging / '.tools').resolve(), self.root / '.tools')
+            self.assertEqual((staging / 'reference').resolve(), self.root / 'reference')
+            self.assertFalse(output.exists())
+            return original_rename(staging, destination)
+
+        with patch.object(FREEZE.shutil, 'copyfile', side_effect=copying), \
+                patch.object(Path, 'rename', publishing):
+            published, receipt = self.freeze('--clean-git-head')
+        self.assertNotEqual(early[0].returncode, 0)
+        self.assertEqual(subprocess.run([sys.executable, str(published / 'tools/build-native.py')]).returncode, 0)
+        self.assertEqual(receipt['snapshot'], str(published))
+        self.assertEqual((published / '.tools').resolve(), self.root / '.tools')
+        self.assertEqual((published / 'reference').resolve(), self.root / 'reference')
+
+    def test_copy_failure_retains_staging_without_publishing_destination(self):
+        with patch.object(FREEZE.shutil, 'copyfile', side_effect=OSError('fixture copy failure')):
+            with self.assertRaisesRegex(OSError, 'fixture copy failure'):
+                self.freeze('--clean-git-head')
+        self.assertFalse((self.root / '.work/freeze-1').exists())
+        staging = list((self.root / '.work').glob('freeze-1.freezing-*'))
+        self.assertEqual(len(staging), 1)
+        self.assertFalse((staging[0] / 'analysis/source-snapshot.json').exists())
+
+    def test_competing_destination_is_preserved(self):
+        original_copy = FREEZE.shutil.copyfile
+        output = self.root / '.work/freeze-1'
+
+        def competing(source, target):
+            if not output.exists():
+                output.mkdir()
+                (output / 'other-owner').write_text('preserve')
+            return original_copy(source, target)
+
+        with patch.object(FREEZE.shutil, 'copyfile', side_effect=competing):
+            with self.assertRaisesRegex(SystemExit, 'destination appeared'):
+                self.freeze('--clean-git-head')
+        self.assertEqual((output / 'other-owner').read_text(), 'preserve')
+        self.assertFalse((output / 'analysis/source-snapshot.json').exists())
+        self.assertEqual(len(list(output.parent.glob('freeze-1.freezing-*'))), 1)
+
     def test_clean_freeze_reuses_source_hashes_across_pin_checks(self):
         source = self.root / 'src/base.c'
         original_read = Path.read_bytes
