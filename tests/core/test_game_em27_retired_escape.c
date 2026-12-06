@@ -361,11 +361,17 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  }
  /* Actual registered row144 attack end: the measured pending1/heat1
   * enters the existing6C branch without consuming another MT word. */
+ gh_actor_motion *short_motion=&candidate->motion.motion;
+ for(unsigned attack_row=0;attack_row<2;++attack_row){
+ const unsigned original_row=attack_row?0x1ac:0x144;
  put(a+0x2f4,0x00011500);a[0x17c3]=0;put(a+0x6ec,0);
- gh_actor_motion_call short_open={0};gh_actor_motion *short_motion=&candidate->motion.motion;
+ gh_actor_motion_call short_open={0};
  C(!gh_actor_motion_call_open_parameters_002a8578(&short_open,short_motion,&short_motion->b,
-   word(candidate->entry.resource.bytes+0x144),word(candidate->entry.resource.bytes+0x148),0,0,0,0));
- C(!gh_actor_motion_call_step_002a8578(&short_open)&&short_open.complete);
+   word(candidate->entry.resource.bytes+original_row),word(candidate->entry.resource.bytes+original_row+4),0,0,0,0));
+ gh_actor_motion_status opened=gh_actor_motion_call_step_002a8578(&short_open);
+ if(opened||!short_open.complete)fprintf(stderr,"ATTACK_RETURN_BIND row%X status%u pc%08X stage%u motion_pc%08X\n",
+   original_row,(unsigned)opened,short_open.frontier,short_open.stage,short_motion->frontier);
+ C(!opened&&short_open.complete);
  candidate->entry.b.save.bytes[0x1c]=candidate->entry.b.save.bytes[0x1d]=0;
  for(unsigned trial=0;trial<5;trial++){
   put(a+0x2f4,0x00011500);a[0x1864]=trial==1?2:1;put(a+0x738,0);
@@ -385,7 +391,8 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   short_motion->sequence_offset=seq;candidate->entry.request.appearance=app;
   candidate->entry.initialize.model.resource=resource;
  }
- puts("PASS registered R101 row144 attack-return pending1 to6C/no extra MT; pending2/SEQ/factory/resource rejected");
+ printf("PASS registered R101 row%X attack-return pending1 to6C/no extra MT; pending2/SEQ/factory/resource rejected\n",original_row);
+ }
  /* Original patched table explicitly sends runtime227 to24D12C/540/544. */
 
  put(a+0x2f4,0x00020001);put(a+0x17b4,3);put(a+0x6ec,0);a[0x17c3]=0;
