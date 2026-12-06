@@ -5450,7 +5450,10 @@ static int check_r102_seven_amplified(const gh_enemy_actor_bindings *bindings,
   if(bad>=2)CHECK(status&&word(e+0x2f4)!=1u);
   else{
    CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(e+0x17b4)==6&&word(e+0x17ac)==hp&&
-    death_half(e+0x54a)==(bad==1?0:9)&&word(e+0x2f4)==(bad==1?2u:1u));
+    death_half(e+0x54a)==(bad==1?0:9)&&word(e+0x2f4)==(bad==1?2u:0x101u));
+   /* Original20BD94 default(dep200) amplifiedGive07 selects01/01;
+    * matched20D140 rejectsSEQ100 before touching the counter or MT. */
+   CHECK(!e[0x17bf]&&!memcmp(&random,&init->random,sizeof(random)));
    const gh_game_mt after=init->random;const uint32_t state=word(e+0x2f4),health=word(e+0x548);
    CHECK(!gh_enemy202_hit_0020a178(&call,enemy,consumer,1,&pc)&&word(e+0x2f4)==state&&word(e+0x548)==health&&
     !memcmp(&after,&init->random,sizeof(after)));
