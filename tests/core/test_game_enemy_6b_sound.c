@@ -219,6 +219,7 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
 #include "default_counter_callee_fixture.inc"
 #include "registered_finite_centered_voice_fixture.inc"
 #include "registered_finite_fixed_spatial_voice_fixture.inc"
+#include "registered_recoil_afd_voice_fixture.inc"
 
 typedef struct {
  gh_disc *disc;gh_audio_registry *registry;gh_se_voice_engine *voices;
@@ -2375,6 +2376,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   check_registered_finite_direct_voice(entry,disc,registry,voices,&source,&binding,&rt);
   check_registered_finite_centered_voice(entry,disc,registry,&source,&binding,&rt);
   check_registered_finite_fixed_spatial_voice(entry,disc,registry,&source,&binding,&rt);
+  check_registered_recoil_afd_voice(entry,disc,registry,&source,&binding,&rt);
   {
    /* Actual registered MD0/MD1, original253DE8 rows5E0/5E8 and their
     * real13-frame CORE B4 records. Recording transport proves submission,

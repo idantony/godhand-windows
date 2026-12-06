@@ -29,7 +29,7 @@ struct voice {
  size_t counter_resource_bytes;
  uint8_t registered_core_counter,sequence_default_knockdown;
  size_t default_knockdown_resource_bytes;
- uint8_t registered_finite_voice,finite_sample_descriptor[16];
+ uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
  size_t finite_resource_bytes,finite_sample_tail_bytes;
  const uint8_t *finite_resource,*finite_sample,*finite_sample_tail;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
@@ -4243,14 +4243,30 @@ static int core_roulette_sequence(const struct voice *v)
 }
 
 /* 24F8F0 starts the stereo CORE recoil cue on the standing receiver. */
-static int core_heavy_recoil_sequence(const struct voice *v)
+static int core_heavy_recoil_descriptor(const struct voice *v)
 {
  const uint8_t *p=v->descriptor;
- return heavy_recoil_voice_source(v)&&!v->requested_bank&&v->requested_program==0x2e&&
+ return !v->requested_bank&&v->requested_program==0x2e&&
     !v->info.bank&&v->info.program==0x2e&&w(p)==0x002e0000u&&
     w(p+4)==0x01300000u&&w(p+8)==0x264u&&w(p+12)==0x00220000u&&w(p+16)==0x007f007fu&&
     w(p+20)==0x005a0040u&&!w(p+24)&&!w(p+28)&&w(p+32)==0x00060004u&&
     !w(p+36)&&w(p+40)==10&&!w(p+44);
+}
+/* The already decoded AFD10 stereo operation is independent of the caller's
+ * AI state. Keep its exact original descriptor and registered own-resource
+ * grant across pending setup; this does not admit other AFD rows/codecs. */
+static int registered_recoil_sequence(const gh_se_voice_engine *s,const struct voice *v)
+{
+ if(!v->registered_recoil_sequence||!core_heavy_recoil_descriptor(v)||
+    !finite_voice_owner(s,v,v->finite_resource,v->finite_resource_bytes))return 0;
+ uint8_t descriptor[48];
+ return !gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,descriptor)&&
+    !memcmp(descriptor,v->descriptor,48);
+}
+static int core_heavy_recoil_sequence(const gh_se_voice_engine *s,const struct voice *v)
+{
+ return core_heavy_recoil_descriptor(v)&&
+    (heavy_recoil_voice_source(v)||registered_recoil_sequence(s,v));
 }
 
 static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,int16_t program)
@@ -4920,7 +4936,7 @@ static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct v
  if((candidate->info.bank!=2||candidate->info.program!=10||candidate->descriptor[0x22]!=3)&&
     !scene_door_open_profile(candidate)&&!room_prop_break_profile(candidate)&&
     !r102_om310_rocker_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&!item_drop_profile(candidate)&&
-    !core_grab_sequence(candidate)&&!core_heavy_recoil_sequence(candidate)&&!r103_dialogue_clip(s,candidate)&&!r103_roulette_windup_cue(candidate)&&
+    !core_grab_sequence(candidate)&&!core_heavy_recoil_sequence(s,candidate)&&!r103_dialogue_clip(s,candidate)&&!r103_roulette_windup_cue(candidate)&&
     !emad_room_loop(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor)){
   if(!registered_object_core_cue(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
      !r101_om364_one_shot(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
@@ -5193,6 +5209,14 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(v->setup_stage==2){gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){*disposition=got==GH_AUDIO_BOUNDS?"descriptor_bounds":got==GH_AUDIO_DISABLED?"descriptor_disabled":"descriptor_missing";drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->setup_stage=3;}
  if(v->setup_stage==3){
   if(v->variants&&v->descriptor[0x23])return unsupported(s,0x2cbd10);
+  if(!origin&&!v->registered_recoil_sequence&&core_heavy_recoil_descriptor(v)&&
+     gh_enemy_entry_model_is_registered(v->model)){
+   const gh_enemy_entry *entry=v->model->enemy_entry;
+   if(finite_voice_owner(s,v,entry->resource.bytes,entry->resource.file_extent)){
+    v->registered_recoil_sequence=1;v->finite_resource=entry->resource.bytes;
+    v->finite_resource_bytes=entry->resource.file_extent;
+   }
+  }
   if((!origin||resolved_origin||!origin->source_bank)&&!legacy_attached_descriptor(s,v))
    bind_finite_voice(s,v,origin);
   int suppressed;
@@ -5210,7 +5234,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const sequence_clip *clip=NULL;
  if(v->setup_stage==5){
   clip=r103_dialogue_clip(s,v);
-  if(!clip&&(core_grab_sequence(v)||core_critical_sequence(v)||core_r102_sword_sequence(v)||core_roulette_sequence(v)||core_heavy_recoil_sequence(v)))
+  if(!clip&&(core_grab_sequence(v)||core_critical_sequence(v)||core_r102_sword_sequence(v)||core_roulette_sequence(v)||core_heavy_recoil_sequence(s,v)))
    clip=find_sequence_clip("se/core.afs",v->info.bank,v->info.program);
  }
  if(clip){
@@ -5766,6 +5790,8 @@ static gh_voice_status update_live_mono_gain(gh_se_voice_engine *s,struct voice 
 
 static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
 {
+ if(v->registered_recoil_sequence&&v->info.pending&&!registered_recoil_sequence(s,v))
+  return unsupported(s,0x2ce588);
  if(v->registered_finite_voice&&v->info.pending&&!registered_finite_voice_profile(s,v,NULL))
   return unsupported(s,0x2ce588);
  if(v->sequence_default_knockdown&&v->info.pending&&
