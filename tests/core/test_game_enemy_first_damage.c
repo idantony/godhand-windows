@@ -4872,7 +4872,8 @@ static int check_opening_square_counter(gh_enemy_actor *enemy,gh_game_title_play
   /* The registered room101 owner is now a valid cross-room counter. */
   if(test==1||test==4||test==25){
    CHECK(!gh_game_mt_next_0030f348(&expected,&draws[3]));
-   CHECK(status&&pc==0x2cba48&&call.phase==33&&cue.attempts==1&&
+   CHECK(status&&pc==0x2cba48&&call.counter.phase==1&&
+     call.counter.sound.model==cue.model&&call.counter.sound.actor==cue.actor&&cue.attempts==1&&
      word(e+0x2f4)==0x01006900u&&death_half(e+0x54a)==40&&
      word(e+0x173c)>=0x42200000u&&word(e+0x173c)<0x42300000u&&
      word(e+0x17c4)==1&&death_half(e+0x17c8)==10&&e[0x17bf]==100&&
