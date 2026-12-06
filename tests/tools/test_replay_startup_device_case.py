@@ -358,6 +358,26 @@ class DeviceCaseTests(unittest.TestCase):
                 self.assertEqual(CASE.os.environ.get('GODHAND_TEST_VOLUME_PERCENT'), value)
             self.assertEqual(json.loads((self.args.destination/'launch.json').read_text())['test_volume_percent'], 10)
 
+    def test_actor_trace_requires_explicit_bounded_configuration(self):
+        key = "GODHAND_QA_ACTOR_DRAW_TRACE"
+        for name, requested in (("actor-default", None), ("actor-enabled", "1:3:418:490")):
+            self.args.destination = self.root / name
+            self.args.actor_draw_trace = requested
+            with patch.dict(os.environ, {key: "99:100:1:2"}):
+                self.run_case()
+            launch = json.loads((self.args.destination / "launch.json").read_text())
+            self.assertEqual(self.child_env.get(key), requested)
+            self.assertEqual(launch.get("actor_draw_trace"), requested)
+
+    def test_invalid_actor_trace_precedes_device_and_output(self):
+        for value in ("2:1:1:2", "1:65:1:2", "1:2:0:2", "1:2:4294967296:2",
+                      "1:18446744073709551616:1:2", "-1:2:1:2", "1:2:1:2x"):
+            with self.subTest(value=value):
+                self.args.actor_draw_trace = value
+                self.rejects("actor draw trace")
+                self.assertFalse(self.args.destination.exists())
+                self.assertFalse(self.spawned)
+
     def test_warp_trace_requires_an_explicit_scene_range(self):
         key = "GODHAND_QA_WARP_TRACE_SCENES"
         for name, requested in (("default", None), ("enabled", "1:3")):

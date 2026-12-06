@@ -1,6 +1,9 @@
 #ifndef GH_STARTUP_QA_ACTOR_DRAW_TRACE_H
 #define GH_STARTUP_QA_ACTOR_DRAW_TRACE_H
 #include "../core/game_enemy_entry.h"
+#include "actor_world_queue.h"
+#include "model_renderer.h"
+#include <cstdio>
 #include <cerrno>
 #include <cfenv>
 #include <cstring>
@@ -8,9 +11,19 @@
  * and a hard4096-record cap. Off unless the complete environment tuple parses. */
 struct GhQaActorDrawTrace {
  uint64_t first=0,last=0,ordinal=0;unsigned a=0,b=0;bool enabled=false;
- GhQaActorDrawTrace(const char*s){int saved=errno;fenv_t env;int held=fegetenv(&env);char tail;unsigned long long lo=0,hi=0;
-  if(s&&std::sscanf(s,"%llu:%llu:%u:%u%c",&lo,&hi,&a,&b,&tail)==4&&lo&&hi>=lo&&hi-lo<64&&a&&b){first=lo;last=hi;enabled=true;}
-  if(!held)fesetenv(&env);errno=saved;}
+ GhQaActorDrawTrace(const char*s){
+  if(!s||!*s)return; // no format/parser/FEnv access on default-off path
+  uint64_t values[4]={};unsigned field=0;bool digit=false;
+  for(const char*p=s;*p;++p){
+   if(*p==':'){if(!digit||field==3)return;++field;digit=false;continue;}
+   if(*p<'0'||*p>'9')return;unsigned d=*p-'0';
+   uint64_t limit=field<2?UINT64_MAX:UINT32_MAX;
+   if(values[field]>(limit-d)/10)return;
+   values[field]=values[field]*10+d;digit=true;
+  }
+  if(field!=3||!digit||!values[0]||values[1]<values[0]||values[1]-values[0]>=64||!values[2]||!values[3])return;
+  first=values[0];last=values[1];a=(unsigned)values[2];b=(unsigned)values[3];enabled=true;
+ }
  void draw(uint64_t tick,uint64_t scene,size_t rank,size_t group,size_t packet,
   const gh_actor_draw_command&c,const gh_model_draw_state&s,const gh_actor_world_packet&p){
   if(!enabled||scene<first||scene>last||ordinal>=4096||!c.model||!c.model->enemy_entry)return;
