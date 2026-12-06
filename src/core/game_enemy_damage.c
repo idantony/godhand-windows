@@ -78,11 +78,14 @@ static void qa_stamp8_take(const char *where,const gh_enemy_actor *enemy,const u
     unsigned ordinary_punch,unsigned opening_pair,unsigned triangle)
 {
     const unsigned effect=half(body->bytes+0x46),hp=half(p+0x54a),dependency=word(p+0x564),flags=half(p+0x3ac);
+    char source_kind_json[12]="null";
+    if(source&&source->bytes&&source->size>=0x300)
+        snprintf(source_kind_json,sizeof(source_kind_json),"%u",half(source->bytes+0x2fe));
             if(enemy->entry.b.work&&enemy->entry.b.work->room==0x100&&
                (half(p+0x640)==8||half(p+0x640)==10||half(p+0x640)==11))
                 fprintf(stderr,"%s {\"where\":\"%s\",\"work_clock\":%u,\"rank\":%u,\"phase\":%u,"
                     "\"effect\":%u,\"power\":%u,\"bank\":%u,\"program\":%u,\"take_flags\":%u,"
-                    "\"source_is_player\":%u,\"source_kind\":%u,\"source_vtable\":%u,\"source_size\":%zu,"
+                    "\"source_is_player\":%u,\"source_kind\":%s,\"source_vtable\":%u,\"source_size\":%zu,"
                     "\"player_state\":%u,\"player_skill\":%u,\"player_raw_vtable\":%u,\"player_boost\":%u,"
                     "\"body_owner_is_enemy\":%u,\"body_owner_bytes_same\":%u,\"request_kind\":%u,\"request_dep\":%u,"
                     "\"request_stamp\":%u,\"receiver_state\":%u,\"hp\":%u,\"appearance\":%u,\"home\":%u,"
@@ -96,7 +99,7 @@ static void qa_stamp8_take(const char *where,const gh_enemy_actor *enemy,const u
                     half(p+0x640)==8?"QA_R100_STAMP8_TAKE_PHASE0":half(p+0x640)==10?"QA_R100_STAMP10_TAKE_PHASE0":"QA_R100_STAMP11_TAKE_PHASE0",
                     where,word((const uint8_t*)enemy->entry.b.work+0x210),rank,phase,effect,word(body->bytes+0x4c),
                     word(body->bytes+0x40),half(body->bytes+0x44),word(body->bytes+0x60),source==player,
-                    half(player->bytes+0x2fe),source?source->original_vtable214:0,source?source->size:0,
+                    source_kind_json,source?source->original_vtable214:0,source?source->size:0,
                     word(player->bytes+0x2f4),word(player->bytes+0x5e8),word(player->bytes+0x214),word(player->bytes+0x5fc),
                     owner==&enemy->entry.object.view,owner&&owner->bytes==p,enemy->entry.request.object_kind,
                     enemy->entry.request.dependency_kind,enemy->entry.request.entry_number,word(p+0x2f4),hp,p[0x1650],word(p+0x16c4),
@@ -1156,6 +1159,11 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const uint16_t effect = half(body->bytes + 0x46);
     const int registered_om307=effect==0x53&&registered_em0a_om307_contact(enemy,body,source);
     const int om307=effect==0x53&&(registered_om307||r100_om307_contact(enemy,body,source));
+    /* SAME registered zero-power scenery source proof used by the existing
+     * impact service; the current counter branch is certified separately. */
+    const int scenery_counter_source=enemy&&effect==0x2e&&
+        gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)&&
+        registered_amplified_scenery(enemy,body,player);
     const uint32_t om_behavior=word(p+0x16d0);
     const int om_counter=om_behavior==0x04202402u&&
         (call->phase||(word(p+0x2f4)==0x01016900u&&(int16_t)half(p+0x54a)>10));
@@ -1345,8 +1353,10 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) leaves the manager timer alone. */
         call->phase = 2;
     }
-    if(om307&&(call->phase==WEST_COUNTER_SOUND||call->phase==WEST_COUNTER_RESET))
+    if(call->phase==WEST_COUNTER_SOUND||call->phase==WEST_COUNTER_RESET){
+        if(!om307&&!scenery_counter_source)return stop(frontier,0x20a178);
         return finish_west_counter(call,enemy,frontier);
+    }
     if (call->phase == 2) {
         const uint16_t flags = half(p + 0x3ac);
         const uint32_t behavior = word(p + 0x16d0), status = word(p + 0x16d4);
@@ -1355,8 +1365,11 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         const int early_reaction = p[0x2f4] == 1 && p[0x2f5] == 0x16 && p[0x2f6] < 4;
         const int grounded_barrel=barrel&&(flags&8u)&&p[0x2f4]==1&&p[0x2f5]==8&&
             p[0x2f6]==3&&p[0x2f7]==2;
-        if(om307&&(behavior&0x2000u)){
-            /* 430F60 ->20B05C tests the actual OM source, not PL00. */
+        const int scenery_counter=scenery_counter_source&&rank==1&&p[0x17bc]==1&&
+            !(flags&0x12cu)&&!body->state->heat[0x10]&&player&&player->bytes&&
+            player->size>=0x600&&!word(player->bytes+0x5fc);
+        if((om307||scenery_counter)&&(behavior&0x2000u)){
+            /* 430ECC/430F60 ->20B05C tests the actual OM source, not PL00. */
             const float facing=number(p+0x760),timer=number(p+0x173c);
             float from[3],to[3],angle;
             if(!isfinite(facing)||!isfinite(timer)||!actor->alias_f0||!source->alias_f0)
@@ -1405,10 +1418,32 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             r102_rear_body=fabsf(angle)>1.5707964f;
         }
         if ((status & (grounded_barrel?0x180040u:0x80040u)) ||
-            (behavior & ((om307||r102_rear_body)?0x804020u:0x806020u)) ||
-            (flags & (grounded_barrel?0x24u:0x2cu)) || early_reaction)
+            (behavior & ((om307||scenery_counter||r102_rear_body)?0x804020u:0x806020u)) ||
+            (flags & (grounded_barrel?0x24u:0x2cu)) || early_reaction){
+#ifdef GH_NATIVE_STARTUP_QA
+            if(enemy&&effect==0x2e&&source_kind==0x303){
+                gh_title_player_view *qa_owner=NULL;const int owner_status=gh_hitarea_object_actor(body,&qa_owner);
+                qa_stamp8_take("environment-counter",enemy,p,body,source,qa_owner,player,rank,call->phase,0,0,0,0);
+                float from[3],to[3],angle=0;uint32_t angle_bits=0,qa_pc=0;
+                const uintptr_t ab=(uintptr_t)actor->bytes,aa=(uintptr_t)actor->alias_f0,
+                    sb=(uintptr_t)source->bytes,sa=(uintptr_t)source->alias_f0;
+                const int bounded=aa>=ab&&aa-ab<=actor->size&&actor->size-(aa-ab)>=12&&
+                    sa>=sb&&sa-sb<=source->size&&source->size-(sa-sb)>=12;
+                fenv_t qa_env;const int saved_env=!feholdexcept(&qa_env);int angle_status=-1;
+                if(saved_env&&bounded){memcpy(from,actor->alias_f0,12);memcpy(to,source->alias_f0,12);
+                    angle_status=gh_player_target_angle_002da038(entry->b.boot_elf,entry->b.boot_elf_bytes,
+                        from,to,number(p+0x104),3.1415927f,&angle,&qa_pc);}
+                if(saved_env)fesetenv(&qa_env);memcpy(&angle_bits,&angle,4);
+                fprintf(stderr,"QA_R100_ENV_COUNTER {\"tick\":%u,\"phase\":%u,\"source_kind\":%u,\"source_vtable\":%u,\"source_raw_vtable\":%u,\"source_state\":%u,\"source_bytes\":%zu,\"scenery_owner\":%u,\"default_counter_owner\":%u,\"body_owner_status\":%d,\"body_owner_same\":%u,\"positions_bounded\":%u,\"angle_status\":%d,\"angle_frontier\":%u,\"angle_bits\":%u,\"face_bits\":%u,\"counter_timer_bits\":%u}\n",
+                    word((const uint8_t *)entry->b.work+0x210),call->phase,source_kind,source->original_vtable214,
+                    word(source->bytes+0x214),word(source->bytes+0x2f4),source->size,
+                    registered_amplified_scenery(enemy,body,player),gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model),
+                    owner_status,qa_owner==actor,bounded,angle_status,qa_pc,angle_bits,word(p+0x760),word(p+0x173c));
+            }
+#endif
             return guarded_damage_stop(frontier, 0x20b394, "environment_reaction", __func__,
                 __LINE__, call, entry, body, source, player, rank);
+        }
 
         if(grounded_barrel){
             /* 430FC8 selects one MT & 7 for EM0A's grounded response.

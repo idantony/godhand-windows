@@ -488,6 +488,69 @@ static gh_actor_motion_status scenery_sound(void *context,const gh_motion_sound_
     return GH_ACTOR_MOTION_OK;
 }
 
+typedef struct {const gh_actor_model *model;const gh_title_player_view *actor;const gh_motion_sound_request *pending;unsigned calls;} scenery_counter_cue_check;
+static gh_actor_motion_status scenery_counter_cue(void *opaque,const gh_motion_sound_request *r,uint32_t *handle,uint32_t *pc)
+{
+ scenery_counter_cue_check *p=opaque;
+ if(r->model!=p->model||r->actor!=p->actor||r->bank||r->program!=0x7c||r->part||r->other_actor||r->argument7||r->argument8)return GH_ACTOR_MOTION_ARGUMENT;
+ if(!p->calls++){p->pending=r;*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+ if(r!=p->pending)return GH_ACTOR_MOTION_ARGUMENT;*handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+static int check_registered_scenery_counter(gh_enemy_actor *enemy,const gh_title_player_view *player,
+ gh_om_object *source,const void *elf,size_t elf_size)
+{
+ uint8_t *e=enemy->entry.object.view.bytes;gh_hitarea_object *body=&enemy->hitareas.units[0];gh_game_init_state *init=enemy->entry.b.init;
+ uint8_t *saved=malloc(enemy->entry.object.view.size);CHECK(saved);memcpy(saved,e,enemy->entry.object.view.size);
+ uint8_t hit[0x64],heat[sizeof(init->heat)];memcpy(hit,body->bytes,sizeof(hit));memcpy(heat,init->heat,sizeof(heat));
+ const gh_game_mt rng=init->random;gh_actor_model *model=&enemy->entry.initialize.model.model,*identity=model->native_identity;
+ const gh_motion_sound_consumer sound=enemy->motion.motion.b.sound;void *sound_context=enemy->motion.motion.b.sound_context;
+ const void *boot=enemy->entry.b.boot_elf;const size_t boot_size=enemy->entry.b.boot_elf_bytes;
+ const uint8_t registered=source->registered;const uint32_t source_vtable=source->view.original_vtable214;
+ float source_position[3];memcpy(source_position,source->view.alias_f0,12);
+ enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
+ for(unsigned test=0;test<9;++test){
+  memcpy(e,saved,enemy->entry.object.view.size);memcpy(body->bytes,hit,sizeof(hit));memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+  model->native_identity=identity;source->registered=registered;source->view.original_vtable214=source_vtable;
+  memcpy(source->view.alias_f0,source_position,12);memcpy(source->view.bytes+0x214,&source_vtable,4);
+  memcpy(e+0x2f4,&(uint32_t){0x01016900},4);memcpy(e+0x548,&(uint32_t){0x004a004a},4);
+  memset(e+0x54c,0,4);memset(e+0x3ac,0,2);memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
+  memcpy(e+0x16d0,&(uint32_t){0x24202402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+  const uint32_t timer=test==1?0xbf217f40u:test==2?0x40a00000u:0;
+  memcpy(e+0x173c,&timer,4);memset(e+0x104,0,4);memcpy(e+0x760,&(float){test==4?2.0f:0.1f},4);
+  float position[3];memcpy(position,source_position,12);position[2]+=test==3?1.0f:-1.0f;
+  memcpy(enemy->entry.object.view.alias_f0,position,12);
+  if(test==5)source->registered=0;if(test==6)model->native_identity=NULL;
+  if(test==7)memcpy(body->bytes+0x60,&(uint32_t){1},4);if(test==8)memset(source->view.bytes+0x214,0,4);
+  scenery_counter_cue_check cue={model,&enemy->entry.object.view,NULL,0};
+  enemy->motion.motion.b.sound=scenery_counter_cue;enemy->motion.motion.b.sound_context=&cue;
+  gh_game_mt_seed_0030f2b0(&init->random,77);gh_game_mt expected=init->random;
+  gh_enemy202_hit_call call={0};uint32_t pc=0;gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,player,1,&pc);
+  if(test>=5){CHECK(status&&!cue.calls&&word(e+0x2f4)==0x01016900&&!memcmp(&expected,&init->random,sizeof(expected)));continue;}
+  if(test==2){
+   uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   CHECK(status&&pc==0x2cba48&&call.phase==33&&cue.calls==1&&word(e+0x2f4)==0x01006900&&(word(e+0x548)>>16)==74&&word(e+0x173c)==timer&&!memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy(e+0x54a,&(uint16_t){73},2);memcpy(e+0x17ac,&(uint32_t){1},4);
+   position[2]+=2;memcpy(source->view.alias_f0,position,12);
+   source->registered=0;
+   CHECK(gh_enemy202_hit_0020a178(&call,enemy,player,1,&pc)&&pc==0x20a178&&call.phase==33&&cue.calls==1&&
+     (word(e+0x548)>>16)==73&&word(e+0x17ac)==1&&!memcmp(&expected,&init->random,sizeof(expected)));
+   source->registered=registered;
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,player,1,&pc)&&call.phase==5&&cue.calls==2&&(word(e+0x548)>>16)==73&&word(e+0x17ac)==1&&word(e+0x173c)==timer&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }else{
+   if(test==3||test==4){uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));}
+   if(status)fprintf(stderr,"scenery counter case%u status%d pc%08X phase%u state%08X\n",test,status,pc,call.phase,word(e+0x2f4));
+   CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(e+0x2f4)==(test==3||test==4?0x1101u:0x6f00u)&&(word(e+0x548)>>16)==74&&word(e+0x173c)==timer&&!cue.calls&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  const uint32_t hp=word(e+0x548),state=word(e+0x2f4);const gh_game_mt after=init->random;
+  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,player,1,&pc)&&word(e+0x548)==hp&&word(e+0x2f4)==state&&!memcmp(&after,&init->random,sizeof(after)));
+ }
+ memcpy(e,saved,enemy->entry.object.view.size);memcpy(body->bytes,hit,sizeof(hit));memcpy(init->heat,heat,sizeof(heat));init->random=rng;model->native_identity=identity;
+ source->registered=registered;source->view.original_vtable214=source_vtable;memcpy(source->view.bytes+0x214,&source_vtable,4);memcpy(source->view.alias_f0,source_position,12);
+ enemy->motion.motion.b.sound=sound;enemy->motion.motion.b.sound_context=sound_context;enemy->entry.b.boot_elf=boot;enemy->entry.b.boot_elf_bytes=boot_size;
+ free(saved);puts("PASS registered OM303 zero-power counter: expired6F/noMT, positive timer one+oneMT and paused refund once, rear/face ordinary recoil, forged source/receiver/payload rejected before counter effects");return 0;
+}
+
 static int west_boosted_scenery_impact(gh_enemy_actor *enemy,const gh_title_player_view *player,
     gh_title_player_view *source)
 {
@@ -724,6 +787,7 @@ static int scenery_contact(const gh_bundle *room_bundle,unsigned kind,
         b->entry.init->random=rng;
     }
     if(active_scenery){
+        CHECK(!check_registered_scenery_counter(waiting,player,source,ledger_bindings->boot_elf,ledger_bindings->boot_elf_size));
         memcpy(actor+0x2f4,&(uint32_t){0x00011601},4);
         call=(gh_enemy202_hit_call){0};
         CHECK(gh_enemy202_hit_0020a178(&call,waiting,player,1,&frontier)==GH_ACTOR_MOTION_UNSUPPORTED &&

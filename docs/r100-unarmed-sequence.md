@@ -150,3 +150,23 @@ retains its timer, and completes its cue/reset once. Gene is hit by the
 EM00's original Give37/power20 at17,191 and remains alive at1 HP. The next
 frontier20B394 is an OM303 environment Give2E/power0 against the live counter;
 this source continuation and its counter geometry still require validation.
+
+The OM303 failure-only observation authenticates the actual source kind303
+(vtable423230,2,528 bytes), not PL00. Both source factory/model and receiver
+registration proofs pass; the original source angle is0.6026, face0.0980 and
+counter timer-0.63085. Give2E's original table430ECC also selects20B05C.
+The existing scenery source proof and counter-window service now consume
+this ordinary zero-power contact; no room/stamp or OM309 loot rule is added.
+QA source_kind now reads the actual bounded source and emits JSON null for
+a missing/short source instead of reading the player's kind.
+
+Focused damage tests cover the genuine OM303 factory and retained ledger:
+expired timers select6F with noMT, positive timer consumes1+1MT around a
+paused cue without repeating the refund, rear/face rejection uses ordinary
+scenery recoil, and forged source/receiver/payload remains outside this
+service. Temporary source unregistration during a paused cue rejects before
+any new effect and resumes only when the same registered owner returns.
+The real control variant advances17,193 ->17,265 with all14,694 shared Move
+samples matching. Its next frontier11C608 is the existing paired lethal
+phase4: Gene now has0 HP. The original death/borrow continuation still needs
+its own admission; this is not a successful room exit.
