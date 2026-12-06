@@ -2320,7 +2320,8 @@ static gh_actor_motion_status death_ground_pitch_0026eb20(gh_enemy202_move *s,ui
         ((s->pending_ai_pc==0x254450&&((state==0x0801&&p[0x2f6]==3&&p[0x2f7]==2)||
            (state==0x0d01&&!p[0x2f6]&&!p[0x2f7])))||
          (s->pending_ai_pc==0x257948&&state==0x0d01&&p[0x2f6]==1&&!p[0x2f7]));
-    if(!r100_om307_landing_sequence(s,p)&&!catapult_landing&&!counter&&!em0a_formation&&!em0a_fall&&!blast_fall&&!em0f_grab_pitch&&!arena_slide&&!bound_slide&&!((s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00||
+    if(!r100_om307_landing_sequence(s,p)&&!catapult_landing&&!counter&&!em0a_formation&&
+       !bound_r102_charge_followup(s,p)&&!em0a_fall&&!blast_fall&&!em0f_grab_pitch&&!arena_slide&&!bound_slide&&!((s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00||
           s->pending_ai_pc==0x25f1f0))||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x253de8)))
         return stop(s,0x26eb20,GH_ACTOR_MOTION_UNSUPPORTED);
     float matrix[16];
