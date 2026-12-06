@@ -1879,6 +1879,44 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     }
 #endif
     const int explicit_root=landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust||om307_fall_root;
+#ifdef GH_NATIVE_STARTUP_QA
+    if(work->room==0x100&&dependency==0x203&&half(p+0x640)==11&&
+       s->pending_ai_pc==0x21a538&&half(p+0x3ae)){
+        const gh_enemy_entry *owner=s->runtime.entry;
+        const gh_object_view *resource=&owner->resource;
+        const gh_actor_motion *motion=s->runtime.motion;
+        const gh_actor_model *model=&owner->initialize.model.model;
+        const size_t extent=resource->file_extent_known&&resource->file_extent<=resource->size?
+            resource->file_extent:0;
+        const size_t seq=motion->sequence_offset;
+        const uint8_t *header=resource->bytes&&seq<=extent&&extent-seq>=0x20?resource->bytes+seq:NULL;
+        const size_t offset=header?half(header+0x14):0;
+        const uint8_t *record=header&&offset<=extent-seq&&extent-seq-offset>=12?header+offset:NULL;
+        fprintf(stderr,"QA_R100_STAMP11_EFFECT_ORIGIN {\"work_clock\":%u,\"canonical_enemy\":%u,"
+            "\"canonical_motion\":%u,\"registered_model\":%u,\"published\":%u,\"handle\":%u,"
+            "\"request\":[%u,%u,%u,%u,%u],\"state\":%u,\"home\":%u,\"resource_kind\":%u,"
+            "\"extent\":%zu,\"binding_bytes\":%zu,\"resource_binding_same\":%u,\"resource_motion_same\":%u,"
+            "\"model_binding_same\":%u,\"model_motion_owner_same\":%u,\"model_root_same\":%u,"
+            "\"bound\":%u,\"complete\":%u,\"sequence_valid\":%u,\"motion_offset\":%zu,\"sequence_offset\":%zu,"
+            "\"effect_format\":%u,\"effect_count\":%u,\"record_words\":[%u,%u,%u],\"queue_words\":[%u,%u,%u],\"row_matches\":[",
+            word((const uint8_t *)work+0x210),s->enemy&&owner==&s->enemy->entry,
+            s->enemy&&motion==&s->enemy->motion.motion,gh_enemy_entry_model_is_registered(model),owner->published,owner->handle,
+            owner->request.object_kind,owner->request.dependency_kind,owner->request.dependency_flags,
+            owner->request.entry_number,owner->request.appearance,word(p+0x2f4),word(p+0x16c4),resource->kind,
+            extent,motion->b.resource_bytes,motion->b.resource==resource->bytes,motion->motion.bytes==resource->bytes,
+            motion->b.model==model,model->motion_owner==motion,model->root.bytes==p,
+            motion->bound,motion->complete,motion->sequence_valid,motion->motion.offset,seq,
+            header?header[0x1c]:0,header?half(header+0x16):0,record?word(record):0,
+            record?word(record+4):0,record?word(record+8):0,word(p+0x3b0),word(p+0x3b4),word(p+0x3b8));
+        unsigned matches=0;
+        for(size_t row=0;resource->bytes&&row<0x2000&&row<=extent&&extent-row>=12;row+=4){
+            if(word(resource->bytes+row)!=motion->motion.offset)continue;
+            for(unsigned delta=4;delta<=8;delta+=4)if(word(resource->bytes+row+delta)==seq)
+                fprintf(stderr,"%s[%zu,%u]",matches++?",":"",row,delta);
+        }
+        fprintf(stderr,"]}\n");
+    }
+#endif
     if(!registered_sweep&&!charge&&!charge_records&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
        !route&&!lunge&&!em0f_strike&&!wave4_short&&!wave4_escape&&!r101&&!r102&&!r102_em02&&!west_em02&&!r200_em02&&!registered_sequence&&!r102_em0a&&!story_escape&&!r200_melee&&!r200_trail&&
        !r105&&!arena&&!arena_boss_attack&&!paired_boss&&!arena_escape&&!formation&&!arena_slide&&!bound_slide&&!arena_em0a&&
