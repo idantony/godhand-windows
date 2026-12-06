@@ -11862,7 +11862,8 @@ static gh_actor_motion_status advance_em00_substate4d_00236190(gh_enemy202_move 
     const gh_boot_work *work=enemy->b.entry.work;
     gh_actor_motion *motion=&enemy->motion.motion;
     uint32_t pc=0;
-    const int em27=r105_exchanged_enemy(work,p)||r101_arena_em27(work,p);
+    const int em27=r105_exchanged_enemy(work,p)||r101_arena_em27(work,p)||
+        gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,actor);
     const int r102_em00=r102_em00_stamp11(work,p)||r102_em00_stamp3(work,p)||r102_em00_stamp7_grab(work,p);
     const int arena=r103_arena_em00(&enemy->entry);
     /* Same live unarmed EM00 owner; original2361E0 binds its own518/51C.
