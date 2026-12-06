@@ -339,6 +339,12 @@ static int registered_em27_motion_parameters(const gh_actor_motion_bindings *b,s
   const unsigned mode=half(p+0x2f4),variant=p[0x2f7];
   size_t row=SIZE_MAX;
   if(mode==0x0500&&!variant)row=0xb0;
+  else if(mode==0x6c00&&!variant){
+   /* Original23C620 default selects one of these six paired records.
+    * Its caller preserves276468's mirror flag, start0 and blend10. */
+   for(size_t at=0x3c4;at<=0x3ec;at+=8)
+    if(span(b->resource_bytes,at,8)&&motion==rd(b->resource+at)&&candidate==rd(b->resource+at+4))return 1;
+  }
   else if(mode==0x0600&&!variant)row=0xc0;
   else if(mode==0x0700&&variant<=1)row=0xb8;
   else if(mode==0x1600&&!variant){

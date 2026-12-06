@@ -302,11 +302,11 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  live.enemy202->motion.motion.b.sound_context=&sounds;sounds.pause=0;
  const uint32_t sixc_player_state=word(player.view.bytes+0x2f4);
  /* Actual43AF74 selects the shared six-row 6C default; raw t1=0 releases old SEQ. */
- for(unsigned pick=0;pick<6;pick++){
+ for(unsigned mirror=0;mirror<2;mirror++)for(unsigned pick=0;pick<6;pick++){
   uint32_t seed=0,draw=0;gh_game_mt expected;
   for(;;seed++){gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;C(!gh_game_mt_next_0030f348(&expected,&draw));if(draw%6==pick)break;}
   candidate->entry.b.save.bytes[0x1c]=candidate->entry.b.save.bytes[0x1d]=0;
-  put(a+0x2f4,0x6c00);a[0x17c3]=0;a[0x1864]=0;put(a+0x6ec,0);put(a+0x738,0);put(a+0x16c0,0);put(a+0x1734,0);
+  put(a+0x2f4,0x6c00);a[0x17c3]=(uint8_t)mirror;a[0x1864]=0;put(a+0x6ec,0);put(a+0x738,0);put(a+0x16c0,0);put(a+0x1734,0);
   put(a+0x16ec,0);put(a+0x760,0);put(player.view.bytes+0x2f4,0);
   const unsigned before_sixc_sound=sounds.calls;
   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x23c620,.player_aux_698_known=1};

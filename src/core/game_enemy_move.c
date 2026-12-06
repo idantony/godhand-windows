@@ -7736,7 +7736,8 @@ static int is_unarmed_default_recovery(const gh_enemy202_move *s, const uint8_t 
             half(p + 0x2fe) == 0x202))) ||
          (six_c && registered_unarmed16_owner(s,p))) &&
         half(p + 0x2f4) == (six_c ? 0x6c00 : 0x6b00) &&
-        p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3] && !word(p + 0x6ec) &&
+        p[0x2f6] <= 1 && !p[0x2f7] &&
+        (!p[0x17c3] || (six_c && registered_unarmed16_owner(s,p))) && !word(p + 0x6ec) &&
         !held && !room_weapon;
 }
 
