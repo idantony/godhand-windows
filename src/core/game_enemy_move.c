@@ -2421,6 +2421,26 @@ static int registered_motion(const gh_enemy_move_actor *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
 
+static int completed_registered_motion_call(const gh_enemy202_move *s,unsigned blend,uint16_t flags)
+{
+    const gh_enemy_actor *enemy=s->enemy;
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_motion *motion=s->runtime.motion;
+    if(!enemy||entry!=&enemy->entry||motion!=&enemy->motion.motion||!registered_motion(&s->runtime))return 0;
+    const gh_object_view *resource=&entry->resource;
+    const gh_actor_motion_invocation *call=&motion->original_call;
+    return motion->bound&&motion->complete&&motion->b.model->motion_owner==motion&&motion->sequence_valid&&
+        resource->file_extent_known&&resource->file_extent<=resource->size&&
+        motion->motion.bytes==resource->bytes&&motion->motion.size==resource->file_extent&&
+        motion->b.resource_bytes==resource->file_extent&&call->complete&&
+        call->model==motion->b.model&&call->work==entry->b.work&&
+        call->resource==resource->bytes&&call->resource_bytes==resource->file_extent&&
+        call->motion_offset==motion->motion.offset&&call->candidate_offset==motion->sequence_offset&&
+        !call->start_frame_bits&&!motion->start_frame_bits&&
+        call->blend_frames==blend&&motion->blend_frames==blend&&
+        call->flags==motion->flags&&call->flags==flags&&call->release_previous;
+}
+
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -2468,27 +2488,10 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         registered_attack_sequence(s,&short_record);
     const gh_actor_motion *return_motion=s->runtime.motion;
     const gh_object_view *return_resource=&enemy->entry.resource;
-    const gh_actor_motion_invocation *return_call=&return_motion->original_call;
-    /* Matched24DA80 normal completion retains the actual original2A8578
-     * invocation on the bound owner, even after the frame companion clears.
-     * No room/stamp/row list substitutes for its complete parameter contract. */
+    /* Retain the actual completed original invocation across frame resets. */
     const int registered_reaction_return=s->pending_ai_pc==0x24da80&&s->state1_phase==13&&
         mode==0x0101&&p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
-        s->runtime.entry==&enemy->entry&&return_motion==&enemy->motion.motion&&
-        registered_motion(&s->runtime)&&return_motion->bound&&return_motion->complete&&
-        return_motion->b.model->motion_owner==return_motion&&return_motion->sequence_valid&&
-        return_resource->file_extent_known&&return_resource->file_extent<=return_resource->size&&
-        return_motion->motion.bytes==return_resource->bytes&&
-        return_motion->motion.size==return_resource->file_extent&&
-        return_motion->b.resource_bytes==return_resource->file_extent&&
-        return_call->complete&&return_call->model==return_motion->b.model&&return_call->work==work&&
-        return_call->resource==return_resource->bytes&&return_call->resource_bytes==return_resource->file_extent&&
-        return_call->motion_offset==return_motion->motion.offset&&
-        return_call->candidate_offset==return_motion->sequence_offset&&
-        !return_call->start_frame_bits&&!return_motion->start_frame_bits&&
-        return_call->blend_frames==2&&return_motion->blend_frames==2&&
-        return_call->flags==return_motion->flags&&return_call->flags==(p[0x17c3]?2u:0u)&&
-        return_call->release_previous;
+        completed_registered_motion_call(s,2,p[0x17c3]?2u:0u);
     const int registered_hold_return=s->pending_ai_pc==0x236190&&mode==0x4d00&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&registered_motion(&s->runtime)&&
         gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
