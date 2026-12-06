@@ -8447,6 +8447,19 @@ static int verify_registered_em00_recoil_resource(gh_enemy_ems_live *live)
     CHECK(!gh_actor_motion_registered_em00_recoil(&motion->b));
     live->model->script.bytes=script;
     CHECK(gh_actor_motion_registered_em00_recoil(&motion->b));
+    /* This is the genuine entered R100 owner. Live charge power20 with the
+     * 24F638-entry bit must not broaden its R102-only resource admission. */
+    CHECK(entry->b.work->room==0x100);
+    const uint32_t saved_behavior=word(p+0x16d0);
+    memcpy(p+0x54a,&(uint16_t){33},2);
+    memcpy(p+0x17b4,&(uint32_t){20},4);
+    memcpy(p+0x16d0,&(uint32_t){saved_behavior|0x1000u},4);
+    CHECK(!gh_actor_motion_registered_em00_recoil(&motion->b));
+    /* Restore the original death80 case as well as the caller's full bytes. */
+    memset(p+0x54a,0,2);
+    memcpy(p+0x17b4,&(uint32_t){80},4);
+    memcpy(p+0x16d0,&saved_behavior,4);
+    CHECK(gh_actor_motion_registered_em00_recoil(&motion->b));
     memcpy(p,original,size);
     free(original);
     return 0;
