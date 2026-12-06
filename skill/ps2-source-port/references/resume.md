@@ -15,101 +15,103 @@ cache, fixtures and evidence belong on E. G is cold storage. Both chats use
 10% per-process volume with actual readback; silent CPU checks stay muted.
 All original game data and binary/decompiler evidence remain private.
 
-## Current integration and a confirmed correction
+## Current verified integration
 
-Verified combined source `f256cc4` (production `84d89f0`) integrates canonical default Square Take, original
-amplified recoil, retained scenery counter, lethal paired-grab release,
-registered runtime227 retreat/4B/flip motion calls, and R102 enemy-body
-charge Take, plus canonical Triangle front/rear continuation. The earlier
-`b9104e0` CPU build independently verifies R10019k/frontier0 with15546 shared
-Move records and R1023160 inputs/states with the real Take diagnostic.
-Those receipts are in `combined-take-motion-b9104e0-dec06`.
-The current full acceptance is
-`original-call-integration-84d89f0-dec06/integration-acceptance.json`:436
-native tests/1294 steps pass,20 optional hardware/codec checks unrequested,
-ordinary Windows main and CPU build hashes checked. The same CPU executable
-matches R100 Triangle14667 Move records to17166/partial zero-HP fall,
-R101 counter14310 inputs/states to73/219HP, corrected retreat15082 records
-to10/277HP/frontier0 at cap, and R1023160 records to the reverse collision.
-Three cards remain unchanged per saved route,13/27 sound waits match and
-all four hosts clean up. This does not add a new GPU gameplay run.
+Last public main is `47e3bb8`. Full local verification on clean `b49c580`
+is `shared-mirror-audio-b49c580-dec06/integration-acceptance.json`:
+436 actually executed native tests /1294 steps pass,20 optional hardware/codec
+checks unrequested; all1654 frozen authored files unchanged. Ordinary Windows
+main and CPU archived executable hashes verify. The same CPU executable matches:
 
-After public47e3bb8, local production3629090 integrates original canonical
-mirrored idle/turn/chase and ordinary5/6/9 movement calls. Its five affected
-native checks pass, and the same frozen CPU reproduces all14452 R101 inputs
-and states, Gene73/carrier219/zero keys, next21FD50. Three cards,27 sound
-waits and cleanup verify in
-`movement-call-integration-3629090-dec06/integration-acceptance.json`.
-Tool-only342af2b adds a native2A8578 call inventory to frontier-evidence.
-Actual current source has74 calls and34 review candidates, not34 proven bugs.
+- R101 third escape/counter:14760 full inputs/states, Gene73/carrier166,
+  key count0, frontier0 at cap;3 unchanged cards/27 waits/clean shutdown.
+- R102 charge:3166 full inputs/states;3165 completes the real wall hit
+  stamp16 HP33 ->23;3166 partial wall-motion entry,3 cards/13 waits/cleanup.
+- R100 Triangle:14670 shared Move observations exact through move15304;
+  tick17169 completes stamp10's original queued counter, then stops on a
+  different receiver, stamp11's zero-HP Take. No card is created;13 waits match.
 
-Newest local production4559aef is ahead of the last full verification:
-90eed77 integrates the dedicated reverse-body/wall delivery; its three
-affected native checks and all3166 R102 inputs/states pass, with3 unchanged
-cards/13 waits/clean teardown under `collision-call-integration-90eed77-dec06`.
-Tick3165 is complete, stamp16 HP33 ->23 at the real wall;3166 is partial2508D8.
-1957a27 integrates canonical zero-HP fall and the existing CORE2F skeleton
-consumer. Worker actual17169/Gene10/stamp11HP0 is source pinned in
-`r100-default-zero-fall-dec06-summary.json`; root combined replay is pending.
-3642704 integrates canonical mirrored21FD50; its worker native5 and corrected
-replay14548/Gene55/carrier219 are under `r101-card-attack-dec06`.
-Root's additional aff186c24F638 and7febbd8215D40 restore original C1.
-Three compatibility checks pass for aff;663d076 adds the worker's12 actual
-registered heavy-recoil resource vectors. These component checks do not
-establish a new live R104/R200 recoil route. Keep their private receipts.
+Actual R10017169 CORE0:7C diagnostic proves voice_prepared,12706 PCM frames,
+returned handle3737, pending1/native_voice0 on stamp10. This is actual prepared
+PCM, not native-buffer submission or audible hardware acceptance. The real
+MD0/MD1 component fixture in8d25b0f separately records PCM submissions at the
+wrapped transport, including sample-preparation pause/resume.
 
-4559aef adds only canonical_triangle to the already selected queued-counter
-owner. The original timer/jitter/refund/variant1/cue/reset service is reused.
-Its new native contract and actual17169 continuation are pending; CORE7C
-voice owner/PCM remains a separate explicit blocker. Do not call it passed.
+The same frozen source's real-ISO D3D model component passes in1.49 seconds:
+`model-qa-run.json`. It includes independent RGBA/Z oracles, real R100 TM3 and
+15 R101 winding vectors. This is not a new gameplay-window capture.
 
-**Hold older R101 retreat-tail acceptance.** Independent review found that
-`7fcb825` incorrectly sends runtime227 from CHOOSE directly to RESET.
-Local ELF table4363AC leads215330 ->215374 ->31CFE0; pinned725 C agrees that
-227 belongs to the ordinary random/attack group. The same shortcut for
-`side_em27` had the same error. Root17872d1 integrates the corrected original
-tail and actual completed-call qualification across its new destination.
-Five native checks and independent source review pass. `r101_keycard` owns
-the new actual baseline. The root independently verifies it in the current
-acceptance above:14783 prior states match, original tail restores one draw at
-14784, and the corrected15082-record baseline matches in full. A separate
-two-counter route still matches14310 records to73/219, confirming that route
-did not execute the bad shortcut. Other old later counter/flip routes
-must retain their original source attribution; matching an incorrect host
-recording does not prove the original AI was followed.
-Private review: `r101-4b-retreat-review-dec06`.
+Current root clean source is `e49d78e`, ahead of the full b49 checkpoint:
 
-The reusable completed-motion contract retains the actual original2A8578
-invocation on the registered resource, including start, blend, mirror,
-release_previous, completion and generation. Original raw t1=0 follows
-2A84A8 and means C release_previous=1. Keep resource qualification separate
-from root-motion semantics: zero-start evade is supported, but must use its
-ordinary root initialization; only start5 uses the seek path.
+- `0bee295` integrates e58876d: authenticated canonical Triangle zero-HP
+  fall Take and original HP0 no-Heat behavior. Root first-damage native check
+  passes. Worker real17179 reaches the original253DE8 CORE0:B4 sound boundary,
+  same14670 Move prefix/no card/13 waits/cleanup. It has not retired the actor.
+- `e49d78e` integrates dedicated d919207 wall/recovery delivery. Five affected
+  root native checks pass. Root same-EXE R102 legal right-dodge replay matches
+  all6800 inputs/states,3 unchanged cards/13 waits/cleanup. stamp16 completes
+  wall recovery3196, gets up3197 and returns to ordinary motion3241 with23HP.
+  Gene is defeated later; the6800 cap is not room clearance. Source and CPU
+  receipt: `wall-getup-e49d78e-dec06/{source,cpu-build/startup-cpu-qa}`.
+
+## Shared contracts and original-semantics corrections
+
+`b49c580` integrates generic registered runtime227 mirrored motion capability,
+replacing repeated per-mode platform whitelists. It authenticates the live
+registered generation/native model/pool/resource identity and the actual MD0
+part mirror links, at most255 fixed-array parts. Original callers still choose
+state, row, blend and flags.360 actual bind/sample/root-reflection vectors
+(6rows,5blends,4candidate forms,flags0/2/42) and12 boundary negatives pass.
+A bounded non-SEQ candidate or MTB/SEQ alias can mean original NULL; do not
+require every supplied pointer to start with a SEQ magic header.
+
+Completed2A8578 evidence retains original resource,start,blend,mirror,C1 and
+completion across the original AI choosing a different destination state.
+Original raw t1=0 calls2A84A8 and means host release_previous=1. Shared24F638,
+215D40 and24C3C8 caller C1 corrections are integrated. Only original start5
+uses seek; zero-start evade uses ordinary root initialization.
+
+Hold older R101 retreat-tail acceptance. The old runtime227 and side227
+CHOOSE ->RESET shortcuts skipped original random/attack work. Root17872d1
+restores ELF4363AC ->215330 ->215374 ->31CFE0. New baseline restores one MT
+draw at14784. Never fit correct source behavior to a faulty historical trace.
+At R10110503, original SEQ100 skips D140 before its draw/BF increment, while
+CAC8 selector1 still draws before its later kind rejection; original0101 has
+two delay draws. Preserve complete changed probes/state, not only net MT.
+
+Retained Take owns the original damage parameters even if source Give/AI has
+already changed. A successful counter and a different actor's failure can
+occur in one partial frame. Do not identify the receiver from PC alone.
 
 ## Active independent ownership
 
-- `r100_zero_hp`: source review and pure native contract coverage for the
-  canonical Triangle selected counter4559aef; no production damage/audio edits.
-  Its zero-HP fall/CORE2F is integrated. Landing/death source findings are in
-  `r100-landing-death-dec06-summary.json`, still waiting actual later fields.
-  Square ownership remains separate; do not widen it to MD1.
-- `r101_keycard`: canonical mirrored23C620 recovery after14548. Corrected
-  original21FD50 is integrated; do not extend a known incorrect baseline.
-- `ordinary_lifecycle`: original215D40 C1 and12 heavy-recoil resource vectors
-  are delivered. It now owns se_voice.c and6b real-PCM fixtures for canonical
-  CORE0:7C from actual R10017169 selected counter. Root owns damage.c;
-  coordinate instead of duplicating either block. The bounded motion-call
-  inventory is complete with37 tool regressions. No GPU slot is reserved.
-- Dedicated God Hand chat `01a2331b-4639-7922-a8c9-1c0956a8a573`: R102
-  3166 original wall-recoil2508D8 and legal controller alternatives. The
-  reverse-body deliverydc78b9d (baseb9104e0, tree identical6cc2d60) is already
-  integrated as90eed77. Do not repick its seven experimental predecessors.
-- Root: integration, real diagnostics acceptance, ordinary/CPU receipts,
-  whole-source verification, skill and meaningful public milestones.
+- `r100_zero_hp`: original253DE8 CORE0:B4 registered fall voice, real PCM
+  component and actual17179 continuation. Owns `src/core/se_voice.c` and its
+  PCM tests now; wall CORE7/B4 from e49 must coexist. Landing/death findings
+  remain `r100-landing-death-dec06-summary.json`; do not patch guessed manager
+  fields. Root owns integration of damage changes. Square is not widened to MD1.
+- `r101_keycard`: legal physical-controller carrier combat and key pickup.
+  Actual fifth escape leaves carrier51HP/Gene43; later Square reaches48HP.
+  Uses main e49 CPU for new long-prefix verification. No HP/RNG/card cheats.
+- `ordinary_lifecycle`: opt-in QA multi-interval GPU skip driver/CLI/verifier,
+  isolated branch65810c0 fromb49,90 tool regressions pass. Actual device replay
+  is running with GPU slot reserved. Skip only validated state4 GPU submissions,
+  retain CPU Draw/packet generation;32 actual drawn ticks around transitions,
+  at least12 actual Presents before capture; count omitted vs real separately.
+  Audio and production gameplay files are owned elsewhere.
+- Dedicated God Hand chat `01a2331b-4639-7922-a8c9-1c0956a8a573`: continues
+  R102 legal input route after d919207 delivery. Its reverse-body dc78b9d
+  (baseb9104e0, tree identical6cc2d60) is already root90eed77; do not repick
+  seven exploratory predecessors. New wall/getup d919207 is root e49d78e.
+  Actual original3186 stamp2 local1/0D ->physical8/0D sound boundary is still
+  separate; share diagnostics and coordinate se_voice ownership before edits.
+- Root: integration, strict original-call review, shared-source verification,
+  reusable tools/skill and substantial public milestones.
 
-Keep source edits in isolated worktrees and exchange minimal final commits.
-Do not merge an agent's entire experimental branch. Confirm exact tree and
-executable identity, especially after a fixture-only final correction.
+Keep source edits in isolated worktrees. Exchange minimal final commits,
+not whole experimental branches. Confirm final frozen source and executable
+identity after fixture-only corrections. Hot project/build/evidence stays on E;
+G is cold storage. Archive logs/manifests rather than all test executables.
 
 ## Verified local evidence and its limits
 
@@ -133,9 +135,8 @@ preserved separately.
 The full default suite on1d ran365 tests and stopped on an obsolete room101
 negative for valid global PL00 D6. Production voice acceptance is original
 and room independent. Root5d8c8fe corrects that fixture; the two affected
-checks pass. **A fresh full suite after the combined source is still due.**
-Do not call the old partial run a full pass. It is superseded by the full
-436-test successful combined run pinned above.
+checks pass. Do not call the old partial run a full pass. It is superseded by the full
+436-test successful combined runs pinned above.
 
 `r102-3159-slide-take-dec06/HANDOFF.md` pins final77dca7c and three passed
 native checks. Two independent cold starts match3160 inputs/states. Tick3159
@@ -194,7 +195,7 @@ supported selected-counter PCM owner are available; do not fake sound success.
 
 ## Last public and hardware checkpoints
 
-Last public main is `9a2e173`; it predates the above local changes. Push only
+Last public main is `47e3bb8`; newer local changes are scoped above. Push only
 a coherent verified milestone, then review critical path and give the user a
 subjective workload percentage in chat only. Latest reported estimate is
 about45%; it is not matching coverage and may decrease after new work appears.
