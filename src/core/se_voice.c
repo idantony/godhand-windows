@@ -123,6 +123,21 @@ static gh_voice_status render(gh_adpcm_pcm *pcm,uint16_t pitch)
  * EE handle is not itself proof that the native channel accepted PCM. */
 static void qa_object_voice_decision(const struct voice *v,const char *decision,unsigned channel,int minimum)
 {
+ /* Attribute the existing queue decision to a real returned native handle.
+  * Preparation alone is not submission. Integer-only opt-in metadata owns no
+  * gameplay state and restores the caller's errno/floating environment. */
+ const int saved_errno=errno;fenv_t saved_environment;
+ const int environment_known=fegetenv(&saved_environment)==0;
+ const char *shared=getenv("GODHAND_TRACE_ATTACHED_SOUND");
+ if(environment_known&&shared&&!strcmp(shared,"1")&&v->source_owner){
+  gh_frontier_json out={0};
+  gh_frontier_append(&out,"NATIVE_ATTACHED_SOUND_LIFECYCLE {\"original_handle\":%u,\"native_voice\":%u,\"bank\":%d,\"program\":%d,\"sample_slot\":%u,\"decision\":\"%s\",\"channel\":%u,\"pcm_frames\":%zu,\"actor\":",
+      v->info.original_handle,v->info.native_voice,v->info.bank,v->info.program,
+      (unsigned)v->info.sample_slot,decision,channel,v->pcm.frames);
+  gh_frontier_actor(&out,v->model?&v->model->root:NULL,0,0,1);
+  gh_frontier_append(&out,"}\n");if(!out.failed)fputs(out.bytes,stderr);
+ }
+ if(environment_known)(void)fesetenv(&saved_environment);errno=saved_errno;
  const char *trace=getenv("GODHAND_TRACE_NATIVE_INPUT");
  if(!v->object_handle||!trace||strcmp(trace,"1"))return;
  fprintf(stderr,"NATIVE_OBJECT_VOICE_DECISION {\"object_handle\":%u,\"original_handle\":%u,\"native_voice\":%u,\"bank\":%d,\"program\":%d,\"decision\":\"%s\",\"channel\":%u,\"priority\":%u,\"minimum_priority\":",
@@ -2601,10 +2616,15 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  const uint8_t *p=v->descriptor;
  const unsigned flags=p[0x20],gain_flags=p[0x25];
  int low=(int16_t)h(p+0x18),high=(int16_t)h(p+0x1a);
+ /* Existing mode-zero impact mixing skips distance curves. Its authored
+  * 23 flags and FF curve sentinel are already consumed by spatial_update;
+  * certify that parameter tuple independently of caller/AI/program. */
+ const int finite_spatial=p[9]==2&&h(p+14)==0x20&&p[30]<128;
+ const int finite_centered=p[9]==0&&h(p+14)==0x23&&p[30]==0xff;
  if(h(p)!=(uint16_t)v->info.bank||h(p+2)!=(uint16_t)v->info.program||
-    p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||p[9]!=2||h(p+10)||
-    h(p+12)||h(p+14)!=0x20||h(p+16)!=h(p+18)||h(p+16)>128||h(p+20)!=64||h(p+22)!=90||
-    high-low<0||high-low>32767||h(p+28)||p[30]>=128||p[31]||
+    p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||(!finite_spatial&&!finite_centered)||h(p+10)||
+    h(p+12)||h(p+16)!=h(p+18)||h(p+16)>128||h(p+20)!=64||h(p+22)!=90||
+    high-low<0||high-low>32767||h(p+28)||p[31]||
     (flags&~0x45u)||!(flags&4u)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
     h(p+40)!=0xffff||h(p+42)||w(p+44))return 0;
  if(gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(p+4),sample,tail)||

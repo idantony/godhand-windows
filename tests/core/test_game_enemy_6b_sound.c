@@ -217,6 +217,7 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
 #include "registered_finite_seq_voice_fixture.inc"
 #include "registered_finite_direct_voice_fixture.inc"
 #include "default_counter_callee_fixture.inc"
+#include "registered_finite_centered_voice_fixture.inc"
 
 typedef struct {
  gh_disc *disc;gh_audio_registry *registry;gh_se_voice_engine *voices;
@@ -2371,6 +2372,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    m->native_identity=m;m->bound=1;entry->published=1;memcpy(a,saved,m->root.size);memcpy(row,saved_row,48);free(saved);
   }
   check_registered_finite_direct_voice(entry,disc,registry,voices,&source,&binding,&rt);
+  check_registered_finite_centered_voice(entry,disc,registry,&source,&binding,&rt);
   {
    /* Actual registered MD0/MD1, original253DE8 rows5E0/5E8 and their
     * real13-frame CORE B4 records. Recording transport proves submission,
@@ -2484,7 +2486,9 @@ gh_game_title_player *slide_actor=&slide_entry.object;
     C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&rt));
     const gh_game_mt before_random=random;const unsigned before=submissions;uint32_t handle=0,pc=0;
     const gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&pc);
-    if(!bad){
+    /* Finite PCM capability is independent of AI phase/SEQ bits/power/room.
+     * The distinct CORE01 AFS producer retains its original narrow contract. */
+    if(!bad||(pcm&&bad>=3&&bad<=7)){
      if(status||!handle||pc)fprintf(stderr,"R102 CORE fall%u pcm%u status%u pc%08X handle%u registered%d resourceKind%X phase%u flags%X power%u\n",
        fall,pcm,(unsigned)status,pc,handle,gh_enemy_entry_model_is_registered(am),amplified_entry.resource.kind,
        raw[0x2f6],word(raw+0x3ac),word(raw+0x17b4));
@@ -2502,7 +2506,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    am->native_identity=am;amplified_entry.request=saved_request;memcpy(raw,saved,am->root.size);work.room=0x102;
    memcpy((uint8_t *)sample.data,&original_offset,4);free(saved);free(core);
    C(!gh_enemy_entry_abort_prefix(&amplified_entry));
-   printf("PASS registered R102 EM0A amplified direct CORE01/0121: %u PCM/ADX submissions, %u owner/state/SEQ rejects, duplicate suppression and noMT\n",positives,negatives);
+   printf("PASS registered R102 EM0A amplified direct CORE01/0121: %u PCM/ADX submissions, %u owner/SEQ and legacy-AFS rejects, finite PCM AI independence, duplicate suppression and noMT\n",positives,negatives);
   }
   memcpy(anchor,entry->object.view.alias_f0,sizeof(anchor));
   float recovery_listener[4]={anchor[0]-3,anchor[1]+1.3f,anchor[2],1};
