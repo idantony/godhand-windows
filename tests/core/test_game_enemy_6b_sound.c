@@ -2216,7 +2216,10 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=held_cues[which].request};
    uint32_t handle=0;frontier=0;expected=random;const unsigned before=submissions;
    gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
-   if(trial>=3){
+   /* Original11C348 uses the same global D6 cue while A01 owns PL00,
+    * including the actual lethal R101 catch. */
+   const int other_room_lethal_catch=held_case==3&&trial==3;
+   if(trial>=3&&!other_room_lethal_catch){
     C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==(which==1?0x2cbf78u:0x35fcu)&&submissions==before);
    }else{
     if(trial==1){
