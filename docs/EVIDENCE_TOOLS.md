@@ -1,5 +1,12 @@
 # Evidence tools / 证据工具
 
+The common enemy Take caller emits the existing opt-in `NATIVE_FRONTIER` record
+on any rejected callee, including guards without a dedicated probe. It records
+the actual source class, original contact parameters and retained reaction
+fields. Other enemy sources retain their own dependency/stamp layout; props
+and short or absent views remain unknown where fields are unavailable. Position
+aliases are read only when their complete vector lies within the declared view.
+
 These project tools support readable source recovery. They do not generate a
 finished port or execute guest instructions in the production runtime.
 

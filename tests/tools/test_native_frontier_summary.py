@@ -31,13 +31,14 @@ class NativeFrontierSummaryTests(unittest.TestCase):
         if result.returncode:
             raise AssertionError(result.stderr)
         for mode, defines in [('ordinary', []), ('qa', ['-DGH_NATIVE_STARTUP_QA'])]:
-            production = [command[0], 'cc', '-std=c11', '-target', 'x86_64-windows-gnu',
-                          '-O2', '-Wall', '-Wextra', '-Werror', '-ffp-contract=off', '-fno-fast-math',
-                          *defines, '-c', str(PROJECT / 'src/core/game_enemy_damage.c'),
-                          '-o', str(Path(cls.temporary.name) / ('damage-' + mode + '.o'))]
-            compiled = subprocess.run(production, env=environment, capture_output=True, text=True)
-            if compiled.returncode:
-                raise AssertionError(compiled.stderr)
+            for module in ('game_enemy_damage', 'game_enemy_move'):
+                production = [command[0], 'cc', '-std=c11', '-target', 'x86_64-windows-gnu',
+                              '-O2', '-Wall', '-Wextra', '-Werror', '-ffp-contract=off', '-fno-fast-math',
+                              *defines, '-c', str(PROJECT / ('src/core/' + module + '.c')),
+                              '-o', str(Path(cls.temporary.name) / (module + '-' + mode + '.o'))]
+                compiled = subprocess.run(production, env=environment, capture_output=True, text=True)
+                if compiled.returncode:
+                    raise AssertionError(compiled.stderr)
 
     def run_fixture(self, case='direct', switch='1'):
         environment = {key: value for key, value in os.environ.items() if key != 'GODHAND_TRACE_NATIVE_INPUT'}
@@ -102,6 +103,25 @@ class NativeFrontierSummaryTests(unittest.TestCase):
         self.assertEqual(self.run_fixture('success'), '')
         self.assertEqual(self.run_fixture('stale'), '')
         self.assertEqual(self.record('escaped')['guard'], 'guard"with\\quote')
+
+    def test_external_enemy_source_has_its_own_layout(self):
+        record = self.record('enemy_source')
+        self.assertFalse(record['source_is_player'])
+        self.assertEqual(record['source']['kind'], 0x202)
+        self.assertEqual(record['source']['dependency'], 0x200)
+        self.assertEqual(record['source']['stamp'], 16)
+        self.assertIsNone(record['source']['handle'])
+        prop = self.record('prop_source')
+        self.assertEqual(prop['source']['kind'], 0x303)
+        self.assertIsNone(prop['source']['dependency'])
+        self.assertIsNone(prop['source']['stamp'])
+
+    def test_short_source_and_unbounded_position_stay_unknown(self):
+        record = self.record('short_source')
+        self.assertIsNone(record['source']['kind'])
+        self.assertIsNone(record['source']['dependency'])
+        self.assertIsNone(record['source']['stamp'])
+        self.assertIsNone(self.record('bad_position')['receiver']['position_bits'])
 
 
 if __name__ == '__main__':

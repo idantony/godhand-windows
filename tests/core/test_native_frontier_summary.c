@@ -4,7 +4,7 @@
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
-    uint8_t receiver_bytes[0x1944]={0},player_bytes[0x1690]={0},contact[0x64]={0};
+    uint8_t receiver_bytes[0x1944]={0},player_bytes[0x1690]={0},contact[0x64]={0},source_bytes[0x1980]={0};
 #define PUT(target,offset,type,value) do{type v=(value);memcpy((target)+(offset),&v,sizeof(v));}while(0)
     PUT(receiver_bytes,0x2fe,uint16_t,0x202);
     PUT(receiver_bytes,0x2f4,uint32_t,0x01016900);
@@ -23,12 +23,19 @@ int main(int argc,char **argv)
     PUT(player_bytes,0x564,uint32_t,888);
     PUT(contact,0x46,uint16_t,7);
     PUT(contact,0x4c,uint32_t,4);
+    PUT(source_bytes,0x2fe,uint16_t,0x202);
+    PUT(source_bytes,0x564,uint32_t,0x200);
+    PUT(source_bytes,0x640,uint16_t,16);
+    if(!strcmp(argv[1],"prop_source"))PUT(source_bytes,0x2fe,uint16_t,0x303);
 #undef PUT
-    uint8_t before_receiver[sizeof(receiver_bytes)],before_player[sizeof(player_bytes)],before_contact[sizeof(contact)];
+    uint8_t before_receiver[sizeof(receiver_bytes)],before_player[sizeof(player_bytes)],before_contact[sizeof(contact)],before_source[sizeof(source_bytes)];
     memcpy(before_receiver,receiver_bytes,sizeof(receiver_bytes));
     memcpy(before_player,player_bytes,sizeof(player_bytes));memcpy(before_contact,contact,sizeof(contact));
+    memcpy(before_source,source_bytes,sizeof(source_bytes));
     gh_title_player_view receiver={.bytes=receiver_bytes,.size=sizeof(receiver_bytes),.alias_f0=receiver_bytes+0xb0};
     gh_title_player_view player={.bytes=player_bytes,.size=sizeof(player_bytes),.alias_f0=player_bytes+0xb0};
+    gh_title_player_view source={.bytes=source_bytes,.size=sizeof(source_bytes),.alias_f0=source_bytes+0xb0,
+        .original_vtable214=!strcmp(argv[1],"prop_source")?0x423230:0x4479c8};
     gh_native_frontier_summary record={.guard="direct_player_hit.rank_or_mode",.function="direct_player_hit",
         .file="game_enemy_damage.c",.line=1463,.stage=3,.rank=1,.status=4,.frontier=0x20a7e0,
         .receiver_handle=253,.receiver_handle_known=1,.call_effect_known=1,.call_effect=0x12,
@@ -41,6 +48,9 @@ int main(int argc,char **argv)
         record.work_known=0;record.contact_size=0;record.call_effect_known=record.manager_known=0;
     }
     if(!strcmp(argv[1],"unknown"))record.receiver=record.source=record.player=NULL;
+    if(!strcmp(argv[1],"enemy_source")||!strcmp(argv[1],"prop_source")||!strcmp(argv[1],"short_source"))record.source=&source;
+    if(!strcmp(argv[1],"short_source"))source.size=0x2ff;
+    if(!strcmp(argv[1],"bad_position"))receiver.alias_f0=receiver_bytes+sizeof(receiver_bytes)-4;
     if(!strcmp(argv[1],"success"))record.frontier=0;
     if(!strcmp(argv[1],"stale"))record.status=0;
     errno=123;
@@ -49,6 +59,7 @@ int main(int argc,char **argv)
     CHECK(!memcmp(receiver_bytes,before_receiver,sizeof(receiver_bytes)));
     CHECK(!memcmp(player_bytes,before_player,sizeof(player_bytes)));
     CHECK(!memcmp(contact,before_contact,sizeof(contact)));
+    CHECK(!memcmp(source_bytes,before_source,sizeof(source_bytes)));
     puts("PASS unchanged actor/contact bytes and errno");
     return 0;
 }

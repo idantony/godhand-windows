@@ -63,7 +63,10 @@ static inline void gh_frontier_actor(gh_frontier_json *out,const gh_title_player
     if(view&&view->original_vtable214)gh_frontier_append(out,"%u",(unsigned)view->original_vtable214);
     else gh_frontier_append(out,"null");
     gh_frontier_append(out,",\"position_bits\":");
-    if(view&&view->bytes&&view->size>=0xc0&&view->alias_f0){
+    const uintptr_t base=view?(uintptr_t)view->bytes:0;
+    const uintptr_t position=view?(uintptr_t)view->alias_f0:0;
+    if(view&&view->bytes&&view->size>=0xc0&&position>=base&&
+       position-base<=view->size&&view->size-(position-base)>=12){
         uint32_t xyz[3];memcpy(xyz,view->alias_f0,sizeof(xyz));
         gh_frontier_append(out,"[%u,%u,%u]",(unsigned)xyz[0],(unsigned)xyz[1],(unsigned)xyz[2]);
     }else gh_frontier_append(out,"null");
@@ -109,7 +112,12 @@ static inline void gh_native_frontier_emit(const gh_native_frontier_summary *rec
     gh_frontier_actor(&out,record->receiver,record->receiver_handle,record->receiver_handle_known,1);
     gh_frontier_append(&out,",\"source\":");
     const int same=record->source&&record->source==record->receiver;
-    gh_frontier_actor(&out,record->source,record->receiver_handle,same&&record->receiver_handle_known,same);
+    uint16_t source_kind=0;
+    if(record->source&&record->source->bytes&&record->source->size>=0x300)
+        memcpy(&source_kind,record->source->bytes+0x2fe,sizeof(source_kind));
+    const int enemy_source=record->source&&record->source->original_vtable214==0x4479c8&&
+        source_kind>=0x200&&source_kind<0x300;
+    gh_frontier_actor(&out,record->source,record->receiver_handle,same&&record->receiver_handle_known,same||enemy_source);
     gh_frontier_append(&out,",\"player\":");gh_frontier_actor(&out,record->player,0,0,0);
     gh_frontier_append(&out,",\"receiver_guard_fields\":{");
     const gh_title_player_view *view=record->receiver;
@@ -121,6 +129,11 @@ static inline void gh_native_frontier_emit(const gh_native_frontier_summary *rec
     gh_frontier_named_field(&out,view,"yaw_bits",0x104,4,1);
     gh_frontier_named_field(&out,view,"facing_bits",0x760,4,1);
     gh_frontier_named_field(&out,view,"counter_selector",0x17bc,1,1);
+    gh_frontier_named_field(&out,view,"hit_selector",0x17b9,1,1);
+    gh_frontier_named_field(&out,view,"dodge_selector",0x17ba,1,1);
+    gh_frontier_named_field(&out,view,"threshold_selector",0x17bb,1,1);
+    gh_frontier_named_field(&out,view,"saved_hp",0x17ac,4,1);
+    gh_frontier_named_field(&out,view,"retained_power",0x17b4,4,1);
     gh_frontier_named_field(&out,view,"item560",0x560,4,1);
     gh_frontier_append(&out,"},\"player_guard_fields\":{");
     view=record->player;

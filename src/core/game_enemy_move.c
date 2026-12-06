@@ -14,6 +14,7 @@
 #include "game_actor_inverse.h"
 #include "sdk_rotation_trig.h"
 #include "frame_state.h"
+#include "native_frontier_summary.h"
 #include <fenv.h>
 #include <math.h>
 #include <string.h>
@@ -30,6 +31,34 @@ static uint32_t word(const uint8_t *p){uint32_t v;memcpy(&v,p,4);return v;}
 static void put(uint8_t *p,uint32_t v){memcpy(p,&v,4);}
 static uint16_t half(const uint8_t *p){return (uint16_t)(p[0]|((uint16_t)p[1]<<8));}
 static void put_half(uint8_t *p,uint16_t v){memcpy(p,&v,2);}
+
+/* Capture every failed Take at the common caller, including unlabelled leaf
+ * guards. All fields are read-only and bounded; ordinary runs remain opt-in. */
+static void emit_take_frontier(const gh_enemy202_move *s,const gh_title_player_view *player,
+ unsigned rank,uint32_t pc,unsigned status,unsigned line)
+{
+    const int saved_errno=errno;
+    const char *enabled=getenv("GODHAND_TRACE_NATIVE_INPUT");
+    if(!s||!status||!enabled||strcmp(enabled,"1")){errno=saved_errno;return;}
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_hitarea_object *body=s->runtime.hitareas?&s->runtime.hitareas->units[0]:NULL;
+    const gh_title_player_view *source=NULL;
+    if(body&&body->bytes&&body->size>=0x64&&gh_hitarea_object_last_hit_actor(body,&source))source=NULL;
+    const gh_boot_work *work=entry?entry->b.work:NULL;
+    const gh_game_init_state *init=entry?entry->b.init:NULL;
+    const gh_native_frontier_summary record={.guard="enemy_take.caller",
+        .function=s->enemy?"gh_enemy202_hit_0020a178":"gh_enemy_devil_hit_0020a178",
+        .file="game_enemy_move.c",.line=line,.stage=s->damage.phase,.rank=rank,.status=status,
+        .frontier=pc?pc:0x20a178,.receiver_handle=entry?entry->handle:0,
+        .receiver_handle_known=entry&&entry->handle,.work_known=work!=NULL,
+        .room=work?(uint16_t)work->room:0,.work_clock=work?word((const uint8_t *)work+0x210):0,
+        .heat_known=init!=NULL,.heat_active=init?init->heat[0x10]:0,
+        .call_effect_known=s->damage.phase!=0,.call_effect=s->damage.effect,
+        .receiver=entry?&entry->object.view:NULL,.source=source,.player=player,
+        .contact=body?body->bytes:NULL,.contact_size=body?body->size:0};
+    gh_native_frontier_emit(&record);
+    errno=saved_errno;
+}
 gh_actor_motion_status gh_enemy_recovery_0026f120(gh_enemy_recovery_call *call,
     const gh_title_player_view *actor,gh_actor_model *model,gh_motion_sound_consumer sound,
     void *context,gh_game_mt *random,int *triggered,uint32_t *frontier)
@@ -17674,12 +17703,15 @@ static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *ene
         int no_hit=s->damage.phase?0:body_allows_no_hit(&s->runtime);
         if(no_hit<0)return stop(s,0x20a178,GH_ACTOR_MOTION_BUSY);
         if(!no_hit){
-            uint32_t pc;
+            uint32_t pc=0;
             const unsigned rank=heat_category(s);
             gh_actor_motion_status status=enemy?
                 gh_enemy202_hit_0020a178(&s->damage,enemy,player,rank,&pc):
                 gh_enemy_devil_hit_0020a178(&s->damage,rt->entry,rt->hitareas,rt->bindings->actors,player,rank,&pc);
-            if(status)return stop(s,pc?pc:0x20a178,status);
+            if(status){
+                emit_take_frontier(s,player,rank,pc,status,__LINE__);
+                return stop(s,pc?pc:0x20a178,status);
+            }
             if(s->damage.reacted){
                 if(!enemy&&s->damage.phase<10){
                     const uint8_t *thresholds=elf_span(elf,elf_bytes,0x3bf160,20);
