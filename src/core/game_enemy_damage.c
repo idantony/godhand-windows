@@ -3204,7 +3204,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                     /* The disc's 447130 entry for dependency 20A selects the
                      * same default timer at 27428C. The existing Take binding
                      * identifies both the player contact and the receiver. */
-                    const int queued_counter=(triangle&&(r100_west_em02_em03(enemy,p)||
+                    const int queued_counter=(triangle&&(canonical_triangle||r100_west_em02_em03(enemy,p)||
                         gh_enemy_em0a_triangle_take(enemy,p)))||opening_square_melee_counter||registered_counter;
                     if(r102_em00||synchronous_counter||queued_counter){
                         /* 274238's ordinary dependency arm and 20D358's counter reset
