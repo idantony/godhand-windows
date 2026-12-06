@@ -127,6 +127,8 @@ typedef struct {
     const gh_room_state *room_state;
     gh_player_target_bindings targets;
     gh_enemy_request death_transform_request;
+    uint16_t pending_transform_resource;
+    uint8_t transform_submit_stage;
     gh_enemy202_player_grab player_grab;
     void *player_grab_context;
     gh_enemy_devil_player_grab devil_player_grab;

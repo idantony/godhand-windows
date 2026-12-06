@@ -6,6 +6,7 @@
 #include "game_enemy_route_graph.h"
 #include "game_player_targets.h"
 #include "game_enemy_move.h"
+#include "game_enemy_manager.h"
 #include "game_enemy_resources.h"
 #include "game_om_initialize.h"
 #include "game_enemy_row2.h"
@@ -15177,21 +15178,131 @@ static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move
     return advance_state0_tail(s,p);
 }
 
+/* Transport used by the existing fixed-0220 request. The selected dependency
+ * is known to be 0220 before entering this host adapter; the draw still occurs. */
+static gh_actor_motion_status prepare_fixed_220_request(gh_enemy202_move *s,const uint8_t *p,uint32_t flags)
+{
+    gh_enemy_entry *entry=&s->enemy->entry;
+    float xyz[3];
+    if(!position(&entry->object.view,xyz))return stop(s,0x260014,GH_ACTOR_MOTION_BOUNDS);
+    uint32_t draw;
+    if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
+        return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+    s->death_transform_request=(gh_enemy_request){
+        .object_kind=0x220,.dependency_kind=0x220,.yaw_bits=word(p+0x104),
+        .flags=flags,.entry_number=0xff
+    };
+    memcpy(s->death_transform_request.position_xyz,xyz,sizeof(xyz));
+    entry->b.init->enemies[0x53e]=7;
+#ifdef GH_NATIVE_STARTUP_QA
+    fprintf(stderr,"QA_TRANSFORM_REQUEST {\"caller\":\"%08X\",\"parent\":%u,\"resource\":%u,"
+        "\"dependency\":%u,\"flags\":%u,\"xyz_bits\":[%u,%u,%u],\"yaw_bits\":%u,"
+        "\"draw\":%u,\"mt_index\":%u,\"manager53e\":%u}\n",
+        s->pending_ai_pc,entry->handle,s->death_transform_request.object_kind,
+        s->death_transform_request.dependency_kind,flags,word((const uint8_t *)xyz),
+        word((const uint8_t *)xyz+4),word((const uint8_t *)xyz+8),s->death_transform_request.yaw_bits,
+        draw,entry->b.init->random.index,entry->b.init->enemies[0x53e]);
+#endif
+    return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status disable_transform_take(gh_enemy202_move *s)
+{
+    gh_enemy_hitareas *areas=&s->enemy->hitareas;
+    uint32_t frontier=0;
+    if(!areas->created[0]||gh_hitarea_object_set_active_001fd668(&areas->units[0],0,&frontier))
+        return stop(s,frontier?frontier:0x1fd668,GH_ACTOR_MOTION_UNSUPPORTED);
+    return GH_ACTOR_MOTION_OK;
+}
+
+/* Only the fixed dependency path is bound here. The resource and prepared
+ * request belong to the running parent across a suspended factory call. */
+static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *p,
+    uint32_t caller_flags,int *original_return)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    gh_game_init_state *manager=entry->b.init;
+    *original_return=0;
+    if(!s->pending_transform_resource){
+        if(!s->enemy||entry!=&s->enemy->entry||!manager||!entry->b.work||
+           entry->object.view.bytes!=p||!entry->published||!registered_motion(&s->runtime)||
+           entry->request.dependency_kind!=word(p+0x564)||word(p+0x564)!=0x200||
+           !(word(p+0x16d0)&0x200u)||(word(p+0x16d4)&0x1000000u)||
+           manager->enemies[0x53e]||heat_category(s)!=1)
+            return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
+        uint32_t total=0;
+        for(uint32_t dep=0x220;dep<=0x223;++dep){
+            uint32_t count;
+            if(gh_enemy_manager_count_dependency_002919c0(manager,dep,&count))
+                return stop(s,0x2919c0,GH_ACTOR_MOTION_UNSUPPORTED);
+            total+=count;
+        }
+        if(total)return GH_ACTOR_MOTION_OK;
+        uint32_t kind,frontier=0;
+        if(gh_enemy_transform_ready_kind_0025ff90(entry->b.room_objects,&entry->b.resources,&kind,&frontier))
+            return stop(s,frontier,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(kind==0xffff)return GH_ACTOR_MOTION_OK;
+        s->pending_transform_resource=(uint16_t)kind;
+    }
+    const uint32_t kind=s->pending_transform_resource;
+    if(kind!=0x220)return stop(s,kind==0x223?0x26010c:0x2601ac,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(!s->transform_submit_stage){
+        /* 26009C..260108 dispatch by room and current rank. The existing
+         * R100 fixed request also applies to the 101..105 rank-one result. */
+        if(entry->b.work->room<0x101||entry->b.work->room>0x105||heat_category(s)!=1)
+            return stop(s,0x260014,GH_ACTOR_MOTION_UNSUPPORTED);
+        uint32_t flags=caller_flags;
+        if(flags==0x01000000&&(half(p+0x3ac)&0x200))flags=0x02000000;
+        const gh_actor_motion_status status=prepare_fixed_220_request(s,p,flags);
+        if(status)return status;
+        s->transform_submit_stage=1;
+    }
+    if(s->transform_submit_stage==1){
+        uint32_t pc=0;
+        if(!s->devil_spawn)return stop(s,0x2905d0,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_actor_motion_status status=s->devil_spawn(s->devil_spawn_context,s->enemy,
+            &s->death_transform_request,&pc);
+#ifdef GH_NATIVE_STARTUP_QA
+        fprintf(stderr,"QA_TRANSFORM_FACTORY_RETURN {\"parent\":%u,\"status\":%u,\"frontier\":\"%08X\"}\n",
+            entry->handle,(unsigned)status,pc);
+#endif
+        if(status)return stop(s,pc?pc:0x2905d0,status);
+        s->transform_submit_stage=2;
+    }
+    if(s->transform_submit_stage==2){
+        const gh_actor_motion_status status=disable_transform_take(s);
+        if(status)return status;
+        put(p+0x16d0,word(p+0x16d0)&~0x200u);
+        s->transform_submit_stage=3;
+    }
+    *original_return=1;
+    return GH_ACTOR_MOTION_OK;
+}
+
 /* Original 253DE8 and 254450 use the same lethal landing selection. */
 static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uint8_t *p)
 {
     unsigned substate=2;
-    if(!(word(p+0x16d4)&0x100000u)){
+    if(s->pending_transform_resource||(s->pending_ai_pc==0x253de8&&
+       !(word(p+0x16d4)&0x100000u)&&!(word(p+0x1644)&0x800000u)&&(word(p+0x16d0)&0x200u))){
+        int selected;
+        const gh_actor_motion_status status=registered_transform(s,p,0x01000000,&selected);
+        if(status)return status;
+        substate=selected?2:1;
+        s->pending_transform_resource=0;
+        s->transform_submit_stage=0;
+    }else if(!(word(p+0x16d4)&0x100000u)){
         if(word(p+0x1644)&0x800000u)substate=3;
         else {
             uint8_t *manager=s->enemy->entry.b.init->enemies;
             const gh_boot_work *work=s->enemy->entry.b.work;
             const int west=r100_at2_formation(work,p)||r100_at2_enemy(work,p)||
                 (r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80);
-            if((word(p+0x16d4)&0x1000000u)||(word(p+0x16d0)&0x200u)||(manager[0x53e]&&!west))
+            if((word(p+0x16d4)&0x1000000u)||(word(p+0x16d0)&0x200u)||(manager[0x53e]&&!west)){
                 return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
+            }
             /* 294998 calls 2949C8 before the ordinary no-transform bit test. */
-            if(manager[0x53e])--manager[0x53e];
+            (void)gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init);
             substate=1;
         }
     }
@@ -17784,18 +17895,8 @@ static gh_actor_motion_status stamp8_transform_death_0025fa18(gh_enemy202_move *
             &entry->b.resources,&kind,&frontier))
             return stop(s,frontier,GH_ACTOR_MOTION_UNSUPPORTED);
         if(kind!=0x220)return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
-        float xyz[3];
-        if(!position(&entry->object.view,xyz))return stop(s,0x25fe30,GH_ACTOR_MOTION_BOUNDS);
-        uint32_t draw;
-        if(gh_game_mt_next_0030f348(&enemy->b.entry.init->random,&draw))
-            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        /* 25FE30 consumes the variant draw before R100 forces 0220. */
-        s->death_transform_request=(gh_enemy_request){
-            .object_kind=0x220,.dependency_kind=0x220,.yaw_bits=word(p+0x104),
-            .flags=0x400000,.entry_number=0xff
-        };
-        memcpy(s->death_transform_request.position_xyz,xyz,sizeof(xyz));
-        manager[0x53e]=7;
+        const gh_actor_motion_status status=prepare_fixed_220_request(s,p,0x400000);
+        if(status)return status;
         s->death_phase=3;
     }
     uint32_t pc=0;
@@ -17968,7 +18069,17 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         /* 25FE30's first valid bounded branch: ordinary spawn flags and
          * dependency203 without the transform-on-death bit. 294998 has
          * no decrement when the shared manager byte is zero. */
-        if(!(word(p+0x1644)&0x800000u)&&
+        if(s->pending_transform_resource||(!(word(p+0x1644)&0x800000u)&&(word(p+0x16d0)&0x200u))){
+            int selected;
+            gh_actor_motion_status status=registered_transform(s,p,0,&selected);
+            if(status)return status;
+            if(selected){
+                status=disable_transform_take(s);
+                if(status)return status;
+            }
+            s->pending_transform_resource=0;
+            s->transform_submit_stage=0;
+        }else if(!(word(p+0x1644)&0x800000u)&&
            ((word(p+0x16d4)&0x1000000u)||(word(p+0x16d0)&0x200u)||
             entry->b.init->enemies[0x53e]))
             return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
