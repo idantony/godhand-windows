@@ -11,7 +11,55 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 原生测试工具把游戏进程的 Windows 音量设为 10%。音效、音乐和过场各自在播放前回读
 音量，原先静音的测试继续静音。[Windows 音频测试说明](docs/test-session-volume.md)
 
-**Current measured routes / 当前路线实测 · 2026-12-07**
+**Current upper-route integration / 当前上层路线整合**
+
+Frozen source `98e7288` passes **438 actually executed native tests / 1,298
+steps**. Main, CPU and waypoint targets build from the same source; 1,687
+authored files and 1,367 native compile inputs are authenticated. The Windows
+source port remains unfinished.
+
+| Route on this CPU EXE | Measured result | Limit |
+| --- | --- | --- |
+| R100 New Game | 15,001 shared Move observations; tick17,500/frontier0 | Gene naturally defeated; room not cleared |
+| R101 upper area | All18,740 input/state pairs match; Gene11/key1; original area0 actors created | Same-EXE continuation matches18,849 observations and stops at the next short-grab sound request |
+| R102 corrected recovery | All15,959 input/state pairs match; original counter restores43 to46HP and preserves its timer | Gene naturally defeated at9,562; this tape does not clear the room |
+
+Canonical EM0A hurt and entry use their original resource rows. The hurt fix
+replaces an older wrong11-frame clip with the actual21/21/24 frame choices;
+the first affected hit is tick4,389. Older five-defeat recordings retain their
+original build identity. MD0 grab/short-hold reuse existing original services
+with typed model/resource ownership. Card identities,13/27/26 pinned audio
+release waits and cleanup pass. CPU audio remains silent.
+
+Separate `7098e57` Direct3D tail validation matches all18,740 inputs/states,
+actually presents1,029 scene frames plus186 memory-card frames, and captures
+world/composite scenes18,587–18,589 with zero renderer/window errors. It omits
+17,410 middle drawing ticks while retaining both measured card windows. The
+later appearance1 entry correction has separate CPU evidence.
+
+The waypoint target exports ordinary controller input and automatically checks
+every stock CPU input/state field. Retained generations can be revalidated
+without running their generator again. The [draw planner](docs/qa-draw-skip.md)
+derives candidate intervals from sealed CPU states; actual device checks still
+determine acceptance. Native test output is archived under the build lock, and
+CPU replays reject the shared mutable linker output.
+
+完整快照 `98e7288` 通过 **438项实际执行的原生测试、1,298个步骤**；普通程序、CPU及航点
+程序同源构建，1,687份冻结文件及1,367份原生编译输入已核验。上表分别记录R100自然死亡、
+R101正常走到上层并触发原演员生成，以及R102修正受击后的完整回放。R101在18,740步仍为
+11HP／钥匙1，同一EXE的后续记录在18,849步停于短抓取原音效；第二把钥匙尚未取得。
+
+EM0A受击和登场改用原版动作行，旧11帧错行动作修正为21／21／24帧选择，原带从4,389步
+开始变化；较早5／6战斗成绩保留原版本。MD0抓取与短抓取复用原服务，角色、资源和续行经过
+认证。R102反击按原流程回滚43→46HP并保留计时器，此带随后自然死亡，未清场。存档、
+13／27／26次声音等待及清理通过，CPU保持静音。
+
+独立 `7098e57` 图形尾段逐步匹配全部18,740条输入／状态，实际呈现1,029场景帧及186读卡帧，
+保留三个场景的世界／合成层捕获，渲染和窗口错误为零；中段17,410步未绘制，两段实测读卡
+窗口保留。后续登场修正另有CPU证据。航点导出、保留生成记录复验和绘制区间规划工具均已
+实际使用，设备呈现仍须单独验收。见[进度说明](docs/PROGRESS.md)。
+
+**Previous measured routes / 较早路线实测 · 2026-12-07**
 
 Frozen source `33dbd20` passes **437 actually executed native tests / 1,296
 steps**, with 20 optional checks unrequested. Main and CPU builds pass; 1,671

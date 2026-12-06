@@ -521,6 +521,13 @@ diagnostic records to equal a previous run can reject an otherwise exact replay.
 Revalidate retained captures before exporting their input, preserve their actual
 process identity, and verify that exported input in a separate ordinary run.
 
+For accelerated device QA, derive drawing intervals from the verified CPU trace
+before launching. Preserve actual menu/card windows and drawn warmup; a separate
+cadence option is not the end of a menu. God Hand's `tools/plan-draw-skip.py`
+produces a checked plan; its device verifier still proves actual presentation.
+Run parallel QA from retained private executables rather than a mutable linker
+output, which Windows locks while the test runs. Preserve the actual launch path.
+
 Recover attribute signedness and scale from actual upload commands and math.
 Do not assume byte weights divide by255, sum normalization is required, or
 normals are renormalized merely because those are familiar graphics conventions.

@@ -1,6 +1,138 @@
 {
   "schema_version": 1,
   "current_milestone": {
+    "date": "2026-12-06",
+    "date_basis": "native verification UTC",
+    "full_verification_source": "98e7288d30b826d3e57139cd3d6c4b6bf474922e",
+    "native_tests_passed": 438,
+    "native_steps_passed": 1298,
+    "optional_checks_unrequested": 20,
+    "frozen_files_unchanged": 1687,
+    "native_compiled_inputs_unchanged": 1367,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_waypoint_built": true,
+    "executed_cpu_source": "98e7288d30b826d3e57139cd3d6c4b6bf474922e",
+    "cpu_executable_sha256": "d5de04ac919912bd2f98d80490f0b48c8f39f9264b0320638386f2f0a5471b14",
+    "source_and_launch_identity_verified": true,
+    "original_c_integration": {
+      "function": "0020D140",
+      "scope": "Certified published Take; registered default owner; rank1; finite frontal heading and timer",
+      "continuation": "Retained native stack, original caller suffix once, cancel before sound/resource abort",
+      "pure_default_callee": "00274238 ranks1..5/kind1; ranks2..5 verified with actual MD0/MD1 PCM components, not new gameplay acceptance"
+    },
+    "cpu_routes": {
+      "r100_new_game": {
+        "matched_move_observations": 15001,
+        "last_move": 15635,
+        "terminal_tick": 17500,
+        "frontier": "00000000",
+        "player_hp": 0,
+        "matched_sound_waits": 13,
+        "card_created": false,
+        "room_cleared": false
+      },
+      "r101_upper": {
+        "matched_input_state_pairs": 18740,
+        "terminal_tick": 18740,
+        "frontier": "00000000",
+        "player_hp": 11,
+        "key_cards": 1,
+        "matched_sound_waits": 27,
+        "unchanged_card_files": 3,
+        "area0_original_actors_created": true,
+        "second_key_verified": false,
+        "room_exit_verified": false
+      },
+      "r101_short_hold_extension": {
+        "matched_input_state_observations": 18849,
+        "terminal_tick": 18849,
+        "terminal_phase": 1,
+        "frontier": "002CBF78",
+        "player_hp": 11,
+        "key_cards": 1,
+        "next_uncovered_service": "CORE B2 attached sound",
+        "complete_terminal_frame": false
+      },
+      "r102_corrected_recovery": {
+        "matched_input_state_pairs": 15959,
+        "terminal_tick": 15959,
+        "frontier": "00000000",
+        "player_hp": 0,
+        "natural_death_after_retry_tick": 9562,
+        "counter_saved_hp_restored": [
+          43,
+          46
+        ],
+        "counter_timer_preserved": true,
+        "matched_sound_waits": 26,
+        "unchanged_card_files": 3,
+        "room_cleared": false
+      }
+    },
+    "original_em0a_rows": {
+      "front": [
+        2480,
+        2488,
+        2496
+      ],
+      "frames": [
+        21,
+        21,
+        24
+      ],
+      "draws": 1,
+      "unsigned_modulo": 3,
+      "old_wrong_front_row": 1908,
+      "first_affected_hit_tick": 4389,
+      "appearance1_entry_pair": [
+        3032,
+        3036
+      ],
+      "first_entry_actor_position_change_tick": 18677,
+      "earlier_five_defeats_keep_own_source": true
+    },
+    "native_test_executable_reuse": {
+      "reused_programs": 9,
+      "rebuilt_programs": 449,
+      "actual_tests_executed": 438,
+      "all_selected_tests_executed": true
+    },
+    "new_gpu_gameplay_run": true,
+    "full_native_and_latest_device_production_sources_identical": false,
+    "bounded_gpu_routes": [
+      {
+        "route": "R101 upper area",
+        "source_commit": "7098e57371b1977c1904fe32816a562ab2dfcc11",
+        "matched_input_state_pairs": 18740,
+        "actual_scene_presents": 1029,
+        "mc_presents_separate": 186,
+        "omitted_middle_ticks": 17410,
+        "capture_scene_serials": [
+          18587,
+          18588,
+          18589
+        ],
+        "world_and_composite_planes": 6,
+        "renderer_errors": 0,
+        "audio_muted": true,
+        "test_session_percent_read_back": 10
+      }
+    ],
+    "gpu_scope": "Actual bounded tail on7098 before the later entry-row correction; not full-route drawing or current-source pixel equivalence",
+    "workflow": {
+      "waypoint_same_source_stock_replay": true,
+      "retained_generation_revalidation": true,
+      "raw_native_output_under_writer_lock": true,
+      "sealed_cpu_draw_planner": true,
+      "shared_cpu_linker_output_rejected": true,
+      "unchanged_canonical_build_roots": true
+    },
+    "campaign_complete": false,
+    "current_room_clearance_verified": false,
+    "playable": false
+  },
+  "milestone_33dbd20": {
     "date": "2026-12-07",
     "full_verification_source": "33dbd20759d3726691df9c2e6265395896cc36d7",
     "native_tests_passed": 437,

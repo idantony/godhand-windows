@@ -18,10 +18,13 @@ Keep original game data, binaries and decompiler output private.
 
 ## Public and current local checkpoints
 
-Remote public main is `495fcb590bde69fbd1112bed7f63bdebed23dc92`, pushed and
-remote verified. Private acceptance/publication/history audit and post-push
+Previous public main before the98e node is495fcb590bde69fbd1112bed7f63bdebed23dc92,
+pushed and remote verified. Private acceptance/publication/history audit and post-push
 review are in `E:/godhand_windows/.work/verification/original-c-final-dec07/`.
-It includes full33db original-C/deferred/Retry validation below. Earlier24a3502
+It includes full33db original-C/deferred/Retry validation below. The newer
+`upper-recovery-integrated-dec07/publication.json` records the98e node's actual
+remote tip once published; read that receipt rather than guessing a self hash.
+Earlier24a3502
 and its9c/b36/C2/2714 evidence retain their own revisions.
 
 Earlier local `3d84708116b2b78439aa74dc37d264d35bb2eefb` combines the pure274238
@@ -66,12 +69,22 @@ R1028929 all raw/state, next8930 ordinary2E1 stops20A178. Waits13/27/26,
 movie/card/cleanup and exact build/source/launch identities pass. R100 and
 R101 Gene naturally dead at these caps; no victory or second key is implied.
 
-Current source7098e57371b1977c1904fe32816a562ab2dfcc11 adds EM0A frontal rows
-and recovery (worker0f953786), plus the waypoint WAIT/reuse tool. Four affected
-native checks and main/CPU/pilot builds pass at `em0a-front-integrated-dec07/`;
-own-source route replays and independent ELF/gate review are in progress.
-Do not call041b's438 suite a7098 full-suite run. CPU
-SHA219628ffda45fb848df70c3b0fb59c8a64e63dcda589dff29bfb0422519276aa.
+Current verified source98e7288d30b826d3e57139cd3d6c4b6bf474922e combines
+originalEM0A hurt/entry, MD0 grab/short-hold and Square recovery. Full438 actual
+tests/1298 steps pass with1687 authored/1367 compiled inputs unchanged; main,
+CPU andpilot pass. `upper-recovery-integrated-dec07/` binds exact receipts and
+four actual launches. CPUd5de04ac919912bd2f98d80490f0b48c8f39f9264b0320638386f2f0a5471b14.
+SameCPU matches R10015001 Move through15635/tick17500, R10118740 allraw/state
+at11HP/key1/area0 actors and R10215959 allraw/state after corrected recovery.
+R102 counter restores43->46HP/timer unchanged/localMT433->435; later frame work
+accounts for437. Gene naturally dies9562 on this postRetry tape. Source0f/7098
+has its earlier4-focus and scoped routes; don't attribute98e's full suite to it.
+
+Same98e CPU/pilot ordinary carrier-approach route matches18849 raw/state and
+stops2CBF78 on originalCORE B2. `r101-upper-98e-dec07-carrier-approach1-stock-replay`
+is the actual stock launch. It passes234D30/236190 and retains11HP/key1;18849
+is partial, not completed. A normal8tick left/right stick variation instead
+reaches18801's originalarg1D/129718 escape callback. Keep both real branches.
 
 ## Scoped component and route evidence
 
@@ -122,21 +135,27 @@ passes normalRetry and stops8059: PL00 Give07/3 hits MD0 stamp0B6900variant1.
 
 ## Active parallel ownership
 
-- ordinary_lifecycle: independent actualELF/gate/fixture audit of0f953 EM0A
-  front recovery; readonly evidence in `em0a-front-independent-dec07/`.
-- r100_zero_hp: R101 upper route/second key. Actual0999 completes19125 attack
-  chain through19300/frontier0, Gene naturally dies19148. Waypoint tool keeps
-  earlier18000/19HP prefix; stock21000 raw/state matches retained generation.
-  18512 is genuinely alive11HP atY5.139. A new normal-input detour aroundAKG164
-  reachesarea0 at18676 and generates entries7/10/11/16/17; stock verification
-  is in progress. Use latest7098 same-source CPU/pilot next; no geometry writes.
-- r101_keycard: shared Damage8059 after newEM0A recovery. Existing counter
-  retake class omits actual behavior04202602's auxiliary200 bit; audit original
-  remaining readset and reuse existing timer/CORE7C/modulo3 continuation. Ordinary
-  wall2E1 at8930 remains a separate uncovered domain, not a protected return.
-- Dedicated user-owned chat: newEM0A-source R102 Retry combat, ordinary input
-  or read-only controller then stock replay. Do not relabel old5/6. Coordinate
-  actual fields/ownership with Damage agent and use10% for device tests.
+- ordinary_lifecycle: typedMD2 death25E600/25E790/25ED00 leaves, not25FE30.
+  Actual factory+published Square HP1->0 currently stops earlier20A7E0; distinguish
+  that synthetic initial pose from live carrier readiness. Separate dispatcher
+  death fixtures must set dispatch_pc as well as pending_ai_pc. No live kill claim.
+- r100_zero_hp: R101 carrier/arg1D escape. Three existing consumers need typed
+  MD0 ownership: game_services, player_frame and EMS existing escape lease.
+  Candidate passes18801 toplayer0039/538+53C; next18802 enemy1D01 stops24C0F0.
+  A first candidate falsely rejected earlier runtime227 at13770; failed artifacts
+  remain. Keep its canonicalMD0 guard scoped to actualruntime200. No new lender
+  lookup after retirement; existing independent resource-generation lease remains.
+- r101_keycard: deliveredf12388f2 typed ownMD2 flags2/start0 mirror backend,
+  5focus/480 real-resource controlled samples+21rejects and18740/751roster pass;
+  not yet integrated into98e. Next small QA-only single-tick context observer
+  and actualR1017 readiness, then sharedDamage if original evidence warrants it.
+- Dedicated chat: newEM0A-source R102 combat. Actual first registration8703/
+  Gene100; secondHP0 at9199 but not yet second registration, stopped25FE30.
+  Owns that post-death/220 resource-readiness branch. Keep old5/6 separately.
+- Root: originalCORE B2 finite spatial tuple in isolated
+  `.work/worktrees/core-b2-short-hold-98e` (base98e, no production change yet).
+  Actual descriptor mode2/h(+14 decimal)=10hex/curve3 is outside current20hex
+  tuple. Derive original spatial flag semantics before extending; don't whitelistB2.
 
 Use separate worktrees and narrow reviewed commits. Do not replace entire
 shared source files. After a worker delivery, assign its next independent
@@ -168,7 +187,7 @@ improved8.384 to7.202 seconds with0 recompiled/5 reused and equal EXE hashes;
 this is not a measured full-suite or whole-project speedup. Separate actual
 auth/compile/test time from lock waiting when profiling build turnaround.
 
-Latest full041b executes438 tests/1298 steps; previous public33db executes437
+Latest full98e executes438 tests/1298 steps; previous public33db executes437
 with20 optional checks unrequested. Reused test programs still execute: do not
 confuse compiled optional programs or object-cache hits with executed test counts.
 New reports archive every actual test-* stdout/stderr under REPORT.json.outputs
@@ -189,6 +208,15 @@ config, cards, schedules, source/EXEs and prefix; it does not rerun generation o
 invent an unknown historical exit code. Actual21000 stock proof is under
 `waypoint-wait-contract-dec07/`. See `docs/qa-waypoint-pad.md` for invocation.
 
+`tools/plan-draw-skip.py` authenticates a sealed CPU trace and retains observed
+non-gameplay/card windows with padding before validating explicit intervals.
+RealR101 windows4261..4317 and11265..11333 defeated two guessed plans; generated
+800:4245,4334:11249,11350:18400 passed the actual device run. Planner19 related
+tests andCPU runner66 regressions pass. Live QA must use `--keep-executable`:
+the runner now rejects shared build/windows-startup-cpu-qa linker output, including
+an explicit executable override. Otherwise one test can block another link and
+the unarchived EXE cannot be authenticated after the next build replaces it.
+
 Native task sleep is counted by selected task visits, not host clock. A real
 sleep1 retry can resume without advancing work_clock; uint16 sleep0 underflows
 to65536 visits. Preserve the successful original path without introducing a
@@ -196,7 +224,13 @@ new sleep, and cancel suspended native stacks before destroying their owners.
 
 ## Hardware, publishing and skill preservation
 
-Actual GPU evidence remains C2's R101 counter/recovery tail (980 scene Presents,
+Actual7098 R101 upper-device tail is verified at
+`em0a-front-integrated-dec07/r101-upper-device3`:18740 raw/state pairs,
+1029 actualscene+186MC Presents,17410 omitted drawing ticks and six planes
+at18587/18588/18589. Zero renderer/window/worldGPU errors,27WAIT/91Movie/card3
+match, three backend session readbacks10%, muted. PNGscene-18589.png is actually
+exported/inspected. This predates the corrected entryBD8 row, not98e pixel proof.
+GPU is now free. Earlier evidence includes C2's R101 counter/recovery tail (980 scene Presents,
 15686 omitted ticks,186 separate MC Presents), and2714cca's R102 pickup tail
 (659 scene Presents,4800 omitted,186 MC). Both retain exact own-source state
 replays. R102 screenshots still show0G total plus a300-gold award indicator;
@@ -206,7 +240,8 @@ not later FX/D140/MD4 executable or complete-route rendering acceptance.
 Push only a coherent verified milestone, then review the whole critical path,
 apply useful workflow changes and give the user a private subjective workload
 percentage in chat. Do not put that percentage on GitHub. Update skill through
-`scripts/sync-skill-from-git.py` from explicit installed base82ab4fc, then run
+`scripts/sync-skill-from-git.py` using the installed head recorded in the latest
+private skill-sync.json (next receipt inupper-recovery-integrated-dec07), then run
 skill-creator quick_validate. Preserve independently edited installed
 `references/godhand-case.md`; do not replace the whole installed directory.
 

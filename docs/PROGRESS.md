@@ -5,6 +5,52 @@ is readable recovery of original game code with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+## Upper route and original reactions / 上层路线与原受击
+
+Source98e7288 passes438 actual native tests/1298 steps, with1687 frozen authored
+files and1367 native compile inputs unchanged. Main/CPU/waypoint builds and
+source/EXE/launch identities pass. That CPU reproduces15001 R100 Move records
+through15635/tick17500,18740 R101 raw/state pairs at11HP/key1, and15959 R102
+pairs after the corrected hurt/recovery. R102's counter restores43->46HP,
+preserves173C and consumes its two local draws in order; later frame work has
+separate draws. Gene naturally dies9562 on that tape. A same-EXE R101 extension
+matches18849 observations, passing234D30 grab and236190 short-hold before the
+next CORE B2 request stops2CBF78. Card hashes,13/27/26 WAITs and cleanup pass.
+An ordinary stick variation reaches the original escape callback, whose next
+consumer is separate work. No room clear or second key is claimed.
+
+Actual ELF/C dispatch selects EM0A front9B0/9B8/9C0 with one unsigned MT%3;
+real clips have21/21/24frames rather than the old wrong774/11frame selection.
+Same4389 hit/draw first changes the pose, then later state/RNG. The original
+timer600/recovery services retain the actual bound clip and typed MD2 owner.
+Independent ELF/asset/gate review agrees. Appearance1 entry usesBD8/BDC rather
+than appearance0's828/82C; actor7 first changes position18677 without another
+draw. Earlier five-defeat results keep their own source. Original R101 REL
+confirms entry7 as a3E3 drop source; its death/pickup remains unverified.
+
+Separate7098e57 Direct3D tail replay matches18740 raw/state pairs and records
+1029 actual scene Presents plus186 MC Presents,17410 omitted drawing ticks,
+and world/composite captures18587..18589. Renderer/window/world errors are0;
+Movie91/WAIT27/card3 match; three backend session volumes read10% while muted.
+Both non-gameplay card windows are drawn. This precedes the later entry-row
+fix and does not establish latest-source pixels or full-route rendering.
+
+Same-source CPU/pilot targets share production objects. Waypoint generation
+exports normal input and auto-validates stock raw/state; retained captures can
+be revalidated without generation. WAIT checks preserve game-visible releases
+while recording physical differences. Raw native output is archived under the
+writer lock. Exact CPU equivalence checks preserve old launch identities.
+The draw planner retains actual menu/card windows plus surrounding drawn ticks;
+the existing device verifier still checks presentation/history/media. CPU replay
+rejects shared linker output. Canonical builds and shipping behavior are unchanged.
+
+快照98e7288实际执行438项原生测试、1298步骤全部通过，三种程序同源构建。R100自然死亡、
+R101上层18740步和R102修正受击后的15959步均复跑；R101仍11HP／钥匙1，后续18849步原
+音效停点保留。新原动作行改变旧战斗过程，较早五人结果保留原源身份，第二把钥匙尚未取得。
+独立7098图形尾段呈现1029场景帧／186读卡帧，输入、状态、媒体及卡一致，三个世界／合成
+捕获有实际Present记录；后续登场修正另有CPU证据。本轮工具减少重复生成和手工猜边界，
+并防止测试占用共享链接文件；仍保留原输入、状态和独立设备验收。
+
 ## Original C, deferred construction and Retry, December7 / 12月7日原C、延后生成与重试
 
 Frozen `33dbd20` passes437 actually executed native tests /1296 steps,20 optional
