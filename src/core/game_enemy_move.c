@@ -14497,8 +14497,10 @@ rear_reaction:
             const uint8_t *row=owner->resource.bytes+s->reaction_resource_offset;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(row),word(row+4),0,2,p[0x17c3]?2:0,
-                /* Matched24DA80 and ELF24E020 pass rawt1=0: originalC1. */
-                triangle||(!r104&&!r200&&dependency!=0x227&&dependency!=0x20f&&!r103_arena_em00(owner)));
+                /* 24C3C8's front24CB40 and24DA80's front24E020 both
+                 * pass rawt1=0 (C1), independent of the dependency leaf. */
+                triangle||s->pending_ai_pc==0x24c3c8||
+                (!r104&&!r200&&dependency!=0x227&&dependency!=0x20f&&!r103_arena_em00(owner)));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

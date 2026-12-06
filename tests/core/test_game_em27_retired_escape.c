@@ -396,6 +396,32 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   if(trial==6)puts("PASS registered16 unknown pending2 rejected with unchanged state/MT");
   else printf("PASS registered16 pending trial%u next%02X MTdraws%u frontier%08X\n",trial,next,(trial==2||trial==3)?1:0,move.frontier);
  }
+ /* Original24CB40 front reaction releases the actual prior SEQ before
+  * binding2D8/2DC; a paused cleanup must retain the invocation and MT. */
+ {
+  gh_actor_motion *m=&candidate->motion.motion;
+  const gh_actor_motion_bindings saved=m->b;turn_release_probe cleanup={.pause=1};
+  m->b.effect=turn_release;m->b.context=&cleanup;
+  put(a+0x2f4,1);a[0x17c3]=0;put(a+0x17b4,3);put(a+0x6ec,0);
+  a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+  const gh_game_mt before=init->random;
+  move=(gh_enemy202_move){.stage=8,.pending_ai_pc=0x24c3c8,.state1_phase=7,
+      .reaction_resource_offset=0x2d8};
+  status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  C(status&&move.frontier==0x306200&&move.substate67_motion.active&&
+    !move.substate67_motion.complete&&move.substate67_motion.release_previous&&
+    move.state1_phase==7&&!a[0x2f6]&&cleanup.sentinel_calls==1);
+  C(!memcmp(&before,&init->random,sizeof(before)));
+  cleanup.pause=0;
+  status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+  C(move.substate67_motion.complete&&move.substate67_motion.release_previous&&
+    move.substate67_motion.motion_offset==word(candidate->entry.resource.bytes+0x2d8)&&
+    move.substate67_motion.candidate_offset==word(candidate->entry.resource.bytes+0x2dc)&&
+    move.substate67_motion.blend_frames==2&&!move.substate67_motion.start_frame_bits&&
+    cleanup.sentinel_calls==2&&a[0x570]==255&&a[0x571]==255);
+  C(!memcmp(&before,&init->random,sizeof(before)));
+  m->b.effect=saved.effect;m->b.context=saved.context;
+ }
  /* Actual registered row144 attack end: the measured pending1/heat1
   * enters the existing6C branch without consuming another MT word. */
  gh_actor_motion *short_motion=&candidate->motion.motion;
