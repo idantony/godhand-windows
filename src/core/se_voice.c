@@ -4859,11 +4859,11 @@ static gh_voice_status attached_duplicate(gh_se_voice_engine *s,struct voice *ca
  return GH_VOICE_OK;
 }
 
-static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*owner,const void*key,gh_actor_model*model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe probe,void*probe_context,gh_se_attached_random random,void*random_context,uint32_t*handle,const gh_sequence_sound_proof *origin,int resolved_origin){
+static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*owner,const void*key,gh_actor_model*model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe probe,void*probe_context,gh_se_attached_random random,void*random_context,uint32_t*handle,const gh_sequence_sound_proof *origin,int resolved_origin,const char **disposition){
  if(!owner||!key||!model||!probe||model->native_identity!=model||!model->bound||!model->parts_ready||!model->root.bytes||model->root.size<0x5ac||part < -1||(part>=0&&(uint32_t)part>=model->part_count))return GH_VOICE_ARGUMENT;
  if(flags||delay)return unsupported(s,0x2cdff0);
  unsigned index=64;for(unsigned i=0;i<64;i++)if(s->voices[i].used==2&&s->voices[i].source_owner==owner&&s->voices[i].request_key==key){index=i;break;}
- if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND)return GH_VOICE_OK;if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64)return GH_VOICE_OK;/* GenuineEEpoolfull BEFOREMT. */
+ if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND){*disposition="bank_missing";return GH_VOICE_OK;}if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64){*disposition="pool_full";return GH_VOICE_OK;}/* GenuineEEpoolfull BEFOREMT. */
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;if((!bank&&program==0x106&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
   if(!origin&&!bank&&program==0x7c&&part==-1&&
      gh_enemy_entry_model_is_default_counter(model)&&w(model->root.bytes+0x2f4)==0x01006900u){
@@ -5016,9 +5016,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   return unsupported(s,0x2cbf78);
  }
  struct voice*v=s->voices+index;if(v->model!=model||v->part_index!=part||v->requested_bank!=bank||v->requested_program!=program||v->probe!=probe||v->probe_context!=probe_context||v->random!=random||v->random_context!=random_context)return GH_VOICE_ARGUMENT;
- if(!v->setup_stage){v->info.bank=bank;v->info.program=program;if(bank==0&&remap_bank_program(program)){v->info.bank=3;v->info.program=(int16_t)(program-200);}gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->variants=v->descriptor[0x21];v->setup_stage=1;}
+ if(!v->setup_stage){v->info.bank=bank;v->info.program=program;if(bank==0&&remap_bank_program(program)){v->info.bank=3;v->info.program=(int16_t)(program-200);}gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){*disposition=got==GH_AUDIO_BOUNDS?"descriptor_bounds":got==GH_AUDIO_DISABLED?"descriptor_disabled":"descriptor_missing";drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->variants=v->descriptor[0x21];v->setup_stage=1;}
  if(v->setup_stage==1){if(v->variants){if(!v->random)return unsupported(s,0x31cfe0);uint32_t word;gh_voice_status e=v->random(v->random_context,&word,&s->frontier);if(e){if(!s->frontier)s->frontier=0x31cfe0;return e;}v->info.program=(int16_t)(v->info.program+(int32_t)(word%((uint32_t)v->variants+1)));v->setup_stage=2;/* DRAWcommitted BEFORElookup/retry. */}else v->setup_stage=3;}
- if(v->setup_stage==2){gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->setup_stage=3;}
+ if(v->setup_stage==2){gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){*disposition=got==GH_AUDIO_BOUNDS?"descriptor_bounds":got==GH_AUDIO_DISABLED?"descriptor_disabled":"descriptor_missing";drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->setup_stage=3;}
  if(v->setup_stage==3){
   if(v->variants&&v->descriptor[0x23])return unsupported(s,0x2cbd10);
   int suppressed;
@@ -5029,7 +5029,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
 #endif
    return duplicate;
   }
-  if(suppressed){drop(s,(int)index,0);return GH_VOICE_OK;}
+  if(suppressed){*disposition="duplicate_suppressed";drop(s,(int)index,0);return GH_VOICE_OK;}
   v->setup_stage=4;
  }
  if(v->setup_stage==4){uint8_t*p=v->descriptor;gh_se_attached_environment env={0};gh_voice_status e=v->probe(v->probe_context,v->info.source_position,0,&env,&s->frontier);if(e)return e;v->info.position_mode=2;if(env.output_mode&&p[9]!=2){if(p[9]==3)v->info.position_mode=1;else if(p[9]<2)v->info.position_mode=0;}v->flags18=flags|p[0x20]|((uint32_t)p[0x24]<<8);v->flags1c=(unsigned)p[0x25]|(unsigned)p[0x26]<<8;if(v->flags1c&6)v->flags1c|=1;v->setup_stage=5;}
@@ -5061,6 +5061,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     core_grab_impact_profile(v,v->descriptor)?270:90);
  if(e)return e;e=prepare_pcm(s,v->info.bank,v->info.program,v->descriptor,v);if(e)return e;v->priority=v->descriptor[8];v->group_first=v->descriptor[6];v->group_count=v->descriptor[7]+1;v->replace_equal=(v->descriptor[0xe]&0x20)!=0;/* Range is sampled later by actual37C2E0, never expose this intermediate PCM as finalpitch. */if(h(v->descriptor+0x18)||h(v->descriptor+0x1a))v->info.pitch_q12=0;v->setup_stage=6;}
  if(v->setup_stage==6){if(!++s->serial)++s->serial;v->info.original_handle=s->serial;v->request_key=NULL;v->setup_stage=0;v->random=NULL;v->random_context=NULL;v->used=1;v->next=s->head;s->head=(int)index;*handle=v->info.original_handle;}
+ *disposition="voice_prepared";
  return GH_VOICE_OK;
 }
 static void note_attached_failure(gh_se_voice_engine *s,gh_se_attached_failure failure,
@@ -5120,9 +5121,28 @@ static gh_voice_status request_attached_origin(gh_se_voice_engine *s,const void 
  fenv_t env;
  if(feholdexcept(&env))return GH_VOICE_PLATFORM;
  if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return GH_VOICE_PLATFORM;}
+ const char *disposition="request_failed";
  gh_voice_status status=attached_request_body(s,owner,key,model,part,bank,program,
-     flags,delay,probe,probe_context,random,random_context,handle,origin,resolved_origin);
+     flags,delay,probe,probe_context,random,random_context,handle,origin,resolved_origin,&disposition);
  if(fesetenv(&env))return GH_VOICE_PLATFORM;
+ /* This opt-in request receipt reports preparation, separately from playback. */
+ if(!bank&&program==0x7c){
+  const int saved_errno=errno;
+  const char *trace=getenv("GODHAND_TRACE_CORE7C");
+  if(trace&&!strcmp(trace,"1")){
+   const struct voice *v=NULL;
+   for(unsigned i=0;*handle&&i<64;++i)
+    if(s->voices[i].used&&s->voices[i].info.original_handle==*handle){v=s->voices+i;break;}
+   gh_frontier_json out={0};
+   gh_frontier_append(&out,"NATIVE_CORE7C_REQUEST {\"returned_handle\":%u,\"status\":%u,\"frontier\":%u,\"disposition\":\"%s\",\"part\":%d,\"sequence_origin\":%u,\"resolved_origin\":%u,\"pcm_frames\":%zu,\"native_voice\":%u,\"pending\":%u,\"actor\":",
+       *handle,(unsigned)status,s->frontier,disposition,part,(unsigned)(origin!=NULL),
+       (unsigned)resolved_origin,v?v->pcm.frames:0,v?v->info.native_voice:0,v?v->info.pending:0);
+   gh_frontier_actor(&out,model?&model->root:NULL,0,0,1);
+   gh_frontier_append(&out,"}\n");
+   if(!out.failed)fputs(out.bytes,stderr);
+  }
+  errno=saved_errno;
+ }
  if(status)
   note_attached_failure(s,(gh_se_attached_failure){
       .flags=flags,.part_index=part,.delay=delay,
