@@ -204,6 +204,7 @@ static void verify_registered_exchanged_core7(gh_enemy_entry *template,gh_disc *
    gh_enemy_entry_model_is_registered(&entry.initialize.model.model)&&
    word(entry.object.view.bytes+0x564)==0x227&&!gh_enemy_entry_model_is_default_counter(&entry.initialize.model.model));
  verify_registered_default_core7(&entry,disc,registry,input,1);
+ verify_registered_default_grab134(&entry,disc,registry,input,1);
  C(!gh_enemy_entry_abort_prefix(&entry));free(data);
  template->b.work->room=room;*input->random=random;
 }

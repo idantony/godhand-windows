@@ -231,7 +231,9 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
 #include "registered_recoil_afd_voice_fixture.inc"
 #include "registered_transform_spawn_voice_fixture.inc"
 #include "registered_transform_frame2_fixture.inc"
+static void verify_registered_default_grab134(gh_enemy_entry*,gh_disc*,gh_audio_registry*,const gh_actor_attached_sound_bindings*,int);
 #include "registered_default_core7_voice_fixture.inc"
+#include "registered_default_core134_voice_fixture.inc"
 
 typedef struct {
  gh_disc *disc;gh_audio_registry *registry;gh_se_voice_engine *voices;
@@ -2344,6 +2346,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    verify_registered_default_core7(entry,disc,registry,&binding,0);
    verify_registered_exchanged_core7(entry,disc,registry,&binding);
   }
+  verify_registered_default_grab134(entry,disc,registry,&binding,0);
   {
    /* Original default274238 CORE7C: actual registered MD0/MD1 and PCM transport. */
    C(gh_enemy_entry_model_is_default_counter(m));

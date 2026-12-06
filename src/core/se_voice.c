@@ -44,6 +44,7 @@ struct voice {
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint8_t sequence_square_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
  uint8_t sequence_default_grab; /* 1=certified original call, 2=rejected native claim */
+ uint16_t default_grab_program;
  gh_object_source_witness default_grab_source;
  gh_object_source_witness transform_spawn_source;
  uint8_t sequence_long_grab_death,sequence_long_grab_b4;
@@ -3218,9 +3219,12 @@ static int core_ground_impact_profile(const struct voice *v,const uint8_t *p)
     w(p+40)==0xffff&&!w(p+44);
 }
 
+static int certified_default_grab_program(const struct voice *,unsigned);
 static int core_grab_impact_profile(const struct voice *v,const uint8_t *p)
 {
- return (em00_counter_voice_model(v)||paired_grab_player_voice_model(v)||
+ const int registered=certified_default_grab_program(v,0x134);
+ if(v->sequence_default_grab&&!registered)return 0;
+ return (registered||em00_counter_voice_model(v)||paired_grab_player_voice_model(v)||
     r103_boss_throw_player_voice_model(v))&&
     !v->requested_bank&&v->requested_program==0x134&&
     !v->info.bank&&v->info.program==0x134&&h(p+4)==163&&w(p+6)==0x01640100u&&
@@ -4211,8 +4215,10 @@ static int default_grab_sequence_resource(const struct voice *v)
 static int default_grab_sequence_origin(const struct voice *v,
  const gh_sequence_sound_proof *origin)
 {
- if(!origin||origin->source_bank||origin->bank||origin->source_program!=7||
-    origin->program!=7||origin->source_flags||origin->variations||
+ const unsigned program=v->default_grab_program;
+ if((program!=7&&program!=0x134)||v->requested_program!=(int)program||
+    !origin||origin->source_bank||origin->bank||origin->source_program!=program||
+    origin->program!=(int)program||origin->source_flags||origin->variations||
     !default_grab_sequence_resource(v))return 0;
  const gh_actor_motion *motion=v->model->motion_owner;
  if(!motion)return 0;
@@ -4223,9 +4229,15 @@ static int default_grab_sequence_origin(const struct voice *v,
     call->candidate_offset==origin->sequence_offset&&call->start_frame_bits==motion->start_frame_bits&&
     call->blend_frames==motion->blend_frames&&call->flags==motion->flags;
 }
+static int certified_default_grab_program(const struct voice *v,unsigned program)
+{
+ return v->sequence_default_grab==1&&v->default_grab_program==program&&
+    !v->requested_bank&&v->requested_program==(int)program&&
+    !v->info.bank&&v->info.program==(int)program&&default_grab_sequence_resource(v);
+}
 static int core_grab_sequence(const struct voice *v)
 {
- const int registered=v->sequence_default_grab==1&&default_grab_sequence_resource(v);
+ const int registered=certified_default_grab_program(v,7);
  if(v->sequence_default_grab&&!registered)return 0;
  const uint8_t *p=v->descriptor;
  const uint8_t *boss=r103_boss_voice_actor(v);
@@ -5195,14 +5207,15 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->transform_spawn_source=model->enemy_entry->resource.source;
   }
   if(origin&&part==-1){
-   if(!bank&&program==7&&model->enemy_entry&&
+   if(!bank&&(program==7||program==0x134)&&model->enemy_entry&&
       model->enemy_entry->request.object_kind==0x202&&
       model->enemy_entry->request.dependency_kind>=0x200&&
       model->enemy_entry->request.dependency_kind<=0x203&&
       w(model->root.bytes+0x564)>=0x200&&w(model->root.bytes+0x564)<=0x203){
-    /* Original literal SEQ7 uses the existing CORE AFD20 stereo operation.
-     * Retain C1/source certification; a failed native claim stays rejected. */
+    /* The same completed caller authors CORE7 and134. Retain its exact
+     * requested program as well as C1/source; it is not a model allowlist. */
     v->sequence_default_grab=2;v->counter_resource=origin->resource;
+    v->default_grab_program=(uint16_t)program;
     v->counter_resource_bytes=origin->resource_bytes;
     v->default_grab_source=model->enemy_entry->resource.source;
     if(default_grab_sequence_origin(v,origin))v->sequence_default_grab=1;
@@ -5395,8 +5408,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  }else if(s->voices[index].sequence_default_grab&&
           (!origin||origin->resource!=s->voices[index].counter_resource||
            origin->resource_bytes!=s->voices[index].counter_resource_bytes||
-           origin->source_bank||origin->bank||origin->source_program!=7||
-           origin->program!=7||origin->source_flags||origin->variations)){
+           origin->source_bank||origin->bank||origin->source_program!=s->voices[index].default_grab_program||
+           origin->program!=(int)s->voices[index].default_grab_program||origin->source_flags||origin->variations)){
   return unsupported(s,0x2cbf78);
  }else if(origin&&r102_amplified_recipient_voice(s->voices+index)){
   /* A retained direct271810 reservation cannot turn into a SEQ request. */
