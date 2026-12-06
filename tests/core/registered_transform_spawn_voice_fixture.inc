@@ -34,6 +34,7 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
  const gh_object_view resource=entry->resource;
  const gh_model_view script=model->script;
  const gh_enemy_devil_entry *transform_owner=entry->transform_owner;
+ gh_game_objects *original_global=entry->b.global_objects;
  gh_sound_span programs,sys,samples,afd,sample,data;
  C(!gh_audio_bank_views(fixture->registry,0,&programs,&sys,&samples,&afd)&&
    !gh_audio_sample_at(fixture->registry,0,0,&sample,&data)&&sample.size==16&&
@@ -59,11 +60,23 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
  memcpy(control->listener_matrix_d0,transform,sizeof(transform));
  memcpy(control->listener_position_c0,listener,sizeof(listener));control->listener_mode110=1;
  unsigned accepted=0,rejected=0;
- for(unsigned trial=0;trial<24;++trial){
+ for(unsigned trial=0;trial<26;++trial){
   memcpy(actor,saved_actor,model->root.size);entry->resource=resource;
   model->script=script;model->native_identity=model;model->enemy_entry=entry;
   entry->published=1;entry->transform_owner=transform_owner;parent->published=1;
   entry->b.work->room=room;
+  gh_stage_slots reused_slots={0};gh_game_objects *reused_source=NULL;
+  if(trial>=24){
+   int registered=0;
+   C(!gh_game_objects_create(&reused_slots,1,&reused_source)&&
+     !gh_stage_slots_reset(&reused_slots,NULL)&&
+     !gh_game_objects_add_pinned_001fece0(reused_source,resource.kind,
+       resource.bytes,resource.file_extent,&registered)&&registered&&
+     !gh_game_objects_capture_source(reused_source,resource.kind,
+       resource.bytes,resource.file_extent,&entry->resource.source));
+   entry->b.global_objects=reused_source;
+   C(gh_enemy_entry_has_registered_transform_resource(entry));
+  }
   memcpy(descriptor,saved_descriptor,48);memcpy((uint8_t *)sample.data,saved_sample,16);
   /* Original2042E0 publishes this status bit before the unconditional cue. */
   const uint32_t status=word(actor+0x16d4)|0x00100000u;memcpy(actor+0x16d4,&status,4);
@@ -86,7 +99,7 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
   if(trial==14)request.argument7=1;
   if(trial==15)request.argument8=1;
   if(trial==16)request.sequence_owner=&claimed;
-  if(trial>=18){
+  if(trial>=18&&trial<=23){
    /* Preserve the prior non-entry R100 model contract independently of the
     * typed factory proof. This is a synthetic compatibility view only. */
    model->enemy_entry=NULL;entry->b.work->room=0x100;
@@ -117,6 +130,28 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
    C(!result&&handle&&!pc);gh_se_voice_info info;
    C(!gh_se_voice_query(voices,handle,&info)&&info.pending&&!info.native_voice&&
      !info.bank&&info.program==5&&!info.sample_slot&&info.rate==24000&&!info.frames);
+   if(trial>=24){
+    const gh_object_source_witness first=entry->resource.source;
+    if(trial==25)C(!gh_se_voice_detach_actor_002ce488(voices,model)&&!model->sound_borrowers);
+    int registered=0;
+    C(!gh_game_objects_add_pinned_001fece0(reused_source,resource.kind,
+      resource.bytes,resource.file_extent,&registered)&&registered&&
+      !gh_game_objects_capture_source(reused_source,resource.kind,
+        resource.bytes,resource.file_extent,&entry->resource.source));
+    const gh_object_source_witness *next=&entry->resource.source;
+    C(first.owner==next->owner&&first.owner_identity==next->owner_identity&&
+      first.bytes==next->bytes&&first.size==next->size&&first.kind==next->kind&&
+      first.generation!=next->generation&&
+      !gh_game_objects_validate_source(reused_source,next,resource.bytes,resource.file_extent)&&
+      gh_game_objects_validate_source(reused_source,&first,resource.bytes,resource.file_extent)&&
+      gh_enemy_entry_has_registered_transform_resource(entry));
+   }
+   if(trial==24){
+    C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&submissions==before&&
+      !gh_se_voice_query(voices,handle,&info)&&info.pending&&!info.native_voice);
+    C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&submissions==before);
+    ++rejected;
+   }else{
    if(trial==23){
     ((uint8_t *)adx_record.data)[12]^=1;
     C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&
@@ -138,13 +173,16 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
      submitted[before].channels==2&&submitted[before].rate==24000&&
      submitted[before].frames==71689&&submitted[before].hash==adx_hash);
    C(!gh_se_voice_update(voices)&&submissions==before+1);++accepted;
+   }
   }
   model->native_identity=model;model->enemy_entry=entry;model->script=script;
   entry->resource=resource;entry->published=1;entry->transform_owner=transform_owner;
+  entry->b.global_objects=original_global;
   parent->published=1;entry->b.work->room=room;
   C(!memcmp(&random,binding.random,sizeof(random))&&
     !memcmp(&entry_random,&entry->b.init->random,sizeof(entry_random)));
   C(!gh_actor_attached_sound_abort(&source)&&!model->sound_borrowers&&stops==submissions);
+  if(reused_source)gh_game_objects_destroy(reused_source);
  }
  memcpy(descriptor,saved_descriptor,48);memcpy((uint8_t *)sample.data,saved_sample,16);
  memcpy(actor,saved_actor,model->root.size);free(saved_actor);

@@ -42,6 +42,7 @@ struct voice {
  uint8_t sequence_square_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
  uint8_t sequence_default_grab; /* 1=certified original call, 2=rejected native claim */
  gh_object_source_witness default_grab_source;
+ gh_object_source_witness transform_spawn_source;
  uint32_t sequence_recovery_dependency;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  const gh_om_factory *object_factory;uint32_t object_handle;
@@ -2823,6 +2824,13 @@ static int r100_devil_spawn_cue(const struct voice *v,const uint8_t *p)
      (v->registered_transform_spawn&&
       (v->counter_resource!=model->enemy_entry->resource.bytes||
        v->counter_resource_bytes!=model->enemy_entry->resource.file_extent)))return 0;
+  if(v->registered_transform_spawn){
+   const gh_object_source_witness *captured=&v->transform_spawn_source;
+   const gh_object_source_witness *current=&model->enemy_entry->resource.source;
+   if(current->owner!=captured->owner||current->bytes!=captured->bytes||
+      current->size!=captured->size||current->owner_identity!=captured->owner_identity||
+      current->generation!=captured->generation||current->kind!=captured->kind)return 0;
+  }
  }else if(model->work->room!=0x100||w(actor+0x1644)!=0x400000||actor[0x1651]!=0xff)return 0;
  return h(actor+0x2fe)==0x220&&w(actor+0x564)==0x220&&
     w(p)==0x00050000&&w(p+4)==0x00310000&&w(p+8)==0x272&&
@@ -5101,6 +5109,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->registered_transform_spawn=1;
    v->counter_resource=model->enemy_entry->resource.bytes;
    v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
+   v->transform_spawn_source=model->enemy_entry->resource.source;
   }
   if(origin&&part==-1){
    if(!bank&&program==7&&model->enemy_entry&&
