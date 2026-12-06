@@ -22,8 +22,19 @@ typedef struct {
     uint8_t heat_after_critical;
 } gh_enemy202_impact_request;
 typedef struct {
+    gh_motion_sound_request sound;
+    uint8_t phase;
+} gh_enemy_default_counter_call;
+/* Callee-only original274238 default timer/state/cue, currently rank1/kind1.
+ * The D140 caller owns HP restore, pending cue clear and counter reset. */
+gh_actor_motion_status gh_enemy_default_counter_00274238(
+    gh_enemy_default_counter_call *, gh_enemy_entry *, gh_actor_motion *, unsigned rank,
+    unsigned kind, uint32_t *frontier);
+
+typedef struct {
     gh_enemy202_impact_request impact;
     gh_motion_sound_request pressure_sound;
+    gh_enemy_default_counter_call counter;
 
     uint8_t phase, reacted, effect;
 } gh_enemy202_hit_call;

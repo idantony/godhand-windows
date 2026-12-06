@@ -1227,7 +1227,7 @@ static int registered_em0a_om307_contact(const gh_enemy_actor *enemy,
  return 0;
 }
 
-enum { WEST_COUNTER_SOUND = 33, WEST_COUNTER_RESET };
+enum { WEST_COUNTER_SOUND = 33, WEST_COUNTER_RESET, DEFAULT_COUNTER_CALLEE = 54 };
 int gh_enemy_registered_om307_take(const gh_enemy_actor *enemy)
 {
  if(!enemy)return 0;
@@ -2032,6 +2032,70 @@ static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *call,
     return GH_ACTOR_MOTION_OK;
 }
 
+gh_actor_motion_status gh_enemy_default_counter_00274238(
+    gh_enemy_default_counter_call *call,gh_enemy_entry *entry,gh_actor_motion *motion,unsigned rank,
+    unsigned kind,uint32_t *frontier)
+{
+    if(!call||!entry||!motion||!frontier||rank!=1||kind!=1||call->phase>2)
+        return stop(frontier,0x274238);
+    gh_actor_model *model=&entry->initialize.model.model;
+    if(motion->b.model!=model||!gh_enemy_entry_model_is_default_counter(model))
+        return stop(frontier,0x274238);
+    uint8_t *p=entry->object.view.bytes;
+    if(!call->phase){
+        if(!(word(p+0x16d0)&0x2000u)){
+            gh_game_mt next=entry->b.init->random;
+            uint32_t jitter;
+            if(gh_game_mt_next_0030f348(&next,&jitter))return stop(frontier,0x31d000);
+            fenv_t env;
+            if(feholdexcept(&env))return stop(frontier,0x274238);
+            if(fesetround(FE_TOWARDZERO)){
+                (void)fesetenv(&env);
+                return stop(frontier,0x274238);
+            }
+            const uint32_t bits=gh_frame_unit_bits_0030f518_word(jitter);
+            float unit;
+            memcpy(&unit,&bits,4);
+            volatile float delta=unit*4.0f;
+            volatile float duration=40.0f+delta;
+            const float timer=duration;
+            if(fesetenv(&env))return stop(frontier,0x274238);
+            memcpy(p+0x173c,&timer,4);
+            entry->b.init->random=next;
+        }
+        p[0x2f4]=p[0x2f6]=0;
+        p[0x2f5]=0x69;
+        p[0x2f7]=1;
+        call->phase=1;
+    }
+    if(call->phase==1){
+        if(!motion->b.sound)return stop(frontier,0x2cba48);
+        if(!call->sound.model)
+            call->sound=(gh_motion_sound_request){.model=model,
+                .actor=&entry->object.view,.bank=0,.program=0x7c};
+        uint32_t handle=0;
+        const gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,
+            &call->sound,&handle,frontier);
+        if(status)return status;
+        call->sound=(gh_motion_sound_request){0};
+        call->phase=2;
+    }
+    return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status finish_default_d140_counter(gh_enemy202_hit_call *call,
+    gh_enemy_actor *enemy,unsigned rank,uint32_t *frontier)
+{
+    const gh_actor_motion_status status=gh_enemy_default_counter_00274238(
+        &call->counter,&enemy->entry,&enemy->motion.motion,rank,1,frontier);
+    if(status)return status;
+    uint8_t *p=enemy->entry.object.view.bytes;
+    put_half(p+0x17c8,0);
+    put(p+0x17c4,UINT32_MAX);
+    call->phase=WEST_COUNTER_RESET;
+    return finish_west_counter(call,enemy,frontier);
+}
+
 /* 274238's default timer arm is shared by the native ordinary200..203
  * species. Bind it through the registered actor/model owner, independent of
  * room, placement number, current motion and the player's later combo skill.
@@ -2669,6 +2733,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        call->phase==EM0A_COUNTER_FINISH)return em0a_counter_00274238(call,enemy,p,rank,frontier);
     if (call->phase == WEST_COUNTER_SOUND || call->phase == WEST_COUNTER_RESET)
         return finish_west_counter(call,enemy,frontier);
+    if(call->phase==DEFAULT_COUNTER_CALLEE)
+        return finish_default_d140_counter(call,enemy,rank,frontier);
     if (call->phase == 3) {
         const uint16_t flags = half(p + 0x3ac);
         const uint32_t behavior = word(p + 0x16d0), status = word(p + 0x16d4);
@@ -3248,6 +3314,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                      * identifies both the player contact and the receiver. */
                     const int queued_counter=(triangle&&(canonical_triangle||r100_west_em02_em03(enemy,p)||
                         gh_enemy_em0a_triangle_take(enemy,p)))||opening_square_melee_counter||registered_counter;
+                    if(queued_counter&&rank==1&&gh_enemy_entry_model_is_default_counter(
+                        &enemy->entry.initialize.model.model)){
+                        body->state->random=random_state;
+                        restore_counter_hp(p);
+                        call->phase=DEFAULT_COUNTER_CALLEE;
+                        return finish_default_d140_counter(call,enemy,rank,frontier);
+                    }
                     if(r102_em00||synchronous_counter||queued_counter){
                         /* 274238's ordinary dependency arm and 20D358's counter reset
                          * commit only once after the original ordered RNG draws. */

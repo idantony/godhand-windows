@@ -1,0 +1,139 @@
+/* Actual factory/MD0/MD1 and CORE7C transport, independent of D140 suffix. */
+#include "game_enemy_damage.h"
+#include "game_hitarea_internal.h"
+static void check_default_counter_callee(gh_enemy_entry *entry,
+ const gh_audio_registry *registry,gh_disc *disc,const gh_se_mix *mix,
+ const gh_actor_attached_sound_bindings *binding,gh_game_scene_tables *tables,
+ uint8_t *sample)
+{
+ gh_actor_model *model=&entry->initialize.model.model;
+ uint8_t *raw=entry->object.view.bytes;
+ uint8_t *saved=malloc(model->root.size);C(saved);memcpy(saved,raw,model->root.size);
+ const gh_game_mt saved_mt=entry->b.init->random;
+ const uint32_t offset=word(sample);
+ for(unsigned trial=0;trial<10;++trial){
+  memcpy(raw,saved,model->root.size);gh_game_mt_seed_0030f2b0(&entry->b.init->random,3);
+  memcpy(raw+0x16d0,&(uint32_t){trial==2?0x2000:0},4);
+  memcpy(raw+0x173c,&(uint32_t){0x41200000},4);
+  memcpy(raw+0x54a,&(uint16_t){13},2);raw[0x17bf]=99;
+  memcpy(raw+0x17c4,&(uint32_t){0x12345678},4);
+  memcpy(raw+0x17c8,&(uint16_t){0x4321},2);
+  gh_se_voice_engine *voices;
+  C(!gh_se_voice_create(registry,(gh_audio_output *)&transport,mix,&voices)&&
+    !gh_se_voice_bind_pitch_reference(voices,disc));
+  gh_actor_attached_sound source={0};gh_actor_attached_sound_bindings b=*binding;
+  b.voices=voices;b.random=&entry->b.init->random;
+  C(!gh_actor_attached_sound_bind(&source,&b)&&!gh_actor_attached_sound_bind_scene_tables(&source,tables));
+  gh_actor_motion motion={0};motion.b=(gh_actor_motion_bindings){.model=model,
+   .work=entry->b.work,.sound=gh_actor_attached_sound_motion,.sound_context=&source};
+  gh_enemy_default_counter_call call={0};uint32_t pc=0;
+  const unsigned before=submissions;
+  const gh_game_mt before_mt=entry->b.init->random;
+  const uint8_t published=entry->published;
+  const size_t extent=entry->resource.file_extent;
+  if(trial==3)model->native_identity=NULL;
+  if(trial==4)entry->published=0;
+  if(trial==5)entry->resource.file_extent=entry->resource.size+1;
+  if(trial==6)motion.b.model=NULL;
+  if(trial==9)call.phase=3;
+  if(trial==1)memcpy(sample,&(uint32_t){offset+16},4);
+  gh_actor_motion_status status=gh_enemy_default_counter_00274238(&call,entry,&motion,
+    trial==7?2:1,trial==8?0:1,&pc);
+  if(trial>=3){
+   C(status&&pc==0x274238&&!call.sound.model&&submissions==before&&
+     !memcmp(&before_mt,&entry->b.init->random,sizeof(before_mt)));
+  }else{
+   if(trial==1){
+    C(status&&pc==0x35fc&&call.phase==1&&model->sound_borrowers==1&&submissions==before);
+    const gh_game_mt prefix=entry->b.init->random;
+    memcpy(sample,&offset,4);
+    C(!gh_enemy_default_counter_00274238(&call,entry,&motion,1,1,&pc)&&
+      !memcmp(&prefix,&entry->b.init->random,sizeof(prefix)));
+   }else C(!status);
+   C(call.phase==2&&!call.sound.model&&raw[0x2f4]==0&&raw[0x2f5]==0x69&&
+     !raw[0x2f6]&&raw[0x2f7]==1&&raw[0x17bf]==99&&
+     word(raw+0x17c4)==0x12345678&&
+     (raw[0x17c8]|(unsigned)raw[0x17c9]<<8)==0x4321&&
+     (raw[0x54a]|(unsigned)raw[0x54b]<<8)==13);
+   C(entry->b.init->random.index==(trial==2?624u:1u));
+   if(trial==2)C(word(raw+0x173c)==0x41200000);
+   C(!gh_se_voice_update(voices)&&submissions==before+1&&submitted[before].frames&&submitted[before].hash);
+   const gh_game_mt complete=entry->b.init->random;
+   C(!gh_enemy_default_counter_00274238(&call,entry,&motion,1,1,&pc)&&
+     !memcmp(&complete,&entry->b.init->random,sizeof(complete))&&submissions==before+1);
+  }
+  model->native_identity=model;entry->published=published;entry->resource.file_extent=extent;
+  memcpy(sample,&offset,4);
+  C(!gh_actor_attached_sound_abort(&source)&&!model->sound_borrowers);
+  gh_se_voice_destroy(voices);
+ }
+ memcpy(raw,saved,model->root.size);entry->b.init->random=saved_mt;free(saved);
+ puts("PASS default274238 callee actualMD0/MD1 timer/state/CORE7C PCM, real preparation retry, existing2000, seven owner/parameter rejects; HP/BF/pending cue preserved");
+}
+
+static void check_default_counter_hit(gh_enemy_actor *enemy,
+ const gh_audio_registry *registry,gh_disc *disc,const gh_se_mix *mix,
+ const gh_actor_attached_sound_bindings *binding,gh_game_scene_tables *tables,
+ uint8_t *sample)
+{
+ gh_enemy_entry *entry=&enemy->entry;gh_actor_model *model=&entry->initialize.model.model;
+ uint8_t *raw=entry->object.view.bytes;const size_t size=entry->object.view.size;
+ uint8_t *saved=malloc(size),*baseline=malloc(size),*pl=calloc(1,GH_TITLE_PLAYER_BYTES);
+ C(saved&&baseline&&pl&&!enemy->hitareas.created[0]);memcpy(saved,raw,size);
+ const gh_game_mt saved_mt=entry->b.init->random;gh_game_mt baseline_mt;
+ const uint32_t offset=word(sample);gh_title_player_view player;
+ C(!gh_title_player_construct_00107e40(pl,GH_TITLE_PLAYER_BYTES,&player));
+ memcpy(pl+0x2fe,&(uint16_t){0x100},2);memcpy(pl+0x2f4,&(uint32_t){0x00010b00},4);
+ for(unsigned trial=0;trial<3;++trial){
+  memcpy(raw,saved,size);C(!gh_game_object_pool_reset_001fdea8(entry->b.init));
+  int original;uint32_t pc=0;
+  C(!gh_hitarea_object_create_001fe218(entry->b.init,&entry->object.view,0,
+    &enemy->hitareas.units[0],&original,&pc)&&original);enemy->hitareas.created[0]=1;
+  gh_hitarea_object *body=&enemy->hitareas.units[0];
+  memcpy(body->bytes+0x46,&(uint16_t){7},2);memcpy(body->bytes+0x44,&(uint16_t){100},2);
+  memcpy(body->bytes+0x40,&(uint32_t){0},4);memcpy(body->bytes+0x4c,&(uint32_t){3},4);
+  memcpy(body->bytes+0x60,&(uint32_t){3},4);
+  entry->b.init->hitarea_native->last_hit_actors[body->index]=trial==2?NULL:&player;
+  memcpy(raw+0x548,&(uint16_t){100},2);memcpy(raw+0x54a,&(uint16_t){13},2);
+  memcpy(raw+0x17ac,&(uint32_t){13},4);memcpy(raw+0x16d0,&(uint32_t){0x04200002},4);
+  memcpy(raw+0x16d4,&(uint32_t){0x08000000},4);memcpy(raw+0x2f4,&(uint32_t){0x00011500},4);
+  memset(raw+0x760,0,4);memset(raw+0x1740,0,4);memset(raw+0x17cc,0,4);
+  memcpy(raw+0x5a8,&(uint32_t){0x3f800000},4);memset(raw+0x3ac,0,2);
+  raw[0x17b8]=raw[0x17ba]=raw[0x17bb]=raw[0x17bc]=raw[0x17bd]=1;
+  raw[0x17b9]=word(raw+0x564)==0x200?1:0;raw[0x17bf]=99;raw[0x17c1]=0;
+  gh_game_mt_seed_0030f2b0(&entry->b.init->random,1);
+  gh_se_voice_engine *voices;
+  C(!gh_se_voice_create(registry,(gh_audio_output *)&transport,mix,&voices)&&
+    !gh_se_voice_bind_pitch_reference(voices,disc));
+  gh_actor_attached_sound source={0};gh_actor_attached_sound_bindings b=*binding;
+  b.voices=voices;b.random=&entry->b.init->random;
+  C(!gh_actor_attached_sound_bind(&source,&b)&&!gh_actor_attached_sound_bind_scene_tables(&source,tables));
+  enemy->motion.motion.b=(gh_actor_motion_bindings){.model=model,.work=entry->b.work,
+    .sound=gh_actor_attached_sound_motion,.sound_context=&source};
+  gh_enemy202_hit_call call={0};const unsigned before=submissions;
+  if(trial==1)memcpy(sample,&(uint32_t){offset+16},4);
+  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player,1,&pc);
+  if(trial==2){
+   C(status&&pc==0x20a178&&!call.phase&&!call.counter.phase&&
+     entry->b.init->random.index==624&&submissions==before&&raw[0x54a]==13);
+  }else{
+   if(trial==1){
+    C(status&&pc==0x35fc&&call.counter.phase==1&&entry->b.init->random.index==4&&
+      raw[0x17bf]==100&&raw[0x54a]==13&&submissions==before&&model->sound_borrowers==1);
+    memcpy(sample,&offset,4);
+    C(!gh_enemy202_hit_0020a178(&call,enemy,&player,1,&pc));
+   }else C(!status);
+   C(call.phase==5&&call.counter.phase==2&&entry->b.init->random.index==5&&
+     raw[0x54a]==13&&raw[0x17bf]==1&&word(raw+0x2f4)==0x01006900);
+   if(!trial){memcpy(baseline,raw,size);baseline_mt=entry->b.init->random;}
+   else C(!memcmp(baseline,raw,size)&&!memcmp(&baseline_mt,&entry->b.init->random,sizeof(baseline_mt)));
+   C(!gh_se_voice_update(voices)&&submissions==before+1&&submitted[before].frames&&submitted[before].hash);
+  }
+  memcpy(sample,&offset,4);C(!gh_actor_attached_sound_abort(&source)&&!model->sound_borrowers);
+  gh_se_voice_destroy(voices);C(!gh_hitarea_object_release_empty_001fe278(body,&pc));
+  memset(&enemy->hitareas,0,sizeof(enemy->hitareas));memset(&enemy->motion,0,sizeof(enemy->motion));
+ }
+ C(!gh_game_object_pool_reset_001fdea8(entry->b.init));
+ memcpy(raw,saved,size);entry->b.init->random=saved_mt;free(pl);free(baseline);free(saved);
+ puts("PASS default274238 full20A178 typed Take phase0/realPCM, preparation retry full actor+MT parity, wrong source rejected before HP/RNG; synthetic diagnostic inputs, not live recording");
+}
