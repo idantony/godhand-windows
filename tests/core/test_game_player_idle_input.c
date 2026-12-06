@@ -86,6 +86,35 @@ static void test_forward_evade_square(gh_room_pools *pools){
  }
  free(init);puts("PASS original forward evade Square: bit10 combo readiness/bit20/exhausted set and closed bit40-only, unchanged HP/MT");
 }
+static void test_reaction_square_rooms(gh_room_pools *pools)
+{
+ const uint16_t rooms[]={0x100,0x101,0x103,0x104,0x200};
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ for(unsigned room=0;room<5;++room)for(unsigned state=6;state<=7;++state)
+ for(unsigned variant=0;variant<4;++variant)for(unsigned trial=0;trial<14;++trial){
+  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0},save[GH_CORE_SAVE_BYTES]={0};gh_game_title_player player={0};
+  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+  memset(init,0,sizeof(*init));gh_game_mt_seed_0030f2b0(&init->random,17);const gh_game_mt random=init->random;
+  gh_boot_work work={.room=rooms[room]};const uint32_t initial=trial==10?0u:(variant<<24)|0x10000u|(state<<8);
+  put(raw+0x2f4,initial);put(raw+0x548,0x00640005);put(raw+0x15f4,0x20);
+  raw[0x621]=trial==4?0:2;raw[0x622]=trial==5;raw[0x623]=trial==6;raw[0x624]=trial==7;
+  put(raw+0x5e0,trial==2?4:1);put(save+0x1d0,4);
+  const uint16_t seq=trial==1?0x70:trial==3?0x40:trial==11?0x10:0x50;memcpy(raw+0x3ac,&seq,2);
+  put(&work,variant&1u?0x4000:0);put((uint8_t *)&work+8,trial==8?1:trial==9?4:0);
+  gh_player_idle_input_bindings b={.frame={.player=&player,.work=&work,.init=init,
+   .current_player=&player.view,.auxiliary_bindings_known=trial!=12,
+   .aux_698=trial==13?&player.view:NULL,.save={save,sizeof(save)}},
+   .targets={.pools=pools,.player=&player.view}};
+  gh_player_idle_input call={0};int result=17;
+  const gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
+  const int denied=trial==3||(trial>=5&&trial<=9)||trial>=12;
+  if(denied)C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==(trial>=12?0x123b14u:0x123accu)&&result==17&&w(raw+0x2f4)==initial);
+  else C(!status&&result==(trial==1||trial==2)&&w(raw+0x2f4)==(trial==1||trial==2?0xb00u:initial));
+  C(w(raw+0x548)==0x00640005&&!w(raw+0x54c)&&!memcmp(&random,&init->random,sizeof(random)));
+ }
+ free(init);puts("PASS original buffered Square across five rooms, dodge variants and forward evade: bit10/20 readiness, cleared caller state, buffer/fresh-edge/aux exclusions, unchanged HP/MT");
+}
+
 static gh_player_frame_status r2_modal_probe(void *context,const gh_title_player_view *player,uint32_t *pc)
 {
  unsigned *calls=context;(void)player;*pc=0x2c2b58;
@@ -218,4 +247,5 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  test_reaction_triangle(&pools);
  test_forward_evade_square(&pools);
  test_dodge_triangle(&pools);
+ test_reaction_square_rooms(&pools);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));free(init);free(data);puts("PASS R100 same registry idle-input: pending2E retry,4FEnv, Heat minimum/state9,ready8,dodge6,modal preciseDoorquery then originalskipgate");return 0;}

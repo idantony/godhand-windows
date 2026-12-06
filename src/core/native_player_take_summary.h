@@ -50,6 +50,7 @@ static inline void gh_player_take_frontier_emit(const gh_game_player_frame *s,
     gh_frontier_append(&out,",\"input\":{\"started\":%u,\"result\":%d,\"owner_present\":%s,\"bindings_present\":%s",
         (unsigned)s->input_started,s->input_result,s->b.idle_input?"true":"false",
         s->b.idle_input_bindings?"true":"false");
+    gh_frontier_named_field(&out,&work,"held",0,4,1);
     gh_frontier_named_field(&out,&work,"pressed",8,4,1);
     gh_frontier_named_field(&out,&work,"work_flags",0x5d8,4,1);
     gh_frontier_named_field(&out,player,"sequence",0x3ac,2,1);

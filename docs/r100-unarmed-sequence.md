@@ -75,3 +75,19 @@ and returns to ordinary control at 17,252. All 14,593 shared Move observations
 and 13 startup sound waits match. The next frontier is 123ACC in the player
 dodge/Take path, after original Give 37/power20. This does not establish the
 R100 door route or a playable renderer.
+
+At tick 17,300 the actual held and pressed masks are both zero, SEQ is 50,
+Square buffer 621 is 2 and the other attack buffers are zero. The retained
+Take diagnostic is not a new hit at this input boundary. Original 123AB8
+tests SEQ bit10 and enters 123ACC without a room or packed-state read. The
+existing mode-1 buffered Square service now keeps that caller after its
+motion clears packed state, without the former R101/state enumeration.
+The focused input fixture covers 560 cases across five rooms, four dodge
+variants, forward evade and cleared caller state, including closed bit10,
+conflicting buffers, fresh edges and unknown/live auxiliary bindings. HP
+and random state are unchanged. The original R101 forward-evade checks pass.
+
+The unchanged tape reaches tick 17,319 and enemy HP 54. An additional offline
+comparison with the former 17,306 stop matches all 14,807 shared Move samples,
+including tick and scene counters. The next frontier is 20A7E0 inside the
+enemy Take invocation, requiring its own phase and published-ledger proof.
