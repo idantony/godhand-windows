@@ -14,6 +14,10 @@ DEFAULT_IDLE_TIMEOUT = 90.0
 ENEMY_SPEC = importlib.util.spec_from_file_location('replay_enemy_observation', Path(__file__).with_name('enemy_observation.py'))
 enemy_observation = importlib.util.module_from_spec(ENEMY_SPEC)
 ENEMY_SPEC.loader.exec_module(enemy_observation)
+ROOM_SPEC = importlib.util.spec_from_file_location(
+    'r102_room_observation', Path(__file__).with_name('r102_room_observation.py'))
+r102_room_observation = importlib.util.module_from_spec(ROOM_SPEC)
+ROOM_SPEC.loader.exec_module(r102_room_observation)
 
 
 WATCH = Path(__file__).with_name("watch-replay-prefix.py")
@@ -342,6 +346,7 @@ def _replay(args, peripheral):
     cmd[6] = str(tape)
     cmd[4] = str(limit)
     enemy_metadata = enemy_observation.prepare(getattr(args,"observe_enemies",None),limit,cmd)
+    room_observer = r102_room_observation.prepare(getattr(args, "observe_r102_room", None), limit, cmd)
     environment = os.environ.copy()
     environment.pop("GODHAND_TRACE_NATIVE_ENEMIES",None)
     heap_origins = getattr(args, "heap_origins", False)
@@ -375,6 +380,8 @@ def _replay(args, peripheral):
                 "movie_poll_schedule_sha256": schedule_hash}
     if enemy_metadata is not None:
         recorded["enemy_observation_requested"] = enemy_metadata
+    if room_observer.request is not None:
+        recorded["r102_room_observation_requested"] = room_observer.request
     if save_slot is not None:
         recorded["expected_save_slot"] = save_slot
     if written_source:
@@ -454,6 +461,8 @@ def _replay(args, peripheral):
         for line in stream:
             if not line.endswith('\n'):
                 raise ValueError('incomplete final replay log line')
+            if room_observer.request is not None:
+                room_observer.feed(line)
             if line.startswith("Native game services cleanup failed ("):
                 detail = re.fullmatch(r"Native game services cleanup failed \((-?\d+), detail (-?\d+) at ([0-9A-F]{8})\)\n", line)
                 if not detail or "services" in cleanup or cleanup["status"] != "unreported":
@@ -579,6 +588,7 @@ def _replay(args, peripheral):
     summary.update(sound_exit_schedule.verify(trial, sound_exit_metadata, complete=False))
     summary.update(display_field.verify(trial, refresh_metadata))
     summary.update(enemy_observation.verify(stderr,enemy_metadata,summary["terminal"]["tick"]))
+    summary.update(r102_room_observation.finalize(room_observer, summary["terminal"]["tick"]))
     (trial / "verification.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(f"{len(physical_rows)} samples, terminal {output_rows[-1]['frontier']}, exit {status}")
 
@@ -648,6 +658,8 @@ def main():
                          help="explicit observed DWM sample tape; never inferred/inherited from historical pad input")
     parser.add_argument("--observe-enemies",nargs=2,type=int,metavar=("FIRST_TICK","LAST_TICK"),
                         help="read-only post-tick enemy roster window; default disabled")
+    parser.add_argument("--observe-r102-room", nargs=2, type=int, metavar=("FIRST_TICK", "LAST_TICK"),
+                        help="record R102 defeat count, door, saved deaths and AT0F after each tick in range")
     parser.add_argument("--ignore-scene", action="store_true")
     parser.add_argument("--idle-timeout", type=float, default=DEFAULT_IDLE_TIMEOUT)
     parser.add_argument("--heap-origins", action="store_true",

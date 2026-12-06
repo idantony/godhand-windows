@@ -22,15 +22,18 @@ def record(tag, value):
 
 class DeviceCaseTests(unittest.TestCase):
     def test_cpu_readonly_observation_tail_is_validated_and_not_forwarded(self):
-        self.launch['argv'].extend(['--observe-enemies', '2', '3'])
+        self.launch['argv'].extend(['--observe-enemies', '2', '3', '--observe-r102-room', '1', '2'])
         path = self.ref / 'launch.json'
         path.write_text(json.dumps(self.launch))
         original = path.read_bytes()
         self.run_case()
         self.assertNotIn('--observe-enemies', self.spawned[0])
+        self.assertNotIn('--observe-r102-room', self.spawned[0])
         recorded = json.loads((self.args.destination / 'launch.json').read_text())
         self.assertEqual(recorded['cpu_readonly_enemy_observation']['first_tick'], 2)
         self.assertEqual(recorded['cpu_readonly_enemy_observation']['last_tick'], 3)
+        self.assertEqual(recorded['cpu_readonly_r102_room_observation']['first_tick'], 1)
+        self.assertEqual(recorded['cpu_readonly_r102_room_observation']['last_tick'], 2)
         self.assertEqual(path.read_bytes(), original)
 
     def test_invalid_cpu_observation_or_unknown_tail_never_launches(self):
@@ -40,6 +43,8 @@ class DeviceCaseTests(unittest.TestCase):
                  ['--observe-enemies', '1', '4'], ['--observe-enemies', '-1', '2'],
                  ['--observe-enemies', '+1', '2'], ['--observe-enemies', '1.0', '2'],
                  ['--observe-enemies', '１', '2'], ['--unknown', '1', '2'],
+                 ['--observe-r102-room', '0', '2'], ['--observe-r102-room', '2', '1'],
+                 ['--observe-r102-room', '1', '2', '--observe-r102-room', '2', '3'],
                  ['--observe-enemies', '1', '2', '--observe-enemies', '1', '2']]
         for tail in tails[1:]:
             with self.subTest(tail=tail):

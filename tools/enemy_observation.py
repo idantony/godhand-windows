@@ -6,9 +6,9 @@ def strip_argv(argv):
     result = []
     index = 0
     while index < len(argv):
-        if argv[index] == '--observe-enemies':
+        if argv[index] in ('--observe-enemies', '--observe-r102-room'):
             if index + 2 >= len(argv):
-                raise ValueError('incomplete inherited enemy observation option')
+                raise ValueError('incomplete inherited CPU observation option')
             index += 3
         else:
             result.append(argv[index])

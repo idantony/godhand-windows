@@ -87,6 +87,10 @@
 #include "../core/movie_task.h"
 #include "../rooms/r100_exit.h"
 #include "game_services.h"
+#ifdef GH_NATIVE_STARTUP_QA
+#include "../rooms/r100_counter_task.h"
+#include "../core/game_enemy_ems.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -2905,6 +2909,54 @@ gh_host_error gh_startup_host_set_input(gh_startup_host *h,const gh_native_input
     return gh_native_input_store_work(&h->work,input)?GH_HOST_OK:GH_HOST_ARGUMENT;
 }
 #ifdef GH_NATIVE_STARTUP_QA
+static int qa_r102_dead_read(const gh_game_init_state *init, const gh_room_state *room,
+                             uint8_t stamp)
+{
+    gh_game_title_player *actor = NULL;
+    int dead;
+    if (gh_enemy_manager_get_00290868(init, stamp, &actor)) return -1;
+    /* room_r102_dead_stamp counts a successful lookup with no live actor as dead. */
+    if (!actor) return 1;
+    if (gh_r100_enemy_dead_0028fb38(room, actor, &dead) != GH_R100_SCRIPT_OK) return -1;
+    return dead;
+}
+
+gh_host_error gh_startup_host_observe_r102_room(gh_startup_host *h,
+                                                gh_native_r102_room_observation *out)
+{
+    if (!h || !out) return GH_HOST_ARGUMENT;
+    if (!on_owner(h)) return GH_HOST_THREADS;
+    *out = (gh_native_r102_room_observation){.dead2=-1, .dead16=-1, .area15_inside=-1};
+    out->completed = h->ticks && h->phase == GH_HOST_RUNNING && !h->unavailable_entry;
+    if (!out->completed || h->work.room != 0x102 || h->game_loop.game_state[0] != 4)
+        return GH_HOST_OK;
+
+    const uint64_t epoch = gh_game_services_qa_r102_room_epoch(h->services);
+    if (!epoch) return GH_HOST_OK;
+    gh_game_services_scene_view view = {0};
+    if (gh_game_services_get_scene_view(h->services, &view) || !view.root ||
+        view.root->work != &h->work || view.root->init != &h->game_init)
+        return GH_HOST_OK;
+    out->room_epoch = epoch;
+    const uint8_t *page = view.room_state->active;
+    uint32_t flags;
+    memcpy(&out->defeats, page + 0x1610, sizeof(out->defeats));
+    memcpy(&flags, page + 4, sizeof(flags));
+    out->door_open = (flags & (UINT32_C(1) << 29)) != 0;
+    out->dead2 = qa_r102_dead_read(&h->game_init, view.room_state, 2);
+    out->dead16 = qa_r102_dead_read(&h->game_init, view.room_state, 16);
+
+    /* 0F is the original AT record ID. Units are independent of their list slot. */
+    gh_at_native_unit unit = {0};
+    if (view.scene_at && view.scene_at->ready && view.scene_at->native_units &&
+        gh_scene_at_find_id_002c3118(view.scene_at, 0x0f, &unit) == GH_AT_OK &&
+        unit.bytes && unit.handle && unit.size >= 0x54) {
+        memcpy(&flags, unit.bytes + 0x50, sizeof(flags));
+        out->area15_inside = (int)(flags >> 31);
+    }
+    return GH_HOST_OK;
+}
+
 gh_host_error gh_startup_host_qa_set_title_audio_hold(gh_startup_host *h,
     gh_qa_title_audio_checkpoint hold)
 {

@@ -248,6 +248,14 @@ gh_host_error gh_startup_host_set_input(gh_startup_host *,const gh_native_input_
 gh_host_error gh_startup_host_observe_enemies(gh_startup_host *,
  gh_native_enemy_observer,void *,uint64_t *,size_t *);
 #ifdef GH_NATIVE_STARTUP_QA
+/* QA observation taken on the owner thread after a tick. A zero epoch means
+ * the room page is unavailable. A negative query result means unknown. */
+typedef struct {
+    uint64_t room_epoch;
+    uint32_t defeats;
+    int completed, door_open, dead2, dead16, area15_inside;
+} gh_native_r102_room_observation;
+gh_host_error gh_startup_host_observe_r102_room(gh_startup_host *,gh_native_r102_room_observation *);
 /* Explicit pre-tick opt-in for the controlled R105 exit replay. */
 gh_host_error gh_startup_host_qa_enable_r105_exit_fixture(gh_startup_host *);
 /* Pre-tick QA opt-in. Suppresses a real ready result until the host tick; never completes audio. */

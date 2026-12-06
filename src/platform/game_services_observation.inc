@@ -1,3 +1,17 @@
+#ifdef GH_NATIVE_STARTUP_QA
+uint64_t gh_game_services_qa_r102_room_epoch(const gh_game_services *s)
+{
+ if(!s||!s->b.work||s->b.work->room!=0x102||!s->observation_room_epoch||
+    !s->room_state.record||s->room_state.record->room!=0x102||
+    !s->room_state.active||s->room_state.size<0x1614||
+    !s->room_pack.loaded||s->room_pack.room!=0x102||
+    !s->module.bound||s->module.room!=0x102||!s->pools.initialized||
+    s->pools.object_slots>s->pools.object_capacity||
+    (s->pools.object_slots&&!s->pools.objects))return 0;
+ return s->observation_room_epoch;
+}
+#endif
+
 gh_game_services_status gh_game_services_observe_enemies(gh_game_services*s,
  gh_native_enemy_observer emit,void*context,uint64_t*epoch,size_t*count)
 {

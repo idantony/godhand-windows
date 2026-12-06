@@ -126,10 +126,35 @@ struct R102CardProbe {
     }
 };
 
+
+static const char *qa_nullable_bool(int value)
+{
+    return value < 0 ? "null" : value ? "true" : "false";
+}
+
+static int qa_trace_r102_room(gh_startup_host *host, const gh_startup_snapshot &snapshot)
+{
+    gh_native_r102_room_observation row = {};
+    if (gh_startup_host_observe_r102_room(host, &row) != GH_HOST_OK) return 0;
+    const bool known = row.room_epoch != 0;
+    std::fprintf(stderr, "QA_R102_ROOM_POST {\"tick\":%llu,\"room\":%u,\"completed\":%s,\"room_known\":%s,",
+        (unsigned long long)snapshot.ticks, (unsigned)snapshot.current_room,
+        qa_nullable_bool(row.completed), qa_nullable_bool(known));
+    if (known)
+        std::fprintf(stderr, "\"epoch\":%llu,\"defeats\":%u,", (unsigned long long)row.room_epoch, row.defeats);
+    else
+        std::fputs("\"epoch\":null,\"defeats\":null,", stderr);
+    std::fprintf(stderr, "\"dead2\":%s,\"dead16\":%s,\"door_bit29\":%s,\"area15_known\":%s,\"area15_inside\":%s}\n",
+        qa_nullable_bool(row.dead2), qa_nullable_bool(row.dead16), qa_nullable_bool(known ? row.door_open : -1),
+        qa_nullable_bool(row.area15_inside >= 0), qa_nullable_bool(row.area15_inside));
+    return 1;
+}
+
 static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh_native_input &input,
     uint64_t max_ticks,bool controlled_r003,QAR100PadTape &tape,uint64_t after_victory,bool jump_r105,
     bool walk_r102,bool approach_r102,bool save_r102,bool load_r102,uint64_t load_frames,bool steer_r102,const std::vector<gh_native_gamepad_sample> *raw,gh_qa_title_audio_checkpoint audio_checkpoint,
-    bool ordinary_window,QADisplayRefresh &refresh,const QAEnemyObservation &enemies)
+    bool ordinary_window,QADisplayRefresh &refresh,const QAEnemyObservation &enemies,
+    const QAEnemyObservation &room_observation)
 {
     if(!configure_cpu_sink(host,&sink,ffmpeg))return fail("consumer setup");
     if(refresh.mode!=QADisplayRefresh::Disabled&&
@@ -296,6 +321,9 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         gh_startup_host_tick(host);
         if(gh_startup_host_snapshot(host,&snapshot)!=GH_HOST_OK)return fail("scheduler snapshot");
         if(enemies.contains(snapshot.ticks))gh_native_enemy_observation_trace(host,snapshot);
+        const bool observe_room = room_observation.contains(snapshot.ticks);
+        if (observe_room && !qa_trace_r102_room(host, snapshot))
+            return fail("R102 room observation");
         peripheral.trace_input(snapshot.ticks,controls);
         bool observe_over=false;
         if(over_trace&&snapshot.player_pose_ready){
@@ -314,7 +342,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
             retry.observe(snapshot,game_over);
             retry.presented(snapshot,game_over,false);
         }
-        if(raw||observe_over||retry.enabled)qa_trace_native_state(host,snapshot,controls);
+        if(raw||observe_over||retry.enabled||observe_room)qa_trace_native_state(host,snapshot,controls);
         punch.observe(host,snapshot,controls);
         if(approach_r102&&snapshot.current_room==0x102&&previous_player&&
            snapshot.player_handle==previous_player&&snapshot.player_hp<previous_hp)
@@ -480,6 +508,8 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
 
 int main(int argc,char **argv)
 {
+    QAEnemyObservation room_observation;
+    if(!room_observation.strip(argc,argv,"--observe-r102-room"))return fail("bounded R102 room observation option");
     QAEnemyObservation enemies;
     if(!enemies.strip(argc,argv))return fail("bounded enemy observation option");
     QADisplayRefresh refresh;
@@ -508,7 +538,7 @@ int main(int argc,char **argv)
     const bool pad_tape=(argc==7||post_victory)&&!std::strcmp(argv[5],"--pad-tape");
     if(argc!=5&&!controlled_r003&&!pad_tape&&!load_r102&&!raw_input){
         std::fprintf(stderr,"Usage: probe-startup-cpu <ISO> <FFmpeg> <profile path> <max ticks> "
-            "[--observe-enemies FIRST LAST] [--qa-refresh-native | --qa-refresh-recorded FILE] [--raw-new-game-tape TAPE | --raw-window-tape TAPE [--qa-wait-title-finite-audio TICK ROOM] | --raw-r200-tape TAPE [--qa-wait-title-finite-audio [TICK ROOM]] | --r003-controlled | --r105-jump | --r102-walk | --r102-approach | --r102-save | --r102-title-load [frames | --r102-approach] | --pad-tape CSV [--after-victory-frames N]]\n");
+            "[--observe-enemies FIRST LAST] [--observe-r102-room FIRST LAST] [--qa-refresh-native | --qa-refresh-recorded FILE] [--raw-new-game-tape TAPE | --raw-window-tape TAPE [--qa-wait-title-finite-audio TICK ROOM] | --raw-r200-tape TAPE [--qa-wait-title-finite-audio [TICK ROOM]] | --r003-controlled | --r105-jump | --r102-walk | --r102-approach | --r102-save | --r102-title-load [frames | --r102-approach] | --pad-tape CSV [--after-victory-frames N]]\n");
         return 2;
     }
     QAR100PadTape tape;
@@ -518,6 +548,7 @@ int main(int argc,char **argv)
     const uint64_t max_ticks=std::strtoull(argv[4],&end,10);
     if(argv[4][0]<'1'||argv[4][0]>'9'||errno||*end)return fail("tick-limit parsing");
     if(enemies.enabled&&enemies.last>max_ticks)return fail("enemy observation exceeds tick limit");
+    if(room_observation.enabled&&room_observation.last>max_ticks)return fail("R102 room observation exceeds tick limit");
     if(raw_input&&raw.size()<max_ticks)return fail("raw tape covers tick limit");
     if(wait_title_audio&&argc==10){
         if(argv[8][0]=='0'||!gh_qa_checkpoint_number(argv[8],10,max_ticks-1,&audio_checkpoint.tick))
@@ -568,7 +599,7 @@ int main(int argc,char **argv)
     fixture_sink sink={};
     int result=replay(host,sink,argv[2],input,max_ticks,controlled_r003,tape,after_victory,jump_r105,
                             walk_r102,approach_r102,save_r102,load_r102,load_frames,steer_new_game||steer_after_load,raw_input?&raw:nullptr,audio_checkpoint,
-                            ordinary_window,refresh,enemies);
+                            ordinary_window,refresh,enemies,room_observation);
     if(!refresh.finish())result=fail("unconsumed recorded DWM refresh samples");
     if(gh_startup_host_destroy(host)!=GH_HOST_OK){
         std::fprintf(stderr,"CPU replay host cleanup failed\n");

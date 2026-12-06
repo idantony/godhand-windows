@@ -142,14 +142,17 @@ class RecordedCaseTests(unittest.TestCase):
     def test_enemy_observation_never_inherits_reference_or_environment(self):
         path = self.ref/'launch.json'
         launch = json.loads(path.read_text())
-        launch['argv'] += ['--observe-enemies', '1', '2']
+        launch['argv'] += ['--observe-enemies', '1', '2', '--observe-r102-room', '1', '2']
         path.write_text(json.dumps(launch))
-        suffix = 'import os\nassert "--observe-enemies" not in sys.argv\nassert "GODHAND_TRACE_NATIVE_ENEMIES" not in os.environ\n'
+        suffix = ('import os\nassert "--observe-enemies" not in sys.argv\n'
+                  'assert "--observe-r102-room" not in sys.argv\n'
+                  'assert "GODHAND_TRACE_NATIVE_ENEMIES" not in os.environ\n')
         self.program.write_text(self.probe_text.replace('sys.exit(4)', suffix+'sys.exit(4)'))
         with patch.dict(os.environ, {'GODHAND_TRACE_NATIVE_ENEMIES':'1'}):
             CASE.replay(self.args)
         launch = json.loads((self.args.destination/'launch.json').read_text())
         self.assertNotIn('enemy_observation_requested', launch)
+        self.assertNotIn('r102_room_observation_requested', launch)
 
     def test_explicit_refresh_native_is_forwarded_and_verified(self):
         self.args.qa_refresh_native = True

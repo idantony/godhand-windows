@@ -13,9 +13,9 @@ struct QAEnemyObservation {
         if(!n)return false;
         out=n;return true;
     }
-    bool strip(int &argc,char **argv){
+    bool strip(int &argc,char **argv,const char *option="--observe-enemies"){
         for(int i=1;i<argc;++i){
-            if(std::strcmp(argv[i],"--observe-enemies"))continue;
+            if(std::strcmp(argv[i],option))continue;
             if(enabled||i+2>=argc||!number(argv[i+1],first)||!number(argv[i+2],last)||first>last)return false;
             enabled=true;
             for(int j=i;j+3<argc;++j)argv[j]=argv[j+3];

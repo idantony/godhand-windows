@@ -29,19 +29,25 @@ def checked(condition, message):
 
 
 def physical_cpu_argv(argv):
-    """Retain the recorded launch; strip only a validated read-only CPU tail."""
+    """Validate CPU-only observation ranges and retain the physical launch arguments."""
+    keys = {'--observe-enemies': 'cpu_readonly_enemy_observation',
+            '--observe-r102-room': 'cpu_readonly_r102_room_observation'}
     checked(isinstance(argv, list) and all(isinstance(v, str) for v in argv)
-            and len(argv) in (7, 10) and argv[5] == '--raw-r200-tape'
-            and '--observe-enemies' not in argv[:7], 'expected a physical-pad CPU load')
-    metadata = None
-    if len(argv) == 10:
-        checked(argv[7] == '--observe-enemies'
-                and all(re.fullmatch(r'[0-9]+', value) for value in (argv[4], argv[8], argv[9])),
-                'invalid inherited enemy observation tail')
+            and len(argv) in (7, 10, 13) and argv[5] == '--raw-r200-tape'
+            and not any(arg in keys for arg in argv[:7]), 'expected a physical-pad CPU load')
+    metadata = {}
+    for i in range(7, len(argv), 3):
+        option, first, last = argv[i:i + 3]
+        checked(option in keys and keys[option] not in metadata and
+                all(re.fullmatch(r'[0-9]+', value) for value in (argv[4], first, last)),
+                'invalid inherited CPU observation tail')
         checked(1 <= int(argv[4]) < 2**64, 'invalid inherited CPU tick limit')
-        # Reuse the CPU producer's range contract before its stripping helper.
-        metadata = cpu.enemy_observation.prepare([int(argv[8]), int(argv[9])], int(argv[4]), [])
-    return cpu.enemy_observation.strip_argv(argv), metadata
+        bounds = [int(first), int(last)]
+        if option == '--observe-enemies':
+            metadata[keys[option]] = cpu.enemy_observation.prepare(bounds, int(argv[4]), [])
+        else:
+            metadata[keys[option]] = cpu.r102_room_observation.prepare(bounds, int(argv[4]), []).request
+    return argv[:7], metadata
 
 
 def read(path):
@@ -354,8 +360,7 @@ def run(args):
           timing_mode="measured-cpu" if measured else "legacy-title-hold", **source_proof)
     if capture_scenes is not None:
         recorded['capture_scenes'] = capture_scenes
-    if inherited_observation is not None:
-        recorded['cpu_readonly_enemy_observation'] = inherited_observation
+    recorded.update(inherited_observation)
     if save_slot is not None:
         # verify_trace below compares all of these states to the device, including
         # the save task phase and slot mask on both sides of card verification.

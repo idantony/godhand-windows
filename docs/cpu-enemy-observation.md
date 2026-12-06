@@ -15,3 +15,9 @@ The existing host API returns epoch0/count0 while the host is not RUNNING or ser
 Native portable focus: `tools/build-native.py --focus qa-enemy-observation --scratch PRIVATE` (no game/GPU execution). This fixture is also registered in the normal full native suite.
 
 Verification streams every actual log line and rejects truncated lines. Only current-roster handles and constant-size window counters are retained; it never materializes the complete replay log or a list of all observed ticks.
+
+## R102 room events
+
+Append `--observe-r102-room 3588 3630` to a CPU replay to capture the room counter around a knockout. The range is inclusive and can be combined with `--observe-enemies`. Both options default to off. Each reached tick has one `QA_R102_ROOM_POST` line in `stderr.log`, paired with its native state. The verification report includes the first and last rows, field change counts and unavailable sample counts.
+
+`completed` describes the scheduler tick. `room_known` requires a complete tick and the active R102 room page, module and object pools. With that owner, `defeats` reads the room counter, `dead2` and `dead16` query the registered stamps, and `door_bit29` reads the room flag. `area15_known` indicates whether the AT object with ID 0F supplied its inside flag. Unavailable fields are JSON `null`. A true door flag alone does not establish that the player entered the next room.

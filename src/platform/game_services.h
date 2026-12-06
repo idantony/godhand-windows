@@ -249,6 +249,8 @@ uint64_t gh_game_services_ui_resource_epoch(const gh_game_services *);
  * Explicit pathREFERENCE_NEAREST and cameraBINARY32_REFERENCE numericprofile. */
 gh_game_services_status gh_game_services_create(const gh_game_services_bindings *,gh_game_services **);
 #ifdef GH_NATIVE_STARTUP_QA
+/* Read-only identity; zero means no currently authenticated R102 owner. */
+uint64_t gh_game_services_qa_r102_room_epoch(const gh_game_services *);
 void gh_game_services_qa_enable_r105_exit_fixture(gh_game_services *);
 void gh_game_services_qa_trace_r100_west(gh_game_services *,uint64_t tick);
 #endif
