@@ -2868,8 +2868,7 @@ static int paired_grab_player_voice_model(const struct voice *v)
 {
  if(!player_fall_voice_model(v)||v->part_index!=-1||!v->model->work||
     h(v->model->root.bytes+0x2f4)!=0x0a01)return 0;
- const uint16_t room=v->model->work->room;
- return room==0x100||room==0x102||room==0x103||room==0x105;
+ return 1; /* Original paired PL00 CORE7/134 requests have no room selector. */
 }
 
 static int r102_player_weapon_impact_source(const struct voice *v)
