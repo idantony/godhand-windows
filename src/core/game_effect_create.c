@@ -1565,7 +1565,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  if(c->request.bank==0&&c->request.index>=0x29&&c->request.index<=0x2b&&
     c->configuration_nested_scale){
   const gh_title_player_view *actor=c->request.actor;
-  if(b->work->room!=0x103||!forward_evade_effect_actor(actor)||
+  if(!forward_evade_effect_actor(actor)||
      c->request.mode||c->request.selector!=-1||c->count!=2)
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<2;++i){
@@ -2458,7 +2458,7 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
                 (type==0x14&&w(record+4)==0x00802000u));
  }
  if(!(profile&0xffffu)&&!w(payload+0x110)&&view->model->work&&
-    view->model->work->room==0x103&&forward_evade_effect_row(profile>>16,record))
+    forward_evade_effect_row(profile>>16,record))
   return view->model->part_count>4&&view->part==view->model->parts+4;
  if(!(profile&0xffffu)&&(profile>>16)>=0x15&&(profile>>16)<=0x18&&
     w(payload+0x110)==UINT32_MAX){
