@@ -321,8 +321,24 @@ static int registered_em27_turn(const gh_actor_motion_bindings *b,size_t motion,
  return 0;
 }
 
-/* 23AFD8 uses raw mirror2 and raw-t1-zero for both default counter
- * clips. Authenticate the complete call on the same registered resource. */
+/* Matched259A88 carries276468's mirror selector into the default618/620 pair. */
+static int registered_default_flip_motion(const gh_actor_motion_bindings *b,
+ size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(flags!=2||start||blend!=3||!b||!b->model||!b->work||!b->resource||
+    !gh_enemy_entry_model_is_registered(b->model))return 0;
+ const gh_enemy_entry *entry=b->model->enemy_entry;
+ const uint8_t *p=b->model->root.bytes;
+ const size_t row=half(p+0x3ac)&0x200u?0x618u:0x620u;
+ return rd(p+0x564)==0x227&&rd(p+0x2f4)==0x00001401u&&p[0x17c3]&&
+    entry->request.object_kind==0x202&&entry->resource.kind==0x202&&
+    b->work==entry->b.work&&b->resource==entry->resource.bytes&&
+    entry->resource.file_extent_known&&entry->resource.file_extent<=entry->resource.size&&
+    b->resource_bytes==entry->resource.file_extent&&span(b->resource_bytes,row,8)&&
+    motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+}
+
+/* 23AFD8 uses raw mirror2 and raw-t1-zero for both default counter clips. */
 static int registered_default_counter_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
@@ -428,12 +444,13 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  }
  const int turn=registered_em27_turn(b,motion,candidate,start,blend,flags);
  const int counter=registered_default_counter_motion(b,motion,candidate,start,blend,flags);
+ const int flip=registered_default_flip_motion(b,motion,candidate,start,blend,flags);
  const int rear=registered_square_rear_motion(b,motion,candidate,start,blend,flags);
  const int evade=registered_default_evade_motion(b,motion,candidate,start,blend,flags);
  const int home=registered_em0a_movement_motion(b,motion,candidate,start,blend,flags);
  const int wall=flags==2&&!start&&blend==3&&gh_actor_motion_registered_em0a_wall_clip(b,motion,candidate)&&
     b->model->root.bytes[0x17c3];
- return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn||counter||rear||evade||wall||home)?2u:0u)))&&
+ return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn||counter||flip||rear||evade||wall||home)?2u:0u)))&&
     (!start||gh_actor_motion_seek_start_for_motion(b,motion,candidate,start,blend,flags))&&(!flags||blend||leap);
 }
 
