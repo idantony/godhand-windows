@@ -7533,14 +7533,14 @@ static int registered_em03_45_owner(const gh_enemy202_move *s,const uint8_t *p)
 }
 
 static gh_actor_motion_status forced_recovery_00268068(gh_enemy202_move *,uint8_t *,gh_game_mt *,int *);
-/* Only the observed no-ray forced45 early return is certified. The general
- * normal heat/dependency suffix stays at its pre-decision frontier. */
-static int default_deflect_forced45_fields(const gh_enemy202_move *s,const uint8_t *p)
+/* Rank1 normal200..204 uses original268068's default zero arm for
+ * selectors0/1 and frontal facing. Distance does not turn these into45. */
+static int default_deflect_fallback_fields(const gh_enemy202_move *s,const uint8_t *p)
 {
     const float distance=number(word(p+0x618)),face=number(word(p+0x760));
-    return heat_category(s)==1&&p[0x2f6]==1&&!p[0x2f7]&&!p[0x17b9]&&
+    return heat_category(s)==1&&p[0x2f6]==1&&!p[0x2f7]&&p[0x17b9]<=1&&
         !word(p+0x6ec)&&!s->enemy->timers.held&&!s->enemy->timers.room_weapon_handle&&
-        !s->enemy->timers.room_weapon_stage&&isfinite(distance)&&distance>=0&&distance<=4&&
+        !s->enemy->timers.room_weapon_stage&&isfinite(distance)&&distance>=0&&
         isfinite(face)&&face>=0&&face<=number(0x3fa78d36)&&
         (word(p+0x16d0)&0x200000u)&&(word(p+0x16d4)&0x08000000u)&&
         !(word(p+0x16d4)&0x10380u);
@@ -7561,33 +7561,6 @@ static gh_actor_motion_status default_deflect_frontier(gh_enemy202_move *s,uint3
     gh_native_frontier_emit(&record);
     return stop(s,pc,GH_ACTOR_MOTION_UNSUPPORTED);
 }
-static gh_actor_motion_status default_deflect_forced45(gh_enemy202_move *s,uint8_t *p)
-{
-    gh_game_init_state *init=s->enemy->entry.b.init;
-    if(s->substate67_stage==107){
-        if(!default_deflect_forced45_fields(s,p))return default_deflect_frontier(s,0x26ee40);
-        /* Support probe on a copy, before committing this original prefix. */
-        gh_game_mt next=init->random;uint32_t draw;
-        if(gh_game_mt_next_0030f348(&next,&draw)||(draw&3u))
-            return stop(s,0x26ee40,GH_ACTOR_MOTION_UNSUPPORTED);
-        put_half(p+0x17ca,30);             /* 23DBF4 */
-        put(p+0x16dc,0);                  /* 26EE40(actor,0,0) */
-        init->random=next;                /* 23DC04, committed once */
-        s->substate67_phase=0x6f;
-        s->substate67_stage=110;          /* pending forced268068 */
-    }
-    if(s->substate67_stage==110){
-        if(!default_deflect_forced45_fields(s,p))return stop(s,0x268068,GH_ACTOR_MOTION_UNSUPPORTED);
-        int chosen=0;
-        gh_actor_motion_status status=forced_recovery_00268068(s,p,&init->random,&chosen);
-        if(status)return status;
-        if(!chosen)return stop(s,0x268068,GH_ACTOR_MOTION_UNSUPPORTED);
-        /* 23DC24 returns before heat candidates or root rotation/translation. */
-        s->substate67_stage=5;
-    }
-    return advance_state0_tail(s,p);
-}
-
 /* Original 23D7D0 after EM15's frontal recovery guard. */
 static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,uint8_t *p)
 {
@@ -7605,7 +7578,6 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         (retained_state==0x4500u||retained_state==0x1500u||retained_state==0x4b00u);
     const int resumed_default_root=retained_default&&(tail==ROTATE||tail==TRANSLATE)&&retained_state==0x1500u;
     if(resumed_default)return advance_state0_tail(s,p);
-    if(normal_default&&s->substate67_phase==0x6f&&tail==110)return default_deflect_forced45(s,p);
     if((!r103_arena_boss(&enemy->entry)&&!normal_default&&!resumed_default_root)||p[0x2f7]||!enemy->b.canonical_rate)
         return stop(s,0x23d7d0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -7722,14 +7694,11 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         s->substate67_stage=ended||(half(p+0x3ac)&0x10u)?DECIDE:ROTATE;
     }
     if(s->substate67_stage==DECIDE){
-        /* The same matched rank1 default family uses the existing shared
-         * fallback when the first draw declines268068. Probe before writes. */
-        if(normal_default){
-            if(!default_deflect_forced45_fields(s,p))return default_deflect_frontier(s,0x26ee40);
-            gh_game_mt probe=enemy->entry.b.init->random;uint32_t draw;
-            if(gh_game_mt_next_0030f348(&probe,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(!(draw&3u))return default_deflect_forced45(s,p);
-        }
+        /* Matched23D7D0 always commits the original timer/26EE40 prefix,
+         * then irand&3. For normal200..204, frontal selector0/1 makes
+         * forced268068 return0 without an internal draw or45 selection. */
+        if(normal_default&&!default_deflect_fallback_fields(s,p))
+            return default_deflect_frontier(s,0x26ee40);
         if(heat_category(s)!=1||word(p+0x6ec))
             return stop(s,0x23e5e8,GH_ACTOR_MOTION_UNSUPPORTED);
         put_half(p+0x17ca,30);
@@ -13872,8 +13841,18 @@ static gh_actor_motion_status forced_recovery_00268068(gh_enemy202_move *s,uint8
             if(clear){selector=10;variant=1;}
         }
     }
-    if(!selector&&distance<=4.0f&&!(word(p+0x16d4)&0x10380u))
-        selector=0x45;
+    if(!selector&&distance<=4.0f&&!(word(p+0x16d4)&0x10380u)){
+        /* Actual268388 table starts at209:200..204 fall through to0.
+         * Preserve the original dependency arm, not a universal45. */
+        switch(word(p+0x564)){
+        case 0x209:case 0x20a:case 0x20b:case 0x20c:case 0x20d:case 0x218:
+        case 0x222:case 0x223:case 0x245:case 0x246:case 0x247:case 0x24f:
+        case 0x250:case 0x251:case 0x252:case 0x256:case 0x260:case 0x275:
+        case 0x276:case 0x278:case 0x279:case 0x27e:selector=0x45;break;
+        case 0x20e:return stop(s,0x268068,GH_ACTOR_MOTION_UNSUPPORTED);
+        default:break;
+        }
+    }
     if(selector){
         enemy_decision(p,0,selector,variant);
         *chosen=1;
