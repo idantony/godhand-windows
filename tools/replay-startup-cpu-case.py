@@ -226,6 +226,15 @@ def replay(args):
         peripheral.close()
 
 
+def require_private_cpu_executable(executable):
+    executable = Path(executable).resolve()
+    if (executable.parent.name.lower() == 'windows-startup-cpu-qa' and
+            executable.parent.parent.name.lower() == 'build'):
+        raise ValueError('CPU replay cannot run the shared linker output; rebuild with '
+                         '--keep-executable and use its archived receipt/executable')
+    return executable
+
+
 def _replay(args, peripheral):
     if not args.idle_timeout > 0:
         raise ValueError("positive idle timeout required")
@@ -250,6 +259,7 @@ def _replay(args, peripheral):
         exe = (receipt_path.parent / Path(saved).name).resolve()
     else:
         exe = args.executable.resolve()
+    exe = require_private_cpu_executable(exe)
     if (receipt.get("target") != "startup-cpu-qa" or not receipt.get("report_fresh")
             or receipt.get("returncode") != 0 or digest(exe) != receipt["executable_sha256"]):
         raise ValueError("CPU executable does not match the fresh successful link receipt")

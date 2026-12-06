@@ -14,6 +14,23 @@ CASE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CASE)
 
 
+class SharedExecutableTests(unittest.TestCase):
+    def test_shared_linker_target_and_its_alias_are_rejected_before_launch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'test-tools/build/windows-startup-cpu-qa/probe-startup-cpu.exe'
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b'not executed')
+            with self.assertRaisesRegex(ValueError, 'shared linker output'):
+                CASE.require_private_cpu_executable(path)
+            with self.assertRaisesRegex(ValueError, 'shared linker output'):
+                CASE.require_private_cpu_executable(path.parent / '..' / path.parent.name / path.name)
+
+    def test_archived_copy_with_same_basename_is_allowed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'case/startup-cpu-qa/probe-startup-cpu.exe'
+            self.assertEqual(CASE.require_private_cpu_executable(path), path.resolve())
+
+
 class RecordedCaseTests(unittest.TestCase):
     def make_slot_write(self, clock=bytes(8)):
         from test_check_ordinary_save_reload import save_record
