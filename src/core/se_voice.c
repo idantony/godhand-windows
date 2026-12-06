@@ -24,6 +24,10 @@
 #endif
 #define NONE 255
 struct voice {
+#ifdef GH_NATIVE_STARTUP_QA
+ uint8_t qa_finite_stage,qa_origin_present,qa_origin_resolved,qa_origin_bank,qa_origin_flags;
+ uint16_t qa_origin_program,qa_origin_variations;
+#endif
  const uint8_t *sequence_resource;
  const uint8_t *counter_resource;
  size_t counter_resource_bytes;
@@ -2619,7 +2623,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  /* Existing mode-zero impact mixing skips distance curves. Its authored
   * 23 flags and FF curve sentinel are already consumed by spatial_update;
   * certify that parameter tuple independently of caller/AI/program. */
- const int finite_spatial=p[9]==2&&h(p+14)==0x20&&p[30]<128;
+ /* Actual3751B8 tests only bit0 for the curve lane. 10 and20 both
+  * use it; original37CF00 separately preserves20's equal-priority rule. */
+ const int finite_spatial=p[9]==2&&(h(p+14)==0x10||h(p+14)==0x20)&&p[30]<128;
  /* 3751B8 flags bit0 keeps authored gain/pitch while position still pans.
   * FF is not dereferenced as a curve in this already implemented lane. */
  const int finite_fixed_spatial=p[9]==2&&h(p+14)==0x21&&p[30]==0xff;
@@ -2649,13 +2655,27 @@ static int registered_finite_voice_profile(const gh_se_voice_engine *s,const str
 }
 static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_sequence_sound_proof *origin)
 {
+#ifdef GH_NATIVE_STARTUP_QA
+#define FINITE_STAGE(n) (v->qa_finite_stage=(n))
+#else
+#define FINITE_STAGE(n) ((void)0)
+#endif
+ FINITE_STAGE(1);
  const int selected=(int)v->info.program-v->requested_program;
  if(v->registered_finite_voice||v->requested_bank!=v->info.bank||selected<0||selected>(int)v->variants)return;
  const uint8_t *resource=NULL;size_t bytes=0;
+ FINITE_STAGE(2);
  if(origin){
+  /* Original2C85BC maps authored CORE AA/AE through the captured floor.
+   * Keep the authenticated SEQ producer and its original program distinct
+   * from the normalized request; never reinterpret it as a direct cue. */
+  const int literal=origin->source_program==origin->program;
+  const int normalized=gh_actor_sequence_core_footstep_base(origin);
+  const int mapped_core=normalized>=0&&normalized==origin->program;
   if((origin->source_bank!=0&&origin->source_bank!=1)||origin->source_flags||origin->variations||
-     origin->source_program!=origin->program||origin->program!=v->requested_program||
+     (!literal&&!mapped_core)||origin->program!=v->requested_program||
      (origin->source_bank==1?origin->bank!=1:origin->bank!=0||v->info.bank!=0))return;
+  FINITE_STAGE(3);
   const gh_actor_motion *motion=v->model->motion_owner;gh_motion_view view;
   resource=origin->resource;bytes=origin->resource_bytes;
   if(!motion||!motion->bound||!motion->complete||!motion->sequence_valid||motion->b.model!=v->model||
@@ -2666,14 +2686,22 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
  }else{
   /* Genuine direct calls have no claimed SEQ. Their existing typed model
    * and bank owner certify the same platform operation, without an AI gate. */
+  /* Curve flags10 are newly certified through the original SEQ producer;
+   * retain the prior direct-call domain until a direct caller is verified. */
+  if(h(v->descriptor+14)==0x10)return;
   if(!gh_enemy_entry_model_is_registered(v->model))return;
   resource=v->model->enemy_entry->resource.bytes;bytes=v->model->enemy_entry->resource.file_extent;
  }
  gh_sound_span sample,tail;
- if(!finite_voice_owner(s,v,resource,bytes)||!finite_voice_parameters(s,v,&sample,&tail))return;
+ FINITE_STAGE(4);
+ if(!finite_voice_owner(s,v,resource,bytes))return;
+ FINITE_STAGE(5);
+ if(!finite_voice_parameters(s,v,&sample,&tail))return;
+ FINITE_STAGE(6);
  v->registered_finite_voice=1;v->finite_resource=resource;v->finite_resource_bytes=bytes;
  v->finite_sample=sample.data;v->finite_sample_tail=tail.data;v->finite_sample_tail_bytes=tail.size;
  memcpy(v->finite_sample_descriptor,sample.data,16);
+#undef FINITE_STAGE
 }
 
 /* CORE B4 is the attached impact of the original knockdown motions. */
@@ -3641,13 +3669,16 @@ static void qa_pcm_prepare(gh_se_voice_engine *s,const struct voice *v,int16_t b
  fprintf(stderr,"QA_SE_PCM where=%s line=%u request=%d/%d selected=%d/%d root=%zu room=%04X "
     "kind=%04X dep=%04X stamp=%u app=%u home=%u state=%08X flags16D0=%08X flags16D4=%08X "
     "combat=%u direct5_origin=%u pitch_setup=%u selected_pitch=%u age=%u ee_age=%u pending=%u "
-    "descriptor=",where,line,v->requested_bank,v->requested_program,bank,program,size,
+    "part=%d finite=%u finite_stage=%u origin=%u resolved=%u origin_tuple=%u/%u/%u/%u descriptor=",where,line,v->requested_bank,v->requested_program,bank,program,size,
     model&&model->work?(unsigned)model->work->room:0,
     actor&&size>=0x300?h(actor+0x2fe):0,actor&&size>=0x568?w(actor+0x564):0,
     actor&&size>=0x642?h(actor+0x640):0,actor&&size>0x1650?actor[0x1650]:0,
     actor&&size>=0x16c8?w(actor+0x16c4):0,actor&&size>=0x2f8?w(actor+0x2f4):0,
     actor&&size>=0x16d4?w(actor+0x16d0):0,actor&&size>=0x16d8?w(actor+0x16d4):0,
-    v->combat_profile,v->r100_direct5_origin,v->pitch_setup,v->selected_pitch,v->age,v->ee_age,v->info.pending);
+    v->combat_profile,v->r100_direct5_origin,v->pitch_setup,v->selected_pitch,v->age,v->ee_age,v->info.pending,
+    v->part_index,(unsigned)v->registered_finite_voice,(unsigned)v->qa_finite_stage,
+    (unsigned)v->qa_origin_present,(unsigned)v->qa_origin_resolved,(unsigned)v->qa_origin_bank,
+    (unsigned)v->qa_origin_program,(unsigned)v->qa_origin_flags,(unsigned)v->qa_origin_variations);
  for(unsigned i=0;i<12;++i)fprintf(stderr,"%s%08X",i?",":"",w(p+i*4));
  fprintf(stderr," sample=%08X,%08X,%08X,%08X\n",found?w(sample.data):0,
     found?w(sample.data+4):0,found?w(sample.data+8):0,found?w(sample.data+12):0);
@@ -5204,6 +5235,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   return unsupported(s,0x2cbf78);
  }
  struct voice*v=s->voices+index;if(v->model!=model||v->part_index!=part||v->requested_bank!=bank||v->requested_program!=program||v->probe!=probe||v->probe_context!=probe_context||v->random!=random||v->random_context!=random_context)return GH_VOICE_ARGUMENT;
+#ifdef GH_NATIVE_STARTUP_QA
+ v->qa_origin_present=origin!=NULL;v->qa_origin_resolved=resolved_origin!=0;
+ if(origin){v->qa_origin_bank=origin->source_bank;v->qa_origin_program=origin->source_program;
+  v->qa_origin_flags=origin->source_flags;v->qa_origin_variations=origin->variations;}
+#endif
  if(!v->setup_stage){v->info.bank=bank;v->info.program=program;if(bank==0&&remap_bank_program(program)){v->info.bank=3;v->info.program=(int16_t)(program-200);}gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){*disposition=got==GH_AUDIO_BOUNDS?"descriptor_bounds":got==GH_AUDIO_DISABLED?"descriptor_disabled":"descriptor_missing";drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->variants=v->descriptor[0x21];v->setup_stage=1;}
  if(v->setup_stage==1){if(v->variants){if(!v->random)return unsupported(s,0x31cfe0);uint32_t word;gh_voice_status e=v->random(v->random_context,&word,&s->frontier);if(e){if(!s->frontier)s->frontier=0x31cfe0;return e;}v->info.program=(int16_t)(v->info.program+(int32_t)(word%((uint32_t)v->variants+1)));v->setup_stage=2;/* DRAWcommitted BEFORElookup/retry. */}else v->setup_stage=3;}
  if(v->setup_stage==2){gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){*disposition=got==GH_AUDIO_BOUNDS?"descriptor_bounds":got==GH_AUDIO_DISABLED?"descriptor_disabled":"descriptor_missing";drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->setup_stage=3;}
@@ -5387,6 +5423,9 @@ gh_voice_status gh_se_voice_request_attached_sequence_resolved(gh_se_voice_engin
  int valid=gh_actor_motion_sequence_sound_proof(request,&proof)&&proof.model==model&&
     proof.program==program&&request&&
     ((part==-1&&!request->part)||(part>=0&&(uint32_t)part<model->part_count&&request->part==model->parts+part));
+ if(valid&&!proof.source_bank&&!proof.bank&&
+    (proof.source_program==0xaa||proof.source_program==0xae)&&
+    gh_actor_sequence_core_footstep_base(&proof)<0)valid=0;
  /* Canonical AA/AE steps may normalize CORE bank0 into logical bank1.
   * Resolve that bank through the same registered actor mapping as native
   * source-bank1 records; source_bank remains intact for descriptor guards. */
