@@ -7,6 +7,7 @@
 #include "game_actor_model.h"
 #include "game_actor_sequence.h"
 #include "game_enemy_entry.h"
+#include "game_effect_create.h"
 #include "enemy_se_banks.h"
 #include "native_frontier_summary.h"
 #include "game_om_frame.h"
@@ -1944,13 +1945,23 @@ static uint32_t enemy_scene_motion_sample(const struct voice *v,int16_t bank,int
     side_model->root.size>0x1650&&side_model->root.original_vtable214==0x4479c8&&v->part_index==-1?
     side_model->root.bytes:NULL;
  const unsigned side_stamp=side_root?h(side_root+0x640):0;
+ const gh_actor_motion *hold=side_model?side_model->motion_owner:NULL;
+ const gh_enemy_entry *hold_entry=side_model?side_model->enemy_entry:NULL;
+ /* Original 236190 binds 518/51C; that authored SEQ also uses CORE B8. */
+ const int card_hold=side_root&&hold_entry&&w(side_root+0x2f4)==0x00014d00u&&
+    gh_effect_registered_r101_em27_short_owner(side_model,&hold_entry->object.view)&&
+    hold&&hold->bound&&hold->complete&&hold->sequence_valid&&
+    hold_entry->resource.file_extent>=0x520&&hold->b.model==side_model&&
+    hold->b.resource==hold_entry->resource.bytes&&
+    hold->motion.offset==w(hold_entry->resource.bytes+0x518)&&
+    hold->sequence_offset==w(hold_entry->resource.bytes+0x51c);
  const int side_em0f_floor_cue=side_root&&h(side_root+0x2fe)==0x202&&side_root[0x1650]==6&&w(side_root+0x564)==0x20f&&
     (side_stamp==0x1a||side_stamp==0x1b||side_stamp==0x22||side_stamp==0x23)&&
     side_root[0x2f6]==1&&
     (((h(side_root+0x2f4)==0x1500||h(side_root+0x2f4)==0x0500)&&!side_root[0x2f7])||
      (h(side_root+0x2f4)==0x0a00&&side_root[0x2f7]==1));
  if(side_root&&!bank&&v->requested_program==0xb8&&program==0xb8&&
-    ((side_arena&&side_root[0x2f6]==3)||side_em0f_floor_cue)){
+    ((side_arena&&side_root[0x2f6]==3)||side_em0f_floor_cue||card_hold)){
   return w(p)==0x00b80000u&&w(p+4)==0x021c006fu&&w(p+8)==0x23cu&&
     w(p+12)==0x00100000u&&w(p+16)==0x003c003cu&&w(p+20)==0x005a0040u&&
     w(p+24)==0x0100ff00u&&w(p+28)==0x00030000u&&w(p+32)==0x00030005u&&
