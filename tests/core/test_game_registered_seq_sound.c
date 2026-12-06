@@ -169,9 +169,9 @@ static gh_actor_motion_status proof_sound(void *context,const gh_motion_sound_re
   current->sequence_pending=3;C(!gh_actor_motion_sequence_sound_proof(request,&proof));current->sequence_pending=4;
   C(gh_actor_motion_sequence_sound_proof(request,&proof));
   uint32_t legacy=0;unsigned legacy_owner=0;
-  /* Independent direct finite CORE requests need the real registered owner,
-   * not a claimed SEQ; copied or stale SEQ claims above remain rejected. */
-  C(!gh_se_voice_request_attached(b->voices,&legacy_owner,&legacy_owner,model,-1,0,0xae,0,0,recovery_probe,b->tables,NULL,NULL,&legacy)&&legacy&&!voice_record.plays);
+  /* This specialized AE cue still requires its authenticated SEQ producer;
+   * it is outside the supported direct finite descriptor domain. */
+  C(gh_se_voice_request_attached(b->voices,&legacy_owner,&legacy_owner,model,-1,0,0xae,0,0,recovery_probe,b->tables,NULL,NULL,&legacy)==GH_VOICE_UNSUPPORTED&&!legacy);
   C(!gh_se_voice_abort_attached_owner(b->voices,&legacy_owner));
   clock_t begin=clock();volatile unsigned passed=0;
   for(unsigned i=0;i<100000;i++)passed+=(unsigned)gh_actor_motion_sequence_sound_proof(request,&proof);
