@@ -46,7 +46,8 @@ static int registered_charge_take(gh_enemy_actor *receiver,gh_enemy_actor *sende
  uint8_t *p=receiver->entry.object.view.bytes,*q=sender->entry.object.view.bytes;
  gh_title_player_view forged=sender->entry.object.view;
  unsigned passes=0,rejected=0;
- for(unsigned trial=0;trial<13;++trial){
+ for(unsigned trial=0;trial<14;++trial){
+  receiver->entry.request.appearance=0;p[0x1650]=0;
   work->room=0x102;receiver->entry.request.entry_number=16;sender->entry.request.entry_number=2;
   sh(p+0x640,16);sh(q+0x640,2);
   receiver->entry.b.init=init;receiver->entry.b.work=work;
@@ -101,13 +102,17 @@ static int registered_charge_take(gh_enemy_actor *receiver,gh_enemy_actor *sende
   if(trial==10)put(p+0x16d0,0x04a00002);
   if(trial==11)put(p+0x16d4,0x08000040);
   if(trial==12)put(p+0x2f4,0x00011601);
+  if(trial==13){
+   receiver->entry.request.appearance=5;p[0x1650]=5;
+   put(p+0x2f4,0x00010500);put(p+0x16d0,0x04200402);
+  }
   gh_game_mt_seed_0030f2b0(&init->random,123);
   const gh_game_mt before=init->random;
   gh_game_mt expected=before;uint32_t draw=0;
   C(!gh_game_mt_next_0030f348(&expected,&draw));
   gh_enemy202_hit_call call={0};
   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,receiver,&player.view,1,&pc);
-  if(!trial||(trial>=5&&trial<=7)){
+  if(!trial||(trial>=5&&trial<=7)||trial==13){
    C(!status&&call.phase==5&&call.reacted&&call.effect==0x2f&&
      p[0x54a]==(trial>=6?39:33)&&word(p+0x17ac)==(trial>=6?59u:53u)&&word(p+0x17a4)==20&&
      word(p+0x17a8)==20&&word(p+0x17b4)==20&&
@@ -127,7 +132,8 @@ static int registered_charge_take(gh_enemy_actor *receiver,gh_enemy_actor *sende
  pools->objects[1].owner=&sender->entry;sender->entry.published=1;
  work->room=0x102;receiver->entry.request.entry_number=16;sender->entry.request.entry_number=2;
  sh(p+0x640,16);sh(q+0x640,2);
- printf("PASS R102 registered charge Take2F: %u HP53->33/original01:03 and retry; %u source/retained-Take guards\n",passes,rejected);
+ receiver->entry.request.appearance=0;p[0x1650]=0;
+ printf("PASS registered charge Take2F: %u original damage/01:03 and retry paths; %u source/retained-Take/reaction guards\n",passes,rejected);
  return 0;
 }
 /* t3160 reverses t3159's direction: recoil EM00 publishes body2E to

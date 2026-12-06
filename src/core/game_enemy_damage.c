@@ -982,11 +982,12 @@ static int registered_r102_body_take(const gh_enemy_actor *enemy,uint16_t effect
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
     if(!entry->b.work||(effect==0x2e&&entry->b.work->room!=0x102)||entry->request.object_kind!=0x202||
        entry->request.dependency_kind!=0x200||(effect==0x2e&&entry->request.entry_number!=16)||
-       entry->request.appearance||entry->request.dependency_flags||!enemy->hitareas.created[0]||
+       (effect==0x2e&&entry->request.appearance)||entry->request.dependency_flags||!enemy->hitareas.created[0]||
        !body->bytes||body->size<0x64||body->group!=2||body->fallback||body->state!=entry->b.init||
        half(body->bytes+0x46)!=effect||word(body->bytes+0x4c)!=(effect==0x2f?20u:10u)||
        word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return 0;
-    if(!entry->object.view.bytes||entry->object.view.size<=0x1650||entry->object.view.bytes[0x1650])return 0;
+    if(!entry->object.view.bytes||entry->object.view.size<=0x1650||
+       (effect==0x2e&&entry->object.view.bytes[0x1650]))return 0;
     gh_title_player_view *target=NULL;
     const gh_title_player_view *source=NULL;
     if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
