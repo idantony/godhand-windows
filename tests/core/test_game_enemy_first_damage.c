@@ -4681,9 +4681,7 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
    }
    if(test>=4){CHECK(status&&!call.phase&&!cue.attempts&&!memcmp(&before,&init->random,sizeof(before)));continue;}
    if(test==2){
-    CHECK(status&&pc==0x2cba48&&call.counter.phase==1&&
-      call.counter.sound.model==cue.model&&call.counter.sound.actor==cue.actor&&
-      cue.attempts==1&&word(e+0x2f4)==0x01006900&&
+    CHECK(status&&pc==0x2cba48&&call.phase==33&&cue.attempts==1&&word(e+0x2f4)==0x01006900&&
       death_half(e+0x54a)==before_hp&&word(e+0x173c)>=0x41f00000&&word(e+0x173c)<0x42080000&&
       word(e+0x17c4)==1&&death_half(e+0x17c8)==0x2468&&e[0x17bf]==100&&
       !memcmp(&states[4],&init->random,sizeof(before)));
@@ -5597,7 +5595,9 @@ static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_pla
      death_half(e+0x54a)==40-power&&!memcmp(&expected,&init->random,sizeof(expected)));}
    else{
     CHECK(!gh_game_mt_next_0030f348(&expected,&draw[3]));
-    CHECK(status&&pc==0x2cba48&&call.phase==33&&cue.attempts==1&&word(e+0x2f4)==0x01006900&&
+    CHECK(status&&pc==0x2cba48&&call.counter.phase==1&&
+      call.counter.sound.model==cue.model&&call.counter.sound.actor==cue.actor&&
+      cue.attempts==1&&word(e+0x2f4)==0x01006900&&
       death_half(e+0x54a)==40&&word(e+0x173c)>=0x42200000u&&word(e+0x173c)<0x42300000u&&
       !memcmp(&expected,&init->random,sizeof(expected)));
     const uint32_t timer=word(e+0x173c);memcpy(e+0x54a,&(uint16_t){39},2);
