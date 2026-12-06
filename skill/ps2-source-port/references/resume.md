@@ -34,6 +34,15 @@ to10/277HP/frontier0 at cap, and R1023160 records to the reverse collision.
 Three cards remain unchanged per saved route,13/27 sound waits match and
 all four hosts clean up. This does not add a new GPU gameplay run.
 
+After public47e3bb8, local production3629090 integrates original canonical
+mirrored idle/turn/chase and ordinary5/6/9 movement calls. Its five affected
+native checks pass, and the same frozen CPU reproduces all14452 R101 inputs
+and states, Gene73/carrier219/zero keys, next21FD50. Three cards,27 sound
+waits and cleanup verify in
+`movement-call-integration-3629090-dec06/integration-acceptance.json`.
+Tool-only342af2b adds a native2A8578 call inventory to frontier-evidence.
+Actual current source has74 calls and34 review candidates, not34 proven bugs.
+
 **Hold older R101 retreat-tail acceptance.** Independent review found that
 `7fcb825` incorrectly sends runtime227 from CHOOSE directly to RESET.
 Local ELF table4363AC leads215330 ->215374 ->31CFE0; pinned725 C agrees that
@@ -64,13 +73,14 @@ ordinary root initialization; only start5 uses the seek path.
   ownership remains its separately verified family. Do not widen it to MD1.
 - `r101_keycard`: corrected retreat baseline, then canonical original
   idle/chase/movement variants. Do not extend a baseline with known wrong AI.
-- `ordinary_lifecycle`: full native verification is complete. Audit repeated
-  raw-t1/release mistakes with a bounded existing-motion-call inventory tool;
-  candidates require original-caller confirmation, never a blanket C1 edit.
-  No GPU slot is currently reserved.
+- `ordinary_lifecycle`: the bounded motion-call inventory is complete with37
+  tool regressions. It now owns the original215D40 C1 compatibility and real
+  registered-resource/CPU proof. Candidates require original-caller
+  confirmation, never a blanket C1 edit. No GPU slot is currently reserved.
 - Dedicated God Hand chat `01a2331b-4639-7922-a8c9-1c0956a8a573`: R102
-  other-enemy contacts at3159/3160, separate from PL00 and OM303 paths.
-  It owns the current reverse EM00 ->EM0A body collision.
+  reverse collision delivery and3166 original wall-recoil2508D8. Its6cc2d60
+  is a seven-commit continuation ofb9104e0, not77dca7c; obtain the minimal
+  net five-file delivery before picking. Do not duplicate shared ancestors.
 - Root: integration, real diagnostics acceptance, ordinary/CPU receipts,
   whole-source verification, skill and meaningful public milestones.
 
