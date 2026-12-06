@@ -15,9 +15,9 @@ typedef void (*gh_native_enemy_observer)(void *,const gh_native_enemy_observatio
 typedef struct {
  uint64_t room_epoch,resource_size,resource_extent;
  uint32_t handle,actor_known,typed,md_occurrence,request_flags,request_dependency;
- uint32_t home16c4,drop560,behavior16d0,status16d4,seq3ac;
+ uint32_t home16c4,drop560,behavior16d0,status16d4;
  uint32_t timer173c,timer1740,timer17cc,raw1644;
- uint16_t manager53e;
+ uint16_t manager53e,seq3ac;
  uint8_t appearance,request_appearance,extent_known,selectors[11];
 } gh_native_enemy_context;
 typedef void (*gh_native_enemy_context_observer)(void *,const gh_native_enemy_context *);

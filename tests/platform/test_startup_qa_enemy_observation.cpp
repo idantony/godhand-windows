@@ -1,6 +1,7 @@
 #define GH_NATIVE_STARTUP_QA 1
 #include "../../src/platform/startup_qa_enemy_observation.h"
 #include "../../src/platform/native_enemy_observation_trace.h"
+#include "../../src/platform/startup_qa_enemy_context.h"
 #include <cassert>
 #include <string>
 static bool empty=false;
@@ -23,6 +24,16 @@ extern "C" gh_host_error gh_startup_host_observe_enemy_context(gh_startup_host *
  return GH_HOST_OK;
 }
 int main(){
+    unsigned char short_c4[0x17c4]={},short_cf[0x17cf]={},exact_d0[0x17d0]={};
+    gh_native_enemy_context boundary={};boundary.actor_known=1;boundary.timer17cc=0xdeadbeef;
+    assert(!gh_startup_qa_read_enemy_context(&boundary,short_c4,sizeof(short_c4))&&!boundary.actor_known&&boundary.timer17cc==0xdeadbeef);
+    boundary.actor_known=1;
+    assert(!gh_startup_qa_read_enemy_context(&boundary,short_cf,sizeof(short_cf))&&!boundary.actor_known&&boundary.timer17cc==0xdeadbeef);
+    const uint32_t timer=0x89abcdef;std::memcpy(exact_d0+0x17cc,&timer,4);
+    exact_d0[0x3ac]=0x34;exact_d0[0x3ad]=0x12;exact_d0[0x3ae]=0xa5;exact_d0[0x3af]=0x5a;
+    assert(gh_startup_qa_read_enemy_context(&boundary,exact_d0,sizeof(exact_d0))&&boundary.actor_known&&boundary.timer17cc==timer&&boundary.seq3ac==0x1234);
+    assert(!gh_startup_qa_read_enemy_context(&boundary,nullptr,sizeof(exact_d0))&&!boundary.actor_known);
+
     QAEnemyObservation disabled;assert(!disabled.contains(1));
     uint64_t number=0;assert(!QAEnemyObservation::number("-1",number));
     assert(!QAEnemyObservation::number("0",number));

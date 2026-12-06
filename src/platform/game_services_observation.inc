@@ -1,4 +1,7 @@
 #ifdef GH_NATIVE_STARTUP_QA
+#include "startup_qa_enemy_context.h"
+#endif
+#ifdef GH_NATIVE_STARTUP_QA
 uint64_t gh_game_services_qa_r102_room_epoch(const gh_game_services *s)
 {
  if(!s||!s->b.work||s->b.work->room!=0x102||!s->observation_room_epoch||
@@ -59,15 +62,7 @@ gh_game_services_status gh_game_services_observe_enemy_context(gh_game_services*
   if(gh_enemy_ems_live_at(s->enemies,b->handle,&live)||!live.actor||live.actor!=b->object)continue;
   const gh_title_player_view*v=&live.actor->view;
   gh_native_enemy_context r={.room_epoch=*epoch,.handle=b->handle};
-  if(!v->bytes||v->size<0x17c4){emit(context,&r);continue;}
-  r.actor_known=1;const uint8_t*p=v->bytes;
-  r.appearance=p[0x1650];
-  memcpy(&r.home16c4,p+0x16c4,4);memcpy(&r.drop560,p+0x560,4);
-  memcpy(&r.behavior16d0,p+0x16d0,4);memcpy(&r.status16d4,p+0x16d4,4);
-  memcpy(&r.seq3ac,p+0x3ac,4);memcpy(r.selectors,p+0x17b9,11);
-  memcpy(&r.timer173c,p+0x173c,4);memcpy(&r.timer1740,p+0x1740,4);
-  memcpy(&r.timer17cc,p+0x17cc,4);memcpy(&r.raw1644,p+0x1644,4);
-  memcpy(&r.manager53e,p+0x53e,2);
+  if(!gh_startup_qa_read_enemy_context(&r,v->bytes,v->size)){emit(context,&r);continue;}
   if(live.model&&gh_enemy_entry_model_is_registered(live.model)){
    const gh_enemy_entry*e=live.model->enemy_entry;r.typed=1;
    r.md_occurrence=e->initialize.model.occurrence;r.request_flags=e->request.flags;
