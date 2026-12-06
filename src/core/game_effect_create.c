@@ -1264,8 +1264,11 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
 {
  if(!request||request->bank!=0x58||request->selector!=-1)return GH_EFFECT_UNSUPPORTED;
  const int charge=registered_em0a_charge_request(model,request);
+ const int card=!request->mode&&(request->index==0x27||request->index==0x59)&&
+    gh_effect_registered_r101_em27_short_owner(model,request->actor)&&
+    w(request->actor->bytes+0x2f4)==0x01011d01u;
  if((!charge&&request->mode)||
-    (!charge&&!r200_attack_owner(model,request->actor,request->index)&&
+    (!charge&&!card&&!r200_attack_owner(model,request->actor,request->index)&&
      !(gh_effect_registered_em0a_sweep_owner(model,request->actor,request->index)&&
        w(request->actor->bytes+0x2f4)==0x00011500u)&&
      !(r100_slide_owner(model,request->actor,request->index)&&
@@ -2323,7 +2326,8 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  /* 58:27 uses the same attached type7/1A pose and lifetime as PL00 0:42. */
  const int16_t escape_room=em00_escape_effect_room(actor);
  if(actor==view->selector&&view->model&&
-    ((escape_room==0x100&&((w(actor->bytes+0x640)&0xffffu)!=31||
+    ((gh_effect_registered_r101_em27_short_owner(view->model,actor)&&
+       w(actor->bytes+0x2f4)==0x01011d01u)||(escape_room==0x100&&((w(actor->bytes+0x640)&0xffffu)!=31||
        (view->model->work&&view->model->work->room==0x100)))||(view->model->work&&
      (((escape_room==0x101||escape_room==0x102)&&view->model->work->room==escape_room)||
       (view->model->work->room==0x103&&em00_escape_effect_actor(actor)))))&&
