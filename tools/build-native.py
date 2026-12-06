@@ -256,6 +256,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     common = c_driver(compiler)
     modules = NATIVE_MODULES.copy()
     extra_tests = [
+        ("game-heat-gain", "tests/core/test_game_heat_gain.c", "none"),
         ("game-start", "tests/core/test_game_start.c", "both"),
         ("task-threads", "tests/platform/test_task_threads.c", "none"),
         ("peripheral-input", "tests/platform/test_peripheral_input.c", "iso"),

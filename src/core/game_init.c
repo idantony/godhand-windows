@@ -121,19 +121,39 @@ gh_init_status gh_game_heat_reset_002a9908(gh_game_init_state *s,const gh_boot_w
 gh_init_status gh_game_heat_gain_002a9978(gh_game_init_state *s,const gh_boot_work *work,
  gh_core_save_view save,float amount,uint32_t *frontier)
 {
+ /* Preserve the existing argument0, positive/sub-trigger API and its
+  * unsupported frontier. Full-trigger callers supply the real player below. */
  if(frontier)*frontier=0x2a9978;
- if(!s||!work||!save.bytes||save.size<0x20||!isfinite(amount)||amount<=0.0f)
+ if(!s||!work||!save.bytes||save.size<0x20||!isfinite(amount)||amount<=0.0f)return GH_INIT_ARGUMENT;
+ if(!s->heat[0x10]){
+  fenv_t saved;if(feholdexcept(&saved))return GH_INIT_BOUNDS;
+  if(fesetround(FE_TOWARDZERO)){(void)fesetenv(&saved);return GH_INIT_BOUNDS;}
+  const int easy=!(r32(save.bytes,0x14)&0x4000000u)&&!save.bytes[0x1f];
+  volatile float scaled=easy?amount*1.25f:amount;
+  const int full=scaled>=120.0f;
+  if(fesetenv(&saved))return GH_INIT_BOUNDS;
+  if(full)return GH_INIT_BOUNDS;
+ }
+ return gh_game_heat_gain_parameters_002a9978(s,work,save,0,amount,NULL,frontier);
+}
+
+gh_init_status gh_game_heat_gain_parameters_002a9978(gh_game_init_state *s,const gh_boot_work *work,
+ gh_core_save_view save,int force,float amount,const gh_title_player_view *player,uint32_t *frontier)
+{
+ if(frontier)*frontier=0x2a9978;
+ if(!s||!work||!isfinite(amount))
   return GH_INIT_ARGUMENT;
  uint8_t *heat=s->heat;
- if(heat[0x10]){
+ if(!force&&heat[0x10]&&amount>0.0f){
   if(frontier)*frontier=0;
   return GH_INIT_OK;
  }
- float maximum,current,peak;
+ if(!save.bytes||save.size<0x20)return GH_INIT_ARGUMENT;
+ float maximum,current,peak=0;
  memcpy(&maximum,heat,4);
  memcpy(&current,heat+4,4);
- memcpy(&peak,heat+8,4);
- if(!isfinite(maximum)||!isfinite(current)||!isfinite(peak))return GH_INIT_BOUNDS;
+ if(amount>0.0f)memcpy(&peak,heat+8,4);
+ if(!isfinite(maximum)||!isfinite(current)||(amount>0.0f&&!isfinite(peak)))return GH_INIT_BOUNDS;
  fenv_t saved;
  if(feholdexcept(&saved))return GH_INIT_BOUNDS;
  if(fesetround(FE_TOWARDZERO)){
@@ -142,23 +162,28 @@ gh_init_status gh_game_heat_gain_002a9978(gh_game_init_state *s,const gh_boot_wo
  }
  const int easy=!(r32(save.bytes,0x14)&0x4000000u)&&!save.bytes[0x1f];
  volatile float scaled=easy?amount*1.25f:amount;
- if(scaled>=120.0f){
+ const int event=scaled>=120.0f;
+ if(event&&(!player||!player->bytes||player->size<0x4f4)){
   (void)fesetenv(&saved);
-  return GH_INIT_BOUNDS;
+  if(frontier)*frontier=0x2a9a18;
+  return GH_INIT_LINKS;
  }
  if(work->room==0x801)scaled=scaled*1.25f;
  volatile float sum=current+scaled;
  const float next=maximum<sum?maximum:sum;
  volatile float delta=next-current;
- volatile float peak_sum=peak+delta;
- const float next_peak=maximum<peak_sum?maximum:peak_sum;
+ volatile float peak_sum=scaled>0.0f?peak+delta:peak;
+ const float next_peak=scaled>0.0f&&maximum<peak_sum?maximum:peak_sum;
  volatile float ratio=maximum!=0.0f?next/maximum:0.0f;
  if(fesetenv(&saved)||!isfinite(ratio)){
   if(frontier)*frontier=0x2a9c98;
   return GH_INIT_BOUNDS;
  }
+ /* Original2A9A18 event precedes the gauge stores; all native dependency
+  * and finite arithmetic checks above are complete before this commit. */
+ if(event)w32(player->bytes,0x4f0,r32(player->bytes,0x4f0)|0x01000000u);
  memcpy(heat+4,&next,4);
- memcpy(heat+8,&next_peak,4);
+ if(scaled>0.0f)memcpy(heat+8,&next_peak,4);
  w32(heat,0x14,ratio<0.5f?0u:ratio<=0.75f?1u:2u);
  if(frontier)*frontier=0;
  return GH_INIT_OK;
