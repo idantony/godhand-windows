@@ -2619,7 +2619,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int ordinary_counter_retake=((opening_square_contact&&opening_move==0x01016900u)||
         (rank==1&&(registered_default_counter_owner(enemy,body,player)||
             (canonical_triangle&&isfinite(number(p+0x173c))&&number(p+0x173c)<=0))))&&
-        p[0x17bd]==1&&(word(p+0x16d0)&~0x20000000u)==0x04202402u&&
+        /* 20AF18 reads2000; auxiliary pose bits such as0200 do not select
+         * this parent. Keep the unimplemented special reaction arms out. */
+        p[0x17bd]==1&&(word(p+0x16d0)&0x2000u)&&!(word(p+0x16d0)&0x804020u)&&
         word(p+0x16d4)==0x08000000u&&p[0x17bc]==1&&!body->state->heat[0x10]&&
         !word(player->bytes+0x5fc);
     const int ordinary_punch = room_unarmed_punch(enemy,p,effect)||registered_em00_square_owner(enemy,p,effect);
