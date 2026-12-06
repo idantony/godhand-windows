@@ -78,8 +78,9 @@ static void qa_stamp8_take(const char *where,const gh_enemy_actor *enemy,const u
     unsigned ordinary_punch,unsigned opening_pair,unsigned triangle)
 {
     const unsigned effect=half(body->bytes+0x46),hp=half(p+0x54a),dependency=word(p+0x564),flags=half(p+0x3ac);
-            if(enemy->entry.b.work&&enemy->entry.b.work->room==0x100&&half(p+0x640)==8)
-                fprintf(stderr,"QA_R100_STAMP8_TAKE_PHASE0 {\"where\":\"%s\",\"work_clock\":%u,\"rank\":%u,\"phase\":%u,"
+            if(enemy->entry.b.work&&enemy->entry.b.work->room==0x100&&
+               (half(p+0x640)==8||half(p+0x640)==10||half(p+0x640)==11))
+                fprintf(stderr,"%s {\"where\":\"%s\",\"work_clock\":%u,\"rank\":%u,\"phase\":%u,"
                     "\"effect\":%u,\"power\":%u,\"bank\":%u,\"program\":%u,\"take_flags\":%u,"
                     "\"source_is_player\":%u,\"source_kind\":%u,\"source_vtable\":%u,\"source_size\":%zu,"
                     "\"player_state\":%u,\"player_skill\":%u,\"player_raw_vtable\":%u,\"player_boost\":%u,"
@@ -92,6 +93,7 @@ static void qa_stamp8_take(const char *where,const gh_enemy_actor *enemy,const u
                     "\"saved_hp\":%u,\"resistance_bits\":%u,\"face_bits\":%u,\"take_timer\":%u,"
                     "\"hit_probe_selector\":%u,\"ordinary_punch\":%u,\"opening_pair\":%u,\"triangle\":%u,"
                     "\"rng_index\":%u,\"rng_block\":%u}\n",
+                    half(p+0x640)==8?"QA_R100_STAMP8_TAKE_PHASE0":half(p+0x640)==10?"QA_R100_STAMP10_TAKE_PHASE0":"QA_R100_STAMP11_TAKE_PHASE0",
                     where,word((const uint8_t*)enemy->entry.b.work+0x210),rank,phase,effect,word(body->bytes+0x4c),
                     word(body->bytes+0x40),half(body->bytes+0x44),word(body->bytes+0x60),source==player,
                     half(player->bytes+0x2fe),source?source->original_vtable214:0,source?source->size:0,
@@ -103,6 +105,34 @@ static void qa_stamp8_take(const char *where,const gh_enemy_actor *enemy,const u
                     body->state->heat[0x10],word(p+0x16e8),word(p+0x16ec),p[0x17b9],p[0x17ba],p[0x17bb],p[0x17bc],p[0x17bd],p[0x17bf],p[0x17c1],
                     word(p+0x17ac),word(p+0x17cc),word(p+0x760),half(p+0x17ca),hit_probe_selector,ordinary_punch,
                     opening_pair,triangle,enemy->entry.b.init->random.index,enemy->entry.b.init->random.words[0]);
+    if(enemy->entry.b.work&&enemy->entry.b.work->room==0x100&&(half(p+0x640)==10||half(p+0x640)==11)){
+        const gh_enemy_entry *entry=&enemy->entry;
+        const gh_actor_model *model=&entry->initialize.model.model;
+        const gh_actor_motion *motion=&enemy->motion.motion;
+        const gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
+        gh_object_view held={0};gh_bundle_entry md={0};
+        const int held_ok=holder&&!gh_game_objects_find(holder,entry->request.object_kind,&held);
+        const int md_ok=entry->resource.bytes&&entry->resource.file_extent_known&&
+            entry->resource.file_extent<=entry->resource.size&&
+            !gh_enemy_bundle_find(entry->resource.bytes,entry->resource.file_extent,"MD",entry->initialize.model.occurrence,&md);
+        fprintf(stderr,"%s {\"work_clock\":%u,\"handle\":%u,\"published\":%u,"
+            "\"registered_model\":%u,\"default_counter_model\":%u,\"model_resource_same\":%u,"
+            "\"model_root_same\":%u,\"model_work_same\":%u,\"motion_model_same\":%u,\"model_motion_owner_same\":%u,"
+            "\"motion_resource_same\":%u,\"extent\":%zu,\"binding_bytes\":%zu,\"motion_size\":%zu,"
+            "\"holder_same\":%u,\"holder_extent_same\":%u,\"occurrence\":%u,\"md_script_same\":%u,"
+            "\"body_group\":%u,\"body_index\":%u,\"body_serial\":%u,\"body_generation_same\":%u,"
+            "\"request_flags\":%u,\"dependency_flags\":%u,\"request_appearance\":%u}\n",
+            half(p+0x640)==10?"QA_R100_STAMP10_TAKE_OWNER":"QA_R100_STAMP11_TAKE_OWNER",
+            word((const uint8_t *)entry->b.work+0x210),entry->handle,entry->published,
+            gh_enemy_entry_model_is_registered(model),gh_enemy_entry_model_is_default_counter(model),
+            entry->initialize.model.resource==entry->resource.bytes,model->root.bytes==p,model->work==entry->b.work,
+            motion->b.model==model,model->motion_owner==motion,motion->b.resource==entry->resource.bytes,
+            entry->resource.file_extent,motion->b.resource_bytes,motion->motion.size,
+            held_ok&&held.bytes==entry->resource.bytes,held_ok&&held.file_extent_known&&held.file_extent==entry->resource.file_extent,
+            entry->initialize.model.occurrence,md_ok&&md.bytes==model->script.bytes&&md.size==model->script.size,
+            body->group,body->index,body->serial,body->generation==entry->b.init->hitarea_generation,
+            entry->request.flags,entry->request.dependency_flags,entry->request.appearance);
+    }
 }
 #endif
 
@@ -234,11 +264,37 @@ static int r101_side_arena_punch(const gh_enemy_actor *enemy,const uint8_t *acto
          (dependency==0x20f&&(stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23)));
 }
 
+/* The original EM00 probes consume the published Give, not room or later
+ * player skill. Authenticate this unarmed selector profile through its owner. */
+static int registered_em00_square(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+{
+ if(effect!=7||!enemy||enemy->entry.object.view.bytes!=actor||enemy->entry.object.view.size<=0x17bd||
+    !ordinary_square_sequence(actor))return 0;
+ const gh_enemy_entry *entry=&enemy->entry;const gh_actor_model *model=&entry->initialize.model.model;
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
+ if(!gh_enemy_entry_model_is_default_counter(model)||model->root.bytes!=actor||
+    entry->request.dependency_kind!=0x200||entry->request.dependency_flags||word(actor+0x564)!=0x200||
+    word(actor+0x214)!=entry->object.view.original_vtable214||
+    enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||
+    enemy->motion.motion.b.resource_bytes!=entry->resource.file_extent||word(actor+0x6ec)||
+    gh_enemy_timers_held_weapon(&enemy->timers)||gh_enemy_timers_room_weapon(&enemy->timers)||
+    actor[0x17b9]!=1||actor[0x17ba]!=1||actor[0x17bb]!=1||actor[0x17bc]!=1||actor[0x17bd]!=1||
+    !enemy->hitareas.created[0]||body->fallback||body->group!=2||body->state!=entry->b.init||
+    !body->bytes||body->size<0x64||gh_hitarea_object_actor(body,&owner)||owner!=&entry->object.view||
+    gh_hitarea_object_last_hit_actor(body,&source)||!source||source->size<0x1684||
+    source->original_vtable214!=0x41d220||word(source->bytes+0x214)!=0x41d220||half(source->bytes+0x2fe)!=0x100||
+    body->state->heat[0x10]||word(source->bytes+0x5fc)||
+    half(body->bytes+0x46)!=7||word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
+ const uint32_t power=word(body->bytes+0x4c);const unsigned program=half(body->bytes+0x44);
+ return ((power==3||power==4)&&program==100)||(power==6&&program==10);
+}
+
 static int room_unarmed_punch(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect)
 {
     const uint32_t dependency=word(actor+0x564);
     return effect==7&&enemy->entry.b.work&&
-        ((dependency==0x200&&enemy->entry.b.work->room==0x102)||r103_arena_punch_target(enemy,dependency)||
+        (registered_em00_square(enemy,actor,effect)||(dependency==0x200&&enemy->entry.b.work->room==0x102)||r103_arena_punch_target(enemy,dependency)||
          r101_side_arena_punch(enemy,actor,effect)||r103_boss_player_strike_target(enemy,actor));
 }
 
@@ -2244,8 +2300,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20AF18/B02C/B05C do not read packed state or authored flag20000000.
      * The registered owner and retained Take select the same counter window. */
     const int ordinary_counter_retake=((opening_square_contact&&opening_move==0x01016900u)||
-        (rank==1&&registered_default_counter_owner(enemy,body,player)&&
-         (word(player->bytes+0x2f4)==0x00000b00u||word(player->bytes+0x2f4)==0x00010b00u)))&&
+        (rank==1&&registered_default_counter_owner(enemy,body,player)))&&
         p[0x17bd]==1&&(word(p+0x16d0)&~0x20000000u)==0x04202402u&&
         word(p+0x16d4)==0x08000000u&&p[0x17bc]==1&&!body->state->heat[0x10]&&
         !word(player->bytes+0x5fc);

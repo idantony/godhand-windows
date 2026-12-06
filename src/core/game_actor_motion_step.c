@@ -60,31 +60,31 @@ static int west_stamp8_square_sample(const gh_actor_motion *s)
     clip.frames==s->motion.frames&&clip.count==s->motion.count&&
     !gh_enemy_bundle_find(data,n,"MD",0,&md)&&m->script.bytes==md.bytes&&m->script.size==md.size;
 }
-/* Original24CCCC sets bit8 on the registered EM03 frontal hurt pair.
+/* Original24CCCC sets bit8 on the registered EM00/EM03 frontal hurt pairs.
  * Reuse the complete sampler only for the owner's actual nonloop MTB/SEQ/MD1. */
-static int registered_em03_square_sample(const gh_actor_motion *s)
+static int registered_default_square_sample(const gh_actor_motion *s)
 {
  const gh_actor_model *m=s->b.model;
  if(!gh_enemy_entry_model_is_default_counter(m))return 0;
  const gh_enemy_entry *entry=m->enemy_entry;const uint8_t *p=m->root.bytes,*data=s->b.resource;
  const size_t n=s->b.resource_bytes,extent=entry->resource.file_extent;
- const uint32_t power=rd(p+0x17b4);
+ const uint32_t power=rd(p+0x17b4),dependency=entry->request.dependency_kind;
  const int rear=rd(p+0x2f4)==0x00030001u;
- if(entry->request.dependency_kind!=0x203||entry->request.dependency_flags||
-    m->work!=s->b.work||data!=entry->resource.bytes||extent<0x784||n<extent||
-    rd(p+0x6ec)||p[0x17b9]||p[0x17ba]!=1||
+ if((dependency!=0x200&&dependency!=0x203)||entry->request.dependency_flags||
+    m->work!=s->b.work||data!=entry->resource.bytes||extent<(dependency==0x200?0x2e0u:0x784u)||n<extent||
+    rd(p+0x6ec)||p[0x17b9]!=(dependency==0x200?1:0)||p[0x17ba]!=1||
     p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1||(!rear&&rd(p+0x2f4)!=0x00010001)||
     !half(p+0x54a)||half(p+0x54a)>=0x8000||(power!=3&&power!=4&&power!=6)||p[0x17c3]||
     s->flags!=(rear?0x40u:0u)||(rear?(s->start_frame_bits&&s->start_frame_bits!=0x41200000u):s->start_frame_bits)||s->blend_frames!=2||!s->sequence_valid||
     s->motion.bytes!=data||s->motion.size!=n||s->motion.flags)return 0;
  size_t row=SIZE_MAX;
- for(size_t at=rear?0x540:0x774;at<=(rear?0x540:0x77c);at+=8)
+ for(size_t at=rear?0x540:dependency==0x200?0x2d0:0x774;at<=(rear?0x540:dependency==0x200?0x2d8:0x77c);at+=8)
   if(s->motion.offset==rd(data+at)&&s->sequence_offset==rd(data+at+4)){row=at;break;}
  if(row==SIZE_MAX)return 0;
  gh_motion_view clip;gh_bundle_entry md;
  return !gh_motion_open_mtb3(data,extent,s->motion.offset,&clip)&&!clip.flags&&
     clip.frames==s->motion.frames&&clip.count==s->motion.count&&
-    !gh_enemy_bundle_find(data,extent,"MD",1,&md)&&m->script.bytes==md.bytes&&m->script.size==md.size;
+    !gh_enemy_bundle_find(data,extent,"MD",dependency==0x200?0:1,&md)&&m->script.bytes==md.bytes&&m->script.size==md.size;
 }
 /* 11C348 sets bit8 after lethal damage while continuing the SAME borrowed
  * row520. Validate registry identity before touching a possibly retired owner. */
@@ -214,7 +214,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(model->root.size>=0x642&&dependency==0x200&&half(p+0x640)==8&&
     model->work&&(uint16_t)model->work->room==0x100&&p[0x2f4]==2&&p[0x2f5]==3)
   return 0x48u;
- if(west_leap_sample(s)||west_stamp8_square_sample(s)||registered_em03_square_sample(s))return 0x48u;
+ if(west_leap_sample(s)||west_stamp8_square_sample(s)||registered_default_square_sample(s))return 0x48u;
  if(p[0x2f5])return 0x40u;
  const int stamp19=model->root.size>=0x642&&dependency==0x203&&half(p+0x640)==19&&
     model->work&&(uint16_t)model->work->room==0x100;

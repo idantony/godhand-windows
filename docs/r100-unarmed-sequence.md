@@ -122,3 +122,31 @@ match. Gene dies from an original attack at17,392; stamp11 retains57 HP and
 the doors remain closed. This establishes this source continuation, not a
 completed R100 exit route. Subsequent control variants retain separate input
 provenance and cannot be used as source-parity replays.
+
+A separate controller variant shifts the second lateral evade eight Move
+updates later. Its first changed Move is15210; all14,575 earlier observations
+match. It avoids the original grab and keeps Gene at10 HP through the new
+EM00 contact at17,156. The real Give7 carries power4/CORE0:100/flags3 even
+though the player's later skill is10. The EM00 is a canonical kind202/dep200
+owner, appearance5/home1, resource extent4,681,920, registered MD occurrence0
+and selectors1/1/1/1/1. No stamp or room is added as a new eligibility rule.
+
+The ordinary unboosted EM00 service authenticates this retained ledger and
+canonical resource, keeping the existing ordinary SEQ branch mask. It now
+reuses the default01/00 hurt lifecycle: actual2D0/2D8 motion/SEQ and MD0,
+while EM03 retains774/77C and MD1. Native tests cover all three published
+producer pairs, varied rooms/home/appearance, forged identity/payload rejection
+before HP/MT, and real bind/voice suspension/full MD sampling. Existing
+rank2 callers that only differed by room/home/later player phase now reach
+their retained later counter boundary rather than being rejected as owners.
+The rank1 ordinary expectation is the original01/00 reaction, not an early
+rejection. Amplified/SEQ100 entry work remains a separate source change.
+
+This variant reaches17,193: EM00 HP74 ->70 at17,156; the EM03's later
+counter re-Take consumes the retained Give7/power6/CORE10 after the player
+already selected a lateral dodge. Original B05C does not read that later
+player pose. The existing positive-timer counter service refunds45 ->51,
+retains its timer, and completes its cue/reset once. Gene is hit by the
+EM00's original Give37/power20 at17,191 and remains alive at1 HP. The next
+frontier20B394 is an OM303 environment Give2E/power0 against the live counter;
+this source continuation and its counter geometry still require validation.
