@@ -1471,6 +1471,7 @@ static int r101_em03_stamp0(unsigned room,const uint8_t *p)
  * effect table is a valid original producer too. No live AI state, variant,
  * stamp list, or mutable Move row cursor substitutes for this resource input. */
 static int registered_released_formation_owner(const gh_enemy202_move *,const uint8_t *);
+static int registered_linked_turn_effect(const gh_enemy202_move *,const uint8_t *,const uint8_t **);
 static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **effect_record)
 {
     *effect_record=NULL;
@@ -1818,7 +1819,9 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const uint8_t *opening_record=p+0x3b0;
     const int opening_pair=opening_owner&&half(p+0x3ae)==1&&opening_record[0]==0x58&&
         opening_record[1]==2&&word(opening_record+4)==UINT32_MAX&&!opening_record[8]&&opening_record[9]==1;
-    const int formation_pair=s->pending_ai_pc==0x230f20&&(r100_at2_formation(work,p)||opening_pair);
+    const uint8_t *linked_record=NULL;
+    const int linked_effect=registered_linked_turn_effect(s,p,&linked_record);
+    const int formation_pair=s->pending_ai_pc==0x230f20&&(r100_at2_formation(work,p)||opening_pair||linked_effect);
     const int recoil_landing=s->pending_ai_pc==0x24f638&&p[0x2f6]==3&&!p[0x2f7]&&
         word(p+0x17b4)==80&&gh_enemy203_is_r104_entry(&s->runtime.entry->request,work->room);
     const int r200_melee=work->room==0x200&&dependency==0x21a&&!half(p+0x640)&&
@@ -1951,7 +1954,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     for(;s->death_effect_cursor<count;s->death_effect_cursor++){
         const uint8_t *entry=p+0x3b0+s->death_effect_cursor*12;
         const uint8_t flags=entry[9];
-        const uint8_t *source=registered_sequence?registered_sequence_record:slide_record;
+        const uint8_t *source=registered_sequence?registered_sequence_record:linked_effect?linked_record:slide_record;
         if(charge_records){
             const unsigned index=s->death_effect_cursor;
             source=charge_records+index*12;
@@ -10590,6 +10593,25 @@ static int registered_linked_motion_owner(const gh_enemy202_move *s,const uint8_
         resource->kind==entry->request.object_kind&&resource->file_extent_known&&
         resource->file_extent>=row_end&&resource->file_extent<=resource->size&&
         motion->b.resource_bytes==resource->file_extent;
+}
+
+static int registered_linked_turn_effect(const gh_enemy202_move *s,const uint8_t *p,const uint8_t **record)
+{
+    *record=NULL;
+    if(!s->enemy||s->pending_ai_pc!=0x230f20||!registered_linked_motion_owner(s,p,0x1c0))return 0;
+    const gh_object_view *resource=&s->enemy->entry.resource;
+    const gh_actor_motion *motion=&s->enemy->motion.motion;
+    const size_t sequence=word(resource->bytes+0x1bc);
+    if(!motion->bound||!motion->complete||!motion->sequence_valid||
+       motion->motion.offset!=word(resource->bytes+0x1b8)||motion->sequence_offset!=sequence||
+       sequence>resource->file_extent||resource->file_extent-sequence<0x20)return 0;
+    const uint8_t *seq=resource->bytes+sequence;
+    const size_t offset=half(seq+0x14);
+    if(memcmp(seq,"SEQ\0",4)||seq[0x1c]!=1||half(seq+0x16)!=1||
+       offset>resource->file_extent-sequence||resource->file_extent-sequence-offset<12)return 0;
+    const uint8_t *source=seq+offset;
+    if(word(source)!=UINT32_MAX||source[7]!=0x58||source[8]!=2||source[9]||source[10]!=1)return 0;
+    *record=source;return 1;
 }
 
 /* Matched cEm00_stepTurnToLinkedObject: ordinary dependencies use 1B8/1BC.
