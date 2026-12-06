@@ -2,6 +2,14 @@
 
 The device replay and capture exporter share `tools/qa_draw_skip.py`. They continue to require exact omitted ticks, actual monotonic Present ordinals/scene serials, an actual resumed boundary, actual terminal Present, and hash-linked consecutive captured scenes. Ordinary game execution and drawing are unchanged.
 
+Before choosing intervals, use `tools/plan-draw-skip.py --reference VERIFIED_CPU_CASE
+--range 800 END_EXCLUSIVE --output FRESH.json`. It authenticates the sealed CPU
+trace, retains every non-gameplay/menu sample and16 surrounding drawn ticks,
+then runs the existing interval/gameplay validators. It emits explicit
+`--skip-draw-intervals` arguments; it never launches a device or certifies drawing.
+Missing/partial states, too many intervals and short warmup remain errors. This
+avoids guessing the end of a memory-card window from a separate cadence option.
+
 A resumed tail may contain an isolated completed update without a new published scene. This is distinct from omitting a published frame. It is accepted only with all of the following independent observations:
 
 * Actual QA_DRAW_PRESENT records immediately before and after the one missing tick; consecutive or boundary gaps remain rejected.
