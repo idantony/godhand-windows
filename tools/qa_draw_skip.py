@@ -1,6 +1,25 @@
 """QA-only draw omission plan/evidence; no simulated presentation or media readiness."""
 import json
 
+def intervals(plan):
+    return [tuple(plan)] if type(plan[0]) is int else [tuple(pair) for pair in plan]
+
+
+def validate_many(values, cap, *, measured, first_tick, capture):
+    if not 1 <= len(values) <= 8:
+        raise ValueError('require one to eight draw skip intervals')
+    pairs = []
+    for value in values:
+        parts = value.split(':')
+        if len(parts) != 2 or any(not part.isascii() or not part.isdecimal() for part in parts):
+            raise ValueError('draw intervals require decimal FIRST:END_EXCLUSIVE')
+        pair = tuple(map(int, parts))
+        validate(pair, cap, measured=measured, first_tick=first_tick, capture=capture)
+        if pairs and pair[0] < pairs[-1][1] + 32:
+            raise ValueError('sorted disjoint intervals require32 actual drawn ticks between')
+        pairs.append(pair)
+    return tuple(pairs)
+
 def validate(interval, cap, *, measured, first_tick, capture):
     if interval is None:
         return None
@@ -13,6 +32,10 @@ def validate(interval, cap, *, measured, first_tick, capture):
 
 def validate_gameplay_window(interval, states):
     """Check the device's game-state and title-room guards against the CPU trace."""
+    if type(interval[0]) is not int:
+        for pair in interval:
+            validate_gameplay_window(pair, states)
+        return
     first, end = interval
     for tick in range(first, end):
         row = states[tick][0]
@@ -78,6 +101,8 @@ def _prove_nonpublication(all_state, all_native, tick):
 
 
 def verify(lines, interval, cap, presented_count):
+    if type(interval[0]) is not int:
+        return verify_many(lines, interval, cap, presented_count)
     lines = list(lines)
     first, end = interval
     skipped, presented, totals = [], [], []
@@ -123,6 +148,56 @@ def verify(lines, interval, cap, presented_count):
     return result
 
 
+def verify_many(lines, plan, cap, presented_count):
+    """Audit omissions against independent successful-Present counters, including transitions."""
+    lines = list(lines)
+    skipped, actual, totals, native = [], [], [], {}
+    for line in lines:
+        for tag, target in [('QA_DRAW_SKIP ', skipped), ('QA_DRAW_PRESENT ', actual),
+                            ('QA_DRAW_SKIP_END ', totals)]:
+            if line.startswith(tag):
+                target.append(json.loads(line[len(tag):]))
+        if line.startswith('NATIVE_INPUT '):
+            row = json.loads(line[len('NATIVE_INPUT '):])
+            if row['tick'] in native:
+                raise ValueError('duplicate native Present counter witness')
+            native[row['tick']] = row
+    expected = [tick for first,end in plan for tick in range(first,end)]
+    if (len(totals) != 1 or totals[0] != dict(intervals=[list(p) for p in plan],
+            skipped=len(expected),presented=presented_count) or
+            [r['tick'] for r in skipped] != expected or len(actual) != presented_count or
+            not actual or actual[-1]['tick'] != cap):
+        raise ValueError('incomplete multiple-interval omission/presentation evidence')
+    for rows in (skipped,actual):
+        if ([r['ordinal'] for r in rows] != list(range(1,len(rows)+1)) or
+                any(a['tick'] >= b['tick'] or a['scene'] >= b['scene'] for a,b in zip(rows,rows[1:]))):
+            raise ValueError('nonmonotonic multiple-interval evidence')
+    by_tick = {r['tick']:r for r in actual}
+    if any(tick in by_tick for tick in expected):
+        raise ValueError('actual Present inside omitted interval')
+    details = []
+    for first,end in plan:
+        before = next((r for r in reversed(actual) if r['tick'] < first),None)
+        after = next((r for r in actual if r['tick'] >= end),None)
+        if not before or not after or any(r['last_presented_scene'] != before['scene']
+                for r in skipped if first <= r['tick'] < end):
+            raise ValueError('interval lacks actual boundaries or changed retained pixels')
+        details.append(dict(first=first,end_exclusive=end,last_before=before,first_after=after))
+    # Host records precede this tick's display. The following record contains
+    # the independently incremented successful Present count, even in state3.
+    for tick in range(plan[0][0],cap):
+        a,b = native.get(tick),native.get(tick+1)
+        if not a or not b or b['scene_presents']-a['scene_presents'] != int(tick in by_tick):
+            raise ValueError('actual Present counter disagrees with QA records')
+        if tick in by_tick and a['scene_serial'] != by_tick[tick]['scene']:
+            raise ValueError('actual Present has wrong published scene')
+    if native.get(cap,{}).get('scene_presents') != presented_count-1:
+        raise ValueError('terminal Present counter is incomplete')
+    return dict(intervals=details,skipped=len(expected),actually_presented=presented_count,
+                last_before=details[0]['last_before'],first_after=details[-1]['first_after'],
+                terminal=actual[-1],acceptance='Experimental omissions; full CPU input/state and actual tail captures independently checked')
+
+
 def verify_captures(lines, draw, serials, *, requested_scenes=None):
     """Match captured scene serials to actual resumed Present records, never infer ticks."""
     if requested_scenes is not None:
@@ -142,4 +217,8 @@ def verify_captures(lines, draw, serials, *, requested_scenes=None):
     resumed = {row['scene']: row for row in actual[actual.index(first):]}
     if any(serial not in resumed for serial in serials):
         raise ValueError('capture is not an actual resumed tail presentation')
+    if 'intervals' in draw:
+        warm = [row for row in actual if first['tick'] <= row['tick'] < resumed[serials[0]]['tick']]
+        if len(warm) < 12:
+            raise ValueError('multiple-interval capture requires12 prior actual resumed Presents')
     return [resumed[serial] for serial in serials]

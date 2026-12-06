@@ -269,6 +269,10 @@ def run(args):
     checked(capture_scenes is None or measured,'sparse scenes require measured timing and zero scene offset')
     skip_interval = draw_skip.validate(getattr(args, 'skip_draw_ticks', None), last,
         measured=measured, first_tick=args.from_tick, capture=args.capture_frame is not None or capture_scenes is not None)
+    if getattr(args, 'skip_draw_intervals', None) is not None:
+        checked(skip_interval is None,'single and multiple draw skip options are exclusive')
+        skip_interval = draw_skip.validate_many(args.skip_draw_intervals,last,
+            measured=measured,first_tick=args.from_tick,capture=args.capture_frame is not None or capture_scenes is not None)
     baseline = cpu.watch.Baseline(ref / "stderr.log", args.from_tick, last, ignore_scene=not measured, raw_from_index=0)
     if skip_interval:
         draw_skip.validate_gameplay_window(skip_interval, baseline.states)
@@ -341,7 +345,8 @@ def run(args):
         cmd.extend(["--qa-capture", str(trial / "screen.rgba"), "--qa-capture-frame",
                     str(args.capture_frame), "--qa-capture-count", str(capture_count)])
     if skip_interval:
-        cmd.extend(['--qa-skip-draw-ticks', *map(str, skip_interval)])
+        for pair in draw_skip.intervals(skip_interval):
+            cmd.extend(['--qa-skip-draw-ticks', *map(str, pair)])
     recorded = dict(argv=cmd, exe_sha256=receipt["executable_sha256"],
           iso_sha256=timing["iso_sha256"], ffmpeg_sha256=timing["ffmpeg_sha256"],
           tape_sha256=launch["tape_sha256"], profile_before=cards, cpu_reference=str(ref),
@@ -363,7 +368,7 @@ def run(args):
         for tick,row in sorted(baseline.states.items()):
             tick_by_scene.setdefault(row[0]['scene'],tick)
         checked(all(scene in tick_by_scene for scene in capture_scenes),'requested sparse scene is outside the verified CPU range')
-        checked(not skip_interval or all(tick_by_scene[scene]>=skip_interval[1] for scene in capture_scenes),
+        checked(not skip_interval or all(tick_by_scene[scene]>=draw_skip.intervals(skip_interval)[-1][1] for scene in capture_scenes),
                 'draw-skip sparse captures must all be in the actually resumed tail')
     env = {k: v for k, v in os.environ.items() if not k.startswith("GODHAND_QA_")}
     sound_exit_metadata = cpu.sound_exit_schedule.prepare(
@@ -471,6 +476,8 @@ if __name__ == "__main__":
     cli.add_argument("--capture-scenes", nargs="+", type=int, help="measured replay: strictly increasing exact scene serials; exclusive with frame/count")
     cli.add_argument('--skip-draw-ticks', nargs=2, type=int, metavar=('FIRST','END_EXCLUSIVE'),
                      help='experimental measured QA only: omit middle drawing, retain16 drawn tail ticks')
+    cli.add_argument('--skip-draw-intervals',nargs='+',metavar='FIRST:END_EXCLUSIVE',
+                     help='one to eight sorted disjoint QA omissions; retain32 drawn ticks between intervals')
     args = cli.parse_args()
     try:
         run(args)

@@ -1290,9 +1290,10 @@ static int run_native_application(int argc,char **argv)
 #ifdef GH_NATIVE_STARTUP_QA
         else if(!std::strcmp(argv[i],"--qa-new-game")){qa_new_game=true;qa_confirm=true;}
         else if(!std::strcmp(argv[i],"--qa-skip-draw-ticks")&&i+2<argc){
-            if(qa_draw_skip.enabled||!QADrawSkip::number(argv[i+1],qa_draw_skip.first)||
-               !QADrawSkip::number(argv[i+2],qa_draw_skip.end))return 2;
-            qa_draw_skip.enabled=true;i+=2;
+            uint64_t first,end;
+            if(!QADrawSkip::number(argv[i+1],first)||!QADrawSkip::number(argv[i+2],end)||
+               !qa_draw_skip.append(first,end))return 2;
+            i+=2;
         }
         else if(!std::strcmp(argv[i],"--qa-load")){qa_load=true;qa_confirm=true;}
         else if(!std::strcmp(argv[i],"--qa-r003-controlled")){qa_r003=true;qa_new_game=true;qa_confirm=true;}

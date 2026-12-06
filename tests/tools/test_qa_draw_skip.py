@@ -6,6 +6,47 @@ from unittest.mock import patch
 SPEC=importlib.util.spec_from_file_location('draw_skip',Path(__file__).resolve().parents[2]/'tools/qa_draw_skip.py')
 M=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(M)
 class DrawSkipTests(unittest.TestCase):
+    def test_multiple_plan_bounds_order_and_gameplay(self):
+        kw=dict(measured=True,first_tick=1,capture=True)
+        plan=M.validate_many(['800:802','834:836'],860,**kw)
+        self.assertEqual(plan,((800,802),(834,836)))
+        for bad in [[],['800:802']*9,['800:802','833:835'],['900:902','800:802'],['800:0x900']]:
+            with self.subTest(bad=bad),self.assertRaises(ValueError):M.validate_many(bad,1000,**kw)
+        rows={t:({'state':4,'room':257},0) for t in range(800,836)}
+        rows[810]=({'state':3,'room':257},0)
+        M.validate_gameplay_window(plan,rows)
+        rows[834]=({'state':3,'room':257},0)
+        with self.assertRaises(ValueError):M.validate_gameplay_window(plan,rows)
+
+    def multiple_rows(self):
+        rows=[];presented=0;omitted=0;scene=1;last=0
+        for tick in range(799,861):
+            rows.append(('NATIVE_INPUT ',dict(tick=tick,scene_serial=scene,scene_presents=presented)))
+            if tick in (800,801,834,835):
+                omitted+=1
+                rows.append(('QA_DRAW_SKIP ',dict(tick=tick,scene=scene,ordinal=omitted,last_presented_scene=last)))
+            else:
+                presented+=1;last=scene
+                rows.append(('QA_DRAW_PRESENT ',dict(tick=tick,scene=scene,ordinal=presented)))
+            scene+=1
+        rows.append(('QA_DRAW_SKIP_END ',dict(intervals=[[800,802],[834,836]],skipped=4,presented=presented)))
+        return rows,presented
+
+    def test_multiple_actual_counters_and_capture_warmup(self):
+        rows,count=self.multiple_rows();lines=[tag+json.dumps(row) for tag,row in rows]
+        proof=M.verify(lines,((800,802),(834,836)),860,count)
+        self.assertEqual(proof['skipped'],4)
+        self.assertEqual(M.verify_captures(lines,proof,[61])[0]['tick'],859)
+        with self.assertRaises(ValueError):M.verify_captures(lines,proof,[40])
+        for kind in ('counter','retained','totals','missing'):
+            bad=[(tag,dict(row)) for tag,row in rows]
+            if kind=='missing':bad=[(tag,row) for tag,row in bad if not(tag=='NATIVE_INPUT ' and row['tick']==840)]
+            for tag,row in bad:
+                if kind=='counter' and tag=='NATIVE_INPUT ' and row['tick']==840:row['scene_presents']+=1
+                if kind=='retained' and tag=='QA_DRAW_SKIP ' and row['tick']==834:row['last_presented_scene']+=1
+                if kind=='totals' and tag=='QA_DRAW_SKIP_END ':row['skipped']+=1
+            with self.subTest(kind=kind),self.assertRaises(ValueError):
+                M.verify([tag+json.dumps(row) for tag,row in bad],((800,802),(834,836)),860,count)
     def test_gameplay_window_ends_before_room_exit(self):
         rows = {n: ({'room': 0x102, 'state': state}, 0)
                 for n, state in ((11039, 4), (11040, 5))}

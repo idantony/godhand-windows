@@ -11,5 +11,12 @@ int main(){
  assert(!s.valid(9012,true,true,true,false));
  uint64_t n;assert(QADrawSkip::number("8750",n)&&n==8750);
  for(const char*x:{"-1","+1","0x10","1x","","18446744073709551616"})assert(!QADrawSkip::number(x,n));
+ QADrawSkip multiple;
+ assert(multiple.append(800,900)&&multiple.append(932,1000));
+ assert(!multiple.append(999,1100)&&!multiple.append(1031,1100));
+ assert(multiple.contains(800)&&!multiple.contains(900)&&!multiple.contains(931)&&multiple.contains(932));
+ assert(multiple.valid(1016,true,true,true,true)&&!multiple.valid(1015,true,true,true,true));
+ for(unsigned i=0;i<6;++i)assert(multiple.append(1100+i*100,1150+i*100));
+ assert(!multiple.append(1800,1900));
  return 0;
 }
