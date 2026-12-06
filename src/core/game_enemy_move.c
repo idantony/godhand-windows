@@ -10024,7 +10024,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         }else if(default_attack){
             /* 21A654 uses the shared resource rows, then applies
              * the independent alternate and distance decisions at 21A860. */
-            if(heat==1||(!boss&&!r105&&heat==5))row=(random&1u)?0x1ac:0x150;
+            if(heat==1)row=(random&1u)?0x1ac:0x150;
             else if(choice==0){row=0x12c;power=15;}
             else row=choice==1?0x150:0x1ac;
             if(em14){

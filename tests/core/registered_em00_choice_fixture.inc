@@ -149,13 +149,16 @@ static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
   enemy->motion.motion=bound;model->motion_owner=&enemy->motion.motion;
   puts("PASS canonical MD0 approach C0/C4 C1 pending cleanup, original single draw, durable phase1 and seven provenance rejects");
  }
- /*Original21A538 default heat1 bridge, using the same actual MD0 factory. */
+ /*Original21A538 level1/2/5 bridge, using the same actual MD0 factory. */
+ for(unsigned level_index=0;level_index<3;level_index++)
  for(unsigned rank=1;rank<=5;rank+=4)for(unsigned range=0;range<3;range++)for(unsigned seed=0;seed<2;seed++){
+  static const unsigned levels[]={1,2,5},level_points[]={0,1000,4000};
+  const unsigned level=levels[level_index];
   uint8_t *raw=model->root.bytes;memcpy(raw,baseline,sizeof(baseline));
   model->native_identity=model;model->script=actual_script;work.room=0x101;
   enemy->entry.request=request;enemy->entry.resource=actual_resource;enemy->entry.published=1;enemy->entry.handle=actual_handle;
   word_at(raw+0x2f4,0x1500);word_at(raw+0x548,0x004a004a);word_at(raw+0x6ec,0);raw[0x17c3]=0;
-  raw[0x186b]=(uint8_t)rank;memset(save+0x1c,0,2);
+  raw[0x186b]=(uint8_t)rank;{const uint16_t points=(uint16_t)level_points[level_index];memcpy(save+0x1c,&points,2);}
   const uint32_t distance=range==0?0x40000000:range==1?0x40400000:0x40a00000;
   word_at(raw+0x618,distance);word_at(raw+0x760,0);word_at(raw+0x570,7);word_at(raw+0x574,2);
   for(unsigned h=1;h<5;h++){enemy->hitareas.created[h]=1;enemy->hitareas.units[h].fallback=1;}
@@ -166,25 +169,39 @@ static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
   model->motion_owner=&enemy->motion.motion;enemy->b.canonical_rate=NULL;
   gh_game_mt_seed_0030f2b0(&init->random,seed);gh_game_mt expected=init->random;uint32_t first,alternate,far=0;
   C(!gh_game_mt_next_0030f348(&expected,&first)&&!gh_game_mt_next_0030f348(&expected,&alternate));
-  unsigned row=first&1u?0x1ac:0x150,power=20,shape=0,timed=0,tracking=alternate&1u?30:15;
-  if((alternate&1u)&&rank>=5)row=0x21c;
-  if(range==1){row=0x144;shape=1;}
+  unsigned row=level==1?(first&1u?0x1ac:0x150):first%3u==0?0x12c:first%3u==1?0x150:0x1ac;
+  unsigned power=level>1&&first%3u==0?15:20,shape=0,timed=0,tracking=alternate&1u?30:15;
+  if((alternate&1u)&&rank>=5){row=0x21c;power=20;}
+  if(range==1){row=0x144;shape=1;power=20;}
   if(range==2){C(!gh_game_mt_next_0030f348(&expected,&far));row=far&1u?0x18c:0x19c;timed=!(far&1u);power=timed?15:20;}
   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x21a538};
   (void)gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
   const gh_actor_motion_call *call=&move.substate67_motion;
   if(move.frontier!=0x306200)fprintf(stderr,"MD0 attack rank%u range%u seed%u pc%X\n",rank,range,seed,move.frontier);
+  if(call->motion_offset!=read_word(resource+row)||call->candidate_offset!=read_word(resource+row+(level==5?8:4))){
+   fflush(stdout);
+   fprintf(stderr,"MD0_ATTACK_VECTOR_MISMATCH level%u rank%u range%u seed%u expected_row%X expected_motion%u actual_motion%zu expected_seq%u actual_seq%zu fullMT_equal%u\n",
+    level,rank,range,seed,row,read_word(resource+row),call->motion_offset,
+    read_word(resource+row+(level==5?8:4)),call->candidate_offset,!memcmp(&expected,&init->random,sizeof(expected)));
+  }
   C(move.frontier==0x306200&&call->pending&&call->release_previous&&call->blend_frames==10&&
     !call->start_frame_bits&&!call->flags&&call->motion_offset==read_word(resource+row)&&
-    call->candidate_offset==read_word(resource+row+4)&&release.attempts==1&&
+    call->candidate_offset==read_word(resource+row+(level==5?8:4))&&release.attempts==1&&
     read_word(raw+0x1870)==shape&&read_word(raw+0x1874)==power&&read_word(raw+0x1878)==0x37&&
-    read_word(raw+0x5f0)==tracking*3/4&&read_word(raw+0x5f4)==timed&&
+    read_word(raw+0x5f0)==(level==1?tracking*3/4:level==2?tracking*4/5:tracking)&&read_word(raw+0x5f4)==timed&&
     !memcmp(&expected,&init->random,sizeof(expected)));
   (void)gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
   C(move.frontier==0x306200&&release.attempts==2&&!memcmp(&expected,&init->random,sizeof(expected)));
   release.reject=0;(void)gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
   C(move.frontier==0x157c18&&call->complete&&release.accepted==1&&raw[0x2f6]==1&&
     !memcmp(&expected,&init->random,sizeof(expected)));
+  /*Column order is frozen in the private matrix receipt; exact full MT is
+   * checked above, while these bounded original draw words explain selection. */
+  printf("MD0_ATTACK_VECTOR [%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,1]\n",
+    level,rank,distance,seed,row,read_word(resource+row),read_word(resource+row+(level==5?8:4)),
+    power,shape,0x37u,level==1?tracking*3/4:level==2?tracking*4/5:tracking,timed,
+    range==2?3u:2u,init->random.index,first,alternate,far);
+  fflush(stdout);
   const gh_actor_motion bound=enemy->motion.motion;const unsigned attempts=release.attempts;
   for(unsigned bad=0;bad<7;bad++){
    enemy->motion.motion=bound;model->motion_owner=&enemy->motion.motion;work.room=0x100;
@@ -208,7 +225,7 @@ static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
      !memcmp(&expected,&init->random,sizeof(expected))&&read_word(raw+0x548)==0x004a004a);
   }
  }
- puts("PASS MD0 heat1 attack12 real-resource vectors, original 2/3MT selection+C1 cleanup retry, durable phase1 and six R100 legacy-disguise provenance rejects");
+ puts("PASS MD0 level1/2/5 attack36 real-resource vectors, original 2/3MT selection+C1 cleanup retry, durable phase1 and six R100 legacy-disguise provenance rejects");
  model->native_identity=model;model->script=actual_script;enemy->entry.request=request;
  enemy->entry.resource=actual_resource;enemy->entry.published=1;enemy->entry.handle=actual_handle;C(!gh_enemy_entry_abort_prefix(&enemy->entry));
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);free(enemy);free(init);
