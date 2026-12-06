@@ -4005,6 +4005,28 @@ static int r101_em03_stamp13(unsigned room,const uint8_t *p)
     return room==0x101&&word(p+0x564)==0x203&&half(p+0x640)==13&&!p[0x1650];
 }
 
+/* A present native factory witness is authoritative. Reject its stale or
+ * contradictory registry/model before any old profile can admit it again. */
+static int invalid_registered_motion_witness(const gh_enemy202_move *s)
+{
+    if(!s->enemy||!s->runtime.entry)return 0;
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_model *model=&entry->initialize.model.model;
+    if(!entry->initialize.model.resource&&!model->enemy_entry&&!model->native_identity&&!entry->handle)return 0;
+    void *registered=NULL;
+    if(entry!=&s->enemy->entry||!entry->b.pools||!entry->handle||
+       gh_room_object_lookup(entry->b.pools,entry->handle,GH_ROOM_OBJECT_ENEMY,entry,&registered)||
+       registered!=&entry->object||!s->runtime.motion||s->runtime.motion!=&s->enemy->motion.motion||
+       s->runtime.motion->b.model!=model||!registered_motion(&s->runtime))return 1;
+    const gh_object_view *resource=&entry->resource;
+    gh_bundle_entry md;
+    return !resource->bytes||!resource->file_extent_known||resource->file_extent>resource->size||
+        (s->runtime.motion->b.resource_bytes!=resource->file_extent&&
+         s->runtime.motion->b.resource_bytes!=resource->size)||
+        gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",entry->initialize.model.occurrence,&md)||
+        model->script.bytes!=md.bytes||model->script.size!=md.size;
+}
+
 /*262AA8 is shared by canonical unarmed EM00, including plain/deferred
  * constructors. Ownership follows actual MD0, not an EMS stamp or room. */
 static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *s,const uint8_t *p)
@@ -4028,6 +4050,7 @@ static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *s,const 
 
 static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,int *chosen)
 {
+    if(invalid_registered_motion_witness(s))return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
     gh_enemy_actor *enemy=s->enemy;
     gh_game_init_state *init=enemy->b.entry.init;
     const uint8_t *work=(const uint8_t*)enemy->b.entry.work,*manager=init->enemies;
@@ -6315,6 +6338,7 @@ static int registered_unarmed_em00_approach(const gh_enemy202_move *s,const uint
 
 static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uint8_t *p)
 {
+    if(invalid_registered_motion_witness(s))return stop(s,0x213710,GH_ACTOR_MOTION_UNSUPPORTED);
     gh_enemy_actor *enemy=s->enemy;
     gh_actor_motion *motion=&enemy->motion.motion;
     gh_boot_work *work=enemy->b.entry.work;
@@ -9715,6 +9739,7 @@ gh_actor_motion_status gh_enemy_em0c_attack_parameters_0021fa24(gh_enemy_entry *
 
 static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_t *p)
 {
+    if(invalid_registered_motion_witness(s))return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
     enum { SELECT_ATTACK=160, OPEN_ATTACK, TRACK_ATTACK, STEP_ATTACK,
         ATTACK_ROTATION, ATTACK_TRANSLATION, FINISH_ATTACK, CHOOSE_REVERSE, ATTACK_EFFECT,
         ATTACK_FOLLOWUP };

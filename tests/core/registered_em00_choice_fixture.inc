@@ -26,9 +26,10 @@ static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
  const gh_title_player_view player={.bytes=player_raw,.size=sizeof(player_raw),.alias_f0=player_raw+0xf0};
  uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
  const gh_object_view actual_resource=enemy->entry.resource;const gh_model_view actual_script=model->script;
- for(unsigned trial=0;trial<10;++trial){
+ const uint32_t actual_handle=enemy->entry.handle;
+ for(unsigned trial=0;trial<14;++trial){
   uint8_t *raw=model->root.bytes;memcpy(raw,baseline,sizeof(baseline));
-  enemy->entry.request=request;enemy->entry.resource=actual_resource;enemy->entry.published=1;
+  enemy->entry.request=request;enemy->entry.resource=actual_resource;enemy->entry.published=1;enemy->entry.handle=actual_handle;
   model->native_identity=model;model->script=actual_script;work.room=trial?0x106:0x101;
   word_at(raw+0x2f4,0x00010000);word_at(raw+0x548,0x004a004a);word_at(raw+0x618,0x42200000);
   word_at(raw+0x760,0);word_at(raw+0x16c0,0x41200000);word_at(raw+0x6ec,0);
@@ -43,6 +44,14 @@ static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
    case 7:word_at(raw+0x6ec,1);break;
    case 8:enemy->entry.request.dependency_flags=1;break;
    case 9:enemy->entry.request.entry_number++;break;
+   case 10:case 11:case 12:case 13:
+    /*Known native invalidity must beat the old R100 EM00 profile. */
+    work.room=0x100;raw[0x640]=20;raw[0x641]=0;raw[0x1650]=0;
+    if(trial==10)model->native_identity=NULL;
+    if(trial==11)model->script.bytes++;
+    if(trial==12)enemy->entry.resource.file_extent_known=0;
+    if(trial==13)enemy->entry.handle^=0x10000u;
+    break;
   }
   gh_game_mt_seed_0030f2b0(&init->random,91);const gh_game_mt random=init->random;
   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46};
@@ -64,7 +73,7 @@ static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
  for(unsigned trial=0;trial<3;trial++){
   uint8_t *raw=model->root.bytes;memcpy(raw,baseline,sizeof(baseline));
   model->native_identity=model;model->script=actual_script;work.room=0x101;
-  enemy->entry.request=request;enemy->entry.resource=actual_resource;enemy->entry.published=1;
+  enemy->entry.request=request;enemy->entry.resource=actual_resource;enemy->entry.published=1;enemy->entry.handle=actual_handle;
   enemy->motion.motion=(gh_actor_motion){.b={.model=model,.work=&work,.resource=resource,
     .resource_bytes=actual_resource.file_extent},.bound=1,.complete=1};model->motion_owner=&enemy->motion.motion;
   word_at(raw+0x2f4,0x00010000);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c0,0);
@@ -141,8 +150,8 @@ static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
   puts("PASS canonical MD0 approach C0/C4 C1 pending cleanup, original single draw, durable phase1 and seven provenance rejects");
  }
  model->native_identity=model;model->script=actual_script;enemy->entry.request=request;
- enemy->entry.resource=actual_resource;enemy->entry.published=1;C(!gh_enemy_entry_abort_prefix(&enemy->entry));
+ enemy->entry.resource=actual_resource;enemy->entry.published=1;enemy->entry.handle=actual_handle;C(!gh_enemy_entry_abort_prefix(&enemy->entry));
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);free(enemy);free(init);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
- puts("PASS canonical plain MD0 262AA8 original slide selection/retry, two rooms, eight ownership/resource/held negatives, no HP/MT mutation");
+ puts("PASS canonical plain MD0 262AA8 original slide selection/retry, two rooms, eight ownership/resource/held negatives plus four known-native R100 legacy disguises, no HP/MT mutation");
 }
