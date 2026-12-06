@@ -28,7 +28,7 @@ static gh_actor_motion_status default_core7_consumer(void *opaque,
  return status;
 }
 static void verify_registered_default_core7(gh_enemy_entry *entry,gh_disc *disc,
- gh_audio_registry *registry,const gh_actor_attached_sound_bindings *input)
+ gh_audio_registry *registry,const gh_actor_attached_sound_bindings *input,int exchanged)
 {
  gh_actor_model *model=&entry->initialize.model.model;
  const gh_object_view resource=entry->resource;const gh_model_view script=model->script;
@@ -56,6 +56,7 @@ static void verify_registered_default_core7(gh_enemy_entry *entry,gh_disc *disc,
  const gh_game_mt global_random=*input->random,entry_random=entry->b.init->random;
  unsigned positives=0,negatives=0;
  for(unsigned trial=0;trial<18;++trial){
+  if(exchanged&&trial!=0&&trial!=3&&trial!=4&&trial!=10&&trial!=12)continue;
   memcpy(actor,saved_actor,model->root.size);entry->resource=resource;model->script=script;
   model->native_identity=model;model->motion_owner=NULL;
   memcpy(descriptor,saved_descriptor,48);memcpy((uint8_t *)afd.data,saved_afd,32);
@@ -169,5 +170,40 @@ static void verify_registered_default_core7(gh_enemy_entry *entry,gh_disc *disc,
  entry->b.work->room=room;entry->b.work->phase569=phase;
  C(!memcmp(input->random,&global_random,sizeof(global_random)));
  free(saved_actor);free(elf);
- printf("PASS registered default literalSEQ7 C1: %u original AFD20 stereo recordings/%u source/descriptor rejects, duplicate suppression, bind/AFD/output/source retries and detach; original zeroMT plus one committed altered-variant prefix, no audible/live claim\n",positives,negatives);
+ printf("PASS registered %s literalSEQ7 C1: %u original AFD20 stereo recordings/%u source/descriptor rejects, duplicate suppression, bind/AFD/output/source retries and detach; original zeroMT plus one committed altered-variant prefix, no audible/live claim\n",exchanged?"exchanged227":"default",positives,negatives);
+}
+static void verify_registered_exchanged_core7(gh_enemy_entry *template,gh_disc *disc,
+ gh_audio_registry *registry,const gh_actor_attached_sound_bindings *input)
+{
+ const int16_t room=template->b.work->room;
+ const uint32_t flags=word((uint8_t *)template->b.work+0x5e4);
+ const gh_game_mt random=*input->random;
+ template->b.work->room=0x101;
+ size_t bytes;uint8_t *data=read_file(disc,"st1/r101.dat",&bytes);
+ gh_bundle bundle;gh_bundle_entry ems;gh_game_prepare prepare={0};gh_room_state authored;
+ uint8_t state=0,stop=1;int loaded=0;gh_em_scene_placements placement={.stop_flag=&stop};
+ C(!gh_bundle_open(data,bytes,&bundle)&&!gh_bundle_find(&bundle,"EMS",0,&ems)&&
+   !gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},0x101,&state)&&
+   !gh_room_state_select_002bebc8(&prepare,0x101,0,&authored)&&
+   !gh_em_scene_bind_native_00294c68(&placement,&authored,&ems,template->b.work,0,
+     GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&loaded)&&loaded);
+ unsigned physical=0;
+ while(physical<authored.active[8]&&authored.active[12+physical*24+0x13]!=9)++physical;
+ C(physical<authored.active[8]);
+ authored.active[12+physical*24+11]&=0x7f; /* Unit fixture invokes original SetEm(9). */
+ gh_enemy_request request;int spawn=0;int16_t saved=0;uint32_t pc=0;
+ C(!gh_enemy_request_from_room_00294ca0(&authored,physical,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,
+    &request,&spawn,&saved,&pc)&&spawn&&request.entry_number==9&&request.dependency_kind==0x200&&
+    request.dependency_flags==1&&request.appearance==4&&!request.flags);
+ memcpy((uint8_t *)template->b.work+0x5e4,&(uint32_t){flags|0x20000000u},4);
+ gh_enemy_entry entry={0};int original=0;
+ const gh_actor_model_status status=gh_enemy_entry_002905d0(&entry,&template->b,&request,0,0,&original);
+ memcpy((uint8_t *)template->b.work+0x5e4,&flags,4);
+ if(!entry.published)fprintf(stderr,"EXCHANGED CORE7 factory status%u pc%X\n",status,entry.frontier);
+ C((status==GH_ACTOR_MODEL_OK||status==GH_ACTOR_MODEL_UNSUPPORTED)&&entry.published&&
+   gh_enemy_entry_model_is_registered(&entry.initialize.model.model)&&
+   word(entry.object.view.bytes+0x564)==0x227&&!gh_enemy_entry_model_is_default_counter(&entry.initialize.model.model));
+ verify_registered_default_core7(&entry,disc,registry,input,1);
+ C(!gh_enemy_entry_abort_prefix(&entry));free(data);
+ template->b.work->room=room;*input->random=random;
 }

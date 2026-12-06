@@ -5197,7 +5197,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    if(!bank&&program==7&&model->enemy_entry&&
       model->enemy_entry->request.object_kind==0x202&&
       model->enemy_entry->request.dependency_kind>=0x200&&
-      model->enemy_entry->request.dependency_kind<=0x203){
+      model->enemy_entry->request.dependency_kind<=0x203&&
+      w(model->root.bytes+0x564)>=0x200&&w(model->root.bytes+0x564)<=0x203){
     /* Original literal SEQ7 uses the existing CORE AFD20 stereo operation.
      * Retain C1/source certification; a failed native claim stays rejected. */
     v->sequence_default_grab=2;v->counter_resource=origin->resource;

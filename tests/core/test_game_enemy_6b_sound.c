@@ -2340,7 +2340,10 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   if(!em03)verify_registered_transform_frame2(disc,&eb,registry,&binding,&dvd);
   gh_actor_model *m=&entry->initialize.model.model;uint8_t *a=entry->object.view.bytes;
   C(gh_enemy_entry_model_is_registered(m)&&word(resource_bytes+0x3e8)==0x2092c0);
-  if(!em03)verify_registered_default_core7(entry,disc,registry,&binding);
+  if(!em03){
+   verify_registered_default_core7(entry,disc,registry,&binding,0);
+   verify_registered_exchanged_core7(entry,disc,registry,&binding);
+  }
   {
    /* Original default274238 CORE7C: actual registered MD0/MD1 and PCM transport. */
    C(gh_enemy_entry_model_is_default_counter(m));
