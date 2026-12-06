@@ -2975,8 +2975,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                     /* 20D140 tests facing and the mandatory second draw before
                      * calling 274238. An unavailable counter target must not
                      * reject the ordinary Take when that call is not selected. */
+                    const int boss_punch=boss_square_counter&&opening_square_producer&&
+                        !word(body->bytes+0x40)&&word(body->bytes+0x60)==3;
                     if(!triangle&&!r102_em00&&!synchronous_counter&&!r103_arena_punch_target(enemy,dependency)&&
-                       !r104_rear_pressure&&!opening_square_pressure&&!opening_square_melee_counter&&!registered_counter){
+                       !r104_rear_pressure&&!opening_square_pressure&&!opening_square_melee_counter&&
+                       !registered_counter&&!boss_punch){
                         body->state->random=random_state;
 #ifdef GH_NATIVE_STARTUP_QA
                         fprintf(stderr,"QA_SQUARE_COUNTER_STOP {\"effect\":%u,\"power\":%u,"

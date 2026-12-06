@@ -1,4 +1,5 @@
 #include "game_enemy_damage.h"
+#include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
 #include "game_hitarea_internal.h"
 #include <fenv.h>
@@ -95,6 +96,109 @@ static void boss_triangle(gh_enemy_actor *enemy,gh_game_init_state *init){
  }
  puts("PASS twin Give12 selector0 no-pre-draw, selector2/1 ordered MT, modes70/A and retained damage, ranks1..5 x32 seeds, no duplicate consumption; typed continuation only");
 }
+/* The recorded stamp0 Give07 at tick18823 reaches D140 after its damage
+ * ledger: HP248->244, skill4, rank2, state0016, selectors0/2/1.
+ * Like boss_triangle this is a typed post-ledger continuation, not a disc
+ * factory/collision test. Bind the same owner/resource registry contract so
+ * the test enters CD00 and D2A0 naturally rather than starting at phase15. */
+static void boss_square(gh_enemy_actor *enemy,gh_game_init_state *init){
+ gh_boot_work work;uint8_t raw[0x1980],player_raw[GH_TITLE_PLAYER_BYTES],resource[8]={0};
+ gh_title_player_view player;probe observed;
+ rank=2;skip=0;
+ for(dependency=0x214;dependency<=0x215;dependency++)for(unsigned selected=0;selected<4;selected++){
+  /* Keep CD00's 1/32 probe false, then retain both D140 draws. Select a
+   * real MT seed for each original second-draw outcome, never force RNG. */
+  gh_game_mt expected;uint32_t cd,threshold,choice,jitter=0,reset=0;
+  for(seed=1;seed<4096;seed++){
+   gh_game_mt_seed_0030f2b0(&expected,seed);
+   C(!gh_game_mt_next_0030f348(&expected,&cd));
+   C(!gh_game_mt_next_0030f348(&expected,&threshold));
+   C(!gh_game_mt_next_0030f348(&expected,&choice));
+   if((cd&31u)!=3u&&((choice&3u)==0u)==(selected!=0))break;
+  }
+  C(seed<4096);
+  fixture(enemy,init,&work,raw,&player,player_raw,&observed);
+  gh_room_object_binding object={.object=&enemy->entry.object,.owner=&enemy->entry,
+   .kind=GH_ROOM_OBJECT_ENEMY,.handle=335+dependency-0x214};
+  gh_room_pools pools={.initialized=1,.objects=&object,.object_slots=1,.object_capacity=1};
+  enemy->entry.b.pools=&pools;enemy->entry.slot=0;enemy->entry.handle=object.handle;enemy->entry.published=1;
+  init->enemy_actors[0]=&enemy->entry.object;init->enemies[16]=1;
+  enemy->entry.resource.bytes=resource;enemy->entry.resource.size=sizeof(resource);
+  enemy->entry.resource.file_extent_known=1;enemy->entry.resource.file_extent=sizeof(resource);
+  enemy->entry.initialize.model.resource=resource;
+  C(!gh_enemy_model_occurrence_002ddea0(0x204,dependency,&enemy->entry.initialize.model.occurrence));
+  gh_actor_model *model=&enemy->entry.initialize.model.model;
+  model->native_identity=model;model->enemy_entry=&enemy->entry;model->bound=model->parts_ready=1;
+  model->work=&work;model->pools=&pools;
+  enemy->motion.motion.b.resource=resource;enemy->motion.motion.b.resource_bytes=sizeof(resource);
+  C(gh_enemy_entry_model_is_registered(model));
+  gh_hitarea_object *body=&enemy->hitareas.units[0];
+  half(body->bytes+0x46,7);put(body->bytes+0x4c,4);put(body->bytes+0x40,0);
+  half(body->bytes+0x44,100);put(body->bytes+0x60,3);
+  put(player_raw+0x2f4,0x00010b00);put(player_raw+0x5e8,4);
+  half(raw+0x548,621);half(raw+0x54a,244);put(raw+0x17ac,248);
+  put(raw+0x2f4,0x00001600);put(raw+0x16d0,0x04200002);put(raw+0x16d4,0x08001000);
+  put(raw+0x760,1026024544);put(raw+0x5a8,0x3f800000);
+  raw[0x17bd]=1;raw[0x17bc]=0;raw[0x17ba]=2;raw[0x17b9]=1;raw[0x17bb]=1;raw[0x17bf]=7;
+  put(raw+0x17c4,0x12345678);half(raw+0x17c8,0xabcd);
+  const uint32_t sentinel=0x7fc12345u;put(raw+0x173c,sentinel);
+  gh_enemy202_hit_call call={.phase=3,.effect=7};uint32_t pc=0;
+  C(8u>=((threshold&3u)+4u));
+  if(selected==2){
+   /* Same rank2 seed which selects D140 when published. The earlier
+    * CD00 owner guard must reject an unpublished model before any draw;
+    * do not pretend that an invalid registration can reach D2A0. */
+   enemy->entry.published=0;C(!gh_enemy_entry_model_is_registered(model));
+   gh_game_mt before=init->random;
+   for(unsigned retry=0;retry<2;retry++){
+    C(gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x20cd00);
+    C(call.phase==3&&!observed.calls&&(word(raw+0x548)>>16)==244&&raw[0x17bf]==7);
+    C(word(raw+0x2f4)==0x00001600&&word(raw+0x173c)==sentinel);
+    C(word(raw+0x17c4)==0x12345678&&word(raw+0x17c8)==0xabcd);
+    C(!memcmp(&init->random,&before,sizeof(before)));
+   }
+   C(!gh_game_object_pool_release_001fdfa8(init,&pc));continue;
+  }
+  if(selected==3){
+   /* Registered rank2 owner still reaches the original selected D140
+    * branch, but an unsupported published Take cue must not gain access
+    * to the native counter merely through that owner's identity. */
+   half(body->bytes+0x44,101);
+   for(unsigned retry=0;retry<2;retry++){
+    C(gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x20d2a0);
+    C(call.phase==6&&!observed.calls&&(word(raw+0x548)>>16)==244&&raw[0x17bf]==8);
+    C(word(raw+0x2f4)==0x00001600&&word(raw+0x173c)==sentinel);
+    C(word(raw+0x17c4)==0x12345678&&word(raw+0x17c8)==0xabcd);
+    C(!memcmp(&init->random,&expected,sizeof(expected)));
+   }
+   C(!gh_game_object_pool_release_001fdfa8(init,&pc));continue;
+  }
+  if(selected){
+   C(!gh_game_mt_next_0030f348(&expected,&jitter));observed.before_sound=expected;
+   const uint32_t timer=timer_bits(8,jitter,1);
+   for(unsigned retry=0;retry<2;retry++){
+    C(gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x2cba48);
+    C(call.phase==42);
+    C(word(raw+0x2f4)==0x01006900&&word(raw+0x173c)==timer&&(word(raw+0x548)>>16)==248);
+    C(raw[0x17bf]==8&&word(raw+0x17c4)==0x12345678&&word(raw+0x17c8)==0xabcd);
+    C(observed.calls==retry+1&&!memcmp(&init->random,&expected,sizeof(expected)));
+   }
+   observed.blocked=0;C(!gh_game_mt_next_0030f348(&expected,&reset));
+   C(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&!pc&&call.phase==5);
+   C(observed.calls==3&&raw[0x17bf]==reset%3u&&word(raw+0x17c4)==UINT32_MAX&&!word(raw+0x17c8));
+   C((word(raw+0x548)>>16)==248&&word(raw+0x173c)==timer);
+  }else{
+   C(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&!pc&&call.phase==5);
+   C(!observed.calls&&(word(raw+0x548)>>16)==244&&raw[0x17bf]==8);
+   C(word(raw+0x2f4)==0x00000001&&word(raw+0x173c)==sentinel);
+   C(word(raw+0x17c4)==0x12345678&&word(raw+0x17c8)==0xabcd);
+  }
+  C(!memcmp(&init->random,&expected,sizeof(expected)));
+  C(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&!memcmp(&init->random,&expected,sizeof(expected)));
+  C(!gh_game_object_pool_release_001fdfa8(init,&pc));
+ }
+ puts("PASS twin rank2 Give07 phase3 CD00/D140 selected and declined, unpublished CD00 and unsupported cue D2A0 rejection, retained HP, exact MT, two audio pauses and completed-call retry; typed continuation only");
+}
 int main(int argc,char **argv){
  if(argc>2)return 2;const int bosses=argc==2&&!strcmp(argv[1],"boss");const int em0a=argc==2&&!strcmp(argv[1],"em0a");
  const unsigned deps[]={0x20a,0x214,0x215},seeds[]={123,7,0xdeadbeef};
@@ -103,6 +207,7 @@ int main(int argc,char **argv){
  gh_boot_work work;uint8_t raw[0x1980],player_raw[GH_TITLE_PLAYER_BYTES];gh_title_player_view player;probe observed;unsigned cases=0;
  C(enemy&&init);
  boss_triangle(enemy,init);
+ boss_square(enemy,init);
  for(unsigned d=0;d<3;d++){dependency=deps[d];if((bosses&&!d)||(em0a&&d))continue;
   for(rank=1;rank<=5;rank++)for(skip=0;skip<2;skip++)for(unsigned s=0;s<3;s++)for(unsigned m=0;m<4;m++){
    seed=seeds[s];fixture(enemy,init,&work,raw,&player,player_raw,&observed);
