@@ -109,7 +109,7 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
    }
    result=gh_actor_attached_sound_motion(&source,&request,&handle,&pc);
   }
-  if((trial>=6&&trial<=16&&trial!=12)||(trial>=19&&trial<=22)){
+  if((trial>=6&&trial<=17&&trial!=12)||(trial>=19&&trial<=22)){
    if(!result||handle)fprintf(stderr,"TRANSFORM_CORE5 negative%u status%u pc%X handle%u\n",trial,result,pc,handle);
    C(result&&!handle&&pc&&submissions==before);++rejected;
   }else{
