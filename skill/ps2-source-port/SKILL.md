@@ -179,6 +179,13 @@ When extending a descriptor flag lane, inspect the original bit tests and
 separate spatial behavior from channel-priority semantics. Preserve the prior
 direct-call domain unless its original caller and parameters are also verified.
 
+Trace descriptor fields through the actual queue writer and playback dispatcher
+before assigning format or routing semantics. An analyst's field name is not an
+original type. Zero can be a valid external-stream index while a distinct sentinel
+means absent. A readable placeholder sample does not authenticate the original
+branch's audio. Validate the selected archive member, source rate and control words;
+carry the authenticated source rate to native output rather than assuming48kHz.
+
 For platform save tests, use an isolated profile and verify the old bytes
 between write and explicit close. Check abort, failed replacement, and retry,
 including original file tails and the separate visibility marker for a save

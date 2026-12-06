@@ -34,21 +34,24 @@ and post-push review: `V/upper-recovery-integrated-dec07/`. No later work below 
 
 Latest tested composite fd0a834 combines prior typed MD0/MD2 and original damage/death,
 MD1 paired-grab ownership, MD0 CORE58:27 FX, ordered transform resource readiness,
-retained parent request, real own220 factory, HP selector and CORE5 spawn sound.
+retained parent request, real own220 factory, HP selector and the old CORE5 host service.
 `V/transform-grab-integrated-dec07/source2` passes29 executed focused tests/454 steps,
 1698 authored/1378 native inputs unchanged; CPU builds and identities2.json passes.
 CPU5eda3a5fd24336f4ac6769711701f039597fc9de26d168091352a7a84d663d05.
 Two same-EXE regressions now pass: R10015001 Move/tick17500 and R10119000 all
 raw/state, Gene1/key1, cleanup/waits/cards; actual-identities2.json binds both.
 This is not a new full-suite result or acceptance of the new R102 transform tail.
-Current local acd5c01 additionally includes the long-death slice below; it has
-not yet been rebuilt as a combined source.
+Current local566bbbc additionally includes the long-death slice and the correct
+transform initialization below; it has not yet been rebuilt as a combined source.
 
-**Do not run the new R102 transform beyond CORE5 on fd0a834.** Old
-game_enemy_motion.c stage3/4 still unconditionally chooses R1001D78/state0400p2.
-The correct2042E0 branches are being restored by r101_keycard. See
-`V/transform-grab-integrated-dec07/CURRENT-DOMAIN.json`. Do not create a wrong tail
-and fit its RNG/pose back to an older recording.
+**Hold new R102 acceptance beyond CORE5 until its original external route is fixed.**
+Actual374DF8 copies SES+28 to queue+48 and sets flag8 unlessFFFF;37BF10 dispatches
+that value through373298. CORE5+28=0 selectsAFD0/1, core.afs member0, stereo24kHz,
+71689 frames/80734 bytes. The old51894-frame ADPCM sample40B70/18000 is a placeholder,
+not this operation. fd0a834/5b58ae5 component output proves its old implementation,
+not original audio correctness. Zero is a valid AFD index; `reverb_index` was only
+an analyst label. Keep all failed/old evidence under its actual source revision.
+The initializer is now corrected, but the audio route is still being integrated.
 
 Last complete mixed routes are ac41604/source2 in `V/post-c320-runtime-dec07/`:
 20 focused tests; exact R10015001 shared Move, R10215959 raw/state, R10119000 raw/state.
@@ -71,19 +74,26 @@ Earlier R101 early4264 device-unready failed honestly; same EXE with original
   Now owns the next D6 PCM source capability, reusing the existing player_death
   profile/decoder with authenticated SEQ and gh_actor_motion_bound_long_grab_death.
   Ordinary owns CORE7 in the same se_voice file; use narrow distinct patches.
-- r101_keycard: owns original2036B0->2042E0 initialization and both actual flags.
+- r101_keycard: delivered778a37d/164e28f (root68b38c8/566bbbc), restoring
+  original2036B0->2042E0 initialization and both actual flags.
   flags0 selects1BC0/1BC4,state0400p0;02000000 selects1CE8/1CEC,SEQ0200,state0E01p0;
   old400000 alone selects1D78/1D7C,state0400p2. Original2042E0 first writes
   status16D4|00100000 for every branch; restore that public omission honestly.
   CORE5 -> solid-off ->26EB00 order remains original.26EB00 has no628 read.
-- ordinary_lifecycle: delivered CORE5 5b58ae5 (rootfd0a834), now audits/ports the
-  actual MD0 CORE7 SEQ cue through existing external ADX, not its ADPCM placeholder.
+  `V/transform-initial-flags-dec07/` source5/native5 passes three focused tests.
+  Actual two routes stop CORE5/2CE588 at9199/9240 with strict preceding prefixes;
+  component callback acknowledgment is not native PCM or live factory completion.
+  Now independently checks AFD0 and platform24k decoding/output support; no se_voice edits.
+- ordinary_lifecycle: fixes CORE5 original AFD0 external route and explicit clip
+  sample rate/control; then separately ports actual MD0 CORE7 SEQ provenance.
+  Do not accept the older5b58ae5 placeholder PCM as original audio. CORE7 also uses
+  existing external ADX, not its ADPCM placeholder.
   Exact tuple+28 selectsAFD20/member2, stereo225044 frames; descriptor byte21=0,
   byte22=6 is duplicate age, not six variants. No added GameMT draw. Keep original
   descriptor/provenance/deferred source/ADX checks and actual-bound C1 proof.
 - Dedicated user-owned chat (local01a2331b-4639-7922-a8c9-1c0956a8a573): owns R102
-  factory-return/parent Take/registration tail. Latest cursor39; do not run the
-  wrong initializer above. Also assigned a separate tools-only fail-fast snapshot
+  factory-return/parent Take/registration tail. Latest cursor40; hold CORE5 acceptance
+  until the corrected AFD0 path. Also assigned a separate tools-only fail-fast snapshot
   auth improvement: existing freezer identity mismatch is checked after expensive
   whole-source scans;29-test report records70.9 auth seconds/24calls/22 known failures.
   Move the same strict check earlier, never relax authentication or skip test execution.
