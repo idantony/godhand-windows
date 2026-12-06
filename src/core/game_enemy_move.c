@@ -14622,6 +14622,10 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int boss_square=arena_boss&&!triangle;
     const int boss_triangle=arena_boss&&triangle;
     const int r104=gh_enemy203_is_r104_entry(&owner->request,work->room);
+    const int em0a_square=!triangle&&dependency==0x20a;
+    const int registered_em0a_square=em0a_square&&s->enemy&&owner==&s->enemy->entry&&
+        motion==&s->enemy->motion.motion&&motion->b.model==&owner->initialize.model.model&&
+        owner->object.view.bytes==p&&gh_actor_motion_registered_em0a_resource(&motion->b);
     const int r102_em02_short=triangle&&registered_r102_area11_stun_owner(s,p)&&
         positive_hp(p)&&half(p+0x2f4)==0x0101&&p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3;
     const int r102_em03_short=triangle&&registered_r102_em03_context_owner(s,p)&&
@@ -14716,7 +14720,8 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         }
         if(s->state1_phase==6){
             const gh_object_view *resource=&owner->resource;
-            const size_t minimum=devil?0x1d10u:r104?(triangle?0x9e0u:0x9c8u):
+            if(em0a_square&&!registered_em0a_square)return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
+            const size_t minimum=devil?0x1d10u:registered_em0a_square?0x9c8u:r104?(triangle?0x9e0u:0x9c8u):
                 (arena_boss||r200_em1a)?(triangle?0x1258u:0x1248u):
                 em0a_reaction?0x9e0u:triangle?0x794u:0x784u;
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<minimum||
@@ -14727,8 +14732,8 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 24C3C8 selects 2D0/2D8 for dependency 0200. */
             if(devil)s->reaction_resource_offset=0x1d08;
-            else if(r104&&!triangle){
-                /* 24C3C8 chooses one of the original three frontal hurt rows. */
+            else if(registered_em0a_square||(r104&&!triangle)){
+                /* 43DB40[20A-200] -> 24C658 selects the same three rows as 250. */
                 s->reaction_resource_offset=0x9b0u+(random%3u)*8u;
             }else if(r104||em0a_reaction){
                 /* dep0250 at 43E1F0 and EM0A at 43E0D8 select matching rows. */
@@ -14882,9 +14887,14 @@ rear_reaction:
         }
         s->state1_phase=ended?13:14;
     }
+    /* Authenticate the live front clip again on continuation frames. */
+    const int bound_em0a_square=registered_em0a_square&&positive_hp(p)&&!p[0x2f7]&&
+        motion->complete&&(bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||
+                          bound_recovery_row(s,0x9c0));
+    const int common_square_recovery=boss_square||bound_em0a_square;
     if(s->state1_phase==13){
         if(number(word(p+0x17cc))>0){
-            if(!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
             enemy_decision(p,1,0x0f,0);
             s->state1_phase=triangle&&gate_guard?14:17;
         }else{
@@ -14906,7 +14916,7 @@ rear_reaction:
         if(status)return status;
     }
     if(s->state1_phase==14&&number(word(p+0x17cc))>0){
-        if(!gate_guard&&!stunned&&!side_em00&&!side_em27_stun&&!r102_em03_stun)return stop(s,0x24ccf0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!gate_guard&&!stunned&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square)return stop(s,0x24ccf0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(p[0x2f5]!=0x0f){
             const float timer=number(word(p+0x600)),rate=number(word(p+0x5a8));
             fenv_t env;
@@ -14931,8 +14941,8 @@ rear_reaction:
             return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
         s->state1_phase=16;
     }
-    if(boss_square&&s->state1_phase==16&&!word(p+0x5f4)){
-        /* 24CF10 tests 26F1D8, then makes one common recovery draw for 214/215. */
+    if(common_square_recovery&&s->state1_phase==16&&!word(p+0x5f4)){
+        /* 20A and 214/215 take the same default arm and one modulo-12 draw. */
         const float resistance=number(word(p+0x17cc)),distance=number(word(p+0x618));
         const float cooldown=number(word(p+0x1740));
         if(!isfinite(resistance)||!isfinite(distance)||!isfinite(cooldown))
@@ -14962,7 +14972,7 @@ rear_reaction:
     }
     if(s->state1_phase==16){
         const uint32_t wait=word(p+0x5f4);
-        if(!wait&&!triangle_wait&&!boss_square&&!r104)
+        if(!wait&&!triangle_wait&&!common_square_recovery&&!r104)
             return stop(s,triangle?0x24e334:r104?0x24cec8:0x24cf10,GH_ACTOR_MOTION_UNSUPPORTED);
         const float timer=number(word(p+0x604)),rate=number(word(p+0x5a8));
         if(!isfinite(timer)||!isfinite(rate))return stop(s,0x24cfa4,GH_ACTOR_MOTION_UNSUPPORTED);

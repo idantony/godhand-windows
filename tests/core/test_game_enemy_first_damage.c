@@ -6485,6 +6485,31 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
     motion->b.sound=impact_sound;
     motion->b.sound_context=&sound;
     const uint32_t old_frame=word(e+0x430);
+    /* Predict the ORIGINAL dependency020A Square jump-table leaf from the
+     * same pre-call MT, never from the selected row returned by the host.
+     * The independent acquired DAT header supplies this clip's exact end. */
+    CHECK(first->enemy202->entry.request.dependency_kind==0x20a);
+    gh_game_mt expected_reaction_rng=init->random;uint32_t reaction_draw;
+    CHECK(!gh_game_mt_next_0030f348(&expected_reaction_rng,&reaction_draw));
+    const size_t expected_reaction_row=0x9b0u+8u*(reaction_draw%3u);
+    const gh_object_view *reaction_resource=&first->enemy202->entry.resource;
+    CHECK(reaction_resource->bytes&&reaction_resource->file_extent_known&&
+        reaction_resource->file_extent<=reaction_resource->size&&
+        expected_reaction_row+8u<=reaction_resource->file_extent);
+    const uint8_t *reaction_row=reaction_resource->bytes+expected_reaction_row;
+    const size_t expected_reaction_motion=word(reaction_row);
+    const size_t expected_reaction_sequence=word(reaction_row+4);
+    CHECK(expected_reaction_motion<=reaction_resource->file_extent&&
+        8u<=reaction_resource->file_extent-expected_reaction_motion&&
+        !memcmp(reaction_resource->bytes+expected_reaction_motion,"mtb3",4));
+    const uint8_t *reaction_header=reaction_resource->bytes+expected_reaction_motion;
+    const unsigned reaction_frame_count=(unsigned)reaction_header[4]|(unsigned)reaction_header[5]<<8;
+    /* Verified original em02.dat MTB headers:9B0=21,9B8=21,9C0=24. */
+    static const unsigned original_reaction_frames[3]={21,21,24};
+    CHECK(reaction_frame_count==original_reaction_frames[reaction_draw%3u]&&reaction_header[6]&&
+        expected_reaction_sequence<=reaction_resource->file_extent&&
+        4u<=reaction_resource->file_extent-expected_reaction_sequence&&
+        !memcmp(reaction_resource->bytes+expected_reaction_sequence,"SEQ",3));
     const gh_actor_motion_status resumed=gh_enemy202_move_00208be0(
         &move,first->enemy202,&player.view,elf,elf_size);
     fprintf(stderr,"reaction animation status=%d pc=%08x phase=%u sound=%u yaw=%08x frame=%08x old=%08x\n",
@@ -6493,11 +6518,14 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         move.dispatch_pc == 0x24c0f0 && move.state1_phase == 18 &&
         move.damage.phase == 12 && sound.count == 2 && !e[0x1864] && !e[0x1867] &&
         (word(e+0x16d0)&0x8002)==2);
-    CHECK(move.reaction_resource_offset == 0x774 && init->random.index==after_effect_rng+1);
-    const uint8_t *reaction_row=first->enemy202->entry.resource.bytes+move.reaction_resource_offset;
-    CHECK(word(reaction_row)==0x2c2980 && word(reaction_row+4)==0x2c3640 && motion->motion.frames==11 &&
-        move.substate67_motion.motion_offset==word(reaction_row) && motion->sequence_offset==word(reaction_row+4) &&
-        move.substate67_motion.blend_frames==2 && word(e+0x430)==0x3f800000 && e[0x2f6]==1);
+    CHECK(move.reaction_resource_offset==expected_reaction_row&&
+        !memcmp(&expected_reaction_rng,&init->random,sizeof(expected_reaction_rng)));
+    CHECK(motion->motion.frames==reaction_frame_count&&
+        move.substate67_motion.motion_offset==expected_reaction_motion&&
+        motion->motion.offset==expected_reaction_motion&&motion->sequence_offset==expected_reaction_sequence&&
+        move.substate67_motion.release_previous==1&&!move.substate67_motion.start_frame_bits&&
+        move.substate67_motion.blend_frames==2&&!move.substate67_motion.flags&&
+        word(e+0x430)==0x3f800000&&e[0x2f6]==1);
     CHECK(gh_enemy202_move_00208be0(&move,first->enemy202,&player.view,elf,elf_size) ==
         GH_ACTOR_MOTION_UNSUPPORTED && move.frontier == 0x26ef60 && sound.count == 2 &&
         word(e+0x430)==0x3f800000 && (word(e+0x548)>>16) == hp_before-3 &&
@@ -6518,7 +6546,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         finished,move.frontier,move.substate67_stage,word(e+0x430),move.original_returned);
     CHECK(!finished && !move.frontier && move.original_returned && word(e+0x430)==0x3f800000 && sound.count==2);
     CHECK(!gh_hitarea_object_set_active_001fd668(&tail.give_objects[4],0,&frontier));
-    for(unsigned frame=2;frame<=11;frame++){
+    for(unsigned frame=2;frame<=reaction_frame_count;frame++){
         CHECK(!gh_collision_pairs_step_002b9d58(pairs,GH_STATIC_BINARY32_REFERENCE,&frontier));
         CHECK(!gh_hitarea_frame_resume_bound_001fdfd8(
             init,b->entry.work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&frontier));
@@ -6527,10 +6555,10 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         gh_actor_motion_status step=gh_enemy202_move_00208be0(&move,first->enemy202,&player.view,elf,elf_size);
         fprintf(stderr,"reaction frame%u status%d pc=%08x phase=%u body=%u state=%08x sample=%08x sounds=%u\n",
             frame,step,move.frontier,move.state1_phase,move.substate67_stage,word(e+0x2f4),word(e+0x430),sound.count);
-        const float expected_frame=frame<11?(float)frame:10.0f;
+        const float expected_frame=(float)(frame<reaction_frame_count?frame:reaction_frame_count-1u);
         CHECK(!step && !move.frontier && move.original_returned &&
             !memcmp(e+0x430,&expected_frame,4) && sound.count==2 &&
-            word(e+0x2f4)==(frame<11?0x00010001u:0u) && (word(e+0x548)>>16)==145);
+            word(e+0x2f4)==(frame<reaction_frame_count?0x00010001u:0u) && (word(e+0x548)>>16)==145);
     }
     for(unsigned serial=0;serial<3;serial++){
         const float first_frame=(float)(serial==0?1:serial==1?21:61);
