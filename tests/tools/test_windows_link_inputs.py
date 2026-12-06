@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import subprocess
 import tempfile
+import textwrap
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
@@ -92,6 +93,53 @@ class LinkInputTests(unittest.TestCase):
             self.assertIn(b'already owned', child.stderr)
         with BuildDirectoryLock(self.root / 'target'):
             pass
+
+    def test_windows_builder_waits_before_entering_owned_target(self):
+        project = Path(__file__).resolve().parents[2]
+        scratch = self.root / 'windows build'
+        sdk = self.root / 'sdk'
+        sdk.mkdir()
+        marker = self.root / 'entered-build.txt'
+        code = textwrap.dedent(f'''\
+            import importlib.util
+            from pathlib import Path
+            import sys
+
+            spec = importlib.util.spec_from_file_location(
+                'waiting_windows_builder', {str(project / 'tools/build-windows.py')!r})
+            build = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(build)
+
+            def entered_target(*args):
+                Path({str(marker)!r}).write_text('entered after release')
+                return 0
+
+            build.build_target = entered_target
+            sys.argv = ['build-windows.py', '--target', 'startup-cpu-qa',
+                        '--scratch', {str(scratch)!r}, '--sdk-lib', {str(sdk)!r},
+                        '--compiler', sys.executable,
+                        '--compiler-cache', {str(self.root / 'compiler-cache')!r},
+                        '--object-cache', {str(self.root / 'objects')!r}]
+            raise SystemExit(build.main())
+        ''')
+        child = None
+        try:
+            with BuildDirectoryLock(scratch / 'build/windows-startup-cpu-qa'):
+                child = subprocess.Popen([sys.executable, '-B', '-c', code],
+                                         cwd=project / 'tools', stdout=subprocess.PIPE,
+                                         stderr=subprocess.PIPE)
+                self.assertIn(b'Waiting for shared build directory', child.stdout.readline())
+                self.assertIsNone(child.poll())
+                self.assertFalse(marker.exists())
+            output, errors = child.communicate(timeout=10)
+            self.assertEqual(child.returncode, 0, errors.decode(errors='replace'))
+            self.assertEqual(marker.read_text(), 'entered after release')
+            self.assertEqual(output, b'')
+        finally:
+            if child is not None:
+                if child.poll() is None:
+                    child.kill()
+                child.communicate(timeout=10)
 
     def test_lock_releases_after_failure_without_removing_others(self):
         with self.assertRaises(RuntimeError):

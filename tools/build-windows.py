@@ -78,7 +78,7 @@ def main():
         parser.error("Object cache must stay outside the source snapshot")
     build = scratch / "build" / ("windows-" + args.target)
     logs = scratch / "logs" / ("windows-" + args.target)
-    with BuildDirectoryLock(build):
+    with BuildDirectoryLock(build, wait=True):
         return build_target(args, scratch, sdk, compiler, cache_root, build, logs)
 
 
