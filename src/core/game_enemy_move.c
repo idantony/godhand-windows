@@ -138,6 +138,33 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_title_player_view *view=entry?&entry->object.view:NULL;
     const uint8_t *p=view&&view->bytes&&view->size>=0x568?view->bytes:NULL;
+    if(pc==0x230f20&&p&&view->size>=0x186c){
+        const gh_object_view *r=&entry->resource;
+        const gh_actor_motion *motion=s->runtime.motion;
+        const gh_actor_model *model=&entry->initialize.model.model;
+        gh_title_player_view peer={0};uint32_t target_pc=0;
+        const uint32_t handle=word(p+0x17a0);
+        const int target_status=handle&&s->targets.resolve?
+            (int)s->targets.resolve(s->targets.context,handle,&peer,&target_pc):-1;
+        fprintf(stderr,"QA_LINKED_TURN_FAILURE {\"handle\":%u,\"object_kind\":%u,"
+            "\"appearance\":%u,\"registered_model\":%d,\"resource_kind\":%u,"
+            "\"resource_size\":%zu,\"resource_extent\":%zu,\"extent_known\":%u,"
+            "\"model_owner\":%d,\"motion_owner\":%d,\"resource_owner\":%d,"
+            "\"row1b8\":[%u,%u],\"linked_handle\":%u,\"target_status\":%d,"
+            "\"target_pc\":%u,\"target_size\":%zu,\"target_vtable\":%u,"
+            "\"target_dependency\":%u,\"target_state\":%u,\"pending_stage\":%u,"
+            "\"seq_flags\":%u,\"timers\":[%u,%u,%u,%u]}\n",
+            entry->handle,entry->request.object_kind,entry->request.appearance,
+            gh_enemy_entry_model_is_registered(model),r->kind,r->size,r->file_extent,
+            r->file_extent_known,model->root.bytes==p,motion&&motion->b.model==model,
+            motion&&motion->b.resource==r->bytes,
+            r->bytes&&r->size>=0x1c0?word(r->bytes+0x1b8):0,
+            r->bytes&&r->size>=0x1c0?word(r->bytes+0x1bc):0,
+            handle,target_status,target_pc,peer.size,peer.original_vtable214,
+            peer.bytes&&peer.size>=0x568?word(peer.bytes+0x564):0,
+            peer.bytes&&peer.size>=0x2f8?half(peer.bytes+0x2f4):0,s->substate67_stage,
+            half(p+0x3ac),word(p+0x5f0),word(p+0x5f4),word(p+0x5f8),word(p+0x5fc));
+    }
     fprintf(stderr,"QA_ENEMY_STOP {\"file\":\"game_enemy_move.c\",\"line\":%u,"
         "\"pc\":\"%08X\",\"status\":%u,\"stage\":%u,\"ai_pc\":\"%08X\","
         "\"room\":%u,\"stamp\":%u,\"dependency\":%u,\"runtime_dependency\":%u,"
@@ -10506,7 +10533,21 @@ static gh_actor_motion_status advance_formation_em02_00223470(gh_enemy202_move *
     return advance_state0_tail(s,p);
 }
 
-/* The original west EM00's 42 uses the ordinary 1B8/1BC clip row. */
+static int registered_linked_motion_owner(const gh_enemy202_move *s,const uint8_t *p,size_t row_end)
+{
+    const gh_enemy_entry *entry=&s->enemy->entry;
+    const gh_actor_motion *motion=&s->enemy->motion.motion;
+    const gh_object_view *resource=&entry->resource;
+    return s->runtime.entry==entry&&s->runtime.motion==motion&&
+        entry->object.view.bytes==p&&registered_motion(&s->runtime)&&
+        motion->b.model==&entry->initialize.model.model&&
+        resource->kind==entry->request.object_kind&&resource->file_extent_known&&
+        resource->file_extent>=row_end&&resource->file_extent<=resource->size&&
+        motion->b.resource_bytes==resource->file_extent;
+}
+
+/* Matched cEm00_stepTurnToLinkedObject: ordinary dependencies use 1B8/1BC.
+ * 213/217's separate 2F6C/2F70 and fx6 path remains unsupported here. */
 static gh_actor_motion_status advance_formation_00230f20(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=230, TRACK, STEP, CHOOSE, ROTATE, TRANSLATE, MARKERS, SOLID, GIVE };
@@ -10531,7 +10572,11 @@ static gh_actor_motion_status advance_formation_00230f20(gh_enemy202_move *s,uin
         /* This marker clears the partner after it starts the paired response. */
         opening_pair=peer_match||(!partner&&p[0x2f6]==1&&word(p+0x5f4)==1);
     }
-    if(word(p+0x564)!=0x200||(!r100_at2_formation(work,p)&&!opening_pair)||p[0x2f7])
+    const uint32_t dependency=word(p+0x564);
+    const int registered_ordinary=dependency!=0x213&&dependency!=0x217&&
+        registered_linked_motion_owner(s,p,0x1c0);
+    if((!registered_ordinary&&(dependency!=0x200||
+        (!r100_at2_formation(work,p)&&!opening_pair)))||p[0x2f7])
         return stop(s,0x230f20,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         p[0x186a]=2;
@@ -10651,7 +10696,11 @@ static gh_actor_motion_status advance_formation_partner_002311a8(gh_enemy202_mov
     const int opening_partner=work&&work->room==0x100&&actor->original_vtable214==0x4479c8&&
         half(p+0x2fe)==0x202&&word(p+0x564)==0x203&&half(p+0x640)==19&&
         !p[0x1650]&&!word(p+0x16c4)&&half(p+0x2f4)==0x6500&&p[0x2f6]<=1&&!p[0x2f7];
-    if((!r100_at2_formation(work,p)&&!opening_partner)||p[0x2f7])
+    /* Actual EM14/15 use this original default row, not 948 or 11A0. */
+    const uint32_t dependency=word(p+0x564);
+    const int registered_partner=(dependency==0x214||dependency==0x215)&&
+        registered_linked_motion_owner(s,p,0x1c8);
+    if((!registered_partner&&!r100_at2_formation(work,p)&&!opening_partner)||p[0x2f7])
         return stop(s,0x2311a8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage)
         s->substate67_stage=p[0x2f6]==0?BIND:p[0x2f6]==1?STEP:5;

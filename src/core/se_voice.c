@@ -27,7 +27,7 @@ struct voice {
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
- uint8_t sequence_square_cc,sequence_paired_thrust;
+ uint8_t sequence_square_cc,sequence_paired_thrust,sequence_linked_turn;
  uint32_t sequence_recovery_dependency;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  const gh_om_factory *object_factory;uint32_t object_handle;
@@ -148,6 +148,27 @@ static const uint8_t *r103_boss_voice_actor(const struct voice *v)
 static int r103_boss_grab_attempt(const uint8_t *actor)
 {
  return actor&&h(actor+0x2f4)==0x4b00&&actor[0x2f6]==1&&!actor[0x2f7];
+}
+
+/* Matched 2311A8 issues the existing local reaction cue immediately after
+ * binding the registered EM14/15 response row. Keep the original descriptor,
+ * variation draw and PCM checks in enemy_reaction_profile. */
+static int registered_boss_linked_response(const struct voice *v)
+{
+ const gh_actor_model *model=v->model;
+ if(!v->direct_request||!gh_enemy_entry_model_is_registered(model))return 0;
+ const uint8_t *p=model->root.bytes;
+ const uint32_t dependency=w(p+0x564);
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const gh_actor_motion *motion=model->motion_owner;
+ return (dependency==0x214||dependency==0x215)&&w(p+0x2f4)==0x6500&&
+    motion&&motion->bound&&motion->complete&&motion->b.model==model&&
+    motion->b.work==entry->b.work&&motion->b.resource==entry->resource.bytes&&
+    entry->resource.file_extent_known&&entry->resource.file_extent>=0x1c8&&
+    entry->resource.file_extent<=entry->resource.size&&
+    motion->b.resource_bytes==entry->resource.file_extent&&
+    motion->motion.offset==w(entry->resource.bytes+0x1c0)&&motion->sequence_valid&&
+    motion->sequence_offset==w(entry->resource.bytes+0x1c4);
 }
 
 static int r103_em14_hold_voice(const struct voice *v,const uint8_t *actor,unsigned phase)
@@ -317,6 +338,7 @@ static int enemy_reaction_profile(const struct voice *v,int16_t bank,int16_t pro
        ((state==0x0101||state==0x0701)&&!phase));
   const int arena_boss=r103_boss_voice_actor(v)&&v->part_index==-1&&
       (v->combat_profile||((state==0x0001||state==0x0101)&&!phase&&!root->bytes[0x2f7])||
+       registered_boss_linked_response(v)||
        (state==0x0101&&phase==2&&!root->bytes[0x2f7])||
        (state==0x0701&&!phase&&!h(root->bytes+0x54a))||
        (state==0x1101&&phase<=1&&!root->bytes[0x2f7]&&root->size>=0x17b8&&
@@ -1906,7 +1928,9 @@ static uint32_t enemy_scene_motion_sample(const struct voice *v,int16_t bank,int
     w(p+36)==0x400u&&w(p+40)==0xffffu&&!w(p+44)?(alternate?0x10da0u:0x104d0u):0;
  }
  /* The 214/215 bank group resolves these authored program-6 cues to EM14.SES. */
- if((((boss_landing||boss_grab_attempt||boss_attack)&&boss[0x2f6]==1)||boss_hold_death)&&
+ const int linked_attack=v->sequence_linked_turn&&v->model&&
+    gh_enemy_entry_model_is_registered(v->model)&&v->sequence_resource==v->model->enemy_entry->resource.bytes;
+ if(((((boss_landing||boss_grab_attempt||boss_attack)&&boss[0x2f6]==1)||boss_hold_death)||linked_attack)&&
     bank>=1&&bank!=2&&bank!=3&&v->requested_program==6&&program==6){
   return w(p)==(0x00060000u|(uint16_t)bank)&&w(p+4)==0x002a0005u&&w(p+8)==0x250u&&
     w(p+12)==0x00200000u&&w(p+16)==0x00800080u&&w(p+20)==0x005a0040u&&w(p+24)==0x00c8ff38u&&
@@ -2257,7 +2281,9 @@ static int centered_enemy_motion_profile(const struct voice *v,int16_t bank,int1
  const int grab_escape=program==0x70&&model->work->room==0x104&&
     model->root.original_vtable214==0x41d220&&h(actor+0x2fe)==0x100&&
     w(actor+0x2f4)==0x00050901u;
- if(!grab_escape&&(model->work->room!=0x100||model->root.size<0x16c8||
+ const int linked_turn=program==0x70&&v->sequence_linked_turn&&
+    gh_enemy_entry_model_is_registered(model)&&v->sequence_resource==model->enemy_entry->resource.bytes;
+ if(!grab_escape&&!linked_turn&&(model->work->room!=0x100||model->root.size<0x16c8||
     model->root.original_vtable214!=0x4479c8))return 0;
  if(program==0x7c){
   const uint32_t dep=w(actor+0x564);
@@ -2271,7 +2297,7 @@ static int centered_enemy_motion_profile(const struct voice *v,int16_t bank,int1
  }
  const int opening_pair=program==0x70&&h(actor+0x2fe)==0x202&&w(actor+0x564)==0x200&&
     h(actor+0x640)==20&&!actor[0x1650]&&!w(actor+0x16c4)&&w(actor+0x2f4)==0x00014200u;
- if(!grab_escape&&!opening_pair&&(h(actor+0x2fe)!=0x202||w(actor+0x564)!=0x200||h(actor+0x640)!=3||
+ if(!grab_escape&&!linked_turn&&!opening_pair&&(h(actor+0x2fe)!=0x202||w(actor+0x564)!=0x200||h(actor+0x640)!=3||
     actor[0x1650]!=2||w(actor+0x16c4)!=6||h(actor+0x2f4)!=0x4200||actor[0x2f6]!=1))return 0;
  if(program==0xae){
   if(w(p)!=0x00ae0000u||w(p+4)!=0x021c0067u||w(p+8)!=0x23cu||w(p+12)!=0x00100000u||
@@ -4816,6 +4842,24 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  unsigned index=64;for(unsigned i=0;i<64;i++)if(s->voices[i].used==2&&s->voices[i].source_owner==owner&&s->voices[i].request_key==key){index=i;break;}
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND)return GH_VOICE_OK;if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64)return GH_VOICE_OK;/* GenuineEEpoolfull BEFOREMT. */
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;if((!bank&&program==0x106&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
+  if(origin&&part==-1){
+   /* The matched 230F20 caller bound this ordinary resource row before
+    * the actual SEQ queued CORE70. Preserve that origin through pitch setup. */
+   if(((program==0x70&&!bank&&!origin->source_bank)||
+       (program==6&&bank==1&&origin->source_bank==1))&&origin->source_program==program&&
+      !origin->source_flags&&!origin->variations&&gh_enemy_entry_model_is_registered(model)){
+    const gh_enemy_entry *entry=model->enemy_entry;
+    const gh_actor_motion *motion=model->motion_owner;
+    const uint32_t dependency=w(model->root.bytes+0x564);
+    if((dependency==0x214||dependency==0x215)&&w(model->root.bytes+0x2f4)==0x00014200u&&
+       motion&&motion->b.model==model&&motion->b.resource==entry->resource.bytes&&
+       origin->resource==entry->resource.bytes&&origin->resource_bytes==entry->resource.file_extent&&
+       origin->resource_bytes>=0x1c0&&motion->motion.offset==w(origin->resource+0x1b8)&&
+       origin->sequence_offset==w(origin->resource+0x1bc)){
+     v->sequence_linked_turn=1;v->sequence_resource=origin->resource;
+    }
+   }
+  }
   if(origin&&part==-1&&!bank){
    if(program==0xcc)v->sequence_square_cc=(uint8_t)player_square_cc_record(origin);
    if(origin->borrowed_grab_impact){
@@ -4950,7 +4994,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   if(v->variants&&v->descriptor[0x23])return unsupported(s,0x2cbd10);
   int suppressed;
   gh_voice_status duplicate=attached_duplicate(s,v,&suppressed);
-  if(duplicate)return duplicate;
+  if(duplicate){
+#ifdef GH_NATIVE_STARTUP_QA
+   qa_pcm_prepare(s,v,v->info.bank,v->info.program,v->descriptor,"DUPLICATE_FAILURE",__LINE__);
+#endif
+   return duplicate;
+  }
   if(suppressed){drop(s,(int)index,0);return GH_VOICE_OK;}
   v->setup_stage=4;
  }

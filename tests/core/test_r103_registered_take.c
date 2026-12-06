@@ -34,6 +34,7 @@
 #include "game_actor_attached_sound.h"
 #include "game_player_abort.h"
 #include "audio_startup.h"
+#include "se_voice.h"
 #include "game_player_init_tail.h"
 #include "game_player_child_tail.h"
 #include "game_player_targets.h"
@@ -87,6 +88,193 @@ static gh_actor_motion_status paused_rear_release(void *context,
     ++*calls;
     *pc=0x306200;
     return GH_ACTOR_MOTION_UNSUPPORTED;
+}
+
+/* Real registered EM14/15 owners; pause the original old-SEQ release so
+ * candidate row, mirror and retry can be inspected without fabricating IO. */
+static int registered_linked_turn(gh_enemy_ems *owner,gh_game_init_state *init,
+    const uint8_t *elf,size_t elf_size,unsigned stamp,unsigned response)
+{
+    gh_game_title_player *actor=NULL;uint32_t handle;gh_enemy_ems_live live={0};
+    CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
+        !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
+        !gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+    gh_enemy_actor *enemy=live.enemy202;
+    gh_actor_motion *motion=&enemy->motion.motion;
+    uint8_t *p=actor->view.bytes;
+    const gh_actor_motion saved_motion=*motion;
+    const gh_object_view saved_resource=enemy->entry.resource;
+    const uint8_t published=enemy->entry.published;
+    uint8_t saved[0x1980];CHECK(actor->view.size>=sizeof(saved));memcpy(saved,p,sizeof(saved));
+    gh_game_title_player player={0};uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};
+    CHECK(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player.view));
+    for(unsigned trial=0;trial<8;++trial){
+        *motion=saved_motion;memcpy(p,saved,sizeof(saved));
+        enemy->entry.resource=saved_resource;enemy->entry.published=published;
+        memcpy(p+0x2f4,&(uint32_t){response?0x6500:0x4200},4);
+        p[0x17c3]=trial==1?255:0;
+        memcpy(p+0x570,&(uint16_t){321},2);memcpy(p+0x574,&(uint32_t){2},4);
+        unsigned calls=0;motion->sequence_valid=0;
+        motion->b.effect=paused_rear_release;motion->b.context=&calls;
+        if(trial==2)enemy->entry.published=0;
+        if(trial==3)motion->b.resource++;
+        if(trial==4)enemy->entry.resource.file_extent=0x1bf;
+        if(trial==5)motion->b.resource_bytes--;
+        if(trial==6)p[0x2f7]=1;
+        if(trial==7)enemy->entry.resource.kind=0x202;
+        gh_enemy202_move move={.stage=10,.pending_ai_pc=response?0x2311a8:0x230f20};
+        gh_game_mt before=init->random;
+        CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size));
+        if(trial>=2)CHECK(!calls&&!move.substate67_motion.active);
+        else{
+            const gh_actor_motion_call *call=&move.substate67_motion;
+            if(move.frontier!=0x306200||calls!=1)fprintf(stderr,
+                "linked stamp%u trial%u pc%08X calls%u stage%u resource%zu/%zu motion%zu registered%d\n",
+                stamp,trial,move.frontier,calls,move.substate67_stage,
+                saved_resource.size,saved_resource.file_extent,motion->b.resource_bytes,
+                gh_enemy_entry_model_is_registered(motion->b.model));
+            CHECK(move.frontier==0x306200&&calls==1&&call->active&&!call->complete&&
+                call->motion_offset==word(saved_resource.bytes+(response?0x1c0:0x1b8))&&
+                call->candidate_offset==word(saved_resource.bytes+(response?0x1c4:0x1bc))&&
+                call->start_frame_bits==0&&call->blend_frames==(response?10u:5u)&&
+                call->flags==(trial==1?2:0)&&call->release_previous==1);
+            CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&
+                move.frontier==0x306200&&calls==2&&!call->complete);
+        }
+        CHECK(!memcmp(&before,&init->random,sizeof(before)));
+    }
+    *motion=saved_motion;memcpy(p,saved,sizeof(saved));
+    enemy->entry.resource=saved_resource;enemy->entry.published=published;
+    printf("PASS registered EM%X linked %s, mirror NZ, exact blend%u/release retry, six owner/resource/variant guards\n",
+        word(p+0x564),response?"response 1C0/1C4":"turn 1B8/1BC",response?10:5);
+    return 0;
+}
+
+typedef struct {uint32_t flags[2];gh_game_scene_tables empty_scene;} linked_voice_environment;
+static gh_voice_status linked_voice_probe(void *context,const float position[4],int update,
+    gh_se_attached_environment *env,uint32_t *pc)
+{
+    (void)position;(void)update;*pc=0;
+    linked_voice_environment *observed=context;
+    *env=(gh_se_attached_environment){.output_mode=1,.gain64_bits=0x3f800000,.se_level_q8=0x5a00,
+        .listener_matrix_d0={0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000},
+        .sound_flags_ac=observed->flags,.sound_flags_b0=observed->flags+1,
+        .scene_tables=&observed->empty_scene};
+    return GH_VOICE_OK;
+}
+typedef struct {unsigned calls,selection;} linked_voice_random;
+typedef struct {const gh_motion_sound_request *request;uint32_t accepted_handle;} linked_sequence_capture;
+static gh_actor_motion_status pause_linked_sequence(void *context,const gh_motion_sound_request *request,
+    uint32_t *handle,uint32_t *pc)
+{
+    linked_sequence_capture *observed=context;
+    if(request->program==0x70&&observed->accepted_handle){*handle=observed->accepted_handle;*pc=0;return GH_ACTOR_MOTION_OK;}
+    observed->request=request;*handle=0;*pc=0x2cba48;
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+}
+static gh_voice_status linked_voice_draw(void *context,uint32_t *draw,uint32_t *pc)
+{
+    linked_voice_random *random=context;++random->calls;*draw=random->selection;*pc=0;
+    return GH_VOICE_OK;
+}
+
+/* Submit original PCM to a muted native output. The real replay separately
+ * checks the caller's original MT stream; this selects all authored variants. */
+static int registered_linked_voice(gh_enemy_ems *owner,gh_game_init_state *init,gh_disc *disc,unsigned stamp)
+{
+    gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle;
+    CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
+        !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
+        !gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+    gh_enemy_actor *enemy=live.enemy202;gh_actor_motion *motion=&enemy->motion.motion;
+    gh_actor_model *model=motion->b.model;uint8_t *p=actor->view.bytes;
+    gh_actor_motion saved_motion=*motion;uint8_t saved[0x1980];memcpy(saved,p,sizeof(saved));
+    memcpy(p+0x2f4,&(uint32_t){0x6500},4);memcpy(p+0x570,&(uint16_t){0xffff},2);
+    motion->sequence_valid=0;gh_actor_motion_call call={0};
+    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call,motion,&motion->b,
+        word(enemy->entry.resource.bytes+0x1c0),word(enemy->entry.resource.bytes+0x1c4),0,10,0,1));
+    CHECK(!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+    gh_audio_registry *registry=NULL;gh_audio_output *output=NULL;int32_t native;
+    CHECK(!gh_audio_registry_create(&registry)&&!gh_audio_startup_load(registry,disc)&&
+        !gh_audio_output_create(&output,&native)&&!gh_audio_output_set_gain(output,0));
+    size_t bytes;void *data=load(disc,"se/em14.ses",&bytes);gh_audio_token token;
+    CHECK(data&&!gh_audio_commit_se_with_external_index(registry,1,data,bytes,disc,&token)&&
+        gh_audio_token_complete(registry,token));free(data);
+    gh_se_mix mix;CHECK(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE));
+    for(unsigned selection=0;selection<3;++selection){
+        gh_se_voice_engine *voices=NULL;uint32_t voice=0;
+        CHECK(!gh_se_voice_create(registry,output,&mix,&voices)&&!gh_se_voice_bind_pitch_reference(voices,disc));
+        linked_voice_random random={.selection=selection};
+        linked_voice_environment environment={0};
+        /* A failed owner check retains the already drawn descriptor. */
+        enemy->entry.published=0;
+        CHECK(gh_se_voice_request_attached(voices,enemy,&voice,model,-1,1,0,0,0,
+            linked_voice_probe,&environment,linked_voice_draw,&random,&voice)==GH_VOICE_UNSUPPORTED&&
+            gh_se_voice_frontier(voices)==0x2cbf78&&random.calls==1&&!voice);
+        enemy->entry.published=1;
+        CHECK(!gh_se_voice_request_attached(voices,enemy,&voice,model,-1,1,0,0,0,
+            linked_voice_probe,&environment,linked_voice_draw,&random,&voice)&&voice&&random.calls==1);
+        gh_se_voice_info info;
+        CHECK(!gh_se_voice_query(voices,voice,&info)&&info.pending&&!info.native_voice&&
+            info.program==(int)selection&&info.sample_slot==selection&&info.rate==11025&&
+            !info.pitch_q12); /* authored range is selected by the later SDK update */
+        const gh_voice_status updated=gh_se_voice_update(voices);
+        if(updated)fprintf(stderr,"linked voice stamp%u variation%u update%d frontier%08X\n",
+            stamp,selection,updated,gh_se_voice_frontier(voices));
+        CHECK(!updated&&!gh_se_voice_query(voices,voice,&info)&&
+            !info.pending&&info.native_voice&&info.frames&&info.pitch_q12&&random.calls==1);
+        CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
+        gh_se_voice_destroy(voices);
+    }
+    *motion=saved_motion;memcpy(p,saved,sizeof(saved));
+    memcpy(p+0x2f4,&(uint32_t){0x00014200},4);memcpy(p+0x570,&(uint16_t){0xffff},2);
+    motion->sequence_valid=0;call=(gh_actor_motion_call){0};
+    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call,motion,&motion->b,
+        word(enemy->entry.resource.bytes+0x1b8),word(enemy->entry.resource.bytes+0x1bc),0,5,0,1)&&
+        !gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+    linked_sequence_capture observed={0};
+    motion->b.sound=pause_linked_sequence;motion->b.sound_context=&observed;
+    for(unsigned frame=0;frame<100&&!observed.request;++frame){
+        int ended;uint32_t pc;
+        const gh_actor_motion_status stepped=gh_actor_motion_step_00157c18(motion,
+            *enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+        CHECK(!stepped||(stepped==GH_ACTOR_MOTION_UNSUPPORTED&&observed.request&&pc==0x2cba48));
+    }
+    const gh_motion_sound_request *request=observed.request;
+    CHECK(request==&motion->pending_sound&&request->program==0x70&&request->bank==0);
+    gh_se_voice_engine *voices=NULL;uint32_t voice=0;linked_voice_environment environment={0};
+    CHECK(!gh_se_voice_create(registry,output,&mix,&voices)&&!gh_se_voice_bind_pitch_reference(voices,disc));
+    gh_motion_sound_request forged=*request;forged.sequence_record[0]^=1;
+    CHECK(gh_se_voice_request_attached_sequence(voices,enemy,&voice,model,-1,0,0x70,0,0,
+        linked_voice_probe,&environment,NULL,NULL,&voice,&forged)&&!voice&&!model->sound_borrowers);
+    CHECK(!gh_se_voice_request_attached_sequence(voices,enemy,&voice,model,-1,0,0x70,0,0,
+        linked_voice_probe,&environment,NULL,NULL,&voice,request)&&voice);
+    memcpy(p+0x2f4,&(uint32_t){0},4); /* queued source survives a later decision */
+    CHECK(!gh_se_voice_update(voices));
+    gh_se_voice_info info;CHECK(!gh_se_voice_query(voices,voice,&info)&&
+        info.program==0x70&&!info.pending&&info.native_voice&&info.frames);
+    observed.accepted_handle=voice;observed.request=NULL;
+    memcpy(p+0x2f4,&(uint32_t){0x00014200},4);
+    for(unsigned frame=0;frame<100&&!observed.request;++frame){
+        int ended;uint32_t pc;
+        const gh_actor_motion_status stepped=gh_actor_motion_step_00157c18(motion,
+            *enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+        CHECK(!stepped||(stepped==GH_ACTOR_MOTION_UNSUPPORTED&&observed.request&&pc==0x2cba48));
+    }
+    request=observed.request;
+    CHECK(request==&motion->pending_sound&&request->program==6&&request->bank==1);
+    uint32_t local_voice=0;
+    CHECK(!gh_se_voice_request_attached_sequence(voices,enemy,&local_voice,model,-1,1,6,0,0,
+        linked_voice_probe,&environment,NULL,NULL,&local_voice,request)&&local_voice);
+    CHECK(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,local_voice,&info)&&
+        info.program==6&&info.sample_slot==5&&!info.pending&&info.native_voice&&info.frames);
+    CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
+    gh_se_voice_destroy(voices);
+    gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
+    *motion=saved_motion;memcpy(p,saved,sizeof(saved));
+    printf("PASS real EM%X linked response EM14.SES variants0/1/2 muted PCM; failed owner retry consumes one draw\n",word(p+0x564));
+    puts("PASS actual linked-turn SEQ CORE70 muted PCM, forged record rejected, queued origin survives next decision");
+    return 0;
 }
 
 static int registered_boss_rear(gh_enemy_ems *owner,gh_game_init_state *init,
@@ -395,6 +583,11 @@ int main(int argc,char **argv)
     CHECK(!result&&owner);
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!registered_boss_rear(owner,init,&work,elf,elf_size,stamp));
+    for(unsigned stamp=0;stamp<2;++stamp)
+        for(unsigned response=0;response<2;++response)
+            CHECK(!registered_linked_turn(owner,init,elf,elf_size,stamp,response));
+    for(unsigned stamp=0;stamp<2;++stamp)
+        CHECK(!registered_linked_voice(owner,init,disc,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!registered_boss_square_counter(owner,init,elf,elf_size,stamp));
     for(unsigned stamp=0;stamp<8;++stamp){
