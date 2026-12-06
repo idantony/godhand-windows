@@ -186,9 +186,8 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
     const int em202=(kind==0x202&&vtable==0x4479c8&&entry.enemy202&&view->size>=0x1978)||
         devil_220(&entry,kind)||r103_204(&entry,kind)||r104_203(&entry,kind)||
         r200_key_carrier(&entry,kind)||(state->r200_intermediate&&r200_em201(&entry,kind));
-    const int r200=kind==0x2a3&&entry.enemy2a2&&entry.enemy2a2->prefix.bindings.work->room==0x200&&
-        gh_enemy2a2_is_r200_entry(&entry.enemy2a2->prefix.request);
-    const int em2a2=(kind==0x2a2||r200)&&vtable==0x448ca0&&entry.enemy2a2&&view->size>=0x15f0;
+    const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
+    const int em2a2=(kind==0x2a2||ema3)&&vtable==0x448ca0&&entry.enemy2a2&&view->size>=0x15f0;
     const int em2ad=scenery_2ad(&entry,kind);
     if(view->original_vtable214!=vtable||(!em202&&!em2a2&&!em2ad))return stop(frontier,0x312748);
     if(!state->stage){
@@ -255,9 +254,8 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
     const int r200_live=r200_em201(&entry,kind);
     const int standard=(kind==0x202&&entry.enemy202&&view->size>=0x1978&&view->original_vtable214==0x4479c8)||
         devil||r103||r104||r200_key||r200_live;
-    const int r200_ema3=kind==0x2a3&&entry.enemy2a2&&entry.enemy2a2->prefix.bindings.work->room==0x200&&
-        gh_enemy2a2_is_r200_entry(&entry.enemy2a2->prefix.request);
-    const int heavy=(kind==0x2a2||r200_ema3)&&entry.enemy2a2&&view->size>=0x15f0&&view->original_vtable214==0x448ca0;
+    const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
+    const int heavy=(kind==0x2a2||ema3)&&entry.enemy2a2&&view->size>=0x15f0&&view->original_vtable214==0x448ca0;
     const int scenery=scenery_2ad(&entry,kind);
     if(!standard&&!heavy&&!scenery)return stop(frontier,0x30fa00);
     if(!state->stage){

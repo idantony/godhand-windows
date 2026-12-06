@@ -1866,6 +1866,31 @@ gh_actor_motion_status gh_enemy_ems_2ad_dtor_bank_00305778(gh_enemy_ems *owner,
     return GH_ACTOR_MOTION_OK;
 }
 
+int gh_enemy_ems_ema3_retirement_owner(gh_enemy_ems *owner,uint32_t handle)
+{
+    gh_enemy_ems_live live={0};
+    if(gh_enemy_ems_live_at(owner,handle,&live)||!live.enemy2a2||!live.actor||!live.model)return 0;
+    const gh_enemy2a2_init *prefix=&live.enemy2a2->prefix;
+    const gh_actor_model *model=&prefix->model.model;
+    const gh_title_player_view *actor=&live.actor->view;
+    const gh_object_view *resource=&prefix->resource;
+    if(live.model!=model||prefix->root!=actor||!actor->bytes||actor->size<GH_EM2A2_BYTES||
+       actor->original_vtable214!=0x448ca0||model->native_identity!=model||!model->bound||
+       !model->parts_ready||model->root.bytes!=actor->bytes||model->work!=prefix->bindings.work||
+       model->pools!=prefix->bindings.pools||prefix->request.object_kind!=0x2a3||
+       (object_word(actor->bytes+0x2fc)>>16)!=0x2a3||
+       object_word(actor->bytes+0x564)!=prefix->request.dependency_kind||resource->kind!=0x2a3||
+       !resource->file_extent_known||resource->file_extent>resource->size||
+       prefix->model.resource!=resource->bytes||
+       gh_game_objects_validate_source(resource->source.owner,&resource->source,
+           resource->bytes,resource->file_extent))return 0;
+    unsigned occurrence;gh_bundle_entry md;
+    return !gh_enemy_model_occurrence_002ddea0(0x2a3,prefix->request.dependency_kind,&occurrence)&&
+        occurrence==prefix->model.occurrence&&
+        !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",occurrence,&md)&&
+        model->script.bytes==md.bytes&&model->script.size==md.size;
+}
+
 static int slot_index(const gh_game_init_state *manager,const void *slot)
 {
     if(!slot)return -1;
@@ -1946,7 +1971,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const unsigned kind=bytes[0x2fe]|(unsigned)bytes[0x2ff]<<8;
         const int r103=kind==0x204&&gh_enemy204_is_r103_entry(&actor->request,actor->b.work->room);
         const int r104=kind==0x203&&gh_enemy203_is_r104_entry(&actor->request,actor->b.work->room);
-        const int r200=actor->b.work->room==0x200&&gh_enemy2a2_is_r200_entry(&actor->request);
+        const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
         const unsigned hp=bytes[0x54a]|(unsigned)bytes[0x54b]<<8;
         const unsigned request_stamp=actor->request.entry_number;
         const int r200_key=kind==0x201&&!hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2&&
@@ -1960,7 +1985,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
          * and its no-op virtual mark before unlink_slot commits. Destruction
          * remains a separate operation, including its live-effect guards. */
         const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
-        if(kind!=0x202&&kind!=0x2a2&&!scenery&&!r103&&!r104&&!r200&&!r200_key&&!r200_intermediate&&!retired_devil)
+        if(kind!=0x202&&kind!=0x2a2&&!scenery&&!r103&&!r104&&!ema3&&!r200_key&&!r200_intermediate&&!retired_devil)
             return retire_stop(frontier,0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */

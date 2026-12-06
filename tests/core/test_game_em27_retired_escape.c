@@ -812,6 +812,7 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
 
 #include "game_actor_motion_step.h"
 #include "registered_long_death_fixture.inc"
+#include "registered_ema3_retire_fixture.inc"
 #include "registered_md4_paired_fixture.inc"
 #include "registered_md0_escape_fixture.inc"
 #include "registered_md0_counter_fx_fixture.inc"
@@ -1006,6 +1007,8 @@ int main(int argc,char**argv){C(argc==2);
  C(!retired&&retirement.stage==7);
  C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,NULL));
  C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&escape_resource));
+ gh_enemy_retire_bindings ema3_retire=rb;ema3_retire.voices=unlink_voices;
+ registered_ema3_retire_fixture(disc,&eb,&room,elf,elfBytes,&ema3_retire);
  gh_se_voice_destroy(unlink_voices);
  gh_audio_registry_destroy(unlink_registry);
  gh_audio_output_destroy(silent_output);
