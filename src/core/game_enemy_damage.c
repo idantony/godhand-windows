@@ -502,10 +502,10 @@ static int r102_stamp2_punch(const gh_enemy_actor *enemy, const uint8_t *actor, 
     return effect == 7 && r102_stamp2(enemy, actor);
 }
 
-/* Retained PL00 contact on the already registered, unarmed R102 EM0A.
+/* Retained PL00 contact on the registered own-resource MD2 receiver.
  * Authenticate the resource owner, not a state-only extension of a room list.
  * Power comes from the published Take, never the player's later skill. */
-static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
+static int registered_md2_player_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
     if(!enemy||!body||!player||!player->bytes||player->size<0x15f8||
@@ -513,9 +513,8 @@ static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
     const uint8_t *p=enemy->entry.object.view.bytes;
     const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
-    if(!p||!r102_stamp2(enemy,p)||enemy->entry.request.object_kind!=0x202||
-       enemy->entry.request.dependency_kind!=0x20a||enemy->entry.request.entry_number!=2||
-       enemy->entry.request.appearance!=5||enemy->entry.request.dependency_flags||
+    if(!p||enemy->entry.request.object_kind!=0x202||
+       enemy->entry.request.dependency_kind!=0x20a||enemy->entry.request.dependency_flags||
        enemy->motion.motion.b.model!=model||
        !gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b)||
        !enemy->hitareas.created[0]||body!=&enemy->hitareas.units[0]||
@@ -528,6 +527,16 @@ static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
        word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
     const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
     return (effect==0x12&&power==12&&program==10)||(effect==7&&power==3&&program==100);
+}
+
+/* Preserve the older amplified/contact domain; only the lethal caller below
+ * consumes the room-independent resource/Take certificate. */
+static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    return registered_md2_player_contact(enemy,body,player)&&
+        r102_stamp2(enemy,enemy->entry.object.view.bytes)&&
+        enemy->entry.request.entry_number==2&&enemy->entry.request.appearance==5;
 }
 
 static int r102_amplified_player_post(const gh_enemy_actor *enemy,
@@ -3100,9 +3109,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20B3A8 skips the 0x800000 live bracing response at zero HP.
          * The registered standing receiver then uses the same dead-HP
          * table: Give07 -> 20BB80, Give12 -> 20BBB0. */
-        const int gate_em0a_lethal = !half(p+0x54a) && rank==1 && !p[0x2f4] &&
-            (p[0x2f5]==0x4b || p[0x2f5]==0x15) && p[0x2f6]==1 && !p[0x2f7] &&
-            r102_em0a_player_contact(enemy,body,player);
+        /* 431638 ->20BB80: ordinary Give07 with SEQ0 selects20BB9C.
+         * That dead-HP arm does not read current appearance/home/phase.
+         * Retain the original earlier special-state/status/flags gates below. */
+        const int md2_square_lethal=effect==7&&!half(p+0x3ac)&&
+            registered_md2_player_contact(enemy,body,player);
+        const int gate_em0a_lethal = !half(p+0x54a) && rank==1 &&
+            (md2_square_lethal||(!p[0x2f4]&&
+             (p[0x2f5]==0x4b||p[0x2f5]==0x15)&&p[0x2f6]==1&&!p[0x2f7]&&
+             r102_em0a_player_contact(enemy,body,player)));
         const uint32_t excluded_behavior = gate_em0a_lethal ? 0x6020u : 0x806020u;
         const int r102_em00 = r102_close_em00_punch(enemy, p, effect);
         const int lethal_wave4=effect==7&&r101_wave4_em27(enemy,p)&&half(p+0x2f4)==0x0f01&&
