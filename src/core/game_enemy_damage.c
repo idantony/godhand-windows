@@ -2455,7 +2455,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20AF18/B02C/B05C do not read packed state or authored flag20000000.
      * The registered owner and retained Take select the same counter window. */
     const int ordinary_counter_retake=((opening_square_contact&&opening_move==0x01016900u)||
-        (rank==1&&registered_default_counter_owner(enemy,body,player)))&&
+        (rank==1&&(registered_default_counter_owner(enemy,body,player)||
+            (canonical_triangle&&isfinite(number(p+0x173c))&&number(p+0x173c)<=0))))&&
         p[0x17bd]==1&&(word(p+0x16d0)&~0x20000000u)==0x04202402u&&
         word(p+0x16d4)==0x08000000u&&p[0x17bc]==1&&!body->state->heat[0x10]&&
         !word(player->bytes+0x5fc);
@@ -2828,8 +2829,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 body->state->heat[0x10],word(player->bytes+0x5fc),body->state->random.index);
 #endif
         if(ordinary_counter_retake){
-            /* Give07:430E30 ->20B05C, before the ordinary counter probes.
-             * Only the observed alive/nonamplified counter clip is admitted. */
+            /* Give07/12 default ->20B05C, before the ordinary probes.
+             * Canonical Give12 adds only the nonpositive-timer recovery arm. */
             const float facing=number(p+0x760),timer=number(p+0x173c);
             if(!half(p+0x54a)||(flags&0x12cu)||!isfinite(facing)||!isfinite(timer)||
                !enemy->entry.object.view.alias_f0||!player->alias_f0)

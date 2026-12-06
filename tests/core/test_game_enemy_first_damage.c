@@ -5424,6 +5424,63 @@ static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_pla
     !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==(producer>=2?10:100)&&word(body->bytes+0x4c)==power&&word(body->bytes+0x60)==3);
   if(producer!=3)CHECK(!check_registered_em00_square_owner(enemy,player,elf,elf_size,navigation,opacity));
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
+  if(producer==3){
+   /* Actual17221 parameters go through the existing ELF-backed2DA038,
+    * never substitute stored760 for the source-present dynamic angle. */
+   const uint32_t actual_from[3]={3228172785u,1060660188u,3253807125u};
+   const uint32_t actual_to[3]={3228859575u,1060662968u,3252694613u};
+   const uint32_t actual_heading=3186243979u;float from[3],to[3],heading,angle;
+   memcpy(from,actual_from,12);memcpy(to,actual_to,12);memcpy(&heading,&actual_heading,4);
+   CHECK(!gh_player_target_angle_002da038(elf,elf_size,from,to,heading,3.1415927f,&angle,&pc)&&fabsf(angle)<1.5707964f);
+   uint32_t angle_bits;memcpy(&angle_bits,&angle,4);
+   printf("registered recovery original17221 dynamic-angle bits%08X\n",angle_bits);
+   const int16_t old_room=enemy->entry.b.work->room;
+   gh_actor_model *model=&enemy->entry.initialize.model.model;gh_actor_model *identity=model->native_identity;
+   for(unsigned expired=0;expired<10;++expired){
+    memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+    memcpy(body->bytes,published,sizeof(published));memcpy(init->heat,saved_heat,sizeof(saved_heat));init->heat[0x10]=0;
+    enemy->entry.b.work->room=0x105;model->native_identity=identity;
+    memcpy(e+0x2f4,&(uint32_t){0x01016900},4);memcpy(e+0x548,&(uint32_t){(40u<<16)|74u},4);
+    memset(e+0x54c,0,4);memcpy(e+0x3ac,&(uint16_t){0xc0},2);
+    memcpy(e+0x16d0,&(uint32_t){0x24202402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+    memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
+    e[0x17b9]=(uint8_t)(dependency==0x203?0:1);e[0x17ba]=e[0x17bb]=e[0x17bc]=e[0x17bd]=1;
+    memcpy(e+0x17c4,&(uint32_t){1},4);memcpy(e+0x17c8,&(uint32_t){0x000a2468},4);e[0x17bf]=2;
+    memcpy(e+0x173c,&(uint32_t){expired==1?0u:0xbf4c3480u},4);memset(e+0x760,0,4);memset(e+0x104,0,4);
+    memcpy(enemy->entry.object.view.alias_f0,(float[3]){0,0,0},12);
+    memcpy(player->view.alias_f0,(float[3]){0,0,1},12);memcpy(p+0x5e8,&(uint32_t){29},4);memset(p+0x5fc,0,4);
+    if(expired==2)memcpy(e+0x173c,&(float){1},4);
+    if(expired==3)memcpy(e+0x173c,&(uint32_t){0x7fc00000},4);
+    if(expired==4)memcpy(e+0x760,&(float){2},4);
+    if(expired==5)memcpy(player->view.alias_f0,(float[3]){0,0,-1},12);
+    if(expired==6)memcpy(e+0x16d4,&(uint32_t){0x08002000},4);
+    if(expired==7)model->native_identity=NULL;
+    if(expired==8)init->heat[0x10]=1;
+    if(expired==9)enemy->entry.b.boot_elf=NULL;
+    gh_game_mt_seed_0030f2b0(&init->random,123);const gh_game_mt expected=init->random;
+    opening_counter_sound cue={.model=model,.actor=&enemy->entry.object.view};
+    enemy->motion.motion.b.sound=opening_counter_cue;enemy->motion.motion.b.sound_context=&cue;
+    gh_enemy202_hit_call call={0};gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
+    if(expired>=2&&expired<9){CHECK(status&&!cue.attempts&&word(e+0x2f4)!=0x6f00);continue;}
+    if(expired==9){
+     CHECK(status&&pc==0x2da038&&call.phase==3&&death_half(e+0x54a)==28&&!cue.attempts&&
+       word(e+0x17ac)==40&&!memcmp(&expected,&init->random,sizeof(expected)));
+     enemy->entry.b.boot_elf=elf;memcpy(p+0x5e8,&(uint32_t){0},4);
+     memcpy(player->view.alias_f0,(float[3]){0,0,-1},12);
+     CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&pc==0x20b05c&&
+       death_half(e+0x54a)==28&&!memcmp(&expected,&init->random,sizeof(expected)));
+     memcpy(player->view.alias_f0,(float[3]){0,0,1},12);
+     status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
+    }
+    CHECK(!status&&!pc&&call.phase==5&&call.reacted&&!cue.attempts&&word(e+0x2f4)==0x6f00&&
+      death_half(e+0x54a)==40&&word(e+0x17ac)==40&&word(e+0x17c4)==1&&word(e+0x17c8)==0x000a2468&&e[0x17bf]==2&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+    CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&death_half(e+0x54a)==40&&
+      word(e+0x2f4)==0x6f00&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   enemy->entry.b.boot_elf=elf;enemy->entry.b.work->room=old_room;model->native_identity=identity;
+   puts("PASS registered MD0/MD1 original nonpositive counter recovery: real Give12 ledger, dynamic-source angle, HP refund once, no MT/cue/reset; positive/NaN timer/rear/status/owner/Heat guarded and ELF/source-change retry preserved");
+  }
   for(unsigned pose=0;pose<(producer==3?3u:2u);++pose)for(unsigned rear=0;rear<2;++rear){
    memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
    memcpy(body->bytes,published,sizeof(published));memcpy(init->heat,saved_heat,sizeof(saved_heat));init->heat[0x10]=0;
