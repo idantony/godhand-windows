@@ -26,7 +26,8 @@ class NativeFrontierSummaryTests(unittest.TestCase):
         environment.update({key: cls.temporary.name for key in ('TEMP', 'TMP', 'TMPDIR')})
         command = [str(cls.canonical / '.tools/zig-x86_64-windows-0.17.1/zig.exe'), 'cc',
                    '-std=c11', '-target', 'x86_64-windows-gnu', '-O2', '-Wall', '-Wextra', '-Werror',
-                   str(PROJECT / 'tests/core/test_native_frontier_summary.c'), '-o', str(cls.exe)]
+                   '-ffunction-sections', '-Wl,--gc-sections', str(PROJECT / 'tests/core/test_native_frontier_summary.c'),
+                   str(PROJECT / 'src/core/game_init.c'), '-o', str(cls.exe)]
         result = subprocess.run(command, env=environment, capture_output=True, text=True)
         if result.returncode:
             raise AssertionError(result.stderr)
@@ -40,10 +41,12 @@ class NativeFrontierSummaryTests(unittest.TestCase):
                 if compiled.returncode:
                     raise AssertionError(compiled.stderr)
 
-    def run_fixture(self, case='direct', switch='1'):
-        environment = {key: value for key, value in os.environ.items() if key != 'GODHAND_TRACE_NATIVE_INPUT'}
+    def run_fixture(self, case='direct', switch='1', mt_switch=None):
+        environment = {key: value for key, value in os.environ.items() if key not in ('GODHAND_TRACE_NATIVE_INPUT', 'GODHAND_TRACE_NATIVE_MT')}
         if switch is not None:
             environment['GODHAND_TRACE_NATIVE_INPUT'] = switch
+        if mt_switch is not None:
+            environment['GODHAND_TRACE_NATIVE_MT'] = mt_switch
         result = subprocess.run([str(self.exe), case], env=environment, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), 'PASS unchanged actor/contact bytes and errno')
@@ -55,6 +58,17 @@ class NativeFrontierSummaryTests(unittest.TestCase):
         tag, body = text.strip().split(' ', 1)
         self.assertEqual(tag, 'NATIVE_FRONTIER')
         return json.loads(body)
+
+    def test_bounded_decision_preview_is_optional_and_read_only(self):
+        default = json.loads(self.run_fixture('decision').split(' ', 1)[1])
+        self.assertIsNone(default['random_snapshot'])
+        observed = json.loads(self.run_fixture('decision', mt_switch='1').split(' ', 1)[1])
+        self.assertEqual(observed['decision_fields']['room_weapon_handle'], 7)
+        self.assertEqual(observed['random_snapshot']['index'], 624)
+        self.assertEqual(len(observed['random_snapshot']['preview_words']), 4)
+        self.assertNotIn('words', observed['random_snapshot'])
+        self.assertLess(len(self.run_fixture('decision', mt_switch='1')), 4096)
+        self.assertEqual(self.run_fixture('decision', switch=None, mt_switch='1'), '')
 
     def test_default_and_non_one_switch_are_silent(self):
         for value in (None, '0', 'true', '2'):

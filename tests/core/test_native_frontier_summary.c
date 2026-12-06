@@ -1,4 +1,9 @@
 #include "../../src/core/native_frontier_summary.h"
+#include <fenv.h>
+#include "../../src/core/game_hitarea_shapes.h"
+/* Only game_init original MT leaves are used. Pool services must never run. */
+void gh_hitarea_detach_after_pool_reset(gh_game_init_state *s){(void)s;abort();}
+gh_hitarea_status gh_hitarea_pool_slot_clear_001fd580(gh_game_init_state *s,unsigned slot,uint32_t *pc){(void)s;(void)slot;(void)pc;abort();}
 #define CHECK(value) do{if(!(value)){fprintf(stderr,"fixture check failed line%u\n",(unsigned)__LINE__);return 1;}}while(0)
 
 int main(int argc,char **argv)
@@ -53,9 +58,16 @@ int main(int argc,char **argv)
     if(!strcmp(argv[1],"bad_position"))receiver.alias_f0=receiver_bytes+sizeof(receiver_bytes)-4;
     if(!strcmp(argv[1],"success"))record.frontier=0;
     if(!strcmp(argv[1],"stale"))record.status=0;
+    gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,123);const gh_game_mt before_random=random;
+    if(!strcmp(argv[1],"decision")){
+        record.decision_known=1;record.random=&random;record.room_weapon_handle=7;
+    }
+    const int old_round=fegetround();CHECK(!fesetround(FE_UPWARD)&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
     errno=123;
     gh_native_frontier_emit(&record);
     CHECK(errno==123);
+    CHECK(fegetround()==FE_UPWARD&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
+    CHECK(!memcmp(&random,&before_random,sizeof(random)));CHECK(!fesetround(old_round));
     CHECK(!memcmp(receiver_bytes,before_receiver,sizeof(receiver_bytes)));
     CHECK(!memcmp(player_bytes,before_player,sizeof(player_bytes)));
     CHECK(!memcmp(contact,before_contact,sizeof(contact)));

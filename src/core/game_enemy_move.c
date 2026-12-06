@@ -7545,11 +7545,27 @@ static int default_deflect_forced45_fields(const gh_enemy202_move *s,const uint8
         (word(p+0x16d0)&0x200000u)&&(word(p+0x16d4)&0x08000000u)&&
         !(word(p+0x16d4)&0x10380u);
 }
+static gh_actor_motion_status default_deflect_frontier(gh_enemy202_move *s,uint32_t pc)
+{
+    const gh_enemy_entry *entry=&s->enemy->entry;
+    const gh_native_frontier_summary record={.guard="default_deflect.decision",.function=__func__,
+        .file="game_enemy_move.c",.line=__LINE__,.stage=s->substate67_stage,.rank=heat_category(s),
+        .status=GH_ACTOR_MOTION_UNSUPPORTED,.frontier=pc,.receiver=&entry->object.view,.player=s->player,
+        .receiver_handle=entry->handle,.receiver_handle_known=entry->handle!=0,
+        .work_known=entry->b.work!=NULL,.room=entry->b.work?entry->b.work->room:0,
+        .work_clock=entry->b.work?word((const uint8_t *)entry->b.work+0x210):0,
+        .heat_known=entry->b.init!=NULL,.heat_active=entry->b.init?entry->b.init->heat[0x10]:0,
+        .decision_known=1,.held_weapon=s->enemy->timers.held!=NULL,
+        .room_weapon_handle=s->enemy->timers.room_weapon_handle,.room_weapon_stage=s->enemy->timers.room_weapon_stage,
+        .random=entry->b.init?&entry->b.init->random:NULL};
+    gh_native_frontier_emit(&record);
+    return stop(s,pc,GH_ACTOR_MOTION_UNSUPPORTED);
+}
 static gh_actor_motion_status default_deflect_forced45(gh_enemy202_move *s,uint8_t *p)
 {
     gh_game_init_state *init=s->enemy->entry.b.init;
     if(s->substate67_stage==107){
-        if(!default_deflect_forced45_fields(s,p))return stop(s,0x26ee40,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!default_deflect_forced45_fields(s,p))return default_deflect_frontier(s,0x26ee40);
         /* Support probe on a copy, before committing this original prefix. */
         gh_game_mt next=init->random;uint32_t draw;
         if(gh_game_mt_next_0030f348(&next,&draw)||(draw&3u))
@@ -7709,7 +7725,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         /* The same matched rank1 default family uses the existing shared
          * fallback when the first draw declines268068. Probe before writes. */
         if(normal_default){
-            if(!default_deflect_forced45_fields(s,p))return stop(s,0x26ee40,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!default_deflect_forced45_fields(s,p))return default_deflect_frontier(s,0x26ee40);
             gh_game_mt probe=enemy->entry.b.init->random;uint32_t draw;
             if(gh_game_mt_next_0030f348(&probe,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             if(!(draw&3u))return default_deflect_forced45(s,p);

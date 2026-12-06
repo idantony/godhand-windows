@@ -2,6 +2,7 @@
 #define GH_NATIVE_FRONTIER_SUMMARY_H
 /* Optional, read-only failure evidence. No guest pointers or unbounded dumps. */
 #include "game_title_player.h"
+#include "game_init.h"
 #include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -81,6 +82,10 @@ typedef struct {
     const gh_title_player_view *receiver,*source,*player;
     const uint8_t *contact;
     size_t contact_size;
+    /* Optional original decision evidence. A bounded four-word MT preview
+     * requires a separate opt-in and advances a copy, never this owner. */
+    int decision_known;unsigned held_weapon,room_weapon_stage;uint32_t room_weapon_handle;
+    const gh_game_mt *random;
 } gh_native_frontier_summary;
 static inline void gh_native_frontier_emit(const gh_native_frontier_summary *record)
 {
@@ -140,7 +145,32 @@ static inline void gh_native_frontier_emit(const gh_native_frontier_summary *rec
     gh_frontier_append(&out,"\"skill\":");gh_frontier_field(&out,view,0x5e8,4,1);
     gh_frontier_named_field(&out,view,"boost",0x5fc,4,1);
     gh_frontier_named_field(&out,view,"input_action",0x15f4,4,1);
-    gh_frontier_append(&out,"},\"contact\":{");
+    gh_frontier_append(&out,"},\"decision_fields\":");
+    if(record->decision_known){
+        view=record->receiver;
+        gh_frontier_append(&out,"{\"held_weapon\":%u,\"room_weapon_handle\":%u,\"room_weapon_stage\":%u,\"distance618_bits\":",
+            record->held_weapon,(unsigned)record->room_weapon_handle,record->room_weapon_stage);
+        gh_frontier_field(&out,view,0x618,4,1);
+        gh_frontier_named_field(&out,view,"field_object6ec",0x6ec,4,1);
+        gh_frontier_named_field(&out,view,"lock16dc",0x16dc,4,1);
+        gh_frontier_named_field(&out,view,"lock16e0",0x16e0,4,1);
+        gh_frontier_named_field(&out,view,"turn_remaining5f0",0x5f0,4,1);
+        gh_frontier_named_field(&out,view,"mirror17c3",0x17c3,1,1);
+        gh_frontier_append(&out,"}");
+    }else gh_frontier_append(&out,"null");
+    gh_frontier_append(&out,",\"random_snapshot\":");
+    const char *mt_enabled=getenv("GODHAND_TRACE_NATIVE_MT");
+    if(record->random&&mt_enabled&&!strcmp(mt_enabled,"1")){
+        const gh_game_mt original=*record->random;gh_game_mt preview=original;
+        gh_frontier_append(&out,"{\"index\":%u,\"block0\":%u,\"preview_words\":[",
+            (unsigned)original.index,(unsigned)original.words[0]);
+        for(unsigned i=0;i<4;++i){uint32_t draw;
+            if(gh_game_mt_next_0030f348(&preview,&draw))break;
+            gh_frontier_append(&out,"%s%u",i?",":"",(unsigned)draw);
+        }
+        gh_frontier_append(&out,"]}");
+    }else gh_frontier_append(&out,"null");
+    gh_frontier_append(&out,",\"contact\":{");
     gh_title_player_view contact={0};contact.bytes=(uint8_t *)record->contact;contact.size=record->contact_size;
     view=&contact;
     gh_frontier_append(&out,"\"effect\":");gh_frontier_field(&out,view,0x46,2,1);
