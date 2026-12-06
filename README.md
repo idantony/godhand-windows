@@ -16,14 +16,14 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 This is an unfinished native source port. Snapshot `61ac9be` passes436
 actually executed default native tests /1,294 build-test steps;20 optional
 hardware/codec checks were unrequested. The ordinary Windows program builds.
-Subsequent FX/post-hit and rear-heading integrations pass their five affected
-native checks. The latest CPU routes retain their source identities:
+Subsequent bindings and shared finite-sound/death services pass their affected
+native checks. The latest combined CPU verifies all three routes below:
 
 | Route | Source | Verification | Endpoint |
 | --- | --- | --- | --- |
-| R100 New Game, Triangle | `b600075` | 14,702 shared Move observations match | Tick17,201: Gene10 HP; stamp11 zero-HP fall reaches native sound/FX consumers; next original death-dispatch entry `0025E600` is partial |
-| R101 six grab escapes/counters | `4d24430` | All16,774 inputs and states match | Counter at16,716 lowers carrier42→0 HP; Gene19 HP, zero keys; original death entry `0025E600` remains unfinished |
-| R102 legal Square route | `b600075` | All4,222 inputs and states match | Stamp16 reaches0 HP at3,589; terminal Gene22 HP, next motion rebind `002FBE50`; no room-clear claim |
+| R100 New Game, Triangle | `bc93c68` | 14,702 shared Move observations match | Tick17,201: original death motion binds; next direct local voice `002CBF78` is partial; Gene10 HP |
+| R101 first key | `bc93c68` | All16,815 inputs and states match | Carrier42→0 HP at16,716; original award changes inventory0→1 at16,799; Gene19 HP; counter continuation `00117600` remains unfinished |
+| R102 Square/right-dodge route | `bc93c68` | All4,417 inputs and states match | Original room death count reaches2 at4,298; Gene18 HP, door closed; next Take `0020A7E0` is partial |
 
 Saved routes keep all three card files unchanged and match13/27 audio-release
 waits; New Game creates no card. Hosts clean up. The shared registered mirrored
@@ -45,10 +45,11 @@ visual quality. Later sound/FX/rear commits are outside that GPU executable.
 
 这是尚未完成的原生源码移植。快照 `61ac9be` 通过436项实际执行的默认原生测试、
 1,294个构建测试步骤，20项硬件／codec可选检查未启用，普通 Windows 程序构建成功。
-后续效果／命中后处理和后背方向整合的五项相关检查也通过。各路线按上表保留源码版本：
-R100 的14,702条 Move观察一致，零血倒地声音和效果已接通，下一处是死亡分派；
-R101 的16,774步输入、状态全部一致，第六次原版反击将持钥匙敌人42→0血，Gene19血，
-但死亡后继未完成、钥匙仍为零；R102方块路线复现4,222步，stamp16于3,589步归零，未清场。
+后续效果、方向选择及共用声音／死亡服务的相关检查也通过。各路线按上表保留源码版本：
+同一整合CPU的R100复现14,702条Move，已绑定原死亡动作，下一处是直接声音服务；
+R101的16,815步输入、状态全部一致，第六次原版反击将敌人42→0血，16799步原奖励流程使
+实际库存0→1把钥匙，Gene19血；随后反击动作续接仍未完成，并非完整拾取／连续通关验收。
+R102方块／右闪路线复现4,417步，原房间死亡累计在4,298步达到2／6，Gene18血，门仍关闭。
 
 存档路线三份卡文件不变，13／27次音频退场等待匹配，新档没有创建存档，各宿主均完成清理。
 共用镜像动作后端通过360组真实资源检查与12项边界负例；原调用者仍选择动作和参数。

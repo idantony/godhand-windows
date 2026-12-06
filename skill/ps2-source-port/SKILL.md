@@ -91,6 +91,13 @@ offset must replace that slot while preserving other fields. Exercise scene
 reentry: a first room can pass while repeated initialization exhausts a host
 cache that the original fixed-field assignment could never exhaust.
 
+Separate a source actor's lifetime from a resource still borrowed by a playing
+motion. Follow the original short-circuit before querying an actor that the
+current branch never reads. Validate the actual bound resource against its
+captured identity and heap generation; a fresh lender lookup may legitimately
+disappear after actor retirement. Ending a grant need not unbind the motion.
+A known-stale resource witness must fail before any legacy actor-pointer fallback.
+
 Resolve dynamic-module relocations before classifying zero/unknown calls.
 A literal jump target0 may be an unbound import patched by the original loader,
 not logging or an empty function. Trace the relocation type, symbol index/name

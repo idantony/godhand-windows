@@ -26,6 +26,31 @@ all16774 R101 inputs/states. Six legal grab escapes culminate at16716 in carrier
 42 ->0HP/Gene19. Tick16774 stops at original25E600, key count remains0. The
 [README](../README.md) separates these source/executable scopes.
 
+The next combined checkpoint `bc93c68` includes common registered default
+death dispatch and the bounded room observer. Five affected native checks pass;
+ordinary main and CPU build. Its one CPU executable independently reproduces
+R10014702 shared Move records through17201, now in direct local sound7/8 after
+binding the original death motion. R101 matches all16815 inputs/states, with
+inventory0 ->1 at16799/Gene19. The partial16815 counter continuation117600
+concerns a still-playing player clip after enemy unlink; it is not a pickup
+animation. The inventory value does not establish complete item/native-object
+release or campaign acceptance.
+
+The same CPU also reproduces4417 R102 inputs/states with the new bounded
+room observer enabled. Complete epoch2 frames show original death count0 ->1
+at3628 and1 ->2 at4298;4416 remains2 with the door closed. Partial4417 returns
+null room fields and stops at another enemy's20A7E0. The observer is read-only,
+defaults off, and its related seven-file Python checks execute207 tests.
+
+下一整合节点 `bc93c68` 已含共享死亡分派与有界房间观察器，五项相关原生检查通过，普通程序与
+CPU构建成功。同一CPU独立复现R10014702条Move，到17201原死亡动作后的直接声音7/8；
+R101全部16815步输入、状态一致，16799步库存0→1，Gene19血。16815是敌人unlink后的反击
+动画续接停点，不是拾取动画；库存值不能证明道具内存释放或完整游戏流程通过。
+
+同一CPU也对齐R102的4417步，并实际使用新有界房间观察器：epoch2完整帧的原死亡累计在3628步
+从0→1、4298步从1→2，4416步仍为2且门关闭；4417部分帧的房间字段为null，停在另一名敌人的
+20A7E0。观察器默认关闭且只读，相关七份Python测试文件实际执行207项检查。
+
 Retained original B4 SEQ ownership authenticates actual MD0/MD1 resources and
 deferred PCM without room/stamp/AI exceptions. The route proves preparation,
 while the recording-transport component independently proves submission. Native

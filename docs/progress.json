@@ -10,42 +10,54 @@
     "windows_main_built": true,
     "later_focus_checks": {
       "b600075": 4,
-      "4d24430": 1
+      "4d24430": 1,
+      "bc93c68": 5
     },
     "cpu_routes": {
       "r100_triangle": {
-        "source": "b600075",
+        "source": "bc93c68",
         "matched_move_observations": 14702,
         "last_move": 15336,
         "terminal_tick": 17201,
         "player_hp": 10,
         "receiver_stamp": 11,
         "receiver_hp": 0,
-        "frontier": "0025E600",
+        "frontier": "002CBF78",
         "frame_complete": false,
         "card_created": false,
-        "matched_sound_waits": 13
+        "matched_sound_waits": 13,
+        "next_call": "direct local death voice normalized bank7/program8; original25ED00 death motion already bound"
       },
-      "r101_six_counters": {
-        "source": "4d24430",
-        "matched_input_state_pairs": 16774,
+      "r101_first_key": {
+        "source": "bc93c68",
+        "matched_input_state_pairs": 16815,
         "counter_lethal_tick": 16716,
         "carrier_hp_before": 42,
         "carrier_hp_after": 0,
+        "key_award_tick": 16799,
+        "key_cards_before": 0,
+        "key_cards_after": 1,
         "player_hp": 19,
-        "key_cards": 0,
-        "frontier": "0025E600",
+        "frontier": "00117600",
         "frame_complete": false,
+        "frontier_scope": "Counter phase1 continuation after enemy unlink; not a new pickup animation",
         "unchanged_card_files": 3,
         "matched_sound_waits": 27
       },
-      "r102_square": {
-        "source": "b600075",
-        "matched_input_state_pairs": 4222,
-        "stamp16_zero_hp_tick": 3589,
-        "player_hp": 22,
-        "frontier": "002FBE50",
+      "r102_two_defeats": {
+        "source": "bc93c68",
+        "matched_input_state_pairs": 4417,
+        "room_observation_rows": 1259,
+        "first_registered_defeat_tick": 3628,
+        "second_registered_defeat_tick": 4298,
+        "last_complete_tick": 4416,
+        "registered_defeats": 2,
+        "gate_required_defeats": 6,
+        "player_hp": 18,
+        "door_open": false,
+        "frontier": "0020A7E0",
         "frame_complete": false,
+        "terminal_room_fields": null,
         "unchanged_card_files": 3,
         "matched_sound_waits": 13
       }
@@ -81,8 +93,12 @@
     "core_b4_route": "Source61ac9be actual request boundary: voice_prepared PCM42599/pending handle before voice update. Recording-transport component submission is separate; later logic progress alone does not prove audible playback.",
     "shared_mirror_actual_resource_vectors": 360,
     "shared_mirror_negative_vectors": 12,
-    "current_room_clearance_or_key_acquisition_verified": false,
-    "campaign_complete": false
+    "campaign_complete": false,
+    "latest_integration_source": "bc93c68",
+    "key_acquisition_inventory_verified": true,
+    "complete_counter_exit_verified": false,
+    "current_room_clearance_verified": false,
+    "related_python_tool_tests_passed": 207
   },
   "historical_sections_scope": "Other sections below retain their original source revisions and verification dates; consult current_milestone for this integration.",
   "verified_utc": "2026-12-03T04:17:08Z",
