@@ -133,7 +133,8 @@ class NativeTestExecutables:
                       b'*.md text eol=lf\n*.ps1 text eol=crlf\n')
         if (root/'.gitattributes').read_bytes().replace(b'\r\n',b'\n') != attributes:
             raise ValueError('unsupported Git text attributes')
-        if self.snapshot_namespace(root)!={n for n in hashes if '/' in n}:
+        namespace=self.snapshot_namespace(root)
+        if namespace!={n for n in hashes if '/' in n}:
             raise ValueError('frozen authored namespace differs')
         for name,expected in hashes.items():
             relative=PurePosixPath(name)
@@ -143,13 +144,15 @@ class NativeTestExecutables:
                     not re.fullmatch('[0-9a-f]{64}',expected)):
                 raise ValueError('unsupported snapshot input name')
             path=root/name
-            for parent in (path,*path.parents):
-                if parent==root:break
-                info=parent.lstat()
-                if parent.is_symlink() or getattr(info,'st_file_attributes',0)&0x400:
+            # The namespace walk already checks every component beneath the
+            # authored prefix roots. Only individual root files need a stat.
+            if len(relative.parts)==1:
+                info=path.lstat()
+                if path.is_symlink() or getattr(info,'st_file_attributes',0)&0x400:
                     raise ValueError('reparse point in authored snapshot')
             if self.digest(path)!=expected:raise ValueError('frozen authored bytes differ: '+name)
-            data=path.read_bytes()
+            data=self.text.get(self.resolve(path))
+            if data is None:data=path.read_bytes()
             if len(data)>1024*1024 or b'\0' in data:raise ValueError('non-text snapshot input')
             clean=data.replace(b'\r\n',b'\n')
             blob=hashlib.sha1(b'blob '+str(len(clean)).encode()+b'\0'+clean).hexdigest()
@@ -157,11 +160,14 @@ class NativeTestExecutables:
         if (value['freezer']['sha256']!=hashes['tools/freeze-source.py'] or
                 value['freezer']['sha256']!=hashlib.sha256(Path(__file__).with_name('freeze-source.py').read_bytes()).hexdigest()):
             raise ValueError('freezer identity differs')
-        self.snapshot_names[root]=self.snapshot_namespace(root)
+        self.snapshot_names[root]=namespace
         self.snapshots[root]=receipt_hash
         return receipt_hash
 
     def snapshot_namespace(self, root):
+        info=root.lstat()
+        if root.is_symlink() or getattr(info,'st_file_attributes',0)&0x400:
+            raise ValueError('reparse point at snapshot root')
         present=set()
         pending=[root/p for p in ('src','tests','tools','docs','skill') if (root/p).exists()]
         while pending:
