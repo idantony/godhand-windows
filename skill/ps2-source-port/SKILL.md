@@ -61,6 +61,11 @@ Exercise their original callers in multiple rooms and reject incompatible
 owners or parameters. This preserves shared input, motion and effects paths
 when additional routes reach them.
 
+Establish the loader scope of placement and entry numbers before identifying
+an actor. The same number in another room can select a different constructor,
+resource or weapon. Derive an MD occurrence from the actual constructor and
+bundle entry; a dependency number or filename is not an occurrence index.
+
 Compile public interfaces with the actual host SDK included first. Legacy
 Windows macros such as far/near can erase apparently valid field names; catch
 this with an early C/C++ interface check, and keep QA-only driver code guarded
@@ -80,6 +85,12 @@ start can advance destruction by a frame or duplicate hits. Clear continuation
 state only on genuine completion. Rebinding an animation must explicitly begin
 a new invocation on the same owner and release its previous sequence/effects;
 zeroing the owner is not a valid replacement for the original cleanup.
+
+Use complete actor and RNG snapshots to verify an adapted original invocation,
+but distinguish those observations from its resume preconditions. Pin identities,
+resources and retained arguments that the remaining original code reads. Freezing
+unrelated actor fields or the shared RNG stream across a suspended native call
+can reject changes that the original caller would legitimately observe or ignore.
 
 Use the published hit ledger's power and flags for damage processing. They may
 already include rank or heat scaling; recalculating from the source actor's
