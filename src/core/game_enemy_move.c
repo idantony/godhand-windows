@@ -9706,6 +9706,88 @@ static gh_actor_motion_status choose_devil_002705d8(gh_enemy202_move *s,uint8_t 
     return GH_ACTOR_MOTION_OK;
 }
 
+gh_actor_motion_status gh_enemy_devil_wake_00212c08(gh_enemy202_move *s)
+{
+    enum { ENTER, BIND, SAMPLE, CHOOSE, ROTATE, TRANSLATE, DONE };
+    if(!s)return GH_ACTOR_MOTION_ARGUMENT;
+    gh_enemy_entry *entry=s->runtime.entry;
+    const gh_enemy_actor_bindings *bindings=s->runtime.bindings;
+    gh_actor_motion *motion=s->runtime.motion;
+    if(s->enemy||!bindings||!bindings->canonical_rate||
+       !gh_enemy_entry_has_registered_transform_resource(entry)||!registered_motion(&s->runtime))
+        return stop(s,0x212c08,GH_ACTOR_MOTION_UNSUPPORTED);
+    uint8_t *p=entry->object.view.bytes;
+    const gh_object_view *resource=&entry->resource;
+    if(entry->request.flags||word(p+0x1644)||entry->request.appearance||p[0x1650]||
+       entry->request.entry_number!=0xff||entry->request.dependency_flags||
+       motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
+       motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||
+       motion->b.resource_bytes!=resource->file_extent||motion->b.model->motion_owner!=motion||
+       resource->file_extent<0x1d10)
+        return stop(s,0x212c08,GH_ACTOR_MOTION_UNSUPPORTED);
+    const uint32_t mtb=word(resource->bytes+0x1d08),seq=word(resource->bytes+0x1d0c);
+    if(s->devil_wake_stage>DONE||
+       (s->devil_wake_stage<=SAMPLE&&(half(p+0x2f4)!=0x0400||p[0x2f6]>1)))
+        return stop(s,0x212c08,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(s->devil_wake_stage==ENTER){
+        if(!p[0x2f6])s->substate67_motion.flags=p[0x17c3]?2:0; /* 276468 precedes 2A8578. */
+        s->devil_wake_stage=p[0x2f6]?SAMPLE:BIND;
+    }
+    if(s->devil_wake_stage==BIND){
+        gh_actor_motion_call *call=&s->substate67_motion;
+        if(p[0x2f6])return stop(s,0x212c08,GH_ACTOR_MOTION_BUSY);
+        if(!call->active){
+            gh_actor_motion_bindings b=motion->b;
+            b.effect=bindings->effect;
+            b.context=bindings->effect_context;
+            const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
+                call,motion,&b,mtb,seq,0,3,call->flags,1);
+            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        }
+        const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
+        if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        ++p[0x2f6];
+        s->devil_wake_stage=SAMPLE;
+    }
+    uint32_t pc=0;
+    if(s->devil_wake_stage==SAMPLE){
+        const gh_actor_motion_invocation *call=&motion->original_call;
+        if(p[0x2f6]!=1||!call->complete||!call->release_previous||call->model!=motion->b.model||
+           call->work!=entry->b.work||call->flags!=motion->flags||
+           call->resource!=resource->bytes||call->resource_bytes!=resource->file_extent||
+           call->motion_offset!=mtb||call->candidate_offset!=seq||call->start_frame_bits||
+           call->blend_frames!=3||motion->motion.offset!=mtb||motion->sequence_offset!=seq)
+            return stop(s,0x212c08,GH_ACTOR_MOTION_UNSUPPORTED);
+        int ended=0;
+        const gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,
+            *bindings->canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+        if(status)return stop(s,pc?pc:0x157c18,status);
+        s->devil_wake_stage=ended?CHOOSE:ROTATE;
+    }
+    if(s->devil_wake_stage==CHOOSE){
+        /* 274F50 only handles 21C; startHitUnitAim excludes 220. The
+         * 274150 scene probe has a separate contract in rooms 200/204. */
+        const unsigned room=entry->b.work->room;
+        if((room==0x200||room==0x204)&&!word(p+0x738)&&!(number(word(p+0x16c0))>0))
+            return stop(s,0x274150,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_actor_motion_status status=choose_devil_002705d8(s,p);
+        if(status)return status;
+        s->devil_wake_stage=ROTATE;
+    }
+    if(s->devil_wake_stage==ROTATE){
+        if(gh_player_root_rotation_0014f9f0(&entry->object.view,entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))
+            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->devil_wake_stage=TRANSLATE;
+    }
+    if(s->devil_wake_stage==TRANSLATE){
+        if(gh_player_root_translation_0014f928(&entry->object.view,entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))
+            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->devil_wake_stage=DONE;
+    }
+    s->frontier=0;
+    return GH_ACTOR_MOTION_OK;
+}
+
 /* 4371E4/E8 ->21A654; 437350 alternate table distinguishes 227/228.
  * Work on borrowed stream snapshots: a missing 31CEF8 binding leaves both
  * streams and the caller result unchanged, so repairing it cannot redraw MT. */

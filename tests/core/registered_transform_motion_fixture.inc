@@ -16,6 +16,99 @@ static gh_actor_motion_status transform_motion_cue(void*opaque,const gh_motion_s
   * CORE05 operation. This is not native PCM preparation or game-path bypass. */
  *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
 }
+/* Real factory/model/resource component. Unknown SEQ voices stay refused. */
+static void transform_wake_component(gh_enemy_entry *e,gh_actor_motion *motion,
+ const gh_enemy_actor_bindings *b)
+{
+ uint8_t *a=e->object.view.bytes;
+ gh_enemy202_move move={.runtime={.entry=e,.bindings=b,.motion=motion},
+  .elf=e->b.boot_elf,.elf_bytes=e->b.boot_elf_bytes};
+ const gh_game_mt random=e->b.init->random;
+ uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
+ const gh_actor_motion prior=*motion;
+ if(e->request.flags){
+  TM_CHECK(gh_enemy_devil_wake_00212c08(&move)!=GH_ACTOR_MOTION_OK&&
+   !memcmp(before,a,sizeof(before))&&!memcmp(&prior,motion,sizeof(prior))&&
+   !memcmp(&random,&e->b.init->random,sizeof(random)));
+  puts("PASS own220 wake rejects actual02000000 initializer without actor/motion/MT writes");return;
+ }
+ /* A stale holder is refused before releasing the genuine initial clip. */
+ const gh_object_source_witness witness=e->resource.source;e->resource.source.generation++;
+ TM_CHECK(gh_enemy_devil_wake_00212c08(&move)!=GH_ACTOR_MOTION_OK&&
+  !memcmp(before,a,sizeof(before))&&!memcmp(&prior,motion,sizeof(prior))&&
+  !memcmp(&random,&e->b.init->random,sizeof(random)));
+ e->resource.source=witness;
+ /* The current R102 mirror backend refuses this row. Keep the actual
+  * 276468 result instead of silently binding the unmirrored clip. */
+ TM_CHECK(!a[0x17c3]);a[0x17c3]=1;
+ TM_CHECK(gh_enemy_devil_wake_00212c08(&move)&&move.frontier==0x157568&&
+  !a[0x2f6]&&!memcmp(&prior,motion,sizeof(prior))&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ a[0x17c3]=0;
+ TM_CHECK(gh_enemy_devil_wake_00212c08(&move)&&move.frontier==0x157568&&
+  !a[0x2f6]&&!memcmp(&prior,motion,sizeof(prior))&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ /* Separate component invocation with mirror zero. The refused call never
+  * resumes with a rewritten flag, even if the actor byte changes. */
+ move=(gh_enemy202_move){.runtime=move.runtime,.elf=move.elf,.elf_bytes=move.elf_bytes};
+ gh_actor_motion_status status=gh_enemy_devil_wake_00212c08(&move);
+ fprintf(stderr,"TRANSFORM_WAKE first status%u pc%08X cursor%u state%08X sample%08X\n",
+  status,move.frontier,move.devil_wake_stage,word(a+0x2f4),word(a+0x430));
+ TM_CHECK(!status&&a[0x2f6]==1&&motion->motion.offset==word(e->resource.bytes+0x1d08)&&
+  motion->sequence_offset==word(e->resource.bytes+0x1d0c)&&motion->original_call.complete&&
+  !motion->original_call.start_frame_bits&&motion->original_call.blend_frames==3&&
+  motion->original_call.flags==(a[0x17c3]?2:0)&&motion->original_call.release_previous==1&&
+  !memcmp(&random,&e->b.init->random,sizeof(random)));
+ /* A completed nonended frame owns no pending consumer; teardown can use
+  * the genuine release service. Later frame11 voice remains unacknowledged. */
+ TM_CHECK(!motion->step_stage&&!motion->sequence_stage);
+ puts("PASS own220 wake real initial clip ->1D08 mix3 nonended frame; stale source retry preserves actor/motion/fullMT; no fabricated voice");
+
+ /* Isolated end-of-clip call vector. Start at the last authored sample to
+  * exercise chooser and root retries independently of the intervening SEQ
+  * voices. This is a component test, not a played clip or a room replay. */
+ move=(gh_enemy202_move){.runtime=move.runtime,.elf=move.elf,.elf_bytes=move.elf_bytes};
+ const float last=(float)(motion->motion.frames-1);
+ memcpy(a+0x430,&last,4);
+ tf_put(a+0x738,1);
+ TM_CHECK(gh_enemy_devil_wake_00212c08(&move)&&move.frontier==0x1d0408);
+ const uint32_t sampled=word(a+0x430);const uint8_t completions=a[0x436];
+ TM_CHECK(completions&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ tf_put(a+0x738,0);
+ /* Positive pending1864 at level5 consumes exactly one global MT word.
+  * An odd draw clears it and the far branch returns normal. */
+ const gh_core_save_view saved=e->b.save;
+ uint8_t level[0x1e]={0};level[0x1c]=0xff;level[0x1d]=0x7f;
+ e->b.save=(gh_core_save_view){level,sizeof(level)};
+ tf_put(a+0x16c0,0);tf_put(a+0x1734,0);tf_put(a+0x16ec,0);
+ tf_put(a+0x760,0);tf_put(a+0x618,0x41100000);a[0x1864]=1;
+ gh_game_mt expected=random;uint32_t draw;
+ TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ /* The enclosing fixture disables both root-delta services. Exercise their
+  * real enabled path for this call, then restore the original work word. */
+ uint8_t *work_bytes=(uint8_t *)e->b.work;
+ const uint32_t root_flags=word(work_bytes+0x5e4);
+ tf_put(work_bytes+0x5e4,root_flags&~0x20000000u);
+ const uint32_t scale=word(a+0x110);
+ tf_put(a+0x110,0x7fc00000);
+ status=gh_enemy_devil_wake_00212c08(&move);
+ fprintf(stderr,"TRANSFORM_WAKE end-vector status%u pc%08X state%08X pending%u draw%08X mt%u/%u ends%u/%u sample%08X/%08X work5E4%08X\n",
+  status,move.frontier,word(a+0x2f4),a[0x1864],draw,e->b.init->random.index,expected.index,
+  a[0x436],completions,word(a+0x430),sampled,word((const uint8_t *)e->b.work+0x5e4));
+ TM_CHECK(status&&move.frontier==0x14f928&&
+  word(a+0x2f4)==((draw&1u)?0u:0x6b00u)&&!a[0x1864]&&
+  a[0x436]==completions&&word(a+0x430)==sampled&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ uint8_t rotation[12];memcpy(rotation,a+0x100,sizeof(rotation));
+ tf_put(a+0x110,scale);
+ const uint32_t used_rotation_delta=word(a+0x360);
+ tf_put(a+0x360,0x7fc00000); /* Rereading the completed rotation must fail. */
+ TM_CHECK(!gh_enemy_devil_wake_00212c08(&move)&&!memcmp(rotation,a+0x100,sizeof(rotation))&&
+  a[0x436]==completions&&word(a+0x430)==sampled&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ tf_put(a+0x360,used_rotation_delta);
+ tf_put(work_bytes+0x5e4,root_flags);
+ e->b.save=saved;
+ /* Restore the outer fixture's native globals before testing its teardown. */
+ e->b.init->random=random;
+ puts("PASS own220 final-sample component: 1D0408 before draw, one MT at choice, 14F928 resume with no second sample or draw");
+}
 static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*tail,void*opaque)
 {
  transform_motion_probe*p=opaque;const gh_enemy_actor_bindings*b=p->b;p->call=call;p->pending=NULL;p->core_calls=p->seq_refusals=0;
@@ -134,11 +227,13 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   TM_CHECK(!gh_enemy_solids_abort_prefix(&pose.solids)&&b->solids->unit_count==units);
   free(emitters);free(esp);free(fx);free(room_data);free(core);
  }
+ transform_wake_component(e,&init.motion.motion,b);
  gh_actor_motion_call release={0};TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&release,&init.motion.motion,NULL,NULL)&&!gh_actor_motion_call_release_step_002a84a8(&release));
  /* Native fixture teardown after real release; no game step reads this stack owner. */
  e->initialize.model.model.motion_owner=NULL;e->request.appearance=saved_app;
 }
-static void check_registered_transform_motion(gh_disc*disc,const gh_enemy_actor_bindings*b)
+static void check_registered_transform_motion(gh_disc*disc,const gh_enemy_actor_bindings*b,
+ const void *elf,size_t elf_size)
 {
  (void)check_transform_factory; /* Shared no-hook entry is exercised by its own entry fixture. */
  /* Isolated component invocations must not seed the later room-replay fixture. */
@@ -147,7 +242,8 @@ static void check_registered_transform_motion(gh_disc*disc,const gh_enemy_actor_
  TM_CHECK(!gh_game_cockpit_base(b->cockpit,0xe00,&bar));const gh_id_base saved_bar=*bar;
  const size_t entries_bytes=bar->entry_count*sizeof(*bar->entries);void*entries=malloc(entries_bytes?entries_bytes:1);TM_CHECK(entries);
  if(entries_bytes)memcpy(entries,bar->entries,entries_bytes);
- transform_motion_probe probe={.disc=disc,.b=b};check_transform_factory_with_hook(disc,&b->entry,transform_motion_hook,&probe);
+ gh_enemy_entry_bindings entry=b->entry;entry.boot_elf=elf;entry.boot_elf_bytes=elf_size;
+ transform_motion_probe probe={.disc=disc,.b=b};check_transform_factory_with_hook(disc,&entry,transform_motion_hook,&probe);
  *b->entry.init=*saved;*b->entry.factory_serial=serial;
  if(entries_bytes)memcpy(saved_bar.entries,entries,entries_bytes);*bar=saved_bar;
  free(entries);free(saved);

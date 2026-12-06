@@ -721,6 +721,11 @@ gh_actor_motion_status gh_enemy_ems_devil_move_00212c08(gh_enemy_ems *owner,uint
     uint8_t *p=entry->object.view.bytes;
     if(object_word(p+0x564)!=0x220||!b->canonical_rate)
         return GH_ACTOR_MOTION_UNSUPPORTED;
+    if(devil->move.devil_wake_stage||(!devil->rise_stage&&!p[0x2f4]&&p[0x2f5]==4&&p[0x2f6]<=1)){
+        const gh_actor_motion_status status=gh_enemy_devil_wake_00212c08(&devil->move);
+        *frontier=status?(devil->move.frontier?devil->move.frontier:0x212c08):0;
+        return status;
+    }
     if(devil->rise_stage<2||devil->rise_stage>3){
         if(p[0x2f4]||p[0x2f5]!=4||(p[0x2f6]!=2&&p[0x2f6]!=3))
             return GH_ACTOR_MOTION_UNSUPPORTED;

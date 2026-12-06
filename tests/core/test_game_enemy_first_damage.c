@@ -9243,7 +9243,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
         .shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE},
         .numeric_policy=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,.weapon_scroll=&scroll
     },.names_2a2=&heavy_names};
-    check_registered_transform_motion(disc,&bindings.actor);
+    check_registered_transform_motion(disc,&bindings.actor,elf,elf_size);
     gh_enemy_ems *owner=NULL;
     gh_em_resource_prefix prefix={0};
     int detail;

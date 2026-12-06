@@ -105,6 +105,7 @@ typedef struct {
     uint32_t pickup_weapon_handle;
     uint8_t visibility_done, path_target_ready, visibility_hit;
     uint8_t original_returned, substate67_stage, post_body_index, post_node_index, substate67_phase;
+    uint8_t devil_wake_stage;
     gh_actor_motion_call substate67_motion;
     const gh_object_opacity_environment *opacity;
     gh_motion_solve post_solve;
@@ -156,6 +157,9 @@ typedef struct {
     gh_player_shared_vector *spring_pivot;
     gh_cloth_frame spring_frame;
 } gh_enemy202_move;
+
+/* Registered own-220, 212C08 steps 0/1. The Move invocation owns retries. */
+gh_actor_motion_status gh_enemy_devil_wake_00212c08(gh_enemy202_move *);
 
 /* Actual260B30 Give update using this invocation's borrowed actor/model/
  * hitareas. Alias profile admission authenticates the original entry owner. */
