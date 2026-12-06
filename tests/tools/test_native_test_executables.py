@@ -41,6 +41,41 @@ class ExistingTestExecutable(unittest.TestCase):
     self.assertFalse(self.cache().plan(self.command)['hit']);p.write_bytes(original)
   self.publish();self.source.write_bytes(self.source.read_bytes().replace(b'\n',b'\r\n'))
   self.assertFalse(self.cache().plan(self.command)['hit'])
+ def test_mismatch_component_diagnostics_do_not_change_acceptance(self):
+  cases=(('header','dependencies'),('archive','binary_inputs'),('transport','binary_inputs'))
+  for name,component in cases:
+   with self.subTest(name=name):
+    self.publish();path=getattr(self,name);original=path.read_bytes();path.write_bytes(original+b'X')
+    plan=self.cache().plan(self.command)
+    self.assertFalse(plan['hit']);self.assertEqual(plan['mismatch']['components'],[component])
+    self.assertRegex(plan['previous_receipt_sha256'],r'^[0-9a-f]{64}$');path.write_bytes(original)
+  self.publish();plan=self.cache().plan([*self.command,'-DABI=2'])
+  self.assertFalse(plan['hit']);self.assertEqual(plan['mismatch']['components'],['recipe'])
+  self.publish();extra=self.source.parent/'unrelated.h';extra.write_bytes(b'not included')
+  plan=self.cache().plan(self.command);self.assertFalse(plan['hit'])
+  self.assertEqual(plan['mismatch']['components'],['include_catalogs'])
+  self.assertEqual(plan['mismatch']['changed_inputs']['include_catalogs']['count'],1)
+
+ def test_old_missing_diagnostics_and_executable_tamper_remain_safe(self):
+  import json
+  self.publish();receipt=self.output/'.test-executables/test_case.exe.json'
+  value=json.loads(receipt.read_text());value.pop('fingerprint_summary');receipt.write_text(json.dumps(value))
+  self.assertTrue(self.cache().plan(self.command)['hit'])
+  self.header.write_bytes(self.header.read_bytes()+b'X');plan=self.cache().plan(self.command)
+  self.assertFalse(plan['hit']);self.assertEqual(plan['mismatch']['status'],'previous-summary-unavailable')
+  self.publish();self.target.write_bytes(b'tampered');plan=self.cache().plan(self.command)
+  self.assertFalse(plan['hit']);self.assertEqual(plan['reason'],'existing executable content differs')
+
+ def test_miss_statistics_are_nonexclusive_and_recorded_before_execution(self):
+  self.publish();self.header.write_bytes(self.header.read_bytes()+b'X')
+  self.archive.write_bytes(self.archive.read_bytes()+b'X');cache=self.cache();plan=cache.plan(self.command)
+  self.assertFalse(plan['hit'])
+  self.assertEqual(plan['mismatch']['components'],['dependencies','binary_inputs'])
+  with patch('native_test_executables.toolchain_key',return_value='tool'):result=cache.finish()
+  self.assertEqual(result['miss_reasons'],{'command or dependency content differs':1})
+  self.assertEqual(result['mismatch_components'],{'binary_inputs':1,'dependencies':1})
+  self.assertTrue(result['mismatch_counts_nonexclusive'])
+
  def test_same_size_time_preserved_damage_is_not_reused(self):
   self.publish();info=self.target.stat();data=self.target.read_bytes();self.target.write_bytes(b'X'+data[1:])
   import os;os.utime(self.target,ns=(info.st_atime_ns,info.st_mtime_ns))

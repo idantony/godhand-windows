@@ -562,6 +562,16 @@ host work between paced ticks and is not a GPU or controlled performance test.
 
 ### Native test executable reuse
 
+Archived reports retain each reuse decision while the native writer still owns
+its inputs: the previous receipt hash/source and optional `mismatch` distinguish
+recipe, dependency bytes, include-name catalogs and binary inputs. Aggregate
+`miss_reasons` and `mismatch_components` count programs; component counts can
+overlap. These fields explain decisions without changing authentication or
+skipping actual test execution. Older reports lack this breakdown; a later
+shared EXE or receipt cannot reconstruct their original miss reason. Changing
+the reuse helper itself changes its authenticated protocol and rebuilds older
+receipts once.
+
 `build-native.py --reuse-test-executables` explicitly opts into authenticating
 an existing test EXE in the SAME stable `build/native` root before skipping its
 compiler/linker process. Every selected test still runs. The default remains the

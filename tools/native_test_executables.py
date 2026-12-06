@@ -72,6 +72,7 @@ class NativeTestExecutables:
         self.text = {}
         self.volatile, self.lock = set(), threading.RLock()
         self.hits = self.misses = self.bytes_hashed = 0
+        self.miss_reasons, self.miss_components = {}, {}
         self.frozen_equivalence = frozen_equivalence
         self.snapshots, self.snapshot_names = {}, {}
         self.snapshot_auth_seconds = self.snapshot_auth_bytes_hashed = self.snapshot_auth_calls = 0
@@ -339,6 +340,29 @@ class NativeTestExecutables:
                         for root in roots:cover(self.resolve(root/name))
         return extra_roots
 
+    @staticmethod
+    def fingerprint_summary(recipe, hashes, catalogs, binary):
+        # Diagnostic metadata only. The existing full fingerprint still decides reuse.
+        return dict(version=1,recipe=encoded_hash(recipe),dependencies=encoded_hash(hashes),
+                    include_catalogs=catalogs,binary_inputs=binary)
+
+    @staticmethod
+    def mismatch_summary(current, previous):
+        if (not isinstance(previous,dict) or previous.get('version')!=1 or
+                not all(k in previous for k in ('recipe','dependencies','include_catalogs','binary_inputs'))):
+            return dict(status='previous-summary-unavailable',components=[])
+        changed=[];paths={};component_hashes={}
+        for key in ('recipe','dependencies','include_catalogs','binary_inputs'):
+            if current[key]==previous[key]:continue
+            changed.append(key)
+            component_hashes[key]=dict(before=encoded_hash(previous[key]),after=encoded_hash(current[key]))
+            if key in ('include_catalogs','binary_inputs'):
+                before,after=previous[key],current[key]
+                if not isinstance(before,dict):return dict(status='previous-summary-unavailable',components=[])
+                names=sorted(k for k in set(before)|set(after) if before.get(k)!=after.get(k))
+                paths[key]=dict(count=len(names),paths=names[:8],truncated=len(names)>8)
+        return dict(status='compared',components=changed,changed_inputs=paths,component_hashes=component_hashes)
+
     def fingerprint(self, plan, dependency_paths, equivalent=False):
         if any(token in ' '.join(plan['recipe']).encode('utf-8') for token in VOLATILE):
             raise ValueError('time-dependent compiler recipe')
@@ -362,8 +386,13 @@ class NativeTestExecutables:
             def name(path):
                 relative=self.project_path(Path(path))
                 return 'project:'+relative if relative else 'external:'+path
-            return encoded_hash(['frozen-equivalence-v1',self.protocol,self.toolchain,self.equivalent_recipe(plan),
-                {name(p):h for p,h in hashes.items()}, {name(p):h for p,h in catalogs.items()},binary]),hashes
+            recipe=self.equivalent_recipe(plan)
+            mapped_hashes={name(p):h for p,h in hashes.items()}
+            mapped_catalogs={name(p):h for p,h in catalogs.items()}
+            plan['fingerprint_summary']=self.fingerprint_summary(recipe,mapped_hashes,mapped_catalogs,binary)
+            return encoded_hash(['frozen-equivalence-v1',self.protocol,self.toolchain,recipe,
+                mapped_hashes,mapped_catalogs,binary]),hashes
+        plan['fingerprint_summary']=self.fingerprint_summary(plan['recipe'],hashes,catalogs,binary)
         return encoded_hash([SCHEMA,self.protocol,str(self.project),self.toolchain,plan['recipe'],hashes,catalogs,binary]), hashes
 
     def plan(self, command):
@@ -398,9 +427,13 @@ class NativeTestExecutables:
                     binary_inputs=binaries,receipt=receipt,depfile=self.output/(target.name+'.d'),
                     hit=False,reason='no verified receipt')
         try:
-            previous = json.loads(receipt.read_bytes())
-            if previous['schema'] != SCHEMA or previous.get('protocol') != self.protocol or previous['toolchain'] != self.toolchain:
-                raise ValueError('source root or toolchain differs')
+            receipt_bytes=receipt.read_bytes()
+            plan['previous_receipt_sha256']=hashlib.sha256(receipt_bytes).hexdigest()
+            previous = json.loads(receipt_bytes)
+            plan['previous_project']=previous.get('project')
+            if previous['schema'] != SCHEMA:raise ValueError('reuse receipt schema differs')
+            if previous.get('protocol') != self.protocol:raise ValueError('reuse protocol differs')
+            if previous['toolchain'] != self.toolchain:raise ValueError('toolchain differs')
             if self.frozen_equivalence:
                 if self.equivalence_error:raise ValueError(self.equivalence_error)
                 equivalent=previous['frozen_equivalence']
@@ -416,11 +449,14 @@ class NativeTestExecutables:
                     paths.append(path)
                 key,_=self.fingerprint(plan,paths,equivalent=True)
                 expected=equivalent['fingerprint']
+                previous_summary=equivalent.get('fingerprint_summary')
             else:
-                if previous['project']!=str(self.project):raise ValueError('source root or toolchain differs')
+                if previous['project']!=str(self.project):raise ValueError('source root differs')
                 key,_=self.fingerprint(plan,[Path(p) for p in previous['dependencies']])
                 expected=previous['fingerprint']
+                previous_summary=previous.get('fingerprint_summary')
             if key != expected:
+                plan['mismatch']=self.mismatch_summary(plan['fingerprint_summary'],previous_summary)
                 raise ValueError('command or dependency content differs')
             if self.digest(target,fresh=True,observe=False) != previous['executable_sha256']:
                 raise ValueError('existing executable content differs')
@@ -430,7 +466,11 @@ class NativeTestExecutables:
             plan['reason'] = str(error)
         with self.lock:
             if plan['hit']:self.hits += 1
-            else:self.misses += 1
+            else:
+                self.misses += 1
+                reason=plan['reason'];self.miss_reasons[reason]=self.miss_reasons.get(reason,0)+1
+                for component in plan.get('mismatch',{}).get('components',[]):
+                    self.miss_components[component]=self.miss_components.get(component,0)+1
         return plan
 
     def compiler_command(self, plan, command):
@@ -449,13 +489,15 @@ class NativeTestExecutables:
         try:
             paths = [self.resolve(self.project / p) for p in dependencies(plan['depfile'].read_bytes())]
             key, hashes = self.fingerprint(plan,paths)
+            summary=plan['fingerprint_summary']
             payload = dict(schema=SCHEMA,protocol=self.protocol,project=str(self.project),toolchain=self.toolchain,
-                           fingerprint=key,dependencies=hashes,recipe=plan['recipe'],
+                           fingerprint=key,dependencies=hashes,recipe=plan['recipe'],fingerprint_summary=summary,
                            executable_sha256=self.digest(plan['target'],fresh=True))
             if self.frozen_equivalence:
                 equivalent_key,_=self.fingerprint(plan,paths,equivalent=True)
                 payload['frozen_equivalence']=dict(version=1,fingerprint=equivalent_key,
-                    snapshot_manifest_sha256=self.authenticate_snapshot(self.project))
+                    snapshot_manifest_sha256=self.authenticate_snapshot(self.project),
+                    fingerprint_summary=plan['fingerprint_summary'])
             with self.lock:self.pending.append((plan['receipt'],payload))
             plan['fingerprint'] = equivalent_key if self.frozen_equivalence else key
         except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as error:
@@ -499,6 +541,9 @@ class NativeTestExecutables:
                     try:temporary.unlink(missing_ok=True)
                     except OSError:pass
         return dict(reused=self.hits,rebuilt=self.misses,bytes_hashed=self.bytes_hashed,
+                    miss_reasons=dict(sorted(self.miss_reasons.items())),
+                    mismatch_components=dict(sorted(self.miss_components.items())),
+                    mismatch_counts_nonexclusive=True,
                     frozen_equivalence=self.frozen_equivalence,equivalence_error=self.equivalence_error,
                     snapshot_auth_seconds=round(self.snapshot_auth_seconds,6),
                     snapshot_auth_calls=self.snapshot_auth_calls,authenticated_snapshots=len(self.snapshots),

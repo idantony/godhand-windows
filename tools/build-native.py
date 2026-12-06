@@ -200,6 +200,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         if plan:
             step['test_executable_reuse'] = dict(reused=plan['hit'],reason=plan['reason'],receipt=str(plan['receipt']),
                                                  fingerprint=plan.get('fingerprint'))
+            for field in ('previous_receipt_sha256','previous_project','mismatch'):
+                if field in plan:step['test_executable_reuse'][field]=plan[field]
         terminal_failure = result.returncode != 0 and (not args.keep_going or not label.startswith("test-"))
         with report_lock:
             if evidence and raw_output is not None:
