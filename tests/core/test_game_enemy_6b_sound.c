@@ -24,7 +24,7 @@ static uint32_t word(const void *p){uint32_t value;memcpy(&value,p,4);return val
  * No implementation here initializes a device or claims samples played. */
 typedef struct {float left,right;size_t frames;int live;unsigned channels;uint64_t hash;} recorded_voice;
 static recorded_voice submitted[256];
-static unsigned submissions,gain_updates,stops,pitch_updates;
+static unsigned submissions,gain_updates,stops,pitch_updates,recorded_output_fail_once;
 static char command_order[256];
 static unsigned command_count;
 static uint16_t latest_target,latest_submitted;
@@ -44,6 +44,7 @@ static gh_voice_status record_pcm(gh_audio_output *output,const gh_adpcm_pcm *pc
 {
  C(output==(gh_audio_output *)&transport&&pcm&&pcm->samples&&pcm->frames&&rate==48000);
  C(submissions<sizeof(submitted)/sizeof(submitted[0])&&left>=0&&right>=0);
+ if(recorded_output_fail_once){--recorded_output_fail_once;return GH_VOICE_PLATFORM;}
  size_t nonzero=0;
  for(size_t i=0;i<pcm->frames*channels;++i)nonzero+=pcm->samples[i]!=0;
  C(nonzero>0);
@@ -214,6 +215,7 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
 }
 
 #include "registered_finite_seq_voice_fixture.inc"
+#include "registered_finite_direct_voice_fixture.inc"
 
 typedef struct {
  gh_disc *disc;gh_audio_registry *registry;gh_se_voice_engine *voices;
@@ -2364,6 +2366,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    }
    m->native_identity=m;m->bound=1;entry.published=1;memcpy(a,saved,m->root.size);memcpy(row,saved_row,48);free(saved);
   }
+  check_registered_finite_direct_voice(&entry,disc,registry,voices,&source,&binding,&rt);
   {
    /* Actual registered MD0/MD1, original253DE8 rows5E0/5E8 and their
     * real13-frame CORE B4 records. Recording transport proves submission,
@@ -2400,7 +2403,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
     C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&rt));
     uint32_t pc=0;const unsigned before=submissions;
     gh_actor_motion_status status;
-    if(trial==10){gh_motion_sound_request direct={.actor=&entry.object.view,.model=m,.bank=0,.program=0xb4};uint32_t handle=0;
+    if(trial==10){gh_motion_sound_request direct={.actor=&entry.object.view,.model=m,.bank=0,.program=0xb4,.argument7=1};uint32_t handle=0;
      status=gh_actor_attached_sound_motion(&source,&direct,&handle,&pc);C(status&&!handle&&submissions==before);
     }else status=gh_actor_motion_sequence_002c7fd0(&sequence,1,GH_STATIC_BINARY32_REFERENCE,&pc);
     if((trial>=2&&trial<=7)||trial==10){C(status&&!sink.handle&&submissions==before);}

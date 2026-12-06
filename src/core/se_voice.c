@@ -29,7 +29,7 @@ struct voice {
  size_t counter_resource_bytes;
  uint8_t registered_core_counter,sequence_default_knockdown;
  size_t default_knockdown_resource_bytes;
- uint8_t registered_finite_sequence,finite_sample_descriptor[16];
+ uint8_t registered_finite_voice,finite_sample_descriptor[16];
  size_t finite_resource_bytes,finite_sample_tail_bytes;
  const uint8_t *finite_resource,*finite_sample,*finite_sample_tail;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
@@ -2580,7 +2580,7 @@ static int default_knockdown_resource(const gh_actor_model *model,const uint8_t 
 /* Common finite literal-SEQ service capability. The original producer and
  * bank loader choose the cue; this only certifies an already implemented
  * native descriptor/sample domain, independent of room/stamp/AI/row. */
-static int finite_sequence_owner(const gh_se_voice_engine *s,const struct voice *v,
+static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
  if(!v->source_owner||v->part_index!=-1||!gh_enemy_entry_model_is_registered(v->model))return 0;
@@ -2595,7 +2595,7 @@ static int finite_sequence_owner(const gh_se_voice_engine *s,const struct voice 
  return gh_enemy_se_banks_uses_registry(entry->b.banks,s->registry)&&
     !gh_enemy_se_resolve_002cb418(entry->b.banks,w(v->model->root.bytes+0x564),&bank)&&bank==v->info.bank;
 }
-static int finite_sequence_parameters(const gh_se_voice_engine *s,const struct voice *v,
+static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail)
 {
  const uint8_t *p=v->descriptor;
@@ -2604,8 +2604,8 @@ static int finite_sequence_parameters(const gh_se_voice_engine *s,const struct v
  if(h(p)!=(uint16_t)v->info.bank||h(p+2)!=(uint16_t)v->info.program||
     p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||p[9]!=2||h(p+10)||
     h(p+12)||h(p+14)!=0x20||h(p+16)!=h(p+18)||h(p+16)>128||h(p+20)!=64||h(p+22)!=90||
-    low< -128||high>128||low>high||h(p+28)||p[30]>=128||p[31]||
-    (flags!=4&&flags!=5)||p[0x21]||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
+    high-low<0||high-low>32767||h(p+28)||p[30]>=128||p[31]||
+    (flags&~0x45u)||!(flags&4u)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
     h(p+40)!=0xffff||h(p+42)||w(p+44))return 0;
  if(gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(p+4),sample,tail)||
     sample->size!=16||tail->size<16||(w(sample->data)&15u)||w(sample->data+4)<1000||
@@ -2613,34 +2613,42 @@ static int finite_sequence_parameters(const gh_se_voice_engine *s,const struct v
     (h(sample->data+10)!=0x5fc0&&h(sample->data+10)!=0x5fcb)||w(sample->data+12))return 0;
  return 1;
 }
-static int registered_finite_sequence_profile(const gh_se_voice_engine *s,const struct voice *v,
+static int registered_finite_voice_profile(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *sample_bytes)
 {
- if(!v->registered_finite_sequence||!finite_sequence_owner(s,v,v->finite_resource,v->finite_resource_bytes))return 0;
+ if(!v->registered_finite_voice||!finite_voice_owner(s,v,v->finite_resource,v->finite_resource_bytes))return 0;
  uint8_t descriptor[48];gh_sound_span sample,tail;
  return !gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,descriptor)&&
-    !memcmp(descriptor,v->descriptor,48)&&finite_sequence_parameters(s,v,&sample,&tail)&&
+    !memcmp(descriptor,v->descriptor,48)&&finite_voice_parameters(s,v,&sample,&tail)&&
     sample.data==v->finite_sample&&tail.data==v->finite_sample_tail&&tail.size==v->finite_sample_tail_bytes&&
     !memcmp(sample.data,v->finite_sample_descriptor,16)&&
     (!sample_bytes||!memcmp(sample_bytes,v->finite_sample_descriptor,16));
 }
-static void bind_finite_sequence(gh_se_voice_engine *s,struct voice *v,const gh_sequence_sound_proof *origin)
+static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_sequence_sound_proof *origin)
 {
- if(v->registered_finite_sequence||!origin||(origin->source_bank!=0&&origin->source_bank!=1)||origin->source_flags||origin->variations||
-    origin->source_program!=origin->program||origin->program!=v->info.program||
-    (origin->source_bank==1?origin->bank!=1:origin->bank!=0||v->info.bank!=0)||
-    v->requested_bank!=v->info.bank||v->requested_program!=v->info.program||v->variants||
-    !finite_sequence_owner(s,v,origin->resource,origin->resource_bytes))return;
- const gh_actor_motion *motion=v->model->motion_owner;gh_motion_view view;
- if(!motion||!motion->bound||!motion->complete||!motion->sequence_valid||motion->b.model!=v->model||
-    motion->b.work!=v->model->work||motion->b.resource!=origin->resource||
-    motion->b.resource_bytes!=origin->resource_bytes||motion->motion.bytes!=origin->resource||
-    motion->motion.size!=origin->resource_bytes||motion->sequence_offset!=origin->sequence_offset||
-    motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||motion->b.borrowed_resource_pools||
-    motion->b.borrowed_resource_handle||gh_motion_open_mtb3(origin->resource,origin->resource_bytes,motion->motion.offset,&view))return;
+ const int selected=(int)v->info.program-v->requested_program;
+ if(v->registered_finite_voice||v->requested_bank!=v->info.bank||selected<0||selected>(int)v->variants)return;
+ const uint8_t *resource=NULL;size_t bytes=0;
+ if(origin){
+  if((origin->source_bank!=0&&origin->source_bank!=1)||origin->source_flags||origin->variations||
+     origin->source_program!=origin->program||origin->program!=v->requested_program||
+     (origin->source_bank==1?origin->bank!=1:origin->bank!=0||v->info.bank!=0))return;
+  const gh_actor_motion *motion=v->model->motion_owner;gh_motion_view view;
+  resource=origin->resource;bytes=origin->resource_bytes;
+  if(!motion||!motion->bound||!motion->complete||!motion->sequence_valid||motion->b.model!=v->model||
+     motion->b.work!=v->model->work||motion->b.resource!=resource||motion->b.resource_bytes!=bytes||
+     motion->motion.bytes!=resource||motion->motion.size!=bytes||motion->sequence_offset!=origin->sequence_offset||
+     motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||motion->b.borrowed_resource_pools||
+     motion->b.borrowed_resource_handle||gh_motion_open_mtb3(resource,bytes,motion->motion.offset,&view))return;
+ }else{
+  /* Genuine direct calls have no claimed SEQ. Their existing typed model
+   * and bank owner certify the same platform operation, without an AI gate. */
+  if(!gh_enemy_entry_model_is_registered(v->model))return;
+  resource=v->model->enemy_entry->resource.bytes;bytes=v->model->enemy_entry->resource.file_extent;
+ }
  gh_sound_span sample,tail;
- if(!finite_sequence_parameters(s,v,&sample,&tail))return;
- v->registered_finite_sequence=1;v->finite_resource=origin->resource;v->finite_resource_bytes=origin->resource_bytes;
+ if(!finite_voice_owner(s,v,resource,bytes)||!finite_voice_parameters(s,v,&sample,&tail))return;
+ v->registered_finite_voice=1;v->finite_resource=resource;v->finite_resource_bytes=bytes;
  v->finite_sample=sample.data;v->finite_sample_tail=tail.data;v->finite_sample_tail_bytes=tail.size;
  memcpy(v->finite_sample_descriptor,sample.data,16);
 }
@@ -3635,8 +3643,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  slot=h(p+4);if(gh_audio_sample_at(s->registry,bank,slot,&descriptor,&tail)!=GH_AUDIO_OK)return PCM_UNSUPPORTED();
  if(descriptor.size!=16)return PCM_UNSUPPORTED();
  uint16_t adsr1=(uint16_t)h(descriptor.data+8),adsr2=(uint16_t)h(descriptor.data+10);
- const int finite_sequence=registered_finite_sequence_profile(s,candidate,descriptor.data);
- if(candidate->registered_finite_sequence&&!finite_sequence)return PCM_UNSUPPORTED();
+ const int finite_sequence=registered_finite_voice_profile(s,candidate,descriptor.data);
+ if(candidate->registered_finite_voice&&!finite_sequence)return PCM_UNSUPPORTED();
  int square_voice=candidate->source_owner&&bank==3&&program>=1&&program<=3&&adsr2==0x5fcb;
  const gh_actor_model *heat_model=candidate->model;
  const uint8_t *heat_player=heat_model&&heat_model->root.size>0x1684?heat_model->root.bytes:NULL;
@@ -4931,7 +4939,7 @@ static gh_voice_status attached_duplicate(gh_se_voice_engine *s,struct voice *ca
 {
  *suppressed=0;
  if(!candidate->descriptor[0x22])return GH_VOICE_OK;
- if(!registered_finite_sequence_profile(s,candidate,NULL)&&!legacy_attached_descriptor(s,candidate))
+ if(!registered_finite_voice_profile(s,candidate,NULL)&&!legacy_attached_descriptor(s,candidate))
   return unsupported(s,0x2cbf78);
  int index=youngest_attached_duplicate(s,candidate);
  if(index<0)return GH_VOICE_OK;
@@ -5138,6 +5146,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        (h(actor+0x2f4)==0x0600&&actor[0x2f6]==1));
   }
   gh_voice_status positioned=source_position(v,1);if(positioned){drop(s,(int)index,0);s->frontier=0x2cdd18;return positioned;}
+ }else if(s->voices[index].registered_finite_voice&&
+          ((s->voices[index].direct_request!=(origin==NULL))||
+           (origin&&(origin->resource!=s->voices[index].finite_resource||
+             origin->resource_bytes!=s->voices[index].finite_resource_bytes)))){
+  /* A paused platform request cannot silently change producer/lender. */
+  return unsupported(s,0x2cbf78);
  }else if(origin&&r102_amplified_recipient_voice(s->voices+index)){
   /* A retained direct271810 reservation cannot turn into a SEQ request. */
   return unsupported(s,0x2cbf78);
@@ -5155,8 +5169,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(v->setup_stage==2){gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){*disposition=got==GH_AUDIO_BOUNDS?"descriptor_bounds":got==GH_AUDIO_DISABLED?"descriptor_disabled":"descriptor_missing";drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->setup_stage=3;}
  if(v->setup_stage==3){
   if(v->variants&&v->descriptor[0x23])return unsupported(s,0x2cbd10);
-  if((resolved_origin||(origin&&!origin->source_bank))&&!legacy_attached_descriptor(s,v))
-   bind_finite_sequence(s,v,origin);
+  if((!origin||resolved_origin||!origin->source_bank)&&!legacy_attached_descriptor(s,v))
+   bind_finite_voice(s,v,origin);
   int suppressed;
   gh_voice_status duplicate=attached_duplicate(s,v,&suppressed);
   if(duplicate){
@@ -5725,7 +5739,7 @@ static gh_voice_status update_live_mono_gain(gh_se_voice_engine *s,struct voice 
 
 static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
 {
- if(v->registered_finite_sequence&&v->info.pending&&!registered_finite_sequence_profile(s,v,NULL))
+ if(v->registered_finite_voice&&v->info.pending&&!registered_finite_voice_profile(s,v,NULL))
   return unsupported(s,0x2ce588);
  if(v->sequence_default_knockdown&&v->info.pending&&
     !default_knockdown_resource(v->model,v->sequence_resource,v->default_knockdown_resource_bytes))

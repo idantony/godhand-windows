@@ -62,7 +62,7 @@ static void check_registered_finite_sequence_voice(gh_enemy_entry *entry,gh_disc
     .sequence_offset=seq,.sequence_valid=1,.bound=1,.complete=1};
   C(!gh_motion_open_mtb3(data,extent,mtb,&motion.motion));model->motion_owner=&motion;
   if(trial==6)entry->published=0;if(trial==7)model->script.bytes++;
-  if(trial==8)descriptor[0x20]=0x45;if(trial==11)record[6]=0x80;if(trial==12)record[4]=1;
+  if(trial==8)descriptor[0x20]=0x85;if(trial==11)record[6]=0x80;if(trial==12)record[4]=1;
   if(trial==13)memcpy((uint8_t *)sample.data+12,&(uint32_t){1},4);
   if(trial==14)descriptor[0x25]=0x80;if(trial==15)descriptor[6]=48;
   if(trial==16)memcpy((uint8_t *)sample.data+4,&(uint32_t){999},4);
