@@ -1,0 +1,118 @@
+import importlib.util
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+SCRIPT = Path(__file__).resolve().parents[2] / 'tools/summarize-cpu-frontier.py'
+SPEC = importlib.util.spec_from_file_location('cpu_frontier_summary', SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+class CpuFrontierSummaryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.case = Path(self.temp.name)
+
+    def rows(self, *rows):
+        (self.case / 'stderr.log').write_text(''.join(
+            tag + ' ' + json.dumps(value) + '\n' for tag, value in rows), encoding='utf-8')
+
+    def summary(self, **kwargs):
+        return MODULE.summarize(self.case, **kwargs)
+
+    def test_missing_is_not_negative_observation_or_tick_prediction(self):
+        self.rows(('QA_NATIVE_STATE', {'tick': 99999, 'frontier': '00000000'}))
+        result = self.summary()
+        self.assertEqual(result['comparison']['file']['status'], 'missing')
+        self.assertEqual(result['voice_stage']['status'], 'not_observed')
+        self.assertEqual(result['observations']['QA_ENEMY_STOP']['status'], 'not_observed')
+        self.assertEqual(result['identity']['current_source']['status'], 'not_checked')
+
+    def test_first_difference_and_requested_runtime_are_retained(self):
+        first = {'tick': 13801, 'field': '$["frontier"]', 'expected': '00000000', 'actual': '002CBF78'}
+        (self.case / 'comparison.json').write_text(json.dumps({'status': 'different', 'first_difference': first}))
+        self.rows(('CPU_REPLAY_VOICE', {'bank': 0, 'program': 7}),
+                  ('QA_ENEMY_STOP', {'dependency': 0x200, 'runtime_dependency': 0x227,
+                    'death_context': {'default_counter': 0, 'call_complete': 1, 'call_same_owner': 1, 'call_release': 1}}))
+        result = self.summary()
+        self.assertEqual(result['comparison']['first_difference'], first)
+        self.assertEqual(result['voice_stage']['status'], 'request_context_only')
+        self.assertIn('512(0x0200)/551(0x0227)', result['summary_text'])
+
+    def test_failure_never_inherits_unrelated_queued_voice(self):
+        self.rows(('NATIVE_ATTACHED_SOUND_REQUEST', {'returned_handle': 9, 'disposition': 'voice_prepared', 'pcm_frames': 20}),
+                  ('NATIVE_ATTACHED_SOUND_LIFECYCLE', {'original_handle': 9, 'native_voice': 2, 'decision': 'queued'}),
+                  ('NATIVE_ATTACHED_SOUND_REQUEST', {'returned_handle': 0, 'requested_program': 180, 'status': 3, 'disposition': 'request_failed'}))
+        result = self.summary()
+        self.assertEqual(result['voice_stage']['status'], 'request_failed')
+        self.assertEqual(result['voice_stage']['matching_lifecycle']['status'], 'not_observed')
+        self.assertEqual(result['observations']['NATIVE_ATTACHED_SOUND_LIFECYCLE']['status'], 'observed')
+
+    def test_prepared_and_same_handle_submission_are_distinct(self):
+        prepared = ('NATIVE_ATTACHED_SOUND_REQUEST', {'returned_handle': 12, 'disposition': 'voice_prepared', 'pcm_frames': 32})
+        self.rows(prepared, ('NATIVE_ATTACHED_SOUND_LIFECYCLE', {'original_handle': 11, 'native_voice': 1, 'decision': 'queued'}))
+        self.assertEqual(self.summary()['voice_stage']['status'], 'prepared_observed')
+        self.rows(prepared, ('NATIVE_ATTACHED_SOUND_LIFECYCLE', {'original_handle': 12, 'native_voice': 1, 'decision': 'queued'}))
+        self.assertEqual(self.summary()['voice_stage']['status'], 'submitted_observed')
+        self.assertFalse(self.summary()['voice_stage']['audibility_claimed'])
+
+    def test_recorded_request_stage_does_not_claim_cpu_context_identity(self):
+        self.rows(('CPU_REPLAY_VOICE', {'bank': 0, 'program': 7}),
+                  ('NATIVE_ATTACHED_SOUND_REQUEST', {'requested_bank': 0, 'requested_program': 180, 'returned_handle': 12, 'disposition': 'voice_prepared', 'pcm_frames': 32}))
+        result = self.summary()
+        self.assertEqual(result['voice_stage']['applies_to'], 'last_attached_request')
+        self.assertIn('CPU bank/program 0(0x0000)/7(0x0007)', result['summary_text'])
+        self.assertIn('recorded request 0(0x0000)/180(0x00B4)', result['summary_text'])
+
+    def test_truncated_last_request_does_not_fall_back_to_old_success(self):
+        self.rows(('NATIVE_ATTACHED_SOUND_REQUEST', {'returned_handle': 1, 'disposition': 'voice_prepared', 'pcm_frames': 32}))
+        with (self.case / 'stderr.log').open('a') as f:
+            f.write('NATIVE_ATTACHED_SOUND_REQUEST {"status":')
+        result = self.summary()
+        self.assertEqual(result['voice_stage']['status'], 'unknown_malformed_request')
+        self.assertIsNone(result['observations']['NATIVE_ATTACHED_SOUND_REQUEST']['value'])
+        self.assertEqual(result['observations']['NATIVE_ATTACHED_SOUND_REQUEST']['count'], 2)
+
+    def test_partial_pcm_metadata_and_nonfinite_tag_remain_explicit(self):
+        (self.case / 'stderr.log').write_text('QA_SE_PCM where=DUPLICATE_FAILURE request=0/180 descriptor=00000000\nCPU_REPLAY_VOICE {"program":NaN}\n')
+        result = self.summary()
+        self.assertEqual(result['observations']['QA_SE_PCM']['status'], 'partial')
+        self.assertIsNone(result['observations']['QA_SE_PCM']['value']['descriptor_words'])
+        self.assertEqual(result['observations']['CPU_REPLAY_VOICE']['status'], 'malformed')
+
+    def test_recorded_source_drift_is_detected_without_running_any_command(self):
+        source = self.case / 'source';source.mkdir();f = source / 'actor.c';f.write_text('original')
+        receipt = self.case / 'receipt.json'
+        build = self.case / 'build-report.json'
+        build.write_text(json.dumps({'source_sha256': {'actor.c': MODULE.digest(f)}}))
+        receipt.write_text(json.dumps({'report_sha256': MODULE.digest(build), 'command': ['NEVER_EXECUTE_ME']}))
+        same = self.summary(source=source, receipt=receipt)
+        self.assertEqual(same['identity']['current_source']['status'], 'matched_compiled_inputs')
+        f.write_text('changed')
+        changed = self.summary(source=source, receipt=receipt)
+        self.assertEqual(changed['identity']['current_source']['status'], 'different')
+        self.assertEqual(changed['identity']['current_source']['changed'], ['actor.c'])
+
+    def test_source_map_cannot_escape_selected_root_and_output_is_stable(self):
+        receipt = self.case / 'receipt.json';receipt.write_text('{}')
+        (self.case / 'build-report.json').write_text(json.dumps({'source_sha256': {'../outside.c': 'x'}}))
+        result = self.summary(source=self.case / 'source', receipt=receipt)
+        self.assertEqual(result['identity']['current_source']['status'], 'invalid_map')
+        self.assertEqual(json.dumps(result, sort_keys=True), json.dumps(self.summary(source=self.case / 'source', receipt=receipt), sort_keys=True))
+
+    def test_cli_refuses_to_overwrite_an_input_or_existing_artifact(self):
+        self.rows(('CPU_REPLAY_VOICE', {'program': 180}))
+        original = (self.case / 'stderr.log').read_bytes()
+        with patch('sys.argv', [str(SCRIPT), str(self.case), '--output', str(self.case / 'stderr.log')]), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(MODULE.main(), 65)
+        self.assertEqual((self.case / 'stderr.log').read_bytes(), original)
+
+
+if __name__ == '__main__':
+    unittest.main()

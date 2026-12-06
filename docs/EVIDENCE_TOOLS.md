@@ -666,6 +666,25 @@ rendering evidence, never a claim that the entire route was drawn.
 
 ### Frozen source and build identities
 
+`python -B tools/summarize-cpu-frontier.py CASE --output FRESH.json` reads one
+existing CPU case and prints a short diagnosis inventory. It reuses the saved
+`comparison.json` first difference; it does not recompute or accept a prefix.
+The JSON retains the last CPU voice, enemy/player stop, completed-call fields,
+plain PCM descriptor/sample metadata, and request/lifecycle observations with
+line numbers. A queued event is associated only by the returned original handle;
+an unrelated earlier queue never becomes a later failed request's submission.
+That stage describes the last recorded request, not an inferred identity with
+the separate CPU voice context or enemy stop.
+Missing, malformed and partial tags stay explicit. Crossing a tick predicts no
+cue, frame, actor state or callback. Prepared/submitted observations never prove
+audibility. Only stderr tags are summarized; the input log is fingerprinted.
+An adjacent retained-build receipt/report supplies recorded executable and source
+identities. `--source PATH` optionally overrides its recorded source path for a
+read-only compiled-input hash check; this is not full frozen-cohort verification.
+The command never executes logged commands, reads game assets, edits eligibility
+or launches a replay. Without `--output` it writes stable JSON to stdout; an
+explicit output must be fresh. See `verify-build-source.py` below for full checks.
+
 `python -B tools/verify-build-source.py --snapshot SOURCE
 --native-report native.json --windows-receipt BUILD/receipt.json
 --launch replay/launch.json --output FRESH.json` checks a frozen cohort without

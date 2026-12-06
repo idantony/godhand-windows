@@ -1,0 +1,228 @@
+"""Summarize one existing CPU case; never run, compare, or repair the game."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+
+TAGS = ('QA_NATIVE_STATE', 'CPU_REPLAY_VOICE', 'QA_ENEMY_STOP',
+        'QA_PLAYER_FRAME_STOP', 'NATIVE_ATTACHED_SOUND_REQUEST',
+        'NATIVE_ATTACHED_SOUND_LIFECYCLE', 'NATIVE_SEQUENCE_SOUND_STOP')
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def document(path):
+    if not path.is_file():
+        return {'status': 'missing', 'path': str(path)}, None
+    fact = {'status': 'present', 'path': str(path), 'sha256': digest(path)}
+    try:
+        value = json.loads(path.read_text(encoding='utf-8-sig'), parse_constant=reject_constant)
+        if not isinstance(value, dict):
+            raise ValueError('expected object')
+    except (ValueError, UnicodeError):
+        fact['status'] = 'malformed'
+        return fact, None
+    return fact, value
+
+
+def empty():
+    return {'status': 'not_observed', 'count': 0, 'line': None, 'value': None}
+
+
+def reject_constant(value):
+    raise ValueError('nonfinite JSON constant: ' + value)
+
+
+def number(value):
+    return 'missing' if value is None else f'{value}(0x{value:04X})' if type(value) is int and value >= 0 else str(value)
+
+
+def scan(path):
+    observations = {tag: empty() for tag in TAGS + ('QA_SE_PCM',)}
+    matched_lifecycle = empty()
+    request_handle = None
+    if not path.is_file():
+        return {'status': 'missing', 'path': str(path)}, observations, matched_lifecycle
+    h = hashlib.sha256()
+    with path.open('rb') as stream:
+        for number, raw in enumerate(stream, 1):
+            h.update(raw)
+            line = raw.decode('utf-8', errors='replace').rstrip('\r\n')
+            tag, _, payload = line.partition(' ')
+            if tag not in observations:
+                continue
+            old = observations[tag]
+            row = {'status': 'observed', 'count': old['count'] + 1,
+                   'line': number, 'value': None}
+            try:
+                if tag == 'QA_SE_PCM':
+                    fields = dict(re.findall(r'(\w+)=([^\s]+)', payload))
+                    value = {'fields': fields}
+                    for key, count in (('descriptor', 12), ('sample', 4)):
+                        words = fields.get(key, '').split(',')
+                        complete = len(words) == count and all(
+                            re.fullmatch('[0-9A-Fa-f]{8}', w) for w in words)
+                        value[key + '_words'] = words if complete else None
+                        if not complete:
+                            row['status'] = 'partial'
+                    if not fields:
+                        raise ValueError('empty PCM record')
+                else:
+                    value = json.loads(payload, parse_constant=reject_constant)
+                    if not isinstance(value, dict):
+                        raise ValueError('expected object')
+                row['value'] = value
+            except ValueError:
+                row['status'] = 'malformed'
+            observations[tag] = row
+            if tag == 'NATIVE_ATTACHED_SOUND_REQUEST':
+                request_handle = (row['value'] or {}).get('returned_handle')
+                matched_lifecycle = empty()  # A previous cue is never this request's submit.
+            elif tag == 'NATIVE_ATTACHED_SOUND_LIFECYCLE' and request_handle:
+                if (row['value'] or {}).get('original_handle') == request_handle:
+                    matched_lifecycle = dict(row)
+    return {'status': 'present', 'path': str(path), 'sha256': h.hexdigest()}, observations, matched_lifecycle
+
+
+def source_identity(case, source=None, receipt=None):
+    launch_fact, launch = document(case / 'launch.json')
+    launch = launch or {}
+    argv = launch.get('argv', launch.get('command', []))
+    exe = Path(argv[0]) if isinstance(argv, list) and argv else None
+    if exe and not exe.is_absolute():
+        exe = case / exe
+    receipt = Path(receipt).resolve() if receipt else exe.parent / 'receipt.json' if exe else None
+    receipt_fact, recorded = document(receipt) if receipt else ({'status': 'not_identified'}, None)
+    build_fact, build = document(receipt.with_name('build-report.json')) if receipt else ({'status': 'not_identified'}, None)
+    inputs = launch.get('input_sha256', {})
+    expected = launch.get('exe_sha256', inputs.get(str(exe)) if isinstance(inputs, dict) else None)
+    executable = {'path': str(exe) if exe else None, 'recorded_sha256': expected,
+                  'actual_sha256': digest(exe) if exe and exe.is_file() else None}
+    executable['matches_launch'] = (executable['actual_sha256'] == expected
+                                    if executable['actual_sha256'] and expected else None)
+    executable['matches_receipt'] = (expected == recorded.get('executable_sha256')
+                                    if expected and recorded else None)
+    anchor = (build_fact.get('sha256') == recorded.get('report_sha256')
+              if recorded and recorded.get('report_sha256') and build else None)
+    mapping = (build or {}).get('source_sha256', {})
+    source_map = {'status': 'recorded' if mapping else 'missing',
+                  'file_count': len(mapping), 'build_report_matches_receipt': anchor,
+                  'sha256': hashlib.sha256(json.dumps(mapping, sort_keys=True).encode()).hexdigest() if mapping else None}
+    if source is None:
+        for item in (recorded or {}).get('command', []):
+            if Path(item).name == 'build-windows.py':
+                source = Path(item).parent.parent
+                break
+    current = {'status': 'not_checked', 'path': str(source) if source else None}
+    if source is not None and mapping:
+        source = Path(source).resolve()
+        changed, missing, unsafe = [], [], []
+        for name, sha in sorted(mapping.items()):
+            target = (source / name).resolve()
+            if not target.is_relative_to(source):
+                unsafe.append(name)
+            elif not target.is_file():
+                missing.append(name)
+            elif digest(target) != sha:
+                changed.append(name)
+        current = {'status': 'invalid_map' if unsafe else 'different' if changed or missing else 'matched_compiled_inputs',
+                   'path': str(source), 'checked_count': len(mapping),
+                   'changed_count': len(changed), 'missing_count': len(missing),
+                   'changed': changed[:20], 'missing': missing[:20], 'unsafe': unsafe[:20]}
+    return {'launch': launch_fact, 'receipt': receipt_fact, 'build_report': build_fact,
+            'executable': executable, 'compiled_source_map': source_map, 'current_source': current}
+
+
+def summarize(case, *, source=None, receipt=None):
+    case = Path(case).resolve()
+    log, observations, lifecycle = scan(case / 'stderr.log')
+    comparison_fact, comparison = document(case / 'comparison.json')
+    comparison = comparison or {}
+    compared = {'file': comparison_fact, 'status': comparison.get('status'),
+                'first_difference': comparison.get('first_difference'),
+                'matched': comparison.get('matched'), 'through_tick': comparison.get('through_tick'),
+                'explicitly_ignored_fields': comparison.get('explicitly_ignored_fields')}
+    request = observations['NATIVE_ATTACHED_SOUND_REQUEST']
+    r = request['value'] or {}
+    life = lifecycle['value'] or {}
+    if request['status'] == 'malformed':
+        stage = 'unknown_malformed_request'
+    elif r.get('disposition') == 'request_failed' or (type(r.get('status')) is int and r['status'] != 0):
+        stage = 'request_failed'
+    elif lifecycle['status'] == 'observed' and life.get('decision') == 'queued' and type(life.get('native_voice')) is int and life['native_voice'] > 0:
+        stage = 'submitted_observed'
+    elif r.get('disposition') == 'voice_prepared' and r.get('returned_handle') and r.get('pcm_frames', 0) > 0:
+        stage = 'prepared_observed'
+    elif request['status'] == 'observed':
+        stage = 'request_observed'
+    elif observations['CPU_REPLAY_VOICE']['status'] == 'observed':
+        stage = 'request_context_only'
+    elif observations['CPU_REPLAY_VOICE']['status'] == 'malformed':
+        stage = 'unknown_malformed_context'
+    else:
+        stage = 'not_observed'
+    terminal = observations['QA_NATIVE_STATE']['value'] or {}
+    stop = observations['QA_ENEMY_STOP']['value'] or {}
+    context = stop.get('death_context') if isinstance(stop.get('death_context'), dict) else {}
+    voice = observations['CPU_REPLAY_VOICE']['value'] or {}
+    pcm = observations['QA_SE_PCM']['value'] or {}
+    fields = pcm.get('fields', {})
+    request_key = f"{r.get('requested_bank')}/{r.get('requested_program')}"
+    known_tuple = type(r.get('requested_bank')) is int and type(r.get('requested_program')) is int
+    pcm_match = fields.get('request') == request_key if fields.get('request') and known_tuple else None
+    lines = [f"comparison: {compared['status'] or comparison_fact['status']}"
+             + (f"; checked through tick {compared['through_tick']}" if compared['through_tick'] is not None else '')
+             + (f"; first difference tick {compared['first_difference'].get('tick')} {compared['first_difference'].get('field')}" if compared['first_difference'] else ''),
+             f"terminal: tick {terminal.get('tick')} frontier {terminal.get('frontier')} phase {terminal.get('phase')}",
+             f"last request stage: {stage}; CPU bank/program {number(voice.get('bank'))}/{number(voice.get('program'))}; recorded request {number(r.get('requested_bank'))}/{number(r.get('requested_program'))}",
+             (f"last enemy stop: request/runtime dep {number(stop.get('dependency'))}/{number(stop.get('runtime_dependency'))}; default_counter {context.get('default_counter')}; call complete/same_owner/release {context.get('call_complete')}/{context.get('call_same_owner')}/{context.get('call_release')}"
+              if stop else 'last enemy stop: ' + observations['QA_ENEMY_STOP']['status'])]
+    player = observations['QA_PLAYER_FRAME_STOP']['value'] or {}
+    if player:
+        owner = player.get('owner') if isinstance(player.get('owner'), dict) else {}
+        lines.append(f"last player stop: pc {player.get('pc')} owner_phase {owner.get('phase', 'missing')} work_clock {player.get('work_clock')}")
+    identity = source_identity(case, source, receipt)
+    lines += [f"PCM metadata: {observations['QA_SE_PCM']['status']}; where {fields.get('where', 'missing')}; matches last request {pcm_match}",
+              f"source: {identity['current_source']['status']} (compiled inputs only)"]
+    return {'schema_version': 1, 'case': str(case), 'log': log,
+            'comparison': compared, 'observations': observations,
+            'voice_stage': {'status': stage, 'matching_lifecycle': lifecycle,
+                            'applies_to': 'last_attached_request' if request['count'] else 'CPU_context_or_missing',
+                            'pcm_metadata_matches_last_request': pcm_match,
+                            'audibility_claimed': False},
+            'identity': identity, 'summary_text': '\n'.join(lines),
+            'scope': 'Existing observations only; no replay, semantic diagnosis, source repair or strict-prefix acceptance.'}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('case', type=Path)
+    parser.add_argument('--source', type=Path, help='Compare recorded compiled inputs with this source; otherwise use receipt source path')
+    parser.add_argument('--receipt', type=Path, help='Explicit receipt when launch does not identify its adjacent receipt')
+    parser.add_argument('--output', type=Path, help='Fresh JSON file; print short text to stdout')
+    args = parser.parse_args()
+    try:
+        result = summarize(args.case, source=args.source, receipt=args.receipt)
+        text = json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + '\n'
+        if args.output:
+            with args.output.open('x', encoding='utf-8', newline='\n') as stream:
+                stream.write(text)
+            print(result['summary_text'])
+        else:
+            print(text, end='')
+        return 0
+    except (OSError, ValueError, TypeError) as error:
+        print(str(error), file=sys.stderr)
+        return 65
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
