@@ -15,13 +15,13 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 This is an unfinished native source port. Combined CPU build `549ce9d` has the
 following verified routes. A capped replay or a route ending in defeat does
-not establish room clearance. R101 and R103 begin from copied saves.
+not establish room clearance. These saved routes begin from copied R101 and R102 saves.
 
 | Route | Same-build verification | Terminal |
 | --- | --- | --- |
 | R100 New Game | 14,830 shared Move observations match | Tick 17,329, Gene 5 HP, next original enemy branch `0026EE40` |
 | R101 zero-keycard save | All 14,699 inputs and states match | Gene 100 HP, zero keycards, next Take branch `0026ECD0` |
-| R103 save | All 20,800 inputs and states match | Frontier 0 at cap; Gene defeated during the recorded tail |
+| R102 save → R103 | All 20,800 inputs and states match | Frontier 0 at cap; Gene defeated during the recorded tail |
 
 The default native suite passes 436 tests on `79c4fc6`, with 20 optional
 hardware/codec checks unrequested. Two further affected native tests and the
@@ -37,8 +37,8 @@ pixel planes. That measurement does not establish whole-game performance.
 这是尚未完成的原生源码移植。整合 CPU 构建 `549ce9d` 已验证以上三条路线：
 R100 从新档开始，14,830 条共享 Move 观察一致，到第17,329步剩5血，下一停点
 为敌人分支 `0026EE40`。R101 从零卡存档副本开始，14,699步全部输入与状态
-一致，终点100血、零钥匙卡，下一停点为受击分支 `0026ECD0`。R103 从存档副本
-开始，20,800步输入与状态一致，到上限没有未实现分支，但录带尾段玩家已阵亡。
+一致，终点100血、零钥匙卡，下一停点为受击分支 `0026ECD0`。另一条路线从 R102
+存档副本继续到 R103，20,800步输入与状态一致，到上限没有未实现分支，但录带尾段玩家已阵亡。
 这些结果尚不能证明连续通关。
 
 默认原生测试在 `79c4fc6` 通过436项，20项需显式启用的硬件或codec检查本轮未运行；

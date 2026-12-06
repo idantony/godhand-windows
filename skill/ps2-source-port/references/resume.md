@@ -2,6 +2,26 @@
 
 ## Resume work, 2026-12-06
 
+Current local source correction: `e6c2782`, case
+`source-corrected-reactions-e6c2782-dec06/integration-observation.json`.
+All four affected native checks pass. R100 still matches15,085 Move samples
+through19,000/frontier0/player defeated. R101 matches all10,560 records of its
+corrected baseline, Gene32, carrier313, next2705D8,14 sound waits,3 unchanged
+card files. The old R102-save-to-R103 recording first differs at2369 in R102:
+stamp16/dep200/app0/home0/HP56 now has original0101/phase0/variant0, rejected
+by the old24C0F0 admission. The first2368 states and2369 raw inputs match.
+Do not claim the old R103 end result for this corrected source.
+`ordinary_lifecycle` owns the canonical default0101 admission and sampling;
+`r100_zero_hp` owns default Square0100 and the ordinary counter's retained
+source conditions; `r101_keycard` owns24DA80's originalC1 binding and completed
+call provenance for its return. The dedicated chat owns the separate R103
+retreat/counter source work. Coordinate these shared-file blocks before edits.
+
+Tool-only `0904c7c` adds bounded `frontier-evidence --direct-callees --elf`
+lookup. Its33 regressions pass, and the real R102 stop produces39 direct
+candidates with complete pinned24C0F0/24DA80 C locations. These remain source
+discovery candidates, not binary-execution or reuse proof.
+
 After the `9a2e173` public checkpoint, local `3af6910` integrates the original
 rank1 default-deflect fallback. Its private case
 `r100-deflect-integration-3af6910-dec06/integration-acceptance.json` pins the

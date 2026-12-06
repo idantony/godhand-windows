@@ -99,6 +99,12 @@ can contain retail assembly: it is not a completed readable-C or native port.
 Report byte/function denominators and their scope rather than a single vague
 completion percentage.
 
+Before manually recovering an unresolved caller, locate its actual callees in
+the pinned upstream source as well. A bounded, single-layer direct-target lookup
+can find an existing readable body without loading every source file. Keep
+direct-transfer and metadata-containment results labelled as candidates until
+the supplied binary, original arguments and host contract are verified.
+
 When original initialization replaces a runtime type, retain the authored
 resource identity and audit consumers through destruction. Equal entries in
 one jump table do not establish equal entries in other tables. Validate cleanup
