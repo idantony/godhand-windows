@@ -531,6 +531,19 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
         after=init->random;
         CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&
             !memcmp(&after,&init->random,sizeof(after)));
+        for(unsigned fault=0;fault<4;++fault){
+            enemy->motion.motion.b=old_binding;model->native_identity=old_identity;
+            memcpy(body->bytes+0x44,&(uint16_t){10},2);
+            memcpy(body->bytes+0x4c,&(uint32_t){5},4);
+            if(fault==0)model->native_identity=NULL;
+            if(fault==1)enemy->motion.motion.b.resource++;
+            if(fault==2)memcpy(body->bytes+0x44,&(uint16_t){11},2);
+            if(fault==3)memcpy(body->bytes+0x4c,&(uint32_t){6},4);
+            call=(gh_enemy202_hit_call){.phase=9,.effect=0x2a};pc=0;
+            CHECK(gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&pc==0x271810&&
+                !memcmp(&after,&init->random,sizeof(after)));
+        }
+        enemy->motion.motion.b=old_binding;model->native_identity=old_identity;
     }
     memcpy(p,saved,sizeof(saved));memcpy(body->bytes,saved_body,sizeof(saved_body));
     init->random=saved_random;init->heat[0x10]=saved_heat;
