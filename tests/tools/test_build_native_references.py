@@ -75,5 +75,30 @@ class NativeReferenceTests(unittest.TestCase):
             self.assertEqual(build.missing_full_suite_references(root), [missing])
 
 
+class NativeQALinkTests(unittest.TestCase):
+    def test_reviewed_qa_has_only_its_source_as_a_project_link_input(self):
+        self.assertIn("native-test-assertions", build.STANDALONE_QA_SOURCES)
+        self.assertIn("window-capture-request", build.STANDALONE_QA_SOURCES)
+        for name, source in build.STANDALONE_QA_SOURCES.items():
+            with self.subTest(name=name):
+                self.assertTrue((TOOLS.parent / source).is_file())
+                self.assertEqual(build.extra_test_link_inputs(name, source, [], Path("native-modules.a")), [source])
+
+    def test_unreviewed_program_keeps_all_existing_include_and_binary_inputs(self):
+        archive=Path("native-modules.a");transport=[Path("recording.o")]
+        self.assertEqual(build.extra_test_link_inputs("other", "tests/core/other.c", transport, archive),
+            ["-Isrc/core", "-Isrc/platform", "-Isrc/rooms", "-Isrc/assets",
+             "tests/core/other.c", *transport, archive])
+        known_source=build.STANDALONE_QA_SOURCES["native-test-assertions"]
+        self.assertEqual(build.extra_test_link_inputs("not-reviewed", known_source, [], archive)[-1], archive)
+
+    def test_reviewed_name_cannot_silently_change_source_or_drop_transport(self):
+        name="native-test-assertions";source=build.STANDALONE_QA_SOURCES[name]
+        with self.assertRaisesRegex(ValueError, "review its link contract"):
+            build.extra_test_link_inputs(name, "tests/core/different.c", [], Path("native-modules.a"))
+        with self.assertRaisesRegex(ValueError, "review its link contract"):
+            build.extra_test_link_inputs(name, source, [Path("recording.o")], Path("native-modules.a"))
+
+
 if __name__ == "__main__":
     unittest.main()

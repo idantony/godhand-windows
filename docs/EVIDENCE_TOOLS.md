@@ -562,6 +562,16 @@ host work between paced ticks and is not a GPU or controlled performance test.
 
 ### Native test executable reuse
 
+`build-native.py` has an explicit `STANDALONE_QA_SOURCES` descriptor for reviewed
+CRT/header-only and self-stubbed QA programs. These recipes link their test
+source without the unused native archive or broad project `-I` roots. A changed
+registered source path or added transport fails for review; a new unresolved
+production function fails the real link. All other programs keep their existing
+archive/transport/include recipe. Reuse still authenticates every input of the
+actual recipe and executes every selected test. `compiler_recipe` in an archived
+compiler step preserves its expanded response-file words; `process_executed`
+still distinguishes a reused executable from a real compiler invocation.
+
 Archived reports retain each reuse decision while the native writer still owns
 its inputs: the previous receipt hash/source and optional `mismatch` distinguish
 recipe, dependency bytes, include-name catalogs and binary inputs. Aggregate

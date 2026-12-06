@@ -35,6 +35,32 @@ FULL_SUITE_REFERENCES = (
 )
 
 
+
+# These reviewed programs use CRT/header code or define their own observer stub.
+# A new production-symbol dependency must fail their standalone link for review.
+STANDALONE_QA_SOURCES = {
+    "native-test-assertions": "tests/platform/test_native_assertions.c",
+    "window-capture-request": "tests/platform/test_window_capture_request.c",
+    "model-readback-audit": "tests/test-model-readback-audit.cpp",
+    "qa-draw-skip": "tests/platform/test_qa_draw_skip.cpp",
+    "qa-waypoint-pad": "tests/platform/test_qa_waypoint_pad.cpp",
+    "qa-enemy-observation": "tests/platform/test_startup_qa_enemy_observation.cpp",
+    "qa-warp-trace": "tests/platform/test_startup_qa_warp_trace.cpp",
+    "qa-world-draw-trace": "tests/platform/test_startup_qa_world_draw_trace.cpp",
+    "qa-capture-scenes": "tests/test-qa-capture-scenes.cpp",
+    "qa-tick-cap": "tests/platform/test_qa_tick_cap.cpp",
+}
+
+
+def extra_test_link_inputs(name, source, transport, archive):
+    if name in STANDALONE_QA_SOURCES:
+        if source != STANDALONE_QA_SOURCES[name] or transport:
+            raise ValueError("Standalone QA source/transport changed; review its link contract: " + name)
+        return [source]
+    return ["-Isrc/core", "-Isrc/platform", "-Isrc/rooms", "-Isrc/assets",
+            source, *transport, archive]
+
+
 def missing_full_suite_references(project):
     reference = project / "reference"
     return [reference / name for name in FULL_SUITE_REFERENCES
@@ -155,12 +181,14 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             if args.reuse_frozen_test_executables:
                 command.append("-ffile-prefix-map="+str(PROJECT)+"=.")
         build_command = list(command)
+        compiler_recipe = None
         if len(command)>1 and command[0]==compiler and command[1] in ("cc", "c++") and "-c" not in command and "-fsyntax-only" not in command:
             command = command + ["-lwinmm"]
             if executable_reuse:
                 plan = executable_reuse.plan(command)
                 if plan and not plan['hit']:
                     command = executable_reuse.compiler_command(plan,command)
+            compiler_recipe = [str(item) for item in command]
             response = write_response_file(output / (label + ".rsp"), command[2:])
             with report_lock:
                 manifest.setdefault("response_files", []).append(response)
@@ -197,6 +225,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 "seconds": round(time.monotonic() - started, 3), "log": str(log), "output": result.stdout[-8000:],
                 "process_executed": process_executed}
         step.update(details)
+        if compiler_recipe is not None:step["compiler_recipe"] = compiler_recipe
         if plan:
             step['test_executable_reuse'] = dict(reused=plan['hit'],reason=plan['reason'],receipt=str(plan['receipt']),
                                                  fingerprint=plan.get('fingerprint'))
@@ -808,8 +837,9 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         test_driver = common
         if source.endswith(".cpp"):
             test_driver = [compiler, "c++", *["-std=c++17" if arg == "-std=c11" else arg for arg in common[2:]]]
-        run("compile-" + name + "-tests", test_driver + ["-Isrc/core", "-Isrc/platform", "-Isrc/rooms", "-Isrc/assets"]
-            + [source, *transport, native_archive, "-o", extra_test_path(name)])
+        run("compile-" + name + "-tests", test_driver +
+            extra_test_link_inputs(name, source, transport, native_archive) +
+            ["-o", extra_test_path(name)])
 
     baseline_path = PROJECT / "analysis" / "disc-baseline.json"
     original_iso = None
