@@ -6,6 +6,7 @@
 #include "game_actor_external_parent.h"
 #include "game_enemy_model.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_row2.h"
 #include "game_effect_create.h"
 #include <fenv.h>
 #include <string.h>
@@ -484,6 +485,19 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
  if(registered_square_rear_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ /* 214DE0 variant zero opens the registered pair at EC/F0 five frames in. */
+ if(start_bits==0x40a00000u&&blend_frames==3&&b&&b->work&&b->model&&
+    gh_enemy_entry_model_is_registered(b->model)){
+  const gh_enemy_entry *entry=b->model->enemy_entry;
+  const uint8_t *p=b->model->root.bytes;
+  if(b->work==entry->b.work&&entry->request.entry_number<2&&
+     gh_enemy204_is_r103_entry(&entry->request,b->work->room)&&
+     rd(p+0x2f4)==0x00000a00u&&flags==(p[0x17c3]?0x42u:0x40u)&&
+     entry->resource.kind==entry->request.object_kind&&b->resource&&b->resource==entry->resource.bytes&&
+     entry->resource.file_extent_known&&entry->resource.file_extent==b->resource_bytes&&
+     b->resource_bytes<=entry->resource.size&&span(b->resource_bytes,0xec,8)&&
+     motion==rd(b->resource+0xec)&&candidate==rd(b->resource+0xf0))return 1;
+ }
  if(b&&b->model&&b->model->root.bytes&&b->model->root.size>=0x300){
   const uint8_t *p=b->model->root.bytes;
   if(half(p+0x2fe)==0x100&&b->model->root.original_vtable214==0x41d220&&

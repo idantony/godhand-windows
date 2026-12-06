@@ -329,10 +329,18 @@ static int registered_boss_rear(gh_enemy_ems *owner,gh_game_init_state *init,
     uint8_t saved[0x1980];CHECK(actor->view.size>=sizeof(saved));
     memcpy(saved,p,sizeof(saved));
     const int published=enemy->entry.published;
-    for(unsigned trial=0;trial<6;++trial){
+    const gh_object_view saved_resource=enemy->entry.resource;
+    gh_actor_model forged_model=*motion->b.model;
+    /* Trial 0..5 retain the original variant-one cases. Trial 6..8 seek
+     * the same authored row at frame five; later variant-zero trials reject
+     * forged bindings before any old-sequence release. */
+    for(unsigned trial=0;trial<13;++trial){
         *motion=saved_motion;memcpy(p,saved,sizeof(saved));
+        enemy->entry.resource=saved_resource;enemy->entry.published=published;
+        const int seek=trial>=6;
         memcpy(p+0x2f4,&(uint32_t){0x01000a00},4);
-        p[0x17c3]=trial==1?255:1;
+        p[0x17c3]=(trial==1||trial==8)?255:1;
+        if(seek)p[0x2f7]=0;
         memcpy(p+0x570,&(uint16_t){321},2);
         memcpy(p+0x574,&(uint32_t){2},4);
         unsigned calls=0;
@@ -341,11 +349,15 @@ static int registered_boss_rear(gh_enemy_ems *owner,gh_game_init_state *init,
         if(trial==2)enemy->entry.published=0;
         if(trial==3)motion->b.resource++;
         if(trial==4)p[0x2f7]=2;
-        if(trial==5)p[0x17c3]=0;
+        if(trial==5||trial==6)p[0x17c3]=0;
+        if(trial==9)motion->b.model=&forged_model;
+        if(trial==10)enemy->entry.resource.file_extent=0xf3;
+        if(trial==11)motion->b.resource_bytes--;
+        if(trial==12)enemy->entry.resource.kind=0x202;
         gh_enemy202_move move={.stage=10,.pending_ai_pc=0x214de0};
         gh_game_mt before=init->random;
         CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size));
-        if(trial==2){CHECK(!calls&&!move.substate67_motion.active);}
+        if(trial==2||trial>=9){CHECK(!calls&&!move.substate67_motion.active);}
         else if(trial==3){CHECK(move.frontier==0x2151e4&&!calls);}
         else if(trial==4){CHECK(move.frontier==0x214de0&&!calls);}
         else{
@@ -357,17 +369,21 @@ static int registered_boss_rear(gh_enemy_ems *owner,gh_game_init_state *init,
             CHECK(move.frontier==0x306200&&calls==1&&call->active&&!call->complete&&
                 call->motion_offset==word(enemy->entry.resource.bytes+0xec)&&
                 call->candidate_offset==word(enemy->entry.resource.bytes+0xf0)&&
-                call->start_frame_bits==0&&call->blend_frames==3&&
-                call->flags==(trial==5?0x40:0x42)&&call->release_previous==1);
+                call->start_frame_bits==(seek?0x40a00000u:0)&&call->blend_frames==3&&
+                call->flags==((trial==5||trial==6)?0x40u:0x42u)&&call->release_previous==1&&
+                word(p+0x600)==(seek?0:0x40a00000u));
+            if(seek)CHECK(word(p+0x54c)==0x41700000u);
             CHECK(!memcmp(&before,&init->random,sizeof(before)));
             CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&
                 move.frontier==0x306200&&calls==2&&!call->complete&&
                 !memcmp(&before,&init->random,sizeof(before)));
         }
+        CHECK(!memcmp(&before,&init->random,sizeof(before)));
         enemy->entry.published=published;
     }
     *motion=saved_motion;memcpy(p,saved,sizeof(saved));
-    printf("PASS registered boss%u EC/F0 %08x/%08x mirror0/1/NZ release retry and owner/resource/variant guards\n",
+    enemy->entry.resource=saved_resource;enemy->entry.published=published;
+    printf("PASS registered boss%u EC/F0 %08x/%08x variant0 frame5/cooldown15, variant1 mirror0/1/NZ release retry and owner/resource/variant2 guards\n",
         stamp,word(enemy->entry.resource.bytes+0xec),word(enemy->entry.resource.bytes+0xf0));
     (void)work;
     return 0;

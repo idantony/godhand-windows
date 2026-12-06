@@ -6902,7 +6902,8 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
     const int side_em0f=r101_arena_em0f(enemy);
     /* Dependency 0227 reaches 214EAC (row EC) and the ordinary 215374 exit. */
     const int side_em27=r101_arena_em27(work,p);
-    if((!opening&&!arena&&!boss&&!r104&&!side_em00&&!side_em0f&&!side_em27)||(variant!=1&&!(r104&&!variant)))
+    if((!opening&&!arena&&!boss&&!r104&&!side_em00&&!side_em0f&&!side_em27)||
+       (variant!=1&&!(variant==0&&(r104||boss))))
         return stop(s,0x214de0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         if(p[0x2f6]>1)return advance_state0_tail(s,p);
@@ -6915,9 +6916,11 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
         /* Matched214DE0 also passes276468's boolean mirror bit for214/215.
          * Reuse the existing boss motion path only on its registered model;
          * the authored EC/F0 pair and binding bounds are checked below. */
-        const int boss_mirror=boss&&motion->b.model==&enemy->entry.initialize.model.model&&
+        const int registered_boss=boss&&motion->b.model==&enemy->entry.initialize.model.model&&
             gh_enemy_entry_model_is_registered(motion->b.model);
-        if(p[0x17c3]&&!side_em0f&&!side_em27&&!r104&&!boss_mirror)
+        if(boss&&!variant&&!registered_boss)
+            return stop(s,0x214de0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(p[0x17c3]&&!side_em0f&&!side_em27&&!r104&&!registered_boss)
             return stop(s,0x276468,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
@@ -6930,14 +6933,14 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
             if(r104&&(mtb!=0x2c8540||seq!=0x2c9900))
                 return stop(s,0x2151e4,GH_ACTOR_MOTION_UNSUPPORTED);
             const uint32_t duration=r104?0x40e00000u:side_em0f?0x40c00000u:0x40a00000u;
-            put(p+0x604,(r104||side_em0f)?0x3f800000:0x3f19999a);
             /* 2151E8 makes variant zero seek to duration with immediate
              * cooldown. Variant one starts at zero and counts down duration. */
-            put(p+0x600,variant?duration:0);
-            if(!variant)put(p+0x54c,0x41700000);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,mtb,seq,variant?0:duration,3,0x40u|(p[0x17c3]?2u:0u),!side_em0f&&!side_em27);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+            put(p+0x604,(r104||side_em0f)?0x3f800000:0x3f19999a);
+            put(p+0x600,variant?duration:0);
+            if(!variant)put(p+0x54c,0x41700000);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
