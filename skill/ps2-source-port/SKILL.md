@@ -48,6 +48,12 @@ calling conventions into a 64-bit host without explicit ABI adaptation. Resolve
 guest addresses through an explicit mapping before native dereferences; verify
 bounds and lifetime for any intentional fixed mapping.
 
+Base native operation eligibility on original preconditions and the typed
+actor/resource owner. Keep room-independent operations room-independent.
+Exercise their original callers in multiple rooms and reject incompatible
+owners or parameters. This preserves shared input, motion and effects paths
+when additional routes reach them.
+
 Compile public interfaces with the actual host SDK included first. Legacy
 Windows macros such as far/near can erase apparently valid field names; catch
 this with an early C/C++ interface check, and keep QA-only driver code guarded

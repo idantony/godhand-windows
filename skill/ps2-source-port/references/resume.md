@@ -2,18 +2,32 @@
 
 ## Resume work, 2026-12-06
 
+For the R100 heavy death and R101 recovery voice integration, use `d817061`
+under `.work/verification/r100-r101-integrated-d817061-dec06`.
+`integration-acceptance.json` verifies 46 heavy-death observations ending
+at Work clock 16,864 with zero alpha, an unpublished manager entry, and
+both NPC counters equal to one. The R100 replay reaches 16,921 at another
+enemy's `0014FB48` effect, with all 14,257 shared Move records matching.
+The same executable matches all 13,687 R101 inputs/states and ends at
+64 HP with zero keycards. Continue from each route's actual terminal.
+
 The curated integration worktree is
 `.work/worktrees/r200-entry-wave-checkpoint`. Build `b0f8897` and its frozen
 source are in `.work/verification/r101-r103-native-b0f8897-dec06`.
 `r101-full` matches all 13,299 input and state records, including RNG.
-It reaches R101 at 100 HP after the recorded defeat and Retry. No keycard
-has been collected. `r103-full` matches all 17,800 records from the Square
+It reaches R101 at 100 HP after the recorded defeat and Retry. The keycard
+count is zero. `r103-full` matches all 17,800 records from the Square
 counter recording. Gene has zero HP at the cap; the arena exit remains pending.
 
 The ordinary lifecycle checker fix is integrated as `f51b575`. Its offline
 acceptance is `.work/verification/ordinary-lifecycle-tool-review-dec06`.
 The original window recording has route decision at 1,756 and actual close
 and terminal observation at 1,757. Keep its complete 1,757 samples.
+The fresh `b0f8897` ordinary run is in `ordinary-r103` beside that build's
+integration reports. `check-run-own-recording.json` verifies the real window,
+six copied card files, seven 10% volume readbacks and 1,451 scene frames.
+`cpu-replay/verification.json` matches its own 1,757 captured input/state
+records. Comparing to the older window's controls differs at title tick 152.
 
 For the alternative Heat stop, use
 `.work/verification/heat-standing-observation-7f24c04-dec06/heat-stop-observed.json`.

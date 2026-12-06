@@ -4,20 +4,21 @@ On the absent-card new-game controller recording, the stamp 6 heavy enemy
 now completes its original death motion and fade. The native CPU replay
 continues past the former stop at tick 16,819 to tick 16,921. It then stops
 on another enemy's sequence effect, `0014FB48`, stamp 11, dependency `0203`.
-This is scheduler and packet verification; no device rendering was run.
+Verification covers the native scheduler and packets. Device rendering of
+this route remains pending.
 
 The heavy's first completed death update records zero HP, its room death
 flag and one stage/total NPC kill. Both counters remain one throughout the
 death. At original Work clock 16,864 its alpha reaches zero, its manager
 entry is unpublished, and its update returns normally. Work clock is logged
 at the actor update and is distinct from the replay's scheduler tick label.
-The exit doors remain closed and the absent card remains absent.
+The exit doors are closed and the new-game profile has zero card files.
 
 The recovery follows `288930` through `288B78` and `288C98`, including
 `28FB08`/`2BEFE8` room marking and `1FBEE8` NPC counting. Separate continuation
 stages preserve the completed mark, count, motion bind, sound request, motion
-step and fade release when a later native dependency pauses. No HP, drop,
-door or room-transition state is supplied by the port.
+step and fade release when a later native dependency pauses. The recovered
+game functions retain control of HP, drops, doors and room transitions.
 
 The original death clip's complete sound table has one entry: CORE B4 at
 frame 9. Its authenticated native sequence uses the existing impact DSP.

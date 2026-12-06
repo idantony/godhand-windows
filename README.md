@@ -13,6 +13,17 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-06**
 
+CPU build `d817061` completes the R100 heavy enemy's death and fade on the
+new-game recording. At Work clock 16,864 the manager releases that enemy.
+The replay continues to another enemy's effect at tick 16,921. The same
+executable matches all 13,687 inputs and states on an R101 recording, with
+Gene at 64 HP and zero keycards. [Heavy enemy verification](docs/heavy-zero-health.md)
+
+CPU 构建 `d817061` 在新档录带中完成了 R100 重型敌人的死亡和淡出，管理器在
+Work 时钟 16,864 将其移除。回放继续到第 16,921 步另一名敌人的特效请求。
+同一个程序也逐步复现了 R101 录带的全部 13,687 步输入与状态，终点 Gene 有
+64 HP，钥匙卡为零。[重型敌人验证说明](docs/heavy-zero-health.md)
+
 Integrated CPU build `b0f8897` matches all 13,299 recorded inputs and gameplay
 states on an R101 route through defeat and Retry. Gene has 100 HP at the end,
 with zero keycards. The same executable matches all 17,800 records on an R103
