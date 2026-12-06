@@ -42,7 +42,7 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
  uint8_t take[0x64];memcpy(take,body->bytes,sizeof(take));const uint32_t hp=word(p+0x548),state=word(p+0x2f4);
  for(unsigned bad=0;bad<9;++bad){
   if(bad==0)enemy->entry.published=0;if(bad==1)enemy->entry.initialize.model.model.native_identity=NULL;
-  if(bad==2)enemy->entry.request.appearance=1;if(bad==3)memcpy(p+0x16c4,&(uint32_t){2},4);
+  if(bad==2)enemy->entry.request.appearance=1;if(bad==3)enemy->entry.request.dependency_flags=1;
   if(bad==4)memcpy(body->bytes+0x4c,&(uint32_t){11},4);if(bad==5)memcpy(body->bytes+0x44,&(uint16_t){11},2);
   if(bad==6)memcpy(body->bytes+0x40,&(uint32_t){1},4);if(bad==7)memcpy(body->bytes+0x60,&(uint32_t){1},4);
   if(bad==8)memcpy(body->bytes+0x46,&(uint16_t){0x13},2);

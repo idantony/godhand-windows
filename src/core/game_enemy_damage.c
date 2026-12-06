@@ -269,27 +269,39 @@ static int r101_side_arena_punch(const gh_enemy_actor *enemy,const uint8_t *acto
 
 /* The original EM00 probes consume the published Give, not room or later
  * player skill. Authenticate this unarmed selector profile through its owner. */
-static int registered_em00_square_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+static int registered_default_contact_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
- if(effect!=7||!enemy||enemy->entry.object.view.bytes!=actor||enemy->entry.object.view.size<=0x17bd)return 0;
+ if((effect!=7&&effect!=0x12)||!enemy||enemy->entry.object.view.bytes!=actor||enemy->entry.object.view.size<=0x17bd)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const gh_actor_model *model=&entry->initialize.model.model;
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
  if(!gh_enemy_entry_model_is_default_counter(model)||model->root.bytes!=actor||
-    entry->request.dependency_kind!=0x200||entry->request.dependency_flags||word(actor+0x564)!=0x200||
+    (entry->request.dependency_kind!=0x200&&entry->request.dependency_kind!=0x203)||entry->request.dependency_flags||
+    word(actor+0x564)!=entry->request.dependency_kind||
     word(actor+0x214)!=entry->object.view.original_vtable214||
     enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||
     enemy->motion.motion.b.resource_bytes!=entry->resource.file_extent||word(actor+0x6ec)||
     gh_enemy_timers_held_weapon(&enemy->timers)||gh_enemy_timers_room_weapon(&enemy->timers)||
-    actor[0x17b9]!=1||actor[0x17ba]!=1||actor[0x17bb]!=1||actor[0x17bc]!=1||actor[0x17bd]!=1||
+    actor[0x17b9]!=(entry->request.dependency_kind==0x203?0:1)||actor[0x17ba]!=1||actor[0x17bb]!=1||actor[0x17bc]!=1||actor[0x17bd]!=1||
     !enemy->hitareas.created[0]||body->fallback||body->group!=2||body->state!=entry->b.init||
     !body->bytes||body->size<0x64||gh_hitarea_object_actor(body,&owner)||owner!=&entry->object.view||
     gh_hitarea_object_last_hit_actor(body,&source)||!source||source->size<0x1684||
     source->original_vtable214!=0x41d220||word(source->bytes+0x214)!=0x41d220||half(source->bytes+0x2fe)!=0x100||
     body->state->heat[0x10]||word(source->bytes+0x5fc)||
-    half(body->bytes+0x46)!=7||word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
+    half(body->bytes+0x46)!=effect||word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
  const uint32_t power=word(body->bytes+0x4c);const unsigned program=half(body->bytes+0x44);
- return ((power==3||power==4)&&program==100)||(power==6&&program==10);
+ return effect==0x12?(power==12&&program==10):
+    ((power==3||power==4)&&program==100)||(power==6&&program==10);
+}
+
+static int registered_em00_square_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+{
+ return effect==7&&enemy&&enemy->entry.request.dependency_kind==0x200&&registered_default_contact_owner(enemy,actor,effect);
+}
+
+static int registered_default_triangle_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+{
+ return effect==0x12&&registered_default_contact_owner(enemy,actor,effect);
 }
 
 static int registered_em00_square(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
@@ -582,7 +594,7 @@ static int registered_em0a_recover_take(const gh_enemy_actor *enemy,const uint8_
 }
 
 static int triangle_take_supported(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
-    return effect==0x12&&(gh_enemy_em0a_triangle_take(enemy,actor)||r100_stamp19(enemy,actor)||r100_stamp20(enemy,actor)||
+    return effect==0x12&&(registered_default_triangle_owner(enemy,actor,effect)||gh_enemy_em0a_triangle_take(enemy,actor)||r100_stamp19(enemy,actor)||r100_stamp20(enemy,actor)||
         r100_stamp8(enemy,actor)||r100_at2_em03(enemy,actor)||r104_em03_damage_receiver(enemy,actor)||
         r100_west_em00(enemy,actor)||r100_west_em02_em03(enemy,actor)||
         r103_arena_punch_target(enemy,word(actor+0x564))||r103_arena_em0a(enemy,actor)||
@@ -2278,6 +2290,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if (source != player || half(player->bytes + 0x2fe) != 0x100 ||
         (effect != 7 && !triangle && !heat_contact && !back_circle)){
 #ifdef GH_NATIVE_STARTUP_QA
+        qa_stamp8_take("contact",enemy,p,body,source,owner,player,rank,call->phase,0,0,0,triangle);
         if(r100_stamp19(enemy,p)){
             const uint8_t *from=source&&source->bytes?source->bytes:NULL;
             const size_t bytes=from?source->size:0;
@@ -2314,9 +2327,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         ((opening_square_power==3||opening_square_power==4)&&opening_square_program==100)||
         (opening_square_power==6&&opening_square_program==10);
     const uint32_t dependency = word(p + 0x564);
-    const int opening_203 = r100_stamp19(enemy,p)||em03_punch(enemy,p,effect)||(triangle&&
+    const int canonical_triangle=registered_default_triangle_owner(enemy,p,effect);
+    const int opening_203 = (canonical_triangle&&dependency==0x203)||r100_stamp19(enemy,p)||em03_punch(enemy,p,effect)||(triangle&&
         (r100_at2_em03(enemy,p)||r100_west_em02_em03(enemy,p)||(dependency==0x203&&r103_arena_punch_target(enemy,dependency))));
-    const int west_em00=triangle&&r100_west_em00(enemy,p);
+    const int west_em00=triangle&&((canonical_triangle&&dependency==0x200)||r100_west_em00(enemy,p));
     const int stamp8_square_contact=effect==7&&rank==2&&opening_square_producer&&
         r100_stamp8(enemy,p)&&enemy->entry.request.object_kind==0x202&&
         enemy->entry.request.dependency_kind==0x200&&enemy->entry.request.entry_number==8&&
@@ -2505,11 +2519,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * Give power. The registered21FD50 row138 is the same caller branch. */
         const int card_combo=effect==7&&registered_card_combo_take(enemy,p);
         const int canonical_square=registered_em00_square_owner(enemy,p,effect);
-        const int verified_motion = card_combo || canonical_square || east_square_windup || r102_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int verified_motion = card_combo || canonical_square || canonical_triangle || east_square_windup || r102_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
-        if ((!verified_motion&&(!r104_punch||r104_recovery||r104_braced)) || (!canonical_square&&(p[0x2f4]||p[0x2f7])) || !rank)
+        if ((!verified_motion&&(!r104_punch||r104_recovery||r104_braced)) || (!canonical_square&&!canonical_triangle&&(p[0x2f4]||p[0x2f7])) || !rank)
             return guarded_damage_stop(frontier, 0x20a4e8, "amplified_motion", __func__,
                 __LINE__, call, &enemy->entry, body, source, player, rank);
         /* 20A4CC adds a separate Heat gain before switching on the hit kind. */
@@ -3240,7 +3254,7 @@ counter_cue:
             (dependency==0x226||(dependency>=0x20f&&dependency<=0x211)||
              (dependency>=0x270&&dependency<=0x274));
         /* 20BF34 uses the fall for Give12 if stunned or amplified. */
-        const int triangle_fall=stunned||((r104_triangle||r102_amplified)&&(half(p+0x3ac)&0x100u));
+        const int triangle_fall=stunned||((canonical_triangle||r104_triangle||r102_amplified)&&(half(p+0x3ac)&0x100u));
         p[0x2f5] = exceptional_square?8:triangle ? (triangle_fall ? 7 : 1) : (stunned || amplified_square ? 1 : 0);
         p[0x2f6] = 0;
         p[0x2f7] = exceptional_square?4:0;

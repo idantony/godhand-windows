@@ -222,3 +222,45 @@ Move samples through15702 match. Stamp10 ends34HP andstamp11 ends27HP. Gene
 keeps10HP until17693, falls to1 there and0 at17763. Eight enemies remain alive;
 the two gates remain closed. This is a source-frontier recovery and legal
 controller improvement, not evidence of a completed room.
+
+
+A separate legal Triangle-input tape reaches17013 with the actual PL00 skill29
+Give12/power12/CORE0:0A/flags3. The exact original20A178 initial table slot430E5C
+also targets20B05C; the later standing reaction uses the existing20BE10 family.
+The acquired canonical EM00 actor (MD0) has already changed home6 to1. Its owner,
+resource and published hit remain valid; the Take does not read that home value.
+After admitting that actor, the same original hit also reaches canonical EM03
+(MD1) in the same tick. Its actual selector profile is17B9=0 with17BA..17BD=1;
+EM00 uses all ones. The same registered contact proof retains those profiles,
+exact body/source owners, original resource, flags and payload. The existing
+Triangle Take/counter/stun/impact services handle the operation. Square's owner
+scope remains EM00, preserving its earlier ordinary-post contract.
+
+The real PL00 frame/10A438/collision/1FDFD8 fixture produces this exact Take for
+both factory dependencies. New cases vary rooms105/107, home1/2/6 and receiver
+pose, and select another player skill/dodge after publication. Native results
+keep12damage, the original two reaction draws plus the separate stun draw, and
+stable HP/Heat/MT on retained Take retries. Wrong registry identity, dependency,
+appearance ownership, dependency flags, Take power/flags or source kind reject.
+An old formation fixture's home2 rejection is replaced with truly incompatible
+dependency flags; the canonical positive cases now cover home2 explicitly.
+
+
+The rear continuation reuses matched24DA80 case2/3: default200 and203 both select
+540/544, start0/blend2/flags40 plus the original mirror bit, and C1 release. The
+pure registered01/01 owner is shared; frontal phase0/1 and rear phase0..3 remain
+separate entry domains with variant0. Original phase0 alone checks heading;
+phase1 is not reclassified. No Square MD1 sampling qualification changes.
+Native rear coverage checks actual bind parameters, paused cue retries, the
+three original delay/short-wait/yaw draws and phase3 sampling. A fresh next-frame
+call naturally keeps the same typed model/resource/MTB/SEQ and performs no
+case2 bind, heading check or three-draw prefix again. The unmeasured mirror1
+initializer boundary remains unmodified. Independent source review found no new
+defect in the original local ELF/C1/resource/MT order.
+
+The measured Triangle tape now advances17013 to17166. Both initial enemies take
+74to62 from the same original12 hit; stamp11 subsequently reaches real0HP and
+original0701/phase0 with status08000001. Gene still has10HP. The next source
+frontier is24C0F0's unadapted zero-HP fall admission, not a new Take/rear failure.
+All14514 shared Move samples through15148 match the preceding same-tape run.
+This establishes the current entry/rear milestone, not a completed door route.

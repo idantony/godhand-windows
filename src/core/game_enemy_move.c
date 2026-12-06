@@ -14304,7 +14304,7 @@ static int registered_default_square_reaction(const gh_enemy202_move *s,const ui
 }
 
 /* Registered default owners share 24DA80's frontal 01/01 entry. */
-static int registered_default_standing_reaction(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_default_standing_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(!s->enemy||!s->runtime.entry||!registered_motion(&s->runtime))return 0;
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -14315,7 +14315,17 @@ static int registered_default_standing_reaction(const gh_enemy202_move *s,const 
         !word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x6ec)&&
         p[0x17b9]==(dep==0x200?1:0)&&p[0x17ba]==1&&p[0x17bb]==1&&
         p[0x17bc]==1&&p[0x17bd]==1&&positive_hp(p)&&
-        half(p+0x2f4)==0x0101&&p[0x2f6]<=1&&!p[0x2f7];
+        half(p+0x2f4)==0x0101;
+}
+
+static int registered_default_standing_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return registered_default_standing_owner(s,p)&&p[0x2f6]<=1&&!p[0x2f7];
+}
+
+static int registered_default_triangle_rear(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return registered_default_standing_owner(s,p)&&p[0x2f6]<=3&&!p[0x2f7];
 }
 
 static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *s,uint8_t *p)
@@ -14360,7 +14370,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int card_amplified_recovery=triangle&&word(p+0x2f4)==0x00010101u&&
         word(p+0x17b4)==6&&registered_motion(runtime)&&
         gh_effect_registered_r101_em27_short_owner(&owner->initialize.model.model,&owner->object.view);
-    const int triangle_wait=(triangle&&registered_default_standing_reaction(s,p))||card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
+    const int triangle_wait=(triangle&&(registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)))||card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
         (triangle&&(opening_triangle||r104||r103_arena_jumper(owner)));
     const int gate_guard=(dependency==0x200&&stamp==0x10&&
         work->room==0x102&&!p[0x1650])||gate_em0a_reaction;
@@ -14384,7 +14394,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         (word(p+0x17b4)==3||(!triangle&&word(p+0x17b4)==6));
     if(triangle&&s->state1_phase==19)
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int rear=triangle&&dependency==0x203&&r100_at2_enemy(work,p);
+    const int rear=triangle&&(registered_default_triangle_rear(s,p)||(dependency==0x203&&r100_at2_enemy(work,p)));
     const int devil_rear=devil&&triangle&&work->room==0x100&&half(p+0x2fe)==0x220&&
         word(p+0x214)==0x4479c8&&!p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&!p[0x2f7];
     if(s->state1_phase==6){
@@ -16638,7 +16648,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
         if(!(((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
-             p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_default_standing_reaction(s,p)||registered_r102_em0a_knockdown(s,p)||registered_default_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
+             p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)||registered_r102_em0a_knockdown(s,p)||registered_default_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
             registered_charge_recoil_entry(s,p)||registered_r100_em0a_wall_motion(s,p)||r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
               r102_east_em27(work,p)||r102_area11_em02(work,p))&&p[0x2f5]==0)||
