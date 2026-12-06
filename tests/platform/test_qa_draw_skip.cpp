@@ -18,5 +18,10 @@ int main(){
  assert(multiple.valid(1016,true,true,true,true)&&!multiple.valid(1015,true,true,true,true));
  for(unsigned i=0;i<6;++i)assert(multiple.append(1100+i*100,1150+i*100));
  assert(!multiple.append(1800,1900));
+ QADrawSkip bounded;
+ assert(!bounded.append(800,UINT64_MAX)&&!bounded.append(800,100001));
+ assert(!bounded.enabled&&bounded.count==0);
+ assert(bounded.append(800,99999));
+ assert(!bounded.append(900,1000));
  return 0;
 }

@@ -150,6 +150,10 @@ def verify(lines, interval, cap, presented_count):
 
 def verify_many(lines, plan, cap, presented_count):
     """Audit omissions against independent successful-Present counters, including transitions."""
+    if not 2 <= len(plan) <= 8:
+        raise ValueError('multiple-interval receipt requires two to eight intervals')
+    validate_many([f'{first}:{end}' for first,end in plan],cap,
+                  measured=True,first_tick=1,capture=True)
     lines = list(lines)
     skipped, actual, totals, native = [], [], [], {}
     for line in lines:
