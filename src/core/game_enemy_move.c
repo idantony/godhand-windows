@@ -2176,7 +2176,9 @@ static gh_actor_motion_status death_ground_pitch_0026eb20(gh_enemy202_move *s,ui
         (s->pending_ai_pc==0x259a88&&state==0x1401))&&p[0x2f6]==1&&!p[0x2f7];
     const int wave4_counter=(counter_tail||wave4_getup)&&r101_arena_em27(work,p);
     const int west_counter=counter_tail&&r100_west_short_grab(work,p);
-    const int counter=s->dispatch_pc==0x24c0f0&&(opening_counter||arena_counter||story_counter||wave4_counter||west_counter||heavy_recoil);
+    const int card_counter=counter_tail&&gh_effect_registered_r101_em27_short_owner(
+        &s->runtime.entry->initialize.model.model,&s->runtime.entry->object.view);
+    const int counter=s->dispatch_pc==0x24c0f0&&(opening_counter||arena_counter||story_counter||wave4_counter||west_counter||card_counter||heavy_recoil);
     const int em0a_formation=s->pending_ai_pc==0x23a950&&word(p+0x564)==0x20a&&
         !half(p+0x640)&&p[0x1650]==3&&s->enemy->b.entry.work->room==0x100;
     const int em0f_grab_pitch=s->pending_ai_pc==0x234d30&&s->enemy&&r101_arena_em0f(s->enemy);
