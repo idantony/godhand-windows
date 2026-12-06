@@ -3,8 +3,9 @@
 ## Resume work, 2026-12-06
 
 The goal remains an independent native Windows source port of the original
-game. No first-room clear, R101 key acquisition or complete R103 boss clear
-has been established. Do not treat a tick cap, player defeat or a CPU packet
+game. The current combined source has not established a first-room clear,
+R101 key acquisition or complete R103 boss clear. Older build-pinned results
+retain their own scope. Do not treat a tick cap, player defeat or a CPU packet
 trace as full gameplay or visual acceptance.
 
 The curated integration worktree is
@@ -16,19 +17,22 @@ All original game data and binary/decompiler evidence remain private.
 
 ## Current integration and a confirmed correction
 
-Local source `b9104e0` integrates canonical default Square Take, original
+Local production source `84d89f0` integrates canonical default Square Take, original
 amplified recoil, retained scenery counter, lethal paired-grab release,
 registered runtime227 retreat/4B/flip motion calls, and R102 enemy-body
-charge Take. It builds the startup CPU target. Its immutable source and
-receipt are under `.work/verification/combined-take-motion-b9104e0-dec06`.
-That build is currently used for R102 integration and read-only diagnostics.
+charge Take, plus canonical Triangle front/rear continuation. The earlier
+`b9104e0` CPU build independently verifies R10019k/frontier0 with15546 shared
+Move records and R1023160 inputs/states with the real Take diagnostic.
+Those receipts are in `combined-take-motion-b9104e0-dec06`.
 
-**Hold R101 retreat-tail acceptance.** Independent review found that
+**Hold older R101 retreat-tail acceptance.** Independent review found that
 `7fcb825` incorrectly sends runtime227 from CHOOSE directly to RESET.
 Local ELF table4363AC leads215330 ->215374 ->31CFE0; pinned725 C agrees that
 227 belongs to the ordinary random/attack group. The same shortcut for
-`side_em27` also needs removal. `r101_keycard` owns the minimal correction,
-native coverage and a new actual baseline. Old later counter/flip routes
+`side_em27` had the same error. Root17872d1 integrates the corrected original
+tail and actual completed-call qualification across its new destination.
+Five native checks and independent source review pass. `r101_keycard` owns
+the new actual baseline, which is still pending. Old later counter/flip routes
 must retain their original source attribution; matching an incorrect host
 recording does not prove the original AI was followed.
 Private review: `r101-4b-retreat-review-dec06`.
@@ -42,10 +46,10 @@ ordinary root initialization; only start5 uses the seek path.
 
 ## Active independent ownership
 
-- `r100_zero_hp`: original canonical Triangle dep200/203 contacts, default
-  front/rear reaction phases, and legal first-room control routes. Square
+- `r100_zero_hp`: canonical zero-HP fall after Triangle and legal first-room
+  control routes; front/rear Triangle is now integrated. Square
   ownership remains its separately verified family. Do not widen it to MD1.
-- `r101_keycard`: confirmed retreat-tail correction, then canonical original
+- `r101_keycard`: corrected retreat baseline, then canonical original
   idle/chase/movement variants. Do not extend a baseline with known wrong AI.
 - `ordinary_lifecycle`: independent original-flow review, then full native
   checks from the next corrected combined frozen source. Coordinate the
@@ -97,8 +101,11 @@ R100 worker cases `r100-scenery-counter-dec06-summary.json`,
 `r100-lethal-grab-dec06-summary.json` and
 `r100-amplified-square-dec06-summary.json` pass their original stops with
 shared Move prefixes. The19k tail defeats Gene with eight enemies still
-alive and the door closed. A later legal Triangle route is still being
-extended. No first-room clearance claim follows.
+alive and the door closed. The separate canonical Triangle case
+`r100-default-triangle-dec06-summary.json` pins11 passed native checks and
+unchanged production source through17166: the same attack hits stamps10/11
+74 ->62, later stamp11 reachesHP0 at its original0701 fall admission.
+That frame remains partial; retirement and room clearance are unverified.
 
 ## Tools and workflow
 
