@@ -37,6 +37,9 @@ def build_commands(args, project=None):
         verification.append("--hardware-audio")
     if getattr(args, "keep_going", False):
         verification.append("--keep-going")
+    for option in ("reuse_test_executables", "no_test_executable_reuse"):
+        if getattr(args, option, False):
+            verification.append("--" + option.replace("_", "-"))
     if args.archive_report is not None:
         verification.extend(["--archive-report", str(args.archive_report.resolve())])
     for name in ("movie_codec", "adx_reference_wave", "event_adx_reference_wave"):
@@ -203,6 +206,11 @@ def main(argv=None):
     parser.add_argument("--hardware-audio", action="store_true")
     parser.add_argument("--keep-going", action="store_true",
                         help="finish independent native tests after failures; still fail the report")
+    reuse = parser.add_mutually_exclusive_group()
+    reuse.add_argument("--reuse-test-executables", action="store_true",
+                       help="opt in to verified in-place native test EXE reuse; every test runs")
+    reuse.add_argument("--no-test-executable-reuse", action="store_true",
+                       help="explicitly retain the default native compile/link path")
     parser.add_argument("--archive-report", type=Path, metavar="FRESH_PATH",
                         help="preserve the native verification report in a new file (never overwrite)")
     parser.add_argument("--windows-report-dir", type=Path, metavar="FRESH_DIR",
@@ -212,6 +220,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.focus and args.only != "native-tests":
         parser.error("--focus requires --only native-tests")
+    if (args.reuse_test_executables or args.no_test_executable_reuse) and args.only not in NATIVE_GROUPS:
+        parser.error("test executable reuse options require native verification")
     if args.keep_going and args.only not in NATIVE_GROUPS:
         parser.error("--keep-going requires native verification")
     if args.only == "native-tests" and args.windows_report_dir is not None:

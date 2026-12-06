@@ -55,6 +55,21 @@ class UnifiedBuildTests(unittest.TestCase):
         self.assertIn("--movie-codec", tools[0])
         self.assertNotIn("native", [c[c.index("--target") + 1] for c in tools[1:]])
 
+    def test_native_reuse_explicit_options_are_forwarded_only_to_native(self):
+        for option in ("--reuse-test-executables", "--no-test-executable-reuse"):
+            commands = self.commands([option])
+            self.assertIn(option, commands[0])
+            self.assertTrue(all(option not in command for command in commands[1:]))
+            with patch.object(build.subprocess, "run") as run, patch("sys.stderr"):
+                with self.assertRaises(SystemExit):
+                    build.main(["--only", "main", option])
+                run.assert_not_called()
+        self.assertTrue(all("--reuse-test-executables" not in c for c in self.commands()))
+        with patch.object(build.subprocess, "run") as run, patch("sys.stderr"):
+            with self.assertRaises(SystemExit):
+                build.main(["--reuse-test-executables", "--no-test-executable-reuse"])
+            run.assert_not_called()
+
     def test_failure_stops_later_commands_and_preserves_code(self):
         for failure_at in (0, 2):
             outcomes = [Mock(returncode=0)] * failure_at + [Mock(returncode=7)]
