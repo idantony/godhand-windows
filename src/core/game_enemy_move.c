@@ -2537,6 +2537,7 @@ static int registered_scenery_6b_recovery(const gh_enemy202_move *,const uint8_t
     const gh_enemy_weapon_init *,const gh_om_object *);
 
 static int registered_motion(const gh_enemy_move_actor *);
+static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_em27_resource_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
@@ -2990,6 +2991,9 @@ static gh_actor_motion_status attack_choice_ordinary_far(gh_enemy202_move *s,
         if((int32_t)word(manager+0x530)>0)return stop(s,0x26e258,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_status status=enemy_home_range_0026e588(s,p,distance,chosen);
         if(status||*chosen)return status;
+        if(registered_unarmed_em00_choice_owner(s,p)&&enemy->b.entry.work->room==0x501&&
+           word(p+0x16d8)&&(word(p+0x1644)&0x10000u))
+            return stop(s,0x26e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(number(word(p+0x770))>0)enemy_decision(p,0,0x36,0);
         else{
             if((int16_t)half(s->player->bytes+0x54a)<=0||(word(work+0x5e4)&0x01000000u)||manager[0x5b5])
@@ -3746,6 +3750,10 @@ static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s,uint8_t *
         }
         gh_actor_motion_status status=enemy_home_range_0026e588(s,p,distance,chosen);
         if(status||*chosen)return status;
+        /*Original26E6B0 follows the home return, before drain770. */
+        if(registered_unarmed_em00_choice_owner(s,p)&&enemy->b.entry.work->room==0x501&&
+           word(p+0x16d8)&&(word(p+0x1644)&0x10000u))
+            return stop(s,0x26e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(drain>0){
             enemy_decision(p,0,0x36,0);
             *chosen=1;
@@ -3997,6 +4005,27 @@ static int r101_em03_stamp13(unsigned room,const uint8_t *p)
     return room==0x101&&word(p+0x564)==0x203&&half(p+0x640)==13&&!p[0x1650];
 }
 
+/*262AA8 is shared by canonical unarmed EM00, including plain/deferred
+ * constructors. Ownership follows actual MD0, not an EMS stamp or room. */
+static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!s->enemy||!registered_motion(&s->runtime))return 0;
+    const gh_enemy_entry *entry=&s->enemy->entry;
+    const gh_object_view *resource=&entry->resource;
+    const gh_actor_model *model=s->runtime.motion->b.model;
+    gh_bundle_entry md;
+    return entry==s->runtime.entry&&entry->object.view.bytes==p&&
+        entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
+        !entry->request.dependency_flags&&word(p+0x564)==0x200&&
+        entry->initialize.model.occurrence==0&&resource->kind==0x202&&
+        resource->file_extent_known&&resource->file_extent<=resource->size&&
+        s->runtime.motion->b.resource_bytes==resource->file_extent&&
+        !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",0,&md)&&
+        model->script.bytes==md.bytes&&model->script.size==md.size&&
+        !word(p+0x6ec)&&!gh_enemy_timers_held_weapon(&s->enemy->timers)&&
+        !gh_enemy_timers_room_weapon(&s->enemy->timers);
+}
+
 static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,int *chosen)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -4007,7 +4036,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     *chosen=0;
     const unsigned room=enemy->b.entry.work->room;
     const int side_arena=r101_arena_airborne(enemy);
-    const int em00=word(p+0x564)==0x200&&(room==0x100||room==0x102||r101_em00_stamp12(room,p)||
+    const int canonical_em00=registered_unarmed_em00_choice_owner(s,p);
+    const int em00=word(p+0x564)==0x200&&(canonical_em00||room==0x100||room==0x102||r101_em00_stamp12(room,p)||
         r101_em00_stamp15(room,p)||r103_arena_em00(&enemy->entry)||side_arena);
     const int ordinary=em00&&
         (distance<=144.0f||!(word(p+0x16d0)&0x200000u));
@@ -4047,6 +4077,15 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         }
         if(distance>144.0f)return attack_choice_ordinary_far(s,p,distance,face,chosen);
         return attack_choice_common(s,p,distance,chosen);
+    }
+    if(canonical_em00&&number(word(p+0x16c0))<=0){
+        /*274150 is originally a no-op outside200/204. Reuse its existing
+         * scene-region consumer there before reading override1734. */
+        if(room==0x200||room==0x204){
+            float duration=number(word(p+0x1734));
+            gh_actor_motion_status status=r200_enemy_hazard_00274150(s,p,&duration);
+            if(status)return status;
+        }
     }
     if(r104||r103_arena_boss(&enemy->entry)||ordinary_approach_range(s,p,distance)||ordinary||r101_em02_stamp5(room,p)||r101_em03_stamp0(room,p)||r101_box||r101_arena_em0f(enemy)||r100_formation||
        ((area11_em02||gate_reinforcement||east_em27||r101_gate||side_em02_em03||arena_em27)&&distance<=144.0f)||
@@ -4684,7 +4723,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                 const int r100_far_em03=room_work->room==0x100&&dependency==0x203&&
                     ((stamp==19&&!p[0x1650])||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6))&&
                     isfinite(distance)&&distance>144.0f;
-                if(r104_boss||r101_em00_stamp12(room_work->room,p)||r101_em00_stamp15(room_work->room,p)||
+                if(registered_unarmed_em00_choice_owner(s,p)||r104_boss||r101_em00_stamp12(room_work->room,p)||r101_em00_stamp15(room_work->room,p)||
                     r101_em02_stamp5(room_work->room,p)||r101_em03_stamp0(room_work->room,p)||r101_em03_stamp13(room_work->room,p)||r102_em00||r103_arena_jumper(actor_state->entry)||r103_arena_boss(actor_state->entry)||
                     r103_arena_em0a(actor_state->entry)||r100_em0a||r102_gate_em0a(room_work,p)||
                     r100_stamp18_armed_approach(s->enemy,p)||r100_far_stamp18(s->enemy,p,distance)||
