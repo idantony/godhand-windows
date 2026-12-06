@@ -4,8 +4,8 @@
 
 The goal remains an independent native Windows source port of the original
 game. The current combined source has not established a first-room clear,
-a complete post-key R101 counter/exit or complete R103 boss clear. Inventory
-key1 is verified at16799, with the later counter still partial. Older results
+a complete R101 exit or complete R103 boss clear. Inventory key1 is verified
+at16799; the original counter now ends normally through16967. Older results
 retain their own scope. Do not treat a tick cap, player defeat or a CPU packet
 trace as full gameplay or visual acceptance.
 
@@ -18,9 +18,23 @@ All original game data and binary/decompiler evidence remain private.
 
 ## Current verified integration
 
-Frozen combined checkpoint is root `bc93c68`, included in public milestonece4cf7b (remote main verified).
-That source includes shared death, finite SEQ voice and bounded room observation.
-Newer direct voice and counter-resource fixes are not yet integrated in this checkpoint.
+Public milestonece4cf7b (remote main verified) retains compiled bc93c68 below.
+Newer local combined checkpoint c2aabf6 includes direct finite voice, expired
+counter recovery and the complete captured-resource lease chain. Seven focused
+native tests and main/CPU builds pass. Same CPU reproduces all16967 R101 raw
+inputs/states, key1/Gene19/player state0/frontier0,27 waits/3 unchanged cards.
+R100 reproduces14722 shared Move records through15356, reaching17221/stamp11
+corpse20A178,13 waits/no card. Exact case: shared-voice-escape-c2aabf6-dec06.
+Its actual device replay matches16967 raw/states,980 real scene Presents,
+15686 omitted middle ticks and186 separate MC Presents. Captures scene16648,
+16679,16809 show the unobstructed counter/recovery/ordinary standing, with
+60/91/221 real tail Presents before capture. Tail drawing only, not full-route
+rendering equivalence.12/27 physical sound polls differ; all3 releases clear.
+Later root11bf634 corpse Take and c4520bc R102 pitch are outside that GPU EXE.
+The current clean root c4520bc has passed first-damage/motion checks and
+main/CPU builds. Its R102 replay matches5730 raw/states: count2, Gene9 at5729;
+partial5730/30FE68 has null room fields. Root R100 reproduces14732 shared Move
+records through15366, reaching17231/26EE40 on stamp10/dep200;13 waits/no card.
 The latest full native snapshot is61ac9be:
 `shared-voice-rear-dec06/integration-acceptance.json`.436 actual native tests /
 1294 steps pass,20 hardware/codec checks unrequested;1654 authored files and
@@ -111,57 +125,43 @@ occur in one partial frame. Do not identify the receiver from PC alone.
 
 ## Active independent ownership
 
-- `r101_keycard`: player117600 resource lifetime across enemy unlink/retirement.
-  Original117760/64 ->117790 skips every attacker read when timer56E=0;
-  only timer nonzero plus original694 nonnull follows actor550.xyz. The real
-  16815 witness is same registry handle811/published0/modelready1, actor0202
-  step4; it is not proof of freed memory. Motion538/SEQ remains borrowed.
-  Keep actor and resource lifetimes separate: original END clears camera/state
-  but does not2A84A8/rebind the clip. Known-invalid resource cannot fall back
-  to legacy stale attacker. Do not redo phase0/rank/HP/timer or resurrect actor.
-  Candidate510df020 was NOT accepted: strict final replay matches16816 but
-  fails16817 because services rebuild live b.grab_resource as null/PL00 after
-  full retirement. Fix must validate actual still-bound captured motion against
-  its mint-time resource/heap witness, not the fresh per-frame lender lookup.
-  Final source/negative tests/replay are in progress. Source6 earlier16967/key1
-  was before that final tightening and cannot stand in for final-source proof.
-  Original3E3 item component bdd2ae5 is also pending root review; it uses mock
-  award to test factory/531/collect/retry/mode3 only, not actual inventory.
-- `ordinary_lifecycle`: shared death142/ed5/d5 is already root34e5ede/a43d2d9/
-  fd28ff0. Its independent117600 review found END-grant and stale fallback
-  issues above: `r101-117600-cross-review-dec06/REVIEW.json`. No production
-  changes made during that review. It is available for further independent
-  original-code audit after root assigns one. Optional3c416835 ITEM QA is not
-  integrated; evidence KEY-LIFECYCLE-EVIDENCE.json proves3E3 handle875 drop
-  16774/award16799,16800 mode1 still registered, not native free completion.
-- `r100_zero_hp`: next actual R10017221 Take20A7E0, owns damage.c local retake
-  eligibility/fixtures. Existing NATIVE_INPUT frontier diagnostics already
-  contain receiver raw104/yaw plus both positions; reuse them, no new logger.
-  Actual dynamic2DA038 angle0x3D19001A=.0373536 independently matches stored
-  facing this time. behavior2000 enters original20AF18; finite timer<=0 profile
-  may restore min(saved38,maxHP) and6F without probe/counter/MT. Preserve
-  actual original facing checks and full draw/state order; do not generalize
-  storedface equality or unknown positive timers. Candidate8084cb3 pending
-  CPU proof, not integrated.
-  Completed pending audio chain cd8be8d ->2536dc99 is based on root-equivalent
-  finiteSEQe7 (rootc780607). It covers direct original25ED00 bank1/(424+8),
-  independent from SEQ provenance, descriptor variation and pitch separately,
-  actual MD0/MD1 selected8/9 components. Generic attached receipt now reports
-  selected bank/program only for real returned voice; otherwise null. Actual
-  sourceselected R10014722 shared Move observations reach17221; stamp19 picks9,
-  stamp11 picks8. Prepared is distinct from recording submission and audibility.
-  Root should cherry-pick only the two audio commits, not their FX/death peers.
-  Its subsequent8084cb3 actual retake delivery also awaits root review;17221
-  moves from stamp10 to stamp11 corpse0102/phase1/SEQ0208 at20A178 in the same
-  frame. Do not relabel this as old0701 continued_fall or entire Take0MT.
-- Dedicated God Hand chat `01a2331b-4639-7922-a8c9-1c0956a8a573`: source26EB20
-  on R102 registered MD2/C20+C24/23A950 after finite local8:D and COREB4 sound.
-  Owns move.c ground-pitch/23A950 region only. Shared death region and EMS/
-  player resource work are separate. Sound stays r100. It also delivered
+- `r101_keycard`: legal post-key control and bounded gate/EMS observation.
+  Completed510df020+87ea0dad are root4650e2c+b8aee7e. Never pick510 alone:
+  after retirement the fresh lender lookup becomes null/PL00, but the original
+  clip remains bound. Timer0 skips attacker reads; captured model.motion_owner
+  is checked against its mint-time resource/heap-generation witness. END clears
+  the authorization, not the original clip. Known-invalid resources never use
+  stale legacy fallback. C2 has strict CPU+device proof above. The pure3E3
+  component bdd2ae5 is rootc2; its mocked award is distinct from actual inventory.
+  Key1 route legally crosses OM313 to the main street. Current work is survival
+  and the real upper area0 trigger for carrier7; no HP/RNG/collision bypass.
+  Evidence: r101-card-attack-dec06/HANDOFF.md. Read-only static navigation review
+  r101-navigation-readonly-dec06/REVIEW.json proposes the original two-part
+  slope (-11,-40)->(-11,-50)->(-2,-50), then upper(12,-40); not yet driven.
+- `ordinary_lifecycle`: completed C2 actual GPU proof and navigation audit;
+  now owns an isolated reusable source/build/launch receipt checker, no gameplay
+  production edits. Optional3c416835 ITEM QA is not integrated; its evidence
+  proves handle875 drop16774/award16799,16800 mode1 still registered, not free.
+- `r100_zero_hp`: Move23D7D0/normal-default/268068 local region and the bounded
+  native_frontier_summary.h observer. Current17231 has17B9=1,distance>4,
+  copied next MT words2125747160,3322049338: original first&3=0 calls268068;
+  selector1 has no rear draw, distance>4 returns0; next&7=2 selects15/0.
+  Newer bf37 matched268068 whitelist excludes200/203: do not force45 or fit
+  the old fixture. QA MT preview must copy state, not consume live random.
+  Direct voice cd8be8d/2536dc99 are root04db1b2/2bad8f6; expired counter8084
+  is root39628cd. Corpse SEQ8 d3be393 is root11bf634: Take draws&7 even saved
+  HP0, then rank1 Give12 selects0701 and retains post-processing. Total Take
+  includes stun/impact and later descriptor draws; never label total1MT.
+- Dedicated God Hand chat `01a2331b-4639-7922-a8c9-1c0956a8a573`: delivered
+ 4e0fe575/rootc4520bc original26EB20 on R102 registered MD2/C20+C24/23A950.
+  Actual source4e0 reaches5730/30FE68, Gene9 and original room count2 before
+  the partial frame. It now owns OM331 selected3E0 factory eligibility there;
+  original handle210 and selected kind are observed, not successful creation.
+  Evidence r102-ground-pitch-c780607-dec06/HANDOFF.md. It also delivered
   bounded R102 room observation a73 (rootfe8), used by root's4417 two-defeat
   run. Original post-hit0d is root4ec1779, wall d919 roote49, reverse dc78 root90.
-- Root: public milestone cut is compiled bc93, full baseline61 and GPUda0.
-  Review pending audio/resource patches after push, keeping exact source scopes.
+- Root: public milestone compiled bc93, local CPU/GPU C2, full baseline61;
+  currentc4520bc native/main/CPU and its extended routes are being aggregated.
 
 Keep source edits in isolated worktrees. Exchange minimal final commits,
 not whole experimental branches. Confirm final frozen source and executable
@@ -252,7 +252,7 @@ Do not fake sound success or double-run the caller suffix.
 ## Last public and hardware checkpoints
 
 Last public main is `ce4cf7b`; exact remote commit is
-ce4cf7b098919503d34fb0b65d9fa61fc39f5179. Pending direct/resource patches
+ce4cf7b098919503d34fb0b65d9fa61fc39f5179. Local direct/resource patches
 are not part of that public execution checkpoint. Push only
 a coherent verified milestone, then review critical path and give the user a
 subjective workload percentage in chat only. Keep the number in private review
