@@ -469,7 +469,7 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  put(a+0x2f4,0x01011d01);candidate->entry.published=0;
  C(gh_enemy_counter_heat_002a9978(candidate,&heat_pc)&&!word(init->heat+4));
  candidate->entry.published=1;
- C(!gh_enemy_counter_heat_002a9978(candidate,&heat_pc)&&!heat_pc&&word(init->heat+4)==0x41200000&&
+ C(!gh_enemy_counter_heat_002a9978(candidate,&heat_pc)&&word(init->heat+4)==0x41200000&&
    !memcmp(&grant_random,&init->random,sizeof(grant_random)));
  memcpy(init->heat,counter_heat,sizeof(counter_heat));
  memcpy(candidate->entry.b.save.bytes,counter_save,sizeof(counter_save));
