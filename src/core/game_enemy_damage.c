@@ -332,19 +332,32 @@ static int r101_key_carrier_punch(const gh_enemy_actor *enemy,const uint8_t *act
         half(actor+0x640)==9&&actor[0x1650]==4&&word(actor+0x560)==0x3e3;
 }
 
-/* Exact original21FD50 default row138/13C on the registered factory owner. */
-static int registered_card_combo_take(const gh_enemy_actor *enemy,const uint8_t *p)
+/* The original short attacks and21FD50 combo share this acquired DAT. */
+static int registered_card_square_motion(const gh_enemy_actor *enemy,const uint8_t *p)
 {
     const gh_actor_motion *motion=&enemy->motion.motion;
     const gh_object_view *resource=&enemy->entry.resource;
-    return word(p+0x2f4)==0x00011600u&&
-        gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
-        motion->bound&&motion->complete&&motion->sequence_valid&&resource->file_extent>=0x140&&
-        motion->b.model==&enemy->entry.initialize.model.model&&
-        motion->b.resource==resource->bytes&&motion->b.resource_bytes==resource->file_extent&&
-        motion->motion.bytes==resource->bytes&&motion->motion.size==resource->file_extent&&
-        motion->motion.offset==word(resource->bytes+0x138)&&
-        motion->sequence_offset==word(resource->bytes+0x13c);
+    const uint32_t state=word(p+0x2f4);
+    if((state!=0x00011600u&&state!=0x00011500u)||
+       !gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)||
+       !motion->bound||!motion->complete||!motion->sequence_valid||resource->file_extent<0x140||
+       motion->b.model!=&enemy->entry.initialize.model.model||
+       motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
+       motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent)return 0;
+    static const unsigned rows[]={0x138,0x144,0x150,0x19c,0x1ac};
+    for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);++i){
+        const unsigned row=rows[i];
+        if((state==0x00011600u)!=(row==0x138)||resource->file_extent<row+8)continue;
+        if(motion->motion.offset==word(resource->bytes+row)&&
+           motion->sequence_offset==word(resource->bytes+row+4))return 1;
+    }
+    return 0;
+}
+
+/* Preserve the existing138-only admission while sharing its owner proof. */
+static int registered_card_combo_take(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+    return word(p+0x2f4)==0x00011600u&&registered_card_square_motion(enemy,p);
 }
 
 static int r101_wave4_em27(const gh_enemy_actor *enemy,const uint8_t *actor)
