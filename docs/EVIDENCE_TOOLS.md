@@ -10,6 +10,15 @@ aliases are read only when their complete vector lies within the declared view.
 These project tools support readable source recovery. They do not generate a
 finished port or execute guest instructions in the production runtime.
 
+`build-native.py --archive-report FRESH.json` records the selected project and
+child working directory, initial source hashes, each linked test's source and
+EXE hashes, and the EXE hash immediately before execution. A changed EXE is
+rejected before launch, including when executable reuse is disabled. Failure
+receipts recheck sources and retain complete combined stdout/stderr in fresh
+`FRESH.json.failures/` text files with hashes; the usual step `output` remains a
+short tail. Use those private files after a shared build writer releases its
+lock: shared step logs may belong to a later run. No binary copies are made.
+
 - Run `python -B tools/build-native.py --focus mc-file-save` for the native
   save-file regression. Its fixture lives under scratch and needs no private
   ISO or extracted files. ISO-dependent checks resolve the disc baseline when

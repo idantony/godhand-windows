@@ -14,6 +14,7 @@ import threading
 from native_modules import NATIVE_MODULES
 from test_contracts import check_contracts, TestContractError
 from native_test_executables import NativeTestExecutables
+from native_build_evidence import NativeBuildEvidence
 from compiler_response import write_response_file
 from windows_link_inputs import BuildDirectoryLock
 from compiled_objects import OBJECT_CACHE_DIRECTORY, ObjectCache, c_driver, project_inputs, source_hashes
@@ -137,6 +138,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     last_report = 0.0
 
     executable_reuse = None
+    evidence = None
 
     def run(label, command):
         nonlocal last_report
@@ -148,6 +150,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 and any(str(item).replace("\\", "/").startswith("tests/")
                         and str(item).endswith((".c", ".cpp")) for item in command[2:])):
             command = [*command[:2], "-UNDEBUG", *command[2:]]
+        build_command = list(command)
         if len(command)>1 and command[0]==compiler and command[1] in ("cc", "c++") and "-c" not in command and "-fsyntax-only" not in command:
             command = command + ["-lwinmm"]
             if executable_reuse:
@@ -159,9 +162,13 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 manifest.setdefault("response_files", []).append(response)
             command = command[:2] + ["@" + response["path"]]
         process_executed = False
+        details = {}
         try:
+            details = evidence.before(label, build_command) if evidence else {}
             child_env = test_env if label.startswith("test-") else env
-            if plan and plan['hit']:
+            if details.get('identity_error'):
+                result = subprocess.CompletedProcess(command, 1, details['identity_error'] + "\n")
+            elif plan and plan['hit']:
                 result = subprocess.CompletedProcess(command,0,"Reused verified existing test executable " + plan['fingerprint'] + "\n")
             else:
                 result = subprocess.run([str(item) for item in command], cwd=PROJECT, env=child_env,
@@ -169,6 +176,10 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 process_executed = True
                 if plan and result.returncode == 0:
                     executable_reuse.record(plan)
+            if evidence and result.returncode == 0 and label.startswith('compile-'):
+                built = evidence.compiled_output(build_command, details['compiled_sources'])
+                if built:
+                    details['compiled_executable'] = built
         except OSError as error:
             result = subprocess.CompletedProcess(command, 1, "Compiler launch failed: " + str(error))
         log = logs / (label + ".log")
@@ -176,11 +187,14 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         step = {"name": label, "command": [str(item) for item in command], "returncode": result.returncode,
                 "seconds": round(time.monotonic() - started, 3), "log": str(log), "output": result.stdout[-8000:],
                 "process_executed": process_executed}
+        step.update(details)
         if plan:
             step['test_executable_reuse'] = dict(reused=plan['hit'],reason=plan['reason'],receipt=str(plan['receipt']),
                                                  fingerprint=plan.get('fingerprint'))
         terminal_failure = result.returncode != 0 and (not args.keep_going or not label.startswith("test-"))
         with report_lock:
+            if result.returncode and evidence:
+                step.update(evidence.failure(label, result.stdout))
             manifest["steps"].append(step)
             if result.returncode:
                 manifest["status"] = "failed"
@@ -642,14 +656,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     recording_a0_voice_object = output / "se_voice_recording_a0_boundary.o"
     recording_core_attack_voice_object = output / "se_voice_recording_core_attack_boundary.o"
     recording_sequence_voice_object = output / "se_voice_recording_sequence.o"
-    try:
-        manifest["test_contracts"] = check_contracts(PROJECT, extra_tests)
-    except TestContractError as error:
-        manifest.update(status="failed", error=str(error))
-        save_report(terminal=True)
-        raise SystemExit(str(error))
     source_inputs = {"tools/build-native.py", "tools/native_modules.py", "tools/test_contracts.py", "tools/compiler_response.py", "tools/workspace_paths.py",
-                     "tools/compiled_objects.py", "tools/native_test_executables.py", "tools/windows_link_inputs.py",
+                     "tools/compiled_objects.py", "tools/native_test_executables.py", "tools/native_build_evidence.py", "tools/windows_link_inputs.py",
                      "tests/test_cpp_abi.cpp", "tests/core/test_rng.c",
                      "tests/core/test_boot.c", "tests/platform/test_disc.c", "tests/rooms/test_r207.c",
                      "tests/platform/test_memory.c", "tests/core/test_tasks.c",
@@ -688,6 +696,14 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         source_inputs.add(shared_headers.get(name, str(Path(source).with_suffix(".h")).replace("\\", "/")))
     initial_sources, includes, time_sensitive = project_inputs(
         PROJECT, (source for _, source in modules), source_inputs)
+    evidence = NativeBuildEvidence(PROJECT, archive_report, manifest, initial_sources, source_hashes)
+    try:
+        manifest["test_contracts"] = check_contracts(PROJECT, extra_tests)
+    except TestContractError as error:
+        manifest.update(status="failed", error=str(error))
+        manifest.update(evidence.failure('test-contracts', str(error)))
+        save_report(terminal=True)
+        raise SystemExit(str(error))
     cache = None if args.no_object_cache else ObjectCache.for_build(cache_root, compiler, env)
     cache_writes = []
     if cache and args.reuse_test_executables:
@@ -723,6 +739,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         final_sources = source_hashes(PROJECT, initial_sources)
         if initial_sources != final_sources:
             manifest["status"] = "failed-source-changed-during-build"
+            manifest.update(evidence.failure('source-changed', 'Source changed during compilation/testing'))
             save_report(terminal=True)
             raise SystemExit("Source changed during compilation/testing; rebuild the stabilized inputs")
         if executable_reuse:
