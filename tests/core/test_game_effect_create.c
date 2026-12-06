@@ -393,6 +393,81 @@ static void test_r105_em00_trail(gh_disc *disc, gh_heap *heap, const void *core,
     puts("PASS R105 EM00 CORE 58:46: six original EST rows, live model attachment, room and owner rejection");
 }
 
+/* Actual registered EM0A CORE58:0C source, isolated from charge emitters. */
+static void test_registered_em0a_actor_ambient(const void *core,size_t core_size,
+ const gh_bundle *room,gh_enemy_entry *entry)
+{
+ gh_title_player_view *actor=&entry->object.view;
+ gh_actor_model *model=&entry->initialize.model.model;
+ C(gh_effect_registered_em0a_charge_owner(model,actor));
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ gh_game_effects *effects=calloc(1,sizeof(*effects));
+ C(esp&&emit&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,
+   emit,0x26060,core,core_size,room));
+ gh_effect_view est;C(!gh_effect_est_at_00306030(effects,0x58,0x0c,&est)&&
+   est.bytes&&w(est.bytes)==0x545345&&w(est.bytes+4)==2&&est.size>=16+2*0x2f0);
+ for(unsigned i=0;i<2;++i){const uint8_t *r=est.bytes+16+i*0x2f0;
+  C(r[0xbe]==4&&r[0x133]==0);
+ }
+ gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,0x58c);gh_game_mt oracle=random;
+ gh_effect_create_bindings b={.storage={.effects=effects,.esp=esp,.emitters=emit,
+   .esp_bytes=0x100180,.emitter_bytes=0x26060},.work=entry->b.work,.model=model};
+ const gh_effect_create_request request={.bank=0x58,.index=0x0c,.actor=actor,
+   .mode=4,.selector=-1};
+ /* Original Work5D8 suppression returns before model/MT providers and
+  * before reserving either real emitter. Restore the shared owner Work. */
+ const uint32_t saved_work5d8=w((uint8_t*)entry->b.work+0x5d8);
+ put((uint8_t*)entry->b.work+0x5d8,saved_work5d8|0x10000000u);
+ gh_effect_create_bindings suppressed_bindings=b;
+ suppressed_bindings.model=NULL;suppressed_bindings.random=NULL;
+ gh_effect_create_call suppressed={0};C(!gh_effect_create_begin(&suppressed,&request));
+ suppressed.configuration_nested_scale=w(actor->bytes+0x114);
+ C(!gh_game_effect_create_00306528(&suppressed,&suppressed_bindings)&&
+   suppressed.complete&&suppressed.original_return==1&&!suppressed.row&&
+   !w(emit+0x26000)&&!w(esp+0x100000)&&!memcmp(&random,&oracle,sizeof(random)));
+ put((uint8_t*)entry->b.work+0x5d8,saved_work5d8);
+ for(unsigned i=0;i<3;++i){
+  gh_effect_create_request invalid=request;gh_title_player_view foreign=*actor;
+  if(i==0)invalid.mode=3;if(i==1)invalid.selector=0;if(i==2)invalid.actor=&foreign;
+  gh_effect_create_call rejected={0};C(!gh_effect_create_begin(&rejected,&invalid));
+  rejected.configuration_nested_scale=w(actor->bytes+0x114);b.random=&random;
+  C(gh_game_effect_create_00306528(&rejected,&b)==GH_EFFECT_UNSUPPORTED&&
+    !w(emit+0x26000)&&!memcmp(&random,&oracle,sizeof(random)));
+ }
+ b.random=NULL;
+ gh_effect_create_call call={0};C(!gh_effect_create_begin(&call,&request));
+ call.configuration_nested_scale=w(actor->bytes+0x114);
+ /* The real first record requests global MT. Its reserved slot survives
+  * missing-provider retries; neither the EST nor its seed is fabricated. */
+ C(!est.bytes[16+0x28e]);
+ C(gh_game_effect_create_00306528(&call,&b)==GH_EFFECT_UNSUPPORTED&&
+   call.frontier==0x31cfe0&&call.stage==2&&call.row==0&&call.slot==0);
+ C(w(emit+0x26000)==0x80000000u&&!memcmp(&random,&oracle,sizeof(random)));
+ for(unsigned i=0;i<2;++i)C(gh_game_effect_create_00306528(&call,&b)==GH_EFFECT_UNSUPPORTED&&
+   call.frontier==0x31cfe0&&call.stage==2&&call.row==0&&call.slot==0&&
+   w(emit+0x26000)==0x80000000u&&!memcmp(&random,&oracle,sizeof(random)));
+ b.random=&random;
+ const gh_effect_status status=gh_game_effect_create_00306528(&call,&b);
+ if(status)fprintf(stderr,"EM0A ambient status%u pc%08X stage%u row%u\n",status,call.frontier,call.stage,call.row);
+ C(!status&&call.complete&&call.row==2&&call.original_return==1&&w(emit+0x26000)==0xc0000000u);
+ for(unsigned i=0;i<2;++i){
+  const uint8_t *r=est.bytes+16+i*0x2f0;uint32_t seed=r[0x28e];
+  if(!seed)C(!gh_game_mt_next_0030f348(&oracle,&seed));
+  gh_effect_emitter_view v;C(!gh_effect_create_emitter_at(effects,i,&v)&&v.initialized&&
+    v.actor==actor&&v.selector==actor&&v.model==model&&v.part==model->parts+4&&
+    v.record.bytes==r&&w(v.payload+0x110)==4&&w(v.payload+0x18c)==0x000c0058u&&
+    w(v.payload+0x220)==seed&&gh_effect_enemy_light_emitter_is_bound(effects,&v));
+  gh_effect_emitter_view bad=v;++bad.serial;C(!gh_effect_enemy_light_emitter_is_bound(effects,&bad));
+  bad=v;bad.part=model->parts+3;C(!gh_effect_enemy_light_emitter_is_bound(effects,&bad));
+  bad=v;bad.selector=NULL;C(!gh_effect_enemy_light_emitter_is_bound(effects,&bad));
+ }
+ C(!memcmp(&random,&oracle,sizeof(random)));
+ for(unsigned i=0;i<2;++i)C(!gh_game_effect_create_00306528(&call,&b)&&
+   !memcmp(&random,&oracle,sizeof(random))&&w(emit+0x26000)==0xc0000000u);
+ gh_effect_create_forget_on_owner_destroy(effects);free(effects);free(emit);free(esp);
+ puts("PASS registered EM0A CORE58:0C two real part4/type0 emitters: mode4, serial/part/selector exclusions, missing-MT retry, original seed order and Work5D8 suppression without providers");
+}
+
 /* Real shared EM02 charge owner in the R102 gate. This fixture intentionally
  * keeps the same room, model, EST and emitter storage alive through ESP18's
  * camera range check, so the type-23 shake is exercised end to end. */
@@ -437,6 +512,7 @@ static void test_r102_charge_sequence(gh_disc *disc,gh_heap *heap,const void *co
  put(actor->bytes+0x2f4,0x00031a00);
  gh_effect_create_bindings bindings={.storage={.effects=effects,.esp=esp,.emitters=emit,
    .esp_bytes=0x100180,.emitter_bytes=0x26060},.work=&work,.model=model,.random=&init->random};
+ test_registered_em0a_actor_ambient(core,core_size,&room,entry);
  const uint8_t indices[]={0x1b,0x23};
  unsigned shake_emitter=0;gh_effect_view shake_est={0};
  for(unsigned i=0;i<2;++i){

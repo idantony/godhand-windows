@@ -145,6 +145,7 @@ int gh_effect_r103_slide_camera_emitter_is_bound(const gh_effect_emitter_view *)
 int gh_effect_slide_camera_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *);
 int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *);
+unsigned gh_effect_enemy_ambient_member(const gh_actor_model *,const gh_title_player_view *);
 int gh_effect_enemy_light_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *);
 gh_effect_status gh_effect_create_emitter_at(const gh_game_effects *,unsigned,gh_effect_emitter_view *);

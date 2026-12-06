@@ -1268,23 +1268,20 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const unsigned dependency=word(p+0x564);
             const gh_boot_work *work=actor->entry->b.work;
             if(!ambient)return stop(s,0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(work->room!=0x100)return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
             if(dependency==0x220){
+                if(!gh_enemy_entry_model_is_registered(&actor->entry->initialize.model.model))
+                    return stop(s,0x2685d0,GH_ACTOR_MOTION_UNSUPPORTED);
                 /* Original 2685D0's 0220 table entry only sets the flag. */
                 put(p+0x16d0,flags|0x100u);
             }else{
-                uint16_t index;
-                switch(dependency){
-                case 0x200:case 0x202:case 0x203:index=0xb;break;
-                case 0x20a:index=0xc;break;
-                default:return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
-                }
                 gh_effect_create_bindings bindings=s->impact_bindings;
                 bindings.model=&actor->entry->initialize.model.model;
+                const unsigned index=gh_effect_enemy_ambient_member(bindings.model,&actor->entry->object.view);
+                if(!index)return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
                 if(!bindings.storage.effects||bindings.work!=work||
                    bindings.random!=&actor->entry->b.init->random)
                     return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(!pending->active){
+                if(!pending->active||pending->complete){
                     uint32_t scale=word(p+0x114);
                     if(!isfinite(number(scale))||number(scale)<=0.0f)
                         return stop(s,0x2685d0,GH_ACTOR_MOTION_UNSUPPORTED);
