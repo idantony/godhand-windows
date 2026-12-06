@@ -18,7 +18,7 @@ All original game data and binary/decompiler evidence remain private.
 
 ## Current verified integration
 
-Frozen combined checkpoint is root `bc93c68`, ahead of last verified public47e3bb8.
+Frozen combined checkpoint is root `bc93c68`, included in public milestonece4cf7b (remote main verified).
 That source includes shared death, finite SEQ voice and bounded room observation.
 Newer direct voice and counter-resource fixes are not yet integrated in this checkpoint.
 The latest full native snapshot is61ac9be:
@@ -151,6 +151,9 @@ occur in one partial frame. Do not identify the receiver from PC alone.
   sourceselected R10014722 shared Move observations reach17221; stamp19 picks9,
   stamp11 picks8. Prepared is distinct from recording submission and audibility.
   Root should cherry-pick only the two audio commits, not their FX/death peers.
+  Its subsequent8084cb3 actual retake delivery also awaits root review;17221
+  moves from stamp10 to stamp11 corpse0102/phase1/SEQ0208 at20A178 in the same
+  frame. Do not relabel this as old0701 continued_fall or entire Take0MT.
 - Dedicated God Hand chat `01a2331b-4639-7922-a8c9-1c0956a8a573`: source26EB20
   on R102 registered MD2/C20+C24/23A950 after finite local8:D and COREB4 sound.
   Owns move.c ground-pitch/23A950 region only. Shared death region and EMS/
@@ -248,7 +251,9 @@ Do not fake sound success or double-run the caller suffix.
 
 ## Last public and hardware checkpoints
 
-Last public main is `47e3bb8`; newer local changes are scoped above. Push only
+Last public main is `ce4cf7b`; exact remote commit is
+ce4cf7b098919503d34fb0b65d9fa61fc39f5179. Pending direct/resource patches
+are not part of that public execution checkpoint. Push only
 a coherent verified milestone, then review critical path and give the user a
 subjective workload percentage in chat only. Keep the number in private review
 evidence; it is not matching coverage and may decrease after new work appears.
