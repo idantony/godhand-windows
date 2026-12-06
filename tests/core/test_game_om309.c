@@ -15,6 +15,44 @@
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*b=malloc(*n);C(b&&!gh_disc_read(d,i,0,b,*n));return b;}
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
+/* Lower-level factory only: a real supported cOmItem request reaches the
+ * original registry-capacity NULL return before resource/arena acquisition. */
+static void check_item_capacity_null_retry(gh_om_factory *factory,gh_heap *heap,uint16_t kind)
+{
+ gh_room_pools *pools=factory->bindings.pools;
+ gh_room_pools saved_pools;
+ memcpy(&saved_pools,pools,sizeof(saved_pools));
+ const size_t used=gh_heap_used(heap),count=factory->count;
+ const uint8_t serial=*factory->bindings.factory_serial;
+ const size_t bytes=factory->capacity*sizeof(*factory->objects);
+ gh_om_object *saved_objects=malloc(bytes);C(saved_objects);memcpy(saved_objects,factory->objects,bytes);
+ gh_object_view before;C(!gh_game_objects_find(factory->bindings.objects,kind,&before));
+ C(!factory->runtime_pending);
+ const unsigned vectors[]={0,3};
+ for(unsigned i=0;i<2;++i){
+  gh_room_vector *registry=pools->vectors+vectors[i];
+  C(registry->count<registry->capacity);
+  registry->capacity=registry->count;
+  gh_om_runtime_create create={0};gh_om_object *object=(void*)(uintptr_t)1;
+  C(!gh_om_factory_create_0030fa98(factory,&create,kind,UINT16_MAX,&object)&&!object&&
+    create.bound&&create.complete&&create.factory==factory&&create.kind==kind&&!create.object);
+  /* Capacity becomes available again, but this SAME original invocation
+   * already returned NULL. It must not silently turn into another CreateObj. */
+  registry->capacity=saved_pools.vectors[vectors[i]].capacity;
+  C(!memcmp(pools,&saved_pools,sizeof(saved_pools)));
+  object=(void*)(uintptr_t)1;
+  C(!gh_om_factory_create_0030fa98(factory,&create,kind,UINT16_MAX,&object)&&!object&&create.complete);
+  gh_object_view after;C(!gh_game_objects_find(factory->bindings.objects,kind,&after)&&
+    after.bytes==before.bytes&&after.size==before.size&&after.use_count==before.use_count&&
+    after.file_extent==before.file_extent&&after.file_extent_known==before.file_extent_known);
+  C(factory->count==count&&!factory->runtime_pending&&*factory->bindings.factory_serial==serial&&
+    gh_heap_used(heap)==used&&!memcmp(pools,&saved_pools,sizeof(saved_pools))&&
+    !memcmp(factory->objects,saved_objects,bytes));
+ }
+ free(saved_objects);
+ puts("PASS cOmItem factory actual all/OM registry capacity NULL then same-cursor NULL after capacity restore: no registration, acquisition, serial or allocation");
+}
+
 
 typedef struct {
   gh_om300_retire_bindings bindings;
@@ -281,6 +319,7 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
   work.room=drops[i].room;
   C(!gh_game_objects_add_pinned_001fece0(global,drops[i].kind,data,size,&added)&&added);
   C(!gh_game_objects_set_file_extent(global,drops[i].kind,data,size));
+  if(!i)check_item_capacity_null_retry(&fragments,heap,drops[i].kind);
   gh_om_runtime_create create={0};
   gh_om_object *object=NULL;
   C(!gh_om_factory_create_0030fa98(&fragments,&create,drops[i].kind,UINT16_MAX,&object));

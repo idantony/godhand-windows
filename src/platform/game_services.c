@@ -8038,6 +8038,10 @@ static gh_object_step_status om_spawn_dropped_item_002923e8(gh_game_services *s,
 {
  *frontier=0;
  if(drop->stage==4){*frontier=0x31d000;return GH_OBJSTEP_UNSUPPORTED;}
+ if(drop->stage==6){
+  return drop->create.complete&&drop->create.factory==&s->om_factory&&drop->create.kind==kind
+      ?GH_OBJSTEP_OK:GH_OBJSTEP_ARGUMENT;
+ }
  gh_om_object *item=drop->create.object;
  if(!drop->stage){
   const gh_scene_placement_status status=gh_om_factory_create_0030fa98(
