@@ -213,7 +213,8 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
       p[0x2f6]==1&&p[0x2f7]==1;
   const int r104_taunt=b->work->room==0x104&&h(p+0x2f4)==0x0a00&&
       p[0x2f6]==1&&!p[0x2f7];
-  const int buffered_triangle=(b->work->room==0x100||r104_backflip||r104_taunt)&&(seq&0x10u)&&
+  /* Original123AB8 gates this shared Triangle dispatch by SEQ10, not room. */
+  const int buffered_triangle=(seq&0x10u)&&
       p[0x622]&&!p[0x621]&&!p[0x623]&&!p[0x624]&&!(pressed&3u);
   /* SEQ bit 10 enables the original 123ACC path during state 06 get-up. */
   const int active_heat_square=p[0x2f5]==8&&p[0x2f6]==1&&!p[0x2f7]&&
