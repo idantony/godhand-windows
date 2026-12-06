@@ -803,6 +803,14 @@ static gh_player_target_status om_drop_target_resolve(void *context,uint32_t han
  return !status?GH_PLAYER_TARGET_OK:status==GH_OBJSTEP_UNSUPPORTED?GH_PLAYER_TARGET_UNSUPPORTED:GH_PLAYER_TARGET_CALLEE;
 }
 
+static int registered_om309_drop_owner(const gh_om_frame_state *s)
+{
+ const gh_om_object *object=s->object;
+ return object&&object->source.type==0x309&&object->initialization&&
+     object->view.original_vtable214==0x4237e8&&
+     gh_om309_break_factory(&object->initialization->model)==s->factory;
+}
+
 /* 292650 continues the parameter-zero lottery after the pity gate. */
 static gh_object_step_status gong_drop_choice_00292650(
     gh_om_frame_state *s,unsigned rank,unsigned difficulty,uint32_t *frontier)
@@ -814,8 +822,9 @@ static gh_object_step_status gong_drop_choice_00292650(
   const float primary=fragment_random(&random,1);
   if(primary>=.9f){
    const gh_om_initializer_bindings *initializer=s->factory->bindings.initializer;
-   if(!initializer||initializer->work->room!=0x100||s->object->source.type!=0x30a||
-      s->object->view.original_vtable214!=0x4238d8||!s->object->view.alias_f0)
+   const int west_box=initializer&&initializer->work->room==0x100&&
+       s->object->source.type==0x30a&&s->object->view.original_vtable214==0x4238d8;
+   if((!west_box&&!registered_om309_drop_owner(s))||!s->object->view.alias_f0)
     return fail(s,0x291010,frontier,GH_OBJSTEP_UNSUPPORTED);
    /* 2927DC can pause in the typed query. The pity and primary draws have
     * already happened; retain that original continuation before entering it. */
@@ -920,6 +929,7 @@ static gh_object_step_status fragment30a_drop_002923e8(gh_om_frame_state *s,uint
  const int r102_gong=initializer->work->room==0x102&&s->object->source.type==0x331&&
      s->object->view.original_vtable214==0x425c78u;
  if(r102_gong||(initializer->work->room==0x104&&s->object->source.type==0x332)||
+    registered_om309_drop_owner(s)||
     (initializer->work->room==0x100&&s->object->source.type==0x30a&&
      s->object->view.original_vtable214==0x4238d8)){
   s->special_phase=12;
