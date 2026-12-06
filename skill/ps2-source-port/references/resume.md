@@ -8,13 +8,18 @@ The next combined checkpoint is `ea78d6a`, under
 CPU routes. R100 reaches the 19,000 cap with frontier zero and a defeated
 player in the neutral tail. R101 reproduces all 13,755 records and ends with
 Gene at 88 HP, carrier at 307 HP and zero keycards. R103 reproduces all
-16,854 records through the next player-consumer stop. `r100-device` is the
-same-source full-draw verification case. Check its terminal report and
-actual process before resuming or launching another device run.
+16,854 records through the next player-consumer stop. `r100-device` completed
+the same-source full-draw verification with 18,850 actual scene presentations.
+`r100-device-observation.json` compares all 46 heavy-death records and pins
+the terminal NativeInput observation at tick 19,000/HP0. Twelve world/composite
+pairs cover the death interval. The last pad sample is tick 16,755/HP19.
+Use the new `last_player_sample` metadata when reading that older HP field.
 
 Follow-up player/particle/input changes are locally integrated through
-`6b56fb9`. The frozen source, four passed native checks and pending R103
-replay are in `.work/verification/player-linked-integration-6b56fb9-dec06`.
+`6b56fb9`. The frozen source, four passed native checks and R103 replay are
+in `.work/verification/player-linked-integration-6b56fb9-dec06`. All 16,967
+inputs and states match through the Heat standing-reaction stop. Gene has
+10 HP at that partial update.
 The remaining shared Heat-reaction boundary is in `game_enemy_damage.c`.
 R100's new continuation is in `r100-stamp11-effect-dec06-*`; it preserves
 the original pad prefix and uses right-stick input to avoid the lethal hit.

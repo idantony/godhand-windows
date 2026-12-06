@@ -4,8 +4,16 @@ On the absent-card new-game controller recording, the stamp 6 heavy enemy
 now completes its original death motion and fade. The native CPU replay
 continues past the former stop at tick 16,819 to tick 16,921. It then stops
 on another enemy's sequence effect, `0014FB48`, stamp 11, dependency `0203`.
-Verification covers the native scheduler and packets. Device rendering of
-this route remains pending.
+The combined `ea78d6a` CPU and Direct3D runs continue to the 19,000-tick cap.
+The full-draw run uses the NVIDIA hardware adapter and presents 18,850 scene
+frames. All 14,257 recorded pad observations match, and all 46 heavy-death
+observations match the CPU run. Graphics and window error counters are zero.
+Twelve paired world/composite captures cover scenes 16,704 through 16,715.
+The camera faces Gene and nearby opponents during those captures.
+
+The neutral tail ends with Gene at zero HP. The pad recording's last sample
+is earlier, at tick 16,755 with 19 HP. Replay receipts now identify that
+sample's tick and update so its HP can be read in context.
 
 The heavy's first completed death update records zero HP, its room death
 flag and one stage/total NPC kill. Both counters remain one throughout the

@@ -24,6 +24,13 @@ Work 时钟 16,864 将其移除。回放继续到第 16,921 步另一名敌人�
 同一个程序也逐步复现了 R101 录带的全部 13,687 步输入与状态，终点 Gene 有
 64 HP，钥匙卡为零。[重型敌人验证说明](docs/heavy-zero-health.md)
 
+The `ea78d6a` Direct3D run presents all 18,850 scene frames through the
+19,000-tick cap. Its 14,257 recorded pad observations and 46 heavy-death
+updates match the CPU run. Gene dies during the neutral tail.
+
+`ea78d6a` 的 Direct3D 回放实际呈现了全部 18,850 个场景帧，运行至第 19,000 步。
+14,257 条手柄观察和 46 次重型敌人死亡更新均与 CPU 一致。Gene 在中性输入尾段死亡。
+
 Integrated CPU build `b0f8897` matches all 13,299 recorded inputs and gameplay
 states on an R101 route through defeat and Retry. Gene has 100 HP at the end,
 with zero keycards. The same executable matches all 17,800 records on an R103
