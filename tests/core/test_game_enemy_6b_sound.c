@@ -213,6 +213,8 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
  return status;
 }
 
+#include "registered_finite_seq_voice_fixture.inc"
+
 typedef struct {
  gh_disc *disc;gh_audio_registry *registry;gh_se_voice_engine *voices;
  gh_actor_attached_sound *source;gh_actor_attached_sound_bindings *bindings;
@@ -2441,6 +2443,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    memcpy((uint8_t *)&work+0x5e4,&sound_flags,4);
    gh_actor_model *am=&amplified_entry.initialize.model.model;uint8_t *raw=amplified_entry.object.view.bytes;
    C(gh_enemy_entry_model_is_registered(am)&&amplified_entry.resource.bytes==resource_bytes);
+   check_registered_finite_sequence_voice(&amplified_entry,disc,registry,voices,&source,&binding,&rt,&dvd);
    const gh_enemy_request saved_request=amplified_entry.request;
    uint8_t *saved=malloc(am->root.size);C(saved);memcpy(saved,raw,am->root.size);
    const size_t critical_elf_size=(size_t)gh_disc_boot_elf_size(disc);
