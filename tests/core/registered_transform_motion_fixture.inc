@@ -51,7 +51,45 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   init.motion.motion.bound&&init.motion.motion.complete&&init.motion.motion.sequence_valid&&word(a+0x2f4)==(flags?0x00000e01u:0x00000400u)&&
   word(a+0x54c)==0x41700000&&!word(a+0x24c)&&word(a+0x1704)==0x3f800000&&(word(a+0x250)&0x10)&&p->core_calls==2&&!memcmp(&random,&e->b.init->random,sizeof(random)));
  TM_CHECK((status==GH_ACTOR_MOTION_UNSUPPORTED&&init.frontier==0x152a20&&init.motion.stage==4)||init.frontier==0x2cba48);
- if(init.frontier==0x152a20){TM_CHECK((death_half(a+0x3ac)&0x200u)==(flags?0x200u:0));TM_CHECK(gh_enemy_devil_initialize_0028ebf0(&init,call,&binding)==GH_ACTOR_MOTION_UNSUPPORTED&&init.frontier==0x152a20&&p->core_calls==2);}
+ if(init.frontier==0x152a20){
+  TM_CHECK((death_half(a+0x3ac)&0x200u)==(flags?0x200u:0));
+  TM_CHECK(gh_enemy_devil_initialize_0028ebf0(&init,call,&binding)==GH_ACTOR_MOTION_UNSUPPORTED&&init.frontier==0x152a20&&p->core_calls==2);
+  gh_enemy_devil_pose pose={0};
+  gh_motion_solve_bindings solve={.model=&e->initialize.model.model,.work=e->b.work,
+   .actors=b->actors,.ray=b->ray,.context=b->ray_context,.ik_globals=b->ik,.atan_coeff=b->atan_coeff};
+  const unsigned units=b->solids->unit_count;
+  const gh_game_mt before_pose=e->b.init->random;
+  status=gh_enemy_devil_pose_00152a20(&pose,&init,&solve,b->default_heap);
+  fprintf(stderr,"TRANSFORM_SHARED_POSE flags%08X status%u pc%08X pose%u shadow%u solid%u\n",flags,status,pose.frontier,pose.pose.stage,pose.shadow.stage,pose.solids.stage);
+  TM_CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pose.frontier==0x306528&&
+   pose.pose.stage==3&&pose.shadow.stage==1&&pose.solids.stage==5&&
+   pose.shadow.shadow.packets[0]==a+0x780&&pose.shadow.shadow.packets[1]==a+0xed0&&
+   pose.shadow.shadow.pattern_original==0x3c3f68&&pose.solids.unit&&pose.solids.sphere&&
+   pose.solids.unit->object==&e->object.view&&b->solids->unit_count==units+1&&
+   a[0x1868]==1&&a[0x614]==1&&a[0x531]==5&&word(a+0x16cc)==0x3ecccccd&&
+   !word(a+0x16f0)&&!memcmp(&before_pose,&e->b.init->random,sizeof(before_pose)));
+  memcpy(saved,a,sizeof(saved));
+  for(unsigned test=0;test<6;++test){
+   if(test==0)e->published=0;if(test==1)e->resource.bytes++;
+   if(test==2)e->resource.source.generation++;if(test==3)e->resource.file_extent=0;
+   if(test==4)e->request.dependency_kind=0x221;if(test==5)e->transform_owner=NULL;
+   gh_enemy_shadow bad_shadow={0};gh_enemy_solids bad_solids={0};
+   TM_CHECK(gh_enemy_shadow_initialize_00204b10(&bad_shadow,&pose.pose)==GH_ACTOR_MOTION_ARGUMENT&&!bad_shadow.stage&&
+    gh_enemy_solids_initialize_00204b4c(&bad_solids,&pose.shadow,b->solids,b->default_heap)==GH_ACTOR_MOTION_ARGUMENT&&!bad_solids.stage&&
+    !memcmp(saved,a,sizeof(saved))&&b->solids->unit_count==units+1&&!memcmp(&before_pose,&e->b.init->random,sizeof(before_pose)));
+   e->resource=resource;e->request=request;e->published=published;e->transform_owner=owner;
+  }
+  const uint16_t room=e->b.work->room;
+  static const uint16_t rooms[]={0x100,0x102,0x104};
+  for(unsigned i=0;i<3;++i){
+   e->b.work->room=rooms[i];gh_enemy_shadow shared={0};
+   TM_CHECK(gh_enemy_shadow_initialize_00204b10(&shared,&pose.pose)==GH_ACTOR_MOTION_UNSUPPORTED&&shared.stage==1&&shared.frontier==0x204b4c&&
+    gh_enemy_devil_pose_00152a20(&pose,&init,&solve,b->default_heap)==GH_ACTOR_MOTION_UNSUPPORTED&&pose.frontier==0x306528&&
+    !memcmp(saved,a,sizeof(saved))&&b->solids->unit_count==units+1&&!memcmp(&before_pose,&e->b.init->random,sizeof(before_pose)));
+  }
+  e->b.work->room=room;
+  TM_CHECK(!gh_enemy_solids_abort_prefix(&pose.solids)&&b->solids->unit_count==units);
+ }
  gh_actor_motion_call release={0};TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&release,&init.motion.motion,NULL,NULL)&&!gh_actor_motion_call_release_step_002a84a8(&release));
  /* Native fixture teardown after real release; no game step reads this stack owner. */
  e->initialize.model.model.motion_owner=NULL;e->request.appearance=saved_app;

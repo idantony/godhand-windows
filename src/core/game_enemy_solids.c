@@ -6,6 +6,9 @@ static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
 gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_enemy_shadow*shadow,gh_game_collision_solids*manager,gh_heap*heap){
  if(!s||!shadow||shadow->stage!=1||!shadow->pose||!shadow->pose->motion||!shadow->pose->motion->hp)return GH_ACTOR_MOTION_ARGUMENT;
  gh_enemy_entry*e=shadow->pose->motion->hp->tail->entry;
+ const int devil=gh_enemy_entry_has_registered_transform_resource(e);
+ if((e->request.object_kind==0x220||e->request.dependency_kind==0x220)&&!devil)
+  return GH_ACTOR_MOTION_ARGUMENT;
  if(s->stage&&(s->shadow!=shadow||s->manager!=manager||s->heap!=heap))return GH_ACTOR_MOTION_BUSY;
  if(!manager||!heap){s->frontier=0x1346f8;return GH_ACTOR_MOTION_UNSUPPORTED;}
  uint8_t*p=e->object.view.bytes;
@@ -30,8 +33,7 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
   if(status)return GH_ACTOR_MOTION_UNSUPPORTED;
   s->stage=3;
  }
- if(e->request.object_kind==0x220&&e->request.dependency_kind==0x220&&
-    e->b.work->room==0x100&&e->request.flags==0x400000&&e->request.entry_number==0xff){
+ if(devil){
   if(s->stage==3){
    p[0x1868]=1; /* 273D28(1) precedes the positive spawn effect. */
    p[0x614]=1;p[0x531]=5;
