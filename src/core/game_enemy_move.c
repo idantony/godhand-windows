@@ -16035,8 +16035,8 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
             const uint8_t *row=resource->bytes+offset;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,motion,
                 &motion->b,word(row),word(row+4),0,p[0x2f6]?5:2,p[0x17c3]?2:0,
-                /* Added west identity: 24FFAC/2505C8 raw t1=0. */
-                (west||registered_em0a)?1:!em03&&!(r200&&!half(p+0x640)&&!p[0x2f6]));
+                /* Both original24FFAC/2505C8 calls use raw t1=0: C1. */
+                1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
