@@ -159,6 +159,147 @@ def code_only(text):
     return C_NONCODE.sub(lambda match: re.sub(r'[^\n]', ' ', match[0]), text)
 
 
+MOTION_CALL = 'gh_actor_motion_call_open_parameters_002a8578'
+
+
+def balanced_end(code, start):
+    pairs = {'(': ')', '[': ']', '{': '}'}
+    stack = []
+    for at in range(start, len(code)):
+        char = code[at]
+        if char in pairs:
+            stack.append(pairs[char])
+        elif char in ')]}':
+            if not stack or stack.pop() != char:
+                raise ValueError('unbalanced C delimiters')
+            if not stack:
+                return at
+    raise ValueError('unterminated C delimiters')
+
+
+def expression(text):
+    # Strip comments while retaining literals in the displayed expression.
+    text = C_NONCODE.sub(lambda m: ' ' if m[0].startswith(('/*', '//')) else m[0], text)
+    pieces, start = [], 0
+    for literal in C_NONCODE.finditer(text):
+        pieces.extend((re.sub(r'\s+', ' ', text[start:literal.start()]), literal[0]))
+        start = literal.end()
+    pieces.append(re.sub(r'\s+', ' ', text[start:]))
+    return ''.join(pieces).strip()
+
+
+def motion_call_sites(text, path):
+    """Lexical C inventory, not preprocessor evaluation or eligibility proof."""
+    code = code_only(text)
+    definitions = []
+    for match in DEFINITION.finditer(code):
+        opening = match.end() - 1
+        definitions.append((match, opening, balanced_end(code, opening)))
+    result, unscoped = [], []
+    for match in re.finditer(r'\b' + MOTION_CALL + r'\s*\(', code):
+        at = match.start()
+        scopes = [d for d in definitions if d[1] < at < d[2]]
+        if not scopes:
+            unscoped.append(text.count('\n', 0, at) + 1)
+            continue
+        definition, opening, end = min(scopes, key=lambda d: d[2] - d[1])
+        first = match.end() - 1
+        last = balanced_end(code, first)
+        args, cursor, index = [], first + 1, first + 1
+        while index < last:
+            if code[index] in '([{':
+                index = balanced_end(code, index) + 1
+                continue
+            if code[index] == ',':
+                args.append(expression(text[cursor:index]))
+                cursor = index + 1
+            index += 1
+        args.append(expression(text[cursor:last]))
+        if len(args) != 9:
+            raise ValueError(f'{path}:{text.count(chr(10), 0, at)+1}: expected 9 arguments, got {len(args)}')
+        line = text.count('\n', 0, at) + 1
+        release = args[8]
+        simple = release
+        while simple.startswith('(') and balanced_end(simple, 0) == len(simple) - 1:
+            simple = simple[1:-1].strip()
+        kind = ('constant_one' if re.fullmatch(r'(?:1[uUlL]*|true)', simple) else
+                'constant_zero' if re.fullmatch(r'(?:0[uUlL]*|false)', simple) else 'expression')
+        checks, enclosing = [], []
+        prefix = code[opening:at]
+        for guard in re.finditer(r'\b(if|switch|for|while)\s*\(', prefix):
+            begin = opening + guard.end() - 1
+            close = balanced_end(code, begin)
+            if close >= at:
+                continue
+            after = close + 1
+            while after < len(code) and code[after].isspace():
+                after += 1
+            item = dict(line=text.count('\n', 0, begin) + 1, kind=guard[1],
+                        condition=expression(text[begin+1:close]))
+            if code[after:after+1] == '{' and balanced_end(code, after) > at:
+                enclosing.append(item)
+            elif guard[1] == 'if' and re.match(r'return\b', code[after:]):
+                checks.append(item)
+        predicates = []
+        for declaration in re.finditer(r'\bconst\s+int\s+(\w+)\s*=', prefix):
+            begin = opening + declaration.end()
+            stop = begin
+            while stop < at and code[stop] != ';':
+                if code[stop] in '([{':
+                    stop = balanced_end(code, stop)
+                stop += 1
+            if stop < at:
+                predicates.append(dict(name=declaration[1], line=text.count('\n', 0, begin)+1,
+                                       expression=expression(text[begin:stop])))
+        comments = [m[0] for m in C_NONCODE.finditer(text[max(opening, at-600):at])
+                    if m[0].startswith(('/*', '//'))]
+        tagged = re.search(r'_([0-9a-fA-F]{6,8})$', definition[1])
+        addresses = ([dict(address=tagged[1].lower().zfill(8), origin='function_suffix')] if tagged else [])
+        addresses += [dict(address=value.lower().zfill(8), origin='nearby_comment')
+                      for value in sorted(set(re.findall(r'(?<![0-9a-fA-F])(?:0x)?([0-9a-fA-F]{6,8})(?![0-9a-fA-F])', '\n'.join(comments))))]
+        result.append(dict(path=str(path), line=line, function=definition[1],
+            function_line=text.count('\n', 0, definition.start())+1,
+            arguments=dict(zip(('call', 'motion', 'bindings', 'motion_offset', 'sequence_candidate',
+                                'start', 'blend', 'flags', 'release_previous'), args)),
+            release_class=kind, review_candidate=kind != 'constant_one', original_address_annotations=addresses,
+            qualification_context=dict(enclosing_controls=enclosing[-16:],
+                earlier_return_checks=checks if len(checks)<=32 else checks[:16]+checks[-16:],
+                local_const_int_predicates=predicates[:32], predicates_truncated=len(predicates)>32,
+                enclosing_truncated=len(enclosing)>16, earlier_checks_truncated=len(checks)>32,
+                interpretation='Lexical context only; earlier checks need not dominate this call. Conditions are not evaluated.')))
+    return result, unscoped
+
+
+def native_motion_calls(source, maximum=256):
+    source = source.resolve()
+    search = subprocess.run(['rg', '-l', '-F', MOTION_CALL, str(source/'src'),
+                             '-g', '*.c', '-g', '*.cpp'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if search.returncode not in (0, 1):
+        raise ValueError(search.stderr.strip())
+    paths = sorted(Path(name).resolve() for name in search.stdout.splitlines())
+    if len(paths) > 256:
+        raise ValueError('motion audit input exceeds 256 matching source files')
+    calls, files = [], []
+    for path in paths:
+        if not path.is_relative_to(source/'src'):
+            raise ValueError('motion audit source escaped src')
+        raw = path.read_bytes()
+        if len(raw) > 4*1024*1024:
+            raise ValueError('motion audit source exceeds 4MiB: ' + str(path))
+        found, unscoped = motion_call_sites(raw.decode('utf-8-sig'), path)
+        files.append(dict(path=str(path), sha256=hashlib.sha256(raw).hexdigest(),
+                          unscoped_symbol_lines=unscoped))
+        calls.extend(found)
+    return dict(schema=1, tool_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        source_root=str(source), callee=MOTION_CALL, files=files, calls=calls[:maximum],
+        calls_found=len(calls), calls_reported=min(len(calls), maximum), truncated=len(calls)>maximum,
+        omitted_calls=max(0, len(calls)-maximum), max_calls=maximum,
+        candidate_count=sum(row['review_candidate'] for row in calls),
+        limitations=['Source-only lexical inventory; no C preprocessing, macro expansion, control-flow proof or execution.',
+                     'Zero/conditional release is a review candidate, not a bug. Verify original C/local ELF and unsupported cleanup boundaries.',
+                     'Address annotations are navigation hints, not verified original caller sites. No original ELF bytes are emitted.'])
+
+
 def upstream_body_sites(text, name):
     """Describe lexical C bodies in this pinned unit without exporting its source."""
     source_lines = code_only(text).splitlines(keepends=True)
@@ -414,9 +555,13 @@ def build(project, source, upstream, pin, addresses, log=None, max_hits=40, user
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('project-root', 'source-root', 'upstream-root'):
+    for name in ('project-root', 'source-root'):
         parser.add_argument('--' + name, type=Path, required=True)
-    parser.add_argument('--pin', required=True)
+    parser.add_argument('--upstream-root', type=Path)
+    parser.add_argument('--pin')
+    parser.add_argument('--native-motion-calls', action='store_true',
+                        help='source-only bounded native2A8578 parameter inventory; no upstream/ELF required')
+    parser.add_argument('--max-motion-calls', type=int, help='inventory output cap (default256, range1..1024)')
     parser.add_argument('--address', action='append', default=[], help='Hex address; repeat or comma-separate')
     parser.add_argument('--log', type=Path)
     parser.add_argument('--elf', type=Path, help='hash local boot ELF ranges and identify direct calls/jumps')
@@ -426,6 +571,13 @@ def main():
     parser.add_argument('--max-host-hits', type=int, default=40)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    if args.max_motion_calls is not None and (not args.native_motion_calls or not 1 <= args.max_motion_calls <= 1024):
+        parser.error('max-motion-calls requires --native-motion-calls and a value in 1..1024')
+    if args.native_motion_calls:
+        if args.address or args.elf or args.direct_callees or args.log or args.upstream_root or args.pin or args.max_direct_callees:
+            parser.error('native-motion-calls is a separate source-only inventory mode')
+    elif not args.upstream_root or not args.pin:
+        parser.error('--upstream-root and --pin are required for original address lookup')
     if args.max_host_hits < 1:
         parser.error('max-host-hits must be positive')
     if args.direct_callees and args.elf is None:
@@ -433,10 +585,13 @@ def main():
     if args.max_direct_callees is not None and (not args.direct_callees or not 1 <= args.max_direct_callees <= 128):
         parser.error('max-direct-callees requires --direct-callees and a value in 1..128')
     try:
-        addresses = [CONTEXT.address(value) for group in args.address for value in group.split(',')]
-        result = build(args.project_root, args.source_root, args.upstream_root, args.pin,
-                       addresses, args.log, args.max_host_hits, args.elf,
-                       args.direct_callees, args.max_direct_callees if args.max_direct_callees is not None else 32)
+        if args.native_motion_calls:
+            result = native_motion_calls(args.source_root, args.max_motion_calls or 256)
+        else:
+            addresses = [CONTEXT.address(value) for group in args.address for value in group.split(',')]
+            result = build(args.project_root, args.source_root, args.upstream_root, args.pin,
+                           addresses, args.log, args.max_host_hits, args.elf,
+                           args.direct_callees, args.max_direct_callees if args.max_direct_callees is not None else 32)
         with args.output.open('x', encoding='utf-8') as stream:
             json.dump(result, stream, indent=2); stream.write('\n')
     except (OSError, ValueError, subprocess.SubprocessError) as error:

@@ -83,6 +83,19 @@ lock: shared step logs may belong to a later run. No binary copies are made.
   deduplicated candidates, retains parent queries/sites, and counts truncation.
   Internal JAL and unmapped targets stay candidates; this is not execution or
   reusable-source proof. Discovered targets are not recursively scanned.
+  For a separate source-only inventory, use `--project-root ROOT --source-root
+  SNAPSHOT --native-motion-calls --output FRESH.json` without upstream/ELF flags.
+  It lists native `gh_actor_motion_call_open_parameters_002a8578` call arguments,
+  enclosing function/line, source hashes, lexical qualification context and
+  nearby address annotations. Zero and nonconstant `release_previous` values
+  are review candidates, not established bugs: compare the original caller and
+  preserve explicit unsupported cleanup boundaries. The parser balances nested
+  expressions but does not preprocess C or prove control flow. Function-level
+  earlier checks may not dominate a call; unknown/unscoped symbol lines remain
+  visible. `--max-motion-calls` defaults to256 (range1..1024), reports truncation,
+  and emits at most16 enclosing controls,32 earlier checks and32 local predicates
+  per call. Inputs are limited to256 matching src C/C++ files,4MiB each. No game
+  bytes are read or emitted. The default address-lookup output remains unchanged.
   定义位置同时标出条件编译分支和同名汇编引用，方便区分可读源码与原版实际采用的实现。
   给定回放日志或一组地址、上游 Git 版本和本次程序的源码快照，可查出所属函数、
   函数内偏移和本地候选源码位置，再与用户镜像内的 ELF 核对。
