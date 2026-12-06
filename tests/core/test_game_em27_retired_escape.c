@@ -362,9 +362,10 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  /* Actual registered row144 attack end: the measured pending1/heat1
   * enters the existing6C branch without consuming another MT word. */
  gh_actor_motion *short_motion=&candidate->motion.motion;
- for(unsigned attack_row=0;attack_row<2;++attack_row){
- const unsigned original_row=attack_row?0x1ac:0x144;
- put(a+0x2f4,0x00011500);a[0x17c3]=0;put(a+0x6ec,0);
+ for(unsigned attack_row=0;attack_row<3;++attack_row){
+ const unsigned original_row=attack_row==2?0x518:attack_row?0x1ac:0x144;
+ const uint32_t return_state=attack_row==2?0x00014d00:0x00011500;
+ put(a+0x2f4,return_state);a[0x17c3]=0;put(a+0x6ec,0);
  gh_actor_motion_call short_open={0};
  C(!gh_actor_motion_call_open_parameters_002a8578(&short_open,short_motion,&short_motion->b,
    word(candidate->entry.resource.bytes+original_row),word(candidate->entry.resource.bytes+original_row+4),0,0,0,0));
@@ -373,8 +374,8 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
    original_row,(unsigned)opened,short_open.frontier,short_open.stage,short_motion->frontier);
  C(!opened&&short_open.complete);
  candidate->entry.b.save.bytes[0x1c]=candidate->entry.b.save.bytes[0x1d]=0;
- for(unsigned trial=0;trial<5;trial++){
-  put(a+0x2f4,0x00011500);a[0x1864]=trial==1?2:1;put(a+0x738,0);
+ for(unsigned trial=0;trial<(attack_row==2?6u:5u);trial++){
+  put(a+0x2f4,return_state);a[0x1864]=trial==1?2:trial==5?0:1;put(a+0x738,0);
   put(a+0x16c0,0);put(a+0x1734,0);put(a+0x16ec,0);put(a+0x760,0x3db2ba00);
   put(a+0x16d0,0x04200002);put(a+0x1704,0);put(player.view.bytes+0x2f4,0x00010101);
   const size_t seq=short_motion->sequence_offset;const uint8_t app=candidate->entry.request.appearance;
@@ -383,10 +384,11 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   if(trial==3)candidate->entry.request.appearance++;
   if(trial==4)candidate->entry.initialize.model.resource++;
   gh_game_mt rng=init->random;
-  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x21a538,.substate67_stage=166,.state71_exit=1};
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=attack_row==2?0x236190:0x21a538,
+    .substate67_stage=attack_row==2?238:166,.state71_exit=1};
   status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
-  if(trial)C(status&&word(a+0x2f4)==0x00011500);
-  else C(move.frontier!=0x2705d8&&word(a+0x2f4)==0x00006c00&&!a[0x1864]);
+  if(trial&&trial!=5)C(status&&word(a+0x2f4)==return_state);
+  else C(move.frontier!=0x2705d8&&word(a+0x2f4)==(trial==5?0u:0x00006c00u)&&!a[0x1864]);
   C(!memcmp(&rng,&init->random,sizeof(rng)));
   short_motion->sequence_offset=seq;candidate->entry.request.appearance=app;
   candidate->entry.initialize.model.resource=resource;
