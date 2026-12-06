@@ -4,7 +4,19 @@ These historical runs retain their own source and executable scope. Later origin
 
 这里保留各版本的实测记录。后续原逻辑修正可能改变控制路线、随机数或结果；当前验证范围以 README 和对应冻结回执为准。
 
-**Current measured routes / 当前路线实测 · 2026-12-06**
+**Earlier combined routes / 较早整合路线 · 2026-12-06**
+
+Build `549ce9d` matches14830 shared R100 Move observations to17329/Gene5,
+all14699 R101 inputs/states to Gene100/zero keys/26ECD0, and all20800
+R102-save→R103 inputs/states to a frontier0 cap with Gene defeated.
+The default native suite passes436 tests on79c4fc6;20 optional checks were
+unrequested. These precede the later original probe/recoil and retreat-tail
+corrections and are not the current combined-source baseline.
+
+`549ce9d` 匹配R100的14830条Move观察，到17329步剩5血；R101的14699步输入／状态
+全部一致，终点100血、零钥匙卡；R102存档到R103的20800步全部一致，到上限frontier0，
+玩家已阵亡。79c4fc6通过436项默认原生测试、20项可选检查未请求。这些结果早于原版
+反击／受击和后撤尾部修正，不是当前整合源码的基准。
 
 CPU build `d817061` completes the R100 heavy enemy's death and fade on the
 new-game recording. At Work clock 16,864 the manager releases that enemy.

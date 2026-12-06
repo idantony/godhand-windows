@@ -13,20 +13,27 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-06**
 
-This is an unfinished native source port. Combined CPU build `549ce9d` has the
-following verified routes. A capped replay or a route ending in defeat does
-not establish room clearance. These saved routes begin from copied R101 and R102 saves.
+This is an unfinished native source port. Combined source `f256cc4` passes
+436 native tests and builds the ordinary Windows program. Its single CPU
+executable independently verifies these four recordings:
 
 | Route | Same-build verification | Terminal |
 | --- | --- | --- |
-| R100 New Game | 14,830 shared Move observations match | Tick 17,329, Gene 5 HP, next original enemy branch `0026EE40` |
-| R101 zero-keycard save | All 14,699 inputs and states match | Gene 100 HP, zero keycards, next Take branch `0026ECD0` |
-| R102 save → R103 | All 20,800 inputs and states match | Frontier 0 at cap; Gene defeated during the recorded tail |
+| R100 New Game, Triangle | 14,667 shared Move observations match | Tick 17,166: Gene 10 HP; enemy stamp11 HP0, original fall entry `0024C0F0` still partial |
+| R101 grab escapes and counters | All 14,310 inputs and states match | Gene 73 HP, key carrier 219 HP, zero keys; next mirrored idle call `00157568` |
+| R101 corrected rear evade | All 15,082 inputs and states match | Frontier0 at cap; Gene10 HP, carrier277 HP, zero keys |
+| R102 enemy charge | All 3,160 inputs and states match | Tick3159 completes EM00 HP53→33; reverse collision at3160 stops in `0020A178` |
 
-The default native suite passes 436 tests on `79c4fc6`, with 20 optional
-hardware/codec checks unrequested. Two further affected native tests and the
-ordinary Windows program build pass on `549ce9d`. The hardware model fixture
-passes on the earlier integration, whose renderer is unchanged in `549ce9d`.
+All 1,294 default native build/test steps pass; 20 optional hardware/codec
+checks were unrequested. The saved routes use isolated card copies: three
+files remain unchanged per run, with matched sound-release waits. New Game
+creates no card. These are CPU logic/packet checks, with clean host teardown;
+this milestone does not add a new GPU gameplay run or establish room clearance.
+
+Original-source review corrected counter-probe ordering and a missing rear-evade
+random choice. Motion returns now retain the actual completed original call,
+including its resource, start, blend, mirror and release contract. Older
+recordings keep their own build labels when those corrections change a route.
 
 Earlier Windows verification includes 18,850 presented R100 scene frames and
 46 heavy-death updates matching CPU, and ordinary keyboard hit/capture/close
@@ -34,16 +41,20 @@ runs. The [short R100 cache measurement](docs/structured-upload-cache.md)
 reduces mean frame-loop time by 3.3–4.8%, with identical states and 24 captured
 pixel planes. That measurement does not establish whole-game performance.
 
-这是尚未完成的原生源码移植。整合 CPU 构建 `549ce9d` 已验证以上三条路线：
-R100 从新档开始，14,830 条共享 Move 观察一致，到第17,329步剩5血，下一停点
-为敌人分支 `0026EE40`。R101 从零卡存档副本开始，14,699步全部输入与状态
-一致，终点100血、零钥匙卡，下一停点为受击分支 `0026ECD0`。另一条路线从 R102
-存档副本继续到 R103，20,800步输入与状态一致，到上限没有未实现分支，但录带尾段玩家已阵亡。
-这些结果尚不能证明连续通关。
+这是尚未完成的原生源码移植。整合源码 `f256cc4` 通过436项原生测试，普通 Windows
+主程序构建成功。同一 CPU 程序独立验证了上表四份录带：R100 三角攻击路线的14,667条
+Move观察一致，第17,166步 Gene剩10血，stamp11敌人生命为零，仍停在原倒地入口；
+R101 两次挣脱反击路线的14,310步输入和状态全部一致，Gene73血、持钥匙敌人219血，
+钥匙为零。另一份后撤修正录带复现15,082步，终点 Gene10血、敌人277血、零钥匙。
+R102 冲撞路线复现3,160步：第3,159步完整结算敌人生命53→33，下一步反向碰撞仍待接入。
 
-默认原生测试在 `79c4fc6` 通过436项，20项需显式启用的硬件或codec检查本轮未运行；
-随后两项受影响专项和普通 Windows 主程序构建在 `549ce9d` 通过。硬件渲染专项
-在前一整合版本通过，后续渲染源码保持一致。此前已验证 R100 的18,850个实际
+默认构建与测试共1,294个步骤全部通过；20项硬件／codec可选检查未启用。各存档路线的
+三份卡文件保持一致，音频退场等待匹配，新档路线没有创建存档。以上是 CPU 原逻辑和
+图形包验证，均正常清理；本轮未新增 GPU 玩法实测，也不能证明房间清场或连续通关。
+原函数审查修正了反击探测顺序和后撤末尾漏掉的随机选择，动作返回按真实完成调用的
+资源、起始帧、混合、镜像和释放参数核验。旧录带保留各自版本，避免把旧宿主错误当原版行为。
+
+此前已验证 R100 的18,850个实际
 场景帧、46次重型敌人死亡更新，以及普通窗口的键盘命中、采图和正常关闭。
 [短路线缓存优化实测](docs/structured-upload-cache.md)改善3.3–4.8%帧循环耗时，
 状态与24张像素平面保持一致，不能扩大为全游戏性能结论。

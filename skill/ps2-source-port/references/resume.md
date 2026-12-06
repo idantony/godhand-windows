@@ -17,13 +17,22 @@ All original game data and binary/decompiler evidence remain private.
 
 ## Current integration and a confirmed correction
 
-Local production source `84d89f0` integrates canonical default Square Take, original
+Verified combined source `f256cc4` (production `84d89f0`) integrates canonical default Square Take, original
 amplified recoil, retained scenery counter, lethal paired-grab release,
 registered runtime227 retreat/4B/flip motion calls, and R102 enemy-body
 charge Take, plus canonical Triangle front/rear continuation. The earlier
 `b9104e0` CPU build independently verifies R10019k/frontier0 with15546 shared
 Move records and R1023160 inputs/states with the real Take diagnostic.
 Those receipts are in `combined-take-motion-b9104e0-dec06`.
+The current full acceptance is
+`original-call-integration-84d89f0-dec06/integration-acceptance.json`:436
+native tests/1294 steps pass,20 optional hardware/codec checks unrequested,
+ordinary Windows main and CPU build hashes checked. The same CPU executable
+matches R100 Triangle14667 Move records to17166/partial zero-HP fall,
+R101 counter14310 inputs/states to73/219HP, corrected retreat15082 records
+to10/277HP/frontier0 at cap, and R1023160 records to the reverse collision.
+Three cards remain unchanged per saved route,13/27 sound waits match and
+all four hosts clean up. This does not add a new GPU gameplay run.
 
 **Hold older R101 retreat-tail acceptance.** Independent review found that
 `7fcb825` incorrectly sends runtime227 from CHOOSE directly to RESET.
@@ -32,7 +41,11 @@ Local ELF table4363AC leads215330 ->215374 ->31CFE0; pinned725 C agrees that
 `side_em27` had the same error. Root17872d1 integrates the corrected original
 tail and actual completed-call qualification across its new destination.
 Five native checks and independent source review pass. `r101_keycard` owns
-the new actual baseline, which is still pending. Old later counter/flip routes
+the new actual baseline. The root independently verifies it in the current
+acceptance above:14783 prior states match, original tail restores one draw at
+14784, and the corrected15082-record baseline matches in full. A separate
+two-counter route still matches14310 records to73/219, confirming that route
+did not execute the bad shortcut. Other old later counter/flip routes
 must retain their original source attribution; matching an incorrect host
 recording does not prove the original AI was followed.
 Private review: `r101-4b-retreat-review-dec06`.
@@ -51,9 +64,10 @@ ordinary root initialization; only start5 uses the seek path.
   ownership remains its separately verified family. Do not widen it to MD1.
 - `r101_keycard`: corrected retreat baseline, then canonical original
   idle/chase/movement variants. Do not extend a baseline with known wrong AI.
-- `ordinary_lifecycle`: independent original-flow review, then full native
-  checks from the next corrected combined frozen source. Coordinate the
-  shared test build writer; no GPU slot is currently reserved.
+- `ordinary_lifecycle`: full native verification is complete. Audit repeated
+  raw-t1/release mistakes with a bounded existing-motion-call inventory tool;
+  candidates require original-caller confirmation, never a blanket C1 edit.
+  No GPU slot is currently reserved.
 - Dedicated God Hand chat `01a2331b-4639-7922-a8c9-1c0956a8a573`: R102
   other-enemy contacts at3159/3160, separate from PL00 and OM303 paths.
   It owns the current reverse EM00 ->EM0A body collision.
@@ -87,7 +101,8 @@ The full default suite on1d ran365 tests and stopped on an obsolete room101
 negative for valid global PL00 D6. Production voice acceptance is original
 and room independent. Root5d8c8fe corrects that fixture; the two affected
 checks pass. **A fresh full suite after the combined source is still due.**
-Do not call the old partial run a full pass.
+Do not call the old partial run a full pass. It is superseded by the full
+436-test successful combined run pinned above.
 
 `r102-3159-slide-take-dec06/HANDOFF.md` pins final77dca7c and three passed
 native checks. Two independent cold starts match3160 inputs/states. Tick3159

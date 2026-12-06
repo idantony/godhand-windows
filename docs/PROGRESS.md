@@ -2,7 +2,37 @@
 
 This is an early source port, **not a playable Windows game**. The chosen route
 is readable recovery of original game code with native platform adaptation.
-See [progress.json](progress.json) for the latest verified, machine-readable state.
+See `current_milestone` in [progress.json](progress.json) for the latest
+verified machine-readable state. Older sections retain their own build scope.
+
+## Original hit and motion calls, December 6 / 12月6日原版受击与动作调用
+
+Frozen source `f256cc4` passes all436 default native tests/1294 steps;20
+optional hardware/codec checks were not requested. The ordinary Windows main
+and CPU replay executable both build. The [current README](../README.md)
+records four same-executable routes: R100 Triangle to a partial zero-HP fall,
+R101 two original grab counters and a separate corrected rear-evade baseline,
+and the R102 enemy-body charge. Saved cards remain unchanged; host cleanup
+completes. These are CPU checks, with no additional device-presentation claim.
+
+整合源码 `f256cc4` 的436项默认原生测试、1294个步骤全部通过；20项硬件／codec
+可选检查未启用，普通 Windows 主程序和 CPU 回放程序构建成功。
+[当前 README](../README.md)列出同程序四条路线及停点。R100零血倒地仍为半帧，
+R101持钥匙敌人尚存活，R102反向碰撞仍待实现；本轮不增加实际画面呈现或连续清场结论。
+
+Source review restored the original SEQ100/probe order and runtime227
+rear-evade random tail. Its corrected recording preserves14783 preceding
+states; tick14784 adds the omitted original draw. A separate two-counter
+route remains identical through14310 after correction. Completed motion
+returns authenticate the original resource and invocation across subsequent
+AI state changes. The native builder now archives full failure output with
+source/executable identity; a common Take diagnostic records actual retained
+contacts without changing the replay state.
+
+原函数审查恢复了SEQ100探测顺序及runtime227后撤末尾的原随机选择：修正录带前14783步
+状态相同，第14784步恢复漏掉的一次抽样；另一条两次反击路线在修正后仍逐字段匹配14310步。
+动作返回保留真实调用合同，避免后续AI状态变化使旧调用被误拒。构建工具保存完整失败输出、
+源码和程序身份，通用受击诊断已在真实录带中验证无状态扰动。
 
 ## Ordinary R100 on Windows and R102 Retry / Windows 普通开局与 R102 重试
 
