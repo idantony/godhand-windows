@@ -4857,7 +4857,7 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
  const int16_t room=enemy->entry.b.work->room;const uint8_t heat=init->heat[0x10];
  uint8_t *parts=malloc(model->part_count*0x220);CHECK(parts);
  for(unsigned j=0;j<model->part_count;++j)memcpy(parts+j*0x220,model->parts[j].bytes,0x220);
- for(unsigned test=0;test<12;++test){
+ for(unsigned test=0;test<15;++test){
   for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   memcpy(body->bytes,saved_body,sizeof(saved_body));enemy->entry.request=request;enemy->entry.resource=resource;
@@ -4880,10 +4880,23 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
   if(test==9)e[0x1650]=1;
   if(test==10)memcpy(e+0x6ec,&(uint32_t){1},4);
   if(test==11)e[0x17bd]=2;
+  if(test==12||test==13){
+   /* Unit variation on the same real registered publisher and Take. The
+    * actual R100 stamp11 factory/appearance5/home1 is replayed separately. */
+   enemy->entry.b.work->room=0x100;
+   enemy->entry.request.appearance=e[0x1650]=5;
+   memcpy(e+0x16c4,&(uint32_t){test==12?1:6},4);
+   memcpy(e+0x2f4,&(uint32_t){0x00011500},4);
+   memcpy(e+0x16d0,&(uint32_t){0x24200002},4);
+   memcpy(e+0x3ac,&(uint16_t){0x80},2);
+   memcpy(e+0x760,&(uint32_t){1075828920},4);
+   e[0x17bf]=2;
+  }
+  if(test==14)enemy->entry.request.appearance=5;
   gh_game_mt_seed_0030f2b0(&init->random,123);gh_game_mt expected=init->random;
   gh_enemy202_hit_call call={0};uint32_t pc=0;
   gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
-  if(test>=2){CHECK(status&&pc==0x20a178&&call.phase==0&&death_half(e+0x54a)==74&&
+  if(test>=2&&test!=12&&test!=13){CHECK(status&&pc==0x20a178&&call.phase==0&&death_half(e+0x54a)==74&&
     !memcmp(&expected,&init->random,sizeof(expected)));continue;}
   uint32_t discarded;CHECK(!gh_game_mt_next_0030f348(&expected,&discarded)&&
     !gh_game_mt_next_0030f348(&expected,&discarded));
@@ -4932,7 +4945,7 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
  enemy->entry.b.work->room=room;init->heat[0x10]=heat;init->random=rng;
  for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
  free(parts);free(saved);free(saved_player);
- puts("PASS registered EM03 Square same published Take across rooms, original two ordered MT draws, HP74->71; ten forged/unsupported owner profiles rejected before HP/MT; frontal MD1 sample and six bad bindings rejected");return 0;
+ puts("PASS registered EM03 Square same published Take across rooms/appearance/home, original two ordered MT draws, HP74->71; eleven forged/unsupported owner profiles rejected before HP/MT; frontal MD1 sample and six bad bindings rejected");return 0;
 }
 
 static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_player *player,

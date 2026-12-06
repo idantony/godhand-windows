@@ -301,7 +301,7 @@ static int r102_em03_punch(const gh_enemy_actor *enemy,const uint8_t *actor,uint
  * live registered EMS/model owner and its original unarmed selector profile. */
 static int em03_punch(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
     if(effect!=7||enemy->entry.object.view.size<=0x1650||
-       word(actor+0x564)!=0x203||actor[0x1650]||!enemy->entry.b.work)return 0;
+       word(actor+0x564)!=0x203||!enemy->entry.b.work)return 0;
     if(r102_em03_punch(enemy,actor,effect))return 1;
     if(enemy->entry.object.view.size<=0x17bd)return 0;
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
@@ -312,8 +312,9 @@ static int em03_punch(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
     return gh_enemy_entry_model_is_default_counter(model)&&model->root.bytes==actor&&
         enemy->motion.motion.b.model==model&&enemy->entry.request.dependency_kind==0x203&&
-        !enemy->entry.request.dependency_flags&&!enemy->entry.request.appearance&&
-        !word(actor+0x16c4)&&!word(actor+0x6ec)&&!actor[0x17b9]&&actor[0x17ba]==1&&
+        /* 20A178 and the existing unarmed probes do not read appearance/home.
+         * The registered owner still authenticates the authored appearance. */
+        !enemy->entry.request.dependency_flags&&!word(actor+0x6ec)&&!actor[0x17b9]&&actor[0x17ba]==1&&
         actor[0x17bb]==1&&actor[0x17bc]==1&&actor[0x17bd]==1;
 }
 
