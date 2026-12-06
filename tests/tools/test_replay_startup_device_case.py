@@ -180,6 +180,20 @@ class DeviceCaseTests(unittest.TestCase):
         self.assertEqual(launch['source_comparison'], 'all-src-hashes-equal')
         self.assertEqual(Path(launch['movie_poll_schedule']).read_text(), ''.join(f'{i}\n' for i in range(91)))
 
+    def test_new_single_interval_cli_routes_legacy_driver_pair(self):
+        self.measured_case()
+        self.args.skip_draw_intervals=['800:802']
+        association=[dict(tick=3,scene=20,ordinal=2)]
+        with patch.object(CASE.draw_skip,'validate_many',return_value=(1,2)), \
+                patch.object(CASE.draw_skip,'verify',return_value={'first_after':association[0]}), \
+                patch.object(CASE.draw_skip,'verify_captures',return_value=association):
+            result=self.run_case()
+        command=self.spawned[0]
+        index=command.index('--qa-skip-draw-ticks')
+        self.assertEqual(command[index:index+3],['--qa-skip-draw-ticks','1','2'])
+        self.assertEqual(command.count('--qa-skip-draw-ticks'),1)
+        self.assertEqual(result['status'],'verified-device-tail-replay')
+
     def test_device_save_requires_the_same_record_and_keeps_both_starting_cards(self):
         from shutil import copytree
         from test_check_ordinary_save_reload import save_record
