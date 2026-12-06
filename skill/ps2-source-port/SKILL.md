@@ -23,6 +23,13 @@ Follow its dated history link for an older room or recording. Use
 Other games inherit neither its paths/counts/numerical assumptions nor public
 publishing permission. Read each project's instructions before modifications.
 
+For a Git-managed skill update, [sync-skill-from-git.py](scripts/sync-skill-from-git.py)
+copies only files changed since an explicit installed `--base` commit. Give
+the repository, relative skill subtree, installed directory and fresh receipt.
+It checks every predecessor before writing and preserves unrelated installed
+case notes. Merge independent edits explicitly; do not replace the whole
+installed directory just to refresh the resume.
+
 ## Establish the actual baseline
 
 Inventory the user's own disc read-only. Record ISO hash, serial/version, ELF
