@@ -623,6 +623,46 @@ static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const 
  memcpy(actor->bytes+0x3ac,&(uint16_t){0},2);
  memcpy(actor->bytes+0x54a,&(uint16_t){0},2);
  put(actor->bytes+0x114,0x3f800000);
+ /* Actual default fall SEQ frame13 submits CORE58:2 at part0. HP0 keeps
+  * the same registered actor alive until the native retirement sequence. */
+ gh_effect_view attached_est;C(!gh_effect_est_at_00306030(effects,0x58,2,&attached_est)&&
+   attached_est.size==16+0x2f0&&w(attached_est.bytes+4)==1);
+ gh_effect_create_call attached={0};
+ C(!gh_effect_create_enemy_death_part0_00306900(&attached,actor,-1)&&
+   !gh_game_effect_create_00306528(&attached,&bindings)&&attached.complete);
+ gh_effect_emitter_view attached_view;
+ C(!gh_effect_create_emitter_at(effects,attached.slot,&attached_view)&&
+   attached_view.record.bytes==attached_est.bytes+16&&attached_view.part==model->parts&&
+   gh_effect_stamp19_death_part_is_bound(&attached_view));
+ uint8_t copied_attached[0x2f0];memcpy(copied_attached,attached_view.record.bytes,sizeof(copied_attached));
+ const gh_model_view attached_script=model->script;
+ for(unsigned bad=0;bad<7;++bad){
+  gh_effect_emitter_view forged=attached_view;
+  if(bad==0)forged.part++;
+  if(bad==1)forged.selector=NULL;
+  if(bad==2)model->native_identity=NULL;
+  if(bad==3)entry->published=0;
+  if(bad==4)model->script.bytes++;
+  if(bad==5)forged.record.bytes=copied_attached;
+  if(bad==6)forged.initialized=0;
+  C(!gh_effect_stamp19_death_part_is_bound(&forged));
+  model->native_identity=model;entry->published=1;model->script=attached_script;
+ }
+ float attached_world[16];uint32_t attached_pc=0;
+ C(!gh_effect_node_world_matrix_native(effects,1,attached.slot,attached_view.serial,
+   attached_world,GH_STATIC_BINARY32_REFERENCE,&attached_pc));
+ gh_esp_create_call attached_child={0};
+ C(!gh_esp_create_begin_00300e30(&attached_child,attached.slot,attached_view.serial)&&
+   !gh_game_esp_create_00300e30(&attached_child,&cb)&&attached_child.complete&&attached_child.allocated);
+ gh_effect_esp_view attached_esp;
+ C(!gh_effect_create_esp_at(effects,attached_child.slot,&attached_esp)&&attached_esp.type==0x1a&&
+   gh_effect_knockdown_esp_is_bound(effects,&attached_esp));
+ const gh_game_mt attached_after=random;
+ C(!gh_game_esp_create_00300e30(&attached_child,&cb)&&!memcmp(&attached_after,&random,sizeof(random)));
+ put(actor->bytes+0x2f4,0x00011100);
+ C(gh_effect_stamp19_death_part_is_bound(&attached_view)&&gh_effect_knockdown_esp_is_bound(effects,&attached_esp));
+ put(actor->bytes+0x2f4,0x0701);
+ printf("PASS registered default dep%X CORE58:2 real part0/node/ESP1A, seven owner exclusions, HP0 lifetime and completed retry\n",dependency);
  gh_effect_view fall_est;C(!gh_effect_est_at_00306030(effects,0x58,0x2f,&fall_est));
  C(fall_est.size>=16&&w(fall_est.bytes)==0x545345);
  gh_effect_create_call fall={0};

@@ -3301,6 +3301,20 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
     w(v->payload+0x18c)!=0x00020058u||v->payload[0x1ec]||
     v->record.bytes[0xbe]||v->record.bytes[0x128]||v->record.bytes[0x136])return 0;
  if(enemy_landing_emitter(v)||r100_west_death_owner(v->actor,v->model->work))return 1;
+ /* The original default fall SEQ retains its registered part-zero owner
+  * for CORE58:2 while the emitter and its children finish. */
+ if(v->initialized&&gh_enemy_entry_model_is_default_counter(v->model)){
+  const gh_enemy_entry *entry=v->model->enemy_entry;
+  const unsigned dep=entry->request.dependency_kind;
+  gh_effect_view est;
+  if((dep==0x200||dep==0x203)&&
+     registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x203?1:0,0x5f0)&&
+     entry->b.effects&&!gh_effect_est_at_00306030(entry->b.effects,0x58,2,&est)&&
+     est.bytes&&est.size==16+0x2f0&&w(est.bytes)==0x00545345u&&w(est.bytes+4)==1&&
+     v->record.bytes==est.bytes+16&&w(v->record.bytes)==0x1e3e8010u&&
+     w(v->record.bytes+4)==0x00c00000u&&v->record.bytes[0x133]==0x1a&&
+     w(v->payload+0x110)==UINT32_MAX)return 1;
+ }
  const uint8_t *r200=v->actor->bytes;
  if(v->model->work&&v->model->work->room==0x200&&v->actor->original_vtable214==0x4479c8&&
     (w(r200+0x2fc)>>16)==0x201&&w(r200+0x564)==0x21a&&!(w(r200+0x640)&0xffffu)&&
