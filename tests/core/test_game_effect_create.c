@@ -464,8 +464,63 @@ static void test_registered_em0a_actor_ambient(const void *core,size_t core_size
  C(!memcmp(&random,&oracle,sizeof(random)));
  for(unsigned i=0;i<2;++i)C(!gh_game_effect_create_00306528(&call,&b)&&
    !memcmp(&random,&oracle,sizeof(random))&&w(emit+0x26000)==0xc0000000u);
+ /* Pause a second real invocation before its first seed. Replacing the
+  * pinned source at the same address/extent must not renew the old owner. */
+ gh_effect_create_call pending={0};C(!gh_effect_create_begin(&pending,&request));
+ pending.configuration_nested_scale=w(actor->bytes+0x114);b.random=NULL;
+ C(gh_game_effect_create_00306528(&pending,&b)==GH_EFFECT_UNSUPPORTED&&
+   pending.frontier==0x31cfe0&&pending.stage==2&&pending.row==0&&pending.slot==2);
+ uint8_t *saved_emit=malloc(0x26060),*saved_esp=malloc(0x100180);C(saved_emit&&saved_esp);
+ memcpy(saved_emit,emit,0x26060);memcpy(saved_esp,esp,0x100180);
+ const gh_object_view admitted=entry->resource;
+ gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
+ C(holder&&admitted.source.owner==holder&&
+   !gh_game_objects_validate_source(holder,&admitted.source,admitted.bytes,admitted.file_extent));
+ int added=0;gh_object_view replacement;
+ C(!gh_game_objects_add_pinned_001fece0(holder,admitted.kind,admitted.bytes,admitted.size,&added)&&added&&
+   !gh_game_objects_set_file_extent(holder,admitted.kind,admitted.bytes,admitted.file_extent)&&
+   !gh_game_objects_find(holder,admitted.kind,&replacement)&&
+   replacement.bytes==admitted.bytes&&replacement.file_extent==admitted.file_extent&&
+   replacement.source.generation!=admitted.source.generation&&
+   !gh_game_objects_validate_source(holder,&replacement.source,replacement.bytes,replacement.file_extent)&&
+   gh_game_objects_validate_source(holder,&admitted.source,admitted.bytes,admitted.file_extent));
+ b.random=&random;
+ const unsigned stale_member=gh_effect_enemy_ambient_member(model,actor);
+ const gh_effect_status stale_status=gh_game_effect_create_00306528(&pending,&b);
+ const int same_random=!memcmp(&random,&oracle,sizeof(random));
+ const int same_nodes=!memcmp(saved_emit,emit,0x26060)&&!memcmp(saved_esp,esp,0x100180);
+ fprintf(stderr,"AMBIENT_SOURCE_REPLACED old%llu new%llu same_address1 same_extent1 member%u status%u pc%08X stage%u row%u MTsame%d nodesSame%d\n",
+   (unsigned long long)admitted.source.generation,(unsigned long long)replacement.source.generation,
+   stale_member,stale_status,pending.frontier,pending.stage,pending.row,same_random,same_nodes);
+ C(!stale_member&&stale_status==GH_EFFECT_UNSUPPORTED&&pending.frontier==0x303a30&&
+   pending.stage==2&&!pending.row&&pending.slot==2&&same_random&&same_nodes);
+ for(unsigned retry=0;retry<2;++retry)C(gh_game_effect_create_00306528(&pending,&b)==GH_EFFECT_UNSUPPORTED&&
+   pending.frontier==0x303a30&&pending.stage==2&&!pending.row&&
+   !memcmp(&random,&oracle,sizeof(random))&&!memcmp(saved_emit,emit,0x26060)&&!memcmp(saved_esp,esp,0x100180));
+ gh_effect_create_call fresh={0};C(!gh_effect_create_begin(&fresh,&request));
+ fresh.configuration_nested_scale=w(actor->bytes+0x114);
+ C(gh_game_effect_create_00306528(&fresh,&b)==GH_EFFECT_UNSUPPORTED&&fresh.frontier==0x303a30&&!fresh.stage&&
+   !memcmp(&random,&oracle,sizeof(random))&&!memcmp(saved_emit,emit,0x26060)&&!memcmp(saved_esp,esp,0x100180));
+ /* Even a valid witness for these bytes in another holder is not this
+  * constructor's room/global source. */
+ gh_stage_slots foreign_slots={0};gh_game_objects *foreign=NULL;gh_object_view foreign_source;
+ C(!gh_game_objects_create(&foreign_slots,1,&foreign)&&!gh_stage_slots_reset(&foreign_slots,NULL)&&
+   !gh_game_objects_add_pinned_001fece0(foreign,admitted.kind,admitted.bytes,admitted.size,&added)&&added&&
+   !gh_game_objects_set_file_extent(foreign,admitted.kind,admitted.bytes,admitted.file_extent)&&
+   !gh_game_objects_find(foreign,admitted.kind,&foreign_source)&&
+   !gh_game_objects_validate_source(foreign,&foreign_source.source,admitted.bytes,admitted.file_extent));
+ entry->resource.source=foreign_source.source;
+ C(!gh_effect_enemy_ambient_member(model,actor)&&
+   gh_game_effect_create_00306528(&pending,&b)==GH_EFFECT_UNSUPPORTED&&pending.frontier==0x303a30&&
+   !memcmp(&random,&oracle,sizeof(random))&&!memcmp(saved_emit,emit,0x26060)&&!memcmp(saved_esp,esp,0x100180));
+ entry->resource=admitted;gh_game_objects_destroy(foreign);free(saved_emit);free(saved_esp);
  gh_effect_create_forget_on_owner_destroy(effects);free(effects);free(emit);free(esp);
+ /* The isolated old consumers are gone. Reset only the enclosing fixture's
+  * resource witness so its independent charge tests use the current holder. */
+ entry->resource.source=replacement.source;
+ C(gh_effect_enemy_ambient_member(model,actor)==0xc);
  puts("PASS registered EM0A CORE58:0C two real part4/type0 emitters: mode4, serial/part/selector exclusions, missing-MT retry, original seed order and Work5D8 suppression without providers");
+ puts("PASS ambient source: real valid same-address/extent A-to-B replacement rejects old pending and fresh calls before MT/nodes; foreign-holder witness rejected");
 }
 
 /* Real shared EM02 charge owner in the R102 gate. This fixture intentionally
@@ -956,7 +1011,7 @@ static void test_registered_roulette_light(gh_disc *disc,gh_heap *heap,const voi
    emitter.actor==view&&emitter.selector==view&&emitter.part==bound_model->parts&&
    emitter.model==bound_model&&w(emitter.payload+0x220)==seed&&
    gh_effect_enemy_light_emitter_is_bound(effects,&emitter)&&!memcmp(&random,&oracle,sizeof(random)));
- for(unsigned trial=0;trial<15;++trial){
+ for(unsigned trial=0;trial<17;++trial){
   gh_effect_emitter_view v=emitter;const gh_actor_model saved_model=*bound_model;
   const gh_object_view saved_resource=entry.resource;
   const uint8_t *resource=entry.initialize.model.resource;
@@ -975,6 +1030,8 @@ static void test_registered_roulette_light(gh_disc *disc,gh_heap *heap,const voi
   if(trial==12)--entry.resource.file_extent;
   if(trial==13)bound_model->native_identity=NULL;
   if(trial==14){entry.request.dependency_kind=0x26a;put(actor+0x564,0x26a);}
+  if(trial==15)++entry.resource.source.generation;
+  if(trial==16)entry.resource.source.owner=global;
   if(gh_effect_enemy_light_emitter_is_bound(effects,&v))fprintf(stderr,"REGISTERED_LIGHT_ACCEPTED_FAULT %u\n",trial);
   C(!gh_effect_enemy_light_emitter_is_bound(effects,&v));
   memcpy(actor+0x2fe,&(uint16_t){0x202},2);put(actor+0x564,0x20a);
@@ -1040,7 +1097,7 @@ static void test_registered_roulette_light(gh_disc *disc,gh_heap *heap,const voi
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools));
  free(init);free(light);free(effects);free(esp);free(emit);free(em);free(rd);
- puts("PASS registered EM0A CORE61: real factory/root/sole EST,15 owner negatives and ESP serial/part/row rejection, class5 point-light update, suspended create/seed retry and original light destructor");
+ puts("PASS registered EM0A CORE61: real factory/root/sole EST,17 owner negatives and ESP serial/part/row rejection, class5 point-light update, suspended create/seed retry and original light destructor");
 }
 
 static void test_r103_paired_wide_strike_request(gh_disc *disc)

@@ -3220,8 +3220,14 @@ static int registered_enemy_resource_owner(const gh_actor_model *model,const gh_
     !entry->resource.file_extent||entry->resource.file_extent>entry->resource.size||
     entry->resource.kind!=entry->request.object_kind)return 0;
  gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
+ /* The constructor's source must still be the admitted generation. A fresh
+  * lookup can name a replacement at the same address and file extent. */
+ if(!holder||entry->resource.source.owner!=holder||
+    entry->resource.source.kind!=entry->resource.kind||
+    gh_game_objects_validate_source(holder,&entry->resource.source,
+        entry->resource.bytes,entry->resource.file_extent))return 0;
  gh_object_view held;
- return holder&&!gh_game_objects_find(holder,entry->request.object_kind,&held)&&
+ return !gh_game_objects_find(holder,entry->request.object_kind,&held)&&
     held.bytes==entry->resource.bytes&&held.file_extent_known&&
     held.file_extent==entry->resource.file_extent&&held.file_extent<=held.size;
 }
