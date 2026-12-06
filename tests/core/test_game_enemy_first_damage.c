@@ -4833,7 +4833,8 @@ static gh_actor_motion_status pause_em03_reaction(void *opaque,const gh_motion_s
  uint32_t *handle,uint32_t *frontier)
 {
  em03_reaction_pause *p=opaque;(void)handle;
- if(r->model!=p->model||r->actor!=p->actor||r->bank!=1)return GH_ACTOR_MOTION_ARGUMENT;
+ if(r->model!=p->model||!r->actor||r->actor->bytes!=p->actor->bytes)return GH_ACTOR_MOTION_ARGUMENT;
+ if(r->bank!=1){fprintf(stderr,"EM03 authored SEQ cue bank%d program%d\n",r->bank,r->program);*handle=0;*frontier=0;return GH_ACTOR_MOTION_OK;}
  p->count++;if(p->count<=2){*frontier=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
  *handle=0;*frontier=0;return GH_ACTOR_MOTION_OK;
 }
@@ -4903,7 +4904,9 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
   fprintf(stderr,"registered EM03 Square test%u status%d pc%08X phase%u reacted%u state%08X hp%u mt%u expected%u power%u\n",test,status,pc,call.phase,call.reacted,word(e+0x2f4),death_half(e+0x54a),init->random.index,expected.index,word(body->bytes+0x4c));
   CHECK(!status&&!pc&&call.phase==5&&call.reacted&&death_half(e+0x54a)==71&&
     word(e+0x2f4)==0x0001&&!memcmp(&expected,&init->random,sizeof(expected)));
-  if(test==0){
+  if(test==0||test==12||test==13){
+   if(test==13)e[0x2f6]=2;
+   const unsigned expected_phase=test==13?32:8;
    em03_reaction_pause pause={model,&enemy->entry.object.view,0};
    enemy->motion.motion.b.sound=pause_em03_reaction;enemy->motion.motion.b.sound_context=&pause;
    /* Resume the actual observed SELECT_AI boundary, after Take postprocessing. */
@@ -4911,20 +4914,21 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
      !gh_enemy202_move_bind_opacity(&move,opacity));
    const gh_actor_motion_status first_reaction=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
    fprintf(stderr,"EM03 first reaction status%d pc%08X stage%u move%u count%u hp%u\n",first_reaction,move.frontier,move.state1_phase,move.stage,pause.count,death_half(e+0x54a));
-   CHECK(first_reaction&&move.frontier==0x2cba48&&move.state1_phase==8&&pause.count==1&&move.substate67_motion.release_previous&&
-     (move.reaction_resource_offset==0x774||move.reaction_resource_offset==0x77c));
-   const uint8_t *row=enemy->entry.resource.bytes+move.reaction_resource_offset;
+   CHECK(first_reaction&&move.frontier==0x2cba48&&move.state1_phase==expected_phase&&pause.count==1&&move.substate67_motion.release_previous&&
+     (test==13||(move.reaction_resource_offset==0x774||move.reaction_resource_offset==0x77c)));
+   const uint8_t *row=enemy->entry.resource.bytes+(test==13?0x540:move.reaction_resource_offset);
    CHECK(enemy->motion.motion.motion.offset==word(row)&&enemy->motion.motion.sequence_offset==word(row+4));
    const gh_game_mt paused=init->random;const uint32_t hp=word(e+0x548);
    CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
-     move.frontier==0x2cba48&&move.state1_phase==8&&pause.count==2&&word(e+0x548)==hp&&
+     move.frontier==0x2cba48&&move.state1_phase==expected_phase&&pause.count==2&&word(e+0x548)==hp&&
      !memcmp(&paused,&init->random,sizeof(paused)));
    const gh_actor_motion_status resumed=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+   fprintf(stderr,"EM03 sampler binding bound%u complete%u model%p work%p rate%g\n",enemy->motion.motion.bound,enemy->motion.motion.complete,(void*)enemy->motion.motion.b.model,(void*)enemy->motion.motion.b.work,*enemy->b.canonical_rate);
    fprintf(stderr,"EM03 resumed status%d pc%08X stage%u count%u flags%04X state%08X md%p flags%u blend%u\n",resumed,move.frontier,move.state1_phase,pause.count,death_half(e+0x434),word(e+0x2f4),(void*)model->script.bytes,enemy->motion.motion.flags,enemy->motion.motion.blend_frames);
-   CHECK(!resumed&&!move.frontier&&pause.count>=3&&e[0x2f6]==1&&(death_half(e+0x434)&8u));
+   CHECK(!resumed&&!move.frontier&&pause.count>=3&&e[0x2f6]==(test==13?3:1)&&(death_half(e+0x434)&(test==13?0x40u:8u)));
    const gh_model_view script=model->script;const size_t sequence=enemy->motion.motion.sequence_offset;
    const uint32_t frame=word(e+0x430);const gh_game_mt sampled=init->random;
-   for(unsigned bad=0;bad<6;++bad){
+   for(unsigned bad=0;test==0&&bad<6;++bad){
     if(bad==0)model->native_identity=NULL;
     if(bad==1)enemy->motion.motion.sequence_offset++;
     if(bad==2)e[0x2f5]=1;

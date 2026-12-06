@@ -363,7 +363,7 @@ static int registered_em0a_movement_motion(const gh_actor_motion_bindings *b,siz
 static int registered_square_rear_motion(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
- if(!b||!b->work||(b->work->room!=0x102&&b->work->room!=0x101)||!b->model||!b->resource||
+ if(!b||!b->work||!b->model||!b->resource||
     !b->model->root.bytes||b->model->root.size<=0x17c3||blend!=2||
     (start&&start!=0x41200000u))return 0;
  const uint8_t *p=b->model->root.bytes;
@@ -376,7 +376,13 @@ static int registered_square_rear_motion(const gh_actor_motion_bindings *b,size_
     entry->request.entry_number==0x17&&!entry->request.appearance&&entry->resource.kind==0x202;
  const int r101_card=b->work->room==0x101&&rd(p+0x17b4)==3&&
     gh_effect_registered_r101_em27_short_owner(b->model,&entry->object.view);
- if(!(b->work->room==0x102&&(em00||reinforcement))&&!r101_card)return 0;
+ const uint32_t power=rd(p+0x17b4);
+ const int em03=gh_enemy_entry_model_is_default_counter(b->model)&&
+    entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
+    !rd(p+0x6ec)&&!p[0x17b9]&&p[0x17ba]==1&&p[0x17bb]==1&&
+    p[0x17bc]==1&&p[0x17bd]==1&&half(p+0x54a)&&half(p+0x54a)<0x8000&&
+    (power==3||power==4||power==6);
+ if(!em03&&!r101_card&&!(b->work->room==0x102&&(em00||reinforcement)))return 0;
  return entry->b.work==b->work&&entry->resource.bytes==b->resource&&
     entry->resource.file_extent_known&&entry->resource.file_extent==b->resource_bytes&&
     entry->resource.file_extent<=entry->resource.size&&span(b->resource_bytes,0x540,8)&&

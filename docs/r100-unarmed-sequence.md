@@ -1,0 +1,52 @@
+# R100 unarmed attack sequence producer
+
+The absent-card new-game CPU recording now passes the stamp 11 EM03 stop at
+tick 16,921 and reaches its requested tick 19,000 with frontier zero. All
+14,257 shared Move observations and 13 startup sound waits match. The original
+recorded controls end at Move 14,891, observed at tick 16,755. Neutral input
+afterward lets an original enemy attack take Gene from 10 HP to zero at Work
+clock 16,969. The room exit is pending. The full-draw neutral recording is
+documented in [the heavy enemy verification](heavy-zero-health.md). The
+controlled attack and evade continuation below has CPU verification.
+
+A fail-only run established the exact original producer before admission:
+the published factory request is kind `0202`, dependency `0203`, flags zero,
+stamp 11, appearance 5. The canonical registered model, motion, resource and
+binding all refer to the same acquired 4,681,920-byte EM02 resource. Its active
+motion is at 2,703,936 and its SEQ is at 2,716,416. These match resource row
+`6B0/6B4`.
+
+The complete effect table contains one frame-1 record: CORE `58:2D`, mode 0,
+part FF, flags 3. The queued request matches that authored record. Original
+`21A538` selects this same resource family for dependencies `0202/0203`.
+The upper producer authenticates that family for registered unarmed owners.
+It uses the existing typed part-15 warp/trail creation, sampling and lifetime
+functions.
+
+The existing part-15 native test now includes the genuine R100 stamp 11
+factory and SEQ. It checks changed queue/SEQ rejection before allocation,
+all four original EST rows, part matrices, detached provenance, emitter reuse,
+interrupted release and natural cleanup.
+
+For subsequent controller work, the CPU runner accepts a continuation only
+when its old tape prefix is byte-identical and appended Move samples begin
+at the next update and remain contiguous. Right-stick variants preserve the
+other axes, buttons, triggers and sample timeline. Controller changes remain
+separate from source-parity replays.
+
+The first controller continuation that survives the original lethal hit uses
+a short right-stick evade, followed by ordinary Square presses. At Work clock
+17,006, the real published player Take is effect 7, power 3, CORE 0:100, flags
+3. Its receiver is the registered stamp 11 EM03, appearance 5, home 1; the
+canonical factory, model, root, acquired resource, motion and hit ledger all
+agree. The original unarmed Take service now accepts this authenticated owner
+independently of appearance and home. The same input establishes HP 74 -> 71
+once, then reaches the original state-1 hurt dispatcher.
+
+The dispatcher reuses the existing registered EM03 hurt service with the same
+owner checks and retained power; original 24C0F0 and 24C3C8 contain no appearance
+or home-zero requirement. The focused native damage fixture checks both home
+1 and 6 with appearance 5, real registered model and published Take, the
+original motion rows, sound pause and resumed completion. HP and random state
+remain stable across retries. Forged model/resource/appearance disagreement
+profiles remain rejected by the canonical owner validation.

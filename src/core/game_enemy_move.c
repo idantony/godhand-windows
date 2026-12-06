@@ -13807,7 +13807,7 @@ static gh_actor_motion_status advance_short_rear_reaction(gh_enemy202_move *s,ui
         const uint32_t selection=triangle?0x43e2f0+(dependency-0x200)*4u:r104?0x43dec0:0x43dd80+(dependency-0x200)*4u;
         /* The 0202 Square leaf 24D14C loads the same 540/544 pair as 24D12C. */
         const uint32_t entry=gate_rear?0x24e75c:triangle?(r104?0x24e76c:0x24e938):
-            r104?0x24d16c:dependency==0x202?0x24d14c:0x24d12c;
+            r104?0x24d16c:(dependency==0x202||dependency==0x203)?0x24d14c:0x24d12c;
         const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,selection,4);
         if(!leaf||word(leaf)!=entry||word(p+0x6ec)||
             !resource->bytes||!resource->file_extent_known||resource->file_extent<row_offset+8||
@@ -14152,10 +14152,9 @@ static int registered_em03_square_reaction(const gh_enemy202_move *s,const uint8
     const uint32_t power=word(p+0x17b4);
     return gh_enemy_entry_model_is_default_counter(model)&&s->runtime.motion->b.model==model&&
         model->root.bytes==p&&entry->request.dependency_kind==0x203&&
-        !entry->request.dependency_flags&&!entry->request.appearance&&!p[0x1650]&&
-        !word(p+0x16c4)&&!word(p+0x6ec)&&!p[0x17b9]&&p[0x17ba]==1&&
+        !entry->request.dependency_flags&&!word(p+0x6ec)&&!p[0x17b9]&&p[0x17ba]==1&&
         p[0x17bb]==1&&p[0x17bc]==1&&p[0x17bd]==1&&positive_hp(p)&&
-        half(p+0x2f4)==1&&p[0x2f6]<=1&&!p[0x2f7]&&(power==3||power==4||power==6);
+        half(p+0x2f4)==1&&p[0x2f6]<=3&&!p[0x2f7]&&(power==3||power==4||power==6);
 }
 
 static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *s,uint8_t *p)
@@ -14205,7 +14204,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         p[0x2f6]<=3&&!p[0x2f7]&&!word(p+0x6ec)&&word(p+0x17b4)==3&&
         registered_motion(runtime)&&gh_effect_registered_r101_em27_short_owner(
             &owner->initialize.model.model,&owner->object.view);
-    const int r102_square_rear=!triangle&&(r102_em00_stamp3(work,p)||
+    const int r102_square_rear=!triangle&&(registered_em03_square_reaction(s,p)||r102_em00_stamp3(work,p)||
         (registered_motion(runtime)&&(r102_em00_stamp11(work,p)||
         (s->enemy&&r102_area11_em02(work,p)&&owner->request.object_kind==0x202&&
          owner->request.dependency_kind==0x202&&owner->request.entry_number==0x17&&

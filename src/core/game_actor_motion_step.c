@@ -69,15 +69,16 @@ static int registered_em03_square_sample(const gh_actor_motion *s)
  const gh_enemy_entry *entry=m->enemy_entry;const uint8_t *p=m->root.bytes,*data=s->b.resource;
  const size_t n=s->b.resource_bytes,extent=entry->resource.file_extent;
  const uint32_t power=rd(p+0x17b4);
- if(entry->request.dependency_kind!=0x203||entry->request.dependency_flags||entry->request.appearance||
+ const int rear=rd(p+0x2f4)==0x00030001u;
+ if(entry->request.dependency_kind!=0x203||entry->request.dependency_flags||
     m->work!=s->b.work||data!=entry->resource.bytes||extent<0x784||n<extent||
-    p[0x1650]||rd(p+0x16c4)||rd(p+0x6ec)||p[0x17b9]||p[0x17ba]!=1||
-    p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1||rd(p+0x2f4)!=0x00010001||
+    rd(p+0x6ec)||p[0x17b9]||p[0x17ba]!=1||
+    p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1||(!rear&&rd(p+0x2f4)!=0x00010001)||
     !half(p+0x54a)||half(p+0x54a)>=0x8000||(power!=3&&power!=4&&power!=6)||p[0x17c3]||
-    s->flags||s->start_frame_bits||s->blend_frames!=2||!s->sequence_valid||
+    s->flags!=(rear?0x40u:0u)||(rear?(s->start_frame_bits&&s->start_frame_bits!=0x41200000u):s->start_frame_bits)||s->blend_frames!=2||!s->sequence_valid||
     s->motion.bytes!=data||s->motion.size!=n||s->motion.flags)return 0;
  size_t row=SIZE_MAX;
- for(size_t at=0x774;at<=0x77c;at+=8)
+ for(size_t at=rear?0x540:0x774;at<=(rear?0x540:0x77c);at+=8)
   if(s->motion.offset==rd(data+at)&&s->sequence_offset==rd(data+at+4)){row=at;break;}
  if(row==SIZE_MAX)return 0;
  gh_motion_view clip;gh_bundle_entry md;
