@@ -13,53 +13,59 @@ silent tests keep their mute setting. See the [Windows audio test guide](docs/te
 
 **Current measured routes / 当前路线实测 · 2026-12-06**
 
-This is an unfinished native source port. Combined source `f256cc4` passes
-436 native tests and builds the ordinary Windows program. Its single CPU
-executable independently verifies these four recordings:
+This is an unfinished native source port. Combined source `b49c580` passes
+436 default native tests /1,294 build-test steps and builds the ordinary
+Windows program. Its single CPU executable independently verifies:
 
-| Route | Same-build verification | Terminal |
+| Route | Same-build verification | Endpoint |
 | --- | --- | --- |
-| R100 New Game, Triangle | 14,667 shared Move observations match | Tick 17,166: Gene 10 HP; enemy stamp11 HP0, original fall entry `0024C0F0` still partial |
-| R101 grab escapes and counters | All 14,310 inputs and states match | Gene 73 HP, key carrier 219 HP, zero keys; next mirrored idle call `00157568` |
-| R101 corrected rear evade | All 15,082 inputs and states match | Frontier0 at cap; Gene10 HP, carrier277 HP, zero keys |
-| R102 enemy charge | All 3,160 inputs and states match | Tick3159 completes EM00 HP53→33; reverse collision at3160 stops in `0020A178` |
+| R100 New Game, Triangle | 14,670 shared Move observations match | Tick17,169: original counter completes for stamp10; another receiver, stamp11, stops at its zero-HP Take |
+| R101 three grab escapes/counters | All14,760 inputs and states match | Gene73 HP, carrier166 HP, zero keys; frontier0 at cap |
+| R102 body collision and wall hit | All3,166 inputs and states match | Tick3,165 completes wall damage33→23 HP; next wall-motion entry is partial |
 
-All 1,294 default native build/test steps pass; 20 optional hardware/codec
-checks were unrequested. The saved routes use isolated card copies: three
-files remain unchanged per run, with matched sound-release waits. New Game
-creates no card. These are CPU logic/packet checks, with clean host teardown;
-this milestone does not add a new GPU gameplay run or establish room clearance.
+The shared registered motion backend now supports the original mirrored
+runtime227 calls, with360 actual-resource bind/sample/reflection vectors and
+12 strict boundary negatives. Caller state/row selection remains original.
+The sound component submits actual decoded CORE7C PCM to a recording transport;
+the R100 route separately proves prepared PCM and a queued voice handle.
+Neither observation alone establishes audible playback.
 
-Original-source review corrected counter-probe ordering and a missing rear-evade
-random choice. Motion returns now retain the actual completed original call,
-including its resource, start, blend, mirror and release contract. Older
-recordings keep their own build labels when those corrections change a route.
+Later integrated source `e49d78e` restores the original zero-HP Take/no-Heat
+behavior and living wall/get-up continuation. Five affected native tests pass;
+a legal right-dodge CPU route matches all6,800 inputs/states and40,062 enemy
+rows. Stamp16 finishes wall recovery and gets up with23HP. Gene is defeated
+later; this recording does not establish room clearance.
 
-Earlier Windows verification includes 18,850 presented R100 scene frames and
-46 heavy-death updates matching CPU, and ordinary keyboard hit/capture/close
-runs. The [short R100 cache measurement](docs/structured-upload-cache.md)
-reduces mean frame-loop time by 3.3–4.8%, with identical states and 24 captured
-pixel planes. That measurement does not establish whole-game performance.
+Saved routes keep all three card files unchanged and match their audio-release
+waits; New Game creates no card. All hosts clean up. The b49 source also passes
+a real-ISO offscreen Direct3D model component check. A new GPU gameplay
+validation is in progress and is not included in this checkpoint.
 
-这是尚未完成的原生源码移植。整合源码 `f256cc4` 通过436项原生测试，普通 Windows
-主程序构建成功。同一 CPU 程序独立验证了上表四份录带：R100 三角攻击路线的14,667条
-Move观察一致，第17,166步 Gene剩10血，stamp11敌人生命为零，仍停在原倒地入口；
-R101 两次挣脱反击路线的14,310步输入和状态全部一致，Gene73血、持钥匙敌人219血，
-钥匙为零。另一份后撤修正录带复现15,082步，终点 Gene10血、敌人277血、零钥匙。
-R102 冲撞路线复现3,160步：第3,159步完整结算敌人生命53→33，下一步反向碰撞仍待接入。
+这是尚未完成的原生源码移植。整合源码 `b49c580` 通过436项默认原生测试、1,294个
+构建测试步骤，普通 Windows 主程序构建成功。同一 CPU 程序验证上表三条路线：
+R100 的14,670条 Move观察一致，第17,169步完成一个敌人的原版反击，随后停在另一名
+零血敌人的受击处理中；R101 三次挣脱反击的14,760步输入、状态全部一致，Gene73血、
+持钥匙敌人166血、零钥匙；R102 复现3,166步，墙面伤害完整结算33→23血。
 
-默认构建与测试共1,294个步骤全部通过；20项硬件／codec可选检查未启用。各存档路线的
-三份卡文件保持一致，音频退场等待匹配，新档路线没有创建存档。以上是 CPU 原逻辑和
-图形包验证，均正常清理；本轮未新增 GPU 玩法实测，也不能证明房间清场或连续通关。
-原函数审查修正了反击探测顺序和后撤末尾漏掉的随机选择，动作返回按真实完成调用的
-资源、起始帧、混合、镜像和释放参数核验。旧录带保留各自版本，避免把旧宿主错误当原版行为。
+共用动作后端已支持原版 runtime227 镜像调用，通过360组真实资源绑定、采样和镜像核验，
+并保留12项边界拒绝检查。原调用者仍选择动作状态和资源行。声音组件已向记录传输层提交
+真实 CORE7C PCM；R100 路线另行确认 PCM准备与排队句柄，这些证据不能等同于硬件发声。
 
-此前已验证 R100 的18,850个实际
-场景帧、46次重型敌人死亡更新，以及普通窗口的键盘命中、采图和正常关闭。
-[短路线缓存优化实测](docs/structured-upload-cache.md)改善3.3–4.8%帧循环耗时，
-状态与24张像素平面保持一致，不能扩大为全游戏性能结论。
+后续整合源码 `e49d78e` 恢复零血受击不增加 Heat 的原行为，并接通撞墙与起身。五项相关
+原生检查通过，合法右闪路线的6,800步输入、状态及40,062条敌人记录全部一致，stamp16以
+23血完成起身。Gene随后战败，仍未验证本房清场或取得钥匙。
 
-[Detailed historical runs / 历史实测详情](docs/route-verification-history.md) ·
+存档路线的三份卡文件保持一致，音频退场等待匹配，新档没有创建存档，各宿主均完成清理。
+b49另通过真实ISO的离屏 Direct3D 模型组件检查；新增 GPU玩法验证正在进行，不计入本节点。
+
+Earlier Windows verification includes18,850 presented R100 scene frames.
+The [short cache measurement](docs/structured-upload-cache.md) reduces mean
+frame-loop time by3.3–4.8%, with identical states and24 captured pixel planes;
+that result does not establish whole-game performance.
+此前 Windows 实测包括 R100 的18,850个场景帧；[短路线缓存优化](docs/structured-upload-cache.md)
+改善3.3–4.8%帧循环耗时，状态与24张像素平面一致，不能扩大为全游戏性能结论。
+
+[Historical runs / 历史实测](docs/route-verification-history.md) ·
 [Verification details / 验证详情](docs/PROGRESS.md) ·
 [Resume instructions / 工作恢复记录](skill/ps2-source-port/references/resume.md)
 

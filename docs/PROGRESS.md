@@ -5,34 +5,43 @@ is readable recovery of original game code with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
-## Original hit and motion calls, December 6 / 12月6日原版受击与动作调用
+## Shared original motion and wall recovery, December6 / 12月6日共用动作与撞墙恢复
 
-Frozen source `f256cc4` passes all436 default native tests/1294 steps;20
-optional hardware/codec checks were not requested. The ordinary Windows main
-and CPU replay executable both build. The [current README](../README.md)
-records four same-executable routes: R100 Triangle to a partial zero-HP fall,
-R101 two original grab counters and a separate corrected rear-evade baseline,
-and the R102 enemy-body charge. Saved cards remain unchanged; host cleanup
-completes. These are CPU checks, with no additional device-presentation claim.
+Frozen source `b49c580` passes436 actually executed default native tests and
+all1,294 steps;20 optional hardware/codec checks were unrequested. Ordinary
+Windows main and CPU replay builds pass. The [README](../README.md) records
+three same-EXE routes with their exact units and stops: R10014670 shared Move
+observations, R10114760 full input/state pairs, R1023166 full pairs. All1654
+frozen source files remain unchanged through verification.
 
-整合源码 `f256cc4` 的436项默认原生测试、1294个步骤全部通过；20项硬件／codec
-可选检查未启用，普通 Windows 主程序和 CPU 回放程序构建成功。
-[当前 README](../README.md)列出同程序四条路线及停点。R100零血倒地仍为半帧，
-R101持钥匙敌人尚存活，R102反向碰撞仍待实现；本轮不增加实际画面呈现或连续清场结论。
+The new registered runtime227 mirror capability has360 actual-resource
+bind/sample/root-reflection vectors plus12 ownership/extent/parameter negatives.
+It keeps original NULL-sequence semantics for bounded non-SEQ candidates and
+MTB aliases. Original callers retain their own state, row, blend and C1 choices.
+Actual CORE7C recording-transport PCM fixtures and the route's prepared/queued
+voice diagnostic are separate from hardware playback acceptance.
 
-Source review restored the original SEQ100/probe order and runtime227
-rear-evade random tail. Its corrected recording preserves14783 preceding
-states; tick14784 adds the omitted original draw. A separate two-counter
-route remains identical through14310 after correction. Completed motion
-returns authenticate the original resource and invocation across subsequent
-AI state changes. The native builder now archives full failure output with
-source/executable identity; a common Take diagnostic records actual retained
-contacts without changing the replay state.
+Later source `e49d78e` passes five affected native checks and reproduces a
+6800-tick R102 legal right-dodge recording, including40062 enemy rows.
+Stamp16 completes original wall recovery3196, begins get-up3197, returns to
+ordinary motion3241, HP23 unchanged. Gene later loses; no room-clear claim.
+The same integration restores original zero-HP Take and suppresses HP0 Heat.
 
-原函数审查恢复了SEQ100探测顺序及runtime227后撤末尾的原随机选择：修正录带前14783步
-状态相同，第14784步恢复漏掉的一次抽样；另一条两次反击路线在修正后仍逐字段匹配14310步。
-动作返回保留真实调用合同，避免后续AI状态变化使旧调用被误拒。构建工具保存完整失败输出、
-源码和程序身份，通用受击诊断已在真实录带中验证无状态扰动。
+整合源码 `b49c580` 通过436项实际执行的默认原生测试与全部1294个步骤；20项硬件／codec
+可选检查未启用，普通 Windows 和 CPU 构建成功。三条同程序路线及单位见[README](../README.md)，
+1654份冻结源文件在验证前后均未变化。共用镜像后端通过360组真实资源检查和12项边界负例，
+保留原版非SEQ候选返回空序列的语义，原调用者继续选择动作参数。
+
+后续 `e49d78e` 五项专项通过，R102合法右闪的6800步与40062条敌人记录完全对齐；
+stamp16完成撞墙恢复并以23血起身。Gene随后战败，没有清场结论。声音证据区分传输层PCM
+提交、路线中的准备／排队及硬件播放。原版零血受击与不增加Heat的行为也已恢复。
+
+The original-call checkpoint `f256cc4` and older recordings are retained in
+[route history](route-verification-history.md). In particular, the source-proven
+runtime227 rear-evade tail restores a previously omitted MT draw at14784;
+recordings made with the old shortcut are not oracles for corrected source.
+原版调用阶段 `f256cc4` 与更早录带保留在[历史记录](route-verification-history.md)。
+后撤末尾修正于14784步恢复漏掉的一次原版随机抽样，旧宿主录带不能反过来约束正确源码。
 
 ## Ordinary R100 on Windows and R102 Retry / Windows 普通开局与 R102 重试
 

@@ -1,61 +1,68 @@
 {
   "schema_version": 1,
   "current_milestone": {
-    "verified_utc": "2026-12-06T10:32:31.530692+00:00",
-    "source_commit": "f256cc4373e0906efeef8f703133147e8041f13a",
-    "runtime": "Windows native source; same CPU executable for the following four recordings",
-    "cpu_executable_sha256": "f87415f21f4cf09e056ee7a50af73fe59ecab7933fb57de7a76b9f3badaf3d39",
-    "windows_main_built": true,
-    "windows_main_executable_sha256": "3f5674ab47121e930180fb00ed99933a3c7a2c7ef73591a96edf97a41c83aeac",
+    "date": "2026-12-06",
+    "full_verification_source": "b49c580c800f4231144081b31c23413191fe9539",
     "native_tests_passed": 436,
     "native_steps_passed": 1294,
     "optional_checks_unrequested": 20,
-    "r100_triangle": {
-      "matched_move_observations": 14667,
-      "last_move": 15301,
-      "terminal_tick": 17166,
-      "last_sample_player_hp": 10,
-      "receiver_stamp": 11,
-      "receiver_hp": 0,
-      "frontier": "0024C0F0",
-      "frame_complete": false,
-      "card_created": false
+    "frozen_files_unchanged": 1654,
+    "windows_main_executable_sha256": "51a20d3821d824a3c916c2c77d6994bc439feaf72fcec310d144d15761935637",
+    "cpu_executable_sha256": "cf889903f3882e1b61434703a4b009bb70fa29261844568892fb4ff74f0ef13d",
+    "cpu_routes": {
+      "r100_triangle": {
+        "matched_move_observations": 14670,
+        "last_move": 15304,
+        "terminal_tick": 17169,
+        "last_sample_player_hp": 10,
+        "counter_completed_stamp": 10,
+        "partial_take_receiver_stamp": 11,
+        "partial_take_receiver_hp": 0,
+        "frontier": "0020A178",
+        "frame_complete": false,
+        "card_created": false,
+        "matched_sound_waits": 13
+      },
+      "r101_third_counter": {
+        "matched_input_state_pairs": 14760,
+        "player_hp": 73,
+        "carrier_hp": 166,
+        "key_cards": 0,
+        "frontier": "00000000",
+        "terminal_reason": "requested cap",
+        "unchanged_card_files": 3,
+        "matched_sound_waits": 27
+      },
+      "r102_charge_wall": {
+        "matched_input_state_pairs": 3166,
+        "last_completed_tick": 3165,
+        "wall_receiver_hp_before": 33,
+        "wall_receiver_hp_after": 23,
+        "player_hp": 64,
+        "frontier": "0024C0F0",
+        "unchanged_card_files": 3,
+        "matched_sound_waits": 13
+      }
     },
-    "r101_two_counters": {
-      "matched_input_state_pairs": 14310,
-      "player_hp": 73,
-      "carrier_hp": 219,
-      "key_cards": 0,
-      "frontier": "00157568",
-      "unchanged_card_files": 3,
-      "matched_sound_waits": 27
+    "later_integration_source": "e49d78e72a21c4e8bbec87220a02045cc6e22037",
+    "later_native_tests_passed": 5,
+    "r102_wall_getup": {
+      "matched_input_state_pairs": 6800,
+      "matched_enemy_rows": 40062,
+      "wall_recovery_complete_tick": 3196,
+      "getup_start_tick": 3197,
+      "ordinary_motion_tick": 3241,
+      "receiver_hp": 23,
+      "later_player_defeated": true,
+      "cards_unchanged": 3,
+      "matched_sound_waits": 13,
+      "cleanup": "complete"
     },
-    "r101_corrected_retreat": {
-      "matched_input_state_pairs": 15082,
-      "player_hp": 10,
-      "carrier_hp": 277,
-      "key_cards": 0,
-      "frontier": "00000000",
-      "terminal_reason": "requested cap",
-      "unchanged_card_files": 3,
-      "matched_sound_waits": 27,
-      "old_recording_first_changed_state_tick": 14784,
-      "original_tail_draw_restored": true
-    },
-    "r102_charge": {
-      "matched_input_state_pairs": 3160,
-      "last_completed_tick": 3159,
-      "receiver_hp_before": 53,
-      "receiver_hp_after": 33,
-      "player_hp": 64,
-      "reverse_collision_tick": 3160,
-      "reverse_receiver_hp": 148,
-      "frontier": "0020A178",
-      "unchanged_card_files": 3,
-      "matched_sound_waits": 13
-    },
-    "cleanup": "complete on all four routes",
+    "shared_mirror_actual_resource_vectors": 360,
+    "shared_mirror_negative_vectors": 12,
+    "core7c_route": "Actual prepared PCM12706 and queued handle; not hardware submission/playback acceptance",
     "new_gpu_gameplay_run": false,
+    "offscreen_d3d_model_component": "passed on same b49 source with actual ISO",
     "current_room_clearance_or_key_acquisition_verified": false,
     "campaign_complete": false
   },
@@ -4007,5 +4014,64 @@
     "original_checksum_independently_verified": true,
     "saved_header_room": "R104",
     "saved_source_room": "R101"
+  },
+  "dec06_original_call_checkpoint": {
+    "verified_utc": "2026-12-06T10:32:31.530692+00:00",
+    "source_commit": "f256cc4373e0906efeef8f703133147e8041f13a",
+    "runtime": "Windows native source; same CPU executable for the following four recordings",
+    "cpu_executable_sha256": "f87415f21f4cf09e056ee7a50af73fe59ecab7933fb57de7a76b9f3badaf3d39",
+    "windows_main_built": true,
+    "windows_main_executable_sha256": "3f5674ab47121e930180fb00ed99933a3c7a2c7ef73591a96edf97a41c83aeac",
+    "native_tests_passed": 436,
+    "native_steps_passed": 1294,
+    "optional_checks_unrequested": 20,
+    "r100_triangle": {
+      "matched_move_observations": 14667,
+      "last_move": 15301,
+      "terminal_tick": 17166,
+      "last_sample_player_hp": 10,
+      "receiver_stamp": 11,
+      "receiver_hp": 0,
+      "frontier": "0024C0F0",
+      "frame_complete": false,
+      "card_created": false
+    },
+    "r101_two_counters": {
+      "matched_input_state_pairs": 14310,
+      "player_hp": 73,
+      "carrier_hp": 219,
+      "key_cards": 0,
+      "frontier": "00157568",
+      "unchanged_card_files": 3,
+      "matched_sound_waits": 27
+    },
+    "r101_corrected_retreat": {
+      "matched_input_state_pairs": 15082,
+      "player_hp": 10,
+      "carrier_hp": 277,
+      "key_cards": 0,
+      "frontier": "00000000",
+      "terminal_reason": "requested cap",
+      "unchanged_card_files": 3,
+      "matched_sound_waits": 27,
+      "old_recording_first_changed_state_tick": 14784,
+      "original_tail_draw_restored": true
+    },
+    "r102_charge": {
+      "matched_input_state_pairs": 3160,
+      "last_completed_tick": 3159,
+      "receiver_hp_before": 53,
+      "receiver_hp_after": 33,
+      "player_hp": 64,
+      "reverse_collision_tick": 3160,
+      "reverse_receiver_hp": 148,
+      "frontier": "0020A178",
+      "unchanged_card_files": 3,
+      "matched_sound_waits": 13
+    },
+    "cleanup": "complete on all four routes",
+    "new_gpu_gameplay_run": false,
+    "current_room_clearance_or_key_acquisition_verified": false,
+    "campaign_complete": false
   }
 }
