@@ -12,7 +12,7 @@ static gh_player_init_status md4_pair_begin(void *opaque,const gh_player_motion_
 }
 static void registered_long_pair_fixture(gh_disc *disc,gh_enemy_ems **owner,
  gh_room_state *room,gh_game_init_state *init,
- gh_boot_work *work,const uint8_t *elf,size_t elf_bytes,unsigned stamp)
+ gh_boot_work *work,const uint8_t *elf,size_t elf_bytes,unsigned stamp,const gh_enemy_retire_bindings *retire)
 {
  unsigned physical=0;const uint8_t count=room->active[8];
  while(physical<count&&room->active[12+physical*24+0x13]!=stamp)physical++;
@@ -95,6 +95,8 @@ static void registered_long_pair_fixture(gh_disc *disc,gh_enemy_ems **owner,
  }
  entry->request=original_request;entry->published=1;entry->resource=resource;live.model->script=script;live.model->native_identity=live.model;
  memcpy(attacker->view.bytes,saved_actor,attacker->view.size);free(saved_actor);
- work->room=original_room;model.motion_owner=NULL;C(!gh_actor_model_release(&model));free(pl);free(p);
+ work->room=original_room;
+ registered_long_death_fixture(*owner,room,init,work,&live,&player,&model,elf,elf_bytes,retire,stamp);
+ model.motion_owner=NULL;C(!gh_actor_model_release(&model));free(pl);free(p);
  printf("PASS original R101 factory stamp%u MD%u type3 paired808/80C C1 across rooms, two positives and%u negatives including stale identities/borrowed resources/forced-legacy metadata; no HP/MT change; existing retired-clip lifetime remains independent\n",stamp,stamp?4u:1u,stamp?12u:14u);
 }

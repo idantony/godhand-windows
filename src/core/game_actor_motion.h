@@ -26,9 +26,14 @@ typedef struct gh_actor_motion_bindings {gh_actor_model *model;const uint8_t *re
  const gh_actor_model *borrowed_resource_owner;
  const struct gh_enemy_entry *borrowed_resource_entry;gh_room_pools *borrowed_resource_pools;
  uint32_t borrowed_resource_handle;
+ /* Captured while the lender is registered. The resource outlives its actor;
+  * sampling validates this source generation, never the later lender slot. */
+ gh_object_view borrowed_resource_snapshot;gh_model_view borrowed_resource_md;
+ uint8_t borrowed_resource_snapshot_known,borrowed_resource_occurrence;
  /* Resolve the live lender for a player's borrowed sequence, during its callback. */
  const gh_object_view *(*borrowed_sequence_resource)(void *,const struct gh_actor_motion *);
 } gh_actor_motion_bindings;
+int gh_actor_motion_capture_borrowed_resource(gh_actor_motion_bindings *,const gh_actor_model *);
 /* Host-only evidence of a completed explicit original2A8578 invocation.
  * No guest fields, control decisions or random draws are represented here. */
 typedef struct {const gh_actor_model *model;const gh_boot_work *work;const uint8_t *resource;

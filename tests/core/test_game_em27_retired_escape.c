@@ -810,6 +810,8 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  free(player_bytes);
 }
 
+#include "game_actor_motion_step.h"
+#include "registered_long_death_fixture.inc"
 #include "registered_md4_paired_fixture.inc"
 #include "registered_md0_escape_fixture.inc"
 #include "registered_md0_counter_fx_fixture.inc"
@@ -1089,8 +1091,8 @@ int main(int argc,char**argv){C(argc==2);
  C(!gh_enemy_ems_begin_em27_escape(owner,handle,&player.view,&player.view));
  free(player_bytes);
  /* C2 reset remains free of live lenders; test the new factory afterwards. */
- registered_long_pair_fixture(disc,&owner,&room,init,&work,elf,elfBytes,5);
- registered_long_pair_fixture(disc,&owner,&room,init,&work,elf,elfBytes,0);
+ registered_long_pair_fixture(disc,&owner,&room,init,&work,elf,elfBytes,5,&rb);
+ registered_long_pair_fixture(disc,&owner,&room,init,&work,elf,elfBytes,0,&rb);
  registered_md0_escape_fixture(disc,owner,&room,init,&work,elf,elfBytes,&rb);
  registered_md0_counter_fx_fixture(disc,owner,&room,init,&work,&roomBundle,elf,elfBytes,&rb,&actors,camera.atan_coeff);
  C(!gh_enemy_ems_release_native(&owner,&frontier));

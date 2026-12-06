@@ -1620,6 +1620,7 @@ static gh_player_init_status player_motion_initialize(void*p,const gh_player_mot
     b.borrowed_resource_entry=&source.enemy202->entry;
     b.borrowed_resource_pools=source.enemy202->entry.b.pools;
     b.borrowed_resource_handle=source.enemy202->entry.handle;
+    (void)gh_actor_motion_capture_borrowed_resource(&b,source.model);
     if(r102_gate_em0a_grab_attacker(s,source.enemy202)&&r->resource_bytes>=0xc90&&
        r->motion_offset==u32(r->resource+0xc88)&&r->sequence_candidate_offset==u32(r->resource+0xc8c))
      b.borrowed_sequence_resource=player_borrowed_sequence_resource;

@@ -128,6 +128,37 @@ int gh_actor_motion_bound_short_grab_death(const gh_actor_motion *s)
  * after lethal damage sets bit8. No new clip or Begin is performed. */
 int gh_actor_motion_bound_paired_grab_death(const gh_actor_motion *s)
 { return bound_grab_death(s,1); }
+/* 11C608 case5 samples the already-bound GetPlMotion(9), after writing bit8.
+ * Its remaining readset contains no lender: validate the captured resource
+ * registration before reading the original810/814 pair. */
+int gh_actor_motion_bound_long_grab_death(const gh_actor_motion *s)
+{
+ if(!s||!s->bound||!s->complete||!s->sequence_valid||!s->b.model||!s->b.work||
+    !s->b.borrowed_resource_snapshot_known)return 0;
+ const gh_actor_model *model=s->b.model;const uint8_t *p=model->root.bytes;
+ const gh_object_view *r=&s->b.borrowed_resource_snapshot;
+ const unsigned occurrence=s->b.borrowed_resource_occurrence;
+ if(!p||model->native_identity!=model||!model->bound||!model->parts_ready||
+    model->work!=s->b.work||model->motion_owner!=s||model->enemy_entry||
+    model->root.size<GH_TITLE_PLAYER_BYTES||model->root.original_vtable214!=0x41d220||
+    rd(p+0x214)!=0x41d220||half(p+0x2fe)!=0x100||rd(p+0x2f4)!=0x00050b01u||half(p+0x54a)||
+    s->flags||s->start_frame_bits||s->blend_frames!=3||
+    (occurrence!=1&&occurrence!=4)||!r->source.owner||!r->file_extent_known||
+    r->file_extent<0x818||r->file_extent>r->size||r->bytes!=s->b.resource||r->size!=s->b.resource_bytes||
+    gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent))return 0;
+ gh_bundle_entry md;gh_motion_view clip;
+ const gh_actor_motion_invocation *call=&s->original_call;
+ return !gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",occurrence,&md)&&
+    md.bytes==s->b.borrowed_resource_md.bytes&&md.size==s->b.borrowed_resource_md.size&&
+    s->motion.bytes==r->bytes&&s->motion.size==r->size&&
+    s->motion.offset==rd(r->bytes+0x810)&&s->sequence_offset==rd(r->bytes+0x814)&&
+    call->complete&&call->model==model&&call->work==s->b.work&&call->resource==r->bytes&&
+    call->resource_bytes==r->size&&call->motion_offset==s->motion.offset&&
+    call->candidate_offset==s->sequence_offset&&!call->start_frame_bits&&call->blend_frames==3&&
+    !call->flags&&call->release_previous&&
+    !gh_motion_open_mtb3(r->bytes,r->file_extent,s->motion.offset,&clip)&&!clip.flags&&
+    clip.flags==s->motion.flags&&clip.frames==s->motion.frames&&clip.count==s->motion.count;
+}
 /* 25EC50 samples AT0B's registered EM00 standing-death row with bit8.
  * Authenticate the existing bind; this does not admit arbitrary state2 clips. */
 static int r102_seven_standing_death_sample(const gh_actor_motion *s)
@@ -154,6 +185,9 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const gh_actor_model *model=s->b.model;
  const uint8_t *p=model->root.bytes;
  const unsigned admitted=gh_actor_motion_begin_flags(&s->b)|(s->flags&2u);
+ if(s->b.borrowed_resource_snapshot_known&&model->root.size>=GH_TITLE_PLAYER_BYTES&&
+    half(p+0x2f4)==0x0b01u&&p[0x2f6]==5)
+  return admitted|(gh_actor_motion_bound_long_grab_death(s)?8u:0u);
  if(admitted&2u)return admitted|8u;
  /* 25EC50 sets bit 8 before advancing the bound standing death clip. */
  if(gh_actor_motion_bound_short_grab_death(s)||gh_actor_motion_bound_paired_grab_death(s)||gh_actor_motion_bound_em0a_standing_death(s)||

@@ -7,6 +7,7 @@ extern "C" {
 /* Registered lender/row proof for original11C5B8 bit8; no sampling side effects. */
 int gh_actor_motion_bound_short_grab_death(const gh_actor_motion *);
 int gh_actor_motion_bound_paired_grab_death(const gh_actor_motion *);
+int gh_actor_motion_bound_long_grab_death(const gh_actor_motion *);
 /* Actual158328 sampled local channels into SAMEparts/rootmotion fields.
  * Current realflags0/unmirrored profile; no hierarchy/IKsolve acknowledgment. */
 gh_actor_motion_status gh_actor_motion_sample_00158328(gh_actor_motion *,gh_static_transform_policy,uint32_t *frontier);

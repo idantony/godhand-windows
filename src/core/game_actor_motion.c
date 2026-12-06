@@ -13,6 +13,28 @@
 #include <math.h>
 static uint32_t rd(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 static unsigned half(const uint8_t*p){return p[0]|(unsigned)p[1]<<8;}
+int gh_actor_motion_capture_borrowed_resource(gh_actor_motion_bindings *b,const gh_actor_model *owner)
+{
+ if(!b||!owner||!gh_enemy_entry_model_is_registered(owner))return 0;
+ const gh_enemy_entry *entry=owner->enemy_entry;const gh_object_view *r=&entry->resource;
+ const unsigned occurrence=entry->initialize.model.occurrence;
+ gh_bundle_entry md;
+ if((entry->request.dependency_kind==0x203&&occurrence==1)||
+    (entry->request.dependency_kind==0x202&&occurrence==4)){
+  b->borrowed_resource_snapshot=(gh_object_view){0};b->borrowed_resource_md=(gh_model_view){0};
+  b->borrowed_resource_occurrence=(uint8_t)occurrence;b->borrowed_resource_snapshot_known=1;
+ }
+ if(!((entry->request.dependency_kind==0x203&&occurrence==1)||
+      (entry->request.dependency_kind==0x202&&occurrence==4))||
+    owner->work!=b->work||b->resource!=r->bytes||b->resource_bytes!=r->size||
+    !r->file_extent_known||r->file_extent>r->size||r->file_extent<0x818||
+    !r->source.owner||gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent)||
+    gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",occurrence,&md)||
+    owner->script.bytes!=md.bytes||owner->script.size!=md.size)return 0;
+ b->borrowed_resource_snapshot=*r;b->borrowed_resource_md=owner->script;
+ b->borrowed_resource_occurrence=(uint8_t)occurrence;b->borrowed_resource_snapshot_known=1;
+ return 1;
+}
 static void wr(uint8_t*p,uint32_t n){memcpy(p,&n,4);}
 static float scalar(const uint8_t*p){float x;memcpy(&x,p,4);return x;}
 static int span(size_t n,size_t o,size_t z){return o<=n&&z<=n-o;}
