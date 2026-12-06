@@ -934,21 +934,20 @@ static int escape_resource_current(const gh_enemy_ems *owner)
  * authenticates the already borrowed clip independently of an actor slot.  It
  * is a source witness, not a new owning reference or a motion rebind. */
 int gh_enemy_ems_em27_escape_motion(const gh_enemy_ems *owner,uint32_t handle,
- const gh_title_player_view *player,const gh_object_view *resource)
+ const gh_title_player_view *player,const gh_object_view **resource)
 {
- if(!owner||owner->closing||!player||!resource||!handle||
+ if(resource)*resource=NULL;
+ if(!owner||owner->closing||!player||!handle||
     owner->escape_motion.player!=player||owner->escape_motion.handle!=handle||
     !player->bytes||player->size<=0x56f||player->bytes[0x2f4]||
     player->bytes[0x2f5]!=0x39||player->bytes[0x2f6]!=1||
     player->bytes[0x56e]||player->bytes[0x56f])return 0;
  const gh_object_view *r=&owner->escape_motion.resource;
- return r->kind==0x202&&r->bytes&&r->file_extent_known&&r->file_extent>=0x540&&
-    r->file_extent<=r->size&&r->source.owner&&
-    resource->bytes==r->bytes&&resource->size==r->size&&resource->kind==r->kind&&
-    resource->file_extent_known&&resource->file_extent==r->file_extent&&
-    resource->source.owner==r->source.owner&&resource->source.owner_identity==r->source.owner_identity&&
-    resource->source.generation==r->source.generation&&
-    !gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent)?1:-1;
+ if(r->kind!=0x202||!r->bytes||!r->file_extent_known||r->file_extent<0x540||
+    r->file_extent>r->size||!r->source.owner||
+    gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent))return -1;
+ if(resource)*resource=r;
+ return 1;
 }
 
 int gh_enemy_ems_unlinked_em27_escape(const gh_enemy_ems *owner,uint32_t handle,

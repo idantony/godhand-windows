@@ -956,9 +956,9 @@ int main(int argc,char**argv){C(argc==2);
  /* Genuine original unlink precedes the paused destructor preflight.  The
   * query must authenticate this allocation without publishing or rebinding it. */
  const gh_object_view escape_resource=live.enemy202->entry.resource;
- C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource));
+ C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,NULL));
  player_bytes[0x56e]=1;
- C(!gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource));
+ C(!gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,NULL));
  player_bytes[0x56e]=0;
  C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&escape_resource));
  gh_enemy_manager_remove removal={0};
@@ -998,7 +998,7 @@ int main(int argc,char**argv){C(argc==2);
  dynamic.bound=1;
  gh_actor_motion_status retired=gh_enemy_ems_retire_0030f8b0(owner,&retirement,handle,&rb,&frontier);
  C(!retired&&retirement.stage==7);
- C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource));
+ C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,NULL));
  C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&escape_resource));
  gh_se_voice_destroy(unlink_voices);
  gh_audio_registry_destroy(unlink_registry);
@@ -1061,15 +1061,15 @@ int main(int argc,char**argv){C(argc==2);
  gh_enemy_full_retirement second_retirement={0};
  C(!gh_enemy_ems_retire_0030f8b0(owner,&second_retirement,second_handle,&rb,&frontier));
  C(!gh_enemy_ems_retired_em27_escape(owner,handle,&player.view));
- C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource));
+ C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,NULL));
  /* Actual canonical source epoch reset invalidates the old borrowed witness,
   * even if the identical authored address is registered again.  Both actors
   * have already completed their real destructor; this is not a live reset. */
  C(!gh_stage_slots_reset(&roomSlots,heap));
- C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource)==-1);
+ C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,NULL)==-1);
  C(!gh_game_objects_add_pinned_001fece0(objects,0x202,emData,emBytes,&added)&&added&&
     !gh_game_objects_set_file_extent(objects,0x202,emData,emBytes));
- C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource)==-1);
+ C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,NULL)==-1);
  fb.grab_resource=escape_resource;
  fb.grab_attacker=&unlinked_actor_copy; /* stale bytes: must not be read */
  frame.b=fb;
@@ -1078,7 +1078,7 @@ int main(int argc,char**argv){C(argc==2);
  fb.grab_attacker=NULL;
  frame.b=fb;
  gh_enemy_ems_end_em27_escape(owner,&player.view);
- C(!gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,&escape_resource));
+ C(!gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,NULL));
  C(!gh_enemy_ems_retired_em27_escape(owner,handle,&player.view));
  C(gh_game_player_frame_00108ab0(&frame,&fb)==GH_PLAYER_FRAME_UNSUPPORTED&&
     frame.frontier==0x117600&&motion_calls==2);

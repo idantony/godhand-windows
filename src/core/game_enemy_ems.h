@@ -94,7 +94,7 @@ int gh_enemy_ems_retired_em27_escape(const gh_enemy_ems *,uint32_t,
 /* Phase-one timer-zero clip provenance; independent of later actor retirement.
  * 1 valid, 0 no matching invocation, -1 matching invocation with invalid source. */
 int gh_enemy_ems_em27_escape_motion(const gh_enemy_ems *,uint32_t,
-    const gh_title_player_view *,const gh_object_view *);
+    const gh_title_player_view *,const gh_object_view **);
 int gh_enemy_ems_unlinked_em27_escape(const gh_enemy_ems *,uint32_t,
  const gh_title_player_view *player,const gh_title_player_view *attacker,
  const gh_object_view *resource);

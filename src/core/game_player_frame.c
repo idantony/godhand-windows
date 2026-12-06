@@ -3746,10 +3746,21 @@ static gh_player_frame_status escape_grab_00117600(gh_game_player_frame *s)
  enum { PLACE=1, BIND, RANK, CAMERA, FOLLOW, SAMPLE, END, RESTORE, ROTATE, TRANSLATE };
  const gh_player_frame_bindings *b=&s->b;
  const gh_title_player_view *actor=&b->player->view;
+ const gh_object_view *escape_resource=NULL;
  const int clip_status=b->enemies&&b->grab_attacker_handle?
-    gh_enemy_ems_em27_escape_motion(b->enemies,b->grab_attacker_handle,actor,&b->grab_resource):0;
+    gh_enemy_ems_em27_escape_motion(b->enemies,b->grab_attacker_handle,actor,&escape_resource):0;
  if(clip_status<0)return fail(s,0x117600,GH_PLAYER_FRAME_UNSUPPORTED);
  const int clip=clip_status>0;
+ if(clip&&b->model){
+  const gh_actor_motion *motion=b->model->motion_owner;
+  if(!motion||!motion->bound||motion->b.model!=b->model||
+     b->model->root.bytes!=actor->bytes||motion->b.resource!=escape_resource->bytes||
+     motion->b.resource_bytes!=escape_resource->size||
+     motion->motion.bytes!=escape_resource->bytes||
+     motion->motion.offset!=w(escape_resource->bytes+0x538)||
+     !motion->sequence_valid||motion->sequence_offset!=w(escape_resource->bytes+0x53c))
+   return fail(s,0x117600,GH_PLAYER_FRAME_UNSUPPORTED);
+ }
  /* Timer-zero phase one never dereferences the former +694 actor. */
  const gh_title_player_view *attacker=clip?NULL:b->grab_attacker;
  uint8_t *p=actor->bytes;
