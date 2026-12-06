@@ -1602,7 +1602,8 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
       v->model->root.size>0x1650&&dependency==0x227&&actor[0x1650]==6&&
       (side_stamp==30||side_stamp==38)&&state==0x1d01&&actor[0x2f6]==1&&actor[0x2f7]==1;
   const int card_counter=state==0x1d01&&actor[0x2f6]==1&&actor[0x2f7]==1&&
-      gh_effect_registered_r101_em27_short_owner(v->model,root);
+      v->model->enemy_entry&&gh_effect_registered_r101_em27_short_owner(
+          v->model,&v->model->enemy_entry->object.view);
   const int west_counter=r100_stamp31_counter_voice_actor(v);
   const uint8_t *gate_actor=r102_voice_actor(v);
   const unsigned west_stamp=h(actor+0x640);
@@ -2864,7 +2865,8 @@ static int em00_counter_voice_model(const struct voice *v)
     h(actor+0x2fe)==0x202&&w(actor+0x564)==0x227&&actor[0x1650]==6&&
     (stamp==0x1e||stamp==0x26)&&actor[0x2f6]==1&&actor[0x2f7]==1;
  const int card=actor[0x2f6]==1&&actor[0x2f7]==1&&
-    gh_effect_registered_r101_em27_short_owner(model,&model->root);
+    model->enemy_entry&&gh_effect_registered_r101_em27_short_owner(
+        model,&model->enemy_entry->object.view);
  return (ordinary||wave4||card||r103_em00_voice_actor(v))&&h(actor+0x2f4)==0x1d01;
 }
 
