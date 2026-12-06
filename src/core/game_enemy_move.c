@@ -17571,6 +17571,22 @@ static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_
     return completed_registered_motion_call(s,call->start_frame_bits,call->blend_frames,call->flags);
 }
 
+/* 25E600 and its motion leaves dispatch by the actual dependency. The
+ * registered MD2 and completed prior invocation supply the native owner. */
+static int registered_em0a_death_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!s->enemy||!p||half(p+0x54a)||p[0x2f4]!=2||p[0x2f7]||
+       !registered_motion(&s->runtime))return 0;
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_motion *motion=s->runtime.motion;
+    if(entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion||
+       motion->b.model->root.bytes!=p||p[0x1650]!=entry->request.appearance||
+       !gh_actor_motion_registered_em0a_resource(&motion->b))return 0;
+    if(p[0x2f6])return 1;
+    const gh_actor_motion_invocation *call=&motion->original_call;
+    return completed_registered_motion_call(s,call->start_frame_bits,call->blend_frames,call->flags);
+}
+
 static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -17582,7 +17598,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
     uint32_t pc=0;
     const int devil=!enemy&&work->room==0x100&&word(p+0x564)==0x220&&
         half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&!positive_hp(p);
-    const int em0a=r102_gate_em0a(work,p)||r103_arena_em0a(entry);
+    const int em0a=r102_gate_em0a(work,p)||r103_arena_em0a(entry)||registered_em0a_death_owner(s,p);
     const int grenade=r101_arena_em0f(enemy)&&word(p+0x17b4)==50;
     const int em03=gh_enemy203_is_r104_entry(&entry->request,work->room)&&word(p+0x17b4)==80;
     const int r200_stamp0=r200_shockwave_recoil_actor(entry,p)&&!half(p+0x640);
@@ -17844,7 +17860,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int r200=r200_shockwave_recoil_actor(entry,p)&&!stamp&&
             !positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
         if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!grenade&&!wave4&&!r200&&
-           !registered_default_death_owner(s,p)&&
+           !registered_default_death_owner(s,p)&&!registered_em0a_death_owner(s,p)&&
            !gh_actor_motion_bound_em00_death(motion)&&!(devil&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7]))
             return stop(s,0x25e600,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x6e4)||word(p+0x6e8))return stop(s,0x26a938,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -17879,7 +17895,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         if(p[0x2f6])s->death_phase=5;
         else{
             const gh_object_view *resource=&entry->resource;
-            const int gate_em0a=r102_gate_em0a(work,p);
+            const int gate_em0a=r102_gate_em0a(work,p)||registered_em0a_death_owner(s,p);
             const size_t required=gate_em0a?0xadc:0x348;
             if(!resource->file_extent_known||resource->file_extent<required||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)

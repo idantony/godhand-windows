@@ -2,6 +2,7 @@
  * with explicit test poses. This is not a room replay or a gate completion. */
 #include "r102_registered_fall_fixture.h"
 #include "r102_square_stun_fixture.h"
+#include "md2_death_fixture.h"
 #include "entry_em0a_fixture.h"
 #include "registered_md2_mirror_fixture.h"
 static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
@@ -16,6 +17,7 @@ static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
  const uint32_t manager=word(init->enemies+0x514),work590=word((uint8_t*)b.entry.work+0x590);
  const uint8_t manager538=init->enemies[0x538];b.entry.work->room=0x102;
  b.entry.boot_elf=elf;b.entry.boot_elf_bytes=elf_size;
+ CHECK(!check_md2_death_fixture(&b,player,give,ledger,lb,elf,elf_size));
  gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));CHECK(enemy);
  gh_enemy_request req={.object_kind=0x202,.dependency_kind=0x20a,.entry_number=2,
   .appearance=5,.flags=0x10000000,.position_xyz={0x447a0000,0,0x447a0000}};
