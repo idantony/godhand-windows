@@ -2317,6 +2317,51 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   memcpy((uint8_t *)&work+0x5e4,&sound_flags,4);
   gh_actor_model *m=&entry.initialize.model.model;uint8_t *a=entry.object.view.bytes;
   C(gh_enemy_entry_model_is_registered(m)&&word(resource_bytes+0x3e8)==0x2092c0);
+  {
+   /* Original default274238 CORE7C: actual registered MD0/MD1 and PCM transport. */
+   C(gh_enemy_entry_model_is_default_counter(m));
+   uint8_t *saved=malloc(m->root.size);C(saved);memcpy(saved,a,m->root.size);
+   gh_sound_span programs,sys,samples,afd,sample,tail;
+   C(!gh_audio_bank_views(registry,0,&programs,&sys,&samples,&afd));
+   uint8_t *row=(uint8_t *)programs.data+word(programs.data+4)+0x7cu*48,saved_row[48];
+   memcpy(saved_row,row,48);
+   C(!gh_audio_sample_at(registry,0,84,&sample,&tail)&&word(sample.data)==0x38280&&word(sample.data+4)==20000);
+   const uint32_t offset=word(sample.data);const gh_game_mt before_random=random;
+   for(unsigned trial=0;trial<5;++trial){
+    memcpy(a,saved,m->root.size);memcpy(a+0x2f4,&(uint32_t){0x01006900},4);
+    m->native_identity=m;m->bound=1;entry.published=1;memcpy(row,saved_row,48);
+    if(trial==1)m->native_identity=NULL;
+    if(trial==2){entry.published=0;m->bound=0;}
+    if(trial==3)row[16]^=1;
+    if(trial==4)memcpy((uint8_t *)sample.data,&(uint32_t){offset+16},4);
+    C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&rt));
+    gh_motion_sound_request cue={.actor=&entry.object.view,.model=m,.bank=0,.program=0x7c};
+    uint32_t handle=0,pc=0;const unsigned before=submissions;
+    gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&pc);
+    if(trial&&trial<4){
+     if(!status||handle||!pc)fprintf(stderr,"CORE7C trial%u status%u handle%u pc%X\n",trial,(unsigned)status,handle,pc);
+     C(status&&!handle&&pc&&submissions==before);
+    }
+    else{
+     if(trial==4){
+      C(status&&!handle&&pc==0x35fc&&submissions==before&&m->sound_borrowers==1);
+      memcpy((uint8_t *)sample.data,&offset,4);
+      /* Resume the retained request after the caller advances its phase. */
+      a[0x2f6]=1;
+      C(!gh_actor_attached_sound_motion(&source,&cue,&handle,&pc)&&handle&&!pc);
+     }else C(!status&&handle&&!pc);
+     C(!gh_se_voice_update(voices));gh_se_voice_info info;
+     C(!gh_se_voice_query(voices,handle,&info)&&info.native_voice&&!info.pending&&
+       info.sample_slot==84&&info.rate==20000&&submissions==before+1&&
+       submitted[before].channels==1&&submitted[before].frames&&submitted[before].hash);
+     printf("registered default dep%X CORE7C PCM%zu hash%016llX pause%u\n",req.dependency_kind,
+       submitted[before].frames,(unsigned long long)submitted[before].hash,trial==4);
+    }
+    C(!memcmp(&random,&before_random,sizeof(random)));
+    C(!gh_actor_attached_sound_abort(&source)&&!m->sound_borrowers);
+   }
+   m->native_identity=m;m->bound=1;entry.published=1;memcpy(a,saved,m->root.size);memcpy(row,saved_row,48);free(saved);
+  }
   if(!em03){
    /* Real R102 EMS request and EM02 MD2 owner for direct271810 cues. */
    gh_enemy_request amplified_request={0};unsigned slot=0;

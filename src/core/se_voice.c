@@ -25,6 +25,9 @@
 #define NONE 255
 struct voice {
  const uint8_t *sequence_resource;
+ const uint8_t *counter_resource;
+ size_t counter_resource_bytes;
+ uint8_t registered_core_counter;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
@@ -2297,13 +2300,19 @@ static int centered_enemy_motion_profile(const struct voice *v,int16_t bank,int1
     w(actor+0x2f4)==0x00050901u;
  const int linked_turn=program==0x70&&v->sequence_linked_turn&&
     gh_enemy_entry_model_is_registered(model)&&v->sequence_resource==model->enemy_entry->resource.bytes;
- if(!grab_escape&&!linked_turn&&(model->work->room!=0x100||model->root.size<0x16c8||
+ /* Preserve the authenticated274238 request through deferred PCM setup.
+  * The borrowed model and its registered resource remain the same owner. */
+ const int canonical_counter=program==0x7c&&v->registered_core_counter&&
+    gh_enemy_entry_model_is_default_counter(model)&&
+    v->counter_resource==model->enemy_entry->resource.bytes&&
+    v->counter_resource_bytes==model->enemy_entry->resource.file_extent;
+ if(!grab_escape&&!linked_turn&&!canonical_counter&&(model->work->room!=0x100||model->root.size<0x16c8||
     model->root.original_vtable214!=0x4479c8))return 0;
  if(program==0x7c){
   const uint32_t dep=w(actor+0x564);
   const unsigned stamp=h(actor+0x640);
-  return h(actor+0x2fe)==0x202&&((dep==0x202&&stamp==4)||(dep==0x203&&stamp==5))&&
-     actor[0x1650]==2&&w(actor+0x16c4)==6&&w(actor+0x2f4)==0x01006900u&&
+  return (canonical_counter||(h(actor+0x2fe)==0x202&&((dep==0x202&&stamp==4)||(dep==0x203&&stamp==5))&&
+     actor[0x1650]==2&&w(actor+0x16c4)==6&&w(actor+0x2f4)==0x01006900u))&&
      w(p)==0x007c0000u&&w(p+4)==0x04060054u&&w(p+8)==0x50u&&w(p+12)==0x00210000u&&
      w(p+0x10)==0x007f007fu&&w(p+0x14)==0x005a0040u&&w(p+0x18)==0x0100ff00u&&
      w(p+0x1c)==0x00ff0000u&&w(p+0x20)==4&&!w(p+0x24)&&w(p+0x28)==0xffffu&&!w(p+0x2c)&&
@@ -4856,6 +4865,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  unsigned index=64;for(unsigned i=0;i<64;i++)if(s->voices[i].used==2&&s->voices[i].source_owner==owner&&s->voices[i].request_key==key){index=i;break;}
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND)return GH_VOICE_OK;if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64)return GH_VOICE_OK;/* GenuineEEpoolfull BEFOREMT. */
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;if((!bank&&program==0x106&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
+  if(!origin&&!bank&&program==0x7c&&part==-1&&
+     gh_enemy_entry_model_is_default_counter(model)&&w(model->root.bytes+0x2f4)==0x01006900u){
+    v->registered_core_counter=1;
+    v->counter_resource=model->enemy_entry->resource.bytes;
+    v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
+  }
   if(origin&&part==-1){
    /* The matched 230F20 caller bound this ordinary resource row before
     * the actual SEQ queued CORE70. Preserve that origin through pitch setup. */
