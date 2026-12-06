@@ -75,6 +75,7 @@ gh_actor_motion_status gh_enemy_devil_pose_00152a20(gh_enemy_devil_pose *s,
  if(!s||!init||!init->owner||init->stage!=5||init->motion.stage!=4||!b||!heap)
   return GH_ACTOR_MOTION_ARGUMENT;
  gh_enemy_entry *entry=&init->owner->entry;
+ if(!gh_enemy_devil_initial_resource_is_current(init))return GH_ACTOR_MOTION_ARGUMENT;
  if(s->init&&(s->init!=init||s->heap!=heap||s->bindings.model!=b->model||
     s->bindings.work!=b->work||s->bindings.actors!=b->actors||s->bindings.ray!=b->ray||
     s->bindings.context!=b->context||s->bindings.ik_globals!=b->ik_globals||
@@ -117,6 +118,7 @@ gh_actor_motion_status gh_enemy_devil_spawn_effect_00306528(gh_enemy_devil_pose 
     s->stage!=2||(s->solids.stage!=5&&s->solids.stage!=4))
   return GH_ACTOR_MOTION_ARGUMENT;
  gh_enemy_entry *entry=&s->init->owner->entry;
+ if(!gh_enemy_devil_initial_resource_is_current(s->init))return GH_ACTOR_MOTION_ARGUMENT;
  gh_actor_model *model=&entry->initialize.model.model;
  if(b->work!=entry->b.work||b->random!=&entry->b.init->random||
     (b->model&&b->model!=model))return GH_ACTOR_MOTION_ARGUMENT;

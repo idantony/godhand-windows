@@ -52,6 +52,7 @@ gh_actor_motion_status gh_enemy_devil_finish_002055b8(gh_enemy_devil_finish *s,
  if(!s||!pose||!pose->init||!pose->init->owner||pose->solids.stage!=4||
     !pose->spawn_effect.complete||!names||!shapes||!original)return GH_ACTOR_MOTION_ARGUMENT;
  *original=0;
+ if(!gh_enemy_devil_initial_resource_is_current(pose->init))return GH_ACTOR_MOTION_ARGUMENT;
  if((s->pose&&s->pose!=pose)||(s->nodes.names&&s->nodes.names!=names)||
     (s->hitareas.stage&&(s->hitareas.b.pairs!=shapes->pairs||s->hitareas.b.math!=shapes->math||
       s->hitareas.b.policy!=shapes->policy)))return GH_ACTOR_MOTION_BUSY;

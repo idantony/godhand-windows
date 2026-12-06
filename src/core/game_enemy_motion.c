@@ -141,6 +141,17 @@ static int same_devil_resource(const gh_enemy_devil_initialize*s,const gh_enemy_
     a->bytes==b->bytes&&a->size==b->size&&a->kind==b->kind;
 }
 
+int gh_enemy_devil_initial_resource_is_current(const gh_enemy_devil_initialize*s)
+{
+ if(!s||!s->owner)return 0;
+ const gh_enemy_entry*e=&s->owner->entry;
+ if(!gh_enemy_entry_has_registered_transform_resource(e))return 0;
+ const gh_object_source_witness*a=&s->source,*b=&e->resource.source;
+ return s->resource==e->resource.bytes&&s->resource_extent==e->resource.file_extent&&
+  a->owner==b->owner&&a->owner_identity==b->owner_identity&&a->generation==b->generation&&
+  a->bytes==b->bytes&&a->size==b->size&&a->kind==b->kind;
+}
+
 gh_actor_motion_status gh_enemy_devil_initialize_0028ebf0(gh_enemy_devil_initialize *s,
  gh_enemy_devil_entry *owner,const gh_enemy_devil_bindings *b)
 {

@@ -42,6 +42,8 @@ typedef struct {
  const uint8_t *resource;size_t resource_extent;gh_object_source_witness source;
  uint32_t request_flags,stage,frontier;uint8_t request_appearance;
 } gh_enemy_devil_initialize;
+/* Captured constructor resource only; no later parent/HP/AI/motion checks. */
+int gh_enemy_devil_initial_resource_is_current(const gh_enemy_devil_initialize *);
 /* Continues the published Devil factory through the first model pose.
  * A successful prefix remains paused at the original 152A20 solver. */
 gh_actor_motion_status gh_enemy_devil_initialize_0028ebf0(gh_enemy_devil_initialize *,

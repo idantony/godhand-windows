@@ -97,6 +97,16 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   TM_CHECK(gh_enemy_devil_spawn_effect_00306528(&pose,&effect)==GH_ACTOR_MOTION_UNSUPPORTED&&pose.frontier==0x14b730&&
    pose.spawn_effect.complete&&pose.solids.stage==4&&!a[0x1868]&&word(a+0x16f0)==0x3f800000);
   gh_enemy_devil_finish finish={0};int original=0;uint32_t draw=0;
+  const gh_game_mt before_finish=e->b.init->random;memcpy(saved,a,sizeof(saved));
+  for(unsigned test=0;test<6;++test){
+   if(test==0)e->published=0;if(test==1)e->resource.bytes++;
+   if(test==2)e->resource.source.generation++;if(test==3)e->resource.file_extent=0;
+   if(test==4)e->request.dependency_kind=0x221;if(test==5)e->transform_owner=NULL;
+   gh_enemy_devil_finish refused={0};int result=9;
+   TM_CHECK(gh_enemy_devil_finish_002055b8(&refused,&pose,b->node_names,&b->shapes,&result)==GH_ACTOR_MOTION_ARGUMENT&&
+    !result&&!refused.stage&&!refused.pose&&!memcmp(saved,a,sizeof(saved))&&!memcmp(&before_finish,&e->b.init->random,sizeof(before_finish)));
+   e->resource=resource;e->request=request;e->published=published;e->transform_owner=owner;
+  }
   gh_game_mt expected=e->b.init->random;for(unsigned i=0;i<4;++i)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   status=gh_enemy_devil_finish_002055b8(&finish,&pose,b->node_names,&b->shapes,&original);
   fprintf(stderr,"TRANSFORM_SHARED_FINISH flags%08X status%u pc%08X stage%u return%d\n",flags,status,finish.frontier,finish.stage,original);
