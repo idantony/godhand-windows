@@ -6298,6 +6298,21 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
     return advance_state0_tail(s,p);
 }
 
+/*213710 default EM00 leaf binds C0/C4 once. Phase1 retains the completed
+ * original invocation, independently of mutable selector/mirror fields. */
+static int registered_unarmed_em00_approach(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!registered_unarmed_em00_choice_owner(s,p)||half(p+0x2f4)!=0x600||
+       p[0x2f6]>1||p[0x2f7])return 0;
+    if(!p[0x2f6])return 1;
+    const gh_actor_motion *motion=s->runtime.motion;
+    const gh_object_view *resource=&s->runtime.entry->resource;
+    return resource->file_extent>=0xc8&&!(motion->original_call.flags&~2u)&&
+        motion->motion.offset==word(resource->bytes+0xc0)&&
+        motion->sequence_offset==word(resource->bytes+0xc4)&&
+        completed_registered_motion_call(s,0,10,motion->original_call.flags);
+}
+
 static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -6333,6 +6348,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
      * Reuse its existing canonical/unarmed registry-resource proof. */
     const int registered_destination=registered_unarmed_destination_owner(s,p)&&
         half(p+0x2f4)==0x0600&&p[0x2f6]<=1&&!p[0x2f7];
+    const int canonical_approach=registered_unarmed_em00_approach(s,p);
     const int registered_em03=r101_em03_stamp0(work->room,p)&&
         registered->object_kind==0x202&&registered->dependency_kind==0x203&&
         !registered->entry_number&&registered->appearance==1&&
@@ -6350,7 +6366,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     const int r200_em00=dependency==0x200&&stamp==2&&!p[0x1650]&&!p[0x2f7];
     const int r200=((dependency==0x202&&stamp==1)||r200_em1a||r200_wave_em01||r200_em0c||r200_em00)&&
         gh_enemy201_is_r200_entry(&enemy->entry.request,work->room);
-    if((!r200&&!r100&&!r101&&!r101_unarmed&&!registered_em03&&!released_formation&&!registered_destination&&!r101_scenery&&!r102&&!r105&&!arena&&!arena_em0a&&!r104&&!r100_at2_enemy(work,p)&&
+    if((!canonical_approach&&!r200&&!r100&&!r101&&!r101_unarmed&&!registered_em03&&!released_formation&&!registered_destination&&!r101_scenery&&!r102&&!r105&&!arena&&!arena_em0a&&!r104&&!r100_at2_enemy(work,p)&&
         ((dependency!=0x200&&!r100_em03&&!r100_at2_formation(work,p)&&!em0a)||work->room!=0x100))||
        !isfinite(distance)||distance<0)
         return stop(s,0x213710,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -6470,7 +6486,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
         gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
         if(status)return status;
         /* Positive 24BB68 skips the original 24BDA0 call. */
-        s->substate67_stage=!selected&&(r102||r105||r101_scenery||r101_unarmed||registered_em03||released_formation||arena||r104)?81:5;
+        s->substate67_stage=!selected&&(canonical_approach||r102||r105||r101_scenery||r101_unarmed||registered_em03||released_formation||arena||r104)?81:5;
     }
     if(s->substate67_stage==81){
         gh_actor_motion_status status=enemy_door_jump_0024bda0(s,p);
