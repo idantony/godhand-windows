@@ -14,6 +14,34 @@ SPEC.loader.exec_module(CUES)
 
 
 class MotionCuesTests(unittest.TestCase):
+    def test_shared_motion_keeps_the_selected_sequence_word(self):
+        data = bytearray(144)
+        struct.pack_into("<III", data, 0, 16, 32, 96)
+        for sequence, frame, program in ((32, 7, 0x8d), (96, 13, 0xaa)):
+            data[sequence:sequence + 4] = b"SEQ\0"
+            struct.pack_into("<HH", data, sequence + 12, 32, 1)
+            data[sequence + 26] = 1
+            struct.pack_into("<HHH", data, sequence + 32, frame, program, 0)
+        ordinary = CUES.sound_records(data, 0)
+        alternate = CUES.sound_records(data, 0, 8)
+        self.assertEqual((ordinary["motion"], alternate["motion"]), (16, 16))
+        self.assertEqual((ordinary["sequence"], alternate["sequence"]), (32, 96))
+        self.assertEqual([(r["frame"], r["sound"]) for r in alternate["records"]], [(13, 0xaa)])
+        self.assertNotIn("sequence_row", ordinary)
+        self.assertEqual(alternate["sequence_row"], 8)
+        with self.assertRaises(ValueError):
+            CUES.sound_records(data, 0, 142)
+        struct.pack_into("<I", data, 8, len(data))
+        with self.assertRaises(ValueError):
+            CUES.sound_records(data, 0, 8)
+
+    def test_row_syntax_preserves_default_and_rejects_incomplete_pairs(self):
+        self.assertEqual(CUES.parse_row("0x138"), (0x138, None))
+        self.assertEqual(CUES.parse_row("0x138:0x140"), (0x138, 0x140))
+        for value in ("0x138:", ":0x140", "0x138:0x140:0x144"):
+            with self.assertRaises(CUES.argparse.ArgumentTypeError):
+                CUES.parse_row(value)
+
     def test_keeps_record_order_and_original_bank_bits(self):
         data = bytearray(88)
         struct.pack_into("<II", data, 0, 8, 16)

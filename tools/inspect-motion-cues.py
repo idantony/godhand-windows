@@ -27,12 +27,17 @@ def read_resource(index, asset):
     return data
 
 
-def sound_records(resource, row):
-    bounds(row, 8, len(resource))
-    motion, sequence = struct.unpack_from("<II", resource, row)
+def sound_records(resource, row, sequence_row=None):
+    bounds(row, 4, len(resource))
+    sequence_word = row + 4 if sequence_row is None else sequence_row
+    bounds(sequence_word, 4, len(resource))
+    motion = struct.unpack_from("<I", resource, row)[0]
+    sequence = struct.unpack_from("<I", resource, sequence_word)[0]
     bounds(motion, 4, len(resource))
     bounds(sequence, 4, len(resource))
     result = {"row": row, "motion": motion, "sequence": sequence, "records": []}
+    if sequence_row is not None:
+        result["sequence_row"] = sequence_row
     if resource[sequence:sequence + 4] != b"SEQ\0":
         result["status"] = "no-sequence"
         return result
@@ -56,18 +61,29 @@ def sound_records(resource, row):
     return result
 
 
+def parse_row(value):
+    try:
+        fields = value.split(":")
+        if len(fields) not in (1, 2):
+            raise ValueError()
+        return int(fields[0], 0), int(fields[1], 0) if len(fields) == 2 else None
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected MTB-word offset, optionally :SEQ-word offset")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", type=Path, required=True)
     parser.add_argument("--asset", required=True)
-    parser.add_argument("--row", action="append", type=lambda v: int(v, 0), required=True)
+    parser.add_argument("--row", action="append", type=parse_row, required=True,
+                        help="MTB-word offset, optionally :SEQ-word offset for shared motions")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
         resource = read_resource(json.loads(args.index.read_bytes()), args.asset)
         data = {"asset": args.asset, "resource_sha256": hashlib.sha256(resource).hexdigest(),
                 "scope": "authored records before actor, surface and bank remapping",
-                "rows": [sound_records(resource, row) for row in args.row]}
+                "rows": [sound_records(resource, row, sequence_row) for row, sequence_row in args.row]}
         report = json.dumps(data, indent=2) + "\n"
         if args.output:
             with args.output.open("x", encoding="utf-8") as stream:
