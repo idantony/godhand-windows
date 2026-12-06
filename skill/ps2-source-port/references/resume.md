@@ -2,7 +2,20 @@
 
 ## Resume work, 2026-12-06
 
-Latest combined CPU checkpoint: `65607ff`, under
+Latest combined checkpoint: `549ce9d`, under
+`.work/verification/integrated-counter-chase-549ce9d-dec06`.
+`integration-acceptance.json` verifies the same executable on all14,699
+R101 inputs/states (Gene100, zero keys, next26ECD0), all14,830 shared R100
+Move observations (Gene5, tick17,329, next26EE40), and all20,800 R103
+inputs/states (frontier0 at cap, player defeated). The ordinary main builds
+and two additionally affected native tests pass. Full native verification
+on `79c4fc6` passes436 tests;20 optional hardware/codec checks were unrequested.
+Its real hardware model fixture passes, with the same renderer as549ce9d.
+The full scope is pinned under `integrated-counter-render-full-dec06`.
+R101 pressure/recoil source corrections and R100 default-deflect continuation
+remain independently under review. Keep their unaccepted changes separate.
+
+Prior combined CPU checkpoint: `65607ff`, under
 `.work/verification/integrated-counter-render-65607ff-dec06`.
 Its `integration-acceptance.json` pins seven passed focused native checks
 (with the test-only header correction `51ee3c2`) and three routes from the
@@ -15,12 +28,12 @@ R103 matches all 20,800 inputs/states, including active-Heat reactions,
 through the recorded player defeat, with frontier0 and three unchanged
 card files. This is not room-clearance evidence.
 
-The main worktree is locally integrated through `83051a3`, including two
-subsequent R101 chase-selector changes not yet covered by that CPU checkpoint.
+The later main worktree integration includes the original R101 chase selectors
+and R100 expired counter-window continuation, reverified in549ce9d above.
 An independent full native/main/model verification freezes `79c4fc6` under
-`.work/verification/integrated-counter-render-full-dec06`; reconcile its final
-receipts before claiming completion. Windows main build and hardware model
-fixture have passed; the full native suite was still running at this update.
+`.work/verification/integrated-counter-render-full-dec06`; its final receipts
+and source hashes have been reconciled. Windows main build, hardware model
+fixture and full default native suite have passed.
 
 R101's worker has a legal second grab-mash counter, keeping Gene100 while
 reducing the key carrier to195, then183 HP. Its verified source is `983307f`,
