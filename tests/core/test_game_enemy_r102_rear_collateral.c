@@ -46,7 +46,9 @@ static int registered_charge_take(gh_enemy_actor *receiver,gh_enemy_actor *sende
  uint8_t *p=receiver->entry.object.view.bytes,*q=sender->entry.object.view.bytes;
  gh_title_player_view forged=sender->entry.object.view;
  unsigned passes=0,rejected=0;
- for(unsigned trial=0;trial<6;++trial){
+ for(unsigned trial=0;trial<13;++trial){
+  work->room=0x102;receiver->entry.request.entry_number=16;sender->entry.request.entry_number=2;
+  sh(p+0x640,16);sh(q+0x640,2);
   receiver->entry.b.init=init;receiver->entry.b.work=work;
   receiver->entry.b.boot_elf=elf;receiver->entry.b.boot_elf_bytes=elf_bytes;
   sender->entry.published=1;sender->entry.initialize.model.model.native_identity=&sender->entry.initialize.model.model;
@@ -84,15 +86,30 @@ static int registered_charge_take(gh_enemy_actor *receiver,gh_enemy_actor *sende
   }
   if(trial==3)init->hitarea_native->last_hit_actors[body->index]=&forged;
   if(trial==4)sender->entry.published=0;
+  /* Retry8904 is already in short hurt, with no attack SEQ/status bit.
+   * The ordinary live parent does not require the preceding1500 motion. */
+  if(trial>=6){
+   put(p+0x2f4,0x00010001);sh(p+0x54a,59);sh(p+0x548,74);
+   sh(p+0x3ac,0);put(p+0x16d4,0x08000000);
+  }
+  if(trial==7){
+   work->room=0x105;receiver->entry.request.entry_number=42;sender->entry.request.entry_number=43;
+   sh(p+0x640,42);sh(q+0x640,43);
+  }
+  if(trial==8)sh(p+0x3ac,0x100);
+  if(trial==9)sh(p+0x3ac,8);
+  if(trial==10)put(p+0x16d0,0x04a00002);
+  if(trial==11)put(p+0x16d4,0x08000040);
+  if(trial==12)put(p+0x2f4,0x00011601);
   gh_game_mt_seed_0030f2b0(&init->random,123);
   const gh_game_mt before=init->random;
   gh_game_mt expected=before;uint32_t draw=0;
   C(!gh_game_mt_next_0030f348(&expected,&draw));
   gh_enemy202_hit_call call={0};
   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,receiver,&player.view,1,&pc);
-  if(!trial||trial==5){
+  if(!trial||(trial>=5&&trial<=7)){
    C(!status&&call.phase==5&&call.reacted&&call.effect==0x2f&&
-     p[0x54a]==33&&word(p+0x17ac)==53&&word(p+0x17a4)==20&&
+     p[0x54a]==(trial>=6?39:33)&&word(p+0x17ac)==(trial>=6?59u:53u)&&word(p+0x17a4)==20&&
      word(p+0x17a8)==20&&word(p+0x17b4)==20&&
      p[0x2f4]==1&&p[0x2f5]==3&&!p[0x2f6]&&!p[0x2f7]&&
      !memcmp(&expected,&init->random,sizeof(expected)));
@@ -102,12 +119,14 @@ static int registered_charge_take(gh_enemy_actor *receiver,gh_enemy_actor *sende
      !memcmp(completed,p,sizeof(completed))&&!memcmp(&after,&init->random,sizeof(after)));
    ++passes;
   }else{
-   C(status&&!call.reacted&&p[0x54a]==53&&!word(p+0x17a4)&&!word(p+0x17a8)&&
+   C(status&&!call.reacted&&p[0x54a]==(trial>=6?59:53)&&!word(p+0x17a4)&&!word(p+0x17a8)&&
      !memcmp(&before,&init->random,sizeof(before)));
    ++rejected;
   }
  }
  pools->objects[1].owner=&sender->entry;sender->entry.published=1;
+ work->room=0x102;receiver->entry.request.entry_number=16;sender->entry.request.entry_number=2;
+ sh(p+0x640,16);sh(q+0x640,2);
  printf("PASS R102 registered charge Take2F: %u HP53->33/original01:03 and retry; %u source/retained-Take guards\n",passes,rejected);
  return 0;
 }

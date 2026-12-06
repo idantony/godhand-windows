@@ -980,8 +980,8 @@ static int registered_r102_body_take(const gh_enemy_actor *enemy,uint16_t effect
     if(!enemy||(effect!=0x2e&&effect!=0x2f))return 0;
     const gh_enemy_entry *entry=&enemy->entry;
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
-    if(!entry->b.work||entry->b.work->room!=0x102||entry->request.object_kind!=0x202||
-       entry->request.dependency_kind!=0x200||entry->request.entry_number!=16||
+    if(!entry->b.work||(effect==0x2e&&entry->b.work->room!=0x102)||entry->request.object_kind!=0x202||
+       entry->request.dependency_kind!=0x200||(effect==0x2e&&entry->request.entry_number!=16)||
        entry->request.appearance||entry->request.dependency_flags||!enemy->hitareas.created[0]||
        !body->bytes||body->size<0x64||body->group!=2||body->fallback||body->state!=entry->b.init||
        half(body->bytes+0x46)!=effect||word(body->bytes+0x4c)!=(effect==0x2f?20u:10u)||
@@ -992,12 +992,11 @@ static int registered_r102_body_take(const gh_enemy_actor *enemy,uint16_t effect
     if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
        gh_hitarea_object_last_hit_actor(body,&source)||!source||source==target||
        !source->bytes||source->size<=0x1650||source->original_vtable214!=0x4479c8||
-       word(source->bytes+0x564)!=0x20a||half(source->bytes+0x640)!=2||source->bytes[0x1650]!=5)return 0;
+       word(source->bytes+0x564)!=0x20a||(effect==0x2e&&half(source->bytes+0x640)!=2)||source->bytes[0x1650]!=5)return 0;
     const gh_enemy_entry *sender=registered_body_sender(entry,source);
     return sender&&sender->request.object_kind==0x202&&sender->request.dependency_kind==0x20a&&
             !sender->request.dependency_flags&&sender->request.appearance==5&&
-            (effect!=0x2f||(sender->request.entry_number==2&&sender->request.flags==0x10000000u&&
-             half(source->bytes+0x2fe)==0x202&&word(source->bytes+0x214)==0x4479c8&&
+            (effect!=0x2f||(half(source->bytes+0x2fe)==0x202&&word(source->bytes+0x214)==0x4479c8&&
              sender->resource.kind==0x202));
 }
 
@@ -1274,12 +1273,14 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const uint16_t effect = half(body->bytes + 0x46);
     const int charge_body=effect==0x2f&&registered_r102_body_take(enemy,effect);
     /* The registered 224090 body publishes Give2F independently of its limb.
-     * Only the surviving, unamplified standing path through 431838 is bound. */
+     * The surviving unamplified ordinary path reaches 431838 independently
+     * of the previous motion (20B394..20BB40). Keep special reaction arms out. */
     if(effect==0x2f&&(!charge_body||(!call->phase&&
        (rank!=1||entry->b.init->heat[0x10]||word(entry->b.init->enemies+0x514)||
         !player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
-        word(p+0x2f4)!=0x00011500u||(int16_t)half(p+0x54a)<=(int32_t)power||
-        half(p+0x3ac)!=0x800||word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
+        (int16_t)half(p+0x54a)<=(int32_t)power||
+        (half(p+0x3ac)&0x12cu)||(word(p+0x16d0)&0x806020u)||(word(p+0x16d4)&0x80040u)||
+        (p[0x2f4]==1&&p[0x2f5]==0x16&&p[0x2f6]<4)||
         number(p+0x1740)>0||number(p+0x1734)>0||p[0x17bd]!=1))))
         return guarded_damage_stop(frontier,0x20a178,"registered_charge.reaction",__func__,
             __LINE__,call,entry,body,source,player,rank);
