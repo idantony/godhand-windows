@@ -52,6 +52,15 @@ class WaypointBuildTests(unittest.TestCase):
         self.assertEqual(recorder.stock_environment(env), dict(PATH='keep', GODHAND_TEST_VOLUME_PERCENT='10'))
         self.assertIn('GODHAND_QA_WAYPOINT_FROM', env)
 
+    def test_output_cannot_recursively_copy_its_reference_profile(self):
+        ref = ROOT / '.work' / 'waypoint-reference'
+        for output in (ref, ref / 'profile' / 'trial', ref.parent):
+            with self.assertRaisesRegex(ValueError, 'overlaps'):
+                recorder.independent_destination(output, ref)
+        output = ref.parent / 'independent-trial'
+        self.assertEqual(recorder.independent_destination(output, ref),
+                         (output.resolve(), ref.resolve()))
+
 
 if __name__ == '__main__':
     unittest.main()

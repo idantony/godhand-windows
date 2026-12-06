@@ -48,6 +48,13 @@ def stock_environment(environment):
             and 'CONTROLLER' not in k.upper() and not k.startswith('GODHAND_QA_R101_')}
 
 
+def independent_destination(output, reference):
+    target, ref = Path(output).resolve(), Path(reference).resolve()
+    if target == ref or ref in target.parents or target in ref.parents:
+        raise ValueError('waypoint output overlaps its immutable reference')
+    return target, ref
+
+
 def link(path, target):
     receipt = json.loads(path.read_bytes())
     report_file = path.parent/'build-report.json'
@@ -87,7 +94,7 @@ def main():
     assert generated_sources == stock_sources
     assert generated_src == stock_src
 
-    target, ref = args.output.absolute().resolve(), args.reference.absolute().resolve()
+    target, ref = independent_destination(args.output, args.reference)
     meta = json.loads((ref/'launch.json').read_bytes())
     receipt_file = args.receipt.resolve()
     receipt = json.loads(receipt_file.read_bytes())
