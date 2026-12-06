@@ -29,12 +29,18 @@ typedef struct gh_actor_motion_bindings {gh_actor_model *model;const uint8_t *re
  /* Resolve the live lender for a player's borrowed sequence, during its callback. */
  const gh_object_view *(*borrowed_sequence_resource)(void *,const struct gh_actor_motion *);
 } gh_actor_motion_bindings;
+/* Host-only evidence of a completed explicit original2A8578 invocation.
+ * No guest fields, control decisions or random draws are represented here. */
+typedef struct {const gh_actor_model *model;const gh_boot_work *work;const uint8_t *resource;
+ size_t resource_bytes,motion_offset,candidate_offset;uint32_t start_frame_bits,blend_frames;
+ uint16_t flags;uint8_t complete,release_previous;} gh_actor_motion_invocation;
 typedef struct gh_actor_motion {gh_actor_motion_bindings b;gh_motion_view motion;size_t sequence_offset;
  gh_motion_cache caches[255];uint32_t stage,frontier,detail;size_t release_index;
  uint16_t flags;uint8_t bound,complete,sequence_valid;
  uint32_t start_frame_bits,blend_frames,step_rate_bits;float step_dt,step_ratio;uint8_t step_stage;
  uint32_t sequence_stage,sequence_index,sequence_rate_bits;float sequence_time,sequence_window;gh_motion_sound_request pending_sound;uint16_t sequence_variations;uint8_t sequence_pending,sequence_source_flags,sequence_costume_override,sequence_effect_gate;
- const gh_title_player_view *sequence_held_weapon;} gh_actor_motion;
+ const gh_title_player_view *sequence_held_weapon;
+ gh_actor_motion_invocation original_call;} gh_actor_motion;
 /* Actual2A8578 initialzero-blend/start0 binding. Secondoffset is RAW a2 candidate, not forcedSEQ:
  * sameMTB3 candidate produces absentSEQ through actual2C7F88; SIZE_MAX isNULL.
  * Includes originaloldSEQ release,

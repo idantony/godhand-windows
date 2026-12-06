@@ -2468,6 +2468,27 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         registered_attack_sequence(s,&short_record);
     const gh_actor_motion *return_motion=s->runtime.motion;
     const gh_object_view *return_resource=&enemy->entry.resource;
+    const gh_actor_motion_invocation *return_call=&return_motion->original_call;
+    /* Matched24DA80 normal completion retains the actual original2A8578
+     * invocation on the bound owner, even after the frame companion clears.
+     * No room/stamp/row list substitutes for its complete parameter contract. */
+    const int registered_reaction_return=s->pending_ai_pc==0x24da80&&s->state1_phase==13&&
+        mode==0x0101&&p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
+        s->runtime.entry==&enemy->entry&&return_motion==&enemy->motion.motion&&
+        registered_motion(&s->runtime)&&return_motion->bound&&return_motion->complete&&
+        return_motion->b.model->motion_owner==return_motion&&return_motion->sequence_valid&&
+        return_resource->file_extent_known&&return_resource->file_extent<=return_resource->size&&
+        return_motion->motion.bytes==return_resource->bytes&&
+        return_motion->motion.size==return_resource->file_extent&&
+        return_motion->b.resource_bytes==return_resource->file_extent&&
+        return_call->complete&&return_call->model==return_motion->b.model&&return_call->work==work&&
+        return_call->resource==return_resource->bytes&&return_call->resource_bytes==return_resource->file_extent&&
+        return_call->motion_offset==return_motion->motion.offset&&
+        return_call->candidate_offset==return_motion->sequence_offset&&
+        !return_call->start_frame_bits&&!return_motion->start_frame_bits&&
+        return_call->blend_frames==2&&return_motion->blend_frames==2&&
+        return_call->flags==return_motion->flags&&return_call->flags==(p[0x17c3]?2u:0u)&&
+        return_call->release_previous;
     const int registered_hold_return=s->pending_ai_pc==0x236190&&mode==0x4d00&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&registered_motion(&s->runtime)&&
         gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
@@ -2501,7 +2522,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
         !r101_em27_run_tail&&
-        !r101_em27_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_chase_return&&
+        !r101_em27_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_chase_return&&!registered_reaction_return&&
         !(s->pending_ai_pc==0x23c620&&mode==0x6c00&&p[0x2f6]==1&&
           registered_unarmed16_owner(s,p)&&p[0x1864]<=1)&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
@@ -14380,7 +14401,8 @@ rear_reaction:
             const uint8_t *row=owner->resource.bytes+s->reaction_resource_offset;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(row),word(row+4),0,2,p[0x17c3]?2:0,
-                !r104&&!r200&&dependency!=0x227&&dependency!=0x20f&&!r103_arena_em00(owner));
+                /* Matched24DA80 and ELF24E020 pass rawt1=0: originalC1. */
+                triangle||(!r104&&!r200&&dependency!=0x227&&dependency!=0x20f&&!r103_arena_em00(owner)));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

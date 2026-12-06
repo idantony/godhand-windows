@@ -111,15 +111,29 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  gh_game_effects*effects=calloc(1,sizeof(*effects));uint8_t*a=calloc(1,0x100180),*b=calloc(1,0x26060);C(a&&b&&effects&&!gh_game_effects_initialize_00305a68(effects,a,0x100180,b,0x26060,core,cn,&room));bridge observer={.effects={.effects=effects,.esp=a,.esp_bytes=0x100180,.emitters=b,.emitter_bytes=0x26060}};gh_motion_ik_globals globals={0};C(!gh_motion_ik_globals_from_elf(&globals,elf,en));gh_actor_motion current={0};gh_actor_motion_bindings bindings={.model=&model,.resource=data,.resource_bytes=n,.work=&work,.effect=release_effect,.context=&observer,.ik_globals=&globals};size_t motion=rd(data+0x28),seq=rd(data+0x2c);
  C(!gh_actor_motion_begin_002a8578(&current,&bindings,motion,motion,0)&&current.complete&&!current.sequence_valid&&observer.completed==1); /* cold570kind0 realcold306200 scan */
  gh_actor_motion_call call={0};C(!gh_actor_motion_call_open_002a8578(&call,&current,&bindings,motion,seq,0));C(!gh_actor_motion_call_step_002a8578(&call)&&call.complete&&current.complete&&current.sequence_valid&&current.sequence_offset==seq);
+ C(current.original_call.complete&&current.original_call.release_previous&&
+   current.original_call.model==&model&&current.original_call.resource==data&&
+   current.original_call.motion_offset==motion&&current.original_call.candidate_offset==seq);
  wr(raw+0x430,0x40e00000);C(!gh_actor_motion_call_step_002a8578(&call)&&rd(raw+0x430)==0x40e00000); /* retryofcompletedcall, notnewinvocation */
  C(!gh_actor_motion_call_open_002a8578(&call,&current,&bindings,motion,seq,0));C(!gh_actor_motion_call_step_002a8578(&call)&&!rd(raw+0x430)); /* identicalNEWcall resetsframe */
  /* ExplicitmodifiedSEQ release-list fixture insidealreadyloadedprivateDAT.
   * SourceISO untouched; one-1 skip, thenkind42(mode2), scalar570kind53(mode0). */
  uint8_t saved[56];memcpy(saved,data+seq,56);data[seq+0x14]=0x20;data[seq+0x15]=0;data[seq+0x16]=2;data[seq+0x17]=0;wr(data+seq+0x20,UINT32_MAX);wr(data+seq+0x2c,42);data[seq+0x36]=2;raw[0x570]=53;raw[0x571]=0;wr(raw+0x574,0);observer.block42=observer.block53=1;unsigned completed=observer.completed;
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,&current,&bindings,motion,motion,0,10,0,1));C(gh_actor_motion_call_step_002a8578(&call)==GH_ACTOR_MOTION_UNSUPPORTED&&call.frontier==0x306200&&call.index==1&&current.complete&&current.sequence_valid&&observer.completed==completed&&raw[0x570]==53);
+ C(!current.original_call.complete);
  C(gh_actor_motion_call_open_002a8578(&call,&current,&bindings,motion,motion,0)==GH_ACTOR_MOTION_BUSY);wr(data+seq+0x2c,99);
  C(gh_actor_motion_call_step_002a8578(&call)==GH_ACTOR_MOTION_UNSUPPORTED&&call.stage==1&&call.pending_kind==53&&current.sequence_valid&&observer.completed==completed+1&&observer.kinds[completed]==42&&observer.modes[completed]==2);
+ C(!current.original_call.complete);
  raw[0x570]=88;wr(raw+0x574,2);C(!gh_actor_motion_call_step_002a8578(&call)&&call.complete&&current.complete&&!current.sequence_valid&&observer.completed==completed+2&&observer.kinds[completed+1]==53&&observer.modes[completed+1]==0&&raw[0x570]==255&&raw[0x571]==255&&rd(raw+0x574)==2);
+ C(current.original_call.complete&&current.original_call.release_previous);
  for(unsigned retry=0;retry<8;retry++){C(!gh_actor_motion_call_step_002a8578(&call));C(observer.completed==completed+2);}
  C(current.b.model==&model&&current.b.resource==data&&current.motion.offset==motion);memcpy(data+seq,saved,56);
+ /* A direct constructor rebind, including the same-shaped pair, cannot
+  * borrow evidence from the previous completed explicit invocation. */
+ current.bound=0;current.complete=0;current.stage=0;
+ C(!gh_actor_motion_begin_002a8578(&current,&bindings,motion,motion,0)&&
+   current.complete&&!current.original_call.complete);
+ C(!gh_actor_motion_call_open_parameters_002a8578(&call,&current,&bindings,motion,motion,0,0,0,0)&&
+   !gh_actor_motion_call_step_002a8578(&call)&&current.original_call.complete&&
+   !current.original_call.release_previous);
  C(!gh_actor_model_release(&model)&&!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));free(effects);free(a);free(b);free(r);free(data);free(core);free(elf);puts("PASS SAME motion owner explicitnewcall vsretry, realR100/core cold306200 provider, oldSEQ/570 orderedrelease, injectedunavailableprefix retainsoriginalarguments/oldowner, actualrebind/IKcomplete; positiveSEQlist isexplicitfixture");return 0;}

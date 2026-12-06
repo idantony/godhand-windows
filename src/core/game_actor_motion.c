@@ -560,6 +560,7 @@ static gh_actor_motion_status begin_motion(gh_actor_motion*s,const gh_actor_moti
  if(s->bound&&s->b.ik_globals&&b->ik_globals!=s->b.ik_globals)return GH_ACTOR_MOTION_BUSY;
  s->frontier=0;s->detail=0;
  if(!s->bound){
+  s->original_call=(gh_actor_motion_invocation){0};
   if(!direct_initial){
    if(rd(p+0x428)||rd(p+0x42c))return fail(s,0x2a84a8,0x42c);
    if(!isfinite(scalar(p+0x5a8))||scalar(p+0x5a8)<=0)return fail(s,0x157568,0x5a8);

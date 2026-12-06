@@ -17,7 +17,8 @@ gh_actor_motion_status gh_actor_motion_call_open_parameters_002a8578(gh_actor_mo
  gh_motion_view view;if(gh_motion_open_mtb3(b->resource,b->resource_bytes,motion,&view)|| (candidate!=SIZE_MAX&&!span(b->resource_bytes,candidate,4)))return GH_ACTOR_MOTION_BOUNDS;
  float start;memcpy(&start,&start_frame_bits,4);
  if(start_frame_bits&&start>(float)(view.frames-1))return fail(s,0x157568,GH_ACTOR_MOTION_UNSUPPORTED);
- *s=(gh_actor_motion_call){.current=current,.next=*b,.motion_offset=motion,.candidate_offset=candidate,.flags=flags,.active=1,.start_frame_bits=start_frame_bits,.blend_frames=blend_frames,.release_previous=(uint8_t)release_previous};return GH_ACTOR_MOTION_OK;
+ *s=(gh_actor_motion_call){.current=current,.next=*b,.motion_offset=motion,.candidate_offset=candidate,.flags=flags,.active=1,.start_frame_bits=start_frame_bits,.blend_frames=blend_frames,.release_previous=(uint8_t)release_previous};
+ current->original_call=(gh_actor_motion_invocation){0};return GH_ACTOR_MOTION_OK;
 }
 static gh_actor_motion_status invoke(gh_actor_motion_call*s,int32_t kind,uint32_t mode){
  gh_actor_motion*m=s->current;if(!s->pending){s->pending_kind=kind;s->pending_mode=mode;s->pending=1;}
@@ -51,6 +52,7 @@ gh_actor_motion_status gh_actor_motion_call_open_release_002a84a8(gh_actor_motio
   return GH_ACTOR_MOTION_BUSY;
  *s=(gh_actor_motion_call){.current=m,.next={.effect=effect,.context=context},
      .motion_offset=SIZE_MAX,.active=1,.release_previous=1};
+ m->original_call=(gh_actor_motion_invocation){0};
  return GH_ACTOR_MOTION_OK;
 }
 
@@ -82,6 +84,12 @@ gh_actor_motion_status gh_actor_motion_call_step_002a8578(gh_actor_motion_call*s
   m->bound=0;m->complete=0;m->stage=1;m->frontier=0;m->detail=0;m->release_index=0;m->sequence_valid=0;m->step_stage=0;m->sequence_stage=0;m->sequence_pending=0;memset(m->caches,0,sizeof(m->caches));s->stage=3;
  }
  gh_actor_motion_status e=gh_actor_motion_begin_parameters_002a8578(m,&s->next,s->motion_offset,s->candidate_offset,s->start_frame_bits,s->blend_frames,s->flags);if(e){s->frontier=m->frontier;return e;}
+ if(m->bound&&m->complete)m->original_call=(gh_actor_motion_invocation){
+  .model=s->next.model,.work=s->next.work,.resource=s->next.resource,
+  .resource_bytes=s->next.resource_bytes,.motion_offset=s->motion_offset,
+  .candidate_offset=s->candidate_offset,.start_frame_bits=s->start_frame_bits,
+  .blend_frames=s->blend_frames,.flags=s->flags,.complete=1,
+  .release_previous=s->release_previous};
  s->complete=1;s->frontier=0;return GH_ACTOR_MOTION_OK;
 }
 

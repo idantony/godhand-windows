@@ -363,35 +363,49 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  /* Actual registered row144 attack end: the measured pending1/heat1
   * enters the existing6C branch without consuming another MT word. */
  gh_actor_motion *short_motion=&candidate->motion.motion;
- for(unsigned attack_row=0;attack_row<5;++attack_row){
- const unsigned original_row=attack_row==4?0xb8:attack_row==3?0x150:attack_row==2?0x518:attack_row?0x1ac:0x144;
- const uint32_t return_state=attack_row==4?0x01010700:attack_row==2?0x00014d00:0x00011500;
+ for(unsigned attack_row=0;attack_row<7;++attack_row){
+ const int reaction=attack_row>=5;
+ const unsigned original_row=reaction?(attack_row==5?0x2e0:0x2e8):attack_row==4?0xb8:attack_row==3?0x150:attack_row==2?0x518:attack_row?0x1ac:0x144;
+ const uint32_t return_state=reaction?0x00010101:attack_row==4?0x01010700:attack_row==2?0x00014d00:0x00011500;
  put(a+0x2f4,return_state);a[0x17c3]=0;put(a+0x6ec,0);
  gh_actor_motion_call short_open={0};
  C(!gh_actor_motion_call_open_parameters_002a8578(&short_open,short_motion,&short_motion->b,
-   word(candidate->entry.resource.bytes+original_row),word(candidate->entry.resource.bytes+original_row+4),0,0,0,0));
+   word(candidate->entry.resource.bytes+original_row),word(candidate->entry.resource.bytes+original_row+4),0,reaction?2:0,0,reaction));
  gh_actor_motion_status opened=gh_actor_motion_call_step_002a8578(&short_open);
  if(opened||!short_open.complete)fprintf(stderr,"ATTACK_RETURN_BIND row%X status%u pc%08X stage%u motion_pc%08X\n",
    original_row,(unsigned)opened,short_open.frontier,short_open.stage,short_motion->frontier);
  C(!opened&&short_open.complete);
  candidate->entry.b.save.bytes[0x1c]=candidate->entry.b.save.bytes[0x1d]=0;
- for(unsigned trial=0;trial<(attack_row==2?6u:5u);trial++){
-  put(a+0x2f4,return_state);a[0x1864]=trial==1?2:trial==5?0:1;put(a+0x738,0);
+ const gh_actor_motion_invocation original_call=short_motion->original_call;
+ for(unsigned trial=0;trial<(reaction?9u:attack_row==2?6u:5u);trial++){
+  put(a+0x2f4,return_state);a[0x1864]=trial==1?2:trial==5||trial==8?0:1;put(a+0x738,0);
   put(a+0x16c0,0);put(a+0x1734,0);put(a+0x16ec,0);put(a+0x760,0x3db2ba00);
+  if(reaction)put(a+0x17cc,0);
   put(a+0x16d0,0x04200002);put(a+0x1704,0);put(player.view.bytes+0x2f4,0x00010101);
   const size_t seq=short_motion->sequence_offset;const uint8_t app=candidate->entry.request.appearance;
   const uint8_t *resource=candidate->entry.initialize.model.resource;
   if(trial==2)short_motion->sequence_offset+=4;
-  if(trial==3)candidate->entry.request.appearance++;
-  if(trial==4)candidate->entry.initialize.model.resource++;
+  if(trial==3){if(reaction)candidate->entry.published=0;else candidate->entry.request.appearance++;}
+  if(trial==4&&!reaction)candidate->entry.initialize.model.resource++;
   gh_game_mt rng=init->random;
-  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=attack_row==4?0x213ea8:attack_row==2?0x236190:0x21a538,
+  move=(gh_enemy202_move){.stage=reaction?8:10,.pending_ai_pc=reaction?0x24da80:attack_row==4?0x213ea8:attack_row==2?0x236190:0x21a538,
     .substate67_stage=attack_row==4?207:attack_row==2?238:166,.state71_exit=1};
+  if(reaction){
+   move.state1_phase=13; /* The real per-frame invocation companion is cleared. */
+   short_motion->original_call=original_call;
+   if(trial==4)short_motion->original_call.resource++;
+   if(trial==5)short_motion->original_call.release_previous=0;
+   if(trial==6)short_motion->original_call.blend_frames=3;
+   if(trial==7)short_motion->original_call.complete=0;
+  }
   status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
-  if(trial&&trial!=5)C(status&&word(a+0x2f4)==return_state);
+  if(reaction&&trial==8)C(move.frontier!=0x2705d8&&
+      (!word(a+0x2f4)||word(a+0x2f4)==0x800u)&&!a[0x1864]);
+  else if(trial&&!(attack_row==2&&trial==5))C(status&&word(a+0x2f4)==return_state);
   else C(move.frontier!=0x2705d8&&word(a+0x2f4)==(trial==5?0u:0x00006c00u)&&!a[0x1864]);
   C(!memcmp(&rng,&init->random,sizeof(rng)));
   short_motion->sequence_offset=seq;candidate->entry.request.appearance=app;
+  if(reaction){candidate->entry.published=1;short_motion->original_call=original_call;}
   candidate->entry.initialize.model.resource=resource;
  }
  printf("PASS registered R101 row%X attack-return pending1 to6C/no extra MT; pending2/SEQ/factory/resource rejected\n",original_row);
