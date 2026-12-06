@@ -1150,10 +1150,12 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
        (h(root->bytes+0x640)==0x1e||h(root->bytes+0x640)==0x26)&&
        h(root->bytes+0x2f4)==0x6c00&&root->bytes[0x2f6]==1&&!root->bytes[0x2f7];
    int32_t registered_bank=-1;
-   const int registered_6c=v->part_index==-1&&w(root->bytes+0x2f4)==0x00016c00u&&
+   const uint32_t recovery_state=w(root->bytes+0x2f4);
+   const int registered_recovery=v->part_index==-1&&
+      (recovery_state==0x00016c00u||(program!=0x10&&recovery_state==0x00016b00u))&&
       gh_enemy_entry_model_is_registered(v->model)&&v->model->enemy_entry->b.banks&&
       !gh_enemy_se_resolve_002cb418(v->model->enemy_entry->b.banks,0x227,&registered_bank)&&registered_bank==bank;
-   if(!registered_6c&&!r105_em27_voice_source(v)&&!r102&&!r101&&!r101_wave4)return 0;
+   if(!registered_recovery&&!r105_em27_voice_source(v)&&!r102&&!r101&&!r101_wave4)return 0;
   }else if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203)return 0;
   if(program==0x10&&dependency!=0x227){
    if(root->size<0x642||!v->model->work||v->part_index!=-1)return 0;
