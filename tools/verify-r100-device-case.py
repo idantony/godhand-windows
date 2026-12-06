@@ -111,9 +111,12 @@ def verify(reference, device):
         for path in (device / name, device / (name + '.world.rgba')):
             require(path.stat().st_size == 512 * 448 * 4, 'incomplete RGBA readback')
             files[path.name] = cpu.digest(path)
+    last_player_sample = actual[max(actual)]
     return dict(status='verified-device-replay', build=launch['source_commit'], comparison=comparison,
                 sound_exit_waits=audio,
-                route=launch['route'], last_player_hp=actual[max(actual)]['hp'][0], adapter=adapters,
+                route=launch['route'], last_player_hp=last_player_sample['hp'][0],
+                last_player_sample={key: last_player_sample[key] for key in ('move', 'tick', 'scene', 'hp')},
+                adapter=adapters,
                 terminal={k: term[k] for k in ('ticks', 'room', 'frontier', 'scene_frames_presented',
                           'movie_frames_presented', 'world_packets_submitted', *graphics_errors)},
                 captured_presentations=presented, capture_basename=capture.stem, capture_files=files)
