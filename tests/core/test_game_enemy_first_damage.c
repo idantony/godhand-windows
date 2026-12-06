@@ -4857,6 +4857,71 @@ static gh_actor_motion_status pause_em03_reaction(void *opaque,const gh_motion_s
 
 /* Reuse a real registered EM03 and its published PL00 Take in other rooms.
  * The actual R101 EMS owner is independently exercised by the CPU replay. */
+static int check_registered_default_standing(gh_enemy_actor *enemy,gh_game_title_player *player,
+ const uint8_t *elf,size_t elf_size,const gh_scene_nearcheck *navigation,
+ const gh_object_opacity_environment *opacity)
+{
+ uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
+ gh_actor_model *model=&enemy->entry.initialize.model.model;
+ gh_game_init_state *init=enemy->entry.b.init;
+ const gh_enemy_request request=enemy->entry.request;
+ const gh_object_view resource=enemy->entry.resource;
+ const gh_actor_motion motion=enemy->motion.motion;
+ const gh_game_mt rng=init->random;const int16_t room=enemy->entry.b.work->room;
+ uint8_t *saved=malloc(enemy->entry.object.view.size),*saved_player=malloc(player->view.size);
+ uint8_t *parts=malloc(model->part_count*0x220);
+ CHECK(saved&&saved_player&&parts&&request.dependency_kind==0x203);
+ memcpy(saved,e,enemy->entry.object.view.size);memcpy(saved_player,p,player->view.size);
+ for(unsigned j=0;j<model->part_count;++j)memcpy(parts+j*0x220,model->parts[j].bytes,0x220);
+ gh_actor_model *identity=model->native_identity;
+ const void *boot=enemy->entry.b.boot_elf;const size_t boot_bytes=enemy->entry.b.boot_elf_bytes;
+ enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
+ for(unsigned test=0;test<7;++test){
+  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+  for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
+  enemy->entry.request=request;enemy->entry.resource=resource;enemy->motion.motion=motion;
+  model->native_identity=identity;enemy->entry.b.work->room=test==1?0x105:0x101;
+  memcpy(e+0x2f4,&(uint32_t){0x0101},4);memcpy(e+0x54a,&(uint16_t){56},2);
+  memcpy(e+0x17b4,&(uint32_t){6},4);memset(e+0x17cc,0,4);memset(e+0x6e4,0,12);
+  memset(e+0x104,0,4);memcpy(enemy->entry.object.view.alias_f0,(float[3]){0,0,0},12);
+  memcpy(player->view.alias_f0,(float[3]){0,0,1},12);
+  e[0x17b9]=0;e[0x17ba]=e[0x17bb]=e[0x17bc]=e[0x17bd]=1;e[0x17c3]=0;
+  if(test==2)model->native_identity=NULL;
+  if(test==3)enemy->entry.request.dependency_flags=1;
+  if(test==4)enemy->entry.resource.file_extent_known=0;
+  if(test==5)e[0x17bc]=2;
+  if(test==6)memcpy(e+0x6ec,&(uint32_t){1},4);
+  gh_game_mt_seed_0030f2b0(&init->random,123);const gh_game_mt before=init->random;
+  em03_reaction_pause pause={model,&enemy->entry.object.view,0};
+  enemy->motion.motion.b.sound=pause_em03_reaction;enemy->motion.motion.b.sound_context=&pause;
+  gh_enemy202_move move={.stage=8,.dispatch_pc=0x24c0f0};
+  CHECK(!gh_enemy202_move_bind_navigation(&move,navigation)&&!gh_enemy202_move_bind_opacity(&move,opacity));
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+  if(test>=2){CHECK(status&&move.frontier==0x24c0f0&&!pause.count&&
+    !memcmp(&before,&init->random,sizeof(before)));continue;}
+  CHECK(status&&move.frontier==0x2cba48&&move.state1_phase==8&&pause.count==1&&
+    (move.reaction_resource_offset==0x784||move.reaction_resource_offset==0x78c));
+  const gh_game_mt paused=init->random;
+  CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
+    move.frontier==0x2cba48&&!memcmp(&paused,&init->random,sizeof(paused)));
+  status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+  fprintf(stderr,"canonical standing test%u status%d pc%08X phase%u state%08X flags%04X MT%u\n",
+    test,status,move.frontier,move.state1_phase,word(e+0x2f4),death_half(e+0x434),init->random.index);
+  CHECK(!status&&
+    !move.frontier&&e[0x2f6]==1&&!death_half(e+0x434));
+  gh_game_mt expected=before;uint32_t draw;
+  for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(death_half(e+0x54a)==56);
+ }
+ memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+ for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
+ enemy->entry.request=request;enemy->entry.resource=resource;enemy->motion.motion=motion;
+ model->native_identity=identity;enemy->entry.b.work->room=room;init->random=rng;
+ enemy->entry.b.boot_elf=boot;enemy->entry.b.boot_elf_bytes=boot_bytes;
+ free(parts);free(saved);free(saved_player);return 0;
+}
+
 static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_player *player,
  const uint8_t *elf,size_t elf_size,const gh_scene_nearcheck *navigation,
  const gh_object_opacity_environment *opacity)
@@ -7158,6 +7223,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             CHECK(!gh_hitarea_frame_resume_bound_001fdfd8(init,work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&frontier));
             CHECK(!gh_hitarea_object_last_hit_actor(death_body,&source)&&source==&player.view&&
                 death_body->bytes[0x46]==7&&word(death_body->bytes+0x4c)==3);
+            CHECK(!check_registered_default_standing(near,&player,elf,elf_size,navigation,&opacity));
             CHECK(!check_registered_em03_square(near,&player,elf,elf_size,navigation,&opacity));
             CHECK(!check_opening_square_counter(near,&player,tail.give_objects,&ledger,&lb,elf,elf_size));
             CHECK(!check_om307_counter_contact(disc,room_bundle,room,b,near,&player,tail.give_objects,&ledger,&lb,elf,elf_size,first->enemy202));
