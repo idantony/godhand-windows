@@ -27,7 +27,8 @@ struct voice {
  const uint8_t *sequence_resource;
  const uint8_t *counter_resource;
  size_t counter_resource_bytes;
- uint8_t registered_core_counter;
+ uint8_t registered_core_counter,sequence_default_knockdown;
+ size_t default_knockdown_resource_bytes;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
@@ -2558,6 +2559,21 @@ static int r102_ticket_spawn_profile(const struct voice *v,const uint8_t *p)
     w(p+40)==0xffff&&!w(p+44);
 }
 
+/* A queued default253DE8 cue retains the same registered MD/resource owner.
+ * Actor AI/HP can change while PCM is deferred; neither selects this sample. */
+static int default_knockdown_resource(const gh_actor_model *model,const uint8_t *data,size_t bytes)
+{
+ if(!gh_enemy_entry_model_is_default_counter(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const unsigned dep=entry->request.dependency_kind;
+ if((dep!=0x200&&dep!=0x203)||entry->request.dependency_flags||
+    data!=entry->resource.bytes||bytes!=entry->resource.file_extent||
+    !entry->resource.file_extent_known||bytes>entry->resource.size)return 0;
+ gh_bundle_entry md;
+ return !gh_enemy_bundle_find(data,bytes,"MD",dep==0x203?1:0,&md)&&
+    md.bytes==model->script.bytes&&md.size==model->script.size;
+}
+
 /* CORE B4 is the attached impact of the original knockdown motions. */
 static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
@@ -2599,7 +2615,10 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
   const int stamp8_death=dep==0x200&&stamp==8&&v->model->work&&v->model->work->room==0x100&&
       h(root->bytes+0x2f4)==0x0701&&!h(root->bytes+0x54a);
   const uint8_t *em0a=r102_em0a_voice_actor(v);
-  const int sequence_landing=v->sequence_landing_impact&&gh_enemy_entry_model_is_registered(v->model)&&
+  const int default_fall=v->sequence_default_knockdown&&
+     default_knockdown_resource(v->model,v->sequence_resource,v->default_knockdown_resource_bytes);
+  if(v->sequence_default_knockdown&&!default_fall)return 0;
+  const int sequence_landing=(v->sequence_landing_impact||default_fall)&&gh_enemy_entry_model_is_registered(v->model)&&
      v->model->enemy_entry->resource.bytes==v->sequence_resource;
   const int gate_blowaway=em0a&&
      ((h(em0a+0x2f4)==0x0801&&em0a[0x2f6]==3&&em0a[0x2f7]==2)||
@@ -4929,6 +4948,25 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    if(!origin->source_bank&&!origin->source_flags&&!origin->variations&&
       origin->source_program==program&&(program==0x8d||program==0x8e))
     v->sequence_core_turn=1;
+   /* Original EM02 default5E0/5E8 authors one fixed CORE B4 at frame13.
+    * Preserve the actual SEQ request, not a copied/direct caller claim. */
+   if(program==0xb4&&origin->source_program==program&&!origin->source_bank&&
+      !origin->source_flags&&!origin->variations&&!origin->record_index&&
+      default_knockdown_resource(model,origin->resource,origin->resource_bytes)){
+    const gh_actor_motion *fall=model->motion_owner;
+    if(fall&&fall->b.model==model&&fall->b.work==model->work&&fall->bound&&fall->complete&&
+       fall->sequence_valid&&fall->motion.bytes==origin->resource&&
+       fall->motion.size==origin->resource_bytes&&fall->b.resource==origin->resource&&
+       fall->b.resource_bytes==origin->resource_bytes&&fall->sequence_offset==origin->sequence_offset&&
+       !fall->flags&&!fall->start_frame_bits&&fall->blend_frames==5&&
+       origin->resource_bytes>=0x5f0&&h(fall->pending_sound.sequence_record)==13){
+     for(size_t row=0x5e0;row<=0x5e8;row+=8)
+      if(fall->motion.offset==w(origin->resource+row)&&origin->sequence_offset==w(origin->resource+row+4)){
+       v->sequence_default_knockdown=1;v->sequence_resource=origin->resource;
+       v->default_knockdown_resource_bytes=origin->resource_bytes;
+      }
+    }
+   }
    /* Retain the bound landing sequence across duplicate checks and deferred PCM. */
    if(program==0xb4&&origin->source_program==program&&!origin->source_bank&&
       !origin->source_flags&&!origin->variations&&
@@ -5141,15 +5179,18 @@ static gh_voice_status request_attached_origin(gh_se_voice_engine *s,const void 
      flags,delay,probe,probe_context,random,random_context,handle,origin,resolved_origin,&disposition);
  if(fesetenv(&env))return GH_VOICE_PLATFORM;
  /* This opt-in request receipt reports preparation, separately from playback. */
- if(!bank&&program==0x7c){
+ {
   const int saved_errno=errno;
-  const char *trace=getenv("GODHAND_TRACE_CORE7C");
-  if(trace&&!strcmp(trace,"1")){
+  const char *trace=getenv("GODHAND_TRACE_ATTACHED_SOUND");
+  const int shared_trace=trace&&!strcmp(trace,"1");
+  if(!shared_trace&&!bank&&program==0x7c)trace=getenv("GODHAND_TRACE_CORE7C");
+  if(shared_trace||(!bank&&program==0x7c&&trace&&!strcmp(trace,"1"))){
    const struct voice *v=NULL;
    for(unsigned i=0;*handle&&i<64;++i)
     if(s->voices[i].used&&s->voices[i].info.original_handle==*handle){v=s->voices+i;break;}
    gh_frontier_json out={0};
-   gh_frontier_append(&out,"NATIVE_CORE7C_REQUEST {\"returned_handle\":%u,\"status\":%u,\"frontier\":%u,\"disposition\":\"%s\",\"part\":%d,\"sequence_origin\":%u,\"resolved_origin\":%u,\"pcm_frames\":%zu,\"native_voice\":%u,\"pending\":%u,\"actor\":",
+   gh_frontier_append(&out,"%s {\"requested_bank\":%d,\"requested_program\":%d,\"returned_handle\":%u,\"status\":%u,\"frontier\":%u,\"disposition\":\"%s\",\"part\":%d,\"sequence_origin\":%u,\"resolved_origin\":%u,\"pcm_frames\":%zu,\"native_voice\":%u,\"pending\":%u,\"actor\":",
+       shared_trace?"NATIVE_ATTACHED_SOUND_REQUEST":"NATIVE_CORE7C_REQUEST",bank,program,
        *handle,(unsigned)status,s->frontier,disposition,part,(unsigned)(origin!=NULL),
        (unsigned)resolved_origin,v?v->pcm.frames:0,v?v->info.native_voice:0,v?v->info.pending:0);
    gh_frontier_actor(&out,model?&model->root:NULL,0,0,1);
@@ -5601,6 +5642,9 @@ static gh_voice_status update_live_mono_gain(gh_se_voice_engine *s,struct voice 
 
 static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
 {
+ if(v->sequence_default_knockdown&&v->info.pending&&
+    !default_knockdown_resource(v->model,v->sequence_resource,v->default_knockdown_resource_bytes))
+  return unsupported(s,0x2ce588);
  if(v->ts_environment)return spatial_update(s,v,v->ts_environment);
  if(!v->source_owner)return GH_VOICE_OK;
  gh_voice_status status;
