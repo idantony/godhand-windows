@@ -17342,6 +17342,34 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
     return advance_state0_tail(s,p);
 }
 
+/* 25E600 dispatches by the original state byte for these registered default
+ * resources, including authored200 promoted to runtime227. The completed
+ * native invocation authenticates entry; later original phases retain the
+ * same registered MD owner after releasing the previous motion. */
+static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!s->enemy||!registered_motion(&s->runtime)||!p||positive_hp(p)||p[0x2f7])return 0;
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_model *model=&entry->initialize.model.model;
+    const gh_actor_motion *motion=s->runtime.motion;
+    const gh_object_view *resource=&entry->resource;
+    const unsigned dep=entry->request.dependency_kind;
+    unsigned occurrence;
+    gh_bundle_entry md;
+    if(entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion||model->root.bytes!=p||
+       entry->request.object_kind!=0x202||dep<0x200||dep>0x203||
+       (entry->request.dependency_flags&~1u)||p[0x1650]!=entry->request.appearance||
+       resource->kind!=0x202||!resource->file_extent_known||resource->file_extent<0x5f0||
+       resource->file_extent>resource->size||motion->b.resource_bytes!=resource->file_extent||
+       gh_enemy_model_occurrence_002ddea0(0x202,dep,&occurrence)||
+       entry->initialize.model.occurrence!=occurrence||
+       gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",occurrence,&md)||
+       model->script.bytes!=md.bytes||model->script.size!=md.size)return 0;
+    if(p[0x2f6])return 1;
+    const gh_actor_motion_invocation *call=&motion->original_call;
+    return completed_registered_motion_call(s,call->start_frame_bits,call->blend_frames,call->flags);
+}
+
 static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -17357,7 +17385,8 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
     const int grenade=r101_arena_em0f(enemy)&&word(p+0x17b4)==50;
     const int em03=gh_enemy203_is_r104_entry(&entry->request,work->room)&&word(p+0x17b4)==80;
     const int r200_stamp0=r200_shockwave_recoil_actor(entry,p)&&!half(p+0x640);
-    const int west=(r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80)||
+    const int west=registered_default_death_owner(s,p)||
+        (r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80)||
         gh_actor_motion_bound_em00_death(motion);
     /* Actual 25ED00 default dependency203 keeps276468's mirror bit and
      * selects the original 370/378 or380/388 pair with one irand. */
@@ -17614,6 +17643,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int r200=r200_shockwave_recoil_actor(entry,p)&&!stamp&&
             !positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
         if(!opening&&!r102&&!arena&&!west&&!r104&&!side&&!grenade&&!wave4&&!r200&&
+           !registered_default_death_owner(s,p)&&
            !gh_actor_motion_bound_em00_death(motion)&&!(devil&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7]))
             return stop(s,0x25e600,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x6e4)||word(p+0x6e8))return stop(s,0x26a938,GH_ACTOR_MOTION_UNSUPPORTED);
