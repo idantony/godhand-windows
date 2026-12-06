@@ -3229,6 +3229,26 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const uint32_t dependency = word(p + 0x564);
     const int manager_active = (int32_t)word(init->enemies + 0x514) > 0;
     const int heat_wave=r100_heat_wave_impact(call,entry,body,enemy,player);
+    const gh_title_player_view *exhausted_source=NULL;
+    gh_title_player_view *exhausted_owner=NULL;
+    const gh_actor_model *exhausted_model=enemy?&enemy->entry.initialize.model.model:NULL;
+    const gh_object_view *exhausted_resource=enemy?&enemy->entry.resource:NULL;
+    /* 271CF8 unamplified ->271DA8 Heat/12C748 false ->271E18 costume.
+     * The registered exhaustion caller uses this existing ordinary impact,
+     * not R100's CORE heat-wave lane. */
+    const int exhausted_heat=enemy&&call->effect==0x2a&&body->size>=0x64&&
+        !manager_active&&!(half(p+0x3ac)&0x100u)&&!word(player->bytes+0x5fc)&&
+        word(p+0x2f4)==0x0101u&&word(p+0x17b4)==5&&
+        half(body->bytes+0x46)==0x2a&&word(body->bytes+0x4c)==5&&
+        !word(body->bytes+0x40)&&half(body->bytes+0x44)==10&&word(body->bytes+0x60)==3&&
+        !gh_hitarea_object_actor(body,&exhausted_owner)&&exhausted_owner==actor&&
+        !gh_hitarea_object_last_hit_actor(body,&exhausted_source)&&exhausted_source==player&&
+        r103_heat_exhaustion_contact(enemy,player,0x2a,5)&&
+        gh_enemy_entry_model_is_registered(exhausted_model)&&
+        enemy->motion.motion.b.model==exhausted_model&&exhausted_resource->file_extent_known&&
+        exhausted_resource->file_extent<=exhausted_resource->size&&
+        enemy->motion.motion.b.resource==exhausted_resource->bytes&&
+        enemy->motion.motion.b.resource_bytes==exhausted_resource->file_extent;
     const int devil=!enemy&&dependency==0x220&&half(p+0x2fe)==0x220&&
         half(p+0x640)==0xff&&(call->effect==0x12||call->effect==0x2e||heat_wave)&&
         entry->b.work&&entry->b.work->room==0x100;
@@ -3271,7 +3291,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
                                       (word(p+0x16d4)&0x8000u));
     if(skip_critical&&!armored_devil)
         return stop(frontier, 0x271d7c);
-    if ((!heat_wave&&!devil&&(!enemy||(!thrown_box&&(call->effect==0x2e?!scenery_reaction_enemy(enemy,p):
+    if ((!heat_wave&&!exhausted_heat&&!devil&&(!enemy||(!thrown_box&&(call->effect==0x2e?!scenery_reaction_enemy(enemy,p):
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
             !triangle_take_supported(enemy, p, call->effect) &&
             !room_unarmed_punch(enemy,p,half(body->bytes+0x46))))))||

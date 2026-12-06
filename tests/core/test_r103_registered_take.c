@@ -520,6 +520,17 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
                 !memcmp(&after,&init->random,sizeof(after))&&word(p+0x2f4)==0x00010101u);
         }
         enemy->motion.motion.b=old_binding;model->native_identity=old_identity;
+        memcpy(p+0x2f4,&(uint32_t){0x00000101},4);
+        memcpy(p+0x17b4,&(uint32_t){5},4);
+        call=(gh_enemy202_hit_call){.phase=9,.effect=0x2a};pc=0;
+        expected=init->random;
+        for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+        CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&!pc&&call.phase==10&&
+            call.impact.bank==0x58&&call.impact.index==0x10&&call.impact.scale==1&&
+            !memcmp(&expected,&init->random,sizeof(expected)));
+        after=init->random;
+        CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&
+            !memcmp(&after,&init->random,sizeof(after)));
     }
     memcpy(p,saved,sizeof(saved));memcpy(body->bytes,saved_body,sizeof(saved_body));
     init->random=saved_random;init->heat[0x10]=saved_heat;
