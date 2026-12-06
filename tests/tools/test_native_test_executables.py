@@ -77,6 +77,13 @@ class ExistingTestExecutable(unittest.TestCase):
   shadow=self.project/'tests/platform/h.h';shadow.parent.mkdir();shadow.write_bytes(b'new earlier header')
   self.assertFalse(self.cache().plan(self.command)['hit'])
 
+ def test_recipe_volatile_macros_never_reuse_or_publish_default(self):
+  self.publish()
+  for macro in ('__DATE__','__TIME__','__TIMESTAMP__'):
+   c=self.cache();p=c.plan([*self.command,'-DNOW='+macro]);self.assertFalse(p['hit'])
+   p['depfile'].write_text('gh-test-output: tests/case.c src/h.h src/nested.inc\n');c.record(p)
+   self.assertFalse(c.pending);self.assertIn('time-dependent compiler recipe',p['reason'])
+
  def test_time_macros_and_changed_inputs_never_publish_receipt(self):
   self.source.write_bytes(b'__DATE__');c=self.cache();p=c.plan(self.command);self.target.write_bytes(b'new')
   p['depfile'].write_text('gh-test-output: tests/case.c\n');c.record(p);self.assertFalse(c.pending)
@@ -122,6 +129,16 @@ class ExistingTestExecutable(unittest.TestCase):
   for _ in range(2):
    run=subprocess.run([str(self.target)],capture_output=True,text=True,timeout=10)
    self.assertEqual(run.returncode,0,run.stderr);self.assertIn('PASS 7',run.stdout)
+
+  self.source.write_bytes(b'#include <stdio.h>\nint main(void){puts(NOW);return 0;}\n')
+  hashes['tests/case.c']=hashlib.sha256(self.source.read_bytes()).hexdigest()
+  for macro in ('__DATE__','__TIME__','__TIMESTAMP__'):
+   volatile=NativeTestExecutables(self.project,self.output,compiler,environment,cache,hashes)
+   recipe=[*cmd,'-Wno-date-time','-DNOW='+macro];vp=volatile.plan(recipe)
+   built=subprocess.run([str(p) for p in volatile.compiler_command(vp,recipe)],cwd=self.project,env=environment,capture_output=True,text=True,timeout=60)
+   self.assertEqual(built.returncode,0,built.stderr);volatile.record(vp)
+   self.assertFalse(volatile.pending);self.assertIn('time-dependent compiler recipe',vp['reason'])
+   self.assertTrue(subprocess.check_output([str(self.target)],text=True).strip())
 
  def test_depfile_escapes_continuations_and_unknown_rules(self):
   self.assertEqual(dependencies(b'gh-test-output: a\\ b.h \\\n c\\:x.inc dollar$$.h\n'),['a b.h','c:x.inc','dollar$.h'])
@@ -217,6 +234,12 @@ class FrozenEquivalentExecutable(unittest.TestCase):
   (root/'src/h.h').write_bytes(b'changed')
   with patch('native_test_executables.toolchain_key',return_value='tool'):
    with self.assertRaises(ValueError):c.finish()
+ def test_recipe_volatile_macros_never_reuse_or_publish_frozen(self):
+  first=self.freeze();second=self.freeze();self.publish(first)
+  for macro in ('__DATE__','__TIME__','__TIMESTAMP__'):
+   c=self.cache(second);p=c.plan([*self.command_for(second),'-DNOW='+macro]);self.assertFalse(p['hit'])
+   p['depfile'].write_text('gh-test-output: tests/case.c src/h.h src/nested.inc\n');c.record(p)
+   self.assertFalse(c.pending);self.assertIn('time-dependent compiler recipe',p['reason'])
  def test_untracked_namespace_forged_tree_and_missing_mapping_reject(self):
   import json
   first=self.freeze();second=self.freeze();self.publish(first)

@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 import tempfile
 import threading
 import subprocess
+import time
 from compiled_objects import toolchain_key
 
 SCHEMA = 1
@@ -73,6 +74,7 @@ class NativeTestExecutables:
         self.hits = self.misses = self.bytes_hashed = 0
         self.frozen_equivalence = frozen_equivalence
         self.snapshots, self.snapshot_names = {}, {}
+        self.snapshot_auth_seconds = self.snapshot_auth_bytes_hashed = self.snapshot_auth_calls = 0
         self.equivalence_error = None
         if frozen_equivalence:
             try:self.authenticate_snapshot(self.project)
@@ -80,6 +82,16 @@ class NativeTestExecutables:
                 self.equivalence_error = 'unverified frozen snapshot: '+str(error)
 
     def authenticate_snapshot(self, root):
+        root=root.resolve()
+        if root in self.snapshots:return self.snapshots[root]
+        started=time.perf_counter();before=self.bytes_hashed
+        self.snapshot_auth_calls+=1
+        try:return self._authenticate_snapshot(root)
+        finally:
+            self.snapshot_auth_seconds+=time.perf_counter()-started
+            self.snapshot_auth_bytes_hashed+=self.bytes_hashed-before
+
+    def _authenticate_snapshot(self, root):
         """Bind exact raw bytes to the recorded immutable Git tree, not a claim alone.
 
         Only the project's existing text/EOL attributes are understood. No Git
@@ -319,6 +331,8 @@ class NativeTestExecutables:
         return extra_roots
 
     def fingerprint(self, plan, dependency_paths, equivalent=False):
+        if any(token in ' '.join(plan['recipe']).encode('utf-8') for token in VOLATILE):
+            raise ValueError('time-dependent compiler recipe')
         paths = sorted(set(self.resolve(p) for p in dependency_paths))
         if plan['source'] not in paths or any(not self.allowed_dependency(p) for p in paths):
             raise ValueError('dependency outside authenticated source/toolchain')
@@ -439,8 +453,11 @@ class NativeTestExecutables:
             plan['reason'] = 'rebuild required next run: '+str(error)
 
     def finish(self, final_sources=None):
+        started=time.perf_counter()
         if toolchain_key(self.compiler,self.environment) != self.toolchain:
             raise ValueError('toolchain changed during build')
+        toolchain_seconds=time.perf_counter()-started
+        checking=time.perf_counter()
         for root,names in self.snapshot_names.items():
             if self.snapshot_namespace(root)!=names:
                 raise ValueError('frozen authored namespace changed during build')
@@ -455,6 +472,7 @@ class NativeTestExecutables:
         for p, expected in self.catalogs.items():
             if self.catalog(p,fresh=True) != expected:
                 raise ValueError('include search changed during build: '+str(p))
+        final_input_seconds=time.perf_counter()-checking
         publication_failures = 0
         for receipt,payload in self.pending:
             temporary = None
@@ -473,5 +491,10 @@ class NativeTestExecutables:
                     except OSError:pass
         return dict(reused=self.hits,rebuilt=self.misses,bytes_hashed=self.bytes_hashed,
                     frozen_equivalence=self.frozen_equivalence,equivalence_error=self.equivalence_error,
+                    snapshot_auth_seconds=round(self.snapshot_auth_seconds,6),
+                    snapshot_auth_calls=self.snapshot_auth_calls,authenticated_snapshots=len(self.snapshots),
+                    snapshot_auth_bytes_hashed=self.snapshot_auth_bytes_hashed,
+                    toolchain_verification_seconds=round(toolchain_seconds,6),
+                    final_input_verification_seconds=round(final_input_seconds,6),
                     publication_failures=publication_failures,
                     storage='receipts only; executable remains in stable native output')
