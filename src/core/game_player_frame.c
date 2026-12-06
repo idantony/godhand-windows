@@ -2145,6 +2145,16 @@ static int em0a_grab_impact_source(const gh_player_frame_bindings *b)
     motion->motion.offset==w(resource->bytes+0xc88)&&motion->sequence_offset==w(resource->bytes+0xc8c);
 }
 
+static int registered_r101_card_grab_attacker(const gh_player_frame_bindings *b,
+ const gh_title_player_view *attacker)
+{
+ gh_enemy_ems_live live={0};
+ return b->enemies&&b->grab_attacker_handle&&
+    !gh_enemy_ems_live_at(b->enemies,b->grab_attacker_handle,&live)&&live.actor&&live.enemy202&&
+    attacker==&live.actor->view&&live.model&&live.model->work==b->work&&
+    live.enemy202->entry.b.init==b->init&&
+    gh_effect_registered_r101_em27_short_owner(live.model,attacker);
+}
 /* Gene's short grab response to original 129718 selector 2. */
 static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
 {
@@ -2160,6 +2170,7 @@ static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
  const int em27=dependency==0x227&&attacker->original_vtable214==0x4479c8&&
     ((b->work->room==0x105&&stamp==2)||(b->work->room==0x101&&(stamp==0x1e||stamp==0x26)&&
       attacker->size>0x1650&&attacker->bytes[0x1650]==6));
+ const int registered_card=registered_r101_card_grab_attacker(b,attacker);
  const int r102_em00=b->work->room==0x102&&dependency==0x200&&
     attacker->size>0x1650&&attacker->original_vtable214==0x4479c8&&
     ((stamp==11&&attacker->bytes[0x1650]==5)||(stamp==3&&attacker->bytes[0x1650]==1)||
@@ -2169,7 +2180,7 @@ static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
     attacker->size>=0x16c8&&attacker->original_vtable214==0x4479c8&&
     w(attacker->bytes+0x214)==0x4479c8&&half(attacker->bytes+0x2fe)==0x202&&
     !attacker->bytes[0x1650]&&!w(attacker->bytes+0x16c4);
- if(!em27&&!r102_em00&&!arena&&!west31&&(b->work->room!=0x100||stamp!=20||dependency!=0x200)){
+ if(!em27&&!registered_card&&!r102_em00&&!arena&&!west31&&(b->work->room!=0x100||stamp!=20||dependency!=0x200)){
   const gh_actor_model *owner=gh_enemy_ems_unarmed_em00_take_model(b->enemies,attacker);
   if(!owner||owner->work!=b->work||owner->enemy_entry->b.init!=b->init||
      owner->enemy_entry->resource.bytes!=b->grab_resource.bytes||
@@ -2199,7 +2210,7 @@ static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
    return fail(s,0x23a300,GH_PLAYER_FRAME_UNSUPPORTED);
   const gh_player_motion_request request={.player=b->player,.model=b->model,.work=b->work,
     .resource=resource->bytes,.resource_bytes=resource->size,.motion_offset=w(resource->bytes+0x520),
-    .sequence_candidate_offset=w(resource->bytes+0x524),.release_previous_sequence=!em27&&!r102_em00&&!arena,.rate=b->rate};
+    .sequence_candidate_offset=w(resource->bytes+0x524),.release_previous_sequence=!em27&&!registered_card&&!r102_em00&&!arena,.rate=b->rate};
   gh_player_init_status status=b->initialize_motion(b->motion_context,&request,&pc);
   if(status)return fail(s,pc?pc:0x2a8578,status==GH_PLAYER_INIT_UNSUPPORTED?
       GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);

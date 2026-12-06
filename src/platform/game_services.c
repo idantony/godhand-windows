@@ -1311,7 +1311,9 @@ static int original_em27_grab_attacker(const gh_game_services *s,const gh_enemy_
  if(!raw||actor->size<=0x1650||actor->original_vtable214!=0x4479c8||
     u32(raw+0x564)!=0x227||raw[0x641])return 0;
  return (s->b.work->room==0x105&&raw[0x640]==2&&!raw[0x1650])||
-    (s->b.work->room==0x101&&(raw[0x640]==0x1e||raw[0x640]==0x26)&&raw[0x1650]==6);
+    (s->b.work->room==0x101&&(raw[0x640]==0x1e||raw[0x640]==0x26)&&raw[0x1650]==6)||
+    (enemy->entry.b.work==s->b.work&&gh_effect_registered_r101_em27_short_owner(
+      &enemy->entry.initialize.model.model,actor));
 }
 
 /* The opening R102 EM00 uses the paired selector 2 grab. */
