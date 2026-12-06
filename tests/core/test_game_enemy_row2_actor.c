@@ -119,6 +119,20 @@ int main(int argc,char **argv)
         }
     }
     CHECK(eligible==sizeof(expected_rows)/sizeof(*expected_rows));
+    /* Decode all four actual deferred requests via the original RoomSave
+     * setter/quantizer. No R100 same-stamp request is substituted. */
+    gh_enemy_request deferred_requests[4];
+    static const uint8_t deferred_stamps[]={18,20,19,21};
+    for(unsigned i=0;i<4;++i){
+        unsigned row=0;for(;row<35&&r101_page.active[12+row*24+0x13]!=deferred_stamps[i];++row){}
+        CHECK(row<35&&word(r101_page.active+12+row*24+8)==0x80000000u);
+        CHECK(!gh_enemy_set_data_flags_00295498(&r101_page,deferred_stamps[i],0));
+        CHECK(!gh_enemy_request_from_room_00294ca0(&r101_page,row,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,
+            deferred_requests+i,&r101_spawn,&r101_hp,&r101_frontier)&&r101_spawn);
+        CHECK(!deferred_requests[i].appearance&&!deferred_requests[i].flags&&
+            deferred_requests[i].dependency_kind==(i==1?0x20au:i==2?0x203u:0x200u)&&
+            deferred_requests[i].dependency_flags==(i==3?1u:0u));
+    }
     free(r101);
 
     size_t r102_bytes;
@@ -156,8 +170,10 @@ int main(int argc,char **argv)
         CHECK(req.entry_number==expected->stamp&&req.appearance==expected->appearance&&
             req.dependency_kind==expected->dependency&&req.flags==expected->flags&&
             req.dependency_flags==expected->dependency_flags);
+        /* The plain EM00/df1 packet shares the original constructor across
+         * rooms; the other authored appearance/feature profiles stay scoped. */
         CHECK(gh_enemy202_is_room_supported_profile(&req,0x102)&&
-            !gh_enemy202_is_room_supported_profile(&req,0x105));
+            gh_enemy202_is_room_supported_profile(&req,0x105)==(expected->stamp==4));
         gh_enemy_initial_motion_selection motion;
         gh_actor_model_status status;
         switch(req.appearance){
@@ -447,6 +463,35 @@ int main(int argc,char **argv)
         CHECK(!gh_enemy_actor_shutdown_native(passenger));
     }
     free(passenger);
+    gh_enemy_actor *deferred=calloc(1,sizeof(*deferred));CHECK(deferred);
+    for(unsigned i=0;i<5;++i){
+        gh_enemy_request request=deferred_requests[i<4?i:0];
+        work.room=i==4?0x105:0x101;
+        if(i==4)request.entry_number=42; /* same original caller, unit variation */
+        gh_game_title_player *object=NULL;
+        gh_actor_motion_status entered=gh_enemy_actor_enter_002905d0(deferred,&bindings,&request,0,0,&object);
+        fprintf(stderr,"canonical deferred%u stamp%u dep%03X df%u room%03X status%u pc%08X stage%u\n",
+            i,request.entry_number,request.dependency_kind,request.dependency_flags,work.room,
+            entered,deferred->frontier,deferred->stage);
+        CHECK(!entered&&object==&deferred->entry.object&&deferred->entry.published&&
+            deferred->stage==13&&deferred->final.complete&&!gh_enemy_timers_held_weapon(&deferred->timers));
+        gh_actor_model *model=&deferred->entry.initialize.model.model;
+        const unsigned expected_md=i==1?2:i==2?1:0;
+        const uint32_t expected_dependency=i==3?0x227:request.dependency_kind;
+        CHECK(deferred->entry.initialize.model.occurrence==expected_md&&gh_enemy_entry_model_is_registered(model)&&
+            word(object->view.bytes+0x564)==expected_dependency&&
+            deferred->motion.motion.b.resource==model_data&&deferred->motion.motion.b.resource_bytes==model_size);
+        gh_enemy_request bad=request;bad.flags=2;
+        CHECK(!gh_enemy202_is_room_supported_profile(&bad,work.room));
+        if(request.dependency_kind!=0x20a){
+            bad=request;bad.dependency_flags=2;CHECK(!gh_enemy202_is_room_supported_profile(&bad,work.room));
+            bad=request;bad.entry_number=64;CHECK(!gh_enemy202_is_room_supported_profile(&bad,work.room));
+        }
+        const gh_actor_model *identity=model;
+        CHECK(!gh_enemy_actor_shutdown_native(deferred)&&!gh_enemy_entry_model_is_registered(identity));
+    }
+    free(deferred);
+    puts("PASS actual R101 deferred18/20/19/21 requests through full native constructors, real MD0/2/1/0 and227 texture exchange, shared room/stamp variation and scoped release");
     CHECK(gh_heap_used(heap)==baseline&&!fesetround(FE_TONEAREST));
     gh_scene_ray_triangle_state_release(&actors);
     CHECK(!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_pairs_release(&pairs));

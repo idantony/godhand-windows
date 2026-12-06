@@ -165,6 +165,17 @@ static int is_r101_appearance4_profile(const gh_enemy_request *request)
     }
 }
 
+/* The original2022D0/208268/20393C constructor depends on this plain
+ * unarmed request, not its room or stamp. EM00's df1 texture exchange is
+ * the already supported original227 model; EM03 df1 remains unsupported. */
+static int is_default_appearance0_profile(const gh_enemy_request *request)
+{
+ return request&&request->object_kind==0x202&&!request->appearance&&!request->flags&&
+    request->entry_number<64&&
+    ((request->dependency_kind==0x200&&request->dependency_flags<=1)||
+     (request->dependency_kind==0x203&&!request->dependency_flags));
+}
+
 static int is_r101_appearance0_profile(const gh_enemy_request *request)
 {
     return request&&request->object_kind==0x202&&!request->appearance&&!request->dependency_flags&&
@@ -258,7 +269,7 @@ static int is_r102_appearance9_profile(const gh_enemy_request *request)
 
 int gh_enemy202_is_room_supported_profile(const gh_enemy_request *request,uint16_t room)
 {
-    return gh_enemy202_is_r100_supported_profile(request)||
+    return is_default_appearance0_profile(request)||gh_enemy202_is_r100_supported_profile(request)||
         (room==0x105&&(is_r105_first_appearance0_profile(request)||is_r105_appearance1_profile(request)||
                        is_r105_battle_profile(request)))||
         (room==0x101&&(is_r101_appearance1_profile(request)||is_r101_appearance4_profile(request)||
@@ -485,7 +496,7 @@ gh_actor_model_status gh_enemy202_appearance0_select_0020393c(
 {
     if (!request || !resource || !out || !resource->bytes || resource->kind!=0x202)
         return GH_ACTOR_MODEL_ARGUMENT;
-    if (!is_r100_appearance0_profile(request) && !is_r105_first_appearance0_profile(request) &&
+    if (!is_default_appearance0_profile(request) && !is_r100_appearance0_profile(request) && !is_r105_first_appearance0_profile(request) &&
         !is_r105_battle_profile(request) && !is_r101_appearance0_profile(request) &&
         !is_r102_appearance0_profile(request))
         return GH_ACTOR_MODEL_UNSUPPORTED;
