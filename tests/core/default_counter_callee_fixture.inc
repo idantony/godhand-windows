@@ -223,6 +223,7 @@ static void check_default_counter_hit(gh_enemy_actor *enemy,
   b.voices=voices;b.random=&entry->b.init->random;
   C(!gh_actor_attached_sound_bind(&source,&b)&&!gh_actor_attached_sound_bind_scene_tables(&source,tables));
   enemy->motion.motion.b=(gh_actor_motion_bindings){.model=model,.work=entry->b.work,
+    .resource=entry->resource.bytes,.resource_bytes=entry->resource.file_extent,
     .sound=gh_actor_attached_sound_motion,.sound_context=&source};
   gh_enemy202_hit_call call={0};const unsigned before=submissions;
   gh_task_record32 parent_record={0};
