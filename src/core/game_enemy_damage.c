@@ -332,6 +332,21 @@ static int r101_key_carrier_punch(const gh_enemy_actor *enemy,const uint8_t *act
         half(actor+0x640)==9&&actor[0x1650]==4&&word(actor+0x560)==0x3e3;
 }
 
+/* Exact original21FD50 default row138/13C on the registered factory owner. */
+static int registered_card_combo_take(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+    const gh_actor_motion *motion=&enemy->motion.motion;
+    const gh_object_view *resource=&enemy->entry.resource;
+    return word(p+0x2f4)==0x00011600u&&
+        gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
+        motion->bound&&motion->complete&&motion->sequence_valid&&resource->file_extent>=0x140&&
+        motion->b.model==&enemy->entry.initialize.model.model&&
+        motion->b.resource==resource->bytes&&motion->b.resource_bytes==resource->file_extent&&
+        motion->motion.bytes==resource->bytes&&motion->motion.size==resource->file_extent&&
+        motion->motion.offset==word(resource->bytes+0x138)&&
+        motion->sequence_offset==word(resource->bytes+0x13c);
+}
+
 static int r101_wave4_em27(const gh_enemy_actor *enemy,const uint8_t *actor)
 {
     const unsigned stamp=half(actor+0x640);
@@ -2347,16 +2362,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int east_square_windup=rank==1&&effect==7&&r102_east_em00_square(enemy,p)&&
             half(p+0x2f4)==0x4700&&p[0x2f6]==1&&!p[0x2f7]&&half(p+0x3ac)==0x900&&
             word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u;
-        const gh_actor_motion *combo=&enemy->motion.motion;
-        const gh_object_view *combo_resource=&enemy->entry.resource;
         /* Original20A4CC tests SEQ100, then awards Heat and doubles ordinary
          * Give power. The registered21FD50 row138 is the same caller branch. */
-        const int card_combo=effect==7&&word(p+0x2f4)==0x00011600u&&
-            gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
-            combo->bound&&combo->complete&&combo->sequence_valid&&combo_resource->file_extent>=0x140&&
-            combo->b.resource==combo_resource->bytes&&combo->motion.bytes==combo_resource->bytes&&
-            combo->motion.offset==word(combo_resource->bytes+0x138)&&
-            combo->sequence_offset==word(combo_resource->bytes+0x13c);
+        const int card_combo=effect==7&&registered_card_combo_take(enemy,p);
         const int verified_motion = card_combo || east_square_windup || r102_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
@@ -2401,6 +2409,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 call->phase=14;
                 return stop(frontier,0x26ecd0);
             }
+        }
+        if(effect==7&&registered_card_combo_take(enemy,p)&&word(p+0x17ac)&&p[0x17bd]==2&&rank>=2){
+            /* Original20A7D0..20A81C: pressure is added once before
+             * 26ECD0(actor,0), whose default200 threshold returns early. */
+            const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
+            const uint32_t total=word(p+0x16e8)+increase;
+            if(increase)put(p+0x16e8,total);
+            if((int32_t)total>200){call->phase=14;return stop(frontier,0x26ecd0);}
         }
         call->phase = 3;
     }
@@ -2787,8 +2803,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         }
         const uint32_t ignored=(recover||guard_counter)?0x2000u:0u;
         /* 20A7D0 suppresses the ordinary pressure gain for EM27 at rank one. */
-        if((em27_punch||side_em0f)&&p[0x17bd]==2&&rank>=2)return stop(frontier,0x26ecd0);
-        if (!rank || p[0x17bd] != ((boss_recovery||side_em0f) ? 2u : 1u) || !half(p + 0x54a) || (flags & 0x2cu) ||
+        const int card_combo=effect==7&&registered_card_combo_take(enemy,p);
+        if((em27_punch||side_em0f)&&p[0x17bd]==2&&rank>=2&&!card_combo)return stop(frontier,0x26ecd0);
+        if (!rank || p[0x17bd] != ((boss_recovery||side_em0f||card_combo) ? 2u : 1u) || !half(p + 0x54a) || (flags & 0x2cu) ||
             (behavior & (opening_pair ? 0x806020u : 0x802020u) & ~ignored) ||
             (status & 0x80040u) || (p[0x2f4] == 1 && p[0x2f5] == 0x16)) {
 #ifdef GH_NATIVE_STARTUP_QA
@@ -2893,7 +2910,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             }
         }
         /* 20D218 returns before the counter RNG on the amplified effect-7 Take. */
-        const int skip_counter = (flags & 0x100u) && (r102_amplified||r104_triangle||(boss_strike&&effect==7) || r102_close_em00_punch(enemy, p, effect) ||
+        const int skip_counter = (flags & 0x100u) && (card_combo||r102_amplified||r104_triangle||(boss_strike&&effect==7) || r102_close_em00_punch(enemy, p, effect) ||
             r102_stamp2_punch(enemy, p, effect));
         if (p[0x17bb] && !skip_counter && !word(player->bytes + 0x5fc) && block <= 0 &&
             !body->state->heat[0x10] && !(number(p + 0x17cc) > 0)) {
@@ -3055,11 +3072,13 @@ counter_cue:
             gh_actor_motion_status status = first_punch_wall(enemy->b.actors,p,frontier);
             if (status) return status;
         }
+        const int card_amplified=effect==7&&registered_card_combo_take(enemy,p);
         p[0x2f4] = 1;
         const int stunned = number(p + 0x17cc) > 0;
         /* 20BD94 sends amplified effect 7 for 020A and the twins to 20BDE0. */
         const int amplified_square = (half(p + 0x3ac) & 0x100u) &&
-            ((boss_strike&&effect==7)||r102_stamp2_punch(enemy,p,effect));
+            ((boss_strike&&effect==7)||r102_stamp2_punch(enemy,p,effect)||
+             card_amplified);
         /* 20BF34 uses the fall for Give12 if stunned or amplified. */
         const int triangle_fall=stunned||((r104_triangle||r102_amplified)&&(half(p+0x3ac)&0x100u));
         p[0x2f5] = triangle ? (triangle_fall ? 7 : 1) : (stunned || amplified_square ? 1 : 0);
