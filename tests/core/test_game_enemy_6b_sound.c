@@ -23,7 +23,7 @@ static uint32_t word(const void *p){uint32_t value;memcpy(&value,p,4);return val
 /* GNU link wrapping records calls from unchanged production se_voice.
  * No implementation here initializes a device or claims samples played. */
 typedef struct {float left,right;size_t frames;int live;unsigned channels;uint64_t hash;} recorded_voice;
-static recorded_voice submitted[256];
+static recorded_voice submitted[512];
 static unsigned submissions,gain_updates,stops,pitch_updates,recorded_output_fail_once;
 static char command_order[256];
 static unsigned command_count;

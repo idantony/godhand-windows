@@ -14,14 +14,16 @@ static void check_registered_finite_direct_voice(gh_enemy_entry *entry,gh_disc *
  C(gh_enemy_entry_model_is_registered(model));
  const unsigned dependency=word(actor+0x564);C(dependency==0x200||dependency==0x203);
  int32_t bank=-1;C(!gh_enemy_se_resolve_002cb418(entry->b.banks,(int32_t)dependency,&bank)&&bank==7);
+ for(unsigned selected=8;selected<=9;++selected){
  size_t ses_bytes;uint8_t *ses=read_file(disc,dependency==0x203?"se/em03.ses":"se/em00.ses",&ses_bytes);
- check_original_ses_row(registry,ses,ses_bytes,(int16_t)bank,8);free(ses);
+ check_original_ses_row(registry,ses,ses_bytes,(int16_t)bank,(int16_t)selected);free(ses);
  gh_sound_span programs,sys,samples,afd,sample,tail;
- C(!gh_audio_bank_views(registry,(int16_t)bank,&programs,&sys,&samples,&afd)&&
-   !gh_audio_sample_at(registry,(int16_t)bank,7,&sample,&tail));
- uint8_t *descriptor=(uint8_t *)programs.data+word(programs.data+4)+8u*48,row[48],header[16];
+ C(!gh_audio_bank_views(registry,(int16_t)bank,&programs,&sys,&samples,&afd));
+ uint8_t *descriptor=(uint8_t *)programs.data+word(programs.data+4)+selected*48,row[48],header[16];
+ const unsigned sample_slot=descriptor[4]|(unsigned)descriptor[5]<<8;
+ C(!gh_audio_sample_at(registry,(int16_t)bank,(int16_t)sample_slot,&sample,&tail));
  memcpy(row,descriptor,48);memcpy(header,sample.data,16);
- C(word(descriptor+32)==0x00010145&&word(descriptor+36)==0x400&&word(sample.data+4)==11025&&word(sample.data+8)==0x5fcb80ff);
+ C(descriptor[32]==0x45&&descriptor[34]==1&&word(descriptor+36)==0x400&&word(sample.data+4)==11025&&word(sample.data+8)==0x5fcb80ff);
  gh_adpcm_pcm raw={0};C(!gh_audio_decode_ps_adpcm(tail.data,tail.size,&raw)&&raw.frames);
  const size_t raw_frames=raw.frames;const uint64_t raw_hash=pcm_hash(raw.samples,raw.frames);gh_audio_pcm_release(&raw);
  uint8_t *saved=malloc(model->root.size);C(saved);memcpy(saved,actor,model->root.size);
@@ -30,7 +32,7 @@ static void check_registered_finite_direct_voice(gh_enemy_entry *entry,gh_disc *
  gh_game_mt initial,expected;
  for(uint32_t seed=1;;++seed){uint32_t first,second;gh_game_mt_seed_0030f2b0(&initial,seed);expected=initial;
   C(!gh_game_mt_next_0030f348(&expected,&first)&&!gh_game_mt_next_0030f348(&expected,&second));
-  if(!(first&1u)&&!(second&1u))break;
+  if((first&1u)==selected-8&&(second&1u)==selected-8)break;
  }
  const uint32_t ac=binding->control->flags_ac,b0=binding->control->flags_b0;
  for(unsigned trial=0;trial<20;++trial){
@@ -55,7 +57,7 @@ static void check_registered_finite_direct_voice(gh_enemy_entry *entry,gh_disc *
   if(trial==18)((uint8_t *)tail.data)[0]=0xf0; /* Unavailable codec leaf, originalmetadata remains fixed. */
   gh_actor_motion_status status=trial==17?registry_motion(source,&request,&handle,&pc):
     gh_actor_attached_sound_motion(source,&request,&handle,&pc);
-  if(trial!=6&&trial!=11&&trial!=12){uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw)&&!(draw&1u));}
+  if(trial!=6&&trial!=11&&trial!=12){uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw)&&(draw&1u)==selected-8);}
   if(trial==18){
    C(status&&!handle&&pc==0x35fc&&!memcmp(&expected,binding->random,sizeof(expected))&&model->sound_borrowers==1);
    ((uint8_t *)tail.data)[0]=encoded_first;
@@ -69,8 +71,8 @@ static void check_registered_finite_direct_voice(gh_enemy_entry *entry,gh_disc *
    if(status)fprintf(stderr,"FINITE DIRECT positive dep%X trial%u status%u pc%08X\n",dependency,trial,status,pc);
    C(!status&&!pc&&handle&&model->sound_borrowers==1);
    gh_se_voice_info info;C(!gh_se_voice_query(voices,handle,&info)&&info.pending&&!info.native_voice&&
-     info.bank==bank&&info.program==8&&info.sample_slot==7&&info.rate==11025&&submissions==before);
-   uint32_t duplicate=99,draw;C(!gh_game_mt_next_0030f348(&expected,&draw)&&!(draw&1u));
+     info.bank==bank&&info.program==(int16_t)selected&&info.sample_slot==sample_slot&&info.rate==11025&&submissions==before);
+   uint32_t duplicate=99,draw;C(!gh_game_mt_next_0030f348(&expected,&draw)&&(draw&1u)==selected-8);
    C(!gh_actor_attached_sound_motion(source,&request,&duplicate,&pc)&&!duplicate&&!pc&&model->sound_borrowers==1);
    memcpy(actor+0x2f4,&(uint32_t){0x00011500},4); /* Deferred PCM is not an AI re-entry. */
    if(trial==2)memcpy((uint8_t *)sample.data,&(uint32_t){word(header)+16},4);
@@ -90,8 +92,8 @@ static void check_registered_finite_direct_voice(gh_enemy_entry *entry,gh_disc *
    C(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&info)&&info.native_voice&&!info.pending&&info.pitch_q12==pitch&&
      submissions==before+1&&submitted[before].channels==1&&submitted[before].frames>raw_frames&&submitted[before].hash&&
      (binding->control->flags_ac&binding->control->flags_b0&0x04000000u));
-   printf("FINITE DIRECT registeredMD%u dep%X local8 raw%zu/%016llX submitted%zu/%016llX pitch%u flags40+SEH1C5 trial%u\n",
-     entry->initialize.model.occurrence,dependency,raw_frames,(unsigned long long)raw_hash,submitted[before].frames,
+   printf("FINITE DIRECT registeredMD%u dep%X selected%u sample%u raw%zu/%016llX submitted%zu/%016llX pitch%u flags40+SEH1C5 trial%u\n",
+     entry->initialize.model.occurrence,dependency,selected,sample_slot,raw_frames,(unsigned long long)raw_hash,submitted[before].frames,
      (unsigned long long)submitted[before].hash,(unsigned)pitch,trial);
   }
   C(!memcmp(&expected,binding->random,sizeof(expected))&&word(actor+0x548)==hp);
@@ -99,6 +101,8 @@ static void check_registered_finite_direct_voice(gh_enemy_entry *entry,gh_disc *
   C(!gh_actor_attached_sound_abort(source)&&!model->sound_borrowers&&stops==submissions);
  }
  memcpy(actor,saved,model->root.size);entry->b.work->room=room;memcpy(descriptor,row,48);memcpy((uint8_t *)sample.data,header,16);
- binding->control->flags_ac=ac;binding->control->flags_b0=b0;*binding->random=saved_random;gh_se_voice_destroy(isolated);free(saved);
- puts("PASS common direct finite PCM actualMD0/MD1 local8, no fabricatedSEQ/AI/room/HP gate; duplicate and four transactional deferred failures restored once,12 domain/owner exclusions; original descriptor birth draws and independent pitch-reference progression preserved, no HP change");
+ binding->control->flags_ac=ac;binding->control->flags_b0=b0;*binding->random=saved_random;free(saved);
+ }
+ gh_se_voice_destroy(isolated);
+ puts("PASS common direct finite PCM actualMD0/MD1 selected8/9, no fabricatedSEQ/AI/room/HP gate; duplicate and four transactional deferred failures restored once,12 domain/owner exclusions; original descriptor birth draws and independent pitch-reference progression preserved, no HP change");
 }

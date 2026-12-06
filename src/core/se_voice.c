@@ -5286,10 +5286,13 @@ static gh_voice_status request_attached_origin(gh_se_voice_engine *s,const void 
    for(unsigned i=0;*handle&&i<64;++i)
     if(s->voices[i].used&&s->voices[i].info.original_handle==*handle){v=s->voices+i;break;}
    gh_frontier_json out={0};
-   gh_frontier_append(&out,"%s {\"requested_bank\":%d,\"requested_program\":%d,\"returned_handle\":%u,\"status\":%u,\"frontier\":%u,\"disposition\":\"%s\",\"part\":%d,\"sequence_origin\":%u,\"resolved_origin\":%u,\"pcm_frames\":%zu,\"native_voice\":%u,\"pending\":%u,\"actor\":",
+   gh_frontier_append(&out,"%s {\"requested_bank\":%d,\"requested_program\":%d,\"returned_handle\":%u,\"status\":%u,\"frontier\":%u,\"disposition\":\"%s\",\"part\":%d,\"sequence_origin\":%u,\"resolved_origin\":%u,\"pcm_frames\":%zu,\"native_voice\":%u,\"pending\":%u,",
        shared_trace?"NATIVE_ATTACHED_SOUND_REQUEST":"NATIVE_CORE7C_REQUEST",bank,program,
        *handle,(unsigned)status,s->frontier,disposition,part,(unsigned)(origin!=NULL),
        (unsigned)resolved_origin,v?v->pcm.frames:0,v?v->info.native_voice:0,v?v->info.pending:0);
+   /* Selection belongs to the returned live voice, never to the request. */
+   if(v)gh_frontier_append(&out,"\"selected_known\":1,\"selected_bank\":%d,\"selected_program\":%d,\"actor\":",v->info.bank,v->info.program);
+   else gh_frontier_append(&out,"\"selected_known\":0,\"selected_bank\":null,\"selected_program\":null,\"actor\":");
    gh_frontier_actor(&out,model?&model->root:NULL,0,0,1);
    gh_frontier_append(&out,"}\n");
    if(!out.failed)fputs(out.bytes,stderr);
