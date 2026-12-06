@@ -1573,9 +1573,18 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     const int r101_short=gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)&&
         entry->initialize.model.model.motion_owner==motion&&s->pending_ai_pc==0x21a538&&
         word(actor+0x2f4)==0x00011500u;
-    const int r101_counter=gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)&&
+    const gh_actor_motion_invocation *counter_call=&motion->original_call;
+    const int canonical_counter=s->pending_ai_pc==0x25bcc0&&registered_em00_escape_counter_motion(s)&&
+        motion->motion.offset==word(entry->resource.bytes+0x528)&&
+        motion->sequence_offset==word(entry->resource.bytes+0x52c)&&
+        counter_call->complete&&counter_call->model==&entry->initialize.model.model&&
+        counter_call->work==entry->b.work&&counter_call->resource==entry->resource.bytes&&
+        counter_call->resource_bytes==entry->resource.file_extent&&
+        counter_call->motion_offset==motion->motion.offset&&counter_call->candidate_offset==motion->sequence_offset&&
+        !counter_call->start_frame_bits&&!counter_call->blend_frames&&!counter_call->flags&&counter_call->release_previous;
+    const int r101_counter=canonical_counter||(gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)&&
         entry->initialize.model.model.motion_owner==motion&&s->pending_ai_pc==0x25bcc0&&
-        word(actor+0x2f4)==0x01011d01u;
+        word(actor+0x2f4)==0x01011d01u);
     const int r101_flip=gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)&&
         entry->initialize.model.model.motion_owner==motion&&s->pending_ai_pc==0x259a88&&
         word(actor+0x2f4)==0x00011401u;
@@ -1598,7 +1607,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     if(!unarmed_rows&&!default_em00&&!r101_short&&!r101_counter&&!em0c&&((authored!=0x200&&authored!=0x201)||!(entry->request.dependency_flags&1u)))return 0;
     const uint32_t dependency=word(entry->object.view.bytes+0x564);
     const gh_object_view *resource=&entry->resource;
-    if(((unarmed_rows||default_em00)?dependency!=authored:em0c?dependency!=0x20c:(dependency!=0x227&&dependency!=0x228))||resource->kind!=((unarmed_rows||default_em00||east27||r101_short||r101_counter)?0x202u:0x201u)||
+    if(((unarmed_rows||default_em00||canonical_counter)?dependency!=authored:em0c?dependency!=0x20c:(dependency!=0x227&&dependency!=0x228))||resource->kind!=((unarmed_rows||default_em00||east27||r101_short||r101_counter)?0x202u:0x201u)||
        !resource->file_extent_known||resource->file_extent>resource->size||resource->file_extent<0x6c4||
        motion->b.model!=&entry->initialize.model.model||motion->b.work!=entry->b.work||
        motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||

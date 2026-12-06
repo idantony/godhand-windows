@@ -4292,6 +4292,7 @@ static int check_west31_short_grab(gh_disc *disc,const gh_room_state *room,const
     }
     if(status)fprintf(stderr,"west31 counter frame%u status%d pc%08X stage%u sub%u HP%u flags%X row%X\n",
       frames,status,move.frontier,move.stage,move.substate67_stage,death_half(p+0x54a),death_half(p+0x3ac),move.reaction_resource_offset);
+    if(status)fprintf(stderr,"FXDETAIL stage%u pc%X row%u count%u\n",move.impact_create.stage,move.impact_create.frontier,move.impact_create.row,move.impact_create.count);
     CHECK(!status&&move.original_returned&&motion->motion.offset==0x248f80&&motion->sequence_offset==0x24b380&&
       !memcmp(&counter_expected,&init->random,sizeof(counter_expected))&&death_half(player->bytes+0x54a)==1);
     if(!frames){unsigned found=0;for(unsigned slot=0;slot<256;++slot){gh_effect_emitter_view emitter;

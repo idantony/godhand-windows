@@ -21,7 +21,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
   const int em03_effect=kind==0&&(profile&0xffffu)==0xa8u;
   const int catapult=kind==0&&profile==0x00130000u;
   const int attached=(kind==7&&profile==0x00050058u)||kind==4||(kind==5&&profile==0x004e0000u)||(kind==3&&(profile==0x00040000u||profile==0x00210000u||profile==0x00250000u))||
-      forward_evade||(kind==0&&(profile==0x00590058u||
+      forward_evade||(kind==0&&(profile==0x00270058u||profile==0x00590058u||
       profile==0x005d0058u||profile==0x00390000u||(emitter&&profile==0x00420000u)));
   /* These authored mode-0 strikes can remain on the boss after the motion ends. */
   const int boss_strike=kind==0&&(profile==0x002c0058u||profile==0x00320058u||
