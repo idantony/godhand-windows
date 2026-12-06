@@ -150,6 +150,7 @@ static void test_dodge_triangle(gh_room_pools *pools)
   uint8_t raw[GH_TITLE_PLAYER_BYTES]={0},save[0x1f8]={0};gh_game_title_player player={0};gh_boot_work work={0};
   C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
   memset(init,0,sizeof(*init));gh_game_mt_seed_0030f2b0(&init->random,31);const gh_game_mt random=init->random;
+  put(init->heat,0x42c80000);put(init->heat+4,0x42480000);put(init->heat+12,0x41c80000);
   work.room=rooms[room];put(raw+0x2f4,0x01010600);put(raw+0x548,0x000a0064);put(raw+0x160c,11);
   put(raw+0x15f4,mode==7?0x38010:0x10);put(raw+0x5e0,mode==1||mode==2||mode==8||mode==9?0x00010001:1);
   raw[0x622]=3;const uint16_t seq=mode==2?0x70:mode==4?0x40:0x50;memcpy(raw+0x3ac,&seq,2);
@@ -168,7 +169,7 @@ static void test_dodge_triangle(gh_room_pools *pools)
    C(gh_game_player_dodge_input_00123938(&call,&b,&result)==status&&w(raw+0x2f4)==0x01010600);
   }else if(mode==1||mode==8)C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==0x01010600);
   else C(!status&&result==1&&call.phase==100&&w(raw+0x2f4)==0x0b00&&w(raw+0x5e0)==0x00010000);
-  C(w(raw+0x548)==0x000a0064&&w(raw+0x160c)==11&&!w(raw+0x54c)&&raw[0x622]==3&&
+  C(w(raw+0x548)==0x000a0064&&w(raw+0x160c)==11&&!w(raw+0x54c)&&raw[0x622]==3&&w(init->heat+4)==0x42480000&&
     w((uint8_t *)&work+4)==16&&w((uint8_t *)&work+8)==(mode==6?1u:mode==3?16u:0u)&&
     !memcmp(&random,&init->random,sizeof(random))&&fegetround()==rounds[round]&&fetestexcept(FE_ALL_EXCEPT)==exceptions);
  }
