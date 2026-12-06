@@ -221,7 +221,7 @@ int gh_om_runtime_field_item(uint32_t kind)
 
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
 {
- return (kind==0x3e0&&(room==0x101||room==0x103))||
+ return (kind==0x3e0&&room>=0x101&&room<=0x103)||
         (kind==0x3d6&&room>=0x100&&room<=0x104)||
         (kind==0x3c4&&room>=0x100&&room<=0x103)||
         (room==0x100&&(kind==0x3c8||kind==0x3d8))||

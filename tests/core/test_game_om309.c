@@ -170,7 +170,7 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  const uint32_t vtables[]={0x423700,0x4239c8,0x423ab8};
  const char *paths[]={"om/om08.dat","om/om0b.dat","om/om0c.dat"};
  gh_om_factory fragments={0};
- C(!gh_om_factory_bind(&fragments,&b,18));
+ C(!gh_om_factory_bind(&fragments,&b,19));
  for(unsigned i=0;i<3;++i){
   size_t model_size;
   r101_models[i]=load(d,paths[i],&model_size);
@@ -332,6 +332,17 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  C(w(item_save_bytes+0x28a+5*16)==0x03c10103u);
  C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,arena_item,&original)&&original);
  C((w(item_save_bytes+0x288)&0xffff)==7);
+ work.room=0x102;
+ gh_om_runtime_create orb_drop={0};
+ gh_om_object *orb=NULL;
+ const gh_om_object *orb_owner=NULL;
+ C(!gh_om_factory_create_0030fa98(&fragments,&orb_drop,0x3e0,UINT16_MAX,&orb));
+ C(orb&&orb->resource.bytes==r101_models[15]&&orb->resource.file_extent==5472);
+ C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,orb,&original)&&original);
+ C(gh_om_factory_runtime_item_owner(&fragments,&orb->view,0x3e0,&orb_owner)&&orb_owner==orb);
+ C(w(item_save_bytes+0x28a+6*16)==0x03e00102u);
+ C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,orb,&original)&&original);
+ C((w(item_save_bytes+0x288)&0xffff)==8);
  work.room=0x101;
  C(!gh_om_placed_currency_value(0x102,0x3d5)&&!gh_om_placed_currency_value(0x101,0x3d6));
  memcpy(saved_before,item_save_bytes,sizeof(saved_before));
