@@ -482,6 +482,20 @@ def check_owned_events(run, close_tick):
 
 
 def check_capture_tail(run, close_tick):
+    if 'ordinary_window_lifecycle' in run['process']:
+        spec = importlib.util.spec_from_file_location('ordinary_run_lifecycle', Path(__file__).with_name('ordinary_window_report.py'))
+        lifecycle = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lifecycle)
+        witness = lifecycle.validate(run['process'], run['terminal'], run['rows'], Path(run['fact']['path']).parent)
+        require(witness['close_observed_tick'] == close_tick, 'explicit lifecycle close tick differs')
+        result = check_neutral_capture_tail(run, close_tick)
+        result['ordinary_window_lifecycle'] = witness
+        return result
+    return check_neutral_capture_tail(run, close_tick)
+
+
+def check_neutral_capture_tail(run, close_tick):
+    """Check only observed neutral tail rows; lifecycle validation calls this directly."""
     process, rows = run['process'], run['rows']
     require(process['trace_rows'] == close_tick, "capture close tick differs from driver-observed last tick")
     tail = rows[close_tick:]
@@ -588,7 +602,12 @@ def validate_run(process_path, receipt_path, profile, close_tick, reference=None
     capture_tail = check_capture_tail(run, close_tick) if capture_dir is not None else None
     owned_run = dict(run, rows=run['rows'][:close_tick]) if capture_dir is not None else run
     events = check_owned_events(owned_run, close_tick)
-    capture = check_backbuffer_capture(run, capture_dir, inputs) if capture_dir is not None else None
+    capture_run = run
+    if capture_tail and 'ordinary_window_lifecycle' in capture_tail:
+        # The existing capture guard needs the route decision boundary, while
+        # actual owned-close checks above retain the later observed close tick.
+        capture_run = dict(run, process=dict(process, trace_rows=capture_tail['ordinary_window_lifecycle']['route_tick']))
+    capture = check_backbuffer_capture(capture_run, capture_dir, inputs) if capture_dir is not None else None
     receipt, receipt_fact = inputs.report(receipt_path)
     require(receipt.get("target") == "native" and receipt.get("returncode") == 0 and
             type(receipt.get("returncode")) is int and receipt.get("report_fresh") is True,

@@ -87,7 +87,7 @@ def validate(process, terminal, rows, directory):
     c.check_owned_events(dict(process=process, rows=rows[:close]), close)
     # Reuse existing neutral-tail checks, explicitly at the route boundary.
     proxy = dict(process, trace_rows=route)
-    tail = c.check_capture_tail(dict(process=proxy, rows=rows), route)
+    tail = c.check_neutral_capture_tail(dict(process=proxy, rows=rows), route)
     for row in rows[route-1:]:
         pad = row["input"]
         require(pad.get("digital") == 0 and pad.get("wire") == [128]*4 and

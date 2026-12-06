@@ -621,6 +621,68 @@ class OrdinarySingleRunTests(unittest.TestCase):
         self.process["stderr.log_sha256"] = digest((folder / "stderr.log").read_bytes())
         (folder / "process.json").write_text(json.dumps(self.process))
 
+    def lifecycle_capture_fixture(self):
+        self.capture_fixture()
+        self.process.update(trace_rows=5, route_trace_rows=4, close_reason='route-owned-WM_CLOSE',
+            route_outcome=dict(last_tick=4, status='recorded-contact'),
+            ordinary_window_lifecycle=dict(schema=1, route_tick=4, close_observed_tick=5,
+                terminal_ticks=5, route_status='recorded-contact'))
+        for row in self.rows['read']:
+            row['input'].update(digital=0, wire=[128]*4)
+        for item in self.process['window_owner_checks']:
+            if item['reason'] == 'route-close': item['trace_tick'] = 5
+            item['phase'] = copy.deepcopy(self.rows['read'][item['trace_tick']-1])
+        self.capture_sync()
+
+    def test_explicit_lifecycle_uses_route_for_capture_and_actual_later_close(self):
+        self.lifecycle_capture_fixture()
+        manifest = self.root / 'read/process.json'
+        before = manifest.read_bytes()
+        result = CHECK.validate_run(manifest, self.build/'receipt.json', self.profile, 5,
+                                    capture_dir=self.capture_dir)
+        self.assertEqual(result['backbuffer_capture']['observation_ticks'], [4, 5])
+        self.assertEqual(result['capture_tail']['driver_observed_ticks'], 5)
+        self.assertEqual(result['capture_tail']['extra_ticks'], 0)
+        self.assertEqual(result['capture_tail']['ordinary_window_lifecycle']['route_tick'], 4)
+        self.assertEqual(manifest.read_bytes(), before)
+
+    def test_invalid_explicit_lifecycle_never_falls_back_to_legacy_capture(self):
+        self.lifecycle_capture_fixture()
+        baseline = copy.deepcopy(self.process)
+        changes = [lambda p: p.update(ordinary_window_lifecycle=None),
+            lambda p: p['ordinary_window_lifecycle'].update(schema=2),
+            lambda p: p['ordinary_window_lifecycle'].update(close_observed_tick=4),
+            lambda p: p['ordinary_window_lifecycle'].update(route_status='invented-success'),
+            lambda p: p.update(lifecycle_error='post-capture-row-unavailable')]
+        for change in changes:
+            with self.subTest(change=change):
+                self.process.clear(); self.process.update(copy.deepcopy(baseline)); change(self.process)
+                self.capture_sync()
+                with self.assertRaises((ValueError, KeyError)):
+                    CHECK.validate_run(self.root/'read/process.json', self.build/'receipt.json',
+                                       self.profile, 5, capture_dir=self.capture_dir)
+
+    def test_explicit_lifecycle_rejects_wrong_expected_close_boundary(self):
+        self.lifecycle_capture_fixture()
+        for close_tick in (False, True, 0, -1, 4, 6, '5', None):
+            with self.subTest(close_tick=close_tick), self.assertRaises((ValueError, TypeError)):
+                CHECK.validate_run(self.root/'read/process.json', self.build/'receipt.json',
+                                   self.profile, close_tick, capture_dir=self.capture_dir)
+
+    def test_explicit_lifecycle_retains_owned_close_and_capture_proof_checks(self):
+        self.lifecycle_capture_fixture()
+        baseline = copy.deepcopy(self.process)
+        changes = [lambda p: p['window_owner_checks'][-1].update(pid=999),
+            lambda p: p.update(forced_cleanup=True),
+            lambda p: p['backbuffer_capture'].update(rgba_sha256='0'*64)]
+        for change in changes:
+            with self.subTest(change=change):
+                self.process.clear(); self.process.update(copy.deepcopy(baseline)); change(self.process)
+                self.capture_sync()
+                with self.assertRaises(ValueError):
+                    CHECK.validate_run(self.root/'read/process.json', self.build/'receipt.json',
+                                       self.profile, 5, capture_dir=self.capture_dir)
+
     def test_explicit_capture_accepts_known_stdout_and_preserves_real_tail(self):
         self.capture_fixture()
         result = self.validate(capture_dir=self.capture_dir)
