@@ -1553,6 +1553,10 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
         entry->request.object_kind==0x202&&!entry->request.dependency_flags&&
         (entry->request.dependency_kind==0x202||entry->request.dependency_kind==0x203)&&
         s->pending_ai_pc==0x21a538&&word(actor+0x2f4)==0x00011500u;
+    const int default_em00=gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)&&
+        entry->initialize.model.model.motion_owner==motion&&entry->request.object_kind==0x202&&
+        entry->request.dependency_kind==0x200&&!entry->request.dependency_flags&&
+        s->pending_ai_pc==0x21a538&&word(actor+0x2f4)==0x00011500u;
     const int unarmed_rows=formation||unarmed;
     const int east27=s->enemy&&entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
         r102_east_em27(entry->b.work,actor)&&s->pending_ai_pc==0x21a538&&
@@ -1582,13 +1586,13 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
         }
         return 0;
     }
-    if(!unarmed_rows&&!east27&&!r101_short&&!r101_counter&&!gh_enemy_entry_model_is_r200(&entry->initialize.model.model))return 0;
+    if(!unarmed_rows&&!default_em00&&!east27&&!r101_short&&!r101_counter&&!gh_enemy_entry_model_is_r200(&entry->initialize.model.model))return 0;
     const unsigned authored=entry->request.dependency_kind;
     const int em0c=authored==0x20c;
-    if(!unarmed_rows&&!r101_short&&!r101_counter&&!em0c&&((authored!=0x200&&authored!=0x201)||!(entry->request.dependency_flags&1u)))return 0;
+    if(!unarmed_rows&&!default_em00&&!r101_short&&!r101_counter&&!em0c&&((authored!=0x200&&authored!=0x201)||!(entry->request.dependency_flags&1u)))return 0;
     const uint32_t dependency=word(entry->object.view.bytes+0x564);
     const gh_object_view *resource=&entry->resource;
-    if((unarmed_rows?dependency!=authored:em0c?dependency!=0x20c:(dependency!=0x227&&dependency!=0x228))||resource->kind!=((unarmed_rows||east27||r101_short||r101_counter)?0x202u:0x201u)||
+    if(((unarmed_rows||default_em00)?dependency!=authored:em0c?dependency!=0x20c:(dependency!=0x227&&dependency!=0x228))||resource->kind!=((unarmed_rows||default_em00||east27||r101_short||r101_counter)?0x202u:0x201u)||
        !resource->file_extent_known||resource->file_extent>resource->size||resource->file_extent<0x6c4||
        motion->b.model!=&entry->initialize.model.model||motion->b.work!=entry->b.work||
        motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
@@ -2041,8 +2045,11 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
        (dependency!=0x200&&(dependency!=0x203||half(p+0x640)!=19))))||work->room!=0x100))
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     const unsigned count=half(p+0x3ae);
-    if(count&&gh_effect_registered_r101_em27_short_owner(&s->runtime.entry->initialize.model.model,
-            &s->runtime.entry->object.view)&&!registered_sequence)
+    const int default_sequence=s->pending_ai_pc==0x21a538&&
+        s->runtime.entry->request.dependency_kind==0x200&&!s->runtime.entry->request.dependency_flags&&
+        gh_enemy_entry_model_is_default_counter(&s->runtime.entry->initialize.model.model);
+    if(count&&(default_sequence||gh_effect_registered_r101_em27_short_owner(&s->runtime.entry->initialize.model.model,
+            &s->runtime.entry->object.view))&&!registered_sequence)
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     /* Actual EM20 SEQ127300 has no particle records. Its voice is consumed
      * separately; an unexpected nonempty queue remains unsupported. */
@@ -2178,7 +2185,25 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
                  ((charge||charge_records)&&gh_effect_registered_em0a_charge_owner(bindings.model,actor)))?gh_effect_create_actor_sequence_model_0014fb48(call,&request,
                     word(p+0x114),bindings.model):
                 gh_effect_create_actor_sequence_in_room_0014fb48(call,&request,word(p+0x114),sequence_work);
-            if(status)return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(status){
+                const gh_actor_motion *motion=s->runtime.motion;
+                const gh_native_frontier_summary record={.guard="sequence_effect.begin",.function=__func__,
+                    .file="game_enemy_move.c",.line=__LINE__,.stage=s->death_effect_cursor,.status=(unsigned)status,
+                    .frontier=0x306528,.receiver=actor,.player=s->player,.receiver_handle=s->runtime.entry->handle,
+                    .receiver_handle_known=s->runtime.entry->handle!=0,.work_known=1,.room=work->room,
+                    .work_clock=word((const uint8_t *)work+0x210),.effect_call_known=1,
+                    .effect_bank=request.bank,.effect_index=request.index,.effect_mode=(uint32_t)request.mode,
+                    .effect_selector=request.selector,.effect_scale=word(p+0x114),.effect_part=entry[8],.effect_flags=flags,
+                    .effect_record_words={word(entry),word(entry+4),word(entry+8)},
+                    .effect_resource_bytes=motion->b.resource_bytes,.effect_motion_offset=motion->motion.offset,
+                    .effect_sequence_offset=motion->sequence_offset,
+                    .effect_registered_model=gh_enemy_entry_model_is_registered(bindings.model),
+                    .effect_bound=motion->bound,.effect_complete=motion->complete,.effect_sequence_valid=motion->sequence_valid,
+                    .effect_resource_same=motion->b.resource==s->runtime.entry->resource.bytes&&
+                        motion->b.resource_bytes==s->runtime.entry->resource.file_extent};
+                gh_native_frontier_emit(&record);
+                return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
+            }
         }
         status=gh_game_effect_create_00306528(call,&bindings);
         if(status||!call->complete)return stop(s,call->frontier?call->frontier:0x306528,

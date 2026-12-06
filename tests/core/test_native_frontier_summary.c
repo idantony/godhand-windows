@@ -62,6 +62,13 @@ int main(int argc,char **argv)
     if(!strcmp(argv[1],"decision")){
         record.decision_known=1;record.random=&random;record.room_weapon_handle=7;
     }
+    if(!strcmp(argv[1],"effect")){
+        record.effect_call_known=1;record.effect_bank=0x58;record.effect_index=0x2b;record.effect_selector=-1;
+        record.effect_scale=0x3f851eb8;record.effect_part=255;record.effect_flags=3;
+        record.effect_motion_offset=1737344;record.effect_sequence_offset=1742464;
+        record.effect_resource_bytes=4681920;record.effect_registered_model=record.effect_bound=record.effect_complete=record.effect_sequence_valid=record.effect_resource_same=1;
+        record.decision_known=1;record.random=&random;
+    }
     const int old_round=fegetround();CHECK(!fesetround(FE_UPWARD)&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
     errno=123;
     gh_native_frontier_emit(&record);

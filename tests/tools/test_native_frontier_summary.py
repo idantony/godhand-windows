@@ -70,6 +70,17 @@ class NativeFrontierSummaryTests(unittest.TestCase):
         self.assertLess(len(self.run_fixture('decision', mt_switch='1')), 4096)
         self.assertEqual(self.run_fixture('decision', switch=None, mt_switch='1'), '')
 
+    def test_effect_call_is_bounded_and_does_not_infer_unknown_values(self):
+        text = self.run_fixture('effect', mt_switch='1')
+        observed = json.loads(text.split(' ', 1)[1])
+        self.assertEqual(observed['effect_call']['bank'], 0x58)
+        self.assertEqual(observed['effect_call']['index'], 0x2b)
+        self.assertEqual(observed['effect_call']['selector'], -1)
+        self.assertEqual(observed['effect_call']['sequence_offset'], 1742464)
+        self.assertEqual(len(observed['random_snapshot']['preview_words']), 4)
+        self.assertLess(len(text), 4096)
+        self.assertIsNone(self.record('unknown')['effect_call'])
+
     def test_default_and_non_one_switch_are_silent(self):
         for value in (None, '0', 'true', '2'):
             with self.subTest(switch=value):

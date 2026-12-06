@@ -86,6 +86,11 @@ typedef struct {
      * requires a separate opt-in and advances a copy, never this owner. */
     int decision_known;unsigned held_weapon,room_weapon_stage;uint32_t room_weapon_handle;
     const gh_game_mt *random;
+    int effect_call_known;
+    uint32_t effect_bank,effect_index,effect_mode,effect_scale,effect_part,effect_flags,effect_record_words[3];
+    int32_t effect_selector;
+    size_t effect_resource_bytes,effect_motion_offset,effect_sequence_offset;
+    unsigned effect_registered_model,effect_bound,effect_complete,effect_sequence_valid,effect_resource_same;
 } gh_native_frontier_summary;
 static inline void gh_native_frontier_emit(const gh_native_frontier_summary *record)
 {
@@ -169,6 +174,17 @@ static inline void gh_native_frontier_emit(const gh_native_frontier_summary *rec
             gh_frontier_append(&out,"%s%u",i?",":"",(unsigned)draw);
         }
         gh_frontier_append(&out,"]}");
+    }else gh_frontier_append(&out,"null");
+    gh_frontier_append(&out,",\"effect_call\":");
+    if(record->effect_call_known){
+        gh_frontier_append(&out,"{\"bank\":%u,\"index\":%u,\"mode_bits\":%u,\"selector\":%d,\"scale114_bits\":%u,\"part\":%u,\"flags\":%u,\"record_words\":[%u,%u,%u],\"resource_bytes\":%zu,\"motion_offset\":%zu,\"sequence_offset\":%zu,\"registered_model\":%u,\"bound\":%u,\"complete\":%u,\"sequence_valid\":%u,\"resource_same\":%u}",
+            (unsigned)record->effect_bank,(unsigned)record->effect_index,(unsigned)record->effect_mode,
+            (int)record->effect_selector,(unsigned)record->effect_scale,(unsigned)record->effect_part,
+            (unsigned)record->effect_flags,(unsigned)record->effect_record_words[0],
+            (unsigned)record->effect_record_words[1],(unsigned)record->effect_record_words[2],
+            record->effect_resource_bytes,record->effect_motion_offset,record->effect_sequence_offset,
+            record->effect_registered_model,record->effect_bound,record->effect_complete,
+            record->effect_sequence_valid,record->effect_resource_same);
     }else gh_frontier_append(&out,"null");
     gh_frontier_append(&out,",\"contact\":{");
     gh_title_player_view contact={0};contact.bytes=(uint8_t *)record->contact;contact.size=record->contact_size;

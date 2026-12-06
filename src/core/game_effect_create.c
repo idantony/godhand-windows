@@ -2597,6 +2597,20 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
      !gh_game_objects_find(holder,0x202,&held)&&held.bytes==entry->resource.bytes&&
      held.file_extent_known&&held.file_extent==entry->resource.file_extent&&held.file_extent<=held.size;
  }
+ /* Actual registered EM00/MD0 uses the existing four/six-row attack
+  * services. The original caller still owns its bound SEQ record. */
+ if((member==0x2c||member==0x5a||member==0x2b||member==0x46)&&gh_enemy_entry_model_is_default_counter(model)&&
+    entry->request.dependency_kind==0x200&&!entry->request.dependency_flags&&
+    actor==&entry->object.view){
+  gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
+  gh_object_view held;gh_bundle_entry md;
+  return entry->resource.bytes&&entry->resource.file_extent_known&&
+     entry->resource.file_extent<=entry->resource.size&&
+     !gh_enemy_bundle_find(entry->resource.bytes,entry->resource.file_extent,"MD",entry->initialize.model.occurrence,&md)&&
+     model->script.bytes==md.bytes&&model->script.size==md.size&&holder&&
+     !gh_game_objects_find(holder,0x202,&held)&&held.bytes==entry->resource.bytes&&
+     held.file_extent_known&&held.file_extent==entry->resource.file_extent&&held.file_extent<=held.size;
+ }
  /* Registered EM02-resource dependencies202/203 share CORE58:2D part15.
   * The shared consumer below still verifies the exact EST rows and live slot,
   * serial, actor, model and part handle. No room or mutable AI identity is used. */
@@ -2857,6 +2871,15 @@ int gh_effect_r200_attack_emitter_is_bound(const gh_game_effects *owner,
     m->actor==v->actor&&m->selector==v->selector&&m->model==v->model&&
     m->record==v->record.bytes&&m->part_index==part&&m->part_handle==v->part->handle&&
     (w(owner->native->emitters+0x26000+(slot>>5)*4)&(0x80000000u>>(slot&31)));
+}
+/* A typed slot must not fall back to a legacy profile after an identity
+ * check fails (in particular, a stale or changed ESP serial). */
+static int r200_attack_esp_claimed(const gh_game_effects *owner,const gh_effect_esp_view *v)
+{
+ if(!owner||!owner->native||owner->native->owner!=owner||!v||!v->payload)return 0;
+ const uintptr_t start=(uintptr_t)owner->native->esp,at=(uintptr_t)v->payload;
+ if(at<start||at-start>=1024u*0x400u||(at-start)%0x400u)return 0;
+ return owner->native->esps[(at-start)/0x400u].r200_attack_member!=0;
 }
 static int r200_attack_esp_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
 {
@@ -4024,7 +4047,7 @@ static int registered_em0a_sweep_esp_bound(const gh_game_effects *owner,const gh
 
 int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
 {
- if(r200_attack_esp_bound(owner,v))return 1;
+ if(r200_attack_esp_claimed(owner,v))return r200_attack_esp_bound(owner,v);
  /* A known slide allocation cannot fall through a looser legacy family
   * after serial/actor/record corruption, including before 3013B8 writes23A. */
  if(owner&&owner->native&&owner->native->owner==owner&&v&&v->payload){
@@ -4185,7 +4208,8 @@ int gh_effect_weapon_esp_is_bound(const gh_game_effects *owner,const gh_effect_e
 
 int gh_effect_attack_esp_is_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
 {
- if(r200_attack_esp_bound(owner,v)||gh_effect_em00_attack_esp_is_bound(owner,v)||stamp19_attack_esp_bound(owner,v)||
+ if(r200_attack_esp_claimed(owner,v))return r200_attack_esp_bound(owner,v);
+ if(gh_effect_em00_attack_esp_is_bound(owner,v)||stamp19_attack_esp_bound(owner,v)||
     gh_effect_weapon_esp_is_bound(owner,v)||
     (v&&(v->type==9||v->type==0x12)&&(gh_effect_em03_esp_is_bound(owner,v)||gh_effect_registered_object_esp_is_bound(owner,v))))return 1;
  if(!v||v->type!=0x12||!v->payload||v->payload_size!=0x400)return 0;
