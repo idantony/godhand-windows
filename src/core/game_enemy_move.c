@@ -2492,6 +2492,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int registered_reaction_return=s->pending_ai_pc==0x24da80&&s->state1_phase==13&&
         mode==0x0101&&p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
         completed_registered_motion_call(s,2,p[0x17c3]?2u:0u);
+    const int registered_counter_return=s->pending_ai_pc==0x23afd8&&s->substate67_stage==109&&
+        mode==0x6900&&p[0x2f6]==3&&p[0x2f7]<=1&&p[0x1864]<=1&&
+        completed_registered_motion_call(s,10,p[0x17c3]?2u:0u);
     const int registered_hold_return=s->pending_ai_pc==0x236190&&mode==0x4d00&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&registered_motion(&s->runtime)&&
         gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
@@ -2525,7 +2528,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
         !r101_em27_run_tail&&
-        !r101_em27_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_chase_return&&!registered_reaction_return&&
+        !r101_em27_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_chase_return&&!registered_reaction_return&&!registered_counter_return&&
         !(s->pending_ai_pc==0x23c620&&mode==0x6c00&&p[0x2f6]==1&&
           registered_unarmed16_owner(s,p)&&p[0x1864]<=1)&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
@@ -7210,7 +7213,8 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
         if(!call->active){
             const uint8_t *row=resource->bytes+offset;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
-                call,motion,&motion->b,word(row),word(row+4),0,p[0x2f6]?10:3,p[0x17c3]?2:0,registered_counter||!(r101||east_em00||r104));
+                /* Both matched23AFD8 invocation sites pass rawt1=0. */
+                call,motion,&motion->b,word(row),word(row+4),0,p[0x2f6]?10:3,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
