@@ -1,4 +1,5 @@
 #include "game_enemy_damage.h"
+#include "game_effect_create.h"
 #include "native_frontier_summary.h"
 #include "game_enemy_row2.h"
 #include "game_camera.h"
@@ -708,7 +709,9 @@ gh_actor_motion_status gh_enemy_counter_heat_002a9978(gh_enemy_actor *enemy, uin
         view->original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&
         half(p+0x2fe)==0x202&&word(p+0x564)==0x200&&stamp==31&&!p[0x1650]&&
         !word(p+0x16c4)&&word(p+0x2f4)==0x01011d01u;
-    if (!wave4 && !west31 && (word(p + 0x564) != 0x200 || (stamp != 20 && !story && !r103_first_wave_em00(enemy))))
+    const int card=word(p+0x2f4)==0x01011d01u&&
+        gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,view);
+    if (!wave4 && !west31 && !card && (word(p + 0x564) != 0x200 || (stamp != 20 && !story && !r103_first_wave_em00(enemy))))
         return stop(frontier, 0x2a9978);
     return gain_heat_002a9978(&enemy->entry.b, 10.0f, frontier);
 }

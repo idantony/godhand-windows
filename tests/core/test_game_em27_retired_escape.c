@@ -8,6 +8,7 @@
 #include "game_room_death_dispatch.h"
 #include "game_enemy_request.h"
 #include "game_enemy_move.h"
+#include "game_enemy_damage.h"
 #include "game_actor_sequence.h"
 #include "game_player_targets.h"
 #include "game_camera_envelope.h"
@@ -456,6 +457,23 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
    !memcmp(&grant_random,&init->random,sizeof(grant_random)));
  gh_enemy_ems_end_em27_escape(owner,&player.view);
  puts("PASS registered factory9 original escape grant, forged companion/appearance reject, unchanged MT");
+ /* Real original counter awards ten Heat on normal difficulty. Wrong state
+  * and an unpublished owner must reject without touching Heat or MT. */
+ uint8_t counter_heat[sizeof(init->heat)],counter_save[0x20];
+ memcpy(counter_heat,init->heat,sizeof(counter_heat));
+ memcpy(counter_save,candidate->entry.b.save.bytes,sizeof(counter_save));
+ memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
+ candidate->entry.b.save.bytes[0x1f]=1;put(a+0x2f4,0x01001d01);
+ uint32_t heat_pc=0;
+ C(gh_enemy_counter_heat_002a9978(candidate,&heat_pc)&&heat_pc==0x2a9978&&!word(init->heat+4));
+ put(a+0x2f4,0x01011d01);candidate->entry.published=0;
+ C(gh_enemy_counter_heat_002a9978(candidate,&heat_pc)&&!word(init->heat+4));
+ candidate->entry.published=1;
+ C(!gh_enemy_counter_heat_002a9978(candidate,&heat_pc)&&!heat_pc&&word(init->heat+4)==0x41200000&&
+   !memcmp(&grant_random,&init->random,sizeof(grant_random)));
+ memcpy(init->heat,counter_heat,sizeof(counter_heat));
+ memcpy(candidate->entry.b.save.bytes,counter_save,sizeof(counter_save));
+ puts("PASS registered factory9 counter original Heat10, wrong phase/owner reject and unchanged MT");
  put(player.view.bytes+0x2f4,saved_player_state);put(a+0x16ec,0);put(a+0x760,0);a[0x1864]=0;
  candidate->entry.b.save.bytes[0x1c]=(uint8_t)saved_heat;candidate->entry.b.save.bytes[0x1d]=(uint8_t)(saved_heat>>8);
  live.enemy202->motion.motion.b.sound=saved_binding.sound;
