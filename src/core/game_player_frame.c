@@ -4648,15 +4648,19 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   }
   if(s->hurt_phase==5){
    const size_t rows[]={0x158,0x4fc,0x164,0x504,0x50c};
-   const int devil_fall=fall_pose&&b->work->room==0x100&&p[0x2f7]==1;
+   const int variant_one_fall=fall_pose&&p[0x2f7]==1;
    const int wide_fall=fall_pose&&b->work->room==0x102&&p[0x2f7]==2;
    const int sweep_fall=fall_pose&&b->work->room==0x104&&p[0x2f7]==5;
    if(!b->model||!b->resource||b->resource_bytes<(fall_pose?0x514u:0x174u)||
-      !b->initialize_motion||(p[0x2f7]&&!devil_fall&&!wide_fall&&!sweep_fall))
+      !b->initialize_motion||(p[0x2f7]&&!variant_one_fall&&!wide_fall&&!sweep_fall))
     return fail(s,fall_pose?0x123040:0x122d64,GH_PLAYER_FRAME_UNSUPPORTED);
    size_t row=0x16c;
-   if(devil_fall)row=0x158; /* 122E90 variant 1 uses the fixed fall clip. */
-   else if(wide_fall){
+   if(variant_one_fall){
+    uint32_t target;
+    if(!elf_word(b,0x41c794,&target)||target!=0x122ff0u)
+     return fail(s,0x122ff0,GH_PLAYER_FRAME_UNSUPPORTED);
+    row=0x158;
+   }else if(wide_fall){
     uint32_t target;
     if(!elf_word(b,0x41c798,&target)||target!=0x123000u)
      return fail(s,0x123000,GH_PLAYER_FRAME_UNSUPPORTED);

@@ -627,6 +627,20 @@ static void check_fall_clip_rows(uint8_t *elf,size_t elf_bytes)
  gh_game_player_frame short_row={.b=bindings,.bound=1,.stage=15,.state_entry=0x11add8};
  C(gh_game_player_frame_00108ab0(&short_row,&bindings)==GH_PLAYER_FRAME_UNSUPPORTED);
  C(short_row.frontier==0x2a8578&&!short_row.hurt_phase);
+ /* The lethal caller uses its own table and reaches the Take direction query
+  * after selecting the fixed variant. Retrying that query cannot redraw. */
+ actor[0x2f7]=1;
+ bindings.resource_bytes=sizeof(resource);
+ work.room=0x102;
+ gh_game_mt before=init->random;
+ gh_game_player_frame lethal={.b=bindings,.bound=1,.stage=15,.state_entry=0x122e90,.hurt_phase=5};
+ for(unsigned attempt=0;attempt<2;++attempt){
+  C(gh_game_player_frame_00108ab0(&lethal,&bindings)==GH_PLAYER_FRAME_UNSUPPORTED);
+  C(lethal.frontier==0x123070&&lethal.hurt_phase==6);
+  C(lethal.pending_motion.motion_offset==0x1158&&lethal.pending_motion.sequence_candidate_offset==0x2158);
+  C(lethal.pending_motion.blend_frames==2&&lethal.pending_motion.release_previous_sequence);
+  C(!memcmp(&init->random,&before,sizeof(before)));
+ }
  free(init);
 }
 
