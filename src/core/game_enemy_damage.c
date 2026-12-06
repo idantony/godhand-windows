@@ -1282,10 +1282,13 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const uint32_t power = word(body->bytes + 0x4c);
     const uint16_t effect = half(body->bytes + 0x46);
     const int charge_body=effect==0x2f&&registered_r102_body_take(enemy,effect);
+    /* 20A3C4..3EC reaches the same behavior1000 return for authenticated
+     * Give2F before the ordinary rank/SEQ/reaction table is consulted. */
+    const int protected_charge=charge_body&&(word(p+0x16d0)&0x1000u);
     /* The registered 224090 body publishes Give2F independently of its limb.
      * The surviving unamplified ordinary path reaches 431838 independently
      * of the previous motion (20B394..20BB40). Keep special reaction arms out. */
-    if(effect==0x2f&&(!charge_body||(!call->phase&&
+    if(effect==0x2f&&(!charge_body||(!call->phase&&!protected_charge&&
        (rank!=1||entry->b.init->heat[0x10]||word(entry->b.init->enemies+0x514)||
         !player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
         (int16_t)half(p+0x54a)<=(int32_t)power||

@@ -46,7 +46,7 @@ static int registered_charge_take(gh_enemy_actor *receiver,gh_enemy_actor *sende
  uint8_t *p=receiver->entry.object.view.bytes,*q=sender->entry.object.view.bytes;
  gh_title_player_view forged=sender->entry.object.view;
  unsigned passes=0,rejected=0;
- for(unsigned trial=0;trial<14;++trial){
+ for(unsigned trial=0;trial<19;++trial){
   receiver->entry.request.appearance=0;p[0x1650]=0;
   work->room=0x102;receiver->entry.request.entry_number=16;sender->entry.request.entry_number=2;
   sh(p+0x640,16);sh(q+0x640,2);
@@ -106,13 +106,30 @@ static int registered_charge_take(gh_enemy_actor *receiver,gh_enemy_actor *sende
    receiver->entry.request.appearance=5;p[0x1650]=5;
    put(p+0x2f4,0x00010500);put(p+0x16d0,0x04200402);
   }
+  if(trial>=14){
+   put(p+0x2f4,trial==14?0x00010001:0x00030401);sh(p+0x54a,29);
+   sh(p+0x3ac,4);put(p+0x16d0,0x04201002);put(p+0x17ac,59);
+  }
+  if(trial==16)put(p+0x16d0,0x04200002);
+  if(trial==17)pools->objects[1].owner=NULL;
+  if(trial==18)put(body->bytes+0x4c,21);
   gh_game_mt_seed_0030f2b0(&init->random,123);
   const gh_game_mt before=init->random;
   gh_game_mt expected=before;uint32_t draw=0;
   C(!gh_game_mt_next_0030f348(&expected,&draw));
   gh_enemy202_hit_call call={0};
+  uint8_t before_actor[GH_EM202_BYTES];memcpy(before_actor,p,sizeof(before_actor));
   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,receiver,&player.view,1,&pc);
-  if(!trial||(trial>=5&&trial<=7)||trial==13){
+  if(trial==14||trial==15){
+   C(!status&&call.phase==5&&!call.reacted&&call.effect==0x2f&&p[0x54a]==29&&
+     word(p+0x2f4)==(trial==14?0x00010001u:0x00030401u)&&word(p+0x17ac)==59&&
+     !word(p+0x17a4)&&!word(p+0x17a8)&&!word(p+0x17b4)&&
+     !memcmp(&before,&init->random,sizeof(before)));
+   uint8_t completed[GH_EM202_BYTES];memcpy(completed,p,sizeof(completed));
+   C(!gh_enemy202_hit_0020a178(&call,receiver,&player.view,1,&pc)&&
+     !memcmp(completed,p,sizeof(completed))&&!memcmp(&before,&init->random,sizeof(before)));
+   ++passes;
+  }else if(!trial||(trial>=5&&trial<=7)||trial==13){
    C(!status&&call.phase==5&&call.reacted&&call.effect==0x2f&&
      p[0x54a]==(trial>=6?39:33)&&word(p+0x17ac)==(trial>=6?59u:53u)&&word(p+0x17a4)==20&&
      word(p+0x17a8)==20&&word(p+0x17b4)==20&&
@@ -124,8 +141,8 @@ static int registered_charge_take(gh_enemy_actor *receiver,gh_enemy_actor *sende
      !memcmp(completed,p,sizeof(completed))&&!memcmp(&after,&init->random,sizeof(after)));
    ++passes;
   }else{
-   C(status&&!call.reacted&&p[0x54a]==(trial>=6?59:53)&&!word(p+0x17a4)&&!word(p+0x17a8)&&
-     !memcmp(&before,&init->random,sizeof(before)));
+   C(status&&!call.reacted&&p[0x54a]==(trial>=14?29:trial>=6?59:53)&&!word(p+0x17a4)&&!word(p+0x17a8)&&
+     !memcmp(before_actor,p,sizeof(before_actor))&&!memcmp(&before,&init->random,sizeof(before)));
    ++rejected;
   }
  }
