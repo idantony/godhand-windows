@@ -55,11 +55,23 @@ static void verify_registered_default_core7(gh_enemy_entry *entry,gh_disc *disc,
  const int16_t room=entry->b.work->room;const uint8_t phase=entry->b.work->phase569;
  const gh_game_mt global_random=*input->random,entry_random=entry->b.init->random;
  unsigned positives=0,negatives=0;
- for(unsigned trial=0;trial<17;++trial){
+ for(unsigned trial=0;trial<18;++trial){
   memcpy(actor,saved_actor,model->root.size);entry->resource=resource;model->script=script;
   model->native_identity=model;model->motion_owner=NULL;
   memcpy(descriptor,saved_descriptor,48);memcpy((uint8_t *)afd.data,saved_afd,32);
   entry->b.work->room=trial==16?0x105:room;entry->b.work->phase569=2;
+  gh_stage_slots reused_slots={0};gh_game_objects *reused_source=NULL;
+  if(trial==17){
+   int registered=0;
+   C(!gh_game_objects_create(&reused_slots,1,&reused_source)&&
+     !gh_stage_slots_reset(&reused_slots,NULL)&&
+     !gh_game_objects_add_pinned_001fece0(reused_source,resource.kind,
+       resource.bytes,resource.file_extent,&registered)&&registered&&
+     !gh_game_objects_capture_source(reused_source,resource.kind,
+       resource.bytes,resource.file_extent,&entry->resource.source)&&
+     !gh_game_objects_validate_source(reused_source,&entry->resource.source,
+       resource.bytes,resource.file_extent));
+  }
   memcpy(actor+0x2f4,&(uint32_t){0x01011d01},4);
   /* Original28EBF0 base initialization supplies the no-current-effect
    * sentinel before any motion. No FX consumer is mocked by this fixture. */
@@ -110,6 +122,26 @@ static void verify_registered_default_core7(gh_enemy_entry *entry,gh_disc *disc,
    C(status&&pc==0x2cba48&&sink.handle);gh_se_voice_info info;
    C(!gh_se_voice_query(voices,sink.handle,&info)&&info.pending&&!info.native_voice&&
      !info.bank&&info.program==7&&info.sample_slot==20&&info.rate==48000);
+   if(trial==17){
+    const gh_object_source_witness first=entry->resource.source;
+    int registered=0;
+    C(!gh_game_objects_add_pinned_001fece0(reused_source,resource.kind,
+      resource.bytes,resource.file_extent,&registered)&&registered&&
+      !gh_game_objects_capture_source(reused_source,resource.kind,
+        resource.bytes,resource.file_extent,&entry->resource.source));
+    const gh_object_source_witness *next=&entry->resource.source;
+    C(first.owner==next->owner&&first.owner_identity==next->owner_identity&&
+      first.bytes==next->bytes&&first.size==next->size&&first.kind==next->kind&&
+      first.generation!=next->generation&&
+      !gh_game_objects_validate_source(reused_source,next,resource.bytes,resource.file_extent)&&
+      gh_game_objects_validate_source(reused_source,&first,resource.bytes,resource.file_extent)&&
+      gh_enemy_entry_model_is_default_counter(model));
+    C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&submissions==before&&
+      !gh_se_voice_query(voices,sink.handle,&info)&&info.pending&&!info.native_voice);
+    C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&submissions==before&&
+      !memcmp(&random,&expected,sizeof(random)));
+    ++negatives;
+   }else{
    if(trial==3){((uint8_t *)afd.data)[12]^=1;
     C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&submissions==before);
     memcpy((uint8_t *)afd.data,saved_afd,32);
@@ -124,11 +156,13 @@ static void verify_registered_default_core7(gh_enemy_entry *entry,gh_disc *disc,
    C(!gh_se_voice_update(voices)&&submissions==before+1&&
      submitted[before].channels==2&&submitted[before].frames==225044&&submitted[before].hash==expected_hash);
    C(!gh_se_voice_update(voices)&&submissions==before+1);++positives;
+   }
   }
   model->native_identity=model;model->script=script;entry->resource=resource;
   C(!memcmp(&random,&expected,sizeof(random))&&!memcmp(&entry_random,&entry->b.init->random,sizeof(entry_random)));
   C(!gh_actor_attached_sound_abort(&source)&&!model->sound_borrowers&&stops==submissions);
   model->motion_owner=NULL;gh_se_voice_destroy(voices);
+  if(reused_source)gh_game_objects_destroy(reused_source);
  }
  memcpy(descriptor,saved_descriptor,48);memcpy((uint8_t *)afd.data,saved_afd,32);
  memcpy(actor,saved_actor,model->root.size);model->script=script;model->motion_owner=old_owner;model->blend_globals=old_blend;

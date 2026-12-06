@@ -41,6 +41,7 @@ struct voice {
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint8_t sequence_square_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
  uint8_t sequence_default_grab; /* 1=certified original call, 2=rejected native claim */
+ gh_object_source_witness default_grab_source;
  uint32_t sequence_recovery_dependency;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  const gh_om_factory *object_factory;uint32_t object_handle;
@@ -4160,9 +4161,13 @@ static int default_grab_sequence_resource(const struct voice *v)
  const gh_actor_model *model=v->model;
  if(!model||!gh_enemy_entry_model_is_default_counter(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
+ const gh_object_source_witness *captured=&v->default_grab_source,*current=&r->source;
  gh_bundle_entry md;
  return r->bytes==v->counter_resource&&r->file_extent==v->counter_resource_bytes&&
-    !gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent)&&
+    current->owner==captured->owner&&current->bytes==captured->bytes&&
+    current->size==captured->size&&current->owner_identity==captured->owner_identity&&
+    current->generation==captured->generation&&current->kind==captured->kind&&
+    !gh_game_objects_validate_source(captured->owner,captured,r->bytes,r->file_extent)&&
     !gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",entry->initialize.model.occurrence,&md)&&
     md.bytes==model->script.bytes&&md.size==model->script.size;
 }
@@ -5106,6 +5111,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      * Retain C1/source certification; a failed native claim stays rejected. */
     v->sequence_default_grab=2;v->counter_resource=origin->resource;
     v->counter_resource_bytes=origin->resource_bytes;
+    v->default_grab_source=model->enemy_entry->resource.source;
     if(default_grab_sequence_origin(v,origin))v->sequence_default_grab=1;
    }
    /* The matched 230F20 caller bound this ordinary resource row before
