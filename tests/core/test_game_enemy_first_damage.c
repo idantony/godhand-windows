@@ -5098,10 +5098,13 @@ static int check_registered_counter_move(gh_enemy_actor *enemy,gh_game_title_pla
    const size_t row=entry_phase?0x3a4:0x39c;
    const size_t motion=word(enemy->entry.resource.bytes+row),candidate=word(enemy->entry.resource.bytes+row+4);
    CHECK(gh_actor_motion_parameters_supported(binding,motion,candidate,0,entry_phase?10:3,2));
-   CHECK(!gh_actor_motion_parameters_supported(binding,motion,candidate+4,0,entry_phase?10:3,2)&&
-     !gh_actor_motion_parameters_supported(binding,motion,candidate,0,entry_phase?3:10,2)&&
+   /* MD0's common skeleton backend accepts caller-selected blend and a
+    * non-SEQ candidate; AI/row selection remains the counter caller's job. */
+   const int md0=enemy->entry.initialize.model.occurrence==0;
+   CHECK(gh_actor_motion_parameters_supported(binding,motion,candidate+4,0,entry_phase?10:3,2)==md0&&
+     gh_actor_motion_parameters_supported(binding,motion,candidate,0,entry_phase?3:10,2)==md0&&
      !gh_actor_motion_parameters_supported(binding,motion,candidate,0x3f800000,entry_phase?10:3,2));
-   e[0x17c3]=0;CHECK(!gh_actor_motion_parameters_supported(binding,motion,candidate,0,entry_phase?10:3,2));
+   e[0x17c3]=0;CHECK(gh_actor_motion_parameters_supported(binding,motion,candidate,0,entry_phase?10:3,2)==md0);
    e[0x17c3]=1;
   }
   /* These are valid original component inputs, not edits to a live replay.
@@ -8810,6 +8813,7 @@ static int check_enemy_destructors(gh_enemy_ems *owner,gh_game_init_state *init,
 }
 
 #include "registered_unarmed_take_fixture.inc"
+#include "registered_md0_mirror_fixture.inc"
 
 static int verify_registered_em00_recoil_resource(gh_enemy_ems_live *live)
 {
@@ -9343,6 +9347,8 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     CHECK(!gh_bundle_find(&room_bundle,"PFD",0,&pfd) &&
         !gh_scene_nearcheck_bind_0031c1d0(&navigation,&pfd));
     if(!attack_effect){
+        CHECK(!check_registered_md0_mirror_backend(second_live.enemy202));
+        CHECK(!check_registered_md0_mirror_backend(stamp10.enemy202));
         CHECK(!verify_registered_em00_recoil_resource(&second_live));
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,19,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
     }
