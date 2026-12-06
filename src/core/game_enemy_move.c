@@ -2483,6 +2483,12 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         return_motion->sequence_valid&&return_motion->sequence_offset==word(return_resource->bytes+0x544);
     const int registered_unarmed_return=s->pending_ai_pc==0x21fd50&&mode==0x1600&&
         p[0x2f6]==1&&registered_unarmed16_owner(s,p)&&p[0x1864]<=1;
+    const int registered_chase_return=s->pending_ai_pc==0x213ea8&&mode==0x0700&&
+        p[0x2f6]==1&&p[0x2f7]==1&&p[0x1864]<=1&&registered_motion(&s->runtime)&&
+        gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
+        return_resource->file_extent>=0xc0&&return_motion->sequence_valid&&
+        return_motion->motion.offset==word(return_resource->bytes+0xb8)&&
+        return_motion->sequence_offset==word(return_resource->bytes+0xbc);
     const int registered_flip_return=s->pending_ai_pc==0x259a88&&mode==0x1401&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
         gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
@@ -2492,7 +2498,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
         !r101_em27_run_tail&&
-        !r101_em27_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&!registered_hold_return&&!registered_flip_return&&
+        !r101_em27_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_chase_return&&
         !(s->pending_ai_pc==0x23c620&&mode==0x6c00&&p[0x2f6]==1&&
           registered_unarmed16_owner(s,p)&&p[0x1864]<=1)&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
