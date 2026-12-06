@@ -7,14 +7,17 @@ static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
 {
  gh_enemy_entry *entry=&enemy->entry;gh_actor_model *model=&entry->initialize.model.model;
  gh_game_init_state *init=entry->b.init;gh_boot_work *work=entry->b.work;
- gh_bundle_entry md;C(entry->initialize.model.occurrence==4&&
-   !gh_enemy_bundle_find(resource,bytes,"MD",4,&md)&&md.bytes==model->script.bytes&&md.size==model->script.size);
+ const unsigned occurrence=entry->initialize.model.occurrence;
+ const size_t row=request->dependency_kind==0x200?0x50c:0x7cc;
+ gh_bundle_entry md;C((occurrence==0||occurrence==4)&&
+   !gh_enemy_bundle_find(resource,bytes,"MD",occurrence,&md)&&md.bytes==model->script.bytes&&md.size==model->script.size);
  const gh_model_view script=model->script;const int16_t room=work->room;
+ const uint32_t handle=entry->handle;
  const uint32_t player_z=read_word(player->bytes+0xf8);word_at(player->bytes+0xf8,0x3f800000);
- for(unsigned trial=0;trial<16;++trial){
+ for(unsigned trial=0;trial<19;++trial){
   uint8_t *raw=model->root.bytes;memcpy(raw,baseline,GH_EM202_BYTES);
-  entry->request=*request;entry->resource=*original_resource;entry->published=1;model->native_identity=model;
-  model->enemy_entry=entry;model->script=script;entry->initialize.model.occurrence=4;
+  entry->request=*request;entry->resource=*original_resource;entry->published=1;entry->handle=handle;model->native_identity=model;
+  model->enemy_entry=entry;model->script=script;entry->initialize.model.occurrence=occurrence;
   init->enemy_actors[entry->slot]=&entry->object;work->room=trial==1?0x105:0x101;
   word_at(raw+0x2f4,0x4b00);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,0);
   word_at(raw+0x6e4,0);word_at(raw+0x6e8,0);word_at(raw+0x6ec,0);word_at(raw+0x5a8,0x3f800000);
@@ -32,12 +35,18 @@ static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
    case 7:word_at(raw+0x6ec,1);break;
    case 8:entry->request.dependency_flags=1;break;
    case 9:entry->request.object_kind=0x203;break;
-   case 10:entry->request.dependency_kind=0x203;break;
+   case 10:entry->request.dependency_kind=request->dependency_kind==0x200?0x202:0x203;break;
    case 11:entry->initialize.model.occurrence=1;break;
    case 12:model->enemy_entry=NULL;break;
    case 13:entry->resource.file_extent--;break;
    case 14:raw[0x2f7]=1;break;
    case 15:raw[0x2f6]=2;break;
+   case 16:case 17:case 18:
+    work->room=0x100;raw[0x640]=20;entry->request.entry_number=20;
+    if(trial==16)model->native_identity=NULL;
+    else if(trial==17)model->script.bytes++;
+    else entry->handle^=0x10000u;
+    break;
   }
   const gh_game_mt random=init->random;
   gh_enemy202_move move={.stage=8,.pending_ai_pc=0x234d30};
@@ -48,7 +57,7 @@ static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
   }else{
    if(move.frontier!=0x306200)fprintf(stderr,"MD4 grab trial%u pc%X stage%u call%u MD%u\n",trial,move.frontier,move.substate67_stage,call->active,entry->initialize.model.occurrence);
    C(move.frontier==0x306200&&call->active&&call->pending&&call->release_previous&&
-      call->motion_offset==read_word(resource+0x7cc)&&call->candidate_offset==read_word(resource+0x7d0)&&
+      call->motion_offset==read_word(resource+row)&&call->candidate_offset==read_word(resource+row+4)&&
       !call->start_frame_bits&&call->blend_frames==10&&!call->flags&&release.attempts==1);
    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
       move.frontier==0x306200&&release.attempts==2&&!release.accepted);
@@ -64,9 +73,9 @@ static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
   }
   C(!memcmp(&random,&init->random,sizeof(random))&&read_word(raw+0x548)==0x004a004a);
  }
- entry->request=*request;entry->resource=*original_resource;entry->published=1;model->native_identity=model;
- model->enemy_entry=entry;model->script=script;entry->initialize.model.occurrence=4;
+ entry->request=*request;entry->resource=*original_resource;entry->published=1;entry->handle=handle;model->native_identity=model;
+ model->enemy_entry=entry;model->script=script;entry->initialize.model.occurrence=occurrence;
  init->enemy_actors[entry->slot]=&entry->object;work->room=room;
  memcpy(model->root.bytes,baseline,GH_EM202_BYTES);word_at(player->bytes+0xf8,player_z);
- puts("PASS canonical dep202 actual MD4 grab7CC/7D0 start0blend10C1, constructor pause/resume and bound-phase1 no-repeat, wrongSEQ continuation and13 owner/resource/unarmed guards, no HP or MT changes across rooms");
+ printf("PASS canonical dep%X actual MD%u grab row%zX start0blend10C1, constructor pause/resume and bound-phase1 no-repeat, wrongSEQ continuation and16 owner/resource/unarmed guards including R100 legacy disguises, no HP or MT changes across rooms\n",request->dependency_kind,occurrence,row);
 }

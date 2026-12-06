@@ -3807,17 +3807,19 @@ static int registered_released_formation_owner(const gh_enemy202_move *s,const u
 
 /* 439DC0/439DC4 share234E24; the completed original bind remains the
  * caller when2705D8 or the paired player callback changes current state. */
+static int registered_em00_motion_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_default_grab_motion(const gh_enemy202_move *s)
 {
     const gh_actor_motion *motion=s->runtime.motion;
     const gh_actor_motion_call *call=&s->substate67_motion;
     const gh_object_view *resource=&s->runtime.entry->resource;
-    return resource->bytes&&resource->file_extent_known&&resource->file_extent>=0x7d8&&
+    const size_t row=s->runtime.entry->request.dependency_kind==0x200?0x50c:0x7cc;
+    return resource->bytes&&resource->file_extent_known&&resource->file_extent>=row+12&&
         resource->file_extent<=resource->size&&motion&&motion->bound&&motion->complete&&motion->sequence_valid&&
         motion->b.resource==resource->bytes&&motion->b.resource_bytes==resource->file_extent&&
         motion->b.model&&motion->b.model->motion_owner==motion&&!motion->flags&&!motion->start_frame_bits&&
-        motion->blend_frames==10&&motion->motion.offset==word(resource->bytes+0x7cc)&&
-        (motion->sequence_offset==word(resource->bytes+0x7d0)||motion->sequence_offset==word(resource->bytes+0x7d4))&&
+        motion->blend_frames==10&&motion->motion.offset==word(resource->bytes+row)&&
+        (motion->sequence_offset==word(resource->bytes+row+4)||motion->sequence_offset==word(resource->bytes+row+8))&&
         (!call->active||(call->complete&&call->current==motion&&call->release_previous&&
          call->next.model==motion->b.model&&call->next.resource==resource->bytes&&
          call->next.resource_bytes==resource->file_extent&&call->motion_offset==motion->motion.offset&&
@@ -3855,7 +3857,7 @@ static int registered_canonical_em02_grab_owner(const gh_enemy202_move *s,const 
     const gh_actor_model *model=motion->b.model;
     const gh_object_view *resource=&entry->resource;
     if(entry!=s->runtime.entry||entry->object.view.bytes!=p||
-       !gh_enemy_entry_model_is_default_counter(model)||entry->request.dependency_kind!=0x202||
+       !gh_enemy_entry_model_is_default_counter(model)||entry->request.dependency_kind!=0x202||word(p+0x564)!=0x202||
        entry->request.dependency_flags||resource->kind!=0x202||!resource->bytes||
        !resource->file_extent_known||resource->file_extent<0x7d8||resource->file_extent>resource->size||
        motion->b.resource_bytes!=resource->file_extent||model->motion_owner!=motion||
@@ -3869,7 +3871,10 @@ static int registered_canonical_em02_grab_owner(const gh_enemy202_move *s,const 
 }
 static int registered_default_grab_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
-    const int canonical_em02=registered_canonical_em02_grab_owner(s,p);
+    const int canonical_em02=registered_canonical_em02_grab_owner(s,p)||
+        (registered_em00_motion_owner(s,p)&&!word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x6ec)&&
+         !s->runtime.motion->b.borrowed_resource_owner&&!s->runtime.motion->b.borrowed_resource_entry&&
+         !gh_enemy_timers_held_weapon(&s->enemy->timers)&&!gh_enemy_timers_room_weapon(&s->enemy->timers));
     if(!s->enemy||s->pending_ai_pc!=0x234d30||
        (!registered_released_formation_owner(s,p)&&!registered_r102_em03_grab_owner(s,p)&&!canonical_em02))return 0;
     if(half(p+0x2f4)==0x4b00)return p[0x2f6]<=1&&!p[0x2f7]&&
@@ -11303,6 +11308,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
     const int devil=!enemy&&work->room==0x100&&dependency==0x220&&
         half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&!p[0x1650]&&!word(p+0x16c4)&&!p[0x2f7];
     if(!enemy&&!devil)return stop(s,0x234d30,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(invalid_registered_motion_witness(s))return stop(s,0x234d30,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r105=r105_opening_enemy(work,p);
     const int r101_key_carrier=(r101_scenery_enemy(work,p)||r101_arena_em27(work,p))&&!p[0x2f7];
     const unsigned stamp=half(p+0x640);

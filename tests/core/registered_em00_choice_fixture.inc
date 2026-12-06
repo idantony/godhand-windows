@@ -1,6 +1,6 @@
 /* Canonical plain constructor, actual MD0 resource; no room/stamp admission. */
-static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
- const uint8_t *resource,size_t resource_bytes,const gh_bundle *room)
+static void registered_em00_choice_case(const uint8_t *elf,size_t elf_bytes,
+ const uint8_t *resource,size_t resource_bytes,const gh_bundle *room,int grab_only)
 {
  gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap));
  C(!gh_game_room_pools_initialize_002a5d80(&pools,room,heap));
@@ -27,6 +27,11 @@ static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
  uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
  const gh_object_view actual_resource=enemy->entry.resource;const gh_model_view actual_script=model->script;
  const uint32_t actual_handle=enemy->entry.handle;
+ if(grab_only){
+ gh_motion_ik_globals grab_ik={0};C(!gh_motion_ik_globals_from_elf(&grab_ik,elf,elf_bytes));
+ registered_em02_grab_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,&grab_ik,baseline,&request,&actual_resource);
+  goto cleanup;
+ }
  for(unsigned trial=0;trial<14;++trial){
   uint8_t *raw=model->root.bytes;memcpy(raw,baseline,sizeof(baseline));
   enemy->entry.request=request;enemy->entry.resource=actual_resource;enemy->entry.published=1;enemy->entry.handle=actual_handle;
@@ -227,8 +232,17 @@ static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
  }
  puts("PASS MD0 level1/2/5 attack36 real-resource vectors, original 2/3MT selection+C1 cleanup retry, durable phase1 and six R100 legacy-disguise provenance rejects");
  model->native_identity=model;model->script=actual_script;enemy->entry.request=request;
- enemy->entry.resource=actual_resource;enemy->entry.published=1;enemy->entry.handle=actual_handle;C(!gh_enemy_entry_abort_prefix(&enemy->entry));
+ enemy->entry.resource=actual_resource;enemy->entry.published=1;enemy->entry.handle=actual_handle;
+ cleanup:
+ C(!gh_enemy_entry_abort_prefix(&enemy->entry));
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);free(enemy);free(init);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  puts("PASS canonical plain MD0 262AA8 original slide selection/retry, two rooms, eight ownership/resource/held negatives plus four known-native R100 legacy disguises, no HP/MT mutation");
+}
+
+static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
+ const uint8_t *resource,size_t resource_bytes,const gh_bundle *room)
+{
+ registered_em00_choice_case(elf,elf_bytes,resource,resource_bytes,room,0);
+ registered_em00_choice_case(elf,elf_bytes,resource,resource_bytes,room,1);
 }
