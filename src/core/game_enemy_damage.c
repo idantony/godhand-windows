@@ -2347,7 +2347,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int east_square_windup=rank==1&&effect==7&&r102_east_em00_square(enemy,p)&&
             half(p+0x2f4)==0x4700&&p[0x2f6]==1&&!p[0x2f7]&&half(p+0x3ac)==0x900&&
             word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u;
-        const int verified_motion = east_square_windup || r102_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const gh_actor_motion *combo=&enemy->motion.motion;
+        const gh_object_view *combo_resource=&enemy->entry.resource;
+        /* Original20A4CC tests SEQ100, then awards Heat and doubles ordinary
+         * Give power. The registered21FD50 row138 is the same caller branch. */
+        const int card_combo=effect==7&&word(p+0x2f4)==0x00011600u&&
+            gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
+            combo->bound&&combo->complete&&combo->sequence_valid&&combo_resource->file_extent>=0x140&&
+            combo->b.resource==combo_resource->bytes&&combo->motion.bytes==combo_resource->bytes&&
+            combo->motion.offset==word(combo_resource->bytes+0x138)&&
+            combo->sequence_offset==word(combo_resource->bytes+0x13c);
+        const int verified_motion = card_combo || east_square_windup || r102_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
