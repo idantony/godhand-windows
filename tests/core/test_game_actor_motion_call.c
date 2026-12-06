@@ -164,12 +164,46 @@ static void em03_approach_release(gh_disc *disc,const uint8_t *elf,size_t en,
   C(move.substate67_motion.complete&&motion->original_call.complete&&motion->original_call.release_previous&&
     motion->motion.offset==rd(data+0x1934+phase*4)&&motion->sequence_offset==rd(data+0x1938+phase*4)&&
     observer.completed>completed&&p[0x570]==255&&p[0x571]==255&&rd(p+0x548)==hp);
+  gh_actor_motion_call retire={0};
+  C(!gh_actor_motion_call_open_release_002a84a8(&retire,motion,release_effect,&observer)&&
+    !gh_actor_motion_call_release_step_002a84a8(&retire));
+ }
+ /* Exact post-selection BIND boundary of24FFAC/2505C8, using this same
+  * registered R104 owner, real resources and original306200 consumer. */
+ for(unsigned landing=0;landing<2;++landing)for(unsigned index=0;index<3;++index)for(unsigned mirror=0;mirror<2;++mirror){
+  uint8_t *p=model->root.bytes;
+  const unsigned row=(landing?0xa10u:0x9f8u)+8u*index;
+  wr(p+0x2f4,landing?0x00020301u:0x0301u);wr(p+0x17b4,80);p[0x17c3]=(uint8_t)mirror;
+  wr(p+0x16d0,rd(p+0x16d0)|0x04001000u);p[0x570]=p[0x571]=255;
+  memset(motion,0,sizeof(*motion));
+  C(!gh_actor_motion_begin_002a8578(motion,&b,rd(data+0x1934),rd(data+0x1938),0));
+  p[0x570]=p[0x571]=0;wr(p+0x574,2);observer.block0=1;
+  const unsigned completed=observer.completed;const uint32_t hp=rd(p+0x548);
+  gh_game_mt_seed_0030f2b0(&init->random,123);const gh_game_mt before=init->random;
+  gh_enemy202_move move={.stage=8,.pending_ai_pc=0x24f638,.state1_phase=13,.reaction_resource_offset=(uint16_t)row};
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player,elf,en);
+  fprintf(stderr,"EM03 heavy row%X mirror%u first status%u pc%08X C%u stage%u\n",
+    row,mirror,(unsigned)status,move.frontier,move.substate67_motion.release_previous,move.state1_phase);
+  C(status&&move.frontier==0x306200&&move.substate67_motion.release_previous&&
+    !move.substate67_motion.complete&&motion->motion.offset==rd(data+0x1934)&&
+    !memcmp(&before,&init->random,sizeof(before)));
+  status=gh_enemy202_move_00208be0(&move,enemy,&player,elf,en);
+  fprintf(stderr,"EM03 heavy row%X mirror%u resumed status%u pc%08X phase%u complete%u\n",
+    row,mirror,(unsigned)status,move.frontier,move.state1_phase,move.substate67_motion.complete);
+  C(move.substate67_motion.complete&&motion->original_call.complete&&motion->original_call.release_previous&&
+    motion->motion.offset==rd(data+row)&&motion->sequence_offset==rd(data+row+4)&&
+    motion->start_frame_bits==0&&motion->blend_frames==(landing?5u:2u)&&motion->flags==(mirror?2:0)&&
+    observer.completed>completed&&rd(p+0x548)==hp&&!memcmp(&before,&init->random,sizeof(before)));
+  gh_actor_motion_call retire={0};
+  C(!gh_actor_motion_call_open_release_002a84a8(&retire,motion,release_effect,&observer)&&
+    !gh_actor_motion_call_release_step_002a84a8(&retire));
  }
  C(!gh_enemy_entry_abort_prefix(&enemy->entry));
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));
  free(init);free(enemy);free(effects);free(esp);free(emit);free(data);free(room_data);
  puts("PASS registered R104 EM03 approach three original C1 rows and real oldSEQ/pending release consumer retry");
+ puts("PASS registered R104 heavy recoil six original rows, blend2/5, mirror0/1 and actual C1 consumer pause/retry; component BIND boundary only");
 }
 
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,n,cn,emn;uint8_t*r=load(d,"st1/r100.dat",&rn),*data=load(d,"pl/pl00.dat",&n),*core=load(d,"etc/core.dat",&cn);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en),*em=load(d,"em/em02.dat",&emn);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));em03_approach_release(d,elf,en,core,cn);gh_disc_close(d);
