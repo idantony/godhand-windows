@@ -131,6 +131,15 @@ recording under its actual source revision and record a new full replay before
 claiming the corrected outcome. Do not invent tick, HP, room or RNG guards to
 force the corrected program back onto an incorrect reference.
 
+Audit the original successor after an operation ends, including jump-table
+destinations and each random call. A host shortcut can reproduce a recording
+while omitting the original AI tail. When review confirms that omission,
+invalidate acceptance after that point and establish a corrected baseline.
+Keep parameter eligibility separate from semantics: admitting both zero-start
+and seek-start motion calls does not mean both use the seek initialization.
+Decode raw ABI flags at their actual wrapper before translating their meaning
+to a C parameter; a zero machine argument can select a true release operation.
+
 For platform save tests, use an isolated profile and verify the old bytes
 between write and explicit close. Check abort, failed replacement, and retry,
 including original file tails and the separate visibility marker for a save
