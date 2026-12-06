@@ -35,6 +35,8 @@ def build_commands(args, project=None):
         verification.extend(["--focus", name])
     if args.hardware_audio:
         verification.append("--hardware-audio")
+    if getattr(args, "keep_going", False):
+        verification.append("--keep-going")
     if args.archive_report is not None:
         verification.extend(["--archive-report", str(args.archive_report.resolve())])
     for name in ("movie_codec", "adx_reference_wave", "event_adx_reference_wave"):
@@ -199,6 +201,8 @@ def main(argv=None):
                  "adx-reference-wave", "event-adx-reference-wave"):
         parser.add_argument("--" + name, type=Path)
     parser.add_argument("--hardware-audio", action="store_true")
+    parser.add_argument("--keep-going", action="store_true",
+                        help="finish independent native tests after failures; still fail the report")
     parser.add_argument("--archive-report", type=Path, metavar="FRESH_PATH",
                         help="preserve the native verification report in a new file (never overwrite)")
     parser.add_argument("--windows-report-dir", type=Path, metavar="FRESH_DIR",
@@ -208,6 +212,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.focus and args.only != "native-tests":
         parser.error("--focus requires --only native-tests")
+    if args.keep_going and args.only not in NATIVE_GROUPS:
+        parser.error("--keep-going requires native verification")
     if args.only == "native-tests" and args.windows_report_dir is not None:
         parser.error("use --archive-report for native-tests")
     if args.keep_executable and args.windows_report_dir is None:

@@ -153,13 +153,16 @@ static gh_actor_motion_status proof_sound(void *context,const gh_motion_sound_re
   data_fault=0;
   uint32_t legacy=0;unsigned legacy_owner=0;
   C(!gh_se_voice_request_attached(b->voices,&legacy_owner,&legacy_owner,model,-1,0,0x85,0,0,recovery_probe,b->tables,NULL,NULL,&legacy)&&legacy);
-  C(gh_se_voice_update(b->voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(b->voices)==0x2cf058&&!voice_record.plays);
+  gh_se_voice_info prepared;
+  C(!gh_se_voice_query(b->voices,legacy,&prepared)&&prepared.pending&&
+    !prepared.native_voice&&prepared.program==0x85&&prepared.attached_model==model&&!voice_record.plays);
   C(!gh_se_voice_abort_attached_owner(b->voices,&legacy_owner));
   /* Original direct cues also pass through the host motion wrapper, with
    * no claimed SEQ provenance. Preserve that independent contract. */
   gh_motion_sound_request direct={.model=model,.actor=&model->root,.program=0x85};
   C(!gh_se_voice_request_attached_sequence(b->voices,&legacy_owner,&legacy_owner,model,-1,0,0x85,0,0,recovery_probe,b->tables,NULL,NULL,&legacy,&direct)&&legacy);
-  C(gh_se_voice_update(b->voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(b->voices)==0x2cf058&&!voice_record.plays);
+  C(!gh_se_voice_query(b->voices,legacy,&prepared)&&prepared.pending&&
+    !prepared.native_voice&&prepared.program==0x85&&prepared.attached_model==model&&!voice_record.plays);
   C(!gh_se_voice_abort_attached_owner(b->voices,&legacy_owner));
   clock_t begin=clock();volatile unsigned passed=0;
   for(unsigned i=0;i<100000;i++)passed+=(unsigned)gh_actor_motion_sequence_sound_proof(request,&proof);
