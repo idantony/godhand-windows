@@ -1807,8 +1807,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        (kind==0x3b&&(b->work->room==0x100||b->work->room==0x101||b->work->room==0x102));
    const int short_hit=(kind==0x37&&(b->work->room==0x100||b->work->room==0x101||b->work->room==0x102||
                        b->work->room==0x103||b->work->room==0x105))||
-                       (kind==0x3d&&(b->work->room==0x100||b->work->room==0x103||
-                        b->work->room==0x104||b->work->room==0x105))||
+                       kind==0x3d|| /* Original 109DE8 table has no room predicate. */
                        (kind==0x3a&&(b->work->room==0x100||b->work->room==0x101||b->work->room==0x102))||
                        kind==0x3c||
                        ((kind==0x49||kind==0x4e)&&b->work->room==0x103)||

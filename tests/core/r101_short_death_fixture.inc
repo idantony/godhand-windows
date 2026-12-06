@@ -54,4 +54,21 @@ static void check_r101_short_death(uint8_t *elf, size_t bytes) {
   C(!fesetenv(&original));
   puts("PASS R101 kind37 short death actual ELF, malformed/truncated retry, unknown kind/room "
        "guards, no HP/cooldown re-debit, four FENV");
+  const uint16_t rooms[] = {0x100,0x101,0x102,0x103,0x104,0x105,0x200,0x999};
+  for(unsigned i=0;i<sizeof(rooms)/sizeof(*rooms);++i){
+    gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+    gh_game_init_state_initialize(init);
+    const gh_game_mt random=init->random;
+    uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_game_title_player player={0};
+    C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+    gh_boot_work work={.room=rooms[i]};
+    gh_player_frame_bindings b={.player=&player,.work=&work,.init=init,.elf=elf,.elf_bytes=bytes};
+    gh_game_player_frame frame={.b=b,.bound=1,.stage=10,.damage_stage=13,.pending_damage_kind=0x3d};
+    put(raw+0x548,100);put(raw+0x2f4,0x07020301);
+    C(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&
+      frame.frontier==0x1351d8&&frame.damage_stage==7&&w(raw+0x2f4)==2&&w(raw+0x548)==100&&
+      !memcmp(&random,&init->random,sizeof(random)));
+    free(init);
+  }
+  puts("PASS actual ELF kind3D lethal table selector shared across eight rooms, no HP/RNG writes");
 }
