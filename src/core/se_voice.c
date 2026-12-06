@@ -3586,17 +3586,15 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int player_death=adsr2==0x5fcb&&candidate->source_owner&&bank==3&&program==14&&
     candidate->requested_bank==0&&candidate->requested_program==0xd6&&candidate->part_index==-1&&
     candidate->model&&candidate->model->work&&
-    (candidate->model->work->room==0x100||candidate->model->work->room==0x101||candidate->model->work->room==0x102||
-     candidate->model->work->room==0x103||candidate->model->work->room==0x104||
-     candidate->model->work->room==0x105)&&
     candidate->model->root.bytes&&candidate->model->root.size>=0x54c&&
     candidate->model->root.original_vtable214==0x41d220&&
     h(candidate->model->root.bytes+0x2fe)==0x100&&
     (h(candidate->model->root.bytes+0x2f4)==0x0102||
      h(candidate->model->root.bytes+0x2f4)==0x0002||
      r100_devil_held_player_voice(candidate)||
-     /* Actual corrected R100 short catch: 11C348 still owns A01 on death. */
-     (candidate->model->work->room==0x100&&candidate->model->root.size>=0x1660&&
+     /* Original11C348 still owns A01 when the lethal catch requests D6.
+      * The global PL00 descriptor and PCM do not depend on the room. */
+     (candidate->model->root.size>=0x1660&&
       w(candidate->model->root.bytes+0x214)==0x41d220&&
       w(candidate->model->root.bytes+0x2f4)==0x00010a01u)||
      r103_boss_throw_player_voice_model(candidate)||r103_hold_death_player_voice(candidate)||

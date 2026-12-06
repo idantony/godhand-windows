@@ -13,7 +13,7 @@ static void check_r101_death_voice_pending(gh_disc *disc, gh_audio_output *outpu
     !sample_words[3]);
   uint64_t reference = 0;
   size_t reference_frames = 0;
-  for (unsigned variant = 0; variant < 7; variant++) {
+  for (unsigned variant = 0; variant < 9; variant++) {
     gh_se_mix mix;
     gh_se_voice_engine *voices;
     C(!gh_se_mix_boot_defaults_002c9e78(&mix, 0, GH_SE_DSP_NATIVE_LINEAR_REFERENCE) &&
@@ -21,8 +21,11 @@ static void check_r101_death_voice_pending(gh_disc *disc, gh_audio_output *outpu
       !gh_se_voice_bind_pitch_reference(voices, disc));
     gh_boot_work work = {.room = variant == 0 ? 0x100 : variant == 4 ? 0x999 : 0x101};
     uint8_t raw[0x1980] = {0};
+    memcpy(raw + 0x214, &(uint32_t){0x41d220}, 4);
     memcpy(raw + 0x2fe, &(uint16_t){0x100}, 2);
-    memcpy(raw + 0x2f4, &(uint32_t){variant == 3 ? 0x301 : 2}, 4);
+    memcpy(raw + 0x2f4, &(uint32_t){variant >= 7 ? 0x00010a01 : variant == 3 ? 0x301 : 2}, 4);
+    if (variant == 8)
+      work.room = 0x200;
     if (variant == 2)
       memcpy(raw + 0x54a, &(uint16_t){1}, 2);
     memcpy(raw + 0xb0, (float[]){0, 0, 1, 1}, 16);
@@ -38,7 +41,7 @@ static void check_r101_death_voice_pending(gh_disc *disc, gh_audio_output *outpu
     gh_voice_status status =
         gh_se_voice_request_attached(voices, &model, &handle, &model, -1, variant == 6 ? 3 : 0,
                                      0xd6, 0, 0, attached_probe, NULL, NULL, NULL, &handle);
-    if (variant < 2) {
+    if (variant < 2 || variant == 4 || variant >= 7) {
       C(!status && handle);
       gh_se_voice_info info;
       C(!gh_se_voice_query(voices, handle, &info) && info.pending && !info.native_voice &&
@@ -68,6 +71,6 @@ static void check_r101_death_voice_pending(gh_disc *disc, gh_audio_output *outpu
     gh_se_voice_destroy(voices);
   }
   gh_audio_registry_destroy(registry);
-  puts("PASS original pending death PCM R100/R101 identical; living/state/room/identity rejected, "
+  puts("PASS original pending death PCM and lethal A01 cue independent of room; living/state/identity rejected, "
        "wrong bank emits no voice; no device submission");
 }
