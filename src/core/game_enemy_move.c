@@ -12151,7 +12151,7 @@ static gh_actor_motion_status advance_substate4e_002363e8(gh_enemy202_move *s,ui
         if(!enemy->b.solids||gh_collision_solid_set_enabled_001351d8(enemy->b.solids,actor,0,&pc))
             return stop(s,pc?pc:0x1351d8,GH_ACTOR_MOTION_UNSUPPORTED);
         const unsigned phase=p[0x2f6];
-        if((!arena_boss&&!wave_em02&&(phase==4||phase==5))||phase>7)
+        if((!arena_boss&&!wave_em02&&!registered_em03&&(phase==4||phase==5))||phase>7)
             return stop(s,0x2363e8,GH_ACTOR_MOTION_UNSUPPORTED);
         s->substate67_stage=phase==5||phase==7?INPUT:(phase&1u)?PROMPT:BIND;
     }

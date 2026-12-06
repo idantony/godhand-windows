@@ -4711,7 +4711,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      attacker->original_vtable214==0x4479c8&&w(source+0x214)==0x4479c8&&
      attacker->size>=0x16c8&&!source[0x1650]&&
      ((stamp==29&&w(source+0x16c4)==2)||(stamp==32&&!w(source+0x16c4)));
-  if((!arena_boss&&!wave_em02&&(p[0x2f6]==4||p[0x2f6]==5))||
+  if((!arena_boss&&!wave_em02&&!registered_em03&&(p[0x2f6]==4||p[0x2f6]==5))||
      (!registered_em03&&!area11&&!side&&!arena&&!arena_boss&&!wave_em02&&(b->work->room!=0x100||dependency!=0x203||stamp!=19)))
    return fail(s,0x11c608,GH_PLAYER_FRAME_UNSUPPORTED);
   if(!s->hurt_phase){

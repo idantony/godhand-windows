@@ -79,10 +79,11 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       entry->request.entry_number==0x17&&!entry->request.appearance&&
       h(owner->root.bytes+0x640)==0x17&&w(owner->root.bytes+0x564)==0x202&&
       w(owner->root.bytes+0x16c4)==2;
+   const int dead_long=state==0x00050b01&&(int16_t)h(m->root.bytes+0x54a)<1;
    const int long_grab=gh_enemy_entry_model_is_default_counter(owner)&&
       (entry->request.dependency_kind==0x203||at0b_em02)&&!entry->request.dependency_flags&&
       !w(owner->root.bytes+0x6ec)&&
-      (state==0x00010b01||state==0x00030b01||state==0x00070b01);
+      (state==0x00010b01||state==0x00030b01||state==0x00070b01||dead_long);
    /* Existing11D4B0 binds the registered EM15 lender's two original throw
     * rows before PL00 advances phase0 to1. The variant selects the row. */
    const int boss_throw=m->work->room==0x103&&
@@ -90,10 +91,10 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       !entry->request.dependency_flags&&entry->request.entry_number==1&&
       entry->request.appearance==15&&h(m->root.bytes+0x2f4)==0x0f01&&
       m->root.bytes[0x2f6]==1&&m->root.bytes[0x2f7]<=1;
-   const size_t row=boss_throw?(m->root.bytes[0x2f7]?0x1bb0:0x1bb8):paired_release?0xc90:escape?0x538:short_grab?0x520:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
+   const size_t row=boss_throw?(m->root.bytes[0x2f7]?0x1bb0:0x1bb8):paired_release?0xc90:escape?0x538:short_grab?0x520:dead_long?0x810:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
    if((!short_grab&&!long_grab&&!escape&&!paired_release&&!boss_throw)||!span(resource->file_extent,row,8)||
       s->motion.offset!=w(data+row)||s->sequence_offset!=w(data+row+4)||
-      s->start_frame_bits||s->flags||s->blend_frames!=((long_grab&&state==0x00070b01)||paired_release?3:0))return 0;
+      s->start_frame_bits||s->flags||s->blend_frames!=((long_grab&&(state==0x00070b01||dead_long))||paired_release?3:0))return 0;
    /* Allocation padding is not authored SEQ data. */
    n=resource->file_extent;
    literal_core_origin=escape||paired_release||boss_throw;

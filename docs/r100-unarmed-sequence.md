@@ -170,3 +170,27 @@ The real control variant advances17,193 ->17,265 with all14,694 shared Move
 samples matching. Its next frontier11C608 is the existing paired lethal
 phase4: Gene now has0 HP. The original death/borrow continuation still needs
 its own admission; this is not a successful room exit.
+
+
+The unchanged scenery-counter continuation next reached the original lethal
+long-grab phase4 at tick17265 (PL00 state00040B01, HP0). Actual11C608's phase4
+calls23A300(selector9, start0, blend3), starts the existing death fade and score
+operation, then consumes phase5. Original2363E8 selects7F0/7F4 for a zero-HP
+paired player;23A300 selects810/814 for PL00. The already implemented phase4/5
+bodies now accept the same canonical registered EM03 lender that owns the earlier
+808/7F8/800 phases. No HP or death algorithm changes were required.
+
+The private complete-pairs record independently checks the acquired EM02 extent
+and SHA256, then records all speed, sound, interval and effect tables for all eight
+paired rows. PL00 row810 is motion2DEE40/SEQ2E16C0: zero speed records, six sound
+records, one interval record and no effects. Borrowed sequence proof requires the
+same registered allocation/handle/resource, phase5 with zero HP, exact810 pair and
+blend3. The real factory fixture covers the six-record SEQ's first sound with
+repeated proof calls, rejects positive HP or a changed blend, and retains the
+existing changed state/record/index/MTB/SEQ and owner rejection cases.
+
+The frozen ce5079a CPU replay passes the lethal phase4/5 and reaches the19000
+cap with frontier0 and18850 packet frames. All14766 shared Move samples through
+15400 match the preceding scenery-counter run; Gene remains defeated. This proves
+the original death continuation, not a completed exit route. Both enemy-entry
+and player-frame focused checks pass on the same frozen source.

@@ -1500,6 +1500,7 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
      (registered_em03_long_grab_attacker(s,live.enemy202)||r102_area11_grab_attacker(s,live.enemy202)||r101_side_long_grab_attacker(s,live.enemy202)||r103_grab_attacker(s,live.enemy202,0x203)||
       r103_grab_attacker(s,live.enemy202,0x214));
  const int arena=r103_grab_attacker(s,live.enemy202,0x200);
+ const int registered_long_release=selector==0xb&&phase==4&&registered_em03_long_grab_attacker(s,live.enemy202);
  const int west_death=selector==0xb&&phase==4&&r100_wave_em02_grab_attacker(s,live.enemy202);
  const int west_short_grab=selector==0xa&&r100_west_em00_grab_attacker(s,live.enemy202);
  const int short_grab=selector==0xa&&
@@ -1534,10 +1535,10 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
  const int arena_death=selector==0xb&&phase==4&&r103_grab_attacker(s,live.enemy202,0x214);
  if(!counter&&(p[0x2f4]!=1||
      (selector!=0xa&&selector!=0xb)||
-     (selector==0xa?phase!=0:(phase!=0&&phase!=2&&phase!=6&&!arena_death&&!west_death))))return 0;
+     (selector==0xa?phase!=0:(phase!=0&&phase!=2&&phase!=6&&!arena_death&&!west_death&&!registered_long_release))))return 0;
  const gh_object_view *resource=&live.enemy202->entry.resource;
  const size_t row=counter?0x538:selector==0xa?0x520:
-     (arena_death||west_death)&&(int16_t)(u32(p+0x548)>>16)<1?0x810:phase>=4?0x800:phase==2?0x7f8:0x808;
+     (arena_death||west_death||registered_long_release)&&(int16_t)(u32(p+0x548)>>16)<1?0x810:phase>=4?0x800:phase==2?0x7f8:0x808;
  return resource->bytes&&resource->file_extent_known&&resource->file_extent>=row+8&&
   resource->file_extent<=resource->size&&
   r->resource==resource->bytes&&r->resource_bytes==resource->size&&
