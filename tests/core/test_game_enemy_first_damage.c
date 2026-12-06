@@ -2628,6 +2628,70 @@ static int check_registered_default_triangle_owner(gh_enemy_actor *enemy,gh_game
   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&(word(e+0x548)>>16)==62&&word(e+0x5b4)==stun&&
     !memcmp(after_heat,init->heat,sizeof(after_heat))&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
+ /* Lethal amplified Give12 from the same actual skill29 collision ledger.
+  * Baseline the post draw AFTER real Take, so its own counter probes are not
+  * confused with the caller's single15/30 draw. Never fabricate a second hit. */
+ for(unsigned test=0;test<7;++test){
+  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+  memcpy(body->bytes,hit,sizeof(hit));memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+  enemy->entry.request=request;model->native_identity=identity;enemy->entry.b.work->room=0x105;
+  enemy->entry.request.appearance=e[0x1650]=5;memcpy(e+0x16c4,&(uint32_t){1},4);
+  memcpy(e+0x2f4,&(uint32_t){0x00011500},4);memcpy(e+0x54a,&(uint16_t){23},2);
+  memset(e+0x54c,0,4);memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);
+  memset(e+0x17cc,0,4);memset(e+0x17ca,0,2);memset(e+0x16e8,0,8);
+  memcpy(e+0x16d0,&(uint32_t){0x24200402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+  memcpy(e+0x3ac,&(uint16_t){0x100},2);memcpy(e+0x5b4,&(uint32_t){7},4);
+  memcpy(e+0x5b8,&(uint32_t){0x3f800000},4);
+  e[0x17b9]=(uint8_t)(request.dependency_kind==0x203?0:1);e[0x17ba]=e[0x17bb]=e[0x17bc]=e[0x17bd]=1;
+  e[0x17bf]=e[0x17c1]=0;memcpy(e+0x760,&(uint32_t){1026217984u},4);
+  memcpy(p+0x2f4,&(uint32_t){0x00010600},4);memset(p+0x5e8,0,4);memset(p+0x5fc,0,4);
+  gh_game_mt_seed_0030f2b0(&init->random,123u+(test==1));
+  gh_enemy202_hit_call lethal={0};uint32_t pc=0;
+  const gh_actor_motion_status taken=gh_enemy202_hit_0020a178(&lethal,enemy,&player->view,1,&pc);
+  if(taken)fprintf(stderr,"default lethal Triangle dep%03X test%u status%d pc%08X phase%u\n",request.dependency_kind,test,taken,pc,lethal.phase);
+  CHECK(!taken&&!pc&&lethal.phase==5&&lethal.reacted&&!(word(e+0x548)>>16)&&word(e+0x2f4)==0x701&&
+    word(e+0x17b4)==24&&(word(e+0x3ac)&0x100u));
+  CHECK((word(body->bytes+0x44)>>16)==0x12&&word(body->bytes+0x4c)==12&&
+    (word(body->bytes+0x44)&0xffffu)==10&&!word(body->bytes+0x40)&&word(body->bytes+0x60)==3);
+  const gh_game_mt before=init->random;gh_game_mt expected=before;
+  if(test==2)model->native_identity=NULL;
+  if(test==3)memcpy(body->bytes+0x4c,&(uint32_t){13},4);
+  if(test==4)memcpy(body->bytes+0x44,&(uint16_t){11},2);
+  if(test==5)memcpy(body->bytes+0x60,&(uint32_t){1},4);
+  if(test==6)memcpy(body->bytes+0x46,&(uint16_t){0x7fff},2);
+  const uint32_t stun_before=word(e+0x5b4),timer_before=word(e+0x5b8);
+  const gh_actor_motion_status posted=gh_enemy202_hit_stun_0028ed28(enemy,&pc);
+  if(test>=2){
+   CHECK(posted==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x208f34&&word(e+0x5b4)==stun_before&&
+     word(e+0x5b8)==timer_before&&!memcmp(&before,&init->random,sizeof(before)));
+  }else{
+   uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   CHECK(!posted&&!pc&&word(e+0x5b4)==stun_before+3u*(15u<<(draw&1u))&&word(e+0x5b8)==0x42b40000&&
+     !memcmp(&expected,&init->random,sizeof(expected))&&!(word(e+0x548)>>16)&&word(e+0x2f4)==0x701);
+   /* Resume this exact retained Take at the manager's phase9 cursor. The
+    * manager byte538 and actor byte538 deliberately disagree in BOTH arms. */
+   uint8_t *work_bytes=(uint8_t*)enemy->entry.b.work;
+   const uint32_t manager514=word(init->enemies+0x514),work590=word(work_bytes+0x590);
+   const uint32_t status16d4=word(e+0x16d4);
+   const uint8_t manager538=init->enemies[0x538],actor538=e[0x538];
+   memcpy(init->enemies+0x514,&(uint32_t){0},4);
+   memcpy(work_bytes+0x590,&(uint32_t){work590&~0x800u},4);
+   memcpy(e+0x16d4,&(uint32_t){status16d4&~0x8000u},4);
+   init->enemies[0x538]=(uint8_t)test;e[0x538]=(uint8_t)!test;
+   lethal.phase=9;
+   for(unsigned axis=0;axis<3;++axis)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   CHECK(!gh_enemy202_impact_00271810(&lethal,enemy,&player->view,&pc)&&!pc&&lethal.phase==10&&
+     lethal.impact.bank==0x58&&lethal.impact.index==(test?0u:0x12u)&&
+     lethal.impact.heat_after_critical==1&&lethal.impact.scale==1&&lethal.impact.mode==-1&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   const gh_enemy202_hit_call completed_impact=lethal;
+   CHECK(!gh_enemy202_impact_00271810(&lethal,enemy,&player->view,&pc)&&!pc&&
+     !memcmp(&completed_impact,&lethal,sizeof(lethal))&&!memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy(init->enemies+0x514,&manager514,4);init->enemies[0x538]=manager538;
+   memcpy(work_bytes+0x590,&work590,4);memcpy(e+0x16d4,&status16d4,4);e[0x538]=actor538;
+  }
+ }
+ puts("PASS real registered skill29 lethal23to0 amplified Take: one post MT,15/30x3 stun/timer90; forged owner/power/program/flags/effect reject without post writes or MT");
  /* Same real producer/Take ledger, now an original0701phase1/SEQ4 HP0
   * continuation.20A178 suppresses Heat on HP0;20DA18 sees newly saved0 and
   * declines before MT, preserving the already bound fall and state. */

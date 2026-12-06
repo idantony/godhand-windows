@@ -304,6 +304,17 @@ static int registered_default_triangle_owner(const gh_enemy_actor *enemy,const u
  return effect==0x12&&registered_default_contact_owner(enemy,actor,effect);
 }
 
+/* The manager reaches 208E48 after the registered Take has committed its
+ * amplified power. A lethal contact clamps HP but retains the full power. */
+static int registered_default_triangle_post(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+{
+ if(!(half(actor+0x3ac)&0x100u)||!registered_default_triangle_owner(enemy,actor,effect))return 0;
+ const uint32_t power=2u*word(enemy->hitareas.units[0].bytes+0x4c);
+ const uint32_t previous=word(actor+0x17ac);
+ return previous>0&&previous<=INT16_MAX&&word(actor+0x17b4)==power&&
+    half(actor+0x54a)==(previous>power?previous-power:0u);
+}
+
 static int registered_em00_square(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
  return ordinary_square_sequence(actor)&&registered_em00_square_owner(enemy,actor,effect);
@@ -3441,7 +3452,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         (amplified && !ceramic && !grenade && !shockwave && !heat_contact && !back_circle && !boss_square && !r104_punch &&
          !r101_key_carrier_punch(enemy,p,effect) &&
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,effect)) && !r101_side_arena_punch(enemy,p,effect) &&
-         !(triangle && (registered_amplified||r200_em02_triangle_recoil(enemy,p)||r100_amplified_triangle_receiver(enemy,p) ||
+         !(triangle && (registered_amplified||registered_default_triangle_post(enemy,p,effect)||
+        r200_em02_triangle_recoil(enemy,p)||r100_amplified_triangle_receiver(enemy,p) ||
         r104_amplified_triangle_fall(enemy,p) || r103_first_wave_em00(enemy) || r103_arena_em0a(enemy,p) || r103_boss_player_strike_target(enemy,p))) &&
          !registered_em00_amplified_post(enemy,p,effect) && !r102_close_em00_punch(enemy, p, effect) && !r102_stamp2_punch(enemy, p, effect)))
         return stop(frontier, 0x208f34);
@@ -3720,8 +3732,12 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     }
     if(call->effect==0x2a)
         return take_impact_00271810(call,&enemy->entry,body,enemy,player,frontier);
-    if(r102_amplified_player_post(enemy,body,player)&&
-       (call->effect==0x12||(!call->effect&&half(body->bytes+0x46)==7))){
+    const gh_title_player_view *triangle_source=NULL;
+    const int registered_triangle=call->effect==0x12&&(int32_t)word(init->enemies+0x514)<=0&&
+        registered_default_triangle_post(enemy,p,half(body->bytes+0x46))&&
+        !gh_hitarea_object_last_hit_actor(body,&triangle_source)&&triangle_source==player;
+    if(registered_triangle||(r102_amplified_player_post(enemy,body,player)&&
+       (call->effect==0x12||(!call->effect&&half(body->bytes+0x46)==7)))){
         /* Existing 271518/critical/Heat request cursor, using the original
          * manager byte for 292F08. Do not assume the scene or critical guard. */
         if((int32_t)word(init->enemies+0x514)>0)return stop(frontier,0x271cf8);
