@@ -2,16 +2,20 @@
 #include "game_enemy_factory.h"
 #include "game_enemy_initialize.h"
 #include "game_enemy_model.h"
+#include "adx.h"
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <fenv.h>
+#include <math.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint8_t *read_file(gh_disc*d,const char*p,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,p,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*b=malloc(*n);C(b&&!gh_disc_read(d,i,0,b,*n));return b;}
 typedef struct {gh_sound_scene*s;gh_bundle*b;gh_boot_work*w;gh_dvd_jobs*d;gh_heap*h;gh_task_threads*t;int done;} loader;
 static void load(void*p,int32_t unused){loader*l=p;(void)unused;C(!gh_sound_scene_initialize_002cabe8(l->s,l->b,l->w,l->d,l->h,l->t));l->done=1;}
 static void store(void*p,float f){memcpy(p,&f,4);}
+static uint32_t word(const void*p){uint32_t n;memcpy(&n,p,4);return n;}
+static uint64_t pcm_hash(const int16_t*p,size_t samples){uint64_t h=UINT64_C(14695981039346656037);for(size_t i=0;i<samples;i++){uint16_t v=(uint16_t)p[i];h=(h^(v&255u))*UINT64_C(1099511628211);h=(h^(v>>8))*UINT64_C(1099511628211);}return h;}
 
 static void devil_spawn_sound(gh_disc *disc,gh_heap *heap,gh_room_pools *pools,gh_boot_work *work,
  gh_audio_output *output,const gh_actor_attached_sound_bindings *bindings)
@@ -31,6 +35,7 @@ static void devil_spawn_sound(gh_disc *disc,gh_heap *heap,gh_room_pools *pools,g
     (gh_core_save_view){save,sizeof(save)},&scenario,NULL,pools,heap,&fog,
     GH_STATIC_BINARY32_REFERENCE)==GH_ACTOR_MODEL_UNSUPPORTED&&init.frontier==0x28ebf0);
  gh_actor_model *model=&init.model.model;
+ C(!model->enemy_entry); /* Existing nonregistered R100 direct caller, not the finite own-resource SEQ domain. */
  store(enemy.view.alias_f0,10);
  store(enemy.view.alias_f0+4,0);
  store(enemy.view.alias_f0+8,0);
@@ -53,19 +58,51 @@ static void devil_spawn_sound(gh_disc *disc,gh_heap *heap,gh_room_pools *pools,g
  gh_motion_sound_request request={.model=model,.actor=&enemy.view,.bank=0,.program=5};
  uint32_t handle=0,frontier=0;
  gh_game_mt before=*bindings->random;
- C(!gh_actor_attached_sound_motion(&source,&request,&handle,&frontier)&&handle&&!frontier);
  gh_se_voice_engine *voices=bindings->voices;
+ /* Original flag8 uses AFD0/member0. Missing CRI key/config pauses the SAME
+  * call; neither the old SPU slot0 nor a fake registered entry can replace it. */
+ C(gh_actor_attached_sound_motion(&source,&request,&handle,&frontier)==GH_ACTOR_MOTION_UNSUPPORTED&&
+   !handle&&frontier==0x2ca34c&&model->sound_borrowers==1&&gh_se_voice_attached_reservations(voices)==1);
+ C(gh_actor_attached_sound_motion(&source,&request,&handle,&frontier)==GH_ACTOR_MOTION_UNSUPPORTED&&
+   !handle&&frontier==0x2ca34c&&!memcmp(&before,bindings->random,sizeof(before)));
+ const size_t elf_size=(size_t)gh_disc_boot_elf_size(disc);uint8_t*elf=malloc(elf_size);
+ C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_size));
+ C(gh_se_voice_bind_external_adx(voices,disc,control,elf,52)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2ca34c);
+ C(!gh_se_voice_bind_external_adx(voices,disc,control,elf,elf_size));
+ int16_t decibels[128];C(!gh_adx_volume_table_from_elf(elf,elf_size,decibels)&&decibels[70]==-52&&decibels[66]==-57);
+ gh_audio_registry*registry=bindings->scene->registry;gh_sound_span afd,shadow,tail;uint64_t offset,bytes;
+ C(!gh_audio_external_sample(registry,0,0,&afd,&offset,&bytes)&&afd.size==32&&
+   !word(afd.data)&&word(afd.data+8)==0x09015dc0&&offset==2048&&bytes==80734);
+ size_t afs;C(!gh_disc_find(disc,"se/core.afs",&afs));uint8_t*encoded=malloc((size_t)bytes);C(encoded&&!gh_disc_read(disc,afs,offset,encoded,(size_t)bytes));
+ gh_adx_key key;gh_adx_decoder*decoder;gh_adx_info format;C(!gh_adx_key_from_elf(elf,elf_size,&key)&&!gh_adx_open(encoded,(size_t)bytes,&key,&decoder)&&!gh_adx_inspect(decoder,&format));
+ C(format.channels==2&&format.sample_rate==24000&&format.sample_count==71689);
+ int16_t*reference=malloc((size_t)format.sample_count*4);size_t decoded;C(reference&&!gh_adx_decode(decoder,reference,format.sample_count,&decoded)&&decoded==format.sample_count&&pcm_hash(reference,decoded*2)==UINT64_C(0xc2099acb3874ece7));
+ free(reference);gh_adx_close(decoder);free(encoded);free(elf);
+ C(!gh_audio_sample_at(registry,0,0,&shadow,&tail));uint8_t original_shadow[16];memcpy(original_shadow,shadow.data,16);
+ memcpy((uint8_t*)shadow.data,&(uint32_t){word(shadow.data)+16},4); /* Irrelevant old SPU placeholder is not the source. */
+ C(!gh_actor_attached_sound_motion(&source,&request,&handle,&frontier)&&handle&&!frontier);
+ memcpy((uint8_t*)shadow.data,original_shadow,16);
  gh_se_voice_info info;
- C(!gh_se_voice_query(voices,handle,&info)&&info.pending&&info.position_mode==2&&info.rate==18000&&
-    info.sample_slot==0&&info.pitch_q12==1536&&info.frames==51894&&model->sound_borrowers==1);
+ C(!gh_se_voice_query(voices,handle,&info)&&info.pending&&info.position_mode==2&&info.rate==24000&&
+    info.sample_slot==0&&info.pitch_q12==4096&&model->sound_borrowers==1&&gh_se_voice_external_adx_nodes(voices)==1);
  const int16_t *pcm;
  size_t frames;
- C(!gh_se_voice_pcm_view(voices,handle,&pcm,&frames)&&pcm&&frames==51894);
- C(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&info)&&info.native_voice&&
-    !info.pending&&info.channel==49&&info.distance==10&&!info.azimuth&&!info.pan&&info.level_q14==9070);
+ C(gh_se_voice_pcm_view(voices,handle,&pcm,&frames)==GH_VOICE_UNSUPPORTED); /* This inspection API is mono-only. */
+ ((uint8_t*)afd.data)[12]^=1;
+ C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x373298&&
+   !gh_se_voice_query(voices,handle,&info)&&info.pending&&!info.native_voice&&!memcmp(&before,bindings->random,sizeof(before)));
+ ((uint8_t*)afd.data)[12]^=1;
+ C(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&info));
+ fprintf(stderr,"CORE5 native%u pending%u legacy_info_frames%u channel%u distance%g azimuth%d pan%d level%u rate%u\n",info.native_voice,info.pending,info.frames,info.channel,(double)info.distance,info.azimuth,info.pan,info.level_q14,info.rate);
+ /* 37C6A0/37D3C8 report the authored AFD base level here (90*256/2).
+  * Unlike the obsolete SPU path, actual position-adjusted output gain uses
+  * the original373FF0 decibel table, not this field divided by16384. */
+ C(info.native_voice&&!info.pending&&info.frames==71689&&info.channel==49&&info.distance==10&&!info.azimuth&&!info.pan&&info.level_q14==11520);
+ float left,right;C(!gh_audio_output_voice_gain_query(output,info.native_voice,&left,&right)&&fabsf(left-powf(10.0f,(float)decibels[70]/200.0f))<0.000001f&&left==right);
  store(enemy.view.alias_f0,20);
  C(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&info)&&info.distance==20&&
     info.level_q14==8526&&!memcmp(&before,bindings->random,sizeof(before)));
+ C(!gh_audio_output_voice_gain_query(output,info.native_voice,&left,&right)&&fabsf(left-powf(10.0f,(float)decibels[66]/200.0f))<0.000001f&&left==right);
  uint64_t played=0;
  for(unsigned i=0;i<30&&!played;i++){
   int active;
@@ -78,6 +115,7 @@ static void devil_spawn_sound(gh_disc *disc,gh_heap *heap,gh_room_pools *pools,g
  control->listener_mode110=listener_mode;
  C(!gh_enemy202_initialize_abort_prefix(&init)&&!gh_game_title_player_release(&enemy));
  free(data);
+ puts("PASS original R100 direct CORE5 AFD0/member0 stereo24000/71689frames exactPCM C2099ACB3874ECE7; missing/truncated-key and changedAFD pause/retry, oldSPUplaceholder irrelevant, actual muted native progress, fullMT unchanged");
 }
 static void square_voice_samples(gh_audio_registry *registry,gh_se_voice_engine *voices,
  gh_actor_attached_sound *source,const gh_actor_attached_sound_bindings *bindings,
