@@ -2,6 +2,26 @@
 
 ## Resume work, 2026-12-06
 
+After the `9a2e173` public checkpoint, local `3af6910` integrates the original
+rank1 default-deflect fallback. Its private case
+`r100-deflect-integration-3af6910-dec06/integration-acceptance.json` pins the
+motion native test and R100 replay through19,000/frontier0, with15,085 shared
+Move samples identical. Gene is defeated during this recorded tail; no room
+clear or graphics-presentation claim follows from the CPU run.
+R100's worker has a legal later side-dodge variant that avoids the17,092 grab
+and reaches a new canonical dep200 Take owner at17,156/Gene10/SEQ40.
+
+R101's independently reviewed correction changes the original10,503 frame:
+SEQ100 must skip D140's old erroneous draw and17BF increment; dep227 must
+enter0101 with the original two delay draws. The net MT change is+1, but the
+individual probes/state writes have also been verified. Use private
+`r101-pressure-cross-review-dec06/REVIEW-INDEX.json` and its call-condition
+checklist. The split production chain43488b3/87c7f68/e89d19f/02dd212 is not yet
+integrated; wait for final actual source/fixture/replay evidence. The old
+Gene100/carrier183 route belongs to983307f, not the corrected RNG source.
+The dedicated chat now owns the original R103214DE0 retreat and20D2A0 counter
+integration from its Gene5/boss248-and347 input route.
+
 Latest combined checkpoint: `549ce9d`, under
 `.work/verification/integrated-counter-chase-549ce9d-dec06`.
 `integration-acceptance.json` verifies the same executable on all14,699

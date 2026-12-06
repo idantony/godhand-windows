@@ -117,6 +117,14 @@ a distinct host error channel where needed.
 
 ## Verify host semantics and content
 
+An old recording can preserve a host bug. For a source-proven correction,
+pin both revisions and compare the unchanged prefix through the first affected
+event. Account for the changed probes, state writes and draws in original
+call order; matching a net RNG count alone is insufficient. Preserve the old
+recording under its actual source revision and record a new full replay before
+claiming the corrected outcome. Do not invent tick, HP, room or RNG guards to
+force the corrected program back onto an incorrect reference.
+
 For platform save tests, use an isolated profile and verify the old bytes
 between write and explicit close. Check abort, failed replacement, and retry,
 including original file tails and the separate visibility marker for a save
