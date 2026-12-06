@@ -6,6 +6,40 @@
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
 static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
 static int index_of(const gh_game_init_state*s,const void*p){if(!p)return -1;for(unsigned i=0;i<64;i++)if(p==s->enemies+i*20)return (int)i;return -2;}
+
+gh_init_status gh_enemy_manager_count_dependency_002919c0(const gh_game_init_state *s,uint32_t dep,uint32_t *out)
+{
+ if(!s||!out)return GH_INIT_ARGUMENT;
+ const int top=index_of(s,s->enemy_top),last=index_of(s,s->enemy_last);
+ if(top< -1||last< -1||(top==-1)!=(last==-1))return GH_INIT_LINKS;
+ uint64_t visited=0;
+ uint32_t nodes=0,matches=0;
+ int previous=-1;
+ for(int cursor=top;cursor>=0;){
+  unsigned i=(unsigned)cursor;
+  if(i>=64||(visited&(UINT64_C(1)<<i))||s->enemies[i*20+16]!=1||
+     s->enemy_prev[i]!=(previous<0?UINT8_MAX:(unsigned)previous))return GH_INIT_LINKS;
+  visited|=UINT64_C(1)<<i;
+  ++nodes;
+  const gh_game_title_player *actor=s->enemy_actors[i];
+  if(actor){
+   if(!actor->view.bytes||actor->view.size<0x568)return GH_INIT_BOUNDS;
+   if(word(actor->view.bytes,0x564)==dep)++matches;
+  }
+  previous=cursor;
+  cursor=s->enemy_next[i]==UINT8_MAX?-1:s->enemy_next[i];
+ }
+ if(previous!=last||nodes!=word(s->enemies,0x508))return GH_INIT_LINKS;
+ *out=matches;
+ return GH_INIT_OK;
+}
+
+int gh_enemy_manager_consume_wait_00294998(gh_game_init_state *s)
+{
+ if(!s->enemies[0x53e])return 0;
+ --s->enemies[0x53e];
+ return 1;
+}
 gh_init_status gh_enemy_manager_find_free_00290958(const gh_game_init_state*s,int*out){if(!s||!out)return GH_INIT_ARGUMENT;*out=-1;for(unsigned i=0;i<64;i++)if(!s->enemies[i*20+16]){*out=(int)i;break;}return GH_INIT_OK;}
 gh_init_status gh_enemy_manager_insert_00290048(gh_game_init_state*s,unsigned slot,void*actor,int32_t kind,uint32_t*f){
  if(f)*f=0;if(!s||slot>=64||!actor||kind< -1)return GH_INIT_ARGUMENT;

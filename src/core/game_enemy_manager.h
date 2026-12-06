@@ -12,6 +12,12 @@ gh_init_status gh_enemy_manager_insert_00290048(gh_game_init_state *,unsigned sl
  * Preflight the native list before writing actor +5A8/+444. */
 gh_init_status gh_enemy_manager_step_rates_00290250(gh_game_init_state *,float world_rate,
  int *has_special_music_actor);
+/* Original live-list emNo query; null actor entries are skipped, HP is not read.
+ * Errors preserve count. Dependency is actor +564, not slot manager-kind. */
+gh_init_status gh_enemy_manager_count_dependency_002919c0(const gh_game_init_state *,uint32_t dep,uint32_t *count);
+/* Non-null manager required. Original 294998 invokes 2949C8 once when +53E
+ * is nonzero, including high-bit byte values, then returns one. */
+int gh_enemy_manager_consume_wait_00294998(gh_game_init_state *);
 #ifdef __cplusplus
 }
 #endif
