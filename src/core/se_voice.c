@@ -5121,7 +5121,7 @@ static gh_voice_status attached_duplicate(gh_se_voice_engine *s,struct voice *ca
  return GH_VOICE_OK;
 }
 
-/* Original11C608's pending literalD6 has already consumed the borrowed810
+/* Original11C608's pending literalD6/B4 has already consumed the borrowed810
  * sampler. Its source registration outlives the lender and later actor modes. */
 static int long_grab_death_record(const gh_actor_model *model,const gh_motion_sound_request *request,
  const gh_sequence_sound_proof *origin,int program)
@@ -5170,8 +5170,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(!owner||!key||!model||!probe||model->native_identity!=model||!model->bound||!model->parts_ready||!model->root.bytes||model->root.size<0x5ac||part < -1||(part>=0&&(uint32_t)part>=model->part_count))return GH_VOICE_ARGUMENT;
  if(flags||delay)return unsupported(s,0x2cdff0);
  gh_object_source_witness birth_source={0};int birth_source_known=0;
- /* Host provenance for registered own-resource SEQ, before original variant
-  * MT. Keep borrowed/PL00 and independent legacy direct domains separate. */
+ /* The sequence proof authenticates registered enemies against their own
+  * resource. Check that source before variant MT; PL00 borrowing and legacy
+  * direct calls retain their independent contracts. */
  if(origin&&gh_enemy_entry_model_is_registered(model)){
   if(!finite_resource_source(model,origin->resource,origin->resource_bytes,&birth_source))
    return unsupported(s,0x2cbf78);
