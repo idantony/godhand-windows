@@ -2589,7 +2589,7 @@ static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_pla
 
 /* Real skill29 Triangle producer and production collision ledger, with the
  * original registered default receiver varied independently of home/pose. */
-static int check_registered_default_triangle_owner(gh_enemy_actor *enemy,gh_game_title_player *player)
+static int check_registered_default_triangle_owner(gh_enemy_actor *enemy,gh_game_title_player *player,const uint8_t *elf,size_t elf_size)
 {
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
  gh_hitarea_object *body=&enemy->hitareas.units[0];gh_game_init_state *init=enemy->entry.b.init;
@@ -2741,6 +2741,96 @@ static int check_registered_default_triangle_owner(gh_enemy_actor *enemy,gh_game
  }
  enemy->entry.resource=resource;free(after);
  puts("PASS actual MD0/MD1 Triangle zeroHP0701phase1 SEQ4 Take: savedHP0, unchangedHeat/HP/state/motion/MT, power accumulation once, paused owner restored and later source skill/state retry,7 owner/parameter/unsupportedSEQ rejects in2rooms");
+ /* Bind the real default death MTB/SEQ with the original C1 wrapper. The
+  * following published Take must execute SEQ8's one draw even at savedHP0. */
+ uint8_t *part_bytes=malloc(model->part_count*0x220);CHECK(part_bytes);
+ for(unsigned j=0;j<model->part_count;++j)memcpy(part_bytes+j*0x220,model->parts[j].bytes,0x220);
+ const struct gh_actor_motion *old_motion_owner=model->motion_owner;
+ const struct gh_motion_ik_globals *old_blend=model->blend_globals;
+ gh_motion_ik_globals ik={0};CHECK(!gh_motion_ik_globals_from_elf(&ik,elf,elf_size));
+ gh_actor_motion_bindings binding=motion.b;binding.ik_globals=old_blend?old_blend:&ik;
+ memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+ enemy->entry.request=request;enemy->entry.resource=resource;model->native_identity=identity;
+ memcpy(e+0x2f4,&(uint32_t){0x00010102},4);memcpy(e+0x548,&(uint32_t){74},4);
+ memcpy(e+0x17b4,&(uint32_t){12},4);memcpy(e+0x5a8,&(float){1},4);
+ memcpy(e+0x570,&(uint16_t){0xffff},2);memset(e+0x428,0,8);
+ enemy->motion.motion=(gh_actor_motion){0};
+ const uint32_t death_mtb=word(resource.bytes+0x388),death_seq=word(resource.bytes+0x38c);
+ CHECK(!gh_actor_motion_begin_002a8578(&enemy->motion.motion,&binding,death_mtb,SIZE_MAX,0));
+ gh_actor_motion_call death_bind={0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&death_bind,&enemy->motion.motion,&binding,death_mtb,death_seq,0,5,0,1)&&
+   !gh_actor_motion_call_step_002a8578(&death_bind)&&death_bind.complete&&enemy->motion.motion.original_call.complete);
+ const gh_actor_motion bound_death=enemy->motion.motion;const gh_model_view script=model->script;
+ for(unsigned test=0;test<12;++test){
+  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+  memcpy(body->bytes,hit,sizeof(hit));memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+  enemy->entry.request=request;enemy->entry.resource=resource;model->native_identity=identity;model->script=script;
+  enemy->motion.motion=bound_death;model->motion_owner=&enemy->motion.motion;
+  enemy->entry.b.work->room=test&1?0x107:0x105;
+  memcpy(e+0x2f4,&(uint32_t){0x00010102},4);memcpy(e+0x548,&(uint32_t){74},4);
+  memcpy(e+0x3ac,&(uint16_t){0x208},2);memset(e+0x17ca,0,2);
+  memcpy(e+0x16d0,&(uint32_t){0x24200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000001},4);
+  memset(e+0x54c,0,4);memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
+  memcpy(e+0x17ac,&(uint32_t){9},4);memcpy(e+0x17a4,&(uint32_t){11},4);memcpy(e+0x17a8,&(uint32_t){22},4);
+  e[0x17b9]=(uint8_t)(request.dependency_kind==0x203?0:1);e[0x17ba]=e[0x17bb]=e[0x17bc]=e[0x17bd]=1;
+  memset(p+0x5fc,0,4);
+  if(test==2)enemy->motion.motion.sequence_valid=0;
+  if(test==3)enemy->entry.resource.file_extent--;
+  if(test==4)model->motion_owner=NULL;
+  if(test==5)enemy->motion.motion.motion.bytes++;
+  if(test==6)memcpy(e+0x3ac,&(uint16_t){0x20c},2);
+  if(test==7)memcpy(e+0x16d4,&(uint32_t){0x08100001},4);
+  if(test==8)memcpy(body->bytes+0x4c,&(uint32_t){13},4);
+  if(test==9)model->script.bytes++;
+  if(test==10)memcpy(e+0x16d0,&(uint32_t){0x24202002},4);
+  uint32_t seed=1,draw;gh_game_mt expected;
+  for(;;++seed){gh_game_mt_seed_0030f2b0(&expected,seed);CHECK(!gh_game_mt_next_0030f348(&expected,&draw));if(((draw&7u)==0)==(test==0))break;}
+  gh_game_mt_seed_0030f2b0(&init->random,seed);const gh_game_mt initial=init->random;
+  uint8_t unchanged_heat[sizeof(init->heat)];memcpy(unchanged_heat,init->heat,sizeof(unchanged_heat));
+  gh_enemy202_hit_call call={0};uint32_t pc=0;
+  if(test==11){
+   const unsigned published=enemy->entry.published;enemy->entry.published=0;
+   CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&!call.phase&&
+     word(e+0x17a4)==11&&!memcmp(&initial,&init->random,sizeof(initial)));
+   enemy->entry.published=published;memcpy(p+0x5e8,&(uint32_t){0},4);
+   memcpy(player->view.alias_f0,(float[3]){100,0,-100},12); /* originalSEQ8 does not read geometry. */
+  }
+  const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
+  if(test>=2&&test<11){fprintf(stderr,"corpse negative dep%X test%u status%u pc%08X phase%u\n",request.dependency_kind,test,status,pc,call.phase);CHECK(status&&!call.phase&&!word(e+0x54c)&&word(e+0x17a4)==11&&
+    !memcmp(unchanged_heat,init->heat,sizeof(unchanged_heat))&&!memcmp(&initial,&init->random,sizeof(initial)));continue;}
+  if(status)fprintf(stderr,"corpseSEQ8 dep%X test%u status%d pc%08X phase%u\n",request.dependency_kind,test,status,pc,call.phase);
+  CHECK(!status&&!pc&&call.reacted&&call.phase==5&&word(e+0x2f4)==0x0701&&!(word(e+0x548)>>16)&&!word(e+0x17ac)&&
+    word(e+0x17a4)==23&&word(e+0x17a8)==34&&word(e+0x17b4)==12&&word(e+0x54c)==0x40400000&&
+    !memcmp(unchanged_heat,init->heat,sizeof(unchanged_heat))&&!memcmp(&expected,&init->random,sizeof(expected))&&
+    !memcmp(&bound_death,&enemy->motion.motion,sizeof(bound_death)));
+  uint8_t *completed=malloc(enemy->entry.object.view.size);CHECK(completed);memcpy(completed,e,enemy->entry.object.view.size);
+  memcpy(p+0x5e8,&(uint32_t){29},4);memcpy(p+0x2f4,&(uint32_t){0x00010600},4);
+  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&!memcmp(completed,e,enemy->entry.object.view.size)&&
+    !memcmp(&expected,&init->random,sizeof(expected)));free(completed);
+  if(!test){
+   uint8_t saved_score[4];memcpy(saved_score,enemy->entry.b.save.bytes+0x1c,4);memset((uint8_t *)enemy->entry.b.save.bytes+0x1c,0,4);
+   memset(e+0x5b4,0,4);uint32_t stun_draw;CHECK(!gh_game_mt_next_0030f348(&expected,&stun_draw));
+   for(unsigned j=0;j<3;++j)CHECK(!gh_game_mt_next_0030f348(&expected,&stun_draw));
+   gh_enemy202_move post={.stage=2,.damage=call};
+   const gh_actor_motion_status post_status=gh_enemy202_move_00208be0(&post,enemy,&player->view,elf,elf_size);
+   fprintf(stderr,"corpse post dep%X status%u pc%08X phase%u score%u MT%u/%u\n",request.dependency_kind,post_status,post.frontier,post.damage.phase,word(enemy->entry.b.save.bytes+0x1c)&0xffffu,init->random.index,expected.index);
+   CHECK(post_status&&post.frontier==0x306838&&post.damage.phase==10&&
+     (word(enemy->entry.b.save.bytes+0x1c)&0xffffu)==24&&!memcmp(&expected,&init->random,sizeof(expected)));
+   CHECK(gh_enemy202_move_00208be0(&post,enemy,&player->view,elf,elf_size)&&post.frontier==0x306838&&
+     (word(enemy->entry.b.save.bytes+0x1c)&0xffffu)==24&&!memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy((uint8_t *)enemy->entry.b.save.bytes+0x1c,saved_score,4);
+  }
+  printf("corpseSEQ8 registeredMD%u dep%X original MTword%u ->0701, HP0/power12 once test%u\n",enemy->entry.initialize.model.occurrence,request.dependency_kind,draw,test);
+ }
+ enemy->entry.resource=resource;model->script=script;model->native_identity=identity;
+ enemy->motion.motion=bound_death;model->motion_owner=&enemy->motion.motion;
+ gh_actor_motion_call death_release={0};
+ CHECK(!gh_actor_motion_call_open_release_002a84a8(&death_release,&enemy->motion.motion,binding.effect,binding.context)&&
+   !gh_actor_motion_call_release_step_002a84a8(&death_release));
+ enemy->motion.motion=motion;model->motion_owner=old_motion_owner;model->blend_globals=old_blend;
+ for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,part_bytes+j*0x220,0x220);free(part_bytes);
+ puts("PASS actual registered MD0/MD1 bound388/38C death0102 SEQ8 Give12: original one default draw even savedHP0, Heat0/bookkeeping once/0701, bound-resource and unsupportedflag negatives, owner pause/source-change and completed retry");
+
  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);memcpy(body->bytes,hit,sizeof(hit));
  memcpy(init->heat,heat,sizeof(heat));init->random=random;enemy->entry.request=request;enemy->entry.b.work->room=room;model->native_identity=identity;
  free(saved);free(saved_player);return 0;
@@ -2810,7 +2900,7 @@ static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *ene
     const gh_title_player_view *source;
     CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
           body->bytes[0x46]==0x12&&word(body->bytes+0x4c)==12);
-    if(mode==2||mode==3)CHECK(!check_registered_default_triangle_owner(enemy,player));
+    if(mode==2||mode==3)CHECK(!check_registered_default_triangle_owner(enemy,player,elf,elf_size));
     if(mode==20){
         CHECK(gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
         CHECK(!check_registered_em0a_recover(enemy,player,elf,elf_size));

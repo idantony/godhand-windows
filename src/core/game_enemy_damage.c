@@ -2527,6 +2527,26 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         half(p+0x2f4)==0x0701&&p[0x2f6]==1&&!p[0x2f7]&&
         !half(p+0x54a)&&(half(p+0x3ac)&4u);
 
+    /* A published Take can reach the original SEQ8 table after death began.
+     * Certify the live registered native binding, not HP0 as a no-op. */
+    const gh_actor_motion *dead_motion=&enemy->motion.motion;
+    const gh_actor_model *dead_model=&enemy->entry.initialize.model.model;
+    gh_motion_view dead_view;gh_bundle_entry dead_md;
+    const int corpse_sequence=canonical_triangle&&rank==1&&!half(p+0x54a)&&
+        half(p+0x2f4)==0x0102&&p[0x2f6]==1&&!p[0x2f7]&&
+        (half(p+0x3ac)&0x12cu)==8&&!(word(p+0x16d0)&0x80e020u)&&
+        !(word(p+0x16d4)&0x180040u)&&dead_motion->bound&&dead_motion->complete&&dead_motion->sequence_valid&&
+        !gh_enemy_bundle_find(enemy->entry.resource.bytes,enemy->entry.resource.file_extent,"MD",enemy->entry.initialize.model.occurrence,&dead_md)&&
+        dead_model->script.bytes==dead_md.bytes&&dead_model->script.size==dead_md.size&&
+        dead_model->motion_owner==dead_motion&&dead_motion->b.model==dead_model&&dead_motion->b.work==enemy->entry.b.work&&
+        dead_motion->motion.bytes==dead_motion->b.resource&&dead_motion->motion.size==dead_motion->b.resource_bytes&&
+        !dead_motion->b.borrowed_resource_owner&&!dead_motion->b.borrowed_resource_entry&&
+        !dead_motion->b.borrowed_resource_pools&&!dead_motion->b.borrowed_resource_handle&&
+        dead_motion->sequence_offset<=dead_motion->b.resource_bytes&&
+        dead_motion->b.resource_bytes-dead_motion->sequence_offset>=0x18&&
+        !memcmp(dead_motion->b.resource+dead_motion->sequence_offset,"SEQ\0",4)&&
+        !gh_motion_open_mtb3(dead_motion->b.resource,dead_motion->b.resource_bytes,dead_motion->motion.offset,&dead_view);
+
     const int r102_amplified=rank==1&&r102_em0a_player_contact(enemy,body,player)&&
         half(p+0x3ac)==0x900&&word(p+0x16d0)==0x04200002u&&
         word(p+0x16d4)==0x08000400u&&!p[0x2f4]&&p[0x2f6]==1&&!p[0x2f7]&&
@@ -2538,7 +2558,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const uint16_t hp = half(p + 0x54a);
         uint16_t flags = half(p + 0x3ac);
         if ((!hit_probe_selector && !em27_punch && !boss_strike && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && dependency != 0x20a) ||
-            (!hp && !continuing_knockdown && !continued_fall) || hp >= 0x8000 ||
+            (!hp && !continuing_knockdown && !continued_fall && !corpse_sequence) || hp >= 0x8000 ||
             !isfinite(drain) || drain > 0 || !isfinite(cooldown) || cooldown > 0 ||
             !isfinite(block) || !isfinite(armor))
         {
@@ -2785,6 +2805,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             /* 20BA0C returns one and preserves the existing 01/07 fall. */
             call->reacted = 1;
             call->phase = 5;
+            return GH_ACTOR_MOTION_OK;
+        }
+        if(corpse_sequence){
+            /* 20B53C SEQ8 default dep200/203 always draws&7 first. Saved0
+             * then rejects recovery, so Give12 selects0701 throughCA90.
+             * Rank1 skips the additional rank>2 roll. No fall/corpse no-op. */
+            uint32_t draw;
+            if(gh_game_mt_next_0030f348(&body->state->random,&draw))return stop(frontier,0x31cfe0);
+            p[0x2f4]=1;p[0x2f5]=7;p[0x2f6]=p[0x2f7]=0;
+            call->reacted=1;call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
         /* 20DA18 declines a counter during stun or with previous HP <= 0. */
