@@ -12,6 +12,8 @@ import sys
 TOOLS = Path(__file__).resolve().parent
 R100 = TOOLS / 'replay-r100-newgame-cpu-case.py'
 RAW = TOOLS / 'replay-startup-cpu-case.py'
+RAW_OPTIONS = {'tick_cap', 'window_cadence_from_tick', 'window_cadence_through_tick',
+               'observe_enemies', 'observe_r102_room'}
 spec = importlib.util.spec_from_file_location('r100_cpu_routes', R100)
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
@@ -24,7 +26,7 @@ def read_plan(path, destination):
     routes = []
     names = set()
     for row in rows:
-        if not isinstance(row, dict) or row.keys() - {'name', 'reference', 'through_tick', 'sound_exit_reference', 'window_cadence'}:
+        if not isinstance(row, dict) or row.keys() - ({'name', 'reference', 'through_tick', 'sound_exit_reference', 'window_cadence'} | RAW_OPTIONS):
             raise ValueError('unexpected route plan fields')
         name = row.get('name')
         if (not isinstance(name, str) or not re.fullmatch(r'[a-z][a-z0-9-]{0,63}', name)
@@ -55,7 +57,27 @@ def read_plan(path, destination):
                 raise ValueError(f'{name}: set through_tick for the exact raw/state prefix')
         elif mode != '--pad-tape' or 'through_tick' in row:
             raise ValueError(f'{name}: expected a physical-pad recording, with through_tick only for raw tapes')
-        routes.append((name, reference, mode, through, donor, pace))
+        options = {key: row[key] for key in RAW_OPTIONS if key in row}
+        if options and mode != '--raw-r200-tape':
+            raise ValueError(f'{name}: bounded pacing, caps and observations require a raw controller recording')
+        for key in ('tick_cap', 'window_cadence_from_tick', 'window_cadence_through_tick'):
+            if key in options and (type(options[key]) is not int or options[key] <= 0):
+                raise ValueError(f'{name}: {key} must be a positive integer')
+        start, end = (options.get(key) for key in ('window_cadence_from_tick', 'window_cadence_through_tick'))
+        if (pace and start is not None) or (end is not None and (start is None or end < start)):
+            raise ValueError(f'{name}: inconsistent bounded window cadence')
+        cap = options.get('tick_cap')
+        if cap is not None and (cap < through or (start is not None and start > cap) or (end is not None and end > cap)):
+            raise ValueError(f'{name}: tick_cap does not cover comparison or cadence')
+        for key in ('observe_enemies', 'observe_r102_room'):
+            if key not in options:
+                continue
+            span = options[key]
+            if (not isinstance(span, list) or len(span) != 2 or
+                    any(type(value) is not int or value <= 0 for value in span) or
+                    span[1] < span[0] or (cap is not None and span[1] > cap)):
+                raise ValueError(f'{name}: {key} must be an ordered two-tick range within tick_cap')
+        routes.append((name, reference, mode, through, donor, pace, options))
     return routes
 
 
@@ -105,7 +127,7 @@ def check_prefix(mode, through, launch, verification, comparison, executable):
 
 
 def run_route(route, destination, receipt, executable):
-    name, reference, mode, through, donor, pace = route
+    name, reference, mode, through, donor, pace, options = route
     trial = destination / name
     command = [sys.executable, '-B', str(RAW if through is not None else R100),
                '--reference', str(reference), '--receipt', str(receipt), '--destination', str(trial)]
@@ -116,6 +138,9 @@ def run_route(route, destination, receipt, executable):
         command.append('--window-cadence')
     if donor is not None:
         command += ['--sound-exit-reference', str(donor)]
+    for key, value in sorted(options.items()):
+        command.append('--' + key.replace('_', '-'))
+        command += [str(item) for item in value] if isinstance(value, list) else [str(value)]
     result = dict(name=name, reference=str(reference), command=command, passed=False)
     try:
         with (destination / (name + '.log')).open('xb') as log:
@@ -136,10 +161,33 @@ def run_route(route, destination, receipt, executable):
             if launch.get('window_cadence_requested') is not True:
                 raise ValueError('missing Windows-cadence launch setting')
             result['window_cadence'] = verification['window_cadence']
+        check_requested_options(options, launch)
+        if options:
+            result['requested_options'] = options
         result.update(passed=True, verification_sha256=runner.digest(trial / 'verification.json'))
     except (KeyError, TypeError, ValueError, OSError) as error:
         result['error'] = str(error)
     return result
+
+
+def check_requested_options(options, launch):
+    for key in ('window_cadence_from_tick', 'window_cadence_through_tick'):
+        if key in options:
+            observed = launch.get(key + '_requested')
+            if type(observed) is not int or observed != options[key]:
+                raise ValueError('missing or different bounded Windows-cadence launch setting')
+    if 'tick_cap' in options:
+        argv = launch.get('argv')
+        if not isinstance(argv, list) or len(argv) < 5 or argv[4] != str(options['tick_cap']):
+            raise ValueError('missing or different explicit tick cap')
+    for key, recorded in (('observe_enemies', 'enemy_observation_requested'),
+                          ('observe_r102_room', 'r102_room_observation_requested')):
+        if key in options:
+            span = launch.get(recorded)
+            if (not isinstance(span, dict) or
+                    any(type(span.get(field)) is not int for field in ('first_tick', 'last_tick')) or
+                    [span.get('first_tick'), span.get('last_tick')] != options[key]):
+                raise ValueError('missing or different read-only observation window')
 
 
 def main():

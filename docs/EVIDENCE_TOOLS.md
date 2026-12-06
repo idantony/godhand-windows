@@ -564,6 +564,17 @@ only reached ticks. Binaries lacking that proof are rejected; full cadence and
 unbounded from-tick retain their previous contracts. Interval timing includes
 host work between paced ticks and is not a GPU or controlled performance test.
 
+`replay-cpu-routes.py --plan PLAN.json --receipt RECEIPT.json --destination FRESH
+--jobs 2` runs separate retained tapes against one pinned CPU executable. Each
+raw route may explicitly include `tick_cap`, `window_cadence_from_tick`,
+`window_cadence_through_tick`, `observe_enemies: [FIRST, LAST]` and
+`observe_r102_room: [FIRST, LAST]`. These options preserve each route's own
+comparison prefix and measured movie/audio schedules. Conflicting pacing,
+invalid ranges and options on the older R100 pad format are rejected before
+launch. The batch also verifies the requested bounds in each actual launch
+receipt; it never treats omitted pacing or observations as inherited settings.
+All selected routes execute even when another independent route fails.
+
 
 ### Native test executable reuse
 
