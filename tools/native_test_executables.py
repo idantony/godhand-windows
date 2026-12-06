@@ -82,14 +82,17 @@ class NativeTestExecutables:
                 self.equivalence_error = 'unverified frozen snapshot: '+str(error)
 
     def authenticate_snapshot(self, root):
-        root=root.resolve()
-        if root in self.snapshots:return self.snapshots[root]
-        started=time.perf_counter();before=self.bytes_hashed
-        self.snapshot_auth_calls+=1
-        try:return self._authenticate_snapshot(root)
-        finally:
-            self.snapshot_auth_seconds+=time.perf_counter()-started
-            self.snapshot_auth_bytes_hashed+=self.bytes_hashed-before
+        # Focused/full test link jobs run concurrently. Share one complete
+        # authentication per freeze, including the first cache-miss check.
+        with self.lock:
+            root=root.resolve()
+            if root in self.snapshots:return self.snapshots[root]
+            started=time.perf_counter();before=self.bytes_hashed
+            self.snapshot_auth_calls+=1
+            try:return self._authenticate_snapshot(root)
+            finally:
+                self.snapshot_auth_seconds+=time.perf_counter()-started
+                self.snapshot_auth_bytes_hashed+=self.bytes_hashed-before
 
     def _authenticate_snapshot(self, root):
         """Bind exact raw bytes to the recorded immutable Git tree, not a claim alone.

@@ -234,6 +234,19 @@ class FrozenEquivalentExecutable(unittest.TestCase):
   (root/'src/h.h').write_bytes(b'changed')
   with patch('native_test_executables.toolchain_key',return_value='tool'):
    with self.assertRaises(ValueError):c.finish()
+ def test_concurrent_jobs_authenticate_each_snapshot_only_once(self):
+  from concurrent.futures import ThreadPoolExecutor
+  import time
+  first=self.freeze();second=self.freeze();c=self.cache(first)
+  original=c._authenticate_snapshot
+  def delayed(root):
+   time.sleep(.02)
+   return original(root)
+  with patch.object(c,'_authenticate_snapshot',side_effect=delayed) as check:
+   with ThreadPoolExecutor(max_workers=4) as workers:
+    result=list(workers.map(c.authenticate_snapshot,[second]*4))
+   self.assertEqual(check.call_count,1)
+  self.assertEqual(len(set(result)),1);self.assertEqual(c.snapshot_auth_calls,2)
  def test_recipe_volatile_macros_never_reuse_or_publish_frozen(self):
   first=self.freeze();second=self.freeze();self.publish(first)
   for macro in ('__DATE__','__TIME__','__TIMESTAMP__'):
