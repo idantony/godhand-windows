@@ -19,6 +19,9 @@ gh_scene_placement_status gh_em_resources_00294ca0(gh_em_resource_prefix *,const
 /* Pure original294F70 room/cachedkind selector. Room>=500 randomfallback
  * remains31CEF8; does not consume a shadow RNG or choose a default. */
 gh_scene_placement_status gh_em_auxiliary_kind_00294f70(uint16_t room,uint32_t cached_kind,uint32_t *kind,uint32_t *frontier);
+/* Original 25FF90 resource query. FFFF means no matching ready resource. */
+gh_object_status gh_enemy_transform_ready_kind_0025ff90(gh_game_objects *objects,
+ const gh_object_resource_bindings *bindings,uint32_t *kind,uint32_t *frontier);
 #ifdef __cplusplus
 }
 #endif

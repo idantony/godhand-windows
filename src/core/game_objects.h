@@ -78,6 +78,12 @@ gh_object_status gh_game_objects_reset_records_001ff028(gh_game_objects *,uint32
 gh_object_status gh_game_objects_sound_slots(const gh_game_objects *,uint32_t kind,uint32_t *count,int32_t slots[10]);
 gh_object_status gh_game_objects_append_sound_slot(gh_game_objects *,uint32_t kind,int32_t slot);
 gh_object_status gh_game_objects_check_ready_001ff238(gh_game_objects *,uint32_t kind,const gh_object_resource_bindings *,int *original_ready,uint32_t *frontier);
+/* Scan physical room slots in order. Each call runs the original readiness
+ * check, including for empty slots. A missing ordinal returns kind 0xffff. */
+gh_object_status gh_game_objects_ready_count_0028fe58(gh_game_objects *,
+ const gh_object_resource_bindings *,int *count,uint32_t *frontier);
+gh_object_status gh_game_objects_ready_kind_0028fed8(gh_game_objects *,
+ const gh_object_resource_bindings *,int ordinal,uint32_t *kind,uint32_t *frontier);
 #ifdef __cplusplus
 }
 #endif

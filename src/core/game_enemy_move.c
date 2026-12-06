@@ -6,6 +6,7 @@
 #include "game_enemy_route_graph.h"
 #include "game_player_targets.h"
 #include "game_enemy_move.h"
+#include "game_enemy_resources.h"
 #include "game_om_initialize.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_request.h"
@@ -17778,15 +17779,11 @@ static gh_actor_motion_status stamp8_transform_death_0025fa18(gh_enemy202_move *
     if(s->death_phase==2){
         if(!(word(p+0x16d4)&0x1000000u)&&manager[0x53e])
             return stop(s,0x294998,GH_ACTOR_MOTION_UNSUPPORTED);
-        gh_object_view other;
-        if(gh_game_objects_find(entry->b.room_objects,0x209,&other)!=GH_OBJECT_MISSING||
-           gh_game_objects_find(entry->b.room_objects,0x223,&other)!=GH_OBJECT_MISSING)
-            return stop(s,0x28fed8,GH_ACTOR_MOTION_UNSUPPORTED);
-        int ready=0;
-        uint32_t frontier=0;
-        if(gh_game_objects_check_ready_001ff238(entry->b.room_objects,0x220,
-            &entry->b.resources,&ready,&frontier)||!ready)
-            return stop(s,frontier?frontier:0x28fed8,GH_ACTOR_MOTION_UNSUPPORTED);
+        uint32_t frontier=0,kind;
+        if(gh_enemy_transform_ready_kind_0025ff90(entry->b.room_objects,
+            &entry->b.resources,&kind,&frontier))
+            return stop(s,frontier,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(kind!=0x220)return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
         float xyz[3];
         if(!position(&entry->object.view,xyz))return stop(s,0x25fe30,GH_ACTOR_MOTION_BOUNDS);
         uint32_t draw;

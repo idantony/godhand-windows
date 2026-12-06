@@ -390,6 +390,44 @@ gh_object_status gh_game_objects_check_ready_001ff238(gh_game_objects*s,uint32_t
  return check_ready_slot(s,(unsigned)index,s->slots->records+(size_t)index*0x5c,b,out,f);
 }
 
+static gh_object_status scan_ready_slots(gh_game_objects *s,const gh_object_resource_bindings *bindings,
+ int ordinal,int *count,uint32_t *kind,uint32_t *frontier)
+{
+ if(frontier)*frontier=0;
+ if(!manager_valid(s)||!bindings)return GH_OBJECT_ARGUMENT;
+ int seen=0;
+ for(unsigned index=0;index<s->slots->count;++index){
+  uint8_t *record=s->records[index];
+  int ready=0;
+  gh_object_status status=check_ready_slot(s,index,record,bindings,&ready,frontier);
+  if(status)return status;
+  if(!ready)continue;
+  if(kind&&seen==ordinal){
+   *kind=u32(record+0x20);
+   break;
+  }
+  ++seen;
+ }
+ if(count)*count=seen;
+ return GH_OBJECT_OK;
+}
+
+gh_object_status gh_game_objects_ready_count_0028fe58(gh_game_objects *s,
+ const gh_object_resource_bindings *bindings,int *count,uint32_t *frontier)
+{
+ if(!count)return resource_fail(frontier,0,GH_OBJECT_ARGUMENT);
+ *count=0;
+ return scan_ready_slots(s,bindings,-1,count,NULL,frontier);
+}
+
+gh_object_status gh_game_objects_ready_kind_0028fed8(gh_game_objects *s,
+ const gh_object_resource_bindings *bindings,int ordinal,uint32_t *kind,uint32_t *frontier)
+{
+ if(!kind)return resource_fail(frontier,0,GH_OBJECT_ARGUMENT);
+ *kind=0xffff;
+ return scan_ready_slots(s,bindings,ordinal,NULL,kind,frontier);
+}
+
 static int source_contains(const uint8_t *base,size_t capacity,const void *member,size_t bytes){
  uintptr_t a=(uintptr_t)base,b=(uintptr_t)member;
  return base&&member&&bytes&&b>=a&&b-a<=capacity&&bytes<=capacity-(b-a);

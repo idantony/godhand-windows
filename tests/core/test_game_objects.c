@@ -107,6 +107,64 @@ static void verify_live_update(gh_disc *disc){
  CHECK(!gh_heap_used(heap)&&!gh_heap_destroy(heap));
 }
 
+typedef struct {int calls,slots[16],not_ready,error;} ready_scan_case;
+static gh_object_status ready_scan_sound(void *context,int32_t slot,int *ready,uint32_t *frontier)
+{
+ ready_scan_case *test=context;
+ CHECK(test->calls<16);test->slots[test->calls++]=slot;
+ if(test->error&&slot==18){*frontier=0x2cb778;return GH_OBJECT_BUSY;}
+ *frontier=0;*ready=slot!=test->not_ready;return GH_OBJECT_OK;
+}
+static void verify_ready_scan(void)
+{
+ gh_stage_slots slots={0};gh_game_objects *objects;
+ CHECK(!gh_game_objects_create(&slots,1,&objects)&&!gh_stage_slots_reset(&slots,NULL));
+ ready_scan_case test={.not_ready=-1};
+ gh_object_resource_bindings bindings={.sound_check=ready_scan_sound,.sound_context=&test};
+ int count=-1;uint32_t kind=0,frontier=1;
+ /* Original UpdateStateReady visits even empty FFFF records and marks them
+  * ready. They count; FFFF as a returned kind is not a host error. */
+ CHECK(!gh_game_objects_ready_count_0028fe58(objects,&bindings,&count,&frontier)&&count==32&&!frontier&&!test.calls);
+ CHECK(!gh_game_objects_ready_kind_0028fed8(objects,&bindings,0,&kind,&frontier)&&kind==0xffff&&!frontier);
+ CHECK(!gh_stage_slots_reset(&slots,NULL));
+ static const uint8_t bytes[]={1};int original;
+ const uint32_t kinds[]={0x220,0x100,0x202};
+ for(unsigned i=0;i<3;++i){
+  CHECK(!gh_game_objects_add_pinned_001fece0(objects,kinds[i],bytes,sizeof(bytes),&original)&&original);
+  CHECK(!gh_game_objects_append_sound_slot(objects,kinds[i],17+(int)i));
+ }
+ CHECK(!gh_game_objects_ready_count_0028fe58(objects,&bindings,&count,&frontier)&&count==32&&!frontier&&
+       test.calls==3&&test.slots[0]==17&&test.slots[1]==18&&test.slots[2]==19);
+ test.calls=0;
+ CHECK(!gh_game_objects_ready_kind_0028fed8(objects,&bindings,0,&kind,&frontier)&&kind==0x220&&!frontier&&test.calls==1&&test.slots[0]==17);
+ /* A second query must really recheck, even though the first wrote state2. */
+ CHECK(!gh_game_objects_ready_kind_0028fed8(objects,&bindings,0,&kind,&frontier)&&kind==0x220&&test.calls==2&&test.slots[1]==17);
+ test.calls=0;
+ CHECK(!gh_game_objects_ready_kind_0028fed8(objects,&bindings,1,&kind,&frontier)&&kind==0x100&&test.calls==2&&test.slots[0]==17&&test.slots[1]==18);
+ test.calls=0;test.not_ready=18;
+ CHECK(!gh_game_objects_ready_count_0028fe58(objects,&bindings,&count,&frontier)&&count==31&&test.calls==3);
+ test.calls=0;
+ CHECK(!gh_game_objects_ready_kind_0028fed8(objects,&bindings,1,&kind,&frontier)&&kind==0x202&&test.calls==3);
+ test.calls=0;
+ CHECK(!gh_game_objects_ready_kind_0028fed8(objects,&bindings,2,&kind,&frontier)&&kind==0xffff&&test.calls==3);
+ test.calls=0;
+ CHECK(!gh_game_objects_ready_kind_0028fed8(objects,&bindings,31,&kind,&frontier)&&kind==0xffff&&!frontier&&test.calls==3);
+ test.calls=0;
+ CHECK(!gh_game_objects_ready_kind_0028fed8(objects,&bindings,-1,&kind,&frontier)&&kind==0xffff&&!frontier&&test.calls==3);
+ test.calls=0;test.error=1;
+ CHECK(gh_game_objects_ready_count_0028fe58(objects,&bindings,&count,&frontier)==GH_OBJECT_BUSY&&frontier==0x2cb778&&test.calls==2);
+ test.calls=0;
+ CHECK(gh_game_objects_ready_kind_0028fed8(objects,&bindings,1,&kind,&frontier)==GH_OBJECT_BUSY&&frontier==0x2cb778&&test.calls==2);
+ test.calls=0;
+ CHECK(!gh_game_objects_ready_kind_0028fed8(objects,&bindings,0,&kind,&frontier)&&kind==0x220&&!frontier&&test.calls==1);
+ CHECK(gh_game_objects_ready_count_0028fe58(NULL,&bindings,&count,&frontier)==GH_OBJECT_ARGUMENT);
+ CHECK(gh_game_objects_ready_kind_0028fed8(NULL,&bindings,0,&kind,&frontier)==GH_OBJECT_ARGUMENT);
+ CHECK(gh_game_objects_ready_count_0028fe58(objects,&bindings,NULL,&frontier)==GH_OBJECT_ARGUMENT);
+ CHECK(gh_game_objects_ready_kind_0028fed8(objects,&bindings,0,NULL,&frontier)==GH_OBJECT_ARGUMENT);
+ gh_game_objects_destroy(objects);
+ puts("PASS original ready physical-order scan, every-slot/emptyFFFF count, nth short circuit/recheck, false/error/negative/out-of-range and absent owner");
+}
+
 int main(int argc,char **argv){
  gh_stage_slots slots={0},room={0};gh_game_objects *m,*rm;gh_game_assets assets={0};gh_boot_work work={0};gh_object_view view;
  gh_disc *disc;CHECK(argc==3 && gh_disc_open(argv[1],&disc)==GH_DISC_OK);
@@ -158,6 +216,7 @@ int main(int argc,char **argv){
  CHECK(gh_stage_slots_reset(&slots,NULL)==GH_STAGE_OK && gh_game_objects_find(m,0x100,&view)==GH_OBJECT_MISSING);
  gh_game_objects_destroy(m);gh_game_objects_destroy(rm);CHECK(!slots.configured && !room.configured);
  verify_live_update(disc);
+ verify_ready_scan();
  for(unsigned i=0;i<43;i++)free(assets.objects[i].pointer);free(elf);gh_disc_close(disc);
  puts("PASS actual43 asset/ELF source associations, original80/32 slots, pinned replacement/full/reset handles");return 0;
 }

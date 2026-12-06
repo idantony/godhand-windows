@@ -1,6 +1,35 @@
 /* Actual294CA0/294F70 prefix, existing realDVD/fiber/SE owners. */
 #include "game_enemy_resources.h"
 #include <string.h>
+
+gh_object_status gh_enemy_transform_ready_kind_0025ff90(gh_game_objects *objects,
+ const gh_object_resource_bindings *bindings,uint32_t *kind,uint32_t *frontier)
+{
+ if(frontier)*frontier=0;
+ if(!kind)return GH_OBJECT_ARGUMENT;
+ *kind=0xffff;
+ /* Each back edge at 25FFC8 rechecks readiness. A previous count or
+  * compacted list cannot stand in for the original DVD/bank callbacks. */
+ for(int ordinal=0;;++ordinal){
+  int count;
+  gh_object_status status=gh_game_objects_ready_count_0028fe58(objects,bindings,&count,frontier);
+  if(status){
+   if(frontier&&!*frontier)*frontier=0x28fe58;
+   return status;
+  }
+  if(ordinal>=count)return GH_OBJECT_OK;
+  uint32_t candidate;
+  status=gh_game_objects_ready_kind_0028fed8(objects,bindings,ordinal,&candidate,frontier);
+  if(status){
+   if(frontier&&!*frontier)*frontier=0x28fed8;
+   return status;
+  }
+  if(candidate==0x220||candidate==0x223||candidate==0x209){
+   *kind=candidate;
+   return GH_OBJECT_OK;
+  }
+ }
+}
 static uint32_t w(const uint8_t*p){uint32_t v;memcpy(&v,p,4);return v;}
 static gh_scene_placement_status fail(gh_em_resource_prefix*s,uint32_t pc,int detail,gh_scene_placement_status status){s->frontier=pc;s->detail=detail;return status;}
 static gh_scene_placement_status object_error(gh_object_status e){return e==GH_OBJECT_MEMORY?GH_PLACE_MEMORY:e==GH_OBJECT_BOUNDS?GH_PLACE_BOUNDS:e==GH_OBJECT_BUSY?GH_PLACE_BUSY:GH_PLACE_UNSUPPORTED;}
