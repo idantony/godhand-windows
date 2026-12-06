@@ -9,6 +9,7 @@
 #include "platform/startup_qa_capture_scenes.h"
 #include "platform/startup_qa_warp_trace.h"
 #include "platform/startup_qa_world_draw_trace.h"
+#include "platform/startup_qa_actor_draw_trace.h"
 #ifdef GH_NATIVE_STARTUP_QA
 #include "platform/startup_qa_tick_cap.h"
 #endif
@@ -59,6 +60,7 @@ struct NativeApp {
     NativeStageTiming timing;
 #ifdef GH_NATIVE_STARTUP_QA
     GhQaWarpTrace warp_trace{std::getenv("GODHAND_QA_WARP_TRACE_SCENES")};
+    GhQaActorDrawTrace actor_draw_trace{std::getenv("GODHAND_QA_ACTOR_DRAW_TRACE")};
     GhQaWorldDrawTrace world_draw_trace{std::getenv("GODHAND_QA_WORLD_DRAW_SCENE")};
     uint64_t queued_pixels_tick=0;
 #endif
@@ -950,6 +952,7 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
 #endif
                         app.world_frontier=0x31a650;return GH_ID_UNSUPPORTED;}
 #ifdef GH_NATIVE_STARTUP_QA
+                    app.actor_draw_trace.draw(app.snapshot.ticks,app.snapshot.scene_frame_serial,wi,i,j,command,state,packet);
                     app.world_draw_trace.draw(stderr,app.snapshot.ticks,app.snapshot.scene_frame_serial,
                         "actor",wi,i,j,"model-first-node-handle",command.model->first_node_handle,
                         command.selected_program,command.bank,command.depth,packet.stream,packet.batch,packet.tex0,
