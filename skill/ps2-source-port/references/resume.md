@@ -1,198 +1,138 @@
 # God Hand — active native source-port checkpoint
 
-Continue the active independent Windows source port. Recover original behavior;
-no emulator wrapper, generic translated shipping runtime or gameplay remake.
-No current source has established complete R100 clear, R101 exit or R103 boss clear.
-Keep HP0, registered defeat, retirement, CPU packets, GPU Presents and audible sound distinct.
+Continue the independent Windows readable-source port, not an emulator wrapper
+or gameplay remake. Goal remains active; keep proceeding until the user pauses.
+No full R100 clear, R101 exit/second key or campaign completion is established.
+Keep defeat, retirement, CPU packets, GPU Presents and audible sound distinct.
 
-## Paths and standing user requirements
+## Paths and operating rules
 
-- Integration worktree: `E:/godhand_windows/.work/worktrees/r200-entry-wave-checkpoint`.
-  Do not reset or overwrite the older root checkout.
-- Hot inputs/tools/source/cache/evidence stay on E. `G:/middle_thing` is cold HDD;
-  copy a specifically needed archive to E once rather than routinely reading G.
-- Evidence prefix V: `E:/godhand_windows/.work/verification`. Portable Python:
-  `E:/godhand_windows/.tools/python/Scripts/python.exe`.
-- Exactly two canonical build roots: `.work/builds/main`, `.work/builds/test-tools`.
-  Shared cache and OS-held target writer locks; never bypass/delete the locks.
-- Game tests use10% per-process volume with actual readback. CPU output is software
-  muted; the Windows session itself need not report muted. Leave other apps/master alone.
-- Agent ceiling gpt-6.1-sol; bounded mechanical work can use gpt-6-luna. No Fast.
-- Tools/installations, multiagents, the dedicated God Hand chat and milestone public
-  pushes are authorized. Continue until the user pauses; no repeated permission question.
-- Public repository: https://github.com/idantony/godhand-windows . Bilingual README.
-  Local commits retain rollback; push coherent verified milestones. After each push,
-  review the critical path, actually improve useful tooling/workflow, and privately
-  estimate workload completion in chat. Never put the subjective estimate in GitHub.
+- W: `E:/godhand_windows/.work/worktrees/r200-entry-wave-checkpoint`.
+  Preserve the older root checkout. V: `E:/godhand_windows/.work/verification`.
+- Python: `E:/godhand_windows/.tools/python/Scripts/python.exe` (3.9).
+- Hot inputs/tools/builds/cache/evidence remain on E. `G:/middle_thing` is cold
+  HDD storage, never a routine search/build/read target.
+- Two canonical build roots: `.work/builds/main`, `.work/builds/test-tools`;
+  shared cache and OS-held writer locks. Freeze clean committed source atomically,
+  await completion before build, never mutate a published snapshot.
+- Test game processes use10% Windows session volume with readback; CPU/QA stays
+  software-muted. Leave other programs and master volume alone.
+- Development model ceiling gpt-6.1-sol; bounded mechanical work gpt-6-luna. No Fast.
+- Tools/installations, multiagents, dedicated chat and milestone public pushes are
+  authorized. No repeated permission. Use local rollback commits, public pushes
+  only for coherent milestones; bilingual README.
+- After each public push, review the overall code/critical path, actually apply
+  useful workflow improvements, and estimate workload in chat only, not GitHub.
+- Repo: https://github.com/idantony/godhand-windows . No game binaries/assets,
+  private instruction/decompiler dumps, installed tools/cache or credentials.
 
-## Public acceptance and current integration
+## Current integrated milestone — ready for public push
 
-Public main remains c320866350a1be981fc5bb9519000331f029be3e. Compiled acceptance
-source98e7288 passes438 actually executed native tests/1298 steps, main/CPU/pilot;
-1687 authored/1367 compile inputs unchanged. Actual source/build/launch/history audit
-and post-push review: `V/upper-recovery-integrated-dec07/`. No later work below is public.
+Frozen source b79dd46872bdc802b8cb50dc9aeaf7c0c4b94f7f:
+`V/transform-grab-integrated-dec07/source8`, native8-full.json:
+439 actual tests /1300 steps PASS,20 optional unrequested,1708 authored files,
+1385 native inputs.453 build programs reused /6 rebuilt; every selected test ran.
+Main/CPU/waypoint builds succeed. Native report SHA256:
+351ff27a9bc2931f88f49ed1af2f47f176f932605cf1426f824604d68e16453d.
 
-Prior broad tested composite fd0a834 combines typed MD0/MD2 and original damage/death,
-MD1 paired-grab ownership, MD0 CORE58:27 FX, ordered transform resource readiness,
-retained parent request, real own220 factory, HP selector and the old CORE5 host service.
-`V/transform-grab-integrated-dec07/source2` passes29 executed focused tests/454 steps,
-1698 authored/1378 native inputs unchanged; CPU builds and identities2.json passes.
-CPU5eda3a5fd24336f4ac6769711701f039597fc9de26d168091352a7a84d663d05.
-Two same-EXE regressions now pass: R10015001 Move/tick17500 and R10119000 all
-raw/state, Gene1/key1, cleanup/waits/cards; actual-identities2.json binds both.
-This is not a new full-suite result or acceptance of the new R102 transform tail.
-Current localbb41948 additionally includes corrected initialization, original
-CORE5 AFD0/24k, CORE7 provenance, captured audio source epochs and D6. The latest
-9e3734e behavior/hitarea/final-return changes await their combined native run.
+CPU8 c91366eff10065edaf2e7185e8d922e359adae62960f8c2f3fa0df2bae83b09d
+and the entire827-file compile-source map equal actually executed source7
+1145506d6d6d8db3030d14756bfd458d4dd6601e. `cpu-equivalence8.json` verifies five
+retained launches; no new run or launch relabelling. CPU7=8 and pilot7=8, but
+main7 differs from main8. `build-identities8.json` and corrected
+`milestone-fact-audit2.json` preserve the separate target comparisons.
+Old native7-full.json remains438/439 failed (obsolete CORE5 fixture); a961/rootb79
+fixes only that fixture. All439 then genuinely rerun and pass in native8-full.
 
-New source3/1210cae CPU8a2723a3a099e08be3b7fba4dec9c922d45ff5d31cb5e3aaecc60871fbed6efe
-actually passes CORE5 and correct row binds on both R102 tapes, stopping14EF50.
-source4/78cc908 passes3 focused tests/400steps and both actual routes pass shared
-shadow/solids/FX, stop2070CC at9199/9240. CPU0ec0f02a44a5400607b01ac86a1ce1059255fb262252d5acb033d1bb77c22331;
-strict unchanged prefixes9198/9239,26WAIT/91Movie/cards3/cleanup pass. source4 still
-has wrong R100-only behavior/hitarea/finalize eligibility: do not accept its new
-behavior bytes. 9e3734e corrects all three using genuine own220 resource proof.
-Cases/receipts: `V/transform-grab-integrated-dec07/`; neither route finished its
-terminal update, factory or live child. Full R102 completion remains unproven.
+Actual source7 launches (strict complete raw/state unless stated):
+- `routes7-r100/results.json`:15001 shared Move observations, tick17500/frontier0,
+  natural Gene defeat.13WAIT/no created card; not all raw/state equivalence.
+- `r101-long-death7`:19200 exact, Gene0/key1, D6 and two B4 native submissions,
+  Retry ready at19152, not confirmed.27WAIT/cards3/cleanup pass.
+- `r101-core7-event7`:18831 exact, partial18832/2CBF78; new MD0 CORE7 prepared,
+  CORE123 prepared, then CORE134 fails before voice update. New7 not submitted.
+  Old exchanged227 CORE7 at13801 retains its original working dispatch.
+- `r102-finish7-9199`:9199 exact; next9200/291D48. Full original220 constructor,
+  ownMD0/TM3/330HP, correct flags0/1BC0 motion, Gene100/door closed.
+- `r102-finish7-9240`:9240 exact; next9241/291D48. Real02000000/1CE8 motion.
+  Both26WAIT/91Movie/cards3/cleanup. Original room live-count1->0 on birth,
+  not2/6 and not room clear. Common16D4|00100000, timer3+finish1 MT draws,
+  all behavior fields/hitareas/shadow/solids/factory return now checked.
 
-**Preserve the original CORE5 routing correction and its failed history.**
-Actual374DF8 copies SES+28 to queue+48 and sets flag8 unlessFFFF;37BF10 dispatches
-that value through373298. CORE5+28=0 selectsAFD0/1, core.afs member0, stereo24kHz,
-71689 frames/80734 bytes. The old51894-frame ADPCM sample40B70/18000 is a placeholder,
-not this operation. fd0a834/5b58ae5 component output proves its old implementation,
-not original audio correctness. Zero is a valid AFD index; `reverb_index` was only
-an analyst label. Keep all failed/old evidence under its actual source revision.
-326ebb9/d7a2dab (root00fa027/1210cae) fixes that route, not the game algorithm.
-9c1c9d6 (rootfd2a11b) adds only compact stereo24k ADX; source-rate output already
-works. Independent vgmstream complete member0/1 PCM matches394480 samples.
-Member1 is the48k control (AFD18/19), not CORE7's member2 (AFD20).
+CORE5 +28=0/flag8 is valid AFD0/member0 stereo24k/71689frames, not the old
+51894-frame SPU placeholder. The actual374DF8/37BF10/373298 routing wins over
+an analyst's `reverb_index` name. New24k decoder matches independent complete
+PCM; member1/48k control is AFD18/19, CORE7 is AFD20/member2/225044frames.
+Finite registered SEQ, CORE5/7 and long-death D6/B4 capture issued resource
+witnesses. Test genuine same-address valid A->B replacement, not merely invalid
+generation++. Invalid birth rejects before writes/MT; stale pending cannot renew.
+Existing detached audio retains its separately verified independent playback.
 
-Last complete mixed routes are ac41604/source2 in `V/post-c320-runtime-dec07/`:
-20 focused tests; exact R10015001 shared Move, R10215959 raw/state, R10119000 raw/state.
-R101 neutral continuation ends Gene1/key1/frontier0. actual-identities3.json binds
-CPU03ca6b5648ab123dedbad2e2cc0292dc334bd0dbc25f0ba147f5cd3d16212940 and actual launches.
-Earlier R101 early4264 device-unready failed honestly; same EXE with original
-29.97Hz pacing only4000..4318 passed. Keep both artifacts, not a universal regression exclusion.
+## Separate actual GPU evidence and unresolved appearance
 
-## Current independent work and measured boundaries
+`V/transform-device-dec07/DELIVERY.json`: actual c6d11e5 source6 D3D build,
+9199 exact input/state,646 scene+186 card Presents,26WAIT/cards3/cleanup,
+9047/9048/9049 world+composite six captures,10% session readbacks, muted output.
+Body gaps/dark triangles remain unresolved; no complete220 visual acceptance.
 
-- Root integrates/tests, while preserving isolated worktrees and narrow commits.
-- r100_zero_hp: delivered FX79b271c/rootcf452c1 and long-death
-  b77da137/rootacd5c01. Long-death finalsource5/native5 passes six actual focused
-  tests; keptCPU5a3803f42d2f3bad8840e91499871dd97b8726024f8f11fb44344c31efd3d050.
-  replay5 matches18951 all raw/state and passes18952 to19002/35FC, original
-  CORE0:D6->3:E; Gene naturally0HP/00050B01phase5.27WAIT/card3/cleanup pass.
-  Case `V/md1-long-grab-death18952-dec07/DELIVERY.json`. Captured resource/source
-  generation and MD1/MD4 C1 proof survive lender retirement/slot reuse; known
-  invalid capture cannot fall back. Original Step never queries a live lender.
-  D6 delivery65a59b1/rootbb41948: `V/r101-long-death-d6-dec07/DELIVERY.json`.
-  native9/10 pass; real0A prefix is retained, D6 adds0MT. Raw ADPCM28392 frames,
-  prepared/recording-submit123717/B8916EBD0D205FC1. Actual sameEXE6228dcbd8c9eac5b5a86a2c8b96f11a70cc8b0c782a5e9d73b91d1bbd5fa5dce
-  matches19001 all fields, D6 prepares at19002, stopsB4 at19042;27WAIT/cards3/cleanup.
-  Actual D6 trace is pending1/native0, not a real transport submission claim.
-  Now independently reviews the full transform constructor changes read-only.
-- r101_keycard: delivered778a37d/164e28f (root68b38c8/566bbbc), restoring
-  original2036B0->2042E0 initialization and both actual flags.
-  flags0 selects1BC0/1BC4,state0400p0;02000000 selects1CE8/1CEC,SEQ0200,state0E01p0;
-  old400000 alone selects1D78/1D7C,state0400p2. Original2042E0 first writes
-  status16D4|00100000 for every branch; restore that public omission honestly.
-  CORE5 -> solid-off ->26EB00 order remains original.26EB00 has no628 read.
-  `V/transform-initial-flags-dec07/` source5/native5 passes three focused tests.
-  Actual two routes stop CORE5/2CE588 at9199/9240 with strict preceding prefixes;
-  component callback acknowledgment is not native PCM or live factory completion.
-  Now owns a proved generic finite-SEQ source validation gap: real EM20 frame2
-  bank16/raw0 accepted an invalid source witness and consumed1MT in source9.
-  `V/transform-frame2-dec07/` retains the failure; fix birth and captured pending
-  source authentication without room/220 whitelists or changed audio algorithms.
-- ordinary_lifecycle: delivered CORE7 7397dd7/026e9ac (root6f86c5f/6c56b49) and
-  CORE5 captured epoch07f18f0/rootd9c512d. `V/core7-original-audit-dec07/source6`
-  native6/identity6 pass3 actual tests/402steps; real same-address valid epoch A->B
-  rejects old pending, detach-before-replacement still plays independently.
-  Now owns B4 continuation using the D6 captured long-death contract and existing
-  exact B4 SPU service; `V/r101-long-death-b4-audit-dec07/REPORT.md` proves +28FFFF,
-  sampleE6D0/16000/5FC080FF, two authored records at45/72. No new decoder needed.
-  Do not accept the older5b58ae5 placeholder PCM as original audio. CORE7 also uses
-  existing external ADX, not its ADPCM placeholder.
-  Exact tuple+28 selectsAFD20/member2, stereo225044 frames; descriptor byte21=0,
-  byte22=6 is duplicate age, not six variants. No added GameMT draw. Keep original
-  descriptor/provenance/deferred source/ADX checks and actual-bound C1 proof.
-- Dedicated user-owned chat (local01a2331b-4639-7922-a8c9-1c0956a8a573): owns R102
-  factory-return/parent Take/registration tail. Latest cursor42; preimplements only
-  actual212C08 phase0/1 with1D08/1D0C, not yet an actual reached/live path.
-  Toolbb4ca63/roote89ac37 passes27 root tool tests. Real failing snapshot A/B3.852s
-  ->0.0054s, Git2->0/namespace1->0; valid snapshot still authenticates all1699files.
-  `V/freezer-identity-early-fd0a834-dec07/`. One protocol mismatch/rebuild is expected;
-  never claim full-project speedup from this method timing.
+`V/transform-draw-observer-dec07/DELIVERY.json`: independent QA-only experiment,
+508 successful renderer submissions, all six pixel hashes unchanged. Child490
+submits226 draws with24C0; old parent418 still submits94 normal draws at9049.
+Mask uses independent alpha inputs; TEST5000D/507FD and parent517FD use GEQUAL Z.
+No per-pixel alpha/Z trace, no proof the zero child opacity explains the gaps.
+Observer commits d02316d/ca0605f/7b982fd are NOT yet in this milestone. Last adds
+native parser test (future default440). No GPU claims for rootsource8.
 
-Actual factory/caller evidence: `V/canonical-transform-factory-c8-dec07/`.
-Deliverya08a6ab+7b1788 (root0ff7d55/b918e55) plus caller1e79/bee2/ce69786
-(root7e7a1d8/955046f/4efb60b). Source6/native5 passes7 focused tests and two actual
-9199/9240 tapes stop202B88, Gene100; only original caller MT draw occurred:
-623->624/value3810398602 and162->163/value1759264700. Full raw exact; state prefix
-9198/9239 exact;26WAIT/91movie/card3/cleanup pass. Parent418/stamp0B, child native
-handle490/slot8/MD0/29parts/extent1240192 is separately observed by private child-witness.
-Typedparent/basealias are non-null while raw628 opaque is0; never interpret it as NULL.
-Child is published/in-chain, not yet live or moved; factory has not returned.
+## Pending independent deliveries — integrate after this push
 
-HP65383a49 (rootcfe1d2c) passes3 focused tests/400steps:
-`V/dynamic220-hp-contract-dec07/source5`. Both actual request flags exercise480
-component cases each across rank/difficulty/bypass/bonus/FEnv; higher ranks are
-components only. Captured-source completed HP does not reread a retired parent.
-Dedicated b18f65d actual new child330HP then stopsCORE5/2CE588 at9199/9240;
-parent Take remains active, room1/6/doorclosed. Neither publication nor HP0 means2/6.
+- Dedicated chat local01a2331b-4639-7922-a8c9-1c0956a8a573 (last cursor45):
+  771979ee9c7e25c4e8367d1ecd785f9d02eefe38 repairs original full-u16 room
+  exclusions / shared CORE0:9 environment and light preset1 (not room whitelists).
+  7b5d099 owns EM0A stamp2 MD2 CORE58:0C environment00306528;8115d59 restores
+  own220 212C08 phase0/1. Independent actual9199-tape passes40 new frames,
+  moving330HP child; actual9240 tape reaches same parent418 drop stage7/31D000.
+  New output stays under its actual worker source/receipt. Root integration and
+  full regression still required. Dedicated chat now restores that actual drop.
+- ordinary_lifecycle: minimal squash1098b317fbb52cd3aef30ecd03d0ece7be1551b3
+  (basec1a5b64); typed EMA3 retirement reuses genuine EMS/pool/resource witness
+  through mark/unlink/destructor/remove. Preserves unknown15EC/15C4 child stops.
+  Worker source14/52e3bb9 passes3 focused/400steps. CPU f27c00fb88aa0d802ed50c603d9fe8be00447228dea5cbb9147111bcf61561d8
+  actualRetry3 matches old19233 prefix, then room_epoch5/HP100/key0 and20500
+  cap/frontier0/cleanup; original27WAIT plus13 new exit waits. Final handoff pending.
+  Case `V/r101-long-death-b4-audit-dec07/`. Root has not integrated/reexecuted.
+- r101_keycard: independently implementing CORE134 original grab-impact request
+  at18832. Reuse known SPU35460/18000/5FC080FF and actual C1/source contract,
+  expected program7/134, preserve old runtime227. No broad default-model OR.
 
-MD1f19644a (root77012d4): `V/md1-short-grab-dec07/source5`,3 focused tests pass;
-actual-identities5.json authenticates CPU4401a6374a2e6e2b04c9b74642d283837ef5233d429782dfdaa701394fcd1d2d.
-replay3 matches18915 all raw/state and passes shared234D30/arg3/808 paired motion;
-18951 completes,18952 is partial157C18 after Gene naturally reaches0HP.
-Shared EMS MD1/MD4 proof rejects default202/dep203 failed native claims before
-old stamp19 fallback; object204/dep203 arena is preserved. MD4 fixture2pos12neg,
-MD1 2pos14neg including self-consistent legacy metadata with badMD/extent.
+Cross is native/XInput0x1000 -> original raw40 -> logical10000000.0x4000 is
+Square. Preserve failed Retry1 wrong-input and Retry2 real312748/cleanup stops;
+never turn a changed input into a claimed source fix.
 
-FX79b271c: `V/r101-md0-core58-27-dec07/source12`, five focused tests pass including
-old west31 lethal59. Same-source actual replay12 matches18801 all fields, passes
-18802 four original EST nodes/real7+1A particles, stops18832 CORE7/2CBF78;
-Gene11/key1/27WAIT/card3/cleanup pass. Actor unlink, slot reuse and creator
-incarnation are checked; original serial/payload/MT are unchanged. No new FX algorithm.
+## Reusable workflow / next steps
 
-## Reusable verification and next integration
+- `tools/summarize-cpu-frontier.py CASE --output FRESH.json` is read-only, handles
+  absent/malformed records explicitly, summarizes source/request/native submission
+  without inferring a stage from tick or claiming audible sound.10 root tests pass;
+  real failed6/newCORE134/B4 cases exercised. See frontier-summary-*.json.
+- Early strict freezer identity rejection bb4/roote89 passes27 root tool tests.
+  Real incompatible snapshot A/B3.852s->0.0054s; valid path still authenticates
+  every file. No measured full-project speedup claim.
+- Build through build-project.py --jobs2, --archive-report FRESH and Windows
+  --windows-report-dir FRESH --keep-executable. `--only` is single choice.
+  Main receipt subdir `native`; CPU `startup-cpu-qa`; pilot `startup-waypoint-qa`.
+- Verify-build-source binds snapshot/report/EXE/launch. CPU equivalence needs exact
+  complete source maps and bytes, never a new launch identity for old evidence.
+- Replayers use retained explicit pad intent, genuine29.97Hz window cadence and
+  matching WAIT/Movie polls. Shared mutable linker EXE is rejected. Freeze before
+  CPU draw planning; preserve card draws/padding and actual final Present.
+- Next: finish docs/skill, public-history audit since c320866, normal fast-forward
+  push, private post-push review. Then integrate environment/Retry/CORE134 with
+  isolated focus tests and actual routes; observe natural later transform frames.
+  New unknowns may expand remaining scope; do not inflate subjective completion.
 
-Freeze committed clean source with freeze-source.py --clean-git-head and explicit
-E resources. Current freezer builds same-parent staging, completes files/junctions/
-receipt, then atomically publishes final destination; await completion before build.
-Failed staging stays evidence. Never build from staging or mutate a published freeze.
-Build through build-project.py, jobs2, fresh outer report directory and --keep-executable.
-CPU replayers reject shared mutable linker output, including explicit overrides.
-
-Every native report archives real test stdout/stderr under REPORT.json.outputs
-while holding its writer lock. Authenticate source/EXE/receipt/actual launch with
-verify-build-source.py; it is not gameplay acceptance. Reused EXEs still execute.
-Preserve failures and their revisions; do not invent a new execution after a rename.
-Root29 current run rebuilt all29 (22 freezer identity misses,6 protocol misses,1
-dependency mismatch); do not claim this run reused the ten standalone QA programs.
-Earlier controlled archive-only experiment10 old relinks31.125s vs10 certified
-reuse+10 actual tests16.678s is bounded; forced relinking had no measured gain.
-
-Use the raw CPU wrapper and explicit tail input intent. A no-op --segments variant
-is rejected; reuse the existing retained tape when no controls change. Compare
-only the unchanged complete prefix, then record new behavior under its own source.
-Match Movie and WAIT schedules; physically unready release must fail. Planner
-plan-draw-skip.py derives actual card-safe draw intervals from sealed CPU states.
-Single-tick --observe-enemies T T includes pure context; bounds17D0 and SEQ u16.
-
-GPU latest remains7098: `V/em0a-front-integrated-dec07/r101-upper-device3`,18740
-raw/state,1029 scene+186MC Presents,17410 draw omissions, six world/composite
-captures18587..18589, zero errors, three10% backend readbacks. It predates later
-entry correction and all work above; GPU free. No newer pixel/audible claim.
-
-Keep the resume short. Prior detail: [c7 history](resume-history-through-c7f1ea6.md).
-Sync only Git-changed skill files using scripts/sync-skill-from-git.py and the
-last installed head in `V/transform-grab-integrated-dec07/skill-sync7.json` (read
-its actual head; predecessor was2d8e5bb). Preserve
-independent installed godhand-case.md and validate with skill-creator quick_validate.
-
-Actual ELF SHA3192ce89412d028a428970d3fcf58a56514878810e7e0608f2684966b10a3b95;
-user ISO stays read-only on E. Upstream725a51adc9a8c90a243b2e77e0c21abfeb944e5a
-and bf37f411ac88717500ff84969a62ba7edd81deeb. Original local bytes win over a
-source filename or analyst field name. Earlier completion estimates are private,
-not a native coverage denominator or reason to stop the active goal.
+Actual ELF SHA3192ce89412d028a428970d3fcf58a56514878810e7e0608f2684966b10a3b95.
+REA7 unsupported for this ELF; standalone Ghidra works. Actual local bytes win.
+Older checkpoint detail: [ceac history](resume-history-through-ceac10a.md), then
+[c7 history](resume-history-through-c7f1ea6.md). Sync only changed skill files
+from last installed ceac10a using scripts/sync-skill-from-git.py; preserve the
+independently maintained installed godhand-case.md and validate quick_validate.

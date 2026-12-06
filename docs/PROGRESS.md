@@ -5,6 +5,64 @@ is readable recovery of original game code with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+## Registered transform and paired-death integration / 变身构造与配对死亡整合
+
+Frozen source `b79dd46` passes439 actually executed native tests /1300 steps;
+20 optional checks are unrequested. The source and all1385 native inputs are
+authenticated across1708 authored files. Main, CPU and waypoint builds pass.
+CPU SHA256 `c91366eff10065edaf2e7185e8d922e359adae62960f8c2f3fa0df2bae83b09d`
+and its827-file compile-source map equal executed source `1145506`. Final
+fixture correction and evidence-tool additions do not relabel the old launches.
+The first full run remains failed under its own revision: the legacy direct
+CORE5 test still expected placeholder ADPCM and lacked external ADX config.
+The corrected fixture verifies actual AFD0 stereo24k/71689 PCM, native gain and
+missing-key/AFD retry; all439 tests then execute and pass in a new report.
+
+R100 matches15001 Move observations through tick17500/frontier0, natural defeat.
+R101's paired-grab/death recording matches all19200 raw/state pairs and reaches
+Retry readiness with Gene0/key1. D6 and two distinct B4 events reach actual native
+submission. This does not establish a completed Retry/reentry. A separate original
+counter tape matches18831 pairs; MD0 CORE7 is prepared at18832, then CORE134 stops
+that same frame before its voice update. Old exchanged227 CORE7 retains its own
+runtime dispatch. No R101 exit or second-key claim follows from either tape.
+
+Both actual R102 flags0/02000000 requests complete original330HP initialization,
+correct1BC0/1CE8 motions, shadow, collision, CORE58:3 effects, original behavior,
+six hitarea units and final factory return. Their complete9199/9240 prefixes match,
+then stop291D48 at9200/9241. Original room logic counts live actors, so the new
+child changes1->0 rather than establishing another defeat. Door remains closed.
+CPU cards and13/27/26 game-visible audio release waits remain verified; CPU output
+is software-muted with per-process10% volume readback.
+
+Original CORE5 flag8/+28=0 selects AFD0/member0 rather than the SPU placeholder;
+the24k decoder matches an independent complete reference. Registered finite
+SEQ sources and CORE5/7 pending voices retain their issued source epoch. Real
+same-address valid replacements reject stale pending requests; detached voices
+keep the separately verified independent playback behavior. The entire constructor
+is checked against its original source before new typed ownership is admitted.
+Wrapper invalid-source checks precede node writes and the three timer draws.
+
+Separate c6d11e5 GPU evidence matches9199 raw/state pairs,646 scene Presents and
+186 card Presents. Scenes9047/9048/9049 have world/composite captures; a separately
+versioned bounded QA observer experiment preserves all six hashes while recording
+actual submissions. That observer is not part of this milestone's default program.
+The newborn's alpha0 and the parent's submission are observed. Body gaps/dark
+triangles remain visually unresolved, so complete220 appearance is not accepted.
+No later source receives these pixels as a new run.
+
+快照b79dd46实际执行439项／1300步骤全部通过，主程序、CPU及航点构建和源码身份已核验。
+CPU与原1145506实跑字节和全部编译输入相同，旧失败的全套回归及旧进程身份均保留。R100自然
+死亡、R101配对抓取后死亡／Retry准备、R102两种正确变身构造均有实际记录；仍未清场或打通出口。
+另一条原反击录带的新CORE7仅完成准备，随后CORE134阻塞，不能声称已播放。R102下一帧仍停291D48，
+生成使原存活计数1→0。独立c6图形有真实呈现和六张捕获，出生外观存在未解决缺口，不等同完整可见
+验收。具体限度与下一入口见[当前README](../README.md)及[进度数据](progress.json)。
+
+Build reuse453/rebuilt6 counts programs, including optional targets; all439 selected
+tests still execute. The strict early-freezer check preserves validation while
+rejecting a real incompatible snapshot in0.0054s vs3.852s in a bounded A/B. This is
+not a whole-project speedup claim. The read-only CPU frontier summary tool replaces
+repeated manual log extraction and preserves missing/malformed observations.
+
 ## Upper route and original reactions / 上层路线与原受击
 
 Source98e7288 passes438 actual native tests/1298 steps, with1687 frozen authored

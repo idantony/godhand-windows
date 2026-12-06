@@ -71,6 +71,12 @@ body. A valid model owner does not authenticate altered published Take fields.
 Supply the real resource binding in component fixtures so their intended path
 is exercised; preserve negative parameter tests instead of weakening that domain.
 
+Before admitting a newly authenticated caller, audit the helper's complete body
+and downstream dispatch tables against the original. A shared prefix can pass
+while an old room-limited branch silently writes different initialization fields
+before the next visible frontier. Check the whole constructor result and original
+random-call order, then confirm the actual route beyond that invocation.
+
 Compile public interfaces with the actual host SDK included first. Legacy
 Windows macros such as far/near can erase apparently valid field names; catch
 this with an early C/C++ interface check, and keep QA-only driver code guarded

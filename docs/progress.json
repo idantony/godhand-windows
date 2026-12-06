@@ -3,28 +3,25 @@
   "current_milestone": {
     "date": "2026-12-06",
     "date_basis": "native verification UTC",
-    "full_verification_source": "98e7288d30b826d3e57139cd3d6c4b6bf474922e",
-    "native_tests_passed": 438,
-    "native_steps_passed": 1298,
+    "full_verification_source": "b79dd46872bdc802b8cb50dc9aeaf7c0c4b94f7f",
+    "native_tests_passed": 439,
+    "native_steps_passed": 1300,
     "optional_checks_unrequested": 20,
-    "frozen_files_unchanged": 1687,
-    "native_compiled_inputs_unchanged": 1367,
+    "frozen_files_unchanged": 1708,
+    "native_compiled_inputs_unchanged": 1385,
     "windows_main_built": true,
     "windows_cpu_built": true,
     "windows_waypoint_built": true,
-    "executed_cpu_source": "98e7288d30b826d3e57139cd3d6c4b6bf474922e",
-    "cpu_executable_sha256": "d5de04ac919912bd2f98d80490f0b48c8f39f9264b0320638386f2f0a5471b14",
+    "executed_cpu_source": "1145506d6d6d8db3030d14756bfd458d4dd6601e",
+    "cpu_executable_sha256": "c91366eff10065edaf2e7185e8d922e359adae62960f8c2f3fa0df2bae83b09d",
+    "exact_cpu_execution_equivalence_verified": true,
+    "cpu_compile_source_maps_identical": true,
+    "cpu_compiled_sources": 827,
     "source_and_launch_identity_verified": true,
-    "original_c_integration": {
-      "function": "0020D140",
-      "scope": "Certified published Take; registered default owner; rank1; finite frontal heading and timer",
-      "continuation": "Retained native stack, original caller suffix once, cancel before sound/resource abort",
-      "pure_default_callee": "00274238 ranks1..5/kind1; ranks2..5 verified with actual MD0/MD1 PCM components, not new gameplay acceptance"
-    },
+    "old_failed_native_suite_reclassified": false,
     "cpu_routes": {
       "r100_new_game": {
         "matched_move_observations": 15001,
-        "last_move": 15635,
         "terminal_tick": 17500,
         "frontier": "00000000",
         "player_hp": 0,
@@ -32,105 +29,111 @@
         "card_created": false,
         "room_cleared": false
       },
-      "r101_upper": {
-        "matched_input_state_pairs": 18740,
-        "terminal_tick": 18740,
-        "frontier": "00000000",
-        "player_hp": 11,
-        "key_cards": 1,
-        "matched_sound_waits": 27,
-        "unchanged_card_files": 3,
-        "area0_original_actors_created": true,
-        "second_key_verified": false,
-        "room_exit_verified": false
-      },
-      "r101_short_hold_extension": {
-        "matched_input_state_observations": 18849,
-        "terminal_tick": 18849,
-        "terminal_phase": 1,
-        "frontier": "002CBF78",
-        "player_hp": 11,
-        "key_cards": 1,
-        "next_uncovered_service": "CORE B2 attached sound",
-        "complete_terminal_frame": false
-      },
-      "r102_corrected_recovery": {
-        "matched_input_state_pairs": 15959,
-        "terminal_tick": 15959,
+      "r101_long_grab_death": {
+        "matched_input_state_pairs": 19200,
+        "terminal_tick": 19200,
         "frontier": "00000000",
         "player_hp": 0,
-        "natural_death_after_retry_tick": 9562,
-        "counter_saved_hp_restored": [
-          43,
-          46
-        ],
-        "counter_timer_preserved": true,
+        "key_cards": 1,
+        "retry_ready": true,
+        "retry_confirmed": false,
+        "native_d6_submitted": true,
+        "native_b4_submissions": 2,
+        "matched_sound_waits": 27,
+        "unchanged_card_files": 3,
+        "room_exit_verified": false
+      },
+      "r101_counter_core7": {
+        "matched_input_state_pairs": 18831,
+        "terminal_tick": 18832,
+        "terminal_phase": 1,
+        "frontier": "002CBF78",
+        "new_core7_prepared": true,
+        "new_core7_submitted": false,
+        "next_uncovered_service": "CORE 0134 attached sound",
+        "complete_terminal_frame": false
+      },
+      "r102_transform_flags0": {
+        "matched_input_state_pairs": 9199,
+        "terminal_tick": 9200,
+        "terminal_phase": 1,
+        "frontier": "00291D48",
+        "last_complete_tick": 9199,
+        "registered220_factory_returned": true,
+        "player_hp": 100,
+        "script_count_after_birth": 0,
+        "door_open": false,
+        "matched_sound_waits": 26,
+        "unchanged_card_files": 3,
+        "room_cleared": false
+      },
+      "r102_transform_flags02000000": {
+        "matched_input_state_pairs": 9240,
+        "terminal_tick": 9241,
+        "terminal_phase": 1,
+        "frontier": "00291D48",
+        "last_complete_tick": 9240,
+        "registered220_factory_returned": true,
+        "player_hp": 100,
+        "script_count_after_birth": 0,
+        "door_open": false,
         "matched_sound_waits": 26,
         "unchanged_card_files": 3,
         "room_cleared": false
       }
     },
-    "original_em0a_rows": {
-      "front": [
-        2480,
-        2488,
-        2496
-      ],
-      "frames": [
-        21,
-        21,
-        24
-      ],
-      "draws": 1,
-      "unsigned_modulo": 3,
-      "old_wrong_front_row": 1908,
-      "first_affected_hit_tick": 4389,
-      "appearance1_entry_pair": [
-        3032,
-        3036
-      ],
-      "first_entry_actor_position_change_tick": 18677,
-      "earlier_five_defeats_keep_own_source": true
-    },
     "native_test_executable_reuse": {
-      "reused_programs": 9,
-      "rebuilt_programs": 449,
-      "actual_tests_executed": 438,
-      "all_selected_tests_executed": true
+      "reused_programs": 453,
+      "rebuilt_programs": 6,
+      "actual_tests_executed": 439,
+      "all_selected_tests_executed": true,
+      "program_counts_include_optional_build_targets": true
+    },
+    "original_core5": {
+      "routing": "descriptor flag8 / AFD index0 / core.afs member0",
+      "channels": 2,
+      "sample_rate_hz": 24000,
+      "frames": 71689,
+      "obsolete_adpcm_placeholder_not_used": true
+    },
+    "captured_source_epoch_validation": {
+      "finite_registered_seq": true,
+      "core5_and_core7": true,
+      "borrowed_long_death_d6_b4": true,
+      "real_same_address_valid_replacement_rejected": true,
+      "detached_independent_playback_separate": true
     },
     "new_gpu_gameplay_run": true,
     "full_native_and_latest_device_production_sources_identical": false,
     "bounded_gpu_routes": [
       {
-        "route": "R101 upper area",
-        "source_commit": "7098e57371b1977c1904fe32816a562ab2dfcc11",
-        "matched_input_state_pairs": 18740,
-        "actual_scene_presents": 1029,
+        "route": "R102 registered220 birth",
+        "source_commit": "c6d11e53412e90f5e79aebf64eb24fd2f5df5176",
+        "matched_input_state_pairs": 9199,
+        "actual_scene_presents": 646,
         "mc_presents_separate": 186,
-        "omitted_middle_ticks": 17410,
         "capture_scene_serials": [
-          18587,
-          18588,
-          18589
+          9047,
+          9048,
+          9049
         ],
         "world_and_composite_planes": 6,
         "renderer_errors": 0,
         "audio_muted": true,
-        "test_session_percent_read_back": 10
+        "test_session_percent_read_back": 10,
+        "complete_transformed_mesh_appearance_verified": false
       }
     ],
-    "gpu_scope": "Actual bounded tail on7098 before the later entry-row correction; not full-route drawing or current-source pixel equivalence",
+    "gpu_scope": "Separate c6 build and bounded birth captures; actual body gaps/dark triangles unresolved. A separately versioned QA observer experiment preserves all6 pixel hashes. Not latest-source full rendering acceptance.",
+    "observer_is_separate_experiment": true,
     "workflow": {
-      "waypoint_same_source_stock_replay": true,
-      "retained_generation_revalidation": true,
-      "raw_native_output_under_writer_lock": true,
-      "sealed_cpu_draw_planner": true,
-      "shared_cpu_linker_output_rejected": true,
-      "unchanged_canonical_build_roots": true
+      "atomic_clean_source_freeze": true,
+      "early_strict_freezer_identity_check": true,
+      "recorded_cpu_frontier_summary": true,
+      "shared_build_roots": 2,
+      "frozen_test_executable_reuse_still_executes_tests": true
     },
-    "campaign_complete": false,
-    "current_room_clearance_verified": false,
-    "playable": false
+    "playable_game_verified": false
   },
   "milestone_33dbd20": {
     "date": "2026-12-07",
@@ -277,274 +280,773 @@
   "stage": "r103-boss-entry-direct3d-and-r102-exit-slot-write",
   "playable": false,
   "r103_first_two_waves": {
-    "runtime": "Windows CPU", "start": "copied R102 save",
+    "runtime": "Windows CPU",
+    "start": "copied R102 save",
     "last_live_input_sha256": "8e0644b29abb3e61dc72854bd8e21f19bd7aa0e08260971e46d9540c7c55a46e",
-    "registered_defeat_ticks": [13251, 13359, 14325, 14494],
-    "third_wave_start_tick": 14494, "last_live_tick": 15093, "player_hp": 9,
-    "third_wave_hp_by_stamp": {"4": 100, "5": 52}, "exit_open": false,
-    "following_player_death_tick": 15094, "matched_input_state_pairs_through_death": 15094,
-    "full_device": {"build": "71baf6b", "matched_input_state_pairs": 15094,
-      "scene_frames_presented": 14793, "captures": [14344, 14345, 14346, 14347],
-      "matched_audio_waits": 26, "renderer_errors": 0, "card_files_unchanged": 3},
-    "later_cpu_variant": {"opponent_stamp": 5, "zero_hp_tick": 15268, "room_registered_tick": 15365,
-      "removed_tick": 15407, "remaining_third_wave_opponents": 1, "boss_wave_started": false},
-    "boss_entry_cpu": {"build": "71baf6b", "sixth_defeat_registered_tick": 15844,
-      "sixth_opponent_removed_tick": 15945, "boss_hp": [621, 621], "normal_tick": 16015,
-      "player_hp": 21, "continue_count": 0, "exit_open": false,
-      "following_stop_tick": 16016, "following_frontier": "0012C0F8",
-      "independent_retest": {"build": "420201588451968b6b4753c21c764ab655b83480",
-        "matched_input_state_pairs": 16015, "matched_movie_reads": 91, "matched_audio_waits": 26,
-        "terminal_tick": 16015, "terminal_room": "0103", "terminal_hp": 21,
-        "terminal_frontier": "00000000", "child_exit": 3, "exit_reason": "requested tick cap",
-        "card_files_unchanged": 3, "following_hit_retested": false},
+    "registered_defeat_ticks": [
+      13251,
+      13359,
+      14325,
+      14494
+    ],
+    "third_wave_start_tick": 14494,
+    "last_live_tick": 15093,
+    "player_hp": 9,
+    "third_wave_hp_by_stamp": {
+      "4": 100,
+      "5": 52
+    },
+    "exit_open": false,
+    "following_player_death_tick": 15094,
+    "matched_input_state_pairs_through_death": 15094,
+    "full_device": {
+      "build": "71baf6b",
+      "matched_input_state_pairs": 15094,
+      "scene_frames_presented": 14793,
+      "captures": [
+        14344,
+        14345,
+        14346,
+        14347
+      ],
+      "matched_audio_waits": 26,
+      "renderer_errors": 0,
+      "card_files_unchanged": 3
+    },
+    "later_cpu_variant": {
+      "opponent_stamp": 5,
+      "zero_hp_tick": 15268,
+      "room_registered_tick": 15365,
+      "removed_tick": 15407,
+      "remaining_third_wave_opponents": 1,
+      "boss_wave_started": false
+    },
+    "boss_entry_cpu": {
+      "build": "71baf6b",
+      "sixth_defeat_registered_tick": 15844,
+      "sixth_opponent_removed_tick": 15945,
+      "boss_hp": [
+        621,
+        621
+      ],
+      "normal_tick": 16015,
+      "player_hp": 21,
+      "continue_count": 0,
+      "exit_open": false,
+      "following_stop_tick": 16016,
+      "following_frontier": "0012C0F8",
+      "independent_retest": {
+        "build": "420201588451968b6b4753c21c764ab655b83480",
+        "matched_input_state_pairs": 16015,
+        "matched_movie_reads": 91,
+        "matched_audio_waits": 26,
+        "terminal_tick": 16015,
+        "terminal_room": "0103",
+        "terminal_hp": 21,
+        "terminal_frontier": "00000000",
+        "child_exit": 3,
+        "exit_reason": "requested tick cap",
+        "card_files_unchanged": 3,
+        "following_hit_retested": false
+      },
       "twin_boss_device_verified": true,
-      "full_device": {"build": "4202015", "matched_input_state_pairs": 16015,
-        "scene_frames_presented": 15715, "scene_serial_offset": 0,
-        "captured_presentations": [15694, 15795, 15856, 15864, 15865],
-        "terminal_scene_presented": true, "renderer_errors": 0, "card_files_unchanged": 3}}
+      "full_device": {
+        "build": "4202015",
+        "matched_input_state_pairs": 16015,
+        "scene_frames_presented": 15715,
+        "scene_serial_offset": 0,
+        "captured_presentations": [
+          15694,
+          15795,
+          15856,
+          15864,
+          15865
+        ],
+        "terminal_scene_presented": true,
+        "renderer_errors": 0,
+        "card_files_unchanged": 3
+      }
+    }
   },
   "r103_boss_hit_and_retry": {
-    "windows_cpu_build": "7b09aa5", "room": "0103", "first_hit_tick": 16016,
-    "player_hp_before": 21, "player_hp_after": 8, "retry_ready_tick": 16190,
-    "retry_cross_tick": 16193, "terminal_tick": 16330, "terminal_hp": 100,
-    "continue_count": 1, "card_files_unchanged": 3,
-    "integration_retest": {"build": "35279c6", "matched_raw": 11058, "matched_states": 11057,
-      "first_difference_tick": 11058, "room": "0102", "frontier": "00305778"},
-    "fixed_retest": {"build": "6ba8045", "integrated_as": "9e18f22",
-      "matched_inputs_and_states": 16330, "terminal_room": "0103",
-      "terminal_hp": 100, "continue_count": 1, "frontier": "00000000",
-      "same_executable_verified_save_steps": 11355}
+    "windows_cpu_build": "7b09aa5",
+    "room": "0103",
+    "first_hit_tick": 16016,
+    "player_hp_before": 21,
+    "player_hp_after": 8,
+    "retry_ready_tick": 16190,
+    "retry_cross_tick": 16193,
+    "terminal_tick": 16330,
+    "terminal_hp": 100,
+    "continue_count": 1,
+    "card_files_unchanged": 3,
+    "integration_retest": {
+      "build": "35279c6",
+      "matched_raw": 11058,
+      "matched_states": 11057,
+      "first_difference_tick": 11058,
+      "room": "0102",
+      "frontier": "00305778"
+    },
+    "fixed_retest": {
+      "build": "6ba8045",
+      "integrated_as": "9e18f22",
+      "matched_inputs_and_states": 16330,
+      "terminal_room": "0103",
+      "terminal_hp": 100,
+      "continue_count": 1,
+      "frontier": "00000000",
+      "same_executable_verified_save_steps": 11355
+    }
   },
   "r103_registered_throw_audio": {
-    "baseline_build": "9e18f22", "baseline_frontier": "002CBF78", "baseline_tick": 16049,
-    "windows_cpu_build": "c67a3d2", "integrated_as": "4d75b4a",
-    "matched_prior_inputs_and_states": 16048, "normal_terminal_tick": 16315,
-    "hit_tick": 16222, "hp_before": 21, "hp_after": 3,
-    "terminal_room": "0103", "unchanged_card_files": 3, "matched_audio_waits": 26,
-    "integration_retest": {"build": "979cb70", "matched_inputs_and_states": 16315,
-      "terminal_player_hp": 3, "terminal_frontier": "00000000"}
+    "baseline_build": "9e18f22",
+    "baseline_frontier": "002CBF78",
+    "baseline_tick": 16049,
+    "windows_cpu_build": "c67a3d2",
+    "integrated_as": "4d75b4a",
+    "matched_prior_inputs_and_states": 16048,
+    "normal_terminal_tick": 16315,
+    "hit_tick": 16222,
+    "hp_before": 21,
+    "hp_after": 3,
+    "terminal_room": "0103",
+    "unchanged_card_files": 3,
+    "matched_audio_waits": 26,
+    "integration_retest": {
+      "build": "979cb70",
+      "matched_inputs_and_states": 16315,
+      "terminal_player_hp": 3,
+      "terminal_frontier": "00000000"
+    }
   },
   "r103_two_shockwaves": {
-    "windows_cpu_build": "57bb27f", "starting_card_room": "0102",
-    "initial_boss_hp": [621, 621], "first_hit_ticks": [16112, 16113],
-    "hp_after_first_shockwave": [541, 541], "second_hit_tick": 16455,
-    "hp_after_second_shockwave": [461, 461], "following_knockback_tick": 16465,
-    "hp_after_knockback": [451, 451], "last_complete_tick": 16808,
+    "windows_cpu_build": "57bb27f",
+    "starting_card_room": "0102",
+    "initial_boss_hp": [
+      621,
+      621
+    ],
+    "first_hit_ticks": [
+      16112,
+      16113
+    ],
+    "hp_after_first_shockwave": [
+      541,
+      541
+    ],
+    "second_hit_tick": 16455,
+    "hp_after_second_shockwave": [
+      461,
+      461
+    ],
+    "following_knockback_tick": 16465,
+    "hp_after_knockback": [
+      451,
+      451
+    ],
+    "last_complete_tick": 16808,
     "matched_observer_and_uninstrumented_input_state_pairs": 16809,
-    "following_frontier": "00276468", "exit_open": false,
-    "canonical_replay": {"build": "9e18f22", "matched_inputs_and_states": 16808,
-      "terminal_frontier": "00000000", "terminal_hp": 21},
-    "melee_followup": {"build": "c67a3d2", "runtime": "Windows CPU",
-      "boss_hp_at_tick_17410": [367, 415], "player_hp": 1,
-      "matched_inputs_and_states_on_retreat_stop": 17415, "retreat_frontier": "00276468",
-      "delayed_dodge_last_live_tick": 17527, "delayed_dodge_death_tick": 17528,
-      "bosses_defeated": 0, "exit_open": false,
-      "integration_retest": {"build": "979cb70", "matched_inputs_and_states": 17528,
-        "terminal_player_hp": 0, "matched_audio_waits": 26, "unchanged_card_files": 3}}
+    "following_frontier": "00276468",
+    "exit_open": false,
+    "canonical_replay": {
+      "build": "9e18f22",
+      "matched_inputs_and_states": 16808,
+      "terminal_frontier": "00000000",
+      "terminal_hp": 21
+    },
+    "melee_followup": {
+      "build": "c67a3d2",
+      "runtime": "Windows CPU",
+      "boss_hp_at_tick_17410": [
+        367,
+        415
+      ],
+      "player_hp": 1,
+      "matched_inputs_and_states_on_retreat_stop": 17415,
+      "retreat_frontier": "00276468",
+      "delayed_dodge_last_live_tick": 17527,
+      "delayed_dodge_death_tick": 17528,
+      "bosses_defeated": 0,
+      "exit_open": false,
+      "integration_retest": {
+        "build": "979cb70",
+        "matched_inputs_and_states": 17528,
+        "terminal_player_hp": 0,
+        "matched_audio_waits": 26,
+        "unchanged_card_files": 3
+      }
+    }
   },
   "r102_exit_slot_001": {
-    "windows_cpu_build": "e14c8f6", "slot": 1, "operation": "create",
-    "completed_write_tick": 11128, "target_room": "0103", "source_room": "0102",
-    "record_bytes": 46080, "original_checksum_verified": true, "added_files": 3,
-    "unchanged_slot_000_files": 3, "terminal_tick": 11355,
-    "direct3d_write": {"build": "e14c8f6", "matched_inputs_and_states": 11355,
-      "scene_presents": 10883, "mc_presents": 359, "terminal_scene_presented": true,
-      "matched_audio_waits": 13, "renderer_errors": 0, "screenshots_requested": 0,
-      "verified_write_tick": 11128, "unchanged_source_files": 3,
-      "record_differences_from_cpu": ["save time", "checksum"],
-      "fresh_cpu_load": {"build": "e14c8f6", "first_r103_tick": 687,
-        "first_r103_full_hp_tick": 696, "terminal_tick": 1000, "unchanged_card_files": 6},
-      "ordinary_cold_load": {"reader_build": "9e18f22", "argument_count": 0,
-        "first_r103_tick": 534, "hp": 100, "keyboard_move_samples": 24,
-        "distance_xz": 2.836, "unchanged_card_files": 6, "exit_code": 0}},
-    "ordinary_windows_reload": {"build": "9e18f22", "arguments": 0, "writer": "same revision, CPU replay",
-      "first_r103_tick": 534, "hp": 100, "movement_samples": 24, "movement_xz_units": 2.836,
-      "first_walk_key_press": 1459, "walk_key_release": 1483,
-      "window_backbuffer": [640, 480], "scene_presents": 1179, "mc_presents": 192,
-      "normal_exit": 0, "unchanged_card_files": 6,
-      "separate_keyboard_attack": {"walk_samples": 30, "walk_xz_units": 3.595,
-        "attack_key": "C", "attack_start_tick": 1492, "key_release_tick": 1494,
-        "returned_idle_tick": 1524, "terminal_player_hp": 100, "normal_exit": 0,
-        "enemy_damage_observed": false}},
-    "repeat_build": "35279c6", "matched_input_state_pairs_on_repeat": 11355,
-    "repeat_reload": {"build": "35279c6", "card": "same build's freshly written two-slot card",
-      "actual_raw_samples": 1000, "first_r103_tick": 687, "first_r103_play_tick": 719,
-      "hp": 100, "unchanged_card_files": 6, "terminal_tick": 1000},
-    "fresh_title_load": {"build": "e14c8f6", "starting_files": 6, "registered_slot_mask": 3,
+    "windows_cpu_build": "e14c8f6",
+    "slot": 1,
+    "operation": "create",
+    "completed_write_tick": 11128,
+    "target_room": "0103",
+    "source_room": "0102",
+    "record_bytes": 46080,
+    "original_checksum_verified": true,
+    "added_files": 3,
+    "unchanged_slot_000_files": 3,
+    "terminal_tick": 11355,
+    "direct3d_write": {
+      "build": "e14c8f6",
+      "matched_inputs_and_states": 11355,
+      "scene_presents": 10883,
+      "mc_presents": 359,
+      "terminal_scene_presented": true,
+      "matched_audio_waits": 13,
+      "renderer_errors": 0,
+      "screenshots_requested": 0,
+      "verified_write_tick": 11128,
+      "unchanged_source_files": 3,
+      "record_differences_from_cpu": [
+        "save time",
+        "checksum"
+      ],
+      "fresh_cpu_load": {
+        "build": "e14c8f6",
+        "first_r103_tick": 687,
+        "first_r103_full_hp_tick": 696,
+        "terminal_tick": 1000,
+        "unchanged_card_files": 6
+      },
+      "ordinary_cold_load": {
+        "reader_build": "9e18f22",
+        "argument_count": 0,
+        "first_r103_tick": 534,
+        "hp": 100,
+        "keyboard_move_samples": 24,
+        "distance_xz": 2.836,
+        "unchanged_card_files": 6,
+        "exit_code": 0
+      }
+    },
+    "ordinary_windows_reload": {
+      "build": "9e18f22",
+      "arguments": 0,
+      "writer": "same revision, CPU replay",
+      "first_r103_tick": 534,
+      "hp": 100,
+      "movement_samples": 24,
+      "movement_xz_units": 2.836,
+      "first_walk_key_press": 1459,
+      "walk_key_release": 1483,
+      "window_backbuffer": [
+        640,
+        480
+      ],
+      "scene_presents": 1179,
+      "mc_presents": 192,
+      "normal_exit": 0,
+      "unchanged_card_files": 6,
+      "separate_keyboard_attack": {
+        "walk_samples": 30,
+        "walk_xz_units": 3.595,
+        "attack_key": "C",
+        "attack_start_tick": 1492,
+        "key_release_tick": 1494,
+        "returned_idle_tick": 1524,
+        "terminal_player_hp": 100,
+        "normal_exit": 0,
+        "enemy_damage_observed": false
+      }
+    },
+    "repeat_build": "35279c6",
+    "matched_input_state_pairs_on_repeat": 11355,
+    "repeat_reload": {
+      "build": "35279c6",
+      "card": "same build's freshly written two-slot card",
+      "actual_raw_samples": 1000,
+      "first_r103_tick": 687,
+      "first_r103_play_tick": 719,
+      "hp": 100,
+      "unchanged_card_files": 6,
+      "terminal_tick": 1000
+    },
+    "fresh_title_load": {
+      "build": "e14c8f6",
+      "starting_files": 6,
+      "registered_slot_mask": 3,
       "input": "recorded raw input confirms the most recent slot and continues from the save map",
-      "confirm_ticks": [455, 461, 650], "first_r103_tick": 687, "r103_play_state_tick": 720,
-      "player_hp": 100, "terminal_tick": 1000, "terminal_room": "0103",
-      "frontier": "00000000", "unchanged_card_files": 6}
+      "confirm_ticks": [
+        455,
+        461,
+        650
+      ],
+      "first_r103_tick": 687,
+      "r103_play_state_tick": 720,
+      "player_hp": 100,
+      "terminal_tick": 1000,
+      "terminal_room": "0103",
+      "frontier": "00000000",
+      "unchanged_card_files": 6
+    }
   },
   "r103_two_opening_opponents_defeated": {
-    "start": "copied R102 save", "windows_cpu_builds": ["c41c5f2", "71baf6b"],
+    "start": "copied R102 save",
+    "windows_cpu_builds": [
+      "c41c5f2",
+      "71baf6b"
+    ],
     "input_sha256": "ba8c5cdd2600480b46747fda359e61ad8705945a2b782703a8e141e463ada015",
-    "matched_input_state_pairs": 13654, "matched_audio_waits": 26, "retries": 0,
-    "opponents": [{"handle": 338, "stamp": 3, "starting_hp": 74, "zero_hp_tick": 13165, "removed_tick": 13293},
-      {"handle": 337, "stamp": 2, "starting_hp": 74, "zero_hp_tick": 13273, "removed_tick": 13401}],
-    "player_hp_at_final_removal": 41, "terminal_tick": 13654, "terminal_room": "0103",
-    "terminal_player_hp": 28, "card_files_unchanged": 3,
-    "full_device": {"build": "71baf6b", "matched_input_state_pairs": 13654,
-      "scene_frames_presented": 13353, "captures": [13121, 13122, 13123, 13124],
-      "last_presented_tick": 13653, "terminal_scene_13504_presented": false,
-      "matched_audio_waits": 26, "renderer_errors": 0, "card_files_unchanged": 3},
-    "paired_device_retest": {"full_qa_build": "0393dcb359d7f41c62c33bd8f28e623089821597",
+    "matched_input_state_pairs": 13654,
+    "matched_audio_waits": 26,
+    "retries": 0,
+    "opponents": [
+      {
+        "handle": 338,
+        "stamp": 3,
+        "starting_hp": 74,
+        "zero_hp_tick": 13165,
+        "removed_tick": 13293
+      },
+      {
+        "handle": 337,
+        "stamp": 2,
+        "starting_hp": 74,
+        "zero_hp_tick": 13273,
+        "removed_tick": 13401
+      }
+    ],
+    "player_hp_at_final_removal": 41,
+    "terminal_tick": 13654,
+    "terminal_room": "0103",
+    "terminal_player_hp": 28,
+    "card_files_unchanged": 3,
+    "full_device": {
+      "build": "71baf6b",
+      "matched_input_state_pairs": 13654,
+      "scene_frames_presented": 13353,
+      "captures": [
+        13121,
+        13122,
+        13123,
+        13124
+      ],
+      "last_presented_tick": 13653,
+      "terminal_scene_13504_presented": false,
+      "matched_audio_waits": 26,
+      "renderer_errors": 0,
+      "card_files_unchanged": 3
+    },
+    "paired_device_retest": {
+      "full_qa_build": "0393dcb359d7f41c62c33bd8f28e623089821597",
       "tail_qa_build": "22064afff239ab85a3857528e6bdefaaac4e1015",
-      "matched_input_state_pairs": 13654, "matched_audio_waits": 26,
-      "capture_scenes": [13121, 13122, 13123, 13124, 13504], "byte_equal_image_planes": 10,
-      "full_scene_presentations": 13354, "tail_scene_presentations": 5404,
-      "draw_skip_ticks": [800, 8750], "draw_skip_end_exclusive": true, "skipped_draws": 7950,
-      "full_wall_seconds": 982.4009689, "tail_wall_seconds": 511.8415537,
+      "matched_input_state_pairs": 13654,
+      "matched_audio_waits": 26,
+      "capture_scenes": [
+        13121,
+        13122,
+        13123,
+        13124,
+        13504
+      ],
+      "byte_equal_image_planes": 10,
+      "full_scene_presentations": 13354,
+      "tail_scene_presentations": 5404,
+      "draw_skip_ticks": [
+        800,
+        8750
+      ],
+      "draw_skip_end_exclusive": true,
+      "skipped_draws": 7950,
+      "full_wall_seconds": 982.4009689,
+      "tail_wall_seconds": 511.8415537,
       "scope": "single measured QA case; omitted middle rendering unverified",
-      "tail_status": "verified-device-tail-replay", "terminal_scene_presented": true}
+      "tail_status": "verified-device-tail-replay",
+      "terminal_scene_presented": true
+    }
   },
   "r103_arena_two_attack_sequences": {
-    "build": "71baf6b", "start": "copied R102 save", "runtime": "Windows CPU",
-    "matched_input_state_pairs": 12618, "scheduled_audio_waits_matched": 26,
-    "target_handle": 337, "target_stamp": 2, "initial_target_hp": 74,
-    "hit_ticks": [12178, 12196, 12214, 12234, 12564, 12580, 12598, 12618],
-    "target_hp_after_hits": [71, 67, 63, 57, 54, 50, 46, 40], "terminal_player_hp": 73,
-    "target_observation_build": "c41c5f2", "card_files_unchanged": 3,
-    "full_device": {"matched_input_state_pairs": 12618, "scene_frames_presented": 12318,
-      "matched_audio_waits": 26, "renderer_errors": 0, "card_files_unchanged": 3},
-    "accelerated_device": {"matched_input_state_pairs": 12618, "draw_skip_ticks": [800, 8750],
-      "draw_skip_end_exclusive": true, "scene_frames_presented": 4368,
-      "initial_tail_check": "rejected", "native_nonpublication_tick": 11088, "unchanged_scene_serial": 10938,
-      "reverified_tail": true, "byte_equal_full_device_captures": [12465, 12466, 12467, 12468],
-      "byte_equal_layers_per_capture": ["world", "composite"]},
-    "next_contact": {"observed_build": "c41c5f2", "tick": 12619, "target_handle": 338,
-      "target_hp": 74, "frontier": "0020A4E8"}, "first_wave_cleared": false
+    "build": "71baf6b",
+    "start": "copied R102 save",
+    "runtime": "Windows CPU",
+    "matched_input_state_pairs": 12618,
+    "scheduled_audio_waits_matched": 26,
+    "target_handle": 337,
+    "target_stamp": 2,
+    "initial_target_hp": 74,
+    "hit_ticks": [
+      12178,
+      12196,
+      12214,
+      12234,
+      12564,
+      12580,
+      12598,
+      12618
+    ],
+    "target_hp_after_hits": [
+      71,
+      67,
+      63,
+      57,
+      54,
+      50,
+      46,
+      40
+    ],
+    "terminal_player_hp": 73,
+    "target_observation_build": "c41c5f2",
+    "card_files_unchanged": 3,
+    "full_device": {
+      "matched_input_state_pairs": 12618,
+      "scene_frames_presented": 12318,
+      "matched_audio_waits": 26,
+      "renderer_errors": 0,
+      "card_files_unchanged": 3
+    },
+    "accelerated_device": {
+      "matched_input_state_pairs": 12618,
+      "draw_skip_ticks": [
+        800,
+        8750
+      ],
+      "draw_skip_end_exclusive": true,
+      "scene_frames_presented": 4368,
+      "initial_tail_check": "rejected",
+      "native_nonpublication_tick": 11088,
+      "unchanged_scene_serial": 10938,
+      "reverified_tail": true,
+      "byte_equal_full_device_captures": [
+        12465,
+        12466,
+        12467,
+        12468
+      ],
+      "byte_equal_layers_per_capture": [
+        "world",
+        "composite"
+      ]
+    },
+    "next_contact": {
+      "observed_build": "c41c5f2",
+      "tick": 12619,
+      "target_handle": 338,
+      "target_hp": 74,
+      "frontier": "0020A4E8"
+    },
+    "first_wave_cleared": false
   },
   "r100_new_game_wall_core07": {
-    "build": "4129575fec660c35107416cff353de703c280e81", "runtime": "Windows CPU",
+    "build": "4129575fec660c35107416cff353de703c280e81",
+    "runtime": "Windows CPU",
     "start": "absent-card New Game with recorded controller input",
-    "enemy_wall_hp": [44, 34], "original_core_sound": "0:7",
-    "matched_prior_move_updates": 11073, "further_completed_move_updates": 30,
-    "last_complete_tick": 12908, "last_complete_player_hp": 42,
-    "terminal_tick": 12909, "frontier": "0024C0F0", "enemy_dependency": "020A",
-    "enemy_state": "0D01", "enemy_phase": 0, "enemy_hp": 34,
-    "matched_audio_waits": 13, "absent_card_remained_absent": true,
-    "child_exit": 4, "graphics_verified": false, "room_cleared": false,
-    "wall_getup_retest": {"build": "ded81a6", "matched_startup_rng_rows": 1750,
-      "matched_prior_move_updates": 11103, "matched_audio_waits": 13,
-      "enemy_hp": 34, "enemy_next_state": "1300", "terminal_tick": 12975,
-      "frontier": "00157568", "absent_card_remained_absent": true,
-      "canonical_replay": {"build": "9e18f22", "matched_move_updates": 11169,
-        "first_difference_by_field": {}, "terminal_tick": 12975, "frontier": "00157568"}},
-    "movement_retest": {"build": "3f7e36e", "integrated_as": "0e54b7a",
-      "matched_prior_move_updates": 11169, "matched_startup_rng_rows": 1750,
-      "matched_audio_waits": 13, "last_complete_tick": 16421, "last_complete_player_hp": 42,
-      "terminal_tick": 16422, "frontier": "00213710", "enemy_dependency": "0203",
-      "enemy_hp": 74, "absent_card_remained_absent": true, "room_cleared": false,
-      "integration_retest": {"build": "979cb70", "matched_move_updates": 13923,
-        "first_difference_by_field": {}, "tick_offset": 0, "scene_offset": 0,
-        "terminal_tick": 16422, "frontier": "00213710"}}
+    "enemy_wall_hp": [
+      44,
+      34
+    ],
+    "original_core_sound": "0:7",
+    "matched_prior_move_updates": 11073,
+    "further_completed_move_updates": 30,
+    "last_complete_tick": 12908,
+    "last_complete_player_hp": 42,
+    "terminal_tick": 12909,
+    "frontier": "0024C0F0",
+    "enemy_dependency": "020A",
+    "enemy_state": "0D01",
+    "enemy_phase": 0,
+    "enemy_hp": 34,
+    "matched_audio_waits": 13,
+    "absent_card_remained_absent": true,
+    "child_exit": 4,
+    "graphics_verified": false,
+    "room_cleared": false,
+    "wall_getup_retest": {
+      "build": "ded81a6",
+      "matched_startup_rng_rows": 1750,
+      "matched_prior_move_updates": 11103,
+      "matched_audio_waits": 13,
+      "enemy_hp": 34,
+      "enemy_next_state": "1300",
+      "terminal_tick": 12975,
+      "frontier": "00157568",
+      "absent_card_remained_absent": true,
+      "canonical_replay": {
+        "build": "9e18f22",
+        "matched_move_updates": 11169,
+        "first_difference_by_field": {},
+        "terminal_tick": 12975,
+        "frontier": "00157568"
+      }
+    },
+    "movement_retest": {
+      "build": "3f7e36e",
+      "integrated_as": "0e54b7a",
+      "matched_prior_move_updates": 11169,
+      "matched_startup_rng_rows": 1750,
+      "matched_audio_waits": 13,
+      "last_complete_tick": 16421,
+      "last_complete_player_hp": 42,
+      "terminal_tick": 16422,
+      "frontier": "00213710",
+      "enemy_dependency": "0203",
+      "enemy_hp": 74,
+      "absent_card_remained_absent": true,
+      "room_cleared": false,
+      "integration_retest": {
+        "build": "979cb70",
+        "matched_move_updates": 13923,
+        "first_difference_by_field": {},
+        "tick_offset": 0,
+        "scene_offset": 0,
+        "terminal_tick": 16422,
+        "frontier": "00213710"
+      }
+    }
   },
   "ordinary_new_game_death_then_load": {
-    "build": "acf4112", "runtime": "ordinary Windows keyboard", "rooms": ["0020", "0100", "0020", "0102"],
-    "r100_death_tick": 2912, "game_over_no_tick": 3111, "returned_title_tick": 3203,
-    "r102_entry_tick": 3478, "r102_control_tick": 3537, "r102_hp": 100,
-    "movement_samples": 16, "movement_xz_units": 1.877448, "terminal_tick": 3555,
-    "scene_presentations": 3223, "backbuffer_bracketing_ticks": [3554, 3555],
-    "backbuffer_dimensions": [640, 480], "card_files_unchanged": 3, "exit_code": 0
+    "build": "acf4112",
+    "runtime": "ordinary Windows keyboard",
+    "rooms": [
+      "0020",
+      "0100",
+      "0020",
+      "0102"
+    ],
+    "r100_death_tick": 2912,
+    "game_over_no_tick": 3111,
+    "returned_title_tick": 3203,
+    "r102_entry_tick": 3478,
+    "r102_control_tick": 3537,
+    "r102_hp": 100,
+    "movement_samples": 16,
+    "movement_xz_units": 1.877448,
+    "terminal_tick": 3555,
+    "scene_presentations": 3223,
+    "backbuffer_bracketing_ticks": [
+      3554,
+      3555
+    ],
+    "backbuffer_dimensions": [
+      640,
+      480
+    ],
+    "card_files_unchanged": 3,
+    "exit_code": 0
   },
   "r103_retry_after_r102_exit": {
-    "build": "654f469", "runtime": "CPU and full Direct3D from copied R102 slot",
-    "input_state_pairs": 13310, "entered_r103_tick": 11058, "first_damage_tick": 12482,
-    "death_tick": 13006, "retry_input_received_tick": 13173, "restored_100hp_tick": 13229,
-    "movement_samples": 16, "movement_xz_units": 0.5030, "device_scene_presentations": 13008,
-    "scheduled_audio_waits_matched": 39, "cpu_device_sound_node_count_differences": 36,
-    "device_renderer_errors": 0, "card_files_unchanged": 3
+    "build": "654f469",
+    "runtime": "CPU and full Direct3D from copied R102 slot",
+    "input_state_pairs": 13310,
+    "entered_r103_tick": 11058,
+    "first_damage_tick": 12482,
+    "death_tick": 13006,
+    "retry_input_received_tick": 13173,
+    "restored_100hp_tick": 13229,
+    "movement_samples": 16,
+    "movement_xz_units": 0.503,
+    "device_scene_presentations": 13008,
+    "scheduled_audio_waits_matched": 39,
+    "cpu_device_sound_node_count_differences": 36,
+    "device_renderer_errors": 0,
+    "card_files_unchanged": 3
   },
   "r102_six_defeats_to_r103": {
     "windows_cpu_build": "654f469",
     "input_sha256": "01558c7c3fa4361bb38ae017a7d22a307c9c6d0c6b4db16a7103669dd5900549",
-    "sixth_defeat_tick": 9986, "gate_trigger_tick": 10943,
-    "crossed_gate_tick": 11248, "declined_save_tick": 11672,
-    "entered_r103_tick": 11710, "movement_samples_after_event": 16,
-    "terminal_tick": 12672, "terminal_room": "0103", "terminal_hp": 100,
-    "matched_input_state_pairs": 12672, "matched_audio_waits": 26,
+    "sixth_defeat_tick": 9986,
+    "gate_trigger_tick": 10943,
+    "crossed_gate_tick": 11248,
+    "declined_save_tick": 11672,
+    "entered_r103_tick": 11710,
+    "movement_samples_after_event": 16,
+    "terminal_tick": 12672,
+    "terminal_room": "0103",
+    "terminal_hp": 100,
+    "matched_input_state_pairs": 12672,
+    "matched_audio_waits": 26,
     "save_files_unchanged": 3,
     "full_direct3d_build": "654f469",
-    "direct3d_matched_input_state_pairs": 12672, "scene_presentations": 12372,
-    "direct3d_confirmed_capture_presentations": [12520, 12521, 12522],
-    "direct3d_matched_audio_waits": 26, "direct3d_errors": 0
+    "direct3d_matched_input_state_pairs": 12672,
+    "scene_presentations": 12372,
+    "direct3d_confirmed_capture_presentations": [
+      12520,
+      12521,
+      12522
+    ],
+    "direct3d_matched_audio_waits": 26,
+    "direct3d_errors": 0
   },
   "r102_exit_save_choice_retest": {
-    "windows_cpu_build": "654f469", "terminal_tick": 11039,
-    "frontier": "0028E068", "child_exit": 4, "card_files_unchanged": 3,
-    "after_registered_manager_removal": {"build": "acf4112", "tick": 11042, "frontier": "001C91B0"},
-    "after_registered_weapon_routing": {"build": "c53a620", "tick": 11042, "frontier": "0028E068",
-      "active_emitter_references": 3, "active_particle_references": 18, "card_files_unchanged": 3,
-      "same_effect_references_after_180_additional_menu_ticks": true},
-    "long_gate_route": {"build": "71baf6b", "retained_confirm_index": 11672,
-      "terminal_tick": 11696, "frontier": "0028E068", "owner_handle": 256, "owner_stamp": 63,
-      "active_emitter_references": 3, "active_particle_references": 18,
-      "slot_list_reached": false, "card_files_unchanged": 3},
+    "windows_cpu_build": "654f469",
+    "terminal_tick": 11039,
+    "frontier": "0028E068",
+    "child_exit": 4,
+    "card_files_unchanged": 3,
+    "after_registered_manager_removal": {
+      "build": "acf4112",
+      "tick": 11042,
+      "frontier": "001C91B0"
+    },
+    "after_registered_weapon_routing": {
+      "build": "c53a620",
+      "tick": 11042,
+      "frontier": "0028E068",
+      "active_emitter_references": 3,
+      "active_particle_references": 18,
+      "card_files_unchanged": 3,
+      "same_effect_references_after_180_additional_menu_ticks": true
+    },
+    "long_gate_route": {
+      "build": "71baf6b",
+      "retained_confirm_index": 11672,
+      "terminal_tick": 11696,
+      "frontier": "0028E068",
+      "owner_handle": 256,
+      "owner_stamp": 63,
+      "active_emitter_references": 3,
+      "active_particle_references": 18,
+      "slot_list_reached": false,
+      "card_files_unchanged": 3
+    },
     "effect_bank_last_release": {
-      "fix_commit": "3ab47e2", "clean_replay_build": "895fb2b84188469af8146d71d47d9326115e1806",
+      "fix_commit": "3ab47e2",
+      "clean_replay_build": "895fb2b84188469af8146d71d47d9326115e1806",
       "cpu_executable_sha256": "8c9acc7245866a9a3757816f929f19c5de4177cddf6f0fe41ff2f0ebf7249321",
-      "matched_predestructor_inputs_and_states": [11041, 11695], "stop_ticks": [11042, 11696],
-      "frontier": "00305778", "matched_waits_per_run": 13,
-      "observer": {"stop_requested_emitters": 3, "paused_particles": 18, "source_still_referenced": true},
-      "slot_list_reached": false, "card_files_unchanged_per_run": 3,
-      "integrated_short_retest": {"build": "420201588451968b6b4753c21c764ab655b83480",
-        "matched_input_state_pairs": 11042, "terminal_tick": 11042, "frontier": "00305778",
-        "matched_movie_reads": 91, "matched_audio_waits": 13, "child_exit": 4,
-        "card_files_unchanged": 3, "slot_list_reached": false,
-        "focused_tests_passed": 3, "focused_tests": ["game-object-resources", "game-objects", "game-enemy-2ad"]}
+      "matched_predestructor_inputs_and_states": [
+        11041,
+        11695
+      ],
+      "stop_ticks": [
+        11042,
+        11696
+      ],
+      "frontier": "00305778",
+      "matched_waits_per_run": 13,
+      "observer": {
+        "stop_requested_emitters": 3,
+        "paused_particles": 18,
+        "source_still_referenced": true
+      },
+      "slot_list_reached": false,
+      "card_files_unchanged_per_run": 3,
+      "integrated_short_retest": {
+        "build": "420201588451968b6b4753c21c764ab655b83480",
+        "matched_input_state_pairs": 11042,
+        "terminal_tick": 11042,
+        "frontier": "00305778",
+        "matched_movie_reads": 91,
+        "matched_audio_waits": 13,
+        "child_exit": 4,
+        "card_files_unchanged": 3,
+        "slot_list_reached": false,
+        "focused_tests_passed": 3,
+        "focused_tests": [
+          "game-object-resources",
+          "game-objects",
+          "game-enemy-2ad"
+        ]
+      }
     }
   },
   "full_native_regression": {
     "build": "9e18f227535bdbb887c13145aacc07c617eea366",
-    "tests_passed": 451, "tests_failed": 0, "tests_skipped": 0,
+    "tests_passed": 451,
+    "tests_failed": 0,
+    "tests_skipped": 0,
     "source_snapshot_sha256": "3fa969728853b90946efcd69687ea9ad927a420b0fc8dde3dc94e5aba24b1920",
     "report_sha256": "7b82d0b7d144a9ea6b7ac259032a982911fa997df6403752eebed3bb72f399f3"
   },
-  "python_tool_regression": {"build": "38a7fde07452e03606bc1b02477e53bf8f947af9", "tests_passed": 780, "tests_failed": 0},
+  "python_tool_regression": {
+    "build": "38a7fde07452e03606bc1b02477e53bf8f947af9",
+    "tests_passed": 780,
+    "tests_failed": 0
+  },
   "incremental_host_verification": {
-    "build": "3736bdb", "base": "654f469",
-    "native_cases": ["qa-draw-skip", "window-capture-request"],
-    "window_cases": ["default", "CRLF capture request"],
+    "build": "3736bdb",
+    "base": "654f469",
+    "native_cases": [
+      "qa-draw-skip",
+      "window-capture-request"
+    ],
+    "window_cases": [
+      "default",
+      "CRLF capture request"
+    ],
     "python_tests_passed": 78
   },
   "ordinary_r100_game_over_no": {
     "capture_retest": {
-      "windows_build": "3736bdb", "death_tick": 3313, "returned_title_tick": 3604,
-      "start_received_tick": 3617, "right_received_tick": 3632, "right_released_tick": 3634,
-      "selected_menu_item": "Load Game", "backbuffer_dimensions": [640, 480],
-      "present_serial": 3584, "trace_rows": 3640, "exit_code": 0
+      "windows_build": "3736bdb",
+      "death_tick": 3313,
+      "returned_title_tick": 3604,
+      "start_received_tick": 3617,
+      "right_received_tick": 3632,
+      "right_released_tick": 3634,
+      "selected_menu_item": "Load Game",
+      "backbuffer_dimensions": [
+        640,
+        480
+      ],
+      "present_serial": 3584,
+      "trace_rows": 3640,
+      "exit_code": 0
     },
-    "windows_build": "f46b9f7", "first_control_tick": 1731,
-    "death_tick": 3313, "no_confirm_input_tick": 3512,
-    "press_start_tick": 3604, "start_confirm_input_tick": 3617,
-    "game_select_tick": 3627, "menu_direction_verified": true,
-    "right_pressed_tick": 3632, "selection_change": [0, 1],
-    "right_released_tick": 3634, "terminal_tick": 3639, "frontier": "00000000"
+    "windows_build": "f46b9f7",
+    "first_control_tick": 1731,
+    "death_tick": 3313,
+    "no_confirm_input_tick": 3512,
+    "press_start_tick": 3604,
+    "start_confirm_input_tick": 3617,
+    "game_select_tick": 3627,
+    "menu_direction_verified": true,
+    "right_pressed_tick": 3632,
+    "selection_change": [
+      0,
+      1
+    ],
+    "right_released_tick": 3634,
+    "terminal_tick": 3639,
+    "frontier": "00000000"
   },
   "r102_fifth_registered_defeat": {
     "room_counter_build": "175b739",
     "integrated_windows_cpu_build": "59348dc",
     "full_direct3d_build": "59348dc",
-    "direct3d_matched_input_state_pairs": 9012, "scene_presentations": 8713,
-    "direct3d_confirmed_capture_presentations": [8861, 8862, 8863],
-    "direct3d_matched_audio_waits": 13, "direct3d_save_files_unchanged": 3,
-    "registered_defeats": 5, "gate_requirement": 6, "gate_open": false,
-    "tick": 9012, "hp": 100, "matched_input_state_pairs": 9012,
-    "matched_audio_waits": 13, "save_files_unchanged": 3
+    "direct3d_matched_input_state_pairs": 9012,
+    "scene_presentations": 8713,
+    "direct3d_confirmed_capture_presentations": [
+      8861,
+      8862,
+      8863
+    ],
+    "direct3d_matched_audio_waits": 13,
+    "direct3d_save_files_unchanged": 3,
+    "registered_defeats": 5,
+    "gate_requirement": 6,
+    "gate_open": false,
+    "tick": 9012,
+    "hp": 100,
+    "matched_input_state_pairs": 9012,
+    "matched_audio_waits": 13,
+    "save_files_unchanged": 3
   },
   "r101_first_card_historical_input_retest": {
-    "reference_build": "2c3eea0", "windows_cpu_build": "4b70133",
-    "terminal_tick": 10097, "frontier": "0020A178", "hp": 46,
-    "terminal_keycards": 0, "matching_raw_inputs": 10097,
-    "first_strict_difference_tick": 142, "first_play_rng_difference_tick": 626,
+    "reference_build": "2c3eea0",
+    "windows_cpu_build": "4b70133",
+    "terminal_tick": 10097,
+    "frontier": "0020A178",
+    "hp": 46,
+    "terminal_keycards": 0,
+    "matching_raw_inputs": 10097,
+    "first_strict_difference_tick": 142,
+    "first_play_rng_difference_tick": 626,
     "save_files_unchanged": 3
   },
   "ordinary_r101_loaded_card": {
     "windows_build": "77856d9",
     "windows_room_control_tick": 589,
-    "backbuffer_bracketing_ticks": [634, 635],
-    "backbuffer_dimensions": [640, 480],
+    "backbuffer_bracketing_ticks": [
+      634,
+      635
+    ],
+    "backbuffer_dimensions": [
+      640,
+      480
+    ],
     "scene_presentations": 743,
     "terminal_tick": 1042,
     "terminal_hp": 82,
@@ -559,11 +1061,19 @@
     "scope": "independent combat branch and Windows CPU and Direct3D replay",
     "strict_replay_build": "1a5e8dd",
     "integration_replay_build": "4b70133",
-    "registered_defeats": 4, "gate_requirement": 6, "gate_open": false,
-    "tick": 7807, "hp": 31, "matched_input_state_pairs": 7807,
-    "matched_audio_waits": 13, "save_files_unchanged": 3,
+    "registered_defeats": 4,
+    "gate_requirement": 6,
+    "gate_open": false,
+    "tick": 7807,
+    "hp": 31,
+    "matched_input_state_pairs": 7807,
+    "matched_audio_waits": 13,
+    "save_files_unchanged": 3,
     "direct3d_matched_input_state_pairs": 7807,
-    "direct3d_confirmed_capture_presentations": [7656, 7657],
+    "direct3d_confirmed_capture_presentations": [
+      7656,
+      7657
+    ],
     "direct3d_capture_without_presentation_receipt": 7658
   },
   "r101_game_over_no": {
@@ -572,7 +1082,11 @@
     "menu_route_build": "77856d9",
     "historical_input_state_pairs": 10800,
     "historical_audio_waits": 27,
-    "extra_controller_poll": {"tick": 10801, "ordinal": 0, "input": "authored neutral"},
+    "extra_controller_poll": {
+      "tick": 10801,
+      "ordinal": 0,
+      "input": "authored neutral"
+    },
     "press_start_observed_by_tick": 10940,
     "new_game": {
       "r100_room_loop_tick": 11221,
@@ -584,8 +1098,22 @@
       "terminal_hp": 100,
       "save_files_unchanged": 3
     },
-    "load_game": {"r101_room_loop_tick": 11205, "terminal_tick": 11245, "terminal_hp": 100, "save_files_unchanged": 3},
-    "options": {"build": "96d8f42", "selection_change": [1, 2], "selection_tick": 10964, "stop_tick": 10998, "frontier": "00160020"}
+    "load_game": {
+      "r101_room_loop_tick": 11205,
+      "terminal_tick": 11245,
+      "terminal_hp": 100,
+      "save_files_unchanged": 3
+    },
+    "options": {
+      "build": "96d8f42",
+      "selection_change": [
+        1,
+        2
+      ],
+      "selection_tick": 10964,
+      "stop_tick": 10998,
+      "frontier": "00160020"
+    }
   },
   "r102_third_registered_defeat": {
     "room_counter_observer_build": "d0ed135",
@@ -763,7 +1291,16 @@
     "tested_cpu_runtime": "5f33ca1a68dc0e7583be18c5f6d484ede0319bc0",
     "matched_cpu_routes": 4,
     "west_player_updates": 3823,
-    "west_hp_after_contact": [[5016, 21], [5450, 12]],
+    "west_hp_after_contact": [
+      [
+        5016,
+        21
+      ],
+      [
+        5450,
+        12
+      ]
+    ],
     "west_em03_resumed_movement_tick": 5513,
     "west_terminal_tick": 5629,
     "west_frontier": "002CBF78",
@@ -1565,7 +2102,10 @@
     "CPU_applied_controller_samples": 11786,
     "CPU_first_R103_tick": 10824,
     "CPU_final_HP": 9,
-    "CPU_horizontal_movement_after_intro": [-0.5047264, -0.0420914],
+    "CPU_horizontal_movement_after_intro": [
+      -0.5047264,
+      -0.0420914
+    ],
     "CPU_card_files_unchanged": 3,
     "CPU_verification_sha256": "082237f359879d871257cf3c99dde23d453409b45931a347f2105dc38950864e",
     "D3D_measured_title_audio_timing": {
@@ -1575,7 +2115,10 @@
       "matching_gameplay_updates_from_tick_631": 10236,
       "scene_serial_offset": 11,
       "R103_ready_tick": 10854,
-      "R103_presentation_counter_range": [10554, 10565],
+      "R103_presentation_counter_range": [
+        10554,
+        10565
+      ],
       "final_HP": 9,
       "terminal_frontier": "00000000",
       "capture_tick": 10856,
@@ -1592,7 +2135,10 @@
       "consecutive_updates_matching_CPU_except_scene_serial": 11156,
       "scene_serial_offset": 9,
       "R103_ready_tick": 10854,
-      "R103_presentation_counter_range": [10554, 11485],
+      "R103_presentation_counter_range": [
+        10554,
+        11485
+      ],
       "event_completed": 26,
       "post_event_stick_updates": 16,
       "presented_post_intro_capture": {
@@ -1625,7 +2171,10 @@
     "CPU_reproduction_of_standard_D3D_timing": {
       "title_audio_wait_tick": 553,
       "title_audio_sources": 7,
-      "prior_cpu_reproduction_seconds": [10.954, 13.281],
+      "prior_cpu_reproduction_seconds": [
+        10.954,
+        13.281
+      ],
       "prior_D3D_seconds": 190.17,
       "prior_matching_gameplay_updates": 1542,
       "reproduction_sha256": "ab4ae53b9b99d3dc4f7b4d34aaabea2f6f85801799974d8f012cc0881febfc6c",
@@ -1646,7 +2195,10 @@
     "title_input_verified": true,
     "close_while_movie_suspended_exit_code": 0,
     "card_unchanged": true,
-    "actual_device_cursor_before_and_after_pause": [7200, 7200],
+    "actual_device_cursor_before_and_after_pause": [
+      7200,
+      7200
+    ],
     "device_receipt_sha256": "d744b5ad5d9e60fc123c08a30a6f0c2653d60890c8d9dfc2a1c781a54cbedfe7",
     "milestone_validation": {
       "native_module_count": 384,
@@ -1717,7 +2269,10 @@
       "hp": 100,
       "game_over_reached": false,
       "private_diagnostic": {
-        "matched_ordinary_ticks_inclusive": [555, 2616],
+        "matched_ordinary_ticks_inclusive": [
+          555,
+          2616
+        ],
         "matched_records": 2062,
         "receiver": "standard enemy",
         "receiver_hp": 1000,
@@ -4435,5 +4990,139 @@
     "gpu_scope": "Actual bounded tail rendering; all recorded input/state fields match CPU. No full-route rendering, original pixel oracle, or overall visual-quality acceptance. Renderer error counters zero; physical sound polls differ but every required release is clear.",
     "latest_cpu_source_requires_separate_fx_focus": true,
     "frontier_diagnostic_tests_passed": 8
-  }
+  },
+  "milestone_history": [
+    {
+      "date": "2026-12-06",
+      "date_basis": "native verification UTC",
+      "full_verification_source": "98e7288d30b826d3e57139cd3d6c4b6bf474922e",
+      "native_tests_passed": 438,
+      "native_steps_passed": 1298,
+      "optional_checks_unrequested": 20,
+      "frozen_files_unchanged": 1687,
+      "native_compiled_inputs_unchanged": 1367,
+      "windows_main_built": true,
+      "windows_cpu_built": true,
+      "windows_waypoint_built": true,
+      "executed_cpu_source": "98e7288d30b826d3e57139cd3d6c4b6bf474922e",
+      "cpu_executable_sha256": "d5de04ac919912bd2f98d80490f0b48c8f39f9264b0320638386f2f0a5471b14",
+      "source_and_launch_identity_verified": true,
+      "original_c_integration": {
+        "function": "0020D140",
+        "scope": "Certified published Take; registered default owner; rank1; finite frontal heading and timer",
+        "continuation": "Retained native stack, original caller suffix once, cancel before sound/resource abort",
+        "pure_default_callee": "00274238 ranks1..5/kind1; ranks2..5 verified with actual MD0/MD1 PCM components, not new gameplay acceptance"
+      },
+      "cpu_routes": {
+        "r100_new_game": {
+          "matched_move_observations": 15001,
+          "last_move": 15635,
+          "terminal_tick": 17500,
+          "frontier": "00000000",
+          "player_hp": 0,
+          "matched_sound_waits": 13,
+          "card_created": false,
+          "room_cleared": false
+        },
+        "r101_upper": {
+          "matched_input_state_pairs": 18740,
+          "terminal_tick": 18740,
+          "frontier": "00000000",
+          "player_hp": 11,
+          "key_cards": 1,
+          "matched_sound_waits": 27,
+          "unchanged_card_files": 3,
+          "area0_original_actors_created": true,
+          "second_key_verified": false,
+          "room_exit_verified": false
+        },
+        "r101_short_hold_extension": {
+          "matched_input_state_observations": 18849,
+          "terminal_tick": 18849,
+          "terminal_phase": 1,
+          "frontier": "002CBF78",
+          "player_hp": 11,
+          "key_cards": 1,
+          "next_uncovered_service": "CORE B2 attached sound",
+          "complete_terminal_frame": false
+        },
+        "r102_corrected_recovery": {
+          "matched_input_state_pairs": 15959,
+          "terminal_tick": 15959,
+          "frontier": "00000000",
+          "player_hp": 0,
+          "natural_death_after_retry_tick": 9562,
+          "counter_saved_hp_restored": [
+            43,
+            46
+          ],
+          "counter_timer_preserved": true,
+          "matched_sound_waits": 26,
+          "unchanged_card_files": 3,
+          "room_cleared": false
+        }
+      },
+      "original_em0a_rows": {
+        "front": [
+          2480,
+          2488,
+          2496
+        ],
+        "frames": [
+          21,
+          21,
+          24
+        ],
+        "draws": 1,
+        "unsigned_modulo": 3,
+        "old_wrong_front_row": 1908,
+        "first_affected_hit_tick": 4389,
+        "appearance1_entry_pair": [
+          3032,
+          3036
+        ],
+        "first_entry_actor_position_change_tick": 18677,
+        "earlier_five_defeats_keep_own_source": true
+      },
+      "native_test_executable_reuse": {
+        "reused_programs": 9,
+        "rebuilt_programs": 449,
+        "actual_tests_executed": 438,
+        "all_selected_tests_executed": true
+      },
+      "new_gpu_gameplay_run": true,
+      "full_native_and_latest_device_production_sources_identical": false,
+      "bounded_gpu_routes": [
+        {
+          "route": "R101 upper area",
+          "source_commit": "7098e57371b1977c1904fe32816a562ab2dfcc11",
+          "matched_input_state_pairs": 18740,
+          "actual_scene_presents": 1029,
+          "mc_presents_separate": 186,
+          "omitted_middle_ticks": 17410,
+          "capture_scene_serials": [
+            18587,
+            18588,
+            18589
+          ],
+          "world_and_composite_planes": 6,
+          "renderer_errors": 0,
+          "audio_muted": true,
+          "test_session_percent_read_back": 10
+        }
+      ],
+      "gpu_scope": "Actual bounded tail on7098 before the later entry-row correction; not full-route drawing or current-source pixel equivalence",
+      "workflow": {
+        "waypoint_same_source_stock_replay": true,
+        "retained_generation_revalidation": true,
+        "raw_native_output_under_writer_lock": true,
+        "sealed_cpu_draw_planner": true,
+        "shared_cpu_linker_output_rejected": true,
+        "unchanged_canonical_build_roots": true
+      },
+      "campaign_complete": false,
+      "current_room_clearance_verified": false,
+      "playable": false
+    }
+  ]
 }
