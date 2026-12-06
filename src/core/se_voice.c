@@ -40,6 +40,7 @@ struct voice {
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint8_t sequence_square_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
+ uint8_t sequence_default_grab; /* 1=certified original call, 2=rejected native claim */
  uint32_t sequence_recovery_dependency;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  const gh_om_factory *object_factory;uint32_t object_handle;
@@ -4154,8 +4155,36 @@ typedef struct {
 } sequence_clip;
 
 /* Original EM00 counter and the paired PL00 grab select the same CORE stereo clip. */
+static int default_grab_sequence_resource(const struct voice *v)
+{
+ const gh_actor_model *model=v->model;
+ if(!model||!gh_enemy_entry_model_is_default_counter(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
+ gh_bundle_entry md;
+ return r->bytes==v->counter_resource&&r->file_extent==v->counter_resource_bytes&&
+    !gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent)&&
+    !gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",entry->initialize.model.occurrence,&md)&&
+    md.bytes==model->script.bytes&&md.size==model->script.size;
+}
+static int default_grab_sequence_origin(const struct voice *v,
+ const gh_sequence_sound_proof *origin)
+{
+ if(!origin||origin->source_bank||origin->bank||origin->source_program!=7||
+    origin->program!=7||origin->source_flags||origin->variations||
+    !default_grab_sequence_resource(v))return 0;
+ const gh_actor_motion *motion=v->model->motion_owner;
+ if(!motion)return 0;
+ const gh_actor_motion_invocation *call=&motion->original_call;
+ return call->complete&&call->release_previous&&call->model==v->model&&
+    call->work==v->model->work&&call->resource==origin->resource&&
+    call->resource_bytes==origin->resource_bytes&&call->motion_offset==motion->motion.offset&&
+    call->candidate_offset==origin->sequence_offset&&call->start_frame_bits==motion->start_frame_bits&&
+    call->blend_frames==motion->blend_frames&&call->flags==motion->flags;
+}
 static int core_grab_sequence(const struct voice *v)
 {
+ const int registered=v->sequence_default_grab==1&&default_grab_sequence_resource(v);
+ if(v->sequence_default_grab&&!registered)return 0;
  const uint8_t *p=v->descriptor;
  const uint8_t *boss=r103_boss_voice_actor(v);
  const uint8_t *wall_actor=boss?boss:r100_stamp10_heavy_recoil_voice_actor(v);
@@ -4175,7 +4204,7 @@ static int core_grab_sequence(const struct voice *v)
     motion->motion.bytes==motion->b.resource&&motion->motion.size==motion->b.resource_bytes&&
     gh_actor_motion_registered_em0a_wall_clip(&motion->b,motion->motion.offset,motion->sequence_offset)&&
     p_actor[0x2f6]==3;
- return (em00_counter_voice_model(v)||paired_grab_player_voice_model(v)||wall_recoil||r200_wall||em0a_wall||
+ return (registered||em00_counter_voice_model(v)||paired_grab_player_voice_model(v)||wall_recoil||r200_wall||em0a_wall||
          v->sequence_wall_impact)&&
     !v->requested_bank&&v->requested_program==7&&
     !v->info.bank&&v->info.program==7&& w(p)==0x00070000u&&
@@ -5069,6 +5098,16 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
   }
   if(origin&&part==-1){
+   if(!bank&&program==7&&model->enemy_entry&&
+      model->enemy_entry->request.object_kind==0x202&&
+      model->enemy_entry->request.dependency_kind>=0x200&&
+      model->enemy_entry->request.dependency_kind<=0x203){
+    /* Original literal SEQ7 uses the existing CORE AFD20 stereo operation.
+     * Retain C1/source certification; a failed native claim stays rejected. */
+    v->sequence_default_grab=2;v->counter_resource=origin->resource;
+    v->counter_resource_bytes=origin->resource_bytes;
+    if(default_grab_sequence_origin(v,origin))v->sequence_default_grab=1;
+   }
    /* The matched 230F20 caller bound this ordinary resource row before
     * the actual SEQ queued CORE70. Preserve that origin through pitch setup. */
    if(((program==0x70&&!bank&&!origin->source_bank)||
@@ -5240,6 +5279,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
              origin->resource_bytes!=s->voices[index].finite_resource_bytes)))){
   /* A paused platform request cannot silently change producer/lender. */
   return unsupported(s,0x2cbf78);
+ }else if(s->voices[index].sequence_default_grab&&
+          (!origin||origin->resource!=s->voices[index].counter_resource||
+           origin->resource_bytes!=s->voices[index].counter_resource_bytes||
+           origin->source_bank||origin->bank||origin->source_program!=7||
+           origin->program!=7||origin->source_flags||origin->variations)){
+  return unsupported(s,0x2cbf78);
  }else if(origin&&r102_amplified_recipient_voice(s->voices+index)){
   /* A retained direct271810 reservation cannot turn into a SEQ request. */
   return unsupported(s,0x2cbf78);
@@ -5252,6 +5297,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   return unsupported(s,0x2cbf78);
  }
  struct voice*v=s->voices+index;if(v->model!=model||v->part_index!=part||v->requested_bank!=bank||v->requested_program!=program||v->probe!=probe||v->probe_context!=probe_context||v->random!=random||v->random_context!=random_context)return GH_VOICE_ARGUMENT;
+ if(v->sequence_default_grab&&
+    (v->sequence_default_grab!=1||!default_grab_sequence_resource(v)))
+  return unsupported(s,0x2cbf78);
 #ifdef GH_NATIVE_STARTUP_QA
  v->qa_origin_present=origin!=NULL;v->qa_origin_resolved=resolved_origin!=0;
  if(origin){v->qa_origin_bank=origin->source_bank;v->qa_origin_program=origin->source_program;
@@ -5855,6 +5903,9 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
   * prepared. Its independent pending voice remains valid with modelNULL. */
  if(v->registered_transform_spawn&&v->info.pending&&v->model&&
     !r100_devil_spawn_cue(v,v->descriptor))return unsupported(s,0x2ce588);
+ if(v->sequence_default_grab&&v->info.pending&&v->model&&
+    (v->sequence_default_grab!=1||!default_grab_sequence_resource(v)))
+  return unsupported(s,0x2ce588);
  if(v->sequence_default_knockdown&&v->info.pending&&
     !default_knockdown_resource(v->model,v->sequence_resource,v->default_knockdown_resource_bytes))
   return unsupported(s,0x2ce588);

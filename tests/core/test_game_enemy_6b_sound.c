@@ -228,6 +228,7 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
 #include "registered_finite_mapped_voice_fixture.inc"
 #include "registered_recoil_afd_voice_fixture.inc"
 #include "registered_transform_spawn_voice_fixture.inc"
+#include "registered_default_core7_voice_fixture.inc"
 
 typedef struct {
  gh_disc *disc;gh_audio_registry *registry;gh_se_voice_engine *voices;
@@ -2335,6 +2336,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   if(!em03)verify_registered_transform_spawn_voice(disc,&eb,registry,&binding);
   gh_actor_model *m=&entry->initialize.model.model;uint8_t *a=entry->object.view.bytes;
   C(gh_enemy_entry_model_is_registered(m)&&word(resource_bytes+0x3e8)==0x2092c0);
+  if(!em03)verify_registered_default_core7(entry,disc,registry,&binding);
   {
    /* Original default274238 CORE7C: actual registered MD0/MD1 and PCM transport. */
    C(gh_enemy_entry_model_is_default_counter(m));
