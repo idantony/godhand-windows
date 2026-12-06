@@ -194,19 +194,40 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
             peer.bytes&&peer.size>=0x2f8?half(peer.bytes+0x2f4):0,s->substate67_stage,
             half(p+0x3ac),word(p+0x5f0),word(p+0x5f4),word(p+0x5f8),word(p+0x5fc));
     }
+    const gh_actor_motion *death_motion=s->runtime.motion;
+    const gh_actor_model *death_model=entry?&entry->initialize.model.model:NULL;
+    const gh_actor_motion_invocation *death_call=death_motion?&death_motion->original_call:NULL;
     fprintf(stderr,"QA_ENEMY_STOP {\"file\":\"game_enemy_move.c\",\"line\":%u,"
         "\"pc\":\"%08X\",\"status\":%u,\"stage\":%u,\"ai_pc\":\"%08X\","
         "\"room\":%u,\"stamp\":%u,\"dependency\":%u,\"runtime_dependency\":%u,"
         "\"state\":%u,\"phase\":%u,\"variant\":%u,\"resource_row\":%u,"
         "\"effect_cursor\":%u,\"death_phase\":%u,\"drop_kind\":%u,"
-        "\"hp\":%u,\"flags16d0\":%u,\"flags16d4\":%u}\n",
+        "\"hp\":%u,\"flags16d0\":%u,\"flags16d4\":%u,"
+        "\"death_context\":{\"manager_known\":%u,\"manager53e\":%u,\"raw1644\":%u,\"sequence_flags\":%u,\"sample430\":%u,"
+        "\"registered\":%u,\"default_counter\":%u,\"parts_ready\":%u,\"part_count\":%u,\"resource_extent\":%zu,"
+        "\"resource_same\":%u,\"bound\":%u,\"complete\":%u,\"sequence_valid\":%u,\"motion_offset\":%zu,\"sequence_offset\":%zu,"
+        "\"call_complete\":%u,\"call_same_owner\":%u,\"call_motion\":%zu,\"call_candidate\":%zu,\"call_start\":%u,\"call_blend\":%u,\"call_flags\":%u,\"call_release\":%u}}\n",
         source_line,pc,(unsigned)e,s->stage,s->pending_ai_pc,
         entry&&entry->b.work?entry->b.work->room:0,entry?entry->request.entry_number:0,
         entry?entry->request.dependency_kind:0,p?word(p+0x564):0,
         p?half(p+0x2f4):0,p?p[0x2f6]:0,p?p[0x2f7]:0,
         s->reaction_resource_offset,s->death_effect_cursor,
         (unsigned)s->death_fade_phase,(unsigned)s->death_item,p?half(p+0x54a):0,
-        p&&view->size>=0x16d8?word(p+0x16d0):0,p&&view->size>=0x16d8?word(p+0x16d4):0);
+        p&&view->size>=0x16d8?word(p+0x16d0):0,p&&view->size>=0x16d8?word(p+0x16d4):0,
+        !!(entry&&entry->b.init),entry&&entry->b.init?entry->b.init->enemies[0x53e]:0,
+        p&&view->size>=0x1648?word(p+0x1644):0,p&&view->size>=0x3ae?half(p+0x3ac):0,
+        p&&view->size>=0x434?word(p+0x430):0,gh_enemy_entry_model_is_registered(death_model),
+        gh_enemy_entry_model_is_default_counter(death_model),death_model?death_model->parts_ready:0,
+        death_model?death_model->part_count:0,entry?entry->resource.file_extent:0,
+        !!(entry&&death_motion&&death_motion->b.model==death_model&&death_motion->b.resource==entry->resource.bytes&&
+            death_motion->b.resource_bytes==entry->resource.file_extent),
+        death_motion?death_motion->bound:0,death_motion?death_motion->complete:0,death_motion?death_motion->sequence_valid:0,
+        death_motion?death_motion->motion.offset:0,death_motion?death_motion->sequence_offset:0,
+        death_call?death_call->complete:0,!!(entry&&death_call&&death_call->model==death_model&&death_call->work==entry->b.work&&
+            death_call->resource==entry->resource.bytes&&death_call->resource_bytes==entry->resource.file_extent),
+        death_call?death_call->motion_offset:0,death_call?death_call->candidate_offset:0,
+        death_call?death_call->start_frame_bits:0,death_call?death_call->blend_frames:0,
+        death_call?death_call->flags:0,death_call?death_call->release_previous:0);
     if(pc==0x234d30&&entry&&p&&view->size>=0x186b&&
        entry->resource.bytes&&entry->resource.size>=0x7d8){
         const gh_actor_model *model=&entry->initialize.model.model;
