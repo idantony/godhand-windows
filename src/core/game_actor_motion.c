@@ -501,24 +501,27 @@ static int registered_square_rear_motion(const gh_actor_motion_bindings *b,size_
 }
 
 /* 157568 and158328 consume the selected skeleton and mirror bit, not AI mode.
- * Keep this capability on the registered default actor's actual MD0/resource;
+ * Keep this capability on registered own-resource MD0/MD2 skeletons;
  * original callers retain row/start/blend selection and SEQ consumers. */
-static int registered_default_md0_mirror_backend(const gh_actor_motion_bindings *b,
+static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint16_t flags)
 {
  if(!b||!b->model||!b->resource||(flags!=2u&&flags!=0x42u)||
     !gh_enemy_entry_model_is_registered(b->model))return 0;
  const gh_actor_model *model=b->model;
  const gh_enemy_entry *entry=model->enemy_entry;
- if(entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x200||
-    entry->request.dependency_flags>1u||entry->resource.kind!=0x202||
-    rd(model->root.bytes+0x564)!=(entry->request.dependency_flags?0x227u:0x200u)||b->work!=entry->b.work||
+ const int md2=entry->request.dependency_kind==0x20a&&!entry->request.dependency_flags;
+ const int md0=entry->request.dependency_kind==0x200&&entry->request.dependency_flags<=1u;
+ if(entry->request.object_kind!=0x202||(!md0&&!md2)||entry->resource.kind!=0x202||
+    (md2&&(flags!=2u||b->borrowed_resource_owner||b->borrowed_resource_entry||
+       b->borrowed_resource_pools||b->borrowed_resource_handle))||
+    rd(model->root.bytes+0x564)!=(md2?0x20au:entry->request.dependency_flags?0x227u:0x200u)||b->work!=entry->b.work||
     !entry->resource.file_extent_known||entry->resource.file_extent>entry->resource.size||
     b->resource!=entry->resource.bytes||b->resource_bytes!=entry->resource.file_extent||
-    entry->initialize.model.occurrence||model->part_count>255||model->script.bytes!=entry->initialize.model.geometry.bytes||
+    entry->initialize.model.occurrence!=(md2?2u:0u)||model->part_count>255||model->script.bytes!=entry->initialize.model.geometry.bytes||
     model->script.size!=entry->initialize.model.geometry.size)return 0;
  gh_bundle_entry md;
- if(gh_enemy_bundle_find(b->resource,b->resource_bytes,"MD",0,&md)||
+ if(gh_enemy_bundle_find(b->resource,b->resource_bytes,"MD",md2?2u:0u,&md)||
     md.bytes!=model->script.bytes||md.size!=model->script.size)return 0;
  for(unsigned i=0;i<model->part_count;++i){
   const gh_actor_part *part=&model->parts[i];
@@ -541,7 +544,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   if(row!=SIZE_MAX&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))leap=1;
  }
  const int em27=registered_em27_motion_parameters(b,motion,candidate,start,blend,flags);
- const int default_md0=registered_default_md0_mirror_backend(b,motion,candidate,flags);
+ const int registered_mirror=registered_enemy_mirror_backend(b,motion,candidate,flags);
  const int counter=registered_default_counter_motion(b,motion,candidate,start,blend,flags);
  const int flip=registered_default_flip_motion(b,motion,candidate,start,blend,flags);
  const int rear=registered_square_rear_motion(b,motion,candidate,start,blend,flags);
@@ -549,8 +552,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  const int home=registered_em0a_movement_motion(b,motion,candidate,start,blend,flags);
  const int wall=flags==2&&!start&&blend==3&&gh_actor_motion_registered_em0a_wall_clip(b,motion,candidate)&&
     b->model->root.bytes[0x17c3];
- return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||em27||default_md0||counter||flip||rear||evade||wall||home)?2u:0u)))&&
-    (!start||gh_actor_motion_seek_start_for_motion(b,motion,candidate,start,blend,flags))&&(!flags||blend||leap||default_md0);
+ return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||em27||registered_mirror||counter||flip||rear||evade||wall||home)?2u:0u)))&&
+    (!start||gh_actor_motion_seek_start_for_motion(b,motion,candidate,start,blend,flags))&&(!flags||blend||leap||registered_mirror);
 }
 
 int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_bits,

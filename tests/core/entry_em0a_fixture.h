@@ -25,14 +25,8 @@ static int check_entry_em0a_fixture(gh_enemy_actor *enemy,
   const uint32_t hp=word(p+0x548);
   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fbb8};
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
-  if(mirror){
-   CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x157568&&
-    !move.substate67_motion.complete&&word(p+0x548)==hp&&
-    !memcmp(&random,&entry->b.init->random,sizeof(random)));
-   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)==status&&
-    move.frontier==0x157568&&!memcmp(&random,&entry->b.init->random,sizeof(random)));
-   continue; /* Existing MD2 mirror backend frontier, not a gameplay prohibition. */
-  }
+  /* Original2105C8/210DE0 uses the same flags2 mirror bit on MD2.
+   * Both variants must finish the original C1 bind, including blend0. */
   if(!move.substate67_motion.complete)fprintf(stderr,"ENTRY_EM0A app%u phase%u mirror%u status%d pc%08X cursor%u\n",appearances[a],phase,mirror,status,move.frontier,move.substate67_stage);
   CHECK(move.substate67_motion.complete&&move.substate67_motion.release_previous==1&&
    !move.substate67_motion.start_frame_bits&&move.substate67_motion.blend_frames==(phase?10u:0u)&&
@@ -60,6 +54,6 @@ static int check_entry_em0a_fixture(gh_enemy_actor *enemy,
  memcpy(p,saved,bytes);*model=original_model;*motion=original;entry->request=request;
  for(unsigned i=0;i<model->part_count;++i)memcpy(model->parts[i].bytes,parts+(size_t)i*0x220,0x220);
  entry->b.init->random=random;free(parts);free(saved);
- puts("PASS real registered EM0A entry appearances0/1/5, original own rows828/BD8/414/BE0, start0 blend0/10 C1, retained explicit MD2 mirror backend frontier, unchanged HP/fullMT, stale owner/resource/held/mirror/request-appearance negatives");
+ puts("PASS real registered EM0A entry appearances0/1/5, original own rows828/BD8/414/BE0, start0 blend0/10 C1 and flags0/2, unchanged HP/fullMT, stale owner/resource/held/mirror/request-appearance negatives");
  return 0;
 }
