@@ -4032,7 +4032,7 @@ static int invalid_registered_motion_witness(const gh_enemy202_move *s)
 
 /*262AA8 is shared by canonical unarmed EM00, including plain/deferred
  * constructors. Ownership follows actual MD0, not an EMS stamp or room. */
-static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_em00_motion_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(!s->enemy||!registered_motion(&s->runtime))return 0;
     const gh_enemy_entry *entry=&s->enemy->entry;
@@ -4046,9 +4046,12 @@ static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *s,const 
         resource->file_extent_known&&resource->file_extent<=resource->size&&
         s->runtime.motion->b.resource_bytes==resource->file_extent&&
         !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",0,&md)&&
-        model->script.bytes==md.bytes&&model->script.size==md.size&&
-        !word(p+0x6ec)&&!gh_enemy_timers_held_weapon(&s->enemy->timers)&&
-        !gh_enemy_timers_room_weapon(&s->enemy->timers);
+        model->script.bytes==md.bytes&&model->script.size==md.size;
+}
+static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return registered_em00_motion_owner(s,p)&&!word(p+0x6ec)&&
+        !gh_enemy_timers_held_weapon(&s->enemy->timers)&&!gh_enemy_timers_room_weapon(&s->enemy->timers);
 }
 
 static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,int *chosen)
@@ -9830,7 +9833,17 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     /* 21A538 groups the registered unarmed 202/203 resource selector.
      * Mode1 uses the same original call as mode6, including old-SEQ release.
      * Keep unverified mirror/weapon/variant inputs at their real boundary. */
-    const int canonical_attack=registered_unarmed_em00_attack(s,p);
+    /*After STEP_ATTACK has returned, the original C continuation reads
+     * collision/actor fields and the model tail, never the old clip bind.
+     * ATTACK_EFFECT is pre-sample despite its higher enum value. */
+    const int post_sample=s->substate67_stage==ATTACK_ROTATION||
+        s->substate67_stage==ATTACK_TRANSLATION||s->substate67_stage==FINISH_ATTACK||
+        s->substate67_stage==ATTACK_FOLLOWUP||
+        (s->substate67_stage>=5&&s->substate67_stage<=17)||
+        s->substate67_stage==37||s->substate67_stage==38;
+    const int canonical_post_sample=s->pending_ai_pc==0x21a538&&post_sample&&
+        registered_em00_motion_owner(s,p);
+    const int canonical_attack=canonical_post_sample||registered_unarmed_em00_attack(s,p);
     if(s->pending_ai_pc==0x21a538&&registered_unarmed_em00_choice_owner(s,p)&&!canonical_attack)
         return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
     const int unarmed_attack=s->pending_ai_pc==0x21a538&&
@@ -9845,7 +9858,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
        (!canonical_attack&&!unarmed_attack&&!released_attack&&!r101&&!r102&&!r105&&!r200&&!arena&&!arena_em0a&&!arena_em27&&!em0f&&!boss&&!devil&&!r104&&!r104_wide&&!em03_45&&!west_patrol&&!r100_at2_formation(work,p)&&
         !r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&
         (work->room!=0x100||(!em00_family&&!em0a&&(dependency!=0x203||half(p+0x640)!=19))))||
-        word(p+0x6ec)||gh_enemy_timers_weapon_kind(runtime->timers))
+        (!canonical_post_sample&&(word(p+0x6ec)||gh_enemy_timers_weapon_kind(runtime->timers))))
         return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         if(p[0x2f6]>1||(em0a&&p[0x2f7]))
