@@ -41,7 +41,9 @@ The same frozen source's real-ISO D3D model component passes in1.49 seconds:
 `model-qa-run.json`. It includes independent RGBA/Z oracles, real R100 TM3 and
 15 R101 winding vectors. This is not a new gameplay-window capture.
 
-Current root clean source is `e49d78e`, ahead of the full b49 checkpoint:
+Verified gameplay integration `e49d78e` is ahead of the full b49 checkpoint.
+Local11320b4 additionally includes the QA tool and canonical227 rear caller;
+its newer affected replay is still being established:
 
 - `0bee295` integrates e58876d: authenticated canonical Triangle zero-HP
   fall Take and original HP0 no-Heat behavior. Root first-damage native check
@@ -86,19 +88,28 @@ occur in one partial frame. Do not identify the receiver from PC alone.
 ## Active independent ownership
 
 - `r100_zero_hp`: original253DE8 CORE0:B4 registered fall voice, real PCM
-  component and actual17179 continuation. Owns `src/core/se_voice.c` and its
+  component and common attached-request receipt. Candidate3a582a8 component
+  records actual14196-frame PCM; real17179 progresses to class1A CORE58:2 FX.
+  Final integrated receipt/production commit is still pending. Owns `src/core/se_voice.c` and its
   PCM tests now; wall CORE7/B4 from e49 must coexist. Landing/death findings
   remain `r100-landing-death-dec06-summary.json`; do not patch guessed manager
   fields. Root owns integration of damage changes. Square is not widened to MD1.
 - `r101_keycard`: legal physical-controller carrier combat and key pickup.
-  Actual fifth escape leaves carrier51HP/Gene43; later Square reaches48HP.
-  Uses main e49 CPU for new long-prefix verification. No HP/RNG/card cheats.
-- `ordinary_lifecycle`: opt-in QA multi-interval GPU skip driver/CLI/verifier,
-  isolated branch65810c0 fromb49,90 tool regressions pass. Actual device replay
-  is running with GPU slot reserved. Skip only validated state4 GPU submissions,
-  retain CPU Draw/packet generation;32 actual drawn ticks around transitions,
-  at least12 actual Presents before capture; count omitted vs real separately.
-  Audio and production gameplay files are owned elsewhere.
+  Main e49 verified16441-prefix; later carrier42HP/Gene19 at16597 reaches
+  canonical227 rear24DA80. Deliveryf08d34e is root11320b4: original540/544,
+  C1 and completed wrapper identity across later state/mirror changes; five
+  worker native checks pass, real16597+ replay pending. No HP/RNG/card cheats.
+- `ordinary_lifecycle`: original CORE58:2 class1A registered default fall
+  FX emitter/ESP owner after17179. Owns effect_create/node and independent FX
+  tests; do not edit the shared first-damage fixture without coordination.
+  Its completed QA multi-interval tool is root2153bfe/af7394e/8fc7ef2/da0ea20,
+  baseb49 + explicit QA overlays.128 Python/C++ checks and two actual D3D
+  runs match14760 raw/states;793 actual Presents/13666 omitted,27 waits.
+  Four selected raw capture planes agree across both runs. This is bounded
+  tail presentation only; wood obstructs the captured view. Do not call it
+  complete animation visual acceptance or full-route rendering.
+  Root now owns GPU validation on clean da0ea20 main integration, then the
+  longer-warmup control, preserving32 transition ticks/12 actual tail Presents.
 - Dedicated God Hand chat `01a2331b-4639-7922-a8c9-1c0956a8a573`: continues
   R102 legal input route after d919207 delivery. Its reverse-body dc78b9d
   (baseb9104e0, tree identical6cc2d60) is already root90eed77; do not repick
@@ -197,8 +208,8 @@ supported selected-counter PCM owner are available; do not fake sound success.
 
 Last public main is `47e3bb8`; newer local changes are scoped above. Push only
 a coherent verified milestone, then review critical path and give the user a
-subjective workload percentage in chat only. Latest reported estimate is
-about45%; it is not matching coverage and may decrease after new work appears.
+subjective workload percentage in chat only. Keep the number in private review
+evidence; it is not matching coverage and may decrease after new work appears.
 
 `integrated-counter-chase-549ce9d-dec06/integration-acceptance.json` records
 three same-executable historical routes. Full native79c4fc6 passed436 tests;

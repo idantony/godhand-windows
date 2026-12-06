@@ -217,6 +217,15 @@ If fast-forward drops a surface sampled by a later frame, require the
 exact expected preceding capture or render the missing history. Verify
 the archived capture's presented frame, input prefix and source range,
 then count new hardware presents from the resumed frame.
+For a long route with intervening media or menu transitions, use separately
+bounded opt-in QA omission intervals instead of skipping across those states.
+Keep original CPU updates and Draw/packet generation active, verify every
+omitted state against the strict CPU reference, and audit successful Presents
+independently from omitted ticks. Preserve actual transition/tail warmup and
+invalidate retained surface knowledge when submission is omitted. Compare a
+longer actual warmup on identical captures when history dependence is uncertain.
+Two omission plans agreeing on selected pixels do not establish a fully drawn
+route or complete visual correctness; inspect the captured scene as well.
 [verify-presented-replay.py](scripts/verify-presented-replay.py) rechecks
 saved process receipts, raw capture dimensions and presentation markers
 without relaunching the game.
