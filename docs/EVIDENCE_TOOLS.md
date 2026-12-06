@@ -608,3 +608,22 @@ Sparse captures after multiple intervals require12 prior successful tail Present
 The receipt separates omitted ticks from actual Presents and checks independent
 native Present counters across intervening transitions. This is bounded tail
 rendering evidence, never a claim that the entire route was drawn.
+
+### Frozen source and build identities
+
+`python -B tools/verify-build-source.py --snapshot SOURCE
+--native-report native.json --windows-receipt BUILD/receipt.json
+--launch replay/launch.json --output FRESH.json` checks a frozen cohort without
+building or executing it. Each report/receipt/launch option can be repeated.
+It rehashes every authored snapshot file, checks native initial/final inputs,
+successful steps and recorded compilation/execution identities, and checks each
+Windows receipt's adjacent build report and retained executable. Native shared
+executables need not remain on disk: their same-run recorded identities are
+checked, so later shared writers cannot be mistaken for the tested executable.
+Native reports without actual execution identity are rejected.
+
+Modern `argv`/`exe_sha256` and legacy `command`/`input_sha256[command[0]]`
+launches must name a retained executable belonging to a supplied Windows receipt.
+An explicit CPU receipt hash must match a supplied CPU receipt. The fresh JSON
+records full versus focused native status separately; failure returns1 with a
+reason. This validates source/build identity only, not gameplay or pixel results.
