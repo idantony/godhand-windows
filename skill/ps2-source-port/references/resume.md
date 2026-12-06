@@ -43,6 +43,26 @@ waits and cleanup verify in
 Tool-only342af2b adds a native2A8578 call inventory to frontier-evidence.
 Actual current source has74 calls and34 review candidates, not34 proven bugs.
 
+Newest local production4559aef is ahead of the last full verification:
+90eed77 integrates the dedicated reverse-body/wall delivery; its three
+affected native checks and all3166 R102 inputs/states pass, with3 unchanged
+cards/13 waits/clean teardown under `collision-call-integration-90eed77-dec06`.
+Tick3165 is complete, stamp16 HP33 ->23 at the real wall;3166 is partial2508D8.
+1957a27 integrates canonical zero-HP fall and the existing CORE2F skeleton
+consumer. Worker actual17169/Gene10/stamp11HP0 is source pinned in
+`r100-default-zero-fall-dec06-summary.json`; root combined replay is pending.
+3642704 integrates canonical mirrored21FD50; its worker native5 and corrected
+replay14548/Gene55/carrier219 are under `r101-card-attack-dec06`.
+Root's additional aff186c24F638 and7febbd8215D40 restore original C1.
+Three compatibility checks pass for aff;663d076 adds the worker's12 actual
+registered heavy-recoil resource vectors. These component checks do not
+establish a new live R104/R200 recoil route. Keep their private receipts.
+
+4559aef adds only canonical_triangle to the already selected queued-counter
+owner. The original timer/jitter/refund/variant1/cue/reset service is reused.
+Its new native contract and actual17169 continuation are pending; CORE7C
+voice owner/PCM remains a separate explicit blocker. Do not call it passed.
+
 **Hold older R101 retreat-tail acceptance.** Independent review found that
 `7fcb825` incorrectly sends runtime227 from CHOOSE directly to RESET.
 Local ELF table4363AC leads215330 ->215374 ->31CFE0; pinned725 C agrees that
@@ -68,19 +88,22 @@ ordinary root initialization; only start5 uses the seek path.
 
 ## Active independent ownership
 
-- `r100_zero_hp`: canonical zero-HP fall after Triangle and legal first-room
-  control routes; front/rear Triangle is now integrated. Square
-  ownership remains its separately verified family. Do not widen it to MD1.
-- `r101_keycard`: corrected retreat baseline, then canonical original
-  idle/chase/movement variants. Do not extend a baseline with known wrong AI.
-- `ordinary_lifecycle`: the bounded motion-call inventory is complete with37
-  tool regressions. It now owns the original215D40 C1 compatibility and real
-  registered-resource/CPU proof. Candidates require original-caller
-  confirmation, never a blanket C1 edit. No GPU slot is currently reserved.
+- `r100_zero_hp`: source review and pure native contract coverage for the
+  canonical Triangle selected counter4559aef; no production damage/audio edits.
+  Its zero-HP fall/CORE2F is integrated. Landing/death source findings are in
+  `r100-landing-death-dec06-summary.json`, still waiting actual later fields.
+  Square ownership remains separate; do not widen it to MD1.
+- `r101_keycard`: canonical mirrored23C620 recovery after14548. Corrected
+  original21FD50 is integrated; do not extend a known incorrect baseline.
+- `ordinary_lifecycle`: original215D40 C1 and12 heavy-recoil resource vectors
+  are delivered. It now owns se_voice.c and6b real-PCM fixtures for canonical
+  CORE0:7C from actual R10017169 selected counter. Root owns damage.c;
+  coordinate instead of duplicating either block. The bounded motion-call
+  inventory is complete with37 tool regressions. No GPU slot is reserved.
 - Dedicated God Hand chat `01a2331b-4639-7922-a8c9-1c0956a8a573`: R102
-  reverse collision delivery and3166 original wall-recoil2508D8. Its6cc2d60
-  is a seven-commit continuation ofb9104e0, not77dca7c; obtain the minimal
-  net five-file delivery before picking. Do not duplicate shared ancestors.
+  3166 original wall-recoil2508D8 and legal controller alternatives. The
+  reverse-body deliverydc78b9d (baseb9104e0, tree identical6cc2d60) is already
+  integrated as90eed77. Do not repick its seven experimental predecessors.
 - Root: integration, real diagnostics acceptance, ordinary/CPU receipts,
   whole-source verification, skill and meaningful public milestones.
 
