@@ -40,6 +40,23 @@ int gh_enemy_entry_model_is_registered(const gh_actor_model *model)
     (word(actor,0x640)&0xffffu)==entry->request.entry_number;
 }
 
+int gh_enemy_entry_model_has_registered_resource(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_registered(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const gh_object_view *resource=&entry->resource;
+ gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
+ if(!holder||!resource->bytes||!resource->file_extent_known||!resource->file_extent||
+    resource->file_extent>resource->size||resource->kind!=entry->request.object_kind||
+    resource->source.owner!=holder||resource->source.kind!=resource->kind||
+    gh_game_objects_validate_source(holder,&resource->source,resource->bytes,resource->file_extent))return 0;
+ gh_object_view held;gh_bundle_entry md;
+ return !gh_game_objects_find(holder,resource->kind,&held)&&held.bytes==resource->bytes&&
+    held.file_extent_known&&held.file_extent==resource->file_extent&&held.file_extent<=held.size&&
+    !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",entry->initialize.model.occurrence,&md)&&
+    model->script.bytes==md.bytes&&model->script.size==md.size;
+}
+
 /* 284AF8 has a separate native virtual-Init owner. Its factory publishes the
  * same actor/registry/resource contract, without pretending to be an EM202. */
 int gh_enemy_entry_model_is_registered_heavy(const gh_actor_model *model)

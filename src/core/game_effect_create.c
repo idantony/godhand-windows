@@ -3142,10 +3142,6 @@ unsigned gh_effect_enemy_ambient_member(const gh_actor_model *model,const gh_tit
  if(entry->request.object_kind!=0x202)return 0;
  /* The factory keeps the authored MD occurrence when +564 becomes 0227.
   * The environment table reads the live dependency on that same object. */
- gh_bundle_entry md;
- if(gh_enemy_bundle_find(entry->resource.bytes,entry->resource.file_extent,"MD",
-       entry->initialize.model.occurrence,&md)||
-    model->script.bytes!=md.bytes||model->script.size!=md.size)return 0;
  switch(w(actor->bytes+0x564)){
  case 0x200:case 0x202:case 0x203:case 0x227:return 0xb;
  case 0x20a:return 0xc;
@@ -3213,23 +3209,9 @@ static int light_emitter_owner(const gh_game_effects *owner,const gh_effect_emit
 static int registered_enemy_resource_owner(const gh_actor_model *model,const gh_title_player_view *actor)
 {
  if(!model||!actor||actor->original_vtable214!=0x4479c8||
-    !gh_enemy_entry_model_is_registered(model))return 0;
+    !gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
- if(actor!=&entry->object.view||entry->request.dependency_kind==0x26a||
-    !entry->resource.bytes||!entry->resource.file_extent_known||
-    !entry->resource.file_extent||entry->resource.file_extent>entry->resource.size||
-    entry->resource.kind!=entry->request.object_kind)return 0;
- gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
- /* The constructor's source must still be the admitted generation. A fresh
-  * lookup can name a replacement at the same address and file extent. */
- if(!holder||entry->resource.source.owner!=holder||
-    entry->resource.source.kind!=entry->resource.kind||
-    gh_game_objects_validate_source(holder,&entry->resource.source,
-        entry->resource.bytes,entry->resource.file_extent))return 0;
- gh_object_view held;
- return !gh_game_objects_find(holder,entry->request.object_kind,&held)&&
-    held.bytes==entry->resource.bytes&&held.file_extent_known&&
-    held.file_extent==entry->resource.file_extent&&held.file_extent<=held.size;
+ return actor==&entry->object.view&&entry->request.dependency_kind!=0x26a;
 }
 static int roulette_light_est_row(const gh_game_effects *effects,gh_effect_view row)
 {

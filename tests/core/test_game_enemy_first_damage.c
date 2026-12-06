@@ -1090,7 +1090,7 @@ static gh_actor_motion_status registered_drop_pause(void *opaque,gh_om_box_item_
  const gh_enemy_actor *owner,uint16_t kind,uint32_t *frontier)
 {
  registered_drop_probe *probe=opaque;
- CHECK(owner==probe->owner&&kind==0x3e2&&drop->selected_kind==kind);
+ CHECK(owner==probe->owner&&drop->selected_kind==kind);
  ++probe->calls;probe->kind=kind;
  if(!probe->accept){*frontier=0x30fa98;return GH_ACTOR_MOTION_UNSUPPORTED;}
  drop->stage=6;return GH_ACTOR_MOTION_OK;
@@ -1102,7 +1102,8 @@ static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
  const gh_title_player_view *player,const void *elf,size_t elf_size,const gh_room_state *room)
 {
  gh_actor_model *model=&enemy->entry.initialize.model.model;
- CHECK(gh_enemy_entry_model_is_default_counter(model)&&enemy->motion.motion.b.model==model);
+ CHECK(gh_enemy_entry_model_is_default_counter(model)&&gh_enemy_entry_model_has_registered_resource(model)&&
+  enemy->motion.motion.b.model==model);
  gh_game_init_state *init=enemy->entry.b.init;
  const gh_core_save_view save=enemy->entry.b.save;
  uint8_t *actor=enemy->entry.object.view.bytes;
@@ -1144,6 +1145,8 @@ static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
  CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
   move.frontier==0x30fa98&&probe.calls==2&&move.death_item==probe.kind&&
   move.death_drop.selected_kind==probe.kind&&!row[0x14]&&!memcmp(&expected,&init->random,sizeof(expected)));
+ const gh_enemy202_move pending_cursor=move;
+ CHECK(pending_cursor.death_drop_registered);
  probe.accept=1;
  CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
   move.frontier==0x1cf4a8&&probe.calls==3&&row[0x14]==1&&move.death_drop.stage==6&&
@@ -1161,10 +1164,81 @@ static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
  CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
   move.frontier==0x1cf4a8&&probe.calls==3&&row[0x14]==1&&
   !memcmp(counted_local,save.bytes+0x8c,10)&&!memcmp(counted_total,save.bytes+0xbac,10)&&!memcmp(&expected,&init->random,sizeof(expected)));
+ /* The actor/registry remain live while a genuine pinned A-to-B source
+  * replacement reuses the same bytes/extent. Neither a pending lottery nor
+  * an already-selected factory call may renew that old constructor source. */
+ const gh_object_view admitted=enemy->entry.resource;
+ gh_game_objects *holder=enemy->entry.resource_from_room?enemy->entry.b.room_objects:enemy->entry.b.global_objects;
+ gh_object_view replacement;int added=0;
+ CHECK(holder&&admitted.source.owner==holder&&
+  !gh_game_objects_validate_source(holder,&admitted.source,admitted.bytes,admitted.file_extent)&&
+  !gh_game_objects_add_pinned_001fece0(holder,admitted.kind,admitted.bytes,admitted.size,&added)&&added&&
+  !gh_game_objects_set_file_extent(holder,admitted.kind,admitted.bytes,admitted.file_extent)&&
+  !gh_game_objects_find(holder,admitted.kind,&replacement)&&replacement.bytes==admitted.bytes&&
+  replacement.file_extent==admitted.file_extent&&replacement.source.generation!=admitted.source.generation&&
+  !gh_game_objects_validate_source(holder,&replacement.source,replacement.bytes,replacement.file_extent)&&
+  gh_game_objects_validate_source(holder,&admitted.source,admitted.bytes,admitted.file_extent));
+ uint8_t *before_actor=malloc(enemy->entry.object.view.size),*before_room=malloc(room->size),*before_save=malloc(save.size);
+ gh_game_init_state *before_init=malloc(sizeof(*init));CHECK(before_actor&&before_room&&before_save&&before_init);
+ const gh_room_pools before_pools=*enemy->entry.b.pools;
+ memcpy(before_actor,actor,enemy->entry.object.view.size);memcpy(before_room,room->active,room->size);
+ memcpy(before_save,save.bytes,save.size);*before_init=*init;
+ unsigned failed_boundaries=0;
+ for(unsigned boundary=0;boundary<2;++boundary){
+  move=pending_cursor;probe.calls=0;probe.accept=0;
+  if(!boundary){move.death_fade_phase=12;move.death_item=0;move.death_drop=(gh_om_box_item_drop){0};}
+  const gh_actor_motion_status denied=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
+  const int same_random=!memcmp(&before_init->random,&init->random,sizeof(init->random));
+  const int same_state=!memcmp(before_actor,actor,enemy->entry.object.view.size)&&
+   !memcmp(before_room,room->active,room->size)&&!memcmp(before_save,save.bytes,save.size)&&
+   !memcmp(before_init,init,sizeof(*init))&&!memcmp(&before_pools,enemy->entry.b.pools,sizeof(before_pools));
+  fprintf(stderr,"DROP_SOURCE_REPLACED old%llu new%llu boundary%u sameAddress1 sameExtent1 status%u pc%08X phase%u calls%u MTsame%d stateSame%d\n",
+   (unsigned long long)admitted.source.generation,(unsigned long long)replacement.source.generation,
+   boundary,denied,move.frontier,move.death_fade_phase,probe.calls,same_random,same_state);
+  failed_boundaries+=!(denied==GH_ACTOR_MOTION_UNSUPPORTED&&
+   move.frontier==(boundary?0x30fa98u:0x292650u)&&!probe.calls&&same_random&&same_state);
+  memcpy(actor,before_actor,enemy->entry.object.view.size);memcpy(room->active,before_room,room->size);
+  memcpy(save.bytes,before_save,save.size);*init=*before_init;
+ }
+ CHECK(!failed_boundaries);
+ CHECK(!gh_enemy_entry_model_has_registered_resource(model));
+ gh_stage_slots foreign_slots={0};gh_game_objects *foreign=NULL;gh_object_view foreign_resource;
+ CHECK(!gh_game_objects_create(&foreign_slots,1,&foreign)&&!gh_stage_slots_reset(&foreign_slots,NULL)&&
+  !gh_game_objects_add_pinned_001fece0(foreign,admitted.kind,admitted.bytes,admitted.size,&added)&&added&&
+  !gh_game_objects_set_file_extent(foreign,admitted.kind,admitted.bytes,admitted.file_extent)&&
+  !gh_game_objects_find(foreign,admitted.kind,&foreign_resource)&&
+  !gh_game_objects_validate_source(foreign,&foreign_resource.source,admitted.bytes,admitted.file_extent));
+ enemy->entry.resource.source=foreign_resource.source;
+ move=pending_cursor;probe.calls=0;
+ CHECK(!gh_enemy_entry_model_has_registered_resource(model)&&
+  gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+  move.frontier==0x30fa98&&!probe.calls&&!memcmp(before_init,init,sizeof(*init))&&
+  !memcmp(before_actor,actor,enemy->entry.object.view.size)&&!memcmp(&before_pools,enemy->entry.b.pools,sizeof(before_pools)));
+ gh_game_objects_destroy(foreign);
+ /* Check the current valid B binding and MD certificate independently of
+  * all discarded A invocations. No released motion/SEQ is needed. */
+ enemy->entry.resource.source=replacement.source;
+ CHECK(gh_enemy_entry_model_has_registered_resource(model));
+ const gh_model_view script=model->script;
+ ++model->script.bytes;CHECK(!gh_enemy_entry_model_has_registered_resource(model));model->script=script;
+ /* A declared native call cannot escape via the old opening 3E0 exception
+  * even when corruption makes default_counter itself return false. */
+ gh_actor_model *identity=model->native_identity;model->native_identity=NULL;
+ move=pending_cursor;move.death_item=0x3e0;move.death_drop.selected_kind=0x3e0;probe.calls=0;
+ CHECK(!gh_enemy_entry_model_is_default_counter(model)&&move.death_drop_registered&&
+  gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+  move.frontier==0x30fa98&&!probe.calls&&!memcmp(before_init,init,sizeof(*init))&&
+  !memcmp(before_actor,actor,enemy->entry.object.view.size)&&!memcmp(&before_pools,enemy->entry.b.pools,sizeof(before_pools)));
+ model->native_identity=identity;
+ free(before_actor);free(before_room);free(before_save);free(before_init);
+ /* Both old pending cursors are discarded before resetting the enclosing
+  * fixture's witness for its independent original-death/retirement checks. */
+ enemy->entry.resource.source=replacement.source;
  memcpy(actor,saved_actor,enemy->entry.object.view.size);memcpy(room->active,saved_room,room->size);
  memcpy(save.bytes,saved_save,save.size);*init=*saved_init;
  free(saved_actor);free(saved_room);free(saved_save);free(saved_init);
  puts("PASS registered ordinary parent 25F1F0 pity/fallback/typed callback: retained kind3E2/full MT across two pauses, death registration only after success and idempotent held-owner frontier");
+ puts("PASS registered drop source: valid same-address/extent A-to-B blocks lottery/factory before MT/state/pool writes, valid foreign-holder and wrong MD rejected, declared native owner cannot use old opening fallback");
  return 0;
 }
 

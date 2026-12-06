@@ -8222,23 +8222,29 @@ static int r100_west_death_item_enemy(const gh_game_services *s,const gh_enemy_a
 }
 
 /* The death routine has already selected the item. Resolve its own
- * pending create through the live EMS row, including on initializer retries. */
+ * pending create through the live EMS row, including on initializer retries.
+ * A negative result is a refused declared native domain, never a legacy fallback. */
 static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_actor *enemy,
  const gh_om_box_item_drop *drop,uint16_t kind)
 {
  if(!enemy)return 0;
  const gh_enemy_entry *entry=&enemy->entry;
+ const int selected_default=drop->selected_kind&&
+    gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model);
  if(entry->b.work!=s->b.work||entry->b.init!=s->b.init||entry->b.pools!=s->om_factory.bindings.pools||
-    !entry->object.view.bytes)return 0;
+    !entry->object.view.bytes)return selected_default?-1:0;
  gh_enemy_ems_live live={0};
- if(gh_enemy_ems_live_at(s->enemies,entry->handle,&live)||live.enemy202!=enemy||
+ const gh_scene_placement_status lookup=gh_enemy_ems_live_at(s->enemies,entry->handle,&live);
+ const int declared=selected_default||(!lookup&&live.move202&&live.move202->death_drop_registered);
+ if(lookup||live.enemy202!=enemy||
     live.actor!=&entry->object||!live.move202||live.move202->enemy!=enemy||
     &live.move202->death_drop!=drop||live.move202->death_item!=kind||
-    !gh_enemy_entry_model_is_registered(live.model))return 0;
+    !gh_enemy_entry_model_is_registered(live.model))return declared?-1:0;
  /* The suspended move owns this exact selected item and its pending
   * factory call; the OM factory authenticates the requested resource. */
- if(drop->selected_kind&&drop->selected_kind==kind&&gh_enemy_entry_model_is_default_counter(live.model))
-  return 1;
+ if(declared)return drop->selected_kind&&drop->selected_kind==kind&&
+    gh_enemy_entry_model_is_default_counter(live.model)&&
+    gh_enemy_entry_model_has_registered_resource(live.model)?1:-1;
  const unsigned dependency=entry->request.dependency_kind;
  const int arena_orb=kind==0x3e0&&gh_enemy204_is_r103_entry(&entry->request,s->b.work->room);
  if(!arena_orb){
@@ -8258,6 +8264,8 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
 {
  gh_game_services *s=context;
  if(!s||!drop||!s->b.work||!s->b.init||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+ const int registered=registered_item_death_drop(s,enemy,drop,kind);
+ if(registered<0){*frontier=0x30fa98;return GH_ACTOR_MOTION_UNSUPPORTED;}
  const int arena=enemy&&(r103_grab_attacker(s,enemy,0x200)||r103_grab_attacker(s,enemy,0x203)||
      r103_grab_attacker(s,enemy,0x20a));
  const int east=(kind==0x3c4||kind==0x3df)&&r102_east_grab_attacker(s,enemy);
@@ -8284,7 +8292,7 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
      enemy->entry.object.view.size>=0x1651&&actor[0x1650]==6&&(u32(actor+0x2fc)>>16)==0x202&&
      u32(actor+0x564)==0x227&&((u32(actor+0x640)&0xffffu)==30||(u32(actor+0x640)&0xffffu)==38);
  if(!boss_drop&&!key_drop&&!east&&!side_currency&&!side_grenade_loot&&!wave4_loot&&
-    !registered_item_death_drop(s,enemy,drop,kind)&&!r100_west_death_item_enemy(s,enemy,kind)&&
+    !registered&&!r100_west_death_item_enemy(s,enemy,kind)&&
     !((kind==0x3c4&&(arena||r102_em00_grab_attacker(s,enemy)))||
       (kind==0x3d0&&arena)||((kind==0x3c1||kind==0x3c8)&&r103_grab_attacker(s,enemy,0x20a)))){
   *frontier=0x30fa98;return GH_ACTOR_MOTION_UNSUPPORTED;

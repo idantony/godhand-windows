@@ -17416,7 +17416,8 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_title_player_view *actor=&entry->object.view;
     const gh_actor_model *model=&entry->initialize.model.model;
-    return gh_enemy_entry_model_is_default_counter(model)&&s->runtime.motion->b.model==model&&
+    return gh_enemy_entry_model_is_default_counter(model)&&
+        gh_enemy_entry_model_has_registered_resource(model)&&s->runtime.motion->b.model==model&&
         actor->alias_f0&&half(actor->bytes+0x2f4)==0x0202&&!actor->bytes[0x2f6]&&
         !actor->bytes[0x2f7]&&!half(actor->bytes+0x54a)&&word(actor->bytes+0x560)==0xffff&&
         (word(actor->bytes+0x16d4)&0x101002u)==2u;
@@ -17484,9 +17485,13 @@ static int r100_opening_death_drop(const gh_boot_work *work,const uint8_t *actor
         ((stamp==19&&dependency==0x203)||(stamp==20&&dependency==0x200));
 }
 
-static int fallback_drop_owner(const gh_enemy202_move *s,const uint8_t *p)
+static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
 {
-    if(registered_default_drop_owner(s))return 1;
+    if(s->death_drop_registered||gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model)){
+        if(!registered_default_drop_owner(s))return 0;
+        s->death_drop_registered=1;
+        return 1;
+    }
     const gh_enemy_entry *entry=&s->enemy->entry;
     const int arena=r103_arena_em00(entry)||r103_arena_em03(entry)||r103_arena_em0a(entry);
     const gh_boot_work *work=s->enemy->b.entry.work;
@@ -17506,6 +17511,17 @@ static int fallback_drop_owner(const gh_enemy202_move *s,const uint8_t *p)
 static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_game_init_state *init=s->enemy->b.entry.init;
+    if(s->death_fade_phase>=DEATH_DROP_FALLBACK_DRAW&&s->death_fade_phase<=DEATH_DROP_FALLBACK_CONTINUES&&
+       (s->death_drop_registered||gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model))){
+        /* Once this invocation uses the registered native domain, a stale
+         * source must not fall through an older room/item exception. */
+        if(!registered_default_drop_owner(s)){
+            const uint32_t pc=s->death_fade_phase==DEATH_DROP_FALLBACK_DRAW?0x292650:
+                s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN?0x30fa98:0x291010;
+            return stop(s,pc,GH_ACTOR_MOTION_UNSUPPORTED);
+        }
+        s->death_drop_registered=1;
+    }
     if(s->death_fade_phase==DEATH_DROP_BEGIN){
         if(word(p+0x16d4)&2u){s->death_fade_phase=DEATH_DROP_COMPLETE;return GH_ACTOR_MOTION_OK;}
         put(p+0x16d4,word(p+0x16d4)|2u);

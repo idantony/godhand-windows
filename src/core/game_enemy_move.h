@@ -142,7 +142,7 @@ typedef struct {
     gh_enemy202_death_release death_release;
     void *death_release_context;
     uint16_t death_item;
-    uint8_t death_fade_phase;
+    uint8_t death_fade_phase,death_drop_registered;
     gh_om_box_item_drop death_drop;
     gh_enemy_devil_item_drop devil_item_spawn;
     void *devil_item_context;
