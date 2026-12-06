@@ -28,6 +28,89 @@ static int bind_entry(gh_enemy_actor *a,gh_game_init_state *init,gh_boot_work *w
  pools->objects[slot]=(gh_room_object_binding){.object=&e->object,.owner=e,.kind=GH_ROOM_OBJECT_ENEMY,.handle=e->handle};
  C(gh_enemy_entry_model_is_registered(m));return 0;
 }
+/* Start with the retained Take and registered owners observed in the replay.
+ * Vary the retained contact and the producer independently across retries. */
+static int registered_charge_take(gh_enemy_actor *receiver,gh_enemy_actor *sender,
+ gh_game_init_state *init,gh_boot_work *work,gh_room_pools *pools,
+ const uint8_t *elf,size_t elf_bytes)
+{
+ gh_hitarea_object *body=&receiver->hitareas.units[0],*give=&sender->hitareas.units[5];
+ uint32_t pc=0;int original=0;
+ C(!gh_hitarea_object_create_001fe0e8(init,&sender->entry.object.view,0,give,&original,&pc)&&original);
+ sender->hitareas.created[5]=1;
+ gh_title_player_view *give_owner=NULL;
+ C(!gh_hitarea_object_actor(give,&give_owner)&&give_owner==&sender->entry.object.view&&give->group==1);
+ gh_game_title_player player={0};uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};
+ C(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player.view));
+ sh(player_bytes+0x2fe,0x100);
+ uint8_t *p=receiver->entry.object.view.bytes,*q=sender->entry.object.view.bytes;
+ gh_title_player_view forged=sender->entry.object.view;
+ unsigned passes=0,rejected=0;
+ for(unsigned trial=0;trial<6;++trial){
+  receiver->entry.b.init=init;receiver->entry.b.work=work;
+  receiver->entry.b.boot_elf=elf;receiver->entry.b.boot_elf_bytes=elf_bytes;
+  sender->entry.published=1;sender->entry.initialize.model.model.native_identity=&sender->entry.initialize.model.model;
+  pools->objects[1].owner=&sender->entry;
+  put(p+0x2f4,0x00011500);sh(p+0x54a,53);sh(p+0x548,56);
+  put(p+0x54c,0);put(p+0x16d0,0x04200002);put(p+0x16d4,0x08000400);sh(p+0x3ac,0x0800);
+  put(p+0x17a4,0);put(p+0x17a8,0);put(p+0x17b4,0);put(p+0x17ac,0);
+  put(q+0x2f4,0x00031a00);q[0x1650]=5;sender->entry.request.appearance=5;
+  sender->entry.request.flags=0x10000000u;
+  receiver->entry.request.flags=0x10000000u;
+  sender->entry.resource.kind=0x202;
+  memset(p+0x17b9,1,5);
+  C(sender->entry.slot==1&&sender->entry.handle==2&&
+    sender->entry.request.object_kind==0x202&&sender->entry.request.dependency_kind==0x20a&&
+    sender->entry.request.entry_number==2&&word(q+0x564)==0x20a&&
+    receiver->entry.request.dependency_kind==0x200&&receiver->entry.request.entry_number==16&&
+    gh_enemy_entry_model_is_registered(&sender->entry.initialize.model.model)&&
+    gh_enemy_entry_model_is_registered(&receiver->entry.initialize.model.model)&&
+    give->state==init&&body->state==init&&give_owner!=&player.view);
+  init->heat[0x10]=0;
+  put(body->bytes+0x40,UINT32_MAX);sh(body->bytes+0x44,0);sh(body->bytes+0x46,0x2f);
+  put(body->bytes+0x4c,20);put(body->bytes+0x60,3);
+  put(give->bytes+0x40,UINT32_MAX);sh(give->bytes+0x44,0);sh(give->bytes+0x46,0x2f);
+  put(give->bytes+0x4c,20);
+  C(!gh_hitarea_object_set_active_001fd668(give,1,&pc));
+  init->hitarea_native->last_hit_actors[body->index]=&sender->entry.object.view;
+  if(trial==1)pools->objects[1].owner=NULL;
+  /* The Take owns the published hit parameters. A later producer update
+   * must not change the retained contact consumed by 20A178. */
+  if(trial==2)put(body->bytes+0x4c,21);
+  if(trial==5){
+   sh(give->bytes+0x46,7);put(give->bytes+0x4c,99);
+   put(give->bytes+0x40,0);sh(give->bytes+0x44,1);
+   C(!gh_hitarea_object_set_active_001fd668(give,0,&pc));
+  }
+  if(trial==3)init->hitarea_native->last_hit_actors[body->index]=&forged;
+  if(trial==4)sender->entry.published=0;
+  gh_game_mt_seed_0030f2b0(&init->random,123);
+  const gh_game_mt before=init->random;
+  gh_game_mt expected=before;uint32_t draw=0;
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  gh_enemy202_hit_call call={0};
+  const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,receiver,&player.view,1,&pc);
+  if(!trial||trial==5){
+   C(!status&&call.phase==5&&call.reacted&&call.effect==0x2f&&
+     p[0x54a]==33&&word(p+0x17ac)==53&&word(p+0x17a4)==20&&
+     word(p+0x17a8)==20&&word(p+0x17b4)==20&&
+     p[0x2f4]==1&&p[0x2f5]==3&&!p[0x2f6]&&!p[0x2f7]&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   uint8_t completed[GH_EM202_BYTES];memcpy(completed,p,sizeof(completed));
+   gh_game_mt after=init->random;
+   C(!gh_enemy202_hit_0020a178(&call,receiver,&player.view,1,&pc)&&
+     !memcmp(completed,p,sizeof(completed))&&!memcmp(&after,&init->random,sizeof(after)));
+   ++passes;
+  }else{
+   C(status&&!call.reacted&&p[0x54a]==53&&!word(p+0x17a4)&&!word(p+0x17a8)&&
+     !memcmp(&before,&init->random,sizeof(before)));
+   ++rejected;
+  }
+ }
+ pools->objects[1].owner=&sender->entry;sender->entry.published=1;
+ printf("PASS R102 registered charge Take2F: %u HP53->33/original01:03 and retry; %u source/retained-Take guards\n",passes,rejected);
+ return 0;
+}
 int main(int argc,char **argv){
  C(argc==2);FILE *f=fopen(argv[1],"rb");C(f);C(!fseek(f,0,SEEK_END));long n=ftell(f);C(n>0);rewind(f);
  uint8_t *elf=malloc((size_t)n);C(elf&&fread(elf,1,(size_t)n,f)==(size_t)n);fclose(f);
@@ -90,5 +173,6 @@ int main(int argc,char **argv){
      !memcmp(receiver_before,p,sizeof(receiver_before))&&!memcmp(&before,&init->random,sizeof(before)));failures++;}
  }
  printf("PASS R102 rear body: %u ordinary response, one MT and retry; %u front/owner/model/parameter/state guards\n",passes,failures);
+ C(!registered_charge_take(receiver,sender,init,work,&pools,elf,(size_t)n));
  gh_hitarea_detach_after_pool_reset(init);free(p);free(q);free(receiver);free(sender);free(init);free(work);free(elf);return 0;
 }

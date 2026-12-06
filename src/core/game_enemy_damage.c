@@ -911,16 +911,16 @@ static int registered_amplified_scenery(const gh_enemy_actor *enemy,
 /* 262750 publishes the body Give independently of the limb attack.
  * Authenticate the retained Take and both entries in the same live room.
  * The sender may already have advanced its motion by the time Take runs. */
-int gh_enemy_r102_body_collateral_take(const gh_enemy_actor *enemy)
+static int registered_r102_body_take(const gh_enemy_actor *enemy,uint16_t effect)
 {
-    if(!enemy)return 0;
+    if(!enemy||(effect!=0x2e&&effect!=0x2f))return 0;
     const gh_enemy_entry *entry=&enemy->entry;
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
     if(!entry->b.work||entry->b.work->room!=0x102||entry->request.object_kind!=0x202||
        entry->request.dependency_kind!=0x200||entry->request.entry_number!=16||
        entry->request.appearance||entry->request.dependency_flags||!enemy->hitareas.created[0]||
        !body->bytes||body->size<0x64||body->group!=2||body->fallback||body->state!=entry->b.init||
-       half(body->bytes+0x46)!=0x2e||word(body->bytes+0x4c)!=10||
+       half(body->bytes+0x46)!=effect||word(body->bytes+0x4c)!=(effect==0x2f?20u:10u)||
        word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return 0;
     const gh_room_pools *pools=entry->b.pools;
     if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity||
@@ -941,9 +941,17 @@ int gh_enemy_r102_body_collateral_take(const gh_enemy_actor *enemy)
             sender->b.pools==pools&&sender->b.init==entry->b.init&&sender->b.work==entry->b.work&&
             sender->request.object_kind==0x202&&sender->request.dependency_kind==0x20a&&
             !sender->request.dependency_flags&&sender->request.appearance==5&&
+            (effect!=0x2f||(sender->request.entry_number==2&&sender->request.flags==0x10000000u&&
+             half(source->bytes+0x2fe)==0x202&&word(source->bytes+0x214)==0x4479c8&&
+             sender->resource.kind==0x202))&&
             gh_enemy_entry_model_is_registered(&sender->initialize.model.model);
     }
     return 0;
+}
+
+int gh_enemy_r102_body_collateral_take(const gh_enemy_actor *enemy)
+{
+    return registered_r102_body_take(enemy,0x2e);
 }
 
 static int r100_counter_collateral(const gh_enemy_actor *enemy,const uint8_t *actor,
@@ -1170,6 +1178,17 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const unsigned source_kind = half(source->bytes + 0x2fe);
     const uint32_t power = word(body->bytes + 0x4c);
     const uint16_t effect = half(body->bytes + 0x46);
+    const int charge_body=effect==0x2f&&registered_r102_body_take(enemy,effect);
+    /* The registered 224090 body publishes Give2F independently of its limb.
+     * Only the surviving, unamplified standing path through 431838 is bound. */
+    if(effect==0x2f&&(!charge_body||(!call->phase&&
+       (rank!=1||entry->b.init->heat[0x10]||word(entry->b.init->enemies+0x514)||
+        !player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
+        word(p+0x2f4)!=0x00011500u||(int16_t)half(p+0x54a)<=(int32_t)power||
+        half(p+0x3ac)!=0x800||word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
+        number(p+0x1740)>0||number(p+0x1734)>0||p[0x17bd]!=1))))
+        return guarded_damage_stop(frontier,0x20a178,"registered_charge.reaction",__func__,
+            __LINE__,call,entry,body,source,player,rank);
     const int registered_om307=effect==0x53&&registered_em0a_om307_contact(enemy,body,source);
     const int om307=effect==0x53&&(registered_om307||r100_om307_contact(enemy,body,source));
     /* SAME registered zero-power scenery source proof used by the existing
@@ -1248,7 +1267,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         (call->phase||(!receiver_state&&p[0x2f6]==1&&!p[0x2f7]&&rank==5));
     const uint32_t source_vtable = om307 ? 0x423608u : catapult ? 0x428c20u : grenade ? 0x4282f0u : barrel ? 0x423e48u :
         source_kind == 0x202 || arena_counter ? 0x4479c8u : devil_contact ? 0x4290c8u : scenery_hit_vtable(source_kind);
-    if ((effect != 0x2e && !explosive && !catapult && !om307) || !source_vtable || source->original_vtable214 != source_vtable ||
+    if ((effect != 0x2e && !charge_body && !explosive && !catapult && !om307) || !source_vtable || source->original_vtable214 != source_vtable ||
         word(source->bytes + 0x214) != source_vtable ||
         actor->original_vtable214 != 0x4479c8 || word(p + 0x214) != 0x4479c8 ||
         (!devil_scenery && !devil_recoil && (!enemy || (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult) ||
@@ -1257,7 +1276,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         return stop(frontier, 0x20a178);
     if (source_kind == 0x202) {
         if (!devil_recoil&&(!enemy||(!r100_counter_collateral(enemy,p,source,power)&&
-            !gh_enemy_r102_body_collateral_take(enemy))))
+            !gh_enemy_r102_body_collateral_take(enemy)&&!charge_body)))
             return stop(frontier, 0x20a178);
     } else if (power && !arena_counter && !explosive && !catapult && !devil_contact && !om307) {
         return stop(frontier, 0x20a178);
@@ -1507,7 +1526,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         }
         p[0x2f4] = 1;
         /* Live kind52 selects 20C74C, the variant2 knockdown. */
-        p[0x2f5] = om307 ? 0x0a : (effect == 0x52 || grenade) ? 8 : 0x11;
+        p[0x2f5] = charge_body ? 3 : om307 ? 0x0a : (effect == 0x52 || grenade) ? 8 : 0x11;
         p[0x2f6] = 0;
         p[0x2f7] = (effect == 0x52 || grenade) ? 2 : 0;
         call->reacted = 1;
@@ -2222,7 +2241,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             word(p+0x16d0),word(p+0x16d4));
     }
 #endif
-    if (effect == 0x2e || effect == 0x30 || effect == 0x52 || effect == 0x53)
+    if (effect == 0x2e || effect == 0x30 || effect == 0x52 || effect == 0x53 ||
+        (effect==0x2f&&source!=player&&registered_r102_body_take(enemy,effect)))
         return environment_hit(call, &enemy->entry, body, enemy, source, player, rank, frontier);
     if(effect==0x32||effect==0x36)return prop_hit(call,enemy,source,rank,frontier);
     if(effect==0x27)return roulette_shockwave_hit(call,enemy,source,rank,frontier);
@@ -3332,7 +3352,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         (((half(p+0x2f4)==0x0101||half(p+0x2f4)==0x0001)&&!p[0x2f6]&&!p[0x2f7])||
          ((half(p+0x2f4)==0x2100||r104_square_brace_is_exposed(p))&&r104_player_punch(enemy,p,effect)));
     const int stamp8_square=r100_stamp8_square_post(enemy,p,body);
-    const int body_collateral=effect==0x2e&&gh_enemy_r102_body_collateral_take(enemy);
+    const int body_collateral=registered_r102_body_take(enemy,effect);
     const gh_title_player_view *amplified_source=NULL;
     const int registered_amplified=effect==0x12&&
         !gh_hitarea_object_last_hit_actor(body,&amplified_source)&&
@@ -3814,7 +3834,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     if (amplified && !manager_active && ((word((const uint8_t *)enemy->entry.b.work + 0x590) & 0x800u) ||
                       (word(p + 0x16d4) & 0x8000u)))
         return stop(frontier, 0x271d7c);
-    if ((!amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !scenery_reaction_enemy(enemy,p) :
+    const int charge_body=call->effect==0x2f&&!manager_active&&!amplified&&
+        reaction==0x0301&&!p[0x2f6]&&!p[0x2f7]&&registered_r102_body_take(enemy,0x2f);
+    if ((!charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !scenery_reaction_enemy(enemy,p) :
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
             !triangle_take_supported(enemy,p,call->effect) && !back_circle &&
             !room_unarmed_punch(enemy, p, half(body->bytes + 0x46)) &&
