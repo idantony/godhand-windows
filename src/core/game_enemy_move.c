@@ -1535,7 +1535,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);i++){
         const unsigned row=rows[i];
         if(r101_counter!=(row==0x528||row==0x530))continue;
-        if(r101_short&&row!=0x144&&row!=0x19c&&row!=0x1ac)continue;
+        if(r101_short&&row!=0x144&&row!=0x150&&row!=0x19c&&row!=0x1ac)continue;
         if(unarmed_rows!=(row==0x69c||row==0x6a4||row==0x6b0||row==0x6dc||row==0x6f4))continue;
         if(em0c!=(row==0x1ef0||row==0x1f00)||resource->file_extent<row+12u)continue;
         if(motion->motion.offset!=word(resource->bytes+row))continue;

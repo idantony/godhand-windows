@@ -363,8 +363,8 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  /* Actual registered row144 attack end: the measured pending1/heat1
   * enters the existing6C branch without consuming another MT word. */
  gh_actor_motion *short_motion=&candidate->motion.motion;
- for(unsigned attack_row=0;attack_row<3;++attack_row){
- const unsigned original_row=attack_row==2?0x518:attack_row?0x1ac:0x144;
+ for(unsigned attack_row=0;attack_row<4;++attack_row){
+ const unsigned original_row=attack_row==3?0x150:attack_row==2?0x518:attack_row?0x1ac:0x144;
  const uint32_t return_state=attack_row==2?0x00014d00:0x00011500;
  put(a+0x2f4,return_state);a[0x17c3]=0;put(a+0x6ec,0);
  gh_actor_motion_call short_open={0};
