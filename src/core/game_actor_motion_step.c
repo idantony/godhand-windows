@@ -88,7 +88,7 @@ static int registered_default_square_sample(const gh_actor_motion *s)
 }
 /* 11C348 sets bit8 after lethal damage while continuing the SAME borrowed
  * row520. Validate registry identity before touching a possibly retired owner. */
-int gh_actor_motion_bound_short_grab_death(const gh_actor_motion *s)
+static int bound_grab_death(const gh_actor_motion *s,int paired)
 {
  if(!s||!s->bound||!s->complete||!s->b.model||!s->b.work)return 0;
  const gh_actor_model *model=s->b.model;const uint8_t *p=model->root.bytes;
@@ -96,8 +96,8 @@ int gh_actor_motion_bound_short_grab_death(const gh_actor_motion *s)
     model->work!=s->b.work||model->motion_owner!=s||model->enemy_entry||
     model->root.size<GH_TITLE_PLAYER_BYTES||model->root.original_vtable214!=0x41d220||
     rd(p+0x214)!=0x41d220||half(p+0x2fe)!=0x100||
-    rd(p+0x2f4)!=0x00010a01||half(p+0x54a)||
-    s->flags||s->start_frame_bits||s->blend_frames||!s->sequence_valid)return 0;
+    rd(p+0x2f4)!=(paired?0x00030801u:0x00010a01u)||half(p+0x54a)||
+    s->flags||s->start_frame_bits||s->blend_frames!=(paired?3u:0u)||!s->sequence_valid)return 0;
  const gh_enemy_entry *entry=s->b.borrowed_resource_entry;void *registered=NULL;
  if(!entry||!s->b.borrowed_resource_pools||!s->b.borrowed_resource_handle||
     gh_room_object_lookup(s->b.borrowed_resource_pools,s->b.borrowed_resource_handle,
@@ -105,17 +105,29 @@ int gh_actor_motion_bound_short_grab_death(const gh_actor_motion *s)
  const gh_actor_model *owner=s->b.borrowed_resource_owner;
  if(owner!=&entry->initialize.model.model||owner->work!=model->work||
     owner->pools!=s->b.borrowed_resource_pools||!gh_enemy_entry_model_is_registered(owner)||
-    entry->handle!=s->b.borrowed_resource_handle||entry->request.dependency_kind!=0x200)return 0;
+    entry->handle!=s->b.borrowed_resource_handle||entry->request.dependency_kind!=(paired?0x20au:0x200u))return 0;
  const gh_object_view *resource=&entry->resource;
- if(!resource->bytes||!resource->file_extent_known||resource->file_extent<0x528||
+ if(!resource->bytes||!resource->file_extent_known||resource->file_extent<(paired?0xc90u:0x528u)||
     resource->file_extent>resource->size||resource->bytes!=s->b.resource||
     resource->size!=s->b.resource_bytes||s->motion.bytes!=resource->bytes||
-    s->motion.size!=resource->size||s->motion.offset!=rd(resource->bytes+0x520)||
-    s->sequence_offset!=rd(resource->bytes+0x524))return 0;
+    s->motion.size!=resource->size||s->motion.offset!=rd(resource->bytes+(paired?0xc88:0x520))||
+    s->sequence_offset!=rd(resource->bytes+(paired?0xc8c:0x524)))return 0;
+ if(paired){
+  gh_bundle_entry md;
+  if(entry->initialize.model.occurrence!=2||
+     gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",2,&md)||
+     owner->script.bytes!=md.bytes||owner->script.size!=md.size)return 0;
+ }
  gh_motion_view clip;
  return !gh_motion_open_mtb3(resource->bytes,resource->file_extent,s->motion.offset,&clip)&&
     clip.flags==s->motion.flags&&clip.frames==s->motion.frames&&clip.count==s->motion.count;
 }
+int gh_actor_motion_bound_short_grab_death(const gh_actor_motion *s)
+{ return bound_grab_death(s,0); }
+/* Original11BAF8 phase3 keeps its existing GetPlMotion(1) C88/C8C bind
+ * after lethal damage sets bit8. No new clip or Begin is performed. */
+int gh_actor_motion_bound_paired_grab_death(const gh_actor_motion *s)
+{ return bound_grab_death(s,1); }
 /* 25EC50 samples AT0B's registered EM00 standing-death row with bit8.
  * Authenticate the existing bind; this does not admit arbitrary state2 clips. */
 static int r102_seven_standing_death_sample(const gh_actor_motion *s)
@@ -144,7 +156,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const unsigned admitted=gh_actor_motion_begin_flags(&s->b)|(s->flags&2u);
  if(admitted&2u)return admitted|8u;
  /* 25EC50 sets bit 8 before advancing the bound standing death clip. */
- if(gh_actor_motion_bound_short_grab_death(s)||gh_actor_motion_bound_em0a_standing_death(s)||
+ if(gh_actor_motion_bound_short_grab_death(s)||gh_actor_motion_bound_paired_grab_death(s)||gh_actor_motion_bound_em0a_standing_death(s)||
     r102_seven_standing_death_sample(s))return admitted|8u;
  if(gh_actor_motion_registered_em0a_recoil(&s->b)||gh_actor_motion_bound_em00_recoil(s)||
     ((p[0x2f6]==3||p[0x2f6]==5)&&gh_actor_motion_bound_em00_wall(s)))

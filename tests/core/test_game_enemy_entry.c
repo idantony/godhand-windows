@@ -84,6 +84,26 @@ static uint8_t *borrowed_proof(gh_disc *disc,gh_enemy_entry_bindings *b,int long
   motion.pending_sound.sequence_record[2]++;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));motion.pending_sound.sequence_record[2]--;
  }
  if(paired){
+  /*11BAF8 phase3 resumes C88 after the original lethal D6/fade tail. */
+  const gh_motion_view saved_motion=motion.motion;const size_t saved_seq=motion.sequence_offset;
+  memcpy(raw+0x2f4,&(uint32_t){0x00030801},4);
+  C(!gh_motion_open_mtb3(data,source.resource.file_extent,*(const uint32_t*)(data+0xc88),&motion.motion));
+  motion.sequence_offset=*(const uint32_t*)(data+0xc8c);
+  const gh_game_mt saved_random=b->init->random;
+  for(unsigned retry=0;retry<3;retry++)C(gh_actor_motion_bound_paired_grab_death(&motion));
+  C(!memcmp(&saved_random,&b->init->random,sizeof(saved_random)));
+  raw[0x54a]=1;C(!gh_actor_motion_bound_paired_grab_death(&motion));raw[0x54a]=0;
+  motion.blend_frames=0;C(!gh_actor_motion_bound_paired_grab_death(&motion));motion.blend_frames=3;
+  motion.sequence_offset++;C(!gh_actor_motion_bound_paired_grab_death(&motion));motion.sequence_offset--;
+  motion.b.borrowed_resource_handle++;C(!gh_actor_motion_bound_paired_grab_death(&motion));motion.b.borrowed_resource_handle--;
+  const size_t actual_extent=source.resource.file_extent;source.resource.file_extent=0xc8f;
+  C(!gh_actor_motion_bound_paired_grab_death(&motion));source.resource.file_extent=actual_extent;
+  const gh_model_view actual_script=owner->script;owner->script.bytes++;
+  C(!gh_actor_motion_bound_paired_grab_death(&motion));owner->script=actual_script;
+  C(gh_actor_motion_bound_paired_grab_death(&motion));
+  motion.motion=saved_motion;motion.sequence_offset=saved_seq;memcpy(raw+0x2f4,&(uint32_t){0x00050801},4);
+ }
+ if(paired){
   C(gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof)&&!proof.borrowed_grab_impact);
   motion.blend_frames=0;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));motion.blend_frames=3;
   /* C90 CD cannot inherit C88's independent 11C impact privileges. */
