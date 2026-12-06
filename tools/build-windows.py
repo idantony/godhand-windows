@@ -21,6 +21,14 @@ PROJECT = Path(__file__).resolve().parents[1]
 DEFAULT_SCRATCH = work_root(PROJECT)
 
 
+def cpp_compile_flags(target, source, flags):
+    """Only the pad recorder driver differs from the ordinary CPU recipe."""
+    result = list(flags)
+    if target == "startup-waypoint-qa" and source == "tools/probe-startup-cpu.cpp":
+        result.append("-DGH_QA_WAYPOINT_PAD=1")
+    return result
+
+
 def prepare_windows_step(name, command, project, build):
     """Keep source-relative compilation and reproducible Windows link metadata."""
     if name != "link":
@@ -33,7 +41,7 @@ def prepare_windows_step(name, command, project, build):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", choices=("mc-frame", "title-ui", "native", "startup-qa", "startup-cpu-qa",
+    parser.add_argument("--target", choices=("mc-frame", "title-ui", "native", "startup-qa", "startup-cpu-qa", "startup-waypoint-qa",
                         "model-qa", "world-qa", "scene-message-qa", "save-map-qa", "window-qa"), default="mc-frame")
     parser.add_argument("--scratch", type=Path, default=DEFAULT_SCRATCH)
     parser.add_argument("--jobs", type=int, default=4, help="Independent C compiler processes (1..16)")
@@ -107,13 +115,13 @@ def build_target(args, scratch, sdk, compiler, cache_root, build, logs):
         cpp_sources += ["tests/platform/test_scene_message_depth.cpp"]
     elif args.target == "save-map-qa":
         modules.append(("test_save_map_chapter", "tests/core/test_save_map_chapter.c"))
-    elif args.target in ("native", "startup-qa", "startup-cpu-qa"):
+    elif args.target in ("native", "startup-qa", "startup-cpu-qa", "startup-waypoint-qa"):
         for source in ("src/platform/native_input.c", "src/platform/video_player.c", "src/platform/audio_events.c",
                        "src/core/se_voice.c", "src/core/sound_control.c", "src/core/mc_exit.c",
                        "src/core/game_camera.c", "src/core/game_movie_pool.c", "src/platform/game_services.c"):
             if source not in {s for _, s in modules}:
                 modules.append((Path(source).stem, source))
-        if args.target == "startup-cpu-qa":
+        if args.target in ("startup-cpu-qa", "startup-waypoint-qa"):
             cpp_sources = ["tools/probe-startup-cpu.cpp"]
         else:
             cpp_sources += ["src/platform/model_renderer.cpp", "src/platform/window_host.cpp", "src/main.cpp"]
@@ -203,7 +211,7 @@ def build_target(args, scratch, sdk, compiler, cache_root, build, logs):
         name, source = module
         obj = build / (name + ".o")
         driver = c_driver(compiler)
-        if args.target in ("startup-qa", "startup-cpu-qa") and name in (
+        if args.target in ("startup-qa", "startup-cpu-qa", "startup-waypoint-qa") and name in (
             "startup_host", "memory", "game_services", "video_player", "game_enemy_move",
             "game_enemy_damage", "game_player_frame", "game_om_frame", "se_voice", "audio_events",
             "game_effect_create", "game_room_death_dispatch", "game_enemy_ems",
@@ -214,21 +222,21 @@ def build_target(args, scratch, sdk, compiler, cache_root, build, logs):
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as executor:
         objects = list(executor.map(compile_module, modules))
     exe = build / {"native": "godhand-windows.exe", "startup-qa": "probe-native-startup.exe",
-                   "startup-cpu-qa": "probe-startup-cpu.exe", "mc-frame": "probe-mc-frame.exe",
+                   "startup-cpu-qa": "probe-startup-cpu.exe", "startup-waypoint-qa": "probe-startup-waypoint.exe", "mc-frame": "probe-mc-frame.exe",
                    "title-ui": "probe-title-ui.exe", "model-qa": "test-model-renderer.exe",
                    "world-qa": "test-world-composition.exe", "scene-message-qa": "test-scene-message-depth.exe",
                    "save-map-qa": "test-save-map-chapter.exe", "window-qa": "test-window-host.exe"}[args.target]
-    if args.target in ("startup-qa", "startup-cpu-qa"):
+    if args.target in ("startup-qa", "startup-cpu-qa", "startup-waypoint-qa"):
         flags.append("-DGH_NATIVE_STARTUP_QA=1")
     def compile_cpp(source):
         name = "cxx-" + Path(source).stem
         obj = build / (name + ".o")
-        compile_object("compile-" + name, [compiler, "c++", "-std=c++17", *flags, "-c", source, "-o", obj], source, obj)
+        compile_object("compile-" + name, [compiler, "c++", "-std=c++17", *cpp_compile_flags(args.target, source, flags), "-c", source, "-o", obj], source, obj)
         return obj
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as executor:
         cpp_objects = list(executor.map(compile_cpp, cpp_sources))
-    graphics_libraries = [] if args.target == "startup-cpu-qa" else ["-ld3d11", "-ldxgi", "-ld3dcompiler", "-luser32"]
-    diagnostic_libraries = ["-ldbghelp"] if args.target in ("startup-qa", "startup-cpu-qa") else []
+    graphics_libraries = [] if args.target in ("startup-cpu-qa", "startup-waypoint-qa") else ["-ld3d11", "-ldxgi", "-ld3dcompiler", "-luser32"]
+    diagnostic_libraries = ["-ldbghelp"] if args.target in ("startup-qa", "startup-cpu-qa", "startup-waypoint-qa") else []
     entrypoint_flags = ["-municode"] if args.target in ("native", "startup-qa") else []
     run("link", [compiler, "c++", "-std=c++17", *flags, *entrypoint_flags, *objects, *cpp_objects,
                  "-L" + str(sdk), *graphics_libraries, *diagnostic_libraries, "-lwinmm", "-o", exe])

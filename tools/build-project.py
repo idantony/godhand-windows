@@ -13,7 +13,7 @@ from windows_link_inputs import archive_link_response
 from workspace_paths import work_root, windows_build_report, overlaps_authored_tree
 
 PROJECT = Path(__file__).resolve().parents[1]
-TOOL_TARGETS = ("startup-qa", "startup-cpu-qa", "mc-frame", "title-ui", "model-qa",
+TOOL_TARGETS = ("startup-qa", "startup-cpu-qa", "startup-waypoint-qa", "mc-frame", "title-ui", "model-qa",
                 "world-qa", "scene-message-qa", "save-map-qa", "window-qa")
 
 

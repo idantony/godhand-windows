@@ -6,6 +6,9 @@
 #include "../src/platform/startup_qa_repeat_square.h"
 #include "../src/platform/startup_qa_r100_pad_tape.h"
 #include "../src/platform/startup_qa_r102_walk.h"
+#ifdef GH_QA_WAYPOINT_PAD
+#include "../src/platform/startup_qa_waypoint_pad.h"
+#endif
 #include "../src/platform/startup_qa_r102_punch.h"
 #include "../src/platform/startup_qa_title.h"
 #include "../src/platform/startup_qa_save_map_continue.h"
@@ -240,6 +243,13 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     punch.enabled=approach_r102;
     bool pad_complete=false;
     int r003_cut=-1,r002_cut=-2,r002_state=-1;
+    bool extra_probe_complete=false;
+#ifdef GH_QA_WAYPOINT_PAD
+    QAWaypointPad waypoint;
+    if(!waypoint.configure(max_ticks))return fail("bounded waypoint pad configuration");
+    if(waypoint.enabled&&(!raw||retry.enabled||ordinary_window||walk_r102||approach_r102||save_r102||load_r102||jump_r105))
+        return fail("exclusive waypoint raw pad generation");
+#endif
     bool finite_wait_done=false;
     while(snapshot.ticks<max_ticks&&snapshot.phase==GH_HOST_RUNNING&&!combat.complete()&&!pad_complete&&!walk.complete&&!card_complete&&(!retry.first_reloaded_scene||(!retry_post_pad.empty()&&!retry_post_complete))){
         if(audio_checkpoint.tick&&!finite_wait_done&&snapshot.ticks==audio_checkpoint.tick){
@@ -251,7 +261,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         if(!ordinary_window)title.sample(snapshot,input,!raw&&!load_r102,false);
         gh_native_gamepad_sample pad=raw?raw->at(static_cast<size_t>(snapshot.ticks)):
             tape.enabled?tape.sample(snapshot):combat.sample(snapshot);
-        if(raw)qa_trace_raw_pad(snapshot.ticks,pad);
+
         if(jump_r105&&snapshot.current_room==0x105&&snapshot.game_state==4&&
            snapshot.scene_frame_ready&&snapshot.ticks>3326&&(snapshot.ticks&1)){
             pad.connected=1;
@@ -267,6 +277,18 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         if(walk.applies(snapshot))pad=walk.sample(snapshot,r102_frames);
         if(punch.applies(snapshot))
             pad=steer_r102?punch.sample_live(host,snapshot,r102_frames):punch.sample(r102_frames);
+#ifdef GH_QA_WAYPOINT_PAD
+        if(waypoint.applies(snapshot)){
+            if(!waypoint.sample(snapshot,pad))return fail("read-only waypoint pad sample");
+            if(waypoint.index==waypoint.points.size()){
+                extra_probe_complete=true;
+                std::fprintf(stderr,"QA_WAYPOINT_COMPLETE {\"tick\":%llu,\"points\":%u}\n",
+                    (unsigned long long)snapshot.ticks,waypoint.index);
+                break;
+            }
+        }
+#endif
+        if(raw)qa_trace_raw_pad(snapshot.ticks,pad);
         bool retry_post_sampling=false;
         if(retry.first_reloaded_scene&&!retry_post_pad.empty()){
             if(!retry_post_origin)retry_post_origin=snapshot.ticks;
@@ -500,9 +522,9 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         (unsigned long long)completed_frames,sink.world,sink.actor,sink.effects,
         (unsigned long long)r003_handoff,(unsigned long long)r003_frames,r003_cut,
         (unsigned long long)r102_first_tick,(unsigned long long)r102_frames,r102_world,r102_actors,sink.movie,
-        (unsigned long long)post_victory_frames,combat.complete()||pad_complete||walk.complete||card_complete||retry_complete?"true":"false");
+        (unsigned long long)post_victory_frames,combat.complete()||pad_complete||walk.complete||card_complete||retry_complete||extra_probe_complete?"true":"false");
     if(!peripheral.finish())return fail("unconsumed extra peripheral input samples");
-    if(combat.complete()||pad_complete||walk.complete||card_complete||retry_complete)return 0;
+    if(combat.complete()||pad_complete||walk.complete||card_complete||retry_complete||extra_probe_complete)return 0;
     return snapshot.phase==GH_HOST_FRONTIER?4:snapshot.phase==GH_HOST_RUNNING?3:1;
 }
 
