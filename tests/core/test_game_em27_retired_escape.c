@@ -235,6 +235,30 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
    candidate->motion.motion.b.context=release_binding.context;
   }
  }
+ /* Authored original movement vectors, including both retained variant2 rows. */
+ static const uint32_t movement_states[]={0,0x20000,0x700,0x01000700,0x500,0x600,0x900,0x01000900,0x02000900,0x02000900};
+ static const size_t movement_rows[]={0x98,0xb0,0xb8,0xb8,0xb0,0xc0,0xcc,0xd4,0xcc,0xd4};
+ for(unsigned movement=0;movement<10;movement++)for(unsigned mirror=0;mirror<2;mirror++){
+  gh_actor_motion *idle=&candidate->motion.motion;
+  size_t row=movement_rows[movement];
+  if(mirror&&(movement==6||movement==7))row=row==0xcc?0xd4:0xcc;
+  const size_t mtb=word(candidate->entry.resource.bytes+row),seq=word(candidate->entry.resource.bytes+row+4);
+  put(a+0x2f4,movement_states[movement]);
+  a[0x17c3]=(uint8_t)mirror;put(a+0x6ec,0);
+  C(gh_actor_motion_parameters_supported(&idle->b,mtb,seq,0,10,mirror?2:0));
+  if(mirror){
+   C(!gh_actor_motion_parameters_supported(&idle->b,mtb,seq+4,0,10,2));
+   C(!gh_actor_motion_parameters_supported(&idle->b,mtb,seq,0,3,2));
+   C(!gh_actor_motion_parameters_supported(&idle->b,mtb,seq,0x3f800000u,10,2));
+   candidate->entry.published=0;
+   C(!gh_actor_motion_parameters_supported(&idle->b,mtb,seq,0,10,2));
+   candidate->entry.published=1;
+  }
+  gh_actor_motion_call idle_open={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&idle_open,idle,&idle->b,mtb,seq,0,10,mirror?2:0,1));
+  C(!gh_actor_motion_call_step_002a8578(&idle_open)&&idle_open.complete&&idle_open.release_previous);
+  C(!gh_actor_motion_seek_start_for_motion(&idle->b,mtb,seq,0,10,mirror?2:0));
+ }
  /* Complete the existing214298->2705D8 call on this registered owner.
   * Only the already implemented zero-pending branch is admitted. */
  for(unsigned choice=0;choice<4;choice++){

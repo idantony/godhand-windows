@@ -302,22 +302,43 @@ static int west_leap_mirror_start(const gh_actor_motion_bindings *b,size_t motio
     m->script.bytes==md.bytes&&m->script.size==md.size;
 }
 
-/* Original 214298 passes276468's mirror bit for either default EM27 row.
- * Admit only those complete parameters on the registered resource owner. */
-static int registered_em27_turn(const gh_actor_motion_bindings *b,size_t motion,
+/* 214298/211C08/213EA8 carry276468's mirror bit into their authored movement rows. */
+static int registered_em27_movement_motion(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
- if(flags!=2||start||blend!=5||!b||!b->model||!b->work||!b->resource||
+ if(flags!=2||start||!b||!b->model||!b->work||!b->resource||
     !gh_enemy_entry_model_is_registered(b->model))return 0;
  const gh_enemy_entry *entry=b->model->enemy_entry;
  const uint8_t *p=b->model->root.bytes;
  if(!entry->resource.file_extent_known||entry->resource.file_extent>entry->resource.size||
     b->work!=entry->b.work||b->resource!=entry->resource.bytes||
-    b->resource_bytes!=entry->resource.file_extent||rd(p+0x564)!=0x227||
-    half(p+0x2f4)!=0x0800||!p[0x17c3])return 0;
- for(size_t row=0xdc;row<=0xe4;row+=8)
-  if(span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&
-     candidate==rd(b->resource+row+4))return 1;
+    b->resource_bytes!=entry->resource.file_extent||rd(p+0x564)!=0x227||!p[0x17c3])return 0;
+ if(half(p+0x2f4)==0x0800&&blend==5){
+  for(size_t row=0xdc;row<=0xe4;row+=8)
+   if(span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&
+      candidate==rd(b->resource+row+4))return 1;
+ }
+ if(!half(p+0x2f4)&&!p[0x2f7]&&(p[0x2f6]==0||p[0x2f6]==2)&&blend==10&&
+    entry->request.object_kind==0x202&&entry->resource.kind==0x202&&!rd(p+0x6ec)){
+  const size_t row=p[0x2f6]?0xb0u:0x98u;
+  return span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+ }
+ if(!p[0x2f6]&&blend==10&&entry->request.object_kind==0x202&&
+    entry->resource.kind==0x202&&!rd(p+0x6ec)){
+  const unsigned mode=half(p+0x2f4),variant=p[0x2f7];
+  size_t row=SIZE_MAX;
+  if(mode==0x0500&&!variant)row=0xb0;
+  else if(mode==0x0600&&!variant)row=0xc0;
+  else if(mode==0x0700&&variant<=1)row=0xb8;
+  else if(mode==0x0900&&variant<=2){
+   /* Variant2's original caller already drew and retained its selected row. */
+   if(variant==2){
+    for(size_t at=0xcc;at<=0xd4;at+=8)
+     if(span(b->resource_bytes,at,8)&&motion==rd(b->resource+at)&&candidate==rd(b->resource+at+4))return 1;
+   }else row=(variant^(p[0x17c3]!=0))?0xd4:0xcc;
+  }
+  return row!=SIZE_MAX&&span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+ }
  return 0;
 }
 
@@ -442,7 +463,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   const size_t row=!p[0x2f6]&&blend==3?0xb4c:p[0x2f6]==2&&!blend?0xb54:SIZE_MAX;
   if(row!=SIZE_MAX&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))leap=1;
  }
- const int turn=registered_em27_turn(b,motion,candidate,start,blend,flags);
+ const int movement=registered_em27_movement_motion(b,motion,candidate,start,blend,flags);
  const int counter=registered_default_counter_motion(b,motion,candidate,start,blend,flags);
  const int flip=registered_default_flip_motion(b,motion,candidate,start,blend,flags);
  const int rear=registered_square_rear_motion(b,motion,candidate,start,blend,flags);
@@ -450,7 +471,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  const int home=registered_em0a_movement_motion(b,motion,candidate,start,blend,flags);
  const int wall=flags==2&&!start&&blend==3&&gh_actor_motion_registered_em0a_wall_clip(b,motion,candidate)&&
     b->model->root.bytes[0x17c3];
- return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||turn||counter||flip||rear||evade||wall||home)?2u:0u)))&&
+ return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||movement||counter||flip||rear||evade||wall||home)?2u:0u)))&&
     (!start||gh_actor_motion_seek_start_for_motion(b,motion,candidate,start,blend,flags))&&(!flags||blend||leap);
 }
 
