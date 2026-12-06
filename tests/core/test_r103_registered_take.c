@@ -163,12 +163,13 @@ static gh_voice_status linked_voice_probe(void *context,const float position[4],
     return GH_VOICE_OK;
 }
 typedef struct {unsigned calls,selection;} linked_voice_random;
-typedef struct {const gh_motion_sound_request *request;uint32_t accepted_handle;} linked_sequence_capture;
+typedef struct {const gh_motion_sound_request *request;uint32_t accepted_handle,accepted_local;} linked_sequence_capture;
 static gh_actor_motion_status pause_linked_sequence(void *context,const gh_motion_sound_request *request,
     uint32_t *handle,uint32_t *pc)
 {
     linked_sequence_capture *observed=context;
     if(request->program==0x70&&observed->accepted_handle){*handle=observed->accepted_handle;*pc=0;return GH_ACTOR_MOTION_OK;}
+    if(request->program==6&&observed->accepted_local){*handle=observed->accepted_local;*pc=0;return GH_ACTOR_MOTION_OK;}
     observed->request=request;*handle=0;*pc=0x2cba48;
     return GH_ACTOR_MOTION_UNSUPPORTED;
 }
@@ -268,12 +269,37 @@ static int registered_linked_voice(gh_enemy_ems *owner,gh_game_init_state *init,
         linked_voice_probe,&environment,NULL,NULL,&local_voice,request)&&local_voice);
     CHECK(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,local_voice,&info)&&
         info.program==6&&info.sample_slot==5&&!info.pending&&info.native_voice&&info.frames);
+    observed.accepted_local=local_voice;observed.request=NULL;
+    for(unsigned frame=0;frame<100&&!(p[0x3ae]|p[0x3af]);++frame){
+        int ended;uint32_t pc;
+        CHECK(!gh_actor_motion_step_00157c18(motion,*enemy->b.canonical_rate,
+            GH_STATIC_BINARY32_REFERENCE,&ended,&pc));
+    }
+    CHECK((p[0x3ae]|p[0x3af])==1&&p[0x3b0]==0x58&&p[0x3b1]==2&&
+        word(p+0x3b4)==UINT32_MAX&&!p[0x3b8]&&p[0x3b9]==1);
+    gh_enemy202_move effect={.enemy=enemy,.pending_ai_pc=0x230f20,
+        .runtime={&enemy->entry,&enemy->b,&enemy->nodes,&enemy->hitareas,motion,&enemy->timers}};
+    const gh_game_mt before_effect=init->random;
+    const size_t actual_sequence=motion->sequence_offset;
+    for(unsigned fault=0;fault<3;++fault){
+        if(fault==0)p[0x3b1]=3;
+        if(fault==1)motion->sequence_offset++;
+        if(fault==2)enemy->entry.published=0;
+        CHECK(gh_enemy_sequence_effects_0014fb48(&effect)&&effect.frontier==0x14fb48&&
+            !effect.death_effect_create.active&&!memcmp(&before_effect,&init->random,sizeof(before_effect)));
+        p[0x3b1]=2;motion->sequence_offset=actual_sequence;enemy->entry.published=1;
+    }
+    /* With exact queue/source/owner proof, the next boundary is the explicitly
+     * unavailable effect storage, not fabricated particle creation. */
+    CHECK(gh_enemy_sequence_effects_0014fb48(&effect)&&effect.frontier==0x306528&&
+        !effect.death_effect_create.active&&!memcmp(&before_effect,&init->random,sizeof(before_effect)));
     CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
     gh_se_voice_destroy(voices);
     gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
     *motion=saved_motion;memcpy(p,saved,sizeof(saved));
     printf("PASS real EM%X linked response EM14.SES variants0/1/2 muted PCM; failed owner retry consumes one draw\n",word(p+0x564));
     puts("PASS actual linked-turn SEQ CORE70 muted PCM, forged record rejected, queued origin survives next decision");
+    puts("PASS actual linked-turn SEQ58:02 queue, wrong queue/source/owner rejected before MT; valid proof reaches effect storage boundary");
     return 0;
 }
 
