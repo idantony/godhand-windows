@@ -2511,7 +2511,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int continuing_knockdown=(dead_airborne||arena_stun_airborne)&&
         half(p+0x2f4)==0x0701&&(half(p+0x3ac)&0x2cu)==4&&
         !(word(p+0x16d4)&0x100040u);
-    const int continued_fall=triangle&&(west_em00||r100_west_em02_em03(enemy,p))&&
+    const int continued_fall=triangle&&(canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
         half(p+0x2f4)==0x0701&&p[0x2f6]==1&&!p[0x2f7]&&
         !half(p+0x54a)&&(half(p+0x3ac)&4u);
 
@@ -2547,7 +2547,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         call->phase = 1;
     }
     if (call->phase == 1) {
-        if ((half(p + 0x54a)||continued_fall)&&!heat_contact) {
+        if (half(p + 0x54a)&&!heat_contact) {
             gh_actor_motion_status status = gain_heat_002a9978(&enemy->entry.b, back_circle ? 3.0f : triangle ? 2.0f : 0.8f, frontier);
             if (status) return status;
         }

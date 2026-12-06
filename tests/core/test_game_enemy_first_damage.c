@@ -2628,6 +2628,55 @@ static int check_registered_default_triangle_owner(gh_enemy_actor *enemy,gh_game
   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&(word(e+0x548)>>16)==62&&word(e+0x5b4)==stun&&
     !memcmp(after_heat,init->heat,sizeof(after_heat))&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
+ /* Same real producer/Take ledger, now an original0701phase1/SEQ4 HP0
+  * continuation.20A178 suppresses Heat on HP0;20DA18 sees newly saved0 and
+  * declines before MT, preserving the already bound fall and state. */
+ const gh_object_view resource=enemy->entry.resource;
+ const gh_actor_motion motion=enemy->motion.motion;
+ uint8_t *after=malloc(enemy->entry.object.view.size);CHECK(after);
+ for(unsigned placement=0;placement<2;++placement)for(unsigned test=0;test<9;++test){
+  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+  memcpy(body->bytes,hit,sizeof(hit));memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+  enemy->entry.request=request;enemy->entry.resource=resource;model->native_identity=identity;
+  enemy->entry.b.work->room=placement?0x107:0x105;
+  enemy->entry.request.appearance=e[0x1650]=5;memcpy(e+0x16c4,&(uint32_t){placement?6:1},4);
+  memcpy(e+0x2f4,&(uint32_t){0x00010701},4);memcpy(e+0x548,&(uint32_t){74},4);
+  memcpy(e+0x3ac,&(uint16_t){test==7?0:4},2);memset(e+0x17ca,0,2);
+  memcpy(e+0x16d0,&(uint32_t){0x24201002},4);memcpy(e+0x16d4,&(uint32_t){0x08000001},4);
+  memset(e+0x54c,0,4);memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
+  memcpy(e+0x17ac,&(uint32_t){2},4);memcpy(e+0x17a4,&(uint32_t){11},4);memcpy(e+0x17a8,&(uint32_t){22},4);
+  e[0x17b9]=(uint8_t)(request.dependency_kind==0x203?0:1);e[0x17ba]=e[0x17bb]=e[0x17bc]=e[0x17bd]=1;
+  memset(p+0x5fc,0,4);
+  if(test==1)model->native_identity=NULL;if(test==2)enemy->entry.request.dependency_kind=0x201;
+  if(test==3)enemy->entry.request.dependency_flags=1;if(test==4)enemy->entry.resource.file_extent--;
+  if(test==5)memcpy(body->bytes+0x4c,&(uint32_t){13},4);if(test==6)memcpy(p+0x2fe,&(uint16_t){0x101},2);
+  gh_game_mt_seed_0030f2b0(&init->random,123);const gh_game_mt expected=init->random;
+  uint8_t unchanged_heat[sizeof(init->heat)];memcpy(unchanged_heat,init->heat,sizeof(unchanged_heat));
+  memcpy(after,e,enemy->entry.object.view.size);
+  gh_enemy202_hit_call call={0};uint32_t pc=0;
+  if(test==8){
+   model->native_identity=NULL;
+   CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&!call.phase&&
+     !memcmp(after,e,enemy->entry.object.view.size)&&!memcmp(unchanged_heat,init->heat,sizeof(unchanged_heat))&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   model->native_identity=identity;
+  }
+  const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
+  if(test&&test!=8){CHECK(status&&!call.phase&&!memcmp(after,e,enemy->entry.object.view.size)&&
+     !memcmp(unchanged_heat,init->heat,sizeof(unchanged_heat))&&!memcmp(&expected,&init->random,sizeof(expected)));continue;}
+  if(status)fprintf(stderr,"zero fall dep%03X test%u status%d pc%08X phase%u\n",request.dependency_kind,test,status,pc,call.phase);
+  CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(e+0x2f4)==0x00010701&&
+    !(word(e+0x548)>>16)&&!word(e+0x17ac)&&word(e+0x17a4)==23&&word(e+0x17a8)==34&&word(e+0x17b4)==12&&
+    !memcmp(unchanged_heat,init->heat,sizeof(unchanged_heat))&&!memcmp(&expected,&init->random,sizeof(expected))&&
+    !memcmp(&motion,&enemy->motion.motion,sizeof(motion)));
+  memcpy(after,e,enemy->entry.object.view.size);
+  memcpy(p+0x5e8,&(uint32_t){0},4);memcpy(p+0x2f4,&(uint32_t){0x00010600},4);
+  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&!pc&&
+    !memcmp(after,e,enemy->entry.object.view.size)&&!memcmp(unchanged_heat,init->heat,sizeof(unchanged_heat))&&
+    !memcmp(&expected,&init->random,sizeof(expected))&&!memcmp(&motion,&enemy->motion.motion,sizeof(motion)));
+ }
+ enemy->entry.resource=resource;free(after);
+ puts("PASS actual MD0/MD1 Triangle zeroHP0701phase1 SEQ4 Take: savedHP0, unchangedHeat/HP/state/motion/MT, power accumulation once, paused owner restored and later source skill/state retry,7 owner/parameter/unsupportedSEQ rejects in2rooms");
  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);memcpy(body->bytes,hit,sizeof(hit));
  memcpy(init->heat,heat,sizeof(heat));init->random=random;enemy->entry.request=request;enemy->entry.b.work->room=room;model->native_identity=identity;
  free(saved);free(saved_player);return 0;
