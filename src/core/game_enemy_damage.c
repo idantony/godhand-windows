@@ -2476,11 +2476,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              * reaches the Give-kind rejection without drawing. D398's 2A
              * table entry returns zero, as do CD00 and D140's kind switches,
              * before consulting their selectors or drawing. 20C8D8 then
-             * selects 01/01 for dependencies214/215, including an actor
-             * already in that standing reaction. Preserve the published
-             * contact and the completed damage prefix on this retake. */
-            const int standing_retake=boss_strike&&p[0x17bd]==1&&
-                word(p+0x2f4)==0x00010101u&&
+             * selects 01/01 for dependencies214/215 without a rank,
+             * current-state or variant test. Keep the outer20B3D4 special
+             * 1601-before-step4, status and SEQ branches guarded; do not
+             * impose an observed attack/reaction state on this common arm.
+             * Preserve the published contact and completed damage prefix. */
+            const int registered_standing=boss_strike&&
+                !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
+                !(status&0x00080040u)&&(int16_t)half(p+0x54a)>0&&
                 (status&status_mask)==0x1000u&&
                 gh_enemy_entry_model_is_registered(standing_model)&&
                 enemy->motion.motion.b.model==standing_model&&
@@ -2488,9 +2491,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 standing_resource->file_extent<=standing_resource->size&&
                 enemy->motion.motion.b.resource==standing_resource->bytes&&
                 enemy->motion.motion.b.resource_bytes==standing_resource->file_extent;
-            if(rank!=1||(int32_t)word(p+0x17ac)<=0||!half(p+0x54a)||
+            if((rank!=1&&!registered_standing)||(int32_t)word(p+0x17ac)<=0||!half(p+0x54a)||
                 (flags&0x2cu)||(behavior&0x80e020u)||
-                (wave4?(status&0x01401400u)!=0:!(ordinary||standing_retake)))
+                (wave4?(status&0x01401400u)!=0:!(ordinary||registered_standing)))
                 return guarded_damage_stop(frontier,0x20bce8,"heat_standing_reaction",__func__,
                     __LINE__,call,&enemy->entry,body,source,player,rank);
             if(p[0x17bc]==1){
@@ -3234,22 +3237,25 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     gh_title_player_view *exhausted_owner=NULL;
     const gh_actor_model *exhausted_model=enemy?&enemy->entry.initialize.model.model:NULL;
     const gh_object_view *exhausted_resource=enemy?&enemy->entry.resource:NULL;
-    /* 271CF8 unamplified ->271DA8 Heat/12C748 false ->271E18 costume.
-     * The registered exhaustion caller uses this existing ordinary impact,
-     * not R100's CORE heat-wave lane. */
-    const int exhausted_heat=enemy&&call->effect==0x2a&&body->size>=0x64&&
+    /* 271CF8 unamplified ->271DA8 reads actual Heat and12C748.
+     * Active Heat uses CORE0:40 then the existing attachedCORE121 cursor;
+     * exhaustion instead reads costume and uses ordinaryCORE58:10.
+     * 17B4 already contains the completed damage prefix's scaled power:
+     * keep it, rather than assuming published5 must remain5 after scaling. */
+    const int registered_heat=enemy&&call->effect==0x2a&&body->size>=0x64&&
         !manager_active&&!(half(p+0x3ac)&0x100u)&&!word(player->bytes+0x5fc)&&
-        word(p+0x2f4)==0x0101u&&word(p+0x17b4)==5&&
+        word(p+0x2f4)==0x0101u&&(int32_t)word(p+0x17b4)>0&&
         half(body->bytes+0x46)==0x2a&&word(body->bytes+0x4c)==5&&
         !word(body->bytes+0x40)&&half(body->bytes+0x44)==10&&word(body->bytes+0x60)==3&&
         !gh_hitarea_object_actor(body,&exhausted_owner)&&exhausted_owner==actor&&
         !gh_hitarea_object_last_hit_actor(body,&exhausted_source)&&exhausted_source==player&&
-        r103_heat_exhaustion_contact(enemy,player,0x2a,5)&&
+        r103_heat_transition_contact(enemy,player,0x2a,5)&&
         gh_enemy_entry_model_is_registered(exhausted_model)&&
         enemy->motion.motion.b.model==exhausted_model&&exhausted_resource->file_extent_known&&
         exhausted_resource->file_extent<=exhausted_resource->size&&
         enemy->motion.motion.b.resource==exhausted_resource->bytes&&
         enemy->motion.motion.b.resource_bytes==exhausted_resource->file_extent;
+    const int active_heat=registered_heat&&init->heat[0x10];
     const int devil=!enemy&&dependency==0x220&&half(p+0x2fe)==0x220&&
         half(p+0x640)==0xff&&(call->effect==0x12||call->effect==0x2e||heat_wave)&&
         entry->b.work&&entry->b.work->room==0x100;
@@ -3292,14 +3298,14 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
                                       (word(p+0x16d4)&0x8000u));
     if(skip_critical&&!armored_devil)
         return stop(frontier, 0x271d7c);
-    if ((!heat_wave&&!exhausted_heat&&!devil&&(!enemy||(!thrown_box&&(call->effect==0x2e?!scenery_reaction_enemy(enemy,p):
+    if ((!heat_wave&&!registered_heat&&!devil&&(!enemy||(!thrown_box&&(call->effect==0x2e?!scenery_reaction_enemy(enemy,p):
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
             !triangle_take_supported(enemy, p, call->effect) &&
             !room_unarmed_punch(enemy,p,half(body->bytes+0x46))))))||
-        ((init->heat[0x10]||word(player->bytes+0x5fc))&&!heat_wave) ||
-        (!manager_active && (!save.bytes || save.size < 0xaf)))
+        ((init->heat[0x10]||word(player->bytes+0x5fc))&&!heat_wave&&!active_heat) ||
+        (!manager_active&&!active_heat && (!save.bytes || save.size < 0xaf)))
         return stop(frontier, 0x271810);
-    const unsigned costume = manager_active ? 0 : gh_core_save_costume(save);
+    const unsigned costume = manager_active||active_heat ? 0 : gh_core_save_costume(save);
     if (costume == 1 || costume == 3 || costume == 5 || costume == 7)
         return stop(frontier, 0x271e58);
     const uintptr_t base = (uintptr_t)p, origin = (uintptr_t)actor->alias_f0;
@@ -3353,8 +3359,8 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
         return stop(frontier, 0x30a2b0);
     call->impact = (gh_enemy202_impact_request){
         .position = {out_x, hit_y, out_z, 1.0f},
-        .bank = (manager_active||heat_wave) ? 0 : 0x58,
-        .index = manager_active ? 0xc : heat_wave ? 0x40 : amplified ? 0x12 : 0x10,
+        .bank = (manager_active||heat_wave||active_heat) ? 0 : 0x58,
+        .index = manager_active ? 0xc : (heat_wave||active_heat) ? 0x40 : amplified ? 0x12 : 0x10,
         .scale = 1.0f, .mode = -1,
     };
     /* 292F08 tests the original actor byte before the unbound effect. */

@@ -545,6 +545,31 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
         }
         enemy->motion.motion.b=old_binding;model->native_identity=old_identity;
     }
+    /* Once the original damage prefix has reached phase3, Give2A's
+     * counter-kind rejection and 20C8D8 do not inspect rank/current state. */
+    const uint32_t standing_states[]={0x00010900u,0x01010800u,0x00010101u,0x00014b00u};
+    memcpy(player.bytes+0x2f4,&(uint32_t){0x00010800},4);
+    memcpy(player.bytes+0x15f4,&(uint32_t){16},4);init->heat[0x10]=1;
+    for(unsigned rank=1;rank<=5;++rank)for(unsigned shape=0;shape<4;++shape){
+        memcpy(p,ready,sizeof(ready));
+        memcpy(p+0x2f4,&standing_states[shape],4);
+        memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+        memcpy(body->bytes+0x46,&(uint16_t){0x2a},2);
+        memcpy(body->bytes+0x4c,&(uint32_t){5},4);
+        memcpy(body->bytes+0x44,&(uint16_t){10},2);
+        p[0x17bc]=0;memcpy(p+0x17b4,&(uint32_t){8},4);
+        gh_game_mt before=init->random;
+        gh_enemy202_hit_call call={.phase=3,.effect=0x2a};uint32_t pc=0;
+        CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&!pc&&call.phase==5&&
+            word(p+0x2f4)==0x0101u&&!memcmp(&before,&init->random,sizeof(before))&&
+            word(p+0x17b4)==8&&word(p+0x17ac)==441);
+        call.phase=9;
+        gh_game_mt expected=init->random;uint32_t draw;
+        for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+        CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&!pc&&call.phase==10&&
+            call.impact.bank==0&&call.impact.index==0x40&&call.impact.scale==1&&
+            !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x17b4)==8);
+    }
     memcpy(p,saved,sizeof(saved));memcpy(body->bytes,saved_body,sizeof(saved_body));
     init->random=saved_random;init->heat[0x10]=saved_heat;
     init->hitarea_native->last_hit_actors[body->index]=last;
