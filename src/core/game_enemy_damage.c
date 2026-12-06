@@ -3098,17 +3098,20 @@ counter_cue:
             gh_actor_motion_status status = first_punch_wall(enemy->b.actors,p,frontier);
             if (status) return status;
         }
-        const int card_amplified=effect==7&&registered_card_combo_take(enemy,p);
         p[0x2f4] = 1;
         const int stunned = number(p + 0x17cc) > 0;
-        /* 20BD94 sends amplified effect 7 for 020A and the twins to 20BDE0. */
-        const int amplified_square = (half(p + 0x3ac) & 0x100u) &&
-            ((boss_strike&&effect==7)||r102_stamp2_punch(enemy,p,effect)||
-             card_amplified);
+        /* Original20BD7C..20BE0C selects the standing reaction from stun
+         * orSEQ100, then dependency. Rank, room and incoming motion are not
+         * selectors. The exceptional dependencies take01/08/variant4. */
+        const int amplified_square = effect==7&&(half(p+0x3ac)&0x100u);
+        const int exceptional_square=effect==7&&(stunned||amplified_square)&&
+            (dependency==0x226||(dependency>=0x20f&&dependency<=0x211)||
+             (dependency>=0x270&&dependency<=0x274));
         /* 20BF34 uses the fall for Give12 if stunned or amplified. */
         const int triangle_fall=stunned||((r104_triangle||r102_amplified)&&(half(p+0x3ac)&0x100u));
-        p[0x2f5] = triangle ? (triangle_fall ? 7 : 1) : (stunned || amplified_square ? 1 : 0);
-        p[0x2f6] = p[0x2f7] = 0;
+        p[0x2f5] = exceptional_square?8:triangle ? (triangle_fall ? 7 : 1) : (stunned || amplified_square ? 1 : 0);
+        p[0x2f6] = 0;
+        p[0x2f7] = exceptional_square?4:0;
         call->reacted = 1;
         call->phase = 5;
     }
