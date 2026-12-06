@@ -2467,9 +2467,29 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 (recoiling_em03||(!p[0x2f4]&&(p[0x2f5]==(running_em00?6:action)||em15_expiry_evade)))&&
                 (!em14_activation||(p[0x2f6]==1&&!p[0x2f7]))&&
                 (status&status_mask)==((running_em00||recoiling_em03)?0u:boss_strike?0x1000u:0x400u));
+            const gh_actor_model *standing_model=&enemy->entry.initialize.model.model;
+            const gh_object_view *standing_resource=&enemy->entry.resource;
+            /* Original20BCE8 probes D138, CAC8, D398, CD00, D140 in order.
+             * D138 is zero. CAC8 selector1 alone draws before declining
+             * Give2A; selectors0/default return immediately. Its selector2
+             * reaches the Give-kind rejection without drawing. D398's 2A
+             * table entry returns zero, as do CD00 and D140's kind switches,
+             * before consulting their selectors or drawing. 20C8D8 then
+             * selects 01/01 for dependencies214/215, including an actor
+             * already in that standing reaction. Preserve the published
+             * contact and the completed damage prefix on this retake. */
+            const int standing_retake=boss_strike&&p[0x17bd]==1&&
+                word(p+0x2f4)==0x00010101u&&
+                (status&status_mask)==0x1000u&&
+                gh_enemy_entry_model_is_registered(standing_model)&&
+                enemy->motion.motion.b.model==standing_model&&
+                standing_resource->file_extent_known&&
+                standing_resource->file_extent<=standing_resource->size&&
+                enemy->motion.motion.b.resource==standing_resource->bytes&&
+                enemy->motion.motion.b.resource_bytes==standing_resource->file_extent;
             if(rank!=1||(int32_t)word(p+0x17ac)<=0||!half(p+0x54a)||
                 (flags&0x2cu)||(behavior&0x80e020u)||
-                (wave4?(status&0x01401400u)!=0:!ordinary))
+                (wave4?(status&0x01401400u)!=0:!(ordinary||standing_retake)))
                 return guarded_damage_stop(frontier,0x20bce8,"heat_standing_reaction",__func__,
                     __LINE__,call,&enemy->entry,body,source,player,rank);
             if(p[0x17bc]==1){

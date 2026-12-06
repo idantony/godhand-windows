@@ -483,6 +483,44 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
             !memcmp(&expected,&init->random,sizeof(expected))&&
             (p[0x54a]|(unsigned)p[0x54b]<<8)==438);
     }
+    /* Original Give2A rejects all three later counter kinds before their
+     * selectors. Only CAC8 selector1 consumes its leading random bit. */
+    memcpy(player.bytes+0x2f4,&(uint32_t){0x00010900},4);
+    player.bytes[0x1684]=1;init->heat[0x10]=0;
+    for(unsigned selector=0;selector<4;++selector){
+        memcpy(p,ready,sizeof(ready));
+        memcpy(p+0x2f4,&(uint32_t){0x00010101},4);
+        memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+        memcpy(body->bytes+0x46,&(uint16_t){0x2a},2);
+        memcpy(body->bytes+0x4c,&(uint32_t){5},4);
+        memcpy(body->bytes+0x44,&(uint16_t){10},2);
+        p[0x17bc]=(uint8_t)(selector==3?255:selector);
+        p[0x17b9]=2;p[0x17ba]=3;p[0x17bb]=2;
+        p[0x17bf]=7;p[0x17c1]=9;
+        uint8_t selectors[10];memcpy(selectors,p+0x17b8,sizeof(selectors));
+        gh_game_mt_seed_0030f2b0(&init->random,7);
+        gh_game_mt expected=init->random;uint32_t draw;
+        if(selector==1)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+        gh_enemy202_hit_call call={.phase=3,.effect=0x2a};uint32_t pc=0;
+        CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,1,&pc)&&!pc&&call.phase==5);
+        CHECK(!memcmp(&expected,&init->random,sizeof(expected))&&
+            !memcmp(selectors,p+0x17b8,sizeof(selectors))&&
+            word(p+0x2f4)==0x00000101u&&(p[0x54a]|(unsigned)p[0x54b]<<8)==438&&word(p+0x17ac)==441);
+        gh_game_mt after=init->random;
+        CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,1,&pc)&&
+            !memcmp(&after,&init->random,sizeof(after)));
+        for(unsigned fault=0;fault<3;++fault){
+            memcpy(p+0x2f4,&(uint32_t){0x00010101},4);
+            enemy->motion.motion.b=old_binding;model->native_identity=old_identity;
+            if(fault==0)model->native_identity=NULL;
+            if(fault==1)enemy->motion.motion.b.resource++;
+            if(fault==2)enemy->motion.motion.b.resource_bytes--;
+            call=(gh_enemy202_hit_call){.phase=3,.effect=0x2a};pc=0;
+            CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player,1,&pc)&&pc==0x20bce8&&
+                !memcmp(&after,&init->random,sizeof(after))&&word(p+0x2f4)==0x00010101u);
+        }
+        enemy->motion.motion.b=old_binding;model->native_identity=old_identity;
+    }
     memcpy(p,saved,sizeof(saved));memcpy(body->bytes,saved_body,sizeof(saved_body));
     init->random=saved_random;init->heat[0x10]=saved_heat;
     init->hitarea_native->last_hit_actors[body->index]=last;
