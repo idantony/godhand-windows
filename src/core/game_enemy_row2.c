@@ -345,6 +345,9 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
     uint32_t dependency, unsigned *occurrence)
 {
     if (!occurrence) return GH_ACTOR_MODEL_ARGUMENT;
+    /* GetEm00CharIndex(220,220) is -1; SearchData's negative selector
+     * resolves the first MD/TM3 tag. This API returns effective occurrence. */
+    if(kind==0x220&&dependency==0x220){*occurrence=0;return GH_ACTOR_MODEL_OK;}
     if (kind==0x202) {
         switch (dependency) {
         case 0x200: *occurrence=0; return GH_ACTOR_MODEL_OK;

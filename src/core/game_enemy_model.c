@@ -41,7 +41,7 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
   (dependency==authored_dependency||(s->stage&&dependency==exchanged_dependency));
  if(exchange)dependency=authored_dependency;
  unsigned occurrence;
- if(kind==0x220&&dependency==0x220&&work->room==0x100)occurrence=0;
+ if(kind==0x220&&dependency==0x220)occurrence=0;
  else if((kind!=0x202&&!(kind==0x204&&work->room==0x103)&&
           !(kind==0x201&&work->room==0x200)&&
           !(kind==0x203&&work->room==0x104&&dependency==0x250))||

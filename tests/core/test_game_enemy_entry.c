@@ -9,6 +9,7 @@
 #include <fenv.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
+#include "transform_factory_fixture.h"
 static uint8_t *borrowed_proof(gh_disc *disc,gh_enemy_entry_bindings *b,int long_grab)
 {
  const int dead_long=long_grab==14;
@@ -164,6 +165,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  C(gh_enemy_entry_002905d0(&entry,&b,&changed,0,0,&original)==GH_ACTOR_MODEL_BUSY&&serial==0);
  init->enemy_actors[0]=&foreign;C(gh_enemy_entry_abort_prefix(&entry)==GH_ACTOR_MODEL_BUSY&&entry.initialize.model.model.ready&&pools.blocks[0].used_count==parts);init->enemy_actors[0]=&entry.object;
  C(!gh_enemy_entry_abort_prefix(&entry)&&!pools.blocks[0].used_count&&!pools.blocks[1].used_count&&vector->count==0&&init->enemy_actors[9]==&foreign&&init->enemy_top==init->enemies+180&&init->enemy_last==init->enemy_top&&init->enemy_next[9]==255);
+ check_transform_factory(d,&b);
  uint8_t *em00=borrowed_proof(d,&b,0),*em03=borrowed_proof(d,&b,1),*em03_phase3=borrowed_proof(d,&b,3),*em03_phase3_voice=borrowed_proof(d,&b,4),*em03_release=borrowed_proof(d,&b,5),*em03_step=borrowed_proof(d,&b,6),*em00_escape=borrowed_proof(d,&b,7),*em0a_paired=borrowed_proof(d,&b,8),*em15_throw1=borrowed_proof(d,&b,9),*em15_throw0=borrowed_proof(d,&b,10);
  for(int variant=11;variant<=14;++variant){uint8_t *borrow=borrowed_proof(d,&b,variant);free(borrow);}
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);free(em00);free(em03);free(em03_phase3);free(em03_phase3_voice);free(em03_release);free(em03_step);free(em00_escape);free(em0a_paired);free(em15_throw1);free(em15_throw0);free(init);

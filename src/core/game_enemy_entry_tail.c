@@ -53,6 +53,13 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
  if(!devil&&!r103&&!r104&&!r200&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))){s->frontier=0x2022d0;return GH_ACTOR_MODEL_UNSUPPORTED;}
  if(!s->stage){s->entry=e;s->stage=1;}
  uint8_t*p=e->object.view.bytes;
+ if(devil){
+  if(!e->initialize.entry_parent)return GH_ACTOR_MODEL_ARGUMENT;
+  if(s->base.entry_parent&&s->base.entry_parent!=e->initialize.entry_parent)return GH_ACTOR_MODEL_BUSY;
+  /* Typed native counterpart of original SW parent,+628. Guest bytes contain
+   * opaque32-bit tokens, never a truncated64-bit host pointer. */
+  s->base.entry_parent=e->initialize.entry_parent;
+ }
  if(s->stage==1){int original=0;gh_actor_model_status status=gh_enemy_base_initialize_0028ebf0(&s->base,&e->object.view,&e->request,e->argument,c,&e->b.init->random,&original);if(status){s->frontier=s->base.frontier;return status;}if(original!=1)return GH_ACTOR_MODEL_ARGUMENT;s->stage=2;}
  if(s->stage==2){/* Actual150128(self,4), notplayer's twoextraflagwrites. */p[0x140]=4;
   /* Actual 207EE0 default has no inserts for these dependencies. */
@@ -88,6 +95,7 @@ gh_actor_model_status gh_enemy_devil_continue_002022d0(gh_enemy_entry_tail *s,
 {
  if(!devil||!devil->parent||devil->entry.request.object_kind!=0x220||
     devil->entry.request.dependency_kind!=0x220)return GH_ACTOR_MODEL_ARGUMENT;
- /* The wrapper carries the native counterpart of guest +628. */
+ const gh_title_player_view *parent=gh_enemy_devil_entry_parent_view(devil);
+ if(!parent||devil->entry.initialize.entry_parent!=parent)return GH_ACTOR_MODEL_BUSY;
  return continue_entry(s,&devil->entry,cockpit,1);
 }

@@ -11,6 +11,8 @@ typedef struct {uint32_t object_kind,position_xyz[3],yaw_bits,flags,dependency_k
 typedef struct {
  gh_enemy_model model;const gh_title_player_view *root;gh_enemy_request request;uint32_t stage,frontier;
  gh_game_effects *effects;gh_effect_view effect_bank;
+ /* Original virtual-entry a2, retained without truncating a native pointer. */
+ const gh_title_player_view *entry_parent;
 } gh_enemy_initialize;
 gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize *,const gh_title_player_view *,
  const gh_enemy_request *,const gh_object_view *,gh_boot_work *,gh_core_save_view,const uint8_t *scenario14,

@@ -628,7 +628,11 @@ gh_actor_motion_status gh_enemy_ems_spawn_devil_002905d0(gh_enemy_ems *owner,
     ems_devil *devil=owner->devil;
     if(devil->request_identity&&devil->request_identity!=request)return GH_ACTOR_MOTION_BUSY;
     devil->request_identity=request;
-    if(devil->original_null)return GH_ACTOR_MOTION_OK;
+    if(devil->original_null){
+        const gh_actor_model_status status=gh_enemy_devil_entry_002905d0(
+            &devil->factory,&b->entry,request,&parent->entry);
+        return model_error(status);
+    }
     if(devil->live){
         if(devil->factory.parent!=&parent->entry||!devil_registered(owner))
             return GH_ACTOR_MOTION_BUSY;
@@ -856,7 +860,7 @@ gh_actor_motion_status gh_enemy_ems_abort_devil_native(gh_enemy_ems *owner,uint3
     if(status){*frontier=0x1fd580;return status;}
     status=gh_enemy_solids_abort_prefix(&devil->pose.solids);
     if(status){*frontier=0x1347e8;return status;}
-    const gh_actor_model_status released=gh_enemy_entry_abort_prefix(entry);
+    const gh_actor_model_status released=gh_enemy_devil_entry_abort_prefix(&devil->factory);
     if(released){*frontier=0x290770;return model_error(released);}
     free(devil);
     owner->devil=NULL;

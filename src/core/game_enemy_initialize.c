@@ -10,8 +10,8 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
  if(!s||!root||!root->bytes||root->size<GH_EM202_BYTES||!r||!resource||!work||!save.bytes||save.size<GH_CORE_SAVE_BYTES||!scenario)return GH_ACTOR_MODEL_ARGUMENT;
  uint16_t constructed_kind;
  memcpy(&constructed_kind,root->bytes+0x2fe,2);
- const int devil=constructed_kind==0x220&&root->original_vtable214==0x4479c8&&r->object_kind==0x220&&r->dependency_kind==0x220&&work->room==0x100&&
-    r->flags==0x400000&&r->entry_number==0xff&&!r->appearance&&!r->dependency_flags;
+ const int devil=constructed_kind==0x220&&root->original_vtable214==0x4479c8&&r->object_kind==0x220&&r->dependency_kind==0x220&&
+    r->entry_number==0xff&&!r->appearance&&!r->dependency_flags;
  const int r103=constructed_kind==0x204&&root->original_vtable214==0x4479c8&&gh_enemy204_is_r103_entry(r,work->room);
  const int r104=constructed_kind==0x203&&root->original_vtable214==0x4479c8&&
     gh_enemy203_is_r104_entry(r,work->room);

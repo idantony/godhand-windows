@@ -108,8 +108,7 @@ static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry
   if(!gh_enemy2ad_is_room_supported_profile(r,b->work->room)||kind!=0||argument)
    return fail(s,0x2905d0);
  }else if(profile==DEVIL_ENTRY){
-  if(r->object_kind!=0x220||r->dependency_kind!=0x220||b->work->room!=0x100||
-     r->flags!=0x400000||r->entry_number!=0xff||r->appearance||r->dependency_flags||
+  if(r->object_kind!=0x220||r->dependency_kind!=0x220||r->entry_number!=0xff||r->appearance||r->dependency_flags||
      kind!=0||argument)return fail(s,0x2905d0);
  }else if(!gh_enemy204_is_r103_entry(r,b->work->room)&&
      !gh_enemy203_is_r104_entry(r,b->work->room)&&
@@ -174,28 +173,85 @@ gh_actor_model_status gh_enemy_entry_002905d0(gh_enemy_entry*s,const gh_enemy_en
  gh_actor_model_status e=gh_enemy202_initialize_prefix_002022d0(&s->initialize,&s->object.view,&s->request,&s->resource,s->b.work,s->b.save,s->b.scenario14,s->b.borrowed586aa4,s->b.pools,s->b.packet_heap,s->b.fog_rgb,s->b.policy);if(s->initialize.model.model.bound)s->initialize.model.model.enemy_entry=s;
  s->frontier=s->initialize.frontier;return e;
 }
+const gh_title_player_view *gh_enemy_devil_entry_parent_view(const gh_enemy_devil_entry *call)
+{
+ if(!call||!call->bound||call->original_null||!call->parent||!call->parent_pools||!call->parent_handle)return NULL;
+ void *registered=NULL;
+ /* No parent dereference until its captured same-generation registration resolves. */
+ if(gh_room_object_lookup(call->parent_pools,call->parent_handle,GH_ROOM_OBJECT_ENEMY,
+     call->parent,&registered)||registered!=call->parent_object)return NULL;
+ const gh_enemy_entry *p=call->parent;
+ if(p->handle!=call->parent_handle||p->b.pools!=call->parent_pools||
+    p->b.init!=call->parent_init||p->b.work!=call->parent_work||
+    !gh_enemy_entry_model_is_registered(&p->initialize.model.model))return NULL;
+ return &p->object.view;
+}
+
+int gh_enemy_entry_is_registered_transform(const gh_enemy_entry *e)
+{
+ if(!e||!e->transform_owner||&e->transform_owner->entry!=e||
+    e->request.object_kind!=0x220||e->request.dependency_kind!=0x220||
+    !gh_enemy_entry_model_is_registered(&e->initialize.model.model)||
+    e->initialize.entry_parent!=gh_enemy_devil_entry_parent_view(e->transform_owner)||
+    !e->initialize.entry_parent)return 0;
+ const gh_object_view*r=&e->resource;gh_bundle_entry md,texture;
+ if(r->kind!=0x220||!r->bytes||!r->file_extent_known||r->file_extent>r->size||
+    (r->source.owner!=e->b.room_objects&&r->source.owner!=e->b.global_objects)||
+    gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent)||
+    gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",0,&md)||
+    gh_enemy_bundle_find(r->bytes,r->file_extent,"TM3",0,&texture))return 0;
+ return e->initialize.model.geometry.bytes==md.bytes&&e->initialize.model.geometry.size==md.size&&
+    e->initialize.model.model.script.bytes==md.bytes&&e->initialize.model.model.script.size==md.size&&
+    e->initialize.model.texture.bytes==texture.bytes&&e->initialize.model.texture.size==texture.size;
+}
+
 gh_actor_model_status gh_enemy_devil_entry_002905d0(gh_enemy_devil_entry *call,
  const gh_enemy_entry_bindings *b,const gh_enemy_request *r,const gh_enemy_entry *parent)
 {
- if(!call||!b||!b->init||!r||!parent||&call->entry==parent)return GH_ACTOR_MODEL_ARGUMENT;
+ if(!call||!b||!b->init||!b->pools||!b->work||!r||!parent||&call->entry==parent)return GH_ACTOR_MODEL_ARGUMENT;
  gh_enemy_entry *child=&call->entry;
- if(child->stage&&call->parent!=parent)return GH_ACTOR_MODEL_BUSY;
- if(!parent->published||parent->b.init!=b->init||parent->b.pools!=b->pools||
-    parent->b.work!=b->work||parent->request.object_kind!=0x202||
-    parent->request.dependency_kind!=0x200||parent->request.entry_number!=8||
-    parent->slot<0||parent->slot>=64||b->init->enemy_actors[parent->slot]!=&parent->object)
-  return fail(child,0x25fe30);
- void *registered=NULL;
- if(gh_room_object_lookup(b->pools,parent->handle,GH_ROOM_OBJECT_ENEMY,parent,&registered)||
-    registered!=&parent->object)return fail(child,0x25fe30);
+ if(call->bound){
+  if(call->parent!=parent||call->parent_pools!=b->pools||call->parent_init!=b->init||
+     call->parent_work!=b->work||!same_request(&call->request,r))return GH_ACTOR_MODEL_BUSY;
+  /* A completed original NULL is not a new invocation or a parent query. */
+  if(call->original_null)return GH_ACTOR_MODEL_OK;
+ }else{
+  if(parent->b.init!=b->init||parent->b.pools!=b->pools||parent->b.work!=b->work||
+     !gh_enemy_entry_model_is_registered(&parent->initialize.model.model))return fail(child,0x2905d0);
+  call->parent=parent;call->parent_object=&parent->object;call->parent_handle=parent->handle;
+  call->parent_pools=b->pools;call->parent_init=b->init;call->parent_work=b->work;
+  call->request=*r;call->bound=1;
+ }
+ const gh_title_player_view *view=gh_enemy_devil_entry_parent_view(call);
+ if(!view)return fail(child,0x2905d0);
  int ready=0;
  gh_actor_model_status status=prepare_entry(child,b,r,0,0,&ready,DEVIL_ENTRY);
- if(child->stage)call->parent=parent;
- if(status||!ready)return status;
+ if(status)return status;
+ if(!ready){
+  status=gh_enemy_entry_abort_prefix(child);
+  if(!status)call->original_null=1;
+  return status;
+ }
+ child->transform_owner=call;child->initialize.entry_parent=view;
  status=gh_enemy202_initialize_prefix_002022d0(&child->initialize,&child->object.view,
      &child->request,&child->resource,child->b.work,child->b.save,child->b.scenario14,
      child->b.borrowed586aa4,child->b.pools,child->b.packet_heap,child->b.fog_rgb,child->b.policy);
+ if(child->initialize.model.model.bound)child->initialize.model.model.enemy_entry=child;
  child->frontier=child->initialize.frontier;
+ /* 2027D8: model setup's genuine return0 invokes original290770 release.
+  * An unimplemented/native-pending callee never becomes an original NULL. */
+ if(status==GH_ACTOR_MODEL_UNSUPPORTED&&child->frontier==0x290770){
+  status=gh_enemy_entry_abort_prefix(child);
+  if(!status)call->original_null=1;
+ }
+ return status;
+}
+
+gh_actor_model_status gh_enemy_devil_entry_abort_prefix(gh_enemy_devil_entry *call)
+{
+ if(!call)return GH_ACTOR_MODEL_ARGUMENT;
+ gh_actor_model_status status=gh_enemy_entry_abort_prefix(&call->entry);
+ if(!status)*call=(gh_enemy_devil_entry){0};
  return status;
 }
 

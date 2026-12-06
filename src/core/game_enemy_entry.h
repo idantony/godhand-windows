@@ -16,6 +16,7 @@ typedef struct gh_enemy_entry {gh_enemy_entry_bindings b;gh_enemy_request reques
  gh_game_title_player object;gh_object_view resource;gh_object_resource_load load,global_load;gh_object_sound_load sound;
  /* Separate virtual Init owns the heavy model; never the ordinary initialize member. */
  const gh_actor_model *heavy_model;
+ const struct gh_enemy_devil_entry *transform_owner;
  gh_enemy_initialize initialize;} gh_enemy_entry;
 /* Authenticates the original immutable request through the same published owner. */
 int gh_enemy_entry_model_is_registered(const gh_actor_model *);
@@ -38,14 +39,22 @@ gh_actor_model_status gh_enemy_entry_prepare_2a2_002905d0(gh_enemy_entry *,
 /* R105 scenery, through canonical publication before original VT+98. */
 gh_actor_model_status gh_enemy_entry_prepare_2ad_002905d0(gh_enemy_entry *,
  const gh_enemy_entry_bindings *,const gh_enemy_request *,int *ready);
-typedef struct {
+typedef struct gh_enemy_devil_entry {
  gh_enemy_entry entry;
  const gh_enemy_entry *parent;
+ const gh_game_title_player *parent_object;
+ gh_room_pools *parent_pools;gh_game_init_state *parent_init;gh_boot_work *parent_work;
+ gh_enemy_request request;uint32_t parent_handle;uint8_t bound,original_null;
 } gh_enemy_devil_entry;
-/* R100 25FE30 child: shared cEm factory and model, then strict at 28EBF0.
+/* Typed transform child: shared cEm factory/model, then strict at28EBF0.
  * A live typed parent is retained for the original virtual argument. */
 gh_actor_model_status gh_enemy_devil_entry_002905d0(gh_enemy_devil_entry *,
  const gh_enemy_entry_bindings *,const gh_enemy_request *,const gh_enemy_entry *parent);
+/* Native alias of original entryParent+628; validate pool handle before owner access. */
+/* Pending factory admission: genuine own220 MD/TM3/source and typed parent. */
+int gh_enemy_entry_is_registered_transform(const gh_enemy_entry *);
+const gh_title_player_view *gh_enemy_devil_entry_parent_view(const gh_enemy_devil_entry *);
+gh_actor_model_status gh_enemy_devil_entry_abort_prefix(gh_enemy_devil_entry *);
 /* Nativeabort only ownpausedprefix, not original290770/virtual destructor. */
 gh_actor_model_status gh_enemy_entry_abort_prefix(gh_enemy_entry *);
 #ifdef __cplusplus
