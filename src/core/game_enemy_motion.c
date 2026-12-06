@@ -130,6 +130,8 @@ gh_actor_motion_status gh_enemy_devil_initialize_0028ebf0(gh_enemy_devil_initial
   if(status!=GH_ACTOR_MODEL_UNSUPPORTED||s->hp.stage!=1||s->hp.frontier!=0x2036b0)
    return devil_stop(s,s->hp.frontier?s->hp.frontier:0x202b88,GH_ACTOR_MOTION_UNSUPPORTED);
   put(p,0x54c,0x40a00000);
+  /* Original2042E0..F8, before appearance/flags and CORE05. */
+  put(p,0x16d4,word(p,0x16d4)|0x00100000u);
   s->cue=(gh_motion_sound_request){.model=&e->initialize.model.model,
       .actor=&e->object.view,.bank=0,.program=5};
   s->stage=2;

@@ -3543,6 +3543,7 @@ static gh_actor_motion_status devil_cue(void *context,const gh_motion_sound_requ
 {
     devil_cue_proof *proof=context;
     const gh_enemy_entry *entry=&proof->devil->entry;
+    CHECK(word(entry->object.view.bytes+0x16d4)&0x00100000u);
     if(request->model!=&entry->initialize.model.model||request->actor!=&entry->object.view||
         request->bank||request->program!=5||request->part||request->other_actor||
         request->argument7||request->argument8)return GH_ACTOR_MOTION_ARGUMENT;
