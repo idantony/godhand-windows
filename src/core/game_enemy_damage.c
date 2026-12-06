@@ -2470,7 +2470,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             if(rank!=1||(int32_t)word(p+0x17ac)<=0||!half(p+0x54a)||
                 (flags&0x2cu)||(behavior&0x80e020u)||
                 (wave4?(status&0x01401400u)!=0:!ordinary))
-                return stop(frontier,0x20bce8);
+                return guarded_damage_stop(frontier,0x20bce8,"heat_standing_reaction",__func__,
+                    __LINE__,call,&enemy->entry,body,source,player,rank);
             if(p[0x17bc]==1){
                 uint32_t random;
                 if(gh_game_mt_next_0030f348(&body->state->random,&random))
