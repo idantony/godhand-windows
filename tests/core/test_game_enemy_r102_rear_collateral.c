@@ -153,7 +153,7 @@ static int registered_reverse_body_no_reaction(gh_enemy_actor *source,gh_enemy_a
  C(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player.view));
  uint8_t *p=target->entry.object.view.bytes,*q=source->entry.object.view.bytes;
  gh_title_player_view forged=source->entry.object.view;
- for(unsigned trial=0;trial<10;++trial){
+ for(unsigned trial=0;trial<13;++trial){
   source->entry.request.entry_number=16;source->entry.request.appearance=0;
   sh(q+0x640,16);q[0x1650]=0;work->room=0x102;
   source->entry.published=target->entry.published=1;
@@ -193,10 +193,16 @@ static int registered_reverse_body_no_reaction(gh_enemy_actor *source,gh_enemy_a
     C(!gh_hitarea_object_set_active_001fd668(give,0,&pc));
    }
   }
+  if(trial>=10){
+   put(q+0x2f4,0x00030401);sh(q+0x54a,44);
+   put(body->bytes+0x4c,1);put(give->bytes+0x4c,1);
+  }
+  if(trial==11)put(p+0x16d0,0x04300202);
+  if(trial==12)put(body->bytes+0x4c,2);
   gh_game_mt_seed_0030f2b0(&init->random,123);const gh_game_mt before=init->random;
   gh_enemy202_hit_call call={0};
   gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,target,&player.view,1,&pc);
-  if(trial<2||trial>=7){
+  if(trial<2||(trial>=7&&trial<=10)){
    C(!status&&call.phase==5&&!call.reacted&&call.effect==0x2e&&
      p[0x54a]==148&&word(p+0x2f4)==0x00031a00&&
      p[0x17ca]==10&&p[0x17ca+1]==0&&

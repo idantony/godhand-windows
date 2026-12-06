@@ -1009,7 +1009,8 @@ static int registered_r102_recoil_take(const gh_enemy_actor *enemy,
 {
     if(!enemy||!source||body!=&enemy->hitareas.units[0]||!enemy->hitareas.created[0]||
        !body->bytes||body->size<0x64||body->fallback||body->group!=2||body->state!=enemy->entry.b.init||
-       half(body->bytes+0x46)!=0x2e||word(body->bytes+0x4c)!=10||
+       half(body->bytes+0x46)!=0x2e||
+       (word(body->bytes+0x4c)!=10&&word(body->bytes+0x4c)!=1)||
        word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return 0;
     const gh_enemy_entry *receiver=&enemy->entry;
     const uint8_t *p=receiver->object.view.bytes;
@@ -1022,6 +1023,11 @@ static int registered_r102_recoil_take(const gh_enemy_actor *enemy,
        half(source->bytes+0x2fe)!=0x202||word(source->bytes+0x564)!=0x200||
        source->original_vtable214!=0x4479c8||word(source->bytes+0x214)!=0x4479c8)
         return 0;
+    /* Original2516C8 calls262750(mode4): retained2E/power1. Only the
+     * already implemented20A3E8 behavior1000 return is certified here;
+     * this does not broaden the ordinary10-power reaction/post services. */
+    if(word(body->bytes+0x4c)==1&&
+       (receiver->request.dependency_kind!=0x20a||!(word(p+0x16d0)&0x1000u)))return 0;
     gh_title_player_view *owner=NULL;
     const gh_title_player_view *published=NULL;
     if(gh_hitarea_object_actor(body,&owner)||owner!=&receiver->object.view||
