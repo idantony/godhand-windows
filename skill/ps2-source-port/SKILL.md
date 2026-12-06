@@ -590,3 +590,7 @@ For a focused native check, use `--only native-tests --focus TEST` to select
 the standard test directory and cache. A clean committed checkout can be
 frozen with `tools/freeze-source.py --clean-git-head --destination PATH`.
 Compare the source and the executable receipts before reusing an archived run.
+For God Hand CPU-only reuse across two freezes, use
+`tools/verify-cpu-execution-equivalence.py`: it requires equal actual EXE bytes
+and complete CPU compile inputs, preserves the original launch/source identity,
+and claims no new run or upgrade of an earlier failed suite.
