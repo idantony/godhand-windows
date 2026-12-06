@@ -31,7 +31,7 @@ struct voice {
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
- uint8_t sequence_square_cc,sequence_paired_thrust,sequence_linked_turn;
+ uint8_t sequence_square_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
  uint32_t sequence_recovery_dependency;
  gh_se_voice_info info;gh_adpcm_pcm pcm;uint32_t age,ee_age;uint16_t base_gain,origin_right_gain;int next;uint8_t used,priority,group_first,group_count,replace_equal;
  const gh_om_factory *object_factory;uint32_t object_handle;
@@ -4012,7 +4012,8 @@ static int core_grab_sequence(const struct voice *v)
     motion->motion.bytes==motion->b.resource&&motion->motion.size==motion->b.resource_bytes&&
     gh_actor_motion_registered_em0a_wall_clip(&motion->b,motion->motion.offset,motion->sequence_offset)&&
     p_actor[0x2f6]==3;
- return (em00_counter_voice_model(v)||paired_grab_player_voice_model(v)||wall_recoil||r200_wall||em0a_wall)&&
+ return (em00_counter_voice_model(v)||paired_grab_player_voice_model(v)||wall_recoil||r200_wall||em0a_wall||
+         v->sequence_wall_impact)&&
     !v->requested_bank&&v->requested_program==7&&
     !v->info.bank&&v->info.program==7&& w(p)==0x00070000u&&
     w(p+4)==0x01310000u&&w(p+8)==0x270u&&w(p+12)==0x00220000u&&
@@ -4890,6 +4891,20 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    }
   }
   if(origin&&part==-1&&!bank){
+   /* Both wall clips author a CORE sound in their first SEQ record.
+    * Keep the origin with the reservation while the actor advances. */
+   const gh_actor_motion *wall=model->motion_owner;
+   const unsigned wall_phase=model->root.bytes[0x2f6];
+   if(((program==7&&wall_phase==3)||(program==0xb4&&wall_phase==5))&&
+      origin->source_program==program&&!origin->source_bank&&!origin->source_flags&&
+      !origin->variations&&!origin->record_index&&wall&&wall->b.model==model&&
+      gh_actor_motion_bound_em00_wall(wall)&&
+      origin->resource==wall->b.resource&&origin->resource_bytes==wall->b.resource_bytes&&
+      origin->sequence_offset==wall->sequence_offset){
+    if(program==7)v->sequence_wall_impact=1;
+    else v->sequence_landing_impact=1;
+    v->sequence_resource=origin->resource;
+   }
    if(program==0xcc)v->sequence_square_cc=(uint8_t)player_square_cc_record(origin);
    if(origin->borrowed_grab_impact){
     v->sequence_borrowed_grab_impact=1;

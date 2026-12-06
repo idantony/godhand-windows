@@ -100,6 +100,15 @@ static int registered_unarmed_resource(const gh_actor_motion_bindings *b,uint32_
     b->model->script.bytes==md.bytes&&b->model->script.size==md.size;
 }
 
+static int live_charge_receiver(const gh_actor_motion_bindings *b)
+{
+ const uint8_t *p=b->model->root.bytes;
+ const gh_enemy_request *request=&b->model->enemy_entry->request;
+ return (int16_t)half(p+0x54a)>0&&rd(p+0x17b4)==20&&
+    b->work->room==0x102&&request->entry_number==16&&!request->appearance&&
+    request->flags==0x10000000u;
+}
+
 static int registered_em00_recoil_resource(const gh_actor_motion_bindings *b)
 {
  if(!b||!b->model||!b->model->root.bytes||b->model->root.size<0x17c4)return 0;
@@ -109,10 +118,7 @@ static int registered_em00_recoil_resource(const gh_actor_motion_bindings *b)
  if(!half(p+0x54a))return rd(p+0x17b4)==80;
  /* The live charge enters 24F638 with its registered body Take. Its
   * callbacks use this receiver's MD0 and the same default 548..568 rows. */
- const gh_enemy_request *request=&b->model->enemy_entry->request;
- return (int16_t)half(p+0x54a)>0&&rd(p+0x17b4)==20&&
-    b->work->room==0x102&&request->entry_number==16&&!request->appearance&&
-    request->flags==0x10000000u;
+ return live_charge_receiver(b);
 }
 
 int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *b)
@@ -143,6 +149,26 @@ int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *motion)
  /* On a later step the bound motion/SEQ pair survives the per-frame
   * behavior reset. The fresh entry still requires the original hit flag. */
  return !half(p+0x54a)||p[0x2f6]!=0||(rd(p+0x16d0)&0x1000u)!=0;
+}
+
+int gh_actor_motion_registered_em00_wall_resource(const gh_actor_motion_bindings *b)
+{
+ return registered_unarmed_resource(b,0x200,0,0x58c)&&live_charge_receiver(b);
+}
+
+/* 271EB0 changes the selector while the recoil clip is still bound.
+ * Once 2508D8 binds its own clip, validate that row for the next phase. */
+int gh_actor_motion_bound_em00_wall(const gh_actor_motion *motion)
+{
+ if(!motion||!gh_actor_motion_registered_em00_wall_resource(&motion->b))return 0;
+ const uint8_t *p=motion->b.model->root.bytes;
+ if(half(p+0x2f4)!=0x0401||p[0x2f7])return 0;
+ switch(p[0x2f6]){
+ case 2: return bound_resource_rows(motion,0x548,0x568);
+ case 3: case 4: return bound_resource_rows(motion,0x578,0x578);
+ case 5: return bound_resource_rows(motion,0x584,0x584);
+ default: return 0;
+ }
 }
 
 int gh_actor_motion_bound_em00_death(const gh_actor_motion *motion)

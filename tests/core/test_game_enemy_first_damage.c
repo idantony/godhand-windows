@@ -8598,6 +8598,12 @@ static int verify_registered_em00_recoil_resource(gh_enemy_ems_live *live)
     p[0x2f6]=1;
     memcpy(p+0x16d0,&(uint32_t){saved_behavior&~0x1000u},4);
     CHECK(!gh_actor_motion_bound_em00_recoil(motion));
+    /* This registered R100 actor has the same MD0 row pair. The new
+     * living R102 wall continuation must still reject its owner. */
+    memcpy(p+0x2f4,&(uint32_t){0x00020401},4);
+    CHECK(!gh_actor_motion_registered_em00_wall_resource(&motion->b));
+    CHECK(!gh_actor_motion_bound_em00_wall(motion));
+    memcpy(p+0x2f4,&(uint32_t){0x00000301},4);
     p[0x2f6]=0;
     CHECK(!gh_actor_motion_registered_em00_recoil(&motion->b)&&
         !gh_actor_motion_bound_em00_recoil(motion));

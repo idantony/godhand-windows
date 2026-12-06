@@ -3312,10 +3312,15 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
  if((w(actor+0x2fc)>>16)!=0x202)return 0;
  const uint32_t dependency=w(actor+0x564);
  const unsigned stamp=w(actor+0x640)&0xffffu;
+ /* The SEQ submission selects CORE 58:02. The emitter keeps the registered
+  * part-zero owner while its particles finish, even if the clip changes. */
+ const int charge_part=dependency==0x20a&&stamp==2&&v->actor->size>0x1650&&actor[0x1650]==5&&
+    gh_enemy_entry_model_is_registered(v->model)&&v->actor==&v->model->enemy_entry->object.view&&
+    v->model->enemy_entry->request.appearance==5&&v->model->enemy_entry->resource.kind==0x202;
  const int gate_death=v->model->work&&v->model->work->room==0x102&&
     ((r102_gate_guard_effect_actor(v->actor)&&actor[0x2f4]==2)||
      em00_escape_effect_room(v->actor)==0x102||r102_gate_em0a_ground_actor(v->actor)||
-     r102_em03_death_actor(v->actor))&&
+     r102_em03_death_actor(v->actor)||charge_part)&&
     w(v->payload+0x110)==UINT32_MAX&&v->record.bytes[0x133]==0x1a&&
     w(v->record.bytes+4)==0x00c00000u;
  return (dependency==0x203&&stamp==19)||(dependency==0x200&&stamp==20)||
