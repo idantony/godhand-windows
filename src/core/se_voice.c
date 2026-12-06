@@ -46,7 +46,7 @@ struct voice {
  uint8_t sequence_default_grab; /* 1=certified original call, 2=rejected native claim */
  gh_object_source_witness default_grab_source;
  gh_object_source_witness transform_spawn_source;
- uint8_t sequence_long_grab_death;
+ uint8_t sequence_long_grab_death,sequence_long_grab_b4;
  gh_object_view long_grab_death_resource;gh_sequence_sound_proof long_grab_death_origin;
  gh_motion_sound_request long_grab_death_request;const uint8_t *long_grab_death_player;
  uint32_t sequence_recovery_dependency;
@@ -1569,7 +1569,8 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
      ((ground_step&&((state==0x0200&&phase==3)||(state==0x0400&&(phase==1||phase==3))||
                      (!state&&phase==5&&v->model->root.size>=0x642&&h(actor+0x640)==6)))||
       (gate_death_step&&state==0x0400&&phase==3));
- const int paired_death=gate_death_step&&(r103_hold_death_player_voice(v)||
+ const int paired_death=gate_death_step&&((v->sequence_long_grab_b4&&long_grab_death_source_live(v))||
+    r103_hold_death_player_voice(v)||
     (v->model->work&&v->model->work->room==0x100&&
      v->model->root.original_vtable214==0x41d220&&h(actor+0x2fe)==0x100&&
      state==0x0b01&&phase==5&&!h(actor+0x54a)&&v->part_index==-1));
@@ -5123,12 +5124,12 @@ static gh_voice_status attached_duplicate(gh_se_voice_engine *s,struct voice *ca
 /* Original11C608's pending literalD6 has already consumed the borrowed810
  * sampler. Its source registration outlives the lender and later actor modes. */
 static int long_grab_death_record(const gh_actor_model *model,const gh_motion_sound_request *request,
- const gh_sequence_sound_proof *origin)
+ const gh_sequence_sound_proof *origin,int program)
 {
  const gh_actor_motion *motion=model?model->motion_owner:NULL;
  return request&&origin&&motion&&request==&motion->pending_sound&&
-    origin->model==model&&!origin->source_bank&&!origin->bank&&origin->source_program==0xd6&&
-    origin->program==0xd6&&!origin->source_flags&&!origin->variations&&!request->part&&
+    (program==0xd6||program==0xb4)&&origin->model==model&&!origin->source_bank&&!origin->bank&&
+    origin->source_program==program&&origin->program==program&&!origin->source_flags&&!origin->variations&&!request->part&&
     !request->argument7&&!request->argument8&&gh_actor_motion_bound_long_grab_death(motion)&&
     origin->resource==motion->b.borrowed_resource_snapshot.bytes&&
     origin->resource_bytes==motion->b.borrowed_resource_snapshot.file_extent&&
@@ -5137,7 +5138,10 @@ static int long_grab_death_record(const gh_actor_model *model,const gh_motion_so
 static int long_grab_death_source_live(const struct voice *v)
 {
  const gh_object_view *r=&v->long_grab_death_resource;const gh_actor_model *m=v->model;
- return v->sequence_long_grab_death&&m&&m->native_identity==m&&m->bound&&m->parts_ready&&
+ const int program=v->sequence_long_grab_b4?0xb4:0xd6;
+ return (v->sequence_long_grab_death!=v->sequence_long_grab_b4)&&
+    v->long_grab_death_origin.source_program==program&&v->long_grab_death_origin.program==program&&
+    m&&m->native_identity==m&&m->bound&&m->parts_ready&&
     m->root.bytes==v->long_grab_death_player&&m->root.original_vtable214==0x41d220&&
     m->root.size>=GH_TITLE_PLAYER_BYTES&&r->source.owner&&r->file_extent_known&&
     r->file_extent<=r->size&&r->bytes==v->long_grab_death_origin.resource&&
@@ -5149,7 +5153,8 @@ static int retained_long_grab_death_proof(const gh_se_voice_engine *s,const void
 {
  if(!s)return 0;
  for(unsigned i=0;i<64;++i){const struct voice *v=s->voices+i;
-  if(v->used!=2||!v->sequence_long_grab_death||v->source_owner!=owner||v->request_key!=key)continue;
+  if(v->used!=2||(!v->sequence_long_grab_death&&!v->sequence_long_grab_b4)||
+     v->source_owner!=owner||v->request_key!=key)continue;
   const gh_motion_sound_request *r=&v->long_grab_death_request;
   if(!request||model!=v->model||request!=key||!long_grab_death_source_live(v)||
      request->model!=r->model||request->actor!=r->actor||request->other_actor!=r->other_actor||
@@ -5219,8 +5224,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }
   if(origin&&part==-1&&!bank){
    const gh_actor_motion *death=model->motion_owner;
-   if(program==0xd6&&death&&key==&death->pending_sound&&long_grab_death_record(model,key,origin)){
-    v->sequence_long_grab_death=1;v->long_grab_death_resource=death->b.borrowed_resource_snapshot;
+   if((program==0xd6||program==0xb4)&&death&&key==&death->pending_sound&&
+      long_grab_death_record(model,key,origin,program)){
+    v->sequence_long_grab_death=(uint8_t)(program==0xd6);
+    v->sequence_long_grab_b4=(uint8_t)(program==0xb4);
+    v->long_grab_death_resource=death->b.borrowed_resource_snapshot;
     v->long_grab_death_origin=*origin;v->long_grab_death_request=death->pending_sound;
     v->long_grab_death_player=model->root.bytes;
    }
@@ -5371,7 +5379,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        (h(actor+0x2f4)==0x0600&&actor[0x2f6]==1));
   }
   gh_voice_status positioned=source_position(v,1);if(positioned){drop(s,(int)index,0);s->frontier=0x2cdd18;return positioned;}
- }else if(s->voices[index].sequence_long_grab_death&&
+ }else if((s->voices[index].sequence_long_grab_death||s->voices[index].sequence_long_grab_b4)&&
           (!origin||!long_grab_death_source_live(s->voices+index)||
            origin->resource!=s->voices[index].long_grab_death_origin.resource||
            origin->resource_bytes!=s->voices[index].long_grab_death_origin.resource_bytes)){
@@ -5598,8 +5606,8 @@ gh_voice_status gh_se_voice_request_attached_sequence_resolved(gh_se_voice_engin
     proof.program==program&&request&&
     ((part==-1&&!request->part)||(part>=0&&(uint32_t)part<model->part_count&&request->part==model->parts+part));
  if(valid&&!retained&&request->sequence_owner->b.borrowed_resource_snapshot_known&&
-    !proof.source_bank&&proof.source_program==0xd6&&
-    (key!=request||!long_grab_death_record(model,request,&proof)))valid=0;
+    !proof.source_bank&&(proof.source_program==0xd6||proof.source_program==0xb4)&&
+    (key!=request||!long_grab_death_record(model,request,&proof,proof.source_program)))valid=0;
  if(valid&&!proof.source_bank&&!proof.bank&&
     (proof.source_program==0xaa||proof.source_program==0xae)&&
     gh_actor_sequence_core_footstep_base(&proof)<0)valid=0;
@@ -6006,6 +6014,8 @@ static gh_voice_status update_live_mono_gain(gh_se_voice_engine *s,struct voice 
 
 static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
 {
+ if((v->sequence_long_grab_death||v->sequence_long_grab_b4)&&v->info.pending&&v->model&&
+    !long_grab_death_source_live(v))return unsupported(s,0x2ce588);
  if(v->registered_recoil_sequence&&v->info.pending&&!registered_recoil_sequence(s,v))
   return unsupported(s,0x2ce588);
  if(v->registered_finite_voice&&v->info.pending&&!registered_finite_voice_profile(s,v,NULL))

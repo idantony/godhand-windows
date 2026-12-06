@@ -23,9 +23,9 @@ static uint32_t word(const void *p){uint32_t value;memcpy(&value,p,4);return val
 /* GNU link wrapping records calls from unchanged production se_voice.
  * No implementation here initializes a device or claims samples played. */
 typedef struct {float left,right;size_t frames;int live;unsigned channels;uint64_t hash;uint32_t rate;} recorded_voice;
-static recorded_voice submitted[512];
+static recorded_voice submitted[1024];
 static unsigned submissions,gain_updates,stops,pitch_updates,recorded_output_fail_once;
-static char command_order[256];
+static char command_order[4096];
 static unsigned command_count;
 static uint16_t latest_target,latest_submitted;
 static max_align_t transport;
@@ -222,6 +222,7 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
 
 #include "registered_finite_seq_voice_fixture.inc"
 #include "registered_long_grab_death_voice_fixture.inc"
+#include "registered_long_grab_b4_voice_fixture.inc"
 #include "registered_finite_direct_voice_fixture.inc"
 #include "default_counter_callee_fixture.inc"
 #include "registered_finite_centered_voice_fixture.inc"
@@ -2393,6 +2394,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   check_registered_finite_mapped_voice(entry,disc,registry,&source,&binding);
   check_registered_recoil_afd_voice(entry,disc,registry,&source,&binding,&rt);
   check_registered_long_grab_death_voice(entry,disc,registry,&binding,&rt);
+  check_registered_long_grab_b4_voice(entry,disc,registry,&binding,&rt,&rr,&dvd);
   {
    /* Actual registered MD0/MD1, original253DE8 rows5E0/5E8 and their
     * real13-frame CORE B4 records. Recording transport proves submission,
