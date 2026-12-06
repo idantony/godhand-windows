@@ -32,13 +32,17 @@ source98e7288 passes438 actually executed native tests/1298 steps, main/CPU/pilo
 1687 authored/1367 compile inputs unchanged. Actual source/build/launch/history audit
 and post-push review: `V/upper-recovery-integrated-dec07/`. No later work below is public.
 
-Current integration fd0a834 combines prior typed MD0/MD2 and original damage/death,
+Latest tested composite fd0a834 combines prior typed MD0/MD2 and original damage/death,
 MD1 paired-grab ownership, MD0 CORE58:27 FX, ordered transform resource readiness,
 retained parent request, real own220 factory, HP selector and CORE5 spawn sound.
 `V/transform-grab-integrated-dec07/source2` passes29 executed focused tests/454 steps,
 1698 authored/1378 native inputs unchanged; CPU builds and identities2.json passes.
 CPU5eda3a5fd24336f4ac6769711701f039597fc9de26d168091352a7a84d663d05.
-This is component/build acceptance, not a new gameplay or full-suite result.
+Two same-EXE regressions now pass: R10015001 Move/tick17500 and R10119000 all
+raw/state, Gene1/key1, cleanup/waits/cards; actual-identities2.json binds both.
+This is not a new full-suite result or acceptance of the new R102 transform tail.
+Current local acd5c01 additionally includes the long-death slice below; it has
+not yet been rebuilt as a combined source.
 
 **Do not run the new R102 transform beyond CORE5 on fd0a834.** Old
 game_enemy_motion.c stage3/4 still unconditionally chooses R1001D78/state0400p2.
@@ -56,11 +60,17 @@ Earlier R101 early4264 device-unready failed honestly; same EXE with original
 ## Current independent work and measured boundaries
 
 - Root integrates/tests, while preserving isolated worktrees and narrow commits.
-- r100_zero_hp: after delivered FX79b271c (rootcf452c1), now owns typed long-grab
-  death sampling at PL00 00050B01/434bit8 with captured resource/source generation.
-  Original Step never reads a live lender. Candidate0791a0a actual18951 prefix is
-  exact and passes18952 to19002/35FC, original CORE D6; native final/kept build pending.
-  Case `V/md1-long-grab-death18952-dec07`. Do not attribute candidate runs to root.
+- r100_zero_hp: delivered FX79b271c/rootcf452c1 and long-death
+  b77da137/rootacd5c01. Long-death finalsource5/native5 passes six actual focused
+  tests; keptCPU5a3803f42d2f3bad8840e91499871dd97b8726024f8f11fb44344c31efd3d050.
+  replay5 matches18951 all raw/state and passes18952 to19002/35FC, original
+  CORE0:D6->3:E; Gene naturally0HP/00050B01phase5.27WAIT/card3/cleanup pass.
+  Case `V/md1-long-grab-death18952-dec07/DELIVERY.json`. Captured resource/source
+  generation and MD1/MD4 C1 proof survive lender retirement/slot reuse; known
+  invalid capture cannot fall back. Original Step never queries a live lender.
+  Now owns the next D6 PCM source capability, reusing the existing player_death
+  profile/decoder with authenticated SEQ and gh_actor_motion_bound_long_grab_death.
+  Ordinary owns CORE7 in the same se_voice file; use narrow distinct patches.
 - r101_keycard: owns original2036B0->2042E0 initialization and both actual flags.
   flags0 selects1BC0/1BC4,state0400p0;02000000 selects1CE8/1CEC,SEQ0200,state0E01p0;
   old400000 alone selects1D78/1D7C,state0400p2. Original2042E0 first writes
@@ -141,8 +151,8 @@ entry correction and all work above; GPU free. No newer pixel/audible claim.
 
 Keep the resume short. Prior detail: [c7 history](resume-history-through-c7f1ea6.md).
 Sync only Git-changed skill files using scripts/sync-skill-from-git.py and the
-last installed head in `V/transform-grab-integrated-dec07/skill-sync4.json` (read
-its actual head; predecessor was c7f1ea6). Preserve
+last installed head in `V/transform-grab-integrated-dec07/skill-sync5.json` (read
+its actual head; predecessor was a4d168b). Preserve
 independent installed godhand-case.md and validate with skill-creator quick_validate.
 
 Actual ELF SHA3192ce89412d028a428970d3fcf58a56514878810e7e0608f2684966b10a3b95;
