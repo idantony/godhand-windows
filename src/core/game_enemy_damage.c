@@ -2041,6 +2041,35 @@ gh_actor_motion_status gh_enemy_default_counter_00274238(
     gh_actor_model *model=&entry->initialize.model.model;
     if(motion->b.model!=model||!gh_enemy_entry_model_is_default_counter(model))
         return stop(frontier,0x274238);
+    const gh_object_view *resource=&entry->resource;
+    if(!call->owner){
+        if(call->phase)return stop(frontier,0x274238);
+        call->owner=entry;
+        call->motion=motion;
+        call->work=entry->b.work;
+        call->sound_consumer=motion->b.sound;
+        call->sound_context=motion->b.sound_context;
+        call->resource=*resource;
+        call->actor_bytes=entry->object.view.bytes;
+        call->actor_size=entry->object.view.size;
+        call->handle=entry->handle;
+    }
+    const gh_object_view *saved=&call->resource;
+    if(call->owner!=entry||call->motion!=motion||call->work!=entry->b.work||
+       call->actor_bytes!=entry->object.view.bytes||call->actor_size!=entry->object.view.size||
+       call->handle!=entry->handle||saved->bytes!=resource->bytes||saved->size!=resource->size||
+       saved->kind!=resource->kind||saved->file_extent!=resource->file_extent||
+       saved->file_extent_known!=resource->file_extent_known||
+       saved->source.owner!=resource->source.owner||
+       saved->source.owner_identity!=resource->source.owner_identity||
+       saved->source.generation!=resource->source.generation||
+       saved->source.bytes!=resource->source.bytes||saved->source.size!=resource->source.size||
+       saved->source.kind!=resource->source.kind||
+       (saved->source.owner&&gh_game_objects_validate_source(saved->source.owner,
+          &saved->source,saved->bytes,saved->file_extent))||
+       (call->sound.model&&(call->sound.model!=model||call->sound.actor!=&entry->object.view||
+          call->sound_consumer!=motion->b.sound||call->sound_context!=motion->b.sound_context)))
+        return stop(frontier,0x274238);
     uint8_t *p=entry->object.view.bytes;
     if(!call->phase){
         if(!(word(p+0x16d0)&0x2000u)){
@@ -2070,9 +2099,12 @@ gh_actor_motion_status gh_enemy_default_counter_00274238(
     }
     if(call->phase==1){
         if(!motion->b.sound)return stop(frontier,0x2cba48);
-        if(!call->sound.model)
+        if(!call->sound.model){
+            call->sound_consumer=motion->b.sound;
+            call->sound_context=motion->b.sound_context;
             call->sound=(gh_motion_sound_request){.model=model,
                 .actor=&entry->object.view,.bank=0,.program=0x7c};
+        }
         uint32_t handle=0;
         const gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,
             &call->sound,&handle,frontier);

@@ -23,10 +23,22 @@ typedef struct {
 } gh_enemy202_impact_request;
 typedef struct {
     gh_motion_sound_request sound;
+    const gh_enemy_entry *owner;
+    const gh_actor_motion *motion;
+    const gh_boot_work *work;
+    gh_motion_sound_consumer sound_consumer;
+    void *sound_context;
+    gh_object_view resource;
+    const uint8_t *actor_bytes;
+    size_t actor_size;
+    uint32_t handle;
     uint8_t phase;
 } gh_enemy_default_counter_call;
 /* Callee-only original274238 default timer/state/cue, currently rank1/kind1.
- * The D140 caller owns HP restore, pending cue clear and counter reset. */
+ * The D140 caller owns HP restore, pending cue clear and counter reset.
+ * One cursor retains the same entry/handle/motion and resource generation.
+ * These are borrowed identities: keep their owners alive until completion or
+ * cancellation, then abort any pending sound borrow before retiring resources. */
 gh_actor_motion_status gh_enemy_default_counter_00274238(
     gh_enemy_default_counter_call *, gh_enemy_entry *, gh_actor_motion *, unsigned rank,
     unsigned kind, uint32_t *frontier);

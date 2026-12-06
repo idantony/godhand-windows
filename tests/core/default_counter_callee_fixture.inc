@@ -46,6 +46,27 @@ static void check_default_counter_callee(gh_enemy_entry *entry,
    if(trial==1){
     C(status&&pc==0x35fc&&call.phase==1&&model->sound_borrowers==1&&submissions==before);
     const gh_game_mt prefix=entry->b.init->random;
+    uint8_t *paused=malloc(model->root.size);C(paused);memcpy(paused,raw,model->root.size);
+    gh_actor_motion changed_motion=motion;
+    C(gh_enemy_default_counter_00274238(&call,entry,&changed_motion,1,1,&pc)&&pc==0x274238);
+    const uint64_t generation=entry->resource.source.generation;
+    ++entry->resource.source.generation;
+    C(gh_enemy_default_counter_00274238(&call,entry,&motion,1,1,&pc)&&pc==0x274238);
+    entry->resource.source.generation=generation;
+    gh_enemy_entry other={0};int original;
+    const uint32_t work_flags=word((uint8_t *)entry->b.work+0x5e4);
+    memcpy((uint8_t *)entry->b.work+0x5e4,&(uint32_t){work_flags|0x20000000u},4);
+    C(gh_enemy_entry_002905d0(&other,&entry->b,&entry->request,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&
+      other.published&&gh_enemy_entry_model_is_default_counter(&other.initialize.model.model));
+    memcpy((uint8_t *)entry->b.work+0x5e4,&work_flags,4);
+    changed_motion.b.model=&other.initialize.model.model;
+    C(gh_enemy_default_counter_00274238(&call,&other,&changed_motion,1,1,&pc)&&pc==0x274238);
+    call.sound.model=&other.initialize.model.model;
+    C(gh_enemy_default_counter_00274238(&call,entry,&motion,1,1,&pc)&&pc==0x274238);
+    call.sound.model=model;
+    C(!memcmp(paused,raw,model->root.size)&&!memcmp(&prefix,&entry->b.init->random,sizeof(prefix))&&
+      model->sound_borrowers==1&&submissions==before&&call.phase==1);
+    C(!gh_enemy_entry_abort_prefix(&other));free(paused);
     memcpy(sample,&offset,4);
     C(!gh_enemy_default_counter_00274238(&call,entry,&motion,1,1,&pc)&&
       !memcmp(&prefix,&entry->b.init->random,sizeof(prefix)));
@@ -68,7 +89,7 @@ static void check_default_counter_callee(gh_enemy_entry *entry,
   gh_se_voice_destroy(voices);
  }
  memcpy(raw,saved,model->root.size);entry->b.init->random=saved_mt;free(saved);
- puts("PASS default274238 callee actualMD0/MD1 timer/state/CORE7C PCM, real preparation retry, existing2000, seven owner/parameter rejects; HP/BF/pending cue preserved");
+ puts("PASS default274238 callee actualMD0/MD1 timer/state/CORE7C PCM, real preparation retry, existing2000, seven owner/parameter and four paused owner/motion/source/request rejects; HP/BF/pending cue preserved");
 }
 
 static void check_default_counter_hit(gh_enemy_actor *enemy,
