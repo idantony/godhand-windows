@@ -150,7 +150,9 @@ def _verify_tail_lines(proof, lines):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     draw = proof['draw_skip']
-    observed = module.verify(lines, (draw['first'], draw['end_exclusive']),
+    plan = (tuple((row['first'],row['end_exclusive']) for row in draw['intervals'])
+            if 'intervals' in draw else (draw['first'],draw['end_exclusive']))
+    observed = module.verify(lines, plan,
                              proof['terminal']['tick'], proof['scene_frames_presented'])
     if observed != draw:
         raise ValueError('tail draw summary differs from actual Present records')

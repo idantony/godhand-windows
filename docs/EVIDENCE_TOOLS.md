@@ -598,3 +598,13 @@ truncated records and missing excluded fields reject. A strict mismatch returns
 exit1 even if the projected checkpoint agrees; invalid evidence returns65.
 The report hashes the actual captured input bytes. It does not run the game,
 change input, ignore earlier failures for acceptance, or infer corrected logic.
+
+The measured device replay also accepts `--skip-draw-intervals FIRST:END_EXCLUSIVE ...`
+for up to eight sorted QA omission intervals. The existing single-interval option
+is unchanged. Every omitted tick must be a ready gameplay frame; original host
+updates and CPU Draw/packets remain active. Keep at least32 drawn ticks between
+intervals, retain transition warmup explicitly, and retain16 drawn final ticks.
+Sparse captures after multiple intervals require12 prior successful tail Presents.
+The receipt separates omitted ticks from actual Presents and checks independent
+native Present counters across intervening transitions. This is bounded tail
+rendering evidence, never a claim that the entire route was drawn.

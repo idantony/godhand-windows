@@ -18,7 +18,7 @@ def validate_many(values, cap, *, measured, first_tick, capture):
         if pairs and pair[0] < pairs[-1][1] + 32:
             raise ValueError('sorted disjoint intervals require32 actual drawn ticks between')
         pairs.append(pair)
-    return tuple(pairs)
+    return pairs[0] if len(pairs)==1 else tuple(pairs)
 
 def validate(interval, cap, *, measured, first_tick, capture):
     if interval is None:

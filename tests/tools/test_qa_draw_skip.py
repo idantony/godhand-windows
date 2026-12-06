@@ -10,6 +10,7 @@ class DrawSkipTests(unittest.TestCase):
         kw=dict(measured=True,first_tick=1,capture=True)
         plan=M.validate_many(['800:802','834:836'],860,**kw)
         self.assertEqual(plan,((800,802),(834,836)))
+        self.assertEqual(M.validate_many(['800:802'],860,**kw),(800,802))
         for bad in [[],['800:802']*9,['800:802','833:835'],['900:902','800:802'],['800:0x900']]:
             with self.subTest(bad=bad),self.assertRaises(ValueError):M.validate_many(bad,1000,**kw)
         rows={t:({'state':4,'room':257},0) for t in range(800,836)}

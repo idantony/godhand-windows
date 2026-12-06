@@ -9,7 +9,7 @@ struct QADrawSkip {
  struct Interval { uint64_t first,end; } intervals[8]{};
  unsigned count=0;
  bool append(uint64_t begin,uint64_t stop){
-  if(count==8||begin<800||begin>=stop||(count&&begin<intervals[count-1].end+32))return false;
+  if(count==8||begin<800||begin>=stop||stop>100000||(count&&begin<intervals[count-1].end+32))return false;
   intervals[count++]={begin,stop};enabled=true;first=intervals[0].first;end=stop;return true;
  }
  static bool number(const char *s,uint64_t &out){
