@@ -61,6 +61,12 @@ finished port or execute guest instructions in the production runtime.
   source classification can then guide a comparison with the local disc ELF.
   Each named C body includes its pinned source line and conditional-compilation
   context. Check for a separate assembly reference before reusing a guarded body.
+  With explicit `--elf`, opt into `--direct-callees` to locate one layer of
+  JAL/external-J targets from the requested hashed spans. `--max-direct-callees`
+  defaults to 32 (range 1..128); the report separates requested addresses from
+  deduplicated candidates, retains parent queries/sites, and counts truncation.
+  Internal JAL and unmapped targets stay candidates; this is not execution or
+  reusable-source proof. Discovered targets are not recursively scanned.
   定义位置同时标出条件编译分支和同名汇编引用，方便区分可读源码与原版实际采用的实现。
   给定回放日志或一组地址、上游 Git 版本和本次程序的源码快照，可查出所属函数、
   函数内偏移和本地候选源码位置，再与用户镜像内的 ELF 核对。

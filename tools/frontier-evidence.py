@@ -1,6 +1,7 @@
 """Locate pinned upstream coverage and host candidates without game text/bytes.
 
-Companion to function-context.py: no Ghidra report, disassembly or ELF required.
+Companion to function-context.py: default lookup needs no Ghidra report or ELF.
+Optional one-layer direct-target discovery requires an explicit local ELF.
 Locations are leads, not proof of equivalent or callable original behavior.
 """
 import argparse
@@ -300,7 +301,12 @@ def local_function_range(elf, start, end):
                 direct_transfers=transfers)
 
 
-def build(project, source, upstream, pin, addresses, log=None, max_hits=40, user_elf=None):
+def build(project, source, upstream, pin, addresses, log=None, max_hits=40, user_elf=None,
+          direct_callees=False, max_direct_callees=32):
+    if direct_callees and user_elf is None:
+        raise ValueError('direct-callees requires an explicit --elf')
+    if type(max_direct_callees) is not int or not 1 <= max_direct_callees <= 128:
+        raise ValueError('max-direct-callees must be in 1..128')
     if not (project / 'tools/function-context.py').is_file() or not (source / 'src').is_dir():
         raise ValueError('explicit project/source roots must contain tools/function-context.py and src respectively')
     functions, provenance = load_upstream(upstream, pin)
@@ -328,7 +334,28 @@ def build(project, source, upstream, pin, addresses, log=None, max_hits=40, user
                 if span not in local_ranges:
                     local_ranges[span] = local_function_range(elf, *span)
                 match['local_file_range'] = local_ranges[span]
-    # Read only the queried C blobs, not every source in the upstream tree.
+    callees = {}
+    if direct_callees:
+        # Discover from the original queried spans only. A discovered target
+        # receives metadata/body lookup, without scanning its ELF range.
+        for value in values:
+            for parent in located[value]:
+                span = parent['local_file_range']
+                for transfer in span['direct_transfers']:
+                    target = int(transfer['target'], 16)
+                    origin = dict(parent_query=CONTEXT.hx(value), parent_function=parent['name'],
+                                  parent_start=parent['start'], parent_end_exclusive=parent['end_exclusive'],
+                                  parent_range_sha256=span['sha256'], site=transfer['site'],
+                                  kind=transfer['kind'], target_within_parent_range=(
+                                      int(parent['start'], 16) <= target < int(parent['end_exclusive'], 16)))
+                    origins = callees.setdefault(target, [])
+                    if origin not in origins:
+                        origins.append(origin)
+        selected = list(callees)[:max_direct_callees]
+        for target in selected:
+            if target not in located:
+                located[target] = locate(functions, target)
+    # Read only requested and bounded discovered C blobs, not every source.
     # Their text is used for a definition check and never included in output.
     paths = {item['source_path'] for items in located.values() for item in items if item['source_path']}
     texts = {path: git(upstream, 'show', provenance['commit'] + ':' + path).decode() for path in sorted(paths)}
@@ -337,10 +364,10 @@ def build(project, source, upstream, pin, addresses, log=None, max_hits=40, user
             sites, assembly = upstream_body_sites(texts[item['source_path']], item['name']) if item['source_path'] else ([], False)
             item.update(c_definition_found=bool(sites), c_definition_sites=sites, include_asm_reference=assembly,
                         readable_c=any(site['guard'] != 'disabled' for site in sites))
-    queries = set(values) | {int(item['start'], 16) for items in located.values() for item in items}
+    queries = set(located) | {int(item['start'], 16) for items in located.values() for item in items}
     host = host_locations(source, queries)
-    output = []
-    for value in values:
+
+    def describe(value):
         units = located[value]; starts = {int(item['start'], 16) for item in units}
         definitions = sorted([hit for start in starts | {value} for hit in host[start] if hit['kind'] == 'function_definition'],
                              key=lambda hit: (hit['path'], hit['line']))
@@ -350,15 +377,16 @@ def build(project, source, upstream, pin, addresses, log=None, max_hits=40, user
                           'readable_c_with_host_references' if references else 'readable_c_only') if readable else (
             'host_candidate_with_upstream_asm_or_unknown' if definitions else
             'c_definition_unconfirmed' if any(item['source_path'] for item in units) else 'asm_only' if units else 'unmapped')
-        output.append(dict(address=CONTEXT.hx(value), classification=classification,
-                           containing_functions=units, ambiguous_containment=len(units) > 1,
-                           host_definitions=definitions, host_references=references[:max_hits],
-                           host_references_truncated=len(references) > max_hits,
-                           user_elf_match='not_checked', reuse_proven=False))
-    return dict(project_root=str(project.resolve()), source_root=str(source.resolve()),
+        return dict(address=CONTEXT.hx(value), classification=classification,
+                    containing_functions=units, ambiguous_containment=len(units) > 1,
+                    host_definitions=definitions, host_references=references[:max_hits],
+                    host_references_truncated=len(references) > max_hits,
+                    user_elf_match='not_checked', reuse_proven=False)
+
+    result = dict(project_root=str(project.resolve()), source_root=str(source.resolve()),
                 upstream_root=str(upstream.resolve()), upstream_pin=pin, upstream=provenance,
                 local_elf=image,
-                observation=observation, addresses=output, limitations=[
+                observation=observation, addresses=[describe(value) for value in values], limitations=[
                     'Metadata containment is not a function-entry claim or a binary-verified boundary.',
                     'Readable C/upstream complete/fuzzy scores do not prove agreement with the supplied patched ELF.',
                     'When --elf is supplied, range hashes and direct J/JAL destinations describe local file bytes at the upstream span. They do not establish execution, indirect destinations or retail byte equality.',
@@ -367,6 +395,21 @@ def build(project, source, upstream, pin, addresses, log=None, max_hits=40, user
                     'preceding_definition is a lexical navigation hint, not a parsed enclosing scope.',
                     'A mapped marker and selected source root do not by themselves authenticate the executable build.',
                     'No original game text, instructions or bytes are emitted.'])
+    if direct_callees:
+        targets = []
+        for target in selected:
+            item = describe(target)
+            item.update(role='direct_callee_candidate', also_requested=target in values,
+                        origins=callees[target])
+            targets.append(item)
+        result['direct_callees'] = dict(depth=1, max_targets=max_direct_callees,
+            selection_order='first target occurrence in query/function/site order',
+            unique_targets_found=len(callees), reported_targets=len(targets),
+            truncated=len(callees) > len(targets), omitted_targets=len(callees) - len(targets),
+            targets=targets)
+        result['limitations'].append(
+            'Direct callee candidates are deduplicated JAL/external-J targets from requested hashed spans only. Internal JAL targets and unknown targets remain candidates; discovery is not execution or reusable-source proof and is not recursive.')
+    return result
 
 
 def main():
@@ -377,15 +420,23 @@ def main():
     parser.add_argument('--address', action='append', default=[], help='Hex address; repeat or comma-separate')
     parser.add_argument('--log', type=Path)
     parser.add_argument('--elf', type=Path, help='hash local boot ELF ranges and identify direct calls/jumps')
+    parser.add_argument('--direct-callees', action='store_true',
+                        help='locate one bounded layer of direct targets from requested ELF spans')
+    parser.add_argument('--max-direct-callees', type=int, help='maximum distinct targets (default 32, range 1..128)')
     parser.add_argument('--max-host-hits', type=int, default=40)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     if args.max_host_hits < 1:
         parser.error('max-host-hits must be positive')
+    if args.direct_callees and args.elf is None:
+        parser.error('direct-callees requires an explicit --elf')
+    if args.max_direct_callees is not None and (not args.direct_callees or not 1 <= args.max_direct_callees <= 128):
+        parser.error('max-direct-callees requires --direct-callees and a value in 1..128')
     try:
         addresses = [CONTEXT.address(value) for group in args.address for value in group.split(',')]
         result = build(args.project_root, args.source_root, args.upstream_root, args.pin,
-                       addresses, args.log, args.max_host_hits, args.elf)
+                       addresses, args.log, args.max_host_hits, args.elf,
+                       args.direct_callees, args.max_direct_callees if args.max_direct_callees is not None else 32)
         with args.output.open('x', encoding='utf-8') as stream:
             json.dump(result, stream, indent=2); stream.write('\n')
     except (OSError, ValueError, subprocess.SubprocessError) as error:
