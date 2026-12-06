@@ -145,6 +145,11 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
         word(take.bytes + 0x40) == bank && (word(take.bytes + 0x60) & 1));
   /* The committed ledger remains valid after the producer changes AI rows. */
   if(!deflect)memcpy(p + 0x2f4, &(uint32_t){0}, 4);
+  if(arena_boss){
+    /* Later AI parameters cannot rescale or replace the published Take. */
+    memcpy(p+0x1874,&(uint32_t){999},4);
+    memcpy(p+0x76c,&(uint32_t){0},4);
+  }
   uint8_t old_heat[sizeof(init->heat)];
   memcpy(old_heat, init->heat, sizeof(old_heat));
   uint8_t old_save[GH_CORE_SAVE_BYTES];
@@ -197,7 +202,8 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   CHECK(registry < enemy->entry.b.pools->object_slots);
   const void *registry_owner = enemy->entry.b.pools->objects[registry].owner;
   const uint32_t take_flags = word(take.bytes + 0x60);
-  for (unsigned wrong = 0; wrong < (deflect?18u:arena_em00?15u:split?14u:12u); ++wrong) {
+  gh_game_title_player *boss_owner=arena_boss?init->enemy_r103_boss[stamp]:NULL;
+  for (unsigned wrong = 0; wrong < (deflect?18u:arena_boss?16u:arena_em00?15u:split?14u:12u); ++wrong) {
     if(arena_boss&&(wrong==2||wrong==3))continue; /* weapon probes belong to the unarmed factory lane */
     if (wrong == 0)
       memcpy(take.bytes + 0x44, &(uint16_t){1}, 2);
@@ -226,7 +232,10 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     if(wrong==12)memcpy(take.bytes+0x60,&(uint32_t){1},4);
     if(wrong==13)memcpy(take.bytes+0x60,&(uint32_t){2},4);
     if(wrong==14)memcpy(take.bytes+0x4c,&(uint32_t){1},4);
-    if(wrong==15)memcpy(p+0x2f4,&(uint32_t){0x00026f00},4);
+    if(wrong==15){
+      if(arena_boss)init->enemy_r103_boss[stamp]=NULL;
+      else memcpy(p+0x2f4,&(uint32_t){0x00026f00},4);
+    }
     if(wrong==16)memcpy(p+0x2f4,&(uint32_t){0x01016f00},4);
     if(wrong==17)memcpy(p+0x2f4,&(uint32_t){0x00016900},4);
     for (unsigned retry = 0; retry < 2; ++retry)
@@ -241,6 +250,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     enemy->entry.initialize.model.resource = resource;
     live.model->native_identity = identity;
     enemy->entry.published = 1;
+    if(arena_boss)init->enemy_r103_boss[stamp]=boss_owner;
     enemy->entry.b.pools->objects[registry].owner = registry_owner;
     memcpy(take.bytes + 0x60, &take_flags, 4);
     memcpy(take.bytes + 0x46, &(uint16_t){kind}, 2);
