@@ -3750,7 +3750,8 @@ static gh_player_frame_status escape_grab_00117600(gh_game_player_frame *s)
     attacker->bytes[0x1650]==6;
  const int retired_pair=retired&&(b->work->room==0x100||b->work->room==0x102||b->work->room==0x103||
     gh_enemy_ems_retired_em27_escape(b->enemies,b->grab_attacker_handle,actor));
- if(!actor->alias_f0||(!retired_pair&&!opening&&!west31&&!story&&!em27&&!r103_grab_attacker(b->work,attacker,0x200)))
+ const int card=registered_r101_card_grab_attacker(b,attacker);
+ if(!actor->alias_f0||(!retired_pair&&!opening&&!west31&&!story&&!em27&&!card&&!r103_grab_attacker(b->work,attacker,0x200)))
   return fail(s,0x117600,GH_PLAYER_FRAME_UNSUPPORTED);
  if(!s->hurt_phase){
   put(p+0x54c,0x40a00000);

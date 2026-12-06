@@ -77,7 +77,7 @@ struct gh_enemy_ems {
         const uint8_t *page;
         uint32_t handle;
         unsigned row;
-        uint8_t stamp,retired;
+        uint8_t stamp,appearance,retired;
     } escape_source;
     uint8_t running, closing;
 };
@@ -887,16 +887,17 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
  const gh_enemy_entry *entry=&live.enemy202->entry;
  const gh_enemy_request *r=&entry->request;
  const uint8_t *a=attacker->bytes,*row=owner->page+12+live.physical_row*24;
+ const int card=gh_effect_registered_r101_em27_short_owner(live.model,attacker);
  const int same_source=owner->escape_source.player==player&&owner->escape_source.handle==handle&&
     owner->escape_source.registry_owner==entry&&owner->escape_source.page==owner->page&&
     owner->escape_source.row==live.physical_row;
  if(!a||attacker->size<=0x1650||attacker->original_vtable214!=0x4479c8||
     entry!=live.model->enemy_entry||entry->handle!=handle||entry->b.init!=owner->bindings->actor.entry.init||
-    r->object_kind!=0x202||r->dependency_kind!=0x200||r->appearance!=6||
-    (r->entry_number!=30&&r->entry_number!=38)||object_word(a+0x564)!=0x227||
-    (a[0x640]|(unsigned)a[0x641]<<8)!=r->entry_number||a[0x1650]!=6||
+    r->object_kind!=0x202||r->dependency_kind!=0x200||
+    (!card&&(r->appearance!=6||(r->entry_number!=30&&r->entry_number!=38)))||object_word(a+0x564)!=0x227||
+    (a[0x640]|(unsigned)a[0x641]<<8)!=r->entry_number||a[0x1650]!=r->appearance||
     a[0x2f4]!=1||a[0x2f5]!=0x1d||a[0x2f7]!=1||(row[0x14]&&!same_source)||
-    row[0x13]!=r->entry_number||row[0x10]!=6||row[0x11]!=0||row[0x12]!=2)
+    row[0x13]!=r->entry_number||row[0x10]!=r->appearance||row[0x11]!=0||row[0x12]!=2)
   return 0;
  if(owner->escape_source.player&&(owner->escape_source.player!=player||
     (player->bytes[0x2f4]==0&&player->bytes[0x2f5]==0x39&&owner->escape_source.handle!=handle)))return 0;
@@ -906,6 +907,7 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
  owner->escape_source.handle=handle;
  owner->escape_source.row=live.physical_row;
  owner->escape_source.stamp=(uint8_t)r->entry_number;
+ owner->escape_source.appearance=r->appearance;
  owner->escape_source.retired=0;
  return 1;
 }
@@ -922,7 +924,7 @@ int gh_enemy_ems_retired_em27_escape(const gh_enemy_ems *owner,uint32_t handle,
  const uint8_t *row=owner->page+12+i*24;
  return !entry->entered&&!entry->actor&&!entry->handle&&!entry->registry_owner&&
     !entry->enemy202&&!entry->enemy2a2&&!entry->enemy2ad&&row[0x14]==1&&
-    row[0x13]==owner->escape_source.stamp&&row[0x10]==6&&!row[0x11]&&row[0x12]==2;
+    row[0x13]==owner->escape_source.stamp&&row[0x10]==owner->escape_source.appearance&&!row[0x11]&&row[0x12]==2;
 }
 void gh_enemy_ems_end_em27_escape(gh_enemy_ems *owner,const gh_title_player_view *player)
 {

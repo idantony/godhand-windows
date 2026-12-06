@@ -1,5 +1,6 @@
 #include "game_actor_sequence.h"
 #include "game_enemy_entry.h"
+#include "game_effect_create.h"
 #include "../assets/core_bundle.h"
 #include <string.h>
 #include <math.h>
@@ -65,8 +66,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    /* 117600 binds the same live EM00 lender's 538/53C escape pair.
     * Resource identity comes from its registry entry, not the DAT filename:
     * the R102 type-200 actor can use an exchanged EM02 resource. */
-   const int escape=entry->request.dependency_kind==0x200&&
-      !entry->request.dependency_flags&&state==0x00013900u;
+   const int escape=entry->request.dependency_kind==0x200&&state==0x00013900u&&
+      (!entry->request.dependency_flags||gh_effect_registered_r101_em27_short_owner(owner,&entry->object.view));
    /* 11BAF8's phase4 bind becomes phase5 while consuming C90/C94.
     * This is ordinary SEQ provenance, not C88's special impact permission. */
    const int paired_release=m->work->room==0x102&&state==0x00050801u&&

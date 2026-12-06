@@ -442,6 +442,20 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  C(move.frontier!=0x2705d8&&!a[0x2f4]&&!a[0x1864]&&!memcmp(&rear_return_rng,&init->random,sizeof(rear_return_rng)));
  puts("PASS registered R101 rear completion selector, wrongSEQ retry and unchanged MT");
  short_motion->b.effect=saved_binding.effect;short_motion->b.context=saved_binding.context;
+ /* Original short-hold escape callback with the genuine registered factory9. */
+ put(a+0x2f4,0x01001d01);put(player.view.bytes+0x2f4,0x00010a01);
+ gh_game_mt grant_random=init->random;
+ gh_title_player_view forged_card=actor->view;
+ C(!gh_enemy_ems_begin_em27_escape(owner,handle,&forged_card,&player.view));
+ C(gh_enemy_ems_begin_em27_escape(owner,handle,&actor->view,&player.view));
+ const uint16_t appearance=candidate->entry.request.appearance;
+ candidate->entry.request.appearance++;
+ C(!gh_enemy_ems_begin_em27_escape(owner,handle,&actor->view,&player.view));
+ candidate->entry.request.appearance=appearance;
+ C(gh_enemy_ems_begin_em27_escape(owner,handle,&actor->view,&player.view)&&
+   !memcmp(&grant_random,&init->random,sizeof(grant_random)));
+ gh_enemy_ems_end_em27_escape(owner,&player.view);
+ puts("PASS registered factory9 original escape grant, forged companion/appearance reject, unchanged MT");
  put(player.view.bytes+0x2f4,saved_player_state);put(a+0x16ec,0);put(a+0x760,0);a[0x1864]=0;
  candidate->entry.b.save.bytes[0x1c]=(uint8_t)saved_heat;candidate->entry.b.save.bytes[0x1d]=(uint8_t)(saved_heat>>8);
  live.enemy202->motion.motion.b.sound=saved_binding.sound;
