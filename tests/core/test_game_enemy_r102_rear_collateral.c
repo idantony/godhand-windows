@@ -111,12 +111,164 @@ static int registered_charge_take(gh_enemy_actor *receiver,gh_enemy_actor *sende
  printf("PASS R102 registered charge Take2F: %u HP53->33/original01:03 and retry; %u source/retained-Take guards\n",passes,rejected);
  return 0;
 }
+/* t3160 reverses t3159's direction: recoil EM00 publishes body2E to
+ * the charging EM0A. The receiver's behavior1000 declines before damage/MT. */
+static int registered_reverse_body_no_reaction(gh_enemy_actor *source,gh_enemy_actor *target,
+ gh_game_init_state *init,gh_boot_work *work,gh_room_pools *pools)
+{
+ uint32_t pc=0;int original=0;
+ gh_hitarea_object *body=&target->hitareas.units[0],*give=&source->hitareas.units[5];
+ C(!gh_hitarea_object_create_001fe218(init,&target->entry.object.view,1,body,&original,&pc)&&original);
+ target->hitareas.created[0]=1;
+ C(!gh_hitarea_object_create_001fe0e8(init,&source->entry.object.view,0,give,&original,&pc)&&original);
+ source->hitareas.created[5]=1;
+ gh_title_player_view *owner=NULL;
+ C(!gh_hitarea_object_actor(give,&owner)&&owner==&source->entry.object.view&&give->group==1);
+ gh_game_title_player player={0};uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};
+ C(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player.view));
+ uint8_t *p=target->entry.object.view.bytes,*q=source->entry.object.view.bytes;
+ gh_title_player_view forged=source->entry.object.view;
+ for(unsigned trial=0;trial<7;++trial){
+  source->entry.published=target->entry.published=1;
+  pools->objects[0].owner=&source->entry;pools->objects[1].owner=&target->entry;
+  source->entry.resource.kind=target->entry.resource.kind=0x202;
+  source->entry.request.flags=target->entry.request.flags=0x10000000u;
+  target->entry.b.init=source->entry.b.init=init;
+  target->entry.b.work=source->entry.b.work=work;
+  put(q+0x2f4,0x00010301);sh(q+0x54a,33);sh(q+0x3ac,5);
+  put(q+0x16d0,0x04201002);put(q+0x16d4,0x08000000);
+  put(p+0x2f4,0x00031a00);sh(p+0x54a,148);sh(p+0x3ac,0x09c1);
+  put(p+0x16d0,0x04301002);put(p+0x16d4,0x08000000);
+  put(p+0x770,0);put(p+0x54c,0);put(p+0x17cc,0);
+  put(p+0x1740,0);put(p+0x1734,0);sh(p+0x17ca,trial==1?1:0);
+  const uint8_t selectors[5]={0,0,1,0,1};memcpy(p+0x17b9,selectors,5);
+  put(p+0x17ac,148);put(p+0x17a4,7);put(p+0x17a8,9);put(p+0x17b4,11);
+  put(body->bytes+0x40,UINT32_MAX);sh(body->bytes+0x44,0);sh(body->bytes+0x46,0x2e);
+  put(body->bytes+0x4c,10);put(body->bytes+0x60,3);
+  put(give->bytes+0x40,UINT32_MAX);sh(give->bytes+0x44,0);sh(give->bytes+0x46,0x2e);put(give->bytes+0x4c,10);
+  C(!gh_hitarea_object_set_active_001fd668(give,1,&pc));
+  C(gh_enemy_entry_model_is_registered(&source->entry.initialize.model.model)&&
+    gh_enemy_entry_model_is_registered(&target->entry.initialize.model.model));
+  init->hitarea_native->last_hit_actors[body->index]=&source->entry.object.view;
+  if(trial==2)pools->objects[0].owner=NULL;
+  if(trial==3)init->hitarea_native->last_hit_actors[body->index]=&forged;
+  if(trial==4)put(p+0x16d0,0x04300002); /* no proof of the reacting branch */
+  if(trial==5)put(body->bytes+0x4c,11);
+  if(trial==6)source->entry.published=0;
+  gh_game_mt_seed_0030f2b0(&init->random,123);const gh_game_mt before=init->random;
+  gh_enemy202_hit_call call={0};
+  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,target,&player.view,1,&pc);
+  if(trial<2){
+   C(!status&&call.phase==5&&!call.reacted&&call.effect==0x2e&&
+     p[0x54a]==148&&word(p+0x2f4)==0x00031a00&&
+     p[0x17ca]==10&&p[0x17ca+1]==0&&
+     p[0x3ac]==0xc1&&p[0x3ad]==(trial==1?8:9)&&word(p+0x16d4)==0x08000000);
+   uint8_t completed[GH_EM202_BYTES];memcpy(completed,p,sizeof(completed));
+   C(!gh_enemy202_hit_0020a178(&call,target,&player.view,1,&pc)&&
+     !memcmp(completed,p,sizeof(completed)));
+  }else C(status&&!call.reacted&&call.phase==0&&p[0x54a]==148);
+  C(!memcmp(&before,&init->random,sizeof(before))&&word(p+0x17ac)==148&&
+    word(p+0x17a4)==7&&word(p+0x17a8)==9&&word(p+0x17b4)==11);
+ }
+ pools->objects[0].owner=&source->entry;source->entry.published=1;
+ puts("PASS registered reverse body2E: behavior1000 preserves HP/MT/action, normalizes SEQ/timer, retry; provenance/unproved-reaction guards");
+ return 0;
+}
+/* A distinct t3160 receiver, not the protected EM0A above. The registered
+ * recoil EM00/stamp16 supplies a retained Give2E10 to EM00/stamp11/app5.
+ * Synthetic registry + real retained parameters; not a factory/replay proof. */
+static int registered_stamp11_body_reaction(gh_enemy_actor *source,
+ gh_game_init_state *init,gh_boot_work *work,gh_room_pools *pools)
+{
+ gh_enemy_actor *target=calloc(1,sizeof(*target));C(target);
+ C(!bind_entry(target,init,work,pools,2,0x200,11,5));
+ target->entry.request.flags=0x10000000u;
+ target->entry.resource.kind=source->entry.resource.kind=0x202;
+ source->entry.request.flags=0x10000000u;
+ gh_hitarea_object *body=&target->hitareas.units[0],*give=&source->hitareas.units[5];
+ uint32_t pc=0;int original=0;
+ C(!gh_hitarea_object_create_001fe218(init,&target->entry.object.view,1,body,&original,&pc)&&original);
+ target->hitareas.created[0]=1;
+ C(source->hitareas.created[5]);
+ gh_title_player_view *owner=NULL;
+ C(!gh_hitarea_object_actor(give,&owner)&&owner==&source->entry.object.view&&give->group==1);
+ gh_game_title_player player={0};uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};
+ C(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player.view));
+ sh(player_bytes+0x2fe,0x100);
+ uint8_t *p=target->entry.object.view.bytes,*q=source->entry.object.view.bytes;
+ gh_actor_model *tm=&target->entry.initialize.model.model,*sm=&source->entry.initialize.model.model;
+ gh_title_player_view forged=source->entry.object.view;
+ unsigned passed=0,rejected=0;
+ for(unsigned trial=0;trial<9;trial++){
+  source->entry.published=target->entry.published=1;
+  sm->native_identity=sm;tm->native_identity=tm;
+  pools->objects[0].owner=&source->entry;pools->objects[2].owner=&target->entry;
+  put(q+0x2f4,0x00010301);sh(q+0x54a,33);sh(q+0x3ac,5);
+  put(q+0x16d0,0x04201002);put(q+0x16d4,0x08000000);
+  put(q+0x17b4,20);put(q+0x17ac,53);
+  put(p+0x2f4,0);sh(p+0x548,74);sh(p+0x54a,74);sh(p+0x3ac,0);
+  put(p+0x16d0,0x04200402);put(p+0x16d4,0x08000000);
+  put(p+0x770,0);put(p+0x54c,0);put(p+0x17cc,0);put(p+0x1740,0);put(p+0x1734,0);
+  sh(p+0x17ca,0);memset(p+0x17b9,1,5);
+  put(p+0x17ac,0);put(p+0x17a4,0);put(p+0x17a8,0);put(p+0x17b4,0);
+  put(p+0x5b4,0);put(p+0x5b8,0);
+  put(body->bytes+0x40,UINT32_MAX);sh(body->bytes+0x44,0);sh(body->bytes+0x46,0x2e);
+  put(body->bytes+0x4c,10);put(body->bytes+0x60,3);
+  put(give->bytes+0x40,UINT32_MAX);sh(give->bytes+0x44,0);sh(give->bytes+0x46,0x2e);put(give->bytes+0x4c,10);
+  C(!gh_hitarea_object_set_active_001fd668(give,1,&pc));
+  C(gh_enemy_entry_model_is_registered(tm)&&gh_enemy_entry_model_is_registered(sm));
+  init->hitarea_native->last_hit_actors[body->index]=&source->entry.object.view;
+  init->heat[0x10]=0;put(player_bytes+0x5fc,0);
+  if(trial==1)pools->objects[0].owner=NULL;
+  if(trial==2)pools->objects[2].owner=NULL;
+  if(trial==3)put(body->bytes+0x4c,11);
+  if(trial==4)source->entry.published=0;
+  if(trial==5)target->entry.published=0;
+  if(trial==6)sm->native_identity=NULL;
+  if(trial==7)init->hitarea_native->last_hit_actors[body->index]=&forged;
+  if(trial==8)put(body->bytes+0x40,0);
+  gh_game_mt_seed_0030f2b0(&init->random,123);const gh_game_mt before=init->random;
+  gh_game_mt expected=before;uint32_t cac8,stun;
+  uint8_t before_receiver[GH_EM202_BYTES];memcpy(before_receiver,p,sizeof(before_receiver));
+  gh_enemy202_hit_call call={0};
+  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,target,&player.view,1,&pc);
+  if(!trial){
+   C(!gh_game_mt_next_0030f348(&expected,&cac8));
+   C(!status&&!pc&&call.phase==5&&call.reacted&&call.effect==0x2e&&
+     p[0x54a]==64&&word(p+0x17ac)==74&&word(p+0x17a4)==10&&
+     word(p+0x17a8)==10&&word(p+0x17b4)==10&&word(p+0x2f4)==0x00001101&&
+     p[0x17ca]==10&&!p[0x17ca+1]&&!word(p+0x5b4)&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   uint8_t complete[GH_EM202_BYTES];memcpy(complete,p,sizeof(complete));
+   C(!gh_enemy202_hit_0020a178(&call,target,&player.view,1,&pc)&&
+     !memcmp(complete,p,sizeof(complete))&&!memcmp(&expected,&init->random,sizeof(expected)));
+   /* Explicit original post-Take call, separate from CAC8. The caller
+    * owns the post stage; do not invent idempotence for a standalone call. */
+   C(!gh_game_mt_next_0030f348(&expected,&stun));
+   C(!gh_enemy202_hit_stun_0028ed28(target,&pc)&&!pc&&
+     word(p+0x5b4)==(15u<<(stun&1u))&&word(p+0x5b8)==0x42b40000&&
+     p[0x54a]==64&&word(p+0x2f4)==0x00001101&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   ++passed;
+  }else{
+   C(status&&!call.reacted&&call.phase==0&&
+     !memcmp(before_receiver,p,sizeof(before_receiver))&&!memcmp(&before,&init->random,sizeof(before)));
+   ++rejected;
+  }
+ }
+ pools->objects[0].owner=&source->entry;source->entry.published=1;sm->native_identity=sm;
+ init->enemy_actors[2]=NULL;init->enemies[2*20+16]=0;
+ pools->objects[2]=(gh_room_object_binding){0};
+ free(p);free(target);
+ printf("PASS R102 stamp11 body2E: %u HP74->64/0111, one CAC8 MT + one explicit post stun MT and retained-call retry; %u owner/model/Take negatives\n",passed,rejected);
+ return 0;
+}
 int main(int argc,char **argv){
  C(argc==2);FILE *f=fopen(argv[1],"rb");C(f);C(!fseek(f,0,SEEK_END));long n=ftell(f);C(n>0);rewind(f);
  uint8_t *elf=malloc((size_t)n);C(elf&&fread(elf,1,(size_t)n,f)==(size_t)n);fclose(f);
  gh_enemy_actor *receiver=calloc(1,sizeof(*receiver)),*sender=calloc(1,sizeof(*sender));
  gh_game_init_state *init=calloc(1,sizeof(*init));gh_boot_work *work=calloc(1,sizeof(*work));C(receiver&&sender&&init&&work);
- gh_room_object_binding objects[2]={0};gh_room_pools pools={.initialized=1,.objects=objects,.object_slots=2,.object_capacity=2};work->room=0x102;
+ gh_room_object_binding objects[3]={0};gh_room_pools pools={.initialized=1,.objects=objects,.object_slots=3,.object_capacity=3};work->room=0x102;
  C(!bind_entry(receiver,init,work,&pools,0,0x200,16,0));C(!bind_entry(sender,init,work,&pools,1,0x20a,2,5));
  receiver->entry.b.boot_elf=elf;receiver->entry.b.boot_elf_bytes=(size_t)n;
  uint32_t pc=0;int original=0;C(!gh_hitarea_objects_construct_001fde00(init,&pc));
@@ -174,5 +326,7 @@ int main(int argc,char **argv){
  }
  printf("PASS R102 rear body: %u ordinary response, one MT and retry; %u front/owner/model/parameter/state guards\n",passes,failures);
  C(!registered_charge_take(receiver,sender,init,work,&pools,elf,(size_t)n));
+ C(!registered_reverse_body_no_reaction(receiver,sender,init,work,&pools));
+ C(!registered_stamp11_body_reaction(receiver,init,work,&pools));
  gh_hitarea_detach_after_pool_reset(init);free(p);free(q);free(receiver);free(sender);free(init);free(work);free(elf);return 0;
 }

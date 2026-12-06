@@ -920,6 +920,27 @@ static int registered_amplified_scenery(const gh_enemy_actor *enemy,
 }
 
 
+static const gh_enemy_entry *registered_body_sender(const gh_enemy_entry *receiver,
+    const gh_title_player_view *source)
+{
+    const gh_room_pools *pools=receiver->b.pools;
+    if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity||
+       !gh_enemy_entry_model_is_registered(&receiver->initialize.model.model))
+        return NULL;
+    for(size_t i=0;i<pools->object_slots;i++){
+        const gh_room_object_binding *binding=&pools->objects[i];
+        if(binding->kind!=GH_ROOM_OBJECT_ENEMY||!binding->object||!binding->owner)continue;
+        const gh_game_title_player *object=binding->object;
+        if(&object->view!=source)continue;
+        const gh_enemy_entry *sender=binding->owner;
+        if(object==&sender->object&&sender->handle==binding->handle&&
+           sender->b.pools==pools&&sender->b.init==receiver->b.init&&sender->b.work==receiver->b.work&&
+           gh_enemy_entry_model_is_registered(&sender->initialize.model.model))return sender;
+        break;
+    }
+    return NULL;
+}
+
 /* 262750 publishes the body Give independently of the limb attack.
  * Authenticate the retained Take and both entries in the same live room.
  * The sender may already have advanced its motion by the time Take runs. */
@@ -934,36 +955,61 @@ static int registered_r102_body_take(const gh_enemy_actor *enemy,uint16_t effect
        !body->bytes||body->size<0x64||body->group!=2||body->fallback||body->state!=entry->b.init||
        half(body->bytes+0x46)!=effect||word(body->bytes+0x4c)!=(effect==0x2f?20u:10u)||
        word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return 0;
-    const gh_room_pools *pools=entry->b.pools;
-    if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity||
-       !gh_enemy_entry_model_is_registered(&entry->initialize.model.model)||entry->object.view.bytes[0x1650])return 0;
+    if(!entry->object.view.bytes||entry->object.view.size<=0x1650||entry->object.view.bytes[0x1650])return 0;
     gh_title_player_view *target=NULL;
     const gh_title_player_view *source=NULL;
     if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
        gh_hitarea_object_last_hit_actor(body,&source)||!source||source==target||
        !source->bytes||source->size<=0x1650||source->original_vtable214!=0x4479c8||
        word(source->bytes+0x564)!=0x20a||half(source->bytes+0x640)!=2||source->bytes[0x1650]!=5)return 0;
-    for(size_t i=0;i<pools->object_slots;i++){
-        const gh_room_object_binding *binding=&pools->objects[i];
-        if(binding->kind!=GH_ROOM_OBJECT_ENEMY||!binding->object||!binding->owner)continue;
-        const gh_game_title_player *object=binding->object;
-        if(&object->view!=source)continue;
-        const gh_enemy_entry *sender=binding->owner;
-        return object==&sender->object&&sender->handle==binding->handle&&
-            sender->b.pools==pools&&sender->b.init==entry->b.init&&sender->b.work==entry->b.work&&
-            sender->request.object_kind==0x202&&sender->request.dependency_kind==0x20a&&
+    const gh_enemy_entry *sender=registered_body_sender(entry,source);
+    return sender&&sender->request.object_kind==0x202&&sender->request.dependency_kind==0x20a&&
             !sender->request.dependency_flags&&sender->request.appearance==5&&
             (effect!=0x2f||(sender->request.entry_number==2&&sender->request.flags==0x10000000u&&
              half(source->bytes+0x2fe)==0x202&&word(source->bytes+0x214)==0x4479c8&&
-             sender->resource.kind==0x202))&&
-            gh_enemy_entry_model_is_registered(&sender->initialize.model.model);
-    }
-    return 0;
+             sender->resource.kind==0x202));
+}
+
+/* Both retained 2E Takes came from the same registered EM00 body Give.
+ * The response is selected by the receiver after the contact is resolved. */
+static int registered_r102_recoil_take(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *source)
+{
+    if(!enemy||!source||body!=&enemy->hitareas.units[0]||!enemy->hitareas.created[0]||
+       !body->bytes||body->size<0x64||body->fallback||body->group!=2||body->state!=enemy->entry.b.init||
+       half(body->bytes+0x46)!=0x2e||word(body->bytes+0x4c)!=10||
+       word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return 0;
+    const gh_enemy_entry *receiver=&enemy->entry;
+    const uint8_t *p=receiver->object.view.bytes;
+    if(!receiver->b.work||receiver->b.work->room!=0x102||!p||receiver->object.view.size<=0x1650||
+       !((r102_stamp2(enemy,p)&&receiver->request.flags==0x10000000u)||
+         (word(p+0x564)==0x200&&half(p+0x640)==11&&p[0x1650]==5))||
+       receiver->request.object_kind!=0x202||receiver->request.appearance!=5||receiver->request.dependency_flags||
+       receiver->resource.kind!=0x202)
+        return 0;
+    gh_title_player_view *owner=NULL;
+    const gh_title_player_view *published=NULL;
+    if(gh_hitarea_object_actor(body,&owner)||owner!=&receiver->object.view||
+       gh_hitarea_object_last_hit_actor(body,&published)||published!=source)return 0;
+    const gh_enemy_entry *sender=registered_body_sender(receiver,source);
+    return sender&&sender->request.object_kind==0x202&&sender->request.dependency_kind==0x200&&
+        sender->request.entry_number==16&&!sender->request.appearance&&!source->bytes[0x1650]&&
+        !sender->request.dependency_flags&&sender->request.flags==0x10000000u&&sender->resource.kind==0x202;
+}
+
+static int registered_r102_recoil_response(const gh_enemy_actor *enemy)
+{
+    if(!enemy)return 0;
+    const gh_title_player_view *actor=&enemy->entry.object.view,*source=NULL;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    return actor->bytes&&actor->size>=0x17b8&&word(actor->bytes+0x564)==0x200&&
+        word(actor->bytes+0x2f4)==0x1101&&word(actor->bytes+0x17b4)==10&&
+        !gh_hitarea_object_last_hit_actor(body,&source)&&registered_r102_recoil_take(enemy,body,source);
 }
 
 int gh_enemy_r102_body_collateral_take(const gh_enemy_actor *enemy)
 {
-    return registered_r102_body_take(enemy,0x2e);
+    return registered_r102_body_take(enemy,0x2e)||registered_r102_recoil_response(enemy);
 }
 
 int gh_enemy_r102_charge_body_take(const gh_enemy_actor *enemy)
@@ -1268,6 +1314,17 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int recoil = enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
         r200_heavy_recoil_collateral(call,enemy,source,power));
     const int arena_counter = recoil || (enemy && r103_counter_collateral(enemy,source,power));
+    const int recoil_body=source_kind==0x202&&source!=player&&registered_r102_recoil_take(enemy,body,source);
+    const int protected_body=recoil_body&&word(p+0x564)==0x20a&&(word(p+0x16d0)&0x1000u);
+    /* The standing EM00 reaches the ordinary 431834 response. Its selector
+     * at 17BC draws in CAC8 before 2E is rejected by the counter tables. */
+    const int standing_body=recoil_body&&word(p+0x564)==0x200&&
+        ((call->phase==5&&call->reacted&&call->effect==0x2e&&word(p+0x2f4)==0x1101&&word(p+0x17b4)==10)||
+        (rank==1&&
+        !entry->b.init->heat[0x10]&&player&&player->bytes&&player->size>=0x600&&!word(player->bytes+0x5fc)&&
+        !word(p+0x2f4)&&word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08000000u&&
+        !half(p+0x3ac)&&(int16_t)half(p+0x54a)>10&&p[0x17bc]==1&&p[0x17bd]==1&&
+        number(p+0x1740)<=0&&number(p+0x1734)<=0));
     const int devil_contact = enemy && r100_devil_contact(enemy,source,power);
     const uint16_t receiver_state=half(p+0x2f4);
     const int west_em0a = enemy && entry->b.work && entry->b.work->room==0x100 &&
@@ -1288,12 +1345,12 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         word(source->bytes + 0x214) != source_vtable ||
         actor->original_vtable214 != 0x4479c8 || word(p + 0x214) != 0x4479c8 ||
         (!devil_scenery && !devil_recoil && (!enemy || (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult) ||
-          (!explosive && !catapult && !recoil && !west_em0a && !registered_om307 && !scenery_reaction_enemy(enemy,p)))) ||
+          (!explosive && !catapult && !recoil && !west_em0a && !registered_om307 && !protected_body && !scenery_reaction_enemy(enemy,p)))) ||
         word(body->bytes + 0x40) != UINT32_MAX)
         return stop(frontier, 0x20a178);
     if (source_kind == 0x202) {
         if (!devil_recoil&&(!enemy||(!r100_counter_collateral(enemy,p,source,power)&&
-            !gh_enemy_r102_body_collateral_take(enemy)&&!charge_body)))
+            !registered_r102_body_take(enemy,0x2e)&&!charge_body&&!protected_body&&!standing_body)))
             return stop(frontier, 0x20a178);
     } else if (power && !arena_counter && !explosive && !catapult && !devil_contact && !om307) {
         return stop(frontier, 0x20a178);
@@ -3371,7 +3428,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         (((half(p+0x2f4)==0x0101||half(p+0x2f4)==0x0001)&&!p[0x2f6]&&!p[0x2f7])||
          ((half(p+0x2f4)==0x2100||r104_square_brace_is_exposed(p))&&r104_player_punch(enemy,p,effect)));
     const int stamp8_square=r100_stamp8_square_post(enemy,p,body);
-    const int body_collateral=registered_r102_body_take(enemy,effect);
+    const int body_collateral=registered_r102_body_take(enemy,effect)||
+        (effect==0x2e&&registered_r102_recoil_response(enemy));
     const gh_title_player_view *amplified_source=NULL;
     const int registered_amplified=effect==0x12&&
         !gh_hitarea_object_last_hit_actor(body,&amplified_source)&&

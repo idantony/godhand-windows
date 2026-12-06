@@ -100,7 +100,7 @@ static int registered_unarmed_resource(const gh_actor_motion_bindings *b,uint32_
     b->model->script.bytes==md.bytes&&b->model->script.size==md.size;
 }
 
-int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *b)
+static int registered_em00_recoil_resource(const gh_actor_motion_bindings *b)
 {
  if(!b||!b->model||!b->model->root.bytes||b->model->root.size<0x17c4)return 0;
  const uint8_t *p=b->model->root.bytes;
@@ -110,9 +110,16 @@ int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *b)
  /* The live charge enters 24F638 with its registered body Take. Its
   * callbacks use this receiver's MD0 and the same default 548..568 rows. */
  const gh_enemy_request *request=&b->model->enemy_entry->request;
- return (int16_t)half(p+0x54a)>0&&rd(p+0x17b4)==20&&(rd(p+0x16d0)&0x1000u)&&
+ return (int16_t)half(p+0x54a)>0&&rd(p+0x17b4)==20&&
     b->work->room==0x102&&request->entry_number==16&&!request->appearance&&
     request->flags==0x10000000u;
+}
+
+int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *b)
+{
+ if(!registered_em00_recoil_resource(b))return 0;
+ const uint8_t *p=b->model->root.bytes;
+ return !half(p+0x54a)||(rd(p+0x16d0)&0x1000u)!=0;
 }
 
 static int bound_resource_rows(const gh_actor_motion *motion,size_t first,size_t last)
@@ -130,8 +137,12 @@ static int bound_resource_rows(const gh_actor_motion *motion,size_t first,size_t
 
 int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *motion)
 {
- return motion&&gh_actor_motion_registered_em00_recoil(&motion->b)&&
-    bound_resource_rows(motion,0x548,0x568);
+ if(!motion||!registered_em00_recoil_resource(&motion->b)||
+    !bound_resource_rows(motion,0x548,0x568))return 0;
+ const uint8_t *p=motion->b.model->root.bytes;
+ /* On a later step the bound motion/SEQ pair survives the per-frame
+  * behavior reset. The fresh entry still requires the original hit flag. */
+ return !half(p+0x54a)||p[0x2f6]!=0||(rd(p+0x16d0)&0x1000u)!=0;
 }
 
 int gh_actor_motion_bound_em00_death(const gh_actor_motion *motion)

@@ -8520,6 +8520,19 @@ static int verify_registered_em00_recoil_resource(gh_enemy_ems_live *live)
     memcpy(p+0x17b4,&(uint32_t){20},4);
     memcpy(p+0x16d0,&(uint32_t){saved_behavior|0x1000u},4);
     CHECK(!gh_actor_motion_registered_em00_recoil(&motion->b));
+    /* Even a genuine already-bound MD0 pair in phase1 must not grant this
+     * R100 owner the separate R102 stamp16 live-recoil continuation. */
+    const gh_actor_motion before_live_bound=*motion;
+    CHECK(!gh_motion_open_mtb3(data,motion->b.resource_bytes,word(data+0x548),&motion->motion));
+    motion->bound=motion->complete=motion->sequence_valid=1;
+    motion->sequence_offset=word(data+0x54c);
+    p[0x2f6]=1;
+    memcpy(p+0x16d0,&(uint32_t){saved_behavior&~0x1000u},4);
+    CHECK(!gh_actor_motion_bound_em00_recoil(motion));
+    p[0x2f6]=0;
+    CHECK(!gh_actor_motion_registered_em00_recoil(&motion->b)&&
+        !gh_actor_motion_bound_em00_recoil(motion));
+    *motion=before_live_bound;
     /* Restore the original death80 case as well as the caller's full bytes. */
     memset(p+0x54a,0,2);
     memcpy(p+0x17b4,&(uint32_t){80},4);

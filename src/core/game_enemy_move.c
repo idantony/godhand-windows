@@ -15844,16 +15844,19 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
             const int west=r100_west_em00_patrol(enemy->entry.b.work,p)&&
                 half(p+0x2f4)==0x0301&&!positive_hp(p)&&word(p+0x17b4)==80;
             const int em0a=enemy->entry.b.work->room==0x100&&registered_em0a_heavy_recoil(s,p);
-            if((!r103_arena_boss(&enemy->entry)&&!r200_shockwave_recoil_actor(&enemy->entry,p)&&!west&&!em0a)||
+            const int em00=positive_hp(p)&&s->runtime.entry==&enemy->entry&&
+                s->runtime.motion==&enemy->motion.motion&&enemy->entry.object.view.bytes==p&&
+                gh_actor_motion_bound_em00_recoil(s->runtime.motion);
+            if((!r103_arena_boss(&enemy->entry)&&!r200_shockwave_recoil_actor(&enemy->entry,p)&&!west&&!em0a&&!em00)||
                !report.attributes||report.attribute_bytes<8||
                (word(report.attributes+4)&2u))
                 return stop(s,0x2722a0,GH_ACTOR_MOTION_UNSUPPORTED);
             float facing;
             if(gh_id_angle_reference_001f7d48(sub(yaw,number(word(p+0x104))),&facing))
                 return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* 272344 excludes the special R409 wall. The ordinary branch
-             * at 2724B4 dispatches VT+AC(10,NULL,1,0). */
-            if(em0a){
+            /* Both ordinary rays dispatch VT+AC(10,NULL,1,0), at
+             * 2721DC or 2724CC after the respective R409 check. */
+            if(em0a||em00){
                 const gh_actor_motion_status status=direct_damage_0028fb88(s,p,10,0);
                 if(status)return status;
             }else{
