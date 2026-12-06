@@ -15,12 +15,68 @@
 #include "model_raster_bounds.h"
 #include "d3d11_adapter.h"
 #include "model_readback_audit.h"
+#include "native_stage_timing.h"
 template<class T>struct Owned{T*p=nullptr;~Owned(){if(p)p->Release();}T**out(){return &p;}Owned()=default;Owned(const Owned&)=delete;};
 struct Material{uint64_t identity;unsigned width,height;Owned<ID3D11Texture2D> image;Owned<ID3D11ShaderResourceView> view;};
+struct StructuredUpload {
+    Owned<ID3D11Buffer> buffer;
+    Owned<ID3D11ShaderResourceView> view;
+};
 struct Vertex{int32_t xyzd[4];float stq[4];uint32_t rgba[4];};
 static_assert(sizeof(Vertex)==48,"structured shader input");
 struct Parameters{uint32_t surface[4],state[4],blend[4],texture[4],raster[4];};
 static_assert(sizeof(Parameters)==80,"shader constant buffer");
+/* Opt-in CPU submission breakdown with resource time nested inside draw time. */
+struct ModelSubmitTiming {
+    bool enabled = false;
+    uint64_t frames = 0, draws = 0, resources = 0;
+    double draw_ms = 0, resource_ms = 0;
+
+    ModelSubmitTiming() {
+        const char *value = std::getenv("GODHAND_TRACE_STAGE_TIMING");
+        enabled = value && std::strcmp(value, "1") == 0;
+    }
+    ~ModelSubmitTiming() { flush(); }
+
+    void flush() {
+        if (!enabled || !frames) return;
+        std::fprintf(stderr,
+            "NATIVE_MODEL_SUBMIT_TIMING {\"pid\":%lu,\"frames\":%llu,\"draws\":%llu,"
+            "\"structured_uploads\":%llu,\"draw_ms\":%.6f,"
+            "\"structured_upload_ms\":%.6f,\"gpu_ms\":null}\n",
+            (unsigned long)GetCurrentProcessId(), (unsigned long long)frames,
+            (unsigned long long)draws, (unsigned long long)resources, draw_ms, resource_ms);
+        frames = draws = resources = 0;
+        draw_ms = resource_ms = 0;
+    }
+
+    void frame() {
+        if (!enabled) return;
+        if (frames == 30) flush();
+        ++frames;
+    }
+
+    struct Scope {
+        ModelSubmitTiming &timing;
+        bool resource;
+        NativeStageTiming::Clock::time_point start{};
+
+        Scope(ModelSubmitTiming &owner, bool upload) : timing(owner), resource(upload) {
+            if (timing.enabled) start = NativeStageTiming::Clock::now();
+        }
+        ~Scope() {
+            if (!timing.enabled) return;
+            const double ms = NativeStageTiming::elapsed(start);
+            if (resource) {
+                ++timing.resources;
+                timing.resource_ms += ms;
+            } else {
+                ++timing.draws;
+                timing.draw_ms += ms;
+            }
+        }
+    };
+};
 struct gh_model_renderer{
  unsigned width,height;DWORD thread;bool begun=false;
  ModelReadbackAudit audit;ModelReadbackStaging staging;
@@ -32,6 +88,11 @@ struct gh_model_renderer{
  std::vector<uint8_t> scene_capture_pixels;
  Material display_texel={};
  uint32_t display_texel_rgba=0;
+ // Keep 64 ordered draw slots within 5.34MiB of GPU payload. Adjacent
+ // dispatches use separate DEFAULT buffers to reduce update contention.
+ StructuredUpload vertex_upload[64], index_upload[64];
+ unsigned upload_cursor = 0;
+ ModelSubmitTiming submit_timing;
 };
 #define GPU(call) do{HRESULT model_gpu_hr=(call);if(FAILED(model_gpu_hr)){std::fprintf(stderr,"model GPU failure %d %08lx\n",__LINE__,(unsigned long)model_gpu_hr);return GH_MODEL_GPU_FAILURE;}}while(0)
 /* Authored bounded reference raster, independently tested against CPU math.
@@ -169,16 +230,46 @@ extern "C" gh_model_gpu_error gh_model_renderer_upload(gh_model_renderer*r,const
 }
 extern "C" gh_model_gpu_error gh_model_renderer_begin(gh_model_renderer*r,uint32_t rgb,uint32_t z){
  if(!r||r->thread!=GetCurrentThreadId())return GH_MODEL_GPU_ARGUMENT;if(z>65535)return GH_MODEL_GPU_UNSUPPORTED;
+ r->submit_timing.frame();
  UINT color[4]={rgb&255,(rgb>>8)&255,(rgb>>16)&255,0},depth[4]={z,0,0,0};
  r->context.p->ClearUnorderedAccessViewUint(r->color_target.p,color);r->context.p->ClearUnorderedAccessViewUint(r->depth_target.p,depth);r->begun=true;r->audit.write(true,true);return GH_MODEL_GPU_OK;
 }
-static gh_model_gpu_error structured(gh_model_renderer*r,const void*data,UINT stride,UINT count,Owned<ID3D11Buffer>&buffer,Owned<ID3D11ShaderResourceView>&view){
- D3D11_BUFFER_DESC bd={};bd.ByteWidth=stride*count;bd.Usage=D3D11_USAGE_IMMUTABLE;bd.BindFlags=D3D11_BIND_SHADER_RESOURCE;bd.MiscFlags=D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;bd.StructureByteStride=stride;
- D3D11_SUBRESOURCE_DATA initial={data,0,0};GPU(r->device.p->CreateBuffer(&bd,&initial,buffer.out()));D3D11_SHADER_RESOURCE_VIEW_DESC vd={};vd.Format=DXGI_FORMAT_UNKNOWN;vd.ViewDimension=D3D11_SRV_DIMENSION_BUFFER;vd.Buffer.NumElements=count;GPU(r->device.p->CreateShaderResourceView(buffer.p,&vd,view.out()));return GH_MODEL_GPU_OK;
+static gh_model_gpu_error structured(gh_model_renderer *r, const void *data,
+    UINT stride, UINT count, UINT capacity, StructuredUpload &upload) {
+    ModelSubmitTiming::Scope timing(r->submit_timing, true);
+    if (!count || count > capacity) return GH_MODEL_GPU_ARGUMENT;
+
+    // Immediate-context updates preserve earlier dispatch inputs. Fixed
+    // capacities match draw_material's validated maxima, and each draw
+    // overwrites its complete reachable payload before dispatch.
+    // The shader's explicit limits bound indices to [0,n), triangle boxes
+    // to [n,n+(n/3)*4), and vertices to [0,count). The complete original index
+    // list is validated < count before this call. These bounds also cover
+    // the smaller payloads inside each capacity-sized SRV.
+    if (!upload.buffer.p) {
+        D3D11_BUFFER_DESC descriptor = {};
+        descriptor.ByteWidth = stride * capacity;
+        descriptor.Usage = D3D11_USAGE_DEFAULT;
+        descriptor.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        descriptor.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+        descriptor.StructureByteStride = stride;
+        GPU(r->device.p->CreateBuffer(&descriptor, nullptr, upload.buffer.out()));
+    }
+    if (!upload.view.p) {
+        D3D11_SHADER_RESOURCE_VIEW_DESC descriptor = {};
+        descriptor.Format = DXGI_FORMAT_UNKNOWN;
+        descriptor.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
+        descriptor.Buffer.NumElements = capacity;
+        GPU(r->device.p->CreateShaderResourceView(upload.buffer.p, &descriptor, upload.view.out()));
+    }
+    D3D11_BOX region = {0, 0, 0, stride * count, 1, 1};
+    r->context.p->UpdateSubresource(upload.buffer.p, 0, &region, data, 0, 0);
+    return GH_MODEL_GPU_OK;
 }
 static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_state*s,const Material&m,
  const gh_static_gs_vertex*input,size_t count,const uint32_t*indices,size_t n,bool scene_warp,bool tcc0=false,
  bool trail_packet=false){
+ ModelSubmitTiming::Scope timing(r->submit_timing,false);
  if(!s||!input||!indices||!r->begun||r->thread!=GetCurrentThreadId()||count>1024||n>4096||!count||n%3)return GH_MODEL_GPU_ARGUMENT;
  const bool flat_strip = s->primitive == 0x54;
  const bool gouraud_strip = s->primitive == 0x5c;
@@ -238,15 +329,21 @@ static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_
   }
   gpu_indices=bounded_indices.data();gpu_count=bounded_indices.size();
  }
- Owned<ID3D11Buffer> vb,ib;Owned<ID3D11ShaderResourceView> vv,iv;gh_model_gpu_error e=structured(r,vertices.data(),sizeof(Vertex),(UINT)count,vb,vv);if(e)return e;e=structured(r,gpu_indices,4,(UINT)gpu_count,ib,iv);if(e)return e;
+ auto &vertex_upload = r->vertex_upload[r->upload_cursor];
+ auto &index_upload = r->index_upload[r->upload_cursor];
+ gh_model_gpu_error e = structured(r, vertices.data(), sizeof(Vertex), (UINT)count, 1024, vertex_upload);
+ if (e) return e;
+ e = structured(r, gpu_indices, 4, (UINT)gpu_count, 4096 + (4096 / 3) * 4, index_upload);
+ if (e) return e;
  const uint32_t frame_flags=s->frame_mask==UINT32_MAX?0x04000000u:
                             s->frame_mask==0xff000000u?0x01000000u:0;
  Parameters p={{r->width,r->height,(uint32_t)n,s->primitive},{(uint32_t)s->test,s->z_write,s->fog_rgb,(uint32_t)s->pabe|((uint32_t)s->fba<<8)|((uint32_t)s->texture_function<<16)|frame_flags|(tcc0?0x02000000u:0u)},
   {(uint32_t)s->alpha&3,((uint32_t)s->alpha>>2)&3,((uint32_t)s->alpha>>4)&3,((uint32_t)s->alpha>>6)&3},{m.width,m.height,(uint32_t)((s->tex1>>5)&1),(uint32_t)(s->alpha>>32)&255},
   {raster.x,raster.y,raster.width,raster.height}};
- r->context.p->UpdateSubresource(r->parameters.p,0,nullptr,&p,0,0);ID3D11Buffer*constant=r->parameters.p;ID3D11ShaderResourceView*views[]={m.view.p,vv.p,iv.p};ID3D11UnorderedAccessView*targets[]={r->color_target.p,r->depth_target.p};
+ r->context.p->UpdateSubresource(r->parameters.p,0,nullptr,&p,0,0);ID3D11Buffer*constant=r->parameters.p;ID3D11ShaderResourceView*views[]={m.view.p,vertex_upload.view.p,index_upload.view.p};ID3D11UnorderedAccessView*targets[]={r->color_target.p,r->depth_target.p};
  r->context.p->CSSetShader(r->shader.p,nullptr,0);r->context.p->CSSetConstantBuffers(0,1,&constant);r->context.p->CSSetShaderResources(0,3,views);r->context.p->CSSetUnorderedAccessViews(0,2,targets,nullptr);
  r->context.p->Dispatch((raster.width+7)/8,(raster.height+7)/8,1);
+ r->upload_cursor = (r->upload_cursor + 1) % 64;
  r->audit.write(true,true); // Conservative: dispatch may write either UAV, regardless of masks.
  ID3D11ShaderResourceView*emptyViews[3]={};ID3D11UnorderedAccessView*emptyTargets[2]={};r->context.p->CSSetShaderResources(0,3,emptyViews);r->context.p->CSSetUnorderedAccessViews(0,2,emptyTargets,nullptr);return GH_MODEL_GPU_OK;
 }

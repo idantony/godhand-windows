@@ -90,6 +90,38 @@ static void oracle(Surface&dst,const gh_stage_material&m,const gh_model_draw_sta
 }
 static void compare(gh_model_renderer*r,const Surface&expected,const char*label){std::vector<uint8_t>got(N*4);std::vector<uint32_t>z(N);C(!gh_model_renderer_readback(r,got.data(),got.size(),z.data(),z.size()));size_t bad=0;for(size_t i=0;i<N;i++){if(std::memcmp(got.data()+i*4,expected.rgba.data()+i*4,4)||z[i]!=expected.z[i]){if(!bad)std::fprintf(stderr,"%s mismatch(%zu,%zu) RGBA%u,%u,%u,%u/%u,%u,%u,%u Z%u/%u\n",label,i%W,i/W,got[i*4],got[i*4+1],got[i*4+2],got[i*4+3],expected.rgba[i*4],expected.rgba[i*4+1],expected.rgba[i*4+2],expected.rgba[i*4+3],z[i],expected.z[i]);bad++;}}C(!bad);}
 static std::array<gh_static_gs_vertex,3> triangle(uint32_t z,unsigned fog,unsigned alpha){std::array<gh_static_gs_vertex,3>v{};const unsigned xy[3][2]={{64,64},{320,64},{64,320}};for(unsigned i=0;i<3;i++){v[i].xyz_fixed4[0]=(int32_t)(0x10000u+1792*16+xy[i][0]*16);v[i].xyz_fixed4[1]=(int32_t)(0x20000u+1824*16+xy[i][1]*16);v[i].xyz_fixed4[2]=(int32_t)(0x10000000u+(z<<4)+15);v[i].fog_fixed4=(uint16_t)((fog<<4)|15);v[i].stq[2]=1;for(unsigned c=0;c<3;c++)v[i].rgba[c]=128;v[i].rgba[3]=alpha;}v[0].stq[0]=-.25f;v[0].stq[1]=-.125f;v[1].stq[0]=1.75f;v[1].stq[1]=-.125f;v[2].stq[0]=-.25f;v[2].stq[1]=1.875f;return v;}
+static void structured_upload_order(gh_model_renderer*r,const gh_stage_material&material,
+ uint32_t texture,gh_model_draw_state state){
+ // Queue changing payload sizes and contents before the first readback.
+ // Earlier dispatches must retain their inputs after later buffer updates.
+ state.primitive=0x1b;state.test=0x50000;state.z_write=1;state.tex1=0;
+ Surface expected(0x314159,0);C(!gh_model_renderer_begin(r,0x314159,0));
+ auto a=triangle(100,255,128),b=triangle(101,255,128);
+ for(auto&v:b)v.rgba[0]=64;
+ std::array<gh_static_gs_vertex,6>pair{};
+ std::copy(a.begin(),a.end(),pair.begin());std::copy(b.begin(),b.end(),pair.begin()+3);
+ const uint32_t six[]={0,1,2,3,4,5},three[]={0,1,2},tail[]={1021,1022,1023};
+ C(!gh_model_renderer_draw(r,&state,texture,pair.data(),pair.size(),six,6));
+ oracle(expected,material,state,a);oracle(expected,material,state,b);
+ auto small=triangle(200,255,128);for(auto&v:small)v.rgba[1]=32;
+ C(!gh_model_renderer_draw(r,&state,texture,small.data(),3,three,3));oracle(expected,material,state,small);
+ std::array<gh_static_gs_vertex,1024>large{};
+ auto last=triangle(300,255,128);for(auto&v:last)v.rgba[2]=16;
+ std::copy(last.begin(),last.end(),large.begin()+1021);
+ C(!gh_model_renderer_draw(r,&state,texture,large.data(),large.size(),tail,3));oracle(expected,material,state,last);
+ // The old tail remains in GPU storage but is outside this draw's payload.
+ // A bad index must be rejected before updating or dispatching anything.
+ const uint32_t stale[]={0,1,1023};
+ C(gh_model_renderer_draw(r,&state,texture,small.data(),3,stale,3)==GH_MODEL_GPU_ARGUMENT);
+ C(!gh_model_renderer_draw(r,&state,texture,pair.data(),pair.size(),six,6));
+ oracle(expected,material,state,a);oracle(expected,material,state,b);
+ for(unsigned i=0;i<70;++i){
+  auto queued=triangle(100+i,255,128);for(auto&v:queued)v.rgba[0]=i;
+  C(!gh_model_renderer_draw(r,&state,texture,queued.data(),3,three,3));
+  oracle(expected,material,state,queued);
+ }
+ compare(r,expected,"structuredUploads/6-3-1024-6/queuedOrder/staleTailRejected");
+}
 static void effect_packets(gh_model_renderer *r,const gh_stage_material &material,uint32_t texture,
  gh_model_draw_state state){
  state.primitive=0x54;state.test=0x5000d;state.alpha=UINT64_C(0x8000000048);state.z_write=0;
@@ -484,6 +516,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  r101_flat_gradient(r,texture,state);
  r101_provoking_quads(r,texture,state);
  depth_saturation(r,material,texture,state);
+ structured_upload_order(r,material,texture,state);
  // Resume the former image so the existing final failure guard stays atomic.
  C(!gh_model_renderer_begin(r,0x314159,0));C(!gh_model_renderer_draw(r,&state,texture,carry.data(),carry.size(),indices,3));
  C(gh_model_renderer_begin(r,0,65536)==GH_MODEL_GPU_UNSUPPORTED);compare(r,expected,"invalidclearatomic");gh_model_renderer_reset_resources(r);C(gh_model_renderer_draw(r,&state,texture,perspective.data(),3,indices,3)==GH_MODEL_GPU_ARGUMENT);gh_model_renderer_destroy(r);
