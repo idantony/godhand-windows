@@ -269,10 +269,9 @@ static int r101_side_arena_punch(const gh_enemy_actor *enemy,const uint8_t *acto
 
 /* The original EM00 probes consume the published Give, not room or later
  * player skill. Authenticate this unarmed selector profile through its owner. */
-static int registered_em00_square(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+static int registered_em00_square_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
- if(effect!=7||!enemy||enemy->entry.object.view.bytes!=actor||enemy->entry.object.view.size<=0x17bd||
-    !ordinary_square_sequence(actor))return 0;
+ if(effect!=7||!enemy||enemy->entry.object.view.bytes!=actor||enemy->entry.object.view.size<=0x17bd)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const gh_actor_model *model=&entry->initialize.model.model;
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
@@ -293,11 +292,25 @@ static int registered_em00_square(const gh_enemy_actor *enemy,const uint8_t *act
  return ((power==3||power==4)&&program==100)||(power==6&&program==10);
 }
 
+static int registered_em00_square(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+{
+ return ordinary_square_sequence(actor)&&registered_em00_square_owner(enemy,actor,effect);
+}
+
+/* Retained default Give07 amplified result, authenticated by its published
+ * power and canonical owner. 208F34/271810 consume this same invocation. */
+static int registered_em00_amplified_post(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+{
+ return registered_em00_square_owner(enemy,actor,effect)&&
+    (half(actor+0x3ac)&0x100u)&&
+    word(actor+0x17b4)==(word(enemy->hitareas.units[0].bytes+0x4c)<<1);
+}
+
 static int room_unarmed_punch(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect)
 {
     const uint32_t dependency=word(actor+0x564);
     return effect==7&&enemy->entry.b.work&&
-        (registered_em00_square(enemy,actor,effect)||(dependency==0x200&&enemy->entry.b.work->room==0x102)||r103_arena_punch_target(enemy,dependency)||
+        (registered_em00_square(enemy,actor,effect)||registered_em00_amplified_post(enemy,actor,effect)||(dependency==0x200&&enemy->entry.b.work->room==0x102)||r103_arena_punch_target(enemy,dependency)||
          r101_side_arena_punch(enemy,actor,effect)||r103_boss_player_strike_target(enemy,actor));
 }
 
@@ -2339,7 +2352,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         p[0x17bd]==1&&(word(p+0x16d0)&~0x20000000u)==0x04202402u&&
         word(p+0x16d4)==0x08000000u&&p[0x17bc]==1&&!body->state->heat[0x10]&&
         !word(player->bytes+0x5fc);
-    const int ordinary_punch = room_unarmed_punch(enemy, p, effect);
+    const int ordinary_punch = room_unarmed_punch(enemy,p,effect)||registered_em00_square_owner(enemy,p,effect);
     const int side_em0f=dependency==0x20f&&r101_side_arena_punch(enemy,p,effect);
     const int em27_punch = original_em27_punch(enemy, p, effect);
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle)&&r103_boss_player_strike_target(enemy,p);
@@ -2466,11 +2479,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* Original20A4CC tests SEQ100, then awards Heat and doubles ordinary
          * Give power. The registered21FD50 row138 is the same caller branch. */
         const int card_combo=effect==7&&registered_card_combo_take(enemy,p);
-        const int verified_motion = card_combo || east_square_windup || r102_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int canonical_square=registered_em00_square_owner(enemy,p,effect);
+        const int verified_motion = card_combo || canonical_square || east_square_windup || r102_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
-        if ((!verified_motion&&(!r104_punch||r104_recovery||r104_braced)) || p[0x2f4] || p[0x2f7] || !rank)
+        if ((!verified_motion&&(!r104_punch||r104_recovery||r104_braced)) || (!canonical_square&&(p[0x2f4]||p[0x2f7])) || !rank)
             return guarded_damage_stop(frontier, 0x20a4e8, "amplified_motion", __func__,
                 __LINE__, call, &enemy->entry, body, source, player, rank);
         /* 20A4CC adds a separate Heat gain before switching on the hit kind. */
@@ -3332,7 +3346,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,effect)) && !r101_side_arena_punch(enemy,p,effect) &&
          !(triangle && (registered_amplified||r200_em02_triangle_recoil(enemy,p)||r100_amplified_triangle_receiver(enemy,p) ||
         r104_amplified_triangle_fall(enemy,p) || r103_first_wave_em00(enemy) || r103_arena_em0a(enemy,p) || r103_boss_player_strike_target(enemy,p))) &&
-         !r102_close_em00_punch(enemy, p, effect) && !r102_stamp2_punch(enemy, p, effect)))
+         !registered_em00_amplified_post(enemy,p,effect) && !r102_close_em00_punch(enemy, p, effect) && !r102_stamp2_punch(enemy, p, effect)))
         return stop(frontier, 0x208f34);
     unsigned increment = 10;
     if (body_collateral || ceramic || triangle || effect == 0x52 || grenade || heat_contact || shockwave || back_circle || om307) {
@@ -3446,7 +3460,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const int amplified_triangle = enemy&&call->effect==0x12&&r100_amplified_triangle_receiver(enemy,p);
     const int armored_devil=devil&&amplified&&call->effect==0x2e&&!manager_active;
     if(amplified&&!armored_devil&&(!enemy||manager_active||
-        (!amplified_triangle && !r102_close_em00_punch(enemy, p, half(body->bytes + 0x46)))))
+        (!amplified_triangle && !registered_em00_amplified_post(enemy,p,half(body->bytes+0x46)) && !r102_close_em00_punch(enemy, p, half(body->bytes + 0x46)))))
         return stop(frontier, 0x271cf8);
     const int skip_critical=amplified&&((word((const uint8_t *)entry->b.work+0x590)&0x800u)||
                                       (word(p+0x16d4)&0x8000u));
@@ -3788,7 +3802,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
      * The authenticated positive-manager contacts above use CORE0:C,
      * independently of amplified/critical fields and292F08 byte538. */
     if (amplified && !manager_active &&
-        (!amplified_scenery && !amplified_triangle && !boss_square && !r104_punch && !back_circle && !r101_key_carrier_punch(enemy,p,take_effect) &&
+        (!registered_em00_amplified_post(enemy,p,take_effect) && !amplified_scenery && !amplified_triangle && !boss_square && !r104_punch && !back_circle && !r101_key_carrier_punch(enemy,p,take_effect) &&
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,take_effect)) &&
          !r101_side_arena_punch(enemy,p,take_effect) && !r102_close_em00_punch(enemy, p, half(body->bytes + 0x46)) &&
          !r102_stamp2_punch(enemy, p, half(body->bytes + 0x46)))){

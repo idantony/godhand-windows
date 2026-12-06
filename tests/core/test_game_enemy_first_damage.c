@@ -5130,17 +5130,17 @@ static int check_registered_em00_square_owner(gh_enemy_actor *enemy,gh_game_titl
  memcpy(saved,e,enemy->entry.object.view.size);memcpy(saved_player,p,player->view.size);
  uint8_t hit[0x64],heat[sizeof(init->heat)];memcpy(hit,body->bytes,sizeof(hit));memcpy(heat,init->heat,sizeof(heat));
  const uint32_t power=word(hit+0x4c);CHECK(power==3||power==4||power==6);
- for(unsigned placement=0;placement<2;++placement)for(unsigned test=0;test<9;++test){
+ for(unsigned amplified=0;amplified<3;++amplified)for(unsigned placement=0;placement<2;++placement)for(unsigned test=0;test<9;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   enemy->motion.motion=saved_motion;
   for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
   memcpy(body->bytes,hit,sizeof(hit));memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
   enemy->entry.request=request;enemy->entry.b.work->room=placement?0x107:0x105;model->native_identity=identity;
   enemy->entry.request.appearance=e[0x1650]=5;memcpy(e+0x16c4,&(uint32_t){test==8?6:1},4);
-  memcpy(e+0x2f4,&(uint32_t){0x00011500},4);memcpy(e+0x54a,&(uint16_t){74},2);
+  memcpy(e+0x2f4,&(uint32_t){amplified==2?0x03021400:amplified?0x00014b00:0x00011500},4);memcpy(e+0x54a,&(uint16_t){74},2);
   memset(e+0x54c,0,4);memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
   memcpy(e+0x16d0,&(uint32_t){0x24200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
-  memcpy(e+0x3ac,&(uint16_t){0x40},2);memset(e+0x17ca,0,2);memset(e+0x16e8,0,8);
+  memcpy(e+0x3ac,&(uint16_t){amplified==2?0x900:amplified?0x100:0x40},2);memset(e+0x17ca,0,2);memset(e+0x16e8,0,8);
   e[0x17b9]=e[0x17ba]=e[0x17bb]=e[0x17bc]=e[0x17bd]=1;e[0x17bf]=2;e[0x17c1]=0;
   memcpy(e+0x760,&(uint32_t){1026217984u},4);memcpy(p+0x2f4,&(uint32_t){0xb00},4);memcpy(p+0x5e8,&(uint32_t){10},4);memset(p+0x5fc,0,4);
   if(test==1)model->native_identity=NULL;if(test==2)enemy->entry.request.dependency_kind=0x201;
@@ -5150,13 +5150,20 @@ static int check_registered_em00_square_owner(gh_enemy_actor *enemy,gh_game_titl
   gh_game_mt_seed_0030f2b0(&init->random,123);gh_game_mt expected=init->random;
   gh_enemy202_hit_call call={0};uint32_t pc=0;const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
   if(test&&test!=8){CHECK(status&&(pc==0x20a178||pc==0x20bd94)&&!call.phase&&death_half(e+0x54a)==74&&!memcmp(&expected,&init->random,sizeof(expected)));continue;}
-  uint32_t discarded;CHECK(!gh_game_mt_next_0030f348(&expected,&discarded)&&!gh_game_mt_next_0030f348(&expected,&discarded));
+  uint32_t discarded;CHECK(!gh_game_mt_next_0030f348(&expected,&discarded));if(!amplified)CHECK(!gh_game_mt_next_0030f348(&expected,&discarded));
+  const unsigned damage=power*(amplified?2:1);
   if(status)fprintf(stderr,"registered EM00 square power%u test%u status%d pc%08X phase%u\n",power,test,status,pc,call.phase);
-  CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(e+0x2f4)==1&&death_half(e+0x54a)==74-power&&!memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(e+0x2f4)==(amplified?0x101u:1u)&&death_half(e+0x54a)==74-damage&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(amplified){
+   const uint32_t reaction=word(e+0x2f4);memcpy(e+0x2f4,&(uint32_t){amplified==2?2u:0x00014b00u},4);
+   const uint32_t stun=word(e+0x5b4);CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(e+0x5b4)==stun+30&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy(e+0x2f4,&reaction,4);
+  }
   uint8_t after_heat[sizeof(init->heat)];memcpy(after_heat,init->heat,sizeof(after_heat));
-  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&death_half(e+0x54a)==74-power&&
+  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&death_half(e+0x54a)==74-damage&&
     !memcmp(&expected,&init->random,sizeof(expected))&&!memcmp(after_heat,init->heat,sizeof(after_heat)));
-  if(!placement&&!test){
+  if(!amplified&&!placement&&!test){
    em03_reaction_pause pause={model,&enemy->entry.object.view,0};
    enemy->motion.motion.b.sound=pause_em03_reaction;enemy->motion.motion.b.sound_context=&pause;
    gh_enemy202_move move={.stage=8,.damage=call};CHECK(!gh_enemy202_move_bind_navigation(&move,navigation)&&!gh_enemy202_move_bind_opacity(&move,opacity));

@@ -194,3 +194,31 @@ cap with frontier0 and18850 packet frames. All14766 shared Move samples through
 15400 match the preceding scenery-counter run; Gene remains defeated. This proves
 the original death continuation, not a completed exit route. Both enemy-entry
 and player-frame focused checks pass on the same frozen source.
+
+
+The legal third/fourth evade controller variant preserves Gene10HP and reaches a
+new default-owner Square Take at tick17567: stamp10/dep200/app5/home1, published
+Give7/power6/CORE0:0A/flags3, receiverSEQ900 andHP49. All registered model,
+resource, retained ledger and hit-body owners agree. The original20A4CC..A578
+reads SEQ100 for extra Heat and power doubling; it does not qualify that work by
+receiver attack pose. The canonical Take owner now remains valid independently
+of SEQ and pose. Ordinary post-Take services keep their existing ordinary SEQ
+scope, instead of accidentally admitting unrelated4/8/20 suffixes.
+
+The source-proven shared D140 early return and dependency-selected01/01 branch
+are reused unchanged. Real PL00 producer fixtures cover powers3/4/6, SEQ100/900,
+varied rooms/placements and incoming poses; they expect doubled damage, one
+CAC8 selector1 draw and no D140 draw. Invalid native owner, dependency, payload,
+flags or source type still reject. The retained amplified post owner requires
+the same published doubled power, independently of later pose or fatal state. Actual208BE0 selects10stun
+for Give7, thenSEQ100 triples it to30 before28ED28's existing addition/clamp.
+Actual271810 uses its existing amplified critical/effect arm without a room,
+stamp or current-pose selector. The existing native services perform these
+operations; no new gameplay algorithm, HP assignment or drop was added.
+
+The frozen583b7f5 replay passes the full amplified Take/stun/impact/01-01
+continuation and reaches19000/frontier0/18850 packet frames. All15068 shared
+Move samples through15702 match. Stamp10 ends34HP andstamp11 ends27HP. Gene
+keeps10HP until17693, falls to1 there and0 at17763. Eight enemies remain alive;
+the two gates remain closed. This is a source-frontier recovery and legal
+controller improvement, not evidence of a completed room.
