@@ -170,6 +170,15 @@ and seek-start motion calls does not mean both use the seek initialization.
 Decode raw ABI flags at their actual wrapper before translating their meaning
 to a C parameter; a zero machine argument can select a true release operation.
 
+Keep an authored sound record distinct from its normalized request. Original
+surface or bank selection can change the program before platform submission.
+Authenticate both the real SEQ producer and the captured normalization input;
+do not remap a queued request from a later actor floor or action. A failed
+claimed sequence must not fall back to an independently allowed direct cue.
+When extending a descriptor flag lane, inspect the original bit tests and
+separate spatial behavior from channel-priority semantics. Preserve the prior
+direct-call domain unless its original caller and parameters are also verified.
+
 For platform save tests, use an isolated profile and verify the old bytes
 between write and explicit close. Check abort, failed replacement, and retry,
 including original file tails and the separate visibility marker for a save

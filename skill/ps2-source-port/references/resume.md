@@ -1,6 +1,6 @@
 # God Hand Windows source port
 
-## Resume work, 2026-12-07
+## Resume work — current checkpoint
 
 Continue the independent native Windows source port of original behavior and
 assets. This is not an emulator package or a gameplay remake. No current
@@ -18,12 +18,14 @@ Keep original game data, binaries and decompiler output private.
 
 ## Public and current local checkpoints
 
-Previous public main before the98e node is495fcb590bde69fbd1112bed7f63bdebed23dc92,
-pushed and remote verified. Private acceptance/publication/history audit and post-push
+Public main is c320866350a1be981fc5bb9519000331f029be3e, pushed and remote
+verified. Its compiled acceptance source is98e7288, not the newer local work.
+The previous public main was495fcb590bde69fbd1112bed7f63bdebed23dc92.
+Private acceptance/publication/history audit and post-push
 review are in `E:/godhand_windows/.work/verification/original-c-final-dec07/`.
 It includes full33db original-C/deferred/Retry validation below. The newer
 `upper-recovery-integrated-dec07/publication.json` records the98e node's actual
-remote tip once published; read that receipt rather than guessing a self hash.
+publication. Its private post-push review is milestone-review-private.json.
 Earlier24a3502
 and its9c/b36/C2/2714 evidence retain their own revisions.
 
@@ -135,27 +137,56 @@ passes normalRetry and stops8059: PL00 Give07/3 hits MD0 stamp0B6900variant1.
 
 ## Active parallel ownership
 
-- ordinary_lifecycle: typedMD2 death25E600/25E790/25ED00 leaves, not25FE30.
-  Actual factory+published Square HP1->0 currently stops earlier20A7E0; distinguish
-  that synthetic initial pose from live carrier readiness. Separate dispatcher
-  death fixtures must set dispatch_pc as well as pending_ai_pc. No live kill claim.
-- r100_zero_hp: R101 carrier/arg1D escape. Three existing consumers need typed
-  MD0 ownership: game_services, player_frame and EMS existing escape lease.
-  Candidate passes18801 toplayer0039/538+53C; next18802 enemy1D01 stops24C0F0.
-  A first candidate falsely rejected earlier runtime227 at13770; failed artifacts
-  remain. Keep its canonicalMD0 guard scoped to actualruntime200. No new lender
-  lookup after retirement; existing independent resource-generation lease remains.
-- r101_keycard: deliveredf12388f2 typed ownMD2 flags2/start0 mirror backend,
-  5focus/480 real-resource controlled samples+21rejects and18740/751roster pass;
-  not yet integrated into98e. Next small QA-only single-tick context observer
-  and actualR1017 readiness, then sharedDamage if original evidence warrants it.
-- Dedicated chat: newEM0A-source R102 combat. Actual first registration8703/
-  Gene100; secondHP0 at9199 but not yet second registration, stopped25FE30.
-  Owns that post-death/220 resource-readiness branch. Keep old5/6 separately.
-- Root: originalCORE B2 finite spatial tuple in isolated
-  `.work/worktrees/core-b2-short-hold-98e` (base98e, no production change yet).
-  Actual descriptor mode2/h(+14 decimal)=10hex/curve3 is outside current20hex
-  tuple. Derive original spatial flag semantics before extending; don't whitelistB2.
+Local c8d1212 integrates MD2 mirror/death leaves, original Square lethal entry,
+retained MD0 escape and escaped-counter continuation plus single-tick QA context.
+`post-c320-runtime-dec07/source1` passes eight actual focused native tests and
+builds CPU SHA cd4dc1bf6caa479d605a6589e0361657bc0745ced5d46d7440caa105ce6e3bb5.
+Same EXE matches R10015001 Move, R10215959 raw/state, and R10118740 raw/state.
+R101 routes1 first stops4264 with real sound device-unready; the independent
+r101-paced2 uses original29.97Hz only4000..4318 and passes, including physical
+release at4263. Both records remain unchanged. actual-launch-identities.json
+binds the three passing actual launches; this is not a new full-suite result.
+
+- ordinary_lifecycle: delivered8880812/e65567d, integratede5009c6/c65ed69:
+  miss-component diagnostics plus ten reviewed standalone QA link recipes.
+  Root26+6 tool regressions pass. Controlled archive-only variation preserves
+  all392 object hashes, changes the archive, and yields10 old relinks versus10
+  authenticated reuse plus10 actual tests.31.125s versus16.678s is that bounded
+  experiment only; forced relink did not improve. Now reviewing a freeze/build
+  completion barrier after a real early-start orchestration failure.
+- r100_zero_hp: d07c3ff escaped-counter passes original18802 through24C0F0,
+  25BCC0 and14FB48, binds528/52C/C1. Current actual frontier is306528 CORE58:27
+  FX construction, before HIT50. Owns typed birth and retained creator lifetime
+  using existing EST/ESP algorithms. No room/stamp list or skipped effects.
+- r101_keycard: MD2 mirror/death/lethal changes are integrated, not evidence of
+  live carrier defeat. Owns dynamic2905D0/2022D0 factory and typed native parent
+  alias for kind220. Do not truncate a64-bit parent pointer into a guest word.
+  Original28EBF0 writes628; own220 resource/MD preconditions require verification.
+- Dedicated chat: corrected-source R102 first registration8703/Gene100; second
+  HP0 at9199 or alternate9240, same handle418/stamp0B, slot3 resource220.
+  Requests flags0/02000000 use each actual frame's parentX/Z. No child observed
+  yet. Owns25FE30 resource selection, random and return branches, not the factory.
+  Handoff: r102-ready-owners-c320866-dec07/FACTORY-ASSIGNMENT.md. Old5/6 separate.
+- Root: `.work/worktrees/core-b2-short-hold-98e` source3438a66/source5 now passes
+  four actual audio/SEQ checks. Original3751B8 tests spatial flag bit0;10 and20
+  both use curves, while37CF00 preserves20's distinct priority replacement rule.
+  Actual18849 is authored COREAE mapped through floor6 toB2, not literal B2.
+  The new10 lane requires genuine SEQ, checks captured mapping, preserves prior
+  direct-call rejection and all owner/resource/descriptor/sample retry checks.
+  MD0/MD1 actualrow518/frame68 proves PCM/SDKpitch with six positive cases and
+  fifteen rejected domains per owner. CPU/source/actual-launch identities pass.
+  replay3 matches18848 raw/state, preserves exact original18849 controls, then
+  uses explicit neutral18850..19000. Tick19000 completes/frontier0/Gene1/key1;
+  the old18849 partial frontier is passed, not a second card or audible proof.
+  Actual27wait/91movie/card3/cleanup pass; CPU remains muted. Its source5 CPU
+  SHA22c666fafac21764e96f5bc7d3a6ef08f300f9dbdfce3b94d3f73399c4f470ba.
+
+Single-tick `--observe-enemies T T` adds pure QA_ENEMY_CONTEXT; multiple-tick
+default remains unchanged. Require17D0 bytes before reading final17CC word and
+read SEQ3AC as16-bit. Actual carrier7/handle877 isMD2/app1/req08000000/home0,
+HP148/state0100/mode1/drop560=3E3/behavior04008600. This is live readiness,
+not the controlled lethal fixture. Original drop assignments are actors7 and9;
+third card is independent arena completion. A second pickup is not a full exit.
 
 Use separate worktrees and narrow reviewed commits. Do not replace entire
 shared source files. After a worker delivery, assign its next independent
