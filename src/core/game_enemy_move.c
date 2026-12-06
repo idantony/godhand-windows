@@ -7121,10 +7121,12 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
         ((stamp==0x0b&&p[0x1650]==5)||(stamp==0x10&&!p[0x1650]));
     const int west_counter=r100_at2_enemy(work,p)||r100_at3_enemy(work,p)||
         ((dependency==0x202||dependency==0x203)&&r100_at2_formation(work,p));
-    const int arena_em27=r101_arena_em27(work,p);
-    const int r101=work->room==0x101&&p[0x1650]==6&&
+    const int card_counter=half(p+0x2f4)==0x6900&&p[0x2f6]<=3&&p[0x2f7]<=1&&
+        gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,actor);
+    const int arena_em27=r101_arena_em27(work,p)||card_counter;
+    const int r101=card_counter||(work->room==0x101&&p[0x1650]==6&&
         ((dependency==0x200&&(stamp==0x16||stamp==0x18))||
-         (dependency==0x202&&stamp==0x27)||(dependency==0x203&&stamp==0x20)||arena_em27);
+         (dependency==0x202&&stamp==0x27)||(dependency==0x203&&stamp==0x20)||arena_em27));
     const int em0a=r102_gate_em0a(work,p)||(half(p+0x2f4)==0x6900&&p[0x2f7]==1&&
         gh_actor_motion_registered_em0a_resource(&motion->b));
     const int em03=r102_em03_stamp8(work,p);
