@@ -15904,6 +15904,16 @@ static int registered_em00_shockwave_recoil(const gh_enemy202_move *s,const uint
     return gh_actor_motion_bound_em00_recoil(motion);
 }
 
+/* 24C2E8 selector 3 shares the EM00 direction/impact entry with Give27.
+ * Verify the live Take before its publication is cleared on the next tick. */
+static int registered_charge_recoil_entry(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.entry->object.view.bytes==p&&
+        s->runtime.motion==&s->enemy->motion.motion&&word(p+0x2f4)==0x00000301u&&
+        positive_hp(p)&&word(p+0x17b4)==20&&s->damage.effect==0x2f&&
+        gh_enemy_r102_charge_body_take(s->enemy);
+}
+
 static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_move *s,uint8_t *p)
 {
     enum { START=6, SCREEN_EFFECT, IMPACT, CORE_SWING, CORE_RECOIL,
@@ -15933,7 +15943,8 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         const gh_title_player_view *source=NULL;
         if(!body->bytes||body->size<0x50||
            (half(body->bytes+0x46)!=0x0f&&
-            !(half(body->bytes+0x46)==0x27&&s->damage.effect==0x27))||
+            !(half(body->bytes+0x46)==0x27&&s->damage.effect==0x27)&&
+            !registered_charge_recoil_entry(s,p))||
            gh_hitarea_object_last_hit_actor(body,&source)||!source||!source->bytes)
             return stop(s,0x24f788,GH_ACTOR_MOTION_UNSUPPORTED);
         float direction[3],yaw;
@@ -16620,7 +16631,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int stamp8_square=r100_stamp8_square_front(s,p);
         if(!(((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
              p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_default_standing_reaction(s,p)||registered_r102_em0a_knockdown(s,p)||registered_default_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
-            registered_r100_em0a_wall_motion(s,p)||r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
+            registered_charge_recoil_entry(s,p)||registered_r100_em0a_wall_motion(s,p)||r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
               r102_east_em27(work,p)||r102_area11_em02(work,p))&&p[0x2f5]==0)||
             (r102_em00&&half(p+0x640)==0x10&&!p[0x1650]&&p[0x2f5]==1&&

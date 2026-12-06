@@ -954,6 +954,11 @@ int gh_enemy_r102_body_collateral_take(const gh_enemy_actor *enemy)
     return registered_r102_body_take(enemy,0x2e);
 }
 
+int gh_enemy_r102_charge_body_take(const gh_enemy_actor *enemy)
+{
+    return registered_r102_body_take(enemy,0x2f);
+}
+
 static int r100_counter_collateral(const gh_enemy_actor *enemy,const uint8_t *actor,
     const gh_title_player_view *source, uint32_t power)
 {
