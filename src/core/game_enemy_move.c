@@ -14959,7 +14959,9 @@ static gh_actor_motion_status advance_em00_escape_counter_0025bcc0(gh_enemy202_m
     uint32_t pc=0;
     const int opening=work->room==0x100&&word(p+0x564)==0x200&&half(p+0x640)==20;
     const int west=r100_west_short_grab(work,p)&&p[0x2f7]==1&&p[0x2f6]<=1;
-    if((!opening&&!west&&!r103_arena_em00(&enemy->entry)&&!r102_grab_escape_counter(work,p)&&
+    const int card=p[0x2f7]==1&&p[0x2f6]<=1&&
+        gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,actor);
+    if((!opening&&!west&&!card&&!r103_arena_em00(&enemy->entry)&&!r102_grab_escape_counter(work,p)&&
         !(r101_arena_em27(work,p)&&p[0x2f7]==1))||
        !s->player||!s->player->bytes||s->player->size<0x55c)
         return stop(s,0x25bcc0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -16477,7 +16479,9 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             ((arena||arena_em03)&&p[0x2f5]==1)||((arena||arena_em03)&&p[0x2f5]==7)||
             ((stamp20||arena)&&(p[0x2f5]==0x1d||p[0x2f5]==0xd))||
             (p[0x2f5]==0x1d&&((r100_west_short_grab(work,p)&&p[0x2f7]==1&&p[0x2f6]<=1)||r102_grab_escape_counter(work,p)||
-             (r101_arena_em27(work,p)&&p[0x2f7]==1)))||
+             (r101_arena_em27(work,p)&&p[0x2f7]==1)||
+             (p[0x2f7]==1&&p[0x2f6]<=1&&gh_effect_registered_r101_em27_short_owner(
+                 &entry->initialize.model.model,&entry->object.view))))||
             (p[0x2f5]==0xd&&((r101_arena_em27(work,p)&&p[0x2f6]<=1&&!p[0x2f7])||
              r102_em00_stamp11(work,p)||
              r102_em00_stamp7_grab(work,p)||

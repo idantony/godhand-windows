@@ -1601,6 +1601,8 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
   const int wave4_counter=v->model->work&&v->model->work->room==0x101&&
       v->model->root.size>0x1650&&dependency==0x227&&actor[0x1650]==6&&
       (side_stamp==30||side_stamp==38)&&state==0x1d01&&actor[0x2f6]==1&&actor[0x2f7]==1;
+  const int card_counter=state==0x1d01&&actor[0x2f6]==1&&actor[0x2f7]==1&&
+      gh_effect_registered_r101_em27_short_owner(v->model,root);
   const int west_counter=r100_stamp31_counter_voice_actor(v);
   const uint8_t *gate_actor=r102_voice_actor(v);
   const unsigned west_stamp=h(actor+0x640);
@@ -1612,13 +1614,13 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
      (west_formation||west_wave)&&
      (state==0x0701||state==0x0102)&&phase==1&&!h(actor+0x54a)&&v->part_index==-1;
   /* The original 25E790 and 25BCC0 motion SEQs play CORE B4. */
-  if(!ema2_step&&!west_death&&!paired_death&&!recoil_step&&!r200_landing&&!side&&!blast_floor&&!em0f_grab_end&&!wave4_death&&!wave4_counter&&!west_counter&&(!gate_actor||dependency!=0x200||gate_actor[0x2f6]!=1))return 0;
+  if(!ema2_step&&!west_death&&!paired_death&&!recoil_step&&!r200_landing&&!side&&!blast_floor&&!em0f_grab_end&&!wave4_death&&!wave4_counter&&!card_counter&&!west_counter&&(!gate_actor||dependency!=0x200||gate_actor[0x2f6]!=1))return 0;
   const unsigned stamp=gate_actor?h(gate_actor+0x640):0,state=gate_actor?h(gate_actor+0x2f4):0;
   const int fallen=gate_actor&&state==2&&!h(gate_actor+0x54a)&&
       ((stamp==0x10&&!gate_actor[0x1650])||(stamp==11&&gate_actor[0x1650]==5));
   const int west=gate_actor&&stamp==7&&v->model->root.size>=0x16c8&&!gate_actor[0x1650]&&w(gate_actor+0x16c4)==2;
   const int counter=gate_actor&&((stamp==11&&gate_actor[0x1650]==5)||west)&&state==0x1d01&&gate_actor[0x2f7]==1;
-  return (fallen||counter||paired_death||west_death||ema2_step||recoil_step||r200_landing||side||blast_floor||em0f_grab_end||wave4_death||wave4_counter||west_counter)&&v->part_index==-1&&
+  return (fallen||counter||paired_death||west_death||ema2_step||recoil_step||r200_landing||side||blast_floor||em0f_grab_end||wave4_death||wave4_counter||card_counter||west_counter)&&v->part_index==-1&&
     w(p)==0x00b40000u&&w(p+4)==0x0420006cu&&w(p+8)==0x25au&&w(p+12)==0x00200000u&&
     w(p+16)==0x00640064u&&w(p+20)==0x005a0040u&&w(p+24)==0x0080ff80u&&
     w(p+28)==0x00010000u&&w(p+32)==0x00060005u&&w(p+36)==0x301u&&
@@ -2861,7 +2863,9 @@ static int em00_counter_voice_model(const struct voice *v)
  const int wave4=model->work->room==0x101&&model->root.size>0x1650&&
     h(actor+0x2fe)==0x202&&w(actor+0x564)==0x227&&actor[0x1650]==6&&
     (stamp==0x1e||stamp==0x26)&&actor[0x2f6]==1&&actor[0x2f7]==1;
- return (ordinary||wave4||r103_em00_voice_actor(v))&&h(actor+0x2f4)==0x1d01;
+ const int card=actor[0x2f6]==1&&actor[0x2f7]==1&&
+    gh_effect_registered_r101_em27_short_owner(model,&model->root);
+ return (ordinary||wave4||card||r103_em00_voice_actor(v))&&h(actor+0x2f4)==0x1d01;
 }
 
 static int paired_grab_player_voice_model(const struct voice *v)
