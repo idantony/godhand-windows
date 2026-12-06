@@ -4320,6 +4320,7 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  };
  static const sequence_clip roulette={4,16,2,2,48,115,0,253952,225044,0x0901bb80,0x02007171};
  static const sequence_clip counter={7,20,2,2,49,112,1,253952,225044,0x05015dc0,0x02007171};
+ static const sequence_clip devil_spawn={5,0,0,2,49,114,0,80734,71689,0x09015dc0,0x02007f7f};
  static const sequence_clip r200_catapult={0x32,0,0,2,49,100,1,218578,194212,0x0901bb80,0x02007f7f};
  static const sequence_clip r105_gate={0x32,2,1,1,48,100,1,38992,69209,0x0501bb80,0x02005a71};
  static const sequence_clip critical={1,26,3,2,49,114,1,146902,130514,0x09015dc0,0x0200717f};
@@ -4352,6 +4353,7 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(!bank&&program==1&&!strcmp(archive,"se/core.afs"))return &critical;
  if(!bank&&program==4&&!strcmp(archive,"se/core.afs"))return &roulette;
  if(!bank&&program==7&&!strcmp(archive,"se/core.afs"))return &counter;
+ if(!bank&&program==5&&!strcmp(archive,"se/core.afs"))return &devil_spawn;
  if(bank!=2)return NULL;
  if(!strcmp(archive,"se/r103.afs")){
   for(unsigned i=0;i<sizeof(r103_arena)/sizeof(r103_arena[0]);++i)
@@ -4417,7 +4419,7 @@ static gh_voice_status sequence_prepare(gh_se_voice_engine *s,struct voice *v)
  if(afd.size!=32||h(source)!=clip->row||h(source+2)!=clip->member||
     w(source+4)!=(roulette?0x00020000u:0u)||
     w(source+8)!=clip->format||w(source+12)!=clip->level||
-    w(source+16)!=(!v->info.bank&&clip->channels==2&&v->info.program!=4&&clip->program!=0x2e?1u:0u)||w(source+20)||w(source+24)||w(source+28)||
+    w(source+16)!=(!v->info.bank&&clip->channels==2&&v->info.program!=4&&v->info.program!=5&&clip->program!=0x2e?1u:0u)||w(source+20)||w(source+24)||w(source+28)||
     bytes!=clip->bytes)
   return unsupported(s,0x373298);
 
@@ -4434,7 +4436,8 @@ static gh_voice_status sequence_prepare(gh_se_voice_engine *s,struct voice *v)
  gh_adx_error error=gh_adx_open(encoded,(size_t)bytes,&config->key,&decoder);
  if(!error)error=gh_adx_inspect(decoder,&info);
  const int looped_core=v->info.bank==0&&(v->info.program==4||v->info.program==7);
- if(error||info.channels!=clip->channels||info.sample_rate!=48000||info.sample_count!=clip->frames||
+ const uint32_t source_rate=!v->info.bank&&v->info.program==5?24000u:48000u;
+ if(error||info.channels!=clip->channels||info.sample_rate!=source_rate||info.sample_count!=clip->frames||
     (looped_core?(!info.loop_enabled||info.loop_start!=8448||info.loop_end!=222256||
               info.data_offset!=736):info.loop_enabled)){
   gh_adx_close(decoder);
@@ -5284,7 +5287,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const sequence_clip *clip=NULL;
  if(v->setup_stage==5){
   clip=r103_dialogue_clip(s,v);
-  if(!clip&&(core_grab_sequence(v)||core_critical_sequence(v)||core_r102_sword_sequence(v)||core_roulette_sequence(v)||core_heavy_recoil_sequence(s,v)))
+  if(!clip&&(r100_devil_spawn_cue(v,v->descriptor)||core_grab_sequence(v)||core_critical_sequence(v)||core_r102_sword_sequence(v)||core_roulette_sequence(v)||core_heavy_recoil_sequence(s,v)))
    clip=find_sequence_clip("se/core.afs",v->info.bank,v->info.program);
  }
  if(clip){
@@ -5294,7 +5297,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   v->external_channels=clip->channels;
   v->combat_profile=1;
   v->info.sample_slot=clip->row;
-  v->info.rate=48000;
+  /* The AFD +8 field configures reload timing. ADX playback uses its header rate. */
+  v->info.rate=!v->info.bank&&v->info.program==5?24000u:48000u;
   v->info.pitch_q12=4096;
   v->info.pending=1;
   v->info.stop_current=0x7f00;
@@ -6082,8 +6086,8 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
    gh_voice_status error=v->pcm.loop_frames&&!v->external_channels?
       gh_audio_output_play_q12(s->output,&v->pcm,v->info.pitch_q12,left_gain,right_gain,&v->info.native_voice):
       v->external_channels==2?
-      gh_audio_output_play_stereo(s->output,&v->pcm,48000,left_gain,right_gain,&v->info.native_voice):
-      gh_audio_output_play(s->output,&v->pcm,48000,left_gain,right_gain,&v->info.native_voice);
+      gh_audio_output_play_stereo(s->output,&v->pcm,v->info.rate,left_gain,right_gain,&v->info.native_voice):
+      gh_audio_output_play(s->output,&v->pcm,v->external_channels?v->info.rate:48000,left_gain,right_gain,&v->info.native_voice);
    if(error){s->frontier=0x374df8;return error;}
    qa_object_voice_decision(v,"queued",channel,-1);
    gh_audio_pcm_release(&v->pcm);v->submitted_pitch=v->info.pitch_q12;v->info.pending=0;v->info.channel=(uint8_t)channel;s->channels[channel]=i;

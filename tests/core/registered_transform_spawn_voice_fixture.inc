@@ -5,6 +5,7 @@
 #include "transform_factory_fixture.h"
 #undef load
 typedef struct {
+ gh_disc *disc;
  gh_audio_registry *registry;
  const gh_actor_attached_sound_bindings *bindings;
  uint32_t construction_flags,playback_flags;
@@ -22,6 +23,12 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
  C(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
    !gh_se_voice_create(fixture->registry,(gh_audio_output *)&transport,&mix,&voices));
  gh_actor_attached_sound_bindings binding=*fixture->bindings;binding.voices=voices;
+ const size_t elf_size=(size_t)gh_disc_boot_elf_size(fixture->disc);
+ uint8_t *elf=malloc(elf_size);C(elf&&
+   !gh_disc_read_boot_elf(fixture->disc,0,elf,elf_size)&&
+   !gh_se_voice_bind_external_adx(voices,fixture->disc,binding.control,elf,elf_size));
+ const uint64_t adx_hash=core_sequence_hash_at_rate(fixture->registry,fixture->disc,
+   elf,elf_size,0,0,71689,24000);
  gh_game_scene_tables geometry={0};
  const gh_game_mt random=*binding.random,entry_random=entry->b.init->random;
  const gh_object_view resource=entry->resource;
@@ -33,6 +40,9 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
    word(sample.data)==0x40b70&&word(sample.data+4)==18000&&
    word(sample.data+8)==0x5fc080ff&&!word(sample.data+12));
  uint8_t *descriptor=(uint8_t *)programs.data+word(programs.data+4)+5*48;
+ gh_sound_span adx_record;uint64_t adx_offset,adx_bytes;
+ C(!gh_audio_external_sample(fixture->registry,0,0,&adx_record,&adx_offset,&adx_bytes)&&
+   adx_record.size==32&&adx_bytes==80734);
  uint8_t saved_descriptor[48],saved_sample[16];
  memcpy(saved_descriptor,descriptor,48);memcpy(saved_sample,sample.data,16);
  uint8_t *actor=model->root.bytes,*saved_actor=malloc(model->root.size);C(saved_actor);
@@ -49,7 +59,7 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
  memcpy(control->listener_matrix_d0,transform,sizeof(transform));
  memcpy(control->listener_position_c0,listener,sizeof(listener));control->listener_mode110=1;
  unsigned accepted=0,rejected=0;
- for(unsigned trial=0;trial<23;++trial){
+ for(unsigned trial=0;trial<24;++trial){
   memcpy(actor,saved_actor,model->root.size);entry->resource=resource;
   model->script=script;model->native_identity=model;model->enemy_entry=entry;
   entry->published=1;entry->transform_owner=transform_owner;parent->published=1;
@@ -62,7 +72,9 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
     !gh_actor_attached_sound_bind_scene_tables(&source,&geometry));
   gh_motion_sound_request request={.model=model,.actor=&entry->object.view,.bank=0,.program=5};
   gh_actor_motion claimed={0};
-  if(trial==1||trial==17)memcpy((uint8_t *)sample.data,&(uint32_t){0x40b80},4);
+  /* The original flag8 path consumes AFD0, not this SPU placeholder. */
+  if(trial==1)memcpy((uint8_t *)sample.data,&(uint32_t){0x40b80},4);
+  if(trial==17)descriptor[16]^=1;
   if(trial==6)model->native_identity=NULL;
   if(trial==7)model->script.bytes++;
   if(trial==8)entry->resource.source.generation++;
@@ -86,9 +98,9 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
   }
   uint32_t handle=0,pc=0;const unsigned before=submissions;
   gh_actor_motion_status result=gh_actor_attached_sound_motion(&source,&request,&handle,&pc);
-  if(trial==1||trial==17){
+  if(trial==17){
    C(result&&!handle&&pc&&submissions==before&&model->sound_borrowers==1);
-   memcpy((uint8_t *)sample.data,saved_sample,16);
+   memcpy(descriptor,saved_descriptor,48);
    if(trial==17){
     model->enemy_entry=NULL;entry->b.work->room=0x100;
     memcpy(actor+0x1644,&(uint32_t){0x00400000},4);actor[0x1651]=0xff;
@@ -97,14 +109,20 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
    }
    result=gh_actor_attached_sound_motion(&source,&request,&handle,&pc);
   }
-  if((trial>=6&&trial<=16)||trial>=19){
+  if((trial>=6&&trial<=16&&trial!=12)||(trial>=19&&trial<=22)){
    if(!result||handle)fprintf(stderr,"TRANSFORM_CORE5 negative%u status%u pc%X handle%u\n",trial,result,pc,handle);
    C(result&&!handle&&pc&&submissions==before);++rejected;
   }else{
    if(result)fprintf(stderr,"TRANSFORM_CORE5 positive%u status%u pc%X\n",trial,result,pc);
    C(!result&&handle&&!pc);gh_se_voice_info info;
    C(!gh_se_voice_query(voices,handle,&info)&&info.pending&&!info.native_voice&&
-     !info.bank&&info.program==5&&!info.sample_slot&&info.rate==18000&&info.frames==51894);
+     !info.bank&&info.program==5&&!info.sample_slot&&info.rate==24000&&!info.frames);
+   if(trial==23){
+    ((uint8_t *)adx_record.data)[12]^=1;
+    C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&
+      gh_se_voice_frontier(voices)==0x373298&&submissions==before);
+    ((uint8_t *)adx_record.data)[12]^=1;
+   }
    if(trial==2){recorded_output_fail_once=1;
     C(gh_se_voice_update(voices)==GH_VOICE_PLATFORM&&submissions==before&&
       !gh_se_voice_query(voices,handle,&info)&&info.pending&&!info.native_voice);
@@ -117,7 +135,8 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
    if(trial==5)C(!gh_se_voice_detach_actor_002ce488(voices,model)&&!model->sound_borrowers);
    C(!gh_se_voice_update(voices)&&submissions==before+1&&
      !gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&
-     submitted[before].frames==51894&&submitted[before].hash);
+     submitted[before].channels==2&&submitted[before].rate==24000&&
+     submitted[before].frames==71689&&submitted[before].hash==adx_hash);
    C(!gh_se_voice_update(voices)&&submissions==before+1);++accepted;
   }
   model->native_identity=model;model->enemy_entry=entry;model->script=script;
@@ -132,6 +151,7 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
  memcpy(control->listener_matrix_d0,matrix,sizeof(matrix));
  memcpy(control->listener_position_c0,position,sizeof(position));control->listener_mode110=listener_mode;
  gh_se_voice_destroy(voices);
+ free(elf);
  memcpy((uint8_t *)entry->b.work+0x5e4,&fixture->construction_flags,4);
  printf("PASS own220 flags%08X direct CORE5: %u recorded PCM, %u owner/tuple/claimedSEQ rejects, sample/output retry, pending source check and actual detach; fullMT unchanged, not audible/live\n",entry->request.flags,accepted,rejected);
 }
@@ -140,7 +160,7 @@ static void verify_registered_transform_spawn_voice(gh_disc *disc,
  const gh_actor_attached_sound_bindings *bindings)
 {
  (void)&check_transform_factory;
- transform_spawn_voice_fixture fixture={.registry=registry,.bindings=bindings,
+ transform_spawn_voice_fixture fixture={.disc=disc,.registry=registry,.bindings=bindings,
    .playback_flags=word((uint8_t *)entry->work+0x5e4)};
  fixture.construction_flags=fixture.playback_flags|0x20000000u;
  memcpy((uint8_t *)entry->work+0x5e4,&fixture.construction_flags,4);

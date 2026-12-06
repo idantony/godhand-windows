@@ -22,7 +22,7 @@ static void store(void*p,float f){memcpy(p,&f,4);}
 static uint32_t word(const void *p){uint32_t value;memcpy(&value,p,4);return value;}
 /* GNU link wrapping records calls from unchanged production se_voice.
  * No implementation here initializes a device or claims samples played. */
-typedef struct {float left,right;size_t frames;int live;unsigned channels;uint64_t hash;} recorded_voice;
+typedef struct {float left,right;size_t frames;int live;unsigned channels;uint64_t hash;uint32_t rate;} recorded_voice;
 static recorded_voice submitted[512];
 static unsigned submissions,gain_updates,stops,pitch_updates,recorded_output_fail_once;
 static char command_order[256];
@@ -42,13 +42,14 @@ static uint64_t pcm_hash(const int16_t *pcm,size_t count)
 static gh_voice_status record_pcm(gh_audio_output *output,const gh_adpcm_pcm *pcm,
  uint32_t rate,float left,float right,uint32_t *handle,unsigned channels)
 {
- C(output==(gh_audio_output *)&transport&&pcm&&pcm->samples&&pcm->frames&&rate==48000);
+ C(output==(gh_audio_output *)&transport&&pcm&&pcm->samples&&pcm->frames&&
+   (rate==48000||rate==24000));
  C(submissions<sizeof(submitted)/sizeof(submitted[0])&&left>=0&&right>=0);
  if(recorded_output_fail_once){--recorded_output_fail_once;return GH_VOICE_PLATFORM;}
  size_t nonzero=0;
  for(size_t i=0;i<pcm->frames*channels;++i)nonzero+=pcm->samples[i]!=0;
  C(nonzero>0);
- submitted[submissions]=(recorded_voice){left,right,pcm->frames,1,channels,pcm_hash(pcm->samples,pcm->frames*channels)};
+ submitted[submissions]=(recorded_voice){left,right,pcm->frames,1,channels,pcm_hash(pcm->samples,pcm->frames*channels),rate};
  *handle=++submissions;
  return GH_VOICE_OK;
 }
@@ -114,8 +115,8 @@ static void check_program(gh_audio_registry *registry,int16_t bank,int16_t progr
 
 /* Select the original AFD row independently of the attached voice's clip
  * lookup, then compare the complete decoded stereo PCM at the transport. */
-static uint64_t core_sequence_hash(gh_audio_registry *registry,gh_disc *disc,
- const uint8_t *elf,size_t elf_size,unsigned row,unsigned member,uint32_t frames)
+static uint64_t core_sequence_hash_at_rate(gh_audio_registry *registry,gh_disc *disc,
+ const uint8_t *elf,size_t elf_size,unsigned row,unsigned member,uint32_t frames,uint32_t rate)
 {
  gh_sound_span afd;uint64_t offset,bytes;
  C(!gh_audio_external_sample(registry,0,(int16_t)row,&afd,&offset,&bytes)&&afd.size==32&&
@@ -124,11 +125,16 @@ static uint64_t core_sequence_hash(gh_audio_registry *registry,gh_disc *disc,
  uint8_t *encoded=malloc((size_t)bytes);C(encoded&&!gh_disc_read(disc,index,offset,encoded,(size_t)bytes));
  gh_adx_key key;gh_adx_decoder *decoder;gh_adx_info info;
  C(!gh_adx_key_from_elf(elf,elf_size,&key)&&!gh_adx_open(encoded,(size_t)bytes,&key,&decoder)&&
-   !gh_adx_inspect(decoder,&info)&&info.channels==2&&info.sample_rate==48000&&info.sample_count==frames);
+   !gh_adx_inspect(decoder,&info)&&info.channels==2&&info.sample_rate==rate&&info.sample_count==frames);
  int16_t *pcm=malloc((size_t)frames*2*sizeof(*pcm));size_t decoded;
  C(pcm&&!gh_adx_decode(decoder,pcm,frames,&decoded)&&decoded==frames);
  const uint64_t hash=pcm_hash(pcm,(size_t)frames*2);
  free(pcm);gh_adx_close(decoder);free(encoded);return hash;
+}
+static uint64_t core_sequence_hash(gh_audio_registry *registry,gh_disc *disc,
+ const uint8_t *elf,size_t elf_size,unsigned row,unsigned member,uint32_t frames)
+{
+ return core_sequence_hash_at_rate(registry,disc,elf,elf_size,row,member,frames,48000);
 }
 
 static void check_original_ses_row(gh_audio_registry *registry,const uint8_t *ses,
