@@ -810,6 +810,8 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  free(player_bytes);
 }
 
+#include "registered_md4_paired_fixture.inc"
+
 int main(int argc,char**argv){C(argc==2);
  gh_disc*disc;
  C(!gh_disc_open(argv[1],&disc));
@@ -907,6 +909,7 @@ int main(int argc,char**argv){C(argc==2);
  C(!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202&&live.model&&live.physical_row==physical);
  C(gh_enemy_entry_model_is_registered(live.model)&&word(actor->view.bytes+0x564)==0x227);
  stamp9_recovery_fixture(owner,init,&work,elf,elfBytes);
+ registered_md4_pair_fixture(disc,&owner,&room,init,&work,elf,elfBytes);
  uint8_t *player_bytes=calloc(1,GH_TITLE_PLAYER_BYTES);
  C(player_bytes);
  gh_game_title_player player={.view={.bytes=player_bytes,.size=GH_TITLE_PLAYER_BYTES,.alias_f0=player_bytes+0xb0}};

@@ -1412,15 +1412,23 @@ static void qa_r100_normal_grab_owner(gh_game_services *s,const gh_enemy_actor *
 
 /* Authored appearance-five EM03 reinforcement keeps its canonical lender
  * after original home-mode changes. Reuse the published EMS unarmed owner. */
-static int registered_em03_long_grab_attacker(const gh_game_services *s,const gh_enemy_actor *enemy)
+static int registered_default_long_grab_attacker(const gh_game_services *s,const gh_enemy_actor *enemy)
 {
- if(!enemy||s->b.work->room!=0x100)return 0;
+ if(!enemy)return 0;
  const gh_actor_model *model=gh_enemy_ems_unarmed_take_model(s->enemies,&enemy->entry.object.view);
  if(!model||model!=&enemy->entry.initialize.model.model||!gh_enemy_entry_model_is_default_counter(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
+ const gh_object_view *resource=&entry->resource;
+ gh_bundle_entry md;
+ const int canonical_md4=entry->request.dependency_kind==0x202&&
+    resource->bytes&&resource->file_extent_known&&resource->file_extent>=0x818&&
+    resource->file_extent<=resource->size&&entry->initialize.model.occurrence==4&&
+    !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",4,&md)&&
+    md.bytes==model->script.bytes&&md.size==model->script.size;
+ const int em03=s->b.work->room==0x100&&entry->request.dependency_kind==0x203&&
+    entry->request.flags==0x04000000u&&entry->request.appearance==5;
  return entry==&enemy->entry&&entry->b.work==s->b.work&&entry->b.init==s->b.init&&
-    entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
-    entry->request.flags==0x04000000u&&entry->request.appearance==5&&
+    (canonical_md4||em03)&&!entry->request.dependency_flags&&
     !u32(model->root.bytes+0x6e4)&&!u32(model->root.bytes+0x6e8)&&
     u32(model->root.bytes+0x214)==model->root.original_vtable214;
 }
@@ -1486,6 +1494,8 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
     !r->blend_frames&&!r->flags&&r->release_previous_sequence==1;
  }
  if(!live.enemy202)return 0;
+ if(selector==0xb&&live.enemy202->entry.request.dependency_kind==0x202&&
+    !registered_default_long_grab_attacker(s,live.enemy202))return 0;
  if(p[0x2f4]==1&&selector==0xf&&!phase&&p[0x2f7]<=1&&
     r103_grab_attacker(s,live.enemy202,0x215)){
   const size_t row=p[0x2f7]?0x1bb0:0x1bb8;
@@ -1497,10 +1507,10 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
     !r->blend_frames&&!r->flags&&!r->release_previous_sequence;
  }
  const int long_grab=selector==0xb&&
-     (registered_em03_long_grab_attacker(s,live.enemy202)||r102_area11_grab_attacker(s,live.enemy202)||r101_side_long_grab_attacker(s,live.enemy202)||r103_grab_attacker(s,live.enemy202,0x203)||
+     (registered_default_long_grab_attacker(s,live.enemy202)||r102_area11_grab_attacker(s,live.enemy202)||r101_side_long_grab_attacker(s,live.enemy202)||r103_grab_attacker(s,live.enemy202,0x203)||
       r103_grab_attacker(s,live.enemy202,0x214));
  const int arena=r103_grab_attacker(s,live.enemy202,0x200);
- const int registered_long_release=selector==0xb&&phase==4&&registered_em03_long_grab_attacker(s,live.enemy202);
+ const int registered_long_release=selector==0xb&&phase==4&&registered_default_long_grab_attacker(s,live.enemy202);
  const int west_death=selector==0xb&&phase==4&&r100_wave_em02_grab_attacker(s,live.enemy202);
  const int west_short_grab=selector==0xa&&r100_west_em00_grab_attacker(s,live.enemy202);
  const int short_grab=selector==0xa&&
@@ -7147,14 +7157,19 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int west_stamp31=r100_west_em00_grab_attacker(s,enemy);
 #ifdef GH_NATIVE_STARTUP_QA
  qa_r100_normal_grab_owner(s,enemy,argument,
-     argument==3?registered_em03_long_grab_attacker(s,enemy):west_stamp31);
+     argument==3?registered_default_long_grab_attacker(s,enemy):west_stamp31);
 #endif
  const int arena=r103_grab_attacker(s,enemy,0x200);
  const int arena_em03=r103_grab_attacker(s,enemy,0x203);
  const int boss_em14=r103_grab_attacker(s,enemy,0x214);
  const int boss_em15=r103_grab_attacker(s,enemy,0x215);
- const int long_grab=registered_em03_long_grab_attacker(s,enemy)||
+ const int canonical_long=registered_default_long_grab_attacker(s,enemy);
+ const int long_grab=canonical_long||
      r102_area11_grab_attacker(s,enemy)||r101_side_long_grab_attacker(s,enemy);
+ if(argument==3&&enemy&&enemy->entry.request.dependency_kind==0x202&&
+    (enemy->entry.handle||enemy->entry.initialize.model.model.enemy_entry)&&!canonical_long){
+  *frontier=0x129718;return GH_ACTOR_MOTION_UNSUPPORTED;
+ }
  const int em0a_grab=r102_gate_em0a_grab_attacker(s,enemy)||r103_grab_attacker(s,enemy,0x20a);
  const int r104=enemy&&gh_enemy203_is_r104_entry(&enemy->entry.request,s->b.work->room);
  if(!p||s->title_player.view.size<0x1660||

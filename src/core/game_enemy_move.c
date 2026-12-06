@@ -12283,7 +12283,7 @@ static gh_actor_motion_status advance_substate4e_002363e8(gh_enemy202_move *s,ui
     uint32_t pc=0;
     const int wave_em02=word(p+0x564)==0x202&&
         (r100_at2_enemy(work,p)||r100_at3_enemy(work,p));
-    const int registered_em03=registered_r102_em03_grab_owner(s,p);
+    const int registered_em03=registered_r102_em03_grab_owner(s,p)||registered_canonical_em02_grab_owner(s,p);
     const int opening=work->room==0x100&&word(p+0x564)==0x203&&half(p+0x640)==19;
     const int arena_boss=word(p+0x564)==0x214&&r103_arena_boss(&enemy->entry);
     const int side=r101_arena_airborne(enemy)&&

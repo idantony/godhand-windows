@@ -73,15 +73,16 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    const int paired_release=m->work->room==0x102&&state==0x00050801u&&
       entry->request.dependency_kind==0x20a&&!entry->request.dependency_flags&&
       entry->request.entry_number==2&&entry->request.appearance==5;
-   /* The AT0B EM02 also requests type 3. PL00's existing 11C608 handler
-    * uses the same 808/7F8/800 row pairs in this registered lender's DAT. */
-   const int at0b_em02=m->work->room==0x102&&entry->request.dependency_kind==0x202&&
-      entry->request.entry_number==0x17&&!entry->request.appearance&&
-      h(owner->root.bytes+0x640)==0x17&&w(owner->root.bytes+0x564)==0x202&&
-      w(owner->root.bytes+0x16c4)==2;
+   /* Canonical202 uses the same original type3 player rows. The resource
+    * lender is authenticated separately from PL00's own MD and actor. */
+   gh_bundle_entry lender_md;
+   const int canonical_md4=entry->request.dependency_kind==0x202&&
+      entry->initialize.model.occurrence==4&&
+      !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",4,&lender_md)&&
+      lender_md.bytes==owner->script.bytes&&lender_md.size==owner->script.size;
    const int dead_long=state==0x00050b01&&(int16_t)h(m->root.bytes+0x54a)<1;
    const int long_grab=gh_enemy_entry_model_is_default_counter(owner)&&
-      (entry->request.dependency_kind==0x203||at0b_em02)&&!entry->request.dependency_flags&&
+      (entry->request.dependency_kind==0x203||canonical_md4)&&!entry->request.dependency_flags&&
       !w(owner->root.bytes+0x6ec)&&
       (state==0x00010b01||state==0x00030b01||state==0x00070b01||dead_long);
    /* Existing11D4B0 binds the registered EM15 lender's two original throw
