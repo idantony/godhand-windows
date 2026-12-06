@@ -1,3 +1,5 @@
+#include "game_enemy_row2.h"
+
 typedef struct {
   unsigned sounds, split, successful_sounds;
   uint16_t program;
