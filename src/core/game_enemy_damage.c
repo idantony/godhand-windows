@@ -3318,9 +3318,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20D218 returns before the counter RNG on the amplified effect-7 Take. */
         /* Matched20D140: SEQ100 returns before rank/threshold RNG for every
          * admitted receiver. Earlier CAC8/D398/CD00 probes retain their order. */
-        /* Bind the certified original frontal default/rank1 input first. */
+        /* Bind the certified published Take as well as its canonical owner.
+         * Original C must not turn an unsupported/corrupted host contract
+         * into a newly admitted caller merely because its model is valid. */
         if(rank==1&&source==player&&isfinite(number(p+0x760))&&number(p+0x760)<=1.5707964f&&
            isfinite(number(p+0x17cc))&&
+           registered_default_contact_profile(enemy,p,effect,1)&&
            gh_enemy_entry_model_is_default_counter(&enemy->entry.initialize.model.model)){
             int selected=0;
             const gh_actor_motion_status status=original_d140_step(call,enemy,body,player,rank,&selected,frontier);
