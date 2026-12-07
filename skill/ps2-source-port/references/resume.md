@@ -1,5 +1,25 @@
 # God Hand — active native source-port checkpoint
 
+## User pause: do not resume automatically
+
+The user needs the computer and explicitly paused work. Root stopped native7
+full session64284 and route batch5998; project-specific process inventory is
+empty. All root subagents are completed; dedicated chat is idle atcursor62 and
+acknowledged the pause. Wait for an explicit user continuation.
+
+`V/post-transform-lifecycle-integrated-dec07/PAUSED-source7.json` is the exact
+pause checkpoint. Local source7 bcebb06b055? Use its recorded full Git head,
+not that abbreviated hint: it includes283f9c49 final ambient destruction and
+bcebb06b original268788 timer/material behavior, plus post-push workflow rules.
+CPU7 linked successfully; native7-full and routes7 were interrupted by user,
+not accepted or attributed to a demonstrated code failure. One route already
+has verification; inspect the pause JSON on resume. Preserve partial outputs.
+Resume with fresh native7-resume1-full.json/routes7-resume1 and the archived
+CPU7 receipt after the user continues. Main7/QA7 have not been built. Latest
+accepted source6/native441tests/GPU6b9282states remains separate. Public
+gameplay milestone28b3d826/current publichead4e468ebb; private publication6 and
+post-push-review6 bind the review. No additional push is needed for this pause.
+
 Continue the independent Windows readable-source port, not an emulator wrapper
 or gameplay remake. Goal is active; proceed until the user pauses. No fullR100
 clear, R101 exit/second key or complete campaign is established. Keep defeat,
