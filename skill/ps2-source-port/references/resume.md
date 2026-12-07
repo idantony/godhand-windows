@@ -25,6 +25,60 @@ retirement, CPU packets, GPU Presents and audible playback distinct.
 - Repo https://github.com/idantony/godhand-windows . No game data/raw binary
   analysis/tool binaries/cache/credentials in public commits.
 
+## Immediate continuation: source6 CPU accepted, GPU failure under investigation
+
+P=`V/post-transform-lifecycle-integrated-dec07`. P/source6 clean eafbfcbf7e6ba6190e0ac5a9f00b74bc75829c55
+includes e8e2920b/565e5168 issued ambient source across retirement, d4f30e55/
+d822faa5 real Devil sceneAT bridge and original220..222 unstaggered jump, and
+eafbfcbf/d2e54e90 postground secondcamera/retained stage13/initialized IK errorPC.
+Workers retain real resource/C1/AT/MT positive and refusal evidence separately.
+
+native6-full441 actualtests/1305steps PASS;1725authored/1399nativeinputs.
+CPU6 e66f85a3f2fe0d8cb401c8415e333345d5c2436cbbefd31c8abbd82f0772651e,
+829inputs, main6/QA6 built857inputs each. identities6.json binds all builds and
+six CPU launches. routes6/results.json5/5: R10118929 alive11HP/frontier0, Retry
+20500exact/frontier0, R10015001Move/cap17500; R102E2 prefix9257 exact then9283/
+300628, alternatechild prefix9240 exact then9284/300628. Original jump timing
+correction legitimately changes the E2 tail after9257; don't force older9258+
+states. Old failed source4 AV and all source5 receipts remain unchanged.
+
+**Actual E2 benefit proved** at9265 by Work610/last_award_kind=3E2, previousFFFF:
+adapter writes this only after authentic original1C1370 returnsOK. Heat current
+becomesmax/4F0 event01000000. Actual15F4=520 lacks1000: requested0:DE/prepared1422/
+nativequeued890, not2:C8/NULL! Money200 unchanged because Heat wasn't fullbefore.
+`V/e2-collection-source6-review-dec07` pins direct evidence. No exactOMhandle/
+spawn-retirement trace; don't attribute enemy roster counts to item lifetime.
+
+P/cpu-bounded9282 is an actual complete-cap9264? NO: **9282**, all9282raw/state
+repeated exactly. P/device6 FAILED, no verification.json: matches only1..9203,
+exit1 on first restored drawing scene9053/tick9203, QA_OT_FAILURE world-effect
+error8/index1152921504606847022 = effect_queue[46], world_frontier2E9D48.
+Recipe moved skipend9185->9203 across9199birth. Whether that caused failure is
+unproven. CurrentB source_present0 is an unrelated hitarea diagnostic, NOT that
+effect job's resource certificate. Don't infer causal ownership from adjacentlogs.
+
+Root is running P/device6b on SAMECPU6/QA6 and bounded9282, only restore proven
+skip intervals800:5824/5931:9185 (newdraw-plan6b); capture9114/9125/9130/9131/9132,
+actortrace9130:9132:418:490. **Read result, no success assumed.** Keep failed6.
+GPU5 remains latest accepted same-source GPU (source5), not source6 acceptance.
+
+Current owners: ordinary_lifecycle handles300628 actualpostretirement emitter
+metadata: existing detach clears actor/model but new ambient gate still rejects;
+must allow genuine destroy-only token without dereferencing freedparts, retain
+node-consumption cert/A->B refusals. Use realEMSrelease, not manualVT/pub fixture.
+r101_keycard read-only GPU6 OTjob46/skip-history diagnosis; no enginechange until
+6b A/B. Dedicated chat cursor59 implements source-proven268788 timer16EC/bit800/
+16F0 prefix before220type return (noCPU/GPU); stage9groundqueue risk stays separate.
+`V/own220-next-handlers-preaudit-dec07/REPORT.md` maps12/13/14; do not blindly
+admit those handlers:13/14 still contain NULL ordinary wrappers and differentMDrows.
+
+New root tool a09b4fff+df8cba35 (deliveries38275+74174) summarizes device proof/
+successful actor submissions without gameplay/pixel acceptance.10Python tests
+PASS. Actual tool-device5-summary.json561records/hashmatched; failed6 summary
+correctly reports missingproof/unknowntrace. Capture old/new schemas supported,
+failed draws excluded from successfulraw statistics. Installedskill priorbase
+0cc118ca (skill-sync5). No new publicpush yet; latestprivateestimate45% unchanged.
+
 ## Published milestone
 
 Public main28c2dbeea74421ad4f4ac2a9a5ccd08851314feb (verified remote). Its compiled
