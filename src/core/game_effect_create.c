@@ -29,7 +29,9 @@ static int object_owner_live(const object_effect_owner *owner){
    !gh_om_factory_model_at(owner->factory,owner->handle,&model)&&model==owner->model;
 }
 typedef struct {gh_object_source_witness source;object_effect_owner object;const gh_title_player_view *actor,*selector;const gh_actor_model *model,*provider_model;uint32_t part_index,part_handle;
- const uint8_t *record;uint32_t serial;uint8_t associated,initialized,quiesced;int32_t first_esp_child;
+ const uint8_t *record;uint32_t serial;uint8_t associated,initialized,quiesced;
+ uint8_t ambient_member;const gh_enemy_entry *ambient_entry;uint32_t ambient_handle;
+ gh_room_pools *ambient_pools;gh_object_view ambient_resource;gh_effect_view ambient_md;int32_t first_esp_child;
  gh_room_pools *counter_pools;const gh_enemy_entry *counter_entry;uint32_t counter_handle;} emitter_metadata;
 typedef struct {gh_object_source_witness source;object_effect_owner object;uint32_t object_profile;uint8_t enemy_ambient_member;gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death,r100_slide_member,registered_em0a_sweep,registered_roulette_light;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
 struct gh_effect_native {gh_game_effects *owner;uint64_t identity;uint8_t *esp,*emitters;uint32_t serial;gh_room_pools *trail_pools;
@@ -2172,6 +2174,15 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  c->slot=slot;c->serial=++e->native->serial;
  const gh_title_player_view *actor=c->configuration_2fa158?c->event_row_actor:c->request.actor;
  e->native->slots[slot]=(emitter_metadata){.source=source,.actor=actor,.selector=c->attachment_selector?c->attachment_selector:(c->request.selector==-1?c->request.actor:NULL),.record=r,.serial=c->serial,.associated=1,.first_esp_child=-1,.provider_model=(r100_slide_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_sweep_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_charge_owner(c->configuration_model,actor))?c->configuration_model:NULL};
+ if(actor_ambient_request(&c->request)&&actor_ambient_request_bound(c,b)){
+  emitter_metadata *issued=e->native->slots+slot;
+  const gh_enemy_entry *entry=b->model->enemy_entry;
+  issued->ambient_member=(uint8_t)c->request.index;issued->ambient_entry=entry;
+  issued->ambient_handle=entry->handle;issued->ambient_pools=entry->b.pools;
+  issued->ambient_resource=entry->resource;
+  issued->ambient_md=(gh_effect_view){b->model->script.bytes,b->model->script.size};
+  issued->provider_model=b->model;
+ }
  if(registered_default_counter_effect(c->configuration_model,actor,c->request.index)){
   emitter_metadata *captured=e->native->slots+slot;
   const gh_enemy_entry *entry=c->configuration_model->enemy_entry;
@@ -3205,6 +3216,35 @@ static int light_emitter_owner(const gh_game_effects *owner,const gh_effect_emit
    m->part_index==part&&m->part_handle==v->part->handle;
 }
 
+/* An issued node reads the retained part, not the actor's later vtable,
+ * publication flag, HP or motion. The original native registry generation and
+ * captured resource/MD still protect the allocation until its last reader. */
+static int ambient_emitter_actor_live(const emitter_metadata *m)
+{
+ if(!m->ambient_member||!m->ambient_entry||!m->ambient_pools||!m->ambient_handle)return 0;
+ void *object=NULL;
+ if(gh_room_object_lookup(m->ambient_pools,m->ambient_handle,GH_ROOM_OBJECT_ENEMY,m->ambient_entry,&object)||
+    object!=&m->ambient_entry->object)return 0;
+ const gh_actor_model *model=m->provider_model;
+ const gh_object_view *captured=&m->ambient_resource;
+ const gh_object_source_witness *source=&captured->source;
+ return model&&m->model==model&&model==&m->ambient_entry->initialize.model.model&&
+    model->native_identity==model&&model->ready&&model->parts_ready&&model->pools==m->ambient_pools&&
+    model->enemy_entry==m->ambient_entry&&m->actor==&m->ambient_entry->object.view&&
+    model->root.bytes==m->actor->bytes&&model->root.size==m->actor->size&&
+    model->script.bytes==m->ambient_md.bytes&&model->script.size==m->ambient_md.size&&
+    captured->bytes&&captured->file_extent_known&&captured->file_extent&&
+    captured->file_extent<=captured->size&&source->owner&&
+    !gh_game_objects_validate_source(source->owner,source,captured->bytes,captured->file_extent);
+}
+static int issued_ambient_emitter(const gh_game_effects *owner,const gh_effect_emitter_view *v)
+{
+ if(!light_emitter_owner(owner,v,4))return 0;
+ const size_t slot=((uintptr_t)v->payload-(uintptr_t)owner->native->emitters)/0x260u;
+ const emitter_metadata *m=owner->native->slots+slot;
+ return m->ambient_member==h(v->payload+0x18e)&&ambient_emitter_actor_live(m);
+}
+
 /* The attachment model must still belong to the actor and its live resource holder. */
 static int registered_enemy_resource_owner(const gh_actor_model *model,const gh_title_player_view *actor)
 {
@@ -3252,8 +3292,7 @@ int gh_effect_enemy_light_emitter_is_bound(const gh_game_effects *owner,
      h(v->payload+0x18c)==0x58&&
      w(v->payload+0x110)==4&&
      v->actor==v->selector&&v->model&&v->model->part_count>4&&v->part==v->model->parts+4&&
-     light_emitter_owner(owner,v,4)&&
-     gh_effect_enemy_ambient_member(v->model,v->actor)==h(v->payload+0x18e)&&
+     issued_ambient_emitter(owner,v)&&
      enemy_ambient_row(owner,h(v->payload+0x18e),v->record);
 }
 
@@ -3529,6 +3568,7 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
  const struct gh_effect_native*n=s->native;const emitter_metadata*m=&n->slots[slot];uint32_t mask=0x80000000u>>(slot&31);if(!m->associated||m->quiesced||!(w(n->emitters+0x26000+(slot>>5)*4)&mask))return GH_EFFECT_UNSUPPORTED;
  if(m->object.handle&&!object_owner_live(&m->object))return GH_EFFECT_UNSUPPORTED;
  if(m->counter_handle&&!counter_emitter_actor_live(m))return GH_EFFECT_UNSUPPORTED;
+ if(m->ambient_member&&m->initialized&&!ambient_emitter_actor_live(m))return GH_EFFECT_UNSUPPORTED;
  const gh_actor_part*part=NULL;if(m->model){if(gh_actor_model_part_at(m->model,m->part_index,&part)||part->handle!=m->part_handle)return GH_EFFECT_UNSUPPORTED;}
  *out=(gh_effect_emitter_view){.record={m->record,0x2f0},.actor=m->actor,.selector=m->selector,.model=m->model,.part=part,.serial=m->serial,.initialized=m->initialized,.payload=n->emitters+(size_t)slot*0x260,.payload_size=0x260,.first_esp_child=m->first_esp_child,.creator=m->counter_handle?s:NULL,.creator_identity=m->counter_handle?n->identity:0};return GH_EFFECT_OK;
 }

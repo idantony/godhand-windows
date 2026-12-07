@@ -393,18 +393,18 @@ static void test_r105_em00_trail(gh_disc *disc, gh_heap *heap, const void *core,
     puts("PASS R105 EM00 CORE 58:46: six original EST rows, live model attachment, room and owner rejection");
 }
 
-/* Actual registered EM0A CORE58:0C source, isolated from charge emitters. */
-static void test_registered_em0a_actor_ambient(const void *core,size_t core_size,
- const gh_bundle *room,gh_enemy_entry *entry)
+/* Actual registered CORE58 ambient source, isolated from attack emitters. */
+static void test_registered_actor_ambient(const void *core,size_t core_size,
+ const gh_bundle *room,gh_enemy_entry *entry,unsigned member)
 {
  gh_title_player_view *actor=&entry->object.view;
  gh_actor_model *model=&entry->initialize.model.model;
- C(gh_effect_registered_em0a_charge_owner(model,actor));
+ C(gh_effect_enemy_ambient_member(model,actor)==member);
  uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
  gh_game_effects *effects=calloc(1,sizeof(*effects));
  C(esp&&emit&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,
    emit,0x26060,core,core_size,room));
- gh_effect_view est;C(!gh_effect_est_at_00306030(effects,0x58,0x0c,&est)&&
+ gh_effect_view est;C(!gh_effect_est_at_00306030(effects,0x58,member,&est)&&
    est.bytes&&w(est.bytes)==0x545345&&w(est.bytes+4)==2&&est.size>=16+2*0x2f0);
  for(unsigned i=0;i<2;++i){const uint8_t *r=est.bytes+16+i*0x2f0;
   C(r[0xbe]==4&&r[0x133]==0);
@@ -412,7 +412,7 @@ static void test_registered_em0a_actor_ambient(const void *core,size_t core_size
  gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,0x58c);gh_game_mt oracle=random;
  gh_effect_create_bindings b={.storage={.effects=effects,.esp=esp,.emitters=emit,
    .esp_bytes=0x100180,.emitter_bytes=0x26060},.work=entry->b.work,.model=model};
- const gh_effect_create_request request={.bank=0x58,.index=0x0c,.actor=actor,
+ const gh_effect_create_request request={.bank=0x58,.index=member,.actor=actor,
    .mode=4,.selector=-1};
  /* Original Work5D8 suppression returns before model/MT providers and
   * before reserving either real emitter. Restore the shared owner Work. */
@@ -455,11 +455,39 @@ static void test_registered_em0a_actor_ambient(const void *core,size_t core_size
   if(!seed)C(!gh_game_mt_next_0030f348(&oracle,&seed));
   gh_effect_emitter_view v;C(!gh_effect_create_emitter_at(effects,i,&v)&&v.initialized&&
     v.actor==actor&&v.selector==actor&&v.model==model&&v.part==model->parts+4&&
-    v.record.bytes==r&&w(v.payload+0x110)==4&&w(v.payload+0x18c)==0x000c0058u&&
+    v.record.bytes==r&&w(v.payload+0x110)==4&&w(v.payload+0x18c)==(member<<16|0x58u)&&
     w(v.payload+0x220)==seed&&gh_effect_enemy_light_emitter_is_bound(effects,&v));
   gh_effect_emitter_view bad=v;++bad.serial;C(!gh_effect_enemy_light_emitter_is_bound(effects,&bad));
   bad=v;bad.part=model->parts+3;C(!gh_effect_enemy_light_emitter_is_bound(effects,&bad));
   bad=v;bad.selector=NULL;C(!gh_effect_enemy_light_emitter_is_bound(effects,&bad));
+ }
+ if(member==0xb){
+  /* Original mode3 ends with base vtable stores before resource/model free.
+   * The same pooled allocation/part still owns this already-issued node. */
+  const uint8_t published=entry->published;const uint32_t vtable=w(actor->bytes+0x214);
+  entry->published=0;put(actor->bytes+0x214,0x41eaf0);
+  C(!gh_enemy_entry_model_has_registered_resource(model));
+  gh_effect_emitter_view retained;C(!gh_effect_create_emitter_at(effects,0,&retained));
+  float matrix[16];uint32_t pc=0;
+  const gh_effect_status status=gh_effect_node_world_matrix_native(effects,1,0,retained.serial,matrix,GH_STATIC_BINARY32_REFERENCE,&pc);
+  printf("ambient issued MD%u retirement node status%u pc%08X\n",entry->initialize.model.occurrence,status,pc);fflush(stdout);
+  C(!status&&!memcmp(&random,&oracle,sizeof(random)));
+  /* The retired entry's resource descriptor is no longer this node's input;
+   * the original captured registration/MD and actual native part still live. */
+  const gh_object_view retained_resource=entry->resource;entry->resource=(gh_object_view){0};
+  C(!gh_effect_node_world_matrix_native(effects,1,0,retained.serial,matrix,GH_STATIC_BINARY32_REFERENCE,&pc));
+  entry->resource=retained_resource;
+  entry->published=published;put(actor->bytes+0x214,vtable);
+  const uint8_t ready=model->ready;model->ready=0;
+  C(gh_effect_create_emitter_at(effects,0,&retained)==GH_EFFECT_UNSUPPORTED);model->ready=ready;
+  /* A genuine native registry erase/re-add at the same actor/owner address
+   * makes a valid new registration, but never renews this issued node. */
+  const uint32_t old_handle=entry->handle;
+  C(!gh_room_object_unregister(entry->b.pools,old_handle,entry)&&
+    !gh_room_object_register(entry->b.pools,&entry->object,entry,GH_ROOM_OBJECT_ENEMY,9,&entry->handle));
+  C(entry->handle!=old_handle&&gh_enemy_entry_model_has_registered_resource(model));
+  C(gh_effect_create_emitter_at(effects,0,&retained)==GH_EFFECT_UNSUPPORTED&&
+    !memcmp(&random,&oracle,sizeof(random)));
  }
  C(!memcmp(&random,&oracle,sizeof(random)));
  for(unsigned i=0;i<2;++i)C(!gh_game_effect_create_00306528(&call,&b)&&
@@ -484,6 +512,11 @@ static void test_registered_em0a_actor_ambient(const void *core,size_t core_size
    replacement.source.generation!=admitted.source.generation&&
    !gh_game_objects_validate_source(holder,&replacement.source,replacement.bytes,replacement.file_extent)&&
    gh_game_objects_validate_source(holder,&admitted.source,admitted.bytes,admitted.file_extent));
+ entry->resource=replacement;
+ C(gh_enemy_entry_model_has_registered_resource(model));
+ gh_effect_emitter_view stale_view;
+ C(gh_effect_create_emitter_at(effects,0,&stale_view)==GH_EFFECT_UNSUPPORTED);
+ entry->resource=admitted;
  b.random=&random;
  const unsigned stale_member=gh_effect_enemy_ambient_member(model,actor);
  const gh_effect_status stale_status=gh_game_effect_create_00306528(&pending,&b);
@@ -518,8 +551,8 @@ static void test_registered_em0a_actor_ambient(const void *core,size_t core_size
  /* The isolated old consumers are gone. Reset only the enclosing fixture's
   * resource witness so its independent charge tests use the current holder. */
  entry->resource.source=replacement.source;
- C(gh_effect_enemy_ambient_member(model,actor)==0xc);
- puts("PASS registered EM0A CORE58:0C two real part4/type0 emitters: mode4, serial/part/selector exclusions, missing-MT retry, original seed order and Work5D8 suppression without providers");
+ C(gh_effect_enemy_ambient_member(model,actor)==member);
+ printf("PASS registered MD%u CORE58:%02X two real part4/type0 emitters: mode4, serial/part/selector exclusions, missing-MT retry, original seed order and Work5D8 suppression without providers\n",entry->initialize.model.occurrence,member);
  puts("PASS ambient source: real valid same-address/extent A-to-B replacement rejects old pending and fresh calls before MT/nodes; foreign-holder witness rejected");
 }
 
@@ -567,7 +600,7 @@ static void test_r102_charge_sequence(gh_disc *disc,gh_heap *heap,const void *co
  put(actor->bytes+0x2f4,0x00031a00);
  gh_effect_create_bindings bindings={.storage={.effects=effects,.esp=esp,.emitters=emit,
    .esp_bytes=0x100180,.emitter_bytes=0x26060},.work=&work,.model=model,.random=&init->random};
- test_registered_em0a_actor_ambient(core,core_size,&room,entry);
+ test_registered_actor_ambient(core,core_size,&room,entry,0xc);
  const uint8_t indices[]={0x1b,0x23};
  unsigned shake_emitter=0;gh_effect_view shake_est={0};
  for(unsigned i=0;i<2;++i){
@@ -734,6 +767,7 @@ static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const 
  C(entry->resource.bytes==enemy_data&&entry->resource.kind==0x202&&entry->request.dependency_kind==dependency&&
    model->parts_ready&&model->enemy_entry==entry&&model->root.bytes==actor->bytes);
  C(gh_enemy_entry_model_is_default_counter(model));
+ test_registered_actor_ambient(core,core_size,&room,entry,0xb);
  put(actor->bytes+0x16c4,1);
  gh_effect_create_bindings bindings={.storage={.effects=effects,.esp=esp,.emitters=emit,
    .esp_bytes=0x100180,.emitter_bytes=0x26060},.work=&work,.model=model,.random=&init->random};
