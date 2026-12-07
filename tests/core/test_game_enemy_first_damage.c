@@ -3352,7 +3352,10 @@ static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *ene
         fprintf(stderr,"lethal scope effect stage%u complete%u EST%u marker%u frames%u\n",
             move.death_effect_create.stage,move.death_effect_create.complete,move.death_effect_create.count,
             move.death_effect_create.configuration_death_part_zero,enemy->motion.motion.motion.frames);
-        CHECK(!resumed&&move.original_returned&&move.impact_create.complete&&move.death_effect_create.complete);
+        CHECK(resumed==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x26ef60&&move.substate67_stage==13);
+        CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
+        CHECK(!gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
+            move.original_returned&&move.impact_create.complete&&move.death_effect_create.complete);
         CHECK(word(e+0x2f4)==0x00010701&&word(e+0x430)==0x3f800000);
         CHECK(!gh_hitarea_object_set_active_001fd668(&tail->give_objects[4],0,&pc));
         const gh_motion_effect_consumer old_effect=motion->b.effect;

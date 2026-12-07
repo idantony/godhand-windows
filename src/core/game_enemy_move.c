@@ -2473,10 +2473,9 @@ static gh_actor_motion_status advance_body_finish(gh_enemy202_move *s,uint8_t *p
             int update;
             gh_actor_motion_status status=camera_update_gate(s,p,&update);
             if(status)return status;
-            s->substate67_stage=12;
-            if(!update||number(word(p+0x24c))<=0){
-                s->substate67_stage=13;
-            }
+            /* 209A78 tests the camera before the pose on this path. */
+            s->pose_camera_prechecked=1;
+            s->substate67_stage=(!update||number(word(p+0x24c))<=0)?18:12;
         }else{
             uint32_t dependency=word(p+0x564);
             gh_actor_model *model=&s->runtime.entry->initialize.model.model;
@@ -2523,9 +2522,15 @@ static gh_actor_motion_status advance_body_finish(gh_enemy202_move *s,uint8_t *p
     if(s->substate67_stage==12){
         gh_actor_motion_status status=adjust_ground_pose_00275668(s,p);
         if(status)return status;
-        s->substate67_stage=14;
+        s->substate67_stage=s->pose_camera_prechecked?14:13;
     }
-    if(s->substate67_stage==13)s->substate67_stage=18;
+    if(s->substate67_stage==13){
+        /* 209B38 follows 275668. A paused camera must not repeat the pose. */
+        int update;
+        gh_actor_motion_status status=camera_update_gate(s,p,&update);
+        if(status)return status;
+        s->substate67_stage=(!update&&p[0x1868])?18:14;
+    }
     if(s->substate67_stage==14){
         if(gh_actor_model_update_hierarchy_00149eb8(model,GH_STATIC_BINARY32_REFERENCE))
             return stop(s,model->frontier?model->frontier:0x149eb8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -2534,7 +2539,7 @@ static gh_actor_motion_status advance_body_finish(gh_enemy202_move *s,uint8_t *p
     if(s->substate67_stage==15){
         gh_motion_solve_bindings b={.model=model,.work=actor->entry->b.work,.actors=actor->bindings->actors,
             .ray=actor->bindings->ray,.context=actor->bindings->ray_context,.ik_globals=actor->bindings->ik,.atan_coeff=actor->bindings->atan_coeff};
-        uint32_t pc;
+        uint32_t pc=0;
         gh_actor_motion_status status=gh_actor_motion_solve_00152a20(&s->post_solve,&b,
             GH_STATIC_BINARY32_REFERENCE,&pc);
         if(status)return stop(s,pc?pc:0x152a20,status);

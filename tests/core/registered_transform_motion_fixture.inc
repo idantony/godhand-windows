@@ -243,13 +243,85 @@ static void transform_reaction_component(gh_enemy_devil_entry *call,gh_actor_mot
    word(a+0x1704)==fade_after&&word(a+0x430)==0x3f800000&&
    word(a+0x5f0)==timer_bits-1&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
   component_bindings.actors=b->actors;
+  /* The first camera query already succeeded. Now fail the distinct
+   * post-ground 209B38 query, after both ground rays and 275668. */
+  tf_put(a+0x1758,0x3e000000u); /* Nonzero pose history makes a repeated adjustment observable. */
+  move.opacity=NULL;
+  status=gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+  TM_CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x26ef60&&
+   move.substate67_stage==13&&move.death_ground_cursor==2&&!move.original_returned);
+  const gh_actor_part *ground_root=NULL;
+  TM_CHECK(!gh_actor_model_part_at(&e->initialize.model.model,0,&ground_root)&&ground_root->alias_d0);
+  uint8_t ground_position[16];memcpy(ground_position,ground_root->alias_d0,16);
+  const uint32_t ground_history=word(a+0x1758);
+  TM_CHECK(ground_history&&ground_history!=0x3e000000u);
+  TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&
+   move.frontier==0x26ef60&&move.substate67_stage==13&&move.death_ground_cursor==2&&
+   !memcmp(ground_position,ground_root->alias_d0,16)&&word(a+0x1758)==ground_history&&
+   word(a+0x430)==0x3f800000&&word(a+0x5f0)==timer_bits-1&&
+   !memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  TM_CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
   status=gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
   e->b.init->active_camera=saved_camera;
   TM_CHECK(status==GH_ACTOR_MOTION_OK&&!move.frontier&&move.original_returned&&
    move.substate67_stage==32&&move.death_ground_cursor==2&&!move.enemy&&
    word(a+0x1704)==fade_after&&word(a+0x430)==0x3f800000&&
    word(a+0x5f0)==timer_bits-1&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
-  puts("PASS own220 SEQ0208 bodyfinish: camera/scene retries -> two original ground queries -> complete, no resample/timer/MT repeat");
+  puts("PASS own220 SEQ0208 bodyfinish: scene/second-camera retries preserve ground/sample/timer/MT; original lowbyte1 camera true -> complete");
+  if(!parity){
+   /* Explicit post-ground component vectors on the registered own220 model.
+    * Unlike the real 0E01 path above, lowbyte0 permits camera culling. These
+    * are original 209B38 branch parameters, not a replayed actor decision. */
+   const uint32_t saved_state=word(a+0x2f4),saved_flags=word(a+0x16d0);
+   const uint8_t saved_fade=a[0x1868];uint8_t saved_previous[12];memcpy(saved_previous,a+0x490,12);
+   tf_put(a+0x2f4,0x00010e00u);tf_put(a+0x16d0,saved_flags&~0x8000u);
+   memcpy(eye,e->object.view.alias_f0,16);eye[2]+=200;eye[3]=1;
+   memcpy(target,eye,sizeof(target));target[2]+=3;
+   memcpy(camera.fields+0x210,eye,sizeof(eye));memcpy(camera.fields+0x200,target,sizeof(target));
+   e->b.init->active_camera=&e->b.init->camera;
+   for(unsigned fade=0;fade<2;++fade){
+    memcpy(a+0x490,e->object.view.alias_f0,12);
+    a[0x1868]=(uint8_t)fade;
+    gh_enemy202_move culled={.stage=8,.state1_phase=14,.substate67_stage=12,
+     .dispatch_pc=0x24c0f0,.pending_ai_pc=0x257e90,.wait_resource=e->resource.source,
+     .devil_selector=transform_reaction_unused_selector};
+    TM_CHECK(!gh_enemy202_move_bind_opacity(&culled,&opacity));
+    const gh_game_mt branch_random=e->b.init->random;
+    const uint32_t branch_sample=word(a+0x430),branch_timer=word(a+0x5f0);
+    if(!fade)component_bindings.actors=NULL;
+    status=gh_enemy_devil_move_00208be0(&culled,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+    if(!fade){
+     /* 152A20 clears its cursor on success. Its actual scene-table
+      * refusal distinguishes a call from a skipped pose. */
+     fprintf(stderr,"POST_GROUND_IK status=%u frontier=%08X stage=%u\n",status,culled.frontier,culled.substate67_stage);
+     TM_CHECK(status==GH_ACTOR_MOTION_ARGUMENT&&culled.frontier==0x152a20&&culled.substate67_stage==15);
+     component_bindings.actors=b->actors;
+     status=gh_enemy_devil_move_00208be0(&culled,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+    }
+    TM_CHECK(!status&&!culled.frontier&&culled.original_returned&&culled.substate67_stage==32&&
+     (fade?(!culled.post_finish.model&&!culled.post_finish.stage):
+      (culled.post_finish.model==&e->initialize.model.model&&culled.post_finish.stage==5))&&
+     word(a+0x430)==branch_sample&&word(a+0x5f0)==branch_timer&&
+     !memcmp(&branch_random,&e->b.init->random,sizeof(branch_random)));
+   }
+   tf_put(a+0x2f4,saved_state);memcpy(a+0x490,saved_previous,12);
+   /* 209A78 is the alternate path. After its camera succeeds, a pose
+    * retry must not request another camera at 209B38. */
+   tf_put(a+0x16d0,saved_flags|0x8000u);a[0x1868]=1;
+   const uint32_t pose_history=word(a+0x1758);
+   tf_put(a+0x1758,0x7fc00000u);
+   gh_enemy202_move prechecked={.stage=8,.state1_phase=14,.substate67_stage=10,
+    .dispatch_pc=0x24c0f0,.pending_ai_pc=0x257e90,.wait_resource=e->resource.source,
+    .devil_selector=transform_reaction_unused_selector};
+   TM_CHECK(!gh_enemy202_move_bind_opacity(&prechecked,&opacity));
+   TM_CHECK(gh_enemy_devil_move_00208be0(&prechecked,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    prechecked.frontier==0x27571c&&prechecked.substate67_stage==12);
+   tf_put(a+0x1758,pose_history);prechecked.opacity=NULL;
+   TM_CHECK(!gh_enemy_devil_move_00208be0(&prechecked,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+    prechecked.original_returned&&prechecked.post_finish.stage==5);
+   tf_put(a+0x16d0,saved_flags);a[0x1868]=saved_fade;e->b.init->active_camera=saved_camera;
+   puts("PASS own220 post-ground camera-false component:1868 nonzero skips model/IK; zero retains model/IK, MT/sample/timer unchanged");
+  }
  }
  /* Signed timerA continuation: a negative original int is expired,
   * sampled once and transitions to step2 without any timer or MT draw. */

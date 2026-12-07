@@ -105,7 +105,7 @@ typedef struct {
     uint32_t pickup_weapon_handle;
     uint8_t visibility_done, path_target_ready, visibility_hit;
     uint8_t original_returned, substate67_stage, post_body_index, post_node_index, substate67_phase;
-    uint8_t devil_wake_stage;
+    uint8_t devil_wake_stage, pose_camera_prechecked;
     gh_actor_motion_call substate67_motion;
     const gh_object_opacity_environment *opacity;
     gh_motion_solve post_solve;
