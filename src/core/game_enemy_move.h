@@ -119,6 +119,7 @@ typedef struct {
     const gh_title_player_view *player_aux_698;
     uint8_t player_aux_698_known, state1_phase, state71_phase, state71_exit;
     uint16_t reaction_resource_offset;
+    gh_object_source_witness wait_resource;
     gh_motion_sound_request reaction_sound;
     gh_enemy_recovery_call recovery;
     float reaction_ray_from[4],reaction_ray_to[4];
