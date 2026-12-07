@@ -85,9 +85,10 @@ successful actor submissions without gameplay/pixel acceptance.10Python tests
 PASS. Actual tool-device5-summary.json561records/hashmatched; failed6 summary
 correctly reports missingproof/unknowntrace. Capture old/new schemas supported,
 failed draws excluded from successfulraw statistics. Installedskill priorbase
-deb84702 (skill-sync6). Public source6 milestone docs are being curated; no new
-push yet, privateestimate45% unchanged. Preflight at olddeb847 is inP/P/;
-final HEAD needs its own history audit before publishing.
+28b3d826 (skill-sync7). Public source6 milestone28b3d826c0a552c8e4bcb0b40cce9949a7b62a8e
+is remotely verified. Workload estimates belong only in chat/private evidence.
+Olddeb847 preflight is inP/P/; public-final6.json audits the actual published
+38-commit milestone. Publication does not close the remaining game goal.
 
 ## Published milestone
 
