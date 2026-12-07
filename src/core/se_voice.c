@@ -33,6 +33,8 @@ struct voice {
  const uint8_t *counter_resource;
  size_t counter_resource_bytes;
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
+ uint8_t registered_item_spawn;
+ gh_object_view item_spawn_resource;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
  size_t finite_resource_bytes,finite_sample_tail_bytes;
@@ -3426,6 +3428,41 @@ static int emad_room_loop(const struct voice *v,int16_t bank,int16_t program,con
     w(p+0x28)==0xffff&&!w(p+0x2c);
 }
 
+/* The recovered 2923E8 birth request belongs to the newly initialized item,
+ * after 316540/1C0068, position and hierarchy update. It is not an award cue. */
+static const gh_om_object *registered_item_spawn_owner(const gh_actor_model *model,
+ const gh_om_factory **factory)
+{
+ if(factory)*factory=NULL;
+ if(!model||model->native_identity!=model||!model->ready||!model->pools||
+    !model->pools->initialized||!model->pools->objects||
+    model->pools->object_slots>model->pools->object_capacity)return NULL;
+ for(size_t i=0;i<model->pools->object_slots;++i){
+  const gh_room_object_binding *binding=model->pools->objects+i;
+  if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->owner||!binding->object)continue;
+  const gh_om_factory *f=binding->owner;const gh_om_object *o=NULL;
+  if(f->bindings.pools!=model->pools||f->bindings.work!=model->work||
+     !gh_om_factory_runtime_item_owner(f,&model->root,0x3e2,&o)||
+     o!=binding->object||o->handle!=binding->handle||&o->initialization->model!=model)continue;
+  if(factory)*factory=f;
+  return o;
+ }
+ return NULL;
+}
+
+static int registered_item_spawn_live(const struct voice *v)
+{
+ const gh_om_factory *factory=NULL;
+ const gh_om_object *o=registered_item_spawn_owner(v->model,&factory);
+ const gh_object_view *captured=&v->item_spawn_resource;
+ return v->registered_item_spawn&&v->direct_request&&o&&factory==v->object_factory&&
+    o->handle==v->object_handle&&o->resource.bytes==captured->bytes&&
+    o->resource.file_extent==captured->file_extent&&
+    same_finite_source(&o->resource.source,&captured->source)&&
+    !gh_game_objects_validate_source(captured->source.owner,&captured->source,
+                                     captured->bytes,captured->file_extent);
+}
+
 /* Original 2923E8 attaches CORE FA to the item created by 316540. */
 static int item_drop_profile(const struct voice *v)
 {
@@ -3437,7 +3474,8 @@ static int item_drop_profile(const struct voice *v)
  const unsigned kind=h(model->root.bytes+0x2fe);
  const int16_t room=model->work->room;
  const unsigned program=(unsigned)v->requested_program;
- const int drop=program==0xfa&&(gh_om_runtime_pickup_supported(room,(uint16_t)kind)||
+ if(v->registered_item_spawn&&(!registered_item_spawn_live(v)||program!=0xfa))return 0;
+ const int drop=program==0xfa&&(v->registered_item_spawn||gh_om_runtime_pickup_supported(room,(uint16_t)kind)||
     ((room==0x100||room==0x104)&&(kind==0x3e0||kind==0x3e1)));
  const int collect=program==0xfc&&(room==0x100||room==0x101||room==0x102)&&kind==0x3df&&model->root.bytes[0x2f6]==4;
  if(!drop&&!collect)return 0;
@@ -4887,7 +4925,7 @@ gh_voice_status gh_se_voice_update_ts_002cbf48(gh_se_voice_engine *s,uint32_t ha
 }
 
 static int source_inside(const uint8_t*base,size_t bytes,const uint8_t*ptr,size_t n){return base&&ptr&&(uintptr_t)ptr>=(uintptr_t)base&&(uintptr_t)ptr-(uintptr_t)base<=bytes&&n<=bytes-((uintptr_t)ptr-(uintptr_t)base);}
-static gh_voice_status source_position(struct voice*v,int offset){const uint8_t*p;if(!v->model)return GH_VOICE_ARGUMENT;if(v->model->native_identity!=v->model||!v->model->bound)return GH_VOICE_ARGUMENT;if(v->object_handle){const gh_om_factory *factory=NULL;const gh_om_object *object=gh_om_registered_model_owner(v->model,&factory);if(!object||object->handle!=v->object_handle||factory!=v->object_factory)return GH_VOICE_ARGUMENT;}if(v->part_index<0){p=v->model->root.alias_f0;if(!source_inside(v->model->root.bytes,v->model->root.size,p,16))return GH_VOICE_BOUNDS;}else{if((unsigned)v->part_index>=v->model->part_count)return GH_VOICE_BOUNDS;gh_actor_part*part=v->model->parts+v->part_index;p=part->alias_f0;if(!source_inside(part->bytes,0x220,p,16))return GH_VOICE_BOUNDS;}float position[4];memcpy(position,p,16);for(unsigned i=0;i<4;i++)if(!isfinite(position[i]))return GH_VOICE_UNSUPPORTED;if(offset){volatile float y=position[1]+1.3f;position[1]=y;if(!isfinite(position[1]))return GH_VOICE_UNSUPPORTED;}memcpy(v->info.source_position,position,16);return GH_VOICE_OK;}
+static gh_voice_status source_position(struct voice*v,int offset){const uint8_t*p;if(!v->model)return GH_VOICE_ARGUMENT;if(v->model->native_identity!=v->model||!v->model->bound)return GH_VOICE_ARGUMENT;if(v->object_handle){if(v->registered_item_spawn){if(!registered_item_spawn_live(v))return GH_VOICE_ARGUMENT;}else{const gh_om_factory *factory=NULL;const gh_om_object *object=gh_om_registered_model_owner(v->model,&factory);if(!object||object->handle!=v->object_handle||factory!=v->object_factory)return GH_VOICE_ARGUMENT;}}if(v->part_index<0){p=v->model->root.alias_f0;if(!source_inside(v->model->root.bytes,v->model->root.size,p,16))return GH_VOICE_BOUNDS;}else{if((unsigned)v->part_index>=v->model->part_count)return GH_VOICE_BOUNDS;gh_actor_part*part=v->model->parts+v->part_index;p=part->alias_f0;if(!source_inside(part->bytes,0x220,p,16))return GH_VOICE_BOUNDS;}float position[4];memcpy(position,p,16);for(unsigned i=0;i<4;i++)if(!isfinite(position[i]))return GH_VOICE_UNSUPPORTED;if(offset){volatile float y=position[1]+1.3f;position[1]=y;if(!isfinite(position[1]))return GH_VOICE_UNSUPPORTED;}memcpy(v->info.source_position,position,16);return GH_VOICE_OK;}
 static int remap_bank_program(int16_t program){int p=program;return (p>=200&&p<=232)||(p>=0xee&&p<=0xef)||(p>=0xf2&&p<=0xf3)||(p>=0xf8&&p<=0xf9)||p==0xea||p==0x109||p==0x10b;}
 static int scene_door_open_profile(const struct voice *v)
 {
@@ -5182,6 +5220,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(!owner||!key||!model||!probe||model->native_identity!=model||!model->bound||!model->parts_ready||!model->root.bytes||model->root.size<0x5ac||part < -1||(part>=0&&(uint32_t)part>=model->part_count))return GH_VOICE_ARGUMENT;
  if(flags||delay)return unsupported(s,0x2cdff0);
  gh_object_source_witness birth_source={0};int birth_source_known=0;
+ const gh_om_factory *item_factory=NULL;const gh_om_object *item_spawn=NULL;
+ if(!bank&&program==0xfa&&h(model->root.bytes+0x2fe)==0x3e2){
+  item_spawn=registered_item_spawn_owner(model,&item_factory);
+  if(origin||part!=-1||!item_spawn)return unsupported(s,0x2cbf78);
+ }
+
  /* The sequence proof authenticates registered enemies against their own
   * resource. Check that source before variant MT; PL00 borrowing and legacy
   * direct calls retain their independent contracts. */
@@ -5193,6 +5237,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  unsigned index=64;for(unsigned i=0;i<64;i++)if(s->voices[i].used==2&&s->voices[i].source_owner==owner&&s->voices[i].request_key==key){index=i;break;}
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND){*disposition="bank_missing";return GH_VOICE_OK;}if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64){*disposition="pool_full";return GH_VOICE_OK;}/* GenuineEEpoolfull BEFOREMT. */
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;if((!bank&&program==0x106&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
+  if(item_spawn){
+   v->registered_item_spawn=1;v->object_factory=item_factory;
+   v->object_handle=item_spawn->handle;v->item_spawn_resource=item_spawn->resource;
+  }
+
   if(!origin&&!bank&&program==0x7c&&part==-1&&
      gh_enemy_entry_model_is_default_counter(model)&&w(model->root.bytes+0x2f4)==0x01006900u){
     v->registered_core_counter=1;
@@ -5427,6 +5476,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   if(v->finite_source_known&&!same_finite_source(&v->finite_source,&birth_source))return unsupported(s,0x2cbf78);
   if(!v->finite_source_known){v->finite_source=birth_source;v->finite_source_known=1;}
  }
+ if(v->registered_item_spawn&&(origin||!registered_item_spawn_live(v)))
+  return unsupported(s,0x2cbf78);
  if(v->sequence_default_grab&&
     (v->sequence_default_grab!=1||!default_grab_sequence_resource(v)))
   return unsupported(s,0x2cbf78);
@@ -6029,6 +6080,9 @@ static gh_voice_status update_live_mono_gain(gh_se_voice_engine *s,struct voice 
 
 static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
 {
+ if(v->registered_item_spawn&&v->info.pending&&v->model&&!registered_item_spawn_live(v))
+  return unsupported(s,0x2ce588);
+
  if((v->sequence_long_grab_death||v->sequence_long_grab_b4)&&v->info.pending&&v->model&&
     !long_grab_death_source_live(v))return unsupported(s,0x2ce588);
  if(v->registered_recoil_sequence&&v->info.pending&&!registered_recoil_sequence(s,v))

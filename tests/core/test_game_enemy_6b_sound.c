@@ -309,6 +309,7 @@ static void check_r100_wave_voice(wave_audio_fixture *f,gh_game_title_player *ac
 }
 
 #include "registered_om35d_voice_fixture.inc"
+#include "registered_e2_spawn_voice_fixture.inc"
 int main(int argc,char **argv)
 {
  C(argc==2);
@@ -2290,6 +2291,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  for(unsigned em03=0;em03<2;++em03){
   C(stops==submissions);
   check_registered_om35d_voice(disc,registry,&control,&scene,&work,&room_bundle);
+ check_registered_e2_spawn_voice(disc,registry,&control,&scene,&room_bundle);
  C(!gh_enemy_se_banks_destroy(banks));
   C(!gh_enemy_se_banks_from_startup(&bank_bind,&banks));
   work.room=em03?0x100:0x102;
