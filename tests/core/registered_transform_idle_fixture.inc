@@ -1,0 +1,97 @@
+/* Own220 ordinary AI input, genuine factory resource and idle C1. */
+static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,const gh_enemy_actor_bindings *b)
+{
+ if(e->request.flags)return;
+ uint8_t *a=e->object.view.bytes;const gh_actor_motion_bindings binding=motion->b;
+ gh_actor_motion_call call={0};TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call,motion,&binding,
+  word(e->resource.bytes+0x1bc0),word(e->resource.bytes+0x1bc4),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&call));
+ uint8_t player_bytes[0x700]={0};tf_put(player_bytes+0x548,0x00640064);
+ gh_title_player_view player={.bytes=player_bytes,.size=sizeof(player_bytes),.alias_f0=player_bytes+0xf0};
+ gh_enemy_node_cache nodes={0};gh_enemy_hitareas hitareas={0};gh_enemy_timers timers={0};
+ const gh_enemy_move_actor runtime={e,b,&nodes,&hitareas,motion,&timers};
+ uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));const gh_game_mt random=e->b.init->random;
+ const int16_t room=e->b.work->room;e->b.work->room=0x102;
+ const gh_core_save_view save=e->b.save;uint8_t level[0x20]={0};e->b.save=(gh_core_save_view){level,sizeof(level)};
+ tf_put(a+0x2f4,0x00010000);tf_put(a+0x16d0,word(a+0x16d0)&~0x200000u);
+ tf_put(a+0x618,0x42c80000);tf_put(a+0x760,0);tf_put(a+0x768,0);tf_put(a+0x16d8,1);
+ tf_put(a+0x6ec,0);tf_put(a+0x16c0,0);tf_put(a+0x1734,0);tf_put(a+0x770,0);tf_put(a+0x17cc,0);
+ uint8_t *manager=e->b.init->enemies;uint8_t saved_manager[sizeof(e->b.init->enemies)];memcpy(saved_manager,manager,sizeof(saved_manager));
+ manager[0x53b]=manager[0x53c]=manager[0x53d]=manager[0x5a5]=manager[0x5b5]=0;
+ tf_put(manager+0x530,0);tf_put(manager+0x514,0);tf_put(manager+0x510,0);
+ const uint32_t flags=word((uint8_t*)e->b.work+0x5e4);tf_put((uint8_t*)e->b.work+0x5e4,flags&~0x01000000u);
+ gh_enemy202_move move={.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46,
+   .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+ const gh_actor_motion_status status=gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+ fprintf(stderr,"OWN220_IDLE profile rank1/far status%u pc%08X state%08X mt%u/%u\n",status,move.frontier,word(a+0x2f4),e->b.init->random.index,random.index);
+ TM_CHECK(status&&move.frontier!=0x262aa8&&word(a+0x2f4)==0x1200&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ /* Pure caller threshold vectors: disable the attack bit, keep actual C1,
+  * and make both door predicates return on their original angle gate. */
+ uint8_t base[GH_EM202_BYTES];memcpy(base,a,sizeof(base));
+ memset(base+0xf0,0,12);tf_put(base+0xfc,0x3f800000);tf_put(base+0x104,0);
+ memset(base+0x490,0,12);memset(base+0x16a0,0,12);tf_put(base+0x16a0,0x41200000);
+ memset(base+0x1690,0,12);tf_put(base+0x1698,0x41200000);tf_put(base+0x16dc,0);tf_put(base+0x16ec,0);base[0x1864]=0;
+ const unsigned ranks[]={0,1,2,3,6,100},scores[]={0,1000,3000,5000},categories[]={1,2,3,5};
+ const float ranges[]={0,1,4,9,25,64,100,145};unsigned vectors=0;
+ const gh_actor_motion bound=*motion;const gh_object_view resource=e->resource;
+ for(unsigned row=0;row<2;++row){
+  if(row){gh_actor_motion_call turn={0};TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&turn,motion,&motion->b,
+    word(e->resource.bytes+0x1bc8),word(e->resource.bytes+0x1bcc),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&turn));}
+  for(unsigned rr=0;rr<6;++rr)for(unsigned hh=0;hh<4;++hh)for(unsigned dd=0;dd<8;++dd)for(unsigned facing=0;facing<2;++facing){
+   memcpy(a,base,sizeof(base));memcpy(manager,saved_manager,sizeof(saved_manager));manager[0x53b]=manager[0x53c]=manager[0x53d]=manager[0x5a5]=manager[0x5b5]=0;tf_put(manager+0x530,0);tf_put(manager+0x514,0);tf_put(manager+0x510,0);
+   const unsigned rank=ranks[rr],category=categories[hh];const float distance=ranges[dd];
+   level[0x1c]=(uint8_t)scores[hh];level[0x1d]=(uint8_t)(scores[hh]>>8);
+   tf_put(a+0x2f4,0x00010000);tf_put(a+0x16d8,rank);memcpy(a+0x618,&distance,4);tf_put(a+0x768,facing?0x3f860a92:0);tf_put(a+0x5f4,0);
+   gh_game_mt_seed_0030f2b0(&e->b.init->random,8);gh_game_mt expected=e->b.init->random;
+   float radius=rank>=6?144:rank>=3?64:(rank<(category==1?1u:category==2?2u:3u)?3.2399998f:25);
+   if(rank<3&&facing)radius=0;
+   uint32_t expected_state=0x00010000,clock=0,draw=0;
+   if(distance>radius)expected_state=0x1200;
+   else{
+    TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));int32_t signed_draw;memcpy(&signed_draw,&draw,4);clock=(uint32_t)(60+20*(signed_draw%10));
+    const unsigned retreat_rank=category==5?100u:category==1?1u:category==2?2u:3u;
+    if(rank>=retreat_rank&&distance<9)expected_state=0x01001200;
+   }
+   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46,.player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+   gh_actor_motion_status result=gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+   if(!result||word(a+0x2f4)!=expected_state||word(a+0x5f4)!=clock||memcmp(&expected,&e->b.init->random,sizeof(expected)))fprintf(stderr,"idle row%u rank%u cat%u distance%g face%u pc%X state%X/%X clock%X/%X mt%u/%u\n",row,rank,category,distance,facing,move.frontier,word(a+0x2f4),expected_state,word(a+0x5f4),clock,e->b.init->random.index,expected.index);
+   TM_CHECK(result&&move.frontier!=0x262aa8&&move.frontier!=0x212670&&word(a+0x2f4)==expected_state&&word(a+0x5f4)==clock&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+   uint8_t paused[GH_EM202_BYTES];memcpy(paused,a,sizeof(paused));TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&!memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));++vectors;
+  }
+ }
+ /* Explicit post-ray continuation: the real jump helper still needs its
+  * AT service. A pause at55 must not re-enter choice/clock or the ray. */
+ memcpy(a,base,sizeof(base));tf_put(a+0x2f4,0x00010000);tf_put(a+0x16a0,0);tf_put(a+0x16a8,0x41200000);tf_put(a+0x17d0,word((uint8_t*)e->b.work+0x210));
+ gh_game_mt jump_random=e->b.init->random;uint8_t jump_actor[GH_EM202_BYTES];memcpy(jump_actor,a,sizeof(jump_actor));
+ move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=55,.player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+ TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&move.frontier==0x2c2b58&&move.substate67_stage==55);
+ TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&move.frontier==0x2c2b58&&move.substate67_stage==55&&!memcmp(jump_actor,a,sizeof(jump_actor))&&!memcmp(&jump_random,&e->b.init->random,sizeof(jump_random)));
+ e->resource.source.generation++;TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&move.frontier==0x211c08&&!memcmp(jump_actor,a,sizeof(jump_actor))&&!memcmp(&jump_random,&e->b.init->random,sizeof(jump_random)));e->resource=resource;
+ TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&move.frontier==0x2c2b58&&!memcmp(&jump_random,&e->b.init->random,sizeof(jump_random)));
+ /* Direct melee uses the original signed remainder, including negative MT
+  * words (actual ELF, unlike the upstream C unsigned spelling). */
+ for(unsigned category=1;category<=3;++category){
+  memcpy(a,base,sizeof(base));tf_put(a+0x16d0,word(a+0x16d0)|0x200000);tf_put(a+0x2f4,0x00010000);tf_put(a+0x618,0x40800000);tf_put(a+0x16d8,1);tf_put(a+0x5f4,0);
+  manager[0x53b]=manager[0x53c]=manager[0x53d]=manager[0x5a5]=manager[0x5b5]=0;tf_put(manager+0x530,0);tf_put(manager+0x514,0);tf_put(manager+0x510,0);
+  const unsigned score=category==1?0:category==2?1000:3000;level[0x1c]=(uint8_t)score;level[0x1d]=(uint8_t)(score>>8);
+  gh_game_mt_seed_0030f2b0(&e->b.init->random,8);gh_game_mt expected=e->b.init->random;uint32_t draw=0;unsigned selector=0x15;
+  if(category>=2){TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));int32_t value;memcpy(&value,&draw,4);if(value%5==3)selector=0x16;}
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46,.player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+  TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&word(a+0x2f4)==selector*256&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ }
+ /* Genuine issued resource/C1/current-owner negatives, before any draw. */
+ const gh_actor_motion live=*motion;const gh_model_view script=e->initialize.model.model.script;
+ for(unsigned bad=0;bad<10;++bad){
+  *motion=live;e->resource=resource;e->published=1;e->initialize.model.model.script=script;memcpy(a,base,sizeof(base));tf_put(a+0x2f4,0x00010000);
+  if(bad==0)e->resource.source.generation++;if(bad==1)motion->original_call.release_previous=0;
+  if(bad==2)motion->sequence_offset++;if(bad==3)motion->original_call.blend_frames=3;
+  if(bad==4)motion->original_call.flags=2;if(bad==5)motion->b.resource_bytes--;
+  if(bad==6)motion->b.borrowed_resource_handle=1;if(bad==7)e->initialize.model.model.script.bytes++;
+  if(bad==8)e->resource.source.owner=e->b.global_objects;if(bad==9)e->published=0;
+  gh_game_mt expected=e->b.init->random;uint8_t prior[GH_EM202_BYTES];memcpy(prior,a,sizeof(prior));
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46,.player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+  TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&!memcmp(prior,a,sizeof(prior))&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ }
+ *motion=live;e->resource=resource;e->published=1;e->initialize.model.model.script=script;(void)bound;
+ printf("PASS own220 idle %u radius/retreat/frontness/rank/level vectors, two real idle/turn C1 rows, signed clock/attack MT, paused-tail no redraw, ten source/C1/owner refusals; bounded body only\n",vectors);
+ memcpy(a,before,sizeof(before));memcpy(manager,saved_manager,sizeof(saved_manager));e->b.init->random=random;e->b.work->room=room;e->b.save=save;tf_put((uint8_t*)e->b.work+0x5e4,flags);
+}

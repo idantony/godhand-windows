@@ -112,6 +112,9 @@ static void transform_wake_component(gh_enemy_entry *e,gh_actor_motion *motion,
 static gh_actor_motion_status transform_reaction_unused_selector(void *context,uint32_t *pc)
 {(void)context;*pc=0x212c08;return GH_ACTOR_MOTION_UNSUPPORTED;}
 
+
+#include "registered_transform_idle_fixture.inc"
+
 typedef struct {const gh_enemy_entry *entry;unsigned attempts;const gh_motion_sound_request *pending;int16_t program;} transform_end_probe;
 static gh_actor_motion_status transform_end_refuse(void *opaque,const gh_motion_sound_request *r,
  uint32_t *handle,uint32_t *pc)
@@ -413,6 +416,7 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   free(emitters);free(esp);free(fx);free(room_data);free(core);
  }
  transform_wake_component(e,&init.motion.motion,b);
+ transform_idle_component(e,&init.motion.motion,b);
  gh_actor_motion_call release={0};TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&release,&init.motion.motion,NULL,NULL)&&!gh_actor_motion_call_release_step_002a84a8(&release));
  /* Native fixture teardown after real release; no game step reads this stack owner. */
  e->initialize.model.model.motion_owner=NULL;e->request.appearance=saved_app;

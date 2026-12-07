@@ -4434,6 +4434,33 @@ static gh_actor_motion_status continue_ordinary_00212670(gh_enemy202_move *s,uin
     return GH_ACTOR_MOTION_OK;
 }
 
+/* Same original211C08 idle invocation, independent of placement. The
+ * constructor owns MD0/TM3 and its captured issued source after the parent
+ * retires; this caller owns the completed1BC0/1BC8 start0 blend10 C1. */
+static int registered_devil_idle_resource(const gh_enemy202_move *s)
+{
+ const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
+ return !s->enemy&&e&&m&&gh_enemy_entry_has_registered_transform_resource(e)&&
+    registered_motion(&s->runtime)&&m->b.model->motion_owner==m&&
+    m->b.resource_bytes==e->resource.file_extent&&!m->b.borrowed_resource_owner&&
+    !m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&
+    !m->b.borrowed_resource_handle&&!m->b.borrowed_resource_snapshot_known;
+}
+static int registered_devil_idle_motion(const gh_enemy202_move *s)
+{
+ if(s->pending_ai_pc!=0x211c08||!registered_devil_idle_resource(s))return 0;
+ const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
+ const gh_object_view *r=&e->resource;const gh_actor_motion_invocation *call=&m->original_call;
+ if(r->file_extent<0x1bd0||!m->bound||!m->complete||!m->sequence_valid||
+    m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||!call->complete||!call->release_previous||
+    call->model!=m->b.model||call->work!=e->b.work||call->resource!=r->bytes||call->resource_bytes!=r->file_extent||
+    call->motion_offset!=m->motion.offset||call->candidate_offset!=m->sequence_offset||
+    call->start_frame_bits||m->start_frame_bits||call->blend_frames!=10||m->blend_frames!=10||call->flags||m->flags)return 0;
+ for(size_t row=0x1bc0;row<=0x1bc8;row+=8)
+  if(call->motion_offset==word(r->bytes+row)&&call->candidate_offset==word(r->bytes+row+4))return 1;
+ return 0;
+}
+
 /* Devil 0220 within the rank >= 3 idle radius. Attack choice at 262AA8
  * consumes the rear reaction and melee or ranged draws before 212670. */
 static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,
@@ -4448,7 +4475,9 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
     const uint32_t route=word(p+0x16d4),behavior=word(p+0x16d0);
     const float behind=number(word(p+0x760)),face=number(word(p+0x768));
     const float guard=number(word(p+0x17cc));
-    if(work->room!=0x100||word(p+0x564)!=0x220||
+    const int registered=registered_devil_idle_motion(s);
+    if((entry->transform_owner&&idle_caller&&!registered)||
+        (work->room!=0x100&&!registered)||word(p+0x564)!=0x220||
         !isfinite(distance)||distance<0||!isfinite(behind)||!isfinite(face)||!isfinite(guard)||
         word(p+0x6ec)||word(p+0x16c0)||word(p+0x1734)||word(p+0x770)||
         manager[0x53b]||manager[0x53d]||manager[0x5a5]||manager[0x5b5]||
@@ -4462,7 +4491,7 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
     /* 212670's rank >= 3 branch yields a 64 or 144 squared approach
      * radius. Its retreat threshold is at most 9 in this distance band. */
     const unsigned rank=word(p+0x16d8);
-    if(idle_caller&&rank<3&&distance<=144.0f)
+    if(idle_caller&&!registered&&rank<3&&distance<=144.0f)
         return stop(s,0x212670,GH_ACTOR_MOTION_UNSUPPORTED);
 
     const int melee_distance=distance<9.0f;
@@ -4536,7 +4565,17 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
             }
         }
     }
-    const float idle_radius=rank>5?144.0f:64.0f;
+    float idle_radius=rank>5?144.0f:64.0f,retreat_radius=9.0f;
+    if(registered){
+        const unsigned category=heat_category(s);
+        if(!category)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(rank<3){
+            idle_radius=(!rank||(category==2&&rank<2)||category>=3)?number(0x404f5c28):25.0f;
+            if(face>=number(0x3f860a92))idle_radius=0;
+        }
+        static const unsigned retreat_rank[]={0,1,2,3,3,100};
+        if(rank<retreat_rank[category])retreat_radius=0;
+    }
     if(idle_caller&&distance<=idle_radius&&gh_game_mt_next_0030f348(&random,&draw))
         return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
     init->random=random;
@@ -4559,7 +4598,7 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
     int32_t signed_draw;
     memcpy(&signed_draw,&draw,sizeof(signed_draw));
     put(p+0x5f4,60+20*(signed_draw%10));
-    if(melee_distance&&(heat_category(s)<5||word(p+0x16d8)>=100)){
+    if((registered?distance<retreat_radius:melee_distance&&(heat_category(s)<5||word(p+0x16d8)>=100))){
         /* Original 212A50 retreats with variant 1 inside the rank's
          * squared 9-unit threshold when the attack choice returned zero. */
         enemy_decision(p,0,0x12,1);
@@ -4578,7 +4617,9 @@ static gh_actor_motion_status devil_far_idle_00262aa8(gh_enemy202_move *s,uint8_
     const float distance=number(word(p+0x618));
     const float go=number(word(p+0x16c0)),avoid=number(word(p+0x1734));
     const float hold=number(word(p+0x770)),guard=number(word(p+0x17cc));
-    if(work->room!=0x100||word(p+0x564)!=0x220||!isfinite(distance)||distance<=144.0f||
+    const int registered=registered_devil_idle_motion(s);
+    if((entry->transform_owner&&!registered)||(work->room!=0x100&&!registered)||
+        word(p+0x564)!=0x220||!isfinite(distance)||distance<=144.0f||
         !isfinite(go)||!isfinite(avoid)||!isfinite(hold)||!isfinite(guard))
         return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(go>0)enemy_decision(p,0,0x13,0);
@@ -4617,7 +4658,7 @@ static gh_actor_motion_status devil_far_idle_00262aa8(gh_enemy202_move *s,uint8_
 
 static gh_actor_motion_status enemy_door_jump_0024bda0(gh_enemy202_move *s,uint8_t *p)
 {
-    const gh_boot_work *work=s->enemy->b.entry.work;
+    const gh_boot_work *work=s->runtime.entry->b.work;
     /* Original 24BDA0 excludes R100 before querying the room AT manager. */
     if(work->room==0x100||((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)!=0)
         return GH_ACTOR_MOTION_OK;
@@ -4632,7 +4673,7 @@ static gh_actor_motion_status enemy_door_jump_0024bda0(gh_enemy202_move *s,uint8
         return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
     if(ordered_abs(turn)>number(0x3f060a92))return GH_ACTOR_MOTION_OK;
 
-    const gh_title_player_view *actor=&s->enemy->entry.object.view;
+    const gh_title_player_view *actor=&s->runtime.entry->object.view;
     if(!s->scene_jump_at||!s->scene_jump_room.bytes||!position(actor,origin))
         return stop(s,0x2c2b58,GH_ACTOR_MOTION_UNSUPPORTED);
     float yaw;
@@ -4662,6 +4703,8 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
     gh_actor_motion *motion=actor_state->motion;
     const uint32_t dependency=word(p+0x564);
     const gh_boot_work *room_work=actor_state->entry->b.work;
+    if(dependency==0x220&&actor_state->entry->transform_owner&&!registered_devil_idle_resource(s))
+        return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r102_em00=room_work->room==0x102&&dependency==0x200;
     const int r104_boss=gh_enemy203_is_r104_entry(&actor_state->entry->request,room_work->room);
     const int player_alive=(int16_t)half(s->player->bytes+0x54a)>0;
@@ -4865,9 +4908,17 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
         if(s->substate67_stage!=54)s->substate67_stage=5;
     }
     if(!s->enemy&&s->substate67_stage==54){
-        gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,NULL);
+        int selected=0;
+        gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
         if(status)return status;
-        /* 24BDA0's original room=100 exclusion follows the ray. */
+        s->substate67_stage=selected?5:55;
+    }
+    if(!s->enemy&&s->substate67_stage==55){
+        /* Original212BE0 still calls24BDA0 after a zero door-ray return.
+         * Its room100 exclusion lives in the callee; a later pause must not
+         * repeat the completed ray, attack selection or idle-clock draw. */
+        gh_actor_motion_status status=enemy_door_jump_0024bda0(s,p);
+        if(status)return status;
         s->substate67_stage=5;
     }
     if(!s->enemy&&s->substate67_stage==5)return advance_state0_tail(s,p);
