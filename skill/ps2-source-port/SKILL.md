@@ -84,6 +84,13 @@ still dereference a legacy host wrapper even when the original actor layout is
 compatible. Test a missing-dependency retry as well as the complete path, keeping
 sampling, timers, writes and the full RNG state from repeating.
 
+When accelerating native GPU checks by omitting drawing, preserve explicit
+drawn intervals required by framebuffer feedback or resource initialization.
+A complete CPU trace alone does not prove valid GPU history. Extending a cap
+must preserve an already validated resumption point. Keep the failed run and
+change only the omission schedule for the first comparison; never fabricate
+display history or weaken renderer certificates to make the check pass.
+
 Compile public interfaces with the actual host SDK included first. Legacy
 Windows macros such as far/near can erase apparently valid field names; catch
 this with an early C/C++ interface check, and keep QA-only driver code guarded

@@ -1,9 +1,40 @@
 # Verified progress
 
-This is an early source port, **not a playable Windows game**. The chosen route
-is readable recovery of original game code with native platform adaptation.
+This source port remains incomplete. Bounded native gameplay is verified below.
+The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
+
+## Transform lifecycle, Retry and original E2 benefit / 变身生命周期、重试与原E2收益
+
+Frozen source `eafbfcbf` passes441 actually executed native tests /1305 steps;
+1725 authored files /1399 native compile inputs are authenticated. Main, CPU and
+Direct3D QA build from this source. Five distinct native route references match:
+R10015001 Move observations/cap17500; R101getup18929; Retry20500 including fresh
+room reentry; R102 prior9257/9240 pairs, then complete frames9282/9283. The next
+R102 frames9283/9284 still stop at300628 effect cleanup. No room clear is inferred.
+
+At9265 the original E2 benefit completes, proved by Work610=3E2 afterFFFF;
+Heat fills, player4F0 gets01000000, and actual0:DE prepares1422/queues native890.
+Money200 is unchanged because Heat was not full before collection. The unrelated
+2:C8 NULL branch is component evidence, not this run's selected sound. Exact OM
+handle and complete item retirement are not measured by the enemy observer.
+
+Same-source GPU repeats9282 input/state pairs,704 scene+186 card Presents and
+zero renderer/world/effect/window errors. Five world/composite pairs end at the
+actually presented9132. Body/legs are visible and opaque; a card obscures the
+head, so complete mesh appearance remains unverified. Audio is software-muted,
+with10% per-process volume readback, not an audible-playback claim.
+
+A separate failed schedule skips across the transform and stops at9203/scene9053
+with an OT effect preparation failure. Same EXE/input with drawing retained from
+9185 passes. Failed evidence remains failed; the planner now accepts explicit
+retained drawing intervals. Recorded summaries and source identities have
+separate scopes. Comparisons repeat retained native recordings, not PS2 hardware.
+
+本节点完成原生起身／后续AI、Retry确认后重进房间、变身后续与E2实际收益；441项原生测试通过。
+同源GPU验证9,282条输入／状态、704场景帧；保留失败跳绘安排并修复计划方法，不修改绘制历史证书。
+新敌人头部仍被卡片遮挡，完整外观未验收；效果清理、更多动作与完整游戏流程继续开发。
 
 ## Registered transform and paired-death integration / 变身构造与配对死亡整合
 

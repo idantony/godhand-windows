@@ -10,6 +10,26 @@ aliases are read only when their complete vector lies within the declared view.
 These project tools support readable source recovery. They do not generate a
 finished port or execute guest instructions in the production runtime.
 
+`summarize-device-actors.py CASE --output FRESH.json` hashes existing launch,
+verification and stderr records and groups successful actor submissions by
+scene/handle/kind. It preserves raw opacity/flags and missing fields, accepts
+both recorded capture schemas, and reports trace/hash problems explicitly.
+It neither authenticates the EXE again nor inspects pixels or accepts gameplay;
+use the source-identity and capture-export tools for those separate checks.
+
+`plan-draw-skip.py` accepts `--retain-draw-intervals FIRST:END_EXCLUSIVE ...`.
+These intervals stay drawn when the proposed omission range or tick cap grows.
+Retain previously validated resumption points across framebuffer-feedback and
+asset initialization. CPU state4 alone does not prove valid display history.
+The resulting schedule still requires an actual matching device run; changing
+the schedule must not fabricate renderer history or weaken source checks.
+
+GPU source6's omitted interval ending9203 fails at its first restored scene9053;
+the same EXE/CPU/input with drawing retained from9185 matches all9282 states,
+including704 scene Presents. Both runs retain their separate identities. This
+is evidence for that explicit schedule, not proof that arbitrary gameplay
+intervals are safe to omit.
+
 `build-native.py --archive-report FRESH.json` records the selected project and
 child working directory, initial source hashes, each linked test's source and
 EXE hashes, and the EXE hash immediately before execution. A changed EXE is

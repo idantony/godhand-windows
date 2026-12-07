@@ -49,7 +49,7 @@ nativequeued890, not2:C8/NULL! Money200 unchanged because Heat wasn't fullbefore
 `V/e2-collection-source6-review-dec07` pins direct evidence. No exactOMhandle/
 spawn-retirement trace; don't attribute enemy roster counts to item lifetime.
 
-P/cpu-bounded9282 is an actual complete-cap9264? NO: **9282**, all9282raw/state
+P/cpu-bounded9282 is an actual complete-cap9282 run, all9282raw/state
 repeated exactly. P/device6 FAILED, no verification.json: matches only1..9203,
 exit1 on first restored drawing scene9053/tick9203, QA_OT_FAILURE world-effect
 error8/index1152921504606847022 = effect_queue[46], world_frontier2E9D48.
@@ -57,17 +57,25 @@ Recipe moved skipend9185->9203 across9199birth. Whether that caused failure is
 unproven. CurrentB source_present0 is an unrelated hitarea diagnostic, NOT that
 effect job's resource certificate. Don't infer causal ownership from adjacentlogs.
 
-Root is running P/device6b on SAMECPU6/QA6 and bounded9282, only restore proven
+P/device6b passed on SAMECPU6/QA6 and bounded9282, only restoring proven
 skip intervals800:5824/5931:9185 (newdraw-plan6b); capture9114/9125/9130/9131/9132,
-actortrace9130:9132:418:490. **Read result, no success assumed.** Keep failed6.
-GPU5 remains latest accepted same-source GPU (source5), not source6 acceptance.
+actortrace9130:9132:418:490: all9282raw/state match,704scene+186cardPresents,
+zeroerrors, actualdrained9132; gpu-identities6b.json binds source6CPU+QA. Keep
+failed6. Root viewed9130world/9132composite: opaque body/legs/purpleeffects,
+card still obscureshead, so completeappearance notaccepted. Actual279submissions,
+93childnormal/scene, no parentsubmissions atlast3scenes; no pixelownershipclaim.
+tool-device6b-summary.json records rawfield stability/hashmatched. Planner09ec2f3e
+supports --retain-draw-intervals9185:9283;22tests PASS and actual
+plan6-protected-root.json reproduces accepted skips from a requested9203end.
 
-Current owners: ordinary_lifecycle handles300628 actualpostretirement emitter
+Current owners: ordinary_lifecycle delivered1a07c877 for300628 actualpostretirement emitter
 metadata: existing detach clears actor/model but new ambient gate still rejects;
-must allow genuine destroy-only token without dereferencing freedparts, retain
-node-consumption cert/A->B refusals. Use realEMSrelease, not manualVT/pub fixture.
-r101_keycard read-only GPU6 OTjob46/skip-history diagnosis; no enginechange until
-6b A/B. Dedicated chat cursor59 implements source-proven268788 timer16EC/bit800/
+uses genuine destroy-only token without dereferencing freedparts, retains
+node-consumption cert/A->B refusals. Threecomponents401steps pass with realEMS
+MODE3/model/actor/registry release. Root reviewed but has NOT yet cherry-picked;
+do not claim actual9283 fixed. `V/ambient-retire-eaf-dec07/REPORT.md`.
+r101_keycard delivered explicitdraw planner4fa896/root09ec, nowidle.
+Dedicated chat cursor60 implements source-proven268788 timer16EC/bit800/
 16F0 prefix before220type return (noCPU/GPU); stage9groundqueue risk stays separate.
 `V/own220-next-handlers-preaudit-dec07/REPORT.md` maps12/13/14; do not blindly
 admit those handlers:13/14 still contain NULL ordinary wrappers and differentMDrows.
@@ -77,7 +85,9 @@ successful actor submissions without gameplay/pixel acceptance.10Python tests
 PASS. Actual tool-device5-summary.json561records/hashmatched; failed6 summary
 correctly reports missingproof/unknowntrace. Capture old/new schemas supported,
 failed draws excluded from successfulraw statistics. Installedskill priorbase
-0cc118ca (skill-sync5). No new publicpush yet; latestprivateestimate45% unchanged.
+deb84702 (skill-sync6). Public source6 milestone docs are being curated; no new
+push yet, privateestimate45% unchanged. Preflight at olddeb847 is inP/P/;
+final HEAD needs its own history audit before publishing.
 
 ## Published milestone
 

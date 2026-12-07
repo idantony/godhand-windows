@@ -2,138 +2,148 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-06",
-    "date_basis": "native verification UTC",
-    "full_verification_source": "b79dd46872bdc802b8cb50dc9aeaf7c0c4b94f7f",
-    "native_tests_passed": 439,
-    "native_steps_passed": 1300,
+    "date_basis": "Codex client date; native receipt UTC retained separately",
+    "native_receipt_created_utc": "2026-12-07T01:40:20.866413+00:00",
+    "full_verification_source": "eafbfcbf7e6ba6190e0ac5a9f00b74bc75829c55",
+    "native_tests_passed": 441,
+    "native_steps_passed": 1305,
     "optional_checks_unrequested": 20,
-    "frozen_files_unchanged": 1708,
-    "native_compiled_inputs_unchanged": 1385,
+    "frozen_files_unchanged": 1725,
+    "native_compiled_inputs_unchanged": 1399,
     "windows_main_built": true,
     "windows_cpu_built": true,
-    "windows_waypoint_built": true,
-    "executed_cpu_source": "1145506d6d6d8db3030d14756bfd458d4dd6601e",
-    "cpu_executable_sha256": "c91366eff10065edaf2e7185e8d922e359adae62960f8c2f3fa0df2bae83b09d",
-    "exact_cpu_execution_equivalence_verified": true,
-    "cpu_compile_source_maps_identical": true,
-    "cpu_compiled_sources": 827,
+    "windows_device_qa_built": true,
+    "cpu_executable_sha256": "e66f85a3f2fe0d8cb401c8415e333345d5c2436cbbefd31c8abbd82f0772651e",
+    "cpu_compiled_sources": 829,
     "source_and_launch_identity_verified": true,
-    "old_failed_native_suite_reclassified": false,
+    "comparison_scope": "retained native recordings; not PS2 hardware equivalence",
     "cpu_routes": {
-      "r100_new_game": {
-        "matched_move_observations": 15001,
+      "r101-getup": {
+        "passed": true,
+        "unit": "raw/state pairs",
+        "matched": 18929,
+        "terminal_tick": 18929,
+        "frontier": "00000000",
+        "room": 257,
+        "player_hp": 11,
+        "terminal_phase": 0,
+        "last_observed_key_cards": 1,
+        "key_cards_observation_tick": 18929
+      },
+      "r102-e2-benefit": {
+        "passed": true,
+        "unit": "raw/state pairs",
+        "matched": 9257,
+        "terminal_tick": 9283,
+        "frontier": "00300628",
+        "room": 258,
+        "player_hp": 100,
+        "terminal_phase": 1
+      },
+      "r102-child-wait": {
+        "passed": true,
+        "unit": "raw/state pairs",
+        "matched": 9240,
+        "terminal_tick": 9284,
+        "frontier": "00300628",
+        "room": 258,
+        "player_hp": 100,
+        "terminal_phase": 1
+      },
+      "r101-retry": {
+        "passed": true,
+        "unit": "raw/state pairs",
+        "matched": 20500,
+        "terminal_tick": 20500,
+        "frontier": "00000000",
+        "room": 257,
+        "player_hp": 100,
+        "terminal_phase": 0,
+        "last_observed_key_cards": 0,
+        "key_cards_observation_tick": 20500
+      },
+      "r100-stock": {
+        "passed": true,
+        "unit": "player updates",
+        "matched": 15001,
         "terminal_tick": 17500,
         "frontier": "00000000",
-        "player_hp": 0,
-        "matched_sound_waits": 13,
-        "card_created": false,
-        "room_cleared": false
-      },
-      "r101_long_grab_death": {
-        "matched_input_state_pairs": 19200,
-        "terminal_tick": 19200,
-        "frontier": "00000000",
-        "player_hp": 0,
-        "key_cards": 1,
-        "retry_ready": true,
-        "retry_confirmed": false,
-        "native_d6_submitted": true,
-        "native_b4_submissions": 2,
-        "matched_sound_waits": 27,
-        "unchanged_card_files": 3,
-        "room_exit_verified": false
-      },
-      "r101_counter_core7": {
-        "matched_input_state_pairs": 18831,
-        "terminal_tick": 18832,
-        "terminal_phase": 1,
-        "frontier": "002CBF78",
-        "new_core7_prepared": true,
-        "new_core7_submitted": false,
-        "next_uncovered_service": "CORE 0134 attached sound",
-        "complete_terminal_frame": false
-      },
-      "r102_transform_flags0": {
-        "matched_input_state_pairs": 9199,
-        "terminal_tick": 9200,
-        "terminal_phase": 1,
-        "frontier": "00291D48",
-        "last_complete_tick": 9199,
-        "registered220_factory_returned": true,
-        "player_hp": 100,
-        "script_count_after_birth": 0,
-        "door_open": false,
-        "matched_sound_waits": 26,
-        "unchanged_card_files": 3,
-        "room_cleared": false
-      },
-      "r102_transform_flags02000000": {
-        "matched_input_state_pairs": 9240,
-        "terminal_tick": 9241,
-        "terminal_phase": 1,
-        "frontier": "00291D48",
-        "last_complete_tick": 9240,
-        "registered220_factory_returned": true,
-        "player_hp": 100,
-        "script_count_after_birth": 0,
-        "door_open": false,
-        "matched_sound_waits": 26,
-        "unchanged_card_files": 3,
-        "room_cleared": false
+        "room": "0100",
+        "terminal_phase": 0
       }
     },
-    "native_test_executable_reuse": {
-      "reused_programs": 453,
-      "rebuilt_programs": 6,
-      "actual_tests_executed": 439,
-      "all_selected_tests_executed": true,
-      "program_counts_include_optional_build_targets": true
+    "actual_e2_benefit": {
+      "tick": 9265,
+      "completed_original_call": "001C1370",
+      "completion_marker": "Work610 = 03E2, previous FFFF",
+      "heat_full": true,
+      "player_event4f0": "01000000",
+      "money": 200,
+      "gold_bonus": false,
+      "requested_sound": "0:DE",
+      "original_handle": 1422,
+      "native_queued_voice": 890,
+      "bank2_C8_used": false,
+      "exact_item_retirement_verified": false
     },
-    "original_core5": {
-      "routing": "descriptor flag8 / AFD index0 / core.afs member0",
-      "channels": 2,
-      "sample_rate_hz": 24000,
-      "frames": 71689,
-      "obsolete_adpcm_placeholder_not_used": true
-    },
-    "captured_source_epoch_validation": {
-      "finite_registered_seq": true,
-      "core5_and_core7": true,
-      "borrowed_long_death_d6_b4": true,
-      "real_same_address_valid_replacement_rejected": true,
-      "detached_independent_playback_separate": true
-    },
-    "new_gpu_gameplay_run": true,
-    "full_native_and_latest_device_production_sources_identical": false,
-    "bounded_gpu_routes": [
-      {
-        "route": "R102 registered220 birth",
-        "source_commit": "c6d11e53412e90f5e79aebf64eb24fd2f5df5176",
-        "matched_input_state_pairs": 9199,
-        "actual_scene_presents": 646,
-        "mc_presents_separate": 186,
-        "capture_scene_serials": [
-          9047,
-          9048,
-          9049
+    "gpu": {
+      "production_source_matches_full_native_suite": true,
+      "executable_sha256": "141f6d80661c6488c2f145f8c90c52180830ec6458f75aefb67ca8706e26260b",
+      "matched_input_state_pairs": 9282,
+      "actual_scene_presents": 704,
+      "mc_presents_separate": 186,
+      "terminal_scene": 9132,
+      "terminal_scene_presented": true,
+      "capture_scene_serials": [
+        9114,
+        9125,
+        9130,
+        9131,
+        9132
+      ],
+      "world_and_composite_planes": 10,
+      "renderer_errors": {
+        "renderer_error": 0,
+        "world_gpu_error": 0,
+        "effect_post_error": 0,
+        "window_error": 0
+      },
+      "audio_muted": true,
+      "test_session_percent_requested_and_read_back": 10,
+      "successful_actor_submissions_in_bounded_observer": 279,
+      "complete_transformed_mesh_appearance_verified": false,
+      "visual_scope": "Opaque body and legs visible; card billboard obscures head. No per-pixel ownership claim.",
+      "failed_schedule_retained": {
+        "matched_through_tick": 9203,
+        "scene": 9053,
+        "failure": "world-effect OT preparation; no successful verification",
+        "skip_end": 9203
+      },
+      "accepted_schedule": {
+        "skip_intervals": [
+          "800:5824",
+          "5931:9185"
         ],
-        "world_and_composite_planes": 6,
-        "renderer_errors": 0,
-        "audio_muted": true,
-        "test_session_percent_read_back": 10,
-        "complete_transformed_mesh_appearance_verified": false
+        "required_drawing_retained": [
+          9185,
+          9283
+        ],
+        "same_executable_and_cpu_reference_as_failed_schedule": true
       }
-    ],
-    "gpu_scope": "Separate c6 build and bounded birth captures; actual body gaps/dark triangles unresolved. A separately versioned QA observer experiment preserves all6 pixel hashes. Not latest-source full rendering acceptance.",
-    "observer_is_separate_experiment": true,
-    "workflow": {
-      "atomic_clean_source_freeze": true,
-      "early_strict_freezer_identity_check": true,
-      "recorded_cpu_frontier_summary": true,
-      "shared_build_roots": 2,
-      "frozen_test_executable_reuse_still_executes_tests": true
     },
-    "playable_game_verified": false
+    "workflow": {
+      "shared_build_roots": 2,
+      "all_selected_native_tests_executed": true,
+      "per_route_bound_observation_and_caps": true,
+      "recorded_device_summary_tool": true,
+      "explicit_retained_draw_intervals": true,
+      "failed_receipts_preserved": true
+    },
+    "remaining_boundaries": [
+      "Actual R102 effect cleanup300628 at9283/9284; next fix has component evidence but is not included in this source",
+      "Original268788 timer/fade prefix and additional own220 decisions remain under source review",
+      "No full R100 clear, R101 exit/second key, complete transformed appearance or campaign completion established by these routes"
+    ]
   },
   "milestone_33dbd20": {
     "date": "2026-12-07",
@@ -276,8 +286,8 @@
     "frozen_reuse_strategy_tests_passed": 23
   },
   "historical_sections_scope": "Other sections below retain their original source revisions and verification dates; consult current_milestone for this integration.",
-  "verified_utc": "2026-12-03T04:17:08Z",
-  "stage": "r103-boss-entry-direct3d-and-r102-exit-slot-write",
+  "verified_utc": "2026-12-07T01:40:20.866413+00:00",
+  "stage": "post-transform-lifecycle-native-pickup",
   "playable": false,
   "r103_first_two_waves": {
     "runtime": "Windows CPU",
@@ -5124,5 +5134,140 @@
       "current_room_clearance_verified": false,
       "playable": false
     }
-  ]
+  ],
+  "milestone_b79dd46": {
+    "date": "2026-12-06",
+    "date_basis": "native verification UTC",
+    "full_verification_source": "b79dd46872bdc802b8cb50dc9aeaf7c0c4b94f7f",
+    "native_tests_passed": 439,
+    "native_steps_passed": 1300,
+    "optional_checks_unrequested": 20,
+    "frozen_files_unchanged": 1708,
+    "native_compiled_inputs_unchanged": 1385,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_waypoint_built": true,
+    "executed_cpu_source": "1145506d6d6d8db3030d14756bfd458d4dd6601e",
+    "cpu_executable_sha256": "c91366eff10065edaf2e7185e8d922e359adae62960f8c2f3fa0df2bae83b09d",
+    "exact_cpu_execution_equivalence_verified": true,
+    "cpu_compile_source_maps_identical": true,
+    "cpu_compiled_sources": 827,
+    "source_and_launch_identity_verified": true,
+    "old_failed_native_suite_reclassified": false,
+    "cpu_routes": {
+      "r100_new_game": {
+        "matched_move_observations": 15001,
+        "terminal_tick": 17500,
+        "frontier": "00000000",
+        "player_hp": 0,
+        "matched_sound_waits": 13,
+        "card_created": false,
+        "room_cleared": false
+      },
+      "r101_long_grab_death": {
+        "matched_input_state_pairs": 19200,
+        "terminal_tick": 19200,
+        "frontier": "00000000",
+        "player_hp": 0,
+        "key_cards": 1,
+        "retry_ready": true,
+        "retry_confirmed": false,
+        "native_d6_submitted": true,
+        "native_b4_submissions": 2,
+        "matched_sound_waits": 27,
+        "unchanged_card_files": 3,
+        "room_exit_verified": false
+      },
+      "r101_counter_core7": {
+        "matched_input_state_pairs": 18831,
+        "terminal_tick": 18832,
+        "terminal_phase": 1,
+        "frontier": "002CBF78",
+        "new_core7_prepared": true,
+        "new_core7_submitted": false,
+        "next_uncovered_service": "CORE 0134 attached sound",
+        "complete_terminal_frame": false
+      },
+      "r102_transform_flags0": {
+        "matched_input_state_pairs": 9199,
+        "terminal_tick": 9200,
+        "terminal_phase": 1,
+        "frontier": "00291D48",
+        "last_complete_tick": 9199,
+        "registered220_factory_returned": true,
+        "player_hp": 100,
+        "script_count_after_birth": 0,
+        "door_open": false,
+        "matched_sound_waits": 26,
+        "unchanged_card_files": 3,
+        "room_cleared": false
+      },
+      "r102_transform_flags02000000": {
+        "matched_input_state_pairs": 9240,
+        "terminal_tick": 9241,
+        "terminal_phase": 1,
+        "frontier": "00291D48",
+        "last_complete_tick": 9240,
+        "registered220_factory_returned": true,
+        "player_hp": 100,
+        "script_count_after_birth": 0,
+        "door_open": false,
+        "matched_sound_waits": 26,
+        "unchanged_card_files": 3,
+        "room_cleared": false
+      }
+    },
+    "native_test_executable_reuse": {
+      "reused_programs": 453,
+      "rebuilt_programs": 6,
+      "actual_tests_executed": 439,
+      "all_selected_tests_executed": true,
+      "program_counts_include_optional_build_targets": true
+    },
+    "original_core5": {
+      "routing": "descriptor flag8 / AFD index0 / core.afs member0",
+      "channels": 2,
+      "sample_rate_hz": 24000,
+      "frames": 71689,
+      "obsolete_adpcm_placeholder_not_used": true
+    },
+    "captured_source_epoch_validation": {
+      "finite_registered_seq": true,
+      "core5_and_core7": true,
+      "borrowed_long_death_d6_b4": true,
+      "real_same_address_valid_replacement_rejected": true,
+      "detached_independent_playback_separate": true
+    },
+    "new_gpu_gameplay_run": true,
+    "full_native_and_latest_device_production_sources_identical": false,
+    "bounded_gpu_routes": [
+      {
+        "route": "R102 registered220 birth",
+        "source_commit": "c6d11e53412e90f5e79aebf64eb24fd2f5df5176",
+        "matched_input_state_pairs": 9199,
+        "actual_scene_presents": 646,
+        "mc_presents_separate": 186,
+        "capture_scene_serials": [
+          9047,
+          9048,
+          9049
+        ],
+        "world_and_composite_planes": 6,
+        "renderer_errors": 0,
+        "audio_muted": true,
+        "test_session_percent_read_back": 10,
+        "complete_transformed_mesh_appearance_verified": false
+      }
+    ],
+    "gpu_scope": "Separate c6 build and bounded birth captures; actual body gaps/dark triangles unresolved. A separately versioned QA observer experiment preserves all6 pixel hashes. Not latest-source full rendering acceptance.",
+    "observer_is_separate_experiment": true,
+    "workflow": {
+      "atomic_clean_source_freeze": true,
+      "early_strict_freezer_identity_check": true,
+      "recorded_cpu_frontier_summary": true,
+      "shared_build_roots": 2,
+      "frozen_test_executable_reuse_still_executes_tests": true
+    },
+    "playable_game_verified": false
+  }
 }
