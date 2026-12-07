@@ -131,7 +131,7 @@ P/routes3/results.json andidentities3.json:3/3 pass. R101exact18832prefix,
 E2 actuallycreated/initialized/positioned, stops ownCOREFA/2CBF78 at9240;
 alternatechild remains9241/24C0F0. P/INTEGRATION3.json preserves this scope.
 
-Root production8eba6f0a additionally integrates (notyet combined-executed):
+Source4 c3485617 additionally integrates (actual results below):
 - 78aa353/root5f551dd: own220/flags02000000 original257E90 wait/rebind/timer/
   fade reaction.2workercomponents398steps pass; no newactual9241 success yet.
 - be5d106/rootcc334bd7: genuineE2 birthCOREFA63184outputframes/FNVFE8B2B083D157607,
@@ -146,14 +146,53 @@ Root production8eba6f0a additionally integrates (notyet combined-executed):
   om_sound pending-only(owner,key)cancel preserves completedvoice lifetime and
   OMslotreuse.4workercomponents403steps pass; actualE2collection awaitsroot.
 
-- root next: P/source4 cleanfreeze, fullnative4-full (expected441tests; useactual
-  report), oneCPU4/main4/QA4, same-inputroutes, then actualopaque-phaseGPUifreached.
-  Preserve all earlier snapshots/launches andGPU1; newunknowns remain honeststops.
-- ordinary_lifecycle: read-only review benefit/FA/pendingcancel/OMslot lifetime.
-- r101_keycard: deliveredgetup40c3f63, nowidle until actualnewfrontier.
-- continuation_integration_review: deliveredE2benefit0bcb47a, nowidle.
-- Dedicated chat local01a2331b-4639-7922-a8c9-1c0956a8a573 (cursor51): delivered
-  78aa andreadonlyCORE8C preaudit. Original257E90 onlyrequests8C atendedmotion/
+## Actual source4 failure and current source5 verification
+
+P/source4 c3485617fe637018ebe86044d0be5f3e83426232: native4-full441 tests/
+1305steps PASS. CPU4 SHA7341a94f55fc7d7ce3ee3bf66f4e3ca91741233599638f6509cb958f209c4058;
+main4/QA4 also built. routes4/results.json is **4/5**, NOT accepted all-routes:
+- R101getup1..18890 exact, completes18929/frontier0/Gene11/actor18HP24.
+  Separate r101-neutral-tail4b appends600 explicit neutral samples to19529,
+  frontier0 but Gene naturally dies; this is not a room/campaign clear.
+- R102E2 prefix1..9239 exact,9257 complete,9258/262AA8 in own220 idle211C08.
+  Gene100/child330. New item created/birth prefix runs, full pickup not claimed.
+- R102child-wait1..9240 exact,9241 crashes0xC0000005. Preserve failed launch,
+  stderr and console; do not replace it with a later passing component.
+- Retry20500 exact/frontier0; R10015001Move observations/cap17500/frontier0.
+
+Dedicated fix9e6ec661/rootaf50244d: source4 CPU actual debug first+second chance
+RVA23AE3E/read0x5B0, PDB maps game_enemy_move.c:2497; NULL legacy work was used
+by the new extra actor during26EB20 ground pitch. Use runtime entry/scene actor
+table, retaining original terrain algorithm. Genuine active-camera/SEQ0208
+components cover missing scene131E10 retry, two queries and full frame return,
+no repeated samples/timer/fullMT. `V/r102-child-crash-c3485617-dec07/HANDOFF.md`.
+
+e6c67e88/rootd329e696 adds registered own220 completed1BC0/1BC8 idleC1, original
+low-rank262AA8/211C08 thresholds and signed%5/%10. Original post-ray zero must
+call24BDA0; oldroom100 callee returns early, newroom102 cannot omit it. Stage55
+retains completed ray/selection on AT retry. Two workerfocus PASS; missingAT
+2C2B58 remains real. `V/own220-idle-choice-c348-dec07/HANDOFF.md`.
+
+Rootaa18a1cf also integrates bounded raw Heat/money/award/player-event observer
+(delivery454e156e; two observationtests399steps/Python9 PASS). Resources unknown
+on partial/unavailable state; player_known independent only after globals known.
+No observer resource read has yet been accepted from a source5 actual run.
+
+P/source5 is clean d329e696, includes both fixes and observer, plus replay help
+1b6666a6. Native5 full and CPU5/main5/QA5 started; routes5 plans compare all prior
+complete prefixes (R10118929/E2 9257/child9240/Retry20500/R100Move) then extend
+same retained inputs. **Read actual reports; no success assumed.** Next GPU must
+use source5 matching CPU+QA receipts and a genuinely complete bounded CPU case.
+
+- ordinary_lifecycle: one oldCPU4 ordinary Square tail afterR10118929; only
+  explicit input pulses, noHP edits/tuning loop, no build orGPU.
+- r101_keycard: idle after e6c67e88; assign from next actual frontier.
+- cdb_setup: writing read-only INTEGRATION4 evidence summary; portable debugger
+  complete, no global install/config. E:/.tools/cdb-x64/cdb.exe is version
+  10.0.26100.9457, PE8664, Microsoft signed, CLI -version exit0.
+- Dedicated chat local01a2331b-4639-7922-a8c9-1c0956a8a573 (cursor52): auditing
+  remaining legacy-wrapper dependencies in newtype shared finish, read-only.
+  Earlier CORE8C preaudit: Original257E90 onlyrequests8C atendedmotion/
   17CC>0; CORE slot91/14k monoADPCM14728rawframes,+28FFFF fits existingnative
   genericservice. Noactual8C submission or needfornewprofile claimed.
 
@@ -172,6 +211,13 @@ subdirnative; CPUstartup-cpu-qa; QAstartup-qa. Prefix/fullnative tests execute.
 Match Movie/WAIT protocols; preserve physical inputs and explicit tail intent.
 Cross is native0x1000->raw40->logical10000000;0x4000isSquare. Keep badRetry1 and
 realRetry2 failures as history, not success/source-fix claims.
+
+Raw wrapper --segments uses an OBJECT {"segments":[...]} (batch route plans
+instead use an array). All segment values are integers; connected is0/1,
+not JSON boolean. Failed neutral-tail4 plan is preserved; corrected plan2 is
+the real r101-neutral-tail4b run. Resolve actual Windows crash RVAs with
+scripts/resolve-windows-crash.py and the matching EXE/PDB; component and
+production RVAs differ even for the same source line.
 
 Actual ELF SHA3192ce89412d028a428970d3fcf58a56514878810e7e0608f2684966b10a3b95.
 REA7unsupported; standaloneGhidraworks. InstalledskillreceiptP/skill-sync3.json

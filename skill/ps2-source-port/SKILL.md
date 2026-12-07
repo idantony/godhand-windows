@@ -77,6 +77,13 @@ while an old room-limited branch silently writes different initialization fields
 before the next visible frontier. Check the whole constructor result and original
 random-call order, then confirm the actual route beyond that invocation.
 
+A component stopped at a missing dependency has not exercised its downstream
+tail. Supply genuine active dependencies for the newly admitted runtime type
+and require the original invocation to return completely. Shared helpers may
+still dereference a legacy host wrapper even when the original actor layout is
+compatible. Test a missing-dependency retry as well as the complete path, keeping
+sampling, timers, writes and the full RNG state from repeating.
+
 Compile public interfaces with the actual host SDK included first. Legacy
 Windows macros such as far/near can erase apparently valid field names; catch
 this with an early C/C++ interface check, and keep QA-only driver code guarded
