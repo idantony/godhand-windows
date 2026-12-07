@@ -94,37 +94,49 @@ could reachdrawalpha1/clear10 around45effective updates while1704>0; verify real
 fields before full-appearance acceptance. Never forcealpha or patch triangles.
 26EB20 is separate ground/pitch, not opacity. Earlier c6GPU retains its own source.
 
-## Root changes after source1 — next combined run required
+## Source2 actual execution and next root changes
 
-Current production e080f53 additionally has:
+P/source2 at296febe has5focusedtests PASS and three actual same-CPU routes,
+identities2.json /routes2/results.json. Additional recovered operations:
 - 34c0c76 (deliverydacc11f): original26EB20 ground algorithm unchanged, admitted
   genuine registered528/530 completedC1/source. Worker components pass real
   broad-phase misses/two retained ground samples/retry and8negative classes,
-  0MT; noactualR101floor success yet. Case `V/default-counter-ground26eb20-dec07`.
+  0MT. Root18832 now completes originalfloor/voiceupdate: CORE7 original1535->
+  native1252/225044frames andCORE1341537->1250/49029frames actuallyqueued.
+  Next18833 stops atcounter_heat caller qualification (amount10), notfullgain.
+  Case `V/default-counter-ground26eb20-dec07`; P/counter-voices2.json.
 - 08610a0/e080f53 (deliveries8d128ed/d225448): parent defaultdrop resumes original
   lottery or same pending factory, correctmanager5A8 write and idempotentNULL.
   Worker `V/r102-parent-drop-8115d59-dec07` focused-final5tests pass; actualfinal-
   9199 selects3E2 and stops30FE68 beforeallocation; actualfinal-9240 creates/
   places3C4 handle491, registers parentstamp11death and counts2->3, then child
   490/0E01phase0 stops24C0F0. Both last complete roomcount0/doorclosed; partial
-  room unknown. These worker observations are NOT root new executions yet.
+  room unknown. Rootsource2 repeats both exact prefixes and these samefrontiers;
+  worker's extra private death-ledger observer keeps its own identity.
+
+Root also integrated295dfaa shared issuedresource/selectedMD certificate with
+failclosednewdrop provenance (realA->B failure/repair, V/drop-source-generation-dec07),
+2c98193 originalforce/fullHeat leaf (V/heat-full-gain-e080-dec07), ddbb311
+canonical C1 Heat10 afterHIT50 once (V/canonical-counter-heat-296-dec07), and
+cebd55a E2 factory-certified class/lifecycle independent ofbenefit capability
+(V/om-e2-lifecycle-e080-dec07). Each has genuine worker component evidence;
+root's combinedsource3 build and actualroutes are next. NoE2benefit claim.
 
 ## Current independent owners / next actions
 
-- root: freeze next clean committed source, focus ground/drop/OMNULL, link one
-  combined CPU, rerun R101counter and both R102tapes. Preserve source1/GPU1.
-- ordinary_lifecycle: isolatedom-e2-lifecycle-e080, original3E2 factory312238->
+- root: freeze next clean committed source, focus changedHeat/resource/item/
+  countermodules, link one combinedCPU, rerun R101 and bothR102. PreserveGPU1.
+- ordinary_lifecycle deliveredcebd55a, isolatedom-e2-lifecycle-e080, original3E2 factory312238->
   316540->1C0068, cOmItem690/vtables429B88/4298B0. Split genuine construction/
   lifecycle certificate from award capability, realome2 resource and full
-  Init/position/frame/retire fixtures. No fakeE2benefit; services only6210restore.
-- r101_keycard: recover original2A9978(a1=1,f12=120) Heat branch, game_init.c/h
+  Init/position/frame/retire fixturesPASS. NoE2benefit; services only6210restore.
+- r101_keycard deliveredoriginal2A9978(a1=1,f12=120) Heat branch, game_init.c/h
   plus leaf fixture; olda1=0below-full API unchanged. Not multiple small gains,
-  forcedfull or skippedeffects. Communicate interface to lifecycle owner.
-- continuation_integration_review: root e080 newdrop source admission review:
-  default_counter alone lacks capturedsource check; test realA->B pendingdraw/
-  factory and possibleoldroom-ORfallback. Do not require releasedclip/C1alive.
-  If proven, share an exact issued-entry-resource certificate with ambient/drop;
-  preserve olddomains and failed evidence. No observedreal-routeUAF claim.
+  forcedfull or skippedeffects. Alsodeliveredddbb311 canonicalHeat10; nowidle.
+- continuation_integration_review: delivered295resourcefix; nowE2benefit1C1370:
+  optionalgold1000 ->forceHeat120 ->player15F4&1000 selects2:C8 or0:DE. Reuse
+  actualE2owner andrealplayer; retainprefixonpause. Sounddomain notyetproved,
+  preservepickup_supported refusal until completeoriginalbenefitverified.
 - Dedicated chat local01a2331b-4639-7922-a8c9-1c0956a8a573 (cursor49): recover
   actualchild220/flags02000000/0E01phase0 24C0F0 branch, ownresource/C1/original
   state and retry chain. No OM/Heat overlap. Component first; root combines CPU.
@@ -146,7 +158,7 @@ Cross is native0x1000->raw40->logical10000000;0x4000isSquare. Keep badRetry1 and
 realRetry2 failures as history, not success/source-fix claims.
 
 Actual ELF SHA3192ce89412d028a428970d3fcf58a56514878810e7e0608f2684966b10a3b95.
-REA7unsupported; standaloneGhidraworks. Lastinstalledskillhead28c2dbe (P's prior
-transform case skill-sync8); sync onlyGit-changedskillfiles since thathead,
+REA7unsupported; standaloneGhidraworks. InstalledskillreceiptP/skill-sync2.json
+records its actualhead (predecessor296febe); sync onlyGit-changedfiles since thathead,
 preserve independent installedgodhand-case.md and runquick_validate. Older detail:
 [ceac history](resume-history-through-ceac10a.md), then[c7](resume-history-through-c7f1ea6.md).

@@ -88,6 +88,10 @@ candidate and return NULL when its magic differs; rejecting that candidate as
 a host format error changes valid original behavior. A fixture supplying a
 recognized format does not establish that the real caller supplies it. Keep
 original NULL/false returns distinct from native bounds or implementation errors.
+Record a legitimate NULL allocation as a completed invocation independently of
+the object pointer. A retry after registry capacity becomes available must retain
+that original NULL result, not allocate a new object. Exercise actual global and
+per-type capacity limits as well as successful allocation and cleanup.
 
 Keep a paused original invocation distinct from a new frame or call. A host
 frontier can occur after a list sweep, matrix write or hit insertion; persist
