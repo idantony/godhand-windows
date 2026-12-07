@@ -120,6 +120,11 @@ gh_actor_motion_status gh_enemy_ems_spawn_devil_002905d0(gh_enemy_ems *,
 /* Selector4 inside 208BE0. The camera owner borrows the live canonical model. */
 gh_actor_motion_status gh_enemy_ems_devil_move_00212c08(gh_enemy_ems *,uint32_t,
     gh_game_devil_camera *,gh_camera_follow *,uint32_t *);
+/* Bind the live Devil's existing shared Move after its normal completed-frame
+ * reset. Same AT/room owner as ordinary enemy frames; no gameplay operation. */
+gh_actor_motion_status gh_enemy_ems_devil_bind_scene_jump(gh_enemy_ems *,uint32_t,
+    gh_scene_at_manager *,const gh_bundle *);
+
 gh_actor_motion_status gh_enemy_ems_devil_step_00208be0(gh_enemy_ems *,uint32_t,
     gh_game_devil_camera *,gh_camera_follow *,gh_object_opacity_environment *,
     const gh_scene_nearcheck *,const gh_effect_create_bindings *,const gh_title_player_view *,const void *,size_t,uint32_t *);

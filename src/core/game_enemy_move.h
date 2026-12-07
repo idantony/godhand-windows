@@ -186,6 +186,9 @@ gh_actor_motion_status gh_enemy202_move_bind_near_sound(gh_enemy202_move *,gh_en
 gh_actor_motion_status gh_enemy202_move_bind_room_state(gh_enemy202_move *,const gh_room_state *);
 /* Canonical room AT and bundle for original 24BDA0 same-room jumps. */
 gh_actor_motion_status gh_enemy202_move_bind_scene_jump(gh_enemy202_move *,gh_scene_at_manager *,const gh_bundle *);
+/* Original actor-only24BDA0 leaf through an already bound canonical AT/room.
+ * Same call used by shared Move; no frame/scene cursor is advanced here. */
+gh_actor_motion_status gh_enemy_door_jump_0024bda0(gh_enemy202_move *,const gh_enemy_entry *,const void *,size_t);
 gh_actor_motion_status gh_enemy202_move_bind_devil_spawn(gh_enemy202_move *,
     gh_enemy202_devil_spawn,void *);
 gh_actor_motion_status gh_enemy202_move_bind_death_release(gh_enemy202_move *,

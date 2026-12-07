@@ -4656,11 +4656,17 @@ static gh_actor_motion_status devil_far_idle_00262aa8(gh_enemy202_move *s,uint8_
     return GH_ACTOR_MOTION_OK;
 }
 
-static gh_actor_motion_status enemy_door_jump_0024bda0(gh_enemy202_move *s,uint8_t *p)
+gh_actor_motion_status gh_enemy_door_jump_0024bda0(gh_enemy202_move *s,const gh_enemy_entry *entry,
+    const void *elf,size_t elf_bytes)
 {
-    const gh_boot_work *work=s->runtime.entry->b.work;
-    /* Original 24BDA0 excludes R100 before querying the room AT manager. */
-    if(work->room==0x100||((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)!=0)
+    if(!s||!entry||!entry->b.work||!entry->object.view.bytes||entry->object.view.size<0x17d4||
+        !entry->object.view.alias_f0)return GH_ACTOR_MOTION_ARGUMENT;
+    s->frontier=0;
+    uint8_t *p=entry->object.view.bytes;const gh_boot_work *work=entry->b.work;
+    const uint32_t dependency=word(p+0x564);
+    /* Actual24BDA0 exempts220..222 from staggering, but still excludes100. */
+    if(work->room==0x100||((dependency<0x220||dependency>0x222)&&
+       ((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)!=0))
         return GH_ACTOR_MOTION_OK;
 
     float origin[3],target[3],turn;
@@ -4668,12 +4674,12 @@ static gh_actor_motion_status enemy_door_jump_0024bda0(gh_enemy202_move *s,uint8
     memcpy(target,p+0x16a0,12);
     const float heading=number(word(p+0x104));
     uint32_t pc=0;
-    if(gh_player_target_angle_002da038(s->elf,s->elf_bytes,origin,target,
+    if(gh_player_target_angle_002da038(elf,elf_bytes,origin,target,
         heading,number(0x40490fdb),&turn,&pc))
         return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
     if(ordered_abs(turn)>number(0x3f060a92))return GH_ACTOR_MOTION_OK;
 
-    const gh_title_player_view *actor=&s->runtime.entry->object.view;
+    const gh_title_player_view *actor=&entry->object.view;
     if(!s->scene_jump_at||!s->scene_jump_room.bytes||!position(actor,origin))
         return stop(s,0x2c2b58,GH_ACTOR_MOTION_UNSUPPORTED);
     float yaw;
@@ -4917,7 +4923,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
         /* Original212BE0 still calls24BDA0 after a zero door-ray return.
          * Its room100 exclusion lives in the callee; a later pause must not
          * repeat the completed ray, attack selection or idle-clock draw. */
-        gh_actor_motion_status status=enemy_door_jump_0024bda0(s,p);
+        gh_actor_motion_status status=gh_enemy_door_jump_0024bda0(s,s->runtime.entry,s->elf,s->elf_bytes);
         if(status)return status;
         s->substate67_stage=5;
     }
@@ -5012,7 +5018,7 @@ close_tail:
         s->substate67_stage=!selected&&(r102_em00||r105_opening_enemy(room_work,p))?102:5;
     }
     if(s->substate67_stage==102){
-        gh_actor_motion_status status=enemy_door_jump_0024bda0(s,p);
+        gh_actor_motion_status status=gh_enemy_door_jump_0024bda0(s,s->runtime.entry,s->elf,s->elf_bytes);
         if(status)return status;
         s->substate67_stage=5;
     }
@@ -6353,7 +6359,7 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
         }
     }
     if(s->substate67_stage==CHECK_JUMP){
-        gh_actor_motion_status status=enemy_door_jump_0024bda0(s,p);
+        gh_actor_motion_status status=gh_enemy_door_jump_0024bda0(s,s->runtime.entry,s->elf,s->elf_bytes);
         if(status)return status;
         s->substate67_stage=5;
     }
@@ -6714,7 +6720,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
         s->substate67_stage=!selected&&(canonical_approach||r102||r105||r101_scenery||r101_unarmed||registered_em03||released_formation||arena||r104)?81:5;
     }
     if(s->substate67_stage==81){
-        gh_actor_motion_status status=enemy_door_jump_0024bda0(s,p);
+        gh_actor_motion_status status=gh_enemy_door_jump_0024bda0(s,s->runtime.entry,s->elf,s->elf_bytes);
         if(status)return status;
         s->substate67_stage=5;
     }
@@ -7292,7 +7298,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         s->substate67_stage=!selected&&(r102_home||r102_pickup||approach||camera_walk||r102||r200_home||explosive_escape)?103:5;
     }
     if(s->substate67_stage==103){
-        gh_actor_motion_status status=enemy_door_jump_0024bda0(s,p);
+        gh_actor_motion_status status=gh_enemy_door_jump_0024bda0(s,s->runtime.entry,s->elf,s->elf_bytes);
         if(status)return status;
         s->substate67_stage=5;
     }

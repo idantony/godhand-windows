@@ -76,6 +76,8 @@ static uint32_t word(const uint8_t *bytes)
     return value;
 }
 
+#include "devil_scene_jump_binding_fixture.inc"
+
 static int check_devil_armored_take_post(void)
 {
     gh_game_init_state *init=calloc(1,sizeof(*init));
@@ -8315,6 +8317,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         CHECK(!gh_enemy_ems_live_at(owner,child_handle,&transformed)&&transformed.devil&&
             transformed.actor==pending_actor&&transformed.model&&transformed.shadow&&
             word(pending_actor->view.bytes+0x2f4)==0x00020400);
+        CHECK(!check_devil_scene_jump_binding(disc,owner,child_handle,&dying->entry,elf,elf_size));
         CHECK(!check_devil_player_grab(owner,transformed.devil_entry,&player));
         CHECK(!check_devil_direct_pressure(b,&transformed,&player,&lb,&ledger));
         CHECK(!check_devil_heat_wave(b,&transformed,&player,&tail,&lb,&ledger));

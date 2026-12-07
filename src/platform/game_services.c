@@ -8811,6 +8811,12 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   if(delta){*f=entry;return GH_SERVICES_FRONTIER;}
   if(enemy.devil){
    if(entry!=0x208be0){*f=entry;return GH_SERVICES_FRONTIER;}
+   if(s->scene_at.ready){
+    gh_bundle room;
+    if(gh_game_room_pack_bundle(&s->room_pack,&room)){*f=0x31ccf0;return GH_SERVICES_ASSET;}
+    gh_actor_motion_status bound=gh_enemy_ems_devil_bind_scene_jump(s->enemies,handle,&s->scene_at,&room);
+    if(bound){*f=0x2c2b58;return bound==GH_ACTOR_MOTION_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET;}
+   }
    /* A completed129718 cursor belongs to the preceding successful grab.
     * Reset only on the next original4B opening, never on a paused arg5. */
    if(s->devil_player_grab.stage==6&&v->bytes[0x2f4]==0&&v->bytes[0x2f5]==0x4b&&

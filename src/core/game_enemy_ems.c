@@ -823,6 +823,21 @@ static gh_actor_motion_status devil_selector(void *context,uint32_t *frontier)
     return status;
 }
 
+gh_actor_motion_status gh_enemy_ems_devil_bind_scene_jump(gh_enemy_ems *owner,uint32_t handle,
+    gh_scene_at_manager *at,const gh_bundle *room)
+{
+    if(!owner||owner->running||owner->closing||!at||!at->ready||!room||!room->bytes||!room->count)
+        return GH_ACTOR_MOTION_ARGUMENT;
+    ems_devil *devil=owner->devil;
+    if(!devil||!devil->live||devil->factory.entry.handle!=handle||!devil_registered(owner))
+        return GH_ACTOR_MOTION_ARGUMENT;
+    gh_enemy202_move *move=&devil->move;
+    /* Same next-invocation reset as the normal step, before binding. A paused
+     * Move retains its captured bundle and rejects a different room owner. */
+    if(move->original_returned)*move=(gh_enemy202_move){0};
+    return gh_enemy202_move_bind_scene_jump(move,at,room);
+}
+
 gh_actor_motion_status gh_enemy_ems_devil_step_00208be0(gh_enemy_ems *owner,uint32_t handle,
     gh_game_devil_camera *camera,gh_camera_follow *follow,gh_object_opacity_environment *opacity,
     const gh_scene_nearcheck *navigation,const gh_effect_create_bindings *effects,const gh_title_player_view *player,const void *elf,
@@ -1092,6 +1107,7 @@ gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *owner,uint32_t hand
         out->shadow=&devil->pose.shadow.shadow;
         out->marker_id=&devil->initialize.tail.base.cockpit_base;
         out->devil=1;
+        out->move202=&devil->move; /* Same shared Move, not an enemy202 cast. */
         out->devil_motion=&devil->initialize.motion.motion;
         out->devil_entry=actor;
         out->devil_hitareas=&devil->finish.hitareas;
