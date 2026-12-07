@@ -179,19 +179,44 @@ on partial/unavailable state; player_known independent only after globals known.
 No observer resource read has yet been accepted from a source5 actual run.
 
 P/source5 is clean d329e696, includes both fixes and observer, plus replay help
-1b6666a6. Native5 full and CPU5/main5/QA5 started; routes5 plans compare all prior
-complete prefixes (R10118929/E2 9257/child9240/Retry20500/R100Move) then extend
-same retained inputs. **Read actual reports; no success assumed.** Next GPU must
-use source5 matching CPU+QA receipts and a genuinely complete bounded CPU case.
+1b6666a6. native5-full441 tests/1305steps PASS;1724authored/1398nativeinputs.
+CPU5 fceebe01e78ad8df5af131dcf5a4b7c6c7f6489ffe719cc158a48c29688ba3df,
+829inputs; main5/QA5 build857inputs each. identities5.json binds all builds and
+six actual CPU launches. routes5/results.json5/5 compares all prior complete
+prefixes (R10118929/E2 9257/child9240/Retry20500/R10015001Move), then extends:
+E2 branch9258 now completes,9265/2C2B58; child9241 AV fixed,9281/2B61B0.
+Preserve actualfailed source4. Raw resources now known on26/27E2 observations,
+partial lastframe unknown; noE2pickup inferred. INTEGRATION5.json has scope/hash.
 
-- ordinary_lifecycle: one oldCPU4 ordinary Square tail afterR10118929; only
-  explicit input pulses, noHP edits/tuning loop, no build orGPU.
-- r101_keycard: idle after e6c67e88; assign from next actual frontier.
-- cdb_setup: writing read-only INTEGRATION4 evidence summary; portable debugger
-  complete, no global install/config. E:/.tools/cdb-x64/cdb.exe is version
+P/cpu-bounded9264 is a genuine complete-cap rerun of1..9264, allraw/state match.
+P/device5 with matching CPU5/QA5/source5 accepts all9264input/state pairs,
+686scene+186cardPresents, allerrors0,26WAIT/91Movie/cards3, actualdrained9114.
+gpu-identities5.json binds same-source builds/launch. Five world/composite pairs
+at9094/9104/9112/9113/9114. Root viewed9094+9114composite and9104world PNGs:
+childbody/legs visible atopaquephase/purpleeffects; floatingcard obscureshead,
+so **complete model appearance remains unverified**. Lastchild raw24C3F800000,
+1704B59F0000/25024/16D004200502,93normal draws/scene; parent24C0/25010020,
+94normal/scene.561records acrosslast3scenes, no childmaskdraws there. No per-pixel
+or audible acceptance. Source5 lacks original postground second camera predicate;
+dedicated chat repairs this, do not relabel source5 pixels as the laterfix.
+
+- ordinary_lifecycle: source5 actual9281 ambientCORE58:decimal11(0B)/part4
+  oldparent node query2B61B0. Original node algorithm exists; current live-owner
+  requalification rejects retirement. Recover captured-source lifetime safely.
+  Earlier one oldCPU4 Squaretail4 exactlymatches18929 then fourSquare pulses:
+  actor18HP24->21@19002, Gene0@19131, cap19529/frontier0. Notclear success.
+- r101_keycard: source5 actual9265/2C2B58. Original jump/AT algorithm exists;
+  ordinary service binds sceneAT/room but DevilEMSstep omits it. Minimal genuine
+  sharedplatformbinding + realR102AT components in independent worktree.
+- cdb_setup: writing read-only INTEGRATION4 evidence summary and bounded actual
+  device-actor summary tool (second manual aggregation -> automatebeforethird).
+  Portable debugger complete, no global install/config.
+  E:/godhand_windows/.tools/cdb-x64/cdb.exe is version
   10.0.26100.9457, PE8664, Microsoft signed, CLI -version exit0.
-- Dedicated chat local01a2331b-4639-7922-a8c9-1c0956a8a573 (cursor52): auditing
-  remaining legacy-wrapper dependencies in newtype shared finish, read-only.
+- Dedicated chat local01a2331b-4639-7922-a8c9-1c0956a8a573 (cursor55): auditfound
+  original postground camera predicate that decides skipping pose solve was
+  missing; authorized minimal fix + genuine activecamera/retry components,
+  noCPU/GPU. Other legacy wrapper dependencies remain bounded audit scope.
   Earlier CORE8C preaudit: Original257E90 onlyrequests8C atendedmotion/
   17CC>0; CORE slot91/14k monoADPCM14728rawframes,+28FFFF fits existingnative
   genericservice. Noactual8C submission or needfornewprofile claimed.
