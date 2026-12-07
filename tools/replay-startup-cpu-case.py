@@ -185,7 +185,7 @@ def segment_samples(original, start, plan):
     """Replace samples after the compared prefix; retain any untouched tail."""
     segments = plan.get("segments") if isinstance(plan, dict) else None
     if not isinstance(segments, list) or not segments:
-        raise ValueError("segments must be a nonempty list")
+        raise ValueError('segments must be a nonempty list in a JSON object {"segments": [...]}')
     if type(start) is not int or not 0 <= start <= len(original):
         raise ValueError("segment prefix must exist in the original tape")
     fields = ("buttons", "x", "y", "rx", "ry", "left", "right", "connected")
@@ -196,7 +196,7 @@ def segment_samples(original, start, plan):
         if not isinstance(segment, dict) or set(segment) - allowed:
             raise ValueError("unknown segment field")
         if any(type(value) is not int for value in segment.values()):
-            raise ValueError("segment values must be integers")
+            raise ValueError("segment values must be integers; connected is 0 or 1, not a JSON boolean")
         frames = segment.get("frames", 0)
         pulse = segment.get("pulse_every")
         if not 1 <= frames <= 100000 or cursor + frames > 100000:
@@ -652,9 +652,10 @@ def main():
     parser.add_argument("--variant-tape", type=Path,
                         help="try alternative physical inputs after an unchanged comparison prefix")
     parser.add_argument("--segments", type=Path,
-                        help="JSON segments replace inputs after --through-tick; preserve prefix/tail. "
+                        help='JSON object {"segments": [...]} replaces inputs after --through-tick; preserve prefix/tail. '
                              "Fields: frames, x/y (left stick), rx/ry, buttons, left/right "
-                             "(triggers), connected; defaults neutral/connected. pulse_every "
+                             "(triggers), connected; all values are integers, connected is 0 or 1. "
+                             "Defaults neutral/connected. pulse_every "
                              "presses buttons on segment frames 0,N,2N. Cap defaults to segment end.")
     parser.add_argument("--peripheral-input-tape", type=Path,
                         help="explicit independent extra-poll tape; never inherited from the old launch")
