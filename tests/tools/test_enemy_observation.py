@@ -63,3 +63,25 @@ class EnemyObservation(unittest.TestCase):
         self.rows(lambda rows: rows.insert(1, ('NATIVE_ENEMY_STATE', dict(rows[0][1]))))
         with self.assertRaisesRegex(ValueError, 'duplicate enemy handle'):
             M.verify(self.path, self.request, 3)
+
+    def test_resource_snapshots_are_optional_raw_and_strict(self):
+        known=dict(known=True, heat=dict(max_bits=0x7fa01234, current_bits=0, peak_bits=0x80000000, mode=0, level=0),
+                   save=dict(money=0, ledger_count=0xffffffff), last_award_kind=0,
+                   player_known=True, player=dict(event4f0=0, flags15f4=0))
+        unknown=dict(known=False, heat=None, save=None, last_award_kind=None, player_known=False, player=None)
+        self.rows(lambda rows: [rows[i][1].update(resources=value) for i,value in ((1,known),(3,unknown))])
+        result=M.verify(self.path,self.request,3)['enemy_observation']['resources']
+        self.assertEqual((result['rows'],result['known'],result['unknown']),(2,1,1))
+        import copy
+        changes=(lambda r:r.update(known=1),lambda r:r['heat'].update(mode=256),
+                 lambda r:r['heat'].update(current_bits=1.0),lambda r:r['save'].update(money=True),
+                 lambda r:r['player'].update(event4f0=-1),lambda r:r.update(player_known=False),
+                 lambda r:r.update(known=False),lambda r:r.update(extra=0))
+        for change in changes:
+            bad=copy.deepcopy(known);change(bad)
+            with self.assertRaises(ValueError):M._resources(bad)
+        bad=dict(unknown,heat=0)
+        with self.assertRaises(ValueError):M._resources(bad)
+        self.rows(lambda rows:rows[1][1].update(resources=known))
+        with self.assertRaisesRegex(ValueError,'missing resource'):M.verify(self.path,self.request,3)
+

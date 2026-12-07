@@ -268,6 +268,7 @@ void gh_game_services_inspect(const gh_game_services *,gh_game_services_snapshot
 gh_game_services_status gh_game_services_observe_enemies(gh_game_services *,
  gh_native_enemy_observer,void *,uint64_t *room_epoch,size_t *count);
 #ifdef GH_NATIVE_STARTUP_QA
+gh_game_services_status gh_game_services_observe_resources(gh_game_services *,gh_native_resource_observation *);
 gh_game_services_status gh_game_services_observe_enemy_context(gh_game_services *,
  gh_native_enemy_context_observer,void *,uint64_t *);
 #endif

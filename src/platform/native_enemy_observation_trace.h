@@ -7,11 +7,30 @@
 #include <cfenv>
 #include <cerrno>
 #endif
+#ifdef GH_NATIVE_STARTUP_QA
+inline void gh_native_resource_observation_print(std::FILE *output,const gh_native_resource_observation &r)
+{
+ std::fprintf(output,",\"resources\":{\"known\":%s,\"heat\":",r.known?"true":"false");
+ if(!r.known)std::fprintf(output,"null,\"save\":null,\"last_award_kind\":null");
+ else std::fprintf(output,"{\"max_bits\":%u,\"current_bits\":%u,\"peak_bits\":%u,\"mode\":%u,\"level\":%u},"
+  "\"save\":{\"money\":%u,\"ledger_count\":%u},\"last_award_kind\":%u",
+  r.heat_bits[0],r.heat_bits[1],r.heat_bits[2],(unsigned)r.heat_mode,r.heat_level,r.money,r.ledger_count,r.last_award_kind);
+ std::fprintf(output,",\"player_known\":%s,\"player\":",r.player_known?"true":"false");
+ if(!r.player_known)std::fprintf(output,"null}");
+ else std::fprintf(output,"{\"event4f0\":%u,\"flags15f4\":%u}}",r.player_event4f0,r.player_flags15f4);
+}
+#endif
 struct GhNativeEnemyTrace {std::FILE *output;const gh_startup_snapshot *snapshot;};
 /* Shared read-only output. Does not advance the host or poll input. */
 inline void gh_native_enemy_observation_trace(gh_startup_host *host,
     const gh_startup_snapshot &snapshot,std::FILE *output=stderr)
 {
+#ifdef GH_NATIVE_STARTUP_QA
+    const int saved_errno=errno;std::fenv_t env;const bool have_env=std::fegetenv(&env)==0;
+    gh_native_resource_observation resources{};
+    const auto resource_status=gh_startup_host_observe_resources(host,&resources);
+    if(resource_status!=GH_HOST_OK)resources={};
+#endif
     GhNativeEnemyTrace trace{output,&snapshot};
     const auto emit=[](void *context,const gh_native_enemy_observation *row){
         const auto &trace=*static_cast<const GhNativeEnemyTrace *>(context);
@@ -30,8 +49,15 @@ inline void gh_native_enemy_observation_trace(gh_startup_host *host,
     const auto status=gh_startup_host_observe_enemies(host,emit,&trace,&epoch,&count);
     uint32_t player_yaw_bits=0;std::memcpy(&player_yaw_bits,&snapshot.player_yaw,4);
     std::fprintf(trace.output,"NATIVE_ENEMY_ROSTER {\"tick\":%llu,\"room\":%u,\"room_epoch\":%llu,"
-        "\"count\":%llu,\"status\":%u,\"player_yaw_bits\":%u}\n",(unsigned long long)snapshot.ticks,
+        "\"count\":%llu,\"status\":%u,\"player_yaw_bits\":%u",(unsigned long long)snapshot.ticks,
         (unsigned)snapshot.current_room,(unsigned long long)epoch,(unsigned long long)count,(unsigned)status,player_yaw_bits);
+#ifdef GH_NATIVE_STARTUP_QA
+    gh_native_resource_observation_print(output,resources);
+#endif
+    std::fprintf(output,"}\n");
+#ifdef GH_NATIVE_STARTUP_QA
+    if(have_env)std::fesetenv(&env);errno=saved_errno;
+#endif
 }
 #ifdef GH_NATIVE_STARTUP_QA
 /* Single explicitly requested tick only. Preserve caller FEnv/errno, including IO. */

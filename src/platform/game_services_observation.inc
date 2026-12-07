@@ -1,5 +1,6 @@
 #ifdef GH_NATIVE_STARTUP_QA
 #include "startup_qa_enemy_context.h"
+#include "startup_qa_resource_observation.h"
 #endif
 #ifdef GH_NATIVE_STARTUP_QA
 uint64_t gh_game_services_qa_r102_room_epoch(const gh_game_services *s)
@@ -43,6 +44,19 @@ gh_game_services_status gh_game_services_observe_enemies(gh_game_services*s,
 }
 
 #ifdef GH_NATIVE_STARTUP_QA
+gh_game_services_status gh_game_services_observe_resources(gh_game_services *s,
+ gh_native_resource_observation *out)
+{
+ if(!s||!out)return GH_SERVICES_ARGUMENT;
+ const int ready=s->observation_room_epoch&&s->b.work&&s->room_state.active&&
+    s->room_state.record&&s->room_state.record->room==s->b.work->room&&
+    s->room_pack.loaded&&s->room_pack.room==s->b.work->room&&
+    s->module.bound&&s->module.room==s->b.work->room&&s->pools.initialized;
+ gh_startup_qa_read_resources(out,ready,s->b.init,s->b.save,s->b.work,
+                             &s->title_player.view,s->title_player.ready);
+ return GH_SERVICES_OK;
+}
+
 gh_game_services_status gh_game_services_observe_enemy_context(gh_game_services*s,
  gh_native_enemy_context_observer emit,void*context,uint64_t*epoch)
 {

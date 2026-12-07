@@ -34,6 +34,33 @@ def _number(value, bits):
         raise ValueError('invalid enemy observation integer')
 
 
+def _resources(row):
+    if type(row) is not dict or set(row) != {'known', 'heat', 'save', 'last_award_kind', 'player_known', 'player'}:
+        raise ValueError('invalid resource observation shape')
+    if type(row['known']) is not bool or type(row['player_known']) is not bool:
+        raise ValueError('invalid resource observation known flag')
+    if not row['known']:
+        if any(row[name] is not None for name in ('heat', 'save', 'last_award_kind', 'player')) or row['player_known']:
+            raise ValueError('unknown resource observation must be null')
+        return False
+    for name, fields in (('heat', {'max_bits', 'current_bits', 'peak_bits', 'mode', 'level'}),
+                         ('save', {'money', 'ledger_count'})):
+        values = row[name]
+        if type(values) is not dict or set(values) != fields:
+            raise ValueError('invalid resource observation fields')
+        for key, value in values.items():
+            _number(value, 8 if key == 'mode' else 32)
+    _number(row['last_award_kind'], 32)
+    if row['player_known']:
+        if type(row['player']) is not dict or set(row['player']) != {'event4f0', 'flags15f4'}:
+            raise ValueError('invalid resource player fields')
+        for value in row['player'].values():
+            _number(value, 32)
+    elif row['player'] is not None:
+        raise ValueError('unknown resource player must be null')
+    return True
+
+
 def verify(path, request, terminal_tick):
     if request is None:
         return {}
@@ -41,6 +68,7 @@ def verify(path, request, terminal_tick):
     end = min(last, terminal_tick)
     observed = enemy_rows = pending_count = zero_epoch_count = 0
     first_zero_epoch = last_zero_epoch = None
+    resource_rows = resource_known = 0
     pending_context = None
     pending_handles = set()
     # Only the current roster's identities are retained. Tick/window counters
@@ -75,6 +103,9 @@ def verify(path, request, terminal_tick):
                     _number(row[name], 64)
                 for name in ('room', 'status', 'player_yaw_bits'):
                     _number(row[name], 32)
+                if 'resources' in row:
+                    resource_rows += 1
+                    resource_known += _resources(row['resources'])
                 tick = row['tick']
                 if tick != first + observed or tick > end or row['status'] != 0:
                     raise ValueError('enemy roster window/order/status differs')
@@ -95,7 +126,9 @@ def verify(path, request, terminal_tick):
                     last_zero_epoch = tick
     if pending_count or observed != max(0, end - first + 1):
         raise ValueError('missing enemy roster rows')
-    return {'enemy_observation': dict(
+    if resource_rows and resource_rows != observed:
+        raise ValueError('missing resource observation rows')
+    result = {'enemy_observation': dict(
         request, status='verified', observed_ticks=observed,
         enemy_rows=enemy_rows, complete=terminal_tick >= last,
         first_observed=first if observed else None,
@@ -105,3 +138,8 @@ def verify(path, request, terminal_tick):
             'last_tick': last_zero_epoch,
             'meaning': 'unavailable or unproven room inventory; not proof of an empty world'},
         nonzero_room_epoch_ticks=observed - zero_epoch_count)}
+    if resource_rows:
+        result['enemy_observation']['resources'] = dict(
+            rows=resource_rows, known=resource_known, unknown=resource_rows-resource_known,
+            meaning='Raw scalar samples only; changes do not establish a pickup or its cause')
+    return result

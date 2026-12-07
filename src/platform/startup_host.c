@@ -2923,6 +2923,16 @@ static int qa_r102_dead_read(const gh_game_init_state *init, const gh_room_state
     return dead;
 }
 
+gh_host_error gh_startup_host_observe_resources(gh_startup_host *h,gh_native_resource_observation *out)
+{
+ if(!h||!out)return GH_HOST_ARGUMENT;
+ if(!on_owner(h))return GH_HOST_THREADS;
+ memset(out,0,sizeof(*out));
+ if(!h->ticks||h->phase!=GH_HOST_RUNNING||h->unavailable_entry||
+    h->game_loop.game_state[0]!=4||!h->services)return GH_HOST_OK;
+ return gh_game_services_observe_resources(h->services,out)?GH_HOST_ASSET:GH_HOST_OK;
+}
+
 gh_host_error gh_startup_host_observe_enemy_context(gh_startup_host*h,
  gh_native_enemy_context_observer emit,void*context,uint64_t*epoch,int*completed)
 {

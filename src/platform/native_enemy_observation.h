@@ -11,6 +11,12 @@ typedef struct {
 } gh_native_enemy_observation;
 typedef void (*gh_native_enemy_observer)(void *,const gh_native_enemy_observation *);
 #ifdef GH_NATIVE_STARTUP_QA
+/* Once-per-tick scalar snapshot; raw float words are never evaluated. */
+typedef struct {
+ uint8_t known,player_known,heat_mode;
+ uint32_t heat_bits[3],heat_level,money,ledger_count,last_award_kind;
+ uint32_t player_event4f0,player_flags15f4;
+} gh_native_resource_observation;
 /* Separate bounded QA record; the stable NATIVE_ENEMY_STATE schema is unchanged. */
 typedef struct {
  uint64_t room_epoch,resource_size,resource_extent;

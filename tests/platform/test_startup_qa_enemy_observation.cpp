@@ -2,9 +2,10 @@
 #include "../../src/platform/startup_qa_enemy_observation.h"
 #include "../../src/platform/native_enemy_observation_trace.h"
 #include "../../src/platform/startup_qa_enemy_context.h"
+#include "../../src/platform/startup_qa_resource_observation.h"
 #include <cassert>
 #include <string>
-static bool empty=false;
+static bool empty=false;static unsigned resource_calls=0;
 extern "C" gh_host_error gh_startup_host_observe_enemies(gh_startup_host *,
  gh_native_enemy_observer emit,void *context,uint64_t *epoch,size_t *count)
 {
@@ -13,6 +14,12 @@ extern "C" gh_host_error gh_startup_host_observe_enemies(gh_startup_host *,
         row.kind=514;row.dependency=515;row.stamp=13;row.hp=68;row.position_bits[0]=123;
         emit(context,&row);}
     return GH_HOST_OK;
+}
+extern "C" gh_host_error gh_startup_host_observe_resources(gh_startup_host *,gh_native_resource_observation *out)
+{
+ ++resource_calls;*out={};out->known=!empty;out->heat_bits[0]=0x7fc01234;out->heat_mode=2;
+ std::fesetround(FE_UPWARD);std::feraiseexcept(FE_INVALID);errno=ERANGE;
+ return GH_HOST_OK;
 }
 extern "C" gh_host_error gh_startup_host_observe_enemy_context(gh_startup_host *,
  gh_native_enemy_context_observer emit,void *context,uint64_t *epoch,int *completed)
@@ -24,6 +31,18 @@ extern "C" gh_host_error gh_startup_host_observe_enemy_context(gh_startup_host *
  return GH_HOST_OK;
 }
 int main(){
+    static gh_game_init_state init{};gh_boot_work work{};unsigned char save[GH_CORE_SAVE_BYTES]={};
+    unsigned char player_bytes[0x15f8]={};gh_title_player_view player{};player.bytes=player_bytes;player.size=sizeof(player_bytes);
+    gh_native_resource_observation resources{};const uint32_t raw=0x7fa01234;
+    std::memcpy(init.heat,&raw,4);std::memcpy(player_bytes+0x4f0,&raw,4);
+    gh_startup_qa_read_resources(&resources,0,&init,{save,sizeof(save)},&work,&player,1);assert(!resources.known);
+    gh_startup_qa_read_resources(&resources,1,nullptr,{save,sizeof(save)},&work,&player,1);assert(!resources.known);
+    gh_startup_qa_read_resources(&resources,1,&init,{save,sizeof(save)-1},&work,&player,1);assert(!resources.known);
+    gh_startup_qa_read_resources(&resources,1,&init,{save,sizeof(save)},&work,&player,1);
+    assert(resources.known&&resources.player_known&&resources.heat_bits[0]==raw&&resources.player_event4f0==raw&&resources.money==0);
+    player.size=0x15f7;gh_startup_qa_read_resources(&resources,1,&init,{save,sizeof(save)},&work,&player,1);
+    assert(resources.known&&!resources.player_known&&resources.player_event4f0==0);
+
     unsigned char short_c4[0x17c4]={},short_cf[0x17cf]={},exact_d0[0x17d0]={};
     gh_native_enemy_context boundary={};boundary.actor_known=1;boundary.timer17cc=0xdeadbeef;
     assert(!gh_startup_qa_read_enemy_context(&boundary,short_c4,sizeof(short_c4))&&!boundary.actor_known&&boundary.timer17cc==0xdeadbeef);
@@ -52,10 +71,14 @@ int main(){
     assert(!short_option.strip(argc,missing));
     gh_startup_snapshot snapshot={};snapshot.ticks=9735;snapshot.current_room=257;snapshot.player_yaw=1;
     std::FILE *file=std::tmpfile();assert(file);
-    gh_native_enemy_observation_trace(nullptr,snapshot,file);empty=true;
+    std::fesetround(FE_DOWNWARD);std::feclearexcept(FE_ALL_EXCEPT);errno=EDOM;
+    gh_native_enemy_observation_trace(nullptr,snapshot,file);
+    assert(std::fegetround()==FE_DOWNWARD&&!std::fetestexcept(FE_ALL_EXCEPT)&&errno==EDOM);empty=true;
     gh_native_enemy_observation_trace(nullptr,snapshot,file);std::rewind(file);
-    char bytes[2048]={};const auto n=std::fread(bytes,1,sizeof(bytes)-1,file);std::fclose(file);
-    const std::string text(bytes,n);
+    char bytes[4096]={};const auto n=std::fread(bytes,1,sizeof(bytes)-1,file);std::fclose(file);
+    const std::string text(bytes,n);assert(resource_calls==2);
+    assert(text.find("\"resources\":{\"known\":true,\"heat\":{\"max_bits\":2143294004")!=std::string::npos);
+    assert(text.find("\"resources\":{\"known\":false,\"heat\":null,\"save\":null,\"last_award_kind\":null,\"player_known\":false,\"player\":null}")!=std::string::npos);
     file=std::tmpfile();assert(file);empty=false;
     std::fesetround(FE_DOWNWARD);std::feclearexcept(FE_ALL_EXCEPT);errno=EDOM;
     gh_native_enemy_context_trace(nullptr,snapshot,file);
