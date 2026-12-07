@@ -106,6 +106,54 @@ class TraceAggregationTests(DeviceActorSummaryTests):
         self.assertFalse(result["claims"]["complete_model"])
         self.assertFalse(result["claims"]["audible_playback"])
 
+    def test_failed_draw_missing_raw_fields_do_not_affect_success_field_coverage(self):
+        rows = [
+            record(12, 418, 0, 1),
+            record(12, 418, 0, 2, succeeded=False, raw=None),
+        ]
+        rows[1].pop("raw_fields")
+        with tempfile.TemporaryDirectory() as temp:
+            result = MOD.summarize(self.make_case(Path(temp) / "case", records=rows))
+        fields = result["actor_draw_trace"]["groups"][0]["raw_fields_within_scene"]
+        for item in fields.values():
+            self.assertEqual(item["observed_records"], 1)
+            self.assertEqual(item["missing_records"], 0)
+            self.assertEqual(item["malformed_records"], 0)
+            self.assertTrue(item["complete_for_successful_records"])
+
+    def test_captures_schema_keeps_scene_presented_and_nested_layer_hashes(self):
+        captures = [{
+            "scene_serial": 33,
+            "presented": True,
+            "composite": {"path": "screen.rgba", "sha256": "a" * 64},
+            "world": {"path": "screen.rgba.world.rgba", "sha256": "b" * 64},
+        }]
+        with tempfile.TemporaryDirectory() as temp:
+            case = self.make_case(
+                Path(temp) / "case", records=[],
+                verification_overrides={"captures": captures},
+            )
+            capture = MOD.summarize(case)["proof"]["capture"]
+        self.assertEqual(capture["source_schema"], "captures")
+        item = capture["records"][0]
+        self.assertEqual(item["scene_serial"]["value"], 33)
+        self.assertTrue(item["presented"]["value"])
+        self.assertEqual(item["composite"]["sha256"], "a" * 64)
+        self.assertEqual(item["world"]["sha256"], "b" * 64)
+        self.assertFalse(capture["capture_file_contents_read"])
+
+    def test_device1_legacy_capture_fields_correlate_six_presented_scenes(self):
+        case_path = Path(
+            "E:/godhand_windows/.work/verification/post-transform-lifecycle-integrated-dec07/device1"
+        )
+        if not case_path.is_dir():
+            self.skipTest("device1 evidence is not present")
+        capture = MOD.summarize(case_path)["proof"]["capture"]
+        self.assertEqual(capture["source_schema"], "legacy_fields")
+        self.assertEqual(len(capture["records"]), 6)
+        self.assertTrue(all(row["presented"]["value"] for row in capture["records"]))
+        self.assertTrue(all(row["world"]["status"] == "recorded" for row in capture["records"]))
+
     def test_no_selector_is_explicitly_unknown_not_zero_successes(self):
         with tempfile.TemporaryDirectory() as temp:
             case = self.make_case(Path(temp) / "case", selector=None, records=[])

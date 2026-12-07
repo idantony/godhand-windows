@@ -135,7 +135,6 @@ def summarize_fields(group):
     for offset in RAW_OFFSETS:
         item = group["raw_fields"][offset]
         values = sorted(item["values"])
-        observed = len(values) if False else 0
         # The count is tracked separately from distinct values.
         observed = item.get("observed", 0)
         missing = item["missing"]
@@ -230,6 +229,8 @@ def scan_log(path, selector):
             group["last_tick"] = tick if group["last_tick"] is None else max(group["last_tick"], tick)
 
             raw_fields = row.get("raw_fields")
+            if not row["draw_succeeded"]:
+                continue
             for offset in RAW_OFFSETS:
                 state = group["raw_fields"][offset]
                 if not isinstance(raw_fields, dict) or offset not in raw_fields:
@@ -239,9 +240,8 @@ def scan_log(path, selector):
                 if value is None:
                     state["missing"] += 1
                 elif isinstance(value, str) and HEX8.fullmatch(value):
-                    if row["draw_succeeded"]:
-                        state["values"].add(value.upper())
-                        state["observed"] = state.get("observed", 0) + 1
+                    state["values"].add(value.upper())
+                    state["observed"] = state.get("observed", 0) + 1
                 else:
                     state["malformed"] += 1
 
@@ -287,6 +287,73 @@ def proof_scalar(proof, key):
     return int_fact(proof, key)
 
 
+def capture_layer(value):
+    if not isinstance(value, dict):
+        return {"status": "missing_or_invalid", "path": None, "sha256": None}
+    path = value.get("path")
+    digest = value.get("sha256")
+    valid_hash = isinstance(digest, str) and bool(SHA256.fullmatch(digest))
+    return {
+        "status": "recorded" if isinstance(path, str) and valid_hash else "missing_or_malformed",
+        "path": path if isinstance(path, str) else None,
+        "sha256": digest.lower() if valid_hash else None,
+    }
+
+
+def capture_summary(verification):
+    captures = verification.get("captures")
+    if isinstance(captures, list):
+        rows = []
+        for row in captures:
+            if not isinstance(row, dict):
+                rows.append({"status": "malformed", "scene_serial": None,
+                             "presented": None, "composite": capture_layer(None),
+                             "world": capture_layer(None)})
+                continue
+            scene = int_fact(row, "scene_serial")
+            presented = bool_fact(row, "presented")
+            rows.append({
+                "status": "recorded",
+                "scene_serial": scene,
+                "presented": presented,
+                "composite": capture_layer(row.get("composite")),
+                "world": capture_layer(row.get("world")),
+            })
+        return {"status": "recorded", "source_schema": "captures",
+                "records": rows, "capture_file_contents_read": False}
+    if captures is not None:
+        return {"status": "invalid_type", "source_schema": "captures",
+                "records": None, "capture_file_contents_read": False}
+
+    # Older replay receipts record parallel scene lists and a name-to-hash map.
+    scenes = verification.get("capture_scenes")
+    presented = verification.get("captured_presentations")
+    files = verification.get("capture_files")
+    if not isinstance(scenes, list) or not isinstance(presented, list) or not isinstance(files, dict):
+        return {"status": "missing_or_invalid", "source_schema": "legacy_fields",
+                "records": None, "capture_file_contents_read": False}
+    if any(not strict_int(scene) for scene in scenes) or any(not strict_int(scene) for scene in presented):
+        return {"status": "malformed", "source_schema": "legacy_fields",
+                "records": None, "capture_file_contents_read": False}
+    rows = []
+    first = scenes[0] if scenes else None
+    for scene in scenes:
+        stem = "screen" if scene == first else "screen.scene-{}".format(scene)
+        composite_name = stem + ".rgba"
+        world_name = composite_name + ".world.rgba"
+        rows.append({
+            "status": "recorded",
+            "scene_serial": {"status": "recorded", "value": scene},
+            "presented": {"status": "recorded", "value": scene in presented},
+            "composite": capture_layer({"path": composite_name,
+                                        "sha256": files.get(composite_name)}),
+            "world": capture_layer({"path": world_name,
+                                    "sha256": files.get(world_name)}),
+        })
+    return {"status": "recorded", "source_schema": "legacy_fields",
+            "records": rows, "capture_file_contents_read": False}
+
+
 def proof_summary(verification):
     if verification is None:
         return {"status": "unknown", "reason": "verification.json missing or malformed"}
@@ -318,41 +385,16 @@ def proof_summary(verification):
     else:
         error_summary, errors_status = None, "invalid_type"
 
-    capture_files = verification.get("capture_files")
-    declared_files = []
-    if isinstance(capture_files, dict):
-        for name, digest in sorted(capture_files.items()):
-            valid = isinstance(digest, str) and bool(SHA256.fullmatch(digest))
-            declared_files.append({
-                "name": name,
-                "recorded_sha256": digest if valid else None,
-                "hash_status": "recorded" if valid else "missing_or_malformed",
-            })
-        capture_status = "recorded_only"
-    elif capture_files is None:
-        capture_status, declared_files = "missing", None
-    else:
-        capture_status, declared_files = "invalid_type", None
-    world_captures = verification.get("world_captures")
-    capture_scenes = int_list_fact(verification.get("capture_scenes"))
-    capture_presentations = int_list_fact(verification.get("captured_presentations"))
     return {
         "status": verification.get("status") if isinstance(verification.get("status"), str) else "unknown",
         "raw_samples": proof_scalar(verification, "raw_samples"),
         "compared_gameplay_states": proof_scalar(verification, "compared_gameplay_states"),
         "scene_frames_presented": proof_scalar(verification, "scene_frames_presented"),
-        "captured_presentations": capture_presentations,
         "tick_cap": {"status": cap_status, "fields": cap_fields},
         "renderer_errors": {"status": errors_status, "fields": error_summary},
-        "capture": {
-            "status": capture_status,
-            "capture_scenes": capture_scenes,
-            "world_capture_count": len(world_captures) if isinstance(world_captures, list) else None,
-            "world_capture_count_status": "recorded" if isinstance(world_captures, list) else "missing_or_invalid",
-            "declared_files": declared_files,
-            "capture_file_contents_read": False,
-            "pixel_attribution_claimed": False,
-        },
+        "capture": capture_summary(verification),
+        "capture_scenes": int_list_fact(verification.get("capture_scenes")),
+        "captured_presentations": int_list_fact(verification.get("captured_presentations")),
     }
 
 
