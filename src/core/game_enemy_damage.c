@@ -839,6 +839,34 @@ static gh_actor_motion_status gain_heat_002a9978(const gh_enemy_entry_bindings *
     return status?stop(frontier,pc):GH_ACTOR_MOTION_OK;
 }
 
+/* Actual25BECC passes a1=0/f12=10 after its retained HIT50. The
+ * immutable completed528/530 invocation certifies that producer, independent
+ * of placement and of HP changed by the preceding original Take. */
+static int registered_counter_heat_owner(const gh_enemy_actor *enemy)
+{
+ const gh_enemy_entry *entry=&enemy->entry;
+ const gh_actor_model *model=&entry->initialize.model.model;
+ const gh_actor_motion *motion=&enemy->motion.motion;
+ const gh_actor_motion_invocation *call=&motion->original_call;
+ const gh_object_view *resource=&entry->resource;
+ if(!gh_enemy_entry_model_has_registered_resource(model)||
+    entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x200||entry->request.dependency_flags||
+    entry->initialize.model.occurrence||word(entry->object.view.bytes+0x2f4)!=0x01011d01u||
+    resource->file_extent<0x538||motion->b.model!=model||motion->b.work!=entry->b.work||
+    model->motion_owner!=motion||!motion->bound||!motion->complete||!motion->sequence_valid||
+    motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
+    motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent||
+    motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||motion->b.borrowed_resource_pools||
+    motion->b.borrowed_resource_handle||motion->b.borrowed_resource_snapshot_known||
+    !call->complete||!call->release_previous||call->model!=model||call->work!=entry->b.work||
+    call->resource!=resource->bytes||call->resource_bytes!=resource->file_extent||
+    call->motion_offset!=motion->motion.offset||call->candidate_offset!=motion->sequence_offset||
+    call->start_frame_bits||motion->start_frame_bits||call->blend_frames||motion->blend_frames||call->flags||motion->flags)return 0;
+ for(size_t row=0x528;row<=0x530;row+=8)
+  if(motion->motion.offset==word(resource->bytes+row)&&motion->sequence_offset==word(resource->bytes+row+4))return 1;
+ return 0;
+}
+
 gh_actor_motion_status gh_enemy_counter_heat_002a9978(gh_enemy_actor *enemy, uint32_t *frontier) {
     if (!enemy || !enemy->entry.b.init || !enemy->entry.object.view.bytes ||
         enemy->entry.object.view.size < 0x642)
@@ -863,7 +891,7 @@ gh_actor_motion_status gh_enemy_counter_heat_002a9978(gh_enemy_actor *enemy, uin
         !word(p+0x16c4)&&word(p+0x2f4)==0x01011d01u;
     const int card=word(p+0x2f4)==0x01011d01u&&
         gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,view);
-    if (!wave4 && !west31 && !card && (word(p + 0x564) != 0x200 || (stamp != 20 && !story && !r103_first_wave_em00(enemy))))
+    if (!registered_counter_heat_owner(enemy)&&!wave4 && !west31 && !card && (word(p + 0x564) != 0x200 || (stamp != 20 && !story && !r103_first_wave_em00(enemy))))
         return stop(frontier, 0x2a9978);
     return gain_heat_002a9978(&enemy->entry.b, 10.0f, frontier);
 }

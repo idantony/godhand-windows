@@ -59,6 +59,38 @@ static void registered_em00_escape_counter_rows(const uint8_t *elf,size_t elf_by
    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
      move.frontier==0x157c18&&release.attempts==attempts&&!memcmp(paused,raw,sizeof(paused)));
    const gh_actor_motion bound=enemy->motion.motion;
+   /* Real25BECC HEAT continuation: enter HIT233 for the real50 Take, then
+    * A missing leaf dependency must retain stage234; repairing it awards10
+    * once and reaches the existing sampler boundary without replaying HIT. */
+   uint8_t heat_before[sizeof(entry->b.init->heat)];memcpy(heat_before,entry->b.init->heat,sizeof(heat_before));
+   const gh_core_save_view save_before=entry->b.save;const uint8_t difficulty=save_before.bytes[0x1f];
+   const uint32_t hp_before=read_word(raw+0x548),hit_flag_before=read_word(raw+0x5f4);
+   word_at(raw+0x548,hp_before);word_at(raw+0x3ac,0);
+   memset(entry->b.init->heat,0,sizeof(entry->b.init->heat));word_at(entry->b.init->heat,0x42f00000);
+   for(unsigned bad_heat=0;bad_heat<10;++bad_heat){
+    enemy->motion.motion=bound;entry->resource=original;
+    if(bad_heat==0)enemy->motion.motion.original_call.release_previous=0;
+    if(bad_heat==1)enemy->motion.motion.sequence_offset++;
+    if(bad_heat==2)enemy->motion.motion.original_call.start_frame_bits=0x3f800000;
+    if(bad_heat==3)enemy->motion.motion.original_call.blend_frames=1;
+    if(bad_heat==4)enemy->motion.motion.original_call.flags=2;
+    if(bad_heat==5)enemy->motion.motion.original_call.resource_bytes--;
+    if(bad_heat==6)entry->resource.source.generation++;
+    if(bad_heat==7)enemy->motion.motion.b.borrowed_resource_handle=1;
+    if(bad_heat==8)enemy->motion.motion.original_call.model=NULL;
+    if(bad_heat==9)raw[0x2f6]=0;
+    uint32_t heat_pc=0;C(gh_enemy_counter_heat_002a9978(enemy,&heat_pc)&&heat_pc==0x2a9978&&!read_word(entry->b.init->heat+4));
+    raw[0x2f6]=1;C(!memcmp(&random,&entry->b.init->random,sizeof(random)));
+   }
+   enemy->motion.motion=bound;entry->resource=original;entry->b.save.size=0;
+   gh_enemy202_move heat={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x25bcc0,.substate67_stage=233};
+   const uint32_t hit_hp=(hp_before&0xffffu)|(trial?0u:24u<<16);
+   C(gh_enemy202_move_00208be0(&heat,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&heat.frontier==0x2a9978&&heat.substate67_stage==234&&!read_word(entry->b.init->heat+4)&&read_word(raw+0x548)==hit_hp);
+   C(gh_enemy202_move_00208be0(&heat,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&heat.frontier==0x2a9978&&heat.substate67_stage==234&&!read_word(entry->b.init->heat+4)&&read_word(raw+0x548)==hit_hp);
+   entry->b.save=save_before;entry->b.save.bytes[0x1f]=1;
+   C(gh_enemy202_move_00208be0(&heat,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&heat.frontier==0x157c18&&heat.substate67_stage==235&&read_word(entry->b.init->heat+4)==0x41200000&&read_word(raw+0x548)==hit_hp);
+   C(gh_enemy202_move_00208be0(&heat,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&heat.frontier==0x157c18&&read_word(entry->b.init->heat+4)==0x41200000&&read_word(raw+0x548)==hit_hp&&release.attempts==attempts&&!memcmp(&random,&entry->b.init->random,sizeof(random)));
+   memcpy(entry->b.init->heat,heat_before,sizeof(heat_before));entry->b.save.bytes[0x1f]=difficulty;word_at(raw+0x548,hp_before);word_at(raw+0x5f4,hit_flag_before);
    /* Genuine completed528/530 C1, post-sample terrain tail. No synthetic
     * animation completion or sound acknowledgment is used here. */
    const uint8_t ground_parts=raw[0x2b4];
