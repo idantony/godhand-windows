@@ -124,22 +124,38 @@ root's combinedsource3 build and actualroutes are next. NoE2benefit claim.
 
 ## Current independent owners / next actions
 
-- root: freeze next clean committed source, focus changedHeat/resource/item/
-  countermodules, link one combinedCPU, rerun R101 and bothR102. PreserveGPU1.
-- ordinary_lifecycle deliveredcebd55a, isolatedom-e2-lifecycle-e080, original3E2 factory312238->
-  316540->1C0068, cOmItem690/vtables429B88/4298B0. Split genuine construction/
-  lifecycle certificate from award capability, realome2 resource and full
-  Init/position/frame/retire fixturesPASS. NoE2benefit; services only6210restore.
-- r101_keycard deliveredoriginal2A9978(a1=1,f12=120) Heat branch, game_init.c/h
-  plus leaf fixture; olda1=0below-full API unchanged. Not multiple small gains,
-  forcedfull or skippedeffects. Alsodeliveredddbb311 canonicalHeat10; nowidle.
-- continuation_integration_review: delivered295resourcefix; nowE2benefit1C1370:
-  optionalgold1000 ->forceHeat120 ->player15F4&1000 selects2:C8 or0:DE. Reuse
-  actualE2owner andrealplayer; retainprefixonpause. Sounddomain notyetproved,
-  preservepickup_supported refusal until completeoriginalbenefitverified.
-- Dedicated chat local01a2331b-4639-7922-a8c9-1c0956a8a573 (cursor49): recover
-  actualchild220/flags02000000/0E01phase0 24C0F0 branch, ownresource/C1/original
-  state and retry chain. No OM/Heat overlap. Component first; root combines CPU.
+Latest actual P/source3 ae776e7bbd53d7d2a89c906d5c1f93a8e5c1512e:
+7focusedtests/408steps PASS,1717authored/1391nativeinputs. CPU fefe8fc765290d03c18bbd46ec66bc678e2fa631c135d62d9f8151ff9d80ac3d.
+P/routes3/results.json andidentities3.json:3/3 pass. R101exact18832prefix,
+58newcompleteframes through18890, then18891/24C0F0, sameactor18/HP24 now0D01p0.
+E2 actuallycreated/initialized/positioned, stops ownCOREFA/2CBF78 at9240;
+alternatechild remains9241/24C0F0. P/INTEGRATION3.json preserves this scope.
+
+Root production8eba6f0a additionally integrates (notyet combined-executed):
+- 78aa353/root5f551dd: own220/flags02000000 original257E90 wait/rebind/timer/
+  fade reaction.2workercomponents398steps pass; no newactual9241 success yet.
+- be5d106/rootcc334bd7: genuineE2 birthCOREFA63184outputframes/FNVFE8B2B083D157607,
+  factory/capturedsource/pending/positioncertificate;3workercomponents401steps.
+- 40c3f63/root61effabb: MD0 own358/360/368 getup C1/start0/blend10/mirror0or2,
+  originalground/part0producer anddefault270C78.2workercomponents pass; actual
+  18891 and later sounds/particles awaitroot. Realpressure200 still26F120 stop.
+- 0bcb47a/root8eba6f0a: E2 originalgold(iffull)->forceHeat120->sound benefit,
+  pickup nowenabled with strictclass/resource prechecks. R102realDE34773frames,
+  mutednativeprogress/EOS;2:C8 is originalNULL becauseR102table has98entries.
+  Room-independentDE keeps exactPL00/row16/descriptor/sample checks. Shared
+  om_sound pending-only(owner,key)cancel preserves completedvoice lifetime and
+  OMslotreuse.4workercomponents403steps pass; actualE2collection awaitsroot.
+
+- root next: P/source4 cleanfreeze, fullnative4-full (expected441tests; useactual
+  report), oneCPU4/main4/QA4, same-inputroutes, then actualopaque-phaseGPUifreached.
+  Preserve all earlier snapshots/launches andGPU1; newunknowns remain honeststops.
+- ordinary_lifecycle: read-only review benefit/FA/pendingcancel/OMslot lifetime.
+- r101_keycard: deliveredgetup40c3f63, nowidle until actualnewfrontier.
+- continuation_integration_review: deliveredE2benefit0bcb47a, nowidle.
+- Dedicated chat local01a2331b-4639-7922-a8c9-1c0956a8a573 (cursor51): delivered
+  78aa andreadonlyCORE8C preaudit. Original257E90 onlyrequests8C atendedmotion/
+  17CC>0; CORE slot91/14k monoADPCM14728rawframes,+28FFFF fits existingnative
+  genericservice. Noactual8C submission or needfornewprofile claimed.
 
 ## Tools and resume integrity
 
@@ -158,7 +174,7 @@ Cross is native0x1000->raw40->logical10000000;0x4000isSquare. Keep badRetry1 and
 realRetry2 failures as history, not success/source-fix claims.
 
 Actual ELF SHA3192ce89412d028a428970d3fcf58a56514878810e7e0608f2684966b10a3b95.
-REA7unsupported; standaloneGhidraworks. InstalledskillreceiptP/skill-sync2.json
-records its actualhead (predecessor296febe); sync onlyGit-changedfiles since thathead,
+REA7unsupported; standaloneGhidraworks. InstalledskillreceiptP/skill-sync3.json
+records its actualhead (predecessorae776e7); sync onlyGit-changedfiles since thathead,
 preserve independent installedgodhand-case.md and runquick_validate. Older detail:
 [ceac history](resume-history-through-ceac10a.md), then[c7](resume-history-through-c7f1ea6.md).
