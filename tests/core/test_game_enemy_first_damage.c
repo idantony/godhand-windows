@@ -5363,6 +5363,58 @@ static gh_actor_motion_status pause_em03_reaction(void *opaque,const gh_motion_s
 
 /* Reuse a real registered EM03 and its published PL00 Take in other rooms.
  * The actual R101 EMS owner is independently exercised by the CPU replay. */
+static int check_registered_timer_material(gh_enemy_actor *enemy,const void *elf,size_t elf_size)
+{
+ gh_enemy_entry *entry=&enemy->entry;uint8_t *a=entry->object.view.bytes;
+ const uint32_t dependency=word(a+0x564);
+ CHECK(dependency==entry->request.dependency_kind&&gh_enemy_entry_model_is_registered(&entry->initialize.model.model)&&enemy->nodes.stage>=2);
+ uint8_t saved[GH_EM202_BYTES];memcpy(saved,a,sizeof(saved));
+ uint8_t tint[3][16];unsigned present=0;
+ for(unsigned i=0;i<3;++i){
+  const gh_player_mesh_reference *ref=&enemy->nodes.nodes[6+i];
+  if(!ref->bytes)continue;
+  const uint8_t *resolved=NULL;size_t mesh=0;
+  CHECK(ref->owner==&entry->initialize.model.model&&
+   !gh_actor_model_node_at(ref->owner,(unsigned)ref->mesh_index,&resolved,&mesh)&&
+   resolved==ref->bytes&&mesh==ref->mesh_index);
+  memcpy(tint[i],ref->bytes+0x3a0,16);++present;
+ }
+ const gh_game_mt random=entry->b.init->random;
+ for(unsigned override=0;override<2;++override){
+  memcpy(a,saved,sizeof(saved));memcpy(a+0x16ec,&(uint32_t){UINT32_MAX},4);
+  memcpy(a+0x16f0,&(uint32_t){0x3ecccccd},4); /* .4 -> .5, visible interpolation */
+  const uint32_t flags=(word(a+0x16d0)&~0x40800u)|(override?0x40000u:0);memcpy(a+0x16d0,&flags,4);
+  uint8_t expected[GH_EM202_BYTES];memcpy(expected,a,sizeof(expected));
+  memcpy(expected+0x16f0,&(uint32_t){0x3f000000},4);
+  gh_enemy202_move move={.runtime={entry,&enemy->b,&enemy->nodes,&enemy->hitareas,
+   &enemy->motion.motion,&enemy->timers},.elf=elf,.elf_bytes=elf_size};
+  if(!override&&present==3){
+   /* The second cached node is an unbound host reference. The first
+    * write and the original fade remain committed while it is repaired. */
+   gh_enemy_node_cache nodes=enemy->nodes;
+   nodes.nodes[7].owner=NULL;move.runtime.nodes=&nodes;
+   CHECK(gh_enemy_timer_effect_00268788(&move)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    move.frontier==0x268938&&move.timer_tint_node==1&&!memcmp(expected,a,sizeof(expected))&&
+    word(nodes.nodes[6].bytes+0x3a0)==0x3f733333u&&
+    !memcmp(nodes.nodes[7].bytes+0x3a0,tint[1],16)&&!memcmp(&random,&entry->b.init->random,sizeof(random)));
+   move.runtime.nodes=&enemy->nodes;
+  }
+  CHECK(!gh_enemy_timer_effect_00268788(&move)&&!move.frontier&&
+   !memcmp(expected,a,sizeof(expected))&&!memcmp(&random,&entry->b.init->random,sizeof(random)));
+  for(unsigned i=0;i<3;++i){
+   const gh_player_mesh_reference *ref=&enemy->nodes.nodes[6+i];if(!ref->bytes)continue;
+   CHECK(word(ref->bytes+0x3a0)==(override?0x3f19999au:0x3f733333u)&&
+    word(ref->bytes+0x3a4)==(override?0x3f19999au:0x3f400000u)&&
+    word(ref->bytes+0x3a8)==(override?0x3f800000u:0x3f400000u)&&word(ref->bytes+0x3ac)==word(tint[i]+12));
+  }
+ }
+ for(unsigned i=0;i<3;++i)if(enemy->nodes.nodes[6+i].bytes)
+  memcpy((uint8_t*)enemy->nodes.nodes[6+i].bytes+0x3a0,tint[i],16);
+ memcpy(a,saved,sizeof(saved));
+ printf("PASS actual registered%03X timer/material: %u real nodes, .5 RGB interpolation/40000 override, node alpha/full actor/fullMT exact\n",dependency,present);
+ return 0;
+}
+
 static int check_registered_default_standing(gh_enemy_actor *enemy,gh_game_title_player *player,
  const uint8_t *elf,size_t elf_size,const gh_scene_nearcheck *navigation,
  const gh_object_opacity_environment *opacity)
@@ -7941,6 +7993,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             CHECK(!gh_hitarea_frame_resume_bound_001fdfd8(init,work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&frontier));
             CHECK(!gh_hitarea_object_last_hit_actor(death_body,&source)&&source==&player.view&&
                 death_body->bytes[0x46]==7&&word(death_body->bytes+0x4c)==3);
+            CHECK(!check_registered_timer_material(near,elf,elf_size));
             CHECK(!check_registered_default_standing(near,&player,elf,elf_size,navigation,&opacity));
             CHECK(!check_registered_em03_square(near,&player,elf,elf_size,navigation,&opacity));
             CHECK(!check_opening_square_counter(near,&player,tail.give_objects,&ledger,&lb,elf,elf_size));

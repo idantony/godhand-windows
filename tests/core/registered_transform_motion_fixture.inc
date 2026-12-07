@@ -112,6 +112,121 @@ static void transform_wake_component(gh_enemy_entry *e,gh_actor_motion *motion,
 static gh_actor_motion_status transform_reaction_unused_selector(void *context,uint32_t *pc)
 {(void)context;*pc=0x212c08;return GH_ACTOR_MOTION_UNSUPPORTED;}
 
+/* Direct original268788 component on a genuinely constructed registered220.
+ * Each fresh move is one invocation, not an injected room/replay frame. */
+static void transform_timer_effect_component(gh_enemy_entry *e,const gh_enemy_actor_bindings *b,
+ gh_enemy_devil_finish *finish,gh_actor_motion *motion,const gh_effect_create_bindings *effects)
+{
+ uint8_t *a=e->object.view.bytes;uint8_t saved[GH_EM202_BYTES];memcpy(saved,a,sizeof(saved));
+ const gh_enemy_move_actor runtime={e,b,&finish->nodes,&finish->hitareas,motion,&finish->timers};
+ const gh_game_mt random=e->b.init->random;
+ const uint32_t original_flags=word(a+0x16d0);
+ const struct {uint32_t timer,alpha,result;int active;} cases[]={
+  {1,0x3f000000,0x3ecccccc,1}, /* toward-zero .5-.1 */
+  {1,0x3d4ccccd,0,1},         /* positive timer lower clamp */
+  {0,0x3f000000,0x3f199999,0}, /* toward-zero .5+.1 */
+  {UINT32_MAX,0x3f733333,0x3f800000,0}, /* signed -1, upper clamp */
+  {0x80000000u,0,0x3dcccccd,0} /* signed INT_MIN is not positive */
+ };
+ for(unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i){
+  memcpy(a,saved,sizeof(saved));tf_put(a+0x16ec,cases[i].timer);tf_put(a+0x16f0,cases[i].alpha);
+  tf_put(a+0x16d0,cases[i].active?original_flags|0x800u:original_flags&~0x800u);
+  uint8_t expected[GH_EM202_BYTES];memcpy(expected,a,sizeof(expected));tf_put(expected+0x16f0,cases[i].result);
+  gh_enemy202_move move={.runtime=runtime,.impact_bindings=*effects};
+  TM_CHECK(!gh_enemy_timer_effect_00268788(&move)&&!move.frontier&&
+   !memcmp(expected,a,sizeof(expected))&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+  TM_CHECK(!gh_enemy_timer_effect_00268788(&move)&&!memcmp(expected,a,sizeof(expected))&&
+   !memcmp(&random,&e->b.init->random,sizeof(random)));
+ }
+ /* The first actual create must pause on absent storage. Resuming this same
+  * call with genuine storage must perform both effects despite the set bit. */
+ memcpy(a,saved,sizeof(saved));tf_put(a+0x16ec,1);tf_put(a+0x16f0,0x3f000000);
+ tf_put(a+0x16d0,original_flags&~0x800u);
+ uint8_t expected_create[GH_EM202_BYTES];memcpy(expected_create,a,sizeof(expected_create));
+ tf_put(expected_create+0x16d0,word(expected_create+0x16d0)|0x800u);
+ tf_put(expected_create+0x16f0,0x3ecccccc);
+ gh_enemy202_move create={.runtime=runtime,.impact_bindings=*effects};
+ create.impact_bindings.storage.effects=NULL;
+ uint8_t expected_pause[GH_EM202_BYTES];memcpy(expected_pause,a,sizeof(expected_pause));
+ tf_put(expected_pause+0x16d0,word(expected_pause+0x16d0)|0x800u);
+ TM_CHECK(gh_enemy_timer_effect_00268788(&create)!=GH_ACTOR_MOTION_OK&&
+  !memcmp(expected_pause,a,sizeof(expected_pause))&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ TM_CHECK(gh_enemy_timer_effect_00268788(&create)!=GH_ACTOR_MOTION_OK&&
+  !memcmp(expected_pause,a,sizeof(expected_pause))&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ create.impact_bindings=*effects;
+ /* Original allocation exhaustion returns zero. Preserve the real authored
+  * EST/tuple, fill only the allocator bitmap, and restore it afterwards. */
+ uint8_t emitter_mask[32];memcpy(emitter_mask,effects->storage.emitters+0x26000,32);
+ memset(effects->storage.emitters+0x26000,0xff,32);
+ TM_CHECK(!gh_enemy_timer_effect_00268788(&create)&&!create.frontier&&
+  !memcmp(expected_create,a,sizeof(expected_create))&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ memcpy(effects->storage.emitters+0x26000,emitter_mask,32);
+ uint8_t created[GH_EM202_BYTES];memcpy(created,a,sizeof(created));const gh_game_mt after_create=e->b.init->random;
+ TM_CHECK(!gh_enemy_timer_effect_00268788(&create)&&!memcmp(created,a,sizeof(created))&&
+  !memcmp(&after_create,&e->b.init->random,sizeof(after_create)));
+ /* A new invocation with signed -1 performs the actual owner/type5 query;
+  * exhaustion created no matching instance, so the release is a real no-op. */
+ tf_put(a+0x16ec,UINT32_MAX);gh_enemy202_move release={.runtime=runtime,.impact_bindings=*effects};
+ uint8_t expected_release[GH_EM202_BYTES];memcpy(expected_release,a,sizeof(expected_release));
+ tf_put(expected_release+0x16d0,word(expected_release+0x16d0)&~0x800u);
+ tf_put(expected_release+0x16f0,0x3effffff);
+ TM_CHECK(!gh_enemy_timer_effect_00268788(&release)&&!release.frontier&&
+  !memcmp(expected_release,a,sizeof(expected_release)));
+ uint8_t released[GH_EM202_BYTES];memcpy(released,a,sizeof(released));const gh_game_mt after_release=e->b.init->random;
+ TM_CHECK(!gh_enemy_timer_effect_00268788(&release)&&!memcmp(released,a,sizeof(released))&&
+  !memcmp(&after_release,&e->b.init->random,sizeof(after_release)));
+ /* Real nonempty CORE58 rows, separate invocation after the exhausted-pool
+  * case, using the native emitter constructors and original bindings. */
+ memcpy(a,saved,sizeof(saved));tf_put(a+0x16ec,1);tf_put(a+0x16f0,0x3f000000);
+ tf_put(a+0x16d0,original_flags&~0x800u);
+ /* Exercise both original config+48 modes and an explicitly zero scale. */
+ uint8_t *work_flags=(uint8_t *)e->b.work+0x5e4;
+ const uint32_t saved_work_flags=word(work_flags);
+ const int alternate_config=e->request.flags!=0;
+ tf_put(work_flags,(saved_work_flags&~0x40u)|(alternate_config?0x40u:0));
+ if(alternate_config){tf_put(a+0x114,0);tf_put(expected_create+0x114,0);}
+ uint8_t before_mask[32];memcpy(before_mask,effects->storage.emitters+0x26000,32);
+ const gh_game_mt before_live=e->b.init->random;gh_game_mt expected_live=before_live;
+ uint32_t seeds[2];for(unsigned i=0;i<2;++i)TM_CHECK(!gh_game_mt_next_0030f348(&expected_live,&seeds[i]));
+ gh_enemy202_move live={.runtime=runtime,.impact_bindings=*effects};
+ TM_CHECK(!gh_enemy_timer_effect_00268788(&live)&&!live.frontier&&
+  !memcmp(expected_create,a,sizeof(expected_create))&&!memcmp(&expected_live,&e->b.init->random,sizeof(expected_live)));
+ gh_effect_view est7,estf;TM_CHECK(!gh_effect_est_at_00306030(effects->storage.effects,0x58,7,&est7)&&
+  !gh_effect_est_at_00306030(effects->storage.effects,0x58,0xf,&estf)&&word(est7.bytes+4)==2&&word(estf.bytes+4)==3);
+ unsigned slots[5],count=0;uint32_t first_serial=0;
+ for(unsigned slot=0;slot<256;++slot){
+  const uint32_t mask=0x80000000u>>(slot&31);const unsigned off=(slot>>5)*4;
+  if(!(word(effects->storage.emitters+0x26000+off)&mask)||(word(before_mask+off)&mask))continue;
+  TM_CHECK(count<5);gh_effect_emitter_view v;TM_CHECK(!gh_effect_create_emitter_at(effects->storage.effects,slot,&v));
+  const unsigned row=count<2?count:count-2;const uint8_t *source=(count<2?est7.bytes:estf.bytes)+16+row*0x2f0;
+  if(!count)first_serial=v.serial;
+  TM_CHECK(v.actor==&e->object.view&&v.selector==&e->object.view&&v.model==&e->initialize.model.model&&
+   v.record.bytes==source&&v.record.size==0x2f0&&v.serial==first_serial+count&&v.initialized&&
+   word(v.payload+0x110)==(count<2?5u:UINT32_MAX)&&
+   word(v.payload+0x18c)==(count<2?0x00070058u:0x000f0058u)&&
+   word(v.payload+0x1e0)==word(a+0x114)&&word(v.payload+0x1e8)==(alternate_config?2u:0u)&&
+   v.payload[0x1ec]==0xff&&v.payload[0x1ef]==0xff&&
+   word(v.payload+0x220)==(count<2?seeds[count]:(count==2?1u:count==3?2u:8u)));
+  slots[count++]=slot;
+ }
+ TM_CHECK(count==5);
+ tf_put(a+0x16ec,UINT32_MAX);
+ gh_enemy202_move live_release={.runtime=runtime,.impact_bindings=*effects};
+ live_release.impact_bindings.storage.actor_match=gh_effect_create_actor_match;
+ live_release.impact_bindings.storage.context=effects->storage.effects;
+ uint8_t live_actor[GH_EM202_BYTES];memcpy(live_actor,a,sizeof(live_actor));tf_put(live_actor+0x16d0,word(live_actor+0x16d0)&~0x800u);
+ TM_CHECK(gh_enemy_timer_effect_00268788(&live_release)==GH_ACTOR_MOTION_UNSUPPORTED&&
+  live_release.frontier==0x302918&&!memcmp(live_actor,a,sizeof(live_actor))&&
+  !memcmp(&expected_live,&e->b.init->random,sizeof(expected_live)));
+ uint32_t serials[5];for(unsigned i=0;i<5;++i){gh_effect_emitter_view v;TM_CHECK(!gh_effect_create_emitter_at(effects->storage.effects,slots[i],&v));serials[i]=v.serial;}
+ TM_CHECK(gh_enemy_timer_effect_00268788(&live_release)==GH_ACTOR_MOTION_UNSUPPORTED&&
+  live_release.frontier==0x302918&&!memcmp(live_actor,a,sizeof(live_actor))&&
+  !memcmp(&expected_live,&e->b.init->random,sizeof(expected_live)));
+ for(unsigned i=0;i<5;++i){gh_effect_emitter_view v;TM_CHECK(!gh_effect_create_emitter_at(effects->storage.effects,slots[i],&v)&&v.serial==serials[i]);}
+ tf_put(work_flags,saved_work_flags);memcpy(a,saved,sizeof(saved));e->b.init->random=random;
+ printf("PASS registered220 original268788 signed timer/800/fade clamps, whole actor+MT, full-pool original0/empty release; actual 58:07/0F five emitters serial %u..%u, two global draws, populated release/retry 302918\n",first_serial,serials[4]);
+}
+
 
 #include "registered_transform_idle_fixture.inc"
 
@@ -260,11 +375,13 @@ static void transform_reaction_component(gh_enemy_devil_entry *call,gh_actor_mot
    !memcmp(ground_position,ground_root->alias_d0,16)&&word(a+0x1758)==ground_history&&
    word(a+0x430)==0x3f800000&&word(a+0x5f0)==timer_bits-1&&
    !memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  tf_put(a+0x16f0,0x3f000000u);
+  TM_CHECK((int32_t)word(a+0x16ec)<=0&&!(word(a+0x16d0)&0x800u));
   TM_CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
   status=gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
   e->b.init->active_camera=saved_camera;
   TM_CHECK(status==GH_ACTOR_MOTION_OK&&!move.frontier&&move.original_returned&&
-   move.substate67_stage==32&&move.death_ground_cursor==2&&!move.enemy&&
+   move.substate67_stage==32&&move.death_ground_cursor==2&&!move.enemy&&word(a+0x16f0)==0x3f199999u&&
    word(a+0x1704)==fade_after&&word(a+0x430)==0x3f800000&&
    word(a+0x5f0)==timer_bits-1&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
   puts("PASS own220 SEQ0208 bodyfinish: scene/second-camera retries preserve ground/sample/timer/MT; original lowbyte1 camera true -> complete");
@@ -309,7 +426,7 @@ static void transform_reaction_component(gh_enemy_devil_entry *call,gh_actor_mot
     * retry must not request another camera at 209B38. */
    tf_put(a+0x16d0,saved_flags|0x8000u);a[0x1868]=1;
    const uint32_t pose_history=word(a+0x1758);
-   tf_put(a+0x1758,0x7fc00000u);
+   tf_put(a+0x1758,0x7fc00000u);tf_put(a+0x16f0,0x3f000000u);
    gh_enemy202_move prechecked={.stage=8,.state1_phase=14,.substate67_stage=10,
     .dispatch_pc=0x24c0f0,.pending_ai_pc=0x257e90,.wait_resource=e->resource.source,
     .devil_selector=transform_reaction_unused_selector};
@@ -318,7 +435,7 @@ static void transform_reaction_component(gh_enemy_devil_entry *call,gh_actor_mot
     prechecked.frontier==0x27571c&&prechecked.substate67_stage==12);
    tf_put(a+0x1758,pose_history);prechecked.opacity=NULL;
    TM_CHECK(!gh_enemy_devil_move_00208be0(&prechecked,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
-    prechecked.original_returned&&prechecked.post_finish.stage==5);
+    prechecked.original_returned&&prechecked.post_finish.stage==5&&word(a+0x16f0)==0x3f000000u);
    tf_put(a+0x16d0,saved_flags);a[0x1868]=saved_fade;e->b.init->active_camera=saved_camera;
    puts("PASS own220 post-ground camera-false component:1868 nonzero skips model/IK; zero retains model/IK, MT/sample/timer unchanged");
   }
@@ -481,6 +598,7 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   }
   TM_CHECK(!gh_enemy_devil_finish_002055b8(&finish,&pose,b->node_names,&b->shapes,&original)&&original&&
    !memcmp(saved,a,sizeof(saved))&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  transform_timer_effect_component(e,b,&finish,&init.motion.motion,&effect);
   transform_reaction_component(call,&init.motion.motion,&finish,b);
   gh_effect_create_forget_on_owner_destroy(fx);
   TM_CHECK(!gh_enemy_hitareas_abort_prefix(&finish.hitareas)&&!gh_enemy_timers_release_native(&finish.timers));

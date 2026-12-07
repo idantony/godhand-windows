@@ -2205,7 +2205,7 @@ static gh_effect_status initialize_prefix(gh_effect_create_call*c,const gh_effec
  ww(p+0x118,c->config_flags&~8u);/*303EFC/303F00 copies distinct config+48 verbatim.*/ww(p+0x1e8,c->config_flags);if(c->configuration_nested_group)p[0x214]=c->configuration_nested_group;
  if(c->configuration_death_part_zero||c->configuration_held_impact_part_zero)p[0x1ec]=0;
  if(c->configuration_part4_stun)p[0x1ec]=4;
- if(c->configuration_esp10||(!c->configuration_nested_group&&c->configuration_nested_scale))
+ if(c->configuration_scale_explicit||c->configuration_esp10||(!c->configuration_nested_group&&c->configuration_nested_scale))
   ww(p+0x1e0,c->configuration_nested_scale);
  if(c->configuration_esp10)memcpy(p+0x1d0,c->configuration_esp10_color,16);
  if(!r[0x28e]){if(!b->random)return fail(c,0x31cfe0,GH_EFFECT_UNSUPPORTED);if(c->random_identity&&c->random_identity!=b->random)return GH_EFFECT_ARGUMENT;c->random_identity=b->random;uint32_t seed;if(gh_game_mt_next_0030f348(b->random,&seed))return fail(c,0x31cfe0,GH_EFFECT_ARGUMENT);ww(p+0x220,seed);}else ww(p+0x220,r[0x28e]);c->stage=3;return GH_EFFECT_OK;

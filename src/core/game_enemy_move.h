@@ -152,6 +152,9 @@ typedef struct {
     gh_enemy202_item_drop death_item_spawn;
     void *death_item_context;
     gh_effect_create_call death_effect_create, ambient_light_effect, stun_effect_create, blowaway_effect;
+    gh_effect_create_call timer_effect_create;
+    uint32_t timer_effect_scale;
+    uint8_t timer_effect_stage, timer_tint_node;
     gh_scene_at_manager *scene_jump_at;
     gh_bundle scene_jump_room;
     gh_cloth_step_bindings spring_bindings;
@@ -168,6 +171,8 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *);
 /* Actual14FB48 queue consumption. Original R200 alias admission follows the
  * bound original motion/SEQ, with no dependence on a mutable Move cursor. */
 gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *);
+/* One 268788 invocation after the ordinary ground/pose path. */
+gh_actor_motion_status gh_enemy_timer_effect_00268788(gh_enemy202_move *);
 
 /* Borrow original Main+18C bound PFD2 owner before entering Move. */
 gh_actor_motion_status gh_enemy204_move_bind_springs(gh_enemy202_move *,const gh_cloth_step_bindings *,

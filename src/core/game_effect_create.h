@@ -27,6 +27,7 @@ typedef struct {const void *identity;gh_game_effects *owner;gh_effect_create_req
  const gh_title_player_view *event_row_actor;const gh_actor_model *event_row_model;
  uint8_t active,complete,configuration_305e88,configuration_2fa158,configuration_nested_group;
  uint32_t configuration_nested_scale,configuration_nested_flags;
+ uint8_t configuration_scale_explicit;
  const float *configuration_positioned_atan_coeff;
  uint32_t configuration_positioned_position[3],configuration_positioned_yaw;
  float configuration_esp10_rotation[3],configuration_esp10_color[4];

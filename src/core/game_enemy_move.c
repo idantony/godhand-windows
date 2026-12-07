@@ -838,6 +838,54 @@ static gh_actor_motion_status hide_named_node(gh_enemy202_move *s,uint32_t addre
     return exists?hide_cached_node(s,&node,0,0x268dc8):GH_ACTOR_MOTION_OK;
 }
 
+/* Original 2688FC..268DB8. The public +178C array is nodes[6..8],
+ * distinct from +1774/+1780, and +1798 is a separate optional pointer.
+ * This host has no writer for 3BF8AC..B4; read its current ELF-backed
+ * initialization rather than substituting a guessed tint or actor alpha. */
+static gh_actor_motion_status apply_timer_node_tints_00268788(gh_enemy202_move *s,uint8_t *p)
+{
+    const uint32_t dependency=word(p+0x564);
+    if((int32_t)dependency>=0x220&&(int32_t)dependency<0x224)return GH_ACTOR_MOTION_OK;
+    const gh_enemy_move_actor *runtime=&s->runtime;
+    gh_actor_model *model=&runtime->entry->initialize.model.model;
+    if(!runtime->nodes||runtime->nodes->stage<2||model->native_identity!=model||
+       model->root.bytes!=p||!model->ready)
+        return stop(s,0x268938,GH_ACTOR_MOTION_UNSUPPORTED);
+    const uint8_t *source=elf_span(s->elf,s->elf_bytes,0x3bf8ac,12);
+    if(!source)return stop(s,0x268940,GH_ACTOR_MOTION_BOUNDS);
+    float fade=number(word(p+0x16f0));
+    uint32_t rgb[3];
+    if(!isfinite(fade))return stop(s,0x26894c,GH_ACTOR_MOTION_UNSUPPORTED);
+    fenv_t env;
+    if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x268950,GH_ACTOR_MOTION_CALLEE);
+    int valid=1;
+    for(unsigned k=0;k<3;k++){
+        const float base=number(word(source+k*4));
+        if(!isfinite(base)){valid=0;break;}
+        rgb[k]=bits(add(mul(sub(1.0f,base),fade),base));
+        if(!isfinite(number(rgb[k]))){valid=0;break;}
+    }
+    if(fesetenv(&env)||!valid)return stop(s,0x268950,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(word(p+0x16d0)&0x40000u){rgb[0]=rgb[1]=0x3f19999a;rgb[2]=0x3f800000;}
+    /* Each completed original mesh write precedes the next pointer read. */
+    for(;s->timer_tint_node<3;++s->timer_tint_node){
+        const unsigned k=6+s->timer_tint_node;
+        const gh_player_mesh_reference *node=&runtime->nodes->nodes[k];
+        if(word(p+0x1774+4*k))return stop(s,0x268938,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!node->bytes)continue;
+        const uint8_t *bytes=NULL;size_t mesh=0;
+        if(node->owner!=model||gh_actor_model_node_at(model,(unsigned)node->mesh_index,&bytes,&mesh)||
+           mesh!=node->mesh_index||bytes!=node->bytes)
+            return stop(s,0x268938,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(gh_actor_model_node_set_rgb(model,(unsigned)node->mesh_index,rgb))
+            return stop(s,0x26895c,GH_ACTOR_MOTION_UNSUPPORTED);
+    }
+    if(dependency==0x250||dependency==0x251)return stop(s,0x2689f0,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(dependency==0x20b&&word(p+0x1798))return stop(s,0x268afc,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(dependency==0x252)return stop(s,0x268b78,GH_ACTOR_MOTION_UNSUPPORTED);
+    return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status turn_head_00269b50(gh_enemy202_move *s,uint8_t *p)
 {
     gh_actor_model *model=&s->runtime.entry->initialize.model.model;
@@ -1193,6 +1241,86 @@ static gh_actor_motion_status boss_spring_frame_002714e8(gh_enemy202_move *s,uin
     return status?stop(s,frontier?frontier:0x2df860,GH_ACTOR_MOTION_UNSUPPORTED):GH_ACTOR_MOTION_OK;
 }
 
+gh_actor_motion_status gh_enemy_timer_effect_00268788(gh_enemy202_move *s)
+{
+    enum { ENTER, CREATE_07, CREATE_0F, RELEASE, DIM, BRIGHTEN, TINT, DONE };
+    if(!s||!s->runtime.entry)return GH_ACTOR_MOTION_ARGUMENT;
+    gh_enemy_entry *entry=s->runtime.entry;
+    gh_title_player_view *actor=&entry->object.view;
+    uint8_t *p=actor->bytes;
+    if(!p||actor->size<0x179c||!entry->b.init||!entry->b.work||
+       entry->initialize.model.model.root.bytes!=p)
+        return GH_ACTOR_MOTION_ARGUMENT;
+    if(s->timer_effect_stage==ENTER){
+        const uint32_t flags=word(p+0x16d0);
+        if((int32_t)word(p+0x16ec)>0){
+            s->timer_effect_stage=DIM;
+            if(!(flags&0x800u)){
+                s->timer_effect_scale=word(p+0x114);
+                put(p+0x16d0,flags|0x800u);
+                s->timer_effect_stage=CREATE_07;
+            }
+        }else{
+            s->timer_effect_stage=BRIGHTEN;
+            if(flags&0x800u){
+                put(p+0x16d0,flags&~0x800u);
+                s->timer_effect_stage=RELEASE;
+            }
+        }
+    }
+    while(s->timer_effect_stage==CREATE_07||s->timer_effect_stage==CREATE_0F){
+        gh_effect_create_bindings bindings=s->impact_bindings;
+        bindings.model=&entry->initialize.model.model;
+        if(!bindings.storage.effects||bindings.work!=entry->b.work||bindings.random!=&entry->b.init->random)
+            return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
+        gh_effect_create_call *call=&s->timer_effect_create;
+        const int first=s->timer_effect_stage==CREATE_07;
+        if(!call->active||call->complete){
+            /* 306684 may OR bit 2 into the same configuration passed twice. */
+            const uint32_t config_flags=first?0:call->config_flags;
+            const gh_effect_create_request request={.bank=0x58,.index=first?7u:0x0fu,
+                .actor=actor,.mode=first?5:-1,.selector=-1};
+            if(gh_effect_create_begin(call,&request))return stop(s,0x306528,GH_ACTOR_MOTION_ARGUMENT);
+            call->configuration_nested_flags=config_flags;
+            call->configuration_nested_scale=s->timer_effect_scale;
+            call->configuration_scale_explicit=1;
+        }
+        const gh_effect_status status=gh_game_effect_create_00306528(call,&bindings);
+        if(status||!call->complete)return stop(s,call->frontier?call->frontier:0x306528,
+            status==GH_EFFECT_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE);
+        /* Neither original call branches on the returned integer. */
+        s->timer_effect_stage=first?CREATE_0F:DIM;
+    }
+    if(s->timer_effect_stage==RELEASE){
+        uint32_t pc=0;
+        unsigned slot=0;
+        const gh_effect_status status=gh_game_effect_release_00306200(&s->impact_bindings.storage,
+            actor,5,2,&pc,&slot);
+        if(status)return stop(s,pc?pc:0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->timer_effect_stage=BRIGHTEN;
+    }
+    if(s->timer_effect_stage==DIM||s->timer_effect_stage==BRIGHTEN){
+        const int dim=s->timer_effect_stage==DIM;
+        const float old=number(word(p+0x16f0));
+        if(!isfinite(old))return stop(s,dim?0x268878:0x2688d0,GH_ACTOR_MOTION_UNSUPPORTED);
+        fenv_t env;
+        if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x268788,GH_ACTOR_MOTION_CALLEE);
+        float next=dim?sub(old,0.1f):add(old,0.1f);
+        if(dim&&next<=0)next=0;
+        if(!dim&&next>1)next=1;
+        if(fesetenv(&env)||!isfinite(next))return stop(s,0x268788,GH_ACTOR_MOTION_CALLEE);
+        put(p+0x16f0,bits(next));
+        s->timer_effect_stage=TINT;
+    }
+    if(s->timer_effect_stage==TINT){
+        const gh_actor_motion_status status=apply_timer_node_tints_00268788(s,p);
+        if(status)return status;
+        s->timer_effect_stage=DONE;
+    }
+    s->frontier=0;
+    return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *actor=&s->runtime;
@@ -1301,6 +1429,12 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
         s->substate67_stage=20;
     }
     if(s->substate67_stage==20){
+        /* 209B88 is present only on the 209B10 path. 209AD8 proceeds
+         * directly to 268DC8 on the alternate, camera-prechecked path. */
+        if(!s->pose_camera_prechecked){
+            const gh_actor_motion_status status=gh_enemy_timer_effect_00268788(s);
+            if(status)return status;
+        }
         if(actor->nodes->stage<2)return stop(s,0x268dc8,GH_ACTOR_MOTION_UNSUPPORTED);
         for(;s->post_node_index<6;s->post_node_index++){
             gh_actor_motion_status status=hide_cached_node(s,&actor->nodes->nodes[s->post_node_index],1,0x268dc8);
