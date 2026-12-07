@@ -2321,13 +2321,21 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
     return GH_ACTOR_MOTION_OK;
 }
 
-static gh_actor_motion_status death_ground_pitch_0026eb20(gh_enemy202_move *s,uint8_t *p)
+static int registered_devil_wait(const gh_enemy202_move *,const uint8_t *);
+
+static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
 {
-    const gh_boot_work *work=s->enemy?s->enemy->b.entry.work:NULL;
+    /* Extra actors have their own published entry and scene bindings. Only
+     * the ordinary actor path owns the gh_enemy_actor used by its profiles. */
+    if(!s->enemy)
+        return s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257e90&&
+            s->wait_resource.owner&&registered_devil_wait(s,p)&&
+            bound_recovery_row(s,s->reaction_resource_offset);
+    const gh_boot_work *work=s->runtime.entry->b.work;
     const int counter_motion=s->pending_ai_pc==0x25bcc0||s->pending_ai_pc==0x257948;
     const int opening_counter=work&&counter_motion&&work->room==0x100&&
         word(p+0x564)==0x200&&half(p+0x640)==20;
-    const int arena_counter=s->enemy&&counter_motion&&r103_arena_em00(&s->enemy->entry);
+    const int arena_counter=counter_motion&&r103_arena_em00(s->runtime.entry);
     /* The final counter sample commits the fall or getup before the terrain tail. */
     const unsigned state=half(p+0x2f4);
     const int counter_tail=s->pending_ai_pc==0x25bcc0&&
@@ -2352,7 +2360,7 @@ static gh_actor_motion_status death_ground_pitch_0026eb20(gh_enemy202_move *s,ui
         &s->runtime.entry->initialize.model.model,&s->runtime.entry->object.view);
     const int counter=s->dispatch_pc==0x24c0f0&&(opening_counter||arena_counter||story_counter||wave4_counter||west_counter||card_counter||getup_pitch||canonical_counter);
     const int em0a_formation=s->pending_ai_pc==0x23a950&&word(p+0x564)==0x20a&&
-        !half(p+0x640)&&p[0x1650]==3&&s->enemy->b.entry.work->room==0x100;
+        !half(p+0x640)&&p[0x1650]==3&&work->room==0x100;
     const int em0f_grab_pitch=s->pending_ai_pc==0x234d30&&s->enemy&&r101_arena_em0f(s->enemy);
     const int blast_fall=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x254450&&
         s->enemy&&(r101_grenade_knockdown(s->enemy,p)||
@@ -2362,7 +2370,7 @@ static gh_actor_motion_status death_ground_pitch_0026eb20(gh_enemy202_move *s,ui
         (s->pending_ai_pc==0x254450||s->pending_ai_pc==0x257948);
     const int arena_slide=(s->pending_ai_pc==0x2236e8||
         (s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948))&&
-        r103_arena_em0a(&s->enemy->entry);
+        r103_arena_em0a(s->runtime.entry);
     const uint8_t *slide_record=NULL;
     const int bound_slide=em0a_slide_sequence(s,p,&slide_record);
     const int catapult_landing=s->dispatch_pc==0x24c0f0&&work&&work->room==0x200&&
@@ -2370,10 +2378,16 @@ static gh_actor_motion_status death_ground_pitch_0026eb20(gh_enemy202_move *s,ui
         ((s->pending_ai_pc==0x254450&&((state==0x0801&&p[0x2f6]==3&&p[0x2f7]==2)||
            (state==0x0d01&&!p[0x2f6]&&!p[0x2f7])))||
          (s->pending_ai_pc==0x257948&&state==0x0d01&&p[0x2f6]==1&&!p[0x2f7]));
-    if(!r100_om307_landing_sequence(s,p)&&!catapult_landing&&!counter&&!em0a_formation&&
-       !bound_r102_charge_followup(s,p)&&!em0a_fall&&!blast_fall&&!em0f_grab_pitch&&!arena_slide&&!bound_slide&&!((s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00||
-          s->pending_ai_pc==0x25f1f0))||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x253de8)))
-        return stop(s,0x26eb20,GH_ACTOR_MOTION_UNSUPPORTED);
+    return r100_om307_landing_sequence(s,p)||catapult_landing||counter||em0a_formation||
+        bound_r102_charge_followup(s,p)||em0a_fall||blast_fall||em0f_grab_pitch||arena_slide||bound_slide||
+        (s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00||
+                                   s->pending_ai_pc==0x25f1f0))||
+        (s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x253de8);
+}
+
+static gh_actor_motion_status death_ground_pitch_0026eb20(gh_enemy202_move *s,uint8_t *p)
+{
+    if(!ground_pitch_caller(s,p))return stop(s,0x26eb20,GH_ACTOR_MOTION_UNSUPPORTED);
     float matrix[16];
     memcpy(matrix,p+0x80,sizeof(matrix));
     for(;s->death_ground_cursor<2;++s->death_ground_cursor){
@@ -2389,7 +2403,7 @@ static gh_actor_motion_status death_ground_pitch_0026eb20(gh_enemy202_move *s,ui
             .mask=2,.segmented=1,.hit_position=hit_point};
         int hit=0;
         uint32_t pc=0;
-        if(gh_scene_ray_query_00131e10(s->enemy->b.actors,&ray,&hit,&pc))
+        if(gh_scene_ray_query_00131e10(s->runtime.bindings->actors,&ray,&hit,&pc))
             return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
         if(hit==1)point[1]=hit_point[1];
     }

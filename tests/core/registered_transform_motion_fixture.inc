@@ -216,6 +216,37 @@ static void transform_reaction_component(gh_enemy_devil_entry *call,gh_actor_mot
   TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&
    move.frontier==0x26ef60&&word(a+0x1704)==fade_after&&word(a+0x430)==0x3f800000&&
    word(a+0x5f0)==timer_bits-1&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  /* Resume this same own-resource extra actor with a genuinely constructed
+   * active camera. Keep its authored SEQ0208 and original bodyfinish chain;
+   * the missing-camera rejection above must not conceal later NULL legacy
+   * actor access. This component does not acknowledge any sound/effect. */
+  gh_game_pl_camera camera={0};
+  gh_game_camera *saved_camera=e->b.init->active_camera;
+  TM_CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&e->b.init->camera,
+   GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+  e->b.init->active_camera=&e->b.init->camera;
+  float eye[4];memcpy(eye,e->object.view.alias_f0,16);eye[1]+=4;eye[3]=1;
+  float target[4];memcpy(target,eye,sizeof(target));target[2]+=3;
+  memcpy(camera.fields+0x210,eye,sizeof(eye));memcpy(camera.fields+0x200,target,sizeof(target));
+  gh_object_opacity_environment opacity={e->b.init,&camera,&player,1};
+  TM_CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
+  TM_CHECK(!move.enemy&&death_half(a+0x3ac)==0x208);
+  /* Missing scene data is a resumable original ground-query failure,
+   * not a reason to skip bodyfinish or access a legacy actor wrapper. */
+  component_bindings.actors=NULL;
+  status=gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+  TM_CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x131e10&&
+   move.substate67_stage==11&&!move.death_ground_cursor&&!move.original_returned&&
+   word(a+0x1704)==fade_after&&word(a+0x430)==0x3f800000&&
+   word(a+0x5f0)==timer_bits-1&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  component_bindings.actors=b->actors;
+  status=gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+  e->b.init->active_camera=saved_camera;
+  TM_CHECK(status==GH_ACTOR_MOTION_OK&&!move.frontier&&move.original_returned&&
+   move.substate67_stage==32&&move.death_ground_cursor==2&&!move.enemy&&
+   word(a+0x1704)==fade_after&&word(a+0x430)==0x3f800000&&
+   word(a+0x5f0)==timer_bits-1&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  puts("PASS own220 SEQ0208 bodyfinish: camera/scene retries -> two original ground queries -> complete, no resample/timer/MT repeat");
  }
  /* Signed timerA continuation: a negative original int is expired,
   * sampled once and transitions to step2 without any timer or MT draw. */
