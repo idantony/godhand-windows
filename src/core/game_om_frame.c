@@ -103,6 +103,7 @@ static int weapon(const gh_om_object*o){return o&&(o->source.type==0x382||paper(
 static int r101_item(const gh_om_object *o)
 {
  if(!o)return 0;
+ if(gh_om_item_factory_class(o->runtime_kind))return gh_om_runtime_item_resource(o);
  if(o->runtime_created)return (o->initialization&&o->initialization->bindings&&
      o->initialization->bindings->work&&gh_om_currency_item(o,o->initialization->bindings->work->room))||
      gh_om_runtime_field_item(o->runtime_kind)||
@@ -143,6 +144,7 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
  if(!s||!f||!f->bound||!q||!w||f->bindings.work!=w)return GH_OBJSTEP_ARGUMENT;
  gh_om_object*o=NULL;for(size_t i=0;i<f->count;i++)if(f->objects[i].handle==q->handle){o=f->objects+i;break;}
  void*registered=NULL;if(!o||!o->registered||!o->initialization||!o->view.bytes||o->view.size<0x600||q->actor.bytes!=o->view.bytes||q->actor.size!=o->view.size||q->this_delta||gh_room_object_lookup(f->bindings.pools,q->handle,GH_ROOM_OBJECT_OM,f,&registered)||registered!=o)return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
+ if(gh_om_item_factory_class(o->runtime_kind)&&!gh_om_runtime_item_resource(o))return fail(s,0x1c0378,pc,GH_OBJSTEP_ARGUMENT);
  if(s->bound)return s->factory==f&&s->object==o&&s->handle==q->handle&&s->entry==q->original_entry?GH_OBJSTEP_OK:fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  const gh_om_fragment_profile *fragment=gh_om_fragment_profile_for(o->source.type);
  uint32_t expected=fragment?fragment->move:o->source.type==0x300?0x186928:o->source.type==0x313?0x191f30:o->source.type==0x330?0x19c518:(o->source.type==0x331||o->source.type==0x332)?0x19c848:o->source.type==0x333?0x19d538:o->source.type==0x355?0x1a85b8:o->source.type==0x356?0x1a8778:o->source.type==0x351?0x1a6188:o->source.type==0x354?0x1a82d8:o->source.type==0x303?0x187c18:o->source.type==0x304?0x187fe8:o->source.type==0x305?0x188c88:o->source.type==0x317?0x192ef8:o->source.type==0x318?0x193180:o->source.type==0x31a?0x1933f8:o->source.type==0x320?0x195e58:o->source.type==0x307?0x1895d8:o->source.type==0x30a?0x18c370:o->source.type==0x310?0x18f488:o->source.type==0x311?0x190948:o->source.type==0x338?0x19e150:o->source.type==0x339?0x19e3d8:o->source.type==0x33f?0x19f378:o->source.type==0x309?0x18b568:o->source.type==0x308?0x18a870:o->source.type==0x30b?0x18d160:o->source.type==0x30c?0x18df18:o->source.type==0x30e?0x18ee38:o->source.type==0x324?0x198f48:o->source.type==0x325?0x199290:o->source.type==0x326?0x199f60:o->source.type==0x322?0x1965f8:o->source.type==0x323?0x197c20:o->source.type==0x346?0x1a13e8:r101_item(o)?0x1c0378:weapon(o)?0x1c9860:o->source.type==0x35d?0x1aedb0:o->source.type==0x41c?0x17ba28:o->source.type==0x357?0x1a8a70:tutorial(o)?0x1bf518:mount(o)?0x1a7880:catapult(o)?0x1b8990:devil_projectile(o)?0x1b92f0:em0f_throw(o)?0x1b0f70:0;
@@ -1907,7 +1909,7 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
  const unsigned kind=s->object->runtime_kind;
  const int16_t room=work->room;
  const int placed_item=gh_om_currency_item(s->object,room);
- const int dropped_item=s->object->runtime_created&&gh_om_runtime_pickup_supported(room,kind);
+ const int dropped_item=s->object->runtime_created&&(gh_om_runtime_pickup_supported(room,kind)||gh_om_runtime_item_resource(s->object));
  if(p[0x2f4]){
   if(p[0x2f4]==1&&(dropped_item||placed_item))
    return remove_object(s,f); /* Original PMF[1] 1C2260 -> 1B79B0. */

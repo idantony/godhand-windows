@@ -37,6 +37,7 @@ static gh_scene_placement_status select_placement_texture(gh_om_init_state *s,
 gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh_om_object*o,const gh_om_initializer_bindings*b,int*out){
  if(!s||!o||!b||!out||!b->work||!b->packet_heap||!b->fog_rgb||!o->registered||!o->view.bytes||o->view.size<0x5f8||!o->resource.bytes||!o->resource.file_extent_known||!o->resource.file_extent||o->resource.file_extent>o->resource.size)return GH_PLACE_ARGUMENT;
  const uint16_t kind=o->runtime_kind;
+ if(gh_om_item_factory_class(kind)&&!gh_om_runtime_item_resource(o))return GH_PLACE_ARGUMENT;
  const int field_item=gh_om_runtime_field_item(kind)&&
      (kind!=0x3d8||b->work->room==0x100)&&(kind!=0x3d9||b->work->room==0x200);
  const int runtime=o->runtime_created&&!o->source.bytes&&
@@ -133,7 +134,7 @@ gh_scene_placement_status gh_om_r101_item_initialize_001c0128(gh_om_init_state *
  const int pickup=o->runtime_created&&gh_om_runtime_pickup_supported(room,kind);
  const int unscaled=o->runtime_created&&(room==0x100||room==0x104)&&(kind==0x3e0||kind==0x3e1);
  const int restored=o->runtime_created&&gh_om_currency_item(o,room);
- if(!ticket&&!placed&&!restored&&!pickup&&!unscaled)return GH_PLACE_ARGUMENT;
+ if(!ticket&&!placed&&!restored&&!pickup&&!unscaled&&!gh_om_runtime_item_resource(o))return GH_PLACE_ARGUMENT;
  *out=0;
  int original=0;
  gh_scene_placement_status status=gh_om_common_initialize_001b6fb8(s,o,b,&original);
@@ -208,7 +209,7 @@ gh_scene_placement_status gh_om_r101_item_collect_001c24e8(gh_om_init_state *s)
      actor&&item->view.size>=0x690&&item_half(actor+0x2fe)==item->source.type&&
      item->view.original_vtable214==0x429b88;
  const int restored=item->runtime_created&&gh_om_currency_item(item,room);
- if((!item->runtime_created&&!placed)||(!placed&&!restored&&!gh_om_runtime_pickup_supported(room,kind))||
+ if((!item->runtime_created&&!placed)||(!placed&&!restored&&!gh_om_runtime_item_resource(item)&&!gh_om_runtime_pickup_supported(room,kind))||
     !actor||item->view.size<0x690||
     actor[0x2f4]||actor[0x2f5]||actor[0x2f6]!=3||
     (!(w(actor+0x5b0)&0x20u)&&(!save||s->bindings->save.size<GH_CORE_SAVE_BYTES)))
@@ -240,6 +241,7 @@ gh_scene_placement_status gh_om_r101_item_save_001fb1c0(gh_om_init_state *s,
  const uint8_t *position)
 {
  if(!s||s->stage!=4||!s->object||!s->bindings||!position)return GH_PLACE_ARGUMENT;
+ if(gh_om_item_factory_class(s->object->runtime_kind)&&!gh_om_runtime_item_resource(s->object))return GH_PLACE_ARGUMENT;
  const uint8_t *actor=s->object->view.bytes;
  uint8_t *save=s->bindings->save.bytes;
  if(!save||s->bindings->save.size<GH_CORE_SAVE_BYTES)return fail(s,0x1fb1c0,GH_PLACE_ARGUMENT);
@@ -267,6 +269,7 @@ gh_scene_placement_status gh_om_r101_item_fix_position_001c25f0(gh_om_init_state
 gh_scene_placement_status gh_om_r101_item_position_001c2630(gh_om_init_state *s,const uint8_t *position)
 {
  if(!s||!s->object||!s->bindings||!s->bindings->work||!position)return GH_PLACE_ARGUMENT;
+ if(gh_om_item_factory_class(s->object->runtime_kind)&&!gh_om_runtime_item_resource(s->object))return GH_PLACE_ARGUMENT;
  uint8_t *actor=s->object->view.bytes;
  const int preinit=s->stage==0&&!s->object->runtime_created&&
      gh_om_currency_item(s->object,s->bindings->work->room)&&

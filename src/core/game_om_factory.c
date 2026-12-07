@@ -212,11 +212,51 @@ int gh_om_runtime_field_item(uint32_t kind)
  switch(kind){
  case 0x3c1: case 0x3c3: case 0x3c4: case 0x3c8:
  case 0x3d0: case 0x3d1: case 0x3d6: case 0x3d7: case 0x3d8: case 0x3d9:
- case 0x3df: case 0x3e0: case 0x3e1: case 0x3e3:
+ case 0x3df: case 0x3e0: case 0x3e1: case 0x3e2: case 0x3e3:
   return 1;
  default:
   return 0;
  }
+}
+
+int gh_om_item_factory_class(uint16_t kind)
+{
+ return kind==0x3e2;
+}
+
+int gh_om_runtime_item_class(const gh_om_object *o)
+{
+ if(!o||!o->runtime_created||o->source.bytes||!gh_om_item_factory_class(o->runtime_kind)||
+    o->runtime_resource_id!=UINT16_MAX||o->item_kind!=o->runtime_kind||
+    o->item_creator!=0x316540||o->item_constructor!=0x1c0068||!o->item_factory)return 0;
+ const gh_om_factory *f=o->item_factory;
+ if(!f->bound||!f->objects||f->count>f->capacity)return 0;
+ for(size_t i=0;i<f->count;++i)if(f->objects+i==o)
+  return o->allocation.pools==f->bindings.pools&&o->allocation.pointer==o->view.bytes&&
+         o->allocation.bytes==0x690&&o->view.size==0x690&&
+         o->view.original_vtable214==0x429b88&&o->view.original_kind4ac==0x4298b0;
+ return 0;
+}
+
+int gh_om_runtime_item_resource(const gh_om_object *o)
+{
+ if(!gh_om_runtime_item_class(o)||!o->registered||o->stage!=4||!o->acquired)return 0;
+ const gh_om_factory *f=o->item_factory;
+ void *same=NULL;
+ if(gh_room_object_lookup(f->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,f,&same)||same!=o||
+    !o->resource_manager||!o->resource.bytes||o->resource.kind!=o->item_kind||
+    o->resource.source.kind!=o->item_kind||!o->resource.file_extent_known||
+    !o->resource.file_extent||word(o->view.bytes+0x214)!=0x429b88||
+    (word(o->view.bytes+0x2fc)>>16)!=o->item_kind||
+    (o->resource_manager!=f->bindings.objects&&o->resource_manager!=f->bindings.room_objects))return 0;
+ if(o->initialization&&o->initialization->model.ready){
+  const gh_actor_model *model=&o->initialization->model;
+  if(o->initialization->object!=o||o->initialization->bindings!=f->bindings.initializer||
+     model->native_identity!=model||model->pools!=f->bindings.pools||
+     model->root.bytes!=o->view.bytes||model->root.size!=o->view.size)return 0;
+ }
+ return !gh_game_objects_validate_source(o->resource_manager,&o->resource.source,
+                                        o->resource.bytes,o->resource.file_extent);
 }
 
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
@@ -237,11 +277,12 @@ int gh_om_factory_runtime_item_owner(const gh_om_factory *f,const gh_title_playe
 {
  if(out)*out=NULL;
  if(!f||!f->bound||!f->bindings.work||!f->objects||f->count>f->capacity||!view||!out||
-    !gh_om_runtime_pickup_supported(f->bindings.work->room,kind))return 0;
+    (!gh_om_runtime_pickup_supported(f->bindings.work->room,kind)&&!gh_om_item_factory_class(kind)))return 0;
  for(size_t i=0;i<f->count;++i){
   const gh_om_object *o=f->objects+i;
   if(!o->registered||!o->runtime_created||o->runtime_kind!=kind||o->runtime_resource_id!=UINT16_MAX||
      o->view.bytes!=view->bytes||o->stage!=4)continue;
+  if(gh_om_item_factory_class(kind)&&!gh_om_runtime_item_resource(o))return 0;
   void *live=NULL;
   /* Establish registry ownership before inspecting actor/resource memory. */
   if(gh_room_object_lookup(f->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,f,&live)||live!=o)return 0;
@@ -274,7 +315,7 @@ gh_scene_placement_status gh_om_factory_create_0030fa98(gh_om_factory*f,gh_om_ru
  const int ticket=kind==0x3da&&(room==0x102||room==0x104);
  const int catapult=kind==0x3bd&&room==0x200;
  const int projectile=kind==0x3be&&(room==0x100||room==0x103||room==0x104||room==0x200);
- const int item=gh_om_placed_currency_value(room,kind)||gh_om_runtime_pickup_supported(room,kind)||((room==0x100||room==0x104)&&(kind==0x3e0||kind==0x3e1));
+ const int item=gh_om_item_factory_class(kind)||gh_om_placed_currency_value(room,kind)||gh_om_runtime_pickup_supported(room,kind)||((room==0x100||room==0x104)&&(kind==0x3e0||kind==0x3e1));
  if(id!=0xffff||(kind!=0x3eb&&!paper&&!room_weapon&&!em0f_throw&&!mount&&!catapult&&!projectile&&!item&&!ticket))
   return fail(f,0x30fe68,kind,GH_PLACE_UNSUPPORTED);
  const int weapon=paper||room_weapon;
@@ -302,7 +343,9 @@ gh_scene_placement_status gh_om_factory_create_0030fa98(gh_om_factory*f,gh_om_ru
       (item||ticket)?gh_om_r101_item_construct_001c0068(o->allocation.pointer,bytes,&o->view):
       gh_om3eb_construct_001bf478(o->allocation.pointer,bytes,&o->view);
   if(e)return fail(f,constructor,kind,e);
-  o->view.initial_memory=GH_TITLE_MEMORY_ORIGINAL_FACTORY_ZERO;o->runtime_created=1;o->runtime_kind=kind;o->runtime_resource_id=id;o->stage=1;c->object=o;f->runtime_pending=c;
+  o->view.initial_memory=GH_TITLE_MEMORY_ORIGINAL_FACTORY_ZERO;o->runtime_created=1;o->runtime_kind=kind;o->runtime_resource_id=id;o->stage=1;
+  if(item){o->item_factory=f;o->item_creator=creator;o->item_constructor=constructor;o->item_kind=kind;}
+  c->object=o;f->runtime_pending=c;
  }
  gh_om_object*o=c->object;uint8_t*p=o->view.bytes;
  if(o->stage==1){if(!f->bindings.factory_serial)return fail(f,0x30fe68,kind,GH_PLACE_UNSUPPORTED);p[0x2fc]=*f->bindings.factory_serial;*f->bindings.factory_serial=(uint8_t)(*f->bindings.factory_serial+1u);half(p,0x2fe,kind);put(p,0x2d0,0x20000000);half(p,0x300,kind);o->stage=2;}
@@ -464,7 +507,8 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_item_001c0128(gh_om_f
     f->bindings.initializer->work!=f->bindings.work)return GH_PLACE_ARGUMENT;
  const int16_t room=f->bindings.work->room;
  const uint16_t kind=o->runtime_kind;
- if(!gh_om_currency_item(o,room)&&!gh_om_runtime_pickup_supported(room,kind)&&((room!=0x100&&room!=0x104)||(kind!=0x3e0&&kind!=0x3e1)))
+ if(gh_om_item_factory_class(kind)&&!gh_om_runtime_item_resource(o))return GH_PLACE_ARGUMENT;
+ if(!gh_om_runtime_item_resource(o)&&!gh_om_currency_item(o,room)&&!gh_om_runtime_pickup_supported(room,kind)&&((room!=0x100&&room!=0x104)||(kind!=0x3e0&&kind!=0x3e1)))
   return GH_PLACE_ARGUMENT;
  void *same=NULL;
  if(gh_room_object_lookup(f->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,f,&same)||same!=o)return GH_PLACE_ARGUMENT;

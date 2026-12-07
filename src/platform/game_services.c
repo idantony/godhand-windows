@@ -6207,7 +6207,8 @@ static gh_game_services_status restore_room_item(gh_game_services *s,const gh_sa
 {
  const uint16_t room=pending->stage,kind=pending->kind;
  *frontier=0x30fa98;
- if(!gh_om_placed_currency_value(room,kind)&&!gh_om_runtime_pickup_supported(room,kind))
+ if(!gh_om_placed_currency_value(room,kind)&&!gh_om_runtime_pickup_supported(room,kind)&&
+    !gh_om_item_factory_class(kind))
   return GH_SERVICES_FRONTIER;
  gh_game_services_status bound=bind_scene_om_factory(s);
  if(bound){*frontier=s->frontier;return bound;}

@@ -110,6 +110,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
  gh_om_object *actor=object;
  if(!actor||actor->handle!=handle||!actor->registered||!actor->view.bytes||!actor->initialization)
   return NULL;
+ if(gh_om_item_factory_class(om_kind(actor))&&!gh_om_runtime_item_class(actor))return NULL;
  const uint32_t vtable=class_vtable(actor);
  if(!vtable||actor->view.original_vtable214!=vtable)return NULL;
  if(actor->runtime_created&&om_kind(actor)==0x353)
@@ -282,6 +283,7 @@ gh_room_pool_status gh_om_retire_mark_00312708(gh_om_factory *factory,uint32_t h
  if(!object)return GH_POOL_ARGUMENT;
  uint8_t *actor=object->view.bytes;
  if(word(actor+0x250)&0x80000000u)return GH_POOL_OK;
+ if(gh_om_item_factory_class(om_kind(object))&&!gh_om_runtime_item_resource(object))return GH_POOL_ARGUMENT;
  if(word(actor+0x214)!=class_vtable(object))return fail(frontier,0x312748);
  gh_actor_model *model=&object->initialization->model;
  if(!voices||!model->ready||model->native_identity!=model||model->root.bytes!=actor)
@@ -368,6 +370,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
      old->effects.actor_match!=bindings->effects.actor_match||old->effects.context!=bindings->effects.context)
    return GH_POOL_ARGUMENT;
  }else{
+  if(gh_om_item_factory_class(om_kind(object))&&!gh_om_runtime_item_resource(object))return GH_POOL_ARGUMENT;
   uint8_t *actor=object->view.bytes;
   if(word(actor+0x214)!=class_vtable(object)||(word(actor+0x250)&0xa0000000u)!=0xa0000000u||
      (word(actor+0x2fc)>>16)!=om_kind(object)||!bindings->factory->bindings.resources)

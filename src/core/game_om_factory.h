@@ -17,6 +17,9 @@ typedef struct {gh_room_arena_allocation allocation;gh_title_player_view view;
  /* Real runtime CreateObj has no OMS record. These are call arguments,
   * never a fabricated placement source or a copied second actor owner. */
  uint16_t runtime_kind,runtime_resource_id;uint8_t runtime_created;
+ /* Minted by the native 316540 -> 1C0068 constructor, before registration. */
+ const struct gh_om_factory *item_factory;
+ uint32_t item_creator,item_constructor;uint16_t item_kind;
 } gh_om_object;
 typedef struct gh_om_factory {gh_om_factory_bindings bindings;gh_om_object *objects;size_t capacity,count;
  uint32_t frontier,detail;uint8_t bound;void *runtime_pending;} gh_om_factory;
@@ -47,6 +50,11 @@ unsigned gh_om_placed_currency_value(int16_t room,uint32_t kind);
 int gh_om_currency_item(const gh_om_object *,int16_t room);
 /* Authored runtime kinds with the ordinary 1C24E8 collection path. */
 int gh_om_runtime_field_item(uint32_t kind);
+/* Class support is independent of the original pickup benefit. E2 uses the
+ * original 312238 -> 316540 -> 1C0068 factory branch. */
+int gh_om_item_factory_class(uint16_t kind);
+int gh_om_runtime_item_class(const gh_om_object *);
+int gh_om_runtime_item_resource(const gh_om_object *);
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind);
 /* Current registered cOmItem owner and acquired resource, never a borrowed
  * actor/vtable resemblance. Establishes registry lifetime before raw reads. */
