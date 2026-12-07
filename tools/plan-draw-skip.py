@@ -15,7 +15,7 @@ def digest(path):
     return result.hexdigest()
 
 
-def plan(states, first, end, cap, padding=16):
+def plan(states, first, end, cap, padding=16, retain_draw_intervals=None):
     qa_draw_skip.validate((first, end), cap, measured=True, first_tick=1, capture=True)
     if type(padding) is not int or not 16 <= padding <= 1000:
         raise ValueError('retain at least16 drawn ticks on each side of a non-gameplay range')
@@ -33,9 +33,23 @@ def plan(states, first, end, cap, padding=16):
                 blocked[-1][1] += 1
             else:
                 blocked.append([tick, tick + 1])
+    explicit = []
+    if retain_draw_intervals is not None:
+        if not retain_draw_intervals:
+            raise ValueError('retain draw intervals require at least one interval')
+        for value in retain_draw_intervals:
+            parts = value.split(':') if isinstance(value, str) else []
+            if (len(parts) != 2 or any(not p.isascii() or not p.isdecimal() for p in parts)):
+                raise ValueError('retain draw intervals require decimal FIRST:END_EXCLUSIVE')
+            a, b = map(int, parts)
+            if not 1 <= a < b <= cap + 1:
+                raise ValueError('retain draw interval must have positive length within1..cap+1')
+            explicit.append([a, b])
+    candidates = [[max(first, a-padding), min(end, b+padding)] for a, b in blocked]
+    candidates += [[max(first, a), min(end, b)] for a, b in explicit
+                   if a < end and b > first]
     drawn = []
-    for a, b in blocked:
-        a, b = max(first, a - padding), min(end, b + padding)
+    for a, b in sorted(candidates):
         if drawn and a <= drawn[-1][1]:
             drawn[-1][1] = max(b, drawn[-1][1])
         else:
@@ -53,15 +67,18 @@ def plan(states, first, end, cap, padding=16):
     validated = qa_draw_skip.validate_many(arguments, cap,
         measured=True, first_tick=1, capture=True)
     qa_draw_skip.validate_gameplay_window(validated, {t: (r,) for t, r in states.items()})
-    return dict(requested=[first, end], padding=padding, non_gameplay_ranges=blocked,
+    result = dict(requested=[first, end], padding=padding, non_gameplay_ranges=blocked,
         retained_draw_ranges=drawn, skip_draw_intervals=arguments,
         omitted_ticks=sum(b-a for a, b in omitted),
         replay_arguments=['--skip-draw-intervals', *arguments],
         scope='Planning only. Requires the existing measured device replay, actual '
               'presentation/history/capture checks and complete input/state comparison.')
+    if retain_draw_intervals is not None:
+        result['explicit_retain_draw_intervals'] = explicit
+    return result
 
 
-def from_case(reference, first, end, padding=16):
+def from_case(reference, first, end, padding=16, retain_draw_intervals=None):
     reference = Path(reference).resolve()
     report_path, trace = reference / 'verification.json', reference / 'stderr.log'
     report_bytes = report_path.read_bytes()
@@ -86,7 +103,7 @@ def from_case(reference, first, end, padding=16):
                 states[tick] = row
     if len(states) != cap or states.get(cap) != terminal:
         raise ValueError('CPU state coverage or terminal differs from verification')
-    result = plan(states, first, end, cap, padding)
+    result = plan(states, first, end, cap, padding, retain_draw_intervals)
     if digest(trace) != trace_sha or digest(report_path) != report_sha:
         raise ValueError('CPU trace or verification changed during planning')
     return dict(result, reference=str(reference), cap=cap, trace_sha256=trace_sha,
@@ -98,12 +115,14 @@ def main():
     parser.add_argument('--reference', type=Path, required=True)
     parser.add_argument('--range', type=int, nargs=2, required=True, metavar=('FIRST', 'END_EXCLUSIVE'))
     parser.add_argument('--padding', type=int, default=16)
+    parser.add_argument('--retain-draw-intervals', nargs='+', metavar='FIRST:END_EXCLUSIVE',
+                        help='explicit required drawing; planning only, not display-history proof')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     if args.output.exists():
         parser.error('--output must be fresh')
     try:
-        result = from_case(args.reference, *args.range, args.padding)
+        result = from_case(args.reference, *args.range, args.padding, args.retain_draw_intervals)
     except (ValueError, OSError, KeyError, TypeError) as error:
         parser.exit(1, str(error) + '\n')
     with args.output.open('x', encoding='utf-8') as stream:

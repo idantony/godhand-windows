@@ -75,6 +75,37 @@ class DrawPlanTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'hash-bound'):
                 planner.from_case(root,800,950)
 
+    def test_explicit_retention_clips_merges_and_records_requests(self):
+        states = self.states()
+        states[850]['state'] = 5
+        requested = ['860:900', '890:1001', '1:810']
+        result = planner.plan(states,800,950,1000,retain_draw_intervals=requested)
+        self.assertEqual(result['explicit_retain_draw_intervals'],
+                         [[860,900],[890,1001],[1,810]])
+        self.assertEqual(result['retained_draw_ranges'], [[800,810],[834,950]])
+        self.assertEqual(result['skip_draw_intervals'], ['810:834'])
+
+    def test_explicit_retention_rejects_bad_bounds_and_no_omission(self):
+        for value in ['0:810','900:900','950:900','900:1002','-1:820',
+                      '8.0:900','８００:900','800','800:900:950',None]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                planner.plan(self.states(),800,950,1000,retain_draw_intervals=[value])
+        with self.assertRaises(ValueError):
+            planner.plan(self.states(),800,950,1000,retain_draw_intervals=[])
+        with self.assertRaisesRegex(ValueError,'no eligible interval'):
+            planner.plan(self.states(),800,950,1000,retain_draw_intervals=['1:1001'])
+
+    def test_explicit_retention_preserves_existing_gap_and_tail_checks(self):
+        with self.assertRaisesRegex(ValueError,'32 actual drawn ticks'):
+            planner.plan(self.states(),800,950,1000,retain_draw_intervals=['850:860'])
+        with self.assertRaisesRegex(ValueError,'16 final drawn ticks'):
+            planner.plan(self.states(),800,990,1000,retain_draw_intervals=['850:900'])
+        plain = planner.plan(self.states(),800,950,1000)
+        outside = planner.plan(self.states(),800,950,1000,retain_draw_intervals=['1:799'])
+        outside.pop('explicit_retain_draw_intervals')
+        self.assertEqual(plain,outside)
+        self.assertNotIn('explicit_retain_draw_intervals',plain)
+
 
 if __name__ == '__main__':
     unittest.main()
