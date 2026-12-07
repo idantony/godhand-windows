@@ -22,6 +22,9 @@
 - Maintain the reusable `skill/ps2-source-port` throughout the work. Preserve a resumable project state there; label unverified techniques and never generalize God Hand-specific facts into all PS2 games.
 - Development agents: use at most `gpt-6.1-sol`; use `gpt-6-luna` for mechanical bounded work. Do not enable Codex Fast.
 - When the same reproducible problem occurs a second time, prioritize a small reusable diagnostic, check or repair tool before a third manual repetition. Use it on the real case and add a regression for the failure. Keep tool work tied to the native execution path.
+- For a new runtime type entering shared Move code, audit the complete helper and one direct-callee layer for legacy actor-wrapper reads and original branch order before admission. Exercise genuine active camera/scene dependencies and real manager/model/registry retirement; a missing-dependency stop or manually changed publication flag does not cover the complete invocation.
+- Extend GPU replay caps while preserving an already validated drawing resumption point with `plan-draw-skip.py --retain-draw-intervals`. CPU gameplay-state coverage alone does not prove framebuffer-feedback history. Keep failed schedules and compare the same EXE/CPU reference first; retain all renderer certificates.
+- Use the recorded CPU frontier and device actor summary tools for repeated evidence review. Their summaries do not replace source identity, pixel inspection or actual gameplay acceptance.
 
 ## Ground truth and dependencies
 
