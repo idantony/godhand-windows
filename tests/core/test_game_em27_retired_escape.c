@@ -105,6 +105,8 @@ static gh_actor_motion_status release_effect(void *context,const gh_title_player
  return gh_game_effect_release_00306200(context,actor,kind,mode,frontier,&slot)?
     GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_OK;
 }
+#include "ambient_ems_retirement_fixture.inc"
+
 static gh_player_frame_status paused_motion(void *context,const gh_player_motion_request *request,
  int *ended,uint32_t *frontier)
 {
@@ -958,6 +960,7 @@ int main(int argc,char**argv){C(argc==2);
     .emitters=emitters,.emitter_bytes=0x26060};
  uint8_t *impact_om_data=verify_registered_scenery_impact(disc,&roomBundle,&room,owner,&b,elf,elfBytes,&release);
  gh_scene_dynamic_owner dynamic={.bound=1,.tables=&actors};
+ ambient_ems_retirement_begin(effects,&release,live.enemy202,elf,elfBytes);
  gh_enemy_retire_bindings rb={.effects=effects,.dynamic=&dynamic,.release_effect=release_effect,.effect_context=&release};
  gh_enemy_full_retirement retirement={0};
  /* Genuine original unlink precedes the paused destructor preflight.  The
@@ -1005,6 +1008,7 @@ int main(int argc,char**argv){C(argc==2);
  dynamic.bound=1;
  gh_actor_motion_status retired=gh_enemy_ems_retire_0030f8b0(owner,&retirement,handle,&rb,&frontier);
  C(!retired&&retirement.stage==7);
+ ambient_ems_retirement_finish(effects,&release,&work,init,elf,elfBytes);
  C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,NULL));
  C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&escape_resource));
  gh_enemy_retire_bindings ema3_retire=rb;ema3_retire.voices=unlink_voices;

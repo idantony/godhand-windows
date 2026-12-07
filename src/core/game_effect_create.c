@@ -30,7 +30,7 @@ static int object_owner_live(const object_effect_owner *owner){
 }
 typedef struct {gh_object_source_witness source;object_effect_owner object;const gh_title_player_view *actor,*selector;const gh_actor_model *model,*provider_model;uint32_t part_index,part_handle;
  const uint8_t *record;uint32_t serial;uint8_t associated,initialized,quiesced;
- uint8_t ambient_member;const gh_enemy_entry *ambient_entry;uint32_t ambient_handle;
+ uint8_t ambient_member,ambient_destroying;const gh_enemy_entry *ambient_entry;uint32_t ambient_handle;
  gh_room_pools *ambient_pools;gh_object_view ambient_resource;gh_effect_view ambient_md;int32_t first_esp_child;
  gh_room_pools *counter_pools;const gh_enemy_entry *counter_entry;uint32_t counter_handle;} emitter_metadata;
 typedef struct {gh_object_source_witness source;object_effect_owner object;uint32_t object_profile;uint8_t enemy_ambient_member;gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death,r100_slide_member,registered_em0a_sweep,registered_roulette_light;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
@@ -3568,9 +3568,16 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
  const struct gh_effect_native*n=s->native;const emitter_metadata*m=&n->slots[slot];uint32_t mask=0x80000000u>>(slot&31);if(!m->associated||m->quiesced||!(w(n->emitters+0x26000+(slot>>5)*4)&mask))return GH_EFFECT_UNSUPPORTED;
  if(m->object.handle&&!object_owner_live(&m->object))return GH_EFFECT_UNSUPPORTED;
  if(m->counter_handle&&!counter_emitter_actor_live(m))return GH_EFFECT_UNSUPPORTED;
- if(m->ambient_member&&m->initialized&&!ambient_emitter_actor_live(m))return GH_EFFECT_UNSUPPORTED;
+ if(m->ambient_destroying){
+  /* The original final destroy branch reads only the emitter itself. */
+  const uint8_t *payload=n->emitters+(size_t)slot*0x260;
+  if(m->actor||m->selector||m->model||m->first_esp_child!=-1||
+     !(w(n->emitters+0x26040+(slot>>5)*4)&mask)||
+     w(payload+0xf0)!=0x44fd58u||!(w(payload+0x114)&0x40000000u)||
+     w(payload+4)||w(payload+8)||w(payload+0x10))return GH_EFFECT_UNSUPPORTED;
+ }else if(m->ambient_member&&m->initialized&&!ambient_emitter_actor_live(m))return GH_EFFECT_UNSUPPORTED;
  const gh_actor_part*part=NULL;if(m->model){if(gh_actor_model_part_at(m->model,m->part_index,&part)||part->handle!=m->part_handle)return GH_EFFECT_UNSUPPORTED;}
- *out=(gh_effect_emitter_view){.record={m->record,0x2f0},.actor=m->actor,.selector=m->selector,.model=m->model,.part=part,.serial=m->serial,.initialized=m->initialized,.payload=n->emitters+(size_t)slot*0x260,.payload_size=0x260,.first_esp_child=m->first_esp_child,.creator=m->counter_handle?s:NULL,.creator_identity=m->counter_handle?n->identity:0};return GH_EFFECT_OK;
+ *out=(gh_effect_emitter_view){.record={m->record,0x2f0},.actor=m->actor,.selector=m->selector,.model=m->model,.part=part,.serial=m->serial,.initialized=m->initialized,.payload=n->emitters+(size_t)slot*0x260,.payload_size=0x260,.first_esp_child=m->first_esp_child,.creator=m->counter_handle?s:NULL,.creator_identity=m->counter_handle?n->identity:0,.cleanup_only=m->ambient_destroying};return GH_EFFECT_OK;
 }
 
 static int om307_esp04_row(const gh_game_effects *owner,uint32_t profile,gh_effect_view row)
@@ -5603,6 +5610,11 @@ static void detach_destroying_emitters(struct gh_effect_native *n,
   const uint8_t *p=n->emitters+(size_t)i*0x260;
   if(w(p+0xf0)!=0x44fd58||!(w(p+0x114)&0x40000000u)||
      w(p+4)||w(p+8)||w(p+0x10))continue;
+  if(m->ambient_member){
+   /* Mint cleanup-only ownership while the original native part is live. */
+   if(!ambient_emitter_actor_live(m))continue;
+   m->ambient_destroying=1;
+  }
   m->actor=NULL;
   m->selector=NULL;
   m->model=NULL;

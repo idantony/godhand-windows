@@ -127,7 +127,9 @@ typedef struct {gh_effect_view record;const gh_title_player_view *actor,*selecto
   * duplicate work buffer; consumers also validate payload against storage. */
  uint8_t *payload;size_t payload_size;int32_t first_esp_child;
  /* Non-owning native creator incarnation; original emitter serial is unchanged. */
- const gh_game_effects *creator;uint64_t creator_identity;} gh_effect_emitter_view;
+ const gh_game_effects *creator;uint64_t creator_identity;
+ uint8_t cleanup_only; /* Issued final-destroy metadata; no actor/part consumption. */
+} gh_effect_emitter_view;
 int gh_effect_registered_object_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_devil_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_em03_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
