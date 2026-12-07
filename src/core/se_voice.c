@@ -3941,8 +3941,9 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const unsigned pickup_room=pickup_model&&pickup_model->work?pickup_model->work->room:0;
  const int boost_or_heal_cue=program==0x17&&candidate->requested_program==0xdf&&player&&
     (((pickup_room==0x100||pickup_room==0x101||pickup_room==0x102)&&pickup_model->root.size>=0x600&&w(player+0x5fc)==600)||pickup_room==0x103);
- const int large_currency_cue=program==0x16&&candidate->requested_program==0xde&&
-    (pickup_room==0x101||pickup_room==0x103);
+ /* Original1C1370 also requests the same global CORE DE ->PL00 row16.
+  * Its complete player/descriptor/sample certificate below is room independent. */
+ const int large_currency_cue=program==0x16&&candidate->requested_program==0xde;
  /* Key cards and the R103 OMC1 pickup request the same PL00 cue. */
  const int pickup_d3_cue=program==11&&candidate->requested_program==0xd3&&
     (pickup_room==0x101||pickup_room==0x103||pickup_room==0x200);
@@ -6168,6 +6169,20 @@ gh_voice_status gh_se_voice_abort_attached_owner(gh_se_voice_engine *s,const voi
  return GH_VOICE_OK;
 }
 unsigned gh_se_voice_attached_reservations(const gh_se_voice_engine*s){unsigned n=0;if(s)for(unsigned i=0;i<64;i++)n+=s->voices[i].used==2;return n;}
+gh_voice_status gh_se_voice_abort_attached_request(gh_se_voice_engine *s,const void *owner,const void *key)
+{
+ if(!s||!owner||!key)return GH_VOICE_ARGUMENT;
+ for(unsigned i=0;i<64;++i){
+  struct voice *v=s->voices+i;
+  if(v->used!=2||v->source_owner!=owner||v->request_key!=key)continue;
+  if(v->info.native_voice){
+   const gh_voice_status status=gh_audio_output_stop(s->output,v->info.native_voice);
+   if(status&&status!=GH_VOICE_BOUNDS){s->frontier=0x2ce488;return status;}
+  }
+  drop(s,(int)i,0);
+ }
+ return GH_VOICE_OK;
+}
 static gh_voice_status stop_command(gh_se_voice_engine *s,int index,int ticks)
 {
  struct voice *v=s->voices+index;

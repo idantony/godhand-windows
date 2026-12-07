@@ -1909,7 +1909,8 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
  const unsigned kind=s->object->runtime_kind;
  const int16_t room=work->room;
  const int placed_item=gh_om_currency_item(s->object,room);
- const int dropped_item=s->object->runtime_created&&(gh_om_runtime_pickup_supported(room,kind)||gh_om_runtime_item_resource(s->object));
+ const int dropped_item=s->object->runtime_created&&(gh_om_item_factory_class((uint16_t)kind)?
+     gh_om_runtime_item_resource(s->object):gh_om_runtime_pickup_supported(room,kind));
  if(p[0x2f4]){
   if(p[0x2f4]==1&&(dropped_item||placed_item))
    return remove_object(s,f); /* Original PMF[1] 1C2260 -> 1B79B0. */

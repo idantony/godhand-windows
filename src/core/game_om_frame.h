@@ -9,6 +9,7 @@
 #include "game_om_sub.h"
 #include "game_effect_create.h"
 #include "game_action_buttons.h"
+#include "game_om_item_benefit.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -32,6 +33,7 @@ typedef struct {
 typedef struct {
  gh_motion_sound_request sound;
  uint8_t stage;
+ gh_om_item_heat_benefit heat_benefit;
 } gh_om_item_pickup;
 typedef gh_object_step_status (*gh_om_pickup_award)(void *,gh_om_item_pickup *,
     const gh_title_player_view *,uint32_t *frontier);

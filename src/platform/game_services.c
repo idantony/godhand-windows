@@ -301,6 +301,15 @@ static gh_game_services_status release_r200_room_init(gh_game_services *s)
  s->r200_task_frontier=0;
  return GH_SERVICES_OK;
 }
+static gh_game_services_status cancel_item_benefits(gh_game_services *s)
+{
+ for(size_t i=0;i<s->om_frames_capacity;++i){
+  uint32_t pc=0;
+  if(gh_om_item_heat_benefit_abort(&s->om_frames[i].pickup.heat_benefit,&pc))
+   return fail(s,GH_SERVICES_ASSET,pc?pc:0x2ce488,0);
+ }
+ return GH_SERVICES_OK;
+}
 static gh_game_services_status finalize_room_lifetime(gh_game_services*s){
  if(!s->room_pack.allocation.pointer)return GH_SERVICES_OK;
  if(s->enemies)return fail(s,GH_SERVICES_FRONTIER,0x290770,0);
@@ -315,6 +324,7 @@ static gh_game_services_status finalize_room_lifetime(gh_game_services*s){
  gh_scene_placement_status oms=gh_om_factory_release_retired(&s->om_factory);
  if(oms)return fail(s,GH_SERVICES_BUSY,0x30f8b0,oms);
  s->saved_item_slot=0;s->saved_item_create=(gh_om_runtime_create){0};s->saved_item_serial_written=0;
+ if(cancel_item_benefits(s))return s->status;
  free(s->om_frames);s->om_frames=NULL;s->om_frames_capacity=0;
  free(s->om_renders);s->om_renders=NULL;s->om_renders_capacity=0;
  memset(s->tutorial_create,0,sizeof(s->tutorial_create));
@@ -6690,6 +6700,7 @@ gh_game_services_status gh_game_services_destroy(gh_game_services*s){
   {gh_voice_status e=gh_actor_attached_sound_abort(&s->player_sound);if(e)return fail(s,GH_SERVICES_ASSET,s->player_sound.frontier?s->player_sound.frontier:0x2cba48,e);}
   {gh_voice_status e=gh_actor_attached_sound_abort(&s->enemy_sound);if(e)return fail(s,GH_SERVICES_ASSET,s->enemy_sound.frontier?s->enemy_sound.frontier:0x2cba48,e);}
   {gh_voice_status e=gh_actor_attached_sound_abort(&s->om_sound);if(e)return fail(s,GH_SERVICES_ASSET,s->om_sound.frontier?s->om_sound.frontier:0x2cba48,e);}
+  if(cancel_item_benefits(s))return s->status;
   if(s->player_prop.give_created){
    uint32_t f=0;
    if(gh_hitarea_shapes_abort_object(&s->player_prop.give,&f)||
@@ -8353,6 +8364,21 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   return GH_OBJSTEP_ARGUMENT;
  const int16_t room=s->b.work->room;
  const uint32_t kind=u32(item->bytes+0x2fc)>>16;
+ if(kind==0x3e2){
+  gh_om_item_heat_benefit *call=&pickup->heat_benefit;
+  const gh_om_item_heat_benefit_bindings b={.factory=&s->om_factory,.init=s->b.init,.work=s->b.work,
+      .save=s->om_factory.bindings.initializer->save,.player=&s->title_player,.player_model=&s->player_model};
+  gh_object_step_status status=gh_om_item_heat_benefit_001c1370(call,&b,item,frontier);
+  if(call->bound)pickup->stage=1;
+  if(status==GH_OBJSTEP_UNSUPPORTED&&*frontier==0x2cba48&&call->stage==3&&!call->cancelled&&
+     (!call->sound_source||!call->sound_source->bound)){
+   if(actor_sound_prepare(s,&s->om_sound,frontier))return GH_OBJSTEP_CALLEE;
+   call->sound_source=&s->om_sound;
+   status=gh_om_item_heat_benefit_001c1370(call,&b,item,frontier);
+  }
+  if(!status){w32((uint8_t *)s->b.work+0x610,kind);pickup->stage=2;}
+  return status;
+ }
  /* The four health pickups share the full-HP payout, recovery and sound
   * calls. Each row carries the arguments of its original 1C0678 case. */
  static const struct health_pickup {
@@ -9148,6 +9174,11 @@ static gh_game_services_status destroy_om(gh_game_services *s,
  if(status){
   *frontier=s->om_retirement.frontier?s->om_retirement.frontier:request->original_entry;
   return status==GH_POOL_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET;
+ }
+ if(s->om_frames&&index<s->om_frames_capacity){
+  gh_om_item_heat_benefit *benefit=&s->om_frames[index].pickup.heat_benefit;
+  if(benefit->bound&&!benefit->complete&&gh_om_item_heat_benefit_abort(benefit,frontier))
+   return GH_SERVICES_ASSET;
  }
  if(s->om_frames&&index<s->om_frames_capacity)s->om_frames[index]=(gh_om_frame_state){0};
  if(s->om_renders&&index<s->om_renders_capacity)s->om_renders[index]=(gh_actor_render_call){0};

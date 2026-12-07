@@ -131,6 +131,7 @@ gh_scene_placement_status gh_om_r101_item_initialize_001c0128(gh_om_init_state *
      (b->work->room==0x104&&w(o->view.bytes+0x560)==0xffff));
  const int placed=!o->runtime_created&&b->work->room==0x101&&kind>=0x3d3&&kind<=0x3d5;
  const int16_t room=b->work->room;
+ if(gh_om_item_factory_class(kind)&&!gh_om_runtime_item_resource(o))return GH_PLACE_ARGUMENT;
  const int pickup=o->runtime_created&&gh_om_runtime_pickup_supported(room,kind);
  const int unscaled=o->runtime_created&&(room==0x100||room==0x104)&&(kind==0x3e0||kind==0x3e1);
  const int restored=o->runtime_created&&gh_om_currency_item(o,room);
@@ -209,6 +210,8 @@ gh_scene_placement_status gh_om_r101_item_collect_001c24e8(gh_om_init_state *s)
      actor&&item->view.size>=0x690&&item_half(actor+0x2fe)==item->source.type&&
      item->view.original_vtable214==0x429b88;
  const int restored=item->runtime_created&&gh_om_currency_item(item,room);
+ if(gh_om_item_factory_class(kind)&&!gh_om_runtime_item_resource(item))
+  return fail(s,0x1c24e8,GH_PLACE_UNSUPPORTED);
  if((!item->runtime_created&&!placed)||(!placed&&!restored&&!gh_om_runtime_item_resource(item)&&!gh_om_runtime_pickup_supported(room,kind))||
     !actor||item->view.size<0x690||
     actor[0x2f4]||actor[0x2f5]||actor[0x2f6]!=3||

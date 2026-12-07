@@ -84,6 +84,8 @@ gh_voice_status gh_se_voice_detach_actor_002ce488(gh_se_voice_engine *,struct gh
 /* Explicit native shutdown abort (NOT originalDetach/Stop). Dropsonlyowner's
  * reservations/voices, balancesborrow, stopsrealdevice sourceifissued. */
 gh_voice_status gh_se_voice_abort_attached_owner(gh_se_voice_engine *,const void *owner);
+/* Cancel only the unfinished original request; completed voices remain live. */
+gh_voice_status gh_se_voice_abort_attached_request(gh_se_voice_engine *,const void *owner,const void *request_key);
 unsigned gh_se_voice_attached_reservations(const gh_se_voice_engine *);
 typedef struct {
  uint32_t frontier,flags,actor_dependency;

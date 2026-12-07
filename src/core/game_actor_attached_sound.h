@@ -18,6 +18,9 @@ gh_actor_motion_status gh_actor_attached_sound_motion(void *,const gh_motion_sou
 /* Hostshutdown/cancel only; call BEFORE anymodel/resource/pools release.
  * Stopsownednativevoices/cancelsreservations, notanoriginalroomcleanupack. */
 gh_voice_status gh_actor_attached_sound_abort(gh_actor_attached_sound *);
+/* A suspended consumer may cancel its own request without stopping other
+ * requests/playing voices on this shared sound provider. */
+gh_voice_status gh_actor_attached_sound_cancel_request(gh_actor_attached_sound *,const gh_motion_sound_request *);
 #ifdef __cplusplus
 }
 #endif

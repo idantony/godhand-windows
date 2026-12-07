@@ -1,0 +1,37 @@
+#ifndef GH_GAME_OM_ITEM_BENEFIT_H
+#define GH_GAME_OM_ITEM_BENEFIT_H
+#include "game_om_factory.h"
+#include "game_actor_attached_sound.h"
+#include "game_object_step.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef struct {
+ const gh_om_factory *factory;
+ gh_game_init_state *init;gh_boot_work *work;gh_core_save_view save;
+ const gh_game_title_player *player;gh_actor_model *player_model;
+} gh_om_item_heat_benefit_bindings;
+typedef struct gh_om_item_heat_benefit {
+ const struct gh_om_item_heat_benefit *identity;
+ gh_om_item_heat_benefit_bindings bindings;
+ const gh_om_object *object;uint32_t handle,frontier,sound_handle;
+ gh_object_source_witness source;
+ gh_motion_sound_request sound;
+ /* Borrow the stable scene provider. Only this pending request is cancelled;
+  * completed audio is independent of the collected item's lifetime. */
+ gh_actor_attached_sound *sound_source,*sound_owner;
+ uint8_t stage,bound,full,complete,cancelled;
+} gh_om_item_heat_benefit;
+/* Exact registered E2 benefit owner, independent of constructor capability. */
+int gh_om_item_heat_benefit_owner(const gh_om_factory *,const gh_title_player_view *,const gh_om_object **);
+/* Original 1C1370: optional 1C2408(1000), force1 Heat120,12C530,2CBA48.
+ * Unbound/unsupported sound pauses after the completed gold/Heat prefix. */
+gh_object_step_status gh_om_item_heat_benefit_001c1370(gh_om_item_heat_benefit *,
+ const gh_om_item_heat_benefit_bindings *,const gh_title_player_view *,uint32_t *);
+/* Native cancellation releases only this invocation's pending audio; committed
+ * original gold/Heat writes remain committed. Repeated abort is idempotent. */
+gh_object_step_status gh_om_item_heat_benefit_abort(gh_om_item_heat_benefit *,uint32_t *);
+#ifdef __cplusplus
+}
+#endif
+#endif
