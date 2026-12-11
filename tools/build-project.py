@@ -31,6 +31,7 @@ def build_commands(args, project=None):
               "--object-cache", str((args.object_cache or root / OBJECT_CACHE_DIRECTORY).resolve())]
     verification = [sys.executable, "-B", str(project / "tools/build-native.py"),
                     "--scratch", str(tools_root), *common]
+    verification.extend(["--test-jobs", str(getattr(args, "test_jobs", 1))])
     for name in args.focus:
         verification.extend(["--focus", name])
     if args.hardware_audio:
@@ -200,6 +201,8 @@ def main(argv=None):
     parser.add_argument("--focus", action="append", default=[], metavar="TEST",
                         help="with --only native-tests, select a native test (repeatable)")
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--test-jobs", type=int, default=1,
+                        help="Reviewed native extra-test processes (1..4); >1 requires full --keep-going")
     for name in ("compiler", "compiler-cache", "object-cache", "sdk-lib", "movie-codec",
                  "adx-reference-wave", "event-adx-reference-wave"):
         parser.add_argument("--" + name, type=Path)
@@ -220,6 +223,10 @@ def main(argv=None):
     parser.add_argument("--keep-executable", action="store_true",
                         help="also keep a verified Windows executable beside each archived target receipt")
     args = parser.parse_args(argv)
+    if not 1 <= args.test_jobs <= 4:
+        parser.error("--test-jobs must be in 1..4")
+    if args.test_jobs > 1 and (args.only not in NATIVE_GROUPS or not args.keep_going or args.focus):
+        parser.error("--test-jobs >1 requires full native verification with --keep-going")
     if args.focus and args.only != "native-tests":
         parser.error("--focus requires --only native-tests")
     if (args.reuse_test_executables or args.reuse_frozen_test_executables or args.no_test_executable_reuse) and args.only not in NATIVE_GROUPS:

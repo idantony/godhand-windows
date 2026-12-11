@@ -68,6 +68,181 @@ def missing_full_suite_references(project):
             if not (reference / name).is_file()]
 
 
+# Reviewed process-isolated fixtures: heap/registry/model state is process-local;
+# ISO/ELF reads are read-only (disc opens rb). Included .inc fixtures were audited
+# too. Registry/decode/recording-transport checks here do not open audio devices.
+# This is an exact manifest contract, NOT a prefix or input-type allow rule.
+# Re-review changed fixtures for external effects before extending this list.
+# In particular player-springs writes an oracle file, om309 opens audio_output,
+# enemy-resources can opt into hardware; scratch/movie/other platform/QA/audio and all
+# unknown tests remain serial. Serial tests are barriers, not merely one worker.
+PARALLEL_EXTRA_TESTS = frozenset({
+    ('game-player-factory', 'tests/core/test_game_player_factory.c', 'iso'),
+    ('game-player-postfactory', 'tests/core/test_game_player_postfactory.c', 'iso'),
+    ('game-player-init', 'tests/core/test_game_player_init.c', 'iso'),
+    ('game-actor-model', 'tests/core/test_game_actor_model.c', 'iso'),
+    ('game-actor-packets', 'tests/core/test_game_actor_packets.c', 'iso'),
+    ('game-actor-model-nodes', 'tests/core/test_game_actor_model_nodes.c', 'iso'),
+    ('game-actor-matrix', 'tests/core/test_game_actor_matrix.c', 'none'),
+    ('game-actor-motion', 'tests/core/test_game_actor_motion.c', 'iso'),
+    ('game-actor-motion-call', 'tests/core/test_game_actor_motion_call.c', 'iso'),
+    ('game-actor-motion-ik', 'tests/core/test_game_actor_motion_ik.c', 'iso'),
+    ('game-actor-motion-step', 'tests/core/test_game_actor_motion_step.c', 'iso'),
+    ('game-actor-blend', 'tests/core/test_game_actor_blend.c', 'elf'),
+    ('game-actor-motion-blend', 'tests/core/test_game_actor_motion_blend.c', 'iso'),
+    ('game-actor-motion-solve', 'tests/core/test_game_actor_motion_solve.c', 'iso'),
+    ('game-actor-two-bone', 'tests/core/test_game_actor_two_bone.c', 'iso'),
+    ('game-actor-finish-model', 'tests/core/test_game_actor_finish_model.c', 'iso'),
+    ('game-actor-palette', 'tests/core/test_game_actor_palette.c', 'iso'),
+    ('game-effect-release', 'tests/core/test_game_effect_release.c', 'iso'),
+    ('game-player-node-cache', 'tests/core/test_game_player_node_cache.c', 'both'),
+    ('game-player-motion-request', 'tests/core/test_game_player_motion_request.c', 'both'),
+    ('game-player-post-init', 'tests/core/test_game_player_post_init.c', 'none'),
+    ('game-player-spawn', 'tests/core/test_game_player_spawn.c', 'iso'),
+    ('game-player-abort', 'tests/core/test_game_player_abort.c', 'iso'),
+    ('game-om-door-geometry', 'tests/core/test_game_om_door_geometry.c', 'elf'),
+    ('game-om-initialize', 'tests/core/test_game_om_initialize.c', 'both'),
+    ('game-om303', 'tests/core/test_game_om303.c', 'both'),
+    ('game-om304', 'tests/core/test_game_om304.c', 'both'),
+    ('game-om305', 'tests/core/test_game_om305.c', 'both'),
+    ('game-om307', 'tests/core/test_game_om307.c', 'both'),
+    ('game-om30a', 'tests/core/test_game_om30a.c', 'both'),
+    ('game-om30e', 'tests/core/test_game_om30e.c', 'both'),
+    ('game-om310', 'tests/core/test_game_om310.c', 'both'),
+    ('game-om320', 'tests/core/test_game_om320.c', 'both'),
+    ('game-om322', 'tests/core/test_game_om322.c', 'both'),
+    ('game-om323', 'tests/core/test_game_om323.c', 'both'),
+    ('game-om324', 'tests/core/test_game_om324.c', 'both'),
+    ('game-om33f', 'tests/core/test_game_om33f.c', 'both'),
+    ('game-om346', 'tests/core/test_game_om346.c', 'both'),
+    ('game-om354', 'tests/core/test_game_om354.c', 'both'),
+    ('game-om35d', 'tests/core/test_game_om35d.c', 'both'),
+    ('game-om3eb', 'tests/core/test_game_om3eb.c', 'iso'),
+    ('game-enemy-placements', 'tests/core/test_game_enemy_placements.c', 'iso'),
+    ('game-player-child', 'tests/core/test_game_player_child.c', 'iso'),
+    ('game-player-child-attach', 'tests/core/test_game_player_child_attach.c', 'iso'),
+    ('game-player-child-tail', 'tests/core/test_game_player_child_tail.c', 'both'),
+    ('game-player-shadow', 'tests/core/test_game_player_shadow.c', 'iso'),
+    ('game-player-init-tail', 'tests/core/test_game_player_init_tail.c', 'iso'),
+    ('game-player-hitarea-tail', 'tests/core/test_game_player_hitarea_tail.c', 'both'),
+    ('game-om-factory', 'tests/core/test_game_om_factory.c', 'iso'),
+    ('game-actor-scroll-links', 'tests/core/test_game_actor_scroll_links.c', 'iso'),
+    ('game-enemy-actor', 'tests/core/test_game_enemy_actor.c', 'iso'),
+    ('game-effect-r200-em0c-producer', 'tests/core/test_game_effect_r200_em0c_producer.c', 'iso'),
+    ('game-effect-r200-part15', 'tests/core/test_game_effect_r200_part15.c', 'iso'),
+    ('game-enemy-em0c-near', 'tests/core/test_game_enemy_em0c_near.c', 'iso'),
+    ('game-effect-r200-esp24', 'tests/core/test_game_effect_r200_esp24.c', 'iso'),
+    ('game-enemy-model', 'tests/core/test_game_enemy_model.c', 'iso'),
+    ('game-enemy-hp', 'tests/core/test_game_enemy_hp.c', 'iso'),
+    ('game-enemy-behavior', 'tests/core/test_game_enemy_behavior.c', 'both'),
+    ('game-enemy-attack-select', 'tests/core/test_game_enemy_attack_select.c', 'none'),
+    ('game-enemy-r200-alias', 'tests/core/test_game_enemy_r200_alias.c', 'iso'),
+    ('game-enemy-factory', 'tests/core/test_game_enemy_factory.c', 'none'),
+    ('game-enemy-entry', 'tests/core/test_game_enemy_entry.c', 'iso'),
+    ('game-enemy-manager', 'tests/core/test_game_enemy_manager.c', 'none'),
+    ('game-enemy-random', 'tests/core/test_game_enemy_random.c', 'none'),
+    ('game-enemy-timer-math', 'tests/core/test_game_enemy_timer_math.c', 'none'),
+    ('game-enemy-ems', 'tests/core/test_game_enemy_ems.c', 'iso'),
+    ('game-enemy-near', 'tests/core/test_game_enemy_near.c', 'iso'),
+    ('game-enemy-r200-live-recoil', 'tests/core/test_game_enemy_r200_live_recoil.c', 'none'),
+    ('game-enemy-first-damage', 'tests/core/test_game_enemy_first_damage.c', 'iso'),
+    ('game-enemy-r102-rear-collateral', 'tests/core/test_game_enemy_r102_rear_collateral.c', 'elf'),
+    ('game-enemy-r104-ordinary', 'tests/core/test_game_enemy_r104_ordinary.c', 'iso'),
+    ('game-enemy-motion', 'tests/core/test_game_enemy_motion.c', 'iso'),
+    ('game-enemy-2ad', 'tests/core/test_game_enemy_2ad.c', 'iso'),
+    ('game-enemy-weapon', 'tests/core/test_game_enemy_weapon.c', 'iso'),
+    ('game-enemy-2a2-init', 'tests/core/test_game_enemy_2a2_init.c', 'iso'),
+    ('game-enemy-row2-actor', 'tests/core/test_game_enemy_row2_actor.c', 'iso'),
+    ('game-player-frame', 'tests/core/test_game_player_frame.c', 'elf'),
+    ('game-player-targets', 'tests/core/test_game_player_targets.c', 'both'),
+    ('game-player-idle-input', 'tests/core/test_game_player_idle_input.c', 'iso'),
+    ('game-player-idle-target', 'tests/core/test_game_player_idle_target.c', 'iso'),
+    ('game-player-square-input', 'tests/core/test_game_player_square_input.c', 'iso'),
+    ('game-player-square-attack', 'tests/core/test_game_player_square_attack.c', 'iso'),
+    ('game-player-square-frame', 'tests/core/test_game_player_square_frame.c', 'iso'),
+    ('game-player-attack-hitarea', 'tests/core/test_game_player_attack_hitarea.c', 'both'),
+    ('game-player-walk', 'tests/core/test_game_player_walk.c', 'iso'),
+    ('game-player-run', 'tests/core/test_game_player_run.c', 'iso'),
+    ('game-player-post-state', 'tests/core/test_game_player_post_state.c', 'none'),
+    ('game-player-terrain', 'tests/core/test_game_player_terrain.c', 'iso'),
+    ('game-player-ground-pose', 'tests/core/test_game_player_ground_pose.c', 'elf'),
+    ('game-om-frame', 'tests/core/test_game_om_frame.c', 'iso'),
+    ('game-om-damage', 'tests/core/test_game_om_damage.c', 'none'),
+    ('game-om-reaction', 'tests/core/test_game_om_reaction.c', 'none'),
+    ('game-om-damage-frame', 'tests/core/test_game_om_damage_frame.c', 'iso'),
+    ('game-effect-exp', 'tests/core/test_game_effect_exp.c', 'none'),
+    ('game-effect-node', 'tests/core/test_game_effect_node.c', 'both'),
+    ('game-effect-sprite', 'tests/core/test_game_effect_sprite.c', 'both'),
+    ('static-mesh-signed-w', 'tests/assets/test_static_mesh_signed_w.c', 'iso'),
+    ('game-actor-model-trans', 'tests/core/test_game_actor_model_trans.c', 'iso'),
+    ('game-actor-shadow-draw', 'tests/core/test_game_actor_shadow_draw.c', 'iso'),
+    ('game-actor-model-draw', 'tests/core/test_game_actor_model_draw.c', 'iso'),
+    ('game-actor-model-material', 'tests/core/test_game_actor_model_material.c', 'iso'),
+    ('game-actor-model-program2', 'tests/core/test_game_actor_model_program2.c', 'iso'),
+    ('game-actor-model-program30', 'tests/core/test_game_actor_model_program30.c', 'iso'),
+    ('game-actor-render', 'tests/core/test_game_actor_render.c', 'iso'),
+    ('game-actor-aux', 'tests/core/test_game_actor_aux.c', 'iso'),
+    ('game-actor-model-light', 'tests/core/test_game_actor_model_light.c', 'iso'),
+    ('game-actor-light-normalize', 'tests/core/test_game_actor_light_normalize.c', 'none'),
+    ('game-actor-node-unlit', 'tests/core/test_game_actor_node_unlit.c', 'iso'),
+    ('game-actor-light-ambient', 'tests/core/test_game_actor_light_ambient.c', 'none'),
+    ('game-actor-model-draw-queue', 'tests/core/test_game_actor_model_draw_queue.c', 'iso'),
+    ('game-om-fragments-frame', 'tests/core/test_game_om_fragments_frame.c', 'iso'),
+    ('game-om-wait-frame', 'tests/core/test_game_om_wait_frame.c', 'iso'),
+    ('game-om-segments-frame', 'tests/core/test_game_om_segments_frame.c', 'iso'),
+    ('game-om35d-frame', 'tests/core/test_game_om35d_frame.c', 'iso'),
+    ('game-om3eb-frame', 'tests/core/test_game_om3eb_frame.c', 'iso'),
+    ('game-player-opacity', 'tests/core/test_game_player_opacity.c', 'iso'),
+    ('game-player-frame-tail', 'tests/core/test_game_player_frame_tail.c', 'none'),
+    ('game-player-child-wind-update', 'tests/core/test_game_player_child_wind_update.c', 'both'),
+    ('game-om324-attached-pending', 'tests/core/test_game_om324_attached_pending.c', 'both'),
+    ('game-player-terrain-frame', 'tests/core/test_game_player_terrain_frame.c', 'iso'),
+    ('game-player-child-step', 'tests/core/test_game_player_child_step.c', 'none'),
+    ('game-player-child-move', 'tests/core/test_game_player_child_move.c', 'both'),
+    ('game-player-child-update', 'tests/core/test_game_player_child_update.c', 'both'),
+    ('game-player-door-probe', 'tests/core/test_game_player_door_probe.c', 'iso'),
+    ('game-effect-create', 'tests/core/test_game_effect_create.c', 'both'),
+    ('game-player-frame-physics', 'tests/core/test_game_player_frame_physics.c', 'both'),
+    ('static-mesh', 'tests/assets/test_static_mesh.c', 'iso'),
+    ('static-mesh-transform', 'tests/assets/test_static_mesh_transform.c', 'iso'),
+    ('static-model-constants', 'tests/assets/test_static_model_constants.c', 'none'),
+    ('static-mesh-program10', 'tests/assets/test_static_mesh_program10.c', 'iso'),
+    ('static-mesh-clip10', 'tests/assets/test_static_mesh_clip10.c', 'none'),
+    ('static-mesh-program10-packets', 'tests/assets/test_static_mesh_program10_packets.c', 'iso'),
+    ('static-world-queue', 'tests/platform/test_static_world_queue.c', 'iso'),
+})
+
+
+def execute_extra_tests(tests, command_for, run, skipped, *, test_jobs=1):
+    """Use the unchanged per-test runner; join every batch before serial work.
+
+    The caller admits jobs>1 only for full keep-going runs. No cancellation or
+    aggregation can omit a test after an ordinary nonzero process exit; run()
+    retains its identity checks, raw output, failure audit and final status.
+    Unexpected Python exceptions propagate after workers have been joined.
+    """
+    if not 1 <= test_jobs <= 4:
+        raise ValueError("--test-jobs must be in 1..4")
+    pending = []
+    def drain():
+        # Retain all futures until the barrier, including fast failures.
+        for future in pending:
+            future.result()
+        pending.clear()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=test_jobs) as workers:
+        for test in tests:
+            label = "test-" + test[0]
+            command = command_for(test)
+            if command is None:
+                skipped(label)
+            elif test_jobs > 1 and tuple(test) in PARALLEL_EXTRA_TESTS:
+                pending.append(workers.submit(run, label, command))
+            else:
+                drain()
+                run(label, command)
+        drain()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-tests", action="store_true")
@@ -76,6 +251,8 @@ def main():
     parser.add_argument("--focus", action="append", default=[], metavar="TEST",
                         help="Run only this manifest test after the native module build; repeat for more tests")
     parser.add_argument("--jobs", type=int, default=4, help="Independent compiler processes (1..16); device tests remain serial")
+    parser.add_argument("--test-jobs", type=int, default=1,
+                        help="Reviewed independent extra-test processes (1..4); >1 requires full --keep-going")
     parser.add_argument("--hardware-audio", action="store_true", help="Run muted real-device voice, ADX, BGM and scene-flow checks")
     parser.add_argument("--adx-reference-wave", type=Path, help="Independent vgmstream WAV for the full native ADX sample comparison")
     parser.add_argument("--event-adx-reference-wave", type=Path,
@@ -98,6 +275,10 @@ def main():
     parser.add_argument("--archive-report", type=Path,
                         help="Also preserve report updates and the final result at a fresh experiment path")
     args = parser.parse_args()
+    if not 1 <= args.test_jobs <= 4:
+        parser.error("--test-jobs must be in 1..4")
+    if args.test_jobs > 1 and (not args.keep_going or args.focus or args.skip_tests):
+        parser.error("--test-jobs >1 requires a full --keep-going test run")
     if not args.skip_tests and not args.focus:
         missing = missing_full_suite_references(PROJECT)
         if missing:
@@ -1037,13 +1218,17 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         run("test-id-texture", [output / "test_id_texture.exe", original_iso])
         run("test-mc-control", [output / "test_mc_control.exe", original_iso])
         run("test-game-stage", [output / "test_game_stage.exe", original_iso])
-        for test in extra_tests:
-            label = "test-" + test[0]
-            command = extra_test_command(test)
-            if command is None:
+        manifest["test_execution_policy"] = {
+            "test_jobs": args.test_jobs, "scope": "reviewed full-suite extra_tests only",
+            "serial_barriers": True,
+            "reviewed_parallel_tests": [case[0] for case in extra_tests if case in PARALLEL_EXTRA_TESTS],
+            "other_tests": "serial; unknown or changed manifest contracts are not admitted",
+        }
+        def skipped_extra_test(label):
+            with report_lock:
                 manifest.setdefault("skipped_checks", []).append({"name": label, "reason": "Explicit hardware/codec opt-in not supplied"})
-                continue
-            run(label, command)
+        execute_extra_tests(extra_tests, extra_test_command, run, skipped_extra_test,
+                            test_jobs=args.test_jobs)
     manifest["limitations"] = ["Developer native startup/MC/movie/Main execution reaches an explicit original-callee frontier; full boot/game frame/scene rendering incomplete",
                                "Real limited MC voices and Movie0 device output use explicit native references; full BGM/SPU2 audio behavior incomplete",
                                "Serial task sleep/start/exit use native fibers; state4, async EE syscalls, interrupt/priority preemption remain unsupported",
