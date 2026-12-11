@@ -6,6 +6,9 @@
 #include "game_actor_motion_call.h"
 #include "game_actor_motion_step.h"
 #include "game_actor_motion_ik.h"
+#include "game_enemy_factory.h"
+#include "game_enemy_manager.h"
+#include "game_enemy_entry.h"
 #include "disc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -70,6 +73,7 @@ static gh_player_frame_status strike(void *context,const gh_title_player_view *p
         GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_OK;
 }
 #include "r101_square_target_position_fixture.inc"
+#include "r102_square_triangle_target_fixture.inc"
 int main(int argc,char**argv){
  C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,pn,cn;uint8_t *core=load(d,"etc/core.dat",&cn);uint8_t*room_bytes=load(d,"st1/r100.dat",&rn),*pl=load(d,"pl/pl00.dat",&pn);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en),*copy=malloc(pn);C(elf&&copy&&!gh_disc_read_boot_elf(d,0,elf,en));memcpy(copy,pl,pn);gh_disc_close(d);r101_target_position_fixture(elf,en);gh_bundle room,bundle;gh_bundle_entry md,texture;C(!gh_bundle_open(room_bytes,rn,&room)&&!gh_bundle_open(pl,pn,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&texture));
  int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};for(unsigned mode=0;mode<8;mode++){
@@ -194,6 +198,7 @@ int main(int argc,char**argv){
      word(raw+0x2f4)==0xb00&&word(raw+0x5e0)==0x00020000);
   }
   work.room=circle_room;
+  if(!mode)r102_square_triangle_target_fixture(&attack);
   for(unsigned i=0;i<5;i++)C(!gh_hitarea_shapes_abort_object(&give[i],&pc)&&
                              !gh_hitarea_object_release_empty_001fe278(&give[i],&pc));
   C(!gh_collision_pairs_release(&pairs));
