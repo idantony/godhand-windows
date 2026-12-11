@@ -15515,17 +15515,16 @@ rear_reaction:
         if(status)return status;
     }
     if(s->state1_phase==17){
-        if(number(word(p+0x1704))>0)return stop(s,0x26ea50,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(s->opacity&&(s->opacity->init!=init||s->opacity->current_player!=s->player))
-            return GH_ACTOR_MOTION_ARGUMENT;
-        if(gh_game_object_opacity_002a87e8(&owner->object.view,NULL,work,
-            s->opacity,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x2a87e8,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=7;
+        /* 24C378 applies the same fade as 257E90's caller. When 26EA50
+         * succeeds the original skips the ordinary camera opacity call. */
+        s->substate67_stage=5;
         s->state1_phase=18;
     }
     if(s->state1_phase==19)return stop(s,0x24d0f0,GH_ACTOR_MOTION_UNSUPPORTED);
-    return advance_state0_tail(s,p);
+    if(dependency==0x26a&&number(word(p+0x1704))<=0)
+        return stop(s,0x276478,GH_ACTOR_MOTION_UNSUPPORTED);
+    const gh_actor_motion_status fade=advance_fade_opacity(s,p,0);
+    return fade?fade:advance_after_mode_handler(s,p);
 }
 
 static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move *s,uint8_t *p)
