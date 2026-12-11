@@ -1,4 +1,5 @@
 #include "game_enemy_damage.h"
+#include "game_enemy_move.h"
 #include "game_effect_create.h"
 #include "native_frontier_summary.h"
 #include "game_enemy_row2.h"
@@ -2120,14 +2121,23 @@ static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *call,
     return GH_ACTOR_MOTION_OK;
 }
 
-gh_actor_motion_status gh_enemy_default_counter_00274238(
-    gh_enemy_default_counter_call *call,gh_enemy_entry *entry,gh_actor_motion *motion,unsigned rank,
-    unsigned kind,uint32_t *frontier)
+static gh_actor_motion_status counter_cue_00274238(
+    gh_enemy_default_counter_call *call,const gh_enemy_entry *entry,const gh_actor_motion *motion,
+    unsigned rank,unsigned kind,int transform,uint32_t *frontier)
 {
-    if(!call||!entry||!motion||!frontier||rank<1||rank>5||kind!=1||call->phase>2)
+    if(!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+    if(!call||!entry||!motion||rank<1||rank>5||kind!=1||call->phase>2)
         return stop(frontier,0x274238);
-    gh_actor_model *model=&entry->initialize.model.model;
-    if(motion->b.model!=model||!gh_enemy_entry_model_is_default_counter(model))
+    gh_actor_model *model=motion->b.model;
+    if(model!=&entry->initialize.model.model)return stop(frontier,0x274238);
+    if(transform){
+        if(model->motion_owner!=motion||motion->b.work!=entry->b.work||
+           motion->b.resource!=entry->resource.bytes||motion->b.resource_bytes!=entry->resource.file_extent||
+           motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
+           motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||
+           motion->b.borrowed_resource_snapshot_known||!gh_enemy_entry_has_registered_transform_resource(entry))
+            return stop(frontier,0x274238);
+    }else if(!gh_enemy_entry_model_is_default_counter(model))
         return stop(frontier,0x274238);
     const gh_object_view *resource=&entry->resource;
     if(!call->owner){
@@ -2161,39 +2171,8 @@ gh_actor_motion_status gh_enemy_default_counter_00274238(
         return stop(frontier,0x274238);
     uint8_t *p=entry->object.view.bytes;
     if(!call->phase){
-        if(!(word(p+0x16d0)&0x2000u)){
-            /* Matched274238 default emNo arm. Rank5 returns the authored
-             * base duration without calling fRand0_1. */
-            float base;
-            switch(rank){
-            case 1: default: base=40.0f; break;
-            case 2: base=30.0f; break;
-            case 3: base=20.0f; break;
-            case 4: base=20.0f; break;
-            case 5: base=15.0f; break;
-            }
-            float timer=base;
-            if(rank<5){
-                gh_game_mt next=entry->b.init->random;
-                uint32_t jitter;
-                if(gh_game_mt_next_0030f348(&next,&jitter))return stop(frontier,0x31d000);
-                fenv_t env;
-                if(feholdexcept(&env))return stop(frontier,0x274238);
-                if(fesetround(FE_TOWARDZERO)){
-                    (void)fesetenv(&env);
-                    return stop(frontier,0x274238);
-                }
-                const uint32_t bits=gh_frame_unit_bits_0030f518_word(jitter);
-                float unit;
-                memcpy(&unit,&bits,4);
-                volatile float delta=unit*4.0f;
-                volatile float duration=base+delta;
-                timer=duration;
-                if(fesetenv(&env))return stop(frontier,0x274238);
-                entry->b.init->random=next;
-            }
-            memcpy(p+0x173c,&timer,4);
-        }
+        gh_actor_motion_status status=gh_enemy_counter_duration_00274238(entry,rank,transform,frontier);
+        if(status)return status;
         p[0x2f4]=p[0x2f6]=0;
         p[0x2f5]=0x69;
         p[0x2f7]=1;
@@ -2214,6 +2193,31 @@ gh_actor_motion_status gh_enemy_default_counter_00274238(
         call->sound=(gh_motion_sound_request){0};
         call->phase=2;
     }
+    return GH_ACTOR_MOTION_OK;
+}
+
+gh_actor_motion_status gh_enemy_default_counter_00274238(
+    gh_enemy_default_counter_call *call,gh_enemy_entry *entry,gh_actor_motion *motion,unsigned rank,
+    unsigned kind,uint32_t *frontier)
+{
+    return counter_cue_00274238(call,entry,motion,rank,kind,0,frontier);
+}
+
+/* 20D350 follows the completed kind-one call. Retain the timer and the
+ * attached cue across retries, then consume the separate reset draw. */
+static gh_actor_motion_status finish_transform_d140_counter(gh_enemy202_hit_call *call,
+    const gh_enemy_entry *entry,unsigned rank,uint32_t *frontier)
+{
+    const gh_actor_motion *motion=entry->initialize.model.model.motion_owner;
+    gh_actor_motion_status status=counter_cue_00274238(&call->counter,entry,motion,rank,1,1,frontier);
+    if(status)return status;
+    uint8_t *p=entry->object.view.bytes;
+    put_half(p+0x17c8,0);
+    put(p+0x17c4,UINT32_MAX);
+    uint32_t reset;
+    if(gh_game_mt_next_0030f348(&entry->b.init->random,&reset))return stop(frontier,0x31cfe0);
+    p[0x17bf]=(uint8_t)(reset%3u);
+    call->phase=5;
     return GH_ACTOR_MOTION_OK;
 }
 
@@ -2489,7 +2493,10 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         gh_actor_motion_status status=transform_counter_choice(call,entry,player,rank,4,frontier);
         if(status)return status;
     }
-    if(call->phase==15)return stop(frontier,0x274238);
+    if(call->phase==15){
+        if(!registered_transform_triangle(entry,body,player))return stop(frontier,0x274238);
+        return finish_transform_d140_counter(call,entry,rank,frontier);
+    }
     if(call->phase==4){
         /* 431824 selects20C8D8; dep220 takes20C91C directly to0101.
          * The ordinary12 default alone probes24BF20 at20BD6C. */
@@ -2595,7 +2602,7 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
         gh_actor_motion_status status=transform_counter_choice(call,entry,player,rank,17,frontier);
         if(status)return status;
     }
-    if(call->phase==15)return stop(frontier,0x274238);
+    if(call->phase==15)return finish_transform_d140_counter(call,entry,rank,frontier);
     if(call->phase==17){
         gh_actor_motion_status status=first_punch_wall(actors,p,frontier);if(status)return status;
         p[0x2f4]=1;p[0x2f5]=(uint8_t)((half(p+0x3ac)&0x100u)||number(p+0x17cc)>0);

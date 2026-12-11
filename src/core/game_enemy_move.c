@@ -14461,7 +14461,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
 }
 
 
-gh_actor_motion_status gh_enemy_counter_duration_00274238(gh_enemy_entry *entry,
+gh_actor_motion_status gh_enemy_counter_duration_00274238(const gh_enemy_entry *entry,
     unsigned rank,int transform,uint32_t *frontier)
 {
     if(!frontier)return GH_ACTOR_MOTION_ARGUMENT;
@@ -14491,7 +14491,7 @@ static gh_actor_motion_status triangle_recovery_00274238(gh_enemy202_move *s,uin
 {
     const int transform=!s->enemy&&registered_devil_front_motion(s);
     if(!s->enemy&&!transform)return stop(s,0x274238,GH_ACTOR_MOTION_UNSUPPORTED);
-    gh_enemy_entry *entry=s->enemy?&s->enemy->entry:(gh_enemy_entry *)s->runtime.entry;
+    const gh_enemy_entry *entry=s->enemy?&s->enemy->entry:s->runtime.entry;
     uint32_t pc=0;
     gh_actor_motion_status status=gh_enemy_counter_duration_00274238(entry,heat_category(s),transform,&pc);
     if(status)return stop(s,pc,status);

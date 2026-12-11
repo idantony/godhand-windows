@@ -201,7 +201,7 @@ gh_actor_motion_status gh_enemy202_move_bind_death_release(gh_enemy202_move *,
 gh_actor_motion_status gh_enemy202_move_bind_player_grab(gh_enemy202_move *,gh_enemy202_player_grab,void *,gh_game_action_buttons *);
 /* Original274238 timer only: caller certifies the dependency-table arm.
  * transform=1 selects own220's short arm; no identity/state/sound is changed. */
-gh_actor_motion_status gh_enemy_counter_duration_00274238(gh_enemy_entry *,unsigned rank,
+gh_actor_motion_status gh_enemy_counter_duration_00274238(const gh_enemy_entry *,unsigned rank,
     int transform,uint32_t *frontier);
 /* One invocation of original 208BE0. Keep the cursor on a suspended result;
  * clear it only before a new Move after an original return. The borrowed
