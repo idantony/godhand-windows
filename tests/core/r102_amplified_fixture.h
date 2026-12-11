@@ -11,7 +11,8 @@
 #include "md2_dead_triangle_fixture.inc"
 static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
- const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state,unsigned r100)
+ const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state,
+ const gh_scene_nearcheck *navigation,unsigned r100)
 {
  gh_enemy_actor_bindings b=*bindings;gh_game_init_state *init=b.entry.init;
  const uint16_t room=b.entry.work->room;const gh_game_mt rng=init->random;
@@ -185,6 +186,23 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  CHECK(!check_registered_md2_fall_counter(enemy,player));
  CHECK(!check_md2_dead_triangle_fixture(enemy,player,elf,elf_size,room_state));
  CHECK(!check_registered_md2_getup(enemy,player,elf,elf_size));
+ /* Run the shared counter helper through real camera/ground/root tails.
+  * Only the already-tested C1 release transport is a component probe. */
+ {
+  gh_game_pl_camera camera={0};gh_game_camera *active=init->active_camera;
+  const gh_game_camera camera_state=init->camera;
+  CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+  init->active_camera=camera.identity;
+  float eye[4];memcpy(eye,enemy->entry.object.view.alias_f0,16);eye[1]+=4;eye[3]=1;
+  float target[4];memcpy(target,eye,16);target[2]+=3;
+  memcpy(camera.fields+0x210,eye,16);memcpy(camera.fields+0x200,target,16);
+  gh_object_opacity_environment opacity={init,&camera,&player->view,1};
+  const gh_actor_motion_bindings original_bindings=enemy->motion.motion.b;
+  registered_md2_getup_release release={.actor=&enemy->entry.initialize.model.model.root};
+  enemy->motion.motion.b.effect=registered_md2_getup_release_probe;enemy->motion.motion.b.context=&release;
+  CHECK(!check_registered_counter_move(enemy,player,elf,elf_size,&opacity,navigation));
+  enemy->motion.motion.b=original_bindings;init->active_camera=active;init->camera=camera_state;
+ }
  free(fall_state);
  memcpy(e,saved,enemy->entry.object.view.size);free(saved);
  CHECK(!gh_enemy_actor_shutdown_native(enemy));free(enemy);
@@ -197,9 +215,10 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
 
 static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
- const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state)
+ const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state,
+ const gh_scene_nearcheck *navigation)
 {
- CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,0));
- CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,1));
+ CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,navigation,0));
+ CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,navigation,1));
  return 0;
 }

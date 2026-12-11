@@ -7934,7 +7934,10 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
     const int r101=card_counter||(work->room==0x101&&p[0x1650]==6&&
         ((dependency==0x200&&(stamp==0x16||stamp==0x18))||
          (dependency==0x202&&stamp==0x27)||(dependency==0x203&&stamp==0x20)||arena_em27));
-    const int em0a=r102_gate_em0a(work,p)||(half(p+0x2f4)==0x6900&&p[0x2f7]==1&&
+    /* Original23AFD8 selects the same MD2 B74/B7C rows for both variants.
+     * Variant0 keeps zero impulse; variant1 applies the authored -0.3.
+     * Neither resource selection nor this Move reads retained Take power. */
+    const int em0a=r102_gate_em0a(work,p)||(half(p+0x2f4)==0x6900&&p[0x2f6]<=3&&p[0x2f7]<=1&&
         gh_actor_motion_registered_em0a_resource(&motion->b));
     const int em03=r102_em03_stamp8(work,p);
     const int r104=!devil&&(gh_enemy203_is_r104_entry(&enemy->entry.request,work->room));
@@ -8118,7 +8121,10 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
     if(s->substate67_stage==OVERRIDE){
         const float timer=number(word(p+0x1734));
         if(!isfinite(timer))return stop(s,0x274150,GH_ACTOR_MOTION_UNSUPPORTED);
-        /* 274150 returns zero for both rooms using this profile. */
+        /* Original274150 only queries AT in0200/0204 with no positive
+         * override timer. Keep that unresolved scene query explicit. */
+        if(em0a&&(work->room==0x200||work->room==0x204)&&!(timer>0))
+            return stop(s,0x274150,GH_ACTOR_MOTION_UNSUPPORTED);
         if(timer>0)enemy_decision(p,0,0x89,0);
         s->substate67_stage=5;
     }
