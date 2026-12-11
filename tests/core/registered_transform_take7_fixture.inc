@@ -72,7 +72,7 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
     memcpy(body->bytes,packet,body->size);memcpy(a,before,sizeof(before));
     if(bad==0)tf_put(body->bytes+0x4c,5);if(bad==1)tf_put(body->bytes+0x44,0x0007000a);
     if(bad==2)tf_put(body->bytes+0x60,1);
-    if(bad==3){const uint16_t closed=0x840;memcpy(a+0x3ac,&closed,2);}
+    if(bad==3){const uint16_t closed=0x848;memcpy(a+0x3ac,&closed,2);}
     if(bad==4)tf_put(a+0x16d4,word(a+0x16d4)|0x40000u);
     uint8_t denied_actor[GH_EM202_BYTES];memcpy(denied_actor,a,sizeof(denied_actor));
     gh_enemy202_hit_call denied={0};

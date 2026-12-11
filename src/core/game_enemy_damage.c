@@ -2304,6 +2304,54 @@ static int r100_stamp31_heat_receiver(const gh_enemy_entry *entry)
         v->original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&half(p+0x2fe)==0x202&&
         word(p+0x564)==0x200&&half(p+0x640)==31&&!p[0x1650]&&!word(p+0x16c4);
 }
+/* 431EB0 and 432140 dispatch both Give7 and Give12 to the same 220
+ * retreat and counter decisions. Enter only after the CAC8 selector draw
+ * and D398 rejection. Keep both the wall and counter retry phases stable. */
+static gh_actor_motion_status transform_counter_choice(gh_enemy202_hit_call *call,
+    const gh_enemy_entry *entry,const gh_title_player_view *player,unsigned rank,
+    unsigned wall_phase,uint32_t *frontier)
+{
+    uint8_t *p=entry->object.view.bytes;
+    const float resistance=number(p+0x17cc),face=number(p+0x760),rate=number(p+0x5a8);
+    if(!half(p+0x54a)||!isfinite(resistance)||!isfinite(face)||!isfinite(rate)||
+       !rank||rank>5)return stop(frontier,0x20cd00);
+    if(resistance>0||entry->b.init->heat[0x10]||word(player->bytes+0x5fc)||
+       (half(p+0x3ac)&0x100u)){
+        call->phase=wall_phase;
+        return GH_ACTOR_MOTION_OK;
+    }
+    gh_game_mt next=entry->b.init->random;
+    uint32_t draw;
+    if(face<=2.3561945f&&rate>=1.0f){
+        if(gh_game_mt_next_0030f348(&next,&draw))return stop(frontier,0x31cfe0);
+        if((draw&7u)==3u){
+            entry->b.init->random=next;
+            counter_mode(p,0x12,0);
+            p[0x2f7]=1;
+            call->phase=5;
+            return GH_ACTOR_MOTION_OK;
+        }
+    }
+    unsigned phase=wall_phase;
+    if(p[0x17bb]==1){
+        static const uint8_t threshold[]={0,5,4,3,3,2};
+        if(gh_game_mt_next_0030f348(&next,&draw))return stop(frontier,0x31cfe0);
+        const unsigned needed=threshold[rank]+(draw&3u)-(p[0x17c1]?2u:0u);
+        const uint8_t count=(uint8_t)(p[0x17bf]+1u);
+        const uint8_t hits=count>100?100:count;
+        if(hits>=needed){
+            if(gh_game_mt_next_0030f348(&next,&draw))return stop(frontier,0x31cfe0);
+            if(!(draw&3u)&&face<=1.5707964f){
+                restore_counter_hp(p);
+                phase=15;
+            }
+        }
+        p[0x17bf]=hits;
+    }
+    entry->b.init->random=next;
+    call->phase=phase;
+    return GH_ACTOR_MOTION_OK;
+}
 static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const gh_enemy_entry *entry,
     const gh_hitarea_object *body,gh_enemy_actor *normal_enemy,gh_game_scene_tables *actors,
     const gh_title_player_view *source,const gh_title_player_view *player,unsigned rank,uint32_t *frontier)
@@ -2435,40 +2483,12 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         call->phase=18;
     }
     if(call->phase==DEVIL_DIRECT_COUNTER||call->phase==18){
-        const int registered=call->phase==18;
-        const float resistance=number(p+0x17cc),face=number(p+0x760),rate=number(p+0x5a8);
-        if(!half(p+0x54a)||!isfinite(resistance)||resistance>0||!isfinite(face)||!isfinite(rate)||
-           (!registered&&(p[0x17bc]||p[0x17ba]))||p[0x17bb]>1)
-            return stop(frontier,0x20cac8);
-        if(!entry->b.init->heat[0x10]&&!word(player->bytes+0x5fc)){
-            gh_game_mt *random=&entry->b.init->random;
-            uint32_t draw;
-            if(face<=2.3561945f&&rate>=1.0f){
-                if(gh_game_mt_next_0030f348(random,&draw))return stop(frontier,0x31cfe0);
-                if((draw&7u)==3u){
-                    counter_mode(p,0x12,0);
-                    p[0x2f7]=1;
-                    call->phase=5;
-                    return GH_ACTOR_MOTION_OK;
-                }
-            }
-            if(p[0x17bb]==0){call->phase=4;goto direct_wall;}
-            static const uint8_t threshold[]={0,5,4,3,3,2};
-            if(gh_game_mt_next_0030f348(random,&draw))return stop(frontier,0x31cfe0);
-            const unsigned needed=threshold[rank]+(draw&3u)-(p[0x17c1]?2u:0u);
-            if(p[0x17bf]<100)++p[0x17bf];
-            if(p[0x17bf]>=needed){
-                if(gh_game_mt_next_0030f348(random,&draw))return stop(frontier,0x31cfe0);
-                if(!(draw&3u)&&face<=1.5707964f){
-                    restore_counter_hp(p);
-                    call->phase=15;
-                }
-            }
-        }
-        if(call->phase!=15)call->phase=4;
+        if(call->phase==DEVIL_DIRECT_COUNTER&&(p[0x17bc]||p[0x17ba]||p[0x17bb]!=1||
+           number(p+0x17cc)>0))return stop(frontier,0x20cac8);
+        gh_actor_motion_status status=transform_counter_choice(call,entry,player,rank,4,frontier);
+        if(status)return status;
     }
     if(call->phase==15)return stop(frontier,0x274238);
-direct_wall:
     if(call->phase==4){
         /* 431824 selects20C8D8; dep220 takes20C91C directly to0101.
          * The ordinary12 default alone probes24BF20 at20BD6C. */
@@ -2492,15 +2512,14 @@ static int registered_transform_punch(const gh_enemy_entry *entry,
 {
     if(half(body->bytes+0x46)!=7||!registered_transform_contact(entry,body,player))return 0;
     const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
-    /* A published normal punch outlives the originating combo selection. */
-    if(!entry->b.init->heat[0x10])return power==4&&program==100;
+    /* 3BC7D0 and the two 10A408 sides for skills 0, 4, 10 and 13. */
+    if(!((power==6&&program==10)||((power==3||power==4)&&program==100)))return 0;
+    if(!entry->b.init->heat[0x10])return 1;
     /* The previous attack's Give can arrive after 123ACC has already
      * reset the player to phase zero for the buffered next strike. */
     return player->size>0x1684&&
         half(player->bytes+0x2f4)==0x0b00&&player->bytes[0x2f6]<=1&&!player->bytes[0x2f7]&&
-        (word(player->bytes+0x15f4)&0x10u)&&entry->b.init->heat[0x10]==1&&
-        /* 3BC7D0 and the two 10A408 sides for skills 0, 4, 10 and 13. */
-        ((power==6&&program==10)||((power==3||power==4)&&program==100));
+        (word(player->bytes+0x15f4)&0x10u)&&entry->b.init->heat[0x10]==1;
 }
 static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
     const gh_enemy_entry *entry,const gh_hitarea_object *body,gh_game_scene_tables *actors,
@@ -2516,16 +2535,19 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
         if(cooldown>0)return GH_ACTOR_MOTION_OK;
         uint16_t flags=half(p+0x3ac);if(half(p+0x17ca))flags&=(uint16_t)~0x100u;
         if(word(p+0x16d0)&0x40000u)flags|=0x100u;
-        /* Ordinary punches take D398/CD00/D140's SEQ100 early returns.
-         * Forced counters and unamplified punches require separate paths. */
-        if(!entry->b.init->heat[0x10]&&(!(flags&0x100u)||(word(p+0x16d4)&0x40000u)))
-            return stop(frontier,0x20bce8);
+        /* 4322C0[7-1] reaches 20D50C. Only selector 3 can proceed
+         * beyond that test for an ordinary, unamplified punch. */
+        if(!entry->b.init->heat[0x10]&&((word(p+0x16d4)&0x40000u)||
+           (!(flags&0x100u)&&(p[0x17ba]==3||rank!=1))))
+            return guarded_damage_stop(frontier,0x20d398,"transform_punch.counter",
+                __func__,__LINE__,call,entry,body,player,player,rank);
         /* Standing nonlethal Take only; retain the original airborne, armor,
          * special-status and forced-counter boundaries before damage. */
         if(drain>0||block>0||armor>0||
            (flags&0x2cu)||(word(p+0x16d0)&0x80e020u)||
            (word(p+0x16d4)&0x04080040u)||
-           (p[0x2f4]&&word(p+0x2f4)!=0x00010001u))return stop(frontier,0x20a394);
+           (p[0x2f4]&&word(p+0x2f4)!=0x00010001u&&word(p+0x2f4)!=0x00010101u))
+            return stop(frontier,0x20a394);
         /* Evaluate the original cleared-then-forced SEQ100 before any
          * actor, Heat or MT publication; lethal Take remains unsupported. */
         const uint32_t prospective_power=word(body->bytes+0x4c)*((flags&0x100u)?2u:1u);
@@ -2563,11 +2585,16 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
             if((int32_t)word(p+0x16ec)<=0){points+=word(p+0x17b4)<10?5u:20u;put(p+0x16e8,points);}
             if((int32_t)points>200){put(p+0x16ec,rank>=3?300u:150u);put(p+0x16e8,0);put(p+0x16dc,0);}
         }
-        /* D138 is zero. CAC8 selector1 draws before Heat or SEQ100 declines.
-         * D398/CD00/D140 then decline before their own random branches. */
+        /* CAC8 selector1 draws even when Heat, SEQ100 or the Give7 kind
+         * subsequently rejects it. A paused wall probe cannot redraw. */
         if(p[0x17bc]==1){uint32_t draw;if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31cfe0);}
-        call->phase=17;
+        call->phase=18;
     }
+    if(call->phase==18){
+        gh_actor_motion_status status=transform_counter_choice(call,entry,player,rank,17,frontier);
+        if(status)return status;
+    }
+    if(call->phase==15)return stop(frontier,0x274238);
     if(call->phase==17){
         gh_actor_motion_status status=first_punch_wall(actors,p,frontier);if(status)return status;
         p[0x2f4]=1;p[0x2f5]=(uint8_t)((half(p+0x3ac)&0x100u)||number(p+0x17cc)>0);
