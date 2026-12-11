@@ -94,10 +94,13 @@ typedef struct {
 } gh_native_frontier_summary;
 static inline void gh_native_frontier_emit(const gh_native_frontier_summary *record)
 {
-    /* Same opt-in as ordinary zero-argument input tracing. No output otherwise.
-     * This function is called only at a rejected guard, never per-frame. */
+    /* Enemy observations in QA need the rejected guard without enabling
+     * ordinary per-frame input, motion and audio tracing. */
     const int saved_errno=errno;
     const char *enabled=getenv("GODHAND_TRACE_NATIVE_INPUT");
+#ifdef GH_NATIVE_STARTUP_QA
+    if(!enabled||strcmp(enabled,"1"))enabled=getenv("GODHAND_QA_CPU_FRONTIER");
+#endif
     if(!record||!record->frontier||!record->status||!enabled||strcmp(enabled,"1")){errno=saved_errno;return;}
     gh_frontier_json out={0};
     gh_frontier_append(&out,"NATIVE_FRONTIER {\"pc\":\"%08X\",\"guard\":",(unsigned)record->frontier);

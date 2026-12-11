@@ -359,6 +359,7 @@ def _replay(args, peripheral):
     room_observer = r102_room_observation.prepare(getattr(args, "observe_r102_room", None), limit, cmd)
     environment = os.environ.copy()
     environment.pop("GODHAND_TRACE_NATIVE_ENEMIES",None)
+    environment.pop("GODHAND_QA_CPU_FRONTIER", None)
     heap_origins = getattr(args, "heap_origins", False)
     environment.pop("GODHAND_QA_HEAP_ORIGINS", None)
     if heap_origins:
@@ -390,6 +391,8 @@ def _replay(args, peripheral):
                 "movie_poll_schedule_sha256": schedule_hash}
     if enemy_metadata is not None:
         recorded["enemy_observation_requested"] = enemy_metadata
+        environment["GODHAND_QA_CPU_FRONTIER"] = "1"
+        recorded["native_frontier_requested"] = True
     if room_observer.request is not None:
         recorded["r102_room_observation_requested"] = room_observer.request
     if save_slot is not None:
