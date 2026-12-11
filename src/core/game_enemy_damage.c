@@ -3513,12 +3513,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20B140 accepts frontal Give07 and Give12 during the bosses' recovery.
          * 20CAC8 selector0 returns false without the earlier draw. */
         const int boss_recover=boss_strike&&p[0x2f7]<=1&&!p[0x17bc];
-        /* Actual20AF18 ->20B02C gates this retained frontal Take on
-         * behavior2000, Heat/player state and facing, not counter variant1.
-         * Extend only the authenticated MD2 Give07 arm to variant0; the
-         * existing Triangle/arena profiles retain their variant1 boundary. */
-        const int em0a_recover=(p[0x2f7]==1||(!p[0x2f7]&&effect==7))&&half(p+0x2f4)==0x6900&&
-            ((arena_em0a&&effect==0x12)||registered_em0a_recover_take(enemy,p,player,effect));
+        /* 430E20 maps both Give07 and Give12 to 20B05C. Each registered
+         * MD2 script uses that same direction test after 20AF18. Keep
+         * the independent arena fallback limited to its known variant. */
+        const int em0a_recover=p[0x2f7]<=1&&half(p+0x2f4)==0x6900&&
+            ((arena_em0a&&p[0x2f7]==1&&effect==0x12)||registered_em0a_recover_take(enemy,p,player,effect));
         const int side_recover=r101_side_arena_punch(enemy,p,effect)&&p[0x2f7]==1&&p[0x17bc]==1;
         const int recover=(boss_recover||em0a_recover||side_recover)&&half(p+0x2f4)==0x6900&&
             p[0x2f6]==1&&(behavior&0x2000u)&&!(behavior&0x804020u)&&

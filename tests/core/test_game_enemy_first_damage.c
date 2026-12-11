@@ -2682,7 +2682,7 @@ static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_pla
  gh_actor_model *model=&enemy->entry.initialize.model.model;
  gh_actor_model *identity=model->native_identity;const uint8_t published=enemy->entry.published;
  float epos[3],ppos[3];memcpy(epos,enemy->entry.object.view.alias_f0,12);memcpy(ppos,player->view.alias_f0,12);
- for(unsigned variant=packet_effect==7?0u:1u;variant<2;++variant)for(unsigned test=0;test<31;++test){
+ for(unsigned variant=0;variant<2;++variant)for(unsigned test=0;test<31;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);memcpy(body->bytes,saved_body,sizeof(saved_body));
   memcpy(init->heat,saved_heat,sizeof(saved_heat));init->heat[0x10]=0;gh_game_mt_seed_0030f2b0(&init->random,123);
   enemy->motion.motion.b=bindings;enemy->entry.resource=resource;enemy->entry.initialize.model.resource=initializer_resource;model->native_identity=identity;enemy->entry.published=published;
@@ -2729,7 +2729,7 @@ static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_pla
   const uint32_t timer_bits=word(e+0x173c);
   gh_game_mt before=init->random;gh_enemy202_hit_call call={.phase=3,.effect=(uint8_t)packet_effect};uint32_t pc;
   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc);
-  if(test<3||test==24||test==25||test==27||(test==28&&packet_effect==0x12)||(test==15&&packet_effect==7)){
+  if(test<3||test==15||test==24||test==25||test==27||(test==28&&packet_effect==0x12)){
    fprintf(stderr,"RECOVER_CASE %u variant%u status%u pc%08X callphase%u reacted%u state%08X HP%u MT%u/%u owner%d\n",test,variant,status,pc,call.phase,call.reacted,word(e+0x2f4),word(e+0x548)>>16,init->random.index,before.index,gh_enemy_em0a_triangle_take(enemy,e));
    CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(e+0x2f4)==0x6f00&&word(e+0x173c)==timer_bits&&(word(e+0x548)>>16)==40&&!cue.calls&&!memcmp(&before,&init->random,sizeof(before)));
    const gh_enemy202_hit_call completed=call;CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)&&!memcmp(&call,&completed,sizeof(call))&&!memcmp(&before,&init->random,sizeof(before)));
