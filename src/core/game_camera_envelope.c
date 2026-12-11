@@ -40,6 +40,21 @@ static gh_camera_status resolve_target(const gh_player_target_bindings *binding,
  return GH_CAMERA_OK;
 }
 
+/* The scene resolver has already looked up the live handle. Both placed
+ * and transformed EM20 use cEm::GetTargetPos, independent of the room.
+ * Check the actual +68 descriptor before allowing its +1680 scratch write. */
+static int devil_camera_target(const gh_player_target_bindings *targets,
+ const gh_title_player_view *target)
+{
+ const uint8_t *p=target->bytes;
+ if(target->size<0x168c||target->original_vtable214!=0x4479c8||
+    word(p+0x214)!=target->original_vtable214||word(p+0x564)!=0x220||
+    (word(p+0x640)&0xffffu)!=0xff)return 0;
+ uint32_t method[2];
+ return read_elf(targets->elf,targets->elf_bytes,target->original_vtable214+0x68,
+                 method,sizeof(method))&&method[0]==0&&method[1]==0x275978;
+}
+
 static gh_camera_status finish(gh_camera_envelope*s,gh_camera_follow*follow,
  const gh_player_target_bindings *targets,const gh_game_init_state *init,
  gh_frame_random *random,uint32_t*f){
@@ -77,9 +92,7 @@ static gh_camera_status finish(gh_camera_envelope*s,gh_camera_follow*follow,
         (dependency==0x203&&(stamp==6||stamp==7))))||
         (appearance==15&&((dependency==0x214&&stamp==0)||(dependency==0x215&&stamp==1)));
     }
-    const int west_devil=kind==0x220&&s->player_model&&s->player_model->work&&
-       s->player_model->work->room==0x100&&target.size>=0x644&&
-       word(target.bytes+0x564)==0x220&&(word(target.bytes+0x640)&0xffffu)==0xff;
+    const int devil=kind==0x220&&devil_camera_target(targets,&target);
     /* The original camera reads 275978 through the same target vtable for EM03. */
     const int r104=kind==0x203&&s->player_model&&s->player_model->work&&
        s->player_model->work->room==0x104&&target.size>0x1651&&
@@ -92,7 +105,7 @@ static gh_camera_status finish(gh_camera_envelope*s,gh_camera_follow*follow,
         (word(target.bytes+0x564)==0x21a&&!(word(target.bytes+0x640)&0xffffu))||
         (word(target.bytes+0x564)==0x201&&!target.bytes[0x1650]&&
          ((word(target.bytes+0x640)&0xffffu)==6||(word(target.bytes+0x640)&0xffffu)==7)));
-    if(target.original_vtable214==0x4479c8&&kind!=0x202&&!arena&&!west_devil&&!r104&&!r200)
+    if(target.original_vtable214==0x4479c8&&kind!=0x202&&!arena&&!devil&&!r104&&!r200)
      return fail(f,0x13a73c,GH_CAMERA_UNSUPPORTED);
     float point[3];
     /* Original13A73C/13A78C call the same target214+68 virtual.
