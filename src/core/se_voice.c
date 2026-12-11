@@ -5,6 +5,7 @@
 #include "sound_control.h"
 #include "../assets/adx.h"
 #include "game_actor_model.h"
+#include "game_actor_motion.h"
 #include "game_actor_sequence.h"
 #include "game_actor_motion_step.h"
 #include "game_enemy_entry.h"
@@ -2685,6 +2686,28 @@ static int registered_finite_voice_profile(const gh_se_voice_engine *s,const str
     !memcmp(sample.data,v->finite_sample_descriptor,16)&&
     (!sample_bytes||!memcmp(sample_bytes,v->finite_sample_descriptor,16));
 }
+/* Original218258 announces selector12 after its genuine take-off C1.
+ * This direct flags10 caller has no literal SEQ record to borrow. */
+static int registered_retreat_announcement(const struct voice *v)
+{
+ if(!v->direct_request||v->part_index!=-1||v->requested_program!=10||
+    !v->model||!gh_enemy_entry_has_registered_transform_resource(v->model->enemy_entry))return 0;
+ const gh_enemy_entry *e=v->model->enemy_entry;const gh_object_view *r=&e->resource;
+ const gh_actor_motion *m=v->model->motion_owner;const uint8_t *a=v->model->root.bytes;
+ if(!m||!a||h(a+0x2f4)!=0x1200||a[0x2f6]||a[0x2f7]>3||h(a+0x424)||
+    !m->bound||!m->complete||!m->sequence_valid||m->b.model!=v->model||
+    m->b.work!=e->b.work||m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||
+    m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||
+    m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
+    m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known)return 0;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ return c->complete&&c->release_previous&&c->model==v->model&&
+    c->work==e->b.work&&c->resource==r->bytes&&c->resource_bytes==r->file_extent&&
+    c->motion_offset==m->motion.offset&&c->candidate_offset==m->sequence_offset&&
+    c->start_frame_bits==m->start_frame_bits&&c->blend_frames==2&&m->blend_frames==2&&
+    c->flags==m->flags&&gh_actor_motion_registered_transform_retreat(&m->b,
+      c->motion_offset,c->candidate_offset,c->start_frame_bits,c->blend_frames,c->flags);
+}
 static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_sequence_sound_proof *origin)
 {
 #ifdef GH_NATIVE_STARTUP_QA
@@ -2718,9 +2741,9 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
  }else{
   /* Genuine direct calls have no claimed SEQ. Their existing typed model
    * and bank owner certify the same platform operation, without an AI gate. */
-  /* Curve flags10 are newly certified through the original SEQ producer;
-   * retain the prior direct-call domain until a direct caller is verified. */
-  if(h(v->descriptor+14)==0x10)return;
+  /* Curve flags10 otherwise requires the original SEQ producer. The
+   * authenticated218258 launch announcement is the bounded direct caller. */
+  if(h(v->descriptor+14)==0x10&&!registered_retreat_announcement(v))return;
   if(!gh_enemy_entry_model_is_registered(v->model))return;
   resource=v->model->enemy_entry->resource.bytes;bytes=v->model->enemy_entry->resource.file_extent;
  }
