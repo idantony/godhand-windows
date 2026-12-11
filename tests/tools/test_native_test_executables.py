@@ -226,6 +226,34 @@ class FrozenEquivalentExecutable(unittest.TestCase):
   self.assertFalse(self.cache(second,equivalent=False).plan(self.command_for(second))['hit'])
   self.assertEqual(list(self.output.glob('*.exe')),[self.target])
   with patch('native_test_executables.toolchain_key',return_value='tool'):c.finish()
+ def test_fingerprint_mismatch_skips_only_original_authentication(self):
+  first=self.freeze();self.publish(first)
+  self.header.write_bytes(self.header.read_bytes()+b'changed')
+  second=self.freeze();c=self.cache(second)
+  with patch.object(c,'authenticate_snapshot',wraps=c.authenticate_snapshot) as authenticate:
+   p=c.plan(self.command_for(second))
+  self.assertFalse(p['hit']);self.assertEqual(p['reason'],'command or dependency content differs')
+  self.assertNotIn(first,[call.args[0] for call in authenticate.call_args_list])
+  self.assertEqual(c.snapshot_auth_skipped_fingerprint_mismatches,1)
+  self.assertNotIn(first,c.snapshots)
+  with patch('native_test_executables.toolchain_key',return_value='tool'):
+   report=c.finish()
+  self.assertEqual(report['snapshot_auth_skipped_fingerprint_mismatches'],1)
+ def test_matching_fingerprint_authenticates_original_before_executable(self):
+  first=self.freeze();second=self.freeze();self.publish(first)
+  c=self.cache(second)
+  with patch.object(c,'_authenticate_snapshot',wraps=c._authenticate_snapshot) as authenticate:
+   p=c.plan(self.command_for(second))
+  self.assertTrue(p['hit'],p['reason']);authenticate.assert_called_once_with(first)
+  self.assertEqual(c.snapshot_auth_skipped_fingerprint_mismatches,0)
+  # A matching fingerprint must still reject original evidence corruption.
+  (first/'src/nested.inc').write_bytes(b'tampered')
+  c=self.cache(second)
+  with patch.object(c,'digest',wraps=c.digest) as digest:
+   p=c.plan(self.command_for(second))
+  self.assertFalse(p['hit']);self.assertNotIn(first,c.snapshots)
+  self.assertFalse(any(call.args[0]==self.target for call in digest.call_args_list))
+  self.assertFalse(c.pending)
  def test_freezer_mismatch_rejects_before_git_and_authored_file_checks(self):
   import json
   import subprocess

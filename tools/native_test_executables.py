@@ -76,6 +76,7 @@ class NativeTestExecutables:
         self.frozen_equivalence = frozen_equivalence
         self.snapshots, self.snapshot_names = {}, {}
         self.snapshot_auth_seconds = self.snapshot_auth_bytes_hashed = self.snapshot_auth_calls = 0
+        self.snapshot_auth_skipped_fingerprint_mismatches = 0
         self.equivalence_error = None
         if frozen_equivalence:
             try:self.authenticate_snapshot(self.project)
@@ -439,8 +440,6 @@ class NativeTestExecutables:
                 equivalent=previous['frozen_equivalence']
                 if equivalent['version']!=1:raise ValueError('unknown frozen equivalence protocol')
                 old=Path(previous['project']).resolve()
-                if self.authenticate_snapshot(old)!=equivalent['snapshot_manifest_sha256']:
-                    raise ValueError('original freeze manifest changed')
                 paths=[]
                 for spelling in previous['dependencies']:
                     path=Path(spelling)
@@ -456,8 +455,16 @@ class NativeTestExecutables:
                 expected=previous['fingerprint']
                 previous_summary=previous.get('fingerprint_summary')
             if key != expected:
+                if self.frozen_equivalence:
+                    # A definite miss cannot reuse the executable. Authenticate
+                    # the original snapshot only for candidates that can hit.
+                    with self.lock:
+                        self.snapshot_auth_skipped_fingerprint_mismatches += 1
                 plan['mismatch']=self.mismatch_summary(plan['fingerprint_summary'],previous_summary)
                 raise ValueError('command or dependency content differs')
+            if self.frozen_equivalence:
+                if self.authenticate_snapshot(old)!=equivalent['snapshot_manifest_sha256']:
+                    raise ValueError('original freeze manifest changed')
             if self.digest(target,fresh=True,observe=False) != previous['executable_sha256']:
                 raise ValueError('existing executable content differs')
             self.observed[target] = previous['executable_sha256']
@@ -548,6 +555,7 @@ class NativeTestExecutables:
                     snapshot_auth_seconds=round(self.snapshot_auth_seconds,6),
                     snapshot_auth_calls=self.snapshot_auth_calls,authenticated_snapshots=len(self.snapshots),
                     snapshot_auth_bytes_hashed=self.snapshot_auth_bytes_hashed,
+                    snapshot_auth_skipped_fingerprint_mismatches=self.snapshot_auth_skipped_fingerprint_mismatches,
                     toolchain_verification_seconds=round(toolchain_seconds,6),
                     final_input_verification_seconds=round(final_input_seconds,6),
                     publication_failures=publication_failures,
