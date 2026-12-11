@@ -13157,8 +13157,7 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
                     return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
                 p[0x17c3]=(uint8_t)((random&1u)==0);
             }else if(variant>3)return stop(s,0x218548,GH_ACTOR_MOTION_UNSUPPORTED);
-            s->reaction_resource_offset=variant==0?0x1bf0:variant==1?0x1c00:
-                ((variant==2)==(p[0x17c3]==0)?0x1c10:0x1c20);
+            s->reaction_resource_offset=gh_actor_motion_transform_retreat_row(variant,p[0x17c3],4);
             s->substate67_phase=(uint8_t)(previous_mirror|(p[0x17c3]?2u:0u));
             s->substate67_stage=LAND_BIND;
         }else if(p[0x2f6]==2){
@@ -13279,9 +13278,9 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
         if(!call->active){
             const gh_object_view *resource=&entry->resource;
             const unsigned variant=p[0x2f7];
-            const size_t row=holding?0x1bc0:landing?s->reaction_resource_offset:variant==0?0x1be8:variant==1?0x1bf8:
-                ((variant==2)==(p[0x17c3]==0)?0x1c08:0x1c18);
-            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
+            const size_t row=landing?s->reaction_resource_offset:
+                gh_actor_motion_transform_retreat_row(variant,p[0x17c3],holding?6:0);
+            if(row==SIZE_MAX||!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x2181b4,GH_ACTOR_MOTION_BOUNDS);
             const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(

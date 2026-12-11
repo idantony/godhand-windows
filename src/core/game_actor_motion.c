@@ -555,10 +555,50 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
     (candidate==SIZE_MAX||span(b->resource_bytes,candidate,4));
 }
 
+size_t gh_actor_motion_transform_retreat_row(unsigned variant,int mirror,unsigned phase)
+{
+ if(variant>3)return SIZE_MAX;
+ if(phase==6)return 0x1bc0;
+ if(phase!=0&&phase!=4)return SIZE_MAX;
+ const size_t launch=variant==0?0x1be8:variant==1?0x1bf8:
+    ((variant==2)==!mirror?0x1c08:0x1c18);
+ return launch+(phase==4?8u:0u);
+}
+
+/* 21821C can start at frame two. 21865C retains the old mirror bit
+ * across the random side change for a front/back landing. Check the
+ * original row before 2A84A8 can release the previous sequence. */
+int gh_actor_motion_registered_transform_retreat(const gh_actor_motion_bindings *b,
+ size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(!b||!b->model||!b->model->root.bytes||b->model->root.size<=0x17c3)return 0;
+ const gh_actor_model *model=b->model;
+ const uint8_t *p=model->root.bytes;
+ if(half(p+0x2fe)!=0x220||half(p+0x640)!=0xff||half(p+0x2f4)!=0x1200)return 0;
+ const unsigned phase=p[0x2f6],variant=p[0x2f7],mirror=p[0x17c3]?2u:0u;
+ const size_t row=gh_actor_motion_transform_retreat_row(variant,mirror,phase);
+ if(row==SIZE_MAX||blend!=(phase==6?10u:2u)||
+    (start&&(phase||start!=0x40000000u))||
+    (flags!=mirror&&!(phase==4&&variant<2&&flags==2)))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ if(!entry||model!=&entry->initialize.model.model||!model->motion_owner||
+    model->motion_owner->b.model!=model||b->work!=entry->b.work||
+    b->resource!=entry->resource.bytes||b->resource_bytes!=entry->resource.file_extent||
+    b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+    b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
+    !gh_enemy_entry_has_registered_transform_resource(entry)||!span(b->resource_bytes,row,8)||
+    rd(b->resource+row)!=motion||rd(b->resource+row+4)!=candidate)return 0;
+ gh_motion_view clip;
+ return !gh_motion_open_mtb3(b->resource,b->resource_bytes,motion,&clip)&&
+    span(b->resource_bytes,candidate,0x18)&&!memcmp(b->resource+candidate,"SEQ\0",4);
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))
+  return 1;
  int leap=west_leap_mirror_start(b,motion,candidate,start,blend,flags);
  if(flags==2&&!start&&gh_actor_motion_registered_em0a_fall(b)){
   const uint8_t *p=b->model->root.bytes;
@@ -653,6 +693,7 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
  if(registered_square_rear_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ if(start_bits&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  /* Start zero uses157B98's ordinary root seeds, not the nonzero seek path. */
  if(start_bits&&registered_default_evade_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(b&&b->model&&b->model->root.bytes&&b->model->root.size>=0x300){

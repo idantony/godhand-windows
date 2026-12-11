@@ -92,6 +92,62 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
   TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&!memcmp(prior,a,sizeof(prior))&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
  }
  *motion=live;e->resource=resource;e->published=1;e->initialize.model.model.script=script;(void)bound;
+ /* Exercise the issued MD0 and original 217980 rows, including the old
+  * mirror retained by the randomized front/back landing. */
+ memcpy(a,base,sizeof(base));
+ static const size_t rows[2][4]={{0x1be8,0x1bf8,0x1c08,0x1c18},{0x1be8,0x1bf8,0x1c18,0x1c08}};
+ for(unsigned side=0;side<2;++side)for(unsigned variant=0;variant<4;++variant){
+  tf_put(a+0x2f4,0x1200|(variant<<24));a[0x17c3]=(uint8_t)side;
+  const size_t row=rows[side][variant];
+  for(unsigned seek=0;seek<2;++seek)
+   TM_CHECK(gh_actor_motion_registered_transform_retreat(&motion->b,word(resource.bytes+row),
+     word(resource.bytes+row+4),seek?0x40000000:0,2,side*2));
+  a[0x2f6]=4;
+  TM_CHECK(gh_actor_motion_registered_transform_retreat(&motion->b,word(resource.bytes+row+8),
+    word(resource.bytes+row+12),0,2,side*2));
+  if(!side)TM_CHECK(gh_actor_motion_registered_transform_retreat(&motion->b,
+    word(resource.bytes+row+8),word(resource.bytes+row+12),0,2,2)==(variant<2));
+  a[0x2f6]=6;
+  TM_CHECK(gh_actor_motion_registered_transform_retreat(&motion->b,word(resource.bytes+0x1bc0),
+    word(resource.bytes+0x1bc4),0,10,side*2));
+ }
+ const size_t launch=word(resource.bytes+0x1bf8),seq=word(resource.bytes+0x1bfc);
+ for(unsigned bad=0;bad<12;++bad){
+  memcpy(a,base,sizeof(base));tf_put(a+0x2f4,0x01001200);a[0x17c3]=1;
+  gh_actor_motion_bindings next=motion->b;gh_actor_motion_call denied={0};
+  if(bad==0)e->resource.source.generation++;
+  if(bad==1)next.borrowed_resource_handle=1;
+  if(bad==2)next.resource_bytes--;
+  if(bad==3)a[0x2f5]=0;
+  if(bad==4)a[0x2f6]=4;
+  if(bad==5)a[0x2f7]=4;
+  if(bad==6)tf_put(a+0x564,0x221);
+  TM_CHECK(gh_actor_motion_call_open_parameters_002a8578(&denied,motion,&next,
+   launch+(bad==7),seq+(bad==8),bad==9?0x3f800000:0x40000000,bad==10?3:2,bad==11?0:2)==
+   GH_ACTOR_MOTION_UNSUPPORTED&&denied.frontier==0x157568&&!denied.active&&
+   !memcmp(&live,motion,sizeof(live)));
+  e->resource=resource;
+ }
+ memcpy(a,base,sizeof(base));tf_put(a+0x2f4,0x01001200);a[0x17c3]=1;
+ motion->b.sound=NULL;
+ move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x217980,.substate67_stage=211,.substate67_phase=2,
+  .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+ const gh_game_mt launch_mt=e->b.init->random;
+ for(unsigned retry=0;retry<2;++retry)
+  TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+   move.frontier==0x2cba48&&move.substate67_stage==212&&motion->original_call.complete&&
+   motion->original_call.release_previous&&motion->motion.offset==launch&&motion->sequence_offset==seq&&
+   motion->flags==2&&word(a+0x430)==0x40000000&&motion->blend_frames==2&&
+   !memcmp(&launch_mt,&e->b.init->random,sizeof(launch_mt)));
+ motion->b.sound=live.b.sound;
+ a[0x2f6]=4;a[0x17c3]=0;
+ gh_actor_motion_call land={0};
+ TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&land,motion,&motion->b,
+   word(resource.bytes+0x1c00),word(resource.bytes+0x1c04),0,2,2,0)&&
+   !gh_actor_motion_call_step_002a8578(&land)&&!motion->original_call.release_previous&&
+   motion->flags==2&&!word(a+0x430));
+ a[0x2f6]=6;
+ puts("PASS own220 retreat four directions both sides, frame-two launch, sound retry, retained mirror landing, twelve refusals");
  /* Selector12 calls262AA8 with holding C0, never the idle C1 certificate.
   * Stop at the genuine chooser capability boundary after that decision. */
  gh_actor_motion_call holding={0};
