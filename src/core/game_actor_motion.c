@@ -660,6 +660,9 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))
   return 1;
  const uint8_t *root=b->model->root.bytes;
+ if(flags==2&&!start&&blend==1&&root&&b->model->root.size>0x17c3&&
+    root[0x17c3]&&rd(root+0x2f4)==0x6f00&&
+    registered_transform_row(b,0x1d60,motion,candidate))return 1;
  /* 21F5A4 forwards the current mirror for both 21A538 melee clips.
   * Only the near row has a second sequence for the highest rank. */
  if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&
