@@ -506,7 +506,7 @@ static int r102_stamp2_punch(const gh_enemy_actor *enemy, const uint8_t *actor, 
 /* Retained PL00 contact on the registered own-resource MD2 receiver.
  * Authenticate the resource owner, not a state-only extension of a room list.
  * Power comes from the published Take, never the player's later skill. */
-static int registered_md2_player_contact(const gh_enemy_actor *enemy,
+static int registered_md2_player_ledger(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
     if(!enemy||!body||!player||!player->bytes||player->size<0x15f8||
@@ -526,8 +526,23 @@ static int registered_md2_player_contact(const gh_enemy_actor *enemy,
        player->original_vtable214!=0x41d220||word(player->bytes+0x214)!=0x41d220||
        half(player->bytes+0x2fe)!=0x100||word(player->bytes+0x5fc)||
        word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
+    return 1;
+}
+
+static int registered_md2_player_contact(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    if(!registered_md2_player_ledger(enemy,body,player))return 0;
     const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
     return (effect==0x12&&power==12&&program==10)||(effect==7&&power==3&&program==100);
+}
+
+static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    if(!registered_md2_player_ledger(enemy,body,player)||half(body->bytes+0x46)!=7)return 0;
+    const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
+    return ((power==3||power==4)&&program==100)||(power==6&&program==10);
 }
 
 /* The older lethal pose arm retains its original placement qualification.
@@ -543,7 +558,7 @@ static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
 static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
-    if(!registered_md2_player_contact(enemy,body,player))return 0;
+    if(!registered_md2_player_contact(enemy,body,player)&&!registered_md2_combo_contact(enemy,body,player))return 0;
     const uint8_t *p=enemy->entry.object.view.bytes;
     const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c);
     return (half(p+0x3ac)&~0x8000u)==0x900&&word(p+0x17b4)==power*2&&
@@ -2946,10 +2961,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
 
     /* 20A4CC tests SEQ100 independently of the original optional8000 bit.
      * Use the same own-MD2/retained PL00 Take for the complete reaction tail. */
-    const int md2_amplified=rank==1&&registered_md2_player_contact(enemy,body,player)&&
-        (half(p+0x3ac)&~0x8000u)==0x900&&word(p+0x16d0)==0x04200002u&&
+    /* Give07 reaches 20A574 directly. 20A578 clears bit 800000 after
+     * doubling, while the 100 bit survives. Keep unrelated flags closed. */
+    const int md2_amplified=rank==1&&
+        (half(p+0x3ac)&~0x8000u)==0x900&&
         word(p+0x16d4)==0x08000400u&&!p[0x2f4]&&p[0x2f6]==1&&!p[0x2f7]&&
-        ((effect==0x12&&p[0x2f5]==0x15)||(effect==7&&p[0x2f5]==0x4b));
+        ((effect==0x12&&p[0x2f5]==0x15&&word(p+0x16d0)==0x04200002u&&
+          registered_md2_player_contact(enemy,body,player))||
+         (effect==7&&p[0x2f5]==0x4b&&(word(p+0x16d0)&~0x800100u)==0x04200002u&&
+          registered_md2_combo_contact(enemy,body,player)));
 
     if (call->phase == 0) {
         const float drain = number(p + 0x770), cooldown = number(p + 0x54c);
