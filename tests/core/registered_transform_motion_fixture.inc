@@ -230,6 +230,7 @@ static void transform_timer_effect_component(gh_enemy_entry *e,const gh_enemy_ac
 
 #include "registered_transform_idle_fixture.inc"
 #include "registered_transform_attack_fixture.inc"
+#include "registered_transform_take7_fixture.inc"
 
 typedef struct {const gh_enemy_entry *entry;unsigned attempts;const gh_motion_sound_request *pending;int16_t program;} transform_end_probe;
 static gh_actor_motion_status transform_end_refuse(void *opaque,const gh_motion_sound_request *r,
@@ -601,6 +602,7 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
    !memcmp(saved,a,sizeof(saved))&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
   transform_timer_effect_component(e,b,&finish,&init.motion.motion,&effect);
   transform_attack_component(e,&init.motion.motion,&finish,b,&effect);
+  transform_heat_take_component(e,&finish,b);
   transform_reaction_component(call,&init.motion.motion,&finish,b);
   gh_effect_create_forget_on_owner_destroy(fx);
   TM_CHECK(!gh_enemy_hitareas_abort_prefix(&finish.hitareas)&&!gh_enemy_timers_release_native(&finish.timers));
