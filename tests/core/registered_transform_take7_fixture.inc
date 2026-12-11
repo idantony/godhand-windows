@@ -230,6 +230,7 @@ static void transform_exhaustion_take_component(gh_enemy_entry *e,gh_enemy_devil
 static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
  const gh_enemy_actor_bindings *b)
 {
+ const uint32_t original_room=e->b.work->room;e->b.work->room=0x102;
  gh_game_init_state *init=e->b.init,*saved_init=malloc(sizeof(*init));TM_CHECK(saved_init);*saved_init=*init;
  uint8_t *a=e->object.view.bytes,saved[GH_EM202_BYTES];memcpy(saved,a,sizeof(saved));
  const gh_object_view resource=e->resource;const gh_core_save_view old_save=e->b.save;
@@ -330,5 +331,5 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
  }
  TM_CHECK(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&give,&pc));
  TM_CHECK(!gh_hitarea_forget_actor_native(init,&player.view));
- memcpy(a,saved,sizeof(saved));memcpy(body->bytes,body_saved,body->size);e->resource=resource;e->b.save=old_save;*init=*saved_init;free(saved_init);
+ memcpy(a,saved,sizeof(saved));memcpy(body->bytes,body_saved,body->size);e->resource=resource;e->b.save=old_save;*init=*saved_init;free(saved_init);e->b.work->room=original_room;
 }

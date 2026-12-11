@@ -2283,7 +2283,8 @@ static int registered_transform_contact(const gh_enemy_entry *entry,
 static int registered_transform_triangle(const gh_enemy_entry *entry,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
-    return registered_transform_contact(entry,body,player)&&!entry->b.init->heat[0x10]&&
+    return entry->b.work&&entry->b.work->room!=0x100&&
+        registered_transform_contact(entry,body,player)&&!entry->b.init->heat[0x10]&&
         half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==10;
 }
 
@@ -2510,7 +2511,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
 static int registered_transform_punch(const gh_enemy_entry *entry,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
-    if(half(body->bytes+0x46)!=7||!registered_transform_contact(entry,body,player))return 0;
+    if(!registered_transform_contact(entry,body,player)||half(body->bytes+0x46)!=7)return 0;
     const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
     /* 3BC7D0 and the two 10A408 sides for skills 0, 4, 10 and 13. */
     if(!((power==6&&program==10)||((power==3||power==4)&&program==100)))return 0;
@@ -4492,7 +4493,7 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
     const uint8_t *thresholds,uint32_t *frontier)
 {
     uint8_t *p=entry->object.view.bytes;
-    if(call->effect==0x12&&entry->transform_owner&&
+    if(call->effect==0x12&&entry->transform_owner&&entry->b.work&&entry->b.work->room!=0x100&&
        !registered_transform_triangle(entry,&hitareas->units[0],player))return stop(frontier,0x208be0);
     const int transform_punch=call->effect==7&&registered_transform_punch(entry,&hitareas->units[0],player);
     if(call->effect==7&&!transform_punch)return stop(frontier,0x208be0);
