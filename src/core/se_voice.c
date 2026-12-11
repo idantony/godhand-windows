@@ -1358,19 +1358,22 @@ static int ema2_home_cue_profile(const struct voice *v,int16_t bank,int16_t prog
     w(sample)==(recovery?0x27a0u:0)&&w(sample+4)==11025&&w(sample+8)==0x5fcb80ffu&&!w(sample+12);
 }
 
-/* Original 288C10 requests bank 1/program 5F; native R100 resolves bank 10.
- * Preserve the authored death sample, envelope and attached spatial mix. */
+/* 288C10 and the 28722C poison death both request EMA2 program 5F.
+ * The object bank is allocated at load. Match the authored row and sample
+ * after resolution, keeping the distinct actor states at the two call sites. */
 static int ema2_death_cue_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
  const gh_actor_model *model=v->model;
  if(!v->source_owner||bank<1||program!=0x5f||v->requested_bank!=bank||
     v->requested_program!=program||v->part_index!=-1||!model||!model->work||
-    model->work->room!=0x100||!model->root.bytes||model->root.size<0x642||
+    !model->root.bytes||model->root.size<0x642||
     model->root.original_vtable214!=0x448ca0)return 0;
  const uint8_t *actor=model->root.bytes;
+ const int ordinary=model->work->room==0x100&&w(actor+0x2f4)==0x0102;
+ const int poisoned=model->work->room==0x102&&h(actor+0x640)==17&&w(actor+0x2f4)==0x00020500;
  if(h(actor+0x2fe)!=0x2a2||w(actor+0x564)!=0x2a2||h(actor+0x54a)||
-    h(actor+0x2f4)!=0x0102||actor[0x2f6]||actor[0x2f7])return 0;
+    (!ordinary&&!poisoned))return 0;
  const uint32_t row[]={0x005f0000u|(uint16_t)bank,0x022d0004,0x250,0x00200000,
     0x00780078,0x005a0040,0,0x00030000,5,0x401,0xffff,0};
  for(unsigned i=0;i<12;i++)if(w(p+4*i)!=row[i])return 0;

@@ -654,6 +654,51 @@ static void check_r200_stamp2_attack(gh_audio_registry *registry,gh_disc *disc,
     }
 }
 
+static void check_ema2_poison_death(gh_audio_registry *registry,gh_disc *disc,
+    gh_sound_control *control,const void *elf,size_t elf_bytes)
+{
+    size_t size;
+    uint8_t *ses=read_asset(disc,"se/ema2.ses",&size);
+    gh_audio_token token;
+    CHECK(!gh_audio_commit_se_with_external_index(registry,11,ses,size,disc,&token)&&
+          gh_audio_token_complete(registry,token));
+    free(ses);
+    const unsigned before=transport.count;
+    for(unsigned test=0;test<6;++test){
+        gh_boot_work work={.room=test==1?0x100:0x102};
+        uint8_t raw[0x1980]={0};
+        memcpy(raw+0x2f4,&(uint32_t){test==2?0x00010500u:0x00020500u},4);
+        memcpy(raw+0x2fe,&(uint16_t){0x2a2},2);
+        memcpy(raw+0x564,&(uint32_t){test==3?0x2a3:0x2a2},4);
+        raw[0x640]=test==4?16:17;raw[0x54a]=test==0;
+        memcpy(raw+0xb0,&(float[]){3,0,0,1},16);
+        memcpy(raw+0x5a8,&(float){1.0f},4);
+        gh_actor_model model={.bound=1,.parts_ready=1,.work=&work,
+            .root={.bytes=raw,.size=sizeof(raw),.alias_f0=raw+0xb0,.original_vtable214=0x448ca0}};
+        model.native_identity=&model;
+        gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
+        uint32_t handle=0;
+        unsigned variant=0;
+        gh_voice_status status=gh_se_voice_request_attached(voices,&model,&handle,&model,-1,11,0x5f,0,0,
+            attached_sequence_probe,NULL,fixed_local_variant,&variant,&handle);
+        if(test<5)CHECK(status==GH_VOICE_UNSUPPORTED&&!handle&&transport.count==before);
+        else{
+            CHECK(!status&&handle);
+            gh_se_voice_info cue=voice_info(voices,handle);
+            CHECK(cue.pending&&cue.bank==11&&cue.program==0x5f&&cue.sample_slot==4&&
+                  cue.rate==11025&&cue.adsr1==0x80ff&&cue.adsr2==0x5fcb&&cue.attached_model==&model);
+            CHECK(!gh_sound_control_flush_se_002ca5d8(control,voices));
+            cue=voice_info(voices,handle);
+            CHECK(!cue.pending&&cue.native_voice&&transport.count==before+1);
+            const recorded_voice *voice=transport.voices+cue.native_voice-1;
+            CHECK(voice->channels==1&&voice->frames&&!voice->loop_frames);
+        }
+        gh_se_voice_destroy(voices);
+        CHECK(!model.sound_borrowers);
+    }
+    puts("PASS R102 EMA2 poison death 28722C bank11 program5F actual PCM and five refusals");
+}
+
 static gh_voice_status surface_probe(void *context,const float position[4],int update,
     gh_se_attached_environment *environment,uint32_t *frontier)
 {
@@ -1216,6 +1261,7 @@ int main(int argc,char **argv)
     check_r200_jmp3_unlock(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_attack(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_reaction_group(registry,disc,&control,elf,elf_bytes);
+    check_ema2_poison_death(registry,disc,&control,elf,elf_bytes);
     ses=read_asset(disc,"se/r105.ses",&ses_bytes);
     CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
         gh_audio_token_complete(registry,token));
