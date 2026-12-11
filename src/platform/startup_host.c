@@ -271,6 +271,10 @@ struct gh_startup_host {
     gh_reset_field_clock soft_reset_clock;
     unsigned warm_root_stage;
 #ifdef GH_NATIVE_STARTUP_QA
+    struct {
+        int enabled;LARGE_INTEGER frequency;unsigned used;uint64_t dropped,clock_errors;
+        struct {uint32_t address;uint64_t calls,completed;LONGLONG elapsed,maximum;} rows[128];
+    } qa_scene_timing;
     gh_qa_title_audio_checkpoint qa_title_audio_hold;
     gh_qa_sound_exit_tape qa_sound_exit_tape;
 #endif
@@ -1394,7 +1398,19 @@ static gh_game_event_status event_player_clear(void *context,uint32_t*frontier)
         .pools=s.pools,.room_objects=s.room_objects,.player_abort=&abort,.context=h};
     return gh_game_services_event_player_clear(h->services,&b,frontier);
 }
+#ifdef GH_NATIVE_STARTUP_QA
+/* CPU probe alone calls this internal QA entry. No environment setting can
+ * enable it in the ordinary or device executables. Original profile clocks
+ * and all scheduler/game timing remain untouched. */
+void gh_startup_host_qa_enable_cpu_scene_timing(gh_startup_host *h)
+{
+    if(h&&QueryPerformanceFrequency(&h->qa_scene_timing.frequency)&&
+       h->qa_scene_timing.frequency.QuadPart>0)h->qa_scene_timing.enabled=1;
+}
+static gh_scene_step_status scene_consumer_body(void *context,uint32_t address,uint32_t argument,uint32_t *frontier)
+#else
 static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32_t argument,uint32_t *frontier)
+#endif
 {
     gh_startup_host *h=context;gh_game_services_scene_view s;(void)argument;
     if(gh_game_services_get_scene_view(h->services,&s))return GH_SCENE_STEP_ARGUMENT;
@@ -1647,6 +1663,51 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
     if(aux&&frontier)*frontier=h->scene_aux.frontier?h->scene_aux.frontier:address;
     return aux?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
 }
+#ifdef GH_NATIVE_STARTUP_QA
+static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32_t argument,uint32_t *frontier)
+{
+    gh_startup_host *h=context;
+    if(!h->qa_scene_timing.enabled)return scene_consumer_body(context,address,argument,frontier);
+    unsigned row=0;
+    while(row<h->qa_scene_timing.used&&h->qa_scene_timing.rows[row].address!=address)++row;
+    if(row==h->qa_scene_timing.used){
+        if(row==128){++h->qa_scene_timing.dropped;return scene_consumer_body(context,address,argument,frontier);}
+        h->qa_scene_timing.rows[row].address=address;++h->qa_scene_timing.used;
+    }
+    ++h->qa_scene_timing.rows[row].calls;
+    LARGE_INTEGER start,end;
+    const int measured=QueryPerformanceCounter(&start);
+    const gh_scene_step_status result=scene_consumer_body(context,address,argument,frontier);
+    ++h->qa_scene_timing.rows[row].completed;
+    if(measured&&QueryPerformanceCounter(&end)&&end.QuadPart>=start.QuadPart){
+        const LONGLONG elapsed=end.QuadPart-start.QuadPart;
+        h->qa_scene_timing.rows[row].elapsed+=elapsed;
+        if(elapsed>h->qa_scene_timing.rows[row].maximum)h->qa_scene_timing.rows[row].maximum=elapsed;
+    }else ++h->qa_scene_timing.clock_errors;
+    return result;
+}
+static void qa_report_cpu_scene_timing(gh_startup_host *h)
+{
+    if(!h->qa_scene_timing.enabled)return;
+    unsigned char reported[128]={0};
+    fprintf(stderr,"QA_CPU_SCENE_TIMING_SUMMARY {\"schema\":1,\"addresses\":%u,\"reported_limit\":16,"
+        "\"dropped_calls\":%llu,\"clock_errors\":%llu,\"qpc_frequency\":%lld,"
+        "\"measurement\":\"inclusive wall time for returned scene callbacks; includes scheduling and QPC overhead; pending calls untimed\"}\n",
+        h->qa_scene_timing.used,(unsigned long long)h->qa_scene_timing.dropped,
+        (unsigned long long)h->qa_scene_timing.clock_errors,(long long)h->qa_scene_timing.frequency.QuadPart);
+    for(unsigned rank=0;rank<16&&rank<h->qa_scene_timing.used;++rank){
+        unsigned best=128;
+        for(unsigned i=0;i<h->qa_scene_timing.used;++i)
+            if(!reported[i]&&(best==128||h->qa_scene_timing.rows[i].elapsed>h->qa_scene_timing.rows[best].elapsed))best=i;
+        reported[best]=1;
+        fprintf(stderr,"QA_CPU_SCENE_TIMING {\"rank\":%u,\"address\":\"%08X\",\"calls\":%llu,\"completed\":%llu,"
+            "\"seconds\":%.9f,\"max_seconds\":%.9f}\n",rank+1,h->qa_scene_timing.rows[best].address,
+            (unsigned long long)h->qa_scene_timing.rows[best].calls,(unsigned long long)h->qa_scene_timing.rows[best].completed,
+            (double)h->qa_scene_timing.rows[best].elapsed/(double)h->qa_scene_timing.frequency.QuadPart,
+            (double)h->qa_scene_timing.rows[best].maximum/(double)h->qa_scene_timing.frequency.QuadPart);
+    }
+}
+#endif
 static int on_owner(const gh_startup_host *h)
 {return GetCurrentThreadId()==h->owner_thread && IsThreadAFiber() && GetCurrentFiber()==h->owner_fiber;}
 static int failure(gh_startup_host *h,gh_host_error error,int detail)
@@ -4095,6 +4156,7 @@ gh_host_error gh_startup_host_destroy(gh_startup_host *h)
     if(!h)return GH_HOST_ARGUMENT;
     if(!on_owner(h))return GH_HOST_THREADS;
 #ifdef GH_NATIVE_STARTUP_QA
+    qa_report_cpu_scene_timing(h);
     int qa_tape_ok=1;
     if(!h->qa_sound_exit_tape.initialized)
         qa_tape_ok=gh_qa_sound_exit_load(&h->qa_sound_exit_tape,getenv("GODHAND_QA_SOUND_EXIT_TAPE"));

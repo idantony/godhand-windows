@@ -26,6 +26,10 @@
 #include <thread>
 #include <vector>
 
+#ifdef GH_NATIVE_STARTUP_QA
+extern "C" void gh_startup_host_qa_enable_cpu_scene_timing(gh_startup_host *host);
+#endif
+
 static int fail(const char *operation)
 {
     std::fprintf(stderr,"CPU replay failed during %s\n",operation);
@@ -639,6 +643,9 @@ int main(int argc,char **argv)
     gh_startup_host *host=nullptr;
     if(gh_startup_host_create_with_profile(argv[1],argv[3],1,0,64*1024*1024,&host)!=GH_HOST_OK)
         return fail("native startup creation");
+#ifdef GH_NATIVE_STARTUP_QA
+    gh_startup_host_qa_enable_cpu_scene_timing(host);
+#endif
     if(jump_r105&&gh_startup_host_qa_enable_r105_exit_fixture(host)!=GH_HOST_OK){
         gh_startup_host_destroy(host);
         return fail("controlled R105 exit setup");
