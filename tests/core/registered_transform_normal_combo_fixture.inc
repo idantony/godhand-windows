@@ -131,6 +131,42 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
   }
   motion->b.sound=old_sound;motion->b.sound_context=old_context;
  }
+ /* A second contact during the same 69 reaction has a separate timer
+  * branch. Use the original collision record even after a skill change. */
+ float saved_xyz[3];memcpy(saved_xyz,e->object.view.alias_f0,12);
+ for(unsigned selector=0;selector<4;++selector)for(unsigned test=0;test<7;++test){
+  memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);memset(save,0,sizeof(save));
+  tf_put(a+0x548,0x014a014a);tf_put(a+0x54c,0);tf_put(a+0x770,0);tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);
+  tf_put(a+0x16d0,0x04202502);tf_put(a+0x16d4,0x08100000);tf_put(a+0x2f4,test==6?0x00016900:0x01016900);
+  memset(a+0x3ac,0,2);memset(a+0x17ca,0,2);a[0x17bc]=(uint8_t)selector;a[0x17ba]=0;a[0x17bd]=1;
+  tf_put(a+0x104,0);tf_put(a+0x760,test==3?0x3fc90fdb:0x3f000000);
+  tf_put(a+0x173c,test==2?0x3f800000:test==1?0:test==5?0x7fc00000:0xbf000000);
+  memcpy(e->object.view.alias_f0,(float[]){0,0,0},12);
+  memcpy(player.view.alias_f0,(float[]){0,0,test==4?-1:1},12);
+  tf_put(player_bytes+0x5fc,0);tf_put(player_bytes+0x5e8,4);
+  init->heat[0x10]=0;tf_put(init->heat+4,0);tf_put(init->heat+12,0x42f00000);
+  gh_game_mt_seed_0030f2b0(&init->random,3);gh_game_mt expected=init->random;
+  uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
+  gh_enemy202_hit_call call={0};const gh_actor_motion_bindings previous=motion->b;motion->b.sound=NULL;
+  gh_actor_motion_status status=gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc);
+  if(test>=3){
+   TM_CHECK(status&&!call.phase&&!memcmp(before,a,sizeof(before))&&!word(init->heat+4));
+  }else if(test==2){
+   uint32_t draw;
+   if(selector==1)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   TM_CHECK(status&&pc==0x2cba48&&call.phase==15&&call.counter.phase==1&&
+      word(a+0x173c)==0x3f800000&&word(a+0x2f4)==0x01006900&&!memcmp(&expected,&init->random,sizeof(expected)));
+   motion->b.sound=transform_normal_counter_cue;motion->b.sound_context=e;
+   TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&
+    !gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
+    !call.reacted&&call.phase==5&&a[0x17bf]==draw%3&&word(a+0x173c)==0x3f800000);
+  }else{
+   TM_CHECK(!status&&call.phase==5&&call.reacted&&word(a+0x2f4)==0x6f00&&word(a+0x17b4)==base_power);
+  }
+  TM_CHECK(death_half(a+0x54a)==330&&!memcmp(&expected,&init->random,sizeof(expected)));
+  motion->b=previous;
+ }
+ memcpy(e->object.view.alias_f0,saved_xyz,12);
  TM_CHECK(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&give,&pc));
  TM_CHECK(!gh_hitarea_forget_actor_native(init,&player.view));
  memcpy(a,saved,sizeof(saved));memcpy(body->bytes,body_saved,body->size);e->resource=resource;e->b.save=old_save;*init=*saved_init;free(saved_init);

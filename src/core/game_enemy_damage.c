@@ -2552,6 +2552,7 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
     const gh_title_player_view *player,unsigned rank,uint32_t *frontier)
 {
     uint8_t *p=entry->object.view.bytes;
+    const int recovering=word(p+0x2f4)==0x01016900u&&(word(p+0x16d0)&0x2000u);
     if(!rank||rank>5)return stop(frontier,0x20a7e0);
     if(!call->phase){
         const float cooldown=number(p+0x54c),drain=number(p+0x770);
@@ -2563,14 +2564,28 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
         if(word(p+0x16d0)&0x40000u)flags|=0x100u;
         /* 4322C0[7-1] reaches 20D50C. Only selector 3 can proceed
          * beyond that test for an ordinary, unamplified punch. */
-        if(!entry->b.init->heat[0x10]&&((word(p+0x16d4)&0x40000u)||
+        if(recovering){
+            /* 20B05C compares the current source direction as well as the
+             * stored facing angle. Validate both before publishing damage. */
+            float from[3],to[3],angle;
+            const float face=number(p+0x760);
+            if(rank!=1||entry->b.init->heat[0x10]||(flags&0x100u)||
+               (word(p+0x16d4)&0x42000u)||!entry->object.view.alias_f0||!player->alias_f0||
+               !isfinite(face)||!isfinite(number(p+0x173c))||face>=1.5707964f)
+                return stop(frontier,0x20b140);
+            memcpy(from,entry->object.view.alias_f0,sizeof(from));
+            memcpy(to,player->alias_f0,sizeof(to));
+            if(gh_player_target_angle_002da038(entry->b.boot_elf,entry->b.boot_elf_bytes,
+                 from,to,number(p+0x104),3.1415927f,&angle,frontier))return stop(frontier,0x2da038);
+            if(!isfinite(angle)||fabsf(angle)>1.5707964f)return stop(frontier,0x20b394);
+        }else if(!entry->b.init->heat[0x10]&&((word(p+0x16d4)&0x40000u)||
            (!(flags&0x100u)&&(p[0x17ba]==3||rank!=1))))
             return guarded_damage_stop(frontier,0x20d398,"transform_punch.counter",
                 __func__,__LINE__,call,entry,body,player,player,rank);
         /* Standing nonlethal Take only; retain the original airborne, armor,
          * special-status and forced-counter boundaries before damage. */
         if(drain>0||block>0||armor>0||
-           (flags&0x2cu)||(word(p+0x16d0)&0x80e020u)||
+           (flags&0x2cu)||(word(p+0x16d0)&(recovering?0x80c020u:0x80e020u))||
            (word(p+0x16d4)&0x04080040u)||
            (p[0x2f4]&&word(p+0x2f4)!=0x00010001u&&word(p+0x2f4)!=0x00010101u))
             return stop(frontier,0x20a394);
@@ -2610,6 +2625,24 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
             uint32_t points=word(p+0x16e8);
             if((int32_t)word(p+0x16ec)<=0){points+=word(p+0x17b4)<10?5u:20u;put(p+0x16e8,points);}
             if((int32_t)points>200){put(p+0x16ec,rank>=3?300u:150u);put(p+0x16e8,0);put(p+0x16dc,0);}
+        }
+        /* At 20B138 an expired timer goes straight to 20B1E8. No CAC8
+         * draw, no wall probe and no timer restart on the deflect arm. */
+        if(recovering){
+            const int restart=number(p+0x173c)>0;
+            if(restart&&p[0x17bc]==1){
+                uint32_t draw;
+                if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31cfe0);
+            }
+            restore_counter_hp(p);
+            if(!restart){
+                put(p+0x2f4,0x6f00u);
+                call->reacted=1;
+                call->phase=5;
+                return GH_ACTOR_MOTION_OK;
+            }
+            call->phase=15;
+            return finish_transform_d140_counter(call,entry,rank,frontier);
         }
         /* CAC8 selector1 draws even when Heat, SEQ100 or the Give7 kind
          * subsequently rejects it. A paused wall probe cannot redraw. */
