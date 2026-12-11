@@ -40,7 +40,47 @@ static int box_visible_double(const gh_scene_mesh_object*o,const gh_game_pl_came
  }
  return !common;
 }
-int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t bytes,r020_bytes;uint8_t*raw=load(d,"st1/r100.dat",&bytes),*r020=load(d,"st0/r020.dat",&r020_bytes);size_t elf_bytes=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(elf_bytes);C(elf&&!gh_disc_read_boot_elf(d,0,elf,elf_bytes));gh_disc_close(d);
+/* Exercise typed lookup identity independently of room construction. Both
+ * Move and Trans use this same helper; no numeric/gameplay work is skipped. */
+gh_object_step_status gh_object_static_lookup(gh_game_object_step *,const gh_room_pools *,uint32_t,gh_scene_mesh_object **,size_t *,uint32_t *,uint32_t);
+static void lookup_identity_regression(void){
+ gh_scene_meshes meshes={0};gh_scene_mesh_object remaining[2]={0},foreign={0};uint8_t storage[3];
+ gh_room_object_binding bindings[3]={0};
+ gh_room_pools pools={.initialized=1,.objects=bindings,.object_slots=3,.object_capacity=3};
+ meshes.pools=&pools;meshes.count=3;meshes.remaining_objects=remaining;
+ gh_game_object_step state={.static_bound=1,.globals_loaded=1};state.static_objects.meshes=&meshes;
+ for(size_t i=0;i<3;i++){
+  gh_scene_mesh_object *o=i?remaining+i-1:&meshes.first;
+  o->allocation.pointer=storage+i;o->constructor_complete=1;
+  bindings[i]=(gh_room_object_binding){o,&meshes,GH_ROOM_OBJECT_SCROLL_MESH,(uint32_t)i+1};
+ }
+ gh_scene_mesh_object*out=NULL;size_t index=99;uint32_t pc=0;
+ for(uint32_t handle=1;handle<=3;handle++){
+  C(!gh_object_static_lookup(&state,&pools,handle,&out,&index,&pc,0x30f138));
+  C(out==bindings[handle-1].object&&index==handle-1);
+ }
+ void *identity=bindings[1].object;
+ const void *bad[]={&foreign,(uint8_t*)remaining+1,remaining+2};
+ for(unsigned i=0;i<sizeof(bad)/sizeof(*bad);i++){
+  bindings[1].object=(void*)bad[i];
+  C(gh_object_static_lookup(&state,&pools,2,&out,&index,&pc,0x30f138)==GH_OBJSTEP_UNSUPPORTED&&pc==0x30f138);
+ }
+ bindings[1].object=identity;
+ remaining[0].constructor_complete=0;
+ C(gh_object_static_lookup(&state,&pools,2,&out,&index,&pc,0x30f138)==GH_OBJSTEP_UNSUPPORTED&&pc==0x3187d8);
+ remaining[0].constructor_complete=1;remaining[0].allocation.pointer=NULL;
+ C(gh_object_static_lookup(&state,&pools,2,&out,&index,&pc,0x30f69c)==GH_OBJSTEP_UNSUPPORTED&&pc==0x30f69c);
+ remaining[0].allocation.pointer=storage+1;meshes.count=1;
+ C(gh_object_static_lookup(&state,&pools,2,&out,&index,&pc,0x30f138)==GH_OBJSTEP_UNSUPPORTED&&pc==0x30f138);
+ meshes.count=3;meshes.remaining_objects=NULL;
+ C(gh_object_static_lookup(&state,&pools,2,&out,&index,&pc,0x30f138)==GH_OBJSTEP_UNSUPPORTED&&pc==0x30f138);
+ meshes.remaining_objects=remaining;bindings[1].owner=&foreign;
+ C(gh_object_static_lookup(&state,&pools,2,&out,&index,&pc,0x30f138)==GH_OBJSTEP_UNSUPPORTED&&pc==0x30f138);
+ bindings[1].owner=&meshes;bindings[1].kind=GH_ROOM_OBJECT_SCROLL_MESH+1;
+ C(gh_object_static_lookup(&state,&pools,2,&out,&index,&pc,0x30f138)==GH_OBJSTEP_UNSUPPORTED&&pc==0x30f138);
+ C(gh_object_static_lookup(&state,&pools,4,&out,&index,&pc,0x30f138)==GH_OBJSTEP_UNSUPPORTED&&pc==0x30f138);
+}
+int main(int argc,char**argv){lookup_identity_regression();C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t bytes,r020_bytes;uint8_t*raw=load(d,"st1/r100.dat",&bytes),*r020=load(d,"st0/r020.dat",&r020_bytes);size_t elf_bytes=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(elf_bytes);C(elf&&!gh_disc_read_boot_elf(d,0,elf,elf_bytes));gh_disc_close(d);
  gh_bundle room,room20;C(!gh_bundle_open(raw,bytes,&room)&&!gh_bundle_open(r020,r020_bytes,&room20));gh_heap*heap;gh_room_pools pools={0};C(!gh_heap_create(64*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
  gh_stage_textures*textures;C(!gh_stage_textures_create(&textures));gh_game_world_light*light=calloc(1,sizeof(*light));C(light&&!gh_game_world_light_construct_002d6d80(light)&&!gh_game_world_light_initialize_with_heap_002d6f40(light,&room,heap));
  gh_game_init_state init;gh_game_init_state_initialize(&init);gh_game_object_step state={0};C(!gh_game_object_step_construct_002c53a8(&state,&init));
@@ -51,6 +91,11 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
   * configuration. This does not claim R100's positive SCA initialization. */
  gh_scene_at_manager at={0};C(!gh_scene_at_initialize_002c0f90(&at,&room20));gh_title_player_view player={0};uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};
  queue_fixture queue={0};gh_object_static_bindings bindings={&meshes,&at,&camera,&player,textures,light,&projection,emit,&queue};C(!gh_game_object_step_bind_static(&state,&bindings,elf,elf_bytes)&&state.globals_loaded&&state.depth_shift==0&&state.moved_objects_5caffc==0);
+ for(size_t i=0;i<meshes.count;i++){
+  const gh_scene_mesh_object *expected;gh_scene_mesh_object *found=NULL;size_t index=SIZE_MAX;
+  C(!gh_scene_meshes_object_at(&meshes,i,&expected));
+  C(!gh_object_static_lookup(&state,&pools,expected->handle,&found,&index,&f,0x30f138)&&found==expected&&index==i);
+ }
  clock_fixture clock={0};C(gh_game_move_objects_0030f090(&state,&pools,&work,timer,&clock,&f)==GH_OBJSTEP_UNSUPPORTED&&f==0x2db6b0&&clock.calls==1&&state.moved_objects_5caffc==1);
  C(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player));player.initial_memory=GH_TITLE_MEMORY_ZERO_REFERENCE;
  C(!fesetround(FE_DOWNWARD)&&!gh_game_move_objects_0030f090(&state,&pools,&work,timer,&clock,&f)&&fegetround()==FE_DOWNWARD&&clock.calls==2&&state.moved_objects_5caffc==156&&state.profile_752cf8==UINT32_C(0xffffffd8));C(!fesetround(FE_TONEAREST));

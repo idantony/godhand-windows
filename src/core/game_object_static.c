@@ -47,9 +47,24 @@ gh_object_step_status gh_object_static_lookup(gh_game_object_step*s,const gh_roo
  if(!s||!s->static_bound||!s->globals_loaded||!s->static_objects.meshes||s->static_objects.meshes->pools!=pools)return stop(f,pc,GH_OBJSTEP_UNSUPPORTED);
  void*raw;if(gh_room_object_lookup(pools,handle,GH_ROOM_OBJECT_SCROLL_MESH,s->static_objects.meshes,&raw)!=GH_POOL_OK)return stop(f,pc,GH_OBJSTEP_UNSUPPORTED);
  gh_scene_meshes*m=s->static_objects.meshes;
- for(size_t i=0;i<m->count;i++){const gh_scene_mesh_object*o;
-  if(gh_scene_meshes_object_at(m,i,&o)==GH_MESH_OK&&o==raw){if(!o->constructor_complete)return stop(f,0x3187d8,GH_OBJSTEP_UNSUPPORTED);*out=raw;*index=i;return GH_OBJSTEP_OK;}}
- return stop(f,pc,GH_OBJSTEP_UNSUPPORTED);
+ /* The registered pointer must name this owner's first object or one exact
+  * remaining-array element. Derive a candidate without dereferencing raw;
+  * object_at still checks the current count/backing/allocation on every call.
+  * No retained pointer/index cache can outlive a room or a registry mutation. */
+ size_t i=0;
+ if(raw!=&m->first){
+  const uintptr_t base=(uintptr_t)m->remaining_objects,address=(uintptr_t)raw;
+  if(!m->remaining_objects||address<base)return stop(f,pc,GH_OBJSTEP_UNSUPPORTED);
+  const uintptr_t offset=address-base;
+  if(offset%sizeof(*m->remaining_objects)||m->count<2||
+     offset/sizeof(*m->remaining_objects)>=m->count-1)
+   return stop(f,pc,GH_OBJSTEP_UNSUPPORTED);
+  i=(size_t)(offset/sizeof(*m->remaining_objects))+1;
+ }
+ const gh_scene_mesh_object*o;
+ if(gh_scene_meshes_object_at(m,i,&o)!=GH_MESH_OK||o!=raw)return stop(f,pc,GH_OBJSTEP_UNSUPPORTED);
+ if(!o->constructor_complete)return stop(f,0x3187d8,GH_OBJSTEP_UNSUPPORTED);
+ *out=raw;*index=i;return GH_OBJSTEP_OK;
 }
 static int point_valid(const uint8_t*p){for(unsigned i=0;i<3;i++)if(!isfinite(rf(p+4*i)))return 0;return 1;}
 static int near_box(const uint8_t*model,const float*point,float padding,int*out){
