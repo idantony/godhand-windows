@@ -251,6 +251,12 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         return fail("exclusive waypoint raw pad generation");
 #endif
     bool finite_wait_done=false;
+    // QA wall-clock attribution only. The residual includes input, observers,
+    // trace IO, pacing/waits, scheduling and the three clock reads per tick;
+    // it is not an isolated observer CPU-time measurement.
+    std::chrono::steady_clock::duration host_tick_time{},snapshot_time{};
+    uint64_t timed_ticks=0;
+    const auto replay_started=std::chrono::steady_clock::now();
     while(snapshot.ticks<max_ticks&&snapshot.phase==GH_HOST_RUNNING&&!combat.complete()&&!pad_complete&&!walk.complete&&!card_complete&&(!retry.first_reloaded_scene||(!retry_post_pad.empty()&&!retry_post_complete))){
         if(audio_checkpoint.tick&&!finite_wait_done&&snapshot.ticks==audio_checkpoint.tick){
             gh_qa_finite_audio_wait observation={};
@@ -340,8 +346,15 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         }
         const unsigned previous_world=sink.world,previous_actors=sink.actor;
         const uint32_t previous_player=snapshot.player_handle,previous_hp=snapshot.player_hp;
+        const auto host_tick_started=std::chrono::steady_clock::now();
         gh_startup_host_tick(host);
-        if(gh_startup_host_snapshot(host,&snapshot)!=GH_HOST_OK)return fail("scheduler snapshot");
+        const auto host_tick_finished=std::chrono::steady_clock::now();
+        const auto snapshot_status=gh_startup_host_snapshot(host,&snapshot);
+        const auto snapshot_finished=std::chrono::steady_clock::now();
+        host_tick_time+=host_tick_finished-host_tick_started;
+        snapshot_time+=snapshot_finished-host_tick_finished;
+        ++timed_ticks;
+        if(snapshot_status!=GH_HOST_OK)return fail("scheduler snapshot");
         if(enemies.contains(snapshot.ticks))gh_native_enemy_observation_trace(host,snapshot);
         if(enemies.single_tick(snapshot.ticks))gh_native_enemy_context_trace(host,snapshot);
         const bool observe_room = room_observation.contains(snapshot.ticks);
@@ -441,9 +454,20 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
             Sleep(15);
         }
     }
+    const auto replay_finished=std::chrono::steady_clock::now();
     if(port_tape)std::fprintf(stderr,"QA_WINDOW_PORT_TAPE {\"ticks\":%llu,\"changes\":%llu}\n",
                               (unsigned long long)port_ticks,(unsigned long long)port_changes);
     const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count();
+    const auto replay_time=replay_finished-replay_started;
+    std::fprintf(stderr,"QA_CPU_REPLAY_TIMING {\"schema\":1,\"scope\":\"replay loop wall time; excludes setup and teardown\","
+        "\"timed_ticks\":%llu,\"clock_reads\":%llu,\"host_tick_seconds\":%.9f,\"snapshot_seconds\":%.9f,"
+        "\"input_observer_trace_wait_seconds\":%.9f,\"replay_seconds\":%.9f,"
+        "\"measurement\":\"includes clock overhead and scheduling; residual includes pacing and IO\"}\n",
+        (unsigned long long)timed_ticks,(unsigned long long)(3*timed_ticks+2),
+        std::chrono::duration<double>(host_tick_time).count(),
+        std::chrono::duration<double>(snapshot_time).count(),
+        std::chrono::duration<double>(replay_time-host_tick_time-snapshot_time).count(),
+        std::chrono::duration<double>(replay_time).count());
     if(window_cadence)std::fprintf(stderr,
         "QA_CPU_WINDOW_CADENCE {\"numerator\":%u,\"denominator\":%u,\"ticks\":%llu,\"seconds\":%.6f}\n",
         (unsigned)GH_STARTUP_RATE_NUMERATOR,(unsigned)GH_STARTUP_RATE_DENOMINATOR,
