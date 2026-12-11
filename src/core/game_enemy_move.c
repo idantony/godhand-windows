@@ -13420,31 +13420,29 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
         s->substate67_stage=p[0x2f5]==0x74?5:LAND_CHECK;
     }
     if(s->substate67_stage==LAND_CHECK){
-        {
-            /* The original callee retains its R100 exclusion. */
-            float origin[3],player[3];
-            if(!position(actor,origin)||!position(s->player,player))
-                return stop(s,0x2db6b0,GH_ACTOR_MOTION_BOUNDS);
-            fenv_t env;
-            if(!set_round(&env,FE_TOWARDZERO))
-                return stop(s,0x2187e0,GH_ACTOR_MOTION_CALLEE);
-            const float height=ordered_abs(sub(player[1],origin[1]));
-            if(fesetenv(&env)||!isfinite(height))
-                return stop(s,0x2187e0,GH_ACTOR_MOTION_UNSUPPORTED);
-            float angle=0;
-            /* 270D00's EM20 branch tests the same height using the live positions.
-             * The following angle is measured from the player's facing. */
-            if(number(word(p+0x618))<6.25f&&height<0.1f&&
-               gh_player_target_angle_002da038(s->elf,s->elf_bytes,player,origin,
-                    number(word(s->player->bytes+0x104)),number(0x40490fdb),&angle,&pc))
-                return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(ordered_abs(angle)>2.3561945f){
-                enemy_decision(p,0,0x4b,0);
-                s->substate67_stage=LAND_GRAB_ROTATE;
-            }else{
-                p[0x2f6]=6;
-                s->substate67_stage=ROTATE;
-            }
+        /* The original callee retains its R100 exclusion. */
+        float origin[3],player[3];
+        if(!position(actor,origin)||!position(s->player,player))
+            return stop(s,0x2db6b0,GH_ACTOR_MOTION_BOUNDS);
+        fenv_t env;
+        if(!set_round(&env,FE_TOWARDZERO))
+            return stop(s,0x2187e0,GH_ACTOR_MOTION_CALLEE);
+        const float height=ordered_abs(sub(player[1],origin[1]));
+        if(fesetenv(&env)||!isfinite(height))
+            return stop(s,0x2187e0,GH_ACTOR_MOTION_UNSUPPORTED);
+        float angle=0;
+        /* 270D00's EM20 branch tests the same height using the live positions.
+         * The following angle is measured from the player's facing. */
+        if(number(word(p+0x618))<6.25f&&height<0.1f&&
+           gh_player_target_angle_002da038(s->elf,s->elf_bytes,player,origin,
+                number(word(s->player->bytes+0x104)),number(0x40490fdb),&angle,&pc))
+            return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(ordered_abs(angle)>2.3561945f){
+            enemy_decision(p,0,0x4b,0);
+            s->substate67_stage=LAND_GRAB_ROTATE;
+        }else{
+            p[0x2f6]=6;
+            s->substate67_stage=ROTATE;
         }
     }
     if(s->substate67_stage==LAND_GRAB_ROTATE){
@@ -13491,18 +13489,18 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
         s->substate67_stage=p[0x2f5]==0x74?5:HOLD_CLOCK;
     }
     if(s->substate67_stage==HOLD_CLOCK){
-            fenv_t env;
-            if(!set_round(&env,FE_TOWARDZERO))
-                return stop(s,0x218a7c,GH_ACTOR_MOTION_CALLEE);
-            const float alpha=add(number(word(p+0x24c)),mul(number(word(p+0x5a8)),0.2f));
-            if(fesetenv(&env)||!isfinite(alpha))
-                return stop(s,0x218a7c,GH_ACTOR_MOTION_UNSUPPORTED);
-            put(p+0x24c,bits(fminf(alpha,1.0f)));
-            const uint32_t flags=word(p+0x250);
-            put(p+0x250,alpha>1.0f?flags&~0x10u:flags|0x10u);
-            const uint16_t remaining=(uint16_t)(half(p+0x568)-1);
-            put_half(p+0x568,remaining);
-            s->substate67_stage=(int16_t)remaining<=0?CHOOSE_ATTACK:5;
+        fenv_t env;
+        if(!set_round(&env,FE_TOWARDZERO))
+            return stop(s,0x218a7c,GH_ACTOR_MOTION_CALLEE);
+        const float alpha=add(number(word(p+0x24c)),mul(number(word(p+0x5a8)),0.2f));
+        if(fesetenv(&env)||!isfinite(alpha))
+            return stop(s,0x218a7c,GH_ACTOR_MOTION_UNSUPPORTED);
+        put(p+0x24c,bits(fminf(alpha,1.0f)));
+        const uint32_t flags=word(p+0x250);
+        put(p+0x250,alpha>1.0f?flags&~0x10u:flags|0x10u);
+        const uint16_t remaining=(uint16_t)(half(p+0x568)-1);
+        put_half(p+0x568,remaining);
+        s->substate67_stage=(int16_t)remaining<=0?CHOOSE_ATTACK:5;
     }
     if(s->substate67_stage==CHOOSE_ATTACK){
         /* The scheduled 272588 weapon probe returns zero for dependency 0220. */
