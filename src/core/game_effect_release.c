@@ -62,13 +62,11 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
          (catapult&&gh_effect_r200_catapult_part_is_bound(view.record,view.actor,view.selector))||
          (kind==0&&(gh_effect_em03_esp_is_bound(b->effects,&view)||gh_effect_registered_object_esp_is_bound(b->effects,&view)))||
          (em03_effect&&gh_effect_attack_esp_is_bound(b->effects,&view))||
-         (((kind==0&&(profile==0x002b0058u||profile==0x002c0058u||profile==0x001d0058u||
-                      profile==0x00500058u||profile==0x00460058u||profile==0x00290058u||profile==0x005a0058u||profile==0x005c0058u))||boss_strike)&&
+         ((kind==0||boss_strike)&&
           gh_effect_em00_attack_esp_is_bound(b->effects,&view))||
          /* 306200 stops EM03's interrupted attack trail. */
          (kind==0&&profile==0x002d0058u&&gh_effect_attack_esp_is_bound(b->effects,&view))||
-       (kind==0&&(profile==0x00040058u||profile==0x00080058u||profile==0x00480058u)&&
-        gh_effect_knockdown_esp_is_bound(b->effects,&view))||
+       (kind==0&&gh_effect_knockdown_esp_is_bound(b->effects,&view))||
          (attached&&gh_effect_player_attachment_esp_is_bound(b->effects,&view)))))){
     e=gh_effect_create_esp_pause_002fbe50(b->effects,i,view.serial,f);
     if(e)return e;

@@ -684,6 +684,7 @@ static void test_r102_charge_sequence(gh_disc *disc,gh_heap *heap,const void *co
     w(v.record.bytes+4)==0x00c00000&&gh_effect_knockdown_emitter_is_bound(&v));
   matched_fall++;
   const gh_model_view script=model->script;const gh_enemy_request saved_request=entry->request;
+  const gh_object_view saved_fall_resource=entry->resource;
   for(unsigned bad=0;bad<7;++bad){
    gh_effect_emitter_view forged=v;
    if(bad==0)forged.part=v.part+1;
@@ -691,10 +692,10 @@ static void test_r102_charge_sequence(gh_disc *disc,gh_heap *heap,const void *co
    if(bad==2)model->native_identity=NULL;
    if(bad==3)entry->request.dependency_kind=0x200;
    if(bad==4)model->script.bytes++;
-   if(bad==5)work.room=0x101;
-   if(bad==6)actor->bytes[0x1650]=4;
+   if(bad==5)model->work=NULL;
+   if(bad==6)entry->resource.file_extent--;
    C(!gh_effect_knockdown_emitter_is_bound(&forged));
-   model->native_identity=model;entry->request=saved_request;model->script=script;
+   model->native_identity=model;model->work=&work;entry->request=saved_request;model->script=script;entry->resource=saved_fall_resource;
    work.room=0x102;actor->bytes[0x1650]=5;
   }
   float world_matrix[16];uint32_t pc=0;
@@ -1698,6 +1699,152 @@ static void test_r100_actor0_slide(gh_disc *disc,context *c,const void *core,siz
     (types&(1u<<0x1a))==(g>=2&&g!=5?1u<<0x1a:0));
   if(g!=2&&g!=5)C(shake>0);else C(!shake);
   if(g==5){
+   /* Interrupted own-MD2 attack C1 releases the original 58:1E children,
+    * including after their source emitters have received a mode0 stop. */
+   const gh_effect_create_request strike_request={.bank=0x58,.index=0x1e,
+     .actor=actor,.mode=0,.selector=-1};
+   gh_effect_create_call strike={0};
+   /* The model-only wrapper authenticates the registered 1D sweep/charge
+    * producers, not this ordinary 1E attack. Use the existing original
+    * attack wrapper; the producer still binds the same real MD2 model. */
+   const gh_effect_status strike_begin=gh_effect_create_actor_sequence_in_room_0014fb48(
+     &strike,&strike_request,0x3f800000,&work);
+   if(strike_begin)fprintf(stderr,"MD2_1E_BEGIN status%u pc%08X stage%u row%u count%u state%08X\n",
+     strike_begin,strike.frontier,strike.stage,strike.row,strike.count,w(actor->bytes+0x2f4));
+   C(!strike_begin);
+   gh_effect_create_bindings strike_producer=producer;
+   strike_producer.atan_coeff=envelope.atan_coeff;
+   const gh_effect_status strike_spawn=gh_game_effect_create_00306528(&strike,&strike_producer);
+   if(strike_spawn||!strike.complete||strike.count!=2)
+    fprintf(stderr,"MD2_1E_SPAWN status%u pc%08X stage%u row%u count%u complete%u slot%u\n",
+      strike_spawn,strike.frontier,strike.stage,strike.row,strike.count,strike.complete,strike.slot);
+   C(!strike_spawn&&strike.complete&&strike.count==2);
+   gh_effect_view strike_est;C(!gh_effect_est_at_00306030(effects,0x58,0x1e,&strike_est));
+   C(strike_est.bytes&&w(strike_est.bytes+4)==2);
+   gh_game_effects_frame strike_frame={0};unsigned strike_age=0,strike_types=0,strike_count=0;
+   unsigned strike_slots[1024];
+   for(;strike_age<32;++strike_age){
+    C(!gh_game_effects_frame_update_0030f228(&strike_frame,&update));
+    strike_count=0;strike_types=0;
+    for(unsigned slot=0;slot<1024;++slot){gh_effect_esp_view v;
+     if(gh_effect_create_esp_at(effects,slot,&v))continue;
+     C(v.actor==actor&&v.selector==actor&&w(v.payload+0x23a)==0x001e0058u&&
+       (v.type==9||v.type==0x12)&&gh_effect_em00_attack_esp_is_bound(effects,&v));
+     C(v.record.bytes==strike_est.bytes+16||v.record.bytes==strike_est.bytes+16+0x2f0);
+     uint32_t wrong_serial_pc=0;
+     C(gh_effect_create_esp_pause_002fbe50(effects,slot,v.serial+1,&wrong_serial_pc)==GH_EFFECT_ARGUMENT);
+     gh_effect_esp_view forged=v;forged.record.bytes+=0x2f0;
+     C(!gh_effect_em00_attack_esp_is_bound(effects,&forged));
+     strike_slots[strike_count++]=slot;strike_types|=1u<<v.type;
+    }
+    if(strike_count>=2&&strike_types==((1u<<9)|(1u<<0x12)))break;
+    gh_game_effects_trans trans={0};C(!gh_game_effects_trans_002fb310(&trans,&render)&&trans.complete);
+   }
+   C(strike_age<32&&strike_count>=2);
+   const gh_game_mt release_mt=init->random;uint8_t retained_masks[0x180];
+   memcpy(retained_masks,esp+0x100000,sizeof(retained_masks));unsigned stopped=0;
+   C(!gh_game_effect_release_00306200(&storage,actor,0,0,&pc,&stopped)&&
+     !memcmp(&release_mt,&init->random,sizeof(release_mt))&&
+     !memcmp(retained_masks,esp+0x100000,sizeof(retained_masks)));
+   for(unsigned slot=0;slot<256;++slot){gh_effect_emitter_view v;
+    if(!gh_effect_create_emitter_at(effects,slot,&v))
+     C(w(v.payload+0x18c)==0x001e0058u&&(w(v.payload+0x114)&0x40000000u));
+   }
+   /* A real unsupported child token pauses the second ESP after the first
+    * was retired. Repeating preserves that partial progress and all MT. */
+   gh_effect_esp_view second;C(!gh_effect_create_esp_at(effects,strike_slots[1],&second));
+   C(!w(second.payload+4));put(second.payload+4,1);
+   C(gh_game_effect_release_00306200(&storage,actor,0,2,&pc,&stopped)==GH_EFFECT_UNSUPPORTED&&
+     pc==0x2b5cf0&&!memcmp(&release_mt,&init->random,sizeof(release_mt)));
+   const unsigned first_offset=(strike_slots[0]>>5)*4;
+   C(w(esp+0x100080+first_offset)&(UINT32_C(0x80000000)>>(strike_slots[0]&31)));
+   memcpy(retained_masks,esp+0x100000,sizeof(retained_masks));
+   C(gh_game_effect_release_00306200(&storage,actor,0,2,&pc,&stopped)==GH_EFFECT_UNSUPPORTED&&
+     pc==0x2b5cf0&&!memcmp(retained_masks,esp+0x100000,sizeof(retained_masks))&&
+     !memcmp(&release_mt,&init->random,sizeof(release_mt)));
+   put(second.payload+4,0);
+   C(!gh_game_effect_release_00306200(&storage,actor,0,2,&pc,&stopped)&&
+     !memcmp(&release_mt,&init->random,sizeof(release_mt)));
+   for(unsigned i=0;i<strike_count;++i){const unsigned slot=strike_slots[i];
+    C(w(esp+0x100080+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31)));
+   }
+   memcpy(retained_masks,esp+0x100000,sizeof(retained_masks));
+   C(!gh_game_effect_release_00306200(&storage,actor,0,2,&pc,&stopped)&&
+     !memcmp(retained_masks,esp+0x100000,sizeof(retained_masks))&&
+     !memcmp(&release_mt,&init->random,sizeof(release_mt)));
+   unsigned release_age=0,release_hidden=0;
+   for(;release_age<256;++release_age){
+    C(!gh_game_effects_frame_update_0030f228(&strike_frame,&update));
+    gh_game_effects_trans trans={0};C(!gh_game_effects_trans_002fb310(&trans,&render)&&trans.complete);
+    unsigned active=0;
+    for(unsigned i=0;i<8;++i)active|=w(emit+0x26000+4*i);
+    for(unsigned i=0;i<32;++i){active|=w(esp+0x100000+4*i);release_hidden|=w(esp+0x100100+4*i);}
+    if(!active)break;
+   }
+   C(release_age<256&&release_hidden&&w(actor->bytes+0x2f4)==action&&
+     (w(actor->bytes+0x548)>>16)==148);
+   puts("PASS registered MD2 CORE58:1E real ESP9/12: mode0 keeps children, mode2 partial/retry preserves MT, original Update/Trans retirement");
+   gh_game_effects *saved_effects=entry.b.effects;entry.b.effects=effects;
+   const uint32_t saved_power=w(actor->bytes+0x17b4);
+   put(actor->bytes+0x2f4,0x0701);put(actor->bytes+0x17b4,24);
+   gh_effect_create_bindings fall_producer=strike_producer;
+   gh_effect_view fall_est;C(!gh_effect_est_at_00306030(effects,0x58,0x2f,&fall_est)&&
+     fall_est.bytes&&fall_est.size==16+6*0x2f0&&w(fall_est.bytes+4)==6);
+   gh_effect_create_call fall={0};
+   C(!gh_effect_create_enemy_knockdown_002a8608(&fall,actor,0x2f));
+   const gh_effect_status fall_spawn=gh_game_effect_create_00306528(&fall,&fall_producer);
+   if(fall_spawn)fprintf(stderr,"MD2_2F_SPAWN status%u pc%08X stage%u row%u count%u\n",
+     fall_spawn,fall.frontier,fall.stage,fall.row,fall.count);
+   C(!fall_spawn&&fall.complete&&fall.count==6);
+   static const uint8_t fall_parts[]={25,20,21,25,25,25},fall_types[]={9,9,0,0,0x1a,0};
+   unsigned fall_emitters=0;
+   for(unsigned slot=0;slot<256;++slot){gh_effect_emitter_view v;
+    if(gh_effect_create_emitter_at(effects,slot,&v))continue;
+    C(fall_emitters<6&&v.actor==actor&&v.selector==actor&&v.model==model&&
+      v.part==model->parts+fall_parts[fall_emitters]&&
+      v.record.bytes==fall_est.bytes+16+fall_emitters*0x2f0&&
+      v.record.bytes[0x133]==fall_types[fall_emitters]&&gh_effect_knockdown_emitter_is_bound(&v));
+    gh_effect_emitter_view forged=v;forged.part=model->parts+(fall_parts[fall_emitters]+1)%model->part_count;
+    C(!gh_effect_knockdown_emitter_is_bound(&forged));
+    gh_actor_model *identity=model->native_identity;model->native_identity=NULL;
+    C(!gh_effect_knockdown_emitter_is_bound(&v));model->native_identity=identity;
+    const gh_model_view script=model->script;model->script.bytes++;
+    C(!gh_effect_knockdown_emitter_is_bound(&v));model->script=script;
+    forged=v;forged.record.bytes++;C(!gh_effect_knockdown_emitter_is_bound(&forged));
+    ++fall_emitters;
+   }
+   C(fall_emitters==6);
+   gh_game_effects_frame fall_frame={0};unsigned fall_age=0,fall_children=0,fall_hidden=0,fall_pending=0;
+   int fall_released=0;
+   for(;fall_age<256;++fall_age){
+    const gh_effect_status status=gh_game_effects_frame_update_0030f228(&fall_frame,&update);
+    if(status)fprintf(stderr,"MD2_2F_UPDATE age%u status%u pc%08X stage%u\n",
+      fall_age,status,fall_frame.frontier,fall_frame.stage);
+    C(!status);
+    unsigned live_children=0;
+    for(unsigned slot=0;slot<1024;++slot){gh_effect_esp_view v;
+     if(gh_effect_create_esp_at(effects,slot,&v))continue;
+     C(v.actor==actor&&v.selector==actor&&gh_effect_knockdown_esp_is_bound(effects,&v));
+     gh_effect_esp_view forged=v;++forged.serial;C(!gh_effect_knockdown_esp_is_bound(effects,&forged));
+     forged=v;forged.record.bytes+=0x2f0;C(!gh_effect_knockdown_esp_is_bound(effects,&forged));
+     ++live_children;++fall_children;
+    }
+    if(live_children&&!fall_released){const gh_game_mt retained=init->random;
+     C(!gh_game_effect_release_00306200(&storage,actor,0,2,&pc,&stopped)&&
+       !memcmp(&retained,&init->random,sizeof(retained)));
+     C(!gh_game_effect_release_00306200(&storage,actor,0,2,&pc,&stopped)&&
+       !memcmp(&retained,&init->random,sizeof(retained)));fall_released=1;
+    }
+    gh_game_effects_trans trans={0};C(!gh_game_effects_trans_002fb310(&trans,&render)&&trans.complete);
+    unsigned active=0;for(unsigned i=0;i<8;++i)active|=w(emit+0x26000+4*i);
+    for(unsigned i=0;i<32;++i){active|=w(esp+0x100000+4*i);
+     fall_pending|=w(esp+0x100080+4*i);fall_hidden|=w(esp+0x100100+4*i);}
+    C(w(actor->bytes+0x2f4)==0x0701&&(w(actor->bytes+0x548)>>16)==148&&w(actor->bytes+0x17b4)==24);
+    if(!active)break;
+   }
+   C(fall_age<256&&fall_children&&fall_released&&fall_pending&&fall_hidden);
+   entry.b.effects=saved_effects;put(actor->bytes+0x2f4,action);put(actor->bytes+0x17b4,saved_power);
+   puts("PASS registered own-MD2 CORE58:2F six original part/type rows, owner/resource negatives, live ESP release without MT and original Update/Trans recycling");
    gh_actor_motion *motion=calloc(1,sizeof(*motion));C(motion);
    gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,c->elf,c->elf_size));
    gh_actor_motion_bindings mb={.model=model,.resource=em,.resource_bytes=en,.work=&work,.ik_globals=&ik};

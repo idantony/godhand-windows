@@ -3402,10 +3402,8 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v)
  const int canonical=(dep==0x200||dep==0x203)&&
     v->model->work==v->model->enemy_entry->b.work&&
     registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x203?1:0,0x5f0);
- const int gate=v->model->work&&v->model->work->room==0x102&&
-    registered_em0a_owner(v->model,v->actor)&&v->actor->size>0x1650&&
-    (w(v->actor->bytes+0x640)&0xffffu)==2&&v->actor->bytes[0x1650]==5;
- if(!canonical&&!gate)return 0;
+ const int md2=registered_em0a_owner(v->model,v->actor);
+ if(!canonical&&!md2)return 0;
  const gh_enemy_entry *entry=v->model->enemy_entry;
  gh_effect_view est;
  if(!entry->b.effects||gh_effect_est_at_00306030(entry->b.effects,0x58,0x2f,&est)||
