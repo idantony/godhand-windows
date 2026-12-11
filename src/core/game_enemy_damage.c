@@ -2523,19 +2523,19 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     const uint16_t effect=half(body->bytes+0x46);
     if(registered_transform_heat_punch(entry,body,player))
         return transform_heat_punch(call,entry,body,actors,player,rank,frontier);
-    if(entry->b.work->room!=0x100)return stop(frontier,0x20a178);
-    if(effect==0x2e)return environment_hit(call,entry,body,NULL,source,player,rank,frontier);
+    const int opening=entry->b.work->room==0x100;
+    if(opening&&effect==0x2e)return environment_hit(call,entry,body,NULL,source,player,rank,frontier);
     /* Actual active PL00 row10 wave: Give2A/5, with original t0=1 at20A5C0.
      * An already-cooling request retains20A2F4's side-effect-free early return;
      * a new damage invocation is limited to the observed Devil1200/phase5. */
     const uint32_t cooldown_bits=word(p+0x54c);
     const int cooling=!(cooldown_bits&0x80000000u)&&(cooldown_bits&0x7fffffffu)&&
         (cooldown_bits&0x7f800000u)!=0x7f800000u;
-    const int heat_wave=r100_heat_wave_source(entry,body,source,player)&&
+    const int heat_wave=opening&&r100_heat_wave_source(entry,body,source,player)&&
         rank==2&&!p[0x1650]&&!word(p+0x16c4)&&
         (word(p+0x2f4)==0x00051200u||(call->phase&&call->effect==0x2a)||
          (!call->phase&&cooling));
-    if(source!=player||half(player->bytes+0x2fe)!=0x100||(effect!=0x12&&!heat_wave)||
+    if(!opening||source!=player||half(player->bytes+0x2fe)!=0x100||(effect!=0x12&&!heat_wave)||
        word(body->bytes+0x40)||half(body->bytes+0x44)!=10){
 #ifdef GH_NATIVE_STARTUP_QA
         const uint8_t *from=source&&source->bytes&&source->size>=0x300?source->bytes:NULL;

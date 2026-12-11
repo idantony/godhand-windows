@@ -1896,9 +1896,11 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  {
   const struct {unsigned skill,row,frame,other_frame,other_cue;uint32_t mtb,seq[3];} combos[]={
    {4,0x84,6,8,0x14,0x8ae60,{0x8be60,0x8bee0,0x8bf60}},
-   {10,0xf0,4,7,0x17,0x96620,{0x97860,0x978e0,0x97960}}
+   {10,0xf0,4,7,0x17,0x96620,{0x97860,0x978e0,0x97960}},
+   {29,0x110,8,12,0xf3,0x992e0,{0x9aca0,0x9ad20,0x9ada0}}
   };
-  for(unsigned combo=0;combo<2;++combo)for(unsigned i=0;i<3;++i){
+  const unsigned combo_count=sizeof(combos)/sizeof(combos[0]);
+  for(unsigned combo=0;combo<combo_count;++combo)for(unsigned i=0;i<3;++i){
    C(word(player_data+combos[combo].row)==combos[combo].mtb);
    const size_t seq=word(player_data+combos[combo].row+4+i*4);
    C(seq==combos[combo].seq[i]&&seq+32<=player_bytes&&!memcmp(player_data+seq,"SEQ\0",4));
@@ -1906,7 +1908,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    const unsigned offset=header[12]|(unsigned)header[13]<<8;
    C(header[14]==2&&!header[15]&&header[0x1a]==1&&seq+offset+24<=player_bytes);
    uint8_t original[24]={0};
-   const unsigned voice=combo?0:12,other=combo?12:0;
+   const unsigned voice=combo==1?0:12,other=12-voice;
    original[voice]=(uint8_t)combos[combo].frame;original[voice+2]=0xca;original[voice+4]=4;
    original[other]=(uint8_t)combos[combo].other_frame;original[other+2]=(uint8_t)combos[combo].other_cue;
    C(!memcmp(player_data+seq+offset,original,sizeof(original)));
@@ -1925,7 +1927,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   const gh_title_player_view saved_root=player_model.root;uint8_t saved_player[GH_TITLE_PLAYER_BYTES];
   memcpy(saved_player,player.bytes,sizeof(saved_player));const uint8_t saved_phase=work.phase569;
   const uint32_t saved_work_flags=word((uint8_t *)&work+0x5e4),saved_ac=control.flags_ac,saved_b0=control.flags_b0;
-  for(unsigned combo=0;combo<2;++combo)for(unsigned trial=0;trial<18;++trial){
+  for(unsigned combo=0;combo<combo_count;++combo)for(unsigned trial=0;trial<18;++trial){
    memcpy(player.bytes,saved_player,sizeof(saved_player));player_model.root=saved_root;
    work.room=0x100;work.phase569=2;memcpy(player.bytes+0x2f4,&(uint32_t){0x00010b00},4);
    memcpy(player.bytes+0x5e8,&combos[combo].skill,4);memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);
@@ -1945,7 +1947,12 @@ gh_game_title_player *slide_actor=&slide_entry.object;
     * Keep the original R100 matrix, and exercise both supported skills with
     * real provenance rather than admitting an unattested direct CC call. */
    if(trial>=13)work.room=0x103;
-   if(trial==15)store(player.bytes+0x430,(float)combos[combo^1].frame);
+   const unsigned wrong=combo==1?0:1;
+   if(combo==2){
+    work.room=0x102;
+    if(trial==1||trial==2)memcpy(player.bytes+0x5e8,&(uint32_t){29+trial},4);
+   }
+   if(trial==15)store(player.bytes+0x430,(float)combos[wrong].frame);
    if(trial==1||trial==12||trial==17)memcpy((uint8_t *)sample.data,&(uint32_t){0x2450},4);
    C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
    gh_game_mt_seed_0030f2b0(&random,123);expected=random;
@@ -1954,7 +1961,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    square4_sequence_sound sink={.source=&source};
    gh_actor_motion sequence={.b={.model=&player_model,.resource=player_data,.resource_bytes=player_bytes,
     .work=&work,.sound=square4_sequence_consumer,.sound_context=&sink,.sequence_random=&frame_random},
-    .sequence_offset=combos[trial==15?combo^1:combo].seq[trial>=13?1:0],.bound=1,.complete=1,.sequence_valid=1};
+    .sequence_offset=combos[trial==15?wrong:combo].seq[trial>=13?1:trial==2?2:0],.bound=1,.complete=1,.sequence_valid=1};
    C(!gh_motion_open_mtb3(player_data,player_bytes,combos[combo].mtb,&sequence.motion));
    player_model.motion_owner=&sequence;
    if(trial==16)player_model.motion_owner=NULL;
