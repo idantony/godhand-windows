@@ -1,24 +1,36 @@
 # God Hand — active native source-port checkpoint
 
-## User pause: do not resume automatically
+## Active R102 combat investigation
 
-The user needs the computer and explicitly paused work. Root stopped native7
-full session64284 and route batch5998; project-specific process inventory is
-empty. All root subagents are completed; dedicated chat is idle atcursor62 and
-acknowledged the pause. Wait for an explicit user continuation.
+The user resumed after the source7 pause. Use W below and the current Git
+head. P is `V/post-transform-lifecycle-integrated-dec07`, R is
+`V/r102-gate-dec12`. P/PAUSED-source7.json is historical. Its frozen head
+`bcebb06b4aba3cc55b465607230f3d80bc5602a7` contains ambient destruction
+and the original 268788 timer/material update. Its interrupted full suite
+and partial batch remain unaccepted. Preserve them. The completed
+P/routes7/r102-e2-benefit reaches tick 10000 in epoch 3 at 100 HP, full
+Heat, defeats 1, dead16 true and door closed. It uses a prepared save.
 
-`V/post-transform-lifecycle-integrated-dec07/PAUSED-source7.json` is the exact
-pause checkpoint. Local source7 bcebb06b055? Use its recorded full Git head,
-not that abbreviated hint: it includes283f9c49 final ambient destruction and
-bcebb06b original268788 timer/material behavior, plus post-push workflow rules.
-CPU7 linked successfully; native7-full and routes7 were interrupted by user,
-not accepted or attributed to a demonstrated code failure. One route already
-has verification; inspect the pause JSON on resume. Preserve partial outputs.
-Resume with fresh native7-resume1-full.json/routes7-resume1 and the archived
-CPU7 receipt after the user continues. Main7/QA7 have not been built. Latest
-accepted source6/native441tests/GPU6b9282states remains separate. Public
-gameplay milestone28b3d826/current publichead4e468ebb; private publication6 and
-post-push-review6 bind the review. No additional push is needed for this pause.
+- Use `summarize-cpu-combat.py CASE` to check actual state changes. R/guard9
+  reaches 15959 but Gene dies at 9562. Focus on the E2 and child routes.
+  R/pressure8 crossed the camera stop and reached 21A538 at 10015.
+  R/heat11 activates Heat before an immediate Square reaches 123ACC at
+  10091. R/heat-late11 delays Square and reaches 21A538 at 10154.
+- R/child11 crossed 217980 and reached 23B968 at 9478. Source12 corrects
+  landing and holding release and adds 6B. The patched 2A8578 branches past
+  2A84A8 when t1 is nonzero. At 21821C, 21867C, 2188D8 and 23C344 t1 is
+  zero, so the native release flag is one. R/native12-focus.json covers
+  five motion, enemy and sound components. R/child12 matches 9376 raw and
+  state records, then reaches its 9650 cap. R/identities12.json binds the
+  checks and launch. The gate remains closed at one defeat. No new main
+  or GPU claim follows. For other calls, `frontier-evidence.py` accepts
+  repeated `--motion-t1-range START:END` options on the private ELF.
+  Treat an unknown result as a request for more evidence.
+- `replay-cpu-routes.py --adopt-from OLD_BATCH --adopt-only` authenticates
+  retained complete cases without running them again. A batch holds
+  shared ISO/decoder handles and rechecks identity. Preserve failures and
+  start fresh destinations for changed inputs, sources or unfinished cases.
+  Keep a periodic check on route outcomes, repeated stops and build costs.
 
 Continue the independent Windows readable-source port, not an emulator wrapper
 or gameplay remake. Goal is active; proceed until the user pauses. No fullR100
@@ -45,7 +57,7 @@ retirement, CPU packets, GPU Presents and audible playback distinct.
 - Repo https://github.com/idantony/godhand-windows . No game data/raw binary
   analysis/tool binaries/cache/credentials in public commits.
 
-## Immediate continuation: source6 CPU accepted, GPU failure under investigation
+## Historical source6 CPU and GPU evidence including the successful device6b retry
 
 P=`V/post-transform-lifecycle-integrated-dec07`. P/source6 clean eafbfcbf7e6ba6190e0ac5a9f00b74bc75829c55
 includes e8e2920b/565e5168 issued ambient source across retirement, d4f30e55/

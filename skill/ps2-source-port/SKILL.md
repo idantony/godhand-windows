@@ -633,6 +633,23 @@ lessons here; game-specific findings in the case reference; changing status in
 the resume reference. Include no game bytes, binaries, ISO/assets, credentials
 or copied decompiler output. Revalidate changes with the skill validator.
 
+During long runs, periodically compare recent verified routes with the next
+player-visible objective. Separate a later tick from an actual change in
+damage, inventory, room or control. Check where the time goes, including
+duplicated reads, build contention and starting again from boot. Make one
+measurable change when the evidence warrants it. For example, a batch can
+share a digest for an immutable input held open across workers if it verifies
+identity and change history on every reuse and at completion. Keep each
+recording's own executable, input, trace and comparison checks.
+
+When several actions fail on the same actor type, trace the invocation from
+selection through bind, release of the old sequence, sampling, sound, effects
+and the return decision. Check native boolean meanings against the original
+callee, including the caller's delay slot. A zero argument can request work
+that a positive native flag enables. A test that repeats the implementation's
+assumption cannot establish that mapping. Check an independent call site and
+exercise both paths with a real prior owner.
+
 After a requested milestone upload, review the whole port and its verification
 pipeline. Implement and test a bounded improvement to the most consequential
 workflow bottleneck the evidence supports. Estimate overall completion against
