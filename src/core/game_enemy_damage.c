@@ -2588,21 +2588,24 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
            (!(flags&0x100u)&&(p[0x17ba]==3||rank!=1))))
             return guarded_damage_stop(frontier,0x20d398,"transform_punch.counter",
                 __func__,__LINE__,call,entry,body,player,player,rank);
-        /* Standing nonlethal Take only; retain the original airborne, armor,
+        /* Standing Take only; retain the original airborne, armor,
          * special-status and forced-counter boundaries before damage. */
         if(drain>0||block>0||armor>0||
            (flags&0x2cu)||(word(p+0x16d0)&(recovering?0x80c020u:0x80e020u))||
            (word(p+0x16d4)&0x04080040u)||
            (p[0x2f4]&&word(p+0x2f4)!=0x00010001u&&word(p+0x2f4)!=0x00010101u))
             return stop(frontier,0x20a394);
-        /* Evaluate the original cleared-then-forced SEQ100 before any
-         * actor, Heat or MT publication; lethal Take remains unsupported. */
+        /* Evaluate cleared-then-forced SEQ100 before publication. Ordinary
+         * standing death uses20BB80; keep the distinct recovery restore-HP,
+         * status100000 and SEQ8 death arms outside this admission. */
         const uint32_t prospective_power=word(body->bytes+0x4c)*((flags&0x100u)?2u:1u);
         int32_t damage;
         gh_actor_motion_status status=prospective_player_power_0028fb88(p,player,entry->b.init,
             (int32_t)prospective_power,0,&damage,frontier);
         if(status)return status;
-        if((int16_t)half(p+0x54a)<=damage)return stop(frontier,0x20a394);
+        const int32_t hp=(int16_t)half(p+0x54a);
+        if(hp<=0||(hp<=damage&&(recovering||(word(p+0x16d4)&0x100000u)||(flags&8u))))
+            return stop(frontier,0x20a394);
         if(word(p+0x16d0)&0x40000u)put(p+0x16d4,word(p+0x16d4)|0x8000u);
         put_half(p+0x3ac,flags);put_half(p+0x17ca,10);call->effect=7;call->phase=1;
     }
@@ -2649,6 +2652,15 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
             }
             call->phase=15;
             return finish_transform_d140_counter(call,entry,rank,frontier);
+        }
+        /* The earlier recovery arm retains priority. Otherwise zero HP
+         * bypasses live bracing20B3A8 and dispatches431638 ->20BB80.
+         * SEQ8 was refused before publication;20BB9C writes02/00/00/00.
+         * No CAC8 draw, counter choice or wall ray belongs to this arm. */
+        if(!half(p+0x54a)){
+            put(p+0x2f4,2);
+            call->reacted=1;call->phase=5;
+            return GH_ACTOR_MOTION_OK;
         }
         /* CAC8 selector1 draws even when Heat, SEQ100 or the Give7 kind
          * subsequently rejects it. A paused wall probe cannot redraw. */

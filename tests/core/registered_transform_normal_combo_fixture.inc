@@ -40,6 +40,8 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
  TM_CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player.view&&
    (word(body->bytes+0x44)&0xffffu)==program&&body->bytes[0x46]==7&&word(body->bytes+0x4c)==base_power&&word(body->bytes+0x60)==3);
  uint8_t packet[0x70];memcpy(packet,body->bytes,body->size);
+ const size_t threshold_offset=0x3bf160-0xff000;TM_CHECK(e->b.boot_elf_bytes>=threshold_offset+20);
+ transform_standing_lethal_checks(e,finish,&player.view,base_power,1,save,(const uint8_t*)e->b.boot_elf+threshold_offset);
  /* Each packet above is published by the real collision ledger, never fabricated. */
  for(unsigned previous=0;previous<2;++previous)for(unsigned selector=0;selector<3;++selector)
  for(unsigned vector=0;vector<7;++vector){
