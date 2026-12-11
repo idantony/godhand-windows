@@ -4,6 +4,7 @@
 #include "game_actor_motion_call.h"
 #include "registered_transform_retreat_voice_fixture.inc"
 #include "registered_transform_sixb_voice_fixture.inc"
+#include "registered_transform_deflect_step_voice_fixture.inc"
 typedef struct {
  gh_disc *disc;gh_audio_registry *registry;gh_dvd_jobs *dvd;gh_game_cockpit *cockpit;
  const gh_actor_attached_sound_bindings *binding;gh_actor_attached_sound source;
@@ -37,7 +38,7 @@ static gh_actor_motion_status transform_frame2_sound(void*opaque,const gh_motion
 }
 static void transform_frame2_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*tail,void*opaque)
 {
- transform_frame2_fixture*f=opaque;if(call->entry.request.flags!=0x02000000)return;
+ transform_frame2_fixture*f=opaque;
  gh_enemy_entry*e=&call->entry;gh_actor_model*model=&e->initialize.model.model;uint8_t*a=model->root.bytes;
  const uint32_t disabled=word((uint8_t*)e->b.work+0x5e4);memcpy((uint8_t*)e->b.work+0x5e4,&(uint32_t){disabled&~0x20000000u},4);
  int32_t bank=-1;int ready=0;C(!gh_enemy_se_request_002cb278(e->b.banks,e->b.work,0x220,&bank));
@@ -54,7 +55,13 @@ static void transform_frame2_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
  gh_enemy_devil_initialize init={.tail=*tail};gh_enemy_devil_bindings b={.cockpit=f->cockpit,.solids=&solids,.ik=&ik,.sound=transform_frame2_sound,.sound_context=f,.rate=1};
  gh_actor_motion_status status=gh_enemy_devil_initialize_0028ebf0(&init,call,&b);
  fprintf(stderr,"TRANSFORM_FRAME2 init status%u pc%08X stage%u motionstage%u row%zX state%08X sample%08X phase%u MT%u/%u\n",status,init.frontier,init.stage,init.motion.stage,init.selected.row,word(a+0x2f4),word(a+0x430),e->b.work->phase569,before_init.index,e->b.init->random.index);
- C(status==GH_ACTOR_MOTION_UNSUPPORTED&&init.frontier==0x152a20&&init.selected.row==0x1ce8&&init.motion.stage==4&&word(a+0x2f4)==0xe01&&word(a+0x430)==0x3f800000&&!memcmp(&before_init,&e->b.init->random,sizeof(before_init)));
+ const size_t initial_row=e->request.flags?0x1ce8:0x1bc0;
+ C(status==GH_ACTOR_MOTION_UNSUPPORTED&&init.frontier==0x152a20&&init.selected.row==initial_row&&init.motion.stage==4&&word(a+0x2f4)==(e->request.flags?0xe01u:0x400u)&&word(a+0x430)==0x3f800000&&!memcmp(&before_init,&e->b.init->random,sizeof(before_init)));
+ if(!e->request.flags){
+  verify_transform_deflect_step_voice(e,&init.motion.motion,&f->source,&binding,&geometry,voices,f->registry);
+  gh_actor_motion_call release={0};C(!gh_actor_motion_call_open_release_002a84a8(&release,&init.motion.motion,NULL,NULL)&&!gh_actor_motion_call_release_step_002a84a8(&release));model->motion_owner=NULL;
+  gh_se_voice_destroy(voices);memcpy((uint8_t*)e->b.work+0x5e4,&disabled,4);return;
+ }
  gh_actor_motion original=init.motion.motion;C(original.motion.offset==word(e->resource.bytes+0x1ce8)&&original.sequence_offset==word(e->resource.bytes+0x1cec));
  uint8_t*saved=malloc(model->root.size);C(saved);memcpy(saved,a,model->root.size);
  gh_sound_span programs,sys,samples,afd;C(!gh_audio_bank_views(f->registry,16,&programs,&sys,&samples,&afd));
@@ -110,6 +117,7 @@ static void transform_frame2_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
  e->b.init->random=before_init;memcpy(a,saved,model->root.size);free(saved);model->motion_owner=&init.motion.motion;
  verify_transform_retreat_voice(e,&init.motion.motion,&f->source,&binding,&geometry,voices,f->registry);
  verify_transform_sixb_voice(e,&init.motion.motion,&f->source,&binding,&geometry,voices);
+ verify_transform_deflect_step_voice(e,&init.motion.motion,&f->source,&binding,&geometry,voices,f->registry);
  gh_actor_motion_call release={0};C(!gh_actor_motion_call_open_release_002a84a8(&release,&init.motion.motion,NULL,NULL)&&!gh_actor_motion_call_release_step_002a84a8(&release));model->motion_owner=NULL;
  gh_se_voice_destroy(voices);memcpy((uint8_t*)e->b.work+0x5e4,&disabled,4);
 }

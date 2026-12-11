@@ -34,7 +34,7 @@ struct voice {
  const uint8_t *counter_resource;
  size_t counter_resource_bytes;
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
- uint8_t registered_item_spawn,registered_transform_critical,registered_transform_deflect;
+ uint8_t registered_item_spawn,registered_transform_critical,registered_transform_deflect,registered_transform_step;
  gh_object_view item_spawn_resource;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
@@ -2973,6 +2973,38 @@ static int r100_devil_rise_cue(const struct voice *v,int16_t bank,int16_t progra
     w(sample+8)==0x5fc080ff&&!w(sample+12));
 }
 
+/* Captured23D7D0 own220 SEQ COREAA becomes local11 at2C85BC. A queued
+ * one-shot retains its issued resource even after the caller chooses again. */
+static int registered_transform_step_live(const struct voice *v)
+{
+ const gh_actor_model *m=v->model;gh_object_source_witness current;int32_t bank=-1;
+ return v->registered_transform_step&&m&&m->enemy_entry&&v->finite_source_known&&
+    gh_enemy_entry_has_registered_transform_resource(m->enemy_entry)&&
+    finite_resource_source(m,v->counter_resource,v->counter_resource_bytes,&current)&&
+    same_finite_source(&v->finite_source,&current)&&
+    !gh_enemy_se_resolve_002cb418(m->enemy_entry->b.banks,0x220,&bank)&&bank==v->requested_bank;
+}
+static int registered_transform_step_origin(const struct voice *v,const gh_sequence_sound_proof *o)
+{
+ const gh_actor_model *m=v->model;const gh_actor_motion *motion=m?m->motion_owner:NULL;
+ if(!o||!motion||!m->enemy_entry||v->direct_request||v->part_index!=-1||v->requested_program!=0x11||
+    !gh_enemy_entry_has_registered_transform_resource(m->enemy_entry)||
+    w(m->root.bytes+0x2f4)!=0x00016f00u||o->source_bank||o->source_program!=0xaa||
+    o->source_flags||o->variations||o->bank!=1||o->program!=0x11||h(m->root.bytes+0x424)||
+    v->request_key!=&motion->pending_sound||o->record_index||
+    o->resource!=m->enemy_entry->resource.bytes||o->resource_bytes!=m->enemy_entry->resource.file_extent||
+    o->resource_bytes<0x1d68||o->sequence_offset!=w(o->resource+0x1d64)||
+    motion->motion.offset!=w(o->resource+0x1d60)||motion->sequence_offset!=o->sequence_offset||
+    !motion->bound||!motion->complete||!motion->sequence_valid||motion->b.model!=m||
+    motion->b.work!=m->work||motion->b.resource!=o->resource||motion->b.resource_bytes!=o->resource_bytes||
+    motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||motion->b.borrowed_resource_pools||
+    motion->b.borrowed_resource_handle||motion->b.borrowed_resource_snapshot_known)return 0;
+ const gh_actor_motion_invocation *c=&motion->original_call;
+ return c->complete&&c->release_previous&&c->model==m&&c->work==m->work&&c->resource==o->resource&&
+    c->resource_bytes==o->resource_bytes&&c->motion_offset==motion->motion.offset&&c->candidate_offset==o->sequence_offset&&
+    !c->start_frame_bits&&!motion->start_frame_bits&&c->blend_frames==1&&motion->blend_frames==1&&
+    c->flags==motion->flags&&c->flags==(m->root.bytes[0x17c3]?2u:0u);
+}
 /* Authored EM20 idle-motion cue 0x11 uses two slots with one sample. */
 static int r100_devil_idle_cue(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
@@ -2980,12 +3012,14 @@ static int r100_devil_idle_cue(const struct voice *v,int16_t bank,int16_t progra
  const gh_actor_model *model=v->model;
  if(!v->source_owner||v->part_index!=-1||bank<4||bank!=v->requested_bank||
     v->requested_program!=0x11||(program!=0x11&&program!=0x12)||
-    !model||!model->work||model->work->room!=0x100||!model->root.bytes||
+    !model||!model->work||!model->root.bytes||
     model->root.size<=0x1651||model->root.original_vtable214!=0x4479c8)return 0;
+ const int issued=registered_transform_step_live(v);
  const uint8_t *actor=model->root.bytes;
  const uint32_t cue_flags=program==0x11?0x00050105:0x00050005;
- if(h(actor+0x2fe)!=0x220||w(actor+0x564)!=0x220||w(actor+0x1644)!=0x400000||
-    actor[0x1651]!=0xff||h(p)!=(unsigned)bank||h(p+2)!=(unsigned)program||
+ if(h(actor+0x2fe)!=0x220||w(actor+0x564)!=0x220||
+    (!issued&&(model->work->room!=0x100||w(actor+0x1644)!=0x400000||actor[0x1651]!=0xff))||
+    h(p)!=(unsigned)bank||h(p+2)!=(unsigned)program||
     h(p+4)!=(unsigned)program-7||w(p+6)!=0x023c021e||w(p+0xa)||h(p+0xe)!=0x10||
     w(p+0x10)!=0x005a005a||w(p+0x14)!=0x005a0040||w(p+0x18)!=0x0080ff80||
     w(p+0x1c)!=0x00070000||w(p+0x20)!=cue_flags||
@@ -3173,8 +3207,10 @@ static int registered_transform_deflect_voice(const struct voice *v)
  const gh_actor_model *m=v->model;
  if(!v->registered_transform_deflect||!v->direct_request||v->part_index!=-1||!m||!m->enemy_entry||
     m!=&m->enemy_entry->initialize.model.model||!gh_enemy_entry_has_registered_transform_resource(m->enemy_entry))return 0;
- const gh_object_view *r=&m->enemy_entry->resource;const uint8_t *a=m->root.bytes;
- return m->root.size>=0x17c4&&h(a+0x2f4)==0x6f00&&a[0x2f6]<=1&&!a[0x2f7]&&r->bytes==v->counter_resource&&
+ const gh_object_view *r=&m->enemy_entry->resource;
+ /* Fresh F6 is captured only at6F/phase0/variant0. Its retained one-shot
+  * may submit after the original Move has advanced or selected again. */
+ return m->root.size>=0x17c4&&r->bytes==v->counter_resource&&
     r->file_extent==v->counter_resource_bytes&&same_finite_source(&r->source,&v->transform_deflect_source);
 }
 
@@ -5353,6 +5389,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->transform_critical_source=model->enemy_entry->resource.source;
   }
   if(origin&&part==-1){
+   if(registered_transform_step_origin(v,origin)){
+    v->registered_transform_step=1;v->counter_resource=origin->resource;v->counter_resource_bytes=origin->resource_bytes;
+   }
    if(!bank&&(program==7||program==0x134)&&model->enemy_entry&&
       model->enemy_entry->request.object_kind==0x202&&
       model->enemy_entry->request.dependency_kind>=0x200&&
@@ -6179,6 +6218,8 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
 {
  if(v->registered_item_spawn&&v->info.pending&&v->model&&!registered_item_spawn_live(v))
   return unsupported(s,0x2ce588);
+ if(v->registered_transform_step&&v->info.pending&&!registered_transform_step_live(v))
+  return unsupported(s,0x2cbf78);
  if(v->registered_transform_deflect&&v->info.pending&&!registered_transform_deflect_voice(v))
   return unsupported(s,0x2cbf78);
  if(v->registered_transform_critical&&v->info.pending&&v->model&&!registered_transform_critical_source(v))

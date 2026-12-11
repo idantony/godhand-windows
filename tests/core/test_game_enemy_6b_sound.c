@@ -323,7 +323,7 @@ static void transform_deflect_f6_hook(gh_enemy_devil_entry *call,gh_enemy_entry_
  const gh_object_view resource=e->resource;const gh_enemy_devil_entry *owner=e->transform_owner;
  const gh_model_view script=m->script;const int16_t room=e->b.work->room;
  gh_sound_span sample,data;C(!gh_audio_sample_at(f->registry,0,120,&sample,&data)&&word(sample.data)==485136);
- for(unsigned trial=0;trial<17;++trial){
+ for(unsigned trial=0;trial<19;++trial){
   memcpy(a,saved,m->root.size);memcpy(a+0x2f4,&(uint32_t){0x6f00},4);e->resource=resource;e->transform_owner=owner;
   m->script=script;m->native_identity=m;e->b.work->room=trial==1?0x100:trial==2?0x104:0x102;
   if(trial>=3&&trial<=8)transform_bad_source(e,trial-3);
@@ -340,6 +340,8 @@ static void transform_deflect_f6_hook(gh_enemy_devil_entry *call,gh_enemy_entry_
   else{
    C(!status&&handle&&!pc);
    if(trial==15){e->resource.source.generation++;C(gh_se_voice_update(voices)&&submissions==before);e->resource=resource;}
+   if(trial==17)memcpy(a+0x2f4,&(uint32_t){0x1500},4);
+   if(trial==18)memcpy(a+0x2f4,&(uint32_t){0x4b00},4);
    if(trial==16)a[0x2f6]=1; /* Original23DBBC advances after direct F6 submission. */
    C(!gh_se_voice_update(voices));gh_se_voice_info info;C(!gh_se_voice_query(voices,handle,&info)&&info.native_voice&&!info.pending&&
     info.bank==0&&info.program==0xf6&&info.sample_slot==120&&info.rate==18000&&info.adsr2==0x5fc0&&
