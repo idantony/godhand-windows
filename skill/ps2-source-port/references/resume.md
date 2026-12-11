@@ -2,6 +2,21 @@
 
 ## Active R102 combat investigation
 
+Verified source `12edf864` is R/source15. R/identities15.json binds 441
+executed native tests to the three Windows programs and nine QA launches.
+R/routes15 passes five routes. R/device15 matches R/pressure-bounded15
+through tick 10165 (Gene 86 HP, 1587 scene Presents and 186 card Presents).
+R/pressure15 and R/heat-late15 both reach 20A178 when Gene strikes back,
+at 10166 and 10314. Preserve both as strict-prefix inputs. Check the new
+enemy's HP, motion, continued AI and actual defeats after a fix. A later
+tick by itself does not establish gate progress.
+
+R/ordinary15/check.log verifies an empty-profile, zero-argument launch of
+the main executable, movement, Square, 1700 scene Presents and normal
+close at 1868 in R100. Its old driver rejected a short-route label. Keep
+that result separate from the successful process and independent checker.
+The QA recordings do not extend this ordinary-window result.
+
 The user resumed after the source7 pause. Use W below and the current Git
 head. P is `V/post-transform-lifecycle-integrated-dec07`, R is
 `V/r102-gate-dec12`. P/PAUSED-source7.json is historical. Its frozen head
@@ -18,7 +33,8 @@ Heat, defeats 1, dead16 true and door closed. It uses a prepared save.
   10091. R/heat-late11 delays Square and reaches 21A538 at 10154.
 - R/child11 crossed 217980 and reached 23B968 at 9478. Source12 corrects
   landing and holding release and adds 6B. The patched 2A8578 branches past
-  2A84A8 when t1 is nonzero. At 21821C, 21867C, 2188D8 and 23C344 t1 is
+  2A84A8 when the low halfword of t1 is nonzero. At 21821C, 21867C,
+  2188D8 and 23C344 this halfword is
   zero, so the native release flag is one. R/native12-focus.json covers
   five motion, enemy and sound components. R/child12 matches 9376 raw and
   state records, then reaches its 9650 cap. R/identities12.json binds the
