@@ -3,6 +3,7 @@
 #include "game_enemy_motion.h"
 #include "game_actor_motion_call.h"
 #include "registered_transform_retreat_voice_fixture.inc"
+#include "registered_transform_sixb_voice_fixture.inc"
 typedef struct {
  gh_disc *disc;gh_audio_registry *registry;gh_dvd_jobs *dvd;gh_game_cockpit *cockpit;
  const gh_actor_attached_sound_bindings *binding;gh_actor_attached_sound source;
@@ -108,6 +109,7 @@ static void transform_frame2_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
  C(!gh_actor_attached_sound_abort(&f->source)&&!model->sound_borrowers);
  e->b.init->random=before_init;memcpy(a,saved,model->root.size);free(saved);model->motion_owner=&init.motion.motion;
  verify_transform_retreat_voice(e,&init.motion.motion,&f->source,&binding,&geometry,voices,f->registry);
+ verify_transform_sixb_voice(e,&init.motion.motion,&f->source,&binding,&geometry,voices);
  gh_actor_motion_call release={0};C(!gh_actor_motion_call_open_release_002a84a8(&release,&init.motion.motion,NULL,NULL)&&!gh_actor_motion_call_release_step_002a84a8(&release));model->motion_owner=NULL;
  gh_se_voice_destroy(voices);memcpy((uint8_t*)e->b.work+0x5e4,&disabled,4);
 }

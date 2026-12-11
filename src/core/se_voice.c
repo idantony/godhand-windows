@@ -2708,6 +2708,17 @@ static int registered_retreat_announcement(const struct voice *v)
     c->flags==m->flags&&gh_actor_motion_registered_transform_retreat(&m->b,
       c->motion_offset,c->candidate_offset,c->start_frame_bits,c->blend_frames,c->flags);
 }
+/* Original23C5F4 ->2744E0 is a direct cue after root/chooser. The chooser
+ * can already have changed selector6B; its completed C1 still owns the cue. */
+static int registered_sixb_cue(const struct voice *v)
+{
+ if(!v->direct_request||v->part_index!=-1||
+    (v->requested_program!=10&&v->requested_program!=11)||!v->model||
+    !gh_enemy_entry_has_registered_transform_resource(v->model->enemy_entry))return 0;
+ const gh_actor_motion *m=v->model->motion_owner;const uint8_t *a=v->model->root.bytes;
+ return m&&a&&!h(a+0x424)&&m->b.model==v->model&&
+    gh_actor_motion_bound_transform_recovery(m);
+}
 static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_sequence_sound_proof *origin)
 {
 #ifdef GH_NATIVE_STARTUP_QA
@@ -2743,7 +2754,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
    * and bank owner certify the same platform operation, without an AI gate. */
   /* Curve flags10 otherwise requires the original SEQ producer. The
    * authenticated218258 launch announcement is the bounded direct caller. */
-  if(h(v->descriptor+14)==0x10&&!registered_retreat_announcement(v))return;
+  if(h(v->descriptor+14)==0x10&&!registered_retreat_announcement(v)&&!registered_sixb_cue(v))return;
   if(!gh_enemy_entry_model_is_registered(v->model))return;
   resource=v->model->enemy_entry->resource.bytes;bytes=v->model->enemy_entry->resource.file_extent;
  }
