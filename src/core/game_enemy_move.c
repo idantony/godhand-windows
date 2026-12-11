@@ -1674,6 +1674,7 @@ static int registered_em00_getup_owner(const gh_enemy202_move *,const uint8_t *)
 static int registered_em00_getup_motion(const gh_enemy202_move *);
 static int registered_em00_getup_part0(const gh_enemy202_move *,const uint8_t *);
 static int invalid_registered_motion_witness(const gh_enemy202_move *);
+static int registered_devil_attack_motion(const gh_enemy202_move *);
 static int registered_linked_turn_effect(const gh_enemy202_move *,const uint8_t *,const uint8_t **);
 static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **effect_record)
 {
@@ -2190,7 +2191,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         fprintf(stderr,"]}\n");
     }
 #endif
-    if(!canonical_escape&&!registered_sweep&&!charge&&!charge_records&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
+    const int registered_devil_melee=registered_devil_attack_motion(s);
+    if(!registered_devil_melee&&!canonical_escape&&!registered_sweep&&!charge&&!charge_records&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
        !route&&!lunge&&!em0f_strike&&!wave4_short&&!wave4_escape&&!r101&&!r102&&!r102_em02&&!west_em02&&!r200_em02&&!registered_sequence&&!r102_em0a&&!story_escape&&!r200_melee&&!r200_trail&&
        !r105&&!arena&&!arena_boss_attack&&!paired_boss&&!arena_escape&&!formation&&!arena_slide&&!bound_slide&&!arena_em0a&&
        ((!devil&&!devil_grab&&!devil_hold&&!devil_ranged&&!devil_melee&&!devil_combo&&!escape&&!em0a&&(s->pending_ai_pc!=0x21a538||
@@ -4575,7 +4577,7 @@ static gh_actor_motion_status continue_ordinary_00212670(gh_enemy202_move *s,uin
 
 /* Shared own-resource EM20 invocation, independent of placement. The
  * constructor owns MD0/TM3 and its captured issued source after the parent
- * retires; this caller owns the completed1BC0/1BC8 start0 blend10 C1. */
+ * retires. Each consumer checks its own original motion call. */
 static int registered_devil_resource(const gh_enemy202_move *s)
 {
  const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
@@ -4624,6 +4626,25 @@ static int registered_devil_retreat_motion(const gh_enemy202_move *s)
     call->blend_frames==10&&m->blend_frames==10&&call->flags==mirror&&m->flags==mirror;
 }
 
+/* 21F5A4 opens the authored EM20 attack row with start0/blend10/C1.
+ * The original selector is shared across rooms; authenticate its actual own
+ * resource and completed call rather than a placement or legacy wrapper. */
+static int registered_devil_attack_motion(const gh_enemy202_move *s)
+{
+ if(s->pending_ai_pc!=0x21a538||!registered_devil_resource(s))return 0;
+ const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
+ const gh_object_view *r=&e->resource;const gh_actor_motion_invocation *c=&m->original_call;
+ if(r->file_extent<0x1c4c||!m->bound||!m->complete||!m->sequence_valid||
+    m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||!c->complete||!c->release_previous||
+    c->model!=m->b.model||c->work!=e->b.work||c->resource!=r->bytes||c->resource_bytes!=r->file_extent||
+    c->motion_offset!=m->motion.offset||c->candidate_offset!=m->sequence_offset||
+    c->start_frame_bits||m->start_frame_bits||c->blend_frames!=10||m->blend_frames!=10||
+    c->flags!=m->flags||(c->flags&~2u))return 0;
+ return (c->motion_offset==word(r->bytes+0x1c30)&&
+          (c->candidate_offset==word(r->bytes+0x1c34)||c->candidate_offset==word(r->bytes+0x1c38)))||
+        (c->motion_offset==word(r->bytes+0x1c44)&&c->candidate_offset==word(r->bytes+0x1c48));
+}
+
 /* Devil 0220 within the rank >= 3 idle radius. Attack choice at 262AA8
  * consumes the rear reaction and melee or ranged draws before 212670. */
 static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,
@@ -4638,7 +4659,8 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
     const uint32_t route=word(p+0x16d4),behavior=word(p+0x16d0);
     const float behind=number(word(p+0x760)),face=number(word(p+0x768));
     const float guard=number(word(p+0x17cc));
-    const int registered=idle_caller?registered_devil_idle_motion(s):registered_devil_retreat_motion(s);
+    const int registered=idle_caller?registered_devil_idle_motion(s):
+        (registered_devil_retreat_motion(s)||registered_devil_attack_motion(s));
     if((entry->transform_owner&&!registered)||
         (work->room!=0x100&&!registered)||word(p+0x564)!=0x220||
         !isfinite(distance)||distance<0||!isfinite(behind)||!isfinite(face)||!isfinite(guard)||
@@ -8701,7 +8723,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         !word(p+params+4)&&
         word(p+params+8)==0x4a&&word(p+params+12)==UINT32_MAX&&!cue;
     const int devil_melee=profile==0xd&&s->pending_ai_pc==0x21a538&&
-        runtime->entry->b.work->room==0x100&&word(p+0x564)==0x220&&half(p+0x2fe)==0x220&&
+        (runtime->entry->b.work->room==0x100||registered_devil_attack_motion(s))&&word(p+0x564)==0x220&&half(p+0x2fe)==0x220&&
         half(p+0x640)==0xff&&word(p+params+4)==40&&word(p+params+8)==0x3e&&
         word(p+params+12)==UINT32_MAX&&!cue;
     const int r104_brace=profile==0x10&&s->pending_ai_pc==0x226450&&
@@ -10310,8 +10332,17 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         p[0x2f6]<=1&&!p[0x2f7]&&!p[0x17c3]&&registered_unarmed_destination_owner(s,p);
     const int released_attack=s->enemy&&registered_released_formation_owner(s,p)&&
         s->pending_ai_pc==0x21a538&&half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&!p[0x2f7];
-    const int devil=work->room==0x100&&dependency==0x220&&half(p+0x2fe)==0x220&&
-        half(p+0x640)==0xff&&s->pending_ai_pc==0x21a538&&!p[0x2f7];
+    const int registered_devil=registered_devil_resource(s);
+    const int devil=(work->room==0x100||registered_devil)&&dependency==0x220&&half(p+0x2fe)==0x220&&
+        half(p+0x640)==0xff&&s->pending_ai_pc==0x21a538&&(!p[0x2f7]||post_sample);
+    /* A typed transform witness is authoritative even in an old admitted room.
+     * Before the bind use its issued resource; thereafter retain the actual
+     * 21F5A4 C1, including across a chooser which rewrites the AI state. */
+    if((runtime->entry->transform_owner||gh_enemy_entry_model_is_registered(&runtime->entry->initialize.model.model))&&dependency==0x220&&
+       (!registered_devil||(!post_sample&&(half(p+0x2f4)!=0x1500||p[0x2f6]>1||p[0x2f7]))||
+        ((p[0x2f6]||post_sample||s->substate67_stage==ATTACK_EFFECT)&&!registered_devil_attack_motion(s))))
+        return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(registered_devil&&!s->wait_resource.owner)s->wait_resource=runtime->entry->resource.source;
     uint32_t pc=0;
     if((s->pending_ai_pc==0x231ac0&&!reverse)||(s->pending_ai_pc==0x232500&&!wide_kick&&!r104_wide&&!em03_45)||
        (!canonical_attack&&!unarmed_attack&&!released_attack&&!r101&&!r102&&!r105&&!r200&&!arena&&!arena_em0a&&!arena_em27&&!em0f&&!boss&&!devil&&!r104&&!r104_wide&&!em03_45&&!west_patrol&&!r100_at2_formation(work,p)&&

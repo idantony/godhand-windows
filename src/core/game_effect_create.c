@@ -796,6 +796,31 @@ static int devil_melee_effect_index(uint32_t index)
  return index>=0x4c&&index<=0x4e;
 }
 
+/* Original21F7B0 / SEQ producer on a real own-resource EM20 attack.
+ * Its CORE rows do not depend on the current room. Keep the registered
+ * owner and exact completed2A8578 C1 when admitting another placement. */
+static int registered_devil_melee_owner(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ if(!model||!actor||!gh_enemy_entry_model_is_registered(model))return 0;
+ const gh_enemy_entry *e=model->enemy_entry;
+ if(!gh_enemy_entry_has_registered_transform_resource(e)||model!=&e->initialize.model.model||
+    actor->bytes!=e->object.view.bytes||model->work!=e->b.work)return 0;
+ const gh_actor_motion *m=model->motion_owner;const gh_object_view *r=&e->resource;
+ if(!m||m->b.model!=model||m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||
+    m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
+    m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
+    r->file_extent<0x1c4c||!m->bound||!m->complete||!m->sequence_valid||
+    m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent)return 0;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ if(!c->complete||!c->release_previous||c->model!=model||c->work!=e->b.work||
+    c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
+    c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||
+    c->blend_frames!=10||m->blend_frames!=10||c->flags!=m->flags||(c->flags&~2u))return 0;
+ return (c->motion_offset==w(r->bytes+0x1c30)&&
+          (c->candidate_offset==w(r->bytes+0x1c34)||c->candidate_offset==w(r->bytes+0x1c38)))||
+        (c->motion_offset==w(r->bytes+0x1c44)&&c->candidate_offset==w(r->bytes+0x1c48));
+}
+
 static int devil_melee_effect_row(const uint8_t *row,unsigned index)
 {
  return index<2&&w(row)==(index?0x1eee8010u:0x1eee0010u)&&w(row+4)==0x00c00000u&&
@@ -1864,7 +1889,10 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   }
  }
  if(c->request.bank==0x58&&devil_melee_effect_index(c->request.index)&&c->configuration_nested_scale){
-  if(c->count!=2||b->work->room!=0x100)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  const int registered=registered_devil_melee_owner(b->model,c->request.actor);
+  if(c->count!=2||(b->work->room!=0x100&&!registered)||
+     (gh_enemy_entry_model_is_registered(b->model)&&!registered))
+   return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<2;++i)
    if(!devil_melee_effect_row(entry.bytes+16+i*0x2f0,i))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
