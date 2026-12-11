@@ -123,7 +123,7 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
   if(bad==5)a[0x2f7]=4;
   if(bad==6)tf_put(a+0x564,0x221);
   TM_CHECK(gh_actor_motion_call_open_parameters_002a8578(&denied,motion,&next,
-   launch+(bad==7),seq+(bad==8),bad==9?0x3f800000:0x40000000,bad==10?3:2,bad==11?0:2)==
+   launch+(bad==7),seq+(bad==8),bad==9?0x3f800000:0x40000000,bad==10?3:2,bad==11?0:2,1)==
    GH_ACTOR_MOTION_UNSUPPORTED&&denied.frontier==0x157568&&!denied.active&&
    !memcmp(&live,motion,sizeof(live)));
   e->resource=resource;
