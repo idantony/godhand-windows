@@ -1,6 +1,6 @@
 /* Genuine registered factory/model, body shape and PL00 Give/Take ledger. */
-static void transform_heat_take_packet(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
- const gh_enemy_actor_bindings *b,unsigned base_power,unsigned program)
+static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
+ const gh_enemy_actor_bindings *b,unsigned base_power,unsigned program,int normal)
 {
  gh_game_init_state *init=e->b.init,*saved_init=malloc(sizeof(*init));TM_CHECK(saved_init);*saved_init=*init;
  uint8_t *a=e->object.view.bytes,saved[GH_EM202_BYTES];memcpy(saved,a,sizeof(saved));
@@ -35,19 +35,21 @@ static void transform_heat_take_packet(gh_enemy_entry *e,gh_enemy_devil_finish *
  const uint8_t *thresholds=(const uint8_t*)e->b.boot_elf+threshold_offset;
  for(unsigned attack=0;attack<3;++attack)for(unsigned amplified=0;amplified<2;++amplified)
  for(unsigned selector=0;selector<3;++selector){
+  if(normal&&!amplified)continue;
   memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);memset(save,0,sizeof(save));
   tf_put(a+0x548,0x014a014a);tf_put(a+0x54c,0);tf_put(a+0x770,0);tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);
   tf_put(a+0x16d0,0x04200102);tf_put(a+0x16d4,0x08100400);
   tf_put(a+0x2f4,attack==2?0x00010001:attack?0x00016b00:0x00011500);
-  tf_put(player_bytes+0x2f4,attack==2?0x0b00:0x00010b00);
+  tf_put(player_bytes+0x2f4,normal?0x00010600u:attack==2?0x0b00:0x00010b00);
+  tf_put(player_bytes+0x5e8,normal?29u:13u);tf_put(player_bytes+0x15f4,normal?0x500u:0x510u);
   tf_put(a+0x5b4,0);tf_put(a+0x5b8,0);
   const uint16_t seq=amplified?0x940:0;memcpy(a+0x3ac,&seq,2);memset(a+0x17ca,0,2);a[0x17bc]=(uint8_t)selector;
-  tf_put(init->heat,0x42f00000);tf_put(init->heat+4,0x42a00000);tf_put(init->heat+8,0);tf_put(init->heat+12,0x42f00000);init->heat[0x10]=1;
+  tf_put(init->heat,0x42f00000);tf_put(init->heat+4,0x42a00000);tf_put(init->heat+8,0);tf_put(init->heat+12,0x42f00000);init->heat[0x10]=(uint8_t)!normal;
   tf_put(init->enemies+0x514,0);gh_game_mt_seed_0030f2b0(&init->random,7);gh_game_mt expected=init->random;uint32_t draw;
   if(selector==1)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   /* Original28FCB0 uses1.5 for the authored receiver622==1, otherwise2. */
   const unsigned power=base_power*(amplified?2u:1u);
-  const uint16_t hp=(uint16_t)(330u-(a[0x622]==1?(3u*power+1u)/2u:2u*power));
+  const uint16_t hp=(uint16_t)(330u-(normal?power:a[0x622]==1?(3u*power+1u)/2u:2u*power));
   const uint32_t reaction=amplified?0x101:1;
   gh_enemy202_hit_call call={0};
   if(!attack&&!amplified&&!selector){
@@ -63,6 +65,21 @@ static void transform_heat_take_packet(gh_enemy_entry *e,gh_enemy_devil_finish *
     tf_put(player_bytes+0x15f4,0x510);
    }
    memcpy(body->bytes,packet,body->size);e->resource=resource;
+  }
+  if(normal&&!attack&&!selector){
+   uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
+   for(unsigned bad=0;bad<5;++bad){
+    memcpy(body->bytes,packet,body->size);memcpy(a,before,sizeof(before));
+    if(bad==0)tf_put(body->bytes+0x4c,5);if(bad==1)tf_put(body->bytes+0x44,0x0007000a);
+    if(bad==2)tf_put(body->bytes+0x60,1);
+    if(bad==3){const uint16_t closed=0x840;memcpy(a+0x3ac,&closed,2);}
+    if(bad==4)tf_put(a+0x16d4,word(a+0x16d4)|0x40000u);
+    uint8_t denied_actor[GH_EM202_BYTES];memcpy(denied_actor,a,sizeof(denied_actor));
+    gh_enemy202_hit_call denied={0};
+    TM_CHECK(gh_enemy_devil_hit_0020a178(&denied,e,&finish->hitareas,b->actors,&player.view,1,&pc)&&
+     !denied.phase&&!memcmp(denied_actor,a,sizeof(denied_actor))&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   memcpy(body->bytes,packet,body->size);memcpy(a,before,sizeof(before));
   }
   /* Missing geometry pauses after the original damage and counter draw. */
   const gh_actor_motion_status first=gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc);
@@ -94,7 +111,9 @@ static void transform_heat_take_packet(gh_enemy_entry *e,gh_enemy_devil_finish *
 static void transform_heat_take_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
  const gh_enemy_actor_bindings *b)
 {
- transform_heat_take_packet(e,finish,b,6,10);
- transform_heat_take_packet(e,finish,b,3,100);
- puts("PASS registered own220 PL00 Give7/6 and Give7/3: attack, recovery, chained reaction, SEQ100, selectors0/1/2, ray retry, source refusal and post stun/impact MT");
+ transform_punch_packet(e,finish,b,6,10,0);
+ transform_punch_packet(e,finish,b,3,100,0);
+ transform_punch_packet(e,finish,b,4,100,0);
+ transform_punch_packet(e,finish,b,4,100,1);
+ puts("PASS registered own220 PL00 Give7/6, 7/3, 7/4: attack, recovery, chained reaction, SEQ100, selectors0/1/2, ray retry, source refusal and post stun/impact MT");
 }

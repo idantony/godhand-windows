@@ -2424,26 +2424,30 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
 
 /* The retained original PL00 Give7 is shared by registered own220 in any
  * room. Current attack/recovery selector does not identify this Take. */
-static int registered_transform_heat_punch(const gh_enemy_entry *entry,
+static int registered_transform_punch(const gh_enemy_entry *entry,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
     const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
-    return gh_enemy_entry_has_registered_transform_resource(entry)&&body&&body->bytes&&body->size>=0x64&&
+    if(!(gh_enemy_entry_has_registered_transform_resource(entry)&&body&&body->bytes&&body->size>=0x64&&
         body->group==2&&!body->fallback&&body->state==entry->b.init&&
         !gh_hitarea_object_actor(body,&owner)&&owner==&entry->object.view&&
         !gh_hitarea_object_last_hit_actor(body,&source)&&source==player&&
-        player&&player->bytes&&player->size>0x1684&&player->original_vtable214==0x41d220&&
+        player&&player->bytes&&player->size>=0x600&&player->original_vtable214==0x41d220&&
         word(player->bytes+0x214)==0x41d220&&half(player->bytes+0x2fe)==0x100&&
-        /* The previous attack's Give can arrive after 123ACC has already
-         * reset the player to phase zero for the buffered next strike. */
+        !word(player->bytes+0x5fc)&&half(body->bytes+0x46)==7&&
+        !word(body->bytes+0x40)&&word(body->bytes+0x60)==3))return 0;
+    const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
+    /* A published normal punch outlives the originating combo selection. */
+    if(!entry->b.init->heat[0x10])return power==4&&program==100;
+    /* The previous attack's Give can arrive after 123ACC has already
+     * reset the player to phase zero for the buffered next strike. */
+    return player->size>0x1684&&
         half(player->bytes+0x2f4)==0x0b00&&player->bytes[0x2f6]<=1&&!player->bytes[0x2f7]&&
         (word(player->bytes+0x15f4)&0x10u)&&entry->b.init->heat[0x10]==1&&
-        !word(player->bytes+0x5fc)&&half(body->bytes+0x46)==7&&
-        !word(body->bytes+0x40)&&word(body->bytes+0x60)==3&&
-        ((word(body->bytes+0x4c)==6&&half(body->bytes+0x44)==10)||
-         (word(body->bytes+0x4c)==3&&half(body->bytes+0x44)==100));
+        /* 3BC7D0 and the two 10A408 sides for skills 0, 4, 10 and 13. */
+        ((power==6&&program==10)||((power==3||power==4)&&program==100));
 }
-static gh_actor_motion_status transform_heat_punch(gh_enemy202_hit_call *call,
+static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
     const gh_enemy_entry *entry,const gh_hitarea_object *body,gh_game_scene_tables *actors,
     const gh_title_player_view *player,unsigned rank,uint32_t *frontier)
 {
@@ -2456,6 +2460,10 @@ static gh_actor_motion_status transform_heat_punch(gh_enemy202_hit_call *call,
             return stop(frontier,0x20a178);
         if(cooldown>0)return GH_ACTOR_MOTION_OK;
         uint16_t flags=half(p+0x3ac);if(half(p+0x17ca))flags&=(uint16_t)~0x100u;
+        /* Ordinary punches take D398/CD00/D140's SEQ100 early returns.
+         * Forced counters and unamplified punches require separate paths. */
+        if(!entry->b.init->heat[0x10]&&(!(flags&0x100u)||(word(p+0x16d4)&0x40000u)))
+            return stop(frontier,0x20bce8);
         /* Standing nonlethal Take only; retain the original airborne, armor,
          * special-status and forced-counter boundaries before damage. */
         if((int16_t)half(p+0x54a)<=24||drain>0||block>0||armor>0||
@@ -2491,7 +2499,7 @@ static gh_actor_motion_status transform_heat_punch(gh_enemy202_hit_call *call,
             if((int32_t)word(p+0x16ec)<=0){points+=word(p+0x17b4)<10?5u:20u;put(p+0x16e8,points);}
             if((int32_t)points>200){put(p+0x16ec,rank>=3?300u:150u);put(p+0x16e8,0);put(p+0x16dc,0);}
         }
-        /* D138 is zero; CAC8 selector1 draws before active Heat declines.
+        /* D138 is zero. CAC8 selector1 draws before Heat or SEQ100 declines.
          * D398/CD00/D140 then decline before their own random branches. */
         if(p[0x17bc]==1){uint32_t draw;if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31cfe0);}
         call->phase=17;
@@ -2525,8 +2533,8 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
        gh_hitarea_object_last_hit_actor(body,&source)||!(word(body->bytes+0x60)&1u))
         return stop(frontier,0x20a178);
     const uint16_t effect=half(body->bytes+0x46);
-    if(registered_transform_heat_punch(entry,body,player))
-        return transform_heat_punch(call,entry,body,actors,player,rank,frontier);
+    if(registered_transform_punch(entry,body,player))
+        return transform_punch_take(call,entry,body,actors,player,rank,frontier);
     const int opening=entry->b.work->room==0x100;
     if(opening&&effect==0x2e)return environment_hit(call,entry,body,NULL,source,player,rank,frontier);
     /* Actual active PL00 row10 wave: Give2A/5, with original t0=1 at20A5C0.
@@ -3861,7 +3869,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const uint32_t dependency = word(p + 0x564);
     const int manager_active = (int32_t)word(init->enemies + 0x514) > 0;
     const int heat_wave=r100_heat_wave_impact(call,entry,body,enemy,player);
-    const int transform_punch=!enemy&&call->effect==7&&registered_transform_heat_punch(entry,body,player);
+    const int transform_punch=!enemy&&call->effect==7&&registered_transform_punch(entry,body,player);
     const gh_title_player_view *exhausted_source=NULL;
     gh_title_player_view *exhausted_owner=NULL;
     const gh_actor_model *exhausted_model=enemy?&enemy->entry.initialize.model.model:NULL;
@@ -4386,7 +4394,7 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
     const uint8_t *thresholds,uint32_t *frontier)
 {
     uint8_t *p=entry->object.view.bytes;
-    const int transform_punch=call->effect==7&&registered_transform_heat_punch(entry,&hitareas->units[0],player);
+    const int transform_punch=call->effect==7&&registered_transform_punch(entry,&hitareas->units[0],player);
     if(call->effect==7&&!transform_punch)return stop(frontier,0x208be0);
     const int amplified=!!(half(p+0x3ac)&0x100u);
     const int environmental_contact=call->effect==0x2e&&entry->b.work&&
