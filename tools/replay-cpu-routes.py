@@ -3,11 +3,13 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import json
+import os
 import math
 from pathlib import Path
 import re
 import subprocess
 import sys
+import threading
 
 
 TOOLS = Path(__file__).resolve().parent
@@ -194,7 +196,56 @@ def check_requested_options(options, launch):
                 raise ValueError('missing or different read-only observation window')
 
 
-def adopt_route(route, source, receipt, executable):
+class AdoptionInputPins:
+    """Batch-local held ISO/decoder hashes; serialize pin/check/close across workers."""
+    def __init__(self):
+        self.pins = runner.InputPins()
+        self.lock = threading.RLock()
+        self.hashes = {}
+        self.closed = False
+
+    def digest(self, path):
+        path = Path(path).resolve()
+        key = os.path.normcase(str(path))
+        with self.lock:
+            if self.closed:
+                raise ValueError('adoption input pins closed')
+            if not self.pins.unchanged():
+                raise ValueError('adoption static input changed')
+            if key not in self.hashes:
+                value = self.pins.pin(path, static=True)
+                record = self.pins.static_inputs[str(path)]
+                if not (record['identity']['st_dev'] and record['identity']['st_ino'] and record['change_time']):
+                    self.closed = True
+                    self.pins.close()
+                    raise ValueError('adoption input lacks stable identity/change time')
+                self.hashes[key] = value
+            return self.hashes[key]
+
+    def unchanged(self):
+        with self.lock:
+            return not self.closed and self.pins.unchanged()
+
+    def close(self):
+        with self.lock:
+            self.pins.close()
+            self.closed = True
+
+
+def adopt_route(route, source, receipt, executable, input_pins=None):
+    own = input_pins is None
+    pins = input_pins if input_pins is not None else AdoptionInputPins()
+    try:
+        result = _adopt_route(route, source, receipt, executable, pins)
+        if not pins.unchanged():
+            raise ValueError('adoption static input changed')
+        return result
+    finally:
+        if own:
+            pins.close()
+
+
+def _adopt_route(route, source, receipt, executable, input_pins):
     """Authenticate retained evidence without copying, repairing or launching it."""
     name, reference, mode, through, donor, pace, options = route
     trial = source / name
@@ -202,6 +253,7 @@ def adopt_route(route, source, receipt, executable):
     verification = runner.read(trial / 'verification.json')
     comparison = runner.read(trial / 'comparison.json')
     command = launch.get('argv', launch.get('command'))
+    static_paths = {Path(path).resolve() for path in command[1:3]}
     original = raw_runner.recorded_launch(reference)
     original_command = original.get('argv', original.get('command'))
     exe, build = runner.pinned_build(receipt)
@@ -250,7 +302,8 @@ def adopt_route(route, source, receipt, executable):
                 launch['report_sha256'] != build['report_sha256']):
             raise ValueError('adopted build receipt differs')
         for path, value in launch['input_sha256'].items():
-            if runner.digest(Path(path)) != value:
+            digest = input_pins.digest if Path(path).resolve() in static_paths else runner.digest
+            if digest(Path(path)) != value:
                 raise ValueError('adopted input hash differs')
     for filename, value in checks.items():
         if value is None or runner.digest(trial / filename) != value:
@@ -261,7 +314,7 @@ def adopt_route(route, source, receipt, executable):
             runner.digest(reference_tape) != launch['tape_sha256'] or
             original.get('tape_sha256', launch['tape_sha256']) != launch['tape_sha256']):
         raise ValueError('adopted reference input tape differs')
-    input_hashes = {str(Path(path)): runner.digest(Path(path)) for path in command[1:3]}
+    input_hashes = {str(Path(path)): input_pins.digest(Path(path)) for path in command[1:3]}
     for path, value in input_hashes.items():
         prior = original.get('input_sha256', {}).get(path)
         if prior is not None and prior != value:
@@ -407,11 +460,11 @@ def adopt_route(route, source, receipt, executable):
     return result
 
 
-def resume_route(route, destination, receipt, executable, source, adopt_only):
+def resume_route(route, destination, receipt, executable, source, adopt_only, input_pins=None):
     trial = source / route[0] if source else None
     if trial is not None and (trial / 'verification.json').is_file():
         try:
-            return adopt_route(route, source, receipt, executable)
+            return adopt_route(route, source, receipt, executable, input_pins)
         except (KeyError, TypeError, ValueError, OSError, IndexError) as error:
             return dict(name=route[0], passed=False, adopted_from=str(trial), error=str(error))
     if adopt_only:
@@ -441,13 +494,23 @@ def main():
         _, build = runner.pinned_build(receipt)
         executable = build['executable_sha256']
         destination.mkdir(parents=True, exist_ok=False)
-        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            futures = [pool.submit(resume_route, route, destination, receipt, executable,
-                                   source, args.adopt_only) for route in routes]
-            results = [future.result() for future in futures]
+        input_pins = AdoptionInputPins()
+        try:
+            with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+                futures = [pool.submit(resume_route, route, destination, receipt, executable,
+                                       source, args.adopt_only, input_pins) for route in routes]
+                results = [future.result() for future in futures]
+            if not input_pins.unchanged():
+                for result in results:
+                    if 'adopted_from' in result:
+                        result.update(passed=False, error='adoption static input changed before batch completion')
+            static_inputs = dict(bytes_read=input_pins.pins.bytes_read, files=input_pins.pins.static_inputs)
+        finally:
+            input_pins.close()
         passed = all(result['passed'] for result in results)
         runner.write(destination / 'results.json', dict(passed=passed, executable_sha256=executable,
-                     receipt=str(receipt), receipt_sha256=runner.digest(receipt), routes=results))
+                     receipt=str(receipt), receipt_sha256=runner.digest(receipt), routes=results,
+                     adoption_static_inputs=static_inputs))
         print(f"{sum(result['passed'] for result in results)}/{len(results)} matched. {destination / 'results.json'}")
         return 0 if passed else 1
     except (KeyError, TypeError, OSError, ValueError) as error:

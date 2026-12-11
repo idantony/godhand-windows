@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 
@@ -364,6 +365,62 @@ class TestAdoptedRoutes(unittest.TestCase):
     def test_changed_receipted_executable_is_rejected(self):
         self.exe.write_bytes(b'changed')
         self.assertFalse(self.adopt()['passed'])
+
+
+class TestAdoptionInputPins(unittest.TestCase):
+    def test_parallel_reuse_reads_once_and_closes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'input'
+            path.write_bytes(b'authenticated' * 100)
+            pins = routes.AdoptionInputPins()
+            try:
+                with ThreadPoolExecutor(max_workers=4) as pool:
+                    values = list(pool.map(pins.digest, [path] * 12))
+                self.assertEqual(len(set(values)), 1)
+                self.assertEqual(pins.pins.bytes_read, path.stat().st_size)
+                streams = [stream for stream, _ in pins.pins.files.values()]
+            finally:
+                pins.close()
+            self.assertTrue(all(s.closed for s in streams))
+            with self.assertRaisesRegex(ValueError, 'closed'):
+                pins.digest(path)
+
+    def test_change_time_and_identity_checked_before_reuse(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'input'
+            path.write_bytes(b'original')
+            pins = routes.AdoptionInputPins()
+            try:
+                pins.digest(path)
+                old_time = next(iter(pins.pins.static_inputs.values()))['change_time']
+                with patch.object(routes.runner, 'change_time', return_value=old_time + 1):
+                    with self.assertRaisesRegex(ValueError, 'changed'):
+                        pins.digest(path)
+                path.write_bytes(b'replaced data')
+                with self.assertRaisesRegex(ValueError, 'changed'):
+                    pins.digest(path)
+            finally:
+                pins.close()
+
+    def test_standalone_adoption_closes_pins_on_failure(self):
+        pins = routes.AdoptionInputPins()
+        with patch.object(routes, 'AdoptionInputPins', return_value=pins), \
+                patch.object(routes, '_adopt_route', side_effect=ValueError('failed')):
+            with self.assertRaisesRegex(ValueError, 'failed'):
+                routes.adopt_route(None, None, None, None)
+        self.assertTrue(pins.closed)
+
+    def test_unavailable_change_time_fails_closed_without_cached_reuse(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'input'
+            path.write_bytes(b'original')
+            pins = routes.AdoptionInputPins()
+            with patch.object(routes.runner, 'change_time', return_value=None):
+                with self.assertRaisesRegex(ValueError, 'stable identity'):
+                    pins.digest(path)
+            self.assertTrue(pins.closed)
+            self.assertFalse(pins.hashes)
+            self.assertTrue(all(stream.closed for stream, _ in pins.pins.files.values()))
 
 
 if __name__ == '__main__':
