@@ -558,10 +558,13 @@ static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
 static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
-    if(!registered_md2_player_contact(enemy,body,player)&&!registered_md2_combo_contact(enemy,body,player))return 0;
+    if(!body||!body->bytes||body->size<0x64)return 0;
     const uint8_t *p=enemy->entry.object.view.bytes;
     const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c);
-    return (half(p+0x3ac)&~0x8000u)==0x900&&word(p+0x17b4)==power*2&&
+    if(effect==7?!registered_md2_combo_contact(enemy,body,player):
+       !registered_md2_player_contact(enemy,body,player))return 0;
+    const unsigned sequence=half(p+0x3ac)&~0x8000u;
+    return (sequence==0x900||(effect==7&&sequence==0x901))&&word(p+0x17b4)==power*2&&
         word(p+0x17ac)==half(p+0x54a)+power*2&&
         word(p+0x2f4)==(effect==0x12?0x701u:0x101u);
 }
@@ -2999,12 +3002,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * Use the same own-MD2/retained PL00 Take for the complete reaction tail. */
     /* Give07 reaches 20A574 directly. 20A578 clears bit 800000 after
      * doubling, while the 100 bit survives. Keep unrelated flags closed. */
-    const int md2_amplified=rank==1&&
-        (half(p+0x3ac)&~0x8000u)==0x900&&
-        word(p+0x16d4)==0x08000400u&&!p[0x2f4]&&p[0x2f6]==1&&!p[0x2f7]&&
-        ((effect==0x12&&p[0x2f5]==0x15&&word(p+0x16d0)==0x04200002u&&
+    /* The contact can be published before the grab reaches its target.
+     * 235Axx switches to 4C00 with the trigger bit still present when
+     * 20A4CC reads the previous PL00 Give on the next enemy update. */
+    const unsigned md2_sequence=half(p+0x3ac)&~0x8000u;
+    const int md2_amplified=rank==1&&word(p+0x16d4)==0x08000400u&&
+        ((effect==0x12&&word(p+0x2f4)==0x00011500u&&md2_sequence==0x900&&word(p+0x16d0)==0x04200002u&&
           registered_md2_player_contact(enemy,body,player))||
-         (effect==7&&p[0x2f5]==0x4b&&(word(p+0x16d0)&~0x800100u)==0x04200002u&&
+         (effect==7&&((word(p+0x2f4)==0x00014b00u&&md2_sequence==0x900)||
+                     (word(p+0x2f4)==0x4c00u&&md2_sequence==0x901))&&
+          (word(p+0x16d0)&~0x800100u)==0x04200002u&&
           registered_md2_combo_contact(enemy,body,player)));
 
     if (call->phase == 0) {

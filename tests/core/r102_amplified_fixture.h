@@ -39,10 +39,11 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  const uint8_t published_flag=enemy->entry.published;const uint32_t handle=enemy->entry.handle;
  /* First keep the original Triangle and Square. Repeat the published
   * Square ledger across all combo powers with the live 4B00 behavior. */
- for(unsigned square=0;square<(r100?1u:5u);++square){
-  const unsigned power=square==4?6:square==3?4:square?3:12;
+ for(unsigned square=0;square<(r100?1u:8u);++square){
+  const unsigned power=square==4||square==7?6:square==3||square==6?4:square?3:12;
   const unsigned program=square&&power!=6?100:10;
-  const unsigned behavior=square>=2?0x04a00102u:0x04200002u;
+  const int grabbed=square>=5;
+  const unsigned behavior=grabbed?0x04200102u:square>=2?0x04a00102u:0x04200002u;
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,sizeof(saved_player));
   const uint8_t *node,*center;gh_collision_pair_shape shape;
   CHECK(!gh_hitarea_node_at(body,0,&node,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
@@ -105,9 +106,10 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
    memcpy(e,saved,enemy->entry.object.view.size);memcpy(body->bytes,published,sizeof(published));
    enemy->motion.motion.b=motion;enemy->entry.published=published_flag;enemy->entry.handle=handle;
    memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;memset(init->heat+4,0,4);init->random=rng;
-   memcpy(e+0x2f4,&(uint32_t){square?0x00014b00:0x00011500},4);
+   memcpy(e+0x2f4,&(uint32_t){grabbed?0x4c00:square?0x00014b00:0x00011500},4);
+   if(grabbed)memcpy(p+0x2f4,&(uint32_t){0x00010801},4);
    memcpy(e+0x54a,&(uint16_t){square?130:r100?148:124},2);memset(e+0x54c,0,4);
-   memcpy(e+0x3ac,&(uint16_t){r100?0x8900:0x900},2);memset(e+0x17ca,0,2);
+   memcpy(e+0x3ac,&(uint16_t){r100?0x8900:grabbed?0x901:0x900},2);memset(e+0x17ca,0,2);
    memcpy(e+0x16d0,&behavior,4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
    memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
    memset(e+0x17b9,0,4);e[0x17bb]=e[0x17bd]=1;memset(e+0x17a4,0,8);memset(e+0x5b4,0,4);
@@ -115,7 +117,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
    if(test==2)enemy->entry.published=0;
    if(test==3)enemy->entry.handle++;
    if(test==4)enemy->motion.motion.b.resource=NULL;
-   if(test==5)memcpy(e+0x2f4,&(uint32_t){square?0x00024b00:0x00021500},4);
+   if(test==5)memcpy(e+0x2f4,&(uint32_t){grabbed?0x00014c00:square?0x00024b00:0x00021500},4);
    if(test==6)memcpy(body->bytes+0x4c,&(uint32_t){square?(program==100?6:4):11},4);
    if(test==7)body->fallback=1;
    if(test==8)memcpy(body->bytes+0x44,&(uint16_t){99},2);
