@@ -5,6 +5,32 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+## R102 second defeat and Direct3D replay / 第二次击破与图形复核
+
+On the prepared R102 save, CPU QA matched the retained input through tick
+11,641. Releasing Triangle allowed the original landing wait to finish.
+The completed room update changed the defeat count from one to two at
+11,738, and stamp 2 left the roster at 11,780. Gene had 36 HP at the
+12,991 cap. A zero-HP contact alone does not establish a defeat.
+
+At scene 11,044 (tick 11,194) a 2EC398 trail vertex had Z 67,112. The
+old consumer rejected values above 65,535 before interpolation. Source
+`096e6739` admits the 24-bit field and retains the renderer's Z16 pixel
+conversion. The renderer test compares full color and depth surfaces with
+an independent calculation, including a triangle that crosses this limit.
+The Direct3D replay then matched 12,991 native input and state pairs with
+no ignored fields. It skipped drawing in [800, 5824) and [5931, 9185),
+presented 4,413 scene frames and captured 18 world/composite pairs.
+
+R102 预备存档路线在第 11,641 步后松开三角键。落地等待结束后，第 11,738 步
+房间计数从 1 变成 2，第 11,780 步编号 2 的敌人离场。第 12,991 步 Gene 剩
+36 点生命，门仍关闭。单次攻击把生命扣到零时尚不能确认房间计数。
+
+第 11,044 个场景帧的拖尾顶点深度为 67,112。修正后保留 24 位深度参与插值，
+再在像素阶段处理 16 位深度。渲染测试逐像素核验颜色与深度，图形回放匹配
+12,991 组原生输入和状态，实际呈现 4,413 帧场景并采集 18 对画面。两段早期绘制
+已跳过。此次验证不涵盖 PS2 实机画面对比、全房间清场或跨关连续游玩。
+
 ## Transform lifecycle, Retry and original E2 benefit / 变身生命周期、重试与原E2收益
 
 Frozen source `eafbfcbf` passes441 actually executed native tests /1305 steps;

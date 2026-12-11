@@ -1,6 +1,133 @@
 {
   "schema_version": 1,
   "current_milestone": {
+    "date": "2026-12-12",
+    "date_basis": "Codex client date with separate UTC build record",
+    "native_receipt_created_utc": "2026-12-11T23:39:59.138190+00:00",
+    "full_verification_source": "096e6739b6404f69ed00e418c5ef04523603cce3",
+    "native_tests_passed": 441,
+    "native_steps_passed": 1305,
+    "optional_checks_unrequested": 20,
+    "frozen_files_unchanged": 1748,
+    "native_compiled_inputs_unchanged": 1415,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "cpu_reused_from": "ebbf5a1dbdac601782c9d18c0c5dd2a57d7404a5",
+    "cpu_compiled_sources": 829,
+    "cpu_executable_sha256": "5e58e0a38fe092333692030b64835ad1faf66e3ea082b303f0985d30c9b8abe2",
+    "source_and_launch_identity_verified": true,
+    "comparison_scope": "Retained native recordings and device replay. No PS2 hardware comparison.",
+    "cpu_routes": {
+      "r101-getup": {
+        "passed": true,
+        "unit": "raw/state pairs",
+        "matched": 18929,
+        "terminal_tick": 18929,
+        "frontier": "00000000",
+        "room": 257
+      },
+      "r102-e2-benefit": {
+        "passed": true,
+        "unit": "raw/state pairs",
+        "matched": 10000,
+        "terminal_tick": 10000,
+        "frontier": "00000000",
+        "room": 258
+      },
+      "r102-child-wait": {
+        "passed": true,
+        "unit": "raw/state pairs",
+        "matched": 9650,
+        "terminal_tick": 9650,
+        "frontier": "00000000",
+        "room": 258
+      },
+      "r101-retry": {
+        "passed": true,
+        "unit": "raw/state pairs",
+        "matched": 20500,
+        "terminal_tick": 20500,
+        "frontier": "00000000",
+        "room": 257
+      },
+      "r100-stock": {
+        "passed": true,
+        "unit": "player updates",
+        "matched": 15001,
+        "terminal_tick": 17500,
+        "frontier": "00000000",
+        "room": "0100"
+      },
+      "r102-second-defeat": {
+        "passed": true,
+        "unit": "raw/state pairs through retained prefix",
+        "matched": 11641,
+        "terminal_tick": 12991,
+        "room": "0102",
+        "frontier": "00000000",
+        "defeats": 2,
+        "second_defeat_tick": 11738,
+        "stamp2_exit_tick": 11780,
+        "player_hp": 36,
+        "door_open": false
+      }
+    },
+    "gpu": {
+      "status": "verified-device-tail-replay",
+      "raw_samples": 12991,
+      "compared_gameplay_states": 12991,
+      "scene_frames_presented": 4413,
+      "mc_frames_presented": 186,
+      "capture_scenes": [
+        9132,
+        10010,
+        11010,
+        11170,
+        11242,
+        11470,
+        11489,
+        11491,
+        11500,
+        11520,
+        11526,
+        11550,
+        11587,
+        11588,
+        11628,
+        11632,
+        11700,
+        12840
+      ],
+      "renderer_errors": {
+        "renderer_error": 0,
+        "world_gpu_error": 0,
+        "effect_post_error": 0,
+        "window_error": 0
+      },
+      "draw_skip_half_open": [
+        [
+          800,
+          5824
+        ],
+        [
+          5931,
+          9185
+        ]
+      ],
+      "trail_depth": {
+        "scene": 11044,
+        "tick": 11194,
+        "vertex_z": 67112
+      }
+    },
+    "remaining_boundaries": [
+      "R102 door closed",
+      "Physical gamepad and HUD comparison pending",
+      "Continuous stage progression and full save cycle unverified"
+    ]
+  },
+  "milestone_eafbfcbf": {
     "date": "2026-12-06",
     "date_basis": "Codex client date; native receipt UTC retained separately",
     "native_receipt_created_utc": "2026-12-07T01:40:20.866413+00:00",
