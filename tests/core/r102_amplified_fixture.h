@@ -12,8 +12,8 @@
 #include "md2_zero_impulse_counter_triangle_fixture.inc"
 static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
- const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state,
- const gh_scene_nearcheck *navigation,unsigned r100)
+ const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state,unsigned r100,
+ gh_disc *disc,const gh_bundle *room_bundle,const gh_scene_nearcheck *navigation)
 {
  gh_enemy_actor_bindings b=*bindings;gh_game_init_state *init=b.entry.init;
  const uint16_t room=b.entry.work->room;const gh_game_mt rng=init->random;
@@ -185,7 +185,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  memcpy(body->bytes,fall_body,sizeof(fall_body));init->random=fall_random;
  CHECK(!check_r102_registered_fall_entry(enemy,player,elf,elf_size));
  CHECK(!check_registered_md2_fall_counter(enemy,player));
- CHECK(!check_md2_dead_triangle_fixture(enemy,player,elf,elf_size,room_state));
+ CHECK(!check_md2_dead_triangle_fixture(enemy,player,elf,elf_size,room_state,disc,room_bundle,navigation));
  CHECK(!check_md2_zero_impulse_counter_triangle(enemy,player,elf,elf_size));
  CHECK(!check_registered_md2_getup(enemy,player,elf,elf_size));
  /* Run the shared counter helper through real camera/ground/root tails.
@@ -218,9 +218,9 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
 static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state,
- const gh_scene_nearcheck *navigation)
+ gh_disc *disc,const gh_bundle *room_bundle,const gh_scene_nearcheck *navigation)
 {
- CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,navigation,0));
- CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,navigation,1));
+ CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,0,disc,room_bundle,navigation));
+ CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,1,disc,room_bundle,navigation));
  return 0;
 }

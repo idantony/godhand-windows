@@ -16035,6 +16035,37 @@ static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *
     return GH_ACTOR_MOTION_OK;
 }
 
+/* A zero-HP Give12 on the already-issued landed death clip still calls
+ * 24C0F0/253DE8. Take preserved zero in17AC, so a nonzero saved-HP test is
+ * inappropriate here. Authenticate that exact prior C1 and published source;
+ * 253F14 then opens the ordinary ABC/AC0 row, not a synthetic death shortcut. */
+static int registered_md2_zero_hp_restart(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->enemy||s->runtime.entry!=&s->enemy->entry||
+    s->runtime.motion!=&s->enemy->motion.motion||
+    !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
+    !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
+    half(p+0x2f4)!=0x0701||p[0x2f6]||p[0x2f7]||p[0x17c3]||
+    half(p+0x54a)||word(p+0x17ac)||word(p+0x17b4)!=12||
+    (half(p+0x3ac)&0x12cu)!=8||
+    (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
+    !gh_enemy_em0a_triangle_take(s->enemy,p))return 0;
+ const gh_actor_motion *m=s->runtime.motion;const gh_object_view *r=&s->runtime.entry->resource;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ const gh_title_player_view *source=NULL;
+ const size_t row=(half(p+0x3ac)&0x200u)?0xb44:0xb3c;
+ return r->file_extent>=0xb4c&&m->bound&&m->complete&&m->sequence_valid&&m->b.model->motion_owner==m&&
+    !m->b.borrowed_resource_owner&&!m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&
+    !m->b.borrowed_resource_handle&&!m->b.borrowed_resource_snapshot_known&&
+    m->motion.bytes==r->bytes&&m->motion.size==r->file_extent&&
+    m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4)&&
+    c->complete&&c->release_previous&&c->model==m->b.model&&c->work==m->b.work&&
+    c->resource==r->bytes&&c->resource_bytes==r->file_extent&&c->motion_offset==m->motion.offset&&
+    c->candidate_offset==m->sequence_offset&&!c->start_frame_bits&&!m->start_frame_bits&&
+    c->blend_frames==5&&m->blend_frames==5&&!c->flags&&!m->flags&&
+    !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
+}
+
 /* The registered own-MD2 Triangle receiver reaches selector07. The user's
  * ELF maps dep20A through440300/4404E0 to ABC/AC4; this is not the B4C
  * scenery fall. Admit only the observed front contact and its bound suffix. */
@@ -16055,7 +16086,8 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
          * power. Only the live amplified fall uses the exact HP delta. */
         const uint32_t saved=word(p+0x17ac),power=word(p+0x17b4);
         const int amplified=positive_hp(p)&&power==24&&saved==half(p+0x54a)+24u;
-        const int lethal=!half(p+0x54a)&&power==12&&saved&&saved<=power;
+        const int lethal=!half(p+0x54a)&&power==12&&saved<=power&&
+            (saved||registered_md2_zero_hp_restart(s,p));
         return (amplified||lethal)&&gh_enemy_em0a_triangle_take(s->enemy,p)&&
             !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
     }
@@ -17925,6 +17957,16 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_boot_work *work=entry->b.work;
     const uint32_t dependency=word(p+0x564);
+    if(s->enemy&&s->wait_resource.owner&&entry->request.dependency_kind==0x20a){
+        const gh_object_source_witness *a=&s->wait_resource,*b=&entry->resource.source;
+        if((s->pending_ai_pc&&s->pending_ai_pc!=0x253de8)||
+           !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
+           !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
+           invalid_registered_motion_witness(s)||
+           a->owner!=b->owner||a->owner_identity!=b->owner_identity||a->generation!=b->generation||
+           a->bytes!=b->bytes||a->size!=b->size||a->kind!=b->kind)
+            return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
+    }
     const int devil=!s->enemy&&work->room==0x100&&dependency==0x220&&
         half(p+0x2fe)==0x220&&half(p+0x640)==0xff;
     /* A resumed controller owns its source until the terrain tail, even
@@ -18054,7 +18096,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if(!s->state1_phase){
-        if(wait||front)s->wait_resource=entry->resource.source;
+        if(wait||front||registered_md2_zero_hp_restart(s,p))s->wait_resource=entry->resource.source;
         p[0x1864]=0;
         if(p[0x2f6]==0){
             put(p+0x16d0,(word(p+0x16d0)&~0x8000u)|2u);

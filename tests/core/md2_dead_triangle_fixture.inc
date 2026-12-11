@@ -1,7 +1,9 @@
+#include "registered_md2_zero_hp_move_fixture.inc"
 /* Same real PL00 Give12 ledger, three independently bound zero-HP clips.
  * Explicit component state; no death manager, room accounting or replay writes. */
 static int check_md2_dead_triangle_fixture(gh_enemy_actor *enemy,gh_game_title_player *player,
- const uint8_t *elf,size_t elf_size,const gh_room_state *room)
+ const uint8_t *elf,size_t elf_size,const gh_room_state *room,gh_disc *disc,
+ const gh_bundle *room_bundle,const gh_scene_nearcheck *navigation)
 {
  gh_enemy_entry *entry=&enemy->entry;gh_actor_motion *motion=&enemy->motion.motion;gh_game_init_state *init=entry->b.init;
  uint8_t *a=entry->object.view.bytes;gh_hitarea_object *body=&enemy->hitareas.units[0];const gh_title_player_view *source=NULL;
@@ -51,6 +53,7 @@ static int check_md2_dead_triangle_fixture(gh_enemy_actor *enemy,gh_game_title_p
     for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));hit.phase=9;
     CHECK(!gh_enemy202_impact_00271810(&hit,enemy,&player->view,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&hit.impact.index==0x10&&!memcmp(&expected,&init->random,sizeof(expected)));
     CHECK(!gh_enemy202_impact_00271810(&hit,enemy,&player->view,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+    if(arm&&!timer)CHECK(!check_registered_md2_zero_hp_move(enemy,player,elf,elf_size,room,disc,room_bundle,navigation,arm));
    }
    CHECK(word(room->active+0x1610)==defeats&&init->enemies[0x53e]==count&&word(player->view.bytes+0x5fc)==boost);free(pre);
   }

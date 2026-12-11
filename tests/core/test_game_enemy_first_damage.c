@@ -6686,7 +6686,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             init,b->entry.work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&frontier));
     }
     CHECK(!word(e+0x54c));
-    if(!attack_effect)CHECK(!check_r102_amplified_fixture(b,&player,tail.give_objects,&ledger,&lb,elf,elf_size,room,navigation));
+    if(!attack_effect)CHECK(!check_r102_amplified_fixture(b,&player,tail.give_objects,&ledger,&lb,elf,elf_size,room,disc,room_bundle,navigation));
     if(!attack_effect)CHECK(!check_r102_seven_amplified(b,&player,tail.give_objects,&ledger,&lb,room,elf,elf_size));
     if(!attack_effect)CHECK(!check_r102_stamp8_grab_factory(disc,b,effect_bind,&player.view,navigation,elf,elf_size));
     if(attack_effect==17||attack_effect==19){
