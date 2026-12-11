@@ -216,7 +216,8 @@ static void transform_exhaustion_take_component(gh_enemy_entry *e,gh_enemy_devil
   for(unsigned i=0;i<3;++i)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   TM_CHECK(!gh_enemy_devil_take_post_00208be0(&call,e,&finish->hitareas,&player.view,thresholds,&pc)&&
    call.phase==10&&call.impact.bank==0x58&&call.impact.index==0x10&&
-   death_half(a+0x54a)==initial_hp-5&&word(a+0x5b4)==stun&&death_half(save+0x1c)==16&&
+   /* Rank 1 scales the original 16 points by 1.5 at 1FA280. */
+   death_half(a+0x54a)==initial_hp-5&&word(a+0x5b4)==stun&&death_half(save+0x1c)==24&&
    !memcmp(&expected,&init->random,sizeof(expected)));
  }
  TM_CHECK(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&give,&pc));
