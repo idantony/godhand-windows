@@ -629,6 +629,24 @@ retain its receipts, raw measurements and failed experiments privately. Report
 CPU savings that move into driver/readback waiting separately from total wall
 time gains; preserve all original draws and effects in an optimization claim.
 
+## Shorten the verification loop
+
+Time fixture sections separately across all caller modes. Before moving a
+repeated component to a single invocation, prove each call received the same
+inputs and had no persistent effects. Check the complete random generator,
+allocation counters, factory identities and live registries across its return.
+Keep every distinct setup, mode, failure injection and teardown. Run the full
+mode list before and after, and report the speedup for that test alone.
+
+When investigating a room goal, retain a synchronized observation of the
+last fully completed tick. Pair actor identities and HP with the same room
+epoch, scheduler result, player state and actual scenario flags. A failed
+update may already have debited HP before an original recovery refunds it.
+Keep it in the diagnostic trace and separate it from the completed result.
+Probe both continued and released inputs after the same verified prefix.
+Follow the zero-HP hit through landing, subsequent contacts, registration
+of a defeat and the exit trigger. A disappearing actor proves none of those.
+
 ## Resume and acceptance
 
 Maintain a compact resume reference throughout work: baseline/pin hashes,

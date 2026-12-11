@@ -2,11 +2,44 @@
 
 ## Active R102 combat investigation
 
+R/source35 (`ebbf5a1d`) has 441 executed native tests and five matched
+routes. R/release35a releases Triangle after 11641. Stamp 2 registers
+the second defeat at tick 11738 and exits at 11780. The CPU tape reaches
+12991 at 36 HP with the door closed. R/device35 stopped earlier in
+2EC398 at scene 11044, tick 11194. Require a separate device rerun.
+R/east35-case reaches 234D30 on approach to stamp 8. Keep the 11780
+prefix for branching. Zero-HP repeated contacts on the other two tapes
+do not count as registered defeats.
+
+R/source34 (`5ef6fe4a`) is CPU-only proof for the two lethal Triangle
+contacts in R/lethal34a and R/lethal34b. Its native fixture did not compile
+due to a duplicate local name. R/source34b (`9747c41a`) corrected the
+fixture, added the original 294998 manager wait at landing and passed the
+14 focused tests. R/source35 also includes the registered EM20 step cue.
+
+- R/identities33extra.json binds the three controller variations with a
+  common R/child-tri32b prefix. R/kick11319 and R/kick11354 reach the
+  retained raw 12/12/0:A hit from 2 and 10 HP. Both select 0701 through
+  431664. R/identities34.json and combat-lethal34{a,b}.json show sustained
+  zero HP before 25FE30 at 11676 or a follow-up hit at 11832. The last
+  completed observations still have one defeat, stamp16 only, and no door.
+- Use `--observe-enemies` in the CPU replay driver to request rejected
+  guards without per-frame input tracing. The launch records the request.
+  The combat summary's last_complete_r102 retains only paired observations
+  from a verified trace. Inspect its exact tick before comparing cases.
+- The independent transform matrix in the first-damage test now executes
+  once, with MT, serial, heap and pool restoration checks. The default run
+  keeps all 17 modes. See first-damage-profile-dec12/timing.md for the
+  measured 23.42 to 3.10 seconds on this test. GH_FIRST_DAMAGE_PROFILE=1
+  prints the per-mode section timings.
+
+### Earlier contact and timer checks
+
 R/source26 at `2b270154` extends the CPU-only combat checks. Read
 R/identities24.json, R/identities25.json and R/identities26.json for build
 and prefix evidence. Continue existing tapes from tick 1 with matching movie
 polls and compare through the last completed update. Retain the terminal
-attempt separately. Enable `GODHAND_TRACE_NATIVE_INPUT=1` for the CPU probe
+attempt separately. On older CPU probes, enable `GODHAND_TRACE_NATIVE_INPUT=1`
 to include NATIVE_FRONTIER at rejected conditions.
 
 - R/pressure25 reaches 23AFD8 at 11000. Registered 0220 has executed the

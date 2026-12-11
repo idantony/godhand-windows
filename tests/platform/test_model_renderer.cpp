@@ -137,6 +137,21 @@ static void effect_packets(gh_model_renderer *r,const gh_stage_material &materia
  oracle(trail,material,state,second);
  compare(r,trail,"PRIM54 ordered trail triangles");
 
+ // Head Q can project the far tip beyond Z16. Clamping at the vertex
+ // instead of the pixel would discard much of this triangle at Z=49152.
+ int32_t fixed=0;
+ for(uint32_t z:{0xffffu,0x10000u,0xffffffu}){
+  C(gh_native_trail_depth_fixed4(z,&fixed)&&fixed==(int32_t)(z<<4));
+ }
+ C(!gh_native_trail_depth_fixed4(0x1000000u,&fixed)&&fixed==0xffffff0);
+ auto wide=triangle(0,255,128);
+ C(gh_native_trail_depth_fixed4(131072,&wide[1].xyz_fixed4[2]));
+ Surface wide_trail(0x314159,49152);
+ C(!gh_model_renderer_begin(r,0x314159,49152));
+ C(!gh_model_renderer_draw_trail(r,&state,texture,wide.data(),3,indices));
+ oracle(wide_trail,material,state,wide);
+ compare(r,wide_trail,"PRIM54 Z24 interpolation before Z16 conversion");
+
  // Only the final triangle of a max-size trail passes depth. A renderer
  // dropping the tail above the old 150-vertex cap leaves the clear color.
  static_assert(GH_EFFECT_TRANS_TRAIL_VERTEX_CAPACITY==174,"EV04 trail capacity");

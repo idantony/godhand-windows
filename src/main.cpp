@@ -63,6 +63,7 @@ struct NativeApp {
     GhQaActorDrawTrace actor_draw_trace{std::getenv("GODHAND_QA_ACTOR_DRAW_TRACE")};
     GhQaWorldDrawTrace world_draw_trace{std::getenv("GODHAND_QA_WORLD_DRAW_SCENE")};
     uint64_t queued_pixels_tick=0;
+    bool qa_trail_wide_depth=false;
 #endif
     gh_startup_host *host=nullptr;
     gh_window_host *window=nullptr;
@@ -657,10 +658,19 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
                     if(segment.vertex_count!=3&&segment.vertex_count!=6)return GH_ID_UNSUPPORTED;
                     for(unsigned j=0;j<segment.vertex_count;++j){
                         const auto &v=segment.vertices[j];
-                        if(v.q!=1||v.z>65535||v.u12_4||v.v12_4)return GH_ID_UNSUPPORTED;
                         auto &out=vertices[count];out={};
+                        if(v.q!=1||v.u12_4||v.v12_4||!gh_native_trail_depth_fixed4(v.z,&out.xyz_fixed4[2]))
+                            return GH_ID_UNSUPPORTED;
+#ifdef GH_NATIVE_STARTUP_QA
+                        if(v.z>65535&&!app.qa_trail_wide_depth){
+                            app.qa_trail_wide_depth=true;
+                            std::fprintf(stderr,"QA_TRAIL_DEPTH scene=%llu tick=%llu pc=%08X segment=%u vertex=%u z=%u\n",
+                                (unsigned long long)app.snapshot.scene_frame_serial,(unsigned long long)app.snapshot.ticks,
+                                p.original_callee,i,j,v.z);
+                        }
+#endif
                         out.stq[0]=v.s;out.stq[1]=v.t;out.stq[2]=v.q;
-                        out.xyz_fixed4[0]=v.x12_4;out.xyz_fixed4[1]=v.y12_4;out.xyz_fixed4[2]=(int32_t)(v.z<<4);
+                        out.xyz_fixed4[0]=v.x12_4;out.xyz_fixed4[1]=v.y12_4;
                         for(unsigned c=0;c<4;++c)out.rgba[c]=(v.rgba>>(8*c))&255;
                         indices[count]=(uint32_t)count;
                         ++count;
@@ -857,6 +867,13 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
             if(encoded&effect_identity){
                 const auto &packet=app.effect_queue[encoded&~effect_identity].packet;
                 auto e=consume_effect(app,packet,sampler,post,x,y,frame_mask);
+#ifdef GH_NATIVE_STARTUP_QA
+                if(e)std::fprintf(stderr,"QA_EFFECT_FAILURE slot=%zu pc=%08X frontier=%08X gpu=%u prim=%X bank=%u sampler=%u quads=%u mask=%08X test=%llX alpha=%llX zbuf=%llX restore=%llX\n",
+                    encoded&~effect_identity,packet.original_callee,app.world_frontier,(unsigned)app.world_gpu_error,
+                    (unsigned)packet.prim,(unsigned)packet.order.bank,(unsigned)sampler.known(),(unsigned)packet.quad_count,
+                    (unsigned)packet.frame_mask,(unsigned long long)packet.test,(unsigned long long)packet.alpha,
+                    (unsigned long long)packet.zbuf,(unsigned long long)packet.restore_zbuf);
+#endif
                 if(e)return failure("world-effect",e,encoded);
 #ifdef GH_NATIVE_STARTUP_QA
                 if(app.world_draw_trace.contains(app.snapshot.scene_frame_serial))

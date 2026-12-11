@@ -1,6 +1,15 @@
 #ifndef GH_NATIVE_EFFECT_SPRITE_H
 #define GH_NATIVE_EFFECT_SPRITE_H
 #include <stdint.h>
+/* 2EC398 uses the head Q for the whole trail. Older points can have Z
+ * above 0xffff. Preserve XYZF's 24 bits through interpolation, then let
+ * the renderer apply its Z16 target conversion at the pixel. */
+static inline int gh_native_trail_depth_fixed4(uint32_t z,int32_t *fixed4)
+{
+    if(!fixed4||z>0xffffffu)return 0;
+    *fixed4=(int32_t)(z<<4);
+    return 1;
+}
 /* Both existing strip producers preserve their authored GS IIP bit. In
  * particular 2E1A08 emits flat54 for the grenade-gradient record as well as
  * Gouraud5C for its other gradient records. This does not rewrite PRIM. */
