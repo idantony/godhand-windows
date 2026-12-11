@@ -636,17 +636,15 @@ static int released_formation_triangle_take(const gh_enemy_actor *enemy,const ui
         registered_triangle_take(enemy,actor);
 }
 
-/* Same authored PL00 Give12 ledger and live EM0A registration as ordinary Take.
+/* Same published PL00 Give07/12 and live EM0A registration as ordinary Take.
  * Recovery uses no room/stamp admission; its resource and motion must still be
  * borrowed from that exact registered owner. */
-static int registered_em0a_recover_take(const gh_enemy_actor *enemy,const uint8_t *p)
+static int registered_em0a_recover_take(const gh_enemy_actor *enemy,const uint8_t *p,
+    const gh_title_player_view *player,unsigned effect)
 {
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
-    const gh_title_player_view *source=NULL;
-    const gh_hitarea_object *body=&enemy->hitareas.units[0];
-    const int square=!gh_hitarea_object_last_hit_actor(body,&source)&&
-        half(body->bytes+0x46)==7&&registered_md2_combo_contact(enemy,body,source);
-    return (gh_enemy_em0a_triangle_take(enemy,p)||square)&&enemy->motion.motion.b.model==model&&
+    if(effect==7)return registered_md2_combo_contact(enemy,&enemy->hitareas.units[0],player);
+    return effect==0x12&&gh_enemy_em0a_triangle_take(enemy,p)&&enemy->motion.motion.b.model==model&&
         enemy->motion.motion.b.resource==enemy->entry.resource.bytes&&
         enemy->motion.motion.b.resource_bytes==enemy->entry.resource.file_extent&&
         enemy->entry.resource.file_extent_known&&
@@ -3439,8 +3437,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20B140 accepts frontal Give07 and Give12 during the bosses' recovery.
          * 20CAC8 selector0 returns false without the earlier draw. */
         const int boss_recover=boss_strike&&p[0x2f7]<=1&&!p[0x17bc];
-        const int em0a_recover=(arena_em0a||registered_em0a_recover_take(enemy,p))&&
-            (effect==0x12||(effect==7&&registered_em0a_recover_take(enemy,p)))&&p[0x2f7]==1;
+        const int em0a_recover=p[0x2f7]==1&&half(p+0x2f4)==0x6900&&
+            ((arena_em0a&&effect==0x12)||registered_em0a_recover_take(enemy,p,player,effect));
         const int side_recover=r101_side_arena_punch(enemy,p,effect)&&p[0x2f7]==1&&p[0x17bc]==1;
         const int recover=(boss_recover||em0a_recover||side_recover)&&half(p+0x2f4)==0x6900&&
             p[0x2f6]==1&&(behavior&0x2000u)&&!(behavior&0x804020u)&&
