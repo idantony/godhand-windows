@@ -6,9 +6,9 @@
 #include "md2_square_lethal_fixture.h"
 #include "entry_em0a_fixture.h"
 #include "registered_md2_mirror_fixture.h"
-static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
+static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
- const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state)
+ const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state,unsigned r100)
 {
  gh_enemy_actor_bindings b=*bindings;gh_game_init_state *init=b.entry.init;
  const uint16_t room=b.entry.work->room;const gh_game_mt rng=init->random;
@@ -16,19 +16,19 @@ static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
  memcpy(heat,init->heat,sizeof(heat));memcpy(saved_player,player->view.bytes,sizeof(saved_player));
  for(unsigned i=0;i<5;++i)memcpy(saved_give[i],give[i].bytes,0x50);
  const uint32_t manager=word(init->enemies+0x514),work590=word((uint8_t*)b.entry.work+0x590);
- const uint8_t manager538=init->enemies[0x538];b.entry.work->room=0x102;
+ const uint8_t manager538=init->enemies[0x538];b.entry.work->room=r100?0x100:0x102;
  b.entry.boot_elf=elf;b.entry.boot_elf_bytes=elf_size;
- CHECK(!check_md2_death_fixture(&b,player,give,ledger,lb,elf,elf_size));
- CHECK(!check_md2_square_lethal_fixture(&b,player,give,ledger,lb,elf,elf_size));
+ if(!r100)CHECK(!check_md2_death_fixture(&b,player,give,ledger,lb,elf,elf_size));
+ if(!r100)CHECK(!check_md2_square_lethal_fixture(&b,player,give,ledger,lb,elf,elf_size));
  gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));CHECK(enemy);
- gh_enemy_request req={.object_kind=0x202,.dependency_kind=0x20a,.entry_number=2,
-  .appearance=5,.flags=0x10000000,.position_xyz={0x447a0000,0,0x447a0000}};
+ gh_enemy_request req={.object_kind=0x202,.dependency_kind=0x20a,.entry_number=r100?0:2,
+  .appearance=r100?3:5,.flags=r100?0x04000000:0x10000000,.position_xyz={0x447a0000,0,0x447a0000}};
  gh_game_title_player *original=NULL;gh_actor_motion_status status=gh_enemy_actor_enter_002905d0(enemy,&b,&req,0,0,&original);
  if(status)fprintf(stderr,"R102 amplified factory status%d pc%08X stage%u\n",status,enemy->frontier,enemy->stage);
  CHECK(!status&&original==&enemy->entry.object&&enemy->hitareas.created[0]&&
   gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b));
- CHECK(!check_r102_square_stun_fixture(enemy,player,elf,elf_size));
- CHECK(!check_entry_em0a_fixture(enemy,player,elf,elf_size));
+ if(!r100)CHECK(!check_r102_square_stun_fixture(enemy,player,elf,elf_size));
+ if(!r100)CHECK(!check_entry_em0a_fixture(enemy,player,elf,elf_size));
  CHECK(!check_registered_md2_mirror_backend(enemy));
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
  gh_hitarea_object *body=&enemy->hitareas.units[0];uint32_t pc=0;
@@ -37,7 +37,7 @@ static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
  uint8_t fall_player[GH_TITLE_PLAYER_BYTES],fall_body[0x64];gh_game_mt fall_random={0};
  const gh_actor_motion_bindings motion=enemy->motion.motion.b;
  const uint8_t published_flag=enemy->entry.published;const uint32_t handle=enemy->entry.handle;
- for(unsigned square=0;square<2;++square){
+ for(unsigned square=0;square<(r100?1u:2u);++square){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,sizeof(saved_player));
   const uint8_t *node,*center;gh_collision_pair_shape shape;
   CHECK(!gh_hitarea_node_at(body,0,&node,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
@@ -101,8 +101,8 @@ static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
    enemy->motion.motion.b=motion;enemy->entry.published=published_flag;enemy->entry.handle=handle;
    memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;memset(init->heat+4,0,4);init->random=rng;
    memcpy(e+0x2f4,&(uint32_t){square?0x00014b00:0x00011500},4);
-   memcpy(e+0x54a,&(uint16_t){square?130:124},2);memset(e+0x54c,0,4);
-   memcpy(e+0x3ac,&(uint16_t){0x900},2);memset(e+0x17ca,0,2);
+   memcpy(e+0x54a,&(uint16_t){square?130:r100?148:124},2);memset(e+0x54c,0,4);
+   memcpy(e+0x3ac,&(uint16_t){r100?0x8900:0x900},2);memset(e+0x17ca,0,2);
    memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
    memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
    memset(e+0x17b9,0,4);e[0x17bb]=e[0x17bd]=1;memset(e+0x17a4,0,8);memset(e+0x5b4,0,4);
@@ -162,12 +162,32 @@ static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
  enemy->motion.motion.b=motion;enemy->entry.published=published_flag;enemy->entry.handle=handle;
  memcpy(e,fall_state,enemy->entry.object.view.size);memcpy(p,fall_player,sizeof(fall_player));
  memcpy(body->bytes,fall_body,sizeof(fall_body));init->random=fall_random;
- CHECK(!check_r102_registered_fall_entry(enemy,player,elf,elf_size));free(fall_state);
+ if(r100){
+  /* Component-only successor probe. Its existing Move admission remains
+   * unsupported for this new appearance/SEQ; keep the boundary explicit. */
+  const gh_game_mt pending=init->random;
+  gh_enemy202_move next={.stage=8};
+  CHECK(gh_enemy202_move_00208be0(&next,enemy,&player->view,elf,elf_size)&&
+   next.frontier==0x24c0f0&&!next.state1_phase&&
+   !memcmp(fall_state,e,enemy->entry.object.view.size)&&
+   !memcmp(&pending,&init->random,sizeof(pending)));
+  puts("PASS R100 ownMD2 component successor remains24C0F0 before row bind, full actor/MT retained; actual next-frame replay pending");
+ }else CHECK(!check_r102_registered_fall_entry(enemy,player,elf,elf_size));
+ free(fall_state);
  memcpy(e,saved,enemy->entry.object.view.size);free(saved);
  CHECK(!gh_enemy_actor_shutdown_native(enemy));free(enemy);
  b.entry.work->room=room;memcpy((uint8_t*)b.entry.work+0x590,&work590,4);
  memcpy(init->enemies+0x514,&manager,4);init->enemies[0x538]=manager538;
  memcpy(init->heat,heat,sizeof(heat));init->random=rng;memcpy(player->view.bytes,saved_player,sizeof(saved_player));
  for(unsigned i=0;i<5;++i)memcpy(give[i].bytes,saved_give[i],0x50);
- puts("PASS registered R102 EM0A amplified Triangle/Square, real ledger, scoped rejects, wall retry, zero reaction MT, stun draws and manager-owned critical cursor");return 0;
+ printf("PASS registered MD2 amplified profile room%03X entry%u appearance%u SEQ%04X: real ledger, 10 refusal cases, wall retry, exact HP/Heat/fullMT, original stun/critical cursor\n",r100?0x100:0x102,req.entry_number,req.appearance,r100?0x8900:0x900);return 0;
+}
+
+static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
+ gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
+ const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state)
+{
+ CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,0));
+ CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,1));
+ return 0;
 }

@@ -529,8 +529,8 @@ static int registered_md2_player_contact(const gh_enemy_actor *enemy,
     return (effect==0x12&&power==12&&program==10)||(effect==7&&power==3&&program==100);
 }
 
-/* Preserve the older amplified/contact domain; only the lethal caller below
- * consumes the room-independent resource/Take certificate. */
+/* The older lethal pose arm retains its original placement qualification.
+ * Shared amplified handling uses the registered resource/Take certificate. */
 static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
@@ -539,13 +539,13 @@ static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
         enemy->entry.request.entry_number==2&&enemy->entry.request.appearance==5;
 }
 
-static int r102_amplified_player_post(const gh_enemy_actor *enemy,
+static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
-    if(!r102_em0a_player_contact(enemy,body,player))return 0;
+    if(!registered_md2_player_contact(enemy,body,player))return 0;
     const uint8_t *p=enemy->entry.object.view.bytes;
     const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c);
-    return half(p+0x3ac)==0x900&&word(p+0x17b4)==power*2&&
+    return (half(p+0x3ac)&~0x8000u)==0x900&&word(p+0x17b4)==power*2&&
         word(p+0x17ac)==half(p+0x54a)+power*2&&
         word(p+0x2f4)==(effect==0x12?0x701u:0x101u);
 }
@@ -2748,8 +2748,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !memcmp(dead_motion->b.resource+dead_motion->sequence_offset,"SEQ\0",4)&&
         !gh_motion_open_mtb3(dead_motion->b.resource,dead_motion->b.resource_bytes,dead_motion->motion.offset,&dead_view);
 
-    const int r102_amplified=rank==1&&r102_em0a_player_contact(enemy,body,player)&&
-        half(p+0x3ac)==0x900&&word(p+0x16d0)==0x04200002u&&
+    /* 20A4CC tests SEQ100 independently of the original optional8000 bit.
+     * Use the same own-MD2/retained PL00 Take for the complete reaction tail. */
+    const int md2_amplified=rank==1&&registered_md2_player_contact(enemy,body,player)&&
+        (half(p+0x3ac)&~0x8000u)==0x900&&word(p+0x16d0)==0x04200002u&&
         word(p+0x16d4)==0x08000400u&&!p[0x2f4]&&p[0x2f6]==1&&!p[0x2f7]&&
         ((effect==0x12&&p[0x2f5]==0x15)||(effect==7&&p[0x2f5]==0x4b));
 
@@ -2812,7 +2814,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * EM00 versus EM03 or the current attack row.  Keep the same live
          * default owner, unarmed selectors and retained Give contract. */
         const int canonical_square=effect==7&&registered_default_contact_profile(enemy,p,effect,1);
-        const int verified_motion = card_combo || canonical_square || canonical_triangle || east_square_windup || r102_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int verified_motion = card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
@@ -3586,7 +3588,7 @@ counter_cue:
             (dependency==0x226||(dependency>=0x20f&&dependency<=0x211)||
              (dependency>=0x270&&dependency<=0x274));
         /* 20BF34 uses the fall for Give12 if stunned or amplified. */
-        const int triangle_fall=stunned||((canonical_triangle||r104_triangle||r102_amplified)&&(half(p+0x3ac)&0x100u));
+        const int triangle_fall=stunned||((canonical_triangle||r104_triangle||md2_amplified)&&(half(p+0x3ac)&0x100u));
         p[0x2f5] = exceptional_square?8:triangle ? (triangle_fall ? 7 : 1) : (stunned || amplified_square ? 1 : 0);
         p[0x2f6] = 0;
         p[0x2f7] = exceptional_square?4:0;
@@ -3708,7 +3710,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const gh_title_player_view *amplified_source=NULL;
     const int registered_amplified=effect==0x12&&
         !gh_hitarea_object_last_hit_actor(body,&amplified_source)&&
-        r102_amplified_player_post(enemy,body,amplified_source);
+        registered_md2_amplified_post(enemy,body,amplified_source);
     if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !body_collateral && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !room_unarmed_punch(enemy, p, effect) &&
          !em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
@@ -4004,7 +4006,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const int registered_square=!call->effect&&(int32_t)word(init->enemies+0x514)<=0&&
         registered_default_amplified_post(enemy,p,half(body->bytes+0x46))&&
         !gh_hitarea_object_last_hit_actor(body,&square_source)&&square_source==player;
-    if(registered_triangle||registered_square||(r102_amplified_player_post(enemy,body,player)&&
+    if(registered_triangle||registered_square||(registered_md2_amplified_post(enemy,body,player)&&
        (call->effect==0x12||(!call->effect&&half(body->bytes+0x46)==7)))){
         /* Existing 271518/critical/Heat request cursor, using the original
          * manager byte for 292F08. Do not assume the scene or critical guard. */
