@@ -251,5 +251,120 @@ class TestRawRouteOptions(unittest.TestCase):
                         {'enemy_observation_requested': {'first_tick': impostor, 'last_tick': 2}})
 
 
+class TestAdoptedRoutes(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name).resolve()
+        self.source = self.base / 'old'
+        self.trial = self.source / 'case'
+        self.reference = self.base / 'reference'
+        for directory in (self.trial, self.reference):
+            (directory / 'profile').mkdir(parents=True)
+            (directory / 'profile' / 'card').write_bytes(b'card')
+        self.exe = self.base / 'probe.exe'
+        self.exe.write_bytes(b'never execute')
+        self.exe_sha = routes.runner.digest(self.exe)
+        self.receipt = self.base / 'receipt.json'
+        self.receipt.write_text('{}')
+        self.tape = self.base / 'tape.txt'
+        self.tape.write_text('0 0 0 0 0 0 0 0 1\n')
+        self.state = dict(tick=1, scene=1, room=258, frontier='0')
+        self.trace = 'QA_R200_APPLIED 0 0 0 0 0 0 0 0 1\nQA_NATIVE_STATE ' + json.dumps(self.state) + '\n'
+        for directory in (self.trial, self.reference):
+            (directory / 'stderr.log').write_text(self.trace)
+        iso, decoder = self.base / 'iso', self.base / 'decoder'
+        iso.write_bytes(b'iso')
+        decoder.write_bytes(b'decoder')
+        argv = [str(self.exe), str(iso), str(decoder), str(self.trial / 'profile'), '1',
+                '--raw-r200-tape', str(self.tape)]
+        card = routes.raw_runner.card_files(self.reference / 'profile')
+        self.launch = dict(argv=argv, reference=str(self.reference), test_volume_percent=10,
+                           exe_sha256=self.exe_sha, tape_sha256=routes.runner.digest(self.tape),
+                           card_before=card, baseline_sha256=routes.runner.digest(self.reference / 'stderr.log'))
+        self.write(self.reference / 'launch.json', dict(argv=argv, card_before=card))
+        baseline = routes.raw_runner.watch.Baseline(self.reference / 'stderr.log', 1, 1, raw_from_index=0)
+        comparison = routes.raw_runner.watch.observe(baseline, self.trial / 'stderr.log')
+        comparison['baseline_sha256'] = baseline.sha256
+        comparison['child_exit'] = 3
+        self.write(self.trial / 'comparison.json', comparison)
+        self.verification = dict(status='verified-prefix', compared={'raw': 1, 'state': 1},
+            terminal=self.state, applied_samples=1, exit=3,
+            comparison_sha256=routes.runner.digest(self.trial / 'comparison.json'),
+            trace_sha256=routes.runner.digest(self.trial / 'stderr.log'))
+        self.route = ('case', self.reference, '--raw-r200-tape', 1, None, False, {})
+        self.build_patch = patch.object(routes.runner, 'pinned_build', return_value=(self.exe, {}))
+        self.build_patch.start()
+        self.addCleanup(self.build_patch.stop)
+
+    def write(self, path, value):
+        path.write_text(json.dumps(value), encoding='utf-8')
+
+    def adopt(self):
+        self.write(self.trial / 'launch.json', self.launch)
+        self.write(self.trial / 'verification.json', self.verification)
+        return routes.resume_route(self.route, self.base / 'fresh', self.receipt,
+                                   self.exe_sha, self.source, True)
+
+    def test_adoption_is_read_only_and_never_launches(self):
+        self.adopt()
+        before = {str(p): p.read_bytes() for p in self.source.rglob('*') if p.is_file()}
+        with patch.object(routes.subprocess, 'run', side_effect=AssertionError('launch')):
+            result = self.adopt()
+        self.assertTrue(result['passed'], result)
+        self.assertEqual(before, {str(p): p.read_bytes() for p in self.source.rglob('*') if p.is_file()})
+        self.assertFalse((self.base / 'fresh').exists())
+
+    def test_mismatch_is_rejected_without_fallback(self):
+        for key, value in [('exe_sha256', 'wrong'), ('reference', str(self.base)),
+                           ('tape_sha256', 'wrong'), ('baseline_sha256', 'wrong'),
+                           ('test_volume_percent', 100), ('window_cadence_requested', True)]:
+            with self.subTest(key=key), patch.object(routes, 'run_route', side_effect=AssertionError('rerun')):
+                saved = dict(self.launch)
+                self.launch[key] = value
+                self.assertFalse(self.adopt()['passed'])
+                self.launch = saved
+
+    def test_changed_trace_rejected_even_with_resealed_trace_hash(self):
+        changed = self.trace.replace('"scene": 1', '"scene": 2')
+        (self.trial / 'stderr.log').write_text(changed)
+        self.verification['trace_sha256'] = routes.runner.digest(self.trial / 'stderr.log')
+        self.assertFalse(self.adopt()['passed'])
+
+    def test_card_tape_comparison_and_terminal_changes_rejected(self):
+        self.verification['terminal'] = dict(self.state, room=259)
+        self.assertFalse(self.adopt()['passed'])
+        self.verification['terminal'] = self.state
+        for path in (self.trial / 'profile' / 'card', self.tape, self.trial / 'comparison.json'):
+            with self.subTest(path=path):
+                old = path.read_bytes()
+                path.write_bytes(b'changed')
+                self.assertFalse(self.adopt()['passed'])
+                path.write_bytes(old)
+
+    def test_missing_case_runs_only_when_not_adopt_only(self):
+        with patch.object(routes, 'run_route', return_value={'rerun': True}) as run:
+            result = routes.resume_route(self.route, self.base / 'fresh', self.receipt,
+                                         self.exe_sha, self.source, True)
+            self.assertFalse(result['passed'])
+            run.assert_not_called()
+            self.assertEqual({'rerun': True}, routes.resume_route(self.route, self.base / 'fresh',
+                             self.receipt, self.exe_sha, self.source, False))
+
+    def test_unrequested_arguments_audio_and_observers_are_rejected(self):
+        self.launch['argv'].append('--unexpected')
+        self.assertFalse(self.adopt()['passed'])
+        self.launch['argv'].pop()
+        self.launch['enemy_observation_requested'] = dict(first_tick=1, last_tick=1)
+        self.assertFalse(self.adopt()['passed'])
+        self.launch.pop('enemy_observation_requested')
+        self.launch['sound_exit_schedule'] = 'not-requested'
+        self.assertFalse(self.adopt()['passed'])
+
+    def test_changed_receipted_executable_is_rejected(self):
+        self.exe.write_bytes(b'changed')
+        self.assertFalse(self.adopt()['passed'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -3,6 +3,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
@@ -17,6 +18,9 @@ RAW_OPTIONS = {'tick_cap', 'window_cadence_from_tick', 'window_cadence_through_t
 spec = importlib.util.spec_from_file_location('r100_cpu_routes', R100)
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
+raw_spec = importlib.util.spec_from_file_location('raw_cpu_routes', RAW)
+raw_runner = importlib.util.module_from_spec(raw_spec)
+raw_spec.loader.exec_module(raw_runner)
 
 
 def read_plan(path, destination):
@@ -190,6 +194,231 @@ def check_requested_options(options, launch):
                 raise ValueError('missing or different read-only observation window')
 
 
+def adopt_route(route, source, receipt, executable):
+    """Authenticate retained evidence without copying, repairing or launching it."""
+    name, reference, mode, through, donor, pace, options = route
+    trial = source / name
+    launch = runner.read(trial / 'launch.json')
+    verification = runner.read(trial / 'verification.json')
+    comparison = runner.read(trial / 'comparison.json')
+    command = launch.get('argv', launch.get('command'))
+    original = raw_runner.recorded_launch(reference)
+    original_command = original.get('argv', original.get('command'))
+    exe, build = runner.pinned_build(receipt)
+    if (Path(command[0]).resolve() != exe.resolve() or runner.digest(Path(command[0])) != executable
+            or Path(launch['reference']).resolve() != reference or command[5] != mode
+            or command[1:3] != original_command[1:3]
+            or command[4] != str(options.get('tick_cap', original_command[4]))):
+        raise ValueError('adopted executable, reference or launch arguments differ')
+    if launch.get('test_volume_percent') != 10:
+        raise ValueError('adopted audio volume protection differs')
+    if launch.get('window_cadence_requested', False) != pace:
+        raise ValueError('adopted cadence differs')
+    check_requested_options(options, launch)
+    expected_command = raw_runner.enemy_observation.strip_argv(original_command)
+    expected_command[0] = command[0]
+    expected_command[3] = str(trial / ('profile' if through is not None else 'absent-card'))
+    expected_command[4] = str(options.get('tick_cap', original_command[4]))
+    expected_command[6] = command[6]
+    enemy_request = raw_runner.enemy_observation.prepare(options.get('observe_enemies'),
+                                                        int(command[4]), expected_command)
+    room_observer = raw_runner.r102_room_observation.prepare(options.get('observe_r102_room'),
+                                                            int(command[4]), expected_command)
+    if command != expected_command:
+        raise ValueError('adopted launch arguments differ')
+    # Reject unrequested behavior, not just missing acknowledgements.
+    for key in ('window_cadence_from_tick', 'window_cadence_through_tick'):
+        if launch.get(key + '_requested') != options.get(key):
+            raise ValueError('adopted bounded cadence differs')
+    for key, field in (('observe_enemies', 'enemy_observation_requested'),
+                       ('observe_r102_room', 'r102_room_observation_requested')):
+        if key not in options and launch.get(field):
+            raise ValueError('adopted observation was not requested')
+    for field in ('variant_source', 'segments_sha256', 'first_changed_input_tick',
+                  'written_card_source', 'display_field_schedule', 'peripheral_tape'):
+        if launch.get(field) or verification.get(field):
+            raise ValueError('adopted case has unsupported input changes')
+    if launch.get('peripheral_input', {}).get('enabled'):
+        raise ValueError('adopted peripheral input was not requested')
+    checks = {'comparison.json': verification['comparison_sha256'],
+              'stderr.log': verification.get('trace_sha256', verification.get('stderr_sha256'))}
+    if mode == '--pad-tape':
+        checks.update({'stdout.log': verification['stdout_sha256'],
+                       'launch.json': verification['launch_sha256']})
+        if (Path(launch['receipt']).resolve() != receipt or
+                launch['receipt_sha256'] != runner.digest(receipt) or
+                launch['report_sha256'] != build['report_sha256']):
+            raise ValueError('adopted build receipt differs')
+        for path, value in launch['input_sha256'].items():
+            if runner.digest(Path(path)) != value:
+                raise ValueError('adopted input hash differs')
+    for filename, value in checks.items():
+        if value is None or runner.digest(trial / filename) != value:
+            raise ValueError('adopted evidence hash differs: ' + filename)
+    tape = Path(command[6])
+    reference_tape = Path(original_command[6])
+    if (runner.digest(tape) != launch['tape_sha256'] or
+            runner.digest(reference_tape) != launch['tape_sha256'] or
+            original.get('tape_sha256', launch['tape_sha256']) != launch['tape_sha256']):
+        raise ValueError('adopted reference input tape differs')
+    input_hashes = {str(Path(path)): runner.digest(Path(path)) for path in command[1:3]}
+    for path, value in input_hashes.items():
+        prior = original.get('input_sha256', {}).get(path)
+        if prior is not None and prior != value:
+            raise ValueError('reference ISO/decoder input hash differs')
+    iso = Path(command[1])
+    disc_baseline = iso.parent / 'analysis' / 'disc-baseline.json'
+    if disc_baseline.is_file():
+        source_iso = runner.read(disc_baseline)['source_iso']
+        if (Path(source_iso['path']).resolve() != iso.resolve() or
+                source_iso['sha256'] != input_hashes[str(iso)] or
+                source_iso['size'] != iso.stat().st_size):
+            raise ValueError('adopted ISO differs from project disc baseline')
+    trace = trial / 'stderr.log'
+    reference_trace = reference / 'stderr.log'
+    if mode == '--raw-r200-tape':
+        baseline = raw_runner.watch.Baseline(reference_trace, 1, through, raw_from_index=0)
+        if (launch['baseline_sha256'] != baseline.sha256 or
+                comparison['baseline_sha256'] != baseline.sha256 or
+                comparison.get('selected_fields') != 'all JSON fields' or
+                comparison.get('child_exit') != verification['exit']):
+            raise ValueError('adopted baseline trace differs')
+        observed = raw_runner.watch.observe(baseline, trace)
+        check_prefix(mode, through, launch, verification, observed, executable)
+        expected_card = original.get('card_before', original.get('profile_before'))
+        if (not expected_card or launch['card_before'] != expected_card or
+                raw_runner.card_files(reference / 'profile') != expected_card or
+                raw_runner.card_files(trial / 'profile') != expected_card):
+            raise ValueError('adopted starting card differs')
+        order = raw_runner.watch.PairOrder()
+        rows, samples = [], []
+        with trace.open(encoding='utf-8') as lines:
+            for line in lines:
+                if not line.endswith('\n'):
+                    raise ValueError('incomplete adopted trace')
+                room_observer.feed(line)
+                if line.startswith('QA_NATIVE_STATE '):
+                    row = raw_runner.watch.state_record(line)
+                    order.accept('state', row['tick'])
+                    rows.append(row)
+                elif line.startswith('QA_R200_APPLIED '):
+                    tick, sample = raw_runner.watch.raw_record(line)
+                    order.accept('raw', tick)
+                    samples.append([tick - 1, *sample])
+        if (not rows or order.pending is not None or len(rows) != len(samples) or
+                any(row['tick'] != i for i, row in enumerate(rows, 1)) or
+                samples != raw_runner.tape_samples(tape)[:len(samples)] or
+                verification['applied_samples'] != len(samples) or
+                verification['terminal'] != rows[-1] or len(samples) > int(command[4]) or
+                verification['exit'] not in (0, 3, 4)):
+            raise ValueError('adopted terminal or consumed input differs')
+        for field, value in raw_runner.enemy_observation.verify(trace, enemy_request, rows[-1]['tick']).items():
+            if verification.get(field) != value:
+                raise ValueError('adopted enemy observation differs')
+        for field, value in raw_runner.r102_room_observation.finalize(room_observer, rows[-1]['tick']).items():
+            if verification.get(field) != value:
+                raise ValueError('adopted room observation differs')
+    else:
+        if launch['baseline_trace_sha256'] != runner.digest(reference_trace):
+            raise ValueError('adopted baseline trace differs')
+        compare_spec = importlib.util.spec_from_file_location('adopt_r100_compare', TOOLS / 'compare-r100-pad-traces.py')
+        compare = importlib.util.module_from_spec(compare_spec)
+        compare_spec.loader.exec_module(compare)
+        observed = compare.compare(compare.samples(reference_trace), compare.samples(trace))
+        check_prefix(mode, through, launch, verification, observed, executable)
+        if Path(command[3]).exists() or verification['terminal'] != runner.read(trial / 'stdout.log'):
+            raise ValueError('adopted card or terminal differs')
+    movie = raw_runner.movie0.recorded_movie_polls(reference_trace, required=False)
+    if movie is not None:
+        if (raw_runner.movie0.recorded_movie_polls(trace) != movie or
+                runner.digest(Path(launch['movie_poll_schedule'])) != launch['movie_poll_schedule_sha256'] or
+                runner.hashlib.sha256(movie).hexdigest() != launch['movie_poll_schedule_sha256']):
+            raise ValueError('adopted movie timing differs')
+    elif launch.get('movie_poll_schedule'):
+        raise ValueError('adopted movie schedule was not recorded by reference')
+    if pace or 'window_cadence_from_tick' in options:
+        tags = {}
+        with trace.open(encoding='utf-8') as lines:
+            for line in lines:
+                for tag in ('QA_CPU_WINDOW_CADENCE', 'QA_CPU_WINDOW_CADENCE_TAIL',
+                            'QA_CPU_WINDOW_CADENCE_RANGE'):
+                    if line.startswith(tag + ' '):
+                        tags.setdefault(tag, []).append(json.loads(line.split(' ', 1)[1]))
+        cadence = tags.get('QA_CPU_WINDOW_CADENCE', [])
+        tick = verification['terminal']['tick']
+        if (len(cadence) != 1 or cadence[0] != verification.get('window_cadence') or
+                [cadence[0].get(k) for k in ('numerator', 'denominator', 'ticks')] != [30000, 1001, tick]):
+            raise ValueError('adopted actual cadence differs')
+        measured = cadence[0]
+        paced_ticks = tick
+        if 'window_cadence_from_tick' in options:
+            first = options['window_cadence_from_tick']
+            last = options.get('window_cadence_through_tick', tick)
+            paced_ticks = max(0, min(last, tick) - first + 1)
+            tail = tags.get('QA_CPU_WINDOW_CADENCE_TAIL', [])
+            if (len(tail) != 1 or tail[0] != verification.get('window_cadence_tail') or
+                    tail[0].get('from_tick') != first or tail[0].get('paced_ticks') != paced_ticks):
+                raise ValueError('adopted actual cadence tail differs')
+            measured = tail[0]
+            if 'window_cadence_through_tick' in options:
+                bounded = tags.get('QA_CPU_WINDOW_CADENCE_RANGE', [])
+                expected = dict(from_tick=first, through_tick=last,
+                                first_paced_tick=first if paced_ticks else 0,
+                                last_paced_tick=min(last, tick) if paced_ticks else 0,
+                                paced_ticks=paced_ticks, seconds=measured['seconds'])
+                if bounded != [expected] or verification.get('window_cadence_range') != expected:
+                    raise ValueError('adopted actual cadence range differs')
+        if (not math.isfinite(measured['seconds']) or measured['seconds'] < 0 or
+                measured['seconds'] < (paced_ticks - 1) * 1001 / 30000):
+            raise ValueError('adopted cadence duration differs')
+    sound_source = donor or reference
+    sound_rows = raw_runner.sound_exit_schedule.records(sound_source / 'stderr.log')
+    if donor is not None:
+        donor_spec = importlib.util.spec_from_file_location('adopt_sound_reference', TOOLS / 'r100_sound_reference.py')
+        donor_module = importlib.util.module_from_spec(donor_spec)
+        donor_spec.loader.exec_module(donor_module)
+        source_metadata = donor_module.validate_donor(reference, donor)
+        if source_metadata != launch.get('sound_exit_reference'):
+            raise ValueError('adopted audio donor identity differs')
+        sound_rows = [row for row in sound_rows if row[0] < source_metadata['through_tick']]
+    if through is not None:
+        sound_rows = [row for row in sound_rows if row[0] < int(command[4])]
+    if sound_rows:
+        sound_bytes = ''.join(' '.join(map(str, row)) + '\n' for row in sound_rows).encode('ascii')
+        if runner.hashlib.sha256(sound_bytes).hexdigest() != launch.get('sound_exit_schedule_sha256'):
+            raise ValueError('adopted audio schedule differs from reference')
+    elif launch.get('sound_exit_schedule'):
+        raise ValueError('adopted audio schedule was not recorded by reference')
+    audio = raw_runner.sound_exit_schedule.verify(trial, launch, complete=False)
+    for field, value in audio.items():
+        if verification.get(field) != value:
+            raise ValueError('adopted audio verification differs')
+    result = dict(name=name, reference=str(reference), adopted_from=str(trial), passed=True,
+                  input_sha256=input_hashes,
+                  reference_launch_sha256=runner.digest(reference / 'launch.json'),
+                  reference_trace_sha256=runner.digest(reference_trace),
+                  verification_sha256=runner.digest(trial / 'verification.json'),
+                  launch_sha256=runner.digest(trial / 'launch.json'),
+                  evidence_sha256={name: runner.digest(trial / name) for name in checks})
+    result.update(check_prefix(mode, through, launch, verification, comparison, executable))
+    result.update(checked_audio_waits(launch, verification, donor))
+    if options:
+        result['requested_options'] = options
+    return result
+
+
+def resume_route(route, destination, receipt, executable, source, adopt_only):
+    trial = source / route[0] if source else None
+    if trial is not None and (trial / 'verification.json').is_file():
+        try:
+            return adopt_route(route, source, receipt, executable)
+        except (KeyError, TypeError, ValueError, OSError, IndexError) as error:
+            return dict(name=route[0], passed=False, adopted_from=str(trial), error=str(error))
+    if adopt_only:
+        return dict(name=route[0], passed=False, error='completed case unavailable; adoption only')
+    return run_route(route, destination, receipt, executable)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--plan', required=True, type=Path,
@@ -198,15 +427,23 @@ def main():
     parser.add_argument('--receipt', required=True, type=Path, help='archived startup-cpu-qa link receipt')
     parser.add_argument('--destination', required=True, type=Path, help='fresh result directory')
     parser.add_argument('--jobs', type=int, choices=range(1, 5), default=2)
+    parser.add_argument('--adopt-from', type=Path, help='read completed case directories from an interrupted batch')
+    parser.add_argument('--adopt-only', action='store_true', help='never launch; fail if a completed case is unavailable')
     args = parser.parse_args()
     try:
         plan, receipt, destination = (path.resolve() for path in (args.plan, args.receipt, args.destination))
         routes = read_plan(plan, destination)
+        source = args.adopt_from.resolve() if args.adopt_from else None
+        if args.adopt_only and source is None:
+            raise ValueError('--adopt-only requires --adopt-from')
+        if source and (source == destination or source in destination.parents or destination in source.parents):
+            raise ValueError('adoption source and destination overlap')
         _, build = runner.pinned_build(receipt)
         executable = build['executable_sha256']
         destination.mkdir(parents=True, exist_ok=False)
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            futures = [pool.submit(run_route, route, destination, receipt, executable) for route in routes]
+            futures = [pool.submit(resume_route, route, destination, receipt, executable,
+                                   source, args.adopt_only) for route in routes]
             results = [future.result() for future in futures]
         passed = all(result['passed'] for result in results)
         runner.write(destination / 'results.json', dict(passed=passed, executable_sha256=executable,
