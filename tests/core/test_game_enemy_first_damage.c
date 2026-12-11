@@ -9403,6 +9403,8 @@ static int verify_registered_em0a_recoil(gh_enemy_ems *owner,const gh_enemy_acto
 }
 
 
+#include "registered_em0a_deflect_fixture.inc"
+
 static int run_fixture(int argc,char **argv,int attack_effect)
 {
     CHECK(argc==2);
@@ -9682,6 +9684,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
             !memcmp(emitter.payload+0x40,position,12) && !memcmp(emitter.payload+0x1c0,position,12));
     }
     if(attack_effect==0){
+      CHECK(!verify_registered_em0a_deflect(owner,&bindings.actor,elf,elf_size,&effect_bind,core,core_size,&room_bundle));
       CHECK(!verify_registered_em0a_recoil(owner,&bindings.actor));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,3,1,20,0x37,UINT32_MAX,0,0x3f800000,20,91));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,2,20,0x37,UINT32_MAX,0,0x3f800000,20,91));
