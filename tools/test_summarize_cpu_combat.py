@@ -23,6 +23,34 @@ def seal(case):
 
 
 class SummaryTests(unittest.TestCase):
+    def test_r102_pairs_only_complete_same_tick_before_partial_damage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            case = Path(directory)
+            lines = []
+            for tick in (1, 2):
+                common = dict(tick=tick, room=258)
+                lines.append('NATIVE_ENEMY_STATE ' + json.dumps(dict(common, room_epoch=3, handle=7,
+                    stamp=2, hp=12 if tick == 1 else 0)))
+                lines.append('NATIVE_ENEMY_ROSTER ' + json.dumps(dict(common, room_epoch=3, status=0, count=1)))
+                lines.append('QA_R102_ROOM_POST ' + json.dumps(dict(common, completed=tick == 1, room_known=tick == 1,
+                    epoch=3 if tick == 1 else None, defeats=1, dead2=False, dead16=True, door_bit29=False,
+                    area15_known=False, area15_inside=False)))
+                lines.append('QA_NATIVE_STATE ' + json.dumps(dict(common, phase=tick - 1, player=[23 if tick == 1 else 0],
+                    frontier='00000000' if tick == 1 else '0020A7E0')))
+            log = case / 'stderr.log'
+            log.write_text('\n'.join(lines) + '\n')
+            seal(case)
+            result = combat.summarize(case)
+            self.assertEqual(result['terminal']['tick'], 2)
+            self.assertEqual(result['last_complete_r102'], dict(tick=1, epoch=3, player_hp=23,
+                enemies=[dict(handle=7, stamp=2, hp=12)], defeats=1, dead2=False, dead16=True,
+                door_bit29=False, area15_inside=None))
+            log.write_text(log.read_text().replace('"hp": 12', '"hp": 11'))
+            self.assertIsNone(combat.summarize(case)['last_complete_r102'])
+            log.write_text('\n'.join(lines[1:]) + '\n')
+            seal(case)
+            self.assertIsNone(combat.summarize(case)['last_complete_r102'])
+
     def test_epoch_reuse_gap_and_absence_are_observations(self):
         with tempfile.TemporaryDirectory() as directory:
             case = Path(directory)

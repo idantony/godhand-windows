@@ -53,6 +53,7 @@ def summarize(case):
     previous_player = {}
     previous_counts = {}
     terminal = None
+    last_complete_r102 = None
     invalid_rosters = 0
     for tick, records in tick_records(path, scan):
         rosters = records.get('NATIVE_ENEMY_ROSTER', [])
@@ -93,6 +94,21 @@ def summarize(case):
                         and all(r.get('room') == room and r.get('epoch') == epoch for r in rooms)
                         and all(s.get('room') == room for s in states))
             if complete:
+                # Pair the observed outcome on one completed scheduler tick.
+                # A rejected Take can temporarily publish a lower HP on the
+                # following partial tick, before the counter restores HP.
+                if room == 0x102 and rooms and states and rooms[0].get('completed') is True:
+                    row, state = rooms[0], states[0]
+                    player = state.get('player')
+                    if (row.get('room_known') is True and type(row.get('defeats')) is int
+                            and all(type(row.get(k)) is bool for k in ('dead2', 'dead16', 'door_bit29'))
+                            and isinstance(player, list) and player and type(player[0]) is int
+                            and state.get('frontier') == '00000000' and state.get('phase') == 0
+                            and all(type(hp) is int for hp in current.values())):
+                        last_complete_r102 = dict(tick=tick, epoch=epoch, player_hp=player[0],
+                            enemies=[dict(handle=h, stamp=s, hp=hp) for (h, s), hp in sorted(current.items())],
+                            area15_inside=row.get('area15_inside') if row.get('area15_known') is True else None,
+                            **{k: row[k] for k in ('defeats', 'dead2', 'dead16', 'door_bit29')})
                 prior = last_roster.get(key)
                 if prior and prior[0] + 1 == tick:
                     for identity in sorted(current.keys() - prior[1].keys()):
@@ -128,6 +144,7 @@ def summarize(case):
     integrity = ('failed' if False in checks.values() or scan['malformed_records'] or scan['out_of_order_records']
                  else 'verified' if all(v is True for v in checks.values()) else 'unverified')
     if integrity != 'verified':
+        last_complete_r102 = None
         for group in epochs.values():
             group['events'] = [e for e in group['events'] if e['observation'] not in ('appearance_observed', 'absence_observed')]
     argv = (launch or {}).get('argv', [])
@@ -139,6 +156,7 @@ def summarize(case):
     except ValueError:
         frontier_hit = None
     return {'schema_version': 2, 'case': str(case), 'stderr_sha256': scan['sha256'],
+            'last_complete_r102': last_complete_r102,
             'integrity': dict(status=integrity, **checks), 'scan': scan, 'invalid_roster_ticks': invalid_rosters,
             'malformed_records': scan['malformed_records'], 'comparison': {'file': comparison_fact, 'value': comparison},
             'verification': {'file': verification_fact, 'status': (verification or {}).get('status')},
@@ -157,8 +175,12 @@ def main():
     with args.output.open('x', encoding='utf-8') as stream:
         json.dump(result, stream, indent=2, allow_nan=False)
         stream.write('\n')
-    print(json.dumps({'terminal': result['terminal'], 'cap_reached': result['cap_reached'],
-                      'epochs': len(result['room_epochs']), 'events': sum(len(g['events']) for g in result['room_epochs'])}))
+    brief = {'terminal': result['terminal'], 'cap_reached': result['cap_reached'],
+             'epochs': len(result['room_epochs']), 'events': sum(len(g['events']) for g in result['room_epochs'])}
+    if result['last_complete_r102']:
+        snapshot = result['last_complete_r102']
+        brief['last_complete_r102'] = dict(snapshot, enemies=[e for e in snapshot['enemies'] if e['stamp'] in (2, 16)])
+    print(json.dumps(brief))
 
 
 if __name__ == '__main__':
