@@ -567,8 +567,8 @@ size_t gh_actor_motion_transform_retreat_row(unsigned variant,int mirror,unsigne
 
 /* Bind a real issued MD0/texture and its authored clip pair. During a
  * 2A8578 transition b can be the by-value copy held by the call. */
-static int registered_transform_row(const gh_actor_motion_bindings *b,size_t row,
- size_t motion,size_t candidate)
+static int registered_transform_pair(const gh_actor_motion_bindings *b,size_t row,
+ size_t sequence_row,size_t motion,size_t candidate)
 {
  if(!b||!b->model||!b->model->root.bytes||b->model->root.size<=0x17c3)return 0;
  const gh_actor_model *model=b->model;
@@ -580,11 +580,18 @@ static int registered_transform_row(const gh_actor_motion_bindings *b,size_t row
     b->resource!=entry->resource.bytes||b->resource_bytes!=entry->resource.file_extent||
     b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
     b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
-    !gh_enemy_entry_has_registered_transform_resource(entry)||!span(b->resource_bytes,row,8)||
-    rd(b->resource+row)!=motion||rd(b->resource+row+4)!=candidate)return 0;
+    !gh_enemy_entry_has_registered_transform_resource(entry)||!span(b->resource_bytes,row,4)||
+    !span(b->resource_bytes,sequence_row,4)||rd(b->resource+row)!=motion||
+    rd(b->resource+sequence_row)!=candidate)return 0;
  gh_motion_view clip;
  return !gh_motion_open_mtb3(b->resource,b->resource_bytes,motion,&clip)&&
     span(b->resource_bytes,candidate,0x18)&&!memcmp(b->resource+candidate,"SEQ\0",4);
+}
+
+static int registered_transform_row(const gh_actor_motion_bindings *b,size_t row,
+ size_t motion,size_t candidate)
+{
+ return registered_transform_pair(b,row,row+4,motion,candidate);
 }
 
 /* 21821C can start at frame two. 21867C retains the old mirror bit
@@ -653,6 +660,13 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))
   return 1;
  const uint8_t *root=b->model->root.bytes;
+ /* 21F5A4 forwards the current mirror for both 21A538 melee clips.
+  * Only the near row has a second sequence for the highest rank. */
+ if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&
+    root[0x17c3]&&rd(root+0x2f4)==0x1500&&
+    (registered_transform_row(b,0x1c30,motion,candidate)||
+     registered_transform_pair(b,0x1c30,0x1c38,motion,candidate)||
+     registered_transform_row(b,0x1c44,motion,candidate)))return 1;
  /* Original211F1C/212550 pass276468's current mirror, start0/mix10.
   * Only the issued own220 MD0 and the exact idle/turn row are admitted. */
  if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
