@@ -565,21 +565,15 @@ size_t gh_actor_motion_transform_retreat_row(unsigned variant,int mirror,unsigne
  return launch+(phase==4?8u:0u);
 }
 
-/* 21821C can start at frame two. 21865C retains the old mirror bit
- * across the random side change for a front/back landing. Check the
- * original row before 2A84A8 can release the previous sequence. */
-int gh_actor_motion_registered_transform_retreat(const gh_actor_motion_bindings *b,
- size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+/* Bind a real issued MD0/texture and its authored clip pair. During a
+ * 2A8578 transition b can be the by-value copy held by the call. */
+static int registered_transform_row(const gh_actor_motion_bindings *b,size_t row,
+ size_t motion,size_t candidate)
 {
  if(!b||!b->model||!b->model->root.bytes||b->model->root.size<=0x17c3)return 0;
  const gh_actor_model *model=b->model;
  const uint8_t *p=model->root.bytes;
- if(half(p+0x2fe)!=0x220||half(p+0x640)!=0xff||half(p+0x2f4)!=0x1200)return 0;
- const unsigned phase=p[0x2f6],variant=p[0x2f7],mirror=p[0x17c3]?2u:0u;
- const size_t row=gh_actor_motion_transform_retreat_row(variant,mirror,phase);
- if(row==SIZE_MAX||blend!=(phase==6?10u:2u)||
-    (start&&(phase||start!=0x40000000u))||
-    (flags!=mirror&&!(phase==4&&variant<2&&flags==2)))return 0;
+ if(half(p+0x2fe)!=0x220||half(p+0x640)!=0xff)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  if(!entry||model!=&entry->initialize.model.model||!model->motion_owner||
     model->motion_owner->b.model!=model||b->work!=entry->b.work||
@@ -593,11 +587,54 @@ int gh_actor_motion_registered_transform_retreat(const gh_actor_motion_bindings 
     span(b->resource_bytes,candidate,0x18)&&!memcmp(b->resource+candidate,"SEQ\0",4);
 }
 
+/* 21821C can start at frame two. 21867C retains the old mirror bit
+ * across the random side change for a front/back landing. */
+int gh_actor_motion_registered_transform_retreat(const gh_actor_motion_bindings *b,
+ size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(!b||!b->model||!b->model->root.bytes||b->model->root.size<=0x17c3)return 0;
+ const uint8_t *p=b->model->root.bytes;
+ if(half(p+0x2f4)!=0x1200)return 0;
+ const unsigned phase=p[0x2f6],variant=p[0x2f7],mirror=p[0x17c3]?2u:0u;
+ const size_t row=gh_actor_motion_transform_retreat_row(variant,mirror,phase);
+ return row!=SIZE_MAX&&blend==(phase==6?10u:2u)&&
+    (!start||(!phase&&start==0x40000000u))&&
+    (flags==mirror||(phase==4&&variant<2&&flags==2))&&
+    registered_transform_row(b,row,motion,candidate);
+}
+
+static int registered_transform_recovery_row(const gh_actor_motion_bindings *b,
+ size_t motion,size_t candidate)
+{
+ return registered_transform_row(b,0x1d68,motion,candidate)||
+    registered_transform_row(b,0x1d70,motion,candidate);
+}
+
+/* 23C344 runs 2A84A8 before binding. 2705D8 may replace the selector
+ * before the final root deltas and the marker-triggered cue are consumed. */
+int gh_actor_motion_bound_transform_recovery(const gh_actor_motion *m)
+{
+ if(!m||!m->bound||!m->complete||!m->sequence_valid||!m->b.model||
+    m->b.model->motion_owner!=m||m->motion.bytes!=m->b.resource||
+    m->motion.size!=m->b.resource_bytes||m->start_frame_bits||m->blend_frames!=10)return 0;
+ const gh_actor_motion_invocation *call=&m->original_call;
+ return call->complete&&call->release_previous&&call->model==m->b.model&&
+    call->work==m->b.work&&call->resource==m->b.resource&&call->resource_bytes==m->b.resource_bytes&&
+    call->motion_offset==m->motion.offset&&call->candidate_offset==m->sequence_offset&&
+    !call->start_frame_bits&&call->blend_frames==10&&call->flags==m->flags&&
+    registered_transform_recovery_row(&m->b,m->motion.offset,m->sequence_offset)&&
+    m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
  if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))
+  return 1;
+ const uint8_t *root=b->model->root.bytes;
+ if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&
+    rd(root+0x2f4)==0x6b00&&root[0x17c3]&&registered_transform_recovery_row(b,motion,candidate))
   return 1;
  int leap=west_leap_mirror_start(b,motion,candidate,start,blend,flags);
  if(flags==2&&!start&&gh_actor_motion_registered_em0a_fall(b)){

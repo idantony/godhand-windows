@@ -4573,12 +4573,17 @@ static gh_actor_motion_status continue_ordinary_00212670(gh_enemy202_move *s,uin
     return GH_ACTOR_MOTION_OK;
 }
 
-/* Same original211C08 idle invocation, independent of placement. The
+/* Shared own-resource EM20 invocation, independent of placement. The
  * constructor owns MD0/TM3 and its captured issued source after the parent
  * retires; this caller owns the completed1BC0/1BC8 start0 blend10 C1. */
-static int registered_devil_idle_resource(const gh_enemy202_move *s)
+static int registered_devil_resource(const gh_enemy202_move *s)
 {
  const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
+ if(e&&s->wait_resource.owner){
+  const gh_object_source_witness *a=&s->wait_resource,*b=&e->resource.source;
+  if(a->owner!=b->owner||a->owner_identity!=b->owner_identity||a->generation!=b->generation||
+     a->bytes!=b->bytes||a->size!=b->size||a->kind!=b->kind)return 0;
+ }
  return !s->enemy&&e&&m&&gh_enemy_entry_has_registered_transform_resource(e)&&
     registered_motion(&s->runtime)&&m->b.model->motion_owner==m&&
     m->b.resource_bytes==e->resource.file_extent&&!m->b.borrowed_resource_owner&&
@@ -4587,7 +4592,7 @@ static int registered_devil_idle_resource(const gh_enemy202_move *s)
 }
 static int registered_devil_idle_motion(const gh_enemy202_move *s)
 {
- if(s->pending_ai_pc!=0x211c08||!registered_devil_idle_resource(s))return 0;
+ if(s->pending_ai_pc!=0x211c08||!registered_devil_resource(s))return 0;
  const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
  const gh_object_view *r=&e->resource;const gh_actor_motion_invocation *call=&m->original_call;
  if(r->file_extent<0x1bd0||!m->bound||!m->complete||!m->sequence_valid||
@@ -4604,7 +4609,7 @@ static int registered_devil_idle_motion(const gh_enemy202_move *s)
  * the idle211C08 C1. Authenticate that actual completed invocation. */
 static int registered_devil_retreat_motion(const gh_enemy202_move *s)
 {
- if(s->pending_ai_pc!=0x217980||!registered_devil_idle_resource(s))return 0;
+ if(s->pending_ai_pc!=0x217980||!registered_devil_resource(s))return 0;
  const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
  const uint8_t *p=e->object.view.bytes;const gh_object_view *r=&e->resource;
  const gh_actor_motion_invocation *call=&m->original_call;
@@ -4867,7 +4872,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
     gh_actor_motion *motion=actor_state->motion;
     const uint32_t dependency=word(p+0x564);
     const gh_boot_work *room_work=actor_state->entry->b.work;
-    if(dependency==0x220&&actor_state->entry->transform_owner&&!registered_devil_idle_resource(s))
+    if(dependency==0x220&&actor_state->entry->transform_owner&&!registered_devil_resource(s))
         return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r102_em00=room_work->room==0x102&&dependency==0x200;
     const int r104_boss=gh_enemy203_is_r104_entry(&actor_state->entry->request,room_work->room);
@@ -8322,9 +8327,22 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
      * bind uses the same rows as 6B with the original t1 zero. */
     /* dep0201 underflows 23C678 and uses the default 6C rows. */
     const int r200_wave=dependency==0x201&&(stamp==6||stamp==7);
-    const int devil=!enemy&&!substate6c&&work->room==0x100&&dependency==0x220&&
-        half(p+0x2fe)==0x220&&stamp==0xff&&!p[0x2f7];
+    /* 23C168 dispatches by dependency, including an issued transformation
+     * after the originating enemy has retired. After 2705D8 the current
+     * selector may already belong to the next frame. */
+    const int devil=!enemy&&s->pending_ai_pc==0x23b968&&dependency==0x220&&
+        half(p+0x2fe)==0x220&&stamp==0xff;
     if(!enemy&&!devil)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int registered_devil=devil&&registered_devil_resource(s);
+    if(registered_devil){
+        const int post_choice=(s->substate67_stage>=ROOT_ROTATION&&s->substate67_stage<=CUE_SOUND)||
+            (s->substate67_stage>=5&&s->substate67_stage<SELECT_MOTION);
+        if((!post_choice&&(half(p+0x2f4)!=0x6b00||p[0x2f6]>1||p[0x2f7]))||
+           ((post_choice||p[0x2f6])&&!gh_actor_motion_bound_transform_recovery(motion)))
+            return stop(s,0x23b968,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!s->wait_resource.owner)s->wait_resource=runtime->entry->resource.source;
+    }else if(devil&&(runtime->entry->transform_owner||work->room!=0x100||p[0x2f7]))
+        return stop(s,0x23b968,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r101_em0f=substate6c&&r101_arena_em0f(enemy)&&!p[0x2f7];
     /* Patched SLUS 23C680 underflows dep0200 into the same default table.
      * The stamp8 unarmed bind reaches 23D134 with t1 zero. */
@@ -8460,6 +8478,8 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         s->substate67_stage=START_MOTION;
     }
     if(s->substate67_stage==START_MOTION){
+        if(registered_devil&&s->reaction_resource_offset!=0x1d68&&s->reaction_resource_offset!=0x1d70)
+            return stop(s,0x23c168,GH_ACTOR_MOTION_UNSUPPORTED);
         if((!r101_held&&!r100_armed_6c&&(word(p+0x6ec)||(held&&!(r200_recovery&&held->weapon&&held->weapon->kind==0x366))))||
            (room_weapon&&!r102_armed_6c))
             return stop(s,substate6c?0x23d0f4:0x23c308,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -13138,10 +13158,11 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
     const gh_title_player_view *actor=&entry->object.view;
     gh_actor_motion *motion=runtime->motion;
     uint32_t pc=0;
-    if(((entry->transform_owner||work->room!=0x100)&&!registered_devil_idle_resource(s))||
+    if(((entry->transform_owner||work->room!=0x100)&&!registered_devil_resource(s))||
        word(p+0x564)!=0x220||half(p+0x640)!=0xff||
        !runtime->bindings->canonical_rate)
         return stop(s,0x217980,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(entry->transform_owner&&!s->wait_resource.owner)s->wait_resource=entry->resource.source;
     if(!s->substate67_stage){
         if(p[0x2f6]>7)return stop(s,0x217980,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!p[0x2f6]&&p[0x2f7]>1)
