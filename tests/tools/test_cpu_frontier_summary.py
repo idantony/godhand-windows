@@ -131,6 +131,100 @@ class CpuFrontierSummaryTests(unittest.TestCase):
         self.assertEqual(result['identity']['current_source']['status'], 'invalid_map')
         self.assertEqual(json.dumps(result, sort_keys=True), json.dumps(self.summary(source=self.case / 'source', receipt=receipt), sort_keys=True))
 
+    def frontier(self, **extra):
+        value = dict(pc='0020A7E0', guard='reaction_state', stage=3, rank=1, status=4,
+                     work_clock=10470, receiver=dict(handle=413, hp=118, state_word=16869632),
+                     player=dict(hp=86), contact=dict(effect=7, power=6, program=10, bank=0))
+        value.update(extra)
+        return value
+
+    def raw(self, tick):
+        with (self.case / 'stderr.log').open('a') as out:
+            out.write(f'QA_R200_APPLIED {tick-1} 0 0 0 0 0 0 0 1\n')
+
+    def append(self, tag, value):
+        with (self.case / 'stderr.log').open('a') as out:
+            out.write(tag + ' ' + json.dumps(value) + '\n')
+
+    def test_last_strict_failure_keeps_first_guard_and_final_caller(self):
+        self.rows()
+        self.raw(10469)
+        self.append('NATIVE_FRONTIER', self.frontier())
+        self.append('NATIVE_FRONTIER', self.frontier(guard='enemy_take.caller'))
+        self.append('QA_NATIVE_STATE', dict(tick=10469, frontier='0020A7E0'))
+        result = self.summary();last = result['last_native_frontier']
+        self.assertTrue(last['terminal_match'])
+        self.assertEqual(last['value']['guard'], 'enemy_take.caller')
+        self.assertEqual(last['first_rejection']['value']['guard'], 'reaction_state')
+        self.assertIn('stage/rank 3/1', result['summary_text'])
+        self.assertIn('contact effect/power 7/6 bank/program 0/10', result['summary_text'])
+        self.assertIn('HP 118 player HP 86', result['summary_text'])
+        self.assertIn('first strict guard: reaction_state', result['summary_text'])
+        self.assertEqual(last['applied_tick'], 10469)  # work_clock is a different clock.
+
+    def test_old_frontier_same_pc_never_becomes_current_failure(self):
+        self.rows();self.raw(1)
+        self.append('NATIVE_FRONTIER', self.frontier())
+        self.append('QA_NATIVE_STATE', dict(tick=1, frontier='0020A7E0'))
+        self.raw(2)
+        self.append('QA_NATIVE_STATE', dict(tick=2, frontier='0020A7E0'))
+        result = self.summary()
+        self.assertFalse(result['last_native_frontier']['terminal_match'])
+        self.assertNotIn('strict failure: pc', result['summary_text'])
+
+    def test_current_frame_different_terminal_pc_is_not_attributed(self):
+        self.rows();self.raw(9)
+        self.append('NATIVE_FRONTIER', self.frontier())
+        self.append('QA_NATIVE_STATE', dict(tick=9, frontier='00123456'))
+        result = self.summary()
+        self.assertFalse(result['last_native_frontier']['terminal_match'])
+        self.assertNotIn('strict failure: pc', result['summary_text'])
+
+    def test_malformed_new_raw_marker_breaks_old_frame_association(self):
+        self.rows();self.raw(9)
+        self.append('NATIVE_FRONTIER', self.frontier())
+        with (self.case / 'stderr.log').open('a') as out:
+            out.write('QA_R200_APPLIED invalid\n')
+        self.append('NATIVE_FRONTIER', self.frontier(guard='unassociated'))
+        self.append('QA_NATIVE_STATE', dict(tick=9, frontier='0020A7E0'))
+        result = self.summary()
+        self.assertIsNone(result['last_native_frontier']['terminal_match'])
+        self.assertNotIn('first_rejection', result['last_native_frontier'])
+
+    def test_first_guard_is_not_borrowed_from_another_frame_or_pc(self):
+        self.rows();self.raw(1)
+        self.append('NATIVE_FRONTIER', self.frontier(guard='old'))
+        self.raw(2)
+        self.append('NATIVE_FRONTIER', self.frontier(pc='00123456', guard='unrelated'))
+        self.append('NATIVE_FRONTIER', self.frontier(guard='current'))
+        self.append('QA_NATIVE_STATE', dict(tick=2, frontier='0020A7E0'))
+        self.assertEqual(self.summary()['last_native_frontier']['first_rejection']['value']['guard'], 'current')
+
+    def test_last_malformed_or_nonfailure_frontier_does_not_fall_back(self):
+        for tail in ('{', '{"pc":"0020A7E0","status":0}\n',
+                     '{"pc":"00000000","status":4}\n', '{"pc":12345678,"status":4}\n', '{"pc":"0020A7E0","status":NaN}\n',
+                     '{"pc":"0020A7E0","status":4}'):
+            self.rows();self.raw(1)
+            self.append('NATIVE_FRONTIER', self.frontier())
+            with (self.case / 'stderr.log').open('a') as out:
+                out.write('NATIVE_FRONTIER ' + tail)
+            result = self.summary()
+            self.assertEqual(result['last_native_frontier']['status'], 'malformed')
+            self.assertIsNone(result['last_native_frontier']['value'])
+            self.assertNotIn('HP 118', result['summary_text'])
+
+    def test_missing_frontier_optional_fields_and_missing_tick_are_explicit(self):
+        self.rows(('NATIVE_FRONTIER', dict(pc='0020A7E0', status=4)))
+        result = self.summary()
+        self.assertIsNone(result['last_native_frontier']['terminal_match'])
+        self.assertNotIn('strict failure: pc', result['summary_text'])
+        self.rows();self.raw(1)
+        self.append('NATIVE_FRONTIER', dict(pc='0020A7E0', status=4, receiver=None, contact=None))
+        self.append('QA_NATIVE_STATE', dict(tick=1, frontier='0020A7E0'))
+        self.assertIn('contact effect/power None/None', self.summary()['summary_text'])
+        self.rows()
+        self.assertEqual(self.summary()['last_native_frontier']['status'], 'not_observed')
+
     def test_cli_refuses_to_overwrite_an_input_or_existing_artifact(self):
         self.rows(('CPU_REPLAY_VOICE', {'program': 180}))
         original = (self.case / 'stderr.log').read_bytes()

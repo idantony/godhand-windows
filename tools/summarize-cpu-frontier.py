@@ -9,7 +9,7 @@ import sys
 TAKE_TAGS = ('QA_R100_DEVIL_TAKE_PREFLIGHT', 'QA_R100_NORMAL_TAKE_PREFLIGHT')
 TAGS = TAKE_TAGS + ('QA_NATIVE_STATE', 'CPU_REPLAY_VOICE', 'QA_ENEMY_STOP',
         'QA_ENEMY_DAMAGE_STOP', 'QA_ENEMY_HIT_STATE', 'QA_IMPACT_STOP',
-        'QA_PLAYER_FRAME_STOP', 'NATIVE_ATTACHED_SOUND_REQUEST',
+        'QA_PLAYER_FRAME_STOP', 'NATIVE_FRONTIER', 'NATIVE_ATTACHED_SOUND_REQUEST',
         'NATIVE_ATTACHED_SOUND_LIFECYCLE', 'NATIVE_SEQUENCE_SOUND_STOP')
 
 
@@ -51,6 +51,8 @@ def scan(path):
     observations = {tag: empty() for tag in TAGS + ('QA_SE_PCM',)}
     matched_lifecycle = empty()
     request_handle = None
+    applied_tick = None
+    frame_frontiers = {}
     if not path.is_file():
         return {'status': 'missing', 'path': str(path)}, observations, matched_lifecycle
     h = hashlib.sha256()
@@ -59,6 +61,11 @@ def scan(path):
             h.update(raw)
             line = raw.decode('utf-8', errors='replace').rstrip('\r\n')
             tag, _, payload = line.partition(' ')
+            if tag == 'QA_R200_APPLIED':
+                match = re.fullmatch(r'(\d+)(?: -?\d+){8}', payload)
+                # CPU raw sample index N is applied by the step producing state N+1.
+                applied_tick = int(match[1]) + 1 if match else None
+                frame_frontiers = {}
             if tag not in observations:
                 continue
             old = observations[tag]
@@ -81,7 +88,19 @@ def scan(path):
                     value = json.loads(payload, parse_constant=reject_constant)
                     if not isinstance(value, dict):
                         raise ValueError('expected object')
+                if tag == 'NATIVE_FRONTIER':
+                    row['applied_tick'] = applied_tick
+                    if (not raw.endswith(b'\n') or not isinstance(value.get('pc'), str)
+                            or not re.fullmatch(r'[0-9A-Fa-f]{8}', value['pc'])
+                            or int(value['pc'], 16) == 0 or type(value.get('status')) is not int
+                            or value['status'] <= 0):
+                        raise ValueError('expected complete rejected frontier record')
                 row['value'] = value
+                if tag == 'NATIVE_FRONTIER' and applied_tick is not None:
+                    key = value['pc'].upper()
+                    if key not in frame_frontiers:
+                        frame_frontiers[key] = dict(row)
+                    row['first_rejection'] = frame_frontiers[key]
             except ValueError:
                 row['status'] = 'malformed'
             observations[tag] = row
@@ -92,6 +111,25 @@ def scan(path):
                 if (row['value'] or {}).get('original_handle') == request_handle:
                     matched_lifecycle = dict(row)
     return {'status': 'present', 'path': str(path), 'sha256': h.hexdigest()}, observations, matched_lifecycle
+
+
+def native_frontier_summary(observations):
+    # Retain the last record by line order, including malformed records. A PC
+    # alone can recur thousands of frames later and never proves attribution.
+    row = observations['NATIVE_FRONTIER']
+    result = dict(row, terminal_match=None, association=row['status'])
+    if row['status'] != 'observed':
+        return result
+    state = observations['QA_NATIVE_STATE']
+    terminal = state['value'] or {}
+    if row.get('applied_tick') is None or state['status'] != 'observed':
+        result['association'] = 'unassociated_missing_tick_or_terminal'
+    else:
+        result['terminal_match'] = (row['applied_tick'] == terminal.get('tick')
+            and row['line'] < state['line']
+            and row['value']['pc'].upper() == str(terminal.get('frontier', '')).upper())
+        result['association'] = 'terminal_tick_and_pc' if result['terminal_match'] else 'historical_or_unmatched'
+    return result
 
 
 def source_identity(case, source=None, receipt=None):
@@ -207,11 +245,28 @@ def summarize(case, *, source=None, receipt=None):
     if player:
         owner = player.get('owner') if isinstance(player.get('owner'), dict) else {}
         lines.append(f"last player stop: pc {player.get('pc')} owner_phase {owner.get('phase', 'missing')} work_clock {player.get('work_clock')}")
+    frontier = native_frontier_summary(observations)
+    v = frontier['value'] or {}
+    lines.append(f"last strict frontier: {frontier['status']} at line {frontier['line']}; {frontier['association']}")
+    if frontier['terminal_match'] is True:
+        receiver = v.get('receiver') if isinstance(v.get('receiver'), dict) else {}
+        contact = v.get('contact') if isinstance(v.get('contact'), dict) else {}
+        player = v.get('player') if isinstance(v.get('player'), dict) else {}
+        first = frontier.get('first_rejection', {})
+        first_value = first.get('value') or {}
+        lines.append(f"first strict guard: {first_value.get('guard')} stage/rank {first_value.get('stage')}/{first_value.get('rank')} at line {first.get('line')}; final guard {v.get('guard')} at line {frontier['line']}")
+        lines.append(f"strict failure: pc {v.get('pc')} guard {v.get('guard')} stage/rank {v.get('stage')}/{v.get('rank')} "
+                     f"receiver {receiver.get('handle')} kind {receiver.get('kind')} state {receiver.get('state_word')} "
+                     f"HP {receiver.get('hp')} player HP {player.get('hp')}; "
+                     f"contact effect/power {contact.get('effect')}/{contact.get('power')} "
+                     f"bank/program {contact.get('bank')}/{contact.get('program')} flags {contact.get('flags')}; "
+                     f"work_clock {v.get('work_clock')} Heat {v.get('heat_active')}")
     identity = source_identity(case, source, receipt)
     lines += [f"PCM metadata: {observations['QA_SE_PCM']['status']}; where {fields.get('where', 'missing')}; matches last request {pcm_match}",
               f"source: {identity['current_source']['status']} (compiled inputs only)"]
     return {'schema_version': 1, 'case': str(case), 'log': log,
             'comparison': compared, 'observations': observations,
+            'last_native_frontier': frontier,
             'voice_stage': {'status': stage, 'matching_lifecycle': lifecycle,
                             'applies_to': 'last_attached_request' if request['count'] else 'CPU_context_or_missing',
                             'pcm_metadata_matches_last_request': pcm_match,
