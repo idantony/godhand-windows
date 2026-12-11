@@ -9,38 +9,35 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**Current verified milestone: source `eafbfcbf`, 441 actually executed native tests
-/ 1,305 build-test steps passed.** Main, CPU and Direct3D QA programs build from
-the same frozen source. All 1,725 authored files and 1,399 native compile inputs
-are authenticated; the kept CPU and device programs have 829 and 857 inputs.
-The comparisons below repeat retained native recordings; they are not PS2
-hardware-equivalence measurements.
+**Verified source `12edf864` passed 441 native tests in 1,305 build and test steps.**
+The ordinary Windows program and both QA programs share one frozen source tree.
+The ordinary program launched without arguments on an empty test profile, reached
+R100 and accepted movement and Square through its own window. It presented 1,700
+scene frames and closed normally at tick 1,868. A separate checker verified the
+capture and input logs after the driver rejected an unfamiliar completion label.
+Physical controller input and a full room clear remain unverified.
 
-| Route on this CPU executable | Measured result | Remaining boundary |
+| Route | Measured result on the CPU QA program | Remaining boundary |
 | --- | --- | --- |
-| R100 New Game | 15,001 shared Move observations match; tick17,500/frontier0 | Gene naturally defeated; no room clear |
-| R101 counter and getup | All18,929 input/state pairs match; original ground/counter/getup chain and normal AI continue | Gene11HP/key1 at the cap; no room exit |
-| R101 Retry | All20,500 pairs match, including confirmation and fresh room reentry | Retry resets the room; it does not establish a clear |
-| R102 two transform requests | Prior9,257 /9,240 pairs match; complete frames reach9,282 /9,283 with Gene100/new enemy330HP | Next9,283 /9,284 stop at effect cleanup `300628`; door closed |
+| R100 New Game | 15,001 player updates match through tick 17,500 | Gene was defeated |
+| R101 counter and getup | 18,929 input and state pairs match | Gene has 11 HP and one key at the cap |
+| R101 Retry | 20,500 pairs match through confirmation and reentry | Retry resets the room |
+| R102 from a prepared save | The E2 benefit and transformed enemy routes match 10,000 and 9,650 pairs respectively | One defeat recorded, door closed |
+| R102 close combat | A transformed enemy lands a strike. Gene goes from 100 to 86 HP and can act again | The returning hit reaches enemy damage processing at `0020A178` on ticks 10,166 and 10,314 in two runs |
 
-The new form now runs original wake/wait/idle behavior on its own MD0/TM3,
-with shared environment, terrain, scene AT and ambient effects. In one actual
-R102 run, the original E2 benefit returns completely at9,265: the original
-award marker records `3E2`, Heat fills, and the selected `0:DE` sound reaches
-native submission. This does not establish the item's complete retirement.
+The transformed enemy now uses its own assets for retreat, recovery, attack
+and effects. The comparisons use recorded native runs. PS2 hardware parity
+and continuous progression between rooms remain open.
 
-Same-source Direct3D evidence matches all9,282 input/state pairs and records
-704 scene Presents plus186 card-interface Presents. Five world/composite pairs
-include the actually presented final scene9,132. The new form is opaque, with
-its body/legs visible; a card billboard obscures its head, so complete appearance
-remains unverified. A failed omission schedule is retained separately; the
-successful run preserves drawing history across the transformation.
+A Direct3D replay matched all 10,165 input and state pairs from the bounded
+combat run. It presented 1,587 scene frames and 186 card-interface frames,
+with ten world and composite capture pairs. Two earlier draw intervals were
+skipped. The captures show motion trails at impact that still need comparison
+with the original game.
 
-Game tests request **10% per-process Windows volume** and read it back before
-output. Silent tests stay software-muted; other apps and master volume are left
-alone. CPU packets, actual GPU presentation and audible playback have separate
-acceptance scopes. No full R100 clear, R101 exit or complete game progression is
-established by this milestone.
+Game tests set the Windows session for the test process to **10%** and read
+it back. Silent tests stay software-muted. Actual listening and physical
+controller checks are separate from automated playback.
 
 ### Build and run
 
@@ -81,28 +78,27 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**当前验收节点 `eafbfcbf`：441项实际执行的原生测试、1,305个构建／测试步骤全部通过。**
-主程序、CPU及Direct3D检查程序来自同一冻结源码；1,725份源码文件与1,399份原生编译输入已核验，
-CPU和图形程序分别绑定829、857份编译输入。下表对照的是保留的原生回放，不是PS2硬件等价测量。
+**源码 `12edf864` 通过了 441 项原生测试，共 1,305 个构建和测试步骤。**
+普通 Windows 程序和两种 QA 程序来自同一份冻结源码。普通版使用空白测试存档零参数启动，
+进入 R100 后通过窗口接收了键盘移动和方块键，共呈现 1,700 帧场景，在第 1,868 步正常关闭。
+测试脚本未识别短路线的完成标签，独立检查器随后核验了画面和输入日志。实体手柄和完整清场仍待验证。
 
-| 本CPU程序的路线 | 实测结果 | 尚未完成的部分 |
+| 路线 | CPU 检查程序实测结果 | 尚未完成的部分 |
 | --- | --- | --- |
-| R100新游戏 | 15,001条共享Move记录一致；17,500步／frontier0 | Gene自然死亡，未清场 |
-| R101反击与起身 | 18,929条输入／状态全部一致；原地面、反击、起身及后续正常AI运行 | 截止时Gene11HP／钥匙1，未到出口 |
-| R101重试 | 20,500条一致，包含确认Retry及完整重进房间 | 重试复位不等于清场 |
-| R102两种变身请求 | 前9,257／9,240条一致；完整帧推进至9,282／9,283，Gene100、新敌人330HP | 下一步9,283／9,284停于效果清理`300628`，门仍关闭 |
+| R100 新游戏 | 跑到第 17,500 步，15,001 次主角更新一致 | Gene 被击败 |
+| R101 反击与起身 | 18,929 组输入和状态一致 | 截止时 Gene 剩 11 点生命和一把钥匙 |
+| R101 重试 | 20,500 组一致，包括确认重试和重新进入房间 | 重试会重置房间 |
+| R102 预备存档 | E2 收益和变身敌人两条路线分别匹配 10,000 和 9,650 组 | 只记录到一次击败，门仍关闭 |
+| R102 近身交战 | 变身敌人击中 Gene，生命从 100 降到 86，之后可以继续行动 | 主角回击时两条路线分别在第 10,166 和 10,314 步进入尚未完成的敌人受伤处理 `0020A178` |
 
-新角色已使用自己的MD0／TM3执行原唤醒、等待和待机行为，并接入共有环境、地形、场景AT与持续特效。
-一条实际R102回放在9,265步完成原E2收益调用：原奖励字段记录`3E2`、能量补满，实际选择的`0:DE`
-音效进入原生播放队列；这不代表道具的完整退场生命周期已完成。
+变身敌人已经使用自己的原版资源执行后撤、恢复、攻击和特效。上述对照采用保留的原生回放。
+与 PS2 实机的一致性及跨房间连续流程仍待验证。
 
-同源Direct3D验证匹配9,282条输入／状态，实际呈现704场景帧及186读卡界面帧，保存五组世界／合成层，
-包括真正呈现的最终场景9,132。新角色已不透明，身体和双腿可见；卡片遮挡头部，完整外观仍未验收。
-失败的跳绘安排单独保留，成功回放保留了变身前后的必要绘制历史。
+Direct3D 回放与截到第 10,165 步的战斗记录逐项一致，实际呈现 1,587 帧场景和 186 帧读卡界面，
+保存十组世界层和合成层画面。前段跳过了两段绘制。命中时的画面拖影还需要与原版对照。
 
-测试对游戏进程设为 **Windows音量10%** 并在输出前回读；静音测试继续软件静音，不调整其他程序
-或主音量。CPU绘制指令、真实GPU呈现和实际可听分别验收。本节点未证明R100完整清场、R101出口
-或整部游戏流程完成。
+测试只把游戏进程的 Windows 会话音量设为 **10%** 并回读。静音测试保持软件静音。
+实际听感和实体手柄操作另行验收。
 
 ### 构建与运行
 

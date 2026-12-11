@@ -648,7 +648,16 @@ and the return decision. Check native boolean meanings against the original
 callee, including the caller's delay slot. A zero argument can request work
 that a positive native flag enables. A test that repeats the implementation's
 assumption cannot establish that mapping. Check an independent call site and
-exercise both paths with a real prior owner.
+exercise both paths with a real prior owner. Trace any narrowing in the
+callee before interpreting a register as a boolean. Test an input with
+nonzero upper bits and a zero low halfword when the callee masks to 16 bits.
+
+At each integration milestone check how far the ordinary program has
+actually been exercised. Reuse the archived release executable for a short
+isolated empty-profile launch, movement, action and clean exit. Keep a
+window-owned input trace and a rendered frame. Record the game exit status,
+driver verdict and independent checker result separately. A driver can
+misclassify an unfamiliar completion label even after a clean game exit.
 
 After a requested milestone upload, review the whole port and its verification
 pipeline. Implement and test a bounded improvement to the most consequential
