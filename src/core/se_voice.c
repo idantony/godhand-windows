@@ -34,7 +34,7 @@ struct voice {
  const uint8_t *counter_resource;
  size_t counter_resource_bytes;
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
- uint8_t registered_item_spawn;
+ uint8_t registered_item_spawn,registered_transform_critical;
  gh_object_view item_spawn_resource;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
@@ -50,6 +50,7 @@ struct voice {
  uint16_t default_grab_program;
  gh_object_source_witness default_grab_source;
  gh_object_source_witness transform_spawn_source;
+ gh_object_source_witness transform_critical_source;
  uint8_t sequence_long_grab_death,sequence_long_grab_b4;
  gh_object_view long_grab_death_resource;gh_sequence_sound_proof long_grab_death_origin;
  gh_motion_sound_request long_grab_death_request;const uint8_t *long_grab_death_player;
@@ -4343,6 +4344,17 @@ static int core_grab_sequence(const struct voice *v)
     w(p+16)==0x007f007fu&&w(p+20)==0x005a0040u&&!w(p+24)&&!w(p+28)&&
     w(p+32)==0x00060004u&&!w(p+36)&&w(p+40)==20&&!w(p+44);
 }
+/* A direct271D5C recipient keeps its issued own-resource identity while the
+ * pending ADX voice outlives the Take/Move's packed-state transition. */
+static int registered_transform_critical_source(const struct voice *v)
+{
+ const gh_actor_model *m=v->model;
+ if(!v->registered_transform_critical||!m||!m->enemy_entry||
+    m!=&m->enemy_entry->initialize.model.model||!gh_enemy_entry_has_registered_transform_resource(m->enemy_entry))return 0;
+ const gh_object_view *r=&m->enemy_entry->resource;
+ return r->bytes==v->counter_resource&&r->file_extent==v->counter_resource_bytes&&
+    same_finite_source(&r->source,&v->transform_critical_source);
+}
 /* Original 271D5C queues CORE 01 on the recipient of the amplified Take. */
 static int core_critical_sequence(const struct voice *v)
 {
@@ -4405,7 +4417,9 @@ static int core_critical_sequence(const struct voice *v)
  const int registered_amplified=gh_enemy_entry_model_is_registered(model)&&
     model->enemy_entry->resource.kind==0x202&&model->enemy_entry->request.object_kind==0x202&&
     (state==0x1101||state==0x0101)&&!actor[0x2f6]&&!actor[0x2f7];
- return (r102_amplified_recipient_voice(v)||registered_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
+ const int transform_amplified=registered_transform_critical_source(v)&&
+    h(actor+0x2fe)==0x220&&dependency==0x220&&stamp==0xff&&w(actor+0x2f4)==0x0101u;
+ return (r102_amplified_recipient_voice(v)||registered_amplified||transform_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
     ((west_em02||west_em03)&&h(actor+0x2fe)==0x202))&&
     (h(actor+0x3ac)&0x100u)&&v->part_index==-1&&
     !v->requested_bank&&v->requested_program==1&&!v->info.bank&&v->info.program==1&&
@@ -5294,6 +5308,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
    v->transform_spawn_source=model->enemy_entry->resource.source;
   }
+  if(!origin&&!bank&&program==1&&part==-1&&model->enemy_entry&&
+     model->enemy_entry->request.object_kind==0x220){
+   v->registered_transform_critical=1;
+   v->counter_resource=model->enemy_entry->resource.bytes;
+   v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
+   v->transform_critical_source=model->enemy_entry->resource.source;
+  }
   if(origin&&part==-1){
    if(!bank&&(program==7||program==0x134)&&model->enemy_entry&&
       model->enemy_entry->request.object_kind==0x202&&
@@ -6120,6 +6141,8 @@ static gh_voice_status update_live_mono_gain(gh_se_voice_engine *s,struct voice 
 static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
 {
  if(v->registered_item_spawn&&v->info.pending&&v->model&&!registered_item_spawn_live(v))
+  return unsupported(s,0x2ce588);
+ if(v->registered_transform_critical&&v->info.pending&&v->model&&!registered_transform_critical_source(v))
   return unsupported(s,0x2ce588);
 
  if((v->sequence_long_grab_death||v->sequence_long_grab_b4)&&v->info.pending&&v->model&&

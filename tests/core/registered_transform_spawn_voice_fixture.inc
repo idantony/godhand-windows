@@ -10,6 +10,7 @@ typedef struct {
  const gh_actor_attached_sound_bindings *bindings;
  uint32_t construction_flags,playback_flags;
 } transform_spawn_voice_fixture;
+#include "registered_transform_critical_voice_fixture.inc"
 static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
  gh_enemy_entry_tail *tail,void *opaque)
 {
@@ -185,7 +186,9 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
   if(reused_source)gh_game_objects_destroy(reused_source);
  }
  memcpy(descriptor,saved_descriptor,48);memcpy((uint8_t *)sample.data,saved_sample,16);
- memcpy(actor,saved_actor,model->root.size);free(saved_actor);
+ memcpy(actor,saved_actor,model->root.size);
+ transform_critical_voice_cases(fixture,entry,&binding,elf,elf_size);
+ free(saved_actor);
  memcpy(control->listener_matrix_d0,matrix,sizeof(matrix));
  memcpy(control->listener_position_c0,position,sizeof(position));control->listener_mode110=listener_mode;
  gh_se_voice_destroy(voices);
