@@ -245,9 +245,45 @@ int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *b)
  if(!gh_actor_motion_registered_em0a_resource(b))return 0;
  const uint8_t *p=b->model->root.bytes;const unsigned state=half(p+0x2f4),hp=half(p+0x54a);
  const unsigned power=rd(p+0x17b4);
- return hp&&hp<0x8000u&&!p[0x2f7]&&
+ const int legacy=hp&&hp<0x8000u&&!p[0x2f7]&&
     ((power==10&&state==0x0801&&(p[0x2f6]==2||p[0x2f6]==3))||
      ((power==10||power==80)&&state==0x0d01&&p[0x2f6]<=1));
+ if(legacy)return 1;
+ /* 274FE8 may select 010D while 253DE8's ABC/AC0 remains bound.
+  * 257948 does not read Take power. C1 clears original_call before old
+  * effects are released, so retain the native row/phase witness as well
+  * as validating a committed invocation when one is present. */
+ if(!hp||hp>=0x8000u||state!=0x0d01||p[0x2f6]>1||p[0x2f7])return 0;
+ const gh_actor_motion *motion=b->model->motion_owner;
+ if(!motion||motion->b.model!=b->model||motion->b.work!=b->work||
+    motion->b.resource!=b->resource||motion->b.resource_bytes!=b->resource_bytes||
+    motion->motion.bytes!=b->resource||motion->motion.size!=b->resource_bytes||
+    motion->start_frame_bits)return 0;
+ const gh_actor_motion_invocation *call=&motion->original_call;
+ if(call->complete&&(!call->release_previous||call->model!=b->model||call->work!=b->work||
+    call->resource!=b->resource||call->resource_bytes!=b->resource_bytes||
+    call->motion_offset!=motion->motion.offset||call->candidate_offset!=motion->sequence_offset||
+    call->start_frame_bits||call->blend_frames!=motion->blend_frames||
+    call->flags!=motion->flags))return 0;
+ if(!call->complete&&(call->model||call->work||call->resource||call->resource_bytes||
+    call->motion_offset||call->candidate_offset||call->start_frame_bits||
+    call->blend_frames||call->flags||call->release_previous))return 0;
+ const int old_abc=motion->motion.offset==rd(b->resource+0xabc)&&
+    motion->sequence_offset==rd(b->resource+0xac0)&&motion->blend_frames==5&&!motion->flags;
+ if(!p[0x2f6]&&old_abc){
+    if(motion->bound&&motion->complete&&motion->sequence_valid)return 1;
+    /* motion_call stage2 has finished genuine C1 release but has not yet
+     * replaced the old row. Move retains the pending get-up arguments. */
+    return !call->complete&&!motion->bound&&!motion->complete&&
+       !motion->sequence_valid&&motion->stage==1&&!motion->step_stage&&!motion->sequence_stage;
+ }
+ if(!motion->bound||!motion->sequence_valid||motion->stage<1||motion->stage>5||
+    motion->blend_frames!=10||motion->flags!=(p[0x17c3]?2u:0u))return 0;
+ if(!motion->complete&&(motion->step_stage||motion->sequence_stage))return 0;
+ for(size_t row=0xb04;row<=0xb14;row+=8)
+    if(motion->motion.offset==rd(b->resource+row)&&motion->sequence_offset==rd(b->resource+row+4))
+       return !p[0x2f6]||motion->complete;
+ return 0;
 }
 
 int gh_actor_motion_registered_em0a_fall(const gh_actor_motion_bindings *b)

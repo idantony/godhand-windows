@@ -1788,15 +1788,44 @@ static int registered_em0a_om307_fall(const gh_enemy202_move *,const uint8_t *);
 
 static int bound_recovery_row(const gh_enemy202_move *,size_t);
 
+static int registered_md2_getup_pending(const gh_enemy202_move *s)
+{
+ const gh_actor_motion_call *call=&s->substate67_motion;
+ const gh_enemy_entry *entry=s->runtime.entry;
+ if(!entry||!s->runtime.motion||s->dispatch_pc!=0x24c0f0||s->pending_ai_pc!=0x257948||
+    !call->active||call->complete||call->current!=s->runtime.motion||
+    call->next.model!=s->runtime.motion->b.model||call->next.work!=entry->b.work||
+    call->next.resource!=entry->resource.bytes||call->next.resource_bytes!=entry->resource.file_extent||
+    call->start_frame_bits||call->blend_frames!=10||!call->release_previous||
+    call->flags!=(entry->object.view.bytes[0x17c3]?2u:0u))return 0;
+ const gh_object_view *resource=&entry->resource;
+ if(!resource->bytes||resource->file_extent<0xb1c)return 0;
+ for(size_t row=0xb04;row<=0xb14;row+=8)
+  if(call->motion_offset==word(resource->bytes+row)&&
+     call->candidate_offset==word(resource->bytes+row+4))return 1;
+ return 0;
+}
+
 static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
- return s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
+ if(!(s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
     gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)&&positive_hp(p)&&
-    !s->enemy->entry.b.init->heat[0x10]&&heat_category(s)==1&&
-    (word(p+0x17b4)==10||(word(p+0x17b4)==80&&
+    !s->enemy->entry.b.init->heat[0x10]&&heat_category(s)==1))return 0;
+ if(word(p+0x17b4)==10||(word(p+0x17b4)==80&&
      (half(p+0x2f4)==0x0d01||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948&&
       (bound_recovery_row(s,0xb04)||bound_recovery_row(s,0xb0c)||
-       bound_recovery_row(s,0xb14))))));
+       bound_recovery_row(s,0xb14))))))return 1;
+ if(registered_md2_getup_pending(s))return 1;
+ const gh_actor_motion *motion=s->runtime.motion;
+ if(!motion->complete||motion->b.model->motion_owner!=motion)return 0;
+ /* 253DE8 finishes ABC, then274FE8 selects010D without replacing the
+  * retained Take. Authenticate the original bound invocation, not that
+  * mutable damage value. The get-up rows also own their post-choice tail. */
+ const int entering=half(p+0x2f4)==0x0d01&&!p[0x2f7]&&p[0x2f6]<=1;
+ const int returning=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948;
+ return (entering&&!p[0x2f6]&&bound_recovery_row(s,0xabc))||
+    ((entering||returning)&&(bound_recovery_row(s,0xb04)||
+      bound_recovery_row(s,0xb0c)||bound_recovery_row(s,0xb14)));
 }
 
 static int bound_recovery_row(const gh_enemy202_move *s,size_t row)
@@ -1849,14 +1878,20 @@ static int registered_em00_wall_getup(const gh_enemy202_move *s,const uint8_t *p
 
 static int registered_em0a_getup(const gh_enemy202_move *s,const uint8_t *p)
 {
- if(!registered_em0a_recovery_owner(s,p)||!gh_actor_motion_registered_em0a_recover(&s->runtime.motion->b)||
+ if(!registered_em0a_recovery_owner(s,p)||
     half(p+0x2f4)!=0x0d01)return 0;
  const uint8_t *dispatch=elf_span(s->elf,s->elf_bytes,0x442450,4);
  if(!dispatch||word(dispatch)!=0x257ac4)return 0;
+ /* 2A8578 clears the previous invocation receipt as soon as it opens.
+  * Keep the pending native call's exact row/owner/parameters across a real
+  * release or initialization refusal; it has not completed a new receipt. */
+ if(s->substate67_motion.active&&!s->substate67_motion.complete&&
+    s->pending_ai_pc==0x257948)return registered_md2_getup_pending(s);
+ if(!gh_actor_motion_registered_em0a_recover(&s->runtime.motion->b))return 0;
  /* 2508D8's original wall recovery finishes584/5A8, then274FE8 selects
   * this same257948 get-up without replacing retained Take.power80. */
  if(!p[0x2f6]&&s->runtime.motion->complete&&
-    ((word(p+0x17b4)==10&&bound_recovery_row(s,0xa70))||
+    (bound_recovery_row(s,0xabc)||(word(p+0x17b4)==10&&bound_recovery_row(s,0xa70))||
      (word(p+0x17b4)==80&&(bound_recovery_row(s,0x584)||
                               bound_recovery_row(s,0x5a8)))))return 1;
  for(size_t row=0xb04;row<=0xb14;row+=8)
@@ -16444,8 +16479,8 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     }
     if(s->substate67_stage==CHOOSE){
         if(!flip&&number(word(p+0x17cc))>0){
-            if(!canonical_getup)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* Actual270C78 default200 has no auxiliary call: choose010F. */
+            if(!canonical_getup&&!registered_getup)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
+            /* Original270C78 has no auxiliary call for200 or20A. */
             enemy_decision(p,1,0xf,0);
         }else{
             const gh_actor_motion_status status=choose_after_substate_002705d8(s,p);

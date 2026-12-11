@@ -7,6 +7,7 @@
 #include "entry_em0a_fixture.h"
 #include "registered_md2_mirror_fixture.h"
 #include "registered_md2_fall_counter_fixture.inc"
+#include "registered_md2_getup_fixture.inc"
 static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state,unsigned r100)
@@ -177,6 +178,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  memcpy(body->bytes,fall_body,sizeof(fall_body));init->random=fall_random;
  CHECK(!check_r102_registered_fall_entry(enemy,player,elf,elf_size));
  CHECK(!check_registered_md2_fall_counter(enemy,player));
+ CHECK(!check_registered_md2_getup(enemy,player,elf,elf_size));
  free(fall_state);
  memcpy(e,saved,enemy->entry.object.view.size);free(saved);
  CHECK(!gh_enemy_actor_shutdown_native(enemy));free(enemy);

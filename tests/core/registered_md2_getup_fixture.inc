@@ -1,0 +1,226 @@
+/* Component only: real registered MD2/ABC resource with explicit 010D and
+ * retained power12 inputs. No claim that a gameplay frame was sampled. */
+typedef struct {
+ const gh_title_player_view *actor;
+ unsigned attempts,accepted;
+ int reject;
+ int32_t first_kind;
+ uint32_t first_mode;
+} registered_md2_getup_release;
+
+static gh_actor_motion_status registered_md2_getup_release_probe(void *context,
+ const gh_title_player_view *actor,int32_t kind,uint32_t mode,uint32_t *frontier)
+{
+ registered_md2_getup_release *probe=context;
+ if(!probe||!actor||actor->bytes!=probe->actor->bytes||!frontier)
+  return GH_ACTOR_MOTION_ARGUMENT;
+ if(!probe->attempts){probe->first_kind=kind;probe->first_mode=mode;}
+ if(probe->reject&&probe->attempts&&
+    (kind!=probe->first_kind||mode!=probe->first_mode))
+  return GH_ACTOR_MOTION_ARGUMENT;
+ ++probe->attempts;
+ if(probe->reject){*frontier=0x306200;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ ++probe->accepted;*frontier=0;return GH_ACTOR_MOTION_OK;
+}
+
+static int check_registered_md2_getup(gh_enemy_actor *enemy,
+ gh_game_title_player *player,const uint8_t *elf,size_t elf_size)
+{
+ gh_enemy_entry *entry=&enemy->entry;
+ gh_actor_model *model=&entry->initialize.model.model;
+ gh_actor_motion *motion=&enemy->motion.motion;
+ gh_boot_work *work=entry->b.work;gh_game_init_state *init=entry->b.init;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];
+ uint8_t *actor=entry->object.view.bytes;
+ const size_t actor_bytes=entry->object.view.size,player_bytes=player->view.size;
+ CHECK(actor&&actor_bytes>=0x1944&&player->view.bytes&&init&&work&&
+   body->bytes&&body->size>=0x64&&model->root.bytes==actor&&
+   model->motion_owner==motion&&gh_actor_motion_registered_em0a_resource(&motion->b)&&
+   motion->bound&&motion->complete&&motion->sequence_valid&&
+   motion->motion.bytes==entry->resource.bytes&&
+   motion->motion.offset==word(entry->resource.bytes+0xabc)&&
+   motion->sequence_offset==word(entry->resource.bytes+0xac0));
+ const gh_actor_model saved_model=*model;
+ const gh_actor_motion saved_motion=*motion;
+ const gh_enemy_actor_bindings saved_bindings=enemy->b;
+ const gh_object_view saved_resource=entry->resource;
+ const gh_boot_work saved_work=*work;
+ const gh_game_mt saved_random=init->random;
+ const gh_hitarea_object saved_body_view=*body;
+ uint8_t saved_heat[sizeof(init->heat)];memcpy(saved_heat,init->heat,sizeof(saved_heat));
+ uint8_t *saved_actor=malloc(actor_bytes),*saved_player=malloc(player_bytes);
+ uint8_t *saved_body=malloc(body->size),*expected_actor=malloc(actor_bytes);
+ const size_t parts_bytes=(size_t)model->parts_allocated*0x220u;
+ uint8_t *saved_parts=malloc(parts_bytes?parts_bytes:1);
+ CHECK(saved_actor&&saved_player&&saved_body&&expected_actor&&saved_parts&&
+   model->parts_allocated<=255);
+ memcpy(saved_actor,actor,actor_bytes);memcpy(saved_player,player->view.bytes,player_bytes);
+ memcpy(saved_body,body->bytes,body->size);
+ for(unsigned part=0;part<model->parts_allocated;++part){
+  CHECK(model->parts[part].bytes);
+  memcpy(saved_parts+(size_t)part*0x220u,model->parts[part].bytes,0x220);
+ }
+#define RESTORE_REGISTERED_MD2_GETUP() do { \
+ *model=saved_model;*motion=saved_motion;enemy->b=saved_bindings; \
+ entry->resource=saved_resource;*work=saved_work;*body=saved_body_view; \
+ memcpy(actor,saved_actor,actor_bytes);memcpy(player->view.bytes,saved_player,player_bytes); \
+ memcpy(body->bytes,saved_body,body->size);init->random=saved_random; \
+ memcpy(init->heat,saved_heat,sizeof(saved_heat)); \
+ for(unsigned restore_part=0;restore_part<model->parts_allocated;++restore_part) \
+  memcpy(model->parts[restore_part].bytes,saved_parts+(size_t)restore_part*0x220u,0x220); \
+} while(0)
+
+ /* The old R102 Move fallback predates this registered certificate. Check
+  * the helper's rejection in both genuine factory profiles, and require
+  * the new Move entry guard only on the actual R100 entry0/app3 profile.
+  * Never mutate the room to borrow another profile's rejection behavior. */
+ const int r100_profile=entry->request.entry_number==0&&entry->request.appearance==3;
+ CHECK(!r100_profile||saved_work.room==0x100);
+ for(unsigned bad=0;bad<10;++bad){
+  RESTORE_REGISTERED_MD2_GETUP();
+  memcpy(actor+0x2f4,&(uint32_t){0x0d01},4);
+  memcpy(actor+0x17b4,&(uint32_t){12},4);memset(actor+0x3ac,0,2);
+  registered_md2_getup_release probe={.actor=&model->root,.reject=1};
+  motion->b.effect=registered_md2_getup_release_probe;motion->b.context=&probe;
+  enemy->b.canonical_rate=NULL;
+  CHECK(gh_actor_motion_registered_em0a_recover(&motion->b));
+  if(bad==0)motion->b.resource_bytes--;
+  if(bad==1)model->native_identity=NULL;
+  if(bad==2)motion->motion.offset+=4;
+  if(bad==3)motion->sequence_offset+=4;
+  if(bad==4)memset(actor+0x54a,0,2);
+  if(bad==5)memcpy(actor+0x54a,&(uint16_t){0x8000},2);
+  if(bad==6)memcpy(actor+0x6ec,&(uint32_t){1},4);
+  /* Power12 uses the new invocation proof, unlike the old10/80 domain. */
+  if(bad==7)motion->original_call=(gh_actor_motion_invocation){.model=model};
+  if(bad==8){CHECK(motion->original_call.complete);motion->original_call.model=&saved_model;}
+  if(bad==9){CHECK(motion->original_call.complete);motion->original_call.blend_frames=motion->blend_frames+1;}
+  memcpy(expected_actor,actor,actor_bytes);
+  const gh_actor_motion expected_motion=*motion;
+  CHECK(!gh_actor_motion_registered_em0a_recover(&motion->b));
+  if(r100_profile||bad==6){
+   gh_enemy202_move denied={.stage=8};
+   for(unsigned retry=0;retry<2;++retry){
+    const gh_actor_motion_status status=gh_enemy202_move_00208be0(&denied,enemy,&player->view,elf,elf_size);
+    fprintf(stderr,"MD2_GETUP_DENIED entry%u/app%u case%u retry%u status%u pc%08X\n",
+      entry->request.entry_number,entry->request.appearance,bad,retry,status,denied.frontier);
+    CHECK(status&&!probe.attempts&&
+      (r100_profile?(denied.frontier==0x24c0f0||denied.frontier==0x257948||
+        (bad==6&&denied.frontier==0x257d34)):denied.frontier==0x257d34));
+   }
+  }
+  CHECK(!probe.attempts&&!memcmp(actor,expected_actor,actor_bytes)&&
+    !memcmp(motion,&expected_motion,sizeof(expected_motion))&&
+    !memcmp(player->view.bytes,saved_player,player_bytes)&&
+    !memcmp(body->bytes,saved_body,body->size)&&
+    !memcmp(work,&saved_work,sizeof(saved_work))&&
+    !memcmp(init->heat,saved_heat,sizeof(saved_heat))&&
+    !memcmp(&init->random,&saved_random,sizeof(saved_random)));
+ }
+
+ uint32_t seeds[2]={0};int found[2]={0};
+ for(uint32_t seed=0;seed<1024&&(!found[0]||!found[1]);++seed){
+  gh_game_mt candidate;uint32_t draw;gh_game_mt_seed_0030f2b0(&candidate,seed);
+  CHECK(!gh_game_mt_next_0030f348(&candidate,&draw));
+  const unsigned bit=draw&1u;
+  if(!found[bit]){seeds[bit]=seed;found[bit]=1;}
+ }
+ CHECK(found[0]&&found[1]);
+ for(unsigned profile=0;profile<3;++profile)for(unsigned mirror=0;mirror<2;++mirror){
+  RESTORE_REGISTERED_MD2_GETUP();
+  memcpy(actor+0x2f4,&(uint32_t){0x0d01},4);
+  memcpy(actor+0x17b4,&(uint32_t){12},4);
+  memcpy(actor+0x3ac,&(uint16_t){profile?0x200:0},2);
+  memset(actor+0x5b4,0,4);memset(actor+0x17cc,0,4);
+  actor[0x17c3]=(uint8_t)mirror;
+  /* Explicit test effect0 ensures the real old-SEQ/570 release can pause. */
+  memset(actor+0x570,0,8);
+  registered_md2_getup_release probe={.actor=&model->root,.reject=1};
+  motion->b.effect=registered_md2_getup_release_probe;motion->b.context=&probe;
+  enemy->b.canonical_rate=NULL;
+  size_t row=0xb0c;gh_game_mt expected_random=saved_random;
+  if(profile){
+   const unsigned bit=profile-1;uint32_t draw;
+   gh_game_mt_seed_0030f2b0(&init->random,seeds[bit]);expected_random=init->random;
+   CHECK(!gh_game_mt_next_0030f348(&expected_random,&draw)&&(draw&1u)==bit);
+   row=bit?0xb04:0xb14;
+  }
+  const uint32_t hp=death_half(actor+0x54a);
+  memcpy(expected_actor,actor,actor_bytes);
+  gh_enemy202_move move={.stage=8};
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+  gh_actor_motion_call *call=&move.substate67_motion;
+  fprintf(stderr,"MD2_GETUP_RELEASE row%zX mirror%u status%u pc%08X stage%u\n",
+    row,mirror,status,move.frontier,move.substate67_stage);
+  CHECK(status&&move.frontier==0x306200&&call->active&&!call->complete&&
+    call->release_previous&&call->motion_offset==word(saved_resource.bytes+row)&&
+    call->candidate_offset==word(saved_resource.bytes+row+4)&&
+    !call->start_frame_bits&&call->blend_frames==10&&call->flags==mirror*2&&
+    probe.attempts==1&&!actor[0x2f6]&&
+    !memcmp(actor,expected_actor,actor_bytes)&&
+    !memcmp(&init->random,&expected_random,sizeof(expected_random)));
+  if(r100_profile){
+   /* A valid old ABC row must not bypass a corrupted suspended get-up
+    * invocation. Restore the exact pending call before normal retries. */
+   const gh_actor_motion_call pending=*call;
+   const gh_actor_motion pending_motion=*motion;
+   const unsigned attempts=probe.attempts;
+   call->next.model=NULL;
+   status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+   CHECK(status&&(move.frontier==0x24c0f0||move.frontier==0x257948)&&
+     probe.attempts==attempts&&!memcmp(actor,expected_actor,actor_bytes)&&
+     !memcmp(motion,&pending_motion,sizeof(pending_motion))&&
+     !memcmp(&init->random,&expected_random,sizeof(expected_random)));
+   *call=pending;
+  }
+  for(unsigned retry=0;retry<2;++retry)
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
+     move.frontier==0x306200&&probe.attempts==retry+2&&!actor[0x2f6]&&
+     !memcmp(actor,expected_actor,actor_bytes)&&
+     !memcmp(&init->random,&expected_random,sizeof(expected_random)));
+  probe.reject=0;
+  status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+  fprintf(stderr,"MD2_GETUP_BOUND row%zX mirror%u status%u pc%08X stage%u\n",
+    row,mirror,status,move.frontier,move.substate67_stage);
+  CHECK(status&&move.frontier==0x157c18&&call->complete&&probe.accepted&&
+    motion->bound&&motion->complete&&motion->sequence_valid&&
+    motion->motion.bytes==saved_resource.bytes&&
+    motion->motion.offset==word(saved_resource.bytes+row)&&
+    motion->sequence_offset==word(saved_resource.bytes+row+4)&&
+    motion->original_call.complete&&motion->original_call.release_previous&&
+    motion->original_call.motion_offset==call->motion_offset&&
+    motion->original_call.candidate_offset==call->candidate_offset&&
+    !motion->original_call.start_frame_bits&&motion->original_call.blend_frames==10&&
+    motion->original_call.flags==mirror*2&&actor[0x2f6]==1&&
+    death_half(actor+0x54a)==hp&&word(actor+0x17b4)==12&&
+    !memcmp(&init->random,&expected_random,sizeof(expected_random))&&
+    !memcmp(init->heat,saved_heat,sizeof(saved_heat)));
+  const unsigned released=probe.attempts;
+  memcpy(expected_actor,actor,actor_bytes);
+  const gh_actor_motion bound_motion=*motion;
+  for(unsigned retry=0;retry<2;++retry)
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
+     move.frontier==0x157c18&&probe.attempts==released&&
+     !memcmp(actor,expected_actor,actor_bytes)&&
+     !memcmp(motion,&bound_motion,sizeof(bound_motion))&&
+     !memcmp(&init->random,&expected_random,sizeof(expected_random)));
+  gh_enemy202_move next={.stage=8};
+  CHECK(gh_enemy202_move_00208be0(&next,enemy,&player->view,elf,elf_size)&&
+    next.frontier==0x157c18&&probe.attempts==released&&
+    !memcmp(&init->random,&expected_random,sizeof(expected_random)));
+ }
+ RESTORE_REGISTERED_MD2_GETUP();
+#undef RESTORE_REGISTERED_MD2_GETUP
+ CHECK(!memcmp(actor,saved_actor,actor_bytes)&&
+   !memcmp(player->view.bytes,saved_player,player_bytes)&&
+   !memcmp(body->bytes,saved_body,body->size)&&
+   !memcmp(model,&saved_model,sizeof(saved_model))&&
+   !memcmp(motion,&saved_motion,sizeof(saved_motion))&&
+   !memcmp(work,&saved_work,sizeof(saved_work))&&
+   !memcmp(&init->random,&saved_random,sizeof(saved_random)));
+ for(unsigned part=0;part<model->parts_allocated;++part)
+  CHECK(!memcmp(model->parts[part].bytes,saved_parts+(size_t)part*0x220u,0x220));
+ free(saved_parts);free(expected_actor);free(saved_body);free(saved_player);free(saved_actor);
+ puts("PASS registered MD2 ABC-to-getup: ten helper refusals and actual-profile Move guards, B0C no-draw/B04-B14 one-draw, mirrors0/2 blend10/C1, real release and sampler retry boundaries with complete state restoration");
+ return 0;
+}
