@@ -1191,12 +1191,19 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      !source->bytes[0x1651]&&!source->bytes[0x2f7];
    const int r104_close=r104_em03&&source->bytes[0x2f6]==1&&override_bank==1&&half(take+0x44)==0x28;
    const unsigned source_move=half(source->bytes+0x2f4);
-   /* Default23D7D0 publishes the same Give49 as the boss arm. Authenticate
-    * the live EMS/model owner and the committed Take, not room/stamp. */
+   /* Actual23D7D0's EM0A table arm binds B64/B68, then joins the same
+    * 23DB24 ->262980 Give49/zero-power publication as the default arm.
+    * Authenticate its registered MD2 and still-live raw resource; no room,
+    * placement or mutable AI power substitutes for the committed Take. */
+   const int registered_deflect_md2=unarmed&&dependency==0x20a&&
+     unarmed->enemy_entry->request.dependency_kind==0x20a&&
+     !unarmed->enemy_entry->request.dependency_flags&&
+     unarmed->enemy_entry->initialize.model.occurrence==2&&
+     gh_enemy_entry_model_has_registered_resource(unarmed);
    const int registered_deflect=unarmed&&unarmed->work==b->work&&
      unarmed->enemy_entry->b.init==b->init&&
-     unarmed->enemy_entry->request.dependency_kind>=0x200&&
-     unarmed->enemy_entry->request.dependency_kind<=0x204&&
+     ((unarmed->enemy_entry->request.dependency_kind>=0x200&&
+       unarmed->enemy_entry->request.dependency_kind<=0x204)||registered_deflect_md2)&&
      source_move==0x6f00&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&
      s->pending_damage_kind==0x49&&half(take+0x46)==0x49&&
      !w(take+0x4c)&&!s->pending_damage&&!residual&&w(take+0x60)==3&&

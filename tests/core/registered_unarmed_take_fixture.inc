@@ -56,6 +56,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   gh_enemy_ems_live live = {0};
   CHECK(!gh_enemy_ems_live_at(owner, handle, &live) && live.enemy202);
   gh_enemy_actor *enemy = live.enemy202;
+  const unsigned md2_deflect=deflect&&enemy->entry.request.dependency_kind==0x20a;
   uint8_t *p = actor->view.bytes;
   CHECK(registered_take_fixture_model(owner, &actor->view,live.model) ==
         live.model);
@@ -99,9 +100,21 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   if(deflect){
     /* Resume the real default23D7D0 at GIVE after its separately verified
      * motion/effect/F6 prefix. Do not fabricate the published ledger. */
+    const uint16_t producer_score=(uint16_t)word(bindings->entry.save.bytes+0x1c);
+    if(md2_deflect){
+      memcpy(bindings->entry.save.bytes+0x1c,&(uint16_t){0},2);
+      CHECK(enemy->entry.request.dependency_kind==0x20a&&
+        enemy->entry.initialize.model.occurrence==2&&gh_enemy_entry_model_has_registered_resource(live.model));
+      const uint8_t *r=enemy->entry.resource.bytes;
+      gh_actor_motion_call bind={0};
+      CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,&enemy->motion.motion,&enemy->motion.motion.b,
+        word(r+0xb64),word(r+0xb68),0,1,p[0x17c3]?2:0,1));
+      CHECK(!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+    }
     move=(gh_enemy202_move){.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x23d7d0,.substate67_stage=104};
     gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
-    fprintf(stderr,"default deflect Give publication status%u pc%08X state%08X\n",status,move.frontier,word(p+0x2f4));
+    if(md2_deflect)memcpy(bindings->entry.save.bytes+0x1c,&producer_score,2);
+    fprintf(stderr,"registered deflect Give publication status%u pc%08X state%08X\n",status,move.frontier,word(p+0x2f4));
     CHECK(word(p+0x2f4)==0x00016f00&&enemy->hitareas.units[3].bytes[0x46]==0x49&&
       !word(enemy->hitareas.units[3].bytes+0x4c));
   }else{
@@ -205,7 +218,10 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   const void *registry_owner = enemy->entry.b.pools->objects[registry].owner;
   const uint32_t take_flags = word(take.bytes + 0x60);
   gh_game_title_player *boss_owner=arena_boss?init->enemy_r103_boss[stamp]:NULL;
-  for (unsigned wrong = 0; wrong < (deflect?18u:arena_boss?16u:arena_em00?15u:split?14u:12u); ++wrong) {
+  const gh_object_view admitted_resource=enemy->entry.resource;
+  const gh_model_view admitted_script=live.model->script;
+  const unsigned admitted_occurrence=enemy->entry.initialize.model.occurrence;
+  for (unsigned wrong = 0; wrong < (md2_deflect?24u:deflect?18u:arena_boss?16u:arena_em00?15u:split?14u:12u); ++wrong) {
     if(arena_boss&&(wrong==2||wrong==3))continue; /* weapon probes belong to the unarmed factory lane */
     if (wrong == 0)
       memcpy(take.bytes + 0x44, &(uint16_t){1}, 2);
@@ -240,6 +256,12 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     }
     if(wrong==16)memcpy(p+0x2f4,&(uint32_t){0x01016f00},4);
     if(wrong==17)memcpy(p+0x2f4,&(uint32_t){0x00016900},4);
+    if(wrong==18)enemy->entry.initialize.model.occurrence=1;
+    if(wrong==19)++live.model->script.bytes;
+    if(wrong==20)enemy->entry.resource.source.owner=NULL;
+    if(wrong==21)enemy->entry.resource.file_extent_known=0;
+    if(wrong==22)enemy->entry.resource.kind=0x203;
+    if(wrong==23)enemy->entry.request.dependency_flags=1;
     for (unsigned retry = 0; retry < 2; ++retry)
       CHECK(gh_game_player_frame_00108ab0(&frame, &pb) ==
                 GH_PLAYER_FRAME_UNSUPPORTED &&
@@ -250,6 +272,9 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     memcpy(p + 0x6ec, &(uint32_t){0}, 4);
     enemy->timers.room_weapon_stage = 0;
     enemy->entry.initialize.model.resource = resource;
+    enemy->entry.resource=admitted_resource;live.model->script=admitted_script;
+    enemy->entry.initialize.model.occurrence=admitted_occurrence;
+    if(md2_deflect)enemy->entry.request.dependency_flags=0;
     live.model->native_identity = identity;
     enemy->entry.published = 1;
     if(arena_boss)init->enemy_r103_boss[stamp]=boss_owner;
@@ -290,9 +315,9 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     /* Bounded PL00 suffix: real ELF dispatch, then CORECF must precede the
      * still-unavailable player-motion binding. No full animation is claimed. */
     const gh_game_mt before_reaction=init->random;const uint32_t original_room=bindings->entry.work->room;
-    static const uint32_t rooms[]={0x100,0x103,0x200};
+    static const uint32_t rooms[]={0x100,0x102,0x103,0x200};
     pb.auxiliary_bindings_known=1;memset(raw+0x6a0,0,4);
-    for(unsigned r=0;r<3;++r){
+    for(unsigned r=0;r<sizeof(rooms)/sizeof(*rooms);++r){
       bindings->entry.work->room=rooms[r];memcpy(raw+0x2f4,&(uint32_t){0x201},4);memset(raw+0x54c,0,4);
       probe=(em00_take_probe){.program=0xcf};
       frame=(gh_game_player_frame){.bound=1,.stage=14,.state_entry=0x11a820,.b=pb};
@@ -308,7 +333,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
         !word(init->heat+4)&&!memcmp(&init->random,&before_reaction,sizeof(before_reaction)));
     }
     bindings->entry.work->room=original_room;
-    puts("PASS live EM03 default Give49/0->typed Take, HP/Heat/score/MT unchanged,18 admission rejects; PL00 ELF01/02->CORECF->motion binding in3 rooms with no repeated sound on retry");
+    printf("PASS live registered %s Give49/0->typed collision Take, HP/Heat/score/MT unchanged,%u admission rejects; PL00 ELF01/02->CORECF->motion binding in4 rooms with no repeated sound on retry\n",md2_deflect?"EM0A MD2":"EM03 default",md2_deflect?24u:18u);
   }
   CHECK(!gh_hitarea_object_clear_shapes_001fd580(&take, &present, &pc));
   CHECK(!gh_hitarea_object_release_empty_001fe278(&take, &pc));
