@@ -1232,7 +1232,35 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
 #include "registered_em00_escape_counter_fixture.inc"
 #include "registered_em00_getup_fixture.inc"
 #include "registered_em00_choice_fixture.inc"
-int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],argc==3?argv[2]:NULL);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
+static void check_counter_duration(void)
+{
+ uint8_t actor[0x1740],expected_actor[0x1740];gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ gh_enemy_entry entry={0};entry.b.init=init;entry.object.view.bytes=actor;entry.object.view.size=sizeof(actor);
+ const float base[2][5]={{40,30,20,20,15},{10,8,6,6,5}};
+ for(unsigned arm=0;arm<2;++arm)for(unsigned rank=1;rank<=5;++rank)for(unsigned held=0;held<2;++held){
+  memset(actor,0xa5,sizeof(actor));word_at(actor+0x16d0,held?0x2000:0);memcpy(expected_actor,actor,sizeof(actor));
+  gh_game_mt_seed_0030f2b0(&init->random,0x12345678);gh_game_mt expected=init->random;
+  if(!held){
+   fenv_t env;C(!feholdexcept(&env)&&!fesetround(FE_TOWARDZERO));volatile float timer=base[arm][rank-1];
+   if(rank<5){uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw));
+    const uint32_t unit_bits=gh_frame_unit_bits_0030f518_word(draw);float unit;memcpy(&unit,&unit_bits,4);
+    volatile float delta=unit*4.0f;timer=timer+delta;
+   }
+   float value=timer;C(!fesetenv(&env));memcpy(expected_actor+0x173c,&value,4);
+  }
+  uint32_t pc=0;C(!gh_enemy_counter_duration_00274238(&entry,rank,(int)arm,&pc)&&!pc&&
+    !memcmp(actor,expected_actor,sizeof(actor))&&!memcmp(&init->random,&expected,sizeof(expected)));
+ }
+ for(unsigned bad=0;bad<4;++bad){
+  memcpy(expected_actor,actor,sizeof(actor));gh_game_mt expected=init->random;uint32_t pc=0;
+  if(bad==3)entry.object.view.size=0x173f;
+  C(gh_enemy_counter_duration_00274238(&entry,bad==0?0:bad==1?6:1,bad==2?2:1,&pc)&&pc==0x274238&&
+   !memcmp(actor,expected_actor,sizeof(actor))&&!memcmp(&init->random,&expected,sizeof(expected)));
+ }
+ free(init);puts("PASS original274238 default/own220 timer ranks1..5, held2000 no-op, exact full actor/MT and invalid parameter refusal");
+}
+
+int main(int argc,char**argv){check_counter_duration();C(argc==2||argc==3);check_default_deflect(argv[1],argc==3?argv[2]:NULL);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));
  size_t core_n;uint8_t*core=load(d,"etc/core_usa.bin",&core_n);gh_bundle cb;gh_bundle_entry idd;C(!gh_bundle_open(core,core_n,&cb)&&!gh_id_find_language_data(&cb,&idd));gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));
  gh_stage_slots global_slots={0},room_slots={0};gh_game_objects*global,*objects;C(!gh_game_objects_create(&global_slots,0,&global)&&!gh_game_objects_create(&room_slots,1,&objects));C(!gh_stage_slots_reset(&global_slots,heap)&&!gh_stage_slots_reset(&room_slots,heap));int added;C(!gh_game_objects_add_pinned_001fece0(objects,0x202,em,m,&added)&&added==1);C(!gh_game_objects_set_file_extent(objects,0x202,em,m));
