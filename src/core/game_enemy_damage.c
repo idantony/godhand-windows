@@ -2434,11 +2434,14 @@ static int registered_transform_heat_punch(const gh_enemy_entry *entry,
         !gh_hitarea_object_last_hit_actor(body,&source)&&source==player&&
         player&&player->bytes&&player->size>0x1684&&player->original_vtable214==0x41d220&&
         word(player->bytes+0x214)==0x41d220&&half(player->bytes+0x2fe)==0x100&&
-        half(player->bytes+0x2f4)==0x0b00&&player->bytes[0x2f6]==1&&
+        /* The previous attack's Give can arrive after 123ACC has already
+         * reset the player to phase zero for the buffered next strike. */
+        half(player->bytes+0x2f4)==0x0b00&&player->bytes[0x2f6]<=1&&!player->bytes[0x2f7]&&
         (word(player->bytes+0x15f4)&0x10u)&&entry->b.init->heat[0x10]==1&&
         !word(player->bytes+0x5fc)&&half(body->bytes+0x46)==7&&
-        word(body->bytes+0x4c)==6&&!word(body->bytes+0x40)&&
-        half(body->bytes+0x44)==10&&word(body->bytes+0x60)==3;
+        !word(body->bytes+0x40)&&word(body->bytes+0x60)==3&&
+        ((word(body->bytes+0x4c)==6&&half(body->bytes+0x44)==10)||
+         (word(body->bytes+0x4c)==3&&half(body->bytes+0x44)==100));
 }
 static gh_actor_motion_status transform_heat_punch(gh_enemy202_hit_call *call,
     const gh_enemy_entry *entry,const gh_hitarea_object *body,gh_game_scene_tables *actors,
@@ -2457,7 +2460,8 @@ static gh_actor_motion_status transform_heat_punch(gh_enemy202_hit_call *call,
          * special-status and forced-counter boundaries before damage. */
         if((int16_t)half(p+0x54a)<=24||drain>0||block>0||armor>0||
            (flags&0x2cu)||(word(p+0x16d0)&0x80e020u)||
-           (word(p+0x16d4)&0x04080040u)||p[0x2f4])return stop(frontier,0x20a394);
+           (word(p+0x16d4)&0x04080040u)||
+           (p[0x2f4]&&word(p+0x2f4)!=0x00010001u))return stop(frontier,0x20a394);
         if(word(p+0x16d0)&0x40000u){flags|=0x100u;put(p+0x16d4,word(p+0x16d4)|0x8000u);}
         put_half(p+0x3ac,flags);put_half(p+0x17ca,10);call->effect=7;call->phase=1;
     }
