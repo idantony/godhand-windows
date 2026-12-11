@@ -15961,8 +15961,7 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     if(!s->enemy||s->runtime.entry!=&s->enemy->entry||
        s->runtime.motion!=&s->enemy->motion.motion||
        !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
-       half(p+0x2f4)!=0x0701||p[0x2f6]>1||p[0x2f7]||p[0x17c3]||
-       (p[0x2f6]==0&&(!positive_hp(p)||word(p+0x17b4)!=24)))return 0;
+       half(p+0x2f4)!=0x0701||p[0x2f6]>1||p[0x2f7]||p[0x17c3])return 0;
     const uint8_t *descriptor=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
     const uint8_t *front=elf_span(s->elf,s->elf_bytes,0x440314,4);
     const uint8_t *back=elf_span(s->elf,s->elf_bytes,0x4404f4,4);
@@ -15970,8 +15969,12 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
        !front||word(front)!=0x253f14||!back||word(back)!=0x254090)return 0;
     if(!p[0x2f6]){
         const gh_title_player_view *source=NULL;
-        return gh_enemy_em0a_triangle_take(s->enemy,p)&&
-            word(p+0x17ac)==half(p+0x54a)+24u&&
+        /* 28FB88 clamps HP at zero but preserves the full selected
+         * power. Only the live amplified fall uses the exact HP delta. */
+        const uint32_t saved=word(p+0x17ac),power=word(p+0x17b4);
+        const int amplified=positive_hp(p)&&power==24&&saved==half(p+0x54a)+24u;
+        const int lethal=!half(p+0x54a)&&power==12&&saved&&saved<=power;
+        return (amplified||lethal)&&gh_enemy_em0a_triangle_take(s->enemy,p)&&
             !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
     }
     const gh_actor_motion *motion=s->runtime.motion;

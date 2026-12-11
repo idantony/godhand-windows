@@ -68,18 +68,21 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
    death_half(body->bytes+0x46)==(square?7:0x12)&&word(body->bytes+0x4c)==power&&
    !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==program&&word(body->bytes+0x60)==3);
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
-  if(square==1){
+  if(square==1||!square){
    /* Keep the actual factory's registered receiver and the just-published
     * Square Give/pair/Take. HP/pose are explicit fixture inputs, not a replay. */
    CHECK(room_state&&room_state->active&&room_state->size>=0x1614);
    const uint32_t defeats=word(room_state->active+0x1610);
-   for(unsigned pose=0;pose<2;++pose)for(unsigned bad=0;bad<3;++bad){
+   for(unsigned pose=0;pose<(square?2u:3u);++pose)for(unsigned bad=0;bad<3;++bad){
     memcpy(e,saved,enemy->entry.object.view.size);memcpy(body->bytes,published,sizeof(published));
     enemy->motion.motion.b=motion;enemy->entry.published=published_flag;enemy->entry.handle=handle;
     memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;memset(init->heat+4,0,4);init->random=rng;
-    memcpy(e+0x2f4,&(uint32_t){pose?0x00011500:0x00014b00},4);
-    memcpy(e+0x54a,&(uint16_t){1},2);memset(e+0x54c,0,4);memset(e+0x3ac,0,2);memset(e+0x17ca,0,2);
-    memcpy(e+0x16d0,&(uint32_t){0x04a00002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+    const uint16_t hp=square?1:pose==0?2:pose==1?10:12;
+    const uint32_t reaction=square?2:0x701;
+    memcpy(e+0x2f4,&(uint32_t){square?(pose?0x00011500:0x00014b00):(pose==1?0x00016c00:0x00010101)},4);
+    memcpy(e+0x54a,&hp,2);memset(e+0x54c,0,4);memset(e+0x3ac,0,2);memset(e+0x17ca,0,2);
+    memcpy(e+0x16d0,&(uint32_t){square?0x04a00002:pose==1?0x04200502:0x04200102},4);
+    memcpy(e+0x16d4,&(uint32_t){square?0x08000400:0x08000000},4);
     memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
     memset(e+0x17b9,0,4);e[0x17bb]=e[0x17bd]=1;memset(e+0x17a4,0,8);
     memset(p+0x5fc,0,4);memset(init->enemies+0x514,0,4);
@@ -90,8 +93,9 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
     status=gh_enemy202_hit_0020a178(&lethal,enemy,consumer,1,&pc);
     if(!bad){
      CHECK(!status&&!pc&&lethal.phase==5&&lethal.reacted&&
-      !death_half(e+0x54a)&&word(e+0x2f4)==2&&word(e+0x17ac)==1&&word(e+0x17b4)==3);
-    }else CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&word(e+0x2f4)!=2);
+      !death_half(e+0x54a)&&word(e+0x2f4)==reaction&&word(e+0x17ac)==hp&&word(e+0x17b4)==power&&
+      !memcmp(&init->random,&rng,sizeof(rng)));
+    }else CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&word(e+0x2f4)!=reaction);
     /* A Take chooses a reaction; the later original death lifecycle owns
      * room accounting. A completed/rejected retry must not invent a kill. */
     CHECK(word(room_state->active+0x1610)==defeats);
@@ -102,7 +106,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
      !memcmp(&after,&init->random,sizeof(after)));
    }
    enemy->motion.motion.b=motion;
-   puts("PASS registered R102 EM0A lethal Square HP1, 4B/15 phase1, behavior800000: real Take ->2/00, no early room count, stable retry, bad resource/source boundaries");
+   puts("PASS registered MD2 lethal Take, Square to 02/00 or Triangle to 01/07, no early room count, stable retry and bad resource/source boundaries");
   }
   for(unsigned test=0;test<12;++test){
    memcpy(e,saved,enemy->entry.object.view.size);memcpy(body->bytes,published,sizeof(published));
