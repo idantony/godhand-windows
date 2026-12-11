@@ -55,6 +55,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define CHECK(expr) do { if (!(expr)) { fprintf(stderr,"line %d: %s\n",__LINE__,#expr); return 1; } } while (0)
 
@@ -9407,8 +9408,17 @@ static int verify_registered_em0a_recoil(gh_enemy_ems *owner,const gh_enemy_acto
 
 #include "registered_em0a_deflect_fixture.inc"
 
+/* Optional wall-time evidence only; default executes the same complete suite. */
+static double first_damage_profile_clock(void)
+{
+ const char *enabled=getenv("GH_FIRST_DAMAGE_PROFILE");
+ if(!enabled||strcmp(enabled,"1"))return 0;
+ struct timespec now;if(timespec_get(&now,TIME_UTC)!=TIME_UTC)return 0;
+ return (double)now.tv_sec+(double)now.tv_nsec*1e-9;
+}
 static int run_fixture(int argc,char **argv,int attack_effect)
 {
+    double profile[8]={first_damage_profile_clock()};
     CHECK(argc==2);
     gh_disc *disc;
     CHECK(!gh_disc_open(argv[1],&disc));
@@ -9425,6 +9435,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     uint8_t *elf=malloc(elf_size);
     CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_size));
 
+    profile[1]=first_damage_profile_clock();
     gh_heap *heap;
     gh_room_pools pools={0};
     gh_game_init_state *init=calloc(1,sizeof(*init));
@@ -9502,7 +9513,18 @@ static int run_fixture(int argc,char **argv,int attack_effect)
         .shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE},
         .numeric_policy=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,.weapon_scroll=&scroll
     },.names_2a2=&heavy_names};
-    check_registered_transform_motion(disc,&bindings.actor,elf,elf_size);
+    profile[2]=first_damage_profile_clock();
+    /* Independent component matrix: every mode reaches this point with the
+     * same fresh setup, before attack_effect is consumed. Run the full matrix
+     * once; retain every mode-specific fixture and its lifecycle unchanged. */
+    if(attack_effect==0){
+        const gh_game_mt before=init->random;const uint8_t before_serial=serial;
+        const gh_room_pools before_pools=pools;const size_t before_heap=gh_heap_used(heap);
+        check_registered_transform_motion(disc,&bindings.actor,elf,elf_size);
+        CHECK(!memcmp(&before,&init->random,sizeof(before))&&serial==before_serial&&
+            !memcmp(&before_pools,&pools,sizeof(pools))&&gh_heap_used(heap)==before_heap);
+    }
+    profile[3]=first_damage_profile_clock();
     gh_enemy_ems *owner=NULL;
     gh_em_resource_prefix prefix={0};
     int detail;
@@ -9674,8 +9696,10 @@ static int run_fixture(int argc,char **argv,int attack_effect)
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,19,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
     }
+    profile[4]=first_damage_profile_clock();
     CHECK(!first_punch(disc,&room_bundle,elf,elf_size,&bindings,owner,&first_live,&second_live,&selector1_live,&stamp10,&stamp11,selector1_other,&weapon_live,
         &room,&navigation,&effect_bind,&light,&impact,attack_effect));
+    profile[5]=first_damage_profile_clock();
     gh_scene_nearcheck_release(&navigation);
     uint32_t position[3];
     if(attack_effect<2)memcpy(position,impact.position,12);
@@ -9702,6 +9726,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0,20,0x3e,0,0xf6,0x3f800000,20,93));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0,20,0x3c,0,0xf6,0x3fc00000,30,86));
     }
+    profile[6]=first_damage_profile_clock();
     gh_scene_dynamic_owner retirement_dynamic={0};
     CHECK(!gh_scene_dynamic_bind(&retirement_dynamic,&actors,heap));
     if(attack_effect<2)CHECK(!check_enemy_destructors(owner,init,&solids,&pools,effects,&retirement_dynamic,&room,room_objects,
@@ -9722,6 +9747,9 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     CHECK(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
     gh_disc_close(disc);
     free(knife_data);free(weapon_data);free(aux);free(heavy);free(init);free(id);free(elf);free(language_data);free(model_data);free(room_data);
+    profile[7]=first_damage_profile_clock();
+    if(profile[0])fprintf(stderr,"FIRST_DAMAGE_PROFILE {\"mode\":%d,\"total\":%.6f,\"assets\":%.6f,\"bindings\":%.6f,\"transform\":%.6f,\"spawn\":%.6f,\"first_punch\":%.6f,\"post\":%.6f,\"cleanup\":%.6f}\n",
+      attack_effect,profile[7]-profile[0],profile[1]-profile[0],profile[2]-profile[1],profile[3]-profile[2],profile[4]-profile[3],profile[5]-profile[4],profile[6]-profile[5],profile[7]-profile[6]);
 
     return 0;
 }
