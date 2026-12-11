@@ -980,6 +980,14 @@ static int registered_r102_area11_stun_owner(const gh_enemy202_move *s,const uin
     r->motion->b.resource_bytes==e->resource.file_extent;
 }
 
+static int registered_md2_stun_context_owner(const gh_enemy202_move *s)
+{
+ const gh_enemy_move_actor *r=&s->runtime;
+ return r->entry&&r->motion&&r->motion->b.model==&r->entry->initialize.model.model&&
+    gh_enemy_entry_model_has_registered_resource(r->motion->b.model)&&
+    gh_actor_motion_registered_em0a_resource(&r->motion->b);
+}
+
 static gh_actor_motion_status em0a_stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_game_init_state *init=s->runtime.entry->b.init;
@@ -1016,9 +1024,9 @@ static gh_actor_motion_status em0a_stun_offer_002dcd50(gh_enemy202_move *s,uint8
     const gh_action_set_request request={.priority=10,.life=0x10,.callback_id=0x2dd480,
         .argument=p};
     int emitted;unsigned slot;
+    p[0x620]=1; /* Original2DCD50 publishes hysteresis before 1F7858. */
     if(gh_action_button_set_001f7858(s->grab_buttons,&request,&emitted,&slot,&pc))
         return stop(s,pc?pc:0x1f7858,GH_ACTOR_MOTION_UNSUPPORTED);
-    p[0x620]=1;
     return GH_ACTOR_MOTION_OK;
 }
 
@@ -1144,7 +1152,7 @@ static gh_actor_motion_status advance_terrain_tail(gh_enemy202_move *s,uint8_t *
     }
     if(flags&2u)runtime->entry->b.init->enemies[0x53a]=2;
     if((flags&0x40000u)||(number(word(p+0x17cc))>0&&positive_hp(p)&&!(half(p+0x3ac)&0xcu))){
-        if(r103_arena_em0a(runtime->entry)){
+        if(r103_arena_em0a(runtime->entry)||registered_md2_stun_context_owner(s)){
             const gh_actor_motion_status status=em0a_stun_offer_002dcd50(s,p);
             if(status)return status;
         }else{
