@@ -9665,6 +9665,9 @@ static int run_fixture(int argc,char **argv,int attack_effect)
         CHECK(!check_registered_md0_mirror_backend(second_live.enemy202));
         CHECK(!check_registered_md0_mirror_backend(stamp10.enemy202));
         CHECK(!verify_registered_em00_recoil_resource(&second_live));
+        /* Exercise MD2 against its original live raw certificate BEFORE the
+         * independent death fixture intentionally recycles the shared pack. */
+        CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,19,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
     }
     CHECK(!first_punch(disc,&room_bundle,elf,elf_size,&bindings,owner,&first_live,&second_live,&selector1_live,&stamp10,&stamp11,selector1_other,&weapon_live,
@@ -9680,7 +9683,6 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     }
     if(attack_effect==0){
       CHECK(!verify_registered_em0a_recoil(owner,&bindings.actor));
-      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,3,1,20,0x37,UINT32_MAX,0,0x3f800000,20,91));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,2,20,0x37,UINT32_MAX,0,0x3f800000,20,91));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0x29,20,0x42,0,0xf6,0x3f800000,20,93));
