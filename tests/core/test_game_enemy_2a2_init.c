@@ -19,6 +19,13 @@ static gh_actor_motion_status unexpected_release(void *context,uint32_t handle,u
     (void)context;(void)handle;*pc=0x290770;return GH_ACTOR_MOTION_UNSUPPORTED;
 }
 
+static gh_actor_motion_status poison_death_sound(void *context,const gh_motion_sound_request *request,uint32_t *handle,uint32_t *pc)
+{
+    unsigned *calls=context;
+    if(request->bank!=1||request->program!=0x5f){*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}
+    ++*calls;*handle=1;return GH_ACTOR_MOTION_OK;
+}
+
 static uint8_t *load(gh_disc *disc,const char *path,size_t *extent)
 {
     size_t index;
@@ -417,6 +424,9 @@ int main(int argc,char **argv)
                 CHECK(alpha>0&&alpha<.4f&&bytes[0x2f6]==1&&half(save_bytes+0x96)==0&&half(save_bytes+0xbb6)==42);
                 memcpy((uint8_t *)&work+0x5e4,&work_flags,4);
                 memcpy(bytes,before,sizeof(before));
+            }
+            if(mode==0&&variant==0){
+#include "enemy2a2_poison_death_fixture.inc"
             }
             CHECK(!gh_enemy2a2_pose_release_prefix(pose)&&!gh_collision_pair_shapes_have_live(&pairs));
             CHECK(solids.unit_count==1&&solids.native_units==foreign_unit);

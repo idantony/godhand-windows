@@ -226,6 +226,8 @@ enum { HEAVY_REACTION_SOLID=32, HEAVY_REACTION_SELECT, HEAVY_REACTION_BEGIN,
 
 enum { HEAVY_POISON_SOLID=38, HEAVY_POISON_BEGIN, HEAVY_POISON_STEP,
        HEAVY_POISON_ROOT, HEAVY_POISON_COUNTDOWN, HEAVY_POISON_VOICE, HEAVY_POISON_RELOAD };
+enum { HEAVY_POISON_DEATH_BIND=120, HEAVY_POISON_DEATH_MARK, HEAVY_POISON_DEATH_COUNT,
+       HEAVY_POISON_DEATH_VOICE };
 
 static gh_actor_motion_status heavy_root_matrix_0014a2b0(gh_enemy_other_move *s,
     const gh_enemy2a2_init *prefix)
@@ -273,7 +275,7 @@ static gh_actor_motion_status heavy_poison_00287090(gh_enemy_other_move *s,
     uint32_t pc=0;
     if(s->stage==5){
         if(prefix->bindings.work->room!=0x102||half(p+0x640)!=0x11||
-           word(p+0x564)!=0x2a2||p[0x2f6]>1)
+           word(p+0x564)!=0x2a2||p[0x2f6]>3)
             return stop(s,0x287090,GH_ACTOR_MOTION_UNSUPPORTED);
         s->stage=HEAVY_POISON_SOLID;
     }
@@ -281,7 +283,48 @@ static gh_actor_motion_status heavy_poison_00287090(gh_enemy_other_move *s,
         if(gh_collision_solid_set_enabled_001351d8(actor->pose.bindings.solids,root,0,&pc))
             return stop(s,pc?pc:0x1351d8,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!p[0x2f6])put(p+0x15b0,word(p+0x15b0)|1u);
-        s->stage=p[0x2f6]?HEAVY_POISON_STEP:HEAVY_POISON_BEGIN;
+        s->stage=p[0x2f6]==2?HEAVY_POISON_DEATH_BIND:
+            p[0x2f6]?HEAVY_POISON_STEP:HEAVY_POISON_BEGIN;
+    }
+    /* 2871C8: binding precedes 28FB08 and 1FBEE8; a paused cue must
+     * resume after both accounting operations rather than repeat them. */
+    if(s->stage==HEAVY_POISON_DEATH_BIND){
+        const gh_object_view *r=&prefix->resource;
+        if(!r->bytes||!r->file_extent_known||r->file_extent<0x120||
+           r->file_extent>r->size||prefix->motion.b.resource!=r->bytes)
+            return stop(s,0x2871c8,GH_ACTOR_MOTION_BOUNDS);
+        put_half(p+0x54a,0);
+        if(!s->motion.active){
+            gh_actor_motion_bindings b=prefix->motion.b;
+            b.effect=s->effect;b.context=s->effect_context;b.sound=s->sound;b.sound_context=s->sound_context;
+            gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
+                &s->motion,&prefix->motion,&b,word(r->bytes+0x118),word(r->bytes+0x11c),0,0,0,0);
+            if(status)return stop(s,s->motion.frontier?s->motion.frontier:0x2a8578,status);
+        }
+        gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(&s->motion);
+        if(status)return stop(s,s->motion.frontier?s->motion.frontier:0x2a8578,status);
+        s->stage=HEAVY_POISON_DEATH_MARK;
+    }
+    if(s->stage==HEAVY_POISON_DEATH_MARK){
+        gh_actor_motion_status status=heavy_mark_room(s,prefix);
+        if(status)return status;
+        s->stage=HEAVY_POISON_DEATH_COUNT;
+    }
+    if(s->stage==HEAVY_POISON_DEATH_COUNT){
+        if(s->death_save.bytes){
+            if(s->death_save.size<GH_CORE_SAVE_BYTES)return stop(s,0x1fbee8,GH_ACTOR_MOTION_BOUNDS);
+            put_half(s->death_save.bytes+0x96,(uint16_t)(half(s->death_save.bytes+0x96)+1));
+            put_half(s->death_save.bytes+0xbb6,(uint16_t)(half(s->death_save.bytes+0xbb6)+1));
+        }
+        s->sound_request=(gh_motion_sound_request){.model=&prefix->model.model,.actor=root,.bank=1,.program=0x5f};
+        s->stage=HEAVY_POISON_DEATH_VOICE;
+    }
+    if(s->stage==HEAVY_POISON_DEATH_VOICE){
+        if(!s->sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
+        uint32_t handle;
+        gh_actor_motion_status status=s->sound(s->sound_context,&s->sound_request,&handle,&pc);
+        if(status)return stop(s,pc?pc:0x2cba48,status);
+        ++p[0x2f6];s->stage=HEAVY_POISON_STEP;
     }
     if(s->stage==HEAVY_POISON_BEGIN){
         const gh_object_view *resource=&prefix->resource;
@@ -314,7 +357,7 @@ static gh_actor_motion_status heavy_poison_00287090(gh_enemy_other_move *s,
     if(s->stage==HEAVY_POISON_ROOT){
         gh_actor_motion_status status=heavy_root_motion_002da9b8(s,prefix);
         if(status)return status;
-        s->stage=HEAVY_POISON_COUNTDOWN;
+        s->stage=p[0x2f6]==3?12:HEAVY_POISON_COUNTDOWN;
     }
     if(s->stage==HEAVY_POISON_COUNTDOWN){
         fenv_t env;
@@ -1355,7 +1398,8 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
         gh_actor_motion_status status=heavy_reaction_002887d0(s,actor);
         if(status)return status;
     }else if((s->stage==5&&!p[0x2f4]&&p[0x2f5]==5)||
-             (s->stage>=HEAVY_POISON_SOLID&&s->stage<=HEAVY_POISON_RELOAD)){
+             (s->stage>=HEAVY_POISON_SOLID&&s->stage<=HEAVY_POISON_RELOAD)||
+             (s->stage>=HEAVY_POISON_DEATH_BIND&&s->stage<=HEAVY_POISON_DEATH_VOICE)){
         gh_actor_motion_status status=heavy_poison_00287090(s,actor);
         if(status)return status;
     }else if((s->stage==5&&!p[0x2f4]&&p[0x2f5]==4)||
