@@ -3174,7 +3174,7 @@ static int registered_transform_deflect_voice(const struct voice *v)
  if(!v->registered_transform_deflect||!v->direct_request||v->part_index!=-1||!m||!m->enemy_entry||
     m!=&m->enemy_entry->initialize.model.model||!gh_enemy_entry_has_registered_transform_resource(m->enemy_entry))return 0;
  const gh_object_view *r=&m->enemy_entry->resource;const uint8_t *a=m->root.bytes;
- return m->root.size>=0x17c4&&w(a+0x2f4)==0x6f00&&r->bytes==v->counter_resource&&
+ return m->root.size>=0x17c4&&h(a+0x2f4)==0x6f00&&a[0x2f6]<=1&&!a[0x2f7]&&r->bytes==v->counter_resource&&
     r->file_extent==v->counter_resource_bytes&&same_finite_source(&r->source,&v->transform_deflect_source);
 }
 
@@ -5337,7 +5337,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }
   if(!origin&&!bank&&program==0xf6&&part==-1&&model->enemy_entry&&
      model->enemy_entry->request.object_kind==0x220){
-   v->registered_transform_deflect=1;
+   v->registered_transform_deflect=w(model->root.bytes+0x2f4)==0x6f00;
    v->counter_resource=model->enemy_entry->resource.bytes;
    v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
    v->transform_deflect_source=model->enemy_entry->resource.source;
