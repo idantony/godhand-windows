@@ -12,6 +12,10 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+MOTION_SPEC = importlib.util.spec_from_file_location('motion_t1_evidence', Path(__file__).with_name('motion_t1_evidence.py'))
+MOTION_T1 = importlib.util.module_from_spec(MOTION_SPEC)
+MOTION_SPEC.loader.exec_module(MOTION_T1)
+motion_t1_inventory = MOTION_T1.inventory
 
 SPEC = importlib.util.spec_from_file_location('function_context', Path(__file__).with_name('function-context.py'))
 CONTEXT = importlib.util.module_from_spec(SPEC)
@@ -561,6 +565,9 @@ def main():
     parser.add_argument('--pin')
     parser.add_argument('--native-motion-calls', action='store_true',
                         help='source-only bounded native2A8578 parameter inventory; no upstream/ELF required')
+    parser.add_argument('--motion-t1-range', action='append', default=[], metavar='START:END',
+                        help='ELF guest2A8578 t1/release inventory; hexadecimal end-exclusive VA range, repeatable')
+    parser.add_argument('--motion-entry', action='append', default=[], help='additional known ELF entry VA for t1 block boundaries')
     parser.add_argument('--max-motion-calls', type=int, help='inventory output cap (default256, range1..1024)')
     parser.add_argument('--address', action='append', default=[], help='Hex address; repeat or comma-separate')
     parser.add_argument('--log', type=Path)
@@ -573,7 +580,12 @@ def main():
     args = parser.parse_args()
     if args.max_motion_calls is not None and (not args.native_motion_calls or not 1 <= args.max_motion_calls <= 1024):
         parser.error('max-motion-calls requires --native-motion-calls and a value in 1..1024')
-    if args.native_motion_calls:
+    if args.motion_t1_range:
+        if not args.elf or args.native_motion_calls or args.address or args.direct_callees or args.log or args.upstream_root or args.pin:
+            parser.error('motion-t1-range requires --elf and is a separate inventory mode')
+    elif args.motion_entry:
+        parser.error('motion-entry requires --motion-t1-range')
+    elif args.native_motion_calls:
         if args.address or args.elf or args.direct_callees or args.log or args.upstream_root or args.pin or args.max_direct_callees:
             parser.error('native-motion-calls is a separate source-only inventory mode')
     elif not args.upstream_root or not args.pin:
@@ -585,7 +597,17 @@ def main():
     if args.max_direct_callees is not None and (not args.direct_callees or not 1 <= args.max_direct_callees <= 128):
         parser.error('max-direct-callees requires --direct-callees and a value in 1..128')
     try:
-        if args.native_motion_calls:
+        if args.motion_t1_range:
+            ranges = []
+            for value in args.motion_t1_range:
+                fields = value.split(':')
+                if len(fields) != 2:
+                    raise ValueError('motion-t1-range requires hexadecimal START:END')
+                ranges.append(tuple(CONTEXT.address(v) for v in fields))
+            elf = CONTEXT.Elf(args.elf.read_bytes())
+            result = motion_t1_inventory(elf, ranges, [CONTEXT.address(v) for v in args.motion_entry])
+            result['elf'] = dict(path=str(args.elf.resolve()), sha256=CONTEXT.digest(elf.data))
+        elif args.native_motion_calls:
             result = native_motion_calls(args.source_root, args.max_motion_calls or 256)
         else:
             addresses = [CONTEXT.address(value) for group in args.address for value in group.split(',')]

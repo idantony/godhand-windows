@@ -127,6 +127,16 @@ present; historical reports without this optional field remain compatible.
   and emits at most16 enclosing controls,32 earlier checks and32 local predicates
   per call. Inputs are limited to256 matching src C/C++ files,4MiB each. No game
   bytes are read or emitted. The default address-lookup output remains unchanged.
+  For guest motion-call release evidence, use `--project-root ROOT --source-root
+  SNAPSHOT --elf USER_ELF --motion-t1-range 217980:218c48 --output FRESH.json`.
+  Repeat `--motion-t1-range START:END` for hexadecimal end-exclusive ranges;
+  `--motion-entry VA` adds a known entry boundary. Up to64 ranges/1MiB are allowed.
+  The report lists JAL2A8578 sites, locally known t1 values before/after the delay
+  slot, its assignment address, and C `release_previous` (`t1==0`). Direct incoming
+  targets throughout the file-backed ELF reset local constants, as do transfers,
+  entries and unknown clobbers. It does not guess across branches or recover
+  unknown indirect entries. Supply function entries/ranges accordingly. This is
+  supporting evidence only; no original instruction words are emitted.
   定义位置同时标出条件编译分支和同名汇编引用，方便区分可读源码与原版实际采用的实现。
   给定回放日志或一组地址、上游 Git 版本和本次程序的源码快照，可查出所属函数、
   函数内偏移和本地候选源码位置，再与用户镜像内的 ELF 核对。
