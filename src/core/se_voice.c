@@ -34,7 +34,7 @@ struct voice {
  const uint8_t *counter_resource;
  size_t counter_resource_bytes;
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
- uint8_t registered_item_spawn,registered_transform_critical;
+ uint8_t registered_item_spawn,registered_transform_critical,registered_transform_deflect;
  gh_object_view item_spawn_resource;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
@@ -50,7 +50,7 @@ struct voice {
  uint16_t default_grab_program;
  gh_object_source_witness default_grab_source;
  gh_object_source_witness transform_spawn_source;
- gh_object_source_witness transform_critical_source;
+ gh_object_source_witness transform_critical_source,transform_deflect_source;
  uint8_t sequence_long_grab_death,sequence_long_grab_b4;
  gh_object_view long_grab_death_resource;gh_sequence_sound_proof long_grab_death_origin;
  gh_motion_sound_request long_grab_death_request;const uint8_t *long_grab_death_player;
@@ -3168,6 +3168,16 @@ static int registered_md2_deflect_voice(const struct voice *v)
     md.bytes==m->script.bytes&&md.size==m->script.size;
 }
 
+static int registered_transform_deflect_voice(const struct voice *v)
+{
+ const gh_actor_model *m=v->model;
+ if(!v->registered_transform_deflect||!v->direct_request||v->part_index!=-1||!m||!m->enemy_entry||
+    m!=&m->enemy_entry->initialize.model.model||!gh_enemy_entry_has_registered_transform_resource(m->enemy_entry))return 0;
+ const gh_object_view *r=&m->enemy_entry->resource;const uint8_t *a=m->root.bytes;
+ return m->root.size>=0x17c4&&w(a+0x2f4)==0x6f00&&r->bytes==v->counter_resource&&
+    r->file_extent==v->counter_resource_bytes&&same_finite_source(&r->source,&v->transform_deflect_source);
+}
+
 static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
 {
  if(v->part_index!=-1||v->requested_bank||v->info.bank||
@@ -3182,7 +3192,7 @@ static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
     model->enemy_entry->resource.kind==0x202&&model->enemy_entry->request.object_kind==0x202&&
     model->enemy_entry->request.dependency_kind>=0x200&&model->enemy_entry->request.dependency_kind<=0x204&&
     h(actor+0x2f4)==0x6f00&&!actor[0x2f6]&&!actor[0x2f7];
- const int md2_deflect=registered_md2_deflect_voice(v);
+ const int md2_deflect=registered_md2_deflect_voice(v)||registered_transform_deflect_voice(v);
  if(!player&&!boss_deflect&&!normal_deflect&&!md2_deflect)return 0;
  if(player&&v->info.program==0xf5&&(v->model->work->room==0x103||
     (v->model->work->room==0x104&&v->model->root.size>=0x1610&&w(v->model->root.bytes+0x160c)==10)))
@@ -5325,6 +5335,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
    v->transform_spawn_source=model->enemy_entry->resource.source;
   }
+  if(!origin&&!bank&&program==0xf6&&part==-1&&model->enemy_entry&&
+     model->enemy_entry->request.object_kind==0x220){
+   v->registered_transform_deflect=1;
+   v->counter_resource=model->enemy_entry->resource.bytes;
+   v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
+   v->transform_deflect_source=model->enemy_entry->resource.source;
+  }
   if(!origin&&!bank&&program==1&&part==-1&&model->enemy_entry&&
      model->enemy_entry->request.object_kind==0x220){
    v->registered_transform_critical=1;
@@ -6159,6 +6176,8 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
 {
  if(v->registered_item_spawn&&v->info.pending&&v->model&&!registered_item_spawn_live(v))
   return unsupported(s,0x2ce588);
+ if(v->registered_transform_deflect&&v->info.pending&&!registered_transform_deflect_voice(v))
+  return unsupported(s,0x2cbf78);
  if(v->registered_transform_critical&&v->info.pending&&v->model&&!registered_transform_critical_source(v))
   return unsupported(s,0x2ce588);
 

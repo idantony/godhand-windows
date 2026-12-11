@@ -310,6 +310,57 @@ static void check_r100_wave_voice(wave_audio_fixture *f,gh_game_title_player *ac
 
 #include "registered_om35d_voice_fixture.inc"
 #include "registered_e2_spawn_voice_fixture.inc"
+static void transform_deflect_f6_hook(gh_enemy_devil_entry *call,gh_enemy_entry_tail *tail,void *opaque)
+{
+ transform_spawn_voice_fixture *f=opaque;gh_enemy_entry *e=&call->entry;gh_actor_model *m=&e->initialize.model.model;
+ C(tail->frontier==0x2abbe8&&gh_enemy_entry_has_registered_transform_resource(e));
+ memcpy((uint8_t*)e->b.work+0x5e4,&f->playback_flags,4);
+ gh_se_mix mix;gh_se_voice_engine *voices;C(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
+  !gh_se_voice_create(f->registry,(gh_audio_output*)&transport,&mix,&voices));
+ gh_actor_attached_sound_bindings binding=*f->bindings;binding.voices=voices;gh_game_scene_tables geometry={0};
+ uint8_t *a=m->root.bytes,*saved=malloc(m->root.size);C(saved);memcpy(saved,a,m->root.size);
+ const gh_object_view resource=e->resource;const gh_enemy_devil_entry *owner=e->transform_owner;
+ const gh_model_view script=m->script;const int16_t room=e->b.work->room;
+ gh_sound_span sample,data;C(!gh_audio_sample_at(f->registry,0,120,&sample,&data)&&word(sample.data)==485136);
+ for(unsigned trial=0;trial<16;++trial){
+  memcpy(a,saved,m->root.size);memcpy(a+0x2f4,&(uint32_t){0x6f00},4);e->resource=resource;e->transform_owner=owner;
+  m->script=script;m->native_identity=m;e->b.work->room=trial==1?0x100:trial==2?0x104:0x102;
+  if(trial>=3&&trial<=8)transform_bad_source(e,trial-3);
+  if(trial==9)e->transform_owner=NULL;if(trial==10)a[0x2f6]=1;if(trial==11)a[0x2f7]=1;
+  if(trial==12)m->native_identity=NULL;if(trial==13)m->script.bytes++;
+  gh_actor_attached_sound source={0};C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&geometry));
+  const gh_game_mt before_random=*binding.random;const unsigned before=submissions;uint32_t handle=0,pc=0;
+  gh_motion_sound_request cue={.actor=&e->object.view,.model=m,.bank=0,.program=0xf6};
+  if(trial==14)memcpy((uint8_t*)sample.data,&(uint32_t){485152},4);
+  gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&pc);
+  if(trial==14){C(status&&!handle&&pc==0x35fc&&submissions==before);memcpy((uint8_t*)sample.data,&(uint32_t){485136},4);
+   status=gh_actor_attached_sound_motion(&source,&cue,&handle,&pc);}
+  if(trial>=3&&trial<=13)C(status&&!handle&&submissions==before);
+  else{
+   C(!status&&handle&&!pc);
+   if(trial==15){e->resource.source.generation++;C(gh_se_voice_update(voices)&&submissions==before);e->resource=resource;}
+   C(!gh_se_voice_update(voices));gh_se_voice_info info;C(!gh_se_voice_query(voices,handle,&info)&&info.native_voice&&!info.pending&&
+    info.bank==0&&info.program==0xf6&&info.sample_slot==120&&info.rate==18000&&info.adsr2==0x5fc0&&
+    submissions==before+1&&submitted[before].channels==1&&submitted[before].frames==34870&&
+    submitted[before].hash==UINT64_C(0x0735246600BB4A5B));
+  }
+  C(!memcmp(&before_random,binding.random,sizeof(before_random)));
+  C(!gh_actor_attached_sound_abort(&source)&&!m->sound_borrowers);
+ }
+ e->resource=resource;e->transform_owner=owner;m->script=script;m->native_identity=m;memcpy(a,saved,m->root.size);free(saved);
+ e->b.work->room=room;gh_se_voice_destroy(voices);memcpy((uint8_t*)e->b.work+0x5e4,&f->construction_flags,4);
+ puts("PASS canonical own220 deflect F6 original PCM: two real factory flags, three rooms, six source witnesses, phase/variant/owner/script and queued-source refusal, sample retry, exact PCM/fullMT");
+}
+static void verify_transform_deflect_f6(gh_disc *disc,const gh_enemy_entry_bindings *entry,
+ gh_audio_registry *registry,const gh_actor_attached_sound_bindings *bindings)
+{
+ transform_spawn_voice_fixture f={.disc=disc,.registry=registry,.bindings=bindings,
+  .playback_flags=word((uint8_t*)entry->work+0x5e4)};f.construction_flags=f.playback_flags|0x20000000u;
+ memcpy((uint8_t*)entry->work+0x5e4,&f.construction_flags,4);
+ check_transform_factory_with_hook(disc,entry,transform_deflect_f6_hook,&f);
+ memcpy((uint8_t*)entry->work+0x5e4,&f.playback_flags,4);
+}
+
 int main(int argc,char **argv)
 {
  C(argc==2);
@@ -2347,6 +2398,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   memcpy((uint8_t *)&work+0x5e4,&(uint32_t){sound_flags|0x20000000u},4);
   C(gh_enemy_entry_002905d0(entry,&eb,&req,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&entry->published);
   memcpy((uint8_t *)&work+0x5e4,&sound_flags,4);
+  if(!em03)verify_transform_deflect_f6(disc,&eb,registry,&binding);
   if(!em03)verify_registered_transform_spawn_voice(disc,&eb,registry,&binding);
   if(!em03)verify_registered_transform_frame2(disc,&eb,registry,&binding,&dvd);
   gh_actor_model *m=&entry->initialize.model.model;uint8_t *a=entry->object.view.bytes;
