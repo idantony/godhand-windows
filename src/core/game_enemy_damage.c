@@ -2280,6 +2280,13 @@ static int registered_transform_contact(const gh_enemy_entry *entry,
         !word(player->bytes+0x5fc)&&!word(body->bytes+0x40)&&word(body->bytes+0x60)==3;
 }
 
+static int registered_transform_triangle(const gh_enemy_entry *entry,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    return registered_transform_contact(entry,body,player)&&!entry->b.init->heat[0x10]&&
+        half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==10;
+}
+
 /* 1142E0 publishes Give2A after Heat has cleared. The damage selector is
  * shared with activation, but 271DA8 now chooses the ordinary impact. */
 static int registered_transform_exhaustion(const gh_enemy_entry *entry,
@@ -2310,13 +2317,21 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         if(!isfinite(cooldown)||!isfinite(drain)||!isfinite(block)||!isfinite(armor))
             return stop(frontier,0x20a178);
         if(cooldown>0)return GH_ACTOR_MOTION_OK;
+        if(registered_transform_triangle(entry,body,player)){
+            int32_t damage;
+            gh_actor_motion_status status=prospective_player_power_0028fb88(p,player,entry->b.init,12,0,&damage,frontier);
+            if(status)return status;
+            if(rank!=1||(int16_t)half(p+0x54a)<=damage||
+               word(p+0x16d4)&0x04040000u||half(p+0x3ac)&0x100u||
+               word(p+0x16d0)&0x40000u)return stop(frontier,0x20a394);
+        }
         const uint16_t hp=half(p+0x54a);
         const uint32_t behavior=word(p+0x16d0),status=word(p+0x16d4);
         uint16_t flags=half(p+0x3ac);
         if(half(p+0x17ca))flags&=(uint16_t)~0x100u;
         const int exhausted=!normal_enemy&&effect==0x2a&&registered_transform_exhaustion(entry,body,player);
         if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(flags&0x12cu)||
-           (behavior&0x840020u)||(status&(exhausted?0x080040u:0x180040u))||
+           (behavior&0x840020u)||(status&((exhausted||registered_transform_triangle(entry,body,player))?0x080040u:0x180040u))||
            (exhausted&&(hp<=5||word(p+0x2f4)!=0x00010001u||!rank||rank>5||
                        (status&0x04040000u)||(behavior&0xe000u))))
             return stop(frontier,0x20a394);
@@ -2352,7 +2367,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
     }
     enum { DEVIL_DIRECT_COUNTER = 16 };
     if(call->phase==3){
-        if(!rank||rank>5||(call->effect!=0x2a&&p[0x17bd]!=1)){
+        if(!rank||rank>5||(call->effect!=0x2a&&!registered_transform_triangle(entry,body,player)&&p[0x17bd]!=1)){
 #ifdef GH_NATIVE_STARTUP_QA
             fprintf(stderr,"QA_R100_DEVIL_DIRECT_GUARD {\"phase\":%u,\"rank\":%u,\"hp\":%u,"
                 "\"state\":%u,\"give\":%u,\"power\":%u,\"bank\":%u,\"program\":%u,"
@@ -2413,10 +2428,17 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         }
         call->phase=4;
     }
-    if(call->phase==DEVIL_DIRECT_COUNTER){
+    if(call->phase==DEVIL_DIRECT_COUNTER&&registered_transform_triangle(entry,body,player)){
+        /* CAC8 mode1 draws before its Give12 kind rejection. At rank1,
+         * D398 declines before selector random; CD00 then probes own220. */
+        if(p[0x17bc]==1){uint32_t draw;if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31cfe0);}
+        call->phase=18;
+    }
+    if(call->phase==DEVIL_DIRECT_COUNTER||call->phase==18){
+        const int registered=call->phase==18;
         const float resistance=number(p+0x17cc),face=number(p+0x760),rate=number(p+0x5a8);
         if(!half(p+0x54a)||!isfinite(resistance)||resistance>0||!isfinite(face)||!isfinite(rate)||
-           p[0x17bc]||p[0x17ba]||p[0x17bb]!=1)
+           (!registered&&(p[0x17bc]||p[0x17ba]))||p[0x17bb]>1)
             return stop(frontier,0x20cac8);
         if(!entry->b.init->heat[0x10]&&!word(player->bytes+0x5fc)){
             gh_game_mt *random=&entry->b.init->random;
@@ -2430,6 +2452,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
                     return GH_ACTOR_MOTION_OK;
                 }
             }
+            if(p[0x17bb]==0){call->phase=4;goto direct_wall;}
             static const uint8_t threshold[]={0,5,4,3,3,2};
             if(gh_game_mt_next_0030f348(random,&draw))return stop(frontier,0x31cfe0);
             const unsigned needed=threshold[rank]+(draw&3u)-(p[0x17c1]?2u:0u);
@@ -2445,6 +2468,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         if(call->phase!=15)call->phase=4;
     }
     if(call->phase==15)return stop(frontier,0x274238);
+direct_wall:
     if(call->phase==4){
         /* 431824 selects20C8D8; dep220 takes20C91C directly to0101.
          * The ordinary12 default alone probes24BF20 at20BD6C. */
@@ -2575,6 +2599,8 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     const uint16_t effect=half(body->bytes+0x46);
     if(registered_transform_punch(entry,body,player))
         return transform_punch_take(call,entry,body,actors,player,rank,frontier);
+    if(registered_transform_triangle(entry,body,player))
+        return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
     if(effect==0x2a&&registered_transform_exhaustion(entry,body,player))
         return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
     const int opening=entry->b.work->room==0x100;
@@ -3939,7 +3965,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
         word(p+0x2f4)==0x0101&&half(p+0x54a)&&word(p+0x17b4)==5&&
         registered_transform_exhaustion(entry,body,player);
     const int devil=!enemy&&dependency==0x220&&half(p+0x2fe)==0x220&&
-        half(p+0x640)==0xff&&(exhausted_transform||
+        half(p+0x640)==0xff&&(exhausted_transform||registered_transform_triangle(entry,body,player)||
         ((call->effect==0x12||call->effect==0x2e||heat_wave)&&entry->b.work&&entry->b.work->room==0x100));
     const int thrown_box=call->effect==0x36&&dependency==0x227&&half(p+0x640)==9&&
         entry->b.work&&entry->b.work->room==0x101;
@@ -4439,6 +4465,8 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
     const uint8_t *thresholds,uint32_t *frontier)
 {
     uint8_t *p=entry->object.view.bytes;
+    if(call->effect==0x12&&entry->transform_owner&&
+       !registered_transform_triangle(entry,&hitareas->units[0],player))return stop(frontier,0x208be0);
     const int transform_punch=call->effect==7&&registered_transform_punch(entry,&hitareas->units[0],player);
     if(call->effect==7&&!transform_punch)return stop(frontier,0x208be0);
     if(call->effect==0x2a&&entry->transform_owner&&!entry->b.init->heat[0x10]&&

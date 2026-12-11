@@ -134,9 +134,11 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
  memcpy(a,saved,sizeof(saved));memcpy(body->bytes,body_saved,body->size);e->resource=resource;e->b.save=old_save;*init=*saved_init;free(saved_init);
 }
 static void transform_exhaustion_take_component(gh_enemy_entry *,gh_enemy_devil_finish *,const gh_enemy_actor_bindings *);
+static void transform_triangle_take_component(gh_enemy_entry *,gh_enemy_devil_finish *,const gh_enemy_actor_bindings *);
 static void transform_heat_take_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
  const gh_enemy_actor_bindings *b)
 {
+ transform_triangle_take_component(e,finish,b);
  transform_exhaustion_take_component(e,finish,b);
  transform_punch_packet(e,finish,b,6,10,0);
  transform_punch_packet(e,finish,b,3,100,0);
@@ -218,6 +220,112 @@ static void transform_exhaustion_take_component(gh_enemy_entry *e,gh_enemy_devil
    call.phase==10&&call.impact.bank==0x58&&call.impact.index==0x10&&
    /* Rank 1 scales the original 16 points by 1.5 at 1FA280. */
    death_half(a+0x54a)==initial_hp-5&&word(a+0x5b4)==stun&&death_half(save+0x1c)==24&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ TM_CHECK(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&give,&pc));
+ TM_CHECK(!gh_hitarea_forget_actor_native(init,&player.view));
+ memcpy(a,saved,sizeof(saved));memcpy(body->bytes,body_saved,body->size);e->resource=resource;e->b.save=old_save;*init=*saved_init;free(saved_init);
+}
+/* Genuine ordinary triangle packet; heading makes both directional counters decline. */
+static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
+ const gh_enemy_actor_bindings *b)
+{
+ gh_game_init_state *init=e->b.init,*saved_init=malloc(sizeof(*init));TM_CHECK(saved_init);*saved_init=*init;
+ uint8_t *a=e->object.view.bytes,saved[GH_EM202_BYTES];memcpy(saved,a,sizeof(saved));
+ const gh_object_view resource=e->resource;const gh_core_save_view old_save=e->b.save;
+ uint8_t save[GH_CORE_SAVE_BYTES]={0};e->b.save=(gh_core_save_view){save,sizeof(save)};
+ gh_hitarea_object *body=&finish->hitareas.units[0];uint8_t body_saved[0x70];TM_CHECK(body->size<=sizeof(body_saved));memcpy(body_saved,body->bytes,body->size);
+ _Alignas(16) uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};gh_game_title_player player={0};
+ TM_CHECK(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player.view));
+ /* Component continuation after PL00 Init's original type publication. */
+ memcpy(player_bytes+0x2fe,&(uint16_t){0x100},2);
+ tf_put(player_bytes+0x548,0x00640064);tf_put(player_bytes+0x2f4,0x00010b00);tf_put(player_bytes+0x15f4,0x510);
+ memcpy(player.view.alias_f0,e->object.view.alias_f0,16);
+ const uint8_t *record,*center;gh_collision_pair_shape shape;uint32_t pc=0;
+ TM_CHECK(!gh_hitarea_node_at(body,0,&record,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
+ float matrix[16];memcpy(matrix,b->shapes.math->identity,64);memcpy(matrix+12,center,12);
+ gh_hitarea_object give={0};int present,index;const uint32_t zero[3]={0};
+ TM_CHECK(!gh_hitarea_object_create_001fe0e8(init,&player.view,0,&give,&present,&pc)&&present&&
+   !gh_hitarea_object_set_excluded_actor(&give,&player.view)&&
+   !gh_hitarea_add_sphere_001fdaf0(&give,&b->shapes,(const uint8_t*)matrix,zero,0x3f000000,&index,&pc));
+ tf_put(give.bytes+0x40,0);tf_put(give.bytes+0x44,0x0012000au);tf_put(give.bytes+0x4c,12);
+ tf_put(a+0x54c,0);
+ tf_put(a+0x250,word(a+0x250)&~0x8000u);tf_put(player_bytes+0x250,word(player_bytes+0x250)&~0x8000u);
+ uint32_t pause[2];TM_CHECK(!gh_hitarea_pause_words_from_elf(e->b.boot_elf,e->b.boot_elf_bytes,pause));
+ gh_hitarea_frame ledger={0};const gh_hitarea_frame_bindings lb={b->actors,e->b.boot_elf,e->b.boot_elf_bytes,&player.view,pause};
+ TM_CHECK(!gh_collision_pairs_step_002b9d58(b->shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+   !gh_hitarea_frame_resume_bound_001fdfd8(init,e->b.work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc));
+ const gh_title_player_view *source=NULL;
+ TM_CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player.view&&
+   (word(body->bytes+0x44)&0xffffu)==10&&body->bytes[0x46]==0x12&&word(body->bytes+0x4c)==12&&word(body->bytes+0x60)==3);
+ uint8_t packet[0x70];memcpy(packet,body->bytes,body->size);
+
+ const size_t threshold_offset=0x3bf160-0xff000;TM_CHECK(e->b.boot_elf_bytes>=threshold_offset+20);
+ const uint8_t *thresholds=(const uint8_t*)e->b.boot_elf+threshold_offset;
+ for(unsigned sample=0;sample<2;++sample)for(unsigned selector=0;selector<3;++selector){
+  memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);memset(save,0,sizeof(save));
+  const uint16_t initial_hp=sample?13:330;
+  tf_put(a+0x548,(uint32_t)initial_hp<<16|initial_hp);tf_put(a+0x54c,0);tf_put(a+0x770,0);
+  tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);tf_put(a+0x5b4,0);tf_put(a+0x5b8,0);
+  tf_put(a+0x16d0,0x04200102);tf_put(a+0x16d4,0x08100000);tf_put(a+0x2f4,0x00010001);
+  memset(a+0x3ac,0,2);memset(a+0x17ca,0,2);a[0x17bc]=(uint8_t)selector;a[0x17bd]=(uint8_t)selector;
+  tf_put(a+0x760,0x40400000);tf_put(a+0x5a8,0x3f800000);a[0x17bb]=1;a[0x17bf]=0;
+  tf_put(a+0x16e8,37);tf_put(a+0x16ec,0);
+  tf_put(player_bytes+0x2f4,0x00010b00);tf_put(player_bytes+0x15f4,0x520);
+  player_bytes[0x1684]=1;tf_put(player_bytes+0x5fc,0);
+  tf_put(init->heat,0);tf_put(init->heat+4,0x42a00000);tf_put(init->heat+8,0);tf_put(init->heat+12,0x42f00000);init->heat[0x10]=0;
+  gh_game_mt_seed_0030f2b0(&init->random,7);gh_game_mt expected=init->random;uint32_t draw;
+  if(selector==1)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
+  for(unsigned bad=0;bad<4;++bad){
+   memcpy(body->bytes,packet,body->size);e->resource=resource;
+   if(bad==0)tf_put(body->bytes+0x4c,11);
+   if(bad==1)tf_put(body->bytes+0x60,1);
+   if(bad==2)e->resource.source.generation++;
+   if(bad==3)memcpy(a+0x54a,&(uint16_t){12},2);
+   uint8_t denied_actor[GH_EM202_BYTES];memcpy(denied_actor,a,sizeof(denied_actor));
+   gh_enemy202_hit_call denied={0};gh_game_mt unchanged=init->random;
+   TM_CHECK(gh_enemy_devil_hit_0020a178(&denied,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
+    !denied.phase&&!memcmp(a,denied_actor,sizeof(before))&&!memcmp(&unchanged,&init->random,sizeof(unchanged)));
+   memcpy(a,before,sizeof(before));
+  }
+  memcpy(body->bytes,packet,body->size);e->resource=resource;
+  /* Original CD00 own220 counter restores HP and selects1200/p1. */
+  if(!sample&&!selector){
+   gh_game_init_state *counter_init=malloc(sizeof(*counter_init));TM_CHECK(counter_init);*counter_init=*init;
+   uint8_t counter_actor[GH_EM202_BYTES];memcpy(counter_actor,a,sizeof(counter_actor));
+   unsigned found=0;
+   for(unsigned seed=1;seed<40&&!found;++seed){
+    gh_game_mt_seed_0030f2b0(&init->random,seed);gh_game_mt counter_expected=init->random;
+    TM_CHECK(!gh_game_mt_next_0030f348(&counter_expected,&draw));if((draw&7u)!=3)continue;
+    tf_put(a+0x760,0);gh_enemy202_hit_call counter={0};
+    TM_CHECK(!gh_enemy_devil_hit_0020a178(&counter,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
+      counter.phase==5&&word(a+0x2f4)==0x01001200&&death_half(a+0x54a)==initial_hp&&
+      !memcmp(&counter_expected,&init->random,sizeof(counter_expected)));found=1;
+   }
+   TM_CHECK(found);memcpy(a,counter_actor,sizeof(counter_actor));*init=*counter_init;free(counter_init);
+  }
+  gh_enemy202_hit_call call={0};
+  TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw)); /* D140 threshold */
+  const gh_actor_motion_status tri_status=gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc);
+  fprintf(stderr,"TRI status%u pc%X phase%u hp%u rng%u/%u bb%u bc%u resistance%X\n",tri_status,pc,call.phase,death_half(a+0x54a),init->random.index,expected.index,a[0x17bb],a[0x17bc],word(a+0x17cc));
+  TM_CHECK(tri_status&&
+   pc==0x131e10&&call.phase==4&&death_half(a+0x54a)==initial_hp-12&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
+  uint8_t paused[GH_EM202_BYTES];memcpy(paused,a,sizeof(paused));
+  TM_CHECK(gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
+   !memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&init->random,sizeof(expected)));
+  TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,b->actors,&player.view,1,&pc)&&
+   call.phase==5&&call.reacted&&word(a+0x2f4)==0x101&&death_half(a+0x54a)==initial_hp-12&&
+   word(a+0x17b4)==12&&word(a+0x16e8)==37&&!word(a+0x16ec)&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
+  TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));const unsigned stun=8u<<(draw&1u);
+  for(unsigned i=0;i<3;++i)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  const gh_actor_motion_status post=gh_enemy_devil_take_post_00208be0(&call,e,&finish->hitareas,&player.view,thresholds,&pc);
+  fprintf(stderr,"TRIPOST status%u pc%X phase%u bank%X index%X stun%u/%u rank%u rng%u/%u manager%u\n",post,pc,call.phase,call.impact.bank,call.impact.index,word(a+0x5b4),stun,death_half(save+0x1c),init->random.index,expected.index,word(init->enemies+0x514));
+  TM_CHECK(!post&&
+   call.phase==10&&call.impact.bank==0x58&&call.impact.index==0x10&&
+   death_half(a+0x54a)==initial_hp-12&&word(a+0x5b4)==stun&&death_half(save+0x1c)==24&&
    !memcmp(&expected,&init->random,sizeof(expected)));
  }
  TM_CHECK(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&give,&pc));
