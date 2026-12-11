@@ -147,16 +147,20 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
     CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(e+0x5b4)==(square?30u:(15u<<(draw&1u))*3u)&&
      !memcmp(&expected,&init->random,sizeof(expected)));
     const gh_game_mt post=expected;
-    for(unsigned critical=0;critical<3;++critical){
+    for(int active=-1;active<=1;++active)for(unsigned critical=0;critical<3;++critical){
      init->random=post;expected=post;for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+     memcpy(init->enemies+0x514,&(int32_t){active},4);
      memcpy((uint8_t*)b.entry.work+0x590,&(uint32_t){critical==2?0x800u:0},4);
      init->enemies[0x538]=(uint8_t)(critical==1);e[0x538]=(uint8_t)(critical!=1);
      gh_enemy202_hit_call impact=call;impact.phase=9;
      CHECK(!gh_enemy202_impact_00271810(&impact,enemy,&player->view,&pc)&&impact.phase==10&&
-      impact.impact.bank==(critical==2?0:0x58)&&impact.impact.index==(critical==2?0x40:critical==1?0:0x12)&&
-      impact.impact.heat_after_critical==(critical!=2)&&!memcmp(&expected,&init->random,sizeof(expected)));
+      impact.impact.bank==(active>0||critical==2?0:0x58)&&
+      impact.impact.index==(active>0?0xc:critical==2?0x40:critical==1?0:0x12)&&
+      impact.impact.heat_after_critical==(active<=0&&critical!=2)&&
+      impact.impact.scale==1&&impact.impact.mode==-1&&!memcmp(&expected,&init->random,sizeof(expected)));
      CHECK(!gh_enemy202_impact_00271810(&impact,enemy,&player->view,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
     }
+    memset(init->enemies+0x514,0,4);
     if(!square&&test==1){
      memcpy(fall_state,e,enemy->entry.object.view.size);memcpy(fall_player,p,sizeof(fall_player));
      memcpy(fall_body,body->bytes,sizeof(fall_body));fall_random=init->random;

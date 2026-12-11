@@ -4278,11 +4278,17 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         !gh_hitarea_object_last_hit_actor(body,&square_source)&&square_source==player;
     if(registered_triangle||registered_square||(registered_md2_amplified_post(enemy,body,player)&&
        (call->effect==0x12||(!call->effect&&half(body->bytes+0x46)==7)))){
-        /* Existing 271518/critical/Heat request cursor, using the original
-         * manager byte for 292F08. Do not assume the scene or critical guard. */
-        if((int32_t)word(init->enemies+0x514)>0)return stop(frontier,0x271cf8);
         gh_actor_motion_status status=gh_enemy202_impact_position_00271518(enemy,call->impact.position,frontier);
         if(status)return status;
+        /* 271CA8 precedes the SEQ100 and critical checks. The registered
+         * MD2 ledger proves Heat and PL00+5FC are both clear, so 271CC8
+         * emits CORE0:C once and 271CE8 returns without either extra cue. */
+        if((int32_t)word(init->enemies+0x514)>0){
+            call->impact.bank=0;call->impact.index=0xc;
+            call->impact.scale=1;call->impact.mode=-1;call->impact.heat_after_critical=0;
+            call->phase=10;
+            return GH_ACTOR_MOTION_OK;
+        }
         const int critical=!(word((const uint8_t*)enemy->entry.b.work+0x590)&0x800u)&&
             !(word(p+0x16d4)&0x8000u);
         call->impact.bank=critical?0x58:0;
