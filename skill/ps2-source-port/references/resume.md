@@ -2,6 +2,28 @@
 
 ## Active R102 combat investigation
 
+R/source26 at `2b270154` extends the CPU-only combat checks. Read
+R/identities24.json, R/identities25.json and R/identities26.json for build
+and prefix evidence. Continue existing tapes from tick 1 with matching movie
+polls and compare through the last completed update. Retain the terminal
+attempt separately. Enable `GODHAND_TRACE_NATIVE_INPUT=1` for the CPU probe
+to include NATIVE_FRONTIER at rejected conditions.
+
+- R/pressure25 reaches 23AFD8 at 11000. Registered 0220 has executed the
+  mirrored 21A538 attack, restored HP and entered 6900 phase 0 variant 1
+  through the short 274238 timer and cue. Its next Move still needs testing.
+- R/heat26 has passed the Heat opening combo, exhaustion and the 020A
+  amplified hit at 11470. Its next stop at 11604 matches R/child-tri26 at
+  10470 in 20A7E0. Both hit 020A during 6900 phase 1 variant 1. Their Take
+  packets are respectively 7/4/100 and 7/6/10. Recheck both and 7/3/100.
+  A partial damage call may already have subtracted HP before a counter
+  restores it. Count final defeats and observe door state independently.
+- R/measure25-results.json compares 4400 updates in A/B/B/A order. Static
+  mesh lookup now uses one checked candidate. Wall time changed less than
+  run-to-run variation. Inspect QA_CPU_SCENE_TIMING before further tuning.
+
+### Last full baseline
+
 Verified source `12edf864` is R/source15. R/identities15.json binds 441
 executed native tests to the three Windows programs and nine QA launches.
 R/routes15 passes five routes. R/device15 matches R/pressure-bounded15

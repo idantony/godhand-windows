@@ -536,6 +536,24 @@ Some runners preserve the tick-limit or gameplay-stop exit code when destruction
 also fails. Capture the destructor result and its resource diagnostic. Older
 recordings without a success marker can only establish the outcome they logged.
 
+When several inputs reach one enemy callback, group failures by the original
+decision and the retained contact. Record the receiver, phase, variant,
+sequence flags, power, program, source owner and current player separately.
+Buffered input may already have changed the active skill. Compare the first
+rejected condition to the outer caller in the same failed update. Check
+the tick convention against the input index and preserve distinct clocks.
+Build a single fixture over the actual producer and receiver for the packet
+family. Include pending sound or wall retries, changed owners, both mirrors,
+the full random state and the first ordinary update after the reaction.
+
+Periodically check which work changed a route, which work repeated and
+where elapsed time went. Use the first repeated failure to choose a small
+diagnostic or a reusable test. For a speed change, freeze both versions and
+alternate them on the same complete prefix, for example A/B/B/A. Record
+raw and state equality, timer scope, waits and background contention. If
+the paired differences change sign inside normal variation, report the
+measurement as inconclusive and profile the next layer before optimizing.
+
 To validate faster replays that omit drawing, keep one full-device baseline.
 Compare all input and state samples on the same tape, then compare both the
 world surface and final composite at the same presented scenes. At an update
