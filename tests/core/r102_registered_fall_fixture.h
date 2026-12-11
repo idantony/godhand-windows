@@ -42,17 +42,107 @@ static int check_r102_registered_fall_entry(gh_enemy_actor *enemy,
    move.frontier==0x2a8608&&move.state1_phase==8&&
    death_half(p+0x54a)==initial_hp&&
    !memcmp(&random,&enemy->entry.b.init->random,sizeof(random)));
- /* The clip's completed continuation owns the suffix after the four-frame
-  * Give expires. It must not assume the old room-specific successor zeros. */
- p[0x2f6]=1;memset(body->bytes+0x4c,0,4);
- gh_enemy202_move tail={.stage=8,.dispatch_pc=0x24c0f0,
-   .pending_ai_pc=0x253de8,.state1_phase=15};
- for(unsigned retry=0;retry<2;++retry)
-  CHECK(gh_enemy202_move_00208be0(&tail,enemy,&player->view,elf,elf_size)&&
-    tail.frontier==0x274e98&&tail.state1_phase==15&&
-    death_half(p+0x54a)==initial_hp&&
-    !memcmp(&random,&enemy->entry.b.init->random,sizeof(random)));
- memcpy(body->bytes+0x4c,&(uint32_t){12},4);p[0x2f6]=0;
- puts("PASS real registered R102 amplified0701: four rejected contracts, originalABC bind, no repeated HP/RNG on effect-boundary retry");
+ /* Explicit suffix component inputs on the real bound ABC/AC0 motion, not
+  * a gameplay replay. Preserve the caller's actor, owner, motion and stream. */
+ gh_boot_work *work=enemy->entry.b.work;
+ const gh_boot_work saved_work=*work;
+ const gh_actor_motion saved_motion=*motion;
+ const size_t actor_bytes=enemy->entry.object.view.size,player_bytes=player->view.size;
+ uint8_t *saved_actor=malloc(actor_bytes),*saved_player=malloc(player_bytes);
+ uint8_t *saved_body=malloc(body->size);
+ CHECK(saved_actor&&saved_player&&saved_body);
+ memcpy(saved_actor,p,actor_bytes);memcpy(saved_player,player->view.bytes,player_bytes);
+ memcpy(saved_body,body->bytes,body->size);
+ uint8_t saved_heat[sizeof(enemy->entry.b.init->heat)];
+ memcpy(saved_heat,enemy->entry.b.init->heat,sizeof(saved_heat));
+ CHECK(saved_work.room!=0x700&&saved_work.room!=0x200&&saved_work.room!=0x204);
+
+ /* 274E98 precedes 274150 and its 1734 early return. In 0200/0204 only
+  * nonpositive 1734 needs the unavailable AT query. Neither retry chooses
+  * an action, advances MT, changes HP, or consumes the retained power12. */
+ const struct {int16_t room;float timer;uint32_t frontier;} at_cases[]={
+  {0x700,0,0x274e98},{0x700,1,0x274e98},
+  {0x200,0,0x274150},{0x204,0,0x274150},
+  {0x200,-1,0x274150},{0x204,-1,0x274150}
+ };
+ for(unsigned test=0;test<sizeof(at_cases)/sizeof(at_cases[0]);++test){
+  memcpy(p,saved_actor,actor_bytes);memcpy(player->view.bytes,saved_player,player_bytes);
+  memcpy(body->bytes,saved_body,body->size);*motion=saved_motion;*work=saved_work;
+  enemy->entry.b.init->random=random;work->room=at_cases[test].room;
+  p[0x2f6]=1;memset(body->bytes+0x4c,0,4);
+  memcpy(p+0x17b4,&(uint32_t){12},4);memcpy(p+0x1734,&at_cases[test].timer,4);
+  gh_enemy202_move tail={.stage=8,.dispatch_pc=0x24c0f0,
+    .pending_ai_pc=0x253de8,.state1_phase=15};
+  uint8_t *expected=malloc(actor_bytes);CHECK(expected);memcpy(expected,p,actor_bytes);
+  for(unsigned retry=0;retry<2;++retry)
+   CHECK(gh_enemy202_move_00208be0(&tail,enemy,&player->view,elf,elf_size)&&
+     tail.frontier==at_cases[test].frontier&&tail.state1_phase==15&&
+     !memcmp(expected,p,actor_bytes)&&!memcmp(motion,&saved_motion,sizeof(*motion))&&
+     !memcmp(player->view.bytes,saved_player,player_bytes)&&
+     !memcmp(&random,&enemy->entry.b.init->random,sizeof(random)));
+  free(expected);
+ }
+
+ /* The original chooser samples once only when 17C1, 17CC<=0 and distance
+  * strictly below 6.25 all hold. Obtain both low-two-bit outcomes from MT. */
+ uint32_t seeds[2]={0};int found[2]={0};
+ for(uint32_t seed=0;seed<1024&&(!found[0]||!found[1]);++seed){
+  gh_game_mt candidate;uint32_t draw;
+  gh_game_mt_seed_0030f2b0(&candidate,seed);
+  CHECK(!gh_game_mt_next_0030f348(&candidate,&draw));
+  const unsigned flip=(draw&3u)!=0;
+  if(!found[flip]){seeds[flip]=seed;found[flip]=1;}
+ }
+ CHECK(found[0]&&found[1]);
+ const struct {int16_t room;uint8_t close;float distance,timer,override;
+   int sample,flip;} choices[]={
+  {saved_work.room,0,4,0,0,0,0},
+  {saved_work.room,1,6.25f,0,0,0,0},
+  {saved_work.room,1,4,1,0,0,0},
+  {saved_work.room,1,4,0,1,0,1},
+  {saved_work.room,1,4,0,0,1,0},
+  {saved_work.room,1,4,0,0,1,1},
+  {0x200,1,4,0,1,0,1},{0x204,1,4,0,1,0,1}
+ };
+ for(unsigned test=0;test<sizeof(choices)/sizeof(choices[0]);++test){
+  memcpy(p,saved_actor,actor_bytes);memcpy(player->view.bytes,saved_player,player_bytes);
+  memcpy(body->bytes,saved_body,body->size);*motion=saved_motion;*work=saved_work;
+  enemy->entry.b.init->random=random;work->room=choices[test].room;
+  p[0x2f6]=1;p[0x17c1]=choices[test].close;memset(body->bytes+0x4c,0,4);
+  memcpy(p+0x17b4,&(uint32_t){12},4);memset(p+0x54c,0,4);
+  memcpy(p+0x618,&choices[test].distance,4);memcpy(p+0x17cc,&choices[test].timer,4);
+  memcpy(p+0x1734,&choices[test].override,4);
+  gh_game_mt expected_random=random;
+  if(choices[test].sample){
+   uint32_t draw;gh_game_mt_seed_0030f2b0(&enemy->entry.b.init->random,seeds[choices[test].flip]);
+   expected_random=enemy->entry.b.init->random;
+   CHECK(!gh_game_mt_next_0030f348(&expected_random,&draw)&&
+     ((draw&3u)!=0)==choices[test].flip);
+  }
+  gh_enemy202_move tail={.stage=8,.dispatch_pc=0x24c0f0,
+    .pending_ai_pc=0x253de8,.state1_phase=15};
+  status=gh_enemy202_move_00208be0(&tail,enemy,&player->view,elf,elf_size);
+  fprintf(stderr,"MD2_FALL_TAIL case%u room%04X status%u pc%08X phase%u post%u\n",
+    test,(unsigned)(uint16_t)work->room,status,tail.frontier,tail.state1_phase,tail.substate67_stage);
+  /* No opacity/camera environment is supplied: require its genuine next
+   * boundary after the original choice, never an invented tail success. */
+  CHECK(status&&tail.frontier==0x26ef60&&tail.state1_phase==14&&
+    word(p+0x2f4)==(choices[test].flip?0x1401u:0x0d01u)&&
+    word(p+0x54c)==(choices[test].flip?0x40a00000u:0)&&
+    word(p+0x17b4)==12&&death_half(p+0x54a)==initial_hp&&
+    !memcmp(&expected_random,&enemy->entry.b.init->random,sizeof(expected_random)));
+  uint8_t *expected=malloc(actor_bytes);CHECK(expected);memcpy(expected,p,actor_bytes);
+  for(unsigned retry=0;retry<2;++retry)
+   CHECK(gh_enemy202_move_00208be0(&tail,enemy,&player->view,elf,elf_size)&&
+     tail.frontier==0x26ef60&&tail.state1_phase==14&&
+     !memcmp(p,expected,actor_bytes)&&
+     !memcmp(&expected_random,&enemy->entry.b.init->random,sizeof(expected_random)));
+  free(expected);
+ }
+ memcpy(p,saved_actor,actor_bytes);memcpy(player->view.bytes,saved_player,player_bytes);
+ memcpy(body->bytes,saved_body,body->size);*motion=saved_motion;*work=saved_work;
+ enemy->entry.b.init->random=random;memcpy(enemy->entry.b.init->heat,saved_heat,sizeof(saved_heat));
+ free(saved_actor);free(saved_player);free(saved_body);
+ puts("PASS real registered MD2 amplified0701: ABC bind, AT/timer boundaries, original suffix choices and camera retries preserve HP/MT");
  return 0;
 }

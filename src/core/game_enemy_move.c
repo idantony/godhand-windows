@@ -15927,7 +15927,7 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
        s->runtime.motion!=&s->enemy->motion.motion||
        !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
        half(p+0x2f4)!=0x0701||p[0x2f6]>1||p[0x2f7]||p[0x17c3]||
-       !positive_hp(p)||word(p+0x17b4)!=24)return 0;
+       (p[0x2f6]==0&&(!positive_hp(p)||word(p+0x17b4)!=24)))return 0;
     const uint8_t *descriptor=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
     const uint8_t *front=elf_span(s->elf,s->elf_bytes,0x440314,4);
     const uint8_t *back=elf_span(s->elf,s->elf_bytes,0x4404f4,4);
@@ -16014,7 +16014,15 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
             if(result)return stop(s,call->frontier?call->frontier:0x2a8578,result);
         }
         const gh_actor_motion_status result=gh_actor_motion_call_step_002a8578(call);
-        if(result)return stop(s,call->frontier?call->frontier:0x2a8578,result);
+        if(result){
+#ifdef GH_NATIVE_STARTUP_QA
+            const char *trace=getenv("GODHAND_TRACE_NATIVE_INPUT");
+            if(trace&&!strcmp(trace,"1"))
+                gh_effect_create_trace_actor_refs_qa(enemy->entry.b.effects,actor,
+                    "knockdown-C1-rejected",enemy->entry.handle);
+#endif
+            return stop(s,call->frontier?call->frontier:0x2a8578,result);
+        }
         s->state1_phase=8;
     }
     if(s->state1_phase==8){
@@ -16052,9 +16060,16 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         s->state1_phase=!ended?11:positive_hp(p)?15:13;
     }
     if(s->state1_phase==15){
-        /* The new caller has not verified the274E98/274150 successor pair.
-         * Do not extend the old arena/R104 zero-return assumption to R102. */
-        if(registered)return stop(s,0x274e98,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(registered){
+            const gh_boot_work *work=enemy->entry.b.work;
+            /* Original274E98 queries AT only in0700. Original274150
+             * queries it only in0200/0204 with no active1734 timer.
+             * Preserve those query boundaries; all other rooms return zero
+             * before reading the scene or advancing the global MT. */
+            if(work->room==0x700)return stop(s,0x274e98,GH_ACTOR_MOTION_UNSUPPORTED);
+            if((work->room==0x200||work->room==0x204)&&!(number(word(p+0x1734))>0))
+                return stop(s,0x274150,GH_ACTOR_MOTION_UNSUPPORTED);
+        }
         const gh_actor_motion_status status=choose_after_knockdown_00274fe8(s,p);
         if(status)return status;
         s->state1_phase=11;

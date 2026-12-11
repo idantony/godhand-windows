@@ -2731,6 +2731,37 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
 }
 
+/* Original 20DA18 -> Give12 selector20DB14. A successful recovery is
+ * reported separately from the caller's preserved-fall return value. */
+static gh_actor_motion_status fall_triangle_counter_0020da18(gh_enemy_actor *enemy,
+    const gh_title_player_view *player,int *recovered,uint32_t *frontier)
+{
+    uint8_t *p=enemy->entry.object.view.bytes;
+    *recovered=0;
+    if(enemy->entry.b.init->heat[0x10])return GH_ACTOR_MOTION_OK;
+    const float stagger=number(p+0x17cc);
+    if(!isfinite(stagger))return stop(frontier,0x26f1d8);
+    if(stagger>0||(half(p+0x3ac)&0x100u)||(int32_t)word(p+0x17ac)<=0)
+        return GH_ACTOR_MOTION_OK;
+    const float block=number(p+0x1740);
+    if(!isfinite(block))return stop(frontier,0x20da18);
+    if(block>0||word(player->bytes+0x5fc))return GH_ACTOR_MOTION_OK;
+    const unsigned selector=p[0x17b8];
+    if(selector!=1&&selector!=2)return stop(frontier,0x20db14);
+    uint32_t draw;
+    if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
+        return stop(frontier,0x31cfe0);
+    if(selector==1?draw%6u:draw&3u)return GH_ACTOR_MOTION_OK;
+    restore_counter_hp(p);
+    put(p+0x54c,0x40000000u);
+    put(p+0x17c4,UINT32_MAX);
+    put_half(p+0x17c8,0);
+    p[0x1867]=0;
+    p[0x2f4]=1;p[0x2f5]=9;p[0x2f6]=p[0x2f7]=0;
+    *recovered=1;
+    return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_enemy202_hit_0020a178(
     gh_enemy202_hit_call *call, gh_enemy_actor *enemy, const gh_title_player_view *player,
     unsigned rank, uint32_t *frontier) {
@@ -3250,31 +3281,32 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
-        if (r104_triangle && falling && !(flags & 0x100u)) {
-            /* Give12 follows 20DA18 to selector 2's roll unless already
-             * staggered or 12C748 reports the player's special mode. */
-            const float stagger = number(p + 0x17cc);
-            if (!isfinite(stagger)) return stop(frontier, 0x26f1d8);
-            if (stagger <= 0.0f && (int32_t)word(p + 0x17ac) > 0 && !word(player->bytes + 0x5fc)) {
-                uint32_t draw;
-                if (p[0x17b8] != 2) return stop(frontier, 0x20db14);
-                if (gh_game_mt_next_0030f348(&body->state->random, &draw)) return stop(frontier, 0x31cfe0);
-                if (!(draw & 3u)) {
-                    restore_counter_hp(p);
-                    put(p + 0x54c, 0x40000000u);
-                    put(p + 0x17c4, UINT32_MAX);
-                    put_half(p + 0x17c8, 0);
-                    p[0x1867] = 0;
-                    p[0x2f4] = 1;
-                    p[0x2f5] = 9;
-                    p[0x2f6] = p[0x2f7] = 0;
-                    call->phase = 5;
-                    return GH_ACTOR_MOTION_OK;
-                }
-            }
-            /* 20BA0C returns one and preserves the existing 01/07 fall. */
-            call->reacted = 1;
-            call->phase = 5;
+        const gh_actor_motion *fall_motion=&enemy->motion.motion;
+        const gh_object_view *fall_resource=&enemy->entry.resource;
+        const int md2_fall=effect==0x12&&falling&&flags==4&&!p[0x2f7]&&
+            registered_md2_player_contact(enemy,body,player)&&
+            fall_motion->bound&&fall_motion->complete&&fall_motion->sequence_valid&&
+            fall_motion->motion.bytes==fall_resource->bytes&&fall_motion->motion.size==fall_resource->file_extent&&
+            fall_motion->motion.offset==word(fall_resource->bytes+0xabc)&&
+            fall_motion->sequence_offset==word(fall_resource->bytes+0xac0);
+        if ((r104_triangle||md2_fall) && falling && !(flags & 0x100u)) {
+            int recovered;
+#ifdef GH_NATIVE_STARTUP_QA
+            const unsigned before_rng=body->state->random.index;
+#endif
+            gh_actor_motion_status result=fall_triangle_counter_0020da18(enemy,player,&recovered,frontier);
+            if(result)return result;
+#ifdef GH_NATIVE_STARTUP_QA
+            const char *trace=getenv("GODHAND_TRACE_NATIVE_INPUT");
+            if(md2_fall&&trace&&!strcmp(trace,"1"))
+                fprintf(stderr,"QA_MD2_FALL_COUNTER {\"selector17b8\":%u,\"recovered\":%d,\"rng_index_before\":%u,\"rng_index_after\":%u,\"saved_hp\":%u,\"hp\":%u,\"state\":%u}\n",
+                    p[0x17b8],recovered,before_rng,body->state->random.index,
+                    word(p+0x17ac),half(p+0x54a),word(p+0x2f4));
+#endif
+            /* 20B9B8 returns zero after counter success. Otherwise 20BA0C
+             * returns one while retaining the current01/07 fall. */
+            call->reacted=!recovered;
+            call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
         if(corpse_sequence){
