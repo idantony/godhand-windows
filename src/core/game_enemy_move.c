@@ -4600,7 +4600,7 @@ static int registered_devil_idle_motion(const gh_enemy202_move *s)
  return 0;
 }
 
-/* 218B04 calls262AA8 after the selector12 holding motion (C0), not
+/* 218AF8 calls262AA8 after the selector12 holding motion (C0), not
  * the idle211C08 C1. Authenticate that actual completed invocation. */
 static int registered_devil_retreat_motion(const gh_enemy202_move *s)
 {
@@ -4634,7 +4634,7 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
     const float behind=number(word(p+0x760)),face=number(word(p+0x768));
     const float guard=number(word(p+0x17cc));
     const int registered=idle_caller?registered_devil_idle_motion(s):registered_devil_retreat_motion(s);
-    if((entry->transform_owner&&idle_caller&&!registered)||
+    if((entry->transform_owner&&!registered)||
         (work->room!=0x100&&!registered)||word(p+0x564)!=0x220||
         !isfinite(distance)||distance<0||!isfinite(behind)||!isfinite(face)||!isfinite(guard)||
         word(p+0x6ec)||word(p+0x16c0)||word(p+0x1734)||word(p+0x770)||
