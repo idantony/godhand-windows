@@ -74,8 +74,8 @@ static int check_r102_square_stun_fixture(gh_enemy_actor *enemy,
  }
  CHECK(seen==7);
  /* Continue one actually bound9B0 row; the old774 pair must not acquire it.
-  * 1704=1 deliberately stops at existing26EA50 AFTER the shared countdown,
-  * so an unsupported downstream opacity service is not acknowledged. */
+  * Pause the shared 26EA50 fade with a nonfinite duration after countdown.
+  * Valid positive durations now update alpha and collision in this tail. */
  for(unsigned test=0;test<9;++test){
   memcpy(e,selected_actor,actor_size);*model=saved_model;*motion=selected;
   for(unsigned i=0;i<model->part_count;++i)memcpy(model->parts[i].bytes,parts+(size_t)i*0x220,0x220);
@@ -83,7 +83,7 @@ static int check_r102_square_stun_fixture(gh_enemy_actor *enemy,
   memcpy(e+0x2f4,&(uint32_t){0x00010001},4);memcpy(e+0x54a,&(uint16_t){52},2);
   memcpy(e+0x17cc,&(float){150},4);memcpy(e+0x600,&(float){test==1?1:3},4);
   memcpy(e+0x5a8,&(float){1},4);memcpy(e+0x604,&(float){2},4);
-  memcpy(e+0x5f4,&(uint32_t){1},4);memcpy(e+0x1704,&(float){1},4);
+  memcpy(e+0x5f4,&(uint32_t){1},4);memcpy(e+0x1704,&(uint32_t){0x7fc00000},4);
   memset(e+0x434,0,2);memset(e+0x3ac,0,2);
   if(test==2)memcpy(e+0x2f4,&(uint32_t){0x00010f01},4); /* already0F skips600 */
   if(test==3)motion->b.resource_bytes--;
@@ -98,7 +98,8 @@ static int check_r102_square_stun_fixture(gh_enemy_actor *enemy,
   gh_enemy202_move move={.stage=8,.pending_ai_pc=0x24c3c8,.state1_phase=14};
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
   if(test<3){
-   CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x26ea50&&move.state1_phase==17&&
+   CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x26ea50&&move.state1_phase==18&&
+    move.substate67_stage==5&&word(e+0x1704)==0x7fc00000u&&
     word(e+0x600)==(test==0?0x40000000u:test==1?0u:old_timer)&&
     (test==1?death_half(e+0x2f4)==0x0f01:word(e+0x2f4)==old_state));
   }else{
