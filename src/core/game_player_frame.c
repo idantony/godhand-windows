@@ -1238,12 +1238,18 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      !half(source->bytes+0x1880)&&override_bank==UINT32_MAX&&!half(take+0x44)&&
      s->pending_damage_kind==0x4b&&!w(take+0x4c)&&!s->pending_damage&&!residual;
    const int r104_strike=r104_combo||r104_melee||r104_charge||r104_punch||r104_sweep||r104_brace;
-   /* The long EM20 Give's original kind3E splits power 40 into 30 and 10. */
-   const int devil_melee=b->work->room==0x100&&source_kind==0x220&&dependency==0x220&&stamp==0xff&&
-     source->size>0x1651&&w(source->bytes+0x1644)==0x400000u&&source->bytes[0x1651]==0xff&&
-     half(source->bytes+0x2f4)==0x1500&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&
+   /* The long EM20 Give's original kind3E splits power 40 into 30 and 10.
+    * A registered transformation can change AI rows before 109928 reads
+    * the player's committed Take. Recover its owner from the extra EMS slot. */
+   const int long_em20=source_kind==0x220&&dependency==0x220&&stamp==0xff&&
      override_bank==UINT32_MAX&&!half(take+0x44)&&s->pending_damage_kind==0x3e&&
-     w(take+0x4c)==40&&s->pending_damage==30&&w(p+0x160c)==10;
+     take_power==40&&s->pending_damage==30&&residual==10;
+   const gh_actor_model *transform=long_em20?gh_enemy_ems_transform_take_model(b->enemies,source):NULL;
+   const int registered_em20_take=transform&&transform->work==b->work&&
+     transform->enemy_entry->b.init==b->init&&half(take+0x46)==0x3e&&w(take+0x60)==3;
+   const int devil_melee=long_em20&&b->work->room==0x100&&source->size>0x1651&&
+     w(source->bytes+0x1644)==0x400000u&&source->bytes[0x1651]==0xff&&
+     source_move==0x1500&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7];
    /* EM20's selector 16 uses the two Give rows recovered at 221C4C. */
    const unsigned combo_phase=source->bytes[0x2f6];
    const int devil_combo=b->work->room==0x100&&source_kind==0x220&&dependency==0x220&&
@@ -1406,7 +1412,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
          s->pending_damage==(int32_t)(power-retained);
      }
    }
-   if(source_kind!=0x202&&!arena_hit&&!em14_sphere&&!devil_melee&&!devil_combo&&!r104_strike&&!r200_short&&!r200_em0c&&!r200_default_take){
+   if(source_kind!=0x202&&!arena_hit&&!em14_sphere&&!registered_em20_take&&!devil_melee&&!devil_combo&&!r104_strike&&!r200_short&&!r200_em0c&&!r200_default_take){
 #ifdef GH_NATIVE_STARTUP_QA
     fprintf(stderr,"QA_PLAYER_TAKE_REJECT {\"pc\":\"0012C0F8\",\"room\":%u,\"stamp\":%u,"
         "\"source_kind\":%u,\"dependency\":%u,\"source_move\":%u,\"phase\":%u,"
@@ -1697,7 +1703,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      half(take+0x46)==0x3e&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u);
    if(!registered_deflect&&!registered_em0a_take&&!ordinary_unarmed_take&&!ordinary_unarmed_fall&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
-      !area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
+      !registered_em20_take&&!area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
       !em03_fall&&!arena_hit&&!em14_sphere&&!em0a_override&&!em0a_kick&&!em0a_reverse&&!em0a_wide&&
       !west_em0a_timed&&!west_em0a_reverse&&!west_em0a_face_kick&&
       (b->work->room!=0x100||(!short_hit&&!stamp19_fall&&!wave_fall&&!west_formation_fall&&

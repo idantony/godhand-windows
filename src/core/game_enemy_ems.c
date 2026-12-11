@@ -618,6 +618,16 @@ static int devil_registered(const gh_enemy_ems *owner)
         registered==&entry->object;
 }
 
+const gh_actor_model *gh_enemy_ems_transform_take_model(const gh_enemy_ems *owner,
+    const gh_title_player_view *source)
+{
+    if(!owner||owner->running||owner->closing||!owner->devil||!owner->devil->live)return NULL;
+    const gh_enemy_entry *entry=&owner->devil->factory.entry;
+    if(source!=&entry->object.view||entry->transform_owner!=&owner->devil->factory||
+       !gh_enemy_entry_has_registered_transform_resource(entry))return NULL;
+    return &entry->initialize.model.model;
+}
+
 gh_actor_motion_status gh_enemy_ems_spawn_devil_002905d0(gh_enemy_ems *owner,
     const gh_enemy_actor *parent,const gh_enemy_request *request,
     const gh_effect_create_bindings *effects,gh_motion_sound_consumer sound,void *sound_context,
