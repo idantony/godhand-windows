@@ -78,6 +78,7 @@ size_t gh_actor_motion_transform_retreat_row(unsigned variant,int mirror,unsigne
 int gh_actor_motion_registered_transform_retreat(const gh_actor_motion_bindings *,
  size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags);
 int gh_actor_motion_bound_transform_recovery(const gh_actor_motion *);
+int gh_actor_motion_bound_transform_front(const gh_actor_motion *,int strong);
 int gh_actor_motion_mirror_supported(const gh_actor_model *);
 unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *);
 int gh_actor_motion_seek_start(const gh_actor_motion_bindings *,uint32_t start_bits,

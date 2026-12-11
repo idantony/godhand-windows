@@ -610,19 +610,39 @@ static int registered_transform_recovery_row(const gh_actor_motion_bindings *b,
     registered_transform_row(b,0x1d70,motion,candidate);
 }
 
-/* 23C344 runs 2A84A8 before binding. 2705D8 may replace the selector
- * before the final root deltas and the marker-triggered cue are consumed. */
-int gh_actor_motion_bound_transform_recovery(const gh_actor_motion *m)
+static int bound_transform_call(const gh_actor_motion *m,uint32_t blend)
 {
  if(!m||!m->bound||!m->complete||!m->sequence_valid||!m->b.model||
     m->b.model->motion_owner!=m||m->motion.bytes!=m->b.resource||
-    m->motion.size!=m->b.resource_bytes||m->start_frame_bits||m->blend_frames!=10)return 0;
+    m->motion.size!=m->b.resource_bytes||m->start_frame_bits||m->blend_frames!=blend)return 0;
  const gh_actor_motion_invocation *call=&m->original_call;
  return call->complete&&call->release_previous&&call->model==m->b.model&&
     call->work==m->b.work&&call->resource==m->b.resource&&call->resource_bytes==m->b.resource_bytes&&
     call->motion_offset==m->motion.offset&&call->candidate_offset==m->sequence_offset&&
-    !call->start_frame_bits&&call->blend_frames==10&&call->flags==m->flags&&
+    !call->start_frame_bits&&call->blend_frames==blend&&call->flags==m->flags;
+}
+
+/* 23C344 runs 2A84A8 before binding. 2705D8 may replace the selector
+ * before the final root deltas and the marker-triggered cue are consumed. */
+int gh_actor_motion_bound_transform_recovery(const gh_actor_motion *m)
+{
+ return bound_transform_call(m,10)&&
     registered_transform_recovery_row(&m->b,m->motion.offset,m->sequence_offset)&&
+    m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
+}
+
+static int transform_front_row(const gh_actor_motion_bindings *b,size_t motion,
+ size_t candidate,int strong)
+{
+ if(strong)return registered_transform_row(b,0x1d08,motion,candidate);
+ return registered_transform_row(b,0x1cf8,motion,candidate)||
+    registered_transform_row(b,0x1d00,motion,candidate);
+}
+
+int gh_actor_motion_bound_transform_front(const gh_actor_motion *m,int strong)
+{
+ return bound_transform_call(m,2)&&
+    transform_front_row(&m->b,m->motion.offset,m->sequence_offset,strong)&&
     m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
 }
 
@@ -633,6 +653,9 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))
   return 1;
  const uint8_t *root=b->model->root.bytes;
+ if(flags==2&&!start&&blend==2&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
+    (rd(root+0x2f4)==1||rd(root+0x2f4)==0x101)&&
+    transform_front_row(b,motion,candidate,root[0x2f5]==1))return 1;
  if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&
     rd(root+0x2f4)==0x6b00&&root[0x17c3]&&registered_transform_recovery_row(b,motion,candidate))
   return 1;
