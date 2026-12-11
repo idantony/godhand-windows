@@ -1902,10 +1902,11 @@ static gh_actor_motion_status prop_hit(gh_enemy202_hit_call *call,
 enum { EM0A_COUNTER_START=15, EM0A_COUNTER_SOUND=42, EM0A_COUNTER_FINISH };
 
 static gh_actor_motion_status em0a_counter_00274238(gh_enemy202_hit_call *call,
-    gh_enemy_actor *enemy,uint8_t *p,unsigned rank,uint32_t *frontier)
+    gh_enemy_actor *enemy,uint8_t *p,const gh_title_player_view *player,unsigned effect,
+    unsigned rank,uint32_t *frontier)
 {
     if((!r103_arena_em0a(enemy,p)&&!r103_boss_player_strike_target(enemy,p)&&
-        !(rank<=2&&registered_em0a_recover_take(enemy,p)))||!rank||rank>5)
+        !(rank<=2&&registered_em0a_recover_take(enemy,p,player,effect)))||!rank||rank>5)
         return stop(frontier,0x274238);
     gh_actor_motion *motion=&enemy->motion.motion;
     gh_game_mt *random=&enemy->entry.b.init->random;
@@ -3090,7 +3091,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if (call->phase == 14) return stop(frontier,0x26ecd0);
     if (call->phase == 6) return stop(frontier,0x20d2a0);
     if(call->phase==EM0A_COUNTER_START||call->phase==EM0A_COUNTER_SOUND||
-       call->phase==EM0A_COUNTER_FINISH)return em0a_counter_00274238(call,enemy,p,rank,frontier);
+       call->phase==EM0A_COUNTER_FINISH)return em0a_counter_00274238(call,enemy,p,player,effect,rank,frontier);
     if (call->phase == WEST_COUNTER_SOUND || call->phase == WEST_COUNTER_RESET)
         return finish_west_counter(call,enemy,frontier);
     if(call->phase==DEFAULT_COUNTER_CALLEE)
@@ -3477,7 +3478,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         goto counter_cue;
                     }
                     call->phase=EM0A_COUNTER_START;
-                    return em0a_counter_00274238(call,enemy,p,rank,frontier);
+                    return em0a_counter_00274238(call,enemy,p,player,effect,rank,frontier);
                 }
                 restore_counter_hp(p);
                 p[0x2f4]=0;p[0x2f5]=0x6f;p[0x2f6]=p[0x2f7]=0;
@@ -3686,7 +3687,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         body->state->random=random_state;
                         restore_counter_hp(p);
                         call->phase=EM0A_COUNTER_START;
-                        return em0a_counter_00274238(call,enemy,p,rank,frontier);
+                        return em0a_counter_00274238(call,enemy,p,player,effect,rank,frontier);
                     }
                     /* The disc's 447130 entry for dependency 20A selects the
                      * same default timer at 27428C. The existing Take binding
