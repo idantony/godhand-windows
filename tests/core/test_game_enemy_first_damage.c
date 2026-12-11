@@ -2665,7 +2665,8 @@ static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_pla
 {
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
  gh_hitarea_object *body=&enemy->hitareas.units[0];gh_game_init_state *init=enemy->entry.b.init;
- CHECK(gh_enemy_em0a_triangle_take(enemy,e));
+ const unsigned packet_effect=death_half(body->bytes+0x46);
+ CHECK(packet_effect==7||gh_enemy_em0a_triangle_take(enemy,e));
  fprintf(stderr,"RECOVER_RESOURCE span%zu extent%zu motion%zu\n",enemy->entry.resource.size,enemy->entry.resource.file_extent,enemy->motion.motion.b.resource_bytes);
  uint8_t *saved=malloc(enemy->entry.object.view.size),*saved_player=malloc(player->view.size);
  CHECK(saved&&saved_player);memcpy(saved,e,enemy->entry.object.view.size);memcpy(saved_player,p,player->view.size);
@@ -2724,9 +2725,9 @@ static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_pla
   }
   unsigned rank=test==21?3:test>=26?2:1;
   const uint32_t timer_bits=word(e+0x173c);
-  gh_game_mt before=init->random;gh_enemy202_hit_call call={.phase=3,.effect=0x12};uint32_t pc;
+  gh_game_mt before=init->random;gh_enemy202_hit_call call={.phase=3,.effect=(uint8_t)packet_effect};uint32_t pc;
   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc);
-  if(test<3||test==24||test==25||test==27||test==28){
+  if(test<3||test==24||test==25||test==27||(test==28&&packet_effect==0x12)){
    fprintf(stderr,"RECOVER_CASE %u status%u pc%08X callphase%u reacted%u state%08X HP%u MT%u/%u owner%d\n",test,status,pc,call.phase,call.reacted,word(e+0x2f4),word(e+0x548)>>16,init->random.index,before.index,gh_enemy_em0a_triangle_take(enemy,e));
    CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(e+0x2f4)==0x6f00&&word(e+0x173c)==timer_bits&&(word(e+0x548)>>16)==40&&!cue.calls&&!memcmp(&before,&init->random,sizeof(before)));
    const gh_enemy202_hit_call completed=call;CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)&&!memcmp(&call,&completed,sizeof(call))&&!memcmp(&before,&init->random,sizeof(before)));
@@ -2738,7 +2739,7 @@ static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_pla
    CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)&&call.phase==5&&cue.calls==3&&word(e+0x17c4)==UINT32_MAX&&word(e+0x17c8)==0x56780000&&e[0x17bf]==draw%3&&!memcmp(&before,&init->random,sizeof(before)));
   }else{
    fprintf(stderr,"RECOVER_REJECT test%u status%u state%08X pc%08X phase%u MT%u/%u\n",test,status,word(e+0x2f4),pc,call.phase,init->random.index,before.index);
-   if(test<=14||test==29)CHECK(!memcmp(&before,&init->random,sizeof(before))&&(word(e+0x548)>>16)==28);
+   if(test<=14||test==29||(test==28&&packet_effect==7))CHECK(!memcmp(&before,&init->random,sizeof(before))&&(word(e+0x548)>>16)==28);
    CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&word(e+0x2f4)!=0x6f00&&!cue.calls);
   }
  }
@@ -2747,6 +2748,34 @@ static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_pla
  enemy->entry.b.boot_elf=boot;enemy->entry.b.boot_elf_bytes=boot_size;
  memcpy(enemy->entry.object.view.alias_f0,epos,12);memcpy(player->view.alias_f0,ppos,12);free(padded);free(saved);free(saved_player);
  puts("PASS registered EM0A recovery retained real Triangle: negative/zero timer0MT6F, positive2000skip timer and1+1MT cue pause/retry, padded-span extent boundary and owner/resource/source/context/rear/Heat/rank retained boundaries");return 0;
+}
+
+/* Publish the observed Square via the genuine registered body and collision ledger. */
+static int check_registered_em0a_square_recover(gh_enemy_actor *enemy,gh_game_title_player *player,
+ const uint8_t *elf,size_t elf_size,unsigned power,unsigned program)
+{
+ gh_game_init_state *init=enemy->entry.b.init;gh_hitarea_object *body=&enemy->hitareas.units[0];
+ uint8_t saved_body[0x64];memcpy(saved_body,body->bytes,sizeof(saved_body));
+ gh_title_player_view *saved_source=init->hitarea_native->last_hit_actors[body->index];
+ const uint32_t cooldown=word(enemy->entry.object.view.bytes+0x54c);memset(enemy->entry.object.view.bytes+0x54c,0,4);
+ const uint8_t *record,*center;gh_collision_pair_shape shape;uint32_t pc=0;
+ CHECK(!gh_hitarea_node_at(body,0,&record,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
+ float matrix[16];memcpy(matrix,enemy->b.shapes.math->identity,64);memcpy(matrix+12,center,12);
+ gh_hitarea_object give={0};int present,index;const uint32_t zero[3]={0};
+ CHECK(!gh_hitarea_object_create_001fe0e8(init,&player->view,0,&give,&present,&pc)&&present&&
+  !gh_hitarea_object_set_excluded_actor(&give,&player->view)&&
+  !gh_hitarea_add_sphere_001fdaf0(&give,&enemy->b.shapes,(const uint8_t*)matrix,zero,0x3f000000,&index,&pc));
+ memcpy(give.bytes+0x40,&(uint32_t){0},4);memcpy(give.bytes+0x44,&(uint32_t){0x00070000u|program},4);memcpy(give.bytes+0x4c,&power,4);
+ uint32_t pause[2];CHECK(!gh_hitarea_pause_words_from_elf(elf,elf_size,pause));gh_hitarea_frame ledger={0};
+ const gh_hitarea_frame_bindings lb={enemy->b.actors,elf,elf_size,&player->view,pause};
+ CHECK(!gh_collision_pairs_step_002b9d58(enemy->b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+  !gh_hitarea_frame_resume_bound_001fdfd8(init,enemy->entry.b.work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc));
+ CHECK(death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==power&&death_half(body->bytes+0x44)==program);
+ CHECK(!check_registered_em0a_recover(enemy,player,elf,elf_size));
+ CHECK(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&give,&pc));
+ memcpy(body->bytes,saved_body,sizeof(saved_body));init->hitarea_native->last_hit_actors[body->index]=saved_source;
+ memcpy(enemy->entry.object.view.bytes+0x54c,&cooldown,4);
+ puts("PASS registered EM0A recovery real Square7/3 ledger: full recovery refusal/retry matrix");return 0;
 }
 
 /* Real skill29 Triangle producer and production collision ledger, with the
@@ -3066,6 +3095,9 @@ static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *ene
     if(mode==20){
         CHECK(gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
         CHECK(!check_registered_em0a_recover(enemy,player,elf,elf_size));
+        CHECK(!check_registered_em0a_square_recover(enemy,player,elf,elf_size,3,100));
+        CHECK(!check_registered_em0a_square_recover(enemy,player,elf,elf_size,4,100));
+        CHECK(!check_registered_em0a_square_recover(enemy,player,elf,elf_size,6,10));
         CHECK(word(p+0x5e8)==29&&word(body->bytes+0x40)==0&&
           (word(body->bytes+0x44)&0xffffu)==10&&word(body->bytes+0x60)==3);
         memcpy(e+0x2f4,&(uint32_t){0x00011500},4);memcpy(e+0x3ac,&(uint16_t){0x8800},2);

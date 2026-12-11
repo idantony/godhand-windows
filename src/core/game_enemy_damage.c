@@ -642,7 +642,11 @@ static int released_formation_triangle_take(const gh_enemy_actor *enemy,const ui
 static int registered_em0a_recover_take(const gh_enemy_actor *enemy,const uint8_t *p)
 {
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
-    return gh_enemy_em0a_triangle_take(enemy,p)&&enemy->motion.motion.b.model==model&&
+    const gh_title_player_view *source=NULL;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    const int square=!gh_hitarea_object_last_hit_actor(body,&source)&&
+        half(body->bytes+0x46)==7&&registered_md2_combo_contact(enemy,body,source);
+    return (gh_enemy_em0a_triangle_take(enemy,p)||square)&&enemy->motion.motion.b.model==model&&
         enemy->motion.motion.b.resource==enemy->entry.resource.bytes&&
         enemy->motion.motion.b.resource_bytes==enemy->entry.resource.file_extent&&
         enemy->entry.resource.file_extent_known&&
@@ -3436,7 +3440,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * 20CAC8 selector0 returns false without the earlier draw. */
         const int boss_recover=boss_strike&&p[0x2f7]<=1&&!p[0x17bc];
         const int em0a_recover=(arena_em0a||registered_em0a_recover_take(enemy,p))&&
-            effect==0x12&&p[0x2f7]==1;
+            (effect==0x12||(effect==7&&registered_em0a_recover_take(enemy,p)))&&p[0x2f7]==1;
         const int side_recover=r101_side_arena_punch(enemy,p,effect)&&p[0x2f7]==1&&p[0x17bc]==1;
         const int recover=(boss_recover||em0a_recover||side_recover)&&half(p+0x2f4)==0x6900&&
             p[0x2f6]==1&&(behavior&0x2000u)&&!(behavior&0x804020u)&&
@@ -3460,7 +3464,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                     return GH_ACTOR_MOTION_OK;
                 }
                 if(timer>0){
-                    /* 20CAC8 draws for selector1, then rejects effect12. */
+                    /* 20CAC8 draws for selector1, then rejects Give07/12. */
                     uint32_t draw;
                     if(p[0x17bc]==1&&gh_game_mt_next_0030f348(&body->state->random,&draw))
                         return stop(frontier,0x31cfe0);
