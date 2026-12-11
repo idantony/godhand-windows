@@ -1360,7 +1360,9 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
                 actor->entry->object.view.bytes==p&&actor->entry->request.object_kind==0x202&&
                 !actor->entry->request.dependency_flags&&!word(p+0x16c4)&&
                 gh_enemy_entry_model_is_default_counter(&actor->entry->initialize.model.model);
-            if(!arena&&!side&&!registered_r102_em03&&!registered_r102_area11_stun_owner(s,p)&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
+            const int md2=actor->motion&&actor->motion->b.model==&actor->entry->initialize.model.model&&
+                gh_actor_motion_registered_em0a_resource(&actor->motion->b);
+            if(!md2&&!arena&&!side&&!registered_r102_em03&&!registered_r102_area11_stun_owner(s,p)&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
                 return stop(s,timer>0?0x306900:0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
             gh_effect_create_bindings bindings=s->impact_bindings;
             bindings.model=&actor->entry->initialize.model.model;
@@ -1370,7 +1372,8 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const gh_title_player_view *view=&actor->entry->object.view;
             if(timer>0){
                 if(!pending->active||pending->complete){
-                    if((arena?gh_effect_create_em0a_stun_part4_00306900(pending,view):
+                    if((md2?gh_effect_create_registered_em0a_stun_part4_00306900(pending,view,bindings.model):
+                       arena?gh_effect_create_em0a_stun_part4_00306900(pending,view):
                        gh_effect_create_em00_stun_part4_00306900(pending,view)))
                         return stop(s,0x306900,GH_ACTOR_MOTION_ARGUMENT);
                     put(p+0x16d0,flags|0x80u);

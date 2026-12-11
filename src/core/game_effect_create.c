@@ -171,6 +171,20 @@ gh_effect_status gh_effect_create_em0a_stun_part4_00306900(gh_effect_create_call
  return create_stun_part4(c,actor,3);
 }
 
+static int registered_md2_stun_owner(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ return gh_enemy_entry_model_has_registered_resource(model)&&registered_em0a_owner(model,actor);
+}
+
+gh_effect_status gh_effect_create_registered_em0a_stun_part4_00306900(gh_effect_create_call *c,
+ const gh_title_player_view *actor,const gh_actor_model *model)
+{
+ if(!registered_md2_stun_owner(model,actor))return GH_EFFECT_UNSUPPORTED;
+ gh_effect_status status=create_stun_part4(c,actor,3);
+ if(!status)c->configuration_model=model;
+ return status;
+}
+
 int gh_effect_player_stun_row(gh_effect_view record)
 {
  if(!record.bytes||record.size!=0x2f0)return 0;
@@ -1592,7 +1606,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
       row[0x128]||row[0x133]!=0x1a||row[0x136]))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
- if(c->configuration_model&&!registered_short_counter_effect(c->configuration_model,c->request.actor,c->request.index)){
+ if(c->configuration_model&&!c->configuration_part4_stun&&!registered_short_counter_effect(c->configuration_model,c->request.actor,c->request.index)){
   const int charge=gh_effect_registered_em0a_charge_owner(c->configuration_model,c->request.actor)&&
       (c->request.index==0x1a||c->request.index==0x1b||c->request.index==0x1c||c->request.index==0x23);
   const int slide=r100_slide_owner(c->configuration_model,c->request.actor,c->request.index);
@@ -2346,6 +2360,10 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
     (b->storage.effects&&b->storage.effects->native_shutdown))
   return fail(c,0x306528,GH_EFFECT_ARGUMENT);
  c->frontier=0;if(c->complete)return GH_EFFECT_OK;
+ if(c->configuration_part4_stun&&c->configuration_model&&
+    (b->model!=c->configuration_model||b->work!=c->configuration_model->work||
+     !registered_md2_stun_owner(b->model,c->request.actor)))
+  return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
  if(c->request.actor&&(!c->request.actor->bytes||c->request.actor->size<0x2b5))return GH_EFFECT_ARGUMENT;gh_effect_status e=storage(c,b);if(e)return e;
  if(c->stage&&actor_ambient_request(&c->request)&&!actor_ambient_request_bound(c,b))
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
@@ -2355,7 +2373,8 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
      !registered_short_counter_effect(b->model,c->request.actor,c->request.index)&&
      !r100_slide_owner(b->model,c->request.actor,c->request.index)&&
      !gh_effect_registered_em0a_sweep_owner(b->model,c->request.actor,c->request.index)&&
-     !gh_effect_registered_em0a_charge_owner(b->model,c->request.actor))))
+     !gh_effect_registered_em0a_charge_owner(b->model,c->request.actor)&&
+     !(c->configuration_part4_stun&&registered_md2_stun_owner(b->model,c->request.actor)))))
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
  if(!c->stage){e=select_est(c,b);if(e||c->complete)return e;}
  while(c->row<c->count){const uint8_t*r=c->est.bytes+16+(size_t)c->row*0x2f0;if(c->stage==1){if(r[0x136]!=c->configuration_nested_group){c->row++;continue;}if(c->configuration_2fa158){e=resolve_event_actor(c,b,r);if(e)return e;}const gh_title_player_view *actor=c->configuration_2fa158?c->event_row_actor:c->request.actor;if(!actor&&(int8_t)r[0xbe]!=-1&&(int8_t)r[0xbe]!=-4){c->original_return=0;c->complete=1;return GH_EFFECT_OK;}e=allocate(c,b,r);if(e||c->complete)return e;}
@@ -2509,7 +2528,8 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
     ((view->model->work->room==0x101&&(r101_side_em00_effect_actor(actor)||r101_wave4_em27_actor(actor)))||
      (view->model->work->room==0x102&&(r102_gate_guard_effect_actor(actor)||
       r102_em03_stun_model_owner(view->model,actor)))||
-     (view->model->work->room==0x103&&r103_em0a_effect_actor(actor)))&&view->model->root.bytes==actor->bytes&&view->model->part_count>4&&
+     (view->model->work->room==0x103&&r103_em0a_effect_actor(actor))||
+     registered_md2_stun_owner(view->model,actor))&&view->model->root.bytes==actor->bytes&&view->model->part_count>4&&
     view->part==view->model->parts+4&&payload&&view->payload_size==0x260&&
     w(payload+0x18c)==0x00040000u&&w(payload+0x110)==3&&payload[0x1ec]==4)
   return gh_effect_player_stun_row(view->record);

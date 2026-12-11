@@ -3030,6 +3030,7 @@ static int check_registered_default_triangle_owner(gh_enemy_actor *enemy,gh_game
  free(saved);free(saved_player);return 0;
 }
 
+#include "registered_md2_stun_effect_fixture.inc"
 static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *enemy,
     gh_game_title_player *player, gh_actor_model *model, const uint8_t *pl, size_t pl_size,
     const uint8_t *elf, size_t elf_size, gh_game_player_init_tail *tail, camera_target_fixture *resolver,
@@ -3096,6 +3097,7 @@ static int triangle_ledger(const gh_enemy_actor_bindings *b, gh_enemy_actor *ene
           body->bytes[0x46]==0x12&&word(body->bytes+0x4c)==12);
     if(mode==2||mode==3)CHECK(!check_registered_default_triangle_owner(enemy,player,elf,elf_size));
     if(mode==20){
+        CHECK(!check_registered_md2_stun_effect(enemy,player,disc,room_bundle,elf,elf_size));
         CHECK(gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
         CHECK(!check_registered_em0a_recover(enemy,player,elf,elf_size));
         CHECK(!check_registered_em0a_square_recover(enemy,player,elf,elf_size,3,100));
