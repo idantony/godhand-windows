@@ -2681,13 +2681,13 @@ static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_pla
  gh_actor_model *model=&enemy->entry.initialize.model.model;
  gh_actor_model *identity=model->native_identity;const uint8_t published=enemy->entry.published;
  float epos[3],ppos[3];memcpy(epos,enemy->entry.object.view.alias_f0,12);memcpy(ppos,player->view.alias_f0,12);
- for(unsigned test=0;test<30;++test){
+ for(unsigned variant=packet_effect==7?0u:1u;variant<2;++variant)for(unsigned test=0;test<31;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);memcpy(body->bytes,saved_body,sizeof(saved_body));
   memcpy(init->heat,saved_heat,sizeof(saved_heat));init->heat[0x10]=0;gh_game_mt_seed_0030f2b0(&init->random,123);
   enemy->motion.motion.b=bindings;enemy->entry.resource=resource;enemy->entry.initialize.model.resource=initializer_resource;model->native_identity=identity;enemy->entry.published=published;
   memcpy(enemy->entry.object.view.alias_f0,(float[]){0,0,0},12);memcpy(player->view.alias_f0,(float[]){0,0,1},12);
   memcpy(e+0x104,&(float){0},4);memcpy(e+0x760,&(float){0.5f},4);memset(p+0x5fc,0,4);
-  memcpy(e+0x2f4,&(uint32_t){0x01016900},4);memcpy(e+0x54a,&(uint16_t){28},2);memcpy(e+0x548,&(uint16_t){74},2);
+  memcpy(e+0x2f4,&(uint32_t){0x00016900u|(variant<<24)},4);memcpy(e+0x54a,&(uint16_t){28},2);memcpy(e+0x548,&(uint16_t){74},2);
   memcpy(e+0x17ac,&(uint32_t){40},4);memcpy(e+0x17b4,&(uint32_t){12},4);
   memcpy(e+0x16d0,&(uint32_t){0x04202402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);memset(e+0x3ac,0,2);
   e[0x17bd]=1;e[0x17bc]=1;e[0x17b9]=e[0x17ba]=e[0x17bb]=1;
@@ -2706,7 +2706,7 @@ static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_pla
   if(test==12)memcpy(body->bytes+0x40,&(uint32_t){1},4);
   if(test==13)memcpy(body->bytes+0x60,&(uint32_t){1},4);
   if(test==14)memcpy(p+0x214,&(uint32_t){0},4);
-  if(test==15)e[0x2f7]=0;
+  if(test==15)e[0x2f7]=(uint8_t)!variant;
   if(test==16)e[0x2f6]=2;
   if(test==17)memcpy(e+0x760,&(float){2},4);
   if(test==18)memcpy(player->view.alias_f0,(float[]){0,0,-1},12);
@@ -2718,17 +2718,18 @@ static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_pla
   if(test==25)memcpy(player->view.alias_f0,(float[]){-1,0,0},12);
   /* Same complete authored file, now borrowed inside a legitimately larger
    * allocated host span. This catches size-vs-file_extent confusion. */
-  if(test>=28){
+  if(test==28||test==29){
    enemy->entry.resource.bytes=padded;enemy->entry.resource.size=resource.size+16;
    enemy->entry.initialize.model.resource=padded;enemy->motion.motion.b.resource=padded;
    enemy->motion.motion.b.resource_bytes=test==28?resource.file_extent:resource.size+16;
   }
+  if(test==30)e[0x2f7]=2;
   unsigned rank=test==21?3:test>=26?2:1;
   const uint32_t timer_bits=word(e+0x173c);
   gh_game_mt before=init->random;gh_enemy202_hit_call call={.phase=3,.effect=(uint8_t)packet_effect};uint32_t pc;
   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc);
-  if(test<3||test==24||test==25||test==27||(test==28&&packet_effect==0x12)){
-   fprintf(stderr,"RECOVER_CASE %u status%u pc%08X callphase%u reacted%u state%08X HP%u MT%u/%u owner%d\n",test,status,pc,call.phase,call.reacted,word(e+0x2f4),word(e+0x548)>>16,init->random.index,before.index,gh_enemy_em0a_triangle_take(enemy,e));
+  if(test<3||test==24||test==25||test==27||(test==28&&packet_effect==0x12)||(test==15&&packet_effect==7)){
+   fprintf(stderr,"RECOVER_CASE %u variant%u status%u pc%08X callphase%u reacted%u state%08X HP%u MT%u/%u owner%d\n",test,variant,status,pc,call.phase,call.reacted,word(e+0x2f4),word(e+0x548)>>16,init->random.index,before.index,gh_enemy_em0a_triangle_take(enemy,e));
    CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(e+0x2f4)==0x6f00&&word(e+0x173c)==timer_bits&&(word(e+0x548)>>16)==40&&!cue.calls&&!memcmp(&before,&init->random,sizeof(before)));
    const gh_enemy202_hit_call completed=call;CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)&&!memcmp(&call,&completed,sizeof(call))&&!memcmp(&before,&init->random,sizeof(before)));
   }else if(test==3||test==26){
@@ -2738,11 +2739,12 @@ static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_pla
    cue.blocked=0;CHECK(!gh_game_mt_next_0030f348(&before,&draw));
    CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)&&call.phase==5&&cue.calls==3&&word(e+0x17c4)==UINT32_MAX&&word(e+0x17c8)==0x56780000&&e[0x17bf]==draw%3&&!memcmp(&before,&init->random,sizeof(before)));
   }else{
-   fprintf(stderr,"RECOVER_REJECT test%u status%u state%08X pc%08X phase%u MT%u/%u\n",test,status,word(e+0x2f4),pc,call.phase,init->random.index,before.index);
-   if(test<=14||test==29||(test==28&&packet_effect==7))CHECK(!memcmp(&before,&init->random,sizeof(before))&&(word(e+0x548)>>16)==28);
+   fprintf(stderr,"RECOVER_REJECT test%u variant%u status%u state%08X pc%08X phase%u MT%u/%u\n",test,variant,status,word(e+0x2f4),pc,call.phase,init->random.index,before.index);
+   if(test<=14||test==29||test==30||(test==28&&packet_effect==7))CHECK(!memcmp(&before,&init->random,sizeof(before))&&(word(e+0x548)>>16)==28);
    CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&word(e+0x2f4)!=0x6f00&&!cue.calls);
   }
  }
+ if(packet_effect==7)printf("PASS MD2 recovery Give07/%u/%u variants0/1: all original30 vectors retained plus variant2 refusal; timer<=0 unchanged fullMT/6F, positive timer preserved/one probe MT then cue pause0MT/one finish MT\n",word(saved_body+0x4c),death_half(saved_body+0x44));
  enemy->motion.motion.b=bindings;enemy->entry.resource=resource;enemy->entry.initialize.model.resource=initializer_resource;model->native_identity=identity;enemy->entry.published=published;
  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);memcpy(body->bytes,saved_body,sizeof(saved_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));init->random=random;
  enemy->entry.b.boot_elf=boot;enemy->entry.b.boot_elf_bytes=boot_size;
