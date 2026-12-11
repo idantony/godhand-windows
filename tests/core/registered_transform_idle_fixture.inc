@@ -1,7 +1,16 @@
 /* Own220 ordinary AI input, genuine factory resource and idle C1. */
+typedef struct {const gh_enemy_entry *entry;const gh_motion_sound_request *pending;} transform_idle_sound_probe;
+static gh_actor_motion_status transform_idle_sample_sound(void *context,const gh_motion_sound_request *cue,
+ uint32_t *handle,uint32_t *pc)
+{
+ transform_idle_sound_probe *p=context;gh_sequence_sound_proof proof;
+ TM_CHECK(cue->model==&p->entry->initialize.model.model&&gh_actor_motion_sequence_sound_proof(cue,&proof));
+ if(!p->pending){p->pending=cue;*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+ TM_CHECK(p->pending==cue);p->pending=NULL;*handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+}
 static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,const gh_enemy_actor_bindings *b)
 {
- if(e->request.flags)return;
+ /* Both constructor configurations retain their own issued MD0/texture. */
  uint8_t *a=e->object.view.bytes;const gh_actor_motion_bindings binding=motion->b;
  gh_actor_motion_call call={0};TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call,motion,&binding,
   word(e->resource.bytes+0x1bc0),word(e->resource.bytes+0x1bc4),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&call));
@@ -33,11 +42,54 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
  const unsigned ranks[]={0,1,2,3,6,100},scores[]={0,1000,3000,5000},categories[]={1,2,3,5};
  const float ranges[]={0,1,4,9,25,64,100,145};unsigned vectors=0;
  const gh_actor_motion bound=*motion;const gh_object_view resource=e->resource;
- for(unsigned row=0;row<2;++row){
-  if(row){gh_actor_motion_call turn={0};TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&turn,motion,&motion->b,
-    word(e->resource.bytes+0x1bc8),word(e->resource.bytes+0x1bcc),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&turn));}
+ for(unsigned row=0;row<2;++row)for(unsigned mirror=0;mirror<2;++mirror){
+  memcpy(a,base,sizeof(base));tf_put(a+0x2f4,row?0x00020000:0);a[0x17c3]=(uint8_t)mirror;
+  gh_actor_motion_call idle={0};TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&idle,motion,&motion->b,
+    word(e->resource.bytes+0x1bc0+row*8),word(e->resource.bytes+0x1bc4+row*8),0,10,(uint16_t)(mirror*2),1)&&
+    !gh_actor_motion_call_step_002a8578(&idle)&&idle.complete&&idle.release_previous&&
+    motion->flags==mirror*2&&motion->original_call.flags==mirror*2);
+  if(mirror){
+   for(unsigned bad=0;bad<12;++bad){
+    gh_actor_motion_bindings next=motion->b;gh_actor_motion_call denied={0};
+    const uint32_t state=row?0x00020000:0;tf_put(a+0x2f4,state);a[0x17c3]=1;
+    if(bad==0)e->resource.source.generation++;if(bad==1)next.borrowed_resource_handle=1;
+    if(bad==2)next.resource_bytes--;if(bad==3)a[0x2f6]=1;if(bad==4)a[0x2f7]=1;
+    if(bad==5)a[0x17c3]=0;
+    TM_CHECK(gh_actor_motion_call_open_parameters_002a8578(&denied,motion,&next,
+      word(resource.bytes+0x1bc0+row*8)+(bad==6),word(resource.bytes+0x1bc4+row*8)+(bad==7),
+      bad==8?0x3f800000:0,bad==9?2:10,bad==10?0x42:bad==11?4:2,1)==GH_ACTOR_MOTION_UNSUPPORTED&&
+      denied.frontier==0x157568&&!denied.active);
+    e->resource=resource;
+   }
+  }
+  /* Actual211C08 opens both C1 calls, then pauses before sample on a bad
+   * rate. Resume that same call through its genuine sampler/root consumers;
+   * this component deliberately retains the absent-body1FD610 boundary. */
+  memcpy(a,base,sizeof(base));tf_put(a+0x2f4,row?0x00020000:0);a[0x17c3]=(uint8_t)mirror;
+  memcpy(player.alias_f0,e->object.view.alias_f0,16);float xyz[3];memcpy(xyz,player.alias_f0,12);xyz[0]+=2;xyz[2]+=2;
+  memcpy(player.alias_f0,xyz,12);manager[0x53c]=1;
+  const gh_actor_motion_bindings prior_bindings=motion->b;
+  transform_idle_sound_probe cue={.entry=e};motion->b.sound=transform_idle_sample_sound;motion->b.sound_context=&cue;
+  gh_enemy_actor_bindings sample_b=*b;float sample_rate;const uint32_t nan=0x7fc00000;memcpy(&sample_rate,&nan,4);sample_b.canonical_rate=&sample_rate;
+  gh_enemy_move_actor sample_runtime=runtime;sample_runtime.bindings=&sample_b;
+  const gh_game_mt initial=e->b.init->random;
+  gh_enemy202_move sample={.stage=10,.pending_ai_pc=0x211c08,.player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+  TM_CHECK(gh_enemy_devil_move_00208be0(&sample,&sample_runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+    sample.frontier==0x157c18&&sample.substate67_motion.complete&&sample.substate67_motion.release_previous&&
+    motion->flags==mirror*2&&motion->original_call.flags==mirror*2&&!word(a+0x430)&&
+    !memcmp(&initial,&e->b.init->random,sizeof(initial)));
+  sample_rate=*b->canonical_rate;
+  gh_actor_motion_status sampled=gh_enemy_devil_move_00208be0(&sample,&sample_runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+  if(sampled==GH_ACTOR_MOTION_CALLEE&&sample.frontier==0x2cba48)
+   sampled=gh_enemy_devil_move_00208be0(&sample,&sample_runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+  TM_CHECK(sampled&&sample.frontier==0x1fd610&&word(a+0x430)==0x3f800000&&
+    !cue.pending&&!motion->step_stage&&!motion->sequence_stage&&!memcmp(&initial,&e->b.init->random,sizeof(initial)));
+  const uint32_t sampled_time=word(a+0x430);
+  TM_CHECK(gh_enemy_devil_move_00208be0(&sample,&sample_runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+    sample.frontier==0x1fd610&&word(a+0x430)==sampled_time&&!memcmp(&initial,&e->b.init->random,sizeof(initial)));
+  motion->b=prior_bindings;manager[0x53c]=0;
   for(unsigned rr=0;rr<6;++rr)for(unsigned hh=0;hh<4;++hh)for(unsigned dd=0;dd<8;++dd)for(unsigned facing=0;facing<2;++facing){
-   memcpy(a,base,sizeof(base));memcpy(manager,saved_manager,sizeof(saved_manager));manager[0x53b]=manager[0x53c]=manager[0x53d]=manager[0x5a5]=manager[0x5b5]=0;tf_put(manager+0x530,0);tf_put(manager+0x514,0);tf_put(manager+0x510,0);
+   memcpy(a,base,sizeof(base));a[0x17c3]=(uint8_t)mirror;memcpy(manager,saved_manager,sizeof(saved_manager));manager[0x53b]=manager[0x53c]=manager[0x53d]=manager[0x5a5]=manager[0x5b5]=0;tf_put(manager+0x530,0);tf_put(manager+0x514,0);tf_put(manager+0x510,0);
    const unsigned rank=ranks[rr],category=categories[hh];const float distance=ranges[dd];
    level[0x1c]=(uint8_t)scores[hh];level[0x1d]=(uint8_t)(scores[hh]>>8);
    tf_put(a+0x2f4,0x00010000);tf_put(a+0x16d8,rank);memcpy(a+0x618,&distance,4);tf_put(a+0x768,facing?0x3f860a92:0);tf_put(a+0x5f4,0);
@@ -58,6 +110,9 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
    uint8_t paused[GH_EM202_BYTES];memcpy(paused,a,sizeof(paused));TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&!memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));++vectors;
   }
  }
+ /* Restore the already authenticated unmirrored component binding for the
+  * existing chooser vectors below; no pending consumer is overwritten. */
+ *motion=bound;
  /* Explicit post-ray continuation: the real jump helper still needs its
   * AT service. A pause at55 must not re-enter choice/clock or the ray. */
  memcpy(a,base,sizeof(base));tf_put(a+0x2f4,0x00010000);tf_put(a+0x16a0,0);tf_put(a+0x16a8,0x41200000);tf_put(a+0x17d0,word((uint8_t*)e->b.work+0x210));
@@ -223,6 +278,6 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
    move.frontier==0x23b968&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
  }
  puts("PASS own220 6B both original rows and mirrors, real first sample, single MT, stale source and body retry");
- printf("PASS own220 idle %u radius/retreat/frontness/rank/level vectors, two real idle/turn C1 rows, signed clock/attack MT, paused-tail no redraw, ten source/C1/owner refusals; bounded body only\n",vectors);
+ printf("PASS own220 idle flags%08X %u radius/retreat/frontness/rank/level/mirror vectors, both idle/turn C1 rows and real first samples, signed clock/attack MT, rate/body retries, 24 mirror-param and ten source/C1/owner refusals; bounded body only\n",e->request.flags,vectors);
  memcpy(a,before,sizeof(before));memcpy(manager,saved_manager,sizeof(saved_manager));e->b.init->random=random;e->b.work->room=room;e->b.save=save;tf_put((uint8_t*)e->b.work+0x5e4,flags);
 }

@@ -4608,7 +4608,8 @@ static int registered_devil_idle_motion(const gh_enemy202_move *s)
     m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||!call->complete||!call->release_previous||
     call->model!=m->b.model||call->work!=e->b.work||call->resource!=r->bytes||call->resource_bytes!=r->file_extent||
     call->motion_offset!=m->motion.offset||call->candidate_offset!=m->sequence_offset||
-    call->start_frame_bits||m->start_frame_bits||call->blend_frames!=10||m->blend_frames!=10||call->flags||m->flags)return 0;
+    call->start_frame_bits||m->start_frame_bits||call->blend_frames!=10||m->blend_frames!=10||
+    call->flags!=(m->b.model->root.bytes[0x17c3]?2u:0u)||m->flags!=call->flags)return 0;
  for(size_t row=0x1bc0;row<=0x1bc8;row+=8)
   if(call->motion_offset==word(r->bytes+row)&&call->candidate_offset==word(r->bytes+row+4))return 1;
  return 0;
@@ -4904,6 +4905,13 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
     const gh_boot_work *room_work=actor_state->entry->b.work;
     if(dependency==0x220&&actor_state->entry->transform_owner&&!registered_devil_resource(s))
         return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
+    /* Continuing idle/turn frames must retain the genuine C1 invocation,
+     * including the side originally supplied by276468. A pending Bind owns
+     * its old clip until the real release/begin operation completes. */
+    if(dependency==0x220&&actor_state->entry->transform_owner&&
+       (p[0x2f6]==1||p[0x2f6]==3)&&
+       (!s->substate67_motion.active||s->substate67_motion.complete)&&
+       !registered_devil_idle_motion(s))return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r102_em00=room_work->room==0x102&&dependency==0x200;
     const int r104_boss=gh_enemy203_is_r104_entry(&actor_state->entry->request,room_work->room);
     const int player_alive=(int16_t)half(s->player->bytes+0x54a)>0;

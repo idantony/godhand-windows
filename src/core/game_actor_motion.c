@@ -653,6 +653,11 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))
   return 1;
  const uint8_t *root=b->model->root.bytes;
+ /* Original211F1C/212550 pass276468's current mirror, start0/mix10.
+  * Only the issued own220 MD0 and the exact idle/turn row are admitted. */
+ if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
+    (rd(root+0x2f4)==0||rd(root+0x2f4)==0x00020000u)&&
+    registered_transform_row(b,root[0x2f6]?0x1bc8:0x1bc0,motion,candidate))return 1;
  if(flags==2&&!start&&blend==2&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
     (rd(root+0x2f4)==1||rd(root+0x2f4)==0x101)&&
     transform_front_row(b,motion,candidate,root[0x2f5]==1))return 1;
