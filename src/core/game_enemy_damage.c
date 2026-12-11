@@ -787,8 +787,8 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
     return take_player_power_0028fb88(view->bytes,player,body->state,power,0,frontier);
 }
 
-static gh_actor_motion_status take_player_power_0028fb88(uint8_t *actor,const gh_title_player_view *player,
-    const gh_game_init_state *init,int32_t power,int ignore_heat,uint32_t *frontier)
+static gh_actor_motion_status prospective_player_power_0028fb88(const uint8_t *actor,const gh_title_player_view *player,
+    const gh_game_init_state *init,int32_t power,int ignore_heat,int32_t *result,uint32_t *frontier)
 {
     const uint32_t kind = word(actor + 0x564);
     if (kind == 0x21f || kind == 0x23b) return stop(frontier, 0x28fd38);
@@ -812,6 +812,16 @@ static gh_actor_motion_status take_player_power_0028fb88(uint8_t *actor,const gh
         return stop(frontier, 0x28fd14);
     int32_t damage = (int32_t)rounded;
     if (damage > 32000) damage = 32000;
+    *result = damage;
+    return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status take_player_power_0028fb88(uint8_t *actor,const gh_title_player_view *player,
+    const gh_game_init_state *init,int32_t power,int ignore_heat,uint32_t *frontier)
+{
+    int32_t damage;
+    gh_actor_motion_status status=prospective_player_power_0028fb88(actor,player,init,power,ignore_heat,&damage,frontier);
+    if(status)return status;
     uint16_t hp = (uint16_t)((uint32_t)half(actor + 0x54a) - (uint32_t)damage);
     if (!hp || hp >= 0x8000) hp = 0;
     memcpy(actor + 0x54a, &hp, sizeof(hp));
@@ -2460,17 +2470,27 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
             return stop(frontier,0x20a178);
         if(cooldown>0)return GH_ACTOR_MOTION_OK;
         uint16_t flags=half(p+0x3ac);if(half(p+0x17ca))flags&=(uint16_t)~0x100u;
+        if(word(p+0x16d0)&0x40000u)flags|=0x100u;
         /* Ordinary punches take D398/CD00/D140's SEQ100 early returns.
          * Forced counters and unamplified punches require separate paths. */
         if(!entry->b.init->heat[0x10]&&(!(flags&0x100u)||(word(p+0x16d4)&0x40000u)))
             return stop(frontier,0x20bce8);
         /* Standing nonlethal Take only; retain the original airborne, armor,
          * special-status and forced-counter boundaries before damage. */
-        if((int16_t)half(p+0x54a)<=24||drain>0||block>0||armor>0||
+        if(drain>0||block>0||armor>0||
            (flags&0x2cu)||(word(p+0x16d0)&0x80e020u)||
            (word(p+0x16d4)&0x04080040u)||
            (p[0x2f4]&&word(p+0x2f4)!=0x00010001u))return stop(frontier,0x20a394);
-        if(word(p+0x16d0)&0x40000u){flags|=0x100u;put(p+0x16d4,word(p+0x16d4)|0x8000u);}
+        /* Evaluate the original cleared-then-forced SEQ100 before any
+         * actor, Heat or MT publication; lethal Take remains unsupported. */
+        if(word(p+0x16d0)&0x40000u)flags|=0x100u;
+        const uint32_t prospective_power=word(body->bytes+0x4c)*((flags&0x100u)?2u:1u);
+        int32_t damage;
+        gh_actor_motion_status status=prospective_player_power_0028fb88(p,player,entry->b.init,
+            (int32_t)prospective_power,0,&damage,frontier);
+        if(status)return status;
+        if((int16_t)half(p+0x54a)<=damage)return stop(frontier,0x20a394);
+        if(word(p+0x16d0)&0x40000u)put(p+0x16d4,word(p+0x16d4)|0x8000u);
         put_half(p+0x3ac,flags);put_half(p+0x17ca,10);call->effect=7;call->phase=1;
     }
     if(call->phase==1){

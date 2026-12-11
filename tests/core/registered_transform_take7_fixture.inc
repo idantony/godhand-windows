@@ -81,6 +81,31 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
    }
    memcpy(body->bytes,packet,body->size);memcpy(a,before,sizeof(before));
   }
+  /* Exact lethal boundary, both original622 multipliers and the
+   * clear17CA -> forced100 order, before any actor/Heat/MT effects. */
+  if(!attack&&!selector){
+   uint8_t original[GH_EM202_BYTES];memcpy(original,a,sizeof(original));
+   gh_game_init_state *initial=malloc(sizeof(*initial));TM_CHECK(initial);*initial=*init;
+   for(unsigned variant=0;variant<2;++variant)for(unsigned mode=0;mode<(normal?1u:3u);++mode){
+    memcpy(a,original,sizeof(original));*init=*initial;a[0x622]=(uint8_t)variant;
+    if(mode){memcpy(a+0x17ca,&(uint16_t){1},2);}
+    if(mode==2)tf_put(a+0x16d0,word(a+0x16d0)|0x40000u);
+    const unsigned amp=mode==2?1u:mode==1?0u:amplified;
+    const unsigned raw=base_power*(amp?2u:1u);
+    const unsigned damage=normal?raw:variant==1?(3u*raw+1u)/2u:2u*raw;
+    for(unsigned alive=0;alive<2;++alive){
+     memcpy(a+0x54a,&(uint16_t){(uint16_t)(damage+alive)},2);
+     uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
+     gh_game_init_state *before_init=malloc(sizeof(*before_init));TM_CHECK(before_init);*before_init=*init;
+     gh_enemy202_hit_call edge={0};
+     const gh_actor_motion_status result=gh_enemy_devil_hit_0020a178(&edge,e,&finish->hitareas,NULL,&player.view,1,&pc);
+     if(!alive)TM_CHECK(result&&!edge.phase&&!memcmp(before,a,sizeof(before))&&!memcmp(before_init,init,sizeof(*init)));
+     else TM_CHECK(result&&pc==0x131e10&&edge.phase==17&&death_half(a+0x54a)==1);
+     memcpy(a,before,sizeof(before));*init=*before_init;free(before_init);
+    }
+   }
+   memcpy(a,original,sizeof(original));*init=*initial;free(initial);
+  }
   /* Missing geometry pauses after the original damage and counter draw. */
   const gh_actor_motion_status first=gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc);
   fprintf(stderr,"TRANSFORM_TAKE attack%u amp%u selector%u status%u pc%08X phase%u hp%u/%u MT%u/%u heat%u state%X seq%X flags%X/%X\n",
