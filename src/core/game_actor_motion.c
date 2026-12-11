@@ -672,6 +672,11 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
     (rd(root+0x2f4)==0||rd(root+0x2f4)==0x00020000u)&&
     registered_transform_row(b,root[0x2f6]?0x1bc8:0x1bc0,motion,candidate))return 1;
+ /* Matched23B23C/23B5B8 own220: rawt1 zero, start zero, mirror2. */
+ if(flags==2&&!start&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
+    half(root+0x2f4)==0x6900&&root[0x2f7]<=1&&
+    ((!root[0x2f6]&&blend==3&&registered_transform_row(b,0x1d50,motion,candidate))||
+     (root[0x2f6]==2&&blend==10&&registered_transform_row(b,0x1d58,motion,candidate))))return 1;
  if(flags==2&&!start&&blend==2&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
     (rd(root+0x2f4)==1||rd(root+0x2f4)==0x101)&&
     transform_front_row(b,motion,candidate,root[0x2f5]==1))return 1;

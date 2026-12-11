@@ -2459,6 +2459,7 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
 
 static int registered_devil_wait(const gh_enemy202_move *,const uint8_t *);
 static int registered_devil_front_motion(const gh_enemy202_move *);
+static int registered_devil_counter_motion(const gh_enemy202_move *);
 
 static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
 {
@@ -4599,6 +4600,23 @@ static int registered_devil_front_motion(const gh_enemy202_move *s)
     registered_devil_resource(s)&&
     gh_actor_motion_bound_transform_front(s->runtime.motion,s->pending_ai_pc==0x24da80);
 }
+/* Both real23AFD8 C1 invocations, retained through their sampler/chooser. */
+static int registered_devil_counter_motion(const gh_enemy202_move *s)
+{
+ if(s->pending_ai_pc!=0x23afd8||!registered_devil_resource(s))return 0;
+ const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
+ const gh_object_view *r=&e->resource;const gh_actor_motion_invocation *c=&m->original_call;
+ if(r->file_extent<0x1d60||!m->bound||!m->complete||!m->sequence_valid||
+    m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||!c->complete||!c->release_previous||
+    c->model!=m->b.model||c->work!=e->b.work||c->resource!=r->bytes||c->resource_bytes!=r->file_extent||
+    c->motion_offset!=m->motion.offset||c->candidate_offset!=m->sequence_offset||
+    c->start_frame_bits||m->start_frame_bits||c->blend_frames!=m->blend_frames||
+    c->flags!=(e->object.view.bytes[0x17c3]?2u:0u)||m->flags!=c->flags)return 0;
+ const size_t row=c->blend_frames==3?0x1d50:c->blend_frames==10?0x1d58:SIZE_MAX;
+ const uint8_t *p=e->object.view.bytes;
+ if(half(p+0x2f4)==0x6900&&((p[0x2f6]<=1&&row!=0x1d50)||(p[0x2f6]==3&&row!=0x1d58)))return 0;
+ return row!=SIZE_MAX&&c->motion_offset==word(r->bytes+row)&&c->candidate_offset==word(r->bytes+row+4);
+}
 static int registered_devil_idle_motion(const gh_enemy202_move *s)
 {
  if(s->pending_ai_pc!=0x211c08||!registered_devil_resource(s))return 0;
@@ -4669,7 +4687,7 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
     const float guard=number(word(p+0x17cc));
     const int registered=idle_caller?registered_devil_idle_motion(s):
         (registered_devil_retreat_motion(s)||registered_devil_attack_motion(s)||
-         registered_devil_front_motion(s));
+         registered_devil_front_motion(s)||registered_devil_counter_motion(s));
     if((entry->transform_owner&&!registered)||
         (work->room!=0x100&&!registered)||word(p+0x564)!=0x220||
         !isfinite(distance)||distance<0||!isfinite(behind)||!isfinite(face)||!isfinite(guard)||
@@ -7813,11 +7831,14 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
     enum { OPEN=101, OPEN_RANDOM, TURN, TICK, IMPULSE, ROTATE, TRANSLATE,
            TIMER, DECIDE, OVERRIDE, FINISH, TICK_EXIT, OPEN_VOICE };
     gh_enemy_actor *enemy=s->enemy;
-    gh_actor_motion *motion=&enemy->motion.motion;
-    gh_title_player_view *actor=&enemy->entry.object.view;
-    gh_boot_work *work=enemy->b.entry.work;
+    const int devil=!enemy;
+    gh_enemy_entry *entry=s->runtime.entry;
+    const gh_enemy_actor_bindings *bindings=s->runtime.bindings;
+    gh_actor_motion *motion=s->runtime.motion;
+    gh_title_player_view *actor=&entry->object.view;
+    gh_boot_work *work=entry->b.work;
     uint32_t pc=0;
-    const int registered_counter=gh_enemy_entry_model_is_default_counter(motion->b.model)&&
+    const int registered_counter=!devil&&gh_enemy_entry_model_is_default_counter(motion->b.model)&&
         motion->b.model==&enemy->entry.initialize.model.model&&
         motion->b.resource==enemy->entry.resource.bytes&&
         motion->b.resource_bytes==enemy->entry.resource.file_extent;
@@ -7833,7 +7854,7 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
         ((stamp==0x0b&&p[0x1650]==5)||(stamp==0x10&&!p[0x1650]));
     const int west_counter=r100_at2_enemy(work,p)||r100_at3_enemy(work,p)||
         ((dependency==0x202||dependency==0x203)&&r100_at2_formation(work,p));
-    const int card_counter=half(p+0x2f4)==0x6900&&p[0x2f6]<=3&&p[0x2f7]<=1&&
+    const int card_counter=!devil&&half(p+0x2f4)==0x6900&&p[0x2f6]<=3&&p[0x2f7]<=1&&
         gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,actor);
     const int arena_em27=r101_arena_em27(work,p)||card_counter;
     const int r101=card_counter||(work->room==0x101&&p[0x1650]==6&&
@@ -7842,17 +7863,21 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
     const int em0a=r102_gate_em0a(work,p)||(half(p+0x2f4)==0x6900&&p[0x2f7]==1&&
         gh_actor_motion_registered_em0a_resource(&motion->b));
     const int em03=r102_em03_stamp8(work,p);
-    const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,work->room);
-    const int arena_em0a=r103_arena_em0a(&enemy->entry);
-    const int boss=r103_arena_boss(&enemy->entry);
-    const int arena=r103_arena_em00(&enemy->entry)||r103_arena_em03(&enemy->entry)||arena_em0a||boss;
+    const int r104=!devil&&(gh_enemy203_is_r104_entry(&enemy->entry.request,work->room));
+    const int arena_em0a=!devil&&(r103_arena_em0a(&enemy->entry));
+    const int boss=!devil&&(r103_arena_boss(&enemy->entry));
+    const int arena=!devil&&(r103_arena_em00(&enemy->entry)||r103_arena_em03(&enemy->entry)||arena_em0a||boss);
     const int east_em00=work->room==0x102&&dependency==0x200&&stamp==3&&p[0x1650]==1;
     const int at0b_em02=r102_area11_em02(work,p);
     const int r200_em02=dependency==0x202&&stamp==1&&!p[0x1650]&&
         gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)&&
         (word(p+0x17b4)==12||word(p+0x17b4)==24);
-    if((!r100&&!r101&&!r102&&!em0a&&!arena&&!em03&&!east_em00&&!at0b_em02&&!west_counter&&!r104&&!r200_em02&&!registered_counter)||
-       p[0x2f7]>(unsigned)(r101||em0a||em03||arena_em0a||east_em00||at0b_em02||boss||west_counter||r104||opening_counter||registered_counter))
+    if(devil&&(!registered_devil_resource(s)||
+       ((!s->substate67_stage||s->substate67_stage>=OPEN)&&
+        (half(p+0x2f4)!=0x6900||p[0x2f6]>3||p[0x2f7]>1))||
+       ((p[0x2f6]||(s->substate67_stage&&s->substate67_stage!=OPEN))&&!registered_devil_counter_motion(s))))return stop(s,0x23afd8,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(!devil&&((!r100&&!r101&&!r102&&!em0a&&!arena&&!em03&&!east_em00&&!at0b_em02&&!west_counter&&!r104&&!r200_em02&&!registered_counter)||
+       p[0x2f7]>(unsigned)(r101||em0a||em03||arena_em0a||east_em00||at0b_em02||boss||west_counter||r104||opening_counter||registered_counter)))
         return stop(s,0x23afd8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
@@ -7877,8 +7902,9 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
             (em0a||arena_em0a)?(p[0x2f6]?0xb7c:0xb74):
             (p[0x2f6]?0x3a4:((dependency==0x200||arena_em27)?0x39c:0x7c4));
         if(registered_counter)offset=p[0x2f6]?0x3a4:(dependency<=0x201?0x39c:0x7c4);
+        if(devil)offset=p[0x2f6]?0x1d58:0x1d50;
         if(r104)offset=p[0x2f6]?0x1a20:0x1a18;
-        const gh_object_view *resource=&enemy->entry.resource;
+        const gh_object_view *resource=&entry->resource;
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<offset+8||
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,0x23afd8,GH_ACTOR_MOTION_BOUNDS);
@@ -7900,10 +7926,10 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
     }
     if(s->substate67_stage==OPEN_RANDOM){
         uint32_t first,second;
-        gh_game_mt random=enemy->b.entry.init->random;
+        gh_game_mt random=entry->b.init->random;
         if(gh_game_mt_next_0030f348(&random,&first)||gh_game_mt_next_0030f348(&random,&second))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        enemy->b.entry.init->random=random;
+        entry->b.init->random=random;
         put(p+0x5f0,(second&3u)?20u:r104?60u:first%30u+30u);
         put(p+0x604,p[0x2f7]?0xbe99999au:0);
         s->substate67_stage=FINISH;
@@ -7954,10 +7980,10 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
         s->substate67_stage=TICK;
     }
     if(s->substate67_stage==TICK){
-        if(!enemy->b.canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!bindings->canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
         int ended;
         gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,
-            *enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+            *bindings->canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
         if(status)return stop(s,pc?pc:0x157c18,status);
         s->substate67_stage=p[0x2f6]==1?IMPULSE:ended?DECIDE:ROTATE;
     }
@@ -8004,12 +8030,12 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
     if(s->substate67_stage==DECIDE){
         if(p[0x2f6]==3){
             put(p+0x16dc,0);
-            gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
+            gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):choose_after_substate_002705d8(s,p);
             if(status)return status;
             s->substate67_stage=5;
         }else{
             int chosen;
-            gh_actor_motion_status status=attack_choice_00262aa8(s,p,&chosen);
+            gh_actor_motion_status status=devil?devil_near_choice_00262aa8(s,p,0,&chosen):attack_choice_00262aa8(s,p,&chosen);
             if(status)return status;
             if(!chosen)p[0x2f6]=2;
             s->substate67_stage=chosen?5:OVERRIDE;
@@ -14377,6 +14403,8 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
         else s->pending_ai_pc=0x20fa68;
     }
     if(!s->enemy){
+        if(s->pending_ai_pc==0x23afd8)
+            return advance_substate69_0023afd8(s,p);
         if(s->pending_ai_pc==0x211c08)
             return advance_substate0_00211c08(s,p);
         if(s->pending_ai_pc==0x213ea8)
