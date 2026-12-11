@@ -1,3 +1,5 @@
+static gh_actor_motion_status transform_take_unused_selector(void *context,uint32_t *pc)
+{(void)context;*pc=0x2125b0;return GH_ACTOR_MOTION_UNSUPPORTED;}
 /* A separate caller component on the real extra EMS transform actor. Give
  * geometry and Take publication use production collision/HitArea services;
  * the reused sound callback tests consumer availability, not PCM playback. */
@@ -18,7 +20,7 @@ static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_e
  memcpy(saved_heat,init->heat,sizeof(saved_heat));memcpy(saved_save,b->entry.save.bytes,sizeof(saved_save));
  const int continues=init->continue_count;
  uint32_t cooldown[64]={0};
- struct {gh_collision_pair_shape shape;uint32_t flags;float offset[3];} shapes[260];unsigned shape_count=0;
+ struct {gh_collision_pair_shape shape;uint32_t flags,dimensions[3];float offset[3];} shapes[260];unsigned shape_count=0;
  uint8_t give_before[4][0x70];
  for(unsigned i=0;i<4;++i){
   CHECK(live->devil_hitareas->created[i+1]&&live->devil_hitareas->units[i+1].size<=0x70);
@@ -36,7 +38,9 @@ static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_e
    const uint8_t *node;gh_collision_pair_shape shape;
    CHECK(!gh_hitarea_node_at(&hits->units[unit],0,&node,&shape)&&shape_count<260);
    shapes[shape_count].shape=shape;shapes[shape_count].flags=word(shape.record);
-   memcpy(shapes[shape_count].offset,shape.record+0x130,12);++shape_count;
+   memcpy(shapes[shape_count].offset,shape.record+0x130,12);
+   shapes[shape_count].dimensions[0]=word(shape.record+0x1c4);
+   memcpy(shapes[shape_count].dimensions+1,shape.record+0x1f0,8);++shape_count;
    CHECK(!gh_hitarea_object_set_active_001fd668(&hits->units[unit],0,&handle));
   }
  }
@@ -142,11 +146,89 @@ static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_e
   frame.frontier==0x126770&&frame.damage_stage==11&&word(p+0x548)==0x00560064&&word(p+0x160c)==10&&
   word(init->heat+4)==heat_after&&(uint16_t)word(b->entry.save.bytes+0x1c)==580&&sound.sounds==3&&
   sound.successful_sounds==1&&!memcmp(&random,&init->random,sizeof(random)));
+ /* Same genuine extra EMS owner, now resume original23D7D0 at Give49.
+  * Motion/effect/F6 prefix has separate component coverage. */
+ {
+  const gh_actor_motion saved_motion=*live->devil_motion;
+  CHECK(b->spawn_effect);live->devil_motion->b.effect=release_stamp19_effect;live->devil_motion->b.context=(void*)b->spawn_effect;
+  memcpy(a+0x2f4,&(uint32_t){0x6f00},4);memset(a+0x6ec,0,4);memset(a+0x6f0,0,4);memset(a+0x708,0,4);
+  memset(a+0x1734,0,4);a[0x17c3]=0;memcpy(a+0x54a,&(uint16_t){330},2);
+  memset(b->entry.save.bytes+0x1c,0,2);
+  for(unsigned unit=1;unit<5;++unit)CHECK(!gh_hitarea_object_set_active_001fd668(&live->devil_hitareas->units[unit],0,&pc));
+  gh_actor_motion_call bind={0};const uint8_t *r=entry->resource.bytes;
+  gh_actor_motion_status bound=gh_actor_motion_call_open_parameters_002a8578(&bind,live->devil_motion,&live->devil_motion->b,
+   word(r+0x1d60),word(r+0x1d64),0,1,0,1);
+  if(!bound)bound=gh_actor_motion_call_step_002a8578(&bind);
+  fprintf(stderr,"TRANSFORM_DEFLECT_BIND status%u pc%X complete%u\n",bound,bind.frontier,bind.complete);
+  CHECK(!bound&&bind.complete);
+  gh_enemy202_move deflect={.stage=10,.pending_ai_pc=0x23d7d0,.substate67_stage=104,.player_aux_698_known=1,.devil_selector=transform_take_unused_selector};
+  gh_enemy_timers *timers=live->devil_hitareas->behavior->timers;CHECK(timers&&timers->nodes);
+  const gh_enemy_move_actor runtime={entry,b,timers->nodes,live->devil_hitareas,live->devil_motion,timers};
+  const gh_actor_motion_status produced=gh_enemy_devil_move_00208be0(&deflect,&runtime,&player.view,elf,elf_size);
+  fprintf(stderr,"TRANSFORM_DEFLECT_GIVE status%u pc%X state%X\n",produced,deflect.frontier,word(a+0x2f4));
+  CHECK(word(a+0x2f4)==0x00016f00&&death_half(live->devil_hitareas->units[3].bytes+0x46)==0x49&&
+   !word(live->devil_hitareas->units[3].bytes+0x4c));
+  CHECK(!gh_title_player_construct_00107e40(p,sizeof(p),&player.view));memcpy(p+0x548,&(uint32_t){0x00640064},4);
+  memcpy(player.view.alias_f0,entry->object.view.alias_f0,16);memset(p+0x54c,0,4);
+  memset(init->heat,0,sizeof(init->heat));memcpy(init->heat,&(float){100},4);
+  memcpy(b->entry.save.bytes+0x1c,&(uint16_t){900},2);
+  gh_hitarea_frame next_ledger={0};
+  CHECK(!gh_collision_pairs_step_002b9d58(b->shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+   !gh_frame_counter_advance(b->entry.work)&&!gh_hitarea_frame_resume_bound_001fdfd8(init,b->entry.work,1,
+    GH_STATIC_BINARY32_REFERENCE,&next_ledger,&lb,&pc));
+  CHECK(!gh_hitarea_object_last_hit_actor(&take,&source)&&source==&entry->object.view&&
+   death_half(take.bytes+0x46)==0x49&&!word(take.bytes+0x4c)&&word(take.bytes+0x40)==UINT32_MAX&&
+   !death_half(take.bytes+0x44)&&word(take.bytes+0x60)==3);
+  sound=(em00_take_probe){.program=0x6e};frame=(gh_game_player_frame){.bound=1,.stage=10,.damage_stage=3,.b=pb};
+  init->enemy_actors[slot]=NULL;
+  CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x12c0f8&&
+   frame.damage_stage==4&&!frame.pending_damage&&frame.pending_damage_kind==0x49);
+  init->enemy_actors[slot]=published;
+  CHECK(!memcmp(&random,&init->random,sizeof(random)));
+  const gh_game_mt deflect_random=init->random;
+  for(unsigned wrong=0;wrong<14;++wrong){
+   if(wrong==0)entry->resource.source.generation++;
+   if(wrong==1)entry->transform_owner=NULL;if(wrong==2)live->model->native_identity=NULL;
+   if(wrong==3)entry->published=0;if(wrong==4)init->enemy_actors[slot]=NULL;
+   if(wrong==5)entry->b.pools->objects[registry].owner=NULL;if(wrong==6)entry->request.dependency_kind=0x221;
+   if(wrong==7)live->model->script.bytes++;if(wrong==8)memcpy(a+0x2f4,&(uint32_t){0x00026f00},4);
+   if(wrong==9)memcpy(a+0x2f4,&(uint32_t){0x01016f00},4);
+   if(wrong==10)memcpy(take.bytes+0x60,&(uint32_t){1},4);
+   if(wrong==11)memcpy(take.bytes+0x4c,&(uint32_t){1},4);
+   if(wrong==12)memset(take.bytes+0x40,0,4);if(wrong==13)frame.pending_damage=1;
+   CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x12c0f8&&
+    frame.damage_stage==4&&word(p+0x548)==0x00640064&&!sound.sounds&&!word(init->heat+4)&&
+    death_half(b->entry.save.bytes+0x1c)==900&&!memcmp(&deflect_random,&init->random,sizeof(deflect_random)));
+   entry->resource=resource;entry->transform_owner=transform;entry->request=request;*live->model=model;
+   entry->published=publication;init->enemy_actors[slot]=published;entry->b.pools->objects[registry].owner=registry_owner;
+   memcpy(a+0x2f4,&(uint32_t){0x00016f00},4);memcpy(take.bytes+0x60,&(uint32_t){3},4);
+   memset(take.bytes+0x4c,0,4);memcpy(take.bytes+0x40,&(uint32_t){UINT32_MAX},4);frame.pending_damage=0;
+  }
+  CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2cba48&&
+   frame.damage_stage==6&&word(p+0x548)==0x00640064&&!word(init->heat+4)&&
+   death_half(b->entry.save.bytes+0x1c)==900&&sound.sounds==1&&!memcmp(&deflect_random,&init->random,sizeof(deflect_random)));
+  /* Real ELF01/02 suffix requests CORECF before the missing player motion. */
+  gh_player_frame_bindings suffix=pb;suffix.auxiliary_bindings_known=1;memset(p+0x6a0,0,4);
+  memcpy(p+0x2f4,&(uint32_t){0x201},4);memset(p+0x54c,0,4);sound=(em00_take_probe){.program=0xcf};
+  frame=(gh_game_player_frame){.bound=1,.stage=14,.state_entry=0x11a820,.b=suffix};
+  CHECK(gh_game_player_frame_00108ab0(&frame,&suffix)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2cba48&&
+   frame.state_entry==0x11ac80&&frame.hurt_phase==1&&sound.sounds==1&&word(p+0x2f4)==0x201);
+  sound.split=1;
+  CHECK(gh_game_player_frame_00108ab0(&frame,&suffix)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2a8578&&
+   frame.hurt_phase==2&&sound.sounds==2&&word(p+0x548)==0x00640064&&
+   !word(init->heat+4)&&death_half(b->entry.save.bytes+0x1c)==900&&!memcmp(&deflect_random,&init->random,sizeof(deflect_random)));
+  gh_actor_motion_call release={0};CHECK(!gh_actor_motion_call_open_release_002a84a8(&release,live->devil_motion,
+   live->devil_motion->b.effect,live->devil_motion->b.context)&&!gh_actor_motion_call_release_step_002a84a8(&release));
+  *live->devil_motion=saved_motion;
+  puts("PASS real extra EMS own220 Give49 -> collision PL00 Take0, HP/Heat/score/fullMT unchanged,14 identity/packet refusals and ELF01/02 CORECF suffix retry");
+ }
  CHECK(!gh_hitarea_object_clear_shapes_001fd580(&take,&present,&pc)&&
   !gh_hitarea_object_release_empty_001fe278(&take,&pc)&&!gh_hitarea_forget_actor_native(init,&player.view));
  for(unsigned i=0;i<shape_count;++i){
   CHECK(!gh_collision_pair_shape_offset_002bb258(&shapes[i].shape,shapes[i].offset,&pc));
   memcpy(shapes[i].shape.record,&shapes[i].flags,4);
+  memcpy(shapes[i].shape.record+0x1c4,shapes[i].dimensions,4);
+  memcpy(shapes[i].shape.record+0x1f0,shapes[i].dimensions+1,8);
  }
  CHECK(!gh_collision_pair_box_size_002baaa8(&box,old_size,&pc));
  for(unsigned i=0;i<4;++i)memcpy(live->devil_hitareas->units[i+1].bytes,give_before[i],live->devil_hitareas->units[i+1].size);
