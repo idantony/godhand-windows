@@ -1,6 +1,15 @@
+/* CORE7C consumer contract only; real PCM is covered by default-counter tests. */
+static gh_actor_motion_status transform_normal_counter_cue(void *context,
+ const gh_motion_sound_request *r,uint32_t *handle,uint32_t *pc)
+{
+ gh_enemy_entry *e=context;
+ TM_CHECK(r->model==&e->initialize.model.model&&r->actor==&e->object.view&&
+  !r->bank&&r->program==0x7c&&!r->part&&!r->other_actor&&!r->argument7&&!r->argument8);
+ *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+}
 /* Genuine registered factory/model, body shape and PL00 Give/Take ledger. */
 static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
- const gh_enemy_actor_bindings *b,unsigned base_power,unsigned program)
+ const gh_enemy_actor_bindings *b,unsigned base_power,unsigned program,gh_actor_motion *motion)
 {
  gh_game_init_state *init=e->b.init,*saved_init=malloc(sizeof(*init));TM_CHECK(saved_init);*saved_init=*init;
  uint8_t *a=e->object.view.bytes,saved[GH_EM202_BYTES];memcpy(saved,a,sizeof(saved));
@@ -74,7 +83,12 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
    }
    memcpy(a,before,sizeof(before));memcpy(body->bytes,packet,body->size);e->resource=resource;
   }
+  TM_CHECK(e->initialize.model.model.motion_owner==motion&&motion&&motion->b.model==&e->initialize.model.model&&motion->b.resource==e->resource.bytes&&motion->b.work==e->b.work);
+  const gh_motion_sound_consumer old_sound=motion->b.sound;void *old_context=motion->b.sound_context;
+  if(vector==5)motion->b.sound=NULL;
   gh_enemy202_hit_call call={0};
+  if(vector==5)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw)); /* own220 timer */
+  const uint32_t timer_draw=draw;
   gh_actor_motion_status status=gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc);
   fprintf(stderr,"TRANSFORM_NORMAL power%u program%u previous%u selector%u vector%u status%u pc%08X phase%u state%08X hp%u MT%u/%u\n",
    base_power,program,previous,selector,vector,status,pc,call.phase,word(a+0x2f4),death_half(a+0x54a),init->random.index,expected.index);
@@ -82,10 +96,30 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
   if(counter){
    TM_CHECK(!status&&call.phase==5&&!call.reacted&&word(a+0x2f4)==0x01001200&&death_half(a+0x54a)==330);
   }else if(vector==5){
-   TM_CHECK(status&&pc==0x274238&&call.phase==15&&!call.reacted&&death_half(a+0x54a)==330&&a[0x17bf]==100);
+   TM_CHECK(status&&pc==0x2cba48&&call.phase==15&&call.counter.phase==1&&!call.reacted&&
+    death_half(a+0x54a)==330&&a[0x17bf]==100&&word(a+0x2f4)==0x01006900);
+   fenv_t env;TM_CHECK(!feholdexcept(&env)&&!fesetround(FE_TOWARDZERO));
+   const uint32_t unit_bits=gh_frame_unit_bits_0030f518_word(timer_draw);float unit;memcpy(&unit,&unit_bits,4);
+   volatile float delta=unit*4.0f;volatile float duration=10.0f+delta;
+   uint32_t timer_bits;memcpy(&timer_bits,(const void*)&duration,4);TM_CHECK(!fesetenv(&env)&&word(a+0x173c)==timer_bits);
    uint8_t paused[GH_EM202_BYTES];memcpy(paused,a,sizeof(paused));
    TM_CHECK(gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,b->actors,&player.view,1,&pc)&&
-    pc==0x274238&&!memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&init->random,sizeof(expected)));
+    pc==0x2cba48&&!memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&init->random,sizeof(expected)));
+   const uint8_t *motion_resource=motion->b.resource;motion->b.resource=NULL;
+   TM_CHECK(gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,b->actors,&player.view,1,&pc)&&
+    !memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&init->random,sizeof(expected)));motion->b.resource=motion_resource;
+   const gh_object_source_witness witness=e->resource.source;e->resource.source.generation++;
+   TM_CHECK(gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,b->actors,&player.view,1,&pc)&&
+    !memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&init->random,sizeof(expected)));e->resource.source=witness;
+   motion->b.sound=transform_normal_counter_cue;motion->b.sound_context=e;
+   TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,b->actors,&player.view,1,&pc)&&
+    call.phase==5&&!call.reacted&&call.counter.phase==2&&word(a+0x2f4)==0x01006900&&
+    death_half(a+0x54a)==330&&a[0x17bf]==draw%3&&word(a+0x17c4)==UINT32_MAX&&!death_half(a+0x17c8)&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy(paused,a,sizeof(paused));
+   TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,b->actors,&player.view,1,&pc)&&
+    !memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&init->random,sizeof(expected)));
   }else{
    TM_CHECK(status&&pc==0x131e10&&call.phase==17&&death_half(a+0x54a)==330-base_power&&a[0x17bf]==(vector>=5?100:(vector!=0)));
    uint8_t paused[GH_EM202_BYTES];memcpy(paused,a,sizeof(paused));
@@ -95,15 +129,16 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
     call.phase==5&&call.reacted&&word(a+0x2f4)==1&&death_half(a+0x54a)==330-base_power&&
     !memcmp(&expected,&init->random,sizeof(expected)));
   }
+  motion->b.sound=old_sound;motion->b.sound_context=old_context;
  }
  TM_CHECK(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&give,&pc));
  TM_CHECK(!gh_hitarea_forget_actor_native(init,&player.view));
  memcpy(a,saved,sizeof(saved));memcpy(body->bytes,body_saved,body->size);e->resource=resource;e->b.save=old_save;*init=*saved_init;free(saved_init);
 }
-static void transform_normal_combo_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,const gh_enemy_actor_bindings *b)
+static void transform_normal_combo_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,const gh_enemy_actor_bindings *b,gh_actor_motion *motion)
 {
- transform_normal_combo_packet(e,finish,b,3,100);
- transform_normal_combo_packet(e,finish,b,4,100);
- transform_normal_combo_packet(e,finish,b,6,10);
- puts("PASS registered own220 ordinary Give7: real three-packet ledger, chained states, CD00 dodge and D140 decline/selected callee frontier, exact ordered MT and ray retry");
+ transform_normal_combo_packet(e,finish,b,3,100,motion);
+ transform_normal_combo_packet(e,finish,b,4,100,motion);
+ transform_normal_combo_packet(e,finish,b,6,10,motion);
+ puts("PASS registered own220 ordinary Give7: real three-packet ledger, chained states, CD00 dodge and D140 decline/real own220 callee timer and CORE7C retry, exact ordered MT and ray retry");
 }
