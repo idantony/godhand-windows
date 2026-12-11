@@ -6,7 +6,9 @@ from pathlib import Path
 import re
 import sys
 
-TAGS = ('QA_NATIVE_STATE', 'CPU_REPLAY_VOICE', 'QA_ENEMY_STOP',
+TAKE_TAGS = ('QA_R100_DEVIL_TAKE_PREFLIGHT', 'QA_R100_NORMAL_TAKE_PREFLIGHT')
+TAGS = TAKE_TAGS + ('QA_NATIVE_STATE', 'CPU_REPLAY_VOICE', 'QA_ENEMY_STOP',
+        'QA_ENEMY_DAMAGE_STOP', 'QA_ENEMY_HIT_STATE', 'QA_IMPACT_STOP',
         'QA_PLAYER_FRAME_STOP', 'NATIVE_ATTACHED_SOUND_REQUEST',
         'NATIVE_ATTACHED_SOUND_LIFECYCLE', 'NATIVE_SEQUENCE_SOUND_STOP')
 
@@ -185,6 +187,22 @@ def summarize(case, *, source=None, receipt=None):
              f"last request stage: {stage}; CPU bank/program {number(voice.get('bank'))}/{number(voice.get('program'))}; recorded request {number(r.get('requested_bank'))}/{number(r.get('requested_program'))}",
              (f"last enemy stop: request/runtime dep {number(stop.get('dependency'))}/{number(stop.get('runtime_dependency'))}; default_counter {context.get('default_counter')}; call complete/same_owner/release {context.get('call_complete')}/{context.get('call_same_owner')}/{context.get('call_release')}"
               if stop else 'last enemy stop: ' + observations['QA_ENEMY_STOP']['status'])]
+    # Both legacy tag names contain R100 even on other maps. Use the
+    # recorded terminal room and retain the contact's own clock separately.
+    # A malformed later record must not silently inherit a previous packet.
+    take_tag = max(TAKE_TAGS, key=lambda tag: observations[tag]['line'] or 0)
+    take = observations[take_tag]
+    if take['count']:
+        if take['status'] == 'observed':
+            v = take['value']
+            lines.append(f"last Take preflight: clock {v.get('work_clock')} "
+                         f"effect/power {v.get('effect')}/{v.get('power')} "
+                         f"bank/program {v.get('bank')}/{v.get('program')} flags {v.get('take_flags')} "
+                         f"Heat {v.get('heat_active')} HP {v.get('hp')} "
+                         f"receiver {number(v.get('receiver_state'))} SEQ {number(v.get('sequence_flags'))} "
+                         f"source {number(v.get('source_state'))}")
+        else:
+            lines.append(f"last Take preflight: {take['status']} at line {take['line']}")
     player = observations['QA_PLAYER_FRAME_STOP']['value'] or {}
     if player:
         owner = player.get('owner') if isinstance(player.get('owner'), dict) else {}

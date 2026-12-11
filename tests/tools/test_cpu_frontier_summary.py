@@ -34,6 +34,31 @@ class CpuFrontierSummaryTests(unittest.TestCase):
         self.assertEqual(result['observations']['QA_ENEMY_STOP']['status'], 'not_observed')
         self.assertEqual(result['identity']['current_source']['status'], 'not_checked')
 
+    def test_same_frontier_preserves_different_retained_packets(self):
+        for power, program, hp, tick in [(6, 10, 330, 10170), (3, 100, 321, 10180),
+                                          (4, 100, 316, 10190)]:
+            self.rows(('QA_R100_DEVIL_TAKE_PREFLIGHT',
+                       dict(work_clock=tick, effect=7, power=power, program=program,
+                            bank=0, hp=hp, heat_active=1, receiver_state=65537)),
+                      ('QA_ENEMY_DAMAGE_STOP', dict(pc='0020A178')),
+                      ('QA_NATIVE_STATE', dict(tick=tick, room=258, frontier='0020A178')))
+            result = self.summary()
+            self.assertIn(f'clock {tick} effect/power 7/{power} bank/program 0/{program}',
+                          result['summary_text'])
+            self.assertIn(f'Heat 1 HP {hp}', result['summary_text'])
+            self.assertEqual(result['observations']['QA_ENEMY_DAMAGE_STOP']['value']['pc'], '0020A178')
+
+    def test_latest_preflight_uses_line_order_and_never_relabels_an_old_record(self):
+        self.rows(('QA_R100_NORMAL_TAKE_PREFLIGHT', dict(work_clock=22, hp=95)),
+                  ('QA_R100_DEVIL_TAKE_PREFLIGHT', dict(work_clock=20, hp=81)),
+                  ('QA_NATIVE_STATE', dict(tick=38, room=258)))
+        self.assertIn('last Take preflight: clock 20 ', self.summary()['summary_text'])
+        with (self.case / 'stderr.log').open('a', encoding='utf-8') as out:
+            out.write('QA_R100_NORMAL_TAKE_PREFLIGHT {\n')
+        text = self.summary()['summary_text']
+        self.assertIn('last Take preflight: malformed at line 4', text)
+        self.assertNotIn('HP 81', text)
+
     def test_first_difference_and_requested_runtime_are_retained(self):
         first = {'tick': 13801, 'field': '$["frontier"]', 'expected': '00000000', 'actual': '002CBF78'}
         (self.case / 'comparison.json').write_text(json.dumps({'status': 'different', 'first_difference': first}))
