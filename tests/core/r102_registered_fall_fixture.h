@@ -57,6 +57,28 @@ static int check_r102_registered_fall_entry(gh_enemy_actor *enemy,
  memcpy(saved_heat,enemy->entry.b.init->heat,sizeof(saved_heat));
  CHECK(saved_work.room!=0x700&&saved_work.room!=0x200&&saved_work.room!=0x204);
 
+ /* Both the ended clip and SEQ10 reach this selector. A wait suppresses
+  * transformation once, even with the transform bit and a camera retry. */
+ uint8_t *wait=&enemy->entry.b.init->enemies[0x53e];const uint8_t saved_wait=*wait;
+ for(unsigned test=0;test<5;++test){
+  memcpy(p,saved_actor,actor_bytes);*motion=saved_motion;
+  p[0x2f6]=1;memset(p+0x54a,0,2);memcpy(p+0x17b4,&(uint32_t){12},4);
+  memcpy(p+0x16d0,&(uint32_t){test==1?0x04200302:0x04200102},4);
+  memcpy(p+0x16d4,&(uint32_t){test==2?0x08100000:0x08000000},4);
+  if(test==3)memcpy(p+0x1644,&(uint32_t){0x800000},4);
+  *wait=test==4?0:6;
+  gh_enemy202_move landing={.stage=8,.dispatch_pc=0x24c0f0,
+    .pending_ai_pc=0x253de8,.state1_phase=13};
+  for(unsigned retry=0;retry<3;++retry){
+   CHECK(gh_enemy202_move_00208be0(&landing,enemy,&player->view,elf,elf_size)&&
+     landing.frontier==0x26ef60&&landing.state1_phase==14&&
+     word(p+0x2f4)==(test==2?0x202u:test==3?0x302u:0x102u)&&
+     *wait==(test==4?0:test<2?5:6)&&!landing.pending_transform_resource&&
+     !memcmp(&random,&enemy->entry.b.init->random,sizeof(random)));
+  }
+ }
+ *wait=saved_wait;
+
  /* 274E98 precedes 274150 and its 1734 early return. In 0200/0204 only
   * nonpositive 1734 needs the unavailable AT query. Neither retry chooses
   * an action, advances MT, changes HP, or consumes the retained power12. */

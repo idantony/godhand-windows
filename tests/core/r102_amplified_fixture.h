@@ -68,19 +68,19 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
    death_half(body->bytes+0x46)==(square?7:0x12)&&word(body->bytes+0x4c)==power&&
    !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==program&&word(body->bytes+0x60)==3);
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
-  if(square==1||!square){
+  if(square<=1){
    /* Keep the actual factory's registered receiver and the just-published
-    * Square Give/pair/Take. HP/pose are explicit fixture inputs, not a replay. */
+    * Give/pair/Take. HP/pose are explicit fixture inputs, not a replay. */
    CHECK(room_state&&room_state->active&&room_state->size>=0x1614);
    const uint32_t defeats=word(room_state->active+0x1610);
    for(unsigned pose=0;pose<(square?2u:3u);++pose)for(unsigned bad=0;bad<3;++bad){
     memcpy(e,saved,enemy->entry.object.view.size);memcpy(body->bytes,published,sizeof(published));
     enemy->motion.motion.b=motion;enemy->entry.published=published_flag;enemy->entry.handle=handle;
     memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;memset(init->heat+4,0,4);init->random=rng;
-    const uint16_t hp=square?1:pose==0?2:pose==1?10:12;
+    const uint16_t initial_hp=square?1:pose==0?2:pose==1?10:12;
     const uint32_t reaction=square?2:0x701;
     memcpy(e+0x2f4,&(uint32_t){square?(pose?0x00011500:0x00014b00):(pose==1?0x00016c00:0x00010101)},4);
-    memcpy(e+0x54a,&hp,2);memset(e+0x54c,0,4);memset(e+0x3ac,0,2);memset(e+0x17ca,0,2);
+    memcpy(e+0x54a,&initial_hp,2);memset(e+0x54c,0,4);memset(e+0x3ac,0,2);memset(e+0x17ca,0,2);
     memcpy(e+0x16d0,&(uint32_t){square?0x04a00002:pose==1?0x04200502:0x04200102},4);
     memcpy(e+0x16d4,&(uint32_t){square?0x08000400:0x08000000},4);
     memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
@@ -93,7 +93,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
     status=gh_enemy202_hit_0020a178(&lethal,enemy,consumer,1,&pc);
     if(!bad){
      CHECK(!status&&!pc&&lethal.phase==5&&lethal.reacted&&
-      !death_half(e+0x54a)&&word(e+0x2f4)==reaction&&word(e+0x17ac)==hp&&word(e+0x17b4)==power&&
+      !death_half(e+0x54a)&&word(e+0x2f4)==reaction&&word(e+0x17ac)==initial_hp&&word(e+0x17b4)==power&&
       !memcmp(&init->random,&rng,sizeof(rng)));
     }else CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&word(e+0x2f4)!=reaction);
     /* A Take chooses a reaction; the later original death lifecycle owns

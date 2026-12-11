@@ -15903,10 +15903,22 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
     return GH_ACTOR_MOTION_OK;
 }
 
+static int registered_md2_knockdown(const gh_enemy202_move *,const uint8_t *);
+
 /* Original 253DE8 and 254450 use the same lethal landing selection. */
 static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uint8_t *p)
 {
     unsigned substate=2;
+    /* 254264 and 254308 both enter 25FE30. A nonzero manager wait
+     * returns zero at 25FEB0 before transform choice or factory work.
+     * The caller advances to phase 14 before the next suspendible step. */
+    if(s->pending_ai_pc==0x253de8&&!s->pending_transform_resource&&
+       !(word(p+0x16d4)&0x1100000u)&&!(word(p+0x1644)&0x800000u)&&
+       !half(p+0x54a)&&p[0x2f6]==1&&registered_md2_knockdown(s,p)&&
+       gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init)){
+        enemy_decision(p,2,1,0);
+        return GH_ACTOR_MOTION_OK;
+    }
     if(s->pending_transform_resource||(s->pending_ai_pc==0x253de8&&
        !(word(p+0x16d4)&0x100000u)&&!(word(p+0x1644)&0x800000u)&&(word(p+0x16d0)&0x200u))){
         int selected;
