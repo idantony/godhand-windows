@@ -4600,6 +4600,25 @@ static int registered_devil_idle_motion(const gh_enemy202_move *s)
  return 0;
 }
 
+/* 218B04 calls262AA8 after the selector12 holding motion (C0), not
+ * the idle211C08 C1. Authenticate that actual completed invocation. */
+static int registered_devil_retreat_motion(const gh_enemy202_move *s)
+{
+ if(s->pending_ai_pc!=0x217980||!registered_devil_idle_resource(s))return 0;
+ const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
+ const uint8_t *p=e->object.view.bytes;const gh_object_view *r=&e->resource;
+ const gh_actor_motion_invocation *call=&m->original_call;
+ const unsigned mirror=p[0x17c3]?2u:0u;
+ return half(p+0x2f4)==0x1200&&p[0x2f6]==7&&r->file_extent>=0x1bc8&&
+    m->bound&&m->complete&&m->sequence_valid&&m->motion.bytes==r->bytes&&
+    m->motion.size==r->file_extent&&call->complete&&!call->release_previous&&
+    call->model==m->b.model&&call->work==e->b.work&&call->resource==r->bytes&&
+    call->resource_bytes==r->file_extent&&call->motion_offset==word(r->bytes+0x1bc0)&&
+    call->candidate_offset==word(r->bytes+0x1bc4)&&call->motion_offset==m->motion.offset&&
+    call->candidate_offset==m->sequence_offset&&!call->start_frame_bits&&!m->start_frame_bits&&
+    call->blend_frames==10&&m->blend_frames==10&&call->flags==mirror&&m->flags==mirror;
+}
+
 /* Devil 0220 within the rank >= 3 idle radius. Attack choice at 262AA8
  * consumes the rear reaction and melee or ranged draws before 212670. */
 static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,
@@ -4614,7 +4633,7 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
     const uint32_t route=word(p+0x16d4),behavior=word(p+0x16d0);
     const float behind=number(word(p+0x760)),face=number(word(p+0x768));
     const float guard=number(word(p+0x17cc));
-    const int registered=registered_devil_idle_motion(s);
+    const int registered=idle_caller?registered_devil_idle_motion(s):registered_devil_retreat_motion(s);
     if((entry->transform_owner&&idle_caller&&!registered)||
         (work->room!=0x100&&!registered)||word(p+0x564)!=0x220||
         !isfinite(distance)||distance<0||!isfinite(behind)||!isfinite(face)||!isfinite(guard)||
@@ -13112,14 +13131,15 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
     enum { PLAN=210, BIND, ANNOUNCE, LEAP_SOUND, LEAP_INIT, LEAP_MOVE,
         LAND_BIND, HOLD_BIND, HOLD_TIMER, TURN, SAMPLE, LEAP_TIMER, LAND_END,
         ROTATE, TRANSLATE, HOLD_END, CHOOSE_ATTACK, CHOOSE_RETREAT, CHOOSE_IDLE,
-        LAND_GRAB_ROTATE, LAND_GRAB_TRANSLATE };
+        LAND_GRAB_ROTATE, LAND_GRAB_TRANSLATE, LAND_JUMP, LAND_CHECK, HOLD_JUMP, HOLD_CLOCK };
     const gh_enemy_move_actor *runtime=&s->runtime;
     const gh_enemy_entry *entry=runtime->entry;
     const gh_boot_work *work=entry->b.work;
     const gh_title_player_view *actor=&entry->object.view;
     gh_actor_motion *motion=runtime->motion;
     uint32_t pc=0;
-    if(work->room!=0x100||word(p+0x564)!=0x220||half(p+0x640)!=0xff||
+    if(((entry->transform_owner||work->room!=0x100)&&!registered_devil_idle_resource(s))||
+       word(p+0x564)!=0x220||half(p+0x640)!=0xff||
        !runtime->bindings->canonical_rate)
         return stop(s,0x217980,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -13392,8 +13412,16 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
         const gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
         if(status)return status;
         if(selected)s->substate67_stage=5;
-        else{
-            /* Original 24BDA0 excludes R100. Near landing can switch to the grab. */
+        else s->substate67_stage=LAND_JUMP;
+    }
+    if(s->substate67_stage==LAND_JUMP){
+        const gh_actor_motion_status status=gh_enemy_door_jump_0024bda0(s,entry,s->elf,s->elf_bytes);
+        if(status)return status;
+        s->substate67_stage=p[0x2f5]==0x74?5:LAND_CHECK;
+    }
+    if(s->substate67_stage==LAND_CHECK){
+        {
+            /* The original callee retains its R100 exclusion. */
             float origin[3],player[3];
             if(!position(actor,origin)||!position(s->player,player))
                 return stop(s,0x2db6b0,GH_ACTOR_MOTION_BOUNDS);
@@ -13455,7 +13483,14 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
         int selected;
         const gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
         if(status)return status;
-        if(!selected){
+        s->substate67_stage=selected?5:HOLD_JUMP;
+    }
+    if(s->substate67_stage==HOLD_JUMP){
+        const gh_actor_motion_status status=gh_enemy_door_jump_0024bda0(s,entry,s->elf,s->elf_bytes);
+        if(status)return status;
+        s->substate67_stage=p[0x2f5]==0x74?5:HOLD_CLOCK;
+    }
+    if(s->substate67_stage==HOLD_CLOCK){
             fenv_t env;
             if(!set_round(&env,FE_TOWARDZERO))
                 return stop(s,0x218a7c,GH_ACTOR_MOTION_CALLEE);
@@ -13468,7 +13503,6 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
             const uint16_t remaining=(uint16_t)(half(p+0x568)-1);
             put_half(p+0x568,remaining);
             s->substate67_stage=(int16_t)remaining<=0?CHOOSE_ATTACK:5;
-        }else s->substate67_stage=5;
     }
     if(s->substate67_stage==CHOOSE_ATTACK){
         /* The scheduled 272588 weapon probe returns zero for dependency 0220. */

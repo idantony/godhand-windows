@@ -92,6 +92,50 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
   TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&!memcmp(prior,a,sizeof(prior))&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
  }
  *motion=live;e->resource=resource;e->published=1;e->initialize.model.model.script=script;(void)bound;
+ /* Selector12 calls262AA8 with holding C0, never the idle C1 certificate.
+  * Stop at the genuine chooser capability boundary after that decision. */
+ gh_actor_motion_call holding={0};
+ TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&holding,motion,&motion->b,
+  word(resource.bytes+0x1bc0),word(resource.bytes+0x1bc4),0,10,0,0)&&
+  !gh_actor_motion_call_step_002a8578(&holding));
+ const gh_actor_motion retreat=*motion;
+ memcpy(a,base,sizeof(base));tf_put(a+0x2f4,0x00071200);tf_put(a+0x738,1);
+ tf_put(a+0x618,0x42c80000);manager[0x53c]=1;
+ uint8_t retreat_actor[GH_EM202_BYTES];memcpy(retreat_actor,a,sizeof(retreat_actor));
+ const gh_game_mt retreat_mt=e->b.init->random;
+ for(unsigned bad=0;bad<8;++bad){
+  *motion=retreat;e->resource=resource;
+  if(bad==0)motion->original_call.release_previous=1;
+  if(bad==1)motion->original_call.start_frame_bits=0x40000000;
+  if(bad==2)motion->original_call.blend_frames=2;
+  if(bad==3)motion->original_call.flags=2;
+  if(bad==4)motion->sequence_offset++;
+  if(bad==5)motion->b.borrowed_resource_handle=1;
+  if(bad==6)e->resource.source.generation++;
+  if(bad==7)motion->original_call.motion_offset=word(resource.bytes+0x1bc8);
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x217980,.substate67_stage=226,
+   .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+  TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+   !memcmp(retreat_actor,a,sizeof(retreat_actor))&&!memcmp(&retreat_mt,&e->b.init->random,sizeof(retreat_mt)));
+ }
+ *motion=retreat;e->resource=resource;
+ move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x217980,.substate67_stage=226,
+  .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+ for(unsigned retry=0;retry<2;++retry)
+  TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+   move.frontier==0x1d0408&&move.substate67_stage==228&&
+   !memcmp(retreat_actor,a,sizeof(retreat_actor))&&!memcmp(&retreat_mt,&e->b.init->random,sizeof(retreat_mt)));
+ /* Resume after the completed ray: unavailable AT must not repeat motion,
+  * root movement, alpha or holding countdown while24BDA0 is pending. */
+ tf_put(a+0x16a0,0);tf_put(a+0x16a8,0x41200000);
+ memcpy(retreat_actor,a,sizeof(retreat_actor));
+ move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x217980,.substate67_stage=233,
+  .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+ for(unsigned retry=0;retry<2;++retry)
+  TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+   move.frontier==0x2c2b58&&move.substate67_stage==233&&
+   !memcmp(retreat_actor,a,sizeof(retreat_actor))&&!memcmp(&retreat_mt,&e->b.init->random,sizeof(retreat_mt)));
+ puts("PASS own220 retreat real holding C0 reaches chooser, eight identity refusals, chooser/door-jump retry preserves actor and MT");
  printf("PASS own220 idle %u radius/retreat/frontness/rank/level vectors, two real idle/turn C1 rows, signed clock/attack MT, paused-tail no redraw, ten source/C1/owner refusals; bounded body only\n",vectors);
  memcpy(a,before,sizeof(before));memcpy(manager,saved_manager,sizeof(saved_manager));e->b.init->random=random;e->b.work->room=room;e->b.save=save;tf_put((uint8_t*)e->b.work+0x5e4,flags);
 }
