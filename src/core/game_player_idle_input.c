@@ -242,9 +242,10 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
   const int mode_one_r2=(seq&0x10u)&&(pressed&2u);
   if(buffered_attack||mode_one_r2)s->phase=4;
   else if(seq&0x40u){
-   /* 123AB8 bypasses the attack dispatch while this taunt frame lacks bit10. */
-   const int taunt_attack_closed=r104_taunt&&!(seq&0x10u);
-   if(!taunt_attack_closed&&(pressed&1u||p[0x621]||p[0x622]||p[0x623]||p[0x624]))
+   /* Original123AB8 enters123ACC only with SEQ10. A SEQ40-only
+    * frame retains early face-button buffers and continues to1240F8;
+    * this gate is shared by Heat, dodge and taunt callers. */
+   if((seq&0x10u)&&(pressed&1u||p[0x621]||p[0x622]||p[0x623]||p[0x624]))
     return fail(s,0x123acc,GH_PLAYER_FRAME_UNSUPPORTED);
    if(!b->auxiliary_bindings_known||b->aux_698||b->aux_6a0||w(p+0x698)||w(p+0x6a0))
     return fail(s,0x1240f8,GH_PLAYER_FRAME_UNSUPPORTED);

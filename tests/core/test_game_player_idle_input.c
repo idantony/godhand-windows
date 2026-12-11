@@ -80,11 +80,80 @@ static void test_forward_evade_square(gh_room_pools *pools){
    .current_player=&player.view,.auxiliary_bindings_known=1,.save={save,sizeof(save)}},.targets={.pools=pools,.player=&player.view}};
   gh_player_idle_input call={0};int result=17;
   gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
-  if(trial==3)C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==0x123acc&&result==17);
-  else C(!status&&result==(trial!=0)&&w(raw+0x2f4)==(trial?0xb00u:0x10700u));
+  C(!status&&result==(trial==1||trial==2)&&w(raw+0x2f4)==(trial==1||trial==2?0xb00u:0x10700u));
   C(w(raw+0x548)==0x00640064&&!memcmp(&random,&init->random,sizeof(random)));
  }
  free(init);puts("PASS original forward evade Square: bit10 combo readiness/bit20/exhausted set and closed bit40-only, unchanged HP/MT");
+}
+static void test_mode_one_closed_attack_window(gh_room_pools *pools)
+{
+ const uint16_t rooms[]={0x100,0x101,0x102,0x103,0x104,0x200};
+ const unsigned states[]={6,7,8,9,10};
+ const int rounds[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);unsigned vectors=0;
+ for(unsigned room=0;room<6;++room)for(unsigned state=0;state<5;++state)
+ for(unsigned round=0;round<4;++round)for(unsigned buttons=1;buttons<16;++buttons){
+  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_game_title_player player={0};gh_boot_work work={0};
+  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+  memset(init,0,sizeof(*init));gh_game_mt_seed_0030f2b0(&init->random,7);const gh_game_mt random=init->random;
+  work.room=rooms[room];const uint32_t initial=0x10000u|(states[state]<<8);
+  put(raw+0x2f4,initial);put(raw+0x548,0x00640064);put(raw+0x15f4,0x10);
+  put(raw+0x5e0,0x00030002);const uint16_t seq=0x1040;memcpy(raw+0x3ac,&seq,2);
+  raw[0x621]=(buttons&1)?3:0;raw[0x622]=(buttons&2)?3:0;
+  raw[0x623]=(buttons&4)?3:0;raw[0x624]=(buttons&8)?3:0;
+  put((uint8_t*)&work+8,0x80u|((buttons&2)?1u:0u)|((buttons&4)?2u:0u)|((buttons&8)?4u:0u));
+  put(init->heat,0x42f00000);put(init->heat+4,0x42f00000);put(init->heat+12,0x42f00000);init->heat[0x10]=1;
+  gh_player_idle_input_bindings b={.frame={.player=&player,.work=&work,.init=init,
+    .current_player=&player.view,.auxiliary_bindings_known=1},.targets={.pools=pools,.player=&player.view}};
+  gh_player_idle_input call={0};int result=17;
+  C(!fesetround(rounds[round]));feclearexcept(FE_ALL_EXCEPT);feraiseexcept(FE_DIVBYZERO);
+  const int exceptions=fetestexcept(FE_ALL_EXCEPT);
+  if(room==2&&states[state]==8&&!round&&buttons==1){
+   b.frame.auxiliary_bindings_known=0;
+   C(gh_game_player_dodge_input_00123938(&call,&b,&result)==GH_PLAYER_FRAME_UNSUPPORTED&&
+     call.frontier==0x1240f8&&result==17&&w(raw+0x2f4)==initial&&raw[0x621]==3);
+   /* Bound input owns a copied binding: retry with the missing capability
+    * supplied to that same invocation, preserving its source identity. */
+   call.b.frame.auxiliary_bindings_known=1;b.frame.auxiliary_bindings_known=1;
+  }
+  C(!gh_game_player_dodge_input_00123938(&call,&b,&result)&&!result&&call.phase==100&&
+    w(raw+0x2f4)==initial&&w(raw+0x5e0)==0x00030002&&w(raw+0x15f4)==0x510&&
+    raw[0x621]==((buttons&1)?3:0)&&raw[0x622]==((buttons&2)?3:0)&&
+    raw[0x623]==((buttons&4)?3:0)&&raw[0x624]==((buttons&8)?3:0)&&
+    w(raw+0x548)==0x00640064&&w(init->heat+4)==0x42f00000&&init->heat[0x10]==1&&
+    !memcmp(&random,&init->random,sizeof(random))&&fegetround()==rounds[round]&&fetestexcept(FE_ALL_EXCEPT)==exceptions);
+  ++vectors;
+ }
+ C(!fesetround(FE_TONEAREST));free(init);
+ printf("PASS original mode1 SEQ1040 closed attack window: %u early face-button vectors retain buffers/state/Heat/MT and FEnv across rooms/callers\n",vectors);
+}
+static void test_heat_transition_early_square(gh_room_pools *pools)
+{
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ for(unsigned finishing=0;finishing<2;++finishing){
+  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_game_title_player player={0};gh_boot_work work={.room=0x102};
+  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));memset(init,0,sizeof(*init));
+  const uint32_t initial=finishing?0x00010900u:0x00010800u;
+  put(raw+0x2f4,initial);put(raw+0x548,0x00640064);put(raw+0x15f4,0x10);
+  raw[0x621]=3;put((uint8_t*)&work+8,128);const uint16_t seq=0x1040;memcpy(raw+0x3ac,&seq,2);
+  put(init->heat,0x42f00000);put(init->heat+4,0x42f00000);put(init->heat+12,0x42f00000);init->heat[0x10]=1;
+  gh_game_mt_seed_0030f2b0(&init->random,7);const gh_game_mt random=init->random;
+  gh_player_idle_input input={0};
+  gh_player_idle_input_bindings b={.frame={.player=&player,.work=&work,.init=init,
+    .current_player=&player.view,.auxiliary_bindings_known=1,.idle_input=&input,.take_binding_known=1},
+    .targets={.pools=pools,.player=&player.view}};
+  b.frame.idle_input_bindings=&b;
+  /* Finite continuation after the genuine caller's completed sample/root
+   * services. Subsequent post-state capability remains a separate boundary. */
+  gh_game_player_frame frame={.b=b.frame,.bound=1,.stage=15,
+    .state_entry=finishing?0x1142e0:0x114120,.hurt_phase=9};
+  const gh_player_frame_status status=gh_game_player_frame_00108ab0(&frame,&b.frame);
+  C(status&&frame.stage>=16&&frame.hurt_phase==10&&!frame.input_result&&
+    input.phase==100&&frame.frontier!=0x123acc&&w(raw+0x2f4)==initial&&raw[0x621]==3&&
+    (w(raw+0x3ac)&0xffffu)==0x1840&&w(raw+0x674)==0x3d4ccccd&&
+    w(init->heat+4)==0x42f00000&&init->heat[0x10]==1&&!memcmp(&random,&init->random,sizeof(random)));
+ }
+ free(init);puts("PASS R102 Heat start/end caller INPUT continuations retain early Square and finish input before the independent post-state boundary");
 }
 static void test_reaction_square_rooms(gh_room_pools *pools)
 {
@@ -107,7 +176,7 @@ static void test_reaction_square_rooms(gh_room_pools *pools)
    .targets={.pools=pools,.player=&player.view}};
   gh_player_idle_input call={0};int result=17;
   const gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
-  const int denied=trial==3||(trial>=5&&trial<=9)||trial>=12;
+  const int denied=(trial>=5&&trial<=9)||trial>=12;
   if(denied)C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==(trial>=12?0x123b14u:0x123accu)&&result==17&&w(raw+0x2f4)==initial);
   else C(!status&&result==(trial==1||trial==2)&&w(raw+0x2f4)==(trial==1||trial==2?0xb00u:initial));
   C(w(raw+0x548)==0x00640005&&!w(raw+0x54c)&&!memcmp(&random,&init->random,sizeof(random)));
@@ -192,11 +261,11 @@ static void test_dodge_triangle(gh_room_pools *pools)
   gh_player_idle_input call={0};int result=17;
   C(!fesetround(rounds[round]));feclearexcept(FE_ALL_EXCEPT);feraiseexcept(FE_DIVBYZERO);const int exceptions=fetestexcept(FE_ALL_EXCEPT);
   const gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
-  if(mode==4||mode==5||mode==6||mode==7){
+  if(mode==5||mode==6||mode==7){
    C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==(mode==7?0x123f44u:0x123accu)&&
      result==17&&w(raw+0x2f4)==0x01010600);
    C(gh_game_player_dodge_input_00123938(&call,&b,&result)==status&&w(raw+0x2f4)==0x01010600);
-  }else if(mode==1||mode==8)C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==0x01010600);
+  }else if(mode==1||mode==4||mode==8)C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==0x01010600);
   else C(!status&&result==1&&call.phase==100&&w(raw+0x2f4)==0x0b00&&w(raw+0x5e0)==0x00010000);
   C(w(raw+0x548)==0x000a0064&&w(raw+0x160c)==11&&!w(raw+0x54c)&&raw[0x622]==3&&w(init->heat+4)==0x42480000&&
     w((uint8_t *)&work+4)==16&&w((uint8_t *)&work+8)==(mode==6?1u:mode==3?16u:0u)&&
@@ -248,4 +317,6 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  test_forward_evade_square(&pools);
  test_dodge_triangle(&pools);
  test_reaction_square_rooms(&pools);
+ test_mode_one_closed_attack_window(&pools);
+ test_heat_transition_early_square(&pools);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));free(init);free(data);puts("PASS R100 same registry idle-input: pending2E retry,4FEnv, Heat minimum/state9,ready8,dodge6,modal preciseDoorquery then originalskipgate");return 0;}
