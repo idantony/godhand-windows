@@ -3793,6 +3793,7 @@ static gh_effect_status devil_draw_packet(void *context,const gh_effect_trans_pa
 }
 
 static int check_devil_manager_retirement(gh_enemy_ems *,const gh_enemy_actor *,const gh_enemy_request *,const gh_effect_create_bindings *,const gh_enemy_actor_bindings *,gh_se_voice_engine *,gh_sound_control *,const void *,size_t,gh_heap *,const gh_title_player_view *,const gh_scene_nearcheck *);
+static int check_registered_transform_player_take(gh_enemy_ems *,const gh_enemy_ems_live *,const gh_enemy_actor_bindings *,const void *,size_t);
 typedef struct {
     gh_game_title_player *player;
     gh_sound_control sound;
@@ -8869,6 +8870,7 @@ static int check_devil_manager_retirement(gh_enemy_ems *owner,const gh_enemy_act
  unsigned slot=0;while(slot<64&&init->enemy_last!=init->enemies+20*slot)++slot;CHECK(slot<64);
  gh_game_title_player *actor=init->enemy_actors[slot];uint32_t handle;gh_enemy_ems_live live;
  CHECK(actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&handle&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.devil);
+ CHECK(!check_registered_transform_player_take(owner,&live,b,elf,elf_size));
  const unsigned parts=live.model->parts_allocated,nodes=live.model->script.mesh_count;
  CHECK(!check_devil_grab_opening(owner,&live,effects,b,player,navigation,elf,elf_size));
  CHECK(!check_devil_grab_hold(owner,&live,effects,b,player,navigation,elf,elf_size));
@@ -9088,6 +9090,7 @@ static int check_enemy_destructors(gh_enemy_ems *owner,gh_game_init_state *init,
 }
 
 #include "registered_unarmed_take_fixture.inc"
+#include "registered_transform_take_fixture.inc"
 #include "registered_md0_mirror_fixture.inc"
 #include "registered_transform_motion_fixture.inc"
 
