@@ -1480,7 +1480,7 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
  const unsigned selector=p[0x2f5],phase=p[0x2f6];
  if(live.devil){
   const gh_enemy_entry *entry=live.devil_entry;
-  if(s->b.work->room!=0x100||p[0x2f4]!=1||selector!=0xd||phase||p[0x2f7]||
+  if(!gh_enemy_entry_devil_hold_source(entry)||p[0x2f4]!=1||selector!=0xd||phase||p[0x2f7]||
      !entry||!entry->published||entry->handle!=s->player_grab_attacker||entry->b.work!=s->b.work||
      entry->b.init!=s->b.init||live.physical_row!=64||live.enemy202||live.actor!=&entry->object||
      live.init!=s->b.init||!live.model||live.model->root.bytes!=entry->object.view.bytes)
@@ -7274,7 +7274,7 @@ static gh_actor_motion_status west_devil_player_grab_00129718(void *context,cons
  gh_game_services *s=context;gh_enemy_ems_live live={0};
  if(!s||!entry||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
  *frontier=0x129718;
- if(argument!=5||s->b.work->room!=0x100||entry->b.work!=s->b.work||entry->b.init!=s->b.init||
+ if(argument!=5||!gh_enemy_entry_devil_hold_source(entry)||entry->b.work!=s->b.work||entry->b.init!=s->b.init||
     !entry->published||!entry->handle||gh_enemy_ems_live_at(s->enemies,entry->handle,&live)||
     !live.devil||live.physical_row!=64||live.enemy202||live.devil_entry!=entry||
     live.actor!=&entry->object||live.init!=s->b.init||!live.model||
@@ -7400,7 +7400,7 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
  int32_t mode;memcpy(&mode,&r->mode,4);
  gh_effect_create_request request={.bank=r->parameter_bits,.index=(uint32_t)r->kind,.actor=r->actor,.mode=mode,.selector=r->selector};
  gh_effect_create_call*c=&s->player_effect_create;gh_effect_status e;
- const int devil_hold=s->b.work->room==0x100&&r->actor==&s->title_player.view&&
+ const int devil_hold=r->actor==&s->title_player.view&&
    !request.bank&&request.index==0x38&&!request.mode&&request.selector==-1&&
    u32(r->actor->bytes+0x2f4)==0x00010d01u;
  if(!c->active||c->complete){e=r->sequence_scale?(devil_hold?
@@ -9008,12 +9008,11 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   if(!lookup&&grab.enemy202){
    grab_attacker=&grab.enemy202->entry.object.view;
    grab_resource=grab.enemy202->entry.resource;
-  }else if(!lookup&&s->b.work->room==0x100&&v->bytes[0x2f4]==1&&v->bytes[0x2f5]==0xd&&
+  }else if(!lookup&&v->bytes[0x2f4]==1&&v->bytes[0x2f5]==0xd&&
      grab.devil&&grab.physical_row==64&&grab.devil_entry&&grab.actor==&grab.devil_entry->object&&
      grab.devil_entry->published&&grab.devil_entry->b.init==s->b.init&&
      grab.devil_entry->b.work==s->b.work&&grab.model&&grab.model->root.bytes==grab.actor->view.bytes&&
-     grab.devil_entry->request.object_kind==0x220&&grab.devil_entry->request.dependency_kind==0x220&&
-     grab.devil_entry->request.entry_number==0xff){
+     gh_enemy_entry_devil_hold_source(grab.devil_entry)){
    grab_attacker=&grab.devil_entry->object.view;
    grab_resource=grab.devil_entry->resource;
   }else{

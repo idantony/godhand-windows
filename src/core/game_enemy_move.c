@@ -2231,11 +2231,15 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     }
 #endif
     const int registered_devil_melee=registered_devil_attack_motion(s);
-    const int registered_devil_grab=registered_devil_grab_motion(s);
+    const int registered_devil_grab=s->pending_ai_pc==0x234d30&&registered_devil_grab_motion(s);
     if(s->pending_ai_pc==0x234d30&&!s->enemy&&dependency==0x220&&
        (s->runtime.entry->transform_owner||s->runtime.entry->request.flags==0x02000000u)&&
        !registered_devil_grab)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(!registered_devil_grab&&!registered_devil_melee&&!canonical_escape&&!registered_sweep&&!charge&&!charge_records&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
+    const int registered_devil_hold=s->pending_ai_pc==0x236c60&&registered_devil_grab_motion(s);
+    if(s->pending_ai_pc==0x236c60&&!s->enemy&&dependency==0x220&&
+       s->runtime.entry->request.flags==0x02000000u&&!registered_devil_hold)
+        return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(!registered_devil_grab&&!registered_devil_hold&&!registered_devil_melee&&!canonical_escape&&!registered_sweep&&!charge&&!charge_records&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
        !route&&!lunge&&!em0f_strike&&!wave4_short&&!wave4_escape&&!r101&&!r102&&!r102_em02&&!west_em02&&!r200_em02&&!registered_sequence&&!r102_em0a&&!story_escape&&!r200_melee&&!r200_trail&&
        !r105&&!arena&&!arena_boss_attack&&!paired_boss&&!arena_escape&&!formation&&!arena_slide&&!bound_slide&&!arena_em0a&&
        ((!devil&&!devil_grab&&!devil_hold&&!devil_ranged&&!devil_melee&&!devil_combo&&!escape&&!em0a&&(s->pending_ai_pc!=0x21a538||
@@ -2250,7 +2254,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     /* Actual EM20 SEQ127300 has no particle records. Its voice is consumed
      * separately; an unexpected nonempty queue remains unsupported. */
-    if((registered_devil_grab||devil_grab||devil_hold)&&count)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
+    if((registered_devil_grab||registered_devil_hold||devil_grab||devil_hold)&&count)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     if(count>8)return stop(s,0x14fb48,GH_ACTOR_MOTION_BOUNDS);
     if(charge_records&&(count>2||s->death_effect_cursor>count))
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -4695,20 +4699,23 @@ static int registered_devil_retreat_motion(const gh_enemy202_move *s)
     call->blend_frames==10&&m->blend_frames==10&&call->flags==mirror&&m->flags==mirror;
 }
 
-/* 23566C consumes the issued EM20 1D90/1D94 clip with C1/start0/mix10.
+/* 23566C opens EM20 1D90 with mix10. 236CE4 binds the paired hold
+ * at 1D98 with zero blend and flags. Both use C1/start0.
  * This is a native owner certificate, never an enemy-wrapper cast. */
 static int registered_devil_grab_motion(const gh_enemy202_move *s)
 {
- if(s->pending_ai_pc!=0x234d30||!registered_devil_resource(s))return 0;
+ const int hold=s->pending_ai_pc==0x236c60;
+ if((!hold&&s->pending_ai_pc!=0x234d30)||!registered_devil_resource(s))return 0;
+ const uint32_t row=hold?0x1d98:0x1d90,blend=hold?0:10;
  const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
  const gh_object_view *r=&e->resource;const gh_actor_motion_invocation *c=&m->original_call;
- return r->file_extent>=0x1d98&&m->bound&&m->complete&&m->sequence_valid&&
+ return r->file_extent>=row+8&&m->bound&&m->complete&&m->sequence_valid&&
     m->motion.bytes==r->bytes&&m->motion.size==r->file_extent&&c->complete&&c->release_previous&&
     c->model==m->b.model&&c->work==e->b.work&&c->resource==r->bytes&&c->resource_bytes==r->file_extent&&
-    c->motion_offset==word(r->bytes+0x1d90)&&c->candidate_offset==word(r->bytes+0x1d94)&&
+    c->motion_offset==word(r->bytes+row)&&c->candidate_offset==word(r->bytes+row+4)&&
     c->motion_offset==m->motion.offset&&c->candidate_offset==m->sequence_offset&&
-    !c->start_frame_bits&&!m->start_frame_bits&&c->blend_frames==10&&m->blend_frames==10&&
-    c->flags==m->flags&&!(c->flags&~2u);
+    !c->start_frame_bits&&!m->start_frame_bits&&c->blend_frames==blend&&m->blend_frames==blend&&
+    c->flags==m->flags&&(hold?!c->flags:!(c->flags&~2u));
 }
 
 /* 21F5A4 opens the authored EM20 attack row with start0/blend10/C1.
@@ -12251,10 +12258,14 @@ static gh_actor_motion_status advance_devil_hold_00236c60(gh_enemy202_move *s,ui
     gh_actor_motion *motion=runtime->motion;
     const gh_boot_work *work=runtime->entry->b.work;
     uint32_t pc=0;
-    if(s->enemy||work->room!=0x100||word(p+0x564)!=0x220||half(p+0x2fe)!=0x220||
+    const int own=runtime->entry->request.flags==0x02000000u;
+    if(s->enemy||(own?(!registered_devil_resource(s)||!gh_enemy_entry_devil_hold_source(runtime->entry)||
+       p[0x2f6]>1||(p[0x2f6]&&!registered_devil_grab_motion(s))):work->room!=0x100)||
+       word(p+0x564)!=0x220||half(p+0x2fe)!=0x220||
        half(p+0x640)!=0xff||p[0x1650]||word(p+0x16c4)||p[0x2f7]||
        !s->player||!s->player->bytes||s->player->size<0x55c)
         return stop(s,0x236c60,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(own&&!s->wait_resource.owner)s->wait_resource=runtime->entry->resource.source;
     if(!s->substate67_stage)s->substate67_stage=ENTER;
     if(s->substate67_stage==ENTER){
         if(!runtime->bindings->solids||gh_collision_solid_set_enabled_001351d8(runtime->bindings->solids,actor,0,&pc))

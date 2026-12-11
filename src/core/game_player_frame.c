@@ -94,14 +94,12 @@ gh_player_frame_status gh_game_player_devil_grab_00129718(gh_player_devil_grab_c
  const uint8_t *enemy=actor->bytes;
  const gh_title_player_view *player=&b->player->view;
  gh_enemy_ems_live live;
- if(argument!=5||b->work->room!=0x100||entry->b.work!=b->work||entry->b.init!=b->init||
+ if(argument!=5||entry->b.work!=b->work||entry->b.init!=b->init||
     !entry->published||!entry->handle||!enemy||actor->size<0x1944||
     actor->original_vtable214!=0x4479c8||w(enemy+0x214)!=0x4479c8||
     half(enemy+0x2fe)!=0x220||w(enemy+0x564)!=0x220||half(enemy+0x640)!=0xff||
     enemy[0x1650]||w(enemy+0x16c4)||w(enemy+0x2f4)!=0x5000||
-    entry->request.object_kind!=0x220||entry->request.dependency_kind!=0x220||
-    entry->request.flags!=0x400000||entry->request.entry_number!=0xff||
-    entry->request.appearance||entry->request.dependency_flags||
+    !gh_enemy_entry_devil_hold_source(entry)||
     player->original_vtable214!=0x41d220||w(player->bytes+0x214)!=0x41d220||
     half(player->bytes+0x2fe)!=0x100||
     gh_enemy_ems_live_at(b->enemies,entry->handle,&live)||!live.devil||live.enemy202||
@@ -1998,15 +1996,13 @@ static gh_player_frame_status hurt_devil_grab_0011cee8(gh_game_player_frame *s)
  const gh_title_player_view *attacker=b->grab_attacker;
  uint8_t *p=actor->bytes;
  gh_enemy_ems_live live={0};uint32_t pc=0;
- if(b->work->room!=0x100||!actor->alias_f0||!attacker||!attacker->bytes||
+ if(!actor->alias_f0||!attacker||!attacker->bytes||
     attacker->size<0x1944||!b->enemies||!w(p+0x694)||
     gh_enemy_ems_live_at(b->enemies,w(p+0x694),&live)||!live.devil||live.enemy202||
     live.physical_row!=64||!live.devil_entry||live.actor!=&live.devil_entry->object||
     attacker!=&live.actor->view||live.init!=b->init||!live.devil_entry->published||
     live.devil_entry->b.work!=b->work||live.devil_entry->b.init!=b->init||
-    live.devil_entry->request.object_kind!=0x220||live.devil_entry->request.dependency_kind!=0x220||
-    live.devil_entry->request.flags!=0x400000||live.devil_entry->request.entry_number!=0xff||
-    live.devil_entry->request.appearance||live.devil_entry->request.dependency_flags||
+    !gh_enemy_entry_devil_hold_source(live.devil_entry)||
     attacker->original_vtable214!=0x4479c8||w(attacker->bytes+0x214)!=0x4479c8||
     half(attacker->bytes+0x2fe)!=0x220||w(attacker->bytes+0x564)!=0x220||
     half(attacker->bytes+0x640)!=0xff||attacker->bytes[0x1650]||w(attacker->bytes+0x16c4)||
@@ -4601,7 +4597,9 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   uint32_t method,descriptor;
   const unsigned selector=p[0x2f5];
   const int r104_grab=selector==9&&b->work->room==0x104;
-  const int devil_grab=selector==0xd&&b->work->room==0x100;
+  const int devil_grab=selector==0xd&&(b->work->room==0x100||
+   (b->grab_attacker&&b->enemies&&w(p+0x694)&&
+    gh_enemy_ems_transform_take_model(b->enemies,b->grab_attacker)));
   if(selector!=0&&selector!=1&&selector!=2&&selector!=3&&selector!=4&&
      selector!=5&&selector!=6&&selector!=8&&!r104_grab&&selector!=0xa&&selector!=0xb&&!devil_grab&&selector!=0xf)
    return fail(s,0x11a820,GH_PLAYER_FRAME_UNSUPPORTED);
@@ -5099,7 +5097,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
        p[0x2f6]==1&&!p[0x2f7]&&entry[1]>=0x29&&entry[1]<=0x2b&&mode==0;
      const int held_impact=b->work->room==0x104&&s->state_entry==0x11bf20&&p[0x2f6]==3&&!p[0x2f7]&&
        entry[0]==0xa8&&entry[1]==0x19&&!entry[8]&&mode==UINT32_MAX&&flags==1;
-     const int devil_grab=b->work->room==0x100&&s->state_entry==0x11cee8&&
+     const int devil_grab=s->state_entry==0x11cee8&&
        p[0x2f4]==1&&p[0x2f5]==0xd&&p[0x2f6]==1&&!p[0x2f7]&&
        entry[0]==0&&entry[1]==0x38&&entry[8]==0xff&&mode==0&&flags==5&&
        b->grab_attacker&&b->grab_attacker->bytes&&b->grab_attacker->size>=0x1944&&

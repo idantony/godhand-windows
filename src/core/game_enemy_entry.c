@@ -220,6 +220,17 @@ int gh_enemy_entry_has_registered_transform_resource(const gh_enemy_entry *e)
     e->initialize.model.texture.bytes==texture.bytes&&e->initialize.model.texture.size==texture.size;
 }
 
+int gh_enemy_entry_devil_hold_source(const gh_enemy_entry *e)
+{
+ if(!e||!e->b.work||e->request.object_kind!=0x220||e->request.dependency_kind!=0x220||
+    e->request.entry_number!=0xff||e->request.appearance||e->request.dependency_flags)return 0;
+ if(e->request.flags==0x400000u)return e->b.work->room==0x100;
+ /* The 02000000 child retains its own 1D98/1DA0 rows even after the
+  * parent leaves. Never borrow a model or re-resolve the retired parent. */
+ return e->request.flags==0x02000000u&&gh_enemy_entry_has_registered_transform_resource(e)&&
+    word(e->object.view.bytes,0x1644)==e->request.flags&&e->resource.file_extent>=0x1da8;
+}
+
 int gh_enemy_entry_is_registered_transform(const gh_enemy_entry *e)
 {
  return gh_enemy_entry_has_registered_transform_resource(e)&&e->initialize.entry_parent&&

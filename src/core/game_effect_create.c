@@ -1170,7 +1170,7 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
      (w(actor->bytes+0x2fc)>>16)!=0x100||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x23||
      actor->bytes[0x2f6]!=1||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0&&request->index==0x38&&!request->mode){
-  if(!work||work->room!=0x100||!actor->bytes||actor->size<0x300||
+  if(!work||(work->room!=0x100&&work->room!=0x102)||!actor->bytes||actor->size<0x300||
      actor->original_vtable214!=0x41d220||(w(actor->bytes+0x2fc)>>16)!=0x100||
      w(actor->bytes+0x2f4)!=0x00010d01u||scale!=w(actor->bytes+0x114))return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0&&request->index==0x4d&&!request->mode){
@@ -1954,7 +1954,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  }
  if(c->request.bank==0&&c->request.index==0x38){
   const gh_title_player_view *actor=c->request.actor;
-  if(!c->configuration_nested_scale||b->work->room!=0x100||c->request.mode||c->request.selector!=-1||
+  if(!c->configuration_nested_scale||(b->work->room!=0x100&&b->work->room!=0x102)||c->request.mode||c->request.selector!=-1||
      !actor||!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x41d220||
      (w(actor->bytes+0x2fc)>>16)!=0x100||w(actor->bytes+0x2f4)!=0x00010d01u||
      c->configuration_nested_scale!=w(actor->bytes+0x114)||c->count!=7||!b->model||

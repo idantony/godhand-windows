@@ -58,6 +58,8 @@ gh_actor_model_status gh_enemy_devil_entry_002905d0(gh_enemy_devil_entry *,
 int gh_enemy_entry_is_registered_transform(const gh_enemy_entry *);
 /* Completed consumer retries: retain own child/resource proof without re-reading parent. */
 int gh_enemy_entry_has_registered_transform_resource(const gh_enemy_entry *);
+/* EM20's 235A18 arg5 dispatch is shared by the two spawn modes. */
+int gh_enemy_entry_devil_hold_source(const gh_enemy_entry *);
 const gh_title_player_view *gh_enemy_devil_entry_parent_view(const gh_enemy_devil_entry *);
 gh_actor_model_status gh_enemy_devil_entry_abort_prefix(gh_enemy_devil_entry *);
 /* Nativeabort only ownpausedprefix, not original290770/virtual destructor. */

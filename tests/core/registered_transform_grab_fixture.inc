@@ -138,11 +138,32 @@ static void transform_grab_component(gh_enemy_entry *e,gh_actor_motion *motion,g
   TM_CHECK(count>1&&count<200&&probe.completed==1&&probe.calls==2);
   if(reach)TM_CHECK(word(a+0x2f4)==0x5000&&probe.grab_calls==3);
   else TM_CHECK(word(a+0x2f4)==(high?0x01001200u:0u)&&!probe.grab_calls);
+  if(reach&&e->request.flags==0x02000000u){
+   TM_CHECK(gh_enemy_entry_devil_hold_source(e));
+   e->resource.source.generation++;
+   TM_CHECK(!gh_enemy_entry_devil_hold_source(e));e->resource=resource;
+   tf_put(a+0x1644,0);TM_CHECK(!gh_enemy_entry_devil_hold_source(e));tf_put(a+0x1644,e->request.flags);
+   for(unsigned frame=0;frame<2;++frame){
+    gh_enemy202_move hold={.stage=10,.pending_ai_pc=0x236c60,.impact_bindings=*effects,
+     .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+    TM_CHECK(!gh_enemy202_move_bind_opacity(&hold,&opacity));
+    gh_actor_motion_status status=gh_enemy_devil_move_00208be0(&hold,&runtime,&player.view,e->b.boot_elf,e->b.boot_elf_bytes);
+    if(status)fprintf(stderr,"EM20 hold frame%u status%u at%08X state%08X stage%u seq%08X\n",
+        frame,status,hold.frontier,word(a+0x2f4),hold.substate67_stage,word(a+0x3ac));
+    TM_CHECK(!status&&hold.original_returned&&word(a+0x2f4)==0x15000&&death_half(a+0x56e)==14-frame);
+    TM_CHECK(motion->motion.offset==word(resource.bytes+0x1d98)&&motion->sequence_offset==word(resource.bytes+0x1d9c)&&
+        motion->original_call.complete&&motion->original_call.release_previous&&!motion->original_call.flags&&
+        !motion->original_call.blend_frames&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+    ++motion->original_call.candidate_offset;
+    TM_CHECK(gh_enemy_sequence_effects_0014fb48(&hold)==GH_ACTOR_MOTION_UNSUPPORTED);
+    --motion->original_call.candidate_offset;
+   }
+  }
   gh_actor_motion_call close={0};TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&close,motion,original_motion_release,&release)&&
    !gh_actor_motion_call_release_step_002a84a8(&close));
  }
  uint32_t pc=0;TM_CHECK(!gh_collision_solid_set_enabled_001351d8(b->solids,&e->object.view,(solid_flags&1u)!=0,&pc));
  *motion=saved_motion;memcpy(a,saved,sizeof(saved));e->resource=resource;e->request=request;e->transform_owner=owner;
  *e->b.work=work;e->b.save=saved_save;e->b.init->random=random;e->b.init->active_camera=old_camera;e->b.init->enemies[0x53c]=grab_count;
- printf("PASS registered own220 4B rooms100/102/104 mirrors0/1 levels1/5: %u native frames,%u CORE82 retry contracts,%u typed arg5 callback boundaries; issued1D90 C1, empty FX, unchangedMT, missing arg5 service recovery, paused source and8 refusals, no enemy wrapper; selector50 animation not claimed\n",frames,voices,successes);
+ printf("PASS registered own220 4B rooms100/102/104 mirrors0/1 levels1/5: %u native frames,%u CORE82 retry contracts,%u typed arg5 callback boundaries; issued1D90 C1, empty FX, unchangedMT, missing arg5 service recovery, paused source and8 refusals, no enemy wrapper; 02000000 selector50 paired C1 first two updates\n",frames,voices,successes);
 }
