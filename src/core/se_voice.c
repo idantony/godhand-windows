@@ -3152,6 +3152,22 @@ static int core_r102_weapon_contact(const struct voice *v,int16_t bank,int16_t p
                    w(sample+8)==0x5fc080ffu&&!w(sample+12)));
 }
 
+/* Original23D7D0 direct CORE F6, on the canonical registered EM02 MD2. */
+static int registered_md2_deflect_voice(const struct voice *v)
+{
+ const gh_actor_model *m=v->model;
+ if(!v->direct_request||v->part_index!=-1||!m||!m->root.bytes||m->root.size<0x17c4||
+    !gh_enemy_entry_model_is_registered(m))return 0;
+ const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
+ gh_object_source_witness witness;gh_bundle_entry md;
+ return e->request.object_kind==0x202&&e->request.dependency_kind==0x20a&&
+    !e->request.dependency_flags&&e->initialize.model.occurrence==2&&
+    h(a+0x2fe)==0x202&&w(a+0x564)==0x20a&&h(a+0x2f4)==0x6f00&&!a[0x2f6]&&!a[0x2f7]&&
+    finite_resource_source(m,e->resource.bytes,e->resource.file_extent,&witness)&&
+    !gh_enemy_bundle_find(e->resource.bytes,e->resource.file_extent,"MD",2,&md)&&
+    md.bytes==m->script.bytes&&md.size==m->script.size;
+}
+
 static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
 {
  if(v->part_index!=-1||v->requested_bank||v->info.bank||
@@ -3166,7 +3182,8 @@ static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
     model->enemy_entry->resource.kind==0x202&&model->enemy_entry->request.object_kind==0x202&&
     model->enemy_entry->request.dependency_kind>=0x200&&model->enemy_entry->request.dependency_kind<=0x204&&
     h(actor+0x2f4)==0x6f00&&!actor[0x2f6]&&!actor[0x2f7];
- if(!player&&!boss_deflect&&!normal_deflect)return 0;
+ const int md2_deflect=registered_md2_deflect_voice(v);
+ if(!player&&!boss_deflect&&!normal_deflect&&!md2_deflect)return 0;
  if(player&&v->info.program==0xf5&&(v->model->work->room==0x103||
     (v->model->work->room==0x104&&v->model->root.size>=0x1610&&w(v->model->root.bytes+0x160c)==10)))
   return w(p)==0x00f50000u&&w(p+4)==0x04060077u&&w(p+8)==0x50&&
@@ -3174,7 +3191,7 @@ static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
     w(p+24)==0x0000ff00u&&w(p+28)==0x00ff0000u&&w(p+32)==5&&
     w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44);
  return v->info.program==0xf6&&
-    (boss_deflect||normal_deflect||(player&&(v->model->work->room==0x100||v->model->work->room==0x102||
+    (boss_deflect||normal_deflect||md2_deflect||(player&&(v->model->work->room==0x100||v->model->work->room==0x102||
                             v->model->work->room==0x103)))&&
     h(p+4)==120&&w(p+6)==0x00500406u&&
     h(p+0xe)==0x21&&w(p+0x10)==0x007f0078u&&w(p+0x14)==0x005a0040u&&

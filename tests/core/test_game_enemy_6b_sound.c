@@ -2541,6 +2541,46 @@ gh_game_title_player *slide_actor=&slide_entry.object;
     C(!gh_actor_attached_sound_abort(&source)&&!am->sound_borrowers);
    }
    am->native_identity=am;amplified_entry.request=saved_request;memcpy(raw,saved,am->root.size);work.room=0x102;
+   /* Actual23D7D0 direct F6 is PCM sample120, not an AFS/ADX selection. */
+   check_original_ses_row(registry,core,core_size,0,0xf6);
+   uint8_t f6row[48];C(!gh_audio_get_program(registry,0,0xf6,0,f6row));
+   gh_sound_span f6sample,f6tail;C(!gh_audio_sample_at(registry,0,120,&f6sample,&f6tail)&&
+    word(f6sample.data)==485136&&word(f6sample.data+4)==18000&&word(f6sample.data+8)==0x5fc080ff);
+   gh_adpcm_pcm f6pcm={0};C(!gh_audio_decode_ps_adpcm(f6tail.data,f6tail.size,&f6pcm)&&f6pcm.frames);
+   const size_t f6frames=f6pcm.frames;const uint64_t f6hash=pcm_hash(f6pcm.samples,f6pcm.frames);gh_audio_pcm_release(&f6pcm);
+   C(f6frames==13076&&f6hash==UINT64_C(0xAC79DC9161B8C482));
+   const gh_object_source_witness f6witness=amplified_entry.resource.source;const gh_model_view f6script=am->script;
+   for(unsigned trial=0;trial<12;++trial){
+    am->native_identity=am;amplified_entry.request=saved_request;amplified_entry.resource.source=f6witness;am->script=f6script;
+    memcpy(raw,saved,am->root.size);memcpy(raw+0x2f4,&(uint32_t){0x6f00},4);work.room=trial==1?0x100:trial==2?0x104:0x102;
+    if(trial==3)am->native_identity=NULL;if(trial==4)amplified_entry.request.dependency_kind=0x200;
+    if(trial==5)raw[0x2f6]=1;if(trial==6)raw[0x2f7]=1;
+    if(trial==7)am->script.bytes++;if(trial==8)amplified_entry.resource.source.generation++;
+    gh_motion_sound_request cue={.actor=&amplified_entry.object.view,.model=am,.bank=0,.program=0xf6};
+    if(trial==9)cue.sequence_record_index=1;
+    C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&rt));
+    const gh_game_mt before_random=random;const unsigned before=submissions;uint32_t handle=0,pc=0;
+    if(trial==10)memcpy((uint8_t*)f6sample.data,&(uint32_t){485152},4);
+    gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&pc);
+    if(trial==10){C(status&&!handle&&pc==0x35fc&&submissions==before);memcpy((uint8_t*)f6sample.data,&(uint32_t){485136},4);
+     status=gh_actor_attached_sound_motion(&source,&cue,&handle,&pc);}
+    if(trial>=3&&trial<=9)C(status&&!handle&&submissions==before);
+    else{
+     C(!status&&handle&&!pc);gh_se_voice_info info;
+     if(trial==11)recorded_output_fail_once=1;
+     gh_voice_status rendered=gh_se_voice_update(voices);
+     if(trial==11){C(rendered&&submissions==before);C(!gh_se_voice_update(voices));}else C(!rendered);
+     C(!gh_se_voice_query(voices,handle,&info)&&info.native_voice&&!info.pending&&
+      info.bank==0&&info.program==0xf6&&info.sample_slot==120&&info.rate==18000&&info.adsr2==0x5fc0&&
+      submissions==before+1&&submitted[before].channels==1&&submitted[before].frames==34870&&
+      submitted[before].hash==UINT64_C(0x0735246600BB4A5B));
+     printf("MD2 deflect F6 raw%zu hash%016llX rendered%zu hash%016llX trial%u\n",f6frames,(unsigned long long)f6hash,
+      submitted[before].frames,(unsigned long long)submitted[before].hash,trial);
+    }
+    C(!memcmp(&random,&before_random,sizeof(random)));C(!gh_actor_attached_sound_abort(&source)&&!am->sound_borrowers);
+   }
+   amplified_entry.resource.source=f6witness;am->script=f6script;am->native_identity=am;amplified_entry.request=saved_request;
+   memcpy(raw,saved,am->root.size);work.room=0x102;
    memcpy((uint8_t *)sample.data,&original_offset,4);free(saved);free(core);
    C(!gh_enemy_entry_abort_prefix(&amplified_entry));
    printf("PASS registered R102 EM0A amplified direct CORE01/0121: %u PCM/ADX submissions, %u owner/SEQ and legacy-AFS rejects, finite PCM AI independence, duplicate suppression and noMT\n",positives,negatives);
