@@ -221,6 +221,7 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
 }
 
 #include "registered_finite_seq_voice_fixture.inc"
+#include "registered_md2_critical_retry_fixture.inc"
 #include "registered_long_grab_death_voice_fixture.inc"
 #include "registered_long_grab_b4_voice_fixture.inc"
 #include "registered_finite_direct_voice_fixture.inc"
@@ -2529,21 +2530,25 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    memcpy(a,saved,m->root.size);m->motion_owner=saved_owner;work.room=saved_room;
    memcpy(descriptor,saved_descriptor,48);memcpy((uint8_t *)sample.data,&sample_offset,4);free(saved);
   }
-  if(!em03){
-   /* Real R102 EMS request and EM02 MD2 owner for direct271810 cues. */
+  if(!em03)for(unsigned profile=0;profile<2;++profile){
+   /* Real EMS MD2 owner; the R100 tuple is a component constructor input. */
    gh_enemy_request amplified_request={0};unsigned slot=0;
    for(;slot<64;++slot){int spawn;int16_t saved;uint32_t pc=0;
     C(!gh_enemy_request_from_room_00294ca0(&rr,slot,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,
       &amplified_request,&spawn,&saved,&pc));if(spawn&&amplified_request.entry_number==2)break;}
    C(slot<64&&amplified_request.dependency_kind==0x20a&&amplified_request.appearance==5);
+   if(profile){work.room=0x100;amplified_request.entry_number=0;
+    amplified_request.appearance=3;amplified_request.flags=0x04000000;}
    gh_enemy_entry amplified_entry={0};
    memcpy((uint8_t *)&work+0x5e4,&(uint32_t){sound_flags|0x20000000u},4);
    C(gh_enemy_entry_002905d0(&amplified_entry,&eb,&amplified_request,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&amplified_entry.published);
    memcpy((uint8_t *)&work+0x5e4,&sound_flags,4);
    gh_actor_model *am=&amplified_entry.initialize.model.model;uint8_t *raw=amplified_entry.object.view.bytes;
    C(gh_enemy_entry_model_is_registered(am)&&amplified_entry.resource.bytes==resource_bytes);
-   check_registered_finite_sequence_voice(&amplified_entry,disc,registry,voices,&source,&binding,&rt,&dvd);
+   if(!profile)check_registered_finite_sequence_voice(&amplified_entry,disc,registry,voices,&source,&binding,&rt,&dvd);
    const gh_enemy_request saved_request=amplified_entry.request;
+   const gh_object_view saved_amplified_resource=amplified_entry.resource;
+   const uint32_t saved_amplified_vtable=am->root.original_vtable214;
    uint8_t *saved=malloc(am->root.size);C(saved);memcpy(saved,raw,am->root.size);
    const size_t critical_elf_size=(size_t)gh_disc_boot_elf_size(disc);
    uint8_t *critical_elf=malloc(critical_elf_size);C(critical_elf&&
@@ -2556,11 +2561,11 @@ gh_game_title_player *slide_actor=&slide_entry.object;
       word(sample.data)==0x176d0&&word(sample.data+4)==20000&&word(sample.data+8)==0x5fc080ff);
    const uint32_t original_offset=word(sample.data);unsigned positives=0,negatives=0;
    C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&rt));
-   for(unsigned fall=0;fall<2;++fall)for(unsigned pcm=0;pcm<2;++pcm)for(unsigned bad=0;bad<10;++bad){
+   for(unsigned fall=0;fall<2;++fall)for(unsigned pcm=0;pcm<2;++pcm)for(unsigned bad=0;bad<11;++bad){
     /* CORE01/0101 was already accepted by its prior legacy profile. */
     if(!fall&&!pcm&&bad)continue;
-    memcpy(raw,saved,am->root.size);amplified_entry.request=saved_request;am->native_identity=am;work.room=0x102;
-    memcpy(raw+0x2f4,&(uint32_t){fall?0x0701u:0x0101u},4);memcpy(raw+0x3ac,&(uint16_t){0x900},2);
+    memcpy(raw,saved,am->root.size);amplified_entry.resource=saved_amplified_resource;amplified_entry.request=saved_request;am->native_identity=am;am->root.original_vtable214=saved_amplified_vtable;work.room=profile?0x100:0x102;
+    memcpy(raw+0x2f4,&(uint32_t){fall?0x0701u:0x0101u},4);memcpy(raw+0x3ac,&(uint16_t){profile?0x8900:0x900},2);
     memcpy(raw+0x17b4,&(uint32_t){fall?24u:6u},4);memcpy(raw+0x54a,&(uint16_t){fall?100u:124u},2);
     store(raw+0x5a8,1);store(raw+0x430,7);store(raw+0x41c,-1);store(raw+0x444,1);store(raw+0x3a8,1);store(raw+0x440,1);
     if(bad==1)am->native_identity=NULL;
@@ -2569,16 +2574,17 @@ gh_game_title_player *slide_actor=&slide_entry.object;
     if(bad==4)raw[0x2f6]=1;
     if(bad==5)raw[0x2f7]=1;
     if(bad==6)memcpy(raw+0x17b4,&(uint32_t){3},4);
-    if(bad==7)work.room=0x105;
+    if(bad==7)am->root.original_vtable214^=1u;
     if(bad==8)amplified_entry.request.dependency_kind=0x200;
     gh_motion_sound_request cue={.actor=&amplified_entry.object.view,.model=am,.bank=0,.program=pcm?0x121:1};
+    if(bad==10)work.room=0x105; /* Original271810 has no room branch. */
     if(bad==9)cue.sequence_record_index=1; /* Claimed but unauthenticated SEQ. */
     C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&rt));
     const gh_game_mt before_random=random;const unsigned before=submissions;uint32_t handle=0,pc=0;
     const gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&pc);
     /* Finite PCM capability is independent of AI phase/SEQ bits/power/room.
      * The distinct CORE01 AFS producer retains its original narrow contract. */
-    if(!bad||(pcm&&bad>=3&&bad<=7)){
+    if(!bad||bad==10||(pcm&&bad>=3&&bad<=6)){
      if(status||!handle||pc)fprintf(stderr,"R102 CORE fall%u pcm%u status%u pc%08X handle%u registered%d resourceKind%X phase%u flags%X power%u\n",
        fall,pcm,(unsigned)status,pc,handle,gh_enemy_entry_model_is_registered(am),amplified_entry.resource.kind,
        raw[0x2f6],word(raw+0x3ac),word(raw+0x17b4));
@@ -2589,11 +2595,19 @@ gh_game_title_player *slide_actor=&slide_entry.object;
      if(pcm)C(info.sample_slot==147&&info.rate==20000&&info.adsr2==0x5fc0);
      else C(info.sample_slot==26&&info.rate==48000&&submitted[before].frames==130514&&submitted[before].hash==critical_hash);
      positives++;
-    }else{C(status&&!handle&&pc&&submissions==before);negatives++;}
+    }else{
+     if(!status||handle||!pc||submissions!=before)
+      fprintf(stderr,"MD2 critical refusal profile%u fall%u pcm%u bad%u status%u pc%08X handle%u submitted%u->%u\n",
+       profile,fall,pcm,bad,status,pc,handle,before,submissions);
+     C(status&&!handle&&pc&&submissions==before);negatives++;
+    }
     C(!memcmp(&random,&before_random,sizeof(random)));
     C(!gh_actor_attached_sound_abort(&source)&&!am->sound_borrowers);
    }
-   am->native_identity=am;amplified_entry.request=saved_request;memcpy(raw,saved,am->root.size);work.room=0x102;
+   C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&rt));
+   check_registered_md2_critical_retry(&amplified_entry,voices,&source,critical_hash,&random);
+   C(!gh_actor_attached_sound_abort(&source));
+   am->native_identity=am;am->root.original_vtable214=saved_amplified_vtable;amplified_entry.resource=saved_amplified_resource;amplified_entry.request=saved_request;memcpy(raw,saved,am->root.size);work.room=0x102;
    /* Actual23D7D0 direct F6 is PCM sample120, not an AFS/ADX selection. */
    check_original_ses_row(registry,core,core_size,0,0xf6);
    uint8_t f6row[48];C(!gh_audio_get_program(registry,0,0xf6,0,f6row));
@@ -2636,7 +2650,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    memcpy(raw,saved,am->root.size);work.room=0x102;
    memcpy((uint8_t *)sample.data,&original_offset,4);free(saved);free(core);
    C(!gh_enemy_entry_abort_prefix(&amplified_entry));
-   printf("PASS registered R102 EM0A amplified direct CORE01/0121: %u PCM/ADX submissions, %u owner/SEQ and legacy-AFS rejects, finite PCM AI independence, duplicate suppression and noMT\n",positives,negatives);
+   printf("PASS registered MD2 amplified direct CORE01/0121: %u PCM/ADX submissions, %u owner/SEQ and legacy-AFS rejects, finite PCM AI independence, duplicate suppression and noMT\n",positives,negatives);
   }
   memcpy(anchor,entry->object.view.alias_f0,sizeof(anchor));
   float recovery_listener[4]={anchor[0]-3,anchor[1]+1.3f,anchor[2],1};

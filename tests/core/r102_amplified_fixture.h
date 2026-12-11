@@ -174,17 +174,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  enemy->motion.motion.b=motion;enemy->entry.published=published_flag;enemy->entry.handle=handle;
  memcpy(e,fall_state,enemy->entry.object.view.size);memcpy(p,fall_player,sizeof(fall_player));
  memcpy(body->bytes,fall_body,sizeof(fall_body));init->random=fall_random;
- if(r100){
-  /* Component-only successor probe. Its existing Move admission remains
-   * unsupported for this new appearance/SEQ; keep the boundary explicit. */
-  const gh_game_mt pending=init->random;
-  gh_enemy202_move next={.stage=8};
-  CHECK(gh_enemy202_move_00208be0(&next,enemy,&player->view,elf,elf_size)&&
-   next.frontier==0x24c0f0&&!next.state1_phase&&
-   !memcmp(fall_state,e,enemy->entry.object.view.size)&&
-   !memcmp(&pending,&init->random,sizeof(pending)));
-  puts("PASS R100 ownMD2 component successor remains24C0F0 before row bind, full actor/MT retained; actual next-frame replay pending");
- }else CHECK(!check_r102_registered_fall_entry(enemy,player,elf,elf_size));
+ CHECK(!check_r102_registered_fall_entry(enemy,player,elf,elf_size));
  free(fall_state);
  memcpy(e,saved,enemy->entry.object.view.size);free(saved);
  CHECK(!gh_enemy_actor_shutdown_native(enemy));free(enemy);

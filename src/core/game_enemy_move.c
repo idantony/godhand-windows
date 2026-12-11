@@ -15918,14 +15918,13 @@ static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *
     return GH_ACTOR_MOTION_OK;
 }
 
-/* The real registered R102 Triangle receiver reaches selector07. The user's
+/* The registered own-MD2 Triangle receiver reaches selector07. The user's
  * ELF maps dep20A through440300/4404E0 to ABC/AC4; this is not the B4C
  * scenery fall. Admit only the observed front contact and its bound suffix. */
-static int registered_r102_em0a_knockdown(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(!s->enemy||s->runtime.entry!=&s->enemy->entry||
        s->runtime.motion!=&s->enemy->motion.motion||
-       !r102_gate_em0a(s->runtime.entry->b.work,p)||
        !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
        half(p+0x2f4)!=0x0701||p[0x2f6]>1||p[0x2f7]||p[0x17c3]||
        !positive_hp(p)||word(p+0x17b4)!=24)return 0;
@@ -15956,7 +15955,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     uint32_t pc=0;
     const int em03=gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
         r104_knockdown_motion(p);
-    const int registered=registered_r102_em0a_knockdown(s,p);
+    const int registered=registered_md2_knockdown(s,p);
     const unsigned side=p[0x2f7]^(em03&&p[0x17c3]!=0);
     if(s->state1_phase==6){
         const int arena_em0a=r103_arena_em0a(&enemy->entry);
@@ -17893,7 +17892,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
         if(!(registered_em00_getup_owner(s,p)||registered_em00_escape_counter_owner(s,p)||((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
-             p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)||registered_default_zero_hp_fall(s,p)||registered_r102_em0a_knockdown(s,p)||registered_default_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
+             p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)||registered_default_zero_hp_fall(s,p)||registered_md2_knockdown(s,p)||registered_default_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
             registered_charge_recoil_entry(s,p)||registered_r100_em0a_wall_motion(s,p)||registered_em00_wall_motion(s,p)||r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
               r102_east_em27(work,p)||r102_area11_em02(work,p))&&p[0x2f5]==0)||

@@ -59,7 +59,7 @@ struct voice {
  const gh_om_factory *object_factory;uint32_t object_handle;
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
  gh_se_attached_probe probe;void *probe_context;gh_se_attached_random random;void *random_context;
- uint8_t direct_request;
+ uint8_t direct_request,registered_amplified_direct;
  uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued,r100_direct5_origin,r100_slide18_origin;int16_t requested_bank,requested_program;
  const gh_se_attached_environment *ts_environment;uint16_t ts_distance;
  uint32_t flags18,flags1c;uint16_t selected_pitch,submitted_pitch;int16_t selected_offset;uint8_t pitch_setup,spatial_slow,combat_profile,external_channels,door_spatial,emad_loop,emad_occluded,verified_live_gain;uint16_t spatial_gain;};
@@ -3217,20 +3217,21 @@ static int r103_boss_throw_player_voice_model(const struct voice *v)
  return h(actor+0x2f4)==0x0f01&&actor[0x2f6]==1&&actor[0x2f7]==1;
 }
 
-/* Original271810 direct CORE01/0121 for the observed amplified R102
- * EM0A recipient. Reuse the established CORE transport and descriptor checks;
+/* Original271810 direct CORE01/0121 for the registered own-MD2 amplified
+ * recipient. Reuse the established CORE transport and descriptor checks;
  * an authored/claimed SEQ must not inherit this direct-call admission. */
-static int r102_amplified_recipient_voice(const struct voice *v)
+static int registered_md2_amplified_recipient_voice(const struct voice *v)
 {
  const gh_actor_model *model=v->model;
  if(!v->direct_request||!v->source_owner||v->part_index!=-1||!model||!model->work||
-    model->work->room!=0x102||!gh_enemy_entry_model_is_registered(model))return 0;
+    !gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const uint8_t *actor=model->root.bytes;
  if(model->root.size<0x17b8||entry->resource.kind!=0x202||
     entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x20a||
-    entry->request.entry_number!=2||entry->request.appearance!=5||entry->request.dependency_flags||
-    h(actor+0x2fe)!=0x202||w(actor+0x564)!=0x20a||h(actor+0x640)!=2||actor[0x1650]!=5||
+    entry->request.dependency_flags||entry->initialize.model.occurrence!=2||
+    h(actor+0x2fe)!=0x202||w(actor+0x564)!=0x20a||
+    h(actor+0x640)!=entry->request.entry_number||actor[0x1650]!=entry->request.appearance||
     !(h(actor+0x3ac)&0x100u)||actor[0x2f6]||actor[0x2f7])return 0;
  return (h(actor+0x2f4)==0x0701&&w(actor+0x17b4)==24)||
         (h(actor+0x2f4)==0x0101&&w(actor+0x17b4)==6);
@@ -3239,7 +3240,7 @@ static int r102_amplified_recipient_voice(const struct voice *v)
 static int core_fall_impact_profile(const struct voice *v,const uint8_t *p)
 {
  const int16_t program=v->info.program;
- const int throw_impact=program==0x121&&(r103_boss_throw_player_voice_model(v)||r102_amplified_recipient_voice(v));
+ const int throw_impact=program==0x121&&(r103_boss_throw_player_voice_model(v)||registered_md2_amplified_recipient_voice(v));
  return (throw_impact||(program==0x123&&(player_fall_voice_model(v)||em00_counter_voice_model(v))))&&
     !v->requested_bank&&v->requested_program==program&&!v->info.bank&&
     h(p+4)==(throw_impact?147u:149u)&&w(p+6)==0x00640100u&&
@@ -4446,7 +4447,7 @@ static int core_critical_sequence(const struct voice *v)
     (state==0x1101||state==0x0101)&&!actor[0x2f6]&&!actor[0x2f7];
  const int transform_amplified=registered_transform_critical_source(v)&&
     h(actor+0x2fe)==0x220&&dependency==0x220&&stamp==0xff&&w(actor+0x2f4)==0x0101u;
- return (r102_amplified_recipient_voice(v)||registered_amplified||transform_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
+ return (registered_md2_amplified_recipient_voice(v)||registered_amplified||transform_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
     ((west_em02||west_em03)&&h(actor+0x2fe)==0x202))&&
     (h(actor+0x3ac)&0x100u)&&v->part_index==-1&&
     !v->requested_bank&&v->requested_program==1&&!v->info.bank&&v->info.program==1&&
@@ -5322,6 +5323,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->object_handle=item_spawn->handle;v->item_spawn_resource=item_spawn->resource;
   }
 
+  if(!origin&&!bank&&(program==1||program==0x121)&&
+     registered_md2_amplified_recipient_voice(v))v->registered_amplified_direct=1;
   if(!origin&&!bank&&program==0x7c&&part==-1&&
      gh_enemy_entry_model_is_default_counter(model)&&w(model->root.bytes+0x2f4)==0x01006900u){
     v->registered_core_counter=1;
@@ -5554,7 +5557,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
            origin->source_bank||origin->bank||origin->source_program!=s->voices[index].default_grab_program||
            origin->program!=(int)s->voices[index].default_grab_program||origin->source_flags||origin->variations)){
   return unsupported(s,0x2cbf78);
- }else if(origin&&r102_amplified_recipient_voice(s->voices+index)){
+ }else if(origin&&s->voices[index].registered_amplified_direct){
   /* A retained direct271810 reservation cannot turn into a SEQ request. */
   return unsupported(s,0x2cbf78);
  }else if(s->voices[index].sequence_borrowed_grab_impact&&
