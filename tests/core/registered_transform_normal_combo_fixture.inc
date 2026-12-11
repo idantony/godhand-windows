@@ -134,10 +134,11 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
  /* A second contact during the same 69 reaction has a separate timer
   * branch. Use the original collision record even after a skill change. */
  float saved_xyz[3];memcpy(saved_xyz,e->object.view.alias_f0,12);
+ for(unsigned variant=0;variant<2;++variant)
  for(unsigned selector=0;selector<4;++selector)for(unsigned test=0;test<7;++test){
   memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);memset(save,0,sizeof(save));
   tf_put(a+0x548,0x014a014a);tf_put(a+0x54c,0);tf_put(a+0x770,0);tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);
-  tf_put(a+0x16d0,0x04202502);tf_put(a+0x16d4,0x08100000);tf_put(a+0x2f4,test==6?0x00016900:0x01016900);
+  tf_put(a+0x16d0,0x04202502);tf_put(a+0x16d4,0x08100000);tf_put(a+0x2f4,test==6?0x02016900u:0x00016900u|(variant<<24));
   memset(a+0x3ac,0,2);memset(a+0x17ca,0,2);a[0x17bc]=(uint8_t)selector;a[0x17ba]=0;a[0x17bd]=1;
   tf_put(a+0x104,0);tf_put(a+0x760,test==3?0x3fc90fdb:0x3f000000);
   tf_put(a+0x173c,test==2?0x3f800000:test==1?0:test==5?0x7fc00000:0xbf000000);
