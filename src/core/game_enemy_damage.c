@@ -2265,6 +2265,31 @@ static int r100_heat_wave_source(const gh_enemy_entry *entry,const gh_hitarea_ob
         !word(body->bytes+0x40)&&half(body->bytes+0x44)==10&&
         word(body->bytes+0x4c)==5&&word(body->bytes+0x60)==3;
 }
+/* The collision ledger preserves both sides of the published contact, even
+ * when the player has moved on to a new skill before the enemy update. */
+static int registered_transform_contact(const gh_enemy_entry *entry,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
+    return body&&body->bytes&&body->size>=0x64&&body->group==2&&!body->fallback&&
+        body->state==entry->b.init&&gh_enemy_entry_has_registered_transform_resource(entry)&&
+        !gh_hitarea_object_actor(body,&owner)&&owner==&entry->object.view&&
+        !gh_hitarea_object_last_hit_actor(body,&source)&&source==player&&
+        player&&player->bytes&&player->size>=0x600&&player->original_vtable214==0x41d220&&
+        word(player->bytes+0x214)==0x41d220&&half(player->bytes+0x2fe)==0x100&&
+        !word(player->bytes+0x5fc)&&!word(body->bytes+0x40)&&word(body->bytes+0x60)==3;
+}
+
+/* 1142E0 publishes Give2A after Heat has cleared. The damage selector is
+ * shared with activation, but 271DA8 now chooses the ordinary impact. */
+static int registered_transform_exhaustion(const gh_enemy_entry *entry,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    return registered_transform_contact(entry,body,player)&&!entry->b.init->heat[0x10]&&
+        player->size>0x1684&&word(player->bytes+0x2f4)==0x00010900u&&
+        word(player->bytes+0x15f4)==0x10&&player->bytes[0x1684]==1&&
+        half(body->bytes+0x46)==0x2a&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==5;
+}
 static int r100_stamp31_heat_receiver(const gh_enemy_entry *entry)
 {
     const gh_title_player_view *v=&entry->object.view;const uint8_t *p=v->bytes;
@@ -2289,8 +2314,11 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         const uint32_t behavior=word(p+0x16d0),status=word(p+0x16d4);
         uint16_t flags=half(p+0x3ac);
         if(half(p+0x17ca))flags&=(uint16_t)~0x100u;
+        const int exhausted=!normal_enemy&&effect==0x2a&&registered_transform_exhaustion(entry,body,player);
         if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(flags&0x12cu)||
-           (behavior&0x840020u)||(status&0x180040u))
+           (behavior&0x840020u)||(status&(exhausted?0x080040u:0x180040u))||
+           (exhausted&&(hp<=5||word(p+0x2f4)!=0x00010001u||!rank||rank>5||
+                       (status&0x04040000u)||(behavior&0xe000u))))
             return stop(frontier,0x20a394);
         put_half(p+0x3ac,flags);
         put_half(p+0x17ca,10);
@@ -2376,7 +2404,8 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
     if(call->phase==DEVIL_DIRECT_COUNTER&&call->effect==0x2a){
         /* 20D138 returns0. The2A entries of20D398/CD00/D140 return0
          * before their ordinary12 fields. CAC8 mode1 alone draws first;
-         * active Heat then returns0 for either result (mode0/2 draw nothing). */
+         * active Heat returns0 and exhaustion rejects 2A at 20CC20
+         * (only 17, 18 and 1B can proceed). Modes 0/2 draw nothing. */
         if(p[0x17bc]==1){
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
@@ -2437,15 +2466,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
 static int registered_transform_punch(const gh_enemy_entry *entry,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
-    const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
-    if(!(gh_enemy_entry_has_registered_transform_resource(entry)&&body&&body->bytes&&body->size>=0x64&&
-        body->group==2&&!body->fallback&&body->state==entry->b.init&&
-        !gh_hitarea_object_actor(body,&owner)&&owner==&entry->object.view&&
-        !gh_hitarea_object_last_hit_actor(body,&source)&&source==player&&
-        player&&player->bytes&&player->size>=0x600&&player->original_vtable214==0x41d220&&
-        word(player->bytes+0x214)==0x41d220&&half(player->bytes+0x2fe)==0x100&&
-        !word(player->bytes+0x5fc)&&half(body->bytes+0x46)==7&&
-        !word(body->bytes+0x40)&&word(body->bytes+0x60)==3))return 0;
+    if(half(body->bytes+0x46)!=7||!registered_transform_contact(entry,body,player))return 0;
     const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
     /* A published normal punch outlives the originating combo selection. */
     if(!entry->b.init->heat[0x10])return power==4&&program==100;
@@ -2483,7 +2504,6 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
            (p[0x2f4]&&word(p+0x2f4)!=0x00010001u))return stop(frontier,0x20a394);
         /* Evaluate the original cleared-then-forced SEQ100 before any
          * actor, Heat or MT publication; lethal Take remains unsupported. */
-        if(word(p+0x16d0)&0x40000u)flags|=0x100u;
         const uint32_t prospective_power=word(body->bytes+0x4c)*((flags&0x100u)?2u:1u);
         int32_t damage;
         gh_actor_motion_status status=prospective_player_power_0028fb88(p,player,entry->b.init,
@@ -2555,6 +2575,8 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     const uint16_t effect=half(body->bytes+0x46);
     if(registered_transform_punch(entry,body,player))
         return transform_punch_take(call,entry,body,actors,player,rank,frontier);
+    if(effect==0x2a&&registered_transform_exhaustion(entry,body,player))
+        return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
     const int opening=entry->b.work->room==0x100;
     if(opening&&effect==0x2e)return environment_hit(call,entry,body,NULL,source,player,rank,frontier);
     /* Actual active PL00 row10 wave: Give2A/5, with original t0=1 at20A5C0.
@@ -3913,9 +3935,12 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
         enemy->motion.motion.b.resource==exhausted_resource->bytes&&
         enemy->motion.motion.b.resource_bytes==exhausted_resource->file_extent;
     const int active_heat=(registered_heat||transform_punch)&&init->heat[0x10];
+    const int exhausted_transform=!enemy&&call->effect==0x2a&&!manager_active&&
+        word(p+0x2f4)==0x0101&&half(p+0x54a)&&word(p+0x17b4)==5&&
+        registered_transform_exhaustion(entry,body,player);
     const int devil=!enemy&&dependency==0x220&&half(p+0x2fe)==0x220&&
-        half(p+0x640)==0xff&&(call->effect==0x12||call->effect==0x2e||heat_wave)&&
-        entry->b.work&&entry->b.work->room==0x100;
+        half(p+0x640)==0xff&&(exhausted_transform||
+        ((call->effect==0x12||call->effect==0x2e||heat_wave)&&entry->b.work&&entry->b.work->room==0x100));
     const int thrown_box=call->effect==0x36&&dependency==0x227&&half(p+0x640)==9&&
         entry->b.work&&entry->b.work->room==0x101;
     if(manager_active&&!heat_wave){
@@ -4416,6 +4441,9 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
     uint8_t *p=entry->object.view.bytes;
     const int transform_punch=call->effect==7&&registered_transform_punch(entry,&hitareas->units[0],player);
     if(call->effect==7&&!transform_punch)return stop(frontier,0x208be0);
+    if(call->effect==0x2a&&entry->transform_owner&&!entry->b.init->heat[0x10]&&
+       !registered_transform_exhaustion(entry,&hitareas->units[0],player))
+        return stop(frontier,0x208be0);
     const int amplified=!!(half(p+0x3ac)&0x100u);
     const int environmental_contact=call->effect==0x2e&&entry->b.work&&
         entry->b.work->room==0x100&&word(p+0x564)==0x220&&
