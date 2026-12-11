@@ -545,6 +545,33 @@ static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
     return ((power==3||power==4)&&program==100)||(power==6&&program==10);
 }
 
+/* A second published Give12 may arrive after HP reached zero. Distinguish
+ * the still-bound fall (SEQ4) from the landed death clip (SEQ8): their
+ * original counter probes have different MT order and different returns. */
+static unsigned registered_md2_dead_triangle(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
+{
+ if(rank!=1||!registered_md2_player_contact(enemy,body,player)||half(body->bytes+0x46)!=0x12)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_object_view *r=&enemy->entry.resource;const gh_actor_motion *m=&enemy->motion.motion;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ const unsigned state=half(p+0x2f4),flags=half(p+0x3ac);
+ if(half(p+0x54a)||p[0x2f6]!=1||p[0x2f7]||
+    (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
+    !m->bound||!m->complete||!m->sequence_valid||m->b.model->motion_owner!=m||
+    m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||r->file_extent<0xb4c||
+    m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
+    m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
+    !c->complete||!c->release_previous||c->model!=m->b.model||c->work!=m->b.work||
+    c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
+    c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||
+    c->blend_frames!=5||m->blend_frames!=5||c->flags!=m->flags||(c->flags&~2u))return 0;
+ const unsigned kind=state==0x0701&&(flags&0x12cu)==4?1u:
+    state==0x0102&&(flags&0x12cu)==8?2u:0;
+ const size_t row=kind==1?0xabc:(flags&0x200u)?0xb44:0xb3c;
+ return kind&&m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4)?kind:0;
+}
+
 /* The older lethal pose arm retains its original placement qualification.
  * Shared amplified handling uses the registered resource/Take certificate. */
 static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
@@ -3020,7 +3047,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int continuing_knockdown=(dead_airborne||arena_stun_airborne)&&
         half(p+0x2f4)==0x0701&&(half(p+0x3ac)&0x2cu)==4&&
         !(word(p+0x16d4)&0x100040u);
-    const int continued_fall=triangle&&(canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
+    const unsigned md2_dead=registered_md2_dead_triangle(enemy,body,player,rank);
+    const int continued_fall=triangle&&(md2_dead==1||canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
         half(p+0x2f4)==0x0701&&p[0x2f6]==1&&!p[0x2f7]&&
         !half(p+0x54a)&&(half(p+0x3ac)&4u);
 
@@ -3029,7 +3057,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const gh_actor_motion *dead_motion=&enemy->motion.motion;
     const gh_actor_model *dead_model=&enemy->entry.initialize.model.model;
     gh_motion_view dead_view;gh_bundle_entry dead_md;
-    const int corpse_sequence=canonical_triangle&&rank==1&&!half(p+0x54a)&&
+    const int corpse_sequence=(canonical_triangle||md2_dead==2)&&rank==1&&!half(p+0x54a)&&
         half(p+0x2f4)==0x0102&&p[0x2f6]==1&&!p[0x2f7]&&
         (half(p+0x3ac)&0x12cu)==8&&!(word(p+0x16d0)&0x80e020u)&&
         !(word(p+0x16d4)&0x180040u)&&dead_motion->bound&&dead_motion->complete&&dead_motion->sequence_valid&&
@@ -3074,7 +3102,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             qa_stamp8_take("phase0",enemy,p,body,source,owner,player,rank,call->phase,
                 hit_probe_selector,ordinary_punch,opening_pair,triangle);
 #endif
-            return stop(frontier, 0x20a178);
+            return guarded_damage_stop(frontier,0x20a178,"phase0_contact",__func__,__LINE__,call,&enemy->entry,body,source,player,rank);
         }
         if (half(p + 0x17ca)) flags &= (uint16_t)~0x100u;
         if ((word(p + 0x16d0) & 0x40000u) || block > 0 || armor > 0) {
@@ -3322,7 +3350,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return GH_ACTOR_MOTION_OK;
         }
         if(corpse_sequence){
-            /* 20B53C SEQ8 default dep200/203 always draws&7 first. Saved0
+            /* 20B568 SEQ8 dep200/203/20A draws&7 first. Saved0
              * then rejects recovery, so Give12 selects0701 throughCA90.
              * Rank1 skips the additional rank>2 roll. No fall/corpse no-op. */
             uint32_t draw;
@@ -3340,7 +3368,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if (!triangle && !opening_square_pressure && p[0x17bd] == 1 && rank >= 3)
             return stop(frontier, 0x26ecd0);
         /* 20B988 routes an active fall through 20DA18. Its saved HP
-         * is zero here, so 20CA40 preserves 01/07 and returns one. */
+         * is zero here, so 20BA0C preserves 01/07 and returns one. */
         if(continued_fall&&!word(p+0x17ac)&&!(behavior&0x802000u)&&!(status&0x180040u)){
             call->reacted=1;
             call->phase=5;
