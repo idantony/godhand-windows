@@ -132,7 +132,8 @@ present; historical reports without this optional field remain compatible.
   Repeat `--motion-t1-range START:END` for hexadecimal end-exclusive ranges;
   `--motion-entry VA` adds a known entry boundary. Up to64 ranges/1MiB are allowed.
   The report lists JAL2A8578 sites, locally known t1 values before/after the delay
-  slot, its assignment address, and C `release_previous` (`t1==0`). Direct incoming
+  slot, its assignment address, and C `release_previous` (`(t1 & 0xffff) == 0`
+  after the callee masks its argument at 2A857C). Direct incoming
   targets throughout the file-backed ELF reset local constants, as do transfers,
   entries and unknown clobbers. It does not guess across branches or recover
   unknown indirect entries. Supply function entries/ranges accordingly. This is

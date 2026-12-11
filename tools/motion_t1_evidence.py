@@ -134,7 +134,8 @@ def inventory(elf, ranges, entries=()):
                     t1_at_call=value, t1_definition=f'{definition:08x}' if definition is not None else None,
                     status='known' if value is not None else 'unknown',
                     unknown_reason=reason or ('no_local_constant_after_entry_or_clobber' if value is None else None),
-                    release_previous=(value == 0) if value is not None else None))
+                    # 2A857C masks t1 to unsigned 16 bits before 2A85B0.
+                    release_previous=(value & 0xffff == 0) if value is not None else None))
             if target is not None:
                 skip.add(pc+4)
                 value, definition = None, None
@@ -146,7 +147,7 @@ def inventory(elf, ranges, entries=()):
                 elif value is None:
                     definition = None
     return dict(calls=result, ranges=[dict(start=f'{a:08x}', end_exclusive=f'{b:08x}') for a,b in ranges],
-        semantics='Guest t1==0 means C release_previous=true; nonzero means false.',
+        semantics='C release_previous is true when the low 16 bits of guest t1 are zero.',
         limitations=['Evidence only, not execution, prototype recovery or gameplay acceptance.',
                     'Constants are inferred only inside a local straight-line block; all transfers/entries/joins reset t1 to unknown. No branch path is guessed.',
                     'Direct incoming targets are scanned throughout file-backed LOADs; caller-supplied ranges/entries delimit known function entries. Unknown indirect entries are not recovered.',

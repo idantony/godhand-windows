@@ -34,6 +34,13 @@ class T1EvidenceTests(unittest.TestCase):
                          [(1,0,True),(None,1,False)])
         self.assertTrue(all(c['delay_writes_t1'] for c in calls))
 
+    def test_callee_uses_only_the_low_halfword(self):
+        upper = (15 << 26) | (9 << 16) | 1
+        low_bit = (13 << 26) | (9 << 21) | (9 << 16) | 1
+        calls = self.calls([upper, JAL, 0, upper, JAL, low_bit])
+        self.assertEqual([(c['t1_at_call'], c['release_previous']) for c in calls],
+                         [(0x10000, True), (0x10001, False)])
+
     def test_local_zero_nonzero_and_load_clobber(self):
         self.assertEqual(self.calls([ONE,JAL,0])[0]['release_previous'], False)
         load = (35 << 26) | (29 << 21) | (9 << 16)
