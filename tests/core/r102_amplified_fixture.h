@@ -37,7 +37,12 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  uint8_t fall_player[GH_TITLE_PLAYER_BYTES],fall_body[0x64];gh_game_mt fall_random={0};
  const gh_actor_motion_bindings motion=enemy->motion.motion.b;
  const uint8_t published_flag=enemy->entry.published;const uint32_t handle=enemy->entry.handle;
- for(unsigned square=0;square<(r100?1u:2u);++square){
+ /* First keep the original Triangle and Square. Repeat the published
+  * Square ledger across all combo powers with the live 4B00 behavior. */
+ for(unsigned square=0;square<(r100?1u:5u);++square){
+  const unsigned power=square==4?6:square==3?4:square?3:12;
+  const unsigned program=square&&power!=6?100:10;
+  const unsigned behavior=square>=2?0x04a00102u:0x04200002u;
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,sizeof(saved_player));
   const uint8_t *node,*center;gh_collision_pair_shape shape;
   CHECK(!gh_hitarea_node_at(body,0,&node,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
@@ -45,10 +50,10 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
   float matrix[16]={0};for(unsigned i=0;i<4;++i)matrix[i*5]=1;
   memcpy(p+0x80,matrix,64);memcpy(p+0xb0,xyz,12);memcpy(player->view.alias_f0,xyz,12);
   memset(p+0x100,0,12);p[0x3ac]=square?2:1;memcpy(p+0x1610,&(float){1},4);
-  memcpy(p+0x5e8,&(uint32_t){square?0:29},4);memcpy(p+0x2f4,&(uint32_t){0x00010b00},4);memset(p+0x5fc,0,4);
+  memcpy(p+0x5e8,&(uint32_t){power==6?13:power==4?4:square?0:29},4);memcpy(p+0x2f4,&(uint32_t){0x00010b00},4);memset(p+0x5fc,0,4);
   for(unsigned i=0;i<2;++i){memcpy(p+0x1660+4*i,&(uint32_t){1},4);
-   memcpy(p+0x1668+4*i,&(uint32_t){square?3:12},4);memcpy(p+0x1670+4*i,&(uint32_t){square?7:0x12},4);
-   memset(p+0x1678+4*i,0,4);memcpy(p+0x1680+2*i,&(uint16_t){square?100:10},2);}
+   memcpy(p+0x1668+4*i,&power,4);memcpy(p+0x1670+4*i,&(uint32_t){square?7:0x12},4);
+   memset(p+0x1678+4*i,0,4);memcpy(p+0x1680+2*i,&(uint16_t){program},2);}
   memset(e+0x54c,0,4);CHECK(!gh_hitarea_object_set_active_001fd668(body,1,&pc));
   CHECK(!gh_player_attack_hitarea_0010a438(&player->view,give,&pc)&&
    !gh_collision_pairs_step_002b9d58(b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
@@ -57,10 +62,10 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
   if(gh_hitarea_object_last_hit_actor(body,&source)||source!=&player->view)
    fprintf(stderr,"R102 amplified collision source mismatch effect%u flags%u\n",death_half(body->bytes+0x46),word(body->bytes+0x60));
   CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
-   death_half(body->bytes+0x46)==(square?7:0x12)&&word(body->bytes+0x4c)==(square?3:12)&&
-   !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==(square?100:10)&&word(body->bytes+0x60)==3);
+   death_half(body->bytes+0x46)==(square?7:0x12)&&word(body->bytes+0x4c)==power&&
+   !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==program&&word(body->bytes+0x60)==3);
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
-  if(square){
+  if(square==1){
    /* Keep the actual factory's registered receiver and the just-published
     * Square Give/pair/Take. HP/pose are explicit fixture inputs, not a replay. */
    CHECK(room_state&&room_state->active&&room_state->size>=0x1614);
@@ -103,7 +108,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
    memcpy(e+0x2f4,&(uint32_t){square?0x00014b00:0x00011500},4);
    memcpy(e+0x54a,&(uint16_t){square?130:r100?148:124},2);memset(e+0x54c,0,4);
    memcpy(e+0x3ac,&(uint16_t){r100?0x8900:0x900},2);memset(e+0x17ca,0,2);
-   memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+   memcpy(e+0x16d0,&behavior,4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
    memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
    memset(e+0x17b9,0,4);e[0x17bb]=e[0x17bd]=1;memset(e+0x17a4,0,8);memset(e+0x5b4,0,4);
    memcpy(e+0x760,&(float){.25f},4);memset(init->enemies+0x514,0,4);
@@ -111,13 +116,13 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
    if(test==3)enemy->entry.handle++;
    if(test==4)enemy->motion.motion.b.resource=NULL;
    if(test==5)memcpy(e+0x2f4,&(uint32_t){square?0x00024b00:0x00021500},4);
-   if(test==6)memcpy(body->bytes+0x4c,&(uint32_t){square?4:11},4);
+   if(test==6)memcpy(body->bytes+0x4c,&(uint32_t){square?(program==100?6:4):11},4);
    if(test==7)body->fallback=1;
    if(test==8)memcpy(body->bytes+0x44,&(uint16_t){99},2);
    if(test==9)enemy->motion.motion.b.resource_bytes--;
    if(test==11)memcpy(body->bytes+0x60,&(uint32_t){1},4);
    gh_game_scene_tables *actors=enemy->b.actors;if(test==1)enemy->b.actors=NULL;
-   const uint16_t hp=death_half(e+0x54a);const unsigned damage=square?6:24;
+   const uint16_t hp=death_half(e+0x54a);const unsigned damage=power*2;
    gh_enemy202_hit_call call={.phase=test>=2?2:0,.effect=square?0:0x12};
    gh_title_player_view counterfeit=player->view;
    status=gh_enemy202_hit_0020a178(&call,enemy,test==10?&counterfeit:&player->view,1,&pc);
@@ -132,6 +137,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
     if(status)fprintf(stderr,"R102 amplified reaction square%u status%d pc%08X phase%u\n",square,status,pc,call.phase);
     /* Original Heat accumulation uses EE chop-to-zero: 0.8 + 4 is 40999999. */
     CHECK(!status&&!pc&&call.reacted&&call.phase==5&&death_half(e+0x54a)==hp-damage&&
+     word(e+0x16d0)==(behavior&~0x800000u)&&
      word(init->heat+4)==(square?0x40999999u:0x40c00000u)&&word(e+0x17b4)==damage&&word(e+0x2f4)==(square?0x101u:0x701u)&&!memcmp(&rng,&init->random,sizeof(rng)));
     const uint32_t gain=word(init->heat+4);CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&
      death_half(e+0x54a)==hp-damage&&word(init->heat+4)==gain&&!memcmp(&rng,&init->random,sizeof(rng)));
