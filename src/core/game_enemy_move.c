@@ -4600,7 +4600,7 @@ static int registered_devil_idle_motion(const gh_enemy202_move *s)
  return 0;
 }
 
-/* 218AF8 calls262AA8 after the selector12 holding motion (C0), not
+/* 218AF8 calls262AA8 after the selector12 holding motion (C1), not
  * the idle211C08 C1. Authenticate that actual completed invocation. */
 static int registered_devil_retreat_motion(const gh_enemy202_move *s)
 {
@@ -4611,7 +4611,7 @@ static int registered_devil_retreat_motion(const gh_enemy202_move *s)
  const unsigned mirror=p[0x17c3]?2u:0u;
  return half(p+0x2f4)==0x1200&&p[0x2f6]==7&&r->file_extent>=0x1bc8&&
     m->bound&&m->complete&&m->sequence_valid&&m->motion.bytes==r->bytes&&
-    m->motion.size==r->file_extent&&call->complete&&!call->release_previous&&
+    m->motion.size==r->file_extent&&call->complete&&call->release_previous&&
     call->model==m->b.model&&call->work==e->b.work&&call->resource==r->bytes&&
     call->resource_bytes==r->file_extent&&call->motion_offset==word(r->bytes+0x1bc0)&&
     call->candidate_offset==word(r->bytes+0x1bc4)&&call->motion_offset==m->motion.offset&&
@@ -13283,10 +13283,12 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
             if(row==SIZE_MAX||!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x2181b4,GH_ACTOR_MOTION_BOUNDS);
+            /* 21821C, 21867C and 2188D8 all supply t1=0. Only the
+             * launch seeks, but all three release their previous SEQ. */
             const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),
                 !landing&&!holding&&s->substate67_phase?0x40000000u:0u,holding?10u:2u,
-                landing?s->substate67_phase:p[0x17c3]?2:0,!landing&&!holding);
+                landing?s->substate67_phase:p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

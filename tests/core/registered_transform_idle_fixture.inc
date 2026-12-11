@@ -143,16 +143,16 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
  a[0x2f6]=4;a[0x17c3]=0;
  gh_actor_motion_call land={0};
  TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&land,motion,&motion->b,
-   word(resource.bytes+0x1c00),word(resource.bytes+0x1c04),0,2,2,0)&&
-   !gh_actor_motion_call_step_002a8578(&land)&&!motion->original_call.release_previous&&
+   word(resource.bytes+0x1c00),word(resource.bytes+0x1c04),0,2,2,1)&&
+   !gh_actor_motion_call_step_002a8578(&land)&&motion->original_call.release_previous&&
    motion->flags==2&&!word(a+0x430));
  a[0x2f6]=6;
  puts("PASS own220 retreat four directions both sides, frame-two launch, sound retry, retained mirror landing, twelve refusals");
- /* Selector12 calls262AA8 with holding C0, never the idle C1 certificate.
+ /* Selector12 calls262AA8 with holding C1 and the current side.
   * Stop at the genuine chooser capability boundary after that decision. */
  gh_actor_motion_call holding={0};
  TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&holding,motion,&motion->b,
-  word(resource.bytes+0x1bc0),word(resource.bytes+0x1bc4),0,10,0,0)&&
+  word(resource.bytes+0x1bc0),word(resource.bytes+0x1bc4),0,10,0,1)&&
   !gh_actor_motion_call_step_002a8578(&holding));
  const gh_actor_motion retreat=*motion;
  memcpy(a,base,sizeof(base));tf_put(a+0x2f4,0x00071200);tf_put(a+0x738,1);
@@ -161,7 +161,7 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
  const gh_game_mt retreat_mt=e->b.init->random;
  for(unsigned bad=0;bad<8;++bad){
   *motion=retreat;e->resource=resource;
-  if(bad==0)motion->original_call.release_previous=1;
+  if(bad==0)motion->original_call.release_previous=0;
   if(bad==1)motion->original_call.start_frame_bits=0x40000000;
   if(bad==2)motion->original_call.blend_frames=2;
   if(bad==3)motion->original_call.flags=2;
@@ -191,7 +191,7 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
   TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
    move.frontier==0x2c2b58&&move.substate67_stage==233&&
    !memcmp(retreat_actor,a,sizeof(retreat_actor))&&!memcmp(&retreat_mt,&e->b.init->random,sizeof(retreat_mt)));
- puts("PASS own220 retreat real holding C0 reaches chooser, eight identity refusals, chooser/door-jump retry preserves actor and MT");
+ puts("PASS own220 retreat real holding C1 reaches chooser, eight identity refusals, chooser/door-jump retry preserves actor and MT");
  printf("PASS own220 idle %u radius/retreat/frontness/rank/level vectors, two real idle/turn C1 rows, signed clock/attack MT, paused-tail no redraw, ten source/C1/owner refusals; bounded body only\n",vectors);
  memcpy(a,before,sizeof(before));memcpy(manager,saved_manager,sizeof(saved_manager));e->b.init->random=random;e->b.work->room=room;e->b.save=save;tf_put((uint8_t*)e->b.work+0x5e4,flags);
 }
