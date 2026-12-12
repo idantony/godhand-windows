@@ -1621,12 +1621,26 @@ static gh_object_step_status door_break_spawn_001bcd70(gh_om_frame_state *s,
  return GH_OBJSTEP_OK;
 }
 
+/* Each original class forwards Move to 1BC0A0. Share the same validated
+ * root profile across state 2, CORE 1A, room-bank program 0 and removal. */
+unsigned gh_om_door_break_room(const gh_title_player_view *actor)
+{
+ if(!actor||!actor->bytes||actor->size<0x8f0||
+    actor->original_vtable214!=word(actor->bytes+0x214))return 0;
+ const unsigned kind=word(actor->bytes+0x2fc)>>16;
+ if(kind==0x300&&actor->original_vtable214==0x422f90u)return 0x100;
+ if((kind==0x313&&actor->original_vtable214==0x424128u)||
+    (kind==0x330&&actor->original_vtable214==0x425b90u))return 0x101;
+ if(kind==0x333&&actor->original_vtable214==0x425d48u)return 0x102;
+ return 0;
+}
+
 static gh_object_step_status door_break_001bc748(gh_om_frame_state *s,gh_om_init_state *c,
  const gh_boot_work *work,gh_static_transform_policy policy,uint32_t *frontier)
 {
  uint8_t *p=s->object->view.bytes;
  if(!s->runtime_bound||!s->runtime.init||policy!=GH_STATIC_BINARY32_REFERENCE||
-    (work->room!=0x100&&work->room!=0x101)||p[0x624]>7||
+    !work->room||work->room!=gh_om_door_break_room(&s->object->view)||p[0x624]>7||
     c->door_segments!=p+0x650||p[0x2f5]>3)
   return fail(s,0x1bc748,frontier,GH_OBJSTEP_UNSUPPORTED);
  uint32_t pc=0;
@@ -3150,9 +3164,9 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   }
   else if(simple(s->object)||plain(s->object)||segments(s->object)||s->object->source.type==0x307){if(p[0x2f4]){uint32_t pc=state_entry(s->object->source.type,p[0x2f4]);return fail(s,pc?pc:s->entry,f,GH_OBJSTEP_UNSUPPORTED);}}
   else{
-   if(((s->object->source.type==0x300&&w->room==0x100)||
-       ((s->object->source.type==0x313||s->object->source.type==0x330)&&w->room==0x101))&&
-      (p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)){
+   if((p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)&&w->room&&
+      s->object->source.type==half(p+0x2fe)&&w->room==gh_om_door_break_room(&s->object->view)&&
+      (s->object->source.type!=0x333||gh_om_registered_model_owner(&c->model,NULL)==s->object)){
     gh_object_step_status status=(p[0x2f4]==2||s->special_phase==8)?
       door_break_001bc748(s,c,w,policy,f):remove_object(s,f);
     if(status)return status;

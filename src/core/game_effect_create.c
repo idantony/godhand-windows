@@ -1481,17 +1481,6 @@ static int forward_evade_effect_row(unsigned index,const uint8_t *row)
     w(row)==(index==0x2b?0x1e3ec010u:0x1e3e8010u);
  return row[0x133]==0x12&&!row[0x12e]&&w(row)==0x1efe8010u&&w(row+4)==0x00c00000u;
 }
-static int16_t door_break_actor_room(const gh_title_player_view *actor)
-{
- if(!actor||!actor->bytes||actor->size<0x8f0||
-    actor->original_vtable214!=w(actor->bytes+0x214))return 0;
- const unsigned kind=w(actor->bytes+0x2fc)>>16;
- if(kind==0x300&&actor->original_vtable214==0x422f90u)return 0x100;
- if((kind==0x313&&actor->original_vtable214==0x424128u)||
-    (kind==0x330&&actor->original_vtable214==0x425b90u))return 0x101;
- return 0;
-}
-
 int gh_effect_r200_catapult_part_is_bound(gh_effect_view row,
  const gh_title_player_view *actor,const gh_title_player_view *selector)
 {
@@ -1507,7 +1496,7 @@ int gh_effect_r200_catapult_part_is_bound(gh_effect_view row,
 int gh_effect_r101_door_break_part_is_bound(gh_effect_view row,
  const gh_title_player_view *actor,const gh_title_player_view *selector)
 {
- if(!door_break_actor_room(actor)||selector!=actor||!row.bytes||row.size!=0x2f0)return 0;
+ if(!gh_om_door_break_room(actor)||selector!=actor||!row.bytes||row.size!=0x2f0)return 0;
  const uint8_t *r=row.bytes;
  return w(r)==0x1efe8010u&&w(r+4)==0x00c00000u&&
         !r[0xbe]&&!r[0x128]&&!r[0x133]&&!r[0x136]&&(r[0x12e]==132||r[0x12e]==2);
@@ -1646,9 +1635,9 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   }
  }
- if(c->request.bank==0&&c->request.index==0x1a&&door_break_actor_room(c->request.actor)){
+ if(c->request.bank==0&&c->request.index==0x1a&&gh_om_door_break_room(c->request.actor)){
   const gh_title_player_view *actor=c->request.actor;
-  if(b->work->room!=door_break_actor_room(actor)||!b->model||b->model->work!=b->work||
+  if(b->work->room!=gh_om_door_break_room(actor)||!b->model||b->model->work!=b->work||
      !b->model->parts_ready||b->model->root.bytes!=actor->bytes||c->request.mode!=-1||
      c->request.selector!=-1||c->count!=2||actor->bytes[0x2f4]!=2||actor->bytes[0x2f5])
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);

@@ -7495,8 +7495,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
   const gh_om_object *registered_item=NULL;
   memcpy(&kind,model->root.bytes+0x2fe,sizeof(kind));
   gh_effect_status opened;
-  if(kind==0x313||(kind==0x300&&s->b.work->room==0x100)||
-     (kind==0x330&&s->b.work->room==0x101&&model->root.original_vtable214==0x425b90)){
+  if(s->b.work->room&&s->b.work->room==gh_om_door_break_room(&model->root)){
    const gh_effect_create_request door={.bank=0,.index=0x1a,.actor=&model->root,.mode=-1,.selector=-1};
    opened=gh_effect_create_begin(call,&door);
   }else if(kind==0x3bd&&s->b.work->room==0x200&&model->root.original_vtable214==0x428c20){
