@@ -2781,6 +2781,27 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
 #undef FINITE_STAGE
 }
 
+/* 2871F0 binds EMA2's poison-death row118/11C with t1=0,
+ * start0/blend0/flags0. Admit its authored landing only with that completed
+ * invocation on the same published owner/resource/work. */
+static int ema2_poison_landing_motion(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_registered_heavy(model))return 0;
+ const uint8_t *a=model->root.bytes;const gh_actor_motion *m=model->motion_owner;
+ const gh_object_view *r=&model->enemy_entry->resource;
+ if(w(a+0x564)!=0x2a2||h(a+0x54a)||w(a+0x2f4)!=0x00030500u||
+    !m||m->b.model!=model||m->b.work!=model->work||m->b.resource!=r->bytes||
+    m->b.resource_bytes!=r->file_extent||r->file_extent<0x120||
+    !m->bound||!m->complete||!m->sequence_valid||m->motion.bytes!=r->bytes||
+    m->motion.size!=m->b.resource_bytes||m->motion.offset!=w(r->bytes+0x118)||
+    m->sequence_offset!=w(r->bytes+0x11c)||m->flags||m->start_frame_bits||m->blend_frames)return 0;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ return c->complete&&c->model==model&&c->work==model->work&&c->resource==r->bytes&&
+    c->resource_bytes==r->file_extent&&c->motion_offset==m->motion.offset&&
+    c->candidate_offset==m->sequence_offset&&!c->start_frame_bits&&!c->blend_frames&&
+    !c->flags&&c->release_previous==1;
+}
+
 /* CORE B4 is the attached impact of the original knockdown motions. */
 static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
@@ -2790,11 +2811,12 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
  if(v->model&&v->sequence_landing_impact&&gh_enemy_entry_model_is_registered_heavy(v->model)){
   const gh_title_player_view *root=&v->model->root;
   const gh_actor_motion *motion=v->model->motion_owner;
-  if(w(root->bytes+0x564)!=0x2a2||h(root->bytes+0x54a)||
+  if(!ema2_poison_landing_motion(v->model)&&
+     (w(root->bytes+0x564)!=0x2a2||h(root->bytes+0x54a)||
      w(root->bytes+0x2f4)!=0x00010102u||!motion||motion->b.model!=v->model||
      motion->b.resource!=v->sequence_resource||motion->b.resource_bytes<0x138||
      motion->motion.offset!=w(motion->b.resource+0x130)||
-     motion->sequence_offset!=w(motion->b.resource+0x134))return 0;
+     motion->sequence_offset!=w(motion->b.resource+0x134)))return 0;
  }else if(v->model){
   const gh_title_player_view *root=&v->model->root;
   if(!root->bytes||root->size<0x642||root->original_vtable214!=0x4479c8)return 0;
@@ -5500,6 +5522,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       (gh_enemy_entry_model_is_registered(model)||gh_enemy_entry_model_is_registered_heavy(model))&&
       origin->resource==model->enemy_entry->resource.bytes){
     const gh_actor_motion *motion=model->motion_owner;
+    if(ema2_poison_landing_motion(model)&&!origin->record_index&&
+       origin->resource_bytes==motion->b.resource_bytes&&
+       origin->sequence_offset==motion->sequence_offset&&
+       h(motion->pending_sound.sequence_record)==53)
+     v->sequence_landing_impact=1;
     if(gh_enemy_entry_model_is_registered_heavy(model)&&!origin->record_index&&
        motion&&motion->b.model==model&&origin->resource_bytes==motion->b.resource_bytes&&
        origin->resource_bytes>=0x138&&origin->sequence_offset==motion->sequence_offset&&

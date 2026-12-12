@@ -2,6 +2,10 @@
 #include "game_enemy_factory.h"
 #include "game_enemy_model.h"
 #include "game_enemy_2a2.h"
+#include "game_enemy_entry.h"
+#include "game_actor_motion_call.h"
+#include "game_actor_sequence.h"
+#include "game_actor_motion_ik.h"
 #include "game_scene_tables.h"
 #include "enemy_se_banks.h"
 #include "game_ray_query.h"
@@ -86,6 +90,15 @@ static void check_program(gh_audio_registry *registry,int16_t bank,int16_t progr
  gh_audio_pcm_release(&pcm);
 }
 
+static uint32_t landing_word(const void *p){uint32_t n;memcpy(&n,p,4);return n;}
+typedef struct {gh_actor_attached_sound *source;uint32_t handle;unsigned calls;} landing_sink;
+static gh_actor_motion_status landing_consumer(void *opaque,const gh_motion_sound_request *r,uint32_t *h,uint32_t *pc)
+{
+ landing_sink *sink=opaque;++sink->calls;
+ gh_actor_motion_status status=gh_actor_attached_sound_motion(sink->source,r,h,pc);
+ if(!status)sink->handle=*h;return status;
+}
+
 int main(int argc,char **argv)
 {
  C(argc==2);
@@ -129,16 +142,30 @@ int main(int argc,char **argv)
   C(!gh_tasks_run_matching_002d52a0(&manager).status&&!gh_dvd_pump(&dvd));
  C(scene_load.done&&scene.ready&&!scene.seh.bytes&&!scene.seh.size);
 
- gh_game_title_player enemy={0};
- int original;
- C(!gh_enemy2a2_allocate_00313820(&enemy,heap,&work,&original)&&original);
- memcpy(enemy.view.bytes+0x2fe,&(uint16_t){0x2a2},2);
- memcpy(enemy.view.bytes+0x564,&(uint32_t){0x2a2},4);
+ gh_stage_slots gs={0},rs={0};gh_game_objects *go,*ro;
+ C(!gh_game_objects_create(&gs,0,&go)&&!gh_game_objects_create(&rs,1,&ro)&&
+   !gh_stage_slots_reset(&gs,heap)&&!gh_stage_slots_reset(&rs,heap));
+ int added;C(!gh_game_objects_add_pinned_001fece0(ro,0x2a2,resource_bytes,em_bytes,&added)&&added&&
+   !gh_game_objects_set_file_extent(ro,0x2a2,resource_bytes,em_bytes));
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);C(!gh_game_enemy_reset_00290230(init));
+ uint8_t serial=0,scenario=0,save_bytes[GH_CORE_SAVE_BYTES]={0};uint32_t fog=0;int original;
+ const uint32_t prepare_flags=landing_word((uint8_t *)&work+0x5e4);
+ memcpy((uint8_t *)&work+0x5e4,&(uint32_t){prepare_flags|0x20000000u},4);
+ gh_enemy_entry entry={0};gh_enemy_request req={.object_kind=0x2a2,.dependency_kind=0x2a2,.entry_number=6};
+ gh_enemy_entry_bindings eb={.init=init,.pools=&pools,.room_objects=ro,.global_objects=go,.work=&work,
+   .room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.scenario14=&scenario,.factory_serial=&serial,
+   .policy=GH_STATIC_BINARY32_REFERENCE,.save={save_bytes,sizeof(save_bytes)}};
+ C(!gh_enemy_entry_prepare_2a2_002905d0(&entry,&eb,&req,0,0,&original)&&original&&entry.published);
+ memcpy((uint8_t *)&work+0x5e4,&prepare_flags,4);
+ gh_game_title_player *enemy_ptr=&entry.object;
+#define enemy (*enemy_ptr)
+ memcpy(enemy.view.bytes+0x564,&req.dependency_kind,4);
  gh_object_view resource={.bytes=resource_bytes,.kind=0x2a2,.size=em_bytes,.file_extent=em_bytes,.file_extent_known=1};
  gh_enemy_model model={0};
- uint32_t fog=0;
  C(!gh_enemy2a2_model_00288da8(&model,&enemy.view,&resource,&work,&pools,heap,&fog,
      GH_STATIC_BINARY32_REFERENCE,&original)&&original);
+ model.model.enemy_entry=&entry;entry.heavy_model=&model.model;
+ C(gh_enemy_entry_model_is_registered_heavy(&model.model));
  store(enemy.view.bytes+0x5a8,1);
  gh_game_mt random;
  gh_game_mt_seed_0030f2b0(&random,1);
@@ -285,9 +312,13 @@ int main(int argc,char **argv)
    death_info.native_voice&&!death_info.pending&&death_info.frames&&death_info.rate==11025&&
    death_info.adsr1==0x80ff&&death_info.adsr2==0x5fcb&&death_info.attached_model==&model.model);
  C(!gh_actor_attached_sound_abort(&source)&&!model.model.sound_borrowers&&submissions==stops);
+
+#include "ema2_poison_landing_voice_fixture.inc"
  C(!gh_actor_attached_sound_abort(&source)&&!gh_enemy_se_banks_destroy(banks));
  gh_se_voice_destroy(voices);
- C(!gh_enemy_model_release_prefix(&model)&&!gh_game_title_player_release(&enemy));
+ C(!gh_enemy_model_release_prefix(&model)&&!gh_enemy_entry_abort_prefix(&entry));
+ gh_game_objects_destroy(ro);gh_game_objects_destroy(go);free(init);
+#undef enemy
  C(!gh_game_room_pools_release(&pools)&&!gh_task_threads_destroy(threads)&&!gh_heap_destroy(heap));
  C(!gh_scene_actors_reset_0012e800(&tables));
  gh_audio_registry_destroy(registry);
