@@ -8265,7 +8265,8 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
  /* The suspended move owns this exact selected item and its pending
   * factory call; the OM factory authenticates the requested resource. */
  if(declared)return drop->selected_kind&&drop->selected_kind==kind&&
-    gh_enemy_entry_model_is_default_counter(live.model)&&
+    (gh_enemy_entry_model_is_default_counter(live.model)||
+     gh_enemy202_move_has_selected_fallback_drop(live.move202,enemy,kind))&&
     gh_enemy_entry_model_has_registered_resource(live.model)?1:-1;
  const unsigned dependency=entry->request.dependency_kind;
  const int arena_orb=kind==0x3e0&&gh_enemy204_is_r103_entry(&entry->request,s->b.work->room);

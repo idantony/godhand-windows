@@ -36,6 +36,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  if(status)fprintf(stderr,"R102 amplified factory status%d pc%08X stage%u\n",status,enemy->frontier,enemy->stage);
  CHECK(!status&&original==&enemy->entry.object&&enemy->hitareas.created[0]&&
   gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b));
+ if(r100)CHECK(!check_registered_parent_drop_retry(enemy,&player->view,elf,elf_size,room_state));
  if(!r100)CHECK(!check_r102_square_stun_fixture(enemy,player,elf,elf_size));
  if(!r100)CHECK(!check_entry_em0a_fixture(enemy,player,elf,elf_size));
  CHECK(!check_registered_md2_mirror_backend(enemy));

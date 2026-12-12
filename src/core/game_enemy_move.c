@@ -18394,6 +18394,16 @@ enum {
     DEATH_DROP_DEVIL_COUNTED = 17,
 };
 
+/* Declare the native MD2 domain before source validation, so a stale
+ * acquisition cannot fall through a historical placement exception. */
+static int registered_md2_drop_domain(const gh_enemy202_move *s)
+{
+ return s->enemy&&s->runtime.entry==&s->enemy->entry&&
+    s->runtime.motion==&s->enemy->motion.motion&&
+    s->runtime.entry->request.object_kind==0x202&&
+    s->runtime.entry->request.dependency_kind==0x20a;
+}
+
 /* 273D30's ordinary mode-one call uses the dying actor's F0 alias. Its
  * released clip is no longer a source of either the position or the item. */
 static int registered_default_drop_owner(const gh_enemy202_move *s)
@@ -18403,7 +18413,8 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_title_player_view *actor=&entry->object.view;
     const gh_actor_model *model=&entry->initialize.model.model;
-    return gh_enemy_entry_model_is_default_counter(model)&&
+    return (gh_enemy_entry_model_is_default_counter(model)||
+        (registered_md2_drop_domain(s)&&gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)))&&
         gh_enemy_entry_model_has_registered_resource(model)&&s->runtime.motion->b.model==model&&
         actor->alias_f0&&half(actor->bytes+0x2f4)==0x0202&&!actor->bytes[0x2f6]&&
         !actor->bytes[0x2f7]&&!half(actor->bytes+0x54a)&&word(actor->bytes+0x560)==0xffff&&
@@ -18474,7 +18485,7 @@ static int r100_opening_death_drop(const gh_boot_work *work,const uint8_t *actor
 
 static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
 {
-    if(s->death_drop_registered||gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model)){
+    if(s->death_drop_registered||registered_md2_drop_domain(s)||gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model)){
         if(!registered_default_drop_owner(s))return 0;
         s->death_drop_registered=1;
         return 1;
@@ -18491,6 +18502,15 @@ static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
     const int east=r102_em03_stamp8(work,p)&&gh_enemy_entry_model_is_registered(&entry->initialize.model.model);
     return arena||west||side||grenade||east||r102_em00_stamp3(work,p)||
         registered_r102_area11_stun_owner(s,p)||r101_arena_em27(work,p);
+}
+
+int gh_enemy202_move_has_selected_fallback_drop(const gh_enemy202_move *s,
+    const gh_enemy_actor *enemy,uint16_t kind)
+{
+ return s&&enemy&&s->enemy==enemy&&s->stage==8&&s->dispatch_pc==0x25e600&&
+    s->pending_ai_pc==0x25f1f0&&s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN&&
+    s->death_drop_registered&&s->death_item==kind&&s->death_drop.selected_kind==kind&&
+    registered_default_drop_owner(s);
 }
 
 int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
@@ -18512,7 +18532,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
 {
     gh_game_init_state *init=s->enemy->b.entry.init;
     if(s->death_fade_phase>=DEATH_DROP_FALLBACK_DRAW&&s->death_fade_phase<=DEATH_DROP_FALLBACK_CONTINUES&&
-       (s->death_drop_registered||gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model))){
+       (s->death_drop_registered||registered_md2_drop_domain(s)||gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model))){
         /* Once this invocation uses the registered native domain, a stale
          * source must not fall through an older room/item exception. */
         if(!registered_default_drop_owner(s)){

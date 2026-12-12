@@ -1105,8 +1105,9 @@ static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
  const gh_title_player_view *player,const void *elf,size_t elf_size,const gh_room_state *room)
 {
  gh_actor_model *model=&enemy->entry.initialize.model.model;
- CHECK(gh_enemy_entry_model_is_default_counter(model)&&gh_enemy_entry_model_has_registered_resource(model)&&
-  enemy->motion.motion.b.model==model);
+ CHECK((gh_enemy_entry_model_is_default_counter(model)||
+  gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b))&&
+  gh_enemy_entry_model_has_registered_resource(model)&&enemy->motion.motion.b.model==model);
  gh_game_init_state *init=enemy->entry.b.init;
  const gh_core_save_view save=enemy->entry.b.save;
  uint8_t *actor=enemy->entry.object.view.bytes;
@@ -1135,7 +1136,7 @@ static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
  }
  CHECK(seed<10000);gh_game_mt_seed_0030f2b0(&init->random,seed);
  registered_drop_probe probe={.owner=enemy};
- gh_enemy202_move move={.stage=8,.death_phase=1,.pending_ai_pc=0x25f1f0,.death_fade_phase=4,
+ gh_enemy202_move move={.stage=8,.death_phase=1,.dispatch_pc=0x25e600,.pending_ai_pc=0x25f1f0,.death_fade_phase=4,
   .death_item_spawn=registered_drop_pause,.death_item_context=&probe};
  CHECK(!gh_enemy202_move_bind_room_state(&move,room));
  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
@@ -1149,9 +1150,14 @@ static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
   move.frontier==0x30fa98&&probe.calls==2&&move.death_item==probe.kind&&
   move.death_drop.selected_kind==probe.kind&&!row[0x14]&&!memcmp(&expected,&init->random,sizeof(expected)));
  const gh_enemy202_move pending_cursor=move;
- CHECK(pending_cursor.death_drop_registered);
+ CHECK(pending_cursor.death_drop_registered&&gh_enemy202_move_has_selected_fallback_drop(&pending_cursor,enemy,0x3e2));
+ CHECK(!gh_enemy202_move_has_selected_fallback_drop(&pending_cursor,enemy,0x3c4));
+ gh_enemy202_move wrong_cursor=pending_cursor;wrong_cursor.death_fade_phase=7;
+ CHECK(!gh_enemy202_move_has_selected_fallback_drop(&wrong_cursor,enemy,0x3e2));
  probe.accept=1;
- CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+ status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
+ fprintf(stderr,"REGISTERED_DROP_FINISH dep%X status%u pc%X phase%u calls%u row%u mt%u/%u\n",enemy->entry.request.dependency_kind,status,move.frontier,move.death_fade_phase,probe.calls,row[0x14],init->random.index,expected.index);
+ CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&
   move.frontier==0x1cf4a8&&probe.calls==3&&row[0x14]==1&&move.death_drop.stage==6&&
   !memcmp(&expected,&init->random,sizeof(expected)));
  unsigned local_changes=0,total_changes=0;
@@ -1170,6 +1176,28 @@ static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
  /* The actor/registry remain live while a genuine pinned A-to-B source
   * replacement reuses the same bytes/extent. Neither a pending lottery nor
   * an already-selected factory call may renew that old constructor source. */
+ if(enemy->entry.request.dependency_kind==0x20a){
+  /* Other live EM202s share kind202 in this fixture. Do not replace their
+   * global acquisition merely to repeat the A-to-B test below. MD2 checks
+   * stale acquisition/MD/identity at both new boundaries independently. */
+  const gh_object_view acquired=enemy->entry.resource;const gh_model_view md=model->script;
+  gh_actor_model *identity=model->native_identity;const gh_game_mt mt=init->random;
+  uint8_t *before=malloc(enemy->entry.object.view.size);CHECK(before);
+  memcpy(before,actor,enemy->entry.object.view.size);
+  for(unsigned boundary=0;boundary<2;++boundary)for(unsigned bad=0;bad<3;++bad){
+   enemy->entry.resource=acquired;model->script=md;model->native_identity=identity;
+   if(!bad)enemy->entry.resource.source.generation++;
+   if(bad==1)model->script.bytes++;
+   if(bad==2)model->native_identity=NULL;
+   move=pending_cursor;probe.calls=0;probe.accept=0;
+   if(!boundary){move.death_fade_phase=12;move.death_item=0;move.death_drop=(gh_om_box_item_drop){0};}
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    move.frontier==(boundary?0x30fa98u:0x292650u)&&!probe.calls&&
+    !memcmp(before,actor,enemy->entry.object.view.size)&&!memcmp(&mt,&init->random,sizeof(mt)));
+  }
+  enemy->entry.resource=acquired;model->script=md;model->native_identity=identity;free(before);
+  goto restore_parent_drop_fixture;
+ }
  const gh_object_view admitted=enemy->entry.resource;
  gh_game_objects *holder=enemy->entry.resource_from_room?enemy->entry.b.room_objects:enemy->entry.b.global_objects;
  gh_object_view replacement;int added=0;
@@ -1237,10 +1265,14 @@ static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
  /* Both old pending cursors are discarded before resetting the enclosing
   * fixture's witness for its independent original-death/retirement checks. */
  enemy->entry.resource.source=replacement.source;
+restore_parent_drop_fixture:
  memcpy(actor,saved_actor,enemy->entry.object.view.size);memcpy(room->active,saved_room,room->size);
  memcpy(save.bytes,saved_save,save.size);*init=*saved_init;
  free(saved_actor);free(saved_room);free(saved_save);free(saved_init);
  puts("PASS registered ordinary parent 25F1F0 pity/fallback/typed callback: retained kind3E2/full MT across two pauses, death registration only after success and idempotent held-owner frontier");
+ if(enemy->entry.request.dependency_kind==0x20a)
+  puts("PASS registered MD2 parent fallback: stale acquisition, wrong MD and bad identity reject lottery/factory before draws or writes; matched kind/phase service certificate");
+ else
  puts("PASS registered drop source: valid same-address/extent A-to-B blocks lottery/factory before MT/state/pool writes, valid foreign-holder and wrong MD rejected, declared native owner cannot use old opening fallback");
  return 0;
 }
