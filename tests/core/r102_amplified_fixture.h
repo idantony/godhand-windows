@@ -45,7 +45,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  const uint8_t published_flag=enemy->entry.published;const uint32_t handle=enemy->entry.handle;
  /* First keep the original Triangle and Square. Repeat the published
   * Square ledger across all combo powers with the live 4B00 behavior. */
- for(unsigned square=0;square<(r100?1u:8u);++square){
+ for(unsigned square=0;square<8;++square){
   const unsigned power=square==4||square==7?6:square==3||square==6?4:square?3:12;
   const unsigned program=square&&power!=6?100:10;
   const int grabbed=square>=5;
@@ -119,7 +119,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
    memcpy(e+0x2f4,&(uint32_t){grabbed?0x4c00:square?0x00014b00:0x00011500},4);
    if(grabbed)memcpy(p+0x2f4,&(uint32_t){0x00010801},4);
    memcpy(e+0x54a,&(uint16_t){square?130:r100?148:124},2);memset(e+0x54c,0,4);
-   memcpy(e+0x3ac,&(uint16_t){r100?0x8900:grabbed?0x901:0x900},2);memset(e+0x17ca,0,2);
+   memcpy(e+0x3ac,&(uint16_t){(r100&&!square?0x8000u:0u)|(grabbed?0x901u:0x900u)},2);memset(e+0x17ca,0,2);
    memcpy(e+0x16d0,&behavior,4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
    memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
    memset(e+0x17b9,0,4);e[0x17bb]=e[0x17bd]=1;memset(e+0x17a4,0,8);memset(e+0x5b4,0,4);
@@ -154,6 +154,13 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
     const uint32_t gain=word(init->heat+4);CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&
      death_half(e+0x54a)==hp-damage&&word(init->heat+4)==gain&&!memcmp(&rng,&init->random,sizeof(rng)));
     gh_game_mt expected=rng;uint32_t draw=0;if(!square)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    if(r100&&square){
+     /* A valid hit cannot be reused on a mismatched pre-hit HP snapshot. */
+     e[0x17ac]^=1;
+     CHECK(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(e+0x5b4)&&
+      !memcmp(&rng,&init->random,sizeof(rng)));
+     e[0x17ac]^=1;
+    }
     CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(e+0x5b4)==(square?30u:(15u<<(draw&1u))*3u)&&
      !memcmp(&expected,&init->random,sizeof(expected)));
     const gh_game_mt post=expected;
