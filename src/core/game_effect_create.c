@@ -3554,8 +3554,8 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
   const gh_enemy_entry *entry=v->model->enemy_entry;
   const unsigned dep=entry->request.dependency_kind;
   gh_effect_view est;
-  if((dep==0x200||dep==0x203)&&
-     registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x203?1:0,0x5f0)&&
+  if((dep==0x200||dep==0x202||dep==0x203)&&
+     registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x202?4:dep==0x203?1:0,0x5f0)&&
      entry->b.effects&&!gh_effect_est_at_00306030(entry->b.effects,0x58,2,&est)&&
      est.bytes&&est.size==16+0x2f0&&w(est.bytes)==0x00545345u&&w(est.bytes+4)==1&&
      v->record.bytes==est.bytes+16&&w(v->record.bytes)==0x1e3e8010u&&
