@@ -15499,7 +15499,7 @@ static int registered_room363_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
  const uint32_t power=word(p+0x17b4);
  if(!s->enemy||half(p+0x2f4)!=0x0701||p[0x2f6]>1||p[0x2f7]||p[0x17c3]||
-    !positive_hp(p)||(power!=24&&(!p[0x2f6]||power!=12))||word(p+0x17ac)!=half(p+0x54a)+power||
+    !positive_hp(p)||(power!=24&&power!=12)||word(p+0x17ac)!=half(p+0x54a)+power||
     s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
     word(p+0x564)!=0x200||!s->runtime.entry->b.work||s->runtime.entry->b.work->room!=0x102||
     !registered_default_reaction_owner(s,p)||invalid_registered_motion_witness(s)||
@@ -15508,7 +15508,7 @@ static int registered_room363_fall(const gh_enemy202_move *s,const uint8_t *p)
  if(t->held||t->room_weapon_drop_stage)return 0;
  if(!p[0x2f6]){
     const gh_title_player_view *source=NULL;
-    return gh_enemy_room363_triangle_take(s->enemy,p)&&
+    return (power==24||(half(p+0x3ac)&8u))&&gh_enemy_room363_triangle_take(s->enemy,p)&&
        !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
  }
  return ((!t->room_weapon_factory&&!t->room_weapon_handle&&!t->room_weapon_stage)||

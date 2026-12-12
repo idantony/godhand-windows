@@ -181,6 +181,26 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
    gh_enemy202_move resume={.stage=8};
    CHECK(gh_enemy202_move_00208be0(&resume,enemy,&player->view,elf,elf_size)&&resume.frontier==0x157c18&&
     !resume.substate67_motion.active&&!memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy(e+0x3ac,&(uint16_t){side?0x208:8},2);memset(e+0x54c,0,4);
+   memcpy(e+0x54a,&(uint16_t){38},2);memcpy(e+0x17ac,&(uint32_t){50},4);
+   memcpy(body->bytes,published,sizeof(published));memset(e+0x17cc,0,4);
+   gh_enemy202_hit_call ground={0};
+   const gh_actor_motion_invocation issued=actual->original_call;
+   actual->original_call.blend_frames=5;memcpy(before,e,bytes);
+   CHECK(gh_enemy202_hit_0020a178(&ground,enemy,&player->view,1,&pc)&&pc==0x20a178&&!ground.phase&&
+    !memcmp(e,before,bytes)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   actual->original_call=issued;
+   /* Exercise both the 1/8 recovery and the ordinary renewed fall. */
+   gh_game_mt_seed_0030f2b0(&init->random,side?7:2);expected=init->random;
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   const int recovered=!(draw&7u);CHECK(recovered==!side);
+   status=gh_enemy202_hit_0020a178(&ground,enemy,&player->view,1,&pc);
+   fprintf(stderr,"ROOM363 ground row%X status%u pc%08X state%08X HP%u MT%u/%u\n",row,status,pc,
+    word(e+0x2f4),death_half(e+0x54a),init->random.index,expected.index);
+   CHECK(!status&&!pc&&ground.phase==5&&ground.reacted==!recovered&&word(e+0x17ac)==38&&word(e+0x17b4)==12&&
+    death_half(e+0x54a)==(recovered?38:26)&&word(e+0x2f4)==(recovered?0x1401:0x701)&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   if(!recovered)CHECK(gh_enemy_room363_triangle_take(enemy,e));
   }
  }
  enemy->timers.room_weapon_stage=5;enemy->timers.room_weapon_handle=weapon_handle;weapon->resource=weapon_resource;weapon->initialization->model.external_owner=external_owner;

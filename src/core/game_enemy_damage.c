@@ -340,9 +340,10 @@ int gh_enemy_room363_attached(const gh_enemy_actor *enemy)
 }
 
 /* The hit sound runs before the new knockdown C1 replaces this clip. */
-static int registered_room363_clip(const gh_actor_model *model,int falling)
+static int registered_room363_clip(const gh_actor_model *model,unsigned row)
 {
- const unsigned row=falling?0x5e0:0x4cc,blend=falling?5:2;
+ if(row!=0x4cc&&row!=0x5e0&&row!=0x7a4&&row!=0x7ac)return 0;
+ const unsigned blend=row==0x4cc?2:row==0x5e0?5:10;
  if(!model||!model->work||model->work->room!=0x102||!model->motion_owner||
     !gh_enemy_entry_model_is_default_counter(model)||!gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
@@ -359,13 +360,13 @@ static int registered_room363_clip(const gh_actor_model *model,int falling)
     motion->sequence_offset!=word(resource->bytes+row+4)||motion->start_frame_bits||motion->blend_frames!=blend||motion->flags||
     !call->complete||call->model!=model||call->work!=entry->b.work||call->resource!=resource->bytes||
     call->resource_bytes!=resource->file_extent||call->motion_offset!=motion->motion.offset||
-    call->candidate_offset!=motion->sequence_offset||call->start_frame_bits||call->blend_frames!=blend||call->flags||call->release_previous!=falling)return 0;
+    call->candidate_offset!=motion->sequence_offset||call->start_frame_bits||call->blend_frames!=blend||call->flags||call->release_previous!=(row!=0x4cc))return 0;
  return 1;
 }
 
 int gh_enemy_room363_take_clip(const gh_actor_model *model)
 {
- return registered_room363_clip(model,0);
+ return registered_room363_clip(model,0x4cc);
 }
 
 /* Give12 at 20B988 can be published after 253DE8 bound 5E0. The
@@ -376,15 +377,33 @@ static int registered_room363_fall_contact(const gh_enemy_actor *enemy,const uin
     enemy->entry.initialize.model.model.motion_owner==&enemy->motion.motion&&
     word(p+0x2f4)==0x00010701u&&half(p+0x3ac)==4&&(word(p+0x16d0)&0x1000u)&&
     !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
-    registered_room363_clip(&enemy->entry.initialize.model.model,1)&&
+    registered_room363_clip(&enemy->entry.initialize.model.model,0x5e0)&&
     registered_default_contact_domain(enemy,p,0x12,1,gh_enemy_timers_room_weapon(&enemy->timers));
+}
+
+/* 20B630 can run while landing or while the next 257948 get-up is
+ * still active. A failed counter restarts 0701 without replacing C1 yet. */
+static int registered_room363_ground_contact(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ if(!gh_enemy_room363_attached(enemy)||enemy->entry.object.view.bytes!=p||
+    enemy->entry.initialize.model.model.motion_owner!=&enemy->motion.motion||
+    (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
+    !registered_default_contact_domain(enemy,p,0x12,1,gh_enemy_timers_room_weapon(&enemy->timers)))return 0;
+ const gh_actor_model *m=&enemy->entry.initialize.model.model;
+ const unsigned flags=half(p+0x3ac),state=word(p+0x2f4);
+ const int restarted=state==0x701&&word(p+0x17b4)==12&&word(p+0x17ac)>0&&
+    half(p+0x54a)==(word(p+0x17ac)>12?word(p+0x17ac)-12:0);
+ if(flags==0x218&&(state==0x10701||restarted)&&registered_room363_clip(m,0x5e0))return 1;
+ return (state==0x10d01||restarted)&&(flags==8||flags==0x208||flags==0x218)&&
+    registered_room363_clip(m,(flags&0x200)?0x7a4:0x7ac);
 }
 
 int gh_enemy_room363_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor)
 {
- return gh_enemy_room363_attached(enemy)&&
-    enemy->entry.initialize.model.model.motion_owner==&enemy->motion.motion&&
-    gh_enemy_room363_take_clip(&enemy->entry.initialize.model.model)&&
+ if(!gh_enemy_room363_attached(enemy)||enemy->entry.object.view.bytes!=actor||
+    enemy->entry.initialize.model.model.motion_owner!=&enemy->motion.motion)return 0;
+ if(half(actor+0x3ac)&8u)return registered_room363_ground_contact(enemy,actor);
+ return gh_enemy_room363_take_clip(&enemy->entry.initialize.model.model)&&
     registered_default_contact_domain(enemy,actor,0x12,1,gh_enemy_timers_room_weapon(&enemy->timers));
 }
 
@@ -3555,7 +3574,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return GH_ACTOR_MOTION_OK;
         }
         const uint32_t saved_hp=word(p+0x17ac);
-        const int grounded_kick=(md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL)&&
+        const int pickup_ground=rank==1&&effect==0x12&&(flags&8u)&&registered_room363_ground_contact(enemy,p);
+        const int grounded_kick=(md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground)&&
             saved_hp>0&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&half(p+0x54a)==(saved_hp>12?saved_hp-12:0);
         if(corpse_sequence||grounded_kick){
