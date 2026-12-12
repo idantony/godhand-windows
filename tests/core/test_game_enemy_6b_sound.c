@@ -66,7 +66,8 @@ gh_voice_status __wrap_gh_audio_output_active(gh_audio_output *output,uint32_t h
  int *active,uint64_t *played)
 {
  C(output==(gh_audio_output *)&transport&&handle&&handle<=submissions);
- *active=submitted[handle-1].live;*played=0;
+ /* 2 means the fake backend reached EOS but still owns the stop handle. */
+ *active=submitted[handle-1].live==1;*played=0;
  return GH_VOICE_OK;
 }
 gh_voice_status __wrap_gh_audio_output_stop(gh_audio_output *output,uint32_t handle)
@@ -367,6 +368,7 @@ static void verify_transform_deflect_f6(gh_disc *disc,const gh_enemy_entry_bindi
 }
 
 #include "registered_em27_room363_voice_fixture.inc"
+#include "registered_em00_parry_voice_fixture.inc"
 int main(int argc,char **argv)
 {
  C(argc==2);
@@ -2417,6 +2419,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   if(!em03)verify_registered_transform_frame2(disc,&eb,registry,&binding,&dvd);
   gh_actor_model *m=&entry->initialize.model.model;uint8_t *a=entry->object.view.bytes;
   C(gh_enemy_entry_model_is_registered(m)&&word(resource_bytes+0x3e8)==0x2092c0);
+  if(!em03)check_registered_em00_parry_voices(disc,&eb,&rr,registry,&binding,&rt);
   if(!em03){
    verify_registered_default_core7(entry,disc,registry,&binding,0);
    verify_registered_exchanged_core7(entry,disc,registry,&binding);

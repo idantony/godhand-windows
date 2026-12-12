@@ -38,6 +38,7 @@ struct voice {
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
  uint8_t registered_om363_ground;gh_object_view om363_resource;
  uint8_t registered_item_spawn,registered_transform_critical,registered_transform_deflect,registered_transform_step;
+ uint8_t registered_em00_parry;gh_object_view em00_parry_resource;
  gh_object_view item_spawn_resource;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
@@ -3217,6 +3218,28 @@ static int core_r102_weapon_contact(const struct voice *v,int16_t bank,int16_t p
                    w(sample+8)==0x5fc080ffu&&!w(sample+12)));
 }
 
+/* 2557F8 ->255A14 emits F6 before phase0 advances. Preserve this
+ * registered MD0 source while its already admitted PCM is queued. */
+static int em00_parry_resource(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_default_counter(model))return 0;
+ const gh_enemy_entry *e=model->enemy_entry;gh_object_source_witness source;
+ return e->request.dependency_kind==0x200&&!e->request.dependency_flags&&
+    e->resource.file_extent==e->resource.source.size&&
+    e->initialize.model.occurrence==0&&w(model->root.bytes+0x564)==0x200&&
+    h(model->root.bytes+0x2fe)==0x202&&
+    default_knockdown_resource(model,e->resource.bytes,e->resource.file_extent)&&
+    finite_resource_source(model,e->resource.bytes,e->resource.file_extent,&source);
+}
+static int registered_em00_parry_voice(const struct voice *v)
+{
+ if(!v->registered_em00_parry||!v->direct_request||v->part_index!=-1||
+    !em00_parry_resource(v->model))return 0;
+ const gh_object_view *now=&v->model->enemy_entry->resource,*birth=&v->em00_parry_resource;
+ return now->bytes==birth->bytes&&now->file_extent==birth->file_extent&&
+    same_finite_source(&now->source,&birth->source);
+}
+
 /* Original23D7D0 direct CORE F6, on the canonical registered EM02 MD2. */
 static int registered_md2_deflect_voice(const struct voice *v)
 {
@@ -3259,7 +3282,8 @@ static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
     model->enemy_entry->resource.kind==0x202&&model->enemy_entry->request.object_kind==0x202&&
     model->enemy_entry->request.dependency_kind>=0x200&&model->enemy_entry->request.dependency_kind<=0x204&&
     h(actor+0x2f4)==0x6f00&&!actor[0x2f6]&&!actor[0x2f7];
- const int md2_deflect=registered_md2_deflect_voice(v)||registered_transform_deflect_voice(v);
+ const int md2_deflect=registered_md2_deflect_voice(v)||registered_transform_deflect_voice(v)||
+    registered_em00_parry_voice(v);
  if(!player&&!boss_deflect&&!normal_deflect&&!md2_deflect)return 0;
  if(player&&v->info.program==0xf5&&(v->model->work->room==0x103||
     (v->model->work->room==0x104&&v->model->root.size>=0x1610&&w(v->model->root.bytes+0x160c)==10)))
@@ -5466,6 +5490,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
    v->transform_deflect_source=model->enemy_entry->resource.source;
   }
+  if(!origin&&!bank&&program==0xf6&&part==-1&&em00_parry_resource(model)&&
+     w(model->root.bytes+0x2f4)==0x0901&&
+     (w(model->root.bytes+0x16d0)&0x1000u)){
+   v->registered_em00_parry=1;v->em00_parry_resource=model->enemy_entry->resource;
+  }
   if(!origin&&!bank&&program==1&&part==-1&&model->enemy_entry&&
      model->enemy_entry->request.object_kind==0x220){
    v->registered_transform_critical=1;
@@ -6317,6 +6346,8 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
  if(v->registered_transform_step&&v->info.pending&&!registered_transform_step_live(v))
   return unsupported(s,0x2cbf78);
  if(v->registered_transform_deflect&&v->info.pending&&!registered_transform_deflect_voice(v))
+  return unsupported(s,0x2cbf78);
+ if(v->registered_em00_parry&&v->info.pending&&v->model&&!registered_em00_parry_voice(v))
   return unsupported(s,0x2cbf78);
  if(v->registered_transform_critical&&v->info.pending&&v->model&&!registered_transform_critical_source(v))
   return unsupported(s,0x2ce588);
