@@ -21,8 +21,8 @@ static int check_registered_md2_front_stun(gh_enemy_actor *enemy,gh_game_title_p
  memcpy(p,saved,bytes);init->random=random; \
  for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220); \
 } while(0)
- unsigned complete=0,paused_root=0;
- for(unsigned row_index=0;row_index<2;++row_index)for(unsigned scenario=0;scenario<4;++scenario){
+ unsigned complete=0,paused_root=0,stun_complete=0;
+ for(unsigned row_index=0;row_index<2;++row_index)for(unsigned scenario=0;scenario<8;++scenario){
   RESTORE_MD2_FRONT_STUN();
   /* Force the real root services, not Work's original freeze early return. */
   memcpy((uint8_t*)work+0x5e4,&(uint32_t){word((const uint8_t*)work+0x5e4)&~0x20000000u},4);
@@ -44,33 +44,41 @@ static int check_registered_md2_front_stun(gh_enemy_actor *enemy,gh_game_title_p
      v.actor==&entry->object.view&&v.part==model->parts+4&&gh_effect_player_attachment_emitter_is_bound(&v));}
   memcpy(p+0x16d0,&(uint32_t){word(p+0x16d0)|0x80u},4);
   const gh_game_mt before_bind=init->random;
-  const size_t row=0x9d0+8*row_index;
+  const int stun_case=scenario>=4;
+  const unsigned stun_phase=scenario==4?0:scenario==5?1:scenario==6?8:9;
+  if(stun_case){
+   memcpy(p+0x2f4,&(uint32_t){0x0f01u|(stun_phase<<16)},4);p[0x1866]=7;p[0x1867]=3;
+   if(stun_phase>=8)memset(p+0x17cc,0,4);
+  }
+  const size_t row=stun_case&&(stun_phase&1)?(stun_phase==1?0xadc:0x828):0x9d0+8*row_index;
+  const unsigned blend=stun_case&&(stun_phase&1)?(stun_phase==1?3:10):2;
   gh_actor_motion_call bind={0};
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,motion,&motion->b,
-    word(entry->resource.bytes+row),word(entry->resource.bytes+row+4),0,2,0,1)&&
+    word(entry->resource.bytes+row),word(entry->resource.bytes+row+4),0,blend,0,1)&&
     !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete&&motion->original_call.complete);
   const uint32_t hp=word(p+0x548);const gh_game_mt after_bind=init->random;
   CHECK(!memcmp(&before_bind,&after_bind,sizeof(before_bind)));
-  memcpy(p+0x600,&(uint32_t){scenario==2?0x3f000000u:0x41200000u},4);
-  const uint32_t expected_timer=scenario==2?0xbf000000u:0x41100000u;
+  memcpy(p+0x600,&(uint32_t){scenario==2||scenario==7?0x3f000000u:0x41200000u},4);
+  const uint32_t expected_timer=scenario==2||scenario==7?0xbf000000u:
+    scenario==6?0x41600000u:stun_case?0x41200000u:0x41100000u;
   gh_enemy202_move move={0};
   gh_game_action_buttons buttons={0};gh_game_action_buttons_reset_001f72c0(&buttons);
   move.grab_buttons=&buttons;
   CHECK(!gh_enemy202_move_bind_opacity(&move,opacity)&&
     !gh_enemy202_move_bind_navigation(&move,navigation)&&
     !gh_enemy202_move_bind_player_aux_698(&move,NULL)&&!gh_enemy202_move_bind_impact(&move,&fx));
-  move.stage=8;move.dispatch_pc=0x24c0f0;move.pending_ai_pc=0x24da80;
-  move.state1_phase=scenario==1||scenario==3?13:14;
-  if(scenario==0&&entry->request.entry_number==0){
+  move.stage=8;move.dispatch_pc=0x24c0f0;move.pending_ai_pc=stun_case?0:0x24da80;
+  move.state1_phase=stun_case?0:scenario==1||scenario==3?13:14;
+  if((scenario==0||scenario==5)&&entry->request.entry_number==0){
    /* A known-stale resource or a false C1 receipt cannot authorize the
     * newly admitted positive-stun branch. Restore and resume that call. */
    entry->resource.file_extent--;
    CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
-     move.frontier==0x24ccf0&&word(p+0x600)==0x41200000u&&word(p+0x548)==hp&&
+     move.frontier==(stun_case?0x24c0f0u:0x24ccf0u)&&word(p+0x600)==0x41200000u&&word(p+0x548)==hp&&
      !memcmp(&after_bind,&init->random,sizeof(after_bind)));
    entry->resource=old_resource;motion->original_call.release_previous=0;
    CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
-     move.frontier==0x24ccf0&&word(p+0x600)==0x41200000u&&
+     move.frontier==(stun_case?0x24c0f0u:0x24ccf0u)&&word(p+0x600)==0x41200000u&&
      !memcmp(&after_bind,&init->random,sizeof(after_bind)));
    motion->original_call.release_previous=1;
   }
@@ -93,10 +101,16 @@ static int check_registered_md2_front_stun(gh_enemy_actor *enemy,gh_game_title_p
   fprintf(stderr,"MD2_FRONT_STUN_COMPLETE row%zX case%u status%u pc%08X timer%08X state%08X\n",
     row,scenario,status,move.frontier,word(p+0x600),word(p+0x2f4));
   CHECK(!status&&move.original_returned&&word(p+0x600)==expected_timer&&word(p+0x548)==hp&&
-    word(p+0x5f4)==(scenario==3?0u:9u)&&
-    !memcmp(&after_bind,&init->random,sizeof(after_bind))&&
-    word(p+0x2f4)==(scenario?0x0f01u:0x00010101u));
-  ++complete;
+    word(p+0x5f4)==(stun_case?10u:scenario==3?0u:9u)&&
+    !memcmp(&after_bind,&init->random,sizeof(after_bind)));
+  if(stun_case){
+   CHECK(p[0x1866]==7&&p[0x1867]==(stun_phase?3:0));
+   if(stun_phase!=9){
+    CHECK(word(p+0x2f4)==(stun_phase>=8?0x00090f01u:0x00010f01u)&&
+      motion->motion.offset==word(entry->resource.bytes+(stun_phase>=8?0x828:0xadc)));
+   }else CHECK(!p[0x2f4]&&!p[0x2f6]&&!p[0x2f7]&&(p[0x2f5]==0||p[0x2f5]==8));
+   ++stun_complete;
+  }else{CHECK(word(p+0x2f4)==(scenario?0x0f01u:0x00010101u));++complete;}
   unsigned slot=0;uint32_t pc=0;
   CHECK(!gh_game_effect_release_00306200(&fx.storage,&entry->object.view,3,2,&pc,&slot));
   gh_effect_create_forget_on_owner_destroy(effects);free(effects);free(emit);free(esp);
@@ -108,5 +122,6 @@ static int check_registered_md2_front_stun(gh_enemy_actor *enemy,gh_game_title_p
    !memcmp(&random,&init->random,sizeof(random)));
  free(core);free(paused);free(parts);free(saved);
  printf("PASS registered MD2 front positive-stun: %u complete9D0/9D8 native tails, timer10->9 and .5->-.5, ended010F still decrements/rotates, %u real root failures/retries, no HP/MT changes\n",complete,paused_root);
+ printf("PASS registered MD2 original2580B8: %u complete0/1/8/9 native phases, realADC/828 C1 and samples, normal selector and state1 opacity tail preserve1866/1867 and fullMT\n",stun_complete);
  return 0;
 }

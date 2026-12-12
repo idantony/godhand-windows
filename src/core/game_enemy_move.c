@@ -14971,6 +14971,26 @@ static int registered_md2_front_stun_motion(const gh_enemy202_move *s,const uint
     return bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8);
 }
 
+/* Matched2580B8's20A leaves use ADC/AE0 and828/82C. Authenticate the
+ * same issued own-MD2, independently of placement and room. */
+static int registered_md2_stun_resource(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->enemy&&s->runtime.entry==&s->enemy->entry&&
+        s->runtime.motion==&s->enemy->motion.motion&&s->runtime.entry->object.view.bytes==p&&
+        registered_md2_stun_context_owner(s)&&positive_hp(p)&&!p[0x17c3]&&
+        !word(p+0x6ec)&&!s->enemy->timers.held&&!s->enemy->timers.room_weapon_handle&&
+        !s->enemy->timers.room_weapon_stage;
+}
+
+static int registered_md2_stun_entry(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!registered_md2_stun_resource(s,p)||half(p+0x2f4)!=0x0f01||p[0x2f7])return 0;
+    const unsigned phase=p[0x2f6];
+    if(phase==0||phase==8)return 1;
+    return (phase==1||phase==9)&&bound_recovery_row(s,phase==1?0xadc:0x828)&&
+        completed_registered_motion_call(s,0,phase==1?3:10,0);
+}
+
 static int r102_gate_rear_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -16743,6 +16763,7 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
     gh_actor_motion *motion=&enemy->motion.motion;
     const gh_boot_work *work=enemy->b.entry.work;
     gh_title_player_view *actor=&enemy->entry.object.view;
+    const int md2=registered_md2_stun_resource(s,p);
     uint32_t pc=0;
     const int md2=registered_md2_stun_context_owner(s);
     if(s->wait_resource.owner&&s->pending_ai_pc==0x2580b8&&
@@ -16823,9 +16844,19 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
         s->state1_phase=RETURNED;
     }
     if(s->state1_phase==RETURNED&&s->substate67_stage<5){
+        /* Original274150 returns before AT outside0200/0204. Preserve
+         * its unresolved query rather than bypassing the original call. */
+        if(md2&&(work->room==0x200||work->room==0x204)&&!(number(word(p+0x1734))>0))
+            return stop(s,0x274150,GH_ACTOR_MOTION_UNSUPPORTED);
         if(number(word(p+0x1734))>0)enemy_decision(p,0,0x89,0);
         s->substate67_stage=5;
         s->state1_phase=RETURNED;
+    }
+    if(md2){
+        /* 24C0F0 calls stepFadeIn/camera opacity after every state1
+         * handler. It does not run23A950's state0 field-clearing tail. */
+        const gh_actor_motion_status status=advance_fade_opacity(s,p,0);
+        return status?status:advance_after_mode_handler(s,p);
     }
     return advance_state0_tail(s,p);
 }
@@ -18184,7 +18215,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int om307_landing=registered_em0a_landing(s,p)||(r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if(!(registered_em00_getup_owner(s,p)||registered_em00_escape_counter_owner(s,p)||((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
+        if(!(registered_md2_stun_entry(s,p)||registered_em00_getup_owner(s,p)||registered_em00_escape_counter_owner(s,p)||((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
              p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)||registered_default_zero_hp_fall(s,p)||registered_md2_stun_motion(s,p)||registered_md2_knockdown(s,p)||registered_default_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
             registered_charge_recoil_entry(s,p)||registered_r100_em0a_wall_motion(s,p)||registered_em00_wall_motion(s,p)||r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
