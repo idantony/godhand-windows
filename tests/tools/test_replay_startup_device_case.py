@@ -792,6 +792,66 @@ class DeviceCaseTests(unittest.TestCase):
         def extra():
             for name in ['screen.scene-13.rgba','screen.scene-13.rgba.world.rgba']:(self.args.destination/name).write_bytes(self.capture_payload)
         self.on_launch=extra
+    def test_capture_ticks_map_verified_offset_scenes_and_keep_receipts(self):
+        self.sparse_case()
+        self.args.capture_scenes = None
+        self.args.capture_ticks = [1, 3]
+        original = (self.ref / 'launch.json').read_bytes()
+        result = self.run_case()
+        command = self.spawned[0]
+        self.assertEqual(command[command.index('--qa-capture-scenes') + 1], '11,13')
+        self.assertNotIn('--capture-ticks', command)
+        mapping = [dict(tick=1, scene=11), dict(tick=3, scene=13)]
+        self.assertEqual(result['capture_scenes'], [11, 13])
+        self.assertEqual(result['capture_tick_mapping'], mapping)
+        receipt = json.loads((self.args.destination / 'launch.json').read_text())
+        self.assertEqual(receipt['capture_ticks'], [1, 3])
+        self.assertEqual(receipt['capture_tick_mapping'], mapping)
+        self.assertEqual((self.ref / 'launch.json').read_bytes(), original)
+
+    def test_capture_tick_conflicts_and_bounds_precede_output_and_launch(self):
+        self.args.capture_frame = self.args.capture_count = None
+        self.args.match_movie_polls = True
+        for ticks in ([], [0], [True], [2, 1], [1, 1], [2**64], list(range(1, 122)), [4]):
+            with self.subTest(ticks=ticks):
+                self.args.capture_ticks = ticks
+                self.rejects('capture tick')
+                self.assertFalse(self.spawned)
+                self.assertFalse(self.args.destination.exists())
+        self.args.capture_ticks = [2]
+        for field, value in [('capture_scenes', [12]), ('capture_frame', 12), ('capture_count', 1)]:
+            setattr(self.args, field, value)
+            self.rejects('capture ticks')
+            self.assertFalse(self.args.destination.exists())
+            setattr(self.args, field, None)
+        self.args.match_movie_polls = False
+        self.rejects('measured timing')
+        self.assertFalse(self.spawned)
+
+    def test_tick_mapping_uses_prefix_before_from_tick(self):
+        self.sparse_case()
+        self.args.capture_scenes = None
+        self.args.capture_ticks = [2]
+        self.args.from_tick = 2
+        path = self.ref / 'stderr.log'
+        path.write_text(path.read_text().replace(record('QA_NATIVE_STATE', self.state(2)),
+                                                record('QA_NATIVE_STATE', dict(self.state(2), scene=11))))
+        self.proof['trace_sha256'] = CASE.cpu.digest(path)
+        self.save_proof()
+        self.rejects('tick 2.*first CPU tick 1.*scene 11')
+        self.assertFalse(self.spawned)
+        self.assertFalse(self.args.destination.exists())
+
+    def test_capture_ticks_skip_rejection_precedes_output(self):
+        self.sparse_case()
+        self.args.capture_scenes = None
+        self.args.capture_ticks = [1, 3]
+        self.args.skip_draw_ticks = (1, 2)
+        with patch.object(CASE.draw_skip, 'validate', return_value=(1, 2)):
+            self.rejects('capture tick 1 / scene 11.*draw-skip')
+        self.assertFalse(self.spawned)
+        self.assertFalse(self.args.destination.exists())
+
     def test_sparse_exact_scenes_route_and_receipt(self):
         self.sparse_case();result=self.run_case();command=self.spawned[0]
         self.assertEqual(command[command.index('--qa-capture-scenes')+1],'11,13')
@@ -815,6 +875,48 @@ class DeviceCaseTests(unittest.TestCase):
         with patch.object(CASE.draw_skip,'validate',return_value=(1,2)):
             self.rejects('actually resumed tail')
         self.assertFalse(self.spawned)
+
+class CaptureTickMappingTests(unittest.TestCase):
+    def states(self):
+        # The published serial starts 150 ticks later than CPU time. Scene1
+        # persists across an idle CPU tick and must be requested only once.
+        return {t: (dict(tick=t, scene=scene, phase=0), t)
+                for t, scene in [(150, 0), (151, 1), (152, 1), (153, 2), (154, 3)]}
+
+    def test_offset_and_first_publication(self):
+        scenes, mapping = CASE.capture_ticks_to_scenes([151, 153, 154], self.states(), 150, 154)
+        self.assertEqual(scenes, [1, 2, 3])
+        self.assertEqual(mapping, [dict(tick=151, scene=1), dict(tick=153, scene=2), dict(tick=154, scene=3)])
+
+    def test_nonfirst_even_when_first_is_before_comparison_window(self):
+        for first in (150, 152):
+            with self.assertRaisesRegex(ValueError, 'tick 152.*first CPU tick 151.*scene 1'):
+                CASE.capture_ticks_to_scenes([152], self.states(), first, 154)
+
+    def test_missing_conflicting_unpublished_and_terminal_samples(self):
+        cases = []
+        missing = self.states(); del missing[153]
+        cases.append(([153], missing, 'missing'))
+        conflict = self.states(); conflict[153] = (dict(tick=154, scene=2, phase=0), 1)
+        cases.append(([153], conflict, 'conflicting CPU tick/scene'))
+        reversed_scene = self.states(); reversed_scene[154] = (dict(tick=154, scene=1, phase=0), 1)
+        cases.append(([154], reversed_scene, 'reversed CPU scene'))
+        failed = self.states(); failed[154][0]['phase'] = 1
+        cases.extend([([154], failed, 'no capturable scene'), ([150], self.states(), 'no capturable scene'),
+                      ([149], self.states(), '149.*150..154.*scene range 0..3'),
+                      ([155], self.states(), '155.*150..154')])
+        for ticks, states, error in cases:
+            with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                CASE.capture_ticks_to_scenes(ticks, states, 150, 154)
+
+    def test_omitted_ticks_and_nonfinal_drawn_gap_are_rejected(self):
+        states = self.states()
+        with self.assertRaisesRegex(ValueError, 'tick 151 / scene 1.*draw-skip'):
+            CASE.capture_ticks_to_scenes([151], states, 150, 154, (151, 153))
+        with self.assertRaisesRegex(ValueError, 'resumed capture tick range 154..154'):
+            CASE.capture_ticks_to_scenes([151], states, 150, 154, ((150, 151), (152, 154)))
+        self.assertEqual(CASE.capture_ticks_to_scenes([154], states, 150, 154, (151, 154))[0], [3])
+
 
 if __name__ == '__main__':
     unittest.main()

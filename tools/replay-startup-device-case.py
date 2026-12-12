@@ -248,6 +248,54 @@ def verify_cpu_receipt(path, launch, device_report, snapshot=None):
                 source_input_counts=counts)
 
 
+def validate_capture_ticks(ticks):
+    if ticks is None:
+        return None
+    checked(isinstance(ticks, list) and 1 <= len(ticks) <= 120 and
+            all(type(t) is int and 0 < t < 2**64 for t in ticks) and
+            all(b > a for a, b in zip(ticks, ticks[1:])),
+            'capture ticks require1..120 strictly increasing positive uint64 CPU ticks')
+    return list(ticks)
+
+
+def capture_ticks_to_scenes(ticks, states, first, last, skip_interval=None):
+    """Resolve only first-publication CPU samples; never round, sort or infer ticks."""
+    ticks = validate_capture_ticks(ticks)
+    checked(ticks is not None, 'capture ticks are required')
+    first_by_scene = {}
+    previous = -1
+    for tick, (row, _) in sorted(states.items()):
+        scene = row.get('scene')
+        checked(row.get('tick') == tick and type(scene) is int and 0 <= scene < 2**64,
+                f'conflicting CPU tick/scene record at tick {tick}')
+        checked(scene >= previous, f'conflicting reversed CPU scene {scene} at tick {tick}')
+        previous = scene
+        first_by_scene.setdefault(scene, tick)
+    scene_range = f"{min(first_by_scene, default=0)}..{max(first_by_scene, default=0)}"
+    scenes, mapping = [], []
+    for tick in ticks:
+        checked(first <= tick <= last,
+                f'capture tick {tick} outside verified CPU tick range {first}..{last} (scene range {scene_range})')
+        checked(tick in states, f'capture tick {tick} missing from verified CPU states ({first}..{last})')
+        row = states[tick][0]
+        scene = row['scene']
+        checked(scene > 0 and row.get('phase') == 0,
+                f'capture tick {tick} has no capturable scene (scene={scene}, phase={row.get("phase")})')
+        checked(first_by_scene[scene] == tick,
+                f'capture tick {tick} is not first CPU tick {first_by_scene[scene]} for scene {scene}')
+        if skip_interval:
+            omitted = any(a <= tick < b for a, b in draw_skip.intervals(skip_interval))
+            checked(not omitted, f'capture tick {tick} / scene {scene} lies in a draw-skip interval')
+            end = draw_skip.intervals(skip_interval)[-1][1]
+            checked(tick >= end,
+                    f'capture tick {tick} / scene {scene} precedes the resumed capture tick range {end}..{last}')
+        checked(not scenes or scene > scenes[-1],
+                f'capture tick {tick} conflicts with prior capture scene {scenes[-1] if scenes else None}')
+        scenes.append(scene)
+        mapping.append(dict(tick=tick, scene=scene))
+    return scenes, mapping
+
+
 def run(args):
     actor_trace = getattr(args, "actor_draw_trace", None)
     if actor_trace is not None:
@@ -259,13 +307,18 @@ def run(args):
         checked(re.fullmatch(r"[0-9]+:[0-9]+", warp_range), "invalid warp trace scene range")
         first_scene, last_scene = map(int, warp_range.split(":"))
         checked(first_scene <= last_scene < 2**64, "invalid warp trace scene endpoints")
+    capture_ticks = validate_capture_ticks(getattr(args, 'capture_ticks', None))
     capture_scenes = capture_scenes_module.validate(getattr(args,'capture_scenes',None))
+    checked(capture_ticks is None or capture_scenes is None, 'capture ticks and capture scenes are exclusive')
+    if capture_ticks is not None:
+        checked(args.capture_frame is None and getattr(args,'capture_count',None) is None,
+                'capture ticks cannot mix a capture frame/count')
     if capture_scenes is not None:
         checked(args.capture_frame is None and getattr(args,'capture_count',None) is None,
                 'capture scenes cannot mix a capture frame/count')
-    capture_count = len(capture_scenes) if capture_scenes is not None else (1 if getattr(args,'capture_count',None) is None else args.capture_count)
+    capture_count = len(capture_ticks) if capture_ticks is not None else len(capture_scenes) if capture_scenes is not None else (1 if getattr(args,'capture_count',None) is None else args.capture_count)
     checked(math.isfinite(args.idle_timeout) and args.idle_timeout > 0, "positive finite idle timeout required")
-    checked(1 <= capture_count <= 120 and (capture_scenes is not None or args.capture_frame is not None or capture_count == 1),
+    checked(1 <= capture_count <= 120 and (capture_ticks is not None or capture_scenes is not None or args.capture_frame is not None or capture_count == 1),
             "capture count requires a valid capture frame")
     ref = args.reference.resolve()
     proof = read(ref / "verification.json")
@@ -277,14 +330,19 @@ def run(args):
     checked(1 <= args.from_tick <= last and proof["applied_samples"] == last and
             proof["exit"] in (3, 4), "invalid reference range or exit")
     measured = getattr(args, "match_movie_polls", False)
-    checked(capture_scenes is None or measured,'sparse scenes require measured timing and zero scene offset')
+    checked((capture_scenes is None and capture_ticks is None) or measured,
+            'sparse scenes/ticks require measured timing and zero scene offset')
     skip_interval = draw_skip.validate(getattr(args, 'skip_draw_ticks', None), last,
-        measured=measured, first_tick=args.from_tick, capture=args.capture_frame is not None or capture_scenes is not None)
+        measured=measured, first_tick=args.from_tick, capture=args.capture_frame is not None or capture_scenes is not None or capture_ticks is not None)
     if getattr(args, 'skip_draw_intervals', None) is not None:
         checked(skip_interval is None,'single and multiple draw skip options are exclusive')
         skip_interval = draw_skip.validate_many(args.skip_draw_intervals,last,
-            measured=measured,first_tick=args.from_tick,capture=args.capture_frame is not None or capture_scenes is not None)
-    baseline = cpu.watch.Baseline(ref / "stderr.log", args.from_tick, last, ignore_scene=not measured, raw_from_index=0)
+            measured=measured,first_tick=args.from_tick,capture=args.capture_frame is not None or capture_scenes is not None or capture_ticks is not None)
+    baseline = cpu.watch.Baseline(ref / "stderr.log", 1 if capture_ticks is not None else args.from_tick, last, ignore_scene=not measured, raw_from_index=0)
+    capture_mapping = None
+    if capture_ticks is not None:
+        capture_scenes, capture_mapping = capture_ticks_to_scenes(
+            capture_ticks, baseline.states, args.from_tick, last, skip_interval)
     if skip_interval:
         draw_skip.validate_gameplay_window(skip_interval, baseline.states)
     media_path = getattr(args, "media_manifest", None) or getattr(args, "device_launch", None)
@@ -365,6 +423,8 @@ def run(args):
           timing_mode="measured-cpu" if measured else "legacy-title-hold", **source_proof)
     if capture_scenes is not None:
         recorded['capture_scenes'] = capture_scenes
+    if capture_mapping is not None:
+        recorded.update(capture_ticks=capture_ticks, capture_tick_mapping=capture_mapping)
     recorded.update(inherited_observation)
     if save_slot is not None:
         # verify_trace below compares all of these states to the device, including
@@ -429,6 +489,8 @@ def run(args):
                 "movie schedule changed during replay")
     if capture_scenes is not None:
         result['capture_scenes'] = capture_scenes
+    if capture_mapping is not None:
+        result.update(capture_ticks=capture_ticks, capture_tick_mapping=capture_mapping)
     if skip_interval:
         draw_lines = stderr.read_text(encoding='utf-8').splitlines()
         # Distinguish isolated host nonpublication using independent state/Present counters.
@@ -488,6 +550,7 @@ if __name__ == "__main__":
                      help="opt-in bounded QA actor geometry submission records; at most64 scenes")
     cli.add_argument("--warp-trace-scenes", metavar="FIRST:LAST",
                      help="record the QA warp source for this inclusive range of scene serials")
+    cli.add_argument("--capture-ticks", nargs="+", type=int, help="measured replay: verified CPU ticks mapped to their first published scene; exclusive with scenes/frame/count")
     cli.add_argument("--capture-scenes", nargs="+", type=int, help="measured replay: strictly increasing exact scene serials; exclusive with frame/count")
     cli.add_argument('--skip-draw-ticks', nargs=2, type=int, metavar=('FIRST','END_EXCLUSIVE'),
                      help='experimental measured QA only: omit middle drawing, retain16 drawn tail ticks')
