@@ -9082,9 +9082,17 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
    }
   }
  }
+ /* 129718 captured the same live lender as original PL00+694. Carry its
+  * canonical handle to 11C608 wherever that registered resource is used;
+  * the original paired callback has no room predicate. Retain a suspended
+  * frame's identity rather than resolving a later callback's handle. */
+ const int registered_long=grab_attacker&&!grab_attacker_retired&&
+    gh_enemy_ems_default_long_grab_model(s->enemies,grab_attacker)!=NULL;
+ const uint32_t grab_handle=s->player_frame.bound?s->player_frame.b.grab_attacker_handle:
+    ((s->b.work->room==0x101||registered_long)&&(grab_attacker||grab_attacker_retired))?s->player_grab_attacker:0;
  gh_player_frame_bindings b={.player=&s->title_player,.work=s->b.work,.init=s->b.init,.camera=s->player_frame.bound?s->player_frame.b.camera:enemy_scene_camera(s),.save=s->b.save,
   .grab_attacker=grab_attacker,.grab_attacker_retired=grab_attacker_retired,
-  .grab_attacker_handle=(s->b.work->room==0x101&&(grab_attacker||grab_attacker_retired))?s->player_grab_attacker:0,
+  .grab_attacker_handle=grab_handle,
   .grab_resource=grab_resource,.grab_camera=player_grab_camera,.opacity_camera=&s->camera,.scenario={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},.effects=&s->player_frame_effects,
   .current_player=&s->title_player.view,.elf=s->b.boot_elf,.elf_bytes=s->b.boot_elf_bytes,.numeric_policy=GH_CAMERA_NATIVE_BINARY32_REFERENCE,
   .scene_at=&s->scene_at,.take_object=&s->player_tail.take_object,.give_objects=s->player_tail.give_objects,.solids=&s->collision_solids,
