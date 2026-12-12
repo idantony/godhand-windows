@@ -20,6 +20,16 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
  const gh_game_camera *active=init->active_camera;const gh_game_camera identity=init->camera;
  gh_game_pl_camera camera={0};CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
  init->active_camera=camera.identity;
+ /* Collision publication happens in isolation at (1000,0,1000). The
+  * second fall needs an actual floor or 209E10 takes the 50-unit pit
+  * death. Place the pair on the fixture's R100 terrain for this trajectory. */
+ float player_root[3],player_world[3];
+ memcpy(player_root,player->view.alias_f0,12);memcpy(player_world,player->view.bytes+0xb0,12);
+ if(hp_before==27){
+  const float root[3]={4.38f,0,23.52f},from[3]={5.32f,0,22.88f};
+  memcpy(entry->object.view.alias_f0,root,12);memcpy(a+0x490,root,12);memcpy(a+0xb0,root,12);
+  memcpy(player->view.alias_f0,from,12);memcpy(player->view.bytes+0xb0,from,12);
+ }
  float eye[4];memcpy(eye,entry->object.view.alias_f0,16);eye[1]+=4;eye[3]=1;
  float target[4];memcpy(target,eye,16);target[2]+=3;
  memcpy(camera.fields+0x210,eye,16);memcpy(camera.fields+0x200,target,16);
@@ -139,7 +149,11 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
    init->enemies[0x518]=1;
    status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
   }
-  if(status)fprintf(stderr,"MD2_STUN_MOVE hp%u frame%u status%u pc%08X phase%u state%08X sample%08X\n",hp_before,frames,status,move.frontier,move.state1_phase,word(a+0x2f4),word(a+0x430));
+  if(status||!move.original_returned||death_half(a+0x54a)!=hp_before-12*(1+repeated)||word(a+0x17b4)!=12||
+     motion->motion.offset!=word(resource.bytes+0xabc)||motion->sequence_offset!=word(resource.bytes+0xac0))
+   fprintf(stderr,"MD2_STUN_MOVE hp%u frame%u status%u pc%08X phase%u state%08X sample%08X returned%u remaining%u retained%u clip%zX seq%zX repeated%u\n",
+    hp_before,frames,status,move.frontier,move.state1_phase,word(a+0x2f4),word(a+0x430),move.original_returned,
+    death_half(a+0x54a),word(a+0x17b4),(size_t)motion->motion.offset,(size_t)motion->sequence_offset,repeated);
   CHECK(!status&&move.original_returned&&death_half(a+0x54a)==hp_before-12*(1+repeated)&&word(a+0x17b4)==12&&
    motion->motion.offset==word(resource.bytes+0xabc)&&motion->sequence_offset==word(resource.bytes+0xac0));
   const gh_game_mt completed=init->random;memcpy(before,a,bytes);
@@ -180,8 +194,9 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
   }
   ++frames;
  }while(death_half(a+0x2f4)==0x0701&&frames<160);
- CHECK(repeated==(hp_before==27)&&frames>1&&frames<160&&word(a+0x2f4)==0x0d01&&init->enemies[0x53e]==6&&created==1&&sound.accepted&&
+ CHECK(repeated==(hp_before==27)&&frames==(repeated?104u:55u)&&word(a+0x2f4)==0x0d01&&init->enemies[0x53e]==6&&created==1&&sound.accepted&&
   word(room->active+0x1610)==defeats);
+ memcpy(player->view.alias_f0,player_root,12);memcpy(player->view.bytes+0xb0,player_world,12);
  entry->b.effects=saved_effects;enemy->b.entry.effects=saved_bindings.entry.effects;
  gh_effect_create_forget_on_owner_destroy(effects);free(esp);free(emit);free(effects);free(core);
  *motion=original;*model=saved_model;memcpy(a,saved,bytes);enemy->b=saved_bindings;entry->resource=resource;
