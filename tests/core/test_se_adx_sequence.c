@@ -679,6 +679,7 @@ static void check_ema2_poison_death(gh_audio_registry *registry,gh_disc *disc,
         gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
         uint32_t handle=0;
         unsigned variant=0;
+        CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));
         gh_voice_status status=gh_se_voice_request_attached(voices,&model,&handle,&model,-1,11,0x5f,0,0,
             attached_sequence_probe,NULL,fixed_local_variant,&variant,&handle);
         if(test<5)CHECK(status==GH_VOICE_UNSUPPORTED&&!handle&&transport.count==before);
@@ -687,7 +688,9 @@ static void check_ema2_poison_death(gh_audio_registry *registry,gh_disc *disc,
             gh_se_voice_info cue=voice_info(voices,handle);
             CHECK(cue.pending&&cue.bank==11&&cue.program==0x5f&&cue.sample_slot==4&&
                   cue.rate==11025&&cue.adsr1==0x80ff&&cue.adsr2==0x5fcb&&cue.attached_model==&model);
-            CHECK(!gh_sound_control_flush_se_002ca5d8(control,voices));
+            status=gh_sound_control_flush_se_002ca5d8(control,voices);
+            if(status)fprintf(stderr,"poison death flush status=%d frontier=%X\n",status,gh_se_voice_frontier(voices));
+            CHECK(!status);
             cue=voice_info(voices,handle);
             CHECK(!cue.pending&&cue.native_voice&&transport.count==before+1);
             const recorded_voice *voice=transport.voices+cue.native_voice-1;
