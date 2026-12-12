@@ -778,14 +778,18 @@ static int registered_em27_held_square(const gh_enemy202_move *s,const uint8_t *
 static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(!s->enemy||!positive_hp(p)||half(p+0x2f4)!=0x0101||p[0x2f6]>1||p[0x2f7]||
-    word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+12u||
-    !registered_unarmed16_owner(s,p)||s->runtime.motion!=&s->enemy->motion.motion)return 0;
+    (word(p+0x17b4)!=12&&word(p+0x17b4)!=5)||
+    word(p+0x17ac)!=half(p+0x54a)+word(p+0x17b4)||
+    !registered_unarmed16_owner(s,p)||s->runtime.motion!=&s->enemy->motion.motion||
+    (word(p+0x17b4)==5&&!registered_exchanged_grab_owner(s,p)))return 0;
  if(!p[0x2f6]){
     const gh_title_player_view *source=NULL;
-    return gh_enemy_em27_triangle_take(s->enemy,p)&&
+    return (word(p+0x17b4)==5?gh_enemy_em27_exhaustion_post(s->enemy,p,s->player):
+        gh_enemy_em27_triangle_take(s->enemy,p))&&
         !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
  }
- return completed_registered_motion_call(s,0,2,0)&&(bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8));
+ return completed_registered_motion_call(s,0,2,word(p+0x17b4)==5&&p[0x17c3]?2u:0u)&&
+    (bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8));
 }
 
 static int registered_default_standing_reaction(const gh_enemy202_move *s,const uint8_t *p)

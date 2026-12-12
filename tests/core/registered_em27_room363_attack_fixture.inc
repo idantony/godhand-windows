@@ -189,6 +189,7 @@ static int check_registered_em27_room363_attack(const gh_enemy_actor_bindings *b
  for(unsigned i=0;i<32;i++)CHECK(!word(esp+0x100000+i*4));
  CHECK(!gh_enemy_timers_drop_room_weapon_0026b1e8(&enemy->timers,&enemy->entry,&room_actors,&scroll,&pc));
  CHECK(!check_registered_em27_grab(enemy,player,elf,elf_size,rank_raw,mirror,&opacity,&navigation,&fx));
+ CHECK(!check_registered_em27_exhaustion(enemy,player,give,ledger,lb,pre_attack,actor_bytes,&opacity,&navigation,&fx));
  CHECK(!gh_effect_create_begin_native_shutdown(effects));gh_effect_create_forget_on_owner_destroy(effects);
  CHECK(!gh_enemy_actor_shutdown_native(enemy)&&!gh_om_factory_release(&factory));gh_game_objects_destroy(objects);
  gh_scene_nearcheck_release(&navigation);CHECK(!gh_collision_scroll_mutation_release(&scroll)&&!gh_scene_dynamic_release(&dynamic));

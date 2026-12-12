@@ -66,6 +66,7 @@ int gh_enemy_em27_room363_square_post(const gh_enemy_actor *,const uint8_t *,con
 int gh_enemy_room363_take_clip(const gh_actor_model *);
 int gh_enemy_room363_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_registered_om307_take(const gh_enemy_actor *);
+int gh_enemy_em27_exhaustion_post(const gh_enemy_actor *,const uint8_t *,const gh_title_player_view *);
 int gh_enemy_em27_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_em0a_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_r102_body_collateral_take(const gh_enemy_actor *);

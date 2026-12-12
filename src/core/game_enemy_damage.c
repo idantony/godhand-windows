@@ -957,6 +957,27 @@ static int back_circle_contact(const gh_enemy_actor *enemy,
         (r103_boss_player_strike_target(enemy,target)||r104_em03_damage_receiver(enemy,target));
 }
 
+static int r102_em27_exhaustion_contact(const gh_enemy_actor *enemy,
+ const gh_title_player_view *player,uint16_t effect,int32_t power)
+{
+ if(effect!=0x2a||power!=5||!enemy||!enemy->entry.b.work||enemy->entry.b.work->room!=0x102||
+    !registered_em27_contact_owner(enemy,enemy->entry.object.view.bytes))return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ return half(p+0x640)==4&&!p[0x1650]&&(word(p+0x16c4)==0||word(p+0x16c4)==2)&&
+    registered_player_ledger(enemy,body,player)&&player->size>0x1684&&
+    word(player->bytes+0x2f4)==0x00010900&&player->bytes[0x1684]==1&&
+    (word(player->bytes+0x15f4)&0x10u)&&half(body->bytes+0x46)==0x2a&&
+    half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==5;
+}
+
+int gh_enemy_em27_exhaustion_post(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_title_player_view *player)
+{
+ return enemy&&enemy->entry.object.view.bytes==p&&
+    r102_em27_exhaustion_contact(enemy,player,0x2a,5)&&word(p+0x2f4)==0x101&&
+    half(p+0x54a)>0&&word(p+0x17ac)==half(p+0x54a)+5u&&word(p+0x17b4)==5;
+}
+
 /* 1142E0 sends the same Give2A at the start of the exhaustion clip.
  * The Heat manager has already cleared active mode through 1239E4 -> 2A9CC8. */
 static int r103_heat_exhaustion_contact(const gh_enemy_actor *enemy,
@@ -969,7 +990,8 @@ static int r103_heat_exhaustion_contact(const gh_enemy_actor *enemy,
     const int side_em03=enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&
         enemy->entry.request.appearance==6&&enemy->entry.request.entry_number==0x28&&
         enemy->entry.request.dependency_kind==0x203&&word(target+0x564)==0x203&&half(target+0x640)==0x28;
-    return effect==0x2a&&power==5&&(r103_boss_player_strike_target(enemy,target)||side_em00||side_em03)&&player->size>0x1684&&
+    return effect==0x2a&&power==5&&(r103_boss_player_strike_target(enemy,target)||side_em00||side_em03||
+        r102_em27_exhaustion_contact(enemy,player,effect,power))&&player->size>0x1684&&
         word(player->bytes+0x2f4)==0x00010900u&&player->bytes[0x1684]==1&&
         !enemy->entry.b.init->heat[0x10];
 }
@@ -3305,7 +3327,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
         (word(p+0x2f4)==0x00010700u||word(p+0x2f4)==0x00010101u);
-    const int em27_punch = original_em27_punch(enemy,p,effect)||em27_kick;
+    const int em27_punch = original_em27_punch(enemy,p,effect)||em27_kick||
+        r102_em27_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle)&&r103_boss_player_strike_target(enemy,p);
     const int side_heat=heat_contact&&enemy->entry.b.work->room==0x101;
     const int r200_triangle=triangle&&r200_em02_triangle(enemy,p)&&
@@ -3412,6 +3435,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const float block = number(p + 0x1740), armor = number(p + 0x1734);
         const uint16_t hp = half(p + 0x54a);
         uint16_t flags = half(p + 0x3ac);
+        if(hp<=5&&r102_em27_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c)))
+            return stop(frontier,0x20a394);
         if ((!hit_probe_selector && !em27_punch && !boss_strike && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && dependency != 0x20a) ||
             (triangle && dependency==0x20a && half(p+0x2f4)==0x0d01 && (flags&8u) &&
              (md2_contact!=MD2_GETUP||!isfinite(number(p+0x17cc)))) ||
@@ -3618,10 +3643,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              * 1601-before-step4, status and SEQ branches guarded; do not
              * impose an observed attack/reaction state on this common arm.
              * Preserve the published contact and completed damage prefix. */
-            const int registered_standing=boss_strike&&
+            const int registered_standing=(boss_strike||r102_em27_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c)))&&
                 !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
                 !(status&0x00080040u)&&(int16_t)half(p+0x54a)>0&&
-                (status&status_mask)==0x1000u&&
+                (status&status_mask)==(boss_strike?0x1000u:0u)&&
                 gh_enemy_entry_model_is_registered(standing_model)&&
                 enemy->motion.motion.b.model==standing_model&&
                 standing_resource->file_extent_known&&
