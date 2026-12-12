@@ -419,6 +419,28 @@ and verification JSON record the numeric `through_tick` and `comparison_bound`
 with reference trace/verification hashes. Invalid or truncated references fail
 before creating an output directory or launching a process.
 
+## Compare two input branches
+
+```powershell
+python -B tools/compare-cpu-branches.py LEFT_CASE RIGHT_CASE --output NEW_REPORT.json
+```
+
+Use this after two CPU replays that start from the same tape, executable
+and card and compare through the same tick. The tool checks the recorded
+hashes and compares both prefixes against their respective reference
+logs. It reports the first differing controller sample and completed
+state fields, including player position. Enemy and room comparisons
+cover only the reported windows with corresponding observations. Inspect
+the terminal records separately. An interrupted update can have partial
+side effects.
+
+An accepted door request can precede a change of room by hundreds of
+updates. Set `GODHAND_TRACE_NATIVE_INPUT=1` on the QA process to inspect
+`QA_DOOR_EVENT` and `QA_DOOR_TICK`. Check the button, action callback,
+lock, request result, fade and destination together. The save map can
+wait indefinitely for a menu choice. Check the actual room and the
+return of player control before reporting a transition.
+
 ## Reopen a newly written card in a second CPU process
 
 Run the writer recording with `--expect-save-slot N`. In a separate

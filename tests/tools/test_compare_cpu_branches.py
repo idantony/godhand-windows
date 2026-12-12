@@ -225,6 +225,16 @@ class BranchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'cleanup'):
             TOOL.compare(a,b)
 
+    def test_output_cannot_replace_input_evidence(self):
+        a, b = self.make('left'), self.make('right')
+        log = a / 'stderr.log'
+        original = log.read_bytes()
+        with patch('sys.argv', [str(PATH), str(a), str(b), '--output', str(log)]), patch('sys.stderr'):
+            with self.assertRaises(SystemExit) as caught:
+                TOOL.main()
+        self.assertEqual(caught.exception.code, 2)
+        self.assertEqual(log.read_bytes(), original)
+
     def test_each_large_log_opened_once(self):
         a,b=self.make('a'),self.make('b')
         counts={}

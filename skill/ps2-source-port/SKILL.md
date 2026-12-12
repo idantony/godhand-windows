@@ -336,6 +336,14 @@ which inputs the original branch actually reads. If that branch is shared,
 test the same inputs across several rooms and remove incidental location
 checks. Preserve separate caller modes, flags, and resource lifetimes.
 
+When an interaction appears to do nothing, compare a single button
+press against a neutral continuation of the same verified prefix. Find
+the earliest difference in the applied pad, callback, task state and
+destination separately. The current room and player position can stay
+unchanged while a transition owns input. Check the actual fade counter
+and any intermediate menu before trying another route. A stopped frame
+can expose an unrelated sound or actor update after the action succeeded.
+
 For an animation with recurring audio stops, inspect the complete stored cue
 table for the bound motion in one read. Keep the authored bank and variation
 bits, then compare them to the runtime bank resolution and audio submission.

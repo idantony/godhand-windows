@@ -341,7 +341,11 @@ def main():
         parser.exit(2, 'comparison rejected: ' + str(error) + '\n')
     text = json.dumps(result, indent=2) + '\n'
     if args.output:
-        args.output.write_text(text, encoding='utf-8')
+        try:
+            with args.output.open('x', encoding='utf-8') as output:
+                output.write(text)
+        except OSError as error:
+            parser.exit(2, 'cannot create fresh comparison report: ' + str(error) + '\n')
     print(text, end='')
 
 
