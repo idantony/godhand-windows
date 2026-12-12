@@ -139,6 +139,8 @@ struct gh_game_services {
  uint8_t qa_r105_exit_fixture,qa_r105_exit_pose_applied;
  uint8_t qa_r100_west_observed;
  uint32_t qa_door_offer_handle;
+ uint64_t qa_r103_epoch;
+ unsigned qa_r103_known,qa_r103_dead,qa_r103_waves;
  uint64_t qa_r100_west_tick,qa_r100_west_signature;
 #endif
  gh_r102_room r102;
@@ -4186,6 +4188,8 @@ static int room_r103_set_muteki(gh_game_services *s,uint8_t stamp,uint32_t timer
  return 0;
 }
 
+#include "game_services_r103_wave_trace.inc"
+
 /* REL0258 refreshes protection until each wave's bit opens. */
 static const uint8_t r103_waves[][2]={{2,3},{6,7},{4,5},{0,1}};
 
@@ -4234,6 +4238,7 @@ static int room_r103_wave_begin(gh_game_services *s,unsigned wave,float centers[
  if(room_r100_program_se(s,(int16_t)(0x32+wave),&pc)){
   s->r103_task_frontier=pc?pc:0x2cb8a0;return 1;
  }
+ QA_R103_WAVE(s,"wave_begin",(int)wave,-1,0);
  return 0;
 }
 
@@ -4247,6 +4252,7 @@ static int room_r103_dead(gh_game_services *s,uint8_t stamp,int *dead)
  if(actor&&gh_r100_enemy_dead_0028fb38(&s->room_state,actor,dead)){
   s->r103_task_frontier=0x28fb38;return 1;
  }
+ QA_R103_WAVE(s,"dead_poll",-1,(int)stamp,*dead);
  return 0;
 }
 
@@ -4341,6 +4347,7 @@ static int room_r103_boss_wave(gh_game_services *s)
  if(gh_game_cockpit_show_middle_boss(s->cockpit)){
   s->r103_task_frontier=0xf88;return 1;
  }
+ QA_R103_WAVE(s,"boss_ready",3,-1,0);
  return 0;
 }
 
@@ -4545,6 +4552,7 @@ static gh_scene_status room_r103_init(void *context,uint32_t *frontier)
    return room_r103_status(s,frontier,pc?pc:task==room_r103_entry_0538?0x204:0x234,GH_SCENE_CALLEE);
  }
  s->r103_initialized=1;
+ QA_R103_WAVE(s,"room_ready",-1,-1,0);
  return room_r103_status(s,frontier,0,GH_SCENE_OK);
 }
 
