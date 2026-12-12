@@ -3977,7 +3977,8 @@ gh_host_phase gh_startup_host_tick(gh_startup_host *h)
 #ifdef GH_NATIVE_STARTUP_QA
     /* Renderer callbacks may take snapshots inside tasks, before ticks advances. */
     if(h->phase==GH_HOST_RUNNING || h->phase==GH_HOST_COMPLETE)
-        gh_game_services_qa_trace_r100_west(h->services,h->ticks);
+        {gh_game_services_qa_trace_r100_west(h->services,h->ticks);
+         gh_game_services_qa_trace_door(h->services,h->ticks);}
 #endif
     return h->phase;
 }

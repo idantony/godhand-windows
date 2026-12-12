@@ -252,6 +252,7 @@ gh_game_services_status gh_game_services_create(const gh_game_services_bindings 
 /* Read-only identity; zero means no currently authenticated R102 owner. */
 uint64_t gh_game_services_qa_r102_room_epoch(const gh_game_services *);
 void gh_game_services_qa_enable_r105_exit_fixture(gh_game_services *);
+void gh_game_services_qa_trace_door(gh_game_services *,uint64_t tick);
 void gh_game_services_qa_trace_r100_west(gh_game_services *,uint64_t tick);
 #endif
 void gh_game_services_clear_player_vibration_0031bd88(gh_game_services *);

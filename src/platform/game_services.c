@@ -138,6 +138,7 @@ struct gh_game_services {
 #ifdef GH_NATIVE_STARTUP_QA
  uint8_t qa_r105_exit_fixture,qa_r105_exit_pose_applied;
  uint8_t qa_r100_west_observed;
+ uint32_t qa_door_offer_handle;
  uint64_t qa_r100_west_tick,qa_r100_west_signature;
 #endif
  gh_r102_room r102;
@@ -3730,6 +3731,10 @@ gh_action_step_status gh_game_services_r101_gate_action(gh_game_services *s,void
  return GH_ACTION_STEP_OK;
 }
 
+#ifdef GH_NATIVE_STARTUP_QA
+static void qa_door_event(const gh_game_services *,const char *,int);
+#endif
+
 gh_scene_at_status gh_game_services_r102_action_offer(void *context,
  const gh_scene_at_task_request *request,uint32_t *frontier)
 {
@@ -3746,6 +3751,11 @@ gh_scene_at_status gh_game_services_r102_action_offer(void *context,
  if(request->unit.bytes!=unit.bytes||request->unit.size!=unit.size||request->unit.handle!=unit.handle){
   *frontier=0x1f7858;return GH_AT_UNSUPPORTED;
  }
+#ifdef GH_NATIVE_STARTUP_QA
+ if(jump&&(s->qa_door_offer_handle!=unit.handle||(u32((const uint8_t *)s->b.work+0x1a0)&1u))){
+  qa_door_event(s,"offer",0);s->qa_door_offer_handle=unit.handle;
+ }
+#endif
  const gh_action_set_request action={.priority=request->group,.life=request->mode,
     .callback_id=request->entry_address,.argument=unit.bytes,.kind=2};
  int emitted;
@@ -3781,6 +3791,27 @@ gh_action_step_status gh_game_services_r102_ticket_action(void *context,uint32_t
  return GH_ACTION_STEP_OK;
 }
 
+#ifdef GH_NATIVE_STARTUP_QA
+/* CPU-only diagnostics; never clear pad, advance a task, or alter a door. */
+static void qa_door_event(const gh_game_services *s,const char *event,int status)
+{
+ const char *enabled=getenv("GODHAND_TRACE_NATIVE_INPUT");
+ if(!s||!enabled||strcmp(enabled,"1"))return;
+ const uint8_t *w=(const uint8_t *)s->b.work;
+ fprintf(stderr,"QA_DOOR_EVENT {\"event\":\"%s\",\"room\":%u,\"status\":%d,"
+  "\"work584\":%u,\"work5d8\":%u,\"work5e0\":%u,\"work5e4\":%u,"
+  "\"target_room\":%d,\"begin_stage\":%u,\"step_stage\":%u,\"phase\":%u,"
+  "\"fade_state\":%u,\"fade_count\":%u,\"fade_time\":%u,\"door_wait\":%u}\n",event,(unsigned)s->b.work->room,status,
+  u32(w+0x584),u32(w+0x5d8),u32(w+0x5e0),u32(w+0x5e4),(int)s->door.target_room,
+  (unsigned)s->door.begin_stage,(unsigned)s->door.step_stage,(unsigned)s->door.phase38,
+  s->b.fade?(unsigned)s->b.fade->state:0,s->b.fade?(unsigned)s->b.fade->count:0,
+  s->b.fade?(unsigned)s->b.fade->time:0,(unsigned)s->door.wait);
+}
+#define QA_DOOR_EVENT(s,event,status) qa_door_event(s,event,status)
+#else
+#define QA_DOOR_EVENT(s,event,status) ((void)0)
+#endif
+
 gh_action_step_status gh_game_services_room_jump_action(gh_game_services *services,
  const gh_game_door_bindings *bindings,void *argument,uint32_t *frontier)
 {
@@ -3794,12 +3825,13 @@ gh_action_step_status gh_game_services_room_jump_action(gh_game_services *servic
   side_door=resolved==GH_AT_OK;
  }
  if(resolved||unit.bytes!=argument){*frontier=0x2c2078;return GH_ACTION_STEP_UNSUPPORTED;}
+ QA_DOOR_EVENT(services,"action_enter",0);
  gh_boot_work *work=bindings->work;
  if(gh_scenario_clear_pad_0031b410(work)){*frontier=0x31b410;return GH_ACTION_STEP_CALLEE;}
  w32((uint8_t *)work+8,0);
  w32(unit.bytes+0x50,u32(unit.bytes+0x50)|0x02000000u);
  const uint32_t work_lock=work->room==0x102?1u:8u;
- if(u32((const uint8_t *)work+0x584)&work_lock)return GH_ACTION_STEP_OK;
+ if(u32((const uint8_t *)work+0x584)&work_lock){QA_DOOR_EVENT(services,"locked",0);return GH_ACTION_STEP_OK;}
 
  /* The default door units resolve the current authored JMP bundle. */
  gh_bundle room;
@@ -3810,6 +3842,7 @@ gh_action_step_status gh_game_services_room_jump_action(gh_game_services *servic
  }
  const gh_door_status status=gh_game_door_request_jump_002004c8(&services->door,bindings,
     &jump,unit.bytes[0x79],unit.bytes[0x5e],2,0);
+ QA_DOOR_EVENT(services,"request_result",(int)status);
  if(status){
   *frontier=services->door.frontier?services->door.frontier:0x2004c8;
   return status==GH_DOOR_UNSUPPORTED?GH_ACTION_STEP_UNSUPPORTED:GH_ACTION_STEP_CALLEE;
@@ -5979,6 +6012,17 @@ static void qa_west_uint(const char *field,int known,uint32_t value)
  fprintf(stderr,",\"%s\":",field);
  if(known)fprintf(stderr,"%u",value);
  else fputs("null",stderr);
+}
+
+void gh_game_services_qa_trace_door(gh_game_services *s,uint64_t tick)
+{
+ const char *enabled=getenv("GODHAND_TRACE_NATIVE_INPUT");
+ if(!s||!enabled||strcmp(enabled,"1"))return;
+ const uint8_t *w=(const uint8_t *)s->b.work;
+ if(!(u32(w+0x5e4)&0x02000000u)&&!(u32(w+0x1a0)&1u))return;
+ fprintf(stderr,"QA_DOOR_TICK {\"tick\":%llu,\"next_room\":%u}\n",
+  (unsigned long long)tick,(unsigned)(w[0x5b4]|(unsigned)w[0x5b5]<<8));
+ qa_door_event(s,"post_tick",0);
 }
 
 void gh_game_services_qa_trace_r100_west(gh_game_services *s,uint64_t tick)
