@@ -4,10 +4,56 @@
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
+#include <float.h>
+#include <time.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint32_t bits(float f){uint32_t n;memcpy(&n,&f,4);return n;}
 static void rotate(long double*v,unsigned axis,long double a){unsigned i=(axis+1)%3,j=(axis+2)%3;long double x=v[i],y=v[j];v[i]=cosl(a)*x-sinl(a)*y;v[j]=sinl(a)*x+cosl(a)*y;}
-int main(void){const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};const unsigned order[6][3]={{0,1,2},{0,2,1},{1,0,2},{1,2,0},{2,0,1},{2,1,0}};float p[3]={2,-4,8},a[3]={.25f,-1,.5f},scale[3]={2,.5f,-4},m[16],golden[7][16];uint32_t f;unsigned checked=0;
+
+static uint32_t matrix_word(uint32_t *state){*state=*state*1664525u+1013904223u;return *state;}
+static void scalar_product(float *out,const float *a,const float *b){
+ for(unsigned c=0;c<4;c++)for(unsigned r=0;r<4;r++){
+  volatile float m0=a[r]*b[4*c],m1=a[4+r]*b[4*c+1],m2=a[8+r]*b[4*c+2],m3=a[12+r]*b[4*c+3];
+  volatile float s0=m0+m1,s1=s0+m2,s2=s1+m3;out[4*c+r]=s2;
+ }
+}
+static void matrix_product_differential(void){
+ const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};uint32_t state=0x214750u;
+ for(unsigned trial=0;trial<8192;trial++){
+  float a[16],b[16],first[16],second[16],expected[16],out[16],left[16],right[16];
+  for(unsigned k=0;k<32;k++){
+   uint32_t u=matrix_word(&state),word=(u&0x807fffffu)|((uint32_t)(47+(u>>24)%161)<<23);
+   if((trial+k)%11==0)word=u&0x80000000u;
+   if((trial+k)%23==0)word=(u&0x807fffffu); /* Signed zero/subnormal operand flush domain. */
+   if((trial+k)%97==0)word=(u&0x80000000u)|0x7f7fffffu;
+   memcpy(k<16?a+k:b+k-16,&word,4);
+  }
+  if(trial<4)for(unsigned k=0;k<16;k++){a[k]=trial&1?-0.0f:0.0f;b[k]=trial&2?-1.0f:1.0f;}
+  if(trial==4)for(unsigned k=0;k<16;k++){a[k]=FLT_MIN;b[k]=.125f;}
+  for(unsigned k=0;k<16;k++){first[k]=fabsf(a[k])<FLT_MIN?copysignf(0,a[k]):a[k];second[k]=fabsf(b[k])<FLT_MIN?copysignf(0,b[k]):b[k];}
+  C(!fesetround(FE_TONEAREST));scalar_product(expected,first,second);int valid=1;
+  for(unsigned k=0;k<16;k++)valid&=isfinite(expected[k])&&(expected[k]==0||fabsf(expected[k])>=FLT_MIN);
+  const int exception_flags=trial&1?FE_DIVBYZERO:FE_ALL_EXCEPT;
+  C(!fesetround(modes[trial%4])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(exception_flags));
+  for(unsigned k=0;k<16;k++)out[k]=123;memcpy(left,a,64);memcpy(right,b,64);
+  uint32_t pc=0;gh_actor_matrix_status result=gh_actor_matrix_product_00147548(a,b,out,GH_STATIC_BINARY32_REFERENCE,&pc);
+  if(valid){C(!result&&!pc&&!memcmp(expected,out,64));
+   C(!gh_actor_matrix_product_00147548(left,b,left,GH_STATIC_BINARY32_REFERENCE,&pc)&&!memcmp(expected,left,64));
+   C(!gh_actor_matrix_product_00147548(a,right,right,GH_STATIC_BINARY32_REFERENCE,&pc)&&!memcmp(expected,right,64));
+  }else{C(result==GH_ACTOR_MATRIX_UNSUPPORTED&&pc==0x30a2e0);for(unsigned k=0;k<16;k++)C(out[k]==123);}
+  C(fegetround()==modes[trial%4]&&fetestexcept(FE_ALL_EXCEPT)==exception_flags);
+ }
+ C(!fesetround(FE_TONEAREST));puts("PASS 8192 scalar binary32 bitwise products: signed zero, operand subnormals, extremes, atomic rejection, both aliases and4FEnv");
+}
+static void matrix_hot_benchmark(void){
+ if(!getenv("GODHAND_MATRIX_HOT_BENCH"))return;
+ float a[16],b[16],out[16];for(unsigned k=0;k<16;k++){a[k]=(float)((int)k-8)*.125f;b[k]=(float)((int)(k%5)-2)*.25f;}
+ volatile uint32_t checksum=0;const clock_t start=clock();uint32_t pc=0;
+ for(unsigned i=0;i<4000000;i++){C(!gh_actor_matrix_product_00147548(a,b,out,GH_STATIC_BINARY32_REFERENCE,&pc));checksum+=bits(out[i&15]);}
+ printf("MATRIX_HOT_BENCH iterations4000000 seconds%.6f checksum%08X\n",(double)(clock()-start)/CLOCKS_PER_SEC,(unsigned)checksum);
+}
+
+int main(void){matrix_product_differential();matrix_hot_benchmark();const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};const unsigned order[6][3]={{0,1,2},{0,2,1},{1,0,2},{1,2,0},{2,0,1},{2,1,0}};float p[3]={2,-4,8},a[3]={.25f,-1,.5f},scale[3]={2,.5f,-4},m[16],golden[7][16];uint32_t f;unsigned checked=0;
  for(unsigned rounding=0;rounding<4;rounding++){C(!fesetround(modes[rounding])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));for(unsigned mode=0;mode<7;mode++){C(!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));C(!gh_actor_matrix_compose_00147a48(p,a,scale,mode,m,GH_STATIC_BINARY32_REFERENCE,&f)&&!f);C(fegetround()==modes[rounding]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);if(!rounding)memcpy(golden[mode],m,sizeof(m));else C(!memcmp(golden[mode],m,sizeof(m)));
  // Independent highprecision point rotation (Rodrigues in axis planes), no
  // matrix multiplication or original polynomial mirrored in this oracle.
