@@ -37,6 +37,8 @@ class ReplayTests(unittest.TestCase):
             with self.assertRaises(ValueError):runner.cadence_observation(path,3)
 
     def setUp(self):
+        quota = patch.object(runner.cpu_quota, "active_cpu_pids", return_value=set())
+        quota.start(); self.addCleanup(quota.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)

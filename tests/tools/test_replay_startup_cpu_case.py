@@ -16,6 +16,8 @@ SPEC.loader.exec_module(CASE)
 
 class LastCompleteTests(unittest.TestCase):
     def setUp(self):
+        quota = patch.object(CASE.cpu_quota, "active_cpu_pids", return_value=set())
+        quota.start(); self.addCleanup(quota.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
@@ -271,6 +273,8 @@ class RecordedCaseTests(unittest.TestCase):
         self.assertEqual(launch['display_refresh']['planned'][0]['tick'], 3)
 
     def setUp(self):
+        quota = patch.object(CASE.cpu_quota, "active_cpu_pids", return_value=set())
+        quota.start(); self.addCleanup(quota.stop)
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)

@@ -10,6 +10,11 @@ from pathlib import Path
 import shutil
 import subprocess
 
+QUOTA_SPEC = importlib.util.spec_from_file_location('cpu_replay_quota', Path(__file__).with_name('cpu_quota.py'))
+cpu_quota = importlib.util.module_from_spec(QUOTA_SPEC)
+QUOTA_SPEC.loader.exec_module(cpu_quota)
+CpuPermit = cpu_quota.CpuPermit
+
 DEFAULT_IDLE_TIMEOUT = 90.0
 ENEMY_SPEC = importlib.util.spec_from_file_location('replay_enemy_observation', Path(__file__).with_name('enemy_observation.py'))
 enemy_observation = importlib.util.module_from_spec(ENEMY_SPEC)
@@ -507,17 +512,18 @@ def _replay(args, peripheral):
     (trial / "launch.json").write_text(json.dumps(recorded, indent=2) + "\n", encoding="utf-8")
     stderr = trial / "stderr.log"
     check = trial / "comparison.json"
-    with stderr.open("xb") as err, (trial / "stdout.log").open("xb") as out:
-        peripheral.unchanged()
-        child = subprocess.Popen(cmd, env=environment, stdout=out, stderr=err)
-        try:
-            comparison = watch.observe(baseline, stderr, child=child,
-                                       idle_timeout=args.idle_timeout, stop_on_difference=True)
-        finally:
-            if child.poll() is None:
-                child.terminate()
-                child.wait()
+    with CpuPermit() as permit:
+        with stderr.open("xb") as err, (trial / "stdout.log").open("xb") as out:
             peripheral.unchanged()
+            child = permit.popen(cmd, env=environment, stdout=out, stderr=err)
+            try:
+                comparison = watch.observe(baseline, stderr, child=child,
+                                           idle_timeout=args.idle_timeout, stop_on_difference=True)
+            finally:
+                if child.poll() is None:
+                    child.terminate()
+                    child.wait()
+                peripheral.unchanged()
     comparison.update(baseline_sha256=baseline.sha256, child_exit=child.returncode)
     check.write_text(json.dumps(comparison, indent=2) + "\n", encoding="utf-8")
     if comparison["status"] != "matched":

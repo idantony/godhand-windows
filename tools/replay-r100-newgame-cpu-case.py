@@ -14,6 +14,11 @@ import re
 import subprocess
 import time
 
+QUOTA_SPEC = importlib.util.spec_from_file_location('cpu_replay_quota', Path(__file__).with_name('cpu_quota.py'))
+cpu_quota = importlib.util.module_from_spec(QUOTA_SPEC)
+QUOTA_SPEC.loader.exec_module(cpu_quota)
+CpuPermit = cpu_quota.CpuPermit
+
 SOUND_SPEC = importlib.util.spec_from_file_location(
     'r100_sound_exit_schedule', Path(__file__).with_name('sound_exit_schedule.py'))
 sound_exit = importlib.util.module_from_spec(SOUND_SPEC)
@@ -344,16 +349,17 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
           input_identity={path: before for path, (_, before) in pins.files.items()},
           input_hash_bytes_read=pins.bytes_read, iso_provenance=iso_provenance,
           baseline_trace_sha256=digest(reference / 'stderr.log')))
-    start = time.monotonic()
-    timed_out = False
-    with (destination / 'stdout.log').open('xb') as out, (destination / 'stderr.log').open('xb') as err:
-        child = subprocess.Popen(cmd, stdout=out, stderr=err, env=environment)
-        try:
-            child.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            child.kill()
-            child.wait()
+    with CpuPermit() as permit:
+        start = time.monotonic()
+        timed_out = False
+        with (destination / 'stdout.log').open('xb') as out, (destination / 'stderr.log').open('xb') as err:
+            child = permit.popen(cmd, stdout=out, stderr=err, env=environment)
+            try:
+                child.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                child.kill()
+                child.wait()
     result = dict(child_exit=child.returncode, timed_out=timed_out, elapsed_seconds=time.monotonic()-start,
                   input_identity_unchanged=pins.unchanged(), input_hash_bytes_read=pins.bytes_read,
                   absent_card_remained_absent=not Path(cmd[3]).exists(),
