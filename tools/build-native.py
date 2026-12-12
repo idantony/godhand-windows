@@ -62,6 +62,17 @@ def extra_test_link_inputs(name, source, transport, archive):
             source, *transport, archive]
 
 
+def standalone_focused_tests(focused):
+    """Only an entirely reviewed standalone selection can omit the archive."""
+    if not focused or any(name not in STANDALONE_QA_SOURCES for name, _, _ in focused):
+        return False
+    for name, source, _ in focused:
+        # Reuse the exact existing source/transport link contract; changing a
+        # reviewed name's source must fail rather than silently narrow inputs.
+        extra_test_link_inputs(name, source, [], Path("native-modules.a"))
+    return True
+
+
 def missing_full_suite_references(project):
     reference = project / "reference"
     return [reference / name for name in FULL_SUITE_REFERENCES
@@ -876,6 +887,13 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     if missing_focus:
         parser.error("Unknown manifest test: " + ", ".join(sorted(missing_focus)))
     focused = [by_name[name] for name in dict.fromkeys(args.focus)]
+    standalone_focus = standalone_focused_tests(focused)
+    prepared_modules = [] if standalone_focus else modules
+    manifest["native_module_preparation"] = dict(
+        mode="reviewed-standalone-focus" if standalone_focus else "complete-native-archive",
+        catalog_modules=len(modules), prepared_modules=len(prepared_modules),
+        archive_required=not standalone_focus)
+
     recording_transport_tests = {
         "game-om324-started-pitch", "game-enemy-started-pitch", "game-ema2-impact-sound", "game-enemy-impact-sound",
         "game-enemy-state71-sound", "game-enemy-6b-sound", "se-adx-sequence",
@@ -990,7 +1008,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             }
             print(f"Object cache: {manifest['object_cache']['hits']} reused, {len(cache_writes)} compiled", flush=True)
         manifest["source_sha256"] = final_sources
-        manifest["module_names"] = [name for name, _ in modules]
+        manifest["module_names"] = [name for name, _ in prepared_modules]
         if artifacts is None:
             artifacts = (path for path in output.iterdir() if path.is_file())
         manifest["artifacts"] = [{"path": str(path), "size": path.stat().st_size,
@@ -1092,14 +1110,15 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         compile_object("compile-" + name, source, target)
         return name, target
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as workers:
-        objects = dict(workers.map(compile_module, modules))
-        with TemporaryDirectory(prefix="native-archive-", dir=output) as directory:
-            fresh_archive = Path(directory) / native_archive.name
-            response = write_response_file(output / "native-modules.rsp",
-                                           ["rcs", fresh_archive, *objects.values()])
-            manifest.setdefault("response_files", []).append(response)
-            run("archive-native-modules", [compiler, "ar", "@" + response["path"]])
-            fresh_archive.replace(native_archive)
+        objects = dict(workers.map(compile_module, prepared_modules))
+        if not standalone_focus:
+            with TemporaryDirectory(prefix="native-archive-", dir=output) as directory:
+                fresh_archive = Path(directory) / native_archive.name
+                response = write_response_file(output / "native-modules.rsp",
+                                               ["rcs", fresh_archive, *objects.values()])
+                manifest.setdefault("response_files", []).append(response)
+                run("archive-native-modules", [compiler, "ar", "@" + response["path"]])
+                fresh_archive.replace(native_archive)
         recorded = recording_transport_tests.intersection(case[0] for case in (focused or extra_tests))
         if recorded:
             # Windows COFF links the recording transport by renaming only the
@@ -1134,7 +1153,9 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         # An earlier full run may have left hundreds of unrelated programs
         # and symbol files in this shared directory. Hash the declared build
         # products and linker inputs for this selection.
-        artifacts = {output / "windows-public-headers.o", native_archive, *objects.values()}
+        artifacts = {output / "windows-public-headers.o", *objects.values()}
+        if not standalone_focus:
+            artifacts.add(native_archive)
         artifacts.update(command[0] for _, command in focused_commands)
         artifacts.update(Path(entry["path"]) for entry in manifest["response_files"])
         if recorded - {"se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack"}:

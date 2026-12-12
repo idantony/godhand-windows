@@ -751,3 +751,13 @@ launches must name a retained executable belonging to a supplied Windows receipt
 An explicit CPU receipt hash must match a supplied CPU receipt. The fresh JSON
 records full versus focused native status separately; failure returns1 with a
 reason. This validates source/build identity only, not gameplay or pixel results.
+
+Reviewed standalone-only native focus runs also omit preparation of the unused
+native module objects/archive. The existing explicit standalone link contracts,
+complete source snapshot capture, public-header check, executable authentication,
+actual test execution and final source/output verification remain mandatory.
+The report records `native_module_preparation` and lists only prepared modules
+and declared artifacts; an old shared archive is never claimed as this run's
+output. Full builds and any focus containing an ordinary archive-linked test
+still prepare and authenticate the complete native archive as before. This is a
+focused tooling saving, not a change to ordinary/full test executable reuse.

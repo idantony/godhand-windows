@@ -92,6 +92,19 @@ class NativeQALinkTests(unittest.TestCase):
         known_source=build.STANDALONE_QA_SOURCES["native-test-assertions"]
         self.assertEqual(build.extra_test_link_inputs("not-reviewed", known_source, [], archive)[-1], archive)
 
+    def test_only_entire_reviewed_focus_can_omit_native_preparation(self):
+        cases = [(name, source, "none") for name, source in build.STANDALONE_QA_SOURCES.items()]
+        self.assertTrue(build.standalone_focused_tests(cases))
+        for case in cases:
+            self.assertTrue(build.standalone_focused_tests([case]))
+        self.assertFalse(build.standalone_focused_tests([]))  # Full/skip-tests builds.
+        ordinary = ("game-actor-matrix", "tests/core/test_game_actor_matrix.c", "none")
+        self.assertFalse(build.standalone_focused_tests([ordinary]))
+        self.assertFalse(build.standalone_focused_tests([cases[0], ordinary]))
+        self.assertFalse(build.standalone_focused_tests([("unreviewed", cases[0][1], "none")]))
+        with self.assertRaisesRegex(ValueError, "review its link contract"):
+            build.standalone_focused_tests([(cases[0][0], "tests/core/different.c", "none")])
+
     def test_reviewed_name_cannot_silently_change_source_or_drop_transport(self):
         name="native-test-assertions";source=build.STANDALONE_QA_SOURCES[name]
         with self.assertRaisesRegex(ValueError, "review its link contract"):
