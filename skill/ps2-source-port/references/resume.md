@@ -2,14 +2,37 @@
 
 ## Active R102 combat investigation
 
-R/source35 (`ebbf5a1d`) has 441 executed native tests and five matched
-routes. R/release35a releases Triangle after 11641. Stamp 2 registers
-the second defeat at tick 11738 and exits at 11780. The CPU tape reaches
-12991 at 36 HP with the door closed. R/device35 stopped earlier in
-2EC398 at scene 11044, tick 11194. Require a separate device rerun.
-R/east35-case reaches 234D30 on approach to stamp 8. Keep the 11780
-prefix for branching. Zero-HP repeated contacts on the other two tapes
-do not count as registered defeats.
+Public checkpoint `0e4b5943` documents R/source35g (`096e6739`).
+R/identities35g.json binds 441 native tests, five batch routes, the
+combat replays and the corrected Direct3D device35g rerun. All 12991
+state/input pairs matched, 4413 scene frames were presented. Keep
+R/release35a through 11780 as a fork. Release Triangle after 11641,
+stamp 2 registers defeat two at 11738, exits at 11780, Gene has 36 HP
+at 12991. Door bit 29 remains clear. Older six-defeat results predate
+the transformation changes. Reprove that gate on the current executable.
+
+- R/identities38.json binds a separate 441-test run and six probes.
+  The native runner's optional --test-jobs 2..4 applies to reviewed
+  independent cases on a full --keep-going run. Use the default one
+  for focused builds. Keep retained EXEs while the shared tree relinks.
+- R/identities41.json covers the restored HUD. R/fight-device41 matches
+  11890 state/input pairs with 1423 actual Direct3D scene frames. Check
+  scene-11170.png (HP45) against scene-11588.png (HP36), and the latter
+  against the same scene on device35g. R/hud-device41 drew the short run
+  without skipping. Neither establishes full ordinary-host progression.
+- R/identities42..45.json distinguish the two input formats. R/park45
+  reached 20991 after the EMA2 poison landing, with 36 HP and only two
+  room defeats. Save statistics and the room's count differ. Stamp 8
+  is behind a collision boundary at x=16 along the direct eastern route.
+  R/east44 and R/west44 both reach the EM20 6C recovery at 23C620.
+  R/square45 reaches 24C0F0 after the amplified Square at 3761.
+- R/source46 (`b2736ac6`) passes focused damage, EMA2 impact and ADX
+  checks. R/stun46 follows the real 17 to 5 to 0 HP chain through the
+  registered get-up, kick at 12203, defeat two at 12480 and last stamp 2
+  observation at 12516. At cap 12634 Gene has 30 HP and the door remains
+  closed. R/sidestep46 passes the 0F recovery entry at 4002 and reaches
+  the next Square at 4021. Compare R100 pad-tape with the matching
+  physical-input driver, R102 raw tapes with replay-startup-cpu-case.py.
 
 R/source34 (`5ef6fe4a`) is CPU-only proof for the two lethal Triangle
 contacts in R/lethal34a and R/lethal34b. Its native fixture did not compile

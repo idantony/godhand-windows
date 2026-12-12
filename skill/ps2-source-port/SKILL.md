@@ -629,6 +629,12 @@ retain its receipts, raw measurements and failed experiments privately. Report
 CPU savings that move into driver/readback waiting separately from total wall
 time gains; preserve all original draws and effects in an optimization claim.
 
+Time by the original entry and split the most expensive routine again.
+Compare shared inner operations across actor types before specializing a
+single placement. Keep one owner for inclusive timings so child calls never
+inflate the total. A slow replay during relinking or another run is a load
+sample. Compare isolated warm runs before attributing gains to a change.
+
 ## Shorten the verification loop
 
 Time fixture sections separately across all caller modes. Before moving a
@@ -646,6 +652,18 @@ Keep it in the diagnostic trace and separate it from the completed result.
 Probe both continued and released inputs after the same verified prefix.
 Follow the zero-HP hit through landing, subsequent contacts, registration
 of a defeat and the exit trigger. A disappearing actor proves none of those.
+
+Keep the input format and its verifier paired. Fork at the last complete
+state, usually one tick before a rejected update. A completed cap is itself
+a valid fork. Preserve movie and sound completion schedules. For repeated
+contacts, test every branch of the original random decision, including a
+roll that succeeds but is then vetoed by a timer. Check saved HP, retained
+power, cooldown, return value and the full random state after retries.
+
+For a missing HUD, inspect the original draw, suppression and restoration
+calls for each source entry. Distinguish independently produced primitives
+from a shared ID family. Verify per-root submission and a pair of rendered
+frames with different underlying values, plus a same-frame baseline.
 
 ## Resume and acceptance
 
