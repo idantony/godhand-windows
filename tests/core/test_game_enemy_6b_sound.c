@@ -227,6 +227,7 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
 #include "registered_long_grab_b4_voice_fixture.inc"
 #include "registered_finite_direct_voice_fixture.inc"
 #include "default_counter_callee_fixture.inc"
+#include "r103_em03_core7c_fixture.inc"
 #include "registered_finite_centered_voice_fixture.inc"
 #include "registered_finite_fixed_spatial_voice_fixture.inc"
 #include "registered_finite_mapped_voice_fixture.inc"
@@ -2361,6 +2362,8 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  puts("PASS R100 original Roulette 114608/112A48 complete SEQ cues, CC/CD, CORE04 loop PCM, CORE46 MT, active slow mix and 36 fresh-origin exclusions");
  C(!gh_actor_model_release(&player_model));
  free(player_data);
+
+ check_r103_em03_core7c(disc,heap,registry,&mix,&binding);
 
  /* Actual R102 stamp16 and R100 stamp5 share ownEM02 row3E4/frame7.
   * Each registered factory keeps its own dependency-loaded SES/PCM. */

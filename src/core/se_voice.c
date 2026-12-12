@@ -10,6 +10,7 @@
 #include "game_player_square_attack.h"
 #include "game_actor_motion_step.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_row2.h"
 #include "game_enemy_damage.h"
 #include "game_effect_create.h"
 #include "enemy_se_banks.h"
@@ -2321,6 +2322,18 @@ static int core_enemy_turn_profile(const struct voice *v,int16_t bank,int16_t pr
      w(sample+8)==0x5fc080ff&&!w(sample+12));
 }
 
+/* 20B1B0 ->274238(arg1): registered R103 EM03 uses the same literal CORE7C.
+ * Keep this resource capability after the action advances during PCM setup. */
+static int registered_core_counter_owner(const struct voice *v)
+{
+ const gh_actor_model *model=v->model;
+ if(gh_enemy_entry_model_is_default_counter(model))return 1;
+ if(!r103_em03_voice_actor(v)||!gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ return gh_enemy204_is_r103_entry(&entry->request,model->work->room)&&
+    entry->request.dependency_kind==0x203&&entry->initialize.model.occurrence==1;
+}
+
 /* Authored centered cues can use 2CE588's pending occlusion check. */
 static int centered_enemy_motion_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
@@ -2357,7 +2370,7 @@ static int centered_enemy_motion_profile(const struct voice *v,int16_t bank,int1
  /* Preserve the authenticated274238 request through deferred PCM setup.
   * The borrowed model and its registered resource remain the same owner. */
  const int canonical_counter=program==0x7c&&v->registered_core_counter&&
-    gh_enemy_entry_model_is_default_counter(model)&&
+    registered_core_counter_owner(v)&&
     v->counter_resource==model->enemy_entry->resource.bytes&&
     v->counter_resource_bytes==model->enemy_entry->resource.file_extent;
  if(!grab_escape&&!linked_turn&&!canonical_counter&&(model->work->room!=0x100||model->root.size<0x16c8||
@@ -4370,6 +4383,9 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(descriptor.data+4)!=(program==0x120?16000u:22050u)||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  const int centered_motion=centered_enemy_motion_profile(candidate,bank,program,p,NULL);
+ if(candidate->registered_core_counter&&candidate->model&&candidate->model->enemy_entry&&
+    candidate->model->enemy_entry->request.object_kind==0x204&&!centered_motion)
+  return PCM_UNSUPPORTED();
  if(centered_motion&&!centered_enemy_motion_profile(candidate,bank,program,p,descriptor.data))
   return PCM_UNSUPPORTED();
  if(finite_sequence||roulette_windup||centered_motion||finish_voice||heat_aura||boosted_impact||impact_voice||reaction_voice||ema2_voice||ema2_timer_voice||timed_voice||footstep||sequence_voice||attack_core||evade_voice||
@@ -5506,6 +5522,14 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   birth_source_known=1;
  }
  unsigned index=64;for(unsigned i=0;i<64;i++)if(s->voices[i].used==2&&s->voices[i].source_owner==owner&&s->voices[i].request_key==key){index=i;break;}
+ /* This literal R103 producer is274238(arg1), after its01006900 store.
+  * Do not let the generic CORE fallback admit a fresh wrong-phase/owner cue. */
+ if(index==64&&!origin&&!bank&&program==0x7c&&model->work&&model->work->room==0x103&&
+    model->root.size>=0x568&&h(model->root.bytes+0x2fe)==0x204&&w(model->root.bytes+0x564)==0x203){
+  const struct voice gate={.model=model,.part_index=part};
+  if(!registered_core_counter_owner(&gate)||w(model->root.bytes+0x2f4)!=0x01006900u)
+   return unsupported(s,0x2cbf78);
+ }
  const gh_om_object *landing_363=NULL;const gh_om_factory *landing_factory=NULL;
  if(index==64&&!bank&&program==0x11e&&h(model->root.bytes+0x2fe)==0x363){
   if(origin||part!=-1||!(landing_363=gh_om_landing_363_owner(model,&model->root)))return unsupported(s,0x2cbf78);
@@ -5527,7 +5551,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->registered_dead_critical=1;v->dead_critical_resource=model->enemy_entry->resource;
   }
   if(!origin&&!bank&&program==0x7c&&part==-1&&
-     gh_enemy_entry_model_is_default_counter(model)&&w(model->root.bytes+0x2f4)==0x01006900u){
+     registered_core_counter_owner(v)&&w(model->root.bytes+0x2f4)==0x01006900u){
     v->registered_core_counter=1;
     v->counter_resource=model->enemy_entry->resource.bytes;
     v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
