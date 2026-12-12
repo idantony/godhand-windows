@@ -2,7 +2,7 @@
  * only the initial HP/timer/pose and matching scene services are component inputs. */
 static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title_player *player,
  const uint8_t *elf,size_t elf_size,const gh_room_state *room,gh_disc *disc,
- const gh_bundle *room_bundle,const gh_scene_nearcheck *navigation,unsigned hp_before)
+ const gh_bundle *room_bundle,const gh_scene_nearcheck *navigation,unsigned hp_before,size_t prior_row)
 {
  gh_enemy_entry *entry=&enemy->entry;gh_actor_model *model=&entry->initialize.model.model;
  gh_actor_motion *motion=&enemy->motion.motion;gh_game_init_state *init=entry->b.init;uint8_t *a=entry->object.view.bytes;
@@ -48,14 +48,18 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
  md2_zero_move_sound sound={model,&entry->object.view,0,0};
  motion->b.effect=original_motion_release;motion->b.context=&release;
  motion->b.sound=md2_zero_move_cue;motion->b.sound_context=&sound;
- /* Issue the observed authored stun clip, then sample it natively to3. */
- memcpy(a+0x2f4,&(uint32_t){0x0101},4);a[0x17c3]=0;
+ /* Issue and sample the actual prior caller: front9D0 at3 or original
+  * 2580B8 ADC at33. The real Give12 ledger below selects0701. */
+ CHECK(prior_row==0x9d0||prior_row==0xadc);
+ const unsigned prior_blend=prior_row==0xadc?3:2;
+ const uint32_t sample_bits=prior_row==0xadc?0x42040000u:0x40400000u;
+ memcpy(a+0x2f4,&(uint32_t){prior_row==0xadc?0x0f01u:0x0101u},4);a[0x17c3]=0;
  gh_actor_motion_call prior={0};CHECK(!gh_actor_motion_call_open_parameters_002a8578(&prior,motion,&motion->b,
-  word(resource.bytes+0x9d0),word(resource.bytes+0x9d4),0,2,0,1)&&!gh_actor_motion_call_step_002a8578(&prior));
- for(unsigned sample=0;sample<6&&word(a+0x430)!=0x40400000u;++sample){int ended;uint32_t pc=0;
+  word(resource.bytes+prior_row),word(resource.bytes+prior_row+4),0,prior_blend,0,1)&&!gh_actor_motion_call_step_002a8578(&prior));
+ for(unsigned sample=0;sample<80&&word(a+0x430)!=sample_bits;++sample){int ended;uint32_t pc=0;
   sound.attempts=1;CHECK(!gh_actor_motion_step_00157c18(motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc));}
- CHECK(word(a+0x430)==0x40400000u&&!death_half(a+0x3ac));
- memcpy(a+0x2f4,&(uint32_t){0x00010101},4);memcpy(a+0x54a,&(uint16_t){(uint16_t)hp_before},2);
+ CHECK(word(a+0x430)==sample_bits&&!death_half(a+0x3ac));
+ memcpy(a+0x2f4,&(uint32_t){prior_row==0xadc?0x00010f01u:0x00010101u},4);memcpy(a+0x54a,&(uint16_t){(uint16_t)hp_before},2);
  memcpy(a+0x16d0,&(uint32_t){0x04200182},4);memcpy(a+0x16d4,&(uint32_t){0x08000000},4);
  memcpy(a+0x17cc,&(float){hp_before==30?1.f:150.f},4);memset(a+0x54c,0,4);memset(a+0x1734,0,4);
  memset(a+0x1740,0,4);a[0x17c1]=0;memset(init->enemies+0x514,0,4);init->heat[0x10]=0;
@@ -81,7 +85,7 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
  for(unsigned bad=0;bad<17;++bad){
   memcpy(a,post,bytes);*motion=selected;entry->resource=resource;
   if(bad==0)motion->original_call.release_previous=0;
-  if(bad==1)motion->original_call.blend_frames=3;
+  if(bad==1)motion->original_call.blend_frames=prior_row==0xadc?2:3;
   if(bad==2)++motion->original_call.candidate_offset;
   if(bad==3)motion->original_call.model=NULL;
   if(bad==4)motion->b.resource_bytes--;
@@ -204,6 +208,6 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
  entry->b.save=original_save;memcpy(init->heat,heat,sizeof(heat));memcpy(body->bytes,packet,body->size);
  *entry->b.work=work;init->random=original_random;init->enemies[0x518]=ambient;init->enemies[0x53e]=wait;init->camera=identity;init->active_camera=(gh_game_camera*)active;
  free(before);free(parts);free(saved);
- printf("PASS living stunned MD2 HP%u->%u actual9D0 sample3 Give12 Take -> %u ABC C1 frames -> getup0D01, original CORE4/knockdown effects,17 refusals, source/effect/cue/ambient retries and no death accounting; sound contract only\n",hp_before,hp_before-12*(1+repeated),frames);
+ printf("PASS living stunned MD2 HP%u->%u prior%zX sample%08X Give12 Take -> %u ABC C1 frames -> getup0D01, original CORE4/knockdown effects,17 refusals, source/effect/cue/ambient retries and no death accounting; sound contract only\n",hp_before,hp_before-12*(1+repeated),prior_row,sample_bits,frames);
  return 0;
 }

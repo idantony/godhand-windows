@@ -16154,13 +16154,11 @@ static int registered_md2_zero_hp_restart(const gh_enemy202_move *s,const uint8_
 }
 
 /* Matched20BEF4's stun probe selects07 for a published Give12 even
- * without SEQ100. Its living 9D0 receiver takes the same253F14 ABC row.
+ * without SEQ100. The front, stun and landed reactions share the ABC row.
  * Retain the actual HP delta and issued C1, not a room/HP-specific exception. */
 static int registered_md2_stunned_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
  const int grounded=half(p+0x3ac)==0x218;
- const size_t row=grounded?0xabc:0x9d0;
- const unsigned blend=grounded?5:2;
  if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
     half(p+0x2f4)!=0x0701||p[0x2f6]||p[0x2f7]||p[0x17c3]||!positive_hp(p)||
     word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+12u||
@@ -16170,17 +16168,13 @@ static int registered_md2_stunned_fall(const gh_enemy202_move *s,const uint8_t *
     !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
     !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
     !gh_enemy_em0a_triangle_take(s->enemy,p))return 0;
- const gh_actor_motion *m=s->runtime.motion;const gh_object_view *r=&s->runtime.entry->resource;
- const gh_actor_motion_invocation *c=&m->original_call;const gh_title_player_view *source=NULL;
- return r->file_extent>=row+8&&m->bound&&m->complete&&m->sequence_valid&&m->b.model->motion_owner==m&&
-    !m->b.borrowed_resource_owner&&!m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&
+ const gh_actor_motion *m=s->runtime.motion;const gh_title_player_view *source=NULL;
+ const int prior=grounded?
+    (bound_recovery_row(s,0xabc)&&completed_registered_motion_call(s,0,5,0)):
+    ((bound_recovery_row(s,0x9d0)&&completed_registered_motion_call(s,0,2,0))||
+     (bound_recovery_row(s,0xadc)&&completed_registered_motion_call(s,0,3,0)));
+ return prior&&!m->b.borrowed_resource_owner&&!m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&
     !m->b.borrowed_resource_handle&&!m->b.borrowed_resource_snapshot_known&&
-    m->motion.bytes==r->bytes&&m->motion.size==r->file_extent&&
-    m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4)&&
-    c->complete&&c->release_previous&&c->model==m->b.model&&c->work==m->b.work&&
-    c->resource==r->bytes&&c->resource_bytes==r->file_extent&&c->motion_offset==m->motion.offset&&
-    c->candidate_offset==m->sequence_offset&&!c->start_frame_bits&&!m->start_frame_bits&&
-    c->blend_frames==blend&&m->blend_frames==blend&&!c->flags&&!m->flags&&
     !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
 }
 
