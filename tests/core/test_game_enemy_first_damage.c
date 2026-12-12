@@ -6040,6 +6040,7 @@ static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_pla
 }
 
 #include "registered_md2_om307_fall_fixture.inc"
+#include "registered_md2_om307_zero_retake_fixture.inc"
 #include "registered_md2_om307_lethal_fixture.inc"
 
 static int check_registered_om307_contact(gh_enemy_actor *enemy,gh_om_object *om,

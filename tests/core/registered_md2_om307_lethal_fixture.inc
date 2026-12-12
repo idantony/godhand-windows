@@ -66,6 +66,7 @@ static int check_registered_md2_om307_lethal(gh_enemy_actor *enemy,gh_om_object 
   CHECK(!status&&!pc&&call.phase==5&&call.reacted&&call.effect==0x53&&word(e+0x2f4)==0x0a01&&death_half(e+0x54a)==(hp>10?hp-10:0)&&
    word(e+0x17ac)==hp&&word(e+0x17b4)==10&&word(e+0x17a4)==110&&word(e+0x17a8)==210&&word(e+0x54c)==0x40400000u&&
    word(e+0x17cc)==timer&&word(e+0x16e8)==77&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(test==0)CHECK(!check_registered_md2_om307_zero_retake(enemy,om,state,player,lb,ledger));
   if(test==0||test==3)CHECK(!check_registered_md2_om307_fall(enemy,player,elf,elf_size,room_bundle,disc,12));
   if(test==0)CHECK(!check_registered_md2_om307_fall(enemy,player,elf,elf_size,room_bundle,disc,13));
   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&word(e+0x17a4)==110&&!memcmp(&expected,&init->random,sizeof(expected)));
