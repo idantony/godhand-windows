@@ -237,11 +237,14 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  printf("PASS registered MD2 amplified profile room%03X entry%u appearance%u SEQ%04X: real ledger, 10 refusal cases, wall retry, exact HP/Heat/fullMT, original stun/critical cursor\n",r100?0x100:0x102,req.entry_number,req.appearance,r100?0x8900:0x900);return 0;
 }
 
+#include "registered_em27_triangle_fixture.inc"
+
 static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state,
  gh_disc *disc,const gh_bundle *room_bundle,const gh_scene_nearcheck *navigation)
 {
+ CHECK(!check_registered_em27_triangle(bindings,player,give,ledger,lb,elf,elf_size,disc));
  CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,0,disc,room_bundle,navigation));
  CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,1,disc,room_bundle,navigation));
  return 0;
