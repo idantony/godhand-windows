@@ -5846,6 +5846,9 @@ static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uin
     const int r101_home=word(p+0x16c4)==6&&
         (r101_em00_stamp12(work->room,p)||r101_em00_stamp15(work->room,p)||r101_em02_stamp5(work->room,p)||r101_armed);
     const int east_em27_home=word(p+0x16c4)==6&&r102_east_em27(work,p);
+    const gh_om_object *home_object=east_em27_home&&!held?gh_enemy_timers_room_weapon(&enemy->timers):NULL;
+    const int returning_attached=home_object&&gh_registered_em27_home363(
+        &enemy->entry.initialize.model.model,&home_object->view)==home_object;
     const unsigned home_stamp=half(p+0x640);
     const int r200_em1a=dependency==0x21a&&!home_stamp;
     const int r200_em02=dependency==0x202&&home_stamp==1;
@@ -5879,11 +5882,15 @@ static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uin
         const int turning=p[0x2f6]==2;
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
-            if(word(p+0x6ec)||(!r200_home&&!r101_armed&&gh_enemy_timers_weapon_kind(&enemy->timers)))
+            if(word(p+0x6ec)||(east_em27_home&&enemy->timers.room_weapon_handle&&!returning_attached)||
+               (!r200_home&&!r101_armed&&!returning_attached&&gh_enemy_timers_weapon_kind(&enemy->timers)))
                 return stop(s,turning?0x211978:0x21151c,GH_ACTOR_MOTION_UNSUPPORTED);
             const gh_object_view *resource=&enemy->entry.resource;
             /* Both EM0A turn tables select 830; the idle table selects 828. */
-            const unsigned offset=r101_armed?(turning?0x454:0x44c):west_em0a_home?(turning?0x830:0x828):
+            /* 26ADAC stores the acquired OM in the original +6EC pointer.
+             * Native timers retain that reference without a guest pointer.
+             * Both 21151C/211978 override their dependency rows when held. */
+            const unsigned offset=(r101_armed||returning_attached)?(turning?0x454:0x44c):west_em0a_home?(turning?0x830:0x828):
                 (r200_home&&dependency==0x20c)?(turning?0x1eb4:0x1eac):
                 (r200_home&&r200_em1a)?(turning?0x10b0:0x10a8):
                 (r200_home&&r200_em02)?(turning?0x650:0x648):
@@ -5901,7 +5908,7 @@ static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uin
             }
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+offset),word(resource->bytes+offset+4),
-                0,10,p[0x17c3]?2:0,!r101_home&&!west_em0a_home&&!r200_home);
+                0,10,p[0x17c3]?2:0,!r101_home&&!west_em0a_home&&!r200_home&&!returning_attached);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

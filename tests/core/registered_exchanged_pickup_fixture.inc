@@ -2,6 +2,7 @@
  * Effect consumer is a release contract probe, not a rendered-effect claim. */
 #include "game_om382.h"
 #include "game_scene_exit_leaves.h"
+#include "registered_em27_home_idle_fixture.inc"
 static void exchanged_pickup_attach(gh_disc *disc,gh_enemy_actor *enemy,const uint8_t *elf,size_t elf_bytes)
 {
  gh_enemy_entry *e=&enemy->entry;gh_boot_work *work=e->b.work;uint8_t *raw=e->object.view.bytes;
@@ -139,6 +140,7 @@ static void exchanged_pickup_attach(gh_disc *disc,gh_enemy_actor *enemy,const ui
  C(!gh_om_frame_move(&moved,&factory,&follow_request,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&
     !pc&&moved.complete&&e->initialize.model.model.external_borrowers==1);
  puts("PASS registered EM27 home turn retains its OM363 across 219360 4B8/4BC and rejects stale source, hand, slot and sequence");
+ exchanged_home_idle(enemy,weapon,elf,elf_bytes);
  memcpy(hand->bytes+0x80,hand_matrix,64);
  puts("PASS exchanged227 immediately-after-real-pickup original1CF3A8 Move tail and149EB8: real borrowed parent/position, completed retry, thirteen live-binding rejects, zeroMT");
  C(!gh_enemy_timers_release_room_weapon(&enemy->timers)&&!e->initialize.model.model.external_borrowers&&
