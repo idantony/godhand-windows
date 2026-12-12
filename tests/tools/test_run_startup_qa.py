@@ -7,6 +7,10 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+if __package__:
+    from .environment_test_support import isolated_environment
+else:
+    from environment_test_support import isolated_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -749,7 +753,7 @@ class StartupRunnerTests(unittest.TestCase):
         for index, value in enumerate((None, '95')):
             parent = {} if value is None else {'GODHAND_TEST_VOLUME_PERCENT': value}
             prepared = tool.prepare(self.snapshot, self.root/f'volume-{index}', self.iso, self.ffmpeg, build_scratch=self.scratch)
-            with patch.dict(tool.os.environ, parent, clear=True), patch.object(tool.subprocess, 'run', self.fake_run(self.qa())):
+            with isolated_environment( parent, clear=True), patch.object(tool.subprocess, 'run', self.fake_run(self.qa())):
                 result = tool.run(prepared)
                 self.assertEqual(tool.os.environ.get('GODHAND_TEST_VOLUME_PERCENT'), value)
             receipt = json.loads((prepared['scratch']/'startup-process.json').read_text())

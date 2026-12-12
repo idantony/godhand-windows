@@ -9,6 +9,10 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+if __package__:
+    from .environment_test_support import isolated_environment
+else:
+    from environment_test_support import isolated_environment
 
 SCRIPT = Path(__file__).resolve().parents[2] / 'tools/replay-startup-device-case.py'
 SPEC = importlib.util.spec_from_file_location('startup_device_case_tests', SCRIPT)
@@ -353,7 +357,7 @@ class DeviceCaseTests(unittest.TestCase):
             def filtered(reference, destination, launch, env, **kwargs):
                 env.pop('GODHAND_TEST_VOLUME_PERCENT', None)
                 return {}
-            with patch.dict(CASE.os.environ, parent, clear=True), patch.object(CASE.cpu.sound_exit_schedule, 'prepare', side_effect=filtered):
+            with isolated_environment( parent, clear=True), patch.object(CASE.cpu.sound_exit_schedule, 'prepare', side_effect=filtered):
                 self.run_case()
                 self.assertEqual(CASE.os.environ.get('GODHAND_TEST_VOLUME_PERCENT'), value)
             self.assertEqual(json.loads((self.args.destination/'launch.json').read_text())['test_volume_percent'], 10)
@@ -363,7 +367,7 @@ class DeviceCaseTests(unittest.TestCase):
         for name, requested in (("actor-default", None), ("actor-enabled", "1:3:418:490")):
             self.args.destination = self.root / name
             self.args.actor_draw_trace = requested
-            with patch.dict(os.environ, {key: "99:100:1:2"}):
+            with isolated_environment( {key: "99:100:1:2"}):
                 self.run_case()
             launch = json.loads((self.args.destination / "launch.json").read_text())
             self.assertEqual(self.child_env.get(key), requested)
@@ -383,7 +387,7 @@ class DeviceCaseTests(unittest.TestCase):
         for name, requested in (("default", None), ("enabled", "1:3")):
             self.args.destination = self.root / name
             self.args.warp_trace_scenes = requested
-            with patch.dict(os.environ, {key: "99:100"}):
+            with isolated_environment( {key: "99:100"}):
                 self.run_case()
             launch = json.loads((self.args.destination / "launch.json").read_text())
             self.assertEqual(self.child_env.get(key), requested)
