@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 QUOTA_SPEC = importlib.util.spec_from_file_location('cpu_replay_quota', Path(__file__).with_name('cpu_quota.py'))
 cpu_quota = importlib.util.module_from_spec(QUOTA_SPEC)
@@ -225,6 +226,12 @@ def segment_samples(original, start, plan):
 
 def last_complete_bound(reference):
     """Authenticate the complete original raw/state trace before deriving a bound."""
+    bound, _ = _complete_bound(reference, require_cleanup=True)
+    return bound
+
+
+def _complete_bound(reference, *, require_cleanup, samples=None):
+    """Read the paired trace once, optionally checking each recorded pad sample."""
     reference = Path(reference)
     proof_path = reference / "verification.json"
     proof_bytes = proof_path.read_bytes()
@@ -241,6 +248,7 @@ def last_complete_bound(reference):
     raw_count = 0
     last = None
     cleanup_count = 0
+    cleanup_failed = False
     with (reference / "stderr.log").open("rb") as stream:
         for raw in stream:
             digest.update(raw)
@@ -249,10 +257,14 @@ def last_complete_bound(reference):
             line = raw.decode("utf-8-sig")
             if line.strip() == "CPU replay host cleanup complete":
                 cleanup_count += 1
+            elif line.strip() == "CPU replay host cleanup failed":
+                cleanup_failed = True
             if line.startswith(watch.RAW + " "):
-                tick, _ = watch.raw_record(line)
+                tick, sample = watch.raw_record(line)
                 if tick != raw_count + 1 or (last and last["phase"]):
                     raise ValueError("last-complete trace has discontinuous raw ticks")
+                if samples is not None and (tick > len(samples) or samples[tick - 1][1:] != sample):
+                    raise ValueError("recorded trace input differs from the physical input tape")
                 raw_count += 1
                 order.accept("raw", tick)
             elif line.startswith(watch.STATE + " "):
@@ -266,9 +278,13 @@ def last_complete_bound(reference):
                 order.accept("state", row["tick"])
                 count += 1
                 last = row
+    cleanup = proof.get("host_cleanup")
+    cleanup_ok = cleanup == {"status": "complete"} and cleanup_count == 1
+    if not require_cleanup and "host_cleanup" not in proof and cleanup_count == 0:
+        cleanup_ok = True  # Older recorded references predate the cleanup diagnostic.
     if (not last or order.pending is not None or raw_count != count or
             type(proof.get("applied_samples")) is not int or proof["applied_samples"] != count or
-            proof.get("host_cleanup") != {"status": "complete"} or cleanup_count != 1 or
+            not cleanup_ok or cleanup_failed or
             json.dumps(last, sort_keys=True) != json.dumps(terminal, sort_keys=True) or
             proof.get("trace_sha256") != digest.hexdigest()):
         raise ValueError("last-complete trace/verification binding failed")
@@ -278,7 +294,82 @@ def last_complete_bound(reference):
     return dict(mode="last-complete", through_tick=through,
                 terminal_tick=last["tick"], terminal_phase=last["phase"],
                 trace_sha256=digest.hexdigest(),
-                verification_sha256=hashlib.sha256(proof_bytes).hexdigest())
+                verification_sha256=hashlib.sha256(proof_bytes).hexdigest()), proof
+
+
+def check_reference(reference):
+    """Check existing small CPU evidence only; do not open a build or launch anything."""
+    reference = Path(reference).resolve()
+    launch = recorded_launch(reference)
+    original = launch.get("argv", launch.get("command"))
+    if not isinstance(original, list) or len(original) < 7 or original[5] != "--raw-r200-tape":
+        raise ValueError("expected startup CPU arguments with a physical-pad tape")
+    spec = importlib.util.spec_from_file_location(
+        "reference_slot_validator", Path(__file__).with_name("check-ordinary-save-reload.py"))
+    validator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(validator)
+    expected = validator.manifest(launch.get("card_before", launch.get("profile_before")), "starting card")
+    if validator.disk_manifest(reference / "profile", validator.proof.Inputs()) != expected:
+        raise ValueError("reference card differs from the recorded starting card")
+    slots = {}
+    for name in expected:
+        parts = Path(name).parts
+        if len(parts) == 2 and parts[0] == parts[1] and re.fullmatch(r"BASLUS-21503GODHD0(?:0[0-9]|1[0-9])", parts[0]):
+            slots[name] = validator.record_info((reference / "profile" / name).read_bytes())
+    tape = Path(original[6])
+    tape_bytes = tape.read_bytes()
+    tape_hash = hashlib.sha256(tape_bytes).hexdigest()
+    if launch.get("tape_sha256") != tape_hash:
+        raise ValueError("physical input tape lacks a matching recorded hash")
+    samples = parse_tape(tape_bytes.decode("ascii"))
+    bound, proof = _complete_bound(reference, require_cleanup=False, samples=samples)
+    comparison_bytes = (reference / "comparison.json").read_bytes()
+    if hashlib.sha256(comparison_bytes).hexdigest() != proof.get("comparison_sha256"):
+        raise ValueError("reference comparison has changed")
+    comparison = json.loads(comparison_bytes, object_pairs_hook=watch.CORE.unique_object,
+                            parse_constant=watch.CORE.invalid_constant)
+    if not isinstance(comparison, dict) or not isinstance(comparison.get("matched"), dict):
+        raise ValueError("reference comparison lacks matched counts")
+    first, last = comparison.get("from_tick"), comparison.get("through_tick")
+    raw_first = comparison.get("raw_from_index")
+    if (comparison.get("status") != "matched" or type(first) is not int or type(last) is not int
+            or not 1 <= first <= last <= bound["through_tick"] or type(raw_first) is not int
+            or not 0 <= raw_first < last or comparison.get("matched") != proof.get("compared")
+            or any(type(n) is not int for n in comparison["matched"].values())
+            or comparison["matched"] != {"raw": last - raw_first, "state": last - first + 1}):
+        raise ValueError("reference comparison does not describe a matched completed prefix")
+    schedules = {}
+    for field in ("movie_poll_schedule", "sound_exit_schedule"):
+        expected_hash = launch.get(field + "_sha256")
+        if launch.get(field) or expected_hash:
+            if not isinstance(launch.get(field), str) or not expected_hash:
+                raise ValueError(f"reference {field} requires a path and hash")
+            path = Path(launch[field])
+            if digest(path) != expected_hash:
+                raise ValueError(f"reference {field} has changed")
+            schedules[field] = {"path": str(path), "sha256": expected_hash}
+    if "sound_exit_schedule" in schedules:
+        sound_exit_schedule.release_schedule(launch["sound_exit_schedule"], launch["sound_exit_schedule_sha256"])
+        sound_exit_schedule.verify(reference, launch, complete=False)
+    if "movie_poll_schedule" in schedules:
+        measured = movie0.recorded_movie_polls(reference / "stderr.log", required=False)
+        if measured is not None and hashlib.sha256(measured).hexdigest() != launch["movie_poll_schedule_sha256"]:
+            raise ValueError("movie schedule differs from the recorded movie reads")
+    if digest(reference / "verification.json") != bound["verification_sha256"]:
+        raise ValueError("reference changed during offline check")
+    bound = dict(bound, mode="existing-trace-completed-bound")
+    return dict(status="existing-reference-checked", reference=str(reference),
+                scope="Unsigned local recorded evidence only; does not verify a new build, another room/path, "
+                      "PS2 parity, rendering, physical input or audible playback equivalence. "
+                      "Original comparison source/build and writer provenance are not reauthenticated.",
+                starting_card=dict(files=len(expected), validated_slots=slots),
+                input=dict(path=str(tape), sha256=tape_hash, samples=len(samples), matched_trace_samples=bound["terminal_tick"]),
+                completed_trace=bound, recorded_comparison=dict(from_tick=first, through_tick=last,
+                    raw_from_index=raw_first, matched=comparison["matched"],
+                    selected_fields=comparison.get("selected_fields"),
+                    explicitly_ignored_fields=comparison.get("explicitly_ignored_fields", [])),
+                terminal=proof["terminal"], host_cleanup=proof.get("host_cleanup", {"status": "not-recorded"}),
+                recorded_executable_sha256=launch.get("exe_sha256"), schedules=schedules)
 
 
 def replay(args):
@@ -719,11 +810,14 @@ def summarize_heap_origins(lines):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("reference", "receipt", "destination"):
-        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--reference", type=Path, required=True)
+    parser.add_argument("--check-reference", action="store_true",
+                        help="check only existing card/input/trace/comparison evidence; print JSON, never launch or build")
+    for name in ("receipt", "destination"):
+        parser.add_argument("--" + name, type=Path)
     parser.add_argument("--executable", type=Path, help="override the executable kept beside the link receipt")
-    parser.add_argument("--from-tick", type=int, required=True)
-    through = parser.add_mutually_exclusive_group(required=True)
+    parser.add_argument("--from-tick", type=int)
+    through = parser.add_mutually_exclusive_group()
     through.add_argument("--through-tick", type=int)
     through.add_argument("--through-last-complete", action="store_true",
                          help="derive comparison end from the authenticated reference trace/verification")
@@ -769,6 +863,18 @@ def main():
     cadence.add_argument("--window-cadence-from-tick", type=int,
                          help="run fast before this 1-based tick, then pace at the Windows frame rate")
     args = parser.parse_args()
+    if args.check_reference:
+        supplied = {value.split("=", 1)[0] for value in sys.argv[1:] if value.startswith("--")}
+        if supplied - {"--reference", "--check-reference"}:
+            parser.error("--check-reference accepts only --reference; replay options do not apply")
+        try:
+            print(json.dumps(check_reference(args.reference), indent=2))
+        except (OSError, ValueError, KeyError) as error:
+            parser.exit(1, f"{error}\n")
+        return
+    if (args.receipt is None or args.destination is None or args.from_tick is None or
+            (args.through_tick is None and not args.through_last_complete)):
+        parser.error("replay requires --receipt, --destination, --from-tick and a through-tick mode")
     if args.tick_cap is not None and args.through_tick is not None and args.tick_cap < args.through_tick:
         parser.error("tick cap must cover the comparison window")
     try:

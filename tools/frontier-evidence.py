@@ -557,6 +557,34 @@ def build(project, source, upstream, pin, addresses, log=None, max_hits=40, user
     return result
 
 
+def navigation_summary(result, output):
+    """Project existing evidence into navigation hints; do not perform new reads."""
+    def row(item):
+        summary = dict(address=item['address'], classification=item['classification'],
+            ambiguous_containment=item['ambiguous_containment'], functions=[dict(
+                name=function['name'], entry=function['start'], offset=function['offset'],
+                source_path=function['source_path'], source_resolution=function['source_resolution'],
+                source_candidates=function['source_candidates'], readable_c=function['readable_c'],
+                c_definition_sites=function['c_definition_sites']) for function in item['containing_functions']],
+            host_definitions=[{key: hit[key] for key in ('path', 'line', 'function')}
+                              for hit in item['host_definitions']], reuse_proven=item['reuse_proven'])
+        if 'origins' in item:
+            summary.update(also_requested=item['also_requested'], origins=[{key: origin[key] for key in (
+                'parent_query', 'site', 'kind', 'target_within_parent_range')} for origin in item['origins']])
+        return summary
+
+    summary = dict(evidence_output=str(output.resolve()), upstream_commit=result['upstream']['commit'],
+        local_elf=result['local_elf'], addresses=[row(item) for item in result['addresses']],
+        scope='Navigation candidates only; metadata containment is not a verified entry/boundary. '
+              'C paths/guards do not prove linked code or agreement with the local ELF. '
+              'Direct targets are one nonrecursive JAL/external-J layer, not execution or reuse proof. '
+              'See evidence_output for hashes, complete origins and limitations.')
+    if 'direct_callees' in result:
+        summary['direct_callees'] = {key: value for key, value in result['direct_callees'].items() if key != 'targets'}
+        summary['direct_callees']['targets'] = [row(item) for item in result['direct_callees']['targets']]
+    return summary
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('project-root', 'source-root'):
@@ -577,7 +605,11 @@ def main():
     parser.add_argument('--max-direct-callees', type=int, help='maximum distinct targets (default 32, range 1..128)')
     parser.add_argument('--max-host-hits', type=int, default=40)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--summary', action='store_true',
+                        help='also print compact address/function/C-path navigation JSON; full --output is unchanged')
     args = parser.parse_args()
+    if args.summary and (args.native_motion_calls or args.motion_t1_range):
+        parser.error('summary requires original address lookup mode')
     if args.max_motion_calls is not None and (not args.native_motion_calls or not 1 <= args.max_motion_calls <= 1024):
         parser.error('max-motion-calls requires --native-motion-calls and a value in 1..1024')
     if args.motion_t1_range:
@@ -616,6 +648,8 @@ def main():
                            args.direct_callees, args.max_direct_callees if args.max_direct_callees is not None else 32)
         with args.output.open('x', encoding='utf-8') as stream:
             json.dump(result, stream, indent=2); stream.write('\n')
+        if args.summary:
+            print(json.dumps(navigation_summary(result, args.output)))
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, str(error) + '\n')
 

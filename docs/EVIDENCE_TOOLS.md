@@ -10,6 +10,39 @@ aliases are read only when their complete vector lies within the declared view.
 These project tools support readable source recovery. They do not generate a
 finished port or execute guest instructions in the production runtime.
 
+## Offline checks / 离线检查
+
+Run these commands from the source tree. Supply a pinned upstream checkout,
+its commit, the local ELF, a fresh private report path and an existing CPU case.
+Neither command starts the game.
+
+在源码工作树中运行以下命令。先指定上游仓库、固定提交、本地 ELF、全新的私有报告路径和已有的
+CPU 回放目录。两条命令都不会启动游戏。
+
+```powershell
+python -B tools/frontier-evidence.py --project-root . --source-root . --upstream-root $upstream --pin $commit --elf $elf --address 00274238,0020D140,0020A7E0 --direct-callees --max-direct-callees 8 --summary --output $report
+python -B tools/replay-startup-cpu-case.py --check-reference --reference $case
+```
+
+`--summary` prints a compact index on stdout alongside the full JSON report.
+Check offsets, guards, ambiguous ownership and omitted targets before using a
+candidate. For example, the upstream metadata places stop `0020A7E0` inside
+`0020A178`. Consult the recorded guard and actor state before grouping stops.
+
+`--summary` 在保留完整报告的同时输出精简索引。先看入口偏移、条件编译、重叠归属和省略数量。
+例如上游元数据显示，停点 `0020A7E0` 位于 `0020A178` 内。归类时还要看实际拒绝条件和角色状态。
+
+`--check-reference` checks the starting card, tape against applied samples,
+paired trace, comparison range and pinned schedule files. Keep the recorded
+comparison range separate from the last completed tick. If an older trace
+has no cleanup diagnostic, the result says `not-recorded`. The strict
+`--through-last-complete` option still requires recorded cleanup. Validate
+an explicit interval on the intended build before extending a short route.
+
+`--check-reference` 核对起始存档、输入带与实际采样、状态记录、既有比较范围和已固定的时序文件。
+最后完成的一步可能超出原比较范围。旧记录没有退出清理信息时会标成 `not-recorded`，
+正式回放的 `--through-last-complete` 仍要求清理凭证。在目标构建上重新核对明确区间后再接续短路线。
+
 `summarize-device-actors.py CASE --output FRESH.json` hashes existing launch,
 verification and stderr records and groups successful actor submissions by
 scene/handle/kind. It preserves raw opacity/flags and missing fields, accepts
@@ -342,6 +375,13 @@ for the pre-UI surface and label that image accordingly when sharing it.
 
 截图导出默认取最后一个已显示的非黑合成帧，并核对原始像素的哈希。指定 `--scene`
 可导出某一已显示帧。`--layer world` 输出叠加 UI 和遮罩之前的场景层。
+
+For a verified device tail, `--ticks 19512 19610 --output NEW_DIRECTORY`
+selects exact captured ticks in one pass. Use increasing ticks from that
+receipt. Their presented scene numbers can differ from the tick values.
+
+已核验的图形回放尾段可以用 `--ticks 19512 19610 --output NEW_DIRECTORY` 一次导出多张截图。
+从本次回执中按升序选取实际捕获的步数。场景帧号可能与步数不同。
 
 `tools/record-native-milestone.py` consolidates matching private evidence. It
 checks source, artifact and report hashes, the executed Windows path, two RNG

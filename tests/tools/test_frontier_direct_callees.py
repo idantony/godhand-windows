@@ -133,10 +133,52 @@ class DirectCalleeCliTests(unittest.TestCase):
         self.assertTrue(target['also_requested'])
         self.assertEqual(target['role'], 'direct_callee_candidate')
 
+    def test_summary_maps_batch_addresses_without_changing_full_evidence(self):
+        process, path = self.run_cli('--summary', '--address', '100010,999999',
+                                     '--elf', str(self.elf), '--direct-callees', '--max-direct-callees', '2')
+        self.assertEqual(process.returncode, 0, process.stderr)
+        summary = json.loads(process.stdout)
+        full = json.loads(path.read_text())
+        self.assertEqual(summary['evidence_output'], str(path.resolve()))
+        self.assertEqual(summary['upstream_commit'], self.pin)
+        self.assertEqual(summary['local_elf'], full['local_elf'])
+        self.assertEqual([x['address'] for x in summary['addresses']], ['00100000', '00100010', '00999999'])
+        interior = summary['addresses'][1]['functions'][0]
+        self.assertEqual((interior['entry'], interior['offset']), ('00100000', 16))
+        self.assertEqual(interior['source_path'], 'src/cod/root.c')
+        self.assertFalse(summary['addresses'][1]['reuse_proven'])
+        self.assertFalse(summary['addresses'][2]['functions'])
+        self.assertEqual(summary['addresses'][0]['host_definitions'][0]['function'], 'helper_00100000')
+        discovered = summary['direct_callees']
+        self.assertTrue(discovered['truncated'])
+        self.assertEqual(discovered['omitted_targets'], 2)
+        self.assertEqual(discovered['targets'][0]['functions'][0]['source_path'], 'src/cod/aggregate.c')
+        self.assertEqual(discovered['targets'][1]['origins'][0]['kind'], 'external_direct_jump')
+        self.assertNotIn('return 17', process.stdout)
+        self.assertNotIn('local_file_range', json.dumps(summary))
+        self.assertIn('parent_range_sha256', full['direct_callees']['targets'][0]['origins'][0])
+        self.assertIn('local_file_range', full['addresses'][0]['containing_functions'][0])
+
+    def test_summary_rejects_other_inventory_modes_and_preserves_existing_output(self):
+        for mode in ['--native-motion-calls', '--motion-t1-range']:
+            extra = [mode] if mode == '--native-motion-calls' else [mode, '100000:100020']
+            process, path = self.run_cli('--summary', *extra)
+            self.assertNotEqual(process.returncode, 0)
+            self.assertIn('summary requires original address lookup mode', process.stderr)
+            self.assertFalse(path.exists())
+        process, path = self.run_cli('--summary')
+        self.assertEqual(process.returncode, 0, process.stderr)
+        original = path.read_bytes()
+        process, _ = self.run_cli('--summary')
+        self.assertNotEqual(process.returncode, 0)
+        self.assertFalse(process.stdout)
+        self.assertEqual(path.read_bytes(), original)
+
     def test_default_cli_keeps_legacy_schema_with_and_without_elf(self):
         for index, extra in enumerate([[], ['--elf', str(self.elf)]]):
             process, path = self.run_cli(*extra, suffix=f'-new-{index}')
             self.assertEqual(process.returncode, 0, process.stderr)
+            self.assertEqual(process.stdout, '')
             result = json.loads(path.read_text())
             self.assertEqual(set(result), {'project_root', 'source_root', 'upstream_root',
                 'upstream_pin', 'upstream', 'local_elf', 'observation', 'addresses', 'limitations'})

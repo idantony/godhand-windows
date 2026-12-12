@@ -59,6 +59,25 @@ class FrontierEvidenceTests(unittest.TestCase):
         self.assertEqual(inner['start'], '00110000')  # Ignore object-relative1696.
         self.assertEqual(result[2]['classification'], 'unmapped')
 
+    def test_summary_keeps_overlapping_containment_and_guard_qualification(self):
+        self.report['units'][0]['functions'].append(dict(name='overlap', size=16))
+        original = self.git
+        def overlapping(root, *args):
+            if args[-1].endswith('config/symbol_addrs.txt'):
+                return original(root, *args) + b'overlap = 0x100008;\n'
+            if args[-1].endswith('src/cod/00100000.c'):
+                return (b'#if 0\nint func_00100000(void) { return 0; }\n#endif\n'
+                        b'#ifdef NON_MATCHING\nint overlap(void) { return 1; }\n#endif\n')
+            return original(root, *args)
+        with patch.object(TOOL, 'git', overlapping):
+            result = TOOL.build(self.root, self.root, self.root, 'pin', [0x100010])
+        summary = TOOL.navigation_summary(result, self.root / 'evidence.json')['addresses'][0]
+        self.assertTrue(summary['ambiguous_containment'])
+        self.assertEqual([f['offset'] for f in summary['functions']], [16, 8])
+        self.assertEqual([f['c_definition_sites'][0]['guard'] for f in summary['functions']],
+                         ['disabled', 'requires_NON_MATCHING'])
+        self.assertEqual([f['readable_c'] for f in summary['functions']], [False, True])
+
     def test_readable_and_host_are_candidates_not_elf_proof(self):
         result = self.build([0x100000])['addresses'][0]
         self.assertEqual(result['classification'], 'readable_c_with_host_candidate')

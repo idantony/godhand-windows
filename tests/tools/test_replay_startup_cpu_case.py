@@ -8,8 +8,10 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 if __package__:
+    from .test_check_ordinary_save_reload import save_record
     from .environment_test_support import isolate_fake_replay_quota, isolated_environment
 else:
+    from test_check_ordinary_save_reload import save_record
     from environment_test_support import isolate_fake_replay_quota, isolated_environment
 
 SCRIPT = Path(__file__).resolve().parents[2] / "tools/replay-startup-cpu-case.py"
@@ -91,6 +93,128 @@ class LastCompleteTests(unittest.TestCase):
             CASE.main()
             self.assertTrue(replay.call_args.args[0].through_last_complete)
 
+    def reference(self, *, legacy=False, phase=0):
+        proof = self.case(phase)
+        if legacy:
+            trace = self.root / "stderr.log"
+            trace.write_text(trace.read_text().replace("CPU replay host cleanup complete\n", ""))
+            proof.pop("host_cleanup")
+            proof["trace_sha256"] = CASE.digest(trace)
+        name = "BASLUS-21503GODHD000"
+        card = self.root / "profile" / name / name
+        card.parent.mkdir(parents=True, exist_ok=True)
+        card.write_bytes(save_record(0x103))
+        tape = self.root / "pad.txt"
+        tape.write_text("".join(f"{i} 0 0 0 0 0 0 0 1\n" for i in range(3)))
+        (self.root / "launch.json").write_text(json.dumps(dict(
+            argv=["unavailable.exe", "unavailable.iso", "unavailable-ffmpeg.exe", "profile", "3",
+                  "--raw-r200-tape", str(tape)], card_before=CASE.card_files(self.root / "profile"),
+            tape_sha256=CASE.digest(tape))))
+        last = 3 - phase
+        comparison = dict(status="matched", from_tick=1, through_tick=last, raw_from_index=0,
+                          matched=dict(raw=last, state=last), selected_fields="all JSON fields",
+                          explicitly_ignored_fields=[])
+        (self.root / "comparison.json").write_text(json.dumps(comparison))
+        proof.update(compared=comparison["matched"], comparison_sha256=CASE.digest(self.root / "comparison.json"))
+        self.proof(proof)
+        return proof
+
+    def test_offline_reference_checks_legacy_card_input_prefix_and_terminal_without_launch(self):
+        for phase in (0, 1):
+            self.reference(legacy=True, phase=phase)
+            with patch.object(CASE.subprocess, "Popen") as spawn, patch.object(CASE, "replay") as replay:
+                result = CASE.check_reference(self.root)
+            spawn.assert_not_called()
+            replay.assert_not_called()
+            self.assertEqual(result["status"], "existing-reference-checked")
+            self.assertEqual(result["completed_trace"]["through_tick"], 3 - phase)
+            self.assertEqual(result["completed_trace"]["mode"], "existing-trace-completed-bound")
+            self.assertEqual(result["terminal"]["phase"], phase)
+            self.assertEqual(result["host_cleanup"], {"status": "not-recorded"})
+            self.assertEqual(result["input"]["matched_trace_samples"], 3)
+            self.assertEqual(next(iter(result["starting_card"]["validated_slots"].values()))["target_room"], 0x103)
+            self.assertIn("does not verify a new build, another room/path", result["scope"])
+            with self.assertRaises(ValueError):
+                CASE.last_complete_bound(self.root)  # Legacy support must not weaken replay admission.
+
+    def test_offline_reference_rejects_changed_card_tape_comparison_and_rehashed_input(self):
+        for field in ("card", "tape", "comparison", "trace"):
+            with self.subTest(field=field):
+                proof = self.reference()
+                if field == "card":
+                    next((self.root / "profile").rglob("BASLUS-21503GODHD000/BASLUS-21503GODHD000")).write_bytes(b"changed")
+                elif field == "tape":
+                    (self.root / "pad.txt").write_text("0 0")
+                elif field == "comparison":
+                    (self.root / "comparison.json").write_text("{}")
+                else:
+                    trace = self.root / "stderr.log"
+                    trace.write_text(trace.read_text().replace("QA_R200_APPLIED 1 0", "QA_R200_APPLIED 1 1"))
+                    proof["trace_sha256"] = CASE.digest(trace)
+                    self.proof(proof)
+                with self.assertRaises(ValueError):
+                    CASE.check_reference(self.root)
+
+    def test_offline_reference_rechecks_rehashed_save_checksum_and_prefix_range(self):
+        proof = self.reference()
+        card = self.root / "profile/BASLUS-21503GODHD000/BASLUS-21503GODHD000"
+        data = bytearray(card.read_bytes())
+        data[0x40] ^= 1
+        card.write_bytes(data)
+        path = self.root / "launch.json"
+        launch = json.loads(path.read_bytes())
+        launch["card_before"] = CASE.card_files(self.root / "profile")
+        path.write_text(json.dumps(launch))
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            CASE.check_reference(self.root)
+        proof = self.reference(phase=1)
+        path = self.root / "comparison.json"
+        comparison = json.loads(path.read_bytes())
+        comparison.update(through_tick=3, matched=dict(raw=3, state=3))
+        path.write_text(json.dumps(comparison))
+        proof.update(compared=comparison["matched"], comparison_sha256=CASE.digest(path))
+        self.proof(proof)
+        with self.assertRaisesRegex(ValueError, "matched completed prefix"):
+            CASE.check_reference(self.root)
+
+    def test_offline_cli_does_not_require_replay_options_and_rejects_them(self):
+        import contextlib
+        import io
+        self.reference()
+        argv = [str(SCRIPT), "--reference", str(self.root), "--check-reference"]
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()) as out:
+            CASE.main()
+        self.assertEqual(json.loads(out.getvalue())["status"], "existing-reference-checked")
+        with patch.object(sys, "argv", argv + ["--tick-cap", "3"]), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as error:
+                CASE.main()
+            self.assertEqual(error.exception.code, 2)
+
+    def test_offline_reference_rejects_an_unpinned_time_schedule(self):
+        self.reference()
+        path = self.root / "launch.json"
+        launch = json.loads(path.read_bytes())
+        launch["movie_poll_schedule"] = str(self.root / "movie0-polls.txt")
+        path.write_text(json.dumps(launch))
+        with self.assertRaisesRegex(ValueError, "requires a path and hash"):
+            CASE.check_reference(self.root)
+
+    def test_offline_legacy_cleanup_cannot_be_explicit_null(self):
+        proof = self.reference(legacy=True)
+        proof["host_cleanup"] = None
+        self.proof(proof)
+        with self.assertRaisesRegex(ValueError, "trace/verification binding"):
+            CASE.check_reference(self.root)
+
+    def test_offline_legacy_failed_cleanup_is_rejected(self):
+        proof = self.reference(legacy=True)
+        path = self.root / "stderr.log"
+        path.write_text(path.read_text() + "CPU replay host cleanup failed\n")
+        proof["trace_sha256"] = CASE.digest(path)
+        self.proof(proof)
+        with self.assertRaisesRegex(ValueError, "trace/verification binding"):
+            CASE.check_reference(self.root)
+
 
 class SharedExecutableTests(unittest.TestCase):
     def test_shared_linker_target_and_its_alias_are_rejected_before_launch(self):
@@ -111,7 +235,6 @@ class SharedExecutableTests(unittest.TestCase):
 
 class RecordedCaseTests(unittest.TestCase):
     def make_slot_write(self, clock=bytes(8)):
-        from test_check_ordinary_save_reload import save_record
         self.args.expect_save_slot = 1
         self.args.through_tick = 1
         valid = self.root / "valid.bin"
@@ -167,7 +290,6 @@ class RecordedCaseTests(unittest.TestCase):
             CASE.certified_write(writer)
 
     def test_overwrite_rejects_unrelated_changes_invalid_bytes_and_missing_card_completion(self):
-        from test_check_ordinary_save_reload import save_record
         profile = self.root / "output"
         name = "BASLUS-21503GODHD000"
         (profile/name).mkdir(parents=True)
