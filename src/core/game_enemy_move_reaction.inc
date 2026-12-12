@@ -1,0 +1,1418 @@
+gh_actor_motion_status gh_enemy_counter_duration_00274238(const gh_enemy_entry *entry,
+    unsigned rank,int transform,uint32_t *frontier)
+{
+    if(!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+    *frontier=0;
+    if(!entry||!entry->b.init||!entry->object.view.bytes||entry->object.view.size<0x1740||
+       rank<1||rank>5||(transform!=0&&transform!=1)){
+        *frontier=0x274238;return GH_ACTOR_MOTION_UNSUPPORTED;
+    }
+    uint8_t *p=entry->object.view.bytes;
+    if(word(p+0x16d0)&0x2000u)return GH_ACTOR_MOTION_OK;
+    static const float ordinary[]={40,30,20,20,15},short_arm[]={10,8,6,6,5};
+    float timer=(transform?short_arm:ordinary)[rank-1];
+    gh_game_mt next=entry->b.init->random;
+    if(rank<5){
+        uint32_t draw;
+        if(gh_game_mt_next_0030f348(&next,&draw)){*frontier=0x31d000;return GH_ACTOR_MOTION_UNSUPPORTED;}
+        fenv_t env;
+        if(!set_round(&env,FE_TOWARDZERO)){*frontier=0x274238;return GH_ACTOR_MOTION_CALLEE;}
+        timer=add(timer,mul(number(gh_frame_unit_bits_0030f518_word(draw)),4.0f));
+        if(fesetenv(&env)){*frontier=0x274238;return GH_ACTOR_MOTION_CALLEE;}
+    }
+    put(p+0x173c,bits(timer));entry->b.init->random=next;
+    return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status triangle_recovery_00274238(gh_enemy202_move *s,uint8_t *p)
+{
+    const int transform=!s->enemy&&registered_devil_front_motion(s);
+    if(!s->enemy&&!transform)return stop(s,0x274238,GH_ACTOR_MOTION_UNSUPPORTED);
+    const gh_enemy_entry *entry=s->enemy?&s->enemy->entry:s->runtime.entry;
+    uint32_t pc=0;
+    gh_actor_motion_status status=gh_enemy_counter_duration_00274238(entry,heat_category(s),transform,&pc);
+    if(status)return stop(s,pc,status);
+    enemy_decision(p,0,0x69,0);
+    s->state1_phase=17;
+    return GH_ACTOR_MOTION_OK;
+}
+
+/* 24DA80 tests the zero wait before root delta. Keep committed MT
+ * decisions across a paused 262AA8, and preserve its original early return. */
+/* Original 273C38 checks a six-unit rearward segment in the actor's world matrix. */
+static gh_actor_motion_status triangle_rear_clear_00273c38(gh_enemy202_move *s,
+    const uint8_t *p,int *clear)
+{
+    const uint32_t dependency=word(p+0x564);
+    *clear=0;
+    if(dependency>=0x220&&dependency<=0x222)return GH_ACTOR_MOTION_OK;
+    float matrix[16];
+    memcpy(matrix,p+0x80,sizeof matrix);
+    const float local_from[3]={0,0.5f,0},local_to[3]={0,0.5f,-6};
+    gh_scene_ray_request ray={.segmented=1};
+    uint32_t pc=0;
+    int hit;
+    if(gh_scene_at_apply_world_001508d8(matrix,local_from,ray.from)||
+       gh_scene_at_apply_world_001508d8(matrix,local_to,ray.to))
+        return stop(s,0x30a2b0,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(!s->enemy->b.actors||gh_scene_ray_query_00131e10(s->enemy->b.actors,&ray,&hit,&pc))
+        return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
+    *clear=hit!=1;
+    return GH_ACTOR_MOTION_OK;
+}
+
+/* Original23DC1C,24CEC8 and24E438 all pass forced=1 to268068. */
+static gh_actor_motion_status forced_recovery_00268068(gh_enemy202_move *s,uint8_t *p,
+    gh_game_mt *random,int *chosen)
+{
+    const float distance=number(word(p+0x618)),face=number(word(p+0x760));
+    *chosen=0;
+    if(!isfinite(distance)||!isfinite(face))return stop(s,0x268068,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(!(word(p+0x16d0)&0x200000u)||!(word(p+0x16d4)&0x08000000u))
+        return GH_ACTOR_MOTION_OK;
+    uint32_t draw;
+    const unsigned heat=heat_category(s);
+    if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
+    unsigned selector=0,variant=0;
+    if(heat<5&&face>number(0x3fa78d36)){
+        if(gh_game_mt_next_0030f348(random,&draw))
+            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(draw&1u){
+            put(p+0x16d4,word(p+0x16d4)|1u);
+            selector=8;
+            variant=1;
+        }
+    }
+    if(!selector&&p[0x17b9]>=2&&p[0x17b9]<4&&distance<6.25f){
+        if(gh_game_mt_next_0030f348(random,&draw))
+            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if((draw&3u)==1){
+            int clear;
+            const gh_actor_motion_status status=triangle_rear_clear_00273c38(s,p,&clear);
+            if(status)return status;
+            if(clear){selector=10;variant=1;}
+        }
+    }
+    if(!selector&&distance<=4.0f&&!(word(p+0x16d4)&0x10380u)){
+        /* Actual268388 table starts at209:200..204 fall through to0.
+         * Preserve the original dependency arm, not a universal45. */
+        switch(word(p+0x564)){
+        case 0x209:case 0x20a:case 0x20b:case 0x20c:case 0x20d:case 0x218:
+        case 0x222:case 0x223:case 0x245:case 0x246:case 0x247:case 0x24f:
+        case 0x250:case 0x251:case 0x252:case 0x256:case 0x260:case 0x275:
+        case 0x276:case 0x278:case 0x279:case 0x27e:selector=0x45;break;
+        case 0x20e:return stop(s,0x268068,GH_ACTOR_MOTION_UNSUPPORTED);
+        default:break;
+        }
+    }
+    if(selector){
+        enemy_decision(p,0,selector,variant);
+        *chosen=1;
+    }
+    return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status r104_frontal_recovery_0024cec8(gh_enemy202_move *s,uint8_t *p)
+{
+    gh_game_init_state *init=s->enemy->b.entry.init;
+    const float distance=number(word(p+0x618)),cooldown=number(word(p+0x1740));
+    if(!isfinite(distance)||!isfinite(cooldown)||!isfinite(number(word(p+0x760))))
+        return stop(s,0x24cec8,GH_ACTOR_MOTION_UNSUPPORTED);
+    gh_game_mt random=init->random;
+    uint32_t draw;
+    if(gh_game_mt_next_0030f348(&random,&draw))
+        return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(!(draw&3u)&&distance<25.0f&&!init->heat[0x10]){
+        int chosen;
+        const gh_actor_motion_status status=forced_recovery_00268068(s,p,&random,&chosen);
+        if(status)return status;
+        if(chosen){
+            init->random=random;
+            s->state1_phase=17;
+            return GH_ACTOR_MOTION_OK;
+        }
+    }
+    if(gh_game_mt_next_0030f348(&random,&draw))
+        return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+    init->random=random;
+    s->state1_phase=(draw%12u==0&&distance<9.0f&&!init->heat[0x10]&&
+        p[0x17bb]&&cooldown<=0)?27:26;
+    return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status triangle_zero_wait(gh_enemy202_move *s,uint8_t *p)
+{
+    gh_game_init_state *init=s->runtime.entry->b.init;
+    if(s->state1_phase==23)return triangle_recovery_00274238(s,p);
+    if(s->state1_phase==20){
+        const float distance=number(word(p+0x618)),cooldown=number(word(p+0x1740));
+        if(!isfinite(distance)||!isfinite(cooldown))
+            return stop(s,0x24e340,GH_ACTOR_MOTION_UNSUPPORTED);
+        uint32_t draw;
+        if(p[0x17bb]&&cooldown<=0&&half(p+0x568)){
+            /* dep0250 takes the additional forced-choice draw at 24E3F8. */
+            if(s->enemy&&gh_enemy203_is_r104_entry(&s->enemy->entry.request,s->enemy->entry.b.work->room)&&
+               distance<25.0f&&!init->heat[0x10]){
+                gh_game_mt random=init->random;
+                if(gh_game_mt_next_0030f348(&random,&draw))
+                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+                if(draw&1u){
+                    int chosen;
+                    const gh_actor_motion_status status=forced_recovery_00268068(s,p,&random,&chosen);
+                    if(status)return status;
+                    if(chosen){
+                        init->random=random;
+                        s->state1_phase=17;
+                        return GH_ACTOR_MOTION_OK;
+                    }
+                }
+                init->random=random;
+            }
+            if(gh_game_mt_next_0030f348(&init->random,&draw))
+                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(draw%12==0&&distance<9&&!init->heat[0x10]){
+                s->state1_phase=23;
+                return triangle_recovery_00274238(s,p);
+            }
+        }
+        s->state1_phase=21;
+    }
+    if(s->state1_phase==21){
+        const float distance=number(word(p+0x618)),cooldown=number(word(p+0x1740));
+        uint32_t draw;
+        if(gh_game_mt_next_0030f348(&init->random,&draw))
+            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(draw%12==0&&distance<9&&!init->heat[0x10]&&p[0x17bb]&&cooldown<=0){
+            s->state1_phase=23;
+            return triangle_recovery_00274238(s,p);
+        }
+        if(p[0x17b9]){
+            if(gh_game_mt_next_0030f348(&init->random,&draw))
+                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            s->state1_phase=(draw&3u)?22:24;
+        }else s->state1_phase=22;
+    }
+    if(s->state1_phase==24){
+        int clear;
+        gh_actor_motion_status status=triangle_rear_clear_00273c38(s,p,&clear);
+        if(status)return status;
+        if(clear){
+            enemy_decision(p,0,10,1);
+            s->state1_phase=17;
+            return GH_ACTOR_MOTION_OK;
+        }
+        s->state1_phase=22;
+    }
+    int chosen;
+    gh_actor_motion_status status=s->enemy?attack_choice_00262aa8(s,p,&chosen):
+        devil_near_choice_00262aa8(s,p,0,&chosen);
+    if(status)return status;
+    s->state1_phase=chosen?17:14;
+    return GH_ACTOR_MOTION_OK;
+}
+
+/* Ordinary4B/SEQ100 and a positive-stun ADC both let player Give7 select
+ * 0101. That selector shares24DA80/43E0D8 with Triangle. Authenticate the
+ * committed Take and distinct issued receipts, not the player's next AI. */
+static int registered_md2_square_front(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
+    !registered_md2_stun_context_owner(s)||invalid_registered_motion_witness(s)||
+    s->runtime.motion->b.borrowed_resource_snapshot_known||
+    !positive_hp(p)||half(p+0x2f4)!=0x0101||p[0x2f6]||p[0x2f7]||p[0x17c3])return 0;
+ const int amplified=(half(p+0x3ac)&0x100u)&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0xc5c);
+ const int stunned=!(half(p+0x3ac)&0x100u)&&isfinite(number(word(p+0x17cc)))&&
+    number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
+    completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0xadc);
+ /* A fresh ordinary combo can re-enter0101 while the preceding front
+  * clip9D0/9D8 is still bound; it does not recreate the stun ADC call. */
+ const int repeated=!half(p+0x3ac)&&completed_registered_motion_call(s,0,2,0)&&
+    (bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8));
+ if(!amplified&&!stunned&&!repeated)return 0;
+ const gh_hitarea_object *body=&s->runtime.hitareas->units[0];const gh_title_player_view *source=NULL;
+ gh_title_player_view *owner=NULL;const gh_title_player_view *player=s->player;
+ if(!s->runtime.hitareas->created[0]||!body->bytes||body->size<0x64||body->fallback||body->group!=2||
+    body->state!=s->runtime.entry->b.init||body->state->heat[0x10]||
+    gh_hitarea_object_actor(body,&owner)||owner!=&s->runtime.entry->object.view||
+    gh_hitarea_object_last_hit_actor(body,&source)||source!=player||!player||!player->bytes||player->size<0x15f8||
+    player->original_vtable214!=0x41d220||word(player->bytes+0x214)!=0x41d220||half(player->bytes+0x2fe)!=0x100||
+    word(player->bytes+0x5fc)||word(body->bytes+0x40)||word(body->bytes+0x60)!=3||half(body->bytes+0x46)!=7)return 0;
+ const uint32_t power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
+ return (((power==3||power==4)&&program==100)||(power==6&&program==10))&&
+    word(p+0x17b4)==power*(amplified?2u:1u)&&
+    word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4);
+}
+
+/* The registered EM0A front leaf at43E0D8 uses the existing9D0/9D8
+ * rows. Admit a new contact only after the original source-angle test; later
+ * frames retain authority through the actually bound model/resource/row. */
+static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_motion *motion=s->runtime.motion;
+    if(!s->enemy||entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion||
+       !gh_enemy_entry_model_is_registered(&entry->initialize.model.model)||
+       entry->object.view.bytes!=p||entry->request.object_kind!=0x202||
+       entry->request.dependency_kind!=0x20a||word(p+0x564)!=0x20a||
+       half(p+0x2f4)!=0x0101||p[0x2f6]>1||p[0x2f7]||p[0x17c3]||
+       word(p+0x6ec)||s->enemy->timers.held||s->enemy->timers.room_weapon_handle||
+       s->enemy->timers.room_weapon_stage)return 0;
+    const gh_object_view *resource=&entry->resource;
+    if(resource->kind!=0x202||!resource->bytes||!resource->file_extent_known||
+       resource->file_extent<0x9e0||resource->file_extent>resource->size||
+       motion->b.model!=&entry->initialize.model.model||motion->b.work!=entry->b.work||
+       motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent)return 0;
+    const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e0d8,4);
+    if(!leaf||word(leaf)!=0x24dd3c)return 0;
+    if(!p[0x2f6]){
+        const gh_title_player_view *source=NULL;
+        if((!gh_enemy_em0a_triangle_take(s->enemy,p)&&!registered_md2_square_front(s,p))||
+           gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)||source!=s->player)return 0;
+        float own[3],from[3],angle;uint32_t pc=0;
+        return position(&entry->object.view,own)&&position(source,from)&&
+           !gh_player_target_angle_002da038(s->elf,s->elf_bytes,own,from,
+              number(word(p+0x104)),number(0x40490fdb),&angle,&pc)&&
+           isfinite(angle)&&ordered_abs(angle)<=2.3561945f;
+    }
+    if(!motion->bound||!motion->complete||!motion->sequence_valid||
+       motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent)return 0;
+    return (motion->motion.offset==word(resource->bytes+0x9d0)&&motion->sequence_offset==word(resource->bytes+0x9d4))||
+           (motion->motion.offset==word(resource->bytes+0x9d8)&&motion->sequence_offset==word(resource->bytes+0x9dc));
+}
+
+/* 24DA80 still owns this call after270C78 selects010F. Authenticate the
+ * completed own-MD2 front invocation rather than that mutable selector. */
+static int registered_md2_front_stun_motion(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!s->enemy||s->pending_ai_pc!=0x24da80||s->state1_phase<11||p[0x2f7]||p[0x17c3]||
+       s->runtime.entry!=&s->enemy->entry||s->runtime.entry->object.view.bytes!=p||
+       s->runtime.motion!=&s->enemy->motion.motion)return 0;
+    const gh_actor_motion *motion=s->runtime.motion;
+    const gh_actor_motion_bindings *b=&motion->b;
+    const gh_actor_motion_invocation *call=&motion->original_call;
+    if(b->model!=&s->runtime.entry->initialize.model.model||b->model->motion_owner!=motion||
+       b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+       b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
+       !gh_actor_motion_registered_em0a_resource(b)||!motion->complete||
+       motion->motion.size!=b->resource_bytes||!call->complete||!call->release_previous||
+       call->model!=b->model||call->work!=b->work||call->resource!=b->resource||
+       call->resource_bytes!=b->resource_bytes||call->motion_offset!=motion->motion.offset||
+       call->candidate_offset!=motion->sequence_offset||call->start_frame_bits||motion->start_frame_bits||
+       call->blend_frames!=2||motion->blend_frames!=2||call->flags||motion->flags)return 0;
+    return bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8);
+}
+
+/* Matched2580B8's20A leaves use ADC/AE0 and828/82C. Authenticate the
+ * same issued own-MD2, independently of placement and room. */
+static int registered_md2_stun_resource(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->enemy&&s->runtime.entry==&s->enemy->entry&&
+        s->runtime.motion==&s->enemy->motion.motion&&s->runtime.entry->object.view.bytes==p&&
+        registered_md2_stun_context_owner(s)&&positive_hp(p)&&!p[0x17c3]&&
+        !word(p+0x6ec)&&!s->enemy->timers.held&&!s->enemy->timers.room_weapon_handle&&
+        !s->enemy->timers.room_weapon_stage;
+}
+
+static int r102_gate_rear_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    if(!s->enemy||entry!=&s->enemy->entry||!entry->b.work||
+       !r102_gate_em0a(entry->b.work,p)||half(p+0x2f4)!=0x0101||p[0x2f7])return 0;
+    const gh_actor_motion *motion=s->runtime.motion;
+    if(motion!=&s->enemy->motion.motion||motion->b.model!=&entry->initialize.model.model||
+       !gh_enemy_entry_model_is_registered(motion->b.model))return 0;
+    if(!p[0x2f6]||p[0x2f6]==2){
+        const gh_title_player_view *source=NULL;
+        return !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&
+            gh_enemy_r102_om338_take(s->enemy,source);
+    }
+    /* The four-frame Give can expire before the rear clip finishes. */
+    const gh_object_view *resource=&entry->resource;
+    return p[0x2f6]==3&&resource->bytes&&resource->file_extent_known&&
+        resource->file_extent>=0x9f8&&resource->file_extent<=resource->size&&
+        motion->b.resource==resource->bytes&&motion->b.resource_bytes==resource->file_extent&&
+        motion->bound&&motion->complete&&motion->sequence_valid&&
+        motion->motion.bytes==resource->bytes&&motion->motion.offset==word(resource->bytes+0x9f0)&&
+        motion->sequence_offset==word(resource->bytes+0x9f4);
+}
+
+/* The 24D0F0 Square and 24DA80 Triangle rear reactions use distinct clips
+ * and wait draws, followed by the same stun, attack-choice and root steps. */
+static gh_actor_motion_status advance_short_rear_reaction(gh_enemy202_move *s,uint8_t *p,int gate_rear)
+{
+    enum { PREPARE=30, BIND, VOICE, RECOVERY_CUE, DELAY, STEP_EFFECT, SAMPLE,
+        CHOOSE, RESISTANCE, WAIT, ATTACK, ROTATE, TRANSLATE, RECOVERY_DECIDE, OPEN_VOICE, OPEN_OFFSET };
+    gh_enemy_actor *enemy=s->enemy;
+    gh_actor_motion *motion=&enemy->motion.motion;
+    gh_game_init_state *init=enemy->entry.b.init;
+    gh_title_player_view *actor=&enemy->entry.object.view;
+    uint32_t pc=0;
+    const int triangle=s->pending_ai_pc==0x24da80;
+    const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room);
+    const size_t row_offset=(r104||gate_rear)?0x9f0u:triangle?0x1268u:0x540u;
+    if(s->state1_phase==PREPARE){
+        const gh_object_view *resource=&enemy->entry.resource;
+        const uint32_t dependency=word(p+0x564);
+        const uint32_t selection=triangle?0x43e2f0+(dependency-0x200)*4u:r104?0x43dec0:0x43dd80+(dependency-0x200)*4u;
+        /* The 0202 Square leaf 24D14C loads the same 540/544 pair as 24D12C. */
+        const uint32_t entry=gate_rear?0x24e75c:triangle?(r104?0x24e76c:0x24e938):
+            r104?0x24d16c:(dependency==0x202||dependency==0x203)?0x24d14c:0x24d12c;
+        const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,selection,4);
+        if(!leaf||word(leaf)!=entry||word(p+0x6ec)||
+            !resource->bytes||!resource->file_extent_known||resource->file_extent<row_offset+8||
+            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
+            return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!triangle&&!r104){
+            uint32_t draw;
+            if(gh_game_mt_next_0030f348(&init->random,&draw))
+                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            put(p+0x608,(draw&3u)?0x41200000u:0);
+        }
+        s->state1_phase=r104?OPEN_VOICE:BIND;
+    }
+    if(s->state1_phase==OPEN_VOICE){
+        if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_motion_sound_request request={.model=motion->b.model,.actor=actor,
+            .bank=1,.program=(int16_t)(half(p+0x424)+0x23u)};
+        uint32_t handle;
+        const gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
+        if(status)return stop(s,pc?pc:0x2cba48,status);
+        s->state1_phase=triangle?BIND:OPEN_OFFSET;
+    }
+    if(s->state1_phase==OPEN_OFFSET){
+        uint32_t draw;
+        if(gh_game_mt_next_0030f348(&init->random,&draw))
+            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+        put(p+0x608,(draw&3u)?0x41200000u:0);
+        s->state1_phase=BIND;
+    }
+    if(s->state1_phase==BIND){
+        const uint8_t *row=enemy->entry.resource.bytes+row_offset;
+        gh_actor_motion_call *call=&s->substate67_motion;
+        if(!call->active){
+            /* Both 24D3FC and 24E980 pass t1=0 to release the previous SEQ. */
+            const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
+                call,motion,&motion->b,word(row),word(row+4),triangle?0:word(p+0x608),2,
+                p[0x17c3]?0x42:0x40,1);
+            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        }
+        const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
+        if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        s->state1_phase=VOICE;
+    }
+    if(s->state1_phase==VOICE){
+        if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_motion_sound_request request={.model=motion->b.model,.actor=actor,
+            .bank=1,.program=(int16_t)half(p+0x424)};
+        uint32_t handle;
+        const gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
+        if(status)return stop(s,pc?pc:0x2cba48,status);
+        s->state1_phase=DELAY;
+        if((int32_t)word(p+0x5b4)>=200){
+            put(p+0x5b4,0);
+            put(p+0x17cc,0x43160000u);
+            s->state1_phase=RECOVERY_CUE;
+        }
+    }
+    if(s->state1_phase==RECOVERY_CUE){
+        const gh_motion_sound_request request={.model=motion->b.model,.actor=actor,
+            .bank=0,.program=0x8c};
+        uint32_t handle;
+        const gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
+        if(status)return stop(s,pc?pc:0x2cba48,status);
+        p[0x621]=0;
+        s->state1_phase=DELAY;
+    }
+    if(s->state1_phase==DELAY){
+        const unsigned heat=heat_category(s);
+        if(heat<1||heat>5)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
+        gh_game_mt next=init->random;
+        uint32_t delay,jitter;
+        if(gh_game_mt_next_0030f348(&next,&delay))
+            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+        unsigned wait=delay%45u+60u-15u*(heat>4?3:heat-1);
+        if(triangle&&heat<=2){
+            uint32_t short_wait;
+            if(gh_game_mt_next_0030f348(&next,&short_wait))
+                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(short_wait%(heat==1?8u:6u)==0)wait=15;
+        }
+        if(gh_game_mt_next_0030f348(&next,&jitter))
+            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+        const float yaw=number(word(p+0x104));
+        fenv_t env;
+        if(!isfinite(yaw)||!set_round(&env,FE_TOWARDZERO))
+            return stop(s,0x24d4fc,GH_ACTOR_MOTION_UNSUPPORTED);
+        float turned=add(yaw,mul(number(gh_frame_jitter_bits_0031d020_word(jitter)),number(0x3f060a92)));
+        if(fesetenv(&env)||gh_id_angle_reference_001f7d48(turned,&turned))
+            return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
+        init->random=next;
+        put(p+0x104,bits(turned));
+        put(p+0x5f4,wait);
+        put(p+0x600,0x41200000u);
+        put(p+0x604,0x40000000u);
+        p[0x2f6]=3;
+        s->state1_phase=triangle?SAMPLE:STEP_EFFECT;
+    }
+    const float rate=number(word(p+0x5a8));
+    if(!isfinite(rate))return stop(s,0x24d550,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(s->state1_phase==STEP_EFFECT){
+        const float active=number(word(p+0x608));
+        if(!isfinite(active))return stop(s,0x24d550,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(active>0){
+            fenv_t env;
+            if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x24d55c,GH_ACTOR_MOTION_CALLEE);
+            const float remaining=sub(active,rate);
+            if(fesetenv(&env))return stop(s,0x24d55c,GH_ACTOR_MOTION_CALLEE);
+            put(p+0x16d0,word(p+0x16d0)|0x00800000u);
+            put(p+0x608,bits(remaining));
+        }
+        s->state1_phase=SAMPLE;
+    }
+    if(s->state1_phase==SAMPLE){
+        int ended;
+        if(!enemy->b.canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,
+            *enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+        if(status)return stop(s,pc?pc:0x157c18,status);
+        if(ended&&number(word(p+0x17cc))>0){
+            enemy_decision(p,1,0x0f,0);
+            s->state1_phase=RESISTANCE;
+        }else s->state1_phase=ended?CHOOSE:RESISTANCE;
+        if(triangle&&s->state1_phase==RESISTANCE&&p[0x2f7])s->state1_phase=17;
+    }
+    if(s->state1_phase==CHOOSE){
+        const gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
+        if(status)return status;
+        s->state1_phase=RESISTANCE;
+    }
+    if(s->state1_phase==RESISTANCE){
+        if(!p[0x2f7]&&number(word(p+0x17cc))>0){
+            const float timer=number(word(p+0x600));
+            fenv_t env;
+            if(!isfinite(timer)||!set_round(&env,FE_TOWARDZERO))
+                return stop(s,0x24d604,GH_ACTOR_MOTION_UNSUPPORTED);
+            const float remaining=sub(timer,rate);
+            if(fesetenv(&env))return stop(s,0x24d604,GH_ACTOR_MOTION_CALLEE);
+            put(p+0x600,bits(remaining));
+            if(remaining<=0)enemy_decision(p,1,0x0f,0);
+        }
+        s->state1_phase=WAIT;
+    }
+    if(s->state1_phase==WAIT){
+        const unsigned wait=(half(p+0x3ac)&0x10)?0:word(p+0x5f4);
+        if(wait)put(p+0x5f4,wait-1);
+        else put(p+0x5f4,0);
+        s->state1_phase=ROTATE;
+        if(!wait&&!(number(word(p+0x17cc))>0)){
+            uint32_t draw;
+            if(gh_game_mt_next_0030f348(&init->random,&draw))
+                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(draw%12u==0&&number(word(p+0x618))<9&&!init->heat[0x10]&&p[0x17bb]&&
+                number(word(p+0x1740))<=0){
+                s->state1_phase=RECOVERY_DECIDE;
+            }else s->state1_phase=ATTACK;
+        }
+    }
+    if(s->state1_phase==RECOVERY_DECIDE)return triangle_recovery_00274238(s,p);
+    if(s->state1_phase==ATTACK){
+        int chosen;
+        const gh_actor_motion_status status=attack_choice_00262aa8(s,p,&chosen);
+        if(status)return status;
+        s->state1_phase=chosen?17:ROTATE;
+    }
+    if(s->state1_phase==ROTATE){
+        if(gh_player_root_rotation_0014f9f0(actor,enemy->b.entry.work,GH_STATIC_BINARY32_REFERENCE,&pc))
+            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->state1_phase=TRANSLATE;
+    }
+    if(s->state1_phase==TRANSLATE){
+        if(gh_player_root_translation_0014f928(actor,enemy->b.entry.work,GH_STATIC_BINARY32_REFERENCE,&pc))
+            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
+        const float timer=number(word(p+0x604));
+        if(timer>0&&!init->heat[0x10]){
+            fenv_t env;
+            if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x24d770,GH_ACTOR_MOTION_CALLEE);
+            const float remaining=sub(timer,rate);
+            if(fesetenv(&env))return stop(s,0x24d770,GH_ACTOR_MOTION_CALLEE);
+            put(p+0x604,bits(remaining));
+        }
+        s->state1_phase=17;
+    }
+    return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s,uint8_t *p)
+{
+    const gh_enemy_move_actor *runtime=&s->runtime;
+    const gh_enemy_entry *owner=runtime->entry;
+    gh_game_init_state *init=owner->b.init;
+    gh_actor_motion *motion=runtime->motion;
+    uint32_t pc=0;
+    const int devil=!s->enemy&&owner->b.work->room==0x100&&
+        owner->request.object_kind==0x220&&owner->request.dependency_kind==0x220&&
+        owner->request.entry_number==0xff&&word(p+0x214)==0x4479c8&&
+        half(p+0x2fe)==0x220&&word(p+0x564)==0x220&&half(p+0x640)==0xff&&
+        !p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&!p[0x2f7]&&
+        half(p+0x2f4)==0x0101&&(p[0x2f6]==2||p[0x2f6]==3);
+    if(!s->enemy&&!devil)return stop(s,0x24e95c,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(s->state1_phase==30){
+        if(devil){
+            /* The original dependency0220 rear table selects 24E918/row540. */
+            const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e370,4);
+            if(!leaf||word(leaf)!=0x24e918)return stop(s,0x24e918,GH_ACTOR_MOTION_UNSUPPORTED);
+        }
+        gh_actor_motion_call *call=&s->substate67_motion;
+        if(!call->active){
+            /* EM03 uses the live EM02 motion directory after the TXE exchange. */
+            const gh_object_view *resource=&owner->resource;
+            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<0x548||
+               resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
+                return stop(s,0x24e95c,GH_ACTOR_MOTION_BOUNDS);
+            const uint8_t *row=resource->bytes+0x540;
+            const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
+                /* 24E974 raw t1=0; the C flag has the inverse meaning. */
+                motion,&motion->b,word(row),word(row+4),0,2,0x40u|(p[0x17c3]?2u:0u),1);
+            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        }
+        const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
+        if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        s->state1_phase=31;
+    }
+    if(s->state1_phase==31){
+        if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_motion_sound_request request={.model=motion->b.model,.actor=&owner->object.view,
+            .bank=1,.program=(int16_t)half(p+0x424)};
+        uint32_t handle;
+        const gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
+        if(status)return stop(s,pc?pc:0x2cba48,status);
+        s->state1_phase=32;
+    }
+    if(s->state1_phase==32){
+        if((int32_t)word(p+0x5b4)>199)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
+        const unsigned rank=heat_category(s);
+        if(!rank)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
+        uint32_t delay,short_wait,yaw_draw;
+        gh_game_mt next=init->random;
+        if(gh_game_mt_next_0030f348(&next,&delay)||gh_game_mt_next_0030f348(&next,&short_wait)||
+           gh_game_mt_next_0030f348(&next,&yaw_draw))
+            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+        const unsigned divisor=rank==1?8u:rank==2?6u:4u;
+        const unsigned wait=short_wait%divisor?delay%45u+60u-15u*(rank>4?3u:rank-1u):15u;
+        fenv_t env;
+        const float yaw=number(word(p+0x104));
+        if(!isfinite(yaw)||!set_round(&env,FE_TOWARDZERO))
+            return stop(s,0x24eb08,GH_ACTOR_MOTION_UNSUPPORTED);
+        const float jitter=number(gh_frame_jitter_bits_0031d020_word(yaw_draw));
+        float turned=add(yaw,mul(jitter,0.5235988f));
+        if(fesetenv(&env)||gh_id_angle_reference_001f7d48(turned,&turned))
+            return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
+        init->random=next;
+        put(p+0x5f4,wait);
+        put(p+0x604,0x40000000);
+        put(p+0x600,0x41200000);
+        put(p+0x104,bits(turned));
+        p[0x2f6]=3;
+        s->state1_phase=33;
+    }
+    if(s->state1_phase==33){
+        if(!runtime->bindings->canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
+        int ended;
+        const gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,
+            *runtime->bindings->canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+        if(status)return stop(s,pc?pc:0x157c18,status);
+        s->state1_phase=ended?34:35;
+    }
+    if(s->state1_phase==34){
+        if(number(word(p+0x17cc))>0)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):choose_after_substate_002705d8(s,p);
+        if(status)return status;
+        s->state1_phase=35;
+    }
+    if(s->state1_phase==35){
+        if(p[0x2f7]){s->state1_phase=17;return GH_ACTOR_MOTION_OK;}
+        const float resistance=number(word(p+0x17cc));
+        if(!isfinite(resistance)||resistance>0)return stop(s,0x24ebd0,GH_ACTOR_MOTION_UNSUPPORTED);
+        const uint32_t wait=(half(p+0x3ac)&0x10u)?0:word(p+0x5f4);
+        if(wait){
+            put(p+0x5f4,wait-1);
+            s->state1_phase=38;
+        }else{
+            const float distance=number(word(p+0x618)),cooldown=number(word(p+0x1740));
+            uint32_t draw;
+            if(!isfinite(distance)||!isfinite(cooldown))return stop(s,0x24ec60,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(gh_game_mt_next_0030f348(&init->random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            put(p+0x5f4,0);
+            s->state1_phase=draw%12u==0&&distance<9&&!init->heat[0x10]&&p[0x17bb]&&cooldown<=0?36:37;
+        }
+    }
+    if(s->state1_phase==36){
+        if(devil)return stop(s,0x274238,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_actor_motion_status status=triangle_recovery_00274238(s,p);
+        if(status)return status;
+        s->state1_phase=17;
+        return GH_ACTOR_MOTION_OK;
+    }
+    if(s->state1_phase==37){
+        int chosen;
+        const gh_actor_motion_status status=devil?devil_near_choice_00262aa8(s,p,0,&chosen):
+            attack_choice_00262aa8(s,p,&chosen);
+        if(status)return status;
+        s->state1_phase=chosen?17:38;
+    }
+    if(s->state1_phase==38){
+        if(gh_player_root_rotation_0014f9f0(&owner->object.view,owner->b.work,
+            GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->state1_phase=39;
+    }
+    if(s->state1_phase==39){
+        if(gh_player_root_translation_0014f928(&owner->object.view,owner->b.work,
+            GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->state1_phase=40;
+    }
+    if(s->state1_phase==40){
+        const float timer=number(word(p+0x604)),rate=number(word(p+0x5a8));
+        if(!isfinite(timer)||!isfinite(rate))return stop(s,0x24ed38,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(timer>0&&!init->heat[0x10]){
+            fenv_t env;
+            if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x24ed38,GH_ACTOR_MOTION_CALLEE);
+            const float remaining=sub(timer,rate);
+            if(fesetenv(&env)||!isfinite(remaining))return stop(s,0x24ed38,GH_ACTOR_MOTION_UNSUPPORTED);
+            put(p+0x604,bits(remaining));
+        }
+        s->state1_phase=17;
+    }
+    return GH_ACTOR_MOTION_OK;
+}
+
+static int registered_released_triangle_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->enemy&&registered_released_formation_owner(s,p)&&positive_hp(p)&&
+        p[0x2f4]==1&&p[0x2f5]==1&&p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==12;
+}
+
+/* Registered EM00/EM03 retain the same original hurt lifecycle. Their
+ * dependency selects the actual resource rows below, independently of room.
+ * Retained power survives the per-frame Take ledger clear. */
+static int registered_default_square_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!s->enemy||!s->runtime.entry||!s->runtime.motion)return 0;
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_model *model=&entry->initialize.model.model;
+    const uint32_t power=word(p+0x17b4),dependency=entry->request.dependency_kind;
+    return gh_enemy_entry_model_is_default_counter(model)&&s->runtime.motion->b.model==model&&
+        model->root.bytes==p&&(dependency==0x200||dependency==0x203)&&
+        !entry->request.dependency_flags&&!word(p+0x6ec)&&p[0x17b9]==(dependency==0x200?1:0)&&p[0x17ba]==1&&
+        p[0x17bb]==1&&p[0x17bc]==1&&p[0x17bd]==1&&positive_hp(p)&&
+        half(p+0x2f4)==1&&p[0x2f6]<=3&&!p[0x2f7]&&(power==3||power==4||power==6);
+}
+
+/* Registered default owners share 24DA80's frontal 01/01 entry. */
+static int registered_default_reaction_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!s->enemy||!s->runtime.entry||!registered_motion(&s->runtime))return 0;
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_model *model=&entry->initialize.model.model;
+    const unsigned dep=entry->request.dependency_kind;
+    return gh_enemy_entry_model_is_default_counter(model)&&model->root.bytes==p&&
+        (dep==0x200||dep==0x203)&&!entry->request.dependency_flags&&
+        !word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x6ec)&&
+        p[0x17b9]==(dep==0x200?1:0)&&p[0x17ba]==1&&p[0x17bb]==1&&
+        p[0x17bc]==1&&p[0x17bd]==1;
+}
+
+static int registered_default_standing_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return registered_default_reaction_owner(s,p)&&positive_hp(p)&&half(p+0x2f4)==0x0101;
+}
+
+static int room_pickup_pending(const gh_enemy_timers *t)
+{
+ return t&&(t->room_weapon_factory||t->room_weapon_handle||t->room_weapon_stage||t->room_weapon_drop_stage);
+}
+
+static int registered_default_zero_hp_fall(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return registered_default_reaction_owner(s,p)&&!room_pickup_pending(&s->enemy->timers)&&
+    !half(p+0x54a)&&half(p+0x2f4)==0x0701&&
+    p[0x2f6]<=1&&!p[0x2f7]&&!p[0x17c3];
+}
+
+/* Original 253DE8's live MD0 landing. The first invocation still owns the
+ * attack clip and Take. Later invocations own 5E0 and may have dropped
+ * the pickup. Never infer an empty hand from the guest pointer alone. */
+static int registered_room363_fall(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const uint32_t power=word(p+0x17b4),prior=word(p+0x17ac);
+ if(!s->enemy||half(p+0x2f4)!=0x0701||p[0x2f6]>1||p[0x2f7]||p[0x17c3]||
+    !prior||prior>0x7fffu||(power!=24&&power!=12)||half(p+0x54a)!=(prior>power?prior-power:0)||
+    s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
+    word(p+0x564)!=0x200||!s->runtime.entry->b.work||s->runtime.entry->b.work->room!=0x102||
+    !registered_default_reaction_owner(s,p)||invalid_registered_motion_witness(s)||
+    !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model))return 0;
+ const gh_enemy_timers *t=&s->enemy->timers;
+ if(t->held||t->room_weapon_drop_stage)return 0;
+ if(!p[0x2f6]){
+    const gh_title_player_view *source=NULL;
+    return (power==24||(half(p+0x3ac)&8u))&&gh_enemy_room363_triangle_take(s->enemy,p)&&
+       !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
+ }
+ return ((!t->room_weapon_factory&&!t->room_weapon_handle&&!t->room_weapon_stage)||
+         gh_enemy_room363_attached(s->enemy))&&
+        bound_recovery_row(s,0x5e0)&&completed_registered_motion_call(s,0,5,0);
+}
+
+static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->enemy||!positive_hp(p)||half(p+0x2f4)!=0x0101||p[0x2f6]>1||p[0x2f7]||
+    word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+12u||
+    !registered_unarmed16_owner(s,p)||s->runtime.motion!=&s->enemy->motion.motion)return 0;
+ if(!p[0x2f6]){
+    const gh_title_player_view *source=NULL;
+    return gh_enemy_em27_triangle_take(s->enemy,p)&&
+        !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
+ }
+ return completed_registered_motion_call(s,0,2,0)&&(bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8));
+}
+
+static int registered_default_standing_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return (registered_default_standing_owner(s,p)&&p[0x2f6]<=1&&!p[0x2f7])||registered_em27_front_kick(s,p);
+}
+
+static int registered_default_triangle_rear(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const int em27_entry=positive_hp(p)&&half(p+0x2f4)==0x0101&&
+    p[0x2f6]>=2&&p[0x2f6]<=3&&registered_unarmed16_owner(s,p);
+ const int em27_continuation=(s->state1_phase==17||
+    (s->state1_phase>=30&&s->state1_phase<=40))&&registered_em27_triangle_rear_call(s,p);
+ return ((registered_default_standing_owner(s,p)||em27_entry)&&p[0x2f6]<=3&&!p[0x2f7])||
+    em27_continuation;
+}
+
+static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *s,uint8_t *p)
+{
+    const gh_enemy_move_actor *runtime=&s->runtime;
+    const gh_enemy_entry *owner=runtime->entry;
+    const gh_boot_work *work=owner->b.work;
+    gh_game_init_state *init=owner->b.init;
+    gh_actor_motion *motion=runtime->motion;
+    const gh_hitarea_object *body=&runtime->hitareas->units[0];
+    uint32_t pc=0;
+    const int triangle=s->pending_ai_pc==0x24da80;
+    const uint32_t entry=triangle?0x24da80:0x24c3c8;
+    const unsigned stamp=half(p+0x640),dependency=word(p+0x564);
+    const int devil=!s->enemy&&dependency==0x220&&stamp==0xff;
+    const int arena_boss=r103_arena_boss(owner);
+    const int boss_square=arena_boss&&!triangle;
+    const int boss_triangle=arena_boss&&triangle;
+    const int r104=gh_enemy203_is_r104_entry(&owner->request,work->room);
+    const int em0a_square=!triangle&&dependency==0x20a;
+    const int registered_em0a_square=em0a_square&&s->enemy&&owner==&s->enemy->entry&&
+        motion==&s->enemy->motion.motion&&motion->b.model==&owner->initialize.model.model&&
+        owner->object.view.bytes==p&&gh_actor_motion_registered_em0a_resource(&motion->b);
+    const int r102_em02_short=triangle&&registered_r102_area11_stun_owner(s,p)&&
+        positive_hp(p)&&half(p+0x2f4)==0x0101&&p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3;
+    const int r102_em03_short=triangle&&registered_r102_em03_context_owner(s,p)&&
+        positive_hp(p)&&half(p+0x2f4)==0x0101&&p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3;
+    const int opening_triangle=(triangle&&devil&&s->wait_resource.owner)||
+        r102_em02_short||r102_em03_short||registered_released_triangle_reaction(s,p)||(work->room==0x100&&
+        ((stamp==19&&dependency==0x203)||((stamp==8||stamp==20)&&dependency==0x200)||
+         r100_at2_formation(work,p)||r100_at2_enemy(work,p)||r100_at3_enemy(work,p)||
+         r100_west_em03_patrol(work,p)||r100_west_em00_patrol(work,p)||devil));
+    const int arena_em0a=r103_arena_em0a(owner);
+    const int gate_em0a_reaction=triangle&&r102_gate_em0a(work,p);
+    const int gate_rear=gate_em0a_reaction&&r102_gate_rear_reaction(s,p);
+    const int em0a_reaction=gate_em0a_reaction||(triangle&&arena_em0a)||
+        (triangle&&registered_em0a_front_reaction(s,p));
+    const int side_heat_finish=triangle&&(s->enemy&&r101_arena_airborne(s->enemy))&&
+        ((dependency==0x200&&stamp==0x18)||(dependency==0x203&&stamp==0x28))&&
+        word(p+0x17b4)==5&&!init->heat[0x10];
+    const int side_heat_start=triangle&&r101_arena_em27(work,p)&&
+        word(p+0x17b4)==5&&init->heat[0x10];
+    const int r200_em1a=triangle&&work->room==0x200&&dependency==0x21a&&!stamp&&
+        !p[0x1650]&&word(p+0x17b4)==12;
+    const int r200=r200_em1a||(triangle&&work->room==0x200&&dependency==0x202&&stamp==1&&
+        !p[0x1650]&&(word(p+0x17b4)==24||word(p+0x17b4)==12));
+    const int card_amplified_recovery=triangle&&word(p+0x2f4)==0x00010101u&&
+        word(p+0x17b4)==6&&registered_motion(runtime)&&
+        gh_effect_registered_r101_em27_short_owner(&owner->initialize.model.model,&owner->object.view);
+    const int triangle_wait=(triangle&&(registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)))||card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
+        (triangle&&(opening_triangle||r104||r103_arena_jumper(owner)));
+    const int gate_guard=(dependency==0x200&&stamp==0x10&&
+        work->room==0x102&&!p[0x1650])||gate_em0a_reaction;
+    const int r101_card_rear=!triangle&&positive_hp(p)&&!p[0x2f5]&&
+        p[0x2f6]<=3&&!p[0x2f7]&&!word(p+0x6ec)&&word(p+0x17b4)==3&&
+        registered_motion(runtime)&&gh_effect_registered_r101_em27_short_owner(
+            &owner->initialize.model.model,&owner->object.view);
+    const int r102_square_rear=!triangle&&(registered_default_square_reaction(s,p)||r102_em00_stamp3(work,p)||
+        (registered_motion(runtime)&&(r102_em00_stamp11(work,p)||
+        (s->enemy&&r102_area11_em02(work,p)&&owner->request.object_kind==0x202&&
+         owner->request.dependency_kind==0x202&&owner->request.entry_number==0x17&&
+         !owner->request.appearance&&owner->resource.kind==0x202))));
+    const int side_em00=s->enemy&&r101_arena_airborne(s->enemy)&&dependency==0x200&&stamp==0x16;
+    /* Actual 24CD7C/88 uses the actor's shared 600/5A8 timer. Admit only
+     * the already authenticated R102 EM03 frontal Square owner here. */
+    const int r102_em03_stun=r102_em02_short||(!triangle&&registered_r102_area11_stun_owner(s,p)&&
+        positive_hp(p)&&half(p+0x2f4)==1&&p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||
+        r102_em03_short||(!triangle&&r102_em03_stamp8(work,p)&&
+        registered_motion(runtime)&&registered_default_square_reaction(s,p));
+    const int side_em27_stun=r101_arena_em27(work,p)&&!p[0x2f7]&&
+        (word(p+0x17b4)==3||(!triangle&&word(p+0x17b4)==6));
+    if(triangle&&s->state1_phase==19)
+        return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
+    /* Case0 chooses rear only after the original heading test writes step2.
+     * Publish the caller's capability before that test, without changing
+     * frontal wait eligibility or choosing a row from the current trace. */
+    const int em27_rear_probe=triangle&&s->state1_phase==6&&!p[0x2f6]&&
+        positive_hp(p)&&half(p+0x2f4)==0x0101&&registered_unarmed16_owner(s,p);
+    const int rear=triangle&&(registered_default_triangle_rear(s,p)||em27_rear_probe||
+        (dependency==0x203&&r100_at2_enemy(work,p)));
+    if(triangle&&s->state1_phase>=30&&s->state1_phase<=40&&
+       registered_em27_resource_owner(s,p)&&!rear)
+        return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int devil_rear=devil&&triangle&&work->room==0x100&&half(p+0x2fe)==0x220&&
+        word(p+0x214)==0x4479c8&&!p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&!p[0x2f7];
+    if(s->state1_phase==6){
+        if((boss_triangle||r104||gate_rear||r101_card_rear)&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
+            s->state1_phase=p[0x2f6]==2?30:triangle?36:35;
+        else if(r102_square_rear&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
+            s->state1_phase=p[0x2f6]==2?30:35;
+        else if(p[0x2f6]==1)s->state1_phase=11;
+        else if((rear||devil_rear)&&p[0x2f6]==2)s->state1_phase=30;
+        else if((rear||devil_rear)&&p[0x2f6]==3)s->state1_phase=33;
+        else if(p[0x2f6]!=0||p[0x2f7]||word(p+0x6ec))
+            return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
+        else{
+            const gh_title_player_view *source=NULL;
+            if(gh_hitarea_object_last_hit_actor(body,&source))
+                return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(source){
+                float actor[3],target[3],angle;
+                if(!position(&owner->object.view,actor)||!position(source,target)||
+                    gh_player_target_angle_002da038(s->elf,s->elf_bytes,actor,target,
+                        number(word(p+0x104)),number(0x40490fdb),&angle,&pc))
+                    return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
+                if(ordered_abs(angle)>2.3561945f){
+                    p[0x2f6]=2;
+                    if(!rear&&!devil_rear&&!r102_square_rear&&!boss_triangle&&!r104&&!gate_rear&&!r101_card_rear){
+                        s->state1_phase=19;
+                        return stop(s,triangle?entry:0x24d0f0,GH_ACTOR_MOTION_UNSUPPORTED);
+                    }
+                    s->state1_phase=30;
+                    goto rear_reaction;
+                }
+            }
+        }
+        if(s->state1_phase==6){
+            const gh_object_view *resource=&owner->resource;
+            if(em0a_square&&!registered_em0a_square)return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
+            const size_t minimum=devil?0x1d10u:registered_em0a_square?0x9c8u:r104?(triangle?0x9e0u:0x9c8u):
+                (arena_boss||r200_em1a)?(triangle?0x1258u:0x1248u):
+                em0a_reaction?0x9e0u:triangle?0x794u:0x784u;
+            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<minimum||
+                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
+                return stop(s,entry,GH_ACTOR_MOTION_BOUNDS);
+            uint32_t random=0;
+            if((!devil||!triangle)&&gh_game_mt_next_0030f348(&init->random,&random))
+                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            /* 24CA20 draws once for the weaker 0220 hit. 24DFB4 selects
+             * the fixed stronger pair without consuming a selection draw. */
+            if(devil)s->reaction_resource_offset=triangle?0x1d08:(random&1u)?0x1cf8:0x1d00;
+            else if(registered_em0a_square||(r104&&!triangle)){
+                /* 43DB40[20A-200] -> 24C658 selects the same three rows as 250. */
+                s->reaction_resource_offset=0x9b0u+(random%3u)*8u;
+            }else if(r104||em0a_reaction){
+                /* dep0250 at 43E1F0 and EM0A at 43E0D8 select matching rows. */
+                s->reaction_resource_offset=(random&1u)?0x9d0:0x9d8;
+            }else if(boss_triangle||r200_em1a){
+                /* 24DA80 selects the two original EM14/EM15 short-hurt rows. */
+                s->reaction_resource_offset=(random&1u)?0x1248:0x1250;
+            }else if(triangle) {
+                const uint32_t offset=(dependency==0x200||dependency==0x227)?0x2e0u:0x784u;
+                s->reaction_resource_offset=offset+(random&1u)*8u;
+            }else if(boss_square)s->reaction_resource_offset=(random&1u)?0x1238:0x1240;
+            else if(dependency==0x200||r102_east_em27(work,p)||r101_scenery_enemy(work,p)||r101_arena_em27(work,p))
+                s->reaction_resource_offset=(random&1u)?0x2d0:0x2d8;
+            else s->reaction_resource_offset=(random&1u)?0x774:0x77c;
+            s->state1_phase=r104?29:7;
+        }
+    }
+rear_reaction:
+    if(s->state1_phase>=30){
+        const gh_actor_motion_status status=(rear||devil_rear)?advance_triangle_rear_0024e95c(s,p):
+            advance_short_rear_reaction(s,p,gate_rear);
+        if(status)return status;
+    }
+    if(s->state1_phase==29){
+        /* 24DD9C selects the original second-bank hurt cue before the clip. */
+        if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_motion_sound_request request={.model=motion->b.model,.actor=&owner->object.view,
+            .bank=1,.program=(int16_t)(half(p+0x424)+0x23u)};
+        uint32_t handle;
+        const gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
+        if(status)return stop(s,pc?pc:0x2cba48,status);
+        s->state1_phase=7;
+    }
+    if(s->state1_phase==7){
+        gh_actor_motion_call *call=&s->substate67_motion;
+        if(!call->active){
+            const uint8_t *row=owner->resource.bytes+s->reaction_resource_offset;
+            gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
+                motion,&motion->b,word(row),word(row+4),0,2,p[0x17c3]?2:0,
+                /* 24C3C8's front24CB40 and24DA80's front24E020 both
+                 * pass rawt1=0 (C1), independent of the dependency leaf. */
+                triangle||s->pending_ai_pc==0x24c3c8||
+                (!r104&&!r200&&dependency!=0x227&&dependency!=0x20f&&!r103_arena_em00(owner)));
+            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        }
+        gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
+        if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        s->state1_phase=8;
+    }
+    if(s->state1_phase==8){
+        if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_motion_sound_request request={.model=motion->b.model,.actor=&owner->object.view,
+            .bank=1,.program=(int16_t)half(p+0x424)};
+        uint32_t handle;
+        gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
+        if(status)return stop(s,pc?pc:0x2cba48,status);
+        s->state1_phase=9;
+    }
+    if(s->state1_phase==9||s->state1_phase==10){
+        int triggered;
+        const gh_actor_motion_status status=gh_enemy_recovery_0026f120(&s->recovery,
+            &owner->object.view,motion->b.model,motion->b.sound,motion->b.sound_context,
+            &init->random,&triggered,&pc);
+        if(status)return stop(s,pc?pc:0x26f120,status);
+        s->state1_phase=9;
+    }
+    if(s->state1_phase==9){
+        const gh_title_player_view *source=NULL;
+        float target[3];
+        if(gh_hitarea_object_last_hit_actor(body,&source)||!position(source?source:s->player,target))
+            return stop(s,0x2db6b0,GH_ACTOR_MOTION_UNSUPPORTED);
+        unsigned rank=heat_category(s);
+        if(!rank)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
+        put(p+0x5f0,source?10:0);
+        memcpy(p+0x5d0,target,12);
+        if(triangle){
+            uint32_t delay,short_wait;
+            gh_game_mt next=init->random;
+            if(gh_game_mt_next_0030f348(&next,&delay)||gh_game_mt_next_0030f348(&next,&short_wait))
+                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            init->random=next;
+            const int short_delay=short_wait%3u==0&&!init->heat[0x10]&&
+                !(number(word(p+0x17cc))>0);
+            put_half(p+0x568,short_delay?1:0);
+            put(p+0x5f4,short_delay?20:delay%45+60-15*(rank>4?3:rank-1));
+            put(p+0x600,0x41700000);
+        }else{
+            put(p+0x5f4,rank<3?15:10);
+            put(p+0x600,0x40a00000);
+            put(p+0x608,0x41a00000);
+        }
+        put(p+0x604,0x40000000);
+        p[0x2f6]=1;
+        s->state1_phase=11;
+    }
+    if(s->state1_phase==11){
+        uint32_t turn_frames=word(p+0x5f0);
+        if(turn_frames){
+            float actor[3],target[3],turn;
+            memcpy(target,p+0x5d0,12);
+            fenv_t env;
+            const float yaw=number(word(p+0x104)),actor_rate=number(word(p+0x5a8));
+            const float turn_rate=number(word((const uint8_t*)work+0x55c));
+            if(!position(&owner->object.view,actor)||!isfinite(actor_rate)||!isfinite(turn_rate)||
+                !set_round(&env,FE_TOWARDZERO))
+                return stop(s,0x2a7498,GH_ACTOR_MOTION_UNSUPPORTED);
+            const float base_cap=mul(actor_rate,0.3926991f);
+            const float cap=triangle?base_cap:mul(base_cap,turn_rate);
+            gh_player_target_status result=gh_player_target_angle_002da038(
+                s->elf,s->elf_bytes,actor,target,yaw,cap,&turn,&pc);
+            float next=result?0:add(yaw,turn);
+            if(fesetenv(&env)||result)return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(gh_id_angle_reference_001f7d48(next,&next))
+                return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
+            put(p+0x5f0,turn_frames-1);
+            put(p+0x104,bits(next));
+        }
+        if(!triangle)put_half(p+0x434,half(p+0x434)|8u);
+        s->state1_phase=12;
+    }
+    if(s->state1_phase==12){
+        if(!runtime->bindings->canonical_rate||p[0x2f7])
+            return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
+        int ended;
+        gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,
+            *runtime->bindings->canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+        if(status){
+#ifdef GH_NATIVE_STARTUP_QA
+            if(!triangle&&r100_stamp8_square_front(s,p)){
+                fprintf(stderr,"QA_R100_STAMP8_SQUARE_SAMPLE {\"clock\":%u,\"state\":%u,"
+                    "\"flags434\":%u,\"begin_flags\":%u,\"mirror17c3\":%u,"
+                    "\"step_stage\":%u,\"sequence_stage\":%u,\"sequence_index\":%u,"
+                    "\"sequence_pending\":%u,\"sequence_flags\":%u,\"motion_offset\":%zu,"
+                    "\"sequence_offset\":%zu,\"frames\":%u,\"tracks\":%u,\"header_flags\":%u,"
+                    "\"start_bits\":%u,\"blend_frames\":%u,\"motion_flags\":%u,"
+                    "\"canonical_md0\":%u,\"bound\":%u,\"complete\":%u,\"sequence_valid\":%u,"
+                    "\"model_ready\":%u,\"parts_ready\":%u,\"part_count\":%u,"
+                    "\"rate_bits\":%u,\"actor_rate_bits\":%u,"
+                    "\"mt_index\":%u,\"pc\":\"%08X\",\"status\":%u}\n",
+                    word((const uint8_t *)work+0x210),word(p+0x2f4),half(p+0x434),
+                    gh_actor_motion_begin_flags(&motion->b),p[0x17c3],motion->step_stage,
+                    motion->sequence_stage,motion->sequence_index,motion->sequence_pending,half(p+0x3ac),
+                    motion->motion.offset,motion->sequence_offset,motion->motion.frames,motion->motion.count,
+                    motion->motion.flags,motion->start_frame_bits,motion->blend_frames,motion->flags,1u,
+                    motion->bound,motion->complete,motion->sequence_valid,motion->b.model->ready,
+                    motion->b.model->parts_ready,motion->b.model->part_count,
+                    bits(*runtime->bindings->canonical_rate),word(p+0x5a8),init->random.index,pc,(unsigned)status);
+            }
+#endif
+            return stop(s,pc?pc:0x157c18,status);
+        }
+        s->state1_phase=ended?13:14;
+    }
+    /* Authenticate the live front clip again on continuation frames. */
+    const int bound_em0a_square=registered_em0a_square&&positive_hp(p)&&!p[0x2f7]&&
+        motion->complete&&(bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||
+                          bound_recovery_row(s,0x9c0));
+    const int common_square_recovery=boss_square||bound_em0a_square||
+        (!triangle&&devil&&registered_devil_front_motion(s));
+    /* Matched24DA80 case1: a positive26F1D8 decrements600 before root
+     * motion, including the frame270C78 selects010F. The extra positive-
+     * resistance counter arm requires568; retain its unsupported boundary. */
+    const int bound_md2_front_stun=triangle&&positive_hp(p)&&
+        number(word(p+0x17cc))>0&&!half(p+0x568)&&registered_md2_front_stun_motion(s,p);
+    if(s->state1_phase==13){
+        if(number(word(p+0x17cc))>0){
+            if(!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square&&!bound_md2_front_stun)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
+            enemy_decision(p,1,0x0f,0);
+            s->state1_phase=triangle&&(gate_guard||bound_md2_front_stun)?14:17;
+        }else{
+            const gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):
+                choose_after_substate_002705d8(s,p);
+            if(status)return status;
+            /* 24CD64 returns immediately. 24E2BC checks the new variant. */
+            s->state1_phase=devil&&triangle&&!p[0x2f7]?14:17;
+        }
+    }
+    const int stunned=triangle&&(arena_em0a||side_em27_stun||bound_md2_front_stun)&&number(word(p+0x17cc))>0;
+    if(triangle_wait&&!stunned&&s->state1_phase==14&&!word(p+0x5f4)){
+        const float resistance=number(word(p+0x17cc));
+        if(!isfinite(resistance)||resistance>0)
+            return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->state1_phase=20;
+    }
+    if(triangle&&s->state1_phase>=20&&s->state1_phase<=24){
+        gh_actor_motion_status status=triangle_zero_wait(s,p);
+        if(status)return status;
+    }
+    if(s->state1_phase==14&&number(word(p+0x17cc))>0){
+        if(!gate_guard&&!stunned&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square)return stop(s,0x24ccf0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(bound_md2_front_stun||p[0x2f5]!=0x0f){
+            const float timer=number(word(p+0x600)),rate=number(word(p+0x5a8));
+            fenv_t env;
+            if(!isfinite(timer)||!isfinite(rate)||!set_round(&env,FE_TOWARDZERO))
+                return stop(s,0x24cd88,GH_ACTOR_MOTION_UNSUPPORTED);
+            const float next=sub(timer,rate);
+            if(fesetenv(&env)||!isfinite(next))return stop(s,0x24cd88,GH_ACTOR_MOTION_CALLEE);
+            put(p+0x600,bits(next));
+            if(next<=0)enemy_decision(p,1,0x0f,0);
+        }
+        /* Original24E330 updates waitB before either root service. The
+         * 568==0 positive-stun domain has no zero-wait counter draw. */
+        if(bound_md2_front_stun&&word(p+0x5f4))put(p+0x5f4,word(p+0x5f4)-1);
+        s->state1_phase=25;
+    }
+    if(s->state1_phase==14||s->state1_phase==25){
+        if(gh_player_root_rotation_0014f9f0(&owner->object.view,work,
+            GH_STATIC_BINARY32_REFERENCE,&pc))
+            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->state1_phase=15;
+    }
+    if(s->state1_phase==15){
+        if(gh_player_root_translation_0014f928(&owner->object.view,work,
+            GH_STATIC_BINARY32_REFERENCE,&pc))
+            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->state1_phase=16;
+    }
+    if(common_square_recovery&&s->state1_phase==16&&!word(p+0x5f4)){
+        /* 20A, 214/215 and 220 take the default arm and one modulo-12 draw. */
+        const float resistance=number(word(p+0x17cc)),distance=number(word(p+0x618));
+        const float cooldown=number(word(p+0x1740));
+        if(!isfinite(resistance)||!isfinite(distance)||!isfinite(cooldown))
+            return stop(s,0x24cf10,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(resistance<=0){
+            uint32_t draw;
+            if(gh_game_mt_next_0030f348(&init->random,&draw))
+                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            s->state1_phase=(draw%12==0&&distance<9&&!init->heat[0x10]&&
+                p[0x17bb]&&cooldown<=0)?27:26;
+        }
+    }
+    if(r104&&!triangle&&s->state1_phase==16&&!word(p+0x5f4)&&
+       number(word(p+0x17cc))<=0){
+        const gh_actor_motion_status status=r104_frontal_recovery_0024cec8(s,p);
+        if(status)return status;
+    }
+    if(s->state1_phase==27){
+        gh_actor_motion_status status=triangle_recovery_00274238(s,p);
+        if(status)return status;
+    }
+    if(s->state1_phase==26){
+        int chosen;
+        gh_actor_motion_status status=devil?devil_near_choice_00262aa8(s,p,0,&chosen):
+            attack_choice_00262aa8(s,p,&chosen);
+        if(status)return status;
+        s->state1_phase=chosen?17:16;
+    }
+    if(s->state1_phase==16){
+        const uint32_t wait=word(p+0x5f4);
+        if(!wait&&!triangle_wait&&!common_square_recovery&&!r104&&!bound_md2_front_stun)
+            return stop(s,triangle?0x24e334:r104?0x24cec8:0x24cf10,GH_ACTOR_MOTION_UNSUPPORTED);
+        const float timer=number(word(p+0x604)),rate=number(word(p+0x5a8));
+        if(!isfinite(timer)||!isfinite(rate))return stop(s,0x24cfa4,GH_ACTOR_MOTION_UNSUPPORTED);
+        fenv_t env;
+        if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x24cfa4,GH_ACTOR_MOTION_CALLEE);
+        const float remaining=timer>0&&!init->heat[0x10]?sub(timer,rate):timer;
+        if(fesetenv(&env)||!isfinite(remaining))return stop(s,0x24cfa4,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(wait&&!bound_md2_front_stun)put(p+0x5f4,wait-1);
+        put(p+0x604,bits(remaining));
+        s->state1_phase=17;
+    }
+    if(rear&&s->state1_phase>=30){
+        const gh_actor_motion_status status=advance_triangle_rear_0024e95c(s,p);
+        if(status)return status;
+    }
+    if(s->state1_phase==17){
+        /* 24C378 applies the same fade as 257E90's caller. When 26EA50
+         * succeeds the original skips the ordinary camera opacity call. */
+        s->substate67_stage=5;
+        s->state1_phase=18;
+    }
+    if(s->state1_phase==19)return stop(s,0x24d0f0,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(dependency==0x26a&&number(word(p+0x1704))<=0)
+        return stop(s,0x276478,GH_ACTOR_MOTION_UNSUPPORTED);
+    const gh_actor_motion_status fade=advance_fade_opacity(s,p,0);
+    return fade?fade:advance_after_mode_handler(s,p);
+}
+
+static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move *s,uint8_t *p)
+{
+    const gh_enemy_move_actor *runtime=&s->runtime;
+    gh_enemy_entry *entry=runtime->entry;
+    gh_title_player_view *actor=&entry->object.view;
+    gh_boot_work *work=entry->b.work;
+    gh_actor_motion *motion=runtime->motion;
+    uint32_t pc=0;
+    if(s->state1_phase==6){
+        if(p[0x2f6]){
+            if(p[0x2f6]==1)s->state1_phase=10;
+            else {s->state1_phase=15;s->substate67_stage=5;}
+        }else{
+            const gh_object_view *resource=&entry->resource;
+            const uint32_t impact_power=word(p+0x17b4);
+            const int west_em0a=work->room==0x100&&word(p+0x564)==0x20a&&!half(p+0x640)&&
+                p[0x1650]==3&&(impact_power==0||impact_power==20);
+            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<(west_em0a?0xb04u:0x608u)||
+                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
+                return stop(s,0x258d80,GH_ACTOR_MOTION_BOUNDS);
+            uint32_t random;
+            if(gh_game_mt_next_0030f348(&entry->b.init->random,&random))
+                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            /* Original dependency020A dispatches to the AF4/AFC resource pairs. */
+            s->reaction_resource_offset=west_em0a?((random&1u)?0xaf4:0xafc):((random&1u)?0x5f8:0x600);
+            s->state1_phase=7;
+        }
+    }
+    if(s->state1_phase==7){
+        gh_actor_motion_call *call=&s->substate67_motion;
+        if(!call->active){
+            const uint8_t *row=entry->resource.bytes+s->reaction_resource_offset;
+            gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
+                motion,&motion->b,word(row),word(row+4),0,3,p[0x17c3]?2:0,1);
+            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        }
+        gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
+        if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        s->reaction_sound=(gh_motion_sound_request){.model=motion->b.model,.actor=actor,
+            .bank=1,.program=(int16_t)half(p+0x424)};
+        s->state1_phase=8;
+    }
+    if(s->state1_phase==8){
+        if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
+        uint32_t handle;
+        gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&s->reaction_sound,&handle,&pc);
+        if(status)return stop(s,pc?pc:0x2cba48,status);
+        s->state1_phase=9;
+    }
+    if(s->state1_phase==9){
+        const gh_hitarea_object *body=&runtime->hitareas->units[0];
+        const gh_title_player_view *source=NULL;
+        if(!runtime->hitareas->created[0]||word(p+0x698)||
+            (!body->fallback&&(gh_hitarea_object_last_hit_actor(body,&source)||
+              (!source&&word(body->bytes+0x34)))))
+            return stop(s,0x2590c8,GH_ACTOR_MOTION_UNSUPPORTED);
+        /* The native body owner and hit ledger represent +698 and body+34. */
+        if(source){
+            float target[3];
+            if(!position(source,target))return stop(s,0x2590f4,GH_ACTOR_MOTION_UNSUPPORTED);
+            memcpy(p+0x5d0,target,12);
+        }
+        put(p+0x5f0,source?10:0);
+        ++p[0x2f6];
+        s->state1_phase=10;
+    }
+    if(s->state1_phase==10){
+        const uint32_t turn_frames=word(p+0x5f0);
+        if(turn_frames){
+            float origin[3],target[3],turn;
+            memcpy(target,p+0x5d0,12);
+            const float yaw=number(word(p+0x104)),rate=number(word(p+0x5a8));
+            const float turn_rate=number(word((const uint8_t *)work+0x55c));
+            fenv_t env;
+            if(!position(actor,origin)||!isfinite(rate)||!isfinite(turn_rate)||
+                !set_round(&env,FE_TOWARDZERO))
+                return stop(s,0x2a7498,GH_ACTOR_MOTION_UNSUPPORTED);
+            const float cap=mul(mul(rate,number(0x3ec90fdb)),turn_rate);
+            const gh_player_target_status status=gh_player_target_angle_002da038(
+                s->elf,s->elf_bytes,origin,target,yaw,cap,&turn,&pc);
+            float next=status?0:add(yaw,turn);
+            if(fesetenv(&env)||status)return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(gh_id_angle_reference_001f7d48(next,&next))
+                return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
+            put(p+0x5f0,turn_frames-1);
+            put(p+0x104,bits(next));
+        }
+        s->state1_phase=11;
+    }
+    if(s->state1_phase==11){
+        if(!runtime->bindings->canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
+        int ended;
+        gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,
+            *runtime->bindings->canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+        if(status)return stop(s,pc?pc:0x157c18,status);
+        s->state1_phase=ended?12:13;
+    }
+    if(s->state1_phase==12){
+        gh_actor_motion_status status=s->enemy?choose_after_substate_002705d8(s,p):
+            choose_devil_002705d8(s,p);
+        if(status)return status;
+        s->state1_phase=13;
+    }
+    if(s->state1_phase==13){
+        if(gh_player_root_rotation_0014f9f0(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
+            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->state1_phase=14;
+    }
+    if(s->state1_phase==14){
+        if(gh_player_root_translation_0014f928(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
+            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->state1_phase=15;
+        s->substate67_stage=5;
+    }
+    return advance_state0_tail(s,p);
+}
+
+/* Transport used by the existing fixed-0220 request. The selected dependency
+ * is known to be 0220 before entering this host adapter; the draw still occurs. */
+static gh_actor_motion_status prepare_fixed_220_request(gh_enemy202_move *s,const uint8_t *p,uint32_t flags)
+{
+    gh_enemy_entry *entry=&s->enemy->entry;
+    float xyz[3];
+    if(!position(&entry->object.view,xyz))return stop(s,0x260014,GH_ACTOR_MOTION_BOUNDS);
+    uint32_t draw;
+    if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
+        return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+    s->death_transform_request=(gh_enemy_request){
+        .object_kind=0x220,.dependency_kind=0x220,.yaw_bits=word(p+0x104),
+        .flags=flags,.entry_number=0xff
+    };
+    memcpy(s->death_transform_request.position_xyz,xyz,sizeof(xyz));
+    entry->b.init->enemies[0x53e]=7;
+#ifdef GH_NATIVE_STARTUP_QA
+    fprintf(stderr,"QA_TRANSFORM_REQUEST {\"caller\":\"%08X\",\"parent\":%u,\"resource\":%u,"
+        "\"dependency\":%u,\"flags\":%u,\"xyz_bits\":[%u,%u,%u],\"yaw_bits\":%u,"
+        "\"draw\":%u,\"mt_index\":%u,\"manager53e\":%u}\n",
+        s->pending_ai_pc,entry->handle,s->death_transform_request.object_kind,
+        s->death_transform_request.dependency_kind,flags,word((const uint8_t *)xyz),
+        word((const uint8_t *)xyz+4),word((const uint8_t *)xyz+8),s->death_transform_request.yaw_bits,
+        draw,entry->b.init->random.index,entry->b.init->enemies[0x53e]);
+#endif
+    return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status disable_transform_take(gh_enemy202_move *s)
+{
+    gh_enemy_hitareas *areas=&s->enemy->hitareas;
+    uint32_t frontier=0;
+    if(!areas->created[0]||gh_hitarea_object_set_active_001fd668(&areas->units[0],0,&frontier))
+        return stop(s,frontier?frontier:0x1fd668,GH_ACTOR_MOTION_UNSUPPORTED);
+    return GH_ACTOR_MOTION_OK;
+}
+
+/* Only the fixed dependency path is bound here. The resource and prepared
+ * request belong to the running parent across a suspended factory call. */
+static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *p,
+    uint32_t caller_flags,int *original_return)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    gh_game_init_state *manager=entry->b.init;
+    *original_return=0;
+    if(!s->pending_transform_resource){
+        if(!s->enemy||entry!=&s->enemy->entry||!manager||!entry->b.work||
+           entry->object.view.bytes!=p||!entry->published||!registered_motion(&s->runtime)||
+           entry->request.dependency_kind!=word(p+0x564)||word(p+0x564)!=0x200||
+           !(word(p+0x16d0)&0x200u)||(word(p+0x16d4)&0x1000000u)||
+           manager->enemies[0x53e]||heat_category(s)!=1)
+            return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
+        uint32_t total=0;
+        for(uint32_t dep=0x220;dep<=0x223;++dep){
+            uint32_t count;
+            if(gh_enemy_manager_count_dependency_002919c0(manager,dep,&count))
+                return stop(s,0x2919c0,GH_ACTOR_MOTION_UNSUPPORTED);
+            total+=count;
+        }
+        if(total)return GH_ACTOR_MOTION_OK;
+        uint32_t kind,frontier=0;
+        if(gh_enemy_transform_ready_kind_0025ff90(entry->b.room_objects,&entry->b.resources,&kind,&frontier))
+            return stop(s,frontier,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(kind==0xffff)return GH_ACTOR_MOTION_OK;
+        s->pending_transform_resource=(uint16_t)kind;
+    }
+    const uint32_t kind=s->pending_transform_resource;
+    if(kind!=0x220)return stop(s,kind==0x223?0x26010c:0x2601ac,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(!s->transform_submit_stage){
+        /* 26009C..260108 dispatch by room and current rank. The existing
+         * R100 fixed request also applies to the 101..105 rank-one result. */
+        if(entry->b.work->room<0x101||entry->b.work->room>0x105||heat_category(s)!=1)
+            return stop(s,0x260014,GH_ACTOR_MOTION_UNSUPPORTED);
+        uint32_t flags=caller_flags;
+        if(flags==0x01000000&&(half(p+0x3ac)&0x200))flags=0x02000000;
+        const gh_actor_motion_status status=prepare_fixed_220_request(s,p,flags);
+        if(status)return status;
+        s->transform_submit_stage=1;
+    }
+    if(s->transform_submit_stage==1){
+        uint32_t pc=0;
+        if(!s->devil_spawn)return stop(s,0x2905d0,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_actor_motion_status status=s->devil_spawn(s->devil_spawn_context,s->enemy,
+            &s->death_transform_request,&pc);
+#ifdef GH_NATIVE_STARTUP_QA
+        fprintf(stderr,"QA_TRANSFORM_FACTORY_RETURN {\"parent\":%u,\"status\":%u,\"frontier\":\"%08X\"}\n",
+            entry->handle,(unsigned)status,pc);
+#endif
+        if(status)return stop(s,pc?pc:0x2905d0,status);
+        s->transform_submit_stage=2;
+    }
+    if(s->transform_submit_stage==2){
+        const gh_actor_motion_status status=disable_transform_take(s);
+        if(status)return status;
+        put(p+0x16d0,word(p+0x16d0)&~0x200u);
+        s->transform_submit_stage=3;
+    }
+    *original_return=1;
+    return GH_ACTOR_MOTION_OK;
+}
