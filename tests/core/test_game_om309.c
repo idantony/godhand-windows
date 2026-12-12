@@ -311,7 +311,7 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  const uint32_t vtables[]={0x423700,0x4239c8,0x423ab8};
  const char *paths[]={"om/om08.dat","om/om0b.dat","om/om0c.dat"};
  gh_om_factory fragments={0};
- C(!gh_om_factory_bind(&fragments,&b,19));
+ C(!gh_om_factory_bind(&fragments,&b,20)); /* 12 placements and 8 runtime items. */
  for(unsigned i=0;i<3;++i){
   size_t model_size;
   r101_models[i]=load(d,paths[i],&model_size);
