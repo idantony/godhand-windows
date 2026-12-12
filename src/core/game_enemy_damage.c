@@ -315,17 +315,16 @@ static int registered_default_contact_profile(const gh_enemy_actor *enemy,const 
 /* 21FD50's 4CC C1 belongs to the real 26AB20 room OM363 attachment.
  * The guest+6EC stays zero in the native typed representation; neither a
  * raw value nor an unregistered lookalike can supply this certificate. */
-static int registered_room363_triangle_contact(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+int gh_enemy_room363_attached(const gh_enemy_actor *enemy)
 {
- if(!enemy||effect!=0x12||enemy->timers.held||!enemy->entry.b.work||enemy->entry.b.work->room!=0x102||
+ if(!enemy||enemy->timers.held||!enemy->entry.b.work||enemy->entry.b.work->room!=0x102||
     enemy->entry.request.dependency_kind!=0x200)return 0;
  const gh_om_object *weapon=gh_enemy_timers_room_weapon(&enemy->timers);
  if(!weapon||!weapon->initialization||!enemy->timers.room_weapon_factory)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const gh_actor_model *model=&entry->initialize.model.model;
  const gh_om_factory *factory=enemy->timers.room_weapon_factory;
  const gh_actor_model *child=&weapon->initialization->model;
- const gh_actor_motion *motion=&enemy->motion.motion;const gh_actor_motion_invocation *call=&motion->original_call;
- const gh_object_view *resource=&entry->resource;gh_actor_model *canonical=NULL;const uint8_t *parent=NULL;
+ gh_actor_model *canonical=NULL;const uint8_t *parent=NULL;
  if(factory->bindings.pools!=entry->b.pools||factory->bindings.work!=entry->b.work||!factory->bindings.initializer||
     factory->bindings.initializer->init!=entry->b.init||factory->bindings.initializer->work!=entry->b.work||
     gh_om_factory_model_at(factory,weapon->handle,&canonical)||canonical!=child||
@@ -336,17 +335,44 @@ static int registered_room363_triangle_contact(const gh_enemy_actor *enemy,const
     !weapon->resource_manager||!weapon->resource.bytes||!weapon->resource.file_extent_known||
     weapon->resource.file_extent>weapon->resource.size||weapon->resource.source.owner!=weapon->resource_manager||
     gh_game_objects_validate_source(weapon->resource_manager,&weapon->resource.source,weapon->resource.bytes,weapon->resource.file_extent)||
-    word(weapon->view.bytes+0x214)!=0x42aa98||half(weapon->view.bytes+0x2fe)!=0x363||
-    !gh_enemy_entry_model_has_registered_resource(model)||!resource->bytes||resource->file_extent<0x4d4||
+    word(weapon->view.bytes+0x214)!=0x42aa98||half(weapon->view.bytes+0x2fe)!=0x363)return 0;
+ return 1;
+}
+
+/* The hit sound runs before the new knockdown C1 replaces this clip. */
+int gh_enemy_room363_take_clip(const gh_actor_model *model)
+{
+ if(!model||!model->work||model->work->room!=0x102||!model->motion_owner||
+    !gh_enemy_entry_model_is_default_counter(model)||!gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const gh_actor_motion *motion=model->motion_owner;const gh_actor_motion_invocation *call=&motion->original_call;
+ const gh_object_view *resource=&entry->resource;
+ if(entry->request.dependency_kind!=0x200||entry->request.dependency_flags||
+    entry->initialize.model.occurrence||motion->b.model!=model||motion->b.work!=model->work||
+    motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
+    !resource->bytes||resource->file_extent<0x4d4||
     motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||motion->b.borrowed_resource_pools||
     motion->b.borrowed_resource_handle||motion->b.borrowed_resource_snapshot_known||
-    model->motion_owner!=motion||!motion->bound||!motion->complete||!motion->sequence_valid||
+    !motion->bound||!motion->complete||!motion->sequence_valid||
     motion->motion.bytes!=resource->bytes||motion->motion.offset!=word(resource->bytes+0x4cc)||
     motion->sequence_offset!=word(resource->bytes+0x4d0)||motion->start_frame_bits||motion->blend_frames!=2||motion->flags||
     !call->complete||call->model!=model||call->work!=entry->b.work||call->resource!=resource->bytes||
     call->resource_bytes!=resource->file_extent||call->motion_offset!=motion->motion.offset||
     call->candidate_offset!=motion->sequence_offset||call->start_frame_bits||call->blend_frames!=2||call->flags||call->release_previous)return 0;
- return registered_default_contact_domain(enemy,actor,effect,1,weapon);
+ return 1;
+}
+
+int gh_enemy_room363_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor)
+{
+ return gh_enemy_room363_attached(enemy)&&
+    enemy->entry.initialize.model.model.motion_owner==&enemy->motion.motion&&
+    gh_enemy_room363_take_clip(&enemy->entry.initialize.model.model)&&
+    registered_default_contact_domain(enemy,actor,0x12,1,gh_enemy_timers_room_weapon(&enemy->timers));
+}
+
+static int registered_room363_triangle_contact(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+{
+ return effect==0x12&&gh_enemy_room363_triangle_take(enemy,actor);
 }
 
 static int registered_default_contact_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)

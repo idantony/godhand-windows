@@ -9,6 +9,7 @@
 #include "game_actor_sequence.h"
 #include "game_actor_motion_step.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_damage.h"
 #include "game_effect_create.h"
 #include "enemy_se_banks.h"
 #include "native_frontier_summary.h"
@@ -4447,6 +4448,19 @@ static int registered_transform_critical_source(const struct voice *v)
     same_finite_source(&r->source,&v->transform_critical_source);
 }
 /* Original 271D5C queues CORE 01 on the recipient of the amplified Take. */
+/* 271D5C between the amplified hit and 253DE8. Only a direct request
+ * from the registered 4CC owner reaches the original CORE01 sequence. */
+static int registered_room363_critical(const struct voice *v)
+{
+ const gh_actor_model *m=v->model;
+ if(!v->direct_request||!v->source_owner||v->part_index!=-1||!m||m->root.size<0x17b8||
+    !m->root.bytes||w(m->root.bytes+0x2f4)!=0x701||!gh_enemy_room363_take_clip(m))return 0;
+ const uint8_t *a=m->root.bytes;
+ return h(a+0x2fe)==0x202&&w(a+0x564)==0x200&&w(a+0x17b4)==24&&
+    (int16_t)h(a+0x54a)>0&&w(a+0x17ac)==h(a+0x54a)+24u&&
+    (h(a+0x3ac)&0x100u);
+}
+
 static int core_critical_sequence(const struct voice *v)
 {
  const uint8_t *p=v->descriptor;
@@ -4510,7 +4524,7 @@ static int core_critical_sequence(const struct voice *v)
     (state==0x1101||state==0x0101)&&!actor[0x2f6]&&!actor[0x2f7];
  const int transform_amplified=registered_transform_critical_source(v)&&
     h(actor+0x2fe)==0x220&&dependency==0x220&&stamp==0xff&&w(actor+0x2f4)==0x0101u;
- return (registered_md2_amplified_recipient_voice(v)||registered_amplified||transform_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
+ return (registered_room363_critical(v)||registered_md2_amplified_recipient_voice(v)||registered_amplified||transform_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
     ((west_em02||west_em03)&&h(actor+0x2fe)==0x202))&&
     (h(actor+0x3ac)&0x100u)&&v->part_index==-1&&
     !v->requested_bank&&v->requested_program==1&&!v->info.bank&&v->info.program==1&&
