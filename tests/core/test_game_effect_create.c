@@ -1972,6 +1972,7 @@ static void test_r100_stamp10_recoil(gh_disc *disc,gh_heap *heap,const void *cor
 }
 
 #include "om363_ground_est_fixture.inc"
+#include "registered_pressure_effect_fixture.inc"
 static void test_om324_break(const void *core,size_t core_size,const gh_bundle *room,
  const void *elf,size_t elf_size)
 {
@@ -2131,6 +2132,7 @@ int main(int argc,char**argv){C(argc==3);test_r102_charge_sequence_owner();conte
  test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x203,0x107);
  test_r100_devil_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_registered_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size);
+ test_registered_pressure_effect(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_r100_stamp20_wide_strike(d,c.heap,core,core_size);
  test_r103_paired_wide_strike_request(d);
  test_r100_stamp20_death_retirement(d,&c,core,core_size,&player.view);

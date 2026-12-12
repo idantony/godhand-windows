@@ -71,7 +71,17 @@ static int check_air_recovery_entry(gh_enemy_actor *enemy,gh_game_title_player *
         !memcmp(&init->random,&expected,sizeof(expected)));
  }
  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ /* Fail the ambient release before the two pressure draws. Retrying the
+  * same Move with the original ambient membership must not replay cues. */
+ const uint8_t ambient=init->enemies[0x518];
+ const uint32_t flags=word(e+0x16d0);
+ init->enemies[0x518]=0;memcpy(e+0x16d0,&(uint32_t){flags|0x100u},4);
  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+ CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x306200&&
+       audio.issued==4&&!audio.pending&&!memcmp(&init->random,&expected,sizeof(expected)));
+ init->enemies[0x518]=ambient;
+ memcpy(e+0x16d0,&(uint32_t){(word(e+0x16d0)&~0x100u)|(flags&0x100u)},4);
+ status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
  /* 268788 creates two random-seeded 58:07 and three fixed-seed 58:0F emitters. */
  for(unsigned i=0;i<2;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
  if(status)fprintf(stderr,"air sample status%d pc%08X stage%u statephase%u state%08X\n",

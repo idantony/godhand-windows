@@ -215,16 +215,26 @@ static void transform_timer_effect_component(gh_enemy_entry *e,const gh_enemy_ac
  live_release.impact_bindings.storage.actor_match=gh_effect_create_actor_match;
  live_release.impact_bindings.storage.context=effects->storage.effects;
  uint8_t live_actor[GH_EM202_BYTES];memcpy(live_actor,a,sizeof(live_actor));tf_put(live_actor+0x16d0,word(live_actor+0x16d0)&~0x800u);
- TM_CHECK(gh_enemy_timer_effect_00268788(&live_release)==GH_ACTOR_MOTION_UNSUPPORTED&&
-  live_release.frontier==0x302918&&!memcmp(live_actor,a,sizeof(live_actor))&&
-  !memcmp(&expected_live,&e->b.init->random,sizeof(expected_live)));
  uint32_t serials[5];for(unsigned i=0;i<5;++i){gh_effect_emitter_view v;TM_CHECK(!gh_effect_create_emitter_at(effects->storage.effects,slots[i],&v));serials[i]=v.serial;}
+ /* Keep the original302918 refusal for a genuinely lost native owner.
+  * A valid issued pressure emitter now follows the real stop request. */
+ gh_actor_model *native_identity=e->initialize.model.model.native_identity;
+ e->initialize.model.model.native_identity=NULL;
  TM_CHECK(gh_enemy_timer_effect_00268788(&live_release)==GH_ACTOR_MOTION_UNSUPPORTED&&
   live_release.frontier==0x302918&&!memcmp(live_actor,a,sizeof(live_actor))&&
   !memcmp(&expected_live,&e->b.init->random,sizeof(expected_live)));
- for(unsigned i=0;i<5;++i){gh_effect_emitter_view v;TM_CHECK(!gh_effect_create_emitter_at(effects->storage.effects,slots[i],&v)&&v.serial==serials[i]);}
+ TM_CHECK(gh_enemy_timer_effect_00268788(&live_release)==GH_ACTOR_MOTION_UNSUPPORTED&&
+  live_release.frontier==0x302918&&!memcmp(live_actor,a,sizeof(live_actor))&&
+  !memcmp(&expected_live,&e->b.init->random,sizeof(expected_live)));
+ e->initialize.model.model.native_identity=native_identity;tf_put(live_actor+0x16f0,0x3effffff);
+ TM_CHECK(!gh_enemy_timer_effect_00268788(&live_release)&&!live_release.frontier&&
+  !memcmp(live_actor,a,sizeof(live_actor))&&!memcmp(&expected_live,&e->b.init->random,sizeof(expected_live)));
+ TM_CHECK(!gh_enemy_timer_effect_00268788(&live_release)&&!memcmp(live_actor,a,sizeof(live_actor))&&
+  !memcmp(&expected_live,&e->b.init->random,sizeof(expected_live)));
+ for(unsigned i=0;i<5;++i){gh_effect_emitter_view v;TM_CHECK(!gh_effect_create_emitter_at(effects->storage.effects,slots[i],&v)&&v.serial==serials[i]&&
+   !!(word(v.payload+0x114)&0x40000000u)==(i<2));}
  tf_put(work_flags,saved_work_flags);memcpy(a,saved,sizeof(saved));e->b.init->random=random;
- printf("PASS registered220 original268788 signed timer/800/fade clamps, whole actor+MT, full-pool original0/empty release; actual 58:07/0F five emitters serial %u..%u, two global draws, populated release/retry 302918\n",first_serial,serials[4]);
+ printf("PASS registered220 original268788 signed timer/800/fade clamps, whole actor+MT, full-pool original0/empty release; actual 58:07/0F five emitters serial %u..%u, two global draws, lost-owner302918/retry then real mode5 release\n",first_serial,serials[4]);
 }
 
 
