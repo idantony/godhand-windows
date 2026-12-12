@@ -36,6 +36,12 @@ FULL_SUITE_REFERENCES = (
 )
 
 SPLIT_TEST_SOURCES = {
+    # Repeated full-suite misses in native115 spent 9.17s on these three
+    # compile/link steps. Cache only their compiler-resolved TUs; retain
+    # the original transport/archive inputs and authenticated relink.
+    "game-effect-create": "tests/core/test_game_effect_create.c",
+    "game-em27-retired-escape": "tests/core/test_game_em27_retired_escape.c",
+    "game-event-actor-create": "tests/core/test_game_event_actor_create.c",
     "game-enemy-first-damage": "tests/core/test_game_enemy_first_damage.c",
     "game-enemy-6b-sound": "tests/core/test_game_enemy_6b_sound.c",
 }
