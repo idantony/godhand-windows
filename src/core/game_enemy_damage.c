@@ -503,10 +503,9 @@ static int r102_stamp2_punch(const gh_enemy_actor *enemy, const uint8_t *actor, 
     return effect == 7 && r102_stamp2(enemy, actor);
 }
 
-/* Retained PL00 contact on the registered own-resource MD2 receiver.
- * Authenticate the resource owner, not a state-only extension of a room list.
+/* Both registered MD2 and exchanged MD0 use the retained PL00 Give.
  * Power comes from the published Take, never the player's later skill. */
-static int registered_md2_player_ledger(const gh_enemy_actor *enemy,
+static int registered_player_ledger(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
     if(!enemy||!body||!player||!player->bytes||player->size<0x15f8||
@@ -515,9 +514,7 @@ static int registered_md2_player_ledger(const gh_enemy_actor *enemy,
     const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
     if(!p||enemy->entry.request.object_kind!=0x202||
-       enemy->entry.request.dependency_kind!=0x20a||enemy->entry.request.dependency_flags||
        enemy->motion.motion.b.model!=model||
-       !gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b)||
        !enemy->hitareas.created[0]||body!=&enemy->hitareas.units[0]||
        !body->bytes||body->size<0x64||body->fallback||body->group!=2||
        body->state!=enemy->entry.b.init||body->state->heat[0x10]||
@@ -527,6 +524,35 @@ static int registered_md2_player_ledger(const gh_enemy_actor *enemy,
        half(player->bytes+0x2fe)!=0x100||word(player->bytes+0x5fc)||
        word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
     return 1;
+}
+
+static int registered_md2_player_ledger(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    return enemy&&enemy->entry.request.dependency_kind==0x20a&&!enemy->entry.request.dependency_flags&&
+        registered_player_ledger(enemy,body,player)&&
+        gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b);
+}
+
+/* Original 0200 with the authored TXE exchange retains MD0 and changes
+ * its runtime dependency to 0227. Validate the live table selectors. */
+int gh_enemy_em27_triangle_take(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+    if(!enemy||!p||enemy->entry.object.view.bytes!=p||enemy->entry.object.view.size<=0x17bd||
+       enemy->entry.request.dependency_kind!=0x200||!(enemy->entry.request.dependency_flags&1u)||
+       word(p+0x564)!=0x227||word(p+0x1648)!=0x200||!(word(p+0x164c)&1u)||
+       word(p+0x6ec)||gh_enemy_timers_held_weapon(&enemy->timers)||gh_enemy_timers_room_weapon(&enemy->timers)||
+       p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2)return 0;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    const gh_title_player_view *player=NULL;
+    const gh_actor_motion_bindings *b=&enemy->motion.motion.b;
+    return enemy->entry.initialize.model.occurrence==0&&
+        b->resource==enemy->entry.resource.bytes&&b->resource_bytes==enemy->entry.resource.file_extent&&
+        b->work==enemy->entry.b.work&&!b->borrowed_resource_owner&&!b->borrowed_resource_entry&&
+        !b->borrowed_resource_handle&&!b->borrowed_resource_pools&&!b->borrowed_resource_snapshot_known&&
+        gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
+        !gh_hitarea_object_last_hit_actor(body,&player)&&registered_player_ledger(enemy,body,player)&&
+        half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12;
 }
 
 static int registered_md2_player_contact(const gh_enemy_actor *enemy,
@@ -690,7 +716,7 @@ static int registered_em0a_recover_take(const gh_enemy_actor *enemy,const uint8_
 }
 
 static int triangle_take_supported(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
-    return effect==0x12&&(registered_default_triangle_owner(enemy,actor,effect)||gh_enemy_em0a_triangle_take(enemy,actor)||r100_stamp19(enemy,actor)||r100_stamp20(enemy,actor)||
+    return effect==0x12&&(registered_default_triangle_owner(enemy,actor,effect)||gh_enemy_em0a_triangle_take(enemy,actor)||gh_enemy_em27_triangle_take(enemy,actor)||r100_stamp19(enemy,actor)||r100_stamp20(enemy,actor)||
         r100_stamp8(enemy,actor)||r100_at2_em03(enemy,actor)||r104_em03_damage_receiver(enemy,actor)||
         r100_west_em00(enemy,actor)||r100_west_em02_em03(enemy,actor)||
         r103_arena_punch_target(enemy,word(actor+0x564))||r103_arena_em0a(enemy,actor)||
@@ -3004,7 +3030,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !word(player->bytes+0x5fc);
     const int ordinary_punch = room_unarmed_punch(enemy,p,effect)||registered_em00_square_owner(enemy,p,effect);
     const int side_em0f=dependency==0x20f&&r101_side_arena_punch(enemy,p,effect);
-    const int em27_punch = original_em27_punch(enemy, p, effect);
+    /* 20CC04 rejects Give12 without a selector-1 roll. 432304
+     * selects 20D51C; 20D7B4 declines at rank one. 431EF4 and 432028
+     * reach 20CEC4, sharing the original rank-one CD00 roll. */
+    const int em27_kick=triangle&&dependency==0x227&&rank==1&&
+        gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
+        !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
+        (word(p+0x2f4)==0x00010700u||word(p+0x2f4)==0x00010101u);
+    const int em27_punch = original_em27_punch(enemy,p,effect)||em27_kick;
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle)&&r103_boss_player_strike_target(enemy,p);
     const int side_heat=heat_contact&&enemy->entry.b.work->room==0x101;
     const int r200_triangle=triangle&&r200_em02_triangle(enemy,p)&&
