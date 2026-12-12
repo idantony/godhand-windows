@@ -9,6 +9,24 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**R100 New Game now reaches eight recorded defeats.** On `74a0de4e`, the
+room counter reached eight at tick 9,448. The last gate sample at 10,984
+still showed four active enemies and both gates closed. Gene had 2 HP at
+the last player update of the 11,000-tick CPU replay. The counter includes
+scripted events and does not attribute each defeat to the player.
+
+A separate seven-defeat route on that build ran for 9,300 ticks in hidden,
+muted Direct3D. It presented 9,150 scene frames and matched all 7,435 CPU
+player updates, including their timing. The renderer reported no errors.
+
+**R102 from a prepared save.** On `9c99220a`, the fourth defeat registered
+at tick 13,278. Gene had 21 HP at tick 14,011 and the exit remained closed.
+All 443 native tests passed on that revision. An earlier Direct3D run
+on `f18d9424` covered the third defeat and the God Hand release. It matched
+13,200 pairs of inputs and states and presented 1,507 scene frames with
+two earlier drawing intervals skipped. This run also checks the HUD as
+the gauge approaches zero width.
+
 **Four R100 New Game routes defeat the first enemy.** On `ef6ea67b` the
 enemy reached zero HP and left the active list in each CPU replay.
 
@@ -104,6 +122,21 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**R100 新游戏的房间击破计数已到 8。** 在 `74a0de4e` 的 CPU 回放中，第 9,448 步
+登记了第 8 次击破。最后一次记录门状态是在第 10,984 步，当时还有 4 名活跃敌人，
+两扇门都未打开。整条路线跑了 11,000 步，Gene 最后一次更新时剩 2 点生命。
+房间计数包含脚本事件，无法据此认定每次击破都由玩家完成。
+
+同一版本的另一条路线登记了 7 次击破。Direct3D 隐藏静音回放运行 9,300 步，
+实际呈现 9,150 帧场景，7,435 次主角更新的状态和时序均与 CPU 记录一致，
+渲染器未报告错误。
+
+**R102 从预备存档出发，已登记 4 次击破。** 在 `9c99220a` 上，第 13,278 步登记了
+第 4 次击破，第 14,011 步 Gene 剩 21 点生命，出口仍未开启。该版本的 443 项
+原生测试全部通过。早一版 `f18d9424` 的 Direct3D 回放覆盖了第 3 次击破和神之手
+释放过程。13,200 组输入和状态全部匹配，跳过前段两段绘制后实际呈现 1,507 帧场景，
+也验证了能量条宽度趋近于零时的界面绘制。
 
 **R100 新游戏已有四种开场打法击败首名敌人。** 在 `ef6ea67b` 的四条 CPU 回放中，
 首名敌人都已生命归零并离场。

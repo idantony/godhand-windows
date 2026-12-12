@@ -367,6 +367,29 @@ comparison fields identical. Check the elapsed time and tick count in
 `verification.json` and the actual release in the trace. On the 4794-tick
 Continue recording the paced replay took 160.1 seconds and matched all 34 waits.
 
+For repeated branches, keep each tape, save, movie schedule and audio wait
+transcript tied to its own run. Reuse only the verified identities of the
+large static inputs. In God Hand, `replay-r100-newgame-cpu-case.py` accepts
+`--static-input-reference CASE` for the ISO and decoder. Rehash on missing
+or changed strong file identity. Compare bytes read for hashing separately
+from elapsed time. Check the ordered player updates and room observations
+on a matched pair before claiming a speedup. Use the cooperating CPU
+runners' two shared slots across worktrees and leave headroom for audio.
+
+For a measured device replay, use `--capture-ticks` with the first CPU tick
+publishing each requested scene. Confirm the mapping in the trace and keep
+all captures outside skipped draw intervals. Compare the original color
+and depth outputs around a vanishing gauge, including a nonzero span that
+collapses in screen coordinates. Preserve validation of malformed draws.
+For audio tests, wait for bounded sample progress on the actual voice
+instead of assuming a fixed sleep advances the device under load.
+
+In God Hand, use `tools/summarize-r100-gate.py CASE --output NEW_JSON` on
+a verified standard CPU run. Compare the last observed gate tick separately
+from the tick cap, and distinguish a counter change, enemy retirement, gate
+collision removal and actual passage into the next room. A scripted
+counter increase cannot establish who dealt the final hit.
+
 When planning a branch from a crowded fight, check the player's heading
 and nearby actors on both sides of the first input edge. In God Hand, run
 `tools/summarize-cpu-combat.py CASE --at-tick T1 --at-tick T2 --nearest 3 --output NEW_JSON`
