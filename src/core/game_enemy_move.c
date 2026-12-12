@@ -2486,19 +2486,36 @@ static int r104_knockdown_motion(const uint8_t *p)
     return (power==24 || (power==12 && p[0x2f6]==1)) && !p[0x2f7];
 }
 
-static int registered_r102_charge_followup(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_em0a_charge_followup(const gh_enemy202_move *s,const uint8_t *p)
 {
-    return s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.entry->object.view.bytes==p&&
-        s->runtime.motion==&s->enemy->motion.motion&&
-        s->runtime.motion->b.model==&s->enemy->entry.initialize.model.model&&
-        s->runtime.entry->b.work->room==0x102&&half(p+0x640)==2&&p[0x1650]==5&&
-        gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b);
+    if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.entry->object.view.bytes!=p||
+       s->runtime.motion!=&s->enemy->motion.motion||
+       s->runtime.motion->b.model!=&s->enemy->entry.initialize.model.model)return 0;
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_motion *m=s->runtime.motion;
+    if(entry->b.work->room==0x103){
+        /* 23AA20 uses EM04's C20/C24 pair for the same variant-1
+         * follow-up after either ordinary MD2 charge speed. */
+        const gh_object_view *r=&entry->resource;
+        if(!gh_effect_registered_em0a_charge_owner(m->b.model,&entry->object.view)||
+           m->b.model->motion_owner!=m||m->b.work!=entry->b.work||
+           m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||
+           r->file_extent<0xc2c||m->motion.size!=r->file_extent||!m->complete||
+           word(p+0x6ec)||p[0x17c3]||!positive_hp(p))return 0;
+        if(word(p+0x2f4)==0x01006600u)return
+            (m->motion.offset==word(r->bytes+0x95c)&&m->motion.bytes==r->bytes&&
+             m->bound&&m->sequence_valid&&(m->sequence_offset==word(r->bytes+0x960)||
+             m->sequence_offset==word(r->bytes+0x964)));
+        return word(p+0x2f4)==0x01016600u&&bound_recovery_row(s,0xc20);
+    }
+    return entry->b.work->room==0x102&&half(p+0x640)==2&&p[0x1650]==5&&
+        gh_actor_motion_registered_em0a_resource(&m->b);
 }
 
-static int bound_r102_charge_followup(const gh_enemy202_move *s,const uint8_t *p)
+static int bound_em0a_charge_followup(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(s->pending_ai_pc!=0x23a950||word(p+0x2f4)!=0x01016600u||
-       !registered_r102_charge_followup(s,p))return 0;
+       !registered_em0a_charge_followup(s,p))return 0;
     const gh_actor_motion *motion=s->runtime.motion;
     return motion->b.model->motion_owner==motion&&motion->bound&&motion->complete&&motion->sequence_valid&&
         motion->motion.bytes==motion->b.resource&&motion->motion.size==motion->b.resource_bytes&&
@@ -2525,7 +2542,7 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
     const int grenade=s->pending_ai_pc==0x254450&&r101_grenade_knockdown(s->enemy,p);
     const int blowaway=s->pending_ai_pc==0x254450&&
         (r102_gate_em0a(work,p)||r200_landing||grenade||r100_om307_landing_sequence(s,p)||registered_em0a_recovery_tail(s,p));
-    if(!(blowaway||em0a_formation||bound_r102_charge_followup(s,p)||
+    if(!(blowaway||em0a_formation||bound_em0a_charge_followup(s,p)||
          (s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00))||
          (s->dispatch_pc==0x24c0f0&&(s->pending_ai_pc==0x253de8||getup||
            (s->pending_ai_pc==0x257948&&r103_arena_em00(&s->enemy->entry)))))||
@@ -2615,7 +2632,7 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
            (state==0x0d01&&!p[0x2f6]&&!p[0x2f7])))||
          (s->pending_ai_pc==0x257948&&state==0x0d01&&p[0x2f6]==1&&!p[0x2f7]));
     return r100_om307_landing_sequence(s,p)||catapult_landing||counter||em0a_formation||
-        bound_r102_charge_followup(s,p)||em0a_fall||blast_fall||em0f_grab_pitch||arena_slide||bound_slide||
+        bound_em0a_charge_followup(s,p)||em0a_fall||blast_fall||em0f_grab_pitch||arena_slide||bound_slide||
         (s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00||
                                    s->pending_ai_pc==0x25f1f0))||
         (s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x253de8);
@@ -8083,7 +8100,7 @@ static gh_actor_motion_status advance_em0a_substate66_0023a950(gh_enemy202_move 
     gh_boot_work *work=enemy->b.entry.work;
     uint32_t pc=0;
     const int formation=work->room==0x100&&word(p+0x564)==0x20a&&!half(p+0x640)&&p[0x1650]==3;
-    const int charge=registered_r102_charge_followup(s,p);
+    const int charge=registered_em0a_charge_followup(s,p);
     if((!formation&&!charge)||(!s->substate67_stage&&
        (p[0x2f7]!=(charge?1u:2u)||p[0x2f6]>1)))
         return stop(s,0x23a950,GH_ACTOR_MOTION_UNSUPPORTED);
