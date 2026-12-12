@@ -58,6 +58,7 @@ struct voice {
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint8_t sequence_square_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
+ uint8_t sequence_arena_wall;
  uint8_t sequence_default_grab; /* 1=certified original call, 2=rejected native claim */
  uint16_t default_grab_program;
  gh_object_source_witness default_grab_source;
@@ -2860,7 +2861,7 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
       ((state==0x0401&&actor[0x2f6]==5&&actor[0x2f7]<=1)||
        (state==0x0102&&actor[0x2f6]==1&&!actor[0x2f7]));
   if(!arena_counter&&!arena_knockdown&&!boss_knockdown&&!r200_wall_death&&
-      h(actor+0x2fe)!=0x202)return 0;
+      !v->sequence_arena_wall&&h(actor+0x2fe)!=0x202)return 0;
   const uint32_t dep=w(root->bytes+0x564);
   const unsigned stamp=h(root->bytes+0x640);
   const int stamp8_death=dep==0x200&&stamp==8&&v->model->work&&v->model->work->room==0x100&&
@@ -5633,9 +5634,17 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    if(((program==7&&wall_phase==3)||(program==0xb4&&wall_phase==5))&&
       origin->source_program==program&&!origin->source_bank&&!origin->source_flags&&
       !origin->variations&&!origin->record_index&&wall&&wall->b.model==model&&
-      gh_actor_motion_bound_em00_wall(wall)&&
+      (gh_actor_motion_bound_em00_wall(wall)||gh_actor_motion_bound_arena_wall(wall))&&
       origin->resource==wall->b.resource&&origin->resource_bytes==wall->b.resource_bytes&&
       origin->sequence_offset==wall->sequence_offset){
+    /* 2512A8/25142C and 25174C/2518A8 emit 07 and B4 at frame one.
+     * The arena model may advance before the voice reaches the endpoint. */
+    if(gh_actor_motion_bound_arena_wall(wall)){
+     if(h(wall->pending_sound.sequence_record)!=1||!birth_source_known){
+      drop(s,(int)index,0);return unsupported(s,0x2cbf78);
+     }
+     v->sequence_arena_wall=1;
+    }
     if(program==7)v->sequence_wall_impact=1;
     else v->sequence_landing_impact=1;
     v->sequence_resource=origin->resource;
@@ -6453,6 +6462,10 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
 
  if((v->sequence_long_grab_death||v->sequence_long_grab_b4)&&v->info.pending&&v->model&&
     !long_grab_death_source_live(v))return unsupported(s,0x2ce588);
+ if(v->sequence_arena_wall&&v->info.pending&&v->model&&
+    (!v->finite_source_known||!v->model->enemy_entry||
+     !finite_voice_owner(s,v,v->sequence_resource,v->model->enemy_entry->resource.file_extent)))
+  return unsupported(s,0x2ce588);
  if(v->registered_recoil_sequence&&v->info.pending&&!registered_recoil_sequence(s,v))
   return unsupported(s,0x2ce588);
  if(v->registered_finite_voice&&v->info.pending&&!registered_finite_voice_profile(s,v,NULL))
