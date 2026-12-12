@@ -7,6 +7,9 @@
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
+#if defined(__x86_64__) || defined(_M_X64)
+#include <xmmintrin.h>
+#endif
 static float bits(uint32_t n){float f;memcpy(&f,&n,4);return f;}
 static float mul(float a,float b){volatile float v=a*b;return v;}
 static float add(float a,float b){volatile float v=a+b;return v;}
@@ -53,7 +56,24 @@ static gh_id_error sincos_original(float theta,float*s,float*c){
  return normal(*s)?GH_ID_OK:GH_ID_UNSUPPORTED;
 }
 static int enter(fenv_t*saved){if(fegetenv(saved))return 0;if(fesetround(FE_TONEAREST)){fesetenv(saved);return 0;}return 1;}
-gh_id_error gh_id_angle_reference_001f7d48(float f,float*out){fenv_t env;gh_id_error e;float value;if(!out)return GH_ID_ARGUMENT;if(!enter(&env))return GH_ID_UNSUPPORTED;e=angle(f,&value);if(fesetenv(&env))return GH_ID_UNSUPPORTED;if(!e)*out=value;return e;}
+gh_id_error gh_id_angle_reference_001f7d48(float f,float*out){
+ if(!out)return GH_ID_ARGUMENT;
+#if defined(__x86_64__) || defined(_M_X64)
+ /* angle() is exclusively binary32 SSE and integer arithmetic, with no
+  * callbacks. Keep its nearest scope and every caller MXCSR bit without
+  * repeatedly saving/restoring the untouched x87 environment per Euler lane. */
+ const unsigned saved=_mm_getcsr();_mm_setcsr(saved&~_MM_ROUND_MASK);
+#else
+ fenv_t env;if(!enter(&env))return GH_ID_UNSUPPORTED;
+#endif
+ float value;const gh_id_error e=angle(f,&value);
+#if defined(__x86_64__) || defined(_M_X64)
+ _mm_setcsr(saved);
+#else
+ if(fesetenv(&env))return GH_ID_UNSUPPORTED;
+#endif
+ if(!e)*out=value;return e;
+}
 gh_id_error gh_id_cos_reference_001f7fb8(float theta,float*out)
 {
  fenv_t env;

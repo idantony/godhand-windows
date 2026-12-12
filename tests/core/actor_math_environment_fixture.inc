@@ -2,6 +2,7 @@
  * every MXCSR bit must survive their success and rejection paths. */
 #include "sdk_rotation_trig.h"
 #include "game_actor_matrix.h"
+#include "id_layout_rotation.h"
 #if defined(__x86_64__) || defined(_M_X64)
 #include <xmmintrin.h>
 static void actor_math_x87(uint16_t *control,uint16_t *status){
@@ -24,6 +25,9 @@ static int actor_math_environment_contract(void){
    C(_mm_getcsr()==trig_state);
   }
   _mm_setcsr(state);uint32_t subnormal_bits=1;float subnormal;memcpy(&subnormal,&subnormal_bits,4);
+  float adjusted=123;C(!gh_id_angle_reference_001f7d48(.25f,&adjusted)&&adjusted==.25f&&_mm_getcsr()==state);
+  adjusted=123;C(gh_id_angle_reference_001f7d48(1e20f,&adjusted)==GH_ID_UNSUPPORTED&&adjusted==123&&_mm_getcsr()==state);
+  adjusted=123;C(gh_id_angle_reference_001f7d48(subnormal,&adjusted)==GH_ID_UNSUPPORTED&&adjusted==123&&_mm_getcsr()==state);
   float ss=123,cc=123;uint32_t sub_pc=0;
   gh_actor_matrix_status sub_status=gh_sdk_rotation_sincos_reference_0030a5d0(subnormal,&ss,&cc,GH_STATIC_BINARY32_REFERENCE,&sub_pc);
   C(_mm_getcsr()==state);
