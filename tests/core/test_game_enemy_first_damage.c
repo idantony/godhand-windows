@@ -4791,6 +4791,7 @@ static gh_actor_motion_status stamp8_post_sound_pause(void *context,const gh_mot
  return GH_ACTOR_MOTION_UNSUPPORTED;
 }
 #include "registered_em27_heat_square_fixture.inc"
+#include "registered_em27_exhaustion_fixture.inc"
 static int check_r102_stamp8_grab_factory(gh_disc *disc,const gh_enemy_actor_bindings *bindings,
  const gh_effect_create_bindings *effects,gh_game_title_player *player,const gh_hitarea_object give[5],
  gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,
@@ -4813,6 +4814,7 @@ static int check_r102_stamp8_grab_factory(gh_disc *disc,const gh_enemy_actor_bin
  memcpy(saved_player,player->view.bytes,sizeof(saved_player));memcpy(saved_heat,b.entry.init->heat,sizeof(saved_heat));
  memcpy(saved_manager,b.entry.init->enemies,sizeof(saved_manager));for(unsigned i=0;i<5;i++)memcpy(saved_give[i],give[i].bytes,0x50);
  CHECK(!check_registered_em27_heat_square(enemy,player,give,ledger,lb,base,bytes,1));
+ CHECK(!check_registered_heat_exhaustion(enemy,player,give,ledger,lb,base,bytes,NULL,NULL,NULL,1));
  memcpy(enemy->entry.object.view.bytes,base,bytes);free(base);memcpy(player->view.bytes,saved_player,sizeof(saved_player));
  memcpy(b.entry.init->heat,saved_heat,sizeof(saved_heat));memcpy(b.entry.init->enemies,saved_manager,sizeof(saved_manager));
  for(unsigned i=0;i<5;i++)memcpy(give[i].bytes,saved_give[i],0x50);
