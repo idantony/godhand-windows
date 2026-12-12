@@ -411,6 +411,14 @@ after that run stopped, changing the tape cannot affect its earlier pad
 input. Check the executable, starting card and timing inputs before carrying
 over any gameplay result.
 
+For raw CPU replay, `--through-last-complete` can replace `--through-tick`.
+The options are mutually exclusive. The runner requires a verified reference,
+checks the full trace hash, terminal and continuous raw/state pairs, and excludes
+a failed phase-1 tick while retaining a completed phase-0 cap tick. New launch
+and verification JSON record the numeric `through_tick` and `comparison_bound`
+with reference trace/verification hashes. Invalid or truncated references fail
+before creating an output directory or launching a process.
+
 ## Reopen a newly written card in a second CPU process
 
 Run the writer recording with `--expect-save-slot N`. In a separate

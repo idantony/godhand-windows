@@ -14,6 +14,79 @@ CASE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CASE)
 
 
+class LastCompleteTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def case(self, phase=0):
+        rows = [dict(tick=i, phase=phase if i == 3 else 0,
+                     frontier="001BC748" if i == 3 and phase else "00000000")
+                for i in range(1, 4)]
+        trace = "".join(f"QA_R200_APPLIED {i-1} 0 0 0 0 0 0 0 1\n"
+                        + "QA_NATIVE_STATE " + json.dumps(row) + "\n"
+                        for i, row in enumerate(rows, 1))
+        trace += "CPU replay host cleanup complete\n"
+        (self.root / "stderr.log").write_text(trace)
+        proof = dict(status="verified-prefix", terminal=rows[-1], applied_samples=3,
+                     host_cleanup={"status": "complete"}, trace_sha256=CASE.digest(self.root / "stderr.log"))
+        self.proof(proof)
+        return proof
+
+    def proof(self, value):
+        (self.root / "verification.json").write_text(json.dumps(value))
+
+    def test_cap_included_and_failed_tick_excluded(self):
+        for phase, through in ((0, 3), (1, 2)):
+            self.case(phase)
+            result = CASE.last_complete_bound(self.root)
+            self.assertEqual(result["through_tick"], through)
+            self.assertEqual(result["terminal_phase"], phase)
+            self.assertEqual(result["verification_sha256"], CASE.digest(self.root / "verification.json"))
+
+    def test_rejects_unverified_wrong_trace_terminal_and_missing_completion(self):
+        for field, value in (("status", "failed"), ("trace_sha256", "0" * 64),
+                             ("terminal", dict(tick=99)),
+                             ("terminal", dict(tick=3.0, phase=0, frontier="00000000")),
+                             ("applied_samples", 2),
+                             ("host_cleanup", False)):
+            with self.subTest(field=field):
+                proof = self.case()
+                proof[field] = value
+                self.proof(proof)
+                with self.assertRaises(ValueError):
+                    CASE.last_complete_bound(self.root)
+
+    def test_rejects_rehashed_truncated_missing_duplicate_and_failed_middle(self):
+        for mutate in (lambda s: s.rstrip(),
+                       lambda s: s.replace("QA_R200_APPLIED 1", "QA_R200_APPLIED 0"),
+                       lambda s: s.replace('"tick": 2', '"tick": 3'),
+                       lambda s: s.replace('"tick": 2, "phase": 0', '"tick": 2, "phase": 1'),
+                       lambda s: s.replace("QA_R200_APPLIED 2 0 0 0 0 0 0 0 1\n", "")):
+            proof = self.case()
+            path = self.root / "stderr.log"
+            path.write_text(mutate(path.read_text()))
+            proof["trace_sha256"] = CASE.digest(path)
+            self.proof(proof)
+            with self.assertRaises(ValueError):
+                CASE.last_complete_bound(self.root)
+
+    def test_cli_modes_are_required_and_mutually_exclusive(self):
+        args = [str(SCRIPT), "--reference", "ref", "--receipt", "receipt",
+                "--destination", "out", "--from-tick", "1"]
+        import contextlib
+        import io
+        for extra in ([], ["--through-tick", "2", "--through-last-complete"]):
+            with patch.object(sys, "argv", args + extra), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as raised:
+                    CASE.main()
+                self.assertEqual(raised.exception.code, 2)
+        with patch.object(sys, "argv", args + ["--through-last-complete"]), patch.object(CASE, "replay") as replay:
+            CASE.main()
+            self.assertTrue(replay.call_args.args[0].through_last_complete)
+
+
 class SharedExecutableTests(unittest.TestCase):
     def test_shared_linker_target_and_its_alias_are_rejected_before_launch(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -234,6 +307,35 @@ class RecordedCaseTests(unittest.TestCase):
                                     destination=self.root / "trial", from_tick=1, through_tick=2,
                                     tick_cap=None, movie_polls=None, variant_tape=None, ignore_scene=False,
                                     idle_timeout=CASE.DEFAULT_IDLE_TIMEOUT)
+
+    def test_last_complete_replay_records_bound_and_preserves_caller_args(self):
+        path = self.ref / "stderr.log"
+        path.write_text(path.read_text().replace('"frontier":', '"phase": 0, "frontier":')
+                        + "CPU replay host cleanup complete\n")
+        terminal = dict(tick=3, phase=0, frontier="00000000")
+        (self.ref / "verification.json").write_text(json.dumps(dict(
+            status="verified-prefix", terminal=terminal, applied_samples=3,
+            host_cleanup={"status": "complete"}, trace_sha256=CASE.digest(path))))
+        self.program.write_text(self.probe_text.replace("dict(tick=i+1,frontier=", "dict(tick=i+1,phase=0,frontier="))
+        self.args.through_tick = None
+        self.args.through_last_complete = True
+        CASE.replay(self.args)
+        for name in ("launch.json", "verification.json"):
+            result = json.loads((self.args.destination / name).read_bytes())
+            self.assertEqual(result["through_tick"], 3)
+            self.assertEqual(result["comparison_bound"]["through_tick"], 3)
+            self.assertEqual(result["comparison_bound"]["mode"], "last-complete")
+        self.assertIsNone(self.args.through_tick)
+
+    def test_last_complete_bad_proof_rejects_before_output_or_launch(self):
+        self.args.through_tick = None
+        self.args.through_last_complete = True
+        (self.ref / "verification.json").write_text(json.dumps(dict(status="failed")))
+        with patch.object(CASE.subprocess, "Popen") as spawn:
+            with self.assertRaises(ValueError):
+                CASE.replay(self.args)
+            spawn.assert_not_called()
+        self.assertFalse(self.args.destination.exists())
 
     def test_cleanup_outcome_is_separate_from_verified_prefix_and_exit(self):
         cases = [

@@ -218,6 +218,64 @@ def segment_samples(original, start, plan):
     return rows, cursor
 
 
+def last_complete_bound(reference):
+    """Authenticate the complete original raw/state trace before deriving a bound."""
+    reference = Path(reference)
+    proof_path = reference / "verification.json"
+    proof_bytes = proof_path.read_bytes()
+    proof = json.loads(proof_bytes, object_pairs_hook=watch.CORE.unique_object,
+                       parse_constant=watch.CORE.invalid_constant)
+    if not isinstance(proof, dict) or proof.get("status") != "verified-prefix":
+        raise ValueError("last-complete requires verified-prefix verification")
+    terminal = proof.get("terminal")
+    if not isinstance(terminal, dict):
+        raise ValueError("last-complete verification lacks terminal state")
+    digest = hashlib.sha256()
+    order = watch.PairOrder()
+    count = 0
+    raw_count = 0
+    last = None
+    cleanup_count = 0
+    with (reference / "stderr.log").open("rb") as stream:
+        for raw in stream:
+            digest.update(raw)
+            if not raw.endswith(b"\n"):
+                raise ValueError("last-complete trace has a truncated line")
+            line = raw.decode("utf-8-sig")
+            if line.strip() == "CPU replay host cleanup complete":
+                cleanup_count += 1
+            if line.startswith(watch.RAW + " "):
+                tick, _ = watch.raw_record(line)
+                if tick != raw_count + 1 or (last and last["phase"]):
+                    raise ValueError("last-complete trace has discontinuous raw ticks")
+                raw_count += 1
+                order.accept("raw", tick)
+            elif line.startswith(watch.STATE + " "):
+                row = watch.state_record(line)
+                if (row["tick"] != count + 1 or type(row.get("phase")) is not int or
+                        row["phase"] not in (0, 1) or
+                        not re.fullmatch(r"[0-9A-Fa-f]{8}", str(row.get("frontier", ""))) or
+                        (row["phase"] == 0 and row["frontier"] != "00000000") or
+                        (last and last["phase"])):
+                    raise ValueError("last-complete trace has invalid or discontinuous states")
+                order.accept("state", row["tick"])
+                count += 1
+                last = row
+    if (not last or order.pending is not None or raw_count != count or
+            type(proof.get("applied_samples")) is not int or proof["applied_samples"] != count or
+            proof.get("host_cleanup") != {"status": "complete"} or cleanup_count != 1 or
+            json.dumps(last, sort_keys=True) != json.dumps(terminal, sort_keys=True) or
+            proof.get("trace_sha256") != digest.hexdigest()):
+        raise ValueError("last-complete trace/verification binding failed")
+    through = last["tick"] - last["phase"]
+    if through < 1:
+        raise ValueError("last-complete trace has no completed tick")
+    return dict(mode="last-complete", through_tick=through,
+                terminal_tick=last["tick"], terminal_phase=last["phase"],
+                trace_sha256=digest.hexdigest(),
+                verification_sha256=hashlib.sha256(proof_bytes).hexdigest())
+
+
 def replay(args):
     peripheral = peripheral_module.PeripheralTape(watch.raw_record)
     try:
@@ -242,6 +300,13 @@ def _replay(args, peripheral):
     if save_slot is not None and (type(save_slot) is not int or not 0 <= save_slot < 20):
         raise ValueError("save slot must be in 0..19")
     ref = args.reference.resolve()
+    bound = None
+    if getattr(args, "through_last_complete", False):
+        if args.through_tick is not None:
+            raise ValueError("choose through-tick or through-last-complete")
+        args = argparse.Namespace(**vars(args))
+        bound = last_complete_bound(ref)
+        args.through_tick = bound["through_tick"]
     launch = recorded_launch(ref)
     original = launch.get("argv", launch.get("command"))
     if not original or len(original) < 7 or original[5] != "--raw-r200-tape":
@@ -331,6 +396,9 @@ def _replay(args, peripheral):
         raise ValueError("movie schedule differs from the recording")
     baseline = watch.Baseline(ref / "stderr.log", args.from_tick, args.through_tick,
                               ignore_scene=args.ignore_scene, raw_from_index=0)
+    if bound and (baseline.sha256 != bound["trace_sha256"] or
+                  digest(ref / "verification.json") != bound["verification_sha256"]):
+        raise ValueError("last-complete reference changed during preflight")
     trial = args.destination.absolute().resolve()
     if trial == ref or ref in trial.parents:
         raise ValueError("choose an independent, fresh destination for the new run")
@@ -389,6 +457,9 @@ def _replay(args, peripheral):
                 "card_before": expected, "exe_sha256": receipt["executable_sha256"],
                 "tape_sha256": tape_hash, "movie_poll_schedule": str(polls) if polls else None,
                 "movie_poll_schedule_sha256": schedule_hash}
+    recorded["through_tick"] = args.through_tick
+    if bound is not None:
+        recorded["comparison_bound"] = bound
     if enemy_metadata is not None:
         recorded["enemy_observation_requested"] = enemy_metadata
         environment["GODHAND_QA_CPU_FRONTIER"] = "1"
@@ -533,6 +604,9 @@ def _replay(args, peripheral):
                "host_cleanup": cleanup,
                "exit": status, "seconds": comparison["elapsed_seconds"],
                "trace_sha256": digest(stderr), "comparison_sha256": digest(check)}
+    summary["through_tick"] = args.through_tick
+    if bound is not None:
+        summary["comparison_bound"] = bound
     if written_source:
         summary["written_card_source"] = dict(written_source, input_card_files=len(expected),
                                               launch_sha256=digest(trial / "launch.json"))
@@ -643,7 +717,10 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--executable", type=Path, help="override the executable kept beside the link receipt")
     parser.add_argument("--from-tick", type=int, required=True)
-    parser.add_argument("--through-tick", type=int, required=True)
+    through = parser.add_mutually_exclusive_group(required=True)
+    through.add_argument("--through-tick", type=int)
+    through.add_argument("--through-last-complete", action="store_true",
+                         help="derive comparison end from the authenticated reference trace/verification")
     parser.add_argument("--tick-cap", type=int)
     parser.add_argument("--expect-save-slot", type=int, metavar="N",
                         help="require an actual write in slot 0..19 of a separate replay card")
@@ -686,7 +763,7 @@ def main():
     cadence.add_argument("--window-cadence-from-tick", type=int,
                          help="run fast before this 1-based tick, then pace at the Windows frame rate")
     args = parser.parse_args()
-    if args.tick_cap is not None and args.tick_cap < args.through_tick:
+    if args.tick_cap is not None and args.through_tick is not None and args.tick_cap < args.through_tick:
         parser.error("tick cap must cover the comparison window")
     try:
         replay(args)
