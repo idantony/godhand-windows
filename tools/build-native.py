@@ -85,7 +85,8 @@ def missing_full_suite_references(project):
 # too. Registry/decode/recording-transport checks here do not open audio devices.
 # This is an exact manifest contract, NOT a prefix or input-type allow rule.
 # Re-review changed fixtures for external effects before extending this list.
-# In particular player-springs writes an oracle file, om309 opens audio_output,
+# Both actor-matrix (optional rotation corpus) and player-springs can
+# write external files. OM309 opens audio_output,
 # enemy-resources can opt into hardware; scratch/movie/other platform/QA/audio and all
 # unknown tests remain serial. Serial tests are barriers, not merely one worker.
 PARALLEL_EXTRA_TESTS = frozenset({
@@ -95,7 +96,6 @@ PARALLEL_EXTRA_TESTS = frozenset({
     ('game-actor-model', 'tests/core/test_game_actor_model.c', 'iso'),
     ('game-actor-packets', 'tests/core/test_game_actor_packets.c', 'iso'),
     ('game-actor-model-nodes', 'tests/core/test_game_actor_model_nodes.c', 'iso'),
-    ('game-actor-matrix', 'tests/core/test_game_actor_matrix.c', 'none'),
     ('game-actor-motion', 'tests/core/test_game_actor_motion.c', 'iso'),
     ('game-actor-motion-call', 'tests/core/test_game_actor_motion_call.c', 'iso'),
     ('game-actor-motion-ik', 'tests/core/test_game_actor_motion_ik.c', 'iso'),
