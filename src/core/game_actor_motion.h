@@ -34,6 +34,9 @@ typedef struct gh_actor_motion_bindings {gh_actor_model *model;const uint8_t *re
  const gh_object_view *(*borrowed_sequence_resource)(void *,const struct gh_actor_motion *);
 } gh_actor_motion_bindings;
 int gh_actor_motion_capture_borrowed_resource(gh_actor_motion_bindings *,const gh_actor_model *);
+/* Issued11CEE8 row1DA0 remains lent until PL00 finishes, independent of
+ * the same live lender's later AI selector. Registry/resource/C1 proof only. */
+int gh_actor_motion_bound_devil_hold(const struct gh_actor_motion *);
 /* Host-only evidence of a completed explicit original2A8578 invocation.
  * No guest fields, control decisions or random draws are represented here. */
 typedef struct {const gh_actor_model *model;const gh_boot_work *work;const uint8_t *resource;

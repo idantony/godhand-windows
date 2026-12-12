@@ -35,6 +35,36 @@ int gh_actor_motion_capture_borrowed_resource(gh_actor_motion_bindings *b,const 
  b->borrowed_resource_occurrence=(uint8_t)occurrence;b->borrowed_resource_snapshot_known=1;
  return 1;
 }
+/* 11CEE8 phase1 reads694/550/76C, never the lender's AI state. A completed
+ * native C1 is the continuation authority after2705D8 returns the lender. */
+int gh_actor_motion_bound_devil_hold(const gh_actor_motion *s)
+{
+ if(!s||!s->bound||!s->complete||!s->sequence_valid||!s->b.model||!s->b.work||
+    !s->b.borrowed_resource_owner||!s->b.borrowed_resource_entry||!s->b.borrowed_resource_pools||
+    !s->b.borrowed_resource_handle||s->b.borrowed_resource_snapshot_known||s->b.borrowed_sequence_resource)return 0;
+ const gh_enemy_entry *e=s->b.borrowed_resource_entry;void *registered=NULL;
+ if(gh_room_object_lookup(s->b.borrowed_resource_pools,s->b.borrowed_resource_handle,
+     GH_ROOM_OBJECT_ENEMY,e,&registered)||registered!=&e->object)return 0;
+ const gh_actor_model *m=s->b.model,*owner=s->b.borrowed_resource_owner;
+ const uint8_t *p=m->root.bytes;const gh_object_view *r=&e->resource;
+ if(owner!=&e->initialize.model.model||owner->work!=s->b.work||owner->pools!=s->b.borrowed_resource_pools||
+    e->handle!=s->b.borrowed_resource_handle||!gh_enemy_entry_devil_hold_source(e)||
+    !gh_enemy_entry_model_has_registered_resource(owner)||
+    !p||m->native_identity!=m||!m->bound||!m->parts_ready||m->enemy_entry||m->motion_owner!=s||
+    m->work!=s->b.work||m->root.size<GH_TITLE_PLAYER_BYTES||m->root.original_vtable214!=0x41d220||
+    rd(p+0x214)!=0x41d220||half(p+0x2fe)!=0x100||rd(p+0x2f4)!=0x00010d01u||
+    rd(p+0x694)!=e->handle||s->flags||s->start_frame_bits||s->blend_frames||
+    !r->file_extent_known||r->file_extent<0x1da8||r->file_extent>r->size||
+    s->b.resource!=r->bytes||s->b.resource_bytes!=r->size||s->motion.bytes!=r->bytes||s->motion.size!=r->size||
+    s->motion.offset!=rd(r->bytes+0x1da0)||s->sequence_offset!=rd(r->bytes+0x1da4))return 0;
+ const gh_actor_motion_invocation *c=&s->original_call;gh_motion_view clip;
+ return c->complete&&c->release_previous&&c->model==m&&c->work==s->b.work&&
+    c->resource==r->bytes&&c->resource_bytes==r->size&&c->motion_offset==s->motion.offset&&
+    c->candidate_offset==s->sequence_offset&&!c->start_frame_bits&&!c->blend_frames&&!c->flags&&
+    !gh_motion_open_mtb3(r->bytes,r->file_extent,s->motion.offset,&clip)&&
+    clip.frames==s->motion.frames&&clip.count==s->motion.count&&clip.flags==s->motion.flags;
+}
+
 static void wr(uint8_t*p,uint32_t n){memcpy(p,&n,4);}
 static float scalar(const uint8_t*p){float x;memcpy(&x,p,4);return x;}
 static int span(size_t n,size_t o,size_t z){return o<=n&&z<=n-o;}

@@ -96,9 +96,9 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
     * registry and source witness survive independently of its old parent. */
    const int devil_hold=state==0x00010d01u&&gh_enemy_entry_devil_hold_source(entry)&&
       gh_enemy_entry_has_registered_transform_resource(entry)&&
-      !owner->root.bytes[0x2f4]&&
-      (owner->root.bytes[0x2f5]==0x50||owner->root.bytes[0x2f5]==0x6c)&&
-      owner->root.bytes[0x2f6]<=1&&!owner->root.bytes[0x2f7];
+      ((!owner->root.bytes[0x2f4]&&
+        (owner->root.bytes[0x2f5]==0x50||owner->root.bytes[0x2f5]==0x6c)&&
+        owner->root.bytes[0x2f6]<=1&&!owner->root.bytes[0x2f7])||gh_actor_motion_bound_devil_hold(s));
    const size_t row=devil_hold?0x1da0:boss_throw?(m->root.bytes[0x2f7]?0x1bb0:0x1bb8):paired_release?0xc90:escape?0x538:short_grab?0x520:dead_long?0x810:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
    if((!short_grab&&!long_grab&&!escape&&!paired_release&&!boss_throw&&!devil_hold)||!span(resource->file_extent,row,8)||
       s->motion.offset!=w(data+row)||s->sequence_offset!=w(data+row+4)||

@@ -4347,6 +4347,8 @@ static int check_devil_player_selector_d(gh_enemy_ems *owner,gh_enemy_entry *ent
     return 0;
 }
 
+#include "registered_devil_hold_continuation_fixture.inc"
+
 typedef struct {const gh_effect_create_bindings *effects;const gh_title_player_view *actor;
  unsigned reject,attempts,completed;} original_motion_release_fixture;
 static gh_actor_motion_status original_motion_release(void *opaque,const gh_title_player_view *actor,
@@ -8441,6 +8443,8 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         CHECK(!check_devil_heat_wave(b,&transformed,&player,&tail,&lb,&ledger));
 
         CHECK(!check_devil_player_selector_d(owner,transformed.devil_entry,&player,&setup.model,
+            b->solids,&factory.resource,elf,elf_size));
+        CHECK(!check_devil_hold_continuation(owner,transformed.devil_entry,&player,&setup.model,
             b->solids,&factory.resource,elf,elf_size));
         gh_enemy_actor_bindings *mutable_bindings=(gh_enemy_actor_bindings *)b;
         const gh_motion_effect_consumer saved_effect=mutable_bindings->effect;

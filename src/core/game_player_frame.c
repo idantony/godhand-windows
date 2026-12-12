@@ -1996,6 +1996,19 @@ static gh_player_frame_status hurt_devil_grab_0011cee8(gh_game_player_frame *s)
  const gh_title_player_view *attacker=b->grab_attacker;
  uint8_t *p=actor->bytes;
  gh_enemy_ems_live live={0};uint32_t pc=0;
+ const gh_actor_motion *held=b->model?b->model->motion_owner:NULL;
+ const int continuing=held&&held->b.model==b->model&&b->model->root.bytes==p&&
+    gh_actor_motion_bound_devil_hold(held)&&attacker&&
+    held->b.borrowed_resource_entry&&attacker==&held->b.borrowed_resource_entry->object.view&&
+    held->b.resource==b->grab_resource.bytes&&held->b.resource_bytes==b->grab_resource.size&&
+    b->grab_resource.file_extent_known&&
+    b->grab_resource.file_extent==held->b.borrowed_resource_entry->resource.file_extent&&
+    b->grab_resource.source.owner==held->b.borrowed_resource_entry->resource.source.owner&&
+    b->grab_resource.source.owner_identity==held->b.borrowed_resource_entry->resource.source.owner_identity&&
+    b->grab_resource.source.generation==held->b.borrowed_resource_entry->resource.source.generation&&
+    b->grab_resource.source.kind==held->b.borrowed_resource_entry->resource.source.kind&&
+    b->grab_resource.source.bytes==held->b.borrowed_resource_entry->resource.source.bytes&&
+    b->grab_resource.source.size==held->b.borrowed_resource_entry->resource.source.size;
  if(!actor->alias_f0||!attacker||!attacker->bytes||
     attacker->size<0x1944||!b->enemies||!w(p+0x694)||
     gh_enemy_ems_live_at(b->enemies,w(p+0x694),&live)||!live.devil||live.enemy202||
@@ -2006,8 +2019,8 @@ static gh_player_frame_status hurt_devil_grab_0011cee8(gh_game_player_frame *s)
     attacker->original_vtable214!=0x4479c8||w(attacker->bytes+0x214)!=0x4479c8||
     half(attacker->bytes+0x2fe)!=0x220||w(attacker->bytes+0x564)!=0x220||
     half(attacker->bytes+0x640)!=0xff||attacker->bytes[0x1650]||w(attacker->bytes+0x16c4)||
-    attacker->bytes[0x2f4]||(attacker->bytes[0x2f5]!=0x50&&attacker->bytes[0x2f5]!=0x6c)||
-    attacker->bytes[0x2f6]>1||attacker->bytes[0x2f7]||p[0x2f6]>1||p[0x2f7]||
+    (!continuing&&(attacker->bytes[0x2f4]||(attacker->bytes[0x2f5]!=0x50&&attacker->bytes[0x2f5]!=0x6c)||
+      attacker->bytes[0x2f6]>1||attacker->bytes[0x2f7]))||p[0x2f6]>1||p[0x2f7]||
     b->grab_resource.bytes!=live.devil_entry->resource.bytes||
     b->grab_resource.size!=live.devil_entry->resource.size)
   return fail(s,0x11cee8,GH_PLAYER_FRAME_UNSUPPORTED);
