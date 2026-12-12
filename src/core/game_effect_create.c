@@ -891,6 +891,12 @@ static int em0f_short_strike_row(const uint8_t *row,unsigned index)
 }
 
 /* CORE038 is EM20 SEQ12C6C0's single attached PL00 hold effect. */
+/* Keep constructor, emitter admission and subsequent ESP updates in
+ * agreement. The CORE rows outlive PL00's D01 phase. */
+static int devil_player_hold_room(const gh_boot_work *work)
+{
+ return work&&(work->room==0x100||work->room==0x102);
+}
 static int devil_player_hold_row(const uint8_t *row,unsigned index)
 {
  static const uint32_t headers[]={0x1e3e0010,0x1e3e0010,0x1efe8010,0x1efe8010,0x1efe8010,0x1efe0010,0x1efe0010};
@@ -1170,7 +1176,7 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
      (w(actor->bytes+0x2fc)>>16)!=0x100||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x23||
      actor->bytes[0x2f6]!=1||actor->bytes[0x2f7])return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0&&request->index==0x38&&!request->mode){
-  if(!work||(work->room!=0x100&&work->room!=0x102)||!actor->bytes||actor->size<0x300||
+  if(!devil_player_hold_room(work)||!actor->bytes||actor->size<0x300||
      actor->original_vtable214!=0x41d220||(w(actor->bytes+0x2fc)>>16)!=0x100||
      w(actor->bytes+0x2f4)!=0x00010d01u||scale!=w(actor->bytes+0x114))return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0&&request->index==0x4d&&!request->mode){
@@ -1954,7 +1960,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  }
  if(c->request.bank==0&&c->request.index==0x38){
   const gh_title_player_view *actor=c->request.actor;
-  if(!c->configuration_nested_scale||(b->work->room!=0x100&&b->work->room!=0x102)||c->request.mode||c->request.selector!=-1||
+  if(!c->configuration_nested_scale||!devil_player_hold_room(b->work)||c->request.mode||c->request.selector!=-1||
      !actor||!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x41d220||
      (w(actor->bytes+0x2fc)>>16)!=0x100||w(actor->bytes+0x2f4)!=0x00010d01u||
      c->configuration_nested_scale!=w(actor->bytes+0x114)||c->count!=7||!b->model||
@@ -2542,8 +2548,7 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
   const unsigned part=record[0xbe];
   return part<view->model->part_count&&view->part==view->model->parts+part&&wake_strike_effect_row(record);
  }
- if(profile==0x00380000u&&!w(payload+0x110)&&view->model->work&&
-    view->model->work->room==0x100){
+ if(profile==0x00380000u&&!w(payload+0x110)&&devil_player_hold_room(view->model->work)){
   const unsigned part=record[0xbe];
   if(part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
   for(unsigned i=0;i<7;++i)if(devil_player_hold_row(record,i))return 1;

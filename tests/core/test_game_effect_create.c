@@ -177,11 +177,12 @@ static void test_em0a_player_hold_impact(const void *core,size_t core_size,const
  work->room=saved_room;put(player->bytes+0x2f4,saved_state);
 }
 
-static void test_r100_devil_player_hold_effect(const void *core,size_t core_size,const gh_bundle *room,
- gh_actor_model *model,gh_title_player_view *player,gh_boot_work *work,const void *elf,size_t elf_size)
+static void test_devil_player_hold_effect(const void *core,size_t core_size,const gh_bundle *room,
+ gh_actor_model *model,gh_title_player_view *player,gh_boot_work *work,const void *elf,size_t elf_size,
+ uint16_t room_id)
 {
  const uint16_t old_room=work->room;const uint32_t old_state=w(player->bytes+0x2f4);
- work->room=0x100;put(player->bytes+0x2f4,0x00010d01);
+ work->room=room_id;put(player->bytes+0x2f4,0x00010d01);
  const gh_effect_create_request request={.bank=0,.index=0x38,.mode=0,.selector=-1,.actor=player};
  const uint32_t scale=w(player->bytes+0x114);gh_effect_create_call call={0};
  C(gh_effect_create_actor_sequence_0014fb48(&call,&request,scale)==GH_EFFECT_UNSUPPORTED);
@@ -191,7 +192,7 @@ static void test_r100_devil_player_hold_effect(const void *core,size_t core_size
  }
  put(player->bytes+0x2f4,0x00010d01);work->room=0x101;
  C(gh_effect_create_actor_sequence_in_room_0014fb48(&call,&request,scale,work)==GH_EFFECT_UNSUPPORTED);
- work->room=0x100;
+ work->room=room_id;
  uint8_t *esp=calloc(1,0x100180),*emitters=calloc(1,0x26060);gh_game_effects *effects=calloc(1,sizeof(*effects));
  C(esp&&emitters&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emitters,0x26060,core,core_size,room));
  gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,123);const gh_game_mt original=random;
@@ -224,7 +225,7 @@ static void test_r100_devil_player_hold_effect(const void *core,size_t core_size
     gh_effect_player_attachment_emitter_is_bound(&view));
   put(player->bytes+0x2f4,0);C(gh_effect_player_attachment_emitter_is_bound(&view));
   put(player->bytes+0x2f4,0x00010d01);
-  work->room=0x101;C(!gh_effect_player_attachment_emitter_is_bound(&view));work->room=0x100;
+  work->room=0x101;C(!gh_effect_player_attachment_emitter_is_bound(&view));work->room=room_id;
  }
  C(!gh_game_effect_create_00306528(&call,&b)&&!memcmp(&random,&expected,sizeof(random)));
  gh_effects_frame_globals globals={0};gh_display_state display={0};
@@ -315,7 +316,7 @@ static void test_r100_devil_player_hold_effect(const void *core,size_t core_size
  }
  gh_effect_create_forget_on_owner_destroy(effects);free(esp);free(emitters);free(effects);
  work->room=old_room;put(player->bytes+0x2f4,old_state);
- puts("PASS actual R100 Devil/PL00 CORE38 seven original EST rows, typed consumers, exclusions, corruption rejection and constructor retry MT");
+ printf("PASS Devil/PL00 CORE38 room%03X seven original EST rows, typed consumers, exclusions, corruption rejection and constructor retry MT\n",room_id);
 }
 
 static void test_r105_em00_trail(gh_disc *disc, gh_heap *heap, const void *core, size_t core_size)
@@ -2056,7 +2057,8 @@ int main(int argc,char**argv){C(argc==3);test_r102_charge_sequence_owner();conte
 
  test_em0a_player_hold_impact(core,core_size,&bundle,&c.model,&player.view,&work);
  test_r100_item_and_roulette_player_effects(core,core_size,&bundle,&c.model,&player.view,&work);
- test_r100_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size);
+ test_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size,0x100);
+ test_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size,0x102);
 
  gh_effect_view saved_table=effects->resources[0].tbl1;uint8_t malformed[4];put(malformed,0xffffffff);effects->resources[0].tbl1=(gh_effect_view){malformed,sizeof(malformed)};
  gh_effect_create_request bad_request={.bank=0,.index=0x21,.actor=&player.view,.mode=3,.selector=-1};gh_effect_create_call bad={0};C(!gh_effect_create_begin(&bad,&bad_request)&&gh_game_effect_create_00306528(&bad,&eb)==GH_EFFECT_BOUNDS&&bad.frontier==0x306030&&!w(emit+0x26000));effects->resources[0].tbl1=saved_table;
