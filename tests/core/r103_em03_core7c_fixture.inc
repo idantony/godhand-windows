@@ -1,3 +1,4 @@
+#include "r103_wall_audio_fixture.inc"
 /* Genuine EM04/MD1 registered R103 stamp6/7, isolated from damage fixtures. */
 static void check_r103_em03_core7c(gh_disc *disc,gh_heap *heap,gh_audio_registry *registry,
  const gh_se_mix *mix,const gh_actor_attached_sound_bindings *template)
@@ -25,6 +26,7 @@ static void check_r103_em03_core7c(gh_disc *disc,gh_heap *heap,gh_audio_registry
   C(gh_enemy_entry_002905d0(entry,&eb,&request,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&entry->published);
   gh_actor_model *model=&entry->initialize.model.model;uint8_t *raw=entry->object.view.bytes;
   C(gh_enemy_entry_model_has_registered_resource(model)&&entry->initialize.model.occurrence==1);
+  if(stamp==7)check_r103_wall_audio(disc,registry,mix,template,&tables,entry);
   uint8_t *saved=malloc(model->root.size);C(saved);memcpy(saved,raw,model->root.size);
   for(unsigned trial=0;trial<12;trial++){
    memcpy(raw,saved,model->root.size);memcpy(raw+0x2f4,&(uint32_t){0x01006900},4);memcpy(row,saved_row,48);
