@@ -418,7 +418,9 @@ static int registered_em0a_heavy_recoil(const gh_enemy202_move *s,const uint8_t 
  const uint8_t *initial=elf_span(s->elf,s->elf_bytes,0x43e874,4);
  const uint8_t *land=elf_span(s->elf,s->elf_bytes,0x43ea60,4);
  if(!initial||word(initial)!=0x24fa18||!land||word(land)!=0x2502a8)return 0;
- if(!p[0x2f6])return gh_enemy_registered_roulette_shockwave_take(s->enemy);
+ if(!p[0x2f6])return word(p+0x17b4)==20?
+    (s->damage.effect==0x2f&&gh_enemy_registered_charge_body_take(s->enemy)):
+    gh_enemy_registered_roulette_shockwave_take(s->enemy);
  const gh_actor_motion *m=s->runtime.motion;const gh_object_view *r=&s->runtime.entry->resource;
  if(!m->bound||!m->complete||!m->sequence_valid||m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent)return 0;
  for(size_t row=0x9f8;row<=0xa20;row+=8)
@@ -449,7 +451,7 @@ static int registered_charge_recoil_entry(const gh_enemy202_move *s,const uint8_
     return s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.entry->object.view.bytes==p&&
         s->runtime.motion==&s->enemy->motion.motion&&word(p+0x2f4)==0x00000301u&&
         positive_hp(p)&&word(p+0x17b4)==20&&s->damage.effect==0x2f&&
-        gh_enemy_r102_charge_body_take(s->enemy);
+        gh_enemy_registered_charge_body_take(s->enemy);
 }
 
 static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_move *s,uint8_t *p)

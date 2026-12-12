@@ -238,7 +238,7 @@ static gh_effect_status enemy_knockdown(gh_effect_create_call *c,
   const int em03=r104_charge_actor(actor)&&actor->size>=0x17b8&&w(actor->bytes+0x17b4)==80;
   const gh_actor_motion *motion=model?model->motion_owner:NULL;
   const int registered=motion&&motion->b.model==model&&
-      ((registered_em0a_owner(model,actor)&&gh_actor_motion_registered_em0a_recoil(&motion->b))||
+      ((gh_effect_registered_em0a_charge_owner(model,actor)&&gh_actor_motion_registered_em0a_recoil(&motion->b))||
        (registered_em00_owner(model,actor)&&gh_actor_motion_registered_em00_recoil(&motion->b))||
        (model->root.bytes==actor->bytes&&gh_actor_motion_bound_arena_recoil(motion)));
   if((!registered&&!arena&&!em03&&!r200_shockwave_actor(actor)&&!r100_stamp10_recoil_owner(actor))||(w(actor->bytes+0x2f4)&0xffffu)!=0x0301)return GH_EFFECT_UNSUPPORTED;

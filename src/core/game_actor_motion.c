@@ -318,6 +318,16 @@ int gh_actor_motion_bound_em00_death(const gh_actor_motion *motion)
 
 int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *b)
 {
+ if(b&&b->work&&b->work->room==0x103&&b->model&&b->model->enemy_entry){
+  const gh_enemy_entry *e=b->model->enemy_entry;
+  if(b->model->work!=b->work||!gh_effect_registered_em0a_charge_owner(b->model,&e->object.view)||
+     b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent||
+     b->resource_bytes<0xa28)return 0;
+  const uint8_t *p=b->model->root.bytes;
+  return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&p[0x17c3]<=1&&
+      rd(p+0x17b4)==20&&half(p+0x54a)>0&&half(p+0x54a)<0x8000&&
+      !rd(p+0x6ec)&&!rd(p+0x70c)&&!rd(p+0x730)&&!rd(p+0x738);
+ }
  if(!registered_unarmed_resource(b,0x20a,2,0xa28))return 0;
  const uint8_t *p=b->model->root.bytes;
  return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&rd(p+0x17b4)==80;
