@@ -665,7 +665,7 @@ static int bound_transform_call(const gh_actor_motion *m,uint32_t blend)
     !call->start_frame_bits&&call->blend_frames==blend&&call->flags==m->flags;
 }
 
-/* 23C344 runs 2A84A8 before binding. 2705D8 may replace the selector
+/* 23C344 and 23D134 run 2A84A8 before binding. 2705D8 may replace the selector
  * before the final root deltas and the marker-triggered cue are consumed. */
 int gh_actor_motion_bound_transform_recovery(const gh_actor_motion *m)
 {
@@ -725,7 +725,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
     (rd(root+0x2f4)==1||rd(root+0x2f4)==0x101)&&
     transform_front_row(b,motion,candidate,root[0x2f5]==1))return 1;
  if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&
-    rd(root+0x2f4)==0x6b00&&root[0x17c3]&&registered_transform_recovery_row(b,motion,candidate))
+    (rd(root+0x2f4)==0x6b00||rd(root+0x2f4)==0x6c00)&&root[0x17c3]&&registered_transform_recovery_row(b,motion,candidate))
   return 1;
  int leap=west_leap_mirror_start(b,motion,candidate,start,blend,flags);
  if(flags==2&&!start&&gh_actor_motion_registered_em0a_fall(b)){

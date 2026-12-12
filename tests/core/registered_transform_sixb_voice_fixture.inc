@@ -18,10 +18,10 @@ static void verify_transform_sixb_voice(gh_enemy_entry *e,gh_actor_motion *motio
  const gh_actor_motion_bindings original_binding=motion->b;
  const uint16_t room=e->b.work->room;e->b.work->room=0x102;
  unsigned vectors=0;
- for(unsigned row=0;row<2;++row)for(unsigned mirror=0;mirror<2;++mirror)
+ for(unsigned six_c=0;six_c<2;++six_c)for(unsigned row=0;row<2;++row)for(unsigned mirror=0;mirror<2;++mirror)
  for(unsigned request_program=10;request_program<=11;++request_program)
  for(unsigned wanted=0;wanted<(request_program==10?2u:1u);++wanted){
-  memcpy(a,saved,model->root.size);memcpy(a+0x2f4,&(uint32_t){0x6b00u},4);
+  memcpy(a,saved,model->root.size);memcpy(a+0x2f4,&(uint32_t){six_c?0x6c00u:0x6b00u},4);
   a[0x17c3]=(uint8_t)mirror;memcpy(a+0x424,&(uint16_t){0},2);model->motion_owner=motion;
   const size_t offset=row?0x1d70:0x1d68;gh_actor_motion_call bind={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,motion,&motion->b,

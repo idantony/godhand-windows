@@ -8548,19 +8548,19 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     /* 23C168 dispatches by dependency, including an issued transformation
      * after the originating enemy has retired. After 2705D8 the current
      * selector may already belong to the next frame. */
-    const int devil=!enemy&&s->pending_ai_pc==0x23b968&&dependency==0x220&&
+    const int devil=!enemy&&(s->pending_ai_pc==0x23b968||substate6c)&&dependency==0x220&&
         half(p+0x2fe)==0x220&&stamp==0xff;
     if(!enemy&&!devil)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
     const int registered_devil=devil&&registered_devil_resource(s);
     if(registered_devil){
         const int post_choice=(s->substate67_stage>=ROOT_ROTATION&&s->substate67_stage<=CUE_SOUND)||
             (s->substate67_stage>=5&&s->substate67_stage<SELECT_MOTION);
-        if((!post_choice&&(half(p+0x2f4)!=0x6b00||p[0x2f6]>1||p[0x2f7]))||
+        if((!post_choice&&(half(p+0x2f4)!=(substate6c?0x6c00:0x6b00)||p[0x2f6]>1||p[0x2f7]))||
            ((post_choice||p[0x2f6])&&!gh_actor_motion_bound_transform_recovery(motion)))
-            return stop(s,0x23b968,GH_ACTOR_MOTION_UNSUPPORTED);
+            return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!s->wait_resource.owner)s->wait_resource=runtime->entry->resource.source;
-    }else if(devil&&(runtime->entry->transform_owner||work->room!=0x100||p[0x2f7]))
-        return stop(s,0x23b968,GH_ACTOR_MOTION_UNSUPPORTED);
+    }else if(devil&&(substate6c||runtime->entry->transform_owner||work->room!=0x100||p[0x2f7]))
+        return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r101_em0f=substate6c&&r101_arena_em0f(enemy)&&!p[0x2f7];
     /* Patched SLUS 23C680 underflows dep0200 into the same default table.
      * The stamp8 unarmed bind reaches 23D134 with t1 zero. */
@@ -8606,7 +8606,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int r102_armed_6c=substate6c&&work->room==0x102&&dependency==0x200&&
         stamp==3&&p[0x1650]==1&&room_weapon&&room_weapon->runtime_kind==0x363;
     /* The original EM02 6C with OM363 starts resource row 3E4. */
-    const int r100_armed_6c=substate6c&&r100_armed_em02(enemy,p)&&held&&held->weapon&&
+    const int r100_armed_6c=substate6c&&enemy&&r100_armed_em02(enemy,p)&&held&&held->weapon&&
         held->weapon->kind==0x363;
     const int arena_em0a=substate6c&&r103_arena_em0a(runtime->entry)&&!p[0x2f7];
     const int boss=substate6c&&r103_arena_boss(runtime->entry)&&!p[0x2f7];
@@ -8682,12 +8682,13 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         }else if(gate_em0a||arena_em0a){
             const unsigned count=substate6c?6u:9u;
             s->reaction_resource_offset=(uint16_t)(0xb84+8*(random%count));
+        }else if(devil){
+            /* 43AF58 -> 23CFF0 shares 23C168's low-bit pair. */
+            s->reaction_resource_offset=(uint16_t)((random&1u)?0x1d68:0x1d70);
         }else if(substate6c){
             s->reaction_resource_offset=(uint16_t)(0x3c4+8*(random%6u));
             /* 23D100 selects the weapon row after the default draw. */
             if(p[0x2f7]||r101_held||r102_armed_6c||r100_armed_6c)s->reaction_resource_offset=0x3e4;
-        }else if(devil){
-            s->reaction_resource_offset=(uint16_t)((random&1u)?0x1d68:0x1d70);
         }else{
             /* 23C308 overrides the default MT-selected resource when the
              * actor has a weapon. The default dispatch still draws once. */
@@ -14598,7 +14599,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
             return advance_attack_0021a538(s,p);
         if(s->pending_ai_pc==0x21fd50)
             return advance_devil_combo_0021fd50(s,p);
-        if(s->pending_ai_pc==0x23b968)
+        if(s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620)
             return advance_substate6b_or_6c(s,p);
         if(s->pending_ai_pc==0x234d30)
             return advance_substate4b_00234d30(s,p);

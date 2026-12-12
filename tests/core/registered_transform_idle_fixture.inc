@@ -249,8 +249,8 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
  puts("PASS own220 retreat real holding C1 reaches chooser, eight identity refusals, chooser/door-jump retry preserves actor and MT");
  /* 23C168 uses the low bit once, then 23C344 binds the real C1 before
   * the first sample. A missing body must not replay that draw or sample. */
- for(unsigned side=0;side<2;++side)for(unsigned odd=0;odd<2;++odd){
-  memcpy(a,base,sizeof(base));tf_put(a+0x2f4,0x6b00);a[0x17c3]=(uint8_t)side;
+ for(unsigned six_c=0;six_c<2;++six_c)for(unsigned side=0;side<2;++side)for(unsigned odd=0;odd<2;++odd){
+  memcpy(a,base,sizeof(base));tf_put(a+0x2f4,six_c?0x6c00:0x6b00);a[0x17c3]=(uint8_t)side;
   a[0x1864]=1;tf_put(a+0x6ec,0);tf_put(a+0x3ac,0);tf_put(a+0x104,0);
   gh_game_mt input=random,expected;uint32_t draw;
   for(unsigned n=0;;++n){
@@ -259,12 +259,12 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
    input=expected;
   }
   const size_t row=odd?0x1d68:0x1d70;
-  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x23b968,
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=six_c?0x23c620:0x23b968,
    .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
   e->b.init->random=input;
   e->resource.source.generation++;
   TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
-   move.frontier==0x23b968&&!memcmp(&input,&e->b.init->random,sizeof(input))&&a[0x1864]);
+   move.frontier==(six_c?0x23c620u:0x23b968u)&&!memcmp(&input,&e->b.init->random,sizeof(input))&&a[0x1864]);
   e->resource=resource;
   for(unsigned retry=0;retry<2;++retry){
    TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes));
@@ -275,9 +275,9 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
   }
   move.wait_resource.generation++;
   TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
-   move.frontier==0x23b968&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+   move.frontier==(six_c?0x23c620u:0x23b968u)&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
  }
- puts("PASS own220 6B both original rows and mirrors, real first sample, single MT, stale source and body retry");
+ puts("PASS own220 6B/6C both original rows and mirrors, real first sample, single MT, stale source and body retry");
  printf("PASS own220 idle flags%08X %u radius/retreat/frontness/rank/level/mirror vectors, both idle/turn C1 rows and real first samples, signed clock/attack MT, rate/body retries, 24 mirror-param and ten source/C1/owner refusals; bounded body only\n",e->request.flags,vectors);
  memcpy(a,before,sizeof(before));memcpy(manager,saved_manager,sizeof(saved_manager));e->b.init->random=random;e->b.work->room=room;e->b.save=save;tf_put((uint8_t*)e->b.work+0x5e4,flags);
 }
