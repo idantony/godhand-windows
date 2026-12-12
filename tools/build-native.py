@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 import threading
+import shutil
 from native_modules import NATIVE_MODULES
 from test_contracts import check_contracts, TestContractError
 from native_test_executables import NativeTestExecutables
@@ -254,6 +255,50 @@ def execute_extra_tests(tests, command_for, run, skipped, *, test_jobs=1):
         drain()
 
 
+def prepare_private_test_commands(cases, command_for, evidence, root):
+    """Copy only reviewed, current-build authenticated EXEs to a fresh namespace."""
+    artifacts = []
+    root.mkdir(exist_ok=False)
+    commands = []
+    created = []
+    try:
+        for case in cases:
+            if tuple(case) not in PARALLEL_EXTRA_TESTS:
+                raise ValueError('Unreviewed private test: '+case[0])
+            command = command_for(case)
+            details = evidence.before('test-'+case[0],command)
+            if details.get('identity_error') or not details.get('compiled_executable'):
+                raise ValueError('Private test has no authenticated linked executable')
+            target = root / Path(command[0]).name
+            created.append(target)
+            shutil.copyfile(command[0],target)
+            built = details['compiled_executable']
+            digest = hashlib.sha256(target.read_bytes()).hexdigest()
+            if target.stat().st_size != built['size'] or digest != built['sha256']:
+                raise ValueError('Private executable copy differs')
+            copied = dict(built,path=str(target.resolve()),private_copy_of=dict(built))
+            with evidence.lock:
+                evidence.compiled[copied['path']] = copied
+            artifacts.append(dict(path=copied['path'],size=copied['size'],sha256=digest))
+            commands.append([target,*command[1:]])
+    except BaseException:
+        for target in created:
+            target.unlink(missing_ok=True)
+        raise
+    return commands, artifacts
+
+
+def cleanup_private_test_commands(commands, copies, root):
+    removed = 0
+    for command in commands:
+        target = Path(command[0])
+        if target.parent != root or target.suffix.lower() != ".exe":
+            raise ValueError("Private cleanup target escaped its owned directory")
+        target.unlink(missing_ok=True)
+        removed += 1
+    return dict(removed_executables=removed, removed_bytes=sum(x["size"] for x in copies), retained_executable_bytes=0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-tests", action="store_true")
@@ -264,6 +309,8 @@ def main():
     parser.add_argument("--jobs", type=int, default=4, help="Independent compiler processes (1..16); device tests remain serial")
     parser.add_argument("--test-jobs", type=int, default=1,
                         help="Reviewed independent extra-test processes (1..4); >1 requires full --keep-going")
+    parser.add_argument("--private-independent-tests", action="store_true",
+                        help="Run reviewed tests from private archive copies after releasing the shared build lock")
     parser.add_argument("--hardware-audio", action="store_true", help="Run muted real-device voice, ADX, BGM and scene-flow checks")
     parser.add_argument("--adx-reference-wave", type=Path, help="Independent vgmstream WAV for the full native ADX sample comparison")
     parser.add_argument("--event-adx-reference-wave", type=Path,
@@ -286,6 +333,8 @@ def main():
     parser.add_argument("--archive-report", type=Path,
                         help="Also preserve report updates and the final result at a fresh experiment path")
     args = parser.parse_args()
+    if args.private_independent_tests and (not args.archive_report or not args.keep_going or args.skip_tests):
+        parser.error("--private-independent-tests requires --archive-report, --keep-going and executed tests")
     if not 1 <= args.test_jobs <= 4:
         parser.error("--test-jobs must be in 1..4")
     if args.test_jobs > 1 and (not args.keep_going or args.focus or args.skip_tests):
@@ -317,13 +366,21 @@ def main():
         parser.error("Object cache must stay outside authored source directories")
     if overlaps_authored_tree(scratch, PROJECT):
         parser.error("Build scratch must stay outside authored source directories")
-    with BuildDirectoryLock(scratch / "locks/native-tests", wait=True):
+    lock_started = time.monotonic()
+    with BuildDirectoryLock(scratch / "locks/native-tests", wait=True) as build_lock:
+        lock_wait = time.monotonic() - lock_started
         if archive_report and archive_report.exists():
             parser.error("Archived report appeared while waiting for the shared build directory")
-        return build_native(args, parser, scratch, compiler_cache, cache_root, archive_report)
+        return build_native(args, parser, scratch, compiler_cache, cache_root, archive_report,
+                            build_lock=build_lock, lock_wait=lock_wait)
 
 
-def build_native(args, parser, scratch, compiler_cache, cache_root, archive_report):
+def build_native(args, parser, scratch, compiler_cache, cache_root, archive_report, *, build_lock=None, lock_wait=0):
+    build_started = time.monotonic()
+    execution_cwd = PROJECT
+    sealed_artifacts = None
+    private_artifacts = []
+    inputs_sealed = False
     compiler = args.compiler.resolve()
     wave_inputs = {"adx-reference": args.adx_reference_wave,
                    "event-adx-reference": args.event_adx_reference_wave}
@@ -345,6 +402,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 "target": "x86_64-windows-gnu", "status": "running", "steps": [],
                 "test_audio_session_percent_requested": 10,
                 "is_playable_game": False, "purpose": "Verify recovered game functions and native original-disc resource access"}
+    manifest['timing'] = dict(lock_wait_seconds=round(lock_wait,6))
     report = logs / "focused-verification.json" if args.focus else native_build_report(scratch)
     latest_report = PROJECT / "analysis/native-verification.json"
 
@@ -352,7 +410,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         data = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
         # A failing parallel worker can be followed by another report update.
         # Mirror every publication so the archive retains that later evidence.
-        write_verification_reports(report, data, latest=None if args.focus else latest_report,
+        write_verification_reports(report, data, latest=None if args.focus or inputs_sealed else latest_report,
                                    archive=archive_report, terminal=terminal)
 
     report_lock = threading.Lock()
@@ -364,6 +422,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     def run(label, command):
         nonlocal last_report
         started = time.monotonic()
+        started_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
         plan = None
         # Zig's optimized C driver implicitly defines NDEBUG. Keep fixture
         # assertions active without changing any production module's flags.
@@ -398,7 +457,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 result = subprocess.CompletedProcess(command,0,"Reused verified existing test executable " + plan['fingerprint'] + "\n")
             else:
                 capture = {} if label.startswith("test-") else dict(text=True, errors="replace")
-                result = subprocess.run([str(item) for item in command], cwd=PROJECT, env=child_env,
+                result = subprocess.run([str(item) for item in command], cwd=execution_cwd, env=child_env,
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **capture)
                 if isinstance(result.stdout, bytes):
                     raw_output = result.stdout
@@ -415,9 +474,11 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         log = logs / (label + ".log")
         log.write_text(result.stdout, encoding="utf-8")
         step = {"name": label, "command": [str(item) for item in command], "returncode": result.returncode,
+                "started_utc": started_utc,
                 "seconds": round(time.monotonic() - started, 3), "log": str(log), "output": result.stdout[-8000:],
                 "process_executed": process_executed}
         step.update(details)
+        step['cwd'] = str(execution_cwd)
         if compiler_recipe is not None:step["compiler_recipe"] = compiler_recipe
         if plan:
             step['test_executable_reuse'] = dict(reused=plan['hit'],reason=plan['reason'],receipt=str(plan['receipt']),
@@ -982,7 +1043,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             with report_lock:
                 cache_writes.append((key, target))
 
-    def finish_build(status, artifacts=None):
+    def finish_build(status, artifacts=None, *, pending=False):
+        nonlocal inputs_sealed, sealed_artifacts
         failed = [step["name"] for step in manifest["steps"] if step["returncode"]]
         manifest["status"] = "failed" if failed else status
         final_sources = source_hashes(PROJECT, initial_sources)
@@ -991,7 +1053,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             manifest.update(evidence.failure('source-changed', 'Source changed during compilation/testing'))
             save_report(terminal=True)
             raise SystemExit("Source changed during compilation/testing; rebuild the stabilized inputs")
-        if executable_reuse:
+        if executable_reuse and not inputs_sealed:
             try:
                 manifest['test_executable_reuse'] = executable_reuse.finish(final_sources)
             except (OSError,ValueError) as error:
@@ -999,7 +1061,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 manifest['test_executable_reuse_error'] = str(error)
                 save_report(terminal=True)
                 raise SystemExit(str(error))
-        if cache:
+        if cache and not inputs_sealed:
             for key, target in cache_writes:
                 cache.store(key, target)
             manifest["object_cache"] = {
@@ -1009,16 +1071,68 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             print(f"Object cache: {manifest['object_cache']['hits']} reused, {len(cache_writes)} compiled", flush=True)
         manifest["source_sha256"] = final_sources
         manifest["module_names"] = [name for name, _ in prepared_modules]
-        if artifacts is None:
-            artifacts = (path for path in output.iterdir() if path.is_file())
-        manifest["artifacts"] = [{"path": str(path), "size": path.stat().st_size,
+        if not inputs_sealed:
+            if artifacts is None:
+                artifacts = (path for path in output.iterdir() if path.is_file())
+            sealed_artifacts = [{"path": str(path), "size": path.stat().st_size,
                                   "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
                                  for path in sorted(artifacts)]
-        save_report(terminal=True)
+        manifest["artifacts"] = sealed_artifacts + private_artifacts
+        manifest['timing']['elapsed_without_lock_wait_seconds'] = round(time.monotonic()-build_started,6)
+        manifest['timing']['test_step_seconds_sum'] = round(sum(s['seconds'] for s in manifest['steps'] if s['name'].startswith('test-')),6)
+        manifest['timing']['link_step_seconds_sum'] = round(sum(s['seconds'] for s in manifest['steps'] if s['name'].startswith('compile-') and 'compiled_executable' in s),6)
+        if not inputs_sealed and not pending:
+            manifest['timing']['lock_held_seconds'] = round(time.monotonic()-build_started,6)
+        save_report(terminal=not pending)
+        if pending:
+            inputs_sealed = True
+            return
         print("Report: " + str(report), flush=True)
         if failed:
             print("Failed checks: " + ", ".join(failed), flush=True)
             raise SystemExit(1)
+
+    def private_tail(cases, command_for, artifacts=None):
+        try:
+            return run_private_tail(cases,command_for,artifacts)
+        except (OSError,ValueError) as error:
+            manifest['status'] = 'failed-private-test-execution'
+            manifest.update(evidence.failure('private-test-execution',str(error)))
+            save_report(terminal=True)
+            raise SystemExit(str(error))
+
+    def run_private_tail(cases, command_for, artifacts=None):
+        nonlocal execution_cwd, logs, report, test_env
+        if not cases:
+            return
+        if not archive_report or build_lock is None:
+            raise ValueError('Private execution requires an owned OS lock and archive')
+        root = Path(str(archive_report) + '.run')
+        commands, copies = prepare_private_test_commands(cases,command_for,evidence,root)
+        # Copies are temporary execution storage, never retained build artifacts.
+        try:
+            # Complete cache publication and all mutable shared-input/EXE checks
+            # while still owning the writer lock. Never reread those paths later.
+            manifest['private_test_execution'] = dict(tests=[x[0] for x in cases],directory=str(root),
+                shared_inputs_sealed=True,lock_released=False,temporary_executable_count=len(copies),temporary_executable_bytes=sum(x['size'] for x in copies))
+            finish_build('private-tests-pending',artifacts,pending=True)
+            logs = root / 'logs';logs.mkdir()
+            temporary = root / 'tmp';temporary.mkdir()
+            execution_cwd = root
+            test_env = {**test_env,'TEMP':str(temporary),'TMP':str(temporary),'TMPDIR':str(temporary)}
+            report = root / 'verification.json'
+            manifest['timing']['lock_held_seconds'] = round(time.monotonic()-build_started,6)
+            build_lock.__exit__(None,None,None)
+            manifest['private_test_execution']['lock_released'] = True
+            manifest['private_test_execution']['lock_released_utc'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            save_report()
+            print('Shared build lock released; running reviewed private test copies',flush=True)
+            started = time.monotonic()
+            by_name = {case[0]:command for case,command in zip(cases,commands)}
+            execute_extra_tests(cases,lambda case:by_name[case[0]],run,lambda label:None,test_jobs=args.test_jobs)
+            manifest['timing']['private_test_wall_seconds'] = round(time.monotonic()-started,6)
+        finally:
+            manifest.setdefault("private_test_execution", {})["cleanup"] = cleanup_private_test_commands(commands,copies,root)
 
     def extra_test_path(name):
         return output / ("test_" + name.replace("-", "_") + ".exe")
@@ -1148,8 +1262,12 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         if focused:
             list(workers.map(compile_extra_test, focused))
     if focused:
+        deferred = []
         for case, command in focused_commands:
-            run("test-" + case[0], command)
+            if args.private_independent_tests and tuple(case) in PARALLEL_EXTRA_TESTS:
+                deferred.append(case)
+            else:
+                run("test-" + case[0], command)
         # An earlier full run may have left hundreds of unrelated programs
         # and symbol files in this shared directory. Hash the declared build
         # products and linker inputs for this selection.
@@ -1167,6 +1285,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 artifacts.add(recording_core_attack_voice_object)
         if recorded.intersection(("se-adx-sequence", "game-enemy-6b-sound")):
             artifacts.add(recording_sequence_voice_object)
+        private_tail(deferred,extra_test_command,artifacts)
         finish_build("focused-passed", artifacts)
         return
     run("compile-rng-tests", common + ["-Isrc/core", objects["rng"], "tests/core/test_rng.c", "-o", output / "test_rng.exe"])
@@ -1248,8 +1367,12 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         def skipped_extra_test(label):
             with report_lock:
                 manifest.setdefault("skipped_checks", []).append({"name": label, "reason": "Explicit hardware/codec opt-in not supplied"})
-        execute_extra_tests(extra_tests, extra_test_command, run, skipped_extra_test,
+        deferred = [case for case in extra_tests if args.private_independent_tests and
+                    tuple(case) in PARALLEL_EXTRA_TESTS and extra_test_command(case) is not None]
+        locked_tests = [case for case in extra_tests if case not in deferred]
+        execute_extra_tests(locked_tests, extra_test_command, run, skipped_extra_test,
                             test_jobs=args.test_jobs)
+        private_tail(deferred,extra_test_command)
     manifest["limitations"] = ["Developer native startup/MC/movie/Main execution reaches an explicit original-callee frontier; full boot/game frame/scene rendering incomplete",
                                "Real limited MC voices and Movie0 device output use explicit native references; full BGM/SPU2 audio behavior incomplete",
                                "Serial task sleep/start/exit use native fibers; state4, async EE syscalls, interrupt/priority preemption remain unsupported",

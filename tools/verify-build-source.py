@@ -4,6 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 import sys
+import ast
 
 # Share the existing receipt path, hash and successful-step policy.
 spec = importlib.util.spec_from_file_location(
@@ -54,6 +55,7 @@ def native(path, snapshot, manifest):
             'Native project/cwd differs from snapshot')
     names = proof.steps(report, 'native')
     tests = 0
+    reviewed_private = None
     for row in report['steps']:
         for source in row.get('compiled_sources', []):
             relative = Path(source['path']).resolve().relative_to(snapshot).as_posix()
@@ -63,7 +65,34 @@ def native(path, snapshot, manifest):
             continue
         require(row.get('process_executed') is True and not row.get('identity_error'),
                 'Native test was not executed: ' + row['name'])
-        require(Path(row.get('cwd', '')).resolve() == snapshot, 'Native test cwd differs')
+        private = report.get('private_test_execution', {})
+        private_cwd = Path(row.get('cwd', '')).resolve()
+        copied = row.get('compiled_executable', {}).get('private_copy_of')
+        if copied is not None:
+            if reviewed_private is None:
+                policy = snapshot / 'tools/build-native.py'
+                require(manifest.get('tools/build-native.py') == digest(policy), 'Private review policy differs')
+                assignment = next(x for x in ast.parse(policy.read_text(encoding='utf-8-sig')).body
+                                  if isinstance(x,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='PARALLEL_EXTRA_TESTS' for t in x.targets))
+                reviewed_private = {(x[0],x[1]) for x in ast.literal_eval(assignment.value.args[0])}
+            require(any((row['name'][5:],Path(x['path']).resolve().relative_to(snapshot).as_posix()) in reviewed_private
+                        for x in row.get('compiled_sources', [])), 'Unreviewed private native test')
+            from native_build_evidence import source_binding
+            output = row.get('test_output', {})
+            require(private.get('lock_released') is True and private.get('shared_inputs_sealed') is True and
+                    row['name'][5:] in private.get('tests', []) and
+                    private_cwd == Path(private.get('directory', '')).resolve() ==
+                    Path(output.get('archive_report', '')+'.run').resolve() and
+                    Path(row['command'][0]).resolve().parent == private_cwd,
+                    'Private native execution namespace differs')
+            require(any(x.get('compiled_executable') == copied and x['name'].startswith('compile-')
+                        for x in report['steps']) and
+                    all(copied.get(k) == row['compiled_executable'].get(k) for k in ('size','sha256','sources')),
+                    'Private native copy lacks original linked identity')
+            require(output.get('source_manifest_sha256') == source_binding(report['initial_source_sha256']),
+                    'Private native source binding differs')
+        else:
+            require(private_cwd == snapshot, 'Native test cwd differs')
         command = row.get('command', [])
         if command and Path(command[0]).suffix.lower() == '.exe':
             actual, built = row.get('execution_executable'), row.get('compiled_executable')

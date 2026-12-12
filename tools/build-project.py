@@ -32,6 +32,8 @@ def build_commands(args, project=None):
     verification = [sys.executable, "-B", str(project / "tools/build-native.py"),
                     "--scratch", str(tools_root), *common]
     verification.extend(["--test-jobs", str(getattr(args, "test_jobs", 1))])
+    if getattr(args, "private_independent_tests", False):
+        verification.append("--private-independent-tests")
     for name in args.focus:
         verification.extend(["--focus", name])
     if args.hardware_audio:
@@ -209,6 +211,8 @@ def main(argv=None):
     parser.add_argument("--hardware-audio", action="store_true")
     parser.add_argument("--keep-going", action="store_true",
                         help="finish independent native tests after failures; still fail the report")
+    parser.add_argument("--private-independent-tests", action="store_true",
+                        help="run reviewed native tests privately after releasing the shared build lock")
     reuse = parser.add_mutually_exclusive_group()
     reuse.add_argument("--reuse-test-executables", action="store_true",
                        help="opt in to verified in-place native test EXE reuse; every test runs")
@@ -233,6 +237,8 @@ def main(argv=None):
         parser.error("test executable reuse options require native verification")
     if args.keep_going and args.only not in NATIVE_GROUPS:
         parser.error("--keep-going requires native verification")
+    if args.private_independent_tests and (args.only not in NATIVE_GROUPS or not args.keep_going or not args.archive_report):
+        parser.error("--private-independent-tests requires native verification, --keep-going and --archive-report")
     if args.only == "native-tests" and args.windows_report_dir is not None:
         parser.error("use --archive-report for native-tests")
     if args.keep_executable and args.windows_report_dir is None:
