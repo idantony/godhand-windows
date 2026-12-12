@@ -918,7 +918,15 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         /* 25FE30's first valid bounded branch: ordinary spawn flags and
          * dependency203 without the transform-on-death bit. 294998 has
          * no decrement when the shared manager byte is zero. */
-        if(s->pending_transform_resource||(!(word(p+0x1644)&0x800000u)&&(word(p+0x16d0)&0x200u))){
+        if(!s->pending_transform_resource&&!(word(p+0x16d4)&0x1000000u)&&
+           !(word(p+0x1644)&0x800000u)&&entry->b.init->enemies[0x53e]&&
+           registered_default_death_owner(s,p)&&
+           gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)){
+            /* 25FE98 -> 294998 decrements the nonzero signed byte, then
+             * 25FEA8/B0 returns0 before flags200, quota or any MT draw.
+             * Keep this committed across a suspended death sound. */
+            --entry->b.init->enemies[0x53e];
+        }else if(s->pending_transform_resource||(!(word(p+0x1644)&0x800000u)&&(word(p+0x16d0)&0x200u))){
             int selected;
             gh_actor_motion_status status=registered_transform(s,p,0,&selected);
             if(status)return status;
