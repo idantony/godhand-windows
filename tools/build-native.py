@@ -656,6 +656,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-hitarea-shapes", "tests/core/test_game_hitarea_shapes.c", "elf"),
         ("game-player-hitarea-tail", "tests/core/test_game_player_hitarea_tail.c", "both"),
         ("game-scene-at-native", "tests/core/test_game_scene_at_native.c", "iso"),
+        ("game-scene-at-point", "tests/core/test_game_scene_at_point.c", "none"),
         ("game-om-factory", "tests/core/test_game_om_factory.c", "iso"),
         ("game-object-acquire", "tests/core/test_game_object_acquire.c", "none"),
         ("game-object-resources", "tests/core/test_game_object_resources.c", "iso"),

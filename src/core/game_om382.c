@@ -219,6 +219,113 @@ static gh_object_step_status paper_loose(gh_title_player_view *actor,float rate,
     return GH_OBJSTEP_OK;
 }
 
+/* 1D0B38 checks the line from the drop origin for a water attribute.
+ * A water hit needs the original splash and position sound before +688. */
+static gh_object_step_status dropped_surface_001d0b38(gh_om382_state *s,
+    const gh_om_frame_runtime *runtime,uint32_t *frontier)
+{
+    const gh_title_player_view *actor=&s->common.object->view;
+    const uint8_t *p=actor->bytes;
+    if(p[0x688])return GH_OBJSTEP_OK;
+    gh_scene_ray_report report={0};
+    float point[4];
+    gh_scene_ray_request ray={.mask=7,.segmented=1,.native_reports=&report,.report_limit=1,.hit_position=point};
+    memcpy(ray.from,p+0x490,12);
+    memcpy(ray.to,actor->alias_f0,12);
+    int hit=0;
+    uint32_t pc=0;
+    if(gh_scene_ray_query_00131e10(runtime->scene_tables,&ray,&hit,&pc))
+        return stop(frontier,pc?pc:0x131e10,GH_OBJSTEP_UNSUPPORTED);
+    if(hit){
+        if(!report.attributes||report.attribute_bytes<8)return stop(frontier,0x1d0ba4,GH_OBJSTEP_UNSUPPORTED);
+        if(word(report.attributes+4)&0x400u)return stop(frontier,0x306838,GH_OBJSTEP_UNSUPPORTED);
+    }
+    return GH_OBJSTEP_OK;
+}
+
+/* 42A100[0,1]. The first falling update runs on the release tick. The
+ * ground ray can suspend before publication. Once published, retry the
+ * positional sound, EST and final surface query independently. */
+static gh_object_step_status falling_363(gh_om382_state *s,const gh_om_frame_runtime *runtime,
+    uint8_t *phase,float rate,uint32_t *frontier)
+{
+    const gh_title_player_view *actor=&s->common.object->view;
+    gh_actor_model *model=&s->common.model;
+    uint8_t *p=actor->bytes;
+    if(!model->parts_ready||!model->part_count||!model->parts[0].bytes||
+       !model->parts[0].parent_is_model||model->external_parent||model->root.bytes!=p||
+       p[0x2f7]||half(p+0x2fe)!=0x363||word(p+0x214)!=0x42aa98)
+        return stop(frontier,0x1c9af0,GH_OBJSTEP_UNSUPPORTED);
+    uint8_t *angle=model->parts[0].bytes+0x100;
+    if(*phase==1){
+        const uint32_t turn=0x3f060a92;
+        float spin=add(value(angle),mul(rate,value((const uint8_t *)&turn)));
+        const float prior=value(p+0x630);
+        float y=add(value(actor->alias_f0+4),mul(prior,rate));
+        float speed=add(prior,-mul(rate,0.013f));
+        if(!isfinite(spin)||!isfinite(y)||!isfinite(speed))
+            return stop(frontier,0x1c9bc8,GH_OBJSTEP_UNSUPPORTED);
+        int landed=0;
+        if(speed>=-1.95f){
+            float ground[4];
+            gh_scene_ray_request ray={.mask=2,.flags=0x534,.hit_position=ground,.segmented=1};
+            memcpy(ray.from,actor->alias_f0,12);
+            memcpy(ray.to,actor->alias_f0,12);
+            ray.from[1]=add(ray.from[1],0.5f);
+            ray.to[1]=add(y,-1.0f);
+            int hit=0;
+            uint32_t pc=0;
+            if(gh_scene_ray_query_00131e10(runtime->scene_tables,&ray,&hit,&pc))
+                return stop(frontier,pc?pc:0x131e10,GH_OBJSTEP_UNSUPPORTED);
+            if(hit&&y<add(ground[1],0.15f)){
+                y=add(ground[1],0.15f);
+                speed=0;
+                landed=1;
+            }
+        }
+        if(!p[0x2f6]){
+            p[0x531]=2;
+            put_float(p+0x674,450.0f);
+            p[0x2f6]=1;
+            put_half(p+0x56a,0);
+        }
+        put_float(angle,spin);
+        put_float(actor->alias_f0+4,y);
+        put_float(p+0x630,speed);
+        if(speed<-1.95f){
+            put(p+0x2f4,1);
+            return GH_OBJSTEP_OK;
+        }
+        if(landed){
+            /* 42A120[363-361] -> 1C9D24. Keep both call addresses stable. */
+            s->landing_sound=(gh_motion_sound_request){.model=model,.actor=actor,.bank=0,.program=0x11e};
+            memset(&s->landing_effect,0,sizeof(s->landing_effect));
+        }
+        *phase=landed?3:5;
+    }
+    if(*phase==3){
+        if(!runtime->break_sound)return stop(frontier,0x2cba48,GH_OBJSTEP_UNSUPPORTED);
+        uint32_t handle=0,pc=0;
+        if(runtime->break_sound(runtime->context,&s->landing_sound,&handle,&pc))
+            return stop(frontier,pc?pc:0x2cba48,GH_OBJSTEP_UNSUPPORTED);
+        *phase=4;
+    }
+    if(*phase==4){
+        if(!runtime->create_effect)return stop(frontier,0x306528,GH_OBJSTEP_UNSUPPORTED);
+        if(!s->landing_effect.active){
+            const gh_effect_create_request request={.bank=0,.index=0x2d,.actor=actor,.mode=-1,.selector=-1};
+            if(gh_effect_create_begin(&s->landing_effect,&request))return stop(frontier,0x306528,GH_OBJSTEP_UNSUPPORTED);
+        }
+        gh_object_step_status status=runtime->create_effect(runtime->context,&s->landing_effect,model,frontier);
+        if(status)return status;
+        p[0x2f6]=2;
+        memset(angle,0,12);
+        *phase=5;
+    }
+    if(*phase!=5)return stop(frontier,0x1c9af0,GH_OBJSTEP_UNSUPPORTED);
+    return dropped_surface_001d0b38(s,runtime,frontier);
+}
+
 /* 1C9AF0, 0363's ordinary unattached state. Its sparkle is emitted before
  * descent. Keep the completed emission when the subsequent ray needs retry. */
 static gh_object_step_status grounded_weapon_001c9af0(gh_om382_state *s,const gh_om_frame_runtime *runtime,
@@ -228,6 +335,7 @@ static gh_object_step_status grounded_weapon_001c9af0(gh_om382_state *s,const gh
     uint8_t *p=actor->bytes;
     if(word(p+0x600)||s->common.model.external_owner||!actor->alias_f0)
         return stop(frontier,0x1cf3a8,GH_OBJSTEP_UNSUPPORTED);
+    if(p[0x2f6]<2||(*phase==5&&p[0x2f6]==2))return falling_363(s,runtime,phase,rate,frontier);
     if(p[0x2f6]==3){
         p[0x664]=p[0x665]=1;
         return GH_OBJSTEP_OK;

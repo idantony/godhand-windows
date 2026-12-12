@@ -15,6 +15,8 @@ typedef struct {
     int shape_index[2];
     gh_actor_motion motion;
     gh_actor_motion_call select_motion;
+    gh_effect_create_call landing_effect;
+    gh_motion_sound_request landing_sound;
     gh_bundle_entry clip[2];
     uint32_t frontier;
     uint8_t hit_owned,hit_phase;
