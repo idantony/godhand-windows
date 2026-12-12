@@ -128,6 +128,9 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
  CHECK(!gh_enemy_actor_shutdown_native(enemy));CHECK(!gh_om_factory_release(&factory));gh_game_objects_destroy(objects);free(weapon_data);free(enemy);free(base);free(before);free(room_data);
  b.entry.work->room=old_room;memcpy(init->heat,heat,sizeof(heat));memcpy(init->enemies,manager,sizeof(manager));init->random=saved_rng;
  memcpy(player->view.bytes,saved_player,sizeof(saved_player));for(unsigned i=0;i<5;i++)memcpy(give[i].bytes,saved_give[i],0x50);
- CHECK(!check_registered_room363_drop(bindings,player,give,ledger,lb,elf,elf_size,disc));
+ const int drop_old_round=fegetround();const int drop_modes[]={FE_TONEAREST,FE_TOWARDZERO,FE_UPWARD,FE_DOWNWARD};
+ for(unsigned mode=0;mode<4;mode++){CHECK(!fesetround(drop_modes[mode]));
+  CHECK(!check_registered_room363_drop(bindings,player,give,ledger,lb,elf,elf_size,disc)&&fegetround()==drop_modes[mode]);}
+ CHECK(!fesetround(drop_old_round));
  puts("PASS actual R102 stamp3 room OM363 pickup and skill29 collision: HP74to50, 0701, exact1+1+3MT, amplified stun/58:12, completed retry and15 ledger/source/attachment refusals");return 0;
 }

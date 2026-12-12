@@ -94,8 +94,10 @@ static int check_registered_room363_drop(const gh_enemy_actor_bindings *bindings
   pc==0x149eb8&&enemy->timers.room_weapon_drop_stage==3&&!model->external_owner&&parent->external_borrowers==parent_borrows-1);
  const uint32_t after_queries=room_actors.ray.native_queries;CHECK(after_queries>queries);
  const int saved_round=fegetround();CHECK(saved_round>=0&&!fesetround(FE_TOWARDZERO));
- volatile float ground_y=ground[1],offset=.1f;volatile float expected_y=ground_y+offset;
+ float actual_ground;memcpy(&actual_ground,&room_actors.ray.hit_position120[1],4);
+ volatile float ground_y=actual_ground,offset=.1f;volatile float expected_y=ground_y+offset;
  CHECK(!fesetround(saved_round));float expected[3]={position[0],expected_y,position[2]};
+ fprintf(stderr,"ROOM363 DROP xyz%08X/%08X/%08X expected%08X/%08X/%08X floor%08X rotation%08X/%08X/%08X\n",word(p+0x490),word(p+0x494),word(p+0x498),word((uint8_t*)expected),word((uint8_t*)expected+4),word((uint8_t*)expected+8),room_actors.ray.hit_position120[1],word(model->parts[0].bytes+0x100),word(model->parts[0].bytes+0x104),word(model->parts[0].bytes+0x108));
  CHECK(!memcmp(p+0x490,expected,12)&&!memcmp(model->root.alias_f0,expected,12)&&word(p+0x24c)==0x3f800000&&
   !(word(p+0x250)&0x10)&&word(p+0x630)==0x3d851eb8&&!word(p+0x600)&&
   !word(model->parts[0].bytes+0x100)&&!word(model->parts[0].bytes+0x104)&&!word(model->parts[0].bytes+0x108));
