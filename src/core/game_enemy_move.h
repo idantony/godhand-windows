@@ -206,6 +206,10 @@ gh_actor_motion_status gh_enemy_counter_duration_00274238(const gh_enemy_entry *
 /* One invocation of original 208BE0. Keep the cursor on a suspended result;
  * clear it only before a new Move after an original return. The borrowed
  * player is the canonical Work.playerObj, never a raw guest address. */
+/* Read-only evidence for 2925EC..292610's already selected currency call.
+ * The service still authenticates its live EMS cursor and exact drop owner. */
+int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *,const gh_enemy_actor *,uint16_t);
+
 gh_actor_motion_status gh_enemy202_move_00208be0(gh_enemy202_move *,
     gh_enemy_actor *, const gh_title_player_view *player, const void *elf, size_t elf_bytes);
 gh_actor_motion_status gh_enemy_devil_move_00208be0(gh_enemy202_move *,

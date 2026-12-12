@@ -18429,6 +18429,19 @@ static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
         registered_r102_area11_stun_owner(s,p)||r101_arena_em27(work,p);
 }
 
+int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
+    const gh_enemy_actor *enemy,uint16_t kind)
+{
+ if(!s||!enemy||s->enemy!=enemy||s->runtime.entry!=&enemy->entry||
+    s->stage!=8||s->dispatch_pc!=0x25e600||s->pending_ai_pc!=0x25f1f0||
+    s->death_fade_phase!=DEATH_DROP_CURRENCY||kind!=0x3c4||s->death_item!=kind||
+    (s->death_drop.selected_kind&&s->death_drop.selected_kind!=kind))return 0;
+ const gh_enemy_entry *e=&enemy->entry;const uint8_t *p=e->object.view.bytes;
+ return p&&e->object.view.size>=0x16d8&&word(p+0x2f4)==0x0202&&
+    !half(p+0x54a)&&(word(p+0x16d4)&2u)&&word(p+0x560)==0xffff&&
+    gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model);
+}
+
 /* Keep the original RNG choice while the item factory works through its
  * typed construction and placement. */
 static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p)

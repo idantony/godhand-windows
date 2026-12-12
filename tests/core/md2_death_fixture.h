@@ -1,3 +1,4 @@
+#include "selected_currency_drop_fixture.inc"
 typedef struct {const gh_actor_model *model;const gh_title_player_view *actor;unsigned calls;} md2_death_sound_probe;
 static gh_actor_motion_status md2_death_sound(void *context,const gh_motion_sound_request *request,
  uint32_t *handle,uint32_t *frontier)
@@ -14,6 +15,7 @@ static gh_actor_motion_status md2_death_sound(void *context,const gh_motion_soun
 static int check_md2_death_leaves(gh_enemy_actor *enemy,gh_game_title_player *player,
  const uint8_t *elf,size_t elf_size)
 {
+ CHECK(!check_selected_currency_drop(enemy));
  gh_enemy_entry *entry=&enemy->entry;gh_actor_motion *motion=&enemy->motion.motion;
  gh_actor_model *model=&entry->initialize.model.model;uint8_t *p=entry->object.view.bytes;
  const size_t bytes=entry->object.view.size,part_bytes=(size_t)model->part_count*0x220;
