@@ -1,6 +1,7 @@
 #include "game_om382.h"
 /* R102 stamp4: original 0200/TXE0 factory -> registered MD0/0227.
  * Pose/HP are explicit component inputs; Give/Take comes from real collision. */
+#include "registered_room363_drop_fixture.inc"
 static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc)
@@ -127,5 +128,6 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
  CHECK(!gh_enemy_actor_shutdown_native(enemy));CHECK(!gh_om_factory_release(&factory));gh_game_objects_destroy(objects);free(weapon_data);free(enemy);free(base);free(before);free(room_data);
  b.entry.work->room=old_room;memcpy(init->heat,heat,sizeof(heat));memcpy(init->enemies,manager,sizeof(manager));init->random=saved_rng;
  memcpy(player->view.bytes,saved_player,sizeof(saved_player));for(unsigned i=0;i<5;i++)memcpy(give[i].bytes,saved_give[i],0x50);
+ CHECK(!check_registered_room363_drop(bindings,player,give,ledger,lb,elf,elf_size,disc));
  puts("PASS actual R102 stamp3 room OM363 pickup and skill29 collision: HP74to50, 0701, exact1+1+3MT, amplified stun/58:12, completed retry and15 ledger/source/attachment refusals");return 0;
 }

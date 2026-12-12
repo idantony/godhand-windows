@@ -3,8 +3,12 @@
 #include "game_actor_external_parent.h"
 #include "game_om_initialize.h"
 #include "registered_exchanged_pickup.h"
+#include "game_om_frame.h"
 #include <string.h>
 #include <stdlib.h>
+#include <math.h>
+#include <fenv.h>
+#include "game_ray_query.h"
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
 static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
 /* Positive normalbinary32 operations inthisboundedreference domain. Exact
@@ -163,6 +167,7 @@ gh_actor_motion_status gh_enemy_timers_pickup_room_weapon_0026ab20(gh_enemy_time
   const uint8_t *p=object->view.bytes;
   if(model->external_owner||p[0x2f4]||p[0x2f5]||!p[0x664])
    return GH_ACTOR_MOTION_UNSUPPORTED;
+  s->room_weapon_drop_stage=0;s->room_weapon_drop_enemy=NULL;s->room_weapon_drop_actors=NULL;
   s->room_weapon_factory=factory;
   s->room_weapon_handle=handle;
  }else if(model->external_owner&&(model->external_owner!=object||model->external_parent!=parent))
@@ -173,6 +178,89 @@ gh_actor_motion_status gh_enemy_timers_pickup_room_weapon_0026ab20(gh_enemy_time
     object,actors,scroll,enemy->b.policy,&s->room_weapon_stage,&s->frontier);
  if(status)return weapon_error(s,s->frontier?s->frontier:0x26ab20,status);
  return GH_ACTOR_MOTION_OK;
+}
+
+/* 1CF4A8 uses ordered ADD.S, independent of the caller host rounding mode. */
+static int drop_add(float a,float b,float *out)
+{
+ fenv_t saved;if(!isfinite(a)||!isfinite(b)||fegetenv(&saved)||fesetround(FE_TOWARDZERO))return 0;
+ volatile float sum=a+b;*out=sum;const int restored=fesetenv(&saved);return !restored&&isfinite(*out);
+}
+static gh_actor_motion_status drop_stop(gh_enemy_timers *s,uint32_t *frontier,uint32_t pc,gh_actor_motion_status status)
+{
+ s->frontier=pc;*frontier=pc;return status;
+}
+gh_actor_motion_status gh_enemy_timers_drop_room_weapon_0026b1e8(gh_enemy_timers *s,
+ gh_enemy_entry *enemy,gh_game_scene_tables *actors,gh_collision_scroll_mutation *scroll,uint32_t *frontier)
+{
+ (void)scroll; /* Neither26B1E8 nor1CF4A8 reads scroll collision state. */
+ if(!s||!enemy||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+ if(s->room_weapon_drop_stage>3)return drop_stop(s,frontier,0x1cf4a8,GH_ACTOR_MOTION_UNSUPPORTED);
+ *frontier=0;
+ if(!s->room_weapon_handle){
+  if(s->room_weapon_factory||s->room_weapon_stage)return drop_stop(s,frontier,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
+  s->frontier=0;return GH_ACTOR_MOTION_OK;
+ }
+ gh_om_object *object=room_weapon_at(s->room_weapon_factory,s->room_weapon_handle);
+ gh_actor_model *parent=&enemy->initialize.model.model;
+ if(!object||!enemy->b.work||enemy->b.work->room!=0x102||s->held||
+    !enemy->object.view.bytes||!enemy->object.view.alias_f0||!actors||word(enemy->object.view.bytes,0x6ec)||
+    s->room_weapon_stage!=5||s->room_weapon_factory->bindings.pools!=enemy->b.pools||
+    s->room_weapon_factory->bindings.work!=enemy->b.work||
+    !gh_enemy_entry_model_has_registered_resource(parent)||
+    enemy->request.dependency_kind!=0x200||enemy->request.object_kind!=0x202||
+    ((word(enemy->object.view.bytes,0x564)!=0x200||enemy->request.dependency_flags)&&
+     (word(enemy->object.view.bytes,0x564)!=0x227||enemy->request.dependency_flags!=1)))
+  return drop_stop(s,frontier,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
+ gh_actor_model *model=&object->initialization->model,*canonical=NULL;uint8_t *p=object->view.bytes;
+ if(gh_om_factory_model_at(s->room_weapon_factory,object->handle,&canonical)||canonical!=model||
+    model->native_identity!=model||model->work!=enemy->b.work||model->pools!=enemy->b.pools||
+    model->root.bytes!=p||model->root.alias_f0!=object->view.alias_f0||
+    word(p,0x214)!=0x42aa98||(word(p,0x2fc)>>16)!=0x363)
+  return drop_stop(s,frontier,0x1cf4a8,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(!model->root.alias_f0||!model->part_count||!model->parts[0].alias_f0||
+    !object->resource_manager||!object->resource.file_extent_known||
+    object->resource.file_extent>object->resource.size||
+    gh_game_objects_validate_source(object->resource_manager,&object->resource.source,object->resource.bytes,object->resource.file_extent))
+  return drop_stop(s,frontier,0x1cf4a8,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(s->room_weapon_drop_stage&&(s->room_weapon_drop_enemy!=enemy||s->room_weapon_drop_actors!=actors))
+  return drop_stop(s,frontier,0x1cf4a8,GH_ACTOR_MOTION_BUSY);
+ if(!s->room_weapon_drop_stage){
+  const uint8_t *hand=NULL;
+  if(model->external_owner!=object||model->external_parent!=parent||
+     model->external_parent_index!=(enemy->object.view.bytes[0x17c3]?10u:16u)||
+     gh_actor_model_external_parent_at(model,0,&hand)||!hand||p[0x2f4]||p[0x2f5]!=1)
+   return drop_stop(s,frontier,0x1cf4a8,GH_ACTOR_MOTION_UNSUPPORTED);
+  float xyz[3],y;memcpy(xyz,enemy->object.view.alias_f0,12);memcpy(&y,model->parts[0].alias_f0+4,4);
+  if(!isfinite(xyz[0])||!isfinite(xyz[1])||!isfinite(xyz[2])||!drop_add(y,0.1f,&y))
+   return drop_stop(s,frontier,0x1cf570,GH_ACTOR_MOTION_UNSUPPORTED);
+  memcpy(p+0x490,xyz,12);xyz[1]=y;memcpy(s->room_weapon_drop_xyz,xyz,12);
+  s->room_weapon_drop_enemy=enemy;s->room_weapon_drop_actors=actors;s->room_weapon_drop_stage=1;
+ }
+ if(s->room_weapon_drop_stage==1){
+  float xyz[3],hit[4],top;memcpy(xyz,s->room_weapon_drop_xyz,12);
+  if(!drop_add(xyz[1],0.5f,&top))return drop_stop(s,frontier,0x1cf5bc,GH_ACTOR_MOTION_UNSUPPORTED);
+  gh_scene_ray_request ray={.mask=7,.flags=0x534,.hit_position=hit,.segmented=1};
+  memcpy(ray.from,xyz,12);memcpy(ray.to,xyz,12);ray.from[1]=top;int did_hit=0;uint32_t pc=0;
+  if(gh_scene_ray_query_00131e10(actors,&ray,&did_hit,&pc))return drop_stop(s,frontier,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
+  if(did_hit){float ground;if(!drop_add(hit[1],0.1f,&ground))return drop_stop(s,frontier,0x1cf5f8,GH_ACTOR_MOTION_UNSUPPORTED);if(xyz[1]<ground)xyz[1]=ground;}
+  memcpy(p+0x490,xyz,12);memcpy(model->root.alias_f0,xyz,12);
+  put(p,0x24c,0x3f800000);put(p,0x250,word(p,0x250)&~0x10u);put(p,0x630,0x3d851eb8);put(p,0x600,0);
+  s->room_weapon_drop_stage=2;
+ }
+ if(s->room_weapon_drop_stage==2){
+  gh_actor_model_status status=gh_actor_model_clear_external_parent(model,object);
+  if(status)return drop_stop(s,frontier,0x1cf6a4,GH_ACTOR_MOTION_UNSUPPORTED);
+  model->parts[0].parent_is_model=1;memset(model->parts[0].bytes+0x100,0,12);
+  s->room_weapon_drop_stage=3;
+ }
+ if(s->room_weapon_drop_stage==3){
+  const gh_actor_model_status status=gh_actor_model_update_hierarchy_00149eb8(model,enemy->b.policy);
+  if(status)return drop_stop(s,frontier,model->frontier?model->frontier:0x149eb8,GH_ACTOR_MOTION_UNSUPPORTED);
+  memset(p+0x2f4,0,4);s->room_weapon_handle=0;s->room_weapon_factory=NULL;s->room_weapon_stage=0;
+  s->room_weapon_drop_stage=0;s->room_weapon_drop_enemy=NULL;s->room_weapon_drop_actors=NULL;
+ }
+ s->frontier=0;*frontier=0;return GH_ACTOR_MOTION_OK;
 }
 
 gh_actor_motion_status gh_enemy_timers_release_room_weapon(gh_enemy_timers *s)

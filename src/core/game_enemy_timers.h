@@ -8,7 +8,9 @@ extern "C" {
 #endif
 typedef struct gh_enemy_held_weapon gh_enemy_held_weapon;
 typedef struct {gh_enemy_node_cache *nodes;uint32_t stage,cursor,frontier,pending_word,words[3],timer_bits[3];uint8_t pending;gh_enemy_held_weapon *held;
- gh_om_factory *room_weapon_factory;uint32_t room_weapon_handle;uint8_t room_weapon_stage;} gh_enemy_timers;
+ gh_om_factory *room_weapon_factory;uint32_t room_weapon_handle;uint8_t room_weapon_stage,room_weapon_drop_stage;
+ gh_enemy_entry *room_weapon_drop_enemy;gh_game_scene_tables *room_weapon_drop_actors;
+ uint32_t room_weapon_drop_xyz[3];} gh_enemy_timers;
 /* Actual30F518/31D000 shiftsMTword>>1 BEFORE signedCVT then*2^-31.
  * Timer expression is three orderedMUL5/MUL30/ADD150 referenceoperations. */
 gh_actor_motion_status gh_enemy_mt_timer_reference(uint32_t mt_word,gh_em_numeric_policy,uint32_t *unit_bits,uint32_t *timer_bits);
@@ -30,6 +32,11 @@ unsigned gh_enemy_timers_weapon_kind(const gh_enemy_timers *);
 gh_actor_motion_status gh_enemy_timers_pickup_room_weapon_0026ab20(gh_enemy_timers *,
     gh_enemy_entry *,gh_om_factory *,uint32_t handle,gh_game_scene_tables *,
     gh_collision_scroll_mutation *);
+/* Original26B1E8->1CF4A8; caller owns the conditional MT draw. Retried ray
+ * and hierarchy use the same captured attachment/coordinates, without draws. */
+gh_actor_motion_status gh_enemy_timers_drop_room_weapon_0026b1e8(gh_enemy_timers *,
+    gh_enemy_entry *,gh_game_scene_tables *,gh_collision_scroll_mutation *,uint32_t *frontier);
+
 gh_actor_motion_status gh_enemy_timers_release_room_weapon(gh_enemy_timers *);
 /* Drop only a previously transferred and fully retired weapon companion. */
 gh_actor_motion_status gh_enemy_timers_finish_held_retirement(gh_enemy_timers *);
