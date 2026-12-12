@@ -34,7 +34,15 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
     const int back_circle=shape_class==6&&known_side;
     /* The original jump-table case 17h at 10AE28 uses the caller's power and effect. */
     const int centered_box = shape_class == 0x17;
-    if (shape_class > 1 && !kick && !back_circle && !centered_box)
+    /* 41BB70[16h]->10A86C, the recovered 112318 command7 producer.
+     * The completion frame can already have cleared the original state. */
+    const uint32_t state=word(p+0x2f4);
+    const int command7=shape_class==0x16&&player->original_vtable214==0x41d220&&
+        word(p+0x214)==0x41d220&&(word(p+0x2fe)&0xffffu)==0x100&&
+        ((state&0xff00ffffu)==0x2000u||state==0)&&p[0x1684]==1&&
+        word(p+0x1668+side*4)==50&&word(p+0x1670+side*4)==0x22&&
+        !word(p+0x1678+side*4)&&((unsigned)p[0x1680+side*2]|(unsigned)p[0x1681+side*2]<<8)==10;
+    if (shape_class > 1 && !kick && !back_circle && !centered_box && !command7)
         return stop(frontier, 0x10a608, GH_HITAREA_UNSUPPORTED);
     if (!give) return stop(frontier, 0x10a438, GH_HITAREA_ARGUMENT);
 
@@ -93,7 +101,11 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
         gh_collision_pair_shape_offset_002bb258(&shapes[4], base_box, frontier))
         return GH_HITAREA_UNSUPPORTED;
 
-    if (kick || back_circle) {
+    if(command7){
+        const float offset[3]={0,.9f,.5f};
+        if(gh_collision_pair_shape_offset_002bb258(&shapes[1],offset,frontier))return GH_HITAREA_UNSUPPORTED;
+    }
+    if (kick || back_circle || command7) {
         /* Class 7 enters 10A9AC and class 6 enters 10AF5C. Both keep the
          * common center and select the first attack cylinder. */
         int16_t shape_index;
@@ -102,7 +114,7 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
         memcpy(cylinder + 0x46, p + 0x1670 + side * 4, 2);
         gh_hitarea_status status = gh_hitarea_object_set_active_001fd668(&give[1], 1, frontier);
         if (status) return status;
-        const uint32_t radius = kick ? 0x3f333333u : 0x3fc00000u;
+        const uint32_t radius = command7?0x3e99999au:kick ? 0x3f333333u : 0x3fc00000u;
         status = gh_hitarea_object_set_node_scalar_001fd7b0(&give[1], shape_index, radius, frontier);
         if (status) return status;
         memcpy(cylinder + 0x4c, &power, sizeof(power));

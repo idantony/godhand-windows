@@ -1252,6 +1252,17 @@ static gh_actor_motion_status player_motion_effect(void*p,const gh_title_player_
  return release_actor_motion_effect(s,actor,kind,mode,frontier);
 }
 static gh_actor_motion_status west_devil_release_00290770(void *,const gh_enemy_entry *,uint32_t *);
+static gh_player_frame_status devil_player_stop_002cbba0(void *,uint32_t,uint32_t *);
+/* 112318/129630 retain the same native sound owner; never synthesize a stop. */
+static gh_player_frame_status player_roulette_stop_sound(void *context,uint32_t handle,uint32_t *frontier)
+{
+ gh_game_services *s=context;if(!s||!s->b.sound_control)return GH_PLAYER_FRAME_ARGUMENT;
+ const gh_player_frame_status status=devil_player_stop_002cbba0(context,handle,frontier);
+ if(status)return status;
+ s->b.sound_control->flags_ac&=~0x400000u;s->b.sound_control->flags_b0&=~0x400000u;
+ return GH_PLAYER_FRAME_OK;
+}
+
 static gh_actor_motion_status west_devil_player_grab_00129718(void *,const gh_enemy_entry *,unsigned,uint32_t *);
 static gh_actor_motion_status west_devil_drop_item_002923e8(void *,gh_om_box_item_drop *,
  const gh_title_player_view *,uint16_t,uint32_t *);
@@ -9189,7 +9200,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
      has published either. The frame also rejects any changed raw token. */
    .auxiliary_bindings_known=1,.effect_create=player_frame_effect_create,.effect_context=s,
    .roulette_target_owner=player_roulette_target_owner,
-   .roulette_time_scale=player_roulette_time_scale,.roulette_projectile=player_roulette_projectile_0012bc00,
+   .roulette_time_scale=player_roulette_time_scale,.roulette_stop_sound=player_roulette_stop_sound,.roulette_projectile=player_roulette_projectile_0012bc00,
    .aux_6a0=s->player_frame.bound?s->player_frame.b.aux_6a0:
        s->player_prop.stage==7?&s->player_prop.object->view:NULL,
    .interact_prop=player_interact_prop_001c8ab0,

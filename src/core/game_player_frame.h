@@ -109,6 +109,8 @@ typedef struct gh_player_frame_bindings {gh_game_title_player *player;gh_boot_wo
  const gh_title_player_view *(*roulette_target_owner)(void *,uint32_t handle);
  gh_player_frame_status (*roulette_time_scale)(void *,uint32_t factor,uint32_t *frontier);
  gh_player_frame_status (*roulette_projectile)(void *,const gh_title_player_view *,uint32_t *);
+ /* Original2CBBA0 then clear Work AC/B0 bit400000. Handle0 clears flags only. */
+ gh_player_devil_grab_stop roulette_stop_sound;
 } gh_player_frame_bindings;
 /* Native continuation only; all actual mutable fields live in borrowed owners.
  * Each source-prefix stage commits once. Error retry requires same bindings;

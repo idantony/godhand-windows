@@ -1,8 +1,8 @@
 #include "game_player_attack_recent.h"
 #include <string.h>
 
-gh_hitarea_status gh_player_attack_recent_0010b2e8(const gh_title_player_view *player,
- const gh_hitarea_object give[5],int *original_hit,uint32_t *frontier)
+static gh_hitarea_status recent(const gh_title_player_view *player,
+ const gh_hitarea_object give[5],int *original_hit,uint32_t *frontier,int any)
 {
  if(frontier)*frontier=0;
  if(!player||!player->bytes||!give||!original_hit||!frontier)return GH_HITAREA_ARGUMENT;
@@ -16,6 +16,7 @@ gh_hitarea_status gh_player_attack_recent_0010b2e8(const gh_title_player_view *p
    return GH_HITAREA_ARGUMENT;
   }
   if(!victim)continue;
+  if(any){*original_hit=1;return GH_HITAREA_OK;}
   if(!victim->bytes||victim->size<0x568){
    *frontier=0x10b2e8;
    return GH_HITAREA_ARGUMENT;
@@ -33,3 +34,8 @@ gh_hitarea_status gh_player_attack_recent_0010b2e8(const gh_title_player_view *p
  }
  return GH_HITAREA_OK;
 }
+
+gh_hitarea_status gh_player_attack_recent_0010b2e8(const gh_title_player_view *player,
+ const gh_hitarea_object give[5],int *hit,uint32_t *pc){return recent(player,give,hit,pc,0);}
+gh_hitarea_status gh_player_attack_recent_any_0010b2e8(const gh_title_player_view *player,
+ const gh_hitarea_object give[5],int *hit,uint32_t *pc){return recent(player,give,hit,pc,1);}
