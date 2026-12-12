@@ -200,6 +200,7 @@ static gh_r100_script_status devil_end(void *context,gh_soft_event_end *end,uint
     return GH_R100_SCRIPT_OK;
 }
 #include "r100_west_pair_fixture.inc"
+#include "r100_at8_pursuit_fixture.inc"
 
 int main(int argc,char **argv)
 {
@@ -703,6 +704,7 @@ int main(int argc,char **argv)
     memcpy(at1.bytes+0x50,&saved_at1_flags,4);
 
     CHECK(!verify_west_pair(&live_b,&task_manager));
+    CHECK(!verify_at8_pursuit(&live_b,&task_manager));
 
     /* REL2650 admits one surviving member of the actual AT2 group. */
     uint8_t *at2_rows[3]={room.active+12+24*2,room.active+12+24*3,room.active+12+24*4};

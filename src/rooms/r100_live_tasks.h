@@ -58,6 +58,8 @@ typedef struct {
     uint8_t successor_stage,successor_already_active,successor_short_path,successor_tail_stage;
     uint8_t west_pair_stage;
     float west_pair_destination[3];
+    uint8_t pursuit_stage;
+    float pursuit_destination[3];
 } gh_r100_live_task;
 typedef struct gh_r100_live_tasks {gh_r100_live_task tasks[10];} gh_r100_live_tasks;
 /* Original BC0 registrations. The supported wait paths run real scenario

@@ -637,6 +637,34 @@ static gh_r100_script_status battle_successor_00001780(gh_r100_live_task *s)
     return successor_after_sound(s);
 }
 
+/* REL2224..2264: existing stamp8, StartAction then the player's current
+ * +F0 position, deferred Goto3 with the original default timer, then exit.
+ * Retain each completed operation if a native dependency pauses this call. */
+static gh_r100_script_status pursuit_payload(gh_r100_live_task *s)
+{
+    const gh_enemy_ems *owner=s->b.enemies?*s->b.enemies:NULL;
+    uint32_t pc=0;
+    if(!s->pursuit_stage){
+        if(gh_enemy_ems_start_stamp_action_00295ce8(owner,s->b.init,8,&pc))
+            return fail(s,pc?pc:0x295ce8,GH_R100_SCRIPT_UNSUPPORTED);
+        s->pursuit_stage=1;
+    }
+    if(s->pursuit_stage==1){
+        if(!s->b.player||!s->b.player->alias_f0)
+            return fail(s,0x2db6b0,GH_R100_SCRIPT_UNSUPPORTED);
+        memcpy(s->pursuit_destination,s->b.player->alias_f0,12);
+        s->pursuit_stage=2;
+    }
+    if(s->pursuit_stage==2){
+        if(gh_enemy_ems_set_stamp_goto_timed_00295f80(owner,s->b.init,8,
+            s->pursuit_destination,3,0,0x497423feu,&pc))
+            return fail(s,pc?pc:0x295f80,GH_R100_SCRIPT_UNSUPPORTED);
+        s->pursuit_stage=3;
+    }
+    s->finished=1;
+    return GH_R100_SCRIPT_OK;
+}
+
 static gh_r100_script_status watch(gh_r100_live_task *s)
 {
     int triggered=0,ready=0,died=0;
@@ -675,13 +703,14 @@ static gh_r100_script_status watch(gh_r100_live_task *s)
         return at3_payload(s);
     case 0x2288:case 0x2198:{
         if(s->entry==0x2288&&s->west_pair_stage)return west_pair_payload(s);
+        if(s->entry==0x2198&&s->pursuit_stage)return pursuit_payload(s);
         status=event_ready(s,&ready);
         if(status||!ready)return status;
         status=hit(s,s->entry==0x2288?7:8,&triggered);
         if(status)return status;
         if(!triggered){status=hit(s,9,&triggered);if(status)return status;}
         if(!triggered)return GH_R100_SCRIPT_OK;
-        if(s->entry==0x2198)return fail(s,0x295ce8,GH_R100_SCRIPT_UNSUPPORTED);
+        if(s->entry==0x2198)return pursuit_payload(s);
         const gh_game_title_player *a,*b;
         status=dead(s,10,&a,&died);if(status)return status;
         if(died){s->finished=1;return GH_R100_SCRIPT_OK;}
