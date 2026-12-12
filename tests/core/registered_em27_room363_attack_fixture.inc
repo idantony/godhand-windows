@@ -1,4 +1,5 @@
 #include "registered_em27_grab_fixture.inc"
+#include "registered_em27_room363.h"
 #include "game_effects_frame.h"
 #include "game_om382.h"
 #include "game_effect_release.h"
@@ -166,6 +167,23 @@ static int check_registered_em27_room363_attack(const gh_enemy_actor_bindings *b
   }
   if(status)fprintf(stderr,"EM27 ARMED tick%u status%u pc%08X stage%u handler%u phase%u SEQ%X sounds%u/%u MT%u\n",ticks,status,move.frontier,move.stage,move.substate67_stage,e[0x2f6],death_half(e+0x3ac),sounds.swing113,sounds.swing11d,init->random.index);
   CHECK(!status&&move.original_returned);observed|=1u<<e[0x2f6];
+  if(death_half(e+0x2f4)==0x1600&&(e[0x2f6]==5||e[0x2f6]==7)){
+   const unsigned kind=e[0x2f6]==5?0x3a:0x3b;
+   const gh_actor_model *model=&enemy->entry.initialize.model.model;
+   CHECK(gh_registered_em27_room363_give(model,kind));
+   CHECK(!gh_registered_em27_room363_give(model,kind==0x3a?0x3b:0x3a));
+   uint8_t *row=e+(kind==0x3a?0x1870:0x1884);
+   for(unsigned j=0;j<=16;j+=4){
+    row[j]^=1;CHECK(!gh_registered_em27_room363_give(model,kind));row[j]^=1;
+   }
+   motion->original_call.candidate_offset++;
+   CHECK(!gh_registered_em27_room363_give(model,kind));
+   motion->original_call.candidate_offset--;
+   weapon->resource.source.generation++;
+   CHECK(!gh_registered_em27_room363_give(model,kind));
+   weapon->resource.source.generation--;
+   CHECK(gh_registered_em27_room363_give(model,kind));
+  }
   if(before_phase==4){
    gh_game_mt expected=before_move;uint32_t draw;unsigned swings=1;
    if(rank_raw>=3000){CHECK(!gh_game_mt_next_0030f348(&expected,&draw));swings+=draw&1u;}

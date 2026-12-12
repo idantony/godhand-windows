@@ -1,5 +1,6 @@
 #include "game_camera.h"
 #include "game_enemy_ems.h"
+#include "registered_em27_room363.h"
 #include "game_enemy_2ad.h"
 #include "game_effect_create.h"
 #include "game_actor_external_parent.h"
@@ -126,6 +127,25 @@ static const gh_actor_model *registered_unarmed_take_model(
         return model;
     }
     return NULL;
+}
+
+const gh_actor_model *gh_enemy_ems_em27_room363_take_model(const gh_enemy_ems *owner,
+    const gh_title_player_view *view,unsigned kind)
+{
+ if(!owner||!view)return NULL;
+ for(unsigned i=0;i<EMS_ROWS;i++){
+  const ems_entry *row=owner->entries+i;
+  const gh_enemy_actor *enemy=row->enemy202;
+  if(!enemy||row->actor!=&enemy->entry.object||&row->actor->view!=view)continue;
+  const gh_actor_model *model=&enemy->entry.initialize.model.model;
+  if(!row->entered||enemy->stage!=13||model->enemy_entry!=&enemy->entry||
+     model->motion_owner!=&enemy->motion.motion||model->root.bytes!=view->bytes||
+     !gh_enemy_entry_model_is_registered(model)||enemy->timers.held||
+     !gh_registered_em27_room363_give(model,kind))return NULL;
+  const gh_om_object *child=gh_enemy_timers_room_weapon(&enemy->timers);
+  return child&&gh_registered_em27_room363(model,&child->view)==child?model:NULL;
+ }
+ return NULL;
 }
 
 const gh_actor_model *gh_enemy_ems_unarmed_take_model(
