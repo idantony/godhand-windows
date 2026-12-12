@@ -1,5 +1,35 @@
 #include "game_om382.h"
 #include "game_ray_query.h"
+/* Instrument the two existing platform calls. The separate integration
+ * replay checks the real voices and emitted EST with the room resources. */
+typedef struct {
+ gh_om382_state *state;
+ unsigned sounds,effects;
+} room363_feedback;
+static gh_actor_motion_status room363_sound(void *context,const gh_motion_sound_request *request,
+ uint32_t *handle,uint32_t *pc)
+{
+ room363_feedback *c=context;
+ if(request!=&c->state->landing_sound||request->actor!=&c->state->common.object->view||
+    request->model!=&c->state->common.model||request->bank||request->program!=0x11e||
+    word(request->actor->bytes+0x2f4)!=0x10000||word(request->actor->bytes+0x630)||
+    request->actor->bytes[0x531]!=2||c->effects)return GH_ACTOR_MOTION_ARGUMENT;
+ if(++c->sounds==1){*pc=0x2cba48;return GH_ACTOR_MOTION_BUSY;}
+ *pc=0;*handle=1;
+ return GH_ACTOR_MOTION_OK;
+}
+static gh_object_step_status room363_effect(void *context,gh_effect_create_call *call,
+ const gh_actor_model *model,uint32_t *pc)
+{
+ room363_feedback *c=context;
+ if(call!=&c->state->landing_effect||call->identity!=call||!call->active||
+    call->request.actor!=&c->state->common.object->view||model!=&c->state->common.model||
+    call->request.bank||call->request.index!=0x2d||call->request.mode!=-1||call->request.selector!=-1||
+    word(call->request.actor->bytes+0x2f4)!=0x10000||c->sounds!=2)return GH_OBJSTEP_ARGUMENT;
+ if(++c->effects==1){*pc=0x306528;return GH_OBJSTEP_UNSUPPORTED;}
+ *pc=0;call->complete=1;
+ return GH_OBJSTEP_OK;
+}
 static int check_registered_room363_drop(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc)
@@ -110,6 +140,36 @@ static int check_registered_room363_drop(const gh_enemy_actor_bindings *bindings
   room_actors.ray.native_queries==after_queries&&!memcmp(&before_mt,&init->random,sizeof(before_mt)));
  CHECK(!gh_enemy_timers_drop_room_weapon_0026b1e8(&enemy->timers,&enemy->entry,&room_actors,&scroll,&pc)&&
   room_actors.ray.native_queries==after_queries&&!memcmp(&before_mt,&init->random,sizeof(before_mt)));
+ /* 1C9AF0 starts at the actual drop origin. Retry the floor query,
+  * sound, EST and attribute query without duplicating motion or output. */
+ const int prior_mode=fegetround();CHECK(!fesetround(FE_TONEAREST));
+ room363_feedback feedback={.state=weapon_state};
+ runtime.context=&feedback;runtime.break_sound=room363_sound;runtime.create_effect=room363_effect;
+ uint8_t *angle=model->parts[0].bytes+0x100;weapon_phase=1;rate=1;
+ room_actors.actors_ready=0;
+ CHECK(gh_om382_move_prefix_001c9860(weapon_state,&runtime,NULL,&weapon_phase,&rate,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+  pc==0x131e10&&weapon_phase==1&&!word(p+0x2f4)&&!word(angle)&&word(p+0x630)==0x3d851eb8);
+ room_actors.actors_ready=1;
+ for(unsigned tick=0;tick<18;tick++){
+  weapon_phase=1;
+  gh_object_step_status step=gh_om382_move_prefix_001c9860(weapon_state,&runtime,NULL,&weapon_phase,&rate,GH_STATIC_BINARY32_REFERENCE,&pc);
+  if(step)break;
+  CHECK(weapon_phase==6&&p[0x531]==2&&word(p+0x674)==0x43e10000&&word(p+0x2f4)==0x10000&&!p[0x664]&&!p[0x665]);
+  if(!tick)CHECK(word(angle)==0x3f060a92&&word(p+0x630)==0x3d54fdf3);
+ }
+ fprintf(stderr,"ROOM363 falling pc%08X state%08X phase%u sounds%u effects%u\n",pc,word(p+0x2f4),weapon_phase,feedback.sounds,feedback.effects);
+ CHECK(pc==0x2cba48&&weapon_phase==3&&feedback.sounds==1&&!feedback.effects&&!word(p+0x630));
+ const uint32_t touched=room_actors.ray.native_queries,spin=word(angle);
+ CHECK(spin&&gh_om382_move_prefix_001c9860(weapon_state,&runtime,NULL,&weapon_phase,&rate,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+  pc==0x306528&&weapon_phase==4&&feedback.sounds==2&&feedback.effects==1&&spin==word(angle)&&touched==room_actors.ray.native_queries);
+ room_actors.actors_ready=0;
+ CHECK(gh_om382_move_prefix_001c9860(weapon_state,&runtime,NULL,&weapon_phase,&rate,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+  pc==0x131e10&&weapon_phase==5&&!word(angle)&&word(p+0x2f4)==0x20000&&feedback.sounds==2&&feedback.effects==2);
+ room_actors.actors_ready=1;
+ CHECK(!gh_om382_move_prefix_001c9860(weapon_state,&runtime,NULL,&weapon_phase,&rate,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+  !pc&&weapon_phase==6&&feedback.sounds==2&&feedback.effects==2&&touched+1==room_actors.ray.native_queries&&
+  !memcmp(&before_mt,&init->random,sizeof(before_mt)));
+ CHECK(!fesetround(prior_mode));
  CHECK(!gh_enemy_actor_shutdown_native(enemy)&&!gh_om_factory_release(&factory));gh_game_objects_destroy(objects);
  free(weapon_data);free(enemy);free(room_data);b.entry.work->room=old_room;
  memcpy(init->heat,heat,sizeof(heat));memcpy(init->enemies,manager,sizeof(manager));init->random=saved_rng;
