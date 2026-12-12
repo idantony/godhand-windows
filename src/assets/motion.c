@@ -3,6 +3,9 @@
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
+#if defined(__x86_64__) || defined(_M_X64)
+#include <xmmintrin.h>
+#endif
 static uint32_t u32(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 static unsigned u16(const uint8_t*p){return p[0]|(unsigned)p[1]<<8;}
 static float f32(const uint8_t*p){float x;memcpy(&x,p,4);return x;}
@@ -84,5 +87,19 @@ static gh_motion_status sample(const gh_motion_view*v,const gh_motion_track*t,fl
 gh_motion_status gh_motion_sample_reference(const gh_motion_view*v,unsigned index,float time,float*out,gh_motion_cache*cache,uint32_t*frontier){
  if(!v||!out||!cache||!frontier||!isfinite(time)||time<0||time>(float)(v->frames-1))return GH_MOTION_ARGUMENT;
  *frontier=0;gh_motion_track t;gh_motion_status e=gh_motion_track_at(v,index,&t);if(e)return e;
- fenv_t env;if(fegetenv(&env)||fesetround(FE_TONEAREST))return GH_MOTION_NUMERIC;float value=0;gh_motion_cache next={0};e=sample(v,&t,time,&value,&next,frontier);if(fesetenv(&env))return GH_MOTION_NUMERIC;if(!e){*out=value;*cache=next;}return e;
+#if defined(__x86_64__) || defined(_M_X64)
+ /* Track decoding/interpolation and its angle reduction use only SSE and
+  * integers, without callbacks. Keep nearest and all caller MXCSR controls;
+  * x87 is untouched rather than saved/restored once for every scalar track. */
+ const unsigned saved=_mm_getcsr();_mm_setcsr(saved&~_MM_ROUND_MASK);
+#else
+ fenv_t env;if(fegetenv(&env)||fesetround(FE_TONEAREST))return GH_MOTION_NUMERIC;
+#endif
+ float value=0;gh_motion_cache next={0};e=sample(v,&t,time,&value,&next,frontier);
+#if defined(__x86_64__) || defined(_M_X64)
+ _mm_setcsr(saved);
+#else
+ if(fesetenv(&env))return GH_MOTION_NUMERIC;
+#endif
+ if(!e){*out=value;*cache=next;}return e;
 }

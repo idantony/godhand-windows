@@ -60,8 +60,11 @@ static void test_ev04_camera_arc(gh_disc *disc)
 }
 
 
+#include "motion_environment_fixture.inc"
+
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t index;gh_disc_entry e;C(!gh_disc_find(d,"pl/pl00.dat",&index)&&!gh_disc_entry_at(d,index,&e));size_t n=(size_t)e.size;uint8_t*raw=malloc(n);C(raw&&!gh_disc_read(d,index,0,raw,n));test_ev04_camera_arc(d);gh_disc_close(d);
  gh_motion_view m;C(!gh_motion_open_mtb3(raw,n,rd(raw+0x28),&m)&&m.frames==61&&m.count==81);gh_motion_track t;C(!gh_motion_track_at(&m,0,&t)&&t.packed==0x1410ff&&t.method==1&&t.keys==20);float value;gh_motion_cache cache;uint32_t frontier;
+ motion_environment_contract(&m);
  const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};uint32_t golden[4][80];
  for(unsigned mode=0;mode<4;mode++){C(!fesetround(modes[mode]));for(unsigned frame=0;frame<4;frame++){float tm=(float)(frame==3?60:frame==2?30:frame);for(unsigned track=0;track<80;track++){
   C(!gh_motion_sample_reference(&m,track,tm,&value,&cache,&frontier)&&isfinite(value)&&fegetround()==modes[mode]);uint32_t bits=rd(&value);if(!mode)golden[frame][track]=bits;else C(bits==golden[frame][track]);
