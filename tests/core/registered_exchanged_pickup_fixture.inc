@@ -1,7 +1,84 @@
 /* Original TXE0 factory, mode8 C0/C8, then23F970's same-resource488/48C.
  * Effect consumer is a release contract probe, not a rendered-effect claim. */
+#include "game_om382.h"
+#include "game_scene_exit_leaves.h"
+static void exchanged_pickup_attach(gh_disc *disc,gh_enemy_actor *enemy,const uint8_t *elf,size_t elf_bytes)
+{
+ gh_enemy_entry *e=&enemy->entry;gh_boot_work *work=e->b.work;uint8_t *raw=e->object.view.bytes;
+ size_t rn,wn;uint8_t *room_data=load(disc,"st1/r102.dat",&rn),*weapon_data=load(disc,"om/om63.dat",&wn);
+ gh_bundle room;C(!gh_bundle_open(room_data,rn,&room));gh_game_scene_tables actors={0};C(!gh_scene_actors_0012e670(&actors,&room));
+ gh_game_prepare prepare={0};gh_room_state room_state;uint8_t game_state=0;
+ C(!gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},0x102,&game_state)&&
+   !gh_room_state_select_002bebc8(&prepare,0x102,0,&room_state));
+ gh_game_math_globals math={0};gh_collision_pairs pairs={0};
+ C(!gh_game_math_globals_from_elf(&math,elf,elf_bytes)&&!gh_game_math_static_initialize_003079c8(&math,work,1,0xffff)&&
+   !gh_collision_pairs_construct_002b8ae0(&pairs,e->b.packet_heap)&&!gh_collision_pairs_initialize_002b8b50(&pairs));
+ C(!gh_hitarea_objects_construct_001fde00(e->b.init,NULL)&&!gh_game_object_pool_reset_001fdea8(e->b.init));
+ gh_hitarea_shape_bindings shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE};
+ gh_stage_slots slots={0};gh_game_objects *objects;int added;
+ C(!gh_game_objects_create(&slots,0,&objects)&&!gh_stage_slots_reset(&slots,NULL)&&
+   !gh_game_objects_add_pinned_001fece0(objects,0x363,weapon_data,wn,&added)&&added&&
+   !gh_game_objects_set_file_extent(objects,0x363,weapon_data,wn));
+ gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&actors,e->b.packet_heap));
+ gh_om_initializer_bindings initializer={.work=work,.packet_heap=e->b.packet_heap,.fog_rgb=e->b.fog_rgb,
+  .init=e->b.init,.shapes=&shapes,.dynamic=&dynamic,.elf=elf,.elf_bytes=elf_bytes,.save=e->b.save};
+ uint8_t serial=0;gh_object_resource_bindings resources={0};
+ gh_om_factory_bindings fb={.pools=e->b.pools,.work=work,.room_state=&room_state,.objects=objects,
+  .room_objects=e->b.room_objects,.factory_serial=&serial,.resources=&resources,.initializer=&initializer};
+ gh_om_factory factory={0};C(!gh_om_factory_bind(&factory,&fb,1));
+ gh_om_runtime_create create={0};gh_om_object *weapon=NULL;
+ C(!gh_om_factory_create_0030fa98(&factory,&create,0x363,UINT16_MAX,&weapon)&&weapon&&
+   !gh_om_factory_initialize_runtime_weapon_001c9268(&factory,weapon));
+ gh_om382_state *state=(gh_om382_state *)weapon->initialization;
+ memcpy(weapon->view.bytes+0x56a,&(uint16_t){2},2);float rate=1;uint8_t phase=1;uint32_t pc=0;
+ gh_om_frame_runtime runtime={.init=e->b.init,.canonical_rate=&rate,.scene_tables=&actors};
+ C(!gh_om382_move_prefix_001c9860(state,&runtime,NULL,&phase,&rate,GH_STATIC_BINARY32_REFERENCE,&pc));
+ C(weapon->view.bytes[0x664]&&!weapon->view.bytes[0x2f4]&&!weapon->view.bytes[0x2f5]);
+ const gh_game_mt random=e->b.init->random;const gh_actor_motion good=enemy->motion.motion;
+ const gh_object_view resource=e->resource;const uint32_t identity=read_word(raw+0x564);
+ gh_collision_scroll_mutation scroll={0};
+ for(unsigned bad=0;bad<9;bad++){
+  enemy->motion.motion=good;e->resource=resource;word_at(raw+0x564,identity);raw[0x17c3]=0;
+  if(bad==0)enemy->motion.motion.original_call.complete=0;
+  if(bad==1)enemy->motion.motion.original_call.blend_frames=2;
+  if(bad==2)enemy->motion.motion.sequence_offset+=4;
+  if(bad==3)e->resource.source.generation++;
+  if(bad==4)word_at(raw+0x564,0x200);
+  if(bad==5)raw[0x17c3]=1;
+  if(bad==6)enemy->motion.motion.b.resource_bytes--;
+  if(bad==7)enemy->motion.motion.original_call.release_previous=0;
+  if(bad==8)enemy->motion.motion.b.model=NULL;
+  C(gh_enemy_timers_pickup_room_weapon_0026ab20(&enemy->timers,e,&factory,weapon->handle,&actors,&scroll)&&
+    !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage&&!state->common.model.external_owner&&
+    !e->initialize.model.model.external_borrowers&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ }
+ enemy->motion.motion=good;e->resource=resource;word_at(raw+0x564,identity);raw[0x17c3]=0;
+ actors.actors_ready=0;
+ C(gh_enemy_timers_pickup_room_weapon_0026ab20(&enemy->timers,e,&factory,weapon->handle,&actors,&scroll)&&
+   enemy->timers.frontier==0x1331b8&&enemy->timers.room_weapon_stage==4&&
+   state->common.model.external_owner==weapon&&e->initialize.model.model.external_borrowers==1);
+ e->resource.source.generation++;
+ C(gh_enemy_timers_pickup_room_weapon_0026ab20(&enemy->timers,e,&factory,weapon->handle,&actors,&scroll)&&
+   enemy->timers.frontier==0x26ab20&&enemy->timers.room_weapon_stage==4&&
+   state->common.model.external_owner==weapon&&e->initialize.model.model.external_borrowers==1);
+ e->resource=resource;
+ uint8_t xyz[12];memcpy(xyz,weapon->view.bytes+0x610,12);actors.actors_ready=1;
+ C(!gh_enemy_timers_pickup_room_weapon_0026ab20(&enemy->timers,e,&factory,weapon->handle,&actors,&scroll)&&
+   gh_enemy_timers_room_weapon(&enemy->timers)==weapon&&enemy->timers.room_weapon_stage==5&&
+   state->common.model.external_parent==&e->initialize.model.model&&state->common.model.external_parent_index==16&&
+   !memcmp(xyz,weapon->view.bytes+0x610,12)&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ C(!gh_enemy_timers_pickup_room_weapon_0026ab20(&enemy->timers,e,&factory,weapon->handle,&actors,&scroll)&&
+   e->initialize.model.model.external_borrowers==1&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ C(!gh_enemy_timers_release_room_weapon(&enemy->timers)&&!e->initialize.model.model.external_borrowers&&
+   !state->common.model.external_owner&&!gh_om_factory_release(&factory));
+ C(!gh_collision_scroll_mutation_release(&scroll)&&!gh_scene_dynamic_release(&dynamic));
+ C(!gh_hitarea_shapes_abort(e->b.init,&pc)&&!gh_game_object_pool_release_001fdfa8(e->b.init,&pc));
+ int freed;C(!gh_collision_pairs_free_002a7280(&pairs,&freed)&&freed&&!gh_collision_pairs_release(&pairs));
+ gh_game_objects_destroy(objects);free(weapon_data);free(room_data);
+ puts("PASS exchanged227 original488 C1 ->real OM363 runtime Init/grounded ->26AB20 part16, late-scroll retry/once/retirement, nine source/C1 rejects without MT");
+}
 static void registered_exchanged_pickup_rows(const uint8_t *elf,size_t elf_bytes,
- const uint8_t *resource,size_t resource_bytes,const gh_bundle *room)
+ const uint8_t *resource,size_t resource_bytes,const gh_bundle *room,gh_disc *disc)
 {
  gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap));
  C(!gh_game_room_pools_initialize_002a5d80(&pools,room,heap));
@@ -114,6 +191,7 @@ static void registered_exchanged_pickup_rows(const uint8_t *elf,size_t elf_bytes
    gh_enemy202_move resume_pickup={.stage=8,.pending_ai_pc=0x23f970};
    C(gh_enemy202_move_00208be0(&resume_pickup,enemy,&player,elf,elf_bytes)&&
      resume_pickup.frontier==0x157c18&&!resume_pickup.substate67_motion.active);
+   if(!trial)exchanged_pickup_attach(disc,enemy,elf,elf_bytes);
   }
   C(!memcmp(&random,&init->random,sizeof(random))&&read_word(raw+0x548)==0x01420142);
  }

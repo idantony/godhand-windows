@@ -1299,7 +1299,7 @@ int main(int argc,char**argv){check_counter_duration();C(argc==2||argc==3);check
   west_stamp8_square_front(elf,(size_t)en,em,m,&bundle);
   west_actor0_slide(elf,(size_t)en,em,m,&bundle);
   registered_destination_rows(elf,(size_t)en,em,m,&bundle);
-  registered_exchanged_pickup_rows(elf,(size_t)en,em,m,&bundle);
+  registered_exchanged_pickup_rows(elf,(size_t)en,em,m,&bundle,d);
   registered_em00_choice(elf,(size_t)en,em,m,&bundle);
    west_om307_fall_root_queue(elf,(size_t)en,em,m);
  size_t em00_bytes;uint8_t *em00=load(d,"em/em00.dat",&em00_bytes);

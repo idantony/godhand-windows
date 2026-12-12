@@ -2,6 +2,7 @@
 #include "game_enemy_row2.h"
 #include "game_actor_external_parent.h"
 #include "game_om_initialize.h"
+#include "registered_exchanged_pickup.h"
 #include <string.h>
 #include <stdlib.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
@@ -148,8 +149,11 @@ gh_actor_motion_status gh_enemy_timers_pickup_room_weapon_0026ab20(gh_enemy_time
   return GH_ACTOR_MOTION_ARGUMENT;
  s->frontier=0x26ab20;
  gh_om_object *object=room_weapon_at(factory,handle);
+ const int exchanged=gh_registered_exchanged_pickup_clip(enemy,enemy->initialize.model.model.motion_owner);
+ const int legacy=enemy->b.work->room==0x102&&word(enemy->object.view.bytes,0x564)==0x200&&
+    !(enemy->request.dependency_kind==0x200&&(enemy->request.dependency_flags&1u));
  if(!object||s->held||factory->bindings.pools!=enemy->b.pools||
-    enemy->b.work->room!=0x102||word(enemy->object.view.bytes,0x564)!=0x200)
+    (!exchanged&&!legacy))
   return GH_ACTOR_MOTION_UNSUPPORTED;
  if(s->room_weapon_handle&&(s->room_weapon_factory!=factory||s->room_weapon_handle!=handle))
   return GH_ACTOR_MOTION_BUSY;

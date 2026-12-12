@@ -7395,6 +7395,7 @@ static gh_actor_motion_status advance_r102_route_wait(gh_enemy202_move *s,uint8_
 
 /* TXE0 changes runtime emNo to227, retaining the original MD0 resource.
  * 218C48 mode8 and23F970 dispatch by that runtime identity, not room/stamp. */
+#include "registered_exchanged_pickup.h"
 static int registered_exchanged_pickup_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_actor *enemy=s->enemy;
@@ -7402,11 +7403,7 @@ static int registered_exchanged_pickup_owner(const gh_enemy202_move *s,const uin
     const gh_enemy_entry *entry=&enemy->entry;
     const gh_actor_motion *motion=&enemy->motion.motion;
     return s->runtime.entry==entry&&s->runtime.motion==motion&&entry->object.view.bytes==p&&
-        entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
-        entry->request.dependency_flags==1&&entry->initialize.model.occurrence==0&&
-        p[0x1650]==entry->request.appearance&&word(p+0x1644)==entry->request.flags&&
-        gh_enemy_entry_model_has_registered_resource(motion->b.model)&&
-        motion->b.resource_bytes==entry->resource.file_extent&&entry->resource.file_extent>=0x490;
+        gh_registered_exchanged_pickup_owner(entry,motion);
 }
 
 static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,uint8_t *p)
