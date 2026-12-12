@@ -2693,7 +2693,10 @@ static int r103_md1_counter_retake(const gh_enemy_actor *enemy,
   enemy->motion.motion.b.resource_bytes==entry->resource.file_extent&&
   p&&entry->object.view.size>=0x17d0&&entry->object.view.original_vtable214==0x4479c8&&
   word(p+0x214)==0x4479c8&&half(p+0x2fe)==0x204&&word(p+0x564)==0x203&&
-  half(p+0x640)==7&&p[0x1650]==24&&word(p+0x2f4)==0x00016900u&&
+  half(p+0x640)==7&&p[0x1650]==24&&
+  /* The next contact within the same Give window can see the 274238
+   * variant. 20B05C consults the counter bit and timer for both. */
+  half(p+0x2f4)==0x6900&&p[0x2f6]==1&&p[0x2f7]<=1&&
   word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
   !p[0x17b9]&&p[0x17ba]==1&&p[0x17bb]==1&&p[0x17bc]==1&&
   half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==10&&

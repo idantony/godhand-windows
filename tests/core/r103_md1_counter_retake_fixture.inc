@@ -32,7 +32,8 @@ static int check_r103_md1_counter_retake(gh_enemy_ems *owner,const gh_enemy_acto
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);
  memcpy(raw+0x5e8,&(uint32_t){29},4);
  const float origin[3]={0,0,0},front[3]={0,0,1};memcpy(player.view.alias_f0,front,12);
- for(unsigned trial=0;trial<21;++trial){
+ for(unsigned trial=0;trial<22;++trial){
+  const uint32_t timer=trial==21?1091933368u:trial?1095079096u:0u;
   memcpy(p,saved,actor->view.size);memcpy(body->bytes,packet,sizeof(packet));entry->request=request;
   entry->published=published;live.model->native_identity=identity;entry->initialize.model.occurrence=occurrence;
   enemy->motion.motion.b=old_motion;
@@ -40,7 +41,7 @@ static int check_r103_md1_counter_retake(gh_enemy_ems *owner,const gh_enemy_acto
   memcpy(p+0x548,&(uint32_t){0x0032004a},4);memset(p+0x54c,0,4);
   memcpy(p+0x2f4,&(uint32_t){0x00016900},4);memset(p+0x3ac,0,2);
   memcpy(p+0x16d0,&(uint32_t){0x04202402},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
-  memcpy(p+0x173c,&(uint32_t){trial?1095079096u:0u},4);
+  memcpy(p+0x173c,&timer,4);
   p[0x17b9]=0;p[0x17ba]=p[0x17bb]=p[0x17bc]=p[0x17bd]=1;
   memset(p+0x104,0,4);memset(p+0x760,0,4);memcpy(actor->view.alias_f0,origin,12);
   memset(p+0x770,0,4);memset(p+0x1740,0,4);memset(p+0x1734,0,4);
@@ -56,7 +57,8 @@ static int check_r103_md1_counter_retake(gh_enemy_ems *owner,const gh_enemy_acto
   if(trial==8)entry->request.dependency_kind=0x214;
   if(trial==9)memcpy(p+0x16d0,&(uint32_t){0x04200402},4);
   if(trial==10)p[0x17bc]=0;
-  if(trial==11)p[0x2f7]=1;
+  if(trial==11)p[0x2f7]=2;
+  if(trial==21)p[0x2f7]=1; /* Second contact observed three ticks later. */
   if(trial==12)memcpy(p+0x173c,&(uint32_t){0x7fc00000},4);
   if(trial==14)entry->published=0;
   if(trial==15)live.model->native_identity=NULL;
@@ -73,10 +75,10 @@ static int check_r103_md1_counter_retake(gh_enemy_ems *owner,const gh_enemy_acto
   enemy->motion.motion.b.sound=r103_md1_retake_cue;enemy->motion.motion.b.sound_context=&sound;
   gh_enemy202_hit_call call={0};gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,source,trial==20?2:1,&pc);
   if(trial==9){CHECK(!status&&!sound.calls&&word(p+0x2f4)==0x0101&&(word(p+0x548)>>16)==38);continue;}
-  if(trial>=3){CHECK(status&&!sound.calls&&word(p+0x2f4)!=0x01006900u);continue;}
+  if(trial>=3&&trial!=21){CHECK(status&&!sound.calls&&word(p+0x2f4)!=0x01006900u);continue;}
   if(!trial){CHECK(!status&&call.phase==5&&word(p+0x2f4)==0x6f00&&
     (word(p+0x548)>>16)==50&&!sound.calls&&!memcmp(&initial,&init->random,sizeof(initial)));continue;}
-  CHECK((word(p+0x548)>>16)==50&&word(p+0x2f4)==0x01006900u&&word(p+0x173c)==1095079096u);
+  CHECK((word(p+0x548)>>16)==50&&word(p+0x2f4)==0x01006900u&&word(p+0x173c)==timer);
   if(trial==2){
    CHECK(status&&pc==0x2cba48&&sound.calls==1&&!memcmp(&expected,&init->random,sizeof(expected)));
    CHECK(gh_enemy202_hit_0020a178(&call,enemy,source,1,&pc)&&sound.calls==2&&!memcmp(&expected,&init->random,sizeof(expected)));
