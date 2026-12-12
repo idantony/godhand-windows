@@ -486,6 +486,23 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  C(w(item_save_bytes+0x28a+6*16)==0x03e00102u);
  C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,orb,&original)&&original);
  C((w(item_save_bytes+0x288)&0xffff)==8);
+ /* The original fallback lottery can also select the global OMC1 in R100. */
+ work.room=0x100;
+ gh_om_runtime_create first_drop={0};gh_om_object *first=NULL;
+ C(!gh_om_factory_create_0030fa98(&fragments,&first_drop,0x3c1,UINT16_MAX,&first));
+ C(first&&first->resource.bytes==r101_models[12]&&gh_om_runtime_item_resource(first));
+ const gh_object_source_witness witness=first->resource.source;
+ first->resource.source.generation++;
+ C(gh_om_factory_initialize_runtime_item_001c0128(&fragments,first,&original)==GH_PLACE_ARGUMENT&&
+   !first->initialization&&(w(item_save_bytes+0x288)&0xffff)==8);
+ first->resource.source=witness;
+ C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,first,&original)&&original);
+ C(gh_om_factory_runtime_item_owner(&fragments,&first->view,0x3c1,&arena_owner)&&arena_owner==first);
+ C(!gh_om_factory_initialize_runtime_item_001c0128(&fragments,first,&original)&&original);
+ C((w(item_save_bytes+0x288)&0xffff)==9&&w(item_save_bytes+0x28a+7*16)==0x03c10100u);
+ first->item_creator++;
+ C(!gh_om_factory_runtime_item_owner(&fragments,&first->view,0x3c1,&arena_owner));
+ first->item_creator--;
  work.room=0x101;
  C(!gh_om_placed_currency_value(0x102,0x3d5)&&!gh_om_placed_currency_value(0x101,0x3d6));
  memcpy(saved_before,item_save_bytes,sizeof(saved_before));

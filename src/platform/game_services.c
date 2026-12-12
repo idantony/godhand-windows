@@ -7514,8 +7514,8 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
    opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
   }else if(kind==0x30a||kind==0x304||kind==0x33f||
       (kind==0x309&&gh_om309_break_factory(model)==&s->om_factory))opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
-  else if(kind==0x363||(s->b.work->room==0x102&&kind==0x3c1)||(s->b.work->room==0x101&&(kind==0x3c1||kind==0x3c3||kind==0x3e0))||
-      ((kind==0x3e0||(kind==0x3c1&&s->b.work->room==0x103))&&gh_om_runtime_pickup_supported(s->b.work->room,kind)&&
+  else if(kind==0x363||(s->b.work->room==0x101&&(kind==0x3c3||kind==0x3e0))||
+      ((kind==0x3e0||kind==0x3c1)&&gh_om_runtime_pickup_supported(s->b.work->room,kind)&&
        gh_om_factory_runtime_item_owner(&s->om_factory,&model->root,kind,&registered_item)&&
        &registered_item->initialization->model==model)||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
       ((s->b.work->room==0x100||s->b.work->room==0x104)&&(kind==0x3e0||kind==0x3e1))||(s->b.work->room==0x100&&kind==0x3d8)||(kind>=0x3d3&&kind<=0x3d7))
@@ -8402,6 +8402,10 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   {0x3d0,1.0f,1000,0xdc},
   {0x3d1,0.5f,500,0xdf}
  };
+ if(kind==0x3c1){
+  const gh_om_object *owner=NULL;
+  if(!gh_om_factory_runtime_item_owner(&s->om_factory,item,kind,&owner))return GH_OBJSTEP_ARGUMENT;
+ }
  const struct health_pickup *heal=NULL;
  for(size_t i=0;i<sizeof(health_items)/sizeof(health_items[0]);++i){
   if(health_items[i].kind==kind&&gh_om_runtime_pickup_supported(room,kind)&&
