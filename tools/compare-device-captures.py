@@ -36,12 +36,19 @@ def sha256_value(value):
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
 
-def read_case(directory, *, baseline):
+def draw_intervals(proof):
+    draw = proof.get("draw_skip")
+    if draw is None:
+        return []
+    return [[row["first"], row["end_exclusive"]] for row in draw.get("intervals", [draw])]
+
+
+def read_case(directory, *, baseline, same_draw_plan=False):
     proof = json.loads((directory / "verification.json").read_bytes())
     launch = json.loads((directory / "launch.json").read_bytes())
     kind = proof["status"]
     full = kind == "verified-device-replay"
-    require(full or (not baseline and kind == "verified-device-tail-replay"),
+    require(full or ((not baseline or same_draw_plan) and kind == "verified-device-tail-replay"),
             "baseline must be a full device replay and candidate must be verified")
     require(full == ("draw_skip" not in proof), "draw scope disagrees with the receipt")
     require(launch["timing_mode"] == "measured-cpu", "expected measured media timing")
@@ -65,7 +72,8 @@ def read_case(directory, *, baseline):
     # raw/state comparison. Every pixel read still validates its file/hash.
     lines = reader.lines
 
-    captures, counters = [], []
+    captures, counters, waits = [], [], []
+    sound_end = None
     raw_count = state_count = 0
     final_state_line = None
     raw_rows, state_rows = {}, {}
@@ -90,6 +98,22 @@ def read_case(directory, *, baseline):
             order.accept('state',row['tick'])
             state_rows[row['tick']] = (row,number)
             final_state_line = line
+        elif line.startswith("QA_SOUND_EXIT_TAPE_ERROR"):
+            raise ValueError("audio exit tape rejected by host")
+        elif line.startswith("QA_SOUND_EXIT_WAIT "):
+            require(line.endswith('\n') and sound_end is None, "truncated or late audio wait")
+            row = json.loads(line.split(" ", 1)[1], object_pairs_hook=audio._unique)
+            wait = audio._validate(tuple(row[key] for key in audio.FIELDS))
+            require(type(row["raw_ready"]) is int and row["raw_ready"] == int(bool(wait[6]) and wait[7] == 0)
+                    and type(row.get("accepted", 1)) is int and row.get("accepted", 1) == 1, "invalid audio readiness witness")
+            require(not waits or (wait[0] > waits[-1][0] and wait[1] >= waits[-1][1]), "audio waits out of order")
+            waits.append(wait)
+        elif line.startswith("QA_SOUND_EXIT_TAPE_END "):
+            require(line.endswith('\n') and sound_end is None, "duplicate or truncated audio completion")
+            sound_end = json.loads(line.split(" ", 1)[1], object_pairs_hook=audio._unique)
+            require(all(type(sound_end.get(k)) is int and sound_end[k] >= 0 for k in
+                        ("enabled", "expected", "matched", "extra", "complete", "extend"))
+                    and sound_end["complete"] == 1, "invalid audio completion")
         elif line.startswith("QA_CAPTURE_PRESENTED "):
             captures.append(int(line.removeprefix("QA_CAPTURE_PRESENTED ")))
     require(len(counters) == raw_count == state_count == count, "trace length differs from the verified range")
@@ -100,24 +124,35 @@ def read_case(directory, *, baseline):
     require(captures and captures == proof["captured_presentations"], "actual presented captures differ")
     require(len(proof["capture_files"]) == 2 * len(captures), "expected both capture planes for every scene")
     require(order.pending is None,'final state lacks its raw pair')
+    visible_waits = audio.visible(waits)
+    planned = inputs["audio_release_schedule"]
+    require(visible_waits[:len(planned)] == planned and
+            (launch.get("sound_exit_extend") or len(waits) == len(planned)), "actual audio release schedule differs")
+    audio._consumed(sound_end, launch, len(planned), len(waits) - len(planned))
+    inputs["actual_audio_release_schedule"] = visible_waits
     baseline_rows = SimpleNamespace(start=1,end=count,raw_start=1,fields=(),ignore_scene=False,
                                     raw=raw_rows,states=state_rows)
     return proof, inputs, counters, reader, baseline_rows
 
 
-def compare(baseline_dir, candidate_dir):
+def compare(baseline_dir, candidate_dir, *, same_draw_plan=False):
     baseline, candidate = Path(baseline_dir).resolve(), Path(candidate_dir).resolve()
     require(baseline != candidate, "choose two separate replay directories")
-    left, left_inputs, left_counts, left_reader, left_rows = read_case(baseline, baseline=True)
+    left, left_inputs, left_counts, left_reader, left_rows = read_case(baseline, baseline=True, same_draw_plan=same_draw_plan)
     right, right_inputs, right_counts, right_reader, _ = read_case(candidate, baseline=False)
+    if same_draw_plan:
+        require(left["status"] == right["status"] == "verified-device-tail-replay",
+                "same-draw-plan requires two verified device tail replays")
+        plan = draw_intervals(left)
+        require(plan == draw_intervals(right), "draw skip intervals differ")
     for key, value in left_inputs.items():
         require(right_inputs[key] == value, f"replay input differs: {key}")
     require(left["raw_samples"] == right["raw_samples"], "verified input ranges differ")
     scenes = left["captured_presentations"]
     require(scenes == right["captured_presentations"], "captured scene sequences differ")
-    if right["status"] == "verified-device-replay":
+    if same_draw_plan or right["status"] == "verified-device-replay":
         require(left_counts == right_counts and left["scene_frames_presented"] == right["scene_frames_presented"],
-                "full replay presentation counters differ")
+                "replay presentation counters differ at an input tick or terminal")
     comparison = watch.Comparison(left_rows)
     content = right_reader.trace_bytes
     # The incremental checker slices its pending buffer per line. Bound that
@@ -139,7 +174,13 @@ def compare(baseline_dir, candidate_dir):
                 index = next(i for i, (a, b) in enumerate(zip(original, current)) if a != b)
                 x, y = (index // 4) % capture.WIDTH, (index // 4) // capture.WIDTH
                 raise ValueError(f"pixel mismatch at scene {scene}, {layer}, ({x}, {y}), channel {'RGBA'[index % 4]}")
-    return dict(status="matched", input_state_pairs=pairs, captured_scenes=scenes,
+    ranges = [dict(status=proof["status"], input_ticks=[1, proof["raw_samples"]],
+                   terminal_scene=proof["terminal"]["scene"], actual_presentations=proof["scene_frames_presented"],
+                   captured_scenes=proof["captured_presentations"], draw_skip_intervals=draw_intervals(proof))
+              for proof in (left, right)]
+    return dict(status="matched", comparison_mode="same-draw-plan" if same_draw_plan else "full-baseline",
+                replay_scopes=ranges, pixel_scope="captured world/composite planes only; no claim about undrawn or uncaptured frames",
+                audio_scope="actual game-visible exit wait/release schedule; not waveform or physical voice equivalence", input_state_pairs=pairs, captured_scenes=scenes,
                 verified_planes=2 * len(scenes), candidate_scope=right["status"],
                 scene_presentations=[left["scene_frames_presented"], right["scene_frames_presented"]],
                 receipt_sha256=[digest(path / "verification.json") for path in (baseline, candidate)])
@@ -149,10 +190,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path, help="verified full-draw device replay")
     parser.add_argument("candidate", type=Path, help="verified full-draw or accelerated device replay")
+    parser.add_argument("--same-draw-plan", action="store_true", help="explicitly compare two authenticated tail replays with identical draw omissions and per-tick Present counters")
     parser.add_argument("--output", type=Path, help="write JSON to a fresh path")
     args = parser.parse_args()
     try:
-        result = compare(args.baseline, args.candidate)
+        result = compare(args.baseline, args.candidate, same_draw_plan=args.same_draw_plan)
         if args.output:
             with args.output.open("x", encoding="utf8") as out:
                 json.dump(result, out, indent=2)

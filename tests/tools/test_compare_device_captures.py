@@ -55,7 +55,7 @@ class CompareDeviceCaptureTests(unittest.TestCase):
                     player=[100, tick, 0, 0, 0, 0], xyz=[0, 0, 0],
                     input=[0, 0, 0, 1, 0, 0, 0, 0])
 
-    def make_case(self, directory, *, tail=False, sparse=False):
+    def make_case(self, directory, *, tail=False, sparse=False, skip_end=802):
         scenes = [803,811,820] if sparse else SCENES
         directory.mkdir(exist_ok=True)
         movie = "".join(f"{n}\n" for n in range(91)).encode("ascii")
@@ -86,7 +86,7 @@ class CompareDeviceCaptureTests(unittest.TestCase):
         presented = skipped = 0
         for tick in range(1, CAP + 1):
             lines.append(f"QA_R200_APPLIED {tick - 1} 0 0 0 0 0 0 0 1\n")
-            omit = tail and 800 <= tick < 802
+            omit = tail and 800 <= tick < skip_end
             if not omit:
                 presented += 1
             native = dict(tick=tick, scene_presents=presented, scene_serial=tick,
@@ -107,7 +107,7 @@ class CompareDeviceCaptureTests(unittest.TestCase):
             state=5, phase=2, bgm_ready=1, se_nodes=7, exposed_ready=0, raw_ready=0, accepted=1)))
         lines.append(record("QA_SOUND_EXIT_TAPE_END", dict(enabled=1, expected=1, matched=1, extra=0, complete=1, extend=0)))
         if tail:
-            lines.append(record("QA_DRAW_SKIP_END", dict(first=800, end_exclusive=802, skipped=2, presented=presented)))
+            lines.append(record("QA_DRAW_SKIP_END", dict(first=800, end_exclusive=skip_end, skipped=skip_end-800, presented=presented)))
         trace = "".join(lines).encode("utf-8")
         (directory / "stderr.log").write_bytes(trace)
         proof = dict(status="verified-device-tail-replay" if tail else "verified-device-replay",
@@ -117,13 +117,13 @@ class CompareDeviceCaptureTests(unittest.TestCase):
         if sparse:
             proof["capture_scenes"] = scenes.copy()
         if tail:
-            proof["draw_skip"] = self.draw.verify(trace.decode().splitlines(), (800, 802), CAP, presented)
+            proof["draw_skip"] = self.draw.verify(trace.decode().splitlines(), (800, skip_end), CAP, presented)
             proof["tail_capture_presentations"] = self.draw.verify_captures(trace.decode().splitlines(), proof["draw_skip"], scenes,requested_scenes=scenes if sparse else None)
         write(directory / "launch.json", launch)
         write(directory / "verification.json", proof)
 
-    def compare(self):
-        return self.tool.compare(self.baseline, self.candidate)
+    def compare(self, **kwargs):
+        return self.tool.compare(self.baseline, self.candidate, **kwargs)
 
     def reject(self):
         with self.assertRaises((ValueError, KeyError, OSError)):
@@ -157,6 +157,53 @@ class CompareDeviceCaptureTests(unittest.TestCase):
         self.assertEqual(result["status"], "matched")
         self.assertEqual(result["input_state_pairs"], CAP)
         self.assertEqual(result["verified_planes"], 4)
+
+    def test_explicit_same_draw_plan_tail_pair_matches_with_bounded_pixel_scope(self):
+        self.make_case(self.baseline,tail=True,sparse=True)
+        self.make_case(self.candidate,tail=True,sparse=True)
+        result=self.compare(same_draw_plan=True)
+        self.assertEqual(result['comparison_mode'],'same-draw-plan')
+        self.assertEqual(result['verified_planes'],6)
+        for scope in result['replay_scopes']:
+            self.assertEqual(scope['input_ticks'],[1,CAP])
+            self.assertEqual(scope['draw_skip_intervals'],[[800,802]])
+            self.assertEqual(scope['actual_presentations'],CAP-2)
+        self.assertIn('no claim',result['pixel_scope'])
+        self.reject()  # opt-in must not weaken the default full-baseline policy
+
+    def test_same_draw_plan_rejects_full_or_different_valid_plan(self):
+        with self.assertRaisesRegex(ValueError,'two verified device tail'):
+            self.compare(same_draw_plan=True)
+        self.make_case(self.baseline,tail=True)
+        self.make_case(self.candidate,tail=True,skip_end=803)
+        with self.assertRaisesRegex(ValueError,'intervals differ'):
+            self.compare(same_draw_plan=True)
+
+    def test_same_draw_plan_reauthenticates_both_receipts_and_each_counter(self):
+        self.make_case(self.baseline,tail=True)
+        self.make_case(self.candidate,tail=True)
+        self.change_trace(lambda text:text.replace('"tick": 2, "scene_presents": 2',
+                                                   '"tick": 2, "scene_presents": 1',1))
+        with self.assertRaisesRegex(ValueError,'presentation counters'):
+            self.compare(same_draw_plan=True)
+        self.make_case(self.candidate,tail=True)
+        proof=read(self.baseline/'verification.json');proof['draw_skip']['skipped']+=1
+        write(self.baseline/'verification.json',proof)
+        with self.assertRaises(ValueError):self.compare(same_draw_plan=True)
+
+    def test_same_draw_plan_rejects_actual_audio_release_and_state_or_plane_changes(self):
+        self.make_case(self.baseline,tail=True)
+        self.make_case(self.candidate,tail=True)
+        self.change_trace(lambda text:text.replace('"tick": 556, "epoch": 1','"tick": 557, "epoch": 1',1))
+        with self.assertRaises(ValueError):self.compare(same_draw_plan=True)
+        self.make_case(self.candidate,tail=True)
+        self.change_trace(lambda text:text.replace('QA_R200_APPLIED 0 0 ','QA_R200_APPLIED 0 1 ',1))
+        with self.assertRaises(ValueError):self.compare(same_draw_plan=True)
+        self.make_case(self.candidate,tail=True)
+        path=self.candidate/'screen.rgba.world.rgba';raw=bytearray(path.read_bytes());raw[0]^=1;path.write_bytes(raw)
+        proof=read(self.candidate/'verification.json');proof['capture_files'][path.name]=digest(raw)
+        write(self.candidate/'verification.json',proof)
+        with self.assertRaisesRegex(ValueError,'pixel mismatch'):self.compare(same_draw_plan=True)
 
     def test_same_directory_and_unverified_receipts_are_rejected(self):
         with self.assertRaises((ValueError, KeyError, OSError)):
