@@ -663,15 +663,15 @@ static int r102_stamp2_punch(const gh_enemy_actor *enemy, const uint8_t *actor, 
 
 /* Both registered MD2 and exchanged MD0 use the retained PL00 Give.
  * Power comes from the published Take, never the player's later skill. */
-static int registered_player_ledger(const gh_enemy_actor *enemy,
-    const gh_hitarea_object *body,const gh_title_player_view *player)
+static int registered_player_take(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player,unsigned kind)
 {
     if(!enemy||!body||!player||!player->bytes||player->size<0x15f8||
        !enemy->entry.b.init||!enemy->entry.b.work)return 0;
     const uint8_t *p=enemy->entry.object.view.bytes;
     const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
-    if(!p||enemy->entry.request.object_kind!=0x202||
+    if(!p||enemy->entry.request.object_kind!=kind||
        enemy->motion.motion.b.model!=model||
        !enemy->hitareas.created[0]||body!=&enemy->hitareas.units[0]||
        !body->bytes||body->size<0x64||body->fallback||body->group!=2||
@@ -682,6 +682,41 @@ static int registered_player_ledger(const gh_enemy_actor *enemy,
        half(player->bytes+0x2fe)!=0x100||word(player->bytes+0x5fc)||
        word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
     return 1;
+}
+
+static int registered_player_ledger(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    return registered_player_take(enemy,body,player,0x202);
+}
+
+/* 1277AC publishes shape 7 on both sides, with Give19 and CORE 0A.
+ * Validate the handed-off Take (1FDFD8) separately from its reaction. */
+static int r103_combo19_take(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+    const gh_enemy_entry *entry=&enemy->entry;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    const gh_actor_model *model=&entry->initialize.model.model;
+    const uint8_t *p=entry->object.view.bytes;
+    if(!r103_first_wave_em00(enemy)||entry->object.view.size<0x17d0||
+       !registered_player_take(enemy,body,player,0x204)||
+       !gh_enemy_entry_model_is_registered(model)||
+       entry->object.view.original_vtable214!=0x4479c8||word(p+0x214)!=0x4479c8||
+       half(p+0x2fe)!=0x204||word(p+0x564)!=0x200||half(p+0x640)!=entry->request.entry_number||
+       half(body->bytes+0x46)!=0x19||half(body->bytes+0x44)!=10||
+       word(player->bytes+0x2f4)!=0x00010b00u)return 0;
+    /* 3BC7D0 uses a distinct power for each equipped alias. */
+    const uint32_t skill=word(player->bytes+0x5e8),power=word(body->bytes+0x4c);
+    return (skill==37&&power==10)||(skill==100&&power==20)||(skill==101&&power==30);
+}
+
+static int r103_combo19_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+    if(!r103_combo19_take(enemy,player))return 0;
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    const uint32_t power=word(enemy->hitareas.units[0].bytes+0x4c);
+    return word(p+0x2f4)==0x0101&&!half(p+0x3ac)&&half(p+0x54a)>0&&
+        word(p+0x17ac)==half(p+0x54a)+power&&word(p+0x17b4)==power;
 }
 
 static gh_actor_motion_status prospective_player_power_0028fb88(const uint8_t *,const gh_title_player_view *,
@@ -1103,6 +1138,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
         (half(body->bytes + 0x46) != 7 &&
             !triangle_take_supported(enemy, view->bytes, half(body->bytes + 0x46)) &&
             !back_circle_contact(enemy,player,half(body->bytes+0x46)) &&
+            !(half(body->bytes+0x46)==0x19&&(uint32_t)power==word(body->bytes+0x4c)&&r103_combo19_take(enemy,player)) &&
             !r103_heat_transition_contact(enemy,player,half(body->bytes+0x46),power)))
         return stop(frontier, 0x20a5dc);
 
@@ -3218,8 +3254,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int triangle = triangle_take_supported(enemy, p, effect);
     const int heat_contact=r103_heat_transition_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int back_circle=back_circle_contact(enemy,player,effect);
+    const int combo19=effect==0x19&&rank==1&&r103_combo19_take(enemy,player);
     if (source != player || half(player->bytes + 0x2fe) != 0x100 ||
-        (effect != 7 && !triangle && !heat_contact && !back_circle)){
+        (effect != 7 && !triangle && !heat_contact && !back_circle && !combo19)){
 #ifdef GH_NATIVE_STARTUP_QA
         qa_stamp8_take("contact",enemy,p,body,source,owner,player,rank,call->phase,0,0,0,triangle);
         if(r100_stamp19(enemy,p)){
@@ -3274,7 +3311,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !word(player->bytes+0x5fc)&&!body->state->heat[0x10];
     const int opening_200 = r100_stamp20(enemy,p)||
         (triangle&&(r100_stamp8(enemy,p)||r103_first_wave_em00(enemy)))||
-        (heat_contact&&r103_first_wave_em00(enemy))||west_em00||stamp8_square_contact;
+        (heat_contact&&r103_first_wave_em00(enemy))||west_em00||stamp8_square_contact||combo19;
     const int opening_pair = opening_203 || opening_200;
     const uint32_t opening_move=word(p+0x2f4);
     if(stamp8_square_contact&&!call->phase&&
@@ -3459,6 +3496,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
 #endif
             return guarded_damage_stop(frontier,0x20a178,"phase0_contact",__func__,__LINE__,call,&enemy->entry,body,source,player,rank);
         }
+        /* Standing, unamplified first wave. Refuse unverified knockdowns,
+         * counters and lethal contacts before changing Heat, MT or HP. */
+        if(combo19&&((opening_move!=0x00010700u&&opening_move!=0x00011500u)||
+            hp<=opening_square_power||flags||block>0||armor>0||
+            !isfinite(number(p+0x17cc))||number(p+0x17cc)>0||
+            word(p+0x16d0)&0x846020u||word(p+0x16d4)&0x04080040u||
+            p[0x17b9]!=1||p[0x17ba]!=1||p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1))
+            return stop(frontier,0x20a394);
         if (half(p + 0x17ca)) flags &= (uint16_t)~0x100u;
         if ((word(p + 0x16d0) & 0x40000u) || block > 0 || armor > 0) {
             flags |= 0x100;
@@ -3466,12 +3511,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         }
         put_half(p + 0x3ac, flags);
         put_half(p + 0x17ca, 10);
-        if (triangle||heat_contact||back_circle) call->effect = effect;
+        if (triangle||heat_contact||back_circle||combo19) call->effect = effect;
         call->phase = 1;
     }
     if (call->phase == 1) {
         if (half(p + 0x54a)&&!heat_contact) {
-            gh_actor_motion_status status = gain_heat_002a9978(&enemy->entry.b, back_circle ? 3.0f : triangle ? 2.0f : 0.8f, frontier);
+            gh_actor_motion_status status = gain_heat_002a9978(&enemy->entry.b, back_circle ? 3.0f : (triangle||combo19) ? 2.0f : 0.8f, frontier);
             if (status) return status;
         }
         call->phase = 2;
@@ -4306,6 +4351,13 @@ counter_cue:
         call->phase=5;
     }
     if (call->phase == 4) {
+        /* 431780[19-1] ->20C288. At rank one the 200 dependency
+         * reaches 20C420/20C484 without Give07's wall test. */
+        if(combo19){
+            put(p+0x2f4,0x0101);
+            call->reacted=1;call->phase=5;
+            return GH_ACTOR_MOTION_OK;
+        }
         /* 214, 215 and this dep0250 probe point to the original24C028 return. */
         if(!boss_strike&&!r104_recovery&&!r104_ordinary&&!r104_triangle){
             gh_actor_motion_status status = first_punch_wall(enemy->b.actors,p,frontier);
@@ -4412,13 +4464,14 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
        gh_hitarea_object_last_hit_actor(body,&ceramic_source)||!gh_enemy_r102_om338_take(enemy,ceramic_source)))
         return stop(frontier,0x208e48);
     const gh_title_player_view *source=NULL;
-    const int has_source=(effect==0x2a||effect==0x0f||effect==0x30)&&body->bytes&&body->size>=0x50&&
+    const int has_source=(effect==0x2a||effect==0x0f||effect==0x30||effect==0x19)&&body->bytes&&body->size>=0x50&&
         !gh_hitarea_object_last_hit_actor(body,&source)&&source&&source->bytes&&source->size>=0x600;
     const int heat_contact=has_source&&
         (r103_heat_transition_contact(enemy,source,effect,(int32_t)word(body->bytes+0x4c))||
          (r100_stamp31_heat_receiver(&enemy->entry)&&word(p+0x2f4)==0x0101&&word(p+0x17b4)==5&&
           r100_heat_wave_source(&enemy->entry,body,source,source)));
     const int back_circle=has_source&&back_circle_contact(enemy,source,effect);
+    const int combo19=effect==0x19&&has_source&&r103_combo19_post(enemy,source);
     const int grenade=has_source&&r101_grenade_contact(enemy,source,effect,word(body->bytes+0x4c));
     const gh_title_player_view *om307_source=NULL;
     const int om307=effect==0x53&&!gh_hitarea_object_last_hit_actor(body,&om307_source)&&
@@ -4446,7 +4499,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         (registered_md2_amplified_post(enemy,body,amplified_source)||
          (effect==7&&exchanged_363_square(enemy,p,amplified_source,1)));
     if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !body_collateral && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
-         !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !room_unarmed_punch(enemy, p, effect) &&
+         !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !combo19 && !room_unarmed_punch(enemy, p, effect) &&
          !em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
          !r102_at0b_em02_punch(enemy,p,effect)) ||
         (amplified && !ceramic && !grenade && !shockwave && !heat_contact && !back_circle && !boss_square && !r104_punch &&
@@ -4458,7 +4511,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          !registered_default_amplified_post(enemy,p,effect) && !r102_close_em00_punch(enemy, p, effect) && !r102_stamp2_punch(enemy, p, effect)))
         return stop(frontier, 0x208f34);
     unsigned increment = 10;
-    if (body_collateral || ceramic || triangle || effect == 0x52 || grenade || heat_contact || shockwave || back_circle || om307) {
+    if (body_collateral || ceramic || triangle || combo19 || effect == 0x52 || grenade || heat_contact || shockwave || back_circle || om307) {
         uint32_t random;
         if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &random))
             return stop(frontier, 0x31cfe0);
@@ -4948,6 +5001,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     if ((!charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !scenery_reaction_enemy(enemy,p) :
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
             !triangle_take_supported(enemy,p,call->effect) && !back_circle &&
+            !(call->effect==0x19&&r103_combo19_post(enemy,player)) &&
             !room_unarmed_punch(enemy, p, half(body->bytes + 0x46)) &&
             !em03_punch(enemy, p, half(body->bytes + 0x46)) &&
             !original_em27_punch(enemy, p, half(body->bytes + 0x46)) &&
