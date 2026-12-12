@@ -60,6 +60,8 @@ static int check_registered_md2_om307_lethal(gh_enemy_actor *enemy,gh_om_object 
   if(test==19)memcpy(e+0x770,&(float){1},4);
   memcpy(before,e,bytes);gh_enemy202_hit_call call={0};gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
   fprintf(stderr,"MD2 OM307 fatal test%u HP%u status%u pc%08X phase%u state%08X MT%u/%u\n",test,hp,status,pc,call.phase,word(e+0x2f4),expected.index,init->random.index);
+  /* An active hit cooldown exits before environment_hit without reacting. */
+  if(test==26){CHECK(!status&&!pc&&!call.phase&&!call.reacted&&!memcmp(e,before,bytes)&&!memcmp(&expected,&init->random,sizeof(expected)));continue;}
   if(negative){CHECK(status&&pc==0x20a178&&!memcmp(e,before,bytes)&&!memcmp(&expected,&init->random,sizeof(expected)));continue;}
   CHECK(!status&&!pc&&call.phase==5&&call.reacted&&call.effect==0x53&&word(e+0x2f4)==0x0a01&&death_half(e+0x54a)==(hp>10?hp-10:0)&&
    word(e+0x17ac)==hp&&word(e+0x17b4)==10&&word(e+0x17a4)==110&&word(e+0x17a8)==210&&word(e+0x54c)==0x40400000u&&
@@ -84,5 +86,5 @@ static int check_registered_md2_om307_lethal(gh_enemy_actor *enemy,gh_om_object 
  memcpy(matrix,old_matrix,64);memcpy(om->view.alias_f0,old_position,12);memcpy(shape.record,&old_shape,4);
  memcpy(init->heat,heat,sizeof(heat));memcpy((uint8_t*)b->entry.save.bytes+0x1c,score,4);memcpy(player->view.bytes+0x5fc,&boost,4);
  init->random=random;b->entry.work->room=room;enemy->entry.b.boot_elf=old_elf;enemy->entry.b.boot_elf_bytes=old_elf_size;free(before);free(saved);
- puts("PASS real OM307 box Give53/10 -> registered MD2 front-stun HP1/5/10 lethal and11 alive: original A01, cooldown3, zero TakeMT, retained lethal retry, score24, existing timer/no-timer stun1+impact3MT and repeated A01 16->6->0 with 22 fresh/identity/domain refusals; post5..12 retained, foreign13 rejected");return 0;
+ puts("PASS real OM307 box Give53/10 -> registered MD2 front-stun HP1/5/10 lethal and11 alive: original A01, cooldown3, zero TakeMT, retained lethal retry, score24, existing timer/no-timer stun1+impact3MT and repeated A01 16->6->0 with 21 fresh/identity/domain refusals and active cooldown return; post5..12 retained, foreign13 rejected");return 0;
 }
