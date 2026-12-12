@@ -274,6 +274,10 @@ struct gh_startup_host {
     struct {
         int enabled;LARGE_INTEGER frequency;unsigned used;uint64_t dropped,clock_errors;
         struct {uint32_t address;uint64_t calls,completed;LONGLONG elapsed,maximum;} rows[128];
+        unsigned actor_used,actor_depth;uint32_t current_scene;
+        uint64_t actor_dropped,actor_clock_errors;
+        LONGLONG actor_children,actor_root_elapsed;
+        struct {uint32_t entry;uint64_t calls,completed;LONGLONG elapsed,self,maximum;} actors[128];
     } qa_scene_timing;
     gh_qa_title_audio_checkpoint qa_title_audio_hold;
     gh_qa_sound_exit_tape qa_sound_exit_tape;
@@ -653,9 +657,42 @@ static gh_game_actor_render_provider actor_render_provider(gh_startup_host *h)
 static gh_object_step_status move_actor_invoke(void *context,const gh_object_move_request*r,const gh_boot_work*work,uint32_t*frontier)
 {
     gh_startup_host*h=context;
+#ifdef GH_NATIVE_STARTUP_QA
+    unsigned row=128;LARGE_INTEGER start,end;int measured=0;
+    LONGLONG parent_children=0;
+    if(h->qa_scene_timing.enabled&&h->qa_scene_timing.current_scene==0x30f090){
+        row=0;while(row<h->qa_scene_timing.actor_used&&h->qa_scene_timing.actors[row].entry!=r->original_entry)++row;
+        if(row==h->qa_scene_timing.actor_used){
+            if(row<128){h->qa_scene_timing.actors[row].entry=r->original_entry;++h->qa_scene_timing.actor_used;}
+            else ++h->qa_scene_timing.actor_dropped;
+        }
+        if(row<128){
+            ++h->qa_scene_timing.actors[row].calls;
+            parent_children=h->qa_scene_timing.actor_children;h->qa_scene_timing.actor_children=0;
+            ++h->qa_scene_timing.actor_depth;measured=QueryPerformanceCounter(&start);
+        }
+    }
+#endif
     gh_game_actor_render_provider provider=actor_render_provider(h);
     gh_game_services_status e=gh_game_services_move_actor_with_render(h->services,r->handle,r->original_entry,
         r->this_delta,&r->actor,work,&provider,frontier);
+#ifdef GH_NATIVE_STARTUP_QA
+    if(row<128){
+        ++h->qa_scene_timing.actors[row].completed;
+        LONGLONG elapsed=0;
+        if(measured&&QueryPerformanceCounter(&end)&&end.QuadPart>=start.QuadPart){
+            elapsed=end.QuadPart-start.QuadPart;
+            h->qa_scene_timing.actors[row].elapsed+=elapsed;
+            if(elapsed>=h->qa_scene_timing.actor_children)
+                h->qa_scene_timing.actors[row].self+=elapsed-h->qa_scene_timing.actor_children;
+            else ++h->qa_scene_timing.actor_clock_errors;
+            if(elapsed>h->qa_scene_timing.actors[row].maximum)h->qa_scene_timing.actors[row].maximum=elapsed;
+        }else ++h->qa_scene_timing.actor_clock_errors;
+        --h->qa_scene_timing.actor_depth;
+        h->qa_scene_timing.actor_children=parent_children+elapsed;
+        if(!h->qa_scene_timing.actor_depth){h->qa_scene_timing.actor_root_elapsed+=elapsed;h->qa_scene_timing.actor_children=0;}
+    }
+#endif
     return !e?GH_OBJSTEP_OK:e==GH_SERVICES_FRONTIER?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE;
 }
 static gh_object_step_status trans_actor_invoke(void *context,const gh_object_trans_request*r,const gh_boot_work*work,uint32_t*frontier)
@@ -1701,7 +1738,9 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
     ++h->qa_scene_timing.rows[row].calls;
     LARGE_INTEGER start,end;
     const int measured=QueryPerformanceCounter(&start);
+    const uint32_t parent_scene=h->qa_scene_timing.current_scene;h->qa_scene_timing.current_scene=address;
     const gh_scene_step_status result=scene_consumer_body(context,address,argument,frontier);
+    h->qa_scene_timing.current_scene=parent_scene;
     ++h->qa_scene_timing.rows[row].completed;
     if(measured&&QueryPerformanceCounter(&end)&&end.QuadPart>=start.QuadPart){
         const LONGLONG elapsed=end.QuadPart-start.QuadPart;
@@ -1714,6 +1753,30 @@ static void qa_report_cpu_scene_timing(gh_startup_host *h)
 {
     if(!h->qa_scene_timing.enabled)return;
     unsigned char reported[128]={0};
+    LONGLONG parent=0,self_total=0;
+    for(unsigned i=0;i<h->qa_scene_timing.used;++i)
+        if(h->qa_scene_timing.rows[i].address==0x30f090)parent=h->qa_scene_timing.rows[i].elapsed;
+    for(unsigned i=0;i<h->qa_scene_timing.actor_used;++i)self_total+=h->qa_scene_timing.actors[i].self;
+    const double frequency=(double)h->qa_scene_timing.frequency.QuadPart;
+    fprintf(stderr,"QA_CPU_ACTOR_MOVE_SUMMARY {\"schema\":1,\"entries\":%u,\"parent_address\":\"0030F090\","
+        "\"parent_seconds\":%.9f,\"outer_actor_seconds\":%.9f,\"actor_self_seconds\":%.9f,"
+        "\"parent_other_seconds\":%.9f,\"dropped_calls\":%llu,\"clock_errors\":%llu,"
+        "\"measurement\":\"QPC wall time only inside30F090 move_actor_invoke; includes render-provider setup and native service dispatch; self subtracts nested actor invocations; parent_other subtracts only outer actors; do not add parent and child totals; excludes observers outside30F090\"}\n",
+        h->qa_scene_timing.actor_used,(double)parent/frequency,(double)h->qa_scene_timing.actor_root_elapsed/frequency,
+        (double)self_total/frequency,(double)(parent-h->qa_scene_timing.actor_root_elapsed)/frequency,
+        (unsigned long long)h->qa_scene_timing.actor_dropped,(unsigned long long)h->qa_scene_timing.actor_clock_errors);
+    for(unsigned rank=0;rank<h->qa_scene_timing.actor_used;++rank){
+        unsigned best=128;
+        for(unsigned i=0;i<h->qa_scene_timing.actor_used;++i)
+            if(!reported[i]&&(best==128||h->qa_scene_timing.actors[i].self>h->qa_scene_timing.actors[best].self))best=i;
+        reported[best]=1;
+        fprintf(stderr,"QA_CPU_ACTOR_MOVE_TIMING {\"rank\":%u,\"original_entry\":\"%08X\",\"calls\":%llu,\"completed\":%llu,"
+            "\"self_seconds\":%.9f,\"inclusive_seconds\":%.9f,\"max_inclusive_seconds\":%.9f}\n",rank+1,
+            h->qa_scene_timing.actors[best].entry,(unsigned long long)h->qa_scene_timing.actors[best].calls,
+            (unsigned long long)h->qa_scene_timing.actors[best].completed,(double)h->qa_scene_timing.actors[best].self/frequency,
+            (double)h->qa_scene_timing.actors[best].elapsed/frequency,(double)h->qa_scene_timing.actors[best].maximum/frequency);
+    }
+    memset(reported,0,sizeof(reported));
     fprintf(stderr,"QA_CPU_SCENE_TIMING_SUMMARY {\"schema\":1,\"addresses\":%u,\"reported_limit\":16,"
         "\"dropped_calls\":%llu,\"clock_errors\":%llu,\"qpc_frequency\":%lld,"
         "\"measurement\":\"inclusive wall time for returned scene callbacks; includes scheduling and QPC overhead; pending calls untimed\"}\n",
