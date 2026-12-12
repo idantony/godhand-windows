@@ -849,7 +849,10 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int card_amplified_recovery=triangle&&word(p+0x2f4)==0x00010101u&&
         word(p+0x17b4)==6&&registered_motion(runtime)&&
         gh_effect_registered_r101_em27_short_owner(&owner->initialize.model.model,&owner->object.view);
-    const int triangle_wait=(triangle&&(registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)))||card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
+    /* Runtime227 retains its real OM363 borrow through the shared24DA80
+     * C1 front call. 24E330 selects on zero wait before either root service. */
+    const int held_square=triangle&&registered_em27_held_square(s,p);
+    const int triangle_wait=held_square||(triangle&&(registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)))||card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
         (triangle&&(opening_triangle||r104||r103_arena_jumper(owner)));
     const int gate_guard=(dependency==0x200&&stamp==0x10&&
         work->room==0x102&&!p[0x1650])||gate_em0a_reaction;
@@ -1107,7 +1110,7 @@ rear_reaction:
                 choose_after_substate_002705d8(s,p);
             if(status)return status;
             /* 24CD64 returns immediately. 24E2BC checks the new variant. */
-            s->state1_phase=devil&&triangle&&!p[0x2f7]?14:17;
+            s->state1_phase=(devil||held_square)&&triangle&&!p[0x2f7]?14:17;
         }
     }
     const int stunned=triangle&&(arena_em0a||side_em27_stun||bound_md2_front_stun)&&number(word(p+0x17cc))>0;
