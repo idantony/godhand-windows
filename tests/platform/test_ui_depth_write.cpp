@@ -123,6 +123,13 @@ void sprite(const gh_ui_sprite_state &state) {
     check(draw(&sliver, 1) == GH_UI_OK && surfaces.output == surfaces.background &&
           surfaces.depth == surfaces.before, "subpixel width retains RGBA and Z");
 
+    auto drained = sliver;
+    drained.quad.x1 = q.x0 + 57 * 6.50527028e-08f;
+    check(drained.quad.x1 == q.x0, "positive ID width lost to binary32 origin addition");
+    std::fill(surfaces.output.begin(), surfaces.output.end(), 0xa5);
+    check(draw(&drained, 1) == GH_UI_OK && surfaces.output == surfaces.background &&
+          surfaces.depth == surfaces.before, "coincident binary32 endpoints retain RGBA and Z");
+
     auto bad = sliver;
     bad.quad.u0 = 4.25f;
     check(draw(&bad, 1) == GH_UI_UNSUPPORTED, "empty coverage still validates UVs");

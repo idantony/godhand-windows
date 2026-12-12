@@ -13,12 +13,12 @@ static gh_actor_motion_status air_recovery_cue(void *context,const gh_motion_sou
  const unsigned i=audio->issued;
  const int bank=i==0||i==3;
  const int program=bank?(int16_t)(word(e+0x424)+(i==0?4u:0x14u)):i==1?0xf6:0xf7;
- VERIFY(i<4&&request->model==&entry->initialize.model.model&&request->actor==&entry->object.view&&
+ CHECK(i<4&&request->model==&entry->initialize.model.model&&request->actor==&entry->object.view&&
         request->bank==bank&&request->program==program&&!request->part);
  if(!audio->pending){
   audio->pending=request;audio->paused++;*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
- VERIFY(audio->pending==request);
+ CHECK(audio->pending==request);
  audio->pending=NULL;*handle=++audio->issued;*pc=0;
  return GH_ACTOR_MOTION_OK;
 }
