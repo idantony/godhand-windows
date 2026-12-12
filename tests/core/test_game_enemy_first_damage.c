@@ -4790,8 +4790,10 @@ static gh_actor_motion_status stamp8_post_sound_pause(void *context,const gh_mot
  s->pending=request;++s->attempts;*handle=0;*frontier=0x2cba48;
  return GH_ACTOR_MOTION_UNSUPPORTED;
 }
+#include "registered_em27_heat_square_fixture.inc"
 static int check_r102_stamp8_grab_factory(gh_disc *disc,const gh_enemy_actor_bindings *bindings,
- const gh_effect_create_bindings *effects,const gh_title_player_view *player,
+ const gh_effect_create_bindings *effects,gh_game_title_player *player,const gh_hitarea_object give[5],
+ gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,
  const gh_scene_nearcheck *navigation,const void *elf,size_t elf_size)
 {
  gh_enemy_actor_bindings b=*bindings;const uint16_t room=b.entry.work->room;
@@ -4805,7 +4807,15 @@ static int check_r102_stamp8_grab_factory(gh_disc *disc,const gh_enemy_actor_bin
  if(entered)fprintf(stderr,"R102 stamp8 factory status%d PC%08X stage%u entry%u\n",entered,enemy->frontier,enemy->stage,enemy->entry.stage);
  CHECK(!entered&&original==&enemy->entry.object&&gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
  gh_enemy_ems_live live={.enemy202=enemy};
- CHECK(!check_north11_grab_opening(disc,&live,effects,player,navigation,elf,elf_size));
+ CHECK(!check_north11_grab_opening(disc,&live,effects,&player->view,navigation,elf,elf_size));
+ const size_t bytes=enemy->entry.object.view.size;uint8_t *base=malloc(bytes);CHECK(base);memcpy(base,enemy->entry.object.view.bytes,bytes);
+ uint8_t saved_player[GH_TITLE_PLAYER_BYTES],saved_give[5][0x50],saved_heat[sizeof(b.entry.init->heat)],saved_manager[sizeof(b.entry.init->enemies)];
+ memcpy(saved_player,player->view.bytes,sizeof(saved_player));memcpy(saved_heat,b.entry.init->heat,sizeof(saved_heat));
+ memcpy(saved_manager,b.entry.init->enemies,sizeof(saved_manager));for(unsigned i=0;i<5;i++)memcpy(saved_give[i],give[i].bytes,0x50);
+ CHECK(!check_registered_em27_heat_square(enemy,player,give,ledger,lb,base,bytes,1));
+ memcpy(enemy->entry.object.view.bytes,base,bytes);free(base);memcpy(player->view.bytes,saved_player,sizeof(saved_player));
+ memcpy(b.entry.init->heat,saved_heat,sizeof(saved_heat));memcpy(b.entry.init->enemies,saved_manager,sizeof(saved_manager));
+ for(unsigned i=0;i<5;i++)memcpy(give[i].bytes,saved_give[i],0x50);
  CHECK(!gh_enemy_actor_shutdown_native(enemy));free(enemy);
  b.entry.work->room=room;b.entry.init->random=random;
  puts("PASS actual R102 stamp08 factory EM03: shared original grab rows rank1/5, voice retry and scoped pose exclusions");
@@ -6734,7 +6744,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
     CHECK(!word(e+0x54c));
     if(!attack_effect)CHECK(!check_r102_amplified_fixture(b,&player,tail.give_objects,&ledger,&lb,elf,elf_size,room,disc,room_bundle,navigation));
     if(!attack_effect)CHECK(!check_r102_seven_amplified(b,&player,tail.give_objects,&ledger,&lb,room,elf,elf_size));
-    if(!attack_effect)CHECK(!check_r102_stamp8_grab_factory(disc,b,effect_bind,&player.view,navigation,elf,elf_size));
+    if(!attack_effect)CHECK(!check_r102_stamp8_grab_factory(disc,b,effect_bind,&player,tail.give_objects,&ledger,&lb,navigation,elf,elf_size));
     if(attack_effect==17||attack_effect==19){
         CHECK(!em00_attack_effect(target->enemy202,&player,b,effect_bind,elf,elf_size,attack_effect==19));
         goto release_player;

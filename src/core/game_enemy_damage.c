@@ -706,16 +706,27 @@ static int registered_em27_contact_owner(const gh_enemy_actor *enemy,const uint8
 /* Published ordinary combo Take after its reaction commit, including active
  * Heat. The original271DA8 tests Heat/12C748 independently of skill/power.
  * Actual released room363 owner returns to mode0; mode2 is also unarmed. */
-static int r102_em27_heat_square_post(const gh_enemy_actor *enemy,
+static int registered_heat_square_post(const gh_enemy_actor *enemy,
  const gh_title_player_view *player)
 {
  if(!enemy||!player||!player->bytes||player->size<0x1684||!enemy->entry.b.init||
-    !enemy->entry.b.work||enemy->entry.b.work->room!=0x102)return 0;
+    !enemy->entry.b.work)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
- if(!registered_em27_contact_owner(enemy,p)||half(p+0x640)!=4||p[0x1650]||
-    (word(p+0x16c4)!=0&&word(p+0x16c4)!=2)||word(p+0x2f4)!=1||
+ const gh_actor_model *model=&entry->initialize.model.model;
+ const gh_actor_motion_bindings *motion=&enemy->motion.motion.b;
+ const int ordinary=gh_enemy_entry_model_is_default_counter(model)&&
+    gh_enemy_entry_model_has_registered_resource(model)&&model->root.bytes==p&&
+    (entry->request.dependency_kind==0x200||entry->request.dependency_kind==0x203)&&!entry->request.dependency_flags&&
+    word(p+0x564)==entry->request.dependency_kind&&motion->model==model&&motion->work==entry->b.work&&
+    motion->resource==entry->resource.bytes&&motion->resource_bytes==entry->resource.file_extent&&
+    !motion->borrowed_resource_owner&&!motion->borrowed_resource_entry&&!motion->borrowed_resource_pools&&
+    !motion->borrowed_resource_handle&&!motion->borrowed_resource_snapshot_known&&!word(p+0x6ec)&&
+    !enemy->timers.held&&!enemy->timers.room_weapon_factory&&!enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage;
+ const int exchanged=entry->b.work->room==0x102&&registered_em27_contact_owner(enemy,p)&&
+    half(p+0x640)==4&&!p[0x1650]&&(word(p+0x16c4)==0||word(p+0x16c4)==2);
+ if((!ordinary&&!exchanged)||word(p+0x2f4)!=1||
     !enemy->hitareas.created[0]||body->fallback||body->group!=2||body->state!=entry->b.init||
     !body->bytes||body->size<0x64||gh_hitarea_object_actor(body,&owner)||owner!=&entry->object.view||
     gh_hitarea_object_last_hit_actor(body,&source)||source!=player||
@@ -4806,7 +4817,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         !word(body->bytes+0x40)&&
         !gh_hitarea_object_last_hit_actor(body,&west_triangle_source)&&west_triangle_source==player;
     if(heat_impact||west_scenery_impact||stamp10_heat_scenery||west_boosted_triangle||
-       (!call->effect&&r102_em27_heat_square_post(enemy,player))){
+       (!call->effect&&registered_heat_square_post(enemy,player))){
         /* 271CA8 keeps the manager path distinct. The unmanaged original
          * 271DA8 Heat/12C748 arm uses CORE0:40 at the 271518 point and
          * CORE121. Actual R100 tick7714 has OM303 Give2E/0 and boost591;
@@ -4915,7 +4926,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         if(enemy->entry.b.work&&(enemy->entry.b.work->room==0x100||enemy->entry.b.work->room==0x102)){
             trace_impact_stop(enemy->entry.b.work->room==0x100?"QA_R100_IMPACT_STOP":"QA_R102_IMPACT_STOP",0x271810,call,enemy,player);
             if(dependency==0x227)fprintf(stderr,"QA_EXCHANGED_IMPACT_GUARD {\"call_effect\":%u,\"phase\":%u,\"reacted\":%u,\"owner\":%d,\"post\":%d,\"previous_hp\":%u,\"committed_power\":%u,\"actor622\":%u,\"selectors\":[%u,%u,%u,%u,%u],\"player_flags\":%u,\"source_vtable\":%u,\"take_program\":%u,\"take_flags\":%u,\"room_stage\":%u,\"room_handle\":%u}\n",
-                call->effect,call->phase,call->reacted,registered_em27_contact_owner(enemy,p),r102_em27_heat_square_post(enemy,player),word(p+0x17ac),word(p+0x17b4),p[0x622],p[0x17b9],p[0x17ba],p[0x17bb],p[0x17bc],p[0x17bd],player->size>=0x15f8?word(player->bytes+0x15f4):0,player->original_vtable214,half(body->bytes+0x44),body->size>=0x64?word(body->bytes+0x60):0,enemy->timers.room_weapon_stage,enemy->timers.room_weapon_handle);
+                call->effect,call->phase,call->reacted,registered_em27_contact_owner(enemy,p),registered_heat_square_post(enemy,player),word(p+0x17ac),word(p+0x17b4),p[0x622],p[0x17b9],p[0x17ba],p[0x17bb],p[0x17bc],p[0x17bd],player->size>=0x15f8?word(player->bytes+0x15f4):0,player->original_vtable214,half(body->bytes+0x44),body->size>=0x64?word(body->bytes+0x60):0,enemy->timers.room_weapon_stage,enemy->timers.room_weapon_handle);
         }
 #endif
         return stop(frontier, 0x271810);

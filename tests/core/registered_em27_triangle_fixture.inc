@@ -88,7 +88,7 @@ static int check_registered_em27_triangle(const gh_enemy_actor_bindings *binding
    call.impact.scale==1&&call.impact.mode==-1&&!memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
- CHECK(!check_registered_em27_heat_square(enemy,player,give,ledger,lb,base,bytes));
+ CHECK(!check_registered_em27_heat_square(enemy,player,give,ledger,lb,base,bytes,0));
  enemy->entry.published=1;enemy->entry.resource=resource;enemy->motion.motion.b=motion;memcpy(e,base,bytes);
  CHECK(!gh_enemy_actor_shutdown_native(enemy));free(enemy);free(base);free(before);free(room_data);
  b.entry.work->room=old_room;memcpy(init->heat,heat,sizeof(heat));memcpy(init->enemies,manager,sizeof(manager));init->random=saved_rng;

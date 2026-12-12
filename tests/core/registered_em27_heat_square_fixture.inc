@@ -1,13 +1,24 @@
+#ifndef GH_REGISTERED_HEAT_SQUARE_FIXTURE
+#define GH_REGISTERED_HEAT_SQUARE_FIXTURE
 /* Real exchanged factory owned by the surrounding Give12 fixture. */
 static int check_registered_em27_heat_square(gh_enemy_actor *enemy,gh_game_title_player *player,
  const gh_hitarea_object give[5],gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,
- const uint8_t *base,size_t bytes)
+ const uint8_t *base,size_t bytes,unsigned ordinary)
 {
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
  gh_game_init_state *init=enemy->entry.b.init;gh_hitarea_object *body=&enemy->hitareas.units[0];
  const unsigned powers[]={3,4,6};uint32_t pc=0;
- for(unsigned trial=0;trial<12;trial++){
-  const unsigned skill=trial%3,scaled=(trial/3)%2,mode=trial/6?2:0;
+ if(ordinary){
+  const uint8_t *node,*center;gh_collision_pair_shape shape;
+  CHECK(!gh_hitarea_node_at(body,0,&node,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
+  float position[3],matrix[16]={0};memcpy(position,center,12);position[1]-=.75f;
+  for(unsigned i=0;i<4;i++)matrix[i*5]=1;
+  memcpy(p+0x80,matrix,64);memcpy(p+0xb0,position,12);memcpy(player->view.alias_f0,position,12);memset(p+0x100,0,12);
+  memcpy(p+0x3ac,&(uint16_t){2},2);memcpy(p+0x1610,&(float){1},4);
+ }
+
+ for(unsigned trial=0;trial<(ordinary?6u:12u);trial++){
+  const unsigned skill=trial%3,scaled=(trial/3)%2,mode=ordinary?word(base+0x16c4):(trial/6?2:0);
   const unsigned power=powers[skill],program=skill==2?10:100;
   const uint16_t previous=skill==0?322:skill==1?298:74;
   const unsigned damage=scaled?(power*3+1)/2:power*2;
@@ -17,7 +28,8 @@ static int check_registered_em27_heat_square(gh_enemy_actor *enemy,gh_game_title
   memset(e+0x54c,0,4);memset(e+0x3ac,0,2);memset(e+0x17ca,0,2);
   memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
   memset(e+0x5b4,0,8);memcpy(e+0x760,&(float){.25f},4);memcpy(e+0x5a8,&(float){1},4);
-  e[0x17b9]=e[0x17ba]=e[0x17bc]=e[0x17bd]=2;e[0x17bb]=1;e[0x17bf]=e[0x17c1]=0;
+  if(!ordinary)e[0x17b9]=e[0x17ba]=e[0x17bc]=e[0x17bd]=2;
+  e[0x17bb]=1;e[0x17bf]=e[0x17c1]=0;
   init->heat[0x10]=1;memset(init->heat+4,0,4);memset(init->enemies+0x514,0,4);
   memcpy(p+0x2f4,&(uint32_t){0x00010b00},4);memcpy(p+0x5e8,&(uint32_t){skill==2?5:4},4);
   memset(p+0x5fc,0,4);memcpy(p+0x15f4,&(uint32_t){0x510},4);
@@ -43,21 +55,26 @@ static int check_registered_em27_heat_square(gh_enemy_actor *enemy,gh_game_title
    word(e+0x5b8)==0x42b40000u&&!memcmp(&after_take,&init->random,sizeof(after_take)));
   const gh_object_view resource=enemy->entry.resource;const gh_actor_motion_bindings motion=enemy->motion.motion.b;
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
-  for(unsigned bad=0;bad<10;bad++){
+  for(unsigned bad=0;bad<(ordinary?12u:10u);bad++){
    if(bad==0)enemy->entry.published=0;
    if(bad==1)enemy->entry.resource.source.generation++;
    if(bad==2)enemy->motion.motion.b.resource=NULL;
-   if(bad==3)e[0x17bd]=1;
+   if(bad==3){if(ordinary)memcpy(e+0x17b4,&(uint32_t){power+1},4);else e[0x17bd]=1;}
    if(bad==4)body->bytes[0x60]=1;
    if(bad==5)body->bytes[0x44]++;
    if(bad==6)e[0x54a]++;
    if(bad==7)memcpy(p+0x15f4,&(uint32_t){0},4);
-   if(bad==8)memcpy(e+0x16c4,&(uint32_t){8},4);
+   if(bad==8){if(ordinary)memcpy(e+0x17ac,&(uint32_t){previous+1},4);else memcpy(e+0x16c4,&(uint32_t){8},4);}
+   if(bad==10)memcpy(e+0x3ac,&(uint16_t){0x100},2);
+   if(bad==11)enemy->timers.room_weapon_handle=1;
    gh_title_player_view clone=player->view;call.phase=9;
-   CHECK(gh_enemy202_impact_00271810(&call,enemy,bad==9?&clone:&player->view,&pc)&&
-    call.phase==9&&!memcmp(&after_take,&init->random,sizeof(after_take)));
+   const gh_actor_motion_status denied=gh_enemy202_impact_00271810(&call,enemy,bad==9?&clone:&player->view,&pc);
+   if(!denied||call.phase!=9||memcmp(&after_take,&init->random,sizeof(after_take)))fprintf(stderr,"Heat post negative ordinary%u bad%u status%u pc%08X phase%u MT%u/%u\n",ordinary,bad,denied,pc,call.phase,after_take.index,init->random.index);
+   CHECK(denied&&call.phase==9&&!memcmp(&after_take,&init->random,sizeof(after_take)));
    enemy->entry.published=1;enemy->entry.resource=resource;enemy->motion.motion.b=motion;
-   memcpy(body->bytes,published,sizeof(published));e[0x17bd]=2;
+   if(ordinary){memset(e+0x3ac,0,2);enemy->timers.room_weapon_handle=0;}
+   memcpy(body->bytes,published,sizeof(published));e[0x17bd]=ordinary?base[0x17bd]:2;
+   memcpy(e+0x17b4,&power,4);memcpy(e+0x17ac,&(uint32_t){previous},4);
    memcpy(e+0x54a,&(uint16_t){previous-damage},2);memcpy(p+0x15f4,&(uint32_t){0x510},4);
    memcpy(e+0x16c4,&(uint32_t){mode},4);
   }
@@ -78,5 +95,8 @@ static int check_registered_em27_heat_square(gh_enemy_actor *enemy,gh_game_title
    !memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
- puts("PASS real exchanged EM27 active Heat combo7/3/100,7/4/100,7/6/10 collision ->Take/stun/CORE40+121: exact3 impact MT, completed retry,mode0/2 and both original622 multipliers,120 source/ledger plus36 cursor/phase refusals");return 0;
+ puts(ordinary?"PASS registered default EM03 Heat Square real collision ->Take/stun/CORE40+121: 6 power/multiplier cases, exact3MT, reentry and72 source/ledger/SEQ/borrow refusals":
+      "PASS real exchanged EM27 active Heat combo7/3/100,7/4/100,7/6/10 collision ->Take/stun/CORE40+121: exact3 impact MT, completed retry,mode0/2 and both original622 multipliers,120 source/ledger plus36 cursor/phase refusals");return 0;
 }
+
+#endif
