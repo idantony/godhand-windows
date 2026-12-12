@@ -2,7 +2,8 @@
  * native Give producer, collision pairs and published Take ledger. */
 static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_enemy_actor *enemy,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
- const gh_hitarea_frame_bindings *lb,const gh_room_state *room,const uint8_t *elf,size_t elf_size)
+ const gh_hitarea_frame_bindings *lb,const gh_room_state *room,const uint8_t *elf,size_t elf_size,
+ const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity)
 {
  gh_game_init_state *init=enemy->entry.b.init;gh_actor_model *model=&enemy->entry.initialize.model.model;
  uint8_t *p=enemy->entry.object.view.bytes,*pl=player->view.bytes;
@@ -10,6 +11,10 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
  gh_hitarea_object *body=&enemy->hitareas.units[0];const gh_actor_motion motion=enemy->motion.motion;
  const gh_object_view resource=enemy->entry.resource;gh_actor_model *identity=model->native_identity;
  const uint8_t published=enemy->entry.published;uint8_t heat[sizeof(init->heat)];
+ const struct gh_motion_ik_globals *blend=model->blend_globals;
+ const struct gh_actor_motion *motion_owner=model->motion_owner;
+ uint8_t *parts=malloc(model->part_count*0x220);CHECK(parts);
+ for(unsigned i=0;i<model->part_count;i++)memcpy(parts+i*0x220,model->parts[i].bytes,0x220);
  const gh_game_mt random=init->random;const uint32_t defeats=word(room->active+0x1610);
  CHECK(body->size<=sizeof(saved_body));memcpy(saved,p,sizeof(saved));memcpy(saved_player,pl,sizeof(saved_player));
  memcpy(saved_body,body->bytes,body->size);memcpy(heat,init->heat,sizeof(heat));
@@ -44,6 +49,8 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
  for(unsigned pose=0;pose<2;pose++)for(unsigned test=0;test<(md4?13u:11u);test++){
   memcpy(p,saved,sizeof(saved));memcpy(body->bytes,take,sizeof(take));enemy->motion.motion=motion;
   enemy->entry.resource=resource;enemy->entry.published=published;model->native_identity=identity;
+  model->blend_globals=blend;model->motion_owner=motion_owner;
+  for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*0x220,0x220);
   init->random=random;memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;memset(init->heat+4,0,4);
   memcpy(p+0x2f4,&(uint32_t){pose?0x00011500:0x00010000},4);
   const uint16_t hp=test>=11?74:test==1?6:1;
@@ -80,6 +87,27 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
    const gh_enemy202_hit_call impact=call;
    CHECK(!gh_enemy202_impact_00271810(&call,enemy,consumer,&pc)&&!memcmp(&impact,&call,sizeof(impact))&&
      !memcmp(&expected,&init->random,sizeof(expected)));
+   enemy->motion.motion.b.sound=record_stamp19_attack_sound;enemy->motion.motion.b.sound_context=enemy;
+   memset(pl+0x698,0,4); /* Explicit original NULL auxiliary fixture branch. */
+   /* The published hit can outlive its producer position. Exercise the
+    * actual frontal branch on known room street terrain, not the factory's
+    * initial part-center staging point (which selected the rear branch). */
+   memcpy(enemy->entry.object.view.alias_f0,(float[]){-12,0,-20},12);
+   memcpy(player->view.alias_f0,(float[]){-12,0,-19},12);memset(p+0x104,0,4);
+   gh_enemy202_move move={0};
+   CHECK(!gh_enemy202_move_bind_navigation(&move,navigation)&&!gh_enemy202_move_bind_opacity(&move,opacity)&&
+     !gh_enemy202_move_bind_player_aux_698(&move,NULL));
+   move.stage=8;
+   uint32_t select;CHECK(!gh_game_mt_next_0030f348(&expected,&select));
+   const gh_actor_motion_status moved=gh_enemy202_move_00208be0(&move,enemy,consumer,elf,elf_size);
+   if(moved)fprintf(stderr,"MD4 Square Move pose%u test%u status%d pc%08X phase%u\n",pose,test,moved,move.frontier,move.state1_phase);
+   CHECK(!moved&&move.original_returned&&move.pending_ai_pc==0x24c3c8&&p[0x2f6]==1&&
+     move.reaction_resource_offset==((select&1u)?0x774u:0x77cu)&&move.substate67_motion.complete&&
+     move.substate67_motion.release_previous&&move.substate67_motion.blend_frames==2&&
+     !move.substate67_motion.start_frame_bits&&!move.substate67_motion.flags&&
+     enemy->motion.motion.motion.offset==word(resource.bytes+move.reaction_resource_offset)&&
+     enemy->motion.motion.sequence_offset==word(resource.bytes+move.reaction_resource_offset+4)&&
+     word(p+0x430)==0x3f800000&&death_half(p+0x54a)==68&&!memcmp(&expected,&init->random,sizeof(expected)));
    continue;
   }
   if(status)fprintf(stderr,"registered Square lethal dep%X pose%u test%u status%d pc%08X phase%u\n",word(p+0x564),pose,test,status,pc,call.phase);
@@ -93,8 +121,10 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
  memcpy(p,saved,sizeof(saved));memcpy(pl,saved_player,sizeof(saved_player));memcpy(body->bytes,saved_body,body->size);
  for(unsigned i=0;i<5;i++){memcpy(give[i].bytes,gives[i],give[i].size);memcpy(shapes[i].record,geometry[i],sizeof(geometry[i]));}
  enemy->motion.motion=motion;enemy->entry.resource=resource;enemy->entry.published=published;model->native_identity=identity;
+ model->blend_globals=blend;model->motion_owner=motion_owner;
+ for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*0x220,0x220);free(parts);
  init->random=random;memcpy(init->heat,heat,sizeof(heat));
  printf("PASS real registered dep%X PL00 skill13 Give7/6 ledger, HP1/6->0 ->original20BB9C state2 without probes/MT/early room credit,2 poses/retry and9 owner/resource/payload/SEQ/status/source negatives\n",word(p+0x564));
- if(md4)puts("PASS real MD4 Give7/6 SEQ80/880 live HP74->68, original CAC8 then D140 two-draw fullMT/0001/retry, stun+10/noMT, real impact58:10/threeMT/retry, no early room credit");
+ if(md4)puts("PASS real MD4 Give7/6 SEQ80/880 live HP74->68, two probeMT, stun+10/noMT, impact58:10/threeMT/retry, original24C3C8 registered774/77C C1+bit8 fullMove pose/root/camera and one selectMT; no early room credit");
  return 0;
 }

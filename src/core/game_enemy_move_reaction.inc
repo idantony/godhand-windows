@@ -701,7 +701,8 @@ static int registered_default_square_reaction(const gh_enemy202_move *s,const ui
     const gh_actor_model *model=&entry->initialize.model.model;
     const uint32_t power=word(p+0x17b4),dependency=entry->request.dependency_kind;
     return gh_enemy_entry_model_is_default_counter(model)&&s->runtime.motion->b.model==model&&
-        model->root.bytes==p&&(dependency==0x200||dependency==0x203)&&
+        model->root.bytes==p&&(dependency==0x200||dependency==0x202||dependency==0x203)&&
+        (dependency!=0x202||gh_enemy_entry_model_has_registered_resource(model))&&
         !entry->request.dependency_flags&&!word(p+0x6ec)&&p[0x17b9]==(dependency==0x200?1:0)&&p[0x17ba]==1&&
         p[0x17bb]==1&&p[0x17bc]==1&&p[0x17bd]==1&&positive_hp(p)&&
         half(p+0x2f4)==1&&p[0x2f6]<=3&&!p[0x2f7]&&(power==3||power==4||power==6);
@@ -1093,7 +1094,9 @@ rear_reaction:
     const int bound_em0a_square=registered_em0a_square&&positive_hp(p)&&!p[0x2f7]&&
         motion->complete&&(bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||
                           bound_recovery_row(s,0x9c0));
-    const int common_square_recovery=boss_square||bound_em0a_square||
+    const int bound_md4_square=!triangle&&dependency==0x202&&registered_default_square_reaction(s,p)&&
+        motion->complete&&(bound_recovery_row(s,0x774)||bound_recovery_row(s,0x77c));
+    const int common_square_recovery=boss_square||bound_em0a_square||bound_md4_square||
         (!triangle&&devil&&registered_devil_front_motion(s));
     /* Matched24DA80 case1: a positive26F1D8 decrements600 before root
      * motion, including the frame270C78 selects010F. The extra positive-

@@ -7055,7 +7055,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
               frame.substate67_motion.release_previous==(word(actor+0x564)==0x200));
         CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
         memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
-        CHECK(!verify_registered_square_lethal(b,entry,&player,tail.give_objects,&ledger,&lb,room,elf,elf_size));
+        CHECK(!verify_registered_square_lethal(b,entry,&player,tail.give_objects,&ledger,&lb,room,elf,elf_size,navigation,&opacity));
         if(stamp==4||stamp==5){
             /* Original23C620 default: real registered EM02/03 resources,
              * all six original MT-selected rows, no HP mutation. */

@@ -60,8 +60,8 @@ static int west_stamp8_square_sample(const gh_actor_motion *s)
     clip.frames==s->motion.frames&&clip.count==s->motion.count&&
     !gh_enemy_bundle_find(data,n,"MD",0,&md)&&m->script.bytes==md.bytes&&m->script.size==md.size;
 }
-/* Original24CCCC sets bit8 on the registered EM00/EM03 frontal hurt pairs.
- * Reuse the complete sampler only for the owner's actual nonloop MTB/SEQ/MD1. */
+/* Original24CCCC sets bit8 on the registered default frontal hurt pairs.
+ * Reuse the sampler only for the owner's actual nonloop MTB/SEQ and MD. */
 static int registered_default_square_sample(const gh_actor_motion *s)
 {
  const gh_actor_model *m=s->b.model;
@@ -70,7 +70,8 @@ static int registered_default_square_sample(const gh_actor_motion *s)
  const size_t n=s->b.resource_bytes,extent=entry->resource.file_extent;
  const uint32_t power=rd(p+0x17b4),dependency=entry->request.dependency_kind;
  const int rear=rd(p+0x2f4)==0x00030001u;
- if((dependency!=0x200&&dependency!=0x203)||entry->request.dependency_flags||
+ if((dependency!=0x200&&dependency!=0x202&&dependency!=0x203)||entry->request.dependency_flags||
+    (dependency==0x202&&!gh_enemy_entry_model_has_registered_resource(m))||
     m->work!=s->b.work||data!=entry->resource.bytes||extent<(dependency==0x200?0x2e0u:0x784u)||n<extent||
     rd(p+0x6ec)||p[0x17b9]!=(dependency==0x200?1:0)||p[0x17ba]!=1||
     p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1||(!rear&&rd(p+0x2f4)!=0x00010001)||
@@ -84,7 +85,7 @@ static int registered_default_square_sample(const gh_actor_motion *s)
  gh_motion_view clip;gh_bundle_entry md;
  return !gh_motion_open_mtb3(data,extent,s->motion.offset,&clip)&&!clip.flags&&
     clip.frames==s->motion.frames&&clip.count==s->motion.count&&
-    !gh_enemy_bundle_find(data,extent,"MD",dependency==0x200?0:1,&md)&&m->script.bytes==md.bytes&&m->script.size==md.size;
+    !gh_enemy_bundle_find(data,extent,"MD",entry->initialize.model.occurrence,&md)&&m->script.bytes==md.bytes&&m->script.size==md.size;
 }
 /* 11C348 sets bit8 after lethal damage while continuing the SAME borrowed
  * row520. Validate registry identity before touching a possibly retired owner. */
