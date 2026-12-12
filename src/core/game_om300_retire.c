@@ -699,21 +699,23 @@ gh_room_pool_status gh_om_retire_0030f8b0(gh_om300_full_retirement *state,
  return GH_POOL_OK;
 }
 
-static int placed_fragment_destructor(const gh_om_factory *factory,const gh_om_object *object)
+static int placed_model_destructor(const gh_om_factory *factory,const gh_om_object *object)
 {
  if(!object||!object->source.bytes||object->runtime_created)return 0;
  const unsigned kind=om_kind(object);
  /* The placed R101 cylinder's 18DCE0 and the layered 19C610 release
   * the same +650 hit area before calling 1C7DE0. */
  if(kind==0x30b||kind==0x30c)return factory->bindings.work&&factory->bindings.work->room==0x101;
- return kind==0x303||kind==0x338||kind==0x336||kind==0x31b;
+ /* Matched18ECD0 clears the same +600 hitarea then calls1BFB00,
+  * already implemented for30E/324/326 in retire_prefix. */
+ return kind==0x303||kind==0x338||kind==0x336||kind==0x31b||kind==0x30e;
 }
 
 int gh_om_fragment_destroy_descriptor(gh_om_factory *factory,uint32_t handle,
  const gh_title_player_view *view,uint32_t entry,uint32_t vtable)
 {
  gh_om_object *object=registered_om(factory,handle);
- if(!view||!view->bytes||!placed_fragment_destructor(factory,object))return 0;
+ if(!view||!view->bytes||!placed_model_destructor(factory,object))return 0;
  /* Mode3 checks the initial raw vtable, then its prefix rewrites it.
   * Admission must allow retries of the same registered descriptor. */
  return entry==gh_om_retire_entry(om_kind(object))&&vtable==class_vtable(object)&&
@@ -734,7 +736,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
   const int r101_placed=object&&factory->bindings.initializer&&
       factory->bindings.initializer->work&&factory->bindings.initializer->work->room==0x101&&
       ((!object->runtime_created&&om_kind(object)==0x330)||r101_currency_item(object));
-  const int placed_fragment=placed_fragment_destructor(factory,object);
+  const int placed_fragment=placed_model_destructor(factory,object);
   const int placed_door=object&&om_kind(object)==0x333&&!object->runtime_created&&
       factory->bindings.work&&factory->bindings.work->room==0x102&&
       gh_om_door_break_room(&object->view)==0x102&&object->view.bytes[0x2f4]==3;

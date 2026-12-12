@@ -274,6 +274,37 @@ gh_game_title_player player={0};gh_game_player_factory factory={0};c.factory=&fa
  C(type322->common.hitarea_created&&type322->a_created&&
    !gh_hitarea_node_at(&type322->common.hitarea,0,&b322_record,&b322)&&
    !gh_hitarea_node_at(&type322->box_a,0,&a322_record,&a322));
+ /* Real placed OM30E uses18ECD0, not a fragment's copied descriptor.
+  * Exercise ordinary Trans mode3 and its existing complete resource tail. */
+ {
+  unsigned index30e=0;while(index30e<69&&doors.objects[index30e].source.type!=0x30e)++index30e;
+  C(index30e<69);gh_om_object *plain=doors.objects+index30e;
+  const uint32_t handle=plain->handle;const gh_title_player_view view=plain->view;
+  C(plain->initialization->hitarea_created);
+  gh_hitarea_object hit=plain->initialization->hitarea;const uint8_t *record;gh_collision_pair_shape shape;
+  C(!gh_hitarea_node_at(&hit,0,&record,&shape));
+  const gh_game_mt random=init->random;
+  C(gh_om_fragment_destroy_descriptor(&doors,handle,&view,0x18ecd0,0x423c70));
+  C(!gh_om_fragment_destroy_descriptor(&doors,handle,&view,0x198ce0,0x423c70)&&
+    !gh_om_fragment_destroy_descriptor(&doors,handle,&view,0x18ecd0,0x425000));
+  gh_title_player_view wrong=view;wrong.bytes++;
+  C(!gh_om_fragment_destroy_descriptor(&doors,handle,&wrong,0x18ecd0,0x423c70));
+  gh_game_object_step step={0};C(!gh_game_object_step_construct_002c53a8(&step,init));
+  live_retire live={.bindings=bindings.door,.pools=&pools,.selected=handle,.entry=0x18ecd0,.vtable=0x423c70};
+  step.live_objects=(gh_object_move_bindings){.resolve=live_resolve,.context=&live,.elf=c.elf,.elf_bytes=c.elf_size};
+  step.live_bound=1;const gh_object_trans_bindings trans={.invoke=live_destroy,.context=&live};
+  C(!gh_game_object_step_bind_trans(&step,&trans));
+  const uint32_t primary=pools.vectors[0].count,secondary=pools.vectors[3].count;
+  uint32_t pc=0;int erased=0;
+  C(!gh_object_live_trans_one_0030f650(&step,&pools,&work,handle,&erased,&pc)&&erased&&!pc&&
+    live.invoked==1&&live.state.stage==5&&!plain->view.bytes&&
+    pools.vectors[0].count==primary-1&&pools.vectors[3].count==secondary-1&&
+    !record[0x2e]&&(w(shape.record)&0x200u)&&!memcmp(&random,&init->random,sizeof(random)));
+  void *retired=NULL;C(gh_room_object_lookup(&pools,handle,GH_ROOM_OBJECT_OM,&doors,&retired)==GH_POOL_BOUNDS);
+  C(!gh_om_destroy_detached_mode3(&live.state,&live.bindings,handle,&view,0x18ecd0)&&
+    !memcmp(&random,&init->random,sizeof(random)));
+  puts("PASS real OM30E18ECD0 descriptor negatives, original+600/1BFB00/base/resource retirement, Trans compaction and completed retry without MT");
+ }
  unsigned index324=0;
  while(index324<69&&doors.objects[index324].source.type!=0x324)++index324;
  C(index324<69);
