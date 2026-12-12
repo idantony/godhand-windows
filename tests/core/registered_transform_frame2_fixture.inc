@@ -5,6 +5,7 @@
 #include "registered_transform_retreat_voice_fixture.inc"
 #include "registered_transform_sixb_voice_fixture.inc"
 #include "registered_transform_deflect_step_voice_fixture.inc"
+#include "registered_transform_held_voice_fixture.inc"
 typedef struct {
  gh_disc *disc;gh_audio_registry *registry;gh_dvd_jobs *dvd;gh_game_cockpit *cockpit;
  const gh_actor_attached_sound_bindings *binding;gh_actor_attached_sound source;
@@ -49,6 +50,7 @@ static void transform_frame2_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
  gh_actor_attached_sound_bindings binding=*f->binding;binding.voices=voices;binding.random=&e->b.init->random;
  gh_game_scene_tables geometry={0};C(!gh_actor_attached_sound_bind(&f->source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&f->source,&geometry));
  C(gh_enemy_devil_continue_002022d0(tail,call,f->cockpit)==GH_ACTOR_MODEL_UNSUPPORTED&&tail->stage==3&&tail->frontier==0x202b88);
+ verify_transform_held_voice(e,f->disc,&f->source,&binding,&geometry,voices);
  gh_game_collision_solids solids={0};gh_game_collision_solids_reset_00134690(&solids);gh_motion_ik_globals ik={0};
  size_t elf_bytes=(size_t)gh_disc_boot_elf_size(f->disc);uint8_t*elf=malloc(elf_bytes);C(elf&&!gh_disc_read_boot_elf(f->disc,0,elf,elf_bytes)&&!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));free(elf);
  const gh_game_mt before_init=e->b.init->random;

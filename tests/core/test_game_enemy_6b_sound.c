@@ -2303,7 +2303,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
    /* Original11C348/A01 and11BAF8/0801 phase3 use the same global D6
     * cue. Keep the actual R102 caller and an independent room. */
-   const int other_room_lethal_catch=held_case>=3&&trial==3;
+   const int other_room_lethal_catch=trial==3;
    if(trial>=3&&!other_room_lethal_catch){
     C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==(which==1?0x2cbf78u:0x35fcu)&&submissions==before);
    }else{
