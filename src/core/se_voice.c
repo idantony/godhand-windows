@@ -3836,8 +3836,12 @@ static int r103_roulette_motion_voice_profile(const struct voice *voice,
       !r100_player_roulette_source(voice,0x2300))||
     !model->root.bytes||
     model->root.size<0x300||model->root.original_vtable214!=0x41d220||
-    h(model->root.bytes+0x2fe)!=0x100||h(model->root.bytes+0x2f4)!=0x2300)
+    h(model->root.bytes+0x2fe)!=0x100)
   return 0;
+ /* 112318 binds PL00 218. The first C6760 record at frame 8 is E2
+  * only, using the same remap and actual sample as 0450's fourth cue. */
+ const int command7=model->work->room==0x103&&w(model->root.bytes+0x2f4)==0x00012000&&program==0x1a;
+ if(!command7&&h(model->root.bytes+0x2f4)!=0x2300)return 0;
  /* PL00 motion 0450 asks for CORE E2/E3/E4. Original audio remapping
   * resolves these to the WAVE table in PL00 rows 1A/1B/1C. */
  static const uint32_t offsets[]={0x12c80,0x13da0,0x18730};

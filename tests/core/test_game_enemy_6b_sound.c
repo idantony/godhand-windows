@@ -1858,6 +1858,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  /* Read the complete original 114608 / 112A48 sound tables: sequence
   * variation zero still leaves CORE46's descriptor variation intact. */
  const struct {uint32_t row,sequence;uint16_t count,programs[9];} roulette_sequences[]={
+  {0x218,0xc6760,2,{0xe2,0x1c}},
   {0x220,0xc8020,4,{0x46,0x46,0xcc,0x29}},
   {0x228,0xc98e0,4,{0x46,0x46,0xcc,0x29}},
   {0x450,0x1137a0,9,{0xe3,0x3f,8,0xe2,0x29,0x46,0x46,0x120,0xe4}}
@@ -2083,12 +2084,14 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   {0x00012300,0xe2,3,0x1a,23,11025,0},{0x00012300,0x3f,0,0x3f,43,22050,0},
   {0x00012300,0x120,0,0x120,146,16000,0},{0x00012300,8,0,8,3,16000,0},
   {0x00012300,0x29,0,0x29,30,16000,0},{0x00012300,0x46,0,0x46,47,14000,0},
-  {0x00012300,0x46,0,0x47,48,14000,1}
+  {0x00012300,0x46,0,0x47,48,14000,1},
+  {0x00012000,0xe2,3,0x1a,23,11025,0},{0x00012000,0x1c,0,0x1c,21,16000,0}
  };
  const uint32_t old_work_flags=word((uint8_t *)&work+0x5e4),
    old_sound_ac=control.flags_ac,old_sound_b0=control.flags_b0;
  for(unsigned i=0;i<sizeof(roulette_cues)/sizeof(roulette_cues[0]);++i){
-  work.room=0x100;memcpy(player.bytes+0x2f4,&roulette_cues[i].state,4);
+  work.room=roulette_cues[i].state==0x00012000?0x103:0x100;
+  memcpy(player.bytes+0x2f4,&roulette_cues[i].state,4);
   memcpy(player.bytes+0x3ac,&(uint16_t){0x100},2);store(player.bytes+0x5a8,1);
   memcpy((uint8_t *)&work+0x5e4,&old_work_flags,4);control.flags_ac=old_sound_ac;control.flags_b0=old_sound_b0;
   check_original_ses_row(registry,roulette_cues[i].bank?pl00_ses:core_ses,
@@ -2124,11 +2127,12 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  }
  /* These newly admitted requests retain fresh typed PLAYER and exact phase
   * guards. CD's pre-existing PLAYER descriptor policy remains unchanged. */
- const unsigned roulette_negative_cues[]={0,2,6,7,8,10};
+ const unsigned roulette_negative_cues[]={0,2,6,7,8,10,15};
  for(unsigned i=0;i<sizeof(roulette_negative_cues)/sizeof(roulette_negative_cues[0]);++i){
   const unsigned which=roulette_negative_cues[i];
   for(unsigned bad=0;bad<6;++bad){
-   work.room=0x100;memcpy(player.bytes+0x2f4,&roulette_cues[which].state,4);
+   work.room=roulette_cues[which].state==0x00012000?0x103:0x100;
+   memcpy(player.bytes+0x2f4,&roulette_cues[which].state,4);
    memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);store(player.bytes+0x5a8,1);
    player_model.root.original_vtable214=0x41d220;
    memcpy(player.bytes+0x3ac,&(uint16_t){0x100},2);
