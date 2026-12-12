@@ -3835,9 +3835,10 @@ static const gh_om_object *om363_ground_voice_live(const struct voice *v)
 {
  if(!v->registered_om363_ground||!v->model||!v->object_factory||!v->object_handle)return NULL;
  const gh_om_factory *f=v->object_factory;void *live=NULL;gh_actor_model *model=NULL;
- if(f->bindings.pools!=v->model->pools||f->bindings.work!=v->model->work||
-    gh_room_object_lookup(f->bindings.pools,v->object_handle,GH_ROOM_OBJECT_OM,f,&live)||
-    gh_om_factory_model_at(f,v->object_handle,&model)||model!=v->model)return NULL;
+ if(!f->bound||!f->bindings.pools||
+    gh_room_object_lookup(f->bindings.pools,v->object_handle,GH_ROOM_OBJECT_OM,f,&live)||!live||
+    gh_om_factory_model_at(f,v->object_handle,&model)||model!=v->model||
+    f->bindings.pools!=model->pools||f->bindings.work!=model->work)return NULL;
  const gh_om_object *o=live;const gh_object_view *r=&o->resource,*old=&v->om363_resource;
  if(!o->runtime_created||o->runtime_kind!=0x363||o->source.bytes||!o->registered||o->handle!=v->object_handle||
     r->bytes!=old->bytes||r->file_extent!=old->file_extent||r->file_extent_known!=old->file_extent_known||r->kind!=old->kind||

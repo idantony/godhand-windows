@@ -123,9 +123,14 @@ static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_ac
    if(bad==4)body->bytes[0x4c]--;
    enemy->entry.published=1;
   }
+  /* 271518 takes one jitter draw on each axis before the critical impact. */
+  gh_game_mt impact_rng=rng;uint32_t noise;
+  for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&impact_rng,&noise));
   take.phase=9;
   CHECK(!gh_enemy202_impact_00271810(&take,enemy,&player->view,&pc)&&take.phase==10&&
-   take.impact.bank==0x58&&take.impact.index==0x12&&!memcmp(&init->random,&rng,sizeof(rng)));
+   take.impact.bank==0x58&&take.impact.index==0x12&&!memcmp(&init->random,&impact_rng,sizeof(impact_rng)));
+  CHECK(!gh_enemy202_impact_00271810(&take,enemy,&player->view,&pc)&&
+   !memcmp(&init->random,&impact_rng,sizeof(impact_rng)));
   CHECK(!gh_enemy_timers_drop_room_weapon_0026b1e8(&enemy->timers,&enemy->entry,&room_actors,&scroll,&pc));
  }else{
  CHECK(death_half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&death_half(body->bytes+0x44)==10);
