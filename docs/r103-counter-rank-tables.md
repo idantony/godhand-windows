@@ -30,6 +30,23 @@ is from the caller, not an extra draw inside the original timer function:
 its unsigned remainder modulo 3 at `17BF`. The `17C4` word and `17C8` halfword
 reset belong to that same caller continuation.
 
+## Shared timer calculation
+
+`src/core/game_enemy_counter_timer.c` owns the rank tables and the single
+optional jitter draw. Move and the registered Take cue use the entry helper
+to refresh the timer. The 20D140 path passes a local MT stream that already
+includes earlier decisions. Its caller retains the timer write and commit
+order. The previous R104 fixed base of 10 remains separate from the short
+table. This refactor leaves actor selection, supported ranks and room checks
+with the existing callers.
+
+Run `python -B tools/build-project.py --only native-tests --focus game-r103-counter-timer --jobs 1 --archive-report FRESH.json`
+for the focused test without launching the game or reading a disc image.
+In addition to the continuation checks below, the integer oracle checks
+four delay profiles across five ranks and four host rounding modes. Four
+invalid inputs check that errors preserve the output and random stream.
+These tests exercise the arithmetic independently of room admission.
+
 ## Verification
 
 `game-r103-counter-timer` exercises the existing public Take-handler

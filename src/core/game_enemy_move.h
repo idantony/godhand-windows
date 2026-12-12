@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ENEMY_MOVE_H
 #define GH_GAME_ENEMY_MOVE_H
 #include "game_enemy_damage.h"
+#include "game_enemy_counter_timer.h"
 #include "game_action_button_set.h"
 #include "game_enemy_near.h"
 #include "game_player_targets.h"
@@ -199,10 +200,6 @@ gh_actor_motion_status gh_enemy202_move_bind_devil_spawn(gh_enemy202_move *,
 gh_actor_motion_status gh_enemy202_move_bind_death_release(gh_enemy202_move *,
     gh_enemy202_death_release,void *);
 gh_actor_motion_status gh_enemy202_move_bind_player_grab(gh_enemy202_move *,gh_enemy202_player_grab,void *,gh_game_action_buttons *);
-/* Original274238 timer only: caller certifies the dependency-table arm.
- * transform=1 selects own220's short arm; no identity/state/sound is changed. */
-gh_actor_motion_status gh_enemy_counter_duration_00274238(const gh_enemy_entry *,unsigned rank,
-    int transform,uint32_t *frontier);
 /* One invocation of original 208BE0. Keep the cursor on a suspended result;
  * clear it only before a new Move after an original return. The borrowed
  * player is the canonical Work.playerObj, never a raw guest address. */

@@ -1,4 +1,5 @@
 #include "game_enemy_damage.h"
+#include "game_enemy_counter_timer.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
 #include "game_hitarea_internal.h"
@@ -199,6 +200,46 @@ static void boss_square(gh_enemy_actor *enemy,gh_game_init_state *init){
  }
  puts("PASS twin rank2 Give07 phase3 CD00/D140 selected and declined, unpublished CD00 and unsupported cue D2A0 rejection, retained HP, exact MT, two audio pauses and completed-call retry; typed continuation only");
 }
+/* Exercise the staged 20D140 stream separately from the live actor. The
+ * first two draws stand for earlier decisions already made by the caller. */
+static void check_staged_delay(void)
+{
+ static const struct {gh_counter_timer_arm arm;unsigned base[5];} arms[]={
+  {GH_COUNTER_TIMER_ORDINARY,{40,30,20,20,15}},
+  {GH_COUNTER_TIMER_SHORT,{10,8,6,6,5}},
+  {GH_COUNTER_TIMER_EM27,{15,13,12,12,10}},
+  {GH_COUNTER_TIMER_R104_FIXED,{10,10,10,10,10}}
+ };
+ const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ fenv_t saved;C(!feholdexcept(&saved));
+ for(unsigned a=0;a<sizeof(arms)/sizeof(arms[0]);++a){
+  for(rank=1;rank<=5;++rank)for(unsigned m=0;m<4;++m){
+   gh_game_mt staged;
+   uint32_t draw=0,delay=0,pc=1;
+   seed=123+rank;gh_game_mt_seed_0030f2b0(&staged,seed);
+   C(!gh_game_mt_next_0030f348(&staged,&draw)&&!gh_game_mt_next_0030f348(&staged,&draw));
+   gh_game_mt expected=staged;
+   if(rank<5)C(!gh_game_mt_next_0030f348(&expected,&draw));
+   C(!fesetround(modes[m])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
+   C(!gh_enemy_counter_delay_00274238(arms[a].arm,rank,&staged,&delay,&pc)&&!pc);
+   C(timer_bits(arms[a].base[rank-1],draw,rank<5)==delay);
+   C(!memcmp(&staged,&expected,sizeof(staged)));
+   C(fegetround()==modes[m]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
+  }
+ }
+ C(!fesetenv(&saved));
+ for(unsigned bad=0;bad<4;bad++){
+  gh_game_mt staged;gh_game_mt_seed_0030f2b0(&staged,seed);
+  if(bad==3)staged.index=626;
+  const gh_game_mt before=staged;
+  uint32_t delay=0x7fc12345u,pc=0;
+  rank=bad==0?0:bad==1?6:1;
+  const gh_counter_timer_arm arm=bad==2?(gh_counter_timer_arm)99:GH_COUNTER_TIMER_ORDINARY;
+  C(gh_enemy_counter_delay_00274238(arm,rank,&staged,&delay,&pc)==GH_ACTOR_MOTION_UNSUPPORTED);
+  C(pc==(bad==3?0x31d000u:0x274238u)&&delay==0x7fc12345u&&!memcmp(&before,&staged,sizeof(before)));
+ }
+ puts("PASS 274238 staged stream, four delay profiles, 80 rank/FEnv cases and four atomic rejects");
+}
 int main(int argc,char **argv){
  if(argc>2)return 2;const int bosses=argc==2&&!strcmp(argv[1],"boss");const int em0a=argc==2&&!strcmp(argv[1],"em0a");
  const unsigned deps[]={0x20a,0x214,0x215},seeds[]={123,7,0xdeadbeef};
@@ -206,6 +247,7 @@ int main(int argc,char **argv){
  gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));gh_game_init_state *init=malloc(sizeof(*init));
  gh_boot_work work;uint8_t raw[0x1980],player_raw[GH_TITLE_PLAYER_BYTES];gh_title_player_view player;probe observed;unsigned cases=0;
  C(enemy&&init);
+ check_staged_delay();
  boss_triangle(enemy,init);
  boss_square(enemy,init);
  for(unsigned d=0;d<3;d++){dependency=deps[d];if((bosses&&!d)||(em0a&&d))continue;

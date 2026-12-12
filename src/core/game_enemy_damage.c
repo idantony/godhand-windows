@@ -1,4 +1,5 @@
 #include "game_enemy_damage.h"
+#include "game_enemy_counter_timer.h"
 #include "registered_em27_room363.h"
 #include "game_enemy_move.h"
 #include "game_effect_create.h"
@@ -12,10 +13,6 @@
 #include "game_actor_external_parent.h"
 #include "game_om_frame.h"
 #include "game_player_targets.h"
-#include "game_om_frame.h"
-#ifdef GH_NATIVE_STARTUP_QA
-#include <stdio.h>
-#endif
 #include <fenv.h>
 #include <math.h>
 #include <string.h>
@@ -2368,28 +2365,12 @@ static gh_actor_motion_status em0a_counter_00274238(gh_enemy202_hit_call *call,
     gh_actor_motion *motion=&enemy->motion.motion;
     gh_game_mt *random=&enemy->entry.b.init->random;
     if(call->phase==EM0A_COUNTER_START){
-        if(!(word(p+0x16d0)&0x2000u)){
-            /* Original447130 dispatch: EM0A ->27428C/447320,
-             * EM14/15 ->274310/447340. Their rank tables differ. */
-            static const float em0a_cooldown[]={0,40,30,20,20,15};
-            static const float boss_cooldown[]={0,10,8,6,6,5};
-            float delay=(word(p+0x564)==0x20a?em0a_cooldown:boss_cooldown)[rank];
-            if(rank<5){
-                gh_game_mt next=*random;
-                uint32_t draw;
-                if(gh_game_mt_next_0030f348(&next,&draw))return stop(frontier,0x31d000);
-                fenv_t env;
-                if(feholdexcept(&env))return stop(frontier,0x274448);
-                if(fesetround(FE_TOWARDZERO)){(void)fesetenv(&env);return stop(frontier,0x274448);}
-                volatile float source=(float)(draw>>1);
-                volatile float scaled=source*0x1p-29f;
-                volatile float adjusted=delay+scaled;
-                delay=adjusted;
-                if(fesetenv(&env))return stop(frontier,0x274448);
-                *random=next;
-            }
-            memcpy(p+0x173c,&delay,4);
-        }
+        /* Original 447130 dispatch for the admitted actors. EM0A uses
+         * 27428C, EM14/15 use 274310. Retry sound only after this commit. */
+        uint32_t pc;
+        gh_actor_motion_status status=gh_enemy_counter_duration_00274238(
+            &enemy->entry,rank,word(p+0x564)!=0x20a,&pc);
+        if(status)return stop(frontier,status==GH_ACTOR_MOTION_CALLEE?0x274448:pc);
         p[0x2f4]=0;p[0x2f5]=0x69;p[0x2f6]=0;p[0x2f7]=1;
         call->pressure_sound=(gh_motion_sound_request){.model=motion->b.model,
             .actor=&enemy->entry.object.view,.bank=0,.program=0x7c};
@@ -4299,8 +4280,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 const int r104_turn_counter=r104_recovery&&word(p+0x2f4)==0x01010800u&&
                     !half(p+0x3ac);
                 const int r104_counter=r104_ordinary||(r104_triangle&&grab_windup)||r104_turn_counter;
+                const int em27_counter=key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);
                 const int synchronous_counter=stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||
-                    r101_side_arena_punch(enemy,p,effect)||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101)||r104_counter;
+                    r101_side_arena_punch(enemy,p,effect)||em27_counter||r104_counter;
                 const int registered_counter=registered_default_counter_owner(enemy,body,player);
                 const int faces=number(p+0x760)<=1.5707964f;
                 /* 20D2F8 sets the face result; 20D30C still draws after the facing test has ruled out the counter. */
@@ -4354,56 +4336,30 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         return finish_default_d140_counter(call,enemy,rank,frontier);
                     }
                     if(r102_em00||synchronous_counter||queued_counter){
-                        /* 274238's ordinary dependency arm and 20D358's counter reset
-                         * commit only once after the original ordered RNG draws. */
-                        float duration=0;
+                        /* Preserve 20D140's earlier pressure and retry draws on
+                         * the staged stream until the original commit point. */
+                        uint32_t duration=0;
                         const int refresh_timer=!(word(p+0x16d0)&0x2000u);
                         if(refresh_timer){
-                            static const float delay[]={0,40,30,20,20,15};
-                            static const float em27_delay[]={0,15,13,12,12,10};
-                            if(rank>5)return stop(frontier,0x274238);
-                            /* 447130[(0250-0204)] selects the ten-unit rank-one timer. */
-                            duration=r104_counter?10.0f:(key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101))?em27_delay[rank]:delay[rank];
-                            if(rank<5){
-                                uint32_t jitter;
-                                fenv_t env;
-                                if(gh_game_mt_next_0030f348(&random_state,&jitter))
-                                    return stop(frontier,0x31d000);
-                                if(feholdexcept(&env))return stop(frontier,0x274238);
-                                if(fesetround(FE_TOWARDZERO)){
-                                    (void)fesetenv(&env);
-                                    return stop(frontier,0x274238);
-                                }
-                                const uint32_t unit_bits=gh_frame_unit_bits_0030f518_word(jitter);
-                                float unit;
-                                memcpy(&unit,&unit_bits,4);
-                                volatile float delta=unit*4.0f;
-                                volatile float result=duration+delta;
-                                duration=result;
-                                if(fesetenv(&env))return stop(frontier,0x274238);
+                            const gh_counter_timer_arm arm=r104_counter?GH_COUNTER_TIMER_R104_FIXED:
+                                em27_counter?GH_COUNTER_TIMER_EM27:GH_COUNTER_TIMER_ORDINARY;
+                            uint32_t pc;
+                            if(gh_enemy_counter_delay_00274238(arm,rank,&random_state,&duration,&pc))
+                                return stop(frontier,pc);
+                        }
+                        if(queued_counter||synchronous_counter){
+                            /* 20D348 passes variant 1. Both cue paths commit
+                             * once before sound, and draw the reset after it. */
+                            body->state->random=random_state;
+                            restore_counter_hp(p);
+                            if(refresh_timer)memcpy(p+0x173c,&duration,4);
+                            p[0x2f4]=p[0x2f6]=0;
+                            p[0x2f5]=0x69;
+                            p[0x2f7]=1;
+                            if(queued_counter){
+                                call->phase=WEST_COUNTER_SOUND;
+                                return finish_west_counter(call,enemy,frontier);
                             }
-                        }
-                        if(queued_counter){
-                            /* 20D34C passes variant 1. CORE 7C plays before
-                             * the queued cue is cleared and the reset draw. */
-                            body->state->random=random_state;
-                            restore_counter_hp(p);
-                            if(refresh_timer)memcpy(p+0x173c,&duration,4);
-                            p[0x2f4]=p[0x2f6]=0;
-                            p[0x2f5]=0x69;
-                            p[0x2f7]=1;
-                            call->phase=WEST_COUNTER_SOUND;
-                            return finish_west_counter(call,enemy,frontier);
-                        }
-                        if(synchronous_counter){
-                            /* 20D348 selects variant 1 and its synchronous cue.
-                             * 20D350 clears the pending bank only after the cue returns. */
-                            body->state->random=random_state;
-                            restore_counter_hp(p);
-                            if(refresh_timer)memcpy(p+0x173c,&duration,4);
-                            p[0x2f4]=p[0x2f6]=0;
-                            p[0x2f5]=0x69;
-                            p[0x2f7]=1;
                             call->phase=stamp2_counter_cue;
                         }else{
                             uint32_t reset;

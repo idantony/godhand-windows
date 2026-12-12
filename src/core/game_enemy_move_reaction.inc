@@ -1,29 +1,3 @@
-gh_actor_motion_status gh_enemy_counter_duration_00274238(const gh_enemy_entry *entry,
-    unsigned rank,int transform,uint32_t *frontier)
-{
-    if(!frontier)return GH_ACTOR_MOTION_ARGUMENT;
-    *frontier=0;
-    if(!entry||!entry->b.init||!entry->object.view.bytes||entry->object.view.size<0x1740||
-       rank<1||rank>5||(transform!=0&&transform!=1)){
-        *frontier=0x274238;return GH_ACTOR_MOTION_UNSUPPORTED;
-    }
-    uint8_t *p=entry->object.view.bytes;
-    if(word(p+0x16d0)&0x2000u)return GH_ACTOR_MOTION_OK;
-    static const float ordinary[]={40,30,20,20,15},short_arm[]={10,8,6,6,5};
-    float timer=(transform?short_arm:ordinary)[rank-1];
-    gh_game_mt next=entry->b.init->random;
-    if(rank<5){
-        uint32_t draw;
-        if(gh_game_mt_next_0030f348(&next,&draw)){*frontier=0x31d000;return GH_ACTOR_MOTION_UNSUPPORTED;}
-        fenv_t env;
-        if(!set_round(&env,FE_TOWARDZERO)){*frontier=0x274238;return GH_ACTOR_MOTION_CALLEE;}
-        timer=add(timer,mul(number(gh_frame_unit_bits_0030f518_word(draw)),4.0f));
-        if(fesetenv(&env)){*frontier=0x274238;return GH_ACTOR_MOTION_CALLEE;}
-    }
-    put(p+0x173c,bits(timer));entry->b.init->random=next;
-    return GH_ACTOR_MOTION_OK;
-}
-
 static gh_actor_motion_status triangle_recovery_00274238(gh_enemy202_move *s,uint8_t *p)
 {
     const int transform=!s->enemy&&registered_devil_front_motion(s);
