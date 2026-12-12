@@ -617,6 +617,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_effect19_take_fixture.inc"
 #include "r103_roulette_command7_fixture.inc"
 #include "r103_shockwave_recoil_fixture.inc"
+#include "r103_md2_body_fixture.inc"
 #include "r103_md1_counter_retake_fixture.inc"
 
 int main(int argc,char **argv)
@@ -790,6 +791,7 @@ int main(int argc,char **argv)
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,30,0x3e,UINT32_MAX,0,0x3f800000,30,90));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,30,0x3e,UINT32_MAX,0,0x3fc00000,45,85));
     }
+    CHECK(!check_r103_ground_charge(owner,init));
     CHECK(!check_r103_roulette_command7(owner,init,&work,elf,elf_size));
     CHECK(!check_r103_effect19_take(disc,owner,&bindings.actor,elf,elf_size));
     CHECK(!check_r103_md1_counter_retake(owner,&bindings.actor));
