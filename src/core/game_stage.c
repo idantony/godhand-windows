@@ -274,12 +274,8 @@ gh_stage_status gh_stage_tex0_material(gh_stage_textures *s,uint64_t tex0,const 
  for(unsigned i=0;i<256;i++){
   const gh_stage_channel*c=s->channel+i;if(!c->valid||(c->tex0&~ignored)!=(tex0&~ignored))continue;
   if(c->psm!=19&&c->psm!=20)continue;
-  unsigned a=(unsigned)((c->tex0>>14)&63)/2,b=(unsigned)((tex0>>14)&63)/2;int same_addresses=1;
-  for(unsigned y=0;y<c->height&&same_addresses;y++)for(unsigned x=0;x<c->width;x++){
-   uint64_t first=c->psm==19?gh_gs_psmt8_offset(x,y,a):address4(x,y,a);
-   uint64_t second=c->psm==19?gh_gs_psmt8_offset(x,y,b):address4(x,y,b);
-   if(first!=second){same_addresses=0;break;}
-  }
+  unsigned a=(unsigned)((c->tex0>>14)&63)/2,b=(unsigned)((tex0>>14)&63)/2;
+  int same_addresses=gh_gs_indexed_pitch_addresses_equal(c->psm,c->width,c->height,a,b);
   if(!same_addresses)continue;if(found!=256)return GH_STAGE_UNSUPPORTED;found=i;
  }
  if(found==256)return GH_STAGE_UNAVAILABLE;

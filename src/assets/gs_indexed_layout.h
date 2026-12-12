@@ -28,6 +28,18 @@ static inline uint64_t gh_gs_psmt4_nibble_offset(unsigned x, unsigned y, unsigne
     return ((uint64_t)x / 128 + (uint64_t)(y / 128) * pitch) * 16384 + block * 512 + column;
 }
 
+/* Exact all-pixel pitch comparison for the supported indexed GS layouts.
+ * Only floor(y/page_height)*pitch depends on pitch; at the first next-page
+ * row (x=0), different pitches necessarily differ. Channel extents are u16
+ * and TEX0-derived pitches are 0..31, so the uint64 address arithmetic cannot
+ * wrap. Empty extents retain the original loop's vacuous success. */
+static inline int gh_gs_indexed_pitch_addresses_equal(unsigned psm,
+        unsigned width, unsigned height, unsigned first_pitch, unsigned second_pitch) {
+    if (psm != 19 && psm != 20) return 0;
+    return !width || !height || first_pitch == second_pitch ||
+           height <= (psm == 19 ? 64u : 128u);
+}
+
 static inline unsigned gh_gs_csm1_palette256(unsigned index) {
     return (index & ~24u) | ((index & 8) << 1) | ((index & 16) >> 1);
 }
