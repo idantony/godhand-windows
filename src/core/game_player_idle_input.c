@@ -155,6 +155,24 @@ static gh_player_frame_status cleanup(gh_player_idle_input *s)
  return status?fail(s,frontier,status):GH_PLAYER_FRAME_OK;
 }
 static gh_player_frame_status target_status(gh_player_idle_input*s,gh_player_target_status e,uint32_t pc){return fail(s,pc,e==GH_PLAYER_TARGET_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:e==GH_PLAYER_TARGET_NUMERIC?GH_PLAYER_FRAME_NUMERIC:GH_PLAYER_FRAME_CALLEE);}
+/* Both input modes reach 123ACC. Only a fresh R2 edge while inactive
+ * calls 2A9BC0, which also writes readiness for the cockpit. */
+gh_player_frame_status gh_game_player_input_release_00123acc(
+ const gh_player_frame_bindings *b,int *release,uint32_t *frontier)
+{
+ uint8_t *p=b->player->view.bytes,*heat=b->init->heat;
+ *release=0;
+ put(p+0x15f4,w(p+0x15f4)|0x400u);
+ if(!(w((const uint8_t*)b->work+8)&2u)||heat[0x10])return GH_PLAYER_FRAME_OK;
+ const float current=num(heat+4),threshold=num(heat+12);
+ if(!isfinite(current)||!isfinite(threshold)){
+  *frontier=0x2a9bc0;
+  return GH_PLAYER_FRAME_NUMERIC;
+ }
+ *release=!(current<threshold);
+ put(heat+0x14,(uint32_t)*release);
+ return GH_PLAYER_FRAME_OK;
+}
 /* 12395C..123A08 is shared by mode 0 and mode 1. Mode 1
  * checks the authored cancel bits before ending Heat. */
 gh_player_frame_status gh_game_player_input_heat_00123938(
@@ -288,13 +306,10 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
    gh_player_frame_status e=cleanup(s);if(e)return e;
    return transition(s,out,0,0);
   }
-  put(p+0x15f4,w(p+0x15f4)|0x400);
-  if((w(work+8)&2)&&!heat[0x10]){
-   float current=num(heat+4),threshold=num(heat+12);
-   if(!isfinite(current)||!isfinite(threshold))return fail(s,0x2a9bc0,GH_PLAYER_FRAME_NUMERIC);
-   unsigned ready=!(current<threshold);put(heat+0x14,ready);
-   if(ready)return transition(s,out,8,0);
-  }
+  int release;
+  const gh_player_frame_status status=gh_game_player_input_release_00123acc(b,&release,&pc);
+  if(status)return fail(s,pc,status);
+  if(release)return transition(s,out,8,0);
   if(!b->auxiliary_bindings_known)return fail(s,0x123b14,GH_PLAYER_FRAME_UNSUPPORTED);
   if(p[0x624]&&!b->aux_6a0&&!w(p+0x6a0)){
    if(!b->save.bytes||b->save.size<=0xa8)return fail(s,0x1fac58,GH_PLAYER_FRAME_UNSUPPORTED);

@@ -80,21 +80,13 @@ static gh_player_frame_status attack_input(gh_player_square_frame *s,
  if(!f->auxiliary_bindings_known||f->aux_698||f->aux_6a0||word(p+0x698)||word(p+0x6a0))
   return stop(s,0x123938,GH_PLAYER_FRAME_UNSUPPORTED);
  if(sequence&0x10){
-  put(p+0x15f4,flags|0x400u);
-  if(pressed&2u){
-   if(f->work->room!=0x101)return stop(s,0x123ae0,GH_PLAYER_FRAME_UNSUPPORTED);
-   uint8_t *heat=f->init->heat;
-   if(!heat[0x10]){
-    const float current=value(heat+4),threshold=value(heat+12);
-    if(!isfinite(current)||!isfinite(threshold))return stop(s,0x2a9bc0,GH_PLAYER_FRAME_NUMERIC);
-    const int ready=!(current<threshold);
-    put(heat+0x14,(uint32_t)ready);
-    if(ready){
-     p[0x2f4]=p[0x2f6]=p[0x2f7]=0;p[0x2f5]=8;
-     s->input_result=1;
-     return GH_PLAYER_FRAME_OK;
-    }
-   }
+  int release;
+  const gh_player_frame_status release_status=gh_game_player_input_release_00123acc(f,&release,&heat_frontier);
+  if(release_status)return stop(s,heat_frontier,release_status);
+  if(release){
+   p[0x2f4]=p[0x2f6]=p[0x2f7]=0;p[0x2f5]=8;
+   s->input_result=1;
+   return GH_PLAYER_FRAME_OK;
   }
   const int circle=p[0x623]!=0;
   if(!b->target_bindings)return stop(s,0x129cc8,GH_PLAYER_FRAME_UNSUPPORTED);

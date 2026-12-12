@@ -197,6 +197,31 @@ int main(int argc,char**argv){
    C(!gh_game_player_square_frame_0010d3a8(&circle,&attack)&&circle.input_result&&circle.stage==17&&
      word(raw+0x2f4)==0xb00&&word(raw+0x5e0)==0x00020000);
   }
+  /* The R102 link allows R2 ahead of buffered face buttons. A held
+   * trigger, missing SEQ10 or active mode must preserve readiness. */
+  work.room=0x102;
+  uint8_t saved_heat[sizeof(init->heat)];memcpy(saved_heat,init->heat,sizeof(saved_heat));
+  for(unsigned test=0;test<6;test++){
+   memset(raw+0x61e,0,10);raw[0x623]=(test==0?3:0);
+   memcpy(raw+0x3ac,&(uint16_t){test==1?0x40:0x50},2);
+   memcpy(raw+0x15f4,&(uint32_t){0x520},4);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);
+   memcpy((uint8_t*)&work+8,&(uint32_t){test==2?0:2},4);
+   init->heat[0x10]=(uint8_t)(test==3);
+   memcpy(init->heat+4,&(float){test==4?119.f:120.f},4);
+   memcpy(init->heat+12,&(uint32_t){test==5?0x7fc00000:0x42f00000},4);
+   memcpy(init->heat+0x14,&(uint32_t){9},4);
+   gh_player_square_frame link={.stage=15};
+   if(test==5){
+    C(gh_game_player_square_frame_0010d3a8(&link,&attack)==GH_PLAYER_FRAME_NUMERIC&&
+      link.frontier==0x2a9bc0&&link.stage==15&&word(init->heat+0x14)==9&&word(raw+0x2f4)==0x10b00);
+    memcpy(init->heat+12,&(float){120},4);
+   }
+   const int release=test==0||test==5;
+   C(!gh_game_player_square_frame_0010d3a8(&link,&attack)&&link.stage==17&&
+     link.input_result==release&&word(raw+0x2f4)==(release?0x800u:0x10b00u)&&
+     word(init->heat+0x14)==(release?1u:test==4?0u:9u)&&init->heat[0x10]==(test==3));
+  }
+  memcpy(init->heat,saved_heat,sizeof(saved_heat));memset((uint8_t*)&work+8,0,4);
   work.room=circle_room;
   if(!mode)r102_square_triangle_target_fixture(&attack);
   for(unsigned i=0;i<5;i++)C(!gh_hitarea_shapes_abort_object(&give[i],&pc)&&

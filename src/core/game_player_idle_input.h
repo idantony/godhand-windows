@@ -25,6 +25,9 @@ int gh_game_player_buffered_evade_00124110(uint8_t *player);
 /* Shared right-stick selection in original 123938, after the camera gate. */
 gh_player_frame_status gh_game_player_directional_dodge_00124154(
  const gh_title_player_view *,uint32_t *frontier);
+/* Call after the original modal/sequence gates, before face-button dispatch. */
+gh_player_frame_status gh_game_player_input_release_00123acc(
+ const gh_player_frame_bindings *,int *release,uint32_t *frontier);
 gh_player_frame_status gh_game_player_input_heat_00123938(
  const gh_player_frame_bindings *,int mode_one,int *expired,uint32_t *frontier);
 gh_player_frame_status gh_game_player_idle_input_00123938(gh_player_idle_input *,const gh_player_idle_input_bindings *,int *original_return);
