@@ -14,6 +14,7 @@ static gh_actor_motion_status em27_armed_release(void *opaque,const gh_title_pla
 {
  unsigned slot;return gh_game_effect_release_00306200(opaque,actor,kind,mode,pc,&slot)?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_OK;
 }
+#include "registered_em27_room363_chase_fixture.inc"
 static int check_registered_em27_room363_attack(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc,unsigned rank_raw,unsigned mirror)
@@ -94,6 +95,7 @@ static int check_registered_em27_room363_attack(const gh_enemy_actor_bindings *b
  em27_armed_sound sounds={0};motion->b.sound=em27_armed_record_sound;motion->b.sound_context=&sounds;
  motion->b.effect=em27_armed_release;motion->b.context=&release;
  memcpy((uint8_t*)b.entry.work+0x55c,&(float){1},4);((uint8_t*)b.entry.work)[0x569]=1;
+ CHECK(!check_registered_em27_room363_chase(enemy,weapon,player,&navigation,&opacity,&fx,elf,elf_size));
  memcpy(e+0x2f4,&(uint32_t){0},4);gh_actor_motion_call idle={0};
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&idle,motion,&motion->b,
   word(enemy->entry.resource.bytes+0x44c),word(enemy->entry.resource.bytes+0x450),0,10,mirror?2:0,1)&&!gh_actor_motion_call_step_002a8578(&idle));

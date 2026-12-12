@@ -6756,8 +6756,14 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
         r101_em02_stamp5(work->room,p)||wave||r101_arena_em27(work,p))&&!p[0x2f7]);
     const int r101_armed=work->room==0x101&&dependency==0x203&&stamp==13&&!p[0x1650]&&
         !p[0x2f7]&&held&&held->weapon&&held->weapon->kind==0x361;
-    const int r102_armed=work->room==0x102&&dependency==0x200&&stamp==3&&p[0x1650]==1&&
-        p[0x2f7]<=1&&word(p+0x16c4)==8&&room_weapon&&room_weapon->runtime_kind==0x363;
+    const int registered_armed_em27=s->enemy&&registered_motion(runtime)&&r102_armed_em27(s->enemy,p);
+    /* Original214110's nonnull weapon uses45C/460. The runtime OM borrow
+     * is represented by its registered owner, never a fabricated +6EC. */
+    const int r102_armed=registered_armed_em27||(work->room==0x102&&dependency==0x200&&stamp==3&&p[0x1650]==1&&
+        p[0x2f7]<=1&&word(p+0x16c4)==8&&room_weapon&&room_weapon->runtime_kind==0x363);
+    if(work->room==0x102&&dependency==0x227&&
+       (runtime->timers->held||runtime->timers->room_weapon_factory||runtime->timers->room_weapon_handle||runtime->timers->room_weapon_stage)&&
+       !registered_armed_em27)return stop(s,0x2140e8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int east_unarmed=work->room==0x102&&dependency==0x200&&stamp==3&&p[0x1650]==1&&
         !p[0x2f7]&&!room_weapon;
     const int r102=r102_armed||east_unarmed||(r102_area11_obstacle(work,p)&&word(p+0x16c4)==2)||
@@ -6782,6 +6788,12 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
         !r103_arena_jumper(runtime->entry)&&!arena_em0a&&!boss)||
         !isfinite(distance)||distance<0)
         return stop(s,0x213ea8,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(registered_armed_em27&&p[0x2f6]&&
+       (!completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)||
+        runtime->entry->resource.file_extent<0x464||
+        motion->motion.offset!=word(runtime->entry->resource.bytes+0x45c)||
+        motion->sequence_offset!=word(runtime->entry->resource.bytes+0x460)))
+        return stop(s,0x2140e8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         if(!registered_unarmed||chase_row!=0xd08)
             put(p+0x16d0,word(p+0x16d0)|0x400u);
@@ -6802,7 +6814,7 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
                 return stop(s,0x2140e8,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),
-                0,10,p[0x17c3]?2:0,registered_unarmed||release_previous_sequence||r104);
+                0,10,p[0x17c3]?2:0,registered_armed_em27||registered_unarmed||release_previous_sequence||r104);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
