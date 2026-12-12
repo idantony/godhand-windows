@@ -279,7 +279,8 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
  if(!gh_enemy_entry_model_is_default_counter(model)||model->root.bytes!=actor||
-    (entry->request.dependency_kind!=0x200&&entry->request.dependency_kind!=0x203)||entry->request.dependency_flags||
+    (entry->request.dependency_kind!=0x200&&entry->request.dependency_kind!=0x202&&entry->request.dependency_kind!=0x203)||entry->request.dependency_flags||
+    (entry->request.dependency_kind==0x202&&(effect!=7||amplified||room_weapon))||
     word(actor+0x564)!=entry->request.dependency_kind||
     word(actor+0x214)!=entry->object.view.original_vtable214||
     enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||
@@ -287,7 +288,7 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
     (!amplified&&gh_enemy_timers_held_weapon(&enemy->timers))||
     (room_weapon?gh_enemy_timers_room_weapon(&enemy->timers)!=room_weapon:
      enemy->timers.room_weapon_factory||enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage)||
-    actor[0x17b9]!=(entry->request.dependency_kind==0x203?0:1)||actor[0x17ba]!=1||actor[0x17bb]!=1||actor[0x17bc]!=1||actor[0x17bd]!=1||
+    actor[0x17b9]!=(entry->request.dependency_kind==0x200?1:0)||actor[0x17ba]!=1||actor[0x17bb]!=1||actor[0x17bc]!=1||actor[0x17bd]!=1||
     !enemy->hitareas.created[0]||body->fallback||body->group!=2||body->state!=entry->b.init||
     !body->bytes||body->size<0x64||gh_hitarea_object_actor(body,&owner)||owner!=&entry->object.view||
     gh_hitarea_object_last_hit_actor(body,&source)||!source||source->size<0x1684||
@@ -423,6 +424,15 @@ static int registered_em00_square_owner(const gh_enemy_actor *enemy,const uint8_
  return effect==7&&enemy&&enemy->entry.request.dependency_kind==0x200&&registered_default_contact_owner(enemy,actor,effect);
 }
 
+/* The factory selects MD occurrence4 for dep202. Its plain unarmed
+ * selectors are0/1/1/1/1; keep this owner separate from EM00 clip helpers. */
+static int registered_em02_square_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+{
+ return effect==7&&enemy&&enemy->entry.request.dependency_kind==0x202&&
+    ordinary_square_sequence(actor)&&registered_default_contact_owner(enemy,actor,effect)&&
+    gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
+}
+
 static int registered_default_triangle_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
  return effect==0x12&&registered_default_contact_owner(enemy,actor,effect);
@@ -465,7 +475,7 @@ static int room_unarmed_punch(const gh_enemy_actor *enemy, const uint8_t *actor,
 {
     const uint32_t dependency=word(actor+0x564);
     return effect==7&&enemy->entry.b.work&&
-        (registered_em00_square(enemy,actor,effect)||registered_em00_amplified_post(enemy,actor,effect)||(dependency==0x200&&enemy->entry.b.work->room==0x102)||r103_arena_punch_target(enemy,dependency)||
+        (registered_em00_square(enemy,actor,effect)||registered_em02_square_owner(enemy,actor,effect)||registered_em00_amplified_post(enemy,actor,effect)||(dependency==0x200&&enemy->entry.b.work->room==0x102)||r103_arena_punch_target(enemy,dependency)||
          r101_side_arena_punch(enemy,actor,effect)||r103_boss_player_strike_target(enemy,actor));
 }
 

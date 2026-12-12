@@ -39,15 +39,19 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
    body->bytes[0x46]==7&&word(body->bytes+0x4c)==6&&!word(body->bytes+0x40)&&
    (word(body->bytes+0x44)&0xffffu)==10&&word(body->bytes+0x60)==3);
  uint8_t take[0x64];memcpy(take,body->bytes,sizeof(take));
- for(unsigned pose=0;pose<2;pose++)for(unsigned test=0;test<11;test++){
+ const int md4=enemy->entry.request.dependency_kind==0x202;
+ CHECK(!md4||enemy->entry.initialize.model.occurrence==4);
+ for(unsigned pose=0;pose<2;pose++)for(unsigned test=0;test<(md4?13u:11u);test++){
   memcpy(p,saved,sizeof(saved));memcpy(body->bytes,take,sizeof(take));enemy->motion.motion=motion;
   enemy->entry.resource=resource;enemy->entry.published=published;model->native_identity=identity;
   init->random=random;memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;memset(init->heat+4,0,4);
   memcpy(p+0x2f4,&(uint32_t){pose?0x00011500:0x00010000},4);
-  memcpy(p+0x54a,&(uint16_t){test==1?6:1},2);memset(p+0x54c,0,4);memset(p+0x3ac,0,2);
+  const uint16_t hp=test>=11?74:test==1?6:1;
+  memcpy(p+0x54a,&hp,2);memset(p+0x54c,0,4);memset(p+0x3ac,0,2);
   memcpy(p+0x16d0,&(uint32_t){0x04200402},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
   memset(p+0x770,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x17ca,0,2);
-  p[0x17b9]=enemy->entry.request.dependency_kind==0x203?0:1;p[0x17ba]=p[0x17bb]=p[0x17bc]=p[0x17bd]=1;
+  p[0x17b9]=enemy->entry.request.dependency_kind==0x200?1:0;p[0x17ba]=p[0x17bb]=p[0x17bc]=p[0x17bd]=1;
+  if(test>=11){memcpy(p+0x3ac,&(uint16_t){test==11?0x80:0x880},2);memset(p+0x17cc,0,4);p[0x17bf]=0;p[0x17c1]=0;}
   if(test==2)model->native_identity=NULL;
   if(test==3)enemy->entry.resource.file_extent_known=0;
   if(test==4)memcpy(body->bytes+0x4c,&(uint32_t){5},4);
@@ -58,7 +62,26 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
   if(test==9)memcpy(p+0x16d4,&(uint32_t){word(p+0x16d4)|0x40u},4);
   gh_title_player_view copied=player->view;const gh_title_player_view *consumer=test==10?&copied:&player->view;
   gh_enemy202_hit_call call={0};const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,consumer,1,&pc);
-  if(test>=2){CHECK(status&&word(p+0x2f4)!=(uint32_t)2&&!memcmp(&random,&init->random,sizeof(random)));continue;}
+  if(test>=2&&test<=10){CHECK(status&&word(p+0x2f4)!=(uint32_t)2&&!memcmp(&random,&init->random,sizeof(random)));continue;}
+  if(test>=11){
+   if(status)fprintf(stderr,"MD4 live Square pose%u test%u status%d pc%08X phase%u\n",pose,test,status,pc,call.phase);
+   gh_game_mt expected=random;uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
+   CHECK(!status&&!pc&&call.phase==5&&call.reacted&&death_half(p+0x54a)==68&&word(p+0x17ac)==74&&
+     word(p+0x17b4)==6&&word(p+0x2f4)==1&&p[0x17bf]==1&&!memcmp(&expected,&init->random,sizeof(expected))&&
+     word(room->active+0x1610)==defeats);
+   uint8_t after[sizeof(saved)];memcpy(after,p,sizeof(saved));
+   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,consumer,1,&pc)&&!memcmp(after,p,sizeof(saved))&&!memcmp(&expected,&init->random,sizeof(expected)));
+   const uint32_t old_stun=word(p+0x5b4);
+   CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(p+0x5b4)==old_stun+10&&word(p+0x5b8)==0x42b40000&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   call.phase=9;for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   CHECK(!gh_enemy202_impact_00271810(&call,enemy,consumer,&pc)&&!pc&&call.phase==10&&
+     call.impact.bank==0x58&&call.impact.index==0x10&&!memcmp(&expected,&init->random,sizeof(expected)));
+   const gh_enemy202_hit_call impact=call;
+   CHECK(!gh_enemy202_impact_00271810(&call,enemy,consumer,&pc)&&!memcmp(&impact,&call,sizeof(impact))&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   continue;
+  }
   if(status)fprintf(stderr,"registered Square lethal dep%X pose%u test%u status%d pc%08X phase%u\n",word(p+0x564),pose,test,status,pc,call.phase);
   CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(p+0x2f4)==2&&!death_half(p+0x54a)&&
     word(p+0x17ac)==(test==1?6u:1u)&&word(p+0x17b4)==6&&!memcmp(&random,&init->random,sizeof(random))&&
@@ -72,5 +95,6 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
  enemy->motion.motion=motion;enemy->entry.resource=resource;enemy->entry.published=published;model->native_identity=identity;
  init->random=random;memcpy(init->heat,heat,sizeof(heat));
  printf("PASS real registered dep%X PL00 skill13 Give7/6 ledger, HP1/6->0 ->original20BB9C state2 without probes/MT/early room credit,2 poses/retry and9 owner/resource/payload/SEQ/status/source negatives\n",word(p+0x564));
+ if(md4)puts("PASS real MD4 Give7/6 SEQ80/880 live HP74->68, original CAC8 then D140 two-draw fullMT/0001/retry, stun+10/noMT, real impact58:10/threeMT/retry, no early room credit");
  return 0;
 }
