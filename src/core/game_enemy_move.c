@@ -14949,6 +14949,28 @@ static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_
            (motion->motion.offset==word(resource->bytes+0x9d8)&&motion->sequence_offset==word(resource->bytes+0x9dc));
 }
 
+/* 24DA80 still owns this call after270C78 selects010F. Authenticate the
+ * completed own-MD2 front invocation rather than that mutable selector. */
+static int registered_md2_front_stun_motion(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!s->enemy||s->pending_ai_pc!=0x24da80||s->state1_phase<11||p[0x2f7]||p[0x17c3]||
+       s->runtime.entry!=&s->enemy->entry||s->runtime.entry->object.view.bytes!=p||
+       s->runtime.motion!=&s->enemy->motion.motion)return 0;
+    const gh_actor_motion *motion=s->runtime.motion;
+    const gh_actor_motion_bindings *b=&motion->b;
+    const gh_actor_motion_invocation *call=&motion->original_call;
+    if(b->model!=&s->runtime.entry->initialize.model.model||b->model->motion_owner!=motion||
+       b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+       b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
+       !gh_actor_motion_registered_em0a_resource(b)||!motion->complete||
+       motion->motion.size!=b->resource_bytes||!call->complete||!call->release_previous||
+       call->model!=b->model||call->work!=b->work||call->resource!=b->resource||
+       call->resource_bytes!=b->resource_bytes||call->motion_offset!=motion->motion.offset||
+       call->candidate_offset!=motion->sequence_offset||call->start_frame_bits||motion->start_frame_bits||
+       call->blend_frames!=2||motion->blend_frames!=2||call->flags||motion->flags)return 0;
+    return bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8);
+}
+
 static int r102_gate_rear_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -15673,11 +15695,16 @@ rear_reaction:
                           bound_recovery_row(s,0x9c0));
     const int common_square_recovery=boss_square||bound_em0a_square||
         (!triangle&&devil&&registered_devil_front_motion(s));
+    /* Matched24DA80 case1: a positive26F1D8 decrements600 before root
+     * motion, including the frame270C78 selects010F. The extra positive-
+     * resistance counter arm requires568; retain its unsupported boundary. */
+    const int bound_md2_front_stun=triangle&&positive_hp(p)&&
+        number(word(p+0x17cc))>0&&!half(p+0x568)&&registered_md2_front_stun_motion(s,p);
     if(s->state1_phase==13){
         if(number(word(p+0x17cc))>0){
-            if(!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square&&!bound_md2_front_stun)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
             enemy_decision(p,1,0x0f,0);
-            s->state1_phase=triangle&&gate_guard?14:17;
+            s->state1_phase=triangle&&(gate_guard||bound_md2_front_stun)?14:17;
         }else{
             const gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):
                 choose_after_substate_002705d8(s,p);
@@ -15686,7 +15713,7 @@ rear_reaction:
             s->state1_phase=devil&&triangle&&!p[0x2f7]?14:17;
         }
     }
-    const int stunned=triangle&&(arena_em0a||side_em27_stun)&&number(word(p+0x17cc))>0;
+    const int stunned=triangle&&(arena_em0a||side_em27_stun||bound_md2_front_stun)&&number(word(p+0x17cc))>0;
     if(triangle_wait&&!stunned&&s->state1_phase==14&&!word(p+0x5f4)){
         const float resistance=number(word(p+0x17cc));
         if(!isfinite(resistance)||resistance>0)
@@ -15699,7 +15726,7 @@ rear_reaction:
     }
     if(s->state1_phase==14&&number(word(p+0x17cc))>0){
         if(!gate_guard&&!stunned&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square)return stop(s,0x24ccf0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(p[0x2f5]!=0x0f){
+        if(bound_md2_front_stun||p[0x2f5]!=0x0f){
             const float timer=number(word(p+0x600)),rate=number(word(p+0x5a8));
             fenv_t env;
             if(!isfinite(timer)||!isfinite(rate)||!set_round(&env,FE_TOWARDZERO))
@@ -15709,6 +15736,9 @@ rear_reaction:
             put(p+0x600,bits(next));
             if(next<=0)enemy_decision(p,1,0x0f,0);
         }
+        /* Original24E330 updates waitB before either root service. The
+         * 568==0 positive-stun domain has no zero-wait counter draw. */
+        if(bound_md2_front_stun&&word(p+0x5f4))put(p+0x5f4,word(p+0x5f4)-1);
         s->state1_phase=25;
     }
     if(s->state1_phase==14||s->state1_phase==25){
@@ -15755,7 +15785,7 @@ rear_reaction:
     }
     if(s->state1_phase==16){
         const uint32_t wait=word(p+0x5f4);
-        if(!wait&&!triangle_wait&&!common_square_recovery&&!r104)
+        if(!wait&&!triangle_wait&&!common_square_recovery&&!r104&&!bound_md2_front_stun)
             return stop(s,triangle?0x24e334:r104?0x24cec8:0x24cf10,GH_ACTOR_MOTION_UNSUPPORTED);
         const float timer=number(word(p+0x604)),rate=number(word(p+0x5a8));
         if(!isfinite(timer)||!isfinite(rate))return stop(s,0x24cfa4,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -15763,7 +15793,7 @@ rear_reaction:
         if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x24cfa4,GH_ACTOR_MOTION_CALLEE);
         const float remaining=timer>0&&!init->heat[0x10]?sub(timer,rate):timer;
         if(fesetenv(&env)||!isfinite(remaining))return stop(s,0x24cfa4,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(wait)put(p+0x5f4,wait-1);
+        if(wait&&!bound_md2_front_stun)put(p+0x5f4,wait-1);
         put(p+0x604,bits(remaining));
         s->state1_phase=17;
     }

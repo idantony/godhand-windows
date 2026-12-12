@@ -8,6 +8,7 @@
 #include "registered_md2_mirror_fixture.h"
 #include "registered_md2_fall_counter_fixture.inc"
 #include "registered_md2_getup_fixture.inc"
+#include "registered_md2_front_stun_fixture.inc"
 #include "md2_dead_triangle_fixture.inc"
 #include "registered_md2_stunned_fall_fixture.inc"
 #include "registered_md2_stun_move_fixture.inc"
@@ -220,6 +221,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
   registered_md2_getup_release release={.actor=&enemy->entry.initialize.model.model.root};
   enemy->motion.motion.b.effect=registered_md2_getup_release_probe;enemy->motion.motion.b.context=&release;
   CHECK(!check_registered_counter_move(enemy,player,elf,elf_size,&opacity,navigation));
+  CHECK(!check_registered_md2_front_stun(enemy,player,elf,elf_size,&opacity,navigation,room_bundle,disc));
   enemy->motion.motion.b=original_bindings;init->active_camera=active;init->camera=camera_state;
  }
  free(fall_state);
