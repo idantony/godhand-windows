@@ -10876,7 +10876,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 &s->substate67_motion,motion,&motion->b,word(resource->bytes+row),
                 word(resource->bytes+seq),0,reverse?3:10,p[0x17c3]?2:0,
-                canonical_attack||recovered_selector||wide_kick||devil||west_patrol||unarmed_attack||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
+                canonical_attack||recovered_selector||wide_kick||devil||west_patrol||unarmed_attack||released_attack||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
             if(status)return stop(s,s->substate67_motion.frontier?s->substate67_motion.frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(&s->substate67_motion);

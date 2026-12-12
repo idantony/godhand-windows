@@ -7304,6 +7304,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             if(strike)fprintf(stderr,"released formation strike status%d pc%08X row%X phase%u\n",strike,frame.frontier,frame.reaction_resource_offset,actor[0x2f6]);
             CHECK(!strike&&frame.original_returned&&frame.pending_ai_pc==0x21a538&&actor[0x2f6]==1&&
                 frame.reaction_resource_offset==strike_row&&frame.substate67_motion.motion_offset==word(entry->entry.resource.bytes+strike_row)&&
+                frame.substate67_motion.release_previous&&entry->motion.motion.original_call.release_previous&&
                 word(actor+0x1870)==2&&word(actor+0x1874)==(strike_draw%3u==2?60:20)&&
                 word(actor+0x1878)==(strike_draw%3u==2?0x3e:0x37)&&word(actor+0x187c)==UINT32_MAX&&
                 !(word(actor+0x1880)&0xffffu)&&!memcmp(&strike_rng,&init->random,sizeof(strike_rng)));

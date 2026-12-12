@@ -20,7 +20,9 @@ static int verify_released_formation_effect(gh_disc *disc,const gh_bundle *room,
  gh_enemy202_move first={.stage=10};
  CHECK(!gh_enemy202_move_bind_navigation(&first,navigation)&&!gh_enemy202_move_bind_opacity(&first,opacity));
  CHECK(!gh_enemy202_move_00208be0(&first,enemy,&player->view,elf,elf_size)&&first.original_returned&&
-   first.reaction_resource_offset==0x6b0&&!memcmp(&selected,&init->random,sizeof(selected)));
+   first.reaction_resource_offset==0x6b0&&first.substate67_motion.complete&&
+   first.substate67_motion.release_previous&&enemy->motion.motion.original_call.release_previous&&
+   !memcmp(&selected,&init->random,sizeof(selected)));
  gh_enemy202_move next={.stage=10};
  CHECK(!gh_enemy202_move_bind_navigation(&next,navigation)&&!gh_enemy202_move_bind_opacity(&next,opacity));
  gh_actor_motion_status status=gh_enemy202_move_00208be0(&next,enemy,&player->view,elf,elf_size);
