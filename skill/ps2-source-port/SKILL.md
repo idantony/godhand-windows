@@ -165,6 +165,14 @@ can find an existing readable body without loading every source file. Keep
 direct-transfer and metadata-containment results labelled as candidates until
 the supplied binary, original arguments and host contract are verified.
 
+When several callers implement the same original helper, compare their
+argument checks, failure locations, rounding, RNG state and commit points
+before sharing code. A caller may already have drawn from a local copy of
+the stream. Preserve that stream through the common calculation and keep
+sound suspension, retries and later draws in the caller. Cover both normal
+and skipped writes with an independent numeric check. Keep unverified
+branches out of a behavior-preserving refactor.
+
 When original initialization replaces a runtime type, retain the authored
 resource identity and audit consumers through destruction. Equal entries in
 one jump table do not establish equal entries in other tables. Validate cleanup

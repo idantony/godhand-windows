@@ -289,6 +289,8 @@ to compare every player update and the measured movie schedule. The proof
 binds both builds and the actual presented capture files. Export a chosen
 frame with `export-startup-capture.py --proof PROOF --scene SERIAL --output IMAGE.png`.
 A matched technical stop verifies that recording up to its reported boundary.
+For a verified device tail, select recorded capture ticks with `--ticks`
+and a new output directory. Use the receipt's tick-to-scene mapping.
 
 Before a public source milestone, check both the index and every new commit
 reachable from the proposed public head. Merges can introduce files later
@@ -407,6 +409,15 @@ When a repeated turn misses a doorway, derive intermediate points from
 a successful traversal and consult `docs/qa-waypoint-pad.md`. Keep the
 read-only steering probe separate from the stock replay that verifies
 the exported physical inputs.
+
+Before reusing a shorter recording, check its starting card, input tape,
+paired trace, completed boundary and the fields and interval previously
+compared. For God Hand, `tools/replay-startup-cpu-case.py --check-reference
+--reference CASE` reads these records offline. A legacy record without
+cleanup evidence needs an explicit interval for the next replay. Compare
+the same trigger, owner, phase and decision inputs on the intended build.
+Measure time per successful reproduction. Keep the long run for transitions
+and for any stop that depends on the earlier game state.
 
 When a long route needs several decisions in sequence, measure the
 repeated prefix first. A forward-only QA session can append ordinary

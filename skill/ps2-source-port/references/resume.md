@@ -1,8 +1,45 @@
 # God Hand — active native source-port checkpoint
 
-## R102 to R103 and second wave
+## Maintenance checkpoint, 2026-12-13
 
-R denotes `.work/verification/r102-gate-dec12`. R/identities133-full.json
+The game was paused for the user. This maintenance pass added no route
+coverage. At `b255c4a6` the Move and Take paths share the 274238 calculation.
+Keep the staged 20D140 stream separate until its caller commits. The no-disc
+`game-r103-counter-timer` test passed, including 80 staged arithmetic cases
+and four rejects. See `.work/verification/maintenance-dec13/counter-01.json`.
+
+At `4506e6eb`, `frontier-evidence.py --summary` adds a compact index to
+the full report. A local check of 274238, 20D140 and 20A7E0 found 32 direct
+targets and reported the first eight. See `docs/EVIDENCE_TOOLS.md`.
+For stops inside 20A178, group by guard, source, actor, phase and retained
+effect. A shared address alone can describe several different failures.
+
+The older CPU case
+`.work/verification/ordinary-bidirectional-milestone-21d4701-dec03/fresh-slot-reopen-confirmed`
+passed the offline reference check. Preserve both save slots and the external
+pad tape referenced by its launch record. The trace ends in R103 at 100 HP.
+Cleanup was unrecorded. When gameplay testing resumes, recheck explicit
+ticks 1 through 1000 on the intended build. Measure time to reproduce the
+same interaction before using this load for fast iteration. Keep the longer
+R102 transition and Retry recording for integrated verification.
+
+## R102 to R103 and third wave
+
+R denotes `.work/verification/r102-gate-dec12`. The previous integrated
+proof is R/identities144-full.json. R/four-proof144 and R/four-device144
+matched 20446 input/state pairs with two earlier drawing intervals skipped
+on device. R/four-proof144-r103-summary3.json records four enemy deaths in
+epoch 5 and the third wave at 20144. The route ends with 88 HP. Earlier
+boss recordings have separate source and input histories.
+
+The pre-maintenance development stops remain available in R/third-roll151
+(20456), R/target7-151 (19589), R/charge150 (20641) and R/turn148 (20877).
+Keep their failed ticks separate from their completed prefixes. None was
+replayed on the maintenance changes.
+
+## Earlier R102 and R103 evidence
+
+R/identities133-full.json
 binds `7338623b`, 445 tests, 37 focused checks, Windows main and both QA
 executables. R/retry133 and R/retry-render133 match all 19388 pairs
 through Retry and 58 waits. See scenes 19009 and 19236. Keep
