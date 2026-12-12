@@ -21,6 +21,7 @@ typedef struct {
     uint16_t opcode;
     size_t glyphs,jobs;
     unsigned gpu_error;
+    size_t sprite_batches,batched_sprites; /* Consecutive resident sprites submitted in groups. */
 } gh_mc_render_status;
 /* Own a copy of the actual ELF style palette. Original font/ID views are
  * borrowed only during draw. Cached texture resources reset explicitly when

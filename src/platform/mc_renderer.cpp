@@ -60,6 +60,16 @@ struct gh_mc_renderer {
 };
 static bool null_texture(const gh_id_render_view*s,const gh_id_entry*e)
 {return e->kind==0&&!e->texture.bytes&&(e->b8a==33||(e->b8a<32&&!s->manager->pair[e->b8a].texture_data.bytes));}
+static gh_ui_sprite_state sprite_state(bool original_icon,bool caption_panel)
+{
+    return {UINT64_C(0x8000000044),caption_panel?0x5001du:original_icon?0x50000u:0x3001du,0x54,0x60,0,1,1,0,0,0};
+}
+static uint32_t cached_sprite_texture(const gh_mc_renderer *r,const gh_id_texture_quad &quad)
+{
+    for(const auto &texture:r->textures)
+        if(texture.source==quad.texture.source.bytes)return texture.handle;
+    return 0;
+}
 static gh_id_error render_sprite(gh_mc_renderer *r,const gh_id_texture_quad &quad,
     gh_ui_error *gpu,const gh_ui_depth_write *depth,bool original_icon=false,bool caption_panel=false)
 {
@@ -68,8 +78,7 @@ static gh_id_error render_sprite(gh_mc_renderer *r,const gh_id_texture_quad &qua
 
     gh_ui_sprite_item item={};
     item.quad=quad;
-    for(const auto &texture:r->textures)
-        if(texture.source==quad.texture.source.bytes){item.texture=texture.handle;break;}
+    item.texture=cached_sprite_texture(r,quad);
     if(!item.texture){
         std::vector<unsigned char> rgba((size_t)quad.texture.width*quad.texture.height*4);
         gh_id_error error=gh_id_texture_rgba(&quad.texture,rgba.data(),rgba.size());
@@ -78,7 +87,7 @@ static gh_id_error render_sprite(gh_mc_renderer *r,const gh_id_texture_quad &qua
         if(*gpu!=GH_UI_OK)return GH_ID_UNSUPPORTED;
         r->textures.push_back({quad.texture.source.bytes,item.texture});
     }
-    const gh_ui_sprite_state state={UINT64_C(0x8000000044),caption_panel?0x5001du:original_icon?0x50000u:0x3001du,0x54,0x60,0,1,1,0,0,0};
+    const auto state=sprite_state(original_icon,caption_panel);
     *gpu=gh_ui_sprite_batch_with_depth(r->sprite,&state,&item,1,r->frame.data(),r->next.data(),r->next.size(),depth);
     return *gpu==GH_UI_OK?GH_ID_OK:GH_ID_UNSUPPORTED;
 }
@@ -661,6 +670,46 @@ extern "C" gh_id_error gh_mc_renderer_queued_message_depth(gh_mc_renderer *r,
     return GH_ID_OK;
 }
 
+/* Preserve OT order while paying one upload and readback for a consecutive
+ * run. Only consume already resident textures. First use, polygon fallback,
+ * depth writes and scene markers keep the single-command path. */
+static size_t cached_sprite_run(gh_mc_renderer *r,const size_t *order,size_t count,gh_ui_error *gpu)
+{
+    if(!r->sprite||count<2)return 0;
+    constexpr size_t capacity=32;
+    gh_ui_sprite_item items[capacity];
+    size_t n=0;
+    for(;n<count&&n<capacity;++n){
+        const auto &command=r->queued[order[n]];
+        const auto &id=command.id;
+        if(command.kind!=CommandKind::ID||id.entry.kind!=0||!id.view.manager||
+           null_texture(&id.view,&id.entry))break;
+        auto &item=items[n];
+        if(gh_id_texture_quad_prepare(id.view.manager,&id.base,&id.entry,&item.quad)!=GH_ID_OK)break;
+        item.texture=cached_sprite_texture(r,item.quad);
+        if(!item.texture)break;
+    }
+    if(n<2)return 0;
+    const auto state=sprite_state(false,false);
+    *gpu=gh_ui_sprite_batch(r->sprite,&state,items,n,r->frame.data(),r->next.data(),r->next.size());
+    // Argument and format checks precede GPU submission. Replay those
+    // individually to preserve the exact offending job and prefix.
+    if(*gpu==GH_UI_UNSUPPORTED||*gpu==GH_UI_ARGUMENT)return 0;
+    const auto &id=r->queued[order[*gpu==GH_UI_OK?n-1:0]].id;
+    r->status.consumer=id.consumer;
+    r->status.opcode=0;
+    r->status.frontier=*gpu==GH_UI_OK?0:id.consumer;
+    r->status.gpu_error=(unsigned)*gpu;
+    r->status.id_error=*gpu==GH_UI_OK?GH_ID_OK:GH_ID_UNSUPPORTED;
+    if(*gpu==GH_UI_OK){
+        r->frame.swap(r->next);
+        r->status.jobs+=n;
+        ++r->status.sprite_batches;
+        r->status.batched_sprites+=n;
+    }
+    return n;
+}
+
 static gh_id_error flush_queued(gh_mc_renderer *r,const size_t *order,size_t count,uint32_t clear_rgb,const uint8_t *background,size_t background_bytes,const uint32_t *depth,size_t depth_count,
     const gh_mc_scene_draw *draws=nullptr,size_t draw_count=0,
     gh_mc_scene_draw_callback draw_scene=nullptr,void *draw_context=nullptr)
@@ -715,6 +764,15 @@ static gh_id_error flush_queued(gh_mc_renderer *r,const size_t *order,size_t cou
             }
             if(i==count)break;
             auto &command=r->queued[order[i]];gh_id_error error;
+            if(!depth_known&&scene_cursor==draw_count&&command.kind==CommandKind::ID){
+                gh_ui_error gpu=GH_UI_OK;
+                const size_t run=cached_sprite_run(r,order+i,count-i,&gpu);
+                if(run){
+                    if(gpu!=GH_UI_OK){r->flushing=false;r->queue_failed=true;return r->status.id_error;}
+                    i+=run-1;
+                    continue;
+                }
+            }
             if(command.kind==CommandKind::FAN){
                 gh_ui_depth_write plane={depth_samples.data(),depth_samples.size(),0};
                 error=draw_fan(r,command.fan,depth_known?&plane:nullptr);
