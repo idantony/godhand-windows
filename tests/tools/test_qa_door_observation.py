@@ -2,14 +2,16 @@
 import os
 from pathlib import Path
 import subprocess
-import shutil
+import json
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-ZIG = Path(os.environ.get("GH_TEST_ZIG") or shutil.which("zig") or "__no_zig_compiler__")
+COMPILER = Path(".tools/zig-x86_64-windows-0.17.1/zig.exe")
+PROJECT = next((p for p in (ROOT, *ROOT.parents) if (p / COMPILER).is_file()), ROOT)
+ZIG = Path(os.environ.get("GH_TEST_ZIG") or PROJECT / COMPILER)
 
-@unittest.skipUnless(ZIG.is_file(), "private Zig compiler unavailable")
+@unittest.skipUnless(os.name == "nt" and ZIG.is_file(), "Windows project Zig toolchain unavailable")
 class DoorObservation(unittest.TestCase):
     def test_real_observer_is_read_only_and_trace_gated(self):
         source = (ROOT / "src/platform/game_services.c").read_text()
@@ -22,7 +24,10 @@ class DoorObservation(unittest.TestCase):
         # Include the real service definitions but discard unrelated functions.
         read_end = source.index("\n", source.index("static uint32_t u32"))
         prefix = source[:read_end + 1]
-        with tempfile.TemporaryDirectory(prefix="qa-door-") as directory:
+        work = Path(os.environ.get("GODHAND_WORK_ROOT") or PROJECT / ".work")
+        scratch = work / "tool-tests"
+        scratch.mkdir(exist_ok=True, parents=True)
+        with tempfile.TemporaryDirectory(prefix="qa-door-", dir=scratch) as directory:
             tmp = Path(directory)
             unit = tmp / "observer.c"
             unit.write_text(prefix + helper + r"""
@@ -46,19 +51,23 @@ int main(void) {
 """)
             # Relative project includes in the copied prefix resolve at its source directory.
             env = dict(os.environ)
-            env["ZIG_GLOBAL_CACHE_DIR"] = str(tmp / "cache")
+            env.update({key: directory for key in ("TEMP", "TMP", "TMPDIR")})
+            env["ZIG_GLOBAL_CACHE_DIR"] = str(work / "cache/zig-global")
             env["ZIG_LOCAL_CACHE_DIR"] = str(tmp / "local")
             exe = tmp / "observer.exe"
-            subprocess.run([str(ZIG), "cc", "-DGH_NATIVE_STARTUP_QA", "-ffunction-sections", "-Wl,--gc-sections", "-I", str(ROOT / "src/platform"), str(unit), "-o", str(exe)], env=env, check=True, capture_output=True)
+            compiled = subprocess.run([str(ZIG), "cc", "-target", "x86_64-windows-gnu",
+                "-DGH_NATIVE_STARTUP_QA", "-ffunction-sections", "-Wl,--gc-sections",
+                "-I", str(ROOT / "src/platform"), str(unit), "-o", str(exe)],
+                env=env, capture_output=True, text=True, timeout=90)
+            self.assertEqual(compiled.returncode, 0, compiled.stderr)
             for setting in (None, "0", "1"):
                 run_env = dict(env)
                 run_env.pop("GODHAND_TRACE_NATIVE_INPUT", None)
                 if setting is not None:
                     run_env["GODHAND_TRACE_NATIVE_INPUT"] = setting
-                result = subprocess.run([str(exe)], env=run_env, capture_output=True, text=True, check=True)
+                result = subprocess.run([str(exe)], env=run_env, capture_output=True, text=True, check=True, timeout=10)
                 self.assertEqual(result.stdout, "")
                 if setting == "1":
-                    import json
                     row = json.loads(result.stderr.removeprefix("QA_DOOR_EVENT "))
                     self.assertEqual((row["target_room"],row["begin_stage"],row["fade_count"],row["fade_time"]),(259,3,7,30))
                 else:
