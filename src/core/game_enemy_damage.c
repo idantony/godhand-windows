@@ -3058,9 +3058,9 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
 }
 
-/* Original 20DA18 -> Give12 selector20DB14. A successful recovery is
+/* Original 432420 maps Give07 and Give12 to 20DB14. A successful recovery is
  * reported separately from the caller's preserved-fall return value. */
-static gh_actor_motion_status fall_triangle_counter_0020da18(gh_enemy_actor *enemy,
+static gh_actor_motion_status fall_counter_0020da18(gh_enemy_actor *enemy,
     const gh_title_player_view *player,int *recovered,uint32_t *frontier)
 {
     uint8_t *p=enemy->entry.object.view.bytes;
@@ -3075,7 +3075,8 @@ static gh_actor_motion_status fall_triangle_counter_0020da18(gh_enemy_actor *ene
     if(block>0||word(player->bytes+0x5fc))return GH_ACTOR_MOTION_OK;
     const unsigned selector=p[0x17b8];
     /* 20DB24/28 heads directly to 20DC54 with a zero choice. */
-    if(!selector&&registered_room363_fall_contact(enemy,p))return GH_ACTOR_MOTION_OK;
+    if(!selector&&(registered_room363_fall_contact(enemy,p)||registered_em00_square_owner(enemy,p,7)))
+        return GH_ACTOR_MOTION_OK;
     if(selector!=1&&selector!=2)return stop(frontier,0x20db14);
     uint32_t draw;
     if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
@@ -3632,12 +3633,19 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             fall_motion->motion.offset==word(fall_resource->bytes+0xabc)&&
             fall_motion->sequence_offset==word(fall_resource->bytes+0xac0);
         const int pickup_fall=effect==0x12&&falling&&registered_room363_fall_contact(enemy,p);
-        if ((r104_triangle||md2_fall||pickup_fall) && falling && !(flags & 0x100u)) {
+        /* 20B528 skips the grounded arm. 20B960 tests either SEQ bit
+         * 04/20 before the standing probes, including a hit on the way
+         * down from 240548. 4314C0[Give07-1] selects 20B9F0. */
+        const int airborne_square=rank==1&&effect==7&&source==player&&
+            (flags&0x24u)&&!(flags&0x108u)&&!(behavior&0x80e020u)&&
+            !(status&0x80040u)&&(int16_t)half(p+0x54a)>0&&
+            !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&registered_em00_square_owner(enemy,p,effect);
+        if (airborne_square||((r104_triangle||md2_fall||pickup_fall) && falling && !(flags & 0x100u))) {
             int recovered;
 #ifdef GH_NATIVE_STARTUP_QA
             const unsigned before_rng=body->state->random.index;
 #endif
-            gh_actor_motion_status result=fall_triangle_counter_0020da18(enemy,player,&recovered,frontier);
+            gh_actor_motion_status result=fall_counter_0020da18(enemy,player,&recovered,frontier);
             if(result)return result;
 #ifdef GH_NATIVE_STARTUP_QA
             const char *trace=getenv("GODHAND_TRACE_NATIVE_INPUT");
@@ -3646,8 +3654,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                     p[0x17b8],recovered,before_rng,body->state->random.index,
                     word(p+0x17ac),half(p+0x54a),word(p+0x2f4));
 #endif
-            /* 20B9B8 returns zero after counter success. Otherwise 20BA0C
-             * returns one while retaining the current01/07 fall. */
+            /* 20B9B8 returns zero after recovery. On refusal Give07 enters
+             * 01/08 variant 1. Give12 retains the current 01/07 fall. */
+            if(airborne_square&&!recovered){
+                p[0x2f4]=1;p[0x2f5]=8;p[0x2f6]=0;p[0x2f7]=1;
+            }
             call->reacted=!recovered;
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
