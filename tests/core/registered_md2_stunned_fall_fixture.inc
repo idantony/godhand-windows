@@ -53,6 +53,7 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
  gh_effect_create_call stun={0};effect.model=model;
  CHECK(!gh_effect_create_registered_em0a_stun_part4_00306900(&stun,&entry->object.view,model)&&
   !gh_game_effect_create_00306528(&stun,&effect)&&stun.complete);
+ CHECK(!gh_effect_create_bind_trail_pools(effects,entry->b.pools));
  random=init->random;uint32_t pc=0;gh_enemy202_hit_call hit={0};
  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc)&&hit.phase==5&&hit.reacted&&
   word(a+0x2f4)==0x701&&death_half(a+0x54a)==hp_before-12&&word(a+0x17ac)==hp_before&&word(a+0x17b4)==12&&
@@ -97,7 +98,7 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
  CHECK(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size));
  const gh_effects_frame_bindings fx={.storage=effect.storage,.work=effect.work,.init=init,
   .current_player=&player->view,.globals=&globals,.profile=&profile,.clock=stamp19_effect_clock,
-  .clock_context=&clock,.atan_coeff=effect.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.actors=enemy->b.actors};
+  .clock_context=&clock,.atan_coeff=effect.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.actors=enemy->b.actors,.camera=&camera};
  init->enemies[0x53e]=6;unsigned frames=0,created=0,repeated=0;
  gh_game_action_buttons buttons={0};gh_game_action_buttons_reset_001f72c0(&buttons);
  do{
