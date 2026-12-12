@@ -340,8 +340,9 @@ int gh_enemy_room363_attached(const gh_enemy_actor *enemy)
 }
 
 /* The hit sound runs before the new knockdown C1 replaces this clip. */
-int gh_enemy_room363_take_clip(const gh_actor_model *model)
+static int registered_room363_clip(const gh_actor_model *model,int falling)
 {
+ const unsigned row=falling?0x5e0:0x4cc,blend=falling?5:2;
  if(!model||!model->work||model->work->room!=0x102||!model->motion_owner||
     !gh_enemy_entry_model_is_default_counter(model)||!gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
@@ -350,16 +351,33 @@ int gh_enemy_room363_take_clip(const gh_actor_model *model)
  if(entry->request.dependency_kind!=0x200||entry->request.dependency_flags||
     entry->initialize.model.occurrence||motion->b.model!=model||motion->b.work!=model->work||
     motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
-    !resource->bytes||resource->file_extent<0x4d4||
+    !resource->bytes||resource->file_extent<row+8||
     motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||motion->b.borrowed_resource_pools||
     motion->b.borrowed_resource_handle||motion->b.borrowed_resource_snapshot_known||
     !motion->bound||!motion->complete||!motion->sequence_valid||
-    motion->motion.bytes!=resource->bytes||motion->motion.offset!=word(resource->bytes+0x4cc)||
-    motion->sequence_offset!=word(resource->bytes+0x4d0)||motion->start_frame_bits||motion->blend_frames!=2||motion->flags||
+    motion->motion.bytes!=resource->bytes||motion->motion.offset!=word(resource->bytes+row)||
+    motion->sequence_offset!=word(resource->bytes+row+4)||motion->start_frame_bits||motion->blend_frames!=blend||motion->flags||
     !call->complete||call->model!=model||call->work!=entry->b.work||call->resource!=resource->bytes||
     call->resource_bytes!=resource->file_extent||call->motion_offset!=motion->motion.offset||
-    call->candidate_offset!=motion->sequence_offset||call->start_frame_bits||call->blend_frames!=2||call->flags||call->release_previous)return 0;
+    call->candidate_offset!=motion->sequence_offset||call->start_frame_bits||call->blend_frames!=blend||call->flags||call->release_previous!=falling)return 0;
  return 1;
+}
+
+int gh_enemy_room363_take_clip(const gh_actor_model *model)
+{
+ return registered_room363_clip(model,0);
+}
+
+/* Give12 at 20B988 can be published after 253DE8 bound 5E0. The
+ * retained hit is attached to the same owner even after HP is updated. */
+static int registered_room363_fall_contact(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ return gh_enemy_room363_attached(enemy)&&enemy->entry.object.view.bytes==p&&
+    enemy->entry.initialize.model.model.motion_owner==&enemy->motion.motion&&
+    word(p+0x2f4)==0x00010701u&&half(p+0x3ac)==4&&(word(p+0x16d0)&0x1000u)&&
+    !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
+    registered_room363_clip(&enemy->entry.initialize.model.model,1)&&
+    registered_default_contact_domain(enemy,p,0x12,1,gh_enemy_timers_room_weapon(&enemy->timers));
 }
 
 int gh_enemy_room363_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor)
@@ -372,7 +390,7 @@ int gh_enemy_room363_triangle_take(const gh_enemy_actor *enemy,const uint8_t *ac
 
 static int registered_room363_triangle_contact(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
- return effect==0x12&&gh_enemy_room363_triangle_take(enemy,actor);
+ return effect==0x12&&(gh_enemy_room363_triangle_take(enemy,actor)||registered_room363_fall_contact(enemy,actor));
 }
 
 static int registered_default_contact_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
@@ -2922,6 +2940,8 @@ static gh_actor_motion_status fall_triangle_counter_0020da18(gh_enemy_actor *ene
     if(!isfinite(block))return stop(frontier,0x20da18);
     if(block>0||word(player->bytes+0x5fc))return GH_ACTOR_MOTION_OK;
     const unsigned selector=p[0x17b8];
+    /* 20DB24/28 heads directly to 20DC54 with a zero choice. */
+    if(!selector&&registered_room363_fall_contact(enemy,p))return GH_ACTOR_MOTION_OK;
     if(selector!=1&&selector!=2)return stop(frontier,0x20db14);
     uint32_t draw;
     if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
@@ -3476,7 +3496,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             fall_motion->motion.bytes==fall_resource->bytes&&fall_motion->motion.size==fall_resource->file_extent&&
             fall_motion->motion.offset==word(fall_resource->bytes+0xabc)&&
             fall_motion->sequence_offset==word(fall_resource->bytes+0xac0);
-        if ((r104_triangle||md2_fall) && falling && !(flags & 0x100u)) {
+        const int pickup_fall=effect==0x12&&falling&&registered_room363_fall_contact(enemy,p);
+        if ((r104_triangle||md2_fall||pickup_fall) && falling && !(flags & 0x100u)) {
             int recovered;
 #ifdef GH_NATIVE_STARTUP_QA
             const unsigned before_rng=body->state->random.index;

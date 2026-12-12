@@ -140,6 +140,26 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
    !memcmp(&expected,&init->random,sizeof(expected))&&gh_enemy_timers_room_weapon(&enemy->timers)==((draw&3)?weapon:NULL));
   CHECK(gh_enemy202_move_00208be0(&fall,enemy,&player->view,elf,elf_size)&&fall.frontier==0x2a8608&&
    !memcmp(&expected,&init->random,sizeof(expected)));
+  /* Resume the real retained 5E0 with the next published Take. */
+  CHECK((draw&3)&&gh_enemy_room363_attached(enemy));
+  memcpy(e+0x2f4,&(uint32_t){0x10701},4);memcpy(e+0x3ac,&(uint16_t){4},2);
+  memcpy(e+0x16d4,&(uint32_t){0x08000000},4);memset(e+0x54c,0,4);
+  memcpy(e+0x17cc,&(float){-0.5f},4);memcpy(body->bytes,published,sizeof(published));
+  const gh_actor_motion_invocation fall_certificate=actual->original_call;
+  gh_enemy202_hit_call next={0};
+  actual->original_call.candidate_offset+=4;memcpy(before,e,bytes);
+  CHECK(gh_enemy202_hit_0020a178(&next,enemy,&player->view,1,&pc)&&pc==0x20a178&&!next.phase&&
+   !memcmp(e,before,bytes)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  actual->original_call=fall_certificate;
+  const unsigned selector=e[0x17b8];CHECK(selector<=2);
+  if(selector)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  const int counter=selector==1?!(draw%6u):selector==2?!(draw&3u):0;
+  status=gh_enemy202_hit_0020a178(&next,enemy,&player->view,1,&pc);
+  fprintf(stderr,"ROOM363 repeated Give12 status%u pc%08X selector%u counter%d mt%u/%u state%08X HP%u\n",
+   status,pc,selector,counter,init->random.index,expected.index,word(e+0x2f4),death_half(e+0x54a));
+  CHECK(!status&&!pc&&next.phase==5&&next.reacted==!counter&&word(e+0x17ac)==50&&word(e+0x17b4)==12&&
+   word(e+0x2f4)==(counter?0x901:0x10701)&&death_half(e+0x54a)==(counter?50:38)&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
  }
  enemy->timers.room_weapon_stage=5;enemy->timers.room_weapon_handle=weapon_handle;weapon->resource=weapon_resource;weapon->initialization->model.external_owner=external_owner;
  enemy->entry.published=1;enemy->entry.resource=resource;enemy->motion.motion.b=motion;memcpy(e,base,bytes);

@@ -15482,8 +15482,9 @@ static int registered_default_zero_hp_fall(const gh_enemy202_move *s,const uint8
  * the pickup. Never infer an empty hand from the guest pointer alone. */
 static int registered_room363_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
+ const uint32_t power=word(p+0x17b4);
  if(!s->enemy||half(p+0x2f4)!=0x0701||p[0x2f6]>1||p[0x2f7]||p[0x17c3]||
-    !positive_hp(p)||word(p+0x17b4)!=24||word(p+0x17ac)!=half(p+0x54a)+24u||
+    !positive_hp(p)||(power!=24&&(!p[0x2f6]||power!=12))||word(p+0x17ac)!=half(p+0x54a)+power||
     s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
     word(p+0x564)!=0x200||!s->runtime.entry->b.work||s->runtime.entry->b.work->room!=0x102||
     !registered_default_reaction_owner(s,p)||invalid_registered_motion_witness(s)||
