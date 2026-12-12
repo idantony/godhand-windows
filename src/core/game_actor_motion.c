@@ -203,6 +203,26 @@ int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *motion)
  return !half(p+0x54a)||p[0x2f6]!=0||(rd(p+0x16d0)&0x1000u)!=0;
 }
 
+int gh_actor_motion_bound_em00_air_recovery(const gh_actor_motion *motion)
+{
+ if(!motion||!registered_unarmed_resource(&motion->b,0x200,0,0x5e0)||
+    !gh_enemy_entry_model_has_registered_resource(motion->b.model))return 0;
+ const uint8_t *p=motion->b.model->root.bytes;
+ if(half(p+0x2f4)!=0x0901||p[0x2f7]||p[0x2f6]<1||p[0x2f6]>3||
+    (int16_t)half(p+0x54a)<=0||rd(p+0x6f0)||rd(p+0x700)||rd(p+0x704))return 0;
+ /* The floor ray commits phase 2 before the final airborne sample.
+  * Phase 3 alone owns the landing row and its zero-frame blend. */
+ const size_t row=p[0x2f6]==3?0x5d8u:0x5d0u;
+ const gh_actor_motion_invocation *call=&motion->original_call;
+ return bound_resource_rows(motion,row,row)&&!motion->start_frame_bits&&
+    motion->blend_frames==(row==0x5d0?3u:0u)&&motion->flags==(p[0x17c3]?2u:0u)&&
+    call->complete&&call->release_previous&&call->model==motion->b.model&&
+    call->resource==motion->b.resource&&call->resource_bytes==motion->b.resource_bytes&&
+    call->work==motion->b.work&&call->motion_offset==motion->motion.offset&&
+    call->candidate_offset==motion->sequence_offset&&!call->start_frame_bits&&
+    call->blend_frames==motion->blend_frames&&call->flags==motion->flags;
+}
+
 int gh_actor_motion_registered_em00_wall_resource(const gh_actor_motion_bindings *b)
 {
  return registered_unarmed_resource(b,0x200,0,0x58c)&&live_charge_receiver(b);

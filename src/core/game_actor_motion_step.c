@@ -220,6 +220,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(gh_actor_motion_bound_short_grab_death(s)||gh_actor_motion_bound_paired_grab_death(s)||gh_actor_motion_bound_em0a_standing_death(s)||
     r102_seven_standing_death_sample(s)||registered_default_standing_death_sample(s))return admitted|8u;
  if(gh_actor_motion_registered_em0a_recoil(&s->b)||gh_actor_motion_bound_em00_recoil(s)||
+    (p[0x2f5]==9&&p[0x2f6]<=2&&gh_actor_motion_bound_em00_air_recovery(s))||
     ((p[0x2f6]==3||p[0x2f6]==5)&&gh_actor_motion_bound_em00_wall(s)))
   return admitted|8u;
  if(s->motion.bytes==s->b.resource&&s->sequence_valid&&

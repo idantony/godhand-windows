@@ -66,6 +66,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *,size_t
 /* Registered EM0A owner for the original 24FA18/2502A8 recoil rows. */
 int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *);
 int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *);
+int gh_actor_motion_bound_em00_air_recovery(const gh_actor_motion *motion);
 int gh_actor_motion_registered_em00_wall_resource(const gh_actor_motion_bindings *);
 int gh_actor_motion_bound_em00_wall(const gh_actor_motion *);
 int gh_actor_motion_bound_em00_death(const gh_actor_motion *);
