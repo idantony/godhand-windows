@@ -4199,13 +4199,13 @@ static int registered_default_grab_owner(const gh_enemy202_move *s,const uint8_t
             (s->substate67_stage>=5&&s->substate67_stage<=32))&&registered_default_grab_motion(s);
 }
 
-static int registered_unarmed_destination_owner(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_unarmed_destination_kind(const gh_enemy202_move *s,const uint8_t *p,uint32_t mode)
 {
     const gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_entry *entry=&enemy->entry;
     const gh_actor_motion *motion=&enemy->motion.motion;
     const uint32_t dependency=word(p+0x564);
-    return word(p+0x16c4)==1&&registered_motion(&s->runtime)&&
+    return word(p+0x16c4)==mode&&registered_motion(&s->runtime)&&
         entry==s->runtime.entry&&entry->object.view.bytes==p&&
         entry->request.object_kind==0x202&&!entry->request.dependency_flags&&
         entry->request.dependency_kind==dependency&&
@@ -4214,6 +4214,11 @@ static int registered_unarmed_destination_owner(const gh_enemy202_move *s,const 
         entry->resource.file_extent<=entry->resource.size&&
         motion->b.resource_bytes==entry->resource.file_extent&&!word(p+0x6ec)&&
         !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers);
+}
+
+static int registered_unarmed_destination_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return registered_unarmed_destination_kind(s,p,1);
 }
 
 static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,float distance)
@@ -7499,6 +7504,11 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
      * dependency table selects B0/B4 or 650/654, not the mode0 walk rows. */
     const int registered_destination=registered_unarmed_destination_owner(s,p)&&
         ((half(p+0x2f4)==0x1300&&p[0x2f6]<=1&&!p[0x2f7])||destination_resume);
+    /* Original436690 mode3 shares mode1's 218FC4 dependency row table.
+     * Its tail additionally performs the original near-player ray/choice. */
+    const int registered_pursuit=dependency==0x200&&
+        registered_unarmed_destination_kind(s,p,3)&&
+        ((half(p+0x2f4)==0x1300&&p[0x2f6]<=1&&!p[0x2f7])||destination_resume);
     const int explosive_escape=mode==7&&r101_arena_em0f(enemy)&&p[0x2f7]<=1;
     const int r105=mode==2&&r105_battle_enemy(work,p);
     const int area11=work->room==0x102&&mode==2&&
@@ -7510,7 +7520,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     /* AT02 uses its original approach and both west waves can walk to their camera destination. */
     const int at2=r100_at2_enemy(work,p);
     const int camera_walk=registered_destination||((at2||r100_at3_enemy(work,p))&&mode==0);
-    const int approach=r105||area11||gate||arena_boss||arena_reinforcement||(at2&&mode==2);
+    const int approach=registered_pursuit||r105||area11||gate||arena_boss||arena_reinforcement||(at2&&mode==2);
     const int r102=r102_route_runner(work,p)&&(mode==0||mode==10||mode==11||mode==12);
     if(r102&&(s->substate67_stage>=110||(s->substate67_stage==0&&(p[0x2f6]==10||p[0x2f6]==11))))
         return advance_r102_route_wait(s,p,1);
@@ -7563,7 +7573,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
             /* Modes 0, 2, 6 and 8 use the same dependency table. Mode 3
              * uses 10B0/10B4 for the EM14 and EM15 walking animation. */
             size_t row=dependency==0x200?0xc0:(em0a||(arena_reinforcement&&dependency==0x20a))?0x840:0x660;
-            if(registered_destination)row=destination_row;
+            if(registered_destination||registered_pursuit)row=destination_row;
             if(r200_home)row=dependency==0x20c?0x1ec4:r200_em1a_home?0x10c0:
                 dependency==0x202?0x660:0xc0;
             if(explosive_escape)row=0xd10;

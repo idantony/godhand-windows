@@ -7402,6 +7402,27 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             CHECK(!home&&frame.original_returned&&frame.pending_ai_pc==0x218c48&&
                   frame.substate67_motion.motion_offset==word(entry->entry.resource.bytes+0xc0));
             memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+            /* Real registered MD0, original mode3 B0/B4 row and complete
+             * Move through active camera/ground, root deltas and body tail. */
+            memcpy(actor+0x2f4,&(uint32_t){0x1300},4);
+            memcpy(actor+0x16c4,&(uint32_t){3},4);
+            memcpy(actor+0x16c0,&(uint32_t){0x497423fe},4);
+            float pursuit_target[3];memcpy(pursuit_target,entry->entry.object.view.alias_f0,12);
+            pursuit_target[2]+=10;
+            memcpy(actor+0x16a0,pursuit_target,12);memcpy(actor+0x16b0,pursuit_target,12);
+            memcpy(actor+0x104,&(uint32_t){0},4);memcpy(actor+0x618,&(float){100},4);
+            frame=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x218c48};
+            CHECK(!gh_enemy202_move_bind_opacity(&frame,&opacity));
+            CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation));
+            CHECK(!gh_enemy202_move_bind_room_state(&frame,room));
+            const gh_actor_motion_status pursuit=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
+            if(pursuit)fprintf(stderr,"registered MD0 pursuit status%u pc%X stage%u\n",pursuit,frame.frontier,frame.substate67_stage);
+            CHECK(!pursuit&&frame.original_returned&&frame.pending_ai_pc==0x218c48&&
+                  frame.substate67_motion.complete&&
+                  frame.substate67_motion.motion_offset==word(entry->entry.resource.bytes+0xb0)&&
+                  frame.substate67_motion.candidate_offset==word(entry->entry.resource.bytes+0xb4)&&
+                  !memcmp(actor+0x54a,before+0x54a,2));
+            memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
         }
         puts("PASS actual R100 stamps3–5 selector6B and canonical MT row");
     }

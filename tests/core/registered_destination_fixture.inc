@@ -36,11 +36,13 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   if(d==1||d==3)registered_em02_grab_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,&ik,baseline,&request,&original_resource);
   const unsigned row=d?0x650:0xb0;
   C(read_word(resource+row)&&read_word(resource+row+4));
-  for(unsigned trial=0;trial<15;++trial){
+  for(unsigned test=0;test<(d?16u:30u);++test){
+   const unsigned trial=d?test:test%15;
+   const int pursuit=test>=15;
    uint8_t *raw=model->root.bytes;memcpy(raw,baseline,sizeof(baseline));
    work.room=trial==1?0x101:0x100;enemy->entry.request=request;enemy->entry.resource=original_resource;
    enemy->entry.published=1;model->native_identity=model;init->enemy_actors[enemy->entry.slot]=&enemy->entry.object;
-   word_at(raw+0x2f4,0x1300);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,1);
+   word_at(raw+0x2f4,0x1300);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,pursuit?3:1);
    word_at(raw+0x570,7);word_at(raw+0x574,2);word_at(raw+0x6ec,0);
    landing_release_probe release={.actor=&model->root,.reject=1};
    const gh_actor_motion_bindings bindings={.model=model,.work=&work,.resource=resource,
@@ -57,9 +59,10 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
     case 9:raw[0x2f7]=1;break;
     case 10:raw[0x2f6]=2;break;
     case 11:enemy->entry.request.object_kind=0x203;break;
-    case 12:word_at(raw+0x16c4,3);break;
+    case 12:word_at(raw+0x16c4,5);break;
     case 13:enemy->entry.resource.kind=0x203;break;
     case 14:init->enemy_actors[enemy->entry.slot]=NULL;break;
+    case 15:word_at(raw+0x16c4,3);break;
    }
    gh_game_mt_seed_0030f2b0(&init->random,91);const gh_game_mt random=init->random;
    gh_enemy202_move move={.stage=8,.pending_ai_pc=0x218c48};
@@ -98,5 +101,5 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   gh_game_objects_destroy(objects);gh_game_objects_destroy(global);free(enemy);free(init);
   C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  }
- puts("PASS registered mode1 destination EM00/02/03 original B0/650 rows, two rooms, effect-release/constructor retry, no HP/MT changes and13 owner/unsupported-mode guards");
+ puts("PASS registered mode1 destination EM00/02/03 and mode3 EM00 original B0/650 rows, two rooms, effect-release/constructor retry, no HP/MT changes and13 owner/unsupported-mode guards");
 }
