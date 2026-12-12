@@ -28,6 +28,9 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
  size_t core_bytes;uint8_t *core=load(disc,"etc/core.dat",&core_bytes);
  gh_game_effects *effects=calloc(1,sizeof(*effects));uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
  CHECK(core&&effects&&esp&&emit&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,core_bytes,room_bundle));
+ /* Use one owner for both EST row verification and effect allocation. */
+ gh_game_effects *saved_effects=entry->b.effects;
+ entry->b.effects=effects;enemy->b.entry.effects=effects;
  gh_effect_create_bindings effect={.storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060},
   .work=entry->b.work,.random=&init->random,.atan_coeff=enemy->b.atan_coeff};
  effect.storage.actor_match=gh_effect_create_actor_match;effect.storage.context=effects;
@@ -178,6 +181,7 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
  }while(death_half(a+0x2f4)==0x0701&&frames<160);
  CHECK(repeated==(hp_before==27)&&frames>1&&frames<160&&word(a+0x2f4)==0x0d01&&init->enemies[0x53e]==6&&created==1&&sound.accepted&&
   word(room->active+0x1610)==defeats);
+ entry->b.effects=saved_effects;enemy->b.entry.effects=saved_bindings.entry.effects;
  gh_effect_create_forget_on_owner_destroy(effects);free(esp);free(emit);free(effects);free(core);
  *motion=original;*model=saved_model;memcpy(a,saved,bytes);enemy->b=saved_bindings;entry->resource=resource;
  for(unsigned i=0;i<model->parts_allocated;++i)memcpy(model->parts[i].bytes,parts+i*0x220u,0x220);
