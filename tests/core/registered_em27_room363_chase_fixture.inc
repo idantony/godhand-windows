@@ -52,6 +52,41 @@ static int check_registered_em27_room363_chase(gh_enemy_actor *enemy,gh_om_objec
     !retry.substate67_motion.active&&motion->original_call.motion_offset==issued.motion_offset&&
     !memcmp(&before,&init->random,sizeof(before)));
  }
+ /* 2147AC uses the completed turn, including the original release flag.
+  * At squared distance 25 the armed selector must not draw from MT. */
+ const uint32_t yaw=word(player->view.bytes+0x104);
+ for(unsigned side=0;side<2;side++){
+  memcpy(p,saved,bytes);*motion=saved_motion;enemy->timers=timers;
+  weapon->resource.source=source;enemy->entry.published=published;
+  memcpy(p+0x2f4,&(uint32_t){0x10800},4);memset(p+0x16d8,0,4);
+  memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000001},4);
+  memcpy(p+0x5a8,&(float){1},4);memcpy(p+0x618,&(float){25},4);
+  memset(p+0x104,0,4);memset(p+0x16c0,0,4);memset(p+0x1734,0,4);memset(p+0x17cc,0,4);
+  memset(p+0x1864,0,8);memset(p+0x16dc,0,4);
+  float target[3];memcpy(target,enemy->entry.object.view.alias_f0,12);target[2]+=5;
+  memcpy(player->view.alias_f0,target,12);memcpy(p+0x1690,target,12);memcpy(p+0x16a0,target,12);
+  memcpy(player->view.bytes+0x104,&(uint32_t){0x40490fdb},4);
+  const size_t row=side?0xe4:0xdc;const uint8_t *r=enemy->entry.resource.bytes;
+  gh_actor_motion_call turn={0};
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&turn,motion,&motion->b,
+    word(r+row),word(r+row+4),0,5,p[0x17c3]?2:0,1)&&!gh_actor_motion_call_step_002a8578(&turn));
+  const gh_actor_motion_invocation issued=motion->original_call;
+  for(unsigned trial=0;trial<3;trial++){
+   motion->original_call=issued;
+   if(trial==0)motion->original_call.release_previous=0;
+   if(trial==1)motion->original_call.candidate_offset++;
+   gh_enemy202_move move={0};
+   CHECK(!gh_enemy202_move_bind_opacity(&move,opacity)&&!gh_enemy202_move_bind_navigation(&move,navigation)&&
+     !gh_enemy202_move_bind_player_aux_698(&move,NULL)&&!gh_enemy202_move_bind_impact(&move,effects));
+   move.stage=10;move.pending_ai_pc=0x214298;move.substate67_stage=59;
+   const gh_game_mt before=init->random;
+   gh_actor_motion_status rc=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+   if(trial<2){CHECK(rc&&move.frontier==0x263560);}
+   else CHECK(!rc&&move.original_returned&&word(p+0x2f4)==0x10800);
+   CHECK(!memcmp(&before,&init->random,sizeof(before))&&!move.substate67_motion.active);
+  }
+ }
+ memcpy(player->view.bytes+0x104,&yaw,4);
  memcpy(p,saved,bytes);free(saved);*motion=saved_motion;enemy->timers=timers;weapon->resource.source=source;
  enemy->entry.published=published;init->random=random;memcpy(player->view.alias_f0,player_position,12);
  puts("PASS registered EM27/OM363 chase45C C1, two-frame continuity, six owner rejects, receipt repair and zero MT");return 0;
