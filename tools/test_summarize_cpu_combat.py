@@ -3,6 +3,8 @@ import json
 import hashlib
 from pathlib import Path
 import tempfile
+import math
+import struct
 import unittest
 
 spec = importlib.util.spec_from_file_location('combat', Path(__file__).with_name('summarize-cpu-combat.py'))
@@ -50,6 +52,39 @@ class SummaryTests(unittest.TestCase):
             log.write_text('\n'.join(lines[1:]) + '\n')
             seal(case)
             self.assertIsNone(combat.summarize(case)['last_complete_r102'])
+
+    def test_positions_require_same_tick_complete_finite_members_and_trace(self):
+        def bits(x):
+            return struct.unpack('<I', struct.pack('<f', x))[0]
+        with tempfile.TemporaryDirectory() as directory:
+            case = Path(directory)
+            lines = []
+            for tick in range(1, 7):
+                common = dict(tick=tick, room=258, room_epoch=3)
+                for handle, x, z in [(9, 3, 4), (8, 0, 1.25)]:
+                    point = [bits(x), bits(0), bits(z)]
+                    if tick == 3 and handle == 9:
+                        point[0] = bits(math.nan)
+                    lines.append('NATIVE_ENEMY_STATE ' + json.dumps(dict(common, handle=handle,
+                        stamp=255, hp=0 if handle == 8 else 1, position_bits=point)))
+                lines.append('NATIVE_ENEMY_ROSTER ' + json.dumps(dict(common, status=0,
+                    count=1 if tick == 2 else 2, player_yaw_bits=bits(math.pi / 2))))
+                lines.append('QA_NATIVE_STATE ' + json.dumps(dict(tick=tick,
+                    room=259 if tick == 4 else 258, phase=int(tick == 6), player=[21],
+                    frontier='00271810' if tick == 6 else '00000000', xyz=[0, 0, 0])))
+            log = case / 'stderr.log'
+            log.write_text('\n'.join(lines) + '\n')
+            seal(case)
+            self.assertNotIn('positions', combat.summarize(case))
+            result = combat.summarize(case, [6, 1, 2, 3, 4, 5, 5, 7], 1)
+            self.assertEqual(result['missing_ticks'], [2, 3, 4, 6, 7])
+            self.assertEqual([s['tick'] for s in result['positions']], [1, 5])
+            rows = result['positions'][0]['nearest']
+            self.assertEqual([(r['handle'], r['distance_xz']) for r in rows], [(8, 1.25)])
+            self.assertAlmostEqual(rows[0]['relative_yaw_rad'], -math.pi / 2, places=6)
+            log.write_text(log.read_text() + 'extra\n')
+            result = combat.summarize(case, [1])
+            self.assertEqual((result['positions'], result['missing_ticks']), ([], [1]))
 
     def test_epoch_reuse_gap_and_absence_are_observations(self):
         with tempfile.TemporaryDirectory() as directory:

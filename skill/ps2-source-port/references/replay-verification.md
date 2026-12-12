@@ -367,6 +367,28 @@ comparison fields identical. Check the elapsed time and tick count in
 `verification.json` and the actual release in the trace. On the 4794-tick
 Continue recording the paced replay took 160.1 seconds and matched all 34 waits.
 
+When planning a branch from a crowded fight, check the player's heading
+and nearby actors on both sides of the first input edge. In God Hand, run
+`tools/summarize-cpu-combat.py CASE --at-tick T1 --at-tick T2 --nearest 3 --output NEW_JSON`
+with integer ticks inside the enemy observation window. Check `missing_ticks`
+before using the results. The XZ distance includes zero-HP actors, the
+relative yaw uses radians from the player's forward axis and a coincident
+point has no bearing. Follow the same room epoch and actor handle across
+samples. A move may buffer a face button while ignoring a shoulder button.
+Confirm the actual state transition and yaw before planning a long walk.
+Verify the room's defeat counter after retirement and test the original
+area trigger separately. A lost HP value or missing roster entry alone
+does not establish the scripted outcome.
+
+For a replay speed change, keep the exact same observer windows. Run
+`tools/compare-cpu-replay-timing.py BEFORE/stderr.log AFTER/stderr.log`
+on complete CPU runs. Check the ordered observation digest and the two
+build receipts. Separate host updates, snapshot time and residual time.
+Movie waits and post-snapshot logging are already in the residual. Recheck
+an apparent improvement with interleaved trials at a comparable system load.
+Use the unbuffered recording option when investigating a crash that could
+leave the final log block unwritten.
+
 When only late device callbacks require real time, first compare a candidate
 fast prefix and paced tail with a fully paced run of the same executable,
 recording and starting save. Compare all inputs and state fields through the

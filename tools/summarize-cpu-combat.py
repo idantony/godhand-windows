@@ -3,6 +3,8 @@ import argparse
 import importlib.util
 import json
 import hashlib
+import math
+import struct
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location('frontier', Path(__file__).with_name('summarize-cpu-frontier.py'))
@@ -42,7 +44,49 @@ def tick_records(path, scan):
     scan['sha256'] = digest.hexdigest()
 
 
-def summarize(case):
+def _scalar(bits):
+    if type(bits) is not int or not 0 <= bits < 2**32:
+        raise ValueError('bad binary32')
+    value, = struct.unpack('<f', struct.pack('<I', bits))
+    if not math.isfinite(value):
+        raise ValueError('nonfinite coordinate')
+    return value
+
+
+def _point(bits):
+    if not isinstance(bits, list) or len(bits) != 3:
+        raise ValueError('expected XYZ')
+    return [_scalar(x) for x in bits]
+
+
+def positions(state, roster, enemies, limit):
+    """Same-tick XZ distances. No assumptions about line of sight or targetability."""
+    if state.get('phase') != 0 or state.get('frontier') != '00000000':
+        return None
+    try:
+        player = _point(state['xyz'])
+        yaw = _scalar(roster['player_yaw_bits'])
+        nearby = []
+        for e in enemies:
+            point = _point(e['position_bits'])
+            dx, dz = point[0] - player[0], point[2] - player[2]
+            radius = math.hypot(dx, dz)
+            angle = math.remainder(math.atan2(dx, dz) - yaw, math.tau) if radius else None
+            nearby.append(dict(handle=e['handle'], stamp=e['stamp'], dependency=e.get('dependency'),
+                               hp=e.get('hp'), state=e.get('state'), xyz=point,
+                               distance_xz=radius, relative_yaw_rad=angle))
+        nearby.sort(key=lambda row: (row['distance_xz'], row['handle']))
+        return dict(tick=state['tick'], room=state['room'], epoch=roster['room_epoch'],
+                    player=state.get('player'), xyz=player, yaw_rad=yaw, nearest=nearby[:limit])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def summarize(case, at_ticks=(), nearest=3):
+    requested = set(at_ticks)
+    if any(type(t) is not int or t < 1 for t in requested) or type(nearest) is not int or nearest < 1:
+        raise ValueError('expected positive ticks and neighbor limit')
+    samples = {}
     case = Path(case).resolve()
     path = case / 'stderr.log'
     scan = {'malformed_records': 0, 'out_of_order_records': 0}
@@ -94,6 +138,10 @@ def summarize(case):
                         and all(r.get('room') == room and r.get('epoch') == epoch for r in rooms)
                         and all(s.get('room') == room for s in states))
             if complete:
+                if tick in requested and states and (not rooms or rooms[0].get('completed') is True):
+                    sample = positions(states[0], roster, enemies, nearest)
+                    if sample is not None:
+                        samples[tick] = sample
                 # Pair the observed outcome on one completed scheduler tick.
                 # A rejected Take can temporarily publish a lower HP on the
                 # following partial tick, before the counter restores HP.
@@ -145,6 +193,7 @@ def summarize(case):
                  else 'verified' if all(v is True for v in checks.values()) else 'unverified')
     if integrity != 'verified':
         last_complete_r102 = None
+        samples.clear()
         for group in epochs.values():
             group['events'] = [e for e in group['events'] if e['observation'] not in ('appearance_observed', 'absence_observed')]
     argv = (launch or {}).get('argv', [])
@@ -155,7 +204,11 @@ def summarize(case):
         frontier_hit = bool(int(value, 16)) if isinstance(value, str) else bool(value) if type(value) is int else None
     except ValueError:
         frontier_hit = None
-    return {'schema_version': 2, 'case': str(case), 'stderr_sha256': scan['sha256'],
+    extra = {}
+    if requested:
+        extra['positions'] = [samples[t] for t in sorted(samples)]
+        extra['missing_ticks'] = sorted(requested - samples.keys())
+    return {'schema_version': 2, 'case': str(case), 'stderr_sha256': scan['sha256'], **extra,
             'last_complete_r102': last_complete_r102,
             'integrity': dict(status=integrity, **checks), 'scan': scan, 'invalid_roster_ticks': invalid_rosters,
             'malformed_records': scan['malformed_records'], 'comparison': {'file': comparison_fact, 'value': comparison},
@@ -170,8 +223,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('case', type=Path)
     parser.add_argument('--output', type=Path, required=True, help='Fresh JSON path')
+    parser.add_argument('--at-tick', type=int, action='append', default=[],
+                        help='Include verified same-tick positions and heading. Repeat to trace movement.')
+    parser.add_argument('--nearest', type=int, default=3,
+                        help='Actors per sample, ordered by planar distance, including zero-HP actors.')
     args = parser.parse_args()
-    result = summarize(args.case)
+    if args.nearest < 1 or any(t < 1 for t in args.at_tick):
+        parser.error('tick and nearest count must be positive')
+    result = summarize(args.case, args.at_tick, args.nearest)
     with args.output.open('x', encoding='utf-8') as stream:
         json.dump(result, stream, indent=2, allow_nan=False)
         stream.write('\n')
@@ -180,6 +239,9 @@ def main():
     if result['last_complete_r102']:
         snapshot = result['last_complete_r102']
         brief['last_complete_r102'] = dict(snapshot, enemies=[e for e in snapshot['enemies'] if e['stamp'] in (2, 16)])
+    if args.at_tick:
+        brief['positions'] = result['positions']
+        brief['missing_ticks'] = result['missing_ticks']
     print(json.dumps(brief))
 
 
