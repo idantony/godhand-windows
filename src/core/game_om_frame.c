@@ -23,6 +23,7 @@
 #include "game_om382.h"
 #include "game_event_player_reset.h"
 #include "game_actor_external_parent.h"
+#include "registered_exchanged_pickup.h"
 #include "frame_state.h"
 #include "game_om_reaction.h"
 #include "game_ray_query.h"
@@ -139,6 +140,18 @@ gh_object_step_status gh_om_frame_contacts_001bd430(gh_om_frame_state*s,uint32_t
  }
  if(selected){sh(p+0x630,(uint16_t)(half(p+0x630)+1));put(p+0x634,0);s->contact634=selected;}
  if(gh_scene_dynamic_contacts_clear_001bd430(c->geometry_state.owner,box))return fail(s,0x1bd4e8,f,GH_OBJSTEP_CALLEE);return GH_OBJSTEP_OK;
+}
+/* A live exchanged enemy may retain this original borrowed weapon after
+ * leaving the pickup animation. Verify the SAME current C1, not a state tag. */
+static int exchanged_weapon_follow_parent(const gh_actor_model *model)
+{
+ if(!model)return 0;
+ const gh_actor_motion *m=model->motion_owner;
+ if(!gh_registered_exchanged_pickup_owner(model->enemy_entry,m)||!m->bound||!m->complete||!m->sequence_valid)return 0;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ return c->complete&&c->model==model&&c->work==model->work&&c->resource==m->b.resource&&
+  c->resource_bytes==m->b.resource_bytes&&c->motion_offset==m->motion.offset&&c->candidate_offset==m->sequence_offset&&
+  c->start_frame_bits==m->start_frame_bits&&c->blend_frames==m->blend_frames&&c->flags==m->flags;
 }
 static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,const gh_object_move_request*q,const gh_boot_work*w,uint32_t*pc){
  if(!s||!f||!f->bound||!q||!w||f->bindings.work!=w)return GH_OBJSTEP_ARGUMENT;
@@ -3241,7 +3254,9 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
        parent_actor->bytes!=s->environment.current_player->bytes)
      return fail(s,0x1cf3a8,f,GH_OBJSTEP_UNSUPPORTED);
    }else if(!s->object->runtime_created||s->object->runtime_kind!=0x363||w->room!=0x102||
-      parent_actor->size<0x568||word(parent_actor->bytes+0x564)!=0x200)
+      parent_actor->size<0x568||
+      (word(parent_actor->bytes+0x564)!=0x200&&
+       !exchanged_weapon_follow_parent(c->model.external_parent)))
     return fail(s,0x1cf3a8,f,GH_OBJSTEP_UNSUPPORTED);
    const gh_event_weapon_attachment attachment={&s->object->view,&c->model,
     parent_actor,c->model.external_parent,(int32_t)word(p+0x604)};

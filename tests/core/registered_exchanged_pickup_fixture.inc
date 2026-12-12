@@ -69,6 +69,49 @@ static void exchanged_pickup_attach(gh_disc *disc,gh_enemy_actor *enemy,const ui
    !memcmp(xyz,weapon->view.bytes+0x610,12)&&!memcmp(&random,&e->b.init->random,sizeof(random)));
  C(!gh_enemy_timers_pickup_room_weapon_0026ab20(&enemy->timers,e,&factory,weapon->handle,&actors,&scroll)&&
    e->initialize.model.model.external_borrowers==1&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ /* Actual pickup has completed: exercise the original shared Move tail,
+  * preserving both registered objects and the same live parent C1. */
+ const gh_object_move_request follow_request={.handle=weapon->handle,.original_entry=0x1c9860,.actor=weapon->view};
+ const gh_actor_motion follow_motion=enemy->motion.motion;
+ const gh_enemy_request follow_owner=e->request;const uint32_t follow_mode=read_word(raw+0x16c4);
+ uint8_t before_follow[12];memcpy(before_follow,weapon->view.alias_f0,12);
+ for(unsigned bad=0;bad<13;bad++){
+  enemy->motion.motion=follow_motion;e->resource=resource;e->request=follow_owner;e->published=1;
+  word_at(raw+0x16c4,follow_mode);word_at(raw+0x564,identity);
+  if(bad==0)e->resource.source.generation++;
+  if(bad==1)e->published=0;
+  if(bad==2)enemy->motion.motion.b.resource_bytes--;
+  if(bad==3)enemy->motion.motion.bound=0;
+  if(bad==4)enemy->motion.motion.complete=0;
+  if(bad==5)enemy->motion.motion.sequence_valid=0;
+  if(bad==6)enemy->motion.motion.original_call.complete=0;
+  if(bad==7)word_at(raw+0x16c4,7);
+  if(bad==8)word_at(raw+0x564,0x228);
+  if(bad==9)enemy->motion.motion.original_call.resource=NULL;
+  if(bad==10)enemy->motion.motion.original_call.candidate_offset+=4;
+  if(bad==11)enemy->motion.motion.original_call.start_frame_bits=0x3f800000;
+  if(bad==12)enemy->motion.motion.original_call.model=NULL;
+  gh_om_frame_state follow={.phase=6};
+  C(gh_om_frame_move(&follow,&factory,&follow_request,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&pc==0x1cf3a8&&
+    follow.phase==6&&!memcmp(before_follow,weapon->view.alias_f0,12)&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ }
+ enemy->motion.motion=follow_motion;e->resource=resource;e->request=follow_owner;e->published=1;
+ word_at(raw+0x16c4,follow_mode);word_at(raw+0x564,identity);
+ gh_actor_part *hand=&e->initialize.model.model.parts[16];uint8_t hand_matrix[64];memcpy(hand_matrix,hand->bytes+0x80,64);
+ memset(hand->bytes+0x80,0,64);for(unsigned i=0;i<4;i++)memcpy(hand->bytes+0x80+i*20,&(float){1},4);
+ const float hand_position[]={10,20,30};memcpy(hand->bytes+0xb0,hand_position,12);
+ gh_om_frame_state follow={.phase=6};
+ C(!gh_om_frame_move(&follow,&factory,&follow_request,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&!pc&&follow.complete&&
+   !memcmp(weapon->view.bytes+0x490,weapon->view.alias_f0,12)&&
+   state->common.model.external_owner==weapon&&state->common.model.external_parent==&e->initialize.model.model&&
+   e->initialize.model.model.external_borrowers==1&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ float followed[3];memcpy(followed,weapon->view.alias_f0,12);
+ C(fabsf(followed[0]-10.3f)<.00001f&&fabsf(followed[1]-19.93f)<.00001f&&fabsf(followed[2]-30.6f)<.00001f);
+ uint8_t completed_position[12];memcpy(completed_position,weapon->view.alias_f0,12);
+ C(!gh_om_frame_move(&follow,&factory,&follow_request,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+   !memcmp(completed_position,weapon->view.alias_f0,12)&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ memcpy(hand->bytes+0x80,hand_matrix,64);
+ puts("PASS exchanged227 immediately-after-real-pickup original1CF3A8 Move tail and149EB8: real borrowed parent/position, completed retry, thirteen live-binding rejects, zeroMT");
  C(!gh_enemy_timers_release_room_weapon(&enemy->timers)&&!e->initialize.model.model.external_borrowers&&
    !state->common.model.external_owner&&!gh_om_factory_release(&factory));
  C(!gh_collision_scroll_mutation_release(&scroll)&&!gh_scene_dynamic_release(&dynamic));
