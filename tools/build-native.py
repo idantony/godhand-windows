@@ -130,6 +130,10 @@ def missing_full_suite_references(project):
 # enemy-resources can opt into hardware; scratch/movie/other platform/QA/audio and all
 # unknown tests remain serial. Serial tests are barriers, not merely one worker.
 PARALLEL_EXTRA_TESTS = frozenset({
+    # Leaf/pixel differential fixtures; see docs/native-parallel-extra-tests.md.
+    ('game-scene-at-point', 'tests/core/test_game_scene_at_point.c', 'none'),
+    ('game-heat-gain', 'tests/core/test_game_heat_gain.c', 'none'),
+    ('game-stage-shadow', 'tests/core/test_game_stage_shadow.c', 'iso'),
     ('game-player-factory', 'tests/core/test_game_player_factory.c', 'iso'),
     ('game-player-postfactory', 'tests/core/test_game_player_postfactory.c', 'iso'),
     ('game-player-init', 'tests/core/test_game_player_init.c', 'iso'),
