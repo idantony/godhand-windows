@@ -190,6 +190,26 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
    CHECK(!gh_om338_break_owner(&unrelated_pool,&object->view));
    gh_actor_model copied_model=state->common.model;
    CHECK(!gh_om_fragment_break_factory(&copied_model));
+   if(cfg->kind==0x31b){
+    /* Same real OMS owner, independently corrupted identities. None may
+     * borrow its positional effect or attached breaking voice. */
+    gh_object_view saved_resource=object->resource;
+    object->resource.kind^=1;CHECK(!gh_om_fragment_break_factory(&state->common.model));
+    object->resource=saved_resource;object->resource.bytes=NULL;
+    CHECK(!gh_om_fragment_break_factory(&state->common.model));object->resource=saved_resource;
+    object->resource.file_extent_known=0;CHECK(!gh_om_fragment_break_factory(&state->common.model));
+    object->resource=saved_resource;
+    const uint8_t *source=object->source.bytes;object->source.bytes=NULL;
+    CHECK(!gh_om_fragment_break_factory(&state->common.model));object->source.bytes=source;
+    object->runtime_created=1;CHECK(!gh_om_fragment_break_factory(&state->common.model));object->runtime_created=0;
+    object->registered=0;CHECK(!gh_om_fragment_break_factory(&state->common.model));object->registered=1;
+    uint32_t saved_handle=object->handle;object->handle++;
+    CHECK(!gh_om_fragment_break_factory(&state->common.model));object->handle=saved_handle;
+    uint32_t saved_vtable=word(actor+0x214);put_word(actor+0x214,saved_vtable+4);
+    CHECK(!gh_om_fragment_break_factory(&state->common.model));put_word(actor+0x214,saved_vtable);
+    put_word(actor+0x2f4,3);CHECK(!gh_om_fragment_break_factory(&state->common.model));put_word(actor+0x2f4,2);
+    CHECK(gh_om_fragment_break_factory(&state->common.model)==&factory);
+   }
    CHECK(!gh_om_frame_bind_runtime(&frame,&runtime));
    CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_CALLEE);
    CHECK(frontier==0x306838&&probe.effects==1&&!probe.sounds);

@@ -630,7 +630,7 @@ static gh_object_step_status fragment_break_001c2da0(gh_om_frame_state *s,const 
  gh_om_object *object=s->object;
  gh_om_init_state *owner=common(s);
  uint8_t *actor=object->view.bytes;
- const int ceramic=object->source.type==0x338||object->source.type==0x303||object->source.type==0x336;
+ const int ceramic=object->source.type==0x338||object->source.type==0x303||object->source.type==0x336||object->source.type==0x31b;
  uint32_t entry=0;
  if(policy!=GH_STATIC_BINARY32_REFERENCE||!s->runtime_bound||!owner||!object->view.alias_f0)
   return fail(s,0x1c2da0,f,GH_OBJSTEP_UNSUPPORTED);
@@ -3128,7 +3128,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
        box_break(s,w,policy,f):remove_object(s,f);
    if(status)return status;
    s->phase=4;
-  } else if((s->object->source.type==0x303||s->object->source.type==0x305||s->object->source.type==0x338||s->object->source.type==0x336)&&
+  } else if((s->object->source.type==0x303||s->object->source.type==0x305||s->object->source.type==0x338||s->object->source.type==0x336||s->object->source.type==0x31b)&&
        (p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)){
    gh_object_step_status status=(p[0x2f4]==2||s->special_phase==8)?fragment_break_001c2da0(s,w,policy,f):remove_object(s,f);
    if(status)return status;
@@ -3359,7 +3359,7 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
   const size_t bytes=profile?profile->bytes:kind==0x303?0x9e0:kind==0x304?0x850:kind==0x309?0x9c0:GH_OM338_BYTES;
   const uint32_t vtable=profile?profile->vtable:kind==0x303?0x423230:kind==0x304?0x423338:kind==0x309?0x4237e8:0x426180;
   const int retiring=kind==0x309||kind==0x304;
-  if((kind!=0x303&&kind!=0x338&&kind!=0x336&&kind!=0x309&&kind!=0x304)||!object->source.bytes||object->runtime_created||
+  if((kind!=0x303&&kind!=0x338&&kind!=0x336&&kind!=0x31b&&kind!=0x309&&kind!=0x304)||!object->source.bytes||object->runtime_created||
      !object->registered||object->stage!=7||object->handle!=binding->handle||
      object->view.size!=bytes||object->view.original_vtable214!=vtable||
      !object->view.bytes||word(object->view.bytes+0x214)!=vtable||
@@ -3375,6 +3375,9 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
      (canonical->root.bytes[0x2f4]!=2&&!(retiring&&canonical->root.bytes[0x2f4]==3))||
      (actor!=&object->view&&actor!=&canonical->root)||
      (expected_model&&canonical!=expected_model))continue;
+  /* 1936A8 -> 1C29D0, VT+B0/C0 match303/336; retain the real
+   * placed factory/model/resource witness, never a class-tag lookalike. */
+  if(kind==0x31b&&gh_om_registered_model_owner(canonical,NULL)!=object)continue;
   return binding;
  }
  return NULL;

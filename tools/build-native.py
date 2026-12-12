@@ -690,6 +690,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("r102-om338", "tests/core/test_r102_om338.c", "both"),
         ("r101-om303-break", "tests/core/test_r101_om303_break.c", "both"),
         ("r102-om336-break", "tests/core/test_r102_om336_break.c", "both"),
+        ("r102-om31b-break", "tests/core/test_r102_om31b_break.c", "both"),
         ("r101-om309-break", "tests/core/test_r101_om309_break.c", "both"),
         ("r102-om311", "tests/core/test_r102_om311.c", "both"),
         ("r102-room-prefix", "tests/core/test_r102_room.c", "both"),
