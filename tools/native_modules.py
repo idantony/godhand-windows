@@ -4,7 +4,7 @@ Each builder copies this list before selecting or appending target-specific modu
 Native test registration stays in build-native.py and is not a Windows input.
 """
 
-NATIVE_MODULES = [("rng", "src/core/rng.c"), ("boot", "src/core/boot.c"),
+NATIVE_MODULES = [("qa_cpu_actor_timing", "src/core/qa_cpu_actor_timing.c"), ("rng", "src/core/rng.c"), ("boot", "src/core/boot.c"),
                ("disc", "src/platform/disc.c"), ("peripheral_input", "src/platform/peripheral_input.c"), ("disc_partition", "src/platform/disc_partition.c"), ("r207", "src/rooms/r207.c"),
                ("memory", "src/platform/memory.c"), ("arena_default", "src/platform/arena_default.c"), ("tasks", "src/core/tasks.c"),
                ("task_threads", "src/platform/task_threads.c"), ("tim2", "src/assets/tim2.c"),

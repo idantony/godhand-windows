@@ -14,7 +14,13 @@ static float add(float a,float b){volatile float n=a+b;return n;}
 static gh_actor_model_status fail(gh_actor_model*s,uint32_t f,unsigned d,gh_actor_model_status e){s->frontier=f;s->detail=d;return e;}
 
 
-gh_actor_model_status gh_actor_model_update_hierarchy_00149eb8(gh_actor_model*s,gh_static_transform_policy policy){
+#ifdef GH_NATIVE_STARTUP_QA
+#include "qa_cpu_actor_timing.h"
+#define GH_QA_TIMED_FUNCTION gh_actor_model_update_hierarchy_00149eb8_timed_body
+#else
+#define GH_QA_TIMED_FUNCTION gh_actor_model_update_hierarchy_00149eb8
+#endif
+gh_actor_model_status GH_QA_TIMED_FUNCTION(gh_actor_model*s,gh_static_transform_policy policy){
  if(!s||!s->bound||!s->parts_ready)return GH_ACTOR_MODEL_ARGUMENT;s->frontier=0;s->detail=0;uint8_t*r=s->root.bytes;
  const uint8_t *external_parents[255]={0};
  if(s->external_owner){
@@ -36,3 +42,13 @@ gh_actor_model_status gh_actor_model_update_hierarchy_00149eb8(gh_actor_model*s,
  for(unsigned i=0;i<s->part_count;i++){gh_actor_part*part=s->parts+i;uint8_t*p=part->bytes;uint32_t flags=word(p+0x154);memcpy(p+0x100,adjusted[i],16);if(!(flags&8)||(value(r+0x27c)>0&&!(flags&0x100000)&&!(rootflags&0x20)))memcpy(p,locals[i],64);if(!(flags&16)){const uint8_t*parent=external_parents[i]?external_parents[i]:part->parent_is_model?r:s->parts[part->parent].bytes;if(gh_actor_part_world_001501d0(part,parent,rootflags,policy,&frontier)){fesetenv(&saved);return fail(s,frontier?frontier:0x1501d0,i,GH_ACTOR_MODEL_UNSUPPORTED);}}}
  if(fesetenv(&saved))return fail(s,0x149eb8,0,GH_ACTOR_MODEL_UNSUPPORTED);return GH_ACTOR_MODEL_OK;
 }
+
+#ifdef GH_NATIVE_STARTUP_QA
+#undef GH_QA_TIMED_FUNCTION
+gh_actor_model_status gh_actor_model_update_hierarchy_00149eb8(gh_actor_model*s,gh_static_transform_policy policy)
+{
+ const unsigned token=gh_qa_actor_timing_begin(1);
+ const gh_actor_model_status result=gh_actor_model_update_hierarchy_00149eb8_timed_body(s,policy);
+ gh_qa_actor_timing_end(token,result!=0);return result;
+}
+#endif

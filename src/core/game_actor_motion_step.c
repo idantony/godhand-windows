@@ -331,7 +331,13 @@ static gh_actor_motion_status track_value(gh_actor_motion*s,unsigned index,float
  if(cached&&(t.method==1||t.method==3||t.method==5)&&t.keys<=1){*out=0;return GH_ACTOR_MOTION_OK;}
  gh_motion_cache cache;gh_motion_status e=gh_motion_sample_reference(&s->motion,index,time,out,&cache,f);if(e)return fail(f,*f?*f:0x159ad0);if(cached)s->caches[index]=cache;return GH_ACTOR_MOTION_OK;
 }
-gh_actor_motion_status gh_actor_motion_sample_00158328(gh_actor_motion*s,gh_static_transform_policy policy,uint32_t*f){
+#ifdef GH_NATIVE_STARTUP_QA
+#include "qa_cpu_actor_timing.h"
+#define GH_QA_TIMED_FUNCTION gh_actor_motion_sample_00158328_timed_body
+#else
+#define GH_QA_TIMED_FUNCTION gh_actor_motion_sample_00158328
+#endif
+gh_actor_motion_status GH_QA_TIMED_FUNCTION(gh_actor_motion*s,gh_static_transform_policy policy,uint32_t*f){
  if(!s||!s->bound||!s->complete||!s->b.model||!f)return GH_ACTOR_MOTION_ARGUMENT;*f=0;gh_actor_model*m=s->b.model;uint8_t*p=m->root.bytes;
  if(policy!=GH_STATIC_BINARY32_REFERENCE||(half(p+0x434)&~motion_flags_allowed(s)))return fail(f,0x158328);if(m->part_count>255)return GH_ACTOR_MOTION_BOUNDS;
  float time=rf(p+0x430),blend=rf(p+0x27c);if(!isfinite(time)||!isfinite(blend)||time<0||time>s->motion.frames-1)return fail(f,0x158328);
@@ -398,3 +404,13 @@ gh_actor_motion_status gh_actor_motion_step_00157c18(gh_actor_motion*s,float rat
  if(s->step_stage==3){float dt=s->step_dt,next=add(rf(p+0x430),dt);if(dt==1){float adjusted=add(next,.0001f);if(adjusted>2147483520.0f){result=fail(f,0x157c18);goto finish;}next=(float)(int32_t)adjusted;}if(!isfinite(next)){result=fail(f,0x157c18);goto finish;}float last=(float)(s->motion.frames-1);if(next>last){if(s->motion.flags&1){float excess=sub(next,last);if(excess<0)excess=0;if(excess>last)excess=last;next=excess;memset(p+0x320,0,12);memset(p+0x350,0,12);}else next=last;if(p[0x436]!=255)p[0x436]++;*ended=1;}wf(p+0x430,next);s->step_stage=0;}
 finish:if(fesetenv(&env))return fail(f,0x157c18);return result;
 }
+
+#ifdef GH_NATIVE_STARTUP_QA
+#undef GH_QA_TIMED_FUNCTION
+gh_actor_motion_status gh_actor_motion_sample_00158328(gh_actor_motion*s,gh_static_transform_policy policy,uint32_t*f)
+{
+ const unsigned token=gh_qa_actor_timing_begin(0);
+ const gh_actor_motion_status result=gh_actor_motion_sample_00158328_timed_body(s,policy,f);
+ gh_qa_actor_timing_end(token,result!=0);return result;
+}
+#endif

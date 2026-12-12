@@ -612,6 +612,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-actor-model", "tests/core/test_game_actor_model.c", "iso"),
         ("game-actor-packets", "tests/core/test_game_actor_packets.c", "iso"),
         ("game-actor-model-nodes", "tests/core/test_game_actor_model_nodes.c", "iso"),
+        ("qa-cpu-actor-timing", "tests/core/test_qa_cpu_actor_timing.c", "none"),
         ("game-actor-matrix", "tests/core/test_game_actor_matrix.c", "none"),
         ("motion", "tests/assets/test_motion.c", "iso"),
         ("game-actor-motion", "tests/core/test_game_actor_motion.c", "iso"),

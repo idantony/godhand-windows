@@ -10,7 +10,13 @@
 static uint32_t rd(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 static float rf(const uint8_t*p){float x;memcpy(&x,p,4);return x;}
 static gh_actor_model_status fail(gh_actor_model*m,uint32_t pc,unsigned detail,gh_actor_model_status e){m->frontier=pc;m->detail=detail;return e;}
-gh_actor_model_status gh_actor_finish_model_resume_0014a038(gh_actor_finish_model_call*c,gh_actor_model*m,gh_static_transform_policy policy){
+#ifdef GH_NATIVE_STARTUP_QA
+#include "qa_cpu_actor_timing.h"
+#define GH_QA_TIMED_FUNCTION gh_actor_finish_model_resume_0014a038_timed_body
+#else
+#define GH_QA_TIMED_FUNCTION gh_actor_finish_model_resume_0014a038
+#endif
+gh_actor_model_status GH_QA_TIMED_FUNCTION(gh_actor_finish_model_call*c,gh_actor_model*m,gh_static_transform_policy policy){
  if(!c||!m||!m->root.bytes||m->root.size<0x2b5)return GH_ACTOR_MODEL_ARGUMENT;m->frontier=0;m->detail=0;uint8_t*r=m->root.bytes;
  if(c->model&&(c->model!=m||c->root_bytes!=r||c->part_count!=m->part_count))return fail(m,0x14a038,0,GH_ACTOR_MODEL_ARGUMENT);
  if(c->stage>5)return fail(m,0x14a038,0,GH_ACTOR_MODEL_ARGUMENT);
@@ -59,3 +65,13 @@ finish:if(fesetenv(&env))return fail(m,0x14a038,0,GH_ACTOR_MODEL_UNSUPPORTED);re
 gh_actor_model_status gh_actor_finish_model_0014a038(gh_actor_model*m,gh_static_transform_policy policy){
  gh_actor_finish_model_call call={0};return gh_actor_finish_model_resume_0014a038(&call,m,policy);
 }
+
+#ifdef GH_NATIVE_STARTUP_QA
+#undef GH_QA_TIMED_FUNCTION
+gh_actor_model_status gh_actor_finish_model_resume_0014a038(gh_actor_finish_model_call*c,gh_actor_model*m,gh_static_transform_policy policy)
+{
+ const unsigned token=gh_qa_actor_timing_begin(2);
+ const gh_actor_model_status result=gh_actor_finish_model_resume_0014a038_timed_body(c,m,policy);
+ gh_qa_actor_timing_end(token,result!=0);return result;
+}
+#endif

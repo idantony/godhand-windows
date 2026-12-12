@@ -371,7 +371,13 @@ static gh_actor_model_status draw(gh_actor_draw_call *call,uint32_t *frontier) {
  }
  call->complete=1;return GH_ACTOR_MODEL_OK;
 }
-gh_actor_model_status gh_actor_model_draw_0014ac90(gh_actor_draw_call *call,gh_actor_model *model,uint16_t depth,uint8_t far_mode,const gh_actor_draw_bindings *bindings,uint32_t *frontier) {
+#ifdef GH_NATIVE_STARTUP_QA
+#include "qa_cpu_actor_timing.h"
+#define GH_QA_TIMED_FUNCTION gh_actor_model_draw_0014ac90_timed_body
+#else
+#define GH_QA_TIMED_FUNCTION gh_actor_model_draw_0014ac90
+#endif
+gh_actor_model_status GH_QA_TIMED_FUNCTION(gh_actor_draw_call *call,gh_actor_model *model,uint16_t depth,uint8_t far_mode,const gh_actor_draw_bindings *bindings,uint32_t *frontier) {
  uint32_t local=0;if(!frontier)frontier=&local;*frontier=0;
  if(!call||!model||!model->ready||model->native_identity!=model||!bindings||!bindings->camera||!bindings->camera->constructed||bindings->policy!=GH_STATIC_BINARY32_REFERENCE||far_mode>1)return GH_ACTOR_MODEL_ARGUMENT;
  if(call->active) {
@@ -381,3 +387,13 @@ gh_actor_model_status gh_actor_model_draw_0014ac90(gh_actor_draw_call *call,gh_a
  fenv_t env;if(feholdexcept(&env))return GH_ACTOR_MODEL_UNSUPPORTED;if(fesetround(FE_TONEAREST)){fesetenv(&env);return GH_ACTOR_MODEL_UNSUPPORTED;}
  gh_actor_model_status e=draw(call,frontier);if(fesetenv(&env))return GH_ACTOR_MODEL_UNSUPPORTED;return e;
 }
+
+#ifdef GH_NATIVE_STARTUP_QA
+#undef GH_QA_TIMED_FUNCTION
+gh_actor_model_status gh_actor_model_draw_0014ac90(gh_actor_draw_call *call,gh_actor_model *model,uint16_t depth,uint8_t far_mode,const gh_actor_draw_bindings *bindings,uint32_t *frontier)
+{
+ const unsigned token=gh_qa_actor_timing_begin(5);
+ const gh_actor_model_status result=gh_actor_model_draw_0014ac90_timed_body(call,model,depth,far_mode,bindings,frontier);
+ gh_qa_actor_timing_end(token,result!=0);return result;
+}
+#endif

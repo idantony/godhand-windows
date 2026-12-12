@@ -1,3 +1,4 @@
+#include "../core/qa_cpu_actor_timing.h"
 #include "arena_default.h"
 #include "../assets/elf_file_span.h"
 #include "soft_reset_lifecycle.h"
@@ -279,6 +280,7 @@ struct gh_startup_host {
         LONGLONG actor_children,actor_root_elapsed;
         struct {uint32_t entry;uint64_t calls,completed;LONGLONG elapsed,self,maximum;} actors[128];
     } qa_scene_timing;
+    gh_qa_actor_timing qa_actor_timing;int qa_actor_timing_enabled;
     gh_qa_title_audio_checkpoint qa_title_audio_hold;
     gh_qa_sound_exit_tape qa_sound_exit_tape;
 #endif
@@ -1467,6 +1469,8 @@ void gh_startup_host_qa_enable_cpu_scene_timing(gh_startup_host *h)
 {
     if(h&&QueryPerformanceFrequency(&h->qa_scene_timing.frequency)&&
        h->qa_scene_timing.frequency.QuadPart>0)h->qa_scene_timing.enabled=1;
+    if(h){char value[8];DWORD n=GetEnvironmentVariableA("GODHAND_QA_ACTOR_TIMING",value,sizeof(value));
+        h->qa_actor_timing_enabled=n==1&&value[0]=='1';}
 }
 static gh_scene_step_status scene_consumer_body(void *context,uint32_t address,uint32_t argument,uint32_t *frontier)
 #else
@@ -1725,6 +1729,11 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
     return aux?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
 }
 #ifdef GH_NATIVE_STARTUP_QA
+static int qa_actor_qpc(void *context,uint64_t *out)
+{
+    (void)context;LARGE_INTEGER value;if(!QueryPerformanceCounter(&value)||value.QuadPart<0)return 0;
+    *out=(uint64_t)value.QuadPart;return 1;
+}
 static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32_t argument,uint32_t *frontier)
 {
     gh_startup_host *h=context;
@@ -1739,7 +1748,14 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
     LARGE_INTEGER start,end;
     const int measured=QueryPerformanceCounter(&start);
     const uint32_t parent_scene=h->qa_scene_timing.current_scene;h->qa_scene_timing.current_scene=address;
+    gh_qa_actor_timing *previous_timing=NULL;
+    const uint32_t previous_actor_scene=h->qa_actor_timing.scene;
+    if(h->qa_actor_timing_enabled){
+        h->qa_actor_timing.clock=qa_actor_qpc;h->qa_actor_timing.scene=address;
+        previous_timing=gh_qa_actor_timing_set(&h->qa_actor_timing);
+    }
     const gh_scene_step_status result=scene_consumer_body(context,address,argument,frontier);
+    if(h->qa_actor_timing_enabled){gh_qa_actor_timing_set(previous_timing);h->qa_actor_timing.scene=previous_actor_scene;}
     h->qa_scene_timing.current_scene=parent_scene;
     ++h->qa_scene_timing.rows[row].completed;
     if(measured&&QueryPerformanceCounter(&end)&&end.QuadPart>=start.QuadPart){
@@ -1752,6 +1768,18 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
 static void qa_report_cpu_scene_timing(gh_startup_host *h)
 {
     if(!h->qa_scene_timing.enabled)return;
+    if(h->qa_actor_timing_enabled){
+        static const uint32_t entries[6]={0x158328,0x149eb8,0x14a038,0x14a3e8,0x14efa8,0x14ac90};
+        const double frequency=(double)h->qa_scene_timing.frequency.QuadPart;
+        fprintf(stderr,"QA_CPU_ACTOR_PHASE_SUMMARY {\"schema\":1,\"dropped\":%llu,\"clock_errors\":%llu,\"open_depth\":%u,\"measurement\":\"inclusive returned function wall time; self excludes nested measured functions; includes failed returns and QPC overhead; do not sum parent and child totals\"}\n",
+            (unsigned long long)h->qa_actor_timing.dropped,(unsigned long long)h->qa_actor_timing.clock_errors,h->qa_actor_timing.depth);
+        for(unsigned i=0;i<GH_QA_ACTOR_TIMING_ROWS;i++){
+            const gh_qa_actor_timing_row *r=&h->qa_actor_timing.rows[i];if(!r->calls)continue;
+            fprintf(stderr,"QA_CPU_ACTOR_PHASE_TIMING {\"scene\":\"%s\",\"entry\":\"%08X\",\"calls\":%llu,\"returned\":%llu,\"failed\":%llu,\"inclusive_seconds\":%.9f,\"self_seconds\":%.9f,\"max_seconds\":%.9f}\n",
+                i<6?"0030F090":i<12?"0030F650":"other",entries[i%6],(unsigned long long)r->calls,
+                (unsigned long long)r->returned,(unsigned long long)r->failed,(double)r->inclusive/frequency,(double)r->self/frequency,(double)r->maximum/frequency);
+        }
+    }
     unsigned char reported[128]={0};
     LONGLONG parent=0,self_total=0;
     for(unsigned i=0;i<h->qa_scene_timing.used;++i)

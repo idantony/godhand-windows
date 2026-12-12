@@ -121,8 +121,24 @@ static gh_actor_model_status run(gh_shadow_call*c,uint32_t*f){
  if(!c->group.ready){int depth=(int)(int16_t)half(p+0x2ac)+(int)(int8_t)p[0x2b5]+52;if(depth<=0)depth=1;if(depth>1021)depth=1022;c->group.depth=(uint32_t)depth;c->group.ready=1;}
  if(!b->emit)return stop(f,0x31a600,GH_ACTOR_MODEL_UNSUPPORTED);uint32_t frontier=0;e=b->emit(b->emit_context,&c->group,&frontier);if(e)return stop(f,frontier?frontier:0x31a600,e);c->complete=1;return GH_ACTOR_MODEL_OK;
 }
-gh_actor_model_status gh_actor_shadow_draw_0014efa8(gh_shadow_call*c,const gh_shadow_bindings*b,uint32_t*f){
+#ifdef GH_NATIVE_STARTUP_QA
+#include "qa_cpu_actor_timing.h"
+#define GH_QA_TIMED_FUNCTION gh_actor_shadow_draw_0014efa8_timed_body
+#else
+#define GH_QA_TIMED_FUNCTION gh_actor_shadow_draw_0014efa8
+#endif
+gh_actor_model_status GH_QA_TIMED_FUNCTION(gh_shadow_call*c,const gh_shadow_bindings*b,uint32_t*f){
  uint32_t local=0;if(!f)f=&local;*f=0;if(!c||!b||!b->model||!b->model->bound||b->model->native_identity!=b->model||!b->model->root.bytes||b->model->root.size<0x4ac||!b->model->root.alias_f0||!b->work||b->model->work!=b->work||b->policy!=GH_STATIC_BINARY32_REFERENCE)return GH_ACTOR_MODEL_ARGUMENT;
  if(c->active){if(c->identity!=c||c->root_identity!=b->model->root.bytes||c->alias_identity!=b->model->root.alias_f0||!same(&c->bindings,b))return GH_ACTOR_MODEL_BUSY;}else{memset(c,0,sizeof(*c));c->bindings=*b;c->active=1;c->identity=c;c->root_identity=b->model->root.bytes;c->alias_identity=b->model->root.alias_f0;}
  if(c->complete)return GH_ACTOR_MODEL_OK;fenv_t env;if(feholdexcept(&env))return GH_ACTOR_MODEL_UNSUPPORTED;if(fesetround(FE_TONEAREST)){fesetenv(&env);return GH_ACTOR_MODEL_UNSUPPORTED;}gh_actor_model_status e=run(c,f);if(fesetenv(&env))return GH_ACTOR_MODEL_UNSUPPORTED;return e;
 }
+
+#ifdef GH_NATIVE_STARTUP_QA
+#undef GH_QA_TIMED_FUNCTION
+gh_actor_model_status gh_actor_shadow_draw_0014efa8(gh_shadow_call*c,const gh_shadow_bindings*b,uint32_t*f)
+{
+ const unsigned token=gh_qa_actor_timing_begin(4);
+ const gh_actor_model_status result=gh_actor_shadow_draw_0014efa8_timed_body(c,b,f);
+ gh_qa_actor_timing_end(token,result!=0);return result;
+}
+#endif
