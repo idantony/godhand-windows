@@ -90,6 +90,11 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
    !memcmp(&untouched,motion,sizeof(untouched))&&!memcmp(&random,&init->random,sizeof(random)));
  }
  memcpy(a,post,bytes);*motion=selected;entry->resource=resource;free(post);
+ gh_effects_frame_globals globals={0};gh_game_scene_aux profile={0};uint32_t clock=0;
+ CHECK(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size));
+ const gh_effects_frame_bindings fx={.storage=effect.storage,.work=effect.work,.init=init,
+  .current_player=&player->view,.globals=&globals,.profile=&profile,.clock=stamp19_effect_clock,
+  .clock_context=&clock,.atan_coeff=effect.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.actors=enemy->b.actors};
  init->enemies[0x53e]=6;unsigned frames=0,created=0,repeated=0;
  gh_game_action_buttons buttons={0};gh_game_action_buttons_reset_001f72c0(&buttons);
  do{
@@ -136,6 +141,14 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
   const gh_game_mt completed=init->random;memcpy(before,a,bytes);
   CHECK(!gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
    !memcmp(before,a,bytes)&&!memcmp(&completed,&init->random,sizeof(completed)));
+  /* The scene advances effects after each Move. In particular the first
+   * knockdown emitter has to be initialized before the next C1 release. */
+  if(hp_before==27){
+   gh_game_effects_frame frame={0};const gh_effect_status result=gh_game_effects_frame_update_0030f228(&frame,&fx);
+   if(result)fprintf(stderr,"MD2_STUN_FX frame%u status%u pc%08X stage%u emitter%u esp%u\n",
+     frames,result,frame.frontier,frame.stage,frame.emitter_stage,frame.esp_stage);
+   CHECK(!result);
+  }
   if(hp_before==27&&!repeated&&word(a+0x430)==0x42440000u){
    /* Sample 49 of the actual ABC motion has landed but is still state 0701.
     * Start a new contact with elapsed cooldown, outside the frame scheduler. */
