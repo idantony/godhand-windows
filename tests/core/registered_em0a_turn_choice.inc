@@ -53,10 +53,36 @@ static int check_em0a_turn_choice(const gh_enemy_actor_bindings *bindings,
         }
         *motion=saved;
     }
+    /* Every caller uses the original blend10 and releases the old SEQ.
+     * Retain the same resource through the actual choice and fade tail. */
+    static const struct { unsigned pc,stage,mode,row; } sites[]={
+        {0x211c08,46,0x10000,0x828},{0x211c08,46,0x30000,0x830},
+        {0x2130c8,188,0x10500,0x830},{0x213710,79,0x10600,0x840},
+        {0x213ea8,209,0x10700,0x838}
+    };
+    for(unsigned i=0;i<sizeof(sites)/sizeof(*sites);++i){
+        const size_t row=sites[i].row;
+        memcpy(p+0x2f4,&sites[i].mode,4);
+        memcpy(p+0x16c0,&(uint32_t){0x3f800000},4);
+        memcpy(p+0x1704,&(uint32_t){0x7fc00000},4);
+        gh_actor_motion_call open={0};
+        CHECK(!gh_actor_motion_call_open_parameters_002a8578(&open,motion,&motion->b,
+            word(res->bytes+row),word(res->bytes+row+4),0,10,2,1));
+        CHECK(!gh_actor_motion_call_step_002a8578(&open)&&motion->sequence_valid);
+        const gh_game_mt before=b.entry.init->random;
+        gh_enemy202_move frame={.stage=10,.dispatch_pc=0x20f3c0,
+            .pending_ai_pc=sites[i].pc,.substate67_stage=sites[i].stage};
+        gh_actor_motion_status status=gh_enemy202_move_00208be0(&frame,enemy,&player->view,elf,elf_size);
+        if(!status||frame.frontier!=0x26ea50||word(p+0x2f4)!=0x1300)
+            fprintf(stderr,"MD2 %x status %d frontier %x stage %u mode %x\n",sites[i].pc,status,
+                frame.frontier,frame.substate67_stage,word(p+0x2f4));
+        CHECK(status&&frame.frontier==0x26ea50&&frame.substate67_stage==5&&word(p+0x2f4)==0x1300&&
+            !memcmp(&before,&b.entry.init->random,sizeof(before)));
+    }
     CHECK(!gh_enemy_actor_shutdown_native(enemy));
     free(enemy);
     b.entry.work->room=room;
     b.entry.init->random=random;
-    puts("PASS EM0A registered MD2 turn choice 2146F0 and 2147AC, both rows and seven invalid owners");
+    puts("PASS EM0A registered MD2 locomotion choice, idle, approach, chase, both turns and seven invalid owners");
     return 0;
 }
