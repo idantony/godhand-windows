@@ -10,9 +10,9 @@ import time
 import unittest
 from unittest.mock import patch
 if __package__:
-    from .environment_test_support import isolated_environment
+    from .environment_test_support import isolate_fake_replay_quota, isolated_environment
 else:
-    from environment_test_support import isolated_environment
+    from environment_test_support import isolate_fake_replay_quota, isolated_environment
 import uuid
 
 TOOLS = Path(__file__).resolve().parents[2] / 'tools'
@@ -74,6 +74,21 @@ class CpuQuotaTests(unittest.TestCase):
             self.assertGreaterEqual(level,0);peak=max(peak,level)
         self.assertEqual(level,0)
         return peak
+
+    def test_fake_launch_permits_never_share_the_live_slot_names(self):
+        original_namespace, inventory = quota.NAMESPACE, quota.active_cpu_pids
+        private = unittest.TestCase()
+        try:
+            isolate_fake_replay_quota(private, quota)
+            permit = quota.CpuPermit()
+            self.assertFalse(permit.namespace.startswith(original_namespace))
+            self.assertEqual(permit.active(), set())
+            with permit:
+                self.assertIsNotNone(permit.slot)
+        finally:
+            private.doCleanups()
+        self.assertEqual(quota.NAMESPACE, original_namespace)
+        self.assertIs(quota.active_cpu_pids, inventory)
 
     def test_six_processes_share_only_two_slots(self):
         self.assertEqual(self.workers('normal'),2)

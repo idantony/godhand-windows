@@ -8,9 +8,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 if __package__:
-    from .environment_test_support import isolated_environment
+    from .environment_test_support import isolate_fake_replay_quota, isolated_environment
 else:
-    from environment_test_support import isolated_environment
+    from environment_test_support import isolate_fake_replay_quota, isolated_environment
 
 SCRIPT = Path(__file__).resolve().parents[2] / "tools/replay-startup-cpu-case.py"
 SPEC = importlib.util.spec_from_file_location("startup_cpu_case", SCRIPT)
@@ -20,8 +20,7 @@ SPEC.loader.exec_module(CASE)
 
 class LastCompleteTests(unittest.TestCase):
     def setUp(self):
-        quota = patch.object(CASE.cpu_quota, "active_cpu_pids", return_value=set())
-        quota.start(); self.addCleanup(quota.stop)
+        isolate_fake_replay_quota(self, CASE.cpu_quota)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
@@ -277,8 +276,7 @@ class RecordedCaseTests(unittest.TestCase):
         self.assertEqual(launch['display_refresh']['planned'][0]['tick'], 3)
 
     def setUp(self):
-        quota = patch.object(CASE.cpu_quota, "active_cpu_pids", return_value=set())
-        quota.start(); self.addCleanup(quota.stop)
+        isolate_fake_replay_quota(self, CASE.cpu_quota)
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
