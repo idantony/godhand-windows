@@ -654,6 +654,14 @@ static void check_r200_stamp2_attack(gh_audio_registry *registry,gh_disc *disc,
     }
 }
 
+static gh_voice_status surface_probe(void *context,const float position[4],int update,
+    gh_se_attached_environment *environment,uint32_t *frontier)
+{
+    const gh_voice_status status=attached_sequence_probe(NULL,position,update,environment,frontier);
+    environment->scene_tables=context;
+    return status;
+}
+
 static void check_ema2_poison_death(gh_audio_registry *registry,gh_disc *disc,
     gh_sound_control *control,const void *elf,size_t elf_bytes)
 {
@@ -663,6 +671,7 @@ static void check_ema2_poison_death(gh_audio_registry *registry,gh_disc *disc,
     CHECK(!gh_audio_commit_se_with_external_index(registry,11,ses,size,disc,&token)&&
           gh_audio_token_complete(registry,token));
     free(ses);
+    gh_game_scene_tables tables={0};
     const unsigned before=transport.count;
     for(unsigned test=0;test<6;++test){
         gh_boot_work work={.room=test==1?0x100:0x102};
@@ -681,7 +690,7 @@ static void check_ema2_poison_death(gh_audio_registry *registry,gh_disc *disc,
         unsigned variant=0;
         CHECK(!gh_se_voice_bind_pitch_reference(voices,disc));
         gh_voice_status status=gh_se_voice_request_attached(voices,&model,&handle,&model,-1,11,0x5f,0,0,
-            attached_sequence_probe,NULL,fixed_local_variant,&variant,&handle);
+            surface_probe,&tables,fixed_local_variant,&variant,&handle);
         if(test<5)CHECK(status==GH_VOICE_UNSUPPORTED&&!handle&&transport.count==before);
         else{
             CHECK(!status&&handle);
@@ -700,14 +709,6 @@ static void check_ema2_poison_death(gh_audio_registry *registry,gh_disc *disc,
         CHECK(!model.sound_borrowers);
     }
     puts("PASS R102 EMA2 poison death 28722C bank11 program5F actual PCM and five refusals");
-}
-
-static gh_voice_status surface_probe(void *context,const float position[4],int update,
-    gh_se_attached_environment *environment,uint32_t *frontier)
-{
-    const gh_voice_status status=attached_sequence_probe(NULL,position,update,environment,frontier);
-    environment->scene_tables=context;
-    return status;
 }
 
 typedef struct {gh_game_scene_tables tables;unsigned fail,draws,variant;} surface_retry_context;
