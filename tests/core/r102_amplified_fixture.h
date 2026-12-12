@@ -240,12 +240,14 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
 }
 
 #include "registered_em27_triangle_fixture.inc"
+#include "registered_room363_triangle_fixture.inc"
 
 static int check_r102_amplified_fixture(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state,
  gh_disc *disc,const gh_bundle *room_bundle,const gh_scene_nearcheck *navigation)
 {
+ CHECK(!check_registered_room363_triangle(bindings,player,give,ledger,lb,elf,elf_size,disc));
  CHECK(!check_registered_em27_triangle(bindings,player,give,ledger,lb,elf,elf_size,disc));
  CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,0,disc,room_bundle,navigation));
  CHECK(!check_md2_amplified_profile(bindings,player,give,ledger,lb,elf,elf_size,room_state,1,disc,room_bundle,navigation));

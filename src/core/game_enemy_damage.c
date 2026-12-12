@@ -8,6 +8,7 @@
 #include "game_hitarea_frame.h"
 #include "game_om303.h"
 #include "game_om307.h"
+#include "game_actor_external_parent.h"
 #include "game_om_frame.h"
 #include "game_player_targets.h"
 #include "game_om_frame.h"
@@ -270,7 +271,7 @@ static int r101_side_arena_punch(const gh_enemy_actor *enemy,const uint8_t *acto
 
 /* The original EM00 probes consume the published Give, not room or later
  * player skill. Authenticate this unarmed selector profile through its owner. */
-static int registered_default_contact_profile(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect,int amplified)
+static int registered_default_contact_domain(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect,int amplified,const gh_om_object *room_weapon)
 {
  if((effect!=7&&effect!=0x12)||!enemy||enemy->entry.object.view.bytes!=actor||enemy->entry.object.view.size<=0x17bd)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const gh_actor_model *model=&entry->initialize.model.model;
@@ -282,7 +283,9 @@ static int registered_default_contact_profile(const gh_enemy_actor *enemy,const 
     word(actor+0x214)!=entry->object.view.original_vtable214||
     enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||
     enemy->motion.motion.b.resource_bytes!=entry->resource.file_extent||word(actor+0x6ec)||
-    (!amplified&&gh_enemy_timers_held_weapon(&enemy->timers))||gh_enemy_timers_room_weapon(&enemy->timers)||
+    (!amplified&&gh_enemy_timers_held_weapon(&enemy->timers))||
+    (room_weapon?gh_enemy_timers_room_weapon(&enemy->timers)!=room_weapon:
+     enemy->timers.room_weapon_factory||enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage)||
     actor[0x17b9]!=(entry->request.dependency_kind==0x203?0:1)||actor[0x17ba]!=1||actor[0x17bb]!=1||actor[0x17bc]!=1||actor[0x17bd]!=1||
     !enemy->hitareas.created[0]||body->fallback||body->group!=2||body->state!=entry->b.init||
     !body->bytes||body->size<0x64||gh_hitarea_object_actor(body,&owner)||owner!=&entry->object.view||
@@ -301,6 +304,49 @@ static int registered_default_contact_profile(const gh_enemy_actor *enemy,const 
  const uint32_t power=word(body->bytes+0x4c);const unsigned program=half(body->bytes+0x44);
  return effect==0x12?(power==12&&program==10):
     ((power==3||power==4)&&program==100)||(power==6&&program==10);
+}
+
+/* Keep the existing unarmed/held361 profile independent of room pickups. */
+static int registered_default_contact_profile(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect,int amplified)
+{
+ return registered_default_contact_domain(enemy,actor,effect,amplified,NULL);
+}
+
+/* 21FD50's 4CC C1 belongs to the real 26AB20 room OM363 attachment.
+ * The guest+6EC stays zero in the native typed representation; neither a
+ * raw value nor an unregistered lookalike can supply this certificate. */
+static int registered_room363_triangle_contact(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
+{
+ if(!enemy||effect!=0x12||enemy->timers.held||!enemy->entry.b.work||enemy->entry.b.work->room!=0x102||
+    enemy->entry.request.dependency_kind!=0x200)return 0;
+ const gh_om_object *weapon=gh_enemy_timers_room_weapon(&enemy->timers);
+ if(!weapon||!weapon->initialization||!enemy->timers.room_weapon_factory)return 0;
+ const gh_enemy_entry *entry=&enemy->entry;const gh_actor_model *model=&entry->initialize.model.model;
+ const gh_om_factory *factory=enemy->timers.room_weapon_factory;
+ const gh_actor_model *child=&weapon->initialization->model;
+ const gh_actor_motion *motion=&enemy->motion.motion;const gh_actor_motion_invocation *call=&motion->original_call;
+ const gh_object_view *resource=&entry->resource;gh_actor_model *canonical=NULL;const uint8_t *parent=NULL;
+ if(factory->bindings.pools!=entry->b.pools||factory->bindings.work!=entry->b.work||!factory->bindings.initializer||
+    factory->bindings.initializer->init!=entry->b.init||factory->bindings.initializer->work!=entry->b.work||
+    gh_om_factory_model_at(factory,weapon->handle,&canonical)||canonical!=child||
+    child->external_parent!=model||child->external_parent_index!=16||child->external_owner!=weapon||
+    gh_actor_model_external_parent_at(child,0,&parent)||model->part_count<=16||parent!=model->parts[16].bytes||
+    child->work!=entry->b.work||child->pools!=entry->b.pools||
+    child->root.bytes!=weapon->view.bytes||child->root.alias_f0!=weapon->view.alias_f0||
+    !weapon->resource_manager||!weapon->resource.bytes||!weapon->resource.file_extent_known||
+    weapon->resource.file_extent>weapon->resource.size||weapon->resource.source.owner!=weapon->resource_manager||
+    gh_game_objects_validate_source(weapon->resource_manager,&weapon->resource.source,weapon->resource.bytes,weapon->resource.file_extent)||
+    word(weapon->view.bytes+0x214)!=0x42aa98||half(weapon->view.bytes+0x2fe)!=0x363||
+    !gh_enemy_entry_model_has_registered_resource(model)||!resource->bytes||resource->file_extent<0x4d4||
+    motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||motion->b.borrowed_resource_pools||
+    motion->b.borrowed_resource_handle||motion->b.borrowed_resource_snapshot_known||
+    model->motion_owner!=motion||!motion->bound||!motion->complete||!motion->sequence_valid||
+    motion->motion.bytes!=resource->bytes||motion->motion.offset!=word(resource->bytes+0x4cc)||
+    motion->sequence_offset!=word(resource->bytes+0x4d0)||motion->start_frame_bits||motion->blend_frames!=2||motion->flags||
+    !call->complete||call->model!=model||call->work!=entry->b.work||call->resource!=resource->bytes||
+    call->resource_bytes!=resource->file_extent||call->motion_offset!=motion->motion.offset||
+    call->candidate_offset!=motion->sequence_offset||call->start_frame_bits||call->blend_frames!=2||call->flags||call->release_previous)return 0;
+ return registered_default_contact_domain(enemy,actor,effect,1,weapon);
 }
 
 static int registered_default_contact_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
@@ -322,7 +368,8 @@ static int registered_default_triangle_owner(const gh_enemy_actor *enemy,const u
  * amplified power. A lethal contact clamps HP but retains the full power. */
 static int registered_default_triangle_post(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
- if(!(half(actor+0x3ac)&0x100u)||!registered_default_triangle_owner(enemy,actor,effect))return 0;
+ if(!(half(actor+0x3ac)&0x100u)||(!registered_default_triangle_owner(enemy,actor,effect)&&
+    !registered_room363_triangle_contact(enemy,actor,effect)))return 0;
  const uint32_t power=2u*word(enemy->hitareas.units[0].bytes+0x4c);
  const uint32_t previous=word(actor+0x17ac);
  return previous>0&&previous<=INT16_MAX&&word(actor+0x17b4)==power&&
@@ -720,7 +767,7 @@ static int registered_em0a_recover_take(const gh_enemy_actor *enemy,const uint8_
 }
 
 static int triangle_take_supported(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
-    return effect==0x12&&(registered_default_triangle_owner(enemy,actor,effect)||gh_enemy_em0a_triangle_take(enemy,actor)||gh_enemy_em27_triangle_take(enemy,actor)||r100_stamp19(enemy,actor)||r100_stamp20(enemy,actor)||
+    return effect==0x12&&(registered_default_triangle_owner(enemy,actor,effect)||registered_room363_triangle_contact(enemy,actor,effect)||gh_enemy_em0a_triangle_take(enemy,actor)||gh_enemy_em27_triangle_take(enemy,actor)||r100_stamp19(enemy,actor)||r100_stamp20(enemy,actor)||
         r100_stamp8(enemy,actor)||r100_at2_em03(enemy,actor)||r104_em03_damage_receiver(enemy,actor)||
         r100_west_em00(enemy,actor)||r100_west_em02_em03(enemy,actor)||
         r103_arena_punch_target(enemy,word(actor+0x564))||r103_arena_em0a(enemy,actor)||
@@ -2980,7 +3027,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         ((opening_square_power==3||opening_square_power==4)&&opening_square_program==100)||
         (opening_square_power==6&&opening_square_program==10);
     const uint32_t dependency = word(p + 0x564);
-    const int canonical_triangle=registered_default_triangle_owner(enemy,p,effect);
+    const int canonical_triangle=registered_default_triangle_owner(enemy,p,effect)||registered_room363_triangle_contact(enemy,p,effect);
     const int opening_203 = (canonical_triangle&&dependency==0x203)||r100_stamp19(enemy,p)||em03_punch(enemy,p,effect)||(triangle&&
         (r100_at2_em03(enemy,p)||r100_west_em02_em03(enemy,p)||(dependency==0x203&&r103_arena_punch_target(enemy,dependency))));
     const int west_em00=triangle&&((canonical_triangle&&dependency==0x200)||r100_west_em00(enemy,p));
