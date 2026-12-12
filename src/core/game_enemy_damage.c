@@ -3554,7 +3554,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int md2_ordinary_lethal=!half(p+0x3ac)&&
             (effect==7||(effect==0x12&&word(p+0x17b4)==12&&
                 word(p+0x17ac)>0&&word(p+0x17ac)<=12))&&
-            registered_md2_player_contact(enemy,body,player);
+            (effect==7?registered_md2_combo_contact(enemy,body,player):
+                registered_md2_player_contact(enemy,body,player));
         const int gate_em0a_lethal = !half(p+0x54a) && rank==1 &&
             (md2_ordinary_lethal||(!p[0x2f4]&&
              (p[0x2f5]==0x4b||p[0x2f5]==0x15)&&p[0x2f6]==1&&!p[0x2f7]&&

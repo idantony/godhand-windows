@@ -10,7 +10,7 @@ static gh_actor_motion_status md2_square_first_cue(void *opaque,const gh_motion_
 }
 static int check_registered_md2_square_first_frame(gh_enemy_actor *enemy,gh_game_title_player *player,
  const uint8_t *elf,size_t elf_size,const gh_room_state *room,gh_disc *disc,
- const gh_bundle *room_bundle,const gh_scene_nearcheck *navigation,unsigned power,unsigned program,int amplified)
+ const gh_bundle *room_bundle,const gh_scene_nearcheck *navigation,unsigned power,unsigned program,int amplified,int repeated)
 {
  gh_enemy_entry *entry=&enemy->entry;gh_actor_model *model=&entry->initialize.model.model;
  gh_actor_motion *motion=&enemy->motion.motion;gh_game_init_state *init=entry->b.init;uint8_t *a=entry->object.view.bytes;
@@ -47,26 +47,26 @@ static int check_registered_md2_square_first_frame(gh_enemy_actor *enemy,gh_game
  md2_square_first_sound sound={model,&entry->object.view,0,0};
  motion->b.effect=original_motion_release;motion->b.context=&release;
  motion->b.sound=md2_square_first_cue;motion->b.sound_context=&sound;
- const size_t prior_row=amplified?0xc5c:0xadc;const unsigned prior_blend=amplified?10:3;
- const unsigned hp_before=amplified?54:25,damage=power*(amplified?2u:1u);
+ const size_t prior_row=amplified?0xc5c:repeated==2?0x9d8:repeated?0x9d0:0xadc;const unsigned prior_blend=amplified?10:repeated?2:3;
+ const unsigned hp_before=amplified?54:repeated?22:25,damage=power*(amplified?2u:1u);
  CHECK(death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==power&&death_half(body->bytes+0x44)==program&&
   !word(body->bytes+0x40)&&word(body->bytes+0x60)==3);
  memcpy(a+0x2f4,&(uint32_t){amplified?0x4b00u:0x0f01u},4);a[0x17c3]=0;
  gh_actor_motion_call prior={0};CHECK(!gh_actor_motion_call_open_parameters_002a8578(&prior,motion,&motion->b,
   word(resource.bytes+prior_row),word(resource.bytes+prior_row+4),0,prior_blend,0,1)&&!gh_actor_motion_call_step_002a8578(&prior));
- const unsigned target_frame=amplified?28:19;
+ const unsigned target_frame=amplified?28:repeated?14:19;
  for(unsigned sample=0;sample<32;++sample){float current;memcpy(&current,a+0x430,4);if(current==(float)target_frame)break;
   int ended;uint32_t pc=0;CHECK(!gh_actor_motion_step_00157c18(motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc));}
  float sample;memcpy(&sample,a+0x430,4);CHECK(sample==(float)target_frame&&
   (amplified?(death_half(a+0x3ac)&0x7fffu)==0x900:!death_half(a+0x3ac)));
- memcpy(a+0x2f4,&(uint32_t){amplified?0x00014b00u:0x00010f01u},4);memcpy(a+0x54a,&(uint16_t){(uint16_t)hp_before},2);
+ memcpy(a+0x2f4,&(uint32_t){amplified?0x00014b00u:repeated?0x00010101u:0x00010f01u},4);memcpy(a+0x54a,&(uint16_t){(uint16_t)hp_before},2);
  memcpy(a+0x16d0,&(uint32_t){amplified?0x04200002u:0x04200082u},4);
  memcpy(a+0x16d4,&(uint32_t){amplified?0x08000400u:0x08000000u},4);
  memcpy(a+0x17cc,&(float){amplified?0.f:150.f},4);memset(a+0x54c,0,4);memset(a+0x1734,0,4);
  memset(a+0x1740,0,4);memset(a+0x1704,0,4);memset(a+0x17ca,0,2);memset(a+0x5b4,0,4);
  memset(a+0x770,0,4);memset(init->enemies+0x514,0,4);init->heat[0x10]=0;memset(init->heat+4,0,4);
  init->enemies[0x518]=0;
- if(!amplified){gh_effect_create_call stun={0};effect.model=model;
+ if(!amplified&&!repeated){gh_effect_create_call stun={0};effect.model=model;
   CHECK(!gh_effect_create_registered_em0a_stun_part4_00306900(&stun,&entry->object.view,model)&&
    !gh_game_effect_create_00306528(&stun,&effect)&&stun.complete);}
  random=init->random;uint32_t pc=0;gh_enemy202_hit_call hit={0};
@@ -134,6 +134,30 @@ static int check_registered_md2_square_first_frame(gh_enemy_actor *enemy,gh_game
   CHECK(!status&&move.original_returned);
   CHECK(death_half(a+0x54a)==hp_before-damage&&word(a+0x17b4)==damage&&!memcmp(&expected,&init->random,sizeof(expected))&&
    motion->motion.offset==word(resource.bytes+row)&&motion->sequence_offset==word(resource.bytes+row+4));
+  if(repeated){
+   /* square52: the same published power4 packet catches0101 at HP3.
+    * Keep the genuinely bound9D0/9D8 C1 from the preceding full Move. */
+   memcpy(a+0x2f4,&(uint32_t){0x00010101},4);memcpy(a+0x54a,&(uint16_t){3},2);
+   memcpy(a+0x16d0,&(uint32_t){0x04200082},4);memcpy(a+0x16d4,&(uint32_t){0x08000000},4);
+   memset(a+0x3ac,0,2);memset(a+0x54c,0,4);memset(a+0x17cc,0,4);a[0x17bd]=1;
+   memcpy(body->bytes,packet,body->size);const gh_game_mt lethal_mt=init->random;
+   uint8_t *lethal_actor=malloc(bytes);CHECK(lethal_actor);memcpy(lethal_actor,a,bytes);
+   for(unsigned bad=0;bad<2;++bad){
+    memcpy(a,lethal_actor,bytes);memcpy(body->bytes,packet,body->size);
+    if(!bad)memcpy(body->bytes+0x44,&(uint16_t){10},2);
+    else memcpy(body->bytes+0x60,&(uint32_t){1},4);
+    gh_enemy202_hit_call refused={0};uint32_t refused_pc=0;
+    CHECK(gh_enemy202_hit_0020a178(&refused,enemy,&player->view,1,&refused_pc)||word(a+0x2f4)!=2);
+    CHECK(!memcmp(&lethal_mt,&init->random,sizeof(lethal_mt)));
+   }
+   memcpy(a,lethal_actor,bytes);memcpy(body->bytes,packet,body->size);free(lethal_actor);
+   gh_enemy202_hit_call lethal={0};uint32_t lethal_pc=0;
+   CHECK(!gh_enemy202_hit_0020a178(&lethal,enemy,&player->view,1,&lethal_pc)&&lethal.phase==5&&lethal.reacted&&
+    !death_half(a+0x54a)&&word(a+0x2f4)==2&&word(a+0x17ac)==3&&word(a+0x17b4)==4&&
+    !memcmp(&lethal_mt,&init->random,sizeof(lethal_mt)));
+   CHECK(!gh_enemy202_hit_0020a178(&lethal,enemy,&player->view,1,&lethal_pc)&&
+    !memcmp(&lethal_mt,&init->random,sizeof(lethal_mt)));
+  }
   CHECK(init->enemies[0x53e]==wait&&word(room->active+0x1610)==defeats);
  }
  free(post_parts);free(post);gh_effect_create_forget_on_owner_destroy(effects);free(esp);free(emit);free(effects);free(core);

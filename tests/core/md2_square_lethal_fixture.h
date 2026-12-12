@@ -68,7 +68,7 @@ static int check_md2_square_lethal_fixture(const gh_enemy_actor_bindings *bindin
   if(test==12)--enemy->entry.resource.file_extent;
   if(test==13)enemy->motion.motion.b.resource++;
   if(test==14)player->view.original_vtable214=0;
-  if(test==15)memcpy(body->bytes+0x4c,&(uint32_t){4},4);
+  if(test==15)memcpy(body->bytes+0x4c,&(uint32_t){2},4);
   if(test==16)memcpy(body->bytes+0x44,&(uint16_t){10},2);
   if(test==17)memcpy(body->bytes+0x60,&(uint32_t){1},4);
   if(test==18)memcpy(body->bytes+0x40,&(uint32_t){1},4);

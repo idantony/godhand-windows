@@ -14897,7 +14897,11 @@ static int registered_md2_square_front(const gh_enemy202_move *s,const uint8_t *
  const int stunned=!(half(p+0x3ac)&0x100u)&&isfinite(number(word(p+0x17cc)))&&
     number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
     completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0xadc);
- if(!amplified&&!stunned)return 0;
+ /* A fresh ordinary combo can re-enter0101 while the preceding front
+  * clip9D0/9D8 is still bound; it does not recreate the stun ADC call. */
+ const int repeated=!half(p+0x3ac)&&completed_registered_motion_call(s,0,2,0)&&
+    (bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8));
+ if(!amplified&&!stunned&&!repeated)return 0;
  const gh_hitarea_object *body=&s->runtime.hitareas->units[0];const gh_title_player_view *source=NULL;
  gh_title_player_view *owner=NULL;const gh_title_player_view *player=s->player;
  if(!s->runtime.hitareas->created[0]||!body->bytes||body->size<0x64||body->fallback||body->group!=2||
