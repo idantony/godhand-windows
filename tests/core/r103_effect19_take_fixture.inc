@@ -1,9 +1,18 @@
 #include "game_player_square_attack.h"
+#include "game_actor_motion_step.h"
 
 /* arena131's registered R103 stamp2 owner, with native Give production and
  * pair/Take publication. Initial pose/contact fields are component inputs;
  * this is not an independent raw-input playback or player-motion test. */
-static int check_r103_effect19_take(gh_enemy_ems *owner,
+/* Sound is a component-boundary recorder, not an audio playback assertion. */
+static gh_actor_motion_status r103_multiclock_sound(void *context,const gh_motion_sound_request *r,
+ uint32_t *handle,uint32_t *frontier)
+{
+ unsigned *count=context;
+ if(!r||!r->actor||!r->sequence_owner)return GH_ACTOR_MOTION_ARGUMENT;
+ ++*count;*handle=0;*frontier=0;return GH_ACTOR_MOTION_OK;
+}
+static int check_r103_effect19_take(gh_disc *disc,gh_enemy_ems *owner,
  const gh_enemy_actor_bindings *bindings,const uint8_t *elf,size_t elf_size)
 {
  gh_game_init_state *init=bindings->entry.init;
@@ -32,9 +41,19 @@ static int check_r103_effect19_take(gh_enemy_ems *owner,
  const uint8_t *node,*center;gh_collision_pair_shape shape;
  CHECK(!gh_hitarea_node_at(body,0,&node,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
  const uint32_t old_shape_flags=word(shape.record);
- gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES];
+ gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
  CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
  uint8_t *p=player.view.bytes;
+ size_t pl_size;uint8_t *pl=load(disc,"pl/pl00.dat",&pl_size);CHECK(pl);
+ gh_bundle pl_bundle;gh_bundle_entry md,texture;
+ CHECK(!gh_bundle_open(pl,pl_size,&pl_bundle)&&!gh_bundle_find(&pl_bundle,"MD",0,&md)&&
+  !gh_bundle_find(&pl_bundle,"TM3",0,&texture));
+ gh_actor_model pl_model={0};int original;
+ const gh_actor_model_status model_status=gh_actor_model_initialize_00149738(&pl_model,&player.view,bindings->entry.work,
+  bindings->entry.pools,&md,&texture,0,0,GH_STATIC_BINARY32_REFERENCE,&original);
+
+ CHECK((model_status==GH_ACTOR_MODEL_UNSUPPORTED||model_status==GH_ACTOR_MODEL_OK)&&pl_model.parts_ready&&pl_model.part_count==32);
+ p[0x570]=p[0x571]=255;
  float matrix[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1},xyz[3];
  memcpy(xyz,center,12);xyz[1]-=1.3f;xyz[2]-=.2f;
  memcpy(matrix+12,xyz,12);memcpy(p+0x80,matrix,64);memcpy(player.view.alias_f0,xyz,12);
@@ -129,6 +148,65 @@ static int check_r103_effect19_take(gh_enemy_ems *owner,
     !memcmp(&expected,&init->random,sizeof(expected)));
   }
  }
+ /* The original game uses .5 for animation and canonical1 for HitArea.
+  * Advance MTB3/SEQ itself; do not reproduce its clock or window arithmetic. */
+ memcpy(e,ready,bytes);memcpy(body->bytes,published,sizeof(published));
+ memcpy(p+0x5e8,&(uint32_t){37},4);
+ memcpy(init->heat,old_heat,sizeof(old_heat));memset(init->heat+4,0,4);init->heat[0x10]=0;
+ memcpy(init->enemies,old_manager,sizeof(old_manager));memset(init->enemies+0x514,0,4);
+ memcpy(bindings->entry.save.bytes,old_save,sizeof(old_save));
+ memcpy(e+0x5a8,&(float){1},4);
+ const uint8_t saved_phase=bindings->entry.work->phase569;bindings->entry.work->phase569=2;
+ gh_motion_ik_globals pl_ik={0};CHECK(!gh_motion_ik_globals_from_elf(&pl_ik,elf,elf_size));
+ gh_frame_random sequence_random={0};CHECK(!gh_frame_seed_0031ceb8(&sequence_random,&init->random,GH_FRAME_CHOP_REFERENCE));
+ unsigned sounds=0;
+ gh_actor_motion_bindings motion_bindings={.model=&pl_model,.resource=pl,.resource_bytes=pl_size,
+  .work=bindings->entry.work,.ik_globals=&pl_ik,.sequence_random=&sequence_random,
+  .sound=r103_multiclock_sound,.sound_context=&sounds};
+ gh_actor_motion motion={0};
+ CHECK(!gh_actor_motion_begin_parameters_002a8578(&motion,&motion_bindings,
+  word(pl+0x2f8),word(pl+0x300),0,7,0x40));
+ unsigned contacts=0,closed_checked=0;
+ for(unsigned tick=1;tick<=28;++tick){
+  /* Boundary input, not a claimed EnemyMove execution: spin134's first
+   * completed reaction frame publishes0101/phase1/variant0. This component
+   * exercises PL00 motion/collision/Take; enemy animation/audio are separate. */
+  if(tick==22){CHECK(word(e+0x2f4)==0x0101);e[0x2f6]=1;}
+  /* Original10A2C8 runs before this frame's player action/Give. */
+  for(unsigned i=0;i<5;++i)CHECK(!gh_hitarea_object_set_active_001fd668(give+i,0,&pc));
+  float sample;memcpy(&sample,p+0x430,4);
+  int ended=0;CHECK(!gh_actor_motion_step_00157c18(&motion,.5f,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+  const unsigned active=p[0x3ac]&3u;
+  CHECK(!gh_player_attack_hitarea_0010a438(&player.view,give,&pc)&&
+   !gh_collision_pairs_step_002b9d58(bindings->shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+   !gh_frame_counter_advance(bindings->entry.work));
+  ledger=(gh_hitarea_frame){0};
+  CHECK(!gh_hitarea_frame_resume_bound_001fdfd8(init,bindings->entry.work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc));
+  source=NULL;CHECK(!gh_hitarea_object_last_hit_actor(body,&source));
+  if(tick<21)CHECK(!active&&!source&&(word(e+0x548)>>16)==74);
+  if(tick==21||tick==24){
+   CHECK(active==2&&source==&player.view);
+   CHECK(sample==(tick==21?12.499999046325684f:13.999999046325684f));
+   if(tick==21)gh_game_mt_seed_0030f2b0(&init->random,7);
+   gh_enemy202_hit_call next={0};
+   const gh_actor_motion_status take_status=gh_enemy202_hit_0020a178(&next,enemy,&player.view,1,&pc);
+   fprintf(stderr,"MULTICLOCK tick%u sample%.9g take%d pc%08X phase%u state%08X hp%u seq%X power%u skill%u\n",tick,(double)sample,take_status,pc,next.phase,word(e+0x2f4),word(e+0x548)>>16,p[0x3ac],word(body->bytes+0x4c),word(p+0x5e8));
+   CHECK(!take_status&&next.reacted&&next.phase==5);
+   ++contacts;CHECK((word(e+0x548)>>16)==74-10*contacts&&word(e+0x54c)==0x40400000);
+   const gh_game_mt consumed=init->random;
+   CHECK(!gh_enemy202_hit_0020a178(&next,enemy,&player.view,1,&pc)&&
+    (word(e+0x548)>>16)==74-10*contacts&&!memcmp(&consumed,&init->random,sizeof(consumed)));
+  }
+  if(tick==22||tick==23){
+   CHECK(active==2&&!source&&(word(e+0x548)>>16)==64);
+   CHECK(word(e+0x54c)==(tick==22?0x40000000u:0x3f800000u));
+  }
+  if(tick>=25){CHECK(!active&&!source&&(word(e+0x548)>>16)==54);if(tick>=27)CHECK(!word(e+0x54c));++closed_checked;}
+ }
+ CHECK(contacts==2&&closed_checked==4&&sounds>0);
+ bindings->entry.work->phase569=saved_phase;
+ CHECK(!gh_actor_model_release(&pl_model));free(pl);
+ puts("PASS original skill37 MTB3/SEQ .5 clock: samples12.5/14 repeat at3 canonical collision ticks, cooldown2/1 refuses, sample14.5 closes, both Take invocations idempotent");
  for(unsigned i=0;i<5;++i){int present;
   CHECK(!gh_hitarea_object_set_active_001fd668(give+i,0,&pc)&&
    !gh_hitarea_object_clear_shapes_001fd580(give+i,&present,&pc)&&
