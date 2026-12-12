@@ -6367,6 +6367,7 @@ static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundl
 }
 
 #include "released_formation_effect_fixture.inc"
+#include "registered_ground_retirement_fixture.inc"
 #include "released_formation_take_fixture.inc"
 #include "r102_amplified_fixture.h"
 
@@ -7312,6 +7313,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             puts("PASS actual released formation dep202/203 melee selector, canonical row/shape2/power/kind/default cue, exactly oneMT");
             CHECK(!verify_released_formation_effect(disc,room_bundle,entry,&player,navigation,&opacity,effect_bind,elf,elf_size));
             CHECK(!verify_released_formation_standing_death(entry));
+            CHECK(!verify_registered_ground_retirement(disc,room_bundle,entry,&player.view,effect_bind,elf,elf_size));
             CHECK(!verify_released_formation_take(b,entry,&player,&tail,&lb,&ledger,elf,elf_size,navigation,&opacity));
         }
         if(stamp==4){
