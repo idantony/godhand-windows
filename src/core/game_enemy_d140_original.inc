@@ -171,7 +171,7 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
     struct gh_enemy_d140_invocation *s=enemy->d140_invocation;
     if(!s){
         if(rank!=1||!body||body->size>0x70||call->counter.owner||call->counter.phase||
-           !gh_enemy_entry_model_is_default_counter(
+           !ordinary_counter_model(
             &enemy->entry.initialize.model.model)||enemy->entry.b.init->random.index>624)
             return original_d140_unstarted_abort(call,enemy,frontier);
         s=calloc(1,sizeof(*s));
@@ -213,7 +213,7 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
            s->resource.source.generation!=r->source.generation||
            (s->resource.source.owner&&gh_game_objects_validate_source(s->resource.source.owner,
                &s->resource.source,s->resource.bytes,s->resource.file_extent))||
-           !gh_enemy_entry_model_is_default_counter(&enemy->entry.initialize.model.model)||
+           !ordinary_counter_model(&enemy->entry.initialize.model.model)||
            !gh_task_threads_manager(s->threads)||
            (!s->completed&&(memcmp(s->take,body->bytes,body->size)||
               memcmp(s->counter,&call->counter,sizeof(s->counter))||

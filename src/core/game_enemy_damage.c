@@ -270,6 +270,19 @@ static int r101_side_arena_punch(const gh_enemy_actor *enemy,const uint8_t *acto
          (dependency==0x20f&&(stamp==0x1a||stamp==0x1b||stamp==0x22||stamp==0x23)));
 }
 
+/* 274238's ordinary timer table is shared by registered default EMS and
+ * R103's EM04 MD0/MD1 occurrences. Keep resource/ledger authentication in one
+ * production capability instead of adding a contact or stamp exception. */
+static int ordinary_counter_model(const gh_actor_model *model)
+{
+ if(gh_enemy_entry_model_is_default_counter(model))return 1;
+ if(!gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ return entry->b.work&&gh_enemy204_is_r103_entry(&entry->request,entry->b.work->room)&&
+    (entry->request.dependency_kind==0x200||entry->request.dependency_kind==0x203)&&
+    entry->initialize.model.occurrence==(entry->request.dependency_kind==0x203?1u:0u);
+}
+
 /* The original EM00 probes consume the published Give, not room or later
  * player skill. Authenticate this unarmed selector profile through its owner. */
 static int registered_default_contact_domain(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect,int amplified,const gh_om_object *room_weapon)
@@ -278,7 +291,7 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
  const gh_enemy_entry *entry=&enemy->entry;const gh_actor_model *model=&entry->initialize.model.model;
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
- if(!gh_enemy_entry_model_is_default_counter(model)||model->root.bytes!=actor||
+ if(!ordinary_counter_model(model)||model->root.bytes!=actor||
     (entry->request.dependency_kind!=0x200&&entry->request.dependency_kind!=0x202&&entry->request.dependency_kind!=0x203)||entry->request.dependency_flags||
     (entry->request.dependency_kind==0x202&&(effect!=7||amplified||room_weapon))||
     word(actor+0x564)!=entry->request.dependency_kind||
@@ -2569,7 +2582,7 @@ static gh_actor_motion_status counter_cue_00274238(
            motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||
            motion->b.borrowed_resource_snapshot_known||!gh_enemy_entry_has_registered_transform_resource(entry))
             return stop(frontier,0x274238);
-    }else if(!gh_enemy_entry_model_is_default_counter(model))
+    }else if(!ordinary_counter_model(model))
         return stop(frontier,0x274238);
     const gh_object_view *resource=&entry->resource;
     if(!call->owner){
@@ -4221,7 +4234,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if(rank==1&&source==player&&isfinite(number(p+0x760))&&number(p+0x760)<=1.5707964f&&
            isfinite(number(p+0x17cc))&&
            registered_default_contact_profile(enemy,p,effect,1)&&
-           gh_enemy_entry_model_is_default_counter(&enemy->entry.initialize.model.model)){
+           ordinary_counter_model(&enemy->entry.initialize.model.model)){
             int selected=0;
             const gh_actor_motion_status status=original_d140_step(call,enemy,body,player,rank,&selected,frontier);
             if(status)return status;
