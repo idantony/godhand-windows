@@ -637,6 +637,28 @@ sample. Compare isolated warm runs before attributing gains to a change.
 
 ## Shorten the verification loop
 
+When the same long replay is on the critical path, measure host updates,
+observations, movie pacing and setup separately. In this project's CPU
+probe, `QA_CPU_OBSERVATION_TIMING` reports subsets of the replay residual.
+Compare the same executable with and without `GODHAND_TRACE_UNBUFFERED=1`
+and hash the ordered gameplay records. Regular-file batching flushes every
+eight updates. Keep pipes immediate and use unbuffered output when
+diagnosing a process crash. A timing comparison needs identical sampled
+updates, input, audio waits and terminal state. Timing records may differ.
+
+On shared test builds, use `--keep-going --archive-report FRESH.json
+--private-independent-tests` for the reviewed independent tail. Measure
+lock occupancy separately from completion. Wait for a terminal report and
+check its private results and hashes before claiming success. An unlocked
+directory may already belong to the next build. For a milestone build the
+program with `--only main` and read its `native/receipt.json`.
+
+When a gameplay translation unit nears the snapshot size limit, split
+contiguous function groups at natural scheduler boundaries. Confirm that
+expanding the local includes reproduces the original source bytes. Verify
+that the snapshot, object cache and build receipts track each include.
+Preserve function order, static linkage and LF normalization.
+
 Check the clock used by the comparator before spending time on a replay.
 A controller Move trace can end one poll before the last completed native
 tick. Derive the common prefix from actual samples, tape and source identity.
@@ -679,6 +701,15 @@ For a missing HUD, inspect the original draw, suppression and restoration
 calls for each source entry. Distinguish independently produced primitives
 from a shared ID family. Verify per-root submission and a pair of rendered
 frames with different underlying values, plus a same-frame baseline.
+
+For an object carried through a lethal hit, follow both owners. Check the
+saturating HP subtraction against the previous HP, the live clip, the
+original landing decision and its exact manager count. A native attachment
+can exist with a zero guest pointer. Verify the hierarchy, owner and handle,
+then test detach, floor query, substate change, landing sound and effect in
+order. Interrupt each suspendible step and check that retry consumes no
+extra draws, displacement or feedback. Record zero HP, retirement, room
+credit and actual pickup balance as separate observations.
 
 ## Resume and acceptance
 

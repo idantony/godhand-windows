@@ -9,11 +9,23 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**Two R100 New Game routes defeat the first enemy.** At tick 5,200 Gene
-has 44 HP after repeated Square inputs and 60 HP after a sidestep and
-Triangle. Enemy 0 reached zero HP at ticks 4,151 and 3,838 respectively,
-then left the active list. The main Windows and CPU QA programs were rebuilt
-from `3e2714e1`. All 441 native tests passed in 1,305 build and test steps.
+**Four R100 New Game routes defeat the first enemy.** On `ef6ea67b` the
+enemy reached zero HP and left the active list in each CPU replay.
+
+| Opening inputs | Enemy HP reached zero at tick | Gene's HP at tick 5,200 |
+| --- | ---: | ---: |
+| Repeated Square | 4,151 | 44 |
+| Sidestep followed by Triangle | 3,838 | 60 |
+| Sidestep followed by Square | 4,108 | 37 |
+| Counter and environmental damage | 4,183 | 54 |
+
+The fourth route collected 1,000 G at tick 4,663 and another 200 G at
+4,714. The CPU run reached 7,600 ticks. A separate hidden, muted Direct3D
+replay reached tick 5,200, presented 5,050 scene frames and matched all
+3,394 recorded player updates. Eight consecutive captures show the crate
+breaking and the enemy falling. The main Windows program and both probes
+were rebuilt from that revision. All 442 native tests passed across 1,307
+build and test steps. These checks cover the opening encounter.
 
 **R102 on a prepared save.** A kick breaks a wooden door and exposes enemies
 inside. On `f170ba57`, Direct3D replay matched the CPU run for all 12,210
@@ -93,10 +105,21 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**R100 新游戏已有两条路线击败首名敌人。** 连续出拳和侧闪接三角键两条路线中，
-编号 0 的敌人分别在第 4,151、3,838 步生命归零，随后离场。跑到第 5,200 步时，
-Gene 分别剩 44、60 点生命。Windows 主程序和 CPU 检查程序已从 `3e2714e1`
-重新构建，1,305 个构建和测试步骤中包含的 441 项原生测试全部通过。
+**R100 新游戏已有四种开场打法击败首名敌人。** 在 `ef6ea67b` 的四条 CPU 回放中，
+首名敌人都已生命归零并离场。
+
+| 开场打法 | 敌人生命归零的步数 | 第 5,200 步 Gene 剩余生命 |
+| --- | ---: | ---: |
+| 连续出拳 | 4,151 | 44 |
+| 侧闪接三角键 | 3,838 | 60 |
+| 侧闪接方块键 | 4,108 | 37 |
+| 反击并利用场景物件造成伤害 | 4,183 | 54 |
+
+第四条路线在第 4,663 步拾取 1,000 G，在第 4,714 步再拾取 200 G，CPU 回放跑到第 7,600 步。
+同版 Direct3D 隐藏静音回放跑到第 5,200 步，呈现 5,050 帧场景，3,394 次主角更新
+与 CPU 记录一致。连续八帧抓图记录了木箱破碎和敌人倒地。Windows 主程序和两个检查程序
+均已从该版本重新构建，1,307 个构建和测试步骤中的 442 项原生测试全部通过。
+这组验证覆盖开场战斗，完整房间流程仍待验证。
 
 **R102 预备存档实测。** Gene 踢碎木门后可以看到屋内敌人。`f170ba57` 的 Direct3D
 回放与 CPU 运行的 12,210 组输入和状态全部一致。前段跳过两段绘制，实际呈现 1,743 帧场景。
