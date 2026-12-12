@@ -27,7 +27,7 @@
  fprintf(stderr,"POISON_DEATH status%u pc%X stage%u phase%u row%u count%u\n",status,move.frontier,move.stage,bytes[0x2f6],rows[36+0x14],half(save_bytes+0xbb6));
  CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2cba48&&bytes[0x2f6]==2);
  CHECK(rows[12+0x14]==1&&rows[36+0x14]==1&&half(save_bytes+0x96)==0&&half(save_bytes+0xbb6)==42);
- CHECK(call->motion.original_call.complete&&call->motion.original_call.motion_offset==word(original_resource.bytes+0x118)&&call->motion.original_call.blend_frames==0&&call->motion.original_call.release_previous==0&&!memcmp(&old_random,&init->random,sizeof(old_random)));
+ CHECK(call->motion.original_call.complete&&call->motion.original_call.motion_offset==word(original_resource.bytes+0x118)&&call->motion.original_call.blend_frames==0&&call->motion.original_call.release_previous==1&&!memcmp(&old_random,&init->random,sizeof(old_random)));
  CHECK(gh_enemy2a2_move_002856c0(&move,&full,&actor.view)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2cba48);
  CHECK(half(save_bytes+0xbb6)==42&&!memcmp(&old_random,&init->random,sizeof(old_random)));
  unsigned sounds=0;move.sound=poison_death_sound;move.sound_context=&sounds;

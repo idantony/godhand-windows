@@ -1622,15 +1622,22 @@ static gh_player_init_status player_motion_initialize(void*p,const gh_player_mot
    .sequence_random=s->b.frame_random};
   if(r->resource!=s->player_factory.resource.bytes&&s->player_grab_attacker){
    gh_enemy_ems_live source={0};
-   if(!gh_enemy_ems_live_at(s->enemies,s->player_grab_attacker,&source)&&source.enemy202&&
-      source.model&&gh_enemy_entry_model_is_registered(source.model)&&
-      source.model->work==r->work&&source.enemy202->entry.resource.bytes==r->resource&&
-      source.enemy202->entry.resource.size==r->resource_bytes){
+   /* 23A300 can lend PL00 an EM20 motion. Keep the actual factory entry
+    * and its registry identity for D1/11C, including after the parent retires. */
+   const gh_enemy_entry *lender=NULL;
+   if(!gh_enemy_ems_live_at(s->enemies,s->player_grab_attacker,&source)){
+    if(source.enemy202)lender=&source.enemy202->entry;
+    else if(source.devil&&source.physical_row==64&&gh_enemy_entry_devil_hold_source(source.devil_entry)&&
+            source.actor==&source.devil_entry->object&&source.init==s->b.init)
+     lender=source.devil_entry;
+   }
+   if(lender&&source.model&&source.model->enemy_entry==lender&&gh_enemy_entry_model_is_registered(source.model)&&
+      source.model->work==r->work&&lender->resource.bytes==r->resource&&lender->resource.size==r->resource_bytes){
     b.borrowed_resource_owner=source.model;
-    b.borrowed_resource_entry=&source.enemy202->entry;
-    b.borrowed_resource_pools=source.enemy202->entry.b.pools;
-    b.borrowed_resource_handle=source.enemy202->entry.handle;
-    (void)gh_actor_motion_capture_borrowed_resource(&b,source.model);
+    b.borrowed_resource_entry=lender;
+    b.borrowed_resource_pools=lender->b.pools;
+    b.borrowed_resource_handle=lender->handle;
+    if(source.enemy202)(void)gh_actor_motion_capture_borrowed_resource(&b,source.model);
     if(r102_gate_em0a_grab_attacker(s,source.enemy202)&&r->resource_bytes>=0xc90&&
        r->motion_offset==u32(r->resource+0xc88)&&r->sequence_candidate_offset==u32(r->resource+0xc8c))
      b.borrowed_sequence_resource=player_borrowed_sequence_resource;

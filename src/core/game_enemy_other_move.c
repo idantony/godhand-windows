@@ -298,7 +298,8 @@ static gh_actor_motion_status heavy_poison_00287090(gh_enemy_other_move *s,
             gh_actor_motion_bindings b=prefix->motion.b;
             b.effect=s->effect;b.context=s->effect_context;b.sound=s->sound;b.sound_context=s->sound_context;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
-                &s->motion,&prefix->motion,&b,word(r->bytes+0x118),word(r->bytes+0x11c),0,0,0,0);
+                /* 2871DC clears t1, so 2A84A8 releases the previous SEQ. */
+                &s->motion,&prefix->motion,&b,word(r->bytes+0x118),word(r->bytes+0x11c),0,0,0,1);
             if(status)return stop(s,s->motion.frontier?s->motion.frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(&s->motion);
