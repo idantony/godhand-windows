@@ -23,10 +23,11 @@ static int check_registered_md2_om307_lethal(gh_enemy_actor *enemy,gh_om_object 
   death_half(body->bytes+0x46)==0x53&&word(body->bytes+0x4c)==10&&word(body->bytes+0x40)==UINT32_MAX&&!death_half(body->bytes+0x44)&&word(body->bytes+0x60)==3);
  uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
  enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
- for(unsigned test=0;test<20;test++){
+ const uint32_t initial_om=word(om->view.bytes+0x2f4);
+ for(unsigned test=0;test<27;test++){
   memcpy(e,saved,bytes);memcpy(body->bytes,published,sizeof(published));enemy->entry.resource=resource;enemy->entry.published=published_flag;state->stage=om_stage;
-  const uint16_t hp=test==1?1:test==2?10:test==3?11:test==4?0:5;
-  const int negative=test>=4;const uint32_t timer=test==1?0:1109393408u;
+  const uint16_t hp=test>=20?6:test==1?1:test==2?10:test==3?11:test==4?0:5;
+  const int negative=test>=4&&test!=20;const uint32_t timer=test==1||test>=20?0:1109393408u;
   memcpy(e+0x2f4,&(uint32_t){0x00010101u},4);memcpy(e+0x54a,&hp,2);memset(e+0x54c,0,4);memset(e+0x3ac,0,2);
   memcpy(e+0x16d0,&(uint32_t){0x04200082},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
   memset(e+0x770,0,4);memset(e+0x1740,0,4);memset(e+0x1734,0,4);memcpy(e+0x173c,&(uint32_t){3202619648u},4);memcpy(e+0x17cc,&timer,4);
@@ -34,6 +35,14 @@ static int check_registered_md2_om307_lethal(gh_enemy_actor *enemy,gh_om_object 
   memset(e+0x17bc,0,1);e[0x17bd]=1;memset(e+0x5b4,0,8);memcpy(e+0x16e8,&(uint32_t){77},4);memset(e+0x16ec,0,4);
   memset(init->heat,0,sizeof(init->heat));memset(player->view.bytes+0x5fc,0,4);memset((uint8_t*)b->entry.save.bytes+0x1c,0,4);
   gh_game_mt_seed_0030f2b0(&init->random,12);gh_game_mt expected=init->random;
+  if(test>=20){
+   memcpy(om->view.bytes+0x2f4,&(uint32_t){test==21?0x402u:0x302u},4);
+   memcpy(e+0x2f4,&(uint32_t){test==22?0x00020a01u:0x00030a01u},4);
+   memcpy(e+0x16d0,&(uint32_t){test==23?0x04200002u:0x04210002u},4);
+   memcpy(e+0x17ac,&(uint32_t){test==24?17u:16u},4);
+   memcpy(e+0x17b4,&(uint32_t){test==25?9u:10u},4);
+   if(test==26)memcpy(e+0x54c,&(float){1},4);
+  }
   if(test==5)memcpy(e+0x2f4,&(uint32_t){0x00011500},4);
   if(test==6)memcpy(e+0x16d0,&(uint32_t){0x04200002},4);
   if(test==7)memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
@@ -71,8 +80,9 @@ static int check_registered_md2_om307_lethal(gh_enemy_actor *enemy,gh_om_object 
  }
  enemy->entry.resource=resource;enemy->entry.published=published_flag;state->stage=om_stage;
  memcpy(e,saved,bytes);memcpy(body->bytes,old_body,sizeof(old_body));init->hitarea_native->last_hit_actors[body->index]=old_source;
+ memcpy(om->view.bytes+0x2f4,&initial_om,4);
  memcpy(matrix,old_matrix,64);memcpy(om->view.alias_f0,old_position,12);memcpy(shape.record,&old_shape,4);
  memcpy(init->heat,heat,sizeof(heat));memcpy((uint8_t*)b->entry.save.bytes+0x1c,score,4);memcpy(player->view.bytes+0x5fc,&boost,4);
  init->random=random;b->entry.work->room=room;enemy->entry.b.boot_elf=old_elf;enemy->entry.b.boot_elf_bytes=old_elf_size;free(before);free(saved);
- puts("PASS real OM307 box Give53/10 -> registered MD2 front-stun HP1/5/10 lethal and11 alive: original A01, cooldown3, zero TakeMT, retained lethal retry, score24, existing timer/no-timer stun1+impact3MT and16 fresh/identity/domain refusals; post5..12 retained, foreign13 rejected");return 0;
+ puts("PASS real OM307 box Give53/10 -> registered MD2 front-stun HP1/5/10 lethal and11 alive: original A01, cooldown3, zero TakeMT, retained lethal retry, score24, existing timer/no-timer stun1+impact3MT and repeated A01 16->6->0 with 22 fresh/identity/domain refusals; post5..12 retained, foreign13 rejected");return 0;
 }

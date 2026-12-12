@@ -1391,10 +1391,7 @@ static int r100_om307_contact(const gh_enemy_actor *enemy,const gh_hitarea_objec
 static int registered_em0a_om307_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *source)
 {
- if(!enemy||!body||!body->bytes||body->size<0x64||!source||!source->bytes||
-    source->size!=0xce0||source->original_vtable214!=0x423608||
-    word(source->bytes+0x214)!=0x423608||half(source->bytes+0x2fe)!=0x307||
-    (word(source->bytes+0x2f4)!=0x102u&&word(source->bytes+0x2f4)!=0x202u))return 0;
+ if(!enemy||!body||!body->bytes||body->size<0x64||!gh_om307_breakup_source(source))return 0;
  const gh_enemy_entry *entry=&enemy->entry;
  const gh_actor_model *model=&entry->initialize.model.model;
  gh_title_player_view *target=NULL;const gh_title_player_view *published=NULL;
@@ -1524,18 +1521,21 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         (call->phase||(word(p+0x2f4)==0x00030a01u&&
           (int16_t)half(p+0x54a)>=0&&(uint32_t)half(p+0x54a)<=power));
     /* 431768 ->20BC88 routes the registered MD2's fatal ordinary hit to
-     * A01 before any counter RNG. Admit the observed front-stun caller,
-     * retaining fresh HP0 and other unverified low-HP poses at the guard. */
+     * A01 before any counter RNG. During the first knockdown the original
+     * cooldown can expire while the box is still published. Verify the
+     * previous loss before admitting that second hit. */
+    const int om_registered_repeat=word(p+0x2f4)==0x00030a01u&&om_behavior==0x04210002u&&
+        word(p+0x17b4)==10&&word(p+0x17ac)==half(p+0x54a)+10u&&!word(p+0x54c);
     const int om_registered_lethal=registered_om307&&!call->phase&&
         (int16_t)half(p+0x54a)>0&&half(p+0x54a)<=power&&
-        word(p+0x2f4)==0x00010101u&&om_behavior==0x04200082u&&
+        ((word(p+0x2f4)==0x00010101u&&om_behavior==0x04200082u)||om_registered_repeat)&&
         word(p+0x16d4)==0x08000000u&&!half(p+0x3ac)&&
         number(p+0x1740)<=0&&number(p+0x1734)<=0&&number(p+0x770)<=0&&
         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
     const int om_registered_lethal_done=registered_om307&&call->phase>=5&&call->phase<=12&&call->reacted&&
         call->effect==0x53&&!half(p+0x54a)&&word(p+0x2f4)==0x0a01u&&
         word(p+0x17ac)>0&&word(p+0x17ac)<=power&&word(p+0x17b4)==10&&
-        word(p+0x54c)==0x40400000u&&om_behavior==0x04200082u&&
+        word(p+0x54c)==0x40400000u&&(om_behavior==0x04200082u||om_behavior==0x04210002u)&&
         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
     if(effect==0x53&&(!om307||(rank!=1&&(!om_a01_dead_take||rank!=2))||entry->b.init->heat[0x10]||
        !player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||

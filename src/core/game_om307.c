@@ -6,6 +6,14 @@
 #include <fenv.h>
 #include <math.h>
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}static void put(uint8_t*p,size_t o,uint32_t n){memcpy(p+o,&n,4);}static void half(uint8_t*p,size_t o,uint16_t n){memcpy(p+o,&n,2);}static void vf0(uint8_t*p,size_t o){memset(p+o,0,12);put(p,o+12,0x3f800000);}static float sub(float a,float b){volatile float n=a-b;return n;}
+int gh_om307_breakup_source(const gh_title_player_view *view)
+{
+ if(!view||!view->bytes||view->size!=0xce0||view->original_vtable214!=0x423608)return 0;
+ const uint8_t *p=view->bytes;
+ const uint32_t state=w(p+0x2f4);
+ return w(p+0x214)==0x423608&&p[0x2fe]==7&&p[0x2ff]==3&&
+        (state==0x102u||state==0x202u||state==0x302u);
+}
 gh_scene_placement_status gh_om307_construct_00188f80(void*data,size_t n,gh_title_player_view*out){if(!data||!out)return GH_PLACE_ARGUMENT;if(n<0xce0)return GH_PLACE_BOUNDS;gh_scene_placement_status e=gh_om_base_construct_001b6e90(data,n,out);if(e)return e;uint8_t*p=data;put(p,0x214,0x423608);for(unsigned i=0;i<18;i++){size_t o=0x610+(size_t)i*0x60;for(unsigned j=0;j<5;j++)vf0(p,o+j*16);p[o+0x54]=0;}out->original_vtable214=0x423608;return GH_PLACE_OK;}
 static gh_scene_placement_status fail(gh_om307_state*s,uint32_t f,gh_scene_placement_status e){s->frontier=f;return e;}
 gh_scene_placement_status gh_om307_initialize_001890b0(gh_om307_state*s,gh_om_object*o,const gh_om_initializer_bindings*b,int*out){if(!s||!o||o->source.type!=0x307||!out)return GH_PLACE_ARGUMENT;*out=0;s->frontier=0;int common_return=0;gh_scene_placement_status e=gh_om_common_initialize_001b6fb8(&s->common,o,b,&common_return);if(e)return fail(s,s->common.frontier,e);if(!common_return)return fail(s,0x1b6fb8,GH_PLACE_UNSUPPORTED);if(s->stage==8){*out=1;return GH_PLACE_OK;}uint8_t*p=o->view.bytes;if(!b->door_shared||!b->door_shared->ranges307_initialized)return fail(s,0x1890b0,GH_PLACE_UNSUPPORTED);const uint8_t*ranges=b->door_shared->ranges307;unsigned anchor=ranges[4];if(anchor>=s->common.model.part_count)return fail(s,0x14bfe0,GH_PLACE_BOUNDS);const gh_actor_part*anchor_part;if(gh_actor_model_part_at(&s->common.model,anchor,&anchor_part))return fail(s,0x14bfe0,GH_PLACE_BOUNDS);

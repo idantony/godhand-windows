@@ -1,5 +1,6 @@
 #include "sdk_rotation_trig.h"
 #include "game_player_frame.h"
+#include "game_om307.h"
 #include "game_player_attack_hitarea.h"
 #include "game_action_button_set.h"
 #include "game_player_idle_input.h"
@@ -1118,11 +1119,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     source->original_vtable214==0x426e78&&w(source->bytes+0x214)==0x426e78&&
     half(source->bytes+0x2fe)==0x346&&source->bytes[0x2f4]==2&&
     source->bytes[0x2f5]>=1&&source->bytes[0x2f5]<=3;
-  const int thrown_om307=b->work->room==0x100&&source->size==0xce0&&
-    source->original_vtable214==0x423608&&w(source->bytes+0x214)==0x423608&&
-    half(source->bytes+0x2fe)==0x307&&source->bytes[0x2f4]==2&&
-    source->bytes[0x2f5]>=1&&source->bytes[0x2f5]<=3&&
-    !source->bytes[0x2f6]&&!source->bytes[0x2f7];
+  const int thrown_om307=b->work->room==0x100&&gh_om307_breakup_source(source);
   const int grenade=b->work->room==0x101&&source->size==0x680&&
     source->original_vtable214==0x4282f0&&w(source->bytes+0x214)==0x4282f0&&
     half(source->bytes+0x2fe)==0x364&&source->bytes[0x2f4]==3;
