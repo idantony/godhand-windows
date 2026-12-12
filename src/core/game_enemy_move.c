@@ -16066,6 +16066,34 @@ static int registered_md2_zero_hp_restart(const gh_enemy202_move *s,const uint8_
     !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
 }
 
+/* Matched20BEF4's stun probe selects07 for a published Give12 even
+ * without SEQ100. Its living 9D0 receiver takes the same253F14 ABC row.
+ * Retain the actual HP delta and issued C1, not a room/HP-specific exception. */
+static int registered_md2_stunned_fall(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
+    half(p+0x2f4)!=0x0701||p[0x2f6]||p[0x2f7]||p[0x17c3]||!positive_hp(p)||
+    word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+12u||
+    !isfinite(number(word(p+0x17cc)))||!(number(word(p+0x17cc))>0)||
+    !(word(p+0x16d0)&0x80u)||(word(p+0x16d0)&0x80e020u)||
+    (word(p+0x16d4)&0x180040u)||(half(p+0x3ac)&0x12cu)||
+    !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
+    !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
+    !gh_enemy_em0a_triangle_take(s->enemy,p))return 0;
+ const gh_actor_motion *m=s->runtime.motion;const gh_object_view *r=&s->runtime.entry->resource;
+ const gh_actor_motion_invocation *c=&m->original_call;const gh_title_player_view *source=NULL;
+ return r->file_extent>=0x9d8&&m->bound&&m->complete&&m->sequence_valid&&m->b.model->motion_owner==m&&
+    !m->b.borrowed_resource_owner&&!m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&
+    !m->b.borrowed_resource_handle&&!m->b.borrowed_resource_snapshot_known&&
+    m->motion.bytes==r->bytes&&m->motion.size==r->file_extent&&
+    m->motion.offset==word(r->bytes+0x9d0)&&m->sequence_offset==word(r->bytes+0x9d4)&&
+    c->complete&&c->release_previous&&c->model==m->b.model&&c->work==m->b.work&&
+    c->resource==r->bytes&&c->resource_bytes==r->file_extent&&c->motion_offset==m->motion.offset&&
+    c->candidate_offset==m->sequence_offset&&!c->start_frame_bits&&!m->start_frame_bits&&
+    c->blend_frames==2&&m->blend_frames==2&&!c->flags&&!m->flags&&
+    !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
+}
+
 /* The registered own-MD2 Triangle receiver reaches selector07. The user's
  * ELF maps dep20A through440300/4404E0 to ABC/AC4; this is not the B4C
  * scenery fall. Admit only the observed front contact and its bound suffix. */
@@ -16088,7 +16116,7 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         const int amplified=positive_hp(p)&&power==24&&saved==half(p+0x54a)+24u;
         const int lethal=!half(p+0x54a)&&power==12&&saved<=power&&
             (saved||registered_md2_zero_hp_restart(s,p));
-        return (amplified||lethal)&&gh_enemy_em0a_triangle_take(s->enemy,p)&&
+        return (amplified||lethal||registered_md2_stunned_fall(s,p))&&gh_enemy_em0a_triangle_take(s->enemy,p)&&
             !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
     }
     const gh_actor_motion *motion=s->runtime.motion;
@@ -18096,7 +18124,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if(!s->state1_phase){
-        if(wait||front||registered_md2_zero_hp_restart(s,p))s->wait_resource=entry->resource.source;
+        if(wait||front||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p))s->wait_resource=entry->resource.source;
         p[0x1864]=0;
         if(p[0x2f6]==0){
             put(p+0x16d0,(word(p+0x16d0)&~0x8000u)|2u);

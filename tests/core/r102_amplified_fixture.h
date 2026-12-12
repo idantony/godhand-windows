@@ -9,6 +9,7 @@
 #include "registered_md2_fall_counter_fixture.inc"
 #include "registered_md2_getup_fixture.inc"
 #include "md2_dead_triangle_fixture.inc"
+#include "registered_md2_stunned_fall_fixture.inc"
 #include "md2_zero_impulse_counter_triangle_fixture.inc"
 static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
@@ -187,6 +188,8 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  CHECK(!check_registered_md2_fall_counter(enemy,player));
  CHECK(!check_md2_dead_triangle_fixture(enemy,player,elf,elf_size,room_state,disc,room_bundle,navigation));
  CHECK(!check_md2_zero_impulse_counter_triangle(enemy,player,elf,elf_size));
+ CHECK(!check_registered_md2_stunned_fall(enemy,player,elf,elf_size,room_state,disc,room_bundle,navigation,17));
+ CHECK(!check_registered_md2_stunned_fall(enemy,player,elf,elf_size,room_state,disc,room_bundle,navigation,30));
  CHECK(!check_registered_md2_getup(enemy,player,elf,elf_size));
  /* Run the shared counter helper through real camera/ground/root tails.
   * Only the already-tested C1 release transport is a component probe. */
