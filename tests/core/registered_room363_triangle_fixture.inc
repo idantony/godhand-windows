@@ -1,5 +1,5 @@
 #include "game_om382.h"
-/* R102 stamp4: original 0200/TXE0 factory -> registered MD0/0227.
+/* R102 stamp3: original 0200 factory -> registered MD0/0200.
  * Pose/HP are explicit component inputs; Give/Take comes from real collision. */
 #include "registered_room363_drop_fixture.inc"
 static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bindings,
@@ -80,7 +80,9 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
  const gh_actor_motion_invocation certificate=actual->original_call;
  const gh_object_view weapon_resource=weapon->resource;const void *external_owner=weapon->initialization->model.external_owner;
  const uint32_t weapon_handle=enemy->timers.room_weapon_handle;
- for(unsigned test=0;test<16;test++){
+ /* Run the live Move last, since it replaces the 4CC motion. */
+ for(unsigned trial=1;trial<=16;trial++){
+  const unsigned test=trial%16;
   enemy->timers.room_weapon_stage=5;enemy->timers.room_weapon_handle=weapon_handle;actual->original_call=certificate;
   weapon->resource=weapon_resource;weapon->initialization->model.external_owner=external_owner;
   memcpy(e,base,bytes);memcpy(body->bytes,published,sizeof(published));enemy->entry.published=1;enemy->entry.resource=resource;enemy->motion.motion.b=motion;
@@ -122,6 +124,22 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&call.impact.bank==0x58&&call.impact.index==0x12&&
    call.impact.scale==1&&call.impact.mode==-1&&!memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  gh_enemy202_move fall={.stage=8,.dispatch_pc=0x24c0f0};
+  CHECK(gh_enemy_room363_attached(enemy)&&gh_enemy_room363_take_clip(actual->b.model));
+  actual->original_call.release_previous=1;
+  CHECK(gh_enemy202_move_00208be0(&fall,enemy,&player->view,elf,elf_size)&&fall.frontier==0x24c0f0&&
+   !fall.state1_phase&&!memcmp(&expected,&init->random,sizeof(expected)));
+  actual->original_call=certificate;
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  status=gh_enemy202_move_00208be0(&fall,enemy,&player->view,elf,elf_size);
+  fprintf(stderr,"ROOM363 Move status%u pc%08X phase%u drop%u mt%u/%u state%08X\n",status,fall.frontier,
+   fall.state1_phase,!(draw&3),init->random.index,expected.index,word(e+0x2f4));
+  CHECK(status&&fall.frontier==0x2a8608&&fall.state1_phase==8&&fall.reaction_resource_offset==0x5e0&&
+   actual->original_call.complete&&actual->original_call.release_previous&&actual->original_call.blend_frames==5&&
+   actual->motion.offset==word(resource.bytes+0x5e0)&&actual->sequence_offset==word(resource.bytes+0x5e4)&&
+   !memcmp(&expected,&init->random,sizeof(expected))&&gh_enemy_timers_room_weapon(&enemy->timers)==((draw&3)?weapon:NULL));
+  CHECK(gh_enemy202_move_00208be0(&fall,enemy,&player->view,elf,elf_size)&&fall.frontier==0x2a8608&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
  }
  enemy->timers.room_weapon_stage=5;enemy->timers.room_weapon_handle=weapon_handle;weapon->resource=weapon_resource;weapon->initialization->model.external_owner=external_owner;
  enemy->entry.published=1;enemy->entry.resource=resource;enemy->motion.motion.b=motion;memcpy(e,base,bytes);

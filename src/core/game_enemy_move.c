@@ -16365,7 +16365,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
                 return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
             put(p+0x104,bits(angle));
         }
-        s->reaction_resource_offset=arena_em0a||em03||registered?(side?0xac4:0xabc):
+        s->reaction_resource_offset=r103_arena_em0a(&enemy->entry)||em03||registered?(side?0xac4:0xabc):
             (side?0x5e8:0x5e0);
         s->state1_phase=em03?17:7;
     }
