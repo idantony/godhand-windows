@@ -62,6 +62,7 @@ typedef struct {
 int gh_enemy_registered_roulette_shockwave_take(const gh_enemy_actor *);
 /* 26AB20 attachment, 21FD50 C1 and published Give12 are separate lifetimes. */
 int gh_enemy_room363_attached(const gh_enemy_actor *);
+int gh_enemy_em27_room363_square_post(const gh_enemy_actor *,const uint8_t *,const gh_title_player_view *);
 int gh_enemy_room363_take_clip(const gh_actor_model *);
 int gh_enemy_room363_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_registered_om307_take(const gh_enemy_actor *);

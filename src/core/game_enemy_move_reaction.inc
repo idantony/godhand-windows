@@ -762,6 +762,18 @@ static int registered_room363_fall(const gh_enemy202_move *s,const uint8_t *p)
         bound_recovery_row(s,0x5e0)&&completed_registered_motion_call(s,0,5,0);
 }
 
+static int registered_em27_held_square(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const uint32_t power=word(p+0x17b4);
+ if(half(p+0x2f4)!=0x101||p[0x2f6]>1||p[0x2f7]||!positive_hp(p)||
+    (power!=6&&power!=8&&power!=12)||word(p+0x17ac)!=half(p+0x54a)+power||
+    !s->enemy||s->runtime.motion!=&s->enemy->motion.motion||s->runtime.entry!=&s->enemy->entry||
+    !r102_armed_em27(s->enemy,p)||invalid_registered_motion_witness(s))return 0;
+ if(!p[0x2f6])return gh_enemy_em27_room363_square_post(s->enemy,p,s->player);
+ return (bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))&&
+    completed_registered_motion_call(s,0,2,p[0x17c3]?2:0);
+}
+
 static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(!s->enemy||!positive_hp(p)||half(p+0x2f4)!=0x0101||p[0x2f6]>1||p[0x2f7]||

@@ -1,4 +1,5 @@
 #include "game_enemy_damage.h"
+#include "registered_em27_room363.h"
 #include "game_enemy_move.h"
 #include "game_effect_create.h"
 #include "native_frontier_summary.h"
@@ -593,6 +594,43 @@ static int r101_wave4_em27(const gh_enemy_actor *enemy,const uint8_t *actor)
         enemy->entry.object.view.size>0x1650&&enemy->entry.object.view.original_vtable214==0x4479c8&&
         word(actor+0x564)==0x227&&half(actor+0x2fe)==0x202&&actor[0x1650]==6&&
         (stamp==0x1e||stamp==0x26);
+}
+
+/* 20A4CC amplifies the published Give, including a live 21FD50 swing.
+ * Preserve the source and the same held runtime OM through the two
+ * post-Take consumers before 24DA80 replaces the outgoing motion. */
+static int exchanged_363_square(const gh_enemy_actor *enemy,const uint8_t *p,
+    const gh_title_player_view *player,int committed)
+{
+ if(!enemy||!p||!player||!player->bytes||player->size<0x1684||player->original_vtable214!=0x41d220||
+    word(player->bytes+0x214)!=0x41d220||half(player->bytes+0x2fe)!=0x100||word(player->bytes+0x5fc)||
+    enemy->entry.object.view.bytes!=p||enemy->entry.object.view.size<=0x17c3||
+    (committed?word(p+0x2f4)!=0x101:word(p+0x2f4)!=0x51600)||
+    word(p+0x564)!=0x227||word(p+0x6ec)||half(p+0x3ac)!=0x900||
+    enemy->timers.held||enemy->timers.room_weapon_drop_stage||!enemy->hitareas.created[0])return 0;
+ const gh_actor_model *model=&enemy->entry.initialize.model.model;
+ const gh_om_object *object=gh_enemy_timers_room_weapon(&enemy->timers);
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_title_player_view *source=NULL;
+ gh_title_player_view *owner=NULL;
+ if(!object||model->motion_owner!=&enemy->motion.motion||
+    gh_registered_em27_room363(model,&object->view)!=object||
+    !gh_registered_em27_room363_attack_motion(model)||body->fallback||body->group!=2||
+    !body->state||body->state!=enemy->entry.b.init||body->state->heat[0x10]||
+    !body->bytes||body->size<0x64||gh_hitarea_object_actor(body,&owner)||owner!=&enemy->entry.object.view||
+    gh_hitarea_object_last_hit_actor(body,&source)||source!=player||word(body->bytes+0x40)||
+    word(body->bytes+0x60)!=3||half(body->bytes+0x46)!=7)return 0;
+ const uint32_t power=word(body->bytes+0x4c);
+ const unsigned se=half(body->bytes+0x44);
+ if(!(((power==3||power==4)&&se==100)||(power==6&&se==10)))return 0;
+ const uint32_t previous=committed?word(p+0x17ac):half(p+0x54a);
+ return previous>power*2&&previous<=INT16_MAX&&
+    (!committed||(word(p+0x17b4)==2*power&&half(p+0x54a)==previous-2*power));
+}
+
+int gh_enemy_em27_room363_square_post(const gh_enemy_actor *enemy,const uint8_t *p,const gh_title_player_view *player)
+{
+ return exchanged_363_square(enemy,p,player,1);
 }
 
 static int original_em27_punch(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
@@ -3370,7 +3408,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * EM00 versus EM03 or the current attack row.  Keep the same live
          * default owner, unarmed selectors and retained Give contract. */
         const int canonical_square=effect==7&&registered_default_contact_profile(enemy,p,effect,1);
-        const int verified_motion = card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int armed_square=effect==7&&rank==1&&source==player&&em27_punch&&exchanged_363_square(enemy,p,player,0);
+        const int verified_motion = armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
@@ -4293,7 +4332,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const gh_title_player_view *amplified_source=NULL;
     const int registered_amplified=(effect==7||triangle)&&
         !gh_hitarea_object_last_hit_actor(body,&amplified_source)&&
-        registered_md2_amplified_post(enemy,body,amplified_source);
+        (registered_md2_amplified_post(enemy,body,amplified_source)||
+         (effect==7&&exchanged_363_square(enemy,p,amplified_source,1)));
     if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !body_collateral && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !room_unarmed_punch(enemy, p, effect) &&
          !em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
@@ -4591,7 +4631,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         !gh_hitarea_object_last_hit_actor(body,&triangle_source)&&triangle_source==player;
     const gh_title_player_view *square_source=NULL;
     const int registered_square=!call->effect&&(int32_t)word(init->enemies+0x514)<=0&&
-        registered_default_amplified_post(enemy,p,half(body->bytes+0x46))&&
+        (registered_default_amplified_post(enemy,p,half(body->bytes+0x46))||
+         exchanged_363_square(enemy,p,player,1))&&
         !gh_hitarea_object_last_hit_actor(body,&square_source)&&square_source==player;
     if(registered_triangle||registered_square||(registered_md2_amplified_post(enemy,body,player)&&
        (call->effect==0x12||(!call->effect&&half(body->bytes+0x46)==7)))){
