@@ -1476,12 +1476,27 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int om_a01_dead_take=om_behavior==0x04210002u&&
         (call->phase||(word(p+0x2f4)==0x00030a01u&&
           (int16_t)half(p+0x54a)>=0&&(uint32_t)half(p+0x54a)<=power));
+    /* 431768 ->20BC88 routes the registered MD2's fatal ordinary hit to
+     * A01 before any counter RNG. Admit the observed front-stun caller,
+     * retaining fresh HP0 and other unverified low-HP poses at the guard. */
+    const int om_registered_lethal=registered_om307&&!call->phase&&
+        (int16_t)half(p+0x54a)>0&&half(p+0x54a)<=power&&
+        word(p+0x2f4)==0x00010101u&&om_behavior==0x04200082u&&
+        word(p+0x16d4)==0x08000000u&&!half(p+0x3ac)&&
+        number(p+0x1740)<=0&&number(p+0x1734)<=0&&number(p+0x770)<=0&&
+        gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
+    const int om_registered_lethal_done=registered_om307&&call->phase>=5&&call->phase<=12&&call->reacted&&
+        call->effect==0x53&&!half(p+0x54a)&&word(p+0x2f4)==0x0a01u&&
+        word(p+0x17ac)>0&&word(p+0x17ac)<=power&&word(p+0x17b4)==10&&
+        word(p+0x54c)==0x40400000u&&om_behavior==0x04200082u&&
+        gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
     if(effect==0x53&&(!om307||(rank!=1&&(!om_a01_dead_take||rank!=2))||entry->b.init->heat[0x10]||
        !player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
        (!om_counter&&!om_a01_dead_take&&!registered_om307)||
        (!registered_om307&&word(p+0x16d4)!=0x08000000u)||
        (registered_om307&&((om_behavior&0x80e020u)||(word(p+0x16d4)&0x80040u)||
-          (int16_t)half(p+0x54a)<=0||(!call->phase&&half(p+0x54a)<=power)||p[0x17bc]||p[0x17bd]>1))||
+          ((int16_t)half(p+0x54a)<=0&&!om_registered_lethal_done)||
+          (!call->phase&&half(p+0x54a)<=power&&!om_registered_lethal)||p[0x17bc]||p[0x17bd]>1))||
        (half(p+0x3ac)&0x12cu)||
        (om_a01_dead_take&&half(p+0x3ac)))){
 #ifdef GH_NATIVE_STARTUP_QA

@@ -6039,6 +6039,8 @@ static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_pla
  puts("PASS real registered EM00 owner, ELF power0/4/13/29 -> collision Take (canonical dep200/203 Triangle included; cue contract only, not PCM), independent later skill29/0, attack+recovery poses, rear mandatoryMT, variant1 cue pause, HP/timer restored once and reset after cue");return 0;
 }
 
+#include "registered_md2_om307_lethal_fixture.inc"
+
 static int check_registered_om307_contact(gh_enemy_actor *enemy,gh_om_object *om,
  gh_om307_state *state,const gh_enemy_actor_bindings *b,gh_game_title_player *player,
  gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size)
@@ -6195,6 +6197,7 @@ static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundl
  uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
  gh_title_player_view *published_source=init->hitarea_native->last_hit_actors[body->index];
  CHECK(!check_registered_om307_contact(registered,om,state,b,player,ledger,lb,elf,elf_size));
+ CHECK(!check_registered_md2_om307_lethal(registered,om,state,b,player,ledger,lb,elf,elf_size));
  memcpy(body->bytes,published,sizeof(published));
  init->hitarea_native->last_hit_actors[body->index]=published_source;
  const uint32_t om_vtable=om->view.original_vtable214;const size_t om_size=om->view.size;
