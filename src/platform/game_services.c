@@ -8402,7 +8402,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   {0x3d0,1.0f,1000,0xdc},
   {0x3d1,0.5f,500,0xdf}
  };
- if(kind==0x3c1){
+ if(kind==0x3c1||kind==0x3d7){
   const gh_om_object *owner=NULL;
   if(!gh_om_factory_runtime_item_owner(&s->om_factory,item,kind,&owner))return GH_OBJSTEP_ARGUMENT;
  }
@@ -8414,7 +8414,9 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
    break;
   }
  }
- const int boss_currency=room==0x103&&kind==0x3d7;
+ /* 429AC0[3D7-3BC] ->1C15CC. The registered D7 drop awards 1000
+  * and issues CORE DE or the transformed player's 2:C8. */
+ const int d7_currency=kind==0x3d7;
  const int devil_currency=room==0x100&&kind==0x3d8;
  const gh_om_object *registered_orb=NULL;
  const int roulette_orb=kind==0x3e0&&(room==0x101||(gh_om_runtime_pickup_supported(room,kind)&&
@@ -8425,7 +8427,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
  const int large_currency=room==0x101&&kind==0x3c3;
  if((room==0x100||room==0x101||room==0x102)&&kind==0x3df)return om_attack_boost_0012c708(s,pickup,item,frontier);
  if(!(((room>=0x100&&room<=0x103)&&kind==0x3d6)||
-      (room>=0x100&&room<=0x103&&kind==0x3c4)||heal||boss_currency||key_card||road_key||placed_currency||large_currency||roulette_orb||devil_currency))return GH_OBJSTEP_ARGUMENT;
+      (room>=0x100&&room<=0x103&&kind==0x3c4)||heal||d7_currency||key_card||road_key||placed_currency||large_currency||roulette_orb||devil_currency))return GH_OBJSTEP_ARGUMENT;
  *frontier=0;
  const gh_title_player_view *player=&s->title_player.view;
  uint8_t *work=(uint8_t *)s->b.work;
@@ -8460,7 +8462,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
    count=count>=8?9:count<-1?0:count+1;
    memcpy(save+offset,&count,sizeof(count));
   }else if(roulette_orb?roulette_full:!heal||hp==maximum){
-   const int payout=heal?heal->gold:devil_currency?2000:roulette_orb?300:boss_currency?1000:large_currency?500:placed_currency?placed_currency:200;
+   const int payout=heal?heal->gold:devil_currency?2000:roulette_orb?300:d7_currency?1000:large_currency?500:placed_currency?placed_currency:200;
    const int32_t amount=(premium?2:1)*payout;
    int32_t count,money;
    memcpy(&count,save+0x24,4);memcpy(&money,save+0x20,4);
@@ -8490,7 +8492,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   }
   /* Original 13E2F8 returns without drawing. The live HUD consumes +24/+28. */
   const int devil=(u32(player->bytes+0x15f4)&0x1000u)!=0;
-  const int16_t program=heal?heal->program:(placed_currency||devil_currency)?0xdc:(boss_currency||large_currency)?0xde:
+  const int16_t program=heal?heal->program:(placed_currency||devil_currency)?0xdc:(d7_currency||large_currency)?0xde:
       (key_card||road_key)?0xd3:0xd4;
   pickup->sound=(gh_motion_sound_request){.model=&s->player_model,.actor=player,
       .bank=devil?2:0,.program=devil?200:program};
