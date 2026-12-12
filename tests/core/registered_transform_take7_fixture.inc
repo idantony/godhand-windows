@@ -269,12 +269,14 @@ static void transform_exhaustion_take_component(gh_enemy_entry *e,gh_enemy_devil
 
  const size_t threshold_offset=0x3bf160-0xff000;TM_CHECK(e->b.boot_elf_bytes>=threshold_offset+20);
  const uint8_t *thresholds=(const uint8_t*)e->b.boot_elf+threshold_offset;
- for(unsigned sample=0;sample<2;++sample)for(unsigned selector=0;selector<3;++selector){
+ for(unsigned sample=0;sample<3;++sample)for(unsigned selector=0;selector<3;++selector){
   memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);memset(save,0,sizeof(save));
-  const uint16_t initial_hp=sample?299:217;
+  const uint16_t initial_hp=sample==2?330:sample?299:217;
   tf_put(a+0x548,(uint32_t)initial_hp<<16|initial_hp);tf_put(a+0x54c,0);tf_put(a+0x770,0);
   tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);tf_put(a+0x5b4,0);tf_put(a+0x5b8,0);
-  tf_put(a+0x16d0,0x04200102);tf_put(a+0x16d4,0x08100000);tf_put(a+0x2f4,0x00010001);
+  tf_put(a+0x16d0,sample==2?0x0c200502:0x04200102);tf_put(a+0x16d4,0x08100000);
+  /* east91: the authentic Give2A interrupts EM20's1200/phase6. */
+  tf_put(a+0x2f4,sample==2?0x00061200:0x00010001);
   memset(a+0x3ac,0,2);memset(a+0x17ca,0,2);a[0x17bc]=(uint8_t)selector;
   tf_put(a+0x16e8,37);tf_put(a+0x16ec,0);
   tf_put(player_bytes+0x2f4,0x00010900);tf_put(player_bytes+0x15f4,0x10);
@@ -283,23 +285,32 @@ static void transform_exhaustion_take_component(gh_enemy_entry *e,gh_enemy_devil
   gh_game_mt_seed_0030f2b0(&init->random,7);gh_game_mt expected=init->random;uint32_t draw;
   if(selector==1)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
-  for(unsigned bad=0;bad<4;++bad){
-   memcpy(body->bytes,packet,body->size);e->resource=resource;
+  for(unsigned bad=0;bad<10;++bad){
+   memcpy(a,before,sizeof(before));memcpy(body->bytes,packet,body->size);e->resource=resource;
    if(bad==0)tf_put(body->bytes+0x4c,6);
    if(bad==1)tf_put(body->bytes+0x60,1);
    if(bad==2)e->resource.source.generation++;
    if(bad==3)player_bytes[0x1684]=0;
+   if(bad==4)memcpy(a+0x54a,&(uint16_t){5},2);
+   if(bad==5)memcpy(a+0x3ac,&(uint16_t){0x100},2);
+   if(bad==6)tf_put(a+0x16d4,word(a+0x16d4)|0x40000u);
+   if(bad==7)memcpy(a+0x3ac,&(uint16_t){8},2);
+   if(bad==8)memcpy(a+0x54a,&(uint16_t){0},2);
+   if(bad==9)init->heat[0x10]=1;
+   uint8_t denied_actor[GH_EM202_BYTES];memcpy(denied_actor,a,sizeof(denied_actor));
    gh_enemy202_hit_call denied={0};gh_game_mt unchanged=init->random;
    TM_CHECK(gh_enemy_devil_hit_0020a178(&denied,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
-    !denied.phase&&!memcmp(a,before,sizeof(before))&&!memcmp(&unchanged,&init->random,sizeof(unchanged)));
-   player_bytes[0x1684]=1;
+    !denied.phase&&!memcmp(a,denied_actor,sizeof(before))&&!memcmp(&unchanged,&init->random,sizeof(unchanged)));
+   player_bytes[0x1684]=1;init->heat[0x10]=0;
   }
-  memcpy(body->bytes,packet,body->size);e->resource=resource;
+  memcpy(a,before,sizeof(before));memcpy(body->bytes,packet,body->size);e->resource=resource;
   gh_enemy202_hit_call call={0};
   TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
    call.phase==5&&call.reacted&&word(a+0x2f4)==0x101&&death_half(a+0x54a)==initial_hp-5&&
    word(a+0x17b4)==5&&word(a+0x16e8)==37&&!word(a+0x16ec)&&!word(init->heat)&&
    !memcmp(&expected,&init->random,sizeof(expected)));
+  TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
+   death_half(a+0x54a)==initial_hp-5&&!memcmp(&expected,&init->random,sizeof(expected)));
   TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));const unsigned stun=8u<<(draw&1u);
   for(unsigned i=0;i<3;++i)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   TM_CHECK(!gh_enemy_devil_take_post_00208be0(&call,e,&finish->hitareas,&player.view,thresholds,&pc)&&

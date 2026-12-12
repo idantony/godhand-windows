@@ -2719,7 +2719,9 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         const int exhausted=!normal_enemy&&effect==0x2a&&registered_transform_exhaustion(entry,body,player);
         if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(flags&0x12cu)||
            (behavior&0x840020u)||(status&((exhausted||registered_transform_triangle(entry,body,player))?0x080040u:0x180040u))||
-           (exhausted&&(hp<=5||word(p+0x2f4)!=0x00010001u||!rank||rank>5||
+           /* Give2A's20C8D8 receiver arm does not inspect packed state.
+            * A genuine exhaustion contact can interrupt the live1200 attack. */
+           (exhausted&&(hp<=5||!rank||rank>5||
                        (status&0x04040000u)||(behavior&0xe000u))))
             return stop(frontier,0x20a394);
         put_half(p+0x3ac,flags);
