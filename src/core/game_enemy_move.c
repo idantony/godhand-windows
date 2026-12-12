@@ -4285,12 +4285,28 @@ static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,fl
          r102_em03_stamp8(s->enemy->b.entry.work,p))));
 }
 
+/* 2146F0 (ended clip) and 2147AC (rank check) both call 262AA8.
+ * 2705D8 can replace the state bytes before the second call. Authenticate
+ * the retained MD2 turn invocation across that change. Neither the common
+ * selector nor 2634D0 selects EM0A by its placement number. */
+static int registered_em0a_turn_choice(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(s->pending_ai_pc!=0x214298||!s->enemy||s->runtime.entry!=&s->enemy->entry||
+       s->runtime.motion!=&s->enemy->motion.motion||s->runtime.entry->object.view.bytes!=p||
+       !positive_hp(p)||word(p+0x564)!=0x20a||word(p+0x708)||
+       s->enemy->timers.held||s->enemy->timers.room_weapon_handle||s->enemy->timers.room_weapon_stage||
+       !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b))return 0;
+    const uint16_t flags=s->runtime.motion->original_call.flags;
+    return (flags==0||flags==2)&&completed_registered_motion_call(s,0,5,flags)&&
+        (bound_recovery_row(s,0x85c)||bound_recovery_row(s,0x864));
+}
+
 static gh_actor_motion_status em0a_attack_choice_002634d0(gh_enemy202_move *s,
-    uint8_t *p,float distance,unsigned heat,int *chosen)
+    uint8_t *p,float distance,unsigned heat,int *chosen,int turn_owner)
 {
     gh_enemy_actor *enemy=s->enemy;
     const gh_title_player_view *actor=&enemy->entry.object.view;
-    if(((half(p+0x640)||p[0x1650]!=3)&&!r102_gate_em0a(enemy->b.entry.work,p)&&!r103_arena_em0a(&enemy->entry))||
+    if(((half(p+0x640)||p[0x1650]!=3)&&!turn_owner&&!r102_gate_em0a(enemy->b.entry.work,p)&&!r103_arena_em0a(&enemy->entry))||
        word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers))
         return stop(s,0x2634d0,GH_ACTOR_MOTION_UNSUPPORTED);
     float from[3],target[3],angle;
@@ -4569,7 +4585,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         return attack_choice_ordinary_far(s,p,distance,face,chosen);
     const int gate_em0a=r102_gate_em0a(enemy->b.entry.work,p);
     const int arena_em0a=r103_arena_em0a(&enemy->entry);
-    if(dependency!=0x20a||(room!=0x100&&!gate_em0a&&!arena_em0a))
+    const int turn_owner=dependency==0x20a&&room!=0x200&&room!=0x204&&registered_em0a_turn_choice(s,p);
+    if(dependency!=0x20a||(room!=0x100&&!gate_em0a&&!arena_em0a&&!turn_owner))
         return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->substate67_stage==52||s->substate67_stage==61)return stop(s,0x273c38,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!isfinite(distance)||!isfinite(face))return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -4580,7 +4597,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     }
     if((int32_t)word(manager+0x530)>0)return stop(s,0x26e258,GH_ACTOR_MOTION_UNSUPPORTED);
     if(distance>=16&&!(word(p+0x1644)&0x40000000u)&&(int32_t)word(p+0x16ec)<1){
-        if((half(p+0x640)||p[0x1650]!=3)&&!gate_em0a&&!arena_em0a)
+        if((half(p+0x640)||p[0x1650]!=3)&&!gate_em0a&&!arena_em0a&&!turn_owner)
             return stop(s,0x26e588,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_status status=enemy_home_range_0026e588(s,p,distance,chosen);
         if(status||*chosen)return status;
@@ -4653,7 +4670,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                 }
                 static const float angular_limits[]={0,0.5235988f,1.0471976f,1.2217305f,1.5707964f,2.3561945f};
                 if(fabsf(turn)>angular_limits[heat])return GH_ACTOR_MOTION_OK;
-                return em0a_attack_choice_002634d0(s,p,distance,heat,chosen);
+                return em0a_attack_choice_002634d0(s,p,distance,heat,chosen,turn_owner);
             }
         }
     }
