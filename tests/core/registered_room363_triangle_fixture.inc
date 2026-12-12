@@ -160,6 +160,28 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
   CHECK(!status&&!pc&&next.phase==5&&next.reacted==!counter&&word(e+0x17ac)==50&&word(e+0x17b4)==12&&
    word(e+0x2f4)==(counter?0x901:0x10701)&&death_half(e+0x54a)==(counter?50:38)&&
    !memcmp(&expected,&init->random,sizeof(expected)));
+  /* At the landing, +6EC overrides both ordinary get-up rows. */
+  enemy->b.canonical_rate=NULL;
+  for(unsigned side=0;side<2;side++){
+   const unsigned row=side?0x7a4:0x7ac;
+   memcpy(e+0x2f4,&(uint32_t){0xd01},4);memcpy(e+0x3ac,&(uint16_t){side?0x218:8},2);
+   memset(e+0x5b4,0,4);
+   enemy->timers.room_weapon_handle++;
+   gh_enemy202_move stale={.stage=8};
+   CHECK(gh_enemy202_move_00208be0(&stale,enemy,&player->view,elf,elf_size)&&stale.frontier==0x257d34&&
+    !stale.substate67_motion.active&&!memcmp(&expected,&init->random,sizeof(expected)));
+   enemy->timers.room_weapon_handle=weapon_handle;
+   gh_enemy202_move wake={.stage=8};
+   status=gh_enemy202_move_00208be0(&wake,enemy,&player->view,elf,elf_size);
+   fprintf(stderr,"ROOM363 getup row%X status%u pc%08X state%08X\n",row,status,wake.frontier,word(e+0x2f4));
+   CHECK(status&&wake.frontier==0x157c18&&word(e+0x2f4)==0x10d01&&
+    actual->original_call.complete&&actual->original_call.release_previous&&actual->original_call.blend_frames==10&&
+    actual->motion.offset==word(resource.bytes+row)&&actual->sequence_offset==word(resource.bytes+row+4)&&
+    gh_enemy_room363_attached(enemy)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   gh_enemy202_move resume={.stage=8};
+   CHECK(gh_enemy202_move_00208be0(&resume,enemy,&player->view,elf,elf_size)&&resume.frontier==0x157c18&&
+    !resume.substate67_motion.active&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
  }
  enemy->timers.room_weapon_stage=5;enemy->timers.room_weapon_handle=weapon_handle;weapon->resource=weapon_resource;weapon->initialization->model.external_owner=external_owner;
  enemy->entry.published=1;enemy->entry.resource=resource;enemy->motion.motion.b=motion;memcpy(e,base,bytes);

@@ -1884,6 +1884,9 @@ static int registered_em00_wall_getup(const gh_enemy202_move *s,const uint8_t *p
  if(!entering&&!returning)return 0;
  if(entering&&!p[0x2f6]&&motion->complete&&bound_recovery_row(s,0x584))return 1;
  const gh_actor_motion_call *call=&s->substate67_motion;
+ const gh_enemy_timers *t=&s->enemy->timers;
+ if(t->room_weapon_stage||t->room_weapon_factory||t->room_weapon_handle)
+    return gh_enemy_room363_attached(s->enemy)&&(bound_recovery_row(s,0x7a4)||bound_recovery_row(s,0x7ac));
  for(size_t row=0x358;row<=0x368;row+=8){
   if((returning||p[0x2f6]==1)&&motion->complete&&bound_recovery_row(s,row))return 1;
   if(returning&&!call->complete&&call->next.model==motion->b.model&&
@@ -3905,14 +3908,23 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
          * selects the same default range at 2636FC. */
         const int r102=weapon_kind==0x363&&dependency==0x200&&
             gh_enemy_timers_room_weapon(&enemy->timers);
-        if(!stamp18&&!r101&&!r102)return stop(s,0x263560,GH_ACTOR_MOTION_UNSUPPORTED);
+        const int exchanged=weapon_kind==0x363&&dependency==0x227&&
+            registered_exchanged_pickup_owner(s,p)&&gh_enemy_room363_attached(enemy)&&
+            completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)&&
+            (bound_recovery_row(s,0x44c)||bound_recovery_row(s,0x454));
+        if(!stamp18&&!r101&&!r102&&!exchanged)return stop(s,0x263560,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(exchanged){
+            const uint8_t *entry=elf_span(s->elf,s->elf_bytes,0x444530,4);
+            if(!entry||word(entry)!=0x2636c0)return stop(s,0x263698,GH_ACTOR_MOTION_UNSUPPORTED);
+        }
         const unsigned delay=stamp18?30:0;
-        /* 263560's default armed branch draws only below 4.5 squared.
-         * A failed draw still advances the canonical MT state. */
+        /* 2636C0 takes odd draws for runtime227. The default 2636FC
+         * branch takes multiples of eight. Both preserve a losing draw. */
         if(distance<20.25f){
             if(gh_game_mt_next_0030f348(&random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(!(draw&7u))return commit_attack_0026ee40(s,p,random,heat,0x16,100,delay,chosen);
+            if(exchanged?(draw&1u):!(draw&7u))
+                return commit_attack_0026ee40(s,p,random,heat,0x16,100,delay,chosen);
         }
         if(distance<9.0f)return commit_attack_0026ee40(s,p,random,heat,0x47,100,delay,chosen);
         enemy->b.entry.init->random=random;
@@ -4362,6 +4374,9 @@ static int registered_em00_getup_motion(const gh_enemy202_move *s)
  const gh_actor_motion *m=s->runtime.motion;const gh_object_view *r=&s->runtime.entry->resource;
  if((m->original_call.flags!=0&&m->original_call.flags!=2)||r->file_extent<0x370||
     !completed_registered_motion_call(s,0,10,m->original_call.flags))return 0;
+ const gh_enemy_timers *t=&s->enemy->timers;
+ if(t->room_weapon_stage||t->room_weapon_factory||t->room_weapon_handle)
+    return gh_enemy_room363_attached(s->enemy)&&(bound_recovery_row(s,0x7a4)||bound_recovery_row(s,0x7ac));
  for(size_t row=0x358;row<=0x368;row+=8)
   if(m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4))return 1;
  return 0;
@@ -16779,12 +16794,17 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     if(s->substate67_stage==BIND){
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
-            if(!flip&&(word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers)))
+            const gh_enemy_timers *t=&enemy->timers;
+            const int pickup=!flip&&canonical_getup&&gh_enemy_room363_attached(enemy);
+            if(!flip&&(word(p+0x6ec)||(!pickup&&(gh_enemy_timers_weapon_kind(t)||
+               t->room_weapon_stage||t->room_weapon_handle||t->room_weapon_factory))))
                 return stop(s,0x257d34,GH_ACTOR_MOTION_UNSUPPORTED);
             const float timer=number(word(p+0x17cc));
             if(!isfinite(timer))return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
             unsigned row=!(half(p+0x3ac)&0x200u)?0x360:timer>0?0x358:0x368;
-            if(r200)row=half(p+0x3ac)&0x200u?0x1360:0x1368;
+            /* 257D30 replaces the preliminary row for a held +6EC object. */
+            if(pickup)row=(half(p+0x3ac)&0x200u)?0x7a4:0x7ac;
+            else if(r200)row=half(p+0x3ac)&0x200u?0x1360:0x1368;
             else if(em03_getup)row=s->reaction_resource_offset;
             else if(flip)row=half(p+0x3ac)&0x200u?0x618:0x620;
             else if(em0a){
