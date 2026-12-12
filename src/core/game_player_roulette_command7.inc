@@ -32,8 +32,9 @@ static gh_player_frame_status roulette_command7_00112318(gh_game_player_frame *s
  }
  if(s->hurt_phase==SELECT){
   if(!p[0x2f6]){
-   if(!b->target_644||!b->target_644->known)return fail(s,0x124e58,GH_PLAYER_FRAME_UNSUPPORTED);
-   put(p+0x640,0);p[0x648]=0;*b->target_644=(gh_player_tail_target_slot){.known=1};
+   /* 124E58 clears only the selected target640 and timer648. The distinct
+    * target644 owner remains live until the original 12CC00 frame tail. */
+   put(p+0x640,0);p[0x648]=0;
    sh(p+0x5e0,0);sh(p+0x5e2,0);
    for(unsigned side=0;side<2;++side){put(p+0x1668+side*4,50);put(p+0x1660+side*4,0x16);
     put(p+0x1670+side*4,0x22);put(p+0x1678+side*4,0);sh(p+0x1680+side*2,10);}

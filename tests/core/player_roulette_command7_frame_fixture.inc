@@ -1,5 +1,6 @@
 #include "game_player_frame.h"
 #include "game_player_attack_recent.h"
+#include "game_player_frame_tail.h"
 /* Real PL00 factory/model/shape owners and original PL00 resource. Motion,
  * camera, rate, effect and stop callbacks are explicit caller-test seams. */
 typedef struct {const uint8_t *resource;size_t bytes;unsigned effects,binds,rates,cameras,samples,stops;
@@ -59,17 +60,36 @@ static void check_command7_frame(gh_game_title_player *player,gh_actor_model *mo
   .grab_camera=command7_camera,.damage_camera_exit=command7_exit,.roulette_stop_sound=command7_stop,
   .give_binding_known=1,.give_present_mask=31,.give_objects=give};
  uint8_t *p=player->view.bytes;work->room=0x103;put(p+0x2f4,0x2000);put(p+0x15f4,0x20);
- put(p+0x640,123);p[0x648]=90;p[0x649]=7;put(p+0x161c,99);put(p+0x1610,0x3f800000);
+ put(p+0x640,123);put(p+0x644,123);p[0x648]=90;p[0x649]=7;put(p+0x161c,99);put(p+0x1610,0x3f800000);
  memset(p+0x100,0,12);memset(p+0x330,0,16);memset(p+0x360,0,16);save.bytes[0xae]=0;
  for(unsigned i=0;i<6;++i)save.bytes[0xa8+i]=(uint8_t)(i+1);
  memset(init->enemies+0x514,0,4);init->enemies[0x538]=255;init->enemies[0x53c]=77;
  gh_game_player_frame frame={.b=b,.bound=1,.stage=15,.state_entry=0x112318};
  C(command7_checked_step(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x306528&&
-  !w(p+0x640)&&!p[0x648]&&slot.known&&!slot.view&&!slot.expected_guest_token&&
+  !w(p+0x640)&&!p[0x648]&&w(p+0x644)==123&&slot.known&&slot.view==&player->view&&slot.expected_guest_token==123&&
   w(p+0x54c)==0x41f00000&&w(init->enemies+0x514)==2&&init->enemies[0x538]==2&&init->enemies[0x53c]==77&&
   w(p+0x1660)==0x16&&w(p+0x1664)==0x16&&w(p+0x1668)==50&&w(p+0x166c)==50&&
   w(p+0x1670)==0x22&&w(p+0x1674)==0x22&&p[0x1680]==10&&p[0x1682]==10&&p[0x1684]==1&&
   !(w(p+0x15f4)&0x20)&&probe.last_effect==0x19&&save.bytes[0xa8]==1);
+ /* Compose the real 12CC00 consumer with the retained raw644/typed owner.
+  * A mismatched token still fails; an unavailable effect service retries
+  * without losing the owner. Only successful tail cleanup clears both. */
+ gh_game_player_frame_tail tail={0};float previous[3];memcpy(previous,player->view.alias_f0,12);
+ gh_player_frame_tail_bindings tb={.player=player,.work=work,.init=init,.save=save,
+  .save_binding_known=1,.previous_world_position=previous,.target_644=&slot,
+  .auxiliary_bindings_known=1,.policy=GH_STATIC_BINARY32_REFERENCE};
+ slot.expected_guest_token=124;
+ C(gh_game_player_frame_tail_001097e0(&tail,&tb)==GH_PLAYER_TAIL_UNSUPPORTED&&tail.frontier==0x12cc00&&w(p+0x644)==123);
+ slot.expected_guest_token=123;
+ C(gh_game_player_frame_tail_001097e0(&tail,&tb)==GH_PLAYER_TAIL_ARGUMENT&&tail.frontier==0x306168&&slot.view==&player->view&&w(p+0x644)==123);
+ gh_game_effects tail_effects={.ready=1};uint8_t *tail_esp=calloc(1,0x100180),*tail_emitters=calloc(1,0x26060);C(tail_esp&&tail_emitters);
+ gh_effect_release_bindings tail_release={.effects=&tail_effects,.esp=tail_esp,.esp_bytes=0x100180,.emitters=tail_emitters,.emitter_bytes=0x26060};tb.effects=&tail_release;
+ /* A pending tail binds its dependency identity; retry readiness in place. */
+ tail=(gh_game_player_frame_tail){0};put(p+0x698,0);put(p+0x6a0,0);tail_effects.ready=0;
+ C(gh_game_player_frame_tail_001097e0(&tail,&tb)==GH_PLAYER_TAIL_ARGUMENT&&tail.frontier==0x306168&&slot.view==&player->view&&w(p+0x644)==123);
+ tail_effects.ready=1;
+ C(!gh_game_player_frame_tail_001097e0(&tail,&tb)&&tail.complete&&!w(p+0x644)&&!slot.view&&!slot.expected_guest_token&&slot.known);
+ C(!gh_game_player_frame_tail_001097e0(&tail,&tb));free(tail_esp);free(tail_emitters);
  C(command7_checked_step(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&probe.effects==2&&!probe.binds);
  probe.block=2;C(command7_checked_step(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2a8578&&probe.effects==3&&!p[0x649]);
  C(command7_checked_step(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&probe.binds==2&&probe.effects==3);
