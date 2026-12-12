@@ -3838,7 +3838,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * branch writes02/00/00/00. It does not read placement/home/pose
          * or run the live counter probes. Keep the certified PL00 Take
          * profile and the original outer flags/status branches intact. */
-        const int registered_square_lethal=rank==1&&effect==7&&source==player&&!half(p+0x3ac)&&
+        const int registered_square_lethal=rank==1&&effect==7&&source==player&&ordinary_square_sequence(p)&&
             registered_default_contact_owner(enemy,p,effect)&&
             gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
         if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike ||
