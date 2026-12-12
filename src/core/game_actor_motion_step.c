@@ -181,6 +181,32 @@ static int r102_seven_standing_death_sample(const gh_actor_motion *s)
   if(s->motion.offset==rd(r->bytes+row)&&s->sequence_offset==rd(r->bytes+row+4))return 1;
  return 0;
 }
+/* 25E790's default dependency branch binds338/340, then writes434 bit8
+ * before moveMotion. Authenticate that completed original call and its live
+ * resource/MD owner; placement and home mode are not original read fields. */
+static int registered_default_standing_death_sample(const gh_actor_motion *s)
+{
+ const gh_actor_model *m=s->b.model;
+ if(!gh_enemy_entry_model_is_default_counter(m)||
+    !gh_enemy_entry_model_has_registered_resource(m)||m->motion_owner!=s)return 0;
+ const gh_enemy_entry *entry=m->enemy_entry;const gh_object_view *r=&entry->resource;
+ const uint8_t *p=m->root.bytes;const gh_actor_motion_invocation *call=&s->original_call;
+ if(entry->request.dependency_flags||rd(p+0x2f4)!=0x00010002u||half(p+0x54a)||
+    r->file_extent<0x348||s->b.work!=m->work||s->b.resource!=r->bytes||
+    s->b.resource_bytes!=r->file_extent||!s->bound||!s->complete||!s->sequence_valid||
+    s->start_frame_bits||s->blend_frames!=5||s->flags!=(p[0x17c3]?2u:0u)||
+    s->motion.bytes!=r->bytes||s->motion.size!=r->file_extent||s->motion.flags||
+    !call->complete||!call->release_previous||call->model!=m||call->work!=m->work||
+    call->resource!=r->bytes||call->resource_bytes!=r->file_extent||
+    call->motion_offset!=s->motion.offset||call->candidate_offset!=s->sequence_offset||
+    call->start_frame_bits||call->blend_frames!=5||call->flags!=s->flags)return 0;
+ int row_known=0;
+ for(size_t row=0x338;row<=0x340;row+=8)
+  if(s->motion.offset==rd(r->bytes+row)&&s->sequence_offset==rd(r->bytes+row+4))row_known=1;
+ gh_motion_view clip;
+ return row_known&&!gh_motion_open_mtb3(r->bytes,r->file_extent,s->motion.offset,&clip)&&
+    !clip.flags&&clip.frames==s->motion.frames&&clip.count==s->motion.count;
+}
 static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const gh_actor_model *model=s->b.model;
  const uint8_t *p=model->root.bytes;
@@ -191,7 +217,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(admitted&2u)return admitted|8u;
  /* 25EC50 sets bit 8 before advancing the bound standing death clip. */
  if(gh_actor_motion_bound_short_grab_death(s)||gh_actor_motion_bound_paired_grab_death(s)||gh_actor_motion_bound_em0a_standing_death(s)||
-    r102_seven_standing_death_sample(s))return admitted|8u;
+    r102_seven_standing_death_sample(s)||registered_default_standing_death_sample(s))return admitted|8u;
  if(gh_actor_motion_registered_em0a_recoil(&s->b)||gh_actor_motion_bound_em00_recoil(s)||
     ((p[0x2f6]==3||p[0x2f6]==5)&&gh_actor_motion_bound_em00_wall(s)))
   return admitted|8u;

@@ -52,3 +52,61 @@ static int verify_released_formation_effect(gh_disc *disc,const gh_bundle *room,
  printf("PASS real formation dep%X frame1 SEQ58:2D,4 queue rejects/noMT,resource-bound part15 warp/trail lifecycle and retry without duplicate\n",word(p+0x564));
  return 0;
 }
+
+/* Real factory MD1 owners and both original25E790 default row pairs.
+ * Fixture actor state is explicit; production replay supplies the lethal hit. */
+static int verify_released_formation_standing_death(gh_enemy_actor *enemy)
+{
+ gh_actor_model *model=&enemy->entry.initialize.model.model;
+ uint8_t *p=model->root.bytes,saved[0x1978];memcpy(saved,p,sizeof(saved));
+ const gh_actor_motion saved_motion=enemy->motion.motion;
+ const gh_object_view resource=enemy->entry.resource;
+ const gh_model_view script=model->script;const struct gh_actor_motion *old_owner=model->motion_owner;
+ gh_game_init_state *init=enemy->entry.b.init;const gh_game_mt random=init->random;
+ uint8_t *parts=malloc(model->part_count*0x220);CHECK(parts);
+ for(unsigned i=0;i<model->part_count;i++)memcpy(parts+i*0x220,model->parts[i].bytes,0x220);
+ for(unsigned row=0x338;row<=0x340;row+=8){
+  memcpy(p,saved,sizeof(saved));enemy->motion.motion=saved_motion;
+  memcpy(p+0x2f4,&(uint32_t){0x00010002},4);memset(p+0x54a,0,2);
+  memset(p+0x3ac,0,4);memcpy(p+0x570,&(uint32_t){0xffff},4);memset(p+0x574,0,4);
+  gh_actor_motion_call call={0};gh_actor_motion *motion=&enemy->motion.motion;
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call,motion,&motion->b,
+    word(resource.bytes+row),word(resource.bytes+row+4),0,5,0,1));
+  CHECK(!gh_actor_motion_call_step_002a8578(&call)&&call.complete&&motion->original_call.release_previous);
+  p[0x434]|=8;
+  const gh_actor_motion bound=*motion;uint8_t bound_actor[sizeof(saved)];memcpy(bound_actor,p,sizeof(saved));
+  for(unsigned bad=0;bad<12;bad++){
+   *motion=bound;memcpy(p,bound_actor,sizeof(saved));model->motion_owner=motion;
+   enemy->entry.resource=resource;model->script=script;model->native_identity=model;
+   switch(bad){
+    case 0:motion->original_call.release_previous=0;break;
+    case 1:motion->original_call.complete=0;break;
+    case 2:motion->original_call.resource++;break;
+    case 3:motion->original_call.candidate_offset+=4;break;
+    case 4:motion->blend_frames=3;break;
+    case 5:enemy->entry.resource.file_extent_known=0;break;
+    case 6:model->script.bytes++;break;
+    case 7:model->native_identity=NULL;break;
+    case 8:p[0x54a]=1;break;
+    case 9:p[0x2f7]=1;break;
+    case 10:motion->sequence_offset+=4;break;
+    case 11:motion->flags=1;break;
+   }
+   uint8_t before[sizeof(saved)];memcpy(before,p,sizeof(saved));
+   int ended=0;uint32_t pc=0;
+   CHECK(gh_actor_motion_step_00157c18(motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&
+     pc==0x157c18&&!memcmp(before,p,sizeof(saved))&&!memcmp(&random,&init->random,sizeof(random)));
+  }
+  *motion=bound;memcpy(p,bound_actor,sizeof(saved));model->motion_owner=motion;
+  enemy->entry.resource=resource;model->script=script;model->native_identity=model;
+  int ended=0;uint32_t pc=0;
+  CHECK(!gh_actor_motion_step_00157c18(motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+    !pc&&!ended&&!motion->step_stage&&word(p+0x430)==0x3f800000&&
+    !memcmp(&random,&init->random,sizeof(random)));
+ }
+ for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*0x220,0x220);
+ free(parts);memcpy(p,saved,sizeof(saved));enemy->motion.motion=saved_motion;
+ enemy->entry.resource=resource;model->script=script;model->motion_owner=old_owner;model->native_identity=model;
+ printf("PASS real formation dep%X original25E790 both338/340 C1+bit8 complete sample/root delta,12 owner/resource/ABI/state negatives per row, fullMT retained; no death-credit claim\n",word(p+0x564));
+ return 0;
+}
