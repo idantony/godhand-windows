@@ -196,12 +196,12 @@ static int bound_resource_rows(const gh_actor_motion *motion,size_t first,size_t
 /* 24F92C subtracts 205 from the dependency. Both ordinary R103
  * fighters fall below this table, selecting the 548..568 rows of
  * their own MD0/MD1 bundle. Require the same live EMS generation. */
-int gh_actor_motion_registered_arena_recoil(const gh_actor_motion_bindings *b)
+static int registered_arena_projectile_resource(const gh_actor_motion_bindings *b)
 {
  if(!b||!b->model||!b->work||b->work->room!=0x103||b->model->work!=b->work||
     !b->model->root.bytes||b->model->root.size<0x17c4)return 0;
  const uint8_t *p=b->model->root.bytes;
- if(half(p+0x2f4)!=0x0301||p[0x2f6]>3||p[0x2f7]||half(p+0x54a)||
+ if(half(p+0x54a)||
     rd(p+0x17b4)!=80||p[0x17c3]>1||p[0x1650]!=24||
     (rd(p+0x564)!=0x200&&rd(p+0x564)!=0x203)||
     rd(p+0x6e4)||rd(p+0x6e8)||rd(p+0x6ec)||rd(p+0x70c)||rd(p+0x730)||rd(p+0x738)||
@@ -212,10 +212,45 @@ int gh_actor_motion_registered_arena_recoil(const gh_actor_motion_bindings *b)
     b->resource_bytes>=0x570;
 }
 
+int gh_actor_motion_registered_arena_recoil(const gh_actor_motion_bindings *b)
+{
+ if(!registered_arena_projectile_resource(b))return 0;
+ const uint8_t *p=b->model->root.bytes;
+ return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7];
+}
+
 int gh_actor_motion_bound_arena_recoil(const gh_actor_motion *motion)
 {
  return motion&&gh_actor_motion_registered_arena_recoil(&motion->b)&&
     bound_resource_rows(motion,0x548,0x568);
+}
+
+/* 271EB0 keeps the impact clip through phase 2. The 203 jump targets
+ * 2512A8, 25142C, 25174C and 2518A8 use the same MOT/SEQ pairs as
+ * the 200 fallthrough in room 103, selected by wall face. */
+int gh_actor_motion_bound_arena_wall(const gh_actor_motion *motion)
+{
+ if(!motion||!registered_arena_projectile_resource(&motion->b))return 0;
+ const uint8_t *p=motion->b.model->root.bytes;
+ if(half(p+0x2f4)!=0x0401||p[0x2f7]>1)return 0;
+ if(p[0x2f6]==2)return bound_resource_rows(motion,0x548,0x568);
+ if(p[0x2f6]<3||p[0x2f6]>5)return 0;
+ const size_t row=(p[0x2f7]?0x59c:0x578)+(p[0x2f6]==5?12u:0u);
+ return bound_resource_rows(motion,row,row);
+}
+
+/* 25EDCC subtracts 205. Both dependencies use the default death pair.
+ * The previous landing or wall recovery is still bound before 25F07C. */
+int gh_actor_motion_bound_arena_death(const gh_actor_motion *motion)
+{
+ if(!motion||!registered_arena_projectile_resource(&motion->b))return 0;
+ const uint8_t *p=motion->b.model->root.bytes;
+ const unsigned state=half(p+0x2f4);
+ if(p[0x2f7]||(state!=0x0102&&state!=0x0202))return 0;
+ if(state==0x0102&&!p[0x2f6])
+  return bound_resource_rows(motion,0x560,0x568)||bound_resource_rows(motion,0x584,0x584)||
+         bound_resource_rows(motion,0x5a8,0x5a8);
+ return p[0x2f6]<=(state==0x0102?1u:4u)&&bound_resource_rows(motion,0x370,0x388);
 }
 
 int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *motion)
@@ -835,6 +870,17 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  const int rear=registered_square_rear_motion(b,motion,candidate,start,blend,flags);
  const int evade=registered_default_evade_motion(b,motion,candidate,start,blend,flags);
  const int home=registered_em0a_movement_motion(b,motion,candidate,start,blend,flags);
+ if(flags==2&&!start&&registered_arena_projectile_resource(b)&&root[0x17c3]){
+  size_t row=0;
+  if(half(root+0x2f4)==0x0401&&blend==3&&root[0x2f7]<=1&&
+     (root[0x2f6]==2||root[0x2f6]==4))
+   row=(root[0x2f7]?0x59c:0x578)+(root[0x2f6]==4?12u:0u);
+  if(rd(root+0x2f4)==0x0102&&blend==5){
+   row=(half(root+0x3ac)&0x200u)?0x380:0x370;
+   if(motion!=rd(b->resource+row)||candidate!=rd(b->resource+row+4))row+=8;
+  }
+  if(row&&b->resource_bytes>=row+8&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
+ }
  const int wall=flags==2&&!start&&blend==3&&gh_actor_motion_registered_em0a_wall_clip(b,motion,candidate)&&
     b->model->root.bytes[0x17c3];
  return !(flags&~(gh_actor_motion_begin_flags(b)|((leap||em27||registered_mirror||counter||flip||rear||evade||wall||home)?2u:0u)))&&

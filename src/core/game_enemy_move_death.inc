@@ -601,7 +601,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
     const int r200_stamp0=r200_shockwave_recoil_actor(entry,p)&&!half(p+0x640);
     const int west=registered_default_death_owner(s,p)||
         (r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80)||
-        gh_actor_motion_bound_em00_death(motion);
+        gh_actor_motion_bound_em00_death(motion)||gh_actor_motion_bound_arena_death(motion);
     /* Actual 25ED00 default dependency203 keeps276468's mirror bit and
      * selects the original 370/378 or380/388 pair with one irand. */
     const int om307_death=r100_om307_knockdown_death_owner(s,p);
