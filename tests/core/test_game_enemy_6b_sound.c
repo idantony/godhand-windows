@@ -366,6 +366,7 @@ static void verify_transform_deflect_f6(gh_disc *disc,const gh_enemy_entry_bindi
  memcpy((uint8_t*)entry->work+0x5e4,&f.playback_flags,4);
 }
 
+#include "registered_em27_room363_voice_fixture.inc"
 int main(int argc,char **argv)
 {
  C(argc==2);
@@ -2356,6 +2357,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   check_registered_om35d_voice(disc,registry,&control,&scene,&work,&room_bundle);
    if(!em03)check_registered_om363_ground_voice(disc,registry,&control,&scene,&work,&room_bundle,&selected_room);
  check_registered_e2_spawn_voice(disc,registry,&control,&scene,&room_bundle);
+ check_registered_em27_room363_voice(disc,registry,&control,&scene,&room_bundle);
  C(!gh_enemy_se_banks_destroy(banks));
   C(!gh_enemy_se_banks_from_startup(&bank_bind,&banks));
   work.room=em03?0x100:0x102;

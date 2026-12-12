@@ -1,4 +1,3 @@
-#include "registered_em27_room363.h"
 /* Recovered MC origin SE slice; upstream eaae18d0dfab1f9a0df276ae5ca1581ad326faf3
  * MIT LICENSE.upstream. Actual ELF and user's snddrv.irx evidence:
  * analysis/se-voice-semantics.json. Native DSP adaptation is explicit. */
@@ -15,6 +14,7 @@
 #include "enemy_se_banks.h"
 #include "native_frontier_summary.h"
 #include "game_om_frame.h"
+#include "registered_em27_room363.h"
 #include "game_camera.h"
 #include "game_actor_scroll_links.h"
 #include "game_ray_query.h"
@@ -2162,15 +2162,15 @@ static int weapon_swing_profile(const struct voice *v,int16_t bank,int16_t progr
     (program!=0x113&&program!=0x11d)||v->part_index!=-1)return 0;
  if(v->model){
   const gh_title_player_view *actor=&v->model->root;
+  const int exchanged=program==0x11d&&gh_registered_em27_room363(v->model,NULL);
   if(!v->model->work||!actor->bytes||actor->size<=0x1650||
-     actor->original_vtable214!=0x4479c8||h(actor->bytes+0x2fe)!=0x202)return 0;
+     (!exchanged&&(actor->original_vtable214!=0x4479c8||h(actor->bytes+0x2fe)!=0x202)))return 0;
   const uint32_t dependency=w(actor->bytes+0x564);
   const unsigned stamp=h(actor->bytes+0x640);
   const int r101=v->model->work->room==0x101&&dependency==0x203&&stamp==13&&
      !actor->bytes[0x1650]&&program==0x113;
   const int r102=v->model->work->room==0x102&&dependency==0x200&&stamp==3&&actor->bytes[0x1650]==1;
   const int r100=v->model->work->room==0x100&&dependency==0x202&&stamp==18&&actor->bytes[0x1650]==9;
-  const int exchanged=gh_registered_em27_room363_attack_motion(v->model);
   if(!r100&&!r101&&!r102&&!exchanged)return 0;
  }else if(!v->combat_profile)return 0;
  if(w(p)!=((uint32_t)program<<16)||w(p+12)!=0x00200000u||w(p+20)!=0x005a0040u||

@@ -3916,7 +3916,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
         const int r102=weapon_kind==0x363&&dependency==0x200&&
             gh_enemy_timers_room_weapon(&enemy->timers);
         const int exchanged=weapon_kind==0x363&&dependency==0x227&&
-            registered_exchanged_pickup_owner(s,p)&&gh_enemy_room363_attached(enemy)&&
+            registered_exchanged_pickup_owner(s,p)&&r102_armed_em27(enemy,p)&&
             ((completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)&&
               (bound_recovery_row(s,0x44c)||bound_recovery_row(s,0x454)))||
              gh_registered_em27_room363_attack_motion(&enemy->entry.initialize.model.model));
