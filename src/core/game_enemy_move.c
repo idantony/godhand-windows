@@ -15486,9 +15486,15 @@ static int registered_default_standing_owner(const gh_enemy202_move *s,const uin
  return registered_default_reaction_owner(s,p)&&positive_hp(p)&&half(p+0x2f4)==0x0101;
 }
 
+static int room_pickup_pending(const gh_enemy_timers *t)
+{
+ return t&&(t->room_weapon_factory||t->room_weapon_handle||t->room_weapon_stage||t->room_weapon_drop_stage);
+}
+
 static int registered_default_zero_hp_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
- return registered_default_reaction_owner(s,p)&&!half(p+0x54a)&&half(p+0x2f4)==0x0701&&
+ return registered_default_reaction_owner(s,p)&&!room_pickup_pending(&s->enemy->timers)&&
+    !half(p+0x54a)&&half(p+0x2f4)==0x0701&&
     p[0x2f6]<=1&&!p[0x2f7]&&!p[0x17c3];
 }
 
@@ -15497,9 +15503,9 @@ static int registered_default_zero_hp_fall(const gh_enemy202_move *s,const uint8
  * the pickup. Never infer an empty hand from the guest pointer alone. */
 static int registered_room363_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
- const uint32_t power=word(p+0x17b4);
+ const uint32_t power=word(p+0x17b4),prior=word(p+0x17ac);
  if(!s->enemy||half(p+0x2f4)!=0x0701||p[0x2f6]>1||p[0x2f7]||p[0x17c3]||
-    !positive_hp(p)||(power!=24&&power!=12)||word(p+0x17ac)!=half(p+0x54a)+power||
+    !prior||prior>0x7fffu||(power!=24&&power!=12)||half(p+0x54a)!=(prior>power?prior-power:0)||
     s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
     word(p+0x564)!=0x200||!s->runtime.entry->b.work||s->runtime.entry->b.work->room!=0x102||
     !registered_default_reaction_owner(s,p)||invalid_registered_motion_witness(s)||
@@ -16182,7 +16188,7 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
      * The caller advances to phase 14 before the next suspendible step. */
     if(s->pending_ai_pc==0x253de8&&!s->pending_transform_resource&&
        !(word(p+0x16d4)&0x1100000u)&&!(word(p+0x1644)&0x800000u)&&
-       !half(p+0x54a)&&p[0x2f6]==1&&registered_md2_knockdown(s,p)&&
+       !half(p+0x54a)&&p[0x2f6]==1&&(registered_md2_knockdown(s,p)||registered_room363_fall(s,p))&&
        gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init)){
         enemy_decision(p,2,1,0);
         return GH_ACTOR_MOTION_OK;
@@ -19308,7 +19314,18 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
            !gh_actor_motion_bound_em00_death(motion)&&!(devil&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7]))
             return stop(s,0x25e600,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x6e4)||word(p+0x6e8))return stop(s,0x26a938,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(word(p+0x6ec)||gh_enemy_timers_weapon_kind(runtime->timers))
+        /* 25E630 unconditionally calls 26B1E8. The live room object has
+         * no guest 6EC pointer. A retry after detach must finish 1CF4A8. */
+        if(word(p+0x6ec))return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(room_pickup_pending(runtime->timers)){
+            if(!enemy||runtime->timers!=&enemy->timers||!registered_default_death_owner(s,p)||
+               !enemy->timers.room_weapon_handle||
+               (!enemy->timers.room_weapon_drop_stage&&!gh_enemy_room363_attached(enemy)))
+                return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
+            const gh_actor_motion_status drop=gh_enemy_timers_drop_room_weapon_0026b1e8(
+                &enemy->timers,&enemy->entry,enemy->b.actors,enemy->b.weapon_scroll,&pc);
+            if(drop)return stop(s,pc?pc:0x26b1e8,drop);
+        }else if(gh_enemy_timers_weapon_kind(runtime->timers))
             return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x70c))return stop(s,0x1c2318,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x730))return stop(s,0x1d0108,GH_ACTOR_MOTION_UNSUPPORTED);

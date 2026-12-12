@@ -160,6 +160,23 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
   CHECK(!status&&!pc&&next.phase==5&&next.reacted==!counter&&word(e+0x17ac)==50&&word(e+0x17b4)==12&&
    word(e+0x2f4)==(counter?0x901:0x10701)&&death_half(e+0x54a)==(counter?50:38)&&
    !memcmp(&expected,&init->random,sizeof(expected)));
+  /* Landing consumes a single manager wait, even when the last Take
+   * only removes two HP. A forged overkill must not enter the old
+   * empty-hand zero-HP path. Keep the 5E0 invocation and attachment. */
+  memcpy(before,e,bytes);init->enemies[0x53e]=4;
+  memcpy(e+0x2f4,&(uint32_t){0x10701},4);memset(e+0x54a,0,2);
+  memcpy(e+0x17ac,&(uint32_t){13},4);memset(e+0x1644,0,4);
+  gh_enemy202_move stale={.stage=8};
+  CHECK(gh_enemy202_move_00208be0(&stale,enemy,&player->view,elf,elf_size)&&stale.frontier==0x24c0f0&&
+   init->enemies[0x53e]==4&&!memcmp(&expected,&init->random,sizeof(expected)));
+  memcpy(e+0x17ac,&(uint32_t){2},4);
+  gh_enemy202_move lethal={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x253de8,
+   .state1_phase=13,.wait_resource=resource.source};
+  status=gh_enemy202_move_00208be0(&lethal,enemy,&player->view,elf,elf_size);
+  fprintf(stderr,"ROOM363 lethal status%u pc%08X wait%u state%08X\n",status,lethal.frontier,init->enemies[0x53e],word(e+0x2f4));
+  CHECK(lethal.state1_phase==14&&word(e+0x2f4)==0x102&&init->enemies[0x53e]==3&&
+   gh_enemy_room363_attached(enemy)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  memcpy(e,before,bytes);init->enemies[0x53e]=manager[0x53e];
   /* At the landing, +6EC overrides both ordinary get-up rows. */
   enemy->b.canonical_rate=NULL;
   for(unsigned side=0;side<2;side++){
