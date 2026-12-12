@@ -107,7 +107,7 @@ extern "C" gh_ui_error gh_ui_sprite_upload(gh_ui_sprite_renderer *r,const gh_id_
 static gh_ui_error parameters(const gh_ui_sprite_renderer *r,const gh_ui_sprite_item &item,SpriteParams *p){
  const gh_id_texture_quad &q=item.quad;if(!item.texture||item.texture>r->textures.size())return GH_UI_ARGUMENT;const SpriteTexture &t=*r->textures[item.texture-1];
  float coords[]={q.x0,q.y0,q.x1,q.y1};for(unsigned i=0;i<4;i++){if(!std::isfinite(coords[i])||coords[i]<-4096||coords[i]>4096)return GH_UI_UNSUPPORTED;p->rectangle[i]=(int)(coords[i]*16);}
- if(p->rectangle[2]<=p->rectangle[0]||p->rectangle[3]<=p->rectangle[1]||q.color_mode!=6||q.font_mode!=5||q.clip)return GH_UI_UNSUPPORTED;
+ if(q.x1<=q.x0||q.y1<=q.y0||q.color_mode!=6||q.font_mode!=5||q.clip)return GH_UI_UNSUPPORTED;
  float uv[]={q.u0,q.v0,q.u1,q.v1};for(unsigned i=0;i<4;i++){if(!std::isfinite(uv[i])||uv[i]<-4||uv[i]>4)return GH_UI_UNSUPPORTED;
   int32_t fixed=(int32_t)(uv[i]*(float)(i&1?t.height:t.width)*65536.0f);p->st[i]=(uint32_t)fixed;}
  p->info[0]=q.color;p->info[1]=t.width;p->info[2]=t.height;p->info[3]=r->width;p->dimensions[0]=r->height;p->dimensions[1]=p->dimensions[2]=p->dimensions[3]=0;return GH_UI_OK;
@@ -123,7 +123,11 @@ extern "C" gh_ui_error gh_ui_sprite_batch_with_depth(gh_ui_sprite_renderer *r,co
  ctx->UpdateSubresource(r->frame[0].p,0,nullptr,back,r->width*4,0);unsigned previous=0;
  ctx->CSSetShader(r->shader.p,nullptr,0);ctx->CSSetConstantBuffers(0,1,&r->constants.p);
  for(size_t i=0;i<count;i++){
-  SpriteParams p;parameters(r,items[i],&p);if(depth){p.dimensions[2]=s->test==0x5001d?3:z_gequal?2:1;p.dimensions[3]=depth->z;}unsigned next=previous^1;ctx->UpdateSubresource(r->constants.p,0,nullptr,&p,0,0);
+  SpriteParams p;parameters(r,items[i],&p);
+  // A positive ID sprite can collapse on the GS 12.4 grid as a gauge drains.
+  // Its half-open rectangle covers no samples. Keep both ping-pong index and Z.
+  if(p.rectangle[0]==p.rectangle[2]||p.rectangle[1]==p.rectangle[3])continue;
+  if(depth){p.dimensions[2]=s->test==0x5001d?3:z_gequal?2:1;p.dimensions[3]=depth->z;}unsigned next=previous^1;ctx->UpdateSubresource(r->constants.p,0,nullptr,&p,0,0);
   ID3D11ShaderResourceView *views[]={r->textures[items[i].texture-1]->view.p,r->frameview[previous].p};ctx->CSSetShaderResources(0,2,views);ID3D11UnorderedAccessView *targets[]={r->target[next].p,depth?r->depth.view():nullptr};ctx->CSSetUnorderedAccessViews(0,2,targets,nullptr);ctx->Dispatch((r->width+7)/8,(r->height+7)/8,1);
   ID3D11ShaderResourceView *nullviews[2]={};ID3D11UnorderedAccessView *nulltarget[2]={};ctx->CSSetShaderResources(0,2,nullviews);ctx->CSSetUnorderedAccessViews(0,2,nulltarget,nullptr);previous=next;
  }

@@ -105,6 +105,40 @@ void sprite(const gh_ui_sprite_state &state) {
                                       surfaces.output.size(), &depth) == GH_UI_OK, "draw sprite depth batch");
     // Half-open rectangle and integer sample centers give these integer bounds.
     surfaces.verify("sprite", [](int x, int y) { return x >= 23 && x <= 46 && y >= 21 && y <= 36; });
+
+    // R102 cockpit, alignment 3. The remaining 57-unit bar is positive
+    // in the ID job, but its endpoints coincide in the GS 12.4 grid.
+    auto sliver = items[0];
+    auto &q = sliver.quad;
+    q.x0 = 108;
+    q.x1 = q.x0 + 57 * 0.00105427648f;
+    q.y0 = 415;
+    q.y1 = 424;
+    auto draw = [&](const gh_ui_sprite_item *batch, size_t count) {
+        return gh_ui_sprite_batch_with_depth(raw, &state, batch, count, surfaces.background.data(),
+                                             surfaces.output.data(), surfaces.output.size(), &depth);
+    };
+    surfaces.depth = surfaces.before;
+    std::fill(surfaces.output.begin(), surfaces.output.end(), 0xa5);
+    check(draw(&sliver, 1) == GH_UI_OK && surfaces.output == surfaces.background &&
+          surfaces.depth == surfaces.before, "subpixel width retains RGBA and Z");
+
+    auto bad = sliver;
+    bad.quad.u0 = 4.25f;
+    check(draw(&bad, 1) == GH_UI_UNSUPPORTED, "empty coverage still validates UVs");
+    bad = sliver;
+    bad.texture = 0;
+    check(draw(&bad, 1) == GH_UI_ARGUMENT, "empty coverage still validates texture");
+    bad = sliver;
+    std::swap(bad.quad.x0, bad.quad.x1);
+    check(draw(&bad, 1) == GH_UI_UNSUPPORTED, "reject inverted subpixel width");
+
+    gh_ui_sprite_item mixed[] = {sliver, sliver, sliver};
+    mixed[1].quad.x1 = q.x0 + 1.0f / 16;
+    mixed[2].quad.x1 = q.x0 + 30;
+    mixed[2].quad.y1 = q.y0 + 1.0f / 32;
+    check(draw(mixed, 3) == GH_UI_OK, "empty width and height around a visible column");
+    surfaces.verify("one GS unit", [](int x, int y) { return x == 108 && y >= 415 && y < 424; });
 }
 
 void polygon(const gh_ui_sprite_state &state) {
