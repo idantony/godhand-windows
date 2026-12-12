@@ -5,11 +5,11 @@
 #include "game_actor_external_parent.h"
 /* The already registered runtime OM remains its own factory/model owner.
  * Resolve the real child through the common room registry, never entry casts. */
-static inline const gh_om_object *gh_registered_em27_room363(const gh_actor_model *parent,
- const gh_title_player_view *requested)
+static inline const gh_om_object *gh_registered_em27_room363_mode(const gh_actor_model *parent,
+ const gh_title_player_view *requested,unsigned mode)
 {
  if(!parent||!parent->work||parent->work->room!=0x102||
-    !gh_registered_exchanged_pickup_owner(parent->enemy_entry,parent->motion_owner)||
+    !gh_registered_exchanged_owner_mode(parent->enemy_entry,parent->motion_owner,mode)||
     !parent->pools||!parent->pools->initialized||!parent->pools->objects||
     parent->pools->object_slots>parent->pools->object_capacity)return NULL;
  const gh_room_pools *pools=parent->pools;
@@ -33,6 +33,20 @@ static inline const gh_om_object *gh_registered_em27_room363(const gh_actor_mode
   return o;
  }
  return NULL;
+}
+static inline const gh_om_object *gh_registered_em27_room363(const gh_actor_model *parent,
+ const gh_title_player_view *requested)
+{
+ return gh_registered_em27_room363_mode(parent,requested,8);
+}
+/* 26E588 sets the return-home destination and mode6. The previously
+ * acquired room object stays attached while the actor turns or walks. */
+static inline const gh_om_object *gh_registered_em27_home363(const gh_actor_model *parent,
+ const gh_title_player_view *requested)
+{
+ if(!parent||!parent->root.bytes||parent->root.size<0x17c4||
+    gh_pickup_word(parent->root.bytes+0x6ec))return NULL;
+ return gh_registered_em27_room363_mode(parent,requested,6);
 }
 static inline int gh_registered_em27_room363_attack_motion(const gh_actor_model *model)
 {

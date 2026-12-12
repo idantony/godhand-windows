@@ -23,7 +23,7 @@
 #include "game_om382.h"
 #include "game_event_player_reset.h"
 #include "game_actor_external_parent.h"
-#include "registered_exchanged_pickup.h"
+#include "registered_em27_room363.h"
 #include "frame_state.h"
 #include "game_om_reaction.h"
 #include "game_ray_query.h"
@@ -63,6 +63,8 @@ static gh_object_step_status fail_at(gh_om_frame_state*s,uint32_t pc,uint32_t*f,
    const gh_actor_motion *m=parent->motion_owner;
    fprintf(stderr,",\"parent_state\":%u,\"dependency\":%u,\"parent_kind\":%u",
            word(a+0x2f4),word(a+0x564),(unsigned)half(a+0x2fe));
+   if(parent->root.size>=0x16c8)
+    fprintf(stderr,",\"home_mode\":%u,\"stamp\":%u",word(a+0x16c4),half(a+0x640));
    if(m){
     const gh_actor_motion_invocation *c=&m->original_call;
     fprintf(stderr,",\"pickup_owner\":%d,\"bound\":%d,\"complete\":%d,\"valid\":%d,"
@@ -170,11 +172,13 @@ gh_object_step_status gh_om_frame_contacts_001bd430(gh_om_frame_state*s,uint32_t
 }
 /* A live exchanged enemy may retain this original borrowed weapon after
  * leaving the pickup animation. Verify the SAME current C1, not a state tag. */
-static int exchanged_weapon_follow_parent(const gh_actor_model *model)
+static int exchanged_weapon_follow_parent(const gh_actor_model *model,const gh_om_object *object)
 {
  if(!model)return 0;
  const gh_actor_motion *m=model->motion_owner;
- if(!gh_registered_exchanged_pickup_owner(model->enemy_entry,m)||!m->bound||!m->complete||!m->sequence_valid)return 0;
+ if(!m||!m->bound||!m->complete||!m->sequence_valid)return 0;
+ if(!gh_registered_exchanged_pickup_owner(model->enemy_entry,m)&&
+    (!object||gh_registered_em27_home363(model,&object->view)!=object))return 0;
  const gh_actor_motion_invocation *c=&m->original_call;
  return c->complete&&c->model==model&&c->work==model->work&&c->resource==m->b.resource&&
   c->resource_bytes==m->b.resource_bytes&&c->motion_offset==m->motion.offset&&c->candidate_offset==m->sequence_offset&&
@@ -3283,7 +3287,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    }else if(!s->object->runtime_created||s->object->runtime_kind!=0x363||w->room!=0x102||
       parent_actor->size<0x568||
       (word(parent_actor->bytes+0x564)!=0x200&&
-       !exchanged_weapon_follow_parent(c->model.external_parent)))
+       !exchanged_weapon_follow_parent(c->model.external_parent,s->object)))
     return fail(s,0x1cf3a8,f,GH_OBJSTEP_UNSUPPORTED);
    const gh_event_weapon_attachment attachment={&s->object->view,&c->model,
     parent_actor,c->model.external_parent,(int32_t)word(p+0x604)};

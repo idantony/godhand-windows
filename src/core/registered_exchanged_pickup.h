@@ -5,16 +5,20 @@
 #include "game_actor_motion.h"
 #include <string.h>
 static inline uint32_t gh_pickup_word(const uint8_t *p){uint32_t n;memcpy(&n,p,4);return n;}
-static inline int gh_registered_exchanged_pickup_owner(const gh_enemy_entry *e,const gh_actor_motion *m)
+static inline int gh_registered_exchanged_owner_mode(const gh_enemy_entry *e,const gh_actor_motion *m,unsigned mode)
 {
  if(!e||!m||!e->object.view.bytes)return 0;
  const uint8_t *p=e->object.view.bytes;
- return e->object.view.size>0x17c3&&gh_pickup_word(p+0x564)==0x227&&gh_pickup_word(p+0x16c4)==8&&
+ return e->object.view.size>0x17c3&&gh_pickup_word(p+0x564)==0x227&&(mode==6||mode==8)&&gh_pickup_word(p+0x16c4)==mode&&
   m->b.model==&e->initialize.model.model&&m->b.work==e->b.work&&m->b.resource==e->resource.bytes&&
   e->request.object_kind==0x202&&e->request.dependency_kind==0x200&&e->request.dependency_flags==1&&
   e->initialize.model.occurrence==0&&p[0x1650]==e->request.appearance&&gh_pickup_word(p+0x1644)==e->request.flags&&
   gh_enemy_entry_model_has_registered_resource(m->b.model)&&m->b.resource_bytes==e->resource.file_extent&&
   e->resource.file_extent>=0x490;
+}
+static inline int gh_registered_exchanged_pickup_owner(const gh_enemy_entry *e,const gh_actor_motion *m)
+{
+ return gh_registered_exchanged_owner_mode(e,m,8);
 }
 static inline int gh_registered_exchanged_pickup_clip(const gh_enemy_entry *e,const gh_actor_motion *m)
 {

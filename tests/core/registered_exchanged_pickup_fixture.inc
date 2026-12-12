@@ -110,6 +110,35 @@ static void exchanged_pickup_attach(gh_disc *disc,gh_enemy_actor *enemy,const ui
  uint8_t completed_position[12];memcpy(completed_position,weapon->view.alias_f0,12);
  C(!gh_om_frame_move(&follow,&factory,&follow_request,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&
    !memcmp(completed_position,weapon->view.alias_f0,12)&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ /* 26E588 has just selected return-home. Keep the current C1 for the
+  * attachment on this frame, then check 219360's override on the next. */
+ word_at(raw+0x16c4,6);word_at(raw+0x2f4,0x1300);
+ for(unsigned bad=0;bad<4;bad++){
+  weapon->resource.source.generation+=bad==0;
+  raw[0x17c3]=(bad==1);word_at(raw+0x6ec,bad==2);
+  enemy->motion.motion.original_call.candidate_offset+=bad==3;
+  gh_om_frame_state rejected={.phase=6};
+  C(gh_om_frame_move(&rejected,&factory,&follow_request,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    pc==0x1cf3a8&&rejected.phase==6&&!memcmp(completed_position,weapon->view.alias_f0,12));
+  enemy->motion.motion=follow_motion;weapon->resource.source.generation-=bad==0;
+  raw[0x17c3]=0;word_at(raw+0x6ec,0);
+ }
+ gh_om_frame_state returning={.phase=6};
+ C(!gh_om_frame_move(&returning,&factory,&follow_request,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    !pc&&returning.complete&&!memcmp(completed_position,weapon->view.alias_f0,12));
+ uint8_t target_bytes[0x640]={0};
+ const gh_title_player_view target={.bytes=target_bytes,.size=sizeof(target_bytes),.alias_f0=target_bytes+0xf0};
+ gh_enemy202_move home={.stage=8,.pending_ai_pc=0x218c48};
+ enemy->b.canonical_rate=NULL;
+ C(gh_enemy202_move_00208be0(&home,enemy,&target,elf,elf_bytes)&&home.frontier==0x157c18&&
+   home.substate67_motion.complete&&home.substate67_motion.motion_offset==read_word(resource.bytes+0x4b8)&&
+   home.substate67_motion.candidate_offset==read_word(resource.bytes+0x4bc)&&
+   home.substate67_motion.blend_frames==10&&home.substate67_motion.release_previous&&
+   gh_enemy_timers_room_weapon(&enemy->timers)==weapon&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+ gh_om_frame_state moved={.phase=6};
+ C(!gh_om_frame_move(&moved,&factory,&follow_request,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    !pc&&moved.complete&&e->initialize.model.model.external_borrowers==1);
+ puts("PASS registered EM27 home turn retains its OM363 across 219360 4B8/4BC and rejects stale source, hand, slot and sequence");
  memcpy(hand->bytes+0x80,hand_matrix,64);
  puts("PASS exchanged227 immediately-after-real-pickup original1CF3A8 Move tail and149EB8: real borrowed parent/position, completed retry, thirteen live-binding rejects, zeroMT");
  C(!gh_enemy_timers_release_room_weapon(&enemy->timers)&&!e->initialize.model.model.external_borrowers&&

@@ -7543,6 +7543,9 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const int r102_em00=work->room==0x102&&dependency==0x200;
     const int east_em27_home=mode==6&&r102_east_em27(work,p);
     const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
+    const gh_om_object *return_object=east_em27_home&&!held?gh_enemy_timers_room_weapon(&enemy->timers):NULL;
+    const int returning_attached=return_object&&gh_registered_em27_home363(
+        &enemy->entry.initialize.model.model,&return_object->view)==return_object;
     const int r101_armed=mode==6&&r101_em03_stamp13(work->room,p)&&
         held&&held->weapon&&held->weapon->kind==0x361;
     const int r101_home=mode==6&&(r101_em00_stamp12(work->room,p)||r101_em00_stamp15(work->room,p)||r101_em02_stamp5(work->room,p)||r101_armed);
@@ -7576,7 +7579,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         s->substate67_stage=p[0x2f6]?95:94;
     }
     if(s->substate67_stage==94){
-        if(!r102&&(word(p+0x6ec)||(!r200_home&&!r101_armed&&gh_enemy_timers_weapon_kind(&enemy->timers))))
+        if(!r102&&(word(p+0x6ec)||(!r200_home&&!r101_armed&&!returning_attached&&gh_enemy_timers_weapon_kind(&enemy->timers))))
             return stop(s,0x219364,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_object_view *resource=&enemy->entry.resource;
         gh_actor_motion_call *call=&s->substate67_motion;
@@ -7593,7 +7596,10 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
             if(r102)row=held?(held->weapon->kind==0x3b7?0x4f4:0x4b8):word(p+0x6ec)?0x4b8:0xd10;
             /* 436774 dispatches EM27 to 218D5C and its C0/C8 pair. */
             if(east_em27_home||exchanged_pickup)row=0xc0;
-            const size_t candidate=row+((east_em27_home||exchanged_pickup)?8:4);
+            /* 219360 overrides the dependency row after dispatch. A live
+             * attached OM363 follows 21936C..219384, selecting 4B8/4BC. */
+            if(returning_attached)row=0x4b8;
+            const size_t candidate=row+(((east_em27_home&&!returning_attached)||exchanged_pickup)?8:4);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<candidate+4||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x219358,GH_ACTOR_MOTION_BOUNDS);
