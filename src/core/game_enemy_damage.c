@@ -2673,6 +2673,34 @@ static int registered_default_counter_owner(const gh_enemy_actor *enemy,
         (((power==3||power==4)&&program==100)||(power==6&&program==10));
 }
 
+/* Registered R103 second-wave MD1 keeps the original forward20B05C
+ * counter retake. A live EMS/resource and retained Give12 certify the call;
+ * the boss wrappers and other effects cannot borrow this admission. */
+static int r103_md1_counter_retake(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ const gh_enemy_entry *entry=&enemy->entry;
+ const gh_actor_model *model=&entry->initialize.model.model;
+ const uint8_t *p=entry->object.view.bytes;
+ return entry->b.work&&entry->b.work->room==0x103&&
+  entry->request.object_kind==0x204&&entry->request.dependency_kind==0x203&&
+  entry->request.entry_number==7&&entry->request.appearance==24&&
+  gh_enemy204_is_r103_entry(&entry->request,entry->b.work->room)&&
+  registered_player_take(enemy,body,player,0x204)&&
+  gh_enemy_entry_model_is_registered(model)&&gh_enemy_entry_model_has_registered_resource(model)&&
+  entry->initialize.model.occurrence==1&&model->root.bytes==p&&
+  enemy->motion.motion.b.resource==entry->resource.bytes&&
+  enemy->motion.motion.b.resource_bytes==entry->resource.file_extent&&
+  p&&entry->object.view.size>=0x17d0&&entry->object.view.original_vtable214==0x4479c8&&
+  word(p+0x214)==0x4479c8&&half(p+0x2fe)==0x204&&word(p+0x564)==0x203&&
+  half(p+0x640)==7&&p[0x1650]==24&&word(p+0x2f4)==0x00016900u&&
+  word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
+  !p[0x17b9]&&p[0x17ba]==1&&p[0x17bb]==1&&p[0x17bc]==1&&
+  half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==10&&
+  word(player->bytes+0x2f4)==0x00010b00u&&word(player->bytes+0x5e8)==29&&
+  isfinite(number(p+0x173c));
+}
+
 /* EM20 owns a distinct native runtime and shares the original 208BE0 Take
  * entry for the live scenery or direct player body contacts. */
 /* The actual PL00 activation producer is shared by the two observed receivers.
@@ -3355,7 +3383,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20AF18/B02C/B05C do not read packed state or authored flag20000000.
      * The registered owner and retained Take select the same counter window. */
     const int ordinary_counter_retake=((opening_square_contact&&opening_move==0x01016900u)||
-        (rank==1&&(registered_default_counter_owner(enemy,body,player)||
+        (rank==1&&(r103_md1_counter_retake(enemy,body,player)||registered_default_counter_owner(enemy,body,player)||
             (canonical_triangle&&isfinite(number(p+0x173c))&&number(p+0x173c)<=0))))&&
         /* 20AF18 reads2000; auxiliary pose bits such as0200 do not select
          * this parent. Keep the unimplemented special reaction arms out. */

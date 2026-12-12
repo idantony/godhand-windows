@@ -617,6 +617,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_effect19_take_fixture.inc"
 #include "r103_roulette_command7_fixture.inc"
 #include "r103_shockwave_recoil_fixture.inc"
+#include "r103_md1_counter_retake_fixture.inc"
 
 int main(int argc,char **argv)
 {
@@ -778,6 +779,7 @@ int main(int argc,char **argv)
     }
     CHECK(!check_r103_roulette_command7(owner,init,&work,elf,elf_size));
     CHECK(!check_r103_effect19_take(disc,owner,&bindings.actor,elf,elf_size));
+    CHECK(!check_r103_md1_counter_retake(owner,&bindings.actor));
     CHECK(!gh_enemy_ems_release_native(&owner,&frontier));
     puts("PASS R103 registered EM00 Take3D/15 uses existing consumer; owner/clone/parameters and repeated commit guarded");
     return 0;
