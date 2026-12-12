@@ -1,6 +1,24 @@
 # God Hand — active native source-port checkpoint
 
-## Active R102 combat investigation
+## Current R100 and R102 evidence
+
+Use the private verification directory `.work/verification/r102-gate-dec12`
+as R. R/identities61-full.json binds source61 (`3e2714e1`), main, CPU QA,
+441 native tests and three launches. R/sidetri61 and R/square61 both reach
+5200 from New Game. Stamp 0 hits zero at 3838 and 4151 and is last seen at
+4075 and 4248, respectively. Gene has 60 and 44 HP. The final PAD poll is
+5199. R/original61 is a separate unresolved hit at 4183, after PL00 Take.
+For the 104-Move MD2 fixture (27 to 15 to 3 HP), keep the real room ground
+and shared EST owner. At the isolated spawn, Move 99 hit the pit branch at
+209E10. Tick 30F228 between Moves before releasing the next C1.
+
+R/identities59-full.json binds source59 (`f170ba57`) and R/door-device59.
+All 12210 state and input pairs matched with 1743 scene presentations.
+Check frames 11870, 11880 and 11922 for the destructible wooden door.
+The progression gate stayed shut on R/east59 and R/west59 at 12991, each
+with two counted defeats and 13 HP. Keep the two doors distinct.
+
+## Earlier R102 combat investigation
 
 Public checkpoint `0e4b5943` documents R/source35g (`096e6739`).
 R/identities35g.json binds 441 native tests, five batch routes, the

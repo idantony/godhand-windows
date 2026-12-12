@@ -44,5 +44,3 @@
  memcpy(bytes,snapshot,sizeof(snapshot));call->motion=old_motion;work.room=old_room;
  memcpy(save_bytes+0x96,saved_counts,2);memcpy(save_bytes+0xbb6,saved_counts+2,2);
 }
-
-

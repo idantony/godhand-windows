@@ -9,10 +9,18 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**R102 now records two defeats on a prepared save.** The door is still closed.
-Source `096e6739` passed 441 native tests in 1,305 build and test steps.
-The main program and Direct3D QA were rebuilt. The CPU QA executable from
-`ebbf5a1d` was reused after all its compiled inputs matched this snapshot.
+**Two R100 New Game routes defeat the first enemy.** At tick 5,200 Gene
+has 44 HP after repeated Square inputs and 60 HP after a sidestep and
+Triangle. Enemy 0 reached zero HP at ticks 4,151 and 3,838 respectively,
+then left the active list. The main Windows and CPU QA programs were rebuilt
+from `3e2714e1`. All 441 native tests passed in 1,305 build and test steps.
+
+**R102 on a prepared save.** A kick breaks a wooden door and exposes enemies
+inside. On `f170ba57`, Direct3D replay matched the CPU run for all 12,210
+input and state pairs. It presented 1,743 scene frames, skipping two earlier
+drawing intervals. Two other routes each recorded two defeats by tick 12,991.
+The separate progression gate still requires at least six defeats and other
+room and player conditions.
 
 The ordinary Windows run below was measured separately on `12edf864`.
 It launched without arguments on an empty test profile, reached
@@ -20,6 +28,8 @@ R100 and accepted movement and Square through its own window. It presented 1,700
 scene frames and closed normally at tick 1,868. A separate checker verified the
 capture and input logs after the driver rejected an unfamiliar completion label.
 Physical controller input and a full room clear remain unverified.
+
+Earlier CPU checkpoints recorded in `0e4b5943` follow.
 
 | Route | Measured result on the CPU QA program | Remaining boundary |
 | --- | --- | --- |
@@ -83,13 +93,21 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**R102 预备存档路线已记录两次击破，门仍关闭。** 源码 `096e6739` 通过了 441 项原生测试，
-共 1,305 个构建和测试步骤。主程序和 Direct3D 检查程序已重新构建。CPU 检查程序沿用
-`ebbf5a1d` 的可执行文件，已核对全部编译输入与本次源码一致。
+**R100 新游戏已有两条路线击败首名敌人。** 连续出拳和侧闪接三角键两条路线中，
+编号 0 的敌人分别在第 4,151、3,838 步生命归零，随后离场。跑到第 5,200 步时，
+Gene 分别剩 44、60 点生命。Windows 主程序和 CPU 检查程序已从 `3e2714e1`
+重新构建，1,305 个构建和测试步骤中包含的 441 项原生测试全部通过。
+
+**R102 预备存档实测。** Gene 踢碎木门后可以看到屋内敌人。`f170ba57` 的 Direct3D
+回放与 CPU 运行的 12,210 组输入和状态全部一致。前段跳过两段绘制，实际呈现 1,743 帧场景。
+另两条路线跑到第 12,991 步时各记录两次击破。用于推进关卡的出口门仍需至少六次击破，
+并满足其他房间和玩家状态条件。
 
 普通 Windows 程序的实测来自较早的 `12edf864`。当时使用空白测试存档零参数启动，
 进入 R100 后通过窗口接收了键盘移动和方块键，共呈现 1,700 帧场景，在第 1,868 步正常关闭。
 测试脚本未识别短路线的完成标签，独立检查器随后核验了画面和输入日志。实体手柄和完整清场仍待验证。
+
+下表保留 `0e4b5943` 记录的较早 CPU 实测结果。
 
 | 路线 | CPU 检查程序实测结果 | 尚未完成的部分 |
 | --- | --- | --- |

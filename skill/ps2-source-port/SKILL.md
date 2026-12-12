@@ -637,6 +637,21 @@ sample. Compare isolated warm runs before attributing gains to a change.
 
 ## Shorten the verification loop
 
+Check the clock used by the comparator before spending time on a replay.
+A controller Move trace can end one poll before the last completed native
+tick. Derive the common prefix from actual samples, tape and source identity.
+For this project use `tools/plan-r100-prefix.py` before a PAD launch. Its
+`--observed-case` compares existing evidence offline. For raw state use
+`replay-startup-cpu-case.py --through-last-complete`. Keep failed attempts and
+compare a real later state as well as the matching prefix.
+
+For a multi-frame reaction, place both actors on real room terrain before
+their first Move. A factory's staging coordinates can make a correct pit
+death look like a broken get-up. Retain one effects owner across scene and
+actor construction, bind the room trail pool when the first emitter exists,
+and advance the effect manager between Moves before releasing the next
+animation. Check both registrations, random draws and retirement on retries.
+
 Time fixture sections separately across all caller modes. Before moving a
 repeated component to a single invocation, prove each call received the same
 inputs and had no persistent effects. Check the complete random generator,
