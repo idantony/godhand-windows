@@ -1,0 +1,53 @@
+#ifndef GH_REGISTERED_EM27_ROOM363_H
+#define GH_REGISTERED_EM27_ROOM363_H
+#include "registered_exchanged_pickup.h"
+#include "game_om_frame.h"
+#include "game_actor_external_parent.h"
+/* The already registered runtime OM remains its own factory/model owner.
+ * Resolve the real child through the common room registry, never entry casts. */
+static inline const gh_om_object *gh_registered_em27_room363(const gh_actor_model *parent,
+ const gh_title_player_view *requested)
+{
+ if(!parent||!parent->work||parent->work->room!=0x102||
+    !gh_registered_exchanged_pickup_owner(parent->enemy_entry,parent->motion_owner)||
+    !parent->pools||!parent->pools->initialized||!parent->pools->objects||
+    parent->pools->object_slots>parent->pools->object_capacity)return NULL;
+ const gh_room_pools *pools=parent->pools;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *binding=pools->objects+i;
+  if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->object||!binding->owner)continue;
+  const gh_om_factory *factory=binding->owner;const gh_om_object *o=binding->object;
+  if(!factory->bound||factory->bindings.pools!=pools||factory->bindings.work!=parent->work||
+     !o->registered||o->handle!=binding->handle||!o->runtime_created||o->runtime_kind!=0x363||o->source.bytes||
+     !o->initialization||(requested&&requested!=&o->view)||!o->view.bytes||o->view.size<0x665)continue;
+  gh_actor_model *model=NULL;const uint8_t *hand=NULL;
+  if(gh_om_factory_model_at(factory,o->handle,&model)||model!=&o->initialization->model||
+     model->external_parent!=parent||model->external_owner!=o||
+     model->external_parent_index!=(parent->root.bytes[0x17c3]?10u:16u)||
+     gh_actor_model_external_parent_at(model,0,&hand)||!hand||
+     gh_pickup_word(o->view.bytes+0x214)!=0x42aa98||
+     (gh_pickup_word(o->view.bytes+0x2fc)>>16)!=0x363||
+     !o->resource_manager||o->resource.source.owner!=o->resource_manager||
+     !o->resource.file_extent_known||!o->resource.bytes||o->resource.file_extent>o->resource.size||
+     gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))continue;
+  return o;
+ }
+ return NULL;
+}
+static inline int gh_registered_em27_room363_attack_motion(const gh_actor_model *model)
+{
+ if(!gh_registered_em27_room363(model,NULL))return 0;
+ const gh_actor_motion *m=model->motion_owner;const gh_actor_motion_invocation *c=&m->original_call;
+ if(!m->bound||!m->complete||!m->sequence_valid||m->motion.bytes!=m->b.resource||
+    m->motion.size!=m->b.resource_bytes||!c->complete||c->model!=model||c->work!=model->work||
+    c->resource!=m->b.resource||c->resource_bytes!=m->b.resource_bytes||c->motion_offset!=m->motion.offset||
+    c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||c->release_previous||
+    c->blend_frames!=m->blend_frames||c->flags!=m->flags||m->flags!=(model->root.bytes[0x17c3]?2u:0u))return 0;
+ const uint8_t *r=m->b.resource;
+ return m->b.resource_bytes>=0x4e8&&
+  ((m->blend_frames==5&&m->motion.offset==gh_pickup_word(r+0x4c0)&&
+    (m->sequence_offset==gh_pickup_word(r+0x4c4)||m->sequence_offset==gh_pickup_word(r+0x4c8)))||
+   (m->blend_frames==2&&((m->motion.offset==gh_pickup_word(r+0x4cc)&&m->sequence_offset==gh_pickup_word(r+0x4d0))||
+                         (m->motion.offset==gh_pickup_word(r+0x4e0)&&m->sequence_offset==gh_pickup_word(r+0x4e4)))));
+}
+#endif

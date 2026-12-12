@@ -1,3 +1,4 @@
+#include "registered_em27_room363.h"
 #include "game_effect_create.h"
 #include "id_layout_rotation.h"
 #include "game_effects_frame.h"
@@ -326,9 +327,16 @@ static int16_t weapon_swing_room(const gh_title_player_view *weapon,
  if(kind==0x363&&dependency==0x202&&stamp==18&&appearance==9)return 0x100;
  if(kind==0x361&&dependency==0x203&&stamp==13&&!appearance)return 0x101;
  if(kind==0x363&&dependency==0x200&&stamp==3&&appearance==1)return 0x102;
+ if(kind==0x363&&dependency==0x227&&selector->size>=0x16c8&&gh_pickup_word(selector->bytes+0x16c4)==8)return 0x102;
  return 0;
 }
 
+static int exchanged_weapon_effect_model(const gh_actor_model *child,const gh_title_player_view *weapon,const gh_title_player_view *selector)
+{
+ if(!selector||!selector->bytes||w(selector->bytes+0x564)!=0x227)return 1;
+ return child&&child->external_parent&&child->external_parent->root.bytes==selector->bytes&&
+  gh_registered_em27_room363(child->external_parent,weapon)!=NULL;
+}
 static unsigned weapon_est_count(int16_t room,unsigned index)
 {
  return room?r101_weapon_est_count(index):0;
@@ -2109,7 +2117,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  }
  if(c->attachment_selector){
   const int16_t room=weapon_swing_room(c->request.actor,c->attachment_selector);
-  if(!room||b->work->room!=room||!b->model||b->model->work!=b->work||
+  if(!room||!exchanged_weapon_effect_model(b->model,c->request.actor,c->attachment_selector)||b->work->room!=room||!b->model||b->model->work!=b->work||
      !b->model->parts_ready||b->model->root.bytes!=c->request.actor->bytes||
      c->count!=weapon_est_count(room,c->request.index))
    return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
@@ -2211,6 +2219,18 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  c->slot=slot;c->serial=++e->native->serial;
  const gh_title_player_view *actor=c->configuration_2fa158?c->event_row_actor:c->request.actor;
  e->native->slots[slot]=(emitter_metadata){.source=source,.actor=actor,.selector=c->attachment_selector?c->attachment_selector:(c->request.selector==-1?c->request.actor:NULL),.record=r,.serial=c->serial,.associated=1,.first_esp_child=-1,.provider_model=(r100_slide_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_sweep_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_charge_owner(c->configuration_model,actor))?c->configuration_model:NULL};
+ if(c->attachment_selector&&w(c->attachment_selector->bytes+0x564)==0x227&&b->model&&
+    exchanged_weapon_effect_model(b->model,c->request.actor,c->attachment_selector)){
+  const gh_actor_model *parent=b->model->external_parent;
+  const gh_om_object *weapon=gh_registered_em27_room363(parent,c->request.actor);
+  if(weapon)for(size_t i=0;i<parent->pools->object_slots;i++){
+   const gh_room_object_binding *binding=parent->pools->objects+i;
+   if(binding->kind==GH_ROOM_OBJECT_OM&&binding->object==weapon&&binding->handle==weapon->handle){
+    e->native->slots[slot].object=(object_effect_owner){binding->owner,parent->pools,b->model,weapon->handle};
+    e->native->slots[slot].source=weapon->resource.source;break;
+   }
+  }
+ }
  if(actor_ambient_request(&c->request)&&actor_ambient_request_bound(c,b)){
   emitter_metadata *issued=e->native->slots+slot;
   const gh_enemy_entry *entry=b->model->enemy_entry;
@@ -2677,7 +2697,7 @@ int gh_effect_r101_weapon_emitter_is_bound(const gh_effect_emitter_view *v)
 {
  if(!v)return 0;
  const int16_t room=weapon_swing_room(v->actor,v->selector);
- if(!room||!v->model||!v->model->work||v->model->work->room!=room||
+ if(!room||!exchanged_weapon_effect_model(v->model,v->actor,v->selector)||!v->model||!v->model->work||v->model->work->room!=room||
     v->model->root.bytes!=v->actor->bytes||
     v->model->part_count<=3||v->part!=v->model->parts+3||
     !v->payload||v->payload_size!=0x260||
@@ -4399,6 +4419,19 @@ int gh_effect_weapon_esp_is_bound(const gh_game_effects *owner,const gh_effect_e
  if(!gh_effect_create_emitter_at(owner,v->emitter_slot,&emitter)&&emitter.serial==v->emitter_serial)
   return emitter.actor==v->actor&&emitter.selector==v->selector&&
          emitter.record.bytes==v->record.bytes&&gh_effect_r101_weapon_emitter_is_bound(&emitter);
+ if(v->selector&&w(v->selector->bytes+0x564)==0x227){
+  if(!owner||!owner->native||!owner->native->esp)return 0;
+  const uintptr_t base=(uintptr_t)owner->native->esp,at=(uintptr_t)v->payload;
+  if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
+  const esp_metadata *issued=owner->native->esps+(at-base)/0x400u;
+  void *registered=NULL;
+  if(!issued->associated||issued->serial!=v->serial||issued->actor!=v->actor||issued->selector!=v->selector||
+     !object_owner_live(&issued->object)||gh_room_object_lookup(issued->object.pools,issued->object.handle,
+       GH_ROOM_OBJECT_OM,issued->object.factory,&registered)||!registered)return 0;
+  const gh_om_object *weapon=registered;
+  if(weapon->runtime_kind!=0x363||issued->source.owner!=weapon->resource_manager||
+     gh_game_objects_validate_source(weapon->resource_manager,&issued->source,weapon->resource.bytes,weapon->resource.file_extent))return 0;
+ }
  const uint32_t profile=w(v->payload+0x23a);
  const unsigned count=weapon_est_count(weapon_swing_room(v->actor,v->selector),profile>>16);
  if((profile&0xffffu)!=0x58||!count)return 0;
@@ -4579,7 +4612,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   }
  }
  if(e->native->serial==UINT32_MAX){*f=0x2faa88;return GH_EFFECT_UNSUPPORTED;}
- uint8_t*p=b->esp+(size_t)i*0x400;memset(p,0,0x400);construct_esp_base(p,type,vtable);if(type==3||type==9||type==0x20||type==0x1f||type==0x24)ww(p+0x2d4,0x3f800000);if(type==0x1f)ww(p+0x30c,0x3f800000);if(type==4)vf0(p+0x2c0);if(type==5){vf0(p+0x2f0);vf0(p+0x300);vf0(p+0x370);vf0(p+0x380);vf0(p+0x390);}if(type==0x14)gh_esp14_construct_tail_002ffd88(p);if(type==0x15){vf0(p+0x2c0);vf0(p+0x2e0);}uint32_t id=++e->native->serial;esp_metadata*m=&e->native->esps[i];*m=(esp_metadata){.source=e->native->slots[source_slot].source,.object=registered_object?e->native->slots[source_slot].object:(object_effect_owner){0},.object_profile=registered_object?attack_profile:0,.enemy_ambient_member=(uint8_t)(!type&&enemy_light?attack_profile>>16:0),.record=source.record,.actor=source.actor,.selector=source.selector,.light_part=type==5?source.part:NULL,.serial=id,.emitter_serial=source_serial,.emitter_slot=source_slot,.associated=1,.type=(uint8_t)type,.parent_emitter=-1,.previous=-1,.next=-1,.r200_attack_member=(uint8_t)(r200_attack?(attack_profile>>16):0),.r100_slide_member=(uint8_t)(r100_slide?(attack_profile>>16):0),.registered_em0a_sweep=(uint8_t)(gh_effect_registered_em0a_sweep_owner(e->native->slots[source_slot].provider_model,source.actor,attack_profile>>16)&&registered_em0a_sweep_row(e,source.record)),.registered_roulette_light=(uint8_t)(type==5&&attack_profile==0x00610000u&&registered_enemy_resource_owner(source.model,source.actor)&&light_emitter_owner(e,&source,0)&&roulette_light_est_row(e,source.record)),.r100_stamp20_death=(uint8_t)(death_ground&&source.model&&source.model->work&&source.model->work->room==0x100&&r100_stamp20_dead_actor(source.actor)),.registered_default_ground=(uint8_t)(death_ground&&source.actor==source.selector&&gh_enemy_entry_model_is_default_counter(source.model)&&registered_enemy_resource_owner(source.model,source.actor)),.knockdown=(uint8_t)(knock||death_ground),.player_attachment=(uint8_t)(player_attachment||player_heat_root),.heat_model=e->native->slots[source_slot].provider_model,.target120_known_null=(uint8_t)((bound||(!source.actor&&!source.selector))&&!w(source.payload+0x218))};unsigned off=(i>>5)*4;uint32_t mask=UINT32_C(0x80000000)>>(i&31);ww(b->esp+0x100000+off,w(b->esp+0x100000+off)|mask);ww(b->esp+0x100080+off,w(b->esp+0x100080+off)&~mask);ww(b->esp+0x100100+off,w(b->esp+0x100100+off)&~mask);*slot=i;*serial=id;*allocated=1;return GH_EFFECT_OK;
+ uint8_t*p=b->esp+(size_t)i*0x400;memset(p,0,0x400);construct_esp_base(p,type,vtable);if(type==3||type==9||type==0x20||type==0x1f||type==0x24)ww(p+0x2d4,0x3f800000);if(type==0x1f)ww(p+0x30c,0x3f800000);if(type==4)vf0(p+0x2c0);if(type==5){vf0(p+0x2f0);vf0(p+0x300);vf0(p+0x370);vf0(p+0x380);vf0(p+0x390);}if(type==0x14)gh_esp14_construct_tail_002ffd88(p);if(type==0x15){vf0(p+0x2c0);vf0(p+0x2e0);}uint32_t id=++e->native->serial;esp_metadata*m=&e->native->esps[i];*m=(esp_metadata){.source=e->native->slots[source_slot].source,.object=(registered_object||weapon)?e->native->slots[source_slot].object:(object_effect_owner){0},.object_profile=registered_object?attack_profile:0,.enemy_ambient_member=(uint8_t)(!type&&enemy_light?attack_profile>>16:0),.record=source.record,.actor=source.actor,.selector=source.selector,.light_part=type==5?source.part:NULL,.serial=id,.emitter_serial=source_serial,.emitter_slot=source_slot,.associated=1,.type=(uint8_t)type,.parent_emitter=-1,.previous=-1,.next=-1,.r200_attack_member=(uint8_t)(r200_attack?(attack_profile>>16):0),.r100_slide_member=(uint8_t)(r100_slide?(attack_profile>>16):0),.registered_em0a_sweep=(uint8_t)(gh_effect_registered_em0a_sweep_owner(e->native->slots[source_slot].provider_model,source.actor,attack_profile>>16)&&registered_em0a_sweep_row(e,source.record)),.registered_roulette_light=(uint8_t)(type==5&&attack_profile==0x00610000u&&registered_enemy_resource_owner(source.model,source.actor)&&light_emitter_owner(e,&source,0)&&roulette_light_est_row(e,source.record)),.r100_stamp20_death=(uint8_t)(death_ground&&source.model&&source.model->work&&source.model->work->room==0x100&&r100_stamp20_dead_actor(source.actor)),.registered_default_ground=(uint8_t)(death_ground&&source.actor==source.selector&&gh_enemy_entry_model_is_default_counter(source.model)&&registered_enemy_resource_owner(source.model,source.actor)),.knockdown=(uint8_t)(knock||death_ground),.player_attachment=(uint8_t)(player_attachment||player_heat_root),.heat_model=e->native->slots[source_slot].provider_model,.target120_known_null=(uint8_t)((bound||(!source.actor&&!source.selector))&&!w(source.payload+0x218))};unsigned off=(i>>5)*4;uint32_t mask=UINT32_C(0x80000000)>>(i&31);ww(b->esp+0x100000+off,w(b->esp+0x100000+off)|mask);ww(b->esp+0x100080+off,w(b->esp+0x100080+off)&~mask);ww(b->esp+0x100100+off,w(b->esp+0x100100+off)&~mask);*slot=i;*serial=id;*allocated=1;return GH_EFFECT_OK;
 }
 gh_effect_status gh_effect_create_esp_at(const gh_game_effects*e,unsigned slot,gh_effect_esp_view*out){
  if(!e||!out||slot>=1024||!e->native||e->native->owner!=e)return GH_EFFECT_ARGUMENT;const esp_metadata*m=&e->native->esps[slot];if(!m->associated||m->quiesced||!(w(e->native->esp+0x100000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31))))return GH_EFFECT_UNSUPPORTED;

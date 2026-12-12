@@ -1,3 +1,4 @@
+#include "registered_em27_room363.h"
 /* Recovered MC origin SE slice; upstream eaae18d0dfab1f9a0df276ae5ca1581ad326faf3
  * MIT LICENSE.upstream. Actual ELF and user's snddrv.irx evidence:
  * analysis/se-voice-semantics.json. Native DSP adaptation is explicit. */
@@ -2168,7 +2169,8 @@ static int weapon_swing_profile(const struct voice *v,int16_t bank,int16_t progr
      !actor->bytes[0x1650]&&program==0x113;
   const int r102=v->model->work->room==0x102&&dependency==0x200&&stamp==3&&actor->bytes[0x1650]==1;
   const int r100=v->model->work->room==0x100&&dependency==0x202&&stamp==18&&actor->bytes[0x1650]==9;
-  if(!r100&&!r101&&!r102)return 0;
+  const int exchanged=gh_registered_em27_room363_attack_motion(v->model);
+  if(!r100&&!r101&&!r102&&!exchanged)return 0;
  }else if(!v->combat_profile)return 0;
  if(w(p)!=((uint32_t)program<<16)||w(p+12)!=0x00200000u||w(p+20)!=0x005a0040u||
     w(p+28)!=0x00060000u||w(p+40)!=0xffff||w(p+44))return 0;
