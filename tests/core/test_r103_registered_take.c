@@ -614,6 +614,8 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
     return 0;
 }
 
+#include "r103_effect19_take_fixture.inc"
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -771,6 +773,7 @@ int main(int argc,char **argv)
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,30,0x3e,UINT32_MAX,0,0x3f800000,30,90));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,30,0x3e,UINT32_MAX,0,0x3fc00000,45,85));
     }
+    CHECK(!check_r103_effect19_take(owner,&bindings.actor,elf,elf_size));
     CHECK(!gh_enemy_ems_release_native(&owner,&frontier));
     puts("PASS R103 registered EM00 Take3D/15 uses existing consumer; owner/clone/parameters and repeated commit guarded");
     return 0;
