@@ -578,7 +578,7 @@ const gh_om_object *gh_om_landing_363_owner(const gh_actor_model *model,const gh
   const uint8_t *p=object->view.bytes;
   if(state->common.object!=object||state->common.bindings!=factory->bindings.initializer||state->common.stage!=6||
      word(p+0x214)!=0x42aa98||(word(p+0x2fc)>>16)!=0x363||word(p+0x2f4)!=0x00010000u||
-     word(p+0x600)||(word(p+0x630)&0xffffu)||p[0x531]!=2)return NULL;
+     word(p+0x600)||word(p+0x630)||p[0x531]!=2)return NULL;
   const gh_object_view *r=&object->resource;
   if(!object->acquired||!r->bytes||r->kind!=0x363||!r->file_extent_known||!r->file_extent||r->file_extent>r->size||
      !object->resource_manager||(object->resource_manager!=factory->bindings.objects&&object->resource_manager!=factory->bindings.room_objects)||
