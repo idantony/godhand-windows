@@ -316,13 +316,24 @@ int gh_actor_motion_bound_em00_death(const gh_actor_motion *motion)
  return p[0x2f6]<=(state==0x0102?1u:4u)&&bound_resource_rows(motion,0x370,0x388);
 }
 
+/* EM04's arena MD2 shares the EM0A rows, but must retain its own issued
+ * model, motion resource and occurrence across 2A8578 transitions. */
+static int registered_arena_md2_resource(const gh_actor_motion_bindings *b,size_t extent)
+{
+ if(!b||!b->work||b->work->room!=0x103||!b->model||b->model->work!=b->work||
+    !b->model->enemy_entry||b->borrowed_resource_owner||b->borrowed_resource_entry||
+    b->borrowed_resource_pools||b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;
+ return e->request.object_kind==0x204&&b->work==e->b.work&&
+    gh_effect_registered_em0a_charge_owner(b->model,&e->object.view)&&
+    b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent&&
+    b->resource_bytes>=extent;
+}
+
 int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *b)
 {
- if(b&&b->work&&b->work->room==0x103&&b->model&&b->model->enemy_entry){
-  const gh_enemy_entry *e=b->model->enemy_entry;
-  if(b->model->work!=b->work||!gh_effect_registered_em0a_charge_owner(b->model,&e->object.view)||
-     b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent||
-     b->resource_bytes<0xa28)return 0;
+ if(b&&b->work&&b->work->room==0x103){
+  if(!registered_arena_md2_resource(b,0xa28))return 0;
   const uint8_t *p=b->model->root.bytes;
   return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&p[0x17c3]<=1&&
       rd(p+0x17b4)==20&&half(p+0x54a)>0&&half(p+0x54a)<0x8000&&
@@ -649,10 +660,20 @@ static int registered_default_counter_motion(const gh_actor_motion_bindings *b,
 static int registered_em0a_movement_motion(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
- if(flags!=2||start||!gh_actor_motion_registered_em0a_resource(b))return 0;
+ if(flags!=2||start)return 0;
+ const int arena=registered_arena_md2_resource(b,0x86c);
+ if(!arena&&!gh_actor_motion_registered_em0a_resource(b))return 0;
  const uint8_t *p=b->model->root.bytes;
  const unsigned hp=half(p+0x54a);
  if(!hp||hp>=0x8000u||p[0x17c3]!=1)return 0;
+ if(arena){
+  if(rd(p+0x6e4)||rd(p+0x6e8)||rd(p+0x6ec)||rd(p+0x70c)||rd(p+0x730)||rd(p+0x738))return 0;
+  /* 211F1C/212550 retain 276468's mirror after the 259A88 recovery. */
+  if((rd(p+0x2f4)==0||rd(p+0x2f4)==0x00020000u)&&blend==10){
+   const size_t row=p[0x2f6]?0x830:0x828;
+   return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+  }
+ }
  if(half(p+0x2f4)==0x1300&&!p[0x2f6]&&!p[0x2f7]&&rd(p+0x16c4)==6&&blend==10)
   return motion==rd(b->resource+0x840)&&candidate==rd(b->resource+0x844);
  /* Matched214298 chooses either turn row after XOR with this same bit. */
