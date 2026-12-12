@@ -1,3 +1,4 @@
+#include "../../src/platform/roulette_r103_owner.h"
 #include "game_effect_create.h"
 #include "game_actor_sequence.h"
 #include "game_enemy_factory.h"
@@ -1052,29 +1053,44 @@ static void test_r100_devil_roulette_light(gh_disc *disc,gh_heap *heap,const voi
 }
 
 static void test_registered_roulette_light(gh_disc *disc,gh_heap *heap,const void *core,size_t core_size,
- const void *elf,size_t elf_size)
+ const void *elf,size_t elf_size,int r103)
 {
- size_t rn,en;uint8_t *rd=load(disc,"st1/r100.dat",&rn),*em=load(disc,"em/em02.dat",&en);
- gh_bundle room;gh_room_pools pools={0};gh_boot_work work={.room=0x100,.canonical_rate574=1};
+ size_t rn,en;uint8_t *rd=load(disc,r103?"st1/r103.dat":"st1/r100.dat",&rn),*em=load(disc,r103?"em/em00.dat":"em/em02.dat",&en);
+ gh_bundle room;gh_room_pools pools={0};gh_boot_work work={.room=r103?0x103:0x100,.canonical_rate574=1};
  put((uint8_t*)&work+0x5e4,0x20000000);
  C(!gh_bundle_open(rd,rn,&room)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
  gh_stage_slots gs={0},rs={0};gh_game_objects *global,*objects;
  C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&objects)&&
    !gh_stage_slots_reset(&gs,heap)&&!gh_stage_slots_reset(&rs,heap));
- int added,original;C(!gh_game_objects_add_pinned_001fece0(objects,0x202,em,en,&added)&&added&&
-   !gh_game_objects_set_file_extent(objects,0x202,em,en));
+ int added,original;C(!gh_game_objects_add_pinned_001fece0(objects,r103?0x204:0x202,em,en,&added)&&added&&
+   !gh_game_objects_set_file_extent(objects,r103?0x204:0x202,em,en));
  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);
  C(!gh_game_enemy_reset_00290230(init));uint8_t save[GH_CORE_SAVE_BYTES]={0},scenario=0,factory_serial=0;uint32_t fog=0;
  const gh_enemy_entry_bindings eb={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,
    .work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save={save,sizeof(save)},
    .scenario14=&scenario,.factory_serial=&factory_serial,.policy=GH_STATIC_BINARY32_REFERENCE};
- const gh_enemy_request er={.object_kind=0x202,.dependency_kind=0x20a,.entry_number=0};
- gh_enemy_entry entry={0};
- C(gh_enemy_entry_002905d0(&entry,&eb,&er,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&
-   entry.frontier==0x28ebf0&&entry.published&&entry.stage==8);
- gh_actor_model *bound_model=&entry.initialize.model.model;
- gh_title_player_view *view=&entry.object.view;uint8_t *actor=view->bytes;
+ const gh_enemy_request er={.object_kind=r103?0x204:0x202,.dependency_kind=r103?0x200:0x20a,.entry_number=r103?2:0,.flags=r103?0x14000000:0,.appearance=r103?24:0};
+ gh_enemy_actor registered={0};
+ gh_enemy_entry *entry=&registered.entry;
+ C(gh_enemy_entry_002905d0(entry,&eb,&er,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&
+   entry->frontier==0x28ebf0&&entry->published&&entry->stage==8);
+ gh_actor_model *bound_model=&entry->initialize.model.model;
+ gh_title_player_view *view=&entry->object.view;uint8_t *actor=view->bytes;
  C(gh_enemy_entry_model_is_registered(bound_model)&&bound_model->part_count);
+ if(r103){
+  gh_enemy_ems_live live={.actor=&entry->object,.model=bound_model,.enemy202=&registered};
+  C(gh_roulette_r103_owner(&live,&work,init,entry->handle)==view);
+  uint32_t handle=entry->handle;C(!gh_roulette_r103_owner(&live,&work,init,handle+1));
+  entry->published=0;C(!gh_roulette_r103_owner(&live,&work,init,handle));entry->published=1;
+  const uint8_t *resource=entry->initialize.model.resource;entry->initialize.model.resource=NULL;
+  C(!gh_roulette_r103_owner(&live,&work,init,handle));entry->initialize.model.resource=resource;
+  uint32_t flags=entry->request.flags;entry->request.flags=0;
+  C(!gh_roulette_r103_owner(&live,&work,init,handle));entry->request.flags=flags;
+  live.held_weapon=1;C(!gh_roulette_r103_owner(&live,&work,init,handle));live.held_weapon=0;
+  gh_boot_work other=work;C(!gh_roulette_r103_owner(&live,&other,init,handle));
+  C(gh_roulette_r103_owner(&live,&work,init,handle)==view);
+ }
+
  put(actor+0x2f4,0x00011500);
  uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);gh_game_effects *effects=calloc(1,sizeof(*effects));
  C(esp&&emit&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,core_size,&room));
@@ -1097,34 +1113,34 @@ static void test_registered_roulette_light(gh_disc *disc,gh_heap *heap,const voi
    gh_effect_enemy_light_emitter_is_bound(effects,&emitter)&&!memcmp(&random,&oracle,sizeof(random)));
  for(unsigned trial=0;trial<17;++trial){
   gh_effect_emitter_view v=emitter;const gh_actor_model saved_model=*bound_model;
-  const gh_object_view saved_resource=entry.resource;
-  const uint8_t *resource=entry.initialize.model.resource;
+  const gh_object_view saved_resource=entry->resource;
+  const uint8_t *resource=entry->initialize.model.resource;
   if(trial==0)memcpy(actor+0x2fe,&(uint16_t){0x203},2);
   if(trial==1)put(actor+0x564,0x20b);
   if(trial==2)memcpy(actor+0x640,&(uint16_t){1},2);
-  if(trial==3)entry.published=0;
-  if(trial==4)entry.initialize.model.resource=NULL;
+  if(trial==3)entry->published=0;
+  if(trial==4)entry->initialize.model.resource=NULL;
   if(trial==5)view->original_vtable214=0;
-  if(trial==6)entry.request.dependency_kind=0x203;
+  if(trial==6)entry->request.dependency_kind=0x203;
   if(trial==7)++v.serial;
   if(trial==8)v.selector=NULL;
   if(trial==9)++v.part;
   if(trial==10)v.record.bytes+=0x2f0;
-  if(trial==11)entry.resource.file_extent_known=0;
-  if(trial==12)--entry.resource.file_extent;
+  if(trial==11)entry->resource.file_extent_known=0;
+  if(trial==12)--entry->resource.file_extent;
   if(trial==13)bound_model->native_identity=NULL;
-  if(trial==14){entry.request.dependency_kind=0x26a;put(actor+0x564,0x26a);}
-  if(trial==15)++entry.resource.source.generation;
-  if(trial==16)entry.resource.source.owner=global;
+  if(trial==14){entry->request.dependency_kind=0x26a;put(actor+0x564,0x26a);}
+  if(trial==15)++entry->resource.source.generation;
+  if(trial==16)entry->resource.source.owner=global;
   if(gh_effect_enemy_light_emitter_is_bound(effects,&v))fprintf(stderr,"REGISTERED_LIGHT_ACCEPTED_FAULT %u\n",trial);
   C(!gh_effect_enemy_light_emitter_is_bound(effects,&v));
-  memcpy(actor+0x2fe,&(uint16_t){0x202},2);put(actor+0x564,0x20a);
-  memcpy(actor+0x640,&(uint16_t){0},2);entry.published=1;entry.request.dependency_kind=0x20a;
-  entry.initialize.model.resource=resource;entry.resource=saved_resource;
+  memcpy(actor+0x2fe,&(uint16_t){er.object_kind},2);put(actor+0x564,er.dependency_kind);
+  memcpy(actor+0x640,&(uint16_t){er.entry_number},2);entry->published=1;entry->request.dependency_kind=er.dependency_kind;
+  entry->initialize.model.resource=resource;entry->resource=saved_resource;
   view->original_vtable214=0x4479c8;*bound_model=saved_model;
  }
  /* Mutable action and placement are not the provider's identity. */
- work.room=0x104;C(gh_effect_enemy_light_emitter_is_bound(effects,&emitter));work.room=0x100;
+ work.room=0x104;C(gh_effect_enemy_light_emitter_is_bound(effects,&emitter));work.room=r103?0x103:0x100;
  float world[16];uint32_t pc=0;
  C(!gh_effect_node_world_matrix_native(effects,1,0,emitter.serial,world,GH_STATIC_BINARY32_REFERENCE,&pc));
  for(unsigned i=0;i<16;++i)C(isfinite(world[i]));
@@ -1177,12 +1193,13 @@ static void test_registered_roulette_light(gh_disc *disc,gh_heap *heap,const voi
    gh_effect_create_esp_at(effects,create.slot,&child)==GH_EFFECT_UNSUPPORTED&&
    !memcmp(&random,&oracle,sizeof(random)));
  gh_effect_create_forget_on_owner_destroy(effects);
- C(!gh_game_world_light_release_presets(light)&&!gh_enemy_entry_abort_prefix(&entry));
+ C(!gh_game_world_light_release_presets(light)&&!gh_enemy_entry_abort_prefix(entry));
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools));
  free(init);free(light);free(effects);free(esp);free(emit);free(em);free(rd);
  puts("PASS registered EM0A CORE61: real factory/root/sole EST,17 owner negatives and ESP serial/part/row rejection, class5 point-light update, suspended create/seed retry and original light destructor");
 }
+
 
 static void test_r103_paired_wide_strike_request(gh_disc *disc)
 {
@@ -2150,7 +2167,8 @@ int main(int argc,char**argv){C(argc==3);test_r102_charge_sequence_owner();conte
  test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x202,0x100);
  test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x203,0x107);
  test_r100_devil_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size);
- test_registered_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size);
+ test_registered_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size,0);
+ test_registered_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size,1);
  test_registered_pressure_effect(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_r100_stamp20_wide_strike(d,c.heap,core,core_size);
  test_r103_paired_wide_strike_request(d);

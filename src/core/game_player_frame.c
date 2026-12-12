@@ -3237,12 +3237,12 @@ static gh_player_frame_status roulette_00114608(gh_game_player_frame *s)
    if(!slot||!slot->known||slot->view||slot->expected_guest_token)
     return fail(s,0x12cc70,GH_PLAYER_FRAME_ARGUMENT);
    const gh_title_player_view *owner=NULL;
-   for(unsigned i=0;i<2;i++){
+   if(b->roulette_target_owner)
+    owner=b->roulette_target_owner(b->effect_context,target.handle);
+   else if(b->work->room==0x103)for(unsigned i=0;i<2;i++){
     const gh_game_title_player *boss=b->init->enemy_r103_boss[i];
     if(boss&&boss->view.bytes==target.view.bytes)owner=&boss->view;
    }
-   if(!owner&&(b->work->room==0x100||b->work->room==0x104||b->work->room==0x200)&&b->roulette_target_owner)
-    owner=b->roulette_target_owner(b->effect_context,target.handle);
    if(!owner||owner->bytes!=target.view.bytes)return fail(s,0x12cc70,GH_PLAYER_FRAME_UNSUPPORTED);
    put(p+0x644,target.handle);
    slot->view=owner;

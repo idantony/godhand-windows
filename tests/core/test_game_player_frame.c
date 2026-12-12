@@ -351,6 +351,36 @@ static void test_retired_escape_phase1(const uint8_t *elf,size_t elf_size)
  }
  free(init);puts("PASS typed retired escape phase1 NULLattacker skips follow, motion frontier retry onceprefix, no fake actor/HP/MT mutation");
 }
+typedef struct {gh_title_player_view view;unsigned owners,effects;int reject;} roulette_owner_fixture;
+static gh_player_target_status roulette_resolve(void *context,uint32_t handle,gh_title_player_view *out,uint32_t *pc)
+{roulette_owner_fixture *f=context;C(handle==123);*out=f->view;*pc=0;return GH_PLAYER_TARGET_OK;}
+static const gh_title_player_view *roulette_owner(void *context,uint32_t handle)
+{roulette_owner_fixture *f=context;C(handle==123);++f->owners;return f->reject?NULL:&f->view;}
+static gh_player_frame_status roulette_light(void *context,const gh_player_frame_effect_request *request,uint32_t *pc)
+{roulette_owner_fixture *f=context;++f->effects;C(request->actor==&f->view&&request->kind==0x61&&request->mode==6&&request->selector==-1);*pc=0x306528;return GH_PLAYER_FRAME_UNSUPPORTED;}
+static void test_r103_roulette_owner(const uint8_t *elf,size_t elf_size)
+{
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ uint8_t raw[GH_TITLE_PLAYER_BYTES]={0},enemy[GH_TITLE_PLAYER_BYTES]={0};
+ gh_game_title_player player={0},stale_boss={0};
+ C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+ roulette_owner_fixture fixture={.view={.bytes=enemy,.size=sizeof(enemy),.alias_f0=enemy+0x1680,.original_vtable214=0x4479c8},.reject=1};
+ stale_boss.view=fixture.view;init->enemy_r103_boss[0]=&stale_boss;
+ gh_boot_work work={.room=0x103};gh_player_tail_target_slot slot={.known=1};
+ gh_player_idle_input_bindings input={.targets={.player=&player.view,.resolve=roulette_resolve,.context=&fixture,.elf=elf,.elf_bytes=elf_size}};
+ gh_player_frame_bindings b={.player=&player,.work=&work,.init=init,.current_player=&player.view,.elf=elf,.elf_bytes=elf_size,
+  .idle_input_bindings=&input,.target_644=&slot,.roulette_target_owner=roulette_owner,.effect_create=roulette_light,.effect_context=&fixture};
+ put(raw+0x2f4,0x00012b00);put(raw+0x640,123);
+ gh_game_player_frame frame={.b=b,.bound=1,.stage=15,.state_entry=0x114608,.hurt_phase=4};
+ C(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x12cc70);
+ C(fixture.owners==1&&!fixture.effects&&!w(raw+0x644)&&!slot.view);
+ fixture.reject=0;
+ C(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x306528);
+ C(fixture.owners==2&&fixture.effects==1&&w(raw+0x644)==123&&slot.view==&fixture.view&&slot.expected_guest_token==123);
+ C(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x306528);
+ C(fixture.owners==2&&fixture.effects==2&&slot.view==&fixture.view);
+ free(init);
+}
 static void test_r100_roulette(const uint8_t *elf,size_t elf_size)
 {
  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
@@ -734,6 +764,7 @@ gh_game_init_state*init=malloc(sizeof(*init));C(init);gh_game_init_state_initial
  /* Shared exact-operation polynomial against independent longdouble atan2
   * for all signed pad pairs. This checks domain/quadrants, not EEbit identity. */
  test_r100_roulette(elf,(size_t)bytes);
+ test_r103_roulette_owner(elf,(size_t)bytes);
  if(argc==3)test_grab_native_release(argv[2],elf,(size_t)bytes);
  test_west31_grab_follow(elf,(size_t)bytes);
  test_retired_escape_phase1(elf,(size_t)bytes);

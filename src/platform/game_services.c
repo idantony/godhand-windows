@@ -1,3 +1,4 @@
+#include "roulette_r103_owner.h"
 #include "default_room_work_owners.h"
 #include "../core/game_om300_retire.h"
 #include "../core/game_object_sound.h"
@@ -7449,8 +7450,9 @@ static const gh_title_player_view *player_roulette_target_owner(void *context,ui
  gh_game_services *s=context;
  gh_enemy_ems_live live;
  const unsigned room=s->b.work->room;
- if((room!=0x100&&room!=0x104&&room!=0x200)||gh_enemy_ems_live_at(s->enemies,handle,&live)||
+ if((room!=0x100&&room!=0x103&&room!=0x104&&room!=0x200)||gh_enemy_ems_live_at(s->enemies,handle,&live)||
     !live.actor)return NULL;
+ if(room==0x103)return gh_roulette_r103_owner(&live,s->b.work,s->b.init,handle);
  if(room==0x100)return live.model&&(live.enemy202||live.devil)?&live.actor->view:NULL;
  if(!live.enemy202)return NULL;
  const gh_enemy_request *request=&live.enemy202->entry.request;
@@ -7466,9 +7468,9 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
   const gh_player_tail_target_slot *slot=&s->player_target_644;
   gh_enemy_ems_live live;
   const uint8_t *player=s->title_player.view.bytes;
-  const int room_target=(s->b.work->room==0x100||s->b.work->room==0x104||s->b.work->room==0x200)&&
+  const int room_target=(s->b.work->room==0x100||s->b.work->room==0x103||s->b.work->room==0x104||s->b.work->room==0x200)&&
       player_roulette_target_owner(s,slot->expected_guest_token)==r->actor;
-  if((s->b.work->room!=0x103&&!room_target)||player[0x2f4]||player[0x2f5]!=0x2b||
+  if(!room_target||player[0x2f4]||player[0x2f5]!=0x2b||
      slot->view!=r->actor||!slot->expected_guest_token||r->parameter_bits||r->kind!=0x61||
      r->mode!=6||r->selector!=-1||r->sequence_scale||
      gh_enemy_ems_live_at(s->enemies,slot->expected_guest_token,&live)||
