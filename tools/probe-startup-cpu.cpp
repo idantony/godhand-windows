@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <io.h>
 #include <string>
 #include <thread>
 #include <vector>
@@ -29,6 +30,21 @@
 #ifdef GH_NATIVE_STARTUP_QA
 extern "C" void gh_startup_host_qa_enable_cpu_scene_timing(gh_startup_host *host);
 #endif
+
+/* The CRT normally sends redirected stderr to disk one write at a time.
+ * Keep interactive streams and pipes immediate. Flush the regular-file
+ * trace every eight updates for live prefix observers. */
+static bool buffered_trace=false;
+static void setup_trace()
+{
+    static char bytes[64*1024];
+    const int saved=errno;
+    const intptr_t fd=_get_osfhandle(_fileno(stderr));
+    if(fd>=0&&GetFileType(reinterpret_cast<HANDLE>(fd))==FILE_TYPE_DISK&&
+       !std::getenv("GODHAND_TRACE_UNBUFFERED"))
+        buffered_trace=std::setvbuf(stderr,bytes,_IOFBF,sizeof(bytes))==0;
+    errno=saved;
+}
 
 static int fail(const char *operation)
 {
@@ -256,9 +272,10 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
 #endif
     bool finite_wait_done=false;
     // QA wall-clock attribution only. The residual includes input, observers,
-    // trace IO, pacing/waits, scheduling and the three clock reads per tick;
+    // trace IO, pacing/waits, scheduling and clock reads per tick;
     // it is not an isolated observer CPU-time measurement.
-    std::chrono::steady_clock::duration host_tick_time{},snapshot_time{};
+    std::chrono::steady_clock::duration host_tick_time{},snapshot_time{},observations{},movie_wait{};
+    uint64_t movie_sleeps=0;
     uint64_t timed_ticks=0;
     const auto replay_started=std::chrono::steady_clock::now();
     while(snapshot.ticks<max_ticks&&snapshot.phase==GH_HOST_RUNNING&&!combat.complete()&&!pad_complete&&!walk.complete&&!card_complete&&(!retry.first_reloaded_scene||(!retry_post_pad.empty()&&!retry_post_complete))){
@@ -384,6 +401,8 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         }
         if(raw||observe_over||retry.enabled||observe_room)qa_trace_native_state(host,snapshot,controls);
         punch.observe(host,snapshot,controls);
+        if(buffered_trace&&!(timed_ticks&7u)&&std::fflush(stderr))return fail("writing CPU trace");
+        observations+=std::chrono::steady_clock::now()-snapshot_finished;
         if(approach_r102&&snapshot.current_room==0x102&&previous_player&&
            snapshot.player_handle==previous_player&&snapshot.player_hp<previous_hp)
             std::fprintf(stderr,"CPU_R102_PLAYER_DAMAGE tick=%llu player=%u hp_before=%u hp_after=%u state=%02X/%02X\n",
@@ -455,7 +474,10 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
             std::this_thread::sleep_until(next_tick);
             range_seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-pace_started).count();
         }else if(sink.movie&&!snapshot.movie_video.complete){
+            const auto wait_started=std::chrono::steady_clock::now();
             Sleep(15);
+            movie_wait+=std::chrono::steady_clock::now()-wait_started;
+            ++movie_sleeps;
         }
     }
     const auto replay_finished=std::chrono::steady_clock::now();
@@ -467,11 +489,16 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         "\"timed_ticks\":%llu,\"clock_reads\":%llu,\"host_tick_seconds\":%.9f,\"snapshot_seconds\":%.9f,"
         "\"input_observer_trace_wait_seconds\":%.9f,\"replay_seconds\":%.9f,"
         "\"measurement\":\"includes clock overhead and scheduling; residual includes pacing and IO\"}\n",
-        (unsigned long long)timed_ticks,(unsigned long long)(3*timed_ticks+2),
+        (unsigned long long)timed_ticks,(unsigned long long)(4*timed_ticks+2*movie_sleeps+2),
         std::chrono::duration<double>(host_tick_time).count(),
         std::chrono::duration<double>(snapshot_time).count(),
         std::chrono::duration<double>(replay_time-host_tick_time-snapshot_time).count(),
         std::chrono::duration<double>(replay_time).count());
+    std::fprintf(stderr,"QA_CPU_OBSERVATION_TIMING {\"schema\":1,\"buffered_trace\":%s,"
+        "\"post_snapshot_seconds\":%.9f,\"movie_sleep_seconds\":%.9f,\"movie_sleeps\":%llu,"
+        "\"scope\":\"subsets of input_observer_trace_wait_seconds\"}\n",
+        buffered_trace?"true":"false",std::chrono::duration<double>(observations).count(),
+        std::chrono::duration<double>(movie_wait).count(),(unsigned long long)movie_sleeps);
     if(window_cadence)std::fprintf(stderr,
         "QA_CPU_WINDOW_CADENCE {\"numerator\":%u,\"denominator\":%u,\"ticks\":%llu,\"seconds\":%.6f}\n",
         (unsigned)GH_STARTUP_RATE_NUMERATOR,(unsigned)GH_STARTUP_RATE_DENOMINATOR,
@@ -559,6 +586,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
 
 int main(int argc,char **argv)
 {
+    setup_trace();
     QAEnemyObservation room_observation;
     if(!room_observation.strip(argc,argv,"--observe-r102-room"))return fail("bounded R102 room observation option");
     QAEnemyObservation enemies;
