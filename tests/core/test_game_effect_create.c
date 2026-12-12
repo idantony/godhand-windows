@@ -462,6 +462,25 @@ static void test_registered_actor_ambient(const void *core,size_t core_size,
   bad=v;bad.part=model->parts+3;C(!gh_effect_enemy_light_emitter_is_bound(effects,&bad));
   bad=v;bad.selector=NULL;C(!gh_effect_enemy_light_emitter_is_bound(effects,&bad));
  }
+ /* 268768 removes only kind4 attachments of this actual actor. A cold
+  * source-row tuple cannot replace the issued allocation witness. */
+ b.storage.actor_match=gh_effect_create_actor_match;b.storage.context=effects;
+ uint32_t release_pc=0;unsigned release_slot=0;
+ const uint32_t profile=w(emit+0x18c),flags0=w(emit+0x114),flags1=w(emit+0x260+0x114);
+ put(emit+0x18c,0x000d0058u);
+ C(gh_game_effect_release_00306200(&b.storage,actor,4,2,&release_pc,&release_slot)==GH_EFFECT_UNSUPPORTED&&
+   release_pc==0x302918&&release_slot==0&&w(emit+0x114)==flags0&&w(emit+0x260+0x114)==flags1&&
+   !memcmp(&random,&oracle,sizeof(random)));
+ put(emit+0x18c,profile);
+ gh_title_player_view foreign_actor=*actor;uint8_t foreign_bytes[0x214]={0};foreign_actor.bytes=foreign_bytes;foreign_actor.size=sizeof(foreign_bytes);
+ C(!gh_game_effect_release_00306200(&b.storage,&foreign_actor,4,2,&release_pc,&release_slot)&&
+   w(emit+0x114)==flags0&&w(emit+0x260+0x114)==flags1);
+ C(!gh_game_effect_release_00306200(&b.storage,actor,4,2,&release_pc,&release_slot)&&
+   w(emit+0x114)==(flags0|0x40000000u)&&w(emit+0x260+0x114)==(flags1|0x40000000u)&&
+   w(emit+0x26000)==0xc0000000u&&!memcmp(&random,&oracle,sizeof(random)));
+ C(!gh_game_effect_release_00306200(&b.storage,actor,4,2,&release_pc,&release_slot)&&
+   w(emit+0x114)==(flags0|0x40000000u)&&w(emit+0x260+0x114)==(flags1|0x40000000u)&&
+   !memcmp(&random,&oracle,sizeof(random)));
  if(member==0xb){
   /* Original mode3 ends with base vtable stores before resource/model free.
    * The same pooled allocation/part still owns this already-issued node. */

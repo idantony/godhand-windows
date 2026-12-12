@@ -95,16 +95,18 @@ static int check_registered_md2_zero_hp_move(gh_enemy_actor *enemy,gh_game_title
    CHECK(status==GH_ACTOR_MOTION_CALLEE&&move.frontier==0x2cba48&&move.state1_phase==9&&
     move.death_effect_create.complete&&sound.attempts==1);++created;
    const gh_game_mt after_effect=init->random;const unsigned effects_row=move.death_effect_create.row;
+   const gh_effect_release_bindings retained_storage=move.impact_bindings.storage;
+   move.impact_bindings.storage.effects=NULL;
    status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
    CHECK(move.death_effect_create.row==effects_row&&!memcmp(&after_effect,&init->random,sizeof(after_effect)));
-   /* Preserve the separate, unrecovered ambient-off boundary. The complete
-    * trajectory below supplies a scene whose manager matches retained100. */
+   /* A missing release owner remains retryable before clearing retained100. */
    CHECK(status&&move.frontier==0x306200&&move.substate67_stage==19&&
     !init->enemies[0x518]&&(word(a+0x16d0)&0x100u));
    memcpy(before,a,bytes);const gh_game_mt paused_rng=init->random;
    CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&move.frontier==0x306200&&
     !memcmp(before,a,bytes)&&!memcmp(&paused_rng,&init->random,sizeof(paused_rng)));
    init->enemies[0x518]=1;
+   move.impact_bindings.storage=retained_storage;
    status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
   }
   if(status)fprintf(stderr,"MD2_ZERO_MOVE arm%u frame%u status%u pc%08X phase%u state%08X sample%08X\n",arm,frames,status,move.frontier,move.state1_phase,word(a+0x2f4),word(a+0x430));

@@ -1407,8 +1407,19 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
         if(ambient!=!!(flags&0x100u)||(pending->active&&!pending->complete)){
             const unsigned dependency=word(p+0x564);
             const gh_boot_work *work=actor->entry->b.work;
-            if(!ambient)return stop(s,0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(dependency==0x220){
+            if(!ambient){
+                gh_effect_create_bindings bindings=s->impact_bindings;
+                bindings.model=&actor->entry->initialize.model.model;
+                if(!(dependency==0x220?gh_enemy_entry_model_is_registered(bindings.model):
+                     gh_effect_enemy_ambient_member(bindings.model,&actor->entry->object.view)))
+                    return stop(s,0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
+                uint32_t pc=0;unsigned slot=0;
+                /* 268768: actor, kind4, mode2 (ESP before emitters). Keep
+                 * the retained flag until this retryable provider succeeds. */
+                if(gh_game_effect_release_00306200(&bindings.storage,&actor->entry->object.view,4,2,&pc,&slot))
+                    return stop(s,pc?pc:0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
+                put(p+0x16d0,flags&~0x100u);
+            }else if(dependency==0x220){
                 if(!gh_enemy_entry_model_is_registered(&actor->entry->initialize.model.model))
                     return stop(s,0x2685d0,GH_ACTOR_MOTION_UNSUPPORTED);
                 /* Original 2685D0's 0220 table entry only sets the flag. */
