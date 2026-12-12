@@ -5,6 +5,49 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+## R102 exit, R103 Retry and arena contacts / R102 出口、R103 重试与命中
+
+These runs start from a prepared R102 save with no defeats credited
+toward its gate. The six defeats, area entry, interaction, save map,
+transition and Retry all used normal controller input.
+
+| Source | Verified scope |
+| --- | --- |
+| `6b6a8043` | Circle 17391, Down 17721, Cross 17731. R103 load at 17775, gameplay state at 17805 and player updates after the cutscene at 18692. CPU and Direct3D each matched 18821 pairs. The device presented 2797 scene frames and matched 46 audio waits with no renderer errors. Draw skips used [800,5824) and [5931,16630). |
+| `c7406960` | The later Circle at 17423 also crosses the exit. The corrected CORE 1E variation retains program 1F through fade. A fresh CPU replay matched 18853 pairs and ended in R103 with 1 HP. |
+| `7338623b` | Death at 18931, Retry ready at 19095, Cross at 19201. R103 returned to gameplay with 100 HP at 19279. All 19388 CPU pairs and 58 audio waits matched. The same input on Direct3D matched all 19388 pairs and 58 waits, with 3363 scene frames, the same two draw skips and zero renderer errors. Three card files stayed unchanged. Windows main and both QA executables built. The full native run passed 445 tests in 1314 steps, with 20 optional checks unrequested. |
+| `7338623b` | Separate reset branch matched 21490 pairs. A newly authored neutral sample for the independent poll at 21491 and native display synchronization allowed two further updates into room 0020 state 1. These two ticks have no historical comparison. |
+| `8c6db9dc` | Both first-wave targets took the equipped skill 37 contact. The original room poll registered stamp 3 and began wave two at 20317. A fresh CPU replay matched 21254 pairs, with 40 HP left. The 38 focused native tests passed. No arena clear is claimed. |
+
+An earlier device run requested a world capture on a loading update
+with no pre-UI frame. It ended at 17775 and is excluded from acceptance.
+The capture schedule is independent of the controller and wait tapes.
+
+### Repeated CPU measurements / 重复 CPU 计时
+
+The PSMT8 and PSMT4 pitch check now compares page strides once.
+The original per-pixel loop served as the oracle for 82960 checks.
+Alternating `475a4c6e` and `0c3556ff` in ABBA and BAAB order gave
+eight runs of the same 4399 updates. Inputs and states matched in all
+eight. The physical sound-node count yielded two full observation
+digests. `tools/compare-cpu-replay-timing-batch.py` kept all eight logs,
+refused eight cross-group pairs and found mean replay time fell from
+16.760 to 13.870 seconds in one group and 16.228 to 14.739 in the other.
+Run counts were 2 vs 1 and 2 vs 3 respectively. Wall time includes
+scheduling. This comparison covers that CPU replay only.
+
+从预备存档开始，六次击破、开门、选择继续和重试都由手柄输入推动。
+两种离开 R102 的时机均已进入 R103。重试分支从 1 点生命战败后恢复到 100 点。
+同一版本的图形回放匹配 19,388 组输入与状态。
+后续 CPU 版本在第 20,317 步登记了竞技场的一次击破并启动第二波，尚未清场。
+另一条重置分支在第 21,491 步补了一次独立的中性手柄采样并使用本机显示同步，
+随后进入房间 0020 的状态 1。末两步是新执行结果。此前一次图形回放在加载时
+请求没有世界画面的截图而中止，未计为通过。
+
+纹理行距校验已改为按页跨度判断，82,960 组对照均与逐像素算法一致。
+八次交替测试中，音频结点计数产生了两组完整观测记录。只在各组内部比较，
+两组回放的平均耗时均下降。该测量范围限于这条 4,399 步的 CPU 回放。
+
 ## R102 double gate and R100 street / R102 双扇门与 R100 街道
 
 A prepared-save route carried Gene through the R102 gate with 1 HP.

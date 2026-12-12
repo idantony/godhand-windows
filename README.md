@@ -9,6 +9,22 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**From the R102 gate to the R103 arena.** Starting with a prepared R102 save,
+Gene fought through the double gate with 1 HP and took the next exit.
+On `6b6a8043`, Circle at tick 17,391 opened the route to the save map.
+Choosing Continue led into R103 at 17,775. The native Direct3D replay
+matched all 18,821 input and state pairs, including the cutscene and
+return to control. It presented 2,797 scene frames with two earlier draw
+intervals skipped and reported no renderer errors.
+
+On `7338623b`, the same route continued through defeat and Retry.
+Gene was back in combat with 100 HP. The CPU and Direct3D replays
+matched all 19,388 pairs and 58 audio waits. Direct3D presented 3,363
+scene frames with the same draw skips and no renderer errors. All 445
+selected native tests passed. On a subsequent CPU build, `8c6db9dc`,
+the first enemy defeat in the arena triggered wave two. All 21,254 pairs matched.
+The rest of the fight and full story route remain under development.
+
 **R102 from a prepared save.** Gene crossed the double gate with 1 HP on
 the native CPU build `7993b4fa`. The sixth defeat registered at tick
 16,032. Entering area 15 triggered the gate and five new actors at
@@ -17,10 +33,9 @@ former collision plane at 16,975. A Direct3D replay matched all 17,004
 inputs and states, presenting 3,551 scene frames with two earlier drawing
 intervals skipped. It reported zero renderer errors.
 
-On `41954766`, the returning enemy resumed its original idle and turn
-motions. A CPU replay matched through tick 17,422 near the next exit.
-A follow-up Circle input at 17,423 led to a sound stop at 17,454.
-The player was still in R102.
+The later Circle input at tick 17,423 once stopped at 17,454 on an audio call.
+After the CORE voice fix in `c7406960`, the full 18,853-pair CPU replay also
+entered R103.
 
 On `0152ab9f`, a hidden, muted Direct3D replay matched 16,522 inputs and
 states, presenting 3,069 scene frames including defeats four through six.
@@ -131,14 +146,25 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**从 R102 双扇门抵达 R103 竞技场。** 从 R102 预备存档开始，Gene 经战斗后以 1 点生命
+穿过双扇门。在 `6b6a8043` 的回放中，第 17,391 步按圆圈键走向出口，
+在存档地图选择「继续」后，第 17,775 步进入 R103。原生 Direct3D 回放覆盖了
+过场和恢复操作，18,821 组输入与状态全部吻合。前段跳过两段绘制，实际呈现
+2,797 帧场景，渲染器未报错。
+
+在 `7338623b` 上沿同一路线战败并选择重试，Gene 以 100 点生命重新进入战斗。
+CPU 和 Direct3D 回放的 19,388 组输入与状态、58 次音频等待全部匹配。图形回放沿用相同的
+跳绘区间，实际呈现 3,363 帧场景，渲染器未报错。该版本选中的 445 项原生测试全部通过。
+后续 `8c6db9dc` 的 CPU 回放中，竞技场首次登记击破后启动第二波，21,254 组输入与状态
+全部匹配。后续战斗和完整剧情流程仍在开发中。
+
 **R102 预备存档实测。** 在 `7993b4fa` 的原生 CPU 版本上，Gene 以 1 点生命穿过双扇门。
 第 16,032 步登记第 6 次击破，第 16,721 步进入 15 号区域，触发开门并生成 5 个新角色。
 两扇门经过 50 次更新分开。第 16,975 步，Gene 跨过原有的门碰撞面。
 Direct3D 回放的 17,004 组输入与状态全部吻合，前段跳过两段绘制，实际呈现 3,551 帧场景，渲染错误为零。
 
-`41954766` 恢复了追兵返回驻地后的待机和转向动作。CPU 回放验证至第 17,422 步，
-Gene 已接近下一处出口。后续尝试在第 17,423 步按下圆圈键，第 17,454 步停在音频调用，
-此时仍在 R102。
+第 17,423 步按下圆圈键的另一条路线曾在第 17,454 步停在音频调用。
+修复 CORE 音频后，`c7406960` 的 CPU 回放也进入 R103，18,853 组输入与状态全部匹配。
 
 在 `0152ab9f` 的隐藏静音 Direct3D 回放中，16,522 组输入和状态全部匹配，
 实际呈现 3,069 帧场景，覆盖第 4 到第 6 次击破。同一版本的另一次回放覆盖了开门过场和镜头切回主角的过程，

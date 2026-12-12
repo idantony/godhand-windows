@@ -654,6 +654,29 @@ eight updates. Keep pipes immediate and use unbuffered output when
 diagnosing a process crash. A timing comparison needs identical sampled
 updates, input, audio waits and terminal state. Timing records may differ.
 
+Use `tools/compare-cpu-replay-timing-batch.py` for alternating runs.
+Supply every log with repeated `--before` and `--after` arguments. Keep
+each observation digest separate, including physical audio readiness.
+Report sample counts and unmatched groups alongside each mean. Check
+source changes and machine load independently. A replay improvement alone
+does not establish a change in rendered frame rate.
+
+Before scheduling a long device replay, run
+`tools/suggest-device-capture-ticks.py --reference CASE --ticks TICKS
+--stable-state4-min-ticks 32` with the intended draw skips. Review
+same-scene duplicates and loading transitions together. The first tick
+of a scene may have no pre-UI image. Prefer known world presentations,
+or a stable gameplay interval. Keep failed schedules as evidence.
+An extra peripheral poll and a display-field boundary may be independent
+of the per-tick controller tape. Mark new samples as authored tests,
+record the display clock and delimit the compared prefix explicitly.
+
+When a contact repeats, compare the authored SEQ window, animation rate,
+collision cooldown and per-frame publication before deduplicating.
+Validate the original motion and sequence pair at cue reservation time.
+Retain the authenticated request across deferred playback, including
+retries, even when the live actor has already advanced.
+
 On shared test builds, use `--keep-going --archive-report FRESH.json
 --private-independent-tests` for the reviewed independent tail. Measure
 lock occupancy separately from completion. Wait for a terminal report and

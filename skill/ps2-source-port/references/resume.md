@@ -1,5 +1,29 @@
 # God Hand — active native source-port checkpoint
 
+## R102 to R103 and second wave
+
+R denotes `.work/verification/r102-gate-dec12`. R/identities133-full.json
+binds `7338623b`, 445 tests, 37 focused checks, Windows main and both QA
+executables. R/retry133 and R/retry-render133 match all 19388 pairs
+through Retry and 58 waits. See scenes 19009 and 19236. Keep
+R/retry-device133 as a failed capture plan. The loading interval starting
+at tick 17751 lacks a pre-UI image. R/continue-device126 has the earlier
+1 HP arrival and R/late-proof127 verifies the second exit timing.
+R/reset133 compares through 21490. A new neutral poll at 21491 ordinal
+zero plus native display sync reaches room 0020 state 1 at 21492.
+
+R/identities136.json binds `8c6db9dc`. R/arena-proof136 matches 21254
+pairs and the first registered death at 20317 dispatches the next wave.
+Keep the earlier 1 HP and full HP retry branches distinct. Observe
+`GODHAND_QA_R103_WAVE_TRACE=1` and `GODHAND_QA_R103_ROULETTE_TRACE=1`
+in QA. Choose from live enabled rows. Command 14 launches the projectile.
+In R/spin-mid133 it needs four downward pulses after tick 19504, then
+Cross. In R/wave2-spin136 it is already highlighted. R/roulette14-136
+and R/wave2-shock136 first stop on the dead MD0 and MD1 recoil entries
+at 19600 and 20682. R/wave2-turn136 instead reaches the EM03 counter
+window at 20709. Continue with ordinary controller input and preserve
+source receipts separately. No arena clear on this route yet.
+
 ## Current R100 and R102 evidence
 
 R is the private verification directory `.work/verification/r102-gate-dec12`.

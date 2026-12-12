@@ -2,6 +2,67 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-12",
+    "native_receipt_created_utc": "2026-12-12T05:25:13.627507+00:00",
+    "full_verification_source": "7338623b6f4b65691289e67754310b682d18feb2",
+    "native_tests_passed": 445,
+    "native_steps_passed": 1314,
+    "optional_checks_unrequested": 20,
+    "frozen_files_unchanged": 1845,
+    "native_compiled_inputs_unchanged": 1482,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "source_and_launch_identity_verified": true,
+    "comparison_scope": "Retained native input and state recordings. PS2 hardware comparison remains open.",
+    "r102_continue": {
+      "source": "6b6a8043",
+      "circle_tick": 17391,
+      "r103_load_tick": 17775,
+      "cpu_and_device_pairs": 18821,
+      "device_scene_frames": 2797,
+      "device_audio_waits": 46,
+      "renderer_errors": 0
+    },
+    "r102_late_exit": {
+      "source": "c7406960",
+      "circle_tick": 17423,
+      "cpu_pairs": 18853,
+      "room": "R103"
+    },
+    "r103_retry": {
+      "source": "7338623b",
+      "defeat_tick": 18931,
+      "confirm_tick": 19201,
+      "gameplay_tick": 19279,
+      "hp": 100,
+      "cpu_and_device_pairs": 19388,
+      "audio_waits": 58,
+      "device_scene_frames": 3363,
+      "renderer_errors": 0,
+      "unchanged_card_files": 3
+    },
+    "device_draw_skips_half_open": [
+      [
+        800,
+        5824
+      ],
+      [
+        5931,
+        16630
+      ]
+    ],
+    "r103_wave_two": {
+      "source": "8c6db9dc",
+      "cpu_pairs": 21254,
+      "focused_tests_passed": 38,
+      "first_enemy_defeat_tick": 20317,
+      "hp_at_cap": 40,
+      "arena_cleared": false
+    },
+    "remaining": "Complete the arena and later story progression, verify continuous play and compare with original hardware."
+  },
+  "milestone_0152ab9f": {
+    "date": "2026-12-12",
     "native_receipt_created_utc": "2026-12-12T04:20:27.615790+00:00",
     "full_verification_source": "0152ab9fe041303ccccb8f4f9c6086f0998d8419",
     "native_tests_passed": 444,
