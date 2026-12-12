@@ -964,7 +964,7 @@ static int player_square_cc_record(const gh_sequence_sound_proof *proof)
  const uint32_t skill=w(model->root.bytes+0x5e8);
  return !proof->bank&&motion->motion.bytes==proof->resource&&
     motion->motion.size==proof->resource_bytes&&
-    gh_player_combo_motion_ca_cue(skill,h(model->root.bytes+0x5f2),
+    gh_player_combo_motion_ca_cue(skill,
        proof->resource,proof->resource_bytes,motion->motion.offset,
        proof->sequence_offset,proof->record_index,motion->pending_sound.sequence_record);
 }

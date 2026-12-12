@@ -108,16 +108,20 @@ int gh_player_combo_motion_alias(uint32_t skill,uint32_t known_skill)
 /* 1269E0 selects one SEQ for the equipped skill. Some skills share an
  * MTB3 but use unrelated SEQs. Match the actual cue in that style, including
  * its authored frame and slot, before any deferred voice can outlive it. */
-int gh_player_combo_motion_ca_cue(uint32_t skill,unsigned style,
+int gh_player_combo_motion_ca_cue(uint32_t skill,
  const uint8_t *resource,size_t bytes,size_t motion,size_t sequence,size_t index,
  const uint8_t record[12])
 {
  const combo_motion *clip=motion_for_skill(skill);
- const unsigned variant=style<3?1:style==3?2:3;
  if(!clip||!resource||!record||bytes<4||clip->rows[0]>bytes-4||
-    clip->rows[variant]>bytes-4||motion>bytes-4||sequence>bytes||bytes-sequence<0x20||
-    motion!=word(resource+clip->rows[0])||sequence!=word(resource+clip->rows[variant])||
-    memcmp(resource+motion,"mtb3",4))return 0;
+    motion>bytes-4||sequence>bytes||bytes-sequence<0x20||
+    motion!=word(resource+clip->rows[0])||memcmp(resource+motion,"mtb3",4))return 0;
+ /* Animation binding owns the selected style. The current style field is
+  * not a record of which SEQ was bound when the attack started. */
+ unsigned variant=1;
+ for(;variant<=3;++variant)
+  if(clip->rows[variant]<=bytes-4&&sequence==word(resource+clip->rows[variant]))break;
+ if(variant>3)return 0;
  const uint8_t *seq=resource+sequence;
  if(memcmp(seq,"SEQ",4)||seq[0x1a]!=1)return 0;
  const size_t offset=half(seq+12),count=half(seq+14);

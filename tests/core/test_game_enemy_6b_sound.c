@@ -1957,7 +1957,8 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   const struct {unsigned skill,row,frame,other_frame,other_cue;uint32_t mtb,seq[3];} combos[]={
    {4,0x84,6,8,0x14,0x8ae60,{0x8be60,0x8bee0,0x8bf60}},
    {10,0xf0,4,7,0x17,0x96620,{0x97860,0x978e0,0x97960}},
-   {29,0x110,8,12,0xf3,0x992e0,{0x9aca0,0x9ad20,0x9ada0}}
+   {29,0x110,8,12,0xf3,0x992e0,{0x9aca0,0x9ad20,0x9ada0}},
+   {37,0x2f8,9,4,0x29,0xe7a60,{0xe9060,0xe90e0,0xe9160}}
   };
   const unsigned combo_count=sizeof(combos)/sizeof(combos[0]);
   for(unsigned combo=0;combo<combo_count;++combo)for(unsigned i=0;i<3;++i){
@@ -1966,12 +1967,14 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    C(seq==combos[combo].seq[i]&&seq+32<=player_bytes&&!memcmp(player_data+seq,"SEQ\0",4));
    const uint8_t *header=player_data+seq;
    const unsigned offset=header[12]|(unsigned)header[13]<<8;
-   C(header[14]==2&&!header[15]&&header[0x1a]==1&&seq+offset+24<=player_bytes);
-   uint8_t original[24]={0};
+   const unsigned count=combos[combo].skill==37?4:2;
+   C(header[14]==count&&!header[15]&&header[0x1a]==1&&seq+offset+count*12<=player_bytes);
+   uint8_t original[48]={0};
+   if(count==4){original[24]=10;original[26]=29;original[36]=26;original[38]=70;}
    const unsigned voice=combo==1?0:12,other=12-voice;
    original[voice]=(uint8_t)combos[combo].frame;original[voice+2]=0xca;original[voice+4]=4;
    original[other]=(uint8_t)combos[combo].other_frame;original[other+2]=(uint8_t)combos[combo].other_cue;
-   C(!memcmp(player_data+seq+offset,original,sizeof(original)));
+   C(!memcmp(player_data+seq+offset,original,count*12));
   }
   check_original_ses_row(registry,pl00_ses,pl00_ses_size,3,4);
   gh_sound_span sample,tail,programs,sys,samples,afd;
@@ -2069,7 +2072,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   }
   player_model.root=saved_root;memcpy(player.bytes,saved_player,sizeof(saved_player));work.phase569=saved_phase;
   memcpy((uint8_t *)&work+0x5e4,&saved_work_flags,4);control.flags_ac=saved_ac;control.flags_b0=saved_b0;
-  puts("PASS R100/R103 skills4/10 original SEQs CA%4 -> CC, real PL00 descriptor/PCM, R103 second SEQ pointer, owner/row/direct exclusions, one frame-Rnd byte and sample retry/deferred update");
+  puts("PASS R100/R102/R103 skills4/10/29/37 original SEQs CA%4 -> CC, real PL00 descriptor/PCM, R103 second SEQ pointer, owner/row/direct exclusions, one frame-Rnd byte and sample retry/deferred update");
  }
  const struct {uint32_t state;int16_t request,bank,selected;unsigned slot,rate,variant;} roulette_cues[]={
   {0x00012b00,0xcc,3,4,4,11025,0},{0x00012b00,0xcd,3,5,5,11025,0},

@@ -117,7 +117,6 @@ static void check_combo_cues(const uint8_t *pl,size_t n)
   const batch_clip expected=expected_clip_at(j);
   const size_t motion=word(pl+expected.rows[0]);
   for(unsigned variant=1;variant<=3;++variant){
-   const unsigned style=variant==1?0:variant+1;
    const size_t sequence=word(pl+expected.rows[variant]);
    if(expected.rows[0]==expected.rows[variant])continue;
    C(sequence<=n&&n-sequence>=0x20&&!memcmp(pl+sequence,"SEQ",4));
@@ -127,22 +126,22 @@ static void check_combo_cues(const uint8_t *pl,size_t n)
    for(size_t i=0;i<count;++i){
     const uint8_t *record=pl+sequence+start+i*12;
     const int match=word(record)>>16==0xca&&word(record+4)==4&&!word(record+8);
-    C(gh_player_combo_motion_ca_cue(expected.skill,style,pl,n,motion,sequence,i,record)==match);
+    C(gh_player_combo_motion_ca_cue(expected.skill,pl,n,motion,sequence,i,record)==match);
     ++checked;
     if(!match)continue;
     ++accepted;
     if(expected.skill==37)C(i==1&&word(record)==0x00ca0009);
-    C(!gh_player_combo_motion_ca_cue(53,style,pl,n,motion,sequence,i,record));
-    C(!gh_player_combo_motion_ca_cue(expected.skill,style,pl,n,motion+1,sequence,i,record));
-    C(!gh_player_combo_motion_ca_cue(expected.skill,style,pl,n,motion,sequence+1,i,record));
-    C(!gh_player_combo_motion_ca_cue(expected.skill,style,pl,n,motion,sequence,count,record));
-    C(!gh_player_combo_motion_ca_cue(expected.skill,style,pl,sequence+start+12*count-1,
+    C(!gh_player_combo_motion_ca_cue(53,pl,n,motion,sequence,i,record));
+    C(!gh_player_combo_motion_ca_cue(expected.skill,pl,n,motion+1,sequence,i,record));
+    C(!gh_player_combo_motion_ca_cue(expected.skill,pl,n,motion,sequence+1,i,record));
+    C(!gh_player_combo_motion_ca_cue(expected.skill,pl,n,motion,sequence,count,record));
+    C(!gh_player_combo_motion_ca_cue(expected.skill,pl,sequence+start+12*count-1,
          motion,sequence,i,record));
-    C(!gh_player_combo_motion_ca_cue(expected.skill,style,pl,n,motion,SIZE_MAX,i,record));
-    if(expected.skill==4)C(!gh_player_combo_motion_ca_cue(95,style,pl,n,motion,sequence,i,record));
+    C(!gh_player_combo_motion_ca_cue(expected.skill,pl,n,motion,SIZE_MAX,i,record));
+    if(expected.skill==4)C(!gh_player_combo_motion_ca_cue(95,pl,n,motion,sequence,i,record));
     for(unsigned k=0;k<12;++k){
      uint8_t changed[12];memcpy(changed,record,sizeof(changed));changed[k]^=1;
-     C(!gh_player_combo_motion_ca_cue(expected.skill,style,pl,n,motion,sequence,i,changed));
+     C(!gh_player_combo_motion_ca_cue(expected.skill,pl,n,motion,sequence,i,changed));
     }
    }
   }
