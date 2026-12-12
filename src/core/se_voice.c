@@ -25,12 +25,17 @@
 #include <string.h>
 #ifdef GH_NATIVE_STARTUP_QA
 #include <stdio.h>
+#include <errno.h>
 #endif
 #define NONE 255
 struct voice {
 #ifdef GH_NATIVE_STARTUP_QA
  uint8_t qa_finite_stage,qa_origin_present,qa_origin_resolved,qa_origin_bank,qa_origin_flags;
  uint16_t qa_origin_program,qa_origin_variations;
+ const char *qa_pending_stage;
+ uint32_t qa_pending_system,qa_pending_game,qa_pending_gain;
+ uint16_t qa_pending_output,qa_pending_level;
+ uint8_t qa_pending_env,qa_pending_reverb;
 #endif
  const uint8_t *sequence_resource;
  const uint8_t *counter_resource;
@@ -76,7 +81,11 @@ typedef struct {
  int16_t decibels[128];
 } sequence_audio;
 typedef struct {uint32_t handle;int16_t ticks;uint8_t consumed;} voice_stop;
-struct gh_se_voice_engine {const gh_audio_registry *registry;gh_audio_output *output;gh_se_mix mix;struct voice voices[64];int channels[51],head;uint32_t serial,frontier;const void *origin_seh;size_t origin_seh_size;uint8_t origin_scene_bound;voice_stop stops[48];unsigned stop_count;uint8_t last_kind1_count;uint32_t actor_stop_retry[8];gh_se_pitch_reference pitch;sequence_audio sequence;gh_se_attached_failure attached_failure;gh_audio_effect_config *effect_config;};
+struct gh_se_voice_engine {const gh_audio_registry *registry;gh_audio_output *output;gh_se_mix mix;struct voice voices[64];int channels[51],head;uint32_t serial,frontier;const void *origin_seh;size_t origin_seh_size;uint8_t origin_scene_bound;voice_stop stops[48];unsigned stop_count;uint8_t last_kind1_count;uint32_t actor_stop_retry[8];gh_se_pitch_reference pitch;sequence_audio sequence;gh_se_attached_failure attached_failure;gh_audio_effect_config *effect_config;
+#ifdef GH_NATIVE_STARTUP_QA
+ int qa_update_voice;
+#endif
+};
 static unsigned h(const uint8_t *p){return (unsigned)p[0]|(unsigned)p[1]<<8;}
 static uint32_t w(const uint8_t *p){return (uint32_t)h(p)|(uint32_t)h(p+2)<<16;}
 static float sound_float(uint32_t bits){float value;memcpy(&value,&bits,4);return value;}
@@ -3933,6 +3942,32 @@ static int r101_om364_one_shot(const struct voice *v,int16_t bank,int16_t progra
 }
 
 #ifdef GH_NATIVE_STARTUP_QA
+/* Failure-only typed facts: no native/guest addresses, resource bytes or
+ * path names. Preserve the failed caller's environment and errno. */
+static void qa_update_failure(gh_se_voice_engine *s,const struct voice *v,gh_voice_status status,const char *stage)
+{
+ const int saved_errno=errno;fenv_t env;const int saved_env=fegetenv(&env)==0;
+ if(!v){fprintf(stderr,"QA_SE_UPDATE_FAILURE {\"stage\":\"unbound\",\"status\":%u,\"voice_known\":0}\n",status);if(saved_env)(void)fesetenv(&env);errno=saved_errno;return;}
+ const gh_actor_model *m=v->model;const uint8_t *a=m?m->root.bytes:NULL;const size_t n=m?m->root.size:0;
+ fprintf(stderr,"QA_SE_UPDATE_FAILURE {\"voice_known\":1,\"pending\":%u,\"native_voice\":%u,\"stage\":\"%s\",\"status\":%u,\"request_bank\":%d,\"request_program\":%d,\"bank\":%d,\"program\":%d,\"flags\":%u,\"gain_flags\":%u,\"descriptor_flags\":%u,\"descriptor_gain_flags\":%u,\"descriptor_sample\":%u,\"part\":%d,\"mode\":%u,\"kind\":%u,\"state\":%u,\"speed_bits\":%u,\"model_bound\":%u,\"model_identity\":%u,\"probe_bound\":%u,\"owner_bound\":%u,\"adx_bound\":%u,\"external_channels\":%u,\"pcm_ready\":%u,\"pcm_frames\":%llu,\"voice_frames\":%u,\"sample_rate\":%u,\"pitch\":%u,\"env_known\":%u,\"system_flags\":%u,\"game_flags\":%u,\"gain_bits\":%u,\"output_mode\":%u,\"se_level\":%u,\"reverb\":%u}\n",
+  v->info.pending,v->info.native_voice!=0,stage?stage:v->qa_pending_stage?v->qa_pending_stage:"unknown",status,v->requested_bank,v->requested_program,v->info.bank,v->info.program,
+  v->flags18,v->flags1c,v->descriptor[0x20],v->descriptor[0x25]|(unsigned)v->descriptor[0x26]<<8,h(v->descriptor+4),v->part_index,v->info.position_mode,
+  a&&n>=0x300?h(a+0x2fe):0,a&&n>=0x2f8?w(a+0x2f4):0,a&&n>=0x5ac?w(a+0x5a8):0,
+  m&&m->bound,m&&m->native_identity==m,v->probe!=NULL,v->source_owner!=NULL,s->sequence.disc!=NULL,v->external_channels,
+  v->pcm.samples!=NULL,(unsigned long long)v->pcm.frames,v->info.frames,v->info.rate,v->info.pitch_q12,v->qa_pending_env,v->qa_pending_system,v->qa_pending_game,v->qa_pending_gain,
+  v->qa_pending_output,v->qa_pending_level,v->qa_pending_reverb);
+ if(saved_env)(void)fesetenv(&env);errno=saved_errno;
+}
+#define QA_UPDATE_SELECT(s,index,name) do{(s)->qa_update_voice=(index);(s)->voices[index].qa_pending_stage=(name);(s)->voices[index].qa_pending_env=0;}while(0)
+#define QA_PENDING_STAGE(v,name) ((v)->qa_pending_stage=(name))
+#define QA_PENDING_ENV(v,e) do{(v)->qa_pending_env=1;(v)->qa_pending_system=(e)->system_flags_5e4;(v)->qa_pending_game=(e)->game_flags_5d8;(v)->qa_pending_gain=(e)->gain64_bits;(v)->qa_pending_output=(e)->output_mode;(v)->qa_pending_level=(e)->se_level_q8;(v)->qa_pending_reverb=(e)->reverb;}while(0)
+#else
+#define QA_UPDATE_SELECT(s,index,name) ((void)0)
+#define QA_PENDING_STAGE(v,name) ((void)0)
+#define QA_PENDING_ENV(v,e) ((void)0)
+#endif
+
+#ifdef GH_NATIVE_STARTUP_QA
 static void qa_pcm_prepare(gh_se_voice_engine *s,const struct voice *v,int16_t bank,
  int16_t program,const uint8_t *p,const char *where,unsigned line)
 {
@@ -6307,6 +6342,18 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
  if(room!=0x102)return 0;
  if(kind==0x100){
   const int original_walk=v->info.program==0x1e&&v->flags18==5&&v->flags1c==3;
+  /* Actual jmp123 retained the other original CORE1E variation, CORE1F,
+   * when the map fade started. Both use 2CEA00's same +64 gain commands;
+   * this admission is only for an already submitted canonical PL00 voice. */
+  const uint8_t *p=v->descriptor;
+  const int walk_variant=v->requested_bank==0&&v->requested_program==0x1e&&v->info.program==0x1f&&
+      !v->external_channels&&!v->info.position_mode&&v->info.sample_slot==24&&
+      v->flags18==5&&v->flags1c==3&&v->model->native_identity==v->model&&
+      v->model->bound&&v->model->parts_ready&&v->model->root.original_vtable214==0x41d220&&
+      w(actor+0x214)==0x41d220&&w(actor+0x5a8)==0x3f800000&&
+      w(p)==0x001f0000&&w(p+4)==0x021e0018&&w(p+8)==0x41&&w(p+12)==0x00100000&&
+      w(p+20)==0x005a0040&&w(p+24)==0x0080ff80&&!w(p+28)&&w(p+32)==5&&
+      w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44);
   /* The actual finite CORE46 player step survives the R102 map fade.
    * Keep its native instance/pitch and use the existing original +64 gain. */
   const int retained_walk=!v->requested_bank&&v->requested_program==0x46&&
@@ -6314,7 +6361,7 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
       v->flags18==5&&v->flags1c==5&&w(actor+0x5a8)==0x3f800000u&&
       w(v->descriptor)==0x00460000u&&w(v->descriptor+4)==0x021c002fu&&
       w(v->descriptor+8)==0x41u&&w(v->descriptor+12)==0x00200000u;
-  return (original_walk||retained_walk)&&w(v->descriptor+0x10)==0x00190019u;
+  return (original_walk||walk_variant||retained_walk)&&w(v->descriptor+0x10)==0x00190019u;
  }
 
  const int program=v->info.program;
@@ -6362,6 +6409,11 @@ static gh_voice_status update_live_mono_gain(gh_se_voice_engine *s,struct voice 
 
 static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
 {
+ QA_PENDING_STAGE(v,"binding");
+#ifdef GH_NATIVE_STARTUP_QA
+ v->qa_pending_env=0;v->qa_pending_system=v->qa_pending_game=v->qa_pending_gain=0;
+ v->qa_pending_output=v->qa_pending_level=v->qa_pending_reverb=0;
+#endif
  if(v->registered_dead_critical&&v->info.pending&&v->model&&!registered_dead_critical_live(v))
   return unsupported(s,0x2ce588);
  if(v->registered_om363_ground&&v->info.pending){
@@ -6397,17 +6449,20 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
  if(v->sequence_default_knockdown&&v->info.pending&&
     !default_knockdown_resource(v->model,v->sequence_resource,v->default_knockdown_resource_bytes))
   return unsupported(s,0x2ce588);
- if(v->ts_environment)return spatial_update(s,v,v->ts_environment);
+ if(v->ts_environment){QA_PENDING_STAGE(v,"spatial");QA_PENDING_ENV(v,v->ts_environment);return spatial_update(s,v,v->ts_environment);}
  if(!v->source_owner)return GH_VOICE_OK;
  gh_voice_status status;
  if(!v->info.pending&&v->model){
+  QA_PENDING_STAGE(v,"position");
   status=source_position(v,1);
   if(status){s->frontier=0x2cea00;return status;}
  }
  gh_se_attached_environment env={0};
+ QA_PENDING_STAGE(v,"probe");
  status=v->probe(v->probe_context,v->info.source_position,v->info.pending&&(v->flags18&1)!=0,&env,&s->frontier);
  if(status)return status;
- if(voice_uses_ee_mix(v))return spatial_update(s,v,&env);
+ QA_PENDING_ENV(v,&env);QA_PENDING_STAGE(v,"mono-policy");
+ if(voice_uses_ee_mix(v)){QA_PENDING_STAGE(v,"spatial");return spatial_update(s,v,&env);}
  if(v->info.position_mode)return unsupported(s,0x2cf058);
  if(env.se_level_q8!=s->mix.se_level_q8)return unsupported(s,0x375630);
  if(env.output_mode!=1)return unsupported(s,0x37d680);
@@ -6430,6 +6485,7 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
  if(!v->info.pending&&(v->flags18&4)&&env.gain64_bits!=0x3f800000u&&!live_gain)
   return unsupported(s,0x2cea00);
  if(v->model){
+  QA_PENDING_STAGE(v,"speed");
   float speed;
   memcpy(&speed,v->model->root.bytes+0x5a8,4);
   if(!isfinite(speed)||(!roulette_cue&&(v->flags1c&1)&&
@@ -6438,7 +6494,7 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
   roulette_slow=roulette_cue&&speed<.5f?v->flags1c:0;
  }
  if(!live_gain)return GH_VOICE_OK;
- status=update_live_mono_gain(s,v,&env,roulette_slow);
+ QA_PENDING_STAGE(v,"gain");status=update_live_mono_gain(s,v,&env,roulette_slow);
  if(!status){
   if(roulette_cue)v->spatial_slow=(uint8_t)(roulette_slow!=0);
   else v->verified_live_gain=1;
@@ -6482,7 +6538,7 @@ gh_voice_status gh_se_voice_abort_attached_request(gh_se_voice_engine *s,const v
 }
 static gh_voice_status stop_command(gh_se_voice_engine *s,int index,int ticks)
 {
- struct voice *v=s->voices+index;
+ struct voice *v=s->voices+index;QA_UPDATE_SELECT(s,index,"stop");
  int active=0;
  uint64_t played=0;
  gh_voice_status error=gh_audio_output_active(s->output,v->info.native_voice,&active,&played);
@@ -6560,7 +6616,7 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
  uint64_t retain_retiring=0;
  gh_voice_status queued=sequence_queued_stops(s,&retain_retiring);
  if(queued)return queued;
- while(i!=-1){struct voice *v=s->voices+i;int next=v->next;
+ while(i!=-1){struct voice *v=s->voices+i;int next=v->next;QA_UPDATE_SELECT(s,i,"lifetime");
   if(!v->used){i=next;continue;}
   if(retain_retiring&(UINT64_C(1)<<i)){++v->ee_age;i=next;continue;}
   /* 2CDA80 publishes the descriptor's bit before checking the IOP reply. */
@@ -6603,6 +6659,7 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
     replaced=s->channels[channel];
     if(!v->external_channels){drop(s,replaced,1);replaced=-1;}
    }
+   QA_PENDING_STAGE(v,"pitch");
    if((h(v->descriptor+0x18)||h(v->descriptor+0x1a)||v->spatial_slow)&&v->pitch_setup<2){
     if(!s->pitch.loaded)return unsupported(s,0x37d760);
     if(!v->pitch_setup){
@@ -6622,6 +6679,7 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
    if(voice_uses_ee_mix(v)){apply_spatial_mix(s,v);left=v->info.left_q14;right=v->info.right_q14;}
    float left_gain=(float)left/16384.0f,right_gain=(float)right/16384.0f;
    if(v->external_channels){
+    QA_PENDING_STAGE(v,"adx");
     /* 37CF00 uses the existing link table. 37BF10 interprets its final
      * three links as ADX sequence owners, separate from SPU voice DSP. */
     if(channel<48||channel>=51)return unsupported(s,0x37bf10);
@@ -6636,6 +6694,7 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
      drop(s,replaced,0);
     }
    }
+   QA_PENDING_STAGE(v,"submit");
    gh_voice_status error=v->pcm.loop_frames&&!v->external_channels?
       gh_audio_output_play_q12(s->output,&v->pcm,v->info.pitch_q12,left_gain,right_gain,&v->info.native_voice):
       v->external_channels==2?
@@ -6660,7 +6719,7 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
  /* 37CAE0 counts occupied links in its scan, including a PCM link whose
   * ramp retires it at this visit. Supported native SE uses kind 1. */
  uint8_t kind1=0;
- for(int j=s->head;j!=-1;j=s->voices[j].next){struct voice*v=s->voices+j;
+ for(int j=s->head;j!=-1;j=s->voices[j].next){struct voice*v=s->voices+j;QA_UPDATE_SELECT(s,j,"stop-ramp");
   if(!v->info.native_voice)continue;
   ++kind1;
   if(!v->info.stopping)continue;
@@ -6686,12 +6745,19 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
   * channel/voice tables. No publication occurs at2CA390/3749D8.
   * This copies parameters only: wet routing/DSP remain strict above. */
  if(s->effect_config){
+#ifdef GH_NATIVE_STARTUP_QA
+  s->qa_update_voice=-1;
+#endif
   gh_voice_status e=gh_audio_effect_publish_00374b00(s->effect_config);
   if(e){s->frontier=0x374b00;return e;}
  }
  return GH_VOICE_OK;
 }
+#ifdef GH_NATIVE_STARTUP_QA
+static gh_voice_status update_with_sound_flags_body(gh_se_voice_engine*s,uint32_t *flags_ac,uint32_t *flags_b0)
+#else
 gh_voice_status gh_se_voice_update_with_sound_flags(gh_se_voice_engine*s,uint32_t *flags_ac,uint32_t *flags_b0)
+#endif
 {
  if(!s)return GH_VOICE_ARGUMENT;
  fenv_t env;
@@ -6705,6 +6771,11 @@ gh_voice_status gh_se_voice_update_with_sound_flags(gh_se_voice_engine*s,uint32_
  for(unsigned i=0;i<8;i++){
   uint32_t handle=s->actor_stop_retry[i];
   if(!handle)continue;
+#ifdef GH_NATIVE_STARTUP_QA
+  s->qa_update_voice=-1;
+  for(unsigned n=0;n<64;n++)if(s->voices[n].used&&s->voices[n].info.original_handle==handle){s->qa_update_voice=(int)n;break;}
+  if(s->qa_update_voice>=0)QA_PENDING_STAGE(s->voices+s->qa_update_voice,"actor-stop-retry");
+#endif
   int accepted;
   status=gh_se_voice_request_stop_00375050(s,handle,5,&accepted);
   if(status)return status;
@@ -6712,6 +6783,16 @@ gh_voice_status gh_se_voice_update_with_sound_flags(gh_se_voice_engine*s,uint32_
  }
  return GH_VOICE_OK;
 }
+#ifdef GH_NATIVE_STARTUP_QA
+gh_voice_status gh_se_voice_update_with_sound_flags(gh_se_voice_engine*s,uint32_t *flags_ac,uint32_t *flags_b0)
+{
+ if(s)s->qa_update_voice=-1;
+ const gh_voice_status result=update_with_sound_flags_body(s,flags_ac,flags_b0);
+ if(result)qa_update_failure(s,s&&s->qa_update_voice>=0&&s->qa_update_voice<64?s->voices+s->qa_update_voice:NULL,result,NULL);
+ return result;
+}
+#endif
+
 gh_voice_status gh_se_voice_update(gh_se_voice_engine*s)
 {
  return gh_se_voice_update_with_sound_flags(s,NULL,NULL);

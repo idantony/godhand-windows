@@ -39,6 +39,8 @@ static struct
     unsigned plays, gains, stops, pitches, fail_gain;
     float left, right;
     size_t nonzero;
+    uint64_t hash;
+    size_t frames;
     int live;
 } rec;
 static gh_se_attached_environment environment;
@@ -50,10 +52,16 @@ gh_voice_status __wrap_gh_audio_output_play(gh_audio_output *out, const gh_adpcm
     C(out == (gh_audio_output *)&rec && pcm && pcm->samples && pcm->frames && rate == 48000 &&
       !rec.plays);
     rec.plays++;
+    rec.frames = pcm->frames;
+    rec.hash = UINT64_C(14695981039346656037);
     rec.left = left;
     rec.right = right;
-    for (size_t i = 0; i < pcm->frames; i++)
+    for (size_t i = 0; i < pcm->frames; i++){
         rec.nonzero += pcm->samples[i] != 0;
+        const uint16_t value=(uint16_t)pcm->samples[i];
+        rec.hash=(rec.hash^(value&255))*UINT64_C(1099511628211);
+        rec.hash=(rec.hash^(value>>8))*UINT64_C(1099511628211);
+    }
     C(rec.nonzero > 0);
     rec.live = 1;
     *handle = 1;
@@ -256,6 +264,7 @@ static void run_case(gh_audio_registry *registry, gh_disc *disc, const uint8_t d
     gh_se_voice_destroy(engine);
     C(rec.stops == 1);
 }
+#include "r102_live_walk_variant_fixture.inc"
 int main(int argc, char **argv)
 {
     C(argc == 2 && !fesetround(FE_TONEAREST));
@@ -271,6 +280,7 @@ int main(int argc, char **argv)
         !descriptor[0x15] && descriptor[0x20] == 5 && descriptor[0x25] == 4);
     run_case(registry, disc, descriptor, 1);
     run_case(registry, disc, descriptor, 0);
+    check_r102_live_walk_variant(registry,disc);
     gh_audio_registry_destroy(registry);
     gh_disc_close(disc);
     puts("PASS actual R101 CORE0 4C->4D live mono fade, same source/pitch, failure retry, detach "
