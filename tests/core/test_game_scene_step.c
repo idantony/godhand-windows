@@ -77,6 +77,8 @@ static gh_scene_step_status probe_enemy_light(void *context,uint32_t address,
  return GH_SCENE_STEP_UNSUPPORTED;
 }
 
+#include "roulette_command7_dispatch_fixture.inc"
+
 static void test_live_enemies(gh_game_scene_step_bindings b,uint16_t room)
 {
  gh_game_init_state *init=malloc(sizeof(*init));C(init);
@@ -183,6 +185,7 @@ int main(int argc,char**argv){gh_disc*d;size_t index,elfn;gh_disc_entry asset;ui
  C(gh_game_scene_scenario_before_002c3500(&action_step,&b)==GH_SCENE_STEP_UNSUPPORTED&&action_step.frontier==0x1f7360&&action_step.scenario_before_stage==3);
  buttons.entries[prompt_index].state0c=0;C(!gh_game_scene_scenario_before_002c3500(&action_step,&b)&&!action_step.scenario_before_stage);
  action_step.scenario_before_stage=3;buttons.prompt_next[prompt_index]=(gh_action_link){GH_ACTION_LINK_PROMPT,prompt_index};C(gh_game_scene_scenario_before_002c3500(&action_step,&b)==GH_SCENE_STEP_BOUNDS&&action_step.frontier==0x1f7360);gh_game_action_buttons_reset_001f72c0(&buttons);
+ test_roulette_command_dispatch(b);
  test_live_enemies(b,0x100);
  test_live_enemies(b,0x102);
  test_live_enemies(b,0x14c);

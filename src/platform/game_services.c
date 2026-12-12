@@ -1,3 +1,4 @@
+#include "roulette_r103_command7.h"
 #include "roulette_r103_owner.h"
 #include "default_room_work_owners.h"
 #include "../core/game_om300_retire.h"
@@ -7073,13 +7074,21 @@ static gh_player_frame_status player_square_attack(void *context,
  return status;
 }
 /* The authored 125F38 choice 14 ends the Roulette sound and enters
- * original PL00 00/23. Its switch branch needs no positional alignment. */
+ * original PL00 00/23. Its switch branch needs no positional alignment.
+ * Command7 has a separate R103 registered non-boss alignment path. */
 gh_scene_step_status gh_game_services_roulette_command_00125f38(gh_game_services *s,
  unsigned command,uint32_t *frontier)
 {
  if(!s||!frontier)return GH_SCENE_STEP_ARGUMENT;
  *frontier=0x125f38;
  gh_title_player_view *player=&s->title_player.view;
+ if(command==7){
+  if(!player->bytes||player->size<0x644)return GH_SCENE_STEP_UNSUPPORTED;
+  const uint32_t handle=u32(player->bytes+0x640);gh_enemy_ems_live live={0};
+  if(handle&&gh_enemy_ems_live_at(s->enemies,handle,&live))return GH_SCENE_STEP_UNSUPPORTED;
+  return gh_roulette_r103_command7(&live,s->b.work,s->b.init,handle,player,
+   &s->player_target_644,s->b.boot_elf,s->b.boot_elf_bytes,frontier);
+ }
  uint8_t *p=player->bytes;
  if(command!=14||(s->b.work->room!=0x100&&s->b.work->room!=0x103&&s->b.work->room!=0x104&&s->b.work->room!=0x200)||
     !p||player->size<0x1660||
