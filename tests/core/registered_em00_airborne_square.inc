@@ -52,7 +52,13 @@ static int check_air_recovery_entry(gh_enemy_actor *enemy,gh_game_title_player *
  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc)&&hit.phase==5&&
        word(e+0x2f4)==0x901&&!memcmp(&init->random,&expected,sizeof(expected)));
  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ gh_game_pl_camera camera={0};
+ CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ memcpy(camera.fields+0x200,enemy->entry.object.view.alias_f0,12);
+ memcpy(camera.fields+0x210,player->view.alias_f0,12);
+ gh_object_opacity_environment opacity={init,&camera,&player->view,1};
  gh_enemy202_move move={.stage=8,.player_aux_698_known=1};
+ CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
  for(unsigned i=0;i<4;i++){
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
   if(move.frontier!=0x2cba48)fprintf(stderr,"air cue%u status%d pc%08X stage%u statephase%u row%X\n",
@@ -67,7 +73,7 @@ static int check_air_recovery_entry(gh_enemy_actor *enemy,gh_game_title_player *
  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
  if(status)fprintf(stderr,"air sample status%d pc%08X stage%u statephase%u state%08X\n",
     status,move.frontier,move.stage,move.state1_phase,word(e+0x2f4));
- CHECK(audio.issued==4&&!audio.pending&&word(e+0x16ec)==150&&!word(e+0x16dc)&&!word(e+0x16e8)&&
+ CHECK(!status&&move.original_returned&&audio.issued==4&&!audio.pending&&word(e+0x16ec)==150&&!word(e+0x16dc)&&!word(e+0x16e8)&&
        word(e+0x2f4)==0x00010901&&word(e+0x5f0)==10&&!memcmp(e+0x5d0,player->view.alias_f0,12)&&
        !memcmp(&init->random,&expected,sizeof(expected)));
  CHECK(gh_actor_motion_bound_em00_air_recovery(motion));
@@ -75,6 +81,7 @@ static int check_air_recovery_entry(gh_enemy_actor *enemy,gh_game_title_player *
  motion->original_call.release_previous=0;CHECK(!gh_actor_motion_bound_em00_air_recovery(motion));
  motion->original_call.release_previous=1;
  motion->b=bindings;
+ puts("PASS published AT0B airborne recovery: complete first Move, four retryable audio requests, pressure once, mirror + yaw MT and original C1");
  return 0;
 }
 
