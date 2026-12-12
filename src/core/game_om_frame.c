@@ -1623,7 +1623,7 @@ static gh_object_step_status door_break_spawn_001bcd70(gh_om_frame_state *s,
 
 /* Each original class forwards Move to 1BC0A0. Share the same validated
  * root profile across state 2, CORE 1A, room-bank program 0 and removal. */
-unsigned gh_om_door_break_room(const gh_title_player_view *actor)
+int16_t gh_om_door_break_room(const gh_title_player_view *actor)
 {
  if(!actor||!actor->bytes||actor->size<0x8f0||
     actor->original_vtable214!=word(actor->bytes+0x214))return 0;

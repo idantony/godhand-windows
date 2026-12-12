@@ -5163,7 +5163,7 @@ static unsigned room_prop_break_profile(const struct voice *v)
   if(!door&&!box&&!(kind==0x304&&vtable==0x423338))return 0;
  }else if(room==0x102){
   const int ceramic=((kind==0x338&&vtable==0x426180)||(kind==0x303&&vtable==0x423230))&&gh_om_fragment_break_factory(v->model);
-  const int door=gh_om_door_break_room(root)==room&&gh_om_registered_model_owner(v->model,NULL);
+  const int door=gh_om_door_break_room(root)==0x102&&gh_om_registered_model_owner(v->model,NULL);
   if(!ceramic&&!door&&(kind!=0x309||vtable!=0x4237e8))return 0;
  }else if(room==0x103){
   const int fixture=kind==0x33f&&vtable==0x4267f8;

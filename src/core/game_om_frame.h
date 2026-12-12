@@ -95,7 +95,7 @@ const gh_om_factory *gh_om309_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om304_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om310_rocker_factory(const gh_actor_model *);
 /* Class and vtable lookup only. A zero result identifies no supported room. */
-unsigned gh_om_door_break_room(const gh_title_player_view *);
+int16_t gh_om_door_break_room(const gh_title_player_view *);
 const gh_om_factory *gh_om_fragment_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om338_break_factory(const gh_actor_model *);
 /* Resolve the registered OM338 owner from its canonical factory/model-root
