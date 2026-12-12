@@ -279,6 +279,22 @@ int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *b)
     ((power==10&&state==0x0801&&(p[0x2f6]==2||p[0x2f6]==3))||
      ((power==10||power==80)&&state==0x0d01&&p[0x2f6]<=1));
  if(legacy)return 1;
+ /* 2566C8 enters selector08 with HP0 as well: 254D58 binds A70 before
+  * 254F04 first tests HP for death. Retain the genuine B54/A70 owner
+  * across C1 release; no other zero-HP recovery or get-up is admitted. */
+ if(!hp&&power==10&&state==0x0801&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3)&&
+    gh_enemy_entry_model_has_registered_resource(b->model)){
+  const gh_actor_motion *motion=b->model->motion_owner;
+  if(motion&&motion->b.model==b->model&&motion->b.work==b->work&&
+     motion->b.resource==b->resource&&motion->b.resource_bytes==b->resource_bytes&&
+     motion->motion.bytes==b->resource&&!motion->start_frame_bits&&
+     (p[0x2f6]==2||(motion->bound&&motion->complete&&motion->sequence_valid))){
+   for(size_t row=0xa70;row<=0xb54;row+=0xe4)
+    if(motion->motion.offset==rd(b->resource+row)&&
+       motion->sequence_offset==rd(b->resource+row+4)&&
+       (row==0xb54||motion->flags==(p[0x17c3]?2u:0u)))return 1;
+  }
+ }
  /* 274FE8 may select 010D while 253DE8's ABC/AC0 remains bound.
   * 257948 does not read Take power. C1 clears original_call before old
   * effects are released, so retain the native row/phase witness as well

@@ -1821,7 +1821,11 @@ static int registered_md2_getup_pending(const gh_enemy202_move *s)
 static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(!(s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
-    gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)&&positive_hp(p)&&
+    gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)&&
+    gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)&&
+    !invalid_registered_motion_witness(s)&&s->runtime.motion->b.model->motion_owner==s->runtime.motion&&
+    (positive_hp(p)||(!half(p+0x54a)&&word(p+0x17b4)==10&&
+      (half(p+0x2f4)==0x0801||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x254450))))&&
     !s->enemy->entry.b.init->heat[0x10]&&heat_category(s)==1))return 0;
  if(word(p+0x17b4)==10||(word(p+0x17b4)==80&&
      (half(p+0x2f4)==0x0d01||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948&&
@@ -17817,7 +17821,10 @@ static int r100_stamp19_om307_reaction(const gh_enemy_entry *entry,const uint8_t
 static int registered_em0a_om307_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
-    !gh_actor_motion_registered_em0a_fall(&s->runtime.motion->b)||!positive_hp(p)||
+    !gh_actor_motion_registered_em0a_fall(&s->runtime.motion->b)||
+    !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
+    invalid_registered_motion_witness(s)||s->runtime.motion->b.model->motion_owner!=s->runtime.motion||
+    (!positive_hp(p)&&half(p+0x54a))||
     s->enemy->entry.b.init->heat[0x10]||heat_category(s)!=1)return 0;
  /* Original per-dependency tables select B4C/B54 and the supported no-Heat
   * speed/rank-one landing arms. Equal model owners do not imply equal rows. */

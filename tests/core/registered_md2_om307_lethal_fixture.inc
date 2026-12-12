@@ -1,7 +1,7 @@
 /* sidestep55: the registered MD2 front-stun owner receives the real OM307 A box. */
 static int check_registered_md2_om307_lethal(gh_enemy_actor *enemy,gh_om_object *om,
  gh_om307_state *state,const gh_enemy_actor_bindings *b,gh_game_title_player *player,
- gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size)
+ gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_bundle *room_bundle,gh_disc *disc)
 {
  gh_game_init_state *init=b->entry.init;uint8_t *e=enemy->entry.object.view.bytes;
  const size_t bytes=enemy->entry.object.view.size;uint8_t *saved=malloc(bytes),*before=malloc(bytes);CHECK(saved&&before);memcpy(saved,e,bytes);
@@ -66,6 +66,8 @@ static int check_registered_md2_om307_lethal(gh_enemy_actor *enemy,gh_om_object 
   CHECK(!status&&!pc&&call.phase==5&&call.reacted&&call.effect==0x53&&word(e+0x2f4)==0x0a01&&death_half(e+0x54a)==(hp>10?hp-10:0)&&
    word(e+0x17ac)==hp&&word(e+0x17b4)==10&&word(e+0x17a4)==110&&word(e+0x17a8)==210&&word(e+0x54c)==0x40400000u&&
    word(e+0x17cc)==timer&&word(e+0x16e8)==77&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(test==0||test==3)CHECK(!check_registered_md2_om307_fall(enemy,player,elf,elf_size,room_bundle,disc,12));
+  if(test==0)CHECK(!check_registered_md2_om307_fall(enemy,player,elf,elf_size,room_bundle,disc,13));
   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&word(e+0x17a4)==110&&!memcmp(&expected,&init->random,sizeof(expected)));
   uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));const unsigned stun=timer?0:15u<<(draw&1u);
   for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
