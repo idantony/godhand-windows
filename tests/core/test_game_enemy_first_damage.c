@@ -6372,6 +6372,8 @@ static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundl
 #include "r102_amplified_fixture.h"
 
 
+#include "registered_em00_airborne_square.inc"
+
 /* Original AT0B EM00: real factory, resource registration and Square ledger.
  * Only the contact pose/HP are controlled inputs of this narrow Take fixture. */
 static int check_r102_seven_amplified(const gh_enemy_actor_bindings *bindings,
@@ -6410,6 +6412,7 @@ static int check_r102_seven_amplified(const gh_enemy_actor_bindings *bindings,
  uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
  const gh_actor_motion_bindings motion=enemy->motion.motion.b;const uint8_t was_published=enemy->entry.published;
  CHECK(room&&room->active&&room->size>=0x1614);const uint32_t defeats=word(room->active+0x1610);
+ CHECK(!check_registered_airborne_square(enemy,player));
  for(unsigned pose=0;pose<2;++pose)for(unsigned bad=0;bad<4;++bad){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(body->bytes,published,sizeof(published));
   enemy->motion.motion.b=motion;enemy->entry.published=was_published;
