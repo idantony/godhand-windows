@@ -6369,6 +6369,7 @@ static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundl
 #include "released_formation_effect_fixture.inc"
 #include "registered_ground_retirement_fixture.inc"
 #include "released_formation_take_fixture.inc"
+#include "registered_square_lethal_fixture.inc"
 #include "r102_amplified_fixture.h"
 
 
@@ -7054,6 +7055,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
               frame.substate67_motion.release_previous==(word(actor+0x564)==0x200));
         CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
         memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
+        if(stamp==3||stamp==5)CHECK(!verify_registered_square_lethal(b,entry,&player,tail.give_objects,&ledger,&lb,room,elf,elf_size));
         if(stamp==4||stamp==5){
             /* Original23C620 default: real registered EM02/03 resources,
              * all six original MT-selected rows, no HP mutation. */

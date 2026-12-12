@@ -3824,8 +3824,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int lethal_area11_em02=effect==7&&r102_at0b_em02_punch(enemy,p,effect)&&
             registered_default_counter_owner(enemy,body,player)&&half(p+0x2f4)==0x0f01&&
             p[0x2f6]==1&&!p[0x2f7]&&word(p+0x17b4)==3&&p[0x17bd]==1;
+        /* 431620[Give07-1] ->20BB80: with SEQ8 clear the dead-HP
+         * branch writes02/00/00/00. It does not read placement/home/pose
+         * or run the live counter probes. Keep the certified PL00 Take
+         * profile and the original outer flags/status branches intact. */
+        const int registered_square_lethal=rank==1&&effect==7&&source==player&&!half(p+0x3ac)&&
+            registered_default_contact_owner(enemy,p,effect)&&
+            gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
         if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike ||
-             r101_side_arena_punch(enemy,p,effect) || lethal_wave4 || lethal_area11_em02) &&
+             r101_side_arena_punch(enemy,p,effect) || lethal_wave4 || lethal_area11_em02 || registered_square_lethal) &&
             !half(p + 0x54a) && rank &&
             (triangle||rank < 3) && (p[0x17bd] == 1 || lethal_wave4) &&
             !(flags & 0x2cu) && !(behavior & excluded_behavior) &&
