@@ -3921,6 +3921,12 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
             registered_exchanged_pickup_owner(s,p)&&r102_armed_em27(enemy,p)&&
             ((completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)&&
               (bound_recovery_row(s,0x44c)||bound_recovery_row(s,0x454)))||
+             /* Both the ended turn (2146F0) and the low-rank tail
+              * (2147AC) re-enter the selector with the turn still bound. */
+             (s->pending_ai_pc==0x214298&&half(p+0x2f4)==0x0800&&
+              p[0x2f6]==1&&p[0x2f7]<=1&&
+              completed_registered_motion_call(s,0,5,p[0x17c3]?2u:0u)&&
+              (bound_recovery_row(s,0xdc)||bound_recovery_row(s,0xe4)))||
              gh_registered_em27_room363_attack_motion(&enemy->entry.initialize.model.model));
         if(!stamp18&&!r101&&!r102&&!exchanged)return stop(s,0x263560,GH_ACTOR_MOTION_UNSUPPORTED);
         if(exchanged){
