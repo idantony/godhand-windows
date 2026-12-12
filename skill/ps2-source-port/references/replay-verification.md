@@ -408,6 +408,17 @@ a successful traversal and consult `docs/qa-waypoint-pad.md`. Keep the
 read-only steering probe separate from the stock replay that verifies
 the exported physical inputs.
 
+When a long route needs several decisions in sequence, measure the
+repeated prefix first. A forward-only QA session can append ordinary
+pad and walk commands at complete observation boundaries. Pin each
+command to a segment and tick. Leave state and timing untouched during
+input generation, then cold-replay the entire exported tape in the stock
+executable. Pauses can change physical audio readiness. Require the same
+game-visible decisions, keep any physical timing differences, and never
+promote a skipped miss to evidence. Keep native stops reproducible even
+when the player died. Verify gate state, moving geometry and passage
+separately.
+
 For a CPU performance investigation, set `GODHAND_QA_ACTOR_TIMING=1`
 on the diagnostic replay. Separate hierarchy, sampling and draw times
 by parent scene pass. Check call counts, nesting, failures and clock

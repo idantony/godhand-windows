@@ -48,6 +48,33 @@ static float mul(float a,float b){volatile float n=a*b;return n;}
 static gh_object_step_status fail_at(gh_om_frame_state*s,uint32_t pc,uint32_t*f,gh_object_step_status e,unsigned line)
 {
 #ifdef GH_NATIVE_STARTUP_QA
+ if(pc==0x1cf3a8&&s&&s->object&&s->object->initialization&&s->entry==0x1c9860&&
+    s->object->view.bytes&&s->object->view.size>=0x608){
+  const gh_om_object *o=s->object;
+  const uint8_t *p=o->view.bytes;
+  const gh_actor_model *child=&((gh_om382_state*)o->initialization)->common.model;
+  const gh_actor_model *parent=child->external_parent;
+  fprintf(stderr,"QA_OM_FOLLOW_STOP {\"line\":%u,\"handle\":%u,\"kind\":%u,\"runtime_kind\":%u,"
+   "\"state\":%u,\"field600\":%u,\"index\":%u,\"external_index\":%u,\"same_owner\":%d",
+   line,o->handle,o->source.type,o->runtime_kind,word(p+0x2f4),word(p+0x600),word(p+0x604),
+   (unsigned)child->external_parent_index,child->external_owner==o);
+  if(parent&&parent->root.bytes&&parent->root.size>=0x568){
+   const uint8_t *a=parent->root.bytes;
+   const gh_actor_motion *m=parent->motion_owner;
+   fprintf(stderr,",\"parent_state\":%u,\"dependency\":%u,\"parent_kind\":%u",
+           word(a+0x2f4),word(a+0x564),(unsigned)half(a+0x2fe));
+   if(m){
+    const gh_actor_motion_invocation *c=&m->original_call;
+    fprintf(stderr,",\"pickup_owner\":%d,\"bound\":%d,\"complete\":%d,\"valid\":%d,"
+      "\"motion\":[%u,%u,%u,%u,%u],\"call_ready\":%d,\"call\":[%u,%u,%u,%u,%u]",
+      gh_registered_exchanged_pickup_owner(parent->enemy_entry,m),m->bound,m->complete,m->sequence_valid,
+      (unsigned)m->motion.offset,(unsigned)m->sequence_offset,m->start_frame_bits,(unsigned)m->blend_frames,
+      (unsigned)m->flags,c->complete,(unsigned)c->motion_offset,(unsigned)c->candidate_offset,
+      c->start_frame_bits,(unsigned)c->blend_frames,(unsigned)c->flags);
+   }
+  }
+  fputs("}\n",stderr);
+ }
  if(s&&s->factory&&s->object&&s->object->source.type==0x35d&&
     s->object->view.bytes&&s->object->view.size>=0xaf8){
   const gh_om_object *o=s->object;const uint8_t *p=o->view.bytes;

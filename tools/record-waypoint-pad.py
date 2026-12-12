@@ -50,7 +50,8 @@ def validate_variant(receipt, report, target):
 
 def stock_environment(environment):
     return {k:v for k,v in environment.items() if 'WAYPOINT' not in k.upper()
-            and 'CONTROLLER' not in k.upper() and not k.startswith('GODHAND_QA_R101_')}
+            and 'CONTROLLER' not in k.upper() and
+            not k.upper().startswith(('GODHAND_QA_R101_', 'GODHAND_QA_ROUTE_'))}
 
 
 def independent_destination(output, reference):
@@ -160,10 +161,12 @@ def reuse_capture(source, target, args, meta, generator, stock, seedfile):
     return proof
 
 
-def run_generator(cmd, env, out, err):
+def run_generator(cmd, env, out, err, route=None):
     # Release this slot before invoking the stock replay. Its runner takes its
     # own permit, including when a previous generation is reused.
     with cpu_quota.CpuPermit() as permit:
+        if route is not None:
+            return session_module().run(permit, cmd, env, case, out, err, route)
         child = permit.popen(cmd, cwd=case, env=env, stdout=out, stderr=err,
                              creationflags=subprocess.CREATE_NO_WINDOW)
         try:
@@ -173,6 +176,20 @@ def run_generator(cmd, env, out, err):
             child.wait()
             raise
         return subprocess.CompletedProcess(cmd, code)
+
+
+def session_module():
+    spec = importlib.util.spec_from_file_location('waypoint_session', case/'route_session.py')
+    session = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(session)
+    return session
+
+
+def skip_missed_route(result):
+    # Never discard a non-running phase or a frontier. Misses are unverified.
+    last = result['terminal']
+    return (last['phase'] == 0 and last['frontier'] == '00000000' and
+            (not result['controller_complete'] or result['first_player_zero'] is not None))
 
 
 def first_player_zero(states, start, room):
@@ -197,17 +214,27 @@ def main():
     parser.add_argument('--config', type=Path, required=True)
     parser.add_argument('--stock-receipt', type=Path, required=True)
     parser.add_argument('--reuse-generation', type=Path, help='completed private generation; revalidate/export without rerunning it')
+    parser.add_argument('--skip-missed', action='store_true',
+                        help='do not spend a stock replay on a missed destination or player death without a frontier')
     args = parser.parse_args()
     config = json.loads(args.config.read_bytes())
-    assert set(config) <= {'from', 'cap', 'room', 'points', 'radius'}
+    route = 'route' in config
+    if route:
+        if set(config) != {'from', 'cap', 'room', 'route'} or args.reuse_generation:
+            raise ValueError('segmented routes require a fresh run with from/cap/room/route')
+    else:
+        assert set(config) <= {'from', 'cap', 'room', 'points', 'radius'}
     args.start, args.cap = config['from'], config['cap']
     assert type(args.start) is int and type(args.cap) is int and 0 < args.start < args.cap <= 100000
     assert type(config['room']) is int and 0 <= config['room'] <= 65535
-    points = config['points']
-    assert isinstance(points,list) and 1 <= len(points) <= 32
-    assert all(isinstance(p,list) and len(p)==2 and all(type(v) in (int,float) and math.isfinite(v) and abs(v)<=1000000 for v in p) for p in points)
-    radius = config.get('radius',0.6)
-    assert type(radius) in (int,float) and math.isfinite(radius) and 0.05 <= radius <= 4
+    if route:
+        session_module().validate(config['route'], args.cap-args.start)
+    else:
+        points = config['points']
+        assert isinstance(points,list) and 1 <= len(points) <= 32
+        assert all(isinstance(p,list) and len(p)==2 and all(type(v) in (int,float) and math.isfinite(v) and abs(v)<=1000000 for v in p) for p in points)
+        radius = config.get('radius',0.6)
+        assert type(radius) in (int,float) and math.isfinite(radius) and 0.05 <= radius <= 4
 
 
     generator, generated_sources, generated_src = link(args.receipt.resolve(), 'startup-waypoint-qa')
@@ -236,22 +263,36 @@ def main():
     seedfile.write_text('\n'.join(seed)+'\n', encoding='ascii')
     env = {k:v for k,v in os.environ.items() if not k.startswith('GODHAND_')}
     env.update(GODHAND_TEST_VOLUME_PERCENT='10', GODHAND_TRACE_NATIVE_INPUT='1',
-        GODHAND_QA_GAME_OVER_TRACE='1', GODHAND_QA_WAYPOINT_FROM=str(args.start), GODHAND_QA_WAYPOINT_ROOM=str(config['room']),
-        GODHAND_QA_WAYPOINTS=';'.join(','.join(map(str,p)) for p in points), GODHAND_QA_WAYPOINT_RADIUS=str(radius),
+        GODHAND_QA_GAME_OVER_TRACE='1',
         GODHAND_QA_MOVIE0_POLL_SCHEDULE=meta['movie_poll_schedule'],
         GODHAND_QA_SOUND_EXIT_TAPE=meta['sound_exit_schedule'], GODHAND_QA_SOUND_EXIT_EXTEND='1')
+    if route:
+        env.update(GODHAND_QA_ROUTE_FROM=str(args.start), GODHAND_QA_ROUTE_ROOM=str(config['room']))
+    else:
+        env.update(GODHAND_QA_WAYPOINT_FROM=str(args.start), GODHAND_QA_WAYPOINT_ROOM=str(config['room']),
+                   GODHAND_QA_WAYPOINTS=';'.join(','.join(map(str,p)) for p in points),
+                   GODHAND_QA_WAYPOINT_RADIUS=str(radius))
     if meta.get('window_cadence_from_tick_requested'):
         env['GODHAND_QA_CPU_WINDOW_CADENCE_FROM_TICK']=str(meta['window_cadence_from_tick_requested'])
         env['GODHAND_QA_CPU_WINDOW_CADENCE_THROUGH_TICK']=str(meta['window_cadence_through_tick_requested'])
     cmd = [str(exe), *meta['argv'][1:3], str(target/'profile'), str(args.cap), '--raw-r200-tape',
            str(seedfile), '--observe-enemies',str(args.start),str(args.cap)]
+    if config['room'] == 0x102:
+        if os.environ.get('GODHAND_QA_R102_GATE_TRACE') == '1':
+            env['GODHAND_QA_R102_GATE_TRACE'] = '1'
+        cmd += ['--observe-r102-room', str(args.start), str(args.cap)]
     reused = None
     if args.reuse_generation:
         reused = reuse_capture(args.reuse_generation, target, args, meta, generator, stock, seedfile)
         run = subprocess.CompletedProcess([], None)  # The historical exit code was not recorded.
     else:
         (target/'recorder-source.py').write_bytes(Path(__file__).read_bytes())
-        save(target/'generation.json', dict(argv=cmd, receipt=str(receipt_file), card_before=meta['card_before'],
+        session_proof = {}
+        if route:
+            script = target/'route_session.py'
+            script.write_bytes((case/'route_session.py').read_bytes())
+            session_proof['session_sha256'] = digest(script)
+        save(target/'generation.json', dict(**session_proof, argv=cmd, receipt=str(receipt_file), card_before=meta['card_before'],
             seed_sha256=digest(seedfile), reference=str(ref), reference_tape=str(tape),
             environment={k:v for k,v in env.items() if k.startswith('GODHAND_')},
             config=config, config_sha256=digest(args.config), stock_receipt=str(args.stock_receipt.resolve()),
@@ -259,7 +300,7 @@ def main():
             recorder_sha256=digest(target/'recorder-source.py'),recorder_source='recorder-source.py'))
         stderr = target/'stderr.log'
         with stderr.open('xb') as err, (target/'stdout.log').open('xb') as out:
-            run = run_generator(cmd, env, out, err)
+            run = run_generator(cmd, env, out, err, config if route else None)
         assert run.returncode in (0,3,4)
     stderr = target/'stderr.log'
     assert cards(target/'profile')==cards(ref/'profile')==meta['card_before']
@@ -275,7 +316,8 @@ def main():
     save(target/'sound-exit-verification.json', wait_proof)
     export = target/'actual.pad'
     export.write_text(''.join(' '.join(map(str,row))+'\n' for row in applied),encoding='ascii')
-    export_cmd = cmd.copy()
+    # Replay commands supply their own observation ranges (actual length may be shorter).
+    export_cmd = cmd[:7]
     export_cmd[6] = str(export)
     export_cmd[4] = str(len(states))
     save(target/'launch.json', {**{k:meta[k] for k in ('card_before','movie_poll_schedule',
@@ -285,9 +327,13 @@ def main():
         **{k:meta[k] for k in ('window_cadence_from_tick_requested','window_cadence_through_tick_requested') if k in meta},
         'semantics':'Exported physical input for stock CPU replay. Actual generation command is in generation.json.'})
     milestones = list(map(json.loads,tagged(stderr,'QA_WAYPOINT_REACHED')))
-    completed = list(map(json.loads,tagged(stderr,'QA_WAYPOINT_COMPLETE')))
-    if run.returncode==0 or completed:
-        assert len(milestones)==len(points) and len(completed)==1 and completed[0]==dict(tick=states[-1]['tick'],points=len(points))
+    if route:
+        completed = list(map(json.loads,tagged(stderr,'QA_ROUTE_COMPLETE')))
+        session_module().check_trace(target, config, states, applied, completed, run.returncode)
+    else:
+        completed = list(map(json.loads,tagged(stderr,'QA_WAYPOINT_COMPLETE')))
+        if run.returncode==0 or completed:
+            assert len(milestones)==len(points) and len(completed)==1 and completed[0]==dict(tick=states[-1]['tick'],points=len(points))
     result = dict(samples=len(states), prespecified_prefix=args.start, terminal=states[-1],
         first_input_change=next((i+1 for i,(a,b) in enumerate(zip(applied,reference)) if a!=b),None),
         first_player_zero=first_player_zero(states, args.start, config['room']),
@@ -295,6 +341,12 @@ def main():
         exit=run.returncode, card_after=cards(target/'profile'))
     save(target/'result.json', result)
     print(len(states),states[-1]['frontier'],states[-1]['player'][0],[(r['tick'],r['index']) for r in milestones])
+
+    if args.skip_missed and skip_missed_route(result):
+        result.update(stock_skipped=True, status='unverified-route-miss')
+        save(target/'result.json', result)
+        print('Missed route. No stock verification performed.')
+        return
 
     # The existing strict replay validates every raw sample and recorded state, with
     # the controller absent from the stock EXE. It also verifies card and wait tapes.
@@ -310,7 +362,7 @@ def main():
     with (target/'stock-replay-console.log').open('xb') as console:
         checked=subprocess.run(stock_cmd,stdout=console,stderr=subprocess.STDOUT,env=stock_environment(os.environ))
     stock_log=(stock_dest/'stderr.log').read_text(encoding='utf-8',errors='replace')
-    assert not any(line.startswith(('QA_WAYPOINT_', 'QA_R101_CONTROL', 'QA_R102_STEER')) for line in stock_log.splitlines())
+    assert not any(line.startswith(('QA_ROUTE_', 'QA_WAYPOINT_', 'QA_R101_CONTROL', 'QA_R102_STEER')) for line in stock_log.splitlines())
     result.update(stock_pilot_events=0,stock_command=stock_cmd,stock_returncode=checked.returncode,
         production_inputs_equal=True,controller_disabled_stock=True)
     save(target/'result.json',result)

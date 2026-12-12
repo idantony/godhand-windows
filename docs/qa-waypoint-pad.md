@@ -64,3 +64,57 @@ never edited. This is not a resume/save-state or a replacement gameplay run.
 New generations also retain the small exact Python recorder source and its
 hash independently of the EXE build source. Legacy generations use their
 recorded frozen recorder hash; no new generator process is inferred from reuse.
+
+## Forward-only segmented search
+
+For a chain of decisions on one continuous path, use the same CLI with
+a fresh configuration containing `route` in place of `points` and `radius`.
+The private driver plays ordinary inputs from the existing reference
+through `from` once. After each command it flushes a complete boundary
+and accepts another command without advancing the scene while waiting.
+
+```json
+{
+  "from": 10000, "cap": 10400, "room": 258,
+  "route": [
+    {"frames": 1, "rx": 32767},
+    {"frames": 24},
+    {"frames": 90, "walk": [21.5, -12.4], "radius": 0.65},
+    {"frames": 48, "buttons": 16384, "pulse_every": 10},
+    {"finish": true}
+  ]
+}
+```
+
+A walk ends on arrival or its frame limit. Inspect the waypoint events
+and position before treating it as an arrival. A pad command uses the
+stock segment ranges. A pulse releases only the buttons between presses.
+`finish` consumes no input. Keep each command within the remaining cap
+and use at most 512 commands including the final `finish`.
+
+To choose interactively, omit the final finish object or use an empty
+list. When the preset ends, read `ready-NNN.json` in the output folder.
+It contains a same-tick preview, remaining length, segment index and
+completed tick. Use the exact values from that ticket. For instance,
+the following PowerShell command answers segment 4 after tick 10150.
+
+```powershell
+python -B tools/route_session.py FRESH_CASE 4 10150 '{"frames":24}'
+```
+
+Send `'{"finish":true}'` at a later waiting boundary to export.
+A command is accepted once. Waiting uses a shared replay slot, with a
+90 second input deadline and a 600 second total limit after launch.
+The recorder terminates only its own child on timeout. There is no
+rewind. Alternate branches start with another run. The private script
+retains the sent commands and the actual physical tape. Live route
+sessions require fresh generation.
+
+A pause can affect real audio or IO readiness. Only use the stock cold
+replay to certify the sequence. It compares all recorded inputs and states
+from tick one and rechecks movie, audio and card contracts. A completed
+input sequence alone says nothing about passage through the gate.
+Optional `--skip-missed` avoids the automatic second pass for a missed
+route or lost player in a running phase with zero frontier. Its result
+is marked `unverified-route-miss`. It cannot certify progress. Native
+stops still go through the stock runner.

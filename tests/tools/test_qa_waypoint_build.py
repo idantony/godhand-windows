@@ -53,6 +53,7 @@ class WaypointBuildTests(unittest.TestCase):
 
     def test_stock_environment_has_no_controller_settings(self):
         env = dict(PATH='keep', GODHAND_TEST_VOLUME_PERCENT='10', GODHAND_QA_WAYPOINT_FROM='20',
+                   GODHAND_QA_ROUTE_FROM='3', godhand_qa_route_room='258',
                    GODHAND_QA_R101_NAVIGATE='1', GODHAND_QA_R101_CONTROLLER_FROM='10', other_controller='x')
         self.assertEqual(recorder.stock_environment(env), dict(PATH='keep', GODHAND_TEST_VOLUME_PERCENT='10'))
         self.assertIn('GODHAND_QA_WAYPOINT_FROM', env)
@@ -83,6 +84,19 @@ class RecorderIdentityTests(unittest.TestCase):
 
 
 class WaypointRunnerTests(unittest.TestCase):
+    def test_no_frontier_or_non_running_phase_may_be_skipped(self):
+        result = dict(controller_complete=False, first_player_zero=None,
+                      terminal=dict(phase=0, frontier='00000000'))
+        self.assertTrue(recorder.skip_missed_route(result))
+        result['controller_complete'] = True
+        self.assertFalse(recorder.skip_missed_route(result))
+        result['first_player_zero'] = 54
+        self.assertTrue(recorder.skip_missed_route(result))
+        result['terminal']['frontier'] = '0012C0F8'
+        self.assertFalse(recorder.skip_missed_route(result))
+        result['terminal'].update(frontier='00000000', phase=1)
+        self.assertFalse(recorder.skip_missed_route(result))
+
     def test_zero_hp_is_scoped_to_the_requested_room_after_the_prefix(self):
         states = [dict(tick=t, room=r, player=[hp]) for t, r, hp in
                   [(1,258,0), (2,257,0), (3,258,1), (4,258,0)]]
