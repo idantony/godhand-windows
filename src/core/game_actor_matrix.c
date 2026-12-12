@@ -59,22 +59,36 @@ gh_actor_matrix_status gh_actor_matrix_product_00147548(const float *a,const flo
  if(policy!=GH_STATIC_BINARY32_REFERENCE){*f=0x147548;return GH_ACTOR_MATRIX_UNSUPPORTED;}
  float first[16],second[16];
  for(unsigned k=0;k<16;k++){
-  if(!isfinite(a[k])||!isfinite(b[k])){*f=0x30a2e0;return GH_ACTOR_MATRIX_UNSUPPORTED;}
-  /* 30A2E0 uses VU0 multiplication and accumulation. In the original
-   * finite exponent-zero operand domain, preserve the sign of zero. */
-  first[k]=fabsf(a[k])<FLT_MIN?copysignf(0,a[k]):a[k];
-  second[k]=fabsf(b[k])<FLT_MIN?copysignf(0,b[k]):b[k];
+  /* Classify from binary32 storage before the first FP operation. This
+   * also avoids raising host exceptions for signalling NaNs/denormals. */
+  uint32_t x,y;memcpy(&x,a+k,4);memcpy(&y,b+k,4);
+  const uint32_t exponent=0x7f800000u;
+  if((x&exponent)==exponent||(y&exponent)==exponent){*f=0x30a2e0;return GH_ACTOR_MATRIX_UNSUPPORTED;}
+  if(!(x&exponent))x&=0x80000000u;
+  if(!(y&exponent))y&=0x80000000u;
+  memcpy(first+k,&x,4);memcpy(second+k,&y,4);
  }
+#if defined(__x86_64__) || defined(_M_X64)
+ /* product() uses SSE exclusively. Mask traps and select round-to-nearest
+  * with gradual underflow. Do not touch x87 or the host's saved flags. */
+ const unsigned saved=_mm_getcsr();
+ _mm_setcsr(_MM_MASK_MASK);
+#else
  fenv_t saved;
  if(feholdexcept(&saved)){*f=0x147548;return GH_ACTOR_MATRIX_UNSUPPORTED;}
  if(fesetround(FE_TONEAREST)){fesetenv(&saved);*f=0x147548;return GH_ACTOR_MATRIX_UNSUPPORTED;}
+#endif
  float matrix[16];
  product(matrix,first,second);
  gh_actor_matrix_status status=GH_ACTOR_MATRIX_OK;
  for(unsigned k=0;k<16;k++){
   if(!normal(matrix[k])){*f=0x30a2e0;status=GH_ACTOR_MATRIX_UNSUPPORTED;break;}
  }
+#if defined(__x86_64__) || defined(_M_X64)
+ _mm_setcsr(saved);
+#else
  if(fesetenv(&saved)){*f=0x147548;return GH_ACTOR_MATRIX_UNSUPPORTED;}
+#endif
  if(!status)memcpy(out,matrix,64);
  return status;
 }

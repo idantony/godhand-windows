@@ -6,6 +6,9 @@
 #include <fenv.h>
 #include <float.h>
 #include <time.h>
+#if defined(__x86_64__) || defined(_M_X64)
+#include <xmmintrin.h>
+#endif
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint32_t bits(float f){uint32_t n;memcpy(&n,&f,4);return n;}
 static void rotate(long double*v,unsigned axis,long double a){unsigned i=(axis+1)%3,j=(axis+2)%3;long double x=v[i],y=v[j];v[i]=cosl(a)*x-sinl(a)*y;v[j]=sinl(a)*x+cosl(a)*y;}
@@ -36,7 +39,16 @@ static void matrix_product_differential(void){
   const int exception_flags=trial&1?FE_DIVBYZERO:FE_ALL_EXCEPT;
   C(!fesetround(modes[trial%4])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(exception_flags));
   for(unsigned k=0;k<16;k++)out[k]=123;memcpy(left,a,64);memcpy(right,b,64);
+#if defined(__x86_64__) || defined(_M_X64)
+  const unsigned csr=_mm_getcsr();
+  const unsigned requested=csr|((trial&4u)?_MM_FLUSH_ZERO_MASK:0u);
+  _mm_setcsr(requested);
+#endif
   uint32_t pc=0;gh_actor_matrix_status result=gh_actor_matrix_product_00147548(a,b,out,GH_STATIC_BINARY32_REFERENCE,&pc);
+#if defined(__x86_64__) || defined(_M_X64)
+  C(_mm_getcsr()==requested);
+  _mm_setcsr(csr);
+#endif
   if(valid){C(!result&&!pc&&!memcmp(expected,out,64));
    C(!gh_actor_matrix_product_00147548(left,b,left,GH_STATIC_BINARY32_REFERENCE,&pc)&&!memcmp(expected,left,64));
    C(!gh_actor_matrix_product_00147548(a,right,right,GH_STATIC_BINARY32_REFERENCE,&pc)&&!memcmp(expected,right,64));
