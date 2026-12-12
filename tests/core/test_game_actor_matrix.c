@@ -65,7 +65,41 @@ static void matrix_hot_benchmark(void){
  printf("MATRIX_HOT_BENCH iterations4000000 seconds%.6f checksum%08X\n",(double)(clock()-start)/CLOCKS_PER_SEC,(unsigned)checksum);
 }
 
-int main(void){matrix_product_differential();matrix_hot_benchmark();const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};const unsigned order[6][3]={{0,1,2},{0,2,1},{1,0,2},{1,2,0},{2,0,1},{2,1,0}};float p[3]={2,-4,8},a[3]={.25f,-1,.5f},scale[3]={2,.5f,-4},m[16],golden[7][16];uint32_t f;unsigned checked=0;
+#include "actor_math_environment_fixture.inc"
+static void rotation_corpus(void){
+ const char *path=getenv("GODHAND_ROTATION_CORPUS");FILE *out=path?fopen(path,"wb"):NULL;C(!path||out);
+ uint64_t hash=UINT64_C(1469598103934665603);uint32_t random=23456;fenv_t saved;C(!fegetenv(&saved));
+ const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ for(unsigned i=0;i<8192;i++){
+  C(!fesetround(modes[i&3]));float p[3],a[3],scale[3],matrix[16];
+  for(unsigned k=0;k<3;k++){random=random*1664525u+1013904223u;p[k]=(float)((int)(random&255)-128)*.125f;
+   a[k]=(float)((int)((random>>8)&1023)-512)*.03125f;scale[k]=(float)((int)((random>>18)&31)-16)*.125f;}
+  if(i%127==0)memset(a,0,sizeof(a));
+  for(unsigned kind=0;kind<2;kind++){
+   for(unsigned k=0;k<16;k++)matrix[k]=123;uint32_t pc=0;
+   unsigned status=kind?gh_actor_matrix_compose_00147a48(p,a,scale,i%7,matrix,GH_STATIC_BINARY32_REFERENCE,&pc):
+    gh_actor_matrix_rotation_00147728(a,i%7,matrix,GH_STATIC_BINARY32_REFERENCE,&pc);
+   uint32_t words[18]={status,pc};for(unsigned k=0;k<16;k++)words[k+2]=bits(matrix[k]);
+   for(unsigned k=0;k<18;k++)for(unsigned byte=0;byte<4;byte++){hash^=(words[k]>>(byte*8))&255;hash*=UINT64_C(1099511628211);}
+   if(out)C(fwrite(words,sizeof(words),1,out)==1);
+  }
+ }
+ if(out)C(!fclose(out));C(!fesetenv(&saved));C(hash==UINT64_C(0xc755f980af7dba1f));printf("ROTATION_CORPUS8192 %016llX\n",(unsigned long long)hash);
+}
+static void rotation_hot_benchmark(void){
+ if(!getenv("GODHAND_ROTATION_HOT_BENCH"))return;
+ const float p[3]={2,-4,8},a[3]={.25f,-1,.5f},scale[3]={2,.5f,-4};float out[16];uint32_t pc=0;volatile uint32_t checksum=0;
+ for(unsigned kind=0;kind<2;kind++){
+  clock_t start=clock();
+  for(unsigned i=0;i<4000000;i++){
+   if(kind)C(!gh_actor_matrix_compose_00147a48(p,a,scale,i%6,out,GH_STATIC_BINARY32_REFERENCE,&pc));
+   else C(!gh_actor_matrix_rotation_00147728(a,i%6,out,GH_STATIC_BINARY32_REFERENCE,&pc));
+   checksum+=bits(out[i&15]);
+  }
+  printf("ROTATION_HOT_BENCH kind%u iterations4000000 seconds%.6f checksum%08X\n",kind,(double)(clock()-start)/CLOCKS_PER_SEC,(unsigned)checksum);
+ }
+}
+int main(void){C(!actor_math_environment_contract());rotation_corpus();rotation_hot_benchmark();matrix_product_differential();matrix_hot_benchmark();const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};const unsigned order[6][3]={{0,1,2},{0,2,1},{1,0,2},{1,2,0},{2,0,1},{2,1,0}};float p[3]={2,-4,8},a[3]={.25f,-1,.5f},scale[3]={2,.5f,-4},m[16],golden[7][16];uint32_t f;unsigned checked=0;
  for(unsigned rounding=0;rounding<4;rounding++){C(!fesetround(modes[rounding])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));for(unsigned mode=0;mode<7;mode++){C(!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));C(!gh_actor_matrix_compose_00147a48(p,a,scale,mode,m,GH_STATIC_BINARY32_REFERENCE,&f)&&!f);C(fegetround()==modes[rounding]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);if(!rounding)memcpy(golden[mode],m,sizeof(m));else C(!memcmp(golden[mode],m,sizeof(m)));
  // Independent highprecision point rotation (Rodrigues in axis planes), no
  // matrix multiplication or original polynomial mirrored in this oracle.

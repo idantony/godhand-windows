@@ -3,6 +3,8 @@
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
+#include <stdlib.h>
+#include <time.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);return 1;}}while(0)
 static float value(uint32_t b){float f;memcpy(&f,&b,4);return f;}static uint32_t bits(float f){uint32_t b;memcpy(&b,&f,4);return b;}
 /* OfflineactualVU register-lane trace goldens, independent of C helper. */
@@ -283,7 +285,33 @@ static const uint32_t vectors[][4]={
 {0xc05f66f2u,0xbeaf1c4du,0xbf708fdfu,0x3def8f68u},
 {0x40800000u,0x3f41b78au,0xbf275c72u,0x3f129642u},
 };
-int main(void){const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};unsigned negatives=0;
+#include "actor_math_environment_fixture.inc"
+static int trig_corpus(void){
+ const char *path=getenv("GODHAND_TRIG_CORPUS");FILE *out=path?fopen(path,"wb"):NULL;C(!path||out);
+ uint64_t hash=UINT64_C(1469598103934665603);uint32_t random=12345;
+ fenv_t saved;C(!fegetenv(&saved));const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ for(unsigned i=0;i<8192;i++){
+  random=random*1664525u+1013904223u;uint32_t raw=(random&0x807fffffu)|((120u+i%16)<<23);
+  if(i%127==0)raw=i&1?0x80000000u:0;if(i%131==0)raw=0x3fc90fdbu+(i%7)-3;
+  C(!fesetround(modes[i&3]));float sine=123,cosine=-321;uint32_t pc=0;
+  unsigned status=gh_sdk_rotation_sincos_reference_0030a5d0(value(raw),&sine,&cosine,GH_STATIC_BINARY32_REFERENCE,&pc);
+  uint32_t words[]={status,pc,bits(sine),bits(cosine)};
+  for(unsigned k=0;k<4;k++)for(unsigned byte=0;byte<4;byte++){hash^=(words[k]>>(byte*8))&255;hash*=UINT64_C(1099511628211);}
+  if(out)C(fwrite(words,sizeof(words),1,out)==1);
+ }
+ if(out)C(!fclose(out));C(!fesetenv(&saved));C(hash==UINT64_C(0x9d30068ba6d22126));printf("TRIG_CORPUS8192 %016llX\n",(unsigned long long)hash);return 0;
+}
+static int trig_hot_benchmark(void){
+ if(!getenv("GODHAND_TRIG_HOT_BENCH"))return 0;
+ float sine,cosine;uint32_t pc=0;volatile uint32_t checksum=0;clock_t start=clock();
+ for(unsigned i=0;i<4000000;i++){
+  C(!gh_sdk_rotation_sincos_reference_0030a5d0((float)(i&255)*.0078125f,&sine,&cosine,GH_STATIC_BINARY32_REFERENCE,&pc));
+  checksum+=bits(sine)^bits(cosine);
+ }
+ printf("TRIG_HOT_BENCH iterations4000000 seconds%.6f checksum%08X\n",(double)(clock()-start)/CLOCKS_PER_SEC,(unsigned)checksum);
+ return 0;
+}
+int main(void){C(!actor_math_environment_contract());C(!trig_corpus());C(!trig_hot_benchmark());const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};unsigned negatives=0;
  for(unsigned mode=0;mode<4;mode++){C(!fesetround(modes[mode]));for(unsigned i=0;i<sizeof(vectors)/sizeof(vectors[0]);i++){
  float sine=123,cosine=456;uint32_t f=9;C(!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
  C(!gh_sdk_rotation_sincos_reference_0030a5d0(value(vectors[i][0]),&sine,&cosine,GH_STATIC_BINARY32_REFERENCE,&f)&&!f&&bits(sine)==vectors[i][1]&&bits(cosine)==vectors[i][2]);
