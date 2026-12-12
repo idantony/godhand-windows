@@ -6390,6 +6390,7 @@ static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundl
 /* Original AT0B EM00: real factory, resource registration and Square ledger.
  * Only the contact pose/HP are controlled inputs of this narrow Take fixture. */
 static int check_r102_seven_amplified(const gh_enemy_actor_bindings *bindings,
+ gh_disc *disc,const gh_bundle *room_bundle,const gh_effect_create_bindings *effects,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const gh_room_state *room,const void *elf,size_t elf_size)
 {
@@ -6399,6 +6400,17 @@ static int check_r102_seven_amplified(const gh_enemy_actor_bindings *bindings,
  uint8_t old_player[GH_TITLE_PLAYER_BYTES],old_give[5][0x50];memcpy(old_player,player->view.bytes,sizeof(old_player));
  for(unsigned i=0;i<5;++i)memcpy(old_give[i],give[i].bytes,0x50);
  b.entry.work->room=0x102;b.entry.boot_elf=elf;b.entry.boot_elf_bytes=elf_size;
+ /* Give the pressure timer its own pool so the five attached emitters
+  * are retired with this factory before returning to the outer battle. */
+ size_t core_size;uint8_t *core=load(disc,"etc/core.dat",&core_size);
+ gh_game_effects *local=calloc(1,sizeof(*local));
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ CHECK(core&&local&&esp&&emit&&!gh_game_effects_initialize_00305a68(
+     local,esp,0x100180,emit,0x26060,core,core_size,room_bundle));
+ gh_effect_create_bindings owned=*effects;
+ owned.storage=(gh_effect_release_bindings){.effects=local,.esp=esp,.esp_bytes=0x100180,
+     .emitters=emit,.emitter_bytes=0x26060};
+ b.entry.effects=local;
  gh_enemy_request request={.object_kind=0x202,.dependency_kind=0x200,.entry_number=7,
   .appearance=0,.position_xyz={0x447a0000,0,0x447a0000}};
  gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));CHECK(enemy);gh_game_title_player *original=NULL;
@@ -6462,9 +6474,11 @@ static int check_r102_seven_amplified(const gh_enemy_actor_bindings *bindings,
  }
  enemy->motion.motion.b=motion;enemy->entry.published=was_published;memcpy(e,saved,enemy->entry.object.view.size);
  memcpy(body->bytes,published,sizeof(published));
- CHECK(!check_air_recovery_entry(enemy,player,elf,elf_size)&&word(room->active+0x1610)==defeats);
+ CHECK(!check_air_recovery_entry(enemy,player,elf,elf_size,&owned)&&word(room->active+0x1610)==defeats);
  free(saved);
+ gh_effect_create_forget_on_owner_destroy(local);
  CHECK(!gh_enemy_actor_shutdown_native(enemy));free(enemy);
+ free(local);free(esp);free(emit);free(core);
  b.entry.work->room=old_room;init->random=random;memcpy(init->heat,heat,sizeof(heat));memcpy(init->enemies+0x514,&manager,4);
  memcpy(p,old_player,sizeof(old_player));for(unsigned i=0;i<5;++i)memcpy(give[i].bytes,old_give[i],0x50);
  puts("PASS actual R102 stamp07 Square Take: 15/4B amplified original power3->6, HP15->9/1->0, no early room count, retry and bad resource/source boundaries");
@@ -6748,7 +6762,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
     }
     CHECK(!word(e+0x54c));
     if(!attack_effect)CHECK(!check_r102_amplified_fixture(b,&player,tail.give_objects,&ledger,&lb,elf,elf_size,room,disc,room_bundle,navigation));
-    if(!attack_effect)CHECK(!check_r102_seven_amplified(b,&player,tail.give_objects,&ledger,&lb,room,elf,elf_size));
+    if(!attack_effect)CHECK(!check_r102_seven_amplified(b,disc,room_bundle,effect_bind,&player,tail.give_objects,&ledger,&lb,room,elf,elf_size));
     if(!attack_effect)CHECK(!check_r102_stamp8_grab_factory(disc,b,effect_bind,&player,tail.give_objects,&ledger,&lb,navigation,elf,elf_size));
     if(attack_effect==17||attack_effect==19){
         CHECK(!em00_attack_effect(target->enemy202,&player,b,effect_bind,elf,elf_size,attack_effect==19));

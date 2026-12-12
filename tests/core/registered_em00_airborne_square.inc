@@ -26,7 +26,7 @@ static gh_actor_motion_status air_recovery_cue(void *context,const gh_motion_sou
 /* Use the already published AT0B Take, then park each audio call once.
  * The test backend consumes no MT. Mirror and yaw are the two Move draws. */
 static int check_air_recovery_entry(gh_enemy_actor *enemy,gh_game_title_player *player,
- const void *elf,size_t elf_size)
+ const void *elf,size_t elf_size,const gh_effect_create_bindings *effects)
 {
  uint8_t *e=enemy->entry.object.view.bytes;
  gh_game_init_state *init=enemy->entry.b.init;
@@ -37,7 +37,8 @@ static int check_air_recovery_entry(gh_enemy_actor *enemy,gh_game_title_player *
  memcpy(e+0x2f4,&(uint32_t){0x17500},4);memcpy(e+0x3ac,&(uint16_t){0x34},2);
  memcpy(e+0x548,&(uint32_t){0x004a004a},4);memset(e+0x54c,0,4);memset(e+0x770,0,4);
  memset(e+0x17ca,0,2);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
- memcpy(e+0x16d0,&(uint32_t){0x24231100},4);memset(e+0x16d4,0,4);
+ /* Carry the fixture's actual ambient membership into the pose tail. */
+ memcpy(e+0x16d0,&(uint32_t){0x24231000u|(init->enemies[0x518]?0x100u:0u)},4);memset(e+0x16d4,0,4);
  memcpy(e+0x16e8,&(uint32_t){7},4);memset(e+0x16ec,0,4);
  e[0x17b8]=2;e[0x17b9]=e[0x17ba]=e[0x17bb]=e[0x17bc]=e[0x17bd]=1;
  memset(init->enemies+0x514,0,4);init->heat[0x10]=0;memset(init->heat+4,0,4);
@@ -58,7 +59,7 @@ static int check_air_recovery_entry(gh_enemy_actor *enemy,gh_game_title_player *
  memcpy(camera.fields+0x210,player->view.alias_f0,12);
  gh_object_opacity_environment opacity={init,&camera,&player->view,1};
  gh_enemy202_move move={.stage=8,.player_aux_698_known=1};
- CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
+ CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_impact(&move,effects));
  for(unsigned i=0;i<4;i++){
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
   if(move.frontier!=0x2cba48)fprintf(stderr,"air cue%u status%d pc%08X stage%u statephase%u row%X\n",
@@ -71,9 +72,12 @@ static int check_air_recovery_entry(gh_enemy_actor *enemy,gh_game_title_player *
  }
  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+ /* 268788 creates two random-seeded 58:07 and three fixed-seed 58:0F emitters. */
+ for(unsigned i=0;i<2;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
  if(status)fprintf(stderr,"air sample status%d pc%08X stage%u statephase%u state%08X\n",
     status,move.frontier,move.stage,move.state1_phase,word(e+0x2f4));
- CHECK(!status&&move.original_returned&&audio.issued==4&&!audio.pending&&word(e+0x16ec)==150&&!word(e+0x16dc)&&!word(e+0x16e8)&&
+ CHECK(!status&&move.original_returned&&move.timer_effect_create.complete&&(word(e+0x16d0)&0x800u));
+ CHECK(audio.issued==4&&!audio.pending&&word(e+0x16ec)==150&&!word(e+0x16dc)&&!word(e+0x16e8)&&
        word(e+0x2f4)==0x00010901&&word(e+0x5f0)==10&&!memcmp(e+0x5d0,player->view.alias_f0,12)&&
        !memcmp(&init->random,&expected,sizeof(expected)));
  CHECK(gh_actor_motion_bound_em00_air_recovery(motion));
@@ -81,7 +85,7 @@ static int check_air_recovery_entry(gh_enemy_actor *enemy,gh_game_title_player *
  motion->original_call.release_previous=0;CHECK(!gh_actor_motion_bound_em00_air_recovery(motion));
  motion->original_call.release_previous=1;
  motion->b=bindings;
- puts("PASS published AT0B airborne recovery: complete first Move, four retryable audio requests, pressure once, mirror + yaw MT and original C1");
+ puts("PASS published AT0B airborne recovery: complete first Move, four retryable audio requests, pressure once, mirror + yaw + timer MT and original C1");
  return 0;
 }
 
