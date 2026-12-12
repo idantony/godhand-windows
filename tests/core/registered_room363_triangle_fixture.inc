@@ -2,7 +2,7 @@
 /* R102 stamp3: original 0200 factory -> registered MD0/0200.
  * Pose/HP are explicit component inputs; Give/Take comes from real collision. */
 #include "registered_room363_drop_fixture.inc"
-static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bindings,
+static int check_registered_room363_contact(int exchanged,const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc)
 {
@@ -22,14 +22,14 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
  gh_enemy_request request={0};uint32_t pc=0;unsigned row;
  for(row=0;row<64;row++){int spawn=0;int16_t hp=0;
   CHECK(!gh_enemy_request_from_room_00294ca0(&room,row,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&request,&spawn,&hp,&pc));
-  if(spawn&&request.entry_number==3)break;
+  if(spawn&&request.entry_number==(exchanged?4:3))break;
  }
- CHECK(row<64&&request.object_kind==0x202&&request.dependency_kind==0x200&&!request.dependency_flags);
+ CHECK(row<64&&request.object_kind==0x202&&request.dependency_kind==0x200&&request.dependency_flags==exchanged);
  gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));CHECK(enemy);gh_game_title_player *original=NULL;
  gh_actor_motion_status status=gh_enemy_actor_enter_002905d0(enemy,&b,&request,0,0,&original);
  if(status)fprintf(stderr,"EM00 room363 Give12 factory status%u pc%08X stage%u row%u flags%08X depflags%X\n",status,enemy->frontier,enemy->stage,row,request.flags,request.dependency_flags);
  CHECK(!status&&original==&enemy->entry.object&&enemy->entry.published&&enemy->hitareas.created[0]&&
-  enemy->entry.initialize.model.occurrence==0&&word(enemy->entry.object.view.bytes+0x564)==0x200&&
+  enemy->entry.initialize.model.occurrence==0&&word(enemy->entry.object.view.bytes+0x564)==(exchanged?0x227:0x200)&&
   gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model));
  gh_game_scene_tables room_actors={0};CHECK(!gh_scene_actors_0012e670(&room_actors,&room_bundle));
  enemy->b.actors=&room_actors;
@@ -53,6 +53,17 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
  float rate=1;uint8_t weapon_phase=1;gh_om_frame_runtime runtime={.init=init,.canonical_rate=&rate,.scene_tables=&room_actors};
  CHECK(!gh_om382_move_prefix_001c9860(weapon_state,&runtime,NULL,&weapon_phase,&rate,GH_STATIC_BINARY32_REFERENCE,&pc));
  gh_collision_scroll_mutation scroll={0};
+ /* Same handler as the stand-alone swing. The preceding 488 C1 is the
+  * registered exchanged MD0 pickup and the outgoing 4CC is still live. */
+ if(exchanged){
+  uint8_t *raw=enemy->entry.object.view.bytes;
+  memcpy(raw+0x16c4,&(uint32_t){8},4);memcpy(raw+0x2f4,&(uint32_t){0x17300},4);raw[0x17c3]=0;
+  gh_actor_motion_call start={0};gh_actor_motion *m=&enemy->motion.motion;
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,m,&m->b,
+   word(enemy->entry.resource.bytes+0x488),word(enemy->entry.resource.bytes+0x48c),0,3,0,1)&&
+   !gh_actor_motion_call_step_002a8578(&start));
+ }
+
  CHECK(!gh_enemy_timers_pickup_room_weapon_0026ab20(&enemy->timers,&enemy->entry,&factory,weapon->handle,&room_actors,&scroll)&&
   gh_enemy_timers_room_weapon(&enemy->timers)==weapon&&!gh_enemy_timers_held_weapon(&enemy->timers));
  /* Real room pickup complete: Move/pickup extensions hook here. */
@@ -66,16 +77,58 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
  const uint8_t *node,*center;gh_collision_pair_shape shape;CHECK(!gh_hitarea_node_at(body,0,&node,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
  float xyz[3],matrix[16]={0};memcpy(xyz,center,12);xyz[1]-=.75f;for(unsigned i=0;i<4;i++)matrix[i*5]=1;
  memcpy(p+0x80,matrix,64);memcpy(p+0xb0,xyz,12);memcpy(player->view.alias_f0,xyz,12);memset(p+0x100,0,12);
- memcpy(p+0x2f4,&(uint32_t){0x00010b00},4);memcpy(p+0x5e8,&(uint32_t){29},4);memset(p+0x5fc,0,4);memset(p+0x15f4,0,4);
- memcpy(p+0x3ac,&(uint16_t){1},2);memcpy(p+0x1610,&(float){1},4);
- for(unsigned i=0;i<2;i++){memcpy(p+0x1660+4*i,&(uint32_t){1},4);memcpy(p+0x1668+4*i,&(uint32_t){12},4);
-  memcpy(p+0x1670+4*i,&(uint32_t){0x12},4);memset(p+0x1678+4*i,0,4);memcpy(p+0x1680+2*i,&(uint16_t){10},2);}
+ memcpy(p+0x2f4,&(uint32_t){0x00010b00},4);memcpy(p+0x5e8,&(uint32_t){exchanged?4:29},4);memset(p+0x5fc,0,4);memset(p+0x15f4,0,4);
+ memcpy(p+0x3ac,&(uint16_t){exchanged?2:1},2);memcpy(p+0x1610,&(float){1},4);
+ for(unsigned i=0;i<2;i++){memcpy(p+0x1660+4*i,&(uint32_t){1},4);memcpy(p+0x1668+4*i,&(uint32_t){exchanged?4:12},4);
+  memcpy(p+0x1670+4*i,&(uint32_t){exchanged?7:0x12},4);memset(p+0x1678+4*i,0,4);memcpy(p+0x1680+2*i,&(uint16_t){exchanged?100:10},2);}
  memset(e+0x54c,0,4);CHECK(!gh_hitarea_object_set_active_001fd668(body,1,&pc)&&
   !gh_player_attack_hitarea_0010a438(&player->view,give,&pc)&&
   !gh_collision_pairs_step_002b9d58(b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
   !gh_hitarea_frame_resume_bound_001fdfd8(init,b.entry.work,1,GH_STATIC_BINARY32_REFERENCE,ledger,lb,&pc));
  const gh_title_player_view *source=NULL;CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
-  death_half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&!word(body->bytes+0x40)&&death_half(body->bytes+0x44)==10&&word(body->bytes+0x60)==3);
+  !word(body->bytes+0x40)&&word(body->bytes+0x60)==3);
+ if(exchanged){
+  CHECK(death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==4&&death_half(body->bytes+0x44)==100);
+  memcpy(e+0x54a,&(uint16_t){322},2);memcpy(e+0x2f4,&(uint32_t){0x51600},4);
+  memcpy(e+0x3ac,&(uint16_t){0x900},2);memset(e+0x17ca,0,2);memset(e+0x54c,0,4);
+  memcpy(e+0x16d0,&(uint32_t){0x04200102},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+  memcpy(e+0x760,&(float){.25f},4);memcpy(e+0x5a8,&(float){1},4);
+  memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
+  init->heat[0x10]=0;memset(init->heat+4,0,4);memset(init->enemies+0x514,0,4);
+  const gh_game_mt rng=init->random;
+  gh_enemy202_hit_call take={0};
+  const uint32_t handle=enemy->timers.room_weapon_handle;
+  enemy->timers.room_weapon_handle++;
+  status=gh_enemy202_hit_0020a178(&take,enemy,&player->view,1,&pc);
+  fprintf(stderr,"EM27 Square rejected status%u pc%08X phase%u state%08X HP%u\n",status,pc,take.phase,word(e+0x2f4),death_half(e+0x54a));
+  CHECK(status&&pc==0x20a4e8&&take.phase==2&&death_half(e+0x54a)==322&&!memcmp(&init->random,&rng,sizeof(rng)));
+  enemy->timers.room_weapon_handle=handle;
+  status=gh_enemy202_hit_0020a178(&take,enemy,&player->view,1,&pc);
+  fprintf(stderr,"EM27 Square Take status%u pc%08X phase%u state%08X HP%u\n",status,pc,take.phase,word(e+0x2f4),death_half(e+0x54a));
+  CHECK(!status&&!pc&&take.phase==5&&take.reacted&&word(e+0x2f4)==0x101&&word(e+0x17ac)==322&&
+   word(e+0x17b4)==8&&death_half(e+0x54a)==314&&!memcmp(&init->random,&rng,sizeof(rng))&&
+   gh_enemy_em27_room363_square_post(enemy,e,&player->view));
+  for(unsigned bad=0;bad<6;bad++){
+   const gh_actor_motion_invocation orig=actual->original_call;
+   if(bad==0)actual->original_call.candidate_offset+=4;
+   if(bad==1)actual->original_call.release_previous=1;
+   if(bad==2)weapon->resource.source.generation++;
+   if(bad==3)e[0x54a]++;
+   if(bad==4)body->bytes[0x4c]++;
+   if(bad==5)enemy->entry.published=0;
+   CHECK(!gh_enemy_em27_room363_square_post(enemy,e,&player->view));
+   actual->original_call=orig;
+   if(bad==2)weapon->resource.source.generation--;
+   if(bad==3)e[0x54a]--;
+   if(bad==4)body->bytes[0x4c]--;
+   enemy->entry.published=1;
+  }
+  take.phase=9;
+  CHECK(!gh_enemy202_impact_00271810(&take,enemy,&player->view,&pc)&&take.phase==10&&
+   take.impact.bank==0x58&&take.impact.index==0x12&&!memcmp(&init->random,&rng,sizeof(rng)));
+  CHECK(!gh_enemy_timers_drop_room_weapon_0026b1e8(&enemy->timers,&enemy->entry,&room_actors,&scroll,&pc));
+ }else{
+ CHECK(death_half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&death_half(body->bytes+0x44)==10);
  uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
  const gh_actor_motion_invocation certificate=actual->original_call;
  const gh_object_view weapon_resource=weapon->resource;const void *external_owner=weapon->initialization->model.external_owner;
@@ -238,10 +291,19 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
  const uint32_t queries=room_actors.ray.native_queries;
  CHECK(gh_enemy202_move_00208be0(&dying,enemy,&player->view,elf,elf_size)&&dying.frontier==0x1c2318&&
   queries==room_actors.ray.native_queries&&!memcmp(&death_mt,&init->random,sizeof(death_mt)));
+ }
  enemy->entry.published=1;enemy->entry.resource=resource;enemy->motion.motion.b=motion;memcpy(e,base,bytes);
  CHECK(!gh_enemy_actor_shutdown_native(enemy));CHECK(!gh_om_factory_release(&factory));gh_game_objects_destroy(objects);free(weapon_data);free(enemy);free(base);free(before);free(room_data);
  b.entry.work->room=old_room;memcpy(init->heat,heat,sizeof(heat));memcpy(init->enemies,manager,sizeof(manager));init->random=saved_rng;
  memcpy(player->view.bytes,saved_player,sizeof(saved_player));for(unsigned i=0;i<5;i++)memcpy(give[i].bytes,saved_give[i],0x50);
+ return 0;
+}
+static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bindings,
+ gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
+ const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc)
+{
+ for(int exchanged=0;exchanged<2;exchanged++)
+  CHECK(!check_registered_room363_contact(exchanged,bindings,player,give,ledger,lb,elf,elf_size,disc));
  const int drop_old_round=fegetround();const int drop_modes[]={FE_TONEAREST,FE_TOWARDZERO,FE_UPWARD,FE_DOWNWARD};
  for(unsigned mode=0;mode<4;mode++){CHECK(!fesetround(drop_modes[mode]));
   CHECK(!check_registered_room363_drop(bindings,player,give,ledger,lb,elf,elf_size,disc)&&fegetround()==drop_modes[mode]);}
