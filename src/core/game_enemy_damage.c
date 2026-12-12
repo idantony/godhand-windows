@@ -3498,12 +3498,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         }
         /* Standing, unamplified first wave. Refuse unverified knockdowns,
          * counters and lethal contacts before changing Heat, MT or HP. */
-        if(combo19&&((opening_move!=0x00010700u&&opening_move!=0x00011500u)||
+        const int standing19=opening_move==0x00010700u||opening_move==0x00010900u||
+            opening_move==0x00011500u||opening_move==0x00010101u;
+        if(combo19&&(!standing19||
             hp<=opening_square_power||flags||block>0||armor>0||
             !isfinite(number(p+0x17cc))||number(p+0x17cc)>0||
             word(p+0x16d0)&0x846020u||word(p+0x16d4)&0x04080040u||
             p[0x17b9]!=1||p[0x17ba]!=1||p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1))
-            return stop(frontier,0x20a394);
+            return guarded_damage_stop(frontier,0x20a394,"combo19_standing",__func__,__LINE__,
+                call,&enemy->entry,body,source,player,rank);
         if (half(p + 0x17ca)) flags &= (uint16_t)~0x100u;
         if ((word(p + 0x16d0) & 0x40000u) || block > 0 || armor > 0) {
             flags |= 0x100;

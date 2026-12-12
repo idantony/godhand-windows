@@ -114,6 +114,19 @@ static int check_r103_effect19_take(gh_enemy_ems *owner,
    CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player.view,1,&pc)&&!pc&&
     (word(e+0x548)>>16)==64&&word(e+0x2f4)==0x0101&&word(init->heat+4)==0x40000000&&
     !memcmp(&expected,&init->random,sizeof(expected)));
+   /* 42FFF0[19-2] -> 208E48. The 200 dependency takes the single
+    * 15/30 draw, followed by the three impact-position draws. */
+   CHECK(call.effect==0x19&&!gh_game_mt_next_0030f348(&expected,&draw));
+   const uint32_t stun=word(e+0x5b4)+(15u<<(draw&1));
+   CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&!pc&&word(e+0x5b4)==stun&&
+    word(e+0x5b8)==0x42b40000&&!memcmp(&expected,&init->random,sizeof(expected)));
+   call.phase=9;
+   for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player.view,&pc)&&!pc&&call.phase==10&&
+    call.impact.bank==0x58&&call.impact.index==0x10&&call.impact.scale==1&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player.view,&pc)&&!pc&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
   }
  }
  for(unsigned i=0;i<5;++i){int present;
