@@ -208,6 +208,55 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
   CHECK(gh_enemy202_move_00208be0(&next,enemy,&player->view,elf,elf_size)&&
     next.frontier==0x157c18&&probe.attempts==released&&
     !memcmp(&init->random,&expected_random,sizeof(expected_random)));
+
+  /* Keep the real published Give12 and the live get-up call. Explicit
+   * SEQ8 and saved HP inputs exercise both sides of 20B698 and 26F1D8. */
+  const gh_title_player_view *source=NULL;
+  CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
+    death_half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12);
+  for(unsigned arm=0;arm<4;++arm)for(unsigned bad=0;bad<8;++bad){
+   memcpy(actor,expected_actor,actor_bytes);*motion=bound_motion;
+   const unsigned initial=arm==3?17:5;
+   memcpy(actor+0x54a,&(uint16_t){initial},2);memset(actor+0x54c,0,4);
+   memcpy(actor+0x3ac,&(uint16_t){profile?0x208:8},2);
+   memcpy(actor+0x16d0,&(uint32_t){0x04200182},4);
+   memcpy(actor+0x16d4,&(uint32_t){0x08000000},4);
+   memset(actor+0x770,0,4);memset(actor+0x1740,0,4);memset(actor+0x1734,0,4);
+   memcpy(actor+0x17cc,&(float){arm==2?2.f:0.f},4);memset(actor+0x17ca,0,2);
+   memset(actor+0x17a4,0,8);actor[0x1866]=7;
+   memset(init->heat+4,0,4);init->heat[0x10]=0;
+   gh_game_mt expected;uint32_t draw;
+   for(unsigned seed=0;;++seed){
+    CHECK(seed<512);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    if(((draw&7u)==0)==(arm==1||arm==2))break;
+   }
+   const gh_game_mt before=init->random;
+   if(bad==1)motion->original_call.release_previous=0;
+   if(bad==2)motion->original_call.blend_frames=5;
+   if(bad==3)++motion->original_call.candidate_offset;
+   if(bad==4)motion->b.borrowed_resource_handle=1;
+   if(bad==5)actor[0x2f7]=1;
+   if(bad==6)memcpy(actor+0x17cc,&(uint32_t){0x7fc00000},4);
+   if(bad==7)motion->original_call.resource_bytes--;
+   gh_enemy202_hit_call hit={0};uint32_t pc=0;
+   status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc);
+   if(bad){
+    CHECK(status&&!hit.phase&&death_half(actor+0x54a)==initial&&!word(init->heat+4)&&
+     !memcmp(&before,&init->random,sizeof(before)));
+    continue;
+   }
+   const int recovered=arm==1;
+   if(status)fprintf(stderr,"MD2 getup contact row%zX mirror%u arm%u pc%X phase%u\n",row,mirror,arm,pc,hit.phase);
+   CHECK(!status&&hit.phase==5&&hit.reacted==!recovered&&word(actor+0x17ac)==initial&&
+    word(actor+0x17b4)==12&&word(actor+0x17a4)==12&&word(actor+0x17a8)==12&&
+    word(actor+0x2f4)==(recovered?0x1401u:0x701u)&&death_half(actor+0x54a)==(recovered||arm==3?5:0)&&
+    word(actor+0x54c)==(recovered?0x40a00000u:0x40400000u)&&actor[0x1866]==(recovered?0:7)&&
+    word(actor+0x17c4)==(recovered?UINT32_MAX:1)&&death_half(actor+0x17c8)==(recovered?0:0x2a)&&
+    word(init->heat+4)==0x40000000u&&!memcmp(&expected,&init->random,sizeof(expected)));
+   CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc)&&word(actor+0x17a4)==12&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  }
  }
  RESTORE_REGISTERED_MD2_GETUP();
 #undef RESTORE_REGISTERED_MD2_GETUP

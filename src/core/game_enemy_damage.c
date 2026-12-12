@@ -545,10 +545,11 @@ static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
     return ((power==3||power==4)&&program==100)||(power==6&&program==10);
 }
 
-/* A second published Give12 may arrive after HP reached zero. Distinguish
- * the still-bound fall (SEQ4) from the landed death clip (SEQ8): their
- * original counter probes have different MT order and different returns. */
-static unsigned registered_md2_dead_triangle(const gh_enemy_actor *enemy,
+/* A retained Give12 can reach the airborne, landed death or living
+ * get-up clip. The latter two use SEQ8, but only the living hit has
+ * positive saved HP and can actually recover. */
+enum { MD2_AIRBORNE=1, MD2_LANDED, MD2_GETUP };
+static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
  if(rank!=1||!registered_md2_player_contact(enemy,body,player)||half(body->bytes+0x46)!=0x12)return 0;
@@ -556,7 +557,7 @@ static unsigned registered_md2_dead_triangle(const gh_enemy_actor *enemy,
  const gh_object_view *r=&enemy->entry.resource;const gh_actor_motion *m=&enemy->motion.motion;
  const gh_actor_motion_invocation *c=&m->original_call;
  const unsigned state=half(p+0x2f4),flags=half(p+0x3ac);
- if(half(p+0x54a)||p[0x2f6]!=1||p[0x2f7]||
+ if(p[0x2f6]!=1||p[0x2f7]||
     (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
     !m->bound||!m->complete||!m->sequence_valid||m->b.model->motion_owner!=m||
     m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||r->file_extent<0xb4c||
@@ -565,10 +566,17 @@ static unsigned registered_md2_dead_triangle(const gh_enemy_actor *enemy,
     !c->complete||!c->release_previous||c->model!=m->b.model||c->work!=m->b.work||
     c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
     c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||
-    c->blend_frames!=5||m->blend_frames!=5||c->flags!=m->flags||(c->flags&~2u))return 0;
- const unsigned kind=state==0x0701&&(flags&0x12cu)==4?1u:
-    state==0x0102&&(flags&0x12cu)==8?2u:0;
- const size_t row=kind==1?0xabc:(flags&0x200u)?0xb44:0xb3c;
+    c->blend_frames!=m->blend_frames||c->flags!=m->flags||(c->flags&~2u))return 0;
+ if(state==0x0d01&&m->blend_frames==10&&(flags==8||flags==0x208)){
+    for(size_t row=0xb04;row<=0xb14;row+=8)
+        if(m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4))
+            return MD2_GETUP;
+    return 0;
+ }
+ if(half(p+0x54a)||m->blend_frames!=5)return 0;
+ const unsigned kind=state==0x0701&&(flags&0x12cu)==4?MD2_AIRBORNE:
+    state==0x0102&&(flags&0x12cu)==8?MD2_LANDED:0;
+ const size_t row=kind==MD2_AIRBORNE?0xabc:(flags&0x200u)?0xb44:0xb3c;
  return kind&&m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4)?kind:0;
 }
 
@@ -1363,6 +1371,37 @@ int gh_enemy_registered_om307_take(const gh_enemy_actor *enemy)
 static void restore_counter_hp(uint8_t *p);
 static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *,gh_enemy_actor *,uint32_t *);
 
+/* 430FC8 selects 20B630 for EM0A in the SEQ8 branch. The rank roll
+ * precedes Heat, saved HP and 26F1D8 even if recovery is impossible. */
+static gh_actor_motion_status grounded_counter_0020b630(gh_game_init_state *init,uint8_t *p,
+    unsigned rank,int *recovered,uint32_t *frontier)
+{
+    gh_game_mt mt=init->random;
+    uint32_t draw;
+    if(gh_game_mt_next_0030f348(&mt,&draw))return stop(frontier,0x31cfe0);
+    int counter=(draw&7u)==0;
+    if(rank>=3){
+        if(gh_game_mt_next_0030f348(&mt,&draw))return stop(frontier,0x31cfe0);
+        if(draw%3u==0)counter=1;
+    }
+    *recovered=0;
+    if(counter&&!init->heat[0x10]&&(int32_t)word(p+0x17ac)>0){
+        const float stagger=number(p+0x17cc);
+        if(!isfinite(stagger))return stop(frontier,0x26f1d8);
+        if(stagger<=0){
+            restore_counter_hp(p);
+            p[0x1866]=0;
+            put(p+0x54c,0x40a00000u);
+            put(p+0x17c4,UINT32_MAX);
+            put_half(p+0x17c8,0);
+            p[0x2f4]=1;p[0x2f5]=0x14;p[0x2f6]=p[0x2f7]=0;
+            *recovered=1;
+        }
+    }
+    init->random=mt;
+    return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const gh_enemy_entry *entry, const gh_hitarea_object *body, gh_enemy_actor *enemy,
     const gh_title_player_view *source, const gh_title_player_view *player,
@@ -1692,31 +1731,10 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         }
 
         if(grounded_barrel){
-            /* 430FC8 selects one MT & 7 for EM0A's grounded response.
-             * 20B668 adds a separate rank3+ draw before the Heat gate. */
-            uint32_t random;
-            gh_game_mt mt=body->state->random;
-            if(gh_game_mt_next_0030f348(&mt,&random))
-                return stop(frontier,0x31cfe0);
-            int counter=(random&7u)==0;
-            if(rank>=3){
-                if(gh_game_mt_next_0030f348(&mt,&random))
-                    return stop(frontier,0x31cfe0);
-                if(random%3u==0)counter=1;
-            }
-            body->state->random=mt;
-            if(counter&&!body->state->heat[0x10]&&(int32_t)word(p+0x17ac)>0&&number(p+0x17cc)<=0){
-                const uint16_t maximum=half(p+0x548);
-                const uint32_t before=word(p+0x17ac);
-                put_half(p+0x54a,(uint16_t)(before<maximum?before:maximum));
-                p[0x1866]=0;
-                put(p+0x54c,0x40a00000u);
-                put(p+0x17c4,UINT32_MAX);
-                put_half(p+0x17c8,0);
-                p[0x2f4]=1;p[0x2f5]=0x14;p[0x2f6]=p[0x2f7]=0;
-                call->phase=5;
-                return GH_ACTOR_MOTION_OK;
-            }
+            int recovered;
+            gh_actor_motion_status result=grounded_counter_0020b630(body->state,p,rank,&recovered,frontier);
+            if(result)return result;
+            if(recovered){call->reacted=0;call->phase=5;return GH_ACTOR_MOTION_OK;}
         }
 
         /* Dead 2E uses20BB80; Give53 table431768 ->20BC88 instead
@@ -3047,8 +3065,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int continuing_knockdown=(dead_airborne||arena_stun_airborne)&&
         half(p+0x2f4)==0x0701&&(half(p+0x3ac)&0x2cu)==4&&
         !(word(p+0x16d4)&0x100040u);
-    const unsigned md2_dead=registered_md2_dead_triangle(enemy,body,player,rank);
-    const int continued_fall=triangle&&(md2_dead==1||canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
+    const unsigned md2_contact=registered_md2_ground_contact(enemy,body,player,rank);
+    const int continued_fall=triangle&&(md2_contact==MD2_AIRBORNE||canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
         half(p+0x2f4)==0x0701&&p[0x2f6]==1&&!p[0x2f7]&&
         !half(p+0x54a)&&(half(p+0x3ac)&4u);
 
@@ -3057,7 +3075,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const gh_actor_motion *dead_motion=&enemy->motion.motion;
     const gh_actor_model *dead_model=&enemy->entry.initialize.model.model;
     gh_motion_view dead_view;gh_bundle_entry dead_md;
-    const int corpse_sequence=(canonical_triangle||md2_dead==2)&&rank==1&&!half(p+0x54a)&&
+    const int corpse_sequence=(canonical_triangle||md2_contact==MD2_LANDED)&&rank==1&&!half(p+0x54a)&&
         half(p+0x2f4)==0x0102&&p[0x2f6]==1&&!p[0x2f7]&&
         (half(p+0x3ac)&0x12cu)==8&&!(word(p+0x16d0)&0x80e020u)&&
         !(word(p+0x16d4)&0x180040u)&&dead_motion->bound&&dead_motion->complete&&dead_motion->sequence_valid&&
@@ -3094,6 +3112,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const uint16_t hp = half(p + 0x54a);
         uint16_t flags = half(p + 0x3ac);
         if ((!hit_probe_selector && !em27_punch && !boss_strike && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && dependency != 0x20a) ||
+            (triangle && dependency==0x20a && half(p+0x2f4)==0x0d01 && (flags&8u) &&
+             (md2_contact!=MD2_GETUP||!isfinite(number(p+0x17cc)))) ||
             (!hp && !continuing_knockdown && !continued_fall && !corpse_sequence) || hp >= 0x8000 ||
             !isfinite(drain) || drain > 0 || !isfinite(cooldown) || cooldown > 0 ||
             !isfinite(block) || !isfinite(armor))
@@ -3349,12 +3369,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
-        if(corpse_sequence){
-            /* 20B568 SEQ8 dep200/203/20A draws&7 first. Saved0
-             * then rejects recovery, so Give12 selects0701 throughCA90.
-             * Rank1 skips the additional rank>2 roll. No fall/corpse no-op. */
-            uint32_t draw;
-            if(gh_game_mt_next_0030f348(&body->state->random,&draw))return stop(frontier,0x31cfe0);
+        const uint32_t saved_hp=word(p+0x17ac);
+        const int getup_kick=md2_contact==MD2_GETUP&&saved_hp>0&&saved_hp<0x8000u&&
+            word(p+0x17b4)==12&&half(p+0x54a)==(saved_hp>12?saved_hp-12:0);
+        if(corpse_sequence||getup_kick){
+            /* 20B748 table 4311E4 ->20B798. A declined recovery restarts
+             * 0701 through CA90, even for a lethal hit with saved HP. */
+            int recovered;
+            gh_actor_motion_status result=grounded_counter_0020b630(body->state,p,rank,&recovered,frontier);
+            if(result)return result;
+            if(recovered){call->reacted=0;call->phase=5;return GH_ACTOR_MOTION_OK;}
             p[0x2f4]=1;p[0x2f5]=7;p[0x2f6]=p[0x2f7]=0;
             call->reacted=1;call->phase=5;
             return GH_ACTOR_MOTION_OK;
