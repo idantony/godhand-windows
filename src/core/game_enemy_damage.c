@@ -3374,7 +3374,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
-        if (((r102_stamp2_punch(enemy,p,effect)&&(behavior&0x882000u)==0x800000u)||
+        /* A registered MD2 can receive this same published combo during
+         * either melee or a grab. Validate the actor and original Give
+         * independently of the placement and the player's current skill. */
+        const int md2_square=rank==1&&effect==7&&source==player&&
+            registered_md2_combo_contact(enemy,body,player)&&
+            gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
+        const int md2_braced=md2_square&&(behavior&0x882000u)==0x800000u&&
+            !(flags&0x12cu)&&!(status&0x04080040u);
+        if ((md2_braced||(r102_stamp2_punch(enemy,p,effect)&&(behavior&0x882000u)==0x800000u)||
              (arena_em0a&&(behavior&0x800000u))) &&
             !p[0x2f4] && p[0x2f5] == 0x4b && p[0x2f6] == 1 && !p[0x2f7] &&
             half(p + 0x54a) &&
@@ -3790,7 +3798,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         !word(body->bytes+0x40)&&word(body->bytes+0x60)==3;
                     if(!triangle&&!r102_em00&&!synchronous_counter&&!r103_arena_punch_target(enemy,dependency)&&
                        !r104_rear_pressure&&!opening_square_pressure&&!opening_square_melee_counter&&
-                       !registered_counter&&!boss_punch){
+                       !registered_counter&&!boss_punch&&!md2_square){
                         body->state->random=random_state;
 #ifdef GH_NATIVE_STARTUP_QA
                         fprintf(stderr,"QA_SQUARE_COUNTER_STOP {\"effect\":%u,\"power\":%u,"
@@ -3806,7 +3814,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         call->phase = 6;
                         return stop(frontier, 0x20d2a0);
                     }
-                    if(arena_em0a||boss_strike){
+                    /* 20D324 restores capped HP before 274238. Use the
+                     * same resumable 7C cue and final MT reset as 20B140. */
+                    if(arena_em0a||boss_strike||md2_square){
                         body->state->random=random_state;
                         restore_counter_hp(p);
                         call->phase=EM0A_COUNTER_START;

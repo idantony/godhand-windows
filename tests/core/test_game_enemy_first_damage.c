@@ -2754,6 +2754,7 @@ static int check_registered_em0a_recover(gh_enemy_actor *enemy,gh_game_title_pla
 }
 
 /* Publish the observed Square via the genuine registered body and collision ledger. */
+#include "md2_square_counter_fixture.inc"
 static int check_registered_em0a_square_recover(gh_enemy_actor *enemy,gh_game_title_player *player,
  const uint8_t *elf,size_t elf_size,unsigned power,unsigned program)
 {
@@ -2775,6 +2776,7 @@ static int check_registered_em0a_square_recover(gh_enemy_actor *enemy,gh_game_ti
   !gh_hitarea_frame_resume_bound_001fdfd8(init,enemy->entry.b.work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc));
  CHECK(death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==power&&death_half(body->bytes+0x44)==program);
  CHECK(!check_registered_em0a_recover(enemy,player,elf,elf_size));
+ CHECK(!check_md2_square_counter(enemy,player,power));
  CHECK(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&give,&pc));
  memcpy(body->bytes,saved_body,sizeof(saved_body));init->hitarea_native->last_hit_actors[body->index]=saved_source;
  memcpy(enemy->entry.object.view.bytes+0x54c,&cooldown,4);
