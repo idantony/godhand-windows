@@ -239,7 +239,8 @@ static gh_effect_status enemy_knockdown(gh_effect_create_call *c,
   const gh_actor_motion *motion=model?model->motion_owner:NULL;
   const int registered=motion&&motion->b.model==model&&
       ((registered_em0a_owner(model,actor)&&gh_actor_motion_registered_em0a_recoil(&motion->b))||
-       (registered_em00_owner(model,actor)&&gh_actor_motion_registered_em00_recoil(&motion->b)));
+       (registered_em00_owner(model,actor)&&gh_actor_motion_registered_em00_recoil(&motion->b))||
+       (model->root.bytes==actor->bytes&&gh_actor_motion_bound_arena_recoil(motion)));
   if((!registered&&!arena&&!em03&&!r200_shockwave_actor(actor)&&!r100_stamp10_recoil_owner(actor))||(w(actor->bytes+0x2f4)&0xffffu)!=0x0301)return GH_EFFECT_UNSUPPORTED;
  }
  /* 2A86A0 loads the same actor mirror bit for all of these effect IDs. */
@@ -3525,7 +3526,10 @@ int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
  const int west_recoil=recoil&&v->model->work&&v->model->work->room==0x100&&r100_stamp10_recoil_owner(v->actor);
  /* A retained emitter follows its original row after Move/phase advances. */
  const int registered_fall=program==0x002f0058u&&registered_knockdown_row(v);
- const int registered=registered_fall||(recoil&&(registered_em0a_owner(v->model,v->actor)||
+ const int arena_recoil=arena&&recoil&&v->actor->size>=0x17b8&&
+       (dependency==0x200||dependency==0x203)&&w(v->actor->bytes+0x17b4)==80&&
+       gh_enemy_entry_model_has_registered_resource(v->model);
+ const int registered=registered_fall||arena_recoil||(recoil&&(registered_em0a_owner(v->model,v->actor)||
                               registered_em00_owner(v->model,v->actor)));
  if(recoil&&!registered&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil)return 0;
  if(!registered&&!arena&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil&&(kind!=0x202||

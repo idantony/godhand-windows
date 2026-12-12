@@ -676,7 +676,8 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
  if(!r104_em03_voice_actor(v)&&request==0x0c&&program==0x0c&&bank>=1&&bank!=2&&bank!=3&&v->requested_bank==bank){
   const int west=r100_stamp10_heavy_recoil_voice_actor(v)!=NULL||
       (v->source_owner&&v->part_index==-1&&recoil&&recoil->b.model==model&&
-       gh_actor_motion_registered_em00_recoil(&recoil->b));
+       (gh_actor_motion_registered_em00_recoil(&recoil->b)||
+        (gh_actor_motion_registered_arena_recoil(&recoil->b)&&w(model->root.bytes+0x564)==0x200)));
   return v->source_owner&&(heavy_recoil_voice_source(v)||(!v->model&&v->combat_profile))&&
     w(p)==(0x000c0000u|(uint16_t)bank)&&w(p+4)==0x012e000bu&&w(p+8)==0x255u&&
      w(p+12)==0x00200000u&&w(p+16)==(west?0x00690069u:0x007d007du)&&w(p+20)==0x005a0040u&&
@@ -2423,7 +2424,8 @@ static int heavy_recoil_voice_source(const struct voice *v)
  const gh_actor_motion *motion=model?model->motion_owner:NULL;
  if(v->source_owner&&motion&&motion->b.model==model&&
     (gh_actor_motion_registered_em0a_recoil(&motion->b)||
-     gh_actor_motion_registered_em00_recoil(&motion->b)))boss=model->root.bytes;
+     gh_actor_motion_registered_em00_recoil(&motion->b)||
+     gh_actor_motion_registered_arena_recoil(&motion->b)))boss=model->root.bytes;
  if(v->source_owner&&model&&model->work&&model->work->room==0x200&&model->root.bytes&&
     model->root.size>=0x17b8&&model->root.original_vtable214==0x4479c8){
   const uint8_t *p=model->root.bytes;

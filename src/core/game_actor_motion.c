@@ -193,6 +193,31 @@ static int bound_resource_rows(const gh_actor_motion *motion,size_t first,size_t
  return 0;
 }
 
+/* 24F92C subtracts 205 from the dependency. Both ordinary R103
+ * fighters fall below this table, selecting the 548..568 rows of
+ * their own MD0/MD1 bundle. Require the same live EMS generation. */
+int gh_actor_motion_registered_arena_recoil(const gh_actor_motion_bindings *b)
+{
+ if(!b||!b->model||!b->work||b->work->room!=0x103||b->model->work!=b->work||
+    !b->model->root.bytes||b->model->root.size<0x17c4)return 0;
+ const uint8_t *p=b->model->root.bytes;
+ if(half(p+0x2f4)!=0x0301||p[0x2f6]>3||p[0x2f7]||half(p+0x54a)||
+    rd(p+0x17b4)!=80||p[0x17c3]>1||p[0x1650]!=24||
+    (rd(p+0x564)!=0x200&&rd(p+0x564)!=0x203)||
+    rd(p+0x6e4)||rd(p+0x6e8)||rd(p+0x6ec)||rd(p+0x70c)||rd(p+0x730)||rd(p+0x738)||
+    !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_enemy_entry *entry=b->model->enemy_entry;
+ return gh_enemy204_is_r103_entry(&entry->request,b->work->room)&&
+    b->resource==entry->resource.bytes&&b->resource_bytes==entry->resource.file_extent&&
+    b->resource_bytes>=0x570;
+}
+
+int gh_actor_motion_bound_arena_recoil(const gh_actor_motion *motion)
+{
+ return motion&&gh_actor_motion_registered_arena_recoil(&motion->b)&&
+    bound_resource_rows(motion,0x548,0x568);
+}
+
 int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *motion)
 {
  if(!motion||!registered_em00_recoil_resource(&motion->b)||
@@ -428,7 +453,7 @@ unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
      (half(p+0x2f4)==0x0401&&p[0x2f7]<=1)||
      (half(p+0x2f4)==0x0102&&!p[0x2f7]&&!half(p+0x54a)));
  return (((gh_actor_motion_registered_em0a_recoil(b)||gh_actor_motion_registered_em0a_fall(b)||
-      gh_actor_motion_registered_em0a_recover(b))&&p[0x17c3])||r101_grenade||side_em27||blowaway||east_rear||boss_mirror||r200_blowaway||r200_recoil||
+      gh_actor_motion_registered_em0a_recover(b)||gh_actor_motion_registered_arena_recoil(b))&&p[0x17c3])||r101_grenade||side_em27||blowaway||east_rear||boss_mirror||r200_blowaway||r200_recoil||
       gh_actor_motion_mirror_supported(b->model))?0x42u:0x40u;
 }
 

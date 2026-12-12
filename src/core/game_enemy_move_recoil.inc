@@ -434,9 +434,10 @@ static int registered_em00_shockwave_recoil(const gh_enemy202_move *s,const uint
     const gh_actor_motion *motion=s->runtime.motion;
     if(!p||entry->object.view.size<0x2f8||entry->object.view.bytes!=p||
        half(p+0x2f4)!=0x0301||motion->b.model!=&entry->initialize.model.model)return 0;
-    if(!p[0x2f6])return gh_actor_motion_registered_em00_recoil(&motion->b)&&
+    if(!p[0x2f6])return (gh_actor_motion_registered_em00_recoil(&motion->b)||
+        gh_actor_motion_registered_arena_recoil(&motion->b))&&
         gh_enemy_registered_roulette_shockwave_take(s->enemy);
-    return gh_actor_motion_bound_em00_recoil(motion);
+    return gh_actor_motion_bound_em00_recoil(motion)||gh_actor_motion_bound_arena_recoil(motion);
 }
 
 /* 24C2E8 selector 3 shares the EM00 direction/impact entry with Give27.
