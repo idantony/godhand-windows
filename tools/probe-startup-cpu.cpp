@@ -8,6 +8,9 @@
 #include "../src/platform/startup_qa_r102_walk.h"
 #ifdef GH_QA_WAYPOINT_PAD
 #include "../src/platform/startup_qa_waypoint_pad.h"
+#if GH_QA_WAYPOINT_PAD == 1
+#include "../src/platform/startup_qa_route_pad.h"
+#endif
 #endif
 #include "../src/platform/startup_qa_r102_punch.h"
 #include "../src/platform/startup_qa_title.h"
@@ -270,6 +273,20 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     if(waypoint.enabled&&(!raw||retry.enabled||ordinary_window||walk_r102||approach_r102||save_r102||load_r102||jump_r105))
         return fail("exclusive waypoint raw pad generation");
 #endif
+#if defined(GH_QA_WAYPOINT_PAD) && GH_QA_WAYPOINT_PAD == 1
+    QARoutePad route;
+    if(!route.configure(max_ticks))return fail("bounded route input configuration");
+    if(route.enabled&&(waypoint.enabled||!raw||retry.enabled||ordinary_window||walk_r102||approach_r102||
+       save_r102||load_r102||jump_r105||controlled_r003||tape.enabled||window_cadence))
+        return fail("exclusive route raw pad generation");
+    if(route.enabled&&GetFileType(reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(stdin))))!=FILE_TYPE_PIPE)
+        return fail("route input requires stdin pipe");
+    struct RouteCleanup {
+        QARoutePad &route;gh_startup_snapshot &snapshot;
+        ~RouteCleanup(){route.report_stop(snapshot,stderr);}
+    } route_cleanup{route,snapshot};
+    int route_result=-1;
+#endif
     bool finite_wait_done=false;
     // QA wall-clock attribution only. The residual includes input, observers,
     // trace IO, pacing/waits, scheduling and clock reads per tick;
@@ -278,7 +295,17 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     uint64_t movie_sleeps=0;
     uint64_t timed_ticks=0;
     const auto replay_started=std::chrono::steady_clock::now();
-    while(snapshot.ticks<max_ticks&&snapshot.phase==GH_HOST_RUNNING&&!combat.complete()&&!pad_complete&&!walk.complete&&!card_complete&&(!retry.first_reloaded_scene||(!retry_post_pad.empty()&&!retry_post_complete))){
+    while((snapshot.ticks<max_ticks
+#if defined(GH_QA_WAYPOINT_PAD) && GH_QA_WAYPOINT_PAD == 1
+           ||(route.enabled&&snapshot.ticks==max_ticks)
+#endif
+          )&&snapshot.phase==GH_HOST_RUNNING&&!combat.complete()&&!pad_complete&&!walk.complete&&!card_complete&&(!retry.first_reloaded_scene||(!retry_post_pad.empty()&&!retry_post_complete))){
+#if defined(GH_QA_WAYPOINT_PAD) && GH_QA_WAYPOINT_PAD == 1
+        gh_native_gamepad_sample route_pad={};
+        const auto route_step=route.enabled?route.next(snapshot,stdin,stderr,route_pad):QARoutePad::Prefix;
+        if(route_step==QARoutePad::Complete){extra_probe_complete=true;break;}
+        if(route_step==QARoutePad::Stop){route_result=route.stop_code;break;}
+#endif
         if(audio_checkpoint.tick&&!finite_wait_done&&snapshot.ticks==audio_checkpoint.tick){
             gh_qa_finite_audio_wait observation={};
             if(gh_startup_host_qa_wait_title_finite_audio(host,audio_checkpoint,&observation)!=GH_VOICE_OK)
@@ -314,6 +341,9 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
                 break;
             }
         }
+#endif
+#if defined(GH_QA_WAYPOINT_PAD) && GH_QA_WAYPOINT_PAD == 1
+        if(route_step==QARoutePad::Sample)pad=route_pad;
 #endif
         if(raw)qa_trace_raw_pad(snapshot.ticks,pad);
         bool retry_post_sampling=false;
@@ -480,6 +510,9 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
             ++movie_sleeps;
         }
     }
+#if defined(GH_QA_WAYPOINT_PAD) && GH_QA_WAYPOINT_PAD == 1
+    route.report_stop(snapshot,stderr);
+#endif
     const auto replay_finished=std::chrono::steady_clock::now();
     if(port_tape)std::fprintf(stderr,"QA_WINDOW_PORT_TAPE {\"ticks\":%llu,\"changes\":%llu}\n",
                               (unsigned long long)port_ticks,(unsigned long long)port_changes);
@@ -580,6 +613,9 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         (unsigned long long)r102_first_tick,(unsigned long long)r102_frames,r102_world,r102_actors,sink.movie,
         (unsigned long long)post_victory_frames,combat.complete()||pad_complete||walk.complete||card_complete||retry_complete||extra_probe_complete?"true":"false");
     if(!peripheral.finish())return fail("unconsumed extra peripheral input samples");
+#if defined(GH_QA_WAYPOINT_PAD) && GH_QA_WAYPOINT_PAD == 1
+    if(route_result>=0)return route_result;
+#endif
     if(combat.complete()||pad_complete||walk.complete||card_complete||retry_complete||extra_probe_complete)return 0;
     return snapshot.phase==GH_HOST_FRONTIER?4:snapshot.phase==GH_HOST_RUNNING?3:1;
 }
