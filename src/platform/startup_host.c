@@ -130,6 +130,8 @@ struct gh_startup_host {
     uint8_t qa_r105_exit_fixture;
     uint8_t qa_r100_roulette_observed;
     uint64_t qa_r100_roulette_signature;
+    uint16_t qa_roulette_room;
+    uint64_t qa_roulette_ui_epoch;
     uint8_t qa_r100_resources_observed;
     uint32_t qa_r100_resources_heat[6],qa_r100_resources_player_flags;
     uint32_t qa_r100_resources_state,qa_r100_resources_cooldown,qa_r100_resources_sequence;
@@ -2241,10 +2243,15 @@ static int update_state4(void *context,gh_game_loop *loop)
     h->event_link_relative=0;
     gh_scene_step_status e=gh_game_scene_step_002a6690(s.step,&b);
 #ifdef GH_NATIVE_STARTUP_QA
-    if(h->work.room==0x100&&h->game_loop.game_state[0]==4){
+    const int qa_wheel_saved_errno=errno;fenv_t qa_wheel_env;
+    const int qa_wheel_have_env=fegetenv(&qa_wheel_env)==0;
+    const char *qa_r103_wheel_setting=getenv("GODHAND_QA_R103_ROULETTE_TRACE");
+    const int qa_r103_wheel=h->work.room==0x103&&qa_r103_wheel_setting&&
+        !strcmp(qa_r103_wheel_setting,"1");
+    if((h->work.room==0x100||qa_r103_wheel)&&h->game_loop.game_state[0]==4){
         /* Read canonical resources after scene_step, including a suspended step.
          * Only QA cache fields change; no readiness helper or game call here. */
-        if(s.title_player&&s.title_player->view.bytes&&s.title_player->view.size>=0x15f8){
+        if(h->work.room==0x100&&s.title_player&&s.title_player->view.bytes&&s.title_player->view.size>=0x15f8){
             uint32_t heat[6],player_flags,player_state,player_cooldown,pressed;
             uint16_t player_sequence;
             memcpy(heat,h->game_init.heat,sizeof(heat));
@@ -2284,6 +2291,11 @@ static int update_state4(void *context,gh_game_loop *loop)
                 h->qa_r100_resources_observed=1;
             }
         }
+        const uint64_t qa_wheel_epoch=gh_game_services_ui_resource_epoch(h->services);
+        if(h->qa_roulette_room!=(uint16_t)h->work.room||h->qa_roulette_ui_epoch!=qa_wheel_epoch){
+            h->qa_r100_roulette_observed=0;
+            h->qa_roulette_room=(uint16_t)h->work.room;h->qa_roulette_ui_epoch=qa_wheel_epoch;
+        }
         size_t size=0;
         const uint8_t *fields=gh_game_cockpit_fields(s.cockpit,&size);
         if(fields&&size>=0xea0+0x424){
@@ -2306,8 +2318,9 @@ static int update_state4(void *context,gh_game_loop *loop)
                 if(!h->qa_r100_roulette_observed||signature!=h->qa_r100_roulette_signature){
                     const int highlight=count?(int)((cursor+1u)%count):-1;
                     const int confirmed=gh_game_cockpit_roulette_result_001451e0(s.cockpit);
-                    fprintf(stderr,"QA_R100_ROULETTE {\"tick\":%llu,\"mode\":%u,\"phase\":%u,"
+                    fprintf(stderr,"%s {\"tick\":%llu,\"mode\":%u,\"phase\":%u,"
                         "\"count\":%u,\"cursor\":%u,\"highlight\":%d,\"pressed\":%u,\"confirmed\":%d,\"choices\":[",
+                        qa_r103_wheel?"QA_R103_ROULETTE":"QA_R100_ROULETTE",
                         (unsigned long long)h->ticks,(unsigned)mode,(unsigned)phase,
                         (unsigned)count,(unsigned)cursor,highlight,pressed,confirmed);
                     for(unsigned i=0;i<count;++i){
@@ -2317,13 +2330,17 @@ static int update_state4(void *context,gh_game_loop *loop)
                     }
                     fprintf(stderr,"],\"disabled\":[");
                     for(unsigned i=0;i<count;++i)fprintf(stderr,"%s%u",i?",":"",wheel[0x3fa+i]&1u);
-                    fprintf(stderr,"]}\n");
+                    if(qa_r103_wheel)fprintf(stderr,"],\"command\":%d,\"ui_resource_epoch\":%llu}\n",
+                        confirmed,(unsigned long long)qa_wheel_epoch);
+                    else fprintf(stderr,"]}\n");
                     h->qa_r100_roulette_observed=1;
                     h->qa_r100_roulette_signature=signature;
                 }
             }
         }
     }else h->qa_r100_resources_observed=0;
+    if(qa_wheel_have_env)(void)fesetenv(&qa_wheel_env);
+    errno=qa_wheel_saved_errno;
 #endif
     if(e){
         const char *module=gh_game_services_frontier_module(h->services);
