@@ -40,15 +40,17 @@ static gh_player_target_status height_vector(const gh_title_player_view *target,
 /* 123D04 calls the attack target's position method, then 1F7EB0
  * measures only XZ when testing the airborne Triangle transition. */
 gh_player_target_status gh_player_attack_height_00123d04(
-    const gh_title_player_view *player,const gh_title_player_view *target,
+    const gh_player_target_bindings *bindings,const gh_player_target *target,
     int *variant,uint32_t *f)
 {
-    if(!player||!player->bytes||player->size<=0x61f||!player->alias_f0||!variant||!f)
+    const gh_title_player_view *player=bindings?bindings->player:NULL;
+    if(!player||!player->bytes||player->size<=0x61f||!player->alias_f0||!target||!target->view.bytes||
+       target->view.size<0x218||target->view.original_vtable214!=word(target->view.bytes+0x214)||!variant||!f)
         return GH_PLAYER_TARGET_ARGUMENT;
     *f=0;
     *variant=-1;
     float xyz[3];
-    const gh_player_target_status status=gh_enemy_target_position_00275978(target,xyz);
+    const gh_player_target_status status=gh_player_throw_target_position(bindings,target,xyz,f);
     if(status)return stop(f,0x123d04,status);
     const uint8_t *p=player->bytes,*origin=player->alias_f0;
     if(!p[0x61f])return GH_PLAYER_TARGET_OK;

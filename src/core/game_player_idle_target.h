@@ -15,7 +15,7 @@ typedef struct {
 } gh_player_idle_target_result;
 
 gh_player_target_status gh_player_attack_height_00123d04(
-    const gh_title_player_view *player,const gh_title_player_view *target,
+    const gh_player_target_bindings *bindings,const gh_player_target *target,
     int *variant,uint32_t *frontier);
 
 gh_player_target_status gh_player_scan_close_action_00123ba8(

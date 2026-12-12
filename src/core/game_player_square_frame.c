@@ -123,7 +123,7 @@ static gh_player_frame_status attack_input(gh_player_square_frame *s,
    if(b->target_640->handle&&f->work->room==0x100){
     int variant;
     const gh_player_target_status status=gh_player_attack_height_00123d04(
-        &f->player->view,&b->target_640->view,&variant,&pc);
+        b->target_bindings,b->target_640,&variant,&pc);
     if(status)return target_error(s,pc,status);
     if(variant>=0){
      p[0x2f4]=p[0x2f6]=0;

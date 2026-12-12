@@ -329,7 +329,7 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
    if(e)return target_status(s,e,pc?pc:0x124540);
    if(selected.handle){
     int variant;
-    e=gh_player_attack_height_00123d04(&b->player->view,&selected.view,&variant,&pc);
+    e=gh_player_attack_height_00123d04(&s->b.targets,&selected,&variant,&pc);
     if(e)return target_status(s,e,pc);
     if(variant>=0)return transition(s,out,0x10,(unsigned)variant);
    }
