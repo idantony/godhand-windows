@@ -185,11 +185,24 @@ def session_module():
     return session
 
 
+def validate_route_reference(config, meta):
+    if 'route' in config and meta.get('window_cadence_from_tick_requested'):
+        raise ValueError('segmented route input cannot inherit a window cadence schedule')
+
+
 def skip_missed_route(result):
     # Never discard a non-running phase or a frontier. Misses are unverified.
     last = result['terminal']
+    session = result.get('route_session')
+    if session is not None:
+        # A room change or event interrupt can itself be the desired outcome.
+        if not session['controller_finished'] and result['first_player_zero'] is None:
+            return False
+        missed = any(walk['at_target'] is False for walk in session['walks'])
+    else:
+        missed = not result['controller_complete']
     return (last['phase'] == 0 and last['frontier'] == '00000000' and
-            (not result['controller_complete'] or result['first_player_zero'] is not None))
+            (missed or result['first_player_zero'] is not None))
 
 
 def first_player_zero(states, start, room):
@@ -246,6 +259,7 @@ def main():
     if args.reuse_generation:
         independent_destination(target, args.reuse_generation)
     meta = json.loads((ref/'launch.json').read_bytes())
+    validate_route_reference(config, meta)
     receipt_file = args.receipt.resolve()
     receipt = json.loads(receipt_file.read_bytes())
     exe = Path(receipt['archived_executable'])
@@ -329,7 +343,7 @@ def main():
     milestones = list(map(json.loads,tagged(stderr,'QA_WAYPOINT_REACHED')))
     if route:
         completed = list(map(json.loads,tagged(stderr,'QA_ROUTE_COMPLETE')))
-        session_module().check_trace(target, config, states, applied, completed, run.returncode)
+        route_summary = session_module().check_trace(target, config, states, applied, completed, run.returncode)
     else:
         completed = list(map(json.loads,tagged(stderr,'QA_WAYPOINT_COMPLETE')))
         if run.returncode==0 or completed:
@@ -339,6 +353,8 @@ def main():
         first_player_zero=first_player_zero(states, args.start, config['room']),
         waypoint_events=milestones, controller_complete=bool(completed), wait_count=len(waits), sound_exit=wait_proof, generation_reused=reused,
         exit=run.returncode, card_after=cards(target/'profile'))
+    if route:
+        result['route_session'] = route_summary
     save(target/'result.json', result)
     print(len(states),states[-1]['frontier'],states[-1]['player'][0],[(r['tick'],r['index']) for r in milestones])
 

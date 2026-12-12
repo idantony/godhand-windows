@@ -5,6 +5,67 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+## R102 double gate and R100 street / R102 双扇门与 R100 街道
+
+A prepared-save route carried Gene through the R102 gate with 1 HP.
+The original camera event starts when the player enters area 15 with
+the required room and actor flags. The panel task and the camera have
+different end times. The player crosses the old collision plane later.
+
+| Event / 事件 | Native update / 步数 |
+| --- | ---: |
+| Fourth, fifth and sixth defeats / 第四、第五、第六次击破登记 | 14,208 / 15,045 / 16,032 |
+| Area 15 entered, gate bit set, five actors added / 进入 15 号区域，开门标志置位，新增五个角色 | 16,721 |
+| One collision triangle disabled / 关闭一片门碰撞面 | 16,722 |
+| Camera event ends / 过场镜头结束 | 16,765 |
+| Panel task finishes after 50 moves / 两扇门移动 50 次，任务结束 | 16,772 |
+| Player crosses the former gate plane / 玩家跨过原门碰撞面 | 16,975 |
+
+On `0152ab9f`, the full build selected 444 native tests across 1,316
+steps. They passed. Twenty optional hardware or codec checks were
+excluded. Two Direct3D runs matched the CPU input and state pairs through
+16,522 and 16,781 respectively. Each skipped drawing from tick 800 through 5,823. The other omission ran from 5,931 through 14,059 for the
+combat run and through 16,629 for the gate run. They presented 3,069
+and 758 scene frames. Neither run claims an uninterrupted framebuffer
+history before the final drawing interval.
+
+On `86fe4334`, a single forward-only session combined six controller
+segments with three walks. A fresh run without navigation matched all
+16,781 inputs and states. On `7993b4fa`, a stock CPU replay went on to
+cross the gate. The last completed update was 17,004. Update 17,005
+stopped at `0021151C` while a returning enemy selected its idle motion.
+That terminal observation is included in the 17,005 matched pairs.
+A separate Direct3D replay of the 17,004 completed ticks matched all
+inputs and states and presented 3,551 frames with zero renderer errors.
+It used the same two draw omissions as the combat run.
+
+On `41954766`, the idle and turn selection used the retained home object.
+A fresh CPU replay matched 17,422 pairs with 1 HP left. A continuation
+pressed Circle at 17,423 and stopped at the audio service `002CE588`
+at 17,454 in R102. Only the prefix through 17,422 was compared on
+that continuation.
+
+在 R102 预备存档路线中，Gene 剩余 1 点生命。开门镜头结束后，门扇又继续移动了一段时间。
+上表分别记录了触发、碰撞变化、门扇移除及实际通行。两次 Direct3D 回放分别用于检查战斗
+和开门过场，前段各跳过两段绘制。分段选路工具只生成手柄输入，关闭导航后从头重放了全部
+16,781 步。后续版本已验证穿过大门，正常更新至第 17,004 步。第 17,005 步的停止状态
+也匹配，但这一步没有完成。独立的 Direct3D 回放核对了已完成的 17,004 步，沿用战斗回放的
+两段跳绘范围，共呈现 3,551 帧，渲染错误为零。
+
+修复追兵的待机和转向动作后，CPU 回放已匹配 17,422 步，Gene 剩余 1 点生命。
+续跑在第 17,423 步按下圆圈键，第 17,454 步停在音频调用 `002CE588`，尚未离开 R102。
+此次续跑的比对范围截至第 17,422 步。
+
+On the separate R100 New Game run, `9c233e4f` presented 10,850 scene
+frames and 90 movie frames over 11,000 ticks. The device and CPU agreed
+on all 9,135 player updates. The eighth defeat registered at 9,448.
+Four enemies remained active at the last gate observation and both
+gates were closed.
+
+在独立的 R100 新游戏路线中，Direct3D 运行 11,000 步，呈现 10,850 帧场景及 90 帧过场影像，
+9,135 次主角更新与 CPU 记录一致。第 9,448 步登记第 8 次击破。最后一次检查门状态时仍有
+4 名活跃敌人，两扇门均未打开。
+
 ## R102 second defeat and Direct3D replay / 第二次击破与图形复核
 
 On the prepared R102 save, CPU QA matched the retained input through tick

@@ -2,6 +2,39 @@
 
 ## Current R100 and R102 evidence
 
+R is the private verification directory `.work/verification/r102-gate-dec12`.
+R/identities115-full.json binds source115 (`0152ab9f`), 444 tests, main,
+stock CPU, device QA and four matching launches. R/plaza-device115 shows
+defeats four through six at ticks 14208, 15045 and 16032. R/gate-device115
+shows the split in scenes 16575, 16599 and 16611 and gameplay camera
+restored at 16631. The two draw plans differ. R/identities108-full.json
+and R/street-device108/paired-replay.json bind the separate eight-count
+R100 run (`9c233e4f`). Its 9135 player updates matched through tick 11000.
+
+R/session121-stock-replay reproduces all 16781 inputs and states from a
+six-segment dodge and three walks. Check R/session121.json and
+`docs/qa-waypoint-pad.md` before repeating a long prefix. Trace the
+R102 gate with `GODHAND_QA_R102_GATE_TRACE=1`. Entering AT0F at 16721
+starts the event. The split ends at 16772. R/south122-stock-replay on
+`7993b4fa` crosses the collision plane at 16975, with the last completed
+update at 17004 and the first stopped one at 17005 (21151C, EM27 idle).
+When changing the animation binding, compare the live native object
+reference with the original pointer use. Original 26ADAC assigns the
+object to the 6EC slot. In the native port the timer holds that reference
+while the raw pointer bytes stay zero. Confirm both owners before
+choosing the motion override. Keep the room jump separate from opening
+this gate.
+
+R/identities122-crossing.json binds the CPU and Direct3D crossing
+runs. R/crossing-device122 scene 16825 is tick 16975 and scene 16854
+is tick 17004. R/identities123.json binds `41954766` with the retained
+home reference fix. R/pass123-stock-replay matched all 17422 pairs
+with 1 HP and R/jmp123 applies Circle on 17423. It stops at 17454 with
+002CE588 in R102. Inspect sound program 31 and the original jump offer
+separately. Never promote a changed suffix from a prefix comparison.
+
+## Earlier R100 and R102 checks
+
 Use the private verification directory `.work/verification/r102-gate-dec12`
 as R. R/identities61-full.json binds source61 (`3e2714e1`), main, CPU QA,
 441 native tests and three launches. R/sidetri61 and R/square61 both reach

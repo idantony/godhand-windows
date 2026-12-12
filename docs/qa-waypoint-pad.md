@@ -117,4 +117,23 @@ input sequence alone says nothing about passage through the gate.
 Optional `--skip-missed` avoids the automatic second pass for a missed
 route or lost player in a running phase with zero frontier. Its result
 is marked `unverified-route-miss`. It cannot certify progress. Native
-stops still go through the stock runner.
+stops still go through the stock runner. Check each walk in the
+recorded session for `at_target`. Reaching the frame limit can finish
+the controller without reaching the requested point. An interrupted
+controller with a surviving player still gets a stock replay. Segmented
+routes reject a reference with a window cadence schedule.
+
+## Verifying the R102 gate
+
+Set `GODHAND_QA_R102_GATE_TRACE=1` before the stock CPU replay. Check
+the fresh output directory after the normal prefix verification.
+
+```powershell
+python -B tools/verify-r102-gate.py STOCK_CASE --check-crossing --output NEW_REPORT.json
+```
+
+The gate event, camera, panel movement and collision changes have their
+own timings. Omit `--check-crossing` for a tape that stops after the
+panels finish. Require it for a traversal claim. A changed-input suffix
+needs a new matched replay through the crossing before it can serve as
+evidence. Crossing this gate keeps the player in R102.

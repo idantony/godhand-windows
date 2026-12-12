@@ -2,6 +2,126 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-12",
+    "native_receipt_created_utc": "2026-12-12T04:20:27.615790+00:00",
+    "full_verification_source": "0152ab9fe041303ccccb8f4f9c6086f0998d8419",
+    "native_tests_passed": 444,
+    "native_steps_passed": 1316,
+    "optional_checks_unrequested": 20,
+    "frozen_files_unchanged": 1820,
+    "native_compiled_inputs_unchanged": 1471,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "source_and_launch_identity_verified": true,
+    "comparison_scope": "Retained native input and state recordings. PS2 hardware comparison remains open.",
+    "r102_prepared_save": {
+      "defeat_ticks_4_to_6": [
+        14208,
+        15045,
+        16032
+      ],
+      "device_runs": [
+        {
+          "matched_pairs": 16522,
+          "scene_frames_presented": 3069,
+          "draw_skip_half_open": [
+            [
+              800,
+              5824
+            ],
+            [
+              5931,
+              14060
+            ]
+          ],
+          "renderer_errors": 0
+        },
+        {
+          "matched_pairs": 16781,
+          "scene_frames_presented": 758,
+          "draw_skip_half_open": [
+            [
+              800,
+              5824
+            ],
+            [
+              5931,
+              16630
+            ]
+          ],
+          "renderer_errors": 0
+        }
+      ]
+    },
+    "separate_cpu_gate_trace": {
+      "source": "86fe4334de3b89f77ff78c98702b767c3c888e97",
+      "matched_pairs": 16781,
+      "gate_trigger": 16721,
+      "collision_disabled": 16722,
+      "stamp_order": [
+        25,
+        26,
+        10,
+        19,
+        63
+      ],
+      "gate_camera_end": 16765,
+      "panel_updates": 50,
+      "split_end": 16772
+    },
+    "separate_cpu_crossing": {
+      "source": "7993b4fa4103bb44af7dfea4d682b8932c70229a",
+      "matched_pairs_including_stop": 17005,
+      "gate_plane_crossed": 16975,
+      "player_hp": 1,
+      "last_complete_tick": 17004,
+      "frontier": "0021151C"
+    },
+    "separate_device_crossing": {
+      "source": "7993b4fa4103bb44af7dfea4d682b8932c70229a",
+      "matched_pairs": 17004,
+      "scene_frames_presented": 3551,
+      "draw_skip_half_open": [
+        [
+          800,
+          5824
+        ],
+        [
+          5931,
+          14060
+        ]
+      ],
+      "renderer_errors": 0
+    },
+    "separate_cpu_exit_approach": {
+      "source": "41954766972170d39e9e182152a04c8dc6384c35",
+      "matched_pairs": 17422,
+      "player_hp": 1,
+      "continuation": {
+        "circle_tick": 17423,
+        "stop_tick": 17454,
+        "room": "R102",
+        "frontier": "002CE588",
+        "matched_through": 17422
+      }
+    },
+    "separate_r100_new_game": {
+      "source": "9c233e4f5514fb8d12e2e308d48504c01d87c115",
+      "ticks": 11000,
+      "matched_player_updates": 9135,
+      "scene_frames_presented": 10850,
+      "movie_frames_presented": 90,
+      "eighth_defeat_tick": 9448,
+      "gates_open": 0
+    },
+    "remaining_boundaries": [
+      "Continuous progression into the next room on this route",
+      "Physical gamepad and HUD comparison",
+      "End-to-end story and save cycle"
+    ]
+  },
+  "milestone_096e6739": {
+    "date": "2026-12-12",
     "date_basis": "Codex client date with separate UTC build record",
     "native_receipt_created_utc": "2026-12-11T23:39:59.138190+00:00",
     "full_verification_source": "096e6739b6404f69ed00e418c5ef04523603cce3",

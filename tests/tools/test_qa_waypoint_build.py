@@ -84,6 +84,27 @@ class RecorderIdentityTests(unittest.TestCase):
 
 
 class WaypointRunnerTests(unittest.TestCase):
+    def test_segmented_routes_reject_window_cadence_before_launch(self):
+        meta = dict(window_cadence_from_tick_requested=1)
+        with self.assertRaisesRegex(ValueError, 'window cadence'):
+            recorder.validate_route_reference(dict(route=[]), meta)
+        recorder.validate_route_reference(dict(points=[[0, 1]]), meta)
+        recorder.validate_route_reference(dict(route=[]), {})
+
+    def test_segmented_miss_and_successful_room_interrupt_are_distinct(self):
+        session = dict(controller_finished=True, walks=[dict(at_target=False)])
+        result = dict(controller_complete=True, first_player_zero=None, route_session=session,
+                      terminal=dict(phase=0, frontier='00000000'))
+        self.assertTrue(recorder.skip_missed_route(result))
+        session['walks'][0]['at_target'] = True
+        self.assertFalse(recorder.skip_missed_route(result))
+        session.update(controller_finished=False, walks=[dict(at_target=False)])
+        self.assertFalse(recorder.skip_missed_route(result))
+        result['first_player_zero'] = 3
+        self.assertTrue(recorder.skip_missed_route(result))
+        result['terminal'].update(phase=1, frontier='0021151C')
+        self.assertFalse(recorder.skip_missed_route(result))
+
     def test_no_frontier_or_non_running_phase_may_be_skipped(self):
         result = dict(controller_complete=False, first_player_zero=None,
                       terminal=dict(phase=0, frontier='00000000'))

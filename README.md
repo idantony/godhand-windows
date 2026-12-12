@@ -9,23 +9,32 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**R100 New Game now reaches eight recorded defeats.** On `74a0de4e`, the
-room counter reached eight at tick 9,448. The last gate sample at 10,984
-still showed four active enemies and both gates closed. Gene had 2 HP at
-the last player update of the 11,000-tick CPU replay. The counter includes
-scripted events and does not attribute each defeat to the player.
+**R102 from a prepared save.** Gene crossed the double gate with 1 HP on
+the native CPU build `7993b4fa`. The sixth defeat registered at tick
+16,032. Entering area 15 triggered the gate and five new actors at
+16,721. The two panels moved apart over 50 updates. Gene crossed the
+former collision plane at 16,975. A Direct3D replay matched all 17,004
+inputs and states, presenting 3,551 scene frames with two earlier drawing
+intervals skipped. It reported zero renderer errors.
 
-A separate seven-defeat route on that build ran for 9,300 ticks in hidden,
-muted Direct3D. It presented 9,150 scene frames and matched all 7,435 CPU
-player updates, including their timing. The renderer reported no errors.
+On `41954766`, the returning enemy resumed its original idle and turn
+motions. A CPU replay matched through tick 17,422 near the next exit.
+A follow-up Circle input at 17,423 led to a sound stop at 17,454.
+The player was still in R102.
 
-**R102 from a prepared save.** On `9c99220a`, the fourth defeat registered
-at tick 13,278. Gene had 21 HP at tick 14,011 and the exit remained closed.
-All 443 native tests passed on that revision. An earlier Direct3D run
-on `f18d9424` covered the third defeat and the God Hand release. It matched
-13,200 pairs of inputs and states and presented 1,507 scene frames with
-two earlier drawing intervals skipped. This run also checks the HUD as
-the gauge approaches zero width.
+On `0152ab9f`, a hidden, muted Direct3D replay matched 16,522 inputs and
+states, presenting 3,069 scene frames including defeats four through six.
+A second replay on the same build covered the gate camera and the return
+to player control. It matched all 16,781 pairs and presented 758 scene
+frames. Each replay skipped two early drawing intervals. Both reported
+zero renderer errors. All 444 selected native tests passed on this build.
+Twenty optional checks were outside the run.
+
+**R100 New Game.** On `9c233e4f`, the room counter reached eight at tick
+9,448. This count includes scripted events. The 11,000-tick Direct3D run
+presented 10,850 scene frames and 90 movie frames. All 9,135 player
+updates matched the CPU run with identical timing. The last gate sample
+still showed four enemies and both gates closed. Gene had 2 HP.
 
 **Four R100 New Game routes defeat the first enemy.** On `ef6ea67b` the
 enemy reached zero HP and left the active list in each CPU replay.
@@ -49,8 +58,7 @@ build and test steps. These checks cover the opening encounter.
 inside. On `f170ba57`, Direct3D replay matched the CPU run for all 12,210
 input and state pairs. It presented 1,743 scene frames, skipping two earlier
 drawing intervals. Two other routes each recorded two defeats by tick 12,991.
-The separate progression gate still requires at least six defeats and other
-room and player conditions.
+Those earlier routes ended before the double gate opened.
 
 The ordinary Windows run below was measured separately on `12edf864`.
 It launched without arguments on an empty test profile, reached
@@ -123,20 +131,24 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**R100 新游戏的房间击破计数已到 8。** 在 `74a0de4e` 的 CPU 回放中，第 9,448 步
-登记了第 8 次击破。最后一次记录门状态是在第 10,984 步，当时还有 4 名活跃敌人，
-两扇门都未打开。整条路线跑了 11,000 步，Gene 最后一次更新时剩 2 点生命。
-房间计数包含脚本事件，无法据此认定每次击破都由玩家完成。
+**R102 预备存档实测。** 在 `7993b4fa` 的原生 CPU 版本上，Gene 以 1 点生命穿过双扇门。
+第 16,032 步登记第 6 次击破，第 16,721 步进入 15 号区域，触发开门并生成 5 个新角色。
+两扇门经过 50 次更新分开。第 16,975 步，Gene 跨过原有的门碰撞面。
+Direct3D 回放的 17,004 组输入与状态全部吻合，前段跳过两段绘制，实际呈现 3,551 帧场景，渲染错误为零。
 
-同一版本的另一条路线登记了 7 次击破。Direct3D 隐藏静音回放运行 9,300 步，
-实际呈现 9,150 帧场景，7,435 次主角更新的状态和时序均与 CPU 记录一致，
-渲染器未报告错误。
+`41954766` 恢复了追兵返回驻地后的待机和转向动作。CPU 回放验证至第 17,422 步，
+Gene 已接近下一处出口。后续尝试在第 17,423 步按下圆圈键，第 17,454 步停在音频调用，
+此时仍在 R102。
 
-**R102 从预备存档出发，已登记 4 次击破。** 在 `9c99220a` 上，第 13,278 步登记了
-第 4 次击破，第 14,011 步 Gene 剩 21 点生命，出口仍未开启。该版本的 443 项
-原生测试全部通过。早一版 `f18d9424` 的 Direct3D 回放覆盖了第 3 次击破和神之手
-释放过程。13,200 组输入和状态全部匹配，跳过前段两段绘制后实际呈现 1,507 帧场景，
-也验证了能量条宽度趋近于零时的界面绘制。
+在 `0152ab9f` 的隐藏静音 Direct3D 回放中，16,522 组输入和状态全部匹配，
+实际呈现 3,069 帧场景，覆盖第 4 到第 6 次击破。同一版本的另一次回放覆盖了开门过场和镜头切回主角的过程，
+16,781 组输入和状态全部匹配，实际呈现 758 帧场景。两次回放均跳过前段两段绘制，
+渲染器均未报错。该版本通过了本轮选中的 444 项原生测试，另有 20 项可选检查未运行。
+
+**R100 新游戏实测。** 在 `9c233e4f` 上，第 9,448 步登记第 8 次击破，房间计数包含脚本事件。
+Direct3D 运行 11,000 步，呈现 10,850 帧场景和 90 帧过场影像。
+9,135 次主角更新的状态和时序均与 CPU 记录一致。最后一次检查门状态时，
+还有 4 名活跃敌人，两扇门都未打开。Gene 剩 2 点生命。
 
 **R100 新游戏已有四种开场打法击败首名敌人。** 在 `ef6ea67b` 的四条 CPU 回放中，
 首名敌人都已生命归零并离场。
@@ -156,8 +168,7 @@ substantial verified milestones.
 
 **R102 预备存档实测。** Gene 踢碎木门后可以看到屋内敌人。`f170ba57` 的 Direct3D
 回放与 CPU 运行的 12,210 组输入和状态全部一致。前段跳过两段绘制，实际呈现 1,743 帧场景。
-另两条路线跑到第 12,991 步时各记录两次击破。用于推进关卡的出口门仍需至少六次击破，
-并满足其他房间和玩家状态条件。
+另两条路线跑到第 12,991 步时各记录两次击破。这些较早的路线还没走到双扇门开启。
 
 普通 Windows 程序的实测来自较早的 `12edf864`。当时使用空白测试存档零参数启动，
 进入 R100 后通过窗口接收了键盘移动和方块键，共呈现 1,700 帧场景，在第 1,868 步正常关闭。
