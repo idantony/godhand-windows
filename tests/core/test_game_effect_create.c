@@ -1942,6 +1942,7 @@ static void test_r100_stamp10_recoil(gh_disc *disc,gh_heap *heap,const void *cor
  puts("PASS stamp10 recoil CORE58:04/08 actual EST rows, model consumers and seven identity rejections");
 }
 
+#include "om363_ground_est_fixture.inc"
 static void test_om324_break(const void *core,size_t core_size,const gh_bundle *room,
  const void *elf,size_t elf_size)
 {
@@ -2093,6 +2094,7 @@ int main(int argc,char**argv){C(argc==3);test_r102_charge_sequence_owner();conte
  gh_effect_create_request unknown={.bank=0,.index=1,.actor=&player.view,.mode=-1,.selector=-1};gh_effect_create_call pending={0};C(!gh_effect_create_begin(&pending,&unknown)&&gh_game_effect_create_00306528(&pending,&eb)==GH_EFFECT_UNSUPPORTED&&pending.frontier==0x304d70&&w(emit+0x26000)==0xfffffffe);effects->resources[0].tbl1=original_table;
  /* Native host destruction detaches only metadata, never fake kills slots. */
  test_om324_break(core,core_size,&bundle,c.elf,c.elf_size);
+ test_om363_ground_est(d,&c,core,core_size,&player.view);
  test_r105_em00_trail(d,c.heap,core,core_size);
  test_r102_charge_sequence(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x200,0x105);

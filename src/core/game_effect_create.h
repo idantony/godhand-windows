@@ -134,6 +134,7 @@ typedef struct {gh_effect_view record;const gh_title_player_view *actor,*selecto
  uint8_t cleanup_only; /* Issued final-destroy metadata; no actor/part consumption. */
 } gh_effect_emitter_view;
 int gh_effect_registered_object_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
+int gh_effect_registered_object_root_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_devil_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_em03_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 /* Exact CORE58:23 authored row; owner/room remain the caller's responsibility. */
