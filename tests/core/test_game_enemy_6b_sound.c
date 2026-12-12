@@ -2238,8 +2238,12 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  player_model.root.original_vtable214=0x41d220;memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);work.room=0x100;
  C(!gh_actor_model_release(&item_model));free(omdf);
  puts("PASS actual OMDF R100/R101/R102 FA/FC and PLAYER DF: original SES/PCM, no MT, typed/phase/bounds/timer exclusions and sample tamper/retry");
- /* The R103 OMC1 heal requests CORE D3 from the player, mapping to PL00 row 11. */
- work.room=0x103;
+ /* OMC1 can be collected while releasing Heat in R102. Its D3 cue
+  * is the same player row as R103 healing and key cards. */
+ const uint32_t saved_d3_state=word(player.bytes+0x2f4);
+ for(unsigned trial=0;trial<3;trial++){
+ work.room=(int16_t[]){0x103,0x102,0x200}[trial];
+ if(trial==1)memcpy(player.bytes+0x2f4,&(uint32_t){0x00010800},4);
  check_original_ses_row(registry,pl00_ses,pl00_ses_size,3,11);
  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
  {
@@ -2263,6 +2267,8 @@ gh_game_title_player *slide_actor=&slide_entry.object;
     !memcmp(&random,&expected,sizeof(random)));
  }
  C(!gh_actor_attached_sound_abort(&source)&&!player_model.sound_borrowers);
+ memcpy(player.bytes+0x2f4,&saved_d3_state,4);
+ }
  work.room=0x100;
  /* Actual playerD01 binds original EM20 row1DA0 through 23A300(arg0F).
   * Authenticate that source SEQ, then exercise the real PL00 voice owner. */

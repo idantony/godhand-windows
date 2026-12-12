@@ -4105,9 +4105,10 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  /* Original1C1370 also requests the same global CORE DE ->PL00 row16.
   * Its complete player/descriptor/sample certificate below is room independent. */
  const int large_currency_cue=program==0x16&&candidate->requested_program==0xde;
- /* Key cards and the R103 OMC1 pickup request the same PL00 cue. */
+ /* 1C0678 uses CORE D3 for registered OMC1 healing and key cards.
+  * The PL00 bank, SES row and sample below belong to the player. */
  const int pickup_d3_cue=program==11&&candidate->requested_program==0xd3&&
-    (pickup_room==0x101||pickup_room==0x103||pickup_room==0x200);
+    pickup_model&&pickup_model->work;
  const int currency_cue=program==12&&candidate->requested_program==0xd4&&
      (pickup_room==0x100||pickup_room==0x101||pickup_room==0x102||pickup_room==0x103);
  const int full_heal_cue=program==20&&candidate->requested_program==0xdc&&
@@ -4116,7 +4117,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
      (pickup_room==0x100||pickup_room==0x103);
  const int pickup_voice=adsr2==0x5fcb&&candidate->source_owner&&bank==3&&
     (boost_or_heal_cue||large_currency_cue||currency_cue||full_heal_cue||partial_heal_cue||pickup_d3_cue)&&candidate->requested_bank==0&&candidate->part_index==-1&&
-    pickup_model->root.bytes&&
+    pickup_model&&pickup_model->root.bytes&&
     pickup_model->root.size>=0x300&&pickup_model->root.original_vtable214==0x41d220&&
     h(pickup_model->root.bytes+0x2fe)==0x100&&w(p)==(((uint32_t)program<<16)|3u)&&
     h(p+4)==(boost_or_heal_cue?21u:large_currency_cue?20u:full_heal_cue?18u:(unsigned)program)&&
