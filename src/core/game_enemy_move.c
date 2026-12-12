@@ -14884,6 +14884,34 @@ static gh_actor_motion_status triangle_zero_wait(gh_enemy202_move *s,uint8_t *p)
     return GH_ACTOR_MOTION_OK;
 }
 
+/* Ordinary4B/SEQ100 and a positive-stun ADC both let player Give7 select
+ * 0101. That selector shares24DA80/43E0D8 with Triangle. Authenticate the
+ * committed Take and distinct issued receipts, not the player's next AI. */
+static int registered_md2_square_front(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
+    !registered_md2_stun_context_owner(s)||invalid_registered_motion_witness(s)||
+    s->runtime.motion->b.borrowed_resource_snapshot_known||
+    !positive_hp(p)||half(p+0x2f4)!=0x0101||p[0x2f6]||p[0x2f7]||p[0x17c3])return 0;
+ const int amplified=(half(p+0x3ac)&0x100u)&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0xc5c);
+ const int stunned=!(half(p+0x3ac)&0x100u)&&isfinite(number(word(p+0x17cc)))&&
+    number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
+    completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0xadc);
+ if(!amplified&&!stunned)return 0;
+ const gh_hitarea_object *body=&s->runtime.hitareas->units[0];const gh_title_player_view *source=NULL;
+ gh_title_player_view *owner=NULL;const gh_title_player_view *player=s->player;
+ if(!s->runtime.hitareas->created[0]||!body->bytes||body->size<0x64||body->fallback||body->group!=2||
+    body->state!=s->runtime.entry->b.init||body->state->heat[0x10]||
+    gh_hitarea_object_actor(body,&owner)||owner!=&s->runtime.entry->object.view||
+    gh_hitarea_object_last_hit_actor(body,&source)||source!=player||!player||!player->bytes||player->size<0x15f8||
+    player->original_vtable214!=0x41d220||word(player->bytes+0x214)!=0x41d220||half(player->bytes+0x2fe)!=0x100||
+    word(player->bytes+0x5fc)||word(body->bytes+0x40)||word(body->bytes+0x60)!=3||half(body->bytes+0x46)!=7)return 0;
+ const uint32_t power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
+ return (((power==3||power==4)&&program==100)||(power==6&&program==10))&&
+    word(p+0x17b4)==power*(amplified?2u:1u)&&
+    word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4);
+}
+
 /* The registered EM0A front leaf at43E0D8 uses the existing9D0/9D8
  * rows. Admit a new contact only after the original source-angle test; later
  * frames retain authority through the actually bound model/resource/row. */
@@ -14907,7 +14935,7 @@ static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_
     if(!leaf||word(leaf)!=0x24dd3c)return 0;
     if(!p[0x2f6]){
         const gh_title_player_view *source=NULL;
-        if(!gh_enemy_em0a_triangle_take(s->enemy,p)||
+        if((!gh_enemy_em0a_triangle_take(s->enemy,p)&&!registered_md2_square_front(s,p))||
            gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)||source!=s->player)return 0;
         float own[3],from[3],angle;uint32_t pc=0;
         return position(&entry->object.view,own)&&position(source,from)&&
@@ -18009,9 +18037,15 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_boot_work *work=entry->b.work;
     const uint32_t dependency=word(p+0x564);
+    /* An old R102 placement gate must not mask a rejected issued Square
+     * certificate. Only the new phase-zero Give7/0101 entry is affected. */
+    const gh_hitarea_object *body=s->runtime.hitareas?&s->runtime.hitareas->units[0]:NULL;
+    if(!s->state1_phase&&s->enemy&&dependency==0x20a&&half(p+0x2f4)==0x0101&&!p[0x2f6]&&
+       body&&body->bytes&&body->size>=0x48&&half(body->bytes+0x46)==7&&
+       !registered_md2_square_front(s,p))return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->enemy&&s->wait_resource.owner&&entry->request.dependency_kind==0x20a){
         const gh_object_source_witness *a=&s->wait_resource,*b=&entry->resource.source;
-        if((s->pending_ai_pc&&s->pending_ai_pc!=0x253de8&&s->pending_ai_pc!=0x2580b8)||
+        if((s->pending_ai_pc&&s->pending_ai_pc!=0x253de8&&s->pending_ai_pc!=0x2580b8&&s->pending_ai_pc!=0x24da80)||
            !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
            !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
            invalid_registered_motion_witness(s)||
@@ -18148,7 +18182,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if(!s->state1_phase){
-        if(wait||front||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||registered_md2_stun_motion(s,p))s->wait_resource=entry->resource.source;
+        if(wait||front||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||registered_md2_stun_motion(s,p)||registered_md2_square_front(s,p))s->wait_resource=entry->resource.source;
         p[0x1864]=0;
         if(p[0x2f6]==0){
             put(p+0x16d0,(word(p+0x16d0)&~0x8000u)|2u);
