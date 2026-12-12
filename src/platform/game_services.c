@@ -2525,54 +2525,65 @@ static gh_scene_status room_r102_release_om094(gh_game_services *s,const gh_r100
  return status?(status==GH_POOL_UNSUPPORTED?GH_SCENE_UNSUPPORTED:GH_SCENE_CALLEE):GH_SCENE_OK;
 }
 
+#include "game_services_r102_gate_trace.inc"
 static void room_r102_split_om094_0938(void *context,int32_t argument)
 {
  gh_game_services *s=context;
  (void)argument;
+ QA_R102_GATE(s,"split_begin",0,0,NULL);
  gh_r100_om_view found;
  uint32_t pc=0;
  if(gh_r100_find_om_0014fd98(&s->pools,room_r100_om_view,s,"om094",&found,&pc)){
-  s->r102.task_frontier=pc?pc:0x14fd98;return;
+  s->r102.task_frontier=pc?pc:0x14fd98;QA_R102_GATE(s,"split_exit",s->r102.task_frontier,-1,NULL);return;
  }
  if(room_r100_program_se(s,0x0e,&pc)){
-  s->r102.task_frontier=pc?pc:0x2cb8a0;return;
+  s->r102.task_frontier=pc?pc:0x2cb8a0;QA_R102_GATE(s,"split_exit",s->r102.task_frontier,-1,NULL);return;
  }
- if(!found.bytes)return;
- if(found.size<0x5bc){s->r102.task_frontier=0x1b7680;return;}
+ if(!found.bytes){QA_R102_GATE(s,"split_no_om",0,0,NULL);return;}
+ if(found.size<0x5bc){s->r102.task_frontier=0x1b7680;QA_R102_GATE(s,"split_exit",s->r102.task_frontier,-1,NULL);return;}
  uint8_t *actor=(uint8_t *)found.bytes;
  uint64_t key;
  memcpy(&key,actor+0x540,sizeof(key));
  uint32_t changed;
  if(gh_collision_scroll_set_key_enabled_001331b8(&s->scene_tables,&s->r100.collision,key,0,&changed)){
-  s->r102.task_frontier=0x1331b8;return;
+  s->r102.task_frontier=0x1331b8;QA_R102_GATE(s,"split_exit",s->r102.task_frontier,-1,NULL);return;
  }
+ QA_R102_GATE(s,"collision_disabled",0,0,",\"key\":%llu,\"changed_triangles\":%u",(unsigned long long)key,changed);
  if(actor[0x2b4]>=2){
   gh_actor_model *model=room_r102_om_model(s,&found);
   const gh_actor_part *parts[2];
   if(!model||gh_actor_model_part_at(model,0,parts)||gh_actor_model_part_at(model,1,parts+1)||
      !parts[0]->bytes||!parts[1]->bytes||!parts[0]->alias_f0||!parts[1]->alias_f0){
-   s->r102.task_frontier=0x14bfe0;return;
+   s->r102.task_frontier=0x14bfe0;QA_R102_GATE(s,"split_exit",s->r102.task_frontier,-1,NULL);return;
   }
   for(size_t i=0;i<2;++i)w32(parts[i]->bytes+0x154,u32(parts[i]->bytes+0x154)|0x10u);
   w32(actor+0x5b8,u32(actor+0x5b8)|8u);
   float initial;
   memcpy(&initial,parts[1]->alias_f0,sizeof(initial));
+#ifdef GH_NATIVE_STARTUP_QA
+  unsigned qa_step=0;
+#endif
+  QA_R102_GATE(s,"panels_begin",0,0,",\"left_x_bits\":%u,\"right_x_bits\":%u",u32(parts[0]->alias_f0),u32(parts[1]->alias_f0));
   for(;;){
    float left,right;
    memcpy(&left,parts[0]->alias_f0,sizeof(left));
    memcpy(&right,parts[1]->alias_f0,sizeof(right));
-   if(!isfinite(left)||!isfinite(right)){s->r102.task_frontier=0xb10;return;}
+   if(!isfinite(left)||!isfinite(right)){s->r102.task_frontier=0xb10;QA_R102_GATE(s,"split_exit",s->r102.task_frontier,-1,NULL);return;}
    volatile const float distance=right-initial;
-   if(distance>5.0f)break;
+   if(distance>5.0f){QA_R102_GATE(s,"panels_end",0,0,",\"step\":%u,\"left_x_bits\":%u,\"right_x_bits\":%u",qa_step,u32(parts[0]->alias_f0),u32(parts[1]->alias_f0));break;}
    volatile const float next_left=left-0.1f,next_right=right+0.1f;
    left=next_left;right=next_right;
    memcpy(parts[0]->alias_f0,&left,sizeof(left));
    memcpy(parts[1]->alias_f0,&right,sizeof(right));
-   if(room_r102_sleep(s))return;
+   QA_R102_GATE(s,"panels_move",0,0,",\"step\":%u,\"left_x_bits\":%u,\"right_x_bits\":%u",++qa_step,u32(parts[0]->alias_f0),u32(parts[1]->alias_f0));
+   if(room_r102_sleep(s)){QA_R102_GATE(s,"split_exit",s->r102.task_frontier,-1,NULL);return;}
   }
  }
  w32(actor+0x5a0,u32(actor+0x5a0)|1u);
- (void)room_r102_release_om094(s,&found,0xbb8,&s->r102.task_frontier);
+ const gh_scene_status retired=room_r102_release_om094(s,&found,0xbb8,&s->r102.task_frontier);
+ QA_R102_GATE(s,"retire_mark",s->r102.task_frontier,retired,NULL);
+ (void)retired;
+ QA_R102_GATE(s,"split_end",s->r102.task_frontier,retired,NULL);
 }
 
 static void room_r102_gate_bf8(void *context,int32_t argument)
@@ -2581,59 +2592,63 @@ static void room_r102_gate_bf8(void *context,int32_t argument)
  (void)argument;
  for(;;){
   int dead2,dead16;
-  if(room_r102_dead_stamp(s,2,&dead2)||room_r102_dead_stamp(s,0x10,&dead16))return;
+  if(room_r102_dead_stamp(s,2,&dead2)||room_r102_dead_stamp(s,0x10,&dead16)){QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;}
   const uint32_t defeated=u32(s->room_state.active+0x1610);
   if(defeated>5&&defeated<=INT32_MAX&&(dead2||dead16)&&
      !(u32((const uint8_t*)s->b.work+0x5e4)&0x40000000u)){
    const gh_title_player_view *player=&s->title_player.view;
-   if(!player->bytes||player->size<0x15f8){s->r102.task_frontier=0x12baf0;return;}
+   if(!player->bytes||player->size<0x15f8){s->r102.task_frontier=0x12baf0;QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;}
    const uint8_t *actor=player->bytes;
    if((u32(actor+0x15f4)&0x400u)||(!actor[0x2f4]&&actor[0x2f5]<4)){
     int inside;
-    if(room_r102_area_inside(s,0x0f,&inside))return;
-    if(inside)break;
+    if(room_r102_area_inside(s,0x0f,&inside)){QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;}
+    if(inside){QA_R102_GATE(s,"trigger",0,0,",\"defeated\":%u,\"dead2\":%d,\"dead16\":%d,\"area_id\":15,\"player_state\":%u,\"player15f4\":%u",defeated,dead2,dead16,u32(actor+0x2f4),u32(actor+0x15f4));break;}
    }
   }
-  if(room_r102_sleep(s))return;
+  if(room_r102_sleep(s)){QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;}
  }
  uint32_t pc=0;
- if(room_r100_checkpoint(s,&pc)){s->r102.task_frontier=pc?pc:0x2c05b0;return;}
+ if(room_r100_checkpoint(s,&pc)){s->r102.task_frontier=pc?pc:0x2c05b0;QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;}
  uint8_t *flags=s->room_state.active+4;
  w32(flags,u32(flags)|0x20000000u);
  if(gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,10,1,&pc)){
-  s->r102.task_frontier=pc?pc:0x2db2b0;return;
+  s->r102.task_frontier=pc?pc:0x2db2b0;QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;
  }
  gh_soft_event_start start={0};
- if(room_r100_start_soft(s,&start,0,&pc)){s->r102.task_frontier=pc?pc:0x2c39b0;return;}
+ if(room_r100_start_soft(s,&start,0,&pc)){s->r102.task_frontier=pc?pc:0x2c39b0;QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;}
  gh_room_camera_start camera={0};
- if(room_r100_set_camera(s,&camera,"A00",&pc)){s->r102.task_frontier=pc?pc:0x2c3ed8;return;}
- if(room_r102_start_task(s,room_r102_split_om094_0938,0,0xd54,NULL,&s->r102.task_frontier))return;
- if(room_r100_program_se(s,0x32,&pc)){s->r102.task_frontier=pc?pc:0x2cb8a0;return;}
+ if(room_r100_set_camera(s,&camera,"A00",&pc)){s->r102.task_frontier=pc?pc:0x2c3ed8;QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;}
+ if(room_r102_start_task(s,room_r102_split_om094_0938,0,0xd54,NULL,&s->r102.task_frontier)){QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;}
+ QA_R102_GATE(s,"split_task_started",0,0,NULL);
+ if(room_r100_program_se(s,0x32,&pc)){s->r102.task_frontier=pc?pc:0x2cb8a0;QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;}
  const uint8_t stamps[]={0x19,0x1a,0x0a,0x13,0x3f};
  for(size_t i=0;i<sizeof(stamps);++i){
   gh_enemy_ems_set_call call={0};
   gh_game_title_player *actor;
   if(gh_enemy_ems_set_002952d0(s->enemies,&call,stamps[i],&actor,&pc)){
-   s->r102.task_frontier=pc?pc:0x2952d0;return;
+   s->r102.task_frontier=pc?pc:0x2952d0;QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;
   }
+  QA_R102_GATE(s,"stamp_set",0,0,",\"stamp\":%u,\"actor_present\":%d",(unsigned)stamps[i],actor!=NULL);
   if(i<4)w32(s->r102.work.pointer,u32(s->r102.work.pointer)+1);
  }
- if(!s->title_player.view.alias_f0){s->r102.task_frontier=0x2db6b0;return;}
+ if(!s->title_player.view.alias_f0){s->r102.task_frontier=0x2db6b0;QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;}
  for(size_t i=0;i<2;++i){
   float destination[3];
   memcpy(destination,s->title_player.view.alias_f0,sizeof(destination));
   if(gh_enemy_ems_set_stamp_goto_00295f80(s->enemies,s->b.init,stamps[i],destination,2,0,&pc)){
-   s->r102.task_frontier=pc?pc:0x295f80;return;
+   s->r102.task_frontier=pc?pc:0x295f80;QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;
   }
  }
  for(;;){
   int ended;
-  if(room_r100_camera_ended(s,&ended,&pc)){s->r102.task_frontier=pc?pc:0x2c4040;return;}
+  if(room_r100_camera_ended(s,&ended,&pc)){s->r102.task_frontier=pc?pc:0x2c4040;QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;}
   if(ended)break;
-  if(room_r102_sleep(s))return;
+  if(room_r102_sleep(s)){QA_R102_GATE(s,"gate_exit",s->r102.task_frontier,-1,NULL);return;}
  }
  gh_soft_event_end end={0};
- if(room_r100_end_live_soft(s,&end,&pc))s->r102.task_frontier=pc?pc:0x2c3c10;
+ const gh_r100_script_status ended=room_r100_end_live_soft(s,&end,&pc);
+ if(ended)s->r102.task_frontier=pc?pc:0x2c3c10;
+ QA_R102_GATE(s,"gate_end",s->r102.task_frontier,ended,NULL);
 }
 
 static gh_scene_status room_r102_start_task(gh_game_services *s,gh_native_task_entry entry,

@@ -19,11 +19,37 @@ gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *owner,uint32_t hand
 }
 int gh_enemy_entry_model_is_registered(const gh_actor_model *model){(void)model;return 0;}
 #include "../../src/platform/game_services_observation.inc"
+static FILE *gate_trace_output;
+#define GH_R102_GATE_TRACE_OUTPUT gate_trace_output
+#include "../../src/platform/game_services_r102_gate_trace.inc"
+static void check_gate_trace(void)
+{
+ gh_boot_work work={0},before;uint32_t clock=42;memcpy((uint8_t*)&work+0x210,&clock,4);before=work;
+ gh_game_services s={.b={.work=&work},.observation_room_epoch=7};
+ const char *old=getenv("GODHAND_QA_R102_GATE_TRACE");char *saved=NULL;
+ if(old){saved=malloc(strlen(old)+1);C(saved);strcpy(saved,old);}
+ gate_trace_output=tmpfile();C(gate_trace_output);
+ const char *disabled[]={"","0","01","true"};
+ for(unsigned i=0;i<4;++i){C(!_putenv_s("GODHAND_QA_R102_GATE_TRACE",disabled[i]));
+  QA_R102_GATE(&s,"disabled",0,0,NULL);C(ftell(gate_trace_output)==0);}
+ C(!_putenv_s("GODHAND_QA_R102_GATE_TRACE","1"));
+ fenv_t env;C(!fegetenv(&env)&&!fesetround(FE_DOWNWARD)&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
+ errno=EDOM;
+ QA_R102_GATE(&s,"panels_move",0,0,",\"step\":%u,\"left_x_bits\":%u,\"right_x_bits\":%u",3u,0x80000000u,0x3f800000u);
+ C(errno==EDOM&&fegetround()==FE_DOWNWARD&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO&&!memcmp(&work,&before,sizeof(work)));
+ C(!fesetenv(&env));
+ rewind(gate_trace_output);char line[512];C(fgets(line,sizeof(line),gate_trace_output));
+ C(strstr(line,"\"event\":\"panels_move\"")&&strstr(line,"\"frame_clock\":42")&&strstr(line,"\"room_epoch\":7")&&
+   strstr(line,"\"left_x_bits\":2147483648")&&strstr(line,"\"right_x_bits\":1065353216")&&strchr(line,'\n'));
+ C(fgetc(gate_trace_output)==EOF&&!fclose(gate_trace_output));
+ C(!_putenv_s("GODHAND_QA_R102_GATE_TRACE",saved?saved:""));free(saved);
+}
 static gh_native_enemy_observation last;
 static void receive(void *context,const gh_native_enemy_observation *row)
 {C(context==&last);last=*row;++emits;}
 int main(void)
 {
+ check_gate_trace();
  uint8_t bytes[0x642]={0},before[sizeof bytes];float position[3]={1,2,3};
  actor.view=(gh_title_player_view){.bytes=bytes,.size=sizeof bytes,.alias_f0=(uint8_t*)position};
  bytes[0x2fe]=2;bytes[0x2ff]=2;bytes[0x564]=0x0a;bytes[0x565]=2;
