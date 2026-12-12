@@ -580,7 +580,9 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         p[0x2f6]<=1&&!p[0x2f7]&&gh_effect_registered_r101_em27_short_owner(
             &enemy->entry.initialize.model.model,actor);
     const int wave4=(r101_arena_em27(work,p)||card_flip)&&p[0x2f6]<=1&&!p[0x2f7];
-    const int flip=wave4&&s->pending_ai_pc==0x259a88;
+    const int arena_flip=s->pending_ai_pc==0x259a88&&arena_md2_flip(s,p,0);
+    const int flip=(wave4||arena_flip)&&s->pending_ai_pc==0x259a88;
+    if(s->pending_ai_pc==0x259a88&&!flip)return stop(s,0x259a88,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!canonical_getup&&!opening&&!r103_arena_em00(&enemy->entry)&&!r102_em00_stamp11(work,p)&&!r102_em00_stamp7_grab(work,p)&&
        !em0a&&!boss_getup&&!r200&&!wave4&&!registered_em00_wall_getup(s,p))
         return stop(s,0x257948,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -633,6 +635,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
             if(pickup)row=(half(p+0x3ac)&0x200u)?0x7a4:0x7ac;
             else if(r200)row=half(p+0x3ac)&0x200u?0x1360:0x1368;
             else if(em03_getup)row=s->reaction_resource_offset;
+            else if(arena_flip)row=half(p+0x3ac)&0x200u?0xb2c:0xb34;
             else if(flip)row=half(p+0x3ac)&0x200u?0x618:0x620;
             else if(em0a){
                 row=0xb0c;

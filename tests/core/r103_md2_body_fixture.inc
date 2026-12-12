@@ -68,6 +68,16 @@ static int check_r103_ground_charge(gh_enemy_ems *owner,gh_game_init_state *init
   if(!recovered)CHECK(gh_actor_motion_registered_em0a_recoil(&enemy->motion.motion.b));
   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player.view,1,&pc)&&
       !memcmp(&expected,&init->random,sizeof(expected))&&(word(p+0x548)>>16)==(recovered?148u:128u));
+  if(recovered){
+   const gh_actor_motion_bindings *b=&enemy->motion.motion.b;
+   p[0x17c3]=1;
+   for(unsigned side=0;side<2;side++){
+    const size_t row=side?0xb2c:0xb34;
+    memcpy(p+0x3ac,&(uint16_t){(uint16_t)(side<<9)},2);
+    CHECK(gh_actor_motion_parameters_supported(b,word(b->resource+row),word(b->resource+row+4),0,3,2));
+    CHECK(!gh_actor_motion_parameters_supported(b,word(b->resource+row),word(b->resource+row+4)+1,0,3,2));
+   }
+  }
   seen|=blocked?4u:recovered?2u:1u;
  }
  CHECK(seen==7);

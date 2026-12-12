@@ -1865,6 +1865,29 @@ static int bound_recovery_row(const gh_enemy202_move *s,size_t row)
     motion->sequence_offset==word(r->bytes+row+4);
 }
 
+/* The ordinary 20A entry in 443170 selects 259C08. The 20B630
+ * recovery keeps the prior get-up bound until the new 2A8578 call. */
+static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
+{
+ const gh_enemy_entry *entry=s->runtime.entry;
+ const gh_actor_motion *m=s->runtime.motion;
+ if(!s->enemy||entry!=&s->enemy->entry||entry->object.view.bytes!=p||
+    m!=&s->enemy->motion.motion||m->b.model!=&entry->initialize.model.model||
+    entry->b.work->room!=0x103||!r103_arena_em0a(entry)||
+    !gh_effect_registered_em0a_charge_owner(m->b.model,&entry->object.view)||
+    m->b.model->motion_owner!=m||m->b.work!=entry->b.work||
+    m->b.resource!=entry->resource.bytes||m->b.resource_bytes!=entry->resource.file_extent||
+    m->b.resource_bytes<0xb3c||p[0x17c3]>1||word(p+0x6ec)||word(p+0x6f0)||
+    word(p+0x700)||word(p+0x704)||!positive_hp(p))return 0;
+ if(!tail){
+  if(half(p+0x2f4)!=0x1401||p[0x2f6]>1||p[0x2f7])return 0;
+  if(!p[0x2f6])return word(p+0x17b4)==20&&word(p+0x17ac)==half(p+0x54a)&&
+     (bound_recovery_row(s,0xb04)||bound_recovery_row(s,0xb0c)||bound_recovery_row(s,0xb14));
+ }
+ return m->complete&&m->motion.size==m->b.resource_bytes&&!m->start_frame_bits&&m->blend_frames==3&&
+    m->flags==(p[0x17c3]?2u:0u)&&(bound_recovery_row(s,0xb2c)||bound_recovery_row(s,0xb34));
+}
+
 static int recovery_call_has_row(const gh_enemy202_move *s,size_t row)
 {
  const gh_actor_motion_call *call=&s->substate67_motion;
@@ -2570,7 +2593,8 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
     const int west_counter=counter_tail&&r100_west_short_grab(work,p);
     const int card_counter=(counter_tail||wave4_getup)&&gh_effect_registered_r101_em27_short_owner(
         &s->runtime.entry->initialize.model.model,&s->runtime.entry->object.view);
-    const int counter=s->dispatch_pc==0x24c0f0&&(opening_counter||arena_counter||story_counter||wave4_counter||west_counter||card_counter||getup_pitch||canonical_counter);
+    const int arena_flip=s->pending_ai_pc==0x259a88&&arena_md2_flip(s,p,1);
+    const int counter=s->dispatch_pc==0x24c0f0&&(opening_counter||arena_counter||story_counter||wave4_counter||west_counter||card_counter||getup_pitch||canonical_counter||arena_flip);
     const int em0a_formation=s->pending_ai_pc==0x23a950&&word(p+0x564)==0x20a&&
         !half(p+0x640)&&p[0x1650]==3&&work->room==0x100;
     const int em0f_grab_pitch=s->pending_ai_pc==0x234d30&&s->enemy&&r101_arena_em0f(s->enemy);
