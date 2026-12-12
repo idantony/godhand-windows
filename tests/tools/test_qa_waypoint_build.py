@@ -2,6 +2,8 @@ import importlib.util
 from pathlib import Path
 import sys
 import unittest
+import subprocess
+from unittest.mock import patch
 import tempfile
 import json
 import hashlib
@@ -78,6 +80,36 @@ class RecorderIdentityTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 recorder.captured_recorder(root/'capture',dict(meta,recorder_sha256='0'*64),root)
             self.assertEqual(recorder.captured_recorder(root/'capture',dict(recorder_sha256=recorder.digest(legacy)),root),legacy)
+
+
+class WaypointRunnerTests(unittest.TestCase):
+    def test_zero_hp_is_scoped_to_the_requested_room_after_the_prefix(self):
+        states = [dict(tick=t, room=r, player=[hp]) for t, r, hp in
+                  [(1,258,0), (2,257,0), (3,258,1), (4,258,0)]]
+        self.assertEqual(recorder.first_player_zero(states, 1, 258), 4)
+        self.assertEqual(recorder.first_player_zero(states, 1, 257), 2)
+        self.assertIsNone(recorder.first_player_zero(states, 1, 259))
+        self.assertEqual(recorder.stock_observations(258, 1, 4),
+                         ['--observe-enemies', '1', '4', '--observe-r102-room', '1', '4'])
+        self.assertEqual(recorder.stock_observations(257, 1, 4), [])
+
+    def test_only_the_generator_holds_its_slot_and_reaps_its_own_timeout(self):
+        for timeout in (False, True):
+            with self.subTest(timeout=timeout), patch.object(recorder.cpu_quota, 'CpuPermit') as acquire:
+                permit = acquire.return_value.__enter__.return_value
+                child = permit.popen.return_value
+                child.wait.side_effect = [subprocess.TimeoutExpired(['pilot'], 420), -1] if timeout else [3]
+                if timeout:
+                    with self.assertRaises(subprocess.TimeoutExpired):
+                        recorder.run_generator(['pilot'], {}, None, None)
+                    child.kill.assert_called_once_with()
+                    self.assertEqual(child.wait.call_count, 2)
+                else:
+                    self.assertEqual(recorder.run_generator(['pilot'], {}, None, None).returncode, 3)
+                    child.kill.assert_not_called()
+                acquire.return_value.__exit__.assert_called_once()
+                permit.popen.assert_called_once()
+                self.assertEqual(child.wait.call_args_list[0].kwargs, dict(timeout=420))
 
 
 class WaitContractTests(unittest.TestCase):

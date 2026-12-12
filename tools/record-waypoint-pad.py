@@ -11,6 +11,9 @@ import math
 import importlib.util
 
 case = Path(__file__).resolve().parent
+quota_spec = importlib.util.spec_from_file_location('waypoint_cpu_quota', case/'cpu_quota.py')
+cpu_quota = importlib.util.module_from_spec(quota_spec)
+quota_spec.loader.exec_module(cpu_quota)
 spec=importlib.util.spec_from_file_location('waypoint_build_identity',case/'verify-build-source.py')
 identity=importlib.util.module_from_spec(spec);spec.loader.exec_module(identity)
 sound_spec=importlib.util.spec_from_file_location('waypoint_sound_exit',case/'sound_exit_schedule.py')
@@ -157,7 +160,36 @@ def reuse_capture(source, target, args, meta, generator, stock, seedfile):
     return proof
 
 
+def run_generator(cmd, env, out, err):
+    # Release this slot before invoking the stock replay. Its runner takes its
+    # own permit, including when a previous generation is reused.
+    with cpu_quota.CpuPermit() as permit:
+        child = permit.popen(cmd, cwd=case, env=env, stdout=out, stderr=err,
+                             creationflags=subprocess.CREATE_NO_WINDOW)
+        try:
+            code = child.wait(timeout=420)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+            raise
+        return subprocess.CompletedProcess(cmd, code)
+
+
+def first_player_zero(states, start, room):
+    return next((s['tick'] for s in states[start:]
+                 if s['room'] == room and s['player'][0] == 0), None)
+
+
+def stock_observations(room, start, end):
+    if room != 0x102:
+        return []
+    return ['--observe-enemies', str(start), str(end),
+            '--observe-r102-room', str(start), str(end)]
+
+
 def main():
+    if not __debug__:
+        raise RuntimeError("waypoint verification requires Python assertions")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('--reference', type=Path, required=True)
@@ -227,8 +259,7 @@ def main():
             recorder_sha256=digest(target/'recorder-source.py'),recorder_source='recorder-source.py'))
         stderr = target/'stderr.log'
         with stderr.open('xb') as err, (target/'stdout.log').open('xb') as out:
-            run = subprocess.run(cmd, cwd=case, env=env, stdout=out, stderr=err,
-                                 creationflags=subprocess.CREATE_NO_WINDOW, timeout=420)
+            run = run_generator(cmd, env, out, err)
         assert run.returncode in (0,3,4)
     stderr = target/'stderr.log'
     assert cards(target/'profile')==cards(ref/'profile')==meta['card_before']
@@ -259,7 +290,7 @@ def main():
         assert len(milestones)==len(points) and len(completed)==1 and completed[0]==dict(tick=states[-1]['tick'],points=len(points))
     result = dict(samples=len(states), prespecified_prefix=args.start, terminal=states[-1],
         first_input_change=next((i+1 for i,(a,b) in enumerate(zip(applied,reference)) if a!=b),None),
-        first_player_zero=next((s['tick'] for s in states[args.start:] if s['room']==257 and s['player'][0]==0),None),
+        first_player_zero=first_player_zero(states, args.start, config['room']),
         waypoint_events=milestones, controller_complete=bool(completed), wait_count=len(waits), sound_exit=wait_proof, generation_reused=reused,
         exit=run.returncode, card_after=cards(target/'profile'))
     save(target/'result.json', result)
@@ -272,6 +303,7 @@ def main():
         '--reference',str(target),'--receipt',str(args.stock_receipt.resolve()),
         '--destination',str(stock_dest),'--from-tick','1','--through-tick',str(len(states)),
         '--match-movie-polls']
+    stock_cmd += stock_observations(config['room'], args.start, len(states))
     if meta.get('window_cadence_from_tick_requested'):
         stock_cmd += ['--window-cadence-from-tick',str(meta['window_cadence_from_tick_requested']),
                       '--window-cadence-through-tick',str(meta['window_cadence_through_tick_requested'])]

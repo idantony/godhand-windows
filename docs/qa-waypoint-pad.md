@@ -30,7 +30,15 @@ axes only. It never writes game state, position, health, MT, clocks or collision
 The preserved prefix, card, Movie polls and sound WAIT schedule are checked.
 `actual.pad` records what was applied, rather than the seed or planned inputs.
 
-Generation alone is not acceptance: the CLI immediately runs the exported tape
+The generator reserves one shared CPU replay slot while its child runs.
+It releases that slot before starting the stock replay, which reserves its
+own slot. The first zero-HP observation is scoped to the configured room
+after the preserved prefix. For R102, the stock replay also records the
+enemy roster and room observations from the branching tick through the
+actual last tick. Inspect its verified trace to distinguish a room counter
+change, an open door and a completed transition.
+
+The CLI immediately runs the exported tape
 with the supplied stock executable using the existing strict
 CPU replayer, comparing every recorded input/state from tick1. All waypoint and
 controller environment settings are removed from this child, and any stock

@@ -390,6 +390,33 @@ from the tick cap, and distinguish a counter change, enemy retirement, gate
 collision removal and actual passage into the next room. A scripted
 counter increase cannot establish who dealt the final hit.
 
+When a full render is impractical, compare two measured device tails
+with `tools/compare-device-captures.py BASE CANDIDATE --same-draw-plan`.
+Require identical verified draw intervals, per-tick presentation counts,
+raw inputs, states, game-visible sound releases and every captured world
+and composite plane. The result applies only to the observed frames.
+Retain a full-draw run as a separate check.
+
+Before planning a route, resolve the area ID from the actual room data.
+For God Hand, `tools/inspect-room-area.py --iso ISO --asset-index INDEX
+--room ROOM --area-id ID --point X Y Z` checks the room hash and looks
+up an SCA record by its ID. A record index, enemy type and enemy stamp
+can share a number with an area. Confirm the polygon and height range,
+then check the live inside flag, collision and event prerequisites.
+When a repeated turn misses a doorway, derive intermediate points from
+a successful traversal and consult `docs/qa-waypoint-pad.md`. Keep the
+read-only steering probe separate from the stock replay that verifies
+the exported physical inputs.
+
+For a CPU performance investigation, set `GODHAND_QA_ACTOR_TIMING=1`
+on the diagnostic replay. Separate hierarchy, sampling and draw times
+by parent scene pass. Check call counts, nesting, failures and clock
+errors. Use self times for nested functions. Before accepting a cheaper
+floating-point environment guard, verify the emitted instructions,
+rounding modes, exact output bits and caller status on success and
+failure. Compare the same input tape, including random state. Report
+a local saving separately from whole-run wall time.
+
 When planning a branch from a crowded fight, check the player's heading
 and nearby actors on both sides of the first input edge. In God Hand, run
 `tools/summarize-cpu-combat.py CASE --at-tick T1 --at-tick T2 --nearest 3 --output NEW_JSON`
