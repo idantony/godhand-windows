@@ -8127,7 +8127,9 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
     gh_title_player_view *actor=&entry->object.view;
     gh_boot_work *work=entry->b.work;
     uint32_t pc=0;
-    const int registered_counter=!devil&&gh_enemy_entry_model_is_default_counter(motion->b.model)&&
+    const int registered_counter=!devil&&
+        (gh_enemy_entry_model_is_default_counter(motion->b.model)||
+         gh_actor_motion_registered_arena_counter(&motion->b))&&
         motion->b.model==&enemy->entry.initialize.model.model&&
         motion->b.resource==enemy->entry.resource.bytes&&
         motion->b.resource_bytes==enemy->entry.resource.file_extent;

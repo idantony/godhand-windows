@@ -590,12 +590,29 @@ static int registered_default_flip_motion(const gh_actor_motion_bindings *b,
     motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
 }
 
+/* 274238 reopens the MD1 counter with variant 1. 23B298 adds the
+ * impulse but retains the 7C4 opening and 3A4 exit selected by 203. */
+int gh_actor_motion_registered_arena_counter(const gh_actor_motion_bindings *b)
+{
+ if(!b||!b->work||b->work->room!=0x103||!b->model||b->model->work!=b->work||
+    !b->model->root.bytes||b->model->root.size<0x17c4)return 0;
+ const uint8_t *p=b->model->root.bytes;
+ if(half(p+0x2f4)!=0x6900||p[0x2f6]>3||p[0x2f7]!=1||p[0x17c3]>1||
+    rd(p+0x564)!=0x203||p[0x1650]!=24||!half(p+0x54a)||half(p+0x54a)>=0x8000||
+    !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;
+ return gh_enemy204_is_r103_entry(&e->request,b->work->room)&&
+    e->request.dependency_kind==0x203&&e->initialize.model.occurrence==1&&
+    b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent&&
+    b->resource_bytes>=0x7cc;
+}
+
 /* 23AFD8 uses raw mirror2 and raw-t1-zero for both default counter clips. */
 static int registered_default_counter_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(flags!=2||start||!b||!b->model||!b->work||!b->resource||
-    !gh_enemy_entry_model_is_default_counter(b->model))return 0;
+    (!gh_enemy_entry_model_is_default_counter(b->model)&&!gh_actor_motion_registered_arena_counter(b)))return 0;
  const gh_enemy_entry *entry=b->model->enemy_entry;
  const uint8_t *p=b->model->root.bytes;
  if(b->work!=entry->b.work||b->resource!=entry->resource.bytes||

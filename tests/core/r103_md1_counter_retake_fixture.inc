@@ -72,7 +72,6 @@ static int check_r103_md1_counter_retake(gh_enemy_ems *owner,const gh_enemy_acto
   r103_md1_retake_sound sound={init,live.model,expected,0,trial==2};
   enemy->motion.motion.b.sound=r103_md1_retake_cue;enemy->motion.motion.b.sound_context=&sound;
   gh_enemy202_hit_call call={0};gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,source,trial==20?2:1,&pc);
-  fprintf(stderr,"MD1_RETAKE trial%u status%d pc%08X phase%u calls%u hp%u state%08X\n",trial,status,pc,call.phase,sound.calls,word(p+0x548)>>16,word(p+0x2f4));
   if(trial==9){CHECK(!status&&!sound.calls&&word(p+0x2f4)==0x0101&&(word(p+0x548)>>16)==38);continue;}
   if(trial>=3){CHECK(status&&!sound.calls&&word(p+0x2f4)!=0x01006900u);continue;}
   if(!trial){CHECK(!status&&call.phase==5&&word(p+0x2f4)==0x6f00&&
@@ -86,6 +85,20 @@ static int check_r103_md1_counter_retake(gh_enemy_ems *owner,const gh_enemy_acto
   CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&init->random,sizeof(expected))&&call.phase==5);
   const unsigned calls=sound.calls;CHECK(!gh_enemy202_hit_0020a178(&call,enemy,source,1,&pc)&&
    sound.calls==calls&&(word(p+0x548)>>16)==50&&!memcmp(&expected,&init->random,sizeof(expected)));
+  gh_actor_motion_bindings counter=enemy->motion.motion.b;
+  CHECK(gh_actor_motion_registered_arena_counter(&counter));
+  p[0x17c3]=1;
+  for(unsigned phase=0;phase<4;phase+=2){
+   p[0x2f6]=(uint8_t)phase;
+   const size_t row=phase?0x3a4:0x7c4;
+   const unsigned blend=phase?10:3;
+   CHECK(gh_actor_motion_parameters_supported(&counter,word(counter.resource+row),
+      word(counter.resource+row+4),0,blend,2));
+   CHECK(!gh_actor_motion_parameters_supported(&counter,word(counter.resource+row),
+      word(counter.resource+row+4)+1,0,blend,2));
+  }
+  p[0x2f7]=2;CHECK(!gh_actor_motion_registered_arena_counter(&counter));p[0x2f7]=1;
+  counter.resource_bytes--;CHECK(!gh_actor_motion_registered_arena_counter(&counter));
  }
  memcpy(p,saved,actor->view.size);memcpy(body->bytes,packet,sizeof(packet));entry->request=request;
  entry->published=published;live.model->native_identity=identity;entry->initialize.model.occurrence=occurrence;
