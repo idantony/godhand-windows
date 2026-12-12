@@ -174,7 +174,8 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
    .state1_phase=13,.wait_resource=resource.source};
   status=gh_enemy202_move_00208be0(&lethal,enemy,&player->view,elf,elf_size);
   fprintf(stderr,"ROOM363 lethal status%u pc%08X wait%u state%08X\n",status,lethal.frontier,init->enemies[0x53e],word(e+0x2f4));
-  CHECK(lethal.state1_phase==14&&word(e+0x2f4)==0x102&&init->enemies[0x53e]==3&&
+  CHECK(status&&lethal.frontier==0x26ef60&&lethal.state1_phase==14&&
+   word(e+0x2f4)==0x102&&init->enemies[0x53e]==3&&
    gh_enemy_room363_attached(enemy)&&!memcmp(&expected,&init->random,sizeof(expected)));
   memcpy(e,before,bytes);init->enemies[0x53e]=manager[0x53e];
   /* At the landing, +6EC overrides both ordinary get-up rows. */
@@ -220,7 +221,23 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
    if(!recovered)CHECK(gh_enemy_room363_triangle_take(enemy,e));
   }
  }
- enemy->timers.room_weapon_stage=5;enemy->timers.room_weapon_handle=weapon_handle;weapon->resource=weapon_resource;weapon->initialization->model.external_owner=external_owner;
+ /* Stop immediately beyond 26B1E8 to isolate its retry and MT count. */
+ enemy->b.canonical_rate=&rate;memcpy(e+0x2f4,&(uint32_t){0x102},4);
+ memset(e+0x54a,0,2);memcpy(e+0x70c,&(uint32_t){1},4);
+ const gh_game_mt death_mt=init->random;
+ gh_enemy202_move dying={.stage=8};
+ room_actors.actors_ready=0;
+ status=gh_enemy202_move_00208be0(&dying,enemy,&player->view,elf,elf_size);
+ fprintf(stderr,"ROOM363 death drop status%u pc%08X stage%u\n",status,dying.frontier,enemy->timers.room_weapon_drop_stage);
+ CHECK(status&&dying.frontier==0x131e10&&enemy->timers.room_weapon_drop_stage==1&&
+  enemy->timers.room_weapon_handle==weapon_handle&&!memcmp(&death_mt,&init->random,sizeof(death_mt)));
+ room_actors.actors_ready=1;
+ CHECK(gh_enemy202_move_00208be0(&dying,enemy,&player->view,elf,elf_size)&&dying.frontier==0x1c2318&&
+  !enemy->timers.room_weapon_drop_stage&&!enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_factory&&
+  !weapon->initialization->model.external_parent&&!memcmp(&death_mt,&init->random,sizeof(death_mt)));
+ const uint32_t queries=room_actors.ray.native_queries;
+ CHECK(gh_enemy202_move_00208be0(&dying,enemy,&player->view,elf,elf_size)&&dying.frontier==0x1c2318&&
+  queries==room_actors.ray.native_queries&&!memcmp(&death_mt,&init->random,sizeof(death_mt)));
  enemy->entry.published=1;enemy->entry.resource=resource;enemy->motion.motion.b=motion;memcpy(e,base,bytes);
  CHECK(!gh_enemy_actor_shutdown_native(enemy));CHECK(!gh_om_factory_release(&factory));gh_game_objects_destroy(objects);free(weapon_data);free(enemy);free(base);free(before);free(room_data);
  b.entry.work->room=old_room;memcpy(init->heat,heat,sizeof(heat));memcpy(init->enemies,manager,sizeof(manager));init->random=saved_rng;
