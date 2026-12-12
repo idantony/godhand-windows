@@ -12,6 +12,47 @@ frontier = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(frontier)
 
 
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('duplicate JSON field')
+        result[key] = value
+    return result
+
+
+def room_post_matches(row, room, epoch):
+    """R102 owner epoch is not the generic roster epoch in other rooms."""
+    if (row.get('room') != room or type(row.get('room')) is not int or
+            row.get('completed') is not True):
+        return False
+    owner = ('epoch', 'defeats', 'dead2', 'dead16', 'door_bit29')
+    if room == 0x102:
+        return (row.get('room_known') is True and type(row.get('epoch')) is int and row['epoch'] == epoch
+                and type(row.get('defeats')) is int and row['defeats'] >= 0
+                and all(type(row.get(k)) is bool for k in ('dead2', 'dead16', 'door_bit29'))
+                and type(row.get('area15_known')) is bool
+                and (type(row.get('area15_inside')) is bool if row['area15_known'] else row.get('area15_inside') is None))
+    return (row.get('room_known') is False and all(k in row and row[k] is None for k in owner)
+            and row.get('area15_known') is False and 'area15_inside' in row and row['area15_inside'] is None)
+
+
+def room_window(launch):
+    request = (launch or {}).get('r102_room_observation_requested')
+    if request is not None:
+        first, last = request['first_tick'], request['last_tick']
+    else:
+        argv = (launch or {}).get('argv', [])
+        if '--observe-r102-room' not in argv:
+            return None
+        index = argv.index('--observe-r102-room')
+        first, last = map(int, argv[index+1:index+3])
+    if type(first) is not int or type(last) is not int or not 1 <= first <= last:
+        raise ValueError('invalid room observation interval')
+    return first, last
+
+
 def tick_records(path, scan):
     """Retain only one tick; hash exactly the bytes parsed, without a second read."""
     tags = {'NATIVE_ENEMY_STATE', 'NATIVE_ENEMY_ROSTER', 'QA_R102_ROOM_POST', 'QA_NATIVE_STATE'}
@@ -24,7 +65,7 @@ def tick_records(path, scan):
             if tag not in tags:
                 continue
             try:
-                value = json.loads(payload, parse_constant=frontier.reject_constant)
+                value = json.loads(payload, parse_constant=frontier.reject_constant, object_pairs_hook=unique_object)
                 tick = value['tick']
                 if type(tick) is not int or tick < 0 or not raw.endswith(b'\n'):
                     raise ValueError('invalid or incomplete tick record')
@@ -61,7 +102,7 @@ def _point(bits):
 
 def positions(state, roster, enemies, limit):
     """Same-tick XZ distances. No assumptions about line of sight or targetability."""
-    if state.get('phase') != 0 or state.get('frontier') != '00000000':
+    if type(state.get('phase')) is not int or state['phase'] != 0 or state.get('frontier') != '00000000':
         return None
     try:
         player = _point(state['xyz'])
@@ -89,6 +130,8 @@ def summarize(case, at_ticks=(), nearest=3):
     samples = {}
     case = Path(case).resolve()
     path = case / 'stderr.log'
+    launch_fact, launch = frontier.document(case / 'launch.json')
+    window = room_window(launch)
     scan = {'malformed_records': 0, 'out_of_order_records': 0}
     epochs = {}
     previous_hp = {}
@@ -127,16 +170,21 @@ def summarize(case, at_ticks=(), nearest=3):
                 emit('roster_fields', **counts)
                 previous_counts[key] = counts
             handles = [e.get('handle') for e in enemies]
+            room_required = window is not None and window[0] <= tick <= window[1]
             complete = (len(rosters) == 1 and len(rooms) <= 1 and len(states) <= 1
+                        and (not room_required or (len(rooms) == len(states) == 1))
                         and type(epoch) is int and epoch > 0 and type(room) is int
                         and type(roster.get('status')) is int and roster['status'] == 0
                         and type(roster.get('count')) is int and roster['count'] >= 0
                         and roster['count'] == len(enemies) == len(current) == len(set(handles))
                         and all(type(e.get('handle')) is int and e['handle'] > 0
                                 and type(e.get('stamp')) is int
+                                and type(e.get('room')) is int and type(e.get('room_epoch')) is int
                                 and e.get('room') == room and e.get('room_epoch') == epoch for e in enemies)
-                        and all(r.get('room') == room and r.get('epoch') == epoch for r in rooms)
-                        and all(s.get('room') == room for s in states))
+                        and all(room_post_matches(r, room, epoch) for r in rooms)
+                        and all(type(s.get('room')) is int and s.get('room') == room
+                                and type(s.get('phase')) is int and s['phase'] == 0
+                                and s.get('frontier') == '00000000' for s in states))
             if complete:
                 if tick in requested and states and (not rooms or rooms[0].get('completed') is True):
                     sample = positions(states[0], roster, enemies, nearest)
@@ -180,7 +228,6 @@ def summarize(case, at_ticks=(), nearest=3):
                 if key not in previous_player or previous_player[key] != hp:
                     emit('player_hp', hp=hp, previous_hp=previous_player.get(key))
                 previous_player[key] = hp
-    launch_fact, launch = frontier.document(case / 'launch.json')
     comparison_fact, comparison = frontier.document(case / 'comparison.json')
     verification_fact, verification = frontier.document(case / 'verification.json')
     verification = verification or {}
@@ -216,7 +263,7 @@ def summarize(case, at_ticks=(), nearest=3):
             'launch': launch_fact, 'terminal': {k: terminal.get(k) for k in ('tick', 'room', 'phase', 'state', 'scene', 'frontier')},
             'requested_cap': cap, 'cap_reached': terminal.get('tick') >= cap if cap is not None and terminal.get('tick') is not None else None,
             'frontier_observed_at_terminal': frontier_hit, 'room_epochs': list(epochs.values()),
-            'scope': 'Recorded observations only; verified means recorded proof hashes/status/terminal agree, not independent gameplay acceptance. Null epoch is unassigned; no epoch carried across missing observations. Appearance/absence requires verified trace and consecutive complete unique consistent rosters; neither implies birth/death. HP deltas can span observation gaps. Cap attainment does not establish process completion.'}
+            'scope': 'Recorded observations only; verified means recorded proof hashes/status/terminal agree, not independent gameplay acceptance. Null epoch is unassigned; no epoch carried across missing observations. Outside R102 the room post has no R102 owner epoch; positions use only the same-tick roster epoch and do not establish a room entry or R102 outcome. Appearance/absence requires verified trace and consecutive complete unique consistent rosters; neither implies birth/death. HP deltas can span observation gaps. Cap attainment does not establish process completion.'}
 
 
 def main():
