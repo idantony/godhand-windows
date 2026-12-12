@@ -73,12 +73,43 @@ static void check_warm_save_owners(gh_startup_host *h,gh_game_services_scene_vie
   if(warm)C(!gh_task_threads_cancel(h->threads,0));
  }
 }
+static void check_default_room_work(void)
+{
+ gh_heap *heap,*foreign;C(!gh_heap_create(4096,&heap)&&!gh_heap_create(4096,&foreign));
+ gh_r207_allocation owners[GH_DEFAULT_ROOM_WORK_COUNT]={0};
+ static const size_t sizes[]={12,4,0x138,4,0x24};
+ C(gh_default_room_work_valid(heap,owners));
+ for(unsigned i=0;i<GH_DEFAULT_ROOM_WORK_COUNT;i++){
+  C(!gh_heap_allocate(heap,sizes[i],16,owners+i));memset(owners[i].pointer,0x5a,sizes[i]);
+  C(gh_default_room_work_valid(heap,owners));
+ }
+ size_t used=gh_heap_used(heap);C(used==368);
+ for(unsigned i=0;i<GH_DEFAULT_ROOM_WORK_COUNT;i++){
+  gh_r207_allocation original=owners[i],bad;
+  owners[i].owner=foreign;C(!gh_default_room_work_valid(heap,owners));owners[i]=original;
+  C(!gh_heap_allocate(heap,sizes[i]+1,16,&bad));owners[i]=bad;
+  C(!gh_default_room_work_valid(heap,owners));owners[i]=original;C(!gh_heap_release(heap,bad));
+  owners[i].pointer=NULL;C(!gh_default_room_work_valid(heap,owners));owners[i]=original;
+ }
+ gh_r207_allocation save=owners[3];owners[3]=owners[1];C(!gh_default_room_work_valid(heap,owners));owners[3]=save;
+ C(gh_default_room_work_valid(heap,owners)&&gh_heap_used(heap)==used);
+ for(unsigned i=0;i<GH_DEFAULT_ROOM_WORK_COUNT;i++){
+  C(((uint8_t*)owners[i].pointer)[0]==0x5a);
+  C(!gh_heap_release(heap,owners[i]));C(!gh_default_room_work_valid(heap,owners));
+  owners[i]=(gh_r207_allocation){0};C(gh_default_room_work_valid(heap,owners));
+ }
+ C(!gh_heap_used(heap)&&!gh_heap_destroy(heap)&&!gh_heap_destroy(foreign));
+}
 int main(int argc,char **argv){
+ check_default_room_work();
  C(argc==3);gh_startup_host *h=calloc(1,sizeof(*h));C(h&&!gh_heap_create(64*1024*1024,&h->heap));gh_startup_arena_diagnostic d;
  pass(h,0x754210);pass(h,0x754230);
  gh_r207_allocation unknown;C(!gh_heap_allocate(h->heap,37,16,&unknown));
  C(gh_startup_external_arena_guard(h,0x754210,&d)==GH_RESET_UNSUPPORTED&&d.frontier==0x30ed5c&&d.allocation.pointer==unknown.pointer&&d.bytes==37&&!d.original_arena);
  C(gh_heap_used(h->heap)==37&&!gh_heap_release(h->heap,unknown));
+ C(!gh_heap_allocate(h->heap,0x138,16,&unknown));
+ C(gh_startup_external_arena_guard(h,0x754210,&d)==GH_RESET_UNSUPPORTED&&d.bytes==0x138&&d.allocation.pointer==unknown.pointer);
+ C(!gh_heap_release(h->heap,unknown)); /* Equal size never establishes R103 identity. */
  gh_r207_allocation a,b,foreign;C(!gh_heap_allocate(h->heap,11,16,&a)&&!gh_heap_allocate(h->heap,13,16,&b));size_t bytes;gh_r207_allocation unmatched;
  gh_r207_allocation expected[]={a,b};C(!gh_heap_verify_membership(h->heap,expected,2,&unmatched,&bytes)&&!bytes);
  expected[1]=a;C(gh_heap_verify_membership(h->heap,expected,2,&unmatched,&bytes)==GH_MEM_OWNER);expected[1]=b;

@@ -1,3 +1,4 @@
+#include "default_room_work_owners.h"
 #include "../core/game_om300_retire.h"
 #include "../core/game_object_sound.h"
 #include "../core/game_player_square_frame.h"
@@ -9919,15 +9920,12 @@ gh_game_services_status gh_game_services_tutorial_owner(const gh_game_services *
  return gh_cockpit_tutorial_heap_owner(&s->tutorial,s->b.assets->heap,out,bytes)?GH_SERVICES_ASSET:GH_SERVICES_OK;
 }
 
-gh_game_services_status gh_game_services_default_room_work_owners(const gh_game_services *s,gh_r207_allocation out[2])
+gh_game_services_status gh_game_services_default_room_work_owners(const gh_game_services *s,gh_r207_allocation out[GH_DEFAULT_ROOM_WORK_COUNT])
 {
  if(!s||!out||!s->b.assets||!s->b.assets->heap)return GH_SERVICES_ARGUMENT;
- out[0]=out[1]=(gh_r207_allocation){0};
- const gh_r207_allocation owners[2]={s->r100.work,s->r101_work};
- if(owners[0].pointer&&owners[0].pointer==owners[1].pointer)return GH_SERVICES_ASSET;
- for(unsigned i=0;i<2;i++)if(owners[i].pointer){size_t bytes;
-  if(owners[i].owner!=s->b.assets->heap||(i==0&&s->r100.heap!=s->b.assets->heap)||
-     gh_heap_allocation_bytes(s->b.assets->heap,owners[i],&bytes)||(i==0&&bytes!=12))return GH_SERVICES_ASSET;
- }
- out[0]=owners[0];out[1]=owners[1];return GH_SERVICES_OK;
+ memset(out,0,sizeof(*out)*GH_DEFAULT_ROOM_WORK_COUNT);
+ const gh_r207_allocation owners[GH_DEFAULT_ROOM_WORK_COUNT]={s->r100.work,s->r101_work,s->r103_work,s->r104_work,s->r200_work};
+ if((s->r100.work.pointer&&s->r100.heap!=s->b.assets->heap)||
+    !gh_default_room_work_valid(s->b.assets->heap,owners))return GH_SERVICES_ASSET;
+ memcpy(out,owners,sizeof(owners));return GH_SERVICES_OK;
 }

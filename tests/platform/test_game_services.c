@@ -21,8 +21,9 @@ static int state1(void*p,gh_game_loop*l){context*c=p;(void)l;c->calls[1]++;if(!c
  CHECK(!gh_game_services_collect_deferred_enemies(c->services,&collected_frontier)&&!collected_frontier);
  CHECK(gh_game_services_collect_deferred_enemies(c->services,NULL)==GH_SERVICES_ARGUMENT);
  CHECK(gh_game_services_collect_deferred_enemies(NULL,&collected_frontier)==GH_SERVICES_ARGUMENT);
- gh_r207_allocation room_work_owners[2];
+ gh_r207_allocation room_work_owners[GH_DEFAULT_ROOM_WORK_COUNT];
  CHECK(!gh_game_services_default_room_work_owners(c->services,room_work_owners)&&!room_work_owners[0].pointer&&!room_work_owners[1].pointer);
+ for(unsigned wi=0;wi<GH_DEFAULT_ROOM_WORK_COUNT;wi++)CHECK(!room_work_owners[wi].pointer);
  CHECK(gh_game_services_default_room_work_owners(c->services,NULL)==GH_SERVICES_ARGUMENT);
  gh_r207_allocation tutorial_owner;size_t tutorial_bytes;
  CHECK(!gh_game_services_tutorial_owner(c->services,&tutorial_owner,&tutorial_bytes)&&!tutorial_owner.pointer&&!tutorial_bytes);

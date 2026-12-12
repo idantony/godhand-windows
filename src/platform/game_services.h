@@ -1,5 +1,6 @@
 #ifndef GH_GAME_SERVICES_H
 #define GH_GAME_SERVICES_H
+#include "default_room_work_owners.h"
 #include "native_enemy_observation.h"
 #include "../core/game_scene_at_step.h"
 #include "../core/game_start.h"
@@ -288,9 +289,9 @@ gh_game_services_status gh_game_services_destroy(gh_game_services *);
 /* Original147028 passes754220 explicitly. Proves the native allocation live
  * and its published tutorial image spans before reporting that owner. */
 gh_game_services_status gh_game_services_tutorial_owner(const gh_game_services *,gh_r207_allocation *,size_t *);
-/* Fixed typed owner slots: R100 REL208 and R101 REL100 use the default
- * heap selected as754220. Empty slots stay zero; validates live allocations. */
-gh_game_services_status gh_game_services_default_room_work_owners(const gh_game_services *,gh_r207_allocation out[2]);
+/* Fixed typed owner slots: R100/R101/R103/R104/R200 use default754220.
+ * Empty slots stay zero; validates independent live allocations and sizes. */
+gh_game_services_status gh_game_services_default_room_work_owners(const gh_game_services *,gh_r207_allocation out[GH_DEFAULT_ROOM_WORK_COUNT]);
 gh_game_services_status gh_game_services_r101_work_owner(const gh_game_services *,gh_r207_allocation *);
 #ifdef __cplusplus
 }
