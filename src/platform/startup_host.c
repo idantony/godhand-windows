@@ -505,6 +505,30 @@ static gh_id_error scene_cockpit_trans(void *context,gh_id_base *base,uint32_t *
     gh_startup_host *h=context;gh_id_draw_job jobs[640];size_t count=0;gh_id_frontier f={0};
     gh_id_error e=gh_id_jobs_collect_visible(base,jobs,640,&count,&f);
     if(e){if(frontier)*frontier=f.address;return e;}
+#ifdef GH_NATIVE_STARTUP_QA
+    /* Bounded startup evidence for the four original left-HUD IDs. Integer
+     * bit copies avoid evaluating floating values or changing game state. */
+    if(base->resource_number==1){
+        static unsigned samples[4];
+        const int slot=base->id==0?0:base->id==12?1:base->id==1?2:base->id==20?3:-1;
+        fenv_t hud_env;const int hud_errno=errno;
+        if(slot>=0&&samples[slot]<3&&!fegetenv(&hud_env)){
+            unsigned sample=samples[slot]++;
+            fprintf(stderr,"QA_HUD_ID base%d room%u sample%u hide%u entries%u visible%zu\n",
+                base->id,h->work.room,sample,(unsigned)base->hide,base->entry_count,count);
+            if(!sample)for(unsigned j=0;j<base->entry_count&&j<64;++j){
+                const gh_id_entry *entry=&base->entries[j];uint32_t x,y,sx,sy;
+                memcpy(&x,&entry->draw_x,4);memcpy(&y,&entry->draw_y,4);
+                memcpy(&sx,&entry->draw_scale_x,4);memcpy(&sy,&entry->draw_scale_y,4);
+                fprintf(stderr,"QA_HUD_ENTRY base%d entry%u flags%08X color%08X xy%08X,%08X scale%08X,%08X parent%d kind%u texture%u bank%u depth%d\n",
+                    base->id,j,entry->flags,entry->color,x,y,sx,sy,entry->parent_ref,
+                    (unsigned)entry->kind,(unsigned)entry->b8a,(unsigned)entry->b8d,entry->h8e);
+            }
+            (void)fesetenv(&hud_env);
+        }
+        errno=hud_errno;
+    }
+#endif
     if(base->resource_number==0x1d&&base->packed.bytes&&count){
         gh_bundle packed;
         gh_bundle_entry text;

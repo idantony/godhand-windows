@@ -87,8 +87,11 @@ static gh_id_error work(gh_game_cockpit *s,unsigned o,int id,unsigned field,gh_i
 static gh_id_error hide(gh_game_cockpit *s,unsigned o,int id){return gh_id_base_set_family_display(s->runtime,base(s,o),id,0);}
 static gh_id_error restart(gh_game_cockpit *s,unsigned o){return gh_id_base_restart_anim(base(s,o),rnd,s->random);}
 #define TRY(x) do{gh_id_error error_=(x);if(error_)return error_;}while(0)
-static gh_id_error cache(gh_game_cockpit *s,unsigned o,unsigned count,unsigned field,int hidden){
- for(unsigned i=0;i<count;i++){gh_id_entry *e;if(hidden)TRY(hide(s,o,(int)i));TRY(work(s,o,(int)i,field+i*4,&e));}return GH_ID_OK;
+static gh_id_error cache(gh_game_cockpit *s,unsigned o,unsigned count,unsigned field,int restore_source){
+ /* Original 2AA3D8 resolves the entry and invokes 2AA2D0. It restores
+  * source fields; SetFamilyDisplay(false) is a different invocation. */
+ for(unsigned i=0;i<count;i++){gh_id_entry *e;TRY(work(s,o,(int)i,field+i*4,&e));
+  if(restore_source)TRY(gh_id_entry_restore_source_002aa2d0(base(s,o),e));}return GH_ID_OK;
 }
 /* Actual2ACDC8 pointer lookup, without assuming its texture format/decoding. */
 static gh_id_error texture(gh_game_cockpit *s,uint32_t n,gh_id_view *out){

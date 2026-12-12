@@ -7,10 +7,10 @@
 #include "../../src/assets/tim2.h"
 #include "../../src/core/id_texture_polygon.h"
 #define C(x) do{if(!(x)){fprintf(stderr,"FAIL%d %s\n",__LINE__,#x);exit(1);}}while(0)
-typedef struct {gh_id_draw_job jobs[512];size_t count;int calls;int ids[12];gh_cockpit_fan fan;unsigned fan_count,sound_count,sound_program,fade_count,retry_count,title_count;int title_fail_once;int fail_id,fail_once;} queue;
+typedef struct {gh_id_draw_job jobs[512];size_t count;int calls;int ids[12];size_t visible[12];gh_cockpit_fan fan;unsigned fan_count,sound_count,sound_program,fade_count,retry_count,title_count;int title_fail_once;int fail_id,fail_once;} queue;
 static gh_id_error enqueue(void*p,gh_id_base*b,uint32_t*f){queue*q=p;gh_id_frontier frontier={0};size_t n=0;if(q->calls>=12)return GH_ID_CAPACITY;
  if(q->fail_once&&b->id==q->fail_id){q->fail_once=0;*f=0x2aac28;return GH_ID_CAPACITY;}
- gh_id_error e=gh_id_jobs_collect_visible(b,q->jobs+q->count,512-q->count,&n,&frontier);if(e){*f=frontier.address;return e;}q->count+=n;q->ids[q->calls++]=b->id;return GH_ID_OK;
+ gh_id_error e=gh_id_jobs_collect_visible(b,q->jobs+q->count,512-q->count,&n,&frontier);if(e){*f=frontier.address;return e;}q->count+=n;q->visible[q->calls]=n;q->ids[q->calls++]=b->id;return GH_ID_OK;
 }
 static gh_id_error enqueue_fan(void*p,const gh_cockpit_fan*fan,uint32_t*f){queue*q=p;(void)f;if(q->fan_count)return GH_ID_CAPACITY;q->fan=*fan;q->fan_count++;return GH_ID_OK;}
 static gh_id_error game_over_sound(void *p,unsigned program,uint32_t *frontier)
@@ -55,7 +55,11 @@ int main(int argc,char**argv){
  C(q.calls==3&&q.ids[0]==13&&q.ids[1]==15&&q.ids[2]==1&&raw[0x6e0+0x5dc]==1); /* samefailedframe not replayed */
  size_t jobs=q.count;cb.save=sv;C(gh_game_cockpit_trans_001410a8(s,&work,&cb)==GH_ID_UNSUPPORTED&&gh_game_cockpit_frontier(s)==0x15c410&&q.count==jobs&&q.calls==3);
  cb.fan=enqueue_fan;C(!gh_game_cockpit_trans_001410a8(s,&work,&cb)&&q.fan_count==1&&q.fan.ready);
- static const int sequence[]={13,15,1,0,12,10,19};C(q.calls==7);for(unsigned k=0;k<7;k++)C(q.ids[k]==sequence[k]);jobs=q.count;
+ static const int sequence[]={13,15,1,0,12,10,19};C(q.calls==7);for(unsigned k=0;k<7;k++)C(q.ids[k]==sequence[k]);
+ /* Original 2AA3D8 restores source fields, not display suppression. The
+  * independent fan must not mask empty rank/life/Heat/slot queues. */
+ C(q.visible[2]>0&&q.visible[3]>0&&q.visible[4]>0);
+ fprintf(stderr,"HUD_VISIBLE rank%zu lifeHeat%zu slots%zu\n",q.visible[2],q.visible[3],q.visible[4]);jobs=q.count;
  C(fegetround()==FE_DOWNWARD&&fesetround(FE_TONEAREST)==0);
  gh_id_base *rank;
  C(!gh_game_cockpit_base(s,0x1910,&rank)&&rank->id==31);

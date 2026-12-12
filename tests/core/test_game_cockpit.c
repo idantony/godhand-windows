@@ -85,6 +85,18 @@ CHECK(gh_disc_open(argv[1],&d)==GH_DISC_OK);
   CHECK(u32(fields+w.offset+0x80)==w.vtable);
  }
  CHECK(gh_game_cockpit_base(c,0x460,&base)==GH_ID_OK && base->playing);
+ /* Original 141B88/141BD8/141C18 call 2AA3D8 (restore source), not
+  * SetFamilyDisplay(false). No new persistent suppression may be invented. */
+ const unsigned hud_bases[]={0x460,0x540,0x5f0};
+ for(unsigned h=0;h<3;h++){
+  CHECK(!gh_game_cockpit_base(c,hud_bases[h],&base));
+  unsigned visible=0;
+  for(unsigned k=0;k<base->entry_count;k++){
+   CHECK((base->entries[k].flags&0x20000000u)==(u32(base->entries[k].source+4)&0x20000000u));
+   visible+=!(base->entries[k].flags&0x20000000u);
+  }
+  CHECK(visible);
+ }
  CHECK(gh_game_cockpit_entry_at(c,0x460+0xc8,&entry)==GH_ID_OK && (entry->flags&0x400));
  CHECK(gh_game_cockpit_entry_at(c,0xea0+0x94,&entry)==GH_ID_OK && entry->scale_x==0 && entry->color_base==0x50808080);
  CHECK(gh_game_cockpit_entry_at(c,0xea0+0xe4,&entry)==GH_ID_OK && (entry->flags&8));
