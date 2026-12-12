@@ -4232,6 +4232,17 @@ static int registered_unarmed_destination_owner(const gh_enemy202_move *s,const 
     return registered_unarmed_destination_kind(s,p,1);
 }
 
+/* Original211C08 reaches212670 after262AA8 returns zero for MD1 too.
+ * Authenticate its real idle/turn invocation, not a placement or room. */
+static int registered_em03_destination_idle(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->pending_ai_pc==0x211c08&&word(p+0x564)==0x203&&
+        registered_unarmed_destination_owner(s,p)&&registered_canonical_em02_grab_owner(s,p)&&
+        s->runtime.entry->initialize.model.occurrence==1&&
+        completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)&&
+        (bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650));
+}
+
 static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,float distance)
 {
     const unsigned room=s->enemy->b.entry.work->room,stamp=half(p+0x640);
@@ -5321,7 +5332,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                 const int r100_far_em03=room_work->room==0x100&&dependency==0x203&&
                     ((stamp==19&&!p[0x1650])||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6))&&
                     isfinite(distance)&&distance>144.0f;
-                if(registered_unarmed_em00_choice_owner(s,p)||r104_boss||r101_em00_stamp12(room_work->room,p)||r101_em00_stamp15(room_work->room,p)||
+                if(registered_unarmed_em00_choice_owner(s,p)||registered_em03_destination_idle(s,p)||r104_boss||r101_em00_stamp12(room_work->room,p)||r101_em00_stamp15(room_work->room,p)||
                     r101_em02_stamp5(room_work->room,p)||r101_em03_stamp0(room_work->room,p)||r101_em03_stamp13(room_work->room,p)||r102_em00||r103_arena_jumper(actor_state->entry)||r103_arena_boss(actor_state->entry)||
                     r103_arena_em0a(actor_state->entry)||r100_em0a||r102_gate_em0a(room_work,p)||
                     r100_stamp18_armed_approach(s->enemy,p)||r100_far_stamp18(s->enemy,p,distance)||

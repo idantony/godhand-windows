@@ -1,3 +1,78 @@
+/* Same completed original C1 as the live REL2288 destination actor's idle.
+ * Existing MD0 vectors cover the common arithmetic; here exercise its MD1
+ * owner, far/clock paths, full MT and strict resource/call negatives. */
+static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
+ gh_enemy_actor *enemy,const gh_title_player_view *player,const gh_motion_ik_globals *ik,
+ const uint8_t *baseline,const gh_enemy_request *request,const gh_object_view *resource)
+{
+ gh_actor_model *model=&enemy->entry.initialize.model.model;
+ gh_boot_work *work=enemy->entry.b.work;
+ const unsigned occurrence=enemy->entry.initialize.model.occurrence;
+ C(occurrence==1&&request->dependency_kind==0x203);
+ const uint32_t player_hp=read_word(player->bytes+0x548);
+ word_at(player->bytes+0x548,0x00640002); /* Live two-HP caller, as in the replay. */
+ for(unsigned trial=0;trial<11;++trial){
+  uint8_t *raw=model->root.bytes;memcpy(raw,baseline,GH_EM202_BYTES);
+  enemy->entry.request=*request;enemy->entry.resource=*resource;enemy->entry.published=1;
+  enemy->entry.initialize.model.occurrence=occurrence;model->native_identity=model;
+  work->room=0x100;word_at((uint8_t *)work+0x210,1);
+  landing_release_probe release={.actor=&model->root};
+  enemy->motion.motion=(gh_actor_motion){.b={.model=model,.work=work,
+   .resource=resource->bytes,.resource_bytes=resource->file_extent,.ik_globals=ik,
+   .effect=landing_release,.context=&release},.bound=1,.complete=1};
+  model->motion_owner=&enemy->motion.motion;
+  word_at(raw+0x570,7);word_at(raw+0x574,2);
+  gh_actor_motion_call call={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&call,&enemy->motion.motion,
+   &enemy->motion.motion.b,read_word(resource->bytes+0x648),read_word(resource->bytes+0x64c),0,10,0,1));
+  C(!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+  word_at(raw+0x2f4,0x10000);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,1);
+  word_at(raw+0x16c0,0);word_at(raw+0x1734,0);word_at(raw+0x770,0);word_at(raw+0x17cc,0);
+  word_at(raw+0x16d0,0x04000402);word_at(raw+0x16d4,0x08000000);word_at(raw+0x16d8,trial==1?4:0);
+  word_at(raw+0x1644,0x40000000);word_at(raw+0x768,0);word_at(raw+0x760,0);
+  word_at(raw+0x104,0);word_at(raw+0x618,0x43800000);word_at(raw+0x5f4,trial==1?2:0);
+  float target[3];memcpy(target,model->root.alias_f0,12);target[2]+=16;
+  memcpy(raw+0x16a0,target,12);
+  word_at(raw+0x6ec,0);word_at(raw+0x16ec,0);word_at(raw+0x17d0,0);raw[0x17c3]=0;
+  switch(trial){
+   case 2:model->native_identity=NULL;break;
+   case 3:enemy->entry.published=0;break;
+   case 4:enemy->motion.motion.original_call.blend_frames=3;break;
+   case 5:word_at(raw+0x16c4,5);break;
+   case 6:enemy->entry.request.dependency_flags=1;break;
+   case 7:enemy->entry.resource.file_extent_known=0;break;
+   case 8:enemy->entry.initialize.model.occurrence=0;break;
+   case 9:enemy->entry.request.entry_number++;break;
+   case 10:enemy->motion.motion.original_call.resource_bytes--;break;
+  }
+  uint8_t before[GH_EM202_BYTES];memcpy(before,raw,sizeof(before));
+  gh_game_mt_seed_0030f2b0(&enemy->entry.b.init->random,91);
+  const gh_game_mt expected=enemy->entry.b.init->random;
+  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46,.player_aux_698_known=1};
+  const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes);
+  if(trial<2){
+   if(move.frontier==0x212670||move.frontier==0x262aa8)
+    fprintf(stderr,"MD1 idle trial%u pc%X state%X\n",trial,move.frontier,read_word(raw+0x2f4));
+   C(move.frontier!=0x212670&&move.frontier!=0x262aa8);
+   if(read_word(raw+0x2f4)!=(trial==1?0x10000u:0x600u))
+    fprintf(stderr,"MD1 idle state trial%u actual%X pc%X stage%u clock%u\n",trial,read_word(raw+0x2f4),move.frontier,move.substate67_stage,read_word(raw+0x5f4));
+   C(read_word(raw+0x2f4)==(trial==1?0x10000u:0x600u));
+   C(read_word(raw+0x5f4)==(trial==1?1u:0u));
+   const unsigned stage=move.substate67_stage;
+   (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes);
+   C(move.substate67_stage==stage);
+  }else{
+   C(status!=GH_ACTOR_MOTION_OK&&!memcmp(before,raw,sizeof(before)));
+  }
+  C(!memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected))&&
+    read_word(raw+0x548)==0x004a004a);
+ }
+ enemy->entry.request=*request;enemy->entry.resource=*resource;enemy->entry.published=1;
+ enemy->entry.initialize.model.occurrence=occurrence;model->native_identity=model;
+ word_at(player->bytes+0x548,player_hp);
+ puts("PASS canonical MD1 mode1 idle212670: real C1, far approach and wait-clock tail, fullMT/HP/retry and9 owner/unsupported-call negatives");
+}
+
 /* Real factory/resource ownership; original mode1 rows, no room/stamp gate. */
 static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
  const uint8_t *resource,size_t resource_bytes,const gh_bundle *room)
@@ -95,6 +170,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
    }
    C(!memcmp(&random,&init->random,sizeof(random))&&read_word(raw+0x548)==0x004a004a);
   }
+  if(d==2)registered_md1_destination_idle(elf,elf_bytes,enemy,&player,&ik,baseline,&request,&original_resource);
   init->enemy_actors[enemy->entry.slot]=&enemy->entry.object;model->native_identity=model;
   enemy->entry.request=request;enemy->entry.resource=original_resource;enemy->entry.published=1;
   C(!gh_enemy_entry_abort_prefix(&enemy->entry));
