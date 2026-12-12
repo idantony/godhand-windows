@@ -3791,6 +3791,13 @@ gh_action_step_status gh_game_services_r102_ticket_action(void *context,uint32_t
  return GH_ACTION_STEP_OK;
 }
 
+/* 2C2080 reads 00747A24 = Work007474A0 +584. The original
+ * dsrl3/andi1 tests bit3 for every room, including R102. */
+static int room_jump_locked_002c2078(const gh_boot_work *work)
+{
+ return (u32((const uint8_t *)work+0x584)&8u)!=0;
+}
+
 #ifdef GH_NATIVE_STARTUP_QA
 /* CPU-only diagnostics; never clear pad, advance a task, or alter a door. */
 static void qa_door_event(const gh_game_services *s,const char *event,int status)
@@ -3830,8 +3837,7 @@ gh_action_step_status gh_game_services_room_jump_action(gh_game_services *servic
  if(gh_scenario_clear_pad_0031b410(work)){*frontier=0x31b410;return GH_ACTION_STEP_CALLEE;}
  w32((uint8_t *)work+8,0);
  w32(unit.bytes+0x50,u32(unit.bytes+0x50)|0x02000000u);
- const uint32_t work_lock=work->room==0x102?1u:8u;
- if(u32((const uint8_t *)work+0x584)&work_lock){QA_DOOR_EVENT(services,"locked",0);return GH_ACTION_STEP_OK;}
+ if(room_jump_locked_002c2078(work)){QA_DOOR_EVENT(services,"locked",0);return GH_ACTION_STEP_OK;}
 
  /* The default door units resolve the current authored JMP bundle. */
  gh_bundle room;

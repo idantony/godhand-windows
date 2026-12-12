@@ -16,6 +16,9 @@ class DoorObservation(unittest.TestCase):
         start = source.index("static void qa_door_event(const gh_game_services *s,")
         end = source.index("#define QA_DOOR_EVENT", start)
         helper = source[start:end]
+        guard_start = source.index("static int room_jump_locked_002c2078(")
+        guard_end = source.index("\n}", guard_start) + 2
+        helper += source[guard_start:guard_end]
         # Include the real service definitions but discard unrelated functions.
         read_end = source.index("\n", source.index("static uint32_t u32"))
         prefix = source[:read_end + 1]
@@ -29,6 +32,13 @@ int main(void) {
  s.door.target_room=0x103;s.door.begin_stage=3;
  f.state=1;f.count=7;f.time=30;
  gh_boot_work before=w;gh_screen_fade fade_before=f;gh_game_services service_before=s;
+ static const unsigned rooms[]={0x101,0x102,0x103,0x200};
+ for(unsigned i=0;i<4;i++)for(unsigned flags=0;flags<16;flags++){
+  w.room=rooms[i];w.flags=flags;
+  gh_boot_work saved=w;
+  if(room_jump_locked_002c2078(&w)!=((flags&8u)!=0)||memcmp(&saved,&w,sizeof(w)))return 2;
+ }
+ w=before;
  qa_door_event(&s,"request_result",0);
  if(memcmp(&before,&w,sizeof(w))||memcmp(&fade_before,&f,sizeof(f))||memcmp(&service_before,&s,sizeof(s)))return 1;
  return 0;
