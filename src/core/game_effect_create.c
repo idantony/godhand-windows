@@ -1563,6 +1563,18 @@ static int actor_ambient_request_bound(const gh_effect_create_call *c,const gh_e
     c->configuration_nested_scale==w(c->request.actor->bytes+0x114);
 }
 
+static int enemy_pressure_request(const gh_effect_create_request *request)
+{
+ return request->bank==0x58&&(request->index==7||request->index==0xf);
+}
+static int enemy_pressure_request_bound(const gh_effect_create_call *c,const gh_effect_create_bindings *b)
+{
+ return enemy_pressure_request(&c->request)&&
+    c->request.mode==(c->request.index==7?5:-1)&&c->request.selector==-1&&
+    b->model&&b->model->work==b->work&&registered_enemy_resource_owner(b->model,c->request.actor)&&
+    c->configuration_scale_explicit&&c->configuration_nested_scale==w(c->request.actor->bytes+0x114);
+}
+
 static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_create_bindings*b){
  uint32_t flags=w((const uint8_t*)b->work+0x5d8);if((flags&0x10000000u)||(!c->request.index&&c->request.bank!=3)){c->original_return=1;c->complete=1;return GH_EFFECT_OK;}
  if(c->request.bank==3){if(!c->configuration_305e88||c->request.actor||c->request.selector!=-1)return fail(c,0x305fb0,GH_EFFECT_UNSUPPORTED);return ambient_est(c);}
@@ -1589,6 +1601,13 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   if(!actor_ambient_request_bound(c,b))return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
   if(c->count!=2)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;++i)
+   if(!enemy_ambient_row(c->owner,c->request.index,(gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0}))
+    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+ }
+ if(enemy_pressure_request(&c->request)){
+  if(!enemy_pressure_request_bound(c,b))return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
+  if(c->count!=(c->request.index==7?2u:3u))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  for(unsigned i=0;i<c->count;i++)
    if(!enemy_ambient_row(c->owner,c->request.index,(gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0}))
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
@@ -2231,7 +2250,7 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
    }
   }
  }
- if(actor_ambient_request(&c->request)&&actor_ambient_request_bound(c,b)){
+ if((actor_ambient_request(&c->request)&&actor_ambient_request_bound(c,b))||enemy_pressure_request_bound(c,b)){
   emitter_metadata *issued=e->native->slots+slot;
   const gh_enemy_entry *entry=b->model->enemy_entry;
   issued->ambient_member=(uint8_t)c->request.index;issued->ambient_entry=entry;
@@ -2389,6 +2408,8 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
  if(c->request.actor&&(!c->request.actor->bytes||c->request.actor->size<0x2b5))return GH_EFFECT_ARGUMENT;gh_effect_status e=storage(c,b);if(e)return e;
  if(c->stage&&actor_ambient_request(&c->request)&&!actor_ambient_request_bound(c,b))
+  return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
+ if(c->stage&&enemy_pressure_request(&c->request)&&!enemy_pressure_request_bound(c,b))
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
  if(c->configuration_model&&(b->model!=c->configuration_model||
     b->work!=c->configuration_model->work||
@@ -3233,6 +3254,18 @@ unsigned gh_effect_enemy_ambient_member(const gh_actor_model *model,const gh_tit
 
 static int enemy_ambient_row(const gh_game_effects *owner,unsigned index,gh_effect_view record)
 {
+ if((index==7||index==0xf)&&record.bytes&&record.size==0x2f0){
+  gh_effect_view est;const uint8_t *r=record.bytes;const unsigned count=index==7?2:3;
+  if(gh_effect_est_at_00306030(owner,0x58,index,&est)||!est.bytes||
+     est.size<16+count*0x2f0||w(est.bytes+4)!=count||r[0xbe]!=4||r[0x128]||r[0x136])return 0;
+  for(unsigned row=0;row<count;row++)if(r==est.bytes+16+row*0x2f0){
+   if(index==7)return w(r)==(row?0x1ebe8010u:0x1eeee010u)&&
+      w(r+4)==(row?0x00c00000u:0x00800000u)&&r[0x133]==(row?0x1f:0)&&!r[0x28e]&&!h(r+0xc2);
+   return w(r)==0x1efe8010u&&w(r+4)==0x00c00000u&&!r[0x133]&&
+      r[0x28e]==(row==0?1:row==1?2:8)&&h(r+0xc2)==15;
+  }
+  return 0;
+ }
  if((index!=0xb&&index!=0xc&&index!=0xe)||!record.bytes||record.size!=0x2f0)return 0;
  const uint8_t *row=record.bytes;
  const uint32_t header=index==0xe?0x1e308010u:0x1e300010u;
@@ -3360,7 +3393,7 @@ int gh_effect_enemy_light_emitter_is_bound(const gh_game_effects *owner,
  }
  return v&&v->initialized&&v->payload&&v->payload_size==0x260&&
      h(v->payload+0x18c)==0x58&&
-     w(v->payload+0x110)==4&&
+     w(v->payload+0x110)==(h(v->payload+0x18e)==7?5u:h(v->payload+0x18e)==0xf?UINT32_MAX:4u)&&
      v->actor==v->selector&&v->model&&v->model->part_count>4&&v->part==v->model->parts+4&&
      issued_ambient_emitter(owner,v)&&
      enemy_ambient_row(owner,h(v->payload+0x18e),v->record);
@@ -3375,11 +3408,11 @@ int gh_effect_enemy_light_esp_is_bound(const gh_game_effects *owner,const gh_eff
   const uintptr_t base=(uintptr_t)owner->native->esp,at=(uintptr_t)v->payload;
   if(at>=base&&at-base<1024u*0x400u&&!((at-base)%0x400u)){
    const esp_metadata *m=owner->native->esps+(at-base)/0x400u;
-   if(m->enemy_ambient_member)return v->type==0&&v->payload_size==0x400&&
-     m->associated&&!m->quiesced&&!m->type&&m->serial==v->serial&&
+   if(m->enemy_ambient_member)return (v->type==0||v->type==0x1f)&&v->payload_size==0x400&&
+     m->associated&&!m->quiesced&&m->type==v->type&&m->serial==v->serial&&
      m->actor==v->actor&&m->selector==v->selector&&v->actor==v->selector&&
      m->record.bytes==v->record.bytes&&enemy_ambient_row(owner,m->enemy_ambient_member,v->record)&&
-     (!m->initialized||(w(v->payload+0x10c)==4&&h(v->payload+0x23a)==0x58&&
+     (!m->initialized||(w(v->payload+0x10c)==(m->enemy_ambient_member==7?5u:m->enemy_ambient_member==0xf?UINT32_MAX:4u)&&h(v->payload+0x23a)==0x58&&
                         h(v->payload+0x23c)==m->enemy_ambient_member));
    if(m->registered_roulette_light)return v->type==5&&v->payload_size==0x400&&
      w(v->payload+0x23a)==0x00610000u&&w(v->payload+0x10c)==6&&
@@ -4597,7 +4630,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  if(type==1&&!grenade_gradient&&!catapult&&!catapult_impact_gradient&&!ambient_gradient){
   *f=0x2faca8;return GH_EFFECT_UNSUPPORTED;
  }
- if(!vtable||(type==0x24&&!r200_attack)||(type==3&&!player_heat_root)||(type==0x1f&&!devil&&!event_trail&&!(player_attachment&&attack_profile==0x00210000u&&
+ if(!vtable||(type==0x24&&!r200_attack)||(type==3&&!player_heat_root)||(type==0x1f&&!devil&&!event_trail&&!(enemy_light&&attack_profile==0x00070058u)&&!(player_attachment&&attack_profile==0x00210000u&&
     (player_heat_active_row(r,8)||player_heat_active_row(r,9))))){*f=0x2faca8;return GH_EFFECT_UNSUPPORTED;}
  const int paired_kick=attack&&attack_profile==0x00500058u&&r103_paired_kick_row(r);
  const int roulette_charge=player_attachment&&w(source.payload+0x18c)==0x00190000u&&
@@ -4647,7 +4680,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   .source=e->native->slots[source_slot].source,
   .object=(registered_object||object_root||weapon)?e->native->slots[source_slot].object:(object_effect_owner){0},
   .object_profile=(registered_object||object_root)?attack_profile:0,
-  .enemy_ambient_member=(uint8_t)(!type&&enemy_light?attack_profile>>16:0),
+  .enemy_ambient_member=(uint8_t)((!type||type==0x1f)&&enemy_light?attack_profile>>16:0),
   .record=source.record,
   .actor=source.actor,
   .selector=source.selector,
@@ -5090,7 +5123,7 @@ int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_vi
    }
   }
  }
- if(v->type==0x1f)return gh_effect_devil_esp_is_bound(e,v)||
+ if(v->type==0x1f)return gh_effect_enemy_light_esp_is_bound(e,v)||gh_effect_devil_esp_is_bound(e,v)||
     (gh_effect_player_attachment_esp_is_bound(e,v)&&w(v->payload+0x23a)==0x00210000u&&
      (player_heat_active_row(v->record.bytes,8)||player_heat_active_row(v->record.bytes,9)));
  if(v->type==0x20&&gh_effect_em00_attack_esp_is_bound(e,v))return 1;
@@ -5695,7 +5728,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
     gh_effect_attack_esp_is_bound(effects,&view);
   if(!devil&&!heat_ready&&!heat_active&&(!gh_effect_emad_esp_is_bound(effects,&view)&&!(gh_effect_em03_esp_is_bound(effects,&view)||gh_effect_registered_object_esp_is_bound(effects,&view)))&&
      !gh_effect_enemy_light_esp_is_bound(effects,&view)&&!pincer)return GH_EFFECT_UNSUPPORTED;
-  const int known_trail=((devil||heat_active)&&view.type==0x1f)||(heat_ready&&view.type==9);
+  const int known_trail=((devil||heat_active||gh_effect_enemy_light_esp_is_bound(effects,&view))&&view.type==0x1f)||(heat_ready&&view.type==9);
   if(m->trail_pools&&(!known_trail||m->trail_pools!=native->trail_pools))
    return GH_EFFECT_UNSUPPORTED;
   if(m->heat.pools&&(!heat_active||view.type!=3||m->heat.pools!=native->trail_pools))
