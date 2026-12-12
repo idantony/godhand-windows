@@ -7,6 +7,7 @@
 #include "game_actor_model.h"
 #include "game_actor_motion.h"
 #include "game_actor_sequence.h"
+#include "game_player_square_attack.h"
 #include "game_actor_motion_step.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_damage.h"
@@ -950,8 +951,7 @@ static int default_recovery_record(const gh_sequence_sound_proof *proof)
     proof->sequence_offset==w(proof->resource+0x3e8)&&h(motion->pending_sound.sequence_record)==7;
 }
 
-/* The three PL00 SEQs in each verified combo row share the same CA variation
- * record. Capture its owner at request time, before a deferred pitch update. */
+/* Pin the original combo variation while the SEQ callback still owns it. */
 static int player_square_cc_record(const gh_sequence_sound_proof *proof)
 {
  const gh_actor_model *model=proof->model;
@@ -962,19 +962,11 @@ static int player_square_cc_record(const gh_sequence_sound_proof *proof)
     w(model->root.bytes+0x2f4)!=0x00010b00u||!motion||
     motion->b.borrowed_sequence_resource||motion->b.borrowed_resource_owner)return 0;
  const uint32_t skill=w(model->root.bytes+0x5e8);
- /* 12749C shares PL00 row 110 between skills 29, 30 and 31. Its
-  * frame-eight variation is listed after the frame-twelve voice. */
- const int triangle=skill>=29&&skill<=31;
- if(skill!=4&&skill!=10&&!triangle)return 0;
- const size_t row=triangle?0x110:skill==4?0x84:0xf0;
- if(proof->resource_bytes<row+16||motion->motion.offset!=w(proof->resource+row)||
-    proof->record_index!=(skill==10?0u:1u))return 0;
- const uint8_t *record=motion->pending_sound.sequence_record;
- const unsigned frame=triangle?8u:skill==4?6u:4u;
- if(w(record)!=(0x00ca0000u|frame)||w(record+4)!=4||w(record+8))return 0;
- return proof->sequence_offset==w(proof->resource+row+4)||
-        proof->sequence_offset==w(proof->resource+row+8)||
-        proof->sequence_offset==w(proof->resource+row+12);
+ return !proof->bank&&motion->motion.bytes==proof->resource&&
+    motion->motion.size==proof->resource_bytes&&
+    gh_player_combo_motion_ca_cue(skill,h(model->root.bytes+0x5f2),
+       proof->resource,proof->resource_bytes,motion->motion.offset,
+       proof->sequence_offset,proof->record_index,motion->pending_sound.sequence_record);
 }
 
 static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t program,

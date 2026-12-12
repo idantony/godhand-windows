@@ -105,6 +105,27 @@ int gh_player_combo_motion_alias(uint32_t skill,uint32_t known_skill)
  return actual&&actual==known;
 }
 
+/* 1269E0 selects one SEQ for the equipped skill. Some skills share an
+ * MTB3 but use unrelated SEQs. Match the actual cue in that style, including
+ * its authored frame and slot, before any deferred voice can outlive it. */
+int gh_player_combo_motion_ca_cue(uint32_t skill,unsigned style,
+ const uint8_t *resource,size_t bytes,size_t motion,size_t sequence,size_t index,
+ const uint8_t record[12])
+{
+ const combo_motion *clip=motion_for_skill(skill);
+ const unsigned variant=style<3?1:style==3?2:3;
+ if(!clip||!resource||!record||bytes<4||clip->rows[0]>bytes-4||
+    clip->rows[variant]>bytes-4||motion>bytes-4||sequence>bytes||bytes-sequence<0x20||
+    motion!=word(resource+clip->rows[0])||sequence!=word(resource+clip->rows[variant])||
+    memcmp(resource+motion,"mtb3",4))return 0;
+ const uint8_t *seq=resource+sequence;
+ if(memcmp(seq,"SEQ",4)||seq[0x1a]!=1)return 0;
+ const size_t offset=half(seq+12),count=half(seq+14);
+ if(offset<0x20||offset>bytes-sequence||count>(bytes-sequence-offset)/12||index>=count)return 0;
+ return (word(record)&0xffff0000u)==0x00ca0000u&&word(record+4)==4&&!word(record+8)&&
+    !memcmp(seq+offset+index*12,record,12);
+}
+
 int gh_player_combo_motion_shape_supported(uint32_t skill,unsigned side,
  uint32_t shape,uint32_t effect)
 {

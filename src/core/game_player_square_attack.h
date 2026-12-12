@@ -13,6 +13,9 @@ typedef struct {
 int gh_player_combo_motion_supported(uint32_t skill);
 /* Only already verified entries of the original switch are aliases. */
 int gh_player_combo_motion_alias(uint32_t skill,uint32_t known_skill);
+int gh_player_combo_motion_ca_cue(uint32_t skill,unsigned style,
+ const uint8_t *resource,size_t bytes,size_t motion,size_t sequence,size_t index,
+ const uint8_t record[12]);
 int gh_player_combo_motion_shape_supported(uint32_t skill,unsigned side,
  uint32_t shape,uint32_t effect);
 struct gh_actor_motion_bindings;

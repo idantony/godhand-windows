@@ -110,6 +110,45 @@ static batch_clip expected_clip_at(unsigned index)
  C(0);
  return (batch_clip){0};
 }
+static void check_combo_cues(const uint8_t *pl,size_t n)
+{
+ unsigned checked=0,accepted=0;
+ for(unsigned j=0;j<GH_EXPECTED_COMBO_SKILLS;++j){
+  const batch_clip expected=expected_clip_at(j);
+  const size_t motion=word(pl+expected.rows[0]);
+  for(unsigned variant=1;variant<=3;++variant){
+   const unsigned style=variant==1?0:variant+1;
+   const size_t sequence=word(pl+expected.rows[variant]);
+   if(expected.rows[0]==expected.rows[variant])continue;
+   C(sequence<=n&&n-sequence>=0x20&&!memcmp(pl+sequence,"SEQ",4));
+   const uint32_t header=word(pl+sequence+12);
+   const size_t start=header&0xffff,count=header>>16;
+   C(start<=n-sequence&&count<=(n-sequence-start)/12);
+   for(size_t i=0;i<count;++i){
+    const uint8_t *record=pl+sequence+start+i*12;
+    const int match=word(record)>>16==0xca&&word(record+4)==4&&!word(record+8);
+    C(gh_player_combo_motion_ca_cue(expected.skill,style,pl,n,motion,sequence,i,record)==match);
+    ++checked;
+    if(!match)continue;
+    ++accepted;
+    if(expected.skill==37)C(i==1&&word(record)==0x00ca0009);
+    C(!gh_player_combo_motion_ca_cue(53,style,pl,n,motion,sequence,i,record));
+    C(!gh_player_combo_motion_ca_cue(expected.skill,style,pl,n,motion+1,sequence,i,record));
+    C(!gh_player_combo_motion_ca_cue(expected.skill,style,pl,n,motion,sequence+1,i,record));
+    C(!gh_player_combo_motion_ca_cue(expected.skill,style,pl,n,motion,sequence,count,record));
+    C(!gh_player_combo_motion_ca_cue(expected.skill,style,pl,sequence+start+12*count-1,
+         motion,sequence,i,record));
+    C(!gh_player_combo_motion_ca_cue(expected.skill,style,pl,n,motion,SIZE_MAX,i,record));
+    if(expected.skill==4)C(!gh_player_combo_motion_ca_cue(95,style,pl,n,motion,sequence,i,record));
+    for(unsigned k=0;k<12;++k){
+     uint8_t changed[12];memcpy(changed,record,sizeof(changed));changed[k]^=1;
+     C(!gh_player_combo_motion_ca_cue(expected.skill,style,pl,n,motion,sequence,i,changed));
+    }
+   }
+  }
+ }
+ C(checked==715&&accepted==97);
+}
 static void check_saved_skill_dispatch(const gh_player_frame_bindings *original)
 {
  static const uint16_t rooms[]={0x100,0x103,0x104,0x200};
@@ -196,6 +235,7 @@ static void check_saved_skill_dispatch(const gh_player_frame_bindings *original)
   C(call.skill==expected.skill&&word(p+0x5e8)==0x72);
  }
  C(requests==4380);
+ check_combo_cues(b.resource,b.resource_bytes);
  C(!gh_player_combo_motion_supported(53)&&!gh_player_combo_motion_supported(0xff));
  C(!gh_player_combo_motion_alias(53,52)&&!gh_player_combo_motion_alias(100,29));
  /* The new non-contiguous style row is bounded before any request is
