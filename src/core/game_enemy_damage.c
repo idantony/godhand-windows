@@ -674,6 +674,54 @@ static int registered_player_ledger(const gh_enemy_actor *enemy,
     return 1;
 }
 
+static gh_actor_motion_status prospective_player_power_0028fb88(const uint8_t *,const gh_title_player_view *,
+ const gh_game_init_state *,int32_t,int,int32_t *,uint32_t *);
+
+/* Shared native MD0/TXE exchange identity; no current motion/SEQ predicate. */
+static int registered_em27_contact_owner(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ if(!enemy||!p||enemy->entry.object.view.bytes!=p||enemy->entry.object.view.size<=0x17bd||
+    enemy->entry.request.dependency_kind!=0x200||!(enemy->entry.request.dependency_flags&1u)||
+    word(p+0x564)!=0x227||word(p+0x1648)!=0x200||!(word(p+0x164c)&1u)||
+    word(p+0x6ec)||gh_enemy_timers_held_weapon(&enemy->timers)||gh_enemy_timers_room_weapon(&enemy->timers)||
+    p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2)return 0;
+ const gh_actor_motion_bindings *b=&enemy->motion.motion.b;
+ return enemy->entry.initialize.model.occurrence==0&&
+    b->resource==enemy->entry.resource.bytes&&b->resource_bytes==enemy->entry.resource.file_extent&&
+    b->work==enemy->entry.b.work&&!b->borrowed_resource_owner&&!b->borrowed_resource_entry&&
+    !b->borrowed_resource_handle&&!b->borrowed_resource_pools&&!b->borrowed_resource_snapshot_known&&
+    gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
+}
+
+/* Published ordinary combo Take after its reaction commit, including active
+ * Heat. The original271DA8 tests Heat/12C748 independently of skill/power. */
+static int r102_em27_heat_square_post(const gh_enemy_actor *enemy,
+ const gh_title_player_view *player)
+{
+ if(!enemy||!player||!player->bytes||player->size<0x1684||!enemy->entry.b.init||
+    !enemy->entry.b.work||enemy->entry.b.work->room!=0x102)return 0;
+ const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
+ if(!registered_em27_contact_owner(enemy,p)||half(p+0x640)!=4||p[0x1650]||
+    word(p+0x16c4)!=2||word(p+0x2f4)!=1||
+    !enemy->hitareas.created[0]||body->fallback||body->group!=2||body->state!=entry->b.init||
+    !body->bytes||body->size<0x64||gh_hitarea_object_actor(body,&owner)||owner!=&entry->object.view||
+    gh_hitarea_object_last_hit_actor(body,&source)||source!=player||
+    player->original_vtable214!=0x41d220||word(player->bytes+0x214)!=0x41d220||
+    half(player->bytes+0x2fe)!=0x100||word(player->bytes+0x5fc)||
+    entry->b.init->heat[0x10]!=1||!(word(player->bytes+0x15f4)&0x10u)||
+    word(body->bytes+0x40)||half(body->bytes+0x46)!=7||word(body->bytes+0x60)!=3||
+    (half(p+0x3ac)&0x100u))return 0;
+ const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
+ if(!(((power==3||power==4)&&program==100)||(power==6&&program==10)))return 0;
+ int32_t damage=0;uint32_t frontier=0;
+ if(prospective_player_power_0028fb88(p,player,entry->b.init,(int32_t)power,0,&damage,&frontier))return 0;
+ const uint32_t previous=word(p+0x17ac);
+ return damage>0&&previous>(uint32_t)damage&&previous<=INT16_MAX&&word(p+0x17b4)==power&&
+    half(p+0x54a)==previous-(uint32_t)damage;
+}
+
 static int registered_md2_player_ledger(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
@@ -686,20 +734,9 @@ static int registered_md2_player_ledger(const gh_enemy_actor *enemy,
  * its runtime dependency to 0227. Validate the live table selectors. */
 int gh_enemy_em27_triangle_take(const gh_enemy_actor *enemy,const uint8_t *p)
 {
-    if(!enemy||!p||enemy->entry.object.view.bytes!=p||enemy->entry.object.view.size<=0x17bd||
-       enemy->entry.request.dependency_kind!=0x200||!(enemy->entry.request.dependency_flags&1u)||
-       word(p+0x564)!=0x227||word(p+0x1648)!=0x200||!(word(p+0x164c)&1u)||
-       word(p+0x6ec)||gh_enemy_timers_held_weapon(&enemy->timers)||gh_enemy_timers_room_weapon(&enemy->timers)||
-       p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2)return 0;
-    const gh_hitarea_object *body=&enemy->hitareas.units[0];
-    const gh_title_player_view *player=NULL;
-    const gh_actor_motion_bindings *b=&enemy->motion.motion.b;
-    return enemy->entry.initialize.model.occurrence==0&&
-        b->resource==enemy->entry.resource.bytes&&b->resource_bytes==enemy->entry.resource.file_extent&&
-        b->work==enemy->entry.b.work&&!b->borrowed_resource_owner&&!b->borrowed_resource_entry&&
-        !b->borrowed_resource_handle&&!b->borrowed_resource_pools&&!b->borrowed_resource_snapshot_known&&
-        gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
-        !gh_hitarea_object_last_hit_actor(body,&player)&&registered_player_ledger(enemy,body,player)&&
+    if(!registered_em27_contact_owner(enemy,p))return 0;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];const gh_title_player_view *player=NULL;
+    return !gh_hitarea_object_last_hit_actor(body,&player)&&registered_player_ledger(enemy,body,player)&&
         half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12;
 }
 
@@ -4737,7 +4774,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         actor->original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&half(p+0x2fe)==0x202&&
         !word(body->bytes+0x40)&&
         !gh_hitarea_object_last_hit_actor(body,&west_triangle_source)&&west_triangle_source==player;
-    if(heat_impact||west_scenery_impact||stamp10_heat_scenery||west_boosted_triangle){
+    if(heat_impact||west_scenery_impact||stamp10_heat_scenery||west_boosted_triangle||
+       (!call->effect&&r102_em27_heat_square_post(enemy,player))){
         /* 271CA8 keeps the manager path distinct. The unmanaged original
          * 271DA8 Heat/12C748 arm uses CORE0:40 at the 271518 point and
          * CORE121. Actual R100 tick7714 has OM303 Give2E/0 and boost591;
