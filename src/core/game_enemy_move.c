@@ -16657,6 +16657,25 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     }
     return advance_state0_tail(s,p);
 }
+/* 24CCF0/270C78 has already selected0F while an own-MD2 front Square
+ * remains issued. 258114 preserves its phase; 446684 selectsADC, then
+ * 446880 selects828 for phase8. No room/stamp or fresh Take is consulted. */
+static int registered_md2_stun_motion(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
+    !registered_md2_stun_context_owner(s)||invalid_registered_motion_witness(s)||
+    s->runtime.motion->b.borrowed_resource_snapshot_known||
+    !positive_hp(p)||half(p+0x2f4)!=0x0f01||p[0x2f7]||p[0x17c3]||
+    !isfinite(number(word(p+0x17cc)))||!isfinite(number(word(p+0x600)))||
+    !isfinite(number(word(p+0x5a8)))||!(number(word(p+0x5a8))>0))return 0;
+ const unsigned phase=p[0x2f6];
+ if(!phase)return (number(word(p+0x17cc))>0)&&(word(p+0x16d0)&0x80u)&&
+    completed_registered_motion_call(s,0,2,0)&&
+    (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0));
+ if(phase==1||phase==8)return completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0xadc);
+ return phase==9&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x828);
+}
+
 /* EM00's original 2580B8 stun motions, followed by the ordinary 258834 recovery. */
 static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t *p)
 {
@@ -16666,6 +16685,10 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
     const gh_boot_work *work=enemy->b.entry.work;
     gh_title_player_view *actor=&enemy->entry.object.view;
     uint32_t pc=0;
+    const int md2=registered_md2_stun_context_owner(s);
+    if(s->wait_resource.owner&&s->pending_ai_pc==0x2580b8&&
+       (!md2||(s->state1_phase==BIND&&!s->substate67_motion.active&&!registered_md2_stun_motion(s,p))))
+        return stop(s,0x2580b8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==BIND){
         const unsigned phase=p[0x2f6];
         if(p[0x2f7]||(phase>1&&phase!=8&&phase!=9))
@@ -16673,7 +16696,7 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
         if(!(phase&1u)){
             /* 258114 preserves phase 0 for dependency 0200. The 2581AC
              * table then selects 2581D0 and 2581FC, with row 5F0. */
-            const size_t row=r103_arena_em0a(&enemy->entry)?
+            const size_t row=(md2||r103_arena_em0a(&enemy->entry))?
                 (phase==8?0x828u:0xadcu):(phase==8?0x98u:0x5f0u);
             const gh_object_view *res=&enemy->entry.resource;
             if(!res->bytes||!res->file_extent_known||res->file_extent<row+8||
@@ -17987,7 +18010,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     const uint32_t dependency=word(p+0x564);
     if(s->enemy&&s->wait_resource.owner&&entry->request.dependency_kind==0x20a){
         const gh_object_source_witness *a=&s->wait_resource,*b=&entry->resource.source;
-        if((s->pending_ai_pc&&s->pending_ai_pc!=0x253de8)||
+        if((s->pending_ai_pc&&s->pending_ai_pc!=0x253de8&&s->pending_ai_pc!=0x2580b8)||
            !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
            !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
            invalid_registered_motion_witness(s)||
@@ -18097,7 +18120,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
         if(!(registered_em00_getup_owner(s,p)||registered_em00_escape_counter_owner(s,p)||((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
-             p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)||registered_default_zero_hp_fall(s,p)||registered_md2_knockdown(s,p)||registered_default_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
+             p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)||registered_default_zero_hp_fall(s,p)||registered_md2_stun_motion(s,p)||registered_md2_knockdown(s,p)||registered_default_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
             registered_charge_recoil_entry(s,p)||registered_r100_em0a_wall_motion(s,p)||registered_em00_wall_motion(s,p)||r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
               r102_east_em27(work,p)||r102_area11_em02(work,p))&&p[0x2f5]==0)||
@@ -18124,7 +18147,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if(!s->state1_phase){
-        if(wait||front||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p))s->wait_resource=entry->resource.source;
+        if(wait||front||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||registered_md2_stun_motion(s,p))s->wait_resource=entry->resource.source;
         p[0x1864]=0;
         if(p[0x2f6]==0){
             put(p+0x16d0,(word(p+0x16d0)&~0x8000u)|2u);
