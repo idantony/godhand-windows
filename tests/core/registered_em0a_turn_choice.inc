@@ -1,0 +1,62 @@
+/* The R102 exit guard is another registered EM0A. Exercise both sites
+ * in 214298 with the two real MD2 rows and a deterministic 26B1E8
+ * override. Stop at the downstream fade to inspect the chosen state. */
+static int check_em0a_turn_choice(const gh_enemy_actor_bindings *bindings,
+    gh_game_title_player *player,const void *elf,size_t elf_size)
+{
+    gh_enemy_actor_bindings b=*bindings;
+    const uint16_t room=b.entry.work->room;
+    const gh_game_mt random=b.entry.init->random;
+    b.entry.work->room=0x102;
+    b.entry.boot_elf=elf;
+    b.entry.boot_elf_bytes=elf_size;
+    gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));
+    CHECK(enemy);
+    gh_enemy_request request={.object_kind=0x202,.dependency_kind=0x20a,
+        .entry_number=19,.appearance=3,.position_xyz={0x447a0000,0,0x447a0000}};
+    gh_game_title_player *actor=NULL;
+    CHECK(!gh_enemy_actor_enter_002905d0(enemy,&b,&request,0,0,&actor)&&actor==&enemy->entry.object);
+    gh_actor_motion *motion=&enemy->motion.motion;
+    const gh_object_view *res=&enemy->entry.resource;
+    uint8_t *p=actor->view.bytes;
+    CHECK(gh_actor_motion_registered_em0a_resource(&motion->b));
+    for(unsigned mirror=0;mirror<2;++mirror){
+        p[0x17c3]=(uint8_t)mirror;
+        const size_t row=mirror?0x864:0x85c;
+        gh_actor_motion_call open={0};
+        CHECK(!gh_actor_motion_call_open_parameters_002a8578(&open,motion,&motion->b,
+            word(res->bytes+row),word(res->bytes+row+4),0,5,mirror?2:0,1));
+        CHECK(!gh_actor_motion_call_step_002a8578(&open)&&motion->sequence_valid);
+        const gh_actor_motion saved=*motion;
+        for(unsigned trial=0;trial<9;++trial){
+            *motion=saved;
+            memcpy(p+0x2f4,&(uint32_t){0x00010800},4);
+            memcpy(p+0x16d0,&(uint32_t){0x04200102},4);
+            memcpy(p+0x16c0,&(uint32_t){0x3f800000},4);
+            memcpy(p+0x1704,&(uint32_t){0x7fc00000},4);
+            memset(p+0x16d8,0,4);
+            enemy->timers.room_weapon_handle=0;
+            if(trial==2)motion->original_call.complete=0;
+            if(trial==3)motion->original_call.blend_frames=10;
+            if(trial==4)motion->original_call.candidate_offset+=4;
+            if(trial==5)motion->original_call.release_previous=0;
+            if(trial==6)motion->b.borrowed_resource_handle=1;
+            if(trial==7)enemy->timers.room_weapon_handle=1;
+            if(trial==8)motion->original_call.flags^=2;
+            gh_enemy202_move frame={.stage=10,.dispatch_pc=0x20f3c0,
+                .pending_ai_pc=0x214298,.substate67_stage=trial==1?59:56};
+            const gh_game_mt before=b.entry.init->random;
+            gh_actor_motion_status status=gh_enemy202_move_00208be0(&frame,enemy,&player->view,elf,elf_size);
+            CHECK(status&&!memcmp(&before,&b.entry.init->random,sizeof(before)));
+            if(trial<2)CHECK(frame.frontier==0x26ea50&&frame.substate67_stage==5&&word(p+0x2f4)==0x1300);
+            else CHECK(frame.frontier==0x262aa8&&word(p+0x2f4)==0x00010800);
+        }
+        *motion=saved;
+    }
+    CHECK(!gh_enemy_actor_shutdown_native(enemy));
+    free(enemy);
+    b.entry.work->room=room;
+    b.entry.init->random=random;
+    puts("PASS EM0A registered MD2 turn choice 2146F0 and 2147AC, both rows and seven invalid owners");
+    return 0;
+}
