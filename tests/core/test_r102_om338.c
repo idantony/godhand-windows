@@ -83,6 +83,8 @@ static uint8_t *load(gh_disc *disc,const char *path,size_t *size)
  return p;
 }
 
+#include "r102_door_pair_fixture.inc"
+
 int main(int argc,char **argv)
 {
  CHECK(argc==3);
@@ -356,6 +358,8 @@ int main(int argc,char **argv)
   CHECK(frame.complete&&!frontier&&actor[0x2f5]==1&&(word(actor+0x654)&0xffff)==14);
  }
  CHECK(serial==7&&!gh_om_factory_release(&factory)&&gh_heap_used(heap)==baseline);
+ uint8_t *door_pair=check_r102_door_pair(disc,&records,&bindings,&init,&tables);
+ CHECK(gh_heap_used(heap)==baseline);
  free(alternate);
  puts("PASS actual R102 OM331 authored TXE rows 0 and 1 choose the corresponding textures");
  puts("PASS actual R102 031B, 0336 and 0337 original geometry, boxes, fragment and Move profiles");
@@ -363,6 +367,7 @@ int main(int argc,char **argv)
  CHECK(!gh_game_object_pool_release_001fdfa8(hitareas,&frontier)&&!gh_scene_dynamic_release(&dynamic)&&
        !gh_scene_actors_reset_0012e800(&tables)&&!gh_collision_pairs_release(&pairs));
  gh_game_objects_destroy(local);
+ free(door_pair);
  gh_game_objects_destroy(global);
  CHECK(!gh_game_room_pools_release(&unrelated_pool));
  CHECK(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));

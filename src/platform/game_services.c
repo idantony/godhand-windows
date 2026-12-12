@@ -9537,6 +9537,7 @@ gh_game_services_status gh_game_services_trans_actor(gh_game_services*s,const gh
      (q->original_entry==0x18c120&&q->original_vtable==0x4238d8)||
      (q->original_entry==0x191dc0&&q->original_vtable==0x424128)||
      (q->original_entry==0x19c3a8&&q->original_vtable==0x425b90&&s->b.work->room==0x101)||
+     (q->original_entry==0x19d3c8&&q->original_vtable==0x425d48&&s->b.work->room==0x102)||
      (q->original_entry==0x198ce0&&q->original_vtable==0x425000)||
      (q->original_entry==0x18b318&&q->original_vtable==0x4237e8)||
      (q->original_entry==0x19c610&&q->original_vtable==0x425c78)||
