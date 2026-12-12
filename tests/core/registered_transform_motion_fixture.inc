@@ -229,6 +229,7 @@ static void transform_timer_effect_component(gh_enemy_entry *e,const gh_enemy_ac
 
 
 #include "registered_transform_idle_fixture.inc"
+#include "registered_transform_chase_fixture.inc"
 #include "registered_transform_attack_fixture.inc"
 #include "registered_transform_grab_fixture.inc"
 #include "registered_transform_counter_fixture.inc"

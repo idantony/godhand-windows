@@ -729,6 +729,10 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(flags==2&&!start&&blend==1&&root&&b->model->root.size>0x17c3&&
     root[0x17c3]&&rd(root+0x2f4)==0x6f00&&
     registered_transform_row(b,0x1d60,motion,candidate))return 1;
+ /* 213F30 keeps 276468's mirror through 2140D0 and 214138. */
+ if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
+    half(root+0x2f4)==0x0700&&!root[0x2f6]&&root[0x2f7]<=1&&
+    registered_transform_row(b,0x1c00,motion,candidate))return 1;
  /* Matched23566C passes the current mirror, start0/mix10 for EM20 grab.
   * The exact issued MD0/row is room-independent; this is not a new script. */
  if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&

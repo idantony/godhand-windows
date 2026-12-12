@@ -4683,9 +4683,11 @@ static int registered_devil_counter_motion(const gh_enemy202_move *s)
  if(half(p+0x2f4)==0x6900&&((p[0x2f6]<=1&&row!=0x1d50)||(p[0x2f6]==3&&row!=0x1d58)))return 0;
  return row!=SIZE_MAX&&c->motion_offset==word(r->bytes+row)&&c->candidate_offset==word(r->bytes+row+4);
 }
-static int registered_devil_idle_motion(const gh_enemy202_move *s)
+/* 211C08 idle and 213EA8 chase have the same C1/start0/mix10 contract.
+ * 2140D0 uses a single pair, unlike the two idle rows. */
+static int registered_devil_locomotion(const gh_enemy202_move *s,uint32_t pc)
 {
- if(s->pending_ai_pc!=0x211c08||!registered_devil_resource(s))return 0;
+ if(s->pending_ai_pc!=pc||!registered_devil_resource(s))return 0;
  const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
  const gh_object_view *r=&e->resource;const gh_actor_motion_invocation *call=&m->original_call;
  if(r->file_extent<0x1bd0||!m->bound||!m->complete||!m->sequence_valid||
@@ -4694,9 +4696,13 @@ static int registered_devil_idle_motion(const gh_enemy202_move *s)
     call->motion_offset!=m->motion.offset||call->candidate_offset!=m->sequence_offset||
     call->start_frame_bits||m->start_frame_bits||call->blend_frames!=10||m->blend_frames!=10||
     call->flags!=(m->b.model->root.bytes[0x17c3]?2u:0u)||m->flags!=call->flags)return 0;
- for(size_t row=0x1bc0;row<=0x1bc8;row+=8)
-  if(call->motion_offset==word(r->bytes+row)&&call->candidate_offset==word(r->bytes+row+4))return 1;
- return 0;
+ if(pc==0x213ea8)return bound_recovery_row(s,0x1c00);
+ return pc==0x211c08&&(bound_recovery_row(s,0x1bc0)||bound_recovery_row(s,0x1bc8));
+}
+
+static int registered_devil_idle_motion(const gh_enemy202_move *s)
+{
+ return registered_devil_locomotion(s,0x211c08);
 }
 
 /* 218AF8 calls262AA8 after the selector12 holding motion (C1), not
@@ -4771,7 +4777,7 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
     const float behind=number(word(p+0x760)),face=number(word(p+0x768));
     const float guard=number(word(p+0x17cc));
     const int registered=idle_caller?registered_devil_idle_motion(s):
-        (registered_devil_retreat_motion(s)||registered_devil_attack_motion(s)||
+        (registered_devil_locomotion(s,0x213ea8)||registered_devil_retreat_motion(s)||registered_devil_attack_motion(s)||
          registered_devil_front_motion(s)||registered_devil_counter_motion(s));
     if((entry->transform_owner&&!registered)||
         (work->room!=0x100&&!registered)||word(p+0x564)!=0x220||
@@ -6684,9 +6690,22 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
     uint32_t pc=0;
     const uint32_t dependency=word(p+0x564);
     const unsigned stamp=half(p+0x640);
-    const int devil=!s->enemy&&work->room==0x100&&dependency==0x220&&
-        half(p+0x2fe)==0x220&&stamp==0xff&&p[0x2f7]==1;
+    const int child=!s->enemy&&(runtime->entry->transform_owner||s->wait_resource.owner||
+        runtime->entry->request.flags!=0x00400000u);
+    const int devil=!s->enemy&&dependency==0x220&&half(p+0x2fe)==0x220&&stamp==0xff&&
+        (child?registered_devil_resource(s):(work->room==0x100&&p[0x2f7]==1));
     if(!s->enemy&&!devil)return stop(s,0x213ea8,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(child){
+        /* After 2705D8 the packed state can already describe the next AI.
+         * Only the issued chase pair survives the choice and tail. */
+        const int initial=!s->substate67_stage||s->substate67_stage==BIND;
+        const int bound=!initial||p[0x2f6]!=0;
+        if((initial&&(half(p+0x2f4)!=0x700||p[0x2f6]>1||p[0x2f7]>1))||
+           word(p+0x6ec)||runtime->timers->held||runtime->timers->room_weapon_handle||
+           runtime->timers->room_weapon_stage||(bound&&!registered_devil_locomotion(s,0x213ea8)))
+            return stop(s,0x213ea8,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!s->wait_resource.owner)s->wait_resource=runtime->entry->resource.source;
+    }
     const int gate_em0a=r102_gate_em0a(work,p);
     const int arena_em0a=r103_arena_em0a(runtime->entry);
     const int em0a=(dependency==0x20a&&!stamp&&p[0x1650]==3)||gate_em0a;
@@ -6746,7 +6765,7 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             /* Dependency 0250 uses 435858 -> 214058 for its unarmed chase. */
-            const size_t row=registered_unarmed?chase_row:devil?0x1c00:(r102_armed||r101_armed)?0x45c:r104?0x1900:
+            const size_t row=(registered_unarmed||devil)?chase_row:(r102_armed||r101_armed)?0x45c:r104?0x1900:
                 (boss||r200_em1a)?0x10b8:(em0a||arena_em0a)?0x838:
                 (dependency==0x202||dependency==0x203)?0x658:0xb8;
             if(word(p+0x6ec)||(!r102_armed&&!r101_armed&&gh_enemy_timers_weapon_kind(runtime->timers)))

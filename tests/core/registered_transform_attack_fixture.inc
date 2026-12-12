@@ -40,6 +40,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
  gh_object_opacity_environment opacity={e->b.init,&camera,&player,1};
  const uint32_t root_flags=word((uint8_t*)e->b.work+0x5e4);
  tf_put((uint8_t*)e->b.work+0x5e4,root_flags&~0x20000000u);
+ transform_chase_component(&runtime,&player,effects,&opacity);
  unsigned frames=0,pauses=0,mirror_frames[2]={0},mirror_pauses[2]={0};
  static const int16_t rooms[]={0x100,0x102,0x104};
  for(unsigned mirror=0;mirror<2;++mirror)for(unsigned rr=0;rr<3;++rr)for(unsigned high=0;high<2;++high)for(unsigned far=0;far<2;++far){
