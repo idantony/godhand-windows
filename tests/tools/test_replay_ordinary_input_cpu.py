@@ -9,6 +9,10 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+if __package__:
+    from .environment_test_support import isolated_environment
+else:
+    from environment_test_support import isolated_environment
 
 
 SPEC = importlib.util.spec_from_file_location('ordinary_cpu', Path(__file__).resolve().parents[2] /
@@ -146,7 +150,7 @@ class OrdinaryReplay(unittest.TestCase):
             return tool.run(self.args)
 
     def test_real_child_strict_match_frontier_and_empty_card(self):
-        with patch.dict(os.environ, {'GODHAND_QA_SOUND_EXIT_TAPE': 'another-case',
+        with isolated_environment( {'GODHAND_QA_SOUND_EXIT_TAPE': 'another-case',
                                      'GODHAND_TEST_VOLUME_PERCENT': '99'}):
             result = self.launch(port_report='QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}\n')
         self.assertEqual(result['status'], 'matched')

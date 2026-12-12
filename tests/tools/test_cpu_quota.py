@@ -9,6 +9,10 @@ import tempfile
 import time
 import unittest
 from unittest.mock import patch
+if __package__:
+    from .environment_test_support import isolated_environment
+else:
+    from environment_test_support import isolated_environment
 import uuid
 
 TOOLS = Path(__file__).resolve().parents[2] / 'tools'
@@ -120,7 +124,7 @@ class CpuQuotaTests(unittest.TestCase):
 
     def test_default_namespace_ignores_worktree_and_work_root_override(self):
         first=quota.CpuPermit().namespace
-        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ,{'GODHAND_WORK_ROOT':root}):
+        with tempfile.TemporaryDirectory() as root, isolated_environment({'GODHAND_WORK_ROOT':root}):
             old=os.getcwd()
             try:
                 os.chdir(root)

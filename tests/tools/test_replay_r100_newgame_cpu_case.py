@@ -6,6 +6,10 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+if __package__:
+    from .environment_test_support import isolated_environment
+else:
+    from environment_test_support import isolated_environment
 
 SPEC = importlib.util.spec_from_file_location('runner', Path(__file__).resolve().parents[2] / 'tools/replay-r100-newgame-cpu-case.py')
 runner = importlib.util.module_from_spec(SPEC)
@@ -58,7 +62,7 @@ class ReplayTests(unittest.TestCase):
                 env.pop('GODHAND_TEST_VOLUME_PERCENT', None)
                 return {}
             destination = self.root / f'volume-{index}'
-            with patch.dict(os.environ, parent, clear=True), patch.object(runner.sound_exit, 'prepare', side_effect=filtered), patch.object(runner.subprocess, 'Popen', side_effect=launch):
+            with isolated_environment( parent, clear=True), patch.object(runner.sound_exit, 'prepare', side_effect=filtered), patch.object(runner.subprocess, 'Popen', side_effect=launch):
                 runner.run(ref, receipt, destination)
             self.assertEqual(runner.read(destination / 'launch.json')['test_volume_percent'], 10)
 

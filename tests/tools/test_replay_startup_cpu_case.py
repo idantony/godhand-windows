@@ -7,6 +7,10 @@ import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
+if __package__:
+    from .environment_test_support import isolated_environment
+else:
+    from environment_test_support import isolated_environment
 
 SCRIPT = Path(__file__).resolve().parents[2] / "tools/replay-startup-cpu-case.py"
 SPEC = importlib.util.spec_from_file_location("startup_cpu_case", SCRIPT)
@@ -243,7 +247,7 @@ class RecordedCaseTests(unittest.TestCase):
                   'assert "GODHAND_QA_CPU_FRONTIER" not in os.environ\n'
                   'assert "GODHAND_TRACE_NATIVE_ENEMIES" not in os.environ\n')
         self.program.write_text(self.probe_text.replace('sys.exit(4)', suffix+'sys.exit(4)'))
-        with patch.dict(os.environ, {'GODHAND_TRACE_NATIVE_ENEMIES':'1', 'GODHAND_QA_CPU_FRONTIER':'1'}):
+        with isolated_environment( {'GODHAND_TRACE_NATIVE_ENEMIES':'1', 'GODHAND_QA_CPU_FRONTIER':'1'}):
             CASE.replay(self.args)
         launch = json.loads((self.args.destination/'launch.json').read_text())
         self.assertNotIn('enemy_observation_requested', launch)
@@ -513,7 +517,7 @@ class RecordedCaseTests(unittest.TestCase):
         launch['peripheral_input'] = dict(archived_input='missing-old-file')
         launch_path.write_text(json.dumps(launch))
         self.program.write_text("import os\nassert 'GODHAND_QA_PERIPHERAL_INPUT_TAPE' not in os.environ\n"+self.probe_text)
-        with patch.dict(os.environ, {'GODHAND_QA_PERIPHERAL_INPUT_TAPE':'missing-parent-file'}):
+        with isolated_environment( {'GODHAND_QA_PERIPHERAL_INPUT_TAPE':'missing-parent-file'}):
             CASE.replay(self.args)
         summary = json.loads((self.args.destination/'verification.json').read_text())['peripheral_input']
         self.assertFalse(summary['enabled'])
@@ -637,7 +641,7 @@ class RecordedCaseTests(unittest.TestCase):
             def filtered(reference, destination, launch, env, **kwargs):
                 env.pop('GODHAND_TEST_VOLUME_PERCENT', None)
                 return {}
-            with patch.dict(os.environ, parent, clear=True), patch.object(CASE.sound_exit_schedule, 'prepare', side_effect=filtered):
+            with isolated_environment( parent, clear=True), patch.object(CASE.sound_exit_schedule, 'prepare', side_effect=filtered):
                 CASE.replay(self.args)
                 self.assertEqual(os.environ.get('GODHAND_TEST_VOLUME_PERCENT'), value)
             self.assertEqual(json.loads((self.args.destination/'launch.json').read_text())['test_volume_percent'], 10)
@@ -747,7 +751,7 @@ class RecordedCaseTests(unittest.TestCase):
     def test_fast_replay_discards_inherited_pacing(self):
         self.program.write_text("import os\nassert 'GODHAND_QA_CPU_WINDOW_CADENCE' not in os.environ\nassert 'GODHAND_QA_CPU_WINDOW_CADENCE_FROM_TICK' not in os.environ\nassert 'GODHAND_QA_CPU_WINDOW_CADENCE_THROUGH_TICK' not in os.environ\n"
                                 + self.probe_text)
-        with patch.dict(os.environ, {'GODHAND_QA_CPU_WINDOW_CADENCE': '1', 'GODHAND_QA_CPU_WINDOW_CADENCE_FROM_TICK': '2', 'GODHAND_QA_CPU_WINDOW_CADENCE_THROUGH_TICK': '3'}):
+        with isolated_environment( {'GODHAND_QA_CPU_WINDOW_CADENCE': '1', 'GODHAND_QA_CPU_WINDOW_CADENCE_FROM_TICK': '2', 'GODHAND_QA_CPU_WINDOW_CADENCE_THROUGH_TICK': '3'}):
             CASE.replay(self.args)
         receipt = json.loads((self.args.destination / 'verification.json').read_text())
         self.assertNotIn('window_cadence', receipt)
