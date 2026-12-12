@@ -124,8 +124,9 @@ static void check_registered_em00_parry_voices(gh_disc *disc,const gh_enemy_entr
   entry.resource=resource;model->script=script;model->native_identity=model;
   C(!gh_actor_attached_sound_abort(&source)&&!model->sound_borrowers);
  }
- /* The actual producer emits all four calls before phase0 increments.
-  * Keep four distinct invocation keys and start all retained voices together. */
+ /* Both four-key and actual serial same-address calls complete before phase0
+  * increments. Overwrite a shared request only AFTER its prior call succeeds. */
+ for(unsigned shared_key=0;shared_key<2;shared_key++){
  memcpy(actor,saved,model->root.size);memcpy(actor+0x2f4,&(uint32_t){0x0901},4);
  memcpy(actor+0x16d0,&(uint32_t){word(actor+0x16d0)|0x1000u},4);
  gh_actor_attached_sound source={0};C(!gh_actor_attached_sound_bind(&source,binding)&&
@@ -134,10 +135,15 @@ static void check_registered_em00_parry_voices(gh_disc *disc,const gh_enemy_entr
  unsigned selected[4]={0};uint32_t handles[4]={0};gh_motion_sound_request cues[4]={0};
  const unsigned before=submissions;
  for(unsigned i=0;i<4;i++){
+  gh_motion_sound_request *cue=&cues[shared_key?0:i];
   if(banks[i]){uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw));selected[i]=draw%2;}
-  cues[i]=(gh_motion_sound_request){.actor=&entry.object.view,.model=model,
+  *cue=(gh_motion_sound_request){.actor=&entry.object.view,.model=model,
     .bank=(int16_t)banks[i],.program=(int16_t)programs[i]};
-  uint32_t pc=0;C(!gh_actor_attached_sound_motion(&source,&cues[i],handles+i,&pc)&&handles[i]&&!pc);
+  uint32_t pc=0;C(!gh_actor_attached_sound_motion(&source,cue,handles+i,&pc)&&handles[i]&&!pc);
+  gh_se_voice_info queued;C(!gh_se_voice_query(voices,handles[i],&queued)&&queued.pending&&
+    queued.program==programs[i]+(int)selected[i]&&model->sound_borrowers==i+1&&submissions==before);
+  for(unsigned prior=0;prior<i;prior++)C(handles[prior]!=handles[i]);
+  C(!memcmp(&expected,binding->random,sizeof(expected)));
  }
  C(model->sound_borrowers==4&&!memcmp(&expected,binding->random,sizeof(expected)));
  actor[0x2f6]=1;C(!gh_se_voice_update(voices)&&submissions==before+4);
@@ -145,6 +151,8 @@ static void check_registered_em00_parry_voices(gh_disc *disc,const gh_enemy_entr
    info.native_voice&&!info.pending&&info.program==programs[i]+(int)selected[i]);}
  C(!memcmp(&expected,binding->random,sizeof(expected)));
  C(!gh_actor_attached_sound_abort(&source)&&!model->sound_borrowers);
+ printf("PASS EM00 four-cue %s keys: distinct handles,4 pending/4 submitted, exactly2 MT\n",shared_key?"serial same-address":"four-address");
+ }
  memcpy(actor,saved,model->root.size);free(saved);
  free(core);free(local);
  C(!gh_enemy_entry_abort_prefix(&entry));
