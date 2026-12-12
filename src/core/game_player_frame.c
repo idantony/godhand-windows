@@ -2151,7 +2151,7 @@ static int registered_default_long_grab_attacker(const gh_player_frame_bindings 
 {
  if(!b->grab_attacker)return 0;
  const gh_actor_model *model=gh_enemy_ems_default_long_grab_model(b->enemies,b->grab_attacker);
- if(!model||!gh_enemy_entry_model_is_default_counter(model))return 0;
+ if(!model||!gh_enemy_entry_model_is_long_grab_lender(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  gh_enemy_ems_live live={0};
  const int canonical=b->grab_attacker_handle&&

@@ -1446,7 +1446,7 @@ static int registered_default_long_grab_attacker(const gh_game_services *s,const
 {
  if(!enemy)return 0;
  const gh_actor_model *model=gh_enemy_ems_default_long_grab_model(s->enemies,&enemy->entry.object.view);
- if(!model||model!=&enemy->entry.initialize.model.model||!gh_enemy_entry_model_is_default_counter(model))return 0;
+ if(!model||model!=&enemy->entry.initialize.model.model||!gh_enemy_entry_model_is_long_grab_lender(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  return entry==&enemy->entry&&entry->b.work==s->b.work&&entry->b.init==s->b.init&&
     !entry->request.dependency_flags&&

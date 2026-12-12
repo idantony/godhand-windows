@@ -104,6 +104,25 @@ int gh_enemy_entry_model_is_default_counter(const gh_actor_model *model)
     entry->resource.file_extent_known&&entry->resource.file_extent<=entry->resource.size;
 }
 
+int gh_enemy_entry_model_is_long_grab_lender(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_registered(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const gh_object_view *r=&entry->resource;const unsigned occurrence=entry->initialize.model.occurrence;
+ const uint8_t *p=model->root.bytes;gh_bundle_entry md;
+ const int canonical=gh_enemy_entry_model_is_default_counter(model)&&
+    ((entry->request.dependency_kind==0x203&&occurrence==1)||
+     (entry->request.dependency_kind==0x202&&occurrence==4));
+ const int arena=gh_enemy_entry_model_has_registered_resource(model)&&entry->b.work->room==0x103&&entry->request.object_kind==0x204&&r->kind==0x204&&
+    entry->request.dependency_kind==0x203&&occurrence==1&&entry->request.appearance==24&&
+    (entry->request.entry_number==6||entry->request.entry_number==7)&&p[0x1650]==24&&
+    gh_enemy204_is_r103_entry(&entry->request,entry->b.work->room);
+ return (canonical||arena)&&!entry->request.dependency_flags&&
+    r->bytes&&r->file_extent_known&&r->file_extent<=r->size&&r->file_extent>=0x818&&
+    !gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",occurrence,&md)&&
+    md.bytes==model->script.bytes&&md.size==model->script.size;
+}
+
 int gh_enemy_entry_model_is_r200(const gh_actor_model *model)
 {
  return gh_enemy_entry_model_is_registered(model)&&

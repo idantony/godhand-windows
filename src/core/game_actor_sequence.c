@@ -82,7 +82,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",4,&lender_md)&&
       lender_md.bytes==owner->script.bytes&&lender_md.size==owner->script.size;
    const int dead_long=state==0x00050b01&&(int16_t)h(m->root.bytes+0x54a)<1;
-   const int long_grab=gh_enemy_entry_model_is_default_counter(owner)&&
+   const int long_grab=gh_enemy_entry_model_is_long_grab_lender(owner)&&
       (entry->request.dependency_kind==0x203||canonical_md4)&&!entry->request.dependency_flags&&
       !w(owner->root.bytes+0x6ec)&&
       (state==0x00010b01||state==0x00030b01||state==0x00070b01||dead_long);
