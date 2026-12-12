@@ -57,6 +57,21 @@ class Suggestions(unittest.TestCase):
         result=TOOL.suggest(states,['801'],801,1200)
         self.assertFalse(result['suggestion_is_runnable'])
 
+    def test_risk_is_not_world_absence_or_automatic_replacement(self):
+        states={i:({'tick':i,'scene':scene,'phase':0,'state':state},'')
+                for i,scene,state in ((1,1,4),(2,2,5),(3,2,5),(4,3,3),(5,4,4),(6,5,4),(7,5,4),(8,6,4))}
+        result=TOOL.suggest(states,['2','3','4'],1,8)
+        self.assertIsNone(result['suggested_capture_ticks'])
+        for item in result['requests']:
+            self.assertTrue(item['risks'])
+            self.assertFalse(item['world_frame_proven'])
+            self.assertIn('may be absent',item['risks'][0])
+        stable=TOOL.stable_state4_windows(states,1,8,2)
+        self.assertTrue(stable['alternatives_only'])
+        self.assertEqual(stable['windows'][0]['state4_range'],[5,8])
+        self.assertEqual(stable['windows'][0]['capture_tick_ranges'],[[6,6],[8,8]])
+        self.assertEqual(result['requests'][1]['suggested_tick'],2)
+
     def test_authentication_and_truncation_rejected(self):
         for fault in ('hash','truncated','comparison','duplicate','reversed','missing'):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as directory:
