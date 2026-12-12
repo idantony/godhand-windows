@@ -2,7 +2,7 @@
 /* R102 stamp3: original 0200 factory -> registered MD0/0200.
  * Pose/HP are explicit component inputs; Give/Take comes from real collision. */
 #include "registered_room363_drop_fixture.inc"
-static int check_registered_room363_contact(int exchanged,const gh_enemy_actor_bindings *bindings,
+static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc)
 {
@@ -302,7 +302,7 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc)
 {
- for(int exchanged=0;exchanged<2;exchanged++)
+ for(unsigned exchanged=0;exchanged<2;exchanged++)
   CHECK(!check_registered_room363_contact(exchanged,bindings,player,give,ledger,lb,elf,elf_size,disc));
  const int drop_old_round=fegetround();const int drop_modes[]={FE_TONEAREST,FE_TOWARDZERO,FE_UPWARD,FE_DOWNWARD};
  for(unsigned mode=0;mode<4;mode++){CHECK(!fesetround(drop_modes[mode]));
