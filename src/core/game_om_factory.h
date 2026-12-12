@@ -69,6 +69,9 @@ gh_scene_placement_status gh_om_factory_release(gh_om_factory *);
 /* Discard descriptors only after the ordinary room retirement has released
  * every object, resource reference and allocation. */
 gh_scene_placement_status gh_om_factory_release_retired(gh_om_factory *);
+/* Instantaneous original1C9D24 landing producer; not a retained lifetime gate. */
+struct gh_actor_model;
+const gh_om_object *gh_om_landing_363_owner(const struct gh_actor_model *,const gh_title_player_view *);
 #ifdef __cplusplus
 }
 #endif

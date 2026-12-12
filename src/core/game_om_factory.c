@@ -553,3 +553,37 @@ gh_scene_placement_status gh_om_factory_release_retired(gh_om_factory *factory)
  *factory=(gh_om_factory){0};
  return GH_PLACE_OK;
 }
+
+
+const gh_om_object *gh_om_landing_363_owner(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ if(!model||!actor||model->native_identity!=model||!model->bound||!model->ready||!model->parts_ready||
+    !model->pools||!model->work||!model->root.bytes||model->root.size<0x790||
+    model->root.original_vtable214!=0x42aa98||model->external_parent||model->external_owner||
+    model->external_parent_bytes||model->external_parent_handle||model->external_child_handle)return NULL;
+ const gh_room_pools *pools=model->pools;
+ if(!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return NULL;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *binding=pools->objects+i;
+  if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->object||!binding->owner)continue;
+  const gh_om_factory *factory=binding->owner;const gh_om_object *object=binding->object;
+  if(!factory->bound||!factory->objects||factory->count>factory->capacity||factory->bindings.work!=model->work||factory->bindings.pools!=pools||
+     !object->registered||!object->runtime_created||object->runtime_kind!=0x363||object->source.bytes||
+     object->runtime_resource_id!=UINT16_MAX||object->stage!=4||object->handle!=binding->handle||
+     !object->initialization||object->view.bytes!=model->root.bytes||
+     (actor!=&object->view&&actor!=&model->root))continue;
+  gh_actor_model *registered=NULL;
+  if(gh_om_factory_model_at(factory,object->handle,&registered)||registered!=model)return NULL;
+  const gh_om382_state *state=(const gh_om382_state *)object->initialization;
+  const uint8_t *p=object->view.bytes;
+  if(state->common.object!=object||state->common.bindings!=factory->bindings.initializer||state->common.stage!=6||
+     word(p+0x214)!=0x42aa98||(word(p+0x2fc)>>16)!=0x363||word(p+0x2f4)!=0x00010000u||
+     word(p+0x600)||(word(p+0x630)&0xffffu)||p[0x531]!=2)return NULL;
+  const gh_object_view *r=&object->resource;
+  if(!object->acquired||!r->bytes||r->kind!=0x363||!r->file_extent_known||!r->file_extent||r->file_extent>r->size||
+     !object->resource_manager||(object->resource_manager!=factory->bindings.objects&&object->resource_manager!=factory->bindings.room_objects)||
+     gh_game_objects_validate_source(object->resource_manager,&r->source,r->bytes,r->file_extent))return NULL;
+  return object;
+ }
+ return NULL;
+}
