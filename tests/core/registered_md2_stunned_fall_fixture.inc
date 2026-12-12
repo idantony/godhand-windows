@@ -44,7 +44,7 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
  CHECK(word(a+0x430)==0x40400000u&&!death_half(a+0x3ac));
  memcpy(a+0x2f4,&(uint32_t){0x00010101},4);memcpy(a+0x54a,&(uint16_t){(uint16_t)hp_before},2);
  memcpy(a+0x16d0,&(uint32_t){0x04200182},4);memcpy(a+0x16d4,&(uint32_t){0x08000000},4);
- memcpy(a+0x17cc,&(float){hp_before==17?150.f:1.f},4);memset(a+0x54c,0,4);memset(a+0x1734,0,4);
+ memcpy(a+0x17cc,&(float){hp_before==30?1.f:150.f},4);memset(a+0x54c,0,4);memset(a+0x1734,0,4);
  memset(a+0x1740,0,4);a[0x17c1]=0;memset(init->enemies+0x514,0,4);init->heat[0x10]=0;
  /* A real CORE4 attachment accompanies the matching retained stun bit. */
  gh_effect_create_call stun={0};effect.model=model;
@@ -90,7 +90,7 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
    !memcmp(&untouched,motion,sizeof(untouched))&&!memcmp(&random,&init->random,sizeof(random)));
  }
  memcpy(a,post,bytes);*motion=selected;entry->resource=resource;free(post);
- init->enemies[0x53e]=6;unsigned frames=0,created=0;
+ init->enemies[0x53e]=6;unsigned frames=0,created=0,repeated=0;
  gh_game_action_buttons buttons={0};gh_game_action_buttons_reset_001f72c0(&buttons);
  do{
   gh_enemy202_move move={.stage=8,.impact_bindings=effect,.grab_buttons=&buttons};
@@ -131,14 +131,39 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
    status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
   }
   if(status)fprintf(stderr,"MD2_STUN_MOVE hp%u frame%u status%u pc%08X phase%u state%08X sample%08X\n",hp_before,frames,status,move.frontier,move.state1_phase,word(a+0x2f4),word(a+0x430));
-  CHECK(!status&&move.original_returned&&death_half(a+0x54a)==hp_before-12&&word(a+0x17b4)==12&&
+  CHECK(!status&&move.original_returned&&death_half(a+0x54a)==hp_before-12*(1+repeated)&&word(a+0x17b4)==12&&
    motion->motion.offset==word(resource.bytes+0xabc)&&motion->sequence_offset==word(resource.bytes+0xac0));
   const gh_game_mt completed=init->random;memcpy(before,a,bytes);
   CHECK(!gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&
    !memcmp(before,a,bytes)&&!memcmp(&completed,&init->random,sizeof(completed)));
+  if(hp_before==27&&!repeated&&word(a+0x430)==0x42440000u){
+   /* Sample 49 of the actual ABC motion has landed but is still state 0701.
+    * Start a new contact with elapsed cooldown, outside the frame scheduler. */
+   CHECK(death_half(a+0x3ac)==0x218&&death_half(a+0x54a)==15);
+   memset(a+0x54c,0,4);memset(a+0x17ca,0,2);
+   gh_enemy202_hit_call again={0};expected=init->random;
+   motion->original_call.release_previous=0;memcpy(before,a,bytes);
+   CHECK(gh_enemy202_hit_0020a178(&again,enemy,&player->view,1,&pc)&&!again.phase&&
+    !memcmp(before,a,bytes)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   motion->original_call.release_previous=1;
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   CHECK(!gh_enemy202_hit_0020a178(&again,enemy,&player->view,1,&pc)&&again.phase==5&&again.reacted&&
+    word(a+0x2f4)==0x701&&death_half(a+0x54a)==3&&word(a+0x17ac)==15&&word(a+0x17b4)==12&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy(before,a,bytes);
+   CHECK(!gh_enemy202_hit_0020a178(&again,enemy,&player->view,1,&pc)&&
+    !memcmp(before,a,bytes)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   CHECK(!gh_enemy202_hit_rank_001fa280(enemy,elf+0x3bf160-0xff000,&pc));
+   again.phase=9;for(unsigned n=0;n<3;++n)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   CHECK(!gh_enemy202_impact_00271810(&again,enemy,&player->view,&pc)&&again.phase==10&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   ++repeated;
+  }
   ++frames;
  }while(death_half(a+0x2f4)==0x0701&&frames<160);
- CHECK(frames>1&&frames<160&&word(a+0x2f4)==0x0d01&&init->enemies[0x53e]==6&&created==1&&sound.accepted&&
+ CHECK(repeated==(hp_before==27)&&frames>1&&frames<160&&word(a+0x2f4)==0x0d01&&init->enemies[0x53e]==6&&created==1&&sound.accepted&&
   word(room->active+0x1610)==defeats);
  gh_effect_create_forget_on_owner_destroy(effects);free(esp);free(emit);free(effects);free(core);
  *motion=original;*model=saved_model;memcpy(a,saved,bytes);enemy->b=saved_bindings;entry->resource=resource;
@@ -146,6 +171,6 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
  entry->b.save=original_save;memcpy(init->heat,heat,sizeof(heat));memcpy(body->bytes,packet,body->size);
  *entry->b.work=work;init->random=original_random;init->enemies[0x518]=ambient;init->enemies[0x53e]=wait;init->camera=identity;init->active_camera=(gh_game_camera*)active;
  free(before);free(parts);free(saved);
- printf("PASS living stunned MD2 HP%u->%u actual9D0 sample3 Give12 Take -> %u ABC C1 frames -> getup0D01, original CORE4/knockdown effects,17 refusals, source/effect/cue/ambient retries and no death accounting; sound contract only\n",hp_before,hp_before-12,frames);
+ printf("PASS living stunned MD2 HP%u->%u actual9D0 sample3 Give12 Take -> %u ABC C1 frames -> getup0D01, original CORE4/knockdown effects,17 refusals, source/effect/cue/ambient retries and no death accounting; sound contract only\n",hp_before,hp_before-12*(1+repeated),frames);
  return 0;
 }

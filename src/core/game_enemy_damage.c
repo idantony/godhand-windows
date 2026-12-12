@@ -571,10 +571,9 @@ static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
     return ((power==3||power==4)&&program==100)||(power==6&&program==10);
 }
 
-/* A retained Give12 can reach the airborne, landed death or living
- * get-up clip. The latter two use SEQ8, but only the living hit has
- * positive saved HP and can actually recover. */
-enum { MD2_AIRBORNE=1, MD2_LANDED, MD2_GETUP };
+/* A retained Give12 can find SEQ8 during the living fall, get-up or
+ * landed death. Only positive saved HP allows a successful recovery. */
+enum { MD2_AIRBORNE=1, MD2_LANDED, MD2_GETUP, MD2_GROUNDED_FALL };
 static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
@@ -599,6 +598,11 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
             return MD2_GETUP;
     return 0;
  }
+ /* The ABC fall itself can publish SEQ8 before the get-up handler.
+  * 20B528 tests bit 8, while 20B7BC keeps 0701 only on bit 4. */
+ if(state==0x0701&&flags==0x218&&m->blend_frames==5&&!c->flags&&
+    m->motion.offset==word(r->bytes+0xabc)&&m->sequence_offset==word(r->bytes+0xac0))
+    return MD2_GROUNDED_FALL;
  if(half(p+0x54a)||m->blend_frames!=5)return 0;
  const unsigned kind=state==0x0701&&(flags&0x12cu)==4?MD2_AIRBORNE:
     state==0x0102&&(flags&0x12cu)==8?MD2_LANDED:0;
@@ -3147,6 +3151,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if ((!hit_probe_selector && !em27_punch && !boss_strike && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && dependency != 0x20a) ||
             (triangle && dependency==0x20a && half(p+0x2f4)==0x0d01 && (flags&8u) &&
              (md2_contact!=MD2_GETUP||!isfinite(number(p+0x17cc)))) ||
+            (triangle && dependency==0x20a && half(p+0x2f4)==0x0701 && flags==0x218 &&
+             (md2_contact!=MD2_GROUNDED_FALL||!isfinite(number(p+0x17cc)))) ||
             (!hp && !continuing_knockdown && !continued_fall && !corpse_sequence) || hp >= 0x8000 ||
             !isfinite(drain) || drain > 0 || !isfinite(cooldown) || cooldown > 0 ||
             !isfinite(block) || !isfinite(armor))
@@ -3403,9 +3409,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return GH_ACTOR_MOTION_OK;
         }
         const uint32_t saved_hp=word(p+0x17ac);
-        const int getup_kick=md2_contact==MD2_GETUP&&saved_hp>0&&saved_hp<0x8000u&&
+        const int grounded_kick=(md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL)&&
+            saved_hp>0&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&half(p+0x54a)==(saved_hp>12?saved_hp-12:0);
-        if(corpse_sequence||getup_kick){
+        if(corpse_sequence||grounded_kick){
             /* 20B748 table 4311E4 ->20B798. A declined recovery restarts
              * 0701 through CA90, even for a lethal hit with saved HP. */
             int recovered;
