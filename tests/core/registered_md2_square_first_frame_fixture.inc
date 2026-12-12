@@ -130,12 +130,11 @@ static int check_registered_md2_square_first_frame(gh_enemy_actor *enemy,gh_game
   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&move.frontier==0x157c18&&
    sound.attempts==calls&&word(a+0x5f0)==tracking&&!memcmp(before,a,bytes)&&!memcmp(&expected,&init->random,sizeof(expected)));
   enemy->b.canonical_rate=&rate;status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
-  if(status&&move.frontier!=0x24ccf0)fprintf(stderr,"MD2_SQUARE_FIRST_RETURN amp%d power%u status%u pc%X phase%u tail%u\n",amplified,power,status,move.frontier,move.state1_phase,move.substate67_stage);
-  CHECK((!status&&move.original_returned)||(status&&move.frontier==0x24ccf0&&move.state1_phase==14));
+  if(status)fprintf(stderr,"MD2_SQUARE_FIRST_RETURN amp%d power%u status%u pc%X phase%u tail%u\n",amplified,power,status,move.frontier,move.state1_phase,move.substate67_stage);
+  CHECK(!status&&move.original_returned);
   CHECK(death_half(a+0x54a)==hp_before-damage&&word(a+0x17b4)==damage&&!memcmp(&expected,&init->random,sizeof(expected))&&
    motion->motion.offset==word(resource.bytes+row)&&motion->sequence_offset==word(resource.bytes+row+4));
   CHECK(init->enemies[0x53e]==wait&&word(room->active+0x1610)==defeats);
-  if(!amplified&&work.room==0x100)CHECK(status&&move.frontier==0x24ccf0); /* dedicated continuation remains a strict boundary */
  }
  free(post_parts);free(post);gh_effect_create_forget_on_owner_destroy(effects);free(esp);free(emit);free(effects);free(core);
  *motion=original;*model=saved_model;memcpy(a,saved,bytes);enemy->b=saved_bindings;entry->resource=resource;
@@ -144,6 +143,6 @@ static int check_registered_md2_square_first_frame(gh_enemy_actor *enemy,gh_game
  *entry->b.work=work;init->random=original_random;init->camera=identity;init->active_camera=(gh_game_camera*)active;
  memcpy(init->enemies,manager,sizeof(manager));for(unsigned i=0;i<6;++i)memcpy(enemy->hitareas.units[i].bytes,hit_bytes[i],enemy->hitareas.units[i].size);
  for(unsigned i=0;i<solid_count;++i)memcpy(solid_flags[i],solid_words+i,4);free(before);free(parts);free(saved);
- printf("PASS registered MD2 Square first frame room%X prior%zX power%u/%u amp%d: actual Take HP%u->%u, both9D0/9D8 C1/mix2, exact3-MT prefix,15 guards and cue/rate/source retries; 24CCF0 untouched; voice contract only\n",work.room,prior_row,power,program,amplified,hp_before,hp_before-damage);
+ printf("PASS registered MD2 Square first frame room%X prior%zX power%u/%u amp%d: actual Take HP%u->%u, both9D0/9D8 C1/mix2, exact3-MT prefix,15 guards and cue/rate/source retries; 24CCF0 returned; voice contract only\n",work.room,prior_row,power,program,amplified,hp_before,hp_before-damage);
  return 0;
 }

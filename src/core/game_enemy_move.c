@@ -14982,15 +14982,6 @@ static int registered_md2_stun_resource(const gh_enemy202_move *s,const uint8_t 
         !s->enemy->timers.room_weapon_stage;
 }
 
-static int registered_md2_stun_entry(const gh_enemy202_move *s,const uint8_t *p)
-{
-    if(!registered_md2_stun_resource(s,p)||half(p+0x2f4)!=0x0f01||p[0x2f7])return 0;
-    const unsigned phase=p[0x2f6];
-    if(phase==0||phase==8)return 1;
-    return (phase==1||phase==9)&&bound_recovery_row(s,phase==1?0xadc:0x828)&&
-        completed_registered_motion_call(s,0,phase==1?3:10,0);
-}
-
 static int r102_gate_rear_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -16741,16 +16732,15 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
  * 446880 selects828 for phase8. No room/stamp or fresh Take is consulted. */
 static int registered_md2_stun_motion(const gh_enemy202_move *s,const uint8_t *p)
 {
- if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
-    !registered_md2_stun_context_owner(s)||invalid_registered_motion_witness(s)||
-    s->runtime.motion->b.borrowed_resource_snapshot_known||
-    !positive_hp(p)||half(p+0x2f4)!=0x0f01||p[0x2f7]||p[0x17c3]||
+ if(!registered_md2_stun_resource(s,p)||invalid_registered_motion_witness(s)||
+    s->runtime.motion->b.borrowed_resource_snapshot_known||half(p+0x2f4)!=0x0f01||p[0x2f7]||
     !isfinite(number(word(p+0x17cc)))||!isfinite(number(word(p+0x600)))||
     !isfinite(number(word(p+0x5a8)))||!(number(word(p+0x5a8))>0))return 0;
  const unsigned phase=p[0x2f6];
  if(!phase)return (number(word(p+0x17cc))>0)&&(word(p+0x16d0)&0x80u)&&
     completed_registered_motion_call(s,0,2,0)&&
-    (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0));
+    (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0)||
+     bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8));
  if(phase==1||phase==8)return completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0xadc);
  return phase==9&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x828);
 }
@@ -16765,7 +16755,6 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
     gh_title_player_view *actor=&enemy->entry.object.view;
     const int md2=registered_md2_stun_resource(s,p);
     uint32_t pc=0;
-    const int md2=registered_md2_stun_context_owner(s);
     if(s->wait_resource.owner&&s->pending_ai_pc==0x2580b8&&
        (!md2||(s->state1_phase==BIND&&!s->substate67_motion.active&&!registered_md2_stun_motion(s,p))))
         return stop(s,0x2580b8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -18215,7 +18204,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int om307_landing=registered_em0a_landing(s,p)||(r100_stamp19_om307_reaction(entry,p)&&!half(p+0x54a)&&
             half(p+0x2f4)==0x0801&&(p[0x2f6]==2||p[0x2f6]==3)&&!p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if(!(registered_md2_stun_entry(s,p)||registered_em00_getup_owner(s,p)||registered_em00_escape_counter_owner(s,p)||((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
+        if(!(registered_em00_getup_owner(s,p)||registered_em00_escape_counter_owner(s,p)||((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
              p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)||registered_default_zero_hp_fall(s,p)||registered_md2_stun_motion(s,p)||registered_md2_knockdown(s,p)||registered_default_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
             registered_charge_recoil_entry(s,p)||registered_r100_em0a_wall_motion(s,p)||registered_em00_wall_motion(s,p)||r200_catapult||arena_boss||boss_getup||wave4_flip||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||

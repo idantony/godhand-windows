@@ -50,8 +50,8 @@ static int check_registered_md2_front_stun(gh_enemy_actor *enemy,gh_game_title_p
    memcpy(p+0x2f4,&(uint32_t){0x0f01u|(stun_phase<<16)},4);p[0x1866]=7;p[0x1867]=3;
    if(stun_phase>=8)memset(p+0x17cc,0,4);
   }
-  const size_t row=stun_case&&(stun_phase&1)?(stun_phase==1?0xadc:0x828):0x9d0+8*row_index;
-  const unsigned blend=stun_case&&(stun_phase&1)?(stun_phase==1?3:10):2;
+  const size_t row=stun_case&&stun_phase?(stun_phase==9?0x828:0xadc):0x9d0+8*row_index;
+  const unsigned blend=stun_case&&stun_phase?(stun_phase==9?10:3):2;
   gh_actor_motion_call bind={0};
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,motion,&motion->b,
     word(entry->resource.bytes+row),word(entry->resource.bytes+row+4),0,blend,0,1)&&
