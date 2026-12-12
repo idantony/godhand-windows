@@ -6,13 +6,13 @@ static int check_registered_em27_heat_square(gh_enemy_actor *enemy,gh_game_title
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
  gh_game_init_state *init=enemy->entry.b.init;gh_hitarea_object *body=&enemy->hitareas.units[0];
  const unsigned powers[]={3,4,6};uint32_t pc=0;
- for(unsigned trial=0;trial<6;trial++){
-  const unsigned skill=trial%3,scaled=trial/3;
+ for(unsigned trial=0;trial<12;trial++){
+  const unsigned skill=trial%3,scaled=(trial/3)%2,mode=trial/6?2:0;
   const unsigned power=powers[skill],program=skill==2?10:100;
   const uint16_t previous=skill==0?322:skill==1?298:74;
   const unsigned damage=scaled?(power*3+1)/2:power*2;
   memcpy(e,base,bytes);memcpy(e+0x54a,&previous,2);e[0x622]=(uint8_t)scaled;
-  memcpy(e+0x2f4,&(uint32_t){0x10700},4);memcpy(e+0x16c4,&(uint32_t){2},4);
+  memcpy(e+0x2f4,&(uint32_t){0x10700},4);memcpy(e+0x16c4,&(uint32_t){mode},4);
   memcpy(e+0x16d0,&(uint32_t){0x04200102},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
   memset(e+0x54c,0,4);memset(e+0x3ac,0,2);memset(e+0x17ca,0,2);
   memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
@@ -59,8 +59,18 @@ static int check_registered_em27_heat_square(gh_enemy_actor *enemy,gh_game_title
    enemy->entry.published=1;enemy->entry.resource=resource;enemy->motion.motion.b=motion;
    memcpy(body->bytes,published,sizeof(published));e[0x17bd]=2;
    memcpy(e+0x54a,&(uint16_t){previous-damage},2);memcpy(p+0x15f4,&(uint32_t){0x510},4);
-   memcpy(e+0x16c4,&(uint32_t){2},4);
+   memcpy(e+0x16c4,&(uint32_t){mode},4);
   }
+  /* effect1/2 are not published Give7 cursors; a fresh phase9 must
+   * authenticate the same ordinary effect0. Completed10 stays idempotent. */
+  for(unsigned effect=1;effect<=2;effect++){
+   call.phase=9;call.effect=(uint8_t)effect;
+   CHECK(gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==9&&
+    !memcmp(&after_take,&init->random,sizeof(after_take)));
+  }
+  call.effect=0;call.phase=8;
+  CHECK(gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==8&&
+   !memcmp(&after_take,&init->random,sizeof(after_take)));
   gh_game_mt expected=after_take;uint32_t draw;
   for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   call.phase=9;CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&
@@ -68,5 +78,5 @@ static int check_registered_em27_heat_square(gh_enemy_actor *enemy,gh_game_title
    !memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
- puts("PASS real exchanged EM27 active Heat combo7/3/100,7/4/100,7/6/10 collision ->Take/stun/CORE40+121: exact3 impact MT, completed retry,both original622 multipliers,60 source/ledger refusals");return 0;
+ puts("PASS real exchanged EM27 active Heat combo7/3/100,7/4/100,7/6/10 collision ->Take/stun/CORE40+121: exact3 impact MT, completed retry,mode0/2 and both original622 multipliers,120 source/ledger plus36 cursor/phase refusals");return 0;
 }
