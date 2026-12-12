@@ -143,7 +143,9 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
   tf_put(a+0x16d0,0x04202502);tf_put(a+0x16d4,0x08100000);tf_put(a+0x2f4,test==6?0x02016900u:0x00016900u|(variant<<24));
   memset(a+0x3ac,0,2);memset(a+0x17ca,0,2);a[0x17bc]=(uint8_t)selector;a[0x17ba]=0;a[0x17bd]=1;
   tf_put(a+0x104,0);tf_put(a+0x760,test==3?0x3fc90fdb:0x3f000000);
-  tf_put(a+0x173c,test==2?0x3f800000:test==1?0:test==5?0x7fc00000:0xbf000000);
+  /* Expired variant2 now shares original20B1E8. The unverified positive
+   * timer variant2 still refuses before publication. */
+  tf_put(a+0x173c,test==2||test==6?0x3f800000:test==1?0:test==5?0x7fc00000:0xbf000000);
   memcpy(e->object.view.alias_f0,(float[]){0,0,0},12);
   memcpy(player.view.alias_f0,(float[]){0,0,test==4?-1:1},12);
   tf_put(player_bytes+0x5fc,0);tf_put(player_bytes+0x5e8,4);

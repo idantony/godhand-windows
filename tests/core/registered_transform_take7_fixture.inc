@@ -1,3 +1,5 @@
+#include "registered_transform_expired_counter_fixture.inc"
+
 /* Reuse the REAL Give/Take ledger retained by each caller below. This owns
  * only independent actor/manager snapshots, never invents a last-hit source. */
 static void transform_standing_lethal_checks(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
@@ -119,6 +121,7 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
  const size_t threshold_offset=0x3bf160-0xff000;TM_CHECK(e->b.boot_elf_bytes>=threshold_offset+20);
  const uint8_t *thresholds=(const uint8_t*)e->b.boot_elf+threshold_offset;
  transform_standing_lethal_checks(e,finish,&player.view,base_power,normal,save,thresholds);
+ if(normal&&base_power==4)transform_expired_counter_checks(e,finish,&player.view,thresholds);
  for(unsigned attack=0;attack<3;++attack)for(unsigned amplified=0;amplified<2;++amplified)
  for(unsigned selector=0;selector<3;++selector){
   if(normal&&!amplified)continue;

@@ -3012,10 +3012,13 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
     const gh_title_player_view *player,unsigned rank,uint32_t *frontier)
 {
     uint8_t *p=entry->object.view.bytes;
-    /* 20AF18 checks the counter flag. Both 69 scripts reach the same
-     * facing and timer tests once phase zero has installed their motion. */
-    const int recovering=half(p+0x2f4)==0x6900&&p[0x2f6]==1&&p[0x2f7]<=1&&
-        (word(p+0x16d0)&0x2000u);
+    /* 20AF18 reads behavior2000, not the current motion. 20B138's
+     * expired-timer arm restores HP and enters6F without a counter call,
+     * ray or MT draw. Keep the existing positive-timer69 domain bounded. */
+    const float counter_timer=number(p+0x173c);
+    const int recovering=(word(p+0x16d0)&0x2000u)&&
+        ((half(p+0x2f4)==0x6900&&p[0x2f6]==1&&p[0x2f7]<=1)||
+         (isfinite(counter_timer)&&counter_timer<=0));
     if(!rank||rank>5)return stop(frontier,0x20a7e0);
     if(!call->phase){
         const float cooldown=number(p+0x54c),drain=number(p+0x770);
