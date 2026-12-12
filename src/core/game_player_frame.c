@@ -2920,7 +2920,9 @@ static gh_player_frame_status quick_turn_0010cb10(gh_game_player_frame *s)
  uint32_t pc=0;
  if(!s->hurt_phase){
   uint32_t rate;
-  if(b->work->room!=0x101||p[0x2f7]||!elf_word(b,0x3bd488,&rate))
+  /* 10CB10 dispatches by phase. The unarmed motion at 7C/80 belongs
+   * to PL00, independent of the room and the current Heat level. */
+  if(p[0x2f7]||!elf_word(b,0x3bd488,&rate))
    return fail(s,0x10cb10,GH_PLAYER_FRAME_UNSUPPORTED);
   if((int16_t)half(p+0x54a)<1)sh(p+0x54a,1);
   if(p[0x2f6]>1)return GH_PLAYER_FRAME_OK;

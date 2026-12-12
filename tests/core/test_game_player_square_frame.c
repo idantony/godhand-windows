@@ -221,6 +221,16 @@ int main(int argc,char**argv){
      link.input_result==release&&word(raw+0x2f4)==(release?0x800u:0x10b00u)&&
      word(init->heat+0x14)==(release?1u:test==4?0u:9u)&&init->heat[0x10]==(test==3));
   }
+  for(unsigned test=0;test<4;test++){
+   /* 124260 does not restart a turn already in phase one. */
+   const uint32_t initial=test==2?0x10400:0x10b00;
+   memcpy(raw+0x2f4,&initial,4);memcpy(raw+0x3ac,&(uint16_t){test==3?0x40:0x50},2);
+   memcpy((uint8_t*)&work+8,&(uint32_t){4},4);
+   init->heat[0x10]=(uint8_t)(test==1);
+   gh_player_square_frame link={.stage=15};
+   C(!gh_game_player_square_frame_0010d3a8(&link,&attack)&&link.stage==17&&
+     link.input_result==(test<2)&&word(raw+0x2f4)==(test<2?0x400u:initial));
+  }
   memcpy(init->heat,saved_heat,sizeof(saved_heat));memset((uint8_t*)&work+8,0,4);
   work.room=circle_room;
   if(!mode)r102_square_triangle_target_fixture(&attack);

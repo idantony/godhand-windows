@@ -185,10 +185,10 @@ static gh_player_frame_status attack_input(gh_player_square_frame *s,
   }
  }
  if((sequence&0x10)&&(pressed&4)){
-  if(f->work->room!=0x101||!f->init->heat[0x10])
-   return stop(s,0x124244,GH_PLAYER_FRAME_UNSUPPORTED);
-  /* Original 124244 marks the link and starts the L1 turn. */
+  /* 124244 tests the L1 edge, then 124260 suppresses a repeated
+   * turn by comparing only the low half of the packed state. */
   put(p+0x15f4,word(p+0x15f4)|0x400u);
+  if(half(p+0x2f4)==0x400){s->input_result=0;return GH_PLAYER_FRAME_OK;}
   p[0x2f4]=p[0x2f6]=p[0x2f7]=0;
   p[0x2f5]=4;
   s->input_result=1;

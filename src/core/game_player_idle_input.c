@@ -280,7 +280,10 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
   if(!buffered_attack&&!mode_one_r2){
    if(seq&0x10u){
     put(p+0x15f4,w(p+0x15f4)|0x400u);
-    if(pressed&4u)return transition(s,out,4,0);
+    if(pressed&4u){
+     if(h(p+0x2f4)==0x400)return done(s,out,0);
+     return transition(s,out,4,0);
+    }
    }
    if((seq&0x40u)&&!w(p+0x698)&&!w(p+0x6a0))put(p+0x15f4,w(p+0x15f4)|0x100u);
    if(!(seq&0x20u))return done(s,out,0);
