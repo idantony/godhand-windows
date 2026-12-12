@@ -39,6 +39,7 @@ struct voice {
  uint8_t registered_om363_ground;gh_object_view om363_resource;
  uint8_t registered_item_spawn,registered_transform_critical,registered_transform_deflect,registered_transform_step;
  uint8_t registered_em00_parry;gh_object_view em00_parry_resource;
+ uint8_t registered_dead_critical;gh_object_view dead_critical_resource;
  gh_object_view item_spawn_resource;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
@@ -4519,6 +4520,29 @@ static int registered_room363_critical(const struct voice *v)
     (h(a+0x3ac)&0x100u);
 }
 
+/* Actual208F88/209008 forwards the retained body CORE01 after Take has
+ * selected death. This is a direct registered MD1 recipient, not a SEQ cue. */
+static int registered_dead_critical_birth(const struct voice *v)
+{
+ const gh_actor_model *m=v->model;
+ if(!v->direct_request||!v->source_owner||v->part_index!=-1||v->requested_bank||
+    v->requested_program!=1||!gh_enemy_entry_model_has_registered_resource(m))return 0;
+ const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
+ return m->root.size>=0x17cc&&e->request.object_kind==0x202&&e->resource.kind==0x202&&
+    e->request.dependency_kind==0x203&&!e->request.dependency_flags&&
+    e->initialize.model.occurrence==1&&!e->request.appearance&&!a[0x1650]&&
+    w(a+0x2f4)==2&&(h(a+0x3ac)&0x100u)&&!h(a+0x54a)&&
+    w(a+0x17b4)==6&&w(a+0x17ac)>0&&w(a+0x17ac)<=6&&w(a+0x17ac)<=h(a+0x548)&&
+    w(a+0x17c4)==UINT32_MAX;
+}
+static int registered_dead_critical_live(const struct voice *v)
+{
+ const gh_actor_model *m=v->model;
+ if(!v->registered_dead_critical||!gh_enemy_entry_model_has_registered_resource(m))return 0;
+ const gh_object_view *r=&m->enemy_entry->resource,*saved=&v->dead_critical_resource;
+ return r->bytes==saved->bytes&&r->file_extent==saved->file_extent&&
+    same_finite_source(&r->source,&saved->source);
+}
 static int core_critical_sequence(const struct voice *v)
 {
  const uint8_t *p=v->descriptor;
@@ -4582,7 +4606,7 @@ static int core_critical_sequence(const struct voice *v)
     (state==0x1101||state==0x0101)&&!actor[0x2f6]&&!actor[0x2f7];
  const int transform_amplified=registered_transform_critical_source(v)&&
     h(actor+0x2fe)==0x220&&dependency==0x220&&stamp==0xff&&w(actor+0x2f4)==0x0101u;
- return (registered_room363_critical(v)||registered_md2_amplified_recipient_voice(v)||registered_amplified||transform_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
+ return (registered_dead_critical_live(v)||registered_room363_critical(v)||registered_md2_amplified_recipient_voice(v)||registered_amplified||transform_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
     ((west_em02||west_em03)&&h(actor+0x2fe)==0x202))&&
     (h(actor+0x3ac)&0x100u)&&v->part_index==-1&&
     !v->requested_bank&&v->requested_program==1&&!v->info.bank&&v->info.program==1&&
@@ -5470,6 +5494,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
 
   if(!origin&&!bank&&(program==1||program==0x121)&&
      registered_md2_amplified_recipient_voice(v))v->registered_amplified_direct=1;
+  if(!origin&&registered_dead_critical_birth(v)){
+   v->registered_dead_critical=1;v->dead_critical_resource=model->enemy_entry->resource;
+  }
   if(!origin&&!bank&&program==0x7c&&part==-1&&
      gh_enemy_entry_model_is_default_counter(model)&&w(model->root.bytes+0x2f4)==0x01006900u){
     v->registered_core_counter=1;
@@ -6335,6 +6362,8 @@ static gh_voice_status update_live_mono_gain(gh_se_voice_engine *s,struct voice 
 
 static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
 {
+ if(v->registered_dead_critical&&v->info.pending&&v->model&&!registered_dead_critical_live(v))
+  return unsupported(s,0x2ce588);
  if(v->registered_om363_ground&&v->info.pending){
   uint8_t descriptor[48];gh_sound_span sample,tail;
   if(gh_audio_get_program(s->registry,0,0x11e,0,descriptor)||memcmp(descriptor,v->descriptor,48)||

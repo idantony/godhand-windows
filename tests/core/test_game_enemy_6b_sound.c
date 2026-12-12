@@ -369,6 +369,7 @@ static void verify_transform_deflect_f6(gh_disc *disc,const gh_enemy_entry_bindi
 
 #include "registered_em27_room363_voice_fixture.inc"
 #include "registered_em00_parry_voice_fixture.inc"
+#include "registered_md1_lethal_core01_fixture.inc"
 int main(int argc,char **argv)
 {
  C(argc==2);
@@ -2420,6 +2421,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   gh_actor_model *m=&entry->initialize.model.model;uint8_t *a=entry->object.view.bytes;
   C(gh_enemy_entry_model_is_registered(m)&&word(resource_bytes+0x3e8)==0x2092c0);
   if(!em03)check_registered_em00_parry_voices(disc,&eb,&rr,registry,&binding,&rt);
+  if(!em03)check_registered_md1_lethal_core01(disc,&eb,&rr,registry,&binding,&rt);
   if(!em03){
    verify_registered_default_core7(entry,disc,registry,&binding,0);
    verify_registered_exchanged_core7(entry,disc,registry,&binding);
