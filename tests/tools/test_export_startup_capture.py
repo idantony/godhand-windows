@@ -164,6 +164,36 @@ class StartupCaptureTests(unittest.TestCase):
         self.assertEqual(TOOL['export'](self.receipt,self.directory/'second.png','composite',621)[0],621)
         (self.directory/'screen.scene-621.rgba').write_bytes(b'changed')
         with self.assertRaises(ValueError):TOOL['export'](self.receipt,self.output,'composite',621)
+    def test_export_ticks_maps_real_presentations_once_and_checks_hashes(self):
+        proof = self.sparse_receipt()
+        proof.update(capture_ticks=[809, 820], capture_tick_mapping=[
+            dict(tick=809, scene=610), dict(tick=820, scene=621)])
+        self.load_receipt(proof)
+        dest = self.directory / 'frames'
+        rows = TOOL['export_ticks'](self.receipt, dest, 'composite', [809, 820])
+        self.assertEqual([(row['tick'], row['scene']) for row in rows], [(809, 610), (820, 621)])
+        for row in rows:
+            self.assertEqual(hashlib.sha256((dest / row['file']).read_bytes()).hexdigest(), row['sha256'])
+        with self.assertRaises(FileExistsError):
+            TOOL['export_ticks'](self.receipt, dest, 'composite', [820])
+        (self.directory / 'screen.scene-621.rgba').write_bytes(b'changed')
+        with self.assertRaises(ValueError):
+            TOOL['export_ticks'](self.receipt, self.output, 'composite', [809, 820])
+        self.assertFalse(self.output.exists())
+
+    def test_export_ticks_refuses_guesses_and_relabelled_receipts(self):
+        proof = self.sparse_receipt()
+        self.load_receipt(proof)
+        for ticks in ([], [True], [621], [808], [820, 809], [809, 809]):
+            with self.subTest(ticks=ticks), self.assertRaises(ValueError):
+                TOOL['export_ticks'](self.receipt, self.output, 'composite', ticks)
+        proof.update(capture_ticks=[810, 820], capture_tick_mapping=[
+            dict(tick=810, scene=610), dict(tick=820, scene=621)])
+        self.load_receipt(proof)
+        with self.assertRaisesRegex(ValueError, 'disagree'):
+            TOOL['export_ticks'](self.receipt, self.output, 'composite', [810])
+        self.assertFalse(self.output.exists())
+
     def test_sparse_plan_required_and_cannot_relabel_actual_presentations(self):
         for kind in ['missing','different','reverse']:
             proof=self.sparse_receipt()

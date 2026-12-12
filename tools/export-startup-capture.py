@@ -162,6 +162,51 @@ def _verify_tail_lines(proof, lines):
             raise ValueError('tail captures differ from actual resumed Present records')
 
 
+def export_ticks(proof_path, output, layer, ticks):
+    """Read a verified tail replay once, then export only exact Present ticks."""
+    if (not isinstance(ticks, list) or not 1 <= len(ticks) <= 120 or
+            any(type(t) is not int or not 0 < t < 2**64 for t in ticks) or
+            any(b <= a for a, b in zip(ticks, ticks[1:]))):
+        raise ValueError("Expected 1..120 increasing positive capture ticks")
+    proof = json.loads(proof_path.read_text(encoding="utf-8-sig"))
+    if proof.get("status") != "verified-device-tail-replay":
+        raise ValueError("Tick selection requires a verified device tail replay")
+    # Reader rederives the captured Presents from the authenticated device log.
+    reader = DeviceReplayReader(proof, proof_path.resolve().parent)
+    mapping = []
+    for row in proof["tail_capture_presentations"]:
+        tick, scene = row["tick"], row["scene"]
+        if type(tick) is not int or type(scene) is not int:
+            raise ValueError("Invalid tick or scene in captured presentations")
+        mapping.append(dict(tick=tick, scene=scene))
+    if "capture_tick_mapping" in proof or "capture_ticks" in proof:
+        recorded = proof.get("capture_tick_mapping")
+        planned = proof.get("capture_ticks")
+        if (mapping != recorded or [row["tick"] for row in mapping] != planned or
+                any(type(t) is not int for t in planned) or
+                any(type(r["tick"]) is not int or type(r["scene"]) is not int for r in recorded)):
+            raise ValueError("Requested ticks disagree with the verified presentations")
+    scenes = {row["tick"]: row["scene"] for row in mapping}
+    if len(scenes) != len(mapping) or tuple(scenes.values()) != reader.presented:
+        raise ValueError("Ambiguous device capture mapping")
+    missing = [tick for tick in ticks if tick not in scenes]
+    if missing:
+        raise ValueError(f"No matching presented capture at ticks {missing}")
+    # Check all source pixel hashes before creating any output files.
+    images = []
+    for tick in ticks:
+        scene, raw = reader.capture(layer, scenes[tick])
+        png = rgba_png(raw, WIDTH, HEIGHT)
+        name = f"tick-{tick}-scene-{scene}-{layer}.png"
+        images.append((dict(tick=tick, scene=scene, layer=layer, file=name,
+                            sha256=hashlib.sha256(png).hexdigest()), png))
+    output.mkdir()
+    for info, png in images:
+        with (output / info["file"]).open("xb") as stream:
+            stream.write(png)
+    return [info for info, _ in images]
+
+
 def export(proof_path, output, layer, scene):
     proof = json.loads(proof_path.read_text(encoding="utf-8-sig"))
     if proof.get("tool") == "record-startup-frontier" and proof.get("schema") == 1:
@@ -215,14 +260,20 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--layer", choices=("composite", "world"), default="composite")
     parser.add_argument("--window-backbuffer", action="store_true", help="Export an opt-in actual swapchain capture; no presented-screen claim")
-    parser.add_argument("--scene", type=int, help="Default is the latest nonblack presented scene")
+    select = parser.add_mutually_exclusive_group()
+    select.add_argument("--scene", type=int, help="Default is the latest nonblack presented scene")
+    select.add_argument("--ticks", type=int, nargs="+",
+                        help="Exact verified device tail ticks. --output must be a new directory")
     args = parser.parse_args()
     try:
         if args.window_backbuffer:
-            if args.scene is not None or args.layer != "composite":
+            if args.scene is not None or args.ticks is not None or args.layer != "composite":
                 raise ValueError("Backbuffer mode does not accept scene/layer selection")
             token, raw_sha, sha256 = export_backbuffer(args.proof, args.output)
             print(f"Backbuffer token {token}, raw SHA256 {raw_sha}, PNG SHA256 {sha256}")
+            return
+        if args.ticks is not None:
+            print(json.dumps(export_ticks(args.proof, args.output, args.layer, args.ticks)))
             return
         scene, sha256 = export(args.proof, args.output, args.layer, args.scene)
     except (OSError, KeyError, TypeError, ValueError) as error:
