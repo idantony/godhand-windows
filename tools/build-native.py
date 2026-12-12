@@ -14,7 +14,7 @@ import threading
 import shutil
 from native_modules import NATIVE_MODULES
 from test_contracts import check_contracts, TestContractError
-from native_test_executables import NativeTestExecutables
+from native_test_executables import NativeTestExecutables, dependencies
 from native_build_evidence import NativeBuildEvidence
 from compiler_response import write_response_file
 from windows_link_inputs import BuildDirectoryLock
@@ -34,6 +34,39 @@ SCRATCH = work_root(PROJECT)
 FULL_SUITE_REFERENCES = (
     "SLUS_215.03", "render/face_hm00.tm2", "model/om0e.scr", "overlays/r207.rel",
 )
+
+SPLIT_TEST_SOURCES = {
+    "game-enemy-first-damage": "tests/core/test_game_enemy_first_damage.c",
+    "game-enemy-6b-sound": "tests/core/test_game_enemy_6b_sound.c",
+}
+
+
+def compiler_link_command(command, compiler):
+    return (len(command) > 1 and command[0] == compiler and command[1] in ("cc", "c++")
+            and not any(flag in command for flag in ("-c", "-fsyntax-only", "-E", "-M", "-MM")))
+
+
+def test_object_dependencies(project, library, source, depfile, initial):
+    """Use the compiler's fresh graph, including nested/macro .inc includes."""
+    project, library = project.resolve(), library.resolve()
+    names, volatile = set(), set()
+    for value in dependencies(depfile.read_bytes()):
+        path = (project / value).resolve()
+        try:
+            name = path.relative_to(project).as_posix()
+        except ValueError:
+            if not path.is_relative_to(library):
+                raise ValueError("Test dependency outside authenticated source/toolchain: " + str(path))
+            continue
+        data = path.read_bytes()
+        if name not in initial or hashlib.sha256(data).hexdigest() != initial[name]:
+            raise ValueError("Test dependency differs from build snapshot: " + name)
+        names.add(name)
+        if any(token in data for token in (b"__DATE__", b"__TIME__", b"__TIMESTAMP__")):
+            volatile.add(name)
+    if source not in names:
+        raise ValueError("Test dependency graph omits its source")
+    return {source: sorted(names - {source})}, volatile
 
 
 
@@ -419,7 +452,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     executable_reuse = None
     evidence = None
 
-    def run(label, command):
+    def run(label, command, *, test_object=None):
         nonlocal last_report
         started = time.monotonic()
         started_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -429,17 +462,53 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         if (len(command)>1 and command[0]==compiler and command[1] in ("cc", "c++")
                 and any(str(item).replace("\\", "/").startswith("tests/")
                         and str(item).endswith((".c", ".cpp")) for item in command[2:])):
-            command = [*command[:2], "-UNDEBUG", *command[2:]]
+            if "-UNDEBUG" not in command:
+                command = [*command[:2], "-UNDEBUG", *command[2:]]
             if args.reuse_frozen_test_executables:
-                command.append("-ffile-prefix-map="+str(PROJECT)+"=.")
+                mapping = "-ffile-prefix-map="+str(PROJECT)+"=."
+                if mapping not in command:
+                    command.append(mapping)
         build_command = list(command)
+        if test_object and cache:
+            mapping = "-ffile-prefix-map=" + str(PROJECT) + "=."
+            if mapping not in command:
+                command = [*command, mapping]
+            build_command = list(command)
         compiler_recipe = None
-        if len(command)>1 and command[0]==compiler and command[1] in ("cc", "c++") and "-c" not in command and "-fsyntax-only" not in command:
+        if compiler_link_command(command, compiler):
             command = command + ["-lwinmm"]
             if executable_reuse:
                 plan = executable_reuse.plan(command)
-                if plan and not plan['hit']:
+                if plan and not plan['hit'] and not test_object:
                     command = executable_reuse.compiler_command(plan,command)
+            if test_object and cache and not (plan and plan['hit']):
+                source = test_object
+                target = output / (Path(source).stem + ".o")
+                depfile = plan['depfile'] if plan else target.with_suffix('.d')
+                depfile.unlink(missing_ok=True)
+                prefix = command[:command.index(source)]
+                mapping = "-ffile-prefix-map=" + str(PROJECT) + "=."
+                if mapping not in prefix:
+                    prefix = [*prefix, mapping]
+                run(label + "-dependencies", [*prefix, "-M", "-MT", "gh-test-output",
+                                             "-MF", depfile, source])
+                try:
+                    graph, volatile = test_object_dependencies(PROJECT, compiler.parent / 'lib',
+                                                               source, depfile, initial_sources)
+                except (OSError, ValueError) as error:
+                    with report_lock:
+                        manifest['status'] = 'failed-test-object-dependencies'
+                        manifest.update(evidence.failure(label + '-dependencies', str(error)))
+                        save_report(terminal=True)
+                    raise SystemExit(str(error))
+                compile_object(label + "-object", source, target,
+                               driver=[item for item in prefix if item != mapping],
+                               dependency_graph=graph, volatile=volatile)
+                command = [target if item == source else item for item in command]
+                # Dependency discovery/object compilation have their own steps.
+                # Keep this step's duration about the actual link only.
+                started = time.monotonic()
+                started_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
             compiler_recipe = [str(item) for item in command]
             response = write_response_file(output / (label + ".rsp"), command[2:])
             with report_lock:
@@ -1024,11 +1093,17 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     save_report()
     last_report = time.monotonic()
 
-    def compile_object(label, source, target, extra_flags=()):
-        command = common + [*extra_flags, "-c", source, "-o", target]
+    def compile_object(label, source, target, extra_flags=(), *, driver=None,
+                       dependency_graph=None, volatile=None):
+        command = (common if driver is None else driver) + [*extra_flags, "-c", source, "-o", target]
         key = None
         if cache:
-            key, command = cache.prepare(PROJECT, command, source, initial_sources, includes, time_sensitive)
+            key, command = cache.prepare(PROJECT, command, source, initial_sources,
+                includes if dependency_graph is None else dependency_graph,
+                time_sensitive if volatile is None else volatile)
+        if driver is not None and not key:
+            # Volatile inputs disable caching, not the requested __FILE__ map.
+            command = [*command[:-2], "-ffile-prefix-map=" + str(PROJECT) + "=.", *command[-2:]]
         started = time.monotonic()
         if key and cache.restore(key, target):
             log = logs / (label + ".log")
@@ -1157,7 +1232,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             test_driver = [compiler, "c++", *["-std=c++17" if arg == "-std=c11" else arg for arg in common[2:]]]
         run("compile-" + name + "-tests", test_driver +
             extra_test_link_inputs(name, source, transport, native_archive) +
-            ["-o", extra_test_path(name)])
+            ["-o", extra_test_path(name)],
+            test_object=source if SPLIT_TEST_SOURCES.get(name) == source and cache else None)
 
     baseline_path = PROJECT / "analysis" / "disc-baseline.json"
     original_iso = None

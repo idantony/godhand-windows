@@ -136,7 +136,9 @@ class NativeTestExecutables:
         attributes = (b'* text=auto\n*.c text eol=lf\n*.h text eol=lf\n*.cpp text eol=lf\n'
                       b'*.py text eol=lf\n*.java text eol=lf\n*.json text eol=lf\n'
                       b'*.md text eol=lf\n*.ps1 text eol=crlf\n')
-        if (root/'.gitattributes').read_bytes().replace(b'\r\n',b'\n') != attributes:
+        inc_attributes = attributes.replace(b'*.h text eol=lf\n',
+            b'*.h text eol=lf\nsrc/core/*.inc text eol=lf\n')
+        if (root/'.gitattributes').read_bytes().replace(b'\r\n',b'\n') not in (attributes, inc_attributes):
             raise ValueError('unsupported Git text attributes')
         namespace=self.snapshot_namespace(root)
         if namespace!={n for n in hashes if '/' in n}:

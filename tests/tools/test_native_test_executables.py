@@ -226,6 +226,16 @@ class FrozenEquivalentExecutable(unittest.TestCase):
   self.assertFalse(self.cache(second,equivalent=False).plan(self.command_for(second))['hit'])
   self.assertEqual(list(self.output.glob('*.exe')),[self.target])
   with patch('native_test_executables.toolchain_key',return_value='tool'):c.finish()
+ def test_current_exact_inc_attributes_authenticate_but_other_rules_reject(self):
+  current=self.attributes.replace(b'*.h text eol=lf\n',b'*.h text eol=lf\nsrc/core/*.inc text eol=lf\n')
+  (self.project/'.gitattributes').write_bytes(current)
+  first=self.freeze();self.publish(first)
+  second=self.freeze();p=self.cache(second).plan(self.command_for(second))
+  self.assertTrue(p['hit'],p['reason'])
+  (self.project/'.gitattributes').write_bytes(current+b'*.inc -text\n')
+  bad=self.freeze();c=self.cache(bad)
+  self.assertIn('unsupported Git text attributes',c.equivalence_error)
+  self.assertFalse(c.plan(self.command_for(bad))['hit'])
  def test_fingerprint_mismatch_skips_only_original_authentication(self):
   first=self.freeze();self.publish(first)
   self.header.write_bytes(self.header.read_bytes()+b'changed')

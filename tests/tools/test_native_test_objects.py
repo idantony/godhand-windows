@@ -1,0 +1,109 @@
+"""Large test TUs retain compiler-resolved dependencies and frozen identities."""
+import hashlib
+import importlib.util
+from pathlib import Path
+import sys
+import subprocess
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+spec = importlib.util.spec_from_file_location('test_object_build', Path(__file__).resolve().parents[2] / 'tools/build-native.py')
+build = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(build)
+from compiled_objects import compilation_key
+
+
+class TestObjectDependencies(unittest.TestCase):
+    def setUp(self):
+        self.scratch = build.work_root(build.PROJECT) / 'verification/native-test-object-unit'
+        self.scratch.mkdir(parents=True, exist_ok=True)
+
+    def test_dependency_and_compile_commands_are_never_link_or_exe_reuse_steps(self):
+        compiler = Path('zig.exe')
+        for flag in ['-M', '-MM', '-E', '-c', '-fsyntax-only']:
+            with self.subTest(flag=flag):
+                self.assertFalse(build.compiler_link_command([compiler, 'cc', flag, 'test.c'], compiler))
+        self.assertTrue(build.compiler_link_command([compiler, 'cc', 'test.o', 'new.a', '-o', 'test.exe'], compiler))
+
+    def test_compiler_graph_covers_nested_inc_and_flags_without_production_c(self):
+        with tempfile.TemporaryDirectory(dir=self.scratch) as directory:
+            root = Path(directory)
+            library = root.parent / 'compiler-lib'
+            files = {'fixture.c': '#include "a.inc"', 'a.inc': '#include "b.inc"',
+                     'b.inc': 'int value;', 'public.h': 'int api();', 'production.c': 'int api(){return 1;}'}
+            for name, data in files.items():
+                (root / name).write_text(data)
+            hashes = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in files}
+            depfile = root / 'fixture.d'
+            depfile.write_text('gh-test-output: fixture.c a.inc b.inc public.h\n')
+            graph, volatile = build.test_object_dependencies(root, library, 'fixture.c', depfile, hashes)
+            self.assertEqual(volatile, set())
+            def key(flags=('cc', '-O2', '-UNDEBUG')):
+                return compilation_key('compiler', flags, 'fixture.c', hashes, graph, volatile)
+            original = key()
+            hashes['production.c'] = 'new production object must relink, not recompile this TU'
+            self.assertEqual(key(), original)
+            self.assertNotEqual(key(('cc', '-O0', '-UNDEBUG')), original)
+            for name in ['a.inc', 'b.inc', 'public.h', 'fixture.c']:
+                prior = hashes[name]
+                hashes[name] = 'changed'
+                self.assertNotEqual(key(), original)
+                hashes[name] = prior
+
+    def test_rejects_missing_truncated_changed_and_external_dependencies(self):
+        with tempfile.TemporaryDirectory(dir=self.scratch) as directory:
+            root = Path(directory)
+            (root / 'fixture.c').write_text('int main(){}')
+            hashes = {'fixture.c': hashlib.sha256((root / 'fixture.c').read_bytes()).hexdigest()}
+            depfile = root / 'fixture.d'
+            for data in ['gh-test-output: fixture.c', 'gh-test-output: unknown.h\n',
+                         'gh-test-output: ../external.h\n', 'gh-test-output: \n']:
+                depfile.write_text(data)
+                with self.subTest(data=data), self.assertRaises((ValueError, OSError)):
+                    build.test_object_dependencies(root, root / 'lib', 'fixture.c', depfile, hashes)
+            depfile.write_text('gh-test-output: fixture.c\n')
+            (root / 'fixture.c').write_text('changed after freezing')
+            with self.assertRaisesRegex(ValueError, 'snapshot'):
+                build.test_object_dependencies(root, root / 'lib', 'fixture.c', depfile, hashes)
+
+    def test_time_macro_in_inc_disables_cache(self):
+        with tempfile.TemporaryDirectory(dir=self.scratch) as directory:
+            root = Path(directory)
+            files = {'fixture.c': 'int main(){}', 'a.inc': '__TIMESTAMP__'}
+            for name, data in files.items():
+                (root / name).write_text(data)
+            hashes = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in files}
+            depfile = root / 'fixture.d'
+            depfile.write_text('gh-test-output: fixture.c a.inc\n')
+            graph, volatile = build.test_object_dependencies(root, root / 'lib', 'fixture.c', depfile, hashes)
+            self.assertIsNone(compilation_key('compiler', ['cc'], 'fixture.c', hashes, graph, volatile))
+
+    def test_real_compiler_resolves_macro_nested_and_new_shadow_header(self):
+        compiler = build.PROJECT / '.tools/zig-x86_64-windows-0.17.1/zig.exe'
+        if not compiler.is_file():
+            self.skipTest('installed Zig required')
+        with tempfile.TemporaryDirectory(dir=self.scratch) as directory:
+            root = Path(directory)
+            (root / 'fallback').mkdir()
+            files = {'fixture.c': '#include PICK\n', 'selected.inc': '#include "nested.h"\n',
+                     'fallback/nested.h': 'int value;\n'}
+            for name, data in files.items():
+                (root / name).write_text(data)
+            depfile = root / 'fixture.d'
+            def graph():
+                command = [str(compiler), 'cc', '-std=c11', '-UNDEBUG', '-DPICK="selected.inc"',
+                           '-Ifallback', '-M', '-MT', 'gh-test-output', '-MF', str(depfile), 'fixture.c']
+                subprocess.run(command, cwd=root, check=True, capture_output=True)
+                hashes = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in files}
+                return build.test_object_dependencies(root, compiler.parent / 'lib', 'fixture.c', depfile, hashes)[0]
+            self.assertIn('fallback/nested.h', graph()['fixture.c'])
+            files['nested.h'] = 'int shadow;\n'
+            (root / 'nested.h').write_text(files['nested.h'])
+            fresh = graph()['fixture.c']
+            self.assertIn('nested.h', fresh)
+            self.assertNotIn('fallback/nested.h', fresh)
+
+
+if __name__ == '__main__':
+    unittest.main()
