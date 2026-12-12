@@ -120,15 +120,21 @@ def actor_phases(records):
     return summary, rows
 
 
-def compare(before, after, actor_phases_mode=False):
-    left_records, right_records = ([], []) if actor_phases_mode else (None, None)
-    counts, sha, left = read_trace(before, left_records)
-    other, sha2, right = read_trace(after, right_records)
+def compare_traces(before_trace, after_trace):
+    """Use already read_trace-validated inputs without rereading large logs."""
+    counts, sha, left = before_trace
+    other, sha2, right = after_trace
     require(counts == other and sha == sha2, 'ordered observations differ, timing comparison refused')
     result = dict(records=counts, ordered_sha256=sha, before=left, after=right,
                 seconds_saved={k: round(left[k] - right[k], 6) for k in left if k in right},
                 scope='Wall times include scheduling. Observation and movie waits are subsets of residual time. '
                       'Check source, input provenance and load separately.')
+    return result
+
+
+def compare(before, after, actor_phases_mode=False):
+    left_records, right_records = ([], []) if actor_phases_mode else (None, None)
+    result = compare_traces(read_trace(before, left_records), read_trace(after, right_records))
     if actor_phases_mode:
         summary, stages = actor_phases(left_records)
         other_summary, other_stages = actor_phases(right_records)
