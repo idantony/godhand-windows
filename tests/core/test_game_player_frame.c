@@ -454,7 +454,8 @@ static gh_player_frame_status om307_take_abort(void *ctx,const gh_player_frame_b
  if(probe->reject_abort){*pc=0x126770;return GH_PLAYER_FRAME_UNSUPPORTED;}
  return GH_PLAYER_FRAME_OK;
 }
-static void test_om307_player_take(const uint8_t *elf,size_t elf_size)
+#include "om307_player_reaction_fixture.inc"
+static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char *iso)
 {
  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);
  C(!gh_hitarea_objects_construct_001fde00(init,NULL)&&!gh_game_object_pool_reset_001fdea8(init));
@@ -493,11 +494,12 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size)
   C(!gh_core_save_game_level_001fa010((gh_core_save_view){save,sizeof(save)},elf,elf_size,&rank));
   if(rank==2){rank2_points=points;break;}}
  C(rank==2);
- for(unsigned trial=0;trial<=17;++trial){
+ for(unsigned trial=0;trial<=21;++trial){
   memset(player_raw,0,sizeof(player_raw));C(!gh_title_player_construct_00107e40(player_raw,sizeof(player_raw),&player.view));
   memset(source_raw,0,sizeof(source_raw));C(!gh_om307_construct_00188f80(source_raw,0xce0,&source));
   put(source_raw+0x2f4,0x00000202);memcpy(source_raw+0x2fe,&(uint16_t){0x307},2);work.room=0x100;memcpy(take.bytes,take_original,sizeof(take_original));
-  const unsigned old_hp=trial==2?1:trial==3?12:91,points=trial==1?4500:rank2_points;
+  const unsigned old_hp=trial==2?1:trial==3?12:trial==18?69:91;
+  const unsigned points=trial==1?4500:trial==18?0:rank2_points;
   put(player_raw+0x548,(old_hp<<16)|100u);put(player_raw+0x2f4,0x00010b00);
   memset(save,0,sizeof(save));memcpy(save+0x1c,&(uint16_t){(uint16_t)points},2);save[0x1f]=1;
   memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
@@ -508,7 +510,7 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size)
   if(trial==7)source.original_vtable214=0x423609;
   if(trial==8)put(source_raw+0x214,0x423609);
   if(trial==9)source_raw[0x2fe]=8;
-  if(trial==10)put(source_raw+0x2f4,0x00000102);
+  if(trial==10)put(source_raw+0x2f4,0x00000103);
   if(trial==11)memcpy(take.bytes+0x46,&(uint16_t){0x52},2);
   if(trial==12)put(take.bytes+0x4c,11);
   if(trial==13)put(take.bytes+0x40,0);
@@ -516,6 +518,10 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size)
   if(trial==15)put(take.bytes+0x60,1);
   if(trial==16)put(player_raw+0x160c,1);
   if(trial==17)source.size=0xce1;
+  if(trial==18)put(source_raw+0x2f4,0x00000102);
+  if(trial==19)put(source_raw+0x2f4,0x00000302);
+  if(trial==20)put(source_raw+0x2f4,0x00000402);
+  if(trial==21)put(source_raw+0x2f4,0x00010102);
   om307_take_probe probe={.reject_sound=1,.reject_abort=1,.player=&player.view};
   gh_actor_model model={.root=player.view,.work=&work};model.native_identity=&model;
   gh_player_frame_bindings b={.player=&player,.work=&work,.init=init,.save={save,sizeof(save)},.elf=elf,.elf_bytes=elf_size,
@@ -525,10 +531,10 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size)
   gh_game_player_frame frame={.b=b,.bound=1,.stage=10,.damage_stage=trial==16?4:3,
     .pending_damage=10,.pending_damage_kind=0x53};
   C(gh_game_player_frame_00108ab0(&frame,&b)!=GH_PLAYER_FRAME_OK);
-  if(trial>=5){C(frame.frontier==0x12c0f8&&frame.damage_stage==4&&
+  if((trial>=5&&trial<=17)||trial>=20){C(frame.frontier==0x12c0f8&&frame.damage_stage==4&&
     (w(player_raw+0x548)>>16)==old_hp&&!w(init->heat+4)&&!probe.sounds);}
   else{
-   const unsigned next_hp=trial==1?82:trial==2?0:trial==3?6:85;
+   const unsigned next_hp=trial==1?82:trial==2?0:trial==3?6:trial==18?64:85;
    fprintf(stderr,"OM307 take trial%u pc%08X stage%u hp%u expected%u pending%d residual%u heat%08X sounds%u rank2points%u\n",
      trial,frame.frontier,frame.damage_stage,w(player_raw+0x548)>>16,next_hp,frame.pending_damage,
      w(player_raw+0x160c),w(init->heat+4),probe.sounds,rank2_points);
@@ -546,12 +552,13 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size)
      frame.damage_stage==7&&w(player_raw+0x2f4)==(next_hp?0x101u:2u)&&probe.sounds==2&&
      (w(player_raw+0x548)>>16)==next_hp&&w(init->heat+4)==heat);
    if(next_hp)C(w(player_raw+0x5f4)==100&&w(player_raw+0x5f8)==150);
+   if(trial==18&&iso)om307_player_native_reaction(iso,&player,&b,next_hp);
   }
-  C(!memcmp(&expected,&init->random,sizeof(expected)));
+  if(trial!=18||!iso)C(!memcmp(&expected,&init->random,sizeof(expected)));
  }
  C(!gh_hitarea_shapes_abort(init,&pc)&&!gh_game_object_pool_release_001fdfa8(init,&pc));
  int freed;C(!gh_collision_pairs_free_002a7280(&pairs,&freed)&&freed&&!gh_collision_pairs_release(&pairs)&&!gh_heap_destroy(heap));
- free(init);puts("PASS real OM307->PL00 collision ledger Give53/raw10: rank2 HP91->85, rank5->82, lowHP lethal, oldOM346,13 typed/tuple negatives, CORE6E+abort retry and common53 selectors without RNG");
+ free(init);puts("PASS real OM307->PL00 collision ledger Give53/raw10: states0102/0202/0302, observed rank1 HP69->64, rank2/5/lethal, oldOM346,15 typed/tuple negatives, CORE6E+abort retry and common53 selectors without RNG");
 }
 
 static gh_player_init_status pause_rise_bind(void *opaque,const gh_player_motion_request *request,uint32_t *pc)
@@ -730,5 +737,5 @@ gh_game_init_state*init=malloc(sizeof(*init));C(init);gh_game_init_state_initial
  if(argc==3)test_grab_native_release(argv[2],elf,(size_t)bytes);
  test_west31_grab_follow(elf,(size_t)bytes);
  test_retired_escape_phase1(elf,(size_t)bytes);
- test_om307_player_take(elf,(size_t)bytes);
+ test_om307_player_take(elf,(size_t)bytes,argc==3?argv[2]:NULL);
  long double max_error=0;for(int x=-128;x<=127;x++)for(int y=-128;y<=127;y++){float angle;uint32_t pc;C(!gh_game_angle_001f8180((float)x,(float)y,&angle,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&pc));long double expected=(x||y)?atan2l((long double)x,(long double)y):0,error=fabsl((long double)angle-expected);if(error>max_error)max_error=error;C(error<.000002L);}float untouched=17;uint32_t pc;C(gh_game_angle_001f8180(NAN,1,&untouched,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&pc)==GH_CAMERA_NUMERIC&&untouched==17&&pc==0x1f8180);free(init);free(elf);printf("PASS original108AB0 prefix/history/gates/timers/resume/4FEnv;65536signedpadangle oracle max%.9g; exact frontier306528\n",(double)max_error);return 0;}

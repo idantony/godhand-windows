@@ -1120,7 +1120,9 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     source->bytes[0x2f5]>=1&&source->bytes[0x2f5]<=3;
   const int thrown_om307=b->work->room==0x100&&source->size==0xce0&&
     source->original_vtable214==0x423608&&w(source->bytes+0x214)==0x423608&&
-    half(source->bytes+0x2fe)==0x307&&w(source->bytes+0x2f4)==0x00000202u;
+    half(source->bytes+0x2fe)==0x307&&source->bytes[0x2f4]==2&&
+    source->bytes[0x2f5]>=1&&source->bytes[0x2f5]<=3&&
+    !source->bytes[0x2f6]&&!source->bytes[0x2f7];
   const int grenade=b->work->room==0x101&&source->size==0x680&&
     source->original_vtable214==0x4282f0&&w(source->bytes+0x214)==0x4282f0&&
     half(source->bytes+0x2fe)==0x364&&source->bytes[0x2f4]==3;
@@ -1130,7 +1132,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
       w(take+0x4c)!=50||w(take+0x40)!=UINT32_MAX||half(take+0x44))
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
   }else if(falling_plank||thrown_om307){
-   /* Original OM346 and the observed OM307 publish blunt Give53/power10.
+   /* 189818 enables the OM307 A Give before writing substate1; it stays
+    * active through the original substate2/3 breakup. OM346 shares53/10.
     * Source authentication does not change 109928/12C0F8's common path. */
    if(s->pending_damage_kind!=0x53||s->pending_damage!=10||w(p+0x160c)||
       w(take+0x4c)!=10||w(take+0x40)!=UINT32_MAX||half(take+0x44)||
