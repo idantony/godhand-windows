@@ -2952,6 +2952,16 @@ int gh_effect_registered_em0a_sweep_owner(const gh_actor_model *model,
 
 int gh_effect_registered_em0a_charge_owner(const gh_actor_model *model,const gh_title_player_view *actor)
 {
+ if(r103_em0a_effect_actor(actor)){
+  /* R103's two MD2 actors live in EM04. Only the charge consumer
+   * shares the 950..970 motion set and the bank 58 emitter records. */
+  if(!model||!model->work||model->work->room!=0x103||actor->size<0x1898||
+     !gh_enemy_entry_model_has_registered_resource(model))return 0;
+  const gh_enemy_entry *entry=model->enemy_entry;
+  return actor==&entry->object.view&&entry->request.dependency_kind==0x20a&&
+     gh_enemy204_is_r103_entry(&entry->request,model->work->room)&&
+     entry->initialize.model.occurrence==2&&entry->resource.file_extent>=0x974;
+ }
  return registered_em0a_owner(model,actor)&&model->enemy_entry->resource.file_extent>=0x974;
 }
 

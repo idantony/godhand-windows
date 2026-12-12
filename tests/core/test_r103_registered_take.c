@@ -757,6 +757,19 @@ int main(int argc,char **argv)
         !gh_enemy_ems_live_at(owner,handle,&live));
       CHECK(!!gh_enemy_ems_r103_em00_take_model(owner,&actor->view)==(stamp==2||stamp==3));
       CHECK(!gh_enemy_ems_unarmed_take_model(owner,&actor->view));
+      CHECK(!!gh_effect_registered_em0a_charge_owner(live.model,&actor->view)==(stamp==4||stamp==5));
+      if(stamp==4||stamp==5){
+        gh_enemy_entry *entry=&live.enemy202->entry;
+        gh_title_player_view clone=actor->view;
+        CHECK(!gh_effect_registered_em0a_charge_owner(live.model,&clone));
+        ++entry->resource.source.generation;
+        CHECK(!gh_effect_registered_em0a_charge_owner(live.model,&actor->view));
+        --entry->resource.source.generation;
+        entry->initialize.model.occurrence=1;
+        CHECK(!gh_effect_registered_em0a_charge_owner(live.model,&actor->view));
+        entry->initialize.model.occurrence=2;
+        CHECK(gh_effect_registered_em0a_charge_owner(live.model,&actor->view));
+      }
       if(stamp==2||stamp==3||stamp==6||stamp==7)CHECK(!check_r103_shockwave_clips(owner,init,stamp));
       if(stamp==2||stamp==3){
         gh_enemy_entry *entry=&live.enemy202->entry;

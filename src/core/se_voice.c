@@ -1867,7 +1867,10 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
  const int west_slide=west&&(w(west+0x2f4)==0x00011900u||
      (sample&&v->r100_slide18_origin&&v->combat_profile&&
       v->requested_bank==bank&&v->info.bank==bank&&v->info.program==program));
- const int arena_cue=arena&&(arena_state==0x7500||
+ const int arena_charge=arena&&v->sequence_em0a_charge&&v->model->enemy_entry&&
+    v->model->enemy_entry->resource.bytes==v->sequence_resource&&
+    gh_enemy_entry_model_has_registered_resource(v->model);
+ const int arena_cue=arena&&(arena_charge||arena_state==0x7500||
     ((arena_state==0x1900||arena_state==0x4500||arena_state==0x4b00||arena_state==0x6c00)&&
      arena[0x2f6]==1&&!arena[0x2f7]))&&
     v->requested_program==6&&program==6;
@@ -5747,6 +5750,27 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      (origin->variations?program-origin->source_program<origin->variations:program==origin->source_program)&&
      w(model->root.bytes+0x564)==0x227){
    v->sequence_local_attack=1;v->sequence_resource=origin->resource;
+  }
+  /* The EM04 MD2 windup is a single local 6 at frame 2. Both
+   * ordinary charge speeds author local 18 at frames 5 and 13. */
+  if(resolved_origin&&origin&&part==-1&&origin->source_bank==1&&!origin->source_flags&&
+     !origin->variations&&origin->source_program==program&&(program==6||program==18)&&
+     r103_em0a_voice_actor(v)&&model->enemy_entry&&
+     gh_effect_registered_em0a_charge_owner(model,&model->enemy_entry->object.view)){
+   const gh_actor_motion *m=model->motion_owner;
+   const uint8_t *p=model->root.bytes,*r=origin->resource;
+   if(m&&m->b.model==model&&m->b.resource==r&&m->motion.bytes==r&&
+      m->b.resource_bytes==origin->resource_bytes&&origin->resource_bytes>=0x974&&
+      m->motion.size==origin->resource_bytes&&m->sequence_offset==origin->sequence_offset&&
+      !p[0x17c3]&&!w(p+0x6ec)&&!m->flags&&!m->start_frame_bits){
+    const unsigned frame=h(m->pending_sound.sequence_record);
+    const int start=program==6&&w(p+0x2f4)==0x00011a00u&&!origin->record_index&&frame==2&&
+        m->blend_frames==10&&m->motion.offset==w(r+0x950)&&m->sequence_offset==w(r+0x954);
+    const int charge=program==18&&w(p+0x2f4)==0x00031a00u&&origin->record_index<2&&
+        frame==5+8*origin->record_index&&m->blend_frames==3&&m->motion.offset==w(r+0x95c)&&
+        (m->sequence_offset==w(r+0x960)||m->sequence_offset==w(r+0x964));
+    if(start||charge){v->sequence_em0a_charge=1;v->sequence_resource=r;}
+   }
   }
   if(resolved_origin&&origin&&part==-1&&origin->source_bank==1&&!origin->source_flags&&
      !origin->variations&&origin->source_program==18&&program==18&&
