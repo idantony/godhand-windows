@@ -7,13 +7,17 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include "../../src/assets/tim2.h"
 #include "../../src/core/id_number.h"
 #include "../../src/core/id_animation.h"
+#include "../../src/core/id_texture_polygon.h"
 #define C(x) do{if(!(x)){std::fprintf(stderr,"FAIL%d %s\n",__LINE__,#x);std::exit(1);}}while(0)
-struct Fixture {gh_mc_renderer*r;gh_id_render_view view;std::vector<gh_ui_order_group>groups;size_t ids=0,fans=0;gh_id_entry zero={};gh_id_base zero_base={};bool has_zero=false;gh_child_cover_quad cover={};};
+struct OwnedID {gh_id_base base;gh_id_entry entry;uint32_t consumer;size_t index;};
+struct Fixture {std::vector<OwnedID> rects;gh_mc_renderer*r;gh_id_render_view view;std::vector<gh_ui_order_group>groups;size_t ids=0,fans=0;gh_id_entry zero={};gh_id_base zero_base={};bool has_zero=false;gh_child_cover_quad cover={};};
 static gh_id_error trans(void*p,gh_id_base*b,uint32_t*f){auto&q=*(Fixture*)p;q.view.base=b;gh_id_draw_job jobs[512];size_t count;gh_id_frontier frontier={};gh_id_error e=gh_id_jobs_collect_visible(b,jobs,512,&count,&frontier);if(e){*f=frontier.address;return e;}
- for(size_t i=0;i<count;i++){if(jobs[i].entry->kind==0&&jobs[i].entry->b8a==1&&jobs[i].entry->b8b==12){q.zero=*jobs[i].entry;q.zero_base=*b;q.has_zero=true;}gh_ui_ot_tag tag;e=gh_mc_renderer_queue_view(q.r,&q.view,jobs+i,&tag);if(e){*f=jobs[i].consumer_address;std::fprintf(stderr,"queue base%d index%u kind%u consumer%08X error%d\n",b->id,jobs[i].entry_index,jobs[i].entry->kind,*f,e);return e;}if(tag.index!=SIZE_MAX)q.groups.push_back({tag.bank,(uint32_t)tag.depth,tag.index});q.ids++;}return GH_ID_OK;
+ for(size_t i=0;i<count;i++){gh_id_texture_quad rect={};gh_id_entry positive=*jobs[i].entry;positive.draw_scale_x=positive.draw_scale_y=1;
+ if(positive.kind==0&&!gh_id_texture_quad_prepare(q.view.manager,b,&positive,&rect)&&rect.x1>rect.x0&&rect.y1>rect.y0)q.rects.push_back({*b,positive,jobs[i].consumer_address,jobs[i].entry_index});if(jobs[i].entry->kind==0&&jobs[i].entry->b8a==1&&jobs[i].entry->b8b==12){q.zero=*jobs[i].entry;q.zero_base=*b;q.has_zero=true;}gh_ui_ot_tag tag;e=gh_mc_renderer_queue_view(q.r,&q.view,jobs+i,&tag);if(e){*f=jobs[i].consumer_address;std::fprintf(stderr,"queue base%d index%u kind%u consumer%08X error%d\n",b->id,jobs[i].entry_index,jobs[i].entry->kind,*f,e);return e;}if(tag.index!=SIZE_MAX)q.groups.push_back({tag.bank,(uint32_t)tag.depth,tag.index});q.ids++;}return GH_ID_OK;
 }
 static gh_id_error fan(void*p,const gh_cockpit_fan*v,uint32_t*f){auto&q=*(Fixture*)p;gh_ui_ot_tag tag;auto temporary=*v;gh_id_error e=gh_mc_renderer_queue_fan(q.r,&temporary,&tag);temporary.x[0]=2000;if(e){*f=0x15c410;return e;}q.groups.push_back({tag.bank,(uint32_t)tag.depth,tag.index});q.fans++;return GH_ID_OK;}
 static gh_child_status cover(void*p,const gh_child_cover_quad*v,int*emitted,uint32_t*f){auto&q=*(Fixture*)p;*emitted=0;gh_ui_ot_tag tag;gh_id_error e=gh_mc_renderer_queue_cover(q.r,v,&tag);if(e){*f=0x15b880;return GH_CHILD_UNSUPPORTED;}q.groups.push_back({tag.bank,(uint32_t)tag.depth,tag.index});q.cover=*v;*emitted=1;return GH_CHILD_OK;}
@@ -30,13 +34,83 @@ static size_t number_oracle(std::vector<unsigned char>&dst,const gh_id_texture_q
  }
  return count;
 }
+// Differential reference keeps the real ISO material/base/entry identity, but
+// makes overlap and order observable with explicit unit-consumer geometry/UV.
+// No extra Move is inserted into the real cockpit frame. Queue owns scalar snapshots.
+static void check_rect_groups(const std::vector<unsigned char>&elf,Fixture&q){
+ C(q.rects.size()>=2);gh_mc_renderer *direct=nullptr,*batch=nullptr;
+ C(!gh_mc_renderer_create(elf.data(),elf.size(),1,&direct)&&!gh_mc_renderer_create(elf.data(),elf.size(),1,&batch));
+ C(!gh_mc_renderer_enable_reference_polygons(direct,1)&&!gh_mc_renderer_enable_reference_polygons(batch,1));
+ for(unsigned scenario=0;scenario<8;scenario++){
+  std::vector<OwnedID> owned;for(unsigned i=0;i<5;i++){
+   OwnedID item=q.rects[i%q.rects.size()];item.entry.draw_x=120.0f+i*4;item.entry.draw_y=100.0f+i*3;
+   item.entry.draw_rotation=0;item.entry.draw_scale_x=item.entry.draw_scale_y=1;
+   item.entry.f70[0]=item.entry.f70[1]=0;item.entry.f70[2]=item.entry.f70[3]=.75f;
+   item.entry.color=(0x40u+i*8u)<<24|0x00808080u;owned.push_back(item);
+  }
+  if(scenario==1)std::swap(owned[1],owned[3]);
+  if(scenario==2){owned[2].entry.b8a=1;owned[2].entry.b8b=19;owned[2].entry.texture={};
+   // Original radar arrow TBL1 item20 is accepted by the polygon consumer.
+   owned[2].entry.draw_rotation=.125f;owned[2].entry.b89=0;gh_id_texture_polygon polygon={};
+   C(!gh_id_texture_polygon_prepare(q.view.manager,&owned[2].base,&owned[2].entry,&polygon));}
+  const bool failed=(scenario>=3&&scenario<=5)||scenario==7;size_t failed_index=scenario==3?0:scenario==4||scenario==7?2:4;
+
+  std::vector<size_t>order={4,2,0,3,1};if(scenario!=1)order={0,1,2,3,4};
+  gh_mc_renderer_begin(direct);size_t bytes=0;const auto *initial=gh_mc_renderer_pixels(direct,&bytes);
+  std::vector<unsigned char>background(initial,initial+bytes);
+  // Complete a separate queue flush so each candidate rectangle is resident.
+  gh_mc_renderer_begin(batch);std::vector<size_t>warm_order;
+  for(size_t i=0;i<owned.size();i++){auto item=owned[i];item.entry.draw_rotation=0;
+   auto view=q.view;view.base=&item.base;gh_id_draw_job job={(uint32_t)item.index,&item.entry,item.consumer};gh_ui_ot_tag tag;
+   C(!gh_mc_renderer_queue_view(batch,&view,&job,&tag));warm_order.push_back(tag.index);}
+  C(!gh_mc_renderer_flush_queued_on_background(batch,warm_order.data(),warm_order.size(),background.data(),background.size()));
+  if(scenario==7)owned[failed_index].entry.h8e=4;else if(failed)owned[failed_index].entry.f80=2;
+  gh_mc_renderer_begin(batch);std::vector<gh_ui_ot_tag>tags(owned.size());
+  for(size_t i=0;i<owned.size();i++){auto view=q.view;view.base=&owned[i].base;gh_id_draw_job job={(uint32_t)owned[i].index,&owned[i].entry,owned[i].consumer};
+   if(scenario==6){size_t count=0;C(!gh_mc_renderer_queue_view_groups_at_z(batch,&view,&job,&tags[i],1,&count,65535)&&count==1);}
+   else C(!gh_mc_renderer_queue_view(batch,&view,&job,&tags[i]));C(tags[i].index==i);}
+  auto snapshots=owned;
+  // The resource records are immutable borrowed ISO data, not queued commands.
+  std::vector<std::vector<unsigned char>>raw;
+  for(const auto &item:owned)raw.emplace_back(item.base.source_records.bytes,item.base.source_records.bytes+item.base.source_records.size);
+
+  for(auto &item:owned){item.entry.draw_x=490;item.entry.color=0;item.base.id=-999;item.base.resource_number=-999;}
+  const auto direct_commands=snapshots;
+  gh_id_error expected=GH_ID_OK;size_t completed=0;
+  for(size_t index:order){auto&item=snapshots[index];auto view=q.view;view.base=&item.base;
+   gh_id_draw_job job={(uint32_t)item.index,&item.entry,item.consumer};expected=gh_mc_renderer_draw_view(direct,&view,&job);
+   if(expected)break;++completed;
+  }
+  std::vector<uint32_t>depth(512*448,0);const auto depth_before=depth;
+  const auto actual=scenario==6?gh_mc_renderer_flush_queued_on_background_with_depth(batch,order.data(),order.size(),background.data(),background.size(),depth.data(),depth.size()):
+   gh_mc_renderer_flush_queued_on_background(batch,order.data(),order.size(),background.data(),background.size());
+  C(depth==depth_before);
+  for(size_t i=0;i<snapshots.size();i++)C(!std::memcmp(&snapshots[i].entry,&direct_commands[i].entry,sizeof(gh_id_entry))&&
+   !std::memcmp(&snapshots[i].base,&direct_commands[i].base,sizeof(gh_id_base)));
+  gh_mc_render_status a={},b={};gh_mc_renderer_inspect(direct,&a);gh_mc_renderer_inspect(batch,&b);
+  C(actual==expected&&a.jobs==completed&&b.jobs==completed&&a.id_error==b.id_error&&a.gpu_error==b.gpu_error&&
+    a.consumer==b.consumer&&a.frontier==b.frontier&&a.opcode==b.opcode&&a.glyphs==b.glyphs);
+  const auto *reference=gh_mc_renderer_pixels(direct,&bytes);size_t actual_bytes=0;const auto *pixels=gh_mc_renderer_pixels(batch,&actual_bytes);
+  C(bytes==actual_bytes&&!std::memcmp(reference,pixels,bytes));
+  C(!a.sprite_batches&&!a.batched_sprites);
+  const size_t batches=scenario==2?2:scenario==3||scenario==6||scenario==7?0:1;
+  const size_t sprites=scenario==2||scenario==5?4:scenario==3||scenario==6||scenario==7?0:scenario==4?2:5;
+  C(b.sprite_batches==batches&&b.batched_sprites==sprites);
+  for(size_t i=0;i<owned.size();i++)C(owned[i].entry.draw_x==490&&owned[i].entry.color==0&&owned[i].base.id==-999);
+  for(size_t i=0;i<snapshots.size();i++)C(!std::memcmp(raw[i].data(),snapshots[i].base.source_records.bytes,raw[i].size()));
+  if(failed)C(actual!=GH_ID_OK&&completed==failed_index);
+  else C(!actual&&completed==snapshots.size()&&std::memcmp(background.data(),pixels,bytes));
+ }
+ gh_mc_renderer_destroy(batch);gh_mc_renderer_destroy(direct);
+ std::puts("PASS actual ISO ordinary ID order/overlap/rotation and first/middle/last preparation and GPU-argument failure; depth fallback: draw_view pixels/status equal queued snapshots");
+}
 int main(int argc,char**argv){
  C(argc==2||argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t i;gh_disc_entry de;C(!gh_disc_find(d,"etc/core_usa.bin",&i)&&!gh_disc_entry_at(d,i,&de));std::vector<unsigned char>lang((size_t)de.size);C(!gh_disc_read(d,i,0,lang.data(),lang.size()));std::vector<unsigned char>elf((size_t)gh_disc_boot_elf_size(d));C(!gh_disc_read_boot_elf(d,0,elf.data(),elf.size()));gh_disc_close(d);
  auto manager=std::make_unique<gh_id_state>();gh_bundle language;gh_bundle_entry idd;C(!gh_bundle_open(lang.data(),lang.size(),&language)&&!gh_id_find_language_data(&language,&idd)&&!gh_id_system_init_002acc70(manager.get(),&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(manager.get(),1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));
  auto fonts=std::make_unique<gh_font_state>();C(!gh_font_initialize(fonts.get(),&language,1));gh_menu_state menu={};C(!gh_menu_load_tables_002ae990(&menu,&language));gh_packed_message_state messages={};
  unsigned char bytes[GH_CORE_SAVE_BYTES];gh_core_save_view save={bytes,sizeof(bytes)};gh_boot_work work={};C(!gh_core_save_system_init(save)&&!gh_core_save_game_init(save,&work));gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,1);gh_game_cockpit*c;C(!gh_game_cockpit_create(runtime,manager.get(),&random,&c)&&!gh_game_cockpit_initialize_00140c88(c,save));unsigned char heat[0x18]={};C(!gh_game_cockpit_room_reset_00140de0(c,save,&work,heat)&&!gh_game_cockpit_bind_frame_elf(c,elf.data(),elf.size()));uint32_t flags=0xf00c6000;std::memcpy((unsigned char*)&work+0x5d8,&flags,4);
  Fixture q={};q.view={fonts.get(),&menu,manager.get(),nullptr,&messages};C(!gh_mc_renderer_create(elf.data(),elf.size(),1,&q.r)&&!gh_mc_renderer_enable_reference_polygons(q.r,1));gh_mc_renderer_begin(q.r);gh_cockpit_frame_callbacks callbacks={};callbacks.context=&q;callbacks.trans=trans;callbacks.fan=fan;callbacks.save=save;
- C(!gh_game_cockpit_move_00140e58(c,&work,&callbacks));gh_id_error result=gh_game_cockpit_trans_001410a8(c,&work,&callbacks);if(result)std::fprintf(stderr,"Cockpit %d frontier%08X\n",result,gh_game_cockpit_frontier(c));C(!result&&q.ids==19&&q.fans==1);
+ C(!gh_game_cockpit_move_00140e58(c,&work,&callbacks));gh_id_error result=gh_game_cockpit_trans_001410a8(c,&work,&callbacks);if(result)std::fprintf(stderr,"Cockpit %d frontier%08X\n",result,gh_game_cockpit_frontier(c));C(!result&&q.ids==49&&q.fans==1);
  gh_game_children*children;C(!gh_game_children_create(nullptr,&children)&&!gh_game_children_initialize_0015fd98(children)&&!gh_game_children_room_reset_0015fee0(children));gh_render_draw_env env={};C(!gh_render_draw_env_from_elf(&env,elf.data(),elf.size()));uint32_t cover_frontier;C(!gh_game_children_draw_00160b90(children,&work,&env,cover,&q,&cover_frontier));gh_game_children_destroy(children);C(q.cover.rgba==0&&q.cover.test_override==0x3001d);
  gh_screen_fade state={};gh_screen_fade_context context={512,1824,0,0};C(!gh_screen_fade_start_00307208(&state,&context,0,10,0,0xff000000,0xff000000,1));gh_fade_draw draw={};C(!gh_screen_fade_step_00307388(&state,&context,&draw)&&draw.visible);gh_ui_fade_context gpucontext={512,448,1824,448.0f/480.0f,1,1,0,0,0};gh_ui_ot_tag tag;C(!gh_mc_renderer_queue_fade(q.r,&draw,&gpucontext,&tag));q.groups.push_back({tag.bank,(uint32_t)tag.depth,tag.index});
  draw.rgba=0xffffffff;gpucontext.width=0; /* queued scalars/context are owned */
@@ -46,13 +120,12 @@ int main(int argc,char**argv){
  size_t size;const unsigned char*pixels=gh_mc_renderer_pixels(q.r,&size);C(size==512*448*4);for(size_t k=0;k<size;k+=4)C(!pixels[k]&&!pixels[k+1]&&!pixels[k+2]&&pixels[k+3]==255);
  if(argc==3){FILE*out=std::fopen(argv[2],"wbx");C(out&&std::fwrite(pixels,1,size,out)==size&&!std::fclose(out));}
  gh_mc_renderer_begin(q.r);auto badcover=q.cover;badcover.rgba=0x02000000;C(gh_mc_renderer_queue_cover(q.r,&badcover,&tag)==GH_ID_UNSUPPORTED);badcover=q.cover;badcover.test_override=0x30000;C(gh_mc_renderer_queue_cover(q.r,&badcover,&tag)==GH_ID_UNSUPPORTED);C(!gh_mc_renderer_queue_cover(q.r,&q.cover,&tag)&&tag.index!=SIZE_MAX);badcover=q.cover;badcover.rgba=0x01000000;C(!gh_mc_renderer_queue_cover(q.r,&badcover,&tag));size_t one=0;size_t two[]={0,1};C(!gh_mc_renderer_flush_queued(q.r,two,2,0x654321));pixels=gh_mc_renderer_pixels(q.r,&size);for(size_t k=0;k<size;k+=4)C(pixels[k]==0x21&&pixels[k+1]==0x43&&pixels[k+2]==0x65&&pixels[k+3]==0);
- // Separate real zero-width/zero-height identity paths: actualTIM2/T8 material
- // validated, current canonical geometry consumed. Positive unknown profile,
- // foreign material, rotation/f80 cannot be hidden by this optimization.
+ // Actual TIM2 material accepts zero geometry and positive rectangles;
+ // malformed f80/rotation and foreign materials must still be rejected.
  C(q.has_zero);gh_mc_renderer_begin(q.r);q.view.base=&q.zero_base;gh_id_entry z=q.zero;gh_id_draw_job job={z.source_index,&z,0x2aaef0};std::vector<unsigned char>before(gh_mc_renderer_pixels(q.r,&size),gh_mc_renderer_pixels(q.r,&size)+size);
  z.draw_scale_x=0;z.draw_scale_y=1;C(!gh_mc_renderer_draw_view(q.r,&q.view,&job));C(!std::memcmp(before.data(),gh_mc_renderer_pixels(q.r,&size),size));
  z.draw_scale_x=1;z.draw_scale_y=0;C(!gh_mc_renderer_draw_view(q.r,&q.view,&job)&&!std::memcmp(before.data(),gh_mc_renderer_pixels(q.r,&size),size));
- z.draw_scale_y=1;C(gh_mc_renderer_draw_view(q.r,&q.view,&job)==GH_ID_UNSUPPORTED&&!std::memcmp(before.data(),gh_mc_renderer_pixels(q.r,&size),size));z.draw_scale_x=0;z.f80=2;C(gh_mc_renderer_draw_view(q.r,&q.view,&job)==GH_ID_UNSUPPORTED);z.f80=1;z.draw_rotation=.1f;C(gh_mc_renderer_draw_view(q.r,&q.view,&job)==GH_ID_UNSUPPORTED);z.draw_rotation=0;
+ z.draw_scale_y=1;C(!gh_mc_renderer_draw_view(q.r,&q.view,&job));z.draw_scale_x=0;z.f80=2;C(gh_mc_renderer_draw_view(q.r,&q.view,&job)==GH_ID_UNSUPPORTED);z.f80=1;z.draw_rotation=std::numeric_limits<float>::quiet_NaN();C(gh_mc_renderer_draw_view(q.r,&q.view,&job)==GH_ID_UNSUPPORTED);z.draw_rotation=0;
  auto foreign=std::make_unique<gh_id_state>(*manager);const unsigned char bad[]={1,0,0,0,8,0,0,0,'N','O','P','E'};foreign->pair[1].texture_data={};foreign->pair[1].texture_data.bytes=bad;foreign->pair[1].texture_data.size=sizeof(bad);q.view.manager=foreign.get();z.b8b=0;C(gh_mc_renderer_draw_view(q.r,&q.view,&job)!=GH_ID_OK);
  // Isolated actualID19 Move establishes positive digit geometry. This is an
  // API/unit consumer QA, not an extra Move inserted into the R020 frame.
@@ -60,5 +133,6 @@ int main(int argc,char**argv){
  gh_mc_renderer_begin(q.r);job={digit.source_index,&digit,0x2aaff0};gh_ui_ot_tag tags[10];size_t written=99;C(!gh_mc_renderer_queue_view_groups(q.r,&q.view,&job,tags,10,&written)&&written==1);std::vector<unsigned char>expected(512*448*4);for(size_t k=0;k<expected.size();k+=4){expected[k]=0x30;expected[k+1]=0x20;expected[k+2]=0x10;}size_t numeric_pixels=number_oracle(expected,quads[0],tex);C(numeric_pixels>0&&!gh_mc_renderer_flush_queued(q.r,&one,1,0x102030));pixels=gh_mc_renderer_pixels(q.r,&size);C(!std::memcmp(expected.data(),pixels,size));
  gh_mc_renderer_begin(q.r);digit.seed=103;written=99;C(gh_mc_renderer_queue_view_groups(q.r,&q.view,&job,tags,2,&written)==GH_ID_CAPACITY&&written==99);C(!gh_mc_renderer_queue_view_groups(q.r,&q.view,&job,tags,10,&written)&&written==3);C(!gh_id_number_prepare(manager.get(),money,&digit,quads,10,&digits,&frontier)&&digits==3);size_t reversed[]={2,1,0};C(!gh_mc_renderer_flush_queued(q.r,reversed,3,0x102030));
  for(size_t k=0;k<expected.size();k+=4){expected[k]=0x30;expected[k+1]=0x20;expected[k+2]=0x10;expected[k+3]=0;}for(int k=2;k>=0;k--)numeric_pixels+=number_oracle(expected,quads[k],tex);pixels=gh_mc_renderer_pixels(q.r,&size);C(!std::memcmp(expected.data(),pixels,size));
- gh_mc_renderer_destroy(q.r);C(!gh_game_cockpit_destroy(c)&&!gh_id_runtime_destroy(runtime));std::printf("PASS actualR020 19IDcalls+fan+Cover+Fade sorted%zu nativegroups (%zu NULLreturns), actualGPUfan/Fade; zero/cover-discard+positiveunknown; numeric0/103GPU %zu samples exactCPU/pluralatomic\n",q.groups.size(),22-q.groups.size(),numeric_pixels);return 0;
+ check_rect_groups(elf,q);
+ gh_mc_renderer_destroy(q.r);C(!gh_game_cockpit_destroy(c)&&!gh_id_runtime_destroy(runtime));std::printf("PASS actualR020 49IDcalls+fan+Cover+Fade sorted%zu nativegroups (%zu NULLreturns), actualGPUfan/Fade; zero/cover-discard+material-rejection; numeric0/103GPU %zu samples exactCPU/pluralatomic\n",q.groups.size(),52-q.groups.size(),numeric_pixels);return 0;
 }
