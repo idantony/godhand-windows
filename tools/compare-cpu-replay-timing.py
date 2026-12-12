@@ -11,6 +11,10 @@ NATIVE_ENEMY_STATE NATIVE_ENEMY_ROSTER QA_R102_ROOM_POST QA_R100_GATE QA_R100_RE
 QA_R100_STARTUP_MT QA_MOVIE0_READ_POLLS QA_SOUND_EXIT_WAIT QA_SOUND_EXIT_TAPE_END""".split())
 LOOP = ('replay_seconds', 'host_tick_seconds', 'snapshot_seconds', 'input_observer_trace_wait_seconds')
 DETAIL = ('post_snapshot_seconds', 'movie_sleep_seconds')
+PHASE_ENTRIES = {'00158328', '00149EB8', '0014A038', '0014A3E8', '0014EFA8', '0014AC90'}
+PHASE_SCENES = {'0030F090', '0030F650', 'other'}
+PHASE_SUMMARY = b'QA_CPU_ACTOR_PHASE_SUMMARY'
+PHASE_ROW = b'QA_CPU_ACTOR_PHASE_TIMING'
 
 
 def require(value, message):
@@ -18,7 +22,7 @@ def require(value, message):
         raise ValueError(message)
 
 
-def read_trace(path):
+def read_trace(path, phase_records=None):
     """The selected gameplay hash excludes timing, allocator addresses and process IDs."""
     counts = Counter()
     digest = hashlib.sha256()
@@ -49,6 +53,10 @@ def read_trace(path):
                     require(data['timed_ticks'] == counts['QA_NATIVE_STATE'] > 0, 'timed update count mismatch')
             elif row.rstrip() == b'CPU replay host cleanup complete':
                 cleanup = True
+            elif phase_records is not None and tag in (PHASE_SUMMARY, PHASE_ROW):
+                # Defer phase validation until the full ordered gameplay gate
+                # passes. The default comparison does not interpret these rows.
+                phase_records.append((tag, raw, row.endswith(b'\n'), cleanup))
     require(cleanup and LOOP[0] in timing and timing[LOOP[0]] > 0, 'unfinished CPU trace')
     require(abs(sum(timing[k] for k in LOOP[1:]) - timing[LOOP[0]]) < 1e-6, 'inconsistent loop total')
     require(sum(timing.get(k, 0) for k in DETAIL) <= timing[LOOP[-1]] + 1e-6, 'observation exceeds residual')
@@ -58,22 +66,97 @@ def read_trace(path):
     return counts, digest.hexdigest(), timing
 
 
-def compare(before, after):
-    counts, sha, left = read_trace(before)
-    other, sha2, right = read_trace(after)
+def actor_phases(records):
+    def unique_object(pairs):
+        data = {}
+        for key, value in pairs:
+            require(key not in data, 'duplicate actor phase JSON field')
+            data[key] = value
+        return data
+
+    summary = None
+    rows = {}
+    for tag, raw, complete, after_cleanup in records:
+        require(complete and not after_cleanup, 'partial or late actor phase record')
+        data = json.loads(raw, object_pairs_hook=unique_object)
+        require(type(data) is dict, 'invalid actor phase record')
+        if tag == PHASE_SUMMARY:
+            require(summary is None and not rows, 'duplicate or late actor phase summary')
+            require(set(data) == {'schema', 'dropped', 'clock_errors', 'open_depth', 'measurement'},
+                    'incomplete or unknown actor phase summary fields')
+            require(type(data.get('schema')) is int and data['schema'] == 1, 'unknown actor phase schema')
+            for field in ('dropped', 'clock_errors', 'open_depth'):
+                require(type(data.get(field)) is int and data[field] == 0,
+                        'incomplete or failed actor phase summary: ' + field)
+            require(type(data.get('measurement')) is str and data['measurement'].strip(),
+                    'missing actor phase measurement')
+            summary = data
+            continue
+        require(summary is not None, 'missing actor phase summary')
+        require(set(data) == {'scene', 'entry', 'calls', 'returned', 'failed',
+                              'self_seconds', 'inclusive_seconds', 'max_seconds'},
+                'incomplete or unknown actor phase row fields')
+        key = (data.get('scene'), data.get('entry'))
+        require(all(type(value) is str for value in key) and
+                key[0] in PHASE_SCENES and key[1] in PHASE_ENTRIES, 'unknown actor phase bucket')
+        require(key not in rows, 'duplicate actor phase bucket')
+        for field in ('calls', 'returned', 'failed'):
+            require(type(data.get(field)) is int and data[field] >= 0, 'invalid actor phase counter')
+        require(data['calls'] > 0 and data['returned'] == data['calls'] and data['failed'] <= data['returned'],
+                'incomplete actor phase calls')
+        for field in ('self_seconds', 'inclusive_seconds', 'max_seconds'):
+            value = data.get(field)
+            require(type(value) in (int, float) and math.isfinite(value) and value >= 0,
+                    'invalid actor phase duration')
+        require(data['self_seconds'] <= data['inclusive_seconds'] + 1e-9 and
+                data['max_seconds'] <= data['inclusive_seconds'] + 1e-9 and
+                data['max_seconds'] + 1e-9 >= data['inclusive_seconds'] / data['calls'],
+                'inconsistent actor phase durations')
+        rows[key] = data
+    require(summary is not None and rows, 'missing actor phase evidence')
+    # Schema1 has no declared row count. Refuse incomplete category coverage
+    # rather than treating a missing category as zero or selecting fast rows.
+    require({key[1] for key in rows} == PHASE_ENTRIES, 'missing actor phase category evidence')
+    return summary, rows
+
+
+def compare(before, after, actor_phases_mode=False):
+    left_records, right_records = ([], []) if actor_phases_mode else (None, None)
+    counts, sha, left = read_trace(before, left_records)
+    other, sha2, right = read_trace(after, right_records)
     require(counts == other and sha == sha2, 'ordered observations differ, timing comparison refused')
-    return dict(records=counts, ordered_sha256=sha, before=left, after=right,
+    result = dict(records=counts, ordered_sha256=sha, before=left, after=right,
                 seconds_saved={k: round(left[k] - right[k], 6) for k in left if k in right},
                 scope='Wall times include scheduling. Observation and movie waits are subsets of residual time. '
                       'Check source, input provenance and load separately.')
+    if actor_phases_mode:
+        summary, stages = actor_phases(left_records)
+        other_summary, other_stages = actor_phases(right_records)
+        require(summary == other_summary, 'actor phase summaries differ')
+        require(stages.keys() == other_stages.keys(), 'actor phase bucket sets differ')
+        compared = []
+        for key in sorted(stages):
+            a, b = stages[key], other_stages[key]
+            require(all(a[field] == b[field] for field in ('calls', 'returned', 'failed')),
+                    'actor phase call/return/failure counts differ: ' + '/'.join(key))
+            compared.append(dict(scene=key[0], entry=key[1], before=a, after=b,
+                                 seconds_saved={field: round(a[field] - b[field], 9)
+                                                for field in ('self_seconds', 'inclusive_seconds')}))
+        result['actor_phases'] = dict(summary=summary, stages=compared,
+            scope='All observed buckets are compared; missing categories are refused. '
+                  'Self excludes nested measured functions; inclusive parents and children must not be added. '
+                  'Schema1 cannot prove unreported zero buckets. Whole replay wall times remain above.')
+    return result
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('before', type=Path, help='baseline stderr.log')
     parser.add_argument('after', type=Path, help='candidate stderr.log')
+    parser.add_argument('--actor-phases', action='store_true',
+                        help='require complete matching actor phase evidence, after all ordered observations match')
     args = parser.parse_args()
     try:
-        print(json.dumps(compare(args.before, args.after), indent=2))
+        print(json.dumps(compare(args.before, args.after, args.actor_phases), indent=2))
     except (OSError, KeyError, TypeError, ValueError) as error:
         parser.exit(1, str(error) + '\n')
