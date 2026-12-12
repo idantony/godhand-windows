@@ -6458,7 +6458,10 @@ static int check_r102_seven_amplified(const gh_enemy_actor_bindings *bindings,
   }
   CHECK(word(room->active+0x1610)==defeats);
  }
- enemy->motion.motion.b=motion;enemy->entry.published=was_published;memcpy(e,saved,enemy->entry.object.view.size);free(saved);
+ enemy->motion.motion.b=motion;enemy->entry.published=was_published;memcpy(e,saved,enemy->entry.object.view.size);
+ memcpy(body->bytes,published,sizeof(published));
+ CHECK(!check_air_recovery_entry(enemy,player,elf,elf_size)&&word(room->active+0x1610)==defeats);
+ free(saved);
  CHECK(!gh_enemy_actor_shutdown_native(enemy));free(enemy);
  b.entry.work->room=old_room;init->random=random;memcpy(init->heat,heat,sizeof(heat));memcpy(init->enemies+0x514,&manager,4);
  memcpy(p,old_player,sizeof(old_player));for(unsigned i=0;i<5;++i)memcpy(give[i].bytes,old_give[i],0x50);
