@@ -198,11 +198,11 @@ class InputPins:
 
 
 def run(reference, receipt_path, destination, timeout=300, match_movie_polls=False, variant_tape=None,
-        sound_exit_reference=None, tick_cap=None, window_cadence=False):
+        sound_exit_reference=None, tick_cap=None, window_cadence=False, static_input_reference=None):
     pins = InputPins()
     try:
         return _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape,
-                    sound_exit_reference, tick_cap, window_cadence)
+                    sound_exit_reference, tick_cap, window_cadence, static_input_reference)
     finally:
         pins.close()
 
@@ -230,7 +230,43 @@ def cadence_observation(path, ticks):
     return cadence[0]
 
 
-def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape, sound_exit_reference, tick_cap=None, window_cadence=False):
+def verified_static_inputs(case, reference_launch, base_bytes, *, required=False):
+    """Borrow only pinned ISO/decoder identities. Keep all replay timing on the base case."""
+    result = case / 'verification.json'
+    if not required and not result.is_file():
+        return {}, {}
+    raw = result.read_bytes()
+    proof = json.loads(raw)
+    launch_raw = (case / 'launch.json').read_bytes() if required else base_bytes
+    if (proof.get('status') != 'replayed-evidence-only' or
+            proof.get('input_identity_unchanged') is not True or
+            proof.get('launch_sha256') != hashlib.sha256(launch_raw).hexdigest() or
+            not isinstance(proof.get('static_inputs'), dict)):
+        if required:
+            raise ValueError('unverified static input reference')
+        return {}, {}
+    launch = json.loads(launch_raw)
+    expected = reference_launch.get('input_sha256', {})
+    pins = {}
+    for name in reference_launch.get('command', reference_launch.get('argv'))[1:3]:
+        path = str(Path(name))
+        entry = proof['static_inputs'].get(path)
+        digest = expected.get(path)
+        if (isinstance(entry, dict) and isinstance(digest, str) and
+                re.fullmatch('[0-9a-f]{64}', digest) and entry.get('sha256') == digest and
+                launch.get('input_sha256', {}).get(path) == digest):
+            pins[path] = entry
+        elif required:
+            raise ValueError('static input reference disagrees with original launch')
+    metadata = {}
+    if required:
+        metadata['static_input_reference'] = dict(case=str(case.resolve()),
+            verification_sha256=hashlib.sha256(raw).hexdigest(), launch_sha256=proof['launch_sha256'])
+    return pins, metadata
+
+
+def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape, sound_exit_reference, tick_cap=None,
+         window_cadence=False, static_input_reference=None):
     launch_path = reference / 'launch.json'
     launch_bytes = launch_path.read_bytes()
     launch = json.loads(launch_bytes)
@@ -278,19 +314,13 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
                                 first_changed_move=first_control_change(tape, local_tape))
     if source_hash != launch.get('tape_sha256'):
         raise ValueError('actual copied tape differs from reference launch hash')
-    reference_result = reference / 'verification.json'
-    previous = read(reference_result) if reference_result.is_file() else {}
-    prior_inputs = previous.get('static_inputs')
-    if (not isinstance(prior_inputs, dict) or previous.get('status') != 'replayed-evidence-only' or
-            previous.get('input_identity_unchanged') is not True or
-            previous.get('launch_sha256') != hashlib.sha256(launch_bytes).hexdigest()):
-        prior_inputs = {}
+    prior_inputs, static_metadata = verified_static_inputs(static_input_reference or reference,
+        launch, launch_bytes, required=static_input_reference is not None)
     for name in cmd[1:3]:
         path = str(Path(name))
-        prior = prior_inputs.get(path)
-        if isinstance(prior, dict) and prior.get('sha256') != launch.get('input_sha256', {}).get(path):
-            prior = None
-        inputs[path] = pins.pin(path, static=True, prior=prior)
+        inputs[path] = pins.pin(path, static=True, prior=prior_inputs.get(path))
+        if static_input_reference is not None and inputs[path] != launch['input_sha256'][path]:
+            raise ValueError('static input bytes changed since the original launch')
     iso = Path(cmd[1])
     baseline_path = iso.parent / 'analysis/disc-baseline.json'
     iso_provenance = {'status': pins.static_inputs[str(iso)]['source'] + '; no project ISO hash',
@@ -343,7 +373,7 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
     environment["GODHAND_TEST_VOLUME_PERCENT"] = "10"
     if window_cadence:
         environment['GODHAND_QA_CPU_WINDOW_CADENCE']='1'
-    write(destination / 'launch.json', dict(**bounded_metadata, **variant_metadata, **movie_settings, **donor_metadata, **sound_settings, window_cadence_requested=window_cadence, test_volume_percent=10, command=cmd, reference=str(reference), receipt=str(receipt_path),
+    write(destination / 'launch.json', dict(**bounded_metadata, **variant_metadata, **movie_settings, **static_metadata, **donor_metadata, **sound_settings, window_cadence_requested=window_cadence, test_volume_percent=10, command=cmd, reference=str(reference), receipt=str(receipt_path),
           receipt_sha256=digest(receipt_path), report_sha256=receipt['report_sha256'],
           tape_sha256=inputs[str(local_tape)], input_sha256=inputs, tape_rows=rows,
           input_identity={path: before for path, (_, before) in pins.files.items()},
@@ -409,6 +439,8 @@ def main():
     parser.add_argument('--match-movie-polls', action='store_true',
                         help='repeat the observed frame and EOF reads from the reference run')
     parser.add_argument('--variant-tape', type=Path, help='change physical controls on the same tick/Move timeline')
+    parser.add_argument('--static-input-reference', type=Path,
+                        help='borrow verified ISO and decoder file identities while keeping the original tape and timing')
     parser.add_argument('--sound-exit-reference', type=Path,
                         help='use measured title audio polls from a recording with an identical R100 startup')
     parser.add_argument('--timeout', type=float, default=300)
@@ -418,7 +450,8 @@ def main():
     try:
         result = run(args.reference.resolve(), args.receipt.resolve(), args.destination.resolve(), args.timeout,
                      match_movie_polls=args.match_movie_polls, variant_tape=args.variant_tape,
-                     sound_exit_reference=args.sound_exit_reference, tick_cap=args.tick_cap,window_cadence=args.window_cadence)
+                     sound_exit_reference=args.sound_exit_reference, tick_cap=args.tick_cap, window_cadence=args.window_cadence,
+                     static_input_reference=args.static_input_reference)
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, str(error) + '\n')

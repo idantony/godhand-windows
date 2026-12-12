@@ -244,6 +244,45 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'reference schedule hash'):
             runner.run(first, receipt, self.root / 'changed-reference')
 
+    def test_static_donor_shares_only_matching_pinned_content(self):
+        ref, receipt, _, _ = self.make_recording()
+        pad = (ref / 'stderr.log').read_bytes()
+        class Done:
+            returncode = 3
+            def wait(self, timeout):
+                return self.returncode
+
+        def replay(cmd, stdout, stderr, env):
+            stderr.write(pad)
+            stdout.write(b'{}')
+            return Done()
+
+        base, donor, goal = (self.root / name for name in ('base', 'donor', 'goal'))
+        with patch.object(runner.subprocess, 'Popen', side_effect=replay):
+            runner.run(ref, receipt, base)
+            runner.run(base, receipt, donor, tick_cap=6)
+            proof = runner.run(base, receipt, goal, static_input_reference=donor)
+            saved = runner.read(goal / 'launch.json')
+            self.assertEqual(saved['command'][4], '10')
+            self.assertEqual(saved['reference'], str(base))
+            self.assertEqual(saved['static_input_reference']['verification_sha256'],
+                             runner.digest(donor / 'verification.json'))
+            self.assertEqual({e['source'] for e in proof['static_inputs'].values()}, {'prior-verified-input'})
+            launch = donor / 'launch.json'
+            original = launch.read_bytes()
+            launch.write_bytes(original + b' ')
+            with self.assertRaisesRegex(ValueError, 'unverified static input'):
+                runner.run(base, receipt, self.root / 'modified', static_input_reference=donor)
+            launch.write_bytes(original)
+            (self.root / 'iso').write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'static input bytes changed'):
+                runner.run(base, receipt, self.root / 'stale', static_input_reference=donor)
+            metadata = runner.read(donor / 'verification.json')
+            metadata['static_inputs'][str(self.root / 'iso')]['sha256'] = '1' * 64
+            (donor / 'verification.json').write_text(json.dumps(metadata))
+            with self.assertRaisesRegex(ValueError, 'disagrees with original'):
+                runner.run(base, receipt, self.root / 'forged', static_input_reference=donor)
+
     def test_variant_preserves_ticks_and_reports_first_control_change(self):
         ref, receipt, _, tape = self.make_recording()
         original = tape.read_bytes() + b'2,1,0,0,0,0,0,1\n3,2,0,0,0,0,0,1\n'
