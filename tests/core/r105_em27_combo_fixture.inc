@@ -5,11 +5,17 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
 {
  const unsigned row=contact.row,power=contact.power,frame=contact.frame,counter=contact.counter;
- const int second=row!=0x138,guard=row==0x39c,waiting=row==0x98,grab=row==0x50c;
- const uint32_t hp=grab?301u:waiting?315u:second?318u:322u;
- const uint32_t action=grab?0x14b00u:waiting?0x10000u:second?0x11500u:0x11600u;
- const uint32_t saved_hp=grab?307u:waiting?318u:second?322u:0u;
- const uint32_t saved_power=grab?6u:waiting?3u:second?4u:0u;
+ const int second=row!=0x138,guard=row==0x39c,grab=row==0x50c;
+ const int recovery=row>=0x3c4&&row<=0x3ec,waiting=row==0x98||recovery;
+ /* HP before this hit and the previous Take ledger are independent.
+  * The counter restores HP while leaving the last power available. */
+ typedef struct {uint32_t state,hp,prior_hp,prior_power,skill;} interrupted;
+ interrupted sample={0x11500,318,322,4,10};
+ if(!second)sample=(interrupted){0x11600,322,0,0,4};
+ if(grab)sample=(interrupted){0x14b00,301,307,6,4};
+ if(row==0x98)sample=(interrupted){0x10000,315,318,3,4};
+ if(recovery)sample=(interrupted){0x16c00,297,297,6,4};
+ const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  room->active[8]=3;
  gh_em_resource_prefix prefix={.stage=5,.prefix_complete=1,.page=room->active,.spawn_cursor=2};
@@ -34,7 +40,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  uint8_t *pl=calloc(1,GH_TITLE_PLAYER_BYTES);
  C(pl&&!gh_title_player_construct_00107e40(pl,GH_TITLE_PLAYER_BYTES,&player));
  put(pl+0x548,0x00640064);put(pl+0x2fc,0x01000000);put(pl+0x2f4,0x10b00);
- put(pl+0x5e8,power==6?13:power==3?0:second&&!waiting&&!grab?10:4);put(pl+0x15f4,0x520);put(pl+0x5fc,0);put(pl+0x250,word(pl+0x250)&~0x8000u);
+ put(pl+0x5e8,power==6?13:power==3?0:sample.skill);put(pl+0x15f4,0x520);put(pl+0x5fc,0);put(pl+0x250,word(pl+0x250)&~0x8000u);
  const float target[4]={1000,0,1000,1},source[4]={1000,0,1001,1};
  memcpy(actor->view.alias_f0,target,16);memcpy(player.alias_f0,source,16);
  put(a+0x250,word(a+0x250)&~0x8000u);put(a+0x54c,0);
@@ -52,6 +58,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  if(row==0x138)C(flags[frame]==0x8c0);
  if(grab)C(flags[frame]==(frame<10?0:0x800));
  if(guard)C(flags[frame]==0xc0);
+ if(waiting)C(!flags[frame]);
  put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=0;put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
    word(resource->bytes+row+4),0,guard?3:10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);

@@ -1095,12 +1095,13 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
  const unsigned flags=half(p+0x3ac),action=word(p+0x2f4);
  if((flags&~0x8d0u)||m->blend_frames!=10||m->sequence_time<0||
     !(m->sequence_time<m->motion.frames))return 0;
- /* 211F1C returns to 98/9C between two contacts. The completed
-  * sample outlives the action change to state 1, just like an attack. */
- const int idle=(action==0x10000||action==1)&&arena_motion_sample(m,p,0x98,10,0,0);
- if(check_status&&(word(p+0x16d0)!=(idle?0x04200402u:0x04200002u)||
-    word(p+0x16d4)!=(idle?0x08000000u:0x08000400u)))return 0;
- if(idle)return 1;
+ /* Both 211F1C idle and 23D134 recovery publish an empty flag track.
+  * Preserve the issued pair after 20A178 replaces the action with 1. */
+ const int resting=((action==0x10000||action==1)&&arena_motion_sample(m,p,0x98,10,0,0))||
+    ((action==0x16c00||action==1)&&default_6c_sample(m,p));
+ if(check_status&&(word(p+0x16d0)!=(resting?0x04200402u:0x04200002u)||
+    word(p+0x16d4)!=(resting?0x08000000u:0x08000400u)))return 0;
+ if(resting)return 1;
  /* 235338 binds 50C/510 at rank one. Before sample 20 the grab has
   * neither the 100 gate at 20D45C nor a live catch. Sample 10 adds
   * 800 to the track. The outgoing +430 can already point at frame 20. */
