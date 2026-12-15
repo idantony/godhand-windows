@@ -106,7 +106,7 @@ const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *owner,con
 static uint32_t object_word(const uint8_t *);
 /* Authenticate the actual published ledger source, without container casts.
  * Live AI parameters may already differ from the Give committed to Take. */
-static const gh_enemy_actor *registered_unarmed_take_actor(
+static const gh_enemy_actor *registered_take_actor(
     const gh_enemy_ems *owner, const gh_title_player_view *view, unsigned kind)
 {
     if (!owner || !view) return NULL;
@@ -122,11 +122,41 @@ static const gh_enemy_actor *registered_unarmed_take_actor(
             model->enemy_entry != &enemy->entry ||
             enemy->entry.request.object_kind != kind ||
             object_word(p+0x6ec) ||
-            enemy->timers.held || enemy->timers.room_weapon_handle ||
+            enemy->timers.room_weapon_handle ||
             enemy->timers.room_weapon_stage) return NULL;
         return enemy;
     }
     return NULL;
+}
+
+static const gh_enemy_actor *registered_unarmed_take_actor(
+    const gh_enemy_ems *owner, const gh_title_player_view *view, unsigned kind)
+{
+    const gh_enemy_actor *enemy=registered_take_actor(owner,view,kind);
+    return enemy&&!enemy->timers.held?enemy:NULL;
+}
+
+/* 23D860 -> 23DA28 selects the default deflection independently of +6EC.
+ * The entered source can still own its OM361 when 23DB24 publishes Give49. */
+const gh_actor_model *gh_enemy_ems_om361_deflect_model(
+    const gh_enemy_ems *owner,const gh_title_player_view *view)
+{
+    const gh_enemy_actor *enemy=registered_take_actor(owner,view,0x202);
+    if(!enemy)return NULL;
+    const gh_enemy_entry *entry=&enemy->entry;
+    const gh_actor_model *model=&entry->initialize.model.model;
+    const gh_actor_motion *motion=&enemy->motion.motion;
+    const gh_actor_motion_bindings *b=&motion->b;
+    const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
+    if(entry->request.dependency_kind!=0x203||entry->request.dependency_flags||
+       entry->initialize.model.occurrence!=1||object_word(view->bytes+0x564)!=0x203||
+       object_word(view->bytes+0x6f0)||object_word(view->bytes+0x708)||
+       !gh_registered_equipment_owner(entry,held,0x361)||
+       !gh_enemy_entry_model_has_registered_resource(model)||b->model!=model||b->work!=entry->b.work||
+       b->resource!=entry->resource.bytes||b->resource_bytes!=entry->resource.file_extent||
+       b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+       b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return NULL;
+    return gh_actor_motion_bound_deflect(motion,0x3bc)?model:NULL;
 }
 
 static const gh_actor_model *registered_unarmed_take_model(

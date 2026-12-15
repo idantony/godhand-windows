@@ -1215,10 +1215,13 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* R103's 23D860 own MD1 arm joins 23DB24 too. Keep the issuing
     * motion and the exact player Take owner bound across admission retries. */
    gh_title_player_view *deflect_owner=NULL;
-   const int arena_deflect=deflect_packet&&source_kind==0x204&&
+   const int deflect_ledger=deflect_packet&&
      b->take_object->state==b->init&&b->take_object->group==2&&
      !gh_hitarea_object_actor(b->take_object,&deflect_owner)&&deflect_owner==&b->player->view;
+   const int arena_deflect=deflect_ledger&&source_kind==0x204;
    const gh_actor_model *deflect_source=unarmed;
+   if(!deflect_source&&deflect_ledger&&source_kind==0x202&&dependency==0x203)
+    deflect_source=gh_enemy_ems_om361_deflect_model(b->enemies,source);
    if(arena_deflect&&dependency==0x203)
     deflect_source=gh_enemy_ems_r103_md1_deflect_model(b->enemies,source);
    if(arena_deflect&&dependency==0x20a&&source->size>=0x70c&&

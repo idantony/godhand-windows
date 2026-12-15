@@ -51,11 +51,11 @@ static const gh_actor_model *registered_take_fixture_model(const gh_enemy_ems *o
   return candidate&&candidate->work&&candidate->work->room==0x103?
       gh_enemy_ems_r103_em00_take_model(owner,source):gh_enemy_ems_unarmed_take_model(owner,source);
 }
-static int verify_registered_unarmed_take(gh_enemy_ems *owner,
+static int verify_registered_player_take(gh_enemy_ems *owner,
                                     const gh_enemy_actor_bindings *bindings,
                                     const uint8_t *elf, size_t elf_size, unsigned stamp, unsigned profile,
                                     unsigned give_power, unsigned kind, uint32_t bank, uint16_t cue, uint32_t scale,
-                                    unsigned take_power, unsigned expected_hp) {
+                                    unsigned take_power, unsigned expected_hp,int attach361) {
   const unsigned in_arena=bindings->entry.work->room==0x103;
   const unsigned arena_boss=in_arena&&stamp<2;
   const unsigned timed_md2=in_arena&&(stamp==4||stamp==5)&&(kind==0x3d||kind==0x37);
@@ -87,9 +87,26 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   gh_title_player_view copied = actor->view;
   CHECK(!registered_take_fixture_model(owner, &copied,live.model));
   gh_actor_motion saved_motion=enemy->motion.motion;
+  const gh_enemy_timers original_timers=enemy->timers;
+  gh_enemy_weapon_init *attachment=NULL;
   uint8_t *saved = malloc(actor->view.size);
   CHECK(saved);
   memcpy(saved, p, actor->view.size);
+  if(attach361){
+    CHECK(deflect&&!in_arena&&!enemy->timers.held&&enemy->entry.request.dependency_kind==0x203);
+    /* Use the factory's authored constructor slot, then retain the registered
+     * publisher for the deflection, collision and both player retries. */
+    const gh_enemy_request original=enemy->entry.request;
+    enemy->entry.request.entry_number=2;enemy->entry.request.appearance=0;
+    memcpy(p+0x1644,&(uint32_t){1},4);
+    enemy->timers=(gh_enemy_timers){0};
+    CHECK(gh_enemy_timers_with_weapon_00205ae4(&enemy->timers,&enemy->nodes,enemy->b.numeric_policy,
+          enemy->b.actors,enemy->b.weapon_scroll,&enemy->b.shapes)==GH_ACTOR_MOTION_UNSUPPORTED&&
+          enemy->timers.frontier==0x2064fc);
+    enemy->entry.request=original;
+    attachment=gh_enemy_timers_held_weapon_runtime(&enemy->timers);
+    CHECK(attachment&&attachment->attach_stage==5&&attachment->weapon->kind==0x361);
+  }
   for (unsigned i = 0; i < 64; ++i) {
     gh_game_title_player *other = init->enemy_actors[i];
     uint32_t other_handle;
@@ -134,6 +151,13 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     /* Resume the real default23D7D0 at GIVE after its separately verified
      * motion/effect/F6 prefix. Do not fabricate the published ledger. */
     const uint16_t producer_score=(uint16_t)word(bindings->entry.save.bytes+0x1c);
+    if(attach361){
+      const uint8_t *r=enemy->entry.resource.bytes;
+      gh_actor_motion_call bind={0};
+      CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,&enemy->motion.motion,&enemy->motion.motion.b,
+        word(r+0x3bc),word(r+0x3c0),0,1,p[0x17c3]?2:0,1));
+      CHECK(!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+    }
     if(md2_deflect){
       memcpy(bindings->entry.save.bytes+0x1c,&(uint16_t){0},2);
       CHECK(enemy->entry.request.dependency_kind==0x20a&&
@@ -265,7 +289,8 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   const unsigned admitted_occurrence=enemy->entry.initialize.model.occurrence;
   const gh_enemy_request admitted_request=enemy->entry.request;
   gh_title_player_view copied_player=player.view;
-  const unsigned checks=arena_deflect?36u:arena_md2?27u:md2_deflect?24u:deflect?18u:arena_boss?16u:in_arena?15u:split?14u:12u;
+  const gh_actor_motion admitted_motion=enemy->motion.motion;
+  const unsigned checks=attach361?38u:arena_deflect?36u:arena_md2?27u:md2_deflect?24u:deflect?18u:arena_boss?16u:in_arena?15u:split?14u:12u;
   for (unsigned wrong = 0; wrong < checks; ++wrong) {
     if(arena_boss&&(wrong==2||wrong==3))continue; /* weapon probes belong to the unarmed factory lane */
     if (wrong == 0)
@@ -304,15 +329,20 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     }
     if(!arena_md2&&wrong==16)memcpy(p+0x2f4,&(uint32_t){0x01016f00},4);
     if(!arena_md2&&wrong==17)memcpy(p+0x2f4,&(uint32_t){0x00016900},4);
-    if(wrong==18)enemy->entry.initialize.model.occurrence=md1_deflect?2:1;
+    if(wrong==18)enemy->entry.initialize.model.occurrence=md1_deflect||attach361?2:1;
     if(wrong==19)++live.model->script.bytes;
     if(wrong==20)enemy->entry.resource.source.owner=NULL;
     if(wrong==21)enemy->entry.resource.file_extent_known=0;
     if(wrong==22)enemy->entry.resource.kind=0x203;
     if(wrong==23)enemy->entry.request.dependency_flags=1;
-    if(wrong==24)enemy->entry.request.dependency_kind=md1_deflect?0x20a:0x203;
-    if(wrong==25)enemy->entry.request.appearance=0;
-    if(arena_deflect){
+    if(wrong==24)enemy->entry.request.dependency_kind=md1_deflect||attach361?0x20a:0x203;
+    if(wrong==25){
+      if(attach361)attachment->attach_stage=4;
+      else enemy->entry.request.appearance=0;
+    }
+    if(attach361&&wrong==36)attachment->parent=&player.view;
+    if(attach361&&wrong==37)++enemy->motion.motion.original_call.blend_frames;
+    if(arena_deflect||attach361){
       gh_actor_motion *motion=&enemy->motion.motion;
       if(wrong==26)++enemy->entry.resource.source.generation;
       if(wrong==27)motion->original_call.release_previous=0;
@@ -341,8 +371,9 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     enemy->entry.resource=admitted_resource;live.model->script=admitted_script;
     enemy->entry.initialize.model.occurrence=admitted_occurrence;
     enemy->entry.request=admitted_request;
-    if(arena_deflect){
-      enemy->motion.motion=saved_motion;
+    if(arena_deflect||attach361){
+      if(attach361){attachment->parent=&actor->view;attachment->attach_stage=5;}
+      enemy->motion.motion=admitted_motion;
       live.model->motion_owner=&enemy->motion.motion;
       init->hitarea_native->last_hit_actors[take.index]=&actor->view;
       init->hitarea_native->actors[take.index]=&player.view;
@@ -455,11 +486,15 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
         !word(init->heat+4)&&!memcmp(&init->random,&before_reaction,sizeof(before_reaction)));
     }
     bindings->entry.work->room=original_room;
-    printf("PASS live registered %s Give49/0->typed collision Take, HP/Heat/score/MT unchanged,%u admission rejects; PL00 ELF01/02->CORECF->motion binding in4 rooms with no repeated sound on retry\n",md1_deflect?"R103 MD1":arena_deflect?"R103 MD2":md2_deflect?"EM0A MD2":"EM03 default",checks);
+    printf("PASS live registered %s Give49/0->typed collision Take, HP/Heat/score/MT unchanged,%u admission rejects; PL00 ELF01/02->CORECF->motion binding in4 rooms with no repeated sound on retry\n",attach361?"attached MD1":md1_deflect?"R103 MD1":arena_deflect?"R103 MD2":md2_deflect?"EM0A MD2":"EM03 default",checks);
   }
   CHECK(!gh_hitarea_object_clear_shapes_001fd580(&take, &present, &pc));
   CHECK(!gh_hitarea_object_release_empty_001fe278(&take, &pc));
   CHECK(!gh_hitarea_forget_actor_native(init, &player.view));
+  if(attach361){
+    CHECK(!gh_enemy_timers_release_native(&enemy->timers));
+    enemy->timers=original_timers;
+  }
   if(deflect)enemy->motion.motion=saved_motion;
   memcpy(p, saved, actor->view.size);
   free(saved);
@@ -471,7 +506,16 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     for(unsigned i=0;i<64;++i)if(init->enemy_actors[i])memcpy(((gh_game_title_player *)init->enemy_actors[i])->view.bytes+0x54c,&saved_cooldown[i],4);
     memcpy((uint8_t*)bindings->entry.work+0xac,&saved_ac,4);memcpy((uint8_t*)bindings->entry.work+0xb0,&saved_b0,4);memcpy((uint8_t*)bindings->entry.work+0x210,&saved_clock,4);
   }
-  printf("PASS registered unarmed stamp%u kind%02X real Give%u -> Take%u HP%u->%u once; retained source and rejection/retry checks\n",stamp,kind,give_power,take_power,initial_hp,expected_hp);
+  printf("PASS registered player Take stamp%u kind%02X real Give%u -> Take%u HP%u->%u once; retained source and rejection/retry checks\n",stamp,kind,give_power,take_power,initial_hp,expected_hp);
   if(split)printf("SPLIT_TAKE kind%X immediate%u retained%u CORE%X score900->580 single-successful-sound\n",kind,take_power-retained,retained,probe.program);
   return 0;
+}
+
+static int verify_registered_unarmed_take(gh_enemy_ems *owner,
+                                    const gh_enemy_actor_bindings *bindings,
+                                    const uint8_t *elf, size_t elf_size, unsigned stamp, unsigned profile,
+                                    unsigned give_power, unsigned kind, uint32_t bank, uint16_t cue, uint32_t scale,
+                                    unsigned take_power, unsigned expected_hp) {
+  return verify_registered_player_take(owner,bindings,elf,elf_size,stamp,profile,give_power,
+      kind,bank,cue,scale,take_power,expected_hp,0);
 }
