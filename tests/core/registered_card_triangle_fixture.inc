@@ -3,7 +3,6 @@
 static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
  const uint8_t *elf,size_t elfBytes)
 {
- (void)disc;
  gh_actor_motion *m=&enemy->motion.motion,fall=*m;
  gh_game_init_state *init=enemy->entry.b.init;
  const gh_game_mt saved_mt=init->random;
@@ -114,7 +113,8 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
  const gh_title_player_view *source=NULL;
  C(!gh_hitarea_object_last_hit_actor(take,&source)&&source==player&&word(take->bytes+0x44)==0x12000a&&
    word(take->bytes+0x4c)==12&&!word(take->bytes+0x40)&&word(take->bytes+0x60)==3);
- const struct {unsigned action,row,sample,flags;} cases[]={
+ typedef struct {unsigned action,row,sample,flags;} contact;
+ const contact cases[]={
    {0x11500,0x1ac,19,0x800},{0x11500,0x6b8,42,0xc0},{0x11500,0x1ac,25,0x900},
    {0x11500,0x144,18,0x940},{0x11500,0x150,17,0x980},{0x11500,0x18c,16,0x901},
    {0x11500,0x19c,17,0x902},{0x11600,0x138,18,0x9c1},{0x11600,0x138,14,0x9c0},{0x11500,0x6b8,68,0xdc2},
@@ -140,29 +140,72 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
  gh_game_mt ordinary=retake;
  for(unsigned j=217;j<254;j++){uint32_t draw;C(!gh_game_mt_next_0030f348(&ordinary,&draw));}
  C(walk.words[0]==688584119u&&retake.words[0]==2889251562u&&ordinary.index==254);
- unsigned covered=0;
- for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);i++){
-  const unsigned row=cases[i].row,sample=cases[i].sample,flags=cases[i].flags;
-  const int stride=row<0x100,recoil=cases[i].action==0x10101;
+ /* Independently expand the original inclusive intervals into a flag
+  * timeline. Exercise every integer sample, not just the stops that
+  * happened to occur on a recorded controller tape. */
+ static const unsigned rows[]={0x12c,0x144,0x150,0x18c,0x19c,0x1ac,0x21c,0x6b8,0x138};
+ const unsigned fixed=sizeof(cases)/sizeof(*cases);
+ unsigned covered=0,expanded=0;
+ for(unsigned group=0;group<=sizeof(rows)/sizeof(*rows);group++){
+  const unsigned attack=group?rows[group-1]:0;
+  uint16_t timeline[256]={0};unsigned frames=fixed;
+  if(group){
+   const uint8_t *r=resource.bytes;
+   gh_motion_view clip;
+   C(!gh_motion_open_mtb3(r,resource.file_extent,word(r+attack),&clip));
+   frames=clip.frames;
+   C(frames>0&&frames<=sizeof(timeline)/sizeof(*timeline));
+   const size_t offset=word(r+attack+(attack==0x6b8?8:4));
+   C(offset+0x1c<=resource.file_extent);
+   const uint32_t table=word(r+offset+0x10);
+   const unsigned begin=table&65535u,count=table>>16;
+   C(offset+begin+8u*count<=resource.file_extent);
+   for(unsigned k=0;k<count;k++){
+    const uint8_t *interval=r+offset+begin+8*k;
+    const unsigned range=word(interval);
+    for(unsigned frame=range&65535u;frame<=range>>16&&frame<frames;frame++)
+     timeline[frame]|=(uint16_t)word(interval+4);
+   }
+  }
+  for(unsigned variant=0;variant<(group?4u:1u);variant++)for(unsigned tick=0;tick<frames;tick++){
+  const unsigned i=group?fixed:tick,mirror=variant&1,dim=variant>>1;
+  const contact binding=group?(contact){attack==0x138?0x11600:0x11500,attack,tick,timeline[tick]}:cases[i];
+  const unsigned row=binding.row,sample=binding.sample,flags=binding.flags;
+  const int stride=row<0x100,recoil=binding.action==0x10101;
+  expanded+=group!=0;
   const int amplified=(flags&0x100)!=0,air=(flags&0x20)!=0;
   *m=old;memcpy(a,actor,sizeof(actor));m->sequence_valid=0;
-  put(a+0x2f4,cases[i].action);
-  put(a+0x570,0xffff);a[0x17c3]=0;put(a+0x5a8,0x3f800000u);
+  put(a+0x2f4,binding.action);
+  put(a+0x570,0xffff);a[0x17c3]=(uint8_t)mirror;put(a+0x5a8,0x3f800000u);
   gh_actor_motion_call bind={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+row),
-    word(resource.bytes+row+(row==0x6b8?8:4)),0,recoil?2:row==0x1b8?5:10,0,1)&&
+    word(resource.bytes+row+(row==0x6b8?8:4)),0,recoil?2:row==0x1b8?5:10,2*mirror,1)&&
     !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
   put(a+0x560,0x3e3);put(a+0x548,0x01420142);put(a+0x54c,0);put(a+0x16d0,stride?0x04200402:0x04200002);
   put(a+0x16d4,stride||recoil||row==0x1b8?0x08000000:0x08000400);put(a+0x6ec,0);
   put(a+0x760,stride?1027094912u:996429952u);
   if(stride){put(a+0x17ac,322);put(a+0x17b4,0);}
   put(a+0x16e8,0);put(a+0x16ec,0);put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);
+  if(dim){put(a+0x16ec,100);put(a+0x16d0,0x04200802);}
   put(a+0x17a4,0);put(a+0x17a8,0);a[0x17bf]=0;a[0x17c1]=0;
   put(a+0x5b4,0);memset(a+0x17ca,0,2);put(a+0x3ac,flags);
   m->sequence_time=(float)sample;memcpy(a+0x41c,&m->sequence_time,4);
   memcpy(a+0x430,&(float){sample+1.0f},4);
   uint8_t baseline[sizeof(actor)];memcpy(baseline,a,sizeof(actor));const gh_actor_motion bound=*m;
 
+  if(group&&row==0x150&&sample==20){
+   for(unsigned fault=0;fault<(dim?5u:3u);fault++){
+    if(!fault)a[0x17c3]^=1;
+    if(fault==1)m->original_call.flags^=2;
+    if(fault==2)put(a+0x16d0,word(a+0x16d0)|0x4000);
+    if(fault==3)put(a+0x16ec,0);
+    if(fault==4)put(a+0x16ec,301);
+    gh_enemy202_hit_call rejected={0};const gh_game_mt prior=init->random;
+    C(gh_enemy202_hit_0020a178(&rejected,enemy,player,1,&pc)&&!rejected.phase&&
+       word(a+0x548)==0x01420142&&!memcmp(&prior,&init->random,sizeof(prior)));
+    *m=bound;memcpy(a,baseline,sizeof(actor));
+   }
+  }
   const unsigned trials=recoil?22u:row==0xb0?21u:!i?17u:3u;
   for(unsigned trial=0;trial<trials;trial++){
    if(recoil&&(trial==1||trial==3||trial==4))continue;
@@ -232,16 +275,16 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
     fprintf(stderr,"CARD_TRI row%X trial%u pc%X phase%u hp%u pressure%u mt%u/%u state%X/%X\n",
      row,trial,pc,hit.phase,word(a+0x548)>>16,word(a+0x16e8),init->random.index,expected.index,word(a+0x2f4),state);
    C(!status&&hit.phase==5&&hit.reacted==reacted&&word(a+0x2f4)==state&&(word(a+0x548)>>16)==hp&&
-     word(a+0x16e8)==(rank==2?20:0)&&!memcmp(&expected,&init->random,sizeof(before)));
+     word(a+0x16e8)==(rank==2&&!dim?20:0)&&!memcmp(&expected,&init->random,sizeof(before)));
    C(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&(word(a+0x548)>>16)==hp&&
-     word(a+0x16e8)==(rank==2?20:0)&&!memcmp(&expected,&init->random,sizeof(before)));
+     word(a+0x16e8)==(rank==2&&!dim?20:0)&&!memcmp(&expected,&init->random,sizeof(before)));
    if(amplified){
     C(gh_enemy_em27_critical_post(m->b.model));
     const gh_actor_motion committed=*m;
     m->original_call.release_previous=0;C(!gh_enemy_em27_critical_post(m->b.model));*m=committed;
     m->original_call.candidate_offset+=4;C(!gh_enemy_em27_critical_post(m->b.model));*m=committed;
     m->sequence_time+=1;C(!gh_enemy_em27_critical_post(m->b.model));*m=committed;
-    if(row==0x138&&sample==14&&!trial)
+    if(!group&&row==0x138&&sample==14&&!trial)
       C(!arena_critical_voice(enemy,disc,elf,elfBytes));
    }else C(!gh_enemy_em27_critical_post(m->b.model));
    if(reacted){
@@ -257,7 +300,7 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
     C(!status&&hit.phase==10);
     if(active&&!amplified)C(!hit.impact.bank&&hit.impact.index==0x40);
     if(amplified)C(hit.impact.bank==0x58&&hit.impact.index==(init->enemies[0x538]?0:0x12));
-    if(amplified&&row==0x138&&sample==14){
+    if(!group&&amplified&&row==0x138&&sample==14){
      const gh_game_mt prior=init->random;
      const gh_actor_motion retained=*m;
      const uint32_t hp0=word(a+0x17ac);
@@ -316,7 +359,9 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
    }
   }
  }
+ }
  C(covered==3);
+ printf("PASS %u registered attack samples across nine rows, mirrors and pressure states, three contact trials each\n",expanded);
  *m=old;memcpy(a,actor,sizeof(actor));enemy->entry.resource=resource;
  memcpy(init->heat,heat,sizeof(heat));init->random=saved_rng;put(player->bytes+0x15f4,player_flags);
  puts("PASS R101 registered card Give12 attack/turn, Heat on/off, amplified and air, both selector-2 probes and pressure");

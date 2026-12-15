@@ -977,7 +977,7 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
 static int arena_motion_sample_flags(const gh_actor_motion *m,const uint8_t *p,
     size_t row,unsigned blend,unsigned call_flags,unsigned count,unsigned expected)
 {
- if(half(p+0x3ac)!=expected||m->blend_frames!=blend||m->flags!=call_flags||p[0x17c3]||
+ if(half(p+0x3ac)!=expected||m->blend_frames!=blend||m->flags!=call_flags||p[0x17c3]!=((call_flags&2u)>>1)||
     m->step_stage||m->sequence_stage||m->sequence_pending||
     !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
  const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
@@ -1017,15 +1017,28 @@ static int front_recoil_sample(const gh_actor_motion *m,const uint8_t *p,unsigne
  return front_recoil_pair(m,p,0x2e0,flags);
 }
 
+/* 2557F8 can leave pressure active across the next attack. 26ECD0's
+ * timer owns the dim effect bit in 16D0. It is independent of the
+ * identically numbered attack interval bit in 3AC. */
+static int card_behavior(const uint8_t *p,unsigned expected)
+{
+ const unsigned behavior=word(p+0x16d0),timer=word(p+0x16ec);
+ return behavior==expected||(behavior==(expected|0x800u)&&timer&&timer<=300);
+}
+
+/* 21A5DC carries 276468 through 21AC98 to the 21F658 call. Both sides
+ * use the same SEQ and intervals. Match bit 1 to the published mirror. */
 static int card_attack_sample(const gh_actor_motion *m,const uint8_t *p,
  unsigned action,int post,unsigned flags)
 {
  static const struct {unsigned action,row,count;} bindings[]={
-    {0x11500,0x144,5},{0x11500,0x150,5},{0x11500,0x18c,4},{0x11500,0x19c,5},
-    {0x11500,0x1ac,4},{0x11500,0x6b8,6},{0x11600,0x138,8},{0x14200,0x1b8,6}};
+    {0x11500,0x12c,5},{0x11500,0x144,5},{0x11500,0x150,5},{0x11500,0x18c,4},
+    {0x11500,0x19c,5},{0x11500,0x1ac,4},{0x11500,0x21c,5},{0x11500,0x6b8,6},
+    {0x11600,0x138,8},{0x14200,0x1b8,6}};
  for(unsigned i=0;i<sizeof(bindings)/sizeof(*bindings);i++)
     if((post||action==bindings[i].action)&&
-       arena_motion_sample(m,p,bindings[i].row,bindings[i].row==0x1b8?5:10,bindings[i].count,flags))return 1;
+       arena_motion_sample_flags(m,p,bindings[i].row,bindings[i].row==0x1b8?5:10,
+           bindings[i].row==0x1b8?0:m->flags,bindings[i].count,flags))return 1;
  return 0;
 }
 
@@ -1041,7 +1054,7 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
  const uint8_t *p=model->root.bytes;
  if(!p||p!=entry->object.view.bytes||!entry->b.init||word(p+0x2f4)!=0x701||
     word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||word(p+0x6ec)||
-    word(p+0x16d0)!=0x04200002u||(word(p+0x16d4)&~0x400u)!=0x08000000u||
+    !card_behavior(p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u||
     !half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=24||
     word(p+0x17ac)!=half(p+0x54a)+(entry->b.init->heat[0x10]?48u:24u)||
     !(half(p+0x3ac)&0x100u)||!registered_reaction_invocation(entry,m,2u)||
@@ -1057,9 +1070,9 @@ static int registered_card_fall_interval(const gh_enemy_actor *enemy,const uint8
  const gh_actor_motion *m=&enemy->motion.motion;
  /* After 20DA18 changes the selector, 2090C4 clears the falling bit
   * before 24C0F0. The original 0701 Take still requires that bit. */
- const unsigned behavior=word(p+0x16d0);
  return word(p+0x560)==0x3e3&&p[0x17b8]==2&&!p[0x622]&&
-    (behavior==0x04201002u||(behavior==0x04200002u&&word(p+0x2f4)==0x901))&&word(p+0x16d4)==0x08000000u&&
+    (card_behavior(p,0x04201002u)||(card_behavior(p,0x04200002u)&&word(p+0x2f4)==0x901))&&
+    word(p+0x16d4)==0x08000000u&&
     gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)&&
     owned_reaction_invocation_flags(enemy,0)&&m->sequence_time>=0&&
     m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,0x5e0,5,3,4);
@@ -1113,7 +1126,7 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     }
     return 0;
  }
- if(word(p+0x16d0)!=0x04200002u||(word(p+0x16d4)&~0x400u)!=0x08000000u)return 0;
+ if(!card_behavior(p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u)return 0;
  if((post||action==0x10101u)&&word(p+0x16d4)==0x08000000u&&word(p+0x17b4)==12&&
     half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&front_recoil_sample(m,p,flags)){
     /* Heat can expire during 24E330. Retain the preceding hit's loss
