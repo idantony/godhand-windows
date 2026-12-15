@@ -867,7 +867,7 @@ static int md2_owned_invocation(const gh_enemy_actor *enemy)
 /* A retained Give12 can find SEQ8 during the living fall, get-up or
  * landed death. Only positive saved HP allows a successful recovery. */
 enum { MD2_AIRBORNE=1, MD2_LANDED, MD2_GETUP, MD2_GROUNDED_FALL,
-       R103_MD2_SLIDE_GROUND, R103_MD2_FALL };
+       R103_MD2_SLIDE_GROUND, R103_MD2_FALL, R103_MD2_BRACED };
 static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
@@ -896,8 +896,8 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  return kind&&m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4)?kind:0;
 }
 
-/* EM04 MD2 owns both the 2236E8 slide tail and the 253DE8 fall.
- * Keep their original 2A8578 calls and SEQ branches distinct. */
+/* Check each registered EM04 MD2 reaction against the actual motion
+ * invocation and the published Take, independently of the current skill. */
 static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
  const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
@@ -912,6 +912,10 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
  size_t row;unsigned blend,reaction;
  if(rank==1&&action==0x00071900u&&flags==8&&behavior==0x04200002u){
     row=0x9a8;blend=2;reaction=R103_MD2_SLIDE_GROUND;
+ }else if(action==0x00014b00u&&!flags&&behavior==0x04a00002u){
+    /* 234D30's C5C grab retains 800000 before the trigger. 20AF20
+     * bypasses the block timer and 20B3B4 keeps Move via 26A338. */
+    row=0xc5c;blend=10;reaction=R103_MD2_BRACED;
  }else if(action==0x00010701u&&(flags==4||flags==0x218)&&behavior==0x04201002u){
     /* 253E14 sets bit1000. Dep20A selects 253F14 (ABC/AC0), then
      * 254028 starts at zero with blend5. 42EAC0 selects 206588. */
@@ -920,16 +924,20 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
      * 0701 has landed at SEQ218 and uses the 20B630 grounded probe. */
     row=0xabc;blend=5;reaction=flags==4?R103_MD2_FALL:MD2_GROUNDED_FALL;
  }else return 0;
+ const int grab=reaction==R103_MD2_BRACED;
  if(!r103_arena_em0a(enemy,p)||!gh_enemy_entry_model_has_registered_resource(model)||
-    !registered_player_take(enemy,body,player,0x204)||half(body->bytes+0x46)!=0x12||
-    word(body->bytes+0x4c)!=12||half(body->bytes+0x44)!=10||
+    !registered_player_take(enemy,body,player,0x204)||
     word(p+0x6ec)||
     gh_enemy_timers_held_weapon(&enemy->timers)||gh_enemy_timers_room_weapon(&enemy->timers)||
-    word(p+0x16d4)!=0x08000000u||
+    word(p+0x16d4)!=(grab?0x08000400u:0x08000000u)||
     p[0x17b9]||p[0x17ba]||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||
     entry->initialize.model.occurrence!=2||!md2_owned_invocation(enemy)||r->file_extent<row+8||
     m->motion.offset!=word(r->bytes+row)||m->sequence_offset!=word(r->bytes+row+4)||
-    m->blend_frames!=blend||m->flags)return 0;
+    m->blend_frames!=blend||m->flags!=(grab&&p[0x17c3]?2:0))return 0;
+ if(grab){
+    if(half(body->bytes+0x46)!=7||half(body->bytes+0x44)!=100||
+       (word(body->bytes+0x4c)!=3&&word(body->bytes+0x4c)!=4))return 0;
+ }else if(half(body->bytes+0x46)!=0x12||word(body->bytes+0x4c)!=12||half(body->bytes+0x44)!=10)return 0;
  return reaction;
 }
 
@@ -3969,10 +3977,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
         const int md2_braced=md2_square&&(behavior&0x882000u)==0x800000u&&
             !(flags&0x12cu)&&!(status&0x04080040u);
-        if ((md2_braced||(r102_stamp2_punch(enemy,p,effect)&&(behavior&0x882000u)==0x800000u)||
+        if ((md2_contact==R103_MD2_BRACED||md2_braced||(r102_stamp2_punch(enemy,p,effect)&&(behavior&0x882000u)==0x800000u)||
              (arena_em0a&&(behavior&0x800000u))) &&
             !p[0x2f4] && p[0x2f5] == 0x4b && p[0x2f6] == 1 && !p[0x2f7] &&
-            half(p + 0x54a) &&
+            (int16_t)half(p + 0x54a)>0 &&
             !body->state->heat[0x10]) {
             /* 20AF20 goes directly to 20B390 with no block timer flag.
              * Live HP and Heat inactive reach 26A338 without resetting Move. */
