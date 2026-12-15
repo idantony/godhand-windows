@@ -2288,7 +2288,17 @@ static int weapon_swing_profile(const struct voice *v,int16_t bank,int16_t progr
  const uint8_t *p,const uint8_t *sample)
 {
  if(!v->source_owner||v->requested_bank||bank||v->requested_program!=program||
-    (program!=0x113&&program!=0x11d)||v->part_index!=-1)return 0;
+    (program!=0x113&&program!=0x114&&program!=0x11d)||v->part_index!=-1)return 0;
+ if(program==0x114){
+  const gh_actor_motion *motion=v->model?v->model->motion_owner:NULL;
+  if(v->direct_request||!motion||!gh_registered_em02_swing362(v->model,motion->sequence_held_weapon,NULL))return 0;
+  const uint8_t phase=v->model->root.bytes[0x2f5];
+  if(phase!=0x16&&phase!=0x47)return 0;
+  return w(p)==0x01140000&&w(p+4)==0x020b0087&&w(p+8)==0x246&&w(p+12)==0x00200000&&
+         w(p+16)==0x005a005a&&w(p+20)==0x005a0040&&w(p+24)==0x00800080&&
+         w(p+28)==0x00060000&&w(p+32)==5&&w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44)&&
+         (!sample||(w(sample)==0xa49a0&&w(sample+4)==16000&&w(sample+8)==0x5fc080ff&&!w(sample+12)));
+ }
  if(v->model){
   const gh_title_player_view *actor=&v->model->root;
   const int exchanged=program==0x11d&&gh_registered_em27_room363(v->model,NULL);

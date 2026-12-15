@@ -3,6 +3,7 @@
 #include "game_effect_release.h"
 #include "game_enemy_other_move.h"
 #include "game_enemy_timers.h"
+#include "registered_em27_room363.h"
 #include "game_enemy_ems.h"
 #include "game_enemy_row2.h"
 #include "game_camera_envelope.h"
@@ -1036,6 +1037,62 @@ int main(int argc,char **argv)
         }
         memcpy(p,saved,sizeof(saved));*motion=original;memcpy(target->bytes+0x548,&player_hp,4);
         puts("PASS EMS MD4 262AA8: 6 callers, 9 C1 pairs, 27 owner/row/blend negatives, full MT and retry");
+    }
+    {
+        gh_enemy_actor *actor=live16.enemy202;
+        gh_actor_motion *motion=&actor->motion.motion;
+        const gh_actor_motion original=*motion;
+        const gh_game_mt random=init->random;
+        const float *rate=actor->b.canonical_rate;
+        uint8_t *p=actor->entry.object.view.bytes,saved[GH_EM202_BYTES],paused[GH_EM202_BYTES];
+        memcpy(saved,p,sizeof(saved));
+        const gh_title_player_view *child=&held362->weapon->object.view;
+        const gh_actor_model *parent=&actor->entry.initialize.model.model;
+        CHECK(gh_registered_em02_swing362(parent,child,&held362->model)&&
+              !gh_registered_em02_swing362(parent,child,NULL)&&
+              !gh_registered_em02_swing362(parent,child,parent));
+        motion->sequence_held_weapon=child;
+        CHECK(gh_registered_em02_swing362(parent,child,NULL));
+        gh_title_player_view copy=*child;
+        motion->sequence_held_weapon=&copy;
+        CHECK(!gh_registered_em02_swing362(parent,&copy,NULL));
+        *motion=original;
+        actor->b.canonical_rate=NULL;
+        for(unsigned i=0;i<4;i++){
+            memcpy(p,saved,sizeof(saved));
+            const unsigned pc=i==3?0x233738:0x21fd50;
+            const uint32_t state=i==3?0x4700:i==2?0x61600:i==1?0x41600:0x1600;
+            memcpy(p+0x2f4,&state,4);
+            gh_enemy202_move frame={.stage=10,.pending_ai_pc=pc};
+            gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&actor->timers);
+            CHECK(held==held362);
+            held->attach_stage=4;
+            memcpy(paused,p,sizeof(paused));
+            CHECK(gh_enemy202_move_00208be0(&frame,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK&&
+                frame.frontier==pc&&!memcmp(paused,p,sizeof(paused))&&!memcmp(&random,&init->random,sizeof(random)));
+            held->attach_stage=5;
+            gh_game_mt expected=random;
+            uint32_t draw=0;
+            if(i==3)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+            const unsigned row=i==3?(draw&1?0x4a4:0x474):i==2?0x4e0:i==1?0x4cc:0x4c0;
+            for(unsigned retry=0;retry<2;retry++){
+                CHECK(gh_enemy202_move_00208be0(&frame,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK);
+                const gh_actor_motion_call *call=&frame.substate67_motion;
+                if(frame.frontier!=(i?0x2a8608:0x157c18))
+                    fprintf(stderr,"EM02 row%X PC%X stage%u\n",row,frame.frontier,frame.substate67_stage);
+                CHECK(frame.frontier==(i?0x2a8608:0x157c18)&&call->complete&&
+                    call->motion_offset==word(model_data+row)&&
+                    call->candidate_offset==word(model_data+row+(i==2?8:4))&&
+                    !call->start_frame_bits&&call->blend_frames==(i==3?3:i?2:5)&&
+                    !memcmp(&init->random,&expected,sizeof(expected)));
+                if(!i||i==3)CHECK((word(p+0x1880)&0xffff)==(i?0x141:0x112)&&
+                    (word(p+0x1894)&0xffff)==(i?0x141:0x112));
+                if(retry)CHECK(!memcmp(paused,p,sizeof(paused)));
+                memcpy(paused,p,sizeof(paused));
+            }
+        }
+        memcpy(p,saved,sizeof(saved));*motion=original;actor->b.canonical_rate=rate;init->random=random;
+        puts("PASS registered EMS 362: 21FD50 three stages including 4E8, 233738, typed view, cues and retry MT");
     }
     {
         gh_game_title_player *partner=NULL;

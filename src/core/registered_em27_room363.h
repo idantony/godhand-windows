@@ -47,6 +47,39 @@ static inline int gh_registered_em02_held363(const gh_enemy_entry *entry,const g
 {
  return gh_registered_em02_attachment(entry,held,0x363);
 }
+/* 2C85BC/2A8608 read the very same +6EC actor as 21FD50. A live
+ * sequence lends its view only while sampling. EST instead retains
+ * the external parent and its validated part link. */
+static inline int gh_registered_em02_swing362(const gh_actor_model *parent,
+ const gh_title_player_view *view,const gh_actor_model *child)
+{
+ if(!view||!view->bytes||view->size<0x300||(gh_pickup_word(view->bytes+0x2fc)>>16)!=0x362||
+    !gh_enemy_entry_model_has_registered_resource(parent)||
+    parent->enemy_entry->request.dependency_kind!=0x202||parent->enemy_entry->request.dependency_flags||
+    parent->enemy_entry->initialize.model.occurrence!=4||gh_pickup_word(parent->root.bytes+0x6ec))return 0;
+ const gh_room_pools *pools=parent->pools;
+ if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return 0;
+ if(child){
+  const uint8_t *part=NULL;
+  if(child->external_parent!=parent||child->root.bytes!=view->bytes||
+     child->work!=parent->work||child->pools!=pools||
+     gh_actor_model_external_parent_at(child,0,&part)||!part)return 0;
+ }else if(!parent->motion_owner||parent->motion_owner->b.model!=parent||
+          parent->motion_owner->sequence_held_weapon!=view)return 0;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *binding=pools->objects+i;
+  if(binding->kind!=GH_ROOM_OBJECT_ENEMY_WEAPON||!binding->owner)continue;
+  const gh_enemy_weapon *item=binding->owner;
+  if(binding->object!=&item->object||&item->object.view!=view)continue;
+  gh_object_view r;
+  return item->kind==0x362&&item->handle&&item->handle==binding->handle&&!item->loose_model&&
+      item->bindings.work==parent->work&&item->bindings.pools==pools&&item->resource_owner&&
+      !gh_game_objects_find(item->resource_owner,item->kind,&r)&&r.file_extent_known&&
+      r.bytes==item->resource.bytes&&r.size==item->resource.size&&r.file_extent<=r.size&&
+      !gh_game_objects_validate_source(item->resource_owner,&item->resource.source,r.bytes,r.file_extent);
+ }
+ return 0;
+}
 /* 26B228 only ends the +6EC attachment. The same published EMS factory
  * still supplies the independent 1C9860 receiver after the drop. */
 static inline int gh_registered_em02_loose363(const gh_enemy_entry *entry,const gh_enemy_weapon_init *loose)

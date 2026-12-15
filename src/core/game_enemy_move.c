@@ -4150,7 +4150,8 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
         uint32_t branch=0x2636fc;
         if(index<0x34){
             const uint8_t *entry=elf_span(s->elf,s->elf_bytes,0x444530+index*4,4);
-            if(!entry||(word(entry)!=0x2636c0&&word(entry)!=0x2636fc))
+            if(!entry||(word(entry)!=0x2636c0&&word(entry)!=0x2636fc)||
+               (exchanged&&word(entry)!=0x2636c0))
                 return stop(s,0x263698,GH_ACTOR_MOTION_UNSUPPORTED);
             branch=word(entry);
         }
@@ -9638,9 +9639,11 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         ((profile==0x12&&s->pending_ai_pc==0x233738)||
          ((profile==0x12||profile==0x13)&&s->pending_ai_pc==0x21fd50));
     const uint16_t cue=half(p+params+16);
-    const int r100_weapon_swing=enemy&&r100_armed_em02(enemy,p)&&
-        (((profile==0x12||profile==0x13)&&s->pending_ai_pc==0x21fd50&&cue==0x11d)||
-         (profile==0x12&&s->pending_ai_pc==0x233738&&cue==0x142));
+    const unsigned equipped=enemy&&registered_em02_equipped_owner(s,p)&&equipped_resource_matches(s)?
+        gh_enemy_timers_weapon_kind(&enemy->timers):0;
+    const int r100_weapon_swing=equipped&&
+        (((profile==0x12||profile==0x13)&&s->pending_ai_pc==0x21fd50&&cue==(equipped==0x362?0x112:0x11d))||
+         (profile==0x12&&s->pending_ai_pc==0x233738&&cue==(equipped==0x362?0x141:0x142)));
     const int weapon_swing=r100_weapon_swing||r101_weapon_swing||r102_weapon_swing;
     const int opening_em0a=runtime->entry->b.work->room==0x100&&word(p+0x564)==0x20a&&
         !half(p+0x640)&&p[0x1650]==3;
@@ -10574,7 +10577,8 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
     const int r102=!combination&&r102_armed_em00(enemy,p);
     const int r101=enemy->b.entry.work->room==0x101&&word(p+0x564)==0x203&&
         half(p+0x640)==13&&!p[0x1650];
-    const int r100=r100_armed_em02(enemy,p);
+    const unsigned equipped=registered_em02_equipped_owner(s,p)&&equipped_resource_matches(s)?
+        gh_enemy_timers_weapon_kind(&enemy->timers):0;
     const gh_title_player_view *weapon=NULL;
     const gh_actor_model *weapon_model=NULL;
     if(r102){
@@ -10583,9 +10587,9 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             weapon=&held->view;
             weapon_model=&held->initialization->model;
         }
-    }else if(r101||r100){
+    }else if(r101||equipped){
         const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
-        if(held&&held->weapon&&held->weapon->kind==(r100?0x363:0x361)){
+        if(held&&held->weapon&&held->weapon->kind==(r101?0x361:equipped)){
             weapon=&held->weapon->object.view;
             weapon_model=&held->model;
         }
@@ -10612,8 +10616,8 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             p[0x1864]=0;
             put(p+0x604,0);
             put(p+0x5f4,1);
-            /* 221E10 and 221E94 give the two weapons different impact cues. */
-            const uint16_t cue=r100?0x11d:0x111;
+            /* 221D7C, 221E10, 221E94 select by the attached object's kind. */
+            const uint16_t cue=equipped==0x362?0x112:equipped==0x363?0x11d:0x111;
             put(p+0x1870,0x13);put(p+0x1874,20);put(p+0x1878,0x3a);
             put(p+0x187c,0);put_half(p+0x1880,cue);
             put(p+0x1884,0x12);put(p+0x1888,40);put(p+0x188c,0x3b);
@@ -10645,7 +10649,8 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
         if(!call->active){
             const unsigned heat=heat_category(s);
             if(combination&&!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-            const size_t seq=row+(row==0x4c0&&heat==5?8:4);
+            /* 22276C/222814/22284C use 4E8 for 362 at both levels. */
+            const size_t seq=row+((row==0x4c0&&heat==5)||(row==0x4e0&&equipped==0x362)?8:4);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<seq+4||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,combination?0x221f04:0x23380c,GH_ACTOR_MOTION_BOUNDS);
@@ -10669,7 +10674,7 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
                 put(p+offset+4,row==0x474?60:40);
                 put(p+offset+8,row==0x474?0x3b:0x3a);
                 put(p+offset+12,0);
-                put_half(p+offset+16,(r100||r102)?0x142:0x140);
+                put_half(p+offset+16,equipped==0x362?0x141:(equipped||r102)?0x142:0x140);
             }
             s->substate67_stage=ARMED_EFFECT;
         }
@@ -15709,7 +15714,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
         return advance_armed_attack(s,p);
     if(s->pending_ai_pc==0x22fae0)return advance_boss_paired_attack_0022fae0(s,p);
     if(s->pending_ai_pc==0x21fd50){
-        if(r100_armed_em02(s->enemy,p))
+        if(r100_armed_em02(s->enemy,p)||(word(p+0x564)==0x202&&s->enemy->timers.held))
             return advance_armed_attack(s,p);
         if((r102_armed_em00(s->enemy,p)||r102_armed_em27(s->enemy,p))&&gh_enemy_timers_room_weapon(&s->enemy->timers))
             return advance_r102_armed16_0021fd50(s,p);

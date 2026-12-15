@@ -403,6 +403,7 @@ static int r101_weapon_est_row(unsigned index,const uint8_t *row,unsigned ordina
         row[0x12e]==((ordinal&1u)?0:15);
 }
 
+enum { REGISTERED_EM02_SWING=-1 };
 static int16_t weapon_swing_room(const gh_title_player_view *weapon,
  const gh_title_player_view *selector)
 {
@@ -411,6 +412,7 @@ static int16_t weapon_swing_room(const gh_title_player_view *weapon,
   return 0;
  const uint32_t kind=w(weapon->bytes+0x2fc)>>16,dependency=w(selector->bytes+0x564);
  const unsigned stamp=w(selector->bytes+0x640)&0xffffu,appearance=selector->bytes[0x1650];
+ if(kind==0x362&&dependency==0x202&&!w(selector->bytes+0x6ec))return REGISTERED_EM02_SWING;
  if(kind==0x363&&dependency==0x202&&stamp==18&&appearance==9)return 0x100;
  if(kind==0x361&&dependency==0x203&&stamp==13&&!appearance)return 0x101;
  if(kind==0x363&&dependency==0x200&&stamp==3&&appearance==1)return 0x102;
@@ -418,8 +420,11 @@ static int16_t weapon_swing_room(const gh_title_player_view *weapon,
  return 0;
 }
 
-static int exchanged_weapon_effect_model(const gh_actor_model *child,const gh_title_player_view *weapon,const gh_title_player_view *selector)
+static int weapon_effect_model(const gh_actor_model *child,const gh_title_player_view *weapon,const gh_title_player_view *selector)
 {
+ if(weapon_swing_room(weapon,selector)==REGISTERED_EM02_SWING)
+  return child&&child->external_parent&&child->external_parent->root.bytes==selector->bytes&&
+         gh_registered_em02_swing362(child->external_parent,weapon,child);
  if(!selector||!selector->bytes||w(selector->bytes+0x564)!=0x227)return 1;
  return child&&child->external_parent&&child->external_parent->root.bytes==selector->bytes&&
   gh_registered_em27_room363(child->external_parent,weapon)!=NULL;
@@ -2313,7 +2318,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  }
  if(c->attachment_selector){
   const int16_t room=weapon_swing_room(c->request.actor,c->attachment_selector);
-  if(!room||!exchanged_weapon_effect_model(b->model,c->request.actor,c->attachment_selector)||b->work->room!=room||!b->model||b->model->work!=b->work||
+  if(!room||!weapon_effect_model(b->model,c->request.actor,c->attachment_selector)||
+     (room!=REGISTERED_EM02_SWING&&b->work->room!=room)||!b->model||b->model->work!=b->work||
      !b->model->parts_ready||b->model->root.bytes!=c->request.actor->bytes||
      c->count!=weapon_est_count(room,c->request.index))
    return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
@@ -2451,7 +2457,7 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  const gh_title_player_view *actor=c->configuration_2fa158?c->event_row_actor:c->request.actor;
  e->native->slots[slot]=(emitter_metadata){.source=source,.actor=actor,.selector=c->attachment_selector?c->attachment_selector:(c->request.selector==-1?c->request.actor:NULL),.record=r,.serial=c->serial,.associated=1,.first_esp_child=-1,.provider_model=(r100_slide_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_sweep_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_charge_owner(c->configuration_model,actor))?c->configuration_model:NULL};
  if(c->attachment_selector&&w(c->attachment_selector->bytes+0x564)==0x227&&b->model&&
-    exchanged_weapon_effect_model(b->model,c->request.actor,c->attachment_selector)){
+    weapon_effect_model(b->model,c->request.actor,c->attachment_selector)){
   const gh_actor_model *parent=b->model->external_parent;
   const gh_om_object *weapon=gh_registered_em27_room363(parent,c->request.actor);
   if(weapon)for(size_t i=0;i<parent->pools->object_slots;i++){
@@ -2950,7 +2956,8 @@ int gh_effect_r101_weapon_emitter_is_bound(const gh_effect_emitter_view *v)
 {
  if(!v)return 0;
  const int16_t room=weapon_swing_room(v->actor,v->selector);
- if(!room||!exchanged_weapon_effect_model(v->model,v->actor,v->selector)||!v->model||!v->model->work||v->model->work->room!=room||
+ if(!room||!weapon_effect_model(v->model,v->actor,v->selector)||!v->model||!v->model->work||
+    (room!=REGISTERED_EM02_SWING&&v->model->work->room!=room)||
     v->model->root.bytes!=v->actor->bytes||
     v->model->part_count<=3||v->part!=v->model->parts+3||
     !v->payload||v->payload_size!=0x260||
