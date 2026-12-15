@@ -15,11 +15,12 @@ positions from tick 3,330 on the recorded New Game route. Earlier R105
 results below apply to the listed builds. The corrected route still
 needs a fresh run through R100 and R105.
 
-**Corrected New Game replay on `92c733c0`.** A recorded controller route
-reached eight of the twelve required R100 defeats without Retry. At tick
-12,057 a ground pickup restored Gene from 5 to 35 HP. He had 7 HP after
-20,619 completed ticks. The next tick stopped when an enemy began to chase
-him. This CPU replay did not verify rendering or the room exit.
+**Corrected New Game replay on `7eb69a6f`.** A recorded controller route
+reached ten of the twelve required R100 defeats at tick 14,542. A later
+turn took Gene through the opening with 55 HP at tick 20,500 and no Retry.
+On a separate route the OM323 break completed and a pickup raised HP
+from 10 to 40 at tick 18,470. These CPU replays verify game state only.
+Rendering and the room exit still need a fresh run.
 
 **Windows rendering from New Game into R105.** On `4e4db223`, a hidden
 Direct3D 11 window presented 24,440 scene frames and 90 movie frames in
@@ -287,10 +288,11 @@ substantial verified milestones.
 同一份新游戏输入从第 3,330 步开始出现 R100 位置差异。下列 R105 成绩只适用于
 各自标注的版本。修正后的路线还需重新验证 R100 和 R105。
 
-**修正后的新游戏回放。** 在 `92c733c0` 上，使用录制的手柄输入，玩家在 R100
-击败了开门所需的 12 名敌人中的 8 名，全程没有重试。第 12,057 步捡到地面掉落物，
-生命值从 5 回到 35。完成 20,619 步后还剩 7 点血，下一步在一名敌人开始追击时
-停止。这次 CPU 回放尚未验证画面和离开房间的流程。
+**修正后的新游戏回放。** 在 `7eb69a6f` 上，使用录制的手柄输入，R100 在第
+14,542 步记录了开门所需 12 人中的第 10 人。随后转身穿过通道，到第 20,500 步
+剩余 55 点血，全程没有重试。另一条路线已完成 OM323 物件的破碎流程，并在第
+18,470 步拾取掉落物，生命值从 10 回到 40。这些 CPU 回放只验证了游戏状态。
+当前版本仍需重新验证画面和离开房间的流程。
 
 **Windows 实机从新游戏进入 R105。** 在 `4e4db223` 上，Direct3D 11 隐藏窗口运行
 24,592 步，呈现 24,440 帧场景和 90 帧影片。程序经过 R100 和 R003 过场，进入 R105 时

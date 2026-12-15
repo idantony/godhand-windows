@@ -931,7 +931,12 @@ static int registered_em02_363_reaction(const gh_enemy202_move *s,const uint8_t 
 
 static int registered_default_standing_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
- const int equipped=positive_hp(p)&&half(p+0x2f4)==0x0101&&word(p+0x17b4)==12&&
+ /* 24DA80 also receives amplified Give07 from a held 21FD50 combo.
+  * After the ledger is cleared, the saved HP and power survive a drop. */
+ const unsigned power=word(p+0x17b4);
+ const int strong_square=(power==6||power==8)&&word(p+0x17ac)==half(p+0x54a)+power&&
+    word(p+0x17ac)<=INT16_MAX;
+ const int equipped=positive_hp(p)&&half(p+0x2f4)==0x0101&&(power==12||strong_square)&&
     registered_em02_363_reaction(s,p);
  return ((registered_default_standing_owner(s,p)||equipped)&&p[0x2f6]<=1&&!p[0x2f7])||
     registered_em27_front_kick(s,p);

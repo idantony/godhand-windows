@@ -7,6 +7,29 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## Corrected R100 route, 2026-12-16
+
+- D/source207 at 7eb69a6f passed 24 selected tests and six controls.
+  The earlier 4e4db223 GPU result predates the unsigned recovery correction.
+  On lateR207 the OM323 breakup at 18039 now continues through 24038.
+  The pickup at 18470 brings HP from 10 to 40. This path has nine defeats.
+- D/ids207steer.json links lateR207 to turnA207 and turnB207. At Move 11656
+  branch only the physical controls. The 13799 preceding scheduler states,
+  11655 PAD records, 61265 actor records and 532 gate records agree.
+  Both forks reach ten before any death. Use turnB207 as parent at Move
+  12410. D/ids207lane.json records laneA207 finishing at 20500 with 55 HP.
+  D/ids207eastTen.json records eastTenA207 reaching the held MD4 combo
+  at 19714. These are independent outcomes. Keep their histories separate.
+- For a second fork pair on the same build, give it a fresh alphanumeric
+  suffix starting with a letter. D/check-approach.py BATCH ROUTE SUFFIX
+  compares all physical tape samples, including duplicate Move ordinals,
+  then scheduler, PAD, actors and gates through the pre-edit tick. Preserve
+  the original proofs. For a new build pass --fork-base 207 --fork-source
+  eastTen --forks eastTenA eastTenB to the private batch driver. The fork
+  comparison now binds the prior receipt suffix and SHA-256. Verify with
+  Get-GodHandStatus only after the four controls have also passed.
+  None of these CPU results certify an exit, a frame or a fresh R105 run.
+
 ## New Game, room transition and Retry
 
 Use the same W, single integration thread and E: work root. Set the test

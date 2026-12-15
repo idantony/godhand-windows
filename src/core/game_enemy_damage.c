@@ -1527,15 +1527,39 @@ static int registered_em03_swing_sample(const gh_enemy_entry *entry,const gh_act
 /* 21FD50 advances from 4CC to 4E0 via the phase-4 and phase-6
  * calls. Each retains 276468's side with blend 2 and publishes a
  * three-interval SEQ. After Take, use the issued row, not the new mode. */
-static int registered_em03_combo_sample(const gh_enemy_entry *entry,const gh_actor_motion *m,
+static int registered_combo_sample(const gh_enemy_entry *entry,const gh_actor_motion *m,
     const uint8_t *p,unsigned action)
 {
  const unsigned flags=half(p+0x3ac);
- if(word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
+ if(word(p+0x16d4)!=0x08000000u||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
     !registered_reaction_invocation(entry,m,2)||!gh_enemy_entry_model_has_registered_resource(m->b.model))return 0;
  return ((!action||action==0x51600)&&arena_motion_sample_flags(m,p,0x4cc,2,m->flags,3,flags))||
         ((!action||action==0x71600)&&arena_motion_sample_flags(m,p,0x4e0,2,m->flags,3,flags));
+}
+
+static int registered_em03_combo_sample(const gh_enemy_entry *entry,const gh_actor_motion *m,
+    const uint8_t *p,unsigned action)
+{
+ return word(p+0x16d0)==0x04200002u&&registered_combo_sample(entry,m,p,action);
+}
+
+/* 20A4CC tests the live SEQ100 interval even while the outgoing 21FD50
+ * Give is active. 20A574 doubles Square power. 20D218 declines a counter
+ * before its draw. The old clip is still bound when 20BD6C selects 0101. */
+static int registered_em02_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
+    uint16_t effect,unsigned rank,int committed)
+{
+ if(effect!=7||rank!=1||enemy->entry.request.dependency_kind!=0x202||
+    enemy->entry.initialize.model.occurrence!=4||!enemy->timers.held||
+    half(p+0x17ca)||!(half(p+0x3ac)&0x100u)||(half(p+0x3ac)&0x2cu)||
+    (word(p+0x16d0)&~0x100u)!=0x04200002u||
+    !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
+    !registered_default_contact_profile(enemy,p,effect,1)||
+    !word(p+0x2f4)||!registered_combo_sample(&enemy->entry,&enemy->motion.motion,p,word(p+0x2f4)))return 0;
+ const unsigned damage=word(enemy->hitareas.units[0].bytes+0x4c)*2u;
+ const unsigned hp=half(p+0x54a);
+ return committed?(hp&&word(p+0x17ac)==hp+damage&&word(p+0x17b4)==damage):hp>damage;
 }
 
 static int unarmed_md1_critical_sample(const gh_actor_model *model,int move)
@@ -5307,7 +5331,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         p[0x17bd]==1&&(word(p+0x16d0)&0x2000u)&&!(word(p+0x16d0)&0x804020u)&&
         word(p+0x16d4)==0x08000000u&&p[0x17bc]==1&&!body->state->heat[0x10]&&
         !word(player->bytes+0x5fc);
-    const int ordinary_punch = room_unarmed_punch(enemy,p,effect)||registered_em00_square_owner(enemy,p,effect);
+    const int ordinary_punch = room_unarmed_punch(enemy,p,effect)||registered_em00_square_owner(enemy,p,effect)||
+        registered_em02_combo_square(enemy,p,effect,rank,call->phase==3||call->phase==4);
     const int side_em0f=dependency==0x20f&&r101_side_arena_punch(enemy,p,effect);
     /* 20CC04 rejects Give12 without a selector-1 roll. 432304
      * selects 20D51C; 20D7B4 declines at rank one. 431EF4 and 432028
