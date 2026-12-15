@@ -1207,7 +1207,8 @@ int main(int argc,char**argv){
  static const r105_contact_case contacts[]={
   {0x138,5,4,0},{0x1ac,5,4,0},{0x1ac,5,4,1},{0x1ac,5,4,2},{0x39c,19,6,0},
   {0x1ac,21,3,0},{0x1ac,9,6,0},{0x1ac,10,4,0},{0x150,5,3,0},
-  {0x144,8,4,0},{0x18c,6,3,0},{0x19c,7,6,0}
+  {0x144,8,4,0},{0x18c,6,3,0},{0x19c,7,6,0},
+  {0x98,6,4,0},{0x98,0,3,0},{0x98,10,6,0},{0x98,6,4,1}
  };
  for(unsigned i=0;i<sizeof(contacts)/sizeof(contacts[0]);i++)run_room(disc,0x105,contacts[i]);
  run_room(disc,0x105,(r105_contact_case){0});

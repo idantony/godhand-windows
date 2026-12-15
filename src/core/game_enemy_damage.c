@@ -1085,7 +1085,7 @@ static int md0_attack_sample(const gh_actor_motion *m,const uint8_t *p,
 /* The published Give can arrive on either side of a SEQ boundary.
  * Keep checking the retained attack after damage replaces the action.
  * 20A4CC and the active Give windows have their own continuations. */
-int gh_enemy_r105_combo_sample(const gh_enemy_actor *enemy)
+static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
 {
  if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0||
     !gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)||
@@ -1095,8 +1095,20 @@ int gh_enemy_r105_combo_sample(const gh_enemy_actor *enemy)
  const unsigned flags=half(p+0x3ac),action=word(p+0x2f4);
  if((flags&~0x8d0u)||m->blend_frames!=10||m->sequence_time<0||
     !(m->sequence_time<m->motion.frames))return 0;
+ /* 211F1C returns to 98/9C between two contacts. The completed
+  * sample outlives the action change to state 1, just like an attack. */
+ const int idle=(action==0x10000||action==1)&&arena_motion_sample(m,p,0x98,10,0,0);
+ if(check_status&&(word(p+0x16d0)!=(idle?0x04200402u:0x04200002u)||
+    word(p+0x16d4)!=(idle?0x08000000u:0x08000400u)))return 0;
+ if(idle)return 1;
  if(action!=1&&action!=0x11500&&action!=0x11600)return 0;
  return md0_attack_sample(m,p,action,action==1,flags);
+}
+
+/* By the time Move consumes the hit, the attack bit has been cleared. */
+int gh_enemy_r105_combo_sample(const gh_enemy_actor *enemy)
+{
+ return r105_interrupted_sample(enemy,0);
 }
 
 static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
@@ -1105,14 +1117,13 @@ static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
  const gh_enemy_entry *e=&enemy->entry;
  if(!e->b.work||e->b.work->room!=0x105||!registered_player_ledger(enemy,body,player)||
     !square_combo_packet(body)||word(p+0x560)!=0x3c3||word(p+0x6ec)||
-    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
     !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
     p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2)return 0;
  const unsigned power=word(body->bytes+0x4c),hp=half(p+0x54a);
  if(reacted){
     if(word(p+0x2f4)!=1||!hp||word(p+0x17ac)!=hp+power||word(p+0x17b4)!=power)return 0;
  }else if(word(p+0x2f4)==1||hp<=power)return 0;
- return gh_enemy_r105_combo_sample(enemy);
+ return r105_interrupted_sample(enemy,1);
 }
 
 /* 21FD50 uses 138/13C below rank five. The 114120 contact replaces
