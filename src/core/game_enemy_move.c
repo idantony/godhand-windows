@@ -11519,9 +11519,34 @@ static int boss_counter_front_recoil(const gh_enemy202_move *s,const uint8_t *p)
            flags==(m->sequence_time>=start?0x10:0);
 }
 
+/* 24DC38 selects either EM00 front recoil. A 235338 grab instead
+ * retains 50C and its rank-specific SEQ. The early 800 interval is
+ * clear of the 100 gate at 20D45C until sample 20. Use the recorded
+ * Step delta: at sample 12 the rank-five 514 advances by 1.5. */
+static int r101_em00_counter_sample(const gh_enemy202_move *s,const uint8_t *p,unsigned rank)
+{
+    const gh_actor_motion *m=s->runtime.motion;
+    const gh_object_view *r=&s->runtime.entry->resource;
+    uint16_t count,flags;
+    const uint8_t *a=gh_twin_sample_intervals(m,p,1,&count,&flags);
+    if(!a||p[0x436]||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames-1)||
+       !(m->step_dt>0&&isfinite(m->step_dt))||number(word(p+0x430))!=m->sequence_time+m->step_dt)return 0;
+    if(m->blend_frames==2){
+        const int first=bound_recovery_row(s,0x2e0);
+        return (first||bound_recovery_row(s,0x2e8))&&completed_registered_motion_call(s,0,2,p[0x17c3]?2:0)&&
+            count==1&&m->motion.frames==(first?58:81)&&half(a)==(first?41:33)&&
+            half(a+2)==m->motion.frames&&word(a+4)==0x10&&flags==(m->sequence_time>=half(a)?0x10:0);
+    }
+    static const uint16_t grab[][4]={{25,27,1,0},{44,61,0x10,0},{20,25,0x100,0},{10,25,0x800,0}};
+    return count==4&&r->file_extent>=0x518&&m->motion.offset==word(r->bytes+0x50c)&&
+        m->sequence_offset==word(r->bytes+(rank==5?0x514:0x510))&&m->motion.frames==61&&
+        completed_registered_motion_call(s,0,10,p[0x17c3]?2:0)&&!memcmp(a,grab,sizeof(grab))&&
+        m->sequence_time<20&&flags==(m->sequence_time>=10?0x800:0);
+}
+
 /* 20D398 restores HP and returns false to Take. 23E6B0 must consume
  * that invocation once, then follow the issued C1 across later ticks. */
-static int boss_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigned rank)
+static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigned rank,int em00)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_hitarea_object *body=&s->enemy->hitareas.units[0];
@@ -11541,14 +11566,15 @@ static int boss_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
     /* Opening a C1 clears the previous original_call before its effects
      * are released. The BIND retry validates the outstanding call instead. */
     if(s->substate67_motion.active)return 1;
+    if(em00)return r101_em00_counter_sample(s,p,rank);
     /* The previous C1 can also be 10A8 idle or the 24DD10 front recoil. */
     return (bound_recovery_row(s,0x10a8)&&completed_registered_motion_call(s,0,10,0))||
            boss_counter_front_recoil(s,p)||
            boss_counter_interrupted_motion(s,p,rank);
 }
 
-/* The EM02/EM03 branch of the original Take counter opens the common
- * dodge clip at sample two, then chooses a fresh attack at its SEQ gate. */
+/* The original Take counter opens the dodge clip at sample two,
+ * then chooses a fresh attack at its SEQ gate. */
 static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,uint8_t *p)
 {
     enum { OPEN=110, RETARGET, TURN, SAMPLE, ROTATE, TRANSLATE, GIVE, FINISH, BIND };
@@ -11561,23 +11587,28 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         half(p+0x640)==19&&!p[0x1650];
     const int north=r100_west_em00_patrol(work,p);
     const int boss=r103_arena_boss(&enemy->entry);
-    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!boss)||p[0x2f7]||
+    /* Match the unarmed MD0 seek constraints before 23E790 draws. */
+    const int em00=work->room==0x101&&actor->size>=0x1898&&registered_unarmed_em00_choice_owner(s,p)&&
+        gh_enemy_entry_model_is_default_counter(motion->b.model)&&p[0x17c3]<=1&&
+        half(p+0x640)==enemy->entry.request.entry_number&&!word(p+0x6e4)&&!word(p+0x6e8)&&
+        !word(p+0x70c)&&!word(p+0x730)&&!word(p+0x738);
+    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!boss&&!em00)||p[0x2f7]||
        word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers))
         return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(boss){
+    if(boss||em00){
         const gh_actor_motion_bindings *b=&motion->b;
         const unsigned stage=s->substate67_stage;
         const int opening=!p[0x2f6]&&(!stage||stage==OPEN||stage==BIND);
         const int tail=(stage==ROTATE||stage==TRANSLATE||stage==GIVE||(stage>=5&&stage<=38))&&
             (word(p+0x2f4)==0x1500||word(p+0x2f4)==0x1600);
-        if(actor->size<0x1898||p[0x1650]!=15||!positive_hp(p)||p[0x2f6]>1||
+        if(actor->size<0x1898||(boss&&p[0x1650]!=15)||!positive_hp(p)||p[0x2f6]>1||
            (!tail&&half(p+0x2f4)!=0x7000)||b->model!=&enemy->entry.initialize.model.model||
            !gh_enemy_entry_model_has_registered_resource(b->model)||b->model->motion_owner!=motion||
            b->work!=work||b->resource!=enemy->entry.resource.bytes||
            b->resource_bytes!=enemy->entry.resource.file_extent||b->resource_bytes<0x3bc||
            b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
            b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
-           (opening&&((stage!=BIND&&s->substate67_motion.active)||!boss_counter_entry(s,p,heat_category(s))))||
+           (opening&&((stage!=BIND&&s->substate67_motion.active)||!wave_counter_entry(s,p,heat_category(s),em00)))||
            (!opening&&(!completed_registered_motion_call(s,0x40000000u,2,p[0x17c3]?2:0)||
               (!bound_recovery_row(s,0x3ac)&&!bound_recovery_row(s,0x3b4)))))
             return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -11592,7 +11623,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         put(p+0x54c,0x40a00000u);
         stamp19_attack_parameters(p,20,0,0x37);
         s->reaction_resource_offset=0x3ac;
-        if((r100_at3_enemy(work,p)&&word(p+0x564)==0x200)||north||boss){
+        if((r100_at3_enemy(work,p)&&word(p+0x564)==0x200)||north||boss||em00){
             /* 43B578/57C send both bosses to EM00's 23E784 draw. At heat category three
              * or higher the even draw selects the alternate and cooldown ten. */
             uint32_t draw;
@@ -11608,7 +11639,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     if(s->substate67_stage==BIND){
         gh_actor_motion_call *call=&s->substate67_motion;
         const gh_object_view *resource=&enemy->entry.resource;
-        if(boss&&call->active){
+        if((boss||em00)&&call->active){
             const size_t row=s->reaction_resource_offset;
             if((row!=0x3ac&&row!=0x3b4)||call->current!=motion||call->complete||!call->release_previous||
                call->next.model!=motion->b.model||call->next.work!=work||

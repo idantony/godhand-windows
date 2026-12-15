@@ -825,15 +825,15 @@ static int registered_em0a_movement_motion(const gh_actor_motion_bindings *b,siz
  return 0;
 }
 
-/* 43B578/57C both select 23E784. The same draw that selected 3B4
- * also changed the cooldown to ten before the sample-two seek. */
-static int registered_boss_counter_seek(const gh_actor_motion_bindings *b,size_t motion,
+/* EM00 takes 23E784 directly. 43B578/57C select the same branch.
+ * The draw selecting 3B4 also set cooldown ten before the seek. */
+static int registered_wave_counter_seek(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model||!b->model->root.bytes||b->model->root.size<=0x17c3||
-    !b->work||b->work->room!=0x103||start!=0x40000000u||blend!=2)return 0;
+    !b->work||(b->work->room!=0x103&&b->work->room!=0x101)||start!=0x40000000u||blend!=2)return 0;
  const uint8_t *p=b->model->root.bytes;
- if(rd(p+0x2f4)!=0x7000||p[0x1650]!=15||flags!=(p[0x17c3]?2u:0u)||
+ if(rd(p+0x2f4)!=0x7000||flags!=(p[0x17c3]?2u:0u)||
     !half(p+0x54a)||half(p+0x54a)>=0x8000||rd(p+0x6ec)||
     b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
     b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
@@ -841,8 +841,11 @@ static int registered_boss_counter_seek(const gh_actor_motion_bindings *b,size_t
  const gh_enemy_entry *e=b->model->enemy_entry;
  const uint32_t cooldown=rd(p+0x54c);
  const size_t row=cooldown==0x41200000u?0x3b4:0x3ac;
- return (cooldown==0x40a00000u||cooldown==0x41200000u)&&
-    gh_enemy204_is_r103_entry(&e->request,b->work->room)&&e->request.entry_number<2&&
+ const int owner=b->work->room==0x101?
+    registered_unarmed_resource(b,0x200,0,0x3bc)&&gh_enemy_entry_model_is_default_counter(b->model)&&
+    half(p+0x2fe)==0x202&&!e->initialize.model.occurrence&&e->request.entry_number==half(p+0x640):
+    p[0x1650]==15&&gh_enemy204_is_r103_entry(&e->request,b->work->room)&&e->request.entry_number<2;
+ return owner&&(cooldown==0x40a00000u||cooldown==0x41200000u)&&
     b->work==e->b.work&&b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent&&
     span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
 }
@@ -1183,9 +1186,10 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))
   return 1;
  const uint8_t *root=b->model->root.bytes;
- if(root&&b->model->root.size>=0x568&&half(root+0x2fe)==0x204&&half(root+0x2f4)==0x7000&&
-    b->work&&b->work->room==0x103&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))
-  return registered_boss_counter_seek(b,motion,candidate,start,blend,flags);
+ if(root&&b->model->root.size>=0x568&&half(root+0x2f4)==0x7000&&b->work&&
+    ((b->work->room==0x103&&half(root+0x2fe)==0x204&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))||
+     (b->work->room==0x101&&half(root+0x2fe)==0x202&&rd(root+0x564)==0x200)))
+  return registered_wave_counter_seek(b,motion,candidate,start,blend,flags);
  if(root&&b->model->root.size>=0x568&&half(root+0x2f4)==0x0901&&
     b->work&&b->work->room==0x103&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215)){
   const size_t row=root[0x2f6]?0x5d8:0x5d0;
@@ -1364,7 +1368,7 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  if(start_bits&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  /* Start zero uses157B98's ordinary root seeds, not the nonzero seek path. */
  if(start_bits&&registered_default_evade_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
- if(start_bits&&registered_boss_counter_seek(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ if(start_bits&&registered_wave_counter_seek(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(b&&b->model&&b->model->root.bytes&&b->model->root.size>=0x300){
   const uint8_t *p=b->model->root.bytes;
   if(half(p+0x2fe)==0x100&&b->model->root.original_vtable214==0x41d220&&
