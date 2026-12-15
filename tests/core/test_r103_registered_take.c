@@ -664,6 +664,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_md2_air_fixture.inc"
 #include "r103_boss_stun_fixture.inc"
 #include "r103_boss_front_counter_fixture.inc"
+#include "r103_md0_guard_retake_fixture.inc"
 #include "r103_md2_mirror_fixture.inc"
 #include "r103_boss_recovery_fixture.inc"
 #include "r103_boss_knockdown_fixture.inc"
@@ -1044,6 +1045,7 @@ int main(int argc,char **argv)
     CHECK(!check_r103_ground_charge(owner,init));
     CHECK(!check_r103_roulette_command7(owner,init,&work,elf,elf_size));
     CHECK(!check_r103_effect19_take(disc,owner,&bindings.actor,elf,elf_size));
+    for(unsigned i=2;i<=3;i++)CHECK(!check_r103_md0_guard_retake(owner,init,i));
     CHECK(!check_r103_md1_counter_retake(owner,&bindings.actor));
     CHECK(!check_r103_md1_deflect(disc,owner,&bindings.actor,elf,elf_size,&deflect_effects));
     for(unsigned i=0;i<2;i++)CHECK(!check_arena_recoil_contact(owner,init,elf,elf_size,i,&deflect_effects));

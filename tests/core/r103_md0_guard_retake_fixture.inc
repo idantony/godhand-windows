@@ -1,0 +1,128 @@
+/* The arena EM00 guard can restore the saved HP after a lethal Give12. */
+static int check_r103_md0_guard_retake(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp)
+{
+ gh_game_title_player *actor=NULL,player={0};gh_enemy_ems_live live={0};uint32_t handle,pc=0;
+ CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
+  !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+ gh_enemy_actor *enemy=live.enemy202;gh_enemy_entry *entry=&enemy->entry;
+ gh_actor_motion *m=&enemy->motion.motion;gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_object_view r=entry->resource;const gh_game_mt random=init->random;
+ const gh_actor_motion old=*m;const gh_actor_model model=*live.model;
+ uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size),*bound=malloc(actor->view.size);
+ uint8_t *parts=malloc(model.part_count*0x220u),raw[GH_TITLE_PLAYER_BYTES]={0};
+ uint8_t packet[0x64],heat[sizeof(init->heat)],*score=entry->b.save.bytes+0x1c;
+ const uint32_t old_score=word(score);
+ gh_title_player_view **source=&init->hitarea_native->last_hit_actors[body->index],*previous=*source;
+ CHECK(saved&&bound&&parts&&gh_enemy_ems_r103_em00_take_model(owner,&actor->view)==live.model&&
+  r.file_extent>=0x3ac&&!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+ memcpy(saved,p,actor->view.size);memcpy(packet,body->bytes,sizeof(packet));memcpy(heat,init->heat,sizeof(heat));
+ for(unsigned i=0;i<model.part_count;i++)memcpy(parts+0x220*i,model.parts[i].bytes,0x220);
+ memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);
+ memcpy(raw+0x5e8,&(uint32_t){29},4);
+ arena_front_probe probe={.entry=entry};
+ m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
+ m->b.sound=arena_front_sound;m->b.sound_context=&probe;
+ memcpy(p+0x2f4,&(uint32_t){0x6900},4);
+ gh_actor_motion_call bind={0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+0x39c),
+  word(r.bytes+0x3a0),0,3,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+ CHECK(m->motion.offset==0x238300&&m->sequence_offset==0x239340);
+ p[0x2f6]=1;
+ memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+ int ended;
+ for(unsigned i=0;i<27;i++)CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+ CHECK(word(p+0x3ac)==0xc0&&word(p+0x430)==1104674816&&m->sequence_time==26);
+ memcpy(p+0x548,&(uint32_t){0x0002004a},4);
+ memset(p+0x54c,0,4);memset(p+0x17cc,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);
+ memcpy(p+0x16d0,&(uint32_t){0x04202402},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+ p[0x17b9]=p[0x17ba]=p[0x17bb]=p[0x17bc]=p[0x17bd]=1;
+ memcpy(p+0x760,&(uint32_t){1026756608},4);memcpy(p+0x104,&(uint32_t){3222190866u},4);
+ memcpy(actor->view.alias_f0,(uint32_t[]){1101486545,1023546272,3266915923u},12);
+ memcpy(player.view.alias_f0,(uint32_t[]){1100972353,1023546272,3267006854u},12);
+ memcpy(p+0x173c,&(uint32_t){1098563180},4);
+ memcpy(body->bytes+0x46,&(uint16_t){0x12},2);memcpy(body->bytes+0x4c,&(uint32_t){12},4);
+ memset(body->bytes+0x40,0,4);memcpy(body->bytes+0x44,&(uint16_t){10},2);
+ memcpy(body->bytes+0x60,&(uint32_t){3},4);*source=&player.view;
+ init->heat[0x10]=0;memcpy(bound,p,actor->view.size);const gh_actor_motion active=*m;
+ for(unsigned trial=0;trial<17;trial++){
+  memcpy(p,bound,actor->view.size);*m=active;entry->resource=r;
+  gh_enemy202_hit_call pending={.phase=3,.effect=0x12};
+  memset(p+0x54a,0,2);memcpy(p+0x17ac,&(uint32_t){2},4);memcpy(p+0x17b4,&(uint32_t){12},4);
+  if(!trial)entry->resource.source.generation++;
+  if(trial==1)m->original_call.release_previous=0;
+  if(trial==2)m->original_call.motion_offset=m->motion.offset=word(r.bytes+0x3a4);
+  if(trial==3)m->original_call.candidate_offset=m->sequence_offset=word(r.bytes+0x3a8);
+  if(trial==4)m->b.borrowed_resource_handle=1;
+  if(trial==5)m->blend_frames=m->original_call.blend_frames=2;
+  if(trial==6)p[0x17b9]=0;
+  if(trial==7)p[0x17ac]=0;
+  if(trial==8)p[0x54a]=1;
+  if(trial==9)p[0x17b4]=11;
+  if(trial==10)p[0x2f7]=2;
+  if(trial==11)p[0x3ac]^=0x40;
+  if(trial==12)m->sequence_time=1;
+  if(trial==13)pending.effect=0;
+  if(trial==14)body->bytes[0x44]=100;
+  if(trial==16)memset(p+0x173c,0,4);
+  gh_actor_motion_status denied=gh_enemy202_hit_0020a178(&pending,enemy,&player.view,trial==15?2:1,&pc);
+  if(trial==14)body->bytes[0x44]=10;
+  if(trial==16)CHECK(!denied&&pending.reacted&&pending.phase==5&&word(p+0x2f4)==0x6f00&&(word(p+0x548)>>16)==2);
+  else CHECK(denied&&word(p+0x2f4)!=0x01006900);
+  CHECK(!probe.calls&&!memcmp(&random,&init->random,sizeof(random)));
+ }
+ memcpy(p,bound,actor->view.size);*m=active;entry->resource=r;
+ gh_enemy202_hit_call hit={0};gh_game_mt expected=init->random;uint32_t draw;
+ CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,&player.view,1,&pc);
+ CHECK(status&&pc==0x2cba48&&probe.calls==1&&!memcmp(&init->random,&expected,sizeof(expected))&&
+  word(p+0x17ac)==2&&word(p+0x17b4)==12&&(word(p+0x548)>>16)==2&&word(p+0x2f4)==0x01006900&&word(p+0x173c)==1098563180);
+ for(unsigned trial=0;trial<8;trial++){
+  const gh_enemy202_hit_call paused=hit;
+  if(!trial)entry->resource.source.generation++;
+  if(trial==1)m->original_call.release_previous=0;
+  if(trial==2)hit.counter.sound.program++;
+  if(trial==3)hit.counter.resource.source.generation++;
+  if(trial==4)hit.counter.owner=NULL;
+  if(trial==5)p[0x54a]--;
+  if(trial==6)body->bytes[0x4c]++;
+  CHECK(gh_enemy202_hit_0020a178(&hit,enemy,&player.view,trial==7?2:1,&pc)&&pc==0x274238&&
+    probe.calls==1&&!memcmp(&init->random,&expected,sizeof(expected)));
+  if(trial==5)p[0x54a]++;
+  if(trial==6)body->bytes[0x4c]--;
+  hit=paused;entry->resource=r;*m=active;
+ }
+ CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player.view,1,&pc)&&hit.phase==5&&probe.calls==2&&
+  word(p+0x17c4)==UINT32_MAX&&!(word(p+0x17c8)&0xffffu)&&p[0x17bf]==draw%3&&!memcmp(&init->random,&expected,sizeof(expected)));
+ CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player.view,1,&pc)&&probe.calls==2&&!memcmp(&init->random,&expected,sizeof(expected)));
+ CHECK(gh_actor_motion_registered_arena_counter(&m->b));
+ p[0x17c3]=1;
+ for(unsigned phase=0;phase<=2;phase+=2){
+  p[0x2f6]=(uint8_t)phase;
+  const size_t row=phase?0x3a4:0x39c;
+  CHECK(gh_actor_motion_parameters_supported(&m->b,word(r.bytes+row),word(r.bytes+row+4),0,phase?10:3,2));
+  CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r.bytes+row),word(r.bytes+row+4)+1,0,phase?10:3,2));
+ }
+ p[0x17c3]=p[0x2f6]=0;
+ const gh_game_camera identity=init->camera;gh_game_camera *old_camera=init->active_camera;
+ gh_game_pl_camera camera={0};
+ CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ init->active_camera=camera.identity;
+ memcpy(camera.fields+0x210,(float[]){0,4,-3,1},16);memcpy(camera.fields+0x200,(float[]){0,0,0,1},16);
+ gh_object_opacity_environment opacity={init,&camera,&player.view,1};
+ gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fa64,.player_aux_698_known=1};
+ CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
+ status=gh_enemy202_move_00208be0(&move,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes);
+ if(status)fprintf(stderr,"MD0 guard Move pc%08x status%u\n",move.frontier,status);
+ CHECK(!status&&move.original_returned&&move.pending_ai_pc==0x23afd8&&word(p+0x2f4)==0x01016900u&&
+  m->motion.offset==0x238300&&m->sequence_offset==0x239340&&m->blend_frames==3&&!m->flags&&
+  m->original_call.complete&&m->original_call.release_previous&&
+  !gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw)&&
+  !memcmp(&expected,&init->random,sizeof(expected)));
+ init->camera=identity;init->active_camera=old_camera;
+ *source=previous;entry->resource=r;memcpy(body->bytes,packet,sizeof(packet));memcpy(init->heat,heat,sizeof(heat));
+ memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
+ for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
+ init->random=random;free(parts);free(bound);free(saved);
+ puts("PASS R103 MD0 39C guard Take, restore 2HP after lethal hit, expiry, CAC8 and reset draws, delayed CORE7C, 24 refusals");return 0;
+}

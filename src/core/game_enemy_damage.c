@@ -1004,10 +1004,10 @@ static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
 
 /* The owning C1 and its exact MOT/SEQ pair must still describe the
  * completed sample. The next frame in +430 may cross an interval boundary. */
-static int md2_attack_sample(const gh_actor_motion *m,const uint8_t *p,
-    size_t row,unsigned count,unsigned expected)
+static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
+    size_t row,unsigned blend,unsigned count,unsigned expected)
 {
- if(half(p+0x3ac)!=expected||m->blend_frames!=10||m->flags||p[0x17c3]||
+ if(half(p+0x3ac)!=expected||m->blend_frames!=blend||m->flags||p[0x17c3]||
     m->step_stage||m->sequence_stage||m->sequence_pending||
     !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
  const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
@@ -1038,7 +1038,7 @@ static int registered_r103_md2_amplified_take(const gh_enemy_actor *enemy,
     !registered_r103_md2_take_owner(enemy,body,player))return 0;
  const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c),cue=half(body->bytes+0x44);
  const size_t row=effect==0x12&&power==12&&cue==10?0xc5c:effect==7&&power==3&&cue==100?0x930:0;
- return md2_attack_sample(m,p,row,4,0x900);
+ return arena_motion_sample(m,p,row,10,4,0x900);
 }
 
 static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
@@ -2911,7 +2911,7 @@ static int arena_front_counter_clip(const gh_enemy_actor *enemy,counter_domain d
      * timed 8E4 both have an 8800 interval before SEQ100 begins. */
     if(md2&&half(p+0x3ac)==0x8800){
         const unsigned timed=word(p+0x5f4);
-        return timed<=1&&md2_attack_sample(m,p,timed?0x8e4:0x8cc,timed?7:5,0x8800);
+        return timed<=1&&arena_motion_sample(m,p,timed?0x8e4:0x8cc,10,timed?7:5,0x8800);
     }
     if(m->blend_frames!=2||m->flags||p[0x17c3]||m->step_stage||m->sequence_stage||m->sequence_pending)return 0;
     const size_t last=md2?0x9c0:0x1240;
@@ -3060,7 +3060,7 @@ static gh_actor_motion_status finish_transform_d140_counter(gh_enemy202_hit_call
 
 /* 430E3C maps Give07 to 20B05C. After 23AFD8 sets 2000 the
  * original 274258 skips the duration draw, including on re-entry. */
-enum { MD2_GUARD_CUE = 56 };
+enum { MD2_GUARD_CUE = 56, MD0_GUARD_CUE = 57 };
 static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
     const gh_title_player_view *player,unsigned rank,int resumed)
 {
@@ -3076,6 +3076,26 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
         word(p+0x17ac)<=half(p+0x548)&&!m->flags&&m->blend_frames==3&&
         !m->step_stage&&!m->sequence_stage&&!m->sequence_pending&&m->b.resource_bytes>=0xb7c&&
         m->motion.offset==word(m->b.resource+0xb74)&&m->sequence_offset==word(m->b.resource+0xb78);
+}
+
+/* 430E5C sends Give12 to 20B05C. On the 39C guard, 20B190
+ * restores saved HP even when the preceding damage clamped it to zero. */
+static int arena_md0_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+    const gh_title_player_view *player,unsigned rank,int resumed)
+{
+    const gh_enemy_entry *entry=&enemy->entry;
+    const uint8_t *p=entry->object.view.bytes;
+    const uint32_t saved=word(p+0x17ac),state=word(p+0x2f4);
+    return rank==1&&r103_first_wave_em00(enemy)&&entry->initialize.model.occurrence==0&&
+        (resumed?state==0x01006900u:(state&~0x01000000u)==0x00016900u)&&
+        word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
+        p[0x1650]==entry->request.appearance&&registered_default_triangle_owner(enemy,p,0x12)&&
+        isfinite(number(p+0x173c))&&(!resumed||number(p+0x173c)>0)&&
+        registered_player_take(enemy,body,player,0x204)&&
+        word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
+        half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
+        owned_reaction_invocation(enemy)&&
+        arena_motion_sample(&enemy->motion.motion,p,0x39c,3,1,half(p+0x3ac));
 }
 
 static gh_actor_motion_status finish_default_d140_counter(gh_enemy202_hit_call *call,
@@ -3747,13 +3767,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         return selected?GH_ACTOR_MOTION_OK:stop(frontier,0x20d140);
     }
     if(call->phase==55)return stop(frontier,0x20d140);
-    if(call->phase==MD2_GUARD_CUE){
-        if(!arena_md2_guard_take(enemy,body,player,rank,1)||call->reacted||call->effect||
+    if(call->phase==MD2_GUARD_CUE||call->phase==MD0_GUARD_CUE){
+        const int md0=call->phase==MD0_GUARD_CUE;
+        if(!(md0?arena_md0_guard_take(enemy,body,player,rank,1):arena_md2_guard_take(enemy,body,player,rank,1))||
+           call->reacted||call->effect!=(md0?0x12:0)||
            call->counter.owner!=&enemy->entry||call->counter.phase!=1||
            call->counter.sound.model!=&enemy->entry.initialize.model.model||
            call->counter.sound.actor!=&enemy->entry.object.view||
            call->counter.sound.bank||call->counter.sound.program!=0x7c)return stop(frontier,0x274238);
-        return finish_kind_one_counter(call,&enemy->entry,rank,COUNTER_MD2_FRONT,frontier);
+        return finish_kind_one_counter(call,&enemy->entry,rank,md0?COUNTER_ORDINARY:COUNTER_MD2_FRONT,frontier);
     }
 
     /* 20A2F4 rejects a new contact while the existing hit is cooling. */
@@ -4444,11 +4466,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 word(p+0x17ac),rank,word(p+0x760),word(p+0x173c),p[0x17bc],flags,behavior,status,
                 body->state->heat[0x10],word(player->bytes+0x5fc),body->state->random.index);
 #endif
-        if(ordinary_counter_retake){
+        const int md0_guard=effect==0x12&&arena_md0_guard_take(enemy,body,player,rank,0);
+        if(ordinary_counter_retake||md0_guard){
             /* Give07/12 default ->20B05C, before the ordinary probes.
-             * Canonical Give12 adds only the nonpositive-timer recovery arm. */
+             * The registered 39C guard restores even a lethal contact. */
             const float facing=number(p+0x760),timer=number(p+0x173c);
-            if(!half(p+0x54a)||(flags&0x12cu)||!isfinite(facing)||!isfinite(timer)||
+            if((!md0_guard&&!half(p+0x54a))||(flags&0x12cu)||!isfinite(facing)||!isfinite(timer)||
                !enemy->entry.object.view.alias_f0||!player->alias_f0)
                 return stop(frontier,0x20b05c);
             float from[3],to[3],angle;
@@ -4462,13 +4485,19 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             if(fabsf(angle)>1.5707964f||facing>=1.5707964f)
                 return stop(frontier,0x20b05c);
             if(timer>0){
-                /* CAC8 selector1 draws once, then Give07 necessarily fails.
+                if(md0_guard&&(call->counter.phase||call->counter.owner||call->counter.sound.model||
+                   call->effect!=0x12||call->reacted))return stop(frontier,0x20b1b0);
+                /* CAC8 selector1 draws once, then Give07/12 necessarily fail.
                  * Rank1 skips B168's frand. 274238 sees existing2000 and
                  * preserves173C; its kind1 cue precedes the reset draw. */
                 uint32_t draw;
                 if(gh_game_mt_next_0030f348(&body->state->random,&draw))
                     return stop(frontier,0x31cfe0);
                 restore_counter_hp(p);
+                if(md0_guard){
+                    call->phase=MD0_GUARD_CUE;
+                    return finish_kind_one_counter(call,&enemy->entry,rank,COUNTER_ORDINARY,frontier);
+                }
                 p[0x2f4]=p[0x2f6]=0;p[0x2f5]=0x69;p[0x2f7]=1;
                 call->phase=WEST_COUNTER_SOUND;
                 return finish_west_counter(call,enemy,frontier);
