@@ -7760,6 +7760,22 @@ void gh_game_services_clear_player_vibration_0031bd88(gh_game_services *services
  for(unsigned row=0;row<32;row++)services->player_damage_vibration[row][0]=0;
 }
 
+#ifdef GH_NATIVE_STARTUP_QA
+/* These are committed ownership changes. A failed retry must not publish
+ * another pickup, release or return to normal OM dispatch. */
+static void qa_player_prop(const gh_game_services *s,const char *event)
+{
+ const gh_om_object *o=s->player_prop.object;
+ const uint8_t *p=o->view.bytes;
+ fprintf(stderr,"QA_PLAYER_PROP {\"event\":\"%s\",\"tick\":%u,\"room\":%u,"
+  "\"handle\":%u,\"kind\":%u,\"state\":%u,\"give\":%u,\"flags\":%u}\n",
+  event,u32((const uint8_t*)s->b.work+0x210),s->b.work->room,s->player_prop.handle,
+  (unsigned)o->source.type,u32(p+0x2f4),(unsigned)s->player_prop.give_created,u32(p+0x5b0));
+}
+#else
+#define qa_player_prop(s,event) ((void)0)
+#endif
+
 /* 1C8AB0 owns its Give sphere and the unique Work5F4-held object borrow. */
 static gh_player_frame_status player_interact_prop_001c8ab0(void *context,uint32_t handle,
  const gh_title_player_view *view,const gh_player_frame_bindings *b,size_t motion_row,
@@ -7859,6 +7875,7 @@ static gh_player_frame_status player_interact_prop_001c8ab0(void *context,uint32
   if(status){*frontier=s->player_prop.motion.frontier?s->player_prop.motion.frontier:0x2a8578;
    return status==GH_ACTOR_MOTION_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE;}
   s->player_prop.stage=7;
+  qa_player_prop(s,"pickup");
  }
  *frontier=0;
  return GH_PLAYER_FRAME_OK;
@@ -7902,6 +7919,7 @@ static gh_player_frame_status player_drop_prop_0012b928(void *context,
  if(gh_om_carry_drop_0012b928(b->aux_6a0,&b->player->view,part))
   return GH_PLAYER_FRAME_UNSUPPORTED;
  s->player_prop.stage=9;
+ qa_player_prop(s,"drop");
  s->player_idle_bindings.frame.aux_6a0=NULL;
  *frontier=0;
  return GH_PLAYER_FRAME_OK;
@@ -7987,6 +8005,7 @@ static gh_player_frame_status player_throw_prop_0012b618(void *context,
  memcpy(b->aux_6a0->alias_f0,origin,sizeof origin);
  memcpy(p+0x490,origin,sizeof origin);
  s->player_prop.stage=8;
+ qa_player_prop(s,"throw");
  s->player_idle_bindings.frame.aux_6a0=NULL;
  *frontier=0;
  return GH_PLAYER_FRAME_OK;
@@ -8137,6 +8156,7 @@ static gh_game_services_status player_prop_flight_body(gh_game_services *s,
   if(status)return status;
   /* 1C8288 still calls 1C8E50 after lifetime expiry. The wall-hit branch
    * calls 1C8DD8 and returns to the shared 1C7E30 model tail directly. */
+  qa_player_prop(s,wall?"impact":"expired");
   s->player_prop.move_stage=wall?3:2;
  }
  if(s->player_prop.move_stage==2){

@@ -36,6 +36,17 @@ class CpuFrontierSummaryTests(unittest.TestCase):
             self.rows(('QA_NATIVE_STATE', dict(tick=26329, player=missing)))
             self.assertIn('player HP missing', self.summary()['summary_text'])
 
+    def test_prop_ownership_is_separate_from_later_failed_pickup(self):
+        self.rows(('QA_PLAYER_PROP', dict(event='pickup', tick=6, handle=865, kind=777)),
+                  ('QA_PLAYER_PROP', dict(event='drop', tick=9, room=261, handle=865, kind=777, state=512,
+                                          give=1, flags=4)),
+                  ('QA_PLAYER_PROP_STOP', dict(pc='001C8AB0', handle=866, kind=778,
+                                               vtable='004238D8', reverse=0)))
+        result = self.summary()
+        self.assertEqual(result['observations']['QA_PLAYER_PROP']['count'], 2)
+        self.assertIn('last prop event: drop tick 9 room 261(0x0105) handle 865 kind 777(0x0309)', result['summary_text'])
+        self.assertIn('last prop request stop: pc 001C8AB0 handle 866 kind 778(0x030A)', result['summary_text'])
+
     def test_missing_is_not_negative_observation_or_tick_prediction(self):
         self.rows(('QA_NATIVE_STATE', {'tick': 99999, 'frontier': '00000000'}))
         result = self.summary()

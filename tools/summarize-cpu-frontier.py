@@ -9,7 +9,7 @@ import sys
 TAKE_TAGS = ('QA_R100_DEVIL_TAKE_PREFLIGHT', 'QA_R100_NORMAL_TAKE_PREFLIGHT')
 TAGS = TAKE_TAGS + ('QA_NATIVE_STATE', 'QA_R100_GATE', 'CPU_REPLAY_VOICE', 'QA_ENEMY_STOP',
         'QA_ENEMY_DAMAGE_STOP', 'QA_ENEMY_HIT_STATE', 'QA_IMPACT_STOP', 'QA_EFFECT_CREATE_STOP', 'CPU_REPLAY_EFFECT',
-        'QA_PLAYER_FRAME_STOP', 'NATIVE_FRONTIER', 'NATIVE_ATTACHED_SOUND_REQUEST',
+        'QA_PLAYER_FRAME_STOP', 'QA_PLAYER_PROP', 'QA_PLAYER_PROP_STOP', 'NATIVE_FRONTIER', 'NATIVE_ATTACHED_SOUND_REQUEST',
         'NATIVE_ATTACHED_SOUND_LIFECYCLE', 'NATIVE_SEQUENCE_SOUND_STOP')
 
 
@@ -266,6 +266,15 @@ def summarize(case, *, source=None, receipt=None):
                          f"source {number(v.get('source_state'))}")
         else:
             lines.append(f"last Take preflight: {take['status']} at line {take['line']}")
+    prop = observations['QA_PLAYER_PROP']['value'] or {}
+    if prop:
+        lines.append(f"last prop event: {prop.get('event')} tick {prop.get('tick')} room {number(prop.get('room'))} "
+                     f"handle {prop.get('handle')} kind {number(prop.get('kind'))} state {number(prop.get('state'))} "
+                     f"give {prop.get('give')} flags {number(prop.get('flags'))}")
+    prop_stop = observations['QA_PLAYER_PROP_STOP']['value'] or {}
+    if prop_stop:
+        lines.append(f"last prop request stop: pc {prop_stop.get('pc')} handle {prop_stop.get('handle')} "
+                     f"kind {number(prop_stop.get('kind'))} table {prop_stop.get('vtable')} reverse {prop_stop.get('reverse')}")
     player = observations['QA_PLAYER_FRAME_STOP']['value'] or {}
     if player:
         owner = player.get('owner') if isinstance(player.get('owner'), dict) else {}
