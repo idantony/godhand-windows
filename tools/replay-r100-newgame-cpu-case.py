@@ -265,14 +265,34 @@ def verified_static_inputs(case, reference_launch, base_bytes, *, required=False
     return pins, metadata
 
 
+def replay_inputs(reference, launch_bytes, cmd):
+    """Import an observed New Game tape, dropping only its diagnostic ranges."""
+    if not isinstance(cmd, list) or not all(isinstance(arg, str) for arg in cmd):
+        raise ValueError('invalid New Game command')
+    if len(cmd) == 9:
+        return cmd, {}
+    if (len(cmd) != 15 or cmd[9] != '--observe-enemies' or cmd[12] != '--observe-r102-room'
+            or not all(re.fullmatch('[1-9][0-9]*', cmd[i]) for i in (4, 10, 11, 13, 14))
+            or not all(int(cmd[i]) <= int(cmd[i+1]) <= int(cmd[4]) for i in (10, 13))):
+        raise ValueError('unexpected New Game observation arguments')
+    proof = read(reference / 'verification.json')
+    if (proof.get('status') != 'observed' or proof.get('timed_out') is not False
+            or not all(proof.get(k) is True for k in ('cleanup_complete', 'input_identity_unchanged',
+                       'absent_card_remained_absent', 'selected_prefix_matched'))
+            or proof.get('launch_sha256') != hashlib.sha256(launch_bytes).hexdigest()
+            or any(proof.get(stream + '_sha256') != digest(reference / (stream + '.log'))
+                   for stream in ('stdout', 'stderr'))):
+        raise ValueError('unverified New Game observation')
+    return cmd[:9], dict(observed_launch_sha256=proof['launch_sha256'], omitted_observers=cmd[9:])
+
+
 def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape, sound_exit_reference, tick_cap=None,
          window_cadence=False, static_input_reference=None):
     launch_path = reference / 'launch.json'
     launch_bytes = launch_path.read_bytes()
     launch = json.loads(launch_bytes)
-    cmd = launch.get('command', launch.get('argv'))
-    if (not isinstance(cmd, list) or len(cmd) != 9 or cmd[5] != '--pad-tape'
-            or cmd[7] != '--after-victory-frames' or not all(isinstance(x, str) for x in cmd)
+    cmd, observation = replay_inputs(reference, launch_bytes, launch.get('command', launch.get('argv')))
+    if (cmd[5] != '--pad-tape' or cmd[7] != '--after-victory-frames'
             or not cmd[4].isdecimal() or int(cmd[4]) <= 0 or not cmd[8].isdecimal()):
         raise ValueError('expected archived absent-card R100 pad-tape launch')
     if Path(cmd[3]).exists():
@@ -373,7 +393,7 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
     environment["GODHAND_TEST_VOLUME_PERCENT"] = "10"
     if window_cadence:
         environment['GODHAND_QA_CPU_WINDOW_CADENCE']='1'
-    write(destination / 'launch.json', dict(**bounded_metadata, **variant_metadata, **movie_settings, **static_metadata, **donor_metadata, **sound_settings, window_cadence_requested=window_cadence, test_volume_percent=10, command=cmd, reference=str(reference), receipt=str(receipt_path),
+    write(destination / 'launch.json', dict(**bounded_metadata, **variant_metadata, **observation, **movie_settings, **static_metadata, **donor_metadata, **sound_settings, window_cadence_requested=window_cadence, test_volume_percent=10, command=cmd, reference=str(reference), receipt=str(receipt_path),
           receipt_sha256=digest(receipt_path), report_sha256=receipt['report_sha256'],
           tape_sha256=inputs[str(local_tape)], input_sha256=inputs, tape_rows=rows,
           input_identity={path: before for path, (_, before) in pins.files.items()},

@@ -17,6 +17,32 @@ SPEC.loader.exec_module(runner)
 
 
 class ReplayTests(unittest.TestCase):
+    def test_remove_only_authenticated_observation_ranges(self):
+        base = ['exe', 'iso', 'decoder', 'profile', '22000', '--pad-tape', 'tape',
+                '--after-victory-frames', '21999']
+        extra = ['--observe-enemies', '100', '22000', '--observe-r102-room', '1', '22000']
+        command = base + extra
+        raw = json.dumps(dict(command=command)).encode()
+        for stream in ('stdout', 'stderr'):
+            (self.root / (stream + '.log')).write_bytes(b'trace')
+        signature = runner.digest(self.root / 'stderr.log')
+        runner.write(self.root / 'verification.json', dict(status='observed', timed_out=False,
+                     cleanup_complete=True, input_identity_unchanged=True, absent_card_remained_absent=True,
+                     selected_prefix_matched=True, launch_sha256=runner.hashlib.sha256(raw).hexdigest(),
+                     stderr_sha256=signature, stdout_sha256=signature))
+        replay, metadata = runner.replay_inputs(self.root, raw, command)
+        self.assertEqual(replay, base)
+        self.assertEqual(metadata['omitted_observers'], extra)
+        self.assertEqual(command, base + extra)
+        for i, value in ((9, '--jump-r105'), (10, '0'), (11, '98'), (12, '--pad-tape'), (14, '22001')):
+            with self.assertRaisesRegex(ValueError, 'observation arguments'):
+                runner.replay_inputs(self.root, raw, command[:i] + [value] + command[i+1:])
+        with self.assertRaisesRegex(ValueError, 'unverified'):
+            runner.replay_inputs(self.root, raw + b' ', command)
+        (self.root / 'stderr.log').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'unverified'):
+            runner.replay_inputs(self.root, raw, command)
+
     def test_bounded_command_preserves_inputs_and_records_limits(self):
         original = ['exe', 'iso', 'decoder', 'profile', '19000', '--pad-tape', 'tape',
                     '--after-victory-frames', '18900']
