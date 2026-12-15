@@ -1007,19 +1007,23 @@ static int default_recovery_record(const gh_sequence_sound_proof *proof)
     proof->sequence_offset==w(proof->resource+0x3e8)&&h(motion->pending_sound.sequence_record)==7;
 }
 
-/* 10E410 opens PL00 1AC/1B4. Its frame-three CC is literal and draws
- * no variation. Reuse the same CORE->PL04 descriptor as combo CC. */
-static int player_evade_strike_cc_record(const gh_sequence_sound_proof *proof)
+/* 10E410 opens PL00 1AC/1B4, 110E98 opens 364/368 for throws.
+ * Both issue a literal CC with no variation draw. */
+static int player_literal_cc_record(const gh_sequence_sound_proof *proof)
 {
  const gh_actor_model *model=proof->model;
  const gh_actor_motion *m=model->motion_owner;
  if(model->enemy_entry||!m||m->b.borrowed_sequence_resource||m->b.borrowed_resource_owner||
     proof->bank||proof->source_bank||proof->source_flags||proof->source_program!=0xcc||
-    proof->variations||proof->record_index||proof->program!=0xcc||proof->resource_bytes<0x1b8||
-    w(model->root.bytes+0x2f4)!=0x00010d00u)return 0;
- return m->motion.offset==w(proof->resource+0x1ac)&&proof->sequence_offset==w(proof->resource+0x1b4)&&
-    !m->start_frame_bits&&m->blend_frames==3&&!m->flags&&
-    w(m->pending_sound.sequence_record)==0x00cc0003u&&!w(m->pending_sound.sequence_record+4)&&
+    proof->variations||proof->record_index||proof->program!=0xcc||model->root.size<0x300||
+    model->root.original_vtable214!=0x41d220||h(model->root.bytes+0x2fe)!=0x100)return 0;
+ const uint32_t state=w(model->root.bytes+0x2f4);
+ const int throwing=state==0x00011600u;
+ if(!throwing&&state!=0x00010d00u)return 0;
+ const size_t motion=throwing?0x364:0x1ac,sequence=throwing?0x368:0x1b4;
+ return proof->resource_bytes>=sequence+4&&m->motion.offset==w(proof->resource+motion)&&
+    proof->sequence_offset==w(proof->resource+sequence)&&!m->start_frame_bits&&m->blend_frames==3&&!m->flags&&
+    w(m->pending_sound.sequence_record)==(throwing?0x00cc000au:0x00cc0003u)&&!w(m->pending_sound.sequence_record+4)&&
     !w(m->pending_sound.sequence_record+8);
 }
 
@@ -4566,7 +4570,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  const int cylinder_break=prop_break_room==0x101&&candidate->requested_program==0xf&&gh_om_r101_cylinder_break_factory(candidate->model,NULL);
  const uint32_t prop_sample=cylinder_break?0xb8f0u:prop_break_room==0x100?(candidate->requested_program==4?0x12bc0u:0xf630u):prop_break_room==0x102?0x113c0u:
-    prop_break_room==0x103?0x5570u:prop_break_room==0x104?0x2d80u:0xe710u;
+    prop_break_room==0x103?0x5570u:prop_break_room==0x104?0x2d80u:
+    prop_break_room==0x105?0xcab0u:0xe710u;
  if(prop_break_room&&(w(descriptor.data)!=(prop_break_room==0x200?0u:prop_sample)||
     w(descriptor.data+4)!=(prop_break_room==0x200?20000u:16000u)||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
@@ -6119,7 +6124,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     }
    }
    if(program==0xcc)v->sequence_player_cc=(uint8_t)(player_square_cc_record(origin)||
-      player_evade_strike_cc_record(origin));
+      player_literal_cc_record(origin));
    if(origin->borrowed_grab_impact){
     v->sequence_borrowed_grab_impact=1;
     v->sequence_resource=origin->resource;
