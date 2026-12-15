@@ -2,6 +2,8 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -68,6 +70,96 @@ class ArenaSummaryTests(unittest.TestCase):
         self.assertIsNone(first['both_bosses_dead'])
         self.assertEqual(retry['boss_hp']['minimum_total']['total_hp'], 40)
         self.assertEqual(retry['boss_hp']['handles_by_stamp'], [178, 179])
+
+    def heated(self, tick, player=8, a=5, b=9, mode=0, current=0x42f00000, **kwargs):
+        rows = self.bosses(tick, a, b, player, **kwargs)
+        rows[2][1]['resources'] = dict(known=True, heat=dict(max_bits=0x42f00000, current_bits=current, mode=mode))
+        return rows
+
+    def test_heat_and_before_drop_use_actual_frame_even_when_hp_is_unchanged(self):
+        rows = self.heated(1, current=0x42700000) + self.heated(2)
+        rows += self.heated(3, 1, 4, mode=1) + self.heated(4, 1, 0, mode=1)
+        rows += self.heated(5, 0, 0, 0)
+        self.write_case(rows)
+        epoch = arena.summarize(self.case)['room_epochs'][0]
+        hp = epoch['boss_hp']
+        self.assertEqual([v['tick'] for v in hp['changes']], [1, 3, 4, 5])
+        self.assertEqual(hp['changes'][0]['heat'], dict(max=120, current=60, mode=0))
+        self.assertEqual(hp['first_full_heat']['tick'], 2)
+        self.assertEqual(hp['first_heat_activation']['tick'], 3)
+        first, zero = hp['player_hp_drops']
+        self.assertEqual(first['before'], hp['first_full_heat'])
+        self.assertEqual(first['after'], hp['first_heat_activation'])
+        self.assertEqual(first['before']['comparison_coverage'], 'matched_prefix')
+        self.assertEqual(first['after']['comparison_coverage'], 'observed_extension')
+        self.assertEqual(hp['minimum_total_all_alive'], first['after'])
+        self.assertEqual(hp['minimum_total_player_alive'], zero['before'])
+        self.assertEqual(hp['minimum_total'], zero['after'])
+        self.assertIsNone(epoch['both_bosses_dead'])
+
+    def test_unknown_and_invalid_meters_do_not_invalidate_hp_or_borrow_heat(self):
+        for field, values in [('known', [1, False, None]), ('heat', [None, {}, []]),
+                              ('max_bits', [0, -1, 1 << 32, True, 0x7f800000, 0xff800000, 0x7fc00000]),
+                              ('current_bits', [None, True, -1, 1 << 32, 0xbf800000, 0x42f00001, 0x7fc00000]),
+                              ('mode', [None, False, 1.0, 2, -1])]:
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    bad = self.heated(2, 7, a=1)
+                    r = bad[2][1]['resources']
+                    (r if field in r else r['heat'])[field] = value
+                    self.write_case(self.heated(1, current=0) + bad + self.heated(3, mode=1))
+                    hp = arena.summarize(self.case)['room_epochs'][0]['boss_hp']
+                    self.assertEqual(hp['minimum_total_player_alive']['tick'], 2)
+                    self.assertIsNone(hp['minimum_total_player_alive']['heat'])
+                    self.assertIsNone(hp['first_full_heat'])
+                    self.assertIsNone(hp['first_heat_activation'])
+
+    def test_no_drop_or_activation_across_missing_or_replaced_roster(self):
+        for issue in ('missing', 'wrong_handle', 'no_roster', 'other_room', 'other_epoch', 'duplicate', 'unfinished'):
+            with self.subTest(issue=issue):
+                middle = self.heated(2, player=1, mode=1)
+                if issue == 'missing':
+                    middle = []
+                elif issue == 'wrong_handle':
+                    middle[0][1]['handle'] = 81
+                elif issue == 'no_roster':
+                    del middle[2]
+                elif issue == 'other_room':
+                    middle[3][1]['room'] = 258
+                elif issue == 'other_epoch':
+                    middle = self.heated(2, player=1, mode=1, epoch=3)
+                elif issue == 'duplicate':
+                    middle.insert(2, middle[2])
+                else:
+                    middle[3][1]['phase'] = 1
+                self.write_case(self.heated(1) + middle + self.heated(3, player=1, mode=1))
+                for epoch in arena.summarize(self.case)['room_epochs']:
+                    hp = epoch['boss_hp']
+                    self.assertIsNone(hp['first_heat_activation'])
+                    self.assertEqual(hp['player_hp_drops'], [])
+
+    def test_batch_cli_keeps_epochs_cases_and_absent_evidence_separate(self):
+        self.write_case(self.heated(1, a=1, b=20) + self.heated(2, 0, a=0, b=0)
+                        + self.heated(3, a=12, b=2, epoch=3))
+        second = self.case / 'second'
+        second.mkdir()
+        first, self.case = self.case, second
+        self.write_case(self.bosses(1, 0, 0, 0))
+        command = [sys.executable, '-B', str(ROOT / 'tools/summarize-r103-arena.py')]
+        a, b, zero, missing = json.loads(subprocess.check_output(command + ['--batch', first, second, second / 'missing']))
+        self.assertEqual(a['minimum_total_player_alive']['total_hp'], 21)
+        self.assertEqual(a['matched_input_state_ticks'], [1, 2])
+        self.assertEqual(a['before_player_hp_drops'], [1])
+        self.assertEqual(a['first_drop_to_zero_tick'], 2)
+        self.assertEqual(b['minimum_total_player_alive']['total_hp'], 14)
+        self.assertEqual(b['room_epoch'], 3)
+        self.assertEqual(zero['room_epoch'], 2)
+        self.assertIsNone(zero['minimum_total_player_alive'])
+        self.assertIsNone(zero['first_drop_to_zero_tick'])
+        self.assertIsNone(missing['room_epoch'])
+        self.assertIsNone(missing['matched_input_state_ticks'])
+        self.assertIsNone(missing['before_player_hp_drops'])
+        self.assertEqual(json.loads(subprocess.check_output(command + [first])), arena.summarize(first))
 
     def test_invalid_or_partial_samples_never_lower_hp(self):
         for index, field, value in [

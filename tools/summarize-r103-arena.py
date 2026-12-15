@@ -3,7 +3,9 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import math
 from pathlib import Path
+import struct
 
 _spec = importlib.util.spec_from_file_location('arena_frontier', Path(__file__).with_name('summarize-cpu-frontier.py'))
 frontier = importlib.util.module_from_spec(_spec)
@@ -52,7 +54,24 @@ def boss_pair(roster, rows):
     return [bosses[i]['handle'] for i in (0, 1)], [bosses[i]['hp'] for i in (0, 1)]
 
 
-def observe_hp(group, state, pair):
+def heat_sample(roster):
+    """Decode only the known, finite binary32 meter on this roster."""
+    resources = roster.get('resources')
+    if not isinstance(resources, dict) or resources.get('known') is not True:
+        return None
+    heat = resources.get('heat')
+    if not isinstance(heat, dict) or not unsigned(heat.get('mode'), 1):
+        return None
+    bits = (heat.get('max_bits'), heat.get('current_bits'))
+    if not all(unsigned(v, 32) for v in bits):
+        return None
+    maximum, current = struct.unpack('<ff', struct.pack('<II', *bits))
+    if not (math.isfinite(maximum) and maximum > 0 and 0 <= current <= maximum):
+        return None
+    return dict(max=maximum, current=current, mode=heat['mode'])
+
+
+def observe_hp(group, state, pair, roster, coverage):
     player = state.get('player')
     epoch = state.get('room_epoch', group['room_epoch'])
     if not (unsigned(state.get('phase'), 32) and state['phase'] == 0 and state.get('frontier') == '00000000' and
@@ -63,7 +82,9 @@ def observe_hp(group, state, pair):
     tick = state['tick']
     if group['boss_hp'] is None:
         group['boss_hp'] = {'handles_by_stamp': handles, 'first_tick': tick, 'samples': 0,
-                            'handle_mismatches': 0, 'changes': []}
+                            'handle_mismatches': 0, 'changes': [], 'minimum_total_player_alive': None,
+                            'minimum_total_all_alive': None, 'first_full_heat': None,
+                            'first_heat_activation': None, 'player_hp_drops': []}
     hp = group['boss_hp']
     if handles != hp['handles_by_stamp']:
         hp['handle_mismatches'] += 1
@@ -71,9 +92,26 @@ def observe_hp(group, state, pair):
     hp['last_tick'] = tick
     hp['samples'] += 1
     values = dict(stamp0_hp=a, stamp1_hp=b, player_hp=player[0])
-    if hp['changes'] and all(hp['changes'][-1][k] == v for k, v in values.items()):
-        return
-    hp['changes'].append(dict(tick=tick, total_hp=a + b, **values))
+    row = dict(tick=tick, total_hp=a + b, **values, comparison_coverage=coverage(tick))
+    heat = heat_sample(roster)
+    sample = dict(row, heat=heat)
+    previous = group.get('_previous')
+    group['_previous'] = sample
+    if not previous or any(previous[k] != v for k, v in values.items()):
+        # Retain the original HP-only records for old traces.
+        hp['changes'].append(sample if heat else row)
+    if previous and previous['tick'] + 1 == tick:
+        if player[0] < previous['player_hp']:
+            hp['player_hp_drops'].append(dict(before=previous, after=sample))
+        if (player[0] and previous['player_hp'] and heat and heat['mode'] == 1 and
+                previous['heat'] and previous['heat']['mode'] == 0 and hp['first_heat_activation'] is None):
+            hp['first_heat_activation'] = sample
+    if player[0]:
+        if heat and heat['mode'] == 0 and heat['current'] == heat['max'] and hp['first_full_heat'] is None:
+            hp['first_full_heat'] = sample
+        for key, eligible in (('minimum_total_player_alive', True), ('minimum_total_all_alive', a and b)):
+            if eligible and (hp[key] is None or a + b < hp[key]['total_hp']):
+                hp[key] = sample
 
 
 def summarize(case):
@@ -177,6 +215,11 @@ def summarize(case):
     integrity = 'failed' if malformed or False in checks.values() else 'verified' if all(v is True for v in checks.values()) else 'unverified'
     epochs = {}
 
+    def coverage(tick):
+        if not positive(tick):
+            return 'tick_unassigned'
+        return 'matched_prefix' if integrity == 'verified' and first <= tick <= last else 'observed_extension' if integrity == 'verified' else 'unverified_observation'
+
     def group(epoch):
         return epochs.setdefault(epoch, {'room_epoch': epoch, 'observed_tick_range': None,
             'wave_begin': [], 'first_dead_poll_true': {}, 'six_registered': None,
@@ -189,7 +232,7 @@ def summarize(case):
         g = group(roster['room_epoch'])
         g['observed_tick_range'] = [g['observed_tick_range'][0], tick] if g['observed_tick_range'] else [tick, tick]
         if tick in pairs and tick not in ambiguous:
-            observe_hp(g, state, pairs[tick])
+            observe_hp(g, state, pairs[tick], roster, coverage)
     for event in events:
         g = group(event['room_epoch'])
         if event['event'] == 'wave_begin':
@@ -226,15 +269,10 @@ def summarize(case):
         command = wheel.get('command', wheel.get('confirmed'))
         if type(command) is int and command >= 0 and command not in session['confirmed_commands']:
             session['confirmed_commands'].append(command)
-    def coverage(tick):
-        if not positive(tick):
-            return 'tick_unassigned'
-        return 'matched_prefix' if integrity == 'verified' and first <= tick <= last else 'observed_extension' if integrity == 'verified' else 'unverified_observation'
     for g in epochs.values():
+        g.pop('_previous', None)
         hp = g['boss_hp']
         if hp:
-            for sample in hp['changes']:
-                sample['comparison_coverage'] = coverage(sample['tick'])
             # Chronological rows preserve the first tie and its actual companions.
             hp['minimum_total'] = min(hp['changes'], key=lambda s: s['total_hp'])
             hp['minimum_by_stamp'] = {stamp: min(hp['changes'], key=lambda s: s[f'stamp{stamp}_hp'])
@@ -256,21 +294,49 @@ def summarize(case):
         'scope': ('Recorded observations only. Comparison covers only its explicit input/state prefix. '
                   'Enemy HP is an observation even within that prefix. Later ticks are observed extension. '
                   'Boss HP includes the first complete pair and subsequent changes to either boss or player HP. '
+                  'Alive filters require positive observed HP. Full heat means mode 0 at maximum with positive player HP. '
+                  'Activation requires adjacent live observations changing mode 0 to 1. Drops require consecutive samples. '
                   'HP changes establish neither cause nor death. Verified hashes do not establish victory or completion. '
                   'Epochs never share kills. Absent observations remain unknown. UI and room epochs are independent. '
                   'No input recommendation is emitted.')}
 
 
+def batch_summary(cases):
+    """One comparison row per case and epoch, including missing evidence."""
+    rows = []
+    for case in cases:
+        report = summarize(case)
+        status = report['integrity']['status']
+        comparison = report['comparison']
+        for epoch in report['room_epochs'] or [{}]:
+            hp = epoch.get('boss_hp') or {}
+            drops = hp.get('player_hp_drops', [])
+            rows.append(dict(case=report['case'], room_epoch=epoch.get('room_epoch'),
+                integrity=status, handles_by_stamp=hp.get('handles_by_stamp'),
+                matched_input_state_ticks=[comparison['from_tick'], comparison['through_tick']] if status == 'verified' else None,
+                minimum_total_player_alive=hp.get('minimum_total_player_alive'),
+                first_full_heat_tick=(hp.get('first_full_heat') or {}).get('tick'),
+                first_heat_activation_tick=(hp.get('first_heat_activation') or {}).get('tick'),
+                before_player_hp_drops=[d['before']['tick'] for d in drops] if hp else None,
+                first_drop_to_zero_tick=next((d['after']['tick'] for d in drops if not d['after']['player_hp']), None)))
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('case', type=Path)
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument('case', type=Path, nargs='?')
+    inputs.add_argument('--batch', type=Path, nargs='+', metavar='CASE',
+                        help='Compact rows by directory and room epoch, without combining minima')
     parser.add_argument('--output', type=Path, help='Fresh JSON output; otherwise stdout')
     args = parser.parse_args()
-    result = summarize(args.case)
+    result = batch_summary(args.batch) if args.batch else summarize(args.case)
     if args.output:
         with args.output.open('x', encoding='utf-8') as stream:
             json.dump(result, stream, indent=2, allow_nan=False)
             stream.write('\n')
+    elif args.batch:
+        print('[\n' + ',\n'.join(json.dumps(row, allow_nan=False) for row in result) + '\n]')
     else:
         print(json.dumps(result, indent=2, allow_nan=False))
 
