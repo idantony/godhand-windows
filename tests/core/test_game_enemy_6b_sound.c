@@ -2323,15 +2323,18 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  /* OMC1 can be collected while releasing Heat in R102. Its D3 cue
   * is the same player row as R103 healing and key cards. */
  const uint32_t saved_d3_state=word(player.bytes+0x2f4);
- for(unsigned trial=0;trial<3;trial++){
- work.room=(int16_t[]){0x103,0x102,0x200}[trial];
+ for(unsigned trial=0;trial<4;trial++){
+ const unsigned slot=trial==3?12:11;
+ work.room=(int16_t[]){0x103,0x102,0x200,0x105}[trial];
+ if(trial==3)memcpy(player.bytes+0x2f4,&(uint32_t){0x00010101},4);
  if(trial==1)memcpy(player.bytes+0x2f4,&(uint32_t){0x00010800},4);
- check_original_ses_row(registry,pl00_ses,pl00_ses_size,3,11);
+ check_original_ses_row(registry,pl00_ses,pl00_ses_size,3,slot);
  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
  {
-  gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=0xd3};
+  gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=trial==3?0xd4:0xd3};
   gh_sound_span sample,tail;
-  C(!gh_audio_sample_at(registry,3,11,&sample,&tail)&&sample.size==16&&word(sample.data)==0x1c890);
+  C(!gh_audio_sample_at(registry,3,slot,&sample,&tail)&&sample.size==16&&
+    word(sample.data)==(trial==3?0x1baf0u:0x1c890u));
   const uint32_t sample_offset=word(sample.data),wrong_offset=sample_offset+16;
   const unsigned before=submissions;
   uint32_t handle=0;
@@ -2344,7 +2347,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   C(!gh_se_voice_update(voices));
   gh_se_voice_info info;
   C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&
-    info.bank==3&&info.program==11&&info.sample_slot==11&&info.rate==11025&&
+    info.bank==3&&info.program==(int)slot&&info.sample_slot==slot&&info.rate==11025&&
     submissions==before+1&&submitted[before].channels==1&&submitted[before].frames>0&&
     !memcmp(&random,&expected,sizeof(random)));
  }

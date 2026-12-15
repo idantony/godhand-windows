@@ -4520,8 +4520,10 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   * The PL00 bank, SES row and sample below belong to the player. */
  const int pickup_d3_cue=program==11&&candidate->requested_program==0xd3&&
     pickup_model&&pickup_model->work;
+ /* The D6 payout uses the player's CORE D4 -> PL00 slot 12 even
+  * during a damage animation. Authenticate its SES and sample below. */
  const int currency_cue=program==12&&candidate->requested_program==0xd4&&
-    (candidate->roulette_item_handle||(pickup_room>=0x100&&pickup_room<=0x103));
+    pickup_model&&pickup_model->work;
  const int full_heal_cue=program==20&&candidate->requested_program==0xdc&&
     (pickup_room==0x101||pickup_room==0x102||pickup_room==0x103);
  const int partial_heal_cue=program==10&&candidate->requested_program==0xd2&&

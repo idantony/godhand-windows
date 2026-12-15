@@ -8632,6 +8632,11 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   gh_actor_motion_status status=om_break_sound(s,&pickup->sound,&voice,frontier);
   if(status)return status==GH_ACTOR_MOTION_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE;
   memcpy(work+0x610,&kind,4);
+#ifdef GH_NATIVE_STARTUP_QA
+  fprintf(stderr,"QA_ITEM_AWARD {\"tick\":%u,\"room\":%u,\"kind\":%u,\"money\":%u,"
+     "\"bank\":%d,\"program\":%d}\n",u32(work+0x210),room,(unsigned)kind,u32(save+0x20),
+     (int)pickup->sound.bank,(int)pickup->sound.program);
+#endif
   pickup->stage=2;
  }
  return GH_OBJSTEP_OK;
