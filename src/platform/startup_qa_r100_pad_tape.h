@@ -16,6 +16,7 @@
 struct QAR100PadTape {
     bool enabled=false;
     uint64_t victory_scene=0;
+    bool sampled_gameplay() const {return sampled_moves!=0;}
 
     template <class Path>
     bool load(const Path &path)

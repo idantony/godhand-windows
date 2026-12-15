@@ -79,6 +79,18 @@ struct QARoutePad {
     bool configure(uint64_t maximum) {
         return configure(std::getenv("GODHAND_QA_ROUTE_FROM"),std::getenv("GODHAND_QA_ROUTE_ROOM"),maximum);
     }
+    // The Move-indexed New Game tape and a raw prefix are mutually exclusive.
+    // A CSV prefix must have sampled normal play before handing off to stdin.
+    bool accepts_prefix(bool raw,bool new_game) const {
+        return raw!=new_game&&(!new_game||room==0x100);
+    }
+    Result next_new_game(const gh_startup_snapshot &s,bool sampled,FILE *input,FILE *output,
+                         gh_native_gamepad_sample &pad) {
+        if(enabled&&s.ticks>=from&&s.current_room==room&&s.game_state==4&&
+           s.phase==GH_HOST_RUNNING&&s.player_hp&&!s.unavailable_entry&&(!sampled||s.event_state))
+            return reject("outside_tape_gameplay");
+        return next(s,input,output,pad);
+    }
     Result reject(const char *why,int code=3) { reason=why;stop_code=code;return Stop; }
     bool healthy(const gh_startup_snapshot &s) {
         if(s.phase==GH_HOST_FRONTIER){reason="frontier";stop_code=4;return false;}

@@ -276,9 +276,9 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
 #if defined(GH_QA_WAYPOINT_PAD) && GH_QA_WAYPOINT_PAD == 1
     QARoutePad route;
     if(!route.configure(max_ticks))return fail("bounded route input configuration");
-    if(route.enabled&&(waypoint.enabled||!raw||retry.enabled||ordinary_window||walk_r102||approach_r102||
-       save_r102||load_r102||jump_r105||controlled_r003||tape.enabled||window_cadence))
-        return fail("exclusive route raw pad generation");
+    if(route.enabled&&(waypoint.enabled||!route.accepts_prefix(raw!=nullptr,tape.enabled)||retry.enabled||
+       ordinary_window||walk_r102||approach_r102||save_r102||load_r102||jump_r105||controlled_r003||window_cadence))
+        return fail("exclusive route pad generation");
     if(route.enabled&&GetFileType(reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(stdin))))!=FILE_TYPE_PIPE)
         return fail("route input requires stdin pipe");
     struct RouteCleanup {
@@ -302,7 +302,9 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
           )&&snapshot.phase==GH_HOST_RUNNING&&!combat.complete()&&!pad_complete&&!walk.complete&&!card_complete&&(!retry.first_reloaded_scene||(!retry_post_pad.empty()&&!retry_post_complete))){
 #if defined(GH_QA_WAYPOINT_PAD) && GH_QA_WAYPOINT_PAD == 1
         gh_native_gamepad_sample route_pad={};
-        const auto route_step=route.enabled?route.next(snapshot,stdin,stderr,route_pad):QARoutePad::Prefix;
+        const auto route_step=!route.enabled?QARoutePad::Prefix:
+            tape.enabled?route.next_new_game(snapshot,tape.sampled_gameplay(),stdin,stderr,route_pad):
+            route.next(snapshot,stdin,stderr,route_pad);
         if(route_step==QARoutePad::Complete){extra_probe_complete=true;break;}
         if(route_step==QARoutePad::Stop){route_result=route.stop_code;break;}
 #endif
@@ -313,7 +315,12 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
             finite_wait_done=true;
         }
         if(!ordinary_window)title.sample(snapshot,input,!raw&&!load_r102,false);
-        gh_native_gamepad_sample pad=raw?raw->at(static_cast<size_t>(snapshot.ticks)):
+        gh_native_gamepad_sample pad=
+#if defined(GH_QA_WAYPOINT_PAD) && GH_QA_WAYPOINT_PAD == 1
+            // Never log a CSV sample that will not be sent to the input device.
+            route_step==QARoutePad::Sample?route_pad:
+#endif
+            raw?raw->at(static_cast<size_t>(snapshot.ticks)):
             tape.enabled?tape.sample(snapshot):combat.sample(snapshot);
 
         if(jump_r105&&snapshot.current_room==0x105&&snapshot.game_state==4&&
@@ -343,7 +350,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         }
 #endif
 #if defined(GH_QA_WAYPOINT_PAD) && GH_QA_WAYPOINT_PAD == 1
-        if(route_step==QARoutePad::Sample)pad=route_pad;
+        if(route.enabled&&tape.enabled)qa_trace_raw_pad(snapshot.ticks,pad);
 #endif
         if(raw)qa_trace_raw_pad(snapshot.ticks,pad);
         bool retry_post_sampling=false;

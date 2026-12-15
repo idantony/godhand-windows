@@ -24,6 +24,26 @@ static void parser_and_bounds() {
     QARoutePad none;assert(none.configure(nullptr,nullptr,100)&&!none.enabled);
     QARoutePad partial;assert(!partial.configure("10",nullptr,100));
     QARoutePad large;assert(!large.configure("10","258",100001));
+    {
+        QARoutePad r;assert(r.configure("10","256",20));
+        assert(r.accepts_prefix(false,true)&&r.accepts_prefix(true,false));
+        assert(!r.accepts_prefix(false,false)&&!r.accepts_prefix(true,true));
+        QARoutePad other;assert(other.configure("10","258",20)&&!other.accepts_prefix(false,true));
+        auto s=state(9);s.current_room=256;
+        File in("pad 1 512 0 0 0 0 0 0 1 0\nfinish\n"),out;
+        gh_native_gamepad_sample pad={};pad.buttons=25;
+        assert(r.next_new_game(s,false,in.p,out.p,pad)==QARoutePad::Prefix&&pad.buttons==25);
+        ++s.ticks;
+        for(int event=0;event<2;++event){
+            auto blocked=r;s.event_state=event;
+            assert(blocked.next_new_game(s,event!=0,in.p,out.p,pad)==QARoutePad::Stop);
+            assert(!std::strcmp(blocked.reason,"outside_tape_gameplay")&&out.read().empty());
+        }
+        s.event_state=0;
+        assert(r.next_new_game(s,true,in.p,out.p,pad)==QARoutePad::Sample&&pad.buttons==512);
+        ++s.ticks;
+        assert(r.next_new_game(s,true,in.p,out.p,pad)==QARoutePad::Complete);
+    }
     for(const std::string &bad:std::vector<std::string>{"", "finish x\n", "finish", "pad 1 0 0 0 0 0 0 0 1 0", "\n",
         "pad 0 0 0 0 0 0 0 0 1 0\n", "pad 91 0 0 0 0 0 0 0 1 0\n",
         "pad 1 65536 0 0 0 0 0 0 1 0\n", "pad 1 1 -32769 0 0 0 0 0 1 0\n",
