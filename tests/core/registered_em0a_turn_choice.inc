@@ -127,6 +127,33 @@ static int check_em0a_turn_choice(const gh_enemy_actor_bindings *bindings,
     gh_enemy202_move returning={.stage=10,.pending_ai_pc=0x218c48};
     CHECK(gh_enemy202_move_00208be0(&returning,enemy,&player->view,elf,elf_size)&&
         returning.frontier==0x26ea50&&!returning.substate67_motion.active&&word(p+0x2f4)==0x11300);
+    /* 211550 and 2119AC both pass t1=0 to release via 2A85B8. Keep the
+     * issued pair when the next update resumes the home animation. */
+    float saved_pos[4];
+    memcpy(saved_pos,player->view.alias_f0,16);
+    for(unsigned turning=0;turning<2;turning++){
+        const unsigned row=turning?0x830:0x828;
+        const uint32_t phase=turning?0x30300:0x10300;
+        const float far_target[4]={turning?1032:1000,0,turning?1000:1032,1};
+        memcpy(player->view.alias_f0,far_target,16);
+        memcpy(p+0x2f4,&(uint32_t){phase-0x10000},4);
+        memcpy(p+0x16c0,&(float){0},4);memcpy(p+0x16ec,&(uint32_t){0},4);
+        memcpy(p+0x618,&(float){1024},4);memcpy(p+0x104,&(float){0},4);
+        gh_enemy202_move idle={.stage=10,.pending_ai_pc=0x2112f0};
+        CHECK(gh_enemy202_move_00208be0(&idle,enemy,&player->view,elf,elf_size)&&
+            idle.frontier==0x26ea50&&word(p+0x2f4)==phase&&idle.substate67_motion.complete&&
+            idle.substate67_motion.release_previous&&motion->motion.offset==word(res->bytes+row)&&
+            motion->sequence_offset==word(res->bytes+row+4));
+        motion->original_call.release_previous=0;
+        gh_enemy202_move invalid={.stage=10,.pending_ai_pc=0x2112f0};
+        CHECK(gh_enemy202_move_00208be0(&invalid,enemy,&player->view,elf,elf_size)&&
+            invalid.frontier==0x2112f0&&!invalid.substate67_motion.active&&word(p+0x2f4)==phase);
+        motion->original_call.release_previous=1;
+        gh_enemy202_move continuing={.stage=10,.pending_ai_pc=0x2112f0};
+        CHECK(gh_enemy202_move_00208be0(&continuing,enemy,&player->view,elf,elf_size)&&
+            continuing.frontier==0x26ea50&&!continuing.substate67_motion.active&&word(p+0x2f4)==phase);
+    }
+    memcpy(player->view.alias_f0,saved_pos,16);
     memcpy(p+0x16c4,&(uint32_t){2},4);
     /* 437170 -> 21CD78 for every EM0A. Select one of the four
      * variants on both sides of the distance threshold at rank one. */

@@ -6305,6 +6305,10 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
         if(!registered_em02_equipped_owner(s,p))return 0;
     }else if(word(p+0x564)==0x200){
         if(!registered_unarmed_em00_choice_owner(s,p))return 0;
+    }else if(word(p+0x564)==0x20a){
+        /* 219EE0 ends the mode 6 walk at 2112F0. Both home
+         * calls still use the returning MD2's own resource. */
+        if(word(p+0x16c4)!=6||word(p+0x6ec)||!registered_em0a_locomotion_owner(s,p))return 0;
     }else if(word(p+0x564)==0x227){
         if(word(p+0x16c4)!=6||word(p+0x6ec)||s->runtime.entry!=&s->enemy->entry||
            s->runtime.motion!=&s->enemy->motion.motion||!registered_motion(&s->runtime)||
@@ -6397,7 +6401,7 @@ static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uin
                 return stop(s,0x2a8578,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+offset),word(resource->bytes+offset+4),
-                0,10,p[0x17c3]?2:0,!r101_home&&!west_em0a_home&&!r200_home&&!returning_attached);
+                0,10,p[0x17c3]?2:0,!r101_home&&!r200_home&&!returning_attached);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
