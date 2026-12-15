@@ -95,6 +95,50 @@ class TimingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'missing actor phase evidence'):
             timing.compare(self.a, self.b, True)
 
+    def test_first_observation_difference_is_physical_and_ordered(self):
+        audio = 'QA_SOUND_EXIT_WAIT {"tick":19234,"se_nodes":14,"accepted":1}\n'
+        self.a.write_text(self.phases(audio + self.record))
+        self.b.write_text('ignored\n' + self.phases(
+            (audio + self.record).replace('14,', '13,').replace('4,5', '8,5')))
+        for mode in (False, True):
+            with self.assertRaisesRegex(ValueError, r'ordered observations differ, timing comparison refused: '
+                                       r'observation #1, before line 1 QA_SOUND_EXIT_WAIT, '
+                                       r'after line 2 QA_SOUND_EXIT_WAIT, tick=19234 field \$.se_nodes 14 -> 13'):
+                timing.compare(self.a, self.b, mode)
+
+    def test_mismatch_field_paths_and_byte_fallback(self):
+        for old, new, detail in [
+            ('4,5', '4,6', 'tick=1 field $.rng[1] 5 -> 6'),
+            ('4,5', '4,true', 'field $.rng[1] 5 -> true'),
+            ('4,5', '4', 'field $.rng.length 2 -> 1'),
+            ('"rng"', '"other"', 'field $.rng missing in after'),
+            ('APPLIED 0 0', 'APPLIED 0 1', 'raw_index=0 field $.buttons "0" -> "1"'),
+            ('4,5', '4, 5', 'payload byte'),
+            ('"rng"', '"rng":null,"rng"', 'payload byte'),
+            ('[0,1]', 'invalid', 'payload byte 1'),
+        ]:
+            with self.subTest(new=new):
+                self.b.write_text(self.record.replace(old, new))
+                with self.assertRaises(ValueError) as error:
+                    timing.compare(self.a, self.b)
+                self.assertIn(detail, str(error.exception))
+        self.b.write_bytes(self.record.replace('\n', '\r\n').encode())
+        self.a.write_bytes(self.record.encode())
+        with self.assertRaisesRegex(ValueError, 'observation #1, .*payload byte'):
+            timing.compare(self.a, self.b)
+
+    def test_observation_order_and_extra_record_remain_refused(self):
+        lines = self.record.splitlines(keepends=True)
+        lines[0], lines[1] = lines[1], lines[0]
+        self.b.write_text(''.join(lines))
+        with self.assertRaisesRegex(ValueError, 'QA_MOVIE0_READ_POLLS, after line 1 QA_R200_APPLIED, record type'):
+            timing.compare(self.a, self.b)
+        self.b.write_text(self.record + 'QA_REPLAY_RESOURCES {"tick":1}\n')
+        with self.assertRaisesRegex(ValueError, 'observation #5, before EOF, after line 7 QA_REPLAY_RESOURCES'):
+            timing.compare(self.a, self.b)
+        with self.assertRaisesRegex(ValueError, 'before line 7 QA_REPLAY_RESOURCES, after EOF'):
+            timing.compare(self.b, self.a)
+
     def test_actor_phases_refuses_malformed_duplicate_or_truncated_rows(self):
         self.a.write_text(self.phases())
         rows = [dict(scene='0030F090', entry=entry, calls=4, returned=4, failed=1,

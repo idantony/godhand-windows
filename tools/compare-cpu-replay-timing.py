@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 import hashlib
+from itertools import zip_longest
 import json
 import math
 from pathlib import Path
@@ -66,14 +67,15 @@ def read_trace(path, phase_records=None):
     return counts, digest.hexdigest(), timing
 
 
-def actor_phases(records):
-    def unique_object(pairs):
-        data = {}
-        for key, value in pairs:
-            require(key not in data, 'duplicate actor phase JSON field')
-            data[key] = value
-        return data
+def unique_object(pairs):
+    data = {}
+    for key, value in pairs:
+        require(key not in data, 'duplicate actor phase JSON field')
+        data[key] = value
+    return data
 
+
+def actor_phases(records):
     summary = None
     rows = {}
     for tag, raw, complete, after_cleanup in records:
@@ -120,11 +122,92 @@ def actor_phases(records):
     return summary, rows
 
 
-def compare_traces(before_trace, after_trace):
-    """Use already read_trace-validated inputs without rereading large logs."""
+def field_difference(a, b, path='$'):
+    """First differing decoded value, for diagnostics only."""
+    if type(a) is type(b):
+        if isinstance(a, dict):
+            for key in dict.fromkeys((*a, *b)):
+                child = path + ('.' + key if key.isascii() and key.isidentifier()
+                                else '[' + json.dumps(key)[:80] + ']')
+                if key not in a or key not in b:
+                    return f'{child} missing in {"before" if key not in a else "after"}'
+                difference = field_difference(a[key], b[key], child)
+                if difference:
+                    return difference
+            return None
+        if isinstance(a, list):
+            for i, (x, y) in enumerate(zip(a, b)):
+                difference = field_difference(x, y, f'{path}[{i}]')
+                if difference:
+                    return difference
+            return None if len(a) == len(b) else f'{path}.length {len(a)} -> {len(b)}'
+        if a == b:
+            return None
+    return f'{path} {json.dumps(a)[:80]} -> {json.dumps(b)[:80]}'
+
+
+def observation_detail(tag, a, b):
+    def decode(raw):
+        if tag == b'QA_R200_APPLIED':
+            fields = ('raw_index', 'buttons', 'left_x', 'left_y', 'right_x', 'right_y',
+                      'left_trigger', 'right_trigger', 'connected')
+            tokens = raw.decode('ascii').split()
+            require(len(tokens) == len(fields), 'unexpected pad format')
+            return dict(zip(fields, tokens))
+        return json.loads(raw, object_pairs_hook=unique_object)
+
+    try:
+        left, right = decode(a), decode(b)
+        difference = field_difference(left, right)
+        if difference:
+            key = 'raw_index' if tag == b'QA_R200_APPLIED' else 'tick'
+            if isinstance(left, dict) and isinstance(right, dict):
+                index = str(left.get(key))
+                if index.isascii() and index.isdecimal() and index == str(right.get(key)):
+                    return f'{key}={index} field {difference}'
+            return 'field ' + difference
+    except (ValueError, RecursionError):
+        pass
+    # Byte equality is mandatory even for equal JSON values or unparsed payloads.
+    offset = next(i for i, (x, y) in enumerate(zip_longest(a, b)) if x != y)
+    return f'payload byte {offset + 1} {a[offset:offset+1]!r} -> {b[offset:offset+1]!r}'
+
+
+def first_observation_difference(before, after):
+    def observations(stream):
+        for line, row in enumerate(stream, 1):
+            tag, _, raw = row.partition(b' ')
+            if tag in RECORDS:
+                yield line, tag, raw
+
+    def location(item):
+        return 'EOF' if item is None else f'line {item[0]} {item[1].decode()}'
+
+    with before.open('rb') as left, after.open('rb') as right:
+        for index, (a, b) in enumerate(zip_longest(observations(left), observations(right)), 1):
+            if a and b and a[1:] == b[1:]:
+                continue
+            where = f'observation #{index}, before {location(a)}, after {location(b)}'
+            if not a or not b:
+                return where + ', unmatched record'
+            if a[1] != b[1]:
+                return where + ', record type differs'
+            return where + ', ' + observation_detail(a[1], a[2], b[2])
+    return 'difference no longer present on reread'
+
+
+def compare_traces(before_trace, after_trace, *, paths=None):
+    """Only reread source paths on a refused comparison, to locate the mismatch."""
     counts, sha, left = before_trace
     other, sha2, right = after_trace
-    require(counts == other and sha == sha2, 'ordered observations differ, timing comparison refused')
+    if counts != other or sha != sha2:
+        message = 'ordered observations differ, timing comparison refused'
+        if paths is not None:
+            try:
+                message += ': ' + first_observation_difference(*paths)
+            except OSError as error:
+                message += ': cannot reread observations: ' + str(error)
+        raise ValueError(message)
     result = dict(records=counts, ordered_sha256=sha, before=left, after=right,
                 seconds_saved={k: round(left[k] - right[k], 6) for k in left if k in right},
                 scope='Wall times include scheduling. Observation and movie waits are subsets of residual time. '
@@ -134,7 +217,8 @@ def compare_traces(before_trace, after_trace):
 
 def compare(before, after, actor_phases_mode=False):
     left_records, right_records = ([], []) if actor_phases_mode else (None, None)
-    result = compare_traces(read_trace(before, left_records), read_trace(after, right_records))
+    result = compare_traces(read_trace(before, left_records), read_trace(after, right_records),
+                            paths=(before, after))
     if actor_phases_mode:
         summary, stages = actor_phases(left_records)
         other_summary, other_stages = actor_phases(right_records)
