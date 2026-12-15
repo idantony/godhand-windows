@@ -647,7 +647,6 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 }
 
 #include "r103_effect19_take_fixture.inc"
-#include "r103_boss_counter70_fixture.inc"
 #include "r103_roulette_command7_fixture.inc"
 #include "r103_shockwave_recoil_fixture.inc"
 #include "r103_md2_body_fixture.inc"
@@ -671,6 +670,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_md2_mirror_fixture.inc"
 #include "r103_boss_recovery_fixture.inc"
 #include "r103_boss_knockdown_fixture.inc"
+#include "r103_boss_counter70_fixture.inc"
 #include "r103_boss_amplified_fixture.inc"
 #include "r103_boss_deflect_fixture.inc"
 #include "r103_boss_air_fixture.inc"
@@ -998,7 +998,7 @@ int main(int argc,char **argv)
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!registered_boss_rear(owner,init,&work,elf,elf_size,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)
-        CHECK(!check_r103_boss_counter70(owner,init,elf,elf_size,stamp));
+        CHECK(!check_r103_boss_counter70(owner,init,elf,elf_size,stamp,disc));
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!check_boss_deflect_choice(owner,init,elf,elf_size,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)

@@ -80,8 +80,92 @@ static int check_twin_amplified_attack(gh_enemy_actor *enemy,const gh_title_play
  return 0;
 }
 
+static int check_evade_recoil(gh_enemy_actor *enemy,gh_title_player_view *player,
+ gh_enemy202_hit_call hit,const uint8_t *elf,size_t elf_size,gh_disc *disc,
+ const gh_object_opacity_environment *opacity,const gh_cloth_step_bindings *cloth,gh_player_shared_vector *pivot)
+{
+ gh_actor_motion *m=&enemy->motion.motion;
+ uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_object_view r=enemy->entry.resource;
+ const unsigned mirror=p[0x17c3],row=mirror?0x1258:0x1260;
+ const gh_game_mt before=*cloth->random;
+ hit.phase=12;
+ for(unsigned i=0;i<6;i++){
+  gh_enemy202_move reject={.stage=8,.player_aux_698_known=1,.damage=hit};
+  if(!i)reject.damage.effect=0x12;
+  if(i==1)p[0x2f7]^=1;
+  if(i==2)p[0x17c3]^=1;
+  if(i==3)m->original_call.release_previous=0;
+  if(i==4)enemy->entry.resource.source.generation++;
+  if(i==5)p[0x17b4]^=1;
+  CHECK(gh_enemy202_move_00208be0(&reject,enemy,player,elf,elf_size)&&
+    reject.frontier==0x24c0f0&&!reject.state1_phase&&!memcmp(&before,cloth->random,sizeof before));
+  if(i==1)p[0x2f7]^=1;
+  if(i==2)p[0x17c3]^=1;
+  if(i==3)m->original_call.release_previous=1;
+  if(i==4)enemy->entry.resource=r;
+  if(i==5)p[0x17b4]^=1;
+ }
+ gh_enemy202_move move={.stage=8,.player_aux_698_known=1,.damage=hit};
+ m->b.sound=NULL;
+ const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
+ if(move.frontier!=0x2cba48)fprintf(stderr,"evade recoil bind pc%X status%u state%X phase%u\n",move.frontier,status,word(p+0x2f4),move.state1_phase);
+ CHECK(status&&move.frontier==0x2cba48&&move.state1_phase==8&&move.pending_ai_pc==0x24f050&&
+  p[0x2f7]==1-mirror&&move.reaction_resource_offset==row&&m->motion.offset==word(r.bytes+row)&&
+  m->sequence_offset==word(r.bytes+row+4)&&m->original_call.release_previous&&m->blend_frames==2&&
+  m->flags==2*mirror&&!memcmp(&before,cloth->random,sizeof(before)));
+ m->original_call.release_previous=0;
+ CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)&&move.frontier==0x24f050);
+ m->original_call.release_previous=1;
+ gh_audio_registry *registry=NULL;gh_audio_output *output=NULL;int32_t native;
+ gh_se_mix mix;em14_fall_audio audio={.enemy=enemy};
+ CHECK(!gh_audio_registry_create(&registry)&&!gh_audio_startup_load(registry,disc)&&
+   !gh_audio_output_create(&output,&native)&&!gh_audio_output_set_gain(output,0));
+ size_t bytes;void *data=load(disc,"se/em14.ses",&bytes);gh_audio_token token;
+ CHECK(data&&!gh_audio_commit_se_with_external_index(registry,1,data,bytes,disc,&token)&&
+   gh_audio_token_complete(registry,token));free(data);
+ CHECK(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
+  !gh_se_voice_create(registry,output,&mix,&audio.voices)&&!gh_se_voice_bind_pitch_reference(audio.voices,disc));
+ m->b.sound=em14_fall_cue;m->b.sound_context=&audio;
+ gh_game_mt expected=before;uint32_t delay;
+ CHECK(!gh_game_mt_next_0030f348(&expected,&delay));
+ CHECK(!gh_enemy202_move_bind_opacity(&move,opacity)&&!boss70_finish(&move,cloth,pivot,&expected));
+ CHECK(audio.count==1&&word(p+0x5f0)==9&&word(p+0x5f4)==delay%15+19&&
+  word(p+0x2f4)==(mirror?0x10201:0x1010201)&&!gh_se_voice_update(audio.voices));
+ move=(gh_enemy202_move){.stage=8,.player_aux_698_known=1};
+ CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)&&move.frontier==0x26ef60);
+ CHECK(!gh_enemy202_move_bind_opacity(&move,opacity)&&
+  gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)&&move.frontier==0x2714e8&&
+  !boss70_finish(&move,cloth,pivot,&expected));
+ CHECK(audio.count==1&&word(p+0x5f0)==8&&word(p+0x5f4)==delay%15+18&&p[0x2f7]==1-mirror);
+ /* The first SEQ10 sample clears 5F4 immediately, then one modulo-12
+  * draw can select 274238(0), using the twins' short timer. */
+ unsigned seed;
+ for(seed=1;seed<256;seed++){
+  gh_game_mt_seed_0030f2b0(&expected,seed);
+  CHECK(!gh_game_mt_next_0030f348(&expected,&delay));
+  if(!(delay%12))break;
+ }
+ CHECK(seed<256&&!gh_game_mt_next_0030f348(&expected,&delay));
+ gh_game_mt_seed_0030f2b0(cloth->random,seed);
+ memcpy(p+0x430,&(float){10},4);memcpy(p+0x618,&(float){4},4);
+ move=(gh_enemy202_move){.stage=8,.player_aux_698_known=1};
+ CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)&&move.frontier==0x26ef60);
+ CHECK(word(p+0x2f4)==0x6900&&!word(p+0x5f4)&&word(p+0x173c)>=0x41000000&&word(p+0x173c)<0x41400000&&
+  !memcmp(&expected,cloth->random,sizeof(expected))&&audio.count==1);
+ CHECK(!gh_enemy202_move_bind_opacity(&move,opacity)&&
+  gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)&&move.frontier==0x2714e8&&
+  !boss70_finish(&move,cloth,pivot,&expected));
+ CHECK(!gh_se_voice_abort_attached_owner(audio.voices,enemy)&&!m->b.model->sound_borrowers);
+ gh_se_voice_destroy(audio.voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
+ m->b.sound=NULL;m->b.sound_context=NULL;
+ return 0;
+}
+
 /* Give18 arrives one tick after the PL00 strike box was published. */
-static int check_twin_evade_take(gh_enemy_actor *enemy,gh_title_player_view *player,int counter)
+static int check_twin_evade_take(gh_enemy_actor *enemy,gh_title_player_view *player,int counter,
+ const uint8_t *elf,size_t elf_size,gh_disc *disc,const gh_object_opacity_environment *opacity,
+ const gh_cloth_step_bindings *cloth,gh_player_shared_vector *pivot)
 {
  gh_game_init_state *init=enemy->entry.b.init;
  gh_hitarea_object *body=&enemy->hitareas.units[0];
@@ -127,6 +211,7 @@ static int check_twin_evade_take(gh_enemy_actor *enemy,gh_title_player_view *pla
     word(p+0x5b4)==(15u<<(d&1))&&word(p+0x5b8)==0x42b40000&&!memcmp(&expected,&init->random,sizeof(expected)));
   hit.phase=9;
   CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.impact.bank==0x58&&hit.impact.index==0x10);
+  CHECK(!check_evade_recoil(enemy,player,hit,elf,elf_size,disc,opacity,cloth,pivot));
  }
  memcpy(q+0x2f4,&(uint32_t){0x10b00},4);memset(q+0x15f4,0,4);
  memcpy(body->bytes+0x46,&(uint16_t){0x12},2);memcpy(body->bytes+0x4c,&(uint32_t){12},4);
@@ -134,7 +219,7 @@ static int check_twin_evade_take(gh_enemy_actor *enemy,gh_title_player_view *pla
 }
 
 static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *init,
- const uint8_t *elf,size_t elf_size,unsigned stamp)
+ const uint8_t *elf,size_t elf_size,unsigned stamp,gh_disc *disc)
 {
  gh_game_title_player *actor=NULL,player={0};gh_enemy_ems_live live={0};uint32_t handle,pc=0;
  CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
@@ -293,7 +378,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     word(p+0x430)==(rank==5?0x403ffffcu:0x40000000u)&&!(word(p+0x3ac)&0xffffu));
   }
   if(pass>=evade_start){
-   CHECK(!check_twin_evade_take(enemy,&player.view,trial>=2));
+   CHECK(!check_twin_evade_take(enemy,&player.view,trial>=2,elf,elf_size,disc,&opacity,&cloth,&pivot));
    continue;
   }
   gh_game_mt expected;unsigned seed;uint32_t counter,draw,finish;
@@ -467,6 +552,6 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
  init->random=random;free(parts);free(bound);free(saved);
- printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil, 10E4/10EC sidestep with Give18, 1B40 thrust, 1B4C grab and 1A98 recovery, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
+ printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil, 10E4/10EC sidestep with Give18, 24F050 recoil and local cue, 1B40 thrust, 1B4C grab and 1A98 recovery, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
  return 0;
 }

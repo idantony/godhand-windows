@@ -1696,6 +1696,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
        !registered_em00_escape_counter_owner(s,p))return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     const int regular=!s->state1_phase&&!wait&&!front&&!wave&&!wall;
     const int stun=regular&&registered_stun_motion(s,p);
+    const int strike=regular&&half(p+0x2f4)==0x0201&&twin_evade_recoil(s,p);
     const int twin_recovery=regular&&(p[0x2f5]==0x0d||p[0x2f5]==0x14)&&
         registered_twin_recovery(s,p);
     if(regular){
@@ -1722,7 +1723,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int arena_em03=r103_arena_em03(entry);
         const int arena_em0a=r103_arena_em0a(entry);
         const int arena_boss=r103_arena_boss(entry)&&
-            (p[0x2f5]<=1||p[0x2f5]==3||p[0x2f5]==4||
+            (p[0x2f5]<=1||strike||p[0x2f5]==3||p[0x2f5]==4||
              (p[0x2f5]==7&&(!positive_hp(p)||registered_em14_knockdown(s,p))));
         const int gate_em0a_reaction=r102_gate_em0a(work,p)&&p[0x2f5]==1&&
             !p[0x2f7]&&(p[0x2f6]<=1||r102_gate_rear_reaction(s,p));
@@ -1801,7 +1802,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     if(!s->state1_phase){
         if(wait||front||wave||wall||registered_room363_fall(s,p)||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||stun||square)s->wait_resource=entry->resource.source;
         if(p[0x2f5]==7&&positive_hp(p)&&r103_arena_boss(entry))s->wait_resource=entry->resource.source;
-        if(twin_recovery)s->wait_resource=entry->resource.source;
+        if(twin_recovery||strike)s->wait_resource=entry->resource.source;
         p[0x1864]=0;
         if(p[0x2f6]==0){
             put(p+0x16d0,(word(p+0x16d0)&~0x8000u)|2u);
@@ -1841,6 +1842,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     if(s->state1_phase==5){
         uint32_t expected=0x24c3c8;
         if(p[0x2f5]==1)expected=0x24da80;
+        if(p[0x2f5]==2)expected=0x24f050;
         if(p[0x2f5]==3)expected=0x24f638;
         if(p[0x2f5]==4)expected=0x2508d8;
         if(p[0x2f5]==7)expected=0x253de8;

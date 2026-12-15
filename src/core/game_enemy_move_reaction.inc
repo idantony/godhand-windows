@@ -4,7 +4,10 @@ static gh_actor_motion_status triangle_recovery_00274238(gh_enemy202_move *s,uin
     if(!s->enemy&&!transform)return stop(s,0x274238,GH_ACTOR_MOTION_UNSUPPORTED);
     const gh_enemy_entry *entry=s->enemy?&s->enemy->entry:s->runtime.entry;
     uint32_t pc=0;
-    gh_actor_motion_status status=gh_enemy_counter_duration_00274238(entry,heat_category(s),transform,&pc);
+    /* 24F5FC invokes 274238(0). Both twins select the 274310 short
+     * table through 447130[dependency-204]. */
+    const int short_arm=transform||s->pending_ai_pc==0x24f050;
+    gh_actor_motion_status status=gh_enemy_counter_duration_00274238(entry,heat_category(s),short_arm,&pc);
     if(status)return stop(s,pc,status);
     enemy_decision(p,0,0x69,0);
     s->state1_phase=17;
@@ -897,6 +900,34 @@ static int arena_md2_front(const gh_enemy202_move *s,const uint8_t *p)
         (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0));
 }
 
+/* 20C264 writes variant one. 24F098 toggles it once on the mirrored
+ * actor. The released 10E4/10EC sidestep is needed only until 24F358. */
+static int twin_evade_recoil(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *e=s->runtime.entry;
+    const unsigned mirror=p[0x17c3],stamp=half(p+0x640),phase=s->state1_phase;
+    if(!registered_arena_boss_owner(s,p)||mirror>1||stamp>1||!positive_hp(p)||
+       !same_wait_resource(s,e)||e->initialize.model.occurrence!=3u+stamp||
+       word(p+0x17b4)!=8||word(p+0x17ac)!=half(p+0x54a)+8u||word(p+0x6ec)||
+       e->resource.file_extent<0x1268||invalid_registered_motion_witness(s))return 0;
+    const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e5a0+stamp*4,4);
+    if(!leaf||word(leaf)!=0x24f2dc)return 0;
+    const size_t row=mirror?0x1258:0x1260;
+    if(phase>=7&&s->reaction_resource_offset!=row)return 0;
+    if(phase<13&&(half(p+0x2f4)!=0x201||p[0x2f6]>1||
+       p[0x2f7]!=((phase<7&&!p[0x2f6])?1u:1u-mirror)))return 0;
+    if(phase>=8||p[0x2f6])
+        return bound_recovery_row(s,row)&&completed_registered_motion_call(s,0,2,mirror*2);
+    if(s->damage.effect!=0x18||!s->damage.reacted||s->damage.phase!=12)return 0;
+    const gh_actor_motion_call *call=&s->substate67_motion;
+    if(call->active)return phase==7&&recovery_call_has_row(s,row)&&
+        call->next.model==s->runtime.motion->b.model&&call->next.work==e->b.work&&
+        call->next.resource_bytes==e->resource.file_extent&&!call->start_frame_bits&&
+        call->blend_frames==2&&call->flags==2*mirror&&call->release_previous;
+    return (bound_recovery_row(s,0x10e4)||bound_recovery_row(s,0x10ec))&&
+        completed_registered_motion_call(s,0,10,mirror*2);
+}
+
 static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *runtime=&s->runtime;
@@ -907,11 +938,14 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const gh_hitarea_object *body=&runtime->hitareas->units[0];
     uint32_t pc=0;
     const int triangle=s->pending_ai_pc==0x24da80;
-    const uint32_t entry=triangle?0x24da80:0x24c3c8;
+    const int strike=s->pending_ai_pc==0x24f050;
+    const uint32_t entry=strike?0x24f050:triangle?0x24da80:0x24c3c8;
+    if(strike&&(!s->wait_resource.owner||!twin_evade_recoil(s,p)))
+        return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const unsigned stamp=half(p+0x640),dependency=word(p+0x564);
     const int devil=!s->enemy&&dependency==0x220&&stamp==0xff;
     const int arena_boss=r103_arena_boss(owner);
-    const int boss_square=arena_boss&&!triangle;
+    const int boss_square=arena_boss&&!triangle&&!strike;
     const int boss_triangle=arena_boss&&triangle;
     const int r104=gh_enemy203_is_r104_entry(&owner->request,work->room);
     const int em0a_square=!triangle&&dependency==0x20a;
@@ -995,6 +1029,11 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const int devil_rear=devil&&triangle&&work->room==0x100&&half(p+0x2fe)==0x220&&
         word(p+0x214)==0x4479c8&&!p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&!p[0x2f7];
+    if(strike&&s->state1_phase==6){
+        if(!p[0x2f6])p[0x2f7]^=p[0x17c3];
+        s->reaction_resource_offset=p[0x2f7]?0x1260:0x1258;
+        s->state1_phase=p[0x2f6]?11:7;
+    }
     if(s->state1_phase==6){
         if((boss_triangle||r104||gate_rear||r101_card_rear)&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
             s->state1_phase=p[0x2f6]==2?30:triangle?36:35;
@@ -1084,7 +1123,7 @@ rear_reaction:
                 motion,&motion->b,word(row),word(row+4),0,2,p[0x17c3]?2:0,
                 /* 24C3C8's front24CB40 and24DA80's front24E020 both
                  * pass rawt1=0 (C1), independent of the dependency leaf. */
-                triangle||s->pending_ai_pc==0x24c3c8||
+                strike||triangle||s->pending_ai_pc==0x24c3c8||
                 (!r104&&!r200&&dependency!=0x227&&dependency!=0x20f&&!r103_arena_em00(owner)));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
@@ -1118,7 +1157,17 @@ rear_reaction:
         if(!rank)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x5f0,source?10:0);
         memcpy(p+0x5d0,target,12);
-        if(triangle){
+        if(strike){
+            /* 43E750: rank one waits 999 without a draw. */
+            uint32_t delay=999;
+            if(rank>1){
+                uint32_t draw;
+                if(gh_game_mt_next_0030f348(&init->random,&draw))
+                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+                delay=draw%15u+(rank==2?20u:rank==5?10u:15u);
+            }
+            put(p+0x5f4,delay);
+        }else if(triangle){
             uint32_t delay,short_wait;
             gh_game_mt next=init->random;
             if(gh_game_mt_next_0030f348(&next,&delay)||gh_game_mt_next_0030f348(&next,&short_wait))
@@ -1134,7 +1183,7 @@ rear_reaction:
             put(p+0x600,0x40a00000);
             put(p+0x608,0x41a00000);
         }
-        put(p+0x604,0x40000000);
+        if(!strike)put(p+0x604,0x40000000);
         p[0x2f6]=1;
         s->state1_phase=11;
     }
@@ -1169,11 +1218,11 @@ rear_reaction:
             put(p+0x5f0,turn_frames-1);
             put(p+0x104,bits(next));
         }
-        if(!triangle)put_half(p+0x434,half(p+0x434)|8u);
+        if(!triangle&&!strike)put_half(p+0x434,half(p+0x434)|8u);
         s->state1_phase=12;
     }
     if(s->state1_phase==12){
-        if(!runtime->bindings->canonical_rate||p[0x2f7])
+        if(!runtime->bindings->canonical_rate||(!strike&&p[0x2f7]))
             return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
         int ended;
         gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,
@@ -1220,15 +1269,15 @@ rear_reaction:
         number(word(p+0x17cc))>0&&!half(p+0x568)&&(boss_stun||arena_stun||registered_md2_front_stun_motion(s,p));
     if(s->state1_phase==13){
         if(number(word(p+0x17cc))>0){
-            if(!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square&&!bound_front_stun)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!strike&&!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square&&!bound_front_stun)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
             enemy_decision(p,1,0x0f,0);
-            s->state1_phase=triangle&&(gate_guard||bound_front_stun)?14:17;
+            s->state1_phase=strike||(triangle&&(gate_guard||bound_front_stun))?14:17;
         }else{
             const gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):
                 choose_after_substate_002705d8(s,p);
             if(status)return status;
             /* 24CD64 returns immediately. 24E2BC checks the new variant. */
-            s->state1_phase=(devil||held_square)&&triangle&&!p[0x2f7]?14:17;
+            s->state1_phase=strike||((devil||held_square)&&triangle&&!p[0x2f7])?14:17;
         }
     }
     const int stunned=triangle&&(arena_em0a||side_em27_stun||bound_front_stun)&&number(word(p+0x17cc))>0;
@@ -1242,7 +1291,7 @@ rear_reaction:
         gh_actor_motion_status status=triangle_zero_wait(s,p);
         if(status)return status;
     }
-    if(s->state1_phase==14&&number(word(p+0x17cc))>0){
+    if(!strike&&s->state1_phase==14&&number(word(p+0x17cc))>0){
         if(!gate_guard&&!stunned&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square)return stop(s,0x24ccf0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(bound_front_stun||p[0x2f5]!=0x0f){
             const float timer=number(word(p+0x600)),rate=number(word(p+0x5a8));
@@ -1272,7 +1321,10 @@ rear_reaction:
             return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
         s->state1_phase=16;
     }
-    if(common_square_recovery&&s->state1_phase==16&&!word(p+0x5f4)){
+    /* 24F550 clears the delay after both root deltas. The zero-wait
+     * probe is the ordinary one, with no 604 timer on this path. */
+    if(strike&&s->state1_phase==16&&(half(p+0x3ac)&0x10u))put(p+0x5f4,0);
+    if((strike||common_square_recovery)&&s->state1_phase==16&&!word(p+0x5f4)){
         /* 20A, 214/215 and 220 take the default arm and one modulo-12 draw. */
         const float resistance=number(word(p+0x17cc)),distance=number(word(p+0x618));
         const float cooldown=number(word(p+0x1740));
@@ -1301,6 +1353,11 @@ rear_reaction:
             attack_choice_00262aa8(s,p,&chosen);
         if(status)return status;
         s->state1_phase=chosen?17:16;
+    }
+    if(strike&&s->state1_phase==16){
+        const uint32_t wait=word(p+0x5f4);
+        if(wait)put(p+0x5f4,wait-1);
+        s->state1_phase=17;
     }
     if(s->state1_phase==16){
         const uint32_t wait=word(p+0x5f4);
