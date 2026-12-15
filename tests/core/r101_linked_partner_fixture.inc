@@ -36,7 +36,7 @@ static void r101_linked_partner_row(const uint8_t *elf,size_t elf_bytes,gh_enemy
  word_at(p+0x16d0,0x04200002);word_at(p+0x16d4,0x08000000);
  gh_actor_motion_call old={0};
  C(!gh_actor_motion_call_open_parameters_002a8578(&old,m,&m->b,read_word(r+row),
-   read_word(r+row+delta),0,combo?2:10,0,!combo)&&!gh_actor_motion_call_step_002a8578(&old));
+   read_word(r+row+delta),0,combo?2:10,0,1)&&!gh_actor_motion_call_step_002a8578(&old));
  /* Retain the interrupted 1AC/1B0 sample from the cold start. */
  if(row==0x1ac&&delta==4){
   C(m->motion.offset==0x1a98c0&&m->sequence_offset==0x1ab340);

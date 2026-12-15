@@ -59,7 +59,7 @@ static void check_registered_em27_room363_voice(gh_disc *disc,gh_audio_registry 
  C(!gh_om382_move_prefix_001c9860(ws,&runtime,NULL,&phase,&rate,GH_STATIC_BINARY32_REFERENCE,&pc));
  gh_collision_scroll_mutation scroll={0};C(!gh_enemy_timers_pickup_room_weapon_0026ab20(&enemy->timers,&enemy->entry,&factory,weapon->handle,&tables,&scroll));
  memcpy(a+0x2f4,&(uint32_t){0x00041600},4);gh_actor_motion_call attack={0};
- C(!gh_actor_motion_call_open_parameters_002a8578(&attack,motion,&motion->b,word(md+0x4cc),word(md+0x4d0),0,2,0,0)&&!gh_actor_motion_call_step_002a8578(&attack)&&gh_registered_em27_room363_attack_motion(model));
+ C(!gh_actor_motion_call_open_parameters_002a8578(&attack,motion,&motion->b,word(md+0x4cc),word(md+0x4d0),0,2,0,1)&&!gh_actor_motion_call_step_002a8578(&attack)&&gh_registered_em27_room363_attack_motion(model));
  gh_se_mix mix;gh_se_voice_engine *voices;C(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
   !gh_se_voice_create(registry,(gh_audio_output*)&transport,&mix,&voices)&&!gh_se_voice_bind_pitch_reference(voices,disc));
  gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,123);const gh_game_mt before=random;
@@ -71,12 +71,12 @@ static void check_registered_em27_room363_voice(gh_disc *disc,gh_audio_registry 
   for(unsigned bad=0;bad<8;bad++){
    enemy->entry.resource=source;enemy->entry.published=1;enemy->timers.room_weapon_stage=5;
    memcpy(a+0x2f4,&(uint32_t){0x00041600},4);gh_actor_motion_call rebound={0};
-   C(!gh_actor_motion_call_open_parameters_002a8578(&rebound,motion,&motion->b,word(md+0x4cc),word(md+0x4d0),0,2,0,0)&&!gh_actor_motion_call_step_002a8578(&rebound));
+   C(!gh_actor_motion_call_open_parameters_002a8578(&rebound,motion,&motion->b,word(md+0x4cc),word(md+0x4d0),0,2,0,1)&&!gh_actor_motion_call_step_002a8578(&rebound));
    call=motion->original_call;
    if(bad==1)enemy->entry.resource.source.generation++;
    if(bad==2)enemy->entry.published=0;
    if(bad==3)motion->original_call.candidate_offset+=4;
-   if(bad==4)motion->original_call.release_previous=1;
+   if(bad==4)motion->original_call.release_previous=0;
    if(bad==5)ws->common.model.external_child_handle++;
    if(bad==6)weapon->resource.source.generation++;
    if(bad==7)memcpy(a+0x16c4,&(uint32_t){7},4);

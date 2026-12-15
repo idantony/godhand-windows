@@ -385,7 +385,7 @@ static int registered_room363_clip(const gh_actor_model *model,unsigned row)
     motion->sequence_offset!=word(resource->bytes+row+4)||motion->start_frame_bits||motion->blend_frames!=blend||motion->flags||
     !call->complete||call->model!=model||call->work!=entry->b.work||call->resource!=resource->bytes||
     call->resource_bytes!=resource->file_extent||call->motion_offset!=motion->motion.offset||
-    call->candidate_offset!=motion->sequence_offset||call->start_frame_bits||call->blend_frames!=blend||call->flags||call->release_previous!=(row!=0x4cc))return 0;
+    call->candidate_offset!=motion->sequence_offset||call->start_frame_bits||call->blend_frames!=blend||call->flags||call->release_previous!=1)return 0;
  return 1;
 }
 

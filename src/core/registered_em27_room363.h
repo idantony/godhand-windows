@@ -133,7 +133,7 @@ static inline int gh_om363_combo_motion_matches(const gh_actor_model *model)
  if(!m->bound||!m->complete||!m->sequence_valid||m->motion.bytes!=m->b.resource||
     m->motion.size!=m->b.resource_bytes||!c->complete||c->model!=model||c->work!=model->work||
     c->resource!=m->b.resource||c->resource_bytes!=m->b.resource_bytes||c->motion_offset!=m->motion.offset||
-    c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||c->release_previous||
+    c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||c->release_previous!=1||
     c->blend_frames!=m->blend_frames||c->flags!=m->flags||m->flags!=(model->root.bytes[0x17c3]?2u:0u))return 0;
  const uint8_t *r=m->b.resource;
  return m->b.resource_bytes>=0x4e8&&

@@ -9805,7 +9805,7 @@ static gh_actor_motion_status advance_r102_armed16_0021fd50(gh_enemy202_move *s,
                 return stop(s,0x2a8578,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+sequence),
-                0,phase==2?5:2,p[0x17c3]?2:0,0);
+                0,phase==2?5:2,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
@@ -10522,7 +10522,7 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
                 return stop(s,combination?0x221f04:0x23380c,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+seq),
-                0,(row==0x4cc||row==0x4e0)?2:combination?5:3,p[0x17c3]?2:0,0);
+                0,(row==0x4cc||row==0x4e0)?2:combination?5:3,p[0x17c3]?2:0,combination);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
@@ -12698,12 +12698,12 @@ static gh_actor_motion_status advance_formation_00230f20(gh_enemy202_move *s,uin
 }
 
 /* 26EC60 replaces only the action bytes. Authenticate the interrupted
- * call before 231254 clears its receipt. 213AD0 and 23D134 release
- * the previous sequence, unlike 21FD50's final combo binding. */
+ * call before 231254 clears its receipt. 221F1C, 222090/C8 and both
+ * final combo calls at 2227C0/22285C pass T1=0, so 2A85B8 releases. */
 static int linked_partner_predecessor(const gh_enemy202_move *s,const uint8_t *p,uint16_t flags)
 {
     if(s->runtime.entry->request.dependency_kind==0x203){
-        if(bound_recovery_row(s,0x4e0))return registered_motion_invocation(s,0,2,flags,1,0);
+        if(bound_recovery_row(s,0x4e0))return completed_registered_motion_call(s,0,2,flags);
         return bound_recovery_row(s,0x4b8)&&completed_registered_motion_call(s,0,10,flags);
     }
     if(!completed_registered_motion_call(s,0,10,flags))return 0;

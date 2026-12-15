@@ -6871,7 +6871,7 @@ static int check_equipped_approach(gh_enemy_ems *owner,gh_enemy_actor *enemy,con
   CHECK(!gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind));
   gh_actor_motion_call call={0};
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call,motion,&motion->b,
-    word(entry->resource.bytes+offset),word(entry->resource.bytes+offset+4),0,2,p[0x17c3]?2:0,0)&&
+    word(entry->resource.bytes+offset),word(entry->resource.bytes+offset+4),0,2,p[0x17c3]?2:0,1)&&
     !gh_actor_motion_call_step_002a8578(&call));
   CHECK(gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind)==model);
   CHECK(!gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,j?0x3a:0x3b));

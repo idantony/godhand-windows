@@ -69,7 +69,7 @@ static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_ac
  /* Real room pickup complete: Move/pickup extensions hook here. */
  gh_actor_motion_call clip={0};gh_actor_motion *actual=&enemy->motion.motion;
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&clip,actual,&actual->b,
-  word(enemy->entry.resource.bytes+0x4cc),word(enemy->entry.resource.bytes+0x4d0),0,2,0,0)&&
+  word(enemy->entry.resource.bytes+0x4cc),word(enemy->entry.resource.bytes+0x4d0),0,2,0,1)&&
   !gh_actor_motion_call_step_002a8578(&clip));
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;gh_hitarea_object *body=&enemy->hitareas.units[0];
  const size_t bytes=enemy->entry.object.view.size;uint8_t *base=malloc(bytes),*before=malloc(bytes);CHECK(base&&before);memcpy(base,e,bytes);
@@ -111,7 +111,7 @@ static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_ac
   for(unsigned bad=0;bad<6;bad++){
    const gh_actor_motion_invocation orig=actual->original_call;
    if(bad==0)actual->original_call.candidate_offset+=4;
-   if(bad==1)actual->original_call.release_previous=1;
+   if(bad==1)actual->original_call.release_previous=0;
    if(bad==2)weapon->resource.source.generation++;
    if(bad==3)e[0x54a]++;
    if(bad==4)body->bytes[0x4c]++;
@@ -162,7 +162,7 @@ static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_ac
   if(test==10)weapon->resource.source.generation++;
   if(test==11)weapon->initialization->model.external_owner=NULL;
   if(test==12)enemy->timers.room_weapon_handle++;
-  if(test==13)actual->original_call.release_previous=1;
+  if(test==13)actual->original_call.release_previous=0;
   if(test==14)actual->original_call.candidate_offset+=4;
   if(test==15)memcpy(e+0x6ec,&(uint32_t){1},4);
   gh_title_player_view counterfeit=player->view;const gh_title_player_view *consumer=test==9?&counterfeit:&player->view;
@@ -184,7 +184,7 @@ static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_ac
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
   gh_enemy202_move fall={.stage=8,.dispatch_pc=0x24c0f0};
   CHECK(gh_enemy_room363_attached(enemy)&&gh_enemy_room363_take_clip(actual->b.model));
-  actual->original_call.release_previous=1;
+  actual->original_call.release_previous=0;
   CHECK(gh_enemy202_move_00208be0(&fall,enemy,&player->view,elf,elf_size)&&fall.frontier==0x24c0f0&&
    !fall.state1_phase&&!memcmp(&expected,&init->random,sizeof(expected)));
   actual->original_call=certificate;
