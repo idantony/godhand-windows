@@ -4844,8 +4844,16 @@ static int core_critical_sequence(const struct voice *v)
  const int registered_amplified=gh_enemy_entry_model_is_registered(model)&&
     model->enemy_entry->resource.kind==0x202&&model->enemy_entry->request.object_kind==0x202&&
     (state==0x1101||state==0x0101)&&!actor[0x2f6]&&!actor[0x2f7];
+ /* 271D5C still queues the direct CORE01 after 20B938 selected 0202.
+  * Qualify the lethal Give7 at birth. Submission keeps the same issued
+  * resource witness even after 25F1F0 advances the actor's step. */
+ const int transform_lethal=model->root.size>=0x17b8&&w(actor+0x2f4)==0x0202u&&
+    (w(actor+0x16d4)&0x108000u)==0x100000u&&!h(actor+0x54a)&&
+    (w(actor+0x17b4)==6||w(actor+0x17b4)==8||w(actor+0x17b4)==12)&&
+    w(actor+0x17ac)>0&&w(actor+0x17ac)<=w(actor+0x17b4)&&w(actor+0x17ac)<=h(actor+0x548);
  const int transform_amplified=registered_transform_critical_source(v)&&
-    h(actor+0x2fe)==0x220&&dependency==0x220&&stamp==0xff&&w(actor+0x2f4)==0x0101u;
+    h(actor+0x2fe)==0x220&&dependency==0x220&&stamp==0xff&&
+    (w(actor+0x2f4)==0x0101u||transform_lethal);
  return (registered_critical_live(v)||registered_room363_critical(v)||registered_md2_amplified_recipient_voice(v)||registered_amplified||transform_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
     ((west_em02||west_em03)&&h(actor+0x2fe)==0x202))&&
     (h(actor+0x3ac)&0x100u)&&v->part_index==-1&&

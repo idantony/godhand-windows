@@ -15,13 +15,24 @@ static void transform_critical_voice_cases(const transform_spawn_voice_fixture *
  memcpy(saved_descriptor,descriptor,48);
  const uint64_t hash=core_sequence_hash(fixture->registry,fixture->disc,elf,elf_size,26,3,130514);
  unsigned accepted=0,rejected=0;
- for(unsigned trial=0;trial<20;trial++){
+ for(unsigned lethal=0;lethal<2;lethal++)for(unsigned trial=0;trial<(lethal?26u:20u);trial++){
   memcpy(actor,saved,model->root.size);entry->resource=resource;model->script=script;model->native_identity=model;
   entry->transform_owner=owner;entry->b.global_objects=global;parent->published=published;
   memcpy(descriptor,saved_descriptor,48);
   memcpy(actor+0x2f4,&(uint32_t){0x0101},4);memcpy(actor+0x3ac,&(uint16_t){0x940},2);
   memcpy(actor+0x17b4,&(uint32_t){8},4);memcpy(actor+0x17ac,&(uint32_t){330},4);
   memcpy(actor+0x54a,&(uint16_t){322},2);
+  if(lethal){
+   memcpy(actor+0x2f4,&(uint32_t){0x0202},4);memcpy(actor+0x16d4,&(uint32_t){0x08100400},4);
+   memcpy(actor+0x548,&(uint32_t){330},4);memcpy(actor+0x17ac,&(uint32_t){5},4);
+   if(trial==1||trial==2)memcpy(actor+0x17b4,&(uint32_t){trial==1?6u:12u},4);
+   if(trial==20)actor[0x54a]=1;
+   if(trial==21)memcpy(actor+0x16d4,&(uint32_t){0x08000400},4);
+   if(trial==22)actor[0x17b4]=5;
+   if(trial==23)actor[0x17ac]=0;
+   if(trial==24)actor[0x17ac]=9;
+   if(trial==25)actor[0x16d5]|=0x80;
+  }
   gh_stage_slots slots={0};gh_game_objects *replacement=NULL;
   if(trial==19){int added=0;
    C(!gh_game_objects_create(&slots,1,&replacement)&&!gh_stage_slots_reset(&slots,NULL)&&
@@ -48,7 +59,7 @@ static void transform_critical_voice_cases(const transform_spawn_voice_fixture *
   if(trial==16)request.sequence_owner=&claimed;
   uint32_t handle=0,pc=0;const unsigned before=submissions;
   gh_actor_motion_status result=gh_actor_attached_sound_motion(&source,&request,&handle,&pc);
-  if(trial>=6&&trial<=18){
+  if((trial>=6&&trial<=18)||trial>=20){
    if(!result||handle)fprintf(stderr,"TRANSFORM_CORE01 negative%u status%u pc%08X handle%u\n",trial,result,pc,handle);
    C(result&&!handle&&pc&&submissions==before);++rejected;
   }else{
@@ -56,7 +67,7 @@ static void transform_critical_voice_cases(const transform_spawn_voice_fixture *
    C(!result&&handle&&!pc);gh_se_voice_info info;
    C(!gh_se_voice_query(binding->voices,handle,&info)&&info.pending&&info.sample_slot==26&&info.rate==48000&&!info.native_voice);
    if(trial==2)parent->published=0;
-   if(trial==3)memcpy(actor+0x2f4,&(uint32_t){0x00010101},4); /* Next Move may run before voice submission. */
+   if(trial==3)actor[0x2f6]=1; /* Next Move may run before voice submission. */
    if(trial==4){entry->resource.source.generation++;
     C(gh_se_voice_update(binding->voices)==GH_VOICE_UNSUPPORTED&&submissions==before);entry->resource=resource;}
    if(trial==5)C(!gh_se_voice_detach_actor_002ce488(binding->voices,model)&&!model->sound_borrowers);
