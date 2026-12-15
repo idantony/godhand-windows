@@ -3471,16 +3471,15 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
            (p[0x2f4]&&word(p+0x2f4)!=0x00010001u&&word(p+0x2f4)!=0x00010101u&&
             (!motion||motion->b.model!=model||!gh_actor_motion_bound_transform_wait(motion))))
             return stop(frontier,0x20a394);
-        /* Evaluate cleared-then-forced SEQ100 before publication. Ordinary
-         * standing death uses20BB80; keep the distinct recovery restore-HP,
-         * status100000 and SEQ8 death arms outside this admission. */
+        /* Evaluate cleared-then-forced SEQ100 before publication. Keep
+         * recovery HP restoration and the SEQ8 arm separate. */
         const uint32_t prospective_power=word(body->bytes+0x4c)*((flags&0x100u)?2u:1u);
         int32_t damage;
         gh_actor_motion_status status=prospective_player_power_0028fb88(p,player,entry->b.init,
             (int32_t)prospective_power,0,&damage,frontier);
         if(status)return status;
         const int32_t hp=(int16_t)half(p+0x54a);
-        if(hp<=0||(hp<=damage&&(recovering||(word(p+0x16d4)&0x100000u)||(flags&8u))))
+        if(hp<=0||(hp<=damage&&(recovering||(flags&8u))))
             return stop(frontier,0x20a394);
         if(word(p+0x16d0)&0x40000u)put(p+0x16d4,word(p+0x16d4)|0x8000u);
         put_half(p+0x3ac,flags);put_half(p+0x17ca,10);call->effect=7;call->phase=1;
@@ -3529,12 +3528,12 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
             call->phase=15;
             return finish_transform_d140_counter(call,entry,rank,frontier);
         }
-        /* The earlier recovery arm retains priority. Otherwise zero HP
-         * bypasses live bracing20B3A8 and dispatches431638 ->20BB80.
-         * SEQ8 was refused before publication;20BB9C writes02/00/00/00.
-         * No CAC8 draw, counter choice or wall ray belongs to this arm. */
+        /* 20B91C checks signed HP before the live counters. For status
+         * 100000, 20B938..48 and 20CA9C publish 02/02/00/00 and return 1.
+         * Otherwise Give7 table 431638 -> 20BB80 selects 02/00/00/00.
+         * Both still owe the caller's post-Take and original death Move. */
         if(!half(p+0x54a)){
-            put(p+0x2f4,2);
+            put(p+0x2f4,(word(p+0x16d4)&0x100000u)?0x0202u:2u);
             call->reacted=1;call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }

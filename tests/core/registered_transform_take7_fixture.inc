@@ -13,13 +13,14 @@ static void transform_standing_lethal_checks(gh_enemy_entry *e,gh_enemy_devil_fi
  const gh_object_view resource=e->resource;const gh_boot_work work=*e->b.work;
  uint8_t old_save[GH_CORE_SAVE_BYTES];memcpy(old_save,save,sizeof(old_save));
  for(unsigned multiplier=0;multiplier<2;++multiplier)for(unsigned mode=0;mode<4;++mode)
- for(unsigned selector=0;selector<3;++selector)for(unsigned negative=0;negative<10;++negative){
+ for(unsigned selector=0;selector<3;++selector)for(unsigned negative=0;negative<11;++negative){
   memcpy(a,original,sizeof(original));memcpy(player->bytes,saved_player,sizeof(saved_player));
   memcpy(body->bytes,packet,body->size);*init=*initial;e->resource=resource;*e->b.work=work;
   e->b.work->room=0x102;memset(save,0,GH_CORE_SAVE_BYTES);
   const unsigned amplified=mode==1||mode==3;const unsigned raw=base_power*(amplified?2u:1u);
   const unsigned damage=normal?raw:multiplier?(3u*raw+1u)/2u:2u*raw;
-  const unsigned hp=negative==1?0u:negative==2?damage+1u:damage;
+  const int special=negative==3||negative==10;
+  const unsigned hp=negative==1?0u:negative==2?damage+1u:special&&damage>5?5u:damage;
   tf_put(a+0x548,(hp<<16)|330u);a[0x622]=(uint8_t)multiplier;
   tf_put(a+0x54c,0);tf_put(a+0x770,0);tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);
   tf_put(a+0x16d0,0x04200102);tf_put(a+0x16d4,0x08000000);tf_put(a+0x2f4,0x00010001);
@@ -30,7 +31,10 @@ static void transform_standing_lethal_checks(gh_enemy_entry *e,gh_enemy_devil_fi
   tf_put(player->bytes+0x2f4,0x00010b00);tf_put(player->bytes+0x5fc,0);tf_put(player->bytes+0x15f4,normal?0x500u:0x510u);
   tf_put(init->heat,0x42f00000);tf_put(init->heat+4,0x42a00000);tf_put(init->heat+8,0);tf_put(init->heat+12,0x42f00000);init->heat[0x10]=(uint8_t)!normal;
   tf_put(init->enemies+0x514,0);gh_game_mt_seed_0030f2b0(&init->random,19);gh_game_mt expected=init->random;
-  if(negative==3)tf_put(a+0x16d4,word(a+0x16d4)|0x100000u);
+  if(special){
+   tf_put(a+0x16d4,0x08100400u);tf_put(a+0x2f4,0x00011500u);
+   memcpy(a+0x3ac,&(uint16_t){(uint16_t)(death_half(a+0x3ac)|0x840u|(negative==10?8u:0u))},2);
+  }
   if(negative==4)memcpy(a+0x3ac,&(uint16_t){8},2);
   if(negative==5){tf_put(a+0x2f4,0x00016900);tf_put(a+0x16d0,word(a+0x16d0)|0x2000u);}
   if(negative==6)e->resource.source.generation++;
@@ -42,7 +46,7 @@ static void transform_standing_lethal_checks(gh_enemy_entry *e,gh_enemy_devil_fi
   uint8_t before_heat[sizeof(init->heat)];memcpy(before_heat,init->heat,sizeof(before_heat));
   gh_enemy202_hit_call call={0};uint32_t pc=0;
   const gh_actor_motion_status result=gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,player,1,&pc);
-  if(negative&&negative!=2){
+  if(negative&&negative!=2&&negative!=3){
    TM_CHECK(result&&!call.phase&&!memcmp(a,before,sizeof(before))&&!memcmp(&expected,&init->random,sizeof(expected))&&
     !memcmp(init->heat,before_heat,sizeof(before_heat))&&!death_half(save+0x1c)&&
     !memcmp(init->enemies,manager,sizeof(manager))&&!memcmp(e->b.work,&before_work,sizeof(before_work)));
@@ -52,8 +56,9 @@ static void transform_standing_lethal_checks(gh_enemy_entry *e,gh_enemy_devil_fi
    /* Adjacent nonlethal case still needs its original wall/counter path. */
    TM_CHECK(death_half(a+0x54a)==1&&word(a+0x2f4)!=2);continue;
   }
-  TM_CHECK(!result&&!pc&&call.reacted&&call.phase==5&&!death_half(a+0x54a)&&word(a+0x2f4)==2&&
-   word(a+0x17ac)==damage&&word(a+0x17b4)==raw&&word(a+0x17a4)==13+raw&&word(a+0x17a8)==17+raw&&
+  const unsigned death=special?0x0202u:2u;
+  TM_CHECK(!result&&!pc&&call.reacted&&call.phase==5&&!death_half(a+0x54a)&&word(a+0x2f4)==death&&
+   word(a+0x17ac)==hp&&word(a+0x17b4)==raw&&word(a+0x17a4)==13+raw&&word(a+0x17a8)==17+raw&&
    !memcmp(&expected,&init->random,sizeof(expected)));
   uint8_t completed[GH_EM202_BYTES];memcpy(completed,a,sizeof(completed));
   uint8_t take_heat[sizeof(init->heat)];memcpy(take_heat,init->heat,sizeof(take_heat));
@@ -69,7 +74,7 @@ static void transform_standing_lethal_checks(gh_enemy_entry *e,gh_enemy_devil_fi
   TM_CHECK(!gh_enemy_devil_take_post_00208be0(&call,e,&finish->hitareas,player,thresholds,&pc)&&call.phase==10&&
    call.impact.bank==(mode==3?0u:amplified||normal?0x58u:0u)&&
    call.impact.index==(mode==3?0x40u:amplified?0x12u:normal?0x10u:0x40u)&&
-   call.impact.heat_after_critical==(amplified&&mode!=3)&&!death_half(a+0x54a)&&word(a+0x2f4)==2&&
+   call.impact.heat_after_critical==(amplified&&mode!=3)&&!death_half(a+0x54a)&&word(a+0x2f4)==death&&
    word(a+0x5b4)==(amplified?15u:5u)&&death_half(save+0x1c)==(amplified?28u:6u)&&
    !memcmp(&expected,&init->random,sizeof(expected))&&
    !memcmp(init->enemies,manager,sizeof(manager))&&!memcmp(e->b.work,&before_work,sizeof(before_work)));
@@ -82,7 +87,7 @@ static void transform_standing_lethal_checks(gh_enemy_entry *e,gh_enemy_devil_fi
  }
  memcpy(a,original,sizeof(original));memcpy(player->bytes,saved_player,sizeof(saved_player));memcpy(body->bytes,packet,body->size);
  e->resource=resource;*e->b.work=work;memcpy(save,old_save,sizeof(old_save));*init=*initial;free(initial);
- printf("PASS registered own220 R102 lethal Give7/%u %s: two622 multipliers, SEQ100/17CA clear/forced100, three selectors; zero TakeMT/dead0200 without geometry, score/stun+3 impactMT once, complete post reentry and special/old-source/packet refusals; no room/death-count writes\n",base_power,normal?"ordinary":"Heat");
+ printf("PASS registered own220 lethal Give7/%u %s: two622 multipliers, SEQ100/17CA clear/forced100, three selectors; zero TakeMT/dead 0002 or 0202, score/stun+3 impactMT once, post reentry and SEQ8/old-source/packet refusals; no room/death-count writes\n",base_power,normal?"ordinary":"Heat");
 }
 
 /* Genuine registered factory/model, body shape and PL00 Give/Take ledger. */
@@ -171,7 +176,7 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
    memcpy(body->bytes,packet,body->size);memcpy(a,before,sizeof(before));
   }
   /* Exact lethal boundary, both original622 multipliers and the
-   * clear17CA -> forced100 order, before any actor/Heat/MT effects. */
+   * clear17CA -> forced100 order. Status 100000 bypasses the live ray. */
   if(!attack&&!selector){
    uint8_t original[GH_EM202_BYTES];memcpy(original,a,sizeof(original));
    gh_game_init_state *initial=malloc(sizeof(*initial));TM_CHECK(initial);*initial=*init;
@@ -188,7 +193,9 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
      gh_game_init_state *before_init=malloc(sizeof(*before_init));TM_CHECK(before_init);*before_init=*init;
      gh_enemy202_hit_call edge={0};
      const gh_actor_motion_status result=gh_enemy_devil_hit_0020a178(&edge,e,&finish->hitareas,NULL,&player.view,1,&pc);
-     if(!alive)TM_CHECK(result&&!edge.phase&&!memcmp(before,a,sizeof(before))&&!memcmp(before_init,init,sizeof(*init)));
+     if(!alive)TM_CHECK(!result&&!pc&&edge.phase==5&&edge.reacted&&word(a+0x2f4)==0x0202&&
+      !death_half(a+0x54a)&&word(a+0x17ac)==damage&&word(a+0x17b4)==raw&&
+      !memcmp(&before_init->random,&init->random,sizeof(init->random)));
      else TM_CHECK(result&&pc==0x131e10&&edge.phase==17&&death_half(a+0x54a)==1);
      memcpy(a,before,sizeof(before));*init=*before_init;free(before_init);
     }
