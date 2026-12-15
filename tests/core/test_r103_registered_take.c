@@ -34,6 +34,7 @@
 #include "game_actor_attached_sound.h"
 #include "game_player_abort.h"
 #include "audio_startup.h"
+#include "sound_control.h"
 #include "se_voice.h"
 #include "game_player_init_tail.h"
 #include "game_player_child_tail.h"
@@ -953,7 +954,7 @@ int main(int argc,char **argv)
         CHECK(!registered_boss_square_counter(owner,init,elf,elf_size,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)
         for(int rise=0;rise<=1;rise++)CHECK(!registered_boss_bound_take(owner,init,stamp,rise));
-    CHECK(!registered_em14_amplified(owner,init));
+    CHECK(!registered_em14_amplified(owner,init,disc,elf,elf_size));
     for(unsigned stamp=0;stamp<8;++stamp){
       gh_game_title_player *actor=NULL;uint32_t handle;
       gh_enemy_ems_live live={0};
