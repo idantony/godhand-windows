@@ -224,7 +224,10 @@ static int is_r102_appearance0_profile(const gh_enemy_request *request)
                    !request->dependency_flags;
     case 16: return request->dependency_kind == 0x200 && request->flags == 0x10000000u &&
                     !request->dependency_flags;
-    case 18: return request->dependency_kind == 0x20f && request->flags == 0x10000000u &&
+    /* Both R102 route tasks call 295498(stamp 12h, 0). A later
+     * 294CA0 reads the saved flags, not the initial EMS flags. */
+    case 18: return request->dependency_kind == 0x20f &&
+                    (request->flags == 0x10000000u || !request->flags) &&
                     !request->dependency_flags;
     case 23:
     case 0x19: return request->dependency_kind == 0x202 && !request->flags &&

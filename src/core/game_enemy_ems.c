@@ -559,7 +559,7 @@ gh_scene_placement_status gh_enemy_ems_spawn_00294ca0(gh_enemy_ems **slot,
         /* A saved room can differ from the authored EMS table. The detail
          * field may now hold a callee status instead of the page cursor. */
         const unsigned i=prefix->spawn_cursor;
-        if(valid_page(room)&&i<room->active[8]){
+        if(bindings->actor.entry.work&&room->active&&valid_page(room)&&i<room->active[8]){
             const uint8_t *row=room->active+EMS_ROWS_OFFSET+i*EMS_ROW_BYTES;
             uint32_t flags,dependencies;
             memcpy(&flags,row+8,4);memcpy(&dependencies,row+12,4);

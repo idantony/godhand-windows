@@ -463,6 +463,34 @@ int main(int argc,char **argv)
         CHECK(!gh_enemy_actor_shutdown_native(passenger));
     }
     free(passenger);
+    /* The route task clears stamp 12h's live flags via 295498. Re-entry
+     * reads this record, then applies its saved HP after 2905D0. */
+    CHECK(!gh_enemy_set_data_flags_00295498(&r102_page,0x12,0));
+    memcpy(r102_page.active+12+16*24+22,&(int16_t){37},2);
+    gh_enemy_request returning={0};
+    int should_spawn=0;int16_t restored_hp=0;
+    CHECK(!gh_enemy_request_from_room_00294ca0(&r102_page,16,numeric,&returning,
+        &should_spawn,&restored_hp,&r101_frontier)&&should_spawn&&restored_hp==37&&
+        returning.entry_number==0x12&&returning.dependency_kind==0x20f&&!returning.appearance&&
+        !returning.flags&&!returning.dependency_flags&&
+        gh_enemy202_is_room_supported_profile(&returning,0x102)&&
+        !gh_enemy202_is_room_supported_profile(&returning,0x105));
+    for(unsigned bad=0;bad<4;bad++){
+        gh_enemy_request invalid=returning;
+        if(!bad)invalid.flags=1;
+        if(bad==1)invalid.dependency_flags=1;
+        if(bad==2)invalid.appearance=4;
+        if(bad==3)invalid.entry_number=0x13;
+        CHECK(!gh_enemy202_is_room_supported_profile(&invalid,0x102));
+    }
+    runner=calloc(1,sizeof(*runner));
+    CHECK(runner&&!gh_enemy_actor_enter_002905d0(runner,&bindings,&returning,0,0,&runner_object)&&
+        runner_object==&runner->entry.object&&
+        !gh_enemy_apply_saved_vitality_00294f34(runner_object,restored_hp)&&
+        (word(runner_object->view.bytes+0x548)>>16)==37&&
+        !word(runner_object->view.bytes+0x1644));
+    CHECK(!gh_enemy_actor_shutdown_native(runner));
+    free(runner);
     gh_enemy_actor *deferred=calloc(1,sizeof(*deferred));CHECK(deferred);
     for(unsigned i=0;i<5;++i){
         gh_enemy_request request=deferred_requests[i<4?i:0];
