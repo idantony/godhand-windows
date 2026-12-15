@@ -3419,6 +3419,28 @@ static int registered_transform_punch(const gh_enemy_entry *entry,
         half(player->bytes+0x2f4)==0x0b00&&player->bytes[0x2f6]<=1&&!player->bytes[0x2f7]&&
         (word(player->bytes+0x15f4)&0x10u)&&entry->b.init->heat[0x10]==1;
 }
+/* 20A608 retains the doubled Give7 power even when 28FCB0 has
+ * applied Heat. The registered PL00 contact excludes the separate 5FC boost.
+ * Only the direct 271D5C window still has both Take and post-Take timers
+ * untouched. Do not consult those mutable fields on pending voice updates. */
+int gh_enemy_transform_lethal_critical_post(const gh_actor_model *model)
+{
+    if(!gh_enemy_entry_model_is_registered(model))return 0;
+    const gh_enemy_entry *entry=model->enemy_entry;
+    const uint8_t *p=model->root.bytes;
+    const uint32_t power=word(p+0x17b4),hp=word(p+0x17ac);
+    if(!entry->transform_owner||entry->request.object_kind!=0x220||
+       entry->request.dependency_kind!=0x220||entry->request.entry_number!=0xff||
+       word(p+0x2f4)!=0x0202u||half(p+0x54a)||(word(p+0x16d4)&0x108000u)!=0x100000u||
+       !(half(p+0x3ac)&0x100u)||(power!=6&&power!=8&&power!=12)||!hp||hp>half(p+0x548))return 0;
+    if(hp<=power)return 1;
+    /* All three doubled powers are even, so both products are exact. */
+    return entry->b.init->heat[0x10]==1&&(int32_t)word(entry->b.init->enemies+0x514)<=0&&
+        !(word((const uint8_t *)entry->b.work+0x590)&0x800u)&&!(half(p+0x3ac)&0x2cu)&&
+        half(p+0x17ca)==10&&p[0x17b0]==15&&word(p+0x54c)==0x40400000u&&
+        hp<=(p[0x622]==1?3*power/2:2*power);
+}
+
 static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
     const gh_enemy_entry *entry,const gh_hitarea_object *body,gh_game_scene_tables *actors,
     const gh_title_player_view *player,unsigned rank,uint32_t *frontier)

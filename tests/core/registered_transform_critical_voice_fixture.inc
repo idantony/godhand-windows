@@ -14,8 +14,11 @@ static void transform_critical_voice_cases(const transform_spawn_voice_fixture *
  uint8_t *descriptor=(uint8_t *)programs.data+word(programs.data+4)+48,saved_descriptor[48];
  memcpy(saved_descriptor,descriptor,48);
  const uint64_t hash=core_sequence_hash(fixture->registry,fixture->disc,elf,elf_size,26,3,130514);
+ gh_game_init_state *init=entry->b.init;
+ const uint8_t heat=init->heat[0x10];const uint32_t manager=word(init->enemies+0x514);
+ const gh_boot_work original_work=*entry->b.work;
  unsigned accepted=0,rejected=0;
- for(unsigned lethal=0;lethal<2;lethal++)for(unsigned trial=0;trial<(lethal?26u:20u);trial++){
+ for(unsigned lethal=0;lethal<2;lethal++)for(unsigned trial=0;trial<(lethal?43u:20u);trial++){
   memcpy(actor,saved,model->root.size);entry->resource=resource;model->script=script;model->native_identity=model;
   entry->transform_owner=owner;entry->b.global_objects=global;parent->published=published;
   memcpy(descriptor,saved_descriptor,48);
@@ -32,6 +35,22 @@ static void transform_critical_voice_cases(const transform_spawn_voice_fixture *
    if(trial==23)actor[0x17ac]=0;
    if(trial==24)actor[0x17ac]=9;
    if(trial==25)actor[0x16d5]|=0x80;
+   if(trial>=26){
+    /* Match the registered Give7/4 Take fixture at the direct 271D5C
+     * boundary. 17B4 remains 8 for both 12 and 16 actual Heat damage. */
+    entry->b.work->room=0x100;init->heat[0x10]=trial==31?0:trial==32?2:1;
+    memcpy(init->enemies+0x514,&(uint32_t){trial==38},4);
+    memcpy((uint8_t *)entry->b.work+0x590,&(uint32_t){trial==37?0x800u:0u},4);
+    actor[0x622]=trial!=28&&trial!=30;
+    actor[0x17ac]=trial==27?12:trial==28?16:trial==29?13:trial==30?17:9;
+    actor[0x17b0]=trial==33?14:15;
+    memcpy(actor+0x54c,&(uint32_t){trial==34?0x40000000u:0x40400000u},4);
+    memcpy(actor+0x17ca,&(uint16_t){trial==35?9:10},2);
+    if(trial==36)actor[0x16d5]|=0x80;
+    if(trial==39)entry->resource.source.generation++;
+    if(trial==40)actor[0x3ac]|=8;
+    if(trial==41)memcpy(actor+0x548,&(uint16_t){8},2);
+   }
   }
   gh_stage_slots slots={0};gh_game_objects *replacement=NULL;
   if(trial==19){int added=0;
@@ -56,10 +75,10 @@ static void transform_critical_voice_cases(const transform_spawn_voice_fixture *
   /* Use the same canonical no-SEH frame binding as the enclosing fixture. */
   gh_game_scene_tables geometry={0};C(!gh_actor_attached_sound_bind_scene_tables(&source,&geometry));
   gh_actor_motion claimed={0};gh_motion_sound_request request={.model=model,.actor=&entry->object.view,.bank=0,.program=1};
-  if(trial==16)request.sequence_owner=&claimed;
+  if(trial==16||trial==42)request.sequence_owner=&claimed;
   uint32_t handle=0,pc=0;const unsigned before=submissions;
   gh_actor_motion_status result=gh_actor_attached_sound_motion(&source,&request,&handle,&pc);
-  if((trial>=6&&trial<=18)||trial>=20){
+  if((trial>=6&&trial<=18)||(trial>=20&&trial<=25)||trial>=29){
    if(!result||handle)fprintf(stderr,"TRANSFORM_CORE01 negative%u status%u pc%08X handle%u\n",trial,result,pc,handle);
    C(result&&!handle&&pc&&submissions==before);++rejected;
   }else{
@@ -68,6 +87,7 @@ static void transform_critical_voice_cases(const transform_spawn_voice_fixture *
    C(!gh_se_voice_query(binding->voices,handle,&info)&&info.pending&&info.sample_slot==26&&info.rate==48000&&!info.native_voice);
    if(trial==2)parent->published=0;
    if(trial==3)actor[0x2f6]=1; /* Next Move may run before voice submission. */
+   if(trial==26){actor[0x2f6]=1;actor[0x17b0]--;init->heat[0x10]=0;}
    if(trial==4){entry->resource.source.generation++;
     C(gh_se_voice_update(binding->voices)==GH_VOICE_UNSUPPORTED&&submissions==before);entry->resource=resource;}
    if(trial==5)C(!gh_se_voice_detach_actor_002ce488(binding->voices,model)&&!model->sound_borrowers);
@@ -81,6 +101,9 @@ static void transform_critical_voice_cases(const transform_spawn_voice_fixture *
       submitted[before].channels==2&&submitted[before].rate==48000&&submitted[before].frames==130514&&submitted[before].hash==hash);
     C(!gh_se_voice_update(binding->voices)&&submissions==before+1);++accepted;
    }
+  }
+  if(trial>=26){
+   *entry->b.work=original_work;init->heat[0x10]=heat;memcpy(init->enemies+0x514,&manager,4);
   }
   model->native_identity=model;entry->transform_owner=owner;model->script=script;entry->resource=resource;
   entry->b.global_objects=global;parent->published=published;memcpy(descriptor,saved_descriptor,48);

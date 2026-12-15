@@ -13,18 +13,21 @@ static void transform_standing_lethal_checks(gh_enemy_entry *e,gh_enemy_devil_fi
  const gh_object_view resource=e->resource;const gh_boot_work work=*e->b.work;
  uint8_t old_save[GH_CORE_SAVE_BYTES];memcpy(old_save,save,sizeof(old_save));
  for(unsigned multiplier=0;multiplier<2;++multiplier)for(unsigned mode=0;mode<4;++mode)
- for(unsigned selector=0;selector<3;++selector)for(unsigned negative=0;negative<11;++negative){
+ for(unsigned selector=0;selector<3;++selector)for(unsigned negative=0;negative<13;++negative){
+  const int heat_critical=negative>=11;
+  if(heat_critical&&(normal||mode!=1))continue;
   memcpy(a,original,sizeof(original));memcpy(player->bytes,saved_player,sizeof(saved_player));
   memcpy(body->bytes,packet,body->size);*init=*initial;e->resource=resource;*e->b.work=work;
-  e->b.work->room=0x102;memset(save,0,GH_CORE_SAVE_BYTES);
+  e->b.work->room=heat_critical?0x100:0x102;memset(save,0,GH_CORE_SAVE_BYTES);
   const unsigned amplified=mode==1||mode==3;const unsigned raw=base_power*(amplified?2u:1u);
   const unsigned damage=normal?raw:multiplier?(3u*raw+1u)/2u:2u*raw;
-  const int special=negative==3||negative==10;
-  const unsigned hp=negative==1?0u:negative==2?damage+1u:special&&damage>5?5u:damage;
+  const int special=negative==3||negative==10||heat_critical;
+  const unsigned hp=negative==1?0u:negative==2?damage+1u:heat_critical?(negative==11?raw+1u:damage):
+    special&&damage>5?5u:damage;
   tf_put(a+0x548,(hp<<16)|330u);a[0x622]=(uint8_t)multiplier;
   tf_put(a+0x54c,0);tf_put(a+0x770,0);tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);
   tf_put(a+0x16d0,0x04200102);tf_put(a+0x16d4,0x08000000);tf_put(a+0x2f4,0x00010001);
-  tf_put(a+0x5b4,0);tf_put(a+0x5b8,0);tf_put(a+0x17a4,13);tf_put(a+0x17a8,17);
+  tf_put(a+0x5b4,0);tf_put(a+0x5b8,0);tf_put(a+0x17a4,13);tf_put(a+0x17a8,17);a[0x17b0]=0;
   memcpy(a+0x3ac,&(uint16_t){mode?0x100u:0u},2);memcpy(a+0x17ca,&(uint16_t){mode>=2?1u:0u},2);
   if(mode==3)tf_put(a+0x16d0,word(a+0x16d0)|0x40000u);
   a[0x17bc]=(uint8_t)selector;a[0x17ba]=0;
@@ -46,7 +49,7 @@ static void transform_standing_lethal_checks(gh_enemy_entry *e,gh_enemy_devil_fi
   uint8_t before_heat[sizeof(init->heat)];memcpy(before_heat,init->heat,sizeof(before_heat));
   gh_enemy202_hit_call call={0};uint32_t pc=0;
   const gh_actor_motion_status result=gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,player,1,&pc);
-  if(negative&&negative!=2&&negative!=3){
+  if(negative&&negative!=2&&negative!=3&&!heat_critical){
    TM_CHECK(result&&!call.phase&&!memcmp(a,before,sizeof(before))&&!memcmp(&expected,&init->random,sizeof(expected))&&
     !memcmp(init->heat,before_heat,sizeof(before_heat))&&!death_half(save+0x1c)&&
     !memcmp(init->enemies,manager,sizeof(manager))&&!memcmp(e->b.work,&before_work,sizeof(before_work)));
@@ -60,6 +63,7 @@ static void transform_standing_lethal_checks(gh_enemy_entry *e,gh_enemy_devil_fi
   TM_CHECK(!result&&!pc&&call.reacted&&call.phase==5&&!death_half(a+0x54a)&&word(a+0x2f4)==death&&
    word(a+0x17ac)==hp&&word(a+0x17b4)==raw&&word(a+0x17a4)==13+raw&&word(a+0x17a8)==17+raw&&
    !memcmp(&expected,&init->random,sizeof(expected)));
+  if(heat_critical)TM_CHECK(hp>raw&&!gh_enemy_transform_lethal_critical_post(&e->initialize.model.model));
   uint8_t completed[GH_EM202_BYTES];memcpy(completed,a,sizeof(completed));
   uint8_t take_heat[sizeof(init->heat)];memcpy(take_heat,init->heat,sizeof(take_heat));
   for(unsigned retry=0;retry<2;++retry)TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,player,1,&pc)&&
@@ -78,6 +82,7 @@ static void transform_standing_lethal_checks(gh_enemy_entry *e,gh_enemy_devil_fi
    word(a+0x5b4)==(amplified?15u:5u)&&death_half(save+0x1c)==(amplified?28u:6u)&&
    !memcmp(&expected,&init->random,sizeof(expected))&&
    !memcmp(init->enemies,manager,sizeof(manager))&&!memcmp(e->b.work,&before_work,sizeof(before_work)));
+  TM_CHECK(gh_enemy_transform_lethal_critical_post(&e->initialize.model.model)==(special&&mode==1));
   memcpy(completed,a,sizeof(completed));const gh_enemy202_hit_call posted=call;
   uint8_t completed_save[GH_CORE_SAVE_BYTES];memcpy(completed_save,save,sizeof(completed_save));
   uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
