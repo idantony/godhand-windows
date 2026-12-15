@@ -215,6 +215,7 @@ gh_scene_at_status gh_game_services_r105_jump_offer(void *,
 gh_scene_step_status gh_game_services_roulette_command_00125f38(gh_game_services *,unsigned,uint32_t *);
 gh_action_step_status gh_game_services_r101_placed_item_action(gh_game_services *,void *,uint32_t *);
 gh_action_step_status gh_game_services_player_grenade_action_002dba88(gh_game_services *,void *,uint32_t *);
+gh_action_step_status gh_game_services_player_pickup_action_002dbe08(gh_game_services *,void *,uint32_t *);
 gh_action_step_status gh_game_services_player_interact_action_002dc1d0(gh_game_services *,void *,uint32_t *);
 gh_action_step_status gh_game_services_r105_scenery_action(void *,uint32_t,void *,uint32_t *);
 gh_action_step_status gh_game_services_r200_gate_action(void *,uint32_t,void *,uint32_t *);

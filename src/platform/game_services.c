@@ -225,7 +225,8 @@ struct gh_game_services {
  gh_player_square_frame player_square;
  gh_player_square_frame_bindings player_square_bindings;
  gh_player_target player_square_target;
- uint8_t player_square_camera_pose_done,player_interact_camera_pending;
+ uint8_t player_square_camera_pose_done;
+ uint32_t player_prompt_pending;
  gh_actor_motion player_motion;
  gh_actor_motion_call player_motion_call;
  gh_game_player_frame player_frame;gh_effect_release_bindings player_frame_effects;
@@ -415,7 +416,7 @@ static gh_game_services_status finalize_room_lifetime(gh_game_services*s){
   s->player_square_bindings=(gh_player_square_frame_bindings){0};
   s->player_square_target=(gh_player_target){0};
   s->player_square_camera_pose_done=0;
-  s->player_interact_camera_pending=0;
+  s->player_prompt_pending=0;
   s->player_target_644=(gh_player_tail_target_slot){0};
   s->player_door=(gh_player_door_probe){0};
   s->player_door_bindings=(gh_player_door_bindings){0};
@@ -7164,31 +7165,37 @@ gh_action_step_status gh_game_services_player_grenade_action_002dba88(
  return GH_ACTION_STEP_OK;
 }
 
-gh_action_step_status gh_game_services_player_interact_action_002dc1d0(
- gh_game_services *s,void *argument,uint32_t *frontier)
+static gh_action_step_status player_prompt_action(gh_game_services *s,
+ uint32_t entry,void *argument,uint32_t *frontier)
 {
- if(!s||argument||!frontier||!s->b.init||!s->title_player.view.bytes)
-  return GH_ACTION_STEP_ARGUMENT;
+ if(!s||argument||!frontier)return GH_ACTION_STEP_ARGUMENT;
  *frontier=0;
- uint8_t *p=s->title_player.view.bytes;
- if(!s->player_interact_camera_pending){
-  if((int16_t)(uint16_t)u32(p+0x54a)<=0||(u32(p+0x15f4)&0x400000u)||
-     (int32_t)u32(s->b.init->enemies+0x514)>0||s->b.init->enemies[0x53c])
-   return GH_ACTION_STEP_OK;
-  p[0x2f4]=0;p[0x2f5]=0x30;p[0x2f6]=0;p[0x2f7]=0;
-  /* The actual 124F60 call with a2=0 enters only on the camera bit. */
-  const uint32_t flags=u32(p+0x15f4);
-  if(!(flags&2u))return GH_ACTION_STEP_OK;
-  w32(p+0x15f4,flags&~2u);
-  s->player_interact_camera_pending=1;
- }
+ if(!s->player_prompt_pending){
+  int exit_camera;
+  if(gh_game_player_prompt_begin(&s->title_player.view,s->b.init,entry,&exit_camera))
+   return GH_ACTION_STEP_ARGUMENT;
+  if(!exit_camera)return GH_ACTION_STEP_OK;
+  s->player_prompt_pending=entry;
+ }else if(s->player_prompt_pending!=entry)return GH_ACTION_STEP_ARGUMENT;
  const gh_player_frame_status status=player_square_camera_exit(s,&s->player_idle_bindings.frame,frontier);
  if(status){
   if(!*frontier)*frontier=0x124f60;
   return status==GH_PLAYER_FRAME_UNSUPPORTED?GH_ACTION_STEP_UNSUPPORTED:GH_ACTION_STEP_CALLEE;
  }
- s->player_interact_camera_pending=0;
+ s->player_prompt_pending=0;
  return GH_ACTION_STEP_OK;
+}
+
+gh_action_step_status gh_game_services_player_interact_action_002dc1d0(
+ gh_game_services *s,void *argument,uint32_t *frontier)
+{
+ return player_prompt_action(s,0x2dc1d0,argument,frontier);
+}
+
+gh_action_step_status gh_game_services_player_pickup_action_002dbe08(
+ gh_game_services *s,void *argument,uint32_t *frontier)
+{
+ return player_prompt_action(s,0x2dbe08,argument,frontier);
 }
 
 static gh_player_frame_status player_damage_positioned_effect(void *context,const uint32_t position[3],uint32_t *frontier)
@@ -8865,6 +8872,7 @@ gh_action_step_status gh_game_services_r105_scenery_action(void *context,uint32_
  if(!s->b.work||s->b.work->room!=0x105)return GH_ACTION_STEP_UNSUPPORTED;
  /* 2DC108 queues a null argument. 2DC1D0 resolves the live player
   * again, whereas the two scenery callbacks carry actual objects. */
+ if(entry==0x2dbe08)return gh_game_services_player_pickup_action_002dbe08(s,argument,frontier);
  if(entry==0x2dc1d0)return gh_game_services_player_interact_action_002dc1d0(s,argument,frontier);
  if(!argument)return GH_ACTION_STEP_UNSUPPORTED;
  if(entry==0x2c2138)return gh_r105_jump_action_002c2138(&s->r105,argument,frontier);

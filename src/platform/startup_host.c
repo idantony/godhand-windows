@@ -2188,6 +2188,7 @@ static gh_action_step_status room_r101_action(void *context,uint32_t entry,void 
     uint32_t *frontier)
 {
     gh_startup_host *h=context;
+    if(entry==0x2dbe08)return gh_game_services_player_pickup_action_002dbe08(h->services,argument,frontier);
     if(entry==0x2db978)return gh_game_services_r101_placed_item_action(h->services,argument,frontier);
     if(entry==0x2dba88)return gh_game_services_player_grenade_action_002dba88(h->services,argument,frontier);
     if(entry==0x2dc1d0)return gh_game_services_player_interact_action_002dc1d0(h->services,argument,frontier);
@@ -2205,6 +2206,7 @@ static gh_action_step_status room_r100_action(void *context,uint32_t entry,void 
     uint32_t *frontier)
 {
     gh_startup_host *h=context;
+    if(entry==0x2dbe08)return gh_game_services_player_pickup_action_002dbe08(h->services,argument,frontier);
     if(entry==0x1bf7d8)return gh_game_services_r100_tutorial_action(h->services,argument,frontier);
     return gh_r100_exit_action_002c2138(&h->r100_exit,entry,argument,frontier);
 }
@@ -2213,6 +2215,7 @@ static gh_action_step_status room_r102_r103_action(void *context,uint32_t entry,
     uint32_t *frontier)
 {
     gh_startup_host *host=context;
+    if(entry==0x2dbe08)return gh_game_services_player_pickup_action_002dbe08(host->services,argument,frontier);
     if(host->work.room==0x102&&entry==0x2c2138)
         return gh_game_services_r102_ticket_action(host->services,entry,argument,frontier);
     if(host->work.room==0x103&&entry==0x2c2330)

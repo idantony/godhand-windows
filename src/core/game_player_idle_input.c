@@ -72,6 +72,31 @@ gh_player_frame_status gh_game_player_input_cleanup_0012bfb8(const gh_player_fra
 }
 
 /* The original interaction and pickup prompts share 2DB7E0 and its battle gate. */
+static int prompt_disabled(const uint8_t *p,const gh_game_init_state *init)
+{
+ return (int16_t)h(p+0x54a)<=0||(w(p+0x15f4)&0x400000u)||
+    (int32_t)w(init->enemies+0x514)>0||init->enemies[0x53c];
+}
+
+/* 2DBE08 and 2DC1D0 resolve PL00 again on acceptance. Neither receives
+ * a saved object pointer. 124F60 exits the camera only for bit 1. */
+gh_player_frame_status gh_game_player_prompt_begin(gh_title_player_view *player,
+ const gh_game_init_state *init,uint32_t callback,int *camera_exit)
+{
+ if(!player||!player->bytes||player->size<0x15f8||!init||!camera_exit||
+    (callback!=0x2dbe08&&callback!=0x2dc1d0))return GH_PLAYER_FRAME_ARGUMENT;
+ *camera_exit=0;
+ uint8_t *p=player->bytes;
+ if(prompt_disabled(p,init))return GH_PLAYER_FRAME_OK;
+ put(p+0x2f4,callback==0x2dbe08?0x2d00u:0x3000u);
+ const uint32_t flags=w(p+0x15f4);
+ if(flags&2u){
+  put(p+0x15f4,flags&~2u);
+  *camera_exit=1;
+ }
+ return GH_PLAYER_FRAME_OK;
+}
+
 static gh_player_frame_status player_action_prompt(
  const gh_player_idle_input_bindings *bindings,const gh_player_target *target,
  uint32_t entry,uint32_t callback,unsigned life,uint32_t *frontier)
@@ -90,8 +115,7 @@ static gh_player_frame_status player_action_prompt(
     !player->bytes||player->size<0x15f8||!b->init){
   *frontier=0x2db6b0;return GH_PLAYER_FRAME_ARGUMENT;
  }
- if((int16_t)h(player->bytes+0x54a)<=0||(w(player->bytes+0x15f4)&0x400000u)||
-    (int32_t)w(b->init->enemies+0x514)>0||b->init->enemies[0x53c])
+ if(prompt_disabled(player->bytes,b->init))
   return GH_PLAYER_FRAME_OK;
  if(!player->alias_f0||!target->view.alias_f0||!bindings->action_buttons){
   *frontier=entry;return GH_PLAYER_FRAME_ARGUMENT;
@@ -141,7 +165,8 @@ gh_player_frame_status gh_game_player_pickup_prompt_002dbd40(
  const gh_title_player_view *weapon=&target->view;
  if(!weapon->bytes||weapon->size<0x666)return GH_PLAYER_FRAME_ARGUMENT;
  const int raised=weapon->bytes[0x665]!=0;
- if(!bindings->frame.work||bindings->frame.work->room!=0x102||h(weapon->bytes+0x2fe)!=0x363||
+ /* The same grounded OM363 can be released by an enemy in any room. */
+ if(h(weapon->bytes+0x2fe)!=0x363||
     weapon->original_vtable214!=0x42aa98||w(weapon->bytes+0x214)!=0x42aa98||
     !weapon->bytes[0x664]||raised){
   *frontier=raised?0x2dbfb0:0x2dbd40;
