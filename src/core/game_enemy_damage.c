@@ -4471,8 +4471,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* At rank one these OM361 recoveries enter the ordinary D140
      * threshold after CAC8. D398 has no rank-one draw. */
     const int attached_recovery=attached&&attached_recovery_action(word(p+0x2f4));
+    const int attached_hurt=attached_retake&&word(p+0x2f4)==0x10101u;
     if((heat_retake||attached)&&call->phase<5&&
-       ((rank!=2&&!(rank==1&&(attached_recovery||attached_swing)))||(!finishing_swing&&p[0x2f6]!=1)||
+       ((rank!=2&&!(rank==1&&(attached_recovery||attached_swing||attached_hurt)))||(!finishing_swing&&p[0x2f6]!=1)||
         (attached_retake&&call->phase<2&&word(p+0x17ac)!=half(p+0x54a)+12u)||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
         (call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
