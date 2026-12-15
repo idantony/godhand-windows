@@ -193,10 +193,12 @@ static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,c
  memset(e+0x16e8,0,8);memset(e+0x5b4,0,8);memset(e+0x17ac,0,12);
  e[0x17b9]=0;memset(e+0x17ba,1,4);e[0x17bf]=e[0x17c1]=e[0x17c3]=0;
  memcpy(e+0x760,&(uint32_t){1022280832},4);memcpy(e+0x5a8,&(float){1},4);
- if(!combo)CHECK(!check_r101_combo_take(disc,enemy,player,held));
+ md1_combo_fall_snapshot drop={0};
+ if(!combo)CHECK(!check_r101_combo_take(disc,room_bundle,effects,enemy,player,held,&drop));
  if(!combo)CHECK(!check_r101_attached_guard(enemy,player,held));
  CHECK(!check_r101_attached_swings(disc,room_bundle,effects,enemy,player,held));
  CHECK(!check_r101_attached_recoveries(enemy,player,held));
+ if(!combo)CHECK(!check_r101_combo_fall(disc,room_bundle,effects,enemy,player,held,&drop,1));
  if(combo)CHECK(!check_r101_attached_drop(enemy,held));
  CHECK(!gh_enemy_timers_release_native(&enemy->timers));enemy->timers=timers;
  memcpy(init->enemies+0x514,&manager,4);init->random=random;*m=motion;entry->request=request;entry->b.work->room=room;

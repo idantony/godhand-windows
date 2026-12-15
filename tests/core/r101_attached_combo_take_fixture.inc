@@ -1,10 +1,12 @@
 #include "attack_interval_fixture.h"
+#include "r101_attached_combo_fall_fixture.inc"
 
 /* Keep the issued 21FD50 motion while the real Give12 is processed.
  * The paired R101 contact uses the first row at t=17, after the other
  * receiver has been serviced. Test the entire interval including Give. */
-static int check_r101_combo_take(gh_disc *disc,gh_enemy_actor *enemy,
-    gh_game_title_player *player,gh_enemy_weapon_init *held)
+static int check_r101_combo_take(gh_disc *disc,const gh_bundle *room_bundle,
+    const gh_effect_create_bindings *effects,gh_enemy_actor *enemy,
+    gh_game_title_player *player,gh_enemy_weapon_init *held,md1_combo_fall_snapshot *drop)
 {
  gh_game_init_state *init=enemy->entry.b.init;
  gh_actor_motion *m=&enemy->motion.motion,origin=*m;
@@ -81,6 +83,11 @@ static int check_r101_combo_take(gh_disc *disc,gh_enemy_actor *enemy,
     p[0x17b0]=14;memcpy(p+0x17ca,&(uint16_t){9},2);
     CHECK(gh_enemy_em03_combo_knockdown(enemy,&player->view)==amplified&&
        !gh_enemy_em03_combo_knockdown(enemy,&enemy->entry.object.view));
+    if(!second&&t==17){
+     md1_combo_fall_snapshot post={.motion=*m,.mt=expected,.call=call};
+     memcpy(post.actor,p,sizeof(post.actor));if(!side)*drop=post;
+     CHECK(!check_r101_combo_fall(disc,room_bundle,effects,enemy,player,held,&post,0));
+    }
     tested++;break;
    }
   }

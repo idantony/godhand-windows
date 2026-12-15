@@ -1049,10 +1049,9 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  if(arena){
   if(!md2||!arena_md2_mirror_pair(b,motion,candidate,start,blend,flags))return 0;
  }else if(entry->request.object_kind!=0x202||entry->resource.kind!=0x202||(!md0&&!md1&&!md2))return 0;
- /* Keep MD1 to the two 21FD50 continuations whose 276468 mirror
-  * and C1 start/blend are verified. In particular this grants nothing
-  * to the unrelated 234D30 grab, which also uses this skeleton. */
- if(md1&&(start||blend!=2||b->borrowed_resource_snapshot_known||
+ /* MD1 has two 21FD50 continuations and the matching 253DE8 fall.
+  * The unrelated 234D30 grab uses this skeleton too. */
+ if(md1&&(start||b->borrowed_resource_snapshot_known||
     model->root.size<=0x17c3||model->root.bytes[0x17c3]!=1||
     !gh_enemy_entry_model_has_registered_resource(model)))return 0;
  if(((md1||md2)&&(flags!=2u||b->borrowed_resource_owner||b->borrowed_resource_entry||
@@ -1063,8 +1062,14 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
     entry->initialize.model.occurrence!=occurrence||model->part_count>255||model->script.bytes!=entry->initialize.model.geometry.bytes||
     model->script.size!=entry->initialize.model.geometry.size)return 0;
  if(md1){
-  const size_t row=rd(model->root.bytes+0x2f4)==0x41600?0x4cc:
-                   rd(model->root.bytes+0x2f4)==0x61600?0x4e0:0;
+  const uint8_t *p=model->root.bytes;
+  const int fall=rd(p+0x2f4)==0x701&&entry->b.work&&entry->b.work->room==0x101&&
+    entry->request.flags==1&&!entry->request.appearance&&(rd(p+0x16d0)&0x1000)&&
+    (int16_t)half(p+0x54a)>0&&rd(p+0x17b4)==24&&
+    rd(p+0x17ac)==half(p+0x54a)+24u&&rd(p+0x17ac)<=half(p+0x548);
+  if(blend!=(fall?5u:2u))return 0;
+  const size_t row=fall?0x5e8:rd(p+0x2f4)==0x41600?0x4cc:
+                   rd(p+0x2f4)==0x61600?0x4e0:0;
   if(!row||b->resource_bytes<row+8||rd(b->resource+row)!=motion||
      rd(b->resource+row+4)!=candidate)return 0;
  }

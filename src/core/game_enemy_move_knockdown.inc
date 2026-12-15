@@ -161,6 +161,68 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         motion->sequence_offset==word(resource->bytes+0xac0);
 }
 
+/* 254028 and 2541A4 release the interrupted swing before the EST
+ * and voice. A retry at or beyond that point belongs to the issued
+ * fall rather than the old Take packet. */
+static int registered_default_fall_call(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const unsigned mirror=p[0x17c3],row=mirror?0x5e8:0x5e0,flags=mirror?2:0;
+    if(s->state1_phase==8&&s->death_effect_create.active){
+        const gh_effect_create_call *fx=&s->death_effect_create;
+        const gh_effect_create_request *r=&fx->request;
+        if(r->actor!=&entry->object.view||r->bank!=0x58||r->index!=0x2fu+mirror||
+           r->mode||r->selector!=-1||fx->configuration_death_part_zero!=2||
+           fx->configuration_nested_flags!=(mirror?0x80u:0))return 0;
+    }
+    if(p[0x2f6]||(s->state1_phase>=8&&s->state1_phase<=16))
+        return bound_recovery_row(s,row)&&completed_registered_motion_call(s,0,5,flags);
+    const gh_actor_motion_call *call=&s->substate67_motion;
+    return s->state1_phase==7&&call->active&&recovery_call_has_row(s,row)&&
+        call->release_previous&&!call->start_frame_bits&&call->blend_frames==5&&
+        call->flags==flags&&call->next.model==s->runtime.motion->b.model&&
+        call->next.work==entry->b.work&&own_motion_resource(&call->next)&&
+        call->next.resource_bytes==entry->resource.file_extent;
+}
+
+/* 203 is below the first entries of both 253E40 and 253ED8.
+ * Equipped +6EC takes the one-in-four drop probe, then the original
+ * variant-zero call selects 5E0/5E8. Only the opening tick
+ * owns the interrupted 21FD50 Take. */
+static int registered_md1_combo_fall(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_actor *enemy=s->enemy;
+    const gh_enemy_entry *entry=s->runtime.entry;
+    if(!enemy||entry!=&enemy->entry||s->runtime.motion!=&enemy->motion.motion||
+       s->runtime.timers!=&enemy->timers||entry->object.view.bytes!=p||
+       entry->request.dependency_kind!=0x203||entry->request.dependency_flags||
+       entry->b.work->room!=0x101||entry->request.flags!=1||entry->request.appearance||
+       entry->initialize.model.occurrence!=1||word(p+0x564)!=0x203||
+       !gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)||
+       !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
+       invalid_registered_motion_witness(s)||!same_wait_resource(s,entry)||
+       entry->resource.file_extent<0x5f0||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
+       word(p+0x6ec)||word(p+0x6f0)||word(p+0x708)||!positive_hp(p)||
+       word(p+0x17b4)!=24||word(p+0x17ac)!=half(p+0x54a)+24u||
+       word(p+0x17ac)>half(p+0x548))return 0;
+    const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
+        (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
+    if(half(p+0x2f4)!=0x0701&&!selected)return 0;
+    const gh_enemy_timers *t=&enemy->timers;
+    if(t->room_weapon_handle||t->room_weapon_factory||t->room_weapon_stage||
+       (t->room_weapon_drop_stage&&s->state1_phase!=18))return 0;
+    const int attached=t->held&&!t->loose&&gh_registered_equipment_owner(entry,
+        gh_enemy_timers_held_weapon(t),0x361);
+    if(s->state1_phase==18)return attached||(t->room_weapon_drop_stage==3&&
+        t->room_weapon_drop_enemy==entry&&t->held&&!t->loose);
+    if(!p[0x2f6]&&s->state1_phase<=6)return attached&&s->damage.phase==12&&
+        s->damage.reacted&&s->damage.effect==0x12&&gh_enemy_em03_combo_knockdown(enemy,s->player);
+    if(!attached&&(t->held||!gh_registered_em03_loose361(entry,gh_enemy_timers_loose_weapon_runtime(t))))
+        return 0;
+    if(s->state1_phase==19)return !p[0x2f6];
+    return registered_default_fall_call(s,p);
+}
+
 /* 253EB8 XORs the zero variant with 17C3. The two dep227 entries
  * select 253F04 or 254080, and 276468 maps the same bit to C1 flag 2.
  * This owner is unarmed, so the drop draw at 253E6C does not run. */
@@ -181,27 +243,14 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     if(before>half(p+0x548)||(!critical&&!follow))return 0;
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
         (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
-    const unsigned mirror=p[0x17c3],row=mirror?0x5e8:0x5e0,flags=mirror?2:0;
+    const unsigned mirror=p[0x17c3],row=mirror?0x5e8:0x5e0;
     const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,mirror?0x440568:0x440388,4);
     if((half(p+0x2f4)!=0x701&&!selected)||p[0x2f6]>1||!leaf||
        word(leaf)!=(mirror?0x254080:0x253f04)||entry->resource.file_extent<row+8u)return 0;
-    if(s->state1_phase==8&&s->death_effect_create.active){
-        const gh_effect_create_call *fx=&s->death_effect_create;
-        const gh_effect_create_request *r=&fx->request;
-        if(r->actor!=&entry->object.view||r->bank!=0x58||r->index!=0x2fu+mirror||
-           r->mode||r->selector!=-1||fx->configuration_death_part_zero!=2||
-           fx->configuration_nested_flags!=(mirror?0x80u:0))return 0;
-    }
     if(selected||p[0x2f6]||(s->state1_phase>=8&&s->state1_phase<=16))
-        return (critical||selected||p[0x2f6])&&bound_recovery_row(s,row)&&
-            completed_registered_motion_call(s,0,5,flags);
+        return (critical||selected||p[0x2f6])&&registered_default_fall_call(s,p);
     if(!critical)return 0;
-    const gh_actor_motion_call *call=&s->substate67_motion;
-    if(s->state1_phase==7&&call->active)
-        return recovery_call_has_row(s,row)&&call->release_previous&&!call->start_frame_bits&&
-            call->blend_frames==5&&call->flags==flags&&call->next.model==s->runtime.motion->b.model&&
-            call->next.work==entry->b.work&&own_motion_resource(&call->next)&&
-            call->next.resource_bytes==entry->resource.file_extent;
+    if(s->state1_phase==7)return registered_default_fall_call(s,p);
     const gh_title_player_view *source=NULL;
     return s->state1_phase<=6&&gh_enemy_em27_critical_post(&entry->initialize.model.model)&&
         gh_enemy_em27_triangle_take(s->enemy,p)&&
@@ -318,8 +367,12 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     if(card&&(!s->wait_resource.owner||!registered_card_knockdown(s,p)))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int pickup=!card&&s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200;
+    const int md1=s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x203&&
+        enemy->entry.request.object_kind==0x202&&enemy->entry.b.work->room==0x101;
+    if(md1&&!registered_md1_combo_fall(s,p))
+        return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int boss=r103_arena_boss(&enemy->entry);
-    const int mirror=(em03||boss||card)&&p[0x17c3];
+    const int mirror=(em03||boss||card||md1)&&p[0x17c3];
     const unsigned side=p[0x2f7]^mirror;
     if(boss&&!registered_em14_knockdown(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -335,12 +388,13 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     if(s->state1_phase==6){
         const int arena_em0a=r103_arena_em0a(&enemy->entry);
         const int arena=r103_arena_em00(&enemy->entry)||r103_arena_em03(&enemy->entry)||arena_em0a;
-        if((positive_hp(p)&&!arena&&!em03&&!registered&&!pickup&&!boss&&!card)||p[0x2f6]>1||p[0x2f7]>1||(!em03&&!boss&&!card&&p[0x17c3])||
-           word(p+0x6ec)||(!pickup&&gh_enemy_timers_weapon_kind(&enemy->timers)))
+        if((positive_hp(p)&&!arena&&!em03&&!registered&&!pickup&&!boss&&!card&&!md1)||
+           p[0x2f6]>1||p[0x2f7]>1||(p[0x17c3]&&!mirror)||
+           word(p+0x6ec)||(!pickup&&!md1&&gh_enemy_timers_weapon_kind(&enemy->timers)))
             return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x1000u);
         if(p[0x2f6])s->state1_phase=10;
-        else if(pickup){
+        else if(pickup||md1){
             /* 253E6C draws exactly once, before changing attachment or yaw. */
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
@@ -349,8 +403,9 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         }else s->state1_phase=19;
     }
     if(s->state1_phase==18){
-        if(!pickup)return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
-        const gh_actor_motion_status drop=gh_enemy_timers_drop_room_weapon_0026b1e8(
+        if(!pickup&&!md1)return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_actor_motion_status drop=md1?gh_enemy_timers_drop_equipped_0026b1e8(
+            &enemy->timers,&enemy->entry,enemy->b.actors,&pc):gh_enemy_timers_drop_room_weapon_0026b1e8(
             &enemy->timers,&enemy->entry,enemy->b.actors,enemy->b.weapon_scroll,&pc);
         if(drop)return stop(s,pc?pc:0x26b1e8,drop);
         s->state1_phase=19;
@@ -416,7 +471,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     }
     if(s->state1_phase==8){
         gh_effect_create_bindings b=s->impact_bindings;
-        if(!b.storage.effects||(card&&b.storage.effects!=enemy->entry.b.effects)||
+        if(!b.storage.effects||((card||md1)&&b.storage.effects!=enemy->entry.b.effects)||
            b.work!=enemy->entry.b.work||b.random!=&enemy->entry.b.init->random)
             return stop(s,0x2a8608,GH_ACTOR_MOTION_UNSUPPORTED);
         b.model=motion->b.model;

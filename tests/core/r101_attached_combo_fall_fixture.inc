@@ -1,0 +1,120 @@
+/* run80/alt 2073 reaches Move at index 328. Park the same post-Take
+ * actor for an independent detach trial just before fixture teardown. */
+typedef struct {
+ gh_actor_motion motion;gh_game_mt mt;gh_enemy202_hit_call call;uint8_t actor[0x1944];
+} md1_combo_fall_snapshot;
+
+typedef struct {
+ r103_md2_voice_rig *rig;unsigned issued;int32_t bank;uint32_t keys[2];
+ linked_voice_environment env;linked_voice_random random;
+} md1_fall_audio;
+
+static gh_actor_motion_status md1_fall_sound(void *opaque,const gh_motion_sound_request *q,
+ uint32_t *handle,uint32_t *pc)
+{
+ md1_fall_audio *s=opaque;
+ if(s->issued>1||q->bank!=(s->issued==0)||q->program!=(s->issued?0xb4:0)||
+    (s->issued&&(!q->sequence_owner||q->sequence_record[0]!=13)))return GH_ACTOR_MOTION_ARGUMENT;
+ uint32_t *key=s->keys+s->issued;
+ const int bank=q->bank?s->bank:0;
+ const gh_voice_status status=gh_se_voice_request_attached_sequence_resolved(s->rig->voices,s,key,
+   q->model,-1,bank,q->program,0,0,linked_voice_probe,&s->env,linked_voice_draw,
+   &s->random,key,q,s->rig->banks);
+ if(status||!*key){
+  *pc=gh_se_voice_frontier(s->rig->voices);
+  fprintf(stderr,"MD1 fall voice bank%d cue%X status%d pc%X\n",bank,q->program,status,*pc);
+  return GH_ACTOR_MOTION_UNSUPPORTED;
+ }
+ s->issued++;*handle=*key;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
+static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
+ const gh_effect_create_bindings *effects,gh_enemy_actor *enemy,gh_game_title_player *player,
+ gh_enemy_weapon_init *held,const md1_combo_fall_snapshot *post,int detach)
+{
+ gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
+ gh_actor_motion *m=&enemy->motion.motion;uint8_t *p=entry->object.view.bytes;
+ const uint8_t *elf=entry->b.boot_elf;const size_t bytes=entry->b.boot_elf_bytes;
+ const gh_object_view resource=entry->resource;
+ CHECK(post->mt.index==320&&post->mt.words[0]==909564390&&post->call.phase==10);
+ *m=post->motion;memcpy(p,post->actor,sizeof(post->actor));
+ const unsigned side=p[0x17c3],row=side?0x5e8:0x5e0;
+ gh_game_mt next=post->mt;uint32_t draw;
+ /* The isolated impact stops at phase 10. Replay the observed MT cursor
+  * after the remaining services. Use 320 only for the detach control. */
+ if(!detach)for(unsigned i=0;i<8;i++)CHECK(!gh_game_mt_next_0030f348(&next,&draw));
+ init->random=next;
+ CHECK(!gh_game_mt_next_0030f348(&next,&draw)&&draw==(detach?3685725992u:3149911541u));
+ gh_enemy202_hit_call hit=post->call;hit.phase=12;
+ for(unsigned fault=0;fault<8;fault++){
+  gh_enemy202_move bad={.stage=8,.damage=hit};
+  const gh_game_mt before=init->random;
+  if(!fault)held->attach_stage=4;
+  if(fault==1)m->original_call.release_previous=0;
+  if(fault==2)p[0x17ca]++;
+  if(fault==3)p[0x17ac]--;
+  if(fault==4)++entry->resource.source.generation;
+  if(fault==5)p[0x17c3]^=1;
+  if(fault==6)bad.damage.effect=0x19;
+  if(fault==7)bad.damage.reacted=0;
+  CHECK(gh_enemy202_move_00208be0(&bad,enemy,&player->view,elf,bytes)&&bad.frontier==0x24c0f0&&
+    !bad.state1_phase&&!memcmp(&before,&init->random,sizeof(before)));
+  held->attach_stage=5;*m=post->motion;memcpy(p,post->actor,sizeof(post->actor));entry->resource=resource;
+ }
+ gh_game_effects *prior=entry->b.effects,*fx=calloc(1,sizeof(*fx));
+ size_t core_bytes;uint8_t *core=load(disc,"etc/core.dat",&core_bytes);
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ CHECK(fx&&esp&&emit&&core&&!gh_game_effects_initialize_00305a68(fx,esp,0x100180,emit,0x26060,core,core_bytes,room));
+ entry->b.effects=fx;gh_effect_create_bindings impact=*effects;
+ impact.storage=(gh_effect_release_bindings){.effects=fx,.esp=esp,.esp_bytes=0x100180,
+   .emitters=emit,.emitter_bytes=0x26060,.context=fx,.actor_match=gh_effect_create_actor_match};
+ r103_md2_voice_rig rig={0};md1_fall_audio audio={.rig=&rig};
+ CHECK(!r103_md2_voice_open(&rig,disc,m->b.model)&&
+   !gh_se_voice_bind_external_adx(rig.voices,disc,&rig.control,elf,bytes)&&
+   !gh_enemy_se_resolve_002cb418(rig.banks,0x203,&audio.bank)&&audio.bank>0);
+ gh_enemy_se_banks *banks=entry->b.banks;entry->b.banks=rig.banks;
+ m->b.sound=md1_fall_sound;m->b.sound_context=&audio;
+ attached_recoil_release release={.storage=&impact.storage};
+ m->b.effect=attached_release;m->b.context=&release;
+ p[0x570]=65;p[0x571]=1;memcpy(p+0x574,&(uint32_t){2},4);
+ gh_enemy202_move move={.stage=8,.damage=hit,.impact_bindings=impact};
+ int result=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes);
+ if(!result||move.frontier!=0x306200)fprintf(stderr,"MD1 fall drop%d side%u pc%X phase%u idx%u row%X\n",
+    detach,side,move.frontier,move.state1_phase,init->random.index,move.reaction_resource_offset);
+ CHECK(result&&move.frontier==0x306200&&release.attempts==1&&move.state1_phase==7&&
+    move.reaction_resource_offset==row&&!audio.issued&&!memcmp(&next,&init->random,sizeof(next)));
+ CHECK(detach?gh_enemy_timers_loose_weapon_runtime(&enemy->timers)==held:
+    gh_enemy_timers_held_weapon_runtime(&enemy->timers)==held);
+ move.substate67_motion.flags^=2;
+ CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes)&&move.frontier==0x253de8&&
+   !audio.issued&&release.attempts==1&&!memcmp(&next,&init->random,sizeof(next)));
+ move.substate67_motion.flags^=2;
+ for(unsigned frame=0;frame<=14;frame++){
+  if(frame){
+   move=(gh_enemy202_move){.stage=8,.impact_bindings=impact};
+   p[0x434]&=(uint8_t)~8u;p[0x16d1]&=(uint8_t)~0x10u;
+  }
+  result=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes);
+  if((result&&move.frontier!=0x26ef60)||m->sequence_time!=frame)fprintf(stderr,"MD1 fall drop%d side%u frame%u pc%X phase%u idx%u time%f cues%u\n",
+    detach,side,frame,move.frontier,move.state1_phase,init->random.index,m->sequence_time,audio.issued);
+  CHECK(result&&move.frontier==0x26ef60&&move.pending_ai_pc==0x253de8&&m->sequence_time==frame&&
+     word(p+0x2f4)==0x10701&&death_half(p+0x54a)==50&&m->motion.offset==word(resource.bytes+row)&&
+     m->sequence_offset==word(resource.bytes+row+4)&&m->original_call.flags==2*side&&
+     m->original_call.release_previous&&m->blend_frames==5&&audio.issued==(frame<13?1u:2u));
+  if(!frame){
+   CHECK(move.death_effect_create.complete&&move.death_effect_create.count==6&&
+      move.death_effect_create.request.index==0x2f+side);
+   for(unsigned i=0;i<6;i++){
+    gh_effect_emitter_view v;CHECK(!gh_effect_create_emitter_at(fx,i,&v)&&gh_effect_knockdown_emitter_is_bound(&v));
+   }
+  }
+  if(frame==13)CHECK(move.death_effect_create.complete&&move.death_effect_create.request.index==2);
+  CHECK(!gh_se_voice_update(rig.voices));
+ }
+ CHECK(!gh_se_voice_abort_attached_owner(rig.voices,&audio)&&!m->b.model->sound_borrowers);
+ entry->b.banks=banks;CHECK(!r103_md2_voice_close(&rig));entry->b.effects=prior;
+ gh_effect_create_forget_on_owner_destroy(fx);free(fx);free(esp);free(emit);free(core);
+ printf("PASS R101 253DE8 MD1 74->50 %X drop%d C1 retry and 58:%X, frame13 B4 and dust\n",row,detach,0x2f+side);
+ *m=post->motion;memcpy(p,post->actor,sizeof(post->actor));init->random=post->mt;
+ return 0;
+}

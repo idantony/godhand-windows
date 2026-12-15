@@ -1787,6 +1787,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     const int stun=regular&&registered_stun_motion(s,p);
     const int swing_recoil=regular&&registered_md1_swing_recoil(s,p);
     const int card_fall=regular&&p[0x2f5]==7&&registered_card_knockdown(s,p);
+    const int combo_fall=regular&&p[0x2f5]==7&&registered_md1_combo_fall(s,p);
     const int strike=regular&&half(p+0x2f4)==0x0201&&twin_evade_recoil(s,p);
     const int twin_recovery=regular&&(p[0x2f5]==0x0d||p[0x2f5]==0x14)&&
         registered_twin_recovery(s,p);
@@ -1872,7 +1873,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int stamp8_square=r100_stamp8_square_front(s,p);
         if(!(registered_air_recovery(s,p)||registered_em00_getup_owner(s,p)||registered_em00_escape_counter_owner(s,p)||((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
              p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)||registered_default_zero_hp_fall(s,p)||registered_room363_fall(s,p)||card_fall||registered_em27_held_square(s,p)||registered_em27_airborne(s,p)||stun||registered_md2_knockdown(s,p)||registered_default_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||registered_arena_wall_motion(s,p)||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
-            registered_charge_recoil_entry(s,p)||swing_recoil||registered_r100_em0a_wall_motion(s,p)||registered_em00_wall_motion(s,p)||r200_catapult||arena_boss||boss_getup||wave4_flip||(p[0x2f5]==0x14&&arena_md2_flip(s,p,0))||side_stun||r101_grenade_knockdown(s->enemy,p)||
+            registered_charge_recoil_entry(s,p)||swing_recoil||combo_fall||registered_r100_em0a_wall_motion(s,p)||registered_em00_wall_motion(s,p)||r200_catapult||arena_boss||boss_getup||wave4_flip||(p[0x2f5]==0x14&&arena_md2_flip(s,p,0))||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
               r102_east_em27(work,p)||r102_area11_em02(work,p))&&p[0x2f5]==0)||
             (r102_em00&&half(p+0x640)==0x10&&!p[0x1650]&&p[0x2f5]==1&&
@@ -1899,7 +1900,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     }
     if(!s->state1_phase){
         if(swing_recoil||wait||front||wave||wall||registered_room363_fall(s,p)||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||stun||square)s->wait_resource=entry->resource.source;
-        if(card_fall||(p[0x2f5]==7&&r103_arena_boss(entry)))
+        if(combo_fall||card_fall||(p[0x2f5]==7&&r103_arena_boss(entry)))
             s->wait_resource=entry->resource.source;
         if(twin_recovery||strike)s->wait_resource=entry->resource.source;
         p[0x1864]=0;
