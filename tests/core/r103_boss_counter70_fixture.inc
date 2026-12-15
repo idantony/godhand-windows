@@ -82,13 +82,31 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  const gh_cloth_step_bindings cloth={.templates=&tables,.globals=&globals,.random=&init->random,
   .actors=enemy->b.actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
  memcpy(bound,p,actor->view.size);const gh_actor_motion active=*m;
- for(unsigned trial=0;trial<4;trial++){
+ for(unsigned pass=0;pass<8;pass++){
+  const unsigned trial=pass&3;
+  const int grab=pass>=4;
   memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
   memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
   const unsigned rank=trial==0?2:trial==3?5:3;
   memcpy(score,&(uint16_t){rank==2?1000:rank==3?3000:4000},2);
   p[0x17c3]=trial&1;
+  if(grab){
+   /* EM15 at the rank-two threshold is struck between samples 1 and 2.
+    * Both registered bosses share this row, with an alternate rank-five SEQ. */
+   CHECK(r.file_extent>=0x1b58);
+   memcpy(p+0x2f4,&(uint32_t){0x4b00},4);memcpy(p+0x54a,&(uint16_t){465},2);
+   gh_actor_motion_call prior_grab={0};
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&prior_grab,m,&m->b,word(r.bytes+0x1b4c),
+    word(r.bytes+(rank==5?0x1b54:0x1b50)),0,10,p[0x17c3]?2:0,1)&&
+    !gh_actor_motion_call_step_002a8578(&prior_grab)&&prior_grab.complete);
+   p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+   int ended=0;
+   for(unsigned step=0;step<2;step++)
+    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+   CHECK(word(p+0x41c)==(rank==5?0x3fbffffcu:0x3f800000u)&&
+    word(p+0x430)==(rank==5?0x403ffffcu:0x40000000u)&&!(word(p+0x3ac)&0xffffu));
+  }
   gh_game_mt expected;unsigned seed;uint32_t counter,draw,finish;
   for(seed=1;seed<4096;seed++){
    gh_game_mt_seed_0030f2b0(&expected,seed);
@@ -108,7 +126,8 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   memcpy(p+0x570,&(uint16_t){321},2);memcpy(p+0x574,&(uint32_t){2},4);
   if(!trial){
    const gh_actor_motion prior_motion=*m;
-   for(unsigned bad=0;bad<10;bad++){
+   const uint32_t dependency=word(p+0x564),sample=word(p+0x41c);
+   for(unsigned bad=0;bad<(grab?18u:10u);bad++){
     gh_enemy202_move reject=move;
     if(bad==0)entry->resource.source.generation++;
     if(bad==1)m->b.borrowed_resource_handle=1;
@@ -120,10 +139,22 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==7)*source=NULL;
     if(bad==8)p[0x17b4]=11;
     if(bad==9)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+0x3b0);
+    if(bad==10)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+0x1b54);
+    if(bad==11)m->blend_frames=m->original_call.blend_frames=2;
+    if(bad==12)p[0x640]^=1;
+    if(bad==13)p[0x564]^=1;
+    if(bad==14)m->sequence_time=2;
+    if(bad==15){m->sequence_time=26;memcpy(p+0x41c,&m->sequence_time,4);}
+    if(bad==16)memcpy(score,&(uint16_t){999},2);
+    if(bad==17)p[0x17c3]=1;
     CHECK(gh_enemy202_move_00208be0(&reject,enemy,&player.view,elf,elf_size)&&
      reject.frontier==0x23e6b0&&!reject.substate67_stage&&!probe.releases&&
      !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x54c)==0x40000000u);
     entry->resource=r;*m=prior_motion;live.model->motion_owner=m;*source=&player.view;
+    if(grab){
+     memcpy(p+0x640,&(uint16_t){stamp},2);memcpy(p+0x564,&dependency,4);
+     memcpy(p+0x41c,&sample,4);memcpy(score,&(uint16_t){1000},2);p[0x17c3]=0;
+    }
     body->bytes[0x44]=10;p[0x17b4]=12;
    }
   }
@@ -212,6 +243,6 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
  init->random=random;free(parts);free(bound);free(saved);
- printf("PASS R103 boss%u D398 to 23E6B0 rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit and 19 refusals\n",stamp);
+ printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil and 1B4C grab, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
  return 0;
 }

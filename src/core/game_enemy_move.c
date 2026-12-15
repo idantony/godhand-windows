@@ -11335,20 +11335,41 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     return advance_state0_tail(s,p);
 }
 
+/* Both 439E08/0C enter 235338. The 23566C grab C1 uses 1B50 except
+ * at rank five (1B54). Take has changed 4B00 to 7000 but the last
+ * completed SEQ sample still identifies the pre-strike windup. */
+static int boss_counter_grab(const gh_enemy202_move *s,const uint8_t *p,unsigned rank)
+{
+    const gh_actor_motion *m=s->runtime.motion;
+    const gh_object_view *r=&s->runtime.entry->resource;
+    if(!completed_registered_motion_call(s,0,10,p[0x17c3]?2:0)||p[0x17c3]>1||
+       m->step_stage||m->sequence_stage||m->sequence_pending||half(p+0x3ac)||
+       memcmp(p+0x41c,&m->sequence_time,4)||r->file_extent<0x1b58||
+       m->motion.offset!=word(r->bytes+0x1b4c)||
+       m->sequence_offset!=word(r->bytes+(rank==5?0x1b54:0x1b50)))return 0;
+    const size_t o=m->sequence_offset,n=r->file_extent;
+    if(o>n||n-o<0x20||memcmp(r->bytes+o,"SEQ\0",4)||r->bytes[o+0x1b]!=1||
+       half(r->bytes+o+0x12)!=2)return 0;
+    const size_t table=half(r->bytes+o+0x10);
+    return table>=0x20&&table<=n-o&&n-o-table>=16&&
+        m->sequence_time>=0&&m->sequence_time<half(r->bytes+o+table);
+}
+
 /* 20D398 restores HP and returns false to Take. 23E6B0 must consume
  * that invocation once, then follow the issued C1 across later ticks. */
-static int boss_counter_entry(const gh_enemy202_move *s,const uint8_t *p)
+static int boss_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigned rank)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_hitarea_object *body=&s->enemy->hitareas.units[0];
     const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
-    if(s->damage.phase!=5||s->damage.reacted||s->damage.effect!=0x12||
+    if(rank<2||word(p+0x564)!=entry->request.dependency_kind||half(p+0x640)!=entry->request.entry_number||
+       s->damage.phase!=5||s->damage.reacted||s->damage.effect!=0x12||
        word(p+0x17ac)!=half(p+0x54a)||word(p+0x17b4)!=12||
        word(p+0x17c4)!=UINT32_MAX||half(p+0x17c8)||(half(p+0x3ac)&0x12c)||
        !s->enemy->hitareas.created[0]||body->fallback||body->group!=2||
        body->state!=entry->b.init||!body->bytes||body->size<0x64||
        gh_hitarea_object_actor(body,&owner)||owner!=&entry->object.view||
-       gh_hitarea_object_last_hit_actor(body,&source)||source!=s->player||
+       gh_hitarea_object_last_hit_actor(body,&source)||!source||source!=s->player||!source->bytes||source->size<0x300||
        source->original_vtable214!=0x41d220||word(source->bytes+0x214)!=0x41d220||
        half(source->bytes+0x2fe)!=0x100||
        word(body->bytes+0x40)||half(body->bytes+0x44)!=10||half(body->bytes+0x46)!=0x12||
@@ -11356,10 +11377,10 @@ static int boss_counter_entry(const gh_enemy202_move *s,const uint8_t *p)
     /* Opening a C1 clears the previous original_call before its effects
      * are released. The BIND retry validates the outstanding call instead. */
     if(s->substate67_motion.active)return 1;
-    /* Both observed Take sources retain a completed original binding:
-     * EM14's 10A8 idle and EM15's 1248 recoil. */
+    /* The previous C1 can also be 10A8 idle or 1248 recoil. */
     return (bound_recovery_row(s,0x10a8)&&completed_registered_motion_call(s,0,10,0))||
-           (bound_recovery_row(s,0x1248)&&completed_registered_motion_call(s,0,2,0));
+           (bound_recovery_row(s,0x1248)&&completed_registered_motion_call(s,0,2,0))||
+           boss_counter_grab(s,p,rank);
 }
 
 /* The EM02/EM03 branch of the original Take counter opens the common
@@ -11392,7 +11413,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
            b->resource_bytes!=enemy->entry.resource.file_extent||b->resource_bytes<0x3bc||
            b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
            b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
-           (opening&&((stage!=BIND&&s->substate67_motion.active)||!boss_counter_entry(s,p)||heat_category(s)<2))||
+           (opening&&((stage!=BIND&&s->substate67_motion.active)||!boss_counter_entry(s,p,heat_category(s))))||
            (!opening&&(!completed_registered_motion_call(s,0x40000000u,2,p[0x17c3]?2:0)||
               (!bound_recovery_row(s,0x3ac)&&!bound_recovery_row(s,0x3b4)))))
             return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
