@@ -1350,8 +1350,8 @@ static int r104_player_punch(const gh_enemy_actor *enemy,const uint8_t *actor,ui
         r104_brace_is_exposed(actor)||r104_square_brace_is_exposed(actor));
 }
 
-/* PL00's 10E230 forward evade strike meets a twin's 214BD8 sidestep.
- * Keep the registered C1 through the delayed Take and its stun/impact. */
+/* The same PL00 10E230 strike can hit a 214BD8 sidestep and a
+ * 21F658 windup on one tick. Both retain C1 through stun and impact. */
 static int twin_evade_strike(const gh_enemy_actor *enemy,const gh_title_player_view *player)
 {
     const gh_enemy_entry *entry=&enemy->entry;
@@ -1365,14 +1365,24 @@ static int twin_evade_strike(const gh_enemy_actor *enemy,const gh_title_player_v
        half(p+0x640)!=entry->request.entry_number||entry->initialize.model.occurrence!=3u+half(p+0x640)||
        !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
        !owned_reaction_invocation(enemy)||m->blend_frames!=10||p[0x17c3]>1||m->flags!=2*p[0x17c3]||
-       m->motion.frames!=26||m->step_stage||m->sequence_stage||m->sequence_pending||p[0x436]||
+       p[0x436])return 0;
+    if(half(p+0x3ac))return gh_actor_motion_twin_attack_window(m,p,0,0);
+    if(m->motion.frames!=26||m->step_stage||m->sequence_stage||m->sequence_pending||
        !(m->sequence_time>=0&&m->sequence_time<25)||memcmp(p+0x41c,&m->sequence_time,4)||
-       half(p+0x3ac)||r->file_extent<0x10f4)return 0;
+       r->file_extent<0x10f4)return 0;
     const size_t row=m->motion.offset==word(r->bytes+0x10e4)?0x10e4:0x10ec;
     const size_t o=m->sequence_offset;
     return m->motion.offset==word(r->bytes+row)&&o==word(r->bytes+row+4)&&
         o<=r->file_extent&&r->file_extent-o>=0x20&&!memcmp(r->bytes+o,"SEQ\0",4)&&
         r->bytes[o+0x1b]==1&&!half(r->bytes+o+0x12);
+}
+
+static int twin_evade_receiver(const uint8_t *p)
+{
+    if(half(p+0x3ac))
+        return word(p+0x2f4)==0x00011500u&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001400u;
+    return half(p+0x2f4)==0x0900&&p[0x2f6]==1&&p[0x2f7]<=1&&
+        word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08001000u;
 }
 
 static int twin_evade_strike_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -1414,7 +1424,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
         !(word(body->bytes + 0x60) & 1) ||
         (half(body->bytes + 0x46) != 7 &&
             !(half(body->bytes+0x46)==0x18&&power==8&&view->size>=0x1944&&
-              half(view->bytes+0x2f4)==0x0900&&view->bytes[0x2f6]==1&&twin_evade_strike(enemy,player)) &&
+              twin_evade_receiver(view->bytes)&&twin_evade_strike(enemy,player)) &&
             !triangle_take_supported(enemy, view->bytes, half(body->bytes + 0x46)) &&
             !back_circle_contact(enemy,player,half(body->bytes+0x46)) &&
             !((half(body->bytes+0x46)==0x19||half(body->bytes+0x46)==0x22)&&
@@ -3891,8 +3901,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int evade=effect==0x18&&rank==2&&twin_evade_strike(enemy,player);
     if(evade&&call->phase<5){
         const unsigned hp=half(p+0x54a);
-        if(half(p+0x2f4)!=0x0900||p[0x2f6]!=1||p[0x2f7]>1||
-           word(p+0x16d0)!=0x04200402u||word(p+0x16d4)!=0x08001000u||
+        if(!twin_evade_receiver(p)||
            p[0x17b9]!=1||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||p[0x17c1]!=1||
            !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!isfinite(number(p+0x17cc))||number(p+0x17cc)>0||
            !isfinite(number(p+0x760))||!isfinite(number(p+0x5a8))||

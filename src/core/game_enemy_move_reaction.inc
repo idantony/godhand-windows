@@ -901,7 +901,7 @@ static int arena_md2_front(const gh_enemy202_move *s,const uint8_t *p)
 }
 
 /* 20C264 writes variant one. 24F098 toggles it once on the mirrored
- * actor. The released 10E4/10EC sidestep is needed only until 24F358. */
+ * actor. Validate the interrupted sidestep or windup until 24F358. */
 static int twin_evade_recoil(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *e=s->runtime.entry;
@@ -924,8 +924,9 @@ static int twin_evade_recoil(const gh_enemy202_move *s,const uint8_t *p)
         call->next.model==s->runtime.motion->b.model&&call->next.work==e->b.work&&
         call->next.resource_bytes==e->resource.file_extent&&!call->start_frame_bits&&
         call->blend_frames==2&&call->flags==2*mirror&&call->release_previous;
-    return (bound_recovery_row(s,0x10e4)||bound_recovery_row(s,0x10ec))&&
-        completed_registered_motion_call(s,0,10,mirror*2);
+    if(!completed_registered_motion_call(s,0,10,mirror*2))return 0;
+    if(half(p+0x3ac))return gh_actor_motion_twin_attack_window(s->runtime.motion,p,0,0);
+    return bound_recovery_row(s,0x10e4)||bound_recovery_row(s,0x10ec);
 }
 
 static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *s,uint8_t *p)

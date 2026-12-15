@@ -174,6 +174,7 @@ static int check_twin_evade_take(gh_enemy_actor *enemy,gh_title_player_view *pla
  memcpy(q+0x2f4,&(uint32_t){0x10d00},4);memcpy(q+0x15f4,&(uint32_t){0x40020},4);
  memcpy(body->bytes+0x46,&(uint16_t){0x18},2);memcpy(body->bytes+0x4c,&(uint32_t){8},4);
  memcpy(enemy->entry.b.save.bytes+0x1c,&(uint16_t){1000},2);
+ const unsigned hp=word(p+0x548)>>16;
  p[0x17bf]=0;p[0x17c1]=1;
  memset(p+0x5b4,0,8);
  gh_game_mt expected;uint32_t d,pc=0;unsigned seed;
@@ -186,24 +187,26 @@ static int check_twin_evade_take(gh_enemy_actor *enemy,gh_title_player_view *pla
  gh_game_mt_seed_0030f2b0(&init->random,seed);
  const gh_game_mt before=init->random;
  const uint32_t gauge=word(init->heat+4);
- for(unsigned i=0;i<12;i++){
+ for(unsigned i=0;i<16;i++){
   gh_enemy202_hit_call bad={0};
   uint8_t *which[]={q+0x2f5,q+0x15f6,body->bytes+0x44,body->bytes+0x4c,body->bytes+0x60,
-    p+0x2f6,p+0x17c3,p+0x17c1,p+0x3ac,&m->original_call.release_previous};
-  if(i<10)*which[i]^=i==1?4:1;
-  if(i==11)memcpy(p+0x54a,&(uint16_t){8},2);
-  CHECK(gh_enemy202_hit_0020a178(&bad,enemy,player,i==10?3:2,&pc)&&pc==0x20a178&&
-    !bad.phase&&word(p+0x548)>>16==(i==11?8:280)&&!memcmp(&before,&init->random,sizeof(before))&&word(init->heat+4)==gauge);
-  if(i<10)*which[i]^=i==1?4:1;
-  if(i==11)memcpy(p+0x54a,&(uint16_t){280},2);
+    p+0x2f6,p+0x17c3,p+0x17c1,p+0x3ac,&m->original_call.release_previous,p+0x16d5,p+0x2f5,p+0x41c};
+  if(i<13)*which[i]^=(i==1||i==10)?4:1;
+  if(i==13)m->sequence_offset=m->original_call.candidate_offset^=4;
+  if(i==14)memcpy(p+0x54a,&(uint16_t){8},2);
+  CHECK(gh_enemy202_hit_0020a178(&bad,enemy,player,i==15?3:2,&pc)&&pc==0x20a178&&
+    !bad.phase&&word(p+0x548)>>16==(i==14?8:hp)&&!memcmp(&before,&init->random,sizeof(before))&&word(init->heat+4)==gauge);
+  if(i<13)*which[i]^=(i==1||i==10)?4:1;
+  if(i==13)m->sequence_offset=m->original_call.candidate_offset^=4;
+  if(i==14)memcpy(p+0x54a,&(uint16_t){hp},2);
  }
  if(!counter)CHECK(!gh_game_mt_next_0030f348(&expected,&d));
  gh_enemy202_hit_call hit={0};
  for(unsigned repeat=0;repeat<2;repeat++){
   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc);
   CHECK(!status&&!pc&&hit.phase==5&&hit.effect==0x18&&hit.reacted==!counter&&
-    word(p+0x2f4)==(counter?0xa00:0x1000201)&&word(p+0x548)>>16==(counter?280:272)&&
-    word(p+0x17ac)==280&&word(p+0x17b4)==8&&word(p+0x54c)==0x40400000&&
+    word(p+0x2f4)==(counter?0xa00:0x1000201)&&word(p+0x548)>>16==(counter?hp:hp-8)&&
+    word(p+0x17ac)==hp&&word(p+0x17b4)==8&&word(p+0x54c)==0x40400000&&
     p[0x17bf]==!counter&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
  if(!counter){
@@ -279,12 +282,16 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   {0x12c,2,0x800},{0x144,2,0x840},{0x150,2,0x880},
   {0x18c,2,0x800},{0x19c,2,0x800},{0x1ac,11,0x800}
  };
+ /* Keep each post-windup setup in its own four-case group. The final
+  * two use Give18 rather than the counter and its sound/release probes. */
+ enum { STEP, RECOIL, EVADE_STEP, EVADE_ATTACK, EXTRA_GROUPS };
  const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
- const unsigned recoil_start=step_start+4,evade_start=recoil_start+4;
- for(unsigned pass=0;pass<evade_start+4;pass++){
+ for(unsigned pass=0;pass<step_start+4*EXTRA_GROUPS;pass++){
   const unsigned trial=pass&3;
-  const int recoil=(pass>=recoil_start&&pass<evade_start)||(pass<4&&stamp);
-  const int sidestep=pass>=step_start&&!recoil,attack=pass>=16&&pass<step_start;
+  const unsigned group=pass<step_start?EXTRA_GROUPS:(pass-step_start)/4;
+  const int recoil=group==RECOIL||(pass<4&&stamp);
+  const int sidestep=group==STEP||group==EVADE_STEP;
+  const int attack=(pass>=16&&pass<step_start)||group==EVADE_ATTACK;
   const int thrust=pass>=12&&pass<16,recovery=pass>=8&&pass<12,grab=pass>=4&&pass<8;
   memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
   memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
@@ -310,16 +317,19 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   }else if(attack||sidestep){
    /* The 144 windup counter retains 220 HP and SEQ840 at sample 2.
     * Forward evade then Triangle interrupts 10EC at samples 16 and 13. */
-   const unsigned index=(pass-16)/4,variant=trial>>1;
+   /* survive19 tick 6521: same Give18 also finds row 150, HP405,
+    * last sample 1, next cursor 2. Only the low-rank SEQ is live. */
+   const int second=group==EVADE_ATTACK;
+   const unsigned index=second?2:(pass-16)/4,variant=trial>>1;
    const unsigned row=attack?windups[index].row:(variant^p[0x17c3])?0x10ec:0x10e4;
-   const float sample=attack?(float)windups[index].sample:row==0x10ec&&!stamp?16:13;
+   const float sample=second?1:attack?(float)windups[index].sample:row==0x10ec&&!stamp?16:13;
    memcpy(p+0x2f4,&(uint32_t){attack?0x1500:0x0900|(variant<<24)},4);
-   memcpy(p+0x54a,&(uint16_t){attack?220:280},2);
+   memcpy(p+0x54a,&(uint16_t){second?405:attack?220:280},2);
    if(attack)memcpy(p+0x16d4,&(uint32_t){0x08001400},4);
    else memcpy(p+0x16d0,&(uint32_t){0x04200402},4);
    gh_actor_motion_call windup={0};
    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&windup,m,&m->b,word(r.bytes+row),
-    word(r.bytes+row+(attack&&rank==5?8:4)),0,10,p[0x17c3]?2:0,1)&&
+    word(r.bytes+row+(attack&&!second&&rank==5?8:4)),0,10,p[0x17c3]?2:0,1)&&
     !gh_actor_motion_call_step_002a8578(&windup)&&windup.complete);
    p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
    memcpy(p+0x430,&sample,4);int ended=0;
@@ -377,7 +387,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    CHECK(word(p+0x41c)==(rank==5?0x3fbffffcu:0x3f800000u)&&
     word(p+0x430)==(rank==5?0x403ffffcu:0x40000000u)&&!(word(p+0x3ac)&0xffffu));
   }
-  if(pass>=evade_start){
+  if(group==EVADE_STEP||group==EVADE_ATTACK){
    CHECK(!check_twin_evade_take(enemy,&player.view,trial>=2,elf,elf_size,disc,&opacity,&cloth,&pivot));
    continue;
   }
@@ -552,6 +562,6 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
  init->random=random;free(parts);free(bound);free(saved);
- printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil, 10E4/10EC sidestep with Give18, 24F050 recoil and local cue, 1B40 thrust, 1B4C grab and 1A98 recovery, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
+ printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil, 10E4/10EC sidestep and 150 windup with Give18, 24F050 recoil and local cue, 1B40 thrust, 1B4C grab and 1A98 recovery, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
  return 0;
 }
