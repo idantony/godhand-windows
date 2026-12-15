@@ -1072,8 +1072,10 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
     gh_title_player_view *actor=&enemy->entry.object.view;
     const int md2=registered_md2_stun_resource(s,p);
     const int boss=r103_arena_boss(&enemy->entry);
-    const int card=work->room==0x101&&enemy->entry.request.entry_number==9&&word(p+0x564)==0x227;
-    if(card&&(!s->wait_resource.owner||!registered_card_stun_owner(s,p)||
+    /* Both exchanged MD0 placements dispatch through the same
+     * 4426F8 / 4428F4 leaves. Recheck the live resource on retries. */
+    const int exchanged=gh_enemy_em27_knockdown_owner(motion->b.model);
+    if(exchanged&&(!s->wait_resource.owner||!registered_card_stun_owner(s,p)||
        (s->state1_phase>BIND&&s->state1_phase<=CHOOSE&&!registered_card_stun_motion(s,p))))
         return stop(s,0x2580b8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(boss&&(!s->wait_resource.owner||
@@ -1081,7 +1083,7 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
         return stop(s,0x2580b8,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
     if(s->wait_resource.owner&&s->pending_ai_pc==0x2580b8&&
-       ((!md2&&!boss&&!card)||(s->state1_phase==BIND&&!s->substate67_motion.active&&!registered_stun_motion(s,p))))
+       ((!md2&&!boss&&!exchanged)||(s->state1_phase==BIND&&!s->substate67_motion.active&&!registered_stun_motion(s,p))))
         return stop(s,0x2580b8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==BIND){
         const unsigned phase=p[0x2f6];
@@ -1105,7 +1107,7 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
                     word(res->bytes+row),word(res->bytes+row+4),0,phase==8?10:3,p[0x17c3]?2:0,1);
                 if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
             }
-            if((boss||card)&&(!recovery_call_has_row(s,row)||!call->release_previous||call->start_frame_bits||
+            if((boss||exchanged)&&(!recovery_call_has_row(s,row)||!call->release_previous||call->start_frame_bits||
                call->blend_frames!=(phase==8?10u:3u)||call->flags!=(p[0x17c3]?2u:0u)||
                call->next.model!=motion->b.model||
                call->next.work!=work||call->next.resource_bytes!=res->file_extent||
@@ -1174,7 +1176,7 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
         s->substate67_stage=5;
         s->state1_phase=RETURNED;
     }
-    if(md2||boss||card){
+    if(md2||boss||exchanged){
         /* 24C0F0 calls stepFadeIn/camera opacity after every state1
          * handler. It does not run23A950's state0 field-clearing tail. */
         const gh_actor_motion_status status=advance_fade_opacity(s,p,0);

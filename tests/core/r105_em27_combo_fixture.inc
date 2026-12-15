@@ -366,7 +366,42 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
    gh_effect_create_call fx={0};
    C(!gh_effect_create_registered_card_stun_part4_00306900(&fx,&actor->view,live.model));
-   puts("PASS R105 EM27 front stun retains its resource through sound and decrements both timers");
+   /* This fixture has no opacity service. Reproduce the attachment
+    * marker set by 268508, then run the subsequent stage-8 calls
+    * with the normal pre-Move timer sweep already applied. */
+   put(a+0x16d0,word(a+0x16d0)|0x80u);
+   for(unsigned tick=1;tick<=165;tick++){
+    a[0x434]&=(uint8_t)~8u;
+    put(a+0x16d0,word(a+0x16d0)&0x77288b82u);
+    if(tick<=150)memcpy(a+0x17cc,&(float){150-tick},4);
+    if(tick==165)memcpy(a+0x16a0,player.alias_f0,12);
+    gh_enemy202_move frame={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+    if(tick==15||tick==151){
+     release=(turn_release_probe){.pause=1};
+     memcpy(a+0x570,&(uint16_t){321},2);put(a+0x574,2);
+     C(gh_enemy202_move_00208be0(&frame,enemy,&player,elf,elfBytes)&&
+       frame.frontier==0x306200&&release.sentinel_calls==1);
+     frame.wait_resource.generation++;
+     C(gh_enemy202_move_00208be0(&frame,enemy,&player,elf,elfBytes)&&
+       frame.frontier==0x2580b8&&release.sentinel_calls==1);
+     frame.wait_resource.generation--;
+     frame.substate67_motion.flags^=2;
+     C(gh_enemy202_move_00208be0(&frame,enemy,&player,elf,elfBytes)&&
+       frame.frontier==0x2580b8&&release.sentinel_calls==1);
+     frame.substate67_motion.flags^=2;release.pause=0;
+    }
+    rc=gh_enemy202_move_00208be0(&frame,enemy,&player,elf,elfBytes);
+    const size_t clip=tick<15?move.reaction_resource_offset:tick<151?0x5f0:0x98;
+    if(frame.frontier!=0x26ef60)fprintf(stderr,"R105 stun tick%u pc%X phase%u state%X status%d\n",
+      tick,frame.frontier,frame.state1_phase,word(a+0x2f4),rc);
+    C(rc&&frame.frontier==0x26ef60&&m->original_call.complete&&m->original_call.release_previous&&
+      m->motion.offset==word(resource->bytes+clip)&&m->sequence_offset==word(resource->bytes+clip+4)&&
+      m->blend_frames==(tick<15?2:tick<151?3:10));
+    C(word(a+0x2f4)==(tick<14?0x10101u:tick==14?0xf01u:tick<150?0x10f01u:tick==150?0x80f01u:tick<165?0x90f01u:0u));
+    if(tick==15||tick==151)C(release.sentinel_calls==2);
+    if(tick<165)C(!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   }
+   puts("PASS R105 EM27 front stun, release retries, 5F0 loop and 98 recovery through idle");
   }
   puts("PASS R105 EM27 attack recovery interrupted by published skill 29 Give12, HP, stun and impact");
   goto release_contact;
