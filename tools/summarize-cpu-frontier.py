@@ -8,7 +8,7 @@ import sys
 
 TAKE_TAGS = ('QA_R100_DEVIL_TAKE_PREFLIGHT', 'QA_R100_NORMAL_TAKE_PREFLIGHT')
 TAGS = TAKE_TAGS + ('QA_NATIVE_STATE', 'QA_R100_GATE', 'CPU_REPLAY_VOICE', 'QA_ENEMY_STOP',
-        'QA_ENEMY_DAMAGE_STOP', 'QA_ENEMY_HIT_STATE', 'QA_IMPACT_STOP', 'QA_EFFECT_CREATE_STOP',
+        'QA_ENEMY_DAMAGE_STOP', 'QA_ENEMY_HIT_STATE', 'QA_IMPACT_STOP', 'QA_EFFECT_CREATE_STOP', 'CPU_REPLAY_EFFECT',
         'QA_PLAYER_FRAME_STOP', 'NATIVE_FRONTIER', 'NATIVE_ATTACHED_SOUND_REQUEST',
         'NATIVE_ATTACHED_SOUND_LIFECYCLE', 'NATIVE_SEQUENCE_SOUND_STOP')
 
@@ -239,6 +239,12 @@ def summarize(case, *, source=None, receipt=None):
                      f"at {effect.get('function')} line {effect.get('line')} stage {effect.get('stage')} "
                      f"bank/index {number(effect.get('bank'))}/{number(effect.get('index'))} "
                      f"row {effect.get('row')} of {effect.get('count')} positioned {effect.get('positioned')}")
+    emitter = observations['CPU_REPLAY_EFFECT']['value'] or {}
+    if emitter:
+        lines.append(f"last replay effect: pc {emitter.get('pc')} slot {emitter.get('emitter_slot')} "
+                     f"bank/index {number(emitter.get('bank'))}/{number(emitter.get('index'))} "
+                     f"part {emitter.get('est_part')} actor {emitter.get('actor_stamp')} "
+                     f"dependency {number(emitter.get('actor_dependency'))}")
     move = stop.get('move_context')
     if isinstance(move, dict) and move.get('known') == 1 and all(
             type(move.get(k)) is int for k in ('stage', 'home_mode', 'timer_bits', 'distance_bits')):

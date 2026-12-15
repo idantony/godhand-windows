@@ -80,6 +80,15 @@ class CpuFrontierSummaryTests(unittest.TestCase):
         self.rows(('QA_EFFECT_CREATE_STOP', dict(bank=88)), ('QA_EFFECT_CREATE_STOP', 'invalid'))
         self.assertNotIn('last effect creation stop:', self.summary()['summary_text'])
 
+    def test_emitter_update_and_original_creation_are_separate_observations(self):
+        self.rows(('QA_EFFECT_CREATE_STOP', dict(pc='003066D0', bank=0, index=64)),
+                  ('CPU_REPLAY_EFFECT', dict(pc='002B61B0', emitter_slot=22, bank=88,
+                   index=47, est_part=21, actor_stamp=2, actor_dependency=551)))
+        text = self.summary()['summary_text']
+        self.assertIn('last effect creation stop: pc 003066D0', text)
+        self.assertIn('last replay effect: pc 002B61B0 slot 22 bank/index 88(0x0058)/47(0x002F)', text)
+        self.assertIn('part 21 actor 2 dependency 551(0x0227)', text)
+
     def test_move_context_requires_a_valid_actor_snapshot(self):
         move = dict(stage=46, home_mode=0, timer_bits=0, distance_bits=0x4342ce8a)
         for known in (0, 1):
