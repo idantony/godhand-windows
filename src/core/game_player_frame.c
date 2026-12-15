@@ -1169,17 +1169,21 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const uint32_t take_power=w(take+0x4c);
    static const struct {uint16_t kind,cue;uint32_t bank;uint8_t split;} em0a_classes[]={
      {0x41,0xf5,0,1}, /* 2236E8 slide, published by the limb Give. */
-     {0x37,0,UINT32_MAX,0},{0x37,0xf6,0,0},{0x3c,0xf6,0,0},
+     {0x3d,0,UINT32_MAX,0},{0x37,0,UINT32_MAX,0},{0x37,0xf6,0,0},{0x3c,0xf6,0,0},
      {0x3e,0,UINT32_MAX,1},{0x3e,0xf6,0,1},{0x42,0xf6,0,1},
      {0x42,0xf5,0,1}};
-   /* 232A3C (wide kick) and 224194 (charge) publish Give42/F6 and
-    * Give42/F5 through 2609A8 in both packages. The R103 EM04 owner
-    * shares the two 42 rows. Its AI can advance before 109928. */
-   const gh_actor_model *em0a_source=source_kind==0x204&&dependency==0x20a&&s->pending_damage_kind==0x42?
+   /* EM04 shares 232A3C/224194's 42/F6 and 42/F5. The timed
+    * 21FB34 call publishes default-bank 3D, overwritten by 37 on SEQ
+    * bit 2. Both use the committed power even if AI has moved on. */
+   const int arena_timed_take=source_kind==0x204&&override_bank==UINT32_MAX&&
+     (s->pending_damage_kind==0x3d||s->pending_damage_kind==0x37);
+   const gh_actor_model *em0a_source=source_kind==0x204&&dependency==0x20a&&
+     (s->pending_damage_kind==0x42||arena_timed_take)?
      gh_enemy_ems_r103_em0a_take_model(b->enemies,source):unarmed;
    int registered_em0a_take=0;
    if(em0a_source&&em0a_source->work==b->work&&em0a_source->enemy_entry->b.init==b->init&&
       em0a_source->enemy_entry->request.dependency_kind==0x20a&&dependency==0x20a&&
+      (s->pending_damage_kind!=0x3d||arena_timed_take)&&
       take_power>0&&take_power<=INT32_MAX&&w(take+0x60)==3&&
       half(take+0x46)==s->pending_damage_kind){
     for(unsigned i=0;i<sizeof(em0a_classes)/sizeof(em0a_classes[0]);i++){

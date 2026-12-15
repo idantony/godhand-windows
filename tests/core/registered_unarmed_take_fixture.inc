@@ -58,11 +58,12 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
                                     unsigned take_power, unsigned expected_hp) {
   const unsigned in_arena=bindings->entry.work->room==0x103;
   const unsigned arena_boss=in_arena&&stamp<2;
-  const unsigned arena_md2=in_arena&&kind==0x42;
+  const unsigned timed_md2=in_arena&&(stamp==4||stamp==5)&&(kind==0x3d||kind==0x37);
+  const unsigned arena_md2=(in_arena&&kind==0x42)||timed_md2;
   const unsigned split=kind==0x3e||kind==0x42;
   const unsigned deflect=kind==0x49;
   const unsigned charge=kind==0x42&&bank==0&&cue==0xf5;
-  const unsigned resume_sound=split||bank==0;
+  const unsigned resume_sound=split||bank==0||timed_md2;
   const unsigned retained=split?take_power/4u:0u;
   gh_game_init_state *init = bindings->entry.init;
   const gh_game_mt saved_random=init->random;
@@ -192,8 +193,8 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
         word(take.bytes + 0x44) == (kind<<16|cue) &&
         word(take.bytes + 0x40) == bank && (word(take.bytes + 0x60) & 1));
   /* The committed ledger remains valid after the producer changes AI rows. */
-  if(!deflect&&(!arena_md2||stamp==4))memcpy(p + 0x2f4, &(uint32_t){0}, 4);
-  if(arena_boss||(arena_md2&&stamp==4)){
+  if(!deflect&&(!arena_md2||stamp==4||timed_md2))memcpy(p + 0x2f4, &(uint32_t){0}, 4);
+  if(arena_boss||(arena_md2&&stamp==4)||timed_md2){
     /* Later AI parameters cannot rescale or replace the published Take. */
     memcpy(p+0x1874,&(uint32_t){999},4);
     memcpy(p+0x76c,&(uint32_t){0},4);
@@ -366,7 +367,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   const uint16_t score_after=(uint16_t)word(bindings->entry.save.bytes+0x1c);
   if(deflect)CHECK(score_after==(md1_deflect?900:0)&&!heat_after&&!memcmp(&random_before_damage,&init->random,sizeof(random_before_damage)));
   if(resume_sound){
-   CHECK(score_after==(kind==0x37?740:580)&&probe.successful_sounds==0);
+   CHECK(score_after==(kind==0x37||kind==0x3d?740:580)&&probe.successful_sounds==0);
    for(unsigned retry=0;retry<2;++retry){
     CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
       frame.frontier==0x2cbba0&&frame.damage_stage==8&&
@@ -394,7 +395,14 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
         probe.sounds==3&&probe.successful_sounds==1);
     }
   }
-  if(arena_md2){
+  if(timed_md2){
+    memset(raw+0x1620,0,4);
+    CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+      frame.frontier==0x1351d8&&frame.damage_stage==7&&frame.stage==11&&
+      !abort_sound.flags_ac&&!abort_sound.flags_b0&&!word(raw+0x160c)&&
+      word(raw+0x548)==(expected_hp<<16|100u)&&probe.sounds==2&&probe.successful_sounds==1);
+    printf("PASS MD2 stamp%u timed %02X, score -160, no residual, 27 refusals and sound retry\n",stamp,kind);
+  }else if(arena_md2){
     /* Resume after the deliberate stop-handle pause. Run the real zero-handle
      * abort and 109F80 living selector, stopping before the solid update. */
     memset(raw+0x1620,0,4);
