@@ -55,8 +55,8 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
  const gh_effect_create_request *,uint32_t scale,const gh_boot_work *);
 /* Same original14FB48 configuration with the retained canonical R200 model.
  * Captures the original scale and model identity once, before factory retry. */
-/* Canonical registered EM0A factory/resource identity for the shared sweep EST. */
-int gh_effect_registered_em0a_sweep_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
+/* Match the registered MD2 owner for the 1D sweep or 1E strike. */
+int gh_effect_registered_em0a_melee_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
 /* Original 21A538 timed strike, normal SEQ. Only valid at dispatch. */
 const uint8_t *gh_effect_registered_em0a_timed_record(const gh_actor_model *,const gh_title_player_view *);
 /* Published MD2 owner for original 224090 CORE58 charge effects. */

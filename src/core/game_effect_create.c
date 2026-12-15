@@ -41,7 +41,7 @@ typedef struct {gh_object_source_witness source;object_effect_owner object;const
  gh_room_pools *ambient_pools;gh_object_view ambient_resource;gh_effect_view ambient_md;int32_t first_esp_child;
  gh_room_pools *counter_pools;const gh_enemy_entry *counter_entry;uint32_t counter_handle;
  burst_owner burst;} emitter_metadata;
-typedef struct {gh_object_source_witness source;object_effect_owner object;burst_owner burst;uint32_t object_profile;uint8_t enemy_ambient_member;gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death,registered_default_ground,r100_slide_member,registered_em0a_sweep,registered_roulette_light,arena_stun_stamp;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
+typedef struct {gh_object_source_witness source;object_effect_owner object;burst_owner burst;uint32_t object_profile;uint8_t enemy_ambient_member;gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death,registered_default_ground,r100_slide_member,registered_em0a_melee,registered_roulette_light,arena_stun_stamp;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
 struct gh_effect_native {gh_game_effects *owner;uint64_t identity;uint8_t *esp,*emitters;uint32_t serial;gh_room_pools *trail_pools;
  emitter_metadata slots[256];esp_metadata esps[1024];struct gh_effects_frame_globals *frame_globals;gh_game_scene_tables *frame_actors;};
 static int r103_em0a_effect_actor(const gh_title_player_view *actor);
@@ -55,7 +55,7 @@ static int enemy_ambient_row(const gh_game_effects *,unsigned,gh_effect_view);
 static int registered_enemy_resource_owner(const gh_actor_model *,const gh_title_player_view *);
 static int r100_slide_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
 static int r100_slide_row(const gh_game_effects *,unsigned,gh_effect_view);
-static int registered_em0a_sweep_row(const gh_game_effects *,gh_effect_view);
+static int registered_em0a_melee_row(const gh_game_effects *,gh_effect_view,unsigned);
 static int registered_em0a_charge_row(const gh_game_effects *,gh_effect_view,unsigned);
 static int registered_em0a_charge_request(const gh_actor_model *,const gh_effect_create_request *);
 
@@ -860,6 +860,13 @@ static int em0a_attack_index(unsigned index)
  return index==0x1d||index==0x1e||index==0x20||index==0x24;
 }
 
+/* The 8CC strike uses the first pair of part 16 emitters. The 8D8
+ * sweep also has the part 10 pair and two independent emitters. */
+static unsigned em0a_melee_rows(unsigned member)
+{
+ return member==0x1d?6u:member==0x1e?2u:0;
+}
+
 static unsigned em0a_attack_effect_count(int16_t room,unsigned index)
 {
  if(index==0x20)return room==0x103?4u:0;
@@ -1539,7 +1546,7 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
  if((!charge&&request->mode)||
     (!charge&&!card&&!registered_attack_request(model,request->actor,request->index)&&
      !(request->index==0x20&&gh_effect_registered_em0a_timed_record(model,request->actor))&&
-     !(gh_effect_registered_em0a_sweep_owner(model,request->actor,request->index)&&
+     !(gh_effect_registered_em0a_melee_owner(model,request->actor,request->index)&&
        w(request->actor->bytes+0x2f4)==0x00011500u)&&
      !(r100_slide_owner(model,request->actor,request->index)&&
        !request->actor->bytes[0x2f4]&&request->actor->bytes[0x2f5]==0x19&&
@@ -1834,11 +1841,11 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   const int charge=gh_effect_registered_em0a_charge_owner(c->configuration_model,c->request.actor)&&
       (c->request.index==0x1a||c->request.index==0x1b||c->request.index==0x1c||c->request.index==0x23);
   const int slide=r100_slide_owner(c->configuration_model,c->request.actor,c->request.index);
-  const int sweep=gh_effect_registered_em0a_sweep_owner(c->configuration_model,c->request.actor,c->request.index);
-  if(c->count!=(charge?1:sweep?6:slide?r103_em0a_slide_rows(c->request.index):r200_attack_rows(c->request.index)))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  const int melee=gh_effect_registered_em0a_melee_owner(c->configuration_model,c->request.actor,c->request.index);
+  if(c->count!=(charge?1:melee?em0a_melee_rows(c->request.index):slide?r103_em0a_slide_rows(c->request.index):r200_attack_rows(c->request.index)))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;i++)if(!(charge?registered_em0a_charge_row(c->owner,
-      (gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0},c->request.index):sweep?registered_em0a_sweep_row(c->owner,
-      (gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0}):slide?r100_slide_row(c->owner,c->request.index,
+      (gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0},c->request.index):melee?registered_em0a_melee_row(c->owner,
+      (gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0},c->request.index):slide?r100_slide_row(c->owner,c->request.index,
       (gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0}):r200_attack_row(c->owner,c->request.index,
       (gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0})))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -2010,7 +2017,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   if(index==0x20&&!c->configuration_model)
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   if(!b->work||!((b->model==c->configuration_model&&
-      gh_effect_registered_em0a_sweep_owner(b->model,c->request.actor,index)&&c->count==6)||
+      gh_effect_registered_em0a_melee_owner(b->model,c->request.actor,index)&&c->count==em0a_melee_rows(index))||
       (room==b->work->room&&c->count==em0a_attack_effect_count(room,index))))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;++i){
@@ -2478,7 +2485,7 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  if(curved)ww(p+0xf0,0x44fc98); /* 304DB0's only override. */
  c->slot=slot;c->serial=++e->native->serial;
  const gh_title_player_view *actor=c->configuration_2fa158?c->event_row_actor:c->request.actor;
- e->native->slots[slot]=(emitter_metadata){.source=source,.actor=actor,.selector=c->attachment_selector?c->attachment_selector:(c->request.selector==-1?c->request.actor:NULL),.record=r,.serial=c->serial,.associated=1,.first_esp_child=-1,.provider_model=(r100_slide_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_sweep_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_charge_owner(c->configuration_model,actor))?c->configuration_model:NULL};
+ e->native->slots[slot]=(emitter_metadata){.source=source,.actor=actor,.selector=c->attachment_selector?c->attachment_selector:(c->request.selector==-1?c->request.actor:NULL),.record=r,.serial=c->serial,.associated=1,.first_esp_child=-1,.provider_model=(r100_slide_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_melee_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_charge_owner(c->configuration_model,actor))?c->configuration_model:NULL};
  if(c->attachment_selector&&w(c->attachment_selector->bytes+0x564)==0x227&&b->model&&
     weapon_effect_model(b->model,c->request.actor,c->attachment_selector)){
   const gh_actor_model *parent=b->model->external_parent;
@@ -2669,7 +2676,7 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
     (!registered_attack_request(b->model,c->request.actor,c->request.index)&&
      !registered_short_counter_effect(b->model,c->request.actor,c->request.index)&&
      !r100_slide_owner(b->model,c->request.actor,c->request.index)&&
-     !gh_effect_registered_em0a_sweep_owner(b->model,c->request.actor,c->request.index)&&
+     !gh_effect_registered_em0a_melee_owner(b->model,c->request.actor,c->request.index)&&
      !(c->request.bank==0x58&&c->request.index==0x20&&!c->request.mode&&c->request.selector==-1&&
        c->configuration_nested_scale&&gh_effect_registered_em0a_timed_record(b->model,c->request.actor))&&
      !registered_em0a_charge_request(b->model,&c->request)&&
@@ -3159,7 +3166,7 @@ static int r100_slide_owner(const gh_actor_model *model,const gh_title_player_vi
     registered==&entry->object;
 }
 
-/* Shared authored EM0A sweep; authenticate the actual factory/resource owner,
+/* Shared authored EM0A attacks. Authenticate the actual factory/resource owner,
  * independently of room placement and mutable action fields. */
 static int registered_enemy_effect_owner(const gh_actor_model *model,
  const gh_title_player_view *actor,uint32_t dependency,unsigned occurrence,size_t extent)
@@ -3198,10 +3205,10 @@ static int registered_md1_recoil_owner(const gh_actor_model *model,const gh_titl
  return registered_enemy_effect_owner(model,actor,0x203,1,0x570);
 }
 
-int gh_effect_registered_em0a_sweep_owner(const gh_actor_model *model,
+int gh_effect_registered_em0a_melee_owner(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
- return member==0x1d&&registered_em0a_owner(model,actor);
+ return em0a_melee_rows(member)&&registered_em0a_owner(model,actor);
 }
 
 static int registered_arena_em0a(const gh_actor_model *model,const gh_title_player_view *actor)
@@ -3252,15 +3259,16 @@ static int registered_em0a_charge_row(const gh_game_effects *owner,gh_effect_vie
     !record.bytes[0xbe]&&!record.bytes[0x128]&&record.bytes[0x133]==0x1a&&!record.bytes[0x136];
 }
 
-static int registered_em0a_sweep_row(const gh_game_effects *owner,gh_effect_view record)
+static int registered_em0a_melee_row(const gh_game_effects *owner,gh_effect_view record,unsigned member)
 {
  gh_effect_view est;
- if(!record.bytes||record.size!=0x2f0||lookup_est(owner,0x58,0x1d,&est)||
-    !est.bytes||est.size<16+6*0x2f0||w(est.bytes+4)!=6)return 0;
+ const unsigned count=em0a_melee_rows(member);
+ if(!count||!record.bytes||record.size!=0x2f0||lookup_est(owner,0x58,member,&est)||
+    !est.bytes||est.size<16+count*0x2f0||w(est.bytes+4)!=count)return 0;
  static const uint8_t parts[]={16,16,10,10,0,0},types[]={9,0x12,9,0x12,0,0};
- for(unsigned i=0;i<6;i++)if(record.bytes==est.bytes+16+i*0x2f0)
+ for(unsigned i=0;i<count;i++)if(record.bytes==est.bytes+16+i*0x2f0)
   return record.bytes[0xbe]==parts[i]&&record.bytes[0x133]==types[i]&&
-      em0a_attack_effect_row(record.bytes,0x1d);
+      em0a_attack_effect_row(record.bytes,member);
  return 0;
 }
 
@@ -3497,7 +3505,7 @@ int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *v)
  if((profile&0xffffu)==0x58&&em0a_attack_index(profile>>16)){
   const int16_t room=em0a_attack_room(v->actor);
   const unsigned part=v->record.bytes[0xbe],index=profile>>16;
-  return ((gh_effect_registered_em0a_sweep_owner(v->model,v->actor,index))||
+  return ((gh_effect_registered_em0a_melee_owner(v->model,v->actor,index))||
          (v->model->work&&room==v->model->work->room&&em0a_attack_effect_count(room,index)))&&
          part<v->model->part_count&&v->part==v->model->parts+part&&
          em0a_attack_effect_row(v->record.bytes,index);
@@ -4806,19 +4814,19 @@ int gh_effect_player_attachment_esp_is_bound(const gh_game_effects *e,const gh_e
  return authenticated_esp(e,v,1);
 }
 
-static int registered_em0a_sweep_esp_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
+static int registered_em0a_melee_esp_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
 {
  if(!owner||!owner->native||owner->native->owner!=owner||!v||!v->payload||
     v->payload_size!=0x400||v->actor!=v->selector||!v->record.bytes||v->record.size!=0x2f0)return 0;
  const uintptr_t base=(uintptr_t)owner->native->esp,at=(uintptr_t)v->payload;
  if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
  const unsigned slot=(unsigned)((at-base)/0x400u);const esp_metadata *m=owner->native->esps+slot;
- return m->associated&&!m->quiesced&&m->registered_em0a_sweep&&m->serial==v->serial&&
+ return m->associated&&!m->quiesced&&m->registered_em0a_melee&&m->serial==v->serial&&
     m->actor==v->actor&&m->selector==v->selector&&m->record.bytes==v->record.bytes&&
     m->type==v->type&&v->type==v->record.bytes[0x133]&&
-    (!m->initialized||w(v->payload+0x23a)==0x001d0058u)&&
+    (!m->initialized||w(v->payload+0x23a)==((uint32_t)m->registered_em0a_melee<<16|0x58u))&&
     (w(owner->native->esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31)))&&
-    registered_em0a_sweep_row(owner,v->record);
+    registered_em0a_melee_row(owner,v->record,m->registered_em0a_melee);
 }
 
 int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
@@ -4829,8 +4837,8 @@ int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
  if(owner&&owner->native&&owner->native->owner==owner&&v&&v->payload){
   const uintptr_t base=(uintptr_t)owner->native->esp,at=(uintptr_t)v->payload;
   if(at>=base&&at-base<1024u*0x400u&&!((at-base)%0x400u)&&
-     owner->native->esps[(at-base)/0x400u].registered_em0a_sweep)
-   return registered_em0a_sweep_esp_bound(owner,v);
+     owner->native->esps[(at-base)/0x400u].registered_em0a_melee)
+   return registered_em0a_melee_esp_bound(owner,v);
   if(at>=base&&at-base<1024u*0x400u&&!((at-base)%0x400u)&&
      owner->native->esps[(at-base)/0x400u].r100_slide_member)
    return r100_slide_esp_bound(owner,v);
@@ -5207,7 +5215,8 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   .next=-1,
   .r200_attack_member=(uint8_t)(r200_attack?(attack_profile>>16):0),
   .r100_slide_member=(uint8_t)(r100_slide?(attack_profile>>16):0),
-  .registered_em0a_sweep=(uint8_t)(gh_effect_registered_em0a_sweep_owner(e->native->slots[source_slot].provider_model,source.actor,attack_profile>>16)&&registered_em0a_sweep_row(e,source.record)),
+  .registered_em0a_melee=(uint8_t)(gh_effect_registered_em0a_melee_owner(e->native->slots[source_slot].provider_model,source.actor,attack_profile>>16)&&
+    registered_em0a_melee_row(e,source.record,attack_profile>>16)?attack_profile>>16:0),
   /* Only the live factory can authenticate the recipient. Its registry
    * entry and the emitter slot may both be gone by the final Move. */
   .arena_stun_stamp=(uint8_t)(type==9&&player_attachment&&source.actor==source.selector&&
