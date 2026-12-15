@@ -1028,7 +1028,7 @@ static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion
 }
 
 /* 157568 and158328 consume the selected skeleton and mirror bit, not AI mode.
- * Keep this capability on registered own-resource MD0/MD2 skeletons;
+ * Keep this capability on registered own-resource MD0/MD1/MD2 skeletons;
  * original callers retain row/start/blend selection and SEQ consumers. */
 static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
@@ -1039,20 +1039,34 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  const gh_enemy_entry *entry=model->enemy_entry;
  const int md2=entry->request.dependency_kind==0x20a&&!entry->request.dependency_flags;
  const int md0=entry->request.dependency_kind==0x200&&entry->request.dependency_flags<=1u;
+ const int md1=entry->request.dependency_kind==0x203&&!entry->request.dependency_flags;
+ const unsigned occurrence=md2?2u:md1?1u:0u;
  const int arena=entry->request.object_kind==0x204;
  if(arena){
   if(!md2||!arena_md2_mirror_pair(b,motion,candidate,start,blend,flags))return 0;
- }else if(entry->request.object_kind!=0x202||entry->resource.kind!=0x202||(!md0&&!md2))return 0;
- if((md2&&(flags!=2u||b->borrowed_resource_owner||b->borrowed_resource_entry||
+ }else if(entry->request.object_kind!=0x202||entry->resource.kind!=0x202||(!md0&&!md1&&!md2))return 0;
+ /* Keep MD1 to the two 21FD50 continuations whose 276468 mirror
+  * and C1 start/blend are verified. In particular this grants nothing
+  * to the unrelated 234D30 grab, which also uses this skeleton. */
+ if(md1&&(start||blend!=2||b->borrowed_resource_snapshot_known||
+    model->root.size<=0x17c3||model->root.bytes[0x17c3]!=1||
+    !gh_enemy_entry_model_has_registered_resource(model)))return 0;
+ if(((md1||md2)&&(flags!=2u||b->borrowed_resource_owner||b->borrowed_resource_entry||
        b->borrowed_resource_pools||b->borrowed_resource_handle))||
-    rd(model->root.bytes+0x564)!=(md2?0x20au:entry->request.dependency_flags?0x227u:0x200u)||b->work!=entry->b.work||
+    rd(model->root.bytes+0x564)!=(entry->request.dependency_flags?0x227u:entry->request.dependency_kind)||b->work!=entry->b.work||
     !entry->resource.file_extent_known||entry->resource.file_extent>entry->resource.size||
     b->resource!=entry->resource.bytes||b->resource_bytes!=entry->resource.file_extent||
-    entry->initialize.model.occurrence!=(md2?2u:0u)||model->part_count>255||model->script.bytes!=entry->initialize.model.geometry.bytes||
+    entry->initialize.model.occurrence!=occurrence||model->part_count>255||model->script.bytes!=entry->initialize.model.geometry.bytes||
     model->script.size!=entry->initialize.model.geometry.size)return 0;
+ if(md1){
+  const size_t row=rd(model->root.bytes+0x2f4)==0x41600?0x4cc:
+                   rd(model->root.bytes+0x2f4)==0x61600?0x4e0:0;
+  if(!row||b->resource_bytes<row+8||rd(b->resource+row)!=motion||
+     rd(b->resource+row+4)!=candidate)return 0;
+ }
  gh_bundle_entry md;
  /* The arena resource check already resolved the issued MD2 script. */
- if(!arena&&(gh_enemy_bundle_find(b->resource,b->resource_bytes,"MD",md2?2u:0u,&md)||
+ if(!arena&&(gh_enemy_bundle_find(b->resource,b->resource_bytes,"MD",occurrence,&md)||
     md.bytes!=model->script.bytes||md.size!=model->script.size))return 0;
  for(unsigned i=0;i<model->part_count;++i){
   const gh_actor_part *part=&model->parts[i];

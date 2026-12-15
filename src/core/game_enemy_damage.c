@@ -1178,8 +1178,23 @@ static int registered_em03_swing_sample(const gh_enemy_entry *entry,const gh_act
      (m->sequence_time<18&&arena_motion_sample(m,p,0x4a4,3,4,flags)));
 }
 
-/* 20C2D4 replaced 4700 with 0301. At 271CF8..271D74 the receiver
- * still owns the interrupted 233738 C1 and the doubled Give19 loss.
+/* 21FD50 advances from 4CC to 4E0 via the phase-4 and phase-6
+ * calls. Each retains 276468's side with blend 2 and publishes a
+ * three-interval SEQ. After Take, use the issued row, not the new mode. */
+static int registered_em03_combo_sample(const gh_enemy_entry *entry,const gh_actor_motion *m,
+    const uint8_t *p,unsigned action)
+{
+ const unsigned flags=half(p+0x3ac);
+ if(word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    !registered_reaction_invocation(entry,m,2)||!gh_enemy_entry_model_has_registered_resource(m->b.model))return 0;
+ return ((!action||action==0x51600)&&arena_motion_sample_flags(m,p,0x4cc,2,m->flags,3,flags))||
+        ((!action||action==0x71600)&&arena_motion_sample_flags(m,p,0x4e0,2,m->flags,3,flags));
+}
+
+/* 20C2D4 replaces 4700 with 0301. Give12 instead selects 0701 for
+ * an amplified combo interruption. At 271CF8..271D74 the receiver
+ * still owns the interrupted C1 and the corresponding doubled loss.
  * No collision source is read again when 2CBA48 queues CORE01. */
 int gh_enemy_em03_swing_critical_post(const gh_actor_model *model)
 {
@@ -1191,9 +1206,12 @@ int gh_enemy_em03_swing_critical_post(const gh_actor_model *model)
     (entry->request.flags&255u)==1&&word(p+0x1644)==entry->request.flags&&!word(p+0x6ec)&&
     !entry->b.init->heat[0x10]&&(int32_t)word(entry->b.init->enemies+0x514)<=0&&
     !(word((const uint8_t *)entry->b.work+0x590)&0x800u)&&
-    word(p+0x2f4)==0x0301&&half(p+0x3ac)==0x900&&half(p+0x17ca)==10&&
-    half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&word(p+0x17ac)==half(p+0x54a)+20u&&
-    word(p+0x17b4)==20&&registered_em03_swing_sample(entry,model->motion_owner,p);
+    half(p+0x17ca)==10&&half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
+    word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&
+    ((word(p+0x2f4)==0x0301&&half(p+0x3ac)==0x900&&word(p+0x17b4)==20&&
+      registered_em03_swing_sample(entry,model->motion_owner,p))||
+     (word(p+0x2f4)==0x0701&&(half(p+0x3ac)&0x100u)&&word(p+0x17b4)==24&&
+      registered_em03_combo_sample(entry,model->motion_owner,p,0)));
 }
 
 /* 24DA80 uses the MD1 pair with the same 0/2 C1 calling convention.
@@ -1283,10 +1301,8 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
     }
     return 0;
  }
- /* After 22285C the final swing can be interrupted without a preceding
-  * Take. Only a clear sample of its own three-interval SEQ qualifies. */
- if(effect==0x12&&(post||state==0x00071600u)&&word(p+0x16d0)==0x04200002u&&
-    owned_reaction_invocation_flags(enemy,0)&&arena_motion_sample(m,p,0x4e0,2,3,0))return 1;
+ if(effect==0x12&&(post||state==0x701||state==0x51600||state==0x71600)&&
+    registered_em03_combo_sample(&enemy->entry,m,p,post||state==0x701?0:state))return 1;
  /* Keep the separately verified Heat activation on its clear interval. */
  return (post||state==0x00010101u)&&(effect==0x12||
     (word(p+0x16d0)==0x04200002u&&!half(p+0x3ac)))&&attached_front_sample(enemy,p);
@@ -1308,7 +1324,9 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
        return state==(number(p+0x173c)>0?0x01006900u:0x6f00u)&&hp>12&&hp<=half(p+0x548)&&
           word(p+0x17ac)==hp&&word(p+0x17b4)==12;
     }
-    if(word(p+0x2f4)==0x00071600u)return 1;
+    if(word(p+0x2f4)==0x51600||word(p+0x2f4)==0x71600)return 1;
+    if(half(p+0x3ac)&0x100u)return word(p+0x2f4)==0x701&&half(p+0x54a)&&
+       word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548);
     if(p[0x2f6]==1)return word(p+0x16d0)==0x04200402u||word(p+0x17b4)==12||word(p+0x17b4)==10;
  }
  /* The D398 counter restores HP. Both committed results can be observed
@@ -1316,6 +1334,19 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
  if(!half(p+0x54a)||word(p+0x17b4)!=12)return 0;
  return (word(p+0x2f4)==0x0101u&&word(p+0x17ac)==half(p+0x54a)+12u)||
     (word(p+0x2f4)==0x7000u&&word(p+0x17ac)==half(p+0x54a));
+}
+
+/* 2090C4 ticks both timers after the hit and before the first
+ * 24C0F0 call. The retained Take must still name the actual player. */
+int gh_enemy_em03_combo_knockdown(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!player||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<=0x17cb||
+    enemy->entry.request.dependency_kind!=0x203||enemy->entry.initialize.model.occurrence!=1)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_title_player_view *source=NULL;
+ return word(p+0x2f4)==0x701&&half(p+0x54a)&&half(p+0x17ca)==9&&p[0x17b0]==14&&
+    word(p+0x17b4)==24&&registered_em03_attached_triangle(enemy,p)&&
+    !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
 
 /* 211F1C binds 98/9C throughout EM00 idle. The empty SEQ interval
@@ -4570,9 +4601,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int canonical_triangle=registered_default_triangle_owner(enemy,p,effect)||registered_room363_triangle_contact(enemy,p,effect);
     const int heat_retake=canonical_triangle&&dependency==0x200&&body->state->heat[0x10];
     const int attached=canonical_triangle&&dependency==0x203&&enemy->timers.held;
-    const int finishing_swing=attached&&word(p+0x2f4)==0x00071600u;
+    const int finishing_swing=attached&&(word(p+0x2f4)==0x51600||word(p+0x2f4)==0x71600);
     const int attached_swing=attached&&word(p+0x2f4)==0x14700;
-    const unsigned retake_damage=heat_retake?24u:12u;
+    const unsigned retake_power=finishing_swing&&(half(p+0x3ac)&0x100u)?24u:12u;
+    const unsigned retake_damage=heat_retake?24u:retake_power;
     /* At rank one these OM361 recoveries enter the ordinary D140
      * threshold after CAC8. D398 has no rank-one draw. */
     const int attached_recovery=attached&&attached_recovery_action(word(p+0x2f4));
@@ -4582,11 +4614,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        (call->phase>=5&&(p[0x2f6]||call->reacted!=(word(p+0x2f4)==0x6f00u)))))
         return stop(frontier,0x20a178);
     if((heat_retake||attached)&&call->phase<5&&
-       ((rank!=2&&!(rank==1&&(attached_recovery||attached_swing||attached_hurt||attached_guard)))||(!finishing_swing&&p[0x2f6]!=1)||
+       ((rank!=2&&!(rank==1&&(finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard)))||(!finishing_swing&&p[0x2f6]!=1)||
         (attached_hurt&&call->phase<2&&!attached_previous_front_hit(p))||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
         (call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
-         word(p+0x17ac)!=half(p+0x54a)+retake_damage||word(p+0x17b4)!=12))))
+         word(p+0x17ac)!=half(p+0x54a)+retake_damage||word(p+0x17b4)!=retake_power))))
         return stop(frontier,0x20a178);
     const int opening_203 = attached19||(canonical_triangle&&(dependency==0x202||dependency==0x203))||
         r100_stamp19(enemy,p)||em03_punch(enemy,p,effect)||(triangle&&

@@ -26,7 +26,7 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
             if(!bad)motion->original_call.release_previous=0;
             if(bad==1)motion->original_call.candidate_offset=++motion->sequence_offset;
             if(bad==2)motion->b.borrowed_resource_handle=1;
-            if(bad==3)motion->original_call.blend_frames=motion->blend_frames=2;
+            if(bad==3)motion->original_call.blend_frames=motion->blend_frames=active.blend_frames+1;
             if(bad==4)motion->sequence_time=28;
             if(bad==5)p[0x17ac]=25;
             if(bad==6)model->external_borrowers=0;

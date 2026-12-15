@@ -1,4 +1,5 @@
 #include "r101_attached_swing_fixture.inc"
+#include "r101_attached_combo_take_fixture.inc"
 #include "r101_attached_guard_fixture.inc"
 
 /* 23C308 and 23D0F4 both override the draw for OM361. A later hit
@@ -140,6 +141,7 @@ static int check_r101_attached_take(gh_disc *disc,gh_enemy_actor *enemy,gh_game_
  memset(e+0x16e8,0,8);memset(e+0x5b4,0,8);memset(e+0x17ac,0,12);
  e[0x17b9]=0;memset(e+0x17ba,1,4);e[0x17bf]=e[0x17c1]=e[0x17c3]=0;
  memcpy(e+0x760,&(uint32_t){1022280832},4);memcpy(e+0x5a8,&(float){1},4);
+ if(!combo)CHECK(!check_r101_combo_take(disc,enemy,player,held));
  if(!combo)CHECK(!check_r101_attached_guard(enemy,player,held));
  CHECK(!check_r101_attached_swings(disc,enemy,player,held));
  CHECK(!check_r101_attached_recoveries(enemy,player,held));
