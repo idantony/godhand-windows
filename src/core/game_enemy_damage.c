@@ -2503,15 +2503,13 @@ static int r100_stamp10_roulette_receiver(const gh_enemy_actor *enemy,const uint
 /* Same original Give27 service for registered cEm00 receivers. Authenticate
  * the retained Take and actual registered runtime OM3BE/subtype2C producer;
  * neither room placement nor the receiver's current action selects damage. */
-int gh_enemy_registered_roulette_shockwave_take(const gh_enemy_actor *enemy)
+static int registered_shockwave_ledger(const gh_enemy_entry *entry,const gh_hitarea_object *body,
+ const gh_title_player_view *required_shooter)
 {
- if(!enemy)return 0;
- const gh_enemy_entry *entry=&enemy->entry;
  const gh_actor_model *receiver=&entry->initialize.model.model;
- const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const gh_title_player_view *source=NULL;gh_title_player_view *actor=NULL;
  if(!gh_enemy_entry_model_is_registered(receiver)||!entry->b.init||!entry->b.work||
-    !enemy->hitareas.created[0]||!body->bytes||body->size<0x64||body->fallback||body->group!=2||
+    !body->bytes||body->size<0x64||body->fallback||body->group!=2||
     body->state!=entry->b.init||gh_hitarea_object_actor(body,&actor)||actor!=&entry->object.view||
     half(body->bytes+0x46)!=0x27||word(body->bytes+0x4c)!=80||word(body->bytes+0x60)!=3||
     word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||
@@ -2534,6 +2532,7 @@ int gh_enemy_registered_roulette_shockwave_take(const gh_enemy_actor *enemy)
   gh_actor_model *model=NULL;gh_title_player_view *producer=NULL;
   return b&&b==factory->bindings.initializer&&b->work==entry->b.work&&b->init==entry->b.init&&
      state->common.object==object&&state->stage==9&&state->shooter&&state->shooter==b->player&&
+     (!required_shooter||state->shooter==required_shooter)&&
      state->shooter->bytes&&state->shooter->size>=0x15f8&&
      state->shooter->original_vtable214==0x41d220&&word(state->shooter->bytes+0x214)==0x41d220&&
      half(state->shooter->bytes+0x2fe)==0x100&&
@@ -2548,6 +2547,22 @@ int gh_enemy_registered_roulette_shockwave_take(const gh_enemy_actor *enemy)
  }
  return 0;
 }
+
+int gh_enemy_registered_roulette_shockwave_take(const gh_enemy_actor *enemy)
+{
+    return enemy&&enemy->hitareas.created[0]&&
+        registered_shockwave_ledger(&enemy->entry,&enemy->hitareas.units[0],NULL);
+}
+
+static int transform_shockwave(const gh_enemy_entry *entry,const gh_hitarea_object *body,
+    const gh_title_player_view *player)
+{
+    return player&&gh_enemy_entry_has_registered_transform_resource(entry)&&
+        registered_shockwave_ledger(entry,body,player);
+}
+
+static gh_actor_motion_status apply_roulette_shockwave(gh_enemy202_hit_call *,
+    const gh_enemy_entry *,uint32_t,unsigned,uint32_t *);
 
 static gh_actor_motion_status roulette_shockwave_hit(gh_enemy202_hit_call *call,
     gh_enemy_actor *enemy, const gh_title_player_view *source, unsigned rank,
@@ -2577,6 +2592,15 @@ static gh_actor_motion_status roulette_shockwave_hit(gh_enemy202_hit_call *call,
         (move==0x0700&&p[0x2f6]==1&&p[0x2f7]==1&&rank==5));
     if(!arena&&!em03&&!r200&&!west_stamp10&&!gh_enemy_registered_roulette_shockwave_take(enemy))
         return stop(frontier,0x20a178);
+    return apply_roulette_shockwave(call,&enemy->entry,power,rank,frontier);
+}
+
+/* 20A5DC passes the OM3BE itself to 28FB88. It is not the shooter, so
+ * PL00 scaling is inapplicable. Give27 selects 0301 before counter probes. */
+static gh_actor_motion_status apply_roulette_shockwave(gh_enemy202_hit_call *call,
+    const gh_enemy_entry *entry,uint32_t power,unsigned rank,uint32_t *frontier)
+{
+    uint8_t *p=entry->object.view.bytes;
     if (call->phase==0) {
         const float drain=number(p+0x770), cooldown=number(p+0x54c);
         const float block=number(p+0x1740), armor=number(p+0x1734);
@@ -2597,7 +2621,7 @@ static gh_actor_motion_status roulette_shockwave_hit(gh_enemy202_hit_call *call,
     }
     if (call->phase==1) {
         if (half(p+0x54a)) {
-            gh_actor_motion_status status=gain_heat_002a9978(&enemy->entry.b,3.0f,frontier);
+            gh_actor_motion_status status=gain_heat_002a9978(&entry->b,3.0f,frontier);
             if (status) return status;
         }
         call->phase=2;
@@ -2605,7 +2629,7 @@ static gh_actor_motion_status roulette_shockwave_hit(gh_enemy202_hit_call *call,
     if (call->phase==2) {
         uint16_t hp=half(p+0x54a);
         if ((half(p+0x3ac)&0x100u)&&hp) {
-            gh_actor_motion_status status=gain_heat_002a9978(&enemy->entry.b,rank==5?1.0f:4.0f,frontier);
+            gh_actor_motion_status status=gain_heat_002a9978(&entry->b,rank==5?1.0f:4.0f,frontier);
             if (status) return status;
         }
         if (half(p+0x3ac)&0x100u) put(p+0x16d0,word(p+0x16d0)&~0x800000u);
@@ -3265,6 +3289,26 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
        gh_hitarea_object_last_hit_actor(body,&source)||!(word(body->bytes+0x60)&1u))
         return stop(frontier,0x20a178);
     const uint16_t effect=half(body->bytes+0x46);
+    if(effect==0x27&&transform_shockwave(entry,body,player)){
+        /* HIT_CHECK can revisit the completed Take while the effect (10)
+         * or fallback bank0/program10 (11) is pending. */
+        if(rank!=1||entry->b.init->heat[0x10]||word(player->bytes+0x5fc)||
+           (call->phase&&call->effect!=effect)||call->phase==4||call->phase==6||call->phase>11||
+           (call->phase>=5&&(!call->reacted||word(p+0x2f4)!=0x301||word(p+0x17b4)!=80)))
+            return stop(frontier,0x20a178);
+        if(!call->phase){
+            const float drain=number(p+0x770),cooldown=number(p+0x54c);
+            if(!isfinite(drain)||drain>0||!isfinite(cooldown))return stop(frontier,0x20a178);
+            if(cooldown>0)return GH_ACTOR_MOTION_OK;
+            /* Keep lethal and amplified continuations outside this live
+             * standing contact. 20A338 clears SEQ100 before 20A394. */
+            const unsigned flags=half(p+0x3ac)&(half(p+0x17ca)?0xfeffu:0xffffu);
+            if((int16_t)half(p+0x54a)<=(int32_t)word(body->bytes+0x4c)||
+               (flags&0x100u)||(word(p+0x16d0)&0x40000u)||number(p+0x1740)>0||number(p+0x1734)>0)
+                return stop(frontier,0x20a394);
+        }
+        return apply_roulette_shockwave(call,entry,word(body->bytes+0x4c),rank,frontier);
+    }
     if(registered_transform_punch(entry,body,player))
         return transform_punch_take(call,entry,body,actors,player,rank,frontier);
     if(registered_transform_triangle(entry,body,player))
@@ -4746,12 +4790,13 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const int exhausted_transform=!enemy&&call->effect==0x2a&&!manager_active&&
         word(p+0x2f4)==0x0101&&half(p+0x54a)&&word(p+0x17b4)==5&&
         registered_transform_exhaustion(entry,body,player);
+    const int own_wave=!enemy&&call->effect==0x27&&transform_shockwave(entry,body,player);
     const int devil=!enemy&&dependency==0x220&&half(p+0x2fe)==0x220&&
-        half(p+0x640)==0xff&&(exhausted_transform||registered_transform_triangle(entry,body,player)||
+        half(p+0x640)==0xff&&(own_wave||exhausted_transform||registered_transform_triangle(entry,body,player)||
         ((call->effect==0x12||call->effect==0x2e||heat_wave)&&entry->b.work&&entry->b.work->room==0x100));
     const int thrown_box=call->effect==0x36&&dependency==0x227&&half(p+0x640)==9&&
         entry->b.work&&entry->b.work->room==0x101;
-    if(manager_active&&!heat_wave){
+    if(manager_active&&!heat_wave&&!own_wave){
         if(!enemy&&!devil)return stop(frontier,0x271810);
         const gh_title_player_view *source = NULL;
         if ((call->effect != 0x2e && !thrown_box) ||
@@ -5266,6 +5311,12 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
        !registered_transform_triangle(entry,&hitareas->units[0],player))return stop(frontier,0x208be0);
     const int transform_punch=call->effect==7&&registered_transform_punch(entry,&hitareas->units[0],player);
     if(call->effect==7&&!transform_punch)return stop(frontier,0x208be0);
+    const int own_wave=call->effect==0x27;
+    if(own_wave&&(call->phase<5||call->phase==6||call->phase>10||
+       !hitareas->created[0]||!transform_shockwave(entry,&hitareas->units[0],player)||
+       word(p+0x2f4)!=0x301||word(p+0x17b4)!=80||!call->reacted||
+       (half(p+0x3ac)&0x100u)||entry->b.init->heat[0x10]||word(player->bytes+0x5fc)))
+        return stop(frontier,0x208be0);
     if(call->effect==0x2a&&entry->transform_owner&&!entry->b.init->heat[0x10]&&
        !registered_transform_exhaustion(entry,&hitareas->units[0],player))
         return stop(frontier,0x208be0);
@@ -5290,7 +5341,7 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
         call->phase=8;
     }
     if(call->phase==8){
-        if(call->effect==0x12||call->effect==0x2a||environmental_contact||transform_punch){
+        if(call->effect==0x12||call->effect==0x2a||environmental_contact||transform_punch||own_wave){
             const float timer=number(p+0x17cc);
             if(!isfinite(timer))return stop(frontier,0x208f34);
 #ifdef GH_NATIVE_STARTUP_QA
@@ -5300,7 +5351,7 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
 #endif
             uint32_t draw=0;
             if(!transform_punch&&gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31cfe0);
-            /* Give12/2A/2E ->208E48, dep0220 table430320 ->208E80.
+            /* Give12/27/2A/2E ->208E48, dep0220 table430320 ->208E80.
              * Effect2E minus2 is44, inside 208DE0's unsigned52-entry range.
              * Both ordinary and seq100 contacts draw before the timer test;
              * Give03 alone selects the separate 208E98 probability branch. */

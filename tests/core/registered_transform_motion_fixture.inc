@@ -245,6 +245,7 @@ static void transform_timer_effect_component(gh_enemy_entry *e,const gh_enemy_ac
 #include "registered_transform_counter_fixture.inc"
 #include "registered_transform_sixc_fixture.inc"
 #include "registered_transform_take7_fixture.inc"
+#include "registered_transform_shockwave_fixture.inc"
 #include "registered_transform_normal_combo_fixture.inc"
 #include "registered_transform_give7_fixture.inc"
 
@@ -622,6 +623,7 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   transform_counter_component(e,&init.motion.motion,&finish,b,&effect);
   transform_sixc_component(e,&init.motion.motion,&finish,b,&effect);
   transform_heat_take_component(e,&finish,b);
+  if(!flags)transform_shockwave_component(p->disc,e,&finish,b);
   transform_normal_combo_component(e,&finish,b,&init.motion.motion);
   transform_give7_component(e,&init.motion.motion,&finish,b,&effect);
   transform_reaction_component(call,&init.motion.motion,&finish,b);
