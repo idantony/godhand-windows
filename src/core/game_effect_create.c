@@ -1550,6 +1550,10 @@ static int registered_attack_request(const gh_actor_model *model,
 static int registered_default_counter_effect(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned index)
 {
+ if(index!=0x27&&index!=0x59)return 0;
+ if(gh_enemy_entry_model_is_r105_em27(model)&&actor==&model->enemy_entry->object.view&&
+    w(actor->bytes+0x564)==0x227&&w(actor->bytes+0x2f4)==0x01011d01u)
+    return own_attack_record(model,index==0x27?0x528:0x530,0,index)!=NULL;
  if(index!=0x27||!registered_em00_owner(model,actor))return 0;
  const gh_object_view *r=&model->enemy_entry->resource;
  return r->source.owner&&!gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent)&&

@@ -1040,18 +1040,6 @@ static int escape_page(const gh_enemy_ems *owner)
     owner->room->record->room==owner->bindings->actor.entry.work->room&&!owner->running&&!owner->closing&&
     owner->page==owner->room->active&&valid_page(owner->room);
 }
-/* 236190 samples the hold before testing the escape input. The following
- * cursor can already be outside the inclusive SEQ interval. */
-static int exchanged_hold_sample(const gh_actor_motion *motion,const uint8_t *a)
-{
- uint16_t count,flags,record[3];
- const uint8_t *interval=gh_twin_sample_intervals(motion,a,1,&count,&flags);
- if(!interval||count!=1||flags!=0x10||object_word(a+0x2f4)!=0x01001d01u)return 0;
- memcpy(record,interval,sizeof(record));
- return record[2]==flags&&motion->sequence_time>=record[0]&&motion->sequence_time<=record[1]&&
-    motion->sequence_time<motion->motion.frames;
-}
-
 int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
  const gh_title_player_view *attacker,const gh_title_player_view *player)
 {
@@ -1085,7 +1073,7 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
     entry->resource.file_extent>entry->resource.size||motion->b.model!=live.model||
     motion->b.work!=entry->b.work||motion->b.resource!=entry->resource.bytes||
     motion->b.resource_bytes!=entry->resource.file_extent||
-    (exchanged&&(!exchanged_hold_sample(motion,a)||motion->b.borrowed_resource_owner||
+    (exchanged&&(!gh_em27_hold_sample(motion,a)||motion->b.borrowed_resource_owner||
        motion->b.borrowed_resource_handle||motion->b.borrowed_resource_entry||
        motion->b.borrowed_resource_pools||motion->b.borrowed_resource_snapshot_known))||
     motion->motion.bytes!=entry->resource.bytes||motion->motion.size!=entry->resource.file_extent||

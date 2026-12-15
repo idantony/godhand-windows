@@ -58,6 +58,19 @@ static inline const uint8_t *gh_twin_sample_intervals(const gh_actor_motion *m,
  return r+o+table[0];
 }
 
+/* 236190 samples the hold before testing the escape input. The following
+ * cursor can already be outside the inclusive SEQ interval. */
+static inline int gh_em27_hold_sample(const gh_actor_motion *motion,const uint8_t *a)
+{
+ uint16_t count,flags,record[3];
+ const uint8_t *interval=gh_twin_sample_intervals(motion,a,1,&count,&flags);
+ if(!interval||count!=1||flags!=0x10||
+    a[0x2f4]!=1||a[0x2f5]!=0x1d||a[0x2f6]||a[0x2f7]!=1)return 0;
+ memcpy(record,interval,sizeof(record));
+ return record[2]==flags&&motion->sequence_time>=record[0]&&motion->sequence_time<=record[1]&&
+    motion->sequence_time<motion->motion.frames;
+}
+
 /* 25EDF4 chooses one of two MOT/SEQ pairs with one MT draw. The
  * issued pair, not the current MT position, identifies that choice.
  * Both carry SEQ208 until Step ends and leaves 0102p1. */

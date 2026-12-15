@@ -1117,11 +1117,25 @@ int gh_enemy_r105_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_vi
     !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
 
+/* 235338 issued 50C/510. 20BBB0 replaces 4B00 with 0701 on a
+ * lethal Give12, before the motion or its attack flags are released. */
+static int r105_grab_windup(const gh_actor_motion *m,const uint8_t *p)
+{
+ return m->sequence_time>=0&&m->sequence_time<20&&m->sequence_time<m->motion.frames&&
+    arena_motion_sample_flags(m,p,0x50c,10,m->flags,4,m->sequence_time<10?0:0x800);
+}
+
 int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
 {
  if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
- return word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&half(p+0x54a)&&
+ if(!half(p+0x54a))
+    return word(p+0x2f4)==0x701&&word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&
+       !p[0x622]&&!word(p+0x6ec)&&word(p+0x17b4)==12&&word(p+0x17ac)>0&&
+       word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&
+       gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
+       owned_reaction_invocation(enemy)&&r105_grab_windup(&enemy->motion.motion,p);
+ return word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&
     word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
     word(p+0x17ac)<=half(p+0x548)&&(r105_short_kick_sample(enemy,p,1)||r105_grounded_rise(enemy,p,0x701));
 }
@@ -1228,8 +1242,7 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
  /* 235338 binds 50C/510 at rank one. Before sample 20 the grab has
   * neither the 100 gate at 20D45C nor a live catch. Sample 10 adds
   * 800 to the track. The outgoing +430 can already point at frame 20. */
- if((action==0x14b00||action==1)&&m->sequence_time<20&&
-    arena_motion_sample_flags(m,p,0x50c,10,m->flags,4,m->sequence_time<10?0:0x800))return 1;
+ if((action==0x14b00||action==1)&&r105_grab_windup(m,p))return 1;
  if(action!=1&&action!=0x11500&&action!=0x11600)return 0;
  return md0_attack_sample(m,p,action,action==1,flags);
 }
@@ -2398,7 +2411,9 @@ static int registered_counter_heat_owner(const gh_enemy_actor *enemy)
  const gh_actor_motion_invocation *call=&motion->original_call;
  const gh_object_view *resource=&entry->resource;
  if(!gh_enemy_entry_model_has_registered_resource(model)||
-    entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x200||entry->request.dependency_flags||
+    entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x200||
+    (entry->request.dependency_flags&&(!gh_enemy_entry_model_is_r105_em27(model)||
+     word(entry->object.view.bytes+0x564)!=0x227))||
     entry->initialize.model.occurrence||word(entry->object.view.bytes+0x2f4)!=0x01011d01u||
     resource->file_extent<0x538||motion->b.model!=model||motion->b.work!=entry->b.work||
     model->motion_owner!=motion||!motion->bound||!motion->complete||!motion->sequence_valid||
@@ -5150,13 +5165,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * stride, idle, grab, dodge or stun. Only the pre-reaction action is
      * eligible here. The 0101 recoil uses its own Take path below. */
     const int rise_kick=triangle&&dependency==0x227&&rank==1&&r105_grounded_rise(enemy,p,0x10d01);
+    const unsigned pre_hit_hp=call->phase<3?half(p+0x54a):word(p+0x17ac);
+    const int lethal_grab=word(p+0x2f4)==0x14b00&&kick_power==12&&p[0x17bd]==2&&
+        !p[0x622]&&!word(p+0x6ec)&&pre_hit_hp&&pre_hit_hp<=12&&pre_hit_hp<=half(p+0x548)&&
+        (call->phase<3||(!half(p+0x54a)&&word(p+0x17b4)==12));
     const int interrupted_kick=triangle&&dependency==0x227&&rank==1&&
         word(p+0x560)==0x3c3&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
         number(p+0x1734)<=0&&number(p+0x1740)<=0&&
         (call->phase||kick_power!=24||!half(p+0x17ca))&&
-        (call->phase<3?half(p+0x54a)>kick_power:
-           half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+kick_power&&word(p+0x17b4)==kick_power)&&
+        (lethal_grab||(call->phase<3?half(p+0x54a)>kick_power:
+           half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+kick_power&&word(p+0x17b4)==kick_power))&&
         ((!p[0x2f4]&&enemy->motion.motion.blend_frames==10&&number(p+0x17cc)<=0&&
            r105_interrupted_sample(enemy,1))||r105_short_kick_sample(enemy,p,0)||rise_kick);
     const int em27_kick=triangle&&dependency==0x227&&rank==1&&
@@ -5838,10 +5857,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * Move still owns the pending sound, impact, and death dispatch. */
         const int flip_lethal=md2_contact==R103_MD2_FLIP&&!call->effect&&word(p+0x17ac)>0&&
             word(p+0x17ac)<=4&&word(p+0x17b4)==4&&word(p+0x17c4)==1&&half(p+0x17c8)==0x2a;
-        if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike ||
+        const int lethal_em27=interrupted_kick&&lethal_grab&&word(p+0x17b4)==12;
+        if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike || lethal_em27 ||
              r101_side_arena_punch(enemy,p,effect) || lethal_wave4 || lethal_area11_em02 || registered_square_lethal || flip_lethal) &&
             !half(p + 0x54a) && rank &&
-            (triangle||rank < 3) && (p[0x17bd] == 1 || lethal_wave4) &&
+            (triangle||rank < 3) && (p[0x17bd] == 1 || lethal_wave4 || lethal_em27) &&
             !(flags & 0x2cu) && !(behavior & excluded_behavior) &&
             !(status & 0x180040u) && !(p[0x2f4] == 1 && p[0x2f5] == 0x16)) {
             p[0x2f4] = triangle ? 1 : 2;

@@ -1710,6 +1710,7 @@ static int r101_em03_stamp0(unsigned room,const uint8_t *p)
 static int registered_released_formation_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_em00_escape_counter_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_em00_escape_counter_motion(const gh_enemy202_move *);
+static int exchanged_escape_motion(const gh_enemy202_move *);
 static int registered_em00_escape_counter_sequence(const gh_enemy202_move *,const uint8_t *);
 static int registered_em00_getup_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_em00_getup_motion(const gh_enemy202_move *);
@@ -1765,7 +1766,8 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
         counter_call->resource_bytes==entry->resource.file_extent&&
         counter_call->motion_offset==motion->motion.offset&&counter_call->candidate_offset==motion->sequence_offset&&
         !counter_call->start_frame_bits&&!counter_call->blend_frames&&!counter_call->flags&&counter_call->release_previous;
-    const int r101_counter=canonical_counter||(gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)&&
+    const int r101_counter=canonical_counter||
+        (s->pending_ai_pc==0x25bcc0&&exchanged_escape_motion(s))||(gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)&&
         entry->initialize.model.model.motion_owner==motion&&s->pending_ai_pc==0x25bcc0&&
         word(actor+0x2f4)==0x01011d01u);
     const int r101_flip=gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)&&
@@ -2711,7 +2713,7 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
      * after its sample changed the live AI state. Authenticate the acquired
      * own-resource528/530 C1, not a room/stamp or later mutable selector. */
     const gh_object_view *counter_resource=s->runtime.entry?&s->runtime.entry->resource:NULL;
-    const int canonical_counter=counter_tail&&registered_em00_escape_counter_motion(s)&&
+    const int canonical_counter=counter_tail&&(registered_em00_escape_counter_motion(s)||exchanged_escape_motion(s))&&
         counter_resource->source.owner&&!gh_game_objects_validate_source(counter_resource->source.owner,
             &counter_resource->source,counter_resource->bytes,counter_resource->file_extent);
     const int story_counter=(r102_em00_stamp11(work,p)||r102_em00_stamp3(work,p)||r102_em00_stamp7_grab(work,p))&&
@@ -4932,15 +4934,52 @@ static int registered_em00_getup_owner(const gh_enemy202_move *s,const uint8_t *
  return p[0x436]&&bound_recovery_row(s,p[0x17c3]?0x5e8:0x5e0)&&
     completed_registered_motion_call(s,0,5,2*p[0x17c3]);
 }
+/* 236190 leaves the original no-release 518 pair until 25BCC0
+ * selects 528 or 530. The new C1 releases the old sequence exactly once. */
+static int exchanged_escape_entry(const gh_enemy202_move *s)
+{
+ const gh_enemy_entry *entry=s->runtime.entry;
+ return s->enemy&&entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
+    gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model)&&
+    word(entry->object.view.bytes+0x564)==0x227&&half(entry->object.view.bytes+0x640)==2&&
+    !word(entry->object.view.bytes+0x6ec)&&!gh_enemy_timers_weapon_kind(&s->enemy->timers)&&
+    registered_motion(&s->runtime)&&own_motion_resource(&s->runtime.motion->b);
+}
+
+static int exchanged_escape_motion(const gh_enemy202_move *s)
+{
+ return exchanged_escape_entry(s)&&completed_registered_motion_call(s,0,0,0)&&
+    (bound_recovery_row(s,0x528)||bound_recovery_row(s,0x530));
+}
+
 static int registered_em00_escape_counter_sequence(const gh_enemy202_move *s,const uint8_t *p)
 {
  /* No record means the original loop reads no old MTB/SEQ; a resumed C
   * continuation must not reauthenticate a sampler which already returned. */
- return registered_em00_motion_owner(s,p)&&
-    (!half(p+0x3ae)||registered_em00_escape_counter_motion(s));
+ return exchanged_escape_motion(s)||(registered_em00_motion_owner(s,p)&&
+    (!half(p+0x3ae)||registered_em00_escape_counter_motion(s)));
 }
 static int registered_em00_escape_counter_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+ if(half(p+0x2f4)==0x1d01&&p[0x2f7]==1&&exchanged_escape_entry(s)){
+    if(p[0x2f6])return p[0x2f6]==1&&exchanged_escape_motion(s);
+    const gh_actor_motion_call *call=&s->substate67_motion;
+    if(call->active){
+       /* 25BCC0 has already previewed damage and replaced the hold timer
+        * with the lethal selector. Resume only that same pending C1. */
+       const gh_enemy_entry *entry=s->runtime.entry;
+       const gh_object_view *r=&entry->resource;
+       const size_t row=half(p+0x568)?0x530:0x528;
+       return s->pending_ai_pc==0x25bcc0&&s->substate67_stage==231&&half(p+0x568)<=1&&
+          !call->complete&&call->current==s->runtime.motion&&call->next.model==&entry->initialize.model.model&&
+          call->next.work==entry->b.work&&call->next.resource==r->bytes&&call->next.resource_bytes==r->file_extent&&
+          own_motion_resource(&call->next)&&r->file_extent>=row+8&&call->motion_offset==word(r->bytes+row)&&
+          call->candidate_offset==word(r->bytes+row+4)&&!call->start_frame_bits&&
+          !call->blend_frames&&!call->flags&&call->release_previous==1;
+    }
+    return (int16_t)half(p+0x568)<1&&registered_motion_invocation(s,0,0,0,1,0)&&
+       bound_recovery_row(s,0x518)&&gh_em27_hold_sample(s->runtime.motion,p);
+ }
  return registered_unarmed_em00_choice_owner(s,p)&&
     half(p+0x640)==s->runtime.entry->request.entry_number&&p[0x1650]==s->runtime.entry->request.appearance&&
     half(p+0x2f4)==0x1d01&&

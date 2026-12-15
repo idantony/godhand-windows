@@ -223,7 +223,7 @@ static int registered_md1_combo_fall(const gh_enemy202_move *s,const uint8_t *p)
 static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
-    if(!s->enemy||word(p+0x564)!=0x227||!positive_hp(p)||p[0x17c3]>1||p[0x2f7]||
+    if(!s->enemy||word(p+0x564)!=0x227||p[0x17c3]>1||p[0x2f7]||
        !registered_unarmed16_owner(s,p)||s->runtime.motion!=&s->enemy->motion.motion||
        !same_wait_resource(s,entry)||word(p+0x6f0)||word(p+0x708)||
        !gh_enemy_em27_knockdown_owner(&entry->initialize.model.model))return 0;
@@ -231,8 +231,11 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
      * A fresh Give12 must prove a live stun or grounded get-up.
      * After release the pending or completed fall owns the call. */
     const unsigned power=word(p+0x17b4),before=word(p+0x17ac),hp=half(p+0x54a);
+    const int lethal=!hp&&power==12&&before&&before<=12&&!p[0x622]&&word(p+0x560)==0x3c3&&
+        gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model);
+    if(!positive_hp(p)&&!lethal)return 0;
     const int critical=power==24&&(before==hp+24||before==hp+48);
-    const int follow=power==12&&before==hp+12;
+    const int follow=lethal||(power==12&&before==hp+12);
     if(before>half(p+0x548)||(!critical&&!follow))return 0;
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
         (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
@@ -644,7 +647,8 @@ static gh_actor_motion_status advance_em00_escape_counter_0025bcc0(gh_enemy202_m
     if(invalid_registered_motion_witness(s))return stop(s,0x25bcc0,GH_ACTOR_MOTION_UNSUPPORTED);
     const int post_sample=(s->substate67_stage>=236&&s->substate67_stage<=240)||
         (s->substate67_stage>=5&&s->substate67_stage<=17)||s->substate67_stage==37||s->substate67_stage==38;
-    const int canonical=post_sample?registered_em00_motion_owner(s,p):registered_em00_escape_counter_owner(s,p);
+    const int canonical=post_sample?(registered_em00_motion_owner(s,p)||exchanged_escape_motion(s)):
+        registered_em00_escape_counter_owner(s,p);
     if(!post_sample&&p[0x2f7]==1&&registered_em00_motion_owner(s,p)&&
        !registered_em00_escape_counter_owner(s,p))return stop(s,0x25bcc0,GH_ACTOR_MOTION_UNSUPPORTED);
     const int opening=work->room==0x100&&word(p+0x564)==0x200&&half(p+0x640)==20;

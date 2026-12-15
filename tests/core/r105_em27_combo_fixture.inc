@@ -8,6 +8,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
  const int turn=row==0xdc||row==0xe4,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
  const int mirrored_recoil=recoil&&counter>=3,escape=row==0x518;
+ const int lethal_grab=grab&&triangle&&(frame==14||frame==15);
  const int stride=row==0xcc||row==0xd4,tail=row==0x138&&frame>=64;
  const int recovery=row>=0x3c4&&row<=0x3ec,waiting=stride||row==0x98||row==0xb0||recovery;
  /* HP before this hit and the previous Take ledger are independent.
@@ -17,6 +18,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(!second)sample=(interrupted){0x11600,322,0,0,4};
  if(triangle)sample=frame==13?(interrupted){sample.state,306,306,12,29}:(interrupted){sample.state,318,318,6,29};
  if(grab)sample=triangle?(interrupted){0x14b00,219,219,12,29}:(interrupted){0x14b00,301,307,6,4};
+ if(lethal_grab)sample=(interrupted){0x14b00,frame==14?3:12,frame==14?15:24,12,29};
  if(row==0x98)sample=triangle?(interrupted){0x10000,171,171,12,29}:(interrupted){0x10000,315,318,3,4};
  if(stride)sample=(interrupted){row==0xcc?0x10900:0x01010900,291,291,4,29};
  if(tail)sample=(interrupted){0x11600,294,294,4,0};
@@ -82,10 +84,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(guard)C(flags[frame]==(stamp==1?0:0xc0));
  if(waiting||turn||stunned||evading)C(!flags[frame]);
  if(tail)put(a+0x5fc,1);
- put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)mirrored_recoil;put(a+0x5a8,0x3f800000);
+ put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(mirrored_recoil||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
    word(resource->bytes+row+4),0,escape?0:recoil?2:(guard||stunned||evading)?3:turn?5:10,
-   evading?0x40:mirrored_recoil?2:0,!escape)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+   evading?0x40:a[0x17c3]?2:0,!escape)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
  put(a+0x548,(hp<<16)|322);put(a+0x54c,0);put(a+0x16d0,behavior);put(a+0x16d4,status_bits);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
  put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,stunned?0x42ea0000:0);put(a+0x17ac,saved_hp);put(a+0x17b4,saved_power);
@@ -129,6 +131,31 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     gh_enemy_ems_r105_escape(owner,handle,&player,&actor->view,resource));
   put(pl+0x2f4,0x13900);put(pl+0x56c,0);
   C(gh_enemy_ems_em27_escape_motion(owner,handle,&player,&borrowed)==1&&borrowed->bytes==resource->bytes);
+  /* From the actual hold, 25BCC0 previews 50 damage before committing
+   * either the surviving or lethal counter. */
+  const unsigned prior_hp=frame==20?75:40;
+  put(a+0x548,(prior_hp<<16)|322);put(pl+0x2fc,0x01000000);
+  turn_release_probe release={.pause=1};m->b.effect=turn_release;m->b.context=&release;
+  a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+  m->original_call.release_previous=1;
+  gh_enemy202_move denied={.stage=8,.dispatch_pc=0x24c0f0};
+  C(gh_enemy202_move_00208be0(&denied,enemy,&player,elf,elfBytes)&&denied.frontier==0x24c0f0&&!release.sentinel_calls);
+  m->original_call.release_previous=0;
+  gh_enemy202_move reaction={.stage=8,.dispatch_pc=0x24c0f0};
+  const int start=gh_enemy202_move_00208be0(&reaction,enemy,&player,elf,elfBytes);
+  if(reaction.frontier!=0x306200)fprintf(stderr,"CARD_FALL escape start %d pc%X stage%u phase%u\n",
+    start,reaction.frontier,reaction.substate67_stage,reaction.state1_phase);
+  C(start&&reaction.frontier==0x306200&&release.sentinel_calls==1&&(word(a+0x548)>>16)==prior_hp);
+  reaction.substate67_motion.flags=2;
+  C(gh_enemy202_move_00208be0(&reaction,enemy,&player,elf,elfBytes)&&reaction.frontier==0x25bcc0&&release.sentinel_calls==1);
+  reaction.substate67_motion.flags=0;
+  release.pause=0;
+  const int resumed=gh_enemy202_move_00208be0(&reaction,enemy,&player,elf,elfBytes);
+  if(reaction.frontier!=0x26ef60)fprintf(stderr,"CARD_FALL escape resume %d pc%X stage%u phase%u state%X\n",
+    resumed,reaction.frontier,reaction.substate67_stage,reaction.state1_phase,word(a+0x2f4));
+  C(resumed&&reaction.frontier==0x26ef60&&release.sentinel_calls==2&&(word(a+0x548)>>16)==prior_hp&&
+    word(a+0x2f4)==0x01011d01u&&m->motion.offset==word(resource->bytes+(prior_hp>50?0x528:0x530))&&
+    word(a+0x5f4)==1&&m->original_call.release_previous);
   gh_enemy_ems_end_em27_escape(owner,&player);
   C(!gh_enemy_ems_em27_escape_motion(owner,handle,&player,&borrowed)&&!borrowed&&
     !gh_enemy_ems_r105_escape(owner,handle,&player,&actor->view,resource)&&
@@ -327,17 +354,18 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(triangle&&!counter){
   C(gh_enemy_em27_triangle_take(enemy,a));
   const unsigned amplified=(flags[frame]&0x100u)!=0;
-  const unsigned damage=power*(1+amplified),state=(amplified||stunned)?0x701:0x101;
+  const unsigned damage=power*(1+amplified),state=(amplified||stunned||lethal_grab)?0x701:0x101;
+  const unsigned remaining=lethal_grab?0:hp-damage;
   gh_game_mt expected=before;
   uint32_t draw;
-  if(!amplified&&!stunned)C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
+  if(!amplified&&!stunned&&!lethal_grab)C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
   const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
   if(result||word(a+0x2f4)!=state||memcmp(&expected,&b->entry.init->random,sizeof(expected)))
    fprintf(stderr,"R105 hit triangle result%d pc%X phase%u state%X HP%u mt%u/%u\n",result,pc,
      hit.phase,word(a+0x2f4),word(a+0x548)>>16,b->entry.init->random.index,expected.index);
-  C(!result&&hit.phase==5&&word(a+0x2f4)==state&&(word(a+0x548)>>16)==hp-damage&&
+  C(!result&&hit.phase==5&&word(a+0x2f4)==state&&(word(a+0x548)>>16)==remaining&&
     word(a+0x17ac)==hp&&word(a+0x17b4)==damage&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
-  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==hp-damage&&
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==remaining&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   if(amplified){
    C(gh_enemy_em27_critical_post(m->b.model));
@@ -356,6 +384,21 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   for(unsigned axis=0;axis<3;axis++)C(!gh_game_mt_next_0030f348(&expected,&draw));
   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&
     hit.impact.index==(amplified?(b->entry.init->enemies[0x538]?0:0x12):0x10)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  if(lethal_grab){
+   C(gh_enemy_r105_kick_fall(enemy));
+   put(a+0x17ac,13);C(!gh_enemy_r105_kick_fall(enemy));put(a+0x17ac,hp);
+   m->original_call.flags^=2;C(!gh_enemy_r105_kick_fall(enemy));m->original_call.flags^=2;
+   put(a+0x16d4,0x08000000);a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+   turn_release_probe release={.pause=1};
+   m->b.effect=turn_release;m->b.context=&release;
+   gh_enemy202_move fall={.stage=8,.dispatch_pc=0x24c0f0};
+   C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.frontier==0x306200&&
+     fall.reaction_resource_offset==(a[0x17c3]?0x5e8u:0x5e0u)&&fall.state1_phase==7&&release.sentinel_calls==1);
+   release.pause=0;
+   C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.state1_phase==8&&
+     release.sentinel_calls==2&&!(word(a+0x548)>>16)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   goto release_contact;
+  }
   if(stunned){
    C(gh_enemy_r105_kick_fall(enemy)&&!gh_enemy_em27_critical_post(m->b.model));
    check_card_fall_path(disc,enemy,&player,elf,elfBytes,0,1);
