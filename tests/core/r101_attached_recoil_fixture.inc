@@ -122,7 +122,7 @@ static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle
    CHECK(!gh_se_voice_query(rig.voices,sound.keys[j],&info)&&info.native_voice&&!info.pending&&info.frames);
   }
   CHECK(!gh_se_voice_abort_attached_owner(rig.voices,&sound)&&!m->b.model->sound_borrowers);
-  if(original.sequence_time==17)CHECK(!check_r101_md1_wall(disc,enemy,player,&owned,held));
+  if(original.sequence_time==17)CHECK(!check_r101_md1_wall(disc,enemy,player,&owned,held,&rig));
   /* The airborne C1 owns the next step, even when the original
    * 233738 contact is no longer available. */
   e[0x17ca]--;e[0x17b0]--;e[0x16d1]&=~0x10u;

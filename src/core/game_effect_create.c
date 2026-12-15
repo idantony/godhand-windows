@@ -298,9 +298,13 @@ static int transform_recoil_effect_owner(const gh_actor_model *model,
  * four root emitters of 58:1, while the other face and landings use 58:2. */
 static int transform_root_source(const gh_actor_model *model,const gh_effect_create_request *request)
 {
- if(!request||request->bank!=0x58||request->mode!=-1||request->selector!=-1||
-    !transform_recoil_effect_owner(model,request->actor,0))return 0;
+ if(!request||request->bank!=0x58||request->mode!=-1||request->selector!=-1||!model)return 0;
  const gh_actor_motion *motion=model->motion_owner;
+ if(registered_md1_recoil_owner(model,request->actor)&&gh_actor_motion_bound_md1_wall(motion)){
+  const uint8_t *root=model->root.bytes;
+  return (root[0x2f6]==3||root[0x2f6]==5)&&request->index==(root[0x2f6]==3&&!root[0x2f7]?1u:2u);
+ }
+ if(!transform_recoil_effect_owner(model,request->actor,0))return 0;
  const uint8_t *p=request->actor->bytes;
  if(w(p+0x17b4)!=80)return 0;
  if(gh_actor_motion_bound_transform_wall(motion,0))
@@ -3773,7 +3777,8 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned ind
 static int transform_root_emitter(const gh_effect_emitter_view *v,unsigned index)
 {
  if(!v->initialized||!v->part||!v->model||v->part!=v->model->parts||
-    v->actor!=v->selector||!transform_recoil_effect_owner(v->model,v->actor,0)||
+    v->actor!=v->selector||(!transform_recoil_effect_owner(v->model,v->actor,0)&&
+       !(v->model->work&&v->model->work->room==0x101&&registered_md1_recoil_owner(v->model,v->actor)))||
     v->record.size!=0x2f0||v->payload[0x1ec]||w(v->payload+0x110)!=UINT32_MAX)return 0;
  gh_effect_view est;
  gh_game_effects *effects=v->model->enemy_entry->b.effects;

@@ -1191,17 +1191,43 @@ static int bound_zero_start_call(const gh_actor_motion *m,uint32_t blend)
 /* 24F958 and 250210 use the same default 548..568 rows as EM00.
  * Only a registered release can remove the attachment and let 2740D8
  * select a new mirror. Move also checks the actual typed timer slot. */
-static int registered_md1_recoil_resource(const gh_actor_motion_bindings *b)
+static int registered_md1_recoil_owner(const gh_actor_motion_bindings *b,size_t extent)
 {
- if(!registered_unarmed_resource(b,0x203,1,0x570)||
+ if(!registered_unarmed_resource(b,0x203,1,extent)||
     b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
     b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
     !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
  const uint8_t *p=b->model->root.bytes;
- return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&p[0x17c3]<=1&&
-    ((!p[0x17c3]&&b->model->external_borrowers)||gh_registered_em03_released361(b->model->enemy_entry))&&
-    (p[0x2f6]||(rd(p+0x16d0)&0x1000u))&&(int16_t)half(p+0x54a)>0&&
-    rd(p+0x17b4)==20&&rd(p+0x17ac)==half(p+0x54a)+20u&&rd(p+0x17ac)<=half(p+0x548);
+ return ((!p[0x17c3]&&b->model->external_borrowers)||gh_registered_em03_released361(b->model->enemy_entry))&&
+    (int16_t)half(p+0x54a)>0&&rd(p+0x17b4)==20&&rd(p+0x17ac)<=half(p+0x548);
+}
+
+static int registered_md1_recoil_resource(const gh_actor_motion_bindings *b)
+{
+ if(!registered_md1_recoil_owner(b,0x570))return 0;
+ const uint8_t *p=b->model->root.bytes;
+ return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&
+    (p[0x2f6]||(rd(p+0x16d0)&0x1000u))&&rd(p+0x17ac)==half(p+0x54a)+20u;
+}
+
+/* VT+AC(10,NULL,1,0) leaves 17AC and 17B4 from the original Give19.
+ * On stages 0/1 the additional wall loss is exactly ten. */
+int gh_actor_motion_md1_wall_resource(const gh_actor_motion_bindings *b)
+{
+ if(!registered_md1_recoil_owner(b,0x5b0)||!b->work||b->work->room!=0x101||((const uint8_t *)b->work)[0x5b1]>1)return 0;
+ const uint8_t *p=b->model->root.bytes;
+ return half(p+0x2f4)==0x0401&&p[0x2f6]>=2&&p[0x2f6]<=5&&p[0x2f7]<=1&&
+    !rd(p+0x6f4)&&rd(p+0x17ac)==half(p+0x54a)+30u;
+}
+
+int gh_actor_motion_bound_md1_wall(const gh_actor_motion *m)
+{
+ if(!m||!gh_actor_motion_md1_wall_resource(&m->b))return 0;
+ const uint8_t *p=m->b.model->root.bytes;
+ if(!bound_zero_start_call(m,p[0x2f6]==2?2:3)||m->flags!=(p[0x17c3]?2u:0u))return 0;
+ if(p[0x2f6]==2)return bound_resource_rows(m,0x548,0x558);
+ const size_t row=(p[0x2f7]?0x59c:0x578)+(p[0x2f6]==5?12u:0u);
+ return bound_resource_rows(m,row,row);
 }
 
 int gh_actor_motion_bound_md1_recoil(const gh_actor_motion *m)
@@ -1316,7 +1342,14 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   return 1;
  const uint8_t *root=b->model->root.bytes;
  if(root&&b->model->root.size>=0x17c4&&rd(root+0x564)==0x203&&
-    half(root+0x2fe)==0x202&&half(root+0x2f4)==0x0301&&rd(root+0x17b4)==20){
+    half(root+0x2fe)==0x202&&rd(root+0x17b4)==20&&
+    (half(root+0x2f4)==0x0301||half(root+0x2f4)==0x0401)){
+    if(half(root+0x2f4)==0x0401){
+       if((root[0x2f6]!=2&&root[0x2f6]!=4)||start||blend!=3||
+          flags!=(root[0x17c3]?2u:0u)||!gh_actor_motion_md1_wall_resource(b))return 0;
+       const size_t row=(root[0x2f7]?0x59c:0x578)+(root[0x2f6]==4?12u:0u);
+       return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+    }
     const int landing=root[0x2f6]==2;
     if((root[0x2f6]&&!landing)||start||blend!=(landing?5u:2u)||
        flags!=(root[0x17c3]?2u:0u)||!registered_md1_recoil_resource(b))return 0;

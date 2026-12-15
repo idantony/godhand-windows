@@ -2115,20 +2115,23 @@ static int r100_om307_fall_root_effect(const gh_enemy202_move *s,const uint8_t *
 }
 
 static int registered_devil_recoil_motion(const gh_enemy202_move *);
+static int registered_md1_wall_motion(const gh_enemy202_move *,const uint8_t *);
 
 /* The two 560 landing records are identical except for frame (1 or 20).
  * Match the submitted queue element against the actual issued SEQ. */
 static const uint8_t *transform_root_record(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_actor_motion *m=s->runtime.motion;
-    if(s->enemy||s->dispatch_pc!=0x24c0f0||!s->wait_resource.owner||
-       half(p+0x3ae)!=1||!registered_devil_recoil_motion(s)||
+    if(s->dispatch_pc!=0x24c0f0||!s->wait_resource.owner||half(p+0x3ae)!=1||
+       (s->enemy?(s->pending_ai_pc!=0x2508d8||(p[0x2f6]!=3&&p[0x2f6]!=5)||
+        !registered_md1_wall_motion(s,p)):!registered_devil_recoil_motion(s))||
        m->sequence_offset>m->b.resource_bytes||m->b.resource_bytes-m->sequence_offset<0x20)return NULL;
     const uint8_t *seq=m->b.resource+m->sequence_offset;
     const size_t offset=half(seq+0x14),size=m->b.resource_bytes-m->sequence_offset;
     const unsigned n=half(seq+0x16);
     if(!n||n>2||offset<0x20||offset>size||size-offset<n*12||seq[0x1c]!=1)return NULL;
     const uint8_t *rec=seq+offset;
+    if(s->enemy&&(n!=1||rec[8]!=(p[0x2f6]==3&&!p[0x2f7]?1:2)))return NULL;
     for(unsigned i=0;i<n;i++){
         const uint8_t *r=rec+12*i;
         if(word(r)!=UINT32_MAX||r[7]!=0x58||(r[8]!=1&&r[8]!=2)||r[9]||r[10]!=1||
@@ -2721,7 +2724,9 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
         ((s->pending_ai_pc==0x254450&&((state==0x0801&&p[0x2f6]==3&&p[0x2f7]==2)||
            (state==0x0d01&&!p[0x2f6]&&!p[0x2f7])))||
          (s->pending_ai_pc==0x257948&&state==0x0d01&&p[0x2f6]==1&&!p[0x2f7]));
-    return r100_om307_landing_sequence(s,p)||registered_em27_landing_sequence(s,p)||catapult_landing||counter||twin||em0a_formation||
+    const int md1_wall=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x2508d8&&p[0x2f6]==5&&
+        registered_md1_wall_motion(s,p);
+    return md1_wall||r100_om307_landing_sequence(s,p)||registered_em27_landing_sequence(s,p)||catapult_landing||counter||twin||em0a_formation||
         bound_em0a_charge_followup(s,p)||em0a_fall||blast_fall||em0f_grab_pitch||arena_slide||bound_slide||
         (s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00||
                                    s->pending_ai_pc==0x25f1f0))||
