@@ -7,6 +7,8 @@
 extern "C" {
 #endif
 
+unsigned gh_enemy_ground_counter_mask_0020b60c(uint32_t dependency);
+
 /* Original 447130 dispatch uses the live dependency, including exchanges. */
 typedef enum {
     GH_COUNTER_TIMER_ORDINARY,

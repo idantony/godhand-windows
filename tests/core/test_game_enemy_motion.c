@@ -1238,10 +1238,15 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
 #include "registered_em00_choice_fixture.inc"
 static void check_counter_duration(const uint8_t *elf,size_t size)
 {
+ const uint8_t *ground=gh_elf_file_span(elf,size,0x430fb0,123*4);
  const uint8_t *table=gh_elf_file_span(elf,size,0x447130,123*4);
- C(table);
+ C(table&&ground);
+ C(gh_enemy_ground_counter_mask_0020b60c(0x203)==7&&
+   gh_enemy_ground_counter_mask_0020b60c(0x27f)==7&&gh_enemy_ground_counter_mask_0020b60c(UINT32_MAX)==7);
  const uint32_t branches[]={0x27428c,0x274310,0x27438c,0x274384};
  for(unsigned i=0;i<123;i++){
+  const unsigned mask=gh_enemy_ground_counter_mask_0020b60c(0x204+i);
+  C((mask==1||mask==7)&&read_word(ground+4*i)==(mask==1?0x20b644:0x20b630));
   const unsigned arm=gh_enemy_counter_profile_00274238(0x204+i);
   C(arm<4&&read_word(table+4*i)==branches[arm]);
  }

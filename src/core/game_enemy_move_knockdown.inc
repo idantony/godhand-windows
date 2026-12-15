@@ -228,7 +228,7 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
        !same_wait_resource(s,entry)||word(p+0x6f0)||word(p+0x708)||
        !gh_enemy_em27_knockdown_owner(&entry->initialize.model.model))return 0;
     /* 20A178 can replace the damage packet without restarting 253DE8.
-     * A fresh Give12 must prove a live stun on the issued 5F0.
+     * A fresh Give12 must prove a live stun or grounded get-up.
      * After release the pending or completed fall owns the call. */
     const unsigned power=word(p+0x17b4),before=word(p+0x17ac),hp=half(p+0x54a);
     const int critical=power==24&&(before==hp+24||before==hp+48);

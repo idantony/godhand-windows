@@ -1080,6 +1080,21 @@ static int r105_short_kick_sample(const gh_enemy_actor *enemy,const uint8_t *p,i
     owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(m,p,0x5f0,3,m->flags,0,0);
 }
 
+/* 257D88 can start a new stun after binding 368. The 358 row
+ * already had time left. Both publish 208 only while grounded. */
+static int r105_stunned_rise(const gh_enemy_actor *enemy,const uint8_t *p,int post)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const float timer=number(p+0x17cc);
+ if(word(p+0x2f4)!=(post?0x701u:0x10d01u)||word(p+0x16d0)!=0x04200082u||
+    word(p+0x16d4)!=0x08000000u||!isfinite(timer)||!(timer>0)||p[0x436]||
+    word(p+0x6ec)||p[0x622]||!enemy->entry.b.init||enemy->entry.b.init->heat[0x10]||
+    !gh_enemy_entry_model_is_r105_em27(m->b.model)||!owned_reaction_invocation(enemy)||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ return arena_motion_sample_flags(m,p,0x358,10,m->flags,2,0x208)||
+    arena_motion_sample_flags(m,p,0x368,10,m->flags,2,0x208);
+}
+
 /* 20BF04 selects 07 on a live stun even without the doubled damage
  * marker. Check the prior call before 253DE8 replaces it with 5E0/5E8. */
 int gh_enemy_r105_stunned_kick_post(const gh_enemy_actor *enemy)
@@ -1088,7 +1103,7 @@ int gh_enemy_r105_stunned_kick_post(const gh_enemy_actor *enemy)
  const uint8_t *p=enemy->entry.object.view.bytes;
  return word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&half(p+0x54a)&&
     word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
-    word(p+0x17ac)<=half(p+0x548)&&r105_short_kick_sample(enemy,p,1);
+    word(p+0x17ac)<=half(p+0x548)&&(r105_short_kick_sample(enemy,p,1)||r105_stunned_rise(enemy,p,1));
 }
 
 /* Both 23AFD8 variants issue the same 39C guard. Only 20B140 may
@@ -2963,7 +2978,7 @@ int gh_enemy_registered_om307_take(const gh_enemy_actor *enemy)
 static void restore_counter_hp(uint8_t *p);
 static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *,gh_enemy_actor *,uint32_t *);
 
-/* 430FC8 selects 20B630 for EM0A in the SEQ8 branch. The rank roll
+/* 430FC8 selects 20B630 for EM0A, 43103C selects 20B644 for EM27. The rank roll
  * precedes Heat, saved HP and 26F1D8 even if recovery is impossible. */
 static gh_actor_motion_status grounded_counter_0020b630(gh_game_init_state *init,uint8_t *p,
     unsigned rank,int *recovered,uint32_t *frontier)
@@ -2971,7 +2986,7 @@ static gh_actor_motion_status grounded_counter_0020b630(gh_game_init_state *init
     gh_game_mt mt=init->random;
     uint32_t draw;
     if(gh_game_mt_next_0030f348(&mt,&draw))return stop(frontier,0x31cfe0);
-    int counter=(draw&7u)==0;
+    int counter=(draw&gh_enemy_ground_counter_mask_0020b60c(word(p+0x564)))==0;
     if(rank>=3){
         if(gh_game_mt_next_0030f348(&mt,&draw))return stop(frontier,0x31cfe0);
         if(draw%3u==0)counter=1;
@@ -5114,6 +5129,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* Give12 and Give07 can interrupt the same issued MD0 attack,
      * stride, idle, grab, dodge or stun. Only the pre-reaction action is
      * eligible here. The 0101 recoil uses its own Take path below. */
+    const int rise_kick=triangle&&dependency==0x227&&rank==1&&r105_stunned_rise(enemy,p,0);
     const int interrupted_kick=triangle&&dependency==0x227&&rank==1&&
         word(p+0x560)==0x3c3&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
@@ -5122,7 +5138,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (call->phase<3?half(p+0x54a)>kick_power:
            half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+kick_power&&word(p+0x17b4)==kick_power)&&
         ((!p[0x2f4]&&enemy->motion.motion.blend_frames==10&&number(p+0x17cc)<=0&&
-           r105_interrupted_sample(enemy,1))||r105_short_kick_sample(enemy,p,0));
+           r105_interrupted_sample(enemy,1))||r105_short_kick_sample(enemy,p,0)||rise_kick);
     const int em27_kick=triangle&&dependency==0x227&&rank==1&&
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
@@ -5615,7 +5631,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         }
         const int pickup_ground=rank==1&&effect==0x12&&(flags&8u)&&registered_room363_ground_contact(enemy,p);
         const int slide_ground=md2_contact==R103_MD2_SLIDE_GROUND;
-        const int grounded_kick=(md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground)&&
+        const int grounded_kick=(md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
             saved_hp>0&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&half(p+0x54a)==(saved_hp>12?saved_hp-12:0);
         if(corpse_sequence||grounded_kick){

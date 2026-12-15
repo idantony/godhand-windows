@@ -1,3 +1,62 @@
+/* On either get-up, start from the actual sample and retain a private
+ * copy so the uninterrupted fixture can continue to the end. Unlike a
+ * falling hit, rank one draws at 20B644 before the 26F1D8 check. */
+static void check_stunned_rise_take(gh_enemy_actor *enemy,gh_title_player_view *player,
+ const uint8_t *elf,size_t elfBytes)
+{
+ gh_game_init_state *init=enemy->entry.b.init;
+ gh_actor_motion *m=&enemy->motion.motion,issued=*m;
+ uint8_t *p=enemy->entry.object.view.bytes,prior[0x1980],heat[sizeof(init->heat)];
+ memcpy(prior,p,sizeof(prior));memcpy(heat,init->heat,sizeof(heat));
+ const gh_game_mt before=init->random;
+ const unsigned hp=word(p+0x548)>>16;
+ /* Restore the stage-two Take inputs from the live R105 trace. The
+  * stage-eight loop skips the timer sweep and visibility update. */
+ put(p+0x54c,0);put(p+0x16d0,0x04200082);put(p+0x16d4,0x08000000);
+ uint8_t published[sizeof(prior)];memcpy(published,p,sizeof(published));
+ C(word(p+0x2f4)==0x10d01&&hp>12&&(word(p+0x3ac)&0xffff)==0x208&&
+    gh_enemy_em27_triangle_take(enemy,p));
+ uint32_t pc=0;
+ for(unsigned bad=0;bad<5;bad++){
+  if(!bad)m->original_call.release_previous=0;
+  if(bad==1)m->original_call.candidate_offset+=4;
+  if(bad==2)put(p+0x17cc,0);
+  if(bad==3)put(p+0x16d0,0x04200002);
+  if(bad==4)put(p+0x3ac,0x218);
+  gh_enemy202_hit_call rejected={0};
+  const int failed=gh_enemy202_hit_0020a178(&rejected,enemy,player,1,&pc);
+  if(!failed||rejected.phase)fprintf(stderr,"CARD_FALL negative %u result%d pc%X phase%u state%X HP%u\n",bad,
+     failed,pc,rejected.phase,word(p+0x2f4),word(p+0x548)>>16);
+  C(failed&&!rejected.phase&&
+    (word(p+0x548)>>16)==hp&&word(p+0x2f4)==0x10d01&&!memcmp(&before,&init->random,sizeof(before)));
+  *m=issued;memcpy(p,published,sizeof(published));
+ }
+ gh_game_mt expected=before;uint32_t draw;
+ C(!gh_game_mt_next_0030f348(&expected,&draw));
+ gh_enemy202_hit_call hit={0};
+ const int result=gh_enemy202_hit_0020a178(&hit,enemy,player,1,&pc);
+ if(result||word(p+0x2f4)!=0x701)fprintf(stderr,"CARD_FALL rise result%d pc%X phase%u state%X flags%X behavior%X hp%u\n",
+    result,pc,hit.phase,word(p+0x2f4),word(p+0x3ac),word(p+0x16d0),word(p+0x548)>>16);
+ C(!result&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x701&&(word(p+0x548)>>16)==hp-12&&
+   word(p+0x17ac)==hp&&word(p+0x17b4)==12&&gh_enemy_r105_stunned_kick_post(enemy)&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
+ C(!gh_enemy202_hit_0020a178(&hit,enemy,player,1,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+ put(p+0x5b4,0);
+ C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&!word(p+0x5b4));
+ hit.phase=9;
+ for(unsigned axis=0;axis<3;axis++)C(!gh_game_mt_next_0030f348(&expected,&draw));
+ C(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10&&
+   hit.impact.bank==0x58&&hit.impact.index==0x10&&!memcmp(&expected,&init->random,sizeof(expected)));
+ turn_release_probe release={.pause=1};
+ p[0x570]=65;p[0x571]=1;put(p+0x574,2);
+ m->b.effect=turn_release;m->b.context=&release;
+ gh_enemy202_move move={.stage=8,.dispatch_pc=0x24c0f0};
+ C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x306200&&
+   move.reaction_resource_offset==(p[0x17c3]?0x5e8u:0x5e0u)&&move.state1_phase==7&&
+   release.sentinel_calls==1&&!memcmp(&expected,&init->random,sizeof(expected)));
+ *m=issued;memcpy(p,prior,sizeof(prior));memcpy(init->heat,heat,sizeof(heat));init->random=before;
+}
+
 /* Reuse the published Give12 ledger, interrupt a real strike or stun clip,
  * then stop both sides of 253DE8 at C1 release and at the direct voice. */
 static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
@@ -179,8 +238,8 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
     if(frame>=48)C(word(p+0x2f4)==(stunned&&frame==last?0xf01u:0x10d01u)&&m->motion.offset==word(resource.bytes+rise)&&
       m->sequence_offset==word(resource.bytes+rise+4)&&m->original_call.blend_frames==10&&
       m->original_call.release_previous&&m->original_call.flags==side*2&&m->sequence_time==frame-48);
-    /* No camera is installed in this fixture. Feed the sampled record
-     * into the actual post-camera consumer, without another sample. */
+    /* Install the camera for the first wake-up to complete the original
+     * stun emitter. At the dust cue resume the post-camera consumer. */
     if(fresh&&frame==48){
      C(!step.recovery.phase&&p[0x621]==(wake&1u)&&!memcmp(&expected,&init->random,sizeof(expected)));
      C(step.substate67_stage==8);
@@ -207,6 +266,8 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
        step.death_effect_create.request.bank==0x58&&step.death_effect_create.request.index==2);
     }
     if(frame==49&&!fresh)C(!memcmp(&landed,&init->random,sizeof(landed)));
+    if(stunned==1&&(frame==50||frame==51||frame==(fresh?73u:91u)))
+       check_stunned_rise_take(enemy,player,elf,elfBytes);
    }
   }
   init->enemies[0x53c]=busy;
