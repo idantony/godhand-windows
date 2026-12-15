@@ -14719,7 +14719,8 @@ static gh_actor_motion_status advance_boss_pincer(gh_enemy202_move *s,uint8_t *p
             if(flank_advance)p[0x1864]=0;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),
-                0,ending||!impact?3:0,0,0);
+                /* 22D4E4 clears raw t1 for the phase-12 flank recovery. */
+                0,ending||!impact?3:0,0,flank&&s->substate67_phase==12);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

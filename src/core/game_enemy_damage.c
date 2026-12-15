@@ -3815,16 +3815,20 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  /* 432464 -> 20DB14 uses the airborne selector 17B8. On the ground
   * both 430FF0 entries select 20B630 and take one draw. The second
   * draw at 20B668 needs rank >= 3, outside these captured contacts. */
- return (rank==1||rank==2)&&stamp<2&&word(p+0x564)==0x214u+stamp&&
-    (getup||word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u))&&
-    (getup?behavior==0x04200082u:(behavior&~0x80u)==0x04201002u)&&word(p+0x16d4)==0x08001000u&&
+ const int owner=(rank==1||rank==2)&&stamp<2&&word(p+0x564)==0x214u+stamp&&
     p[0x17b8]==1&&p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
     mirror<=1&&(!getup||(!p[0x436]&&gh_twin_live_fall_damage(p)))&&
     !word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
     number(p+0x1740)<=0&&number(p+0x1734)<=0&&
     entry->initialize.model.occurrence==3u+stamp&&gh_enemy_em14_triangle_contact(enemy,player)&&
     gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
-    owned_reaction_invocation(enemy)&&m->blend_frames==(getup?10u:5u)&&m->flags==2*mirror&&
+    owned_reaction_invocation(enemy);
+ if(!owner)return 0;
+ if(word(p+0x2f4)==0x000d3c00u)return !grounded&&behavior==0x04300002u&&
+    word(p+0x16d4)==0x08001004u&&gh_actor_motion_twin_flank_sample(m,p);
+ return (getup||word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u))&&
+    (getup?behavior==0x04200082u:(behavior&~0x80u)==0x04201002u)&&word(p+0x16d4)==0x08001000u&&
+    m->blend_frames==(getup?10u:5u)&&m->flags==2*mirror&&
     gh_actor_motion_twin_contact_sample(m,p,row,landed);
 }
 
@@ -4130,7 +4134,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20B528 tests SEQ8 first. 430FF0/430FF4 select 20B630.
      * A declined roll reaches 4311E4 -> 20B798 and restarts 0701. */
     const int twin_ground=live_twin&&(half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x0701)&&(half(p+0x3ac)&8u);
-    if((twin_fall||twin_ground)&&(!registered_twin_retake(enemy,player,rank,twin_ground)||
+    const int twin_flank=live_twin&&half(p+0x2f4)==0x3c00&&p[0x2f6]==13;
+    if((twin_fall||twin_ground||twin_flank)&&(!registered_twin_retake(enemy,player,rank,twin_ground)||
         (call->phase<3?half(p+0x54a)<=12:
          (call->effect!=0x12||word(p+0x17ac)!=half(p+0x54a)+12u||word(p+0x17b4)!=12))))
         return guarded_damage_stop(frontier,0x20a7e0,"twin_retake",__func__,
@@ -4519,7 +4524,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (flags&0x24u)&&!(flags&0x108u)&&!(behavior&0x80e020u)&&
             !(status&0x80040u)&&(int16_t)half(p+0x54a)>0&&
             !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&registered_em00_square_owner(enemy,p,effect);
-        if (airborne_square||((r104_triangle||ordinary_fall||md2_fall||pickup_fall||twin_fall) && falling && !(flags & 0x100u))) {
+        if (airborne_square||twin_flank||((r104_triangle||ordinary_fall||md2_fall||pickup_fall||twin_fall) && falling && !(flags & 0x100u))) {
             int recovered;
 #ifdef GH_NATIVE_STARTUP_QA
             const unsigned before_rng=body->state->random.index;
@@ -4537,6 +4542,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              * 01/08 variant 1. Give12 retains the current 01/07 fall. */
             if(airborne_square&&!recovered){
                 p[0x2f4]=1;p[0x2f5]=8;p[0x2f6]=0;p[0x2f7]=1;
+            }else if(twin_flank&&!recovered){
+                /* 431504 -> 20BA0C keeps only 0701 with SEQ4.
+                 * 3C00 instead takes 20BA3C -> 20CA90. */
+                put(p+0x2f4,0x701);
             }
             call->reacted=!recovered;
             call->phase=5;

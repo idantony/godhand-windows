@@ -57,6 +57,30 @@ static inline const uint8_t *gh_twin_sample_intervals(const gh_actor_motion *m,
  return r+o+table[0];
 }
 
+/* 22D4D8 and 22D4E4 bind the flank's 1AD8 recovery. Its two
+ * authored Give records remain on the actor after a 20DA18 decision.
+ * Callers separately check the issued C1, EMS registration and Take. */
+static inline int gh_actor_motion_twin_flank_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ uint16_t count,flags;
+ const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&flags);
+ if(!records||count!=3||m->b.model->root.size<0x1898||m->b.resource_bytes<0x1ae0||
+    m->flags||m->blend_frames||p[0x436]||p[0x17c3]||p[0x1864])return 0;
+ uint32_t pair[2];memcpy(pair,m->b.resource+0x1ad8,8);
+ if(pair[0]!=m->motion.offset||pair[1]!=m->sequence_offset)return 0;
+ for(unsigned off=0x1870;off<=0x1884;off+=0x14){
+    uint32_t give[4];uint16_t cue;
+    memcpy(give,p+off,16);memcpy(&cue,p+off+16,2);
+    if(give[0]||give[1]!=40||give[2]!=0x3e||give[3]!=UINT32_MAX||cue)return 0;
+ }
+ /* 20B968 tests 20, not just 04. The movement interval at 5
+  * overlaps the active attack and air intervals through sample 10. */
+ uint16_t row[12];memcpy(row,records,sizeof(row));
+ return !row[0]&&row[1]==10&&row[2]==0x20&&row[4]==5&&row[5]==10&&row[6]==0x10&&
+    !row[8]&&row[9]==10&&row[10]==1&&m->sequence_time>=0&&m->sequence_time<=10&&
+    flags==(m->sequence_time>=5?0x31:0x21);
+}
+
 /* The 21A654 attack and its distance overrides share the 21F658 C1.
  * Rebuild the overlapping SEQ intervals at the last completed sample.
  * EM04 row 144 publishes 940 before the attack and 941 on frame 22.
