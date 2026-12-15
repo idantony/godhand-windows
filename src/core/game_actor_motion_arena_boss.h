@@ -34,9 +34,10 @@ static inline int gh_twin_lethal_fall_damage(const uint8_t *p)
  memcpy(&hp,p+0x54a,2);memcpy(&prior,p+0x17ac,4);memcpy(&power,p+0x17b4,4);
  /* 20A2F4 permits a follow-up once the three-tick wait expires.
   * That Take records HP zero and 20DA18 preserves the issued fall.
-  * A zero prior cannot start a fall. Both consumers check its C1. */
+  * 20B798 can also restart 0701 at zero. Move requires the preceding
+  * death C1 at entry, then both consumers require the new fall C1. */
  uint32_t state;memcpy(&state,p+0x2f4,4);
- return !hp&&power==12&&prior<=power&&(prior||state==0x00010701u);
+ return !hp&&power==12&&prior<=power&&(prior||state==0x00010701u||state==0x0701u);
 }
 
 /* Read only completed format-1 SEQ samples. Contact needs the end byte
@@ -55,6 +56,26 @@ static inline const uint8_t *gh_twin_sample_intervals(const gh_actor_motion *m,
  if(table[0]<0x20||table[0]>n-o||table[1]>(n-o-table[0])/8)return NULL;
  *count=table[1];memcpy(flags,p+0x3ac,2);
  return r+o+table[0];
+}
+
+/* 25EDF4 chooses one of two MOT/SEQ pairs with one MT draw. The
+ * issued pair, not the current MT position, identifies that choice.
+ * Both carry SEQ208 until Step ends and leaves 0102p1. */
+static inline int gh_actor_motion_twin_death_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ uint16_t count,flags;
+ const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&flags);
+ if(!records||count!=1||flags!=0x208||p[0x436]||m->b.resource_bytes<0x390||
+    m->b.model->root.size<=0x17c3||m->blend_frames!=5||p[0x17c3]>1||m->flags!=2u*p[0x17c3])return 0;
+ uint32_t pairs[4];memcpy(pairs,m->b.resource+0x380,sizeof(pairs));
+ unsigned frames;
+ if(m->motion.offset==pairs[0]&&m->sequence_offset==pairs[1])frames=51;
+ else if(m->motion.offset==pairs[2]&&m->sequence_offset==pairs[3])frames=61;
+ else return 0;
+ uint16_t span[4];float next;
+ memcpy(span,records,sizeof(span));memcpy(&next,p+0x430,4);
+ return m->motion.frames==frames&&!span[0]&&span[1]==frames&&span[2]==flags&&!span[3]&&
+    m->sequence_time>=0&&m->sequence_time<frames-1&&next==m->sequence_time+1.0f;
 }
 
 /* 22D4D8 and 22D4E4 bind the flank's 1AD8 recovery. Its two
