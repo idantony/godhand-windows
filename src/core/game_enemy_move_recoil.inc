@@ -1051,10 +1051,26 @@ static int arena_twin_air_owner(const gh_enemy202_move *s,const uint8_t *p)
     return lift&&word(lift)==0x2558e4&&land&&word(land)==0x255ce0&&mirror&&word(mirror)==0x274138;
 }
 
+/* Runtime 227 reaches the twins' default 2558E4/255CE0 pair. The former
+ * 5E0 fall and the player Take are authoritative only before the lift. */
+static int card_air_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!registered_unarmed16_owner(s,p)||invalid_registered_motion_witness(s)||
+       !same_wait_resource(s,s->runtime.entry)||s->enemy->timers.held||s->enemy->timers.room_weapon_handle||
+       !gh_actor_motion_registered_card_air(&s->runtime.motion->b))return 0;
+    const uint8_t *lift=elf_span(s->elf,s->elf_bytes,0x441418,4);
+    const uint8_t *land=elf_span(s->elf,s->elf_bytes,0x441608,4);
+    const uint8_t *mirror=elf_span(s->elf,s->elf_bytes,0x446fc8,4);
+    return lift&&word(lift)==0x2558e4&&land&&word(land)==0x255ce0&&mirror&&word(mirror)==0x274138;
+}
+
 /* A subsequent frame must still own the C1 selected by the preceding phase. */
 static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(half(p+0x2f4)!=0x0901||p[0x2f6]>3||p[0x2f7]||!positive_hp(p))return 0;
+    if(word(p+0x564)==0x227)
+        return card_air_owner(s,p)&&(p[0x2f6]?gh_actor_motion_bound_card_air(s->runtime.motion):
+            word(p+0x16d0)==0x04200002u&&gh_enemy_em27_fall_recovery_post(s->enemy,s->player));
     if(word(p+0x564)==0x214||word(p+0x564)==0x215){
         if(!arena_twin_air_owner(s,p))return 0;
         const gh_actor_motion *motion=s->runtime.motion;
@@ -1096,16 +1112,21 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     uint32_t pc=0;
     const int arena=enemy->entry.request.dependency_kind==0x20a||word(p+0x564)==0x20a;
     const int twin=r103_arena_boss(&enemy->entry);
+    const int card=word(p+0x564)==0x227||
+        (enemy->entry.request.dependency_kind==0x200&&enemy->entry.request.dependency_flags==1);
+    const int checked=arena||twin||card;
     const unsigned lift_row=arena?0xa84u:0x5d0u;
-    if(twin&&s->state1_phase>CHOOSE_AI&&(!same_wait_resource(s,&enemy->entry)||
-       !registered_arena_boss_owner(s,p)||invalid_registered_motion_witness(s)))
+    if((twin||card)&&s->state1_phase>CHOOSE_AI&&(!same_wait_resource(s,&enemy->entry)||
+       !(card?registered_unarmed16_owner(s,p):registered_arena_boss_owner(s,p))||
+       invalid_registered_motion_witness(s)))
         return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
     /* A parked direct cue owns the new C1 before the phase byte advances.
      * A parked dust effect owns A8C or 5D8 while that byte is still 2. */
-    if((arena||twin)&&s->state1_phase>START&&s->state1_phase<=CHOOSE_AI){
+    if(checked&&s->state1_phase>START&&s->state1_phase<=CHOOSE_AI){
         const int landing=s->state1_phase>=DUST;
         const unsigned phase=p[0x2f6];
-        if(!(twin?arena_twin_air_owner(s,p):arena_md2_air_owner(s,p))||half(p+0x2f4)!=0x0901||p[0x2f7]||
+        if(!(card?card_air_owner(s,p):twin?arena_twin_air_owner(s,p):arena_md2_air_owner(s,p))||
+           half(p+0x2f4)!=0x0901||p[0x2f7]||
            (s->state1_phase==OPEN?(phase!=0&&phase!=2):
             s->state1_phase<=JITTER?phase!=0:
             s->state1_phase<DUST?(phase!=1&&phase!=2):
@@ -1118,7 +1139,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
         float xyz[3];
         if(!registered_air_recovery(s,p)||!position(actor,xyz)||!enemy->entry.b.init)
             return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(twin)s->wait_resource=enemy->entry.resource.source;
+        if(twin||card)s->wait_resource=enemy->entry.resource.source;
         memcpy(s->reaction_ray_from,actor->alias_f0,sizeof(s->reaction_ray_from));
         memcpy(s->reaction_ray_to,actor->alias_f0,sizeof(s->reaction_ray_to));
         put(p+0x16d0,word(p+0x16d0)|0x1000u);
@@ -1149,7 +1170,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
                 call,motion,&motion->b,word(pair),word(pair+4),0,landing?0:3,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
-        if((arena||twin)&&(!recovery_call_has_row(s,row)||!call->release_previous||call->start_frame_bits||
+        if(checked&&(!recovery_call_has_row(s,row)||!call->release_previous||call->start_frame_bits||
            call->blend_frames!=(landing?0u:3u)||call->flags!=(p[0x17c3]?2u:0u)||
            call->next.model!=motion->b.model||call->next.work!=work||
            call->next.resource_bytes!=motion->b.resource_bytes||call->next.borrowed_resource_owner||
@@ -1228,7 +1249,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
         gh_effect_create_call *call=&s->death_effect_create;
         if(!call->active&&gh_effect_create_enemy_death_part0_00306900(call,actor,-1))
             return stop(s,0x306900,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(twin&&(call->request.actor!=actor||call->request.bank!=0x58||call->request.index!=2||
+        if((twin||card)&&(call->request.actor!=actor||call->request.bank!=0x58||call->request.index!=2||
            call->request.mode!=-1||call->request.selector!=-1||call->configuration_death_part_zero!=1))
             return stop(s,0x306900,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_effect_create_bindings bindings=s->impact_bindings;

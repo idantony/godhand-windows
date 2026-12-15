@@ -9,6 +9,7 @@
 #include "game_enemy_move.h"
 #include "game_effect_attack.h"
 #include "game_actor_motion_arena_boss.h"
+#include "game_actor_motion_card_air.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_enemy_md2_take.h"
 #include "game_enemy_manager.h"
@@ -3103,6 +3104,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
         !r101_em27_run_tail&&!linked_turn_return&&
+        !(s->pending_ai_pc==0x2557f8&&p[0x2f6]==3&&p[0x436]==1&&p[0x1864]<=1&&
+          gh_actor_motion_bound_card_air(return_motion)&&!return_motion->step_stage&&
+          !return_motion->sequence_stage&&!return_motion->sequence_pending)&&
         !r101_em27_return&&!registered_armed_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&!registered_triangle_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_getup_return&&!registered_chase_return&&!registered_reaction_return&&!registered_counter_return&&!registered_evade_return&&!registered_grab_attempt_return&&!registered_pickup_return&&
         !(s->pending_ai_pc==0x23c620&&mode==0x6c00&&p[0x2f6]==1&&
           registered_unarmed16_owner(s,p)&&p[0x1864]<=1)&&

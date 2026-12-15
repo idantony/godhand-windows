@@ -146,6 +146,7 @@ static gh_actor_motion_status turn_release(void *context,const gh_title_player_v
 #undef CHECK
 #include "registered_scenery_impact_fixture.inc"
 #include "registered_card_turn_fixture.inc"
+#include "registered_card_air_fixture.inc"
 #include "registered_card_triangle_fixture.inc"
 #include "registered_card_exhaustion_fixture.inc"
 

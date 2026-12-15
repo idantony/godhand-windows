@@ -79,6 +79,7 @@ static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title
      }
     }
     C(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+    if(restored&&t==2)check_card_air(disc,enemy,player,elf,elfBytes);
    }
    *m=live;memcpy(a,before,sizeof(before));init->random=mt[rank-1];
   }

@@ -1055,8 +1055,11 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
 static int registered_card_fall_interval(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
+ /* After 20DA18 changes the selector, 2090C4 clears the falling bit
+  * before 24C0F0. The original 0701 Take still requires that bit. */
+ const unsigned behavior=word(p+0x16d0);
  return word(p+0x560)==0x3e3&&p[0x17b8]==2&&!p[0x622]&&
-    word(p+0x16d0)==0x04201002u&&word(p+0x16d4)==0x08000000u&&
+    (behavior==0x04201002u||(behavior==0x04200002u&&word(p+0x2f4)==0x901))&&word(p+0x16d4)==0x08000000u&&
     gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)&&
     owned_reaction_invocation_flags(enemy,0)&&m->sequence_time>=0&&
     m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,0x5e0,5,3,4);
