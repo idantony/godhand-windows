@@ -1,6 +1,10 @@
 /* Run31 wake. The two opening pairs precede all SEQ events. */
 typedef struct {
  gh_enemy_entry *entry;
+ gh_se_voice_engine *voices;
+ linked_voice_environment env;
+ linked_voice_random random;
+ uint32_t handles[6];
  unsigned issued,parked;
 } twin_air_audio;
 
@@ -18,13 +22,23 @@ static gh_actor_motion_status twin_air_cue(void *opaque,const gh_motion_sound_re
  if(i<4&&!audio->parked){
   audio->parked=1;*voice=0;*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
- audio->parked=0;*voice=++audio->issued;*pc=0;return GH_ACTOR_MOTION_OK;
+ gh_se_voice_info info;
+ uint32_t *key=audio->handles+i;
+ const gh_voice_status status=gh_se_voice_request_attached_sequence(audio->voices,audio,key,
+   request->model,-1,request->bank,request->program,0,0,linked_voice_probe,&audio->env,
+   linked_voice_draw,&audio->random,key,i>=4?request:NULL);
+ if(status)fprintf(stderr,"twin audio %u status%u pc%X\n",i,status,gh_se_voice_frontier(audio->voices));
+ CHECK(!status&&*key&&!gh_se_voice_query(audio->voices,*key,&info)&&info.pending&&!info.native_voice);
+ static const unsigned slots[]={3,120,121,16,92,103};
+ static const unsigned rates[]={11025,18000,16000,11025,16000,14000};
+ static const unsigned frames[]={17082,34870,53438,39287,31844,13448};
+ CHECK(info.sample_slot==slots[i]&&info.rate==rates[i]&&info.frames==frames[i]);
+ audio->parked=0;*voice=*key;++audio->issued;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
 static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
  const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,gh_disc *disc)
 {
- (void)disc;
  gh_enemy_entry *e=&enemy->entry;gh_actor_motion *m=&enemy->motion.motion;
  gh_game_init_state *init=e->b.init;uint8_t *p=e->object.view.bytes;
  const gh_actor_motion original=*m;const gh_object_view r=e->resource;
@@ -79,6 +93,14 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
  }
  twin_recovery_audio release={.effects=effects,.releases=1};
  twin_air_audio audio={.entry=e};
+ gh_audio_registry *registry=NULL;gh_audio_output *output=NULL;int32_t native;
+ gh_se_mix mix;gh_audio_token token;size_t bytes;void *bank=load(disc,"se/em14.ses",&bytes);
+ CHECK(bank&&!gh_audio_registry_create(&registry)&&!gh_audio_startup_load(registry,disc)&&
+   !gh_audio_output_create(&output,&native)&&!gh_audio_output_set_gain(output,0)&&
+   !gh_audio_commit_se_with_external_index(registry,1,bank,bytes,disc,&token)&&
+   gh_audio_token_complete(registry,token));free(bank);
+ CHECK(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
+   !gh_se_voice_create(registry,output,&mix,&audio.voices)&&!gh_se_voice_bind_pitch_reference(audio.voices,disc));
  m->b.effect=twin_recovery_release;m->b.context=&release;
  m->b.sound=twin_air_cue;m->b.sound_context=&audio;
  unsigned floor=0,landed=0,mirror=0,tick=0;
@@ -128,6 +150,17 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(status)fprintf(stderr,"twin air tick%u status%u pc%X stage%u phase%u state%X\n",
     tick,status,move.frontier,move.stage,move.state1_phase,word(p+0x2f4));
   CHECK(!status&&move.original_returned&&move.spring_frame.finish.complete);
+  if(!tick){
+   ++e->resource.source.generation;
+   CHECK(gh_se_voice_update(audio.voices)==GH_VOICE_UNSUPPORTED&&
+      gh_se_voice_frontier(audio.voices)==0x2cbf78);
+   e->resource=r;
+  }
+  CHECK(!gh_se_voice_update(audio.voices));
+  if(!tick)for(unsigned i=0;i<4;i++){
+   gh_se_voice_info submitted;
+   CHECK(!gh_se_voice_query(audio.voices,audio.handles[i],&submitted)&&!submitted.pending&&submitted.native_voice);
+  }
   if(!tick)CHECK(audio.issued==4&&!audio.parked&&word(p+0x16ec)==150&&!word(p+0x16e8));
   if((word(p+0x2f4)&0xffffu)!=0x901)break;
   const int ground=p[0x2f6]==3;
@@ -142,7 +175,9 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
   }
  }
  CHECK(floor==1&&landed==1&&audio.issued==6&&!word(p+0x2f4)&&(word(p+0x548)>>16)==word(saved+0x17ac));
- printf("PASS R103 boss air 5D0/5D8 mirror%u, six cues and %u Move ticks\n",mirror,tick+1);
+ CHECK(!gh_se_voice_abort_attached_owner(audio.voices,&audio)&&!m->b.model->sound_borrowers);
+ gh_se_voice_destroy(audio.voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
+ printf("PASS R103 boss air 5D0/5D8 mirror%u, six muted PCM submissions, resource retry and %u Move ticks\n",mirror,tick+1);
  memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
  init->active_camera=active;init->camera=identity;init->random=initial;
  memcpy(e->b.save.bytes+0x1c,&score,4);*m=original;memcpy(p,saved,e->object.view.size);free(saved);
