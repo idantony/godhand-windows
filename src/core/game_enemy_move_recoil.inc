@@ -1003,10 +1003,42 @@ static int arena_md2_air_owner(const gh_enemy202_move *s,const uint8_t *p)
         !word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x70c)&&!word(p+0x730)&&!word(p+0x738);
 }
 
+/* Both twins take the ordinary 5D0/5D8 pair. 2740D8 permits its mirror
+ * draw only with the four attachment slots empty on these two leaves. */
+static int arena_twin_air_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const unsigned stamp=half(p+0x640);
+    if(stamp>1||!registered_arena_boss_owner(s,p)||invalid_registered_motion_witness(s)||
+       !same_wait_resource(s,s->runtime.entry)||s->runtime.entry->initialize.model.occurrence!=3+stamp||
+       s->runtime.motion->b.model->motion_owner!=s->runtime.motion||
+       s->runtime.motion->b.borrowed_resource_snapshot_known||
+       s->runtime.motion->b.resource_bytes!=s->runtime.entry->resource.file_extent||
+       s->runtime.motion->b.resource_bytes<0x5e8||p[0x17c3]>1||
+       !positive_hp(p)||p[0x17b8]!=1||word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)||
+       word(p+0x6e4)||word(p+0x6e8)||word(p+0x6ec)||word(p+0x6f0)||word(p+0x700)||
+       word(p+0x704)||word(p+0x70c)||word(p+0x730)||word(p+0x738)||
+       gh_enemy_timers_weapon_kind(&s->enemy->timers))return 0;
+    const uint8_t *lift=elf_span(s->elf,s->elf_bytes,0x4413cc+4u*stamp,4);
+    const uint8_t *land=elf_span(s->elf,s->elf_bytes,0x4415bc+4u*stamp,4);
+    const uint8_t *mirror=elf_span(s->elf,s->elf_bytes,0x446f7c+4u*stamp,4);
+    return lift&&word(lift)==0x2558e4&&land&&word(land)==0x255ce0&&mirror&&word(mirror)==0x274138;
+}
+
 /* A subsequent frame must still own the C1 selected by the preceding phase. */
 static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(half(p+0x2f4)!=0x0901||p[0x2f6]>3||p[0x2f7]||!positive_hp(p))return 0;
+    if(word(p+0x564)==0x214||word(p+0x564)==0x215){
+        if(!arena_twin_air_owner(s,p))return 0;
+        const gh_actor_motion *motion=s->runtime.motion;
+        if(p[0x2f6])return gh_actor_motion_bound_em00_air_recovery(motion);
+        return !p[0x17c3]&&half(p+0x3ac)==4&&word(p+0x17c4)==UINT32_MAX&&
+            !half(p+0x17c8)&&!p[0x1867]&&gh_enemy_em14_triangle_contact(s->enemy,s->player)&&
+            !motion->step_stage&&!motion->sequence_stage&&!motion->sequence_pending&&
+            isfinite(motion->sequence_time)&&motion->sequence_time>=0&&motion->sequence_time<13&&
+            word(p+0x41c)==bits(motion->sequence_time)&&
+            bound_recovery_row(s,0x5e0)&&completed_registered_motion_call(s,0,5,0);
+    }
     if(word(p+0x564)==0x20a){
         if(!arena_md2_air_owner(s,p))return 0;
         if(p[0x2f6])return gh_actor_motion_bound_em00_air_recovery(s->runtime.motion);
@@ -1033,17 +1065,19 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     const gh_boot_work *work=enemy->entry.b.work;
     uint32_t pc=0;
     const int arena=enemy->entry.request.dependency_kind==0x20a||word(p+0x564)==0x20a;
+    const int twin=r103_arena_boss(&enemy->entry);
+    const unsigned lift_row=arena?0xa84u:0x5d0u;
     /* A parked direct cue owns the new C1 before the phase byte advances.
      * A parked dust effect similarly owns A8C while that byte is still 2. */
-    if(arena&&s->state1_phase>START&&s->state1_phase<=CHOOSE_AI){
+    if((arena||twin)&&s->state1_phase>START&&s->state1_phase<=CHOOSE_AI){
         const int landing=s->state1_phase>=DUST;
         const unsigned phase=p[0x2f6];
-        if(!arena_md2_air_owner(s,p)||half(p+0x2f4)!=0x0901||p[0x2f7]||
+        if(!(twin?arena_twin_air_owner(s,p):arena_md2_air_owner(s,p))||half(p+0x2f4)!=0x0901||p[0x2f7]||
            (s->state1_phase==OPEN?(phase!=0&&phase!=2):
             s->state1_phase<=JITTER?phase!=0:
             s->state1_phase<DUST?(phase!=1&&phase!=2):
             phase!=(s->state1_phase==DUST?2u:3u))||
-           (s->state1_phase>OPEN&&(!bound_recovery_row(s,landing?0xa8c:0xa84)||
+           (s->state1_phase>OPEN&&(!bound_recovery_row(s,lift_row+(landing?8u:0u))||
             !completed_registered_motion_call(s,0,landing?0:3,p[0x17c3]?2:0))))
             return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
     }
@@ -1051,6 +1085,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
         float xyz[3];
         if(!registered_air_recovery(s,p)||!position(actor,xyz)||!enemy->entry.b.init)
             return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(twin)s->wait_resource=enemy->entry.resource.source;
         memcpy(s->reaction_ray_from,actor->alias_f0,sizeof(s->reaction_ray_from));
         memcpy(s->reaction_ray_to,actor->alias_f0,sizeof(s->reaction_ray_to));
         put(p+0x16d0,word(p+0x16d0)|0x1000u);
@@ -1072,7 +1107,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     }
     if(s->state1_phase==OPEN){
         const int landing=p[0x2f6]==2;
-        const unsigned row=(arena?0xa84u:0x5d0u)+(landing?8u:0u);
+        const unsigned row=lift_row+(landing?8u:0u);
         gh_actor_motion_call *call=&s->substate67_motion;
         s->reaction_resource_offset=row;
         if(!call->active){
@@ -1081,7 +1116,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
                 call,motion,&motion->b,word(pair),word(pair+4),0,landing?0:3,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
-        if(arena&&(!recovery_call_has_row(s,row)||!call->release_previous||call->start_frame_bits||
+        if((arena||twin)&&(!recovery_call_has_row(s,row)||!call->release_previous||call->start_frame_bits||
            call->blend_frames!=(landing?0u:3u)||call->flags!=(p[0x17c3]?2u:0u)||
            call->next.model!=motion->b.model||call->next.work!=work||
            call->next.resource_bytes!=motion->b.resource_bytes||call->next.borrowed_resource_owner||

@@ -1,0 +1,100 @@
+/* Run31 wake. The two opening pairs precede all SEQ events. */
+typedef struct {
+ gh_enemy_entry *entry;
+ unsigned issued,parked;
+} twin_air_audio;
+
+static gh_actor_motion_status twin_air_cue(void *opaque,const gh_motion_sound_request *request,
+ uint32_t *voice,uint32_t *pc)
+{
+ twin_air_audio *audio=opaque;
+ const unsigned i=audio->issued;
+ static const int programs[]={4,0xf6,0xf7,0x14,0x8d,0xae};
+ CHECK(i<6&&request->model==&audio->entry->initialize.model.model&&
+  request->actor==(i<4?&audio->entry->object.view:&request->model->root)&&
+  request->sequence_owner==(i<4?NULL:request->model->motion_owner)&&
+  request->bank==(i==0||i==3)&&request->program==programs[i]);
+ if(i>=4)CHECK(!request->sequence_record_index&&request->sequence_record[0]==(i==4?3:1));
+ if(i<4&&!audio->parked){
+  audio->parked=1;*voice=0;*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;
+ }
+ audio->parked=0;*voice=++audio->issued;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
+static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
+ const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,gh_disc *disc)
+{
+ (void)disc;
+ gh_enemy_entry *e=&enemy->entry;gh_actor_motion *m=&enemy->motion.motion;
+ gh_game_init_state *init=e->b.init;uint8_t *p=e->object.view.bytes;
+ const gh_actor_motion original=*m;const gh_object_view r=e->resource;
+ uint8_t *saved=malloc(e->object.view.size);CHECK(saved);memcpy(saved,p,e->object.view.size);
+ const gh_game_mt initial=init->random;gh_game_mt expected=initial;uint32_t draw;
+ const uint32_t score=word(e->b.save.bytes+0x1c);memset(e->b.save.bytes+0x1c,0,2);
+ memcpy(player->alias_f0,(float[]){0,0,2},12);
+ memcpy(p+0x5a8,&(float){1},4);
+ const gh_game_camera identity=init->camera;gh_game_camera *active=init->active_camera;
+ gh_game_pl_camera camera={0};
+ CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ init->active_camera=camera.identity;
+ memcpy(camera.fields+0x210,(float[]){0,4,-3,1},16);memcpy(camera.fields+0x200,(float[]){0,0,0,1},16);
+ gh_object_opacity_environment opacity={init,&camera,player,1};
+ gh_cloth_templates tables={0};gh_cloth_runtime_globals globals={0};gh_player_shared_vector pivot={0};
+ uint8_t springs[0x1b80];
+ CHECK(enemy->tail.springs_ready&&enemy->tail.spring_records.pointer&&
+  !gh_cloth_templates_from_elf(&tables,elf,elf_size)&&!gh_cloth_templates_initialize_00100fb8(&tables,1,0xffff)&&
+  !gh_cloth_runtime_from_elf(&globals,elf,elf_size)&&!gh_cloth_runtime_initialize_00107de0(&globals,1,0xffff)&&
+  !gh_player_shared_vector_from_elf(&pivot,elf,elf_size));
+ memcpy(springs,enemy->tail.spring_records.pointer,sizeof(springs));
+ const gh_cloth_step_bindings cloth={.templates=&tables,.globals=&globals,.random=&init->random,
+  .actors=enemy->b.actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
+ twin_recovery_audio release={.effects=effects,.releases=1};
+ twin_air_audio audio={.entry=e};
+ m->b.effect=twin_recovery_release;m->b.context=&release;
+ m->b.sound=twin_air_cue;m->b.sound_context=&audio;
+ unsigned floor=0,landed=0,mirror=0,tick=0;
+ for(;tick<60;tick++){
+  gh_enemy202_move move={.stage=8,.player_aux_698_known=1};
+  CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_impact(&move,effects)&&
+   !gh_enemy204_move_bind_springs(&move,&cloth,&pivot));
+  if(!tick){
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));mirror=draw&1u;
+   for(unsigned i=0;i<4;i++){
+    const gh_actor_motion_status paused=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
+    if(move.frontier!=0x2cba48)fprintf(stderr,"twin air cue%u pc%X stage%u phase%u\n",
+      i,move.frontier,move.stage,move.state1_phase);
+    CHECK(paused==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2cba48&&move.pending_ai_pc==0x2557f8&&
+     move.reaction_resource_offset==0x5d0&&audio.issued==i&&audio.parked&&p[0x17c3]==mirror&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+    if(!i){
+     ++e->resource.source.generation;
+     CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+      move.frontier==0x2557f8&&!audio.issued&&!memcmp(&expected,&init->random,sizeof(expected)));
+     e->resource=r;
+    }
+   }
+  }
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
+  if(status)fprintf(stderr,"twin air tick%u status%u pc%X stage%u phase%u state%X\n",
+    tick,status,move.frontier,move.stage,move.state1_phase,word(p+0x2f4));
+  CHECK(!status&&move.original_returned&&move.spring_frame.finish.complete);
+  if(!tick)CHECK(audio.issued==4&&!audio.parked&&word(p+0x16ec)==150&&!word(p+0x16e8));
+  if((word(p+0x2f4)&0xffffu)!=0x901)break;
+  const int ground=p[0x2f6]==3;
+  const unsigned row=ground?0x5d8:0x5d0;
+  CHECK(gh_actor_motion_bound_em00_air_recovery(m)&&m->flags==2*mirror&&
+   m->motion.offset==word(r.bytes+row)&&m->sequence_offset==word(r.bytes+row+4)&&
+   m->original_call.release_previous&&m->blend_frames==(ground?0u:3u));
+  if(p[0x2f6]==2)floor++;
+  if(move.reaction_resource_offset==0x5d8){
+   CHECK(floor==1&&ground&&move.death_effect_create.complete&&move.death_effect_create.request.index==2);
+   landed++;
+  }
+ }
+ CHECK(floor==1&&landed==1&&audio.issued==6&&!word(p+0x2f4)&&(word(p+0x548)>>16)==word(saved+0x17ac));
+ printf("PASS R103 boss air 5D0/5D8 mirror%u, six cues and %u Move ticks\n",mirror,tick+1);
+ memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
+ init->active_camera=active;init->camera=identity;init->random=initial;
+ memcpy(e->b.save.bytes+0x1c,&score,4);*m=original;memcpy(p,saved,e->object.view.size);free(saved);
+ return 0;
+}

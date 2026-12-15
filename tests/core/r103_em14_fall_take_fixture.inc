@@ -1,6 +1,7 @@
 /* Rebuild the three run31 MT positions from the startup seed. The
  * observed index and block word are checked before the counter draw. */
-static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *init)
+static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *init,
+    const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,gh_disc *disc)
 {
     gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle,pc=0;
     CHECK(!gh_enemy_manager_get_00290868(init,0,&actor)&&actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
@@ -105,7 +106,7 @@ static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *ini
                 CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&call.phase==10&&
                     call.impact.bank==0x58&&call.impact.index==0x10&&!call.impact.heat_after_critical&&
                     !gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
-            }
+            }else CHECK(!check_twin_air(enemy,&player,elf,elf_size,effects,disc));
             printf("PASS EM14 5E0 SEQ4 HP%u to%u state%X draw%u, damage retry and MT verified\n",
                 hp,word(p+0x548)>>16,word(p+0x2f4),cases[i].next);
         }
