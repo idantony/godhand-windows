@@ -77,11 +77,20 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       entry->request.dependency_kind==0x20a&&entry->initialize.model.occurrence==2&&
       gh_enemy204_is_r103_entry(&entry->request,m->work->room)&&
       gh_enemy_entry_model_has_registered_resource(owner);
-   if(arena_pair){
+   /* 11C608 uses the same four EM04 rows for the first twin and MD1.
+    * The twin stays live and must still own boss slot zero. Unlike MD1,
+    * there is no authority to use a retained clip after retirement. */
+   const int dead_long=state==0x00050b01&&(int16_t)h(m->root.bytes+0x54a)<1;
+   const int long_phase=state==0x00010b01||state==0x00030b01||state==0x00070b01||dead_long;
+   const int twin_grab=long_phase&&entry->request.dependency_kind==0x214&&
+      gh_enemy204_is_r103_entry(&entry->request,m->work->room)&&
+      entry->b.init->enemy_r103_boss[0]==&entry->object&&owner->root.bytes[0x1650]==15&&
+      !s->b.borrowed_resource_snapshot_known&&gh_enemy_entry_model_has_registered_resource(owner);
+   if(arena_pair||twin_grab){
     const gh_actor_motion_invocation *call=&s->original_call;
     if(!call->complete||!call->release_previous||call->model!=m||call->work!=m->work||
        call->resource!=data||call->resource_bytes!=n||call->motion_offset!=s->motion.offset||
-       call->candidate_offset!=o||call->start_frame_bits||call->flags||call->blend_frames!=3)return 0;
+       call->candidate_offset!=o||call->start_frame_bits||call->flags||call->blend_frames!=s->blend_frames)return 0;
     borrowed=state==0x00030801u;
    }
    const int paired_release=state==0x00050801u&&(arena_pair||
@@ -94,11 +103,9 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       entry->initialize.model.occurrence==4&&
       !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",4,&lender_md)&&
       lender_md.bytes==owner->script.bytes&&lender_md.size==owner->script.size;
-   const int dead_long=state==0x00050b01&&(int16_t)h(m->root.bytes+0x54a)<1;
-   const int long_grab=gh_enemy_entry_model_is_long_grab_lender(owner)&&
+   const int long_grab=twin_grab||(long_phase&&gh_enemy_entry_model_is_long_grab_lender(owner)&&
       (entry->request.dependency_kind==0x203||canonical_md4)&&!entry->request.dependency_flags&&
-      !w(owner->root.bytes+0x6ec)&&
-      (state==0x00010b01||state==0x00030b01||state==0x00070b01||dead_long);
+      !w(owner->root.bytes+0x6ec));
    /* Existing11D4B0 binds the registered EM15 lender's two original throw
     * rows before PL00 advances phase0 to1. The variant selects the row. */
    const int boss_throw=m->work->room==0x103&&
@@ -119,7 +126,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       s->start_frame_bits||s->flags||s->blend_frames!=((long_grab&&(state==0x00070b01||dead_long))||paired_release||borrowed?3:0))return 0;
    /* Allocation padding is not authored SEQ data. */
    n=resource->file_extent;
-   literal_core_origin=escape||paired_release||boss_throw||devil_hold;
+   literal_core_origin=escape||paired_release||boss_throw||devil_hold||twin_grab;
   }else if(s->b.borrowed_resource_handle||s->b.borrowed_resource_entry||s->b.borrowed_resource_pools||gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||
      m->script.bytes!=md.bytes||m->script.size!=md.size)return 0;
   if(!span(n,s->motion.offset,4)||memcmp(data+s->motion.offset,"mtb3",4))return 0;
