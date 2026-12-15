@@ -165,11 +165,12 @@ static gh_voice_status linked_voice_probe(void *context,const float position[4],
     return GH_VOICE_OK;
 }
 typedef struct {unsigned calls,selection;} linked_voice_random;
-typedef struct {const gh_motion_sound_request *request;uint32_t accepted_handle,accepted_local;} linked_sequence_capture;
+typedef struct {const gh_motion_sound_request *request;uint32_t accepted_handle,accepted_local,accepted_voice;int16_t accepted_program;} linked_sequence_capture;
 static gh_actor_motion_status pause_linked_sequence(void *context,const gh_motion_sound_request *request,
     uint32_t *handle,uint32_t *pc)
 {
     linked_sequence_capture *observed=context;
+    if(observed->accepted_voice&&request->program==observed->accepted_program){*handle=observed->accepted_voice;*pc=0;return GH_ACTOR_MOTION_OK;}
     if(request->program==0x70&&observed->accepted_handle){*handle=observed->accepted_handle;*pc=0;return GH_ACTOR_MOTION_OK;}
     if(request->program==6&&observed->accepted_local){*handle=observed->accepted_local;*pc=0;return GH_ACTOR_MOTION_OK;}
     observed->request=request;*handle=0;*pc=0x2cba48;
@@ -180,6 +181,8 @@ static gh_voice_status linked_voice_draw(void *context,uint32_t *draw,uint32_t *
     linked_voice_random *random=context;++random->calls;*draw=random->selection;*pc=0;
     return GH_VOICE_OK;
 }
+
+#include "r103_registered_voice_fixture.inc"
 
 /* Submit original PCM to a muted native output. The real replay separately
  * checks the caller's original MT stream; this selects all authored variants. */
@@ -304,6 +307,7 @@ static int registered_linked_voice(gh_enemy_ems *owner,gh_game_init_state *init,
     gh_se_voice_destroy(voices);
     gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
     *motion=saved_motion;memcpy(p,saved,sizeof(saved));
+    if(stamp==1)CHECK(!registered_em15_combo_voice(enemy,disc));
     printf("PASS real EM%X linked response EM14.SES variants0/1/2 muted PCM; failed owner retry consumes one draw\n",word(p+0x564));
     puts("PASS actual linked-turn SEQ CORE70 muted PCM, forged record rejected, queued origin survives next decision");
     puts("PASS actual linked-turn SEQ58:02 queue, wrong queue/source/owner rejected before MT; valid proof reaches effect storage boundary");

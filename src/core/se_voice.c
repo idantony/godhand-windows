@@ -61,6 +61,7 @@ struct voice {
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_em0a_strike,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint8_t sequence_player_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
+ uint8_t sequence_em15_combo;
  uint8_t sequence_arena_wall;
  uint8_t sequence_transform_wall;
  uint8_t sequence_default_grab; /* 1=certified original call, 2=rejected native claim */
@@ -2066,9 +2067,15 @@ static uint32_t enemy_scene_motion_sample(const struct voice *v,int16_t bank,int
     w(p+28)==0x00080000u&&w(p+32)==0x00010085u&&w(p+36)==0x400u&&
     w(p+40)==0xffffu&&!w(p+44)?0x1b2c0u:0;
  }
+ /* Row 138 requests EM14.SES 5 directly. It uses the same descriptor
+  * as variant 1 of program 4 without drawing that variation. */
+ const int em15_combo=v->sequence_em15_combo&&boss&&v->part_index==-1&&
+    v->sequence_resource==v->model->enemy_entry->resource.bytes;
  /* EM04 row 7D8 plays the boss's program 4 and CORE 85 in the hold. */
- if((v->registered_r103_boss_air||r103_em15_throw_in_motion(boss)||boss_attack||r103_em14_hold_voice(v,boss,3)||boss_hold_death)&&bank>=1&&bank!=2&&bank!=3&&
-    v->requested_program==4&&(program==4||program==5)){
+ if(bank>=1&&bank!=2&&bank!=3&&
+    (((v->registered_r103_boss_air||r103_em15_throw_in_motion(boss)||boss_attack||
+       r103_em14_hold_voice(v,boss,3)||boss_hold_death)&&v->requested_program==4&&(program==4||program==5))||
+     (em15_combo&&v->requested_program==5&&program==5))){
   const unsigned alternate=program==5;
   return w(p)==(((uint32_t)program<<16)|(uint16_t)bank)&&w(p+4)==0x022a0003u+alternate&&
     w(p+8)==0x250u&&w(p+12)==0x00200000u&&w(p+16)==0x00800080u&&w(p+20)==0x005a0040u&&
@@ -2078,7 +2085,7 @@ static uint32_t enemy_scene_motion_sample(const struct voice *v,int16_t bank,int
  /* The 214/215 bank group resolves these authored program-6 cues to EM14.SES. */
  const int linked_attack=v->sequence_linked_turn&&v->model&&
     gh_enemy_entry_model_is_registered(v->model)&&v->sequence_resource==v->model->enemy_entry->resource.bytes;
- if(((((boss_landing||boss_grab_attempt||boss_attack)&&boss[0x2f6]==1)||boss_hold_death)||linked_attack)&&
+ if(((((boss_landing||boss_grab_attempt||boss_attack)&&boss[0x2f6]==1)||boss_hold_death)||linked_attack||em15_combo)&&
     bank>=1&&bank!=2&&bank!=3&&v->requested_program==6&&program==6){
   return w(p)==(0x00060000u|(uint16_t)bank)&&w(p+4)==0x002a0005u&&w(p+8)==0x250u&&
     w(p+12)==0x00200000u&&w(p+16)==0x00800080u&&w(p+20)==0x005a0040u&&w(p+24)==0x00c8ff38u&&
@@ -5886,6 +5893,19 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     v->counter_resource_bytes=origin->resource_bytes;
     v->default_grab_source=model->enemy_entry->resource.source;
     if(default_grab_sequence_origin(v,origin))v->sequence_default_grab=1;
+   }
+   if(resolved_origin&&bank==1&&(program==5||program==6)&&origin->source_bank==1&&
+      origin->source_program==program&&!origin->source_flags&&!origin->variations&&
+      gh_enemy_entry_model_is_registered(model)&&r103_boss_voice_actor(v)&&
+      w(model->root.bytes+0x564)==0x215&&w(model->root.bytes+0x2f4)==0x11600){
+    const gh_actor_motion *motion=model->motion_owner;
+    const uint8_t *r=origin->resource;
+    if(motion&&motion->b.model==model&&r==model->enemy_entry->resource.bytes&&motion->b.resource==r&&
+       origin->resource_bytes==model->enemy_entry->resource.file_extent&&origin->resource_bytes>=0x144&&
+       motion->motion.offset==w(r+0x138)&&motion->sequence_offset==origin->sequence_offset&&
+       (origin->sequence_offset==w(r+0x13c)||origin->sequence_offset==w(r+0x140))){
+     v->sequence_em15_combo=1;v->sequence_resource=r;
+    }
    }
    /* The matched 230F20 caller bound this ordinary resource row before
     * the actual SEQ queued CORE70. Preserve that origin through pitch setup. */
