@@ -162,23 +162,105 @@ def _verify_tail_lines(proof, lines):
             raise ValueError('tail captures differ from actual resumed Present records')
 
 
+def _full_replay_ticks(proof, reader):
+    """Bind sparse readbacks to their own applied input and successful Present."""
+    if (any(key in proof for key in ("draw_skip", "tail_capture_presentations")) or
+            any(proof.get(key) is None for key in ("capture_scenes", "capture_ticks", "capture_tick_mapping"))):
+        raise ValueError("Full replay requires a tick capture plan and no draw skips")
+
+    def require(ok, event):
+        if not ok:
+            raise ValueError(f"Inconsistent full replay {event} at input tick {tick}")
+
+    def matches(row, **expected):
+        return isinstance(row, dict) and all(type(row.get(k)) is int and row[k] == v
+                                             for k, v in expected.items())
+
+    # DeviceReplayReader already checks sparse world/dimensions/Present order
+    # and the trace hash. Here no capture may cross an input or be relabelled
+    # as a different occurrence of the same published scene.
+    tick = scene = presents = 0
+    stage = "ready"
+    mapping, world = [], []
+    for line in reader.lines:
+        tag, _, payload = line.partition(" ")
+        if tag.startswith("QA_DRAW_"):
+            raise ValueError("Draw-skip evidence in full replay")
+        if tag == "QA_R200_APPLIED":
+            raw = payload.split()
+            require(stage in ("ready", "state", "presented") and len(raw) == 9 and
+                    all(re.fullmatch(r"-?[0-9]+", x) for x in raw) and int(raw[0]) == tick, tag)
+            tick += 1
+            stage = "applied"
+        elif tag == "NATIVE_INPUT":
+            native = json.loads(payload)
+            serial = native.get("scene_serial") if isinstance(native, dict) else None
+            require(stage == "applied" and matches(native, tick=tick, scene_presents=presents) and
+                    type(serial) is int and scene <= serial < 2**64, tag)
+            first = serial > scene
+            scene, stage = serial, "input"
+        elif tag == "QA_NATIVE_STATE":
+            state = json.loads(payload)
+            require(stage == "input" and matches(state, tick=tick, scene=scene), tag)
+            pad = native.get("input")
+            require(isinstance(pad, dict) and isinstance(pad.get("axes"), list), "native input")
+            require(state["input"] == [pad[k] for k in ("held", "pressed", "released", "analog_valid")]
+                    + pad["axes"], "mapped input")
+            stage = "state"
+        elif tag == "QA_WORLD_CAPTURE":
+            capture = json.loads(payload)
+            require(stage == "state" and first and matches(state, phase=0) and
+                    matches(native, host_phase=0) and matches(capture, scene_serial=scene), tag)
+            world.append(capture)
+            stage = "world"
+        elif line.startswith("QA scene capture:"):
+            require(stage == "world", "capture dimensions")
+            stage = "readback"
+        elif tag == "QA_SCENE_PRESENT_WORLD":
+            row = json.loads(payload)
+            require(stage in ("state", "readback") and matches(row, tick=tick, scene_serial=scene,
+                    scene_presents=presents + 1), tag)
+            presents += 1
+            if stage == "readback":
+                require(matches(row, world_bytes=WIDTH * HEIGHT * 4), "presented world size")
+                stage = "captured"
+            else:
+                stage = "presented"
+        elif tag == "QA_CAPTURE_PRESENTED":
+            require(stage == "captured" and int(payload) == scene, tag)
+            mapping.append(dict(tick=tick, scene=scene))
+            stage = "presented"
+    require(stage in ("state", "presented") and proof.get("terminal") == state and
+            matches(proof, raw_samples=tick, scene_offset=0, scene_frames_presented=presents) and
+            proof.get("world_captures") == world and
+            proof.get("capture_sizes") == [[serial, WIDTH, HEIGHT] for serial in reader.presented],
+            "receipt summary")
+    compared = proof.get("compared_gameplay_states")
+    require(type(compared) is int and 0 < compared <= tick and mapping and
+            tick - compared < mapping[0]["tick"], "verified tick range")
+    return mapping
+
+
 def export_ticks(proof_path, output, layer, ticks):
-    """Read a verified tail replay once, then export only exact Present ticks."""
+    """Read a verified device replay once, then export only exact Present ticks."""
     if (not isinstance(ticks, list) or not 1 <= len(ticks) <= 120 or
             any(type(t) is not int or not 0 < t < 2**64 for t in ticks) or
             any(b <= a for a, b in zip(ticks, ticks[1:]))):
         raise ValueError("Expected 1..120 increasing positive capture ticks")
     proof = json.loads(proof_path.read_text(encoding="utf-8-sig"))
-    if proof.get("status") != "verified-device-tail-replay":
-        raise ValueError("Tick selection requires a verified device tail replay")
-    # Reader rederives the captured Presents from the authenticated device log.
+    status = proof.get("status")
+    if status not in ("verified-device-replay", "verified-device-tail-replay"):
+        raise ValueError("Tick selection requires a verified device replay")
     reader = DeviceReplayReader(proof, proof_path.resolve().parent)
-    mapping = []
-    for row in proof["tail_capture_presentations"]:
-        tick, scene = row["tick"], row["scene"]
-        if type(tick) is not int or type(scene) is not int:
-            raise ValueError("Invalid tick or scene in captured presentations")
-        mapping.append(dict(tick=tick, scene=scene))
+    if status == "verified-device-replay":
+        mapping = _full_replay_ticks(proof, reader)
+    else:
+        mapping = []
+        for row in proof["tail_capture_presentations"]:
+            tick, scene = row["tick"], row["scene"]
+            if type(tick) is not int or type(scene) is not int:
+                raise ValueError("Invalid tick or scene in captured presentations")
+            mapping.append(dict(tick=tick, scene=scene))
     if "capture_tick_mapping" in proof or "capture_ticks" in proof:
         recorded = proof.get("capture_tick_mapping")
         planned = proof.get("capture_ticks")
@@ -263,7 +345,7 @@ def main():
     select = parser.add_mutually_exclusive_group()
     select.add_argument("--scene", type=int, help="Default is the latest nonblack presented scene")
     select.add_argument("--ticks", type=int, nargs="+",
-                        help="Exact verified device tail ticks. --output must be a new directory")
+                        help="Exact verified full or tail device replay ticks. --output must be a new directory")
     args = parser.parse_args()
     try:
         if args.window_backbuffer:

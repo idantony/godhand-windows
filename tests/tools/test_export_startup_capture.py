@@ -211,6 +211,97 @@ class StartupCaptureTests(unittest.TestCase):
         (self.directory/'stderr.log').write_bytes(trace);proof['trace_sha256']=hashlib.sha256(trace).hexdigest();self.load_receipt(proof)
         with self.assertRaises(ValueError):TOOL['export'](self.receipt,self.directory/'bad.png','composite',621)
 
+    def full_receipt(self):
+        lines, world, files = [], [], {}
+        pad = dict(held=1, pressed=0, released=0, analog_valid=1, axes=[0]*4)
+        for tick, scene, before in [(1, 0, 0), (2, 7, 0), (3, 7, 1), (4, 8, 1)]:
+            state = dict(tick=tick, scene=scene, phase=0, input=[1, 0, 0, 1, 0, 0, 0, 0])
+            sample = dict(tick=tick, scene_serial=scene, scene_presents=before, host_phase=0, input=pad)
+            lines += [f"QA_R200_APPLIED {tick-1} 1 0 0 0 0 0 0 1", "NATIVE_INPUT " + json.dumps(sample),
+                      "QA_NATIVE_STATE " + json.dumps(state)]
+            if tick not in (2, 4):
+                continue
+            world.append(dict(scene_serial=scene, world_bytes=FRAME_PIXELS*4, presentation_tracking=True))
+            present = dict(tick=tick, scene_serial=scene, scene_presents=before+1, world_bytes=FRAME_PIXELS*4)
+            lines += ["QA_WORLD_CAPTURE " + json.dumps(world[-1]),
+                      f"QA scene capture: frame{scene}, 512x448 rawRGBA",
+                      "QA_SCENE_PRESENT_WORLD " + json.dumps(present), f"QA_CAPTURE_PRESENTED {scene}"]
+            base = 'screen.rgba' if tick == 2 else f'screen.scene-{scene}.rgba'
+            for suffix in ('', '.world.rgba'):
+                files[base+suffix] = self.raw_frame(base+suffix, (tick, scene, len(suffix), 255))[1]
+        proof = dict(status='verified-device-replay', raw_samples=4, compared_gameplay_states=3,
+                     terminal=state, scene_offset=0, scene_frames_presented=2, world_captures=world,
+                     capture_sizes=[[7, 512, 448], [8, 512, 448]], captured_presentations=[7, 8],
+                     capture_scenes=[7, 8], capture_files=files, capture_ticks=[2, 4],
+                     capture_tick_mapping=[dict(tick=2, scene=7), dict(tick=4, scene=8)])
+        self.full_trace(proof, lines)
+        return proof, lines
+
+    def full_trace(self, proof, lines):
+        trace = ('\n'.join(lines)+'\n').encode()
+        (self.directory/'stderr.log').write_bytes(trace)
+        proof['trace_sha256'] = hashlib.sha256(trace).hexdigest()
+        self.load_receipt(proof)
+
+    def test_full_ticks_export_sparse_including_final_present(self):
+        self.full_receipt()
+        for layer, ticks in [('composite', [2, 4]), ('world', [4])]:
+            dest = self.directory/layer
+            rows = TOOL['export_ticks'](self.receipt, dest, layer, ticks)
+            self.assertEqual([r['tick'] for r in rows], ticks)
+            for row in rows:
+                scene = {2: 7, 4: 8}[row['tick']]
+                self.assertEqual(row['scene'], scene)
+                single = self.directory/f'{layer}-{scene}.png'
+                TOOL['export'](self.receipt, single, layer, scene)
+                self.assertEqual((dest/row['file']).read_bytes(), single.read_bytes())
+
+    def test_full_ticks_reject_relabelled_plan_or_unauthenticated_pixels(self):
+        for case in ('mapping', 'range', 'plan', 'unplanned', 'summary', 'trace', 'pixels', 'tail'):
+            proof, lines = self.full_receipt()
+            if case == 'mapping':
+                proof['capture_tick_mapping'][0]['tick'] = proof['capture_ticks'][0] = 3
+            elif case == 'range':
+                proof['compared_gameplay_states'] = 2
+            elif case == 'plan':
+                proof.pop('capture_ticks')
+            elif case == 'summary':
+                proof['scene_frames_presented'] = 3
+            elif case == 'trace':
+                (self.directory/'stderr.log').write_bytes(b'changed')
+            elif case == 'pixels':
+                (self.directory/'screen.scene-8.rgba').write_bytes(b'changed')
+            elif case == 'tail':
+                proof['tail_capture_presentations'] = []
+            self.load_receipt(proof)
+            ticks = {'unplanned': [3], 'mapping': [3, 4]}.get(case, [2, 4])
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                TOOL['export_ticks'](self.receipt, self.output, 'composite', ticks)
+            self.assertFalse(self.output.exists())
+
+    def test_full_ticks_recheck_trace_even_if_rehashed(self):
+        proof, lines = self.full_receipt()
+        # Attempt to invalidate even a capture omitted from the output subset.
+        for index, old, new in [(3, 'APPLIED 1', 'APPLIED 2'), (4, '"tick": 2', '"tick": 3'),
+                                (4, '"held": 1', '"held": 0'), (5, '"scene": 7', '"scene": 6'),
+                                (5, '"phase": 0', '"phase": 1'), (8, '"tick": 2', '"tick": 3'),
+                                (8, '"scene_serial": 7', '"scene_serial": 8'),
+                                (8, '"scene_presents": 1', '"scene_presents": 2'),
+                                (8, '"world_bytes": 917504', '"world_bytes": 0'),
+                                (11, '"scene_presents": 1', '"scene_presents": 0')]:
+            self.assertIn(old, lines[index])
+            changed = lines.copy()
+            changed[index] = changed[index].replace(old, new)
+            self.full_trace(proof, changed)
+            with self.subTest(change=(index, new)), self.assertRaises(ValueError):
+                TOOL['export_ticks'](self.receipt, self.output, 'composite', [4])
+        for changed in (lines[:8]+lines[9:], lines[:9]+lines[10:13]+[lines[9]]+lines[13:],
+                        lines+['QA_DRAW_SKIP_END {}']):
+            self.full_trace(proof, changed)
+            with self.assertRaises(ValueError):
+                TOOL['export_ticks'](self.receipt, self.output, 'composite', [4])
+        self.assertFalse(self.output.exists())
+
     def test_reader_reuses_sparse_snapshot_but_rechecks_pixel_bytes(self):
         proof=self.sparse_receipt()
         for name,sha in list(proof['capture_files'].items()):
