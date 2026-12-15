@@ -1,9 +1,11 @@
 /* R105 emits entry 2 as EM00/MD0, then binds the runtime EM27 combo.
  * Limit the isolated room to that one original placement. */
+typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
- const uint8_t *elf,size_t elfBytes,unsigned row,int counter)
+ const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
 {
- const int second=row==0x1ac,guard=row==0x39c;
+ const unsigned row=contact.row,power=contact.power,frame=contact.frame,counter=contact.counter;
+ const int second=row!=0x138,guard=row==0x39c;
  const uint32_t hp=second?318u:322u,action=second?0x11500u:0x11600u;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  room->active[8]=3;
@@ -29,35 +31,36 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  uint8_t *pl=calloc(1,GH_TITLE_PLAYER_BYTES);
  C(pl&&!gh_title_player_construct_00107e40(pl,GH_TITLE_PLAYER_BYTES,&player));
  put(pl+0x548,0x00640064);put(pl+0x2fc,0x01000000);put(pl+0x2f4,0x10b00);
- put(pl+0x5e8,guard?13:second?10:4);put(pl+0x15f4,0x520);put(pl+0x5fc,0);put(pl+0x250,word(pl+0x250)&~0x8000u);
+ put(pl+0x5e8,power==6?13:power==3?0:second?10:4);put(pl+0x15f4,0x520);put(pl+0x5fc,0);put(pl+0x250,word(pl+0x250)&~0x8000u);
  const float target[4]={1000,0,1000,1},source[4]={1000,0,1001,1};
  memcpy(actor->view.alias_f0,target,16);memcpy(player.alias_f0,source,16);
  put(a+0x250,word(a+0x250)&~0x8000u);put(a+0x54c,0);
  gh_hitarea_object give,take,saved=enemy->hitareas.units[0];
  gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
- publish_em27_square(enemy,actor,&player,elf,elfBytes,guard?6:4,&give,&take,matrices,&lb,pause);
+ publish_em27_square(enemy,actor,&player,elf,elfBytes,power,&give,&take,matrices,&lb,pause);
  enemy->hitareas.units[0]=take;
  gh_actor_motion *m=&enemy->motion.motion;
  gh_actor_motion_call call={0};
  const gh_object_view *resource=&enemy->entry.resource;
  uint16_t flags[128];
- C(test_attack_intervals(resource->bytes,resource->file_extent,row,row+4,flags,128)>14&&
-   flags[5]==(guard?0xc0:second?0:0x8c0));
+ const unsigned span=test_attack_intervals(resource->bytes,resource->file_extent,row,row+4,flags,128);
+ C(span>frame&&span>14&&span<=128);
+ if(row==0x1ac)C(flags[frame]==(frame<10?0:0x800));
+ if(row==0x138)C(flags[frame]==0x8c0);
+ if(guard)C(flags[frame]==0xc0);
  put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=0;put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
    word(resource->bytes+row+4),0,guard?3:10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
  put(a+0x548,(hp<<16)|322);put(a+0x54c,0);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000400);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
  put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);put(a+0x17ac,second?322:0);put(a+0x17b4,second?4:0);
- put(a+0x3ac,flags[5]);m->sequence_time=5;
- memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){6},4);
+ put(a+0x3ac,flags[frame]);m->sequence_time=(float)frame;
+ memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){(float)(frame+1)},4);
  if(guard){
   /* The third Square meets the sampled guard after its timer elapsed.
    * The next sample at +430 must not replace the last one at +41C. */
   put(a+0x2f4,0x01016900);put(a+0x548,(318u<<16)|322);put(a+0x16d0,0x04202402);
   put(a+0x16d4,0x08000000);put(a+0x173c,0xbf800000);put(a+0x17ac,318);put(a+0x17b4,4);
-  m->sequence_time=19;
-  memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){20},4);
   const gh_game_mt initial=b->entry.init->random;
   for(unsigned bad=0;bad<5;bad++){
    gh_enemy202_hit_call invalid={0};
@@ -159,7 +162,12 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
   if(bad==0)m->sequence_offset+=4;
   if(bad==1)enemy->entry.published=0;
   if(bad==2)put(a+0x560,0x3e3);
-  if(bad==3){m->sequence_time=14;memcpy(a+0x41c,&m->sequence_time,4);}
+  if(bad==3){
+   unsigned other=14;
+   if(flags[other]==flags[frame])for(other=0;other<span&&flags[other]==flags[frame];other++){}
+   C(other<span);
+   m->sequence_time=(float)other;memcpy(a+0x41c,&m->sequence_time,4);
+  }
   if(bad==4)put(take.bytes+0x4c,12);
   if(bad==5)put(a+0x6ec,1);
   gh_enemy202_hit_call rejected={0};
@@ -167,8 +175,8 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
     word(a+0x2f4)==action&&(word(a+0x548)>>16)==hp&&word(a+0x17ac)==(second?322u:0u)&&
     word(a+0x17b4)==(second?4u:0u)&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
   m->sequence_offset=sequence;enemy->entry.published=1;put(a+0x560,0x3c3);
-  m->sequence_time=5;memcpy(a+0x41c,&m->sequence_time,4);
-  put(take.bytes+0x4c,4);put(a+0x6ec,0);
+  m->sequence_time=(float)frame;memcpy(a+0x41c,&m->sequence_time,4);
+  put(take.bytes+0x4c,power);put(a+0x6ec,0);
  }
  gh_enemy202_hit_call hit={0};
  if(counter){
@@ -234,18 +242,18 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
  if(result)fprintf(stderr,"R105 hit result=%d pc%08X phase%u state%X hp%u old%u damage%u\n",
    result,pc,hit.phase,word(a+0x2f4),word(a+0x548)>>16,word(a+0x17ac),word(a+0x17b4));
- C(!result&&hit.phase==5&&word(a+0x2f4)==1&&(word(a+0x548)>>16)==hp-4&&
-   word(a+0x17ac)==hp&&word(a+0x17b4)==4);
+ C(!result&&hit.phase==5&&word(a+0x2f4)==1&&(word(a+0x548)>>16)==hp-power&&
+   word(a+0x17ac)==hp&&word(a+0x17b4)==power);
  const gh_game_mt after=b->entry.init->random;
- C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==hp-4&&
+ C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==hp-power&&
    !memcmp(&after,&b->entry.init->random,sizeof(after)));
  /* 208F34 and 271810 still read the old motion after state 1 wins. */
  hit.phase=8;
  put(a+0x5b4,0);put(a+0x17ac,321);
  C(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(a+0x5b4));
- put(a+0x17ac,hp);put(a+0x17b4,3);
+ put(a+0x17ac,hp);put(a+0x17b4,power==3?4:3);
  C(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(a+0x5b4));
- put(a+0x17b4,4);
+ put(a+0x17b4,power);
  C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==10&&word(a+0x5b8)==0x42b40000);
  hit.phase=9;
  m->sequence_offset+=4;
@@ -258,7 +266,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  for(unsigned axis=0;axis<3;axis++)C(!gh_game_mt_next_0030f348(&expected,&noise));
  C(!impact&&hit.phase==10&&hit.impact.bank==0x58&&hit.impact.index==0x10&&
    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
- printf("PASS R105 exchanged EM27 row %X, Give07 power 4, repeat, retained stun and impact\n",row);
+ printf("PASS R105 exchanged EM27 row %X sample %u, Give07 power %u, repeat, retained stun and impact\n",row,frame,power);
  put(a+0x16d4,0x08000000);
  stamp9_6b_sound_probe sound={.pause=1};
  turn_release_probe release={0};

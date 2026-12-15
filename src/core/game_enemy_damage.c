@@ -1066,36 +1066,9 @@ static int r105_expired_counter_take(const gh_enemy_actor *enemy,const uint8_t *
     arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
 }
 
-/* The first two Square contacts interrupt different EM27 attacks.
- * Match their initial unamplified intervals even after the reaction
- * replaces the action word. The old motion remains live until 24CB40. */
-static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
- const gh_hitarea_object *body,const gh_title_player_view *player,int reacted)
-{
- const gh_enemy_entry *e=&enemy->entry;
- const gh_actor_model *model=&e->initialize.model.model;
- const gh_actor_motion *m=&enemy->motion.motion;
- if(!e->b.work||e->b.work->room!=0x105||!registered_player_ledger(enemy,body,player)||
-    word(body->bytes+0x44)!=0x00070064u||word(body->bytes+0x4c)!=4||
-    !gh_enemy_entry_model_is_r105_em27(model)||word(p+0x560)!=0x3c3||word(p+0x6ec)||
-    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
-    (reacted?(word(p+0x2f4)!=1||!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+4u||
-              word(p+0x17b4)!=4):half(p+0x54a)<=4)||
-    !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
-    p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2||
-    model->motion_owner!=m||!m->bound||!m->complete||!m->sequence_valid||(m->flags&~2u)||
-    m->b.resource!=e->resource.bytes||m->b.resource_bytes!=e->resource.file_extent||
-    m->motion.bytes!=e->resource.bytes||m->motion.size!=e->resource.file_extent)return 0;
- if(m->sequence_time<0)return 0;
- if((reacted||word(p+0x2f4)==0x11600u)&&m->sequence_time<13&&
-    arena_motion_sample_flags(m,p,0x138,10,m->flags,8,0x8c0))return 1;
- return (reacted||word(p+0x2f4)==0x11500u)&&m->sequence_time<10&&
-    arena_motion_sample_flags(m,p,0x1ac,10,m->flags,4,0);
-}
-
 /* 21A5DC carries 276468 through 21AC98 to the 21F658 call. Both sides
  * use the same SEQ and intervals. Match bit 1 to the published mirror. */
-static int card_attack_sample(const gh_actor_motion *m,const uint8_t *p,
+static int md0_attack_sample(const gh_actor_motion *m,const uint8_t *p,
  unsigned action,int post,unsigned flags)
 {
  static const struct {unsigned action,row,count;} bindings[]={
@@ -1107,6 +1080,39 @@ static int card_attack_sample(const gh_actor_motion *m,const uint8_t *p,
        arena_motion_sample_flags(m,p,bindings[i].row,bindings[i].row==0x1b8?5:10,
            bindings[i].row==0x1b8?0:m->flags,bindings[i].count,flags))return 1;
  return 0;
+}
+
+/* The published Give can arrive on either side of a SEQ boundary.
+ * Keep checking the retained attack after damage replaces the action.
+ * 20A4CC and the active Give windows have their own continuations. */
+int gh_enemy_r105_combo_sample(const gh_enemy_actor *enemy)
+{
+ if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0||
+    !gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)||
+    !owned_reaction_invocation_flags(enemy,2))return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned flags=half(p+0x3ac),action=word(p+0x2f4);
+ if((flags&~0x8d0u)||m->blend_frames!=10||m->sequence_time<0||
+    !(m->sequence_time<m->motion.frames))return 0;
+ if(action!=1&&action!=0x11500&&action!=0x11600)return 0;
+ return md0_attack_sample(m,p,action,action==1,flags);
+}
+
+static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_hitarea_object *body,const gh_title_player_view *player,int reacted)
+{
+ const gh_enemy_entry *e=&enemy->entry;
+ if(!e->b.work||e->b.work->room!=0x105||!registered_player_ledger(enemy,body,player)||
+    !square_combo_packet(body)||word(p+0x560)!=0x3c3||word(p+0x6ec)||
+    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
+    !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
+    p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2)return 0;
+ const unsigned power=word(body->bytes+0x4c),hp=half(p+0x54a);
+ if(reacted){
+    if(word(p+0x2f4)!=1||!hp||word(p+0x17ac)!=hp+power||word(p+0x17b4)!=power)return 0;
+ }else if(word(p+0x2f4)==1||hp<=power)return 0;
+ return gh_enemy_r105_combo_sample(enemy);
 }
 
 /* 21FD50 uses 138/13C below rank five. The 114120 contact replaces
@@ -1125,7 +1131,7 @@ static int card_activation_clip(const gh_actor_model *model)
     word(p+0x16d0)==0x04200002u&&(word(p+0x16d4)&~0x400u)==0x08000000u&&
     half(p+0x54a)&&half(p+0x54a)<=half(p+0x548)&&registered_reaction_invocation(e,m,2u)&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
-    card_attack_sample(m,p,0x11600u,0,half(p+0x3ac));
+    md0_attack_sample(m,p,0x11600u,0,half(p+0x3ac));
 }
 
 static int card_activation_post(const gh_actor_model *model)
@@ -1154,7 +1160,7 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
     word(p+0x17ac)!=half(p+0x54a)+(entry->b.init->heat[0x10]?48u:24u)||
     !(half(p+0x3ac)&0x100u)||!registered_reaction_invocation(entry,m,2u)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
- return card_attack_sample(m,p,0,1,half(p+0x3ac));
+ return md0_attack_sample(m,p,0,1,half(p+0x3ac));
 }
 
 /* 253F04/254080 retain 5E0/5E8, even across another Give12. The
@@ -1268,7 +1274,7 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     const unsigned loss=word(p+0x17ac)-half(p+0x54a);
     return loss==12||loss==24||role==CARD_COUNTER||(!post&&!loss&&half(p+0x17ca)==10);
  }
- return card_attack_sample(m,p,action,post,flags);
+ return md0_attack_sample(m,p,action,post,flags);
 }
 
 int gh_enemy_em27_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p)

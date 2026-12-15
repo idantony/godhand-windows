@@ -55,7 +55,7 @@ static int md0_front_square_sample(const gh_actor_motion *s)
     p[0x1650]==5&&!rd(p+0x16c4);
  const int exchanged=m->work->room==0x105&&gh_enemy_entry_model_is_r105_em27(m)&&
     m->motion_owner==s&&data==m->enemy_entry->resource.bytes&&n==m->enemy_entry->resource.file_extent&&
-    !rd(p+0x6ec)&&rd(p+0x17b4)==4&&rd(p+0x17ac)==half(p+0x54a)+4u;
+    !rd(p+0x6ec)&&rd(p+0x17ac)==half(p+0x54a)+rd(p+0x17b4);
  if(!west&&!exchanged)return 0;
  size_t row=SIZE_MAX;
  for(size_t at=0x2d0;at<=0x2d8;at+=8)
