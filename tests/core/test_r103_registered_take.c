@@ -623,6 +623,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_md1_borrowed_sequence_fixture.inc"
 #include "r103_md1_ordinary_counter_fixture.inc"
 #include "r103_md2_slide_take_fixture.inc"
+#include "r103_md2_flip_lethal_fixture.inc"
 #include "r103_md2_front_fixture.inc"
 #include "r103_md2_timed_voice_fixture.inc"
 #include "r103_md2_timed_fixture.inc"
@@ -824,6 +825,7 @@ int main(int argc,char **argv)
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,0));
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,1));
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,2));
+    for(unsigned i=4;i<=5;i++)CHECK(!check_r103_md2_flip_lethal(owner,init,i));
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,4));
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,5));
     CHECK(!check_r103_md2_timed(owner,init,elf,elf_size,&deflect_effects,disc));

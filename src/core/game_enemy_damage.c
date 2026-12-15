@@ -867,7 +867,7 @@ static int md2_owned_invocation(const gh_enemy_actor *enemy)
 /* A retained Give12 can find SEQ8 during the living fall, get-up or
  * landed death. Only positive saved HP allows a successful recovery. */
 enum { MD2_AIRBORNE=1, MD2_LANDED, MD2_GETUP, MD2_GROUNDED_FALL,
-       R103_MD2_SLIDE_GROUND, R103_MD2_FALL, R103_MD2_BRACED };
+       R103_MD2_SLIDE_GROUND, R103_MD2_FALL, R103_MD2_BRACED, R103_MD2_FLIP };
 /* 257AC4 chooses B0C or draws between B04/B14, then 257D80 binds
  * the selected pair. A later contact must not repeat that draw. */
 static size_t md2_getup_row(const gh_enemy_actor *enemy)
@@ -904,6 +904,26 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  return kind&&m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4)?kind:0;
 }
 
+/* 443170[20A-205] -> 259C08 chooses B2C/B34 using the *prior* SEQ200.
+ * Both flips later publish SEQ10. Verify the completed sample at +41C,
+ * not the next time at +430 or a guessed choice from the new flags. */
+static int md2_flip_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
+ if(n<0xb3c||o>n||n-o<0x1c||m->step_stage||m->sequence_stage||m->sequence_pending||
+    !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
+ const size_t row=m->motion.offset==word(r+0xb2c)?0xb2c:0xb34;
+ gh_motion_view clip;
+ if(m->motion.offset!=word(r+row)||o!=word(r+row+4)||
+    gh_motion_open_mtb3(r,n,m->motion.offset,&clip)||clip.frames!=m->motion.frames||
+    clip.count!=m->motion.count||clip.flags!=m->motion.flags||memcmp(r+o,"SEQ\0",4)||
+    r[o+0x1b]!=1||half(r+o+0x12)!=2)return 0;
+ const size_t table=half(r+o+0x10);
+ if(table>n-o||n-o-table<16)return 0;
+ const uint8_t *interval=r+o+table+8;
+ return half(interval+4)==0x10&&m->sequence_time>=half(interval)&&m->sequence_time<=half(interval+2);
+}
+
 /* Check each registered EM04 MD2 reaction against the actual motion
  * invocation and the published Take, independently of the current skill. */
 static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
@@ -920,6 +940,9 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
  size_t row;unsigned blend,reaction;
  if(rank==1&&action==0x00071900u&&flags==8&&behavior==0x04200002u){
     row=0x9a8;blend=2;reaction=R103_MD2_SLIDE_GROUND;
+ }else if(rank==2&&action==0x00011401u&&flags==0x10&&behavior==0x04200002u){
+    if(p[0x17c3]>1||p[0x1650]!=entry->request.appearance)return 0;
+    row=0;blend=3;reaction=R103_MD2_FLIP;
  }else if(action==0x00014b00u&&!flags&&behavior==0x04a00002u){
     /* 234D30's C5C grab retains 800000 before the trigger. 20AF20
      * bypasses the block timer and 20B3B4 keeps Move via 26A338. */
@@ -953,7 +976,10 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
     word(p+0x16d4)!=(grab?0x08000400u:0x08000000u)||
     p[0x17b9]||p[0x17ba]||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||
     entry->initialize.model.occurrence!=2||!md2_owned_invocation(enemy)||
-    m->blend_frames!=blend||m->flags!=(grab&&p[0x17c3]?2:0))return 0;
+    m->blend_frames!=blend||m->flags!=((grab||reaction==R103_MD2_FLIP)&&p[0x17c3]?2:0))return 0;
+ if(reaction==R103_MD2_FLIP)
+    return half(body->bytes+0x46)==7&&half(body->bytes+0x44)==100&&
+        word(body->bytes+0x4c)==4&&md2_flip_sample(m,p)?reaction:0;
  if(reaction==MD2_GETUP){
     row=md2_getup_row(enemy);
     if(!row||flags!=(row==0xb0c?8u:0x208u))return 0;
@@ -3720,6 +3746,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if(hp<=5&&registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c)))
             return stop(frontier,0x20a394);
         if ((!hit_probe_selector && !em27_punch && !boss_strike && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && dependency != 0x20a) ||
+            (effect==7&&dependency==0x20a&&enemy->entry.request.object_kind==0x204&&
+             half(p+0x2f4)==0x1401&&hp<=opening_square_power&&md2_contact!=R103_MD2_FLIP) ||
             (triangle && dependency==0x20a && half(p+0x2f4)==0x0d01 && (flags&8u) &&
              (md2_contact!=MD2_GETUP||!isfinite(number(p+0x17cc)))) ||
             (triangle && dependency==0x20a && half(p+0x2f4)==0x0701 && flags==0x218 &&
@@ -4177,8 +4205,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int registered_square_lethal=rank==1&&effect==7&&source==player&&ordinary_square_sequence(p)&&
             registered_default_contact_owner(enemy,p,effect)&&
             gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
+        /* 20A7B8 skips mode-1 pressure at rank two. SEQ10 clears the
+         * 20B528/20B960 masks, so the lethal flip joins 20BB9C directly.
+         * Move still owns the pending sound, impact, and death dispatch. */
+        const int flip_lethal=md2_contact==R103_MD2_FLIP&&!call->effect&&word(p+0x17ac)>0&&
+            word(p+0x17ac)<=4&&word(p+0x17b4)==4&&word(p+0x17c4)==1&&half(p+0x17c8)==0x2a;
         if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike ||
-             r101_side_arena_punch(enemy,p,effect) || lethal_wave4 || lethal_area11_em02 || registered_square_lethal) &&
+             r101_side_arena_punch(enemy,p,effect) || lethal_wave4 || lethal_area11_em02 || registered_square_lethal || flip_lethal) &&
             !half(p + 0x54a) && rank &&
             (triangle||rank < 3) && (p[0x17bd] == 1 || lethal_wave4) &&
             !(flags & 0x2cu) && !(behavior & excluded_behavior) &&
