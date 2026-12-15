@@ -1154,8 +1154,9 @@ int gh_enemy_r105_combo_sample(const gh_enemy_actor *enemy)
  return r105_interrupted_sample(enemy,0);
 }
 
+enum r105_square_stage { R105_INCOMING, R105_DAMAGE, R105_MOVE };
 static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
- const gh_hitarea_object *body,const gh_title_player_view *player,int reacted)
+ const gh_hitarea_object *body,const gh_title_player_view *player,enum r105_square_stage stage)
 {
  const gh_enemy_entry *e=&enemy->entry;
  if(!e->b.work||e->b.work->room!=0x105||!registered_player_ledger(enemy,body,player)||
@@ -1164,10 +1165,20 @@ static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
     p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2)return 0;
  const int amplified=(half(p+0x3ac)&0x100u)!=0;
  const unsigned power=word(body->bytes+0x4c)*(1u+amplified),hp=half(p+0x54a);
- if(reacted){
+ if(stage!=R105_INCOMING){
     if(word(p+0x2f4)!=(amplified?0x101u:1u)||!hp||word(p+0x17ac)!=hp+power||word(p+0x17b4)!=power)return 0;
  }else if(word(p+0x2f4)==1||word(p+0x2f4)==0x101||hp<=power)return 0;
- return r105_interrupted_sample(enemy,1);
+ return r105_interrupted_sample(enemy,stage!=R105_MOVE);
+}
+
+/* 208BE0 clears the attack bit before 24C0F0. The published Give07,
+ * the doubled loss and the original SEQ100 interval must still agree. */
+int gh_enemy_r105_strong_square_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ return word(p+0x2f4)==0x101&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
+    r105_combo_square(enemy,p,&enemy->hitareas.units[0],player,R105_MOVE);
 }
 
 /* 21FD50 uses 138/13C below rank five. The 114120 contact replaces
@@ -5067,7 +5078,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+damage||word(p+0x17b4)!=power)))
             return stop(frontier,0x20a178);
     }
-    const int r105_square=effect==7&&rank==1&&r105_combo_square(enemy,p,body,player,0);
+    const int r105_square=effect==7&&rank==1&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
     const int em27_punch = r105_square||original_em27_punch(enemy,p,effect)||em27_kick||interrupted_kick||card_triangle||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
@@ -6031,7 +6042,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 const int r104_counter=r104_ordinary||(r104_triangle&&grab_windup)||r104_turn_counter;
                 /* 447130[227 - 204] selects 27438C for the exchanged
                  * actor as well. The live Give was checked before damage. */
-                const int em27_counter=r105_square||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);
+                const int recoil_kick=em27_kick&&word(p+0x2f4)==0x10101u&&word(p+0x560)==0x3c3&&
+                    gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
+                    registered_player_ledger(enemy,body,player)&&!word(p+0x6ec)&&
+                    word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17b4)==12&&
+                    owned_reaction_invocation_flags(enemy,0)&&front_recoil_sample(&enemy->motion.motion,p,kick_flags);
+                const int em27_counter=r105_square||recoil_kick||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);
                 const int synchronous_counter=stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||
                     r101_side_arena_punch(enemy,p,effect)||em27_counter||r104_counter;
                 const int registered_counter=registered_default_counter_owner(enemy,body,player);
@@ -6310,7 +6326,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         !gh_hitarea_object_last_hit_actor(body,&amplified_source)&&
         (registered_md2_amplified_post(enemy,body,amplified_source,0)||
          (effect==7&&exchanged_363_square(enemy,p,amplified_source,1)));
-    const int r105_square=effect==7&&(r105_combo_square(enemy,p,body,amplified_source,1)||
+    const int r105_square=effect==7&&(r105_combo_square(enemy,p,body,amplified_source,R105_DAMAGE)||
         r105_expired_counter_take(enemy,p,body,amplified_source,1));
     if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !r105_square && !body_collateral && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !standing && !room_unarmed_punch(enemy, p, effect) &&
@@ -6439,7 +6455,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const int amplified_triangle = enemy&&call->effect==0x12&&r100_amplified_triangle_receiver(enemy,p);
     const int armored_devil=devil&&amplified&&call->effect==0x2e&&!manager_active;
     if(amplified&&!armored_devil&&!transform_punch&&(!enemy||manager_active||
-        (!amplified_triangle && !(half(body->bytes+0x46)==7&&!call->effect&&r105_combo_square(enemy,p,body,player,1)) &&
+        (!amplified_triangle && !(half(body->bytes+0x46)==7&&!call->effect&&r105_combo_square(enemy,p,body,player,R105_DAMAGE)) &&
          !registered_em00_amplified_post(enemy,p,half(body->bytes+0x46)) && !r102_close_em00_punch(enemy, p, half(body->bytes + 0x46)))))
         return stop(frontier, 0x271cf8);
     const int skip_critical=amplified&&((word((const uint8_t *)entry->b.work+0x590)&0x800u)||
@@ -6807,7 +6823,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         (((reaction==0x0101||reaction==0x0001)&&!p[0x2f6]&&!p[0x2f7])||
          ((reaction==0x2100||r104_square_brace_is_exposed(p))&&r104_player_punch(enemy,p,take_effect)));
     const int stamp8_square=!call->effect&&r100_stamp8_square_post(enemy,p,body);
-    const int r105_square=take_effect==7&&!call->effect&&(r105_combo_square(enemy,p,body,player,1)||
+    const int r105_square=take_effect==7&&!call->effect&&(r105_combo_square(enemy,p,body,player,R105_DAMAGE)||
         r105_expired_counter_take(enemy,p,body,player,1));
     /* Original271CAC reaches271CF8 only when manager+514 <=0.
      * The authenticated positive-manager contacts above use CORE0:C,

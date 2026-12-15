@@ -5,7 +5,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
 {
  const unsigned row=contact.row,power=contact.power,frame=contact.frame,counter=contact.counter;
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
- const int turn=row==0xdc||row==0xe4,triangle=power==12;
+ const int turn=row==0xdc||row==0xe4,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
  const int stride=row==0xcc||row==0xd4,tail=row==0x138&&frame>=64;
  const int recovery=row>=0x3c4&&row<=0x3ec,waiting=stride||row==0x98||row==0xb0||recovery;
  /* HP before this hit and the previous Take ledger are independent.
@@ -22,8 +22,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0xb0)sample=(interrupted){0x30000,311,311,4,0};
  if(recovery)sample=triangle?(interrupted){0x16c00,219,231,12,29}:(interrupted){0x16c00,297,297,6,4};
  if(turn)sample=(interrupted){0x01010800,318,318,6,4};
+ if(recoil)sample=(interrupted){0x10101,171,183,12,29};
  const uint32_t behavior=waiting?0x04200402:0x04200002;
- const uint32_t status_bits=turn?0x08000001:(waiting||tail)?0x08000000:0x08000400;
+ const uint32_t status_bits=turn?0x08000001:(waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const unsigned stamp=guard&&triangle?(row==0x7c4):2;
@@ -77,7 +78,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(tail)put(a+0x5fc,1);
  put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=0;put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
-   word(resource->bytes+row+4),0,guard?3:turn?5:10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+   word(resource->bytes+row+4),0,recoil?2:guard?3:turn?5:10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
  put(a+0x548,(hp<<16)|322);put(a+0x54c,0);put(a+0x16d0,behavior);put(a+0x16d4,status_bits);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
  put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);put(a+0x17ac,saved_hp);put(a+0x17b4,saved_power);
@@ -212,7 +213,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   * drawing a reaction roll or modifying HP. */
  const gh_game_mt before=b->entry.init->random;
  const size_t sequence=m->sequence_offset;
- for(unsigned bad=0;bad<(grab?11u:8u);bad++){
+ for(unsigned bad=0;!recoil&&bad<(grab?11u:8u);bad++){
   if(bad==0)m->sequence_offset+=4;
   if(bad==1)enemy->entry.published=0;
   if(bad==2)put(a+0x560,0x3e3);
@@ -241,7 +242,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   put(a+0x16d4,status_bits);put(a+0x16d0,behavior);
  }
  gh_enemy202_hit_call hit={0};
- if(triangle){
+ if(triangle&&!counter){
   C(gh_enemy_em27_triangle_take(enemy,a));
   const unsigned amplified=(flags[frame]&0x100u)!=0;
   const unsigned damage=power*(1+amplified),state=amplified?0x701:0x101;
@@ -274,6 +275,36 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&
     hit.impact.index==(amplified?(b->entry.init->enemies[0x538]?0:0x12):0x10)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   if(amplified&&row==0x138)check_card_fall_pair(disc,enemy,&player,elf,elfBytes);
+  if(recovery){
+   put(a+0x104,0);put(a+0x5b4,201);
+   stamp9_6b_sound_probe sound={.pause=1};
+   turn_release_probe release={0};
+   m->b.effect=turn_release;m->b.context=&release;
+   m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
+   gh_enemy202_move move={.stage=8,.damage=hit};
+   uint32_t roll,delay;
+   C(!gh_game_mt_next_0030f348(&expected,&roll));
+   int rc=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+   if(move.frontier!=0x2cba48)fprintf(stderr,"R105 hit stun open pc%X phase%u state%X\n",move.frontier,move.state1_phase,word(a+0x2f4));
+   C(rc&&move.frontier==0x2cba48&&move.state1_phase==8&&sound.calls==1&&
+     move.wait_resource.owner&&move.reaction_resource_offset==0x2e0+(roll&1)*8&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   move.wait_resource.generation++;
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x24da80&&
+     sound.calls==1&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   move.wait_resource.generation--;
+   sound.pause=0;
+   C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&delay)&&
+     !gh_game_mt_next_0030f348(&expected,&draw));
+   rc=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+   if(move.frontier!=0x26ef60)fprintf(stderr,"R105 hit stun resume pc%X phase%u state%X\n",move.frontier,move.state1_phase,word(a+0x2f4));
+   C(rc&&move.frontier==0x26ef60&&word(a+0x2f4)==0x10101&&sound.program==0x8c&&
+     word(a+0x17cc)==0x43160000u&&word(a+0x600)==0x41600000&&word(a+0x5f4)==delay%45+59&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   gh_effect_create_call fx={0};
+   C(!gh_effect_create_registered_card_stun_part4_00306900(&fx,&actor->view,live.model));
+   puts("PASS R105 EM27 front stun retains its resource through sound and decrements both timers");
+  }
   puts("PASS R105 EM27 attack recovery interrupted by published skill 29 Give12, HP, stun and impact");
   goto release_contact;
  }
@@ -298,7 +329,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   if(pc!=0x2cba48)fprintf(stderr,"R105 hit counter status%d pc%X phase%u count%u state%X rng%u expected%u\n",
     paused,pc,hit.phase,a[0x17bf],word(a+0x2f4),b->entry.init->random.index,expected.index);
   C(paused&&pc==0x2cba48&&hit.phase==18&&a[0x17bf]==4&&word(a+0x2f4)==0x1006900&&
-    (word(a+0x548)>>16)==hp&&word(a+0x17b4)==4&&word(a+0x173c)==delay&&
+    (word(a+0x548)>>16)==hp&&word(a+0x17b4)==power&&word(a+0x173c)==delay&&
     sound.calls==1&&!sound.bank&&sound.program==0x7c&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   sound.pause=0;
@@ -368,7 +399,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    hit.impact.index==(critical?(b->entry.init->enemies[0x538]?0:0x12):0x10)&&
    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  printf("PASS R105 exchanged EM27 row %X sample %u, Give07 power %u, repeat, retained stun and impact\n",row,frame,power);
- if(critical)goto release_contact;
+ if(critical)put(a+0x104,0);
  put(a+0x16d4,0x08000000);
  stamp9_6b_sound_probe sound={.pause=1};
  turn_release_probe release={0};
@@ -416,11 +447,21 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    moved,move.frontier,word(a+0x2f4),move.state1_phase,move.reaction_resource_offset,
    sound.calls,move.substate67_motion.complete);
  C(moved&&move.frontier==0x2cba48&&move.state1_phase==8&&sound.calls==1&&
-   move.reaction_resource_offset==((roll&1)?0x2d0:0x2d8)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   move.reaction_resource_offset==(critical?0x2e0+(roll&1)*8:((roll&1)?0x2d0:0x2d8))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x2cba48&&sound.calls==2&&
    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  sound.pause=0;
  const int resumed=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+ if(critical){
+  uint32_t delay,short_wait;
+  C(!gh_game_mt_next_0030f348(&expected,&delay)&&!gh_game_mt_next_0030f348(&expected,&short_wait));
+  if(move.frontier!=0x26ef60)fprintf(stderr,"R105 hit strong move pc%X phase%u state%X\n",move.frontier,move.state1_phase,word(a+0x2f4));
+  C(resumed&&move.frontier==0x26ef60&&word(a+0x2f4)==0x10101&&word(a+0x430)==0x3f800000&&
+    m->original_call.blend_frames==2&&m->original_call.release_previous&&
+    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  puts("PASS R105 EM27 SEQ100 Square reaches the strong front clip and resumes the voice once");
+  goto release_contact;
+ }
  /* With no opacity service the fixture stops after the sampled frame. */
  C(resumed&&move.frontier==0x26ef60&&move.state1_phase==18&&
    word(a+0x2f4)==0x10001&&word(a+0x430)==0x3f800000);

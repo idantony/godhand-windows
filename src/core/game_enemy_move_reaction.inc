@@ -834,14 +834,20 @@ static int registered_room363_fall(const gh_enemy202_move *s,const uint8_t *p)
         bound_recovery_row(s,0x5e0)&&completed_registered_motion_call(s,0,5,0);
 }
 
-static int registered_em27_held_square(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_em27_strong_square(const gh_enemy202_move *s,const uint8_t *p)
 {
  const uint32_t power=word(p+0x17b4);
  if(half(p+0x2f4)!=0x101||p[0x2f6]>1||p[0x2f7]||!positive_hp(p)||
     (power!=6&&power!=8&&power!=12)||word(p+0x17ac)!=half(p+0x54a)+power||
     !s->enemy||s->runtime.motion!=&s->enemy->motion.motion||s->runtime.entry!=&s->enemy->entry||
-    !r102_armed_em27(s->enemy,p)||invalid_registered_motion_witness(s))return 0;
- if(!p[0x2f6])return gh_enemy_em27_room363_square_post(s->enemy,p,s->player);
+    invalid_registered_motion_witness(s))return 0;
+ if(gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)){
+    if(word(p+0x560)!=0x3c3||!registered_unarmed16_owner(s,p))return 0;
+    if(!p[0x2f6])return gh_enemy_r105_strong_square_post(s->enemy,s->player);
+ }else{
+    if(!r102_armed_em27(s->enemy,p))return 0;
+    if(!p[0x2f6])return gh_enemy_em27_room363_square_post(s->enemy,p,s->player);
+ }
  return (bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))&&
     completed_registered_motion_call(s,0,2,p[0x17c3]?2:0);
 }
@@ -850,13 +856,13 @@ static int registered_em27_held_square(const gh_enemy202_move *s,const uint8_t *
  * The 268508 effect marker is set later than the first 24E2C4 timer test. */
 static int registered_card_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
- if(word(p+0x564)!=0x227||word(p+0x560)!=0x3e3||p[0x622]||p[0x17c3]>1||p[0x17b8]!=2||
+ if(word(p+0x564)!=0x227||p[0x622]||p[0x17c3]>1||p[0x17b8]!=2||
     !positive_hp(p)||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=12||
     !registered_unarmed16_owner(s,p)||!same_wait_resource(s,s->runtime.entry)||
     !own_motion_resource(&s->runtime.motion->b)||invalid_registered_motion_witness(s)||
-    !gh_effect_registered_r101_em27_short_owner(s->runtime.motion->b.model,&s->enemy->entry.object.view))return 0;
+    !gh_enemy_em27_knockdown_owner(s->runtime.motion->b.model))return 0;
  const uint32_t loss=word(p+0x17ac)-half(p+0x54a);
- return (loss==12||loss==24)&&isfinite(number(word(p+0x17cc)))&&
+ return (loss==12||(loss==24&&word(p+0x560)==0x3e3))&&isfinite(number(word(p+0x17cc)))&&
     isfinite(number(word(p+0x600)))&&isfinite(number(word(p+0x5a8)))&&number(word(p+0x5a8))>0;
 }
 
@@ -1039,9 +1045,10 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int arena_boss=r103_arena_boss(owner);
     const int boss_square=arena_boss&&!triangle&&!strike;
     const int boss_triangle=arena_boss&&triangle;
-    const int linked_front=triangle&&work->room==0x101&&
+    const int linked_front=triangle&&((work->room==0x101&&
         ((dependency==0x227&&stamp==9)||(owner->request.entry_number==9&&
-          owner->request.dependency_kind==0x200&&owner->request.dependency_flags==1));
+          owner->request.dependency_kind==0x200&&owner->request.dependency_flags==1)))||
+        (work->room==0x105&&word(p+0x17b4)==12&&gh_enemy_entry_model_is_r105_em27(motion->b.model)));
     if(linked_front&&s->state1_phase>=7&&s->state1_phase<=10&&
        (s->wait_resource.owner||(int32_t)word(p+0x5b4)>=200||s->recovery.phase)&&
        (!s->wait_resource.owner||!registered_card_stun_opening(s,p)))
@@ -1080,10 +1087,10 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int card_amplified_recovery=triangle&&word(p+0x2f4)==0x00010101u&&
         word(p+0x17b4)==6&&registered_motion(runtime)&&
         gh_effect_registered_r101_em27_short_owner(&owner->initialize.model.model,&owner->object.view);
-    /* Runtime227 retains its real OM363 borrow through the shared24DA80
-     * C1 front call. 24E330 selects on zero wait before either root service. */
-    const int held_square=triangle&&registered_em27_held_square(s,p);
-    const int triangle_wait=held_square||(triangle&&(registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)))||card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
+    /* 24DA80 handles both amplified Square contacts. R102 retains
+     * OM363 while the exchanged R105 MD0 must be unarmed. */
+    const int strong_square=triangle&&registered_em27_strong_square(s,p);
+    const int triangle_wait=strong_square||(triangle&&(registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)))||card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
         (triangle&&(opening_triangle||r104||r103_arena_jumper(owner)));
     const int gate_guard=(dependency==0x200&&stamp==0x10&&
         work->room==0x102&&!p[0x1650])||gate_em0a_reaction;
@@ -1414,7 +1421,7 @@ rear_reaction:
                 choose_after_substate_002705d8(s,p);
             if(status)return status;
             /* 24CD64 returns immediately. 24E2BC checks the new variant. */
-            s->state1_phase=strike||((devil||held_square)&&triangle&&!p[0x2f7])?14:17;
+            s->state1_phase=strike||((devil||strong_square)&&triangle&&!p[0x2f7])?14:17;
         }
     }
     const int stunned=triangle&&(arena_em0a||side_em27_stun||bound_front_stun)&&number(word(p+0x17cc))>0;
