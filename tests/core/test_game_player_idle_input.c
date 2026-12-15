@@ -67,6 +67,36 @@ static void test_reaction_triangle(gh_room_pools *pools)
  puts("PASS actual hurt SEQ50 buffered Triangle mode1: exhausted/no-save return0, new-set/under-limit/SEQ20 attack, strict other inputs and suffix retry, unchanged HP/cooldown/MT and4FEnv across3 rooms");
 }
 
+static void test_forward_evade_triangle(gh_room_pools *pools)
+{
+ /* R103 tick 6500. PL00+622 is still buffered on SEQ50 and +15F4 has
+  * the active forward evade window. The special keeps +5E0/+5E2. */
+ static const struct {uint32_t flags;uint16_t seq;uint32_t state,pc;} cases[]={
+  {0x10420,0x50,0xd00,0},{0x30420,0x50,0xd00,0},
+  {0x10420,0x40,0x10700,0},{0x420,0x50,0xb00,0},
+  {0x18420,0x50,0x10700,0x123f44},{0x20420,0x50,0x10700,0x123f44}
+ };
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);i++){
+  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_game_title_player player={0};
+  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+  memset(init,0,sizeof(*init));gh_game_mt_seed_0030f2b0(&init->random,17);const gh_game_mt random=init->random;
+  gh_boot_work work={.room=0x103};put((uint8_t*)&work+4,16);put((uint8_t*)&work+8,16);
+  put(raw+0x2f4,0x10700);put(raw+0x548,0x00080064);put(raw+0x5e0,1);
+  put(raw+0x15f4,cases[i].flags);raw[0x622]=3;memcpy(raw+0x3ac,&cases[i].seq,2);
+  gh_player_idle_input_bindings b={.frame={.player=&player,.work=&work,.init=init,
+   .current_player=&player.view,.auxiliary_bindings_known=1},.targets={.pools=pools,.player=&player.view}};
+  gh_player_idle_input call={0};int result=17;
+  const gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
+  if(cases[i].pc){
+   C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==cases[i].pc&&result==17);
+   C(gh_game_player_dodge_input_00123938(&call,&b,&result)==status&&call.frontier==cases[i].pc);
+  }else C(!status&&call.phase==100&&result==(cases[i].state!=0x10700));
+  C(w(raw+0x2f4)==cases[i].state&&w(raw+0x5e0)==(cases[i].state==0xb00?0x10000u:1u)&&
+    raw[0x622]==3&&w(raw+0x548)==0x00080064&&!memcmp(&random,&init->random,sizeof(random)));
+ }
+ free(init);puts("PASS forward evade Triangle SEQ50 to 0D00, closed window, flag priority, retry and preserved combo/HP/MT");
+}
 static void test_forward_evade_square(gh_room_pools *pools){
  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
  for(unsigned trial=0;trial<4;++trial){
@@ -326,6 +356,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  check_idle_circle(&b);
  test_mode_one_r2(&pools);
  test_reaction_triangle(&pools);
+ test_forward_evade_triangle(&pools);
  test_forward_evade_square(&pools);
  test_dodge_triangle(&pools);
  test_reaction_square_rooms(&pools);

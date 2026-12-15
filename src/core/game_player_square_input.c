@@ -126,7 +126,16 @@ gh_player_frame_status gh_player_triangle_input_00123f44(
         if(!isfinite(angle)){*frontier=0x123ed8;return GH_PLAYER_FRAME_NUMERIC;}
         if(angle>2.35619449615478515625f){*frontier=0x123efc;return GH_PLAYER_FRAME_UNSUPPORTED;}
     }
-    if(word(p+0x15f4)&0x38000u){
+    const uint32_t flags=word(p+0x15f4);
+    /* 123F44 tests 8000 first. 123F68 branches to 1244CC with 0D
+     * before either the 20000 test or the set-one combo gate. */
+    if(!(flags&0x8000u)&&(flags&0x10000u)){
+        p[0x2f4]=p[0x2f6]=p[0x2f7]=0;
+        p[0x2f5]=0x0d;
+        *original_return=1;
+        return GH_PLAYER_FRAME_OK;
+    }
+    if(flags&0x28000u){
         *frontier=0x123f44;
         return GH_PLAYER_FRAME_UNSUPPORTED;
     }
