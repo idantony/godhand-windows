@@ -4385,9 +4385,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const gh_actor_motion *fall_motion=&enemy->motion.motion;
         const gh_object_view *fall_resource=&enemy->entry.resource;
         const uint32_t saved_hp=word(p+0x17ac);
-        const int arena_fall=md2_contact==R103_MD2_FALL&&saved_hp>12&&saved_hp<0x8000u&&
+        /* 253F04 selects 5E0 for the ordinary unmirrored 0701.
+         * 20B988/20B9B0 use the same selector-1 roll as MD2's ABC.
+         * Validate the completed sample and the post-Take ledger here. */
+        const int live_arena_fall=saved_hp>12&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&half(p+0x54a)==saved_hp-12;
-        const int md2_fall=arena_fall||(effect==0x12&&falling&&flags==4&&!p[0x2f7]&&
+        const int ordinary_fall=live_arena_fall&&canonical_triangle&&source==player&&
+            (rank==1||rank==2)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
+            behavior==0x04201002u&&status==0x08000000u&&
+            r103_arena_punch_target(enemy,dependency)&&owned_reaction_invocation(enemy)&&
+            arena_motion_sample(fall_motion,p,0x5e0,5,3,4);
+        const int md2_fall=(live_arena_fall&&md2_contact==R103_MD2_FALL)||(effect==0x12&&falling&&flags==4&&!p[0x2f7]&&
             registered_md2_player_contact(enemy,body,player)&&
             fall_motion->bound&&fall_motion->complete&&fall_motion->sequence_valid&&
             fall_motion->motion.bytes==fall_resource->bytes&&fall_motion->motion.size==fall_resource->file_extent&&
@@ -4401,7 +4409,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (flags&0x24u)&&!(flags&0x108u)&&!(behavior&0x80e020u)&&
             !(status&0x80040u)&&(int16_t)half(p+0x54a)>0&&
             !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&registered_em00_square_owner(enemy,p,effect);
-        if (airborne_square||((r104_triangle||md2_fall||pickup_fall||twin_fall) && falling && !(flags & 0x100u))) {
+        if (airborne_square||((r104_triangle||ordinary_fall||md2_fall||pickup_fall||twin_fall) && falling && !(flags & 0x100u))) {
             int recovered;
 #ifdef GH_NATIVE_STARTUP_QA
             const unsigned before_rng=body->state->random.index;
