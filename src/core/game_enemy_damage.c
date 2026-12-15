@@ -3802,9 +3802,9 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
 
 /* 274FE8 can select 0D01 before 2579C0 has issued 358. The ended
  * 5E0/5E8 still supplies SEQ 218 to 20B528, just as on the preceding
- * 0701 ticks. Only a bound 358 belongs to the get-up itself.
+ * 0701 ticks. The bound 358 or 368 identifies the get-up itself.
  * 257988 saves 276468(+17C3) in s4. 257D74 passes it as flags
- * to the same 358 binding on either side, with blend 10. */
+ * to the get-up on either side, with blend 10. */
 static int registered_twin_retake(const gh_enemy_actor *enemy,
  const gh_title_player_view *player,unsigned rank,int grounded)
 {
@@ -3813,7 +3813,7 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  const unsigned stamp=half(p+0x640),behavior=word(p+0x16d0),mirror=p[0x17c3];
  const int getup=grounded&&word(p+0x2f4)==0x00010d01u;
  const int landed=grounded&&!getup;
- const size_t row=getup?0x358:mirror?0x5e8:0x5e0;
+ const size_t row=mirror?0x5e8:0x5e0;
  /* 432464 -> 20DB14 uses the airborne selector 17B8. On the ground
   * both 430FF0 entries select 20B630 and take one draw. The second
   * draw at 20B668 needs rank >= 3, outside these captured contacts. */
@@ -3830,9 +3830,10 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
     word(p+0x16d4)==0x08001000u&&gh_actor_motion_twin_formation_sample(m,p);
  if(word(p+0x2f4)==0x000d3c00u)return !grounded&&behavior==0x04300002u&&
     word(p+0x16d4)==0x08001004u&&gh_actor_motion_twin_flank_sample(m,p);
- return (getup||word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u))&&
-    (getup?behavior==0x04200082u:(behavior&~0x80u)==0x04201002u)&&word(p+0x16d4)==0x08001000u&&
-    m->blend_frames==(getup?10u:5u)&&m->flags==2*mirror&&
+ if(word(p+0x16d4)!=0x08001000u||m->flags!=2*mirror)return 0;
+ if(getup)return m->blend_frames==10&&gh_twin_rise_contact(m,p,behavior);
+ return word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u)&&
+    (behavior&~0x80u)==0x04201002u&&m->blend_frames==5&&
     gh_actor_motion_twin_contact_sample(m,p,row,landed);
 }
 

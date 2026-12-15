@@ -215,12 +215,11 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     }
     if(power==12&&half(p+0x3ac)==0x208){
         /* 20B798 -> 20CA90 has already replaced 0D01 by 0701p0.
-         * The 358 binding still identifies the interrupted get-up. */
+         * The 358/368 binding still identifies the interrupted get-up. */
         const uint8_t *rise=elf_span(s->elf,s->elf_bytes,0x442478+4u*stamp,4);
-        return !p[0x436]&&rise&&word(rise)==0x2579c0&&(word(p+0x16d0)&~0x1000u)==0x04200082u&&
-            word(p+0x16d4)==0x08001000u&&isfinite(number(word(p+0x17cc)))&&
-            completed_registered_motion_call(s,0,10,flags)&&
-            gh_actor_motion_twin_retake_sample(s->runtime.motion,p,0x358);
+        return rise&&word(rise)==0x2579c0&&word(p+0x16d4)==0x08001000u&&
+            isfinite(number(word(p+0x17cc)))&&completed_registered_motion_call(s,0,10,flags)&&
+            gh_twin_rise_contact(s->runtime.motion,p,word(p+0x16d0)&~0x1000u);
     }
     if(power==12){
         const uint8_t *stun=elf_span(s->elf,s->elf_bytes,0x4426ac+4u*stamp,4);
@@ -230,7 +229,9 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         /* Give12 can interrupt the 24DD10 front clip before 2581FC
          * replaces it with 5F0. Both keep the original 276468 flags. */
         return (bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,flags))||
-            ((word(p+0x16d0)&~0x1000u)==0x04200082u&&word(p+0x16d4)==0x08001000u&&
+            /* An interrupted 0800 turn retains bit 0. Neither 254230
+             * nor 2542D0 consumes it. Both mask 00100000. */
+            ((word(p+0x16d0)&~0x1000u)==0x04200082u&&(word(p+0x16d4)&~1u)==0x08001000u&&
              registered_boss_front_stun_motion(s,p));
     }
     if(s->runtime.motion->blend_frames==3)

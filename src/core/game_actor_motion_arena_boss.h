@@ -178,18 +178,21 @@ static inline int gh_twin_heat_impact(const gh_actor_motion *m,const uint8_t *p)
 static inline int gh_actor_motion_twin_contact_sample(const gh_actor_motion *m,
  const uint8_t *p,size_t row,int landed)
 {
- if(!m||!p||(row!=0x5e0&&row!=0x5e8&&row!=0x358)||m->b.resource_bytes<row+8)return 0;
+ const int rise=row==0x358||row==0x368;
+ if(!m||!p||(row!=0x5e0&&row!=0x5e8&&!rise)||m->b.resource_bytes<row+8)return 0;
  uint16_t count,flags;
  const uint8_t *intervals=gh_twin_sample_intervals(m,p,1,&count,&flags);
- if(!intervals||count!=(row==0x358?2:3))return 0;
+ if(!intervals||count!=(rise?2:3))return 0;
  uint32_t pair[2];memcpy(pair,m->b.resource+row,sizeof(pair));
  if(pair[0]!=m->motion.offset||pair[1]!=m->sequence_offset)return 0;
  uint16_t records[12];memcpy(records,intervals,count*8u);
- if(!landed)return flags==(row==0x358?0x208:4)&&records[2]==flags&&
+ if(rise&&(landed||p[0x436]||m->motion.frames!=(row==0x358?71:46)||
+    records[0]||records[1]!=(row==0x358?43:25)))return 0;
+ if(!landed)return flags==(rise?0x208:4)&&records[2]==flags&&
     m->sequence_time>=records[0]&&m->sequence_time<=records[1]&&m->sequence_time<records[4];
  /* Both 48-frame falls overlap 208 and 10 from sample 34. Step
   * clamps the final cursor to 47 and increments 436 before 274FE8. */
- return row!=0x358&&m->motion.frames==48&&flags==0x218&&
+ return !rise&&m->motion.frames==48&&flags==0x218&&
     records[4]==13&&records[5]==48&&records[6]==0x208&&
     records[8]==34&&records[9]==48&&records[10]==0x10&&
     m->sequence_time>=records[8]&&m->sequence_time<=47&&p[0x436]==(m->sequence_time==47);
@@ -199,5 +202,15 @@ static inline int gh_actor_motion_twin_retake_sample(const gh_actor_motion *m,
  const uint8_t *p,size_t row)
 {
  return gh_actor_motion_twin_contact_sample(m,p,row,0);
+}
+
+/* 257D74 binds 358 with a positive stagger timer, otherwise 368.
+ * Use the issued invocation because the timer can subsequently expire.
+ * The 46-frame rise can retain or clear the stagger flag at contact. */
+static inline int gh_twin_rise_contact(const gh_actor_motion *m,const uint8_t *p,uint32_t behavior)
+{
+ if((behavior&~0x80u)!=0x04200002u)return 0;
+ return ((behavior&0x80u)&&gh_actor_motion_twin_contact_sample(m,p,0x358,0))||
+    gh_actor_motion_twin_contact_sample(m,p,0x368,0);
 }
 #endif

@@ -45,7 +45,18 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  memcpy(player->alias_f0,(float[]){0,0,2},12);
  memcpy(player->bytes+0x630,(float[]){0,0,far?0:2},12);
  memset(entry->object.view.alias_f0,0,12);memset(p+0x104,0,4);
- memcpy(p+0x5a8,&(float){1},4);memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+ /* A 0800 turn interrupted at 7502 leaves its low bit set on the
+  * next Give12, during the 1248 recoil at completed sample two. */
+ const unsigned turned=!lethal&&!amplified&&m->blend_frames==2&&
+   m->motion.offset==word(resource.bytes+0x1248)&&m->sequence_time==2&&mirror;
+ memcpy(p+0x5a8,&(float){1},4);memcpy(p+0x16d4,&(uint32_t){0x08001000u|turned},4);
+ if(turned){
+  gh_enemy202_move reject={.stage=8,.player_aux_698_known=1};
+  p[0x16d4]^=2;
+  CHECK(gh_enemy202_move_00208be0(&reject,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+   reject.frontier==0x24c0f0&&!reject.state1_phase&&!memcmp(&init->random,&saved,sizeof(saved)));
+  p[0x16d4]^=2;
+ }
  gh_hitarea_object *body=&enemy->hitareas.units[0];
  for(unsigned bad=0;bad<(lethal?13u:12u);bad++){
   gh_enemy202_move probe={.stage=8,.player_aux_698_known=1};
@@ -106,6 +117,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  m->b.sound=NULL;m->b.sound_context=&audio;
  unsigned tick=0;
  for(;tick<48;tick++){
+  if(turned&&tick==1)CHECK(p[0x16d4]&1);
   if(lethal&&tick==3){
    /* The second packet reaches the airborne 5E0/5E8 three ticks later.
     * The 20DA18 early return must leave the same fall and draw no MT. */

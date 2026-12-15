@@ -20,11 +20,12 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
     m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
     CHECK(p[0x17b8]==1&&entry->initialize.model.occurrence==3+stamp);
     const int flank=clip==6||clip==7,formation=clip==8,interrupt=formation||flank;
-    const int getup=clip==1||clip==5,landed=clip==2||clip==3,ended_fall=clip==3,ground=landed||getup;
-    const unsigned mirror=ended_fall||clip==4||clip==5;
+    const int rise=clip==9||clip==10;
+    const int getup=clip==1||clip==5||rise,landed=clip==2||clip==3,ended_fall=clip==3,ground=landed||getup;
+    const unsigned mirror=ended_fall||clip==4||clip==5||clip==10;
     const unsigned expected_flags=formation?0x820:clip==7?0x21:flank?0x31:landed?0x218:getup?0x208:4;
-    const size_t fall=mirror?0x5e8:0x5e0,row=formation?0x1b8:flank?0x1ad8:getup?0x358:fall;
-    const float sample=formation?(stamp?10:14):clip==7?4:flank?9:ended_fall?47:landed?40:clip==1?5:2;
+    const size_t fall=mirror?0x5e8:0x5e0,row=formation?0x1b8:flank?0x1ad8:rise?0x368:getup?0x358:fall;
+    const float sample=rise?(mirror?1:5):formation?(stamp?10:14):clip==7?4:flank?9:ended_fall?47:landed?40:clip==1?5:2;
     memcpy(p+0x2f4,&(uint32_t){formation?0x4200:flank?0xc3c00:getup?0xd01:0x701},4);p[0x17c3]=(uint8_t)mirror;
     gh_title_player_view player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
     CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
@@ -110,7 +111,12 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
         {7,0,2,597,0,0x04300002,36,503,4286278813u,2058033374u,0},
         /* full52/side and double interrupt 230F20 after the peer marker. */
         {8,1,2,585,0xbe76e000,0x04200002,37,69,2444049418u,3947723765u,0},
-        {8,0,2,453,0,         0x04200002,39,555,314917690u,3624701862u,1}
+        {8,0,2,453,0,         0x04200002,39,555,314917690u,3624701862u,1},
+        /* The 46-frame rise at 7714, 7849 and 7498, plus a positive roll. */
+        {9,1,2,69,0xbf45cfc0,0x04200002,63,622,2997170856u,334687569u,0},
+        {9,1,2,69,0xbd92e780,0x04200002,65,72,2355201254u,633485306u,0},
+        {10,1,2,141,0xbf45cfc0,0x04200082,62,98,3842864249u,3609412517u,0},
+        {10,0,2,417,0xbe514600,0x04200082,47,376,1548374283u,1581213368u,1}
     };
     for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);++i){
         if(cases[i].stamp!=stamp||cases[i].clip!=clip)continue;
@@ -141,7 +147,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             if(trial==7)++entry->resource.source.generation;
             if(trial==8)m->b.borrowed_resource_handle=1;
             if(trial==9)m->sequence_time++;
-            if(trial==10){m->sequence_time=formation?9:getup?44:13;memcpy(p+0x41c,&m->sequence_time,4);}
+            if(trial==10){m->sequence_time=formation?9:rise?26:getup?44:13;memcpy(p+0x41c,&m->sequence_time,4);}
             if(trial==11)p[0x17b8]=2;
             if(trial==12)p[0x2f7]=1;
             if(trial==13)p[0x17c3]^=1;
@@ -255,7 +261,8 @@ static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *ini
         CHECK(!check_r103_twin_fall_clip(owner,init,stamp,getup,elf,elf_size,effects,disc));
     CHECK(!check_r103_twin_fall_clip(owner,init,1,2,elf,elf_size,effects,disc));
     CHECK(!check_r103_twin_fall_clip(owner,init,0,3,elf,elf_size,effects,disc));
-    for(unsigned stamp=0;stamp<2;stamp++)for(unsigned clip=4;clip<=8;clip++){
+    for(unsigned stamp=0;stamp<2;stamp++)for(unsigned clip=4;clip<=10;clip++){
+        if(clip==9&&!stamp)continue;
         if(clip==7&&stamp)continue;
         CHECK(!check_r103_twin_fall_clip(owner,init,stamp,clip,elf,elf_size,effects,disc));
     }
