@@ -5963,7 +5963,18 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     const gh_enemy_entry *entry=model->enemy_entry;
     const gh_actor_motion *motion=model->motion_owner;
     const uint32_t dependency=w(model->root.bytes+0x564);
-    if((dependency==0x214||dependency==0x215)&&w(model->root.bytes+0x2f4)==0x00014200u&&
+    /* EM00 shares 230F20's 1B8/1BC call. Only the first literal CORE70
+     * record uses this centered occlusion path. Do not treat its later
+     * local 1:6 as an EM14/15 bank request. */
+    const gh_actor_motion_invocation *call=motion?&motion->original_call:NULL;
+    const int md0_core=dependency==0x200&&!bank&&program==0x70&&!origin->record_index&&
+       gh_enemy_entry_model_is_default_counter(model)&&gh_enemy_entry_model_has_registered_resource(model)&&
+       !entry->request.dependency_flags&&entry->initialize.model.occurrence==0&&
+       call&&call->complete&&call->release_previous&&call->model==model&&call->work==entry->b.work&&
+       call->resource==origin->resource&&call->resource_bytes==origin->resource_bytes&&
+       call->motion_offset==motion->motion.offset&&call->candidate_offset==origin->sequence_offset&&
+       !call->start_frame_bits&&call->blend_frames==5&&!(call->flags&~2u);
+    if((md0_core||dependency==0x214||dependency==0x215)&&w(model->root.bytes+0x2f4)==0x00014200u&&
        motion&&motion->b.model==model&&motion->b.resource==entry->resource.bytes&&
        origin->resource==entry->resource.bytes&&origin->resource_bytes==entry->resource.file_extent&&
        origin->resource_bytes>=0x1c0&&motion->motion.offset==w(origin->resource+0x1b8)&&

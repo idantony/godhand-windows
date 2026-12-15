@@ -68,6 +68,9 @@ gh_voice_status __wrap_gh_audio_output_play(gh_audio_output *out,const gh_adpcm_
  C(left>=0&&right>=0);
  for(size_t i=0;i<pcm->frames;i++)voice_record.nonzero+=pcm->samples[i]!=0;
  const uint64_t consumed_hash=hash((const uint8_t *)pcm->samples,pcm->frames*sizeof(*pcm->samples));
+ /* The fixture starts with a fresh voice engine. Its own pitch draw, not
+  * a later live run's draw, determines the resampled frame count. */
+ if(wanted_program==0x70)C(pcm->frames==15583&&consumed_hash==UINT64_C(0x2af2e04aa607b926));
  C(!seen_core);++seen_core;
  printf("SEQ_PCM_CAPTURE frames%zu hash%016llX\n",pcm->frames,(unsigned long long)consumed_hash);
  C(voice_record.nonzero);voice_record.plays++;voice_record.live=1;*handle=voice_record.plays;return GH_VOICE_OK;
@@ -98,7 +101,17 @@ static gh_actor_motion_status proof_sound(void *context,const gh_motion_sound_re
  C(gh_actor_motion_sequence_sound_proof(request,&proof));
  C(!proof.source_bank&&proof.source_program==wanted_program&&!proof.variations&&proof.program==wanted_program);
 
- if(!b->calls){
+ if(wanted_program==0x70&&!b->calls){
+  C(motion&&motion==request->model->motion_owner&&proof.record_index==0&&
+    proof.sequence_offset==word(proof.resource+0x1bc)&&motion->motion.offset==word(proof.resource+0x1b8));
+  gh_motion_sound_request copy=*request;
+  C(!gh_actor_motion_sequence_sound_proof(&copy,&proof));
+  copy.sequence_record[0]^=1;
+  unsigned owner=0;uint32_t handle=0;
+  C(gh_se_voice_request_attached_sequence(b->voices,&owner,&owner,request->model,-1,0,0x70,
+    0,0,recovery_probe,b->tables,NULL,NULL,&handle,&copy)==GH_VOICE_UNSUPPORTED&&!handle&&
+    !request->model->sound_borrowers&&!voice_record.plays);
+ }else if(!b->calls){
   gh_actor_model *model=request->model;gh_actor_motion *current=&b->enemy->motion.motion;
   gh_motion_sound_request copy=*request;C(!gh_actor_motion_sequence_sound_proof(&copy,&proof));
   unsigned copied_owner=0;uint32_t copied=0;
@@ -167,7 +180,14 @@ static gh_actor_motion_status proof_sound(void *context,const gh_motion_sound_re
 }
 /* Third case uses the real R103 EM04 factory row, original1B40/1B44 motion/SEQ
  * and fixed CORE8D record. Transport remains device-free. */
-static int verify_case(const char *iso,int turn){const int boss=turn==2;const unsigned resource_kind=boss?0x204:0x202;wanted_program=turn?0x8d:0x8e;wanted_slot=turn?92:93;gh_disc*disc;C(!gh_disc_open(iso,&disc));size_t roomBytes,emBytes,coreBytes;uint8_t*roomData=load(disc,boss?"st1/r103.dat":turn?"st1/r101.dat":"st1/r100.dat",&roomBytes),*emData=load(disc,boss?"em/em04.dat":"em/em02.dat",&emBytes),*coreData=load(disc,"etc/core_usa.bin",&coreBytes);size_t elfBytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t*elf=malloc(elfBytes);C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elfBytes));uint64_t roomHash=hash(roomData,roomBytes),emHash=hash(emData,emBytes),coreHash=hash(coreData,coreBytes);gh_bundle roomBundle,coreBundle;C(!gh_bundle_open(roomData,roomBytes,&roomBundle)&&!gh_bundle_open(coreData,coreBytes,&coreBundle));gh_bundle_entry idd,ems;C(!gh_id_find_language_data(&coreBundle,&idd)&&!gh_bundle_find(&roomBundle,"EMS",0,&ems));
+static int verify_case(const char *iso,int test_case){
+ const int linked=test_case==3,turn=linked?0:test_case,boss=turn==2;
+ const unsigned resource_kind=boss?0x204:0x202;
+ const unsigned stamp=linked?28:boss?1:turn?9:0;
+ const unsigned motion_row=linked?0x1b8:boss?0x1b40:turn?0xdc:0xb94;
+ wanted_program=linked?0x70:turn?0x8d:0x8e;
+ wanted_slot=linked?74:turn?92:93;
+ gh_disc*disc;C(!gh_disc_open(iso,&disc));size_t roomBytes,emBytes,coreBytes;uint8_t*roomData=load(disc,boss?"st1/r103.dat":turn?"st1/r101.dat":"st1/r100.dat",&roomBytes),*emData=load(disc,boss?"em/em04.dat":"em/em02.dat",&emBytes),*coreData=load(disc,"etc/core_usa.bin",&coreBytes);size_t elfBytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t*elf=malloc(elfBytes);C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elfBytes));uint64_t roomHash=hash(roomData,roomBytes),emHash=hash(emData,emBytes),coreHash=hash(coreData,coreBytes);gh_bundle roomBundle,coreBundle;C(!gh_bundle_open(roomData,roomBytes,&roomBundle)&&!gh_bundle_open(coreData,coreBytes,&coreBundle));gh_bundle_entry idd,ems;C(!gh_id_find_language_data(&coreBundle,&idd)&&!gh_bundle_find(&roomBundle,"EMS",0,&ems));
  gh_heap*heap;C(!gh_heap_create(64*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&roomBundle,heap));gh_game_init_state*init=calloc(1,sizeof(*init));C(init);gh_game_init_state_initialize(init);uint32_t frontier;C(!gh_hitarea_objects_construct_001fde00(init,&frontier));gh_boot_work work={0};work.room=boss?0x103:turn?0x101:0x100;work.phase569=2;uint32_t seDisabled=0x20000000;memcpy((uint8_t*)&work+0x5e4,&seDisabled,4);uint8_t saveBytes[GH_CORE_SAVE_BYTES];gh_core_save_view save={saveBytes,sizeof(saveBytes)};C(!gh_core_save_system_init(save));uint8_t state=0;float rate=1;C(!gh_game_init_002a5b18(init,&work,&state,&rate,save));rate=1;
  gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));gh_game_cockpit*cockpit;C(!gh_game_cockpit_create(runtime,ids,&init->random,&cockpit)&&!gh_game_cockpit_initialize_00140c88(cockpit,save));
  gh_game_math_globals math={0};C(!gh_game_math_globals_from_elf(&math,elf,elfBytes)&&!gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff));gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elfBytes));gh_camera_envelope camera={0};C(!gh_game_camera_envelope_from_elf(&camera,elf,elfBytes,&frontier));gh_enemy_node_names names={0};C(!gh_enemy_node_names_from_elf(&names,elf,elfBytes));
@@ -183,20 +203,21 @@ static int verify_case(const char *iso,int turn){const int boss=turn==2;const un
  b.entry.boot_elf=elf;b.entry.boot_elf_bytes=elfBytes;
 
  C(!fesetround(FE_TOWARDZERO));
- unsigned physical=0;while(physical<room.active[8]&&room.active[12+physical*24+0x13]!=(boss?1:turn?9:0))physical++;C(physical<room.active[8]);
+ unsigned physical=0;while(physical<room.active[8]&&room.active[12+physical*24+0x13]!=stamp)physical++;C(physical<room.active[8]);
  uint8_t *row=room.active+12+physical*24;put(row+8,word(row+8)&0x7fffffffu);
  fprintf(stderr,"FACTORY_ROW physical%u kind%u dep%u appearance%u dead%u\n",physical,row[0x12]+0x200,row[0x11]+0x200,row[0x10],row[0x14]);
  gh_enemy_request request;int spawn;int16_t savedHP;
  C(!gh_enemy_request_from_room_00294ca0(&room,physical,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&request,&spawn,&savedHP,&frontier));
- C(spawn&&request.object_kind==resource_kind&&request.dependency_kind==(boss?0x215:turn?0x200:0x20a)&&request.entry_number==(boss?1:turn?9:0)&&request.appearance==(boss?15:turn?4:3));
+ C(spawn&&request.object_kind==resource_kind&&request.dependency_kind==(boss?0x215:(linked||turn)?0x200:0x20a)&&
+   request.entry_number==stamp&&request.appearance==(linked?0:boss?15:turn?4:3));
  gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));gh_game_title_player *actor=NULL;C(enemy);
  gh_actor_motion_status entered=gh_enemy_actor_enter_002905d0(enemy,&b,&request,0,0,&actor);
  fprintf(stderr,"FACTORY_TURN_ENTRY status%d frontier%08X stage%u\n",entered,enemy->frontier,enemy->stage);
  C(!entered&&actor&&enemy->stage==13);
  gh_actor_model *model=&enemy->entry.initialize.model.model;uint8_t *raw=actor->view.bytes;
- C(gh_enemy_entry_model_is_registered(model)&&word(raw+0x564)==(boss?0x215:turn?0x227:0x20a));
+ C(gh_enemy_entry_model_is_registered(model)&&word(raw+0x564)==(linked?0x200:boss?0x215:turn?0x227:0x20a));
 
- put(raw+0x2f4,boss?0x00011700:0x00016c00);memcpy(actor->view.alias_f0,(float[4]){0,0,1,1},16);
+ put(raw+0x2f4,linked?0x00014200:boss?0x00011700:0x00016c00);memcpy(actor->view.alias_f0,(float[4]){0,0,1,1},16);
  gh_game_scene_tables audio_tables={0};C(!gh_scene_actors_reset_0012e800(&audio_tables));
  gh_audio_registry *registry;gh_se_voice_engine *voices;gh_se_mix mix;
  C(!gh_audio_registry_create(&registry)&&!gh_audio_startup_load(registry,disc));
@@ -205,7 +226,8 @@ static int verify_case(const char *iso,int turn){const int boss=turn==2;const un
  proof_bridge bridge={.voices=voices,.tables=&audio_tables,.enemy=enemy};
  gh_actor_motion *motion=&enemy->motion.motion;gh_actor_motion_bindings mb=motion->b;mb.sound=proof_sound;mb.sound_context=&bridge;
  gh_actor_motion_call bind={0};const uint8_t *resource=enemy->entry.resource.bytes;
- C(!gh_actor_motion_call_open_parameters_002a8578(&bind,motion,&mb,word(resource+(boss?0x1b40:turn?0xdc:0xb94)),word(resource+(boss?0x1b44:turn?0xe0:0xb98)),0,10,0,1));
+ C(!gh_actor_motion_call_open_parameters_002a8578(&bind,motion,&mb,word(resource+motion_row),
+   word(resource+motion_row+4),0,linked?5:10,0,1));
  gh_actor_motion_status bound=gh_actor_motion_call_step_002a8578(&bind);fprintf(stderr,"PROOF_BIND status%u frontier%08X\n",bound,bind.frontier);C(!bound&&bind.complete);
  const gh_game_mt mt_before=init->random;
  const uint8_t *seq=resource+motion->sequence_offset;
@@ -214,7 +236,7 @@ static int verify_case(const char *iso,int turn){const int boss=turn==2;const un
  for(unsigned i=0;i<count;i++){const uint8_t *record=resource+table+i*12;
   if((record[2]|(unsigned)record[3]<<8)==(unsigned)wanted_program&&!record[8]){
    float time=(float)(record[0]|(unsigned)record[1]<<8);memcpy(raw+0x430,&time,4);
-   printf("AUTHORED_CORE8D_8E room%03X dep%X row%X seq%zX frame%.0f index%u\n",work.room,word(raw+0x564),boss?0x1b40:turn?0xdc:0xb94,motion->sequence_offset,time,i);found++;break;}}
+   printf("AUTHORED_TURN room%03X dep%X row%X seq%zX frame%.0f index%u\n",work.room,word(raw+0x564),motion_row,motion->sequence_offset,time,i);found++;break;}}
  C(found);
  gh_actor_motion_status status=gh_actor_motion_sequence_002c7fd0(motion,1,GH_STATIC_BINARY32_REFERENCE,&frontier);
  C(status==GH_ACTOR_MOTION_UNSUPPORTED&&bridge.calls==1&&frontier==0x2cbf78);
@@ -224,10 +246,11 @@ static int verify_case(const char *iso,int turn){const int boss=turn==2;const un
  put(raw+0x2f4,0x00010500); /* queued source survives later action selection */
  C(!gh_se_voice_update(voices));gh_se_voice_info info;C(!gh_se_voice_query(voices,bridge.handle,&info)&&info.native_voice&&!info.pending&&info.sample_slot==wanted_slot&&voice_record.plays>=1&&voice_record.nonzero);
  C(seen_core==1);
+ if(linked)C(info.program==0x70&&info.rate==22050&&info.frames==15583);
  C(!memcmp(&mt_before,&init->random,sizeof(mt_before)));
  printf("TURN_GAMEPLAY_MT_UNCHANGED source_variations0\n");
  printf("TURN_PCM requested%d selected%d slot%u frames%zu rate%u plays%u nonzero%zu\n",wanted_program,info.program,info.sample_slot,(size_t)info.frames,info.rate,voice_record.plays,voice_record.nonzero);
  C(!gh_se_voice_abort_attached_owner(voices,&bridge)&&!model->sound_borrowers);
  gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);C(!gh_enemy_actor_shutdown_native(enemy));free(enemy);free(effects);free(esp);free(emit);free(effect_core);
  C(!gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&!gh_collision_pairs_sweep_002ba250(&pairs,&frontier));C(!fesetround(FE_TONEAREST));C(!gh_collision_scroll_mutation_release(&scroll));gh_scene_ray_triangle_state_release(&actors);C(!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_pairs_release(&pairs));C(!gh_game_cockpit_destroy(cockpit));gh_id_runtime_destroy(runtime);free(ids);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));C(roomHash==hash(roomData,roomBytes)&&emHash==hash(emData,emBytes)&&coreHash==hash(coreData,coreBytes));free(init);free(elf);free(coreData);free(emData);free(roomData);gh_disc_close(disc);puts("PASS registered authored CORE8D_8E: retry, descriptor/sample/decode guards, PCM after later action, unchanged MT and release");return 0;}
-int main(int argc,char **argv){C(argc==2);C(!verify_case(argv[1],0));C(!verify_case(argv[1],1));C(!verify_case(argv[1],2));return 0;}
+int main(int argc,char **argv){C(argc==2);C(!verify_case(argv[1],0));C(!verify_case(argv[1],1));C(!verify_case(argv[1],2));C(!verify_case(argv[1],3));return 0;}
