@@ -446,6 +446,24 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    gh_enemy202_move next={.stage=8,.dispatch_pc=0x24c0f0};
    C(gh_enemy202_move_00208be0(&next,enemy,&player,elf,elfBytes)&&next.frontier==0x26ef60&&
      m->sequence_time==3&&release.sentinel_calls==2);
+   gh_enemy202_move fade={.enemy=enemy,.runtime={.entry=&enemy->entry},.stage=8,
+     .dispatch_pc=0x25e600,.pending_ai_pc=0x25f1f0,.death_fade_phase=16,.death_item=0x3c3};
+   put(a+0x2f4,0x202);put(a+0x16d4,0x08000002);
+   for(unsigned bad=0;bad<9;bad++){
+    if(bad==1)put(a+0x560,0x3c4);
+    if(bad==2)a[0x54a]=1;
+    if(bad==3)fade.death_fade_phase=7;
+    if(bad==4)fade.death_drop.selected_kind=0x3c3;
+    if(bad==5)put(a+0x16d4,0x08000000);
+    if(bad==6)enemy->entry.resource.source.generation++;
+    if(bad==7)enemy->entry.published=0;
+    if(bad==8)a[0x640]=3;
+    C(gh_enemy202_move_has_selected_currency_drop(&fade,enemy,0x3c3)==!bad);
+    if(bad==6)enemy->entry.resource.source.generation--;
+    put(a+0x560,0x3c3);a[0x54a]=0;fade.death_fade_phase=16;fade.death_drop.selected_kind=0;
+    put(a+0x16d4,0x08000002);enemy->entry.published=1;a[0x640]=2;
+   }
+   C(!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
    goto release_contact;
   }
   if(stunned){

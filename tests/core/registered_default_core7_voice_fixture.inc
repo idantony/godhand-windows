@@ -180,23 +180,25 @@ static void verify_registered_exchanged_core7(gh_enemy_entry *template,gh_disc *
  const int16_t room=template->b.work->room;
  const uint32_t flags=word((uint8_t *)template->b.work+0x5e4);
  const gh_game_mt random=*input->random;
- template->b.work->room=0x101;
- size_t bytes;uint8_t *data=read_file(disc,"st1/r101.dat",&bytes);
+ for(int west=0;west<=1;west++){
+ const unsigned target=west?0x105:0x101,stamp=west?2:9;
+ template->b.work->room=(int16_t)target;
+ size_t bytes;uint8_t *data=read_file(disc,west?"st1/r105.dat":"st1/r101.dat",&bytes);
  gh_bundle bundle;gh_bundle_entry ems;gh_game_prepare prepare={0};gh_room_state authored;
  uint8_t state=0,stop=1;int loaded=0;gh_em_scene_placements placement={.stop_flag=&stop};
  C(!gh_bundle_open(data,bytes,&bundle)&&!gh_bundle_find(&bundle,"EMS",0,&ems)&&
-   !gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},0x101,&state)&&
-   !gh_room_state_select_002bebc8(&prepare,0x101,0,&authored)&&
+   !gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},target,&state)&&
+   !gh_room_state_select_002bebc8(&prepare,target,0,&authored)&&
    !gh_em_scene_bind_native_00294c68(&placement,&authored,&ems,template->b.work,0,
      GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&loaded)&&loaded);
  unsigned physical=0;
- while(physical<authored.active[8]&&authored.active[12+physical*24+0x13]!=9)++physical;
+ while(physical<authored.active[8]&&authored.active[12+physical*24+0x13]!=stamp)++physical;
  C(physical<authored.active[8]);
- authored.active[12+physical*24+11]&=0x7f; /* Unit fixture invokes original SetEm(9). */
+ if(!west)authored.active[12+physical*24+11]&=0x7f; /* Unit fixture invokes original SetEm(9). */
  gh_enemy_request request;int spawn=0;int16_t saved=0;uint32_t pc=0;
  C(!gh_enemy_request_from_room_00294ca0(&authored,physical,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,
-    &request,&spawn,&saved,&pc)&&spawn&&request.entry_number==9&&request.dependency_kind==0x200&&
-    request.dependency_flags==1&&request.appearance==4&&!request.flags);
+    &request,&spawn,&saved,&pc)&&spawn&&request.entry_number==stamp&&request.dependency_kind==0x200&&
+    request.dependency_flags==1&&request.appearance==(west?0:4)&&!request.flags);
  memcpy((uint8_t *)template->b.work+0x5e4,&(uint32_t){flags|0x20000000u},4);
  gh_enemy_entry entry={0};int original=0;
  const gh_actor_model_status status=gh_enemy_entry_002905d0(&entry,&template->b,&request,0,0,&original);
@@ -207,8 +209,11 @@ static void verify_registered_exchanged_core7(gh_enemy_entry *template,gh_disc *
    word(entry.object.view.bytes+0x564)==0x227&&!gh_enemy_entry_model_is_default_counter(&entry.initialize.model.model));
  verify_registered_default_core7(&entry,disc,registry,input,1);
  verify_registered_default_grab134(&entry,disc,registry,input,1);
- check_card_fall_b4(&entry,disc,registry,input,&bundle);
- check_card_long_voice(&entry,disc,registry,input,&bundle,dvd);
+ if(!west){
+  check_card_fall_b4(&entry,disc,registry,input,&bundle);
+  check_card_long_voice(&entry,disc,registry,input,&bundle,dvd);
+ }
  C(!gh_enemy_entry_abort_prefix(&entry));free(data);
  template->b.work->room=room;*input->random=random;
+ }
 }

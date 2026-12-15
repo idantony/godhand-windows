@@ -201,13 +201,27 @@ int gh_enemy202_move_has_selected_fallback_drop(const gh_enemy202_move *s,
     registered_default_drop_owner(s);
 }
 
+/* 292048 maps the item carried by the R105 exchange directly to 3C3.
+ * The caller set the drop bit before lookup. There is no lottery here. */
+static int r105_authored_currency(const gh_enemy_actor *enemy)
+{
+ const gh_enemy_entry *e=&enemy->entry;
+ const uint8_t *p=e->object.view.bytes;
+ return p&&e->object.view.size>=0x16d8&&word(p+0x2f4)==0x0202&&
+    word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&half(p+0x640)==2&&
+    !half(p+0x54a)&&(word(p+0x16d4)&0x101002u)==2&&
+    gh_enemy_entry_model_is_r105_em27(&e->initialize.model.model);
+}
+
 int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
     const gh_enemy_actor *enemy,uint16_t kind)
 {
  if(!s||!enemy||s->enemy!=enemy||s->runtime.entry!=&enemy->entry||
     s->stage!=8||s->dispatch_pc!=0x25e600||s->pending_ai_pc!=0x25f1f0||
-    s->death_fade_phase!=DEATH_DROP_CURRENCY||kind!=0x3c4||s->death_item!=kind||
-    (s->death_drop.selected_kind&&s->death_drop.selected_kind!=kind))return 0;
+    s->death_item!=kind||(s->death_drop.selected_kind&&s->death_drop.selected_kind!=kind))return 0;
+ if(kind==0x3c3)return s->death_fade_phase==DEATH_DROP_AUTHORED&&!s->death_drop.selected_kind&&
+    r105_authored_currency(enemy);
+ if(s->death_fade_phase!=DEATH_DROP_CURRENCY||kind!=0x3c4)return 0;
  const gh_enemy_entry *e=&enemy->entry;const uint8_t *p=e->object.view.bytes;
  return p&&e->object.view.size>=0x16d8&&word(p+0x2f4)==0x0202&&
     !half(p+0x54a)&&(word(p+0x16d4)&2u)&&word(p+0x560)==0xffff&&
@@ -247,7 +261,8 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
             gh_enemy201_is_r200_entry(&entry->request,entry->b.work->room);
         if(item==0x9c1&&r101_arena_em27(s->enemy->b.entry.work,p))
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
-        else if(r101_key_card||r200_key||(item==0x3c3&&r101_arena_em27(s->enemy->b.entry.work,p))||
+        else if(r101_key_card||r200_key||(item==0x3c3&&(r101_arena_em27(s->enemy->b.entry.work,p)||
+                r105_authored_currency(s->enemy)))||
                 (r103_arena_boss(&s->enemy->entry)&&item==(stamp==0?0x3d1u:0x3d7u))){
             s->death_item=(uint16_t)item;
             s->death_fade_phase=DEATH_DROP_AUTHORED;

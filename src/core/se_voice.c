@@ -575,6 +575,27 @@ static int r105_em27_voice_source(const struct voice *v)
     h(root->bytes+0x2fe)==0x202&&w(root->bytes+0x564)==0x227&&h(root->bytes+0x640)==2;
 }
 
+static int r105_escape_counter_clip(const struct voice *v)
+{
+ const gh_actor_model *model=v->model;
+ if(!r105_em27_voice_source(v)||!gh_enemy_entry_model_is_r105_em27(model)||
+    w(model->root.bytes+0x2f4)!=0x01011d01u||!model->motion_owner)return 0;
+ const gh_actor_motion *m=model->motion_owner;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ const gh_object_view *r=&model->enemy_entry->resource;
+ if(!m->bound||!m->complete||!m->sequence_valid||m->b.model!=model||m->b.work!=model->work||
+    m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||m->motion.bytes!=r->bytes||
+    m->motion.size!=r->file_extent||m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||
+    m->b.borrowed_resource_handle||m->b.borrowed_resource_pools||m->b.borrowed_resource_snapshot_known||
+    !c->complete||!c->release_previous||c->model!=model||c->work!=model->work||
+    c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
+    c->candidate_offset!=m->sequence_offset||c->start_frame_bits||c->blend_frames||c->flags||
+    m->start_frame_bits||m->blend_frames||m->flags||r->file_extent<0x538)return 0;
+ for(unsigned row=0x528;row<=0x530;row+=8)
+    if(m->motion.offset==w(r->bytes+row)&&m->sequence_offset==w(r->bytes+row+4))return 1;
+ return 0;
+}
+
 static const uint8_t *r104_em03_voice_actor(const struct voice *v)
 {
  const gh_actor_model *m=v->model;
@@ -1742,7 +1763,7 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
   const int card_counter=state==0x1d01&&actor[0x2f6]==1&&actor[0x2f7]==1&&
       v->model->enemy_entry&&gh_effect_registered_r101_em27_short_owner(
           v->model,&v->model->enemy_entry->object.view);
-  const int west_counter=r100_stamp31_counter_voice_actor(v);
+  const int west_counter=r100_stamp31_counter_voice_actor(v)||r105_escape_counter_clip(v);
   const uint8_t *gate_actor=r102_voice_actor(v);
   const unsigned west_stamp=h(actor+0x640);
   const int west_formation=v->model->root.size>=0x16c8&&w(actor+0x16c4)==6&&actor[0x1650]==2&&
@@ -3152,7 +3173,7 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
   const int north_floor=north&&!north[0x2f7]&&
       ((state==0x0301&&north[0x2f6]==3)||(state==0x0401&&north[0x2f6]==5)||
        (state==0x0102&&north[0x2f6]==1));
-  if(!arena_counter&&!arena_knockdown&&!boss_knockdown&&!r200_wall_death&&!north_floor&&!r100_stamp31_counter_voice_actor(v)&&!((dep==0x203&&stamp==19)||(dep==0x200&&stamp==20)||
+  if(!arena_counter&&!arena_knockdown&&!boss_knockdown&&!r200_wall_death&&!north_floor&&!r100_stamp31_counter_voice_actor(v)&&!r105_escape_counter_clip(v)&&!((dep==0x203&&stamp==19)||(dep==0x200&&stamp==20)||
        r100_em0a_formation_source(v)||stamp8_death||at3_death||north_death||sequence_landing||gate_blowaway||gate_em03||area11_em02_death||east_counter||r102_seven_standing_death_voice(v)))return 0;
  }else if(!v->combat_profile)return 0;
  if(w(p+4)!=0x0420006cu||w(p+8)!=0x25a||w(p+12)!=0x00200000u||
@@ -3465,7 +3486,8 @@ static int em00_counter_voice_model(const struct voice *v)
  const int card=actor[0x2f6]==1&&actor[0x2f7]==1&&
     model->enemy_entry&&gh_effect_registered_r101_em27_short_owner(
         model,&model->enemy_entry->object.view);
- return (ordinary||wave4||card||r103_em00_voice_actor(v))&&h(actor+0x2f4)==0x1d01;
+ return (ordinary||wave4||card||r103_em00_voice_actor(v)||
+    (v->requested_program==0x123&&r105_escape_counter_clip(v)))&&h(actor+0x2f4)==0x1d01;
 }
 
 static int paired_grab_player_voice_model(const struct voice *v)
@@ -4824,7 +4846,8 @@ typedef struct {
 static int default_grab_sequence_resource(const struct voice *v)
 {
  const gh_actor_model *model=v->model;
- if(!model||!gh_enemy_entry_model_is_default_counter(model))return 0;
+ if(!model||(!gh_enemy_entry_model_is_default_counter(model)&&
+    !(r105_em27_voice_source(v)&&gh_enemy_entry_model_is_r105_em27(model))))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
  const gh_object_source_witness *captured=&v->default_grab_source,*current=&r->source;
  gh_bundle_entry md;
@@ -4844,6 +4867,7 @@ static int default_grab_sequence_origin(const struct voice *v,
     !origin||origin->source_bank||origin->bank||origin->source_program!=program||
     origin->program!=(int)program||origin->source_flags||origin->variations||
     !default_grab_sequence_resource(v))return 0;
+ if(r105_em27_voice_source(v)&&!r105_escape_counter_clip(v))return 0;
  const gh_actor_motion *motion=v->model->motion_owner;
  if(!motion)return 0;
  const gh_actor_motion_invocation *call=&motion->original_call;
@@ -6037,7 +6061,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       model->enemy_entry->request.object_kind==0x202&&
       model->enemy_entry->request.dependency_kind>=0x200&&
       model->enemy_entry->request.dependency_kind<=0x203&&
-      w(model->root.bytes+0x564)>=0x200&&w(model->root.bytes+0x564)<=0x203){
+      ((w(model->root.bytes+0x564)>=0x200&&w(model->root.bytes+0x564)<=0x203)||
+       (r105_em27_voice_source(v)&&h(model->root.bytes+0x2f4)==0x1d01))){
     /* The same completed caller authors CORE7 and134. Retain its exact
      * requested program as well as C1/source; it is not a model allowlist. */
     v->sequence_default_grab=2;v->counter_resource=origin->resource;

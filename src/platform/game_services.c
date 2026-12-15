@@ -7605,7 +7605,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
   }else if(kind==0x30a||kind==0x304||kind==0x33f||
       (kind==0x309&&gh_om309_break_factory(model)==&s->om_factory))opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
   else if(kind==0x363||(s->b.work->room==0x101&&kind==0x3c3)||
-      ((gh_om_roulette_orbs(kind)||kind==0x3c1)&&gh_om_runtime_pickup_supported(s->b.work->room,kind)&&
+      ((gh_om_roulette_orbs(kind)||kind==0x3c1||kind==0x3c3)&&gh_om_runtime_pickup_supported(s->b.work->room,kind)&&
        gh_om_factory_runtime_item_owner(&s->om_factory,&model->root,kind,&registered_item)&&
        &registered_item->initialization->model==model)||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
       (s->b.work->room==0x100&&kind==0x3d8)||(kind>=0x3d3&&kind<=0x3d7))
@@ -8413,7 +8413,7 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
     !gh_enemy_entry_model_is_registered(live.model))return declared?-1:0;
  /* 2925EC..292610 chooses currency independently of room/dependency.
   * Only this exact live death cursor may extend the native item domain. */
- if(kind==0x3c4&&live.move202->death_fade_phase==7)
+ if((kind==0x3c4&&live.move202->death_fade_phase==7)||(kind==0x3c3&&s->b.work->room==0x105))
   return gh_enemy202_move_has_selected_currency_drop(live.move202,enemy,kind)?1:-1;
  /* The suspended move owns this exact selected item and its pending
   * factory call; the OM factory authenticates the requested resource. */
@@ -8477,7 +8477,8 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
  if(!source->alias_f0||source->bytes[0x2f4]!=2||source->bytes[0x2f5]!=2){
   *frontier=0x2929a8;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
- const gh_object_step_status status=om_spawn_dropped_item_002923e8(s,drop,source,kind,!drop->selected_kind&&!boss_drop&&!key_drop&&!wave4_loot,frontier);
+ const gh_object_step_status status=om_spawn_dropped_item_002923e8(s,drop,source,kind,!drop->selected_kind&&!boss_drop&&!key_drop&&!wave4_loot&&
+     !(registered&&kind==0x3c3),frontier);
  return !status?GH_ACTOR_MOTION_OK:status==GH_OBJSTEP_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
 }
 
@@ -8555,7 +8556,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   {0x3d0,1.0f,1000,0xdc},
   {0x3d1,0.5f,500,0xdf}
  };
- if(kind==0x3c1||kind==0x3d6||kind==0x3d7){
+ if(kind==0x3c1||kind==0x3d6||kind==0x3d7||(kind==0x3c3&&room==0x105)){
   const gh_om_object *owner=NULL;
   if(!gh_om_factory_runtime_item_owner(&s->om_factory,item,kind,&owner))return GH_OBJSTEP_ARGUMENT;
  }
@@ -8574,7 +8575,8 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
  const int key_card=room==0x101&&kind==0x3e3;
  const int road_key=room==0x200&&kind==0x3d9;
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
- const int large_currency=room==0x101&&kind==0x3c3;
+ /* 429AC0[3C3-3BC] selects 1C1794, which passes 500 to 1C2408. */
+ const int large_currency=kind==0x3c3&&gh_om_runtime_pickup_supported(room,kind);
  if((room==0x100||room==0x101||room==0x102)&&kind==0x3df)return om_attack_boost_0012c708(s,pickup,item,frontier);
  if(!(kind==0x3d6||
       (room>=0x100&&room<=0x103&&kind==0x3c4)||heal||d7_currency||key_card||road_key||placed_currency||large_currency||devil_currency))return GH_OBJSTEP_ARGUMENT;

@@ -187,9 +187,9 @@ static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bi
 {
  const int heat=kind==0x3e2;
  char path[24];snprintf(path,sizeof(path),"om/om%02x.dat",kind&255u);
- const int currency=kind==0x3d6||kind==0x3d7;
+ const int currency=kind==0x3c3||kind==0x3d6||kind==0x3d7;
  size_t bytes;uint8_t *data=load(disc,path,&bytes);
- C(bytes==(currency?10208u:5472u));
+ C(bytes==(kind==0x3c3?16480u:currency?10208u:5472u));
  gh_stage_slots slots={0};gh_game_objects *resources=NULL;
  C(!gh_game_objects_create(&slots,1,&resources)&&!gh_stage_slots_reset(&slots,NULL));
  int added=0;C(!gh_game_objects_add_pinned_001fece0(resources,kind,data,bytes,&added)&&added);
@@ -476,6 +476,8 @@ int main(int argc,char**argv){C(argc==3);check_gold_queue();check_carry_entries(
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d7,0x100);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d7,0x103);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d6,0x105);
+ check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c3,0x105);
+ C(!gh_om_runtime_pickup_supported(0x105,0x3e3)&&!gh_om_runtime_pickup_supported(0x104,0x3c3));
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3e1,0x101);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3e0,0x101);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3de,0x101);
