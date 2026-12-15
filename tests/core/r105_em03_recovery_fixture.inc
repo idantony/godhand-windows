@@ -273,9 +273,41 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
    fall.reaction_resource_offset==0x5e0&&fall.state1_phase==7&&release.sentinel_calls==1&&
    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  release.pause=0;
+ fall.substate67_motion.candidate_offset++;
+ C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.frontier==0x253de8&&
+   fall.state1_phase==7&&release.sentinel_calls==1&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ fall.substate67_motion.candidate_offset--;
  C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.state1_phase==8&&
    release.sentinel_calls==2&&m->motion.offset==word(m->b.resource+0x5e0)&&
    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ /* At time 2 another Give12 reaches 20DA18. Check both exits on
+  * the same issued clip, including that a declined roll retains C1. */
+ put(a+0x2f4,0x10701);put(a+0x16d0,0x04201002);put(a+0x16d4,0x08000000);
+ put(a+0x3ac,4);put(a+0x54c,0);put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);
+ m->sequence_time=2;memcpy(a+0x41c,&m->sequence_time,4);put(a+0x430,0x40400000);
+ for(unsigned refuse=0;refuse<2;refuse++){
+  uint32_t draw;
+  for(unsigned seed=0;;seed++){
+   C(seed<256);gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
+   expected=b->entry.init->random;C(!gh_game_mt_next_0030f348(&expected,&draw));
+   if(!!(draw%6u)==refuse)break;
+  }
+  put(a+0x2f4,0x10701);put(a+0x54c,0);put(a+0x548,(17u<<16)|74u);put(a+0x17ac,41);put(a+0x17b4,24);
+  gh_enemy202_hit_call follow={0};
+  const int rc=gh_enemy202_hit_0020a178(&follow,enemy,&player,1,&pc);
+  if(rc||follow.reacted!=refuse)fprintf(stderr,"MD1 follow rc%d pc%X phase%u selector%u hp%u saved%u power%u state%X\n",
+    rc,pc,follow.phase,a[0x17b8],word(a+0x548)>>16,word(a+0x17ac),word(a+0x17b4),word(a+0x2f4));
+  C(!rc&&follow.phase==5&&follow.reacted==refuse&&word(a+0x2f4)==(refuse?0x10701u:0x901u)&&
+    (word(a+0x548)>>16)==(refuse?5u:17u)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ }
+ m->original_call.candidate_offset++;
+ gh_enemy202_move stale_fall={.stage=8,.dispatch_pc=0x24c0f0};
+ C(gh_enemy202_move_00208be0(&stale_fall,enemy,&player,elf,elfBytes)&&stale_fall.frontier==0x24c0f0&&
+   m->sequence_time==2&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ m->original_call.candidate_offset--;
+ gh_enemy202_move next={.stage=8,.dispatch_pc=0x24c0f0};
+ C(gh_enemy202_move_00208be0(&next,enemy,&player,elf,elfBytes)&&next.frontier==0x26ef60&&
+   m->sequence_time==3&&release.sentinel_calls==2);
  enemy->hitareas.units[0]=original_body;
  for(unsigned i=0;i<5;i++)
   C(!gh_hitarea_shapes_abort_object(&give[i],&pc)&&!gh_hitarea_object_release_empty_001fe278(&give[i],&pc));
