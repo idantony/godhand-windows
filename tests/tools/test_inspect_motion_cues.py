@@ -226,6 +226,49 @@ class MotionCuesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no matching"):
             CUES.cue_rows(data, [], seq=224)
 
+    def test_recorded_binding_requires_issued_pair_and_distinguishes_cursor(self):
+        ctx = dict(bound=1, complete=1, sequence_valid=1, resource_same=1, call_complete=1,
+                   call_same_owner=1, motion_offset=40, call_motion=40, sequence_offset=144,
+                   call_candidate=144, resource_extent=224, sequence_flags=0,
+                   last_sample_bits=0x41180000, sample430=0x41200000)
+        stop = dict(pc="0020A178", stamp=2, death_context=ctx)
+        observation = dict(status="observed", line=19, value=stop)
+        report = dict(schema_version=1, log=dict(sha256="a" * 64), observations=dict(QA_ENEMY_STOP=observation))
+        data = bundle()
+        struct.pack_into("<HH", data, 144+16, 56, 1)
+        data[144+27] = 1
+        struct.pack_into("<4H", data, 144+56, 10, 13, 0x800, 0)
+        binding = CUES.recorded_binding(report, len(data))
+        row, = CUES.cue_rows(data, [], mot=binding["motion"], seq=binding["sequence"])
+        CUES.annotate_sample(row, binding)
+        self.assertEqual(row["sequence_row"], 12)
+        self.assertEqual(row["last_sample"]["time"], 9.5)
+        self.assertTrue(row["last_sample"]["matches_observed"])
+        self.assertFalse(row["cursor"]["matches_observed"])
+        self.assertEqual(row["cursor"]["authored_flags"], 0x800)
+        for key, value in (("call_same_owner", 0), ("resource_extent", 225), ("call_candidate", 64),
+                           ("motion_offset", True), ("last_sample_bits", 0x7fc00000), ("sample430", -1),
+                           ("sequence_flags", True)):
+            with self.subTest(field=key), patch.dict(ctx, {key: value}), self.assertRaises(ValueError):
+                CUES.recorded_binding(report, len(data))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            asset, index = root / "asset.bin", root / "index.json"
+            asset.write_bytes(data)
+            entry = dict(path="clip", iso_offset=0, size=len(data), sha256=hashlib.sha256(data).hexdigest())
+            index.write_text(json.dumps(dict(source_iso=dict(path=str(asset), size=len(data)), entries=[entry])))
+            source, output = root / "frontier.json", root / "motion.json"
+            source.write_text(json.dumps(report))
+            argv = ["inspect-motion-cues.py", "--asset", "clip", "--index", str(index),
+                    "--frontier", str(source), "--output", str(output)]
+            with patch.object(sys, "argv", argv):
+                CUES.main()
+            actual = json.loads(output.read_bytes())
+            self.assertEqual(actual["recorded_binding"], binding)
+            self.assertEqual(actual["rows"], [row])
+        with patch.dict(observation, status="malformed"), self.assertRaises(ValueError):
+            CUES.recorded_binding(report, len(data))
+
     def test_hex_rows_and_reverse_cli_validate_whole_disc_outside_selected_asset(self):
         with tempfile.TemporaryDirectory() as tmp:
             iso, index = Path(tmp) / "fixture.bin", Path(tmp) / "index.json"

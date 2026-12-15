@@ -261,6 +261,58 @@ def cue_rows(resource, rows, *, effects=False, both_sequences=False, timeline=Fa
     return results
 
 
+def recorded_binding(summary, size):
+    """Use only an issued pair. A pending call can name a different clip."""
+    if not isinstance(summary, dict) or summary.get("schema_version") != 1:
+        raise ValueError("expected a CPU frontier summary")
+    observation = summary["observations"]["QA_ENEMY_STOP"]
+    if observation["status"] != "observed":
+        raise ValueError("no observed enemy stop")
+    stop = observation["value"]
+    ctx = stop["death_context"]
+    if type(ctx["sequence_flags"]) is not int or not 0 <= ctx["sequence_flags"] <= 0xffff:
+        raise ValueError("invalid observed sequence flags")
+    required = ("bound", "complete", "sequence_valid", "resource_same", "call_complete", "call_same_owner")
+    if any(type(ctx[key]) is not int or ctx[key] != 1 for key in required):
+        raise ValueError("missing completed motion owner")
+    if type(ctx["resource_extent"]) is not int or ctx["resource_extent"] != size:
+        raise ValueError("asset size differs from the recorded resource extent")
+    mot, seq = ctx["motion_offset"], ctx["sequence_offset"]
+    offsets = ("motion_offset", "sequence_offset", "call_motion", "call_candidate")
+    if any(type(ctx[key]) is not int for key in offsets) or (mot, seq) != (ctx["call_motion"], ctx["call_candidate"]):
+        raise ValueError("issued motion differs from retained motion")
+
+    def sample(key):
+        bits = ctx[key]
+        if type(bits) is not int or not 0 <= bits <= 0xffffffff:
+            raise ValueError("invalid binary32 sample")
+        value, = struct.unpack("<f", struct.pack("<I", bits))
+        if not math.isfinite(value):
+            raise ValueError("nonfinite sample")
+        return value
+
+    return dict(log_sha256=summary["log"]["sha256"], line=observation["line"],
+                pc=stop["pc"], stamp=stop["stamp"], motion=mot, sequence=seq,
+                last_sample=sample("last_sample_bits"), cursor=sample("sample430"),
+                observed_flags=ctx["sequence_flags"])
+
+
+def annotate_sample(row, binding):
+    """Compare the completed sample independently of the next cursor."""
+    flags = row["intervals"]
+    for key in ("last_sample", "cursor"):
+        t = binding[key]
+        if flags["format"] != 1 or not 0 <= t < row["frames"]:
+            row[key] = None
+            continue
+        mask = 0
+        for interval in flags["records"]:
+            if interval["first"] <= t <= interval["last"]:
+                mask |= interval["flags"]
+        row[key] = dict(time=t, authored_flags=mask, flags_hex=hex(mask),
+                        matches_observed=mask == binding["observed_flags"])
+
+
 def parse_row(value):
     try:
         fields = value.split(":")
@@ -290,6 +342,8 @@ def main():
                            help="MTB-word offset, optionally :SEQ-word offset for shared motions")
     selection.add_argument("--rows", nargs="+", type=hexadecimal, metavar="HEX",
                            help="timeline for each hexadecimal MOT word, e.g. --rows 98 B8 1B8")
+    selection.add_argument("--frontier", type=Path,
+                           help="look up the retained pair in a summarize-cpu-frontier.py JSON report")
     parser.add_argument("--mot", type=hexadecimal, help="find timelines by hexadecimal MOT data offset")
     parser.add_argument("--seq", type=hexadecimal, help="filter adjacent pairs by hexadecimal SEQ data offset")
     parser.add_argument("--timeline", action="store_true",
@@ -303,19 +357,29 @@ def main():
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     rows = [(row, None) for row in args.rows] if args.rows else args.row
-    if not rows and args.mot is None and args.seq is None:
-        parser.error("select --row, --rows, --mot or --seq")
+    if args.frontier and (args.mot is not None or args.seq is not None or args.both_sequences):
+        parser.error("--frontier requires the recorded pair alone")
+    if not rows and not args.frontier and args.mot is None and args.seq is None:
+        parser.error("select --row, --rows, --frontier, --mot or --seq")
     reverse = args.mot is not None or args.seq is not None
     if reverse and (rows or args.both_sequences):
         parser.error("reverse lookup excludes --row, --rows and --both-sequences")
-    timeline = args.timeline or bool(args.rows) or reverse
+    timeline = args.timeline or bool(args.rows or args.frontier) or reverse
     try:
         index = json.loads(args.index.read_bytes())
         resource = read_resource(index, args.asset, verify_disc=args.verify_disc)
+        if args.frontier:
+            binding = recorded_binding(json.loads(args.frontier.read_bytes()), len(resource))
+            args.mot, args.seq = binding["motion"], binding["sequence"]
         data = {"asset": args.asset, "resource_sha256": hashlib.sha256(resource).hexdigest(),
                 "scope": "authored records before actor, surface and bank remapping",
                 "rows": cue_rows(resource, rows, effects=args.effects, both_sequences=args.both_sequences,
                                  timeline=timeline, mot=args.mot, seq=args.seq)}
+        if args.frontier:
+            data["recorded_binding"] = binding
+            for row in data["rows"]:
+                annotate_sample(row, binding)
+            data["scope"] += ". Recorded pair and raw sample times only. Asset identity and replay acceptance require separate checks"
         if args.verify_disc:
             data["verified_disc_sha256"] = index["source_iso"]["sha256"]
         if timeline:
