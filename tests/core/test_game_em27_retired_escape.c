@@ -1211,7 +1211,8 @@ int main(int argc,char**argv){
   {0x98,6,4,0},{0x98,0,3,0},{0x98,10,6,0},{0x98,6,4,1},
   {0x50c,5,4,0},{0x50c,9,3,0},{0x50c,10,6,0},{0x50c,19,4,1},
   {0x3e4,73,4,0},{0x3c4,0,3,0},{0x3cc,40,6,0},{0x3d4,25,4,1},
-  {0x3dc,35,4,0},{0x3ec,72,4,0}
+  {0x3dc,35,4,0},{0x3ec,72,4,0},
+  {0xe4,6,3,0},{0xdc,0,4,0},{0xe4,10,6,0},{0xdc,6,4,1}
  };
  for(unsigned i=0;i<sizeof(contacts)/sizeof(contacts[0]);i++)run_room(disc,0x105,contacts[i]);
  run_room(disc,0x105,(r105_contact_case){0});

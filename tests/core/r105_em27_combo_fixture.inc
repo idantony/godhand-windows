@@ -6,6 +6,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
 {
  const unsigned row=contact.row,power=contact.power,frame=contact.frame,counter=contact.counter;
  const int second=row!=0x138,guard=row==0x39c,grab=row==0x50c;
+ const int turn=row==0xdc||row==0xe4;
  const int recovery=row>=0x3c4&&row<=0x3ec,waiting=row==0x98||recovery;
  /* HP before this hit and the previous Take ledger are independent.
   * The counter restores HP while leaving the last power available. */
@@ -15,6 +16,9 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  if(grab)sample=(interrupted){0x14b00,301,307,6,4};
  if(row==0x98)sample=(interrupted){0x10000,315,318,3,4};
  if(recovery)sample=(interrupted){0x16c00,297,297,6,4};
+ if(turn)sample=(interrupted){0x01010800,318,318,6,4};
+ const uint32_t behavior=waiting?0x04200402:0x04200002;
+ const uint32_t status_bits=turn?0x08000001:waiting?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  room->active[8]=3;
@@ -53,16 +57,16 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  const gh_object_view *resource=&enemy->entry.resource;
  uint16_t flags[128];
  const unsigned span=test_attack_intervals(resource->bytes,resource->file_extent,row,row+4,flags,128);
- C(span>frame&&span>14&&span<=128);
+ C(span>frame&&(turn?span==11:span>14)&&span<=128);
  if(row==0x1ac)C(flags[frame]==(frame<10?0:0x800));
  if(row==0x138)C(flags[frame]==0x8c0);
  if(grab)C(flags[frame]==(frame<10?0:0x800));
  if(guard)C(flags[frame]==0xc0);
- if(waiting)C(!flags[frame]);
+ if(waiting||turn)C(!flags[frame]);
  put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=0;put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
-   word(resource->bytes+row+4),0,guard?3:10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
- put(a+0x548,(hp<<16)|322);put(a+0x54c,0);put(a+0x16d0,waiting?0x04200402:0x04200002);put(a+0x16d4,waiting?0x08000000:0x08000400);
+   word(resource->bytes+row+4),0,guard?3:turn?5:10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+ put(a+0x548,(hp<<16)|322);put(a+0x54c,0);put(a+0x16d0,behavior);put(a+0x16d4,status_bits);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
  put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);put(a+0x17ac,saved_hp);put(a+0x17b4,saved_power);
  put(a+0x3ac,flags[frame]);m->sequence_time=(float)frame;
@@ -173,8 +177,8 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
   if(bad==0)m->sequence_offset+=4;
   if(bad==1)enemy->entry.published=0;
   if(bad==2)put(a+0x560,0x3e3);
-  if(bad==3&&waiting)put(a+0x3ac,0x800);
-  if(bad==3&&!waiting){
+  if(bad==3&&(waiting||turn))put(a+0x3ac,0x800);
+  if(bad==3&&!waiting&&!turn){
    unsigned other=14;
    if(flags[other]==flags[frame])for(other=0;other<span&&flags[other]==flags[frame];other++){}
    C(other<span);
@@ -195,7 +199,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
   m->sequence_offset=sequence;enemy->entry.published=1;put(a+0x560,0x3c3);put(a+0x3ac,flags[frame]);
   m->sequence_time=(float)frame;memcpy(a+0x41c,&m->sequence_time,4);
   put(take.bytes+0x4c,power);put(a+0x6ec,0);
-  put(a+0x16d4,waiting?0x08000000:0x08000400);put(a+0x16d0,waiting?0x04200402:0x04200002);
+  put(a+0x16d4,status_bits);put(a+0x16d0,behavior);
  }
  gh_enemy202_hit_call hit={0};
  if(counter){

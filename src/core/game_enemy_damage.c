@@ -1093,8 +1093,15 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned flags=half(p+0x3ac),action=word(p+0x2f4);
- if((flags&~0x8d0u)||m->blend_frames!=10||m->sequence_time<0||
-    !(m->sequence_time<m->motion.frames))return 0;
+ if((flags&~0x8d0u)||m->sequence_time<0||!(m->sequence_time<m->motion.frames))return 0;
+ /* 2146C4 binds the two ordinary turns with a five-frame blend.
+  * 4359DC and 435BDC choose by signed angle and the mirror flag. */
+ if(m->blend_frames==5)
+    return (action==0x01010800u||action==1)&&
+       (!check_status||(word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000001u))&&
+       (arena_motion_sample_flags(m,p,0xdc,5,m->flags,0,0)||
+        arena_motion_sample_flags(m,p,0xe4,5,m->flags,0,0));
+ if(m->blend_frames!=10)return 0;
  /* Both 211F1C idle and 23D134 recovery publish an empty flag track.
   * Preserve the issued pair after 20A178 replaces the action with 1. */
  const int resting=((action==0x10000||action==1)&&arena_motion_sample(m,p,0x98,10,0,0))||
