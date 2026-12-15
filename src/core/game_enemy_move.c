@@ -2621,6 +2621,7 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
 }
 
 static int registered_devil_wait(const gh_enemy202_move *,const uint8_t *);
+static int registered_transform_fade(const gh_enemy202_move *,const uint8_t *);
 static int registered_devil_front_motion(const gh_enemy202_move *);
 static int registered_devil_counter_motion(const gh_enemy202_move *);
 
@@ -2628,6 +2629,9 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
 {
     /* Extra actors have their own published entry and scene bindings. Only
      * the ordinary actor path owns the gh_enemy_actor used by its profiles. */
+    /* 209B28 also evaluates the released C1's retained flags after 25F1F0. */
+    if(!s->enemy&&s->dispatch_pc==0x25e600&&s->pending_ai_pc==0x25f1f0)
+        return s->wait_resource.owner&&registered_transform_fade(s,p);
     if(!s->enemy)
         return s->dispatch_pc==0x24c0f0&&s->wait_resource.owner&&
             ((s->pending_ai_pc==0x257e90&&registered_devil_wait(s,p)&&

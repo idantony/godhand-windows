@@ -76,6 +76,10 @@ enum {
     DEATH_DROP_FALLBACK_CONTINUES = 15,
     DEATH_DROP_AUTHORED = 16,
     DEATH_DROP_DEVIL_COUNTED = 17,
+    DEATH_TRANSFORM_BURST = 18,
+    DEATH_TRANSFORM_FLASH = 19,
+    DEATH_TRANSFORM_SOUND6 = 20,
+    DEATH_TRANSFORM_SOUND3 = 21,
 };
 
 /* Declare the native MD2 domain before source validation, so a stale
@@ -403,6 +407,86 @@ static gh_actor_motion_status devil_death_reward_00273d30(gh_enemy202_move *s,ui
     return GH_ACTOR_MOTION_OK;
 }
 
+static int registered_transform_fade(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return (word(p+0x16d4)&0x101000u)==0x100000u&&half(p+0x2f4)==0x0202&&
+        !p[0x2f7]&&!half(p+0x54a)&&word(p+0x564)==0x220&&half(p+0x2fe)==0x220&&
+        half(p+0x640)==0xff&&registered_devil_resource(s);
+}
+
+/* 25F58C..25F7A8, 25F980. The first clock shades RGB, then the second
+ * hides the actor. A suspended emitter or sound owns its own continuation:
+ * neither the timer crossing nor the shared 292F18 test can be repeated. */
+static gh_actor_motion_status transform_fade_step(gh_enemy202_move *s,uint8_t *p)
+{
+    gh_enemy_entry *entry=s->runtime.entry;
+    gh_actor_motion *motion=s->runtime.motion;
+    const float rate=number(word(p+0x5a8));
+    fenv_t env;
+    if(!isfinite(rate))return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(s->death_fade_phase==DEATH_FADE_ADVANCE){
+        const float tint=number(word(p+0x240)),first=number(word(p+0x600)),second=number(word(p+0x604));
+        if(!isfinite(tint)||!isfinite(first)||!isfinite(second)||(first<=0&&second<=0)||
+           !set_round(&env,FE_TOWARDZERO))
+            return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        const float rgb=sub(tint,.1f),next=sub(first>0?first:second,rate);
+        if(fesetenv(&env)||!isfinite(rgb)||!isfinite(next))
+            return stop(s,0x25f1f0,GH_ACTOR_MOTION_CALLEE);
+        for(unsigned i=0;i<3;i++)put(p+0x240+4*i,rgb<=0?0:bits(rgb));
+        put(p+(first>0?0x600:0x604),bits(next));
+        if(next<=0){
+            if(first>0)s->death_fade_phase=DEATH_TRANSFORM_BURST;
+            else{put(p+0x24c,0);p[0x2f6]=2;}
+        }
+    }
+    while(s->death_fade_phase==DEATH_TRANSFORM_BURST||s->death_fade_phase==DEATH_TRANSFORM_FLASH){
+        const int burst=s->death_fade_phase==DEATH_TRANSFORM_BURST;
+        const gh_effect_create_request request={.bank=0x58,.index=burst?0x3d:0x3e,
+            .actor=&entry->object.view,.mode=0,.selector=-1};
+        gh_effect_create_call *call=&s->death_effect_create;
+        if(!call->active||call->complete){
+            if(gh_effect_create_begin(call,&request))return stop(s,0x306528,GH_ACTOR_MOTION_ARGUMENT);
+        }else if(call->request.bank!=request.bank||call->request.index!=request.index||
+                 call->request.actor!=request.actor||call->request.mode||call->request.selector!=-1)
+            return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
+        gh_effect_create_bindings bindings=s->impact_bindings;
+        bindings.model=motion->b.model;
+        const gh_effect_status result=gh_game_effect_create_00306528(call,&bindings);
+        if(result||!call->complete)return stop(s,call->frontier?call->frontier:0x306528,
+            result==GH_EFFECT_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE);
+        if(burst&&!entry->b.init->enemies[0x539]){
+            entry->b.init->enemies[0x539]=15;
+            s->death_fade_phase=DEATH_TRANSFORM_FLASH;
+        }else{
+            put(p+0x608,0x40a00000);
+            s->death_fade_phase=DEATH_FADE_ADVANCE;
+        }
+    }
+    if(s->death_fade_phase==DEATH_FADE_ADVANCE){
+        const float sound=number(word(p+0x608));
+        if(!isfinite(sound))return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(sound>0){
+            if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x25f1f0,GH_ACTOR_MOTION_CALLEE);
+            const float next=sub(sound,rate);
+            if(fesetenv(&env)||!isfinite(next))return stop(s,0x25f1f0,GH_ACTOR_MOTION_CALLEE);
+            put(p+0x608,bits(next));
+            if(next==0)s->death_fade_phase=DEATH_TRANSFORM_SOUND6;
+        }
+    }
+    while(s->death_fade_phase==DEATH_TRANSFORM_SOUND6||s->death_fade_phase==DEATH_TRANSFORM_SOUND3){
+        const int first=s->death_fade_phase==DEATH_TRANSFORM_SOUND6;
+        if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_motion_sound_request request={.model=motion->b.model,.actor=&entry->object.view,
+            .bank=0,.program=first?6:3};
+        uint32_t handle,pc=0;
+        const gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
+        if(status)return stop(s,pc?pc:0x2cba48,status);
+        s->death_fade_phase=first?DEATH_TRANSFORM_SOUND3:DEATH_FADE_ADVANCE;
+    }
+    s->death_fade_phase=DEATH_FADE_TAIL;
+    return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -414,6 +498,11 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
     const int r104_boss=gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&
         word(p+0x17b4)==80&&!positive_hp(p);
     const int retained_boss=(flags&0x1000u)&&(r103_arena_boss(entry)||r104_boss);
+    const int special=(flags&0x100000u)!=0;
+    if(special||s->wait_resource.owner){
+        if(!registered_transform_fade(s,p))return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->wait_resource=entry->resource.source;
+    }
     if(!s->death_fade_phase){
         put(p+0x54c,0x40400000);
         put(p+0x16d0,word(p+0x16d0)|0x10000u);
@@ -422,7 +511,7 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
         put(p+0x16d0,word(p+0x16d0)|0x20000u);
         put(p+0x250,word(p+0x250)|0x10000u);
         p[0x617]=1;
-        if(p[0x2f7]||(flags&0x100000u)||number(word(p+0x770))!=0)
+        if(p[0x2f7]||number(word(p+0x770))!=0)
             return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(retained_boss){
             /* 25F900 records the defeat and leaves the body for the room outro. */
@@ -458,14 +547,21 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
         gh_actor_motion_status status=gh_actor_motion_call_release_step_002a84a8(&s->substate67_motion);
         if(status)return stop(s,s->substate67_motion.frontier?s->substate67_motion.frontier:0x2a8718,status);
         put_half(p+0x54a,0);p[0x531]=0xff;
-        put(p+0x604,0);put(p+0x600,0);put_half(p+0x62c,half(p+0x62c)|4u);
+        put(p+0x600,special?0x41700000:0);put(p+0x604,special?0x41900000:0);
+        put_half(p+0x62c,half(p+0x62c)|4u);
         s->death_fade_phase=DEATH_DROP_BEGIN;
     }
-    if((s->death_fade_phase>=DEATH_DROP_BEGIN&&s->death_fade_phase<=DEATH_DROP_COMPLETE)||
-       s->death_fade_phase>=DEATH_DROP_FALLBACK_DRAW){
+    const int deferred=special&&p[0x2f6]==3;
+    const int dropping=(s->death_fade_phase>=DEATH_DROP_BEGIN&&s->death_fade_phase<=DEATH_DROP_COMPLETE)||
+       (s->death_fade_phase>=DEATH_DROP_FALLBACK_DRAW&&s->death_fade_phase<=DEATH_DROP_DEVIL_COUNTED);
+    if(dropping&&!deferred){
         if(!enemy&&s->death_fade_phase!=DEATH_DROP_DEVIL_COUNTED){
-            const gh_actor_motion_status status=devil_death_reward_00273d30(s,p);
-            if(status)return status;
+            /* 25F4A0 defers the special reward to step 3. The two held
+             * object calls precede the FF save tally in either branch. */
+            if(!special){
+                const gh_actor_motion_status status=devil_death_reward_00273d30(s,p);
+                if(status)return status;
+            }else if(word(p+0x6f4)||word(p+0x704))return stop(s,0x1cf4a8,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 25F574 increments difficulty totals without marking stamp FF. */
             const unsigned rank=heat_category(s);
             const gh_core_save_view save=entry->b.save;
@@ -496,6 +592,11 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
             s->death_fade_phase=DEATH_FADE_ADVANCE;
         }
     }
+    if(special&&((s->death_fade_phase==DEATH_FADE_ADVANCE&&p[0x2f6]==1)||
+                 s->death_fade_phase>=DEATH_TRANSFORM_BURST)){
+        const gh_actor_motion_status status=transform_fade_step(s,p);
+        if(status)return status;
+    }
     if(s->death_fade_phase==DEATH_FADE_ADVANCE){
         const unsigned phase=p[0x2f6];
         fenv_t env;
@@ -508,7 +609,7 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
             put(p+0x24c,next<=0?0:bits(next));
             if(next<=0)p[0x2f6]=2;
         }else if(phase==2||phase==3){
-            if(phase==2){put(p+0x600,0x41f00000);p[0x2f6]=3;}
+            if(phase==2){put(p+0x600,special?0x422c0000:0x41f00000);p[0x2f6]=3;}
             const float timer=number(word(p+0x600)),rate=number(word(p+0x5a8));
             if(!isfinite(timer)||!isfinite(rate)||!set_round(&env,FE_TOWARDZERO))
                 return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -516,13 +617,24 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
             if(fesetenv(&env)||!isfinite(next))return stop(s,0x25f1f0,GH_ACTOR_MOTION_CALLEE);
             if(timer>0)put(p+0x600,bits(next));
             else{
-                gh_actor_motion_status status=count_death_and_mark_room(s,p);
-                if(status)return status;
-                if(init->enemies[0x53e])--init->enemies[0x53e];
-                s->death_fade_phase=DEATH_FADE_RELEASE_ACTOR;
+                if(special)s->death_fade_phase=DEATH_DROP_BEGIN;
+                else{
+                    gh_actor_motion_status status=count_death_and_mark_room(s,p);
+                    if(status)return status;
+                    if(init->enemies[0x53e])--init->enemies[0x53e];
+                    s->death_fade_phase=DEATH_FADE_RELEASE_ACTOR;
+                }
             }
         }else if(phase!=4)return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(s->death_fade_phase==DEATH_FADE_ADVANCE)s->death_fade_phase=DEATH_FADE_TAIL;
+    }
+    /* A delayed 273D30 can suspend after the draw. Resume that item, never
+     * the initial save tally. FF has no placed RoomSave row to mark. */
+    if(deferred&&(s->death_fade_phase==DEATH_DROP_BEGIN||s->death_fade_phase==DEATH_DROP_AUTHORED)){
+        const gh_actor_motion_status reward=devil_death_reward_00273d30(s,p);
+        if(reward)return reward;
+        if(init->enemies[0x53e])--init->enemies[0x53e];
+        s->death_fade_phase=DEATH_FADE_RELEASE_ACTOR;
     }
     if(s->death_fade_phase==DEATH_FADE_RELEASE_ACTOR){
         gh_actor_motion_status status;
@@ -604,7 +716,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
     gh_title_player_view *actor=&runtime->entry->object.view;
     const gh_boot_work *work=entry->b.work;
     uint32_t pc=0;
-    const int devil=!enemy&&work->room==0x100&&word(p+0x564)==0x220&&
+    const int devil=!enemy&&(work->room==0x100||registered_transform_fade(s,p))&&word(p+0x564)==0x220&&
         half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&!positive_hp(p);
     const int em0a=r102_gate_em0a(work,p)||r103_arena_em0a(entry)||registered_em0a_death_owner(s,p);
     const int grenade=r101_arena_em0f(enemy)&&word(p+0x17b4)==50;

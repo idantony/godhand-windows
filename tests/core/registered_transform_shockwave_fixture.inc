@@ -205,11 +205,60 @@ static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
     word(p+0x5f0)==timer-frame-1&&m->motion.offset==word(e->resource.bytes+row)&&
     !memcmp(&expected,&e->b.init->random,sizeof(expected)));
  }
- gh_actor_motion_call end={0};TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&end,m,original_motion_release,&release)&&
-  !gh_actor_motion_call_release_step_002a84a8(&end));
- *m=saved;e->b.init->active_camera=old;e->b.effects=saved_effects;
  printf("PASS own220 24F638 ->%08x HP%u, %u updates, exact mirror/row MT, three cue retries, stale-owner refusals\n",
     word(p+0x2f4),death_half(p+0x54a),frames);
+ /* Exercise the real release of the registered C1 and the two clocks using
+  * the same owner. Only the component starts directly at the lethal Take. */
+ tf_put(p+0x548,330);tf_put(p+0x2f4,0x0202);tf_put(p+0x16d4,0x08100000);
+ tf_put(p+0x240,0x3f800000);tf_put(p+0x5a8,0x3f800000);
+ uint8_t *save=e->b.save.bytes;
+ const uint8_t manager=e->b.init->enemies[0x53e];
+ const uint8_t gate=e->b.init->enemies[0x539];
+ const uint8_t *heat=(const uint8_t *)e->b.boot_elf+0x3bf160-0xff000;
+ unsigned row_rank=0;
+ while(row_rank<5&&(int32_t)word(heat+row_rank*4)<=(int16_t)death_half(save+0x1c))++row_rank;
+ if(row_rank>=3)row_rank=4;
+ const uint8_t *local=save+0x8c+2*row_rank,*total=save+0xbac+2*row_rank;
+ TM_CHECK(!death_half(local)&&!death_half(total));
+ for(unsigned frame=0;frame<15;++frame){
+  gh_enemy202_move fade={.stage=8,.devil_selector=transform_reaction_unused_selector,.impact_bindings=fx};
+  TM_CHECK(!gh_enemy202_move_bind_opacity(&fade,&opacity));
+  memcpy(p+0x490,e->object.view.alias_f0,12);
+  if(!frame){
+   release.reject=1;
+   status=gh_enemy_devil_move_00208be0(&fade,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
+   if(fade.frontier!=0x306200)fprintf(stderr,"TF_FADE release pc%08x phase%u status%u\n",fade.frontier,fade.death_fade_phase,status);
+   TM_CHECK(status&&fade.frontier==0x306200&&!death_half(local)&&!p[0x2f6]);
+   ++e->resource.source.generation;
+   TM_CHECK(gh_enemy_devil_move_00208be0(&fade,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes)&&!death_half(total));
+   --e->resource.source.generation;
+   tf_put(p+0x704,1);
+   status=gh_enemy_devil_move_00208be0(&fade,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
+   TM_CHECK(status&&fade.frontier==0x1cf4a8&&!death_half(total)&&!death_half(local)&&
+     word(p+0x600)==0x41700000&&word(p+0x604)==0x41900000);
+   tf_put(p+0x704,0);
+  }
+  if(frame==14)fade.impact_bindings.storage.effects=NULL;
+  status=gh_enemy_devil_move_00208be0(&fade,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
+  if(status&&frame!=14)fprintf(stderr,"TF_FADE %u pc%08x phase%u sub%u status%u\n",
+     frame,fade.frontier,fade.death_fade_phase,fade.substate67_stage,status);
+  if(frame==14){
+   gh_effect_create_call *call=&fade.death_effect_create;
+   TM_CHECK(status&&!fade.original_returned&&fade.frontier==0x306528&&call->active&&!call->complete&&
+     call->request.actor==&e->object.view&&call->request.bank==0x58&&call->request.index==0x3d&&
+     !call->request.mode&&call->request.selector==-1);
+   TM_CHECK(gh_enemy_devil_move_00208be0(&fade,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+     fade.frontier==0x306528&&!word(p+0x600));
+  }else TM_CHECK(!status&&fade.original_returned);
+  float time;memcpy(&time,p+0x600,4);
+  TM_CHECK(time==(float)(14-frame)&&word(p+0x604)==0x41900000&&!word(p+0x608)&&
+    word(p+0x240)==word(p+0x244)&&word(p+0x244)==word(p+0x248)&&(frame<9||!word(p+0x240))&&
+    word(p+0x2f4)==0x10202&&!(word(p+0x16d4)&2u)&&!death_half(p+0x54a)&&
+    death_half(local)==1&&death_half(total)==1&&e->b.init->enemies[0x53e]==manager&&
+    e->b.init->enemies[0x539]==gate&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ }
+ puts("PASS own220 0202 special fade: C1 release, 15/18, one FF tally, no early reward, 58:3D retry");
+ *m=saved;e->b.init->active_camera=old;e->b.effects=saved_effects;
 }
 
 /* A real transform resource and a factory-created OM3BE. Place its attack
