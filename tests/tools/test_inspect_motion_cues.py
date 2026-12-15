@@ -154,6 +154,104 @@ class MotionCuesTests(unittest.TestCase):
         data[16:20] = b"abcd"
         self.assertEqual(CUES.sound_records(data, 0)["status"], "no-sequence")
 
+    def test_timeline_sweeps_closed_overlapping_masks_without_losing_a_shared_bit(self):
+        data = bundle()
+        # Unsorted, overlapping bit 1 and a last endpoint past the last MOT sample.
+        struct.pack_into("<HH", data, 64 + 16, 56, 3)
+        data[64 + 27] = 1
+        struct.pack_into("<12H", data, 64 + 56, 5, 7, 3, 0xabcd, 3, 5, 1, 0, 7, 61, 4, 0)
+        struct.pack_into("<HH", data, 144 + 8, 56, 1)
+        data[144 + 25] = data[144 + 27] = 1
+        struct.pack_into("<HHf", data, 144 + 56, 1, 9, 1.5)
+        a, b = CUES.cue_rows(data, [(4, None)], timeline=True)
+        self.assertEqual((a["frames"], a["tracks"], a["motion_flags"]), (60, 1, 0))
+        self.assertEqual(a["intervals"]["records"][0]["unused"], 0xabcd)
+        self.assertEqual(a["intervals"]["records"][-1]["last"], 61)
+        spans = a["intervals"]["spans"]
+        self.assertEqual([(s["first"], s["last"], s["flags"]) for s in spans],
+                         [(0, 2, 0), (3, 4, 1), (5, 6, 3), (7, 7, 7), (8, 59, 4)])
+        self.assertIsNone(spans[0]["before"])
+        self.assertIsNone(spans[-1]["after"])
+        self.assertEqual((spans[3]["before"], spans[3]["middle"], spans[3]["after"]), (6, 7, 8))
+        self.assertEqual(b["intervals"]["spans"], [dict(first=0, last=59, flags=0, flags_hex="0x0",
+                                                          before=None, middle=29, after=None)])
+        self.assertEqual(b["speed"]["records"], [dict(first=1, stop_exclusive=9, multiplier=1.5, record_offset=200)])
+        self.assertEqual((a["records"][0]["frame"], a["effects"]["records"][0]["frame"]), (9, 0))
+        self.assertEqual(CUES.cue_rows(data, [(4, 12)], timeline=True), [b])
+
+    def test_timeline_handles_full_length_same_bit_adjacency_and_non_format_one(self):
+        spans = CUES.flag_spans(65535, [dict(first=0, last=2, flags=1), dict(first=3, last=65535, flags=1),
+                                      dict(first=65535, last=65535, flags=2)])
+        self.assertEqual(len(spans), 1)
+        self.assertEqual((spans[0]["first"], spans[0]["last"], spans[0]["flags"]), (0, 65534, 1))
+        data = bundle()
+        data[64 + 27] = 2
+        struct.pack_into("<HH", data, 64 + 16, 0xffff, 3)
+        row, = CUES.cue_rows(data, [(4, 8)], timeline=True)
+        self.assertEqual(row["intervals"]["status"], "no-stored-format-one-records")
+        self.assertNotIn("spans", row["intervals"])
+
+    def test_timeline_rejects_truncated_overlapping_or_reversed_tables_and_nonfinite_speed(self):
+        for offset, count in ((60, 3), (32, 1), (12, 1), (56, 1)):
+            data = bundle()
+            data[64 + 27] = 1
+            struct.pack_into("<HH", data, 64 + 16, offset, count)
+            struct.pack_into("<4H", data, 64 + 56, 7, 6, 0x10, 0)
+            with self.subTest(offset=offset), self.assertRaises(ValueError):
+                CUES.cue_rows(data, [(4, None)], timeline=True)
+        data = bundle()
+        data[64 + 25] = 1
+        struct.pack_into("<HH", data, 64 + 8, 56, 1)
+        struct.pack_into("<HHf", data, 64 + 56, 1, 2, float("inf"))
+        with self.assertRaisesRegex(ValueError, "speed"):
+            CUES.cue_rows(data, [(4, None)], timeline=True)
+
+    def test_timeline_reverse_lookup_requires_exact_tagged_members_and_stays_in_group(self):
+        data = bundle()
+        data.extend(data[64:144])
+        struct.pack_into("<I", data, 16, 224)
+        data[32:36] = b"SEQ\0"
+        rows = CUES.cue_rows(data, [], mot=40)
+        self.assertEqual([row["sequence_row"] for row in rows], [8, 12, 16])
+        self.assertEqual(CUES.cue_rows(data, [], seq=224), rows[-1:])
+        self.assertEqual(CUES.cue_rows(data, [], mot=40, seq=144), rows[1:2])
+        for kwargs in (dict(mot=41), dict(seq=40), dict(mot=64), dict(mot=40, seq=145)):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, "no matching"):
+                CUES.cue_rows(data, [], **kwargs)
+        with self.assertRaisesRegex(ValueError, "excludes"):
+            CUES.cue_rows(data, [(4, None)], mot=40)
+        with self.assertRaisesRegex(ValueError, "non-integer"):
+            CUES.cue_rows(data, [], seq=224.0)
+        data[28:32] = b"MD\0\0"
+        with self.assertRaisesRegex(ValueError, "no matching"):
+            CUES.cue_rows(data, [], seq=224)
+
+    def test_hex_rows_and_reverse_cli_validate_whole_disc_outside_selected_asset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            iso, index = Path(tmp) / "fixture.bin", Path(tmp) / "index.json"
+            data = bundle()
+            iso.write_bytes(data + b"tail")
+            digest = hashlib.sha256(iso.read_bytes()).hexdigest()
+            entry = dict(path="clip", iso_offset=0, size=len(data), sha256=hashlib.sha256(data).hexdigest())
+            metadata = dict(source_iso=dict(path=str(iso), size=iso.stat().st_size, sha256=digest), entries=[entry])
+            index.write_text(json.dumps(metadata))
+            argv = ["inspect-motion-cues.py", "--asset", "clip", "--index", str(index), "--verify-disc"]
+            for i, options in enumerate((["--rows", "4"], ["--mot", "28", "--seq", "90"])):
+                out = Path(tmp) / f"out{i}.json"
+                with patch.object(sys, "argv", argv + options + ["--output", str(out)]):
+                    CUES.main()
+                result = json.loads(out.read_bytes())
+                self.assertEqual(result["verified_disc_sha256"], digest)
+                self.assertEqual([row["sequence"] for row in result["rows"]], [64, 144][i:])
+            iso.write_bytes(data + b"swap")
+            self.assertEqual(CUES.read_resource(metadata, "clip"), data)
+            with self.assertRaisesRegex(ValueError, "disc SHA-256"):
+                CUES.read_resource(metadata, "clip", verify_disc=True)
+            self.assertEqual(CUES.hexadecimal("1B8"), 0x1b8)
+            for bad in ("-1", "XX"):
+                with self.assertRaises(CUES.argparse.ArgumentTypeError):
+                    CUES.hexadecimal(bad)
+
     def test_asset_extent_and_digest_are_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
             iso = Path(tmp) / "fixture.bin"

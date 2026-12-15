@@ -1,14 +1,16 @@
-"""List format-one sound and optional effect records for selected motion rows."""
+"""Inspect sound, effects and authored flag ranges for selected MOT/SEQ pairs."""
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import struct
 
 from inspect_assets import bounds
+from inspect_disc import hashes_file
 
 
-def read_resource(index, asset):
+def read_resource(index, asset, *, verify_disc=False):
     entries = [e for e in index["entries"] if e["path"] == asset]
     if len(entries) != 1:
         raise ValueError(f"expected a unique entry for {asset}")
@@ -21,6 +23,10 @@ def read_resource(index, asset):
     if type(start) is not int or type(length) is not int:
         raise ValueError("non-integer indexed extent")
     bounds(start, length, size)
+    if verify_disc:
+        expected = index["source_iso"].get("sha256")
+        if not expected or hashes_file(iso)["sha256"] != expected:
+            raise ValueError("disc SHA-256 missing from or different from the asset index")
     with iso.open("rb") as stream:
         stream.seek(start)
         data = stream.read(length)
@@ -129,10 +135,96 @@ def sound_records(resource, row, sequence_row=None):
     return result
 
 
-def cue_rows(resource, rows, *, effects=False, both_sequences=False):
+def flag_spans(frames, records):
+    """Union inclusive integer samples using just the SEQ edges, with per-bit multiplicity."""
+    edges = {0: [], frames: []}
+    for record in records:
+        first, last, mask = record["first"], record["last"], record["flags"]
+        if last < first:
+            raise ValueError("reversed SEQ flag interval")
+        if first < frames:
+            edges.setdefault(first, []).append((mask, 1))
+            edges.setdefault(min(last + 1, frames), []).append((mask, -1))
+    counts = [0] * 16
+    active = 0
+    spans = []
+    points = sorted(edges)
+    for first, stop in zip(points, points[1:]):
+        for mask, change in edges[first]:
+            while mask:
+                bit = mask & -mask
+                index = bit.bit_length() - 1
+                counts[index] += change
+                active = active | bit if counts[index] else active & ~bit
+                mask ^= bit
+        if spans and spans[-1]["flags"] == active:
+            spans[-1]["last"] = stop - 1
+        else:
+            spans.append(dict(first=first, last=stop - 1, flags=active, flags_hex=hex(active)))
+    for span in spans:
+        first, last = span["first"], span["last"]
+        span.update(before=first - 1 if first else None, middle=(first + last) // 2,
+                    after=last + 1 if last + 1 < frames else None)
+    return spans
+
+
+def timing_tables(resource, sequence, frames):
+    """Read already bounded format-one speed and flag tables (002C7D18/002C7E30)."""
+    result = {}
+    for name, i in (("speed", 0), ("intervals", 2)):
+        offset, count = struct.unpack_from("<HH", resource, sequence + 8 + i * 4)
+        fmt = resource[sequence + 0x19 + i]
+        table = result[name] = dict(format=fmt, count=count, records=[])
+        if fmt != 1:
+            table["status"] = "no-stored-format-one-records"
+            continue
+        table["status"] = "decoded" if count else "empty"
+        for j in range(count):
+            at = sequence + offset + 8 * j
+            if name == "speed":
+                first, stop, multiplier = struct.unpack_from("<HHf", resource, at)
+                if not math.isfinite(multiplier) or stop < first:
+                    raise ValueError(f"invalid SEQ speed at {at:#x}")
+                row = dict(first=first, stop_exclusive=stop, multiplier=multiplier)
+            else:
+                first, last, flags, unused = struct.unpack_from("<HHHH", resource, at)
+                row = dict(first=first, last=last, flags=flags, flags_hex=hex(flags), unused=unused)
+            table["records"].append(dict(row, record_offset=at))
+        if name == "intervals":
+            table["spans"] = flag_spans(frames, table["records"])
+    return result
+
+
+def adjacent_sequences(members, row):
+    """Consecutive tagged SEQ words are candidates, not proof of a particular AI selection."""
+    word = row + 4
+    while word in members and members[word][0] == b"SEQ\0":
+        yield word
+        word += 4
+
+
+def reverse_rows(members, mot, seq):
+    if any(type(x) is not int for x in (mot, seq) if x is not None):
+        raise ValueError("non-integer MOT/SEQ offset")
+    matches = [(row, word) for row, (tag, start, _) in sorted(members.items())
+               if tag == b"MOT\0" and (mot is None or start == mot)
+               for word in adjacent_sequences(members, row) if seq is None or members[word][1] == seq]
+    if not matches:
+        raise ValueError("no matching adjacent MOT/SEQ directory pair")
+    return matches
+
+
+def cue_rows(resource, rows, *, effects=False, both_sequences=False, timeline=False, mot=None, seq=None):
+    reverse = mot is not None or seq is not None
+    if reverse and (rows or both_sequences):
+        raise ValueError("reverse lookup excludes --row, --rows and --both-sequences")
+    timeline = timeline or reverse
+    effects = effects or timeline
     if not effects and not both_sequences:
         return [sound_records(resource, row, word) for row, word in rows]
     members = bundle_members(resource)
+    if reverse:
+        rows = reverse_rows(members, mot, seq)
     results = []
     for row, word in rows:
         if both_sequences and word is not None:
@@ -140,11 +232,18 @@ def cue_rows(resource, rows, *, effects=False, both_sequences=False):
         motion, end = checked_member(members, row, b"MOT\0")
         # gh_motion_open_mtb3 requires a nonempty clip and a complete track table.
         bounds(motion, 8, end)
-        magic, frames, tracks = struct.unpack_from("<4sHB", resource, motion)
+        magic, frames, tracks, flags = struct.unpack_from("<4sHBB", resource, motion)
         if magic != b"mtb3" or not frames or not tracks:
             raise ValueError(f"invalid mtb3 at {motion:#x}")
         bounds(motion + 8, tracks * 12, end)
-        words = (row + 4, row + 8) if both_sequences else ((row + 4 if word is None else word),)
+        if both_sequences:
+            words = (row + 4, row + 8)
+        elif timeline and word is None:
+            words = tuple(adjacent_sequences(members, row))
+            if not words:
+                raise ValueError(f"no adjacent SEQ for MOT row {row:#x}")
+        else:
+            words = (row + 4 if word is None else word,)
         for sequence_word in words:
             sequence, end = checked_member(members, sequence_word, b"SEQ\0")
             if effects:
@@ -154,6 +253,10 @@ def cue_rows(resource, rows, *, effects=False, both_sequences=False):
             result = sound_records(resource, row, sequence_word)
             if effects:
                 result["effects"] = cues
+            if timeline:
+                result.update(frames=frames, tracks=tracks, motion_flags=flags,
+                              hex_offsets={k: hex(result[k]) for k in ("row", "sequence_row", "motion", "sequence")},
+                              **timing_tables(resource, sequence, frames))
             results.append(result)
     return results
 
@@ -168,24 +271,58 @@ def parse_row(value):
         raise argparse.ArgumentTypeError("expected MTB-word offset, optionally :SEQ-word offset")
 
 
+def hexadecimal(value):
+    try:
+        offset = int(value, 16)
+        if offset >= 0:
+            return offset
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError("expected a hexadecimal DAT offset")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", type=Path, required=True)
     parser.add_argument("--asset", required=True)
-    parser.add_argument("--row", action="append", type=parse_row, required=True,
-                        help="MTB-word offset, optionally :SEQ-word offset for shared motions")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--row", action="append", type=parse_row,
+                           help="MTB-word offset, optionally :SEQ-word offset for shared motions")
+    selection.add_argument("--rows", nargs="+", type=hexadecimal, metavar="HEX",
+                           help="timeline for each hexadecimal MOT word, e.g. --rows 98 B8 1B8")
+    parser.add_argument("--mot", type=hexadecimal, help="find timelines by hexadecimal MOT data offset")
+    parser.add_argument("--seq", type=hexadecimal, help="filter adjacent pairs by hexadecimal SEQ data offset")
+    parser.add_argument("--timeline", action="store_true",
+                        help="include effects, speed and combined flags for every adjacent SEQ or selected :SEQ")
+    parser.add_argument("--verify-disc", action="store_true",
+                        help="also hash the complete ISO against the index before reading the DAT")
     parser.add_argument("--effects", action="store_true",
                         help="include stored effect triggers from tagged MOT/SEQ members, before runtime gates")
     parser.add_argument("--both-sequences", action="store_true",
                         help="inspect both tagged SEQ words at row+4 and row+8, in order")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    rows = [(row, None) for row in args.rows] if args.rows else args.row
+    if not rows and args.mot is None and args.seq is None:
+        parser.error("select --row, --rows, --mot or --seq")
+    reverse = args.mot is not None or args.seq is not None
+    if reverse and (rows or args.both_sequences):
+        parser.error("reverse lookup excludes --row, --rows and --both-sequences")
+    timeline = args.timeline or bool(args.rows) or reverse
     try:
-        resource = read_resource(json.loads(args.index.read_bytes()), args.asset)
+        index = json.loads(args.index.read_bytes())
+        resource = read_resource(index, args.asset, verify_disc=args.verify_disc)
         data = {"asset": args.asset, "resource_sha256": hashlib.sha256(resource).hexdigest(),
                 "scope": "authored records before actor, surface and bank remapping",
-                "rows": cue_rows(resource, args.row, effects=args.effects, both_sequences=args.both_sequences)}
-        if args.effects:
+                "rows": cue_rows(resource, rows, effects=args.effects, both_sequences=args.both_sequences,
+                                 timeline=timeline, mot=args.mot, seq=args.seq)}
+        if args.verify_disc:
+            data["verified_disc_sha256"] = index["source_iso"]["sha256"]
+        if timeline:
+            data["scope"] += (". MOT frames are indexed 0..frames-1. SEQ flag records keep inclusive authored "
+                              "ends. Spans OR the low 16 bits at integer samples with a unit window, before "
+                              "speed and rate adjustments. Adjacent SEQs are candidate bindings")
+        if args.effects or timeline:
             data["scope"] += ". Effect frames are stored values before runtime gates and the eight-entry queue."
         report = json.dumps(data, indent=2) + "\n"
         if args.output:
