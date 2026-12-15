@@ -152,19 +152,7 @@ static int registered_linked_turn(gh_enemy_ems *owner,gh_game_init_state *init,
     return 0;
 }
 
-typedef struct {uint32_t flags[2];gh_game_scene_tables empty_scene;} linked_voice_environment;
-static gh_voice_status linked_voice_probe(void *context,const float position[4],int update,
-    gh_se_attached_environment *env,uint32_t *pc)
-{
-    (void)position;(void)update;*pc=0;
-    linked_voice_environment *observed=context;
-    *env=(gh_se_attached_environment){.output_mode=1,.gain64_bits=0x3f800000,.se_level_q8=0x5a00,
-        .listener_matrix_d0={0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000,0,0,0,0,0x3f800000},
-        .sound_flags_ac=observed->flags,.sound_flags_b0=observed->flags+1,
-        .scene_tables=&observed->empty_scene};
-    return GH_VOICE_OK;
-}
-typedef struct {unsigned calls,selection;} linked_voice_random;
+#include "linked_voice_test.inc"
 typedef struct {const gh_motion_sound_request *request;uint32_t accepted_handle,accepted_local,accepted_voice;int16_t accepted_program;} linked_sequence_capture;
 static gh_actor_motion_status pause_linked_sequence(void *context,const gh_motion_sound_request *request,
     uint32_t *handle,uint32_t *pc)
@@ -176,12 +164,6 @@ static gh_actor_motion_status pause_linked_sequence(void *context,const gh_motio
     observed->request=request;*handle=0;*pc=0x2cba48;
     return GH_ACTOR_MOTION_UNSUPPORTED;
 }
-static gh_voice_status linked_voice_draw(void *context,uint32_t *draw,uint32_t *pc)
-{
-    linked_voice_random *random=context;++random->calls;*draw=random->selection;*pc=0;
-    return GH_VOICE_OK;
-}
-
 #include "r103_registered_voice_fixture.inc"
 
 /* Submit original PCM to a muted native output. The real replay separately

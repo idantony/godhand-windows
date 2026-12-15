@@ -884,13 +884,13 @@ static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
 
 /* Validate the actor's own issued C1 before choosing a reaction by
  * motion row. Neither a borrowed clip nor a stale call is sufficient. */
-static int owned_reaction_invocation_flags(const gh_enemy_actor *enemy,unsigned allowed)
+static int registered_reaction_invocation(const gh_enemy_entry *entry,
+ const gh_actor_motion *m,unsigned allowed)
 {
- const gh_actor_motion *m=&enemy->motion.motion;
  const gh_actor_motion_invocation *c=&m->original_call;
- const gh_object_view *r=&enemy->entry.resource;
- if(!m->bound||!m->complete||!m->sequence_valid||m->b.model!=&enemy->entry.initialize.model.model||
-    m->b.model->motion_owner!=m||m->b.work!=enemy->entry.b.work||
+ const gh_object_view *r=&entry->resource;
+ if(!m->bound||!m->complete||!m->sequence_valid||m->b.model!=&entry->initialize.model.model||
+    m->b.model->motion_owner!=m||m->b.work!=entry->b.work||
     !r->bytes||m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||
     m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
@@ -900,6 +900,11 @@ static int owned_reaction_invocation_flags(const gh_enemy_actor *enemy,unsigned 
     c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||
     c->blend_frames!=m->blend_frames||c->flags!=m->flags||(c->flags&~allowed))return 0;
  return 1;
+}
+
+static int owned_reaction_invocation_flags(const gh_enemy_actor *enemy,unsigned allowed)
+{
+ return registered_reaction_invocation(&enemy->entry,&enemy->motion.motion,allowed);
 }
 
 static int owned_reaction_invocation(const gh_enemy_actor *enemy)
@@ -1006,6 +1011,38 @@ static int front_recoil_sample(const gh_actor_motion *m,const uint8_t *p,unsigne
     (arena_motion_sample(m,p,0x2e0,2,1,flags)||arena_motion_sample(m,p,0x2e8,2,1,flags));
 }
 
+static int card_attack_sample(const gh_actor_motion *m,const uint8_t *p,
+ unsigned action,int post,unsigned flags)
+{
+ static const struct {unsigned action,row,count;} bindings[]={
+    {0x11500,0x144,5},{0x11500,0x150,5},{0x11500,0x18c,4},{0x11500,0x19c,5},
+    {0x11500,0x1ac,4},{0x11500,0x6b8,6},{0x11600,0x138,8},{0x14200,0x1b8,6}};
+ for(unsigned i=0;i<sizeof(bindings)/sizeof(*bindings);i++)
+    if((post||action==bindings[i].action)&&
+       arena_motion_sample(m,p,bindings[i].row,bindings[i].row==0x1b8?5:10,bindings[i].count,flags))return 1;
+ return 0;
+}
+
+/* 271D5C is issued after the Take replaced the action. Check the actual
+ * interrupted swing and committed HP loss before admitting direct CORE01.
+ * Later sound updates hold the same resource, not the old actor state. */
+int gh_enemy_em27_critical_post(const gh_actor_model *model)
+{
+ if(!model||!model->enemy_entry||!model->motion_owner||model->root.size<0x17c4||
+    !gh_effect_registered_r101_em27_short_owner(model,&model->enemy_entry->object.view))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const gh_actor_motion *m=model->motion_owner;
+ const uint8_t *p=model->root.bytes;
+ if(!p||p!=entry->object.view.bytes||!entry->b.init||word(p+0x2f4)!=0x701||
+    word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||word(p+0x6ec)||
+    word(p+0x16d0)!=0x04200002u||(word(p+0x16d4)&~0x400u)!=0x08000000u||
+    !half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=24||
+    word(p+0x17ac)!=half(p+0x54a)+(entry->b.init->heat[0x10]?48u:24u)||
+    !(half(p+0x3ac)&0x100u)||!registered_reaction_invocation(entry,m,2u)||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ return card_attack_sample(m,p,0,1,half(p+0x3ac));
+}
+
 /* 21A538, 21FD50 and 230F20 own the attack and turn samples. The action
  * can be replaced by 0101/0701 before 208F34 and 271810 read its flags.
  * 28FCB0 applies Heat separately from the enlarged Give retained in 17B4. */
@@ -1045,13 +1082,7 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     const unsigned loss=word(p+0x17ac)-half(p+0x54a);
     return loss==12||loss==24||(!post&&!loss&&half(p+0x17ca)==10);
  }
- static const struct {unsigned action,row,count;} bindings[]={
-    {0x11500,0x144,5},{0x11500,0x150,5},{0x11500,0x18c,4},{0x11500,0x19c,5},
-    {0x11500,0x1ac,4},{0x11500,0x6b8,6},{0x11600,0x138,8},{0x14200,0x1b8,6}};
- for(unsigned i=0;i<sizeof(bindings)/sizeof(*bindings);i++)
-    if((post||action==bindings[i].action)&&
-       arena_motion_sample(m,p,bindings[i].row,bindings[i].row==0x1b8?5:10,bindings[i].count,flags))return 1;
- return 0;
+ return card_attack_sample(m,p,action,post,flags);
 }
 
 /* 230F20 binds the same 1B8 turn throughout its response. Validate the

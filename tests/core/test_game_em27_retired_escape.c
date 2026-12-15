@@ -141,6 +141,8 @@ static gh_actor_motion_status turn_release(void *context,const gh_title_player_v
 }
 #define CHECK C
 #include "registered_unarmed_take_fixture.inc"
+#include "linked_voice_test.inc"
+#include "registered_critical_voice_fixture.inc"
 #undef CHECK
 #include "registered_scenery_impact_fixture.inc"
 #include "registered_card_turn_fixture.inc"
@@ -148,7 +150,7 @@ static gh_actor_motion_status turn_release(void *context,const gh_title_player_v
 
 /* Reuse this fixture's already loaded R101 EMS, model, pools and owner.
  * Only this unit-test continuation selects 6B; the gameplay replay remains raw input. */
-static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init,
+static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_init_state *init,
  gh_boot_work *work,const uint8_t *elf,size_t elfBytes)
 {
  gh_enemy_ems_set_call spawn={0};gh_game_title_player *actor=NULL;uint32_t pc=0;
@@ -721,7 +723,7 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   short_motion->b.effect=turn_release;short_motion->b.context=&release;
   short_motion->b.sound=stamp9_6b_record_sound;short_motion->b.sound_context=&sounds;
   check_registered_card_turn(candidate,&player.view,elf,elfBytes);
-  check_registered_card_triangle(candidate,&player.view,&give,&lb,elf,elfBytes);
+  check_registered_card_triangle(disc,candidate,&player.view,&give,&lb,elf,elfBytes);
   for(unsigned rear=0;rear<2;rear++){
    put(a+0x2f4,0x0101);put(a+0x104,rear?0x40490fdbu:0);a[0x17c3]=0;
    put(a+0x17b4,6);put(a+0x6ec,0);put(a+0x17cc,0);put(a+0x1704,0);
@@ -950,7 +952,7 @@ int main(int argc,char**argv){C(argc==2);
  gh_enemy_ems_live live;
  C(!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202&&live.model&&live.physical_row==physical);
  C(gh_enemy_entry_model_is_registered(live.model)&&word(actor->view.bytes+0x564)==0x227);
- stamp9_recovery_fixture(owner,init,&work,elf,elfBytes);
+ stamp9_recovery_fixture(disc,owner,init,&work,elf,elfBytes);
  uint8_t *player_bytes=calloc(1,GH_TITLE_PLAYER_BYTES);
  C(player_bytes);
  gh_game_title_player player={.view={.bytes=player_bytes,.size=GH_TITLE_PLAYER_BYTES,.alias_f0=player_bytes+0xb0}};

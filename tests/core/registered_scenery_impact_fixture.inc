@@ -85,7 +85,8 @@ static uint8_t *verify_registered_scenery_impact(gh_disc *disc,const gh_bundle *
  C(!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202&&gh_enemy_entry_model_is_registered(live.model));
  gh_enemy_actor *enemy=live.enemy202;uint8_t *a=actor->view.bytes;
  uint8_t *saved=malloc(actor->view.size);C(saved);memcpy(saved,a,actor->view.size);
- gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES];
+ /* The constructor leaves +5FC untouched. Ordinary impacts require no boost. */
+ gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
  put(raw+0x548,0x00640064);memcpy(player.view.alias_f0,actor->view.alias_f0,16);
  size_t om_bytes;uint8_t *om_data=load(disc,kind==0x303?"om/om03.dat":"om/om04.dat",&om_bytes);int added=0;

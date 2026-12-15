@@ -1,6 +1,6 @@
 /* R101 registered MD0/TXE0 actor. The script's item assignment and
  * sampled SEQ fields are explicit inputs. Publish Give12 through 1FDFD8. */
-static void check_registered_card_triangle(gh_enemy_actor *enemy,gh_title_player_view *player,
+static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
  gh_hitarea_object *give,const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elfBytes)
 {
  gh_game_init_state *init=enemy->entry.b.init;
@@ -27,7 +27,7 @@ static void check_registered_card_triangle(gh_enemy_actor *enemy,gh_title_player
  const struct {unsigned action,row,sample,flags;} cases[]={
    {0x11500,0x1ac,19,0x800},{0x11500,0x6b8,42,0xc0},{0x11500,0x1ac,25,0x900},
    {0x11500,0x144,18,0x940},{0x11500,0x150,17,0x980},{0x11500,0x18c,16,0x901},
-   {0x11500,0x19c,17,0x902},{0x11600,0x138,18,0x9c1},{0x11500,0x6b8,68,0xdc2},
+   {0x11500,0x19c,17,0x902},{0x11600,0x138,18,0x9c1},{0x11600,0x138,14,0x9c0},{0x11500,0x6b8,68,0xdc2},
    {0x14200,0x1b8,32,0x100},{0x14200,0x1b8,33,0},{0x14200,0x1b8,10,0x820},{0x14200,0x1b8,25,0x921},
    {0x10500,0xb0,11,0},{0x10600,0xc0,12,0},{0x10700,0xb8,14,0},{0x01010700,0xb8,15,0},
    {0x10900,0xcc,10,0},{0x01010900,0xd4,9,0},{0x02010900,0xcc,11,0},{0x02010900,0xd4,12,0},
@@ -145,6 +145,15 @@ static void check_registered_card_triangle(gh_enemy_actor *enemy,gh_title_player
      word(a+0x16e8)==(rank==2?20:0)&&!memcmp(&expected,&init->random,sizeof(before)));
    C(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&(word(a+0x548)>>16)==hp&&
      word(a+0x16e8)==(rank==2?20:0)&&!memcmp(&expected,&init->random,sizeof(before)));
+   if(amplified){
+    C(gh_enemy_em27_critical_post(m->b.model));
+    const gh_actor_motion committed=*m;
+    m->original_call.release_previous=0;C(!gh_enemy_em27_critical_post(m->b.model));*m=committed;
+    m->original_call.candidate_offset+=4;C(!gh_enemy_em27_critical_post(m->b.model));*m=committed;
+    m->sequence_time+=1;C(!gh_enemy_em27_critical_post(m->b.model));*m=committed;
+    if(row==0x138&&sample==14&&!trial)
+      C(!arena_critical_voice(enemy,disc,elf,elfBytes));
+   }else C(!gh_enemy_em27_critical_post(m->b.model));
    if(reacted){
     C(!gh_game_mt_next_0030f348(&expected,&draw));
     if(active)C(draw==(recoil?211259843u:4065897754u));
