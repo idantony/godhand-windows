@@ -11341,7 +11341,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     return advance_state0_tail(s,p);
 }
 
-/* Take has changed 1700, 4B00 or 6C00 to 7000. Authenticate the last
+/* Take has changed 1500, 1700, 4B00 or 6C00 to 7000. Authenticate the last
  * completed sample of the interrupted C1, before the counter binds. */
 static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8_t *p,unsigned rank)
 {
@@ -11351,8 +11351,12 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
      * (1B48 at rank five), with the original blend of three at 230CF8. */
     const int thrust=m->blend_frames==3;
     if(!completed_registered_motion_call(s,0,thrust?3:10,p[0x17c3]?2:0)||p[0x17c3]>1||
-       m->step_stage||m->sequence_stage||m->sequence_pending||(!thrust&&half(p+0x3ac))||
+       m->step_stage||m->sequence_stage||m->sequence_pending||
        memcmp(p+0x41c,&m->sequence_time,4)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+    /* 21F658 uses +4 or +8 at rank five. 20D45C declines once the
+     * 100 interval starts. Earlier 800/840/880 samples can counter. */
+    if(!thrust&&half(p+0x3ac))
+        return gh_actor_motion_twin_attack_window(m,p,rank==5,0);
     const int recovery=!thrust&&bound_recovery_row(s,0x1a98);
     /* Both 439E08/0C enter 235338. The 23566C grab C1 uses 1B50 except
      * at rank five (1B54). The 23C92C recovery has a fixed SEQ. */

@@ -1,11 +1,13 @@
 /* Component-boundary retry probes. The actor, old motion, Take, MT,
  * selector, C1 and SEQ are real. No device or mixer is opened. */
-typedef struct {unsigned releases,sounds;} boss70_probe;
+typedef struct {unsigned releases,sounds,sequence_release;} boss70_probe;
 static gh_actor_motion_status boss70_release(void *opaque,const gh_title_player_view *actor,
  int32_t kind,uint32_t mode,uint32_t *pc)
 {
  boss70_probe *probe=opaque;
- if(!actor||kind!=321||mode!=2)return GH_ACTOR_MOTION_ARGUMENT;
+ if(!actor||mode!=2)return GH_ACTOR_MOTION_ARGUMENT;
+ /* Rows 144 and 19C release SEQ kind zero before the actor-local slot. */
+ if(kind!=(probe->sequence_release&&probe->releases<2?0:321))return GH_ACTOR_MOTION_ARGUMENT;
  if(!probe->releases++){*pc=0x306200;return GH_ACTOR_MOTION_UNSUPPORTED;}
  *pc=0;return GH_ACTOR_MOTION_OK;
 }
@@ -135,9 +137,13 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   memcpy(score,&(uint16_t){1000},2);
   CHECK(!check_twin_amplified_attack(enemy,&player.view,index,mirror));
  }
- for(unsigned pass=0;pass<16;pass++){
+ static const struct {unsigned row,sample,mask;} windups[]={
+  {0x12c,2,0x800},{0x144,2,0x840},{0x150,2,0x880},
+  {0x18c,2,0x800},{0x19c,2,0x800},{0x1ac,11,0x800}
+ };
+ for(unsigned pass=0;pass<16+4*sizeof(windups)/sizeof(*windups);pass++){
   const unsigned trial=pass&3;
-  const int thrust=pass>=12,recovery=pass>=8&&!thrust,grab=pass>=4&&pass<8;
+  const int attack=pass>=16,thrust=pass>=12&&!attack,recovery=pass>=8&&pass<12,grab=pass>=4&&pass<8;
   memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
   memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
@@ -145,7 +151,21 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   memcpy(score,&(uint16_t){rank==2?1000:rank==3?3000:4000},2);
   p[0x17c3]=(trial&1)^recovery;
   boss70_probe prior_probe={0};
-  if(thrust){
+  if(attack){
+   /* The 144 windup counter retains 220 HP and SEQ840 at sample 2. */
+   const unsigned index=(pass-16)/4,row=windups[index].row;
+   const float sample=(float)windups[index].sample;
+   memcpy(p+0x2f4,&(uint32_t){0x1500},4);memcpy(p+0x54a,&(uint16_t){220},2);
+   memcpy(p+0x16d4,&(uint32_t){0x08001400},4);
+   gh_actor_motion_call windup={0};
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&windup,m,&m->b,word(r.bytes+row),
+    word(r.bytes+row+(rank==5?8:4)),0,10,p[0x17c3]?2:0,1)&&
+    !gh_actor_motion_call_step_002a8578(&windup)&&windup.complete);
+   p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+   memcpy(p+0x430,&sample,4);int ended=0;
+   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
+    m->sequence_time==sample&&(uint16_t)word(p+0x3ac)==windups[index].mask);
+  }else if(thrust){
    /* step12 tick 6470 interrupted the paired lunge with +430 at 18.
     * Include the leading clear sample, first 800 and rank-five SEQ. */
    const float sample=trial==1?1:trial==2?8:17;
@@ -211,13 +231,15 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
    !move.damage.reacted&&move.damage.phase==5&&move.damage.effect==0x12&&word(p+0x2f4)==0x7000&&
    !gh_game_mt_next_0030f348(&expected,&counter)&&!memcmp(&expected,&init->random,sizeof(expected)));
-  boss70_probe probe={0};
+  if(attack)CHECK((word(p+0x548)>>16)==220&&word(p+0x17ac)==220);
+  const int sequence_release=attack&&(windups[(pass-16)/4].row==0x144||windups[(pass-16)/4].row==0x19c);
+  boss70_probe probe={.sequence_release=sequence_release};
   m->b.effect=boss70_release;m->b.context=&probe;m->b.sound=boss70_sound;m->b.sound_context=&probe;
   memcpy(p+0x570,&(uint16_t){321},2);memcpy(p+0x574,&(uint32_t){2},4);
   if(!trial){
    const gh_actor_motion prior_motion=*m;
    const uint32_t dependency=word(p+0x564),sample=word(p+0x41c);
-   for(unsigned bad=0;bad<(thrust?22u:grab||recovery?18u:10u);bad++){
+   for(unsigned bad=0;bad<(thrust?22u:attack?21u:grab||recovery?18u:10u);bad++){
     gh_enemy202_move reject=move;
     if(bad==0)entry->resource.source.generation++;
     if(bad==1)m->b.borrowed_resource_handle=1;
@@ -233,12 +255,12 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==11)m->blend_frames=m->original_call.blend_frames=2;
     if(bad==12)p[0x640]^=1;
     if(bad==13)p[0x564]^=1;
-    if(bad==14)m->sequence_time=2;
+    if(bad==14)m->sequence_time++;
     if(bad==15){m->sequence_time=26;memcpy(p+0x41c,&m->sequence_time,4);}
     if(bad==16)memcpy(score,&(uint16_t){999},2);
     if(bad==17)p[0x17c3]^=1;
-    if(bad==18)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+0x1b48);
-    if(bad==19){m->sequence_time=18;memcpy(p+0x41c,&m->sequence_time,4);}
+    if(bad==18)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+(attack?windups[(pass-16)/4].row+8:0x1b48));
+    if(bad==19){m->sequence_time=attack?25:18;memcpy(p+0x41c,&m->sequence_time,4);}
     if(bad==20)p[0x3ad]^=8;
     if(bad==21){m->sequence_time=7;memcpy(p+0x41c,&m->sequence_time,4);}
     CHECK(gh_enemy202_move_00208be0(&reject,enemy,&player.view,elf,elf_size)&&
@@ -246,7 +268,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
      !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x54c)==0x40000000u);
     entry->resource=r;*m=prior_motion;live.model->motion_owner=m;*source=&player.view;
     if(bad==20)p[0x3ad]^=8;
-    if(grab||recovery||thrust){
+    if(grab||recovery||thrust||attack){
      memcpy(p+0x640,&(uint16_t){stamp},2);memcpy(p+0x564,&dependency,4);
      memcpy(p+0x41c,&sample,4);memcpy(score,&(uint16_t){1000},2);p[0x17c3]=(uint8_t)recovery;
     }
@@ -284,7 +306,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    stamp,trial,move.frontier,move.stage,move.substate67_stage,probe.releases);
   CHECK(status&&move.frontier==0x2714e8&&!memcmp(&expected,&init->random,sizeof(expected))&&
    !boss70_finish(&move,&cloth,&pivot,&expected));
-  CHECK(move.original_returned&&probe.releases==2&&word(p+0x2f4)==0x17000&&
+  CHECK(move.original_returned&&probe.releases==2u+sequence_release&&word(p+0x2f4)==0x17000&&
    m->original_call.complete&&m->motion.offset==pending.motion_offset&&m->sequence_offset==pending.candidate_offset&&
    word(p+0x41c)==0x40000000u&&word(p+0x430)==(alternate?0x40400000u:0x40800000u)&&
    word(p+0x5f0)==9&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -330,7 +352,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&
    gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x2714e8&&
    !boss70_finish(&move,&cloth,&pivot,&expected)&&
-   probe.releases==2&&probe.sounds==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+   probe.releases==2u+sequence_release&&probe.sounds==2&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
  memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
  init->active_camera=old_camera;init->camera=identity;

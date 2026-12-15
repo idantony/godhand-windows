@@ -19,7 +19,8 @@ static inline int gh_twin_live_fall_damage(const uint8_t *p)
  * Rebuild the overlapping SEQ intervals at the last completed sample.
  * EM04 row 144 publishes 940 before the attack and 941 on frame 22.
  * Callers authenticate the EMS owner, C1 and hit packet. */
-static inline int gh_actor_motion_twin_attack_sample(const gh_actor_motion *m,const uint8_t *p)
+static inline int gh_actor_motion_twin_attack_window(const gh_actor_motion *m,const uint8_t *p,
+ int high_rank,int amplified)
 {
  if(!m||!p||!m->b.model||m->b.model->root.bytes!=p||m->b.model->root.size<0x420||
     !m->bound||!m->complete||!m->sequence_valid||m->step_stage||m->sequence_stage||
@@ -31,21 +32,27 @@ static inline int gh_actor_motion_twin_attack_sample(const gh_actor_motion *m,co
  static const unsigned rows[]={0x12c,0x144,0x150,0x18c,0x19c,0x1ac};
  int matched=0;
  for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);++i){
-    uint32_t pair[2];
-    if(n<rows[i]+sizeof(pair))break;
-    memcpy(pair,r+rows[i],sizeof(pair));
-    if(pair[0]==m->motion.offset&&pair[1]==o){matched=1;break;}
+    uint32_t triple[3];
+    if(n<rows[i]+sizeof(triple))break;
+    memcpy(triple,r+rows[i],sizeof(triple));
+    if(triple[0]==m->motion.offset&&triple[high_rank?2:1]==o){matched=1;break;}
  }
  uint16_t table[2],flags;
  memcpy(table,r+o+0x10,sizeof(table));memcpy(&flags,p+0x3ac,2);
- if(!matched||(flags&0x900u)!=0x900u||table[0]<0x20||table[0]>n-o||
+ if(!matched||(flags&0x900u)!=(amplified?0x900u:0x800u)||table[0]<0x20||table[0]>n-o||
     table[1]>(n-o-table[0])/8)return 0;
- unsigned active=0;
+ unsigned active=0,first_amplified=UINT16_MAX;
  for(unsigned i=0;i<table[1];++i){
     uint16_t interval[3];memcpy(interval,r+o+table[0]+i*8,sizeof(interval));
+    if((interval[2]&0x100u)&&interval[0]<first_amplified)first_amplified=interval[0];
     if(m->sequence_time>=interval[0]&&m->sequence_time<=interval[1])active|=interval[2];
  }
- return active==flags;
+ return active==flags&&first_amplified!=UINT16_MAX&&(amplified||m->sequence_time<first_amplified);
+}
+
+static inline int gh_actor_motion_twin_attack_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ return gh_actor_motion_twin_attack_window(m,p,0,1);
 }
 
 /* A Take reads the previous completed SEQ sample (+41C), not the next
