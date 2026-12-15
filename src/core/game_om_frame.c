@@ -98,12 +98,13 @@ static gh_object_step_status fail_at(gh_om_frame_state*s,uint32_t pc,uint32_t*f,
     p[0x993],word(p+0x9c0),word(p+0xa24),word(p+0xac0),word(p+0xac4));
   fputs(",\"source_bytes\":\"",stderr);for(size_t i=0;o->source.bytes&&i<o->source.size;i++)fprintf(stderr,"%02x",o->source.bytes[i]);fputs("\"}\n",stderr);
  }
- if(s&&s->factory&&s->factory->bindings.work&&s->factory->bindings.work->room==0x100&&
+ if(s&&s->factory&&s->factory->bindings.work&&
+    (s->factory->bindings.work->room==0x100||s->factory->bindings.work->room==0x101)&&
     (pc==0x31d000||pc==0x291010||pc==0x30fa98||pc==0x30fe68)&&s->object&&s->object->view.bytes&&s->object->view.size>=0x5b4){
   const uint8_t *p=s->object->view.bytes;
-  fprintf(stderr,"QA_R100_OM_FRONTIER {\"source_line\":%u,\"pc\":%u,\"handle\":%u,\"kind\":%u,\"runtime_kind\":%u,"
+  fprintf(stderr,"QA_R%03X_OM_FRONTIER {\"source_line\":%u,\"pc\":%u,\"handle\":%u,\"kind\":%u,\"runtime_kind\":%u,"
     "\"state\":%u,\"subtype\":%u,\"flags5b0\":%u,\"special_phase\":%u,\"drop_stage\":%u,\"selected_kind\":%u,\"rng_index\":%u,\"pity\":%u}\n",
-    line,pc,s->object->handle,s->object->source.type,s->object->runtime_kind,word(p+0x2f4),word(p+0x560),word(p+0x5b0),
+    (unsigned)s->factory->bindings.work->room,line,pc,s->object->handle,s->object->source.type,s->object->runtime_kind,word(p+0x2f4),word(p+0x560),word(p+0x5b0),
     s->special_phase,s->box_item_drop.stage,s->box_item_drop.selected_kind,s->runtime.init?s->runtime.init->random.index:0,
     s->runtime.init?word(s->runtime.init->enemies+0x534):0);
  }
@@ -866,14 +867,15 @@ int gh_om_box_lottery_owner(const gh_om_frame_state *s)
  if(!s||!s->factory)return 0;
  const gh_om_object *o=s->object;
  const gh_om_initializer_bindings *init=s->factory->bindings.initializer;
- if(!o||!init||!init->work||!o->view.bytes||o->view.size<0x5b4||
+ if(!o||!o->registered||o->handle!=s->handle||!init||!init->work||init->work!=s->factory->bindings.work||
+    !o->view.bytes||o->view.size<0x5b4||
     half(o->view.bytes+0x2fe)!=o->source.type||word(o->view.bytes+0x560)!=0xffffu||
     !(word(o->view.bytes+0x5b0)&0x10u))return 0;
  const int room=init->work->room;
  const int box=o->source.type==0x30a&&o->view.original_vtable214==0x4238d8;
  const int fixture=o->source.type==0x33f&&o->view.original_vtable214==0x4267f8;
  void *actual=NULL;
- return ((box&&(room==0x100||room==0x103))||(fixture&&room==0x103))&&
+ return ((box&&(room==0x100||room==0x101||room==0x103))||(fixture&&room==0x103))&&
     !gh_room_object_lookup(s->factory->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,s->factory,&actual)&&actual==o;
 }
 
@@ -946,7 +948,7 @@ static gh_object_step_status gong_drop_choice_00292650(
  }
 #ifdef GH_NATIVE_STARTUP_QA
  const unsigned room=s->factory->bindings.work->room;
- if(room==0x100||room==0x102||room==0x103)
+ if(room==0x100||room==0x101||room==0x102||room==0x103)
   fprintf(stderr,"QA_R%03X_OM_DROP {\"handle\":%u,\"kind\":%u,\"selected_kind\":%u,\"rng_index\":%u}\n",
     room,s->object->handle,s->object->source.type,kind,random.index);
 #endif
