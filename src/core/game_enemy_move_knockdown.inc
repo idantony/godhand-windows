@@ -48,7 +48,9 @@ static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *
     /* 274E98 and 274150 exclude 220 before their respective AT queries.
      * 2750CC selects 26F1D8, never the generic 17C1/distance draw. */
     if(!s->enemy){
-        if(s->pending_ai_pc!=0x24f638||!gh_actor_motion_bound_transform_recoil(s->runtime.motion,1)||
+        const int landing=s->pending_ai_pc==0x24f638&&gh_actor_motion_bound_transform_recoil(s->runtime.motion,1);
+        const int wall=s->pending_ai_pc==0x2508d8&&gh_actor_motion_bound_transform_wall(s->runtime.motion,1);
+        if((!landing&&!wall)||
            !positive_hp(p)||!isfinite(override)||!isfinite(timer))
             return stop(s,0x274fe8,GH_ACTOR_MOTION_UNSUPPORTED);
         enemy_decision(p,1,override>0?0x14:timer>0?0xd:0xe,0);

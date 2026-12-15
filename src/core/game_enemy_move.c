@@ -2079,6 +2079,29 @@ static int r100_om307_fall_root_effect(const gh_enemy202_move *s,const uint8_t *
         word(queued+4)==UINT32_MAX&&!queued[8]&&queued[9]==1;
 }
 
+static int registered_devil_recoil_motion(const gh_enemy202_move *);
+
+/* The two 560 landing records are identical except for frame (1 or 20).
+ * Match the submitted queue element against the actual issued SEQ. */
+static const uint8_t *transform_root_record(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_actor_motion *m=s->runtime.motion;
+    if(s->enemy||s->dispatch_pc!=0x24c0f0||!s->wait_resource.owner||
+       half(p+0x3ae)!=1||!registered_devil_recoil_motion(s)||
+       m->sequence_offset>m->b.resource_bytes||m->b.resource_bytes-m->sequence_offset<0x20)return NULL;
+    const uint8_t *seq=m->b.resource+m->sequence_offset;
+    const size_t offset=half(seq+0x14),size=m->b.resource_bytes-m->sequence_offset;
+    const unsigned n=half(seq+0x16);
+    if(!n||n>2||offset<0x20||offset>size||size-offset<n*12||seq[0x1c]!=1)return NULL;
+    const uint8_t *rec=seq+offset;
+    for(unsigned i=0;i<n;i++){
+        const uint8_t *r=rec+12*i;
+        if(word(r)!=UINT32_MAX||r[7]!=0x58||(r[8]!=1&&r[8]!=2)||r[9]||r[10]!=1||
+           half(r+4)!=(i?20u:r[8]==1?0u:1u)||r[8]!=rec[8])return NULL;
+    }
+    return rec;
+}
+
 gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
 {
     if(!s||!s->runtime.entry||!s->runtime.entry->object.view.bytes||
@@ -2253,7 +2276,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
             half(p+0x3ae),p[0x3b0],p[0x3b1],word(p+0x3b4),p[0x3b8],p[0x3b9]);
     }
 #endif
-    const int explicit_root=landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust||om307_fall_root;
+    const uint8_t *transform_root=transform_root_record(s,p);
+    const int explicit_root=transform_root||landing||formation_pair||flank_impact||flank_recover||recoil_landing||side_evade||em0f_grab_dust||om307_fall_root;
 #ifdef GH_NATIVE_STARTUP_QA
     if(work->room==0x100&&dependency==0x203&&half(p+0x640)==11&&
        s->pending_ai_pc==0x21a538&&half(p+0x3ae)){
@@ -2336,7 +2360,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     for(;s->death_effect_cursor<count;s->death_effect_cursor++){
         const uint8_t *entry=p+0x3b0+s->death_effect_cursor*12;
         const uint8_t flags=entry[9];
-        const uint8_t *source=timed_record?timed_record:registered_sequence?
+        const uint8_t *source=transform_root?transform_root:timed_record?timed_record:registered_sequence?
             registered_sequence_record:linked_effect?linked_record:slide_record;
         if(charge_records){
             const unsigned index=s->death_effect_cursor;
@@ -2361,7 +2385,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
             continue;
         }
         if(explicit_root){
-            if(entry[0]!=0x58||entry[1]!=2||mode!=-1||entry[8]||flags!=1u)
+            if(entry[0]!=0x58||entry[1]!=(transform_root?transform_root[8]:2)||mode!=-1||entry[8]||flags!=1u)
                 return stop(s,0x306900,GH_ACTOR_MOTION_UNSUPPORTED);
         }else if(entry[8]!=0xff)return stop(s,0x306900,GH_ACTOR_MOTION_UNSUPPORTED);
         if(flags&8u){
@@ -2450,7 +2474,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
             /* Original 14FB48 explicit part 0 takes 306900, with unit scale. */
             const gh_boot_work *sequence_work=charge||charge_records||(r105&&s->reaction_resource_offset==0x19c&&
                 flags==3u&&request.bank==0x58&&request.index==0x46&&!mode)?work:NULL;
-            status=explicit_root?gh_effect_create_enemy_death_part0_00306900(call,actor,mode):
+            status=transform_root?gh_effect_create_transform_part0_00306900(call,&request,bindings.model):
+                explicit_root?gh_effect_create_enemy_death_part0_00306900(call,actor,mode):
                 (registered_sequence||r200_em02||bound_slide||registered_sweep||timed_record||
                  ((charge||charge_records)&&gh_effect_registered_em0a_charge_owner(bindings.model,actor)))?gh_effect_create_actor_sequence_model_0014fb48(call,&request,
                     word(p+0x114),bindings.model):
@@ -2592,7 +2617,6 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
 
 static int registered_devil_wait(const gh_enemy202_move *,const uint8_t *);
 static int registered_devil_front_motion(const gh_enemy202_move *);
-static int registered_devil_recoil_motion(const gh_enemy202_move *);
 static int registered_devil_counter_motion(const gh_enemy202_move *);
 
 static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)

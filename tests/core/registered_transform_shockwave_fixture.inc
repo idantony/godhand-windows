@@ -31,7 +31,10 @@ static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
  float target[4];memcpy(target,eye,16);target[2]+=3;
  memcpy(camera.fields+0x210,eye,16);memcpy(camera.fields+0x200,target,16);
  gh_object_opacity_environment opacity={e->b.init,&camera,player,1};
- const gh_enemy_move_actor rt={e,b,&finish->nodes,&finish->hitareas,m,&finish->timers};
+ gh_enemy_actor_bindings bindings=*b;
+ bindings.effect=original_motion_release;bindings.effect_context=&release;
+ const gh_enemy_move_actor rt={e,&bindings,&finish->nodes,&finish->hitareas,m,&finish->timers};
+ gh_game_effects *saved_effects=e->b.effects;e->b.effects=fx.storage.effects;
  uint8_t *body=finish->hitareas.units[0].bytes;
  /* This component enters at SELECT_AI, after the normal pre-move position snapshot. */
  memcpy(p+0x490,e->object.view.alias_f0,12);
@@ -96,12 +99,73 @@ static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
   TM_CHECK(gh_actor_motion_bound_transform_recoil(m,landed!=0));
   ++frames;
  }
- if(death_half(p+0x2f4)==0x401){
-  TM_CHECK(!landed&&p[0x2f6]==2&&p[0x2f7]<=1&&death_half(p+0x54a)==118&&sound.done==3);
- }else TM_CHECK(frames<180&&landed==1&&word(p+0x2f4)==0xe01&&sound.done==3&&death_half(p+0x54a)==128);
+ TM_CHECK(!landed&&word(p+0x2f4)==0x20401&&death_half(p+0x54a)==118&&sound.done==3);
+ const gh_game_mt wall_start=e->b.init->random;
+ p[0x17c1]=1;tf_put(p+0x618,0x3f800000); /* 251BC4 bypasses the ordinary short-range draw. */
+ unsigned wall_frames=0,recovered=0,root_packets=0;
+ while(death_half(p+0x2f4)==0x401&&wall_frames<180){
+  const unsigned step=p[0x2f6];
+  memcpy(p+0x490,e->object.view.alias_f0,12);
+  gh_enemy202_move next={.stage=8,.devil_selector=transform_reaction_unused_selector,.impact_bindings=fx};
+  TM_CHECK(!gh_enemy202_move_bind_opacity(&next,&opacity));
+  if(step==2||step==4){
+   gh_enemy202_move bad=next;const uint32_t blend=m->original_call.blend_frames;
+   ++m->original_call.blend_frames;
+   TM_CHECK(gh_enemy_devil_move_00208be0(&bad,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+      bad.frontier==0x24c0f0&&p[0x2f6]==step&&death_half(p+0x54a)==118);
+   m->original_call.blend_frames=blend;
+  }
+  if(step==2)next.impact_bindings.storage.effects=NULL;
+  status=gh_enemy_devil_move_00208be0(&next,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
+  if(step==2){
+   TM_CHECK(status&&next.frontier==0x306528&&!next.death_effect_cursor&&death_half(p+0x3ae)==1&&
+     p[0x3b0]==0x58&&p[0x3b1]==1&&p[0x2f6]==3);
+   const gh_game_mt paused=e->b.init->random;
+   const uint32_t sample=word(p+0x430);
+   next.impact_bindings.storage.effects=fx.storage.effects;
+   p[0x3b1]=2;
+   TM_CHECK(gh_enemy_devil_move_00208be0(&next,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+      next.frontier==0x14fb48&&!next.death_effect_cursor&&word(p+0x430)==sample);
+   p[0x3b1]=1;
+   status=gh_enemy_devil_move_00208be0(&next,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
+   TM_CHECK(word(p+0x430)==sample&&!memcmp(&paused,&e->b.init->random,sizeof(paused)));
+  }
+  if(status)fprintf(stderr,"TF_RECOIL wall%u step%u pc%08x status%u stage%u sub%u SEQ%x\n",
+    wall_frames,step,next.frontier,status,next.state1_phase,next.substate67_stage,death_half(p+0x3ac));
+  TM_CHECK(!status&&next.original_returned&&!next.enemy&&death_half(p+0x54a)==118);
+  if(next.death_effect_cursor){
+   TM_CHECK(next.death_effect_cursor==1&&next.death_effect_create.complete&&
+     next.death_effect_create.request.index==root_packets+1&&
+     next.death_effect_create.count==(root_packets?1:4));
+   ++root_packets;
+  }
+  if(step==4)++recovered;
+  TM_CHECK(gh_actor_motion_bound_transform_wall(m,recovered!=0));
+  if(!recovered)TM_CHECK(death_half(finish->hitareas.units[5].bytes+0x46)==0x2e&&
+    word(finish->hitareas.units[5].bytes+0x4c)==1);
+  ++wall_frames;
+ }
+ TM_CHECK(wall_frames<180&&recovered==1&&root_packets==2&&word(p+0x2f4)==0xe01&&sound.done==3&&
+   !memcmp(&wall_start,&e->b.init->random,sizeof(wall_start)));
+ printf("PASS own220 wall 0401 step2 -> 0E01 in %u updates, no second charge or short-range MT\n",wall_frames);
+ gh_game_mt expected=wall_start;uint32_t draw;
+ TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ unsigned timer=5;
+ if(!(draw&1u)){TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));timer=draw%90u+30u;}
+ const size_t row=(death_half(p+0x3ac)&0x200)?0x1ce8:0x1cf0;
+ for(unsigned frame=0;frame<2;frame++){
+  gh_enemy202_move wait={.stage=8,.devil_selector=transform_reaction_unused_selector,.impact_bindings=fx};
+  TM_CHECK(!gh_enemy202_move_bind_opacity(&wait,&opacity));
+  memcpy(p+0x490,e->object.view.alias_f0,12);
+  status=gh_enemy_devil_move_00208be0(&wait,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
+  if(status)fprintf(stderr,"TF_RECOIL wait%u pc%08x stage%u sub%u\n",frame,wait.frontier,wait.state1_phase,wait.substate67_stage);
+  TM_CHECK(!status&&wait.original_returned&&word(p+0x2f4)==0x00010e01&&
+    word(p+0x5f0)==timer-frame-1&&m->motion.offset==word(e->resource.bytes+row)&&
+    !memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ }
  gh_actor_motion_call end={0};TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&end,m,original_motion_release,&release)&&
   !gh_actor_motion_call_release_step_002a84a8(&end));
- *m=saved;e->b.init->active_camera=old;
+ *m=saved;e->b.init->active_camera=old;e->b.effects=saved_effects;
  printf("PASS own220 24F638 ->%08x HP%u, %u updates, exact mirror/row MT, three cue retries, stale-owner refusals\n",
     word(p+0x2f4),death_half(p+0x54a),frames);
 }

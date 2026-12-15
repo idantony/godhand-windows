@@ -1081,6 +1081,14 @@ int gh_actor_motion_bound_transform_recoil(const gh_actor_motion *m,int landing)
     m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
 }
 
+int gh_actor_motion_bound_transform_wall(const gh_actor_motion *m,int recovery)
+{
+ return bound_transform_call(m,3)&&
+    (registered_transform_row(&m->b,recovery?0x584:0x578,m->motion.offset,m->sequence_offset)||
+     registered_transform_row(&m->b,recovery?0x5a8:0x59c,m->motion.offset,m->sequence_offset))&&
+    m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
@@ -1091,6 +1099,18 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(root&&b->model->root.size>=0x568&&half(root+0x2fe)==0x204&&half(root+0x2f4)==0x7000&&
     b->work&&b->work->room==0x103&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))
   return registered_boss_counter_seek(b,motion,candidate,start,blend,flags);
+ if(flags==2&&!start&&blend==3&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
+    half(root+0x2f4)==0x0e01&&!root[0x2f7]&&rd(root+0x17b4)==80&&
+    (!root[0x2f6]||root[0x2f6]==2)){
+  const size_t row=(root[0x2f6]?0x1d40:0x1ce8)+((half(root+0x3ac)&0x200u)?0:8);
+  if(registered_transform_row(b,row,motion,candidate))return 1;
+ }
+ if(flags==2&&!start&&blend==3&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
+    half(root+0x2f4)==0x0401&&root[0x2f7]<=1&&rd(root+0x17b4)==80&&
+    (root[0x2f6]==2||root[0x2f6]==4)){
+  const size_t row=(root[0x2f7]?0x59c:0x578)+(root[0x2f6]==4?12:0);
+  if(registered_transform_row(b,row,motion,candidate))return 1;
+ }
  if(flags==2&&!start&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
     half(root+0x2f4)==0x0301&&!root[0x2f7]&&rd(root+0x17b4)==80&&
     ((!root[0x2f6]&&blend==2)||(root[0x2f6]==2&&blend==5))&&

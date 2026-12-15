@@ -268,6 +268,40 @@ static int transform_recoil_effect_owner(const gh_actor_model *model,
     gh_actor_motion_bound_transform_recoil(model->motion_owner,0);
 }
 
+/* 2515DC and 2519DC bind the actor's own C1. The first face uses the
+ * four root emitters of 58:1, while the other face and landings use 58:2. */
+static int transform_root_source(const gh_actor_model *model,const gh_effect_create_request *request)
+{
+ if(!request||request->bank!=0x58||request->mode!=-1||request->selector!=-1||
+    !transform_recoil_effect_owner(model,request->actor,0))return 0;
+ const gh_actor_motion *motion=model->motion_owner;
+ const uint8_t *p=request->actor->bytes;
+ if(w(p+0x17b4)!=80)return 0;
+ if(gh_actor_motion_bound_transform_wall(motion,0))
+  return request->index==(motion->sequence_offset==w(motion->b.resource+0x57c)?1u:2u);
+ return request->index==2&&(gh_actor_motion_bound_transform_wall(motion,1)||
+    gh_actor_motion_bound_transform_recoil(motion,1));
+}
+
+gh_effect_status gh_effect_create_transform_part0_00306900(gh_effect_create_call *c,
+ const gh_effect_create_request *request,const gh_actor_model *model)
+{
+ if(!transform_root_source(model,request))return GH_EFFECT_UNSUPPORTED;
+ gh_effect_status status=gh_effect_create_begin(c,request);
+ if(!status)c->configuration_death_part_zero=3;
+ return status;
+}
+
+static int transform_root_row(const uint8_t *r,unsigned index,unsigned i)
+{
+ static const uint8_t seeds[4]={2,14,31,1};
+ if(!r||r[0xbe]||r[0x128]||r[0x136])return 0;
+ if(index==2)return !i&&w(r)==0x1e3e8010u&&w(r+4)==0x00c00000u&&
+    r[0x133]==0x1a&&r[0x28e]==16;
+ return index==1&&i<4&&w(r)==(i==2?0x1efe0010u:0x1efe8010u)&&
+    w(r+4)==(i?0x00c00000u:0x00e00000u)&&!r[0x133]&&r[0x28e]==seeds[i];
+}
+
 static gh_effect_status enemy_knockdown(gh_effect_create_call *c,
  const gh_title_player_view *actor,uint32_t index,const gh_actor_model *model)
 {
@@ -2237,6 +2271,13 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    }
   }
  }
+ if(c->configuration_death_part_zero==3){
+  if(!transform_root_source(b->model,&c->request)||c->count!=(c->request.index==1?4u:1u))
+   return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
+  for(unsigned i=0;i<c->count;i++)
+   if(!transform_root_row(entry.bytes+16+i*0x2f0,c->request.index,i))
+    return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
+ }
  if(c->configuration_death_part_zero==1&&
     (c->count!=1||entry.bytes[16+0xbe]||entry.bytes[16+0x128]||entry.bytes[16+0x136]))
   return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
@@ -3584,10 +3625,27 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v)
  return 0;
 }
 
+/* Once published, the EST row stays bound to this model across C1 changes. */
+static int transform_root_emitter(const gh_effect_emitter_view *v,unsigned index)
+{
+ if(!v->initialized||!v->part||!v->model||v->part!=v->model->parts||
+    v->actor!=v->selector||!transform_recoil_effect_owner(v->model,v->actor,0)||
+    v->record.size!=0x2f0||v->payload[0x1ec]||w(v->payload+0x110)!=UINT32_MAX)return 0;
+ gh_effect_view est;
+ gh_game_effects *effects=v->model->enemy_entry->b.effects;
+ const unsigned count=index==1?4:1;
+ if(!effects||gh_effect_est_at_00306030(effects,0x58,index,&est)||!est.bytes||
+    est.size<16+count*0x2f0||w(est.bytes)!=0x00545345u||w(est.bytes+4)!=count)return 0;
+ for(unsigned i=0;i<count;i++)
+  if(v->record.bytes==est.bytes+16+i*0x2f0)return transform_root_row(v->record.bytes,index,i);
+ return 0;
+}
+
 int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
 {
  if(!v||!v->payload||v->payload_size!=0x260)return 0;
  const uint32_t program=w(v->payload+0x18c);
+ if(program==0x00010058u)return transform_root_emitter(v,1);
  if(program==0x00480058u){
   return v->initialized&&v->actor==v->selector&&em0f_route_effect_room(v->actor)==0x101&&
     v->model&&v->model->work&&v->model->work->room==0x101&&
@@ -3677,7 +3735,7 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
     !v->record.bytes||v->record.size!=0x2f0||!v->payload||v->payload_size!=0x260||
     w(v->payload+0x18c)!=0x00020058u||v->payload[0x1ec]||
     v->record.bytes[0xbe]||v->record.bytes[0x128]||v->record.bytes[0x136])return 0;
- if(enemy_landing_emitter(v)||r100_west_death_owner(v->actor,v->model->work))return 1;
+ if(transform_root_emitter(v,2)||enemy_landing_emitter(v)||r100_west_death_owner(v->actor,v->model->work))return 1;
  /* The original default fall SEQ retains its registered part-zero owner
   * for CORE58:2 while the emitter and its children finish. */
  if(v->initialized&&gh_enemy_entry_model_is_default_counter(v->model)){

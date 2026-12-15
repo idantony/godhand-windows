@@ -94,6 +94,7 @@ int gh_actor_motion_registered_transform_retreat(const gh_actor_motion_bindings 
 int gh_actor_motion_bound_transform_recovery(const gh_actor_motion *);
 int gh_actor_motion_bound_transform_front(const gh_actor_motion *,int strong);
 int gh_actor_motion_bound_transform_recoil(const gh_actor_motion *,int landing);
+int gh_actor_motion_bound_transform_wall(const gh_actor_motion *,int recovery);
 int gh_actor_motion_mirror_supported(const gh_actor_model *);
 unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *);
 int gh_actor_motion_seek_start(const gh_actor_motion_bindings *,uint32_t start_bits,
