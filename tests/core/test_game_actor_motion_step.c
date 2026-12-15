@@ -11,6 +11,48 @@
 static uint32_t rd(const uint8_t*p){uint32_t x;memcpy(&x,p,4);return x;}
 static void wr(uint8_t*p,uint32_t x){memcpy(p,&x,4);}
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*b=malloc(*n);C(b&&!gh_disc_read(d,i,0,b,*n));return b;}
+static void check_sample_indices(void)
+{
+ uint8_t actor[GH_TITLE_PLAYER_BYTES]={0},data[8+255*12]={'m','t','b','3',2,0,3,0};
+ static uint8_t parts[255][0x160];
+ gh_boot_work work={0};
+ gh_actor_model model={.root={.bytes=actor,.size=sizeof(actor)},.work=&work};
+ gh_actor_motion state={.bound=1,.complete=1,
+   .b={.model=&model,.resource=data,.resource_bytes=sizeof(data),.work=&work}};
+ uint32_t f=0;
+ /* A root without parts still samples all channels up to the terminator. */
+ wr(data+8,0xff);wr(data+16,0x3f800000);wr(data+20,0x7f);wr(data+32,0xff);
+ C(!gh_motion_open_mtb3(data,sizeof(data),0,&state.motion));
+ C(!gh_actor_motion_sample_00158328(&state,GH_STATIC_BINARY32_REFERENCE,&f)&&!f);
+ C(rd(actor+0x310)==0x3f800000&&rd(actor+0x314)==0&&rd(actor+0x378)==0x3f800000);
+ wr(data+20,0); /* Part zero is out of bounds even when the root is present. */
+ C(gh_actor_motion_sample_00158328(&state,GH_STATIC_BINARY32_REFERENCE,&f)==GH_ACTOR_MOTION_UNSUPPORTED&&f==0x158328);
+
+ /* The last of 255 tracks is distinct from an absent channel. */
+ data[6]=255;model.part_count=255;
+ for(unsigned i=0;i<255;i++){
+  model.parts[i].bytes=parts[i];model.parts[i].alias_d0=parts[i]+0xd0;
+  wr(data+8+i*12,i<127?i:i+1); /* skip 7F, ending with FF (root) */
+  wr(data+16+i*12,0x3f000000+i);
+ }
+ C(!gh_motion_open_mtb3(data,sizeof(data),0,&state.motion));
+ C(!gh_actor_motion_sample_00158328(&state,GH_STATIC_BINARY32_REFERENCE,&f)&&!f);
+ C(rd(parts[0]+0xd0)==0x3f000000&&rd(parts[127]+0xd0)==0&&rd(parts[254]+0xd0)==0x3f0000fd);
+ C(rd(actor+0x310)==0x3f0000fe&&state.caches[254].first_value!=0);
+ model.part_count=256;
+ C(gh_actor_motion_sample_00158328(&state,GH_STATIC_BINARY32_REFERENCE,&f)==GH_ACTOR_MOTION_BOUNDS&&!f);
+
+ /* Reject duplicates before sampling. A later sample failure leaves earlier
+  * part caches committed and pose bytes untouched, even for root-first data. */
+ model.part_count=1;data[6]=3;
+ wr(data+8,0x70ff);wr(data+20,0x300);wr(data+28,0x3f800000);wr(data+32,0xff);
+ C(!gh_motion_open_mtb3(data,sizeof(data),0,&state.motion));
+ C(gh_actor_motion_sample_00158328(&state,GH_STATIC_BINARY32_REFERENCE,&f)==GH_ACTOR_MOTION_UNSUPPORTED&&f==0x158328);
+ C(state.caches[1].first_value==0);
+ wr(data+32,0x7f);
+ C(gh_actor_motion_sample_00158328(&state,GH_STATIC_BINARY32_REFERENCE,&f)==GH_ACTOR_MOTION_UNSUPPORTED&&f==0x3bd910);
+ C(state.caches[1].first_value==1&&rd(parts[0]+0x100)==0&&rd(actor+0x310)==0x3f0000fe);
+}
 /* Exercise the host sampling contract with the already bound, nonconstant
  * PL00 tracks. R200 identity is an explicit caller fixture; the real R200
  * row1270 is separately covered by the unchanged-input room replay. */
@@ -77,6 +119,7 @@ static void check_r200_live_recoil_bit8(const gh_actor_motion *bound)
 }
 
 int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,n;uint8_t*r=load(d,"st1/r100.dat",&rn),*data=load(d,"pl/pl00.dat",&n);size_t elfsize=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(elfsize);C(elf&&!gh_disc_read_boot_elf(d,0,elf,elfsize));gh_disc_close(d);gh_bundle room,bundle;gh_bundle_entry md,texture;C(!gh_bundle_open(r,rn,&room)&&!gh_bundle_open(data,n,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&texture));
+ check_sample_indices();
  gh_heap*heap;C(!gh_heap_create(16*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view view;C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&view));gh_boot_work work={0};gh_actor_model model={0};int original;
  C(gh_actor_model_initialize_00149738(&model,&view,&work,&pools,&md,&texture,0,0,GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready&&model.part_count==32); /* realmodel constructor prefix, not animation */
  gh_actor_motion_bindings b={.model=&model,.resource=data,.resource_bytes=n,.work=&work};gh_actor_motion state={0};size_t motion=rd(data+0x28),seq=rd(data+0x2c);

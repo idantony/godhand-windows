@@ -345,12 +345,30 @@ gh_actor_motion_status GH_QA_TIMED_FUNCTION(gh_actor_motion*s,gh_static_transfor
  if(!s||!s->bound||!s->complete||!s->b.model||!f)return GH_ACTOR_MOTION_ARGUMENT;*f=0;gh_actor_model*m=s->b.model;uint8_t*p=m->root.bytes;
  if(policy!=GH_STATIC_BINARY32_REFERENCE||(half(p+0x434)&~motion_flags_allowed(s)))return fail(f,0x158328);if(m->part_count>255)return GH_ACTOR_MOTION_BOUNDS;
  float time=rf(p+0x430),blend=rf(p+0x27c);if(!isfinite(time)||!isfinite(blend)||time<0||time>s->motion.frames-1)return fail(f,0x158328);
- int indices[256][9];for(unsigned i=0;i<256;i++)for(unsigned j=0;j<9;j++)indices[i][j]=-1;
+ /* Only rows [0,part_count) can own part channels. Keep the root last so
+  * sampling, partial cache commits and failures stay in owner/channel order.
+  * MTB3's byte count bounds every track index to 0..254. */
+ const unsigned root=m->part_count;
+ uint8_t indices[256][9];
+ memset(indices,UINT8_MAX,(root+1)*sizeof(indices[0]));
  for(unsigned k=0;k<s->motion.count;k++){gh_motion_track t;if(gh_motion_track_at(&s->motion,k,&t))return GH_ACTOR_MOTION_BOUNDS;
-  if(t.part==0x7f)break;if(t.channel>8||(t.part!=0xff&&t.part>=m->part_count))return fail(f,0x158328);unsigned owner=t.part==0xff?255:t.part;if(indices[owner][t.channel]>=0)return fail(f,0x158328);indices[owner][t.channel]=(int)k;
+  if(t.part==0x7f)break;if(t.channel>8||(t.part!=0xff&&t.part>=root))return fail(f,0x158328);
+  const unsigned owner=t.part==0xff?root:t.part;
+  if(indices[owner][t.channel]!=UINT8_MAX)return fail(f,0x158328);
+  indices[owner][t.channel]=(uint8_t)k;
  }
- float values[256][9];for(unsigned i=0;i<256;i++)for(unsigned j=0;j<9;j++)if(indices[i][j]>=0){gh_actor_motion_status e=track_value(s,(unsigned)indices[i][j],time,(i==255&&j<3)||(i!=255&&j>=3&&j<6),&values[i][j],f);if(e)return e;}
- for(unsigned j=0;j<9;j++){float v=indices[255][j]>=0?values[255][j]:(j<6?0:1);wf(p+(j<3?0x310+j*4:j<6?0x340+(j-3)*4:0x370+(j-6)*4),v);}
+ float values[UINT8_MAX];
+ for(unsigned i=0;i<=root;i++)for(unsigned j=0;j<9;j++){
+  const unsigned k=indices[i][j];
+  if(k==UINT8_MAX)continue;
+  gh_actor_motion_status e=track_value(s,k,time,i==root?j<3:j>=3&&j<6,&values[k],f);
+  if(e)return e;
+ }
+ for(unsigned j=0;j<9;j++){
+  const unsigned k=indices[root][j];
+  float v=k!=UINT8_MAX?values[k]:(j<6?0:1);
+  wf(p+(j<3?0x310+j*4:j<6?0x340+(j-3)*4:0x370+(j-6)*4),v);
+ }
  const int mirror=(half(p+0x434)&2u)!=0;
  if(mirror)wf(p+0x310,-rf(p+0x310));
  float angle[4],wrapped[4];memcpy(angle,p+0x340,16);if(gh_actor_euler_adjust_001f7da0(angle,wrapped,policy,f))return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -381,9 +399,10 @@ gh_actor_motion_status GH_QA_TIMED_FUNCTION(gh_actor_motion*s,gh_static_transfor
   for(unsigned j=0;j<9;j++){
    if((j<3&&(flags&0x200))||(j>=3&&j<6&&(flags&0x100))||(j>=6&&(flags&0x400)))continue;
    uint8_t*target=j<3?part->alias_d0+j*4:j<6?q+0x100+(j-3)*4:q+0x110+(j-6)*4;
-   if(indices[i][j]>=0){
+   const unsigned k=indices[i][j];
+   if(k!=UINT8_MAX){
     const int negate=(j==0&&mirror_part)||((j==4||j==5)&&mirror_angles);
-    wf(target,negate?-values[i][j]:values[i][j]);
+    wf(target,negate?-values[k]:values[k]);
     flags|=0x80;
     wr(q+0x154,flags);
    }
