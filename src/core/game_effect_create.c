@@ -4894,6 +4894,21 @@ int gh_effect_esp08_grid_row(gh_effect_view row)
     r[0x12e]==50&&!r[0x28c]&&!r[0x28d]&&r[0x290]==2;
 }
 
+/* 291D48 issues two distinct parentless screen grids. A visually identical
+ * row from another source is not the grid stopped by 306200(NULL,1,2). */
+int gh_effect_special_grid_bound(const gh_game_effects *e,gh_effect_view row,uint32_t profile,uint32_t kind)
+{
+ const unsigned member=profile>>16;
+ const int enter=member==9;
+ if(!e||(profile&0xffffu)||(!enter&&member!=10)||kind!=(enter?1u:UINT32_MAX)||
+    !gh_effect_esp08_grid_row(row))return 0;
+ gh_effect_view est;
+ const unsigned count=enter?4:1;
+ return !gh_effect_est_at_00306030(e,0,member,&est)&&est.bytes&&
+    est.size>=16+count*0x2f0&&w(est.bytes+4)==count&&
+    row.bytes==est.bytes+16+(count-1)*0x2f0;
+}
+
 int gh_effect_esp08_screen_row(gh_effect_view row)
 {
  return gh_effect_r003_esp08_row(row)||gh_effect_esp08_grid_row(row);
@@ -5029,7 +5044,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  if(type==8){
   const uint32_t tag=w(source.payload+0x18c);
   const int grid=gh_effect_esp08_grid_row(source.record);
-  const int screen_bound=grid ? tag==0x00090000u&&w(source.payload+0x110)==1 :
+  const int screen_bound=grid ? gh_effect_special_grid_bound(e,source.record,tag,w(source.payload+0x110)) :
      tag==3||ev1a_esp08_emitter_bound(e,&source);
   if(!gh_effect_esp08_screen_row(source.record)||!screen_bound||source.actor||source.selector){
    *f=0x2faca8;

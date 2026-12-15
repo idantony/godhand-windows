@@ -74,6 +74,39 @@ static void core09_grid(const gh_effect_create_bindings *producer,
    C(!memcmp(q->vertices+3,q[3].vertices+2,sizeof(q->vertices[0])));
   }
  }
+ /* The original 306200 scan stops only the active incoming screen effect.
+  * Verify the full EST row, including its registry owner, before pausing. */
+ gh_effect_release_bindings release=producer->storage;
+ release.actor_match=gh_effect_create_actor_match;release.context=effects;
+ uint32_t pc=0;
+ unsigned stopped=0;
+ C(gh_effect_special_grid_bound(effects,view.record,0x90000,1));
+ uint8_t copy[0x2f0];memcpy(copy,view.record.bytes,sizeof(copy));
+ C(!gh_effect_special_grid_bound(effects,(gh_effect_view){copy,sizeof(copy)},0x90000,1));
+ put(view.payload+0x23a,0xa0000u);
+ C(gh_game_effect_release_00306200(&release,NULL,1,1,&pc,&stopped)==GH_EFFECT_UNSUPPORTED&&pc==0x2fbe50);
+ put(view.payload+0x23a,0x90000u);
+ C(!gh_game_effect_release_00306200(&release,NULL,1,1,&pc,&stopped)&&stopped==particle.slot);
+ C(release.esp[0x100080+4*(particle.slot/32)+3-(particle.slot%32)/8]&(0x80u>>(particle.slot%8)));
+ C(!gh_game_effect_release_00306200(&release,NULL,1,1,&pc,&stopped));
+ const gh_effect_create_request off={.bank=0,.index=10,.mode=-1,.selector=-1};
+ C(!gh_effect_create_begin(&call,&off));
+ C(!gh_game_effect_create_00306528(&call,producer)&&call.complete);
+ unsigned replacement=0;
+ for(unsigned i=0;i<256;i++){
+  gh_effect_emitter_view source;
+  if(gh_effect_create_emitter_at(effects,i,&source)||
+     !gh_effect_special_grid_bound(effects,source.record,0xa0000u,UINT32_MAX))continue;
+  C(!gh_effect_special_grid_bound(effects,source.record,0x90000u,1));
+  created exit_particle=make(create,i);
+  C(!gh_effect_create_esp_at(effects,exit_particle.slot,&view)&&view.type==8&&view.initialized);
+  ++replacement;
+ }
+ C(replacement==1);
+ grid=(capture){0};
+ C(!gh_effects_trans_begin_002fb310(&trans));
+ C(!gh_game_effects_trans_002fb310(&trans,draw)&&trans.complete&&grid.count==1&&grid.packets[0].quad_count==9);
+ puts("PASS 291D48 registered screen grids, original release scan and CORE0A exit packets");
  gh_stage_textures_destroy(materials);
 }
 

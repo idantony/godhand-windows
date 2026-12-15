@@ -55,7 +55,10 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
   if(!emitter){
    gh_effect_esp_view view;
    if(!gh_effect_create_esp_at(b->effects,i,&view)&&view.payload==p&&
-      ((actor&&kind==0&&view.selector&&view.selector->bytes==actor->bytes&&
+      ((!actor&&kind==1&&view.type==8&&view.initialized&&!view.actor&&!view.selector&&
+        view.parent_emitter==-1&&rd(p+0xf0)==0x44e820u&&
+        gh_effect_special_grid_bound(b->effects,view.record,profile,(uint32_t)kind))||
+       (actor&&kind==0&&view.selector&&view.selector->bytes==actor->bytes&&
         gh_effect_weapon_esp_is_bound(b->effects,&view))||
        (ambient&&!view.actor&&!view.selector&&view.initialized&&
         gh_effect_ambient_row_is_bound(b->effects,ambient_index,view.record))||

@@ -246,6 +246,7 @@ gh_effect_status gh_effect_create_esp_commit_type6(gh_game_effects *,unsigned,ui
 /* R003 SSD bank3/index0 parentless class08, original 2FFC20/2EA908. */
 int gh_effect_r003_esp08_row(gh_effect_view);
 int gh_effect_esp08_grid_row(gh_effect_view);
+int gh_effect_special_grid_bound(const gh_game_effects *,gh_effect_view,uint32_t profile,uint32_t kind);
 int gh_effect_esp08_screen_row(gh_effect_view);
 gh_effect_status gh_effect_create_esp_commit_8(gh_game_effects *,unsigned,uint32_t);
 int gh_effect_esp_type7_record_bound(const gh_game_effects *,const gh_effect_esp_view *);
