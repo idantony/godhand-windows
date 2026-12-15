@@ -2333,10 +2333,17 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     gh_effect_create_call *call=&s->death_effect_create;
     gh_effect_create_bindings bindings=s->impact_bindings;
     bindings.model=&s->runtime.entry->initialize.model.model;
+    const uint8_t *timed_record=NULL;
+    if(count&&arena_em0a&&s->reaction_resource_offset==0x8e4){
+        timed_record=gh_effect_registered_em0a_timed_record(bindings.model,actor);
+        if(count!=1||!timed_record||s->runtime.motion!=bindings.model->motion_owner)
+            return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
+    }
     for(;s->death_effect_cursor<count;s->death_effect_cursor++){
         const uint8_t *entry=p+0x3b0+s->death_effect_cursor*12;
         const uint8_t flags=entry[9];
-        const uint8_t *source=registered_sequence?registered_sequence_record:linked_effect?linked_record:slide_record;
+        const uint8_t *source=timed_record?timed_record:registered_sequence?
+            registered_sequence_record:linked_effect?linked_record:slide_record;
         if(charge_records){
             const unsigned index=s->death_effect_cursor;
             source=charge_records+index*12;
@@ -2398,7 +2405,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         const int em0a_sweep=(r102_em0a||arena_em0a||registered_sweep)&&entry[1]==0x1d&&flags==3u;
         const int em0a_west_pair=west_em0a&&!p[0x2f4]&&p[0x2f5]==0x15&&p[0x2f6]==1&&
             !p[0x2f7]&&entry[1]==0x24&&flags==7u;
-        if(em0a&&(entry[0]!=0x58||mode||(!em0a_strike&&!em0a_sweep&&!em0a_west_pair)))
+        if(em0a&&(entry[0]!=0x58||mode||(!em0a_strike&&!em0a_sweep&&!em0a_west_pair&&!timed_record)))
             return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
         if(charge&&(entry[0]!=0x58||entry[1]!=0x1a||mode||flags!=7u))
             return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -2450,7 +2457,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
             const gh_boot_work *sequence_work=charge||charge_records||(r105&&s->reaction_resource_offset==0x19c&&
                 flags==3u&&request.bank==0x58&&request.index==0x46&&!mode)?work:NULL;
             status=explicit_root?gh_effect_create_enemy_death_part0_00306900(call,actor,mode):
-                (registered_sequence||r200_em02||bound_slide||registered_sweep||
+                (registered_sequence||r200_em02||bound_slide||registered_sweep||timed_record||
                  ((charge||charge_records)&&gh_effect_registered_em0a_charge_owner(bindings.model,actor)))?gh_effect_create_actor_sequence_model_0014fb48(call,&request,
                     word(p+0x114),bindings.model):
                 gh_effect_create_actor_sequence_in_room_0014fb48(call,&request,word(p+0x114),sequence_work);
@@ -11100,7 +11107,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 &s->substate67_motion,motion,&motion->b,word(resource->bytes+row),
                 word(resource->bytes+seq),0,reverse?3:10,p[0x17c3]?2:0,
-                canonical_attack||recovered_selector||wide_kick||devil||west_patrol||unarmed_attack||released_attack||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
+                /* 21F658 clears raw t1, so 2A85B8 releases the previous SEQ.
+                 * The reverse kick above is a separate blend-three caller. */
+                (arena_em0a&&s->pending_ai_pc==0x21a538)||canonical_attack||recovered_selector||wide_kick||
+                devil||west_patrol||unarmed_attack||released_attack||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
             if(status)return stop(s,s->substate67_motion.frontier?s->substate67_motion.frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(&s->substate67_motion);

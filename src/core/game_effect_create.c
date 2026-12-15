@@ -741,8 +741,14 @@ static int16_t em00_escape_effect_room(const gh_title_player_view *actor)
  return 0;
 }
 
+static int em0a_attack_index(unsigned index)
+{
+ return index==0x1d||index==0x1e||index==0x20||index==0x24;
+}
+
 static unsigned em0a_attack_effect_count(int16_t room,unsigned index)
 {
+ if(index==0x20)return room==0x103?4u:0;
  if(index==0x24)return room==0x100?4u:0;
  if(index==0x1d)return room==0x102||room==0x103?6u:0;
  return index==0x1e&&room?2u:0;
@@ -755,7 +761,7 @@ static int em0a_attack_effect_row(const uint8_t *row,unsigned index)
  const uint32_t flags=w(row),flags4=w(row+4);
  if(index==0x1d&&!part&&!type)
   return (flags==0x1efee010u&&flags4==0x00800000u)||(flags==0x1efe8010u&&flags4==0x00c00000u);
- return (part==16||((index==0x1d||index==0x24)&&part==10))&&flags4==0x00c00000u&&
+ return (part==16||((index==0x1d||index==0x20||index==0x24)&&part==10))&&flags4==0x00c00000u&&
         ((type==9&&flags==0x1e3e8010u)||(type==0x12&&flags==0x1efe8010u));
 }
 
@@ -1330,29 +1336,41 @@ static uint64_t next_effect_owner_identity(void)
       memory_order_relaxed,memory_order_relaxed))return (uint64_t)old+1;
  return 0;
 }
+/* Both attacks issue one bank 58 record at frame zero. Check the actual
+ * completed call, including the previous SEQ release, before reading the owner's SEQ. */
+static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
+ unsigned blend,unsigned index)
+{
+ const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
+ if(!r->bytes||r->file_extent<row+8)return NULL;
+ const gh_actor_motion *m=model->motion_owner;
+ if(!m||!m->bound||!m->complete||!m->sequence_valid||m->b.model!=model||m->b.work!=entry->b.work||
+    m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||m->motion.bytes!=r->bytes||
+    m->motion.size!=r->file_extent||m->motion.offset!=w(r->bytes+row)||
+    m->sequence_offset!=w(r->bytes+row+4)||m->flags||m->start_frame_bits||m->blend_frames!=blend||
+    m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
+    m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known)return NULL;
+ const gh_actor_motion_invocation *call=&m->original_call;
+ if(!call->complete||call->model!=model||call->work!=entry->b.work||call->resource!=r->bytes||
+    call->resource_bytes!=r->file_extent||call->motion_offset!=m->motion.offset||
+    call->candidate_offset!=m->sequence_offset||call->start_frame_bits||call->blend_frames!=blend||
+    call->flags||!call->release_previous||m->sequence_offset>r->file_extent||
+    r->file_extent-m->sequence_offset<0x20)return NULL;
+ const uint8_t *seq=r->bytes+m->sequence_offset;const size_t offset=h(seq+0x14);
+ if(memcmp(seq,"SEQ\0",4)||seq[0x1c]!=1||h(seq+0x16)!=1||
+    offset<0x20||offset>r->file_extent-m->sequence_offset||r->file_extent-m->sequence_offset-offset<12)return NULL;
+ const uint8_t *record=seq+offset;
+ return !w(record)&&!h(record+4)&&record[7]==0x58&&record[8]==index&&
+    record[9]==0xff&&record[10]==7?record:NULL;
+}
+
 static int registered_default_counter_effect(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned index)
 {
  if(index!=0x27||!registered_em00_owner(model,actor))return 0;
- const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
- if(!r->source.owner||gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent))return 0;
- const gh_actor_motion *m=model->motion_owner;const size_t row=0x528;
- if(!m||!m->bound||!m->complete||!m->sequence_valid||m->b.model!=model||m->b.work!=entry->b.work||
-    m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||m->motion.bytes!=r->bytes||
-    m->motion.size!=r->file_extent||m->motion.offset!=w(r->bytes+row)||
-    m->sequence_offset!=w(r->bytes+row+4)||m->flags||m->start_frame_bits||m->blend_frames||
-    m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||m->b.borrowed_resource_handle)return 0;
- const gh_actor_motion_invocation *call=&m->original_call;
- if(!call->complete||call->model!=model||call->work!=entry->b.work||call->resource!=r->bytes||
-    call->resource_bytes!=r->file_extent||call->motion_offset!=m->motion.offset||
-    call->candidate_offset!=m->sequence_offset||call->start_frame_bits||call->blend_frames||
-    call->flags||!call->release_previous||m->sequence_offset>r->file_extent||
-    r->file_extent-m->sequence_offset<0x20)return 0;
- const uint8_t *seq=r->bytes+m->sequence_offset;const size_t offset=h(seq+0x14);
- if(memcmp(seq,"SEQ\0",4)||seq[0x1c]!=1||h(seq+0x16)!=1||
-    offset>r->file_extent-m->sequence_offset||r->file_extent-m->sequence_offset-offset<12)return 0;
- const uint8_t *record=seq+offset;
- return !w(record)&&!h(record+4)&&record[7]==0x58&&record[8]==index&&record[9]==0xff&&record[10]==7;
+ const gh_object_view *r=&model->enemy_entry->resource;
+ return r->source.owner&&!gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent)&&
+    own_attack_record(model,0x528,0,index)!=NULL;
 }
 static int registered_short_counter_effect(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned index)
@@ -1370,6 +1388,7 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
  const int card=!request->mode&&registered_short_counter_effect(model,request->actor,request->index);
  if((!charge&&request->mode)||
     (!charge&&!card&&!r200_attack_owner(model,request->actor,request->index)&&
+     !(request->index==0x20&&gh_effect_registered_em0a_timed_record(model,request->actor))&&
      !(gh_effect_registered_em0a_sweep_owner(model,request->actor,request->index)&&
        w(request->actor->bytes+0x2f4)==0x00011500u)&&
      !(r100_slide_owner(model,request->actor,request->index)&&
@@ -1801,11 +1820,14 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    if(!r103_em0a_slide_row(entry.bytes+16+i*0x2f0,c->request.index,i))
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
- if(c->request.bank==0x58&&(c->request.index==0x1d||c->request.index==0x1e||c->request.index==0x24)&&c->configuration_nested_scale){
+ if(c->request.bank==0x58&&em0a_attack_index(c->request.index)&&c->configuration_nested_scale){
   const unsigned index=c->request.index;
   static const uint8_t parts[]={16,16,10,10,0,0};
   static const uint8_t types[]={9,0x12,9,0x12,0,0};
   const int16_t room=em0a_attack_room(c->request.actor);
+  if(index==0x20&&(b->model!=c->configuration_model||!b->model||b->work!=b->model->work||
+     !gh_effect_registered_em0a_timed_record(b->model,c->request.actor)))
+   return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   if(!b->work||!((b->model==c->configuration_model&&
       gh_effect_registered_em0a_sweep_owner(b->model,c->request.actor,index)&&c->count==6)||
       (room==b->work->room&&c->count==em0a_attack_effect_count(room,index))))
@@ -2950,18 +2972,29 @@ int gh_effect_registered_em0a_sweep_owner(const gh_actor_model *model,
  return member==0x1d&&registered_em0a_owner(model,actor);
 }
 
+static int registered_arena_em0a(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ if(!model||!model->work||model->work->room!=0x103||!r103_em0a_effect_actor(actor)||
+    actor->size<0x1898||!gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ return actor==&entry->object.view&&entry->request.dependency_kind==0x20a&&
+    gh_enemy204_is_r103_entry(&entry->request,model->work->room)&&
+    entry->initialize.model.occurrence==2&&entry->resource.file_extent>=0x974;
+}
+
+const uint8_t *gh_effect_registered_em0a_timed_record(const gh_actor_model *model,
+ const gh_title_player_view *actor)
+{
+ if(!registered_arena_em0a(model,actor)||w(actor->bytes+0x2f4)!=0x00011500u||
+    actor->bytes[0x17c3])return NULL;
+ /* Row 8E4+4 emits 20. Rank five uses a distinct SEQ and EST at +8. */
+ const uint8_t *record=own_attack_record(model,0x8e4,10,0x20);
+ return record&&!record[6]&&!record[11]?record:NULL;
+}
+
 int gh_effect_registered_em0a_charge_owner(const gh_actor_model *model,const gh_title_player_view *actor)
 {
- if(r103_em0a_effect_actor(actor)){
-  /* R103's two MD2 actors live in EM04. Only the charge consumer
-   * shares the 950..970 motion set and the bank 58 emitter records. */
-  if(!model||!model->work||model->work->room!=0x103||actor->size<0x1898||
-     !gh_enemy_entry_model_has_registered_resource(model))return 0;
-  const gh_enemy_entry *entry=model->enemy_entry;
-  return actor==&entry->object.view&&entry->request.dependency_kind==0x20a&&
-     gh_enemy204_is_r103_entry(&entry->request,model->work->room)&&
-     entry->initialize.model.occurrence==2&&entry->resource.file_extent>=0x974;
- }
+ if(r103_em0a_effect_actor(actor))return registered_arena_em0a(model,actor);
  return registered_em0a_owner(model,actor)&&model->enemy_entry->resource.file_extent>=0x974;
 }
 
@@ -3228,7 +3261,7 @@ int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *v)
   for(unsigned i=0;i<slide_rows;i++)if(r103_em0a_slide_row(v->record.bytes,slide_group,i))return 1;
   return 0;
  }
- if(profile==0x001d0058u||profile==0x001e0058u||profile==0x00240058u){
+ if((profile&0xffffu)==0x58&&em0a_attack_index(profile>>16)){
   const int16_t room=em0a_attack_room(v->actor);
   const unsigned part=v->record.bytes[0xbe],index=profile>>16;
   return ((gh_effect_registered_em0a_sweep_owner(v->model,v->actor,index))||
@@ -4442,7 +4475,7 @@ int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
     return v->record.bytes[0x133]==v->type&&wide_strike_effect_row(v->record.bytes);
   return 0;
  }
- if(index==0x1d||index==0x1e||index==0x24){
+ if(em0a_attack_index(index)){
   const unsigned count=em0a_attack_effect_count(em0a_attack_room(v->actor),index);
   gh_effect_view est;
   if(!count||gh_effect_est_at_00306030(owner,0x58,index,&est)||
