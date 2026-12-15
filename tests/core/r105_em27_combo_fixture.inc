@@ -1,7 +1,7 @@
 /* R105 emits entry 2 as EM00/MD0, then binds the runtime EM27 combo.
  * Limit the isolated room to that one original placement. */
 static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
- const uint8_t *elf,size_t elfBytes,unsigned row)
+ const uint8_t *elf,size_t elfBytes,unsigned row,int counter)
 {
  const int second=row==0x1ac;
  const uint32_t hp=second?318u:322u,action=second?0x11500u:0x11600u;
@@ -71,6 +71,38 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
   put(take.bytes+0x4c,4);put(a+0x6ec,0);
  }
  gh_enemy202_hit_call hit={0};
+ if(counter){
+  /* CD00 misses, D140 rolls threshold 4, D30C selects counter variant 1. */
+  gh_game_mt expected;
+  uint32_t probe,threshold,retry,delay,reset;
+  C(second&&a[0x17c1]);
+  a[0x17bf]=3;
+  for(unsigned seed=0;;seed++){
+   C(seed<1024);
+   gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
+   expected=b->entry.init->random;
+   C(!gh_game_mt_next_0030f348(&expected,&probe)&&
+     !gh_game_mt_next_0030f348(&expected,&threshold)&&!gh_game_mt_next_0030f348(&expected,&retry));
+   if((probe&31)!=3&&(threshold&3)==1&&!(retry&3))break;
+  }
+  C(!gh_enemy_counter_delay_00274238(GH_COUNTER_TIMER_EM27,1,&expected,&delay,&pc));
+  stamp9_6b_sound_probe sound={.pause=1};
+  m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
+  const int paused=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
+  if(pc!=0x2cba48)fprintf(stderr,"R105 hit counter status%d pc%X phase%u count%u state%X rng%u expected%u\n",
+    paused,pc,hit.phase,a[0x17bf],word(a+0x2f4),b->entry.init->random.index,expected.index);
+  C(paused&&pc==0x2cba48&&hit.phase==18&&a[0x17bf]==4&&word(a+0x2f4)==0x1006900&&
+    (word(a+0x548)>>16)==hp&&word(a+0x17b4)==4&&word(a+0x173c)==delay&&
+    sound.calls==1&&!sound.bank&&sound.program==0x7c&&
+    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  sound.pause=0;
+  C(!gh_game_mt_next_0030f348(&expected,&reset));
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&hit.phase==5&&!hit.reacted&&
+    word(a+0x17c4)==UINT32_MAX&&!(word(a+0x17c8)&0xffff)&&a[0x17bf]==reset%3&&
+    sound.calls==2&&(word(a+0x548)>>16)==hp&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  puts("PASS R105 EM27 variant 1 restores HP, delays, waits on 7C and resets once");
+  goto release_contact;
+ }
  const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
  if(result)fprintf(stderr,"R105 hit result=%d pc%08X phase%u state%X hp%u old%u damage%u\n",
    result,pc,hit.phase,word(a+0x2f4),word(a+0x548)>>16,word(a+0x17ac),word(a+0x17b4));
@@ -162,6 +194,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  C(waited&&idle.frontier==0x26ef60&&idle.substate67_motion.complete&&idle.substate67_motion.motion_offset==word(resource->bytes+0x98)&&
    idle.substate67_motion.candidate_offset==word(resource->bytes+0x9c)&&word(a+0x2f4)==0x10300);
  puts("PASS R105 MD0 frontal sample, release retry, mode 6 C0/C8 return and 98/9C idle");
+release_contact:
  enemy->hitareas.units[0]=saved;
  C(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_shapes_abort_object(&take,&pc));
  C(!gh_hitarea_object_release_empty_001fe278(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));

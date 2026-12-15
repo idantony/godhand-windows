@@ -9,6 +9,7 @@
 #include "game_enemy_request.h"
 #include "game_enemy_move.h"
 #include "game_enemy_damage.h"
+#include "game_enemy_counter_timer.h"
 #include "game_actor_sequence.h"
 #include "game_player_targets.h"
 #include "game_camera_envelope.h"
@@ -880,7 +881,7 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
 
 #include "r105_em27_combo_fixture.inc"
 
-static void run_room(gh_disc *disc,unsigned room_id,unsigned attack_row){
+static void run_room(gh_disc *disc,unsigned room_id,unsigned attack_row,int counter){
  uint8_t *impact_om_data=NULL,*impact_om03=NULL;
  size_t roomBytes,emBytes,coreBytes;
  uint8_t*roomData=load(disc,room_id==0x105?"st1/r105.dat":"st1/r101.dat",&roomBytes),*emData=load(disc,"em/em02.dat",&emBytes),*coreData=load(disc,"etc/core_usa.bin",&coreBytes);
@@ -955,7 +956,7 @@ static void run_room(gh_disc *disc,unsigned room_id,unsigned attack_row){
  b.entry.boot_elf_bytes=elfBytes;
 
  if(room_id==0x105){
-  check_r105_combo(&b,&room,elf,elfBytes,attack_row);
+  check_r105_combo(&b,&room,elf,elfBytes,attack_row,counter);
  }else{
  /* A bounded test fixture: only authored physical24/stamp30 is instantiated.
   * The EMS resource, native actor constructor and retirement are unchanged. */
@@ -1201,9 +1202,10 @@ int main(int argc,char**argv){
  C(argc==2);
  gh_disc *disc;
  C(!gh_disc_open(argv[1],&disc));
- run_room(disc,0x105,0x138);
- run_room(disc,0x105,0x1ac);
- run_room(disc,0x101,0);
+ run_room(disc,0x105,0x138,0);
+ run_room(disc,0x105,0x1ac,0);
+ run_room(disc,0x105,0x1ac,1);
+ run_room(disc,0x101,0,0);
  gh_disc_close(disc);
  puts("PASS authenticated registered EM27 owner retirement, NULL escape authorization, forged/bounds/repeat rejection");
  return 0;

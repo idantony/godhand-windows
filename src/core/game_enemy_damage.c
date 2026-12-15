@@ -5899,7 +5899,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 const int r104_turn_counter=r104_recovery&&word(p+0x2f4)==0x01010800u&&
                     !half(p+0x3ac);
                 const int r104_counter=r104_ordinary||(r104_triangle&&grab_windup)||r104_turn_counter;
-                const int em27_counter=key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);
+                /* 447130[227 - 204] selects 27438C for the exchanged
+                 * actor as well. The live Give was checked before damage. */
+                const int em27_counter=r105_square||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);
                 const int synchronous_counter=stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||
                     r101_side_arena_punch(enemy,p,effect)||em27_counter||r104_counter;
                 const int registered_counter=registered_default_counter_owner(enemy,body,player);
