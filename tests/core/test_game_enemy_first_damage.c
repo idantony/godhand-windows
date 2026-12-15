@@ -9228,8 +9228,9 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
 
         CHECK(!check_devil_player_selector_d(owner,transformed.devil_entry,&player,&setup.model,
             b->solids,&factory.resource,elf,elf_size));
-        CHECK(!check_devil_hold_continuation(owner,transformed.devil_entry,&player,&setup.model,
-            b->solids,&factory.resource,elf,elf_size));
+        for(int lethal=0;lethal<2;lethal++)
+            CHECK(!check_devil_hold_continuation(owner,transformed.devil_entry,&player,&setup.model,
+                b->solids,&factory.resource,elf,elf_size,lethal));
         gh_enemy_actor_bindings *mutable_bindings=(gh_enemy_actor_bindings *)b;
         const gh_motion_effect_consumer saved_effect=mutable_bindings->effect;
         void *saved_effect_context=mutable_bindings->effect_context;

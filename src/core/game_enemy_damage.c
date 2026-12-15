@@ -4827,7 +4827,12 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
                  from,to,number(p+0x104),3.1415927f,&angle,frontier))return stop(frontier,0x2da038);
             if(!isfinite(angle)||fabsf(angle)>1.5707964f)return stop(frontier,0x20b394);
         }else if(!entry->b.init->heat[0x10]&&((word(p+0x16d4)&0x40000u)||
-           (!(flags&0x100u)&&(p[0x17ba]==3||rank!=1))))
+           /* 20D50C rejects Give7 unless selector 17BA is 3. For
+            * dependency 220 the 20CE44 branch then bypasses 17B9 and
+            * takes the same 20D0B8 draw at every rank. 20D140 uses rank
+            * only after a failed retreat. Check both inputs before Take. */
+           (!(flags&0x100u)&&(p[0x17ba]==3||!isfinite(number(p+0x760))||
+                              !isfinite(number(p+0x5a8))))))
             return guarded_damage_stop(frontier,0x20d398,"transform_punch.counter",
                 __func__,__LINE__,call,entry,body,player,player,rank);
         /* 20B3C0 compares 1601, not 0E01. An interruptible 257E90 wait

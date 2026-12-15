@@ -96,6 +96,64 @@ static void transform_standing_lethal_checks(gh_enemy_entry *e,gh_enemy_devil_fi
 }
 
 /* Genuine registered factory/model, body shape and PL00 Give/Take ledger. */
+/* Give7 -> 20D50C does not read rank. For 220 the first live decision
+ * uses 20D0B8, then the rank table at 4322A0. Use the original ledger. */
+static void transform_plain_punch_checks(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
+ const gh_enemy_actor_bindings *b,const gh_title_player_view *player,unsigned power,
+ uint8_t *save,const uint8_t *thresholds)
+{
+ gh_game_init_state *init=e->b.init,*initial=malloc(sizeof(*initial));TM_CHECK(initial);*initial=*init;
+ uint8_t *a=e->object.view.bytes,saved[GH_EM202_BYTES],pl[GH_TITLE_PLAYER_BYTES],card[GH_CORE_SAVE_BYTES];
+ memcpy(saved,a,sizeof(saved));memcpy(pl,player->bytes,sizeof(pl));memcpy(card,save,sizeof(card));
+ const gh_boot_work work=*e->b.work;
+ for(unsigned rank=1;rank<=5;rank++)for(unsigned mode=0;mode<5;mode++){
+  memcpy(a,saved,sizeof(saved));*init=*initial;*e->b.work=work;memset(save,0,sizeof(card));
+  tf_put(a+0x548,(259u<<16)|330u);tf_put(a+0x54c,0);tf_put(a+0x770,0);tf_put(a+0x1740,0);
+  tf_put(a+0x1734,0);tf_put(a+0x17cc,0);tf_put(a+0x16d0,0x04200102);tf_put(a+0x16d4,0x08100000);
+  tf_put(a+0x2f4,0x00010101);tf_put(a+0x760,0x3e800000);tf_put(a+0x5a8,0x3f800000);
+  tf_put(a+0x5b4,0);tf_put(a+0x5b8,0);memset(a+0x3ac,0,2);memset(a+0x17ca,0,2);
+  a[0x17b9]=3;a[0x17ba]=mode==2?3:0;a[0x17bb]=1;a[0x17bc]=0;a[0x17bf]=0;a[0x17c1]=0;
+  tf_put(player->bytes+0x2f4,0x00010b00);tf_put(player->bytes+0x15f4,0x520);tf_put(player->bytes+0x5fc,0);
+  tf_put(init->heat,0x42f00000);tf_put(init->heat+4,0x42a00000);tf_put(init->heat+8,0);tf_put(init->heat+12,0x42f00000);
+  init->heat[0x10]=0;tf_put(init->enemies+0x514,0);
+  if(mode==3)tf_put(a+0x16d4,word(a+0x16d4)|0x40000u);
+  if(mode==4)tf_put(a+0x5a8,0x7fc00000);
+  gh_game_mt expected;uint32_t draw=0,pc=0;
+  for(unsigned seed=0;seed<128;seed++){
+   gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+   TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   if(((draw&7u)==3u)==(mode==1))break;
+  }
+  TM_CHECK(((draw&7u)==3u)==(mode==1));
+  gh_enemy202_hit_call hit={0};
+  if(mode>=2){
+   uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));const gh_game_mt rng=init->random;
+   TM_CHECK(gh_enemy_devil_hit_0020a178(&hit,e,&finish->hitareas,b->actors,player,rank,&pc)&&
+    pc==0x20d398&&!hit.phase&&!memcmp(a,before,sizeof(before))&&!memcmp(&rng,&init->random,sizeof(rng)));
+   continue;
+  }
+  const gh_actor_motion_status first=gh_enemy_devil_hit_0020a178(&hit,e,&finish->hitareas,NULL,player,rank,&pc);
+  if(!mode){
+   TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw)); /* rank threshold, one hit cannot reach it */
+   TM_CHECK(first&&hit.phase==17&&a[0x17bf]==1&&death_half(a+0x54a)==259-power&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   TM_CHECK(gh_enemy_devil_hit_0020a178(&hit,e,&finish->hitareas,NULL,player,rank,&pc)&&hit.phase==17&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   TM_CHECK(!gh_enemy_devil_hit_0020a178(&hit,e,&finish->hitareas,b->actors,player,rank,&pc)&&
+    hit.reacted&&word(a+0x2f4)==1&&death_half(a+0x54a)==259-power);
+  }else TM_CHECK(!first&&!hit.reacted&&word(a+0x2f4)==0x01001200&&death_half(a+0x54a)==259&&
+    !a[0x17bf]&&word(a+0x17c4)==UINT32_MAX&&!death_half(a+0x17c8));
+  TM_CHECK(hit.phase==5&&word(a+0x17ac)==259&&word(a+0x17b4)==power&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
+  for(unsigned axis=0;axis<3;axis++)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  TM_CHECK(!gh_enemy_devil_take_post_00208be0(&hit,e,&finish->hitareas,player,thresholds,&pc)&&
+   hit.phase==10&&hit.impact.bank==0x58&&hit.impact.index==0x10&&word(a+0x5b4)==5&&
+   death_half(save+0x1c)==6&&!memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ memcpy(a,saved,sizeof(saved));memcpy(player->bytes,pl,sizeof(pl));memcpy(save,card,sizeof(card));
+ *e->b.work=work;*init=*initial;free(initial);
+}
+
 static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
  const gh_enemy_actor_bindings *b,unsigned base_power,unsigned program,int normal)
 {
@@ -130,6 +188,7 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
  uint8_t packet[0x70];memcpy(packet,body->bytes,body->size);
  const size_t threshold_offset=0x3bf160-0xff000;TM_CHECK(e->b.boot_elf_bytes>=threshold_offset+20);
  const uint8_t *thresholds=(const uint8_t*)e->b.boot_elf+threshold_offset;
+ if(!normal)transform_plain_punch_checks(e,finish,b,&player.view,base_power,save,thresholds);
  transform_standing_lethal_checks(e,finish,&player.view,base_power,normal,save,thresholds);
  if(normal&&base_power==4)transform_expired_counter_checks(e,finish,&player.view,thresholds);
  for(unsigned attack=0;attack<3;++attack)for(unsigned amplified=0;amplified<2;++amplified)

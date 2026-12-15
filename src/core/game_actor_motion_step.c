@@ -221,6 +221,11 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(s->b.borrowed_resource_snapshot_known&&model->root.size>=GH_TITLE_PLAYER_BYTES&&
     half(p+0x2f4)==0x0b01u&&p[0x2f6]==5)
   return admitted|(gh_actor_motion_bound_long_grab_death(s)?8u:0u);
+ /* 11D140..11D14C marks PL00's borrowed clip after the lethal cue,
+  * fade and score. The clip continues sampling until 11D078 signals exit. */
+ if(model->root.size>=GH_TITLE_PLAYER_BYTES&&rd(p+0x2f4)==0x00010d01u&&
+    !half(p+0x54a)&&!rd(p+0x15b0)&&gh_actor_motion_bound_devil_hold(s))
+  return admitted|8u;
  if(admitted&2u)return admitted|8u;
  /* 25EC50 sets bit 8 before advancing the bound standing death clip. */
  if(gh_actor_motion_bound_short_grab_death(s)||gh_actor_motion_bound_paired_grab_death(s)||gh_actor_motion_bound_em0a_standing_death(s)||

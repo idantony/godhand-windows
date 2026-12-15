@@ -9,6 +9,25 @@ below. Sync the installed skill separately from tracked Git blobs.
 
 ## Corrected R100 route, 2026-12-16
 
+- D/source211 at a612eb18 passed 26 selected tests and six CPU controls.
+  D/ids211press.json ties pressA211 to 11 of 12 at tick 20161 with 25 HP
+  through 23000, no death or Continue. After steering west, crossA211
+  approaches the remaining stamp 255. D/ids211fullFight.json binds two
+  longer controls from that parent. A stops at 20D398 on tick 21089,
+  B at 157C18 on tick 21477 following lethal grab damage. Keep both.
+  The earlier eastTenA211 still needs the dropped-item walk at 218C48.
+- For a new build use --fork-base 211 --fork-source fullFight --forks
+  fullFightA fullFightB. The fork runner selects the author by the SHA-256
+  in the input receipt. Never replace the author of a frozen baseline.
+  On one clean build use D/author-approach.py BATCH PARENT LABEL A B,
+  with each row given as start,delay,turn,forward[,evade,period] in Move
+  units. Preview first. Add --run to validate and launch both controls.
+  The 211 fullFight rows were 18382,0,9,192,18794,250 and
+  18382,0,9,192,18793,140 with --stop 21900 --limit 24300.
+  D/pad-tail.py compares a longer input against a neutral extension.
+  Verify the original paused ordinals at the new neutral endpoint.
+  These are constructed inputs. Only the observed part proves gameplay.
+
 - D/source207 at 7eb69a6f passed 24 selected tests and six controls.
   The earlier 4e4db223 GPU result predates the unsigned recovery correction.
   On lateR207 the OM323 breakup at 18039 now continues through 24038.
