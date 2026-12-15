@@ -6245,19 +6245,20 @@ static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_pla
  CHECK(!gh_id_angle_reference_001f7d48(actor_yaw+3.14159274f,&yaw));euler[1]=yaw;
  CHECK(!gh_actor_matrix_rotation_00147728(euler,0,matrix,GH_STATIC_BINARY32_REFERENCE,&pc));
  memcpy(location,center,12);location[1]-=1.15f;location[0]-=matrix[8]*.7f;location[2]-=matrix[10]*.7f;
- static const unsigned producer_skills[]={0,4,13,29};
- for(unsigned producer=dependency==0x203?3:0;producer<4;++producer){
+ static const unsigned producer_skills[]={0,4,13,29,37};
+ for(unsigned producer=dependency==0x203?3:0;producer<(dependency==0x203?5u:4u);++producer){
+  const unsigned kind=producer==4?0x19:producer==3?0x12:7;
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   CHECK(!gh_hitarea_object_set_active_001fd668(&give[4],0,&pc)&&
     !gh_hitarea_frame_resume_bound_001fdfd8(init,enemy->entry.b.work,1,GH_STATIC_BINARY32_REFERENCE,ledger,lb,&pc));
   memcpy(p+0x80,matrix,64);memcpy(p+0xb0,location,12);memcpy(player->view.alias_f0,location,12);memcpy(p+0x100,euler,12);
   const size_t power_offset=0x3bc7d0-0xff000+producer_skills[producer]*0x14;
   CHECK(power_offset+4<=elf_size);const uint32_t power=word(elf+power_offset);
-  CHECK(power==(producer==0?3u:producer==1?4u:producer==2?6u:12u));p[0x3ac]=2;memcpy(p+0x1610,&(float){1},4);
+  CHECK(power==(producer==0?3u:producer==1?4u:producer==2?6u:producer==3?12u:10u));p[0x3ac]=2;memcpy(p+0x1610,&(float){1},4);
   memcpy(p+0x5e8,&producer_skills[producer],4);
   for(unsigned side=0;side<2;++side){
    memset(p+0x1660+4*side,0,4);memcpy(p+0x1668+4*side,&power,4);
-   memcpy(p+0x1670+4*side,&(uint32_t){producer==3?0x12:7},4);memset(p+0x1678+4*side,0,4);
+   memcpy(p+0x1670+4*side,&kind,4);memset(p+0x1678+4*side,0,4);
    memcpy(p+0x1680+2*side,&(uint16_t){producer>=2?10:100},2);
   }
   CHECK(!gh_player_attack_hitarea_0010a438(&player->view,give,&pc)&&
@@ -6265,8 +6266,9 @@ static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_pla
     !gh_hitarea_frame_resume_bound_001fdfd8(init,enemy->entry.b.work,1,GH_STATIC_BINARY32_REFERENCE,ledger,lb,&pc));
   const gh_title_player_view *source=NULL;
   CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
-    death_half(body->bytes+0x46)==(producer==3?0x12:7)&&
+    death_half(body->bytes+0x46)==kind&&
     !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==(producer>=2?10:100)&&word(body->bytes+0x4c)==power&&word(body->bytes+0x60)==3);
+  if(producer==4){CHECK(!check_r101_attached_take(enemy,player));continue;}
   if(producer!=3)CHECK(!check_registered_em00_square_owner(enemy,player,elf,elf_size,navigation,opacity));
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
   if(producer==3){
@@ -6280,7 +6282,7 @@ static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_pla
     CHECK(!check_r101_registered_take(enemy,player,0x4e0,lb));
     memcpy(e,saved,enemy->entry.object.view.size);
     memcpy(body->bytes,published,sizeof(published));memcpy(init->heat,saved_heat,sizeof(saved_heat));
-    CHECK(!check_r101_attached_recovery_take(enemy,player));
+    CHECK(!check_r101_attached_take(enemy,player));
    }
    memcpy(p,saved_player,player->view.size);
    /* Actual17221 parameters go through the existing ELF-backed2DA038,

@@ -1,35 +1,10 @@
-/* The caller has already published the player's skill29 Give12 through
- * the collision ledger. 23C308 and 23D0F4 both override the draw for OM361. */
-static int check_r101_attached_recovery_take(gh_enemy_actor *enemy,gh_game_title_player *player)
+#include "r101_attached_swing_fixture.inc"
+
+/* 23C308 and 23D0F4 both override the draw for OM361. */
+static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_player *player,gh_enemy_weapon_init *held)
 {
- gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
- gh_actor_model *model=&entry->initialize.model.model;gh_actor_motion *m=&enemy->motion.motion;
- uint8_t *e=entry->object.view.bytes,*p=player->view.bytes,*hit=enemy->hitareas.units[0].bytes;
- const gh_actor_motion motion=*m;const gh_enemy_request request=entry->request;
- const gh_enemy_timers timers=enemy->timers;const int16_t room=entry->b.work->room;
- const uint32_t manager=word(init->enemies+0x514);const gh_game_mt random=init->random;
- const uint8_t *r=entry->resource.bytes;
- CHECK(entry->request.dependency_kind==0x203&&entry->initialize.model.occurrence==1&&
-    word(r+0x3e4)==0x206840&&word(r+0x3e8)==0x2092c0&&word(hit+0x44)==0x12000a&&
-    word(hit+0x4c)==12&&word(hit+0x60)==3&&word(p+0x5e8)==29);
- uint8_t *parts=malloc(model->part_count*0x220);CHECK(parts);
- for(unsigned j=0;j<model->part_count;j++)memcpy(parts+j*0x220,model->parts[j].bytes,0x220);
- entry->b.work->room=0x101;entry->request.entry_number=13;entry->request.appearance=e[0x1650]=0;
- entry->request.flags=1;memcpy(e+0x640,&(uint16_t){13},2);memcpy(e+0x1644,&entry->request.flags,4);
- enemy->timers=(gh_enemy_timers){0};
- CHECK(gh_enemy_timers_with_weapon_00205ae4(&enemy->timers,&enemy->nodes,enemy->b.numeric_policy,
-    enemy->b.actors,enemy->b.weapon_scroll,&enemy->b.shapes)==GH_ACTOR_MOTION_UNSUPPORTED&&
-    enemy->timers.frontier==0x2064fc);
- gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&enemy->timers);
- CHECK(held&&held->weapon->kind==0x361&&held->attach_stage==5&&held->parent_model==model);
- memcpy(p+0x2f4,&(uint32_t){0x10b00},4);memcpy(p+0x15f4,&(uint32_t){0x520},4);
- memset(p+0x5fc,0,4);init->heat[0x10]=0;memset(init->enemies+0x514,0,4);
- memcpy(e+0x548,&(uint32_t){0x004a004a},4);memset(e+0x54c,0,4);memset(e+0x770,0,4);
- memcpy(e+0x16d0,&(uint32_t){0x04200402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
- memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);memset(e+0x17ca,0,2);
- memset(e+0x16e8,0,8);memset(e+0x5b4,0,8);memset(e+0x17ac,0,12);
- e[0x17b9]=0;memset(e+0x17ba,1,4);e[0x17bf]=e[0x17c1]=e[0x17c3]=0;
- memcpy(e+0x760,&(uint32_t){1022280832},4);memcpy(e+0x5a8,&(float){1},4);
+ gh_actor_motion *m=&enemy->motion.motion;gh_game_init_state *init=enemy->entry.b.init;
+ const uint8_t *r=enemy->entry.resource.bytes;uint8_t *e=enemy->entry.object.view.bytes;
  gh_actor_motion_call bind={0};uint32_t pc=0,draw=0;
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+0x3e4),word(r+0x3e8),0,10,0,1)&&
        !gh_actor_motion_call_step_002a8578(&bind)&&m->motion.frames==91);
@@ -95,8 +70,45 @@ static int check_r101_attached_recovery_take(gh_enemy_actor *enemy,gh_game_title
    break;
   }
  }
+ puts("PASS R101 OM361 6B/C 3E4: rank1/2 Triangle, 0101/7000, MT, stun, impact and rejects");return 0;
+}
+
+/* The caller has published skill29 or 37 through the collision ledger. */
+static int check_r101_attached_take(gh_enemy_actor *enemy,gh_game_title_player *player)
+{
+ gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
+ gh_actor_model *model=&entry->initialize.model.model;gh_actor_motion *m=&enemy->motion.motion;
+ uint8_t *e=entry->object.view.bytes,*p=player->view.bytes,*hit=enemy->hitareas.units[0].bytes;
+ const gh_actor_motion motion=*m;const gh_enemy_request request=entry->request;
+ const gh_enemy_timers timers=enemy->timers;const int16_t room=entry->b.work->room;
+ const uint32_t manager=word(init->enemies+0x514);const gh_game_mt random=init->random;
+ const uint8_t *r=entry->resource.bytes;
+ const int combo=word(p+0x5e8)==37;
+ CHECK(entry->request.dependency_kind==0x203&&entry->initialize.model.occurrence==1&&
+    word(r+0x3e4)==0x206840&&word(r+0x3e8)==0x2092c0&&word(hit+0x44)==(combo?0x19000au:0x12000au)&&
+    word(hit+0x4c)==(combo?10u:12u)&&word(hit+0x60)==3&&(combo||word(p+0x5e8)==29));
+ uint8_t *parts=malloc(model->part_count*0x220);CHECK(parts);
+ for(unsigned j=0;j<model->part_count;j++)memcpy(parts+j*0x220,model->parts[j].bytes,0x220);
+ entry->b.work->room=0x101;entry->request.entry_number=13;entry->request.appearance=e[0x1650]=0;
+ entry->request.flags=1;memcpy(e+0x640,&(uint16_t){13},2);memcpy(e+0x1644,&entry->request.flags,4);
+ enemy->timers=(gh_enemy_timers){0};
+ CHECK(gh_enemy_timers_with_weapon_00205ae4(&enemy->timers,&enemy->nodes,enemy->b.numeric_policy,
+    enemy->b.actors,enemy->b.weapon_scroll,&enemy->b.shapes)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    enemy->timers.frontier==0x2064fc);
+ gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&enemy->timers);
+ CHECK(held&&held->weapon->kind==0x361&&held->attach_stage==5&&held->parent_model==model);
+ memcpy(p+0x2f4,&(uint32_t){0x10b00},4);memcpy(p+0x15f4,&(uint32_t){0x520},4);
+ memset(p+0x5fc,0,4);init->heat[0x10]=0;memset(init->enemies+0x514,0,4);
+ memcpy(e+0x548,&(uint32_t){0x004a004a},4);memset(e+0x54c,0,4);memset(e+0x770,0,4);
+ memcpy(e+0x16d0,&(uint32_t){0x04200402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+ memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);memset(e+0x17ca,0,2);
+ memset(e+0x16e8,0,8);memset(e+0x5b4,0,8);memset(e+0x17ac,0,12);
+ e[0x17b9]=0;memset(e+0x17ba,1,4);e[0x17bf]=e[0x17c1]=e[0x17c3]=0;
+ memcpy(e+0x760,&(uint32_t){1022280832},4);memcpy(e+0x5a8,&(float){1},4);
+ CHECK(!check_r101_attached_swings(enemy,player,held));
+ if(!combo)CHECK(!check_r101_attached_recoveries(enemy,player,held));
  CHECK(!gh_enemy_timers_release_native(&enemy->timers));enemy->timers=timers;
  memcpy(init->enemies+0x514,&manager,4);init->random=random;*m=motion;entry->request=request;entry->b.work->room=room;
  for(unsigned j=0;j<model->part_count;j++)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
- free(parts);puts("PASS R101 OM361 6B/C 3E4: rank1/2 Triangle, 0101/7000, MT, stun, impact and rejects");return 0;
+ free(parts);return 0;
 }

@@ -10528,7 +10528,8 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
                 return stop(s,combination?0x221f04:0x23380c,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+seq),
-                0,(row==0x4cc||row==0x4e0)?2:combination?5:3,p[0x17c3]?2:0,combination);
+                /* 233824, 2338DC and 233A80 also pass t1=0. */
+                0,(row==0x4cc||row==0x4e0)?2:combination?5:3,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
