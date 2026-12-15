@@ -1101,6 +1101,11 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
  if(check_status&&(word(p+0x16d0)!=(idle?0x04200402u:0x04200002u)||
     word(p+0x16d4)!=(idle?0x08000000u:0x08000400u)))return 0;
  if(idle)return 1;
+ /* 235338 binds 50C/510 at rank one. Before sample 20 the grab has
+  * neither the 100 gate at 20D45C nor a live catch. Sample 10 adds
+  * 800 to the track. The outgoing +430 can already point at frame 20. */
+ if((action==0x14b00||action==1)&&m->sequence_time<20&&
+    arena_motion_sample_flags(m,p,0x50c,10,m->flags,4,m->sequence_time<10?0:0x800))return 1;
  if(action!=1&&action!=0x11500&&action!=0x11600)return 0;
  return md0_attack_sample(m,p,action,action==1,flags);
 }

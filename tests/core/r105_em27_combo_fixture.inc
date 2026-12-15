@@ -5,9 +5,11 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
 {
  const unsigned row=contact.row,power=contact.power,frame=contact.frame,counter=contact.counter;
- const int second=row!=0x138,guard=row==0x39c,waiting=row==0x98;
- const uint32_t hp=waiting?315u:second?318u:322u,action=waiting?0x10000u:second?0x11500u:0x11600u;
- const uint32_t saved_hp=waiting?318u:second?322u:0u,saved_power=waiting?3u:second?4u:0u;
+ const int second=row!=0x138,guard=row==0x39c,waiting=row==0x98,grab=row==0x50c;
+ const uint32_t hp=grab?301u:waiting?315u:second?318u:322u;
+ const uint32_t action=grab?0x14b00u:waiting?0x10000u:second?0x11500u:0x11600u;
+ const uint32_t saved_hp=grab?307u:waiting?318u:second?322u:0u;
+ const uint32_t saved_power=grab?6u:waiting?3u:second?4u:0u;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  room->active[8]=3;
  gh_em_resource_prefix prefix={.stage=5,.prefix_complete=1,.page=room->active,.spawn_cursor=2};
@@ -32,7 +34,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  uint8_t *pl=calloc(1,GH_TITLE_PLAYER_BYTES);
  C(pl&&!gh_title_player_construct_00107e40(pl,GH_TITLE_PLAYER_BYTES,&player));
  put(pl+0x548,0x00640064);put(pl+0x2fc,0x01000000);put(pl+0x2f4,0x10b00);
- put(pl+0x5e8,power==6?13:power==3?0:second&&!waiting?10:4);put(pl+0x15f4,0x520);put(pl+0x5fc,0);put(pl+0x250,word(pl+0x250)&~0x8000u);
+ put(pl+0x5e8,power==6?13:power==3?0:second&&!waiting&&!grab?10:4);put(pl+0x15f4,0x520);put(pl+0x5fc,0);put(pl+0x250,word(pl+0x250)&~0x8000u);
  const float target[4]={1000,0,1000,1},source[4]={1000,0,1001,1};
  memcpy(actor->view.alias_f0,target,16);memcpy(player.alias_f0,source,16);
  put(a+0x250,word(a+0x250)&~0x8000u);put(a+0x54c,0);
@@ -48,6 +50,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  C(span>frame&&span>14&&span<=128);
  if(row==0x1ac)C(flags[frame]==(frame<10?0:0x800));
  if(row==0x138)C(flags[frame]==0x8c0);
+ if(grab)C(flags[frame]==(frame<10?0:0x800));
  if(guard)C(flags[frame]==0xc0);
  put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=0;put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
@@ -159,7 +162,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
   * drawing a reaction roll or modifying HP. */
  const gh_game_mt before=b->entry.init->random;
  const size_t sequence=m->sequence_offset;
- for(unsigned bad=0;bad<8;bad++){
+ for(unsigned bad=0;bad<(grab?11u:8u);bad++){
   if(bad==0)m->sequence_offset+=4;
   if(bad==1)enemy->entry.published=0;
   if(bad==2)put(a+0x560,0x3e3);
@@ -174,6 +177,10 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
   if(bad==5)put(a+0x6ec,1);
   if(bad==6)put(a+0x16d4,waiting?0x08000400:0x08000000);
   if(bad==7)put(a+0x16d0,waiting?0x04200002:0x04200402);
+  if(bad>=8){
+   const unsigned t=bad==8?20:bad==9?25:27;
+   put(a+0x3ac,flags[t]);m->sequence_time=(float)t;memcpy(a+0x41c,&m->sequence_time,4);
+  }
   gh_enemy202_hit_call rejected={0};
   C(gh_enemy202_hit_0020a178(&rejected,enemy,&player,1,&pc)&&!rejected.phase&&
     word(a+0x2f4)==action&&(word(a+0x548)>>16)==hp&&word(a+0x17ac)==saved_hp&&
