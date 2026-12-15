@@ -1,6 +1,7 @@
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
 #include "game_player_square_attack.h"
+#include "game_player_frame.h"
 #include "game_actor_motion_ik.h"
 #include "game_actor_inverse.h"
 #include "game_actor_external_parent.h"
@@ -780,11 +781,48 @@ static int registered_square_rear_motion(const gh_actor_motion_bindings *b,size_
     rd(b->resource+0x540)==motion&&rd(b->resource+0x544)==candidate;
 }
 
+/* EM04's own MD2 shares EM02's skeleton checks below. These five calls
+ * alone add mirror2 at start0/blend10, with raw t1 zero in each caller.
+ * Keep the original per-action pair, including the rank-five SEQ switch. */
+static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion,
+ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ const gh_actor_model *model=b->model;
+ const uint8_t *p=model->root.bytes;
+ if(flags!=2||start||blend!=10||p[0x17c3]!=1||p[0x2f6]||
+    !half(p+0x54a)||half(p+0x54a)>=0x8000u||rd(p+0x6e4)||rd(p+0x6e8)||
+    rd(p+0x6ec)||rd(p+0x70c)||rd(p+0x730)||rd(p+0x738))return 0;
+ const unsigned state=half(p+0x2f4),variant=p[0x2f7];
+ size_t row;
+ switch(state){
+ case 0x0500: if(variant)return 0;row=0x830;break; /* 2133D0 */
+ case 0x0700: if(variant>1)return 0;row=0x838;break; /* 214138 */
+ case 0x0900: /* 21481C resolves variant2 once before 214BD8. */
+  if(variant>2)return 0;
+  row=variant==1?0x84c:0x854;
+  break;
+ case 0x4500: if(variant)return 0;row=0x8f0;break; /* 232FA0 */
+ case 0x4b00: if(variant)return 0;row=0xc5c;break; /* 23566C */
+ default:return 0;
+ }
+ const gh_actor_motion *owner=model->motion_owner;
+ if(!registered_arena_md2_resource(b,0xc68)||!model->part_count||
+    model->part_count!=model->parts_allocated||!owner||owner->b.model!=model||
+    owner->b.work!=b->work||owner->b.resource!=b->resource||owner->b.resource_bytes!=b->resource_bytes)return 0;
+ if(state==0x0900&&variant==2&&motion==rd(b->resource+0x84c)&&candidate==rd(b->resource+0x850))return 1;
+ unsigned rank=1;
+ if(state==0x4500||state==0x4b00){
+  const gh_enemy_entry_bindings *entry=&model->enemy_entry->b;
+  if(gh_core_save_game_level_001fa010(entry->save,entry->boot_elf,entry->boot_elf_bytes,&rank)||!rank)return 0;
+ }
+ return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+(rank==5?8:4));
+}
+
 /* 157568 and158328 consume the selected skeleton and mirror bit, not AI mode.
  * Keep this capability on registered own-resource MD0/MD2 skeletons;
  * original callers retain row/start/blend selection and SEQ consumers. */
 static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
- size_t motion,size_t candidate,uint16_t flags)
+ size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model||!b->resource||(flags!=2u&&flags!=0x42u)||
     !gh_enemy_entry_model_is_registered(b->model))return 0;
@@ -792,8 +830,11 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  const gh_enemy_entry *entry=model->enemy_entry;
  const int md2=entry->request.dependency_kind==0x20a&&!entry->request.dependency_flags;
  const int md0=entry->request.dependency_kind==0x200&&entry->request.dependency_flags<=1u;
- if(entry->request.object_kind!=0x202||(!md0&&!md2)||entry->resource.kind!=0x202||
-    (md2&&(flags!=2u||b->borrowed_resource_owner||b->borrowed_resource_entry||
+ const int arena=entry->request.object_kind==0x204;
+ if(arena){
+  if(!md2||!arena_md2_mirror_pair(b,motion,candidate,start,blend,flags))return 0;
+ }else if(entry->request.object_kind!=0x202||entry->resource.kind!=0x202||(!md0&&!md2))return 0;
+ if((md2&&(flags!=2u||b->borrowed_resource_owner||b->borrowed_resource_entry||
        b->borrowed_resource_pools||b->borrowed_resource_handle))||
     rd(model->root.bytes+0x564)!=(md2?0x20au:entry->request.dependency_flags?0x227u:0x200u)||b->work!=entry->b.work||
     !entry->resource.file_extent_known||entry->resource.file_extent>entry->resource.size||
@@ -801,8 +842,9 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
     entry->initialize.model.occurrence!=(md2?2u:0u)||model->part_count>255||model->script.bytes!=entry->initialize.model.geometry.bytes||
     model->script.size!=entry->initialize.model.geometry.size)return 0;
  gh_bundle_entry md;
- if(gh_enemy_bundle_find(b->resource,b->resource_bytes,"MD",md2?2u:0u,&md)||
-    md.bytes!=model->script.bytes||md.size!=model->script.size)return 0;
+ /* The arena resource check already resolved the issued MD2 script. */
+ if(!arena&&(gh_enemy_bundle_find(b->resource,b->resource_bytes,"MD",md2?2u:0u,&md)||
+    md.bytes!=model->script.bytes||md.size!=model->script.size))return 0;
  for(unsigned i=0;i<model->part_count;++i){
   const gh_actor_part *part=&model->parts[i];
   if(!part->bytes||!part->alias_d0||(!part->mirror_is_self&&part->mirror>=0&&
@@ -964,7 +1006,10 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   if(row!=SIZE_MAX&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))leap=1;
  }
  const int em27=registered_em27_motion_parameters(b,motion,candidate,start,blend,flags);
- const int registered_mirror=registered_enemy_mirror_backend(b,motion,candidate,flags);
+ const int registered_mirror=registered_enemy_mirror_backend(b,motion,candidate,start,blend,flags);
+ /* An accepted own-resource mirror has already validated its flags and
+  * nonzero blend. Avoid rescanning the same arena bundle for every lane. */
+ if(registered_mirror&&!start&&flags==2&&blend)return 1;
  const int counter=registered_default_counter_motion(b,motion,candidate,start,blend,flags);
  const int flip=registered_default_flip_motion(b,motion,candidate,start,blend,flags);
  const int rear=registered_square_rear_motion(b,motion,candidate,start,blend,flags);
