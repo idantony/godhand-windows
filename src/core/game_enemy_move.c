@@ -4472,11 +4472,45 @@ static int registered_unarmed_destination_owner(const gh_enemy202_move *s,const 
 
 /* Mode 0 and mode 1 share the EM03 idle and approach branches after
  * 218C48. Neither 21263C nor the 435500 row switch selects by home mode. */
+static int registered_md1_destination(const gh_enemy202_move *s,const uint8_t *p,uint32_t mode)
+{
+    return s->enemy&&word(p+0x564)==0x203&&s->runtime.entry->initialize.model.occurrence==1&&
+        registered_unarmed_destination_kind(s,p,mode)&&registered_canonical_em02_grab_owner(s,p);
+}
+
 static int registered_md1_unarmed_walk(const gh_enemy202_move *s,const uint8_t *p)
 {
     const uint32_t mode=word(p+0x16c4);
-    return mode<=1&&word(p+0x564)==0x203&&s->runtime.entry->initialize.model.occurrence==1&&
-        registered_unarmed_destination_kind(s,p,mode)&&registered_canonical_em02_grab_owner(s,p);
+    return mode<=1&&registered_md1_destination(s,p,mode);
+}
+
+static int registered_own_motion_resource(const gh_enemy202_move *);
+
+/* 2130C8 and 21A538 share this unarmed MD1 owner. The incoming
+ * sequence differs between the two transitions. */
+static int registered_md1_walk_owner(const gh_enemy202_move *s,const uint8_t *p,uint32_t mode)
+{
+    const gh_enemy_timers *t=s->runtime.timers;
+    return registered_md1_destination(s,p,mode)&&t==&s->enemy->timers&&
+        !t->held&&!t->loose&&!t->room_weapon_handle&&!t->room_weapon_factory&&
+        !t->room_weapon_stage&&!t->room_weapon_drop_stage&&
+        registered_own_motion_resource(s);
+}
+
+static int registered_md1_idle_walk(const gh_enemy202_move *s,const uint8_t *p,int binding,int choosing)
+{
+    if(s->pending_ai_pc!=0x2130c8)return 0;
+    const int tail=s->substate67_stage>=5&&s->substate67_stage<=32;
+    /* 26E588 can set mode 6 and 1300 before opacity suspends the old
+     * walk. Only the remaining tail still owns its 650/654 pair. */
+    const int returning=tail&&word(p+0x2f4)==0x1300&&word(p+0x16c0)==0x43e10000;
+    if(!registered_md1_walk_owner(s,p,returning?6:0))return 0;
+    if(tail||choosing)return em02_locomotion_call(s,0);
+    if(half(p+0x2f4)!=0x500||p[0x2f6]>1||p[0x2f7])return 0;
+    if(p[0x2f6])return em02_locomotion_call(s,0);
+    if(binding&&s->substate67_motion.active)return 1;
+    const unsigned flags=s->runtime.motion->original_call.flags;
+    return !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&bound_recovery_row(s,0x648);
 }
 
 /* Original 211CD0/212260/2123B8, 2131AC, 2137A8, 213F80 and
@@ -4590,6 +4624,7 @@ static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,fl
     return isfinite(distance)&&distance>=0&&distance<=144.0f&&
         (released||(grab&&registered_exchanged_grab_owner(s,p))||registered_unarmed_destination_owner(s,p)||registered_released_triangle_reaction(s,p)||
          registered_md1_approach_call(s,p)||md1_move||
+         (s->pending_ai_pc==0x2130c8&&registered_md1_walk_owner(s,p,0)&&em02_locomotion_call(s,0))||
          (word(p+0x564)==0x203&&registered_em02_destination_idle(s,p))||
          (word(p+0x564)==0x203&&((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
          (room==0x101&&stamp==13&&p[0x1650]==0)||r103_arena_em03(&s->enemy->entry)||
@@ -7106,6 +7141,7 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
     const int r101_scenery=r101_scenery_enemy(work,p);
     const int area11=(r102_area11_obstacle(work,p)&&word(p+0x16c4)==2)||r102_area11_em02(work,p);
     /* 2131FC selects 830/834 for unarmed EM0A. */
+    const int md1_walk=registered_md1_idle_walk(s,p,s->substate67_stage==BIND,s->substate67_stage==CHOOSE);
     const int md2_walk=dependency==0x20a&&registered_em0a_approach(s,p,0x500);
     const int em0a=md2_walk||(work->room==0x100&&dependency==0x20a&&!half(p+0x640)&&p[0x1650]==3)||
         r102_gate_em0a(work,p)||r103_arena_em0a(&enemy->entry);
@@ -7120,7 +7156,7 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
     /* 2130C8 treats released 202 and 203 alike at 650/654. The 454
      * override at 213398 requires a currently attached object. */
     const int existing_profile = r101 || em0f || r102 || r105 || r200 || area11 ||
-        released_em02_action(s,p,0x500,0x650,0,10)||registered_em02_pursuit_step(s,p,0x500)||
+        released_em02_action(s,p,0x500,0x650,0,10)||registered_em02_pursuit_step(s,p,0x500)||md1_walk||
         gate || em0a || armed || r101_scenery || arena || r104 ||
         r100_at2_enemy(work,p) || (work->room == 0x100 && (dependency == 0x200 || dependency == 0x203)) ||
         (registered_released_formation_owner(s,p)&&half(p+0x2f4)==0x500&&p[0x2f6]<=1&&!p[0x2f7]);
@@ -7240,7 +7276,7 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
             int selected;
             gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
             if(status)return status;
-            s->substate67_stage=!selected&&(unarmed_default||equipped_em02||md2_walk||r101||r102||r105||r101_scenery||area11||arena||r104)?CHECK_JUMP:5;
+            s->substate67_stage=!selected&&(unarmed_default||equipped_em02||md1_walk||md2_walk||r101||r102||r105||r101_scenery||area11||arena||r104)?CHECK_JUMP:5;
         }
     }
     if(s->substate67_stage==CHECK_JUMP){
@@ -9796,10 +9832,7 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
      * same 21A538 selector and 21F658 release. Neither consumes a draw
      * on the continuation of an already installed attack. */
     if(!registered_em02_after_drop(s,p)){
-        const gh_enemy_timers *t=s->runtime.timers;
-        if(word(p+0x16c4)||!registered_md1_unarmed_walk(s,p)||!registered_own_motion_resource(s)||
-           t!=&s->enemy->timers||t->held||t->loose||t->room_weapon_handle||t->room_weapon_factory||
-           t->room_weapon_stage||t->room_weapon_drop_stage)return 0;
+        if(!registered_md1_walk_owner(s,p,0))return 0;
         /* The first mode-zero call must still own 213710's 660/664.
          * A release retry already carries its original selected call. */
         if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s))return 0;

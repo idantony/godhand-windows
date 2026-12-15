@@ -124,6 +124,59 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
  }
  memcpy(b->entry.save.bytes+0x1c,old_heat,2);
  puts("PASS registered MD1 mode 0 near and far attacks, release retry and repeat");
+ /* A native idle hands the ordinary walk its 648/64C, followed by
+  * a single timer draw. The old SEQ may suspend before the draw. */
+ put(a+0x2f4,0x500);put(a+0x16c4,0);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
+ put(a+0x16c0,0);put(a+0x618,0x418d0a51);put(a+0x16d8,0);put(a+0x16ec,0);put(a+0x17cc,0);
+ put(a+0x17d0,word((const uint8_t *)b->entry.work+0x210)^1u);
+ memcpy(a+0x16a0,to,16);memcpy(a+0x1660,from,16);put(a+0x16c8,0x41200000);
+ const gh_game_mt prior=b->entry.init->random;
+ gh_enemy202_move stale={.stage=10,.pending_ai_pc=0x2130c8};
+ C(gh_enemy202_move_00208be0(&stale,enemy,&player,elf,elfBytes)&&stale.frontier==0x2130c8&&
+   !stale.substate67_stage&&!memcmp(&prior,&b->entry.init->random,sizeof(prior)));
+ gh_actor_motion_call idle={0};
+ C(!gh_actor_motion_call_open_parameters_002a8578(&idle,m,&m->b,word(m->b.resource+0x648),
+   word(m->b.resource+0x64c),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&idle)&&idle.complete);
+ for(unsigned bad=0;bad<5;bad++){
+  if(!bad)m->b.borrowed_resource_handle=1;
+  if(bad==1)a[0x2f6]=1;
+  if(bad==2)a[0x2f7]=1;
+  if(bad==3)enemy->timers.room_weapon_handle=1;
+  if(bad==4)put(a+0x6ec,1);
+  gh_enemy202_move denied={.stage=10,.pending_ai_pc=0x2130c8};
+  C(gh_enemy202_move_00208be0(&denied,enemy,&player,elf,elfBytes)&&denied.frontier==0x2130c8&&
+    !denied.substate67_stage&&!memcmp(&prior,&b->entry.init->random,sizeof(prior)));
+  m->b.borrowed_resource_handle=0;a[0x2f6]=a[0x2f7]=0;
+  enemy->timers.room_weapon_handle=0;put(a+0x6ec,0);
+ }
+ gh_game_mt expected=prior;uint32_t tick;
+ C(!gh_game_mt_next_0030f348(&expected,&tick));
+ for(unsigned step=0;step<3;step++){
+  const uint32_t state=step==2?0x1300u:0x10500u;
+  if(step==2)put(a+0x16c8,0x3f800000);
+  gh_enemy202_move walk={.stage=10,.pending_ai_pc=0x2130c8};
+  if(!step){
+   release.pause=1;a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+   C(gh_enemy202_move_00208be0(&walk,enemy,&player,elf,elfBytes)&&walk.frontier==0x306200&&
+      !walk.substate67_motion.complete&&!memcmp(&prior,&b->entry.init->random,sizeof(prior)));
+   release.pause=0;
+  }
+  const int result=gh_enemy202_move_00208be0(&walk,enemy,&player,elf,elfBytes);
+  if(walk.frontier!=0x26ef60||word(a+0x2f4)!=state||memcmp(&expected,&b->entry.init->random,sizeof(expected)))
+   fprintf(stderr,"R105 hit walk step%u result%d pc%X stage%u state%X timer%u rng%u/%u\n",step,result,
+    walk.frontier,walk.substate67_stage,word(a+0x2f4),word(a+0x5f4),b->entry.init->random.index,expected.index);
+  C(result&&walk.frontier==0x26ef60&&word(a+0x2f4)==state&&word(a+0x5f4)==120+tick%60&&
+    !memcmp(&expected,&b->entry.init->random,sizeof(expected))&&
+    m->motion.offset==word(m->b.resource+0x650)&&m->sequence_offset==word(m->b.resource+0x654)&&
+    m->original_call.release_previous&&m->original_call.blend_frames==10&&
+    (step?!walk.substate67_motion.active:walk.substate67_motion.complete));
+  if(step==2){
+   C(word(a+0x16c4)==6&&word(a+0x16c0)==0x43e10000&&!memcmp(a+0x16b0,from,12));
+   C(gh_enemy202_move_00208be0(&walk,enemy,&player,elf,elfBytes)&&walk.frontier==0x26ef60&&
+     word(a+0x2f4)==state&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  }
+ }
+ puts("PASS registered MD1 mode 0 idle to 650/654 walk, release before timer, retry and continuation");
  free(pl);
  C(!gh_enemy_ems_release_native(&owner,&pc));
 }
