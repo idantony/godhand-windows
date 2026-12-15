@@ -1047,6 +1047,23 @@ static int card_behavior(const uint8_t *p,unsigned expected)
  return behavior==expected||(behavior==(expected|0x800u)&&timer&&timer<=300);
 }
 
+/* 20AF18 tests bit 2000 before the attack probes. Give07 goes to
+ * 20B05C via 430E30. Bind the actual 23B074 counter SEQ and keep
+ * the positive-timer 20B140 probe separate from 20B1E8. */
+static int r105_expired_counter_take(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ return word(p+0x2f4)==0x01016900u&&word(p+0x16d0)==0x04202402u&&
+    word(p+0x16d4)==0x08000000u&&p[0x17bc]==2&&p[0x17bd]==2&&
+    !word(p+0x6ec)&&word(p+0x560)==0x3c3&&isfinite(number(p+0x173c))&&
+    number(p+0x173c)<=0&&!body->state->heat[0x10]&&
+    registered_player_ledger(enemy,body,player)&&!word(player->bytes+0x5fc)&&
+    square_combo_packet(body)&&half(p+0x54a)>word(body->bytes+0x4c)&&
+    gh_enemy_entry_model_is_r105_em27(m->b.model)&&owned_reaction_invocation_flags(enemy,2)&&
+    arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
+}
+
 /* The first two Square contacts interrupt different EM27 attacks.
  * Match their initial unamplified intervals even after the reaction
  * replaces the action word. The old motion remains live until 24CB40. */
@@ -4898,6 +4915,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int rank2_counter_retake=rank==2&&dependency==0x202&&enemy->entry.initialize.model.occurrence==4&&
         opening_move==0x01016900u&&effect==7&&
         registered_default_contact_owner(enemy,p,effect)&&registered_default_counter_owner(enemy,body,player);
+    const int expired_em27=dependency==0x227&&rank==1&&effect==7&&
+        r105_expired_counter_take(enemy,p,body,player);
     const int ordinary_counter_retake=(rank2_counter_retake||(opening_square_contact&&opening_move==0x01016900u)||
         (rank==1&&(r103_md1_counter_retake(enemy,body,player)||registered_default_counter_owner(enemy,body,player)||
             (canonical_triangle&&isfinite(number(p+0x173c))&&number(p+0x173c)<=0))))&&
@@ -5105,7 +5124,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         uint16_t flags = half(p + 0x3ac);
         if(hp<=5&&registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c)))
             return stop(frontier,0x20a394);
-        if ((!hit_probe_selector && !em27_punch && !boss_strike && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && dependency != 0x20a) ||
+        if ((!hit_probe_selector && !em27_punch && !expired_em27 && !boss_strike && !r104_punch && !r104_triangle && !r104_back_circle && !r200_em1a && dependency != 0x20a) ||
             (effect==7&&dependency==0x20a&&enemy->entry.request.object_kind==0x204&&
              half(p+0x2f4)==0x1401&&hp<=opening_square_power&&md2_contact!=R103_MD2_FLIP) ||
             (triangle && dependency==0x20a && half(p+0x2f4)==0x0d01 && (flags&8u) &&
@@ -5471,7 +5490,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
 #endif
         const int ordinary_guard=effect==0x12&&ordinary_guard_take(enemy,body,player,rank,0);
         if(attached_guard&&!ordinary_guard)return stop(frontier,0x20b05c);
-        if(ordinary_counter_retake||ordinary_guard){
+        if(ordinary_counter_retake||ordinary_guard||expired_em27){
             /* Give07/12 default ->20B05C, before the ordinary probes.
              * The registered 39C guard restores even a lethal contact. */
             const float facing=number(p+0x760),timer=number(p+0x173c);

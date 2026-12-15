@@ -3,7 +3,7 @@
 static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,unsigned row,int counter)
 {
- const int second=row==0x1ac;
+ const int second=row==0x1ac,guard=row==0x39c;
  const uint32_t hp=second?318u:322u,action=second?0x11500u:0x11600u;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  room->active[8]=3;
@@ -29,28 +29,59 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  uint8_t *pl=calloc(1,GH_TITLE_PLAYER_BYTES);
  C(pl&&!gh_title_player_construct_00107e40(pl,GH_TITLE_PLAYER_BYTES,&player));
  put(pl+0x548,0x00640064);put(pl+0x2fc,0x01000000);put(pl+0x2f4,0x10b00);
- put(pl+0x5e8,second?10:4);put(pl+0x15f4,0x520);put(pl+0x5fc,0);put(pl+0x250,word(pl+0x250)&~0x8000u);
+ put(pl+0x5e8,guard?13:second?10:4);put(pl+0x15f4,0x520);put(pl+0x5fc,0);put(pl+0x250,word(pl+0x250)&~0x8000u);
  const float target[4]={1000,0,1000,1},source[4]={1000,0,1001,1};
  memcpy(actor->view.alias_f0,target,16);memcpy(player.alias_f0,source,16);
  put(a+0x250,word(a+0x250)&~0x8000u);put(a+0x54c,0);
  gh_hitarea_object give,take,saved=enemy->hitareas.units[0];
  gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
- publish_em27_square(enemy,actor,&player,elf,elfBytes,4,&give,&take,matrices,&lb,pause);
+ publish_em27_square(enemy,actor,&player,elf,elfBytes,guard?6:4,&give,&take,matrices,&lb,pause);
  enemy->hitareas.units[0]=take;
  gh_actor_motion *m=&enemy->motion.motion;
  gh_actor_motion_call call={0};
  const gh_object_view *resource=&enemy->entry.resource;
  uint16_t flags[128];
  C(test_attack_intervals(resource->bytes,resource->file_extent,row,row+4,flags,128)>14&&
-   flags[5]==(second?0:0x8c0));
+   flags[5]==(guard?0xc0:second?0:0x8c0));
  put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=0;put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
-   word(resource->bytes+row+4),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+   word(resource->bytes+row+4),0,guard?3:10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
  put(a+0x548,(hp<<16)|322);put(a+0x54c,0);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000400);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
  put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);put(a+0x17ac,second?322:0);put(a+0x17b4,second?4:0);
  put(a+0x3ac,flags[5]);m->sequence_time=5;
  memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){6},4);
+ if(guard){
+  /* The third Square meets the sampled guard after its timer elapsed.
+   * The next sample at +430 must not replace the last one at +41C. */
+  put(a+0x2f4,0x01016900);put(a+0x548,(318u<<16)|322);put(a+0x16d0,0x04202402);
+  put(a+0x16d4,0x08000000);put(a+0x173c,0xbf800000);put(a+0x17ac,318);put(a+0x17b4,4);
+  m->sequence_time=19;
+  memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){20},4);
+  const gh_game_mt initial=b->entry.init->random;
+  for(unsigned bad=0;bad<5;bad++){
+   gh_enemy202_hit_call invalid={0};
+   if(!bad)put(a+0x3ac,0);
+   if(bad==1)m->original_call.blend_frames=10;
+   if(bad==2)put(a+0x173c,0x3f800000);
+   if(bad==3)put(take.bytes+0x44,0x70064);
+   if(bad==4)put(a+0x41c,0x41a00000);
+   C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,1,&pc)&&!invalid.phase&&
+     (word(a+0x548)>>16)==318&&word(a+0x2f4)==0x01016900&&
+     !memcmp(&initial,&b->entry.init->random,sizeof(initial)));
+   put(a+0x3ac,0xc0);m->original_call.blend_frames=3;put(a+0x173c,0xbf800000);
+   put(take.bytes+0x44,0x7000a);memcpy(a+0x41c,&m->sequence_time,4);
+  }
+  gh_enemy202_hit_call deflection={0};
+  const int stopped=gh_enemy202_hit_0020a178(&deflection,enemy,&player,1,&pc);
+  if(stopped)fprintf(stderr,"R105 hit guard status%d phase%u pc%X hp%u state%X\n",
+      stopped,deflection.phase,pc,word(a+0x548)>>16,word(a+0x2f4));
+  C(!stopped&&deflection.phase==5&&deflection.reacted&&word(a+0x2f4)==0x6f00&&
+    (word(a+0x548)>>16)==318&&word(a+0x17ac)==318&&word(a+0x17b4)==6&&
+    !memcmp(&initial,&b->entry.init->random,sizeof(initial)));
+  puts("PASS R105 EM27 expired counter restores the third Give07 and selects 6F without a draw");
+  goto release_contact;
+ }
  /* The transition must reject an incorrect bind before charging Heat,
   * drawing a reaction roll or modifying HP. */
  const gh_game_mt before=b->entry.init->random;

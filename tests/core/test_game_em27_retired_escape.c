@@ -165,7 +165,7 @@ static void publish_em27_square(gh_enemy_actor *candidate,gh_game_title_player *
   gh_boot_work *work=candidate->entry.b.work;
   int present,index;uint32_t pc=0;
   C(!gh_hitarea_object_create_001fe0e8(init,player,0,give,&present,&pc)&&present);
-  put(give->bytes+0x40,0);put(give->bytes+0x44,0x00070064);put(give->bytes+0x4c,power);
+  put(give->bytes+0x40,0);put(give->bytes+0x44,power==6?0x0007000a:0x00070064);put(give->bytes+0x4c,power);
   C(!gh_hitarea_object_create_001fe218(init,&actor->view,1,take,&present,&pc)&&present);
   float gm[16]={1,0,0,0,0,1,0,0,0,0,1,0,1000,0,1001,1};
   float tm[16]={1,0,0,0,0,1,0,0,0,0,1,0,1000,0,1000,1};uint32_t offset[3]={0};
@@ -1206,6 +1206,7 @@ int main(int argc,char**argv){
  run_room(disc,0x105,0x1ac,0);
  run_room(disc,0x105,0x1ac,1);
  run_room(disc,0x105,0x1ac,2);
+ run_room(disc,0x105,0x39c,0);
  run_room(disc,0x101,0,0);
  gh_disc_close(disc);
  puts("PASS authenticated registered EM27 owner retirement, NULL escape authorization, forged/bounds/repeat rejection");
