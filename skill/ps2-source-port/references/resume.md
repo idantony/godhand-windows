@@ -116,6 +116,37 @@ use different controllers and builds. Do not substitute their exit setup.
   The next hit now gives 24 damage, 282 HP, state 0701 and a stop in
   3066D0. Preserve both tapes. The full input does not clear R105.
 
+## R105 combat and carried objects, 2026-12-16
+
+D still denotes the arena-dec15 directory. The tape directory stays on E. Use the frozen source tag
+in each launch receipt to resolve diagnostic line numbers.
+
+- D/source138 at 118e69e1 passed 445 native tests with 20 opt-ins skipped.
+  D/ids138all.json verifies both Windows builds and three CPU launches.
+  west-triangle138 matched 25617 states, then passed the stamp 0 MD0 guard
+  at 25618. A temporary fall from 26 to 14 HP was restored to 26. The
+  player's HP reached zero at 25790. The tape finished at 26329 with
+  enemies 0, 1 and 2 at 26, 50 and 270 HP. west-dodge138 matched 26329
+  with 16 HP. Neither cleared R105. The earlier R105 D3D11 capture is
+  from D/source120 before Retry.
+- With west-interact138, Circle at offset 1991 picks OM309. Walk, run
+  and backwards bind the object's clip before PL00. The original
+  11A848 call reaches 12B928 during damage on tick 26970. D/source139
+  at 60ec0cb1 passed nine focused tests. west-interact139 matched 26969
+  and reached the break sound at 26993. west-throw139 keeps the earlier
+  input through tick 26907, then uses Square at offsets 2048, 2056, 2064
+  with neutral sticks. It reached the throw sequence cue at 26929.
+  The shared 35FC address concealed two callers. OM309 requested room
+  2/0 with sample CAB0. The literal frame 10 CC on PL00 364/368 mapped
+  to 3/4 sample 2440. Preserve each route's own prefix comparison.
+- D/source141 at 406ec491 used the same two inputs. D/native141a.json
+  covers five focused tests. west-interact141 matched 26992 ticks. The
+  OM309 handle 865 dropped at 26970 and impacted at 26992. Its Give was
+  released. Break processing now reaches 30FE68 at 26993. west-throw141
+  matched 26928, threw that handle at 26933 and contacted stamp 0 in
+  state 0600 on tick 26942. Inspect prop_hit at 20A178 before attributing
+  damage. No R105 victory has been verified.
+
 ## Single integration source and exit tests
 
 In PowerShell run `& E:\godhand_windows\.work\Enter-GodHand.ps1` to select

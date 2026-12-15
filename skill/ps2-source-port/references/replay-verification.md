@@ -1,5 +1,22 @@
 # Replay verification
 
+## Trace held objects through both release paths
+
+When a pickup succeeds, branch the physical input after the last matching
+state. In one case let a hit interrupt the carry. In another, request the
+throw. Verify the object handle and its live type at pickup, release and
+impact. Check the paired object and player clips by suspending first the
+object call and then the player call. Retrying the second must not bind the
+first again. Keep impact, the break callback, the item lottery and final
+retirement as separate checks. A zero-error input tape can still end with
+the player dead or the room uncleared.
+
+For God Hand use the QA_PLAYER_PROP events and keep QA_PLAYER_PROP_STOP
+separate. When two runs stop at the same audio address, compare the caller,
+requested and selected bank/program, actor kind, state, sample offset and
+original sequence record. Match source lines to each run's frozen revision.
+A PCM observation alone cannot prove that a voice was submitted.
+
 ## Follow the second contact
 
 When two identical button presses reach the same opponent, record both
