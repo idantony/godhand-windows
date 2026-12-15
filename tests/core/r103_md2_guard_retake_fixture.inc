@@ -1,6 +1,21 @@
+static gh_actor_motion_status md2_expired_guard_sound(void *ctx,const gh_motion_sound_request *cue,
+ uint32_t *handle,uint32_t *pc)
+{
+ arena_front_probe *probe=ctx;
+ CHECK(cue->model==&probe->entry->initialize.model.model&&cue->actor==&probe->entry->object.view);
+ if(probe->calls==2){
+  CHECK(cue->bank==1&&cue->program==0x2a);
+ }else{
+  CHECK(probe->calls==3&&!cue->bank&&cue->program==0xf6);
+  ++probe->calls;*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;
+ }
+ ++probe->calls;
+ *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
 /* Continue the actual 23AFD8 guard bound by the front-counter fixture. */
 static int check_md2_guard_retake(gh_enemy_actor *enemy,gh_game_title_player *player,arena_front_probe *probe,
- const gh_object_opacity_environment *opacity)
+ const gh_object_opacity_environment *opacity,const gh_effect_create_bindings *effects)
 {
  gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
  gh_actor_motion *m=&enemy->motion.motion;
@@ -82,6 +97,49 @@ static int check_md2_guard_retake(gh_enemy_actor *enemy,gh_game_title_player *pl
  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&probe->calls==2&&
     word(p+0x173c)==0x41872e50u&&word(p+0x17c4)==UINT32_MAX&&!(word(p+0x17c8)&0xffffu)&&
     !memcmp(&expected,&init->random,sizeof(expected)));
- puts("PASS R103 MD2 B74 rank2 retake, 20B1B0 one reset, 20B1E8 expiry, 14 entry and 8 retry refusals");
+ /* Re-enter B74 with the retained duration. After 17 ticks the last
+  * positive interval crosses zero, but 6900 is still active. */
+ for(unsigned i=0;i<19;i++){
+  gh_enemy202_move move={.stage=3,.player_aux_698_known=1};
+  CHECK(!gh_enemy202_move_bind_opacity(&move,opacity));
+  status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,size);
+  CHECK(!status&&move.original_returned&&move.pending_ai_pc==0x23afd8);
+ }
+ CHECK(word(p+0x173c)==0xbdd1b000u&&word(p+0x430)==0x41980000u&&word(p+0x2f4)==0x01016900u);
+ memcpy(player->view.bytes+0x2f4,&(uint32_t){0x10b00},4);
+ memcpy(player->view.bytes+0x5e8,&(uint32_t){13},4);
+ memcpy(p+0x760,&(uint32_t){1018670848},4);memcpy(p+0x104,&(uint32_t){1073205334},4);
+ memcpy(entry->object.view.alias_f0,(uint32_t[]){1099027521,1023546272,3267061990u},12);
+ memcpy(player->view.alias_f0,(uint32_t[]){1099627596,1023546272,3267123248u},12);
+ uint8_t *packet=enemy->hitareas.units[0].bytes;
+ /* Replay the phase-three branch with all canonical Square pairs.
+  * Mismatched programs must not turn the expired guard into a deflect. */
+ static const unsigned combinations[][2]={{3,100},{4,100},{6,10},{3,10},{4,10},{6,100},{5,100}};
+ for(unsigned i=0;i<sizeof(combinations)/sizeof(*combinations);i++){
+  const unsigned power=combinations[i][0],program=combinations[i][1];
+  memcpy(packet+0x44,&program,2);memcpy(packet+0x4c,&power,4);
+  memcpy(p+0x17b4,&power,4);memcpy(p+0x54a,&(uint16_t){122-power},2);
+  gh_enemy202_hit_call check={.phase=3};expected=init->random;
+  status=gh_enemy202_hit_0020a178(&check,enemy,&player->view,2,&pc);
+  if(i<3)CHECK(!status&&check.phase==5&&check.reacted&&word(p+0x2f4)==0x6f00&&(word(p+0x548)>>16)==122);
+  else CHECK(status&&pc==0x20a7e0&&check.phase==3&&word(p+0x2f4)==0x01016900&&(word(p+0x548)>>16)==122-power);
+  CHECK(probe->calls==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+  memcpy(p+0x2f4,&(uint32_t){0x01016900},4);
+ }
+ memcpy(p+0x54a,&(uint16_t){122},2);memcpy(p+0x17b4,&(uint32_t){4},4);
+ memcpy(packet+0x44,&(uint16_t){10},2);memcpy(packet+0x4c,&(uint32_t){6},4);
+ memset(p+0x54c,0,4);expected=init->random;
+ gh_enemy202_hit_call last={0};
+ status=gh_enemy202_hit_0020a178(&last,enemy,&player->view,2,&pc);
+ CHECK(!status&&last.phase==5&&last.reacted&&word(p+0x2f4)==0x6f00&&(word(p+0x548)>>16)==122&&
+    word(p+0x17ac)==122&&word(p+0x17b4)==6&&probe->calls==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+ m->b.sound=md2_expired_guard_sound;
+ gh_enemy202_move deflect={.stage=2,.damage=last,.player_aux_698_known=1,.impact_bindings=*effects};
+ CHECK(!gh_enemy202_move_bind_opacity(&deflect,opacity));
+ status=gh_enemy202_move_00208be0(&deflect,enemy,&player->view,elf,size);
+ CHECK(status==GH_ACTOR_MOTION_CALLEE&&deflect.damage.phase==12&&probe->calls==4&&deflect.frontier==0x2cba48&&deflect.pending_ai_pc==0x23d7d0&&
+    m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==1&&!m->flags&&
+    m->motion.offset==word(r.bytes+0xb64)&&m->sequence_offset==word(r.bytes+0xb68));
+ puts("PASS R103 MD2 B74 rank2 retake, 20B1B0 one reset, 20B1E8 to 23D7D0 B64, 3 pairs, 4 mismatches, 14 entry and 8 retry refusals");
  return 0;
 }

@@ -15,7 +15,7 @@ static gh_actor_motion_status arena_front_sound(void *context,const gh_motion_so
 #include "r103_md2_guard_retake_fixture.inc"
 
 static int check_arena_front_counter(gh_enemy_ems *owner,gh_game_init_state *init,
- const uint8_t *elf,size_t elf_size,unsigned stamp,size_t row)
+ const uint8_t *elf,size_t elf_size,unsigned stamp,size_t row,const gh_effect_create_bindings *effects)
 {
  const int md2=stamp>=4;
  const unsigned rank=md2?2:1,hp=md2?122:612,guard=md2?0xb74:0x1b80;
@@ -159,7 +159,7 @@ static int check_arena_front_counter(gh_enemy_ems *owner,gh_game_init_state *ini
        m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==3&&!m->flags&&
        !gh_game_mt_next_0030f348(&expected,&face)&&!gh_game_mt_next_0030f348(&expected,&face)&&
        !memcmp(&expected,&init->random,sizeof(expected)));
- if(md2&&row==0x9b0)CHECK(!check_md2_guard_retake(enemy,&player,&probe,&opacity));
+ if(md2&&row==0x9b0)CHECK(!check_md2_guard_retake(enemy,&player,&probe,&opacity,effects));
  init->active_camera=old_camera;init->camera=identity;
  *source=previous;memcpy(body->bytes,packet,sizeof(packet));memcpy(init->heat,heat,sizeof(heat));
  memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;

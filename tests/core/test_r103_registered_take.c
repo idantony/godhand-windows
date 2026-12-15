@@ -971,10 +971,13 @@ int main(int argc,char **argv)
         CHECK(!registered_linked_voice(owner,init,disc,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!registered_boss_square_counter(owner,init,elf,elf_size,stamp));
+    gh_effect_create_bindings deflect_effects={
+        .storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060},
+        .work=&work,.random=&init->random,.atan_coeff=camera.atan_coeff};
     for(unsigned stamp=4;stamp<=5;++stamp)for(size_t row=0x9b0;row<=0x9c0;row+=8)
-        CHECK(!check_arena_front_counter(owner,init,elf,elf_size,stamp,row));
+        CHECK(!check_arena_front_counter(owner,init,elf,elf_size,stamp,row,&deflect_effects));
     for(unsigned stamp=0;stamp<2;++stamp)for(size_t row=0x1238;row<=0x1240;row+=8)
-        CHECK(!check_arena_front_counter(owner,init,elf,elf_size,stamp,row));
+        CHECK(!check_arena_front_counter(owner,init,elf,elf_size,stamp,row,&deflect_effects));
     for(unsigned stamp=0;stamp<2;++stamp){
         CHECK(!registered_boss_bound_take(owner,init,stamp,0x1b80,0));
         CHECK(!registered_boss_bound_take(owner,init,stamp,0x1b38,0));
@@ -1040,9 +1043,6 @@ int main(int argc,char **argv)
     CHECK(!check_r103_roulette_command7(owner,init,&work,elf,elf_size));
     CHECK(!check_r103_effect19_take(disc,owner,&bindings.actor,elf,elf_size));
     CHECK(!check_r103_md1_counter_retake(owner,&bindings.actor));
-    gh_effect_create_bindings deflect_effects={
-        .storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060},
-        .work=&work,.random=&init->random,.atan_coeff=camera.atan_coeff};
     CHECK(!check_r103_md1_deflect(disc,owner,&bindings.actor,elf,elf_size,&deflect_effects));
     for(unsigned i=0;i<2;i++)CHECK(!check_arena_recoil_contact(owner,init,elf,elf_size,i,&deflect_effects));
     CHECK(!check_r103_md1_ordinary_counter(owner,&bindings.actor));

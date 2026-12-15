@@ -845,12 +845,17 @@ static int registered_md2_player_contact(const gh_enemy_actor *enemy,
     return (effect==0x12&&power==12&&program==10)||(effect==7&&power==3&&program==100);
 }
 
+/* 430E3C dispatches on the retained Give07, not the player's next skill. */
+static int square_combo_packet(const gh_hitarea_object *body)
+{
+    const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
+    return half(body->bytes+0x46)==7&&(((power==3||power==4)&&program==100)||(power==6&&program==10));
+}
+
 static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
-    if(!registered_md2_player_ledger(enemy,body,player)||half(body->bytes+0x46)!=7)return 0;
-    const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
-    return ((power==3||power==4)&&program==100)||(power==6&&program==10);
+    return registered_md2_player_ledger(enemy,body,player)&&square_combo_packet(body);
 }
 
 /* Validate the actor's own issued C1 before choosing a reaction by
@@ -2903,13 +2908,11 @@ static int arena_front_counter_take(const gh_enemy_actor *enemy,const gh_hitarea
 {
     const uint8_t *p=enemy->entry.object.view.bytes;
     const uint32_t power=word(body->bytes+0x4c);
-    const unsigned program=half(body->bytes+0x44);
     const int md2=domain==COUNTER_MD2_FRONT;
     return word(p+0x2f4)==(md2?0x1500u:0x00010001u)&&registered_player_take(enemy,body,player,0x204)&&
         (!md2||(enemy->entry.initialize.model.occurrence==2&&!word(p+0x6ec)&&
             !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers)))&&
-        half(body->bytes+0x46)==7&&((program==100&&(power==3||power==4))||(program==10&&power==6))&&
-        word(p+0x17b4)==power&&word(p+0x17ac)==half(p+0x54a)+power&&
+        square_combo_packet(body)&&word(p+0x17b4)==power&&word(p+0x17ac)==half(p+0x54a)+power&&
         !half(p+0x3ac)&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==(md2?0x08000000u:0x08001000u)&&
         isfinite(number(p+0x760))&&isfinite(number(p+0x17cc))&&arena_front_counter_clip(enemy,domain);
 }
@@ -3035,12 +3038,13 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
 {
     const gh_actor_motion *m=&enemy->motion.motion;
     const uint8_t *p=enemy->entry.object.view.bytes;
+    const uint32_t power=word(body->bytes+0x4c);
     return rank==2&&word(p+0x2f4)==(resumed?0x01006900u:0x01016900u)&&
         word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
         !half(p+0x3ac)&&!p[0x17c3]&&isfinite(number(p+0x173c))&&
         (!resumed||number(p+0x173c)>0)&&registered_r103_md2_take_owner(enemy,body,player)&&
-        half(body->bytes+0x46)==7&&half(body->bytes+0x44)==100&&word(body->bytes+0x4c)==4&&
-        word(p+0x17b4)==4&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+(resumed?0u:4u)&&
+        square_combo_packet(body)&&word(p+0x17b4)==power&&half(p+0x54a)&&
+        word(p+0x17ac)==half(p+0x54a)+(resumed?0u:power)&&
         word(p+0x17ac)<=half(p+0x548)&&!m->flags&&m->blend_frames==3&&
         !m->step_stage&&!m->sequence_stage&&!m->sequence_pending&&m->b.resource_bytes>=0xb7c&&
         m->motion.offset==word(m->b.resource+0xb74)&&m->sequence_offset==word(m->b.resource+0xb78);
