@@ -3398,8 +3398,10 @@ static int r102_player_weapon_impact_source(const struct voice *v)
  if(!v->model)return v->combat_profile;
  const gh_title_player_view *root=&v->model->root;
  return v->model->work&&
+    /* 221E10 in the equipped combo supplies the same CORE 11D override
+     * as the exchanged attacker. The ledger submits it on PL00. */
     (v->model->work->room==0x102||(v->model->work->room==0x100&&
-       (v->requested_program==0x142||v->requested_program==0x137)))&&
+       (v->requested_program==0x11d||v->requested_program==0x142||v->requested_program==0x137)))&&
     root->bytes&&root->size>=0x300&&root->original_vtable214==0x41d220&&
     h(root->bytes+0x2fe)==0x100;
 }
