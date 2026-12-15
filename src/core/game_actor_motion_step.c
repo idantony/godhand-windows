@@ -247,6 +247,8 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(kind==0x220&&dependency==0x220&&rd(p+0x2f4)==0x10001u&&
     gh_actor_motion_bound_transform_front(s,0))return admitted|8u;
  if(model->work&&model->work->room==0x103){
+  if(kind==0x204&&dependency==0x20a&&rd(p+0x2f4)==0x10001u&&
+     gh_actor_motion_bound_arena_md2_front(s))return admitted|8u;
   if(kind==0x204&&model->root.original_vtable214==0x4479c8&&
      model->root.size>0x1650&&p[0x2f4]==1&&(!p[0x2f5]||p[0x2f5]==3||p[0x2f5]==4)){
    const unsigned stamp=half(p+0x640);

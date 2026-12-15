@@ -917,7 +917,7 @@ static int registered_transform_recovery_row(const gh_actor_motion_bindings *b,
     registered_transform_row(b,0x1d70,motion,candidate);
 }
 
-static int bound_transform_call(const gh_actor_motion *m,uint32_t blend)
+static int bound_zero_start_call(const gh_actor_motion *m,uint32_t blend)
 {
  if(!m||!m->bound||!m->complete||!m->sequence_valid||!m->b.model||
     m->b.model->motion_owner!=m||m->motion.bytes!=m->b.resource||
@@ -929,11 +929,20 @@ static int bound_transform_call(const gh_actor_motion *m,uint32_t blend)
     !call->start_frame_bits&&call->blend_frames==blend&&call->flags==m->flags;
 }
 
+/* 24CCD4 sets bit 8 for the 24CD20 sample after 24CB40 released
+ * the previous motion. Only the issued 24C658 front pairs qualify. */
+int gh_actor_motion_bound_arena_md2_front(const gh_actor_motion *m)
+{
+ return bound_zero_start_call(m,2)&&!m->flags&&
+    gh_actor_motion_registered_arena_md2_front(&m->b)&&
+    m->b.model->root.bytes[0x2f6]==1&&bound_resource_rows(m,0x9b0,0x9c0);
+}
+
 /* 23C344 and 23D134 run 2A84A8 before binding. 2705D8 may replace the selector
  * before the final root deltas and the marker-triggered cue are consumed. */
 int gh_actor_motion_bound_transform_recovery(const gh_actor_motion *m)
 {
- return bound_transform_call(m,10)&&
+ return bound_zero_start_call(m,10)&&
     registered_transform_recovery_row(&m->b,m->motion.offset,m->sequence_offset)&&
     m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
 }
@@ -948,7 +957,7 @@ static int transform_front_row(const gh_actor_motion_bindings *b,size_t motion,
 
 int gh_actor_motion_bound_transform_front(const gh_actor_motion *m,int strong)
 {
- return bound_transform_call(m,2)&&
+ return bound_zero_start_call(m,2)&&
     transform_front_row(&m->b,m->motion.offset,m->sequence_offset,strong)&&
     m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
 }

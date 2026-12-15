@@ -84,6 +84,7 @@ int gh_actor_motion_registered_em0a_fall(const gh_actor_motion_bindings *);
 /* Canonical resource ownership only; callers still authenticate the action. */
 int gh_actor_motion_registered_em0a_resource(const gh_actor_motion_bindings *);
 int gh_actor_motion_registered_arena_md2_front(const gh_actor_motion_bindings *);
+int gh_actor_motion_bound_arena_md2_front(const gh_actor_motion *);
 int gh_actor_motion_registered_em0a_wall_clip(const gh_actor_motion_bindings *,size_t motion,size_t sequence);
 int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *);
 /* 217980 selects adjacent launch/landing pairs and a separate hold. */

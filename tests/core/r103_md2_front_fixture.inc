@@ -75,19 +75,39 @@ static int check_r103_md2_front(gh_enemy_ems *owner,gh_game_init_state *init,
         cue.request=NULL;m->sequence_offset++;
         CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&
             !cue.request&&!memcmp(&expected,&init->random,sizeof(expected)));
-        /* Resume the issued front row after sampling. Pause fade after the
+        /* Resume the issued front row before the original 24CCD4 flag store. Pause fade after the
          * 24CD88 countdown so an unrelated camera cannot hide the result. */
         m->sequence_offset--;
         memcpy(p+0x2f4,&(uint32_t){0x00010001},4);
         memcpy(p+0x17cc,&(float){150},4);memcpy(p+0x600,&(float){3},4);
         memcpy(p+0x5a8,&(float){1},4);memcpy(p+0x604,&(float){2},4);
         memcpy(p+0x5f4,&(uint32_t){2},4);memcpy(p+0x1704,&(uint32_t){0x7fc00000},4);
-        move=(gh_enemy202_move){.stage=8,.pending_ai_pc=0x24c3c8,.state1_phase=14};
+        memset(p+0x5f0,0,4);
+        move=(gh_enemy202_move){.stage=8,.pending_ai_pc=0x24c3c8,.state1_phase=11};
         m->original_call.release_previous=0;
         CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&
             move.frontier==0x24c3c8&&word(p+0x600)==0x40400000&&word(p+0x5f4)==2);
         m->original_call.release_previous=1;
-        CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&
+        /* A mismatched SEQ, stale C1, or phase zero must not admit flag 8
+         * even at the lower-level Step entry, before any time is consumed. */
+        const uint8_t flags=p[0x434];p[0x434]|=8;
+        const gh_actor_motion_invocation call=m->original_call;
+        for(unsigned bad=0;bad<5;bad++){
+            if(bad==0)m->original_call.release_previous=0;
+            if(bad==1)m->original_call.candidate_offset=++m->sequence_offset;
+            if(bad==2)p[0x2f6]=0;
+            if(bad==3)m->original_call.blend_frames=3;
+            if(bad==4)entry->resource.source.generation++;
+            uint32_t pc=0;int ended=0;
+            CHECK(gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)==
+                GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x157c18&&!m->step_stage&&!word(p+0x430)&&!cue.request);
+            m->original_call=call;m->sequence_offset=call.candidate_offset;p[0x2f6]=1;entry->resource=resource;
+        }
+        p[0x434]=flags;
+        status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
+        if(move.frontier!=0x26ea50)fprintf(stderr,"MD2 sample stamp%u row%zX pc%08X phase%u flags%X frame%08X\n",
+            stamp,selected,move.frontier,move.state1_phase,p[0x434],word(p+0x430));
+        CHECK(status&&(p[0x434]&8)&&word(p+0x430)==0x3f800000&&
             move.frontier==0x26ea50&&move.state1_phase==18&&word(p+0x600)==0x40000000&&
             word(p+0x5f4)==1&&!memcmp(&expected,&init->random,sizeof(expected)));
     }
