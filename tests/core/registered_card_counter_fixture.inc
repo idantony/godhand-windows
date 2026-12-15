@@ -1,6 +1,7 @@
 /* Keep the Give12 ledger published by check_registered_card_triangle.
  * The interrupted C1 and 20D398 roll, not an injected 7000, drive Move. */
-static void check_card_counter(gh_enemy_actor *enemy,gh_title_player_view *player,
+#include "registered_card_stun_fixture.inc"
+static void check_card_counter(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
  const gh_object_opacity_environment *opacity,const uint8_t *elf,size_t elfBytes)
 {
  gh_game_init_state *init=enemy->entry.b.init;
@@ -49,6 +50,7 @@ static void check_card_counter(gh_enemy_actor *enemy,gh_title_player_view *playe
    put(a+0x5b4,0);put(a+0x444,0x3f800000);put(a+0x3a8,0x3f800000);put(a+0x104,0);
    put(a+0x3ac,flags[sample]);m->sequence_time=(float)sample;
    memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){sample+1.0f},4);
+   if(row==0x3e4)check_card_stun(disc,enemy,player,opacity,elf,elfBytes);
    init->random=contact;gh_game_mt expected=contact;
    gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fa64};
    C(!gh_enemy202_move_bind_opacity(&move,opacity));

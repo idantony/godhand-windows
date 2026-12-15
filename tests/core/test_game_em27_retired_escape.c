@@ -730,7 +730,7 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   check_card_exhaustion(candidate,&player.view,&give,&lb,elf,elfBytes);
   check_registered_card_triangle(disc,candidate,&player.view,&give,&lb,elf,elfBytes);
   check_card_fall_pair(disc,candidate,&player.view,elf,elfBytes);
-  check_card_counter(candidate,&player.view,&opacity,elf,elfBytes);
+  check_card_counter(disc,candidate,&player.view,&opacity,elf,elfBytes);
   for(unsigned rear=0;rear<2;rear++){
    put(a+0x2f4,0x0101);put(a+0x104,rear?0x40490fdbu:0);a[0x17c3]=0;
    put(a+0x17b4,6);put(a+0x6ec,0);put(a+0x17cc,0);put(a+0x1704,0);

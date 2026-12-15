@@ -1017,6 +1017,9 @@ static int registered_arena_boss_owner(const gh_enemy202_move *s,const uint8_t *
 
 /* 2DCD50 checks the same manager, geometry and visibility gates for all
  * admitted recipients. The actor selects the prompt only after ChkLine. */
+static int registered_card_stun_owner(const gh_enemy202_move *,const uint8_t *);
+static int registered_card_stun_motion(const gh_enemy202_move *,const uint8_t *);
+
 static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *r=&s->runtime;
@@ -1026,8 +1029,9 @@ static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p
     const int boss=registered_arena_boss_owner(s,p);
     const int gate=work->room==0x102&&word(p+0x564)==0x200&&half(p+0x640)==0x10&&!p[0x1650];
     const int side=work->room==0x101&&word(p+0x564)==0x200&&half(p+0x640)==0x16&&p[0x1650]==6;
-    const int wave4=r101_arena_em27(work,p);
-    if(!em0a&&((word(p+0x16d0)&0x40000u)||(!gate&&!side&&!wave4&&!boss&&
+    /* 44D4B8 -> 2DD17C tests 621 for both 227 placements. */
+    const int em27=r101_arena_em27(work,p)||registered_card_stun_owner(s,p);
+    if(!em0a&&((word(p+0x16d0)&0x40000u)||(!gate&&!side&&!em27&&!boss&&
         !registered_r102_em03_context_owner(s,p)&&!registered_r102_area11_stun_owner(s,p))))
         return stop(s,0x2dcd50,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->player||!s->player->bytes||s->player->size<0x15f8)
@@ -1065,7 +1069,7 @@ static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p
         return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
     if(hit)return GH_ACTOR_MOTION_OK;
     if(!s->grab_buttons)return stop(s,0x1f7858,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int alternate=boss||(wave4&&p[0x621]==1);
+    const int alternate=boss||(em27&&p[0x621]==1);
     const gh_action_set_request offer={.priority=10,.life=em0a?0x10:alternate?0x12:0x0d,
         .callback_id=em0a?0x2dd480:alternate?0x2dd270:0x2dd300,.argument=p};
     int emitted;
@@ -1366,7 +1370,8 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const int md2=actor->motion&&actor->motion->b.model==&actor->entry->initialize.model.model&&
                 gh_actor_motion_registered_em0a_resource(&actor->motion->b);
             const int boss=(word(p+0x564)==0x214||word(p+0x564)==0x215)&&registered_boss_stun_owner(s,p);
-            if(!md2&&!arena&&!boss&&!side&&!registered_r102_em03&&!registered_r102_area11_stun_owner(s,p)&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
+            const int card=registered_card_stun_owner(s,p);
+            if(!md2&&!arena&&!boss&&!card&&!side&&!registered_r102_em03&&!registered_r102_area11_stun_owner(s,p)&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
                 return stop(s,timer>0?0x306900:0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
             gh_effect_create_bindings bindings=s->impact_bindings;
             bindings.model=&actor->entry->initialize.model.model;
@@ -1376,7 +1381,8 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const gh_title_player_view *view=&actor->entry->object.view;
             if(timer>0){
                 if(!pending->active||pending->complete){
-                    if((md2?gh_effect_create_registered_em0a_stun_part4_00306900(pending,view,bindings.model):
+                    if((card?gh_effect_create_registered_card_stun_part4_00306900(pending,view,bindings.model):
+                       md2?gh_effect_create_registered_em0a_stun_part4_00306900(pending,view,bindings.model):
                        boss?gh_effect_create_registered_boss_stun_part4_00306900(pending,view,bindings.model):
                        arena?gh_effect_create_em0a_stun_part4_00306900(pending,view):
                        gh_effect_create_em00_stun_part4_00306900(pending,view)))
@@ -3123,6 +3129,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
         !r101_em27_run_tail&&!linked_turn_return&&
+        !(s->pending_ai_pc==0x2580b8&&p[0x2f6]==9&&registered_card_stun_motion(s,p))&&
         !(s->pending_ai_pc==0x2557f8&&p[0x2f6]==3&&p[0x436]==1&&p[0x1864]<=1&&
           gh_actor_motion_bound_card_air(return_motion)&&!return_motion->step_stage&&
           !return_motion->sequence_stage&&!return_motion->sequence_pending)&&

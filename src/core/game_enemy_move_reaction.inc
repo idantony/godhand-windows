@@ -846,6 +846,42 @@ static int registered_em27_held_square(const gh_enemy202_move *s,const uint8_t *
     completed_registered_motion_call(s,0,2,p[0x17c3]?2:0);
 }
 
+/* 24DC38 and 2581FC both preserve 276468's mirror on registered MD0.
+ * The 268508 effect marker is set later than the first 24E2C4 timer test. */
+static int registered_card_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(word(p+0x564)!=0x227||word(p+0x560)!=0x3e3||p[0x622]||p[0x17c3]>1||p[0x17b8]!=2||
+    !positive_hp(p)||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=12||
+    !registered_unarmed16_owner(s,p)||!same_wait_resource(s,s->runtime.entry)||
+    !own_motion_resource(&s->runtime.motion->b)||invalid_registered_motion_witness(s)||
+    !gh_effect_registered_r101_em27_short_owner(s->runtime.motion->b.model,&s->enemy->entry.object.view))return 0;
+ const uint32_t loss=word(p+0x17ac)-half(p+0x54a);
+ return (loss==12||loss==24)&&isfinite(number(word(p+0x17cc)))&&
+    isfinite(number(word(p+0x600)))&&isfinite(number(word(p+0x5a8)))&&number(word(p+0x5a8))>0;
+}
+
+static int registered_card_front_clip(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e14c,4);
+ return leaf&&word(leaf)==0x24dc38&&completed_registered_motion_call(s,0,2,p[0x17c3]?2u:0u)&&
+    (bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8));
+}
+
+/* A paused 24E020 release leaves the previous receipt invalid. Verify
+ * the pending call until the new receipt exists, then use that receipt. */
+static int registered_card_stun_opening(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const size_t row=s->reaction_resource_offset;
+ if(!registered_card_stun_owner(s,p)||word(p+0x2f4)!=0x101||
+    (row!=0x2e0&&row!=0x2e8)||s->runtime.motion->b.resource_bytes<row+8)return 0;
+ if(s->state1_phase!=7)return registered_card_front_clip(s,p)&&bound_recovery_row(s,row);
+ const gh_actor_motion_call *call=&s->substate67_motion;
+ return !call->active||(recovery_call_has_row(s,row)&&call->release_previous&&!call->start_frame_bits&&
+    call->blend_frames==2&&call->flags==2u*p[0x17c3]&&own_motion_resource(&call->next)&&
+    call->next.model==s->runtime.motion->b.model&&call->next.work==s->runtime.entry->b.work&&
+    call->next.resource_bytes==s->runtime.motion->b.resource_bytes);
+}
+
 static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(!s->enemy||!positive_hp(p)||half(p+0x2f4)!=0x0101||p[0x2f6]>1||p[0x2f7]||
@@ -867,7 +903,9 @@ static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p
         gh_enemy_em27_triangle_take(s->enemy,p))&&
         !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
  }
- return completed_registered_motion_call(s,0,2,word(p+0x17b4)==5&&p[0x17c3]?2u:0u)&&
+ if(word(p+0x17b4)==12&&(p[0x17c3]||number(word(p+0x17cc))>0))
+    return registered_card_stun_owner(s,p)&&registered_card_front_clip(s,p);
+ return completed_registered_motion_call(s,0,2,p[0x17c3]?2u:0u)&&
     (bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8));
 }
 
@@ -984,6 +1022,13 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int arena_boss=r103_arena_boss(owner);
     const int boss_square=arena_boss&&!triangle&&!strike;
     const int boss_triangle=arena_boss&&triangle;
+    const int linked_front=triangle&&work->room==0x101&&
+        ((dependency==0x227&&stamp==9)||(owner->request.entry_number==9&&
+          owner->request.dependency_kind==0x200&&owner->request.dependency_flags==1));
+    if(linked_front&&s->state1_phase>=7&&s->state1_phase<=10&&
+       (s->wait_resource.owner||(int32_t)word(p+0x5b4)>=200||s->recovery.phase)&&
+       (!s->wait_resource.owner||!registered_card_stun_opening(s,p)))
+        return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r104=gh_enemy203_is_r104_entry(&owner->request,work->room);
     const int em0a_square=!triangle&&dependency==0x20a;
     const int registered_em0a_square=em0a_square&&s->enemy&&owner==&s->enemy->entry&&
@@ -1135,6 +1180,10 @@ resume_drop:
                     equipped=0;
                 }
             }
+            if(linked_front&&word(p+0x17b4)==12&&(int32_t)word(p+0x5b4)>=200){
+                if(!registered_card_stun_owner(s,p))return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
+                s->wait_resource=owner->resource.source;
+            }
             uint32_t random=0;
             if((!devil||!triangle)&&gh_game_mt_next_0030f348(&init->random,&random))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1257,8 +1306,10 @@ rear_reaction:
     const int front_stun=triangle&&s->state1_phase>=11&&s->state1_phase<=16&&number(word(p+0x17cc))>0;
     const int boss_stun=boss_triangle&&front_stun;
     const int arena_stun=arena_em0a&&front_stun&&(word(p+0x16d0)&0x80u)&&!p[0x17c3];
-    if((boss_stun||arena_stun)&&(half(p+0x568)||
-       !(arena_stun?registered_md2_front_stun_motion(s,p):registered_boss_front_stun_motion(s,p))||
+    const int card_stun=linked_front&&(front_stun||(s->state1_phase==25&&number(word(p+0x17cc))>0));
+    if((boss_stun||arena_stun||card_stun)&&(half(p+0x568)||
+       !(card_stun?registered_card_stun_owner(s,p)&&registered_card_front_clip(s,p):
+         arena_stun?registered_md2_front_stun_motion(s,p):registered_boss_front_stun_motion(s,p))||
        (word(p+0x2f4)!=0x00010101u&&(s->state1_phase<14||word(p+0x2f4)!=0x0f01u))))
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==11){
@@ -1331,7 +1382,7 @@ rear_reaction:
      * motion, including the frame270C78 selects010F. The extra positive-
      * resistance counter arm requires568; retain its unsupported boundary. */
     const int bound_front_stun=triangle&&positive_hp(p)&&
-        number(word(p+0x17cc))>0&&!half(p+0x568)&&(boss_stun||arena_stun||registered_md2_front_stun_motion(s,p));
+        number(word(p+0x17cc))>0&&!half(p+0x568)&&(boss_stun||arena_stun||card_stun||registered_md2_front_stun_motion(s,p));
     if(s->state1_phase==13){
         if(number(word(p+0x17cc))>0){
             if(!strike&&!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square&&!bound_front_stun)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);

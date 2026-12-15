@@ -1,0 +1,157 @@
+/* 44D4B8 -> 2DD17C uses the side drawn by 26F120 for the visible prompt. */
+static void check_card_stun_offer(gh_enemy_actor *enemy,gh_title_player_view *player,
+ const uint8_t *elf,size_t elfBytes)
+{
+ uint8_t *p=enemy->entry.object.view.bytes;
+ gh_game_init_state *init=enemy->entry.b.init;
+ const uint32_t yaw=word(player->bytes+0x104),lock=word(init->enemies+0x514);
+ const uint8_t busy=init->enemies[0x53c],side=p[0x621];
+ float before[3],from[3];memcpy(before,player->alias_f0,12);memcpy(from,enemy->entry.object.view.alias_f0,12);
+ from[2]-=1;memcpy(player->alias_f0,from,12);put(player->bytes+0x104,0);
+ init->enemies[0x53c]=0;put(init->enemies+0x514,0);
+ for(unsigned alternate=0;alternate<2;alternate++){
+  p[0x621]=(uint8_t)alternate;
+  gh_game_action_buttons buttons={0};gh_game_action_buttons_reset_001f72c0(&buttons);
+  gh_enemy202_move move={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x24da80,
+   .state1_phase=18,.substate67_stage=32,.player_aux_698_known=1,.grab_buttons=&buttons};
+  C(!gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.original_returned&&
+    buttons.entries[0].callback_id10==(alternate?0x2dd270u:0x2dd300u)&&
+    buttons.entries[0].callback_argument==p&&buttons.entries[0].life==(alternate?0x12:0xd));
+ }
+ p[0x621]=side;memcpy(player->alias_f0,before,12);put(player->bytes+0x104,yaw);
+ init->enemies[0x53c]=busy;put(init->enemies+0x514,lock);
+}
+
+/* Reuse the 3E4 contact and its registered source before the counter trial. */
+static void check_card_stun(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
+ const gh_object_opacity_environment *opacity,const uint8_t *elf,size_t elfBytes)
+{
+ gh_enemy_entry *e=&enemy->entry;
+ gh_game_init_state *init=e->b.init;
+ gh_actor_motion *m=&enemy->motion.motion,original=*m;
+ const gh_object_view resource=e->resource;
+ uint8_t *p=e->object.view.bytes,actor[0x1980],heat[sizeof(init->heat)];
+ const unsigned mirror=p[0x17c3];
+ const uint32_t score=word(e->b.save.bytes+0x1c);
+ const gh_game_mt prior=init->random;
+ memcpy(actor,p,sizeof(actor));memcpy(heat,init->heat,sizeof(heat));
+ size_t room_bytes,core_bytes;
+ uint8_t *room_data=load(disc,"st1/r101.dat",&room_bytes),*core=load(disc,"etc/core.dat",&core_bytes);
+ gh_bundle room;C(!gh_bundle_open(room_data,room_bytes,&room));
+ for(unsigned odd=0;odd<2;odd++){
+  gh_game_effects *fx=calloc(1,sizeof(*fx));uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+  C(fx&&esp&&emit&&!gh_game_effects_initialize_00305a68(fx,esp,0x100180,emit,0x26060,core,core_bytes,&room));
+  const gh_effect_create_bindings effects={.storage={.effects=fx,.esp=esp,.esp_bytes=0x100180,.emitters=emit,
+    .emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=fx},.work=e->b.work,
+    .random=&init->random,.model=m->b.model,.atan_coeff=enemy->b.atan_coeff};
+  stamp9_6b_sound_probe sounds={0};m->b.sound_context=&sounds;
+  turn_release_probe release={0};m->b.context=&release;
+  gh_game_mt_seed_0030f2b0(&init->random,0xd8a9523du);
+  uint32_t draw,pc=0;
+  for(unsigned i=0;i<85*624+85;i++)C(!gh_game_mt_next_0030f348(&init->random,&draw));
+  gh_enemy202_hit_call hit={0};
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&hit.reacted&&word(p+0x2f4)==0x101&&
+    word(p+0x17ac)==161&&(word(p+0x548)>>16)==149&&word(p+0x17b4)==12);
+  put(p+0x5b4,190);
+  C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(p+0x5b4)>=200);
+  /* The recorded Move enters block 85 at 90, immediately before its
+   * four draws. The adjacent start covers the other row independently. */
+  C(init->random.index==89);
+  for(unsigned i=89;i<(odd?90u:91u);i++)C(!gh_game_mt_next_0030f348(&init->random,&draw));
+  gh_game_mt expected=init->random;
+  uint32_t side,delay;
+  C(expected.words[0]==1066255869u&&!gh_game_mt_next_0030f348(&expected,&draw)&&(draw&1u)==odd&&
+    !gh_game_mt_next_0030f348(&expected,&side)&&!gh_game_mt_next_0030f348(&expected,&delay)&&
+    !gh_game_mt_next_0030f348(&expected,&draw));
+  const unsigned row=odd?0x2e8:0x2e0;
+  for(unsigned tick=0;tick<166;tick++){
+   p[0x434]&=(uint8_t)~8u;
+   put(p+0x16d0,word(p+0x16d0)&0x77288b82u);
+   /* Stage 8 begins after the ordinary timer sweep. */
+   if(tick&&tick<=150)memcpy(p+0x17cc,&(float){150-tick},4);
+   if(tick==165)memcpy(p+0x16a0,player->alias_f0,12);
+   gh_enemy202_move move={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+   C(!gh_enemy202_move_bind_opacity(&move,opacity)&&!gh_enemy202_move_bind_impact(&move,&effects));
+   if(tick==1||tick==15||tick==16||tick==151||tick==152){
+    uint8_t before[sizeof(actor)];memcpy(before,p,sizeof(before));
+    const gh_actor_motion issued=*m;
+    for(unsigned bad=0;bad<10;bad++){
+     gh_enemy202_move denied=move;
+     if(!bad)m->original_call.release_previous=0;
+     if(bad==1)m->original_call.blend_frames=m->blend_frames=4;
+     if(bad==2)m->original_call.candidate_offset++;
+     if(bad==3)e->resource.source.generation++;
+     if(bad==4)p[0x17c3]^=1;
+     if(bad==5)m->b.borrowed_resource_snapshot_known=1;
+     if(bad==6)put(p+0x17ac,162);
+     if(bad==7)put(p+0x6ec,1);
+     if(bad==8)put(p+0x17b4,5);
+     if(bad==9){if(tick==1||tick==15)p[0x568]=1;else p[0x2f7]=1;}
+     const gh_actor_motion_status refused=gh_enemy202_move_00208be0(&denied,enemy,player,elf,elfBytes);
+     if(!refused||(denied.frontier!=0x24c0f0&&denied.frontier!=0x24da80)||word(p+0x430)!=word(before+0x430))
+      fprintf(stderr,"card stun denied tick%u fault%u pc%X status%u\n",tick,bad,denied.frontier,refused);
+     C(refused&&
+       (denied.frontier==0x24c0f0||denied.frontier==0x24da80)&&
+       word(p+0x430)==word(before+0x430)&&word(p+0x5f0)==word(before+0x5f0)&&
+       word(p+0x600)==word(before+0x600)&&!memcmp(&expected,&init->random,sizeof(expected)));
+     *m=issued;e->resource=resource;memcpy(p,before,sizeof(actor));
+    }
+   }
+   if(!tick||tick==15||tick==151){
+    const unsigned guard=tick?0x2580b8:0x24da80;
+    release=(turn_release_probe){.pause=1};memcpy(p+0x570,&(uint16_t){321},2);put(p+0x574,2);
+    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x306200&&release.sentinel_calls==1);
+    move.wait_resource.generation++;
+    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==guard&&release.sentinel_calls==1);
+    move.wait_resource=resource.source;
+    move.substate67_motion.flags^=2;
+    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==guard&&release.sentinel_calls==1);
+    move.substate67_motion.flags^=2;release.pause=0;
+   }
+   if(!tick){
+    sounds.pause=1;
+    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x2cba48&&
+      move.state1_phase==8&&sounds.calls==1&&release.sentinel_calls==2);
+    m->original_call.release_previous=0;
+    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x24da80&&sounds.calls==1);
+    m->original_call.release_previous=1;sounds.pause=0;
+   }
+   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
+   if(status)fprintf(stderr,"card stun tick%u row%X mirror%u status%u pc%X phase%u sub%u state%X calls%u 17cc%X 600%X mt%u\n",
+     tick,row,mirror,status,move.frontier,move.state1_phase,move.substate67_stage,word(p+0x2f4),sounds.calls,word(p+0x17cc),word(p+0x600),init->random.index);
+   C(!status&&move.original_returned);
+   const unsigned clip=tick<15?row:tick<151?0x5f0:0x98;
+   C(m->original_call.complete&&m->original_call.release_previous&&m->flags==2*mirror&&
+     m->motion.offset==word(resource.bytes+clip)&&m->sequence_offset==word(resource.bytes+clip+4)&&
+     m->blend_frames==(tick<15?2:tick<151?3:10));
+   C(word(p+0x2f4)==(tick<14?0x10101u:tick==14?0xf01u:tick<150?0x10f01u:tick==150?0x80f01u:tick<165?0x90f01u:0u));
+   C(!!(word(p+0x16d0)&0x80u)==(tick<150));
+   if(tick<15)C(word(p+0x5f4)==delay%45+44-tick&&!memcmp(p+0x600,&(float){14-tick},4));
+   if(!tick||tick==15||tick==151)C(release.sentinel_calls==2);
+   if(!tick){
+    C(move.stun_effect_create.complete&&move.stun_effect_create.count==2&&p[0x621]==(side&1u)&&
+      sounds.calls==3&&!sounds.bank&&sounds.program==0x8c&&word(p+0x17cc)==0x43160000u);
+    check_card_stun_offer(enemy,player,elf,elfBytes);
+    gh_effect_create_call denied={0};gh_title_player_view copy=e->object.view;
+    C(gh_effect_create_registered_card_stun_part4_00306900(&denied,&copy,m->b.model)==GH_EFFECT_UNSUPPORTED&&!denied.active);
+    C(!gh_effect_create_registered_card_stun_part4_00306900(&denied,&e->object.view,m->b.model));
+    denied.request.mode=2;
+    C(gh_game_effect_create_00306528(&denied,&effects)==GH_EFFECT_UNSUPPORTED&&denied.frontier==0x303a30);
+    C(!gh_game_mt_next_0030f348(&expected,&draw));
+   }
+   if(tick==0||tick==149)for(unsigned i=0;i<2;i++){
+    gh_effect_emitter_view view;
+    C(!gh_effect_create_emitter_at(fx,i,&view)&&view.actor==&e->object.view&&view.initialized&&
+      view.part==m->b.model->parts+4&&gh_effect_player_attachment_emitter_is_bound(&view));
+    e->resource.source.generation++;
+    C(!gh_effect_player_attachment_emitter_is_bound(&view));e->resource=resource;
+   }
+   C(!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  C(!gh_effect_create_begin_native_shutdown(fx));free(fx);free(esp);free(emit);
+  *m=original;memcpy(p,actor,sizeof(actor));memcpy(init->heat,heat,sizeof(heat));init->random=prior;
+  put(e->b.save.bytes+0x1c,score);
+ }
+ free(core);free(room_data);
+ puts("PASS card stun 24DA80 2E0/2E8, 270C78, 2581FC and 25886C");
+}
