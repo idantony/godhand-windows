@@ -945,6 +945,87 @@ int main(int argc,char **argv)
     CHECK(held362&&held362->weapon->kind==0x362&&held362->weapon->resource.bytes==weapon362&&
           held362->parent==&stamp16->view&&held362->attach_stage==5&&
           word(held362->weapon->object.view.bytes+0x668)==90);
+    /* Exercise the very same EMS registrations, including the actual +6EC
+     * attachment. Stop at the first pose dependency after the entry call. */
+    gh_enemy_ems_live live16;
+    CHECK(!gh_enemy_ems_live_at(owner,stamp16_handle,&live16)&&live16.enemy202);
+    for(unsigned which=0;which<2;++which){
+        gh_enemy_actor *actor=which?live17.enemy202:live16.enemy202;
+        const unsigned row=which?0x40c:0x44c;
+        uint8_t *p=actor->entry.object.view.bytes;
+        const float *rate=actor->b.canonical_rate;
+        const gh_game_mt random=init->random;
+        const uint32_t hp=word(p+0x548);
+        CHECK(word(p+0x2f4)==(which?0x01000100:0x100));
+        actor->b.canonical_rate=NULL;
+        gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&actor->timers);
+        CHECK(which?!held:held==held362);
+        for(unsigned trial=0;trial<3;++trial){
+            uint8_t before[GH_EM202_BYTES];
+            memcpy(before,p,sizeof(before));
+            const gh_object_view resource=actor->entry.resource;
+            if(!trial)actor->entry.resource.file_extent_known=0;
+            if(trial==1)actor->entry.request.appearance^=1;
+            if(trial==2){if(held)held->attach_stage=4;else actor->entry.request.dependency_flags=1;}
+            gh_enemy202_move rejected={.stage=10,.pending_ai_pc=0x20fbb8};
+            CHECK(gh_enemy202_move_00208be0(&rejected,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK&&
+                  !rejected.substate67_motion.active&&!memcmp(before,p,sizeof(before)));
+            actor->entry.resource=resource;
+            if(trial==1)actor->entry.request.appearance^=1;
+            if(trial==2){if(held)held->attach_stage=5;else actor->entry.request.dependency_flags=0;}
+        }
+        gh_enemy202_move entry={.stage=10,.pending_ai_pc=0x20fbb8};
+        for(unsigned repeat=0;repeat<2;++repeat){
+            gh_actor_motion_status status=gh_enemy202_move_00208be0(&entry,actor,target,elf,elf_size);
+            const gh_actor_motion_call *call=&entry.substate67_motion;
+            if(entry.frontier!=0x157c18)fprintf(stderr,"entry row%X pc%X stage%u phase%u\n",
+                row,entry.frontier,entry.substate67_stage,p[0x2f6]);
+            CHECK(status!=GH_ACTOR_MOTION_OK&&entry.frontier==0x157c18&&call->complete&&
+                  call->motion_offset==word(model_data+row)&&call->candidate_offset==word(model_data+row+4)&&
+                  !call->start_frame_bits&&!call->blend_frames&&call->release_previous&&
+                  word(p+0x5f0)==30&&p[0x2f6]==1&&p[0x2f7]==which&&word(p+0x548)==hp&&
+                  !memcmp(&random,&init->random,sizeof(random)));
+        }
+        actor->b.canonical_rate=rate;
+    }
+    puts("PASS registered EMS MD4 held362 44C/450 and MD0 appearance4 40C/410: entry, retry, six negatives and full MT");
+    {
+        gh_game_title_player *partner=NULL;
+        uint32_t handle=0;
+        gh_enemy_ems_live live;
+        CHECK(!gh_enemy_manager_get_00290868(init,26,&partner)&&partner&&
+              !gh_enemy_ems_handle_for_actor(owner,partner,&handle)&&
+              !gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+        gh_enemy_actor *actor=live.enemy202;
+        uint8_t *p=partner->view.bytes;
+        CHECK(word(p+0x564)==0x203&&!word(p+0x16c4));
+        const gh_game_mt random=init->random;
+        gh_actor_motion *motion=&actor->motion.motion;
+        const gh_actor_motion original=*motion;
+        uint8_t saved[GH_EM202_BYTES];memcpy(saved,p,sizeof(saved));
+        for(unsigned trial=0;trial<5;++trial){
+            memcpy(p+0x2f4,&(uint32_t){0x6500},4);
+            motion->b.sound=NULL;
+            if(trial==0)p[0x2f6]=1; /* never bound the response */
+            if(trial==1)p[0x2f7]=1;
+            if(trial==2)actor->entry.resource.file_extent_known=0;
+            if(trial==3)actor->entry.request.entry_number++;
+            gh_enemy202_move response={.stage=10,.pending_ai_pc=0x2311a8};
+            for(unsigned repeat=0;repeat<2;++repeat){
+                CHECK(gh_enemy202_move_00208be0(&response,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK);
+                const gh_actor_motion_call *call=&response.substate67_motion;
+                if(trial<4)CHECK(!call->active);
+                else CHECK(response.frontier==0x2cba48&&call->complete&&
+                    call->motion_offset==word(model_data+0x1c0)&&call->candidate_offset==word(model_data+0x1c4)&&
+                    call->blend_frames==10&&!call->start_frame_bits&&!p[0x2f6]&&word(p+0x54c)==word(saved+0x54c));
+                CHECK(!memcmp(&random,&init->random,sizeof(random)));
+            }
+            if(trial==2)actor->entry.resource.file_extent_known=1;
+            if(trial==3)actor->entry.request.entry_number--;
+        }
+        memcpy(p,saved,sizeof(saved));*motion=original;
+        puts("PASS EMS MD1 2311A8 original 1C0/1C4, four negatives, voice pause before 54C and phase, MT unchanged");
+    }
     gh_enemy_other_move move361={0},move362={0};
     CHECK(!gh_enemy_ems_live_at(owner,held361->weapon->handle,&live361)&&live361.weapon==held361);
     CHECK(!gh_enemy_ems_live_at(owner,held362->weapon->handle,&live362)&&live362.weapon==held362);

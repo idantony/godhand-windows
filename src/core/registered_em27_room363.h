@@ -17,10 +17,16 @@ static inline int gh_registered_equipment_owner(const gh_enemy_entry *entry,cons
     held->model.external_parent==model&&held->weapon->bindings.pools==entry->b.pools&&
     held->weapon->bindings.work==entry->b.work;
 }
+static inline int gh_registered_em02_attachment(const gh_enemy_entry *entry,
+ const gh_enemy_weapon_init *held,unsigned expected)
+{
+ return (expected==0x362||expected==0x363)&&gh_registered_equipment_owner(entry,held,expected)&&
+    entry->request.object_kind==0x202&&gh_pickup_word(entry->object.view.bytes+0x564)==0x202&&
+    entry->request.dependency_kind==0x202;
+}
 static inline int gh_registered_em02_held363(const gh_enemy_entry *entry,const gh_enemy_weapon_init *held)
 {
- return gh_registered_equipment_owner(entry,held,0x363)&&entry->request.object_kind==0x202&&
-    gh_pickup_word(entry->object.view.bytes+0x564)==0x202&&entry->request.dependency_kind==0x202;
+ return gh_registered_em02_attachment(entry,held,0x363);
 }
 /* 26B228 only ends the +6EC attachment. The same published EMS factory
  * still supplies the independent 1C9860 receiver after the drop. */

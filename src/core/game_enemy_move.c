@@ -6242,6 +6242,27 @@ static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uin
     return advance_state0_tail(s,p);
 }
 
+/* 433170[0] -> 20FC7C is overridden by the native +6EC owner at
+ * 21058C. 433170[4] -> 21025C uses the unarmed EM00 pair instead.
+ * A stale attachment or an unrelated room object cannot supply +6EC. */
+static int registered_default_entry_0020fbb8(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_motion *motion=s->runtime.motion;
+    if(half(p+0x2f4)!=0x100||p[0x2f6]>1||!registered_motion(&s->runtime)||
+       !gh_enemy_entry_model_is_default_counter(motion->b.model)||
+       !gh_enemy_entry_model_has_registered_resource(motion->b.model)||
+       motion->b.model->motion_owner!=motion||entry->object.view.bytes!=p||
+       entry->request.dependency_flags||motion->b.resource_bytes!=entry->resource.file_extent||
+       motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
+       motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||
+       s->enemy->timers.room_weapon_handle)return 0;
+    if(word(p+0x564)==0x202&&!p[0x1650]&&!p[0x2f7])
+        return gh_registered_em02_attachment(entry,gh_enemy_timers_held_weapon(&s->enemy->timers),0x362);
+    return word(p+0x564)==0x200&&p[0x1650]==4&&p[0x2f7]==1&&
+        !s->enemy->timers.held&&registered_unarmed_em00_choice_owner(s,p);
+}
+
 static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -6275,7 +6296,10 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const int r101_appearance4=work->room==0x101&&appearance==4&&
         ((stamp==5&&dependency==0x202)||((stamp==9||stamp==10||stamp==11)&&dependency==0x227)||
          (stamp==12&&dependency==0x200));
-    const int r105_entry=r105_exchange||appearance1_em03||r101_appearance4;
+    const int registered_entry=((dependency==0x202&&!appearance)||(dependency==0x200&&appearance==4))&&
+        registered_default_entry_0020fbb8(s,p);
+    const int appearance4_entry=r101_appearance4||(registered_entry&&appearance==4);
+    const int r105_entry=r105_exchange||appearance1_em03||appearance4_entry;
     const int r105_stamp8=work->room==0x105&&stamp==8&&dependency==0x202&&appearance==0;
     const int unarmed_em02=dependency==0x202&&appearance==0&&
         ((work->room==0x100&&(stamp==29||stamp==32))||
@@ -6292,7 +6316,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
             return stop(s,p[0x2f6]>1?0x210a58:0x210590,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!(((appearance==0||appearance==5)&&(dependency==0x200||dependency==0x203))||
             ((appearance==9&&dependency==0x202)||r102_armed_em00)||em0a_appearance5||em0f_appearance0||em27_appearance0||
-            common_appearance1||em0a_entry||r105_entry||r105_stamp8||unarmed_em02||r103_minion||r104_boss||r200))
+            common_appearance1||em0a_entry||registered_entry||r105_entry||r105_stamp8||unarmed_em02||r103_minion||r104_boss||r200))
             return stop(s,0x20fbb8,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         switch(p[0x2f6]){
@@ -6368,7 +6392,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                 /* Appearance 0:20FD18; appearance 1:2103BC. */
                 offset=appearance==0?0x828:0xbd8;
                 sequence=offset+4;
-            }else if(r101_appearance4){
+            }else if(appearance4_entry){
                 /* Original 20FBB8 appearance 4 entry rows. */
                 offset=0x40c;
                 sequence=0x410;
@@ -12726,11 +12750,18 @@ static gh_actor_motion_status advance_formation_partner_002311a8(gh_enemy202_mov
      * committed its next action, retries still belong to this Move. */
     const uint32_t dependency=word(p+0x564);
     const unsigned stage=s->substate67_stage?s->substate67_stage:(p[0x2f6]?STEP:BIND);
-    const int registered_partner=(dependency==0x200||dependency==0x203)?
+    const int md1=work&&work->room==0x100&&dependency==0x203&&registered_md1_unarmed_walk(s,p)&&
+        gh_enemy_entry_model_has_registered_resource(motion->b.model);
+    const int response=md1&&bound_recovery_row(s,0x1c0)&&!(motion->original_call.flags&~2u)&&
+        completed_registered_motion_call(s,0,10,motion->original_call.flags);
+    const int resumed=response&&s->substate67_stage>=ROTATE&&s->substate67_stage<=TRANSLATE;
+    const int registered_partner=work&&work->room==0x101&&(dependency==0x200||dependency==0x203)?
         (stage<BIND||stage>CHOOSE||word(p+0x2f4)==(stage<=VOICE?0x6500u:0x16500u))&&
         registered_r101_linked_partner(s,p,stage==BIND):
-        (dependency==0x214||dependency==0x215)&&registered_linked_motion_owner(s,p,0x1c8);
-    if((!registered_partner&&!r100_at2_formation(work,p)&&!opening_partner)||p[0x2f7])
+        (dependency==0x214||dependency==0x215||
+        (md1&&half(p+0x2f4)==0x6500&&(!p[0x2f6]||(p[0x2f6]==1&&response))))&&
+        registered_linked_motion_owner(s,p,0x1c8);
+    if(!resumed&&((!registered_partner&&!r100_at2_formation(work,p)&&!opening_partner)||p[0x2f7]))
         return stop(s,0x2311a8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage)
         s->substate67_stage=p[0x2f6]==0?BIND:p[0x2f6]==1?STEP:5;
