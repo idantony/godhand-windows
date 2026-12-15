@@ -971,8 +971,10 @@ int main(int argc,char **argv)
         CHECK(!registered_linked_voice(owner,init,disc,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!registered_boss_square_counter(owner,init,elf,elf_size,stamp));
+    for(unsigned stamp=4;stamp<=5;++stamp)for(size_t row=0x9b0;row<=0x9c0;row+=8)
+        CHECK(!check_arena_front_counter(owner,init,elf,elf_size,stamp,row));
     for(unsigned stamp=0;stamp<2;++stamp)for(size_t row=0x1238;row<=0x1240;row+=8)
-        CHECK(!check_boss_front_counter(owner,init,elf,elf_size,stamp,row));
+        CHECK(!check_arena_front_counter(owner,init,elf,elf_size,stamp,row));
     for(unsigned stamp=0;stamp<2;++stamp){
         CHECK(!registered_boss_bound_take(owner,init,stamp,0x1b80,0));
         CHECK(!registered_boss_bound_take(owner,init,stamp,0x1b38,0));
