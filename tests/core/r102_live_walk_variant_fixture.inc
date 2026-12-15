@@ -5,11 +5,11 @@ static gh_voice_status walk_choice(void *ctx,uint32_t *word,uint32_t *pc)
  ++random_calls;*word=*(const unsigned *)ctx;*pc=0;return GH_VOICE_OK;
 }
 
-static void check_r102_walk(gh_audio_registry *registry,gh_disc *disc,
- unsigned request,unsigned variant)
+static void check_live_walk(gh_audio_registry *registry,gh_disc *disc,
+ unsigned room,unsigned request,unsigned variant)
 {
  const int slope=request==0x52;
- const unsigned program=request+variant,slot=slope?57+variant:24;
+ const unsigned program=request+variant,slot=(slope?57:23)+variant;
  const unsigned authored=slope?50:25,faded=slope?45:22;
  gh_sound_span programs,sys,samples,afd;
  C(!gh_audio_bank_views(registry,0,&programs,&sys,&samples,&afd));
@@ -20,8 +20,8 @@ static void check_r102_walk(gh_audio_registry *registry,gh_disc *disc,
   if(trial==12&&!variant)continue;
   defaults();memcpy(row,saved_row,48);
   environment.game_flags_5d8=0xfed50000u; /* Actual jmp123 policy snapshot. */
-  gh_boot_work work={.room=0x102};uint8_t raw[OBS_ROOT_SIZE]={0};observed_actor(raw,sizeof(raw));
-  memcpy(raw+0x214,&(uint32_t){OBS_VTABLE},4);memcpy(raw+0x2f4,&(uint32_t){variant?0x02010000:0x00010000},4);
+  gh_boot_work work={.room=room};uint8_t raw[OBS_ROOT_SIZE]={0};observed_actor(raw,sizeof(raw));
+  memcpy(raw+0x214,&(uint32_t){OBS_VTABLE},4);memcpy(raw+0x2f4,&(uint32_t){room==0x102&&variant?0x02010000:0x00010000},4);
   gh_actor_model model={.bound=1,.parts_ready=1,.work=&work,.root={.bytes=raw,.size=sizeof(raw),
       .alias_f0=raw+OBS_ALIAS_OFFSET,.original_vtable214=OBS_VTABLE}};
   model.native_identity=&model;
@@ -49,7 +49,7 @@ static void check_r102_walk(gh_audio_registry *registry,gh_disc *disc,
   if(trial==5)memcpy(raw+0x214,&(uint32_t){0x4479c8},4);
   if(trial==6)model.root.original_vtable214=0x4479c8;
   if(trial==7)memcpy(raw+0x2fe,&(uint16_t){0x202},2);
-  if(trial==8)work.room=0x100;
+  if(trial==8)work.room=slope?0x100:0x103;
   if(trial==9)memcpy(raw+0x5a8,&(float){.75f},4);
   if(trial==10)environment.output_mode=2;
   if(trial==13)environment.game_flags_5d8|=0x40;
@@ -83,13 +83,17 @@ static void check_r102_walk(gh_audio_registry *registry,gh_disc *disc,
   C(!gh_se_voice_abort_attached_owner(engine,&owner)&&!model.sound_borrowers&&rec.stops==1);
   gh_se_voice_destroy(engine);memcpy(row,saved_row,48);
  }
- printf("PASS R102 started CORE%X->%X real sample%u PCM: %u full fade/retry/detach lifetimes, %u pending/identity/descriptor/origin guards; exact6-step gain, no replay/pitch/extra MT\n",request,program,slot,accepted,rejected);
+ printf("PASS R%X started CORE%X->%X real sample%u PCM: %u full fade/retry/detach lifetimes, %u pending/identity/descriptor/origin guards; exact6-step gain, no replay/pitch/extra MT\n",room,request,program,slot,accepted,rejected);
 }
 
 static void check_r102_live_walk_variant(gh_audio_registry *registry,gh_disc *disc)
 {
- check_r102_walk(registry,disc,0x1e,1);
+ /* R100 west exit at 21510 retained the same CORE1E -> 1F as jmp123. */
+ for(unsigned variation=0;variation<2;variation++){
+  check_live_walk(registry,disc,0x100,0x1e,variation);
+  check_live_walk(registry,disc,0x102,0x1e,variation);
+ }
  /* R102 JMP1 at 9041 and 9043 retains both floor-four variants. */
- check_r102_walk(registry,disc,0x52,0);
- check_r102_walk(registry,disc,0x52,1);
+ check_live_walk(registry,disc,0x102,0x52,0);
+ check_live_walk(registry,disc,0x102,0x52,1);
 }

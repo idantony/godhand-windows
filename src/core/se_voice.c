@@ -6869,17 +6869,24 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
          v->flags18==5&&v->flags1c==5&&w(actor+0x5a8)==0x3f800000u&&
          w(v->descriptor+0x10)==0x00280028u;
  }
- if(room!=0x102)return 0;
+ if(room!=0x102&&room!=0x100)return 0;
  if(kind==0x100){
-  const int original_walk=v->info.program==0x1e&&v->flags18==5&&v->flags1c==3;
-  /* Actual jmp123 retained the other original CORE1E variation, CORE1F,
-   * when the map fade started. Both use 2CEA00's same +64 gain commands;
-   * this admission is only for an already submitted canonical PL00 voice. */
+  /* The R100 exit and R102 map fade both enter 2CEA00 with an
+   * already submitted finite walk. Validate the actual selected row,
+   * without drawing another variation or starting a new voice. */
   const uint8_t *p=v->descriptor;
   const int live_player=!v->requested_bank&&!v->external_channels&&!v->info.position_mode&&
       v->flags18==5&&v->model->native_identity==v->model&&v->model->bound&&
       v->model->parts_ready&&v->model->root.original_vtable214==0x41d220&&
       w(actor+0x214)==0x41d220&&w(actor+0x5a8)==0x3f800000;
+  if(live_player&&v->requested_program==0x1e&&(v->info.program==0x1e||v->info.program==0x1f)){
+   const unsigned variant=v->info.program-0x1e;
+   return v->info.sample_slot==23u+variant&&v->flags1c==3&&w(p)==(0x1eu+variant)<<16&&
+      w(p+4)==0x021e0017u+variant&&w(p+8)==0x41&&w(p+12)==0x00100000&&
+      w(p+16)==0x00190019&&w(p+20)==0x005a0040&&w(p+24)==0x0080ff80&&
+      !w(p+28)&&w(p+32)==(variant?5u:0x105u)&&w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44);
+  }
+  if(room!=0x102)return 0;
   /* The R102 return ramp selects CORE52 or its 53 variant. The active
    * voice already owns the selected PCM and pitch when JMP1 fades. */
   if(live_player&&v->requested_program==0x52&&(v->info.program==0x52||v->info.program==0x53)){
@@ -6889,11 +6896,6 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
       w(p+16)==0x00320032&&w(p+20)==0x005a0040&&w(p+24)==0x0100ff00&&!w(p+28)&&
       w(p+32)==(variant?5u:0x105u)&&w(p+36)==0x400&&w(p+40)==0xffff&&!w(p+44);
   }
-  const int walk_variant=live_player&&v->requested_program==0x1e&&v->info.program==0x1f&&
-      v->info.sample_slot==24&&v->flags1c==3&&
-      w(p)==0x001f0000&&w(p+4)==0x021e0018&&w(p+8)==0x41&&w(p+12)==0x00100000&&
-      w(p+20)==0x005a0040&&w(p+24)==0x0080ff80&&!w(p+28)&&w(p+32)==5&&
-      w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44);
   /* The actual finite CORE46 player step survives the R102 map fade.
    * Keep its native instance/pitch and use the existing original +64 gain. */
   const int retained_walk=!v->requested_bank&&v->requested_program==0x46&&
@@ -6901,9 +6903,10 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
       v->flags18==5&&v->flags1c==5&&w(actor+0x5a8)==0x3f800000u&&
       w(v->descriptor)==0x00460000u&&w(v->descriptor+4)==0x021c002fu&&
       w(v->descriptor+8)==0x41u&&w(v->descriptor+12)==0x00200000u;
-  return (original_walk||walk_variant||retained_walk)&&w(v->descriptor+0x10)==0x00190019u;
+  return retained_walk&&w(v->descriptor+0x10)==0x00190019u;
  }
 
+ if(room!=0x102)return 0;
  const int program=v->info.program;
  if(kind!=0x202||v->model->root.size<=0x1650||w(actor+0x564)!=0x200||
     h(actor+0x640)!=11||actor[0x1650]!=5||v->requested_bank||
