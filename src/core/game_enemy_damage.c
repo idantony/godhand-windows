@@ -1048,6 +1048,13 @@ int gh_enemy_em27_airborne_turn_post(const gh_enemy_actor *enemy,const gh_title_
     word(p+0x17ac)==half(p+0x54a)+power&&word(p+0x17ac)<=half(p+0x548);
 }
 
+/* 23C308 and 23D0F4 replace the selected row with 3E4/3E8 for
+ * the held OM361. Both issue 2A8578 with start 0, blend 10 and t1=0. */
+static int attached_recovery_action(uint32_t action)
+{
+ return action==0x00016b00u||action==0x00016c00u;
+}
+
 /* The OM361 overrides at 213398, 213A58, 214110 and 214BA0
  * all select empty flag tracks. A sidestep with variant 2 draws its
  * side once at entry. Preserve the selected pair after Take commits. */
@@ -1062,6 +1069,8 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
  const unsigned state=word(p+0x2f4);
  const int post=state==0x0101u||(state==0x7000u&&effect==0x12);
  if(word(p+0x16d0)==0x04200402u){
+    if(effect==0x12&&(post||attached_recovery_action(state))&&
+       arena_motion_sample(m,p,0x3e4,10,0,0)&&owned_reaction_invocation_flags(enemy,0))return 1;
     static const struct {unsigned action,row;} moves[]={
         {0x00010500,0x454},{0x00010600,0x4b8},{0x00010700,0x45c},{0x01010700,0x45c},
         {0x00010900,0x464},{0x01010900,0x46c}
@@ -4298,8 +4307,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int attached=canonical_triangle&&dependency==0x203&&enemy->timers.held;
     const int attached_retake=attached&&word(p+0x16d0)==0x04200002u;
     const unsigned retake_damage=heat_retake?24u:12u;
+    /* At rank one these OM361 recoveries enter the ordinary D140
+     * threshold after CAC8. D398 has no rank-one draw. */
+    const int attached_recovery=attached&&attached_recovery_action(word(p+0x2f4));
     if((heat_retake||attached)&&call->phase<5&&
-       (rank!=2||p[0x2f6]!=1||
+       ((rank!=2&&!(rank==1&&attached_recovery))||p[0x2f6]!=1||
         (attached_retake&&call->phase<2&&word(p+0x17ac)!=half(p+0x54a)+12u)||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
         (call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||

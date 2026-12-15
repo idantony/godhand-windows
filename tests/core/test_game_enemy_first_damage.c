@@ -6211,6 +6211,8 @@ static int check_r101_registered_take(gh_enemy_actor *enemy,gh_game_title_player
  return 0;
 }
 
+#include "r101_attached_recovery_take_fixture.inc"
+
 static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_player *player,
  const gh_hitarea_object give[5],gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,
  const uint8_t *elf,size_t elf_size,const gh_object_opacity_environment *opacity,
@@ -6266,6 +6268,7 @@ static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_pla
     memcpy(e,saved,enemy->entry.object.view.size);
     memcpy(body->bytes,published,sizeof(published));memcpy(init->heat,saved_heat,sizeof(saved_heat));
    }
+   if(dependency==0x203)CHECK(!check_r101_attached_recovery_take(enemy,player));
    memcpy(p,saved_player,player->view.size);
    /* Actual17221 parameters go through the existing ELF-backed2DA038,
     * never substitute stored760 for the source-present dynamic angle. */

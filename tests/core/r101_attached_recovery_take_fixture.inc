@@ -1,0 +1,102 @@
+/* The caller has already published the player's skill29 Give12 through
+ * the collision ledger. 23C308 and 23D0F4 both override the draw for OM361. */
+static int check_r101_attached_recovery_take(gh_enemy_actor *enemy,gh_game_title_player *player)
+{
+ gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
+ gh_actor_model *model=&entry->initialize.model.model;gh_actor_motion *m=&enemy->motion.motion;
+ uint8_t *e=entry->object.view.bytes,*p=player->view.bytes,*hit=enemy->hitareas.units[0].bytes;
+ const gh_actor_motion motion=*m;const gh_enemy_request request=entry->request;
+ const gh_enemy_timers timers=enemy->timers;const int16_t room=entry->b.work->room;
+ const uint32_t manager=word(init->enemies+0x514);const gh_game_mt random=init->random;
+ const uint8_t *r=entry->resource.bytes;
+ CHECK(entry->request.dependency_kind==0x203&&entry->initialize.model.occurrence==1&&
+    word(r+0x3e4)==0x206840&&word(r+0x3e8)==0x2092c0&&word(hit+0x44)==0x12000a&&
+    word(hit+0x4c)==12&&word(hit+0x60)==3&&word(p+0x5e8)==29);
+ uint8_t *parts=malloc(model->part_count*0x220);CHECK(parts);
+ for(unsigned j=0;j<model->part_count;j++)memcpy(parts+j*0x220,model->parts[j].bytes,0x220);
+ entry->b.work->room=0x101;entry->request.entry_number=13;entry->request.appearance=e[0x1650]=0;
+ entry->request.flags=1;memcpy(e+0x640,&(uint16_t){13},2);memcpy(e+0x1644,&entry->request.flags,4);
+ enemy->timers=(gh_enemy_timers){0};
+ CHECK(gh_enemy_timers_with_weapon_00205ae4(&enemy->timers,&enemy->nodes,enemy->b.numeric_policy,
+    enemy->b.actors,enemy->b.weapon_scroll,&enemy->b.shapes)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    enemy->timers.frontier==0x2064fc);
+ gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&enemy->timers);
+ CHECK(held&&held->weapon->kind==0x361&&held->attach_stage==5&&held->parent_model==model);
+ memcpy(p+0x2f4,&(uint32_t){0x10b00},4);memcpy(p+0x15f4,&(uint32_t){0x520},4);
+ memset(p+0x5fc,0,4);init->heat[0x10]=0;memset(init->enemies+0x514,0,4);
+ memcpy(e+0x548,&(uint32_t){0x004a004a},4);memset(e+0x54c,0,4);memset(e+0x770,0,4);
+ memcpy(e+0x16d0,&(uint32_t){0x04200402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+ memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);memset(e+0x17ca,0,2);
+ memset(e+0x16e8,0,8);memset(e+0x5b4,0,8);memset(e+0x17ac,0,12);
+ e[0x17b9]=0;memset(e+0x17ba,1,4);e[0x17bf]=e[0x17c1]=e[0x17c3]=0;
+ memcpy(e+0x760,&(uint32_t){1022280832},4);memcpy(e+0x5a8,&(float){1},4);
+ gh_actor_motion_call bind={0};uint32_t pc=0,draw=0;
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+0x3e4),word(r+0x3e8),0,10,0,1)&&
+       !gh_actor_motion_call_step_002a8578(&bind)&&m->motion.frames==91);
+ gh_game_mt observed;gh_game_mt_seed_0030f2b0(&observed,0xd8a9523du);
+ for(unsigned i=0;i<8*624+247;i++)CHECK(!gh_game_mt_next_0030f348(&observed,&draw));
+ CHECK(observed.index==247&&observed.words[0]==688584119);
+ const gh_actor_motion bound=*m;uint8_t saved[0x1944];memcpy(saved,e,sizeof(saved));
+ /* The observed block supplies both outcomes of rank two's D398 probe.
+  * At index 247 its second draw ends in 2, at index 253 it ends in 0. */
+ for(unsigned i=0;i<8;i++){
+  const unsigned rank=i<4?1:2,state=(i&1)?0x16b00:0x16c00;
+  float sample=(float[]){89,0,45,90,0,89,90,45}[i];
+  const int counter=i>=6;
+  gh_game_mt input=observed;
+  if(counter)for(unsigned j=0;j<6;j++)CHECK(!gh_game_mt_next_0030f348(&input,&draw));
+  *m=bound;memcpy(e,saved,sizeof(saved));memcpy(e+0x2f4,&state,4);
+  memcpy(e+0x430,&sample,4);
+  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    !death_half(e+0x3ac)&&m->sequence_time==sample);
+  if(sample<90)sample++;
+  memcpy(e+0x430,&sample,4);
+  const gh_actor_motion sampled=*m;uint8_t current[0x1944];memcpy(current,e,sizeof(current));
+  for(unsigned bad=12;;bad--){
+   *m=sampled;memcpy(e,current,sizeof(current));held->attach_stage=5;
+   switch(bad){
+    case 1:held->attach_stage=4;break;
+    case 2:m->original_call.release_previous=0;break;
+    case 3:m->original_call.blend_frames=m->blend_frames=2;break;
+    case 4:m->sequence_time++;break;
+    case 5:m->original_call.candidate_offset=m->sequence_offset=word(r+0x3e0);break;
+    case 6:m->original_call.motion_offset=m->motion.offset=word(r+0x3dc);
+           m->original_call.candidate_offset=m->sequence_offset=word(r+0x3e0);break;
+    case 7:e[0x2f7]=1;break;
+    case 8:e[0x3ac]=1;break;
+    case 9:m->b.borrowed_resource_handle=1;break;
+    case 10:m->sequence_time=91;memcpy(e+0x41c,&m->sequence_time,4);break;
+    case 11:e[0x17c3]=1;break;
+   }
+   init->random=input;gh_game_mt expected=input;
+   gh_enemy202_hit_call call={0};
+   const int status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,bad==12?3:rank,&pc);
+   if(bad){
+    CHECK(status&&pc==0x20a178&&!call.phase&&!call.reacted&&death_half(e+0x54a)==74&&
+          !memcmp(&input,&init->random,sizeof(input)));
+    continue;
+   }
+   if(status)fprintf(stderr,"3E4 state%X rank%u sample%.0f pc%X phase%u\n",state,rank,m->sequence_time,pc,call.phase);
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==(counter?1479363409u:3929222021u));
+   if(rank==2)CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==(counter?1950445148u:3402310450u));
+   if(!counter)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   CHECK(!status&&!pc&&call.phase==5&&call.reacted==!counter&&word(e+0x2f4)==(counter?0x7000u:0x101u)&&
+     death_half(e+0x54a)==(counter?74:62)&&word(e+0x17ac)==74&&word(e+0x17b4)==12&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   if(!counter){
+    CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
+      word(e+0x5b4)==(15u<<(draw&1u)));
+    call.phase=9;for(unsigned j=0;j<3;j++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&
+      call.impact.bank==0x58&&call.impact.index==0x10&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   break;
+  }
+ }
+ CHECK(!gh_enemy_timers_release_native(&enemy->timers));enemy->timers=timers;
+ memcpy(init->enemies+0x514,&manager,4);init->random=random;*m=motion;entry->request=request;entry->b.work->room=room;
+ for(unsigned j=0;j<model->part_count;j++)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
+ free(parts);puts("PASS R101 OM361 6B/C 3E4: rank1/2 Triangle, 0101/7000, MT, stun, impact and rejects");return 0;
+}
