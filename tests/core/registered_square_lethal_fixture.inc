@@ -46,7 +46,7 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
  uint8_t take[0x64];memcpy(take,body->bytes,sizeof(take));
  const int md4=enemy->entry.request.dependency_kind==0x202;
  CHECK(!md4||enemy->entry.initialize.model.occurrence==4);
- for(unsigned pose=0;pose<2;pose++)for(unsigned test=0;test<(md4?15u:13u);test++){
+ for(unsigned pose=0;pose<2;pose++)for(unsigned test=0;test<(md4?17u:13u);test++){
   const int live=md4&&(test==11||test==12);
   const int orthogonal=md4?test>=13:test>=11;
   memcpy(p,saved,sizeof(saved));memcpy(body->bytes,take,sizeof(take));enemy->motion.motion=motion;
@@ -70,6 +70,33 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
   if(test==7)memcpy(p+0x3ac,&(uint16_t){8},2);
   if(test==8)memcpy(p+0x16d0,&(uint32_t){word(p+0x16d0)|0x20u},4);
   if(test==9)memcpy(p+0x16d4,&(uint32_t){word(p+0x16d4)|0x40u},4);
+  if(md4&&test>=15){
+   /* Published Give07 in 6900. CAC8's check precedes kind 1 and the
+    * separate B1C0 reset. The expired arm does neither. */
+   const float timer=test==15?15.0f:0.0f;
+   const uint8_t *boot=enemy->entry.b.boot_elf;const size_t boot_size=enemy->entry.b.boot_elf_bytes;
+   enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
+   memcpy(p+0x54a,&(uint16_t){47},2);memset(p+0x3ac,0,2);memset(p+0x760,0,4);
+   memcpy(p+0x2f4,&(uint32_t){0x01016900},4);memcpy(p+0x173c,&timer,4);
+   memcpy(p+0x16d0,&(uint32_t){0x04202402},4);memset(p+0x104,0,4);
+   memcpy(enemy->entry.object.view.alias_f0,(float[3]){0},12);
+   memcpy(player->view.alias_f0,(float[3]){0,0,pose?-1:1},12);
+   opening_counter_sound cue={.model=model,.actor=&enemy->entry.object.view};
+   enemy->motion.motion.b.sound=opening_counter_cue;enemy->motion.motion.b.sound_context=&cue;
+   gh_enemy202_hit_call retry={0};gh_game_mt expected=random;uint32_t draw;
+   const gh_actor_motion_status rc=gh_enemy202_hit_0020a178(&retry,enemy,&player->view,2,&pc);
+   if(pose){
+    CHECK(rc&&pc==0x20b05c&&!cue.attempts&&death_half(p+0x54a)==41);
+   }else if(timer>0){
+    CHECK(rc&&pc==0x2cba48&&cue.attempts==1&&death_half(p+0x54a)==47&&word(p+0x2f4)==0x01006900&&
+     !gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
+    CHECK(!gh_enemy202_hit_0020a178(&retry,enemy,&player->view,2,&pc)&&!pc&&retry.phase==5&&cue.attempts==2&&
+     !gh_game_mt_next_0030f348(&expected,&draw)&&p[0x17bf]==draw%3&&word(p+0x17c4)==UINT32_MAX&&!death_half(p+0x17c8));
+   }else CHECK(!rc&&!pc&&retry.phase==5&&retry.reacted&&!cue.attempts&&word(p+0x2f4)==0x6f00&&death_half(p+0x54a)==47);
+   CHECK(!memcmp(&expected,&init->random,sizeof(expected))&&!memcmp(p+0x173c,&timer,4)&&word(room->active+0x1610)==defeats);
+   enemy->entry.b.boot_elf=boot;enemy->entry.b.boot_elf_bytes=boot_size;
+   memcpy(player->view.alias_f0,xyz,12);continue;
+  }
   gh_title_player_view copied=player->view;const gh_title_player_view *consumer=test==10?&copied:&player->view;
   gh_enemy202_hit_call call={0};const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,consumer,1,&pc);
   if(test>=2&&test<=10){CHECK(status&&word(p+0x2f4)!=(uint32_t)2&&!memcmp(&random,&init->random,sizeof(random)));continue;}

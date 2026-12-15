@@ -4173,7 +4173,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * counter is active. Its current skill may already name the next punch. */
     /* 20AF18/B02C/B05C do not read packed state or authored flag20000000.
      * The registered owner and retained Take select the same counter window. */
-    const int ordinary_counter_retake=((opening_square_contact&&opening_move==0x01016900u)||
+    const int rank2_counter_retake=rank==2&&dependency==0x202&&enemy->entry.initialize.model.occurrence==4&&
+        opening_move==0x01016900u&&effect==7&&
+        registered_default_contact_owner(enemy,p,effect)&&registered_default_counter_owner(enemy,body,player);
+    const int ordinary_counter_retake=(rank2_counter_retake||(opening_square_contact&&opening_move==0x01016900u)||
         (rank==1&&(r103_md1_counter_retake(enemy,body,player)||registered_default_counter_owner(enemy,body,player)||
             (canonical_triangle&&isfinite(number(p+0x173c))&&number(p+0x173c)<=0))))&&
         /* 20AF18 reads2000; auxiliary pose bits such as0200 do not select
@@ -4749,7 +4752,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 if(md0_guard&&(call->counter.phase||call->counter.owner||call->counter.sound.model||
                    call->effect!=0x12||call->reacted))return stop(frontier,0x20b1b0);
                 /* CAC8 selector1 draws once, then Give07/12 necessarily fail.
-                 * Rank1 skips B168's frand. 274238 sees existing2000 and
+                 * 20B15C skips B168's frand at levels 1 and 2. 274238 sees existing2000 and
                  * preserves173C; its kind1 cue precedes the reset draw. */
                 uint32_t draw;
                 if(gh_game_mt_next_0030f348(&body->state->random,&draw))
@@ -4758,6 +4761,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 if(md0_guard){
                     call->phase=MD0_GUARD_CUE;
                     return finish_kind_one_counter(call,&enemy->entry,rank,COUNTER_ORDINARY,frontier);
+                }
+                if(rank2_counter_retake){
+                    call->phase=DEFAULT_COUNTER_CALLEE;
+                    return finish_default_d140_counter(call,enemy,rank,frontier);
                 }
                 p[0x2f4]=p[0x2f6]=0;p[0x2f5]=0x69;p[0x2f7]=1;
                 call->phase=WEST_COUNTER_SOUND;
