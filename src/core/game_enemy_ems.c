@@ -555,6 +555,22 @@ gh_scene_placement_status gh_enemy_ems_spawn_00294ca0(gh_enemy_ems **slot,
     owner->running=0;
     if(status){
         if(!*frontier)*frontier=0x2905d0;
+#ifdef GH_NATIVE_STARTUP_QA
+        /* A saved room can differ from the authored EMS table. The detail
+         * field may now hold a callee status instead of the page cursor. */
+        const unsigned i=prefix->spawn_cursor;
+        if(valid_page(room)&&i<room->active[8]){
+            const uint8_t *row=room->active+EMS_ROWS_OFFSET+i*EMS_ROW_BYTES;
+            uint32_t flags,dependencies;
+            memcpy(&flags,row+8,4);memcpy(&dependencies,row+12,4);
+            fprintf(stderr,"QA_EMS_SPAWN_STOP {\"pc\":\"%08X\",\"room\":%u,\"index\":%u,"
+                "\"stamp\":%u,\"kind\":%u,\"dependency\":%u,\"appearance\":%u,\"flags\":%u,"
+                "\"dependency_flags\":%u,\"retired\":%u,\"saved_hp_bits\":%u,\"status\":%u,\"detail\":%d}\n",
+                *frontier,(unsigned)bindings->actor.entry.work->room,i,(unsigned)row[19],0x200u+row[18],
+                0x200u+row[17],(unsigned)row[16],flags,dependencies,(unsigned)row[20],
+                row[22]+256u*row[23],(unsigned)status,*detail);
+        }
+#endif
         prefix->frontier=*frontier;
         prefix->detail=*detail;
     }else{
