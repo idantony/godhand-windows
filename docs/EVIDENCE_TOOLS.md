@@ -10,6 +10,17 @@ aliases are read only when their complete vector lies within the declared view.
 These project tools support readable source recovery. They do not generate a
 finished port or execute guest instructions in the production runtime.
 
+## Standalone Windows check / 独立 Windows 版检查
+
+[Run and verify the hidden R103 keyboard route](../tools/hidden-r103.md)
+with a native receipt, a source snapshot and a private copy of the card.
+The offline check binds received input, enemy rosters, scene presents and
+the captured backbuffer to the same run. Check the HP evidence separately.
+
+用[隐藏窗口路线](../tools/hidden-r103.md)验证普通版读档、前进、攻击和画面呈现。
+离线复核只读取已有记录。通过存档副本、输入、敌人名册和截帧核对同一次运行。
+出拳是否命中要另外核对目标血量。
+
 ## Offline checks / 离线检查
 
 Run these commands from the source tree. Supply a pinned upstream checkout,

@@ -7,6 +7,27 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## Standalone keyboard and R100 tenth room credit
+
+- D/main48/native and D/source48 identify ec5f5969. From a copy of
+  D/retry43/profile, D/ordinary48-lab/case02/checked.json verifies 1,537
+  ticks and 27 received key pairs, movement 5.63059 over 45 inputs, attack
+  entry at 1512, captured present serial 1494 and exit code zero. Enemy HP
+  was constant. Keep the original evidence private. See tools/hidden-r103.md.
+- D/ids50all.json binds bb41ed94 to D/main50, D/cpu50, six CPU launches
+  and D/native50priv.json (445 passed, 20 unselected, 135 private runs).
+  The R100 evidence folder has arenaSpecial50b-tenth-proof.json and
+  arenaSpecial50b-18500.json. Compared to special39, the last PAD sample
+  was tick 18458, all 16314 polls match and 18500 states match. The earlier
+  arenaSpecial50 request failed before launch when it selected a non-poll.
+  Credit 10 at 17973 follows zero HP at 17897, with stamps 11 and 18 still
+  alive. Gene dies, the gates stay closed. Continue with the R100 thread.
+- D/batch/run50/back passes the direct program 5 cue at 5824 and
+  D/batch/run50/mirror passes the amplified mirrored fall at 6158.
+  D/batch/slip50/right holds 1 HP at 6931 against 160 and 357, then dies
+  at 6976. D/batch/slip50/back stops on a different stun setup after row
+  358 at 6303. Check the true get-up caller before adding it to phase zero.
+
 ## R103 arena retry and R100 New Game integration
 
 - D/ids43device.json ties CPU and Direct3D to the same D/source43 freeze

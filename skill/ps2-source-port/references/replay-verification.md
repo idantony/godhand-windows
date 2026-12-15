@@ -1,5 +1,21 @@
 # Replay verification
 
+## Schedule verification from one frozen revision
+
+With separate native-test and Windows build locks, overlap the CPU
+build and replay with focused tests of the same immutable source. Wait
+for both, check the launch and build hashes, and record queue time
+separately from runtime. For a long suite, use private copies only for
+tests already reviewed as independent. Preserve the writer lock for
+everything that still uses shared build files.
+
+A simulation tick may have no input poll during a cutscene or death.
+Select the last real controller sample for input comparison and compare
+all state records through the requested end separately. In an ordinary
+window, tie each key to actual down and up edges in the target process.
+Verify a present around the captured frame. Record whether the same
+enemy actually lost HP. Keep process output muted for automation.
+
 ## Shorten the loop after a recorded failure
 
 Group failures by caller, actor, last completed sample, pending request and
