@@ -74,4 +74,18 @@ static inline unsigned gh_enemy_sidestep_row(uint32_t dependency,int alternate,i
     }
     return row+(alternate?8:0);
 }
+
+/* 2311EC: the unsigned range is 20A..279. In particular, dependencies
+ * below 20A fall through to 1C0 even when they share a model archive. */
+static inline unsigned gh_enemy_partner_row(uint32_t dependency)
+{
+    switch(dependency){
+    case 0x20a:case 0x20b:case 0x20c:case 0x20d:case 0x20e:case 0x218:
+    case 0x245:case 0x246:case 0x247:case 0x24f:case 0x278:case 0x279:return 0x948;
+    case 0x21a:case 0x21b:case 0x21c:case 0x21d:case 0x21e:case 0x225:
+    case 0x22c:case 0x22d:case 0x22e:case 0x22f:case 0x248:case 0x249:
+    case 0x24c:case 0x24d:case 0x24e:case 0x252:case 0x25a:return 0x11a0;
+    default:return 0x1c0;
+    }
+}
 #endif

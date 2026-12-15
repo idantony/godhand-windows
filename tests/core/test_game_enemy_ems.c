@@ -134,6 +134,16 @@ static gh_r100_script_status successor_sound(void *context,int16_t program,uint3
     return GH_R100_SCRIPT_OK;
 }
 
+typedef struct {unsigned calls;gh_motion_sound_request cue;} partner_voice_probe;
+static gh_actor_motion_status inspect_partner_cue(void *context,const gh_motion_sound_request *cue,
+    uint32_t *handle,uint32_t *pc)
+{
+    partner_voice_probe *probe=context;
+    ++probe->calls;probe->cue=*cue;
+    *handle=0;*pc=0x2cba48;
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+}
+
 static gh_r100_script_status successor_wait(void *context,int *ended,uint32_t *pc)
 {
     successor_probe *probe=context;
@@ -257,6 +267,18 @@ int main(int argc,char **argv)
     }
     CHECK(gh_enemy_sidestep_row(0x201,0,0)==0xcc&&gh_enemy_sidestep_row(0x27f,1,0)==0xd4);
     puts("PASS original 2147D0: both columns at 125 ELF targets, attachment precedence and bounds");
+    const uint8_t *partners=gh_elf_file_span(elf,elf_size,0x439090,112*4);
+    CHECK(partners);
+    for(unsigned i=0;i<112;i++){
+        const unsigned pc=word(partners+i*4);
+        CHECK(pc==0x231214||pc==0x231224||pc==0x231234);
+        const uint8_t *code=gh_elf_file_span(elf,elf_size,pc,16);
+        const unsigned row=gh_enemy_partner_row(0x20a+i);
+        CHECK(code&&word(code)==0x8e220304&&word(code+4)==0x8c430000u+row&&
+            word(code+(pc==0x231234?8:12))==0x8c440004u+row);
+    }
+    CHECK(gh_enemy_partner_row(0x209)==0x1c0&&gh_enemy_partner_row(0x27a)==0x1c0);
+    puts("PASS original 2311A8: all 112 ELF targets and lower and upper defaults");
 
     gh_heap *heap;
     gh_room_pools pools={0};
@@ -1327,6 +1349,53 @@ int main(int argc,char **argv)
         }
         memcpy(p,saved,sizeof(saved));*motion=original;
         puts("PASS EMS MD1 2311A8 original 1C0/1C4, four negatives, voice pause before 54C and phase, MT unchanged");
+        gh_enemy_actor *partners_live[]={live17.enemy202,actor,live13.enemy202,live24.enemy202};
+        for(unsigned i=0;i<4;i++){
+            gh_enemy_actor *peer=partners_live[i];
+            gh_actor_motion *clip=&peer->motion.motion;
+            const gh_actor_motion original_clip=*clip;
+            const unsigned row=i==2?0x948:0x1c0;
+            uint8_t *q=peer->entry.object.view.bytes,backup[GH_EM202_BYTES],paused[GH_EM202_BYTES];
+            memcpy(backup,q,sizeof(backup));
+            memcpy(q+0x2f4,&(uint32_t){0x6500},4);
+            q[0x17c3]=(uint8_t)(i&1);
+            if(i&1){
+                const unsigned a=word(model_data+row),b=word(model_data+row+4);
+                CHECK(gh_actor_motion_parameters_supported(&clip->b,a,b,0,10,2));
+                CHECK(!gh_actor_motion_parameters_supported(&clip->b,a,b,0,9,2));
+                CHECK(!gh_actor_motion_parameters_supported(&clip->b,a,b+4,0,10,2));
+            }
+            partner_voice_probe probe={0};
+            clip->b.sound=inspect_partner_cue;clip->b.sound_context=&probe;
+            gh_enemy202_move response={.stage=10,.pending_ai_pc=0x2311a8};
+            memcpy(paused,q,sizeof(paused));
+            for(unsigned bad=0;bad<3;bad++){
+                if(!bad)peer->entry.request.entry_number++;
+                if(bad==1)clip->b.borrowed_resource_handle=1;
+                if(bad==2)peer->entry.resource.file_extent_known=0;
+                CHECK(gh_enemy202_move_00208be0(&response,peer,target,elf,elf_size)!=GH_ACTOR_MOTION_OK&&
+                    response.frontier==0x2311a8&&!response.substate67_motion.active&&!probe.calls&&
+                    !memcmp(q,paused,sizeof(paused))&&!memcmp(&random,&init->random,sizeof(random)));
+                if(!bad)peer->entry.request.entry_number--;
+                clip->b.borrowed_resource_handle=0;peer->entry.resource.file_extent_known=1;
+            }
+            for(unsigned retry=0;retry<2;retry++){
+                CHECK(gh_enemy202_move_00208be0(&response,peer,target,elf,elf_size)!=GH_ACTOR_MOTION_OK);
+                const gh_actor_motion_call *call=&response.substate67_motion;
+                if(response.frontier!=0x2cba48)fprintf(stderr,"partner MD%u retry%u pc%X\n",i,retry,response.frontier);
+                CHECK(response.frontier==0x2cba48&&probe.calls==retry+1&&call->complete&&call->release_previous&&
+                    call->motion_offset==word(model_data+row)&&call->candidate_offset==word(model_data+row+4)&&
+                    call->flags==(i&1)*2&&!call->start_frame_bits&&call->blend_frames==10&&
+                    probe.cue.actor==&peer->entry.object.view&&probe.cue.model==clip->b.model&&
+                    probe.cue.bank==1&&probe.cue.program==(int16_t)word(q+0x424)&&!probe.cue.other_actor&&
+                    !probe.cue.part&&!probe.cue.argument7&&!probe.cue.argument8&&
+                    !q[0x2f6]&&word(q+0x54c)==word(backup+0x54c)&&!memcmp(&random,&init->random,sizeof(random)));
+                if(retry)CHECK(!memcmp(paused,q,sizeof(paused)));
+                memcpy(paused,q,sizeof(paused));
+            }
+            memcpy(q,backup,sizeof(backup));*clip=original_clip;
+        }
+        puts("PASS 2311A8 recipients MD0/1/2/4, exact binding and voice ABI, stale owners and retry before 54C");
     }
     gh_enemy_other_move move361={0},move362={0};
     CHECK(!gh_enemy_ems_live_at(owner,held361->weapon->handle,&live361)&&live361.weapon==held361);

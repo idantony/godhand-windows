@@ -13002,6 +13002,24 @@ static int registered_r101_linked_partner(const gh_enemy202_move *s,const uint8_
 }
 
 /* 26EC60's selected cEm00 partner uses the original 1C0/1C4 response. */
+/* The partner executes from its own 6500 state. 230F20 can already have
+ * released the link. Check the recipient's model and C1, not the sender's. */
+static int registered_formation_recipient(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_actor_motion_bindings *b=&s->runtime.motion->b;
+    if(!gh_enemy_entry_model_has_registered_resource(b->model)||b->model->motion_owner!=s->runtime.motion||
+       b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+       b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||word(p+0x6ec))return 0;
+    const unsigned md=s->runtime.entry->initialize.model.occurrence;
+    switch(word(p+0x564)){
+    case 0x200:return registered_unarmed_em00_choice_owner(s,p);
+    case 0x202:return md==4&&registered_canonical_em02_grab_owner(s,p);
+    case 0x203:return md==1&&registered_canonical_em02_grab_owner(s,p);
+    case 0x20a:return md==2&&registered_em0a_locomotion_owner(s,p);
+    default:return 0;
+    }
+}
+
 static gh_actor_motion_status advance_formation_partner_002311a8(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=239, VOICE, STEP, CHOOSE, ROTATE, TRANSLATE };
@@ -13013,21 +13031,21 @@ static gh_actor_motion_status advance_formation_partner_002311a8(gh_enemy202_mov
     const int opening_partner=work&&work->room==0x100&&actor->original_vtable214==0x4479c8&&
         half(p+0x2fe)==0x202&&word(p+0x564)==0x203&&half(p+0x640)==19&&
         !p[0x1650]&&!word(p+0x16c4)&&half(p+0x2f4)==0x6500&&p[0x2f6]<=1&&!p[0x2f7];
-    /* 2311EC takes the default 1C0 row for 200 and 203. After 2705D8 has
-     * committed its next action, retries still belong to this Move. */
+    /* 2705D8 may have committed a new state before a paused root update. */
     const uint32_t dependency=word(p+0x564);
-    const unsigned stage=s->substate67_stage?s->substate67_stage:(p[0x2f6]?STEP:BIND);
-    const int md1=work&&work->room==0x100&&dependency==0x203&&registered_md1_unarmed_walk(s,p)&&
-        gh_enemy_entry_model_has_registered_resource(motion->b.model);
-    const int response=md1&&bound_recovery_row(s,0x1c0)&&!(motion->original_call.flags&~2u)&&
+    const unsigned row=gh_enemy_partner_row(dependency);
+    const int registered=registered_linked_motion_owner(s,p,row+8);
+    const int recipient=registered&&registered_formation_recipient(s,p);
+    const int response=recipient&&bound_recovery_row(s,row)&&!(motion->original_call.flags&~2u)&&
         completed_registered_motion_call(s,0,10,motion->original_call.flags);
-    const int resumed=response&&s->substate67_stage>=ROTATE&&s->substate67_stage<=TRANSLATE;
+    const int resumed=response&&s->substate67_stage>=CHOOSE&&s->substate67_stage<=TRANSLATE;
+    const unsigned stage=s->substate67_stage?s->substate67_stage:(p[0x2f6]?STEP:BIND);
     const int registered_partner=work&&work->room==0x101&&(dependency==0x200||dependency==0x203)?
         (stage<BIND||stage>CHOOSE||word(p+0x2f4)==(stage<=VOICE?0x6500u:0x16500u))&&
         registered_r101_linked_partner(s,p,stage==BIND):
-        (dependency==0x214||dependency==0x215||
-        (md1&&half(p+0x2f4)==0x6500&&(!p[0x2f6]||(p[0x2f6]==1&&response))))&&
-        registered_linked_motion_owner(s,p,0x1c8);
+        (registered&&(dependency==0x214||dependency==0x215))||
+        (recipient&&half(p+0x2f4)==0x6500&&
+         ((!p[0x2f6]&&(s->substate67_stage!=VOICE||response))||(p[0x2f6]==1&&response)));
     if(!resumed&&((!registered_partner&&!r100_at2_formation(work,p)&&!opening_partner)||p[0x2f7]))
         return stop(s,0x2311a8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage)
@@ -13036,11 +13054,11 @@ static gh_actor_motion_status advance_formation_partner_002311a8(gh_enemy202_mov
         gh_actor_motion_call *call=&s->substate67_motion;
         const gh_object_view *resource=&enemy->entry.resource;
         if(!call->active){
-            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<0x1c8||
+            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x231268,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
-                call,motion,&motion->b,word(resource->bytes+0x1c0),word(resource->bytes+0x1c4),
+                call,motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),
                 0,10,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
