@@ -149,10 +149,13 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
                     if(bad==4)--body->bytes[0x44];
                     if(bad==5)--p[0x3ac];
                 }
-                gh_enemy202_move move={.stage=8,.player_aux_698_known=1};
+                /* Start at TIMERS for the landed cases. 2090C4 clears
+                 * the preceding fall's 1000 before the 24C0F0 dispatch. */
+                gh_enemy202_move move={.stage=landed?3:8,.player_aux_698_known=1};
                 for(unsigned retry=0;retry<2;retry++){
                     CHECK(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
                         move.frontier==0x2a8608&&move.state1_phase==8&&move.pending_ai_pc==0x253de8&&
+                        (!landed||(word(p+0x1754)==0x41200000u&&word(p+0x16d0)==0x04201082u))&&
                         move.substate67_motion.complete&&move.reaction_resource_offset==fall&&
                         m->motion.offset==word(resource.bytes+fall)&&m->sequence_offset==word(resource.bytes+fall+4)&&
                         m->blend_frames==5&&m->flags==2*mirror&&p[0x17c3]==mirror&&m->original_call.release_previous&&
