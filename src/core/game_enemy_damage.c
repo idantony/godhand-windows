@@ -871,6 +871,19 @@ static int owned_reaction_invocation(const gh_enemy_actor *enemy)
  return 1;
 }
 
+static int registered_r103_md2_take_owner(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ const gh_enemy_entry *entry=&enemy->entry;
+ const uint8_t *p=entry->object.view.bytes;
+ return r103_arena_em0a(enemy,p)&&entry->initialize.model.occurrence==2&&
+    gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
+    registered_player_take(enemy,body,player,0x204)&&!word(p+0x6ec)&&
+    !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers)&&
+    !p[0x17b9]&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
+    owned_reaction_invocation(enemy);
+}
+
 /* A retained Give12 can find SEQ8 during the living fall, get-up or
  * landed death. Only positive saved HP allows a successful recovery. */
 enum { MD2_AIRBORNE=1, MD2_LANDED, MD2_GETUP, MD2_GROUNDED_FALL,
@@ -920,7 +933,7 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
   * Neither 20B960 nor 20DA18 reads rank. SEQ8 uses a different probe. */
  if((rank!=1&&rank!=2)||!enemy||!enemy->entry.object.view.bytes)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
- const gh_actor_motion *m=&enemy->motion.motion;const gh_actor_model *model=&entry->initialize.model.model;
+ const gh_actor_motion *m=&enemy->motion.motion;
  const gh_object_view *r=&entry->resource;
  const uint32_t action=word(p+0x2f4),behavior=word(p+0x16d0);
  const unsigned flags=half(p+0x3ac);
@@ -956,13 +969,8 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
     row=0xabc;blend=5;reaction=flags==4?R103_MD2_FALL:MD2_GROUNDED_FALL;
  }else return 0;
  const int grab=reaction==R103_MD2_BRACED;
- if(!r103_arena_em0a(enemy,p)||!gh_enemy_entry_model_has_registered_resource(model)||
-    !registered_player_take(enemy,body,player,0x204)||
-    word(p+0x6ec)||
-    gh_enemy_timers_held_weapon(&enemy->timers)||gh_enemy_timers_room_weapon(&enemy->timers)||
+ if(!registered_r103_md2_take_owner(enemy,body,player)||
     word(p+0x16d4)!=(grab?0x08000400u:0x08000000u)||
-    p[0x17b9]||p[0x17ba]||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||
-    entry->initialize.model.occurrence!=2||!owned_reaction_invocation(enemy)||
     m->blend_frames!=blend||m->flags!=((grab||reaction==R103_MD2_FLIP)&&p[0x17c3]?2:0))return 0;
  if(reaction==R103_MD2_FLIP)
     return half(body->bytes+0x46)==7&&half(body->bytes+0x44)==100&&
@@ -989,13 +997,46 @@ static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
         enemy->entry.request.entry_number==2&&enemy->entry.request.appearance==5;
 }
 
+/* Both C5C and 930 overlap SEQ100 and SEQ800 before their first
+ * attack interval. +430 can already point at SEQ901. Recheck the
+ * completed C1 sample at +41C, including the row's own trigger. */
+static int registered_r103_md2_amplified_take(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(half(p+0x3ac)!=0x900||word(p+0x16d4)!=0x08000400u||
+    !registered_r103_md2_take_owner(enemy,body,player)||
+    m->blend_frames!=10||m->flags||p[0x17c3]||m->step_stage||m->sequence_stage||m->sequence_pending||
+    !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
+ const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c),cue=half(body->bytes+0x44);
+ const size_t row=effect==0x12&&power==12&&cue==10?0xc5c:effect==7&&power==3&&cue==100?0x930:0;
+ const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
+ gh_motion_view clip;
+ if(!row||n<row+8||o>n||n-o<0x1c||m->motion.offset!=word(r+row)||o!=word(r+row+4)||
+    gh_motion_open_mtb3(r,n,m->motion.offset,&clip)||clip.frames!=m->motion.frames||
+    clip.count!=m->motion.count||clip.flags!=m->motion.flags||memcmp(r+o,"SEQ\0",4)||
+    r[o+0x1b]!=1||half(r+o+0x12)!=4)return 0;
+ const size_t table=half(r+o+0x10);
+ if(table>n-o||n-o-table<32)return 0;
+ unsigned flags=0;
+ for(unsigned i=0;i<4;i++){
+    const uint8_t *interval=r+o+table+i*8;
+    if(m->sequence_time>=half(interval)&&m->sequence_time<=half(interval+2))flags|=half(interval+4);
+ }
+ return flags==0x900;
+}
+
 static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
     if(!body||!body->bytes||body->size<0x64)return 0;
     const uint8_t *p=enemy->entry.object.view.bytes;
     const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c);
-    if(effect==7?!registered_md2_combo_contact(enemy,body,player):
+    if(enemy->entry.request.object_kind==0x204){
+        if(!registered_r103_md2_amplified_take(enemy,body,player)||
+           word(p+0x16d0)!=0x04200002u||!half(p+0x54a))return 0;
+    }else if(effect==7?!registered_md2_combo_contact(enemy,body,player):
        !registered_md2_player_contact(enemy,body,player))return 0;
     const unsigned sequence=half(p+0x3ac)&~0x8000u;
     return (sequence==0x900||(effect==7&&sequence==0x901))&&word(p+0x17b4)==power*2&&
@@ -3828,13 +3869,32 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * 235Axx switches to 4C00 with the trigger bit still present when
      * 20A4CC reads the previous PL00 Give on the next enemy update. */
     const unsigned md2_sequence=half(p+0x3ac)&~0x8000u;
-    const int md2_amplified=rank==1&&word(p+0x16d4)==0x08000400u&&
+    /* 20A4E8 selects +4 Heat for both ranks. 20A574 doubles Give07
+     * and Give12, clearing the grab brace before the standing probes.
+     * Authenticate before the first Heat grant and again on resume. */
+    const int arena_md2_amplified=r103_arena_em0a(enemy,p)&&(md2_sequence&0x100u)&&
+        (call->phase||!half(p+0x17ca))&&
+        ((effect==0x12&&half(p+0x2f4)==0x4b00)||(effect==7&&half(p+0x2f4)==0x1500));
+    if(arena_md2_amplified){
+        const int committed=call->phase==3||call->phase==4;
+        const unsigned power=word(body->bytes+0x4c)*2u;
+        if((rank!=1&&rank!=2)||p[0x2f6]!=1||p[0x2f7]||
+           (call->phase&&call->effect!=(effect==0x12?0x12:0))||
+           !registered_r103_md2_amplified_take(enemy,body,player)||
+           word(p+0x16d0)!=(effect==0x12&&!committed?0x04a00002u:0x04200002u)||
+           !isfinite(number(p+0x17cc))||number(p+0x17cc)>0||
+           (committed?(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+power||
+                       word(p+0x17b4)!=power):half(p+0x54a)<=power))
+            return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
+                __LINE__,call,&enemy->entry,body,source,player,rank);
+    }
+    const int md2_amplified=arena_md2_amplified||(rank==1&&word(p+0x16d4)==0x08000400u&&
         ((effect==0x12&&word(p+0x2f4)==0x00011500u&&md2_sequence==0x900&&word(p+0x16d0)==0x04200002u&&
           registered_md2_player_contact(enemy,body,player))||
          (effect==7&&((word(p+0x2f4)==0x00014b00u&&md2_sequence==0x900)||
                      (word(p+0x2f4)==0x4c00u&&md2_sequence==0x901))&&
           (word(p+0x16d0)&~0x800100u)==0x04200002u&&
-          registered_md2_combo_contact(enemy,body,player)));
+          registered_md2_combo_contact(enemy,body,player))));
 
     if (call->phase == 0) {
         const float drain = number(p + 0x770), cooldown = number(p + 0x54c);
