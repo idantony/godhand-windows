@@ -1,6 +1,7 @@
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
 #include "game_actor_motion_arena_md2.h"
+#include "game_actor_motion_arena_boss.h"
 #include "game_player_square_attack.h"
 #include "game_player_frame.h"
 #include "game_actor_motion_ik.h"
@@ -267,9 +268,44 @@ int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *motion)
 
 static int registered_arena_md2_resource(const gh_actor_motion_bindings *,size_t);
 
+/* Both 4413CC/D0 and 4415BC/C0 select the ordinary air and landing
+ * pairs of the registered boss's own EM04 resource. */
+static int registered_boss_air(const gh_actor_motion_bindings *b)
+{
+ if(!b||!b->model||!b->work||b->work->room!=0x103||b->model->work!=b->work||
+    !b->model->root.bytes||b->model->root.size<=0x17c3||b->borrowed_resource_owner||
+    b->borrowed_resource_entry||b->borrowed_resource_pools||b->borrowed_resource_handle||
+    b->borrowed_resource_snapshot_known)return 0;
+ const uint8_t *p=b->model->root.bytes;
+ const unsigned stamp=half(p+0x640);
+ if(half(p+0x2f4)!=0x0901||p[0x2f6]>3||p[0x2f7]||stamp>1||p[0x1650]!=15||
+    half(p+0x2fe)!=0x204||rd(p+0x564)!=0x214u+stamp||p[0x17c3]>1||
+    (int16_t)half(p+0x54a)<=0||rd(p+0x6e4)||rd(p+0x6e8)||rd(p+0x6ec)||
+    rd(p+0x6f0)||rd(p+0x700)||rd(p+0x704)||rd(p+0x70c)||rd(p+0x730)||rd(p+0x738)||
+    !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;
+ return gh_enemy204_is_r103_entry(&e->request,b->work->room)&&e->request.entry_number==stamp&&
+    e->request.dependency_kind==0x214u+stamp&&e->initialize.model.occurrence==3u+stamp&&
+    b->work==e->b.work&&b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent&&
+    b->resource_bytes>=0x5e0;
+}
+
+static int bound_zero_start_call(const gh_actor_motion *,uint32_t);
+
+int gh_actor_motion_bound_boss_air(const gh_actor_motion *motion)
+{
+ if(!motion||!registered_boss_air(&motion->b))return 0;
+ const uint8_t *p=motion->b.model->root.bytes;
+ const int landed=p[0x2f6]==3;
+ const size_t row=landed?0x5d8:0x5d0;
+ return bound_zero_start_call(motion,landed?0:3)&&bound_resource_rows(motion,row,row)&&
+    motion->flags==(p[0x17c3]?2u:0u);
+}
+
 int gh_actor_motion_bound_em00_air_recovery(const gh_actor_motion *motion)
 {
  if(!motion)return 0;
+ if(gh_actor_motion_bound_boss_air(motion))return motion->b.model->root.bytes[0x2f6]!=0;
  const int arena=registered_arena_md2_resource(&motion->b,0xa94);
  if(!arena&&(!registered_unarmed_resource(&motion->b,0x200,0,0x5e0)||
     !gh_enemy_entry_model_has_registered_resource(motion->b.model)))return 0;
@@ -1099,6 +1135,13 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(root&&b->model->root.size>=0x568&&half(root+0x2fe)==0x204&&half(root+0x2f4)==0x7000&&
     b->work&&b->work->room==0x103&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))
   return registered_boss_counter_seek(b,motion,candidate,start,blend,flags);
+ if(root&&b->model->root.size>=0x568&&half(root+0x2f4)==0x0901&&
+    b->work&&b->work->room==0x103&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215)){
+  const size_t row=root[0x2f6]?0x5d8:0x5d0;
+  return registered_boss_air(b)&&(!root[0x2f6]||root[0x2f6]==2)&&!start&&
+     flags==(root[0x17c3]?2u:0u)&&blend==(root[0x2f6]?0u:3u)&&
+     motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+ }
  if(flags==2&&!start&&blend==3&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
     half(root+0x2f4)==0x0e01&&!root[0x2f7]&&rd(root+0x17b4)==80&&
     (!root[0x2f6]||root[0x2f6]==2)){
