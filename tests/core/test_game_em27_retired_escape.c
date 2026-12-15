@@ -850,6 +850,7 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
 #include "registered_md0_escape_fixture.inc"
 #include "registered_md0_counter_fx_fixture.inc"
 #include "r101_md0_wave_counter_fixture.inc"
+#include "r101_em00_fall_take_fixture.inc"
 
 int main(int argc,char**argv){C(argc==2);
  gh_disc*disc;
@@ -1135,6 +1136,8 @@ int main(int argc,char**argv){C(argc==2);
  registered_md0_escape_fixture(disc,owner,&room,init,&work,elf,elfBytes,&rb);
  registered_md0_counter_fx_fixture(disc,owner,&room,init,&work,&roomBundle,elf,elfBytes,&rb,&actors,camera.atan_coeff);
  r101_md0_wave_counter(owner,&room,init,&work,elf,elfBytes);
+ C(!verify_registered_unarmed_take(owner,&b,elf,elfBytes,12,2,30,0x3e,UINT32_MAX,0,0x3fc00000,45,85));
+ r101_em00_fall_take(owner,&b,elf,elfBytes);
  C(!gh_enemy_ems_release_native(&owner,&frontier));
  C(effect_hash==hash(effect_data,effect_bytes));
  free(effect_data);

@@ -1738,12 +1738,12 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      override_bank==UINT32_MAX&&!cue&&direct_take_kind&&
      half(take+0x46)==s->pending_damage_kind&&(w(take+0x60)&1)&&!residual&&
      s->pending_damage==(int32_t)w(take+0x4c);
-   /* 109928 splits the published EM02/EM03 Give3E power; the same
-    * original HP call consumes its immediate portion. Source AI may already
-    * have moved on, so authenticate the retained EMS source and Take only. */
+   /* 231144 publishes EM00's profile-2 Give3E through the same 260B30
+    * as EM02/EM03. At 1099E0 only the committed power selects the split.
+    * The registered unarmed source may already have changed actions. */
    const int ordinary_unarmed_fall=unarmed&&unarmed->work==b->work&&
      unarmed->enemy_entry->b.init==b->init&&
-     (dependency==0x202||dependency==0x203)&&
+     (dependency==0x200||dependency==0x202||dependency==0x203)&&
      unarmed->enemy_entry->request.dependency_kind==dependency&&
      override_bank==UINT32_MAX&&!cue&&w(take+0x60)==3&&
      take_power>0&&take_power<=INT32_MAX&&s->pending_damage_kind==0x3e&&
@@ -1863,7 +1863,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     p[0x2f4]=1;p[0x2f5]=3;p[0x2f6]=0;p[0x2f7]=variant;
    }
   }else if((int16_t)half(p+0x54a)<=0){
-   const int fall=(kind==0x3e&&(b->work->room==0x100||b->work->room==0x102||
+   const int fall=(kind==0x3e&&(b->work->room==0x100||b->work->room==0x101||b->work->room==0x102||
        b->work->room==0x103||b->work->room==0x104||b->work->room==0x105))||
        (kind==0x3b&&(b->work->room==0x100||b->work->room==0x101||b->work->room==0x102));
    const int short_hit=(kind==0x37&&(b->work->room==0x100||b->work->room==0x101||b->work->room==0x102||
@@ -1910,8 +1910,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     return GH_PLAYER_FRAME_OK;
    }
    const int fall=s->pending_damage_kind==0x3e||s->pending_damage_kind==0x3b;
-   if((b->work->room==0x102&&fall)||
-      (b->work->room==0x100&&s->pending_damage_kind==0x3b)){
+   if((b->work->room==0x102&&fall)||(b->work->room==0x101&&kind==0x3e)||
+      (b->work->room==0x100&&kind==0x3b)){
     uint32_t target;
     if(!elf_word(b,0x41baf0+4*(s->pending_damage_kind-0x37),&target)||target!=0x10a064u)
      return fail(s,0x109f80,GH_PLAYER_FRAME_UNSUPPORTED);
