@@ -49,6 +49,9 @@ SPLIT_TEST_SOURCES = {
     "r103-registered-take": "tests/core/test_r103_registered_take.c",
     "game-om309": "tests/core/test_game_om309.c",
     "se-adx-sequence": "tests/core/test_se_adx_sequence.c",
+    # Arena focuses 51..55 rebuilt this fixture against different archives
+    # with the same 158 project dependencies. Keep fresh -M and relink.
+    "game-enemy-motion": "tests/core/test_game_enemy_motion.c",
 }
 
 

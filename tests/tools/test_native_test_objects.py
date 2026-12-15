@@ -12,12 +12,28 @@ spec = importlib.util.spec_from_file_location('test_object_build', Path(__file__
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)
 from compiled_objects import compilation_key
+from test_contracts import manifest_cases
 
 
 class TestObjectDependencies(unittest.TestCase):
     def setUp(self):
         self.scratch = build.work_root(build.PROJECT) / 'verification/native-test-object-unit'
         self.scratch.mkdir(parents=True, exist_ok=True)
+
+    def test_split_tests_have_distinct_object_targets_and_current_archive(self):
+        # Split objects use the source stem in the same directory as modules.
+        # A collision could replace an input of a concurrent focused link.
+        sources = {name: source for name, source, _ in manifest_cases(build.PROJECT / 'tools/build-native.py')}
+        self.assertEqual(build.SPLIT_TEST_SOURCES['game-enemy-motion'], sources['game-enemy-motion'])
+        targets = {name.casefold() for name, _ in build.NATIVE_MODULES}
+        for name, source in build.SPLIT_TEST_SOURCES.items():
+            with self.subTest(name=name):
+                self.assertEqual(source, sources[name])
+                target = Path(source).stem.casefold()
+                self.assertNotIn(target, targets)
+                targets.add(target)
+                archive = Path('current/native-modules.a')
+                self.assertEqual(build.extra_test_link_inputs(name, source, [], archive)[-2:], [source, archive])
 
     def test_dependency_and_compile_commands_are_never_link_or_exe_reuse_steps(self):
         compiler = Path('zig.exe')
