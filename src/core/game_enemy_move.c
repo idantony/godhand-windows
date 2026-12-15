@@ -7,6 +7,7 @@
 #include "game_enemy_route_graph.h"
 #include "game_player_targets.h"
 #include "game_enemy_move.h"
+#include "game_actor_motion_arena_boss.h"
 #include "game_enemy_manager.h"
 #include "game_enemy_resources.h"
 #include "game_om_initialize.h"
