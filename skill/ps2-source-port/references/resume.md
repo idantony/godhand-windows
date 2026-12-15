@@ -147,6 +147,41 @@ in each launch receipt to resolve diagnostic line numbers.
   state 0600 on tick 26942. Inspect prop_hit at 20A178 before attributing
   damage. No R105 victory has been verified.
 
+- D/source145 at 317ed062 passed 445 native tests, with 20 opt-ins
+  skipped. D/ids145all.json binds the builds and three CPU launches.
+  The 1,312 tool tests finished with one skip. west-throw145 matched
+  26941 ticks. The same OM309 handle 865 hit stamp 0 at 26942, changing
+  HP from 74 to 44, and expired at 26943. west-interact145 matched
+  26992. The break produced a D6 drop. Pickup reached PL00 D4 at 27019.
+- D/source147 at 98b690b3 uses the original 32-bit gold addition for
+  both full benefits and placed currency. west-interact147 matched 27018
+  ticks. At 27019, room 105, one 3D6 credit changed 400 to 600 and one
+  award recorded bank 0 program D4. west-throw147 matched 27089. Both
+  completed the requested tape at 27089 with HP 45 and 73 respectively.
+- D/source148 at 0d639289, west-mix148 starts from west-dodge138 and
+  switches to Triangle every fourth frame from post-Retry offset 812.
+  It matched west-mix145 through tick 25753. At 25754 stamp 1, MD1,
+  row 7C4 sample 2, a guarded hit took 33 to 21 and restored 33. The
+  next variant at sample 27 reached zero temporarily at tick 26006.
+  west-step148 adds a second right sidestep from offsets 195 through
+  202 and Square every eighth frame afterwards. It matched 25054 and
+  met EM27 in the B0 turn at 25103 with the player still at 100 HP.
+- D/source150 at 9ee702b1 passed 445 native tests with 20 opt-ins
+  skipped. D/ids150all.json covers the main and CPU builds, native
+  report and two launches. D/ids147replays.json and D/ids148replays.json
+  check each earlier pair against its own CPU build. west-mix150 got
+  past the low-health guard, then met a different actor during the same
+  tick at 26006. Stamp 2 retained CC, sample 26. west-step150 passed
+  the B0 turn and stopped on stamp 2 row 138, sample 64 at tick 25511.
+  Its +5FC latch cleared the attack status after a prior active sample.
+- D/source151 at 990a15f7 and D/ids151replays.json verify the two
+  CPU launches. west-mix151 passed 26006. Stamp 1 retained 9 HP,
+  stamp 2 lost 12 HP, then fell to 219 after repeated hits. It stopped
+  at 26482, row 3EC sample 53. west-step151 passed Take on 138 and
+  reached 24D0F0 on that same tick 25511. Check the rear dispatch,
+  43DD80[0x27] -> 24D12C -> 540/544. The completed frames are 26481
+  and 25510. These runs do not establish a room clear or new images.
+
 ## Single integration source and exit tests
 
 In PowerShell run `& E:\godhand_windows\.work\Enter-GodHand.ps1` to select

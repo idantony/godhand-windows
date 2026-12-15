@@ -19,6 +19,13 @@ show the player and HUD. Translucent shapes on the ground and health bar
 placement need visual checks. R100 averaged 74.65 ms per loop during
 concurrent tests. Real-time performance and rendering after Retry remain open.
 
+**Carrying, throwing and collecting gold.** On `98b690b3`, two CPU
+replays picked up the same prop at tick 26,851 after Retry. Throwing
+it reduced one enemy from 74 to 44 HP. In the other run a hit knocked it
+loose. The prop broke and Gene collected 200 gold, raising his balance
+from 400 to 600. Both runs reached tick 27,089 with Gene still in R105,
+at 73 and 45 HP respectively. The room remains uncleared.
+
 **Movement after Retry.** On `ebcfda1a`, a CPU replay completed 2,230
 controller samples after the reload. Gene had 87 HP at tick 27,089 in R105.
 A separate Triangle trial interrupted two attacks, reducing the same enemy
@@ -251,6 +258,11 @@ substantial verified milestones.
 27 次声音等待全部吻合，四项图形错误计数为零。连续三帧截图可见人物和界面，地面半透明
 轮廓和血条位置仍需核对。并行测试期间 R100 平均每帧循环耗时 74.65 毫秒。实时性能和
 战败重试后的画面仍待验证。
+
+**搬运、投掷与拾取金币。** 在 `98b690b3` 上，两条 CPU 回放均在重试后第 26,851 步
+拿起同一个道具。第一条路线中，Gene 抛出的道具击中敌人，敌人血量从 74 降至 44。
+第二条路线中，Gene 遭到攻击，道具脱手后摔碎。他捡到 200 金币，余额从 400 变为 600。
+两条路线都运行到第 27,089 步，Gene 分别剩下 73 和 45 点血，尚未打通 R105。
 
 **重试后移动。** 在 `ebcfda1a` 上，CPU 回放完整执行了重试后的 2,230 步手柄输入，
 第 27,089 步仍在 R105，Gene 剩余 87 点血。另一条三角键路线两次打断同一名敌人的攻击，

@@ -17,6 +17,19 @@ requested and selected bank/program, actor kind, state, sample offset and
 original sequence record. Match source lines to each run's frozen revision.
 A PCM observation alone cannot prove that a voice was submitted.
 
+Keep the credit before a pickup sound separate from the completed award.
+Log the room, clock, item, previous and new amounts and actual cue. Retry
+a suspended sound without crediting the item twice. A prior award in
+another room cannot establish success. Verify queue capacity separately
+from signed balance limits, including arithmetic wrap before saturation.
+
+For a guard compare the Take packet with the enemy state on the completed
+frame. A zero in the packet can be transient. Test the same clip on both
+sides of the damage threshold, with the normal event and with the cue
+suspended. Check the timer, restored health, random stream and original
+motion owner on resume. A shared animation alone cannot establish whether
+the actor has an attachment. Check the live equipment registration first.
+
 ## Follow the second contact
 
 When two identical button presses reach the same opponent, record both
