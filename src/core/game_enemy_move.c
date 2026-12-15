@@ -9061,7 +9061,9 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
             const uint8_t *row=runtime->entry->resource.bytes+s->reaction_resource_offset;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,word(row),word(row+4),0,10,p[0x17c3]?2:0,
-                unarmed_em00||em0c_6c||devil||!(r200_recovery||common_6b||r101_em00_recovery||r101_em02_6b||r101_em0f||r101_side_unarmed_6c||r101_em03_recovery||r102_em00_6b||r102_em03_6b||r104_em03_recovery||em27_recovery||gate_em0a||r105||stamp8_6c||r102_em00_6c||
+                /* 43AF28/2C -> 23C92C reaches 23D134 with t1=0. 2A85B8
+                 * releases the old SEQ before installing the twins' 1A98. */
+                boss||unarmed_em00||em0c_6c||devil||!(r200_recovery||common_6b||r101_em00_recovery||r101_em02_6b||r101_em0f||r101_side_unarmed_6c||r101_em03_recovery||r102_em00_6b||r102_em03_6b||r104_em03_recovery||em27_recovery||gate_em0a||r105||stamp8_6c||r102_em00_6c||
                   r102_armed_6c||r102_area11_6c||arena||west_step));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
@@ -11335,24 +11337,30 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     return advance_state0_tail(s,p);
 }
 
-/* Both 439E08/0C enter 235338. The 23566C grab C1 uses 1B50 except
- * at rank five (1B54). Take has changed 4B00 to 7000 but the last
- * completed SEQ sample still identifies the pre-strike windup. */
-static int boss_counter_grab(const gh_enemy202_move *s,const uint8_t *p,unsigned rank)
+/* Take has changed 4B00 or 6C00 to 7000. Authenticate the last completed
+ * sample, before the grab attack or after the recovery's cue interval. */
+static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8_t *p,unsigned rank)
 {
     const gh_actor_motion *m=s->runtime.motion;
     const gh_object_view *r=&s->runtime.entry->resource;
     if(!completed_registered_motion_call(s,0,10,p[0x17c3]?2:0)||p[0x17c3]>1||
        m->step_stage||m->sequence_stage||m->sequence_pending||half(p+0x3ac)||
-       memcmp(p+0x41c,&m->sequence_time,4)||r->file_extent<0x1b58||
+       memcmp(p+0x41c,&m->sequence_time,4)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+    const int recovery=bound_recovery_row(s,0x1a98);
+    /* Both 439E08/0C enter 235338. The 23566C grab C1 uses 1B50 except
+     * at rank five (1B54). The 23C92C recovery has a fixed SEQ. */
+    if(!recovery&&(r->file_extent<0x1b58||
        m->motion.offset!=word(r->bytes+0x1b4c)||
-       m->sequence_offset!=word(r->bytes+(rank==5?0x1b54:0x1b50)))return 0;
+       m->sequence_offset!=word(r->bytes+(rank==5?0x1b54:0x1b50))))return 0;
     const size_t o=m->sequence_offset,n=r->file_extent;
+    const unsigned count=recovery?1:2;
     if(o>n||n-o<0x20||memcmp(r->bytes+o,"SEQ\0",4)||r->bytes[o+0x1b]!=1||
-       half(r->bytes+o+0x12)!=2)return 0;
+       half(r->bytes+o+0x12)!=count)return 0;
     const size_t table=half(r->bytes+o+0x10);
-    return table>=0x20&&table<=n-o&&n-o-table>=16&&
-        m->sequence_time>=0&&m->sequence_time<half(r->bytes+o+table);
+    if(table<0x20||table>n-o||n-o-table<count*8u)return 0;
+    const uint8_t *interval=r->bytes+o+table;
+    return half(interval)<=half(interval+2)&&half(interval+4)==1&&
+        (recovery?m->sequence_time>half(interval+2):m->sequence_time<half(interval));
 }
 
 /* 20D398 restores HP and returns false to Take. 23E6B0 must consume
@@ -11380,7 +11388,7 @@ static int boss_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
     /* The previous C1 can also be 10A8 idle or 1248 recoil. */
     return (bound_recovery_row(s,0x10a8)&&completed_registered_motion_call(s,0,10,0))||
            (bound_recovery_row(s,0x1248)&&completed_registered_motion_call(s,0,2,0))||
-           boss_counter_grab(s,p,rank);
+           boss_counter_interrupted_motion(s,p,rank);
 }
 
 /* The EM02/EM03 branch of the original Take counter opens the common

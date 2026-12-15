@@ -82,16 +82,37 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  const gh_cloth_step_bindings cloth={.templates=&tables,.globals=&globals,.random=&init->random,
   .actors=enemy->b.actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
  memcpy(bound,p,actor->view.size);const gh_actor_motion active=*m;
- for(unsigned pass=0;pass<8;pass++){
+ for(unsigned pass=0;pass<12;pass++){
   const unsigned trial=pass&3;
-  const int grab=pass>=4;
+  const int recovery=pass>=8,grab=pass>=4&&!recovery;
   memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
   memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
   const unsigned rank=trial==0?2:trial==3?5:3;
   memcpy(score,&(uint16_t){rank==2?1000:rank==3?3000:4000},2);
-  p[0x17c3]=trial&1;
-  if(grab){
+  p[0x17c3]=(trial&1)^recovery;
+  boss70_probe prior_probe={0};
+  if(recovery){
+   /* 23C92C opens the fixed 1A98 without a lottery. Suspend 2A84A8
+    * at the old effect release, then sample the observed post-cue frame. */
+   gh_enemy202_move prior_move={.stage=10,.pending_ai_pc=0x20fa64};
+   gh_game_mt prior_mt=init->random;
+   m->b.effect=boss70_release;m->b.context=&prior_probe;
+   memcpy(p+0x570,&(uint16_t){321},2);memcpy(p+0x574,&(uint32_t){2},4);
+   memcpy(p+0x2f4,&(uint32_t){0x6c00},4);memcpy(p+0x54a,&(uint16_t){414},2);
+   memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+   CHECK(gh_enemy202_move_00208be0(&prior_move,enemy,&player.view,elf,elf_size)&&
+    prior_move.frontier==0x306200&&prior_move.reaction_resource_offset==0x1a98&&
+    prior_move.substate67_motion.release_previous&&prior_probe.releases==1&&!memcmp(&prior_mt,&init->random,sizeof(prior_mt)));
+   CHECK(!gh_enemy202_move_bind_opacity(&prior_move,&opacity)&&
+    gh_enemy202_move_00208be0(&prior_move,enemy,&player.view,elf,elf_size)&&prior_move.frontier==0x2714e8&&
+    !boss70_finish(&prior_move,&cloth,&pivot,&prior_mt)&&prior_probe.releases==2&&
+    m->original_call.release_previous&&m->original_call.motion_offset==word(r.bytes+0x1a98)&&
+    m->original_call.candidate_offset==word(r.bytes+0x1a9c)&&word(p+0x2f4)==0x16c00);
+   memcpy(p+0x430,&(float){58},4);int ended=0;
+   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
+    word(p+0x41c)==0x42680000&&word(p+0x430)==0x426c0000&&!(word(p+0x3ac)&0xffffu));
+  }else if(grab){
    /* EM15 at the rank-two threshold is struck between samples 1 and 2.
     * Both registered bosses share this row, with an alternate rank-five SEQ. */
    CHECK(r.file_extent>=0x1b58);
@@ -127,7 +148,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   if(!trial){
    const gh_actor_motion prior_motion=*m;
    const uint32_t dependency=word(p+0x564),sample=word(p+0x41c);
-   for(unsigned bad=0;bad<(grab?18u:10u);bad++){
+   for(unsigned bad=0;bad<(grab||recovery?18u:10u);bad++){
     gh_enemy202_move reject=move;
     if(bad==0)entry->resource.source.generation++;
     if(bad==1)m->b.borrowed_resource_handle=1;
@@ -146,14 +167,14 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==14)m->sequence_time=2;
     if(bad==15){m->sequence_time=26;memcpy(p+0x41c,&m->sequence_time,4);}
     if(bad==16)memcpy(score,&(uint16_t){999},2);
-    if(bad==17)p[0x17c3]=1;
+    if(bad==17)p[0x17c3]^=1;
     CHECK(gh_enemy202_move_00208be0(&reject,enemy,&player.view,elf,elf_size)&&
      reject.frontier==0x23e6b0&&!reject.substate67_stage&&!probe.releases&&
      !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x54c)==0x40000000u);
     entry->resource=r;*m=prior_motion;live.model->motion_owner=m;*source=&player.view;
-    if(grab){
+    if(grab||recovery){
      memcpy(p+0x640,&(uint16_t){stamp},2);memcpy(p+0x564,&dependency,4);
-     memcpy(p+0x41c,&sample,4);memcpy(score,&(uint16_t){1000},2);p[0x17c3]=0;
+     memcpy(p+0x41c,&sample,4);memcpy(score,&(uint16_t){1000},2);p[0x17c3]=(uint8_t)recovery;
     }
     body->bytes[0x44]=10;p[0x17b4]=12;
    }
@@ -243,6 +264,6 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
  init->random=random;free(parts);free(bound);free(saved);
- printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil and 1B4C grab, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
+ printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil, 1B4C grab and 1A98 recovery, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
  return 0;
 }
