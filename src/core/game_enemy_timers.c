@@ -277,6 +277,8 @@ gh_actor_motion_status gh_enemy_timers_drop_equipped_0026b1e8(gh_enemy_timers *s
  gh_actor_motion_status status=detach_001cf4a8(s,enemy,actors,model,init,frontier);
  if(status)return status;
  init->parent=NULL;init->parent_model=NULL;
+ /* Retain the exact resolved extent for deferred landing sound/EST. */
+ factory->resource=resource;factory->loose_model=model;
  s->loose=s->held;s->held=NULL;
  return GH_ACTOR_MOTION_OK;
 }

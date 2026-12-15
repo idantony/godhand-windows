@@ -1,4 +1,5 @@
 #include "game_om382.h"
+#include "registered_em27_room363.h"
 #include "game_math_globals.h"
 #include "game_collision_pairs.h"
 static void check_registered_om363_ground_voice(gh_disc *disc,gh_audio_registry *registry,
@@ -75,7 +76,48 @@ static void check_registered_om363_ground_voice(gh_disc *disc,gh_audio_registry 
   memcpy(descriptor,row,48);memcpy((uint8_t*)sh.data,sample_row,16);C(!gh_actor_attached_sound_abort(&sound)&&!model->sound_borrowers&&stops==submissions);
  }
  puts("PASS actual runtime OM363 factory/model landing11E original SES/ADPCM native submission,0MT,10 landing-owner refuses,sample retry without duplicate submission,pending resource/descriptor/registration refuses,phase2/moving/detached tail and recycled registry lifetime");
- gh_se_voice_destroy(voices);C(!gh_om_factory_release(&factory));gh_game_objects_destroy(global);gh_game_objects_destroy(local);
+ C(!gh_om_factory_release(&factory));
+ /* The EMS factory publishes a different registry type. Supply its real
+  * OM63 and the post-detach pose at the sound boundary. The Take fixture
+  * covers the actual 26B1E8 handoff and first falling Move separately. */
+ gh_enemy_weapon item={0};gh_enemy_weapon_init child={0};int live=0;
+ const gh_enemy_entry_bindings bindings={.pools=&pools,.room_objects=local,.global_objects=global,
+    .work=work,.factory_serial=&serial,.init=init,.packet_heap=heap,.fog_rgb=&fog,.policy=GH_STATIC_BINARY32_REFERENCE};
+ C(!gh_enemy_weapon_create_0030fa98(&item,&bindings,&live)&&live&&
+   !gh_enemy_weapon_initialize_001c9268(&child,&item,&shapes,&live)&&live);
+ model=&child.model;a=model->root.bytes;
+ memcpy(a+0x2f4,&pose,4);a[0x531]=2;memset(a+0x630,0,4);
+ memcpy(model->root.alias_f0,(float[4]){1,0,3,1},16);
+ C(!gh_ems363_landing_owner(model,&model->root));
+ item.loose_model=model;
+ C(gh_ems363_landing_owner(model,&model->root)==&item&&gh_ems363_landing_owner(model,&item.object.view)==&item);
+ gh_title_player_view alias=model->root;C(!gh_ems363_landing_owner(model,&alias));
+ for(unsigned trial=0;trial<4;trial++){
+  sound=(gh_actor_attached_sound){.b={.voices=voices,.control=control,.scene=scene,.work=work,.random=&random},.bound=1};
+  C(!gh_actor_attached_sound_bind_scene_tables(&sound,&tables));
+  gh_motion_sound_request request={.model=model,.actor=&model->root,.bank=0,.program=0x11e};
+  const unsigned count=submissions;uint32_t handle=0;
+  if(trial==0)item.resource.source.generation++;
+  if(trial==1)store(a+0x630,1);
+  if(trial==2)item.loose_model=NULL;
+  gh_actor_motion_status rc=gh_actor_attached_sound_motion(&sound,&request,&handle,&pc);
+  if(trial<3)C(rc&&!handle&&submissions==count);
+  else{
+   C(!rc&&handle&&!pc&&submissions==count);
+   a[0x2f6]=2;a[0x531]=0;item.resource.source.generation++;
+   C(gh_se_voice_update(voices)!=GH_VOICE_OK&&submissions==count);
+   item.resource.source.generation--;
+   gh_se_voice_info info;C(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&info)&&
+      info.native_voice&&!info.pending&&info.sample_slot==144&&submissions==count+1&&submitted[count].hash);
+   C(!gh_se_voice_update(voices)&&submissions==count+1);
+  }
+  if(!trial)item.resource.source.generation--;
+  item.loose_model=model;memset(a+0x630,0,4);
+  C(!gh_actor_attached_sound_abort(&sound)&&!model->sound_borrowers&&!memcmp(&before,&random,sizeof(before)));
+ }
+ C(!gh_enemy_weapon_release_init(&child)&&!gh_enemy_weapon_release_factory(&item));
+ puts("PASS independent EMS363 11E real sample144, typed registration, stale generation rejected before and after prepare, phase2 submission once");
+ gh_se_voice_destroy(voices);gh_game_objects_destroy(global);gh_game_objects_destroy(local);
  C(!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs)&&!gh_game_room_pools_release(&pools)&&!gh_heap_destroy(heap));
  work->room=old_room;free(data);free(elf);free(init);
 }

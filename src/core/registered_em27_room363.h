@@ -30,6 +30,46 @@ static inline int gh_registered_em02_loose363(const gh_enemy_entry *entry,const 
     entry->object.view.bytes&&entry->object.view.size>=0x6f0&&
     gh_pickup_word(entry->object.view.bytes+0x564)==0x202&&!gh_pickup_word(entry->object.view.bytes+0x6ec);
 }
+/* Resolve a retained EMS registration before touching its borrowed model.
+ * 1C9D24 samples the landing pose only once. Pending clients recheck
+ * registration and generation, as the live actor may have reached phase2. */
+static inline int gh_ems363_live(const gh_room_pools *pools,const gh_enemy_weapon *item,
+ uint32_t handle,const gh_actor_model *model)
+{
+ void *object=NULL;
+ if(!pools||!item||!handle||!model||
+    gh_room_object_lookup(pools,handle,GH_ROOM_OBJECT_ENEMY_WEAPON,item,&object)||
+    object!=&item->object||item->loose_model!=model||item->handle!=handle||item->kind!=0x363||
+    item->bindings.pools!=pools||!item->resource_owner||
+    (item->resource_owner!=item->bindings.global_objects&&item->resource_owner!=item->bindings.room_objects))return 0;
+ const gh_object_view *r=&item->resource;
+ return model->native_identity==model&&model->bound&&model->ready&&model->parts_ready&&
+    model->work==item->bindings.work&&model->pools==pools&&model->root.bytes==item->object.view.bytes&&
+    model->root.bytes&&model->root.size==GH_ENEMY_WEAPON_363_BYTES&&
+    model->root.original_vtable214==0x42aa98&&gh_pickup_word(model->root.bytes+0x214)==0x42aa98&&
+    (gh_pickup_word(model->root.bytes+0x2fc)>>16)==0x363&&r->kind==0x363&&r->source.kind==r->kind&&
+    r->bytes&&r->file_extent_known&&r->file_extent&&r->file_extent<=r->size&&
+    !gh_game_objects_validate_source(item->resource_owner,&r->source,r->bytes,r->file_extent);
+}
+static inline const gh_enemy_weapon *gh_ems363_landing_owner(const gh_actor_model *model,
+ const gh_title_player_view *actor)
+{
+ if(!model||!actor||!model->pools||model->external_parent||model->external_owner||
+    model->external_parent_bytes||model->external_parent_handle||model->external_child_handle)return NULL;
+ const gh_room_pools *pools=model->pools;
+ if(!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return NULL;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *b=pools->objects+i;
+  if(b->kind!=GH_ROOM_OBJECT_ENEMY_WEAPON||!b->owner||!b->object)continue;
+  const gh_enemy_weapon *item=b->owner;
+  if(item->loose_model!=model||(actor!=&item->object.view&&actor!=&model->root)||
+     !gh_ems363_live(pools,item,b->handle,model))continue;
+  const uint8_t *p=model->root.bytes;
+  if(gh_pickup_word(p+0x2f4)!=0x10000||gh_pickup_word(p+0x600)||gh_pickup_word(p+0x630)||p[0x531]!=2)return NULL;
+  return item;
+ }
+ return NULL;
+}
 /* The already registered runtime OM remains its own factory/model owner.
  * Resolve the real child through the common room registry, never entry casts. */
 static inline const gh_om_object *gh_registered_em27_room363_mode(const gh_actor_model *parent,

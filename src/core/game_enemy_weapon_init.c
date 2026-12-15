@@ -367,6 +367,7 @@ gh_actor_model_status gh_enemy_weapon_release_init(gh_enemy_weapon_init *s)
     if(status)return status;
     status=gh_actor_model_release(&s->model);
     if(status)return stop(s,0x149738,status);
+    if(s->weapon&&s->weapon->loose_model==&s->model)s->weapon->loose_model=NULL;
     *s=(gh_enemy_weapon_init){0};
     return GH_ACTOR_MODEL_OK;
 }

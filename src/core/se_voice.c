@@ -47,6 +47,7 @@ struct voice {
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
  uint8_t registered_transform_fade;
  uint8_t registered_om363_ground;gh_object_view om363_resource;
+ const gh_enemy_weapon *ems363_factory;
  uint8_t registered_item_spawn,registered_transform_critical,registered_transform_deflect,registered_transform_step;
  uint8_t registered_em00_parry,registered_r103_md1_deflect,registered_r103_md2_deflect,registered_r103_md2_air,registered_r103_boss_air;gh_object_view parry_resource;
  uint8_t registered_critical;gh_object_view critical_resource;
@@ -4114,8 +4115,15 @@ static int player_evade_award_voice(const struct voice *voice,int16_t bank,int16
 
 /* The landing instant mints the cue; its tail follows stable registration,
  * not the already advanced OM phase, velocity or detached child rotation. */
-static const gh_om_object *om363_ground_voice_live(const struct voice *v)
+static const gh_object_view *om363_ground_voice_live(const struct voice *v)
 {
+ if(v->registered_om363_ground&&v->model&&v->ems363_factory&&!v->object_factory){
+  const gh_enemy_weapon *item=v->ems363_factory;
+  if(!gh_ems363_live(v->model->pools,item,v->object_handle,v->model))return NULL;
+  const gh_object_view *r=&item->resource,*old=&v->om363_resource;
+  return r->bytes==old->bytes&&r->file_extent==old->file_extent&&
+     same_finite_source(&r->source,&old->source)?r:NULL;
+ }
  if(!v->registered_om363_ground||!v->model||!v->object_factory||!v->object_handle)return NULL;
  const gh_om_factory *f=v->object_factory;void *live=NULL;gh_actor_model *model=NULL;
  if(!f->bound||!f->bindings.pools||
@@ -4127,7 +4135,7 @@ static const gh_om_object *om363_ground_voice_live(const struct voice *v)
     r->bytes!=old->bytes||r->file_extent!=old->file_extent||r->file_extent_known!=old->file_extent_known||r->kind!=old->kind||
     !same_finite_source(&r->source,&old->source)||!o->resource_manager||
     gh_game_objects_validate_source(o->resource_manager,&r->source,r->bytes,r->file_extent))return NULL;
- return o;
+ return r;
 }
 static int om363_ground_voice_profile(const struct voice *v,int16_t bank,int16_t program,const uint8_t *p,const uint8_t *sample)
 {
@@ -5823,15 +5831,20 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     !(md2_deflect?gh_actor_motion_arena_md2_deflect(&model->motion_owner->b):
       gh_actor_motion_registered_arena_deflect(&model->motion_owner->b))||
     !gh_actor_motion_bound_deflect(model->motion_owner,md2_deflect?0xb64:0x3bc)))return unsupported(s,0x2cbf78);
+ const gh_enemy_weapon *ems363=NULL;
  if(index==64&&!bank&&program==0x11e&&h(model->root.bytes+0x2fe)==0x363){
-  if(origin||part!=-1||!(landing_363=gh_om_landing_363_owner(model,&model->root)))return unsupported(s,0x2cbf78);
-  for(size_t i=0;i<model->pools->object_slots;i++)if(model->pools->objects[i].object==landing_363&&
-     model->pools->objects[i].kind==GH_ROOM_OBJECT_OM)landing_factory=model->pools->objects[i].owner;
-  if(!landing_factory)return unsupported(s,0x2cbf78);
+  if(origin||part!=-1)return unsupported(s,0x2cbf78);
+  landing_363=gh_om_landing_363_owner(model,&model->root);
+  if(landing_363){
+   for(size_t i=0;i<model->pools->object_slots;i++)if(model->pools->objects[i].object==landing_363&&
+      model->pools->objects[i].kind==GH_ROOM_OBJECT_OM)landing_factory=model->pools->objects[i].owner;
+   if(!landing_factory)return unsupported(s,0x2cbf78);
+  }else if(!(ems363=gh_ems363_landing_owner(model,&model->root)))return unsupported(s,0x2cbf78);
  }
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND){*disposition="bank_missing";return GH_VOICE_OK;}if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64){*disposition="pool_full";return GH_VOICE_OK;}/* GenuineEEpoolfull BEFOREMT. */
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;if((!bank&&program==0x106&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
   if(landing_363){v->registered_om363_ground=1;v->object_factory=landing_factory;v->object_handle=landing_363->handle;v->om363_resource=landing_363->resource;}
+  if(ems363){v->registered_om363_ground=1;v->ems363_factory=ems363;v->object_handle=ems363->handle;v->om363_resource=ems363->resource;}
   if(item_spawn){
    v->registered_item_spawn=1;v->object_factory=item_factory;
    v->object_handle=item_spawn->handle;v->item_spawn_resource=item_spawn->resource;
